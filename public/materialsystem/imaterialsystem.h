@@ -449,6 +449,12 @@ struct FlashlightState_t
 		m_fOrthoBottom = 1.0f;
 	}
 
+	FlashlightState_t &operator=( const FlashlightState_t &src )
+	{
+		memcpy( this, &src, sizeof( FlashlightState_t ) );
+		return *this;
+	}
+
 	Vector m_vecLightOrigin;
 	Quaternion m_quatOrientation;
 	float m_NearZ;
@@ -1324,7 +1330,8 @@ struct GPU_NIHI_SHIELD_DATA_t
 	bool bSkipImpactPoints;
 	Vector4D m_vecData0;
 	Vector4D m_vecData1;
-	Vector4D m_vecParams;
+	Vector m_vecParams;
+	float m_flParamsW;
 	Vector4D m_vecData2[20];
 	Vector4D m_vecData3[20];
 };

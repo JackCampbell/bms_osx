@@ -230,7 +230,7 @@ void ProxyGameUI::Initialize( CreateInterfaceFn appFactory )
 	IEngineSound *pEngineSound = (IEngineSound *)appFactory( IENGINESOUND_CLIENT_INTERFACE_VERSION, NULL );
 	IInputSystem *pInputSystem = (IInputSystem *)appFactory( INPUTSYSTEM_INTERFACE_VERSION, NULL );
 	IFileSystem *pFileSystem = (IFileSystem *)appFactory( FILESYSTEM_INTERFACE_VERSION, NULL );
-	ILocalize *pLocalize = (ILocalize *)appFactory( VGUI_LOCALIZE_INTERFACE_VERSION, NULL );
+	ILocalize *pLocalize = (ILocalize *)appFactory( LOCALIZE_INTERFACE_VERSION, NULL );
 	IEngineVGui *pEngineVGui = (IEngineVGui *)appFactory( VENGINE_VGUI_VERSION, NULL );
 	vgui::IVGui *pVGui = (vgui::IVGui *)appFactory( VGUI_IVGUI_INTERFACE_VERSION, NULL );
 	vgui::ISurface *pSurface = (vgui::ISurface *)appFactory( VGUI_SURFACE_INTERFACE_VERSION, NULL );

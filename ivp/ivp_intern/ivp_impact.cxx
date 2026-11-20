@@ -79,7 +79,7 @@ IVP_Contact_Point *IVP_Mindist::try_to_generate_managed_friction(IVP_Friction_Sy
 	if(gen_success!=IVP_TRUE) {
 	    *associated_fs=fr_info0->l_friction_system;
 	    *having_new=IVP_FALSE;
-	    if(call_recalc_svals) {
+	    if(call_recalc_svals && friction_dist) {
 		friction_dist->recalc_friction_s_vals();
 		friction_dist->read_materials_for_contact_situation(friction_dist->tmp_contact_info);		
 	    }
@@ -1254,6 +1254,7 @@ void IVP_Mindist::do_impact(){
 	g_pCurrentMindist = NULL;
 	if (g_fDeferDeleteMindist)
 	{
+		g_fDeferDeleteMindist = false;
 		// BUGBUG: someone changed a collision filter and didn't tell us!
 		IVP_ASSERT(0);
 		delete this;

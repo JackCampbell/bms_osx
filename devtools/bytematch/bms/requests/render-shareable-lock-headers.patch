@@ -1,0 +1,26 @@
+diff --git a/public/materialsystem/itexture.h b/public/materialsystem/itexture.h
+index 0d4e333b..3aa8be1a 100644
+--- a/public/materialsystem/itexture.h
++++ b/public/materialsystem/itexture.h
+@@ -74,7 +74,7 @@ public:
+ 
+ 	// Shareable (cross-process) textures
+ 	virtual void *GetShareableHandle() = 0;
+-	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) = 0;
++	virtual uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) = 0;
+ 	virtual uint32 LoadShareableTextureLock() = 0;
+ 
+ 	inline void AddRef() { IncrementReferenceCount(); }
+diff --git a/public/shaderapi/ishaderapi.h b/public/shaderapi/ishaderapi.h
+index b8346fff..15964515 100644
+--- a/public/shaderapi/ishaderapi.h
++++ b/public/shaderapi/ishaderapi.h
+@@ -275,7 +275,7 @@ public:
+ 
+ 	// Shareable (cross-process) textures
+ 	virtual void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle ) = 0;
+-	virtual bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nExpected, uint32 nDesired ) = 0;
++	virtual uint32 CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nExpected, uint32 nDesired ) = 0;
+ 	virtual uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle ) = 0;
+ 	virtual void ReleaseInternalShareableTextureLocks() = 0;
+ 

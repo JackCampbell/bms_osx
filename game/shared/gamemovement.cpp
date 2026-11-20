@@ -89,6 +89,10 @@ bool g_bMovementOptimizations = true;
 
 #define	NUM_CROUCH_HINTS	3
 
+#define MINIMUM_MOVE_FRACTION			0.0001f
+#define EFFECTIVELY_HORIZONTAL_NORMAL_Z	0.0001f
+#line 82
+
 extern IGameMovement *g_pGameMovement;
 
 #if defined( PLAYER_GETTING_STUCK_TESTING )
@@ -2775,6 +2779,13 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 			TracePlayerBBox( mv->GetAbsOrigin(), end, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
 		}
 
+		if ( pm.fraction > 0 && pm.fraction < MINIMUM_MOVE_FRACTION )
+		{
+			//HACK: extremely tiny move fractions cause problems in later computations that determine values using portions of distance moved.
+			pm.fraction = 0;
+		}
+
+#line 2747
 		allFraction += pm.fraction;
 
 		// If we started in a solid object, or we were in solid space
@@ -2842,8 +2853,10 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 		}
 		// If the plane has a zero z component in the normal, then it's a 
 		//  step or wall
-		if (!pm.plane.normal[2])
+		if ( fabs(pm.plane.normal[2]) < EFFECTIVELY_HORIZONTAL_NORMAL_Z )
 		{
+			pm.plane.normal[2] = 0;
+#line 2816
 			blocked |= 2;		// step / wall
 		}
 
@@ -2956,16 +2969,20 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 	float fSlamVol = 0.0f;
 
 	float fLateralStoppingAmount = primal_velocity.Length2D() - mv->m_vecVelocity.Length2D();
-	if ( fLateralStoppingAmount > PLAYER_MAX_SAFE_FALL_SPEED * 2.0f )
+	if ( fLateralStoppingAmount > g_pGameRules->CalcMaxSafeFallSpeed() * 2.0f )
 	{
 		fSlamVol = 1.0f;
 	}
-	else if ( fLateralStoppingAmount > PLAYER_MAX_SAFE_FALL_SPEED )
+	else if ( fLateralStoppingAmount > g_pGameRules->CalcMaxSafeFallSpeed() )
 	{
 		fSlamVol = 0.85f;
 	}
 
-	PlayerRoughLandingEffects( fSlamVol );
+	if ( fSlamVol > 0.0f )
+	{
+		PlayerRoughLandingEffects( fSlamVol );
+	}
+#line 2938
 
 	return blocked;
 }
@@ -4135,7 +4152,7 @@ void CGameMovement::CheckFalling( void )
 				player->m_Local.m_flFallVelocity = MAX( 0.1f, player->m_Local.m_flFallVelocity );
 			}
 
-			if ( player->m_Local.m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED )
+			if ( player->m_Local.m_flFallVelocity > g_pGameRules->CalcMaxSafeFallSpeed() )
 			{
 				//
 				// If they hit the ground going this fast they may take damage (and die).
@@ -4143,7 +4160,7 @@ void CGameMovement::CheckFalling( void )
 				bAlive = MoveHelper( )->PlayerFallingDamage();
 				fvol = 1.0;
 			}
-			else if ( player->m_Local.m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED / 2 )
+			else if ( player->m_Local.m_flFallVelocity > g_pGameRules->CalcMaxSafeFallSpeed() / 2 )
 			{
 				fvol = 0.85;
 			}
@@ -4167,7 +4184,7 @@ void CGameMovement::CheckFalling( void )
 	//
 	// Clear the fall velocity so the impact doesn't happen again.
 	//
-	player->m_Local.m_flFallVelocity = 0;
+	if ( player->GetGroundEntity() ) player->m_Local.m_flFallVelocity = 0;
 }
 
 void CGameMovement::PlayerRoughLandingEffects( float fvol )
@@ -4412,14 +4429,14 @@ void CGameMovement::FinishDuck( void )
 		for ( int i = 0; i < 3; i++ )
 		{
 			Vector org = mv->GetAbsOrigin();
-			org[ i ]-= ( VEC_DUCK_HULL_MIN[i] - VEC_HULL_MIN[i] );
+			org[ i ]-= ( VEC_DUCK_HULL_MIN_SCALED( player )[i] - VEC_HULL_MIN_SCALED( player )[i] );
 			mv->SetAbsOrigin( org );
 		}
 	}
 	else
 	{
-		Vector hullSizeNormal = VEC_HULL_MAX - VEC_HULL_MIN;
-		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX - VEC_DUCK_HULL_MIN;
+		Vector hullSizeNormal = VEC_HULL_MAX_SCALED( player ) - VEC_HULL_MIN_SCALED( player );
+		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX_SCALED( player ) - VEC_DUCK_HULL_MIN_SCALED( player );
 		Vector viewDelta = ( hullSizeNormal - hullSizeCrouch );
 		Vector out;
    		VectorAdd( mv->GetAbsOrigin(), viewDelta, out );
@@ -4435,6 +4452,11 @@ void CGameMovement::FinishDuck( void )
 
 	// Recategorize position since ducking can change origin
 	CategorizePosition();
+
+#ifndef CLIENT_DLL
+	ToBlackMesaPlayer( player )->OnFinishDuck();
+#endif
+#line 4390
 }
 
 //-----------------------------------------------------------------------------
@@ -4544,6 +4566,7 @@ void CGameMovement::Duck( void )
 	bool bInDuck = ( player->GetFlags() & FL_DUCKING ) ? true : false;
 	bool bDuckJump = ( player->m_Local.m_flJumpTime > 0.0f );
 	bool bDuckJumpTime = ( player->m_Local.m_flDuckJumpTime > 0.0f );
+	bool bUnducking = ( player->m_Local.m_bDucked && player->m_Local.m_bDucking );
 
 	if ( mv->m_nButtons & IN_DUCK )
 	{
@@ -4567,20 +4590,21 @@ void CGameMovement::Duck( void )
 		// DUCK
 		if ( ( mv->m_nButtons & IN_DUCK ) || bDuckJump )
 		{
-// XBOX SERVER ONLY
-#if !defined(CLIENT_DLL)
-			if ( IsX360() && buttonsPressed & IN_DUCK )
+			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag )
 			{
-				// Hinting logic
-				if ( player->GetToggledDuckState() && player->m_nNumCrouches < NUM_CROUCH_HINTS )
-				{
-					UTIL_HudHintText( player, "#Valve_Hint_Crouch" );
-					player->m_nNumCrouches++;
-				}
+				// Invert time if pressed again before fully unducked
+				float unduckMilliseconds = 1000.0f * TIME_TO_UNDUCK;
+				float duckMilliseconds = 1000.0f * TIME_TO_DUCK;
+				float elapsedMilliseconds = GAMEMOVEMENT_DUCK_TIME - player->m_Local.m_flDucktime;
+
+				float fracUnducked = elapsedMilliseconds / unduckMilliseconds;
+				float remainingDuckMilliseconds = fracUnducked * duckMilliseconds;
+
+				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME - duckMilliseconds + remainingDuckMilliseconds;
 			}
-#endif
+			player->m_Local.m_bDuckFlag = false;
 			// Have the duck button pressed, but the player currently isn't in the duck position.
-			if ( ( buttonsPressed & IN_DUCK ) && !bInDuck && !bDuckJump && !bDuckJumpTime )
+			if ( ( buttonsPressed & IN_DUCK ) && !bDuckJump && !bInDuck && !bDuckJumpTime )
 			{
 				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
 				player->m_Local.m_bDucking = true;
@@ -4593,7 +4617,7 @@ void CGameMovement::Duck( void )
 				float flDuckSeconds = flDuckMilliseconds * 0.001f;
 				
 				// Finish in duck transition when transition time is over, in "duck", in air.
-				if ( ( flDuckSeconds > TIME_TO_DUCK ) || bInDuck || bInAir )
+				if ( ( flDuckSeconds > TIME_TO_DUCK ) || bInAir )
 				{
 					FinishDuck();
 				}
@@ -4702,6 +4726,8 @@ void CGameMovement::Duck( void )
 							SetDuckedEyeOffset( flDuckFraction );
 							player->m_Local.m_bDucking = true;
 						}
+
+						player->m_Local.m_bDuckFlag = true;
 					}
 				}
 				else
@@ -4742,6 +4768,7 @@ void CGameMovement::Duck( void )
 		}
 	}
 }
+#line 4697
 
 static ConVar sv_optimizedmovement( "sv_optimizedmovement", "1", FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY );
 

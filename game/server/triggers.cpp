@@ -941,6 +941,8 @@ bool IsTakingTriggerHurtDamageAtPoint( const Vector &vecPoint )
 //	>> TriggerMultiple
 // ##################################################################################
 LINK_ENTITY_TO_CLASS( trigger_multiple, CTriggerMultiple );
+LINK_ENTITY_TO_CLASS( trigger_csm_volume, CTriggerMultiple );
+#line 944
 
 
 BEGIN_DATADESC( CTriggerMultiple )
@@ -2378,12 +2380,29 @@ void CTriggerPush::Touch( CBaseEntity *pOther )
 
 	case MOVETYPE_VPHYSICS:
 		{
-			IPhysicsObject *pPhys = pOther->VPhysicsGetObject();
-			if ( pPhys )
+			const float DEFAULT_MASS = 100.0f;
+			if ( HasSpawnFlags( SF_TRIGGER_PUSH_USE_MASS ) )
 			{
-				// UNDONE: Assume the velocity is for a 100kg object, scale with mass
-				pPhys->ApplyForceCenter( m_flPushSpeed * vecAbsDir * 100.0f * gpGlobals->frametime );
-				return;
+				// New-style code (Ep3 and beyond), affects all physobjs and accounts for mass
+				IPhysicsObject *ppPhysObjs[ VPHYSICS_MAX_OBJECT_LIST_COUNT ];
+				int nNumPhysObjs = pOther->VPhysicsGetObjectList( ppPhysObjs, VPHYSICS_MAX_OBJECT_LIST_COUNT );
+				for ( int i = 0; i < nNumPhysObjs; i++ )
+				{
+					Vector force = m_flPushSpeed * vecAbsDir * DEFAULT_MASS * gpGlobals->frametime;
+					force *= ppPhysObjs[ i ]->GetMass() / DEFAULT_MASS;
+					ppPhysObjs[ i ]->ApplyForceCenter( force );
+				}
+			}
+			else
+			{
+				// Old-style code (Ep2 and before), affects the first physobj and assumes the mass is 100kg
+				IPhysicsObject *pPhys = pOther->VPhysicsGetObject();
+				if ( pPhys )
+				{
+					pPhys->ApplyForceCenter( m_flPushSpeed * vecAbsDir * DEFAULT_MASS * gpGlobals->frametime );
+					return;
+				}
+#line 2387
 			}
 		}
 		break;
@@ -2404,7 +2423,7 @@ void CTriggerPush::Touch( CBaseEntity *pOther )
 #endif
 
 			Vector vecPush = (m_flPushSpeed * vecAbsDir);
-			if ( ( pOther->GetFlags() & FL_BASEVELOCITY ) && !lagcompensation->IsCurrentlyDoingLagCompensation() )
+			if ( pOther->GetFlags() & FL_BASEVELOCITY )
 			{
 				vecPush = vecPush + pOther->GetBaseVelocity();
 			}
@@ -2415,16 +2434,7 @@ void CTriggerPush::Touch( CBaseEntity *pOther )
 				origin.z += 1.0f;
 				pOther->SetAbsOrigin( origin );
 			}
-
-#ifdef HL1_DLL
-			// Apply the z velocity as a force so it counteracts gravity properly
-			Vector vecImpulse( 0, 0, vecPush.z * 0.025 );//magic hack number
-
-			pOther->ApplyAbsVelocityImpulse( vecImpulse );
-
-			// apply x, y as a base velocity so we travel at constant speed on conveyors
-			vecPush.z = 0;
-#endif			
+#line 2428
 
 			pOther->SetBaseVelocity( vecPush );
 			pOther->AddFlag( FL_BASEVELOCITY );
@@ -2624,9 +2634,19 @@ void CTriggerSave::Spawn( void )
 //-----------------------------------------------------------------------------
 void CTriggerSave::Touch( CBaseEntity *pOther )
 {
+	static ConVarRef sv_debug_autosave_alarm( "sv_debug_autosave_alarm" );
+
+#line 2627
 	// Only save on clients
 	if ( !pOther->IsPlayer() )
 		return;
+
+	if ( !g_pGameRules->IsSavingAllowed() )
+	{
+		UTIL_Remove( this );
+		return;
+	}
+#line 2630
 
 	if ( m_fDangerousTimer != 0.0f )
 	{
@@ -2637,6 +2657,12 @@ void CTriggerSave::Touch( CBaseEntity *pOther )
 
 			if ( pPlayer->GetDeathTime() == 0.0f || pPlayer->GetDeathTime() > gpGlobals->curtime )
 			{
+				if ( sv_debug_autosave_alarm.GetBool() )
+				{
+					pPlayer->EmitSound( "Player.Dev.Savesound" );
+				}
+
+#line 2640
 				// The player isn't dead, so make the dangerous auto save safe
 				engine->ServerCommand( "autosavedangerousissafe\n" );
 			}
@@ -2657,49 +2683,28 @@ void CTriggerSave::Touch( CBaseEntity *pOther )
 
 		if (pPlayer && pPlayer->GetHealth() >= m_minHitPoints)
 		{
+			if ( sv_debug_autosave_alarm.GetBool() )
+			{
+				pPlayer->EmitSound( "Player.Dev.Savesound" );
+			}
+
+#line 2660
 			engine->ServerCommand( "autosavedangerous\n" );
 			g_ServerGameDLL.m_fAutoSaveDangerousTime = gpGlobals->curtime + m_fDangerousTimer;
 		}
 	}
 	else
 	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+		if ( pPlayer && sv_debug_autosave_alarm.GetBool() )
+		{
+			pPlayer->EmitSound( "Player.Dev.Savesound" );
+		}
+
+#line 2666
 		engine->ServerCommand( "autosave\n" );
 	}
-}
-
-
-class CTriggerGravity : public CBaseTrigger
-{
-public:
-	DECLARE_CLASS( CTriggerGravity, CBaseTrigger );
-	DECLARE_DATADESC();
-
-	void Spawn( void );
-	void GravityTouch( CBaseEntity *pOther );
-};
-LINK_ENTITY_TO_CLASS( trigger_gravity, CTriggerGravity );
-
-BEGIN_DATADESC( CTriggerGravity )
-
-	// Function Pointers
-	DEFINE_FUNCTION(GravityTouch),
-
-END_DATADESC()
-
-void CTriggerGravity::Spawn( void )
-{
-	BaseClass::Spawn();
-	InitTrigger();
-	SetTouch( &CTriggerGravity::GravityTouch );
-}
-
-void CTriggerGravity::GravityTouch( CBaseEntity *pOther )
-{
-	// Only save on clients
-	if ( !pOther->IsPlayer() )
-		return;
-
-	pOther->SetGravity( GetGravity() );
+#line 2703
 }
 
 

@@ -10,10 +10,9 @@
 #include "convar.h"
 
 // STDSHADER_DX9_DLL_EXPORT
-#include "spritecard_ps20.inc"
-#include "spritecard_ps20b.inc"
-#include "spritecard_vs20.inc"
-#include "splinecard_vs20.inc"
+#include "splinecard_vs30.inc"
+#include "spritecard_vs30.inc"
+#include "spritecard_ps30.inc"
 
 #if SUPPORT_DX8
 // STDSHADER_DX8_DLL_EXPORT
@@ -197,6 +196,9 @@ SHADER_DRAW
 	bool bAdditive2ndTexture = params[ADDBASETEXTURE2]->GetFloatValue() != 0.0;
 	int nSplineType = params[SPLINETYPE]->GetIntValue();
 
+	if ( UsingGBuffer( params ) )
+		return;
+
 	SHADOW_STATE
 	{
 		bool bSecondSequence = params[DUALSEQUENCE]->GetIntValue() != 0;
@@ -289,9 +291,10 @@ SHADER_DRAW
 			// the whole shebang - 2 sequences, with a possible multi-image sequence first
 			numTexCoords = 8;
 		}
-		pShaderShadow->VertexShaderVertexFormat( flags,
-			numTexCoords, 
-			nSplineType? s_TexCoordSizeSpline : s_TexCoordSize, 0 );
+		if ( nSplineType )
+			pShaderShadow->VertexShaderVertexFormat( flags, 4, s_TexCoordSizeSpline, 0 );
+		else
+			pShaderShadow->VertexShaderVertexFormat( flags, numTexCoords, s_TexCoordSize, 0 );
 
 		if ( bDX8 )
 		{
@@ -323,22 +326,21 @@ SHADER_DRAW
 		{
 			if ( nSplineType )
 			{
-				DECLARE_STATIC_VERTEX_SHADER( splinecard_vs20 );
-				SET_STATIC_VERTEX_SHADER( splinecard_vs20 );
+				DECLARE_STATIC_VERTEX_SHADER( splinecard_vs30 );
+				SET_STATIC_VERTEX_SHADER( splinecard_vs30 );
 			}
 			else
 			{
-				DECLARE_STATIC_VERTEX_SHADER( spritecard_vs20 );
+				DECLARE_STATIC_VERTEX_SHADER( spritecard_vs30 );
 				SET_STATIC_VERTEX_SHADER_COMBO( DUALSEQUENCE, bSecondSequence );
 				SET_STATIC_VERTEX_SHADER_COMBO( ZOOM_ANIMATE_SEQ2, bZoomSeq2 );
 				SET_STATIC_VERTEX_SHADER_COMBO( EXTRACTGREENALPHA, bExtractGreenAlpha );
 				SET_STATIC_VERTEX_SHADER_COMBO( USE_INSTANCING, bUseInstancing );
-				SET_STATIC_VERTEX_SHADER( spritecard_vs20 );
+				SET_STATIC_VERTEX_SHADER( spritecard_vs30 );
 			}
 
-			if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
 			{
-				DECLARE_STATIC_PIXEL_SHADER( spritecard_ps20b );
+				DECLARE_STATIC_PIXEL_SHADER( spritecard_ps30 );
 				SET_STATIC_PIXEL_SHADER_COMBO( ADDBASETEXTURE2, bAdditive2ndTexture );
 				SET_STATIC_PIXEL_SHADER_COMBO( ADDSELF, bAddSelf );
 				SET_STATIC_PIXEL_SHADER_COMBO( ANIMBLEND, bBlendFrames );
@@ -349,21 +351,7 @@ SHADER_DRAW
 				SET_STATIC_PIXEL_SHADER_COMBO( COLORRAMP, bUseRampTexture );
 				SET_STATIC_PIXEL_SHADER_COMBO( EXTRACTGREENALPHA, bExtractGreenAlpha );
 				SET_STATIC_PIXEL_SHADER_COMBO( DEPTHBLEND, bDepthBlend );
-				SET_STATIC_PIXEL_SHADER( spritecard_ps20b );
-			}
-			else
-			{
-				DECLARE_STATIC_PIXEL_SHADER( spritecard_ps20 );
-				SET_STATIC_PIXEL_SHADER_COMBO( ADDBASETEXTURE2, bAdditive2ndTexture );
-				SET_STATIC_PIXEL_SHADER_COMBO( DUALSEQUENCE, bSecondSequence );
-				SET_STATIC_PIXEL_SHADER_COMBO( ADDSELF, bAddSelf );
-				SET_STATIC_PIXEL_SHADER_COMBO( ANIMBLEND, bBlendFrames );
-				SET_STATIC_PIXEL_SHADER_COMBO( SEQUENCE_BLEND_MODE, bSecondSequence ? params[SEQUENCE_BLEND_MODE]->GetIntValue() : 0 );
-				SET_STATIC_PIXEL_SHADER_COMBO( MAXLUMFRAMEBLEND1, params[MAXLUMFRAMEBLEND1]->GetIntValue() );
-				SET_STATIC_PIXEL_SHADER_COMBO( MAXLUMFRAMEBLEND2, bSecondSequence? params[MAXLUMFRAMEBLEND1]->GetIntValue() : 0 );
-				SET_STATIC_PIXEL_SHADER_COMBO( COLORRAMP, bUseRampTexture );
-				SET_STATIC_PIXEL_SHADER_COMBO( EXTRACTGREENALPHA, bExtractGreenAlpha );
-				SET_STATIC_PIXEL_SHADER( spritecard_ps20 );
+				SET_STATIC_PIXEL_SHADER( spritecard_ps30 );
 			}
 
 			if ( !bDX8 )
@@ -377,20 +365,14 @@ SHADER_DRAW
 	{
 		BindTexture( SHADER_SAMPLER0, BASETEXTURE, FRAME );
 
-		if ( bDX8 )										// bind on 2nd sampelr so we can lerp
-			BindTexture( SHADER_SAMPLER1, BASETEXTURE, FRAME );
-
-		if ( bDX8 && bAdditive2ndTexture )
-			BindTexture( SHADER_SAMPLER3, BASETEXTURE, FRAME );
-
-		if ( bUseRampTexture && ( !bDX8 ) )
+		if ( bUseRampTexture )
 		{
 			BindTexture( SHADER_SAMPLER1, RAMPTEXTURE, FRAME );
 		}
 
 		if ( bDepthBlend )
 		{
-			pShaderAPI->BindStandardTexture( SHADER_SAMPLER2, TEXTURE_FRAME_BUFFER_FULL_DEPTH );
+			BindTexture( SHADER_SAMPLER2, pShaderAPI->GetGBufferTexDepth(), 0 );
 		}
 
 		LoadViewportTransformScaledIntoVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10 );
@@ -399,10 +381,12 @@ SHADER_DRAW
 		nOrientation = clamp( nOrientation, 0, 2 );
 
 		// We need these only when screen-orienting
-		if ( nOrientation == 0 )
+		switch ( nOrientation )
 		{
+		case 0:
 			LoadModelViewMatrixIntoVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0 );
 			LoadProjectionMatrixIntoVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3 );
+			break;
 		}
 
 		if ( bZoomSeq2 )
@@ -439,7 +423,7 @@ SHADER_DRAW
 
 		pShaderAPI->SetPixelShaderConstant( 0, C0, ARRAYSIZE(C0)/4 );
 
-		if ( g_pHardwareConfig->GetDXSupportLevel() < 90 )
+		if ( bDX8 )
 		{
 #if SUPPORT_DX8
 			if ( nSplineType )
@@ -459,14 +443,14 @@ SHADER_DRAW
 		{
 			if ( nSplineType )
 			{
-				DECLARE_DYNAMIC_VERTEX_SHADER( splinecard_vs20 );
-				SET_DYNAMIC_VERTEX_SHADER( splinecard_vs20 );
+				DECLARE_DYNAMIC_VERTEX_SHADER( splinecard_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER( splinecard_vs30 );
 			}
 			else
 			{
-				DECLARE_DYNAMIC_VERTEX_SHADER( spritecard_vs20 );
+				DECLARE_DYNAMIC_VERTEX_SHADER( spritecard_vs30 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( ORIENTATION, nOrientation );
-				SET_DYNAMIC_VERTEX_SHADER( spritecard_vs20 );
+				SET_DYNAMIC_VERTEX_SHADER( spritecard_vs30 );
 			}
 		}
 	}

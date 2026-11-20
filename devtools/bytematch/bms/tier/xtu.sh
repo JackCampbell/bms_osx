@@ -21,6 +21,6 @@ done
 OUT=$SRC/obj_logs/xtu/$T; mkdir -p "$OUT"
 b=$(basename "${REL%.*}")
 CDIR=${CDIR:-$(dirname "$REL")}
-docker run --rm --platform linux/amd64 --name "tier-xtu-$T-$$" "${MNT[@]}" -v "$OUT":/out "$IMAGE" bash -c \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" --name "tier-xtu-$T-$$" "${MNT[@]}" -v "$OUT":/out "$IMAGE" bash -c \
   "cd /workspace/src/$CDIR && $(cat "$FL") ${PRE:-} $* -dumpdir /out/ -o /out/$b.o -c /workspace/src/$REL" 2>&1 | grep -E 'error' | head -10 || true
 ls -la "$OUT/$b.o" | awk '{print $5, $NF}'

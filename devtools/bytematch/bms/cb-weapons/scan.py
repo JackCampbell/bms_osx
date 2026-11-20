@@ -12,7 +12,7 @@ means a different argument or call in the source.
 import argparse, collections, json, os, re
 
 import tumatch
-from fnmatch_named import _cs_plain, load_retail, obj_functions, retail_bytes
+from fnmatch_named import _cs_plain, load_retail, obj_functions, retail_bytes, strict_exact
 
 
 def feats(code, base=0):
@@ -45,14 +45,14 @@ def main():
     want = []
     for t in a.tus:
         want += files if t == 'all' else [f for f in tumatch.lane_files() if os.path.basename(f) in (t, t + '.cpp')]
-    R = load_retail(tumatch.SO)
+    R = load_retail(tumatch.SO, targets=True)
     rows = []
     for f in want:
         o = os.path.join(a.obj, os.path.basename(f)[:-4] + '.o')
         if not os.path.exists(o):
             continue
         ours = {}
-        for fn in obj_functions(o):
+        for fn in obj_functions(o, refs=True):
             ours.setdefault(fn['name'], fn)
         for rec in by[f]['functions']:
             r = dict(zip(F, rec))
@@ -60,7 +60,7 @@ def main():
             if fn is None:
                 continue
             rb = retail_bytes(R, r['srv'], r['size'])
-            if fn['size'] == r['size'] and tumatch.masked_eq(rb, fn['code'], fn['mask']):
+            if strict_exact(R, fn, r['srv'], rb):
                 continue
             fo, fr = feats(fn['code']), feats(rb, r['srv'])
             diff = {k: fr[k] - fo[k] for k in set(fo) | set(fr) if fr[k] != fo[k]}

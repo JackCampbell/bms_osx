@@ -80,6 +80,13 @@ struct NIHI_ATTACK_WT_t
 	float	fCoolDown;
 	int		nCount;
 
+	void Reset( void )
+	{
+		fCoolDownMin = -1.0f;
+		fNextTime = 0;
+		listTimes.RemoveAll();
+	}
+
 	void RemoveExpiredTimes( float flTime )
 	{
 		int nExpired;
@@ -144,12 +151,18 @@ struct NIHIParams_t
 
 		for ( int i = 0; i < NIHI_WT_COUNT; i++ )
 		{
-			arrAtks[i].fCoolDownMin = -1.0f;
-			arrAtks[i].fNextTime = 0;
-			arrAtks[i].listTimes.RemoveAll();
+			arrAtks[i].Reset();
 			arrAtksBlocked[i] = 0;
 			_debug_AIP[i] = 0;
 			arrAtksPRobBuff[i] = 0;
+		}
+	}
+
+	void RemoveExpiredTimes( float flTime )
+	{
+		for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+		{
+			arrAtks[i].RemoveExpiredTimes( flTime );
 		}
 	}
 
@@ -180,6 +193,9 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_ZAP] += flDelta;
 			break;
 		case NIHI_WT_MORTAR:
+			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
+			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
+			return;
 		case NIHI_WT_SHOCKWAVE:
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
@@ -191,14 +207,15 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_VORTEXSHIELD] += flDelta;
 			break;
 		case NIHI_WT_TELEKINESIS:
+			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
+			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
+			return;
 		case NIHI_WT_TELEPROPS:
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
 			return;
 		case NIHI_WT_BEAMSWIPE:
 			arrAtksBlocked[NIHI_WT_BEAMSWIPE] += flDelta;
-			break;
-		default:
 			break;
 		}
 	}
@@ -207,9 +224,11 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
+	~NIHI_TELEPROP_PROP_VARIANT_t() {}
+
 	float		fWeight;
-	const char	*pszModel;
-	const char	*pszPortalModel;
+	string_t	iszModel;
+	string_t	iszPortalModel;
 	float		fPortalScale;
 };
 
@@ -238,12 +257,24 @@ struct NIHI_TELEPROP_DATA_t
 
 struct NIHI_SUMMON_NPC_CLASS_t
 {
-	float		fWeight;
+	float		fWeight = 0.0f;
 	string_t	iszClassname;
 };
 
 struct NIHI_SUMMON_NPC_TYPE_t
 {
+	NIHI_SUMMON_NPC_TYPE_t()
+	{
+		fMultiPushDist = 0.0f;
+		bAir = false;
+		fRadMin = 0.0f;
+		fRadMax = 0.0f;
+		nMin = 0;
+		nMax = 0;
+		nPerNode = 0;
+	}
+	NIHI_SUMMON_NPC_TYPE_t( const NIHI_SUMMON_NPC_TYPE_t &src ) { *this = src; }
+
 	CUtlVectorFixed<NIHI_SUMMON_NPC_CLASS_t, 5> listClasses;
 	float		fMultiPushDist;
 	bool		bAir;
@@ -256,6 +287,9 @@ struct NIHI_SUMMON_NPC_TYPE_t
 
 struct NIHI_SUMMON_SPAWN_NODE_t
 {
+	NIHI_SUMMON_SPAWN_NODE_t() { vecPos = vec3_origin; fPushDist = 0.0f; }
+	NIHI_SUMMON_SPAWN_NODE_t( const NIHI_SUMMON_SPAWN_NODE_t &src ) { *this = src; }
+
 	Vector		vecPos;
 	float		fPushDist;
 	CUtlVectorFixed<string_t, 5> listTypes;
@@ -277,7 +311,7 @@ public:
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
 	virtual void	OnRestore( void );
-	virtual Class_T	Classify( void );
+	virtual Class_T	Classify( void ) { return CLASS_ALIEN_MONSTER; }
 	virtual void	TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
 	virtual bool	FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 	virtual void	HandleAnimEvent( animevent_t *pEvent );

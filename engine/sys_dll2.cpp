@@ -855,10 +855,10 @@ static eSteamInfoInit Sys_TryInitSteamInfo( void *pvAPI, SteamInfVersionInfo_t& 
 		// it accepts a steam_appid.txt in the root directory if the game is
 		// not started through Steam. So we create one there containing the
 		// current AppID
-		FILE *fh = fopen( "steam_appid.txt", "wb" );
+		FILE *fh = fopen( "steam_appid.txt", "w" );
 		if ( fh  )
 		{
-			CFmtStrN< 128 > strAppID( "%u\n", VerInfo.AppID );
+			CFmtStrN< 128 > strAppID( "%lu\n", VerInfo.AppID );
 
 			fwrite( strAppID.Get(), strAppID.Length() + 1, 1, fh );
 			fclose( fh );
@@ -1733,7 +1733,7 @@ bool CEngineAPI::ModInit( const char *pModName, const char *pGameDir )
 
 	// Create the game window now that we have a search path
 	// FIXME: Deal with initial window width + height better
-	if ( !videomode || !videomode->CreateGameWindow( g_pMaterialSystemConfig->m_VideoMode.m_Width, g_pMaterialSystemConfig->m_VideoMode.m_Height, bWindowed ) )
+	if ( !videomode || !videomode->CreateGameWindow( g_pMaterialSystemConfig->m_VideoMode.m_Width, g_pMaterialSystemConfig->m_VideoMode.m_Height, bWindowed, g_pMaterialSystemConfig->NoWindowBorder() ) )
 	{
 		return false;
 	}

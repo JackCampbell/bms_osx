@@ -38,7 +38,7 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+bool g_RendererInLevel = false;
 void Linefile_Read_f(void);
 
 /*
@@ -285,6 +285,7 @@ void R_LevelInit( void )
 #endif
 
 	COM_TimestampedLog( "R_LevelInit: Finish" );
+	g_RendererInLevel = true;
 }
 
 void R_LevelShutdown()
@@ -292,7 +293,7 @@ void R_LevelShutdown()
 	R_Surface_LevelShutdown();
 	R_Areaportal_LevelShutdown();
 	g_DispLightmapSamplePositions.Purge();
+	g_RendererInLevel = false;
 }
-
 
 

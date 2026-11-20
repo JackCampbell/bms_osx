@@ -55,7 +55,7 @@ public:
 		SetSize( 200, 140 );
 
 		LoadControlSettings( "resource/SaveGamePanel.res" );
-
+		m_pSaveGameImage->SetScaleToPanel( true );
 		m_FillColor = m_pSaveGameScreenshotBackground->GetFillColor();
 	}
 
@@ -477,12 +477,7 @@ void CBaseSaveGameDialog::OnKeyCodePressed( vgui::KeyCode code )
 		{
 			if ( code == KEY_XBUTTON_A || code == STEAMCONTROLLER_A )
 			{
-				ConVarRef var( "joystick" );
-				if ( var.IsValid() && !var.GetBool() )
-				{
-					var.SetValue( true );
-				}
-
+#line 486
 				ConVarRef var2( "hud_fastswitch" );
 				if ( var2.IsValid() && var2.GetInt() != 2 )
 				{
@@ -532,9 +527,9 @@ int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int 
 	}
 		
 	g_pFullFileSystem->Read( &tag, sizeof(int), f );
-	if ( tag != SAVEGAME_VERSION )				// Enforce version for now
+	if ( tag != 0x0766 )
 	{
-		return 0;
+		DevMsg( "Old save file detected!\n" );
 	}
 
 	g_pFullFileSystem->Read( &size, sizeof(int), f );

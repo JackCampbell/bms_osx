@@ -146,6 +146,10 @@ public: // IConnectionlessPacketHandler implementation
 	void	RecalculateTags( void );
 	void	AddTag( const char *pszTag );
 	void	RemoveTag( const char *pszTag );
+	void	ClearTagStrings();
+	void	AddTagString( const char *pchString );
+	void	UpdateTags();
+	void	ShowTags() const;
 
 	int		GetNumConnections( ) { return m_nNumConnections; }
 

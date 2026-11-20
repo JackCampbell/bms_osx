@@ -464,7 +464,7 @@ void CBaseServerVehicle::SetPassenger( int nRole, CBaseCombatCharacter *pPasseng
 
 			GetDrivableVehicle()->EnterVehicle( pPassenger );
 
-#ifdef HL2_DLL
+#if 0
 			// Stop the player sprint and flashlight.
 			CHL2_Player *pHL2Player = dynamic_cast<CHL2_Player*>( pPlayer );
 			if ( pHL2Player )

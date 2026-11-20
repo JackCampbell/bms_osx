@@ -28,16 +28,19 @@ private:
 void CNPC_Human_Commander::Spawn()
 {
 	BaseClass::Spawn();
+
+	SetHealth( sk_human_commander_health.GetInt() );
+	SetMaxHealth( sk_human_commander_health.GetInt() );
 }
 
 bool CNPC_Human_Commander::IsCommander()
 {
-	return BaseClass::IsCommander();
+	return true;
 }
 
 bool CNPC_Human_Commander::IsGrenadier()
 {
-	return BaseClass::IsGrenadier();
+	return true;
 }
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_commander, CNPC_Human_Commander )

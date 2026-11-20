@@ -139,11 +139,15 @@ public:
 	virtual char const *Name() { return "CSoundEmitterSystem"; }
 
 #if !defined( CLIENT_DLL )
+	bool			m_bUnused;
+#line 142
 	bool			m_bLogPrecache;
 	FileHandle_t	m_hPrecacheLogFile;
 	CUtlSymbolTable m_PrecachedScriptSounds;
 public:
 	CSoundEmitterSystem( char const *pszName ) :
+		m_bUnused( false ),
+#line 147
 		m_bLogPrecache( false ),
 		m_hPrecacheLogFile( FILESYSTEM_INVALID_HANDLE )
 	{
@@ -398,7 +402,7 @@ public:
 		int soundIndex = soundemitterbase->GetSoundIndex( soundname );
 		if ( !soundemitterbase->IsValidIndex( soundIndex ) )
 		{
-			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".mp3" ) )
+			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".ogg" ) )
 			{
 				g_bPermitDirectSoundPrecache = true;
 	
@@ -436,7 +440,7 @@ public:
 		int soundIndex = soundemitterbase->GetSoundIndex( soundname );
 		if ( !soundemitterbase->IsValidIndex( soundIndex ) )
 		{
-			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".mp3" ) )
+			if ( Q_stristr( soundname, ".wav" ) || Q_strstr( soundname, ".ogg" ) )
 			{
 				CBaseEntity::PrefetchSound( soundname );
 			}
@@ -575,7 +579,7 @@ public:
 
 		if ( ep.m_pSoundName && 
 			( Q_stristr( ep.m_pSoundName, ".wav" ) || 
-			  Q_stristr( ep.m_pSoundName, ".mp3" ) || 
+			  Q_stristr( ep.m_pSoundName, ".ogg" ) || 
 			  ep.m_pSoundName[0] == '!' ) )
 		{
 #if !defined( CLIENT_DLL )
@@ -919,7 +923,7 @@ public:
 
 	void StopSound( int iEntIndex, int iChannel, const char *pSample )
 	{
-		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".mp3" ) || pSample[0] == '!' ) )
+		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".ogg" ) || pSample[0] == '!' ) )
 		{
 			enginesound->StopSound( iEntIndex, iChannel, pSample );
 
@@ -961,7 +965,7 @@ public:
 			return;
 #endif
 
-		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".mp3" )) )
+		if ( pSample && ( Q_stristr( pSample, ".wav" ) || Q_stristr( pSample, ".ogg" )) )
 		{
 #if defined( CLIENT_DLL )
 			enginesound->EmitAmbientSound( pSample, volume, pitch, flags, soundtime );
@@ -1149,6 +1153,10 @@ static int GamesoundCompletion( const char *partial, char commands[ COMMAND_COMP
 }
 
 static ConCommand Command_Playgamesound( "playgamesound", Playgamesound_f, "Play a sound from the game sounds txt file", FCVAR_CLIENTCMD_CAN_EXECUTE | FCVAR_SERVER_CAN_EXECUTE, GamesoundCompletion );
+
+ConVar bm_marine_announcer( "bm_marine_announcer", "scripts/killstreak/game_sounds_killstreak_marine.txt", FCVAR_HIDDEN );
+ConVar bm_scientist_announcer( "bm_scientist_announcer", "scripts/killstreak/game_sounds_killstreak_scientist.txt", FCVAR_HIDDEN );
+#line 1156
 #endif
 
 #endif
@@ -1384,6 +1392,33 @@ void CBaseEntity::EmitAmbientSound( int entindex, const Vector& origin, const ch
 	g_SoundEmitterSystem.EmitAmbientSound( entindex, origin, soundname, 0.0, flags, 0, soundtime, duration );
 }
 
+#if defined( CLIENT_DLL )
+#include "bm_killstreak_announcer.h"
+
+void CBlackMesaKillStreaks::PlayStreakSound( const char *pszSoundname )
+{
+	if ( !pszSoundname || !pszSoundname[0] )
+		return;
+
+	char szSound[256];
+	V_snprintf( szSound, sizeof( szSound ), "%s.%s", m_szVoicePack, pszSoundname );
+	g_SoundEmitterSystem.EmitAmbientSound( -1, vec3_origin, szSound, 0.0, 0, 0, 0.0f, NULL );
+}
+
+void CBlackMesaKillStreaks::Update( float frametime )
+{
+	if ( m_SoundQueue.Count() && gpGlobals->curtime > m_flNextSoundTime )
+	{
+		int iSound = m_SoundQueue.Head();
+		const char *pszSound = IdToSoundname( (StreakSounds)iSound );
+		m_SoundQueue.RemoveAtHead();
+		PlayStreakSound( pszSound );
+		m_flNextSoundTime = gpGlobals->curtime + m_flSoundDurations[iSound];
+	}
+}
+#line 1389
+#endif
+
 // HACK HACK:  Do we need to pull the entire SENTENCEG_* wrapper over to the client .dll?
 #if defined( CLIENT_DLL )
 int SENTENCEG_Lookup(const char *sample)
@@ -1432,7 +1467,7 @@ static const char *UTIL_TranslateSoundName( const char *soundname, const char *a
 {
 	Assert( soundname );
 
-	if ( Q_stristr( soundname, ".wav" ) || Q_stristr( soundname, ".mp3" ) )
+	if ( Q_stristr( soundname, ".wav" ) || Q_stristr( soundname, ".ogg" ) )
 	{
 		if ( Q_stristr( soundname, ".wav" ) )
 		{
@@ -1487,6 +1522,62 @@ float CBaseEntity::GetSoundDuration( const char *soundname, char const *actormod
 	return enginesound->GetSoundDuration( PSkipSoundChars( UTIL_TranslateSoundName( soundname, actormodel ) ) );
 }
 
+#if defined( CLIENT_DLL )
+extern ConVar bm_killstreaks_voice_pack_file;
+
+bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
+{
+	C_BaseEntity::SetAllowPrecache( true );
+
+	KeyValues *pKV = new KeyValues( "KillStreakPackKeyValue" );
+	bool bLoaded = true;
+	if ( pKV )
+	{
+		bLoaded = pKV->LoadFromFile( filesystem, pszFile );
+		if ( !bLoaded )
+		{
+			Msg( "Killstreak Pack not found or error loading it!\n" );
+			if ( strcmp( pszFile, bm_killstreaks_voice_pack_file.GetDefault() ) )
+			{
+				Msg( "Loading Default Killstreak pack instead!\n" );
+				LoadVoicePack( bm_killstreaks_voice_pack_file.GetDefault() );
+			}
+			pKV->deleteThis();
+			C_BaseEntity::SetAllowPrecache( false );
+			return bLoaded;
+		}
+
+		sscanf( pKV->GetName(), "%63[^.]", m_szVoicePack );
+		DevMsg( "Loading Killstreak Pack: %s\n", m_szVoicePack );
+
+		for ( KeyValues *pSound = pKV; pSound; pSound = pSound->GetNextKey() )
+		{
+			const char *pszSound = pSound->GetName();
+			DevMsg( "Precaching soundname %s\n", pszSound );
+			g_SoundEmitterSystem.PrecacheScriptSound( pszSound );
+			m_flSoundDurations[ SoundnameToId( pszSound, true ) ] = C_BaseEntity::GetSoundDuration( pszSound, NULL );
+		}
+	}
+
+	pKV->deleteThis();
+	C_BaseEntity::SetAllowPrecache( false );
+	return bLoaded;
+}
+
+bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
+{
+	switch ( iTeam )
+	{
+	case FIRST_GAME_TEAM:
+		return LoadVoicePack( bm_marine_announcer.GetString() );
+	case FIRST_GAME_TEAM + 1:
+		return LoadVoicePack( bm_scientist_announcer.GetString() );
+	default:
+		return LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() );
+	}
+}
+#line 1493
+#endif
 #if !defined( CLIENT_DLL )
 void CBaseEntity::EmitSentenceByIndex( IRecipientFilter& filter, int iEntIndex, int iChannel, int iSentenceIndex, 
 	float flVolume, soundlevel_t iSoundlevel, int iFlags /*= 0*/, int iPitch /*=PITCH_NORM*/,

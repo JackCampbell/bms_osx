@@ -27,7 +27,7 @@ extern IClientMode *GetClientModeNormal();
 
 class CHudFreezePanel : public vgui::EditablePanel, public CHudElement
 {
-	DECLARE_CLASS_SIMPLE( CHudFreezePanel, vgui::EditablePanel );
+	DECLARE_CLASS_SIMPLE( CHudFreezePanel, EditablePanel );
 
 public:
 	CHudFreezePanel( const char *pElementName );

@@ -1019,6 +1019,35 @@ void Frame::MoveToCenterOfScreen()
 	SetPos((ww - GetWide()) / 2, (wt - GetTall()) / 2);
 }
 
+static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+{
+	double flTall = rootTall;
+	double scale = 0.0;
+	if ( nProportionalMode == 0 )
+	{
+		scale = flTall / 480.0;
+	}
+	else if ( nProportionalMode == 1 )
+	{
+		scale = flTall / 1080.0;
+	}
+	return scale;
+}
+
+static inline int ProportionalRound( double flValue )
+{
+	flValue += 6755399441055744.0;
+	return *(int *)&flValue;
+}
+
+static inline int GetProportionalNormalizedValue( int nProportionalMode, int rootTall, int scaledValue )
+{
+	double flValue = scaledValue;
+	double scale = GetProportionalScale( nProportionalMode, rootTall );
+	return ProportionalRound( flValue / scale );
+}
+
+#line 1022
 
 void Frame::LayoutProportional( FrameButton *bt )
 {
@@ -1029,10 +1058,9 @@ void Frame::LayoutProportional( FrameButton *bt )
 		int screenW, screenH;
 		surface()->GetScreenSize( screenW, screenH );
 
-		int proW,proH;
-		surface()->GetProportionalBase( proW, proH );
 
-		scale =	( (float)( screenH ) / (float)( proH ) );
+
+		scale =	GetProportionalNormalizedValue( GetProportionalMode(), screenH, 1 );
 	}
 
 	bt->SetSize( (int)( FrameButton::GetButtonSide( this ) * scale ), (int)( FrameButton::GetButtonSide( this ) * scale ) );
@@ -1140,7 +1168,7 @@ void Frame::OnFrameFocusChanged(bool bHasFocus)
 	}
 
 	// set our background color
-	if (bHasFocus)
+	if (bHasFocus && !m_bDisableFadeEffect)
 	{
 		if (m_flFocusTransitionEffectTime && ( !m_bDisableFadeEffect ))
 		{
@@ -1151,7 +1179,7 @@ void Frame::OnFrameFocusChanged(bool bHasFocus)
 			SetBgColor(m_InFocusBgColor);
 		}
 	}
-	else
+	else if (!bHasFocus && !m_bDisableFadeEffect)
 	{
 		if (m_flFocusTransitionEffectTime && ( !m_bDisableFadeEffect ))
 		{
@@ -1267,10 +1295,9 @@ void Frame::PerformLayout()
 		int screenW, screenH;
 		surface()->GetScreenSize( screenW, screenH );
 
-		int proW,proH;
-		surface()->GetProportionalBase( proW, proH );
 
-		scale =	( (float)( screenH ) / (float)( proH ) );
+
+		scale =	GetProportionalNormalizedValue( GetProportionalMode(), screenH, 1 );
 	}
 	
 #if !defined( _X360 )

@@ -289,6 +289,29 @@ def main():
             print(os.path.join(DEC, stem + '.c'))
     elif cmd == 'variants':
         variants(select(rest[:1])[0], rest[1], rest[2:])
+    elif cmd == 'vmatch':
+        # vmatch <tu> <obj.o ...>: score variant objects against the TU's retail functions
+        import fnmatch_named as fm
+        R = fm.load_retail(RETAIL)
+        f = select(rest[:1])[0]
+        mfuncs = manifest_tus()[f]
+        base, _ = status_rows(R, f, mfuncs)
+        base = {m['name']: s for m, s in base}
+        for obj in rest[1:]:
+            ours = {fn['name']: fn for fn in fm.obj_functions(obj)}
+            ex, moved = 0, []
+            for m in mfuncs:
+                fn = ours.get(m['name']) or all_functions().get(m['name'])
+                st = 'missing'
+                if fn is not None:
+                    rb = fm.retail_bytes(R, m['srv'], m['size'])
+                    st = 'exact' if fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']) \
+                        else f"diff({fn['size']}/{m['size']})"
+                ex += st == 'exact'
+                if (st == 'exact') != (base[m['name']] == 'exact') or (st != 'exact' and st[:12] != base[m['name']][:12]):
+                    moved.append(f"   {base[m['name']][:16]:16} -> {st:16} {m['dem'][:70]}")
+            print(f'{obj}: {ex}/{len(mfuncs)} exact')
+            print('\n'.join(moved))
     elif cmd == 'hvariants':
         # header variants: each TU copy includes a copy of the header right after cbase.h,
         # so the header's include guard skips the real one

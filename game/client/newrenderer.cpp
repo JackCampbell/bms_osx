@@ -1984,7 +1984,7 @@ newCodeLight_Point_t *CNewRenderer::CreateCodePointLight( int nQualityLevel )
 		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
 		return NULL;
 	}
-	if ( m_nProceduralLightQuality < nQualityLevel )
+	if ( nQualityLevel > m_nProceduralLightQuality )
 	{
 		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
 		return NULL;
@@ -2051,7 +2051,7 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		newLightShadowFace_t &face = pLight->m_Faces[i];
 		face.m_pPointLight = pLight;
 		if ( !pLight->m_bFaceEnabled[i] )
-			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
 		switch ( face.m_nShadowType )
 		{
 		case NEWLIGHT_SHADOW_STATIONARY:
@@ -2092,7 +2092,7 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 			nShadowedFaces++;
 	}
 
-	if ( nShadowedFaces )
+	if ( nShadowedFaces > 0 )
 	{
 		pLight->m_bShadowSlotsAssigned = AllocPointShadowSlots( pLight, nShadowedFaces );
 		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
@@ -2216,7 +2216,7 @@ newCodeLight_Spot_t *CNewRenderer::CreateCodeSpotLight( int nQualityLevel )
 		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
 		return NULL;
 	}
-	if ( m_nProceduralLightQuality < nQualityLevel )
+	if ( nQualityLevel > m_nProceduralLightQuality )
 	{
 		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
 		return NULL;
@@ -2427,7 +2427,7 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
 	pRenderContext->PopRenderTargetAndViewport();
 }
 
-void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView )
+void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID )
 {
 	VPROF_BUDGET( "CNewRenderer::UpdatePerCamera", "DEFERRED_LIGHTS" );
 

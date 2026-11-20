@@ -35,9 +35,9 @@
 
 
 ConVar g_Language( "g_Language", "0", FCVAR_REPLICATED );
-ConVar sk_autoaim_mode( "sk_autoaim_mode", "1", FCVAR_ARCHIVE | FCVAR_REPLICATED );
 
 #ifndef CLIENT_DLL
+ConVar sk_autoaim_mode( "sk_autoaim_mode", "1", FCVAR_ARCHIVE | FCVAR_REPLICATED );
 ConVar log_verbose_enable( "log_verbose_enable", "0", FCVAR_GAMEDLL, "Set to 1 to enable verbose server log on the server." );
 ConVar log_verbose_interval( "log_verbose_interval", "3.0", FCVAR_GAMEDLL, "Determines the interval (in seconds) for the verbose server log." );
 #endif // CLIENT_DLL
@@ -202,21 +202,36 @@ CBaseEntity *CGameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 // checks if the spot is clear of players
 bool CGameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlayer, bool bCheckPVS )
 {
-	CBaseEntity *ent = NULL;
-
-	if ( !pSpot->IsTriggered( pPlayer ) )
+	bool bValid = pSpot->IsTriggered( pPlayer );
+	if ( bValid )
 	{
-		return false;
+		Vector vecMins = pPlayer->GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
+		Vector vecMaxs = pPlayer->GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
+
+		if ( bCheckPVS )
+		{
+			CBaseEntity *ent = NULL;
+			while ( ( ent = UTIL_EntitiesInPVS( pSpot, ent ) ) != NULL )
+			{
+				// if ent is a client, don't spawn in its view
+				if ( ent->IsPlayer() && ent->entindex() != pPlayer->entindex() )
+					return false;
+			}
+		}
+
+		CBaseEntity *pList[32];
+		CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );
+		int count = UTIL_EntitiesInBox( vecMins, vecMaxs, &boxEnum );
+		for ( int i = 0; i < count; i++ )
+		{
+			// if ent is a client, don't spawn on 'em
+			if ( pList[i]->IsPlayer() && pList[i]->entindex() != pPlayer->entindex() )
+				return false;
+		}
 	}
 
-	for ( CEntitySphereQuery sphere( pSpot->GetAbsOrigin(), 128 ); (ent = sphere.GetCurrentEntity()) != NULL; sphere.NextEntity() )
-	{
-		// if ent is a client, don't spawn on 'em
-		if ( ent->IsPlayer() && ent != pPlayer )
-			return false;
-	}
-
-	return true;
+	return bValid;
+#line 220
 }
 
 //=========================================================
@@ -572,11 +587,15 @@ void CGameRules::FrameUpdatePostEntityThink()
 
 // Hook into the convar from the engine
 ConVar skill( "skill", "1" );
+ConVar skill_puzzle( "skill_puzzle", "2" );
+#line 575
 
 void CGameRules::Think()
 {
 	GetVoiceGameMgr()->Update( gpGlobals->frametime );
 	SetSkillLevel( skill.GetInt() );
+	SetSkillPuzzleLevel( skill_puzzle.GetInt() );
+#line 580
 
 	if ( log_verbose_enable.GetBool() )
 	{
@@ -871,10 +890,10 @@ void CGameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 		pPlayer->SetHaptics( iHH != 0 );
 	}
 }
-
+#if 0
 CTacticalMissionManager *CGameRules::TacticalMissionManagerFactory( void )
 {
 	return new CTacticalMissionManager;
 }
-
+#endif
 #endif

@@ -68,7 +68,7 @@ BEGIN_VS_SHADER_FLAGS( depthcopy, "Help for depthcopy", SHADER_NOT_EDITABLE )
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
 
 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
-			pShaderAPI->SetVertexShaderConstant( 10, state.m_vecData2[0].Base(), 1 );
+			pShaderAPI->SetVertexShaderConstant( 10, state.m_vecLightShadowRect[0].Base(), 1 );
 
 			pShaderAPI->SetAutoConstantsEnabledDisabled( true );
 		}

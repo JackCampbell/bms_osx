@@ -9,7 +9,7 @@
 #include "beam_shared.h"
 #include "ndebugoverlay.h"
 #include "filters.h"
-
+#define SF_BEAM_RINGPOINT		0x0400	// name unknown; Strike draws a ring of m_radius around the entity
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -33,6 +33,8 @@ public:
 	void	Spawn( void );
 	void	Precache( void );
 	void	Activate( void );
+	virtual void OnRestore( void );
+#line 36
 
 	void	StrikeThink( void );
 	void	UpdateThink( void );
@@ -279,6 +281,21 @@ void CEnvBeam::InputToggle( inputdata_t &inputdata )
 	}
 }
 
+void CEnvBeam::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( m_active )
+	{
+		TurnOn();
+	}
+	else
+	{
+		TurnOff();
+#line 279
+	}
+}
+
 
 //-----------------------------------------------------------------------------
 // Purpose: Input handler for making the beam strike once. This will not affect
@@ -377,7 +394,7 @@ void CEnvBeam::StrikeThink( void )
 //-----------------------------------------------------------------------------
 void CEnvBeam::Strike( void )
 {
-	CBroadcastRecipientFilter filter;
+	CReliableBroadcastRecipientFilter filter;
 
 	CBaseEntity *pStart = RandomTargetname( STRING(m_iszStartEntity) );
 	CBaseEntity *pEnd = RandomTargetname( STRING(m_iszEndEntity) );
@@ -390,7 +407,29 @@ void CEnvBeam::Strike( void )
 	int pointStart = IsStaticPointEntity( pStart );
 	int pointEnd = IsStaticPointEntity( pEnd );
 
-	if ( pointStart || pointEnd )
+	if ( m_spawnflags & SF_BEAM_RINGPOINT )
+	{
+		te->BeamRingPoint( filter, 0.0,
+			GetAbsOrigin(),
+			m_radius,
+			m_radius,
+			m_spriteTexture,
+			0,	// No halo
+			m_frameStart,
+			(int)m_flFrameRate,
+			m_life,
+			m_boltWidth,
+			0,	// No spread
+			m_noiseAmplitude,
+			m_clrRender->r,
+			m_clrRender->g,
+			m_clrRender->b,
+			m_clrRender->a,
+			m_speed,
+			m_life == 0 ? FBEAM_FOREVER : 0 );
+	}
+	else if ( pointStart || pointEnd )
+#line 394
 	{
 		if ( m_spawnflags & SF_BEAM_RING )
 		{

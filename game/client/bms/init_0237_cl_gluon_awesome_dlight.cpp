@@ -320,8 +320,9 @@ void C_Weapon_Gluon::WeaponPerformGluonTrace_DLL( Vector &vecForward, Vector &ve
 		return;
 
 	const Vector &vecSpread = GetBulletSpread( WEAPON_ATTACK_PRIMARY );
-	float flNoiseX = m_EndNoiseX.Sample();
-	float flNoiseY = m_EndNoiseY.Sample();
+	float flFrameTime = gpGlobals->frametime;
+	float flNoiseX = m_EndNoiseX.Sample( flFrameTime );
+	float flNoiseY = m_EndNoiseY.Sample( flFrameTime );
 	vecForward += vecRight * ( vecSpread.x * flNoiseX ) + vecUp * ( vecSpread.y * flNoiseY );
 }
 
@@ -421,8 +422,9 @@ void C_Weapon_Gluon::ClientThink( void )
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
-	float flNoiseX = m_MiddleNoiseX.Sample();
-	float flNoiseY = m_MiddleNoiseY.Sample();
+	float flFrameTime = gpGlobals->frametime;
+	float flNoiseX = m_MiddleNoiseX.Sample( flFrameTime );
+	float flNoiseY = m_MiddleNoiseY.Sample( flFrameTime );
 
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );

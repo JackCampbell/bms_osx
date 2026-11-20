@@ -43,6 +43,10 @@
 	extern ILauncherMgr *g_pLauncherMgr;
 #endif
 
+#ifdef LINUX
+#include "SDL_syswm.h"
+#endif
+
 #include "tier0/icommandline.h"
 #include "tier0/memdbgon.h"
 
@@ -433,11 +437,14 @@ HRESULT IDirect3DDevice9::CreateTexture(UINT Width,UINT Height,UINT Levels,DWORD
 		}
 	}
 
-	if ( ( Format == D3DFMT_D16 ) || ( Format == D3DFMT_D24X8 ) || ( Format == D3DFMT_D24S8 ) )
+	if ( ( Format == D3DFMT_D16 ) || ( Format == D3DFMT_D24S8 ) || ( Format == D3DFMT_D24X4S4 ) || ( Format == D3DFMT_D15S1 ) ||
+		 ( Format == D3DFMT_D24X8 ) || ( Format == D3DFMT_D32 ) || ( Format == D3DFMT_D24FS8 ) ||
+		 ( Format == D3DFMT_NV_INTZ ) || ( Format == D3DFMT_NV_RAWZ ) || ( Format == D3DFMT_ATI_D16 ) || ( Format == D3DFMT_ATI_D24S8 ) )
 	{
 		key.m_texFlags |= kGLMTexIsDepth;
 	}
-	if ( Format == D3DFMT_D24S8 )
+	if ( ( Format == D3DFMT_D24S8 ) || ( Format == D3DFMT_D24X4S4 ) || ( Format == D3DFMT_D15S1 ) || ( Format == D3DFMT_D24FS8 ) ||
+		 ( Format == D3DFMT_ATI_D24S8 ) )
 	{
 		key.m_texFlags |= kGLMTexIsStencil;
 	}
@@ -468,6 +475,22 @@ HRESULT IDirect3DDevice9::CreateTexture(UINT Width,UINT Height,UINT Levels,DWORD
 	dxtex->m_surfZero->m_tex	=	tex;
 	dxtex->m_surfZero->m_face	=	0;
 	dxtex->m_surfZero->m_mip	=	0;
+
+	memset( &dxtex->m_tex->m_sharedHandle, 0, sizeof( dxtex->m_tex->m_sharedHandle ) );
+#ifdef LINUX
+	if ( pSharedHandle )
+	{
+		SDL_SysWMinfo info;
+		SDL_VERSION( &info.version );
+		SDL_GetWindowWMInfo( (SDL_Window *)g_pLauncherMgr->GetWindowRef(), &info );
+		void *pMainContext = g_pLauncherMgr->GetMainContext();
+		dxtex->m_tex->m_sharedHandle.m_pContext = pMainContext;
+		dxtex->m_tex->m_sharedHandle.m_pDisplay = info.info.x11.display;
+		dxtex->m_tex->m_sharedHandle.m_window = info.info.x11.window;
+		dxtex->m_tex->m_sharedHandle.m_texName = dxtex->m_tex->m_texName;
+		*pSharedHandle = &dxtex->m_tex->m_sharedHandle;
+	}
+#endif
 	
 	GLMPRINTF(("-A- IDirect3DDevice9::CreateTexture created '%s' @ %08x (GLM %08x) %s",tex->m_layout->m_layoutSummary, dxtex, tex, pDebugLabel ? pDebugLabel : "" ));
 	
@@ -1147,9 +1170,15 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 
 	pCaps->TextureFilterCaps			=	D3DPTFILTERCAPS_MINFANISOTROPIC | D3DPTFILTERCAPS_MAGFANISOTROPIC;
 
-	pCaps->MaxTextureWidth				=	4096;
-	pCaps->MaxTextureHeight				=	4096;
-	pCaps->MaxVolumeExtent				=	1024;	//guesses
+	GLint nMaxTextureSize, nMax3DTextureSize;
+	gGL->glGetIntegerv( GL_MAX_TEXTURE_SIZE, &nMaxTextureSize );
+	gGL->glGetIntegerv( GL_MAX_3D_TEXTURE_SIZE, &nMax3DTextureSize );
+	pCaps->MaxTextureWidth				=	nMaxTextureSize;
+	pCaps->MaxTextureHeight				=	nMaxTextureSize;
+	pCaps->MaxVolumeExtent				=	nMax3DTextureSize;
+	Msg( "D3DCAPS9: MaxTextureWidth  - %d\n", pCaps->MaxTextureWidth );
+	Msg( "D3DCAPS9: MaxTextureHeight - %d\n", pCaps->MaxTextureHeight );
+	Msg( "D3DCAPS9: MaxVolumeExtent  - %d\n", pCaps->MaxVolumeExtent );
 
 	pCaps->MaxTextureAspectRatio		=	0;		// imply no limit on AR
 
@@ -1169,7 +1198,7 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 
 	// start it out set to '2'.
 	// turn it off, if we're in GLSL mode but do not have native clip plane capability.
-	pCaps->MaxUserClipPlanes			=	2;		// assume good news
+	pCaps->MaxUserClipPlanes			=	6;		// assume good news
 
 	// is user asking for it to be off ?
 	if ( CommandLine()->CheckParm( "-nouserclip" ) )
@@ -1180,7 +1209,7 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 	pCaps->MaxVertexBlendMatrices		=	0;		// see if anyone cares
 	pCaps->MaxVertexBlendMatrixIndex	=	0;		// see if anyone cares
 
-	pCaps->MaxPrimitiveCount			=	32768;	// guess
+	pCaps->MaxPrimitiveCount			=	0x200000;	// guess
 	pCaps->MaxStreams					=	D3D_MAX_STREAMS;		// guess
 
 	pCaps->VertexShaderVersion			=	0x300;	// model 3.0
@@ -1196,9 +1225,9 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 	// pCaps->m_SupportsPixelShaders_2_b = ( ( caps.PixelShaderVersion & 0xffff ) >= 0x0200) && (caps.PS20Caps.NumInstructionSlots >= 512);
 	//pCaps->m_SupportsPixelShaders_2_b = 1;
 
-	pCaps->NumSimultaneousRTs					=	1;         // Will be at least 1
-	pCaps->MaxVertexShader30InstructionSlots	=	0; 
-	pCaps->MaxPixelShader30InstructionSlots		=	0;
+	pCaps->NumSimultaneousRTs					=	4;         // Will be at least 1
+	pCaps->MaxVertexShader30InstructionSlots	=	32768; 
+	pCaps->MaxPixelShader30InstructionSlots		=	32768;
 
 #if DX_TO_GL_ABSTRACTION
 	pCaps->FakeSRGBWrite			=	!glmRendererInfo.m_hasGammaWrites;
@@ -1357,8 +1386,6 @@ HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORM
 													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
 						break;
 
-//$ TODO: Need to merge bitmap changes over from Dota to get these formats.
-#if 0
 						case D3DFMT_A2R10G10B10:	legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
 													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
 						break;
@@ -1366,7 +1393,18 @@ HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORM
 						case D3DFMT_A2B10G10R10:	legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
 													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
 						break;
-#endif
+
+						case D3DFMT_R16F:			legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
+													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
+						break;
+
+						case D3DFMT_G16R16F:		legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
+													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
+						break;
+
+						case D3DFMT_UNNAMED_27:		legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
+													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
+						break;
 
 						case D3DFMT_R32F:			legalUsage	=	D3DUSAGE_DYNAMIC | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_QUERY_FILTER;
 													legalUsage |=	D3DUSAGE_RENDERTARGET | D3DUSAGE_QUERY_SRGBREAD | D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
@@ -1449,6 +1487,12 @@ HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORM
 							// just a guess on the legal usages
 						break;
 
+						case	D3DFMT_D24X8:		legalUsage =	D3DUSAGE_DYNAMIC | D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL;
+						break;
+
+						case	D3DFMT_D32:			legalUsage =	D3DUSAGE_DYNAMIC | D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL;
+						break;
+
 							// vendor formats... try marking these all invalid for now
 						case	D3DFMT_NV_INTZ:
 						case	D3DFMT_NV_RAWZ:
@@ -1490,6 +1534,8 @@ HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORM
 						break;
 							
 						case	D3DFMT_D24S8:
+						case	D3DFMT_D24X8:
+						case	D3DFMT_D32:
 							result = S_OK;
 						break;
 						//** IDirect3D9::CheckDeviceFormat  adapter=0, DeviceType=   1:D3DDEVTYPE_HAL, AdapterFormat=       5:D3DFMT_X8R8G8B8, RType=   1:D3DRTYPE_SURFACE, CheckFormat=434f5441:UNKNOWN
@@ -1642,9 +1688,26 @@ HRESULT IDirect3D9::CheckDepthStencilMatch(UINT Adapter,D3DDEVTYPE DeviceType,D3
 	{
 		case	D3DFMT_X8R8G8B8:
 		{
-			if ( (RenderTargetFormat == D3DFMT_A8R8G8B8) && (DepthStencilFormat == D3DFMT_D24S8) )
+			if ( (DepthStencilFormat == D3DFMT_D24S8) || (DepthStencilFormat == D3DFMT_D24X8) || (DepthStencilFormat == D3DFMT_D32) )
 			{
-				result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A8R8G8B8 )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A32B32G32R32F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A16B16G16R16F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A2R10G10B10 )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_A2B10G10R10 )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_R16F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_R32F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_G16R16F )
+					result = S_OK;
+				if ( RenderTargetFormat == D3DFMT_UNNAMED_27 )
+					result = S_OK;
 			}
 		}
 		break;
@@ -3683,75 +3746,45 @@ HRESULT IDirect3DDevice9::StretchRect(IDirect3DSurface9* pSourceSurface,CONST RE
 // other way when translating from D3D to GL at this level
 //
 // This returns a mask, since multiple GLSL "varyings" can be tagged with centroid
-static uint32 CentroidMaskFromName( bool bPixelShader, const char *pName )
+static uint32 CentroidMaskFromName( const char *pName )
 {
-	// Important note: This code has been customized for TF2 - don't blindly merge it into other branches!
 	if ( !pName )
 		return 0;
-	
+
 	// Important: The centroid bitflags must match between all linked vertex/pixel shaders!
-	if ( bPixelShader )
+	if ( V_stristr( pName, "gbbrush_gbuffer_vs" ) || V_stristr( pName, "gbbrush_gbuffer_ps" ) )
 	{
-		if ( V_stristr( pName, "lightmappedgeneric_ps" ) || V_strstr( pName, "worldtwotextureblend_ps" ) )
-		{
-			return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
-		}
-		else if ( V_stristr( pName, "lightmappedreflective_ps" ) )
-		{
-			return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
-		}
-		else if ( V_stristr( pName, "water_ps" ) )
-		{
-			return 0xC0;
-		}
-		else if ( V_stristr( pName, "shadow_ps" ) )
-		{
-			return 0x1F;
-		}
-		else if ( V_stristr( pName, "ShatteredGlass_ps" ) )
-		{
-			return 0xC;
-		}
-		else if ( V_stristr( pName, "WorldVertexAlpha_ps" ) || V_stristr( pName, "WorldVertexTransition_ps" ) )
-		{
-			// These pixel shaders want centroid but shouldn't be used
-			Assert(0);
-			return 0;
-		}
-		else if ( V_stristr( pName, "flashlight_ps" ) )
-		{
-			return 0xC;
-		}
+		return (0x01 << 3); // iterator 3
 	}
-	else // vertex shader
+	else if ( V_stristr( pName, "gbbrush_linux_vs" ) || V_stristr( pName, "gbbrush_linux_ps" ) ||
+		V_stristr( pName, "gbbrush_vs" ) || V_stristr( pName, "gbbrush_ps" ) ||
+		V_stristr( pName, "lightmappedcleaned_vs" ) || V_stristr( pName, "lightmappedcleaned_ps" ) ||
+		V_stristr( pName, "lightmappedgeneric_vs" ) || V_stristr( pName, "lightmappedgeneric_ps" ) )
 	{
-		// Vertex shaders also
-		if ( V_stristr( pName, "lightmappedgeneric_vs" ) )
-		{
-			return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
-		}
-		else if ( V_stristr( pName, "lightmappedreflective_vs" ) )
-		{
-			return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
-		}
-		else if ( V_stristr( pName, "water_vs" ) )
-		{
-			return 0xC0;
-		}
-		else if ( V_stristr( pName, "shadow_vs" ) )
-		{
-			return 0x1F;
-		}
-		else if ( V_stristr( pName, "ShatteredGlass_vs" ) )
-		{
-			return 0xC;
-		}
-		else if ( V_stristr( pName, "flashlight_vs" ) )
-		{
-			return 0xC;
-		}
+		return (0x01 << 2) | (0x01 << 3); // iterators 2 and 3
 	}
-	
+	else if ( V_stristr( pName, "lightmappedreflective_vs" ) || V_stristr( pName, "lightmappedreflective_ps" ) )
+	{
+		return (0x01 << 6) | (0x01 << 7); // iterators 6 and 7
+	}
+	else if ( V_stristr( pName, "shadow_vs" ) || V_stristr( pName, "shadow_ps" ) )
+	{
+		return 0x1F;
+	}
+	else if ( V_stristr( pName, "shatteredglass_vs" ) || V_stristr( pName, "shatteredglass_ps" ) )
+	{
+		return (0x01 << 2); // iterator 2
+	}
+	else if ( V_stristr( pName, "water_vs" ) || V_stristr( pName, "water_ps" ) )
+	{
+		return 0xC0;
+	}
+	else if ( V_stristr( pName, "worldvertexalpha_vs" ) || V_stristr( pName, "worldvertexalpha_ps" ) ||
+		V_stristr( pName, "worldvertextransition_vs" ) || V_stristr( pName, "worldvertextransition_ps" ) )
+	{
+		return (0x01 << 1); // iterator 1
+	}
+
 	// This shader doesn't have any centroid iterators
 	return 0;
 }
@@ -3764,74 +3797,14 @@ static int ShadowDepthSamplerMaskFromName( const char *pName )
 	if ( !pName )
 		return 0;	
 	
-	if ( V_stristr( pName, "water_ps" ) )
-	{
-		return (1<<7);
-	}
-	else if ( V_stristr( pName, "infected_ps" ) )
+	if ( V_stristr( pName, "csmshadowbuffer_ps" ) )
 	{
 		return (1<<1);
 	}
-	else if ( V_stristr( pName, "phong_ps" ) )
+	else if ( V_stristr( pName, "gblight_ps" ) )
 	{
-		return (1<<4) | (1<<15);
+		return (1<<3);
 	}
-	else if ( V_stristr( pName, "vertexlit_and_unlit_generic_bump_ps" ) )
-	{
-		return (1<<8) | (1<<15);
-	}
-	else if ( V_stristr( pName, "vertexlit_and_unlit_generic_ps" ) )
-	{
-		return (1<<8) | (1<<15);
-	}
-	else if ( V_stristr( pName, "eye_refract_ps" ) )
-	{
-		return (1<<6);
-	}
-	else if ( V_stristr( pName, "eyes_flashlight_ps" ) )
-	{
-		return (1<<4);
-	}
-	else if ( V_stristr( pName, "worldtwotextureblend_ps" ) ) 
-	{
-		return (1<<7);
-	}
-	else if ( V_stristr( pName, "teeth_flashlight_ps" ) ) 
-	{
-		return (1<<2);
-	}
-	else if ( V_stristr( pName, "flashlight_ps" ) ) // substring of above, make sure this comes last!!
-	{
-		return (1<<7);
-	}
-	else if ( V_stristr( pName, "lightmappedgeneric_ps" ) )
-	{
-		return (1<<15);
-	}
-	else if ( V_stristr( pName, "deferred_global_light_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "global_lit_simple_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "lightshafts_ps" ) )
-	{
-		return (1<<1);
-	}	
-	else if ( V_stristr( pName, "multiblend_combined_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "multiblend_ps" ) )
-	{
-		return (1<<14);
-	}	
-	else if ( V_stristr( pName, "customhero_ps" ) )
-	{
-		return (1<<14);
-	}	
 
 	// This shader doesn't have a shadow depth map sampler
 	return 0;
@@ -3849,9 +3822,16 @@ HRESULT IDirect3DDevice9::CreatePixelShader(CONST DWORD* pFunction,IDirect3DPixe
 	GL_PUBLIC_ENTRYPOINT_CHECKS( this );
 	HRESULT	result = D3DERR_INVALIDCALL;
 	*ppShader = NULL;
+
+	int nStaticIndex = -1;
+	int nDynamicIndex = -1;
+	if ( pDebugLabel )
+	{
+		sscanf( pDebugLabel, "%*s %*s %*s %d %*s %d", &nStaticIndex, &nDynamicIndex );
+	}
 	
 	int nShadowDepthSamplerMask = ShadowDepthSamplerMaskFromName( pShaderName );
-	uint nCentroidMask = CentroidMaskFromName( true, pShaderName );
+	uint nCentroidMask = CentroidMaskFromName( pShaderName );
 
 	if ( pCentroidMask )
 	{
@@ -4141,7 +4121,7 @@ HRESULT IDirect3DDevice9::CreateVertexShader(CONST DWORD* pFunction, IDirect3DVe
 	HRESULT	result = D3DERR_INVALIDCALL;
 	*ppShader = NULL;
 
-	uint32 nCentroidMask = CentroidMaskFromName( false, pShaderName );
+	uint32 nCentroidMask = CentroidMaskFromName( pShaderName );
 			
 	{
 		int numTranslations = 1;
@@ -4177,7 +4157,7 @@ HRESULT IDirect3DDevice9::CreateVertexShader(CONST DWORD* pFunction, IDirect3DVe
 			glslVertexShaderOptions |= D3DToGL_OptionDoUserClipPlanes; 
 		}
 			
-		if ( !CommandLine()->CheckParm("-disableboneuniformbuffers") )
+		if ( gGL->m_bUseBoneUniformBuffers )
 		{
 			// If using GLSL, enabling a uniform buffer specifically for bone registers. (Not currently supported with ARB shaders, which are not optimized at all anyway.)
 			glslVertexShaderOptions |= D3DToGL_OptionGenerateBoneUniformBuffer;

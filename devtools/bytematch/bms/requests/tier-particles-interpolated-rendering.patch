@@ -1,0 +1,19 @@
+diff --git a/public/particles/particles.h b/public/particles/particles.h
+index 139f7fa18..3e8182268 100644
+--- a/public/particles/particles.h
++++ b/public/particles/particles.h
+@@ -1242,6 +1242,14 @@ public:
+ 		return m_pParticleMemory;
+ 	}
+ 
++	FORCEINLINE bool IsUsingInterpolatedRendering( void ) const
++	{
++		return (
++			( m_flTargetDrawTime < m_flCurTime ) &&
++			( m_flTargetDrawTime >= m_flPrevSimTime ) &&
++			( GetPrevAttributeMemory() ) );
++	}
++
+ 	CParticleCollection *GetNextCollectionUsingSameDef() { return m_pNextDef; }
+ 
+ 	CUtlReference< CSheet > m_Sheet;
