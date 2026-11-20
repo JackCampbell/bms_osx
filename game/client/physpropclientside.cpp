@@ -710,10 +710,7 @@ static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmode
 	{
 		if ( vecVel.IsZero( 0.01f ) )
 		{
-			vecVel = Vector(
-				( (float)rand() / 32767.0f ) * 1332.0f - 666.0f,
-				( (float)rand() / 32767.0f ) * 1332.0f - 666.0f,
-				( (float)rand() / 32767.0f ) * 1332.0f - 666.0f );
+			vecVel.Random( -666.0f, 666.0f );
 		}
 
 		float flLen = vecVel.NormalizeInPlace();
