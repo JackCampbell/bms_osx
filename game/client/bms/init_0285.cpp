@@ -118,14 +118,14 @@ static inline bool GetControllerHint( const SpectatorHintDef_t &def, SpectatorHi
 		return false;
 
 	hint.m_wszGlyph[0] = BmsUI_GetControllerGlyph( origin );
-	if ( hint.m_wszGlyph[0] )
-		return true;
+	if ( !hint.m_wszGlyph[0] )
+	{
+		const wchar_t *pwszOrigin = g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin );
+		if ( !pwszOrigin || !*pwszOrigin )
+			return false;
 
-	const wchar_t *pwszOrigin = g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin );
-	if ( !pwszOrigin || !*pwszOrigin )
-		return false;
-
-	V_wcsncpy( hint.m_wszKey, pwszOrigin, sizeof( hint.m_wszKey ) );
+		V_wcsncpy( hint.m_wszKey, pwszOrigin, sizeof( hint.m_wszKey ) );
+	}
 	return true;
 }
 
@@ -138,11 +138,12 @@ void CBlackMesaSpectatorGUI::UpdateHints()
 	if ( pPlayer )
 		iTeam = pPlayer->GetTeamNumber();
 
-	const char *pszTeamLabel;
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-		pszTeamLabel = ( iTeam == TEAM_SPECTATOR ) ? "#BMS_Spec_JoinGame" : "#BMS_Spec_ChangeTeam";
-	else
-		pszTeamLabel = ( iTeam == TEAM_SPECTATOR ) ? "#BMS_Spec_JoinGame" : NULL;
+	bool bTeamplay = g_pGameRules && g_pGameRules->IsTeamplay();
+	const char *pszTeamLabel = NULL;
+	if ( iTeam == TEAM_SPECTATOR )
+		pszTeamLabel = "#BMS_Spec_JoinGame";
+	else if ( bTeamplay )
+		pszTeamLabel = "#BMS_Spec_ChangeTeam";
 
 	SpectatorHintDef_t hints[] =
 	{
@@ -161,8 +162,7 @@ void CBlackMesaSpectatorGUI::UpdateHints()
 		SpectatorHint_t hint = {};
 		hint.m_pwszLabel = BmsUI_Localize( hints[i].m_pszLabel );
 
-		bool bFound = bController ? ::GetControllerHint( hints[i], hint ) : ::GetKeyboardHint( hints[i], hint );
-		if ( bFound )
+		if ( bController ? ::GetControllerHint( hints[i], hint ) : ::GetKeyboardHint( hints[i], hint ) )
 			m_Hints.AddToTail( hint );
 	}
 }
