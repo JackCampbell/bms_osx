@@ -183,13 +183,14 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 		vecDir.z = 0;
 		VectorNormalize( vecDir );
 
-		Vector vecPos = vecTip + vecDir * 32.0f;
-		vecPos.z += 16.0f;
+		Vector vecPos;
+		vecPos.z = vecTip.z + 16.0f;
+		vecPos.x = vecTip.x + vecDir.x * 32.0f;
+		vecPos.y = vecTip.y + vecDir.y * 32.0f;
 
 		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
 
-		CTakeDamageInfo info( this, this, 100.0f, DMG_CRUSH | DMG_ALWAYSGIB );
-		RadiusDamage( info, vecPos, 90.0f, CLASS_NONE, this );
+		RadiusDamage( CTakeDamageInfo( this, this, 100.0f, DMG_CRUSH | DMG_ALWAYSGIB ), vecPos, 90.0f, CLASS_NONE, this );
 
 		if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
 		{
