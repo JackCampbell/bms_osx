@@ -1942,6 +1942,26 @@ channel in 8 bits instead of 3; `ReadDelta` reads 8 or 3 bits on the flag. bms-e
 engine_srv `servermsghandler`, engine.so `cl_main`, `snd_dma`; client.so (int-4 9ebdc881) `c_baseanimating`,
 `c_baseentity`, `c_baseflex`, `c_func_tracktrain`. +7, 0 losses.
 
+### 117. `MATERIAL_VERTEX_FORMAT_MODEL` includes `VERTEX_FORMAT_PAD_POS_NORM` (intake `small-istudiorender-pad-pos-norm.patch`)
+
+`public/istudiorender.h`: bms-small-r2 (5519e61fb) found retail `CStudioRenderContext::CalculateVertexFormat`'s DX8
+non-skinned return 0xa0807 and DX9 loop constant 0xa0803 (ours 0xa0007 / 0xa0003); the skinned format keeps no
+0x800. `studiorendercontext.cpp` is the only user; materialsystem never includes the header. Strict (FASTAS + i386
+`as`, `.r3d`): studiorender_srv `studiorendercontext.o` 157 -> **158 / 161** (`CalculateVertexFormat`, 562 B);
+byte-identical: studiorender_srv `studiorender`, `r_studiodraw`, engine.so `l_studio`, `modelloader` (er3
+0e6e729a0), client.so `c_baseanimating`, `view` (int-4 9ebdc881).
+
+### 118. Empty `CNetworkString` constructor (intake `server-r2-networkstring-no-zero.patch`)
+
+`public/networkvar.h`: the `CNetworkString` member class's constructor no longer stores `'\0'` into the buffer
+(bms-server-r2 a2fc060db; retail's owning constructors don't). Server-only: no client TU declares a
+`CNetworkString`. Strict (int-4 9ebdc881 snapshot, base = this branch's previous `networkvar.h`, FASTAS + i386 `as`):
+server_srv `team.o` 136 -> **139 / 142** (`CTeam` C1/C2, factory `Create`), `colorcorrectionvolume.o` 124 -> **127 / 131**,
+`func_smokevolume.o` 111 -> **114 / 114**, `MaterialModifyControl.o` 122 -> **125 / 125** (constructors and factory
+each), `func_movelinear.o` 131 -> **132 / 137**, `slideshow_display.o` 137 -> **138 / 138** (factories); `player.o`
+606 / 631, `colorcorrection.o` 123 / 125, `env_projectedtexture.o` 98 / 100 unchanged (code changes in functions
+not exact either way); `bms_player.o` byte-identical. +14, 0 losses (bms-server-r2 measured +16 on its newer tree).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
