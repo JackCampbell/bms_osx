@@ -696,6 +696,18 @@ struct SClientRagdollParams
 		}
 	}
 
+	SClientRagdollParams( int _ragdollType, int _gibType, float _health )
+	{
+		ragdollType = _ragdollType;
+		gibType = _gibType;
+		health = _health;
+		deathFlags = 0;
+		for ( int i = 0; i < 3; i++ )
+		{
+			unknown10[i][0] = unknown10[i][1] = unknown10[i][2] = unknown10[i][3] = 255;
+		}
+	}
+
 	int ragdollType;
 	int gibType;
 	float health;
