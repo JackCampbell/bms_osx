@@ -2171,7 +2171,7 @@ void CNPC_Gonarch::PrescheduleThink()
 		dev_gonarch_healing_island_state.SetValue( -1 );
 	}
 
-	if ( m_bTouchKillActive && m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC && m_tGSState != GONARCHSTATE_CHASE_MAPC )
+	if ( m_bTouchKillActive && m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CHASE_MAPC && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC )
 	{
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 		float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
@@ -3543,8 +3543,10 @@ int CNPC_Gonarch::SelectScheduleDefault()
 					 IsCurSchedule( SCHED_GONARCH_ROAR ) || IsCurSchedule( SCHED_GONARCH_ROAR_QUICK ) ||
 					 IsCurSchedule( SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY ) || IsCurSchedule( SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY_QUICK );
 
-	myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable = IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) ||
-															 IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_AFTER_QUICK_ROAR );
+	if ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_AFTER_QUICK_ROAR ) )
+		myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable = true;
+	else
+		myParams.bDisableTheDisablingOfHeavyDmgInterruptDisable = false;
 
 	if ( m_iDeathTaunt != 1 && ( HasCondition( COND_ENEMY_DEAD ) || UTIL_GetLocalPlayer()->IsDead() ) )
 	{
@@ -3645,120 +3647,74 @@ int CNPC_Gonarch::SelectScheduleDefault()
 		iWeights[i] = 0;
 	}
 
-	if ( m_NPCState != NPC_STATE_COMBAT || !GetEnemy() )
-		return SCHED_GONARCH_PATROL_RUN;
-
-	// First, look for objects near ourselves
-	PhysicsObjectCriteria_t	criteria;
-	criteria.bPreferObjectsAlongTargetVector = false;
-	criteria.flNearRadius = (40*12);
-	criteria.flRadius = (250*12);
-	criteria.flTargetCone = -1.0f;
-	criteria.pTarget = GetEnemy();
-	criteria.vecCenter = GetAbsOrigin();
-
-	CBaseEntity *pTarget = FindPhysicsObjectTarget( criteria );
-	if ( pTarget == NULL && GetEnemy() )
+	CBaseEntity *pTarget = NULL;
+	if ( m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
 	{
-		// Use the same criteria, but search near the target instead of us
-		criteria.vecCenter = GetEnemy()->GetAbsOrigin();
-		pTarget = FindPhysicsObjectTarget( criteria );
-	}
-
-	ClearHintGroup();
-
-	GON_ATK_STATE_t &summon = myParams.m_AttackTimers[GON_ATK_SUMMON];
-	if ( myParams.m_iZone > 3 && HasCondition( COND_GONARCH_CAN_SUMMON ) && m_iNumLiveCrabs < 3 &&
-		 gpGlobals->curtime >= summon.m_flNextAttackTime && ( summon.m_nMaxInWindow <= 0 || summon.m_AttackTimes.Count() < summon.m_nMaxInWindow ) )
-	{
-		m_iNumLiveCrabs = 0;
-		return SCHED_GONARCH_SUMMON;
-	}
-
-	bool bFailedChase = GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY || GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ||
-						GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY_AFTER_QUICK_ROAR;
-
-	if ( HasCondition( COND_GONARCH_SHOCK_WAVE ) && m_tGSState == GONARCHSTATE_CUSTOM_AI )
-	{
-		iWeights[GON_ATK_SHOCKWAVE] += dev_gnwt_fa_ShockWave.GetInt();
-	}
-
-	bool bEnemyOccluded = false;
-	bool bFar = false;
-
-	if ( HasCondition( COND_ENEMY_UNREACHABLE ) )
-	{
-		bool bHasAttack = false;
-
-		if ( HasCondition( COND_GONARCH_CAN_SUMMON ) )
 		{
-			iWeights[GON_ATK_SUMMON] += dev_gnwt_SummonUn.GetInt();
-			bHasAttack = true;
-		}
+			// First, look for objects near ourselves
+			PhysicsObjectCriteria_t	criteria;
+			criteria.bPreferObjectsAlongTargetVector = false;
+			criteria.flNearRadius = (40*12);
+			criteria.flRadius = (250*12);
+			criteria.flTargetCone = -1.0f;
+			criteria.pTarget = GetEnemy();
+			criteria.vecCenter = GetAbsOrigin();
 
-		if ( myParams.m_iZone > 2 && !bFailedChase )
-		{
-			iWeights[GON_ATK_3] += dev_gnwt_ChaseTol.GetInt();
-			bHasAttack = true;
-		}
-
-		if ( pTarget )
-		{
-			iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackUn.GetInt();
-			bHasAttack = true;
-		}
-
-		if ( myParams.m_AttackTimers[GON_ATK_6].CanAttack() )
-		{
-			iWeights[GON_ATK_6] += dev_gnwt_Roar.GetInt();
-			bHasAttack = true;
-		}
-
-		if ( HasCondition( COND_HEAVY_DAMAGE ) )
-		{
-			Vector dir = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
-			VectorNormalize(dir);
-
-			GetMotor()->SetIdealYaw( -dir );
-
-			iWeights[GON_ATK_8] += dev_gnwt_Cover.GetInt();
-			bHasAttack = true;
-		}
-
-		if ( !HasCondition( COND_SEE_ENEMY ) )
-		{
-			iWeights[GON_ATK_7] += dev_gnwt_PatrolUn.GetInt();
-			bHasAttack = true;
-		}
-		else
-		{
-			if ( !IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_QUICK ) && HasCondition( COND_GONARCH_SPIT ) )
+			pTarget = FindPhysicsObjectTarget( criteria );
+			if ( pTarget == NULL && GetEnemy() )
 			{
-				iWeights[GON_ATK_SPIT] += dev_gnwt_SpitUn.GetInt();
+				// Use the same criteria, but search near the target instead of us
+				criteria.vecCenter = GetEnemy()->GetAbsOrigin();
+				pTarget = FindPhysicsObjectTarget( criteria );
+			}
+		}
+
+		ClearHintGroup();
+
+		GON_ATK_STATE_t &summon = myParams.m_AttackTimers[GON_ATK_SUMMON];
+		if ( myParams.m_iZone > 3 && HasCondition( COND_GONARCH_CAN_SUMMON ) && m_iNumLiveCrabs < 3 &&
+			 gpGlobals->curtime >= summon.m_flNextAttackTime && ( summon.m_nMaxInWindow <= 0 || summon.m_AttackTimes.Count() < summon.m_nMaxInWindow ) )
+		{
+			m_iNumLiveCrabs = 0;
+			return SCHED_GONARCH_SUMMON;
+		}
+
+		bool bFailedChase = GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY || GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ||
+							GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY_AFTER_QUICK_ROAR;
+
+		if ( HasCondition( COND_GONARCH_SHOCK_WAVE ) && m_tGSState == GONARCHSTATE_CUSTOM_AI )
+		{
+			iWeights[GON_ATK_SHOCKWAVE] += dev_gnwt_fa_ShockWave.GetInt();
+		}
+
+		bool bEnemyOccluded = false;
+		bool bFar = false;
+
+		if ( HasCondition( COND_ENEMY_UNREACHABLE ) )
+		{
+			bool bHasAttack = false;
+
+			if ( HasCondition( COND_GONARCH_CAN_SUMMON ) )
+			{
+				iWeights[GON_ATK_SUMMON] += dev_gnwt_SummonUn.GetInt();
 				bHasAttack = true;
 			}
 
-			if ( HasCondition( COND_GONARCH_BALLSPIT ) )
+			if ( myParams.m_iZone > 2 && !bFailedChase )
 			{
-				int nWeight = 0;
-				if ( myParams.m_iZone != 0 )
-				{
-					if ( myParams.m_flEnemyDist >= 700 )
-					{
-						nWeight = dev_gnwt_BallspitUn.GetInt() * 1.0f;
-						if ( myParams.m_iZone > 2 )
-							nWeight += dev_gnwt_BallspitUn.GetInt();
-					}
-					else
-					{
-						nWeight = dev_gnwt_BallspitUn.GetInt() * 0.5f;
-					}
-				}
+				iWeights[GON_ATK_3] += dev_gnwt_ChaseTol.GetInt();
+				bHasAttack = true;
+			}
 
-				if ( IsCurSchedule( COND_GONARCH_BALLSPIT ) )
-					nWeight *= 0.5f;
+			if ( pTarget )
+			{
+				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackUn.GetInt();
+				bHasAttack = true;
+			}
 
-				iWeights[GON_ATK_BALLSPIT] += nWeight;
+			if ( myParams.m_AttackTimers[GON_ATK_6].CanAttack() )
+			{
+				iWeights[GON_ATK_6] += dev_gnwt_Roar.GetInt();
 				bHasAttack = true;
 			}
 
@@ -3772,144 +3728,194 @@ int CNPC_Gonarch::SelectScheduleDefault()
 				iWeights[GON_ATK_8] += dev_gnwt_Cover.GetInt();
 				bHasAttack = true;
 			}
-		}
 
-		CBaseEntity *pOccluder;
-		if ( HasCondition( COND_ENEMY_OCCLUDED ) && ( pOccluder = GetEnemyOccluder() ) != NULL && FClassnameIs( pOccluder, "prop_physics" ) )
-		{
-			m_hPhysicsTarget = pOccluder;
-
-			iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt();
-			if ( myParams.m_iZone < 2 )
-				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt();
-			if ( myParams.m_iZone < 1 )
-				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt() * 2;
-
-			pTarget = pOccluder;
-		}
-		else if ( !bHasAttack )
-		{
-			// Fire that we're unable to reach our target!
-			if ( GetEnemy() && GetEnemy()->IsPlayer() )
+			if ( !HasCondition( COND_SEE_ENEMY ) )
 			{
-				m_OnLostPlayer.FireOutput( this, this );
+				iWeights[GON_ATK_7] += dev_gnwt_PatrolUn.GetInt();
+				bHasAttack = true;
 			}
-
-			m_OnLostEnemy.FireOutput( this, this );
-			GetEnemies()->MarkAsEluded( GetEnemy() );
-
-			// Move randomly for the moment
-			return SCHED_GONARCH_CANT_ATTACK;
-		}
-	}
-	else
-	{
-		bEnemyOccluded = HasCondition( COND_ENEMY_OCCLUDED );
-		if ( bEnemyOccluded )
-		{
-			iWeights[GON_ATK_7] += (int)( dev_gnwt_Patrol.GetInt() * ( myParams.m_flHPLost < 1.0f ? 2.0f : 1.0f ) );
-		}
-
-		if ( HasCondition( COND_GONARCH_CAN_SUMMON ) )
-		{
-			int nWeight;
-			if ( myParams.m_iZone == 0 && m_iNumLiveCrabs < 7 )
-				nWeight = dev_gnwt_Summon.GetInt() * 0.5f;
-			else if ( myParams.m_iZone < 3 && m_iNumLiveCrabs >= 8 )
-				nWeight = dev_gnwt_Summon.GetInt();
 			else
-				nWeight = dev_gnwt_Summon.GetInt() * 1.5f;
-
-			if ( m_iNumLiveCrabs > 14 && myParams.m_iZone < 4 )
-				nWeight = Min( nWeight, dev_gnwt_Summon.GetInt() );
-
-			iWeights[GON_ATK_SUMMON] += nWeight;
-		}
-
-		if ( !IsCurSchedule( COND_GONARCH_BALLSPIT ) && HasCondition( COND_GONARCH_BALLSPIT ) )
-		{
-			int nWeight = 0;
-			if ( myParams.m_iZone != 0 )
 			{
+				if ( !IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_QUICK ) && HasCondition( COND_GONARCH_SPIT ) )
+				{
+					iWeights[GON_ATK_SPIT] += dev_gnwt_SpitUn.GetInt();
+					bHasAttack = true;
+				}
+
+				if ( HasCondition( COND_GONARCH_BALLSPIT ) )
+				{
+					int nWeight = 0;
+					if ( myParams.m_iZone != 0 )
+					{
+						if ( myParams.m_flEnemyDist >= 700 )
+						{
+							nWeight = dev_gnwt_BallspitUn.GetInt() * 1.0f;
+							if ( myParams.m_iZone > 2 )
+								nWeight += dev_gnwt_BallspitUn.GetInt();
+						}
+						else
+						{
+							nWeight = dev_gnwt_BallspitUn.GetInt() * 0.5f;
+						}
+					}
+
+					if ( IsCurSchedule( COND_GONARCH_BALLSPIT ) )
+						nWeight *= 0.5f;
+
+					iWeights[GON_ATK_BALLSPIT] += nWeight;
+					bHasAttack = true;
+				}
+
+				if ( HasCondition( COND_HEAVY_DAMAGE ) )
+				{
+					Vector dir = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+					VectorNormalize(dir);
+
+					GetMotor()->SetIdealYaw( -dir );
+
+					iWeights[GON_ATK_8] += dev_gnwt_Cover.GetInt();
+					bHasAttack = true;
+				}
+			}
+
+			CBaseEntity *pOccluder;
+			if ( HasCondition( COND_ENEMY_OCCLUDED ) && ( pOccluder = GetEnemyOccluder() ) != NULL && FClassnameIs( pOccluder, "prop_physics" ) )
+			{
+				m_hPhysicsTarget = pOccluder;
+
+				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt();
 				if ( myParams.m_iZone < 2 )
-				{
-					nWeight = dev_gnwt_Ballspit.GetInt() * 0.5f;
-				}
-				else
-				{
-					nWeight = dev_gnwt_Ballspit.GetInt() * 1.0f;
-					if ( myParams.m_iZone > 2 )
-						nWeight += dev_gnwt_Ballspit.GetInt();
-				}
-			}
-			iWeights[GON_ATK_BALLSPIT] += nWeight;
-		}
+					iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt();
+				if ( myParams.m_iZone < 1 )
+					iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt() * 2;
 
-		if ( !IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_QUICK ) && HasCondition( COND_GONARCH_SPIT ) )
-		{
-			int nWeight = 0;
-			if ( myParams.m_iZone != 0 )
+				pTarget = pOccluder;
+			}
+			else if ( !bHasAttack )
 			{
-				if ( myParams.m_iZone == 1 )
-					nWeight = dev_gnwt_Spit.GetInt() * 0.6f;
-				else
-					nWeight = dev_gnwt_Spit.GetInt();
+				// Fire that we're unable to reach our target!
+				if ( GetEnemy() && GetEnemy()->IsPlayer() )
+				{
+					m_OnLostPlayer.FireOutput( this, this );
+				}
+
+				m_OnLostEnemy.FireOutput( this, this );
+				GetEnemies()->MarkAsEluded( GetEnemy() );
+
+				// Move randomly for the moment
+				return SCHED_GONARCH_CANT_ATTACK;
 			}
-			iWeights[GON_ATK_SPIT] += nWeight;
-		}
-
-		if ( !IsCurSchedule( COND_GONARCH_BALLSPIT_WAVE ) && HasCondition( COND_GONARCH_BALLSPIT_WAVE ) )
-		{
-			iWeights[GON_ATK_BALLSPITWAVE] += (int)( dev_gnwt_BallspitWave.GetInt() * ( bEnemyOccluded ? 0.2f : 1.0f ) );
-		}
-
-		bool bCharge;
-		if ( myParams.m_flEnemyDist <= 2000 )
-		{
-			bCharge = HasCondition( COND_GONARCH_CAN_CHARGE );
 		}
 		else
 		{
-			bFar = true;
-			GON_ATK_STATE_t &charge = myParams.m_AttackTimers[GON_ATK_CHARGE];
-			bCharge = HasCondition( COND_GONARCH_CAN_CHARGE ) ||
-					  ( gpGlobals->curtime >= charge.m_flNextAttackTime && ( charge.m_nMaxInWindow <= 0 || charge.m_AttackTimes.Count() < charge.m_nMaxInWindow ) );
-		}
-
-		if ( bCharge )
-		{
-			int nWeight = 0;
-			if ( myParams.m_iZone != 0 )
+			bEnemyOccluded = HasCondition( COND_ENEMY_OCCLUDED );
+			if ( bEnemyOccluded )
 			{
-				if ( myParams.m_iZone == 1 )
-				{
-					nWeight = dev_gnwt_Charge.GetInt() / 4;
-				}
-				else if ( myParams.m_iZone < 3 )
-				{
-					nWeight = dev_gnwt_Charge.GetInt();
-				}
-				else
-				{
-					nWeight = ( myParams.m_iZone - 1.5 ) * dev_gnwt_Charge.GetInt();
-					if ( myParams.m_flEnemyDist > 2200 )
-						nWeight *= 2.0f;
-				}
+				iWeights[GON_ATK_7] += (int)( dev_gnwt_Patrol.GetInt() * ( myParams.m_flHPLost < 1.0f ? 2.0f : 1.0f ) );
 			}
-			iWeights[GON_ATK_CHARGE] += (int)( nWeight * ( bEnemyOccluded ? 0.65f : 1.0f ) );
-		}
 
-		if ( pTarget )
-		{
-			iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttack.GetInt();
-		}
+			if ( HasCondition( COND_GONARCH_CAN_SUMMON ) )
+			{
+				int nWeight;
+				if ( myParams.m_iZone == 0 && m_iNumLiveCrabs < 7 )
+					nWeight = dev_gnwt_Summon.GetInt() * 0.5f;
+				else if ( myParams.m_iZone < 3 && m_iNumLiveCrabs >= 8 )
+					nWeight = dev_gnwt_Summon.GetInt();
+				else
+					nWeight = dev_gnwt_Summon.GetInt() * 1.5f;
 
-		if ( !bFailedChase )
-		{
-			int nWeight = dev_gnwt_Chase.GetInt() * ( ( myParams.m_flHPLost >= 2.0f || myParams.m_iZone < 3 ) ? 1.0f : 2.0f );
-			if ( bFar )
-				nWeight *= 2.0f;
-			iWeights[GON_ATK_CHASE] += nWeight;
+				if ( m_iNumLiveCrabs > 14 && myParams.m_iZone < 4 )
+					nWeight = Min( nWeight, dev_gnwt_Summon.GetInt() );
+
+				iWeights[GON_ATK_SUMMON] += nWeight;
+			}
+
+			if ( !IsCurSchedule( COND_GONARCH_BALLSPIT ) && HasCondition( COND_GONARCH_BALLSPIT ) )
+			{
+				int nWeight = 0;
+				if ( myParams.m_iZone != 0 )
+				{
+					if ( myParams.m_iZone < 2 )
+					{
+						nWeight = dev_gnwt_Ballspit.GetInt() * 0.5f;
+					}
+					else
+					{
+						nWeight = dev_gnwt_Ballspit.GetInt() * 1.0f;
+						if ( myParams.m_iZone > 2 )
+							nWeight += dev_gnwt_Ballspit.GetInt();
+					}
+				}
+				iWeights[GON_ATK_BALLSPIT] += nWeight;
+			}
+
+			if ( !IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_QUICK ) && HasCondition( COND_GONARCH_SPIT ) )
+			{
+				int nWeight = 0;
+				if ( myParams.m_iZone != 0 )
+				{
+					if ( myParams.m_iZone == 1 )
+						nWeight = dev_gnwt_Spit.GetInt() * 0.6f;
+					else
+						nWeight = dev_gnwt_Spit.GetInt();
+				}
+				iWeights[GON_ATK_SPIT] += nWeight;
+			}
+
+			if ( !IsCurSchedule( COND_GONARCH_BALLSPIT_WAVE ) && HasCondition( COND_GONARCH_BALLSPIT_WAVE ) )
+			{
+				iWeights[GON_ATK_BALLSPITWAVE] += (int)( dev_gnwt_BallspitWave.GetInt() * ( bEnemyOccluded ? 0.2f : 1.0f ) );
+			}
+
+			bool bCharge;
+			if ( myParams.m_flEnemyDist <= 2000 )
+			{
+				bCharge = HasCondition( COND_GONARCH_CAN_CHARGE );
+			}
+			else
+			{
+				bFar = true;
+				GON_ATK_STATE_t &charge = myParams.m_AttackTimers[GON_ATK_CHARGE];
+				bCharge = HasCondition( COND_GONARCH_CAN_CHARGE ) ||
+						  ( gpGlobals->curtime >= charge.m_flNextAttackTime && ( charge.m_nMaxInWindow <= 0 || charge.m_AttackTimes.Count() < charge.m_nMaxInWindow ) );
+			}
+
+			if ( bCharge )
+			{
+				int nWeight = 0;
+				if ( myParams.m_iZone != 0 )
+				{
+					if ( myParams.m_iZone == 1 )
+					{
+						nWeight = dev_gnwt_Charge.GetInt() / 4;
+					}
+					else if ( myParams.m_iZone < 3 )
+					{
+						nWeight = dev_gnwt_Charge.GetInt();
+					}
+					else
+					{
+						nWeight = ( myParams.m_iZone - 1.5 ) * dev_gnwt_Charge.GetInt();
+						if ( myParams.m_flEnemyDist > 2200 )
+							nWeight *= 2.0f;
+					}
+				}
+				nWeight *= ( bEnemyOccluded ? 0.65f : 1.0f );
+				iWeights[GON_ATK_CHARGE] += nWeight;
+			}
+
+			if ( pTarget )
+			{
+				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttack.GetInt();
+			}
+
+			if ( !bFailedChase )
+			{
+				int nWeight = dev_gnwt_Chase.GetInt() * ( ( myParams.m_flHPLost >= 2.0f || myParams.m_iZone < 3 ) ? 1.0f : 2.0f );
+				if ( bFar )
+					nWeight *= 2.0f;
+				iWeights[GON_ATK_CHASE] += nWeight;
+			}
 		}
 	}
 
@@ -4278,11 +4284,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 				bHasAttack = true;
 			}
 
-			if ( !HasCondition( COND_SEE_ENEMY ) )
-			{
-				iWeights[GON_ATK_7] += dev_gnwt_fa_PatrolUn.GetInt();
-			}
-			else
+			if ( HasCondition( COND_SEE_ENEMY ) )
 			{
 				if ( myParams.m_AttackTimers[GON_ATK_6].CanAttack() )
 				{
@@ -4300,6 +4302,10 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 				{
 					iWeights[GON_ATK_BALLSPIT] += dev_gnwt_fa_BallspitUn.GetInt();
 				}
+			}
+			else
+			{
+				iWeights[GON_ATK_7] += dev_gnwt_fa_PatrolUn.GetInt();
 			}
 
 			CBaseEntity *pOccluder;
@@ -4452,67 +4458,70 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 	}
 
 	int nRandom = RandomInt( 0, nTotal );
+	int nAttack = -1;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		if ( nRandom < iCumulative[i] )
 		{
-			switch ( i )
-			{
-			case GON_ATK_SUMMON:
-				tempNCurrAtk_Ranged = 0;
-				return SCHED_GONARCH_SUMMON;
-
-			case GON_ATK_SPIT:
-				tempNCurrAtk_Ranged++;
-				return SCHED_GONARCH_SPIT_MORTAR_SPAM;
-
-			case GON_ATK_CHARGE:
-				tempNCurrAtk_Ranged = 0;
-				OccupyStrategySlot( SQUAD_SLOT_GONARCH_CHARGE );
-				return SCHED_GONARCH_CHARGE;
-
-			case GON_ATK_PHYSATTACK:
-				if ( pTarget )
-				{
-					m_hPhysicsTarget = pTarget;
-					m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
-
-					// Tell any squadmates I'm going for this item so they don't as well
-					if ( GetSquad() != NULL )
-					{
-						GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
-					}
-				}
-				tempNCurrAtk_Ranged = 0;
-				return SCHED_GONARCH_PHYSICS_ATTACK;
-
-			case GON_ATK_6:
-				myParams.m_AttackTimers[GON_ATK_6].DoAttack( RandomInt( 15, 40 ) );
-				return SCHED_GONARCH_ROAR;
-
-			case GON_ATK_7:
-				tempNCurrAtk_Ranged = 0;
-				return SCHED_GONARCH_PATROL_RUN;
-
-			case GON_ATK_CHASE:
-				myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
-				tempNCurrAtk_Ranged = 0;
-				return SCHED_GONARCH_CHASE_ENEMY;
-
-			case GON_ATK_BALLSPIT:
-				tempNCurrAtk_Ranged++;
-				return SCHED_GONARCH_SPIT_BALLSACK;
-
-			case GON_ATK_BALLSPITWAVE:
-				tempNCurrAtk_Ranged++;
-				return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
-
-			case GON_ATK_SHOCKWAVE:
-				tempNCurrAtk_Ranged = 0;
-				return SCHED_GONARCH_SHOCK_WAVE;
-			}
+			nAttack = i;
 			break;
 		}
+	}
+
+	switch ( nAttack )
+	{
+	case GON_ATK_SUMMON:
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_SUMMON;
+
+	case GON_ATK_SPIT:
+		tempNCurrAtk_Ranged++;
+		return SCHED_GONARCH_SPIT_MORTAR_SPAM;
+
+	case GON_ATK_CHARGE:
+		tempNCurrAtk_Ranged = 0;
+		OccupyStrategySlot( SQUAD_SLOT_GONARCH_CHARGE );
+		return SCHED_GONARCH_CHARGE;
+
+	case GON_ATK_PHYSATTACK:
+		if ( pTarget )
+		{
+			m_hPhysicsTarget = pTarget;
+			m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
+
+			// Tell any squadmates I'm going for this item so they don't as well
+			if ( GetSquad() != NULL )
+			{
+				GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
+			}
+		}
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_PHYSICS_ATTACK;
+
+	case GON_ATK_6:
+		myParams.m_AttackTimers[GON_ATK_6].DoAttack( RandomInt( 15, 40 ) );
+		return SCHED_GONARCH_ROAR;
+
+	case GON_ATK_7:
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_PATROL_RUN;
+
+	case GON_ATK_CHASE:
+		myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_CHASE_ENEMY;
+
+	case GON_ATK_SHOCKWAVE:
+		tempNCurrAtk_Ranged = 0;
+		return SCHED_GONARCH_SHOCK_WAVE;
+
+	case GON_ATK_BALLSPIT:
+		tempNCurrAtk_Ranged++;
+		return SCHED_GONARCH_SPIT_BALLSACK;
+
+	case GON_ATK_BALLSPITWAVE:
+		tempNCurrAtk_Ranged++;
+		return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
 	}
 
 	myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
@@ -4596,8 +4605,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena3()
 
 		Vector vecDelta = GetAbsOrigin() - GetEnemy()->GetAbsOrigin();
 
-		if ( myParams.m_iZone > 2 )
-		if ( m_iNumLiveCrabs < 5 && HasCondition( COND_GONARCH_CAN_SUMMON ) )
+		if ( myParams.m_iZone > 2 && m_iNumLiveCrabs < 5 && HasCondition( COND_GONARCH_CAN_SUMMON ) )
 		{
 			m_iNumLiveCrabs = 0;
 			return SCHED_GONARCH_SUMMON;
@@ -4656,44 +4664,45 @@ int CNPC_Gonarch::SelectScheduleFinalArena3()
 	}
 
 	int nRandom = RandomInt( 0, nTotal );
-	int nAttack = -1;
+	bool bFound = false;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		if ( nRandom < iCumulative[i] )
 		{
-			nAttack = i;
+			myParams.m_iUnknown08 = i;
+			bFound = true;
+			switch ( i )
+			{
+			case GON_ATK_3:
+				return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
+
+			case GON_ATK_SPIT:
+				if ( m_bStayStaionaryFinalArena3 )
+					return SCHED_GONARCH_SPIT_MORTAR_ACID_STATIONARY;
+				return SCHED_GONARCH_SPIT_MORTAR_ACID;
+
+			case GON_ATK_6:
+				myParams.m_AttackTimers[GON_ATK_6].DoAttack( 0 );
+				return SCHED_GONARCH_ROAR;
+
+			case GON_ATK_CHASE:
+				return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE_TIMER;
+
+			case GON_ATK_8:
+				return SCHED_GONARCH_TAKE_COVER_FROM_ENEMY;
+
+			case GON_ATK_7:
+				return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+			case GON_ATK_SUMMON:
+				return SCHED_GONARCH_SUMMON;
+			}
 			break;
 		}
 	}
 
-	myParams.m_iUnknown08 = nAttack;
-
-	switch ( nAttack )
-	{
-	case GON_ATK_SUMMON:
-		return SCHED_GONARCH_SUMMON;
-
-	case GON_ATK_SPIT:
-		if ( m_bStayStaionaryFinalArena3 )
-			return SCHED_GONARCH_SPIT_MORTAR_ACID_STATIONARY;
-		return SCHED_GONARCH_SPIT_MORTAR_ACID;
-
-	case GON_ATK_3:
-		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
-
-	case GON_ATK_6:
-		myParams.m_AttackTimers[GON_ATK_6].DoAttack( 0 );
-		return SCHED_GONARCH_ROAR;
-
-	case GON_ATK_7:
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-	case GON_ATK_8:
-		return SCHED_GONARCH_TAKE_COVER_FROM_ENEMY;
-
-	case GON_ATK_CHASE:
-		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE_TIMER;
-	}
+	if ( !bFound )
+		myParams.m_iUnknown08 = -1;
 
 	if ( !m_bStayStaionaryFinalArena3 )
 	{
@@ -4867,44 +4876,42 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 	if ( nTotal > 0 )
 	{
 		int nRandom = RandomInt( 0, nTotal );
-		for ( int i = 0; i < GON_ATK_COUNT; i++ )
+		int i;
+		for ( i = 0; i < GON_ATK_COUNT; i++ )
 		{
 			if ( nRandom < iCumulative[i] )
+				break;
+		}
+
+		switch ( i )
+		{
+		case GON_ATK_SPIT:
 			{
-				switch ( i )
-				{
-				case GON_ATK_BALLSPIT:
-					return SCHED_GONARCH_SPIT_BALLSACK;
-
-				case GON_ATK_BALLSPITWAVE:
-					return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
-
-				case GON_ATK_SPIT:
-					{
-						static int staticTEmp = 0;
-						staticTEmp++;
-					}
-					return SCHED_GONARCH_SPIT_MORTAR_QUICK;
-
-				case GON_ATK_PHYSATTACK:
-					m_hPhysicsTarget = pTarget;
-					m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
-
-					// Tell any squadmates I'm going for this item so they don't as well
-					if ( GetSquad() != NULL )
-					{
-						GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
-					}
-					return SCHED_GONARCH_PHYSICS_ATTACK;
-
-				case GON_ATK_6:
-					myParams.m_AttackTimers[GON_ATK_6].DoAttack( RandomFloat( 10, 40 ) );
-					return SCHED_GONARCH_ROAR;
-
-				default:
-					return SCHED_GONARCH_PATROL_RUN;
-				}
+				static int staticTEmp = 0;
+				staticTEmp++;
 			}
+			return SCHED_GONARCH_SPIT_MORTAR_QUICK;
+
+		case GON_ATK_PHYSATTACK:
+			m_hPhysicsTarget = pTarget;
+			m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
+
+			// Tell any squadmates I'm going for this item so they don't as well
+			if ( GetSquad() != NULL )
+			{
+				GetSquad()->BroadcastInteraction( g_interactionGonarchFoundPhysicsObject, (void *)((CBaseEntity *)m_hPhysicsTarget), this );
+			}
+			return SCHED_GONARCH_PHYSICS_ATTACK;
+
+		case GON_ATK_6:
+			myParams.m_AttackTimers[GON_ATK_6].DoAttack( RandomFloat( 10, 40 ) );
+			return SCHED_GONARCH_ROAR;
+
+		case GON_ATK_BALLSPIT:
+			return SCHED_GONARCH_SPIT_BALLSACK;
+
+		case GON_ATK_BALLSPITWAVE:
+			return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
 		}
 	}
 
@@ -5358,41 +5365,42 @@ int CNPC_Gonarch::SelectScheduleMapACaveRun()
 	}
 
 	int nRandom = RandomInt( 0, nTotal );
+	int nAttack = -1;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		if ( nRandom < iCumulative[i] )
 		{
-			myParams.m_iUnknown08 = i;
-
-			switch ( i )
-			{
-			case GON_ATK_BALLSPIT:
-				return SCHED_GONARCH_SPIT_BALLSACK;
-
-			case GON_ATK_SHOCKWAVE:
-				return SCHED_GONARCH_SHOCK_WAVE;
-
-			case GON_ATK_4:
-				return SCHED_GONARCH_MELEE_ATTACK1;
-
-			case GON_ATK_SPIT:
-				{
-					static int staticTEmp = 0;
-					staticTEmp++;
-				}
-				return SCHED_GONARCH_SPIT_MORTAR_QUICK;
-
-			case GON_ATK_SUMMON:
-				return SCHED_GONARCH_SUMMON;
-
-			default:
-				return SCHED_GONARCH_CHASE_MAPA_CAVES;
-			}
+			nAttack = i;
+			break;
 		}
 	}
 
-	myParams.m_iUnknown08 = -1;
-	return SCHED_GONARCH_CHASE_MAPA_CAVES;
+	myParams.m_iUnknown08 = nAttack;
+
+	switch ( nAttack )
+	{
+	case GON_ATK_SUMMON:
+		return SCHED_GONARCH_SUMMON;
+
+	case GON_ATK_4:
+		return SCHED_GONARCH_MELEE_ATTACK1;
+
+	case GON_ATK_SPIT:
+		{
+			static int staticTEmp = 0;
+			staticTEmp++;
+		}
+		return SCHED_GONARCH_SPIT_MORTAR_QUICK;
+
+	case GON_ATK_BALLSPIT:
+		return SCHED_GONARCH_SPIT_BALLSACK;
+
+	case GON_ATK_SHOCKWAVE:
+		return SCHED_GONARCH_SHOCK_WAVE;
+
+	default:
+		return SCHED_GONARCH_CHASE_MAPA_CAVES;
+	}
 }
 
 bool CNPC_Gonarch::CNavigator::GetStoppingPath( CAI_WaypointList *pClippedWaypoints )
