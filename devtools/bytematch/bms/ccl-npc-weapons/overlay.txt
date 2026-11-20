@@ -1,6 +1,0 @@
-ccl-npc-weapons-baseprojectile-ctor-dtor.patch
-ccl-npc-weapons-baseanimating-mdldetailfx-methods.patch
-ccl-npc-weapons-weapon-selection-getprevactivepos.patch
-ccl-npc-weapons-tau-firechargedbeam-double-literal.patch
-../ccl-npc-weapons/overlay/ccl-npc-weapons-weaponbase-firebullet-firerate.r3.patch
-ccl-npc-weapons-weaponbase-maketracer-limit.patch
