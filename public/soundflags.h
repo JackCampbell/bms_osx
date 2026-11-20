@@ -130,9 +130,10 @@ enum SoundFlags_t
 	SND_IGNORE_NAME		= (1<<9),		// used to change all sounds emitted by an entity, regardless of scriptname
 
 	SND_DO_NOT_OVERWRITE_EXISTING_ON_CHANNEL = (1<<10),
+	SND_EXTENDED_CHANNEL = (1<<11),
 };
 
-#define SND_FLAG_BITS_ENCODE 11
+#define SND_FLAG_BITS_ENCODE 12
 
 #define MAX_SOUND_INDEX_BITS	14
 #define	MAX_SOUNDS				(1<<MAX_SOUND_INDEX_BITS)
