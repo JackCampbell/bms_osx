@@ -870,7 +870,7 @@ void CInputSystem::DrawDebugOverlay()
 	m_pEngineServer->Con_NPrintf( 9, "  Raw Input supported? %s", m_bRawInputSupported ? "yes" : "no" );
 	m_pEngineServer->Con_NPrintf( 10, "  Last input source: %s", pszInputSource );
 
-	if ( !IsSteamControllerActive() )
+	if ( !IsSteamInputActive() )
 		return;
 
 	InputActionSetHandle_t hActionSet = GetCurrentActionSetForController( 0 );

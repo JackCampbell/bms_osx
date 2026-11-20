@@ -102,8 +102,8 @@ public:
 	// Steam Input
 	virtual bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY );
 	virtual bool IsSteamInputAvailable();
-	virtual bool IsSteamControllerActive();
-	virtual bool IsSteamControllerConnected() { return m_bControllersConnected; }
+	virtual bool IsSteamInputActive();
+	virtual bool IsSteamControllerActive() { return m_bControllersConnected; }
 	virtual int GetNumSteamControllersConnected();
 	virtual int RegisterDigitalAction( const char *pszActionName );
 	virtual int RegisterAnalogAction( const char *pszActionName );
