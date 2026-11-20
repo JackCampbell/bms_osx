@@ -112,10 +112,10 @@ public:
 			float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
 			if ( flForce > 0.0f )
 			{
-				float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
-				if ( flDot <= 0.0f )
+				float flDot = -DotProduct( pPlayer->GetAbsVelocity(), vecDir );
+				if ( flDot >= 0.0f )
 				{
-					flForce -= flDot;
+					flForce += flDot;
 				}
 
 				pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
