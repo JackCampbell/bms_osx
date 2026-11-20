@@ -1319,12 +1319,25 @@ IPhysicsObject *CBaseEntity::VPhysicsInitStatic( void )
 //-----------------------------------------------------------------------------
 void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 {
-	if ( m_pPhysicsObject && pPhysics )
+	bool bNew = false;
+	if ( m_pPhysicsObject )
 	{
-		Warning( "Overwriting physics object for %s\n", GetClassname() );
+		if ( pPhysics )
+		{
+			Warning( "Overwriting physics object for %s\n", GetClassname() );
+		}
+	}
+	else
+	{
+		bNew = ( pPhysics != NULL );
 	}
 	m_pPhysicsObject = pPhysics;
-	if ( pPhysics && !m_pPhysicsObject )
+	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
+	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
+	{
+		AddSolidFlags( FSOLID_NOT_MOVEABLE );
+	}
+	if ( bNew )
 	{
 		CollisionRulesChanged();
 	}
@@ -1539,11 +1552,20 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 		nChangeFlags |= POSITION_CHANGED | VELOCITY_CHANGED;
 	}
 
+	if ( nChangeFlags & SEQUENCE_CHANGED )
+	{
+		if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+		}
+		nChangeFlags &= ~SEQUENCE_CHANGED;
+	}
+
 	AddEFlags( nDirtyFlags );
 
 	// Set flags for children
 	bool bOnlyDueToAttachment = false;
-	if ( nChangeFlags & ANIMATION_CHANGED )
+	if ( nChangeFlags & (ANIMATION_CHANGED | BOUNDS_CHANGED) )
 	{
 #ifdef CLIENT_DLL
 		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
@@ -2539,7 +2561,12 @@ void CBaseEntity::ApplyAbsVelocityImpulse( const Vector &inVecImpulse )
 
 		if ( GetMoveType() == MOVETYPE_VPHYSICS )
 		{
-			VPhysicsGetObject()->AddVelocity( &vecImpulse, NULL );
+			IPhysicsObject *pList[VPHYSICS_MAX_OBJECT_LIST_COUNT];
+			int count = VPhysicsGetObjectList( pList, ARRAYSIZE( pList ) );
+			for ( int i = 0; i < count; i++ )
+			{
+				pList[i]->AddVelocity( &vecImpulse, NULL );
+			}
 		}
 		else
 		{

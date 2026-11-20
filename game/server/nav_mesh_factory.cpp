@@ -24,6 +24,10 @@
 #include "cstrike/cs_nav_mesh.h"
 #endif
 
+#ifdef HL2_DLL
+#include "bms/bm_nav_mesh.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -39,6 +43,10 @@ CNavMesh *NavMeshFactory( void )
 
 #ifdef CSTRIKE_DLL
 	return new CSNavMesh;
+#endif
+
+#ifdef HL2_DLL
+	return new CBlackMesaNavMesh;
 #endif
 
 	return new CNavMesh;

@@ -2077,7 +2077,10 @@ void CAI_BaseNPC::OnListened()
 				case SOUND_DANGER:			
 					if( gpGlobals->curtime > m_flIgnoreDangerSoundsUntil)
 						condition = COND_HEAR_DANGER;			
+					if ( pCurrentSound->SoundContext() & SOUND_CONTEXT_PLAYER_VEHICLE )
+						SetCondition( COND_HEAR_GRENADE );
 					break;
+#line 2081
 
 				case SOUND_THUMPER:			condition = COND_HEAR_THUMPER;			break;
 				case SOUND_BUGBAIT:			condition = COND_HEAR_BUGBAIT;			break;
@@ -2663,9 +2666,10 @@ void CAI_BaseNPC::AimGun( float flInterval )
 {
 	if (GetEnemy())
 	{
-		Vector vecShootOrigin;
-
-		vecShootOrigin = Weapon_ShootPosition();
+		Vector vecPos = GetAbsOrigin();
+		Vector vecShootOrigin = Weapon_ShootPosition();
+		vecShootOrigin.x = vecPos.x;
+		vecShootOrigin.y = vecPos.y;
 		Vector vecShootDir = GetShootEnemyDir( vecShootOrigin, false );
 
 		SetAim( vecShootDir );
@@ -5299,17 +5303,28 @@ bool CAI_BaseNPC::WeaponLOSCondition(const Vector &ownerPos, const Vector &targe
 			*/
 		}
 
+		auto fnFriendlyInWay = [&]() -> bool
+		{
+			CTraceFilterOnlyNPCsAndPlayer filter( this, COLLISION_GROUP_NONE );
+			trace_t tr;
+			UTIL_TraceHull( EyePosition(), targetPos, Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, &filter, &tr );
+			if ( tr.m_pEnt )
+				return IRelationType( tr.m_pEnt ) == D_LI;
+			return false;
+		};
+
 		if ( bHaveLOS )
 		{
-			if ( ( CapabilitiesGet() & bits_CAP_NO_HIT_SQUADMATES) && m_pSquad && GetEnemy() )
+			if ( ( CapabilitiesGet() & bits_CAP_NO_HIT_SQUADMATES) && GetEnemy() )
 			{
-				if ( IsSquadmateInSpread( ownerPos, targetPos, spread, 8*12 ) )
+				if ( IsSquadmateInSpread( ownerPos, targetPos, spread, 8*12 ) || fnFriendlyInWay() )
 				{
 					SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
 					bHaveLOS = false;
 				}
 			}
 		}
+#line 5313
 	}
 	return bHaveLOS;
 }
@@ -6967,11 +6982,11 @@ int	CAI_BaseNPC::HolsterWeapon( void )
 	if ( IsWeaponHolstered() )
 		return -1;
 
-	int iHolsterGesture = FindGestureLayer( ACT_DISARM );
+	int iHolsterGesture = FindGestureLayer( NPC_TranslateActivity( ACT_DISARM ) );
 	if ( iHolsterGesture != -1 )
 		return iHolsterGesture;
 
-	int iLayer = AddGesture( ACT_DISARM, true );
+	int iLayer = AddGesture( NPC_TranslateActivity( ACT_DISARM ), true );
 	//iLayer = AddGesture( ACT_GESTURE_DISARM, true );
 
 	if (iLayer != -1)
@@ -7006,7 +7021,7 @@ int CAI_BaseNPC::UnholsterWeapon( void )
 	if ( !IsWeaponHolstered() )
  		return -1;
 
-	int iHolsterGesture = FindGestureLayer( ACT_ARM );
+	int iHolsterGesture = FindGestureLayer( NPC_TranslateActivity( ACT_ARM ) );
 	if ( iHolsterGesture != -1 )
 		return iHolsterGesture;
 
@@ -7017,7 +7032,7 @@ int CAI_BaseNPC::UnholsterWeapon( void )
 		{
 			SetActiveWeapon( GetWeapon(i) );
 
-			int iLayer = AddGesture( ACT_ARM, true );
+			int iLayer = AddGesture( NPC_TranslateActivity( ACT_ARM ), true );
 			//iLayer = AddGesture( ACT_GESTURE_ARM, true );
 
 			if (iLayer != -1)
@@ -11532,6 +11547,16 @@ void CAI_BaseNPC::InputSetEnemyFilter( inputdata_t &inputdata )
 void CAI_BaseNPC::InputSetHealth( inputdata_t &inputdata )
 {
 	int iNewHealth = inputdata.value.Int();
+	if ( iNewHealth > m_iMaxHealth )
+	{
+		SetHealth( iNewHealth );
+		if ( iNewHealth > m_iMaxHealth )
+		{
+			m_iMaxHealth = iNewHealth;
+		}
+		return;
+	}
+
 	int iDelta = abs(GetHealth() - iNewHealth);
 	if ( iNewHealth > GetHealth() )
 	{
