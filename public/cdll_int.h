@@ -275,7 +275,7 @@ public:
 	//  returns the string name of the key to which this string is bound. Returns NULL if no such binding exists
 	virtual	const char			*Key_LookupBinding( const char *pBinding ) = 0;
 	// Writes every key bound to the command into pszOut
-	virtual int					Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen ) = 0;
+	virtual void				Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen ) = 0;
 
 	// Given the name of the key "mouse1", "e", "tab", etc., return the string it is bound to "+jump", "impulse 50", etc.
 	virtual const char			*Key_BindingForKey( ButtonCode_t code ) = 0;
@@ -557,7 +557,7 @@ public:
 	//  returns the string name of the key to which this string is bound. Returns NULL if no such binding exists
 	// Unlike Key_LookupBinding, leading '+' characters are not stripped from bindings.
 	virtual	const char		*Key_LookupBindingExact( const char *pBinding ) = 0;
-	virtual	int				Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen ) = 0;
+	virtual	void			Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen ) = 0;
 	
 	virtual void			AddPhonemeFile( const char *pszPhonemeFile ) = 0;
 	virtual float			GetPausedExpireTime( void ) = 0;
