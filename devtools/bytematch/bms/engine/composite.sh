@@ -20,7 +20,7 @@ if [ "$M" = srv ]; then
   "$PY" "$FNM" ${MATCH_ARGS:-} --quiet --no-search --json "$RES/engine_$N.json" "$R/engine_srv.so" "$D"
 else
   "$PY" "$FNM" ${MATCH_ARGS:-} --quiet \
-    --retail-map ${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3d} \
+    --retail-map ${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3e} \
     --json "$RES/client_$N.json" "$R/engine.so" "$D"
   "$PY" "$L/devtools/bytematch/bms/engine/client_cov.py" "$RES/client_$N.json"
 fi
