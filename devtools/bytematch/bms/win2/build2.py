@@ -62,6 +62,18 @@ ALIASES = {
     "client_bms": "game/client/client_bms.vpc",
     "gameui2": "gameui2/GameUI2.vpc",
     "bms": "launcher_main",
+    "vpk": "utils/vpk/vpk.vpc",
+    "bspzip": "utils/bspzip/bspzip.vpc",
+    "captioncompiler": "utils/captioncompiler/captioncompiler.vpc",
+    "vvis_dll": "utils/vvis/vvis_dll.vpc",
+    "vvis": "utils/vvis_launcher/vvis_launcher.vpc",
+    "vrad_dll": "utils/vrad/vrad_dll.vpc",
+    "vrad": "utils/vrad_launcher/vrad_launcher.vpc",
+    "vbsp": "utils/vbsp/vbsp.vpc",
+    "studiomdl": "utils/studiomdl/studiomdl.vpc",
+    "mdllib": "mdllib/mdllib.vpc",
+    "unicode": "unicode/unicode.vpc",
+    "video_services": "video/video_services.vpc",
 }
 
 # Output name overrides where BMS Jenkins differs from Valve VPC
@@ -91,6 +103,8 @@ EXTRA_SOURCES = {
 # Prebuilt libs that map to a built-in VPC library project
 PREBUILT_TO_PROJECT = {
     "lib/common/libjpeg.lib": "jpeglib",
+    "lib/public/vmpi.lib": "utils/vmpi/vmpi.vpc",
+    "lib/public/fgdlib.lib": "fgdlib/fgdlib.vpc",
 }
 
 # Prebuilt / external libs handled by stand-ins or SDK 2013 prebuilts
@@ -103,6 +117,7 @@ STANDIN2_MAP = {
     "lib/public/ATI_Compress_MT_VC10.lib": "ati",
     "lib/public/nvtc.lib": "nvtc",
     "lib/public/libpng.lib": "tp_libpng",
+    "libpng.lib": "tp_libpng",
     "lib/public/2013/release/cryptlib.lib": "tp_cryptlib",
     "lib/public/socketlib.lib": "empty",
     "lib/common/binkw32.lib": "empty",
@@ -117,6 +132,9 @@ EXTRA_PROJ_DEFINES = {
     "vguimatsurface": ["NO_X360_XDK"],
     "client_bms": ["NO_X360_XDK"],
     "server_bms": ["NO_X360_XDK"],
+    "dedicated": ["NO_X360_XDK"],
+    "replay": ["NO_X360_XDK"],
+    "bsppack": ["NO_X360_XDK"],
 }
 
 # Crowbar Jenkins Release builds omit debug_dll_check.cpp (Rich header Utc1800_CPP count confirms);
