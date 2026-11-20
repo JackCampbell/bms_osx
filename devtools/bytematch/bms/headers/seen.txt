@@ -150,3 +150,4 @@ dc4eb3089a win-r2-gbufferstate-substruct.md applied-CHANGES-124
 721b14b9c3fbe9f76fa5d5e7883084a93fcba3c4 engine-language-bms-array-name.patch applied
 3e31d50513ca013a1c24001287679ac7dcfef3c8 engine-iclientleafsystem-disable-shadow-depth.patch applied
 d4b9a9854fb28aeb5efd1ac09ee626b887bf1127 engine-cdll-int-key-lookup-binding-list-void.patch applied
+654b8591a3e2f945007576b8e503eabbd7bf0d6b win-r2-headers-bone-setup-3wayblend.patch applied

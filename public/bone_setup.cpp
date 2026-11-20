@@ -1837,7 +1837,12 @@ inline bool PoseIsAllZeros(
 //			the triangle is a right triangle, and the diagonal is between elements [0] and [2]
 //-----------------------------------------------------------------------------
 
+#if defined( CLIENT_DLL ) || defined( GAME_DLL )
 static ConVar anim_3wayblend( "anim_3wayblend", "1", FCVAR_REPLICATED, "Toggle the 3-way animation blending code." );
+#else
+static ConVarRef anim_3wayblend( "anim_3wayblend", true );
+#endif
+#line 1841
 
 void Calc3WayBlendIndices( int i0, int i1, float s0, float s1, const mstudioseqdesc_t &seqdesc, int *pAnimIndices, float *pWeight )
 {
