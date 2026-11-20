@@ -583,7 +583,9 @@ private:
 
 	// Animation blending factors
 	float							m_flPoseParameter[MAXSTUDIOPOSEPARAM];
+protected:
 	CInterpolatedVarArray< float, MAXSTUDIOPOSEPARAM >		m_iv_flPoseParameter;
+private:
 	float							m_flOldPoseParameters[MAXSTUDIOPOSEPARAM];
 
 	int								m_nPrevSequence;

@@ -87,7 +87,7 @@ extern void DrawHeadcrabBlur( int x, int y, int w, int h );
 // Defined in bms/init_0265_r_occlusion_tracker_enabled.cpp.
 extern IOcclusionTracker *OcclusionTracker();
 extern unsigned int HashFNV1a( const void *pData, unsigned int nLength );
-static inline void OcclusionTrackerBeginView( short nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
+static inline void OcclusionTrackerBeginView( int nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
 #line 79
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -2325,7 +2325,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 		}
 		else
 		{
-			ViewDrawScene_Intro( view, nClearFlags, *g_pIntroData );
+			ViewDrawScene_Intro( view, nClearFlags, *g_pIntroData, bSkyCamFix );
 		}
 
 		// We can still use the 'current view' stuff set up in ViewDrawScene
@@ -3225,7 +3225,7 @@ void CViewRender::GetWaterLODParams( float &flCheapWaterStartDistance, float &fl
 // Input  : &view - 
 //			&introData - 
 //-----------------------------------------------------------------------------
-void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData )
+void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData, bool bDrewMonitors )
 {
 	VPROF( "CViewRender::ViewDrawScene" );
 
@@ -3315,7 +3315,21 @@ void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, 
 	// Clear alpha to 255 so that masking with the vortigaunts (0) works properly.
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 
-	DrawWorldAndEntities( true /* drawSkybox */, view, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH  );
+	if ( bDrewMonitors )
+	{
+		ITexture *pTex = GetCameraPointCamTexture();
+		Rect_t rect;
+		rect.x = 0;
+		rect.y = 0;
+		rect.width = pTex->GetActualWidth();
+		rect.height = pTex->GetActualHeight();
+		pRenderContext->CopyTextureToRenderTargetEx( 0, pTex, &rect, NULL );
+		DrawWorldAndEntities( false /* drawSkybox */, view, VIEW_CLEAR_DEPTH );
+	}
+	else
+	{
+		DrawWorldAndEntities( true /* drawSkybox */, view, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH );
+	}
 
 	UpdateScreenEffectTexture( 1, view.x, view.y, view.width, view.height );
 
@@ -5737,24 +5751,6 @@ void CShadowCSMDepthView::Draw()
 	pRenderContext->ClearColor3ub( 0, 0, 0 );
 }
 
-static inline unsigned int ShadowDepthViewKey( const CViewSetup &view, ITexture *pRenderTarget, ITexture *pDepthTexture )
-{
-	struct
-	{
-		int x, y, width, height;
-		int64 nRenderTarget;
-		int64 nDepthTexture;
-	} key;
-	memset( &key, 0, sizeof( key ) );
-	key.x = view.x;
-	key.y = view.y;
-	key.width = view.width;
-	key.height = view.height;
-	key.nRenderTarget = (intp)pRenderTarget;
-	key.nDepthTexture = (intp)pDepthTexture;
-	return HashFNV1a( &key, sizeof( key ) );
-}
-
 void CShadowDepthNextGenView::Draw()
 {
 	VPROF_BUDGET( "CShadowDepthNextGenView::Draw", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
@@ -5776,7 +5772,21 @@ void CShadowDepthNextGenView::Draw()
 	bool bOcclusion = r_occlusion_tracker_shadowdepthview_enabled.GetBool();
 	if ( bOcclusion )
 	{
-		OcclusionTrackerBeginView( 4, ShadowDepthViewKey( *this, m_pRenderTarget, m_pDepthTexture ), GetFrustum()[FRUSTUM_NEARZ], true );
+		struct
+		{
+			int x, y, width, height;
+			int64 nRenderTarget;
+			int64 nDepthTexture;
+		} key;
+		memset( &key, 0, sizeof( key ) );
+		key.x = x;
+		key.y = y;
+		key.width = width;
+		key.height = height;
+		key.nRenderTarget = (intp)m_pRenderTarget;
+		key.nDepthTexture = (intp)m_pDepthTexture;
+		unsigned int nViewKey = HashFNV1a( &key, sizeof( key ) );
+		OcclusionTrackerBeginView( 4, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
 	{
@@ -5846,7 +5856,21 @@ void CShadowDepthNextGenView::Draw_Fast()
 	bool bOcclusion = r_occlusion_tracker_shadowdepthview_enabled.GetBool();
 	if ( bOcclusion )
 	{
-		OcclusionTrackerBeginView( 4, ShadowDepthViewKey( *this, m_pRenderTarget, m_pDepthTexture ), GetFrustum()[FRUSTUM_NEARZ], true );
+		struct
+		{
+			int x, y, width, height;
+			int64 nRenderTarget;
+			int64 nDepthTexture;
+		} key;
+		memset( &key, 0, sizeof( key ) );
+		key.x = x;
+		key.y = y;
+		key.width = width;
+		key.height = height;
+		key.nRenderTarget = (intp)m_pRenderTarget;
+		key.nDepthTexture = (intp)m_pDepthTexture;
+		unsigned int nViewKey = HashFNV1a( &key, sizeof( key ) );
+		OcclusionTrackerBeginView( 4, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
 	{

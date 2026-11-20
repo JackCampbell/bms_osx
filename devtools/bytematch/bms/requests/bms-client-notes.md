@@ -578,6 +578,18 @@ before acting; links >= 625 are static-library members and not listed.
   - `bms-ccl-npc-weapons 5bc3487a2` (`ForEachPanel` / `ForEachHudElement`): landed in `8f067d6b5` (`game/client/game_controls/baseviewport.h` + `game/client/hud.h`), verified 0 regressions on `baseviewport.o` (183/192) and `hud.o` (213/222).
   - `bms-headers-r2 8d34838cf` (CHANGES 126-128: header constants + `IClientLeafSystemEngine::DisableShadowDepthRendering` + `Key_LookupBindingList`): deferred merge because ancestor `54171afcd` (`GPU_GBufferLight_t`, CHANGES 124) requires landing simultaneously with `bms-ccl-world-b`'s `newrenderer`/`newpostprocess` patch; our local literal/redeclaration equivalents remain byte-identical until integration.
 
+## Session 24 (client `.r3f` map labels & cross-lane notes)
+
+- **symbols (client `.r3f` map, all verified strict byte-exact in this lane's objects from 2026-11-20):**
+  - `0x4a3330` (217 B): `_Z11DataMapInitI20SClientRagdollParamsEP9datamap_tPT_` (`.r3f` mislabels `_Z11DataMapInitI18CBlackMesaJumpDataEP9datamap_tPT_`; `c_baseanimating.o` passes strict at `0x4a3330` as `unnamed+F`, plus `SClientRagdollParams::GetBaseMap` 7 B `unnamed+F`).
+  - `0x4b3640` (432 B): `_ZN15C_BaseAnimating26CopyRagdollAnimationLayersEPS_` (unnamed in `.r3f`, right before `CreateRagdollCopy` `0x4b37f0`; called by `CreateRagdollCopy`).
+  - `0x709640` (2,347 B): `_ZN11CViewRender19ViewDrawScene_IntroERK10CViewSetupiRK11IntroData_tb` (4-arg retail signature with trailing `bool bDrewMonitors = false`, passed `bSkyCamFix` from `RenderView`; `.r3f` has 3-arg `...IntroData_t`; `viewrender.o` passes strict at `0x709640` as `unnamed+F`).
+- **Coordinator steer items landed (2026-11-20):**
+  - Merged `bms-symbols-r3 0a56a4ec2` (`.r3f` maps), `bms-ccl-world-b 858c86ca6` (incl. `GPU_GBufferLight_t`), `bms-headers-r2 8d34838cf` (CHANGES 121-128 + `headers-iclientleafsystem-client.patch`), and `bms-server-r2 3f81535bf`; switched all client lane scripts to `.r3f` (`21a90c5a5`).
+  - Landed `bms-win-r2 f79ea5856` `win-r2-client-iclientmode-slot48.patch` (`game/client/iclientmode.h` `#ifdef _MSC_VER LayoutForce(bool)`) and `bms-ccl-shared 9e18ec646` `ccl-shared-client-baseplayer-laddernormal-netvar.patch` (`game/client/c_baseplayer.h` `CNetworkVector(m_vecLadderNormal)`) in `080e05687` (0 Linux regressions on `c_baseplayer.o` and `clientmode_shared.o`).
+  - Landed `bms-ccl-npc-weapons 02eb03323` `ccl-npc-weapons-baseanimating-iv-poseparam-protected.patch` (`game/client/c_baseanimating.h` `protected: m_iv_flPoseParameter`) in `302bc1821` (0 regressions on `c_baseanimating.o`).
+
+
 
 
 
