@@ -333,20 +333,22 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
-	bool bEnergy = ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) != 0;
-	if ( bEnergy )
+	int nEnergy = newInfo.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM );
+	if ( nEnergy )
 	{
 		newInfo.ScaleDamage( sk_xontroller_take_damage_energy_scale.GetFloat() );
 	}
 
-	if ( gpGlobals->curtime + m_flTakeDamageAccumulationDuration < m_flLastTakeDamageTime )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime + m_flTakeDamageAccumulationDuration < m_flLastTakeDamageTime )
 	{
 		m_flAccumulatedDamage = 0.0f;
 	}
 
-	float flPrevious = HasCondition( COND_HEAVY_DAMAGE ) ? 0.0f : m_flAccumulatedDamage;
-	m_flLastTakeDamageTime = gpGlobals->curtime;
-	m_flAccumulatedDamage = flPrevious + newInfo.GetDamage() * ( bEnergy ? 0.703125f : 1.0f );
+	float flPrevious = !HasCondition( COND_HEAVY_DAMAGE ) ? m_flAccumulatedDamage : 0.0f;
+	float flScale = !nEnergy ? 1.0f : 0.703125f;
+	m_flLastTakeDamageTime = flCurTime;
+	m_flAccumulatedDamage = flPrevious + flScale * newInfo.GetDamage();
 
 	return BaseClass::OnTakeDamage( newInfo );
 }
@@ -354,10 +356,16 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
 {
-	if ( iTaskId == TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME || iTaskId == TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME )
-		return;
+	switch ( iTaskId )
+	{
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME:
+	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME:
+		break;
 
-	BaseClass::BehaviorTreeNodeInitialize( iTaskId, flTaskData, strTaskData );
+	default:
+		BaseClass::BehaviorTreeNodeInitialize( iTaskId, flTaskData, strTaskData );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -370,9 +378,10 @@ BehaviorResult_e CNPC_Xontroller::BehaviorTreeNodeUpdate( int iTaskId, float flT
 
 	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME:
 		return MindControlSelectPawnsByName( strTaskData, m_selectedPawnsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
-	}
 
-	return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
+	default:
+		return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -584,12 +593,12 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 	Vector vecVelocity = vecDir * 48.0f;
 
 	CBlackMesaBaseDetonator *pDetonator = CBlackMesaBaseDetonator::Create( iDetenatorID, vecSrc, angAngles, vecVelocity, vecAngVelocity, this );
-	if ( pDetonator )
-	{
-		variant_t value;
-		value.SetEntity( pEnemy );
-		pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
-	}
+	if ( !pDetonator )
+		return;
+
+	variant_t value;
+	value.SetEntity( pEnemy );
+	pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
 }
 
 //-----------------------------------------------------------------------------
@@ -890,9 +899,15 @@ void CNPC_Xontroller::GatherConditions( void )
 			m_bPacifisticKiller = false;
 		}
 
-		if ( flRadius > 0.0f && pPawn && ( vecOrigin - pPawn->GetAbsOrigin() ).Length() > flRadius )
+		if ( flRadius > 0.0f )
 		{
-			ReleasePawn( pPawn );
+			if ( pPawn )
+			{
+				if ( vecOrigin.DistTo( pPawn->GetAbsOrigin() ) > flRadius )
+				{
+					ReleasePawn( pPawn );
+				}
+			}
 		}
 	}
 
@@ -1099,19 +1114,19 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass < flMinimumWeight || flMaximumWeight < flMass )
-			continue;
+		if ( flMass <= flMaximumWeight && flMass >= flMinimumWeight )
+		{
+			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
+				continue;
 
-		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
-			continue;
+			if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+				continue;
 
-		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
-			continue;
+			if ( !IsPhysicsObjectAvailableToBeSelected( this, pObject, flRadius * 1.5f ) )
+				continue;
 
-		if ( !IsPhysicsObjectAvailableToBeSelected( this, pObject, flRadius * 1.5f ) )
-			continue;
-
-		objects[nObjects++] = pObject;
+			objects[nObjects++] = pObject;
+		}
 	}
 
 	m_selectedTelekinesisObjectsList.RemoveAll();

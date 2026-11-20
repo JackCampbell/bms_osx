@@ -218,8 +218,7 @@ AIMoveResult_t CAI_AssassinMotor::MoveJumpStop()
 
 	if ( GetOuter()->GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE )
 	{
-		float flTime = GetOuter()->GetGroundChangeTime();
-		GetOuter()->AddStepDiscontinuity( flTime, GetAbsOrigin(), GetAbsAngles() );
+		GetOuter()->AddStepDiscontinuity( GetOuter()->GetGroundChangeTime(), GetAbsOrigin(), GetAbsAngles() );
 
 		if ( SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_LAND ) == ACT_INVALID )
 			return AIMR_CHANGE_TYPE;
@@ -368,7 +367,8 @@ void CNPC_Human_Assassin::Event_Killed( const CTakeDamageInfo &info )
 	if ( m_pSecondWeapon )
 		UTIL_Remove( m_pSecondWeapon );
 
-	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsAngles(), NULL );
+	Vector vecOrigin = GetAbsOrigin() + Vector( 0, 0, 48 );
+	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), vecOrigin, GetAbsAngles(), NULL );
 	if ( pItem )
 	{
 		pItem->AddSpawnFlags( SF_NORESPAWN );
