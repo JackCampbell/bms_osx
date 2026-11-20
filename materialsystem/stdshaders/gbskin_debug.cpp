@@ -458,15 +458,15 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
 		bool bHasSpecularExponentTexture = !pContextData->m_bForceMinimal && (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
 		bool bHasPhongTintMap = bHasSpecularExponentTexture && (info.m_nPhongAlbedoTint != -1) && ( params[info.m_nPhongAlbedoTint]->GetIntValue() != 0 );
-		bool bHasDiffuseWarp = !pContextData->m_bForceMinimal && bHasPhong && (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture();
-		bool bHasPhongWarp = !pContextData->m_bForceMinimal && bHasPhong && (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture();
+		bool bHasDiffuseWarp = bHasPhong && !pContextData->m_bForceMinimal && (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture();
+		bool bHasPhongWarp = bHasPhong && !pContextData->m_bForceMinimal && (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture();
 		bool bHasNormalMapAlphaEnvmapMask = IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
-		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
 
 		// Rimlight must be set to non-zero to trigger rim light combo (also requires Phong)
 		bool bHasRimLight = !pContextData->m_bForceMinimal && r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 );
 		bool bHasRimMaskMap = bHasSpecularExponentTexture && bHasRimLight && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 );
 		pContextData->m_flRimMaskControl = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
+		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
 
 		float fBlendFactor=( info.m_nDetailTextureBlendFactor == -1 )? 1 : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
 		bool m_bHasDetailTexture = !bPom && !pContextData->m_bHasWebShader && !pContextData->m_bForceMinimal && ( info.m_nDetail != -1 ) && params[info.m_nDetail]->IsTexture();
