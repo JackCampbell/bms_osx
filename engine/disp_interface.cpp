@@ -738,14 +738,15 @@ void DecalDispSurfacesInit( void )
 bool DispInfo_ShouldRetireDecal( decal_t *pDecal )
 {
 #ifndef SWDS
-	if ( !( pDecal->flags & FDECAL_PERMANENT ) && ( pDecal->flags & FDECAL_DYNAMIC ) && !( pDecal->flags & FDECAL_HASUPDATED ) )
-	{
-		pDecal->flags |= FDECAL_HASUPDATED;
-		if ( pDecal->fadeDuration > 0 )
-		{
-			return ( cl.GetTime() >= pDecal->fadeStartTime + pDecal->fadeDuration );
-		}
-	}
+	if ( pDecal->flags & FDECAL_PERMANENT )
+		return false;
+	if ( !( pDecal->flags & FDECAL_DYNAMIC ) )
+		return false;
+	if ( pDecal->flags & FDECAL_HASUPDATED )
+		return false;
+	pDecal->flags |= FDECAL_HASUPDATED;
+	if ( pDecal->fadeDuration > 0 )
+		return ( cl.GetTime() >= pDecal->fadeStartTime + pDecal->fadeDuration );
 	return false;
 #else
 	return true;
@@ -971,6 +972,13 @@ void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, in
 			Assert( pDecalHead->material );
 			if ( !pDecalHead->material )
 				continue;
+
+			// Retire the decal if its time has come.
+			if ( DispInfo_ShouldRetireDecal( pDecalHead ) )
+			{
+				R_DecalAddToDestroyList( pDecalHead );
+				continue;
+			}
 
 			// Vertex format.
 			VertexFormat_t vertexFormat = pDecalHead->material->GetVertexFormat();
