@@ -1790,7 +1790,7 @@ void CBaseEntity::PhysicsSimulate( void )
 	// NOTE:  Players override PhysicsSimulate and drive through their CUserCmds at that point instead of
 	//  processng through this function call!!!  They shouldn't chain to here ever.
 	// Make sure not to simulate this guy twice per frame
-	if (m_nSimulationTick == gpGlobals->tickcount)
+	if ( !IsPlayerSimulated() && m_nSimulationTick == gpGlobals->tickcount )
 		return;
 
 	m_nSimulationTick = gpGlobals->tickcount;
