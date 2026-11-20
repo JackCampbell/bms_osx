@@ -1191,8 +1191,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
-		if ( !m_bIsGlowing )
-			m_bIsGlowing.GetForModify() = true;
+		m_bIsGlowing = true;
 		TaskComplete();
 		break;
 
