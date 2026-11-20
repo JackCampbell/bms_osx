@@ -262,6 +262,7 @@ void DispatchParticleEffect( const char *pszParticleName, ParticleAttachment_t i
 	data.m_nHitBox = GetParticleSystemIndex( pszParticleName );
 	if ( pEntity )
 	{
+		data.m_vOrigin = pEntity->GetAbsOrigin();
 #ifdef CLIENT_DLL
 		data.m_hEntity = pEntity;
 #else
@@ -463,14 +464,10 @@ void StopParticleEffects( CBaseEntity *pEntity )
 #else
 		data.m_nEntIndex = pEntity->entindex();
 #endif
+		data.m_vOrigin = pEntity->GetAbsOrigin();
 	}
 
-#ifdef GAME_DLL
-	CReliableBroadcastRecipientFilter filter;
-	DispatchEffect( "ParticleEffectStop", data, filter );
-#else
 	DispatchEffect( "ParticleEffectStop", data );
-#endif
 }
 
 #ifndef CLIENT_DLL
