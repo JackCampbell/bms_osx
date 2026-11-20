@@ -65,27 +65,28 @@ public:
 			return false;
 
 		int iAmmoID = GetAmmoID();
+		int nPrimaryAmmo = -1;
+		int nSecondaryAmmo = -1;
 
 		const char *pszClassname = WeaponIDToClassname( GetWeaponID() );
 		if ( pszClassname && pszClassname[0] )
 		{
-			int nPrimaryAmmo = -1;
-			int nSecondaryAmmo = -1;
-
 			ParamsHandle_t hParams = GetParamsManager()->GetParamsInstanceHandle( pszClassname );
 			if ( hParams != GetParamsManager()->GetInvalidInstanceHandle() )
 			{
 				weaponParams_t *pParams = static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( hParams ) );
-				if ( pParams && iAmmoID > 0 )
+				if ( pParams )
 				{
-					if ( iAmmoID == pParams->m_nPrimaryAmmoType )
+					if ( iAmmoID > 0 )
 					{
-						nPrimaryAmmo = GetAmmoCount();
-					}
-
-					if ( iAmmoID == pParams->m_nSecondaryAmmoType )
-					{
-						nSecondaryAmmo = GetAmmoCount();
+						if ( iAmmoID == pParams->m_nPrimaryAmmoType )
+						{
+							nPrimaryAmmo = GetAmmoCount();
+						}
+						else if ( iAmmoID == pParams->m_nSecondaryAmmoType )
+						{
+							nSecondaryAmmo = GetAmmoCount();
+						}
 					}
 				}
 			}

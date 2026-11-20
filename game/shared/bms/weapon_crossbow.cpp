@@ -551,17 +551,25 @@ bool CWeapon_Crossbow::Deploy( void )
 	bool bRet = BaseClass::Deploy();
 
 	CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-	if ( m_nBoltAdvancePoseParam == -1 && pViewModel )
+	if ( m_nBoltAdvancePoseParam == -1 )
 	{
-		m_nBoltAdvancePoseParam = LookupPoseParameter( "bolt_advance" );
+		if ( pViewModel )
+		{
+			m_nBoltAdvancePoseParam = LookupPoseParameter( "bolt_advance" );
+		}
 	}
 
-	if ( m_nDartLiveBodyGroup == -1 && GetBlackMesaViewModel( 0 ) )
+	if ( m_nDartLiveBodyGroup == -1 )
 	{
-		m_nDartLiveBodyGroup = FindBodygroupByName( "dart_live" );
+		if ( GetBlackMesaViewModel( 0 ) )
+		{
+			m_nDartLiveBodyGroup = FindBodygroupByName( "dart_live" );
+		}
 	}
 
-	pViewModel->m_nSkin = g_pGameRules->IsMultiplayer();
+	int nSkin = g_pGameRules->IsMultiplayer() ? 1 : 0;
+	if ( pViewModel->m_nSkin != nSkin )
+		pViewModel->m_nSkin.GetForModify() = nSkin;
 
 	return bRet;
 }

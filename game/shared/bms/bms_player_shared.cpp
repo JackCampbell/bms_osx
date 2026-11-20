@@ -761,8 +761,8 @@ void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &an
 
 	for ( int i = 0; i < 3; i++ )
 	{
-		m_recoilPunchAngles.Set( i, clamp( angPunch[i] + m_recoilPunchAngles[i], -s_maxPunchAngles[i], s_maxPunchAngles[i] ) );
-		m_recoilPositionOffset.Set( i, clamp( vecOffset[i] + m_recoilPositionOffset[i], -8.0f, 8.0f ) );
+		m_recoilPunchAngles.Set( i, clamp( m_recoilPunchAngles[i] + angPunch[i], -s_maxPunchAngles[i], s_maxPunchAngles[i] ) );
+		m_recoilPositionOffset.Set( i, clamp( m_recoilPositionOffset[i] + vecOffset[i], -8.0f, 8.0f ) );
 	}
 
 #ifdef CLIENT_DLL

@@ -717,8 +717,11 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	if ( !m_pCurrentState )
 		return;
 
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
-		return;
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		if ( !IsGameUnderTimeLimit() )
+			return;
+	}
 
 	int nTimeLeft = 0;
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
@@ -733,38 +736,38 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	CBlackMesaKillStreaks::StreakSounds sound;
 	switch ( nTimeLeft )
 	{
-	case 900:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
-		break;
-	case 600:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
-		break;
-	case 300:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
-		break;
-	case 60:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
-		break;
-	case 30:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
-		break;
-	case 10:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
-		break;
-	case 5:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
-		break;
-	case 4:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
-		break;
-	case 3:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+	case 1:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
 		break;
 	case 2:
 		sound = CBlackMesaKillStreaks::STREAK_TIME_2SECONDS;
 		break;
-	case 1:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
+	case 3:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+		break;
+	case 4:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
+		break;
+	case 5:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
+		break;
+	case 10:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
+		break;
+	case 30:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
+		break;
+	case 60:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
+		break;
+	case 300:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
+		break;
+	case 600:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
+		break;
+	case 900:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
 		break;
 	default:
 		return;

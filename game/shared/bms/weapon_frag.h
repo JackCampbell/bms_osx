@@ -296,7 +296,7 @@ public:
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && gpGlobals->curtime >= m_flPrimeTime )
+		if ( pPlayer && m_flPrimeTime <= gpGlobals->curtime )
 		{
 			m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
 			ThrowGrenade( pPlayer, 75.0f, 225.0f );
