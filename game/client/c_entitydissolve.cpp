@@ -50,12 +50,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_EntityDissolve, DT_EntityDissolve, CEntityDissolve )
 	RecvPropVector( RECVINFO( m_vDissolverOrigin) ),
 	RecvPropInt( RECVINFO( m_nMagnitude ) ),
 END_RECV_TABLE()
-
-enum
-{
-	ENTITY_DISSOLVE_BMS_CORE = 5,
-	ENTITY_DISSOLVE_GLUON = 6,
-};
+#line 54
 
 extern PMaterialHandle g_Material_Spark;
 static PMaterialHandle g_Material_AR2Glow = NULL;
