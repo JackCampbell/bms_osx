@@ -793,8 +793,7 @@ void InitMaterialSystemConfig( bool bInEditMode )
 		// Update the autoconfig version.
 		WriteVideoConfigInt( "AutoConfigVersion", AUTOCONFIG_VERSION );
 	}
-	
-	if ( driverInfo.m_VendorID == currentVendorID && 
+	else if ( driverInfo.m_VendorID == currentVendorID && 
 		 driverInfo.m_DeviceID == currentDeviceID &&
 		 !CommandLine()->FindParm( "-autoconfig" ) &&
 		 !CommandLine()->FindParm( "-dxlevel" ))

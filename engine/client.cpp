@@ -50,6 +50,8 @@
 
 #include "tier0/platform.h"
 #include "tier0/systeminformation.h"
+#include "cl_sessionmanager.h"
+#line 54
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -214,6 +216,7 @@ void CClientState::SendClientInfo( void )
 #endif // defined( REPLAY_ENABLED )
 #endif // defined( _DEBUG ) || defined( STAGING_ONLY )
 	m_NetChannel->SendNetMsg( info );
+	CClientSessionManager::GetSingleton()->SendToServer( true );
 }
 
 void CClientState::SendServerCmdKeyValues( KeyValues *pKeyValues )

@@ -29,7 +29,9 @@ void		Key_SetBinding( ButtonCode_t code, const char *pBinding );
 ButtonCode_t	Key_ButtonCodeForToggleConsole( void );
 const char	*Key_BindingForKey( ButtonCode_t code );
 const char	*Key_NameForBinding( const char *pBinding );
+void		Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
 const char	*Key_NameForBindingExact( const char *pBinding );
+void		Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
 
 void		Key_StartTrapMode( void );
 bool		Key_CheckDoneTrapping( ButtonCode_t& key );

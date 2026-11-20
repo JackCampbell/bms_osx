@@ -723,21 +723,18 @@ IMaterial *Shader_SetChainTextureState( IMatRenderContext *pRenderContext, Surfa
 		int nAlphaTest = (int) pSurfaceMaterial->IsAlphaTested();
 		int nNoCull = (int) pSurfaceMaterial->IsTwoSided();
 
-		IMaterial *pDepthWriteMaterial;
-		switch ( DepthMode )
+		IMaterial *pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
+		if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
 		{
-		case DEPTH_MODE_GBUFFER_FAST:
 			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
-			break;
-		case DEPTH_MODE_GBUFFER_FAST2:
+		}
+		else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+		{
 			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
-			break;
-		case DEPTH_MODE_SSA0:
+		}
+		else if ( DepthMode == DEPTH_MODE_SSA0 )
+		{
 			pDepthWriteMaterial = g_pMaterialSSAODepthWrite[ nAlphaTest ][ nNoCull ];
-			break;
-		default:
-			pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
-			break;
 		}
 
 		if ( nAlphaTest == 1 )
@@ -1029,12 +1026,11 @@ void Shader_DrawChainsStatic( IMatRenderContext *pRenderContext, const CMSurface
 		skipBind = true;
 	}
 	bool bDepthOverride = DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2;
+	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 	const CUtlVector<surfacesortgroup_t *> &groupList = sortList.GetSortList(nSortGroup);
 	int count = groupList.Count();
 	
 	int i, listIndex = 0;
-
-	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 
 	//PIXEVENT( pRenderContext, "Shader_DrawChainsStatic" );
 
@@ -1944,6 +1940,7 @@ void Shader_WorldBegin( CWorldRenderList *pRenderList )
 //-----------------------------------------------------------------------------
 static void Shader_WorldZFillSurfChain( const CMSurfaceSortList &sortList, const surfacesortgroup_t &group, CMeshBuilder &meshBuilder, int &nStartVertIn, unsigned int includeFlags )
 {
+	CMatRenderContextPtr pRenderContext( materials );
 	int nStartVert = nStartVertIn;
 	mvertex_t *pWorldVerts = host_state.worldbrush->vertexes;
 
@@ -2106,13 +2103,13 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
  
 
 
-	if ( DepthMode == DEPTH_MODE_SHADOW )
+	if ( DepthMode == DEPTH_MODE_SSA0 )
 	{
-		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
+		pRenderContext->Bind( g_pMaterialSSAODepthWrite[0][1] );
 	}
 	else
 	{
-		pRenderContext->Bind( g_pMaterialSSAODepthWrite[0][1] );
+		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
 	}
 
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( false );
@@ -2190,7 +2187,7 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
 	// Now draw the alpha-tested groups we stored away earlier
 	for ( int i = 0; i < alphatestedGroups.Count(); i++ )
 	{
-		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DEPTH_MODE_SHADOW );
+		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DepthMode );
 	}
 }
 
@@ -2438,9 +2435,7 @@ static void Shader_WorldZFill( IMatRenderContext *pRenderContext, CWorldRenderLi
 	int g;
 	const CMSurfaceSortList &sortList = pRenderList->m_SortList;
 
-#ifdef _X360
 	bool bFastZRejectDisplacements = s_bFastZRejectDisplacements || ( r_fastzrejectdisp.GetInt() != 0 );
-#endif
 
 	for ( g = 0; g < MAX_MAT_SORT_GROUPS; ++g )
 	{
@@ -2461,15 +2456,13 @@ static void Shader_WorldZFill( IMatRenderContext *pRenderContext, CWorldRenderLi
 		}
 		MSL_FOREACH_GROUP_END()
 
-#ifdef _X360
 		// Draws opaque displacement surfaces along with shadows, overlays, flashlights, etc.
 		// NOTE: This only makes sense on the 360, since the extra batches aren't
 		// worth it on the PC (I think!)
 		if ( bFastZRejectDisplacements )
 		{
-			Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, true );
+			Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, DEPTH_MODE_SSA0 );
 		}
-#endif
 	}
 
 	if ( nVertexCount == 0 )
@@ -4732,6 +4725,8 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 		skipLight = true;
 	}
 
+	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
+
 	void *pProxyData = baseentity ? baseentity->GetClientRenderable() : NULL;
 	float pOldColor[4];
 
@@ -4745,26 +4740,27 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 			CMeshBuilder meshBuilder;
 			IMaterial *pMaterial = NULL;
 
-			if ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+			if ( bDepthOverride )
 			{
 				// Select proper override material
 				int nAlphaTest = (int) batch.pMaterial->IsAlphaTested();
 				int nNoCull = (int) batch.pMaterial->IsTwoSided();
 				IMaterial *pDepthWriteMaterial;
-				switch ( DepthMode )
+				if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
 				{
-				case DEPTH_MODE_GBUFFER_FAST:
 					pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
-					break;
-				case DEPTH_MODE_GBUFFER_FAST2:
+				}
+				else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+				{
 					pDepthWriteMaterial = g_pMaterialGBufferFast2[nAlphaTest][nNoCull];
-					break;
-				case DEPTH_MODE_SSA0:
+				}
+				else if ( DepthMode == DEPTH_MODE_SSA0 )
+				{
 					pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull];
-					break;
-				default:
+				}
+				else
+				{
 					pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
-					break;
 				}
 
 				if ( nAlphaTest == 1 )
@@ -4864,7 +4860,7 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 			meshBuilder.End( false, true );
 #endif
 
-			if ( DepthMode != DEPTH_MODE_SHADOW && DepthMode != DEPTH_MODE_SSA0 && DepthMode != DEPTH_MODE_GBUFFER_FAST && DepthMode != DEPTH_MODE_GBUFFER_FAST2 )
+			if ( DepthMode == DEPTH_MODE_NORMAL )
 			{
 				// Don't leave the material in a bogus state
 				UnModulateMaterial( pMaterial, pOldColor );
@@ -5147,7 +5143,7 @@ void R_DrawBrushModel( IClientEntity *baseentity, model_t *model,
 	if ( model->flags & MODELFLAG_FRAMEBUFFER_TEXTURE )
 	{
 		CMatRenderContextPtr pRenderContextMat( materials );
-		pRenderContext->CopyRenderTargetToTexture( pRenderContextMat->GetFrameBufferCopyTexture( 0 ) );
+		pRenderContextMat->CopyRenderTargetToTexture( pRenderContextMat->GetFrameBufferCopyTexture( 0 ) );
 	}
 
 	if ( s_pBrushRenderOverride )
