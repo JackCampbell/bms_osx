@@ -757,20 +757,35 @@ IMaterialVar *CMaterialSubRect::FindVar( char const *varName, bool *found, bool 
 	return GetDummyMaterialVar();
 } 
 
-IMaterialVar *CMaterialSubRect::FindVarFast( char const *pVarName, unsigned int *pToken )
+IMaterialVar *CMaterialSubRect::FindVarFast( char const *pVarName, unsigned int *pCacheData )
 {
+	tokencache_t *pToken = reinterpret_cast<tokencache_t *>(pCacheData);
+	PrecacheVars();
+
+	int nVarCount = m_aMaterialVars.Count();
+	if ( pToken->cached && pToken->subrect )
+	{
+		if ( pToken->varIndex < nVarCount && m_aMaterialVars[pToken->varIndex]->GetNameAsSymbol() == pToken->symbol )
+			return m_aMaterialVars[pToken->varIndex];
+	}
+
 	// Look for the var in the material page - it has precedence.
-	IMaterialVar *pVar = m_pMaterialPage->FindVarFast( pVarName, pToken );
+	IMaterialVar *pVar = m_pMaterialPage->FindVarFast( pVarName, pCacheData );
 	if ( pVar )
 		return pVar;
 
-	if ( *pToken != UTL_INVAL_SYMBOL )
+	Assert( pToken->cached );
+
+	if ( pToken->symbol != UTL_INVAL_SYMBOL )
 	{
-		int nVarCount = m_aMaterialVars.Count();
 		for ( int iVar = 0; iVar < nVarCount; ++iVar )
 		{
-			if ( m_aMaterialVars[iVar]->GetNameAsSymbol() == *pToken )
+			if ( m_aMaterialVars[iVar]->GetNameAsSymbol() == pToken->symbol )
+			{
+				pToken->varIndex = iVar;
+				pToken->subrect = true;
 				return m_aMaterialVars[iVar];
+			}
 		}
 	}
 

@@ -2822,13 +2822,6 @@ IMaterialVar *CMaterial::FindVar( char const *pVarName, bool *pFound, bool compl
 	return GetDummyVariable();
 }
 
-struct tokencache_t
-{
-	unsigned short symbol;
-	unsigned char varIndex;
-	unsigned char cached;
-};
-
 IMaterialVar *CMaterial::FindVarFast( char const *pVarName, unsigned int *pCacheData )
 {
 	tokencache_t *pToken = reinterpret_cast<tokencache_t *>(pCacheData);
@@ -2836,7 +2829,7 @@ IMaterialVar *CMaterial::FindVarFast( char const *pVarName, unsigned int *pCache
 
 	if ( pToken->cached )
 	{
-		if ( pToken->varIndex < m_VarCount && m_pShaderParams[pToken->varIndex]->GetNameAsSymbol() == pToken->symbol )
+		if ( !pToken->subrect && ( pToken->varIndex < m_VarCount ) && ( m_pShaderParams[pToken->varIndex]->GetNameAsSymbol() == pToken->symbol ) )
 			return m_pShaderParams[pToken->varIndex];
 		// FIXME: Could look for flags here too...
 		if ( !IMaterialVar::SymbolMatches(pVarName, pToken->symbol) )
@@ -2857,6 +2850,7 @@ IMaterialVar *CMaterial::FindVarFast( char const *pVarName, unsigned int *pCache
 			if (m_pShaderParams[i]->GetNameAsSymbol() == pToken->symbol)
 			{
 				pToken->varIndex = i;
+				pToken->subrect = false;
 				return m_pShaderParams[i];
 			}
 		}

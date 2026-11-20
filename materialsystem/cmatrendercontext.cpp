@@ -333,6 +333,7 @@ void CMatRenderContextBase::InitializeFrom( CMatRenderContextBase *pInitialState
 	}
 
 	m_bFlashlightEnable = pInitialState->m_bFlashlightEnable;
+	m_bCascadedShadowMapping = pInitialState->m_bCascadedShadowMapping;
 
 	m_FrameTime = pInitialState->m_FrameTime;
 	m_GoalToneMapScale = pInitialState->m_GoalToneMapScale;
@@ -2794,7 +2795,7 @@ void CMatRenderContext::BindStandardTexture( Sampler_t sampler, StandardTextureI
 		return;
 
 	case TEXTURE_FRAME_BUFFER_FULL_DEPTH:
-		if( m_bFullFrameDepthIsValid )
+		if( m_bFullFrameDepthIsValid && TextureManager()->FullFrameDepthTexture() )
 			TextureManager()->FullFrameDepthTexture()->Bind( sampler );
 		else
 			g_pShaderAPI->BindTexture( sampler, GetMaxDepthTextureHandle() );

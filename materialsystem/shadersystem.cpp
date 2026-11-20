@@ -325,7 +325,7 @@ void CShaderSystem::LoadAllShaderDLLs( )
 	dxSupportLevel /= 10;
 
 	// 360 only supports its dx9 dll
-	int dxStart = IsX360() ? 9 : 6;
+	int dxStart = 9;
 	char buf[32];
 	for ( i = dxStart; i <= dxSupportLevel; ++i )
 	{
@@ -680,6 +680,11 @@ void CShaderSystem::SetupShaderDictionary( int nShaderDLLIndex )
 	// I'm not sure if that makes this system any less secure than it already is
 	int i;
 	ShaderDLLInfo_t &info = m_ShaderDLLs[nShaderDLLIndex];
+	for ( int j = 0; j < info.m_pShaderDLL->ShaderComboSemanticsCount(); ++j )
+	{
+		const ShaderComboSemantics_t *pSemantics = info.m_pShaderDLL->GetComboSemantics( j );
+		g_pShaderAPI->AddShaderComboInformation( pSemantics );
+	}
 	int nCount = info.m_pShaderDLL->ShaderCount();
 	for ( i = 0; i < nCount; ++i )
 	{
@@ -1171,9 +1176,9 @@ int CShaderSystem::GetModulationSnapshotCount( IMaterialVar **params )
 	int nSnapshotCount = SnapshotTypeCount();
 	if ( !MaterialSystem()->CanUseEditorMaterials() )
 	{
-		if( !IsFlag2Set( params, MATERIAL_VAR2_NEEDS_BAKED_LIGHTING_SNAPSHOTS ) )
+		if( IsFlag2Set( params, MATERIAL_VAR2_NEEDS_BAKED_LIGHTING_SNAPSHOTS ) )
 		{
-			nSnapshotCount /= 2;
+			Error( "BAKED_LIGHTING_SNAPSHOTS ARE NOT SUPPORTED" );
 		}
 	}
 
@@ -1199,6 +1204,7 @@ void CShaderSystem::InitStateSnapshots( IShader *pShader, IMaterialVar **params,
 	bool bBakedLighting = IsFlag2Set( params, MATERIAL_VAR2_USE_FIXED_FUNCTION_BAKED_LIGHTING );
 	bool bFlashlight = IsFlag2Set( params, MATERIAL_VAR2_USE_FLASHLIGHT );
 	bool bEditor = IsFlag2Set( params, MATERIAL_VAR2_USE_EDITOR );
+	bool bGBuffer = IsFlag2Set( params, MATERIAL_VAR2_USE_GBUFFER );
 //	bool bSupportsFlashlight = IsFlag2Set( params, MATERIAL_VAR2_SUPPORTS_FLASHLIGHT );
 	float white[3] = { 1, 1, 1 };
 	float grey[3] = { .5, .5, .5 };
@@ -1259,13 +1265,13 @@ void CShaderSystem::InitStateSnapshots( IShader *pShader, IMaterialVar **params,
 			CLEAR_FLAGS2( MATERIAL_VAR2_USE_EDITOR );
 		}
 
-		if ( i & SHADER_USING_FIXED_FUNCTION_BAKED_LIGHTING )
+		if ( i & SHADER_USING_GBUFFER )
 		{
-			SET_FLAGS2( MATERIAL_VAR2_USE_FIXED_FUNCTION_BAKED_LIGHTING );
+			SET_FLAGS2( MATERIAL_VAR2_USE_GBUFFER );
 		}
 		else
 		{
-			CLEAR_FLAGS2( MATERIAL_VAR2_USE_FIXED_FUNCTION_BAKED_LIGHTING );
+			CLEAR_FLAGS2( MATERIAL_VAR2_USE_GBUFFER );
 		}
 
 		PrepForShaderDraw( pShader, params, pRenderState, i );
@@ -1304,6 +1310,15 @@ void CShaderSystem::InitStateSnapshots( IShader *pShader, IMaterialVar **params,
 	else
 	{
 		CLEAR_FLAGS2( MATERIAL_VAR2_USE_FLASHLIGHT );
+	}
+
+	if( bGBuffer )
+	{
+		SET_FLAGS2( MATERIAL_VAR2_USE_GBUFFER );
+	}
+	else
+	{
+		CLEAR_FLAGS2( MATERIAL_VAR2_USE_GBUFFER );
 	}
 }
 
@@ -1437,6 +1452,10 @@ bool CShaderSystem::ComputeVertexFormatFromSnapshot( IMaterialVar **params, Shad
 	{
 		numSnapshots += pRenderState->m_pSnapshots[SHADER_USING_FLASHLIGHT].m_nPassCount;
 	}
+	if (nModulationSnapshotCount >= SHADER_USING_GBUFFER)
+	{
+		numSnapshots += pRenderState->m_pSnapshots[SHADER_USING_GBUFFER].m_nPassCount;
+	}
 	if ( MaterialSystem()->CanUseEditorMaterials() )
 	{
 		numSnapshots += pRenderState->m_pSnapshots[SHADER_USING_EDITOR].m_nPassCount;
@@ -1450,6 +1469,10 @@ bool CShaderSystem::ComputeVertexFormatFromSnapshot( IMaterialVar **params, Shad
 	if (nModulationSnapshotCount >= SHADER_USING_FLASHLIGHT)
 	{
 		AddSnapshotsToList( &pRenderState->m_pSnapshots[SHADER_USING_FLASHLIGHT], snapshotID, pSnapshots );
+	}
+	if (nModulationSnapshotCount >= SHADER_USING_GBUFFER)
+	{
+		AddSnapshotsToList( &pRenderState->m_pSnapshots[SHADER_USING_GBUFFER], snapshotID, pSnapshots );
 	}
 	if ( MaterialSystem()->CanUseEditorMaterials() )
 	{
@@ -1712,6 +1735,7 @@ void CShaderSystem::DrawSnapshot( bool bMakeActualDrawCall )
 	{
 		g_pShaderAPI->BeginPass( CurrentStateSnapshot() );
 	}
+	g_pShaderAPI->SetAutoConstantsEnabledDisabled( false );
 }
 
 
