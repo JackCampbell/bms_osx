@@ -14,9 +14,9 @@
 #include "hl2_shareddefs.h"
 #include "KeyValues.h"
 #include "movevars_shared.h"
-#ifndef CLIENT_DLL
 #include "bms_basegrenade.h"
 #include "bone_setup.h"
+#ifndef CLIENT_DLL
 #include "physics.h"
 #include "player.h"
 #include "props.h"
@@ -387,6 +387,8 @@ bool IsFlimsy( CBaseEntity *pEntity )
 	return dynamic_cast< CBreakableProp * >( pEntity ) != NULL;
 }
 
+#endif // !CLIENT_DLL
+#line 390
 bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
@@ -413,8 +415,8 @@ bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntit
 
 	return true;
 }
-#endif // !CLIENT_DLL
 
+#line 418
 void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int iUnused )
 {
 	V_snprintf( pszBuffer, iBufferSize, "%f", flValue );
@@ -435,7 +437,7 @@ void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int
 		*pszEnd = '\0';
 }
 
-#ifndef CLIENT_DLL
+#line 439
 Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr )
 {
 	Vector vecGrenadeVel = ( vecSpot2 - vecSpot1 );
@@ -490,7 +492,13 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 			continue;
 
 		matrix3x4_t followBones[MAXSTUDIOBONES];
+#ifdef CLIENT_DLL
+		pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
+#else
+#line 493
 		pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+#endif
+#line 494
 
 		matrix3x4_t boneLocal, boneLocalInv, boneWorld;
 		SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
@@ -508,6 +516,8 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 	return false;
 }
 
+#ifndef CLIENT_DLL
+#line 511
 bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
 	if ( !pEntity || !pOwner )
@@ -698,13 +708,12 @@ void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
 	}
 }
 
-#ifndef CLIENT_DLL
+#line 702
 CTraceFilterCollisionGrenades::CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 )
 	: m_pPassEnt( passentity ), m_pPassEnt2( passentity2 )
 {
 }
-
-#endif // !CLIENT_DLL
+#line 707
 
 void RegisterUserMessages( void )
 {
