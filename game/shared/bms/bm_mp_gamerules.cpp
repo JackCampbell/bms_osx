@@ -543,7 +543,9 @@ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
 
 void CBM_MP_GameRules::OnFragLimitChanged( void )
 {
-	m_nFragLimit = Max( 0, fraglimit.GetInt() );
+	int n = fraglimit.GetInt();
+	m_nFragLimit = ( n > 0 ) ? n : 0;
+#line 548
 }
 
 void CBM_MP_GameRules::SetTeamSwapOnNewRound( bool bSwap )

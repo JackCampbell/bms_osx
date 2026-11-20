@@ -1070,8 +1070,8 @@ void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float f
 	if ( flRate <= 0.0f )
 		flRate = SequenceDuration();
 
-	m_flNextPrimaryAttack = gpGlobals->curtime + flRate;
-	m_flNextSecondaryAttack = gpGlobals->curtime + flRate;
+	SetNextPrimaryAttack( gpGlobals->curtime + flRate, false );
+	SetNextSecondaryAttack( gpGlobals->curtime + flRate, false );
 	SetWeaponIdleTime( m_flNextPrimaryAttack );
 	ResetFidgetTime();
 }
