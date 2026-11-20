@@ -329,7 +329,8 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
 	bool bValid = vecVelocity.IsValid();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+	if ( bValid )
 	{
 		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
 		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
