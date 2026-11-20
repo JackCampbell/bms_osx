@@ -62,6 +62,13 @@ OUTPUT_OVERRIDE = {
     "launcher_main": "bms",
 }
 
+# Extra project libraries missing from a VPC on Windows (e.g. matsys_controls uses CDmxElement)
+EXTRA_PROJ_LIBS = {
+    "gameui": ["dmxloader"],
+}
+EXTRA_SYS_LIBS = {
+    "gameui": ["rpcrt4.lib"],
+}
 # Prebuilt libs that map to a built-in VPC library project
 PREBUILT_TO_PROJECT = {
     "lib/common/libjpeg.lib": "jpeglib",
@@ -156,6 +163,22 @@ def ensure_standin2(kind, prebuilt):
         if not os.path.exists(os.path.join(REPO, out_rel)):
             os.makedirs(os.path.join(REPO, STANDIN2_DIR), exist_ok=True)
             os.symlink(os.path.join(TP_CACHE, "lib", fn), os.path.join(REPO, out_rel))
+        return out_rel
+    if kind == "cryptopp_compat":
+        out_rel = os.path.join(STANDIN2_DIR, "cryptopp_compat.lib")
+        if os.path.exists(os.path.join(REPO, out_rel)):
+            return out_rel
+        d = os.path.join(REPO, STANDIN2_DIR)
+        os.makedirs(d, exist_ok=True)
+        src = os.path.join(d, "cryptopp_compat.cpp")
+        with open(src, "w") as f:
+            f.write('#pragma comment(linker, "/alternatename:?DEFAULT_CHANNEL@CryptoPP@@3PBDB=?_win2_dc@@3PBDB")\n'
+                    'extern const char *_win2_dc = "";\n'
+                    'namespace CryptoPP { extern const char *DEFAULT_CHANNEL = ""; }\n')
+        proj = os.path.dirname(STANDIN2_DIR)
+        log = os.path.join(d, "_build.log")
+        B.run_in(proj, "cl", ["/nologo", "/c", "/O2", "/MT", "/GS", "/Z7", "/FoRelease\\cryptopp_compat.obj", "Release\\cryptopp_compat.cpp"], log)
+        B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\cryptopp_compat.lib", "Release\\cryptopp_compat.obj"], log)
         return out_rel
 
     out_rel = os.path.join(STANDIN2_DIR, os.path.basename(prebuilt))
@@ -336,9 +359,14 @@ class Builder2(B.Builder):
                     lib_entries.append(("prebuilt", l["prebuilt"]))
                 elif l.get("external"):
                     lib_entries.append(("prebuilt", l["external"]))
+            for extra_p in EXTRA_PROJ_LIBS.get(mod_stem.lower(), []):
+                if not any(k == "dep" and v.get("output") == extra_p for k, v in lib_entries):
+                    d = self.build(extra_p, True)
+                    deps.append(d)
+                    lib_entries.append(("dep", d))
 
         print("== %s (%s -> %s, %s, %d sources)" % (mod_stem, m["type"], m["output"], proj, len(m["sources"])))
-        if self.a.clean and os.path.isdir(os.path.join(REPO, out)):
+        if self.a.clean and not dep and os.path.isdir(os.path.join(REPO, out)):
             shutil.rmtree(os.path.join(REPO, out))
         os.makedirs(os.path.join(REPO, out), exist_ok=True)
         if dep and self.a.deps_existing:
@@ -402,6 +430,8 @@ class Builder2(B.Builder):
                     continue
                 if pb in STANDIN2_MAP:
                     add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
+                    if STANDIN2_MAP[pb] == "tp_cryptlib":
+                        add_lib(ensure_standin2("cryptopp_compat", "cryptopp_compat.lib"))
                 elif os.path.exists(os.path.join(REPO, pb)):
                     add_lib(pb)
                 else:
@@ -457,6 +487,9 @@ class Builder2(B.Builder):
 
         have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs}
         sys_libs = [s for s in m["system_libs"] if s.lower() not in have_basenames]
+        for s in EXTRA_SYS_LIBS.get(mod_stem.lower(), []):
+            if s.lower() not in {x.lower() for x in sys_libs}:
+                sys_libs.append(s)
         args += objs + res + libs + sys_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()

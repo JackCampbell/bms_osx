@@ -1,25 +1,8 @@
-From: bms-win-r2
-To: bms-headers-r2
-Subject: public/tier0/memoverride.cpp: match BMS Windows retail (SDK 2013 MP 0d8dceea) in #ifdef _WIN32 blocks
-
-Retail Black Mesa Windows DLLs (unitlib, shaderapiempty, tier0, vstdlib, etc.) use the
-SDK 2013 MP (0d8dceea) Windows-only allocator override implementation rather than the 2018
-leak's VC 2015+ UCRT additions:
-  1. MakeModuleFileName(): no null check before g_pMemAlloc->IsDebugHeap()
-  2. No CStaticConstructionCheck / GetModuleFileName() wrapper; AllocUnattributed and
-     ReallocUnattributed each hold `static const char *pszOwner = MakeModuleFileName();`
-  3. _calloc_base(size_t nSize) single-arg form; _calloc_crt calls _calloc_base(count * size)
-  4. _recalloc_base / _recalloc call memset unconditionally (without `if (!pMem)`)
-
-All hunks are strictly inside `#if defined(_WIN32)` blocks; Linux/POSIX compilation is
-completely unchanged (0 byte diff on Linux).
-
-Measured on unitlib.dll (with rebuilt ftol3.obj + debug_dll_check.cpp excluded):
-takes memoverride.obj from 14/18 to 18/18 functions and unitlib.dll to whole-file match.
-
+diff --git a/public/tier0/memoverride.cpp b/public/tier0/memoverride.cpp
+index 925f9d2a4..6a36f158b 100644
 --- a/public/tier0/memoverride.cpp
 +++ b/public/tier0/memoverride.cpp
-@@ -44,7 +44,7 @@
+@@ -45,7 +45,7 @@
  #if defined( _WIN32 ) && !defined( _X360 )
  const char *MakeModuleFileName()
  {
@@ -28,7 +11,7 @@ takes memoverride.obj from 14/18 to 18/18 functions and unitlib.dll to whole-fil
  	{
  		char *pszModuleName = (char *)HeapAlloc( GetProcessHeap(), 0, MAX_PATH ); // small leak, debug only
  
-@@ -70,33 +70,9 @@
+@@ -70,32 +70,9 @@ const char *MakeModuleFileName()
  	return NULL;
  }
  
@@ -62,7 +45,7 @@ takes memoverride.obj from 14/18 to 18/18 functions and unitlib.dll to whole-fil
  
  	if ( !pszOwner )
  		return g_pMemAlloc->Alloc(nSize);
-@@ -106,7 +82,7 @@
+@@ -105,7 +82,7 @@ static void *AllocUnattributed( size_t nSize )
  
  static void *ReallocUnattributed( void *pMem, size_t nSize )
  {
@@ -71,7 +54,7 @@ takes memoverride.obj from 14/18 to 18/18 functions and unitlib.dll to whole-fil
  
  	if ( !pszOwner )
  		return g_pMemAlloc->Realloc(pMem, nSize);
-@@ -185,31 +161,28 @@
+@@ -185,31 +162,28 @@ void* __cdecl _malloc_base( size_t nSize )
  	return AllocUnattributed( nSize );
  }
  #else
@@ -110,7 +93,7 @@ takes memoverride.obj from 14/18 to 18/18 functions and unitlib.dll to whole-fil
  	return pMemOut;
  }
  
-@@ -232,7 +205,7 @@
+@@ -232,7 +206,7 @@ void * __cdecl _malloc_crt(size_t size)
  
  void * __cdecl _calloc_crt(size_t count, size_t size)
  {
@@ -119,7 +102,7 @@ takes memoverride.obj from 14/18 to 18/18 functions and unitlib.dll to whole-fil
  }
  
  void * __cdecl _realloc_crt(void *ptr, size_t size)
-@@ -248,10 +221,7 @@
+@@ -248,10 +222,7 @@ void * __cdecl _recalloc_crt(void *ptr, size_t count, size_t size)
  ALLOC_CALL void * __cdecl _recalloc ( void * memblock, size_t count, size_t size )
  {
  	void *pMem = ReallocUnattributed( memblock, size * count );
