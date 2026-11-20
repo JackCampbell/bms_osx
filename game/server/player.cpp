@@ -4426,6 +4426,7 @@ void CBasePlayer::UpdatePlayerSound ( void )
 		pSound->SetSoundOrigin( GetAbsOrigin() );
 		pSound->m_iType = SOUND_PLAYER;
 		pSound->m_iVolume = iVolume;
+		pSound->m_hOwner = this;
 	}
 
 	// Below are a couple of useful little bits that make it easier to visualize just how much noise the 

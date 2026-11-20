@@ -538,6 +538,9 @@ void CRopeManager::DrawRenderCache( bool bShadowDepth )
 	{
 		//material queue available and desired
 		CRopeManager::RopeRenderData_t *pRenderCache = m_aRenderCache.Base();
+#ifdef _MSC_VER
+#line 541
+#endif
 		AUTO_LOCK( m_RenderCacheMutex );
 		
 		int iRopeCount = 0;
