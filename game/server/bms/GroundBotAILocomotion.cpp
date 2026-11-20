@@ -1407,7 +1407,7 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 				// move out of contact
 				float penetration = hullWidth - range;
 
-				float weight = 1.0f + penetration * ( 2.0f * ( 1.0f / hullWidth ) );
+				float weight = 1.0f + 2.0f * ( penetration / hullWidth );
 				avoid += -weight * toThem;
 				avoidWeight += weight;
 			}

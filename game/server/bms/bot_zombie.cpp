@@ -14,22 +14,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-bool CGroundLocomotionCollisionTraceFilter::ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
-{
-	if ( CTraceFilterSimple::ShouldHitEntity( pServerEntity, contentsMask ) )
-	{
-		CBaseEntity *entity = EntityFromEntityHandle( pServerEntity );
-
-		// don't collide with ourself or with the actors we can block movement of
-		if ( entity && m_me->IsSelf( entity ) )
-			return false;
-
-		return m_me->GetLocomotionInterface()->ShouldCollideWith( entity );
-	}
-
-	return false;
-}
-
 class CBotZombie : public CGroundBotAI
 {
 public:
