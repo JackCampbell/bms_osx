@@ -263,10 +263,10 @@ void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max ) +
-			vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max ) -
-			GetAbsVelocity() +
-			vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
+		Vector vecAbsVel = GetAbsVelocity(), vecUpVel = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max );
+		Vector vecRightVel = vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max );
+		Vector vecFwdVel = vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
+		Vector vecVelocity = vecUpVel + vecRightVel - vecAbsVel + vecFwdVel;
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, pData->lifetime,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
@@ -315,13 +315,13 @@ void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pVie
 		}
 	}
 
-	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash )
+	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash && GetBlackMesaWpnData().m_szBrassEjectionModel[0] )
 	{
-		if ( GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pViewModel->GetEjectBrassAttachment() >= 0 )
+		int iBrassAttachment = pViewModel->GetEjectBrassAttachment();
+		if ( iBrassAttachment >= 0 )
 		{
-			Vector vecOrigin;
-			QAngle angAngles;
-			if ( pViewModel->GetAttachment( pViewModel->GetEjectBrassAttachment(), vecOrigin, angAngles ) )
+			Vector vecOrigin; QAngle angAngles;
+			if ( pViewModel->GetAttachment( iBrassAttachment, vecOrigin, angAngles ) )
 			{
 				EjectShell( vecOrigin, angAngles, 1 );
 			}
@@ -334,11 +334,11 @@ void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, in
 	if ( !pEntity || m_iMuzzleAttachment < 0 )
 		return;
 
-	QAngle angAngles;
 	Vector vecOrigin;
+	Vector vecForward;
+	QAngle angAngles;
 	pEntity->GetAttachment( iAttachment, vecOrigin, angAngles );
 
-	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
@@ -416,9 +416,9 @@ void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( -30, 30 ) +
+		Vector vecVelocity = vecForward * random->RandomFloat( 130, 180 ) +
 			vecRight * random->RandomFloat( -30, 30 ) +
-			vecForward * random->RandomFloat( 130, 180 );
+			vecUp * random->RandomFloat( -30, 30 );
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, flLife,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );

@@ -163,14 +163,14 @@ inline Vector CodeLightAnglesToForward( QAngle angles )
 {
 	Vector vecForward;
 	AngleVectors( angles, &vecForward );
+	vecForward.NormalizeInPlace();
 	return vecForward;
 }
 
 inline void CodeSpotLightSetOriginAngles( newLightSpot_t *pLight, Vector vecOrigin, QAngle angles )
 {
 	CodeSpotLightOrigin( pLight ) = vecOrigin;
-	Vector vecForward = CodeLightAnglesToForward( angles );
-	CodeSpotLightDirection( pLight ) = vecForward.Normalized();
+	CodeSpotLightDirection( pLight ) = CodeLightAnglesToForward( angles );
 	CodeSpotLightFaceOrigin( pLight ) = CodeSpotLightOrigin( pLight );
 	CodeSpotLightAngles( pLight ) = angles;
 }

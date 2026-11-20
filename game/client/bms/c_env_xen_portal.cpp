@@ -138,7 +138,9 @@ ConVar cl_envportal_light_ttl( "cl_envportal_light_ttl", "1.25", FCVAR_CLIENTDLL
 void XenPortalFxCallback( const CEffectData &data )
 {
 	C_BaseEntity *pEnt = data.GetEntity();
-	if ( !pEnt || pEnt == C_BasePlayer::GetLocalPlayer() )
+	if ( !pEnt )
+		return;
+	if ( pEnt == C_BasePlayer::GetLocalPlayer() )
 		return;
 
 	CNewParticleEffect *pPortal = pEnt->ParticleProp()->Create( "xen_portal", PATTACH_CUSTOMORIGIN );
