@@ -89,14 +89,15 @@ public:
 	virtual bool	Deploy( void )
 	{
 		bool bRet = BaseClass::Deploy();
-		if ( !bRet )
-			return bRet;
-
-		if ( !m_bLaserOn )
-			return bRet;
-
-		StartLaser();
+		if ( bRet )
+		{
+			if ( m_bLaserOn )
+			{
+				StartLaser();
+			}
+		}
 		return bRet;
+#line 100
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
@@ -327,7 +328,7 @@ public:
 	{
 		if ( !m_hLaserDot )
 			m_hLaserDot = CEnvLaserDot::Create( GetAbsOrigin(), GetOwner() );
-		m_bLaserOn = ( m_hLaserDot.Get() != NULL );
+		m_bLaserOn = ( m_hLaserDot != NULL );
 	}
 
 	void			StopLaser( void )

@@ -381,26 +381,31 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 	if ( pWeapon )
-		return pWeapon->ActivityOverride( baseAct, pRequired );
-
-	if ( pRequired )
-		*pRequired = false;
-
-	switch ( baseAct )
 	{
-	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
-	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
-	case ACT_MP_RUN:			return ACT_BMMP_RUN;
-	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
-	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
-	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
-	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
-	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
-	default:
-		break;
+		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+	}
+	else
+	{
+		if ( pRequired )
+			*pRequired = false;
+
+		switch ( baseAct )
+		{
+		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
+		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
+		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
+		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
+		default:
+			break;
+		}
 	}
 
 	return baseAct;
+#line 404
 }
 
 bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
@@ -559,18 +564,34 @@ CBlackMesaBaseWeapon *CBlackMesaPlayer::GetActiveBlackMesaWeapon( void ) const
 
 bool CBlackMesaPlayer::CanSprint( void ) const
 {
+	if ( g_pGameRules->IsMultiplayer() )
+		return false;
+	if ( !m_Local.m_bWearingSuit )
+		return false;
+	if ( m_Local.m_bDucked && !m_Local.m_bDucking )
+		return false;
+	if ( !m_bSprintEnabled )
+		return false;
+	if ( m_hLadder.Get() )
+		return false;
+	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
+		return false;
+
 	bool bForward = ( m_nButtons & IN_FORWARD ) != 0;
 	bool bBack = ( m_nButtons & IN_BACK ) != 0;
 	bool bLeft = ( m_nButtons & IN_MOVELEFT ) != 0;
 	bool bRight = ( m_nButtons & IN_MOVERIGHT ) != 0;
+	if ( !( bLeft || bRight || bBack || bForward ) )
+		return false;
 
-	return !g_pGameRules->IsMultiplayer() && m_Local.m_bWearingSuit && ( !m_Local.m_bDucked || m_Local.m_bDucking ) && m_bSprintEnabled && !m_hLadder.Get()
-		&& m_Local.m_flFallVelocity < g_pGameRules->CalcMaxSafeFallSpeed() && ( bLeft || bRight || bBack || bForward )
-		&& ( sv_always_run.GetBool() || ( m_nButtons & IN_SPEED ) || ( m_afButtonPressed & IN_SPEED ) ) && GetWaterLevel() < WL_Waist
+	if ( !sv_always_run.GetBool() && !( m_nButtons & IN_SPEED ) && !( m_afButtonPressed & IN_SPEED ) )
+		return false;
+	if ( GetWaterLevel() >= WL_Waist )
+		return false;
 #ifdef CLIENT_DLL
-		&& const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
+	return const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
 #else
-		&& GetGroundEntity() != NULL;
+	return GetGroundEntity() != NULL;
 #endif
 }
 #line 502
