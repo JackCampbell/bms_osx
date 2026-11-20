@@ -264,23 +264,28 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 }
 int CNPC_AlienGrunt::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() || m_NPCState != NPC_STATE_COMBAT )
-		return BaseClass::SelectSchedule();
+	if ( !BehaviorSelectSchedule() )
+	{
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			return SelectCombatSchedule();
+	}
 
-	return SelectCombatSchedule();
+	return BaseClass::SelectSchedule();
 }
 
 void CNPC_AlienGrunt::StartTask( Task_t const* a0 )
 {
-	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && a0->iTask == TASK_MOVE_AWAY_PATH )
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) )
 	{
-		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
-		BaseClass::StartTask( &task );
+		if ( a0->iTask == TASK_MOVE_AWAY_PATH )
+		{
+			Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+			BaseClass::StartTask( &task );
+			return;
+		}
 	}
-	else
-	{
-		BaseClass::StartTask( a0 );
-	}
+
+	BaseClass::StartTask( a0 );
 }
 
 void CNPC_AlienGrunt::RunTask( Task_t const* a0 )
@@ -336,9 +341,8 @@ bool CNPC_AlienGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float f
 	{
 		Vector vecEnemyLKP = GetEnemyLKP();
 		Vector vecMoveDir = move.dir;
-		Vector vecEyePosition = EyePosition();
-		Vector vecToEnemy = vecEnemyLKP - vecEyePosition;
-		VectorNormalize( vecToEnemy );
+		Vector vecToEnemy = vecEnemyLKP - EyePosition();
+		vecToEnemy.NormalizeInPlace();
 
 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
 		if ( flDot > -0.38268343f )
@@ -491,54 +495,54 @@ void CNPC_AlienGrunt::RangeAttack()
 void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 {
 	Vector vecAttachment;
-	if ( !GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
-		return;
-
-	Vector vecForward, vecRight;
-	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
-
-	vecRight *= bLow ? 100.0f : -100.0f;
-	vecForward *= 600.0f;
-
-	static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
-	static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
-
-	CBaseEntity *pHurt = CheckTraceHullAttack( sk_alien_grunt_melee_range.GetFloat(), vMins, vMaxs, sk_alien_grunt_melee_dmg.GetFloat(), DMG_CLUB );
-	if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
+	if ( GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
 	{
-		if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
-		{
-			SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_alien_grunt_melee_dmg.GetFloat() );
-		}
+		Vector vecForward, vecRight;
+		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
 
-		if ( pHurt->IsPlayer() )
+		vecRight *= bLow ? 100.0f : -100.0f;
+		vecForward *= 600.0f;
+
+		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
+		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_alien_grunt_melee_range.GetFloat(), vMins, vMaxs, sk_alien_grunt_melee_dmg.GetFloat(), DMG_CLUB );
+		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
 		{
-			CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
-			pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
-			pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
-			UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
-		}
-		else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
-		{
-			if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
+			if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
 			{
-				CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-				if ( pProp )
+				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_alien_grunt_melee_dmg.GetFloat() );
+			}
+
+			if ( pHurt->IsPlayer() )
+			{
+				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
+				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
+				pPlayer->VelocityPunch( vecForward + vecRight );
+				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+			}
+			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
+			{
+				if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
 				{
-					CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
-					pProp->Break( this, info );
+					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+					if ( pProp )
+					{
+						CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
+						pProp->Break( this, info );
+					}
 				}
 			}
-		}
 
-		if ( pHurt->IsPlayer() )
-		{
-			ShoveHitEntitySound();
-		}
+			if ( pHurt->IsPlayer() )
+			{
+				ShoveHitEntitySound();
+			}
 
-		if ( pHurt->IsWorld() )
-		{
-			ShoveHitWorldSound();
+			if ( pHurt->IsWorld() )
+			{
+				ShoveHitWorldSound();
+			}
 		}
 	}
 }

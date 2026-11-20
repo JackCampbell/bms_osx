@@ -47,10 +47,12 @@ int CAI_FragEvadeBehavior::TranslateSchedule( int scheduleType )
 //-----------------------------------------------------------------------------
 void CAI_FragEvadeBehavior::BuildScheduleTestBitsNotActive( void )
 {
-	if ( GetOuter()->IsInterruptable() && HasCondition( COND_HEAR_DANGER ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_GRENADE ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_BEST_SOUND ) )
+	if ( GetOuter()->IsInterruptable() )
+	if ( HasCondition( COND_HEAR_DANGER ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_GRENADE ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_BEST_SOUND ) )
 	{
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
-		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) && pSound->m_hOwner )
+		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
+		if ( pSound->m_hOwner )
 		{
 			if ( dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() ) )
 			{
@@ -68,7 +70,8 @@ int CAI_FragEvadeBehavior::SelectSchedule( void )
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
 		if ( pSound )
 		{
-			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) && pSound->m_hOwner )
+			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
+			if ( pSound->m_hOwner )
 			{
 				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() );
 				if ( pGrenade )

@@ -2421,7 +2421,7 @@ inline bool CBarnacleTongueTip::CreateSpring( CBaseAnimating *pTongueRoot )
 	springparams_t spring;
 	spring.constant = BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
 	spring.damping = BARNACLE_TONGUE_SPRING_DAMPING;
-	spring.naturalLength = (GetAbsOrigin() - pTongueRoot->GetAbsOrigin()).Length();
+	spring.naturalLength = GetAbsOrigin().DistTo( pTongueRoot->GetAbsOrigin() );
 	spring.relativeDamping = 10;
 	spring.startPosition = GetAbsOrigin();
 	spring.endPosition = pTongueRoot->GetAbsOrigin();

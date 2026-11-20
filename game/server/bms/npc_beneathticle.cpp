@@ -484,7 +484,7 @@ void CNPC_Beneathticle::WaitTillDead()
 
 	if ( tr.fraction < 1.0 )
 	{
-		float distToSurface = vecOrigin.DistTo( m_vWaterSurface );
+		float distToSurface = VectorLength( vecOrigin - m_vWaterSurface );
 		float clearance = distToSurface - goalAltitude;
 
 		if ( clearance < 80 )
@@ -500,7 +500,7 @@ void CNPC_Beneathticle::WaitTillDead()
 		}
 	}
 
-	float flDist = GetAbsOrigin().DistTo( vecTip );
+	float flDist = ( GetAbsOrigin() - vecTip ).Length();
 	float flDelta = fabs( flDist - goalAltitude );
 	if ( flDelta > 20.0f )
 	{
@@ -592,6 +592,7 @@ void CNPC_Beneathticle::PullPrey()
 
 void CNPC_Beneathticle::BeneathicleThink()
 {
+	float flLength;
 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 
 	StudioFrameAdvance();
@@ -601,19 +602,17 @@ void CNPC_Beneathticle::BeneathicleThink()
 
 	if ( GetEnemy() )
 	{
-		if ( GetEnemy()->IsAlive() )
-		{
-			if ( m_bPullingPrey )
-			{
-				PullPrey();
-			}
-		}
-		else
+		if ( !GetEnemy()->IsAlive() )
 		{
 			m_bPullingPrey = false;
 			SetEnemy( NULL );
 			m_hPrey.Set( NULL );
 			return;
+		}
+
+		if ( m_bPullingPrey )
+		{
+			PullPrey();
 		}
 	}
 	else
@@ -632,7 +631,6 @@ void CNPC_Beneathticle::BeneathicleThink()
 			SetPlaybackRate( random->RandomFloat( 0.8f, 1.2f ) );
 		}
 
-		float flLength;
 		CBaseEntity *pTouchEnt = TongueTouchEnt( flLength );
 		if ( !pTouchEnt )
 			return;
@@ -683,6 +681,8 @@ IMPLEMENT_SERVERCLASS_ST( CNPC_Beneathticle, DT_Beneathticle )
 	SendPropEHandle( SENDINFO( m_hPrey ) ),	// +0xe78
 END_SEND_TABLE()
 
+LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
+
 BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_flTongueLength, FIELD_FLOAT ),	// +0xe4c
 	DEFINE_FIELD( m_vWaterSurface, FIELD_POSITION_VECTOR ),	// +0xe54
@@ -700,8 +700,6 @@ BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_KEYFIELD( m_flTongueLengthOverride, FIELD_FLOAT, "TongueLength" ),	// +0xe60
 	DEFINE_INPUTFUNC( FIELD_STRING, "GoToNextHeight", InputGoToNextHeight ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_beneathticle, CNPC_Beneathticle )
 

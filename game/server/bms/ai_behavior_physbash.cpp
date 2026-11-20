@@ -53,7 +53,8 @@ void CAI_PhysicsBashBehavior::HandleAnimEvent( animevent_t *pEvent )
 			{
 				PhysicsImpactSound( pEnemy, pPhysObj, CHAN_BODY, pPhysObj->GetMaterialIndex(), physprops->GetSurfaceIndex( "flesh" ), 0.5, 800 );
 
-				Vector vecDir = pEnemy->WorldSpaceCenter() - m_hPhysicsObj->WorldSpaceCenter();
+				Vector vecObjPos = m_hPhysicsObj->WorldSpaceCenter();
+				Vector vecDir = pEnemy->WorldSpaceCenter() - vecObjPos;
 				VectorNormalize( vecDir );
 
 				Vector vecForce = vecDir * 250000.0f + Vector( 0, 0, 20000 );

@@ -51,7 +51,7 @@ public:
 	virtual void StartUp();
 	virtual void RemoveComponets();
 	virtual void CreateExplosion( bool a0, Vector a1 );
-	virtual CBaseEntity * FindNearestCrashPoint();
+	virtual void FindNearestCrashPoint();
 	virtual void ComputeRandomOffset();
 	virtual void UpdateNavigation();
 	virtual bool PathTrackForceAngles();

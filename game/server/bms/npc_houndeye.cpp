@@ -90,9 +90,9 @@ private:
 	EHANDLE	m_hBlocker;	// 0xec4
 	int	m_eHoundeyeType;	// 0xec8
 	float	m_flNextIdleSound;	// 0xecc
-	bool	m_bEnableMemoryUpdateEveryFrame;	// 0xed0
+	bool	m_bEnableMemoryUpdateEveryFrame = false;	// 0xed0
 	char	m_pad_ed1[3];
-	float	m_fLastBlastAttack;	// 0xed4
+	float	m_fLastBlastAttack = 0.0f;	// 0xed4
 	// sizeof 3800 (0xed8)
 };
 
@@ -109,22 +109,23 @@ void CNPC_Houndeye::Spawn()
 	{
 		m_eHoundeyeType = HOUNDEYE_SUICIDE;
 	}
-	else if ( FClassnameIs( this, "npc_houndeye_knockback" ) )
+	if ( FClassnameIs( this, "npc_houndeye_knockback" ) )
 	{
 		m_eHoundeyeType = HOUNDEYE_KNOCKBACK;
 	}
 
-	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+	switch ( m_eHoundeyeType )
 	{
-		SetModel( "models/xenians/houndeye_suicide.mdl" );
-	}
-	else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
-	{
-		SetModel( "models/xenians/houndeye_knockback.mdl" );
-	}
-	else
-	{
+	case 0:
+	default:
 		SetModel( "models/xenians/houndeye.mdl" );
+		break;
+	case HOUNDEYE_SUICIDE:
+		SetModel( "models/xenians/houndeye_suicide.mdl" );
+		break;
+	case HOUNDEYE_KNOCKBACK:
+		SetModel( "models/xenians/houndeye_knockback.mdl" );
+		break;
 	}
 
 	SetMoveType( MOVETYPE_STEP );
@@ -215,46 +216,50 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 
 void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 {
-	if ( a0->Event() == AE_HOUND_PRE_RANGE_ATTACK1 )
+	int nEvent = a0->Event();
+	if ( nEvent == AE_HOUND_PRE_RANGE_ATTACK1 )
 	{
-		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		switch ( m_eHoundeyeType )
 		{
-			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-			TakeDamage( info );
-		}
-		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
-		{
+		case HOUNDEYE_SUICIDE:
+			{
+				CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+				TakeDamage( info );
+			}
+			break;
+		case HOUNDEYE_KNOCKBACK:
 			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
 			EmitSound( "npc_houndeye_knockback.Charge" );
-		}
-		else if ( m_eHoundeyeType == 0 )
-		{
+			break;
+		case 0:
 			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
 			EmitSound( "npc_houndeye.Charge" );
+			break;
 		}
-		return;
 	}
-
-	if ( a0->Event() == AE_HOUND_RANGE_ATTACK1 )
+	else if ( nEvent == AE_HOUND_RANGE_ATTACK1 )
 	{
-		if ( m_eHoundeyeType == HOUNDEYE_SUICIDE )
+		switch ( m_eHoundeyeType )
 		{
-			CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-			TakeDamage( info );
-		}
-		else if ( m_eHoundeyeType == HOUNDEYE_KNOCKBACK )
-		{
+		case HOUNDEYE_SUICIDE:
+			{
+				CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+				TakeDamage( info );
+			}
+			break;
+		case HOUNDEYE_KNOCKBACK:
 			Knockback();
-		}
-		else if ( m_eHoundeyeType == 0 )
-		{
+			break;
+		case 0:
 			DoSonicBlast( 1.0f );
+			break;
 		}
 		m_fLastBlastAttack = gpGlobals->curtime;
-		return;
 	}
-
-	BaseClass::HandleAnimEvent( a0 );
+	else
+	{
+		BaseClass::HandleAnimEvent( a0 );
+	}
 }
 
 int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
@@ -444,10 +449,11 @@ int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
 	if ( !GetEnemy() )
 		return COND_NONE;
 
-	if ( a1 > InnateRange1MaxRange() )
+	float flMaxRange = InnateRange1MaxRange();
+	float flMinDot = ( m_eHoundeyeType == HOUNDEYE_SUICIDE ) ? 0.0f : m_flFieldOfView;
+	if ( a1 > flMaxRange )
 		return COND_TOO_FAR_TO_ATTACK;
 
-	float flMinDot = ( m_eHoundeyeType == HOUNDEYE_SUICIDE ) ? 0.0f : m_flFieldOfView;
 	if ( a0 < flMinDot )
 		return COND_NOT_FACING_ATTACK;
 
@@ -510,7 +516,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 
 		info.SetDamage( sk_houndeye_blast_damage.GetFloat() );
 
-		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		Vector vecDir;
+		vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
 		float flDist = VectorNormalize( vecDir );
 
 		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
@@ -523,7 +530,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_houndeye_blast_radius.GetFloat() * 2 );
-			float flForce = sk_houndeye_blast_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_houndeye_blast_force.GetFloat() * flFalloff;
+			flForce *= fabs( DotProduct( vecForward, vecDir ) );
 
 			pPlayer->RemoveFlag( FL_ONGROUND );
 			pPlayer->SetGroundEntity( NULL );
@@ -536,7 +544,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = flFalloff * sk_houndeye_blast_punch_angle.GetFloat();
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+					QAngle angLocal;
+					angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( angLocal.y, -flPunch, flPunch ) ) );
 				}
 
@@ -582,7 +591,8 @@ void CNPC_Houndeye::Knockback()
 
 		info.SetDamage( sk_houndeye_knockback_blast_damage.GetFloat() );
 
-		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		Vector vecDir;
+		vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
 		float flDist = VectorNormalize( vecDir );
 
 		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
@@ -594,7 +604,8 @@ void CNPC_Houndeye::Knockback()
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_houndeye_blast_radius.GetFloat() * 2 );
-			float flForce = sk_houndeye_blast_force_knockback_variant.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_houndeye_blast_force_knockback_variant.GetFloat() * flFalloff;
+			flForce *= fabs( DotProduct( vecForward, vecDir ) );
 
 			pPlayer->RemoveFlag( FL_ONGROUND );
 			pPlayer->SetGroundEntity( NULL );
@@ -608,7 +619,8 @@ void CNPC_Houndeye::Knockback()
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = flFalloff * sk_houndeye_blast_punch_angle_knockback_variant.GetFloat();
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+					QAngle angLocal;
+					angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( angLocal.y, -flPunch, flPunch ) ) );
 				}
 
@@ -618,8 +630,6 @@ void CNPC_Houndeye::Knockback()
 					pPlayer->OnDamagedByExplosion( info );
 			}
 		}
-
-		pEntity->TakeDamage( info );
 	}
 
 	EmitSound( "npc_houndeye.Blast" );

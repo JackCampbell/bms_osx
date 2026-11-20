@@ -383,43 +383,46 @@ int CNPC_AlienController::SelectSchedule()
 			CBaseEntity *pEnt;
 			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pEnt = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
-				if ( pEnt->GetMoveType() == MOVETYPE_VPHYSICS && pEnt->VPhysicsGetObject() )
+				if ( pEnt->GetMoveType() == MOVETYPE_VPHYSICS )
 				{
 					IPhysicsObject *pPhysObj = pEnt->VPhysicsGetObject();
-					float flMass = pPhysObj->GetMass();
-					if ( flMass <= 120.0f && flMass >= 10.0f )
+					if ( pPhysObj )
 					{
-						Vector vecCenter;
-						VectorTransform( pPhysObj->GetMassCenterLocalSpace(), pEnt->EntityToWorldTransform(), vecCenter );
-
-						Vector vecDir = vecCenter - vecEyes;
-						VectorNormalize( vecDir );
-
-						trace_t tr;
-						UTIL_TraceLine( vecEyes, vecEyes + vecDir * 8192, MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
-						if ( tr.m_pEnt == pEnt )
+						float flMass = pPhysObj->GetMass();
+						if ( flMass >= 10.0f && flMass <= 120.0f )
 						{
-							vecDir = vecEnemyEyes - vecCenter;
+							Vector vecCenter;
+							VectorTransform( pPhysObj->GetMassCenterLocalSpace(), pEnt->EntityToWorldTransform(), vecCenter );
+
+							Vector vecDir = vecCenter - vecEyes;
 							VectorNormalize( vecDir );
 
-							trace_t trEnemy;
-							UTIL_TraceLine( vecCenter, vecCenter + vecDir * 8192, MASK_SHOT_HULL, pEnt, COLLISION_GROUP_NONE, &trEnemy );
-							if ( trEnemy.m_pEnt == pEnemy )
+							trace_t tr;
+							UTIL_TraceLine( vecEyes, vecEyes + vecDir * 8192, MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
+							if ( tr.m_pEnt == pEnt )
 							{
-								bool bTaken = false;
-								CBaseEntity *pOther;
-								for ( CEntitySphereQuery controllers( GetAbsOrigin(), 768, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pOther = controllers.GetCurrentEntity() ) != NULL; controllers.NextEntity() )
-								{
-									CNPC_AlienController *pController = dynamic_cast< CNPC_AlienController * >( pOther );
-									if ( pController && pController->m_hChosenThrowObj == pEnt )
-									{
-										bTaken = true;
-										break;
-									}
-								}
+								vecDir = vecEnemyEyes - vecCenter;
+								VectorNormalize( vecDir );
 
-								if ( !bTaken )
-									pCandidates[ nCandidates++ ] = pEnt;
+								trace_t trEnemy;
+								UTIL_TraceLine( vecCenter, vecCenter + vecDir * 8192, MASK_SHOT_HULL, pEnt, COLLISION_GROUP_NONE, &trEnemy );
+								if ( trEnemy.m_pEnt == pEnemy )
+								{
+									bool bTaken = false;
+									CBaseEntity *pOther;
+									for ( CEntitySphereQuery controllers( GetAbsOrigin(), 768, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pOther = controllers.GetCurrentEntity() ) != NULL; controllers.NextEntity() )
+									{
+										CNPC_AlienController *pController = dynamic_cast< CNPC_AlienController * >( pOther );
+										if ( pController && pController->m_hChosenThrowObj == pEnt )
+										{
+											bTaken = true;
+											break;
+										}
+									}
+
+									if ( !bTaken )
+										pCandidates[ nCandidates++ ] = pEnt;
+								}
 							}
 						}
 					}
