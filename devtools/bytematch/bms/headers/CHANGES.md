@@ -1861,6 +1861,24 @@ so Linux objects can't change; measured anyway (FASTAS + i386 `as`, bms-render-r
 `cmaterialsystem` (every `ABSOLUTE_MINIMUM_DXLEVEL` user) have identical disassembly, relocations, symbol tables
 and non-debug sections.
 
+### 111. `CPixelWriter::SetPixelMemory` case order (intake `win-r1-pixelwriter-r16f-order.patch`)
+
+`IMAGE_FORMAT_R16F` moves right after `R32F` and `RGBA32323232F` after `G16R16F` (bms-win-r1 229959a3a: retail
+Windows `LockTexture` is exact with it). The case order sets GCC's jump-table block layout in every inlined
+`SetPixelMemory`. Strict (FASTAS + i386 `as`, symbols-r3 `c99eb1367` `.r3d` maps; shaderapidx9 and
+materialsystem from a bms-render-r2 d8123adcf export, the rest from the int-4 9ebdc881 snapshot):
+- `shaderapidx9` `texturedx8.o` 34 -> **35 / 35** (`LockTexture`; whole TU).
+- `materialsystem_srv` `ctexture.o` 240 -> **241 / 246** (`CTexture::SaveToFile`), `morph.o` 114 -> **115 / 115**
+  (`CMorph::RegenerateTextureBits`; whole TU), `texturemanager.o` 239 -> **242 / 244** (`RegenerateTextureBits`
+  of `CSolidTexture`, `CCheckerboardTexture`, `CSignedNormalizationCubemap`).
+- `studiorender_srv` `r_studioflex.o` 20 -> **21 / 21** (`CGlintTextureRegenerator::RegenerateTextureBits`; whole TU).
+- `GameUI` `colorpickerpanel.o` 110 -> **112 / 112** (`CColorZPreview`/`CColorXYPreview::RegenerateTextureBits`).
+- Unchanged: `engine.so` `colorcorrectionpanel.o` 472 / 473, `vguimatsurface` `TextureDictionary.o` 49 / 52,
+  `GameUI` `proceduraltexturepanel.o` 33 / 33; byte-identical: `shaderapidx8`, `cmaterialsystem`,
+  `cmatlightmaps`, `shaderapiempty_srv`, `FontTextureCache`, `bitmap`.
+
+Total +9 strict exact, 0 losses.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
