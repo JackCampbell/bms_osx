@@ -372,7 +372,9 @@ Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
 		return clrDefault;
 
 	CBM_MP_Teamplay_GameRules *pRules = BlackMesaMPTeamplayGameRules();
-	if ( !pRules || !pRules->GetTeamColor( iTeam, clrTeam ) )
+	if ( !pRules )
+		return clrDefault;
+	if ( !pRules->GetTeamColor( iTeam, clrTeam ) )
 		return clrDefault;
 
 	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
