@@ -198,9 +198,11 @@ void CNihiAnimeBeam::MyThink( void )
 				DispatchParticleEffect( "nihilanth_attack_final_flash", GetAbsOrigin(), GetAbsAngles(), NULL );
 			}
 		}
+		SetNextThink( gpGlobals->curtime + 0.01f );
 		break;
 
 	case 1:
+	{
 		if ( gpGlobals->curtime < m_fTTLTracking )
 		{
 			UpdateDirectionFromTarget( m_pTarget, false );
@@ -214,10 +216,11 @@ void CNihiAnimeBeam::MyThink( void )
 		}
 
 		m_fChargeUpFactor = ( gpGlobals->curtime - m_fTimeToSpawnDmgBeam ) / m_fTTLChargeUp + 1.0f;
+		float flFactor = m_fChargeUpFactor;
 
-		if ( m_fChargeUpFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
+		if ( flFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
 		{
-			float flFraction = m_fChargeUpFactor * sk_nihi_ff_chargeup_delay_2.GetFloat();
+			float flFraction = flFactor * sk_nihi_ff_chargeup_delay_2.GetFloat();
 			if ( m_pLight )
 			{
 				m_GodRaysStart.ChangePoint( m_pLight, &m_GodRaysCharge, flFraction );
@@ -243,9 +246,11 @@ void CNihiAnimeBeam::MyThink( void )
 			{
 				m_GodRaysDamage.ChangePoint( m_pLight, &m_GodRaysDamage, 1.0f );
 				m_LightDamage.Change( m_pLight, &m_LightDamage, 1.0f );
-				m_pLight->m_bEnabled = true;
+				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
 			}
 		}
+		SetNextThink( gpGlobals->curtime + 0.01f );
+	}
 		break;
 
 	case 2:
@@ -307,13 +312,11 @@ void CNihiAnimeBeam::MyThink( void )
 
 			SetNextThink( gpGlobals->curtime + 0.01f );
 		}
-		return;
+		break;
 
 	default:
-		return;
+		break;
 	}
-
-	SetNextThink( gpGlobals->curtime + 0.01f );
 }
 
 //-----------------------------------------------------------------------------
@@ -337,8 +340,7 @@ void CNihiAnimeBeam::Spawn( void )
 	{
 		QAngle angles;
 		Vector vecTarget = m_pTarget->GetAbsOrigin();
-		Vector vecDir = GetAbsOrigin() - vecTarget;
-		VectorNormalize( vecDir );
+		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
 
 		VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
 		SetAbsAngles( angles );

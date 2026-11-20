@@ -364,7 +364,7 @@ inline void CProp_Qe_SurgeryBot::UpdateEffects( void )
 		m_flNextArc = gpGlobals->curtime + flLife;
 	}
 
-	if ( !m_bActive && gpGlobals->curtime > m_flNextSmoke )
+	if ( gpGlobals->curtime > m_flNextSmoke && !m_bActive )
 	{
 		int iAttachment = m_nAttachSpark[RandomInt( 2, 8 )];
 		DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, iAttachment, false );
