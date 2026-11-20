@@ -279,13 +279,14 @@ void CBlackMesaBasePanel::OnLevelLoadingFinished()
 	if ( m_iFadeImageID != -1 && GameUI().IsInBackgroundLevel() )
 	{
 		m_flFadeStartTime = Plat_FloatTime();
-		return;
 	}
-
-	m_iFadeImageID = -1;
-	m_flFadeStartTime = Plat_FloatTime();
-	m_flFadeHoldTime = 0.0f;
-	m_flFadeOutTime = 0.0f;
+	else
+	{
+		m_iFadeImageID = -1;
+		m_flFadeStartTime = Plat_FloatTime();
+		m_flFadeHoldTime = 0.0f;
+		m_flFadeOutTime = 0.0f;
+	}
 }
 
 //=============================================================================
@@ -633,25 +634,22 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	int textWide = 0, textTall = 0;
 	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
 
-	int xOffset;
+	int xOffset = 0;
 	switch ( nAlignment )
 	{
-	case vgui::Label::a_northeast:
-	case vgui::Label::a_east:
-	case vgui::Label::a_southeast:
-		xOffset = wide - textWide;
-		break;
 	case vgui::Label::a_north:
 	case vgui::Label::a_center:
 	case vgui::Label::a_south:
 		xOffset = ( wide - textWide ) / 2;
 		break;
-	default:
-		xOffset = 0;
+	case vgui::Label::a_northeast:
+	case vgui::Label::a_east:
+	case vgui::Label::a_southeast:
+		xOffset = wide - textWide;
 		break;
 	}
 
-	int yOffset;
+	int yOffset = 0;
 	switch ( nAlignment )
 	{
 	case vgui::Label::a_west:
@@ -663,9 +661,6 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	case vgui::Label::a_south:
 	case vgui::Label::a_southeast:
 		yOffset = tall - textTall;
-		break;
-	default:
-		yOffset = 0;
 		break;
 	}
 
