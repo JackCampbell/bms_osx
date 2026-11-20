@@ -100,38 +100,28 @@ public:
 void CMaterialProxyBeneathticleCharge::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( !pAnimating || !FClassnameIs( pAnimating, "npc_beneathticle" ) )
+	if ( pAnimating )
 	{
-		SetFloatResult( 0.0f );
-		return;
+		if ( FClassnameIs( pAnimating, "npc_beneathticle" ) )
+		{
+			C_NPC_Beneathticle *pBeneathticle = static_cast< C_NPC_Beneathticle * >( pAnimating );
+			float flMin = pBeneathticle->IsAlive() ? 0.0625f : 0.0f;
+			float flCurTime = gpGlobals->curtime;
+			float flFraction;
+			if ( pBeneathticle->m_bIsGlowing )
+				flFraction = flCurTime - pBeneathticle->m_flGlowChangeTime;
+			else
+				flFraction = ( pBeneathticle->m_flGlowChangeTime + BENEATHTICLE_GLOW_FADE_TIME ) - flCurTime;
+			flFraction /= BENEATHTICLE_GLOW_FADE_TIME;
+			if ( flFraction < flMin )
+				flFraction = flMin;
+			else if ( flFraction > 1.0f )
+				flFraction = 1.0f;
+			SetFloatResult( flFraction );
+			return;
+		}
 	}
-
-	C_NPC_Beneathticle *pBeneathticle = static_cast< C_NPC_Beneathticle * >( pAnimating );
-
-	float flMin = pBeneathticle->IsAlive() ? 0.0625f : 0.0f;
-	float flCurTime = gpGlobals->curtime;
-
-	float flFraction;
-	if ( !pBeneathticle->m_bIsGlowing )
-	{
-		flFraction = ( pBeneathticle->m_flGlowChangeTime + BENEATHTICLE_GLOW_FADE_TIME ) - flCurTime;
-	}
-	else
-	{
-		flFraction = flCurTime - pBeneathticle->m_flGlowChangeTime;
-	}
-
-	flFraction /= BENEATHTICLE_GLOW_FADE_TIME;
-	if ( flFraction < flMin )
-	{
-		flFraction = flMin;
-	}
-	else if ( flFraction > 1.0f )
-	{
-		flFraction = 1.0f;
-	}
-
-	SetFloatResult( flFraction );
+	SetFloatResult( 0.0f );
 }
 
 EXPOSE_INTERFACE( CMaterialProxyBeneathticleCharge, IMaterialProxy, "BeneathticleCharge" IMATERIAL_PROXY_INTERFACE_VERSION );

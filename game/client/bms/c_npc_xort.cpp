@@ -445,9 +445,16 @@ DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
 void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( pAnimating && FClassnameIs( pAnimating, "npc_xort" ) )
+	if ( pAnimating )
 	{
-		SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+		if ( FClassnameIs( pAnimating, "npc_xort" ) )
+		{
+			SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+		}
+		else
+		{
+			SetFloatResult( 0.0f );
+		}
 	}
 	else
 	{

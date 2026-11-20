@@ -566,7 +566,7 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 {
 	CHudChatHistory *pHistory = GetChatHistory();
 	player_info_t pi;
-	if ( !pHistory || !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID || !m_hBmsChatFont || !GetAvatarSize() )
+	if ( !pHistory || !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID || !GetAvatarSize() )
 	{
 		ChatPrintf( iPlayerIndex, CHAT_FILTER_NONE, "%s", pszText );
 		return;
@@ -589,24 +589,22 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 	if ( nStart < 0 || nStart + 1 >= pHistory->GetTextStreamCount() )
 		return;
 
-	uint32 nAccountID = pi.friendsID;
-	int nTextPos = nStart + 1;
-	int nIconPos = -1;
+	ChatAvatar_t avatar;
+	avatar.m_nTextPos = nStart + 1;
+	avatar.m_nIconPos = -1;
+	avatar.m_nAccountID = pi.friendsID;
 	if ( bDeveloper )
 	{
 		wchar_t wszLine[512];
-		pHistory->GetText( nTextPos, wszLine, sizeof( wszLine ) );
+		pHistory->GetText( avatar.m_nTextPos, wszLine, sizeof( wszLine ) );
 		wchar_t *pName = wcsstr( wszLine, pwszName );
 		if ( pName )
 		{
-			nIconPos = nTextPos + ( pName - wszLine ) + wcslen( pwszName );
+			int nPos = avatar.m_nTextPos + ( pName - wszLine );
+			avatar.m_nIconPos = nPos + wcslen( pwszName );
 		}
 	}
 
-	ChatAvatar_t avatar;
-	avatar.m_nTextPos = nTextPos;
-	avatar.m_nIconPos = nIconPos;
-	avatar.m_nAccountID = nAccountID;
 	m_ChatAvatars.AddToTail( avatar );
 
 	if ( m_ChatAvatars.Count() > 256 )
@@ -614,7 +612,7 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 		m_ChatAvatars.Remove( 0 );
 	}
 
-	GetAvatarImage( nAccountID );
+	GetAvatarImage( pi.friendsID );
 }
 
 //-----------------------------------------------------------------------------
