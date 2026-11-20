@@ -17,7 +17,8 @@
 #include "c_baseplayer.h"
 #include "IGameUIFuncs.h"
 #include "inputsystem/iinputsystem.h"
-
+#include "bms/bms_ui_draw.h"
+#line 21
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -70,6 +71,7 @@ DECLARE_HUD_MESSAGE( CHudHintDisplay, HintText );
 //-----------------------------------------------------------------------------
 CHudHintDisplay::CHudHintDisplay( const char *pElementName ) : BaseClass(NULL, "HudHintDisplay"), CHudElement( pElementName )
 {
+	SetHiddenBits( 0x4000 );
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
 	SetVisible( false );
@@ -364,8 +366,10 @@ protected:
 
 private:
 	CUtlVector<vgui::Label *> m_Labels;
-	vgui::HFont m_hSmallFont, m_hLargeFont;
+	vgui::HFont m_hSmallFont, m_hLargeFont, m_hGlyphFont;
 	int		m_iBaseY;
+	char	m_szLastHint[2048];
+	int		m_nLastInputSource;
 
 	CPanelAnimationVarAliasType( float, m_iTextX, "text_xpos", "8", "proportional_float" );
 	CPanelAnimationVarAliasType( float, m_iTextY, "text_ypos", "8", "proportional_float" );
@@ -382,10 +386,13 @@ DECLARE_HUD_MESSAGE( CHudHintKeyDisplay, KeyHintText );
 //-----------------------------------------------------------------------------
 CHudHintKeyDisplay::CHudHintKeyDisplay( const char *pElementName ) : BaseClass(NULL, "HudHintKeyDisplay"), CHudElement( pElementName )
 {
+	SetHiddenBits( 0x4000 );
 	vgui::Panel *pParent = g_pClientMode->GetViewport();
 	SetParent( pParent );
 	SetVisible( false );
 	SetAlpha( 0 );
+	m_szLastHint[0] = '\0';
+	m_nLastInputSource = INPUT_SOURCE_KEYBOARD_MOUSE;
 }
 
 //-----------------------------------------------------------------------------
@@ -412,6 +419,7 @@ void CHudHintKeyDisplay::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	m_hSmallFont = pScheme->GetFont( "HudHintTextSmall", true );
 	m_hLargeFont = pScheme->GetFont( "HudHintTextLarge", true );
+	m_hGlyphFont = pScheme->GetFont( "HudHintGlyph", true );
 
 	BaseClass::ApplySchemeSettings( pScheme );
 }
@@ -446,8 +454,17 @@ void CHudHintKeyDisplay::OnThink()
 
 	int ox, oy;
 	GetPos(ox, oy);
+	if ( m_szLastHint[0] != '\0' && g_pInputSystem->GetLastInputSource() != m_nLastInputSource )
+	{
+		SetPos( ox, m_iBaseY );
+		SetHintText( m_szLastHint );
+	}
 	SetPos( ox, m_iBaseY + m_iYOffset );
 }
+
+extern const char *SteamInput_GetDigitalActionForCommand( const char *pszCommand );
+extern const char *SteamInput_GetAnalogActionForCommand( const char *pszCommand );
+extern ConVar sv_always_run;
 
 //-----------------------------------------------------------------------------
 // Purpose: Sets the hint text, replacing variables as necessary
@@ -455,7 +472,16 @@ void CHudHintKeyDisplay::OnThink()
 bool CHudHintKeyDisplay::SetHintText( const char *text )
 {
 	if ( text == NULL || text[0] == L'\0' )
+	{
+		m_szLastHint[0] = '\0';
 		return false;
+	}
+
+	if ( text != m_szLastHint )
+	{
+		V_strncpy( m_szLastHint, text, sizeof( m_szLastHint ) );
+	}
+	m_nLastInputSource = g_pInputSystem->GetLastInputSource();
 
 	// clear the existing text
 	for (int i = 0; i < m_Labels.Count(); i++)
@@ -516,16 +542,14 @@ bool CHudHintKeyDisplay::SetHintText( const char *text )
 		// put it in a label
 		vgui::Label *label = vgui::SETUP_PANEL(new vgui::Label(this, NULL, token));
 
-		bool bIsBitmap = false;
-
 		// modify the label if necessary
 		if ( isVar )
 		{
-			label->SetFont( m_hLargeFont );
-
 			// lookup key names
 			char binding[64];
 			g_pVGuiLocalize->ConvertUnicodeToANSI( token, binding, sizeof(binding) );
+
+			label->SetFont( m_hLargeFont );
 
 			//!! change some key names into better names
 			char friendlyName[64];
@@ -592,33 +616,80 @@ bool CHudHintKeyDisplay::SetHintText( const char *text )
 				else
 				{
 					// 360 always uses bitmaps
-					bIsBitmap = true;
 					label->SetText( friendlyName );
 				}
 			}
 			else
 			{
-				const char *key = engine->Key_LookupBinding( *binding == '+' ? binding + 1 : binding );
-				if ( !key )
+				if ( g_pInputSystem->GetLastInputSource() == 2 )
 				{
-					key = "< not bound >";
+					bool bAnalog = false;
+					const char *pszAction = SteamInput_GetDigitalActionForCommand( binding );
+					if ( !pszAction )
+					{
+						pszAction = SteamInput_GetAnalogActionForCommand( binding );
+						bAnalog = ( pszAction != NULL );
+					}
+					EInputActionOrigin origin = k_EInputActionOrigin_None;
+					if ( pszAction )
+					{
+						origin = g_pInputSystem->GetSteamInputActionOrigin( g_pInputSystem->GetLastActiveController(), pszAction, bAnalog );
+					}
+					wchar_t wszGlyph[2] = { BmsUI_GetControllerGlyph( origin ), 0 };
+					const wchar_t *pwszDesc = NULL;
+					if ( origin != k_EInputActionOrigin_None )
+					{
+						pwszDesc = g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin );
+					}
+					if ( wszGlyph[0] != 0 )
+					{
+						label->SetFont( m_hGlyphFont );
+						label->SetText( wszGlyph );
+					}
+					else if ( pwszDesc && pwszDesc[0] != 0 )
+					{
+						label->SetText( pwszDesc );
+					}
+					else
+					{
+						label->SetText( "<unbound>" );
+					}
 				}
-
-				Q_snprintf( friendlyName, sizeof(friendlyName), "#%s", key );
-				Q_strupr( friendlyName );
-
-				// set the variable text - key may need to be localized (button images for example)
-				wchar_t *locName = g_pVGuiLocalize->Find( friendlyName );
-				if ( !locName || wcslen(locName) <= 0)
+				else if ( g_pInputSystem->GetLastInputSource() == 1 )
 				{
-					label->SetText( friendlyName + 1 );
-				}
-				else
-				{
-					// Assuming localized vars must be using a bitmap image. *May* not be the case, but since
-					// keyboard bindings have never been localized in the past, they probably won't in the future either.
-					bIsBitmap = true;
-					label->SetText( locName );
+					const char *key = engine->Key_LookupBinding( *binding == '+' ? binding + 1 : binding );
+					if ( !key )
+					{
+						key = "< not bound >";
+					}
+
+					if ( sv_always_run.GetBool() && Q_stricmp( binding, "+speed" ) == 0 )
+					{
+						key = "";
+					}
+
+					wchar_t wszGlyph[2] = { BmsUI_GetKeyGlyph( key ), 0 };
+					if ( wszGlyph[0] != 0 )
+					{
+						label->SetFont( m_hGlyphFont );
+						label->SetText( wszGlyph );
+					}
+					else
+					{
+						Q_snprintf( friendlyName, sizeof(friendlyName), "#%s", key );
+						Q_strupr( friendlyName );
+
+						// set the variable text - key may need to be localized (button images for example)
+						wchar_t *locName = g_pVGuiLocalize->Find( friendlyName );
+						if ( !locName || wcslen(locName) <= 0)
+						{
+							label->SetText( friendlyName + 1 );
+						}
+						else
+						{
+							label->SetText( locName );
+						}
+					}
 				}
 			}
 		}
@@ -631,15 +702,7 @@ bool CHudHintKeyDisplay::SetHintText( const char *text )
 		label->SetPaintBorderEnabled( false );
 		label->SizeToContents();
 		label->SetContentAlignment( vgui::Label::a_west );
-		if ( bIsBitmap && isVar )
-		{
-			// Don't change the color of the button art
-			label->SetFgColor( Color(255,255,255,255) );
-		}
-		else
-		{
-			label->SetFgColor( GetFgColor() );
-		}
+		label->SetFgColor( GetFgColor() );
 		m_Labels.AddToTail( vgui::SETUP_PANEL(label) );
 	}
 
@@ -781,6 +844,15 @@ void CHudHintKeyDisplay::MsgFunc_KeyHintText( bf_read &msg )
 	{
 		SetVisible( true );
  		g_pClientMode->GetViewportAnimationController()->StartAnimationSequence( "KeyHintMessageShow" ); 
+
+		if ( cl_hudhint_sound.GetBool() )
+		{
+			C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
+			if ( pLocalPlayer && pLocalPlayer->IsSuitEquipped() )
+			{
+				pLocalPlayer->EmitSound( "Player.HudHint" );
+			}
+		}
 	}
 	else
 	{

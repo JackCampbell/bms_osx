@@ -18,9 +18,13 @@ public:
 // C_BaseEntity.
 public:
 	virtual bool	ShouldDraw();
+
+private:
+	EHANDLE			m_hCameraTarget;
 };
 
 IMPLEMENT_CLIENTCLASS_DT( C_FuncMonitor, DT_FuncMonitor, CFuncMonitor )
+	RecvPropEHandle( RECVINFO( m_hCameraTarget ) ),
 END_RECV_TABLE()
 
 bool C_FuncMonitor::ShouldDraw()

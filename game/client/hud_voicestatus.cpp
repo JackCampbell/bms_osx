@@ -15,7 +15,8 @@
 #include "c_playerresource.h"
 #include "voice_common.h"
 #include "vgui_avatarimage.h"
-
+#include <vgui_controls/StaticImage.h>
+#line 18
 ConVar *sv_alltalk = NULL;
 
 //=============================================================================
@@ -30,13 +31,11 @@ public:
 
 	virtual bool ShouldDraw();	
 	virtual void Paint();
-	virtual void VidInit();
+	virtual void VidInit() {}
 	virtual void ApplySchemeSettings(vgui::IScheme *pScheme);
 
 private:
-	CHudTexture *m_pVoiceIcon;
-
-	Color	m_clrIcon;
+	StaticImage *m_pVoiceIcon;
 };
 
 
@@ -48,11 +47,9 @@ CHudVoiceSelfStatus::CHudVoiceSelfStatus( const char *pName ) :
 {
 	SetParent( g_pClientMode->GetViewport() );
 
-	m_pVoiceIcon = NULL;
+	m_pVoiceIcon = new StaticImage( "vgui/icons/icon_voice_chat", true );
 
 	SetHiddenBits( 0 );
-
-	m_clrIcon = Color(255,255,255,255);
 }
 
 void CHudVoiceSelfStatus::ApplySchemeSettings(vgui::IScheme *pScheme)
@@ -64,11 +61,6 @@ void CHudVoiceSelfStatus::ApplySchemeSettings(vgui::IScheme *pScheme)
 #endif
 }
 
-void CHudVoiceSelfStatus::VidInit( void )
-{
-	m_pVoiceIcon = gHUD.GetIcon( "voice_self" );
-}
-
 bool CHudVoiceSelfStatus::ShouldDraw()
 {
 	return GetClientVoiceMgr()->IsLocalPlayerSpeaking();
@@ -76,13 +68,10 @@ bool CHudVoiceSelfStatus::ShouldDraw()
 
 void CHudVoiceSelfStatus::Paint()
 {
-   if( !m_pVoiceIcon )
+	if ( !m_pVoiceIcon )
 		return;
-	
-	int x, y, w, h;
-	GetBounds( x, y, w, h );
 
-	m_pVoiceIcon->DrawSelf( 0, 0, w, h, m_clrIcon );
+	m_pVoiceIcon->Paint();
 }
 
 
@@ -99,7 +88,7 @@ public:
 
 	virtual bool ShouldDraw();	
 	virtual void Paint();
-	virtual void VidInit();
+	virtual void VidInit() {}
 	virtual void Init();
 	virtual void OnThink();
 	virtual void ApplySchemeSettings(vgui::IScheme *pScheme);
@@ -109,7 +98,7 @@ protected:
 	int FindActiveSpeaker( int playerId );
 
 private:
-	CHudTexture *m_pVoiceIcon;
+	StaticImage *m_pVoiceIcon;
 	int m_iDeadImageID;
 
 	Color	m_clrIcon;
@@ -127,33 +116,31 @@ private:
 
 	CPanelAnimationVar( vgui::HFont, m_NameFont, "Default", "Default" );
 
-	CPanelAnimationVarAliasType( float, item_tall, "item_tall", "16", "proportional_float" );
-	CPanelAnimationVarAliasType( float, item_wide, "item_wide", "160", "proportional_float" );
-	CPanelAnimationVarAliasType( float, item_spacing, "item_spacing", "2", "proportional_float" );
+	CPanelAnimationVar( float, item_tall, "item_tall", "32" );
+	CPanelAnimationVar( float, item_wide, "item_wide", "240" );
+	CPanelAnimationVar( float, item_spacing, "item_spacing", "8" );
 
-	CPanelAnimationVarAliasType( bool, show_avatar, "show_avatar", "0", "bool" );
-	CPanelAnimationVarAliasType( bool, show_friend, "show_friend", "1", "bool" );
-	CPanelAnimationVarAliasType( float, avatar_ypos, "avatar_ypos", "0", "proportional_float" );
-	CPanelAnimationVarAliasType( float, avatar_xpos, "avatar_xpos", "16", "proportional_float" );
-	CPanelAnimationVarAliasType( float, avatar_tall, "avatar_tall", "16", "proportional_float" );
-	CPanelAnimationVarAliasType( float, avatar_wide, "avatar_wide", "16", "proportional_float" );
+	CPanelAnimationVar( bool, show_voice_icon, "show_voice_icon", "1" );
+	CPanelAnimationVar( float, voice_icon_ypos, "voice_icon_ypos", "0" );
+	CPanelAnimationVar( float, voice_icon_xpos, "voice_icon_xpos", "0" );
+	CPanelAnimationVar( float, voice_icon_tall, "voice_icon_tall", "32" );
+	CPanelAnimationVar( float, voice_icon_wide, "voice_icon_wide", "32" );
 
-	CPanelAnimationVarAliasType( bool, show_voice_icon, "show_voice_icon", "1", "bool" );
-	CPanelAnimationVarAliasType( float, voice_icon_ypos, "icon_ypos", "0", "proportional_float" );
-	CPanelAnimationVarAliasType( float, voice_icon_xpos, "icon_xpos", "24", "proportional_float" );
-	CPanelAnimationVarAliasType( float, voice_icon_tall, "icon_tall", "16", "proportional_float" );
-	CPanelAnimationVarAliasType( float, voice_icon_wide, "icon_wide", "16", "proportional_float" );
+	CPanelAnimationVar( bool, show_avatar, "show_avatar", "1" );
+	CPanelAnimationVar( bool, show_friend, "show_friend", "1" );
+	CPanelAnimationVar( float, avatar_tall, "avatar_tall", "32" );
+	CPanelAnimationVar( float, avatar_wide, "avatar_wide", "32" );
 
-	CPanelAnimationVarAliasType( bool, show_dead_icon, "show_dead_icon", "1", "bool" );
-	CPanelAnimationVarAliasType( float, dead_icon_ypos, "dead_ypos", "0", "proportional_float" );
-	CPanelAnimationVarAliasType( float, dead_icon_xpos, "dead_xpos", "0", "proportional_float" );
-	CPanelAnimationVarAliasType( float, dead_icon_tall, "dead_tall", "16", "proportional_float" );
-	CPanelAnimationVarAliasType( float, dead_icon_wide, "dead_wide", "16", "proportional_float" );
+	CPanelAnimationVar( bool, show_dead_icon, "show_dead_icon", "0" );
+	CPanelAnimationVarAliasType( float, dead_icon_ypos, "dead_ypos", "0", "float" );
+	CPanelAnimationVarAliasType( float, dead_icon_xpos, "dead_xpos", "0", "float" );
+	CPanelAnimationVarAliasType( float, dead_icon_tall, "dead_tall", "32", "float" );
+	CPanelAnimationVarAliasType( float, dead_icon_wide, "dead_wide", "32", "float" );
 
-	CPanelAnimationVarAliasType( float, text_xpos, "text_xpos", "40", "proportional_float" );
+	CPanelAnimationVar( float, text_xpos, "text_xpos", "80" );
 
-	CPanelAnimationVarAliasType( float, fade_in_time, "fade_in_time", "0.0", "float" );
-	CPanelAnimationVarAliasType( float, fade_out_time, "fade_out_time", "0.0", "float" );
+	CPanelAnimationVar( float, fade_in_time, "fade_in_time", "0.0" );
+	CPanelAnimationVar( float, fade_out_time, "fade_out_time", "0.0" );
 };
 
 
@@ -165,7 +152,7 @@ CHudVoiceStatus::CHudVoiceStatus( const char *pName ) :
 {
 	SetParent( g_pClientMode->GetViewport() );
 
-	m_pVoiceIcon = NULL;
+	m_pVoiceIcon = new StaticImage( "vgui/icons/icon_voice_chat", true );
 
 	SetHiddenBits( 0 );
 
@@ -196,11 +183,6 @@ void CHudVoiceStatus::ApplySchemeSettings(vgui::IScheme *pScheme)
 void CHudVoiceStatus::Init( void )
 {
 	ClearActiveList();
-}
-
-void CHudVoiceStatus::VidInit( void )
-{
-	m_pVoiceIcon = gHUD.GetIcon( "voice_player" );
 }
 
 void CHudVoiceStatus::OnThink( void )
@@ -252,10 +234,11 @@ void CHudVoiceStatus::OnThink( void )
 					{
 						CSteamID steamIDForPlayer( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
 						activeSpeaker.pAvatar->SetAvatarSteamID(steamIDForPlayer, k_EAvatarSize32x32);
+						activeSpeaker.pAvatar->SetSize( 32, 32 );
+						activeSpeaker.pAvatar->SetAvatarSize( 32, 32 );
+						activeSpeaker.pAvatar->SetDrawFriend( false );
 					}
 				}
-
-				activeSpeaker.pAvatar->SetAvatarSize( avatar_wide, avatar_tall);
 
 				//=============================================================================
 				// HPE_END
@@ -350,102 +333,46 @@ void CHudVoiceStatus::Paint()
 	FOR_EACH_LL(m_SpeakingList, i)
 	{
 		int playerId = m_SpeakingList[i].playerId;
-		bool bIsAlive = g_PR->IsAlive( playerId );
 
 		float oldAlphaMultiplier = surface()->DrawGetAlphaMultiplier();
 		surface()->DrawSetAlphaMultiplier(oldAlphaMultiplier * m_SpeakingList[i].fAlpha);
 
-		Color c = g_PR->GetTeamColor( g_PR ? g_PR->GetTeam(playerId) : TEAM_UNASSIGNED );
-
-		c[3] = 128;
-
 		const char *pName = g_PR ? g_PR->GetPlayerName(playerId) : "unknown";
 		wchar_t szconverted[ 64 ];
+		g_pVGuiLocalize->ConvertANSIToUnicode( pName, szconverted, sizeof( szconverted ) );
 
-		// Add the location, if any
-		bool usedLocation = false;
-		if ( sv_alltalk && !sv_alltalk->GetBool() )
+		// Draw the voice icon
+		if ( show_voice_icon )
 		{
-			C_BasePlayer *pPlayer = UTIL_PlayerByIndex( playerId );
-			if ( pPlayer )
-			{
-				const char *asciiLocation = pPlayer->GetLastKnownPlaceName();
-				if ( asciiLocation && *asciiLocation )
-				{
-					const wchar_t *unicodeLocation = g_pVGuiLocalize->Find( asciiLocation );
-					if ( unicodeLocation && *unicodeLocation )
-					{
-						wchar_t *formatStr = g_pVGuiLocalize->Find( "#Voice_UseLocation" );
-						if ( formatStr )
-						{
-							wchar_t unicodeName[ 64 ];
-							g_pVGuiLocalize->ConvertANSIToUnicode( pName, unicodeName, sizeof( unicodeName ) );
-
-							g_pVGuiLocalize->ConstructString( szconverted, sizeof( szconverted ),
-								formatStr, 2, unicodeName, unicodeLocation );
-
-							usedLocation = true;
-						}
-					}
-				}
-			}
+			m_pVoiceIcon->SetSize( voice_icon_wide, voice_icon_tall );
+			m_pVoiceIcon->SetPos( voice_icon_xpos, ypos );
+			m_pVoiceIcon->Paint();
 		}
-
-		if ( !usedLocation )
-		{
-			g_pVGuiLocalize->ConvertANSIToUnicode( pName, szconverted, sizeof(szconverted)  );
-		}
-
-		// Draw the item background
-		surface()->DrawSetColor( c );
-		surface()->DrawFilledRect( 0, ypos, item_wide, ypos + item_tall );
-
-		if ( show_dead_icon && bIsAlive == false && m_iDeadImageID != -1 )
-		{
-			// draw background for dead icon
-			// surface()->DrawFilledRect(dead_icon_xpos, ypos, 0, ypos + dead_icon_tall);
-
-			Vertex_t vert[4];
-			float uv1 = 0.0f;
-			float uv2 = 1.0f;
-
-			// Draw the dead material
-			surface()->DrawSetTexture( m_iDeadImageID );
-
-			vert[0].Init( Vector2D( dead_icon_xpos, ypos + dead_icon_ypos ), Vector2D( uv1, uv1 ) );
-			vert[1].Init( Vector2D( dead_icon_xpos + dead_icon_wide, ypos + dead_icon_ypos ), Vector2D( uv2, uv1 ) );
-			vert[2].Init( Vector2D( dead_icon_xpos + dead_icon_wide, ypos + dead_icon_ypos + dead_icon_tall ), Vector2D( uv2, uv2 ) );
-			vert[3].Init( Vector2D( dead_icon_xpos, ypos + dead_icon_ypos + dead_icon_tall ), Vector2D( uv1, uv2 ) );
-
-			surface()->DrawSetColor(COLOR_WHITE);
-			surface()->DrawTexturedPolygon( 4, vert );
-		}
-
-		//=============================================================================
-		// HPE_BEGIN:
-		// [pfreese] Draw the avatar for the given player
-		//=============================================================================
 
 		// Draw the players icon
-		if (show_avatar && m_SpeakingList[i].pAvatar)
+		if ( show_avatar && m_SpeakingList[i].pAvatar )
 		{
-			m_SpeakingList[i].pAvatar->SetPos( avatar_xpos, ypos + avatar_ypos );
+			m_SpeakingList[i].pAvatar->SetPos( voice_icon_xpos + voice_icon_wide + item_spacing, ypos );
 			m_SpeakingList[i].pAvatar->Paint();
 		}
 
-		//=============================================================================
-		// HPE_END
-		//=============================================================================
-
-		// Draw the voice icon
-		if (show_voice_icon)
-			m_pVoiceIcon->DrawSelf( voice_icon_xpos, ypos + voice_icon_ypos, voice_icon_wide, voice_icon_tall, m_clrIcon );
-
 		// Draw the player's name
-		surface()->DrawSetTextColor(COLOR_WHITE);
-		surface()->DrawSetTextPos( text_xpos, ypos + ( item_tall / 2 ) - ( iFontHeight / 2 ) );
+		surface()->DrawSetTextColor( Color( 255, 178, 0, 255 ) );
 
-		int iTextSpace = item_wide - text_xpos;
+		float flIconRight = voice_icon_xpos + voice_icon_wide;
+		float flItemWide = item_wide;
+		int iTextX = flIconRight + ( item_spacing + item_spacing ) + avatar_wide;
+		int iTextSpace;
+		if ( show_avatar && m_SpeakingList[i].pAvatar )
+		{
+			iTextSpace = flItemWide - iTextX - avatar_wide;
+			surface()->DrawSetTextPos( iTextX, ypos + ( item_tall / 2 ) - ( iFontHeight / 2 ) );
+		}
+		else
+		{
+			iTextSpace = flItemWide - ( avatar_wide + item_spacing ) - flIconRight;
+			surface()->DrawSetTextPos( iTextX - ( avatar_wide + item_spacing ), ypos + ( item_tall / 2 ) - ( iFontHeight / 2 ) );
+		}
 
 		// write as much of the name as will fit, truncate the rest and add ellipses
 		int iNameLength = wcslen(szconverted);
@@ -469,7 +396,7 @@ void CHudVoiceStatus::Paint()
 
 		surface()->DrawPrintText( szconverted, wcslen(szconverted) );
 			
-		ypos -= ( item_spacing + item_tall );
+		ypos -= ( item_tall + item_spacing );
 
 		surface()->DrawSetAlphaMultiplier(oldAlphaMultiplier);
 	}

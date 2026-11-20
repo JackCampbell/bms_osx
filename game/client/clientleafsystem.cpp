@@ -23,12 +23,17 @@
 #include "datacache/imdlcache.h"
 #include "view.h"
 #include "viewrender.h"
-
+#include "mathlib/volumeculler.h"
+#line 27
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 class VMatrix;  // forward decl
 
+extern ConVar cl_csm_disable_culling;
+extern ConVar cl_csm_ignore_disable_shadow_depth_rendering;
+extern ConVar cl_csm_optimize_static_props;
+#line 32
 static ConVar cl_drawleaf("cl_drawleaf", "-1", FCVAR_CHEAT );
 static ConVar r_PortalTestEnts( "r_PortalTestEnts", "1", FCVAR_CHEAT, "Clip entities against portal frustums." );
 static ConVar r_portalsopenall( "r_portalsopenall", "0", FCVAR_CHEAT, "Open all portals" );
@@ -256,6 +261,8 @@ private:
 		unsigned short		m_FirstShadow;	// The first shadow caster that cast on it
 		short m_Area;	// -1 if the renderable spans multiple areas.
 		signed char			m_TranslucencyCalculatedView;
+		Vector				m_vecBloatedAbsMins;
+		Vector				m_vecBloatedAbsMaxs;
 		unsigned char		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
 	};
 
@@ -623,6 +630,7 @@ void CClientLeafSystem::NewRenderable( IClientRenderable* pRenderable, RenderGro
 	}
 
 	info.m_pRenderable = pRenderable;
+	info.m_bDisableShadowDepthRendering = false;
 	info.m_RenderFrame = -1;
 	info.m_RenderFrame2 = -1;
 	info.m_TranslucencyCalculated = -1;
@@ -1567,12 +1575,18 @@ static RenderGroup_t DetectBucketedRenderGroup( RenderGroup_t group, float fDime
 
 void CClientLeafSystem::CollateRenderablesInLeaf( int leaf, int worldListLeafIndex,	const SetupRenderInfo_t &info )
 {
+	static ConVarRef nr_debug_cull_deferred_lights( "nr_debug_cull_deferred_lights" );
 	bool portalTestEnts = r_PortalTestEnts.GetBool() && !r_portalsopenall.GetBool();
 	
 	// Place a fake entity for static/opaque ents in this leaf
 	AddRenderableToRenderList( *info.m_pRenderList, NULL, worldListLeafIndex, RENDER_GROUP_OPAQUE_STATIC, NULL );
 	AddRenderableToRenderList( *info.m_pRenderList, NULL, worldListLeafIndex, RENDER_GROUP_OPAQUE_ENTITY, NULL );
 
+	bool bDisableCSMCulling = cl_csm_disable_culling.GetBool();
+	bool bOptimizeStaticProps = cl_csm_optimize_static_props.GetBool();
+	bool bIgnoreDisableShadowDepthRendering = cl_csm_ignore_disable_shadow_depth_rendering.GetBool();
+	const CVolumeCuller *pCSMVolumeCuller = info.m_pCSMVolumeCuller;
+#line 1579
 	// Collate everything.
 	unsigned int idx = m_RenderablesInLeaf.FirstElement(leaf);
 	for ( ;idx != m_RenderablesInLeaf.InvalidIndex(); idx = m_RenderablesInLeaf.NextElement(idx) )
@@ -1583,6 +1597,13 @@ void CClientLeafSystem::CollateRenderablesInLeaf( int leaf, int worldListLeafInd
 		// Early out on static props if we don't want to render them
 		if ((!m_DrawStaticProps) && (renderable.m_Flags & RENDER_FLAGS_STATIC_PROP))
 			continue;
+
+		if ( info.m_bCSMView && !bIgnoreDisableShadowDepthRendering && renderable.m_bDisableShadowDepthRendering && bOptimizeStaticProps )
+			continue;
+
+		if ( !nr_debug_cull_deferred_lights.GetBool() && renderable.m_RenderGroup == RENDER_GROUP_DEFERRED_LIGHTS )
+			continue;
+#line 1590
 
 		// Early out if we're told to not draw small objects (top view only,
 		/* that's why we don't check the z component).
@@ -1628,19 +1649,31 @@ void CClientLeafSystem::CollateRenderablesInLeaf( int leaf, int worldListLeafInd
 
 		Vector absMins, absMaxs;
 		CalcRenderableWorldSpaceAABB( renderable.m_pRenderable, absMins, absMaxs );
-		// If the renderable is inside an area, cull it using the frustum for that area.
-		if ( portalTestEnts && renderable.m_Area != -1 )
+		if ( info.m_bCSMView )
 		{
-			VPROF( "r_PortalTestEnts" );
-			if ( !engine->DoesBoxTouchAreaFrustum( absMins, absMaxs, renderable.m_Area ) )
-				continue;
+			if ( !bDisableCSMCulling && pCSMVolumeCuller )
+			{
+				if ( !pCSMVolumeCuller->CheckBox( absMins, absMaxs ) )
+					continue;
+			}
 		}
 		else
 		{
-			// cull with main frustum
-			if ( engine->CullBox( absMins, absMaxs ) )
-				continue;
+			// If the renderable is inside an area, cull it using the frustum for that area.
+			if ( portalTestEnts && renderable.m_Area != -1 )
+			{
+				VPROF( "r_PortalTestEnts" );
+				if ( !engine->DoesBoxTouchAreaFrustum( absMins, absMaxs, renderable.m_Area ) )
+					continue;
+			}
+			else
+			{
+				// cull with main frustum
+				if ( engine->CullBox( absMins, absMaxs ) )
+					continue;
+			}
 		}
+#line 1647
 
 		// UNDONE: Investigate speed tradeoffs of occlusion culling brush models too?
 		if ( renderable.m_Flags & RENDER_FLAGS_STUDIO_MODEL )

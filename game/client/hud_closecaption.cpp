@@ -1586,19 +1586,19 @@ void CHudCloseCaption::CreateFonts( void )
 	bool bRightAligned = cc_rightaligned.GetBool();
 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
 
-	if ( !bRightAligned )
-	{
-		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal" );
-		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold" );
-		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic" );
-		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic" );
-	}
-	else
+	if ( bRightAligned )
 	{
 		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal_Arabic" );
 		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold_Arabic" );
 		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic_Arabic" );
 		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic_Arabic" );
+	}
+	else
+	{
+		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal" );
+		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold" );
+		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic" );
+		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic" );
 	}
 
 	m_nLineHeight = MAX( 6, vgui::surface()->GetFontTall( m_hFonts[ CCFONT_NORMAL ] ) );
@@ -1855,6 +1855,8 @@ void CHudCloseCaption::ComputeStreamWork( int available_width, CCloseCaptionItem
 
 	item->SetSizeComputed( true );
 
+	ReverseRightAlignedLines( item );
+
 	// DumpWork( item );
 }
 
@@ -1868,11 +1870,141 @@ void CHudCloseCaption::	DumpWork( CCloseCaptionItem *item )
 	}
 }
 
+void CHudCloseCaption::ReverseRightAlignedLines( CCloseCaptionItem *item )
+{
+	if ( !cc_rightaligned.GetBool() )
+		return;
+
+	extern bool ContainsArabic( const wchar_t *pText );
+	extern void ReorderArabic( const wchar_t *pText, CUtlVector< wchar_t > &out );
+
+	CUtlVector< wchar_t > vecReordered;
+	int c = item->GetNumWorkUnits();
+	int i = 0;
+	while ( i < c )
+	{
+		CCloseCaptionWorkUnit *wu0 = item->GetWorkUnit( i );
+		int x0 = 0, y0 = 0;
+		wu0->GetPos( x0, y0 );
+
+		int j = i;
+		while ( j < c )
+		{
+			int xj = 0, yj = 0;
+			item->GetWorkUnit( j )->GetPos( xj, yj );
+			if ( yj != y0 )
+				break;
+			++j;
+		}
+
+		CUtlVector< int > vecArabicIndices;
+		for ( int k = i; k < j; ++k )
+		{
+			if ( ContainsArabic( item->GetWorkUnit( k )->GetStream() ) )
+			{
+				vecArabicIndices.AddToTail( k );
+			}
+		}
+
+		int nCount = vecArabicIndices.Count();
+		for ( int m = 0; m < nCount / 2; ++m )
+		{
+			CCloseCaptionWorkUnit *wuA = item->GetWorkUnit( vecArabicIndices[ m ] );
+			CCloseCaptionWorkUnit *wuB = item->GetWorkUnit( vecArabicIndices[ nCount - 1 - m ] );
+
+			wchar_t szTemp[ 4096 ];
+			wcsncpy( szTemp, wuA->GetStream(), ARRAYSIZE( szTemp ) - 1 );
+			szTemp[ ARRAYSIZE( szTemp ) - 1 ] = L'\0';
+
+			wuA->SetStream( wuB->GetStream() );
+			wuB->SetStream( szTemp );
+
+			vgui::HFont tmpFont = wuA->GetFont();
+			wuA->SetFont( wuB->GetFont() );
+			wuB->SetFont( tmpFont );
+
+			int tmpW = wuA->GetWidth();
+			wuA->SetWidth( wuB->GetWidth() );
+			wuB->SetWidth( tmpW );
+
+			int tmpH = wuA->GetHeight();
+			wuA->SetHeight( wuB->GetHeight() );
+			wuB->SetHeight( tmpH );
+
+			bool tmpBold = wuA->GetBold();
+			wuA->SetBold( wuB->GetBold() );
+			wuB->SetBold( tmpBold );
+
+			bool tmpItalic = wuA->GetItalic();
+			wuA->SetItalic( wuB->GetItalic() );
+			wuB->SetItalic( tmpItalic );
+
+			Color tmpColor = wuA->GetColor();
+			Color clrB = wuB->GetColor();
+			wuA->SetColor( clrB );
+			wuB->SetColor( tmpColor );
+		}
+
+		for ( int k = i; k < j; ++k )
+		{
+			CCloseCaptionWorkUnit *wu = item->GetWorkUnit( k );
+			if ( ContainsArabic( wu->GetStream() ) )
+			{
+				ReorderArabic( wu->GetStream(), vecReordered );
+				wu->SetStream( vecReordered.Base() );
+			}
+		}
+
+		int curX = x0;
+		for ( int k = i; k < j; ++k )
+		{
+			CCloseCaptionWorkUnit *wu = item->GetWorkUnit( k );
+			wu->SetPos( curX, y0 );
+			curX += wu->GetWidth();
+		}
+
+		i = j;
+	}
+}
+
 void CHudCloseCaption::DrawStream( wrect_t &rcText, wrect_t &rcWindow, CCloseCaptionItem *item, int iFadeLine, float flFadeLineAlpha )
 {
 	int c = item->GetNumWorkUnits();
 
 	wrect_t rcOut;
+
+	CUtlVector< int > vecRightX;
+	if ( cc_rightaligned.GetBool() && c > 0 )
+	{
+		vecRightX.SetCount( c );
+		int i = 0;
+		while ( i < c )
+		{
+			CCloseCaptionWorkUnit *wu0 = item->GetWorkUnit( i );
+			int x0 = 0, y0 = 0;
+			wu0->GetPos( x0, y0 );
+			int lineWidth = 0;
+			int j = i;
+			while ( j < c )
+			{
+				CCloseCaptionWorkUnit *wuj = item->GetWorkUnit( j );
+				int xj = 0, yj = 0;
+				wuj->GetPos( xj, yj );
+				if ( yj != y0 )
+					break;
+				lineWidth += wuj->GetWidth();
+				++j;
+			}
+			int baseX = rcWindow.right - rcText.left - 3 - lineWidth;
+			for ( int k = i; k < j; ++k )
+			{
+				int xk = 0, yk = 0;
+				item->GetWorkUnit( k )->GetPos( xk, yk );
+				vecRightX[ k ] = baseX + ( xk - x0 );
+			}
+			i = j;
+		}
+	}
 
 	float alpha = item->GetAlpha( m_flItemHiddenTime, m_flItemFadeInTime, m_flItemFadeOutTime );
 
@@ -1887,7 +2019,14 @@ void CHudCloseCaption::DrawStream( wrect_t &rcText, wrect_t &rcWindow, CCloseCap
 
 		wu->GetPos( x, y );
 
-		rcOut.left = rcText.left + x + 3;
+		if ( vecRightX.Count() == c )
+		{
+			rcOut.left = vecRightX[ i ];
+		}
+		else
+		{
+			rcOut.left = rcText.left + x + 3;
+		}
 		rcOut.right = rcOut.left + wu->GetWidth();
 		rcOut.top = rcText.top + y;
    		rcOut.bottom = rcOut.top + wu->GetHeight();
@@ -2494,7 +2633,17 @@ void CHudCloseCaption::_ProcessCaption( const wchar_t *caption, const char *toke
 		entry.m_nLastEmitTick = gpGlobals->tickcount;
 	}
 
-	Process( caption, duration, tokenname, fromplayer, direct );
+	extern void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out );
+	if ( cc_rightaligned.GetBool() )
+	{
+		CUtlVector< wchar_t > vecShaped;
+		ShapeArabic( caption, vecShaped );
+		Process( vecShaped.Base(), duration, tokenname, fromplayer, direct );
+	}
+	else
+	{
+		Process( caption, duration, tokenname, fromplayer, direct );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -2514,27 +2663,39 @@ void CHudCloseCaption::MsgFunc_CloseCaption(bf_read &msg)
 	bool bIsMale = flagbyte & CLOSE_CAPTION_GENDER_MALE ? true : false;
 	bool bIsFemale = flagbyte & CLOSE_CAPTION_GENDER_FEMALE ? true : false;
 
-	if ( warnonmissing && !IsX360() )
+	char *pTokenName = tokenname;
+	if ( pTokenName[0] == '*' )
 	{
-		wchar_t *pcheck = g_pVGuiLocalize->Find( tokenname );
-		if ( !pcheck )
+		++pTokenName;
+	}
+
+	for ( char *p = pTokenName; *p; ++p )
+	{
+		if ( *p == '\\' )
 		{
-			Warning( "No caption found for '%s'\n", tokenname );
+			*p = '/';
 		}
 	}
 
-	char szTestName[ 512 ];
+	if ( warnonmissing && !IsX360() )
+	{
+		wchar_t *pcheck = g_pVGuiLocalize->Find( pTokenName );
+		if ( !pcheck )
+		{
+			Warning( "No caption found for '%s'\n", pTokenName );
+		}
+	}
+
 	if ( bIsMale || bIsFemale )
 	{
-		Q_snprintf( szTestName, sizeof( szTestName ), "%s_%s", tokenname, bIsMale ? "male" : "female" );
 		// If the gender-ified version exists, use it, otherwise fall through and pass the non-gender string to the cc system for processing
-		if ( ProcessCaption( szTestName , duration, fromplayer ) )
+		if ( ProcessCaption( VarArgs( "%s_%s", pTokenName, bIsMale ? "male" : "female" ), duration, fromplayer ) )
 		{
 			return;
 		}
 	}
 
-	ProcessCaption( tokenname, duration, fromplayer );	
+	ProcessCaption( pTokenName, duration, fromplayer );	
 }
 
 int CHudCloseCaption::GetFontNumber( bool bold, bool italic )

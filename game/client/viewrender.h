@@ -247,7 +247,7 @@ protected:
 
 	// Draws all opaque/translucent renderables in leaves that were rendered
 	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool bDrawBrushesAndProps = true, bool bDrawEntities = true );
-	void			DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth );
+	void			DrawTranslucentRenderables( bool bInSkybox );
 
 	// Renders all translucent entities in the render list
 	void			DrawTranslucentRenderablesNoWorld( bool bInSkybox );
@@ -292,6 +292,8 @@ protected:
 	struct DelayedRefract_t
 	{
 		DelayedRefract_t() : m_pRenderable( NULL ), m_bUsesPowerOfTwoFB( false ), m_bUsesFullFB( false ), m_bTwoPass( false ) {}
+		DelayedRefract_t( IClientRenderable *pRenderable, bool bUsesPowerOfTwoFB, bool bUsesFullFB, bool bTwoPass )
+			: m_pRenderable( pRenderable ), m_bUsesPowerOfTwoFB( bUsesPowerOfTwoFB ), m_bUsesFullFB( bUsesFullFB ), m_bTwoPass( bTwoPass ) {}
 
 		IClientRenderable *m_pRenderable;
 		bool m_bUsesPowerOfTwoFB;

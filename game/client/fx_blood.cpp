@@ -589,3 +589,24 @@ void HunterDamageCallback( const CEffectData &data )
 }
 
 DECLARE_CLIENT_EFFECT( "HunterDamage", HunterDamageCallback );
+
+void ArmorEnergyImpactCallback( const CEffectData &data )
+{
+	FX_AddQuad(
+		data.m_vOrigin,
+		data.m_vNormal,
+		random->RandomFloat( 64.0f, 72.0f ),
+		0.0f,
+		0.75f,
+		1.0f,
+		0.0f,
+		0.4f,
+		random->RandomInt( 0, 360 ),
+		0.0f,
+		Vector( 1.0f, 1.0f, 1.0f ),
+		0.25f,
+		"effects/armorimpact2_nocull",
+		FXQUAD_BIAS_SCALE | FXQUAD_BIAS_ALPHA );
+}
+
+DECLARE_CLIENT_EFFECT( "ArmorEnergyImpact", ArmorEnergyImpactCallback );

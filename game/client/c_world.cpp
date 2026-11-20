@@ -49,6 +49,7 @@ static IClientNetworkable* ClientWorldFactory( int entnum, int serialNum )
 IMPLEMENT_CLIENTCLASS_FACTORY( C_World, DT_World, CWorld, ClientWorldFactory );
 
 BEGIN_RECV_TABLE( C_World, DT_World )
+	RecvPropString(RECVINFO(m_iszUnderWaterParticle)),
 	RecvPropFloat(RECVINFO(m_flWaveHeight)),
 	RecvPropVector(RECVINFO(m_WorldMins)),
 	RecvPropVector(RECVINFO(m_WorldMaxs)),

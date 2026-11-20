@@ -41,6 +41,7 @@ private:
 
 	float	m_minFalloff;
 	float	m_maxFalloff;
+	bool	m_exclusive;
 	float	m_flCurWeight;
 	char	m_netLookupFilename[MAX_PATH];
 
@@ -53,6 +54,7 @@ IMPLEMENT_CLIENTCLASS_DT(C_ColorCorrection, DT_ColorCorrection, CColorCorrection
 	RecvPropVector( RECVINFO(m_vecOrigin) ),
 	RecvPropFloat(  RECVINFO(m_minFalloff) ),
 	RecvPropFloat(  RECVINFO(m_maxFalloff) ),
+	RecvPropBool(   RECVINFO(m_exclusive) ),
 	RecvPropFloat(  RECVINFO(m_flCurWeight) ),
 	RecvPropString( RECVINFO(m_netLookupFilename) ),
 	RecvPropBool(   RECVINFO(m_bEnabled) ),
@@ -92,6 +94,7 @@ void C_ColorCorrection::OnDataChanged(DataUpdateType_t updateType)
 
 			m_CCHandle = g_pColorCorrectionMgr->AddColorCorrection( filename );
 			SetNextClientThink( ( m_CCHandle != INVALID_CLIENT_CCHANDLE ) ? CLIENT_THINK_ALWAYS : CLIENT_THINK_NEVER );
+			g_pColorCorrectionMgr->SetColorCorrectionExclusive( m_CCHandle, m_exclusive );
 		}
 	}
 }
