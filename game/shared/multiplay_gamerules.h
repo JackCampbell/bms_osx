@@ -283,7 +283,7 @@ protected:
 
 inline CMultiplayRules* MultiplayRules()
 {
-	return static_cast<CMultiplayRules*>(g_pGameRules);
+	return dynamic_cast<CMultiplayRules*>(g_pGameRules);
 }
 
 #endif // MULTIPLAY_GAMERULES_H
