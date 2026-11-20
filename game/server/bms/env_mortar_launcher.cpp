@@ -48,11 +48,10 @@ public:
 
 	void InputLaunch( inputdata_t &inputdata )
 	{
-		int nShells = inputdata.value.Int();
-		if ( nShells <= 0 )
+		if ( inputdata.value.Int() <= 0 )
 			return;
 
-		float flRateOfFire = m_flRateOfFire;
+		float flDuration = inputdata.value.Int() / m_flRateOfFire;
 
 		CBaseEntity *pTarget = GetNextTarget();
 		if ( pTarget )
@@ -60,7 +59,6 @@ public:
 			m_vTargetPosition = pTarget->GetAbsOrigin();
 		}
 
-		float flDuration = nShells / flRateOfFire;
 		for ( int i = inputdata.value.Int(); i > 0; i-- )
 		{
 			variant_t emptyVariant;
@@ -139,10 +137,8 @@ public:
 			{
 				vecApex.z = Lerp( clamp( flApexLerp, 0.0f, 1.0f ), flApexHeight, flMaxHeight );
 
-				trace_t trUp;
+				trace_t trUp, trDown;
 				UTIL_TraceLine( vecStart, vecApex, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trUp );
-
-				trace_t trDown;
 				UTIL_TraceLine( vecApex, vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trDown );
 
 				if ( trUp.fraction >= 1.0f - FLT_EPSILON && trDown.fraction >= 1.0f - FLT_EPSILON )
@@ -174,7 +170,7 @@ public:
 		default:
 		{
 			vecVelocity = vecEnd - vecStart;
-			VectorNormalize( vecVelocity );
+			vecVelocity.NormalizeInPlace();
 			vecVelocity *= 4000.0f;
 			break;
 		}
@@ -192,11 +188,13 @@ public:
 		}
 		else
 		{
-			vecTarget = Vector( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0 ) + m_vTargetPosition;
+			vecTarget = Vector( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0.0f );
+			vecTarget += m_vTargetPosition;
 
 			Vector vecOffset;
 			vecOffset.Random( -m_flRadius, m_flRadius );
-			vecStart = vecOffset * 0.5f + GetAbsOrigin();
+			vecOffset *= 0.5f;
+			VectorAdd( GetAbsOrigin(), vecOffset, vecStart );
 		}
 
 		Vector vecVelocity;
