@@ -1566,7 +1566,17 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
 
 int CNPC_Nihilanth::OnTakeDamage_Dying( const CTakeDamageInfo &info )
 {
-	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 || m_tNHState == NH_STATE_PHASE3 )
+	if ( m_tNHState == NH_STATE_PHASE1 )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+	else if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+	else if ( m_tNHState == NH_STATE_PHASE3 )
 	{
 		m_iHealth = 200;
 		return 0;
@@ -1995,16 +2005,10 @@ void CNPC_Nihilanth::OnRestore( void )
 
 inline bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
 {
-	switch ( pHint->HintType() )
-	{
-	case 1203:
-	case 1207:
-	case 1208:
+	if ( pHint->HintType() == 1207 || pHint->HintType() == 1208 || pHint->HintType() == 1203 )
 		return true;
 
-	default:
-		return BaseClass::FValidateHintType( pHint );
-	}
+	return BaseClass::FValidateHintType( pHint );
 }
 
 float GetDotForNihilanthAndPylon( Vector2D vecNihi, Vector2D vecPylon, const Vector2D &vecDir )
@@ -2436,15 +2440,17 @@ bool CNPC_Nihilanth::SpawnAPortalEffect( Vector vecOrigin )
 
 	CEffectData data;
 	data.m_nEntIndex = entindex();
-	data.m_flScale = 40.0f;
 	data.m_vOrigin = vecOrigin;
+	data.m_flScale = 40.0f;
 	DispatchEffect( "XenPortalFx", data );
 	return true;
 }
 
 int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info )
 {
-	if ( info.GetAttacker() == this || info.GetInflictor() == this )
+	if ( info.GetAttacker() == this )
+		return 0;
+	if ( info.GetInflictor() == this )
 		return 0;
 
 	float flShieldHP = m_pShield->GetHealth();
@@ -2459,8 +2465,11 @@ int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info )
 	if ( IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH ) || IsCurSchedule( SCHED_NIHILANTH_SUMMON_AND_HEAL ) )
 		return 0;
 
-	if ( m_tNHState == NH_STATE_PHASE2 && m_listPylons.Count() > 0 && flShieldHP < 100.0f )
-		return 0;
+	if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		if ( m_listPylons.Count() > 0 && flShieldHP < 100.0f )
+			return 0;
+	}
 
 	if ( IsLightDamage( info ) )
 	{
@@ -2839,10 +2848,13 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 }
 int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
-	if ( inputInfo.GetAttacker() == this || inputInfo.GetInflictor() == this )
+	if ( inputInfo.GetAttacker() == this )
 		return 0;
-
-	if ( m_bGodMode || m_pShield )
+	if ( inputInfo.GetInflictor() == this )
+		return 0;
+	if ( m_bGodMode )
+		return 0;
+	if ( m_pShield )
 		return 0;
 
 	if ( inputInfo.GetDamage() < FLT_EPSILON )
@@ -2863,15 +2875,17 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		AddGesture( (Activity)ACT_NIHILANTH_FLINCH_LIGHT );
 	}
 
-	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 )
+	if ( m_tNHState == NH_STATE_PHASE1 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
 	{
-		if ( nNewHealth <= 200 || nOldHealth <= 200 )
-		{
-			m_iHealth = 200;
-			return 0;
-		}
+		m_iHealth = 200;
+		return 0;
 	}
-	else if ( m_tNHState == NH_STATE_PHASE3 && ( nNewHealth <= 200 || nOldHealth <= 200 ) )
+	else if ( m_tNHState == NH_STATE_PHASE2 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+	else if ( m_tNHState == NH_STATE_PHASE3 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
 	{
 		m_iHealth = 200;
 		OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
@@ -2885,7 +2899,7 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	if ( m_bNeedDamageThresholdEvent )
 	{
-		m_fDamageThreshold -= fabs( (float)( nOldHealth - m_iHealth ) );
+		m_fDamageThreshold -= fabsf( (float)( nOldHealth - m_iHealth ) );
 		if ( m_fDamageThreshold < 0 )
 		{
 			m_bNeedDamageThresholdEvent = false;
@@ -3406,15 +3420,17 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
 	{
 		ClearCondition( COND_SHIELD_DAMAGED_LIGHT );
 		ClearCondition( COND_SHIELD_DAMAGED_HEAVY );
-		myParams.bLatScheduleWasRelief = true;
 		myParams.nextFlinchTime = gpGlobals->curtime + sk_nihi_flinch_time_p1.GetFloat();
+		myParams.bLatScheduleWasRelief = true;
 		return SCHED_NIHILANTH_RELIEF_FLINCH;
 	}
 
 	if ( !myParams.bLatScheduleWasRelief && RandomInt( 0, 100 ) < 50 )
 	{
 		myParams.bLatScheduleWasRelief = true;
-		return RandomInt( 0, 3 ) == 2 ? SCHED_NIHILANTH_RELIEF_SCARED : SCHED_NIHILANTH_RELIEF_ANGER;
+		if ( RandomInt( 0, 3 ) == 2 )
+			return SCHED_NIHILANTH_RELIEF_SCARED;
+		return SCHED_NIHILANTH_RELIEF_ANGER;
 	}
 
 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
@@ -3436,7 +3452,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
 	if ( HasCondition( COND_ATK_MORTAR ) && myParams.lastsched != NIHI_WT_MORTAR )
 		arrWeights[NIHI_WT_MORTAR] += sk_nihi_p1_mortar_wt.GetInt();
 	if ( HasCondition( COND_ATK_SUMMON ) )
-		arrWeights[NIHI_WT_SUMMON] += sk_nihi_p1_summon_wt.GetInt();
+		arrWeights[NIHI_WT_SUMMON] = arrWeights[NIHI_WT_SUMMON] + sk_nihi_p1_summon_wt.GetInt();
 	if ( HasCondition( COND_ATK_SHOCKWAVE ) )
 		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p1_shockwave_wt.GetInt();
 	if ( HasCondition( COND_ATK_TELEKENESIS ) )
@@ -3548,8 +3564,11 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
 	{
 		if ( IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
 		{
-			if ( m_listPylons.Count() < 1 && myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
-				return SCHED_NIHILANTH_TELEKINESIS;
+			if ( m_listPylons.Count() < 1 )
+			{
+				if ( myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
+					return SCHED_NIHILANTH_TELEKINESIS;
+			}
 
 			arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p2_tk_wt.GetInt();
 		}
@@ -3652,7 +3671,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 	{
 		ClearCondition( COND_NIHI_TAUNT );
 		myParams.bLatScheduleWasRelief = true;
-		return RandomInt( 0, 10 ) < 5 ? SCHED_NIHILANTH_RELIEF_LAUGH : SCHED_NIHILANTH_RELIEF_TAUNT;
+		return RandomInt( 0, 10 ) >= 5 ? SCHED_NIHILANTH_RELIEF_TAUNT : SCHED_NIHILANTH_RELIEF_LAUGH;
 	}
 
 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
@@ -3681,9 +3700,12 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 		return SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT;
 	}
 
-	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 && RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 )
 	{
-		m_OnBarrierRequest.FireOutput( this, this );
+		if ( RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+		{
+			m_OnBarrierRequest.FireOutput( this, this );
+		}
 	}
 
 	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BEAMSWIPE] == 0 && RandomInt( 0, 100 ) < 30 && NIHI_ATK_AVAILABLE( NIHI_WT_BEAMSWIPE ) )
@@ -3792,7 +3814,9 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 
 	myParams.lastsched = -1;
 	myParams.NotifyAttackInternal( NIHI_WT_BEAMSWIPE, true );
-	return RandomInt( 0, 100 ) > 29 ? SCHED_NIHILANTH_RELIEF_ANGER : SCHED_NIHILANTH_BEAM_SWIPE;
+	if ( RandomInt( 0, 100 ) <= 29 )
+		return SCHED_NIHILANTH_BEAM_SWIPE;
+	return SCHED_NIHILANTH_RELIEF_ANGER;
 }
 void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 {
@@ -3919,7 +3943,11 @@ int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 	{
 		if ( flShieldHeal > 0 )
 		{
-			if ( sk_nihi_hp_shield_phase2.GetFloat() > m_pShield->GetHealth() )
+			if ( m_pShield->GetHealth() >= sk_nihi_hp_shield_phase2.GetFloat() )
+			{
+				bShieldHealing = false;
+			}
+			else
 			{
 				RepairShield( flShieldHeal );
 				bShieldHealing = true;
@@ -3932,18 +3960,25 @@ int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 	}
 
 	bool bHealing = false;
-	if ( flHeal > 0 && m_iHealth < sk_nihi_hp_max_phase2.GetFloat() )
+	if ( flHeal > 0 )
 	{
-		TakeHealth( flHeal, DMG_GENERIC );
-		bHealing = true;
+		if ( m_iHealth >= sk_nihi_hp_max_phase2.GetFloat() )
+		{
+			bHealing = false;
+		}
+		else
+		{
+			TakeHealth( flHeal, DMG_GENERIC );
+			bHealing = true;
+		}
 	}
 
 	if ( nResult != -1 )
 	{
 		if ( bHealing || bShieldHealing )
-			return 1;
-
-		return gpGlobals->curtime < m_fHealTime;
+			nResult = 1;
+		else
+			nResult = gpGlobals->curtime < m_fHealTime;
 	}
 
 	return nResult;
@@ -3974,16 +4009,14 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	if ( GetEnemy() )
 	{
 		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
-		Vector vecDir = vecEnemyPredicted;
-		vecDir += GetEnemy()->BodyTarget( vecPredicted, true );
-		vecDir -= vecSrc;
-		vecDir -= vecEnemyOrigin;
+		Vector vecLead = vecEnemyPredicted;
+		Vector vecDir = vecLead + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
 		QAngle angAngles;
 		VectorAngles( vecDir, angAngles );
-		angAngles += RandomAngle( -5.0f, 5.0f );
+		angAngles = angAngles + RandomAngle( -5.0f, 5.0f );
 
 		AngularImpulse angVelocity = RandomAngularImpulse( -flAngularSpeed, flAngularSpeed );
 
@@ -4085,11 +4118,12 @@ void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex )
 
 	if ( iIndex == 5 )
 	{
+		float flDuration = tempParams.m_fActivationDelay + tempParams.m_fVelocityTime;
 		myParams.nextAttackTime = 0;
 		tempParams.m_bNotifyNihi = true;
 		tempParams.m_nAttackType = NIHI_WT_BALLZ;
 		myParams.arrAtks[NIHI_WT_BALLZ].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDownMin;
-		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown );
+		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( flDuration + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown );
 	}
 
 	CNihiBallz::Shoot( this, vecSrc, tempParams );
@@ -4117,7 +4151,7 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 		float flSin = sinf( flRad );
 		float flCos = cosf( flRad );
 
-		Vector vecOrigin = GetAbsOrigin();
+		const Vector &vecOrigin = GetAbsOrigin();
 		Vector vecPos;
 		vecPos.x = vecOrigin.x + flCos * 600.0f;
 		vecPos.y = vecOrigin.y + flSin * 600.0f;
@@ -4471,7 +4505,7 @@ void CNPC_Nihilanth::LaunchShockwave( void )
 		m_bFirstShockwave = false;
 	}
 
-	float flDuration = tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay;
+	float flDuration = tempParams.m_fActivationDelay + tempParams.m_fVelocityTime + tempParams.m_fExplosionDelay;
 	myParams.arrAtks[NIHI_WT_SHOCKWAVE].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDownMin;
 	myParams.arrAtks[NIHI_WT_SHOCKWAVE].listTimes.AddToTail( flDuration + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDown );
 }
@@ -4482,7 +4516,7 @@ bool CNPC_Nihilanth::LaunchVortexSheild( void )
 	Vector vecUp, vecForward, vecRight;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 	Vector vecOffset = vecForward * sk_nihi_vs_attach_offset_x.GetFloat();
-	Vector vecPos = GetAbsOrigin() + vecOffset + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() );
+	Vector vecPos = GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
 
 	QAngle angles;
 	VectorAngles( vecForward, vecUp, angles );
@@ -4687,8 +4721,9 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 			for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
 			{
 				nWeight += data.listVariants[iVariant].fWeight;
-				if ( nRand < nWeight )
-					break;
+				if ( !( nRand < nWeight ) )
+					continue;
+				break;
 			}
 			const NIHI_TELEPROP_PROP_VARIANT_t &variant = data.listVariants[iVariant];
 
@@ -4704,8 +4739,8 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 
 			NIHI_TELEPROP_SPAWN_t spawn;
 			spawn.vecPos = vecPos;
-			spawn.fForceScale = flForceScale;
 			spawn.variant = variant;
+			spawn.fForceScale = flForceScale;
 			data.listSpawnQueue.AddToTail( spawn );
 		}
 
@@ -4717,16 +4752,16 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
 	int nSpawn;
-	if ( m_TelePropData.fNextSpawnTime <= gpGlobals->curtime )
-	{
-		nSpawn = bForce ? m_TelePropData.listSpawnQueue.Count() : ( m_TelePropData.listSpawnQueue.Count() > 0 );
-	}
-	else
+	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime )
 	{
 		if ( !bForce )
 			return true;
 
 		nSpawn = m_TelePropData.listSpawnQueue.Count();
+	}
+	else
+	{
+		nSpawn = bForce ? m_TelePropData.listSpawnQueue.Count() : ( m_TelePropData.listSpawnQueue.Count() > 0 );
 	}
 
 	float flTimeToActivate = m_TelePropData.fTimeToActivate;
@@ -4792,17 +4827,19 @@ bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
 		}
 	}
 
-	if ( m_listSummonNodes.Count() <= nMin )
+	if ( m_listSummonNodes.Count() > nMin )
 	{
-		Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodes.Count() );
-		return false;
+		return true;
 	}
 
-	return true;
+	Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodes.Count() );
+	return false;
 }
 
 bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 {
+	m_listSummonNodesAir.RemoveAll();
+
 	Vector vecCenter = GetAbsOrigin();
 	if ( GetEnemy() )
 	{
@@ -4826,13 +4863,13 @@ bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 		}
 	}
 
-	if ( m_listSummonNodesAir.Count() <= nMin )
+	if ( m_listSummonNodesAir.Count() > nMin )
 	{
-		Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodesAir.Count() );
-		return false;
+		return true;
 	}
 
-	return true;
+	Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodesAir.Count() );
+	return false;
 }
 
 bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list )
@@ -4976,11 +5013,13 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			for ( int i = 0; i < nTypes; i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_listSummonTypes[i];
-				arrCount[i] = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				int nCount = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				arrCount[i] = nCount;
 				if ( m_listPylons.Count() > 3 || m_listPylons.Count() == 1 )
 				{
-					if ( arrCount[i] < 2 )
-						arrCount[i] = 2;
+					if ( nCount < 2 )
+						nCount = 2;
+					arrCount[i] = nCount;
 				}
 
 				if ( flMaxRad <= type.fRadMax )
@@ -5046,9 +5085,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		return;
 	}
 
+	int nSteps = flSteps - 1.0;
 	m_fSummonNextSpawnTime = 0;
 	m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
-	int nSteps = flSteps - 1.0;
 	m_nSummonSpawnSteps = nSteps;
 	m_nSummonPerSpawn = m_listSummonSpawnQueue.Count() / nSteps;
 }
@@ -5058,7 +5097,12 @@ bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
 	if ( gpGlobals->curtime < m_fSummonNextSpawnTime )
 		return true;
 
-	int nSpawn = m_nSummonSpawnSteps > 1 ? MIN( m_listSummonSpawnQueue.Count(), m_nSummonPerSpawn ) : m_listSummonSpawnQueue.Count();
+	int nSpawn = m_listSummonSpawnQueue.Count();
+	int nPerSpawn = m_nSummonPerSpawn;
+	if ( m_nSummonSpawnSteps > 1 )
+	{
+		nSpawn = MIN( nSpawn, nPerSpawn );
+	}
 
 	CUtlVectorFixed<Vector, 9> listOffsets;
 	listOffsets.AddToTail( vec3_origin );
@@ -5438,7 +5482,8 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 	if ( !pPhysics )
 		return false;
 
-	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
+	const Vector &vecViewerOrigin = pViewer->GetAbsOrigin();
+	Vector vecEye = vecViewerOrigin + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
@@ -5448,47 +5493,43 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt == pObject )
-	{
-		trace_t trBack;
-		UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-		return trBack.m_pEnt == pViewer;
-	}
+	if ( tr.m_pEnt != pObject )
+		return false;
 
-	return false;
+	tr.endpos += vecOffset;
+	trace_t trBack;
+	UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+	return trBack.m_pEnt == pViewer;
 }
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const
 {
-	bool bAvailable = false;
-	if ( pObject && pObject->VPhysicsGetObject() )
+	if ( !pObject )
+		return false;
+
+	if ( !pObject->VPhysicsGetObject() )
+		return false;
+
+	for ( int i = 0; i < m_selectedTelekinesisObjectsList.Count(); i++ )
 	{
-		for ( int i = 0; i < m_selectedTelekinesisObjectsList.Count(); i++ )
-		{
-			if ( m_selectedTelekinesisObjectsList[i] == pObject )
-				return false;
-		}
-
-		CBaseEntity *pEntity;
-		CEntitySphereQuery sphere( GetAbsOrigin(), flMaxDist );
-		while ( ( pEntity = sphere.GetCurrentEntity() ) != NULL )
-		{
-			CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
-			if ( pXontroller )
-			{
-				for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
-				{
-					if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
-						return false;
-				}
-			}
-
-			sphere.NextEntity();
-		}
-
-		bAvailable = true;
+		if ( m_selectedTelekinesisObjectsList[i] == pObject )
+			return false;
 	}
 
-	return bAvailable;
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flMaxDist ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	{
+		CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
+		if ( !pXontroller )
+			continue;
+
+		for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
+		{
+			if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
+				return false;
+		}
+	}
+
+	return true;
 }
 bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight, float flMaximumWeight, float flRadius, bool bVisibleToEnemy )
 {

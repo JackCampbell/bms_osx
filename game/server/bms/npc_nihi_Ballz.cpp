@@ -263,31 +263,29 @@ CNihiBallz *CNihiBallz::Shoot( CBaseEntity *pOwner, Vector vecOrigin, NihiBallzP
 	static int tempNihiBallzID = 0;
 
 	CNihiBallz *pBall = CREATE_ENTITY( CNihiBallz, "nihiballz" );
-	if ( !pBall )
-		return NULL;
-
-	pBall->myParams = params;
-	pBall->Precache();
-	pBall->SetAbsOrigin( vecOrigin );
-	DispatchSpawn( pBall );
-	pBall->Activate();
-	UTIL_SetOrigin( pBall, vecOrigin );
-	pBall->SetModelScale( params.m_fScale );
-	pBall->SetOwnerEntity( pOwner );
-	pBall->m_nBallID = tempNihiBallzID;
-	tempNihiBallzID++;
-
-	if ( params.ballType == 3 || params.ballType == 4 )
+	if ( pBall )
 	{
-		pBall->m_vecMyLocalPos = vecOrigin;
-		pBall->m_fMYLocalPosDist = vecOrigin.Length();
-		Vector vecDir = vecOrigin;
-		VectorNormalize( vecDir );
-		pBall->m_vecMyLocalPosDirection = -vecDir;
-		pBall->m_fSinThetaFreq = RandomFloat( 2.0f, 6.0f );
-		pBall->m_fCosThetaFreq = RandomFloat( 2.0f, 6.0f );
-		pBall->m_fSinThetaScale = RandomFloat( 10.0f, 20.0f );
-		pBall->m_fCosThetaScale = RandomFloat( 10.0f, 20.0f );
+		pBall->myParams = params;
+		pBall->Precache();
+		pBall->SetAbsOrigin( vecOrigin );
+		DispatchSpawn( pBall );
+		pBall->Activate();
+		UTIL_SetOrigin( pBall, vecOrigin );
+		pBall->SetModelScale( params.m_fScale );
+		pBall->SetOwnerEntity( pOwner );
+		pBall->m_nBallID = tempNihiBallzID;
+		tempNihiBallzID++;
+
+		if ( params.ballType == 3 || params.ballType == 4 )
+		{
+			pBall->m_vecMyLocalPos = vecOrigin;
+			pBall->m_vecMyLocalPosDirection = -vecOrigin.Normalized();
+			pBall->m_fMYLocalPosDist = vecOrigin.Length();
+			pBall->m_fSinThetaFreq = RandomFloat( 2.0f, 6.0f );
+			pBall->m_fCosThetaFreq = RandomFloat( 2.0f, 6.0f );
+			pBall->m_fSinThetaScale = RandomFloat( 10.0f, 20.0f );
+			pBall->m_fCosThetaScale = RandomFloat( 10.0f, 20.0f );
+		}
 	}
 
 	return pBall;
@@ -310,13 +308,17 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 	switch ( myParams.ballType )
 	{
 	case 0:
-		pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
-		if ( pTrace->fraction != 1.0f )
 		{
-			SetAbsOrigin( pTrace->endpos + pTrace->plane.normal * 0.6f );
+			CBaseEntity *pOwner = GetOwnerEntity();
+			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+			if ( pTrace->fraction != 1.0f )
+			{
+				Vector vecNewPos = pTrace->endpos + pTrace->plane.normal * 0.6f;
+				SetAbsOrigin( vecNewPos );
+			}
+			DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
+			UTIL_DecalTrace( pTrace, "RedGlowFade" );
 		}
-		DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
-		UTIL_DecalTrace( pTrace, "RedGlowFade" );
 		break;
 
 	case 1:
@@ -331,11 +333,17 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 		break;
 
 	case 3:
-		pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
+		{
+			CBaseEntity *pOwner = GetOwnerEntity();
+			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+		}
 		break;
 
 	case 4:
-		pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_SHOCK ) );
+		{
+			CBaseEntity *pOwner = GetOwnerEntity();
+			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_SHOCK ) );
+		}
 		break;
 	}
 
@@ -377,6 +385,9 @@ void CNihiBallz::Touch( CBaseEntity *pOther )
 	switch ( myParams.ballType )
 	{
 	case 3:
+		Explode( pOther, &tr );
+		break;
+
 	case 4:
 		Explode( pOther, &tr );
 		break;
