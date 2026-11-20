@@ -96,14 +96,18 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 	case TASK_HEAL:
 		{
 			CBaseEntity *pTarget = GetOuter()->GetTarget();
-			if ( pTarget && GetAbsOrigin().DistTo( pTarget->GetAbsOrigin() ) <= m_flMaxHealDistance && ShouldHealTarget( pTarget ) )
+			if ( !pTarget )
 			{
-				GetOuter()->SpeakSentence( 2 );
-				GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+				TaskFail( FAIL_NO_TARGET );
 				return;
 			}
-
-			TaskFail( FAIL_NO_TARGET );
+			if ( pTarget->GetAbsOrigin().DistTo( GetAbsOrigin() ) > m_flMaxHealDistance || !ShouldHealTarget( pTarget ) )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				return;
+			}
+			GetOuter()->SpeakSentence( 2 );
+			GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
 		}
 		break;
 
