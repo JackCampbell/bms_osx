@@ -612,25 +612,25 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 		}
 	}
 
-	if ( GetOwner() == GetLocalOrObservedOrChasedPlayer() && !C_BasePlayer::ShouldDrawLocalPlayer() )
-	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( !pViewModel )
-			return;
-
-		DoViewModelMuzzleEffects( pViewModel );
-		if ( bDynamicLight )
-		{
-			CreateMuzzleFlashLight( pViewModel, pViewModel->GetMuzzleAttachment() );
-		}
-	}
-	else
+	if ( GetOwner() != GetLocalOrObservedOrChasedPlayer() || C_BasePlayer::ShouldDrawLocalPlayer() )
 	{
 		DoWorldModelMuzzleEffects();
 		if ( bDynamicLight )
 		{
 			CreateMuzzleFlashLight( this, m_iMuzzleAttachment );
 		}
+
+		return;
+	}
+
+	C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+	if ( !pViewModel )
+		return;
+
+	DoViewModelMuzzleEffects( pViewModel );
+	if ( bDynamicLight )
+	{
+		CreateMuzzleFlashLight( pViewModel, pViewModel->GetMuzzleAttachment() );
 	}
 }
 
