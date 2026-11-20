@@ -4208,10 +4208,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		EmitSound( GetBurnPainSound() );
 	}
 
-	if ( ( info.GetDamageType() & DMG_SLASH ) && ( m_afPhysicsFlags & PFLAG_USING ) )
-	{
-		SuspendUse( 0.5f );
-	}
+	if ( info.GetDamageType() & DMG_SLASH )
+		if ( m_afPhysicsFlags & PFLAG_USING )
+			SuspendUse( 0.5f );
+#line 4215
 
 	// Let the client know about damage
 	CSingleUserRecipientFilter user( this );
@@ -4225,10 +4225,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	PainSound( info );
 
 	// Drop the current expression when the player gets hurt badly
-	int nLowHealth = GetMaxHealth() * 0.25f;
+	int nLowHealth = GetMaxHealth() * 0.25;
 	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
 	{
-		if ( m_hExpressionSceneEnt )
+		if ( m_hExpressionSceneEnt.Get() != NULL )
 		{
 			StopScriptedScene( this, m_hExpressionSceneEnt );
 		}
