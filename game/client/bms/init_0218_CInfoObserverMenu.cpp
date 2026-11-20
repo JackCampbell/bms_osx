@@ -50,12 +50,27 @@ static const char *s_pszAspectSuffix[] =
 
 struct CVTexModule
 {
+	CVTexModule()
+	{
+		m_pVTex = NULL;
+		m_hModule = g_pFullFileSystem->LoadModule( "vtex_dll" );
+		if ( m_hModule )
+		{
+			CreateInterfaceFn factory = Sys_GetFactory( m_hModule );
+			if ( factory )
+				m_pVTex = (IVTex *)factory( IVTEX_VERSION_STRING, NULL );
+		}
+		if ( !m_pVTex )
+			ConMsg( "Can't load vtex_dll.dll\n" );
+	}
+
 	~CVTexModule()
 	{
 		g_pFullFileSystem->UnloadModule( m_hModule );
 	}
 
 	CSysModule *m_hModule;
+	IVTex *m_pVTex;
 };
 
 static void *VTexFileSystemFactory( const char *pName, int *pReturnCode )
@@ -73,16 +88,6 @@ public:
 
 	C_LoadingScreenGenerator()
 	{
-		m_pVTex = NULL;
-		m_VTexModule.m_hModule = g_pFullFileSystem->LoadModule( "vtex_dll" );
-		if ( m_VTexModule.m_hModule )
-		{
-			CreateInterfaceFn factory = Sys_GetFactory( m_VTexModule.m_hModule );
-			if ( factory )
-				m_pVTex = (IVTex *)factory( IVTEX_VERSION_STRING, NULL );
-		}
-		if ( !m_pVTex )
-			ConMsg( "Can't load vtex_dll.dll\n" );
 		m_nID = 0;
 		bm_generating_menu_images.SetValue( 1 );
 	}
@@ -110,44 +115,8 @@ public:
 		GenerateImage( nAspect );
 	}
 
-	void WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName )
-	{
-		CUtlString strMaterialPath = CUtlString( "" ) + "materials\\" + strMaterialDir;
-		g_pFullFileSystem->CreateDirHierarchy( strMaterialPath.Get() );
-		CUtlString strVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
-		CUtlString strOldVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
-		g_pFullFileSystem->RemoveFile( strOldVMTPath.Get() );
-
-		FileHandle_t hVMT = g_pFullFileSystem->Open( strVMTPath.Get(), "w" );
-		if ( hVMT )
-		{
-			CUtlString strBaseTexture = CUtlString( "" ) + "\"$basetexture\" \"" + strMaterialDir + "\\" + strBaseName + "\"\n";
-			g_pFullFileSystem->Write( "\"UnlitGeneric\"\n{", 16, hVMT );
-			g_pFullFileSystem->Write( strBaseTexture.Get(), strBaseTexture.Length(), hVMT );
-			g_pFullFileSystem->Write( "\"$vertexalpha\" 1\n\"$gammaColorRead\" \"1\"\n\"$linearWrite\" \"1\"\n\"$ignorez\" \"1\"\n}", 74, hVMT );
-			g_pFullFileSystem->Close( hVMT );
-		}
-	}
-
-	void RunVTex( const char *pszTXTPath )
-	{
-		if ( !m_pVTex )
-		{
-			Warning( "Tried to call VTex with NULL pointer!\n" );
-		}
-		else
-		{
-			char szContentPath[512];
-			GetModContentSubdirectory( pszTXTPath, szContentPath, sizeof( szContentPath ) );
-			char *argv[64];
-			int iArg = 0;
-			argv[iArg++] = "";
-			argv[iArg++] = "-quiet";
-			argv[iArg++] = "-UseStandardError";
-			argv[iArg++] = szContentPath;
-			m_pVTex->VTex( VTexFileSystemFactory, engine->GetGameDirectory(), iArg, argv );
-		}
-	}
+	inline void WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName );
+	inline void RunVTex( const char *pszTXTPath );
 	void GenerateImage( int nAspect );
 
 	int				m_nID;
@@ -155,7 +124,6 @@ public:
 	QAngle			m_vAng;
 	bool			m_bSwitch;
 	CVTexModule		m_VTexModule;
-	IVTex			*m_pVTex;
 };
 
 IMPLEMENT_CLIENTCLASS_DT( C_LoadingScreenGenerator, DT_LoadingScreenGenerator, CLoadingScreenGenerator )
@@ -167,11 +135,10 @@ END_RECV_TABLE()
 
 LINK_ENTITY_TO_CLASS( blackmesa_loading_screen_generator, C_LoadingScreenGenerator );
 
-
-FORCEINLINE int NextPowerOfTwo( int n )
+static int NextPowerOfTwo( int n )
 {
 	int nPow2 = 1;
-	while ( nPow2 < n )
+	while ( n > nPow2 )
 		nPow2 *= 2;
 	return nPow2;
 }
@@ -202,23 +169,20 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 
 	float flAspectRatios[] = { 1.3333f, 1.7777f, 1.6f };
 	viewSetup.angles = m_vAng;
+	float flAspect = flAspectRatios[nAspect];
 	viewSetup.origin = m_vPos;
 
-	float flAspect = flAspectRatios[nAspect];
 	int nNewHeight = RoundFloatToInt( viewSetup.width / flAspect );
 	if ( viewSetup.height < nNewHeight )
 	{
+		nNewHeight = viewSetup.height;
 		int nNewWidth = RoundFloatToInt( viewSetup.height * flAspect );
-		viewSetup.height = viewSetup.height;
 		bool bTooWide = viewSetup.width < nNewWidth;
 		viewSetup.width = nNewWidth;
 		if ( bTooWide )
 			Error( "Failed to generate a texture smaller than the screen\n" );
 	}
-	else
-	{
-		viewSetup.height = nNewHeight;
-	}
+	viewSetup.height = nNewHeight;
 
 	clientdll->RenderView( viewSetup, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH | VIEW_CLEAR_FULL_TARGET, 0 );
 
@@ -227,12 +191,8 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 	for ( int i = 0; i < viewSetup.width * viewSetup.height; i++ )
 		pImage[i * 4 + 3] = 255;
 
-	int nPow2Wide = 1;
-	while ( viewSetup.width > nPow2Wide )
-		nPow2Wide *= 2;
-	int nPow2Tall = 1;
-	while ( viewSetup.height > nPow2Tall )
-		nPow2Tall *= 2;
+	int nPow2Wide = NextPowerOfTwo( viewSetup.width );
+	int nPow2Tall = NextPowerOfTwo( viewSetup.height );
 
 	unsigned char *pResized = ResizeImageRGBA( nPow2Wide, nPow2Tall, viewSetup.width, viewSetup.height, pImage );
 
@@ -261,6 +221,45 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 		delete[] pImage;
 	if ( pResized )
 		delete[] pResized;
+}
+
+inline void C_LoadingScreenGenerator::WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName )
+{
+	CUtlString strMaterialPath = CUtlString( "" ) + "materials\\" + strMaterialDir;
+	g_pFullFileSystem->CreateDirHierarchy( strMaterialPath.Get() );
+	CUtlString strVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
+	CUtlString strOldVMTPath = strMaterialPath + "\\" + strBaseName + ".vmt";
+	g_pFullFileSystem->RemoveFile( strOldVMTPath.Get() );
+
+	FileHandle_t hVMT = g_pFullFileSystem->Open( strVMTPath.Get(), "w" );
+	if ( hVMT )
+	{
+		CUtlString strBaseTexture = CUtlString( "" ) + "\"$basetexture\" \"" + strMaterialDir + "\\" + strBaseName + "\"\n";
+		g_pFullFileSystem->Write( "\"UnlitGeneric\"\n{", 16, hVMT );
+		g_pFullFileSystem->Write( strBaseTexture.Get(), strBaseTexture.Length(), hVMT );
+		g_pFullFileSystem->Write( "\"$vertexalpha\" 1\n\"$gammaColorRead\" \"1\"\n\"$linearWrite\" \"1\"\n\"$ignorez\" \"1\"\n}", 74, hVMT );
+		g_pFullFileSystem->Close( hVMT );
+	}
+}
+
+inline void C_LoadingScreenGenerator::RunVTex( const char *pszTXTPath )
+{
+	if ( !m_VTexModule.m_pVTex )
+	{
+		Warning( "Tried to call VTex with NULL pointer!\n" );
+	}
+	else
+	{
+		char szContentPath[512];
+		GetModContentSubdirectory( pszTXTPath, szContentPath, sizeof( szContentPath ) );
+		char *argv[64];
+		int iArg = 0;
+		argv[iArg++] = "";
+		argv[iArg++] = "-quiet";
+		argv[iArg++] = "-UseStandardError";
+		argv[iArg++] = szContentPath;
+		m_VTexModule.m_pVTex->VTex( VTexFileSystemFactory, engine->GetGameDirectory(), iArg, argv );
+	}
 }
 
 static_assert( sizeof( C_InfoObserverMenu ) == 0x68c, "retail entity factory size" );
