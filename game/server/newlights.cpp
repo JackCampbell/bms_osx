@@ -939,76 +939,75 @@ void CNewLightPoint::ThinkLight()
 	if ( selectedNewLight != this )
 	{
 		m_bLEditorSelected = false;
-		return;
 	}
 
-	if ( !m_bLEditorSelected )
-		return;
-
-	float vals[3];
-	UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
-	selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
-	m_fRange = le_light_Range.GetFloat();
-
-	color32 col;
-	UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
-	m_tColorAmbient.SetR( col.r );
-	m_tColorAmbient.SetG( col.g );
-	m_tColorAmbient.SetB( col.b );
-	UTIL_StringToColor32( &col, le_light_Col.GetString() );
-	m_tColor.SetR( col.r );
-	m_tColor.SetG( col.g );
-	m_tColor.SetB( col.b );
-
-	m_fIntensity = le_light_Intensity.GetFloat();
-	m_fSpecMultiplier = le_light_SpecMul.GetFloat();
-	m_iStyle = le_light_lightstyle.GetInt();
-	m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
-	m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
-	m_fNearZ = le_light_shadow_nearZ.GetFloat();
-
-	m_fDensity = le_gr_density.GetFloat();
-	m_fWeight = le_gr_weight.GetFloat();
-	m_fExposure = le_gr_exposure.GetFloat();
-	m_fDistFactor = le_gr_distfactor.GetFloat();
-	m_fDiskRadius = le_gr_radius.GetFloat();
-
-	UTIL_StringToColor32( &col, le_gr_col_inner.GetString() );
-	m_tColorInner.SetR( col.r );
-	m_tColorInner.SetG( col.g );
-	m_tColorInner.SetB( col.b );
-	m_tColorInner.SetA( col.a );
-	UTIL_StringToColor32( &col, le_gr_col_outer.GetString() );
-	m_tColorOuter.SetR( col.r );
-	m_tColorOuter.SetG( col.g );
-	m_tColorOuter.SetB( col.b );
-	m_tColorOuter.SetA( col.a );
-	UTIL_StringToColor32( &col, le_gr_col_rays.GetString() );
-	m_tColorRays.SetR( col.r );
-	m_tColorRays.SetG( col.g );
-	m_tColorRays.SetB( col.b );
-	m_tColorRays.SetA( col.a );
-
-	m_nGodRaysType = le_gr_godray_type.GetInt();
-	m_fDiskInnerSizePercent = le_gr_radius_inner_perc.GetFloat();
-	m_fEll_FR_ConstA = le_gr_ell_FR_constA.GetFloat();
-	m_fEll_FR_ConstB = le_gr_ell_FR_constB.GetFloat();
-	m_fEll_SR_ConstA = le_gr_ell_SR_constA.GetFloat();
-	m_fEll_SR_ConstB = le_gr_ell_SR_constB.GetFloat();
-	m_fEll_RRF_ConstA = le_gr_ell_RRF_constA.GetFloat();
-	m_fEll_RRF_ConstB = le_gr_ell_RRF_constB.GetFloat();
-	m_fRotSpeed = le_gr_ell_rotspeed.GetFloat();
-	m_fRotPatternFreq = le_gr_ell_rot_pattern.GetFloat();
-	m_bEnableWorldSpace = le_gr_worldspace_enable.GetBool();
-	m_fAlphaDiskInner = le_gr_alpha_disk_inner.GetFloat();
-	m_fAlphaDiskOuter = le_gr_alpha_disk_outer.GetFloat();
-	m_bUseToneMapRays = le_gr_tonemap_rays.GetBool();
-	m_bUseToneMapDisk = le_gr_tonemap_disk.GetBool();
-
-	if ( !m_bThinking )
+	if ( m_bLEditorSelected )
 	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		m_bThinking = true;
+		float vals[3];
+		UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
+		selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
+		m_fRange = le_light_Range.GetFloat();
+
+		color32 col;
+		UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
+		m_tColorAmbient.SetR( col.r );
+		m_tColorAmbient.SetG( col.g );
+		m_tColorAmbient.SetB( col.b );
+		UTIL_StringToColor32( &col, le_light_Col.GetString() );
+		m_tColor.SetR( col.r );
+		m_tColor.SetG( col.g );
+		m_tColor.SetB( col.b );
+
+		m_fIntensity = le_light_Intensity.GetFloat();
+		m_fSpecMultiplier = le_light_SpecMul.GetFloat();
+		m_iStyle = le_light_lightstyle.GetInt();
+		m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
+		m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
+		m_fNearZ = le_light_shadow_nearZ.GetFloat();
+
+		m_fDensity = le_gr_density.GetFloat();
+		m_fWeight = le_gr_weight.GetFloat();
+		m_fExposure = le_gr_exposure.GetFloat();
+		m_fDistFactor = le_gr_distfactor.GetFloat();
+		m_fDiskRadius = le_gr_radius.GetFloat();
+
+		UTIL_StringToColor32( &col, le_gr_col_inner.GetString() );
+		m_tColorInner.SetR( col.r );
+		m_tColorInner.SetG( col.g );
+		m_tColorInner.SetB( col.b );
+		m_tColorInner.SetA( col.a );
+		UTIL_StringToColor32( &col, le_gr_col_outer.GetString() );
+		m_tColorOuter.SetR( col.r );
+		m_tColorOuter.SetG( col.g );
+		m_tColorOuter.SetB( col.b );
+		m_tColorOuter.SetA( col.a );
+		UTIL_StringToColor32( &col, le_gr_col_rays.GetString() );
+		m_tColorRays.SetR( col.r );
+		m_tColorRays.SetG( col.g );
+		m_tColorRays.SetB( col.b );
+		m_tColorRays.SetA( col.a );
+
+		m_nGodRaysType = le_gr_godray_type.GetInt();
+		m_fDiskInnerSizePercent = le_gr_radius_inner_perc.GetFloat();
+		m_fEll_FR_ConstA = le_gr_ell_FR_constA.GetFloat();
+		m_fEll_FR_ConstB = le_gr_ell_FR_constB.GetFloat();
+		m_fEll_SR_ConstA = le_gr_ell_SR_constA.GetFloat();
+		m_fEll_SR_ConstB = le_gr_ell_SR_constB.GetFloat();
+		m_fEll_RRF_ConstA = le_gr_ell_RRF_constA.GetFloat();
+		m_fEll_RRF_ConstB = le_gr_ell_RRF_constB.GetFloat();
+		m_fRotSpeed = le_gr_ell_rotspeed.GetFloat();
+		m_fRotPatternFreq = le_gr_ell_rot_pattern.GetFloat();
+		m_bEnableWorldSpace = le_gr_worldspace_enable.GetBool();
+		m_fAlphaDiskInner = le_gr_alpha_disk_inner.GetFloat();
+		m_fAlphaDiskOuter = le_gr_alpha_disk_outer.GetFloat();
+		m_bUseToneMapRays = le_gr_tonemap_rays.GetBool();
+		m_bUseToneMapDisk = le_gr_tonemap_disk.GetBool();
+
+		if ( !m_bThinking )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
+		}
 	}
 }
 
@@ -1382,62 +1381,61 @@ void CNewLightSpot::ThinkLight()
 	if ( selectedNewLight != this )
 	{
 		m_bLEditorSelected = false;
-		return;
 	}
 
-	if ( !m_bLEditorSelected )
-		return;
-
-	float vals[3];
-	UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
-	selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
-	m_fRange = le_light_Range.GetFloat();
-
-	color32 col;
-	UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
-	m_tColorAmbient.SetR( col.r );
-	m_tColorAmbient.SetG( col.g );
-	m_tColorAmbient.SetB( col.b );
-	UTIL_StringToColor32( &col, le_light_Col.GetString() );
-	m_tColor.SetR( col.r );
-	m_tColor.SetG( col.g );
-	m_tColor.SetB( col.b );
-
-	m_fIntensity = le_light_Intensity.GetFloat();
-	m_fSpecMultiplier = le_light_SpecMul.GetFloat();
-	m_iStyle = le_light_lightstyle.GetInt();
-
-	QAngle angles;
-	if ( !le_light_dir_override.GetBool() )
+	if ( m_bLEditorSelected )
 	{
-		UTIL_StringToFloatArray( vals, 3, le_light_angles.GetString() );
-		angles = QAngle( vals[0], vals[1], vals[2] );
-		Vector vecDir;
-		AngleVectors( angles, &vecDir );
-		VectorNormalize( vecDir );
-		le_light_dir.SetValue( -vecDir );
-	}
-	else
-	{
-		UTIL_StringToFloatArray( vals, 3, le_light_dir.GetString() );
-		Vector vecDir( vals[0], vals[1], vals[2] );
-		VectorNormalize( vecDir );
-		VectorAngles( -vecDir, angles );
-		le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
-	}
-	selectedNewLight->SetAbsAngles( angles );
+		float vals[3];
+		UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
+		selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
+		m_fRange = le_light_Range.GetFloat();
 
-	theta = le_light_innerangle.GetFloat();
-	phi = le_light_outerangle.GetFloat();
-	angularFallOff = le_light_anglefalloff.GetInt();
-	m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
-	m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
-	m_fNearZ = le_light_shadow_nearZ.GetFloat();
+		color32 col;
+		UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
+		m_tColorAmbient.SetR( col.r );
+		m_tColorAmbient.SetG( col.g );
+		m_tColorAmbient.SetB( col.b );
+		UTIL_StringToColor32( &col, le_light_Col.GetString() );
+		m_tColor.SetR( col.r );
+		m_tColor.SetG( col.g );
+		m_tColor.SetB( col.b );
 
-	if ( !m_bThinking )
-	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		m_bThinking = true;
+		m_fIntensity = le_light_Intensity.GetFloat();
+		m_fSpecMultiplier = le_light_SpecMul.GetFloat();
+		m_iStyle = le_light_lightstyle.GetInt();
+
+		QAngle angles;
+		if ( !le_light_dir_override.GetBool() )
+		{
+			UTIL_StringToFloatArray( vals, 3, le_light_angles.GetString() );
+			angles = QAngle( vals[0], vals[1], vals[2] );
+			Vector vecDir;
+			AngleVectors( angles, &vecDir );
+			VectorNormalize( vecDir );
+			le_light_dir.SetValue( -vecDir );
+		}
+		else
+		{
+			UTIL_StringToFloatArray( vals, 3, le_light_dir.GetString() );
+			Vector vecDir( vals[0], vals[1], vals[2] );
+			VectorNormalize( vecDir );
+			VectorAngles( -vecDir, angles );
+			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
+		}
+		selectedNewLight->SetAbsAngles( angles );
+
+		theta = le_light_innerangle.GetFloat();
+		phi = le_light_outerangle.GetFloat();
+		angularFallOff = le_light_anglefalloff.GetInt();
+		m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
+		m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
+		m_fNearZ = le_light_shadow_nearZ.GetFloat();
+
+		if ( !m_bThinking )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
+		}
 	}
 }
 
