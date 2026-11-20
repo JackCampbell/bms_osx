@@ -29,7 +29,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-extern bool g_bCrossbowScopeDrawn;
+extern bool s_bCanAccessCurrentView;
 
 ConVar hud_post( "hud_post", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 ConVar hud_post_bloom( "hud_post_bloom", "4.0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
@@ -81,7 +81,7 @@ FORCEINLINE void SetMaterialVarFloat( IMaterial *pMaterial, const char *pszVarNa
 
 void CBlackMesaViewRender::ResetCrossbowScope( const CViewSetup &view )
 {
-	g_bCrossbowScopeDrawn = false;
+	s_bCanAccessCurrentView = false;
 }
 
 void CBlackMesaViewRender::UpdateCascadedShadows( const CViewSetup &view )
