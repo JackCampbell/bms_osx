@@ -1998,6 +1998,21 @@ Rechecked under the strict matcher (FASTAS + i386 `as`, `.r3d`, int-4 `9ebdc881`
 
 Decision: **rejected / do not land**. Keep `public/gametrace.h` without SDK `CTraceListData`.
 
+### 121. Windows `filesystem_init.cpp` and `haptic_utils.cpp` fixes (intake `win-r2-headers-win-fixes.patch`)
+
+From `bms-win-r2` (`2830927a1`):
+- `public/filesystem_init.cpp`: drop the dead Win32 `_access` / `filesystem_steam.dll` fallback in
+  `FileSystem_GetFileSystemDLLName` (`#if 0 // !defined( _X360 ) && !defined( POSIX )`). Retail Windows
+  `launcher.dll` (`0x10001900`) returns `FS_OK` immediately after formatting `filesystem_stdio.dll`, matching the
+  existing POSIX skip.
+- `public/haptics/haptic_utils.cpp`: `ConnectHaptics` disables Falcon DLL loading and instantiates
+  `CHapticsStubbed` directly (`pFalconModule = 0; haptics = new CHapticsStubbed;`), matching retail Windows
+  `client.dll` (47 B exact). `haptic_utils.cpp` is compiled only under `[$WIN32]`.
+
+Linux verification (FASTAS + i386 `as`, `same.sh`): `filesystem_init.o` in `launcher` (int-4 `9ebdc881`),
+`dedicated_srv` (int-4 `9ebdc881`), and `engine_srv` (er3 `0e6e729a0`) is 100% byte-identical (`dis_same sym_same
+sec_same`, 51 non-debug sections in all three); `haptic_utils.cpp` is not built on Linux. 0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
