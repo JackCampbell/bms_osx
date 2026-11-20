@@ -163,7 +163,7 @@ public:
 	virtual void DrawTexturedRect(int x0, int y0, int x1, int y1);
 	virtual int CreateNewTextureID( bool procedural = false, bool bShareable = false );
 	virtual void *GetTextureShareableHandle( int id ) { return NULL; }
-	virtual bool CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) { return false; }
+	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) { return 0; }
 	virtual uint32 LoadTextureShareableLock( int id ) { return 0; }
 	virtual bool IsTextureIDValid(int id);
 	virtual void FreeTextureData( Texture *pTexture );
