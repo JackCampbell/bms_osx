@@ -1123,6 +1123,20 @@ CON_COMMAND( buildcubemaps, "Rebuild cubemaps." )
 {
 	extern void V_RenderVGuiOnly();
 
+	static ConVarRef r_occlusion_tracker_enabled( "r_occlusion_tracker_enabled" );
+	static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
+	static ConVarRef r_4way_use_fast_normals( "r_4way_use_fast_normals" );
+
+	bool bOcclusionTracker = r_occlusion_tracker_enabled.GetBool();
+	r_occlusion_tracker_enabled.SetValue( 0 );
+	bool bGBufferDisable = r_gbuffer_disable.GetBool();
+	r_gbuffer_disable.SetValue( 1 );
+	bool bFastNormals = r_4way_use_fast_normals.GetBool();
+	if ( bFastNormals )
+	{
+		r_4way_use_fast_normals.SetValue( 0 );
+	}
+
 	bool bAllow = Host_AllowQueuedMaterialSystem(false);
 
 	// do this to force a frame to render so the material system syncs up to single thread mode
@@ -1140,6 +1154,13 @@ CON_COMMAND( buildcubemaps, "Rebuild cubemaps." )
 		ConMsg( "Usage: buildcubemaps [numBounces]\n" );
 	}
 	Host_AllowQueuedMaterialSystem(bAllow);
+
+	if ( bFastNormals )
+	{
+		r_4way_use_fast_normals.SetValue( 1 );
+	}
+	r_gbuffer_disable.SetValue( bGBufferDisable );
+	r_occlusion_tracker_enabled.SetValue( bOcclusionTracker );
 }
 #endif // SWDS
 

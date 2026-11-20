@@ -402,3 +402,112 @@ before acting; links >= 625 are static-library members and not listed.
   hud_closecaption.cpp (ab5b579c), as the declaration in init_0197_WorkshopImporter001.cpp expects.
 - **libjpeg:** no standins.sh entry was needed: plan.py maps `libjpeg.a` to the tree's `utils/jpeglib` project (IJG
   8b, 16-May-2010, retail's version), already built for engine.so and GameUI.so; client_bms.vpc links it from e5aedd05.
+
+## 2026-11-19 session 13
+
+- **bms-ccl-shared (`game/shared/bms/lensflare.cpp`):** `bms-client-lensflare-header.patch` moves `LensflareData_t`
+  and `C_Lensflare` unchanged into a new `game/client/bms/c_lensflare.h` (included in the file's `CLIENT_DLL` include
+  block, absorbed by the existing `#line 15`; `#line 1006` where the class was). lensflare.o's code, relocations and
+  data are identical before and after (only debug info changes); strict 194/206, found 238 either way.
+  `CNewPostProcess::DrawLensflares( const CViewSetup & )` (retail 0x671630, 84 B, newpostprocess.cpp) calls
+  `C_Lensflare::DrawLensflare( 0 )` directly, so it can't be written until the class is in a header. This lane's half
+  waits in `client/lensflare-loop.patch` (byte-exact with the request applied); tell this lane when the header lands.
+- **bms-server-r2 (`game/shared/gamerules.cpp`):** `bms-client-gamerules-sk-autoaim-mode-server-only.patch` moves
+  `sk_autoaim_mode` into the file's `#ifndef CLIENT_DLL` block (server order and line count unchanged). Retail's client
+  constructs `sk_autoaim_mode` only in hud_autoaim's initializer (0x223afb); its gamerules initializer (0x1fdf50) builds
+  `g_Language` alone. hud_autoaim.cpp defines it from 8c731fc5, so **client.so needs this request to link** (duplicate
+  symbol otherwise). With it the client gamerules.o initializer is byte-exact (224 -> 225).
+- **bms-headers-r2 + bms-engine-r3 (`IVRenderView::BuildWorldLists`):** in BMS its `bShadowDepth` parameter is an int
+  mode: retail `CDepthViewNew::Draw` (0x7105d0) passes 2 through `CRendering3dView::BuildWorldRenderLists`, which
+  forwards the whole dword (0x70dfa0 +0x119). With `int` in both declarations (and this lane's BuildWorldRenderLists),
+  CDepthViewNew::Draw is byte-exact (1,894 B, one immediate off today). Check the engine's implementation for the
+  other values.
+- **symbols:** 0x6da530 is `CNetGraphPanel::OnFontChanged()` (30 B wrapper; map: `CNPC_Furniture::UpdateBoneFollowerState`)
+  and 0x6da410 its `.part` body; 0x710000 is `CShadowDepthNextGenView::Draw_Fast()` (map: `CBaseWorldView::SSAO_DepthPass`;
+  no caller or vtable slot in retail); 0x6db030 `CNetGraphPanel::DrawServerType(int, int)`, 0x6e0d30
+  `CNetGraphPanel::DrawSvFrameRate(vrect_t, svframerate_t*, int, int, int)`, 0x671630 `CNewPostProcess::DrawLensflares(CViewSetup const&)`,
+  0x708930 `CViewRender::UpdateDeferredShadowDepthTexture(ITexture*, ITexture*, CViewSetup const&, bool x8)`,
+  0x708c40 `CViewRender::UpdateDepthTexture`; 0x7083b0/0x708c40 take two trailing bools.
+- **symbols:** 0x4c1fb0 is `C_BaseEntity::Teleport(Vector const*, QAngle const*, Vector const*)` (map: `UnknownVirtual215`, taken from our old stub); byte-exact from this lane's dae9c836.
+
+## Session 14 (6f9e7482)
+
+- Symbols lane: C_BaseEntity's vtable slots 206-208 are IsCombatItem, IsBaseTrain, IsDetonator (bms-ccl-shared's slot 208
+  request, landed in 6f9e7482); the client map still labels one of them `C_BaseEntity::UnknownVirtual206`.
+  Also: 0x4a3800 is `C_BaseAnimating::GetBaseMap`, 0x4a3820 `DataMapInit<C_BaseAnimating>`, 0x4a3900/0x4a3a50/0x4a3a90/0x4a3b30
+  `C_BaseAnimating::Start/SetMdlDetailFxTransform/Copy/ClearMdlDetailFx`, 0x6fdf70 `BuildEngineDrawWorldListFlags` (viewrender,
+  static, regparm), 0x6b0110 `CCollisionEvent::FindOrAddPenetrateEvent` (physics) (all unnamed in .r3b).
+- bms-server-r2 (game/shared/shareddefs.h): retail's client tests dissolve types 5 and 6 where the SDK tests
+  ENTITY_DISSOLVE_CORE (3), and type 6 is the gluon dissolve. If the server's retail values agree, the shared enum could gain them;
+  c_entitydissolve.cpp uses local constants until then.
+
+## Session 15
+
+- **symbols (client map, .r3c):** 0x544f00 `C_PlayerResource::GetAccountID(int)`, 0x544f50 `C_PlayerResource::IsValid(int)`;
+  0x707f50 `CViewRender::DrawViewModels(CViewSetup const&, bool)` (the VPROF'd outer pass that RenderView calls) and 0x707b20
+  `CViewRender::DrawViewModels(CViewSetup const&, bool, bool)` (map gives 0x707b20 the 2-argument name);
+  0x6feab0 is the static regparm `GetFogColor(fogparams_t*, float*)` (map: `CRendering3dView::EnableWorldFog`), 0x6fe3d0
+  `GetFogEnable`, 0x6fd970 `GetFogStart`, 0x6fdaa0 `GetFogEnd`, 0x6fe4a0 `GetFogMaxDensity` (all static in viewrender.cpp);
+  CCascadeLightManager 0x505790/0x505830 `Begin/EndReflectionView`, 0x5058d0/0x505970 `Begin/EndRefractionView`,
+  0x500d40/0x500de0 `Begin/EndViewModelRendering`; C_PointCamera's eight new virtuals (slots 241-248) 0x545df0
+  `ShouldRenderSkybox`, 0x545280 `GetRenderTarget`, 0x5454c0 `PreRender`, 0x5451c0 `PostRender`, 0x5451d0 `ShouldRenderScene`,
+  0x545e00 `GetViewProjectionMatrix`, 0x5452d0 `ShouldRenderThisFrame`, 0x5452a0 `MarkRendered`, and 0x545ab0
+  `PointCameraScreenToWorldDir(vrect_t const&, C_PointCamera*)` (names are this lane's; retail has no callers of the last).
+- **bms-ccl-hud (`init_0309_cl_debug_mortar_screen.cpp`):** `C_PointCamera` now declares the eight virtuals itself
+  (`c_point_camera.h`), so the file's `C_BMS_PointCamera` stand-in can go; `GetViewProjectionMatrix()` keeps its name and
+  slot. Measured with the new header: the object's code and section sizes are identical (136 / 146 found, strict .r3c).
+- **bms-ccl-world-b (`newrenderer.h`):** retail viewrender keeps `NRPerfStats_t`'s constructor out of line (COMDAT at
+  0x719ec0, called from DrawSetup's static `s_Stats( "MainSetup" )` guard), so the "MainSetup" literal is referenced there;
+  the `FORCEINLINE` from 8c05bcba inlines it in viewrender too. Not changed here.
+- **bms-tier-r3 (`public/tier1/UtlSortVector.h`):** retail's c_baseentity.o has three `CUtlSortVector` functions
+  (0x4d1580, 0x4d21f0, 0x4d23c0) that read "Assertion Failed: !m_bNeedsSort" and the header's path, so retail's
+  `CUtlSortVector` keeps a live check where ours doesn't.
+- **symbols:** 0x70dfa0 is now `CRendering3dView::BuildWorldRenderLists(bool, int, bool, int, float*)` (`_ZN16CRendering3dView21BuildWorldRenderListsEbibiPf`;
+  the map has the old bool mangling `...EbibbPf`); byte-exact from 2026-11-19 11:30 (bms-client-r2, after bms-headers-r2's int `BuildWorldLists`).
+
+## Session 16
+
+- **symbols (client.so map labels, all byte-exact in this lane's objects from 2026-11-19 12:00):**
+  - flashlighteffect (0x5bd440-0x5c1a30, ed5de624): 0x5be450 is `CFlashlightEffect::UpdateLightTopDown(Vector const&, Vector const&, Vector const&, Vector const&)`
+    (map: `UpdateLightNew`); 0x5bf0f0 is `CFlashlightEffect::ComputeLightPosAndOrientation(Vector const&, Vector const&, Vector const&, Vector const&, Vector&, Quaternion&, bool)`
+    (map: `C_BaseCombatCharacter::FireWeaponBullets`); 0x5c0cb0 is `CFlashlightEffect::LightOff()` (map: `LightOffNew`); 0x5bdfc0 is
+    `CFlashlightEffect::CFlashlightEffect(int, char const*, float, float, float)` (C1/C2; map has the `(int)` mangling). Unnamed today:
+    0x5bd970 `~CFlashlightEffect` (D2/D1), 0x5bdab0 `~CHeadlightEffect` (D2/D1), 0x5bdbf0 / 0x5bdd30 their D0s, 0x5bde70
+    `FlashlightEffectManager(int)`, 0x5be170 `SetMuzzleFlashEnabled(bool, float)`, 0x5bf030 `UpdateFlashlightTexture(char const*)`,
+    0x5c06e0 `UpdateDefaultFlashlightState(FlashlightState_t&, Vector const&, Vector const&, Vector const&, Vector const&, bool, bool)`,
+    0x5c0de0 `UpdateLight(int, Vector const&, Vector const&, Vector const&, Vector const&, float, float, float, bool, char const*)`,
+    0x5c1390 `UpdateLight(int, Vector const&, Vector const&, Vector const&, Vector const&, float, bool, ITexture*, Vector const&, bool)`.
+  - 0x48a610 is `CClientShadowMgr::SetShadowsForceBlobs(bool)` (name ours; vtable slot after SetShadowsDisabled), not
+    `r_newflashlightCallback_f` (retail has no r_newflashlight).
+  - 0x6c7cc0 is `GetCameraPointCamTexture()` (rendertexture.cpp, creates `_rt_CameraPointCam`; name ours), not
+    `CViewRender::PerformScreenSpaceEffects`.
+  - 0x7067e0 is `CSkyboxView::Setup(CViewSetup const&, int*, SkyboxVisibility_t*, ITexture*)` (Black Mesa's 4-argument form;
+    `_ZN11CSkyboxView5SetupERK10CViewSetupPiP18SkyboxVisibility_tP8ITexture`).
+  - 0x705de0 is `CRendering3dView::EnableGBuffer()` (name ours; sets the view's Black Mesa G-buffer flags).
+- **bms-ccl-world-b (newrenderer.cpp):** `CTraceFilterSkipPlayerAndViewModelNew::ShouldHitEntity` (0x68e5e0, 136 B) misses the same
+  way as this lane's CS:GO copy in flashlighteffect (137 B, retail returns false straight after the view-model test); separate
+  early returns didn't fix it here.
+- **bms-ccl-world-b (newrenderer.h, 79a88ac9, under the paused-owner exception):** `NRPerfStats_t`'s constructor is plain in-class
+  inline again; numbers for slots 352/379/545/546/547 are in the commit message (net +4 named, +4 found in world-b's TUs).
+
+## Session 19 (int4 client link blockers)
+
+- **bms-ccl-shared (`game/shared/bms/BotAIAnimationLayer.cpp`):** `bms-client-ccl-shared-botai-ctor.patch`.
+  Int4 undefined symbol `CBotAIAnimationLayer::CBotAIAnimationLayer()` (called by `C_BotAI::ResizeClientAnimatedOverlay`,
+  retail `0x3accb0`, call at `0x3acd76` -> `0x29de00`). Retail `0x29de00` (27 B, unnamed in `.r3c` map, between
+  `ClientClassInit<DT_BotAIAnimationLayer::ignored>` and `CBotAIAnimationLayer::Bind` in TU 42) is the client
+  constructor setting `vptr` for `DECLARE_EMBEDDED_NETWORKVAR()`. `BotAIAnimationLayer.cpp` only defined it under
+  `#ifndef CLIENT_DLL`. Measured on the client build (strict `.r3c`, i386 FAST=1): `nm -C` defines
+  `T CBotAIAnimationLayer::CBotAIAnimationLayer()` (C1/C2, 27 B), BotAIAnimationLayer.o 102/112 named exact unchanged,
+  found 113 -> 117 (+C1, +C2, +both `NetworkStateChanged` virtuals, all byte-exact in retail).
+- **bms-ccl-shared (`game/client/client_bms.vpc`, shared weapon lines):** `bms-client-ccl-shared-vpc-headcrab.patch`.
+  Int4 undefined symbol `DrawHeadcrabBlur(int, int, int, int)` (called by `CViewRender::RenderView`, retail `0x714870`,
+  call at `0x715016` -> `0x2d1e10` right between `DoPostScreenSpaceEffects` and `DrawViewModels`). Retail `0x2d1e10`
+  (851 B, unnamed in `.r3c` map) lives in `game/shared/bms/weapon_headcrab.cpp` (TU 89) and is already written there
+  by `bms-ccl-npc-weapons` (`nm -C`: `T DrawHeadcrabBlur(int, int, int, int)`, byte-exact in retail; weapon_headcrab.o
+  247/257 named exact, 276 found). `client_bms.vpc` lines 147-148 still build the empty stubs `init_0089_CWeapon_Headcrab.cpp`
+  and `init_0090_CWeapon_HiveHand.cpp` instead of `$SRCDIR\game\shared\bms\weapon_headcrab.cpp` and `weapon_hivehand.cpp`
+  (both compile cleanly on the client; weapon_hivehand.o 239/250 named exact, 263 found).
+- **symbols (client `.r3c` map):** 0x2d1e10 is `DrawHeadcrabBlur(int, int, int, int)` (851 B, TU 89 `weapon_headcrab.cpp`);
+  0x29de00 is `CBotAIAnimationLayer::CBotAIAnimationLayer()` (27 B, C1/C2, TU 42 `BotAIAnimationLayer.cpp`).
+

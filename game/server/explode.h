@@ -23,6 +23,7 @@
 #define SF_ENVEXPLOSION_NOCLAMPMAX	0x00001000 // don't clamp the maximum size of the fireball sprite
 #define SF_ENVEXPLOSION_SURFACEONLY	0x00002000 // don't damage the player if he's underwater.
 #define SF_ENVEXPLOSION_GENERIC_DAMAGE	0x00004000 // don't do BLAST damage
+#define SF_ENVEXPLOSION_XEN_SOUND	0x00008000 // play xen.cactus_explode instead of EnvExplosionEffect.Sound
 
 extern short	g_sModelIndexFireball;
 extern short	g_sModelIndexSmoke;

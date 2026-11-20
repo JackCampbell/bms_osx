@@ -21,6 +21,13 @@ for line in open(fix):
     if len(line) >= 2:
         fixes[int(line[0], 16)] = line[1]
 names = set(fixes.values())
+if len(names) != len(fixes):
+    seen = {}
+    for a, n in sorted(fixes.items()):
+        if n in seen:
+            print(f'mergemap: {n} fixed at both {seen[n]:#x} and {a:#x}', file=sys.stderr)
+        seen[n] = a
+    sys.exit(1)
 with open(out, 'w') as w:
     for line in open(base):
         p = line.split('\t')

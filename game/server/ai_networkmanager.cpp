@@ -30,7 +30,9 @@
 #include "tier0/memdbgon.h"
 
 // Increment this to force rebuilding of all networks
-#define	 AINET_VERSION_NUMBER	37
+#define	 AINET_VERSION_NUMBER	38
+#define	 AINET_HULL_VERSION		0x24000
+#line 34
 
 //-----------------------------------------------------------------------------
 
@@ -261,6 +263,8 @@ void CAI_NetworkManager::SaveNetworkGraph( void )
 	// ---------------------------
 	buf.PutInt(AINET_VERSION_NUMBER);
 	buf.PutInt(gpGlobals->mapversion);
+	buf.PutInt(AINET_HULL_VERSION);
+#line 264
 
 	// -------------------------------
 	// Dump all the nodes to the file
@@ -586,7 +590,13 @@ void CAI_NetworkManager::LoadNetworkGraph( void )
 		}
 	}
 
-	DevMsg( "Done version checks\n" );
+	int hullversion = buf.GetInt();
+	if ( hullversion != AINET_HULL_VERSION && !g_ai_norebuildgraph.GetBool() )
+	{
+		DevMsg( "AI node graph %s is out of date (hull version changed)\n", szNrpFilename );
+		return;
+	}
+#line 590
 
 	// ----------------------------------------
 	// Get the network size and allocate space
@@ -983,7 +993,7 @@ bool CAI_NetworkManager::IsAIFileCurrent ( const char *szMapName )
 		Q_strncpy( szLoweredGameDir, pGameDir, sizeof( szLoweredGameDir ) );
 		Q_strlower( szLoweredGameDir );
 		
-		if ( !V_stricmp( szLoweredGameDir, "hl2" ) || !V_stricmp( szLoweredGameDir, "episodic" ) || !V_stricmp( szLoweredGameDir, "ep2" ) || !V_stricmp( szLoweredGameDir, "portal" ) || !V_stricmp( szLoweredGameDir, "lostcoast" )  || !V_stricmp( szLoweredGameDir, "hl1" ) )
+		if ( !V_stricmp( szLoweredGameDir, "bms" ) )
 		{
 			// we shipped good node graphs for our games
 			return true;
@@ -1111,6 +1121,13 @@ void CAI_NetworkManager::DelayedInit( void )
 
 			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
 			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
+			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
+			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+			DevMsg( "Node Graph out of Date. Rebuilding... (%d, %d, %d)\n", (int)m_bDontSaveGraph, (int)!CAI_NetworkManager::NetworksLoaded(), (int) engine->IsInEditMode() );
+			UTIL_CenterPrintAll( "Node Graph out of Date. Rebuilding...\n" );
+#line 1126
 			m_bNeedGraphRebuild = true;
 			g_pAINetworkManager->SetNextThink( gpGlobals->curtime + 1 );
 			return;
@@ -2473,7 +2490,7 @@ void CAI_NetworkBuilder::InitClimbNodePosition(CAI_Network *pNetwork, CAI_Node *
 		{
 			float floorZ = GetFloorZ(origin); // FIXME: don't use this
 
-			if (abs(pNode->GetOrigin().z - floorZ) < 36)
+			if (fabs(pNode->GetOrigin().z - floorZ) < 36)
 			{
 				CAI_Node *new_node		= pNetwork->AddNode( pNode->GetOrigin(), pNode->m_flYaw );
 				new_node->m_pHint			= NULL;

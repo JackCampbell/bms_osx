@@ -120,6 +120,46 @@ static inline int GetWeaponIDForAmmo( int iAmmo )
 	return -1;
 }
 
+static inline int GetThrownAmmoForWeapon( int iWeapon )
+{
+	if ( iWeapon == WEAPON_FRAG )
+		return BM_AMMO_GRENADE_FRAG;
+	if ( iWeapon == WEAPON_SATCHEL )
+		return BM_AMMO_GRENADE_SATCHEL;
+	if ( iWeapon == WEAPON_TRIPMINE )
+		return BM_AMMO_GRENADE_TRIPMINE;
+	if ( iWeapon == WEAPON_SNARK )
+		return BM_AMMO_SNARK;
+
+	return -1;
+}
+
+static inline int GetPrimaryAmmoForWeapon( int iWeapon )
+{
+	switch ( iWeapon )
+	{
+	case WEAPON_357:		return BM_AMMO_357;
+	case WEAPON_CROSSBOW:	return BM_AMMO_BOLT;
+	case WEAPON_GLOCK:		return BM_AMMO_9MM;
+	case WEAPON_GLUON:		return BM_AMMO_ENERGY;
+	case WEAPON_HIVEHAND:	return BM_AMMO_HORNET;
+	case WEAPON_MP5:		return BM_AMMO_9MM;
+	case WEAPON_RPG:		return BM_AMMO_GRENADE_RPG;
+	case WEAPON_SHOTGUN:	return BM_AMMO_BUCKSHOT;
+	case WEAPON_TAU:		return BM_AMMO_ENERGY;
+	default:				return GetThrownAmmoForWeapon( iWeapon );
+	}
+}
+
+static inline int GetSecondaryAmmoForWeapon( int iWeapon )
+{
+	switch ( iWeapon )
+	{
+	case WEAPON_MP5:		return BM_AMMO_GRENADE_MP5;
+	default:				return -1;
+	}
+}
+
 bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 {
 	CBasePlayer *pPlayer = ToBasePlayer( pOther );
@@ -130,36 +170,8 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 
 	for ( int i = 0; i < m_weaponList.Count(); i++ )
 	{
-		int iPrimaryAmmo;
-		int iSecondaryAmmo;
-		switch ( m_weaponList[i] )
-		{
-		case WEAPON_357:		iPrimaryAmmo = BM_AMMO_357; break;
-		case WEAPON_CROSSBOW:	iPrimaryAmmo = BM_AMMO_BOLT; break;
-		case WEAPON_GLOCK:		iPrimaryAmmo = BM_AMMO_9MM; break;
-		case WEAPON_GLUON:		iPrimaryAmmo = BM_AMMO_ENERGY; break;
-		case WEAPON_HIVEHAND:	iPrimaryAmmo = BM_AMMO_HORNET; break;
-		case WEAPON_MP5:		iPrimaryAmmo = BM_AMMO_9MM; break;
-		case WEAPON_RPG:		iPrimaryAmmo = BM_AMMO_GRENADE_RPG; break;
-		case WEAPON_SHOTGUN:	iPrimaryAmmo = BM_AMMO_BUCKSHOT; break;
-		case WEAPON_TAU:		iPrimaryAmmo = BM_AMMO_ENERGY; break;
-		default:
-			if ( m_weaponList[i] == WEAPON_FRAG )
-				iPrimaryAmmo = BM_AMMO_GRENADE_FRAG;
-			else if ( m_weaponList[i] == WEAPON_SATCHEL )
-				iPrimaryAmmo = BM_AMMO_GRENADE_SATCHEL;
-			else if ( m_weaponList[i] == WEAPON_TRIPMINE )
-				iPrimaryAmmo = BM_AMMO_GRENADE_TRIPMINE;
-			else if ( m_weaponList[i] == WEAPON_SNARK )
-				iPrimaryAmmo = BM_AMMO_SNARK;
-			else
-				iPrimaryAmmo = -1;
-			break;
-		}
-		if ( m_weaponList[i] == WEAPON_MP5 )
-			iSecondaryAmmo = BM_AMMO_GRENADE_MP5;
-		else
-			iSecondaryAmmo = -1;
+		int iPrimaryAmmo = GetPrimaryAmmoForWeapon( m_weaponList[i] );
+		int iSecondaryAmmo = GetSecondaryAmmoForWeapon( m_weaponList[i] );
 
 		int nPrimaryBefore = pPlayer->GetAmmoCount( iPrimaryAmmo );
 		int nSecondaryBefore = pPlayer->GetAmmoCount( iSecondaryAmmo );
@@ -200,14 +212,14 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 		}
 	}
 
-	if ( bPickedUp )
+	if ( !bPickedUp )
 	{
-		OnPlayerPickup( pPlayer );
-		return true;
+		OnPlayerDenied( pPlayer );
+		return false;
 	}
 
-	OnPlayerDenied( pPlayer );
-	return false;
+	OnPlayerPickup( pPlayer );
+	return true;
 }
 
 bool CAmmoBox::KeyValue( const char *szKeyName, const char *szValue )

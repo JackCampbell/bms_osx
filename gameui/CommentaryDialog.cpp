@@ -15,7 +15,7 @@
 #include <stdio.h>
 
 using namespace vgui;
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 

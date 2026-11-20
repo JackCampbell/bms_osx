@@ -3,6 +3,7 @@
 #include "cbase.h"
 #include "particle_parse.h"
 #include "props.h"
+#include "npcevent.h"
 #include "ai_baseactor.h"
 #include "ai_behavior_actbusy.h"
 #include "ai_behavior_assault.h"
@@ -35,11 +36,71 @@ ConVar sk_mgrunt_charge_push_vel_vert( "sk_mgrunt_charge_push_vel_vert", "50", 0
 class CTraceFilterCharge : public CTraceFilterEntitiesOnly
 {
 public:
-	DECLARE_CLASS( CTraceFilterCharge, CTraceFilterEntitiesOnly );
+	// It does have a base, but we'll never network anything below here..
+	DECLARE_CLASS_NOBASE( CTraceFilterCharge );
+	
+	CTraceFilterCharge( const IHandleEntity *passentity, int collisionGroup, CAI_BaseNPC *pAttacker )
+		: m_pPassEnt(passentity), m_collisionGroup(collisionGroup), m_pAttacker(pAttacker)
+	{
+	}
+	
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
+	{
+		if ( !StandardFilterRules( pHandleEntity, contentsMask ) )
+			return false;
 
-	virtual bool ShouldHitEntity( IHandleEntity* a0, int a1 );
+		if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
+			return false;
 
-private:
+		// Don't test if the game code tells us we should ignore this collision...
+		CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+		
+		if ( pEntity )
+		{
+			if ( !pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
+				return false;
+			
+			if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
+				return false;
+
+			if ( pEntity->m_takedamage == DAMAGE_NO )
+				return false;
+
+			Vector	attackDir = pEntity->WorldSpaceCenter() - m_pAttacker->WorldSpaceCenter();
+			VectorNormalize( attackDir );
+
+			float	flDamage = ( pEntity->IsPlayer() ) ? 25 : 250;
+
+			CTakeDamageInfo info( m_pAttacker, m_pAttacker, flDamage, DMG_CRUSH );
+			CalculateMeleeDamageForce( &info, attackDir, info.GetAttacker()->WorldSpaceCenter(), 4.0f );
+
+			CBaseCombatCharacter *pVictimBCC = pEntity->MyCombatCharacterPointer();
+
+			// Only do these comparisons between NPCs
+			if ( pVictimBCC )
+			{
+				// Can only damage other NPCs that we hate
+				if ( m_pAttacker->IRelationType( pEntity ) == D_HT )
+				{
+					pEntity->TakeDamage( info );
+					return true;
+				}
+			}
+			else
+			{
+				// Otherwise just damage passive objects in our way
+				pEntity->TakeDamage( info );
+				Pickup_ForcePlayerToDropThisObject( pEntity );
+			}
+		}
+
+		return false;
+	}
+
+public:
+	const IHandleEntity *m_pPassEnt;
+	int					m_collisionGroup;
+	CAI_BaseNPC			*m_pAttacker;
 };
 
 void ApplyChargeDamageMGrunt( CBaseEntity *pAttacker, CBaseEntity *pTarget, float flDamage );
@@ -196,6 +257,7 @@ public:
 		SCHED_MGRUNT_ROAR,
 	};
 
+	int SelectCombatSchedule();
 	void RangeAttack();
 	void MeleeAttack( bool bLow );
 	float InnateMelee1MaxRange() const;
@@ -226,10 +288,10 @@ private:
 	int		m_iChargeMisses;	// 0x1064
 	float	m_flChargeCooldownTime;	// 0x1068
 	int		m_nUnknown106c;	// 0x106c
-	int		m_nUnknown1070;	// 0x1070
-	EHANDLE	m_hUnknown1074;	// 0x1074
-	EHANDLE	m_hUnknown1078;	// 0x1078
-	EHANDLE	m_hUnknown107c;	// 0x107c
+	bool	m_bDecidedNotToStop;	// 0x1070
+	EHANDLE	m_hOldTarget;	// 0x1074
+	EHANDLE	m_hChargeTarget;	// 0x1078
+	EHANDLE	m_hChargeTargetPosition;	// 0x107c
 	CAI_ActBusyBehavior		m_ActBusyBehavior;	// 0x1080
 	CAI_AssaultBehavior		m_AssaultBehavior;	// 0x10f8
 	CAI_StandoffBehavior	m_StandoffBehavior;	// 0x112c
@@ -244,14 +306,33 @@ const char *CNPC_AlienGrunt_Melee::AGRUNT_UNARMORED_MDL = "models/xenians/agrunt
 const char *CNPC_AlienGrunt_Melee::LEFT_CLAW_ATTACHMENT_NAME = "leftclaw";
 const char *CNPC_AlienGrunt_Melee::RIGHT_CLAW_ATTACHMENT_NAME = "rightclaw";
 
-bool CTraceFilterCharge::ShouldHitEntity( IHandleEntity* a0, int a1 )
-{
-	return BaseClass::ShouldHitEntity( a0, a1 );
-}
-
 void CNPC_AlienGrunt_Melee::Spawn()
 {
-	BaseClass::Spawn();
+	Precache();
+
+	SetModel( STRING( GetModelName() ) );
+
+	m_iHealth = sk_mgrunt_health.GetFloat();
+
+	SetDefaultEyeOffset();
+	SetBloodColor( BLOOD_COLOR_YELLOW );
+	m_flFieldOfView = -0.7f;
+
+	CapabilitiesAdd( bits_CAP_MOVE_GROUND );
+	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 | bits_CAP_INNATE_MELEE_ATTACK2 );
+	CapabilitiesAdd( bits_CAP_TURN_HEAD | bits_CAP_ANIMATEDFACE );
+
+	SetHullType( HULL_LARGE );
+	SetHullSizeNormal();
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetMoveType( MOVETYPE_STEP );
+	SetNavType( NAV_GROUND );
+
+	OnUpdateShotRegulator();
+
+	NPCInit();
 }
 
 void CNPC_AlienGrunt_Melee::Precache()
@@ -296,9 +377,67 @@ float CNPC_AlienGrunt_Melee::GetIdealAccel() const
 	return GetIdealSpeed() * 2;
 }
 
-void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* a0 )
+void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+	if ( m_NPCState != NPC_STATE_DEAD )
+	{
+		if ( nEvent == AE_MGRUNT_CHARGE_EARLYOUT )
+			return;
+
+		if ( nEvent == AE_MGRUNT_CHARGE_HIT )
+		{
+			UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 4.0f, 1.0f, 512, SHAKE_START );
+			EmitSound( "NPC_Gonarch.HitHard" );
+
+			Vector	startPos = GetAbsOrigin();
+			float	checkSize = ( CollisionProp()->BoundingRadius() + 8.0f );
+			Vector	endPos = startPos + ( BodyDirection3D() * checkSize );
+
+			CTraceFilterCharge traceFilter( this, COLLISION_GROUP_NONE, this );
+
+			Ray_t ray;
+			ray.Init( startPos, endPos, GetHullMins(), GetHullMaxs() );
+
+			trace_t tr;
+			enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
+
+			if ( g_debug_mgrunt_charge.GetInt() == 1 )
+			{
+				Vector hullMaxs = GetHullMaxs();
+				hullMaxs.x += checkSize;
+
+				NDebugOverlay::BoxDirection( startPos, GetHullMins(), hullMaxs, BodyDirection2D(), 100, 255, 255, 20, 1.0f );
+			}
+
+			if ( m_hChargeTarget && m_hChargeTarget->IsAlive() == false )
+			{
+				m_hChargeTarget = NULL;
+				m_hChargeTargetPosition = NULL;
+			}
+
+			// Cause a shock wave from this point which will distrupt nearby physics objects
+			ImpactShock( tr.endpos, 200, 500 );
+			return;
+		}
+
+		if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
+			return;
+
+		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+		{
+			MeleeAttack( false );
+			return;
+		}
+
+		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+		{
+			MeleeAttack( true );
+			return;
+		}
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
 }
 
 Vector CNPC_AlienGrunt_Melee::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
@@ -308,22 +447,303 @@ Vector CNPC_AlienGrunt_Melee::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntit
 
 void CNPC_AlienGrunt_Melee::GatherConditions()
 {
+	// See if we can charge the target
+	if ( GetEnemy() && ShouldCharge( GetAbsOrigin(), GetEnemy()->GetAbsOrigin(), true, false ) )
+	{
+		SetCondition( COND_MGRUNT_CAN_CHARGE );
+	}
+	else
+	{
+		ClearCondition( COND_MGRUNT_CAN_CHARGE );
+	}
+
 	BaseClass::GatherConditions();
+}
+
+int CNPC_AlienGrunt_Melee::SelectCombatSchedule()
+{
+	int nSched = BaseClass::SelectSchedule();
+
+	if ( !GetEnemy() )
+		return SCHED_MGRUNT_PATROL;
+
+	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) )
+	{
+		if ( random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
+		{
+			Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
+			return SCHED_MGRUNT_CHARGE;
+		}
+	}
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		return nSched;
+
+	if ( OccupyStrategySlot( SQUAD_SLOT_CHARGE ) )
+	{
+		if ( HasStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
+			VacateStrategySlot();
+
+		if ( HasCondition( COND_HAVE_ENEMY_LOS ) && HasCondition( COND_SEE_ENEMY ) )
+			return SCHED_CHASE_ENEMY;
+	}
+
+	if ( !OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
+		return nSched;
+
+	if ( HasCondition( COND_ENEMY_OCCLUDED ) )
+	{
+		if ( m_Timer121c.IsElapsed() )
+		{
+			m_Timer121c.Start( 5.0f );
+			return SCHED_MGRUNT_ESTABLISH_LINE_OF_FIRE;
+		}
+	}
+
+	return SCHED_MGRUNT_ESTABLISH_LINE_OF_FIRE;
 }
 
 int CNPC_AlienGrunt_Melee::SelectSchedule()
 {
+	// Charge after a target if it's set
+	if ( m_hChargeTarget && m_hChargeTargetPosition )
+	{
+		ClearCondition( COND_MGRUNT_HAS_CHARGE_TARGET );
+		ClearHintGroup();
+
+		if ( m_hChargeTarget->IsAlive() == false )
+		{
+			m_hChargeTarget	= NULL;
+			m_hChargeTargetPosition = NULL;
+			SetEnemy( m_hOldTarget );
+
+			if ( m_hOldTarget == NULL )
+			{
+				m_NPCState = NPC_STATE_ALERT;
+			}
+		}
+		else
+		{
+			m_hOldTarget = GetEnemy();
+			SetEnemy( m_hChargeTarget );
+			UpdateEnemyMemory( m_hChargeTarget, m_hChargeTarget->GetAbsOrigin() );
+
+			//If we can't see the target, run to somewhere we can
+			if ( ShouldCharge( GetAbsOrigin(), GetEnemy()->GetAbsOrigin(), false, false ) == false )
+			{
+				Msg( "MGrunt->(%s): %s - HP - %d \n", "CNPC_AlienGrunt_Melee->SelectScheduleDefault", "SCHED_MGRUNT_FIND_CHARGE_POSITION \n", m_iHealth.Get() );
+				return SCHED_MGRUNT_FIND_CHARGE_POSITION;
+			}
+
+			Msg( "MGrunt->(%s): %s - HP - %d \n", "CNPC_AlienGrunt_Melee->SelectScheduleDefault", "SCHED_MGRUNT_CHARGE_TARGET \n", m_iHealth.Get() );
+			return SCHED_MGRUNT_CHARGE_TARGET;
+		}
+	}
+
+	if ( IsCurSchedule( SCHED_MGRUNT_CHARGE ) || IsCurSchedule( SCHED_MGRUNT_CHARGE_CANCEL ) || IsCurSchedule( SCHED_MGRUNT_CHARGE_CRASH ) )
+	{
+		m_flChargeCooldownTime = gpGlobals->curtime + sk_mgrunt_charge_cooldown.GetFloat();
+	}
+
+	if ( BehaviorSelectSchedule() )
+		return BaseClass::SelectSchedule();
+
+	if ( m_NPCState == NPC_STATE_COMBAT )
+		return SelectCombatSchedule();
+
 	return BaseClass::SelectSchedule();
 }
 
-void CNPC_AlienGrunt_Melee::StartTask( Task_t const* a0 )
+void CNPC_AlienGrunt_Melee::StartTask( Task_t const* pTask )
 {
-	BaseClass::StartTask( a0 );
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && pTask->iTask == TASK_MOVE_AWAY_PATH )
+	{
+		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+		BaseClass::StartTask( &task );
+		return;
+	}
+
+	switch ( pTask->iTask )
+	{
+	case TASK_MGRUNT_CHARGE:
+		{
+			Msg( "MGrunt->(%s): %s - HP - %d \n", "StartTask", "TASK_MGRUNT_CHARGE", m_iHealth.Get() );
+
+			// HACK: Because the guard stops running his normal blended movement 
+			//		 here, he also needs to remove his blended movement layers!
+			GetMotor()->MoveStop();
+
+			SetActivity( (Activity) ACT_MGRUNT_CHARGE_START );
+			m_bDecidedNotToStop = false;
+		}
+		break;
+
+	case TASK_MGRUNT_GET_PATH_TO_CHARGE_POSITION:
+		{
+			Msg( "MGrunt->(%s): %s - HP - %d \n", "StartTask", "TASK_MGRUNT_GET_PATH_TO_CHARGE_POSITION", m_iHealth.Get() );
+
+			if ( !m_hChargeTargetPosition )
+			{
+				TaskFail( "Tried to find a charge position without one specified.\n" );
+				break;
+			}
+
+			// Move to the charge position
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_hChargeTargetPosition->GetAbsOrigin(), ACT_RUN );
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				// We want to face towards the charge target
+				Vector vecDir = m_hChargeTarget->GetAbsOrigin() - m_hChargeTargetPosition->GetAbsOrigin();
+				VectorNormalize( vecDir );
+				vecDir.z = 0;
+				GetNavigator()->SetArrivalDirection( vecDir );
+				TaskComplete();
+			}
+			else
+			{
+				m_hChargeTarget = NULL;
+				m_hChargeTargetPosition = NULL;
+				TaskFail( FAIL_NO_ROUTE );
+			}
+		}
+		break;
+
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+	}
 }
 
-void CNPC_AlienGrunt_Melee::RunTask( Task_t const* a0 )
+void CNPC_AlienGrunt_Melee::RunTask( Task_t const* pTask )
 {
-	BaseClass::RunTask( a0 );
+	switch ( pTask->iTask )
+	{
+	case TASK_MELEE_ATTACK2:
+
+		AutoMovement( );
+
+		if ( IsActivityFinished() )
+		{
+			TaskComplete();
+		}
+		break;
+
+	case TASK_MGRUNT_CHARGE:
+		{
+			Activity eActivity = GetActivity();
+
+			// See if we're trying to stop after hitting/missing our target
+			if ( eActivity == ACT_MGRUNT_CHARGE_STOP || eActivity == ACT_MGRUNT_CHARGE_CRASH ) 
+			{
+				if ( IsActivityFinished() )
+				{
+					TaskComplete();
+					return;
+				}
+
+				// Still in the process of slowing down. Run movement until it's done.
+				AutoMovement();
+				return;
+			}
+
+			// Check for manual transition
+			if ( ( eActivity == ACT_MGRUNT_CHARGE_START ) && ( IsActivityFinished() ) )
+			{
+				SetActivity( (Activity) ACT_MGRUNT_CHARGE_RUN );
+			}
+
+			// See if we're still running
+			if ( eActivity == ACT_MGRUNT_CHARGE_RUN || eActivity == ACT_MGRUNT_CHARGE_START ) 
+			{
+				if ( HasCondition( COND_NEW_ENEMY ) || HasCondition( COND_LOST_ENEMY ) || HasCondition( COND_ENEMY_DEAD ) )
+				{
+					SetActivity( (Activity) ACT_MGRUNT_CHARGE_STOP );
+					return;
+				}
+				else 
+				{
+					if ( GetEnemy() != NULL )
+					{
+						Vector	goalDir = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() );
+						VectorNormalize( goalDir );
+
+						if ( DotProduct( BodyDirection2D(), goalDir ) < 0.2f )
+						{
+							m_bDecidedNotToStop = false;
+							m_iChargeMisses++;
+							SetActivity( (Activity) ACT_MGRUNT_CHARGE_STOP );
+						}
+						else
+						{
+							m_bDecidedNotToStop = false;
+						}
+					}
+				}
+			}
+
+			// Steer towards our target
+			float idealYaw;
+			if ( GetEnemy() == NULL )
+			{
+				idealYaw = GetMotor()->GetIdealYaw();
+			}
+			else
+			{
+				idealYaw = CalcIdealYaw( GetEnemy()->GetAbsOrigin() );
+			}
+
+			// Add in our steering offset
+			idealYaw += ChargeSteer();
+			
+			// Turn to face
+			GetMotor()->SetIdealYawAndUpdate( idealYaw );
+
+			// See if we're going to run into anything soon
+			ChargeLookAhead();
+
+			// Let our animations simply move us forward. Keep the result
+			// of the movement so we know whether we've hit our target.
+			AIMoveTrace_t moveTrace;
+			if ( AutoMovement( GetEnemy(), &moveTrace ) == false )
+			{
+				// Only stop if we hit the world
+				if ( HandleChargeImpact( moveTrace.vEndPosition, moveTrace.pObstruction ) )
+				{
+					// If we're starting up, this is an error
+					if ( eActivity == ACT_MGRUNT_CHARGE_START )
+					{
+						TaskFail( "Unable to make initial movement of charge\n" );
+						return;
+					}
+
+					// Crash unless we're trying to stop already
+					if ( eActivity != ACT_MGRUNT_CHARGE_STOP )
+					{
+						if ( ( moveTrace.fStatus != AIMR_BLOCKED_WORLD || moveTrace.vHitNormal != vec3_origin ) && RandomInt( 0, 100 ) >= 10 )
+						{
+							SetActivity( (Activity) ACT_MGRUNT_CHARGE_CRASH );
+							return;
+						}
+
+						SetActivity( (Activity) ACT_MGRUNT_CHARGE_STOP );
+					}
+				}
+				else if ( moveTrace.pObstruction )
+				{
+					// If we hit a baby headcrab, don't stop, but kill it
+					if ( moveTrace.pObstruction->Classify() == CLASS_BABYCRAB )
+					{
+						ApplyChargeDamageMGrunt( this, moveTrace.pObstruction, moveTrace.pObstruction->GetHealth() );
+					}
+				}
+			}
+		}
+		break;
+
+	default:
+		BaseClass::RunTask( pTask );
+		break;
+	}
 }
 
 bool CNPC_AlienGrunt_Melee::QueryHearSound( CSound* a0 )
@@ -353,13 +773,47 @@ void CNPC_AlienGrunt_Melee::PainSound( CTakeDamageInfo const& a0 )
 
 float CNPC_AlienGrunt_Melee::MaxYawSpeed()
 {
-	return BaseClass::MaxYawSpeed();
+	Activity eActivity = GetActivity();
+
+	CBaseEntity *pEnemy = GetEnemy();
+
+	// Turn slowly when you're charging
+	if ( eActivity == ACT_MGRUNT_CHARGE_START )
+		return 4.0f;
+
+	// Allow a better turning rate when moving quickly but not charging the player
+	if ( ( eActivity == ACT_MGRUNT_CHARGE_RUN ) && IsCurSchedule( SCHED_MGRUNT_CHARGE ) == false )
+		return 16.0f;
+
+	// Turn more slowly as we close in on our target
+	if ( eActivity == ACT_MGRUNT_CHARGE_RUN )
+	{
+		if ( pEnemy == NULL )
+			return 2.0f;
+
+		float dist = UTIL_DistApprox2D( GetEnemy()->WorldSpaceCenter(), WorldSpaceCenter() );
+
+		if ( dist > 512 )
+			return 8.0f;
+
+		//FIXME: Alter by skill level
+		float yawSpeed = RemapVal( dist, 0, 512, 1.0f, 2.0f );
+		yawSpeed = clamp( yawSpeed, 1.0f, 2.0f );
+
+		return yawSpeed;
+	}
+
+	if ( eActivity == ACT_MGRUNT_CHARGE_STOP )
+		return 8.0f;
+
+	return sk_mgrunt_turn_speed.GetFloat();
 }
 
 bool CNPC_AlienGrunt_Melee::OverrideMove( float a0 )
 {
+	// If the grunt's charging, we're handling the movement
 	if ( IsCurSchedule( SCHED_MGRUNT_CHARGE ) )
-		return false;
+		return true;
 
 	return BaseClass::OverrideMove( a0 );
 }
@@ -375,7 +829,7 @@ int CNPC_AlienGrunt_Melee::RangeAttack1Conditions( float a0, float a1 )
 
 int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDot < 0.8660254f )
+	if ( flDot < 0.5f )
 		return COND_NONE;
 
 	if ( flDist > sk_mgrunt_melee_range.GetFloat() )

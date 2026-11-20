@@ -321,6 +321,8 @@ bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 
 				// stop recording demo header
 				demorecorder->SetSignonState( SIGNONSTATE_SPAWN );
+
+				g_pOcclusionTracker->LevelInit();
 			}
 			break;
 
@@ -349,7 +351,7 @@ bool CClientState::SetSignonState ( int state, int count, NET_SignonState *msg )
 				// start progress bar immediately for multiplayer level transitions
 				EngineVGui()->EnabledProgressBarForNextLoad();
 			}
-			SCR_BeginLoadingPlaque();
+			SCR_BeginLoadingPlaque( msg->m_szMapName.Base() );
 			if ( m_nMaxClients > 1 )
 			{
 				EngineVGui()->UpdateProgressBar(PROGRESS_CHANGELEVEL);
@@ -1462,12 +1464,23 @@ void CClientState::CheckUpdatingSteamResources()
 		case IServerGameDLL::ePrepareLevelResources_InProgress:
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				// make sure the loading dialog is up
-				EngineVGui()->StartCustomProgress();
-				EngineVGui()->ActivateGameUI();
-				m_bShownSteamResourceUpdateProgress = true;
+				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+				{
+					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+				}
+				else
+				{
+					// make sure the loading dialog is up
+					EngineVGui()->StartCustomProgress();
+					EngineVGui()->ActivateGameUI();
+					m_bShownSteamResourceUpdateProgress = true;
+				}
 			}
-			EngineVGui()->UpdateCustomProgressBar( flPrepareProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			if ( m_bShownSteamResourceUpdateProgress )
+			{
+				EngineVGui()->UpdateCustomProgressBar( flPrepareProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			}
+#line 1473
 			break;
 		default:
 		case IServerGameDLL::ePrepareLevelResources_Prepared:
@@ -1518,7 +1531,7 @@ void CClientState::CheckUpdatingSteamResources()
 						if ( !allowSoundDownloads )
 						{
 							Q_ExtractFileExtension( fname, extension, sizeof( extension ) );
-							if ( !Q_strcasecmp( extension, "wav" ) || !Q_strcasecmp( extension, "mp3" ) )
+							if ( !Q_strcasecmp( extension, "wav" ) || !Q_strcasecmp( extension, "ogg" ) )
 							{
 								continue;
 							}
@@ -1562,14 +1575,25 @@ void CClientState::CheckUpdatingSteamResources()
 		{
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				// make sure the loading dialog is up
-				EngineVGui()->StartCustomProgress();
-				EngineVGui()->ActivateGameUI();
-				m_bShownSteamResourceUpdateProgress = true;
+				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+				{
+					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+				}
+				else
+				{
+					// make sure the loading dialog is up
+					EngineVGui()->StartCustomProgress();
+					EngineVGui()->ActivateGameUI();
+					m_bShownSteamResourceUpdateProgress = true;
+				}
 			}
 
 			// change it to be updating steam resources
-			EngineVGui()->UpdateCustomProgressBar( flProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			if ( m_bShownSteamResourceUpdateProgress )
+			{
+				EngineVGui()->UpdateCustomProgressBar( flProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			}
+#line 1575
 		}
 	}
 

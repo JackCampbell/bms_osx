@@ -393,6 +393,6 @@ inline int CDispInfo::VertIndex( CVertIndex const &vert ) const
 
 
 void DispInfo_BatchDecals( CDispInfo **pVisibleDisps, int nVisibleDisps );
-void DispInfo_DrawDecals( CDispInfo **pVisibleDisps, int nVisibleDisps );
+void DispInfo_DrawDecals( IMatRenderContext *pRenderContext, CDispInfo **pVisibleDisps, int nVisibleDisps );
 
 #endif // DISPINFO_H

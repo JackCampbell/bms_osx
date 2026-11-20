@@ -18,7 +18,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sv_debug_autosave_alarm( "sv_debug_autosave_alarm", "0" );
+ConVar sv_debug_autosave_alarm( "sv_debug_autosave_alarm", "0", 0, "" );
 #line 20
 
 
@@ -2468,6 +2468,14 @@ class CLogicAutosave : public CLogicalEntity
 {
 	DECLARE_CLASS( CLogicAutosave, CLogicalEntity );
 
+public:
+	virtual void Spawn( void )
+	{
+		BaseClass::Spawn();
+		PrecacheScriptSound( "Player.Dev.Savesound" );
+	}
+
+#line 2346
 protected:
 	// Inputs
 	void InputSave( inputdata_t &inputdata );
@@ -2522,6 +2530,17 @@ void CLogicAutosave::InputSave( inputdata_t &inputdata )
 void CLogicAutosave::InputSaveDangerous( inputdata_t &inputdata )
 {
 	CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+	if ( !pPlayer )
+		return;
+
+	if ( sv_debug_autosave_alarm.GetBool() )
+	{
+		pPlayer->EmitSound( "Player.Dev.Savesound" );
+	}
+
+	if ( !g_pGameRules->IsSavingAllowed() )
+		return;
+#line 2534
 
 	if ( g_ServerGameDLL.m_fAutoSaveDangerousTime != 0.0f && g_ServerGameDLL.m_fAutoSaveDangerousTime >= gpGlobals->curtime )
 	{

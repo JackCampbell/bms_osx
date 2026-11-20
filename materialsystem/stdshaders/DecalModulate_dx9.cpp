@@ -30,13 +30,6 @@ BEGIN_VS_SHADER( DecalModulate_dx9,
 			  
 	BEGIN_SHADER_PARAMS
 	END_SHADER_PARAMS
-	
-	SHADER_FALLBACK
-	{
-		if (g_pHardwareConfig->GetDXSupportLevel() < 90)
-			return "DecalModulate_DX6";
-		return 0;
-	}
 
 	SHADER_INIT_PARAMS()
 	{

@@ -39,7 +39,8 @@ LINK_ENTITY_TO_CLASS( func_tracktrain, CBMS_FuncTrackTrain );
 //-----------------------------------------------------------------------------
 void CBMS_FuncTrackTrain::UpdateTrainVelocity( CPathTrack *pnext, CPathTrack *pNextNext, const Vector &nextPos, float flInterval )
 {
-	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) && GetTrainVelocityType() == TrainVelocity_LinearBlend && m_bAccelToSpeed )
+	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) && GetTrainVelocityType() == TrainVelocity_LinearBlend )
+	if ( m_bAccelToSpeed )
 	{
 		float flPrevSpeed = m_flSpeed;
 		float flNextSpeed = m_flDesiredSpeed;

@@ -63,6 +63,7 @@ static bool TestTextureFormat( D3DFORMAT format, bool bIsRenderTarget,
 	// IHV depth texture formats require a slightly different check...
 	if ( !IsX360() && bIsRenderTarget && ( ( format == NVFMT_RAWZ ) || ( format == NVFMT_INTZ   ) ||
 										   ( format == D3DFMT_D16 ) || ( format == D3DFMT_D24S8 ) ||
+										   ( format == D3DFMT_D32 ) || ( format == D3DFMT_D24X8 ) ||
 										   ( format == ATIFMT_D16 ) || ( format == ATIFMT_D24S8 ) ) )
 	{
 		hr = D3D()->CheckDeviceFormat(
@@ -314,13 +315,29 @@ D3DFORMAT GetNearestD3DColorFormat( ImageFormat fmt,
 
 	// nVidia overloads DST formats as texture formats
 	case IMAGE_FORMAT_NV_DST16:
+	case IMAGE_FORMAT_D16:
+	case IMAGE_FORMAT_D16_SHADOW:
 		if ( TestTextureFormat( D3DFMT_D16, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
 			return D3DFMT_D16;
 		break;
 
 	case IMAGE_FORMAT_NV_DST24:
+	case IMAGE_FORMAT_D24S8:
+	case IMAGE_FORMAT_D24S8_SHADOW:
 		if ( TestTextureFormat( D3DFMT_D24S8, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
 			return D3DFMT_D24S8;
+		break;
+
+	case IMAGE_FORMAT_D32:
+	case IMAGE_FORMAT_D32_SHADOW:
+		if ( TestTextureFormat( D3DFMT_D32, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_D32;
+		break;
+
+	case IMAGE_FORMAT_D24X8:
+	case IMAGE_FORMAT_D24X8_SHADOW:
+		if ( TestTextureFormat( D3DFMT_D24X8, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_D24X8;
 		break;
 	case IMAGE_FORMAT_NV_INTZ:
 		if ( TestTextureFormat( NVFMT_INTZ, isRenderTarget, bIsVertexTexture, false ) )
@@ -355,6 +372,26 @@ D3DFORMAT GetNearestD3DColorFormat( ImageFormat fmt,
 	case IMAGE_FORMAT_ATI1N:
 		if ( TestTextureFormat( ATIFMT_ATI1N, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
 			return ATIFMT_ATI1N;
+		break;
+
+	case IMAGE_FORMAT_R16F:
+		if ( TestTextureFormat( D3DFMT_R16F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_R16F;
+		break;
+
+	case IMAGE_FORMAT_G16R16F:
+		if ( TestTextureFormat( D3DFMT_G16R16F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_G16R16F;
+		break;
+
+	case IMAGE_FORMAT_A2B10G10R10:
+		if ( TestTextureFormat( D3DFMT_A2B10G10R10, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_A2B10G10R10;
+		break;
+
+	case IMAGE_FORMAT_A2R10G10B10:
+		if ( TestTextureFormat( D3DFMT_A2R10G10B10, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_A2R10G10B10;
 		break;
 	}
 

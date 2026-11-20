@@ -1642,6 +1642,8 @@ private:
 
 	friend class CCollisionProperty;
 	friend class CServerNetworkProperty;
+	friend class CPhysicsSwapTemp;
+#line 1645
 	CNetworkVarEmbedded( CCollisionProperty, m_Collision );
 
 	CNetworkHandle( CBaseEntity, m_hOwnerEntity );	// only used to point to an edict it won't collide with

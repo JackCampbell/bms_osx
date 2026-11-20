@@ -314,15 +314,29 @@ void	CGLMQuery::Complete( uint *result )
 #ifdef HAVE_GL_ARB_SYNC				
 				if (gGL->m_bHave_GL_ARB_sync)
 				{
-					if (gGL->glClientWaitSync( m_syncobj, 0, 0 ) != GL_ALREADY_SIGNALED)
+					GLenum syncstate = gGL->glClientWaitSync( m_syncobj, 0, 0 );
+					if ( syncstate == GL_TIMEOUT_EXPIRED )
 					{
-						GLenum syncstate;
-						do {
-							const GLuint64 timeout = 10 * ((GLuint64)1000 * 1000 * 1000);  // 10 seconds in nanoseconds.
-							(void)timeout;
-							syncstate = gGL->glClientWaitSync( m_syncobj, GL_SYNC_FLUSH_COMMANDS_BIT, 0 );
-						} while (syncstate == GL_TIMEOUT_EXPIRED);  // any errors or success break out of this loop.
+						// flush once, then poll in 50us steps, yielding more often the longer it takes
+						syncstate = gGL->glClientWaitSync( m_syncobj, GL_SYNC_FLUSH_COMMANDS_BIT, 50000 );
+						for ( uint nSpins = 0; syncstate == GL_TIMEOUT_EXPIRED; nSpins++ )
+						{
+							uint nRemainder = 0;
+							if ( nSpins < 0xFFFF )
+							{
+								uint nPeriod = ( 1u << ( __builtin_clz( 0x10000 - nSpins ) ^ 31 ) ) >> 1;
+								if ( nPeriod > 1 )
+									nRemainder = nSpins % nPeriod;
+							}
+							ThreadPause();
+							if ( nRemainder == 0 )
+								ThreadSleep( 0 );
+
+							syncstate = gGL->glClientWaitSync( m_syncobj, 0, 50000 );
+						}
 					}
+					if ( syncstate == GL_WAIT_FAILED )
+						Warning( "ToGL: glClientWaitSync failed while completing a fence!\n" );
 				}
 				else
 #endif

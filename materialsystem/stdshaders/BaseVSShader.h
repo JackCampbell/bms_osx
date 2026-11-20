@@ -28,6 +28,19 @@ static ConVar r_bloomtintb_nextgen( "r_bloomtintb_nextgen", "1.0" );
 static ConVar r_bloomtintexponent_nextgen( "r_bloomtintexponent_nextgen", "0.750" );
 static ConVar r_bloom_nextgen_threshold( "r_bloom_nextgen_threshold", "0.35" );
 
+// GPU_NEXTGEN_BLOOM_t's fields (C_EnvTonemapController's custom next-gen bloom values); public/
+// declares it as int m_nData[7] until requests/render-headers-nextgenbloom.patch lands
+struct NextGenBloomState_t
+{
+	bool m_bUseCustomBloomNextGen_Threshold;
+	float m_fCustomBloomNextGen_Threshold;
+	bool m_bUseCustomBloomNextGen_tintExponent;
+	float m_fCustomBloomNextGen_r;
+	float m_fCustomBloomNextGen_g;
+	float m_fCustomBloomNextGen_b;
+	float m_fCustomBloomNextGen_exponent;
+};
+
 #ifdef _X360
 #define SUPPORT_DX8 0
 #define SUPPORT_DX7 0
@@ -461,5 +474,42 @@ extern ConVar mat_envmaptintoverride;
 extern ConVar mat_envmaptintscale;
 #endif
 
+// Texture combining modes for combining base and detail/basetexture2
+// Matches what's in common_ps_fxc.h
+#define DETAIL_BLEND_MODE_RGB_EQUALS_BASE_x_DETAILx2				0	// Original mode (Mod2x)
+#define DETAIL_BLEND_MODE_RGB_ADDITIVE								1	// Base.rgb+detail.rgb*fblend
+#define DETAIL_BLEND_MODE_DETAIL_OVER_BASE							2
+#define DETAIL_BLEND_MODE_FADE										3	// Straight fade between base and detail.
+#define DETAIL_BLEND_MODE_BASE_OVER_DETAIL							4	// Use base alpha for blend over detail
+#define DETAIL_BLEND_MODE_RGB_ADDITIVE_SELFILLUM					5	// Add detail color post lighting
+#define DETAIL_BLEND_MODE_RGB_ADDITIVE_SELFILLUM_THRESHOLD_FADE		6
+#define DETAIL_BLEND_MODE_MOD2X_SELECT_TWO_PATTERNS					7	// Use alpha channel of base to select between mod2x channels in r+a of detail
+#define DETAIL_BLEND_MODE_MULTIPLY									8
+#define DETAIL_BLEND_MODE_MASK_BASE_BY_DETAIL_ALPHA					9	// Use alpha channel of detail to mask base
+#define DETAIL_BLEND_MODE_SSBUMP_BUMP								10	// Use detail to modulate lighting as an ssbump
+#define DETAIL_BLEND_MODE_SSBUMP_NOBUMP								11	// Detail is an ssbump but use it as an albedo. shader does the magic here - no user needs to specify mode 11
+#define DETAIL_BLEND_MODE_NONE										12	// There is no detail texture
+
+FORCEINLINE bool IsSRGBDetailTexture( int nMode )
+{
+	return	( nMode == DETAIL_BLEND_MODE_DETAIL_OVER_BASE ) ||
+			( nMode == DETAIL_BLEND_MODE_FADE ) ||
+			( nMode == DETAIL_BLEND_MODE_BASE_OVER_DETAIL );
+}
+
+inline void ClampDetailBlendModeAndWarn( int &nDetailBlendMode, int nMin, int nMax )
+{
+	if ( nDetailBlendMode < nMin || nDetailBlendMode > nMax )
+	{
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "Material uses an out of range $detailblendmode of %d. Should be in [%d,%d].\nGive a programmer a repro case, or look at your modified vmt files\n", nDetailBlendMode, nMin, nMax );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		Warning( "========================================================================\n" );
+		nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
+	}
+}
 
 #endif // BASEVSSHADER_H

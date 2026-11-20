@@ -173,8 +173,8 @@ private:
 LINK_ENTITY_TO_CLASS( env_credits, CCredits );
 
 BEGIN_DATADESC( CCredits )
-	DEFINE_INPUTFUNC( FIELD_VOID, "RollCredits", InputRollCredits ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "RollOutroCredits", InputRollOutroCredits ),
+
+	DEFINE_INPUTFUNC( FIELD_VOID, "RollEndCredits", InputRollOutroCredits ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ShowLogo", InputShowLogo ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "SetLogoLength", InputSetLogoLength ),
 	DEFINE_OUTPUT( m_OnCreditsDone, "OnCreditsDone"),
@@ -217,7 +217,7 @@ void CCredits::OnRestore()
 
 void CCredits::RollOutroCredits()
 {
-	sv_unlockedchapters.SetValue( "15" );
+	sv_unlockedchapters.SetValue( "20" );
 	
 	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 

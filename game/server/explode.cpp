@@ -176,6 +176,9 @@ void CEnvExplosion::Precache( void )
 	{
 		m_sFireballSprite = PrecacheModel( STRING( m_iszFireballSprite ) );
 	}
+
+	PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+#line 179
 }
 
 void CEnvExplosion::Spawn( void )
@@ -274,10 +277,20 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 		nFlags |= TE_EXPLFLAG_NOFIREBALL;
 	}
 	
-	if( m_spawnflags & SF_ENVEXPLOSION_NOSOUND )
+	nFlags |= TE_EXPLFLAG_NOSOUND;
+	if( !( m_spawnflags & SF_ENVEXPLOSION_NOSOUND ) )
 	{
-		nFlags |= TE_EXPLFLAG_NOSOUND;
+		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+		PrecacheScriptSound( "xen.cactus_explode" );
+		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+		PrecacheScriptSound( "xen.cactus_explode" );
+
+		enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER );
+		const char *pszSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) ? "xen.cactus_explode" : "EnvExplosionEffect.Sound";
+		CPASFilter filter( vecExplodeOrigin );
+		EmitSound( filter, entindex(), pszSound, &vecExplodeOrigin );
 	}
+#line 281
 	
 	if ( m_spawnflags & SF_ENVEXPLOSION_RND_ORIENT )
 	{
@@ -307,6 +320,12 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 	{
 		nFlags |= TE_EXPLFLAG_NOFIREBALLSMOKE;
 	}
+
+	if ( HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) )
+	{
+		nFlags |= TE_EXPLFLAG_XEN;
+	}
+#line 310
 
 	//Get the damage override if specified
 	int	iRadius = ( m_iRadiusOverride > 0 ) ? m_iRadiusOverride : ( m_iMagnitude * 2.5f );
@@ -360,7 +379,7 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 	SetNextThink( gpGlobals->curtime + 0.3 );
 
 	// Only do these effects if we're not submerged
-	if ( UTIL_PointContents( GetAbsOrigin() ) & CONTENTS_WATER )
+	if ( UTIL_PointContents( GetAbsOrigin(), CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		// draw sparks
 		if ( !( m_spawnflags & SF_ENVEXPLOSION_NOSPARKS ) )
@@ -423,6 +442,7 @@ void ExplosionCreate( const Vector &center, const QAngle &angles,
 	if (ignoredEntity)
 	{
 		pExplosion->m_hEntityIgnore = *ignoredEntity;
+		pExplosion->m_strEntityNameToIgnore = NULL_STRING;
 	}
 	pExplosion->m_iClassIgnore = ignoredClass;
 
@@ -434,7 +454,7 @@ void ExplosionCreate( const Vector &center, const QAngle &angles,
 	CBaseEntity *pOwner, int magnitude, int radius, bool doDamage, float flExplosionForce, bool bSurfaceOnly, bool bSilent, int iCustomDamageType )
 {
 	// For E3, no sparks
-	int nFlags = SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE;
+	int nFlags = SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NOSMOKE;
 	if ( !doDamage )
 	{
 		nFlags |= SF_ENVEXPLOSION_NODAMAGE;
@@ -460,7 +480,7 @@ void ExplosionCreate( const Vector &center, const QAngle &angles,
 					 float flExplosionForce , bool bSurfaceOnly , bool bSilent , int iCustomDamageType )
 {
 	// For E3, no sparks
-	int nFlags = SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE;
+	int nFlags = SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NOSMOKE;
 	if ( !doDamage )
 	{
 		nFlags |= SF_ENVEXPLOSION_NODAMAGE;

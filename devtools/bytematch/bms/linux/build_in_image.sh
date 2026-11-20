@@ -5,6 +5,7 @@ set -u
 . /image_env.sh
 cat > /tmp/objs.mak <<'EOF'
 include $(MAKEFILE_ARG)
+-include /tu_flags.mk
 objs: $(OBJS)
 EOF
 # Archives are recreated from scratch so members stay in VPC $File order (case-insensitively
@@ -23,12 +24,12 @@ while IFS=$'\t' read -r projdir mak conftype config output objsuffix own; do
   objdir=./obj_${VAR}${objsuffix}
   log=/out/logs/$(echo "$projdir" | tr / _)__${mak%.mak}.log
   if [ "$conftype" = lib ]; then outvars=(OUTPUTFILE="$output" GAMEOUTPUTFILE=); else outvars=(); fi
-  if [ "$TARGET" = objs ]; then mk="-f /tmp/objs.mak MAKEFILE_ARG=$mak objs"; else mk="-f $mak all"; fi
+  if [ "$TARGET" = objs ]; then mk="-f /tmp/objs.mak MAKEFILE_ARG=$mak objs"; else mk="-f $mak -f /tu_flags.mk all"; fi
   cd "/workspace/src/$projdir" || continue
   start=$(date +%s)
   # The project's own GCC_ExtraCompilerFlags (e.g. vstdlib's -U_FORTIFY_SOURCE) come first.
   # shellcheck disable=SC2086
-  make $mk -k -j"$JOBS" CFG=release VALVE_NO_AUTO_P4=1 MAKE_VERBOSE=1 \
+  make $mk -k -j"$JOBS" CFG=release VALVE_NO_AUTO_P4=1 MAKE_VERBOSE=1 BMS_MAK="$mak" \
     CC=gcc-4.8 CXX=g++-4.8 AR=/tmp/ar_fresh.sh CCACHE= STEAM_RUNTIME_PATH=/usr \
     OBJ_DIR="$objdir" ARCH_FLAGS="$ARCH" BASE_CXXFLAGS="-std=$STD" \
     GCC_ExtraCompilerFlags="${own:+$own }$EXTRA" ${outvars[@]+"${outvars[@]}"} < /dev/null > "$log" 2>&1

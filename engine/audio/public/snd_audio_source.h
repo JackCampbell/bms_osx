@@ -310,6 +310,9 @@ public:
 
 	virtual CAudioSourceCachedInfo	*GetInfo( int audiosourcetype, bool soundisprecached, CSfxTable *sfx ) = 0;
 	virtual void RebuildCacheEntry( int audiosourcetype, bool soundisprecached, CSfxTable *sfx ) = 0;
+
+	// Creates caches for search paths added since Init (mounted workshop addons).
+	virtual void UpdateSearchPaths() = 0;
 };
 
 extern IAudioSourceCache *audiosourcecache;

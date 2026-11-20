@@ -265,6 +265,24 @@ void HostState_SetSpawnPoint(Vector &position, QAngle &angle)
 	g_HostState.m_bRememberLocation = true;
 }
 
+bool HostState_IsTransitioningToLoad()
+{
+	if ( g_HostState.m_nextState == HS_NEW_GAME ||
+		g_HostState.m_nextState == HS_LOAD_GAME ||
+		g_HostState.m_nextState == HS_CHANGE_LEVEL_SP ||
+		g_HostState.m_nextState == HS_CHANGE_LEVEL_MP )
+	{
+		return true;
+	}
+
+	return false;
+}
+
+const char *HostState_GetNewLevel()
+{
+	return g_HostState.m_levelName;
+}
+
 //-----------------------------------------------------------------------------
 static void WatchDogHandler()
 {
@@ -521,7 +539,7 @@ void CHostState::State_Run( float frameTime )
 	case HS_LOAD_GAME:
 	case HS_NEW_GAME:
 #if !defined( SWDS )
-		SCR_BeginLoadingPlaque();
+		SCR_BeginLoadingPlaque( m_levelName, m_bBackgroundLevel );
 #endif
 		// FALL THROUGH INTENTIONALLY TO SHUTDOWN
 

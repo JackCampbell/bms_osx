@@ -41,8 +41,8 @@ static ConVar g_ragdoll_maxcount_generic( "sv_ragdoll_max_generic", "45", FCVAR_
 static ConVar g_ragdoll_maxcount_player( "sv_ragdoll_max_player", "3", FCVAR_CHEAT, "Clients will only show this many player ragdolls" );
 static ConVar g_ragdoll_maxcount_npc( "sv_ragdoll_max_npc", "10", FCVAR_CHEAT, "Clients will only show this many npc ragdolls" );
 static ConVar g_ragdoll_maxcount( "sv_ragdoll_max", "30", FCVAR_CHEAT, "Clients will only show this many ragdolls overall" );
-static ConVar sv_ragdoll_discard_range( "sv_ragdoll_discard_range", "2000", FCVAR_CHEAT, "Discard ragdolls farther away than this" );
-static ConVar sv_ragdoll_discard_interval( "sv_ragdoll_discard_interval", "10", FCVAR_CHEAT, "Discard ragdolls tick rate" );
+ConVar sv_ragdoll_discard_range( "sv_ragdoll_discard_range", "2000", FCVAR_CHEAT, "Discard ragdolls farther away than this" );
+ConVar sv_ragdoll_discard_interval( "sv_ragdoll_discard_interval", "10", FCVAR_CHEAT, "Discard ragdolls tick rate" );
 static ConVar sv_ragdoll_delete_all_server( "sv_ragdoll_delete_all_server", "0", FCVAR_REPLICATED|FCVAR_CHEAT, "sv_ragdoll_delete_all_server" );
 static ConVar sv_ragdoll_delete_all_client( "sv_ragdoll_delete_all_client", "0", FCVAR_REPLICATED|FCVAR_CHEAT, "sv_ragdoll_delete_all_client" );
 
@@ -114,8 +114,8 @@ public:
 	virtual bool	ShouldSuppressRagdollCreation( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type );
 	virtual void	AddRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 	{
-		RagdollList_t &list = m_Ragdolls[type];
 		RemoveRagdoll( pRagdoll, type );
+		RagdollList_t &list = m_Ragdolls[type];
 		m_iRagdollCount++;
 		list.AddToTail( pRagdoll );
 	}
@@ -369,7 +369,7 @@ bool CBlackMesaRagdollManager::RemoveRagdoll( CBaseAnimating *pRagdoll, eBlackMe
 ConVar cl_ragdoll_force_multiplier( "cl_ragdoll_force_multiplier", "8", FCVAR_CLIENTDLL, "Multiplies the damage force applied to new ragdolls" );
 ConVar cl_ragdoll_physics_enable( "cl_ragdoll_physics_enable", "1", FCVAR_CLIENTDLL, "Enable/disable ragdoll physics." );
 
-static ConVar phys_ragdoll_force_magnitude( "phys_ragdoll_force_magnitude", "1", FCVAR_REPLICATED|FCVAR_CHEAT );
+ConVar phys_ragdoll_force_magnitude( "phys_ragdoll_force_magnitude", "1", FCVAR_REPLICATED|FCVAR_CHEAT );
 static ConVar g_debug_ragdoll_removal( "g_debug_ragdoll_removal", "0", FCVAR_REPLICATED|FCVAR_CHEAT );
 static ConVar g_ragdoll_max_fps( "cl_ragdoll_max_fps", "30", FCVAR_CHEAT, "Clients with framerates less than this will reduce the ideal number of ragdolls to display" );
 static ConVar g_ragdoll_min_fps( "cl_ragdoll_min_fps", "10", FCVAR_CHEAT, "Clients with framerates less than this will only show 1 ragdoll of each type" );

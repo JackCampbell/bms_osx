@@ -56,7 +56,7 @@ BEGIN_NETWORK_TABLE( CWeapon_Frag, DT_Weapon_Frag )
 	RecvPropFloat( RECVINFO( m_flPrimeTime ) ),
 	RecvPropBool( RECVINFO( m_bIsThrowing ) ),
 #else
-	SendPropFloat( SENDINFO( m_flPrimeTime ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flPrimeTime ) ),
 	SendPropBool( SENDINFO( m_bIsThrowing ) ),
 #endif
 END_NETWORK_TABLE()

@@ -62,6 +62,8 @@ CBlackMesaKillStreaks *BlackMesaKillStreaksSystem( void )
 CBlackMesaKillStreaks::CBlackMesaKillStreaks()
 {
 }
+#endif // !CLIENT_DLL
+#line 62
 
 const char *CBlackMesaKillStreaks::IdToSoundname( StreakSounds sound )
 {
@@ -231,6 +233,8 @@ CBlackMesaKillStreaks::StreakSounds CBlackMesaKillStreaks::SoundnameToId( const 
 	return STREAK_FIRSTBLOOD;
 }
 
+#ifndef CLIENT_DLL
+#line 231
 void CBlackMesaKillStreaks::HandlePlayerDisconnect( IGameEvent *event )
 {
 	ClearKillStreak( event->GetInt( "userid" ) );
@@ -458,7 +462,8 @@ void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
 	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( bm_killstreaks_enabled.GetBool() && event )
+	if ( bm_killstreaks_enabled.GetBool() )
+	if ( event )
 	{
 		if ( !strcmp( event->GetName(), "player_death" ) )
 		{

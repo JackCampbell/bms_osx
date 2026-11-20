@@ -58,6 +58,8 @@ static ConVar r_drawstaticprops( "r_drawstaticprops", "1", FCVAR_CHEAT, "0=Off, 
 static ConVar r_colorstaticprops( "r_colorstaticprops", "0", FCVAR_CHEAT );
 ConVar r_staticpropinfo( "r_staticpropinfo", "0" );
 ConVar  r_drawmodeldecals( "r_drawmodeldecals", "1" );
+static ConVar r_FadeProps_Static( "r_FadeProps_Static", "1" );
+#line 61
 extern ConVar mat_fullbright;
 static bool g_MakingDevShots = false;
 //-----------------------------------------------------------------------------
@@ -1986,13 +1988,16 @@ void CStaticPropMgr::DrawStaticProps_Fast( IClientRenderable **pProps, int count
 // NOTE: This is a work in progress for a new static prop (eventually new model) rendering pipeline
 void CStaticPropMgr::DrawStaticProps_FastPipeline( IClientRenderable **pProps, int count, bool bShadowDepth )
 {
+	VPROF("CStaticPropMgr::DrawStaticProps_FastPipeline");
 	const int MAX_OBJECTS = 2048;
 	StaticPropRenderInfo_t propList[MAX_OBJECTS];
 	int listCount = 0;
 	if ( count > MAX_OBJECTS )
 	{
 		DrawStaticProps_FastPipeline( pProps + MAX_OBJECTS, count - MAX_OBJECTS, bShadowDepth );
+		count = MAX_OBJECTS;
 	}
+#line 1998
 
 	for ( int i = 0; i < count; i++ )
 	{

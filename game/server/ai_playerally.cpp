@@ -25,7 +25,7 @@ extern ConVar rr_debugresponses;
 ConVar sk_ally_regen_time( "sk_ally_regen_time", "0.3003", FCVAR_NONE, "Time taken for an ally to regenerate a point of health." );
 ConVar sv_npc_talker_maxdist( "sv_npc_talker_maxdist", "1024", 0, "NPCs over this distance from the player won't attempt to speak." );
 ConVar ai_no_talk_delay( "ai_no_talk_delay", "0" );
-
+ConVar sv_npc_friend_talk_maxdist( "sv_npc_friend_talk_maxdist", "512", 0, "NPCs only chat with close friends." );
 ConVar rr_debug_qa( "rr_debug_qa", "0", FCVAR_NONE, "Set to 1 to see debug related to the Question & Answer system used to create conversations between allied NPCs.");
 
 //-----------------------------------------------------------------------------
@@ -46,6 +46,7 @@ ConceptInfo_t g_ConceptInfos[] =
 	{ 	TLK_STARE,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		180,	 0,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
 	{ 	TLK_LOOK,			SPEECH_PRIORITY, 	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER, },
 	{ 	TLK_HELLO,			SPEECH_IDLE, 		5,		10,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_SPEAK_ONCE | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
+	{ 	TLK_VITALIDLE,		SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_TARGET_PLAYER,	},
 	{ 	TLK_PHELLO,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_SPEAK_ONCE | AICF_PROPAGATE_SPOKEN | AICF_TARGET_PLAYER,	},
 	{ 	TLK_HELLO_NPC,		SPEECH_IDLE, 		5,		10,		-1,		-1,		-1,		-1,		AICF_DEFAULT | AICF_QUESTION | AICF_SPEAK_ONCE,	},
 	{ 	TLK_PIDLE,			SPEECH_IDLE, 		-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
@@ -125,6 +126,10 @@ ConceptInfo_t g_ConceptInfos[] =
 
 	// Passenger behaviour
 	{ TLK_PASSENGER_NEW_RADAR_CONTACT,		SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},	
+	{ "TLK_FRIENDLYFIRE",					SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
+	{ TLK_DEATH,							SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		-1,		-1,		AICF_DEFAULT,	},
+	{ "TLK_NEW_ENEMY",						SPEECH_IMPORTANT,	-1,		-1,		-1,		-1,		15,		30,		AICF_DEFAULT,	},
+#line 126
 };
 
 //-----------------------------------------------------------------------------
@@ -646,12 +651,26 @@ bool CAI_PlayerAlly::SelectIdleSpeech( AISpeechSelection_t *pSelection )
 	if ( !IsOkToSpeak( SPEECH_IDLE ) )
 		return false;
 
-	CBasePlayer *pTarget = assert_cast<CBasePlayer *>(FindSpeechTarget( AIST_PLAYERS | AIST_FACING_TARGET ));
+	CBasePlayer *pTarget = assert_cast<CBasePlayer *>(FindSpeechTarget( AIST_PLAYERS ));
 	if ( pTarget )
 	{
-		if ( SelectSpeechResponse( TLK_HELLO, NULL, pTarget, pSelection ) )
+		if ( SelectSpeechResponse( TLK_VITALIDLE, NULL, pTarget, pSelection ) )
 			return true;
-		
+	}
+
+	if ( GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT || ( GetState() == NPC_STATE_SCRIPT && m_bCanSpeakWhileScripting ) )
+	{
+		CAI_PlayerAlly *pFriend = dynamic_cast<CAI_PlayerAlly *>(FindSpeechTarget( AIST_NPCS ));
+		if ( pFriend && !pFriend->IsMoving() && !pFriend->HasSpawnFlags(SF_NPC_GAG) )
+		{
+			if ( SelectQuestionFriend( pFriend, pSelection ) )
+				return true;
+		}
+	}
+
+	if ( pTarget )
+	{
+#line 640
 		if ( GetTimePlayerStaring() > 6 && !IsMoving() )
 		{
 			if ( SelectSpeechResponse( TLK_STARE, NULL, pTarget, pSelection ) )

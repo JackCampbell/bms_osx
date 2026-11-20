@@ -9,9 +9,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#if !defined( CLIENT_DLL )
-/*static*/ ConVar sv_showladders( "sv_showladders", "0", 0, "Show bbox and dismount points for all ladders (must be set before level load.)\n" );
-#endif
+//#if !defined( CLIENT_DLL )
+/*static*/ ConVar sv_showladders( "sv_showladders", "0", FCVAR_DEVELOPMENTONLY | FCVAR_REPLICATED | FCVAR_CHEAT, "Show bbox and dismount points for all ladders (must be set before level load.)\n" );
+//#endif
 
 CUtlVector< CFuncLadder * >	CFuncLadder::s_Ladders;
 //-----------------------------------------------------------------------------

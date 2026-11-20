@@ -739,7 +739,7 @@ void CPhysicsGameTrace::VehicleTraceRayWithWater( const Ray_t &ray, void *pVehic
 //-----------------------------------------------------------------------------
 bool CPhysicsGameTrace::VehiclePointInWater( const Vector &vecPoint )
 {
-	return ( ( UTIL_PointContents( vecPoint ) & MASK_WATER ) != 0 );
+	return ( ( UTIL_PointContents( vecPoint, MASK_WATER ) & MASK_WATER ) != 0 );
 }
 
 void PhysRecheckObjectPair( IPhysicsObject *pObject0, IPhysicsObject *pObject1 )
@@ -1064,6 +1064,9 @@ void PrecachePhysicsSounds()
 		pprop->soundhandles.rolling = PrecachePhysicsSoundByStringIndex( pprop->sounds.rolling );
 		pprop->soundhandles.breakSound = PrecachePhysicsSoundByStringIndex( pprop->sounds.breakSound );
 		pprop->soundhandles.strainSound = PrecachePhysicsSoundByStringIndex( pprop->sounds.strainSound );
+		pprop->soundhandles.jump = PrecachePhysicsSoundByStringIndex( pprop->sounds.jump );
+		pprop->soundhandles.land = PrecachePhysicsSoundByStringIndex( pprop->sounds.land );
+#line 1067
 	}
 }
 

@@ -12,7 +12,7 @@ OUT=obj_logs/overlay
 MATSYS=/Users/yashsingh/.t3/worktrees/source-engine/t3-c8df438f-f6c430df5649d189/devtools/bytematch/bms/requests
 REQ=${REQ:-devtools/bytematch/bms/requests/headers-appsystem-tier1.patch
   $MATSYS/matsys-bitmap.patch
-  $(ls devtools/bytematch/bms/requests/ui-*.patch 2>/dev/null)}
+  $(ls devtools/bytematch/bms/requests/ui-*.patch devtools/bytematch/bms/ui/overlay/*.patch 2>/dev/null)}
 mkdir -p $OUT
 
 git diff --name-only HEAD -- $SHARED | xargs -r git checkout -q HEAD --

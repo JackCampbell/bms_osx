@@ -20,7 +20,7 @@
 #include "cl_main.h"
 #include "r_decal.h"
 #include "materialsystem/materialsystem_config.h"
-
+#include "client.h"
 #include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -564,7 +564,21 @@ void DispInfo_BuildPrimLists( int nSortGroup, SurfaceHandle_t *pList, int listCo
 
 ConVar disp_dynamic( "disp_dynamic", "0" );
 
-void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
+CON_COMMAND( print_disp_groups, "Prints displacement groups." )
+{
+	Msg( "There are %d displacement groups.\n", g_DispGroups.Count() );
+	for ( int i = 0; i < g_DispGroups.Count(); i++ )
+	{
+		CDispGroup *pGroup = g_DispGroups[i];
+		if ( pGroup )
+		{
+			Msg( "\tDisplacement group %d: (%d meshes) (%s material)\n", i, pGroup->m_Meshes.Count(), pGroup->m_pMaterial->GetName() );
+		}
+	}
+}
+#line 566
+
+void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode DepthMode )
 {
 #ifndef SWDS
 	VPROF("DispInfo_DrawPrimLists");
@@ -572,8 +586,16 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 	int nDispGroupsSize = g_DispGroups.Size();
 
 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
-
-	CMatRenderContextPtr pRenderContext( materials );
+	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
+	int nLightmapMode;
+	if ( nFullbright != 1 && DepthMode == DEPTH_MODE_NORMAL )
+	{
+		nLightmapMode = 2;
+	}
+	else
+	{
+		nLightmapMode = ( DepthMode == DEPTH_MODE_NORMAL ) ? 1 : 0;
+	}
 
 	for( int iGroup=0; iGroup < nDispGroupsSize; iGroup++ )
 	{
@@ -581,19 +603,24 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 		if( pGroup->m_nVisible == 0 )
 			continue;
 
-		if ( DepthMode != DEPTH_MODE_NORMAL )
+		if ( bDepthOverride )
 		{
 			// Select proper override material
 			int nAlphaTest = (int) pGroup->m_pMaterial->IsAlphaTested();
 			int nNoCull = (int) pGroup->m_pMaterial->IsTwoSided();
 			IMaterial *pDepthWriteMaterial;
-			if ( DepthMode == DEPTH_MODE_SHADOW )
+			switch ( DepthMode )
 			{
-				pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
-			}
-			else
-			{
+			case DEPTH_MODE_SSA0:
 				pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull];
+				break;
+			case DEPTH_MODE_GBUFFER_FAST:
+			case DEPTH_MODE_GBUFFER_FAST2:
+				pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
+				break;
+			default:
+				pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+				break;
 			}
 
 			if ( nAlphaTest == 1 )
@@ -612,6 +639,11 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 				static unsigned int alphaRefCache = 0;
 				IMaterialVar *pAlphaRefVar = pDepthWriteMaterial->FindVarFast( "$AlphaTestReference", &alphaRefCache );
 
+				static unsigned int originalTextureTransformCache = 0;
+				IMaterialVar *pOriginalTextureTransformVar = pGroup->m_pMaterial->FindVarFast( "$basetexturetransform", &originalTextureTransformCache );
+				static unsigned int textureTransformCache = 0;
+				IMaterialVar *pTextureTransformVar = pDepthWriteMaterial->FindVarFast( "$basetexturetransform", &textureTransformCache );
+
 				if( pTextureVar && pOriginalTextureVar )
 				{
 					pTextureVar->SetTextureValue( pOriginalTextureVar->GetTextureValue() );
@@ -626,6 +658,11 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 				{
 					pAlphaRefVar->SetFloatValue( pOriginalAlphaRefVar->GetFloatValue() );
 				}
+
+				if( pTextureTransformVar && pOriginalTextureTransformVar )
+				{
+					pTextureTransformVar->SetMatrixValue( pOriginalTextureTransformVar->GetMatrixValue() );
+				}
 			}
 
 			pRenderContext->Bind( pDepthWriteMaterial );
@@ -635,12 +672,9 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 			pRenderContext->Bind( pGroup->m_pMaterial );
 		}
 
-		if( nFullbright != 1 && DepthMode == DEPTH_MODE_NORMAL )
+		switch ( nLightmapMode )
 		{
-			pRenderContext->BindLightmapPage( pGroup->m_LightmapPageID );
-		}
-		else
-		{
+		case 1:
 			// If this code gets removed again, I'm chopping fingers off!
 			if( pGroup->m_pMaterial->GetPropertyFlag( MATERIAL_PROPERTY_NEEDS_BUMPED_LIGHTMAPS ) )
 			{
@@ -650,6 +684,10 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 			{
 				pRenderContext->BindLightmapPage( MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE );
 			}
+			break;
+		case 2:
+			pRenderContext->BindLightmapPage( pGroup->m_LightmapPageID );
+			break;
 		}
 
 		int nMeshesSize = pGroup->m_Meshes.Size();
@@ -659,6 +697,10 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 			CGroupMesh *pMesh = pGroup->m_Meshes[iMesh];
 			if( pMesh->m_nVisible == 0 )
 				continue;
+
+			char buf[32];
+			V_sprintf_safe( buf, "DrawMesh (%d)", iMesh );
+			PIXEVENT( pRenderContext, buf );
 
 			if ( disp_dynamic.GetInt() )
 			{
@@ -677,6 +719,7 @@ void DispInfo_DrawPrimLists( ERenderDepthMode DepthMode )
 	}
 #endif
 }
+#line 680
 
 //-----------------------------------------------------------------------------
 // Purpose:
@@ -687,6 +730,81 @@ void DecalDispSurfacesInit( void )
 	g_aDispDecalSortPool.RemoveAll();
 	++g_nDispDecalSortCheckCount;
 #endif
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Returns true if a dynamic decal's time has come (once per frame).
+//-----------------------------------------------------------------------------
+bool DispInfo_ShouldRetireDecal( decal_t *pDecal )
+{
+#ifndef SWDS
+	if ( pDecal->flags & FDECAL_PERMANENT )
+		return false;
+	if ( !( pDecal->flags & FDECAL_DYNAMIC ) )
+		return false;
+	if ( pDecal->flags & FDECAL_HASUPDATED )
+		return false;
+	pDecal->flags |= FDECAL_HASUPDATED;
+	if ( pDecal->fadeDuration > 0 )
+		return ( cl.GetTime() >= pDecal->fadeStartTime + pDecal->fadeDuration );
+	return false;
+#else
+	return true;
+#endif
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: The decal's colour, with dynamic decals faded in or out.
+//-----------------------------------------------------------------------------
+void DispInfo_FadeDecal( decal_t *pDecal, unsigned char *color )
+{
+#ifndef SWDS
+	VPROF( "DispInfo_FadeDecal" );
+
+	if ( !pDecal )
+		return;
+
+	color[0] = pDecal->color.r;
+	color[1] = pDecal->color.g;
+	color[2] = pDecal->color.b;
+	color[3] = pDecal->color.a;
+
+	if ( pDecal->flags & FDECAL_DYNAMIC )
+	{
+		float fadeval;
+
+		// Negative fadeDuration value means to fade in
+		if ( pDecal->fadeDuration < 0 )
+		{
+			fadeval = - ( cl.GetTime() - pDecal->fadeStartTime ) / pDecal->fadeDuration;
+		}
+		else
+		{
+			fadeval = 1.0 - ( cl.GetTime() - pDecal->fadeStartTime ) / pDecal->fadeDuration;
+		}
+
+		fadeval = clamp( fadeval, 0.0f, 1.0f );
+		color[3] = (byte)( color[3] * fadeval );
+	}
+#endif
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Clear the once-per-frame update flag on the visible displacements' decals.
+//-----------------------------------------------------------------------------
+void DispInfo_ClearDecalFlags( CDispInfo **pVisibleDisps, int nVisibleDisps )
+{
+	for ( int iDisp = 0; iDisp < nVisibleDisps; ++iDisp )
+	{
+		CDispInfo *pDisp = pVisibleDisps[iDisp];
+		DispDecalHandle_t hDecal = pDisp->m_FirstDecal;
+		while ( hDecal != DISP_DECAL_HANDLE_INVALID )
+		{
+			CDispDecal &decal = s_DispDecals[hDecal];
+			decal.m_pDecal->flags &= ~FDECAL_HASUPDATED;
+			hDecal = s_DispDecals.Next( hDecal );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -705,6 +823,8 @@ void DispInfo_BatchDecals( CDispInfo **pVisibleDisps, int nVisibleDisps )
 	// Do we have any visible displacements?
 	if( !nVisibleDisps )
 		return;
+
+	DispInfo_ClearDecalFlags( pVisibleDisps, nVisibleDisps );
 
 	for( int iDisp = 0; iDisp < nVisibleDisps; ++iDisp )
 	{
@@ -789,9 +909,9 @@ void DispInfo_BatchDecals( CDispInfo **pVisibleDisps, int nVisibleDisps )
 //-----------------------------------------------------------------------------
 //
 //-----------------------------------------------------------------------------
-inline void DispInfo_DrawDecalMeshList( DecalMeshList_t &meshList )
+inline void DispInfo_DrawDecalMeshList( IMatRenderContext *pRenderContext, DecalMeshList_t &meshList )
 {
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	bool bMatFullbright = ( g_pMaterialSystemConfig->nFullbright == 1 );
 
@@ -814,13 +934,13 @@ inline void DispInfo_DrawDecalMeshList( DecalMeshList_t &meshList )
 	}
 }
 
-void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
+void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
 {
 #ifndef SWDS
-	CMatRenderContextPtr pRenderContext( materials );
-
 	DecalMeshList_t		meshList;
 	CMeshBuilder		meshBuilder;
+
+	VPROF( __FUNCTION__ );
 
 	int nVertCount = 0;
 	int nIndexCount = 0;
@@ -852,6 +972,13 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 			Assert( pDecalHead->material );
 			if ( !pDecalHead->material )
 				continue;
+
+			// Retire the decal if its time has come.
+			if ( DispInfo_ShouldRetireDecal( pDecalHead ) )
+			{
+				R_DecalAddToDestroyList( pDecalHead );
+				continue;
+			}
 
 			// Vertex format.
 			VertexFormat_t vertexFormat = pDecalHead->material->GetVertexFormat();
@@ -897,7 +1024,7 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 
 						// End the mesh building phase and render.
 						meshBuilder.End();
-						DispInfo_DrawDecalMeshList( meshList );
+						DispInfo_DrawDecalMeshList( pRenderContext, meshList );
 
 						// Reset.
 						bMeshInit = true;
@@ -953,6 +1080,8 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 					Assert ( pBatch );
 	
 					// Setup verts.
+					unsigned char color[4];
+					DispInfo_FadeDecal( fragment.m_pDecal, color );
 					float flOffset = fragment.m_pDecal->lightmapOffset;
 					for ( int iVert = 0; iVert < fragment.m_nVerts; ++iVert )
 					{
@@ -962,7 +1091,7 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 						// FIXME!!  Really want the normal from the displacement, not from the base surface.
 						Vector &normal = MSurf_Plane( fragment.m_pDecal->surfID ).normal;
 						meshBuilder.Normal3fv( normal.Base() );
-						meshBuilder.Color4ub( fragment.m_pDecal->color.r, fragment.m_pDecal->color.g, fragment.m_pDecal->color.b, fragment.m_pDecal->color.a );
+						meshBuilder.Color4ub( color[0], color[1], color[2], color[3] );
 						meshBuilder.TexCoord2f( 0, vert.m_ctCoords.x, vert.m_ctCoords.y );
 						meshBuilder.TexCoord2f( 1, vert.m_cLMCoords.x, vert.m_cLMCoords.y );
 						meshBuilder.TexCoord1f( 2, flOffset );
@@ -989,13 +1118,13 @@ void DispInfo_DrawDecalsGroup( int iGroup, int iTreeType )
 		if ( !bMeshInit )
 		{
 			meshBuilder.End();
-			DispInfo_DrawDecalMeshList( meshList );
+			DispInfo_DrawDecalMeshList( pRenderContext, meshList );
 		}
 	}
 #endif
 }
 
-void DispInfo_DrawDecals( CDispInfo **visibleDisps, int nVisibleDisps )
+void DispInfo_DrawDecals( IMatRenderContext *pRenderContext, CDispInfo **visibleDisps, int nVisibleDisps )
 {
 #ifndef SWDS
 	VPROF( "DispInfo_DrawDecals" );
@@ -1003,13 +1132,13 @@ void DispInfo_DrawDecals( CDispInfo **visibleDisps, int nVisibleDisps )
 	int iGroup = 0;
 
 	// Draw world decals.
- 	DispInfo_DrawDecalsGroup( iGroup, PERMANENT_LIGHTMAP );
+ 	DispInfo_DrawDecalsGroup( pRenderContext, iGroup, PERMANENT_LIGHTMAP );
 
 	// Draw lightmapped non-world decals.
-	DispInfo_DrawDecalsGroup( iGroup, LIGHTMAP );
+	DispInfo_DrawDecalsGroup( pRenderContext, iGroup, LIGHTMAP );
 
 	// Draw non-lit(mod2x) decals.
-	DispInfo_DrawDecalsGroup( iGroup, NONLIGHTMAP );
+	DispInfo_DrawDecalsGroup( pRenderContext, iGroup, NONLIGHTMAP );
 #endif
 }
 
@@ -1407,11 +1536,13 @@ static void DispInfo_DrawDebugInformation( SurfaceHandle_t *pList, int listCount
 //-----------------------------------------------------------------------------
 // Renders all displacements in sorted order 
 //-----------------------------------------------------------------------------
-void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, ERenderDepthMode DepthMode )
+void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, SurfaceHandle_t *pList, int listCount, bool bOrtho, unsigned long flags, ERenderDepthMode DepthMode )
 {
 #ifndef SWDS
 	if( !r_DrawDisp.GetInt() || !listCount )
 		return;
+
+	VPROF_BUDGET( "DispInfo_RenderList", VPROF_BUDGETGROUP_DISPLACEMENT_RENDERING );
 
 	g_bDispOrthoRender = bOrtho;
 
@@ -1422,7 +1553,7 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	DispInfo_BuildPrimLists( nSortGroup, pList, listCount, ( DepthMode != DEPTH_MODE_NORMAL ), visibleDisps, nVisibleDisps );
 
 	// Draw..
-	DispInfo_DrawPrimLists( DepthMode );
+	DispInfo_DrawPrimLists( pRenderContext, DepthMode );
 
 	// Skip the rest if this is a shadow depth map pass
 	if ( ( DepthMode != DEPTH_MODE_NORMAL ) )
@@ -1445,22 +1576,22 @@ void DispInfo_RenderList( int nSortGroup, SurfaceHandle_t *pList, int listCount,
 	g_pShadowMgr->RenderFlashlights( bFlashlightMask );
 
 	// Draw overlays
-	CMatRenderContextPtr pRenderContext( materials );
+
 	OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
 
 	// Draw flashlight overlays	
-	g_pShadowMgr->DrawFlashlightOverlays( nSortGroup, bFlashlightMask );
+	g_pShadowMgr->DrawFlashlightOverlays( pRenderContext, nSortGroup, bFlashlightMask );
 	OverlayMgr()->ClearRenderLists( nSortGroup );
 	  
 	// Draw decals
 	DispInfo_BatchDecals( visibleDisps, nVisibleDisps );
-	DispInfo_DrawDecals( visibleDisps, nVisibleDisps );
+	DispInfo_DrawDecals( pRenderContext, visibleDisps, nVisibleDisps );
 
 	// Draw flashlight decals
-	g_pShadowMgr->DrawFlashlightDecalsOnDisplacements( nSortGroup, visibleDisps, nVisibleDisps, bFlashlightMask );
+	g_pShadowMgr->DrawFlashlightDecalsOnDisplacements( pRenderContext, nSortGroup, visibleDisps, nVisibleDisps, bFlashlightMask );
 
 	// draw shadows
-	g_pShadowMgr->RenderShadows();
+	g_pShadowMgr->RenderShadows( pRenderContext );
 	g_pShadowMgr->ClearShadowRenderList();
 
 	// Debugging rendering..

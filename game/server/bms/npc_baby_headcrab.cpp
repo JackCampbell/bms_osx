@@ -56,7 +56,7 @@ const float HEADCRAB_UNBURROWED_FOV = 0.5f;
 
 #define HEADCRAB_IGNORE_WORLD_COLLISION_TIME 0.5
 
-const int HEADCRAB_MIN_JUMP_DIST = 48;
+const int HEADCRAB_MIN_JUMP_DIST = 28;
 const int HEADCRAB_MAX_JUMP_DIST = 256;
 
 #define HEADCRAB_BURROW_POINT_SEARCH_RADIUS 256.0
@@ -698,7 +698,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 // Purpose: Does all the fixup for going to/from the burrowed state.
 //-----------------------------------------------------------------------------
-void CBaseHeadcrab::SetBurrowed( bool bBurrowed )
+FORCEINLINE void CBaseHeadcrab::SetBurrowedInline( bool bBurrowed )
 {
 	if ( bBurrowed )
 	{
@@ -724,7 +724,7 @@ void CBaseHeadcrab::SetBurrowed( bool bBurrowed )
 
 	m_bBurrowed = bBurrowed;
 }
-
+void CBaseHeadcrab::SetBurrowed( bool bBurrowed ) { SetBurrowedInline( bBurrowed ); }
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1692,6 +1692,12 @@ void CBaseHeadcrab::Touch( CBaseEntity *pOther )
 	BaseClass::Touch(pOther);
 }
 
+bool CBaseHeadcrab::Event_Gibbed( const CTakeDamageInfo &info )
+{
+	EmitSound( "NPC_HeadCrab.Gib" );
+	return BaseClass::Event_Gibbed( info );
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : pevInflictor - 
@@ -2343,7 +2349,7 @@ void CHeadcrab::Precache( void )
 void CHeadcrab::Spawn( void )
 {
 	Precache();
-	SetModel( "models/headcrabclassic.mdl" );
+	SetModel( "models/xenians/headcrab.mdl" );
 
 	BaseClass::Spawn();
 
@@ -2615,7 +2621,7 @@ void CBabyCrab::Spawn( void )
 
 	m_iRunMode = HEADCRAB_RUNMODE_IDLE;
 	m_flPauseTime = 999999;
-	m_flNextChirpTime = gpGlobals->curtime + RandomInt( 15, 25 );
+	m_flDieTime = gpGlobals->curtime + RandomInt( 15, 25 );
 
 	NPCInit();
 
@@ -2689,7 +2695,13 @@ void CBabyCrab::RunTask( const Task_t *pTask )
 #define HEADCRAB_ACCELERATION 0.1
 void CBabyCrab::PrescheduleThink( void )
 {
-#if 1 // #IF 0 this to stop the accelrating/decelerating movement.
+	if ( gpGlobals->curtime > m_flDieTime )
+	{
+		CTakeDamageInfo info( this, this, 12.0f, DMG_DIRECT );
+		TakeDamage( info );
+		return;
+	}
+
 	if( IsAlive() && GetNavigator()->IsGoalActive() )
 	{
 		switch( m_iRunMode )
@@ -2721,7 +2733,7 @@ void CBabyCrab::PrescheduleThink( void )
 				m_flPlaybackRate = HEADCRAB_RUN_MAXSPEED;
 				m_iRunMode = HEADCRAB_RUNMODE_FULLSPEED;
 
-				m_flSlowRunTime = gpGlobals->curtime + random->RandomFloat( 0.1, 1.0 );
+				m_flSlowRunTime = gpGlobals->curtime + random->RandomFloat( 1.0, 3.0 );
 			}
 			break;
 
@@ -2736,7 +2748,7 @@ void CBabyCrab::PrescheduleThink( void )
 				m_iRunMode = HEADCRAB_RUNMODE_PAUSE;
 				SetActivity( ACT_IDLE );
 				GetNavigator()->SetMovementActivity(ACT_IDLE);
-				m_flPauseTime = gpGlobals->curtime + random->RandomFloat( 0.2, 0.5 );
+				m_flPauseTime = gpGlobals->curtime + random->RandomFloat( 0.1, 0.5 );
 				m_flRealGroundSpeed = 0.0;
 			}
 			break;
@@ -2759,13 +2771,12 @@ void CBabyCrab::PrescheduleThink( void )
 			break;
 		}
 
-		m_flGroundSpeed = m_flRealGroundSpeed * m_flPlaybackRate;
+		m_flGroundSpeed = 1000.0f;
 	}
 	else
 	{
 		m_flPauseTime = gpGlobals->curtime - 1;
 	}
-#endif
 
 	BaseClass::PrescheduleThink();
 }
@@ -2791,7 +2802,7 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 
 			vecDir = ( vecRight + ( vecForward * 2 ) );
 			VectorNormalize( vecDir );
-			vecDir *= 150.0;
+			vecDir *= 75.0;
 
 			// This could be a problem. Since I'm adjusting the headcrab's gravity for flight, this check actually
 			// checks farther ahead than the crab will actually jump. (sjb)
@@ -2805,7 +2816,7 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 				GetMoveProbe()->MoveLimit( NAV_JUMP, GetAbsOrigin(), tr.endpos, MASK_NPCSOLID, GetEnemy(), &moveTrace );
 
 				// FIXME: Where should this happen?
-				m_vecJumpVel = moveTrace.vJumpVelocity;
+				m_vecJumpVel = moveTrace.vJumpVelocity * 0.5f;
 
 				if( !IsMoveBlocked( moveTrace ) )
 				{
@@ -2834,6 +2845,83 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 			else
 			{
 				// Can't jump, just fall through.
+				TaskComplete();
+			}
+		}
+		break;
+
+	case TASK_HEADCRAB_HARASS_HOP:
+		{
+			// Just pop up into the air like you're trying to get at the
+			// enemy, even though it's known you can't reach them.
+			if ( GetEnemy() )
+			{
+				Vector forward, up;
+
+				GetVectors( &forward, NULL, &up );
+
+				m_vecCommittedJumpPos = GetAbsOrigin();
+				m_vecCommittedJumpPos += up * 0.5f * random->RandomFloat( 80, 150 );
+				m_vecCommittedJumpPos += forward * 0.85f * random->RandomFloat( 32, 80 );
+
+				m_bCommittedToJump = true;
+
+				SetIdealActivity( ACT_RANGE_ATTACK1 );
+			}
+			else
+			{
+				TaskFail( "No enemy" );
+			}
+		}
+		break;
+
+	case TASK_HEADCRAB_HOP_OFF_NPC:
+		{
+			CBaseEntity *ground = GetGroundEntity();
+			if( ground )
+			{
+				// If jumping off of a physics object that the player is holding, create a 
+				// solver to prevent the headcrab from colliding with that object for a 
+				// short time.
+				if( ground && ground->VPhysicsGetObject() )
+				{
+					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+					{
+						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
+					}
+				}
+
+
+				Vector vecJumpDir; 
+
+				// Jump in some random direction. This way if the person I'm standing on is
+				// against a wall, I'll eventually get away.
+				
+				vecJumpDir.z = 0;
+				vecJumpDir.x = 0;
+				vecJumpDir.y = 0;
+				
+				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
+				{
+					vecJumpDir.x = random->RandomInt( -1, 1 ); 
+					vecJumpDir.y = random->RandomInt( -1, 1 );
+				}
+
+				vecJumpDir.NormalizeInPlace();
+
+				SetGroundEntity( NULL );
+				
+				if( HasHeadroom() )
+				{
+					// Bump up
+					MoveOrigin( Vector( 0, 0, 1 ) );
+				}
+				
+				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
+			}
+			else
+			{
+				// *shrug* I guess they're gone now. Or dead.
 				TaskComplete();
 			}
 		}
@@ -3549,7 +3637,7 @@ void CBlackHeadcrab::Spawn( void )
 	m_iHealth = sk_headcrab_poison_health.GetFloat();
 
 	NPCInit();
-	HeadcrabInit();
+	HeadcrabInitInline();
 }
 
 
@@ -4464,12 +4552,27 @@ AI_BEGIN_CUSTOM_NPC( npc_headcrab_poison, CBlackHeadcrab )
 AI_END_CUSTOM_NPC()
 
 
-AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
-AI_END_CUSTOM_NPC()
-
 AI_BEGIN_CUSTOM_NPC( npc_headcrab_fast, CFastHeadcrab )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE1 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE2 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE3 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE4 )
 AI_END_CUSTOM_NPC()
+
+AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
+AI_END_CUSTOM_NPC()
+
+FORCEINLINE void CBaseHeadcrab::HeadcrabInitInline()
+{
+	if ( m_bStartBurrowed )
+	{
+		SetBurrowedInline( true );
+		SetSchedule( SCHED_HEADCRAB_BURROW_WAIT );
+	}
+
+	if ( GetSpawnFlags() & SF_HEADCRAB_START_HANGING )
+	{
+		SetSchedule( SCHED_HEADCRAB_CEILING_WAIT );
+		m_flIlluminatedTime = -1;
+	}
+}

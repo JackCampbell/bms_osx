@@ -25,7 +25,21 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static const char *s_pszWeaponClassnames[WEAPON_MAX] =
+#ifndef CLIENT_DLL
+TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
+{
+	{ DMG_PARALYZE,		2 },
+	{ DMG_NERVEGAS,		2 },
+	{ DMG_POISON,		9 },
+	{ DMG_RADIATION,	2 },
+	{ DMG_DROWNRECOVER,	4 },
+	{ DMG_ACID,			2 },
+	{ DMG_SLOWBURN,		2 },
+	{ DMG_SLOWFREEZE,	2 },
+};
+#endif
+#line 28
+static const char *s_szWeaponClassNames[WEAPON_MAX] =
 {
 	"weapon_357",
 	"weapon_crossbow",
@@ -45,7 +59,7 @@ static const char *s_pszWeaponClassnames[WEAPON_MAX] =
 	"weapon_assassin_glock",
 };
 
-static const char *s_pszItemClassnames[ITEM_MAX] =
+static const char *s_szItemClassNames[ITEM_MAX] =
 {
 	"item_ammo_glock",
 	"item_ammo_mp5",
@@ -79,7 +93,7 @@ static const char *s_pszItemClassnames[ITEM_MAX] =
 	NULL,
 };
 
-static const char *s_pszAmmoNames[AMMO_MAX] =
+static const char *s_szAmmoNames[AMMO_MAX] =
 {
 	"default",
 	"9mm",
@@ -100,7 +114,7 @@ static const char *s_pszAmmoNames[AMMO_MAX] =
 	"SniperPenetratedRound",
 };
 
-static const char *s_pszDetenatorClassnames[DETENATOR_MAX] =
+static const char *s_szDetenatorClassNames[DETENATOR_MAX] =
 {
 	"grenade_mp5_contact",
 	"grenade_frag",
@@ -131,14 +145,14 @@ const char *WeaponIDToClassname( int iWeaponID )
 	if ( iWeaponID < 0 || iWeaponID >= WEAPON_MAX )
 		return "";
 
-	return s_pszWeaponClassnames[iWeaponID];
+	return s_szWeaponClassNames[iWeaponID];
 }
 
 int ClassnameToWeaponID( const char *pszClassname )
 {
 	for ( int i = 0; i < WEAPON_MAX; i++ )
 	{
-		if ( !strcmp( s_pszWeaponClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szWeaponClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -150,14 +164,14 @@ const char *ItemIDToClassname( int iItemID )
 	if ( iItemID < 0 || iItemID >= ITEM_MAX )
 		return "";
 
-	return s_pszItemClassnames[iItemID];
+	return s_szItemClassNames[iItemID];
 }
 
 int ClassnameToItemID( const char *pszClassname )
 {
 	for ( int i = 0; i < ITEM_MAX; i++ )
 	{
-		if ( !strcmp( s_pszItemClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szItemClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -169,14 +183,14 @@ const char *AmmoIDToAmmoName( int iAmmoID )
 	if ( iAmmoID < 1 || iAmmoID >= AMMO_MAX )
 		return "";
 
-	return s_pszAmmoNames[iAmmoID];
+	return s_szAmmoNames[iAmmoID];
 }
 
 int AmmoNameToAmmoID( const char *pszAmmoName )
 {
 	for ( int i = 0; i < AMMO_MAX; i++ )
 	{
-		if ( !strcmp( s_pszAmmoNames[i], pszAmmoName ) )
+		if ( !strcmp( s_szAmmoNames[i], pszAmmoName ) )
 			return i;
 	}
 
@@ -188,14 +202,14 @@ const char *DetenatorIDToClassname( int iDetenatorID )
 	if ( iDetenatorID < 0 || iDetenatorID >= DETENATOR_MAX )
 		return "";
 
-	return s_pszDetenatorClassnames[iDetenatorID];
+	return s_szDetenatorClassNames[iDetenatorID];
 }
 
 int ClassnameToDetenatorID( const char *pszClassname )
 {
 	for ( int i = 0; i < DETENATOR_MAX; i++ )
 	{
-		if ( !strcmp( s_pszDetenatorClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szDetenatorClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -451,11 +465,6 @@ Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, 
 	return vec3_origin;
 }
 
-static bool IsInvalidBoneMergeOrigin( const Vector &vec )
-{
-	return vec.x == FLT_MAX && vec.y == FLT_MAX && vec.z == FLT_MAX;
-}
-
 bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAngles, CBaseAnimating *pFollow )
 {
 	if ( !pEntity )
@@ -561,9 +570,6 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 		}
 	}
 
-	if ( IsInvalidBoneMergeOrigin( vecOrigin ) )
-		return false;
-
 	return vecOrigin.IsValid();
 }
 
@@ -578,8 +584,7 @@ bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vec
 	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
-	vecOrigin = pOwner->EyePosition();
-	vecOrigin.z -= 10.0f;
+	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
 	angAngles = pOwner->EyeAngles();
 
 	return true;
@@ -587,43 +592,47 @@ bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vec
 
 bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return false;
-
-	vecOrigin = pOwner->EyePosition();
-	angAngles = pOwner->EyeAngles();
-
-	Vector vecForward;
-	AngleVectors( angAngles, &vecForward );
-
-	if ( !GenerateBoneMergePosition( pEntity, vecOrigin, angAngles, pOwner ) )
+	if ( pOwner )
 	{
 		vecOrigin = pOwner->EyePosition();
 		angAngles = pOwner->EyeAngles();
+
+		Vector vecForward;
+		AngleVectors( angAngles, &vecForward );
+
+		if ( GenerateBoneMergePosition( pEntity, vecOrigin, angAngles, pOwner ) )
+		{
+			trace_t tr;
+			if ( pOwner->MyCombatCharacterPointer() )
+			{
+				CTraceFilterSkipTwoEntities filter( pOwner, pOwner->MyCombatCharacterPointer()->GetActiveWeapon(), COLLISION_GROUP_NONE );
+				UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
+			}
+			else
+			{
+				CTraceFilterSimple filter( pOwner, COLLISION_GROUP_NONE );
+				UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
+			}
+
+			vecOrigin = tr.endpos;
+
+			vecForward = tr.endpos - tr.startpos;
+			if ( !vecForward.IsZero() )
+			{
+				vecForward.NormalizeInPlace();
+				VectorAngles( vecForward, angAngles );
+			}
+		}
+		else
+		{
+			vecOrigin = pOwner->EyePosition();
+			angAngles = pOwner->EyeAngles();
+		}
+
 		return true;
 	}
 
-	trace_t tr;
-	if ( pOwner->MyCombatCharacterPointer() )
-	{
-		CTraceFilterSkipTwoEntities filter( pOwner, pOwner->MyCombatCharacterPointer()->GetActiveWeapon(), COLLISION_GROUP_NONE );
-		UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
-	}
-	else
-	{
-		CTraceFilterSimple filter( pOwner, COLLISION_GROUP_NONE );
-		UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
-	}
-
-	vecOrigin = tr.endpos;
-
-	Vector vecDir = tr.endpos - tr.startpos;
-	if ( vecDir.IsZero() )
-		return true;
-
-	VectorNormalize( vecDir );
-	VectorAngles( vecDir, angAngles );
-	return true;
+	return false;
 }
 
 CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner )
@@ -671,7 +680,7 @@ CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBa
 
 void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
 {
-	vec.Init();
+	vec.z = 0.0f; vec.y = 0.0f; vec.x = 0.0f;
 
 	if ( !pKV || !pszKey )
 		return;
@@ -780,5 +789,5 @@ const char *DamageIDToClassname( unsigned int iDamageID )
 
 unsigned int ClassnameToDamageID( const char *pszClassname )
 {
-	return s_damageClassNames->GetToken( pszClassname );
+	return s_damageClassNames->GetTokenI( pszClassname );
 }

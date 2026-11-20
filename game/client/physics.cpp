@@ -23,6 +23,9 @@
 #include "fx_water.h"
 #include "positionwatcher.h"
 #include "vphysics/constraints.h"
+#include "engine/ivdebugoverlay.h"
+#include "vphysics/friction.h"
+#line 26
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -30,6 +33,14 @@
 extern IFileSystem *filesystem;
 
 ConVar	cl_phys_timescale( "cl_phys_timescale", "1.0", FCVAR_CHEAT, "Sets the scale of time for client-side physics (ragdolls)" );
+static ConVar	cl_phys_maxticks( "cl_phys_maxticks", "0", FCVAR_NONE, "Sets the max number of physics ticks allowed for client-side physics (ragdolls)" );
+ConVar phys_debug_check_contacts( "phys_debug_check_contacts", "0" );
+ConVar cl_phys_show_active( "cl_phys_show_active", "0", FCVAR_CHEAT );
+
+// blocked entity detecting
+static ConVar cl_phys_block_fraction("cl_phys_block_fraction", "0.1");
+static ConVar cl_phys_block_dist("cl_phys_block_dist","1.0");
+#line 33
 
 void PrecachePhysicsSounds( void );
 
@@ -38,6 +49,15 @@ void PrecachePhysicsSounds( void );
 
 extern IVEngineClient *engine;
 
+struct penetrateevent_t
+{
+	C_BaseEntity *pEntity0;
+	C_BaseEntity *pEntity1;
+	float		startTime;
+	float		timeStamp;
+};
+
+#line 41
 class CCollisionEvent : public IPhysicsCollisionEvent, public IPhysicsCollisionSolver, public IPhysicsObjectEvent
 {
 public:
@@ -65,6 +85,9 @@ public:
 
 	void	UpdateFluidEvents( void );
 	void	UpdateTouchEvents( void );
+	void	UpdatePenetrateEvents();
+
+	void	LevelShutdown();
 
 	// IPhysicsCollisionSolver
 	int		ShouldCollide( IPhysicsObject *pObj0, IPhysicsObject *pObj1, void *pGameData0, void *pGameData1 );
@@ -123,13 +146,18 @@ private:
 	void	AddTouchEvent( C_BaseEntity *pEntity0, C_BaseEntity *pEntity1, int touchType, const Vector &point, const Vector &normal );
 	void	DispatchStartTouch( C_BaseEntity *pEntity0, C_BaseEntity *pEntity1, const Vector &point, const Vector &normal );
 	void	DispatchEndTouch( C_BaseEntity *pEntity0, C_BaseEntity *pEntity1 );
+	void	FindOrAddPenetrateEvent( C_BaseEntity *pEntity0, C_BaseEntity *pEntity1 );
 
 	friction_t					m_current[8];
 	CUtlVector<fluidevent_t>	m_fluidEvents;
 	CUtlVector<touchevent_t>	m_touchEvents;
+	CUtlVector<penetrateevent_t> m_penetrateEvents;
 	int							m_inCallback;
 	bool						m_bBufferTouchEvents;
+
+	float						m_flLastSplashTime;
 };
+#line 133
 
 CCollisionEvent g_Collisions;
 
@@ -195,7 +223,35 @@ void PhysicsReset()
 }
 
 
-ConVar cl_ragdoll_collide( "cl_ragdoll_collide", "0" );
+static CBaseEntity *FindPhysicsBlocker( IPhysicsObject *pPhysics )
+{
+	IPhysicsFrictionSnapshot *pSnapshot = pPhysics->CreateFrictionSnapshot();
+	CBaseEntity *pBlocker = NULL;
+	float maxVel = 10.0f;
+	while ( pSnapshot->IsValid() )
+	{
+		IPhysicsObject *pOther = pSnapshot->GetObject(1);
+		if ( pOther->IsMoveable() )
+		{
+			CBaseEntity *pOtherEntity = static_cast<CBaseEntity *>(pOther->GetGameData());
+			float force = pSnapshot->GetNormalForce();
+			float vel = force * pOther->GetInvMass();
+			if ( vel > maxVel )
+			{
+				pBlocker = pOtherEntity;
+				maxVel = vel;
+			}
+
+		}
+		pSnapshot->NextFrictionData();
+	}
+	pPhysics->DestroyFrictionSnapshot( pSnapshot );
+
+	return pBlocker;
+}
+
+#line 198
+ConVar cl_ragdoll_collide( "cl_ragdoll_collide", "1" );
 
 int CCollisionEvent::ShouldCollide( IPhysicsObject *pObj0, IPhysicsObject *pObj1, void *pGameData0, void *pGameData1 )
 #if _DEBUG
@@ -304,10 +360,31 @@ int CCollisionEvent::ShouldCollide_2( IPhysicsObject *pObj0, IPhysicsObject *pOb
 int CCollisionEvent::ShouldSolvePenetration( IPhysicsObject *pObj0, IPhysicsObject *pObj1, void *pGameData0, void *pGameData1, float dt )
 {
 	CallbackContext callback(this);
+	C_BaseEntity *pEntity0 = static_cast<C_BaseEntity *>(pGameData0);
+	C_BaseEntity *pEntity1 = static_cast<C_BaseEntity *>(pGameData1);
+
+	// solve it yourself here and return 0, or have the default implementation do it
+	if ( pEntity0 > pEntity1 )
+	{
+		// swap sort
+		CBaseEntity *pTmp = pEntity0;
+		pEntity0 = pEntity1;
+		pEntity1 = pTmp;
+		IPhysicsObject *pTmpObj = pObj0;
+		pObj0 = pObj1;
+		pObj1 = pTmpObj;
+	}
+
+	if ( !pEntity0 || !pEntity1 )
+		return 1;
+
+	unsigned short gameFlags0 = pObj0->GetGameFlags();
+	unsigned short gameFlags1 = pObj1->GetGameFlags();
+
 	// solve it yourself here and return 0, or have the default implementation do it
 	if ( pGameData0 == pGameData1 )
 	{
-		if ( pObj0->GetGameFlags() & FVPHYSICS_PART_OF_RAGDOLL )
+		if ( gameFlags0 & FVPHYSICS_PART_OF_RAGDOLL )
 		{
 			// this is a ragdoll, self penetrating
 			C_BaseEntity *pEnt = reinterpret_cast<C_BaseEntity *>(pGameData0);
@@ -324,9 +401,20 @@ int CCollisionEvent::ShouldSolvePenetration( IPhysicsObject *pObj0, IPhysicsObje
 			}
 		}
 	}
+	else if ( (gameFlags0|gameFlags1) & FVPHYSICS_PART_OF_RAGDOLL )
+	{
+		// ragdoll penetrating shadow object, just give up for now
+		if ( pObj0->GetShadowController() || pObj1->GetShadowController() )
+		{
+			FindOrAddPenetrateEvent( pEntity0, pEntity1 );
+			return true;
+		}
+
+	}
 
 	return true;
 }
+#line 330
 
 
 // A class that implements an IClientSystem for physics
@@ -403,6 +491,7 @@ void CPhysicsSystem::LevelShutdownPreEntity()
 
 void CPhysicsSystem::LevelShutdownPostEntity()
 {
+	g_Collisions.LevelShutdown();
 	if ( physenv )
 	{
 		// environment destroys all objects
@@ -417,6 +506,7 @@ void CPhysicsSystem::LevelShutdownPostEntity()
 	physenv = NULL;
 	g_PhysWorldObject = NULL;
 }
+#line 420
 
 void CPhysicsSystem::AddImpactSound( void *pGameData, IPhysicsObject *pObject, int surfaceProps, int surfacePropsHit, float volume, float speed )
 {
@@ -431,6 +521,45 @@ void CPhysicsSystem::Update( float frametime )
 }
 
 
+struct blocklist_t
+{
+	C_BaseEntity *pEntity;
+	int firstBlockFrame;
+	int lastBlockFrame;
+};
+static blocklist_t g_BlockList[4];
+
+bool IsBlockedShouldDisableCollisions( C_BaseEntity *pEntity )
+{
+	int listCount = ARRAYSIZE(g_BlockList);
+	int available = -1;
+	for ( int i = 0; i < listCount; i++ )
+	{
+		if ( gpGlobals->framecount - g_BlockList[i].lastBlockFrame > 4 )
+		{
+			available = i;
+			g_BlockList[i].pEntity = NULL;
+		}
+		if ( g_BlockList[i].pEntity == pEntity )
+		{
+			available = i;
+			break;
+		}
+	}
+	if ( available )
+	{
+		if ( g_BlockList[available].pEntity != pEntity )
+		{
+			g_BlockList[available].pEntity = pEntity;
+			g_BlockList[available].firstBlockFrame = gpGlobals->framecount;
+		}
+		g_BlockList[available].lastBlockFrame = gpGlobals->framecount;
+		if ( g_BlockList[available].lastBlockFrame - g_BlockList[available].firstBlockFrame > 2 )
+			return true;
+	}
+	return false;
+}
+
 void CPhysicsSystem::PhysicsSimulate()
 {
 	VPROF_BUDGET( "CPhysicsSystem::PhysicsSimulate", VPROF_BUDGETGROUP_PHYSICS );
@@ -438,13 +567,21 @@ void CPhysicsSystem::PhysicsSimulate()
 
 	if ( physenv )
 	{
-		tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s %d", __FUNCTION__, physenv->GetActiveObjectCount() );
-
 		g_Collisions.BufferTouchEvents( true );
-#ifdef _DEBUG
-		physenv->DebugCheckContacts();
-#endif
-		physenv->Simulate( frametime * cl_phys_timescale.GetFloat() );
+		if( phys_debug_check_contacts.GetBool() && physenv )
+		{
+			physenv->DebugCheckContacts();
+		}
+		frametime *= cl_phys_timescale.GetFloat();
+
+		int maxTicks = cl_phys_maxticks.GetInt();
+		if ( maxTicks )
+		{
+			float maxFrameTime = physenv->GetNextFrameTime() - physenv->GetSimulationTime() + physenv->GetSimulationTimestep() * maxTicks - 1e-4f;
+			frametime = clamp( frametime, 0, maxFrameTime );
+		}
+
+		physenv->Simulate( frametime );
 
 		int activeCount = physenv->GetActiveObjectCount();
 		IPhysicsObject **pActiveList = NULL;
@@ -463,16 +600,75 @@ void CPhysicsSystem::PhysicsSimulate()
 						pEntity->CollisionProp()->MarkSurroundingBoundsDirty();
 					}
 					pEntity->VPhysicsUpdate( pActiveList[i] );
+					IPhysicsShadowController *pShadow = pActiveList[i]->GetShadowController();
+					if ( pShadow )
+					{
+						// active shadow object, check for error
+						Vector pos, targetPos;
+						QAngle rot, targetAngles;
+						pShadow->GetTargetPosition( &targetPos, &targetAngles );
+						pActiveList[i]->GetPosition( &pos, &rot );
+						Vector delta = targetPos - pos;
+						float dist = VectorNormalize(delta);
+						bool bBlocked = false;
+						if ( dist > cl_phys_block_dist.GetFloat() )
+						{
+							Vector vel;
+							pActiveList[i]->GetImplicitVelocity( &vel, NULL );
+							float proj = DotProduct(vel, delta);
+							if ( proj < dist * cl_phys_block_fraction.GetFloat() )
+							{
+								bBlocked = true;
+							}
+						}
+						Vector targetAxis;
+						float deltaTargetAngle;
+						RotationDeltaAxisAngle( rot, targetAngles, targetAxis, deltaTargetAngle );
+						if ( fabsf(deltaTargetAngle) > 0.5f )
+						{
+							AngularImpulse angVel;
+							pActiveList[i]->GetImplicitVelocity( NULL, &angVel );
+							float proj = DotProduct( angVel, targetAxis ) * Sign(deltaTargetAngle);
+							if ( proj < (fabsf(deltaTargetAngle) * cl_phys_block_fraction.GetFloat()) )
+							{
+								bBlocked = true;
+							}
+						}
+
+						if ( bBlocked )
+						{
+							C_BaseEntity *pBlocker = FindPhysicsBlocker( pActiveList[i] );
+							if ( pBlocker )
+							{
+								if ( IsBlockedShouldDisableCollisions( pEntity ) )
+								{
+									PhysDisableEntityCollisions( pEntity, pBlocker );
+									pActiveList[i]->RecheckContactPoints();
+								}
+							}
+						}
+					}
+				}
+			}
+			if ( cl_phys_show_active.GetBool() )
+			{
+				for ( int i = 0; i < activeCount; i++ )
+				{
+					CBaseEntity *pEntity = reinterpret_cast<CBaseEntity *>(pActiveList[i]->GetGameData());
+					if ( pEntity )
+					{
+						debugoverlay->AddBoxOverlay( pEntity->GetAbsOrigin(), pEntity->CollisionProp()->OBBMins(), pEntity->CollisionProp()->OBBMaxs(), pEntity->GetAbsAngles(), 255, 255, 0, 8, 0 );
+					}
 				}
 			}
 		}
-		
+
 		g_Collisions.BufferTouchEvents( false );
 		g_Collisions.FrameUpdate();
+		physicssound::PlayImpactSounds( m_impactSounds );
 	}
-	physicssound::PlayImpactSounds( m_impactSounds );
 }
-
+#line 476
 
 void PhysicsSimulate()
 {
@@ -483,7 +679,9 @@ void PhysicsSimulate()
 
 CCollisionEvent::CCollisionEvent( void ) 
 { 
+	m_flLastSplashTime = 0.0f;
 }
+#line 487
 
 void CCollisionEvent::ObjectSound( int index, vcollisionevent_t *pEvent )
 {
@@ -528,7 +726,15 @@ void CCollisionEvent::FrameUpdate( void )
 	UpdateFrictionSounds();
 	UpdateTouchEvents();
 	UpdateFluidEvents();
+	UpdatePenetrateEvents();
 }
+
+void CCollisionEvent::LevelShutdown()
+{
+	m_penetrateEvents.RemoveAll();
+	m_flLastSplashTime = 0.0f;
+}
+#line 532
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -933,6 +1139,48 @@ float CCollisionEvent::DeltaTimeSinceLastFluid( CBaseEntity *pEntity )
 	return FLUID_TIME_MAX;
 }
 
+void CCollisionEvent::FindOrAddPenetrateEvent( C_BaseEntity *pEntity0, C_BaseEntity *pEntity1 )
+{
+	int count = m_penetrateEvents.Count();
+	for ( int i = 0; i < count; i++ )
+	{
+		if ( m_penetrateEvents[i].pEntity0 == pEntity0 && m_penetrateEvents[i].pEntity1 == pEntity1 )
+		{
+			m_penetrateEvents[i].timeStamp = gpGlobals->curtime;
+			return;
+		}
+	}
+	int index = m_penetrateEvents.AddToTail();
+	m_penetrateEvents[index].pEntity0 = pEntity0;
+	m_penetrateEvents[index].pEntity1 = pEntity1;
+	m_penetrateEvents[index].startTime = gpGlobals->curtime;
+	m_penetrateEvents[index].timeStamp = gpGlobals->curtime;
+}
+
+void CCollisionEvent::UpdatePenetrateEvents()
+{
+	const float MAX_PENETRATION_TIME = 3.0f;
+
+	for ( int i = m_penetrateEvents.Count()-1; i >= 0; --i )
+	{
+		float timeSincePenetration = gpGlobals->curtime - m_penetrateEvents[i].timeStamp;
+		if ( timeSincePenetration > 0.1f )
+		{
+			m_penetrateEvents.FastRemove(i);
+			continue;
+		}
+		float timeInPenetration = m_penetrateEvents[i].timeStamp - m_penetrateEvents[i].startTime;
+		// it's been too long, just give up and disable collisions
+		if ( timeInPenetration > MAX_PENETRATION_TIME )
+		{
+			PhysDisableEntityCollisions( m_penetrateEvents[i].pEntity0, m_penetrateEvents[i].pEntity1 );
+			m_penetrateEvents.FastRemove(i);
+			continue;
+		}
+	}
+}
+
+#line 936
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : *pObject - 
@@ -953,9 +1201,17 @@ void CCollisionEvent::FluidStartTouch( IPhysicsObject *pObject, IPhysicsFluidCon
 		if ( timeSinceLastCollision < 0.5f )
 			return;
 
+		// prevent too many splashes spawning at once across different entities
+		float flGlobalTimeSinceLastSplash = gpGlobals->curtime - m_flLastSplashTime;
+		if ( flGlobalTimeSinceLastSplash < 0.1f )
+			return;
+
 		PhysicsSplash( pFluid, pObject, pEntity );
+
+		m_flLastSplashTime = gpGlobals->curtime;
 	}
 }
+#line 959
 
 //-----------------------------------------------------------------------------
 // Purpose: 

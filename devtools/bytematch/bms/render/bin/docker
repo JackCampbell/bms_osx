@@ -1,0 +1,37 @@
+#!/bin/bash
+# PATH shim used by render.sh / tu.sh / cc1.sh / svar.py / sweep.sh:
+# - gives unnamed `docker run` containers a lane-prefixed name
+# - when FASTAS=1, compiles in the amd64 scout image with COMPILER_PATH pointing at the
+#   i386 image's GNU as 2.22 ($I386AS) so cc1plus runs under Rosetta (~4x faster) while
+#   preserving retail's i386 jump relaxation.
+self=$(cd "$(dirname "$0")" && pwd)
+PATH=$(echo ":$PATH:" | sed "s|:$self:|:|g; s|^:||; s|:$||")
+if [ "$1" = run ]; then
+  shift
+  extra=()
+  has_name=0
+  for a in "$@"; do
+    case "$a" in --name|--name=*) has_name=1 ;; esac
+  done
+  [ "$has_name" = 0 ] && extra+=(--name "render-r2-$$-$RANDOM")
+  args=()
+  if [ "${FASTAS:-0}" = 1 ]; then
+    i386as="${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}"
+    if [ ! -x "$i386as/as" ]; then
+      echo "FASTAS=1: missing i386as wrapper at $i386as/as" >&2
+      exit 1
+    fi
+    extra+=(-v "$i386as:/i386as:ro" -e COMPILER_PATH=/i386as)
+    for a in "$@"; do
+      if [ "$a" = "registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0" ]; then
+        args+=("registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0")
+      else
+        args+=("$a")
+      fi
+    done
+  else
+    args=("$@")
+  fi
+  exec docker run "${extra[@]}" "${args[@]}"
+fi
+exec docker "$@"

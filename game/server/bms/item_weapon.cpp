@@ -65,27 +65,28 @@ public:
 			return false;
 
 		int iAmmoID = GetAmmoID();
+		int nPrimaryAmmo = -1;
+		int nSecondaryAmmo = -1;
 
 		const char *pszClassname = WeaponIDToClassname( GetWeaponID() );
 		if ( pszClassname && pszClassname[0] )
 		{
-			int nPrimaryAmmo = -1;
-			int nSecondaryAmmo = -1;
-
 			ParamsHandle_t hParams = GetParamsManager()->GetParamsInstanceHandle( pszClassname );
 			if ( hParams != GetParamsManager()->GetInvalidInstanceHandle() )
 			{
 				weaponParams_t *pParams = static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( hParams ) );
-				if ( pParams && iAmmoID > 0 )
+				if ( pParams )
 				{
-					if ( iAmmoID == pParams->m_nPrimaryAmmoType )
+					if ( iAmmoID > 0 )
 					{
-						nPrimaryAmmo = GetAmmoCount();
-					}
-
-					if ( iAmmoID == pParams->m_nSecondaryAmmoType )
-					{
-						nSecondaryAmmo = GetAmmoCount();
+						if ( iAmmoID == pParams->m_nPrimaryAmmoType )
+						{
+							nPrimaryAmmo = GetAmmoCount();
+						}
+						else if ( iAmmoID == pParams->m_nSecondaryAmmoType )
+						{
+							nSecondaryAmmo = GetAmmoCount();
+						}
 					}
 				}
 			}
@@ -119,15 +120,18 @@ public:
 
 	virtual void DoRespawn( void )
 	{
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_item.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnitem.pick" );
+			if ( sv_mp_spawneffect_item.GetBool() )
+			{
+				EmitSound( "item_spawnitem.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		BaseClass::DoRespawn();

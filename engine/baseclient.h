@@ -167,6 +167,7 @@ public:
 	virtual void	SetUserCVar( const char *cvar, const char *value);
 	virtual void	FreeBaselines();
 	virtual bool	IgnoreTempEntity( CEventInfo *event );
+			void	FillSignOnFullServerInfo( NET_SignonState &state );
 	
 	void			SetSteamID( const CSteamID &steamID );
 

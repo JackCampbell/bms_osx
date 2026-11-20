@@ -183,6 +183,7 @@ public:
 
 private:
 	void				UpdateMovementGesture( Activity activity, float flWeight );
+	FORCEINLINE void	UpdateMovementGestureInline( Activity activity, float flWeight );
 	void				UpdateMovementGestureWeights( void );
 	void				ShootEnergyBall( const char *pszAttachment, int bThunderball );
 

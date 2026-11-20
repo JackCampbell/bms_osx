@@ -66,8 +66,8 @@ BEGIN_VS_SHADER_FLAGS( grdisk, "Help for grdisk", SHADER_NOT_EDITABLE )
 			SET_DYNAMIC_PIXEL_SHADER( grdisk_ps30 );
 
 			GPU_GodRayState_t state = pShaderAPI->GetGodRayState();
-			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_nData1, 8 );
-			pShaderAPI->SetPixelShaderConstant( 9, &state.m_flData2, 8 );
+			pShaderAPI->SetVertexShaderConstant( 14, ( float * )state.m_matWorldSpace.Base(), 8 );
+			pShaderAPI->SetPixelShaderConstant( 9, &state.m_flDensity, 8 );
 
 			float vTime[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			vTime[0] = pShaderAPI->CurrentTime();
