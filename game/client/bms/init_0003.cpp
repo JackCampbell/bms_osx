@@ -101,7 +101,7 @@ void CDominationMarker::Draw()
 			continue;
 
 		Vector vecOrigin = pPlayer->WorldSpaceCenter();
-		const Vector &vecViewRight = CurrentViewRight();
+		Vector vecViewRight = CurrentViewRight();
 		if ( fabs( vecViewRight.z ) > 0.95 )
 			continue;
 

@@ -401,9 +401,10 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 		if ( m_ArmorValue > 0 )
 		{
 			CEffectData data;
-			data.m_vNormal = ptr->startpos - ptr->endpos;
-			VectorNormalize( data.m_vNormal );
-			VectorMA( ptr->endpos, 5.0f, data.m_vNormal, data.m_vOrigin );
+			Vector vecNormal = ptr->startpos - ptr->endpos;
+			VectorNormalize( vecNormal );
+			VectorMA( ptr->endpos, 5.0f, vecNormal, data.m_vOrigin );
+			data.m_vNormal = vecNormal;
 
 			CPASFilter filter( data.m_vOrigin );
 			te->DispatchEffect( filter, 0.0, data.m_vOrigin, "ArmorEnergyImpact", data );
@@ -484,14 +485,18 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 
 		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 		C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
-		if ( pViewModel && pWeapon && pViewModel->ShouldDraw() && pWeapon->IsWeaponVisible() && pViewModel->GetMuzzleAttachment() > 0 )
-			return;
+		if ( !pViewModel || !pWeapon || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() || pViewModel->GetMuzzleAttachment() <= 0 )
+		{
+			ReleaseFlashlight();
+		}
+		return;
 	}
 	else if ( this != GetLocalOrObservedPlayer() )
 	{
 		if ( !IsEffectActive( EF_DIMLIGHT ) || !r_flashlight_3rd_draw.GetBool() )
 		{
 			TurnOffFlashlight();
+			ReleaseFlashlight();
 		}
 		else
 		{
@@ -546,10 +551,14 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 					return;
 				}
 			}
+
+			ReleaseFlashlight();
 		}
 	}
-
-	ReleaseFlashlight();
+	else
+	{
+		ReleaseFlashlight();
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1043,8 +1052,7 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 	QAngle angView;
 	QAngle angEyes = EyeAngles();
 
-	Vector vecDir = m_vecAutoAimPoint - EyePosition();
-	vecDir.NormalizeInPlace();
+	Vector vecDir = ( m_vecAutoAimPoint - EyePosition() ).Normalized();
 
 	VectorAngles( vecDir, angTarget );
 
