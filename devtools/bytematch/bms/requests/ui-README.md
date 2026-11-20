@@ -171,4 +171,21 @@ the table) only became strict-exact with that name; bms-ui-r2 uses `LOCALIZE_INT
 file meanwhile. Other users in the tree: `replay/replaysystem.cpp`, `utils/hlfaceposer/mdlviewer.cpp`.
 
 Lead (not filed): `public/bone_setup.cpp` `CBoneSetup::AccumulatePose` in retail GameUI.so (0x1cb5f0) warns
-`"%s: Non-finite cycle detected in pose: %f!"`, which our copy lacks (CS:GO-era check).
+`"%s: Non-finite cycle detected in pose: %f!"`, which our copy lacks (CS:GO-era check). (Landed in bms-headers-r2 c92fc0f90; `ui-ilocalize-version.patch` landed in 3a39b6803.)
+
+## ui-isurface-compareexchange-uint32.patch (to bms-headers-r2, land together with bms-ui-r2 and bms-ccl-hud)
+
+`public/vgui/ISurface.h`: `CompareExchangeTextureShareableLock` returns `uint32` (not `bool`), matching
+`IShaderAPI`/`ITexture::CompareExchangeShareableTextureLock`:
+- Retail `vguimatsurface.so` 0x740a0 (`CTextureDictionary::CompareExchangeShareableTextureLock`) calls
+  `ITexture` slot 13 and returns `%eax` directly with no `testl %eax, %eax; setne %al` (ours emits
+  `setne %al` because of `bool`).
+- Retail `BlackMesaUI.so` 0x120e3 (`BlackMesaUIRenderer::render`) tests the return of
+  `IProxyUIEngineClient::CompareExchangeShareableTextureLock(0x21d, 0)` with `testl %eax, %eax; je ...`
+  (32-bit `unsigned int`, not `bool` `testb %al, %al`).
+- Retail `client.so` 0x3ff370 / 0x415b70 (`ProxyUIEngineClient` / `ProxyUIRootPanel`) forward `ISurface`'s
+  return value directly.
+Int-4 commit `5880c29e` (`IProxyUIEngineClient::CompareExchangeShareableTextureLock` returning `bool`) is
+therefore not taken on `bms-ui-r2`; once `ISurface.h` returns `uint32`, `vguimatsurface` (`MatSystemSurface`
+and `TextureDictionary`), `bms-ccl-hud` (`ProxyUIRootPanel` and `ProxyUIEngineClient`) and `BlackMesaUI`
+all agree on `uint32` / `unsigned int`.
