@@ -28,13 +28,13 @@
 
 // This needs to match the value in gl_lightmap.h
 // Need to dynamically allocate the weights and light values in radial_t to make this variable.
-#define MAX_BRUSH_LIGHTMAP_DIM_WITHOUT_BORDER 32
+#define MAX_BRUSH_LIGHTMAP_DIM_WITHOUT_BORDER 61
 // This is one more than what vbsp cuts for to allow for rounding errors
-#define MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER	35
+#define MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER	64
 
 // We can have larger lightmaps on displacements
-#define MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER	125
-#define MAX_DISP_LIGHTMAP_DIM_INCLUDING_BORDER	128
+#define MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER	253
+#define MAX_DISP_LIGHTMAP_DIM_INCLUDING_BORDER	256
 
 
 // This is the actual max.. (change if you change the brush lightmap dim or disp lightmap dim
@@ -396,6 +396,13 @@ struct dheader_t
 // level feature flags
 #define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_NONHDR 0x00000001	// was processed by vrad with -staticproplighting, no hdr data
 #define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR    0x00000002   // was processed by vrad with -staticproplighting, in hdr
+#define LVLFLAGS_LIGHTMAP_ALPHA							0x00000004	// CS:GO: lightmaps carry alpha
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3			0x00000008	// CS:GO: three static prop lighting streams
+#define LVLFLAGS_LIGHTMAP_ALPHA_3						0x00000010	// CS:GO: newer alpha data for CSM blending
+#define LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT		0x00000020	// Black Mesa (names ours, from the retail globals)
+#define LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE				0x00000040
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS	0x00001000
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE		0x00002000
 
 struct dflagslump_t
 {
@@ -638,7 +645,7 @@ public:
 };
 
 #define MAX_MULTIBLEND_CHANNELS		4
-
+#define DISP_MULTIBLEND_PROP_THRESHOLD	2.0f
 #define DISP_INFO_FLAG_HAS_MULTIBLEND	0x40000000
 #define DISP_INFO_FLAG_MAGIC			0x80000000
 

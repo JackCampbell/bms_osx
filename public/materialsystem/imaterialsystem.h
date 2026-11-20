@@ -449,6 +449,12 @@ struct FlashlightState_t
 		m_fOrthoBottom = 1.0f;
 	}
 
+	FlashlightState_t &operator=( const FlashlightState_t &src )
+	{
+		memcpy( this, &src, sizeof( FlashlightState_t ) );
+		return *this;
+	}
+
 	Vector m_vecLightOrigin;
 	Quaternion m_quatOrientation;
 	float m_NearZ;
@@ -1189,6 +1195,19 @@ enum GPU_GBUFFER_MODES_TYPE_T
 // a matrix and eight floats, 0x78 bytes. Member names are ours.
 struct GPU_GBCsmData_t
 {
+	GPU_GBCsmData_t() : m_bData0( false ), m_bData1( false ), m_flData0( 0.0f ), m_flData1( 0.0f ), m_flData2( 0.0f ), m_flData3( 0.0f )
+	{
+		MatrixSetIdentity( m_matData0 );
+		m_flData4 = 0.0f;
+		m_flData5 = 0.0f;
+		m_flData6 = 0.0f;
+		m_flData7 = 0.0f;
+		m_flData8 = 0.0f;
+		m_flData9 = 0.0f;
+		m_flData10 = 0.0f;
+		m_flData11 = 0.0f;
+	}
+
 	bool m_bData0;
 	bool m_bData1;
 	bool m_bData2;
@@ -1254,7 +1273,8 @@ struct GPU_GodRayState_t
 	GPU_GodRayState_t() : m_flData1( -1.0f ) {}
 
 	float m_flDepth;				// projected depth of the light, 1 for directional rays
-	int m_nData0[6];
+	Vector m_vecData0a;
+	Vector m_vecData0b;
 	int _nBlurSampleCombo;			// np_gr_quality_sample_count
 	bool bWorldSpace;
 	VMatrix m_matWorldSpace;		// disk placement of world-space point rays
@@ -1279,31 +1299,41 @@ struct GPU_GodRayState_t
 	Vector4D m_vecDiskParams;		// alpha disk inner, alpha disk outer, tone map rays, tone map disk
 };
 
+// Copied member by member on assignment (floats through SSE) but bitwise on copy construction,
+// so it can't be a Vector4D (user-provided copy constructor) or a float array.
+struct GPU_XogVector4_t
+{
+	Vector xyz;
+	float w;
+	operator const float *() const { return xyz.Base(); }
+};
+
 struct GPU_XogState_t
 {
 	int _nType;
 	int _nColorMode;
 	int _nReserved;
 	int _nVolHeightEnabled;
-	float _vCenter[4];
-	float _vExtents[4];
+	GPU_XogVector4_t _vCenter;
+	GPU_XogVector4_t _vExtents;
 	VMatrix _matVolume;
 	VMatrix _matVolumeInv;
 	VMatrix _matView;
 	VMatrix _matProj;
-	float _vColorTop[4];
-	float _vColorBottom[4];
-	float _vSkyColor[4];
-	float _vSkyParams[4];
-	float _vDistParams[4];
-	float _vHeightParams[4];
-	float _vNoise1Speed[4];
-	float _vNoise1Tiling[4];
-	float _vNoise2Speed[4];
-	float _vNoise2Tiling[4];
-	float _vVolumeCenter[4];
-	float _vVolumeParams[4];
-	float _vVolumeExtents[4];
+	GPU_XogVector4_t _vColorTop;
+	GPU_XogVector4_t _vColorBottom;
+	Vector _vSkyColor;
+	int _nSkyColorW;
+	GPU_XogVector4_t _vSkyParams;
+	GPU_XogVector4_t _vDistParams;
+	GPU_XogVector4_t _vHeightParams;
+	GPU_XogVector4_t _vNoise1Speed;
+	GPU_XogVector4_t _vNoise1Tiling;
+	GPU_XogVector4_t _vNoise2Speed;
+	GPU_XogVector4_t _vNoise2Tiling;
+	GPU_XogVector4_t _vVolumeCenter;
+	GPU_XogVector4_t _vVolumeParams;
+	GPU_XogVector4_t _vVolumeExtents;
 };
 
 struct GPU_NIHI_SHIELD_DATA_t
@@ -1311,7 +1341,8 @@ struct GPU_NIHI_SHIELD_DATA_t
 	bool bSkipImpactPoints;
 	Vector4D m_vecData0;
 	Vector4D m_vecData1;
-	Vector4D m_vecParams;
+	Vector m_vecParams;
+	float m_flParamsW;
 	Vector4D m_vecData2[20];
 	Vector4D m_vecData3[20];
 };
