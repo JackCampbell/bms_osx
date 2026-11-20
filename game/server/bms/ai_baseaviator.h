@@ -139,23 +139,23 @@ template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 {
 	trace_t tr;
+	auto checkOffset = [&]( const Vector &vecDir, float flDistance )
+	{
+		UTIL_TraceHull( vecGoal, vecGoal + vecDir * flDistance, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+		if ( tr.DidHit() )
+		{
+			vecGoal = tr.endpos + vecDir * flDistance * ( 1.0f - tr.fraction );
+		}
+	};
 
 	float flCeiling = GetCeilingDistance() + NAI_Hull::Maxs( this->GetHullType() ).z;
-	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, flCeiling ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
-	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
-	{
-		vecGoal = tr.endpos + Vector( 0, 0, flCeiling ) * ( 1.0f - tr.fraction );
-	}
+	checkOffset( Vector( 0, 0, 1 ), flCeiling );
 
 	float flGround = GetGroundDistance() + fabs( NAI_Hull::Mins( this->GetHullType() ).z );
-	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, -flGround ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
-	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
-	{
-		vecGoal = tr.endpos + Vector( 0, 0, -flGround ) * ( 1.0f - tr.fraction );
-	}
+	checkOffset( Vector( 0, 0, -1 ), flGround );
 
 	UTIL_TraceHull( this->GetAbsOrigin(), vecGoal, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
-	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+	if ( tr.DidHit() )
 	{
 		vecGoal = tr.endpos + tr.plane.normal * ( this->GetHullMaxs() - this->GetHullMins() ).Length();
 	}
