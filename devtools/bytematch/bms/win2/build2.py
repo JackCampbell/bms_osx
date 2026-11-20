@@ -495,6 +495,13 @@ class Builder2(B.Builder):
                 else:
                     print("  warning: skipping missing prebuilt %s" % pb)
 
+        # MSBuild places project $Lib entries (e.g. lzma.lib with _LZMA_PROB32 LzmaDec.obj)
+        # before source_dll_base's tier1.lib (alphabetical <AdditionalDependencies>).
+        lzma_idx = next((i for i, x in enumerate(libs) if os.path.basename(x.replace("\\", "/")).lower() == "lzma.lib"), None)
+        tier1_idx = next((i for i, x in enumerate(libs) if os.path.basename(x.replace("\\", "/")).lower() == "tier1.lib"), None)
+        if lzma_idx is not None and tier1_idx is not None and lzma_idx > tier1_idx:
+            libs.insert(tier1_idx, libs.pop(lzma_idx))
+
         # Static libraries' own prebuilts
         for d in deps:
             if d["type"] == "lib":
