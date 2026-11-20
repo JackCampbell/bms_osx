@@ -215,6 +215,8 @@ void CPropNihilanthShield::Spawn( void )
 //-----------------------------------------------------------------------------
 int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 {
+	float flClosest;
+	Vector vecLocal;
 	static ConVarRef sk_nihi_vs_col_shift_impact_per_dmg( "sk_nihi_vs_col_shift_impact_per_dmg" );
 	static ConVarRef sk_nihi_vs_col_shift_delta_max( "sk_nihi_vs_col_shift_delta_max" );
 	static ConVarRef sk_nihi_vs_impact_max_rad( "sk_nihi_vs_impact_max_rad" );
@@ -230,7 +232,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	int bitsDamageType = info.GetDamageType();
 	Vector vecPos = info.GetDamagePosition();
 	Vector vecOrigin = GetAbsOrigin();
-	Vector vecLocal = vecPos - vecOrigin;
+	vecLocal = vecPos - vecOrigin;
 
 	VMatrix matWorld( EntityToWorldTransform() ), matInv;
 	if ( !MatrixInverseGeneral( matWorld, matInv ) )
@@ -240,7 +242,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
 
 	int iClosest = -1;
-	float flClosest = FLT_MAX;
+	flClosest = FLT_MAX;
 	for ( int i = 0; i < m_nImpactCount; i++ )
 	{
 		float flDist = ( m_arrImpactPoints[i] - vecLocal ).Length();
@@ -255,14 +257,14 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	{
 		DevMsg( "Attacked impact point %d with dmg: %f \n", iClosest, info.GetDamage() );
 
-		float flFactor = Clamp( info.GetDamage() * sk_nihi_vs_impact_factor_per_dmg.GetFloat(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
+		float flFactor = Clamp( sk_nihi_vs_impact_factor_per_dmg.GetFloat() * info.GetDamage(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
 			flFactor *= sk_nihi_vs_impact_factor_gluon_mul.GetFloat();
 		}
 
-		m_arrImpactFactor.Set( iClosest, clamp( flFactor + m_arrImpactFactor[iClosest], 0.0f, 1.0f ) );
-		m_arrImpactDmg.Set( iClosest, info.GetDamage() + m_arrImpactDmg[iClosest] );
+		m_arrImpactFactor.Set( iClosest, clamp( m_arrImpactFactor[iClosest] + flFactor, 0.0f, 1.0f ) );
+		m_arrImpactDmg.Set( iClosest, m_arrImpactDmg[iClosest] + info.GetDamage() );
 	}
 	else
 	{
@@ -271,9 +273,9 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		if ( m_nImpactCount < NIHI_SHIELD_MAX_IMPACTS )
 		{
 			int iNew = m_nImpactCount;
-			m_nImpactCount++;
-			m_arrImpactPoints.Set( iNew, vecLocal );
+			m_nImpactCount = m_nImpactCount + 1;
 			m_arrImpactFactor.Set( iNew, 1.0f );
+			m_arrImpactPoints.Set( iNew, vecLocal );
 			m_arrImpactDmgType.Set( iNew, ( bitsDamageType & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM | DMG_PLASMA ) ) != 0 );
 			m_arrImpactDmg.Set( iNew, info.GetDamage() );
 		}
@@ -476,11 +478,11 @@ void CPropNihilanthShield::MahThink( void )
 	int nNewCount = 0;
 	for ( int i = 0; i < m_nImpactCount; i++ )
 	{
-		float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( m_fHealingBoost * 0.1f ), 1.32f ), 0.0f );
+		float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( 0.1f * m_fHealingBoost ), 1.32f ), 0.0f );
 		if ( flFactor > 0.0f )
 		{
-			arrFactors[nNewCount] = flFactor;
 			arrPoints[nNewCount] = m_arrImpactPoints[i];
+			arrFactors[nNewCount] = flFactor;
 			nNewCount++;
 		}
 	}

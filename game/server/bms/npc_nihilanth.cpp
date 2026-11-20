@@ -2453,8 +2453,11 @@ int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info )
 	if ( IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH ) || IsCurSchedule( SCHED_NIHILANTH_SUMMON_AND_HEAL ) )
 		return 0;
 
-	if ( m_tNHState == NH_STATE_PHASE2 && m_listPylons.Count() > 0 && flShieldHP < 100.0f )
-		return 0;
+	if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		if ( m_listPylons.Count() > 0 && flShieldHP < 100.0f )
+			return 0;
+	}
 
 	if ( IsLightDamage( info ) )
 	{
@@ -3646,7 +3649,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 	{
 		ClearCondition( COND_NIHI_TAUNT );
 		myParams.bLatScheduleWasRelief = true;
-		return RandomInt( 0, 10 ) < 5 ? SCHED_NIHILANTH_RELIEF_LAUGH : SCHED_NIHILANTH_RELIEF_TAUNT;
+		return RandomInt( 0, 10 ) >= 5 ? SCHED_NIHILANTH_RELIEF_TAUNT : SCHED_NIHILANTH_RELIEF_LAUGH;
 	}
 
 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
@@ -3786,7 +3789,9 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 
 	myParams.lastsched = -1;
 	myParams.NotifyAttackInternal( NIHI_WT_BEAMSWIPE, true );
-	return RandomInt( 0, 100 ) > 29 ? SCHED_NIHILANTH_RELIEF_ANGER : SCHED_NIHILANTH_BEAM_SWIPE;
+	if ( RandomInt( 0, 100 ) > 29 )
+		return SCHED_NIHILANTH_RELIEF_ANGER;
+	return SCHED_NIHILANTH_BEAM_SWIPE;
 }
 void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 {
@@ -3968,7 +3973,9 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	if ( GetEnemy() )
 	{
 		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
-		Vector vecDir = GetEnemy()->BodyTarget( vecPredicted, true ) + vecEnemyPredicted - vecSrc - vecEnemyOrigin;
+		Vector vecLead;
+		VectorCopy( vecEnemyPredicted, vecLead );
+		Vector vecDir = vecLead + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
@@ -4109,7 +4116,7 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 		float flSin = sinf( flRad );
 		float flCos = cosf( flRad );
 
-		Vector vecOrigin = GetAbsOrigin();
+		const Vector &vecOrigin = GetAbsOrigin();
 		Vector vecPos;
 		vecPos.x = vecOrigin.x + flCos * 600.0f;
 		vecPos.y = vecOrigin.y + flSin * 600.0f;
