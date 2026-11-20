@@ -1,0 +1,42 @@
+--- a/game/client/bms/bms_proxyui.h
++++ b/game/client/bms/bms_proxyui.h
+@@ -242,7 +242,7 @@
+ 	void SetBackgroundBlur( bool bEnabled );
+ 	void RequestKeyCapture();
+ 	void CancelKeyCapture();
+-	bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
++	unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+ 	unsigned int LoadShareableTextureLock();
+ 	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
+ 	void SetCharacterPreviewOpacity( float flOpacity );
+--- a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
++++ b/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
+@@ -39,7 +39,7 @@
+ 	virtual bool IsInGame();
+ 	virtual bool IsInMultiplayerMode();
+ 	virtual bool IsLevelMainMenuBackground();
+-	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
++	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+ 	virtual unsigned int LoadShareableTextureLock();
+ 	virtual void WriteHostMultiplayerSettings();
+ 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels );
+@@ -548,7 +548,7 @@
+ 	GetProxyUIRootPanel()->HideCharacterPreview();
+ }
+ 
+-bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
++unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+ {
+ 	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
+ }
+--- a/game/client/bms/init_0280_ui_menu_blur.cpp
++++ b/game/client/bms/init_0280_ui_menu_blur.cpp
+@@ -363,7 +363,7 @@
+ 	BMSGameUI()->GetInput()->SetMouseCapture( GetVPanel() );
+ }
+ 
+-bool ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
++unsigned int ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+ {
+ 	return BMSGameUI()->GetSurface()->CompareExchangeTextureShareableLock( m_nTextureID, nExchange, nComparand );
+ }
