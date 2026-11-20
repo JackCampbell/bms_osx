@@ -1026,12 +1026,14 @@ void CGroundBotAILocomotion::JumpAcrossGap( const Vector &landingGoal, const Vec
 	}
 
 	IBody *body = GetBot()->GetBodyInterface();
-	if ( body && !body->StartActivity( ACT_JUMP ) )
+	if ( body )
 	{
-		// body can't jump right now
-		return;
+		if ( !body->StartActivity( ACT_JUMP ) )
+		{
+			// body can't jump right now
+			return;
+		}
 	}
-	
 
 	// scale impulse to land on target
 	Vector toGoal = landingGoal - GetFeet();
