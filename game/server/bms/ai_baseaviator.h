@@ -358,20 +358,27 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	float flPitch, flYaw, flRoll;
 	GetAngleLimits( flPitch, flYaw, flRoll );
 
+	Vector vecJerk;
+
+	float flDelta = AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) );
 	float flTime = flInterval + 0.5f;
-	float flAccel = 2.0f * ( AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) ) - flTime * this->GetLocalAngularVelocity().x ) / ( flTime * flTime );
+	float flAccel = 2.0f * ( flDelta - flTime * this->GetLocalAngularVelocity().x ) / ( flTime * flTime );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().x, GetMaxAngularAccel().x );
-	m_vecUnknown18.x += clamp( ( flAccel - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+	vecJerk.x = clamp( ( flAccel - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f );
 
+	flDelta = AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) );
 	flTime = flInterval + 0.5f;
-	flAccel = 2.0f * ( AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) ) - flTime * this->GetLocalAngularVelocity().y ) / ( flTime * flTime );
+	flAccel = 2.0f * ( flDelta - flTime * this->GetLocalAngularVelocity().y ) / ( flTime * flTime );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().y, GetMaxAngularAccel().y );
-	m_vecUnknown18.y += clamp( ( flAccel - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+	vecJerk.y = clamp( ( flAccel - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f );
 
+	flDelta = AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) );
 	flTime = flInterval + 0.5f;
-	flAccel = 2.0f * ( AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) ) - flTime * this->GetLocalAngularVelocity().z ) / ( flTime * flTime );
+	flAccel = 2.0f * ( flDelta - flTime * this->GetLocalAngularVelocity().z ) / ( flTime * flTime );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().z, GetMaxAngularAccel().z );
-	m_vecUnknown18.z += clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+	vecJerk.z = clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f );
+
+	m_vecUnknown18 += vecJerk * flInterval;
 
 	QAngle angVelocity;
 	angVelocity.x = m_vecUnknown18.x * flInterval + this->GetLocalAngularVelocity().x;
