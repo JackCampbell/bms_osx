@@ -4008,11 +4008,11 @@ void CAI_BaseNPC::NPCThink( void )
 
 		if ( GetMoveEfficiency() == AIME_NORMAL || GetEfficiency() == AIE_NORMAL )
 		{
-			SetNextThink( gpGlobals->curtime + .1 );
+			SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
 		}
 		else
 		{
-			SetNextThink( gpGlobals->curtime + .2 );
+			SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick * 2.0f );
 		}
 	}
 	else
