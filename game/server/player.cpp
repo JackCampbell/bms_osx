@@ -6960,7 +6960,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 
 	CBaseEntity *pEntHit = tr.m_pEnt;
 
-	if ( pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
+	if ( !IsPlayerHoldingItem( pEntHit ) && pEntHit && pEntHit->m_takedamage != DAMAGE_NO && pEntHit->GetHealth() > 0 )
 	{
 		// don't look through water
 		if (!((GetWaterLevel() != 3 && pEntHit->GetWaterLevel() == 3) || (GetWaterLevel() == 3 && pEntHit->GetWaterLevel() == 0)))
@@ -7002,7 +7002,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 	}
 
 	bestent = AutoAimSystem()->GetBestAutoAimCandidate( this, bestdir, params.m_fMaxDist, params.m_fScale );
-	if ( bestent )
+	if ( bestent && !IsPlayerHoldingItem( bestent ) )
 	{
 		QAngle bestang;
 
@@ -7020,7 +7020,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 		// Autoaim detected a target for us. Aim automatically at its bodytarget.
 		params.m_hAutoAimEntity.Set(bestent);
 		params.m_vecAutoAimDir = bestdir;
-		params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
+		params.m_vecAutoAimPoint = bestent->GetAutoAimCenter();
 		params.m_bAutoAimAssisting = true;
 
 		return bestang;
