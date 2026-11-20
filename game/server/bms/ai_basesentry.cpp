@@ -415,7 +415,7 @@ void CAI_BaseSentry::StartTask( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_SENTRY_RETRACT:
-		if ( !IsClosed() )
+		if ( ACT_SENTRY_CLOSED_IDLE != GetActivity() )
 		{
 			m_OnRetire.FireOutput( this, this );
 			SetState( NPC_STATE_IDLE );

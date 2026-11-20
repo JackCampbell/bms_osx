@@ -216,7 +216,7 @@ void CAI_BaseHelicopter::InputSelfDestruct( inputdata_t &inputdata )
 	}
 }
 
-CBaseEntity *CAI_BaseHelicopter::FindNearestCrashPoint()
+void CAI_BaseHelicopter::FindNearestCrashPoint()
 {
 	float flNearestDistSqr = MAX_TRACE_LENGTH * MAX_TRACE_LENGTH;
 
@@ -235,8 +235,6 @@ CBaseEntity *CAI_BaseHelicopter::FindNearestCrashPoint()
 			}
 		}
 	}
-
-	return NULL;
 }
 
 void CAI_BaseHelicopter::StartNPC()
@@ -439,6 +437,7 @@ void CAI_BaseHelicopter::Spawn()
 	CapabilitiesAdd( bits_CAP_SQUAD );
 
 	BaseClass::Spawn();
+	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
 }
 
 void CAI_BaseHelicopter::InputEnableRotorWash( inputdata_t &inputdata )

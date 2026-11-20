@@ -66,7 +66,8 @@ void CDirectorScenarioSurvival::DebugDraw( float flX, float flY, int &nLine )
 
 	if ( m_pScene )
 	{
-		m_pScene->DebugDraw( flX, flY, ++nLine );
+		nLine++;
+		m_pScene->DebugDraw( flX, flY, nLine );
 	}
 }
 
@@ -115,8 +116,7 @@ void CDirectorScenarioSurvival::SpawnPlayerBase( void )
 		CBlackMesaNavArea *pArea = areas[ RandomInt( 0, areas.Count() - 1 ) ];
 		if ( pArea )
 		{
-			vecOrigin = pArea->GetCenter();
-			vecOrigin.z -= 5.0f;
+			vecOrigin = pArea->GetCenter() - Vector( 0, 0, 5.0f );
 		}
 	}
 
