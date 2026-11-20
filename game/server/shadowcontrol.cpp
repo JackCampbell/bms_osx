@@ -78,7 +78,7 @@ CShadowControl::CShadowControl()
 	m_flShadowMaxDist = 50.0f;
 	m_shadowColor.Init( 64, 64, 64, 0 );
 	m_bDisableShadows = false;
-	m_bForceBlobs = false;
+	m_bForceBlobs = true;
 }
 
 

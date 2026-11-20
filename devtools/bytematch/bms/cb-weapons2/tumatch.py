@@ -13,7 +13,10 @@ import argparse, json, os, re, sys, collections
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '../../../..'))
 sys.path.insert(0, os.path.join(HERE, '../linux'))
-from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, classify  # noqa: E402
+from fnmatch_named import (  # noqa: E402
+    load_retail, obj_functions, retail_bytes, masked_eq, strict_exact,
+    target_misses, literal_misses, classify,
+)
 
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
 LIST = os.environ.get('TULIST', '/Volumes/Storage/sco/bms-survey/briefs/crowbar-server-weapons2.txt')
@@ -104,6 +107,8 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('-v', action='store_true')
     ap.add_argument('--miss', action='store_true')
+    ap.add_argument('--no-strict', dest='strict', action='store_false',
+                    help='diagnostics only: skip strict target/literal checks (old masked_eq metric)')
     ap.add_argument('--list', action='store_true', help='print "0xADDR demangled" for decomp.sh and exit')
     ap.add_argument('--lane', choices=('mine', 'world', 'npc', 'all', 'kept', 'released'), default='mine',
                     help='which files `all` means (default: SPLIT.md groups A, C and D; `world`: the six world '
@@ -127,7 +132,7 @@ def main():
                 r = dict(zip(F, rec))
                 print('0x%x %s' % (r['srv'], r['dem']))
         return
-    R = load_retail(SO)
+    R = load_retail(SO, targets=a.strict)
     tot = [0, 0, 0, 0]
     full = 0
     out = {}
@@ -136,7 +141,7 @@ def main():
         o = os.path.join(a.obj, os.path.basename(f)[:-4] + '.o')
         ours = {}
         if os.path.exists(o):
-            for fn in obj_functions(o):
+            for fn in obj_functions(o, refs=a.strict):
                 ours.setdefault(fn['name'], fn)
         rows = []
         retail_names = {dict(zip(F, rec))['name'] for rec in t['functions']}
@@ -144,15 +149,27 @@ def main():
             r = dict(zip(F, rec))
             name, size = r['name'], r['size']
             fn = ours.get(name) or clone_partner(name, ours, retail_names)
+            detail = ''
             if fn is None:
                 st = 'missing'
             else:
                 rb = retail_bytes(R, r['srv'], size)
-                if fn['size'] == size and masked_eq(rb, fn['code'], fn['mask']):
-                    st = 'exact'
+                if a.strict:
+                    if strict_exact(R, fn, r['srv'], rb):
+                        st = 'exact'
+                    elif fn['size'] == size and masked_eq(rb, fn['code'], fn['mask']):
+                        tbad, _ = target_misses(R, fn, r['srv'], rb)
+                        lbad = literal_misses(R, fn, rb)
+                        st = 'target_miss' if tbad else 'literal_miss'
+                        detail = '; '.join(str(x) for x in tbad + lbad)
+                    else:
+                        st = ('size%+d ' % (fn['size'] - size) if fn['size'] != size else '') + classify(fn['code'], rb)
                 else:
-                    st = ('size%+d ' % (fn['size'] - size) if fn['size'] != size else '') + classify(fn['code'], rb)
-            rows.append((st, size, r['phase'], name, r['dem']))
+                    if fn['size'] == size and masked_eq(rb, fn['code'], fn['mask']):
+                        st = 'exact'
+                    else:
+                        st = ('size%+d ' % (fn['size'] - size) if fn['size'] != size else '') + classify(fn['code'], rb)
+            rows.append((st, size, r['phase'], name, r['dem'], detail))
         ne = sum(1 for x in rows if x[0] == 'exact')
         be = sum(x[1] for x in rows if x[0] == 'exact')
         bt = sum(x[1] for x in rows)
@@ -163,9 +180,10 @@ def main():
         mark = 'FULL' if ne == len(rows) else ''
         print(f"{f}: {ne}/{len(rows)} fns, {be}/{bt} bytes {mark}")
         if a.v or a.miss:
-            for st, size, ph, name, dem in rows:
+            for st, size, ph, name, dem, detail in rows:
                 if a.v or st != 'exact':
-                    print(f"   {st:22.22} {size:6d} {ph:6.6} {dem}")
+                    tail = f"  [{detail}]" if detail else ''
+                    print(f"   {st:22.22} {size:6d} {ph:6.6} {dem}{tail}")
     if len(want) > 1:
         p = lambda x, y: 100.0 * x / y if y else 0
         print(f"TOTAL {tot[0]}/{tot[1]} fns ({p(tot[0], tot[1]):.1f}%), {tot[2]}/{tot[3]} bytes "

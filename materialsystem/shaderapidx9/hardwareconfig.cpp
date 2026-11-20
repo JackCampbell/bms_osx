@@ -94,6 +94,19 @@ CON_COMMAND_F( ccs_create_convars_from_hwconfig, "Create convars from the curren
 	HWCFG( m_pShaderDLL );
 	HWCFG( m_ShadowDepthTextureFormat );
 	HWCFG( m_NullTextureFormat );
+	HWCFG( m_TexFmt_CSM_Depth_Low );
+	HWCFG( m_TexFmt_CSM_Depth_High );
+	HWCFG( m_TexFmt_DefShadow_Depth_Low );
+	HWCFG( m_TexFmt_DefShadow_Depth_High );
+	HWCFG( m_TexFmt_DepthRT_32 );
+	HWCFG( m_TexFmt_DepthRT_16 );
+	HWCFG( m_TexFmt_Gb_Normal_32 );
+	HWCFG( m_TexFmt_Gb_Normal_64 );
+	HWCFG( m_TexFmt_Gb_Warp_RGB );
+	HWCFG( m_TexFmt_Gb_Warp_ARGB );
+	HWCFG( m_TexFmt_Gb_Diff_RGB8 );
+	HWCFG( m_TexFmt_Gb_Diff_ARGB10 );
+	HWCFG( m_TexFmt_Gb_Diff_ARGB16 );
 	HWCFG( m_nVertexTextureCount );
 	HWCFG( m_nMaxVertexTextureDimension );
 	HWCFG( m_AlphaToCoverageState );					
@@ -1373,67 +1386,67 @@ ImageFormat CHardwareConfig::GetNullTextureFormat( void ) const
 
 ImageFormat CHardwareConfig::GetCSMDepthTextureFormat_Low( void ) const
 {
-	return m_Caps.m_CSMDepthTextureFormat_Low;
+	return m_Caps.m_TexFmt_CSM_Depth_Low;
 }
 
 ImageFormat CHardwareConfig::GetCSMDepthTextureFormat_High( void ) const
 {
-	return m_Caps.m_CSMDepthTextureFormat_High;
+	return m_Caps.m_TexFmt_CSM_Depth_High;
 }
 
 ImageFormat CHardwareConfig::GetDefShadow_DepthTextureFormat_Low( void ) const
 {
-	return m_Caps.m_DefShadow_DepthTextureFormat_Low;
+	return m_Caps.m_TexFmt_DefShadow_Depth_Low;
 }
 
 ImageFormat CHardwareConfig::GetDefShadow_DepthTextureFormat_High( void ) const
 {
-	return m_Caps.m_DefShadow_DepthTextureFormat_High;
+	return m_Caps.m_TexFmt_DefShadow_Depth_High;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_DepthRT_32( void ) const
 {
-	return m_Caps.m_Gbuffer_DepthRT_32;
+	return m_Caps.m_TexFmt_DepthRT_32;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_DepthRT_16( void ) const
 {
-	return m_Caps.m_Gbuffer_DepthRT_16;
+	return m_Caps.m_TexFmt_DepthRT_16;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Normal_32( void ) const
 {
-	return m_Caps.m_Gbuffer_Normal_32;
+	return m_Caps.m_TexFmt_Gb_Normal_32;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Normal_64( void ) const
 {
-	return m_Caps.m_Gbuffer_Normal_64;
+	return m_Caps.m_TexFmt_Gb_Normal_64;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Warp_RGB( void ) const
 {
-	return m_Caps.m_Gbuffer_Warp_RGB;
+	return m_Caps.m_TexFmt_Gb_Warp_RGB;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Warp_ARGB( void ) const
 {
-	return m_Caps.m_Gbuffer_Warp_ARGB;
+	return m_Caps.m_TexFmt_Gb_Warp_ARGB;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Diff_RGB8( void ) const
 {
-	return m_Caps.m_Gbuffer_Diff_RGB8;
+	return m_Caps.m_TexFmt_Gb_Diff_RGB8;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Diff_RGB10( void ) const
 {
-	return m_Caps.m_Gbuffer_Diff_RGB10;
+	return m_Caps.m_TexFmt_Gb_Diff_ARGB10;
 }
 
 ImageFormat CHardwareConfig::GetGbuffer_Diff_RGB16( void ) const
 {
-	return m_Caps.m_Gbuffer_Diff_RGB16;
+	return m_Caps.m_TexFmt_Gb_Diff_ARGB16;
 }
 
 float CHardwareConfig::GetLightMapScaleFactor( void ) const
@@ -1480,17 +1493,17 @@ bool CHardwareConfig::SupportsBilinearPCFSampling() const
 
 CSMShaderMode_t CHardwareConfig::GetCSMShaderMode( CSMQualityMode_t nQualityLevel ) const
 {
-	// Special case for ATI DX9-class (pre ATI HD 2xxx) cards that don't support NVidia-style PCF filtering - always set to CSMSHADERMODE_ATIFETCH4.
 	if ( !SupportsBilinearPCFSampling() )
-		return CSMSHADERMODE_ATIFETCH4;
+		return CSMSHADERMODE_LOW_OR_VERY_LOW;
 
-	int nMode = nQualityLevel - 1;
-	if ( nMode < CSMSHADERMODE_LOW_OR_VERY_LOW )
-		nMode = CSMSHADERMODE_LOW_OR_VERY_LOW;
-	else if ( nMode > CSMSHADERMODE_HIGH )
-		nMode = CSMSHADERMODE_HIGH;
-
-	return static_cast< CSMShaderMode_t >( nMode );
+	// Crowbar's fifth quality level (4) maps to CSMSHADERMODE_VERY_HIGH (4)
+	switch ( (int)nQualityLevel )
+	{
+	case CSMQUALITY_MEDIUM: return CSMSHADERMODE_MEDIUM;
+	case CSMQUALITY_HIGH: return CSMSHADERMODE_HIGH;
+	case 4: return CSMSHADERMODE_VERY_HIGH;
+	}
+	return CSMSHADERMODE_LOW_OR_VERY_LOW;
 }
 
 bool CHardwareConfig::GetCSMAccurateBlending( void ) const

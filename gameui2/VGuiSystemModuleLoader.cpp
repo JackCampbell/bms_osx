@@ -22,15 +22,17 @@
 
 #include "filesystem.h"
 
+#ifdef GAMEUI_EXPORTS
+#include "GameUIRootPanel.h"
+#endif
+
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 // instance of class
 CVGuiSystemModuleLoader g_VModuleLoader;
 
-#ifdef GAMEUI_EXPORTS
-extern vgui::VPANEL GetGameUIBasePanel();
-#else
+#ifndef GAMEUI_EXPORTS
 #include "../SteamUI/PlatformMainPanel.h"
 extern CPlatformMainPanel *g_pMainPanel;
 #endif
@@ -110,7 +112,7 @@ bool CVGuiSystemModuleLoader::InitializeAllModules(CreateInterfaceFn *factorylis
 		}
 		
 #ifdef GAMEUI_EXPORTS
-		m_Modules[i].moduleInterface->SetParent(GetGameUIBasePanel());
+		m_Modules[i].moduleInterface->SetParent(CGameUIRootPanel::GetRootVPanel());
 #else
 		m_Modules[i].moduleInterface->SetParent(g_pMainPanel->GetVPanel());		
 #endif

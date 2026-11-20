@@ -144,14 +144,15 @@ void CModelSoundsCache::BuildAnimationEventSoundList( CStudioHdr *hdr, CUtlVecto
 		for ( int iEvent=0; iEvent < (int)pSeq->numevents; iEvent++ )
 		{
 			mstudioevent_t *pEvent = pSeq->pEvent( iEvent );
+			int nEvent = ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pEvent->event )[1] : pEvent->event;
 			
-			switch ( pEvent->event )
+			switch ( nEvent )
 			{
 			default:
 				{
 					if ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM )
 					{
-						if ( pEvent->event == AE_SV_PLAYSOUND )
+						if ( nEvent == AE_SV_PLAYSOUND )
 						{
 							FindOrAddScriptSound( sounds, pEvent->pszOptions() );
 						}

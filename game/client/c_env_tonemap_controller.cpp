@@ -12,6 +12,14 @@ extern float g_flCustomAutoExposureMin;
 extern float g_flCustomAutoExposureMax;
 extern float g_flCustomBloomScale;
 extern float g_flCustomBloomScaleMinimum;
+extern bool g_bUseNextGenBloom;
+extern bool g_bUseCustomBloomNextGen_Threshold;
+extern float g_fCustomBloomNextGen_Threshold;
+extern bool g_bUseCustomBloomNextGen_tintExponent;
+extern float g_fCustomBloomNextGen_r;
+extern float g_fCustomBloomNextGen_g;
+extern float g_fCustomBloomNextGen_b;
+extern float g_fCustomBloomNextGen_exponent;
 
 EHANDLE g_hTonemapControllerInUse = NULL;
 
@@ -109,5 +117,14 @@ void C_EnvTonemapController::OnDataChanged( DataUpdateType_t updateType )
 	g_flCustomBloomScaleMinimum = m_flCustomBloomScaleMinimum;
 
 	g_hTonemapControllerInUse = this;
+
+	g_bUseNextGenBloom = m_bUseNextGenBloom;
+	g_bUseCustomBloomNextGen_Threshold = m_bUseCustomBloomNextGen_Threshold;
+	g_fCustomBloomNextGen_Threshold = m_fCustomBloomNextGen_Threshold;
+	g_bUseCustomBloomNextGen_tintExponent = m_bUseCustomBloomNextGen_tintExponent;
+	g_fCustomBloomNextGen_r = m_fCustomBloomNextGen_r;
+	g_fCustomBloomNextGen_g = m_fCustomBloomNextGen_g;
+	g_fCustomBloomNextGen_b = m_fCustomBloomNextGen_b;
+	g_fCustomBloomNextGen_exponent = m_fCustomBloomNextGen_exponent;
 }
 

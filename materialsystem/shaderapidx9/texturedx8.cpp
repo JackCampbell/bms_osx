@@ -145,8 +145,8 @@ static ImageFormat GetImageFormat( IDirect3DBaseTexture* pTexture )
 // Allocates the D3DTexture
 //-----------------------------------------------------------------------------
 IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth, 
-		ImageFormat dstFormat, int numLevels, int nCreationFlags, char *debugLabel )		// OK to skip the last param
-{
+		ImageFormat dstFormat, int numLevels, int nCreationFlags, char *debugLabel, void **ppSharedHandle )		// OK to skip the last params
+{	void *pSharedHandle = NULL;
 	if ( nDepth <= 0 )
 	{
 		nDepth = 1;
@@ -165,7 +165,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 	bool bIsFallback = ( nCreationFlags & TEXTURE_CREATE_FALLBACK ) != 0;
 	bool bNoD3DBits = ( nCreationFlags & TEXTURE_CREATE_NOD3DMEMORY ) != 0;
 	bool bSRGB = (nCreationFlags & TEXTURE_CREATE_SRGB) != 0;			// for Posix/GL only
-
+	bool bShareable = ( nCreationFlags & TEXTURE_CREATE_SHAREABLE ) != 0;
 	// NOTE: This function shouldn't be used for creating depth buffers!
 	Assert( !bIsDepthBuffer );
 
@@ -188,13 +188,13 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 	}
 	else
 	{
-		d3dFormat = ImageLoader::ImageFormatToD3DFormat( FindNearestSupportedFormat( dstFormat, bVertexTexture, bIsRenderTarget, bAllowNonFilterable ) );
+		d3dFormat = ImageLoader::ImageFormatToD3DFormat( FindNearestSupportedFormat( dstFormat, bVertexTexture, bIsRenderTarget, !bAllowNonFilterable ) );
 	}
 
 	if ( d3dFormat == D3DFMT_UNKNOWN )
 	{
 		Warning( "ShaderAPIDX8::CreateD3DTexture: Invalid color format!\n" );
-		Assert( 0 );
+		DebuggerBreakIfDebugging();
 		return 0;
 	}
 
@@ -237,7 +237,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 				d3dFormat,
 				pool, 
 				&pD3DCubeTexture,
-				NULL
+				bShareable ? &pSharedHandle : NULL
 	#if defined( DX_TO_GL_ABSTRACTION )			
 				, debugLabel					// tex create funcs take extra arg for debug name on GL
 	#endif
@@ -259,7 +259,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 				d3dFormat, 
 				pool, 
 				&pD3DVolumeTexture,
-				NULL
+				bShareable ? &pSharedHandle : NULL
 	#if defined( DX_TO_GL_ABSTRACTION )			
 				, debugLabel					// tex create funcs take extra arg for debug name on GL
 	#endif
@@ -275,7 +275,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 #if !defined( _X360 )
 		// Override usage and managed params if using special hardware shadow depth map formats...
 		if ( ( d3dFormat == NVFMT_RAWZ ) || ( d3dFormat == NVFMT_INTZ   ) || 
-		     ( d3dFormat == D3DFMT_D16 ) || ( d3dFormat == D3DFMT_D24S8 ) || 
+		     ( d3dFormat == D3DFMT_D16 ) || ( d3dFormat == D3DFMT_D24S8 ) || ( d3dFormat == D3DFMT_D32 ) || ( d3dFormat == D3DFMT_D24X8 ) || 
 			 ( d3dFormat == ATIFMT_D16 ) || ( d3dFormat == ATIFMT_D24S8 ) )
 		{
 			// Not putting D3DUSAGE_RENDERTARGET here causes D3D debug spew later, but putting the flag causes this create to fail...
@@ -297,7 +297,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 				d3dFormat,
 				pool,
 				&pD3DTexture,
-				NULL
+				bShareable ? &pSharedHandle : NULL
 	#if defined( DX_TO_GL_ABSTRACTION )			
 				, debugLabel					// tex create funcs take extra arg for debug name on GL
 	#endif
@@ -365,7 +365,7 @@ IDirect3DBaseTexture* CreateD3DTexture( int width, int height, int nDepth,
 #endif
 
 	++s_TextureCount;
-
+	if ( bShareable && ppSharedHandle ) *ppSharedHandle = pSharedHandle;
 	return pBaseTexture;
 }
 

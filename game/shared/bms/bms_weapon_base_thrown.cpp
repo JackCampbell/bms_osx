@@ -22,7 +22,7 @@ BEGIN_NETWORK_TABLE( CBlackMesaBaseWeaponThrown, DT_BlackMesaBaseWeaponThrown )
 #ifdef CLIENT_DLL
 	RecvPropFloat( RECVINFO( m_flNextReload ) ),
 #else
-	SendPropFloat( SENDINFO( m_flNextReload ), 0, SPROP_NOSCALE ),
+	SendPropFloat( SENDINFO( m_flNextReload ) ),
 #endif
 END_NETWORK_TABLE()
 
@@ -47,15 +47,13 @@ void CBlackMesaBaseWeaponThrown::ItemPostFrame( void )
 {
 	if ( m_flNextReload <= gpGlobals->curtime )
 	{
-		if ( !Reload() )
+		if ( !Reload() && !HasAmmo() )
 		{
-			if ( !HasAmmo() )
+			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+			if ( pPlayer && pPlayer->SwitchToNextBestWeapon( this ) )
 			{
-				CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-				if ( pPlayer && pPlayer->SwitchToNextBestWeapon( this ) )
-				{
-					pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 );
-				}
+				pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 );
+				return;
 			}
 		}
 	}

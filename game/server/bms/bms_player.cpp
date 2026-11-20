@@ -603,7 +603,7 @@ bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *p
 			AddContext( response.GetContext() );
 		}
 
-		V_strncpy( pszScene, response.GetResponsePtr(), nBufSize );
+		V_memcpy( pszScene, response.GetResponsePtr(), nBufSize );
 	}
 
 	return bResult;
@@ -704,13 +704,7 @@ void CBlackMesaPlayer::CreateViewModel( int viewmodelindex )
 }
 
 //-----------------------------------------------------------------------------
-struct TimeBasedDamage_t
-{
-	int		bitsDamage;
-	byte	nDuration;
-};
-extern TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED];
-
+#line 714
 void CBlackMesaPlayer::CheckTimeBasedDamage(  )
 {
 	// If we don't have any time based damage return.
@@ -1569,8 +1563,11 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	MDLCACHE_CRITICAL_SECTION();
 
 	CBaseViewModel *pViewModel = GetViewModel( 0 );
-	if ( !pViewModel || GetActiveWeapon() )
+	if ( !pViewModel )
 		return;
+	if ( GetActiveWeapon() )
+		return;
+#line 1568
 
 	pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
 	ShowViewModel( true );

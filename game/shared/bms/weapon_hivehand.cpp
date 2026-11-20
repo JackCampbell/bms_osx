@@ -183,13 +183,13 @@ public:
 			{
 				if ( GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() ) > pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
 				{
-					if ( m_flRegenAmmoTimer < gpGlobals->curtime )
-					{
+					if ( m_flRegenAmmoTimer >= gpGlobals->curtime )
+						return;
+
 #ifndef CLIENT_DLL
-						pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+					pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
 #endif
-						m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
-					}
+					m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
 				}
 				else
 				{
@@ -260,23 +260,23 @@ public:
 		angAim = pPlayer->EyeAngles();
 #endif
 		Vector vecForward;
-		AngleVectors( angAim, &vecForward );
+		AngleVectors( angAim, &vecForward, NULL, NULL );
 
 		if ( bSecondary )
 		{
 			int nPhases = sk_weapon_hivehand_plr_secondary_phase.GetInt();
 			float flPhase = clamp( (float)m_iPhase / (float)nPhases, 0.0f, 1.0f );
-			float flCos = cos( 2.0 * M_PI * flPhase );
 			float flSin = sin( 2.0 * M_PI * flPhase );
+			float flCos = cos( 2.0 * M_PI * flPhase );
 
 			QAngle angForward;
 			VectorAngles( vecForward, angForward );
 
 			float flRadius = sk_weapon_hivehand_plr_secondary_radius.GetFloat();
-			Vector vecOffset( 0.0f, flCos, flSin );
 			Vector vecRotated;
+			Vector vecOffset( 0.0f, flCos, flSin );
 			VectorRotate( vecOffset, angForward, vecRotated );
-			vecForward += vecRotated * flRadius;
+			VectorMA( vecForward, flRadius, vecRotated, vecForward );
 			VectorNormalize( vecForward );
 
 			m_iPhase = ( m_iPhase + 1 ) % nPhases;
@@ -335,18 +335,21 @@ public:
 			ResetFidgetTime();
 		}
 
-		if ( gpGlobals->curtime > m_flNextPrimaryAttack && pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) > 0 )
+		if ( gpGlobals->curtime > m_flNextPrimaryAttack )
 		{
-			if ( nButtons & IN_ATTACK )
+			if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) > 0 )
 			{
-				HornetAttack( WEAPON_ATTACK_PRIMARY );
-				return;
-			}
+				if ( nButtons & IN_ATTACK )
+				{
+					HornetAttack( WEAPON_ATTACK_PRIMARY );
+					return;
+				}
 
-			if ( nButtons & IN_ATTACK2 )
-			{
-				HornetAttack( WEAPON_ATTACK_SECONDARY );
-				return;
+				if ( nButtons & IN_ATTACK2 )
+				{
+					HornetAttack( WEAPON_ATTACK_SECONDARY );
+					return;
+				}
 			}
 		}
 

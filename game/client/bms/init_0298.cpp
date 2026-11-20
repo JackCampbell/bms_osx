@@ -10,7 +10,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
-#include "clientmode_shared.h"
+#include "clientmode_bmsnormal.h"
 #include "view.h"
 #include "iviewrender.h"
 #include "utlmap.h"
@@ -24,13 +24,6 @@
 
 using namespace vgui;
 
-// ClientModeBlackMesaNormal (TU 200, bms-ccl-hud): only the damage reaction this file calls.
-class ClientModeBlackMesaNormal : public ClientModeShared
-{
-public:
-	void OnLocalPlayerDamaged();
-};
-
 static void __MsgFunc_CHudHealPool_StartTouchPool( bf_read &msg );
 static void __MsgFunc_CHudHealPool_EndTouchPool( bf_read &msg );
 
@@ -43,11 +36,11 @@ struct HealPoolQuad_t
 
 class CHudHealPool : public CHudElement, public vgui::Panel
 {
-	DECLARE_CLASS_SIMPLE( CHudHealPool, vgui::Panel );
+	DECLARE_CLASS_SIMPLE( CHudHealPool, Panel );
 public:
 	class CHealPoolPanel : public vgui::Panel
 	{
-		DECLARE_CLASS_SIMPLE( CHealPoolPanel, vgui::Panel );
+		DECLARE_CLASS_SIMPLE( CHealPoolPanel, Panel );
 	public:
 		CHealPoolPanel( vgui::Panel *pParent, const char *pszName ) : BaseClass( pParent, pszName )
 		{
@@ -175,7 +168,7 @@ public:
 			pPanel->SetupQuads();
 		}
 
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnLocalPlayerDamaged();
+		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
 
 		IMaterial *pMaterial = materials->FindMaterial( "effects/xen_healpool_overlay", TEXTURE_GROUP_CLIENT_EFFECTS, false );
 		if ( !IsErrorMaterial( pMaterial ) )

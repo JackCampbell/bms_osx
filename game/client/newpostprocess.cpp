@@ -14,6 +14,7 @@
 #include "viewrender.h"
 #include "gamerules.h"
 #include "bms_weapon_base.h"
+#include "c_lensflare.h"
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imesh.h"
@@ -59,13 +60,13 @@ static ConCommand np_xog_debug_show_all_command( "np_xog_debug_show_all", np_xog
 
 bool CNewPostProcess::Init()
 {
-	DevMsg( "CNewPostProcess::Init\n" );
+	Msg( "CNewPostProcess::Init\n" );
 	return true;
 }
 
 void CNewPostProcess::PostInit()
 {
-	DevMsg( "CNewPostProcess::PostInit\n" );
+	Msg( "CNewPostProcess::PostInit\n" );
 }
 
 void CNewPostProcess::LevelInitPreEntity()
@@ -93,12 +94,12 @@ void CNewPostProcess::LevelInitPreEntity()
 
 void CNewPostProcess::LevelInitPostEntity()
 {
-	DevMsg( "CNewPostProcess::LevelInitPostEntity\n" );
+	Msg( "CNewPostProcess::LevelInitPostEntity\n" );
 }
 
 void CNewPostProcess::LevelShutdownPreEntity()
 {
-	DevMsg( "CNewPostProcess::LevelShutdownPreEntity\n" );
+	Msg( "CNewPostProcess::LevelShutdownPreEntity\n" );
 }
 
 void CNewPostProcess::LevelShutdownPostEntity()
@@ -132,9 +133,17 @@ void CNewPostProcess::LevelShutdownPostEntity()
 	m_pXogSkyOnly = NULL;
 }
 
+void CNewPostProcess::DrawLensflares( const CViewSetup &view )
+{
+	for ( int i = 0; i < m_Lensflares.Count(); i++ )
+	{
+		m_Lensflares[i]->DrawLensflare( 0 );
+	}
+}
+
 void CNewPostProcess::Shutdown()
 {
-	DevMsg( "CNewPostProcess::Shutdown\n" );
+	Msg( "CNewPostProcess::Shutdown\n" );
 }
 
 static void np_xog_debug_show_all( const CCommand &args )

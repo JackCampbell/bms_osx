@@ -59,10 +59,13 @@ void CEntityInformationSystem::FrameUpdatePreEntityThink()
 	engine->Con_NPrintf( 10, "Server Entity Data" );
 
 	int nEntities = gEntList.NumberOfEntities();
-	if ( bm_eds_crash.GetBool() && nEntities >= ENTITY_INFO_MAX_EDICTS )
+	if ( bm_eds_crash.GetBool() )
 	{
-		Error( "Aborting: %i Exceeds the allowed allocation of %i edicts \n", nEntities, ENTITY_INFO_MAX_EDICTS );
-		*(int *)0 = 1;
+		if ( nEntities >= ENTITY_INFO_MAX_EDICTS )
+		{
+			Error( "Aborting: %i Exceeds the allowed allocation of %i edicts \n", nEntities, ENTITY_INFO_MAX_EDICTS );
+			*(int *)0 = 1;
+		}
 	}
 
 	float flRed = clamp( ( nEntities - 3000 ) / 600.0f, 0.0f, 1.0f );
@@ -70,8 +73,8 @@ void CEntityInformationSystem::FrameUpdatePreEntityThink()
 	float flBlue = clamp( ( 2000 - nEntities ) / 1000.0f, 0.0f, 1.0f );
 
 	con_nprint_t info = {};
-	info.index = 11;
 	info.time_to_live = 4.0f;
+	info.index = 11;
 	info.color[0] = flRed;
 	info.color[1] = flGreen;
 	info.color[2] = flBlue;

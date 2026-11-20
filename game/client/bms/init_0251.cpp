@@ -14,7 +14,7 @@
 #include "vgui/ILocalize.h"
 #include "vgui_controls/Controls.h"
 #include "vgui_controls/Label.h"
-#include "vgui_queuepanel.h"
+#include "vgui_controls/QueuePanel.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -25,7 +25,7 @@ static void __MsgFunc_CHudIntroCredits_IntroCredits( bf_read &msg );
 
 class CHudIntroCredits : public CHudElement, public vgui::QueuePanel, public CAutoGameSystem
 {
-	DECLARE_CLASS_SIMPLE( CHudIntroCredits, vgui::QueuePanel );
+	DECLARE_CLASS_SIMPLE( CHudIntroCredits, QueuePanel );
 public:
 	CHudIntroCredits( const char *pElementName ) : CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), "CHudIntroCredits" )
 	{
@@ -58,9 +58,9 @@ public:
 
 		if ( msg.ReadByte() )
 		{
-			m_flFadeInTime = msg.ReadFloat();
-			m_flHoldTime = msg.ReadFloat();
-			m_flFadeOutTime = msg.ReadFloat();
+			m_flFadeDelay = msg.ReadFloat();
+			m_flFadeTime = msg.ReadFloat();
+			m_flShiftTime = msg.ReadFloat();
 			return;
 		}
 

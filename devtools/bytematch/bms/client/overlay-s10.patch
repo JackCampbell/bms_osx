@@ -41,41 +41,6 @@ index f5600705e..bcb45c88a 100644
  		}
  
  		surface()->DrawSetTextColor( col );
-diff --git a/game/client/newrenderer.cpp b/game/client/newrenderer.cpp
-index 9ae5af458..03506502e 100644
---- a/game/client/newrenderer.cpp
-+++ b/game/client/newrenderer.cpp
-@@ -2427,7 +2427,7 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
- 	pRenderContext->PopRenderTargetAndViewport();
- }
- 
--void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView )
-+void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID )
- {
- 	VPROF_BUDGET( "CNewRenderer::UpdatePerCamera", "DEFERRED_LIGHTS" );
- 
-diff --git a/game/client/newrenderer.h b/game/client/newrenderer.h
-index dfdd7736d..2d7a31821 100644
---- a/game/client/newrenderer.h
-+++ b/game/client/newrenderer.h
-@@ -475,7 +475,7 @@ inline void newCodeLight_Spot_t::Reset()
- 
- class CNewRenderer : CAutoGameSystem
- {
--public:
-+public:	friend class CBaseWorldView;
- 	CNewRenderer();
- 	virtual ~CNewRenderer();
- 
-@@ -535,7 +535,7 @@ public:
- 	void	UpdatePerFrame( const CViewSetup &view );
- 
- 	// Per-view gbuffer state and visible light lists (CDepthViewNew::Draw)
--	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView );
-+	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID );
- 
- 	// Light accumulation pass of a gbuffer view (CDepthViewNew::Draw); the last two arguments are unused
- 	void	RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused );
 diff --git a/game/shared/baseplayer_shared.cpp b/game/shared/baseplayer_shared.cpp
 index 67cbdf012..e560f1fb7 100644
 --- a/game/shared/baseplayer_shared.cpp

@@ -67,9 +67,8 @@ BEGIN_DATADESC( CBlackMesaBaseWeapon )
 #endif
 END_DATADESC()
 
-#ifdef CLIENT_DLL
 IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
-#endif
+
 BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponData )
 #ifdef CLIENT_DLL
 	RecvPropBool( RECVINFO( m_bReleasedAttack1Button ) ),
@@ -85,10 +84,6 @@ BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponD
 	SendPropBool( SENDINFO( m_bIsLowered ) ),
 #endif
 END_NETWORK_TABLE()
-#ifndef CLIENT_DLL
-IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
-#endif
-#line 87
 
 BEGIN_NETWORK_TABLE( CBlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
 #ifdef CLIENT_DLL
@@ -114,7 +109,7 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeapon )
 END_PREDICTION_DATA()
 
 #ifndef CLIENT_DLL
-ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT );
+ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT, "" );
 #endif
 
 bool CBlackMesaBaseWeapon::ForceWeaponSwitch( void ) const
@@ -572,24 +567,24 @@ void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 	if ( !pPlayer )
 		return;
 
-	const recoilParams_t &snap = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
-	const recoilParams_t &offset = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
-	const recoilParams_t &punch = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
+	const Vector *pSnap = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinSnapAngles;
+	const Vector *pOffset = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchOffset;
+	const Vector *pPunch = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchAngles;
 
 	QAngle angPunch;
-	angPunch.x = SharedRandomFloat( "PunchPitch", punch.m_vecMinPunchAngles.x, punch.m_vecMaxPunchAngles.x ) * flScale;
-	angPunch.y = SharedRandomFloat( "PunchYaw", punch.m_vecMinPunchAngles.y, punch.m_vecMaxPunchAngles.y ) * flScale;
-	angPunch.z = SharedRandomFloat( "PunchRoll", punch.m_vecMinPunchAngles.z, punch.m_vecMaxPunchAngles.z ) * flScale;
+	angPunch.x = SharedRandomFloat( "PunchPitch", pPunch[0].x, pPunch[1].x ) * flScale;
+	angPunch.y = SharedRandomFloat( "PunchYaw", pPunch[0].y, pPunch[1].y ) * flScale;
+	angPunch.z = SharedRandomFloat( "PunchRoll", pPunch[0].z, pPunch[1].z ) * flScale;
 
 	QAngle angSnap;
-	angSnap.x = SharedRandomFloat( "SnapPitch", snap.m_vecMinSnapAngles.x, snap.m_vecMaxSnapAngles.x ) * flScale;
-	angSnap.y = SharedRandomFloat( "SnapYaw", snap.m_vecMinSnapAngles.y, snap.m_vecMaxSnapAngles.y ) * flScale;
+	angSnap.x = SharedRandomFloat( "SnapPitch", pSnap[0].x, pSnap[1].x ) * flScale;
+	angSnap.y = SharedRandomFloat( "SnapYaw", pSnap[0].y, pSnap[1].y ) * flScale;
 	angSnap.z = 0.0f;
 
 	Vector vecOffset;
-	vecOffset.x = SharedRandomFloat( "OffsetForward", offset.m_vecMinPunchOffset.x, offset.m_vecMaxPunchOffset.x ) * flScale;
-	vecOffset.y = SharedRandomFloat( "OffsetRight", offset.m_vecMinPunchOffset.y, offset.m_vecMaxPunchOffset.y ) * flScale;
-	vecOffset.z = SharedRandomFloat( "OffsetUp", offset.m_vecMinPunchOffset.z, offset.m_vecMaxPunchOffset.z ) * flScale;
+	vecOffset.x = SharedRandomFloat( "OffsetForward", pOffset[0].x, pOffset[1].x ) * flScale;
+	vecOffset.y = SharedRandomFloat( "OffsetRight", pOffset[0].y, pOffset[1].y ) * flScale;
+	vecOffset.z = SharedRandomFloat( "OffsetUp", pOffset[0].z, pOffset[1].z ) * flScale;
 
 	pPlayer->IncrementRecoil( angPunch, angSnap, vecOffset );
 }
@@ -1105,6 +1100,18 @@ void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 	UpdateButtons();
 }
 
+FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
+{
+	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	{
+		flLastTime = gpGlobals->curtime;
+		nCount = 0;
+	}
+
+	nCount++;
+	return nCount <= limit.GetInt();
+}
+
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
 {
 	if ( !GetBlackMesaWpnData().m_szTracer[0] )
@@ -1121,20 +1128,10 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 		return;
 	}
 
-	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime ) > 0.07f )
-	{
-		s_flEffectsFrameTime = gpGlobals->curtime;
-		s_numEffectsThisFrame = 1;
-	}
-	else
-	{
-		s_numEffectsThisFrame++;
-	}
-
-#ifdef CLIENT_DLL
-	if ( s_numEffectsThisFrame > sv_tracereffects_limit_general.GetInt() )
+	if ( !TracerEffectsUnderLimit( s_flEffectsFrameTime, s_numEffectsThisFrame, sv_tracereffects_limit_general ) )
 		return;
 
+#ifdef CLIENT_DLL
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
 	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
@@ -1149,11 +1146,9 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 
 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, GetMuzzleAttachmentIndex(), true );
 #else
-	if ( s_numEffectsThisFrame <= sv_tracereffects_limit_general.GetInt() )
-	{
-		Vector vecStart = vecTracerSrc;
-		UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, entindex(), m_iMuzzleAttachment, true );
-	}
+	Vector vecStart = vecTracerSrc;
+	int iEntIndex = entindex();
+	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, m_iMuzzleAttachment, true );
 #endif
 }
 
@@ -1210,12 +1205,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 
 	int nShots;
 	float flFireRate = GetFireRate( mode );
-	if ( flFireRate <= 0.0f )
-	{
-		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
-		nShots = 1;
-	}
-	else
+	if ( flFireRate > 0.0f )
 	{
 		if ( gpGlobals->curtime - m_flNextPrimaryAttack > gpGlobals->frametime )
 			m_flNextPrimaryAttack = gpGlobals->curtime - gpGlobals->frametime;
@@ -1228,6 +1218,11 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 			nShots++;
 			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 		}
+	}
+	else
+	{
+		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
+		nShots = 1;
 	}
 
 	if ( UsesClipsForAmmo1() )

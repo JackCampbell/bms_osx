@@ -36,7 +36,7 @@ public:
 	virtual int RagdollBoneCount() const = 0;
 	virtual IPhysicsObject *GetElement( int elementNum ) = 0;
 	virtual void DrawWireframe( void ) = 0;
-	virtual void VPhysicsUpdate( IPhysicsObject *pObject ) = 0;
+	virtual bool VPhysicsUpdate( IPhysicsObject *pObject ) = 0;
 	virtual bool TransformVectorToWorld(int boneIndex, const Vector *vTemp, Vector *vOut) = 0;
 };
 
@@ -67,7 +67,7 @@ public:
 	virtual IPhysicsObject *GetElement( int elementNum );
 	virtual IPhysicsConstraintGroup *GetConstraintGroup() { return m_ragdoll.pGroup; }
 	virtual void DrawWireframe();
-	virtual void VPhysicsUpdate( IPhysicsObject *pPhysics );
+	virtual bool VPhysicsUpdate( IPhysicsObject *pPhysics );
 	virtual int RagdollBoneCount() const { return m_ragdoll.listCount; }
 	//=============================================================================
 	// HPE_BEGIN:
@@ -101,7 +101,7 @@ private:
 	bool		m_allAsleep;
 	Vector		m_vecLastOrigin;
 	float		m_flLastOriginChangeTime;
-	float		m_flUnknown304;
+	float		m_flAwakeTime;
 #line 104
 
 #if RAGDOLL_VISUALIZE

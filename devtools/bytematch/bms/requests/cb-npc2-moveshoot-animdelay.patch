@@ -1,0 +1,12 @@
+diff --git a/game/server/ai_moveshoot.h b/game/server/ai_moveshoot.h
+index 555fb9dad..133f23895 100644
+--- a/game/server/ai_moveshoot.h
++++ b/game/server/ai_moveshoot.h
+@@ -32,6 +32,7 @@ public:
+ 	bool IsSuspended() { return m_flSuspendUntilTime > gpGlobals->curtime; }
+ 
+ 	void SetInitialDelay( float delay );
++	void SetAnimDelay( float flDelay ) { m_flAnimDelay = flDelay; }
+ 
+ 	bool IsMovingAndShooting( void ) const { return m_bMovingAndShooting; }
+ 

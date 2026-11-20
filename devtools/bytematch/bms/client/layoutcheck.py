@@ -15,7 +15,7 @@ import argparse, json, os, re, shlex, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '../../../..'))
 DT = '/Volumes/Storage/sco/bms-survey/datatables-scratch/client.json'
-IMAGE = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
+IMAGE = os.environ.get('IMAGE', 'registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0')
 PROBE = 'game/client/zz_layoutprobe.cpp'
 
 
@@ -90,7 +90,8 @@ def probe(cmd, header, items):
     out += ['-S', '-o', '/tmp/probe.s', f'/workspace/src/{PROBE}']
     sh = ('. /image_env.sh; cd /workspace/src/game/client; ' + ' '.join(shlex.quote(x) for x in out) +
           ' 2>&1 | grep -E "zz_layoutprobe.cpp:[0-9]+:[0-9]+: error" ; cat /tmp/probe.s 2>/dev/null')
-    r = subprocess.run(['docker', 'run', '--rm', '--platform', 'linux/amd64', '-v', f'{TREE}:/workspace/src',
+    r = subprocess.run(['docker', 'run', '--rm', '--cpus', os.environ.get('CPUS', '2'), '--platform', 'linux/amd64',
+                        '-v', f'{TREE}:/workspace/src',
                         '-v', f'{TREE}/devtools/bytematch/bms/linux/image_env.sh:/image_env.sh:ro',
                         IMAGE, 'bash', '-c', sh], capture_output=True, text=True)
     bad = set()

@@ -18,7 +18,7 @@
 #include <steam/steam_api.h>
 #include <tier1/strtools.h>
 
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 

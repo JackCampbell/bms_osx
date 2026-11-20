@@ -34,3 +34,16 @@
 # animations on its panel (element+0x34): a weapon-selection boot-up helper like TU 290's HudArmorBootUp, so it opens
 # hl2/hud_weaponselection.cpp (TU 307, bms-client-r2), not TU 306.
 0x450cb0 0x450d90 307
+# CBlackMesaLoadFadePanel's out-of-line virtuals (IsVisible, SetParent, ShowPanel, ApplySchemeSettings, OnThink,
+# PerformLayout, dtors, GetLoadFadeTime) precede its constructors; found by bms-ccl-world-a-r2 (d3c5d314).
+0x423500 0x423b50 288
+# CTE_BrassEjectManager::Name/Shutdown (0x415f00, 0x415f20) are te_brassejectmanager.cpp's (link 281, bms-ccl-npc-weapons,
+# exact there); the manifest appended them to TU 280. Found by the string diff ("TE_BrassEjectManager"): our TU 280
+# functions of the same sizes matched them only with masking, the literal check fails them.
+0x415f00 0x415f30 281
+# The boot-up sequence's phase-3 target (finds CHudWeaponSelection, runs BootingUp/BootUpSlot) follows CHudPlayerInformation's
+# functions but opens hl2/hud_weaponselection.cpp (TU 307, bms-ccl-npc-weapons): HudWeaponSelectionBootUp.
+0x450cb0 0x450d90 307
+# The phase-4 target (finds CHudWeaponPrimaryAmmo and CHudSecondaryPrimaryAmmo) follows hud_weaponselection.cpp's
+# functions but opens the ammo HUD's TU 308: HudAmmoBootUp.
+0x4558d0 0x456070 308

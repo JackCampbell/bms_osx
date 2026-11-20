@@ -112,7 +112,7 @@ public:
 	virtual bool IsInMultiplayerMode() = 0;
 	virtual bool IsLevelMainMenuBackground() = 0;
 	// Returns the previous lock value: the exchange happened if it equals nComparand
-	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
+	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand ) = 0;
 	virtual unsigned int LoadShareableTextureLock() = 0;
 	virtual void WriteHostMultiplayerSettings() = 0;
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels ) = 0;
@@ -169,8 +169,8 @@ public:
 	virtual void SetConsoleVariableAsString( const char *pName, const char *pValue ) = 0;
 	virtual void ListConsoleAutocompleteEntries( const char *pPartialCommand, char *pBuffer, int nBufferSize ) = 0;
 	virtual void ListConsoleSuggestions( const char *pCommand, const char *pPartialArgument, char *pBuffer, int nBufferSize ) = 0;
-	virtual bool LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
-	virtual bool LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+	virtual void LoadVTFImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
+	virtual void LoadTGAImage( const char *pFileName, int *pWidth, int *pHeight, unsigned char *pData ) = 0;
 	virtual void GrabInputForGameUI() = 0;
 	virtual void ReleaseInputFromGameUI() = 0;
 	virtual bool ShouldUpdateProgressBar() = 0;
@@ -195,7 +195,7 @@ public:
 	virtual void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h ) = 0;
 	virtual void HideCharacterPreview() = 0;
 	virtual void SendMessage( const char *pMessage ) = 0;
-	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName ) = 0;
+	virtual ProxyUIUInt64 GetWorkshopItemIdForFile( const char *pFileName, const char *pPathID ) = 0;
 	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
 	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
 };

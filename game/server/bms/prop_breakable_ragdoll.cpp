@@ -161,6 +161,7 @@ void CPropBreakableRagdoll::TraceAttack( const CTakeDamageInfo &info, const Vect
 //-----------------------------------------------------------------------------
 void CPropBreakableRagdoll::BloodPoolThink( void )
 {
+	trace_t tr;
 	SetNextThink( gpGlobals->curtime + 1.0f );
 
 	if ( GetAbsVelocity().LengthSqr() >= 1.0f )
@@ -168,7 +169,6 @@ void CPropBreakableRagdoll::BloodPoolThink( void )
 
 	if ( UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
 	{
-		trace_t tr;
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
 
 		if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )
@@ -329,7 +329,8 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 		if ( tr.hitgroup )
 		{
 			CPropBreakableRagdoll *pRagdoll = dynamic_cast<CPropBreakableRagdoll *>( pBreakable );
-			if ( pRagdoll && ContainsHitGroup( pRagdoll, tr.hitgroup ) )
+			if ( pRagdoll )
+			if ( ContainsHitGroup( pRagdoll, tr.hitgroup ) )
 			{
 				g_PostSimulationQueue.QueueCall( pRagdoll, &CPropBreakableRagdoll::TraceAttack, info, vec3_origin, (trace_t *)&tr, &accumulator );
 				continue;
@@ -339,7 +340,7 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 		IPhysicsObject *pPhys = pBreakable->VPhysicsGetObject();
 		if ( pPhys )
 		{
-			Vector vecDamagePos( ClampRagdollCoord( info.GetDamagePosition().x ), ClampRagdollCoord( info.GetDamagePosition().y ), ClampRagdollCoord( info.GetDamagePosition().z ) );
+			Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
 
 			Vector vecPos;
 			pPhys->GetPosition( &vecPos, NULL );
@@ -446,7 +447,8 @@ int CPropBreakableRagdoll::OnTakeDamage( const CTakeDamageInfo &info )
 	}
 
 	CTakeDamageInfo subInfo = info;
-	if ( m_iHealth - subInfo.GetDamage() <= 0.0f && !CanTakeDamage( subInfo ) )
+	if ( m_iHealth - subInfo.GetDamage() <= 0.0f )
+	if ( !CanTakeDamage( subInfo ) )
 	{
 		m_iHealth = 1;
 		subInfo.SetDamage( 0 );
@@ -489,7 +491,8 @@ void CPropBreakableRagdoll::VPhysicsCollision( int index, gamevcollisionevent_t 
 			UTIL_BloodImpact( vecPos, vecNormal, m_iBloodColor, (int)pEvent->collisionSpeed );
 		}
 
-		if ( pHitEntity->BloodColor() != DONT_BLEED && pHitEntity->GetBaseAnimating() && pHitEntity->GetBaseAnimating()->IsRagdoll() )
+		if ( pHitEntity->BloodColor() != DONT_BLEED )
+		if ( pHitEntity->GetBaseAnimating() && pHitEntity->GetBaseAnimating()->IsRagdoll() )
 		{
 			CBaseEntity::VPhysicsCollision( index, pEvent );
 			return;

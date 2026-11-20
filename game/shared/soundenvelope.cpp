@@ -357,7 +357,7 @@ void CSoundPatch::Init( IRecipientFilter *pFilter, CBaseEntity *pEnt, int channe
 	m_entityChannel = channel;
 	// Get the volume from the script
 	CSoundParameters params;
-	if ( !Q_stristr( pSoundName, ".wav" ) && !Q_stristr( pSoundName, ".mp3" ) &&
+	if ( !Q_stristr( pSoundName, ".wav" ) && !Q_stristr( pSoundName, ".ogg" ) &&
 		CBaseEntity::GetParametersForSound( pSoundName, params, NULL ) )
 	{
 		m_flScriptVolume = params.volume;

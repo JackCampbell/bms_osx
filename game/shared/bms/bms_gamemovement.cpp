@@ -10,6 +10,11 @@
 #include "in_buttons.h"
 #include "movevars_shared.h"
 #include "engine/IEngineSound.h"
+#ifdef CLIENT_DLL
+#include "prediction.h"
+#define CRecipientFilter C_RecipientFilter
+#endif
+#line 13
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -39,7 +44,7 @@ ConVar sv_airboost_height( "sv_airboost_height", "21", FCVAR_REPLICATED );
 ConVar sv_airboost_jump_forward_speed( "sv_airboost_jump_forward_speed", "360", FCVAR_REPLICATED );
 ConVar sv_airboost_jump_original_speed_mod( "sv_airboost_jump_original_speed_mod", "0.25", FCVAR_REPLICATED );
 ConVar sv_air_jump_delay( "sv_air_jump_delay", "0.2", FCVAR_REPLICATED );
-#ifndef CLIENT_DLL
+
 extern ConVar sv_rollspeed;
 extern ConVar sv_speed_crouch_crop;
 
@@ -110,7 +115,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
 
 	if ( player->GetFlags() & FL_FROZEN ||
 		 player->GetFlags() & FL_ONTRAIN ||
+#ifndef CLIENT_DLL
+#line 113
 		 player->m_afPhysicsFlags & PFLAG_ONBARNACLE ||
+#endif
+#line 114
 		 IsDead() )
 	{
 		mv->m_flForwardMove = 0;
@@ -215,6 +224,13 @@ bool CBlackMesaGameMovement::CheckWater( void )
 
 	return bInWater;
 }
+#ifdef CLIENT_DLL
+void CBlackMesaGameMovement::ReduceTimers( void )
+{
+	BaseClass::ReduceTimers();
+}
+#endif
+#line 218
 
 void CBlackMesaGameMovement::CheckFalling( void )
 {
@@ -340,6 +356,8 @@ void CBlackMesaGameMovement::DecayPunchAngle( void )
 	}
 }
 
+#ifndef CLIENT_DLL
+#line 343
 void CBlackMesaGameMovement::ReduceTimers( void )
 {
 	float flFrameTime = gpGlobals->frametime;
@@ -360,11 +378,17 @@ void CBlackMesaGameMovement::ReduceTimers( void )
 
 	BaseClass::ReduceTimers();
 }
+#endif
+#line 363
 
 bool CBlackMesaGameMovement::DidWaterJump( void )
 {
+#ifndef CLIENT_DLL
+#line 366
 	if ( player->m_afPhysicsFlags & PFLAG_ONBARNACLE )
 		return true;
+#endif
+#line 368
 
 	if ( player->m_flWaterJumpTime )
 	{
@@ -466,7 +490,11 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 	}
 
 	Vector vecDir = mv->m_vecVelocity;
-	if ( !dev_I_believe_I_can_FLY.GetBool() )
+	if ( dev_I_believe_I_can_FLY.GetBool() )
+	{
+		vecDir = m_vecForward;
+	}
+	else
 	{
 		if ( fabs( vecDir.z ) < sv_long_jump_vertical_speed_threshold.GetFloat() )
 		{
@@ -481,10 +509,6 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 			Msg( " LongJUMP FAILED - Time Expired \n" );
 			return false;
 		}
-	}
-	else
-	{
-		vecDir = m_vecForward;
 	}
 
 	float flSpeed = sv_long_jump_horizontal_speed.GetFloat();
@@ -548,6 +572,11 @@ float CBlackMesaGameMovement::CalcJumpSpeed( float flGroundFactor, float flHeigh
 
 void CBlackMesaGameMovement::PlayJumpSound( bool bLanding, float flVolume )
 {
+#ifdef CLIENT_DLL
+	if ( !prediction->IsFirstTimePredicted() )
+		return;
+#endif
+#line 551
 	if ( player->m_surfaceProps == -1 || !physprops->GetPropName( player->m_surfaceProps ) )
 	{
 		Warning( "Attempted to play sound for unknown surface!\n" );
@@ -584,4 +613,3 @@ void CBlackMesaGameMovement::PlayJumpSound( bool bLanding, float flVolume )
 
 	CBaseEntity::EmitSound( filter, player->entindex(), ep );
 }
-#endif // !CLIENT_DLL

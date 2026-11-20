@@ -13,6 +13,10 @@ $P $CB todo <tu-substr> [-a]     # retail functions of a TU with our status
 $P $CB rmiss <tu-substr ...>     # annotated retail disassembly of every non-exact function
 $P $CB tdiff <tu> /regex/        # symbolized side-by-side diff (tier lane's tdiff.py)
 $P $CB variants <tu> <fn-regex> a.cpp b.cpp ...   # compile candidate copies of a TU in parallel
+$P $CB vmatch <tu> obj.o ...     # score variant objects against the TU; lists every function whose status moved
+$P devtools/bytematch/bms/cb-ai/scan.py [tu ...]   # non-exact functions whose calls/vcall offsets/constant args differ
+devtools/bytematch/bms/cb-ai/inl.sh SRC.cpp [NAME] # one TU with -fdump-ipa-inline-details -> obj_cbai/inl/NAME.{o,inline}
+devtools/bytematch/bms/cb-ai/inl.sh -s DUMP CALLEE # GCC's decision for each edge into CALLEE
 devtools/bytematch/bms/cb-ai/overlay.sh -r       # remove the overlay before committing
 ```
 

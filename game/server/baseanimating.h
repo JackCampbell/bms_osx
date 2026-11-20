@@ -75,7 +75,7 @@ public:
 	// Tells whether or not we're using client-side animation. Used for controlling
 	// the transmission of animtime.
 	bool	IsUsingClientSideAnimation()	{ return m_bClientSideAnimation; }
-
+	void	SetClientSideAnimation( bool bClientSideAnimation ) { m_bClientSideAnimation = bClientSideAnimation; }
 
 	// Basic NPC Animation functions
 	virtual float	GetIdealSpeed( ) const;

@@ -67,6 +67,33 @@ public:
 	virtual void OnThink();
 	virtual void Paint();
 
+	void BootUp()
+	{
+		AnimationController *pController = GetAnimationController();
+		if ( !pController )
+			return;
+
+		m_nClipAmmo = 99;
+		m_nClipMaxAmmo = 99;
+		m_nReserveMaxAmmo = 99;
+		m_nReserveAmmo = 99;
+		m_bBootingUp = 1.0f;
+
+		pController->QueueAnimationCommand( this, "clipammo", 0.0f, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "reserveammo", 0.0f, 0.1f, 3.0f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "bootingup", 0.0f, 0.0f, 5.0f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "clipammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "reserveammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "clipmaxammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "reservemaxammo", -1.0f, 3.1f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ClipFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ClipFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ClipBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ReserveFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ReserveFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "ReserveBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+	}
+
 private:
 	void ResetValues()
 	{
@@ -87,20 +114,21 @@ private:
 		float flAmmoFraction = 1.0f;
 		if ( flAmmoFraction < m_flWarnIfLessThan * 0.01f )
 		{
-			pController->RunAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszFGVar, m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszBGVar, m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszBGVar, m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 		else
 		{
-			pController->RunAnimationCommand( this, pszFGVar, m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszFGVar, m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->RunAnimationCommand( this, pszBGVar, m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszFGVar, m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, pszBGVar, m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 	}
 
 	void UpdateClip( int nClip )
 	{
+		nClip = MAX( nClip, 0 );
 		if ( nClip == m_nClipAmmo )
 			return;
 		FlashColors( "ClipFGColor", "ClipBGColor" );
@@ -109,6 +137,7 @@ private:
 
 	void UpdateReserve( int nReserve )
 	{
+		nReserve = MAX( nReserve, 0 );
 		if ( nReserve == m_nReserveAmmo )
 			return;
 		FlashColors( "ReserveFGColor", "ReserveBGColor" );
@@ -158,7 +187,7 @@ public:
 
 class CHudSecondaryPrimaryAmmo : public CHudBaseAmmo
 {
-	DECLARE_CLASS_SIMPLE( CHudSecondaryPrimaryAmmo, CHudBaseAmmo );
+	DECLARE_CLASS_SIMPLE( CHudWeaponPrimaryAmmo, CHudBaseAmmo );
 public:
 	CHudSecondaryPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName, "CHudSecondaryPrimaryAmmo" ) {}
 
@@ -167,6 +196,17 @@ public:
 
 DECLARE_HUDELEMENT( CHudWeaponPrimaryAmmo );
 DECLARE_HUDELEMENT( CHudSecondaryPrimaryAmmo );
+
+void HudAmmoBootUp()
+{
+	CHudBaseAmmo *pPrimary = GET_HUDELEMENT( CHudWeaponPrimaryAmmo );
+	CHudBaseAmmo *pSecondary = GET_HUDELEMENT( CHudSecondaryPrimaryAmmo );
+
+	if ( pPrimary )
+		pPrimary->BootUp();
+	if ( pSecondary )
+		pSecondary->BootUp();
+}
 
 void CHudBaseAmmo::Paint()
 {
@@ -181,8 +221,8 @@ void CHudBaseAmmo::Paint()
 			float flHorizontal = 1.0f;
 			float flVertical = 1.0f;
 			GetHudImageScale( HUDIMAGE_AMMO, m_nAmmoID, &flHorizontal, &flVertical );
-			int nWide = flHorizontal * m_iAmmoIconSize;
-			int nTall = m_iAmmoIconSize * flVertical;
+			int nWide = RoundFloatToInt( flHorizontal * m_iAmmoIconSize );
+			int nTall = RoundFloatToInt( m_iAmmoIconSize * flVertical );
 			surface()->DrawSetColor( m_cNormalTextBGColor );
 			surface()->DrawTexturedRect( x, 0, x + nWide, nTall );
 			surface()->DrawSetColor( m_cNormalTextFGColor );
@@ -195,7 +235,7 @@ void CHudBaseAmmo::Paint()
 	if ( m_nReserveAmmo >= 0 && m_nReserveMaxAmmo > 0 )
 	{
 		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-		int nDigits = Max( (int)( log10( (double)m_nReserveAmmo ) + 1 ), nMinDigits );
+		int nDigits = MAX( (int)( log10( (double)m_nReserveAmmo ) + 1 ), nMinDigits );
 		int nCharWide = surface()->GetCharacterWidth( m_hReserveFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hReserveFont );
@@ -204,7 +244,8 @@ void CHudBaseAmmo::Paint()
 		if ( HudDrawsDigitBackground() )
 		{
 			surface()->DrawSetTextColor( m_cReserveBGColor );
-			int y = ( GetTall() - surface()->GetFontTall( m_hReserveFont ) ) / 2;
+			int nFontTall = surface()->GetFontTall( m_hReserveFont );
+			int y = ( GetTall() - nFontTall ) / 2;
 			int xDigit = xStart;
 			for ( int i = 0; i < nDigits; i++ )
 			{
@@ -231,7 +272,7 @@ void CHudBaseAmmo::Paint()
 	if ( m_nClipAmmo >= 0 && m_nClipMaxAmmo > 0 )
 	{
 		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
-		int nDigits = Max( (int)( log10( (double)m_nClipAmmo ) + 1 ), nMinDigits );
+		int nDigits = MAX( (int)( log10( (double)m_nClipAmmo ) + 1 ), nMinDigits );
 		int nCharWide = surface()->GetCharacterWidth( m_hClipFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hClipFont );
@@ -240,7 +281,8 @@ void CHudBaseAmmo::Paint()
 		if ( HudDrawsDigitBackground() )
 		{
 			surface()->DrawSetTextColor( m_cClipBGColor );
-			int y = ( GetTall() - surface()->GetFontTall( m_hClipFont ) ) / 2;
+			int nFontTall = surface()->GetFontTall( m_hClipFont );
+			int y = ( GetTall() - nFontTall ) / 2;
 			int xDigit = xStart;
 			for ( int i = 0; i < nDigits; i++ )
 			{
@@ -307,10 +349,14 @@ void CHudBaseAmmo::OnThink()
 		return;
 
 	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-	if ( pWeapon != m_hWeapon.Get() && m_bBootingUp == 0.0f )
+	if ( pWeapon != m_hWeapon.Get() )
 	{
-		ResetValues();
-		m_hWeapon = pWeapon;
+		if ( m_bBootingUp == 0.0f )
+		{
+			ResetValues();
+			m_hWeapon = pWeapon;
+		}
+
 		if ( !m_hWeapon )
 			return;
 
@@ -366,12 +412,12 @@ void CHudBaseAmmo::OnThink()
 		int nAmmoType = m_hWeapon->GetPrimaryAmmoType();
 		if ( m_hWeapon->UsesClipsForAmmo1() )
 		{
-			UpdateClip( Max( 0, m_hWeapon->Clip1() ) );
-			UpdateReserve( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( m_hWeapon->Clip1() );
+			UpdateReserve( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 		else
 		{
-			UpdateClip( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 	}
 	else
@@ -382,12 +428,12 @@ void CHudBaseAmmo::OnThink()
 		int nAmmoType = m_hWeapon->GetSecondaryAmmoType();
 		if ( m_hWeapon->UsesClipsForAmmo2() )
 		{
-			UpdateClip( Max( 0, m_hWeapon->Clip2() ) );
-			UpdateReserve( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( m_hWeapon->Clip2() );
+			UpdateReserve( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 		else
 		{
-			UpdateClip( Max( 0, pPlayer->GetAmmoCount( nAmmoType ) ) );
+			UpdateClip( pPlayer->GetAmmoCount( nAmmoType ) );
 		}
 	}
 }

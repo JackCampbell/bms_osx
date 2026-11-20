@@ -189,7 +189,7 @@ public:
 	virtual void	UpdateVisibility();
 
 	virtual bool			ShouldDraw() { return m_bEnabled; }
-	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
+	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_DEFERRED_LIGHTS; }
 	virtual int				DrawModel( int flags );
 
 	void		SetupCookieTexture( void );
@@ -273,7 +273,7 @@ public:
 	virtual void	UpdateVisibility();
 
 	virtual bool			ShouldDraw() { return m_bEnabled; }
-	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
+	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_DEFERRED_LIGHTS; }
 	virtual int				DrawModel( int flags );
 
 	void		SetupCookieTexture( void );

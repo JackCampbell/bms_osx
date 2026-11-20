@@ -85,9 +85,9 @@ EditablePanel::EditablePanel(Panel *parent, const char *panelName, HScheme hSche
 //-----------------------------------------------------------------------------
 EditablePanel::~EditablePanel()
 {
+	SetBuildGroup( NULL );
 	delete [] m_pszConfigName;
 	delete _buildGroup;
-
 	if (m_pDialogVariables)
 	{
 		m_pDialogVariables->deleteThis();

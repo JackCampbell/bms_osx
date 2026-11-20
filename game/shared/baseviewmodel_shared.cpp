@@ -463,9 +463,14 @@ void CBaseViewModel::CalcViewModelView( CBasePlayer *owner, const Vector& eyePos
 // Purpose: 
 //-----------------------------------------------------------------------------
 float g_fMaxViewModelLag = 1.5f;
+#if defined( CLIENT_DLL )
+ConVar cl_viewmodel_lag( "cl_viewmodel_lag", "3", FCVAR_ARCHIVE, "How much the viewmodel can lag/drag behind the aim. (old viewmodel_lag)", true, 0.0f, true, 50.0f );
+#endif
+#line 466
 
 void CBaseViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& original_angles )
 {
+#if defined( CLIENT_DLL )
 	Vector vOriginalOrigin = origin;
 	QAngle vOriginalAngles = angles;
 
@@ -493,7 +498,7 @@ void CBaseViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& o
 		VectorMA( m_vecLastFacing, flSpeed * gpGlobals->frametime, vDifference, m_vecLastFacing );
 		// Make sure it doesn't grow out of control!!!
 		VectorNormalize( m_vecLastFacing );
-		VectorMA( origin, 5.0f, vDifference * -1.0f, origin );
+		VectorMA( origin, cl_viewmodel_lag.GetFloat(), vDifference * -1.0f, origin );
 
 		Assert( m_vecLastFacing.IsValid() );
 	}
@@ -517,6 +522,8 @@ void CBaseViewModel::CalcViewModelLag( Vector& origin, QAngle& angles, QAngle& o
 	VectorMA( origin, -pitch * 0.035f,	forward,	origin );
 	VectorMA( origin, -pitch * 0.03f,		right,	origin );
 	VectorMA( origin, -pitch * 0.02f,		up,		origin);
+#endif
+#line 518
 }
 
 //-----------------------------------------------------------------------------
@@ -550,9 +557,9 @@ static void RecvProxy_Weapon( const CRecvProxyData *pData, void *pStruct, void *
 }
 #endif
 
-
+#if !defined( CLIENT_DLL )
 LINK_ENTITY_TO_CLASS( viewmodel, CBaseViewModel );
-
+#endif
 IMPLEMENT_NETWORKCLASS_ALIASED( BaseViewModel, DT_BaseViewModel )
 
 BEGIN_NETWORK_TABLE_NOBASE(CBaseViewModel, DT_BaseViewModel)

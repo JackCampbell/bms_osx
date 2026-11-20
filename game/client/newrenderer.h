@@ -41,7 +41,7 @@ struct NRTimer_t
 
 struct NRPerfStats_t
 {
-	FORCEINLINE NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
+	NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
 	{
 		m_flLast = 0.0f;
 		m_flAvg = 0.0f;
@@ -475,7 +475,7 @@ inline void newCodeLight_Spot_t::Reset()
 
 class CNewRenderer : CAutoGameSystem
 {
-public:
+public:	friend class CBaseWorldView;
 	CNewRenderer();
 	virtual ~CNewRenderer();
 
@@ -535,7 +535,7 @@ public:
 	void	UpdatePerFrame( const CViewSetup &view );
 
 	// Per-view gbuffer state and visible light lists (CDepthViewNew::Draw)
-	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView );
+	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID );
 
 	// Light accumulation pass of a gbuffer view (CDepthViewNew::Draw); the last two arguments are unused
 	void	RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused );
@@ -553,7 +553,7 @@ public:
 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
 
 private:
-	friend class CNewPostProcess;
+	friend class CNewPostProcess; friend class CBlackMesaViewRender;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();

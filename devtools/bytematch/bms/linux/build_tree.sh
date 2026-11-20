@@ -6,7 +6,8 @@
 #        build_tree.sh r3 engine_srv          one module plus its static/import libraries
 # Env: JOBS (make -j, default 4; keep <= 6), TARGET (all = compile+link+gendbg+strip, default;
 #      objs = compile only), ARCH / EXTRA (recipe r3 defaults, as build_batch.sh), STD (C++
-#      dialect, default gnu++11), SRC (tree), OUT (default $SRC/obj_bms), STANDINS, IMAGE.
+#      dialect, default gnu++11), SRC (tree), OUT (default $SRC/obj_bms), STANDINS, IMAGE,
+#      CNAME (container name prefix, e.g. the lane name; the container is $CNAME-<variant>-<pid>).
 #
 # Build flow (recipe r3 plus the tier lane's findings): -std=gnu++11 (strict c++11 disables the
 # stpcpy builtin retail uses); each project's own GCC_ExtraCompilerFlags kept ahead of EXTRA;
@@ -41,9 +42,19 @@ mkdir -p "$V/lib" "$V/game" "$V/logs"
 python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
 [ -d "$STANDINS/lib" ] && cp -R "$STANDINS/lib/." "$V/lib/"
 . "$HERE/standin_mounts.sh"
+# FASTAS=1: cc1plus runs natively (Rosetta) in the amd64 image and gcc assembles with the i386 image's
+# `as` 2.22 from $I386AS (as.bin + its i386 libs; retail's jump relaxation); the i386 image runs under
+# qemu, about 4x slower. Code and data sections are byte-identical; .debug_line differs by gcc's
+# include-dir path. Compile only: the amd64 image's 32-bit libgcc isn't retail's, so link afterwards
+# with a normal (i386) run.
+if [ "${FASTAS:-0}" = 1 ]; then
+  [ "$TARGET" = objs ] || { echo "FASTAS=1 needs TARGET=objs; link with a normal run" >&2; exit 1; }
+  IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+  MOUNTS+=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+fi
 echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS TARGET=$TARGET STD=$STD; logs in $V/logs"
 start=$(date +%s)
-docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CONTAINER_PREFIX:-bms-tree}-$VAR-$$" \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CNAME:-${CONTAINER_PREFIX:-bms-tree}}-$VAR-$$" \
   -v "$SRC":/workspace/src \
   -v "$V/lib":/workspace/src/lib \
   -v "$V/game":/workspace/game \
@@ -51,6 +62,7 @@ docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CONTAINER_P
   "${MOUNTS[@]}" \
   -v "$HERE/build_in_image.sh":/build_in_image.sh:ro \
   -v "$HERE/image_env.sh":/image_env.sh:ro \
+  -v "$HERE/tu_flags.mk":/tu_flags.mk:ro \
   -e VAR="$VAR" -e JOBS="$JOBS" -e TARGET="$TARGET" -e ARCH="$ARCH" -e EXTRA="$EXTRA" -e STD="$STD" \
   "$IMAGE" bash /build_in_image.sh > "$V/logs/build.log" 2>&1 || true
 awk -F'\t' 'BEGIN{printf "%-34s %-6s %3s %5s %5s %-7s %5s\n","project","config","rc","objs","fail","output","secs"}

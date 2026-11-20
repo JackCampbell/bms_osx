@@ -199,7 +199,7 @@ END_RECV_TABLE()
 static Vector WALL_MIN( -WALL_OFFSET, -WALL_OFFSET, -WALL_OFFSET );
 static Vector WALL_MAX( WALL_OFFSET, WALL_OFFSET, WALL_OFFSET );
 
-C_BlackMesaPlayer *GetLocalBlackMesaPlayer( void )
+C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 {
 	return ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
 }
@@ -1796,7 +1796,7 @@ void C_BlackMesaPlayer::PreThink( void )
 
 const QAngle &C_BlackMesaPlayer::EyeAngles( void )
 {
-	if ( IsLocalPlayer() && !g_nKillCamMode )
+	if ( IsLocalPlayer( this ) && !g_nKillCamMode )
 	{
 		return BaseClass::EyeAngles();
 	}

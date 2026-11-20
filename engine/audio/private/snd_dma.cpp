@@ -457,9 +457,9 @@ ConVar snd_visualize ("snd_visualize", "0", FCVAR_CHEAT, "Show sounds location i
 ConVar snd_pitchquality( "snd_pitchquality", "1", FCVAR_ARCHIVE );		// 1) use high quality pitch shifters
 
 // master volume
-static ConVar volume( "volume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Sound volume", true, 0.0f, true, 1.0f );
-// user configurable music volume
-ConVar snd_musicvolume( "snd_musicvolume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Music volume", true, 0.0f, true, 1.0f );	
+static ConVar volume( "volume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Master sound volume", true, 0.0f, true, 1.0f );
+ConVar snd_fxvolume( "snd_fxvolume", "1.0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Sound volume", true, 0.0f, true, 1.0f );
+ConVar snd_musicvolume( "snd_musicvolume", "0.9", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Music volume", true, 0.0f, true, 1.0f );	
 
 ConVar snd_mixahead( "snd_mixahead", "0.1", FCVAR_ARCHIVE );
 ConVar snd_mix_async( "snd_mix_async", "0" );
@@ -606,20 +606,20 @@ void S_SoundInfo_f(void)
     Msg( "  Samples:      %d\n", g_AudioDevice->DeviceSampleCount() );
     Msg( "  Bits/Sample:  %d\n", g_AudioDevice->DeviceSampleBits() );
     Msg( "  Rate:         %d\n", g_AudioDevice->DeviceDmaSpeed() );
-	Msg( "total_channels: %d\n", total_channels);
+	Msg( "total_channels:  %d\n", total_channels);
 
-	if ( IsX360() )
+	CChannelList list;
+	g_ActiveChannels.GetActiveChannels( list );
+
+	Msg( "\nactive_channels: (%d)\n", list.Count() );
+	for ( int i = 0; i < list.Count(); i++ )
 	{
-		// dump a glimpse of the mixing state
-		CChannelList list;
-		g_ActiveChannels.GetActiveChannels( list );
+		int nChannel = list.GetChannelIndex( i );
+		channel_t *pChannel = &channels[nChannel];
+		if ( !pChannel->sfx )
+			continue;
 
-		Msg( "\nActive Channels: (%d)\n", list.Count() );
-		for ( int i = 0; i < list.Count(); i++ )
-		{
-			channel_t *pChannel = list.GetChannel(i);
-			Msg( "%s (Mixer: 0x%p)\n", pChannel->sfx->GetFileName(), pChannel->pMixer );
-		}
+		Msg( " %s %d %s\n", nChannel < MAX_DYNAMIC_CHANNELS ? "dynamic" : "static", nChannel, pChannel->sfx->GetFileName() );
 	}
 }
 
@@ -652,7 +652,7 @@ static ConCommand speak( "speak", S_Say, "Play a constructed sentence." );
 static ConCommand stopsound( "stopsound", S_StopAllSoundsC, 0, FCVAR_CHEAT);		// Marked cheat because it gives an advantage to players minimising ambient noise.
 static ConCommand soundlist( "soundlist", S_SoundList, "List all known sounds." );
 static ConCommand soundinfo( "soundinfo", S_SoundInfo_f, "Describe the current sound device." );
-
+static ConVar snd_show_channel_count( "snd_show_channel_count", "0", FCVAR_CHEAT, "Show the current count of channel types." ); static ConVar snd_dump_channel_on_maxlevels( "snd_dump_channel_on_maxlevels", "0", FCVAR_CHEAT, "Dump the active channels when hitting MAX_CHANNELS" );
 bool IsValidSampleRate( int rate )
 {
 	return rate == SOUND_11k || rate == SOUND_22k || rate == SOUND_44k;
@@ -668,7 +668,7 @@ void VAudioInit()
 			g_pFileSystem->GetLocalCopy( "mss32.dll" );
 		}
 
-		g_pVAudioModule = FileSystem_LoadModule( "vaudio_miles" );
+		g_pVAudioModule = FileSystem_LoadModule( "vaudio_vorbis" );
 		if ( g_pVAudioModule )
 		{
 			CreateInterfaceFn vaudioFactory = Sys_GetFactory( g_pVAudioModule );
@@ -839,7 +839,7 @@ CSfxTable *S_FindName( const char *szName, int *pfInCache )
 	{
 		Q_strncpy( szBuff, pName, sizeof( szBuff ) );
 		int len = Q_strlen( szBuff )-4;
-		if ( len > 0 && !Q_strnicmp( szBuff+len, ".mp3", 4 ) )
+		if ( len > 0 && !Q_strnicmp( szBuff+len, ".ogg", 4 ) )
 		{
 			// convert unsupported .mp3 to .wav
 			Q_strcpy( szBuff+len, ".wav" );
@@ -1090,7 +1090,7 @@ void S_InternalReloadSound( CSfxTable *sfx )
 
 	char pExt[10];
 	Q_ExtractFileExtension( sfx->getname(), pExt, sizeof(pExt) );
-	int nSource = !Q_stricmp( pExt, "mp3" ) ? CAudioSource::AUDIO_SOURCE_MP3 : CAudioSource::AUDIO_SOURCE_WAV;
+	int nSource = !Q_stricmp( pExt, "ogg" ) ? CAudioSource::AUDIO_SOURCE_MP3 : CAudioSource::AUDIO_SOURCE_WAV;
 //	audiosourcecache->RebuildCacheEntry( nSource, sfx->IsPrecachedSound(), sfx );
 	audiosourcecache->GetInfo( nSource, sfx->IsPrecachedSound(), sfx ); // Do a size/date check and rebuild the cache entry if necessary.
 }
@@ -1509,7 +1509,7 @@ channel_t *SND_PickStaticChannel(int soundsource, CSfxTable *pSfx)
 		if (total_channels == MAX_CHANNELS)
 		{
 			DevMsg ("total_channels == MAX_CHANNELS\n");
-			return NULL;
+			if ( snd_dump_channel_on_maxlevels.GetInt() > 0 ) { snd_dump_channel_on_maxlevels.SetValue( snd_dump_channel_on_maxlevels.GetInt() - 1 ); S_SoundInfo_f(); } return NULL;
 		}
 
 		// get a channel for the static sound
@@ -1519,6 +1519,28 @@ channel_t *SND_PickStaticChannel(int soundsource, CSfxTable *pSfx)
 
 	return ch;
 }
+
+bool S_IsMusic( channel_t *pChannel );
+
+channel_t *S_FindChannelForSong( const char *pSongName )
+{
+	CChannelList list;
+	g_ActiveChannels.GetActiveChannels( list );
+	for ( int i = 0; i < list.Count(); i++ )
+	{
+		channel_t *pChannel = list.GetChannel( i );
+		if ( !S_IsMusic( pChannel ) )
+			continue;
+		if ( pChannel->flags.bdry && pChannel->sfx && !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+		{
+			DevMsg( 2, "Found existing channel with song %s\n", pSongName );
+			return pChannel;
+		}
+	}
+	DevMsg( 2, "Did not find channel matching existing song %s\n", pSongName );
+	return NULL;
+}
+#line 1522
 
 
 void S_SpatializeChannel( int pVolume[CCHANVOLUMES/2], int master_vol, const Vector *psourceDir, float gain, float mono )
@@ -1572,7 +1594,7 @@ bool S_IsMusic( channel_t *pChannel )
 	CAudioSource *source = sfx->pSource;
 	if ( !source )
 		return false;
-
+	if ( V_stristr( sfx->getname(), "music\\" ) ) return true;
 	// Don't save restore looping sounds as you can end up with an entity restarting them again and have 
 	//  them accumulate, etc.
 	if ( source->IsLooped() )
@@ -1581,13 +1603,13 @@ bool S_IsMusic( channel_t *pChannel )
 	CAudioMixer *pMixer = pChannel->pMixer;
 	if ( !pMixer )
 		return false;
-
+	bool bIsMp3 = ( source->GetType() == CAudioSource::AUDIO_SOURCE_MP3 ) ? true : false;
 	for ( int i = 0; i < 8; i++ )
 	{
 		if ( pChannel->mixgroups[i] != -1 )
 		{
 			char *pGroupName = MXR_GetGroupnameFromId( pChannel->mixgroups[i] );
-			if ( !Q_strcmp( pGroupName, "Music" ) )
+			if ( !Q_strcmp( pGroupName, "Music" ) || (bIsMp3 && !Q_stricmp(pGroupName,"UI")))
 			{
 				return true;
 			}
@@ -1631,6 +1653,9 @@ void S_RestartSong( const musicsave_t *song )
 	CSfxTable *pSound = S_PrecacheSound( song->songname );
 	if ( pSound )
 	{
+		channel_t *pChannel = S_FindChannelForSong( song->songname );
+		if ( !pChannel )
+		{
 		StartSoundParams_t params;
 		params.staticsound = true;
 		params.soundsource = SOUND_FROM_WORLD;
@@ -1663,12 +1688,19 @@ void S_RestartSong( const musicsave_t *song )
 					continue;
 				}
 
-				ch->pMixer->SetPositionFromSaved( song->sampleposition );
+				pChannel = ch;
 				break;
 			}
 		}
+		}
+
+		if ( pChannel && pChannel->pMixer )
+		{
+			pChannel->pMixer->SetPositionFromSaved( song->sampleposition );
+		}
 	}
 }
+#line 1672
 
 soundlevel_t SND_GetSndlvl ( channel_t *pchannel );
 
@@ -6325,7 +6357,7 @@ void S_Update( const AudioState_t *pAudioState )
 	S_Update_( g_EstFrameTime + snd_mixahead.GetFloat() );
 }
 
-CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
+void S_DumpClientSounds( )
 {
 	con_nprint_t np;
 	np.time_to_live = 2.0f;
@@ -6368,6 +6400,74 @@ CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
 		total++;
 	}
 }
+CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
+{
+	S_DumpClientSounds();
+}
+
+static int nShowDynamicChannelMax = 0;
+static int nShowStaticChannelMax = 0;
+
+void DEBUG_ShowChannelCount( void )
+{
+	if (snd_show_channel_count.GetInt() == 0)
+		return;
+
+	CChannelList list;
+	g_ActiveChannels.GetActiveChannels( list );
+	int nStaticNum = 0;
+	int nDynamicNum = 0;
+
+	for ( int i = 0; i < list.Count(); i++ )
+	{
+		int ch_idx = list.GetChannelIndex(i);
+		if( ch_idx < MAX_DYNAMIC_CHANNELS )
+		{
+			nDynamicNum++;
+		}
+		else
+		{
+			nStaticNum++;
+		}
+	}
+	if( nDynamicNum >  nShowDynamicChannelMax )
+	{
+		nShowDynamicChannelMax = nDynamicNum;
+	}
+	if( nStaticNum >  nShowStaticChannelMax )
+	{
+		nShowStaticChannelMax = nStaticNum;
+	}
+
+	int r, g, b, a;
+	r = g = b = 200;
+	a = 255;
+	if( nStaticNum > MAX_CHANNELS - MAX_DYNAMIC_CHANNELS - 10 )
+	{
+		r = 255;
+	}
+	char chanStr[128];
+	sprintf( chanStr, "STATIC CHANNEL COUNT: %i : %i", nStaticNum, nShowStaticChannelMax );
+	CDebugOverlay::AddScreenTextOverlay( 0.01, 0.4, 0.01, r, g, b, a, chanStr );
+
+	if( nDynamicNum > MAX_DYNAMIC_CHANNELS - 10 )
+	{
+		r = 255;
+	}
+	else
+	{
+		r = 200;
+	}
+
+	sprintf( chanStr, "DYNAMIC CHANNEL COUNT: %i : %i", nDynamicNum, nShowDynamicChannelMax );
+	CDebugOverlay::AddScreenTextOverlay( 0.01, 0.45, 0.01, r, g, b, a, chanStr );
+
+	if( nStaticNum >= MAX_CHANNELS - MAX_DYNAMIC_CHANNELS || nDynamicNum >= MAX_DYNAMIC_CHANNELS )
+	{
+		S_DumpClientSounds();
+	}
+}
+#line 6371
 
 //-----------------------------------------------------------------------------
 // Set g_soundtime to number of full samples that have been transfered out to hardware
@@ -6539,6 +6639,8 @@ void S_Update_Guts( float mixAheadTime )
 
 		MXR_UpdateAllDuckerVolumes();
 
+		DEBUG_ShowChannelCount();
+#line 6542
 		DEBUG_StopSoundMeasure( 2, 0 );
 	}
 

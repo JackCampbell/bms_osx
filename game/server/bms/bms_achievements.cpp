@@ -765,6 +765,34 @@ class CAchievementContestLaserImmune : public CBaseAchievement
 DECLARE_ACHIEVEMENT( CAchievementContestLaserImmune, 43, "BMS_LASER_IMMUNIZATION", 1 );
 
 //-----------------------------------------------------------------------------
+class CAchievementDecathlonWin : public CFailableAchievement
+{
+	virtual void Init()
+	{
+		SetGoal( 1 );
+		SetFlags( ACH_LISTEN_MAP_EVENTS | ACH_SAVE_GLOBAL );
+	}
+
+	virtual void ListenForEvents()
+	{
+		ListenForGameEvent( "npc_garg_damaged_player" );
+	}
+
+	virtual const char *GetActivationEventName() { return "BMS_DECATHLON_WIN_ACTIVATION"; }
+
+	virtual const char *GetEvaluationEventName() { return "BMS_DECATHLON_WIN_EVALUATION"; }
+
+	virtual void FireGameEvent_Internal( IGameEvent *event )
+	{
+		if ( FStrEq( "npc_garg_damaged_player", event->GetName() ) )
+		{
+			SetFailed();
+		}
+	}
+};
+DECLARE_ACHIEVEMENT( CAchievementDecathlonWin, 44, "BMS_DECATHLON_WIN", 1 );
+
+//-----------------------------------------------------------------------------
 class CAchievementAntiMatterOverMind : public CBaseAchievement
 {
 	virtual void Init()
@@ -854,31 +882,3 @@ class CAchievementBMSWellDone : public CBaseAchievement
 	}
 };
 DECLARE_ACHIEVEMENT_( CAchievementBMSWellDone, 51, "BMS_WELL_DONE", NULL, 1, true );
-
-//-----------------------------------------------------------------------------
-class CAchievementDecathlonWin : public CFailableAchievement
-{
-	virtual void Init()
-	{
-		SetGoal( 1 );
-		SetFlags( ACH_LISTEN_MAP_EVENTS | ACH_SAVE_GLOBAL );
-	}
-
-	virtual void ListenForEvents()
-	{
-		ListenForGameEvent( "npc_garg_damaged_player" );
-	}
-
-	virtual const char *GetActivationEventName() { return "BMS_DECATHLON_WIN_ACTIVATION"; }
-
-	virtual const char *GetEvaluationEventName() { return "BMS_DECATHLON_WIN_EVALUATION"; }
-
-	virtual void FireGameEvent_Internal( IGameEvent *event )
-	{
-		if ( FStrEq( "npc_garg_damaged_player", event->GetName() ) )
-		{
-			SetFailed();
-		}
-	}
-};
-DECLARE_ACHIEVEMENT( CAchievementDecathlonWin, 44, "BMS_DECATHLON_WIN", 1 );

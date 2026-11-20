@@ -796,7 +796,7 @@ void CBlackMesaPlayerAnimState::RestartGesture( int iGestureSlot, Activity iGest
 #else
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flCycle = 0.0f;
 #endif
-#line 790
+#line 795
 	m_aGestureSlots[iGestureSlot].m_pAnimLayer->m_flPrevCycle = 0.0f;
 }
 
@@ -939,10 +939,6 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 			m_flJumpStartTime = gpGlobals->curtime;
 		}
 	}
-	else if ( !m_bJumping )
-	{
-		return false;
-	}
 
 	if ( m_bJumping )
 	{
@@ -976,25 +972,20 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 	}
 	if ( m_bJumping )
 	{
-		if ( !m_PoseParameterData.m_bHasJumpGestures )
+		if ( m_PoseParameterData.m_bHasJumpGestures )
+		{
+			if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
+				idealActivity = ACT_MP_JUMP_FLOAT;
+			else
+				idealActivity = ACT_MP_JUMP_START;
+		}
+		else
 		{
 			idealActivity = ACT_MP_JUMP;
-			return true;
 		}
-
-		if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
-		{
-			idealActivity = ACT_MP_JUMP_FLOAT;
-			return true;
-		}
-
-		idealActivity = ACT_MP_JUMP_START;
 		return true;
 	}
-	else
-	{
-		return false;
-	}
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -1303,7 +1294,7 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 #else
 	pGesture->m_pAnimLayer->m_flCycle = flCycle;
 #endif
-#line 1292
+#line 1297
 
 	if( flCycle > 1.0f )
 	{
@@ -1322,7 +1313,7 @@ void CBlackMesaPlayerAnimState::UpdateGestureLayer( CStudioHdr *pStudioHdr, Gest
 #else
 			pGesture->m_pAnimLayer->m_flCycle = 1.0f;
 #endif
-#line 1306
+#line 1311
 		}
 	}
 
@@ -1349,7 +1340,7 @@ bool CBlackMesaPlayerAnimState::ShouldUpdateAnimState()
 	if ( GetBasePlayer()->IsDormant() )
 		return false;
 #endif
-#line 1328
+#line 1333
 	// By default, don't update their animation state when they're dead because they're
 	// either a ragdoll or they're not drawn.
 	return (GetBasePlayer()->IsAlive() || m_bDying);
@@ -2134,11 +2125,7 @@ void CBlackMesaPlayerAnimState::Update( float eyeYaw, float eyePitch )
 		{
 			bool bIsMoving = false;
 			float flRate = CalcMovementPlaybackRate( &bIsMoving );
-			if ( !bIsMoving )
-			{
-				flRate = 1.0f;
-			}
-			GetBasePlayer()->SetPlaybackRate( flRate );
+			GetBasePlayer()->SetPlaybackRate( bIsMoving ? flRate : 1.0f );
 		}
 
 		GetBasePlayer()->SetLocalAngles( QAngle( 0, m_flCurrentFeetYaw, 0 ) );
@@ -2164,7 +2151,12 @@ void CBlackMesaPlayerAnimState::OnNewModel( void )
 {
 	m_bPoseParameterInit = false;
 	m_PoseParameterData.Init();
+#ifdef CLIENT_DLL
+	ClearAnimationState();
+#else
 	ClearAnimationStateInline();
+#endif
+#line 2064
 }
 
 //-----------------------------------------------------------------------------

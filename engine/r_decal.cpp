@@ -511,11 +511,19 @@ void R_DecalGetMaterialAndSize( int decalIndex, IMaterial*& pDecalMaterial, floa
 
 	// Compute scale of surface
 	// FIXME: cache this?
-	bool found;
-	IMaterialVar* pDecalScaleVar = pDecalMaterial->FindVar( "$decalScale", &found, false );
-	if( found )
+	IMaterialVar *pDecalScaleVar = pDecalMaterial->FindVarFast( "$decalScale", &s_DecalScaleVarCache );
+	if ( pDecalScaleVar )
 	{
 		scale = pDecalScaleVar->GetFloatValue();
+	}
+
+	pDecalScaleVar = pDecalMaterial->FindVarFast( "$decalScaleVariation", &s_DecalScaleVariationVarCache );
+	if ( pDecalScaleVar )
+	{
+		float variation = pDecalScaleVar->GetFloatValue();
+		variation = clamp( variation, 0.0f, 0.99f );
+		variation = RandomFloat( -variation, variation );
+		scale += variation * scale;
 	}
 
 	// compute the decal dimensions in world space
@@ -654,7 +662,7 @@ void R_DecalFlushDestroyList( void )
 	s_pDecalDestroyList = NULL;
 }
 
-static void R_DecalAddToDestroyList( decal_t *pDecal )
+void R_DecalAddToDestroyList( decal_t *pDecal )
 {
 	if ( !pDecal->pDestroyList )
 	{
@@ -1173,9 +1181,6 @@ static void R_DecalShoot_( IMaterial *pMaterial, int entity, const model_t *mode
 						  const Vector &position, const Vector *saxis, int flags, const color32 &rgbaColor, const Vector *pNormal, void *userdata = 0 )
 {
 	decalinfo_t decalInfo;
-	decalInfo.m_flFadeDuration = 0;
-	decalInfo.m_flFadeStartTime = 0;
-
 	VectorCopy( position, decalInfo.m_Position );	// Pass position in global
 
 	if ( !model || model->type != mod_brush || !pMaterial )
@@ -1203,24 +1208,54 @@ static void R_DecalShoot_( IMaterial *pMaterial, int entity, const model_t *mode
 
 	// Compute scale of surface
 	// FIXME: cache this?
-	IMaterialVar *decalScaleVar;
-	bool found;
-	decalScaleVar = decalInfo.m_pMaterial->FindVar( "$decalScale", &found, false );
-	if( found )
+	float scale = 1.0f;
+	IMaterialVar *pDecalScaleVar = decalInfo.m_pMaterial->FindVarFast( "$decalScale", &s_DecalScaleVarCache );
+	if ( pDecalScaleVar )
 	{
-		decalInfo.m_scale = 1.0f / decalScaleVar->GetFloatValue();
-		decalInfo.m_Size *= decalScaleVar->GetFloatValue();
+		scale = pDecalScaleVar->GetFloatValue();
+	}
+	pDecalScaleVar = decalInfo.m_pMaterial->FindVarFast( "$decalScaleVariation", &s_DecalScaleVariationVarCache );
+	if ( pDecalScaleVar )
+	{
+		float variation = pDecalScaleVar->GetFloatValue();
+		variation = clamp( variation, 0.0f, 0.99f );
+		variation = RandomFloat( -variation, variation );
+
+		scale += variation * scale;
+	}
+
+	if ( scale != 1.0f && scale != 0.0f )
+	{
+		decalInfo.m_scale = 1.0f / scale;
+		decalInfo.m_Size *= scale;
 	}
 	else
 	{
 		decalInfo.m_scale = 1.0f;
 	}
 
+	decalInfo.m_flFadeDuration = 0.0f;
+	IMaterialVar* pFadeVar = pMaterial->FindVarFast( "$decalFadeDuration", &s_DecalFadeVarCache );
+	if ( pFadeVar )
+	{
+		decalInfo.m_flFadeDuration = pFadeVar->GetFloatValue();
+		pFadeVar = pMaterial->FindVarFast( "$decalFadeTime", &s_DecalFadeTimeVarCache );
+		decalInfo.m_flFadeStartTime = pFadeVar ? pFadeVar->GetFloatValue() : 0.0f;
+	}
+
+	IMaterialVar *pSecondPassVar = pMaterial->FindVarFast( "$decalSecondPass", &s_DecalSecondPassVarCache );
+	if ( pSecondPassVar )
+	{
+		decalInfo.m_Flags |= FDECAL_SECONDPASS;
+	}
+
 	// compute the decal dimensions in world space
 	decalInfo.m_decalWidth = pMaterial->GetMappingWidth() / decalInfo.m_scale;
 	decalInfo.m_decalHeight = pMaterial->GetMappingHeight() / decalInfo.m_scale;
 	decalInfo.m_Color = rgbaColor;
+	// McJohn -- Get surface normal 
 	decalInfo.m_pNormal = pNormal;
+	
 	decalInfo.m_aApplySurfs.Purge();
 
 	// Clear the displacement tags because we use them in R_DecalNode.

@@ -334,7 +334,6 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CBaseEntity, DT_BaseEntity )
 
 END_SEND_TABLE()
 
-static ConVar le_config_selection_box_size( "le_config_selection_box_size", "10", 0, "Size of box that appears during selection mode" );
 #line 317
 
 // dynamic models
@@ -362,6 +361,8 @@ private:
 };
 
 static CUtlHashtable< CBaseEntityModelLoadProxy, empty_t, PointerHashFunctor, PointerEqualFunctor, CBaseEntity * > sg_DynamicLoadHandlers;
+static ConVar le_config_selection_box_size( "le_config_selection_box_size", "10", 0, "Size of box that appears during selection mode" );
+#line 345
 
 void CBaseEntityModelLoadProxy::Handler::OnModelLoadComplete( const model_t *pModel )
 {
@@ -4871,9 +4872,11 @@ void CBaseEntity::PrecacheModelComponents( int nModelIndex )
 				{
 					mstudioevent_t *pEvent = seq.pEvent( j );
 
+					int nEvent = ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pEvent->event )[1] : pEvent->event;
 					if ( !( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) || ( pEvent->type & AE_TYPE_CLIENT ) )
 					{
-						if ( pEvent->event == AE_CL_CREATE_PARTICLE_EFFECT )
+						if ( nEvent == AE_CL_CREATE_PARTICLE_EFFECT )
+#line 4878
 						{
 							char token[256];
 							const char *pOptions = pEvent->pszOptions();
@@ -7403,37 +7406,27 @@ void CBaseEntity::SetCollisionBoundsFromModel()
 //------------------------------------------------------------------------------
 void CC_Ent_Create( const CCommand& args )
 {
-	MDLCACHE_CRITICAL_SECTION();
-
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
-	if (!pPlayer)
+	if ( !pPlayer || !pPlayer->IsPlayer() )
+#line 7310
 	{
 		return;
 	}
 
-	// Don't allow regular users to create point_servercommand entities for the same reason as blocking ent_fire
-	if ( !Q_stricmp( args[1], "point_servercommand" ) )
+	if ( !sv_cheats->GetBool() )
 	{
-		if ( engine->IsDedicatedServer() )
-		{
-			// We allow people with disabled autokick to do it, because they already have rcon.
-			if ( pPlayer->IsAutoKickDisabled() == false )
-				return;
-		}
-		else if ( gpGlobals->maxClients > 1 )
-		{
-			// On listen servers with more than 1 player, only allow the host to create point_servercommand.
-			CBasePlayer *pHostPlayer = UTIL_GetListenServerHost();
-			if ( pPlayer != pHostPlayer )
-				return;
-		}
+		ClientPrint( pPlayer, HUD_PRINTCONSOLE, "ent_create is cheat protected\n" );
+		return;
 	}
+
+	MDLCACHE_CRITICAL_SECTION();
+#line 7331
 
 	bool allowPrecache = CBaseEntity::IsPrecacheAllowed();
 	CBaseEntity::SetAllowPrecache( true );
 
 	// Try to create entity
-	CBaseEntity *entity = dynamic_cast< CBaseEntity * >( CreateEntityByName(args[1]) );
+	CBaseEntity *entity = CreateEntityByName(args[1]);
 	if (entity)
 	{
 		entity->Precache();
@@ -7453,21 +7446,21 @@ void CC_Ent_Create( const CCommand& args )
 		Vector forward;
 		pPlayer->EyeVectors( &forward );
 		UTIL_TraceLine(pPlayer->EyePosition(),
-			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_SOLID, 
+			pPlayer->EyePosition() + forward * MAX_TRACE_LENGTH,MASK_NPCSOLID, 
 			pPlayer, COLLISION_GROUP_NONE, &tr );
 		if ( tr.fraction != 1.0 )
 		{
 			// Raise the end position a little up off the floor, place the npc and drop him down
 			tr.endpos.z += 12;
 			entity->Teleport( &tr.endpos, NULL, NULL );
-			UTIL_DropToFloor( entity, MASK_SOLID );
+			UTIL_DropToFloor( entity, MASK_NPCSOLID );
 		}
 
 		entity->Activate();
 	}
 	CBaseEntity::SetAllowPrecache( allowPrecache );
 }
-static ConCommand ent_create("ent_create", CC_Ent_Create, "Creates an entity of the given type where the player is looking.  Additional parameters can be passed in in the form: ent_create <entity name> <param 1 name> <param 1> <param 2 name> <param 2>...<param N name> <param N>", FCVAR_GAMEDLL | FCVAR_CHEAT);
+static ConCommand ent_create("ent_create", CC_Ent_Create, "Creates an entity of the given type where the player is looking.  Additional parameters can be passed in in the form: ent_create <entity name> <param 1 name> <param 1> <param 2 name> <param 2>...<param N name> <param N>", FCVAR_CHEAT);
 
 //------------------------------------------------------------------------------
 // Purpose: Teleport a specified entity to where the player is looking
@@ -7501,6 +7494,12 @@ bool CC_GetCommandEnt( const CCommand& args, CBaseEntity **ent, Vector *vecTarge
 	}
 
 	CBasePlayer *pPlayer = UTIL_GetCommandClient();
+	if ( !pPlayer )
+	{
+		Msg( "Command must originate from a player\n" );
+		return false;
+	}
+#line 7404
 	if ( vecTargetPoint )
 	{
 		trace_t tr;

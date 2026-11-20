@@ -20,13 +20,13 @@ class CBlackMesaViewRender : public CViewRender
 public:
 	CBlackMesaViewRender();
 
-	virtual void ResetCrossbowScope();
+	virtual void ResetCrossbowScope( const CViewSetup &view );
 	virtual void RenderHudPostProcessing( const CViewSetup &view );
 	virtual void UpdateCascadedShadows( const CViewSetup &view );
 	virtual void PerformScreenSpaceEffects( const CViewSetup &view );
 
 	void LevelInit( void *pContext );
-	void LevelShutdown();
+	void ShutdownPostProcessRenderTargets();
 	void InitRenderTargets();
 	void ShutdownRenderTargets();
 	void ClearFirstFrame();

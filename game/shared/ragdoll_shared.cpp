@@ -1327,7 +1327,7 @@ void CBaseAnimating::TransferDissolveFrom( CBaseAnimating *pAnim )
 			pDissolve->SetDissolverOrigin( pDissolveFrom->GetDissolverOrigin() );
 			pDissolve->SetDissolveType( pDissolveFrom->GetDissolveType() );
 
-			if ( pDissolveFrom->GetDissolveType() == ENTITY_DISSOLVE_CORE )
+			if ( pDissolveFrom->GetDissolveType() == ENTITY_DISSOLVE_BMS_CORE )
 			{
 				pDissolve->SetMagnitude( pDissolveFrom->GetMagnitude() );
 				pDissolve->m_flFadeOutStart = CORE_DISSOLVE_FADE_START;

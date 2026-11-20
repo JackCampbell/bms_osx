@@ -383,7 +383,7 @@ int CBaseCombatWeapon::WeaponRangeAttack1Condition( float flDot, float flDist )
  	{
  		return COND_TOO_FAR_TO_ATTACK;
  	}
- 	else if (flDot < 0.5) 	// UNDONE: Why check this here? Isn't the AI checking this already?
+ 	else if (flDot < 0.793353319f) 	// UNDONE: Why check this here? Isn't the AI checking this already?
  	{
  		return COND_NOT_FACING_ATTACK;
  	}

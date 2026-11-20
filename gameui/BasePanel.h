@@ -247,6 +247,13 @@ public:
     void OnOpenAchievementsDialog_Xbox();
 	void OnOpenControllerDialog();
 
+	// Black Mesa
+	void OnOpenCharacterDialog();
+	void OnOpenWorkshopDialog();
+	void OnOpenAddonDialog();
+	void OnOpenModsDialog();
+	void OnOpenReportPlayerDialog();
+
 	// Xbox 360
 	CMatchmakingBasePanel* GetMatchmakingBasePanel();
 	void OnOpenMatchmakingBasePanel();

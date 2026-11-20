@@ -95,7 +95,7 @@ $Project "engine"
 		$File	"baseclient.cpp"				\
 				"baseclientstate.cpp"			\
 				"cbenchmark.cpp"				\
-				"CBlackMesaWorkshopBase.cpp"	\
+				"CBlackMesaWorkshopClient.cpp" [!$DEDICATED]	\
 				"cdll_engine_int.cpp" [!$DEDICATED]			\
 				"cl_main.cpp"		[!$DEDICATED]			\
 				"cl_demo.cpp"		[!$DEDICATED]			\
@@ -284,6 +284,7 @@ $Project "engine"
 		$File	"GameEventManager.cpp"
 		$File	"GameEventManagerOld.cpp"
 		$File	"gametrace_engine.cpp"
+		$File	"CBlackMesaWorkshopBase.cpp"
 		$File	"gametype.cpp"
 		$File	"hltvclient.cpp"
 		$File	"hltvclientstate.cpp"
@@ -337,6 +338,7 @@ $Project "engine"
 		$File	"Session.cpp" [!$DEDICATED]
 		$File	"sound_shared.cpp"
 		$File	"spatialpartition.cpp"
+		$File	"startupscreen.cpp" [!$DEDICATED]
 		$File	"staticpropmgr.cpp"
 		$File	"$SRCDIR\public\studio.cpp"
 		$File	"sys_dll.cpp"

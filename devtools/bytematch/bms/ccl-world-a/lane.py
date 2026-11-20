@@ -10,16 +10,21 @@ usage: lane.py list                        TUs of the lane (link, path, function
                                             of the same size in the object's TU that differs least
 
 metric: every retail function of the lane's TUs (manifest-client) is "covered" when a compiled
-function of the same size equals it under relocation masking (fnmatch_client.py rules). Reports
-covered functions/bytes per TU and in total (the lane's retail-byte coverage), and how many
-compiled functions are found anywhere in retail .text.
+function of the same size passes linux/fnmatch_named.py's strict_exact() at its address (masked
+bytes, call/data targets and literals, retail names from client.lnx.map.r3c). The masked-bytes-only
+count is printed next to it ("loose"). Reports covered functions/bytes per TU and in total (the
+lane's retail-byte coverage), and how many compiled functions are found anywhere in retail .text.
 """
-import argparse, collections, difflib, json, os, re, sys
+import argparse, collections, difflib, importlib.util, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BMS = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(BMS, 'client'))
 import fnmatch_client as fm  # noqa: E402
+_spec = importlib.util.spec_from_file_location('fnmatch_named', os.path.join(BMS, 'linux', 'fnmatch_named.py'))
+fnm = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(fnm)
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3c'
 
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-world-a.txt'
 MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
@@ -165,18 +170,18 @@ def cmd_dis(a):
             rdis.dis(R, fns, ad)
 
 
-def load_objs(paths):
+def load_objs(paths, refs=False):
     out = []
     for o in fm.iter_objs(paths):
         try:
-            out.append((o, fm.obj_functions(o)))
+            out.append((o, fnm.obj_functions(o, refs=True) if refs else fm.obj_functions(o)))
         except Exception as ex:
             print(f'skipping {o}: {ex}', file=sys.stderr)
     return out
 
 
 def cmd_metric(a):
-    R = fm.load_retail(RETAIL)
+    R = fnm.load_retail(RETAIL, maps=[MAP], targets=True)
     tus = lane_tus()
     if a.tu:
         tus = [t for t in tus if t['link'] in set(a.tu)]
@@ -184,7 +189,7 @@ def cmd_metric(a):
         tree = os.path.dirname(os.path.dirname(os.path.dirname(BMS)))
         a.objs = [o for o in (os.path.join(tree, 'game/client/obj_ccl', obj_name(t)) for t in lane_tus())
                   if os.path.exists(o)]
-    objs = load_objs(a.objs)
+    objs = load_objs(a.objs, refs=True)
     bysize = collections.defaultdict(list)
     for o, fns in objs:
         for fn in fns:
@@ -193,20 +198,26 @@ def cmd_metric(a):
     # The manifest gives a TU's first function (the class's inline YouForgotToImplement...ClientClass,
     # emitted first in .text) to the previous TU, so the last function may also come from the next TU.
     nxt = {t['link']: obj_name(t) for t in lane_tus()}
-    covered, anyc = {}, {}
+    covered, anyc, loose = {}, {}, {}
     for t in tus:
         for i, f in enumerate(t['fns']):
             own = {obj_name(t)}
             if i == len(t['fns']) - 1 and t['link'] + 1 in nxt:
                 own.add(nxt[t['link'] + 1])
-            rb = fm.retail_bytes(R, f['addr'], f['size'])
+            rb = fnm.retail_bytes(R, f['addr'], f['size'])
             for o, fn in bysize.get(f['size'], ()):
-                if fm.masked_eq(rb, fn['code'], fn['mask']):
+                if not fnm.masked_eq(rb, fn['code'], fn['mask']):
+                    continue
+                if os.path.basename(o) in own:
+                    loose.setdefault(f['addr'], (os.path.basename(o), fn['name']))
+                if fnm.strict_exact(R, fn, f['addr'], rb):
                     anyc.setdefault(f['addr'], (os.path.basename(o), fn['name']))
                     if os.path.basename(o) in own:
                         covered[f['addr']] = (os.path.basename(o), fn['name'])
                         break
     rows, T = [], [0, 0, 0, 0, 0, 0]
+    L = [sum(1 for t in tus for f in t['fns'] if f['addr'] in loose),
+         sum(f['size'] for t in tus for f in t['fns'] if f['addr'] in loose)]
     for t in tus:
         n = len(t['fns']); b = sum(f['size'] for f in t['fns'])
         cn = sum(1 for f in t['fns'] if f['addr'] in covered)
@@ -216,7 +227,9 @@ def cmd_metric(a):
         T[0] += n; T[1] += b; T[2] += cn; T[3] += cb; T[4] += an; T[5] += ab
         rows.append(dict(link=t['link'], path=t['path'], fns=n, bytes=b, cov_fns=cn, cov_bytes=cb,
                          any_fns=an, any_bytes=ab,
-                         missing=[hex(f['addr']) for f in t['fns'] if f['addr'] not in covered]))
+                         missing=[hex(f['addr']) for f in t['fns'] if f['addr'] not in covered],
+                         strict_drops=[hex(f['addr']) for f in t['fns']
+                                       if f['addr'] in loose and f['addr'] not in covered]))
         if not a.quiet:
             mark = 'FULL' if cn == n else ''
             print(f"{t['link']:4} {cn:4}/{n:<4} {cb:6}/{b:<6} {mark:4} (any {an}/{ab}) {t['path']}")
@@ -225,11 +238,12 @@ def cmd_metric(a):
         for o, fns in objs:
             for fn in fns:
                 tot += 1
-                if fm.find_all(R['text'], fn['code'], fn['mask'], limit=1):
+                if fnm.find_all(R['text'], fn['code'], fn['mask'], limit=1):
                     found += 1
     full = sum(1 for r in rows if r['cov_fns'] == r['fns'])
-    print(f"lane covered (own object): {T[2]}/{T[0]} functions ({100.0*T[2]/max(T[0],1):.1f}%), "
+    print(f"lane covered (own object, strict): {T[2]}/{T[0]} functions ({100.0*T[2]/max(T[0],1):.1f}%), "
           f"{T[3]}/{T[1]} bytes ({100.0*T[3]/max(T[1],1):.1f}%), full TUs {full}/{len(rows)}; "
+          f"loose (masked bytes only) {L[0]} functions, {L[1]} bytes; "
           f"any lane object: {T[4]} functions, {T[5]} bytes ({100.0*T[5]/max(T[1],1):.1f}%)"
           + (f"; compiled functions found anywhere {found}/{tot}" if tot else ''))
     if a.json:

@@ -19,6 +19,9 @@
 #include "hudelement.h"
 #include "c_world.h"
 #include "ivrenderview.h"
+#include "clientmode_bmsnormal.h"
+#include "newrenderer.h"
+#include "newpostprocess.h"
 #include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
 #include <vgui_controls/Controls.h>
@@ -26,36 +29,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// init_0200 (ClientModeBlackMesaNormal)
-class ClientModeBlackMesaNormal : public ClientModeShared
-{
-public:
-	bool IsColorCorrectionActive();
-};
-
-// init_0545 (np_*)
-class CBlackMesaNPSystem
-{
-public:
-	void LevelInit( void *pContext );
-	void LevelShutdown();
-};
-extern CBlackMesaNPSystem g_BlackMesaNPSystem;
-
-// init_0546 (gb_*): the G-buffer renderer also owns the cascaded shadow map targets
-class CBlackMesaGBufferSystem
-{
-public:
-	void LevelInit( void *pContext );
-	void LevelShutdown();
-
-	byte		m_pad[0x434];
-	ITexture	*m_pCSMDepthTexture;
-	ITexture	*m_pCSMRenderTarget;
-};
-extern CBlackMesaGBufferSystem g_BlackMesaGBufferSystem;
-
-extern bool g_bCrossbowScopeDrawn;
+extern bool s_bCanAccessCurrentView;
 
 ConVar hud_post( "hud_post", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
 ConVar hud_post_bloom( "hud_post_bloom", "4.0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
@@ -93,31 +67,28 @@ FORCEINLINE void SetMaterialVarFloat( IMaterial *pMaterial, const char *pszVarNa
 		pVar->SetFloatValue( flValue );
 }
 
-FORCEINLINE void UpdateHudElementVisibility()
-{
-	for ( int i = 0; i < gHUD.m_HudList.Count(); i++ )
-	{
-		vgui::Panel *pPanel = dynamic_cast< vgui::Panel * >( gHUD.m_HudList[i] );
-		if ( pPanel && pPanel->IsPopup() )
-			continue;
-
-		bool bVisible = gHUD.m_HudList[i]->ShouldDraw();
-		gHUD.m_HudList[i]->SetActive( bVisible );
-		if ( pPanel )
-			pPanel->SetVisible( bVisible );
+#define UPDATE_HUD_ELEMENT_VISIBILITY() \
+	for ( int i = 0; i < gHUD.m_HudList.Count(); i++ ) \
+	{ \
+		vgui::Panel *pPanel = dynamic_cast< vgui::Panel * >( gHUD.m_HudList[i] ); \
+		if ( pPanel && pPanel->IsPopup() ) \
+			continue; \
+		bool bVisible = gHUD.m_HudList[i]->ShouldDraw(); \
+		gHUD.m_HudList[i]->SetActive( bVisible ); \
+		if ( pPanel ) \
+			pPanel->SetVisible( bVisible ); \
 	}
-}
 
-void CBlackMesaViewRender::ResetCrossbowScope()
+void CBlackMesaViewRender::ResetCrossbowScope( const CViewSetup &view )
 {
-	g_bCrossbowScopeDrawn = false;
+	s_bCanAccessCurrentView = false;
 }
 
 void CBlackMesaViewRender::UpdateCascadedShadows( const CViewSetup &view )
 {
 	static ConVarRef cl_csm_enabled( "cl_csm_enabled" );
 	if ( cl_csm_enabled.GetBool() )
-		UpdateShadowDepthTexture( g_BlackMesaGBufferSystem.m_pCSMRenderTarget, g_BlackMesaGBufferSystem.m_pCSMDepthTexture, view, true, false );
+		UpdateDepthTexture( g_NewRenderer.m_GBufDepthRT, g_NewRenderer.m_GBufDepth, view, true, false );
 }
 
 void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
@@ -137,22 +108,21 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 
 	int iRenderGroup = gHUD.LookupRenderGroupIndexByName( "nopostprocess" );
 	gHUD.LockRenderGroup( iRenderGroup );
-	UpdateHudElementVisibility();
+	UPDATE_HUD_ELEMENT_VISIBILITY()
 
+	CMatRenderContextPtr pRenderContext( materials );
+
+	Frustum frustum;
+	render->Push2DView( pRenderContext, view, 0, pHudTexture, frustum );
+	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
+	pRenderContext->ClearBuffers( true, true );
+	pRenderContext->OverrideAlphaWriteEnable( true, true );
+	pRenderContext->OverrideColorWriteEnable( true, true );
+	if ( GetClientModeNormal()->GetViewport() )
 	{
-		CMatRenderContextPtr pRenderContext( materials );
-
-		Frustum frustum;
-		render->Push2DView( pRenderContext, view, 0, pHudTexture, frustum );
-		pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-		pRenderContext->ClearBuffers( true, true );
-		pRenderContext->OverrideAlphaWriteEnable( true, true );
-		pRenderContext->OverrideColorWriteEnable( true, true );
-		if ( GetClientModeNormal()->GetViewport() )
-		{
-			*( (bool *)GetClientModeNormal() + 0x824 ) = true;
-			vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
-			*( (bool *)GetClientModeNormal() + 0x824 ) = false;
+		*( (bool *)GetClientModeNormal() + 0x824 ) = true;
+		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
+		*( (bool *)GetClientModeNormal() + 0x824 ) = false;
 	}
 	pRenderContext->OverrideAlphaWriteEnable( false, true );
 	pRenderContext->OverrideColorWriteEnable( false, true );
@@ -215,10 +185,10 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	pRenderContext->DrawScreenSpaceRectangle( pScanlines, 0, 0, view.width, view.height,
 		0, 0, nViewWide - 1, nViewTall - 1,
 		nViewWide, nViewTall );
-	}
+	pRenderContext.SafeRelease();
 
 	gHUD.UnlockRenderGroup( iRenderGroup );
-	UpdateHudElementVisibility();
+	UPDATE_HUD_ELEMENT_VISIBILITY()
 }
 
 void CBlackMesaViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
@@ -228,7 +198,7 @@ void CBlackMesaViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
 	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
 		return;
 
-	if ( !GetClientModeNormal() || !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsColorCorrectionActive() )
+	if ( !GetClientModeNormal() || !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsPostProcessActive() )
 		return;
 
 	IMaterial *pMaterial = materials->FindMaterial( "dev/bms_postprocess", TEXTURE_GROUP_CLIENT_EFFECTS );
@@ -261,15 +231,15 @@ CBlackMesaViewRender::CBlackMesaViewRender()
 void CBlackMesaViewRender::LevelInit( void *pContext )
 {
 	InitRenderTargets();
-	g_BlackMesaGBufferSystem.LevelInit( pContext );
-	g_BlackMesaNPSystem.LevelInit( pContext );
+	g_NewRenderer.InitCustomRenderTargets( static_cast< IMaterialSystem * >( pContext ) );
+	g_NewPostProcess.InitializeCustomRenderTargets( static_cast< IMaterialSystem * >( pContext ) );
 }
 
-void CBlackMesaViewRender::LevelShutdown()
+void CBlackMesaViewRender::ShutdownPostProcessRenderTargets()
 {
 	ShutdownRenderTargets();
-	g_BlackMesaGBufferSystem.LevelShutdown();
-	g_BlackMesaNPSystem.LevelShutdown();
+	g_NewRenderer.ShutdownCustomRenderTargets();
+	g_NewPostProcess.ShutdownCustomRenderTargets();
 }
 
 void CBlackMesaViewRender::InitRenderTargets()

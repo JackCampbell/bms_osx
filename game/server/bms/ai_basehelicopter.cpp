@@ -275,8 +275,14 @@ void CAI_BaseHelicopter::InputSetHealth( inputdata_t &inputdata )
 {
 	int iNewHealth = inputdata.value.Int();
 
+	if ( iNewHealth <= m_iMaxHealth )
+	{
+		SetHealth( iNewHealth );
+		return;
+	}
+
 	SetHealth( iNewHealth );
-	if ( iNewHealth > GetMaxHealth() )
+	if ( iNewHealth > m_iMaxHealth )
 	{
 		SetMaxHealth( iNewHealth );
 	}
@@ -315,7 +321,7 @@ void CAI_BaseHelicopter::VPhysicsCollision( int index, gamevcollisionevent_t *pE
 	if ( !IsAlive() )
 	{
 		Vector vecDamagePos;
-		pEvent->pInternalData->GetContactPoint( vecDamagePos );
+		pEvent->pInternalData->GetSurfaceNormal( vecDamagePos );
 
 		CTakeDamageInfo info( pOther, pOther, 1.0f, DMG_BLAST );
 		CalculateExplosiveDamageForce( &info, vecDamagePos, GetAbsOrigin() );

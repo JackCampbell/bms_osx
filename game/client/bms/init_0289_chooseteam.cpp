@@ -26,8 +26,6 @@ enum
 
 extern IGameUIFuncs *gameuifuncs;
 
-bool ProxyUI_IsOldGameUI();
-
 void CBlackMesaTeamMenu::OnCommand( const char *command )
 {
 	bool bCancel = !V_stricmp( command, "vguicancel" );

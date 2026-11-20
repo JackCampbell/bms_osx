@@ -13,7 +13,7 @@
 class CTriggerWeaponFire : public CTriggerMultiple
 {
 public:
-	DECLARE_CLASS( CTriggerWeaponFire, CTriggerMultiple );
+	DECLARE_CLASS( CTriggerWeaponFire, CBaseTrigger );
 	DECLARE_DATADESC();
 
 	virtual bool PassesTriggerFilters( CBaseEntity *pOther )
