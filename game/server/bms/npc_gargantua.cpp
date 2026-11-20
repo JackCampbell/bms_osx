@@ -363,55 +363,55 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 void CNPC_Gargantua::MeleeAttack( bool bRight )
 {
 	Vector vecOrigin;
-	if ( !GetAttachment( bRight ? "fireR" : "fireL", vecOrigin ) )
-		return;
-
-	Vector vecForward, vecRight, vecUp;
-	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
-
-	vecRight *= bRight ? -250.0f : 250.0f;
-	vecForward *= 600.0f;
-	vecUp *= 200.0f;
-
-	static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
-	static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
-
-	CBaseEntity *pHurt = CheckTraceHullAttack( 150, vMins, vMaxs, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
-	if ( !pHurt || pHurt->m_takedamage != DAMAGE_YES )
-		return;
-
-	if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
-		SpawnBlood( vecOrigin, g_vecAttackDir, pHurt->BloodColor(), sk_gargantua_melee_dmg.GetFloat() );
-
-	CBasePlayer *pPlayer = ToBasePlayer( pHurt );
-	if ( pPlayer )
+	if ( GetAttachment( bRight ? "fireR" : "fireL", vecOrigin ) )
 	{
-		IGameEvent *event = gameeventmanager->CreateEvent( "npc_garg_damaged_player" );
-		if ( event )
-		{
-			event->SetInt( "entindex", entindex() );
-			event->SetInt( "victim", pHurt->entindex() );
-			gameeventmanager->FireEvent( event );
-		}
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
 
-		pPlayer->ViewPunch( UTIL_QAngleFromConVar( bRight ? sk_gargantua_viewpunch_melee_left : sk_gargantua_viewpunch_melee_right ) );
-		pPlayer->VelocityPunch( vecForward + vecRight + vecUp );
-		UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
-	}
-	else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS )
-	{
-		if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() &&
-			pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+		vecRight *= bRight ? -250.0f : 250.0f;
+		vecForward *= 600.0f;
+		vecUp *= 200.0f;
+
+		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
+		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+
+		CBaseEntity *pHurt = CheckTraceHullAttack( 150, vMins, vMaxs, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
 		{
-			CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-			if ( pProp )
+			if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
+				SpawnBlood( vecOrigin, g_vecAttackDir, pHurt->BloodColor(), sk_gargantua_melee_dmg.GetFloat() );
+
+			CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+			if ( pPlayer )
 			{
-				CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
-				pProp->Break( this, info );
+				IGameEvent *event = gameeventmanager->CreateEvent( "npc_garg_damaged_player" );
+				if ( event )
+				{
+					event->SetInt( "entindex", entindex() );
+					event->SetInt( "victim", pHurt->entindex() );
+					gameeventmanager->FireEvent( event );
+				}
+
+				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bRight ? sk_gargantua_viewpunch_melee_left : sk_gargantua_viewpunch_melee_right ) );
+				pPlayer->VelocityPunch( vecForward + vecRight + vecUp );
+				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
 			}
-			else
+			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS )
 			{
-				Pickup_ForcePlayerToDropThisObject( pHurt );
+				if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() &&
+					pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+				{
+					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+					if ( pProp )
+					{
+						CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+						pProp->Break( this, info );
+					}
+					else
+					{
+						Pickup_ForcePlayerToDropThisObject( pHurt );
+					}
+				}
 			}
 		}
 	}
