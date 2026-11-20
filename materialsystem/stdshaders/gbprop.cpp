@@ -419,7 +419,8 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			vGBufferParams.w = flHalfLambert;
 			if ( bHasAlpha2Map || bIsAlphaTested )
 			{
-				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				if ( info.m_nAlphaTestReference != -1 )
+				if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
