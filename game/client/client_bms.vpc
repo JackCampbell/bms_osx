@@ -181,6 +181,16 @@ $Project "Client (BMS)"
 			$File	"bms\c_env_xen_portal.cpp"
 			$File	"bms\c_func_bm_tracktrain.cpp"
 			$File	"bms\init_0218_CInfoObserverMenu.cpp"
+			$File	"bms\loadingscreen_resize.cpp"
+			{
+				$Configuration
+				{
+					$Compiler
+					{
+						$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+					}
+				}
+			}
 			$File	"bms\c_npc_alien_slave.cpp"
 			$File	"bms\c_npc_human_assassin.cpp"
 			$File	"bms\init_0221_CNPC_Barnacle.cpp"
