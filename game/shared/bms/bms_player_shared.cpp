@@ -381,26 +381,31 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 	if ( pWeapon )
-		return pWeapon->ActivityOverride( baseAct, pRequired );
-
-	if ( pRequired )
-		*pRequired = false;
-
-	switch ( baseAct )
 	{
-	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
-	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
-	case ACT_MP_RUN:			return ACT_BMMP_RUN;
-	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
-	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
-	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
-	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
-	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
-	default:
-		break;
+		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+	}
+	else
+	{
+		if ( pRequired )
+			*pRequired = false;
+
+		switch ( baseAct )
+		{
+		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
+		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
+		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
+		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
+		default:
+			break;
+		}
 	}
 
 	return baseAct;
+#line 404
 }
 
 bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
