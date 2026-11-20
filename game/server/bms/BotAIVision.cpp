@@ -47,18 +47,7 @@ bool CBotAIVision::IsIgnored( CBaseEntity *subject ) const
 
 bool CBotAIVision::IsVisibleEntityNoticed( CBaseEntity *subject ) const
 {
-	CBotAI *me = static_cast< CBotAI * >( GetBot()->GetEntity() );
-
-	if ( me->IsAttentionFocused() )
-	{
-		if ( !me->IsAttentionFocusedOn( subject ) )
-			return true;
-	}
-
-	if ( !me->IsEnemy( subject ) )
-		return true;
-
-	if ( subject->IsEffectActive( EF_NODRAW ) )
+	if ( CBotAIVision::IsIgnored( subject ) )
 		return false;
 
 	return true;
