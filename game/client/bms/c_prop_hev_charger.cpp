@@ -379,41 +379,43 @@ void C_PropChargerBase::StopChargingPlayers()
 bool C_PropChargerBase::CreateParticles()
 {
 	const char **ppszEffects = GetParticleEffects();
-	if ( !ppszEffects )
-		return false;
-
-	Vector vecOrigin;
-	QAngle angles;
-	GetAttachment( m_Attachments[0], vecOrigin, angles );
-
-	for ( int i = 0; i < CHARGER_NUM_PARTICLES; i++ )
+	if ( ppszEffects )
 	{
-		if ( i == CHARGER_PARTICLE_CHARGE )
-			continue;
+		Vector vecOrigin;
+		QAngle angles;
+		GetAttachment( m_Attachments[0], vecOrigin, angles );
 
-		const char *pszEffect = ppszEffects[i];
-		if ( !pszEffect )
-			continue;
-
-		CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
-		if ( pEffect )
+		for ( int i = 0; i < CHARGER_NUM_PARTICLES; i++ )
 		{
-			pEffect->StopEmission( false, true, false );
-			pEffect->SetControlPoint( 0, vecOrigin );
-			m_Effects.AddToTail( pEffect );
+			if ( i == CHARGER_PARTICLE_CHARGE )
+				continue;
+
+			const char *pszEffect = ppszEffects[i];
+			if ( !pszEffect )
+				continue;
+
+			CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
+			if ( pEffect )
+			{
+				pEffect->StopEmission( false, true, false );
+				pEffect->SetControlPoint( 0, vecOrigin );
+				m_Effects.AddToTail( pEffect );
+			}
 		}
+
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+		vecOrigin += vecUp * 64.0f;
+
+		if ( m_Effects.Count() > 2 && m_Effects[2] )
+		{
+			m_Effects[2]->SetControlPoint( 0, vecOrigin );
+		}
+
+		return true;
 	}
 
-	Vector vecForward, vecRight, vecUp;
-	AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-	vecOrigin += vecUp * 64.0f;
-
-	if ( m_Effects.Count() > 2 && m_Effects[2] )
-	{
-		m_Effects[2]->SetControlPoint( 0, vecOrigin );
-	}
-
-	return true;
+	return false;
 }
 
 void C_PropChargerBase::AddChargingPlayer( EHANDLE &hPlayer )

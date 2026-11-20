@@ -367,14 +367,14 @@ OcclusionEntry_t *COcclusionTracker::GetEntry( const OcclusionKey_t &key )
 	CMatRenderContextPtr pRenderContext( materials );
 
 	OcclusionEntry_t entry;
-	if ( m_FreeQueries.Count() > 0 )
+	if ( m_FreeQueries.IsEmpty() )
 	{
-		entry.m_hQuery = m_FreeQueries.Tail();
-		m_FreeQueries.RemoveMultipleFromTail( 1 );
+		entry.m_hQuery = pRenderContext->CreateOcclusionQueryObject();
 	}
 	else
 	{
-		entry.m_hQuery = pRenderContext->CreateOcclusionQueryObject();
+		entry.m_hQuery = m_FreeQueries.Tail();
+		m_FreeQueries.Remove( m_FreeQueries.Count() - 1 );
 	}
 
 	hEntry = m_Entries.Insert( key, entry );
@@ -544,8 +544,8 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 		return true;
 
 	Vector vecExtents = ( maxs - mins ) * 0.5f;
-	float flRadius = vecExtents.Length();
-	if ( flRadius > 4096.0f || flRadius < 16.0f )
+	float flRadius = VectorLength( vecExtents );
+	if ( flRadius < 16.0f || flRadius > 4096.0f )
 		return true;
 
 	Vector vecCenter = ( maxs + mins ) * 0.5f;
@@ -562,12 +562,11 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 	UpdateQuery( pEntry );
 	bool bVisible = IsVisible( pEntry );
 
-	float flFrameTime = MAX( gpGlobals->frametime, 1.0f / 16384.0f );
+	int nFPS = RoundFloatToInt( 1.0f / Max( gpGlobals->frametime, 1.0f / 16384.0f ) );
 	bool bQueriedRecently = false;
 	if ( pEntry->m_nPixels > 0 )
 	{
-		int nMaxInterval = MAX( 30, RoundFloatToInt( 1.0f / flFrameTime ) / 2 );
-		bQueriedRecently = gpGlobals->framecount - m_Random.RandomInt( 5, nMaxInterval ) <= pEntry->m_nIssuedFrame;
+		bQueriedRecently = pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) );
 	}
 
 	if ( m_bAllowNewQueries && pEntry->m_nIssuedFrame < gpGlobals->framecount && !bQueriedRecently )

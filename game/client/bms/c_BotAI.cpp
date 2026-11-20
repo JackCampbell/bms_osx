@@ -80,14 +80,18 @@ void C_BotAI::UpdateMovementAnimation()
 	EstimateAbsVelocity( vecVelocity );
 
 	CStudioHdr *pStudioHdr = GetModelPtr();
-	if ( pStudioHdr && m_iMoveYawPoseParam )
+	if ( pStudioHdr )
 	{
-		Vector vecDir = vecVelocity;
-		VectorNormalize( vecDir );
+		int iMoveYaw = m_iMoveYawPoseParam;
+		if ( iMoveYaw )
+		{
+			Vector vecDir = vecVelocity;
+			VectorNormalize( vecDir );
 
-		QAngle angDir;
-		VectorAngles( vecDir, angDir );
-		SetPoseParameter( pStudioHdr, m_iMoveYawPoseParam, UTIL_AngleDiff( angDir.y, GetLocalAngles().y ) );
+			QAngle angDir;
+			VectorAngles( vecDir, angDir );
+			SetPoseParameter( pStudioHdr, iMoveYaw, UTIL_AngleDiff( angDir.y, GetLocalAngles().y ) );
+		}
 	}
 
 	float flGroundSpeed = GetGroundSpeed();
@@ -99,10 +103,13 @@ void C_BotAI::UpdateMovementAnimation()
 		return;
 	}
 
-	if ( !HasActivityFlag( 0x01 ) && flGroundSpeed < flSpeed && 0.0f < flGroundSpeed && ( GetFlags() & FL_ONGROUND ) )
+	if ( !HasActivityFlag( 0x01 ) )
 	{
-		m_flPlaybackRate = Clamp( flSpeed / flGroundSpeed, -4.0f, 4.0f );
-		return;
+		if ( flGroundSpeed < flSpeed && 0.0f < flGroundSpeed && ( GetFlags() & FL_ONGROUND ) )
+		{
+			m_flPlaybackRate = clamp( flSpeed / flGroundSpeed, -4.0f, 4.0f );
+			return;
+		}
 	}
 
 	m_flPlaybackRate = 1.0f;
