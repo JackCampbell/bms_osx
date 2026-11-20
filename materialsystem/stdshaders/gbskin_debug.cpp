@@ -768,9 +768,9 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			{
 				pShader->BindTexture( SHADER_SAMPLER10, info.m_nMossTexture, -1 );
 
-				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
-				float flMossScale = GetFloatParam( info.m_nSeamlessScale, params, 0.0f ) * GetFloatParam( info.m_nMossScale, params, 1.0f );
-				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
+				float vMossParams[4];
+				params[info.m_nMossRefDirection]->GetVecValue( vMossParams, 3 );
+				vMossParams[3] = GetFloatParam( info.m_nSeamlessScale, params, 0.0f ) * GetFloatParam( info.m_nMossScale, params, 1.0f );
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 98, vMossParams, 1 );
 
 #ifdef _MSC_VER
@@ -1113,12 +1113,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			if ( !pContextData->m_bTexturedPolys )
-			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() )
-			if ( pShaderAPI->IsCascadedShadowMapping() )
-			{
-				bCSMEnabled = true;
-			}
+			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
 		}
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
