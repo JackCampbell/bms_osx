@@ -295,7 +295,7 @@ private:
 // Items are in retail construction order.
 
 BEGIN_DATADESC( CNPC_Human_Security )	// base CAI_BaseColleague
-	DEFINE_FUNCTION( Use ),
+	DEFINE_USEFUNC( Use ),
 END_DATADESC()
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_security, CNPC_Human_Security )
