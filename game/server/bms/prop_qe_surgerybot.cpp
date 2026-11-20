@@ -348,7 +348,7 @@ public:
 		{
 			InputTurnOff( inputdata );
 		}
-		else
+		else if ( !m_bActive )
 		{
 			InputTurnOn( inputdata );
 		}
