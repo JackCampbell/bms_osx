@@ -70,6 +70,12 @@ public:
 	virtual int GetDeathMessageStartHeight( void );	
 
 	// virtual void ChatInputPosition( int *x, int *y );
+
+	// Check if any panel other than the scoreboard is visible
+	virtual bool IsAnyPanelVisibleExceptScores();
+
+	// Check if the named panel is visible
+	virtual bool IsPanelVisible( const char* panel );
 	
 public: // IGameEventListener:
 	virtual void FireGameEvent( IGameEvent * event);
