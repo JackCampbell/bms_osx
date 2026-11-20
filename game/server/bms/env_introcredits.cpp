@@ -63,65 +63,63 @@ public:
 		if ( !pKV->LoadFromFile( filesystem, CREDITS_FILE ) )
 		{
 			Warning( "Missing %s!!!\n", CREDITS_FILE );
+			return;
 		}
-		else
+
+		KeyValues *pIntroCredits = pKV->FindKey( "IntroCredits" );
+		if ( !pIntroCredits )
 		{
-			KeyValues *pIntroCredits = pKV->FindKey( "IntroCredits" );
-			if ( !pIntroCredits )
+			Warning( "No intro credits entry in %s!!!\n", CREDITS_FILE );
+			return;
+		}
+
+		for ( KeyValues *pMap = pIntroCredits->GetFirstSubKey(); pMap; pMap = pMap->GetNextKey() )
+		{
+			if ( strcmp( STRING( gpGlobals->mapname ), pMap->GetName() ) )
+				continue;
+
+			for ( KeyValues *pKey = pMap->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
 			{
-				Warning( "No intro credits entry in %s!!!\n", CREDITS_FILE );
-			}
-			else
-			{
-				for ( KeyValues *pMap = pIntroCredits->GetFirstSubKey(); pMap; pMap = pMap->GetNextKey() )
+				if ( !strcmp( pKey->GetName(), "credits" ) )
 				{
-					if ( strcmp( STRING( gpGlobals->mapname ), pMap->GetName() ) )
-						continue;
-
-					for ( KeyValues *pKey = pMap->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+					for ( KeyValues *pName = pKey->GetFirstSubKey(); pName; pName = pName->GetNextKey() )
 					{
-						if ( !strcmp( pKey->GetName(), "credits" ) )
-						{
-							for ( KeyValues *pName = pKey->GetFirstSubKey(); pName; pName = pName->GetNextKey() )
-							{
-								m_NameList.AddToTail( AllocPooledString( pName->GetName() ) );
-								m_JobList.AddToTail( AllocPooledString( pName->GetString() ) );
-							}
-						}
-						else if ( !strcmp( pKey->GetName(), "totaltime" ) )
-						{
-							m_totalTime = atof( pKey->GetString() );
-						}
+						AddName( pName );
+						m_JobList.AddToTail( AllocPooledString( pName->GetString() ) );
 					}
-
-					if ( m_NameList.Count() > 0 )
-					{
-						m_fadeDelay = m_totalTime / ( m_NameList.Count() * 3.0f );
-						m_fadeTime = m_fadeDelay * 2.0f;
-						m_shiftTime = m_fadeTime / 3.0f;
-
-						{
-							CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-							CSingleUserRecipientFilter user( pPlayer );
-							user.MakeReliable();
-
-							UserMessageBegin( user, "IntroCredits" );
-								WRITE_BYTE( 1 );
-								WRITE_FLOAT( m_fadeDelay );
-								WRITE_FLOAT( m_fadeTime );
-								WRITE_FLOAT( m_shiftTime );
-							MessageEnd();
-						}
-
-						m_nextTick = m_fadeTime + m_fadeDelay;
-
-						SetThink( &CCreditEntity::IntroCreditsThink );
-						SetNextThink( gpGlobals->curtime );
-					}
-
-					break;
+				}
+				else if ( !strcmp( pKey->GetName(), "totaltime" ) )
+				{
+					m_totalTime = atof( pKey->GetString() );
 				}
 			}
+
+			if ( m_NameList.Count() > 0 )
+			{
+				m_fadeDelay = m_totalTime / ( m_NameList.Count() * 3.0f );
+				m_fadeTime = m_fadeDelay * 2.0f;
+				m_shiftTime = m_fadeTime / 3.0f;
+
+				{
+					CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+					CSingleUserRecipientFilter user( pPlayer );
+					user.MakeReliable();
+
+					UserMessageBegin( user, "IntroCredits" );
+						WRITE_BYTE( 1 );
+						WRITE_FLOAT( m_fadeDelay );
+						WRITE_FLOAT( m_fadeTime );
+						WRITE_FLOAT( m_shiftTime );
+					MessageEnd();
+				}
+
+				m_nextTick = m_fadeDelay + m_fadeTime;
+
+				SetThink( &CCreditEntity::IntroCreditsThink );
+				SetNextThink( gpGlobals->curtime );
+			}
+
+			return;
 		}
 	}
 
@@ -157,6 +155,11 @@ public:
 
 		SendNextCreditMessage();
 		SetNextThink( gpGlobals->curtime + m_nextTick );
+	}
+
+	void AddName( KeyValues *pName )
+	{
+		m_NameList.AddToTail( AllocPooledString( pName->GetName() ) );
 	}
 
 private:
