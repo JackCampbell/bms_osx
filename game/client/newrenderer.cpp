@@ -2338,7 +2338,9 @@ void CNewRenderer::RemoveCodeSpotLight( newCodeLight_Spot_t *pLight )
 
 bool CNewRenderer::InitShadowRenderTargets( IMaterialSystem *pMaterialSystem )
 {
-	if ( !m_bUnknown40c || !m_bUnknown409 )
+	if ( !m_bUnknown40c )
+		return false;
+	if ( !m_bUnknown409 )
 		return false;
 
 	if ( !m_bShadowsEnabled )
