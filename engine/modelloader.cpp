@@ -1737,7 +1737,6 @@ static void CalcSurfaceExtents ( CMapLoadHelper& lh, SurfaceHandle_t surfID )
 			Sys_Error ("Bad surface extents on texture %s", tex->material->GetName() );
 		}
 	}
-	CheckSurfaceLighting( surfID, pBrushData );
 }
 
 //-----------------------------------------------------------------------------
@@ -2124,6 +2123,7 @@ void Mod_LoadFaces( void )
 		out2->m_nFirstOverlayFragment = OVERLAY_FRAGMENT_INVALID;
 
 		CalcSurfaceExtents( lh, surfID );
+		CheckSurfaceLighting( surfID, pBrushData );
 	}
 }
 
@@ -2527,6 +2527,10 @@ void Mod_LoadCubemapSamples( void )
 
 	// We have separate HDR versions of the textures.  In order to deal with this,
 	// we have blahenvmap.hdr.vtf and blahenvmap.vtf.
+#ifdef _MSC_VER
+	int nCreateFlags = bHDR ? 0 : TEXTUREFLAGS_SRGB;
+	const char *pHDRExtension = bHDR ? ".hdr" : "";
+#else
 	char *pHDRExtension = "";
 	int nCreateFlags = TEXTUREFLAGS_SRGB;
 	if( bHDR )
@@ -2534,6 +2538,7 @@ void Mod_LoadCubemapSamples( void )
 		pHDRExtension = ".hdr";
 		nCreateFlags = 0;
 	}
+#endif
 
 	for ( i=0 ; i<count ; i++, in++, out++)
 	{

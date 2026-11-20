@@ -218,8 +218,8 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 		flAttenuation0 = pWorldLight->constant_attn;
 		flAttenuation1 = pWorldLight->linear_attn;
 		flAttenuation2 = pWorldLight->quadratic_attn;
-		light.m_Theta = 2.0 * acos( (double)pWorldLight->stopdot );
-		light.m_Phi = 2.0 * acos( (double)pWorldLight->stopdot2 );
+		light.m_Theta = 2.0f * acos( pWorldLight->stopdot );
+		light.m_Phi = 2.0f * acos( pWorldLight->stopdot2 );
 		light.m_ThetaDot = pWorldLight->stopdot;
 		light.m_PhiDot = pWorldLight->stopdot2;
 		light.m_Falloff = pWorldLight->exponent ? pWorldLight->exponent : 1.0f;
@@ -758,10 +758,18 @@ public:
 		for ( int i=0; i<params.m_nMeshes; i++ )
 		{
 			VertexFormat_t vertexFormat = VERTEX_SPECULAR;
-			if ( numLightingComponents == 3 )
+			switch ( numLightingComponents )
+			{
+			case 1:
+				vertexFormat = VERTEX_SPECULAR;
+				break;
+			case 3:
 				vertexFormat = VERTEX_NORMAL;
-			else if ( numLightingComponents == 4 )
+				break;
+			case 4:
 				vertexFormat = VERTEX_TEXCOORD_SIZE( 0, 4 );
+				break;
+			}
 
 			data->m_pMeshInfos[i].m_pMesh				= NULL;
 			data->m_pMeshInfos[i].m_pPooledVBAllocator	= params.m_pPooledVBAllocator;
@@ -2164,7 +2172,8 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 
 	if ( pInfo.instance != MODEL_INSTANCE_INVALID )
 	{
-		IHandleEntity *pProp = m_ModelInstances[pInfo.instance].m_pRenderable->GetIClientUnknown();
+		ModelInstance_t inst = m_ModelInstances[pInfo.instance];
+		IHandleEntity *pProp = inst.m_pRenderable->GetIClientUnknown();
 		bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
 	}
 
@@ -2268,7 +2277,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		drawFlags |= STUDIORENDER_SHADOWDEPTHTEXTURE;
 	}
 
-	if ( bSSAODepth == true )
+	if ( bSSAODepth )
 	{
 		drawFlags |= STUDIORENDER_DRAW_OPAQUE_ONLY;
 		drawFlags |= STUDIORENDER_SSAODEPTHTEXTURE;
@@ -2295,7 +2304,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		pFlexDelayedWeights, pInfo.origin, drawFlags );
 	info.m_Lod = results.m_nLODUsed;
 
-	if ( overlayVal && !bShadowDepth && !bGBuffer && !bSSAODepth )
+	if ( overlayVal && !bShadowDepth && !bSSAODepth && !bGBuffer )
 	{
 		if ( overlayVal != 2 )
 		{
@@ -2644,7 +2653,8 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 
 	if ( pInfo.instance != MODEL_INSTANCE_INVALID )
 	{
-		IHandleEntity *pProp = m_ModelInstances[pInfo.instance].m_pRenderable->GetIClientUnknown();
+		ModelInstance_t inst = m_ModelInstances[pInfo.instance];
+		IHandleEntity *pProp = inst.m_pRenderable->GetIClientUnknown();
 		bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
 	}
 
@@ -2991,11 +3001,9 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 			bool bHasDecals = ( m_ModelInstances[obj.instance].m_DecalHandle != STUDIORENDER_DECAL_INVALID ) ? true : false;
 			if ( obj.instance != MODEL_INSTANCE_INVALID )
 			{
-				IHandleEntity *pProp = m_ModelInstances[obj.instance].m_pRenderable->GetIClientUnknown();
-				if ( bStaticLighting )
-				{
-					bStaticLighting = !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
-				}
+				ModelInstance_t inst = m_ModelInstances[obj.instance];
+				IHandleEntity *pProp = inst.m_pRenderable->GetIClientUnknown();
+				bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
 			}
 			LightingState_t *pDecalLightState = NULL;
 			if ( bHasDecals )
