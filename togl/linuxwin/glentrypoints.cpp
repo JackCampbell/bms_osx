@@ -380,25 +380,19 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 	m_pGLDriverStrings[cGLExtensionsString] = strdup( pszString ? pszString : "" );
 	Warning( "GL Extensions: %s\n", m_pGLDriverStrings[cGLExtensionsString] );
 
-	memset( &m_ShaderCacheKeyData, 0, sizeof( m_ShaderCacheKeyData ) );
+	V_memset( &m_ShaderCacheKeyData, 0, sizeof( m_ShaderCacheKeyData ) );
 	m_ShaderCacheKeyData.m_nVersion = 23;
 	for ( int i = 0; i < cGLTotalDriverStrings; i++ )
 	{
 		CRC32_Init( &m_ShaderCacheKeyData.m_nDriverStringCRC[i] );
-		CRC32_ProcessBuffer( &m_ShaderCacheKeyData.m_nDriverStringCRC[i], m_pGLDriverStrings[i], strlen( m_pGLDriverStrings[i] ) );
+		CRC32_ProcessBuffer( &m_ShaderCacheKeyData.m_nDriverStringCRC[i], m_pGLDriverStrings[i], V_strlen( m_pGLDriverStrings[i] ) );
 		CRC32_Final( &m_ShaderCacheKeyData.m_nDriverStringCRC[i] );
 	}
 
 	// Bone uniform buffers are off on AMD unless forced.
 	bool bForceBoneUniformBuffers = CommandLine()->CheckParm( "-gl_force_enable_bone_uniform_buffers" ) != NULL;
-	if ( CommandLine()->CheckParm( "-gl_disable_bone_uniform_buffers" ) || ( ( m_nDriverProvider == cGLDriverProviderAMD ) && !bForceBoneUniformBuffers ) )
-	{
-		m_bUseBoneUniformBuffers = false;
-	}
-	if ( !m_bUseBoneUniformBuffers )
-	{
-		m_ShaderCacheKeyData.m_nFlags |= 1;
-	}
+	m_bUseBoneUniformBuffers = !CommandLine()->CheckParm( "-gl_disable_bone_uniform_buffers" ) && ( ( m_nDriverProvider != cGLDriverProviderAMD ) || bForceBoneUniformBuffers );
+	m_ShaderCacheKeyData.m_nFlags |= !m_bUseBoneUniformBuffers;
 
 	MD5Context_t md5Context;
 	unsigned char digest[MD5_DIGEST_LENGTH];
@@ -489,7 +483,7 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 	// Getting reports of black screens, etc. with ARB_buffer_storage and AMD drivers. This type of thing:
 	//  http://forums.steampowered.com/forums/showthread.php?t=3266806
 	// So disable it for now.
-	if ( ( m_nDriverProvider == cGLDriverProviderAMD ) || CommandLine()->CheckParm( "-gl_disable_arb_buffer_storage" ) )
+	if ( CommandLine()->CheckParm( "-gl_disable_arb_buffer_storage" ) )
 	{
 		m_bHave_GL_ARB_buffer_storage = false;
 	}
