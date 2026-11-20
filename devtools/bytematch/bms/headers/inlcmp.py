@@ -38,13 +38,15 @@ def main():
                 continue
             base = res['base']
             line = [os.path.basename(outdir), tu, res['base#']]
+            complete = all(v in res for v in variants)
             for v in variants:
                 if v not in res:
                     line.append(None)
                     continue
                 gain, loss = res[v] - base, base - res[v]
                 t = totals.setdefault(v, [0, 0, 0, 0])
-                t[0] += len(res[v]); t[1] += len(gain); t[2] += len(loss); t[3] += 1
+                if complete:
+                    t[0] += len(res[v]); t[1] += len(gain); t[2] += len(loss); t[3] += 1
                 line.append((len(res[v]), len(gain), len(loss)))
                 if gain or loss:
                     detail.setdefault(v, []).append((tu, sorted(gain), sorted(loss)))
@@ -54,7 +56,8 @@ def main():
     for r in rows:
         cells = ['%4d +%-3d -%-3d' % c if c else '      -      ' for c in r[3:]]
         print('%-14s %-28s %5d ' % (r[0], r[1], r[2]) + ' '.join(cells))
-    print('%-14s %-28s %5s ' % ('', 'TOTAL', '') + ' '.join('%4d +%-3d -%-3d' % tuple(totals[v][:3]) for v in variants))
+    print('%-14s %-28s %5s ' % ('', 'TOTAL (TUs with every variant: %d)' % totals['base'][3], '')
+          + ' '.join('%4d +%-3d -%-3d' % tuple(totals[v][:3]) for v in variants))
     if jout:
         json.dump({'rows': rows, 'totals': totals, 'detail': detail}, open(jout, 'w'), indent=0)
 

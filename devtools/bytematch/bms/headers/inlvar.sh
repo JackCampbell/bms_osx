@@ -31,8 +31,11 @@ flags=$(awk -v v="$v" '$1 == v { $1 = ""; print }' /out/variants.txt)
 cmd=$(mk -B -n /tmp/obj_x/$b.o 2>/dev/null | grep 'g++-4.8' | tail -1 | grep -o 'g++-4.8 .*' \
   | sed -e "s| -o [^ ]*| $flags -S -o /out/$v/$b.s.tmp|" -e 's| -MMD.*-MT [^ ]*||')
 [ -n "$cmd" ] || { echo "no command for $b"; exit 0; }
-eval $cmd 2>&1 | grep -E 'error' | head -3
-[ -s /out/$v/$b.s.tmp ] && mv /out/$v/$b.s.tmp /out/$v/$b.s
+if eval $cmd > /out/$v/$b.log 2>&1 && tail -1 /out/$v/$b.s.tmp | grep -q GNU-stack; then
+  mv /out/$v/$b.s.tmp /out/$v/$b.s
+else
+  echo "failed $v/$b: $(grep -m1 -E 'error' /out/$v/$b.log)"; rm -f /out/$v/$b.s.tmp
+fi
 EOF
 if [ -s "$OUT/.jobs" ]; then
   docker run --rm --name "hdr-r2-inl-$$" --cpus "${CPUS:-2}" --platform linux/amd64 \

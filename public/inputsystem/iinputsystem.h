@@ -119,8 +119,8 @@ public:
 
 	// Steam Input (SteamInput005, action manifest)
 	virtual bool IsSteamInputAvailable() = 0;
+	virtual bool IsSteamInputActive() = 0;
 	virtual bool IsSteamControllerActive() = 0;
-	virtual bool IsSteamControllerConnected() = 0;
 	virtual int GetNumSteamControllersConnected() = 0;
 
 	// Registers an action from the action manifest; returns its index, or -1
