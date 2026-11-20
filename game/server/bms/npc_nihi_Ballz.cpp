@@ -310,7 +310,8 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 	case 0:
 		{
 			CBaseEntity *pOwner = GetOwnerEntity();
-			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN );
+			pOther->TakeDamage( info );
 			if ( pTrace->fraction != 1.0f )
 			{
 				Vector vecNewPos = pTrace->endpos + pTrace->plane.normal * 0.6f;
@@ -335,14 +336,16 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 	case 3:
 		{
 			CBaseEntity *pOwner = GetOwnerEntity();
-			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN );
+			pOther->TakeDamage( info );
 		}
 		break;
 
 	case 4:
 		{
 			CBaseEntity *pOwner = GetOwnerEntity();
-			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_SHOCK ) );
+			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_SHOCK );
+			pOther->TakeDamage( info );
 		}
 		break;
 	}
