@@ -19,8 +19,8 @@ import cref
 HERE = os.path.dirname(os.path.abspath(__file__))
 WT = '/Users/yashsingh/.t3/worktrees/source-engine'
 SELF = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
-WORK = '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/strict'
-OUT = '/Volumes/Storage/sco/bms-survey/symbols-r3-scratch/strict'
+WORK = os.environ.get('STRICT_WORK', '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/strict')
+OUT = os.environ.get('STRICT_OUT', '/Volumes/Storage/sco/bms-survey/symbols-r3-scratch/strict')
 BRIEFS = '/Volumes/Storage/sco/bms-survey/briefs'
 LNX = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286'
 MAPS = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286'
@@ -31,10 +31,17 @@ INT3 = 'bms-int-3'
 INT3_TREE = '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/int3snap/tree'
 # Integration 3's last merge of every lane head (catch-up round 2): an owner-lane object older than this
 # carries source integration 3 already has, so integration 3's build of the file is preferred.
-INT3_MERGED = 1795062600     # 2026-11-18 22:30 local
+INT3_MERGED = int(os.environ.get('STRICT_MERGED', 1795062600))     # 2026-11-18 22:30 local
 # Integration 4's client makefile (bms-int-4 1d5bde5e, 09:29): generated from the merged client_bms.vpc, so it lists
 # every lane's real files where integration 3's still has init_NNNN placeholders.
-CLIENT_MAK_ROOT = '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/int4mak'
+CLIENT_MAK_ROOT = os.environ.get('STRICT_CLIENT_MAK', '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/int4mak')
+# Newer integration snapshots (STRICT_INT_TREES, newest first) stand in for integration 3: their objects compete with
+# integration 3's by mtime, and their makefiles are used where they have one.
+INT_TREES = os.environ.get('STRICT_INT_TREES', '').split() + [INT3_TREE]
+
+
+def mak_root(projdir, mak):
+    return next(t for t in INT_TREES + [INT3_TREE] if t == INT3_TREE or os.path.exists(os.path.join(t, projdir, mak)))
 MAP_TAGS = [t for t in os.environ.get('STRICT_MAPS', 'r3c r3b r3').split()]
 
 # module: retail binary, (projdir, makefile), name map (None: the retail .symtab), engine variant
@@ -261,7 +268,7 @@ def stage(mods):
             b = cref.ALIASES.get(os.path.basename(item), os.path.basename(item))
             if b in libidx[mod.endswith('_srv')]:
                 lp, lm = libidx[mod.endswith('_srv')][b]
-                jobs.append((lp, objects(int3, lp, lm)))
+                jobs.append((lp, objects(mak_root(lp, lm), lp, lm)))
         dst = os.path.join(WORK, mod)
         subprocess.run(['rm', '-rf', dst])
         side = 'server' if mod == 'server_srv' else 'client'
@@ -277,7 +284,8 @@ def stage(mods):
                 for cand_lane, fresh in dict.fromkeys(order):
                     best = None
                     found = []
-                    for d in objdirs(wts[cand_lane], pd, mod, lib=pd != projdir):
+                    trees = INT_TREES if cand_lane == INT3 else [wts[cand_lane]]
+                    for d in [d for t in trees for d in objdirs(t, pd, mod, lib=pd != projdir)]:
                         p = os.path.join(d, o)
                         if os.path.exists(p) and (not fresh or os.path.getmtime(p) >= INT3_MERGED):
                             found.append((os.path.getmtime(p), p))
