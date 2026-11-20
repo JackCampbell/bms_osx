@@ -576,10 +576,6 @@ Vector g_tempVectorRef = vec3_origin;
 
 //-----------------------------------------------------------------------------
 CNPC_Nihilanth::CNPC_Nihilanth() :
-	m_fSummonNextSpawnTime( 0.0f ),
-	m_fSummonTimeBetweenSpawns( 0.0f ),
-	m_nSummonPerSpawn( 0 ),
-	m_nSummonSpawnSteps( 0 ),
 	m_nSummonQueued( 0 ),
 	m_pPhysicsMotionController( NULL ),
 	m_bTelekinesisActive( false ),
@@ -1700,13 +1696,13 @@ void CNPC_Nihilanth::Spawn( void )
 
 inline void CNPC_Nihilanth::SummonClearData( void )
 {
-	m_listSummonTypes.RemoveAll();
-	m_listSummonNodes.RemoveAll();
-	m_listSummonNodesAir.RemoveAll();
-	m_fSummonNextSpawnTime = 0;
-	m_nSummonPerSpawn = 0;
-	m_nSummonSpawnSteps = 0;
-	m_listSummonSpawnQueue.RemoveAll();
+	m_SummonData.m_listSummonTypes.RemoveAll();
+	m_SummonData.m_listSummonNodes.RemoveAll();
+	m_SummonData.m_listSummonNodesAir.RemoveAll();
+	m_SummonData.m_fSummonNextSpawnTime = 0;
+	m_SummonData.m_nSummonPerSpawn = 0;
+	m_SummonData.m_nSummonSpawnSteps = 0;
+	m_SummonData.m_listSummonSpawnQueue.RemoveAll();
 	m_nSummonQueued = 0;
 	m_nSummonMaxBeforeNextAttack = 0;
 	m_fSummonTimeDelayToIgnoreNPCCount = 0;
@@ -1721,7 +1717,7 @@ inline void CNPC_Nihilanth::SummonClearData( void )
 	type.nMin = sk_nihi_summon_wave_##name##_min.GetInt(); \
 	type.nMax = sk_nihi_summon_wave_##name##_max.GetInt(); \
 	type.nPerNode = sk_nihi_summon_wave_##name##_per_node.GetFloat(); \
-	m_listSummonTypes.AddToTail( type );
+	m_SummonData.m_listSummonTypes.AddToTail( type );
 
 void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 {
@@ -1768,7 +1764,7 @@ void CNPC_Nihilanth::SetupSummonData( NIHILANT_STATE_T state )
 					type.fRadMax = sk_nihi_summon_wave_mbq1_rad_max.GetFloat();
 					type.nMin = sk_nihi_summon_wave_mbq1_min.GetInt();
 					type.nMax = sk_nihi_summon_wave_mbq1_max.GetInt();
-					m_listSummonTypes.AddToTail( type );
+					m_SummonData.m_listSummonTypes.AddToTail( type );
 				}
 			}
 		}
@@ -4814,7 +4810,7 @@ bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 }
 bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
 {
-	m_listSummonNodes.RemoveAll();
+	m_SummonData.m_listSummonNodes.RemoveAll();
 
 	Vector vecCenter = GetAbsOrigin();
 	if ( GetEnemy() )
@@ -4835,22 +4831,22 @@ bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
 		{
 			const Vector &vecPos = hintList[i]->GetAbsOrigin();
 			DevMsg( "Nihi::SummonGatherNodes GatherNode (%d) - %f %f %f \n", i, vecPos.x, vecPos.y, vecPos.z );
-			m_listSummonNodes.AddToTail( hintList[i]->GetAbsOrigin() );
+			m_SummonData.m_listSummonNodes.AddToTail( hintList[i]->GetAbsOrigin() );
 		}
 	}
 
-	if ( m_listSummonNodes.Count() > nMin )
+	if ( m_SummonData.m_listSummonNodes.Count() > nMin )
 	{
 		return true;
 	}
 
-	Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodes.Count() );
+	Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_SummonData.m_listSummonNodes.Count() );
 	return false;
 }
 
 bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 {
-	m_listSummonNodesAir.RemoveAll();
+	m_SummonData.m_listSummonNodesAir.RemoveAll();
 
 	Vector vecCenter = GetAbsOrigin();
 	if ( GetEnemy() )
@@ -4871,27 +4867,27 @@ bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 		{
 			const Vector &vecPos = hintList[i]->GetAbsOrigin();
 			DevMsg( "Nihi::SummonGatherNodesAir GatherNode (%d) - %f %f %f \n", i, vecPos.x, vecPos.y, vecPos.z );
-			m_listSummonNodesAir.AddToTail( hintList[i]->GetAbsOrigin() );
+			m_SummonData.m_listSummonNodesAir.AddToTail( hintList[i]->GetAbsOrigin() );
 		}
 	}
 
-	if ( m_listSummonNodesAir.Count() > nMin )
+	if ( m_SummonData.m_listSummonNodesAir.Count() > nMin )
 	{
 		return true;
 	}
 
-	Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodesAir.Count() );
+	Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_SummonData.m_listSummonNodesAir.Count() );
 	return false;
 }
 
 bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list )
 {
-	for ( int i = 0; i < m_listSummonNodes.Count(); i++ )
+	for ( int i = 0; i < m_SummonData.m_listSummonNodes.Count(); i++ )
 	{
-		float flDist = ( m_listSummonNodes[i] - vecCenter ).Length();
+		float flDist = ( m_SummonData.m_listSummonNodes[i] - vecCenter ).Length();
 		if ( flDist > flRadMin && flDist < flRadMax )
 		{
-			list.AddToTail( m_listSummonNodes[i] );
+			list.AddToTail( m_SummonData.m_listSummonNodes[i] );
 			if ( list.Count() >= nCount )
 				break;
 		}
@@ -4912,12 +4908,12 @@ bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flR
 
 bool CNPC_Nihilanth::SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list )
 {
-	for ( int i = 0; i < m_listSummonNodesAir.Count(); i++ )
+	for ( int i = 0; i < m_SummonData.m_listSummonNodesAir.Count(); i++ )
 	{
-		float flDist = ( m_listSummonNodesAir[i] - vecCenter ).Length();
+		float flDist = ( m_SummonData.m_listSummonNodesAir[i] - vecCenter ).Length();
 		if ( flDist > flRadMin && flDist < flRadMax )
 		{
-			list.AddToTail( m_listSummonNodesAir[i] );
+			list.AddToTail( m_SummonData.m_listSummonNodesAir[i] );
 			if ( list.Count() >= nCount )
 				break;
 		}
@@ -4963,7 +4959,7 @@ void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIH
 
 	int nPerNode = MIN( type.nPerNode, 5 );
 	int iNode = 0;
-	int iLast = m_listSummonSpawnQueue.Count() - 1;
+	int iLast = m_SummonData.m_listSummonSpawnQueue.Count() - 1;
 	for ( int i = 0; i < nCount; i++ )
 	{
 		int nRand = RandomInt( 0, 100 );
@@ -4978,17 +4974,17 @@ void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIH
 		}
 		const NIHI_SUMMON_NPC_CLASS_t &npc = type.listClasses[iClass];
 
-		if ( i == 0 || iLast < 0 || m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
+		if ( i == 0 || iLast < 0 || m_SummonData.m_listSummonSpawnQueue[iLast].listTypes.Count() >= nPerNode )
 		{
 			NIHI_SUMMON_SPAWN_NODE_t node;
 			node.vecPos = listNodes[iNode];
 			node.fPushDist = type.fMultiPushDist;
-			m_listSummonSpawnQueue.AddToTail( node );
+			m_SummonData.m_listSummonSpawnQueue.AddToTail( node );
 			iNode++;
-			iLast = m_listSummonSpawnQueue.Count() - 1;
+			iLast = m_SummonData.m_listSummonSpawnQueue.Count() - 1;
 		}
 
-		NIHI_SUMMON_SPAWN_NODE_t &node = m_listSummonSpawnQueue[iLast];
+		NIHI_SUMMON_SPAWN_NODE_t &node = m_SummonData.m_listSummonSpawnQueue[iLast];
 		DevMsg( "NIHI::SummonWaveNPC >> NPC Added to SpawnList type - %s at -  %f %f %f \n", STRING( npc.iszClassname ), node.vecPos.x, node.vecPos.y, node.vecPos.z );
 		node.listTypes.AddToTail( npc.iszClassname );
 	}
@@ -5002,12 +4998,12 @@ void CNPC_Nihilanth::LaunchSummon( void )
 		nState = NH_STATE_PHASE1;
 	}
 
-	m_listSummonNodes.RemoveAll();
-	m_listSummonNodesAir.RemoveAll();
-	m_fSummonNextSpawnTime = 0;
-	m_nSummonPerSpawn = 0;
-	m_nSummonSpawnSteps = 0;
-	m_listSummonSpawnQueue.RemoveAll();
+	m_SummonData.m_listSummonNodes.RemoveAll();
+	m_SummonData.m_listSummonNodesAir.RemoveAll();
+	m_SummonData.m_fSummonNextSpawnTime = 0;
+	m_SummonData.m_nSummonPerSpawn = 0;
+	m_SummonData.m_nSummonSpawnSteps = 0;
+	m_SummonData.m_listSummonSpawnQueue.RemoveAll();
 
 	int arrCount[5];
 	int arrNodes[5];
@@ -5021,10 +5017,10 @@ void CNPC_Nihilanth::LaunchSummon( void )
 	case NH_STATE_SUMMON:
 		{
 			int nTotalNodes = 5;
-			int nTypes = m_listSummonTypes.Count();
+			int nTypes = m_SummonData.m_listSummonTypes.Count();
 			for ( int i = 0; i < nTypes; i++ )
 			{
-				const NIHI_SUMMON_NPC_TYPE_t &type = m_listSummonTypes[i];
+				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
 				int nCount = RandomInt( type.nMin, type.nMax ) * 1.0f;
 				arrCount[i] = nCount;
 				if ( m_listPylons.Count() > 3 || m_listPylons.Count() == 1 )
@@ -5048,7 +5044,7 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			for ( int i = 0; i < nTypes; i++ )
 			{
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
-				SummonWaveNPC( i, arrNodes[i], arrCount[i], m_listSummonTypes[i] );
+				SummonWaveNPC( i, arrNodes[i], arrCount[i], m_SummonData.m_listSummonTypes[i] );
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
 			}
 
@@ -5064,9 +5060,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 	case NH_STATE_SUMMON_3:
 		{
 			int nTotalNodes = 5;
-			for ( int i = 0; i < m_listSummonTypes.Count(); i++ )
+			for ( int i = 0; i < m_SummonData.m_listSummonTypes.Count(); i++ )
 			{
-				const NIHI_SUMMON_NPC_TYPE_t &type = m_listSummonTypes[i];
+				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
 				arrCount[i] = RandomInt( type.nMin, type.nMax );
 
 				if ( flMaxRad <= type.fRadMax )
@@ -5080,10 +5076,10 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			SummonGatherNodesAir( nTotalNodes, flMaxRad );
 			DevMsg( "\n\n\n" );
 
-			for ( int i = 0; i < m_listSummonTypes.Count(); i++ )
+			for ( int i = 0; i < m_SummonData.m_listSummonTypes.Count(); i++ )
 			{
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
-				SummonWaveNPC( i, arrNodes[i], arrCount[i], m_listSummonTypes[i] );
+				SummonWaveNPC( i, arrNodes[i], arrCount[i], m_SummonData.m_listSummonTypes[i] );
 				DevMsg( "\n\n --------------------------------------------------------------- \n\n" );
 			}
 
@@ -5098,20 +5094,20 @@ void CNPC_Nihilanth::LaunchSummon( void )
 	}
 
 	int nSteps = flSteps - 1.0;
-	m_fSummonNextSpawnTime = 0;
-	m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
-	m_nSummonSpawnSteps = nSteps;
-	m_nSummonPerSpawn = m_listSummonSpawnQueue.Count() / nSteps;
+	m_SummonData.m_fSummonNextSpawnTime = 0;
+	m_SummonData.m_fSummonTimeBetweenSpawns = flTimeBetweenSpawns;
+	m_SummonData.m_nSummonSpawnSteps = nSteps;
+	m_SummonData.m_nSummonPerSpawn = m_SummonData.m_listSummonSpawnQueue.Count() / nSteps;
 }
 
 bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
 {
-	if ( gpGlobals->curtime < m_fSummonNextSpawnTime )
+	if ( gpGlobals->curtime < m_SummonData.m_fSummonNextSpawnTime )
 		return true;
 
-	int nSpawn = m_listSummonSpawnQueue.Count();
-	int nPerSpawn = m_nSummonPerSpawn;
-	if ( m_nSummonSpawnSteps > 1 )
+	int nSpawn = m_SummonData.m_listSummonSpawnQueue.Count();
+	int nPerSpawn = m_SummonData.m_nSummonPerSpawn;
+	if ( m_SummonData.m_nSummonSpawnSteps > 1 )
 	{
 		nSpawn = MIN( nSpawn, nPerSpawn );
 	}
@@ -5125,7 +5121,7 @@ bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
 
 	for ( int i = 0; i < nSpawn; i++ )
 	{
-		NIHI_SUMMON_SPAWN_NODE_t &node = m_listSummonSpawnQueue[i];
+		NIHI_SUMMON_SPAWN_NODE_t &node = m_SummonData.m_listSummonSpawnQueue[i];
 		for ( int j = 0; j < node.listTypes.Count(); j++ )
 		{
 			Vector vecPos = node.vecPos + listOffsets[j] * node.fPushDist;
@@ -5183,10 +5179,10 @@ bool CNPC_Nihilanth::SummonProcessSpawnQueue( void )
 		}
 	}
 
-	m_listSummonSpawnQueue.RemoveMultipleFromHead( nSpawn );
-	m_nSummonSpawnSteps--;
-	m_fSummonNextSpawnTime = gpGlobals->curtime + m_fSummonTimeBetweenSpawns;
-	return m_nSummonSpawnSteps > 0;
+	m_SummonData.m_listSummonSpawnQueue.RemoveMultipleFromHead( nSpawn );
+	m_SummonData.m_nSummonSpawnSteps--;
+	m_SummonData.m_fSummonNextSpawnTime = gpGlobals->curtime + m_SummonData.m_fSummonTimeBetweenSpawns;
+	return m_SummonData.m_nSummonSpawnSteps > 0;
 }
 void CNPC_Nihilanth::LaunchMortars( void )
 {
@@ -5271,23 +5267,30 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			BlastRainAttackConfiguration config;
 			LaunchMortarsInternal( Vector( 0, 0, 0 ), flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
 
-			if ( !bOk )
-			{
-				Warning( "NIHI-LaunchMortars - Cannot calculate positions for mortars. \n" );
-			}
-			else
+			if ( bOk )
 			{
 				for ( int i = 0; i < listMortarOffsets.Count(); i++ )
 				{
 					LaunchMortarsInternal( listMortarOffsets[i], flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
 				}
 			}
+			else
+			{
+				Warning( "NIHI-LaunchMortars - Cannot calculate positions for mortars. \n" );
+			}
 
 			config.m_vecOrigin = GetAbsOrigin();
 
 			Vector vecDir;
 			int nMode = sk_nihi_mortar_spawn_pos_mode.GetInt();
-			if ( nMode == 1 )
+			switch ( nMode )
+			{
+			case 0:
+				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+				vecDir = ( config.m_vecOrigin - GetAbsOrigin() ).Normalized();
+				break;
+
+			case 1:
 			{
 				Vector vecPredicted = GetAbsOrigin();
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
@@ -5295,23 +5298,19 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				vecDir = config.m_vecOrigin - GetAbsOrigin();
 				vecDir = vecDir.Normalized();
 			}
-			else if ( nMode == 2 )
+				break;
+
+			case 2:
 			{
 				Vector vecEnemy = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = vecEnemy;
-				vecDir -= GetAbsOrigin();
-				vecDir.NormalizeInPlace();
+				vecDir = vecEnemy - GetAbsOrigin();
+				VectorNormalize( vecDir );
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
-			else if ( nMode == 0 )
-			{
-				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = config.m_vecOrigin;
-				vecDir -= GetAbsOrigin();
-				vecDir.NormalizeInPlace();
-			}
-			else
+				break;
+
+			default:
 			{
 				Vector vecPredicted = GetAbsOrigin();
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
@@ -5319,6 +5318,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				vecDir = vecDir.Normalized();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+			}
+				break;
 			}
 
 			config.m_flDelayMin = sk_nihi_mortar_time_sleep_min_p3.GetFloat();

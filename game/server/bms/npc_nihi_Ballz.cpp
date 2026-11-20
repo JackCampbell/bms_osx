@@ -382,34 +382,37 @@ void CNihiBallz::Touch( CBaseEntity *pOther )
 
 	trace_t tr;
 	memcpy( &tr, &trTouch, sizeof( trace_t ) );
-	if ( m_bTouched )
-		return;
-
-	switch ( myParams.ballType )
+	if ( !m_bTouched )
 	{
-	case 3:
-		Explode( pOther, &tr );
-		break;
-
-	case 4:
-		Explode( pOther, &tr );
-		break;
-
-	case 10:
-		if ( pOther->IsPlayer() && GetOwnerEntity()->IsAlive() )
+		switch ( myParams.ballType )
 		{
-			pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
-		}
-		CBaseEntity::Touch( pOther );
-		// fall through
-	case 2:
-		m_bTouched = true;
-		break;
+		case 3:
+			Explode( pOther, &tr );
+			break;
 
-	case 0:
-		EmitSound( "npc.nihilanth.fire_orb_impact" );
-		Explode( pOther, &tr );
-		break;
+		case 4:
+			Explode( pOther, &tr );
+			break;
+
+		case 10:
+			if ( pOther->IsPlayer() )
+			{
+				if ( GetOwnerEntity()->IsAlive() )
+				{
+					pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
+				}
+			}
+			CBaseEntity::Touch( pOther );
+			// fall through
+		case 2:
+			m_bTouched = true;
+			break;
+
+		case 0:
+			EmitSound( "npc.nihilanth.fire_orb_impact" );
+			Explode( pOther, &tr );
+			break;
+		}
 	}
 }
 

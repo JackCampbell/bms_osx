@@ -518,14 +518,25 @@ public:
 
 public:
 	NIHI_TELEPROP_DATA_t m_TelePropData;
-	CUtlVectorFixed<NIHI_SUMMON_NPC_TYPE_t, 5> m_listSummonTypes;
-	CUtlVectorFixed<Vector, 1024> m_listSummonNodes;
-	CUtlVectorFixed<Vector, 1024> m_listSummonNodesAir;
-	float	m_fSummonNextSpawnTime;
-	float	m_fSummonTimeBetweenSpawns;
-	int		m_nSummonPerSpawn;
-	int		m_nSummonSpawnSteps;
-	CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
+	struct NIHI_SUMMON_DATA_t
+	{
+		CUtlVectorFixed<NIHI_SUMMON_NPC_TYPE_t, 5> m_listSummonTypes;
+		CUtlVectorFixed<Vector, 1024> m_listSummonNodes;
+		CUtlVectorFixed<Vector, 1024> m_listSummonNodesAir;
+		float	m_fSummonNextSpawnTime;
+		float	m_fSummonTimeBetweenSpawns;
+		int		m_nSummonPerSpawn;
+		int		m_nSummonSpawnSteps;
+		CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
+
+		NIHI_SUMMON_DATA_t()
+		{
+			m_fSummonNextSpawnTime = 0.0f;
+			m_fSummonTimeBetweenSpawns = 0.0f;
+			m_nSummonPerSpawn = 0;
+			m_nSummonSpawnSteps = 0;
+		}
+	} m_SummonData;
 	int		m_nSummonQueued;
 	int		m_nSummonMaxBeforeNextAttack;
 	float	m_fSummonTimeDelayToIgnoreNPCCount;
