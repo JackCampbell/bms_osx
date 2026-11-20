@@ -14,8 +14,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar r_drawtracers( "r_drawtracers", "1", FCVAR_CHEAT );
-ConVar r_drawtracers_firstperson( "r_drawtracers_firstperson", "1", 0 );
+static ConVar r_drawtracers( "r_drawtracers", "1", FCVAR_CHEAT );
+static ConVar r_drawtracers_firstperson( "r_drawtracers_firstperson", "1", 0 );
 
 #define	TRACER_SPEED			5000 
 #define TRACER_START_OFFSET		24
@@ -30,29 +30,29 @@ C_BaseEntity *GetTracerEntity( const CEffectData &data )
 {
 	C_BaseEntity *pEnt = data.GetEntity();
 	C_BasePlayer *pPlayer = GetLocalOrObservedPlayer();
-	if ( !pEnt )
-		return pEnt;
-
-	C_BaseCombatWeapon *pWpn = pEnt->MyCombatWeaponPointer();
-	if ( !pWpn )
-		return pEnt;
-
-	if ( pWpn->IsCarriedByLocalPlayer() )
+	if ( pEnt )
 	{
-		C_BaseEntity *pOwner = pWpn->GetOwner();
-		if ( !pOwner || !pOwner->IsPlayer() )
-			return pEnt;
+		C_BaseCombatWeapon *pWpn = pEnt->MyCombatWeaponPointer();
+		if ( pWpn )
+		{
+			if ( pWpn->IsCarriedByLocalPlayer() )
+			{
+				C_BaseEntity *pOwner = pWpn->GetOwner();
+				if ( !pOwner || !pOwner->IsPlayer() )
+					return pEnt;
 
-		pPlayer = static_cast< C_BasePlayer * >( pOwner );
-	}
-	else if ( pWpn->GetOwner() != pPlayer || !pPlayer )
-	{
-		return pEnt;
-	}
+				pPlayer = static_cast< C_BasePlayer * >( pOwner );
+			}
+			else if ( pWpn->GetOwner() != pPlayer || !pPlayer )
+			{
+				return pEnt;
+			}
 
-	C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
-	if ( pViewModel )
-		return pViewModel;
+			C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
+			if ( pViewModel )
+				return pViewModel;
+		}
+	}
 
 	return pEnt;
 }
@@ -83,7 +83,7 @@ Vector GetTracerOrigin( const CEffectData &data )
 
 	Vector vecDir;
 	VectorSubtract( data.m_vOrigin, data.m_vStart, vecDir );
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 	VectorMA( vecStart, TRACER_START_OFFSET, vecDir, vecStart );
 
 	return vecStart;
