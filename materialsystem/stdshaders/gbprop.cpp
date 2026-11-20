@@ -333,8 +333,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			bool bHalfLambert = false;
 			if ( !bHasAlpha2Map )
 				bHalfLambert = IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT );
-			if ( info.m_nHalfLambertGBufferOff == -1 || params[info.m_nHalfLambertGBufferOff]->GetIntValue() <= 0 )
-			if ( bHalfLambert )
+			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 && bHalfLambert )
 			{
 				flWarpIndex += 64.0f;
 			}
@@ -768,11 +767,13 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM_ENVMAPMASK_ALPHA, ( hasSelfIllumInEnvMapMask && ( bHasEnvmapMask ) ) );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL, bHasSelfIllumFresnel );
 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHATEST2, bHasAlpha2Map );
+#if defined( DX_TO_GL_ABSTRACTION )
 			int psh_forgot_to_set_static_MOSS = 0;
 			int psh_forgot_to_set_static_NEW_SPECMAP = 0;
-#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
 #else
+			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
+			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 			SET_STATIC_PIXEL_SHADER( gbprop_ps30 );
 #endif
 
