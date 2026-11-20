@@ -37,20 +37,19 @@ C_BaseEntity *GetTracerEntity( const CEffectData &data )
 		{
 			if ( pWpn->IsCarriedByLocalPlayer() )
 			{
-				C_BaseEntity *pOwner = pWpn->GetOwner();
-				if ( !pOwner || !pOwner->IsPlayer() )
-					return pEnt;
-
-				pPlayer = static_cast< C_BasePlayer * >( pOwner );
+				pPlayer = ToBasePlayer( pWpn->GetOwner() );
 			}
-			else if ( pWpn->GetOwner() != pPlayer || !pPlayer )
+			else if ( pWpn->GetOwner() != pPlayer )
 			{
-				return pEnt;
+				pPlayer = NULL;
 			}
 
-			C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
-			if ( pViewModel )
-				return pViewModel;
+			if ( pPlayer )
+			{
+				C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
+				if ( pViewModel )
+					pEnt = pViewModel;
+			}
 		}
 	}
 

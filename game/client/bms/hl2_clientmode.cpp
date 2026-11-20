@@ -254,38 +254,20 @@ ClientModeBlackMesaNormal::~ClientModeBlackMesaNormal()
 
 void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 {
-	float flRate = ( m_flGeigerRangeCurrent <= m_flGeigerRange ? 800.0f : 2000.0f ) * flFrameTime;
-	float flRange = m_flGeigerRange;
-	float flDelta = flRange - m_flGeigerRangeCurrent;
-	if ( fabs( flDelta ) > flRate )
+	float flRate = ( m_flGeigerRange < m_flGeigerRangeCurrent ? 2000.0f : 800.0f ) * flFrameTime;
+	float flDelta = m_flGeigerRange - m_flGeigerRangeCurrent;
+	if ( flRate >= fabs( flDelta ) )
 	{
-		flRange = m_flGeigerRangeCurrent + ( flDelta > 0.0f ? flRate : -flRate );
+		m_flGeigerRangeCurrent = m_flGeigerRange;
 	}
-	m_flGeigerRangeCurrent = flRange;
+	else
+	{
+		m_flGeigerRangeCurrent += ( flDelta > 0.0f ? flRate : -flRate );
+	}
 
 	float flAmount = clamp( ( m_flGeigerRangeCurrent - 1000.0f ) * -0.001f, 0.0f, 1.0f );
-
-	CUtlMap< int, float > &noise = m_PostProcess[BMS_POSTPROCESS_GEIGER_NOISE].m_Values;
-	int i = noise.Find( 1 );
-	if ( noise.IsValidIndex( i ) )
-	{
-		noise[i] = flAmount * 2.0f;
-	}
-	else
-	{
-		noise.Insert( 1, flAmount * 2.0f );
-	}
-
-	CUtlMap< int, float > &grain = m_PostProcess[BMS_POSTPROCESS_GEIGER_GRAIN].m_Values;
-	i = grain.Find( 1 );
-	if ( grain.IsValidIndex( i ) )
-	{
-		grain[i] = Lerp( flAmount, 0.2f, 0.6f );
-	}
-	else
-	{
-		grain.Insert( 1, Lerp( flAmount, 0.2f, 0.6f ) );
-	}
+	m_PostProcess[BMS_POSTPROCESS_GEIGER_NOISE].SetValue( 1, flAmount * 2.0f );
+	m_PostProcess[BMS_POSTPROCESS_GEIGER_GRAIN].SetValue( 1, Lerp( flAmount, 0.2f, 0.6f ) );
 }
 
 void ClientModeBlackMesaNormal::UpdatePostProcess( void )
