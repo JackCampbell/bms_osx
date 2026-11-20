@@ -949,7 +949,7 @@ void CPropVehicleDriveable::VPhysicsCollision( int index, gamevcollisionevent_t 
 		Vector damagePos;
 		pEvent->pInternalData->GetContactPoint( damagePos );
 		Vector damageForce = pEvent->postVelocity[index] * pEvent->pObjects[index]->GetMass();
-		CTakeDamageInfo info( this, GetDriver(), damageForce, damagePos, flDamage, (damageType|DMG_VEHICLE) );
+		CTakeDamageInfo info( this, GetDriver(), damageForce, damagePos, flDamage, (damageType|DMG_CRUSH) );
 		GetDriver()->TakeDamage( info );
 	}
 }

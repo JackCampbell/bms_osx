@@ -1870,7 +1870,7 @@ void CProtoSniper::ScopeGlint()
 	data.m_vOrigin = GetAbsOrigin();
 	data.m_vNormal = vec3_origin;
 	data.m_vAngles = vec3_angle;
-	data.m_nColor = COMMAND_POINT_BLUE;
+	data.m_nColor = COMMAND_POINT_RED;
 
 	DispatchEffect( "CommandPointer", data );
 }
