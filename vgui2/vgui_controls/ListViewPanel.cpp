@@ -639,31 +639,34 @@ void ListViewPanel::OnItemMousePressed(ListViewItem* pItem, MouseCode code)
 	}
 	else if (code == MOUSE_LEFT)
 	{
-		if ( IsSingleSelectionMode() )
+		if ( !IsSingleSelectionMode() )
+		{
+			if ( input()->IsKeyDown(KEY_LSHIFT) || input()->IsKeyDown(KEY_RSHIFT) ) 
+			{
+				OnShiftSelect(itemID);
+			}
+			else if ( input()->IsKeyDown(KEY_LCONTROL) || input()->IsKeyDown(KEY_RCONTROL) )
+			{
+				if ( m_SelectedItems.Find(itemID) != -1)
+				{
+					m_SelectedItems.FindAndRemove(itemID);
+					pItem->SetSelected(false);
+	
+					// manually select these since we 'last' clicked on these items
+					m_ShiftStartItemID = itemID;
+					m_LastSelectedItemID = itemID;
+					m_DataItems[itemID]->RequestFocus();
+				}
+				else
+				{
+					AddSelectedItem(itemID);
+				}
+			}
+		}
+		else
 		{
 			ClearSelectedItems();
 			AddSelectedItem(itemID);
-		}
-		else if ( input()->IsKeyDown(KEY_LSHIFT) || input()->IsKeyDown(KEY_RSHIFT) ) 
-		{
-			OnShiftSelect(itemID);
-		}
-		else if ( input()->IsKeyDown(KEY_LCONTROL) || input()->IsKeyDown(KEY_RCONTROL) )
-		{
-			if ( m_SelectedItems.Find(itemID) != -1)
-			{
-				m_SelectedItems.FindAndRemove(itemID);
-				pItem->SetSelected(false);
-	
-				// manually select these since we 'last' clicked on these items
-				m_ShiftStartItemID = itemID;
-				m_LastSelectedItemID = itemID;
-				m_DataItems[itemID]->RequestFocus();
-			}
-			else
-			{
-				AddSelectedItem(itemID);
-			}
 		}
 	}
 }
