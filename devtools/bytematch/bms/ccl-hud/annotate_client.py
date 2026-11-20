@@ -11,7 +11,7 @@ import json, re, struct, subprocess, sys
 from elftools.elf.elffile import ELFFile
 
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3e'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
 RTTI = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 DT = __file__.rsplit('/', 2)[0] + '/datatables/json/client.json'
 BASE = 0x10000
