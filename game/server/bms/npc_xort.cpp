@@ -1685,16 +1685,18 @@ void CNPC_Xort::AliveDeadXortsInRadius( int &nAlive, int &nDead )
 	for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xort_fear_deadalive_detect_rad.GetFloat(), FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEntity );
-		if ( pXort == this || !pXort )
+		if ( pXort == this )
+			continue;
+		if ( !pXort )
 			continue;
 
-		if ( pXort->IsAlive() )
+		if ( !pXort->IsAlive() )
 		{
-			nAlive++;
+			nDead++;
 		}
 		else
 		{
-			nDead++;
+			nAlive++;
 		}
 	}
 
