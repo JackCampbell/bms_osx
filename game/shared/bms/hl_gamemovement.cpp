@@ -457,8 +457,8 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 		{
 			vecLadderNormal.z = 0.0f;
 			vecTraceNormal.z = 0.0f;
-			VectorNormalize( vecLadderNormal );
-			VectorNormalize( vecTraceNormal );
+			vecLadderNormal.NormalizeInPlace();
+			vecTraceNormal.NormalizeInPlace();
 			if ( DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
 				return false;
 		}
@@ -470,17 +470,17 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 		{
 			Vector vecForward;
 			AngleVectors( mv->m_vecAngles, &vecForward );
-			if ( fabs( vecForward.z ) == 1.0f )
-				return false;
-
-			Vector2D vecForward2D = vecForward.AsVector2D();
-			vecForward2D.NormalizeInPlace();
-			Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
-			vecToLadder.NormalizeInPlace();
-			return sv_ladder_mount_dot.GetFloat() <= DotProduct2D( vecForward2D, vecToLadder );
+			if ( fabs( vecForward.z ) != 1.0f )
+			{
+				Vector2D vecForward2D = vecForward.AsVector2D();
+				vecForward2D.NormalizeInPlace();
+				Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
+				vecToLadder.NormalizeInPlace();
+				return sv_ladder_mount_dot.GetFloat() <= DotProduct2D( vecForward2D, vecToLadder );
+			}
+			return false;
 		}
 	}
-
 	return true;
 }
 

@@ -33,7 +33,7 @@
 class CTracerBullet : public CBaseEntity
 {
 public:
-	void Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
+	bool Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
 };
 #endif
 

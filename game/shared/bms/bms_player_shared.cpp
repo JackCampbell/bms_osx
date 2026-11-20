@@ -189,7 +189,7 @@ BEGIN_DATADESC( CBlackMesaPlayer )
 	DEFINE_FIELD( m_flTimeUseSuspended, FIELD_TIME ),
 	DEFINE_FIELD( m_flTargetFindTime, FIELD_TIME ),
 	DEFINE_FIELD( m_bUseCappedPhysicsDamageTable, FIELD_BOOLEAN ),
-	DEFINE_FUNCTION( PlayerThink ),
+	DEFINE_THINKFUNC( PlayerThink ),
 	DEFINE_EMBEDDED( m_persistentData ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),
@@ -323,27 +323,34 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 #line 235
 void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
 {
-	CBaseEntity *pDeathCamera = m_hDeathCamera.Get();
-	if ( !IsAlive() && pDeathCamera )
+	if ( !IsAlive() )
 	{
-		eyeOrigin = pDeathCamera->GetAbsOrigin();
-		eyeAngles = pDeathCamera->GetAbsAngles();
-		fov = GetFOV();
-		return;
+		if ( m_hDeathCamera.Get() )
+		{
+			eyeOrigin = m_hDeathCamera->WorldSpaceCenter();
+			eyeAngles = m_hDeathCamera->GetAbsAngles();
+			return;
+		}
 	}
 
-	eyeOrigin = EyePosition();
-	eyeAngles = EyeAngles();
+	VectorCopy( EyePosition(), eyeOrigin );
+	VectorCopy( EyeAngles(), eyeAngles );
 
 	SmoothViewOnStairs( eyeOrigin );
+
+	QAngle angRecoil = eyeAngles;
+
 	CalcViewRoll( eyeAngles );
 
 	eyeAngles += m_Local.m_vecPunchAngle;
 	eyeAngles += m_recoilPunchAngles;
 
-	Vector vecForward, vecRight, vecUp;
-	AngleVectors( eyeAngles, &vecForward, &vecRight, &vecUp );
-	eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+	if ( fabs( m_recoilPositionOffset->LengthSqr() ) > 0.001f )
+	{
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
+		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+	}
 
 	fov = GetFOV();
 }

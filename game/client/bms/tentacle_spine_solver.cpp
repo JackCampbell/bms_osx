@@ -43,19 +43,20 @@ void CTentacleSpineSolver::BuildBones( Vector *pPos, Quaternion *pQ )
 
 	matrix3x4_t matParent = pEntity->EntityToWorldTransform();
 
-	Vector vecDir = m_vecPoints[m_nTipPoint] - m_vecPoints[0];
+	Vector *pPoints = m_vecPoints;
+	Vector vecDir = pPoints[m_nTipPoint] - pPoints[0];
 	Vector vecRight, vecUp;
 	VectorVectors( vecDir, vecRight, vecUp );
 
 	for ( int i = 0; i < m_nBones; i++ )
 	{
-		Vector vecPoint = m_vecPoints[i];
+		Vector vecPoint = pPoints[i];
 		VectorITransform( vecPoint, matParent, pPos[i] );
 
-		Vector vecForward = m_vecPoints[i + 1] - vecPoint;
+		Vector vecForward = pPoints[i + 1] - vecPoint;
 		VectorNormalize( vecForward );
 
-		vecRight -= vecForward * DotProduct( vecForward, vecRight );
+		VectorMA( vecRight, -DotProduct( vecForward, vecRight ), vecForward, vecRight );
 		VectorNormalize( vecRight );
 
 		QAngle angles;
@@ -65,7 +66,7 @@ void CTentacleSpineSolver::BuildBones( Vector *pPos, Quaternion *pQ )
 		AngleMatrix( angles, vecPoint, matParent );
 	}
 
-	Vector vecForward = m_vecPoints[m_nTipPoint] - m_vecPoints[m_nBones];
+	Vector vecForward = pPoints[m_nTipPoint] - pPoints[m_nBones];
 	VectorNormalize( vecForward );
 
 	QAngle angles;
