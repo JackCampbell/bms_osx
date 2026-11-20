@@ -79,7 +79,7 @@ CRagdollExplosionEnumerator::~CRagdollExplosionEnumerator()
 		// move expolsion center a bit down, so things fly higher 
 		tr.startpos.z -= 32.0f;
 
-		pModel->ImpactTrace( &tr, 0, DMG_BLAST, NULL );
+		pModel->ImpactTrace( &tr, force, DMG_BLAST, NULL );
 	}
 }
 
