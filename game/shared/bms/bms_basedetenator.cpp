@@ -776,32 +776,36 @@ void C_BlackMesaBaseDetonator::CheckNearMiss( void )
 		AngleVectors( GetAbsAngles(), &vecForward );
 		Vector vecEnd = GetAbsOrigin() + vecForward * 200.0f;
 
-		if ( vecStart.DistToSqr( vecPlayer ) >= vecEnd.DistToSqr( vecPlayer ) )
+		float flDistStart = vecStart.DistToSqr( vecPlayer );
+		float flDistEnd = vecEnd.DistToSqr( vecPlayer );
+		if ( flDistEnd > flDistStart )
 		{
-			Vector vecClosest;
-			float flDist;
-			CalcClosestPointOnLineSegment( vecPlayer, vecStart, vecEnd, vecClosest, &flDist );
-			flDist = vecPlayer.DistTo( vecClosest );
-			if ( flDist > 128.0f )
-				return;
-
 			m_bNearMissPlayed = true;
-			SetNextClientThink( CLIENT_THINK_NEVER );
-
-			trace_t tr;
-			UTIL_TraceLine( vecStart, vecStart + vecForward * 400.0f, CONTENTS_SOLID | CONTENTS_MONSTER | CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
-			if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
-				return;
-
-			float flDuration = 0.0f;
-			EmitSound_t params;
-			params.m_pSoundName = "Projectiles.Nearmiss";
-			params.m_pflSoundDuration = &flDuration;
-
-			CSingleUserRecipientFilter filter( pPlayer );
-			EmitSound( filter, pPlayer->entindex(), params );
 			return;
 		}
+		Vector vecClosest;
+		float flDist;
+		CalcClosestPointOnLineSegment( vecPlayer, vecStart, vecEnd, vecClosest, &flDist );
+		flDist = vecPlayer.DistTo( vecClosest );
+		if ( flDist > 128.0f )
+			return;
+
+		m_bNearMissPlayed = true;
+		SetNextClientThink( CLIENT_THINK_NEVER );
+
+		trace_t tr;
+		UTIL_TraceLine( vecStart, vecStart + vecForward * 400.0f, CONTENTS_SOLID | CONTENTS_MONSTER | CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+			return;
+
+		float flDuration = 0.0f;
+		EmitSound_t params;
+		params.m_pSoundName = "Projectiles.Nearmiss";
+		params.m_pflSoundDuration = &flDuration;
+
+		CSingleUserRecipientFilter filter( pPlayer );
+		EmitSound( filter, pPlayer->entindex(), params );
+		return;
 	}
 
 	m_bNearMissPlayed = true;
