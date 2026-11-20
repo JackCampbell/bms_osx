@@ -1217,8 +1217,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 				pBreakablePhysics->AddVelocity( &list[i].velocity, NULL );
 				if ( list[i].bRandomVelocity )
 				{
-					Vector vecRandomVelocity;
-					vecRandomVelocity.Random( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
+					Vector vecRandomVelocity = RandomVector( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
 					pBreakablePhysics->AddVelocity( &vecRandomVelocity, NULL );
 #line 1162
 				}
@@ -1694,8 +1693,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 					pBreakablePhysics->AddVelocity( &list[i].velocity, NULL );
 					if ( list[i].bRandomVelocity )
 					{
-						Vector vecRandomVelocity;
-						vecRandomVelocity.Random( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
+						Vector vecRandomVelocity = RandomVector( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
 						pBreakablePhysics->AddVelocity( &vecRandomVelocity, NULL );
 					}
 				}
