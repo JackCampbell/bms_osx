@@ -1,0 +1,93 @@
+--- a/materialsystem/shaderapidx9/hardwareconfig.cpp
++++ b/materialsystem/shaderapidx9/hardwareconfig.cpp
+@@ -898,12 +898,10 @@
+ 		case IMAGE_FORMAT_D32_SHADOW:
+ 
+ #if !defined( DX_TO_GL_ABSTRACTION )
+-			switch ( m_Caps.m_VendorID )
+-			{
+-			case VENDORID_NVIDIA:
+-			case VENDORID_INTEL:
++			if ( m_Caps.m_VendorID == VENDORID_NVIDIA || m_Caps.m_VendorID == VENDORID_INTEL )
+ 				return NVIDIA_PCF_POISSON;
+-			case VENDORID_ATI:
++			else if ( m_Caps.m_VendorID == VENDORID_ATI )
++			{
+ 				if ( m_Caps.m_bSupportsFetch4 )
+ 					return ATI_NO_PCF_FETCH4;
+ 				return ATI_NOPCF;
+@@ -1493,7 +1491,9 @@
+ bool CHardwareConfig::SupportsBilinearPCFSampling() const
+ {
+ #if !defined( DX_TO_GL_ABSTRACTION )
+-	if ( IsOpenGL() || ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
++	if ( IsOpenGL() && IsOSX() )
++		return true;
++	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
+ #else
+ 	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
+ #endif
+@@ -1518,6 +1518,9 @@
+ 	// Crowbar's fifth quality level (4) has its own shader mode 4; neither is in the public enums yet
+ 	switch ( (int)nQualityLevel )
+ 	{
++	case CSMQUALITY_VERY_LOW:
++	case CSMQUALITY_LOW:
++		return CSMSHADERMODE_LOW_OR_VERY_LOW;
+ 	case CSMQUALITY_MEDIUM: return CSMSHADERMODE_MEDIUM;
+ 	case CSMQUALITY_HIGH: return CSMSHADERMODE_HIGH;
+ 	case 4: return (CSMShaderMode_t)4;
+diff --git a/materialsystem/shaderapidx9/shaderapidx8.cpp b/materialsystem/shaderapidx9/shaderapidx8.cpp
+index 6d15796a1..3840305ce 100644
+--- a/materialsystem/shaderapidx9/shaderapidx8.cpp
++++ b/materialsystem/shaderapidx9/shaderapidx8.cpp
+@@ -120,7 +120,7 @@ static FORCEINLINE bool __atomic_compare_exchange_n( uint32 *p, uint32 *e, uint3
+ {
+ 	return reinterpret_cast< std::atomic< uint32 > * >( p )->compare_exchange_strong( *e, d, ( std::memory_order )s, ( std::memory_order )f );
+ }
+-static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); return 31 - ( int )nIndex; }
++static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); return ( int )nIndex ^ 31; }
+ #endif
+ #line 109
+ // memdbgon must be the last include file in a .cpp file!!!
+@@ -438,6 +438,9 @@ struct Texture_t
+ {
+ 	Texture_t()
+ 	{
++#ifdef _MSC_VER
++		__atomic_store_n( &m_nShareableLock, 0, __ATOMIC_SEQ_CST );
++#endif
+ 		m_Flags = 0;
+ 		m_Count = 1;
+ 		m_CountIndex = 0;
+@@ -11237,7 +11240,7 @@ void CShaderAPIDx8::SortLights( int* index )
+ 	if ( ComputeLightType( index[0] ) == LIGHT_DIRECTIONAL )
+ 		return;
+ 
+-	for ( int j = MIN( m_DynamicState.m_NumLights, MAX_NUM_LIGHTS - 1 ); j > 0; --j )
++	for ( int j = MIN( MAX_NUM_LIGHTS - 1, m_DynamicState.m_NumLights ); j > 0; --j )
+ 	{
+ 		m_DynamicState.m_LightType[j] = m_DynamicState.m_LightType[j-1];
+ 		index[j] = index[j-1];
+diff --git a/materialsystem/shaderapidx9/vertexdecl.cpp b/materialsystem/shaderapidx9/vertexdecl.cpp
+index 4b45afd8d..6263b274d 100644
+--- a/materialsystem/shaderapidx9/vertexdecl.cpp
++++ b/materialsystem/shaderapidx9/vertexdecl.cpp
+@@ -411,14 +411,16 @@ void ComputeVertexSpec( VertexFormat_t fmt, D3DVERTEXELEMENT9 *pDecl, bool bStat
+ 		// force stream 1 to have specular color in it, which is used for baked static lighting
+ 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
+ 		int nStreams = r_bakedvertexlit_streams.GetInt();
++		int staticOffset = 0;
+ 		for ( int nStream = 0; nStream < nStreams; ++nStream )
+ 		{
+ 			pDecl[i].Stream = 1;
+-			pDecl[i].Offset = nStream * 4;
++			pDecl[i].Offset = staticOffset;
+ 			pDecl[i].Method = D3DDECLMETHOD_DEFAULT;
+ 			pDecl[i].Usage = D3DDECLUSAGE_COLOR;
+ 			pDecl[i].UsageIndex = nStream + 1; // SPECULAR goes into the second COLOR slot
+ 			pDecl[i].Type = VertexElementToDeclType( VERTEX_ELEMENT_SPECULAR, compressionType );
++			staticOffset += GetVertexElementSize( VERTEX_ELEMENT_SPECULAR, compressionType );
+ 			++i;
+ 		}
+ 	}

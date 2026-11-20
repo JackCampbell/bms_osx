@@ -36,17 +36,19 @@ PROJECT_CL_REPLACE = {"ivp_physics": {"/Ob1": "/Ob2"}}
 FILE_CL = {}
 # Sources the VPCs list for Windows that retail doesn't contain: retail inputsystem.dll imports
 # neither SDL2 nor XInput and has no Novint strings (requests/win-r1-inputsystem-vpc.md).
-SKIP_SOURCES = {"inputsystem/novint.cpp", "inputsystem/joystick_sdl.cpp"}
+SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r1-ivp-win-layouts.patch",
-    "devtools/bytematch/bms/requests/win-r1-inputsystem-poll-platform-win32.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-combocheck.patch",
     "devtools/bytematch/bms/requests/win-r1-imaterialsystem-min-dxlevel-90.patch",
     "devtools/bytematch/bms/requests/win-r1-pixelwriter-r16f-order.patch",
     "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes2.patch",
     "devtools/bytematch/bms/requests/win-r1-convar-xorfloat-inplace.patch",
+    "devtools/bytematch/bms/requests/win-r1-convar-accessors-win.patch",
+    "devtools/bytematch/bms/requests/win-r1-materialsystem-win-fixes.patch",
     "devtools/bytematch/bms/requests/win-r1-cshader-index-ctor-args.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-ctor-args.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-win-nontogl.patch",

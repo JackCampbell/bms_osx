@@ -1,0 +1,61 @@
+diff --git a/materialsystem/cmaterial.cpp b/materialsystem/cmaterial.cpp
+index de99480c9..caf40e7f9 100644
+--- a/materialsystem/cmaterial.cpp
++++ b/materialsystem/cmaterial.cpp
+@@ -1437,7 +1437,7 @@ static KeyValues *FindBuiltinFallbackBlock( char const *pShaderName, KeyValues *
+ 
+ inline const char *MissingShaderName()
+ {
+-	return (IsWindows() && !IsEmulatingGL()) ? "Wireframe_DX8" : "Wireframe_DX9";
++	return "Wireframe_DX9";
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/materialsystem/cmaterialsystem.cpp b/materialsystem/cmaterialsystem.cpp
+index 595b0ce9d..4c58b126e 100644
+--- a/materialsystem/cmaterialsystem.cpp
++++ b/materialsystem/cmaterialsystem.cpp
+@@ -1927,6 +1927,7 @@ void CMaterialSystem::ReadConfigFromConVars( MaterialSystem_Config_t *pConfig )
+ 		// so that we will start up on the main display. Once
+ 		// VR overrides the adapter the only place we can go
+ 		// full screen is on the HMD.
++		pConfig->SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
+ 		pConfig->SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
+ 	}
+ }
+diff --git a/materialsystem/cmatlightmaps.cpp b/materialsystem/cmatlightmaps.cpp
+index 5ad356a1f..bf7ab6522 100644
+--- a/materialsystem/cmatlightmaps.cpp
++++ b/materialsystem/cmatlightmaps.cpp
+@@ -1611,8 +1611,14 @@ void CMatLightmaps::LightmapBitsToPixelWriter_LDR( float* pFloatImage, int pLigh
+ 		{
+ 			unsigned char color[4];
+ 			ColorSpace::LinearToLightmap( color, pSrc );
+-			float flAlphaScale = HardwareConfig()->GetCSMAccurateBlending() ? 85.0f : 255.0f;
+-			color[3] =  RoundFloatToByte( flAlphaScale * pSrc[3] );
++			if ( HardwareConfig()->GetCSMAccurateBlending() )
++			{
++				color[3] = RoundFloatToByte( ( pSrc[3] * 255.0f ) / 3.0f );
++			}
++			else
++			{
++				color[3] = RoundFloatToByte( pSrc[3] * 255.0f );
++			}
+ 			m_LightmapPixelWriter.WritePixel( color[0], color[1], color[2], color[3] );
+ 
+ 			if ( pfmOut )
+diff --git a/materialsystem/ctexture.cpp b/materialsystem/ctexture.cpp
+index a6e664b6b..8fedd59d8 100644
+--- a/materialsystem/ctexture.cpp
++++ b/materialsystem/ctexture.cpp
+@@ -3077,6 +3077,10 @@ void CTexture::GenerateShowMipLevelsTextures( IVTFTexture *pTexture )
+ 	case IMAGE_FORMAT_R32F:
+ 	case IMAGE_FORMAT_RGB323232F:
+ 	case IMAGE_FORMAT_RGBA32323232F:
++	case IMAGE_FORMAT_R16F:
++	case IMAGE_FORMAT_G16R16F:
++	case IMAGE_FORMAT_A2B10G10R10:
++	case IMAGE_FORMAT_A2R10G10B10:
+ 	case IMAGE_FORMAT_UV88:
+ 		break;
+ 	default:
