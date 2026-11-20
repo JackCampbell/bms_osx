@@ -346,9 +346,9 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 	if ( summonConfigurations.Count() > 0 )
 	{
 		float flTotalWeight = 0.0f;
-		for ( PsychokinesisSummonConfiguration &summon : summonConfigurations )
+		for ( int i = 0; i < summonConfigurations.Count(); i++ )
 		{
-			flTotalWeight += summon.m_flWeight;
+			flTotalWeight += summonConfigurations[i].m_flWeight;
 		}
 
 		float flCumulativeWeight = 0.0f;
@@ -360,18 +360,17 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 		}
 	}
 
-	string_t strModelName;
-
 	FOR_EACH_VEC_BACK( config.m_TeleportDestinations, i )
 	{
+		const PsychokinesisSummonPosition &dest = config.m_TeleportDestinations[i];
 		PsychokinesisObjectControllerConfiguration controllerConfig;
-		controllerConfig.m_flDelayTime = MAX( config.m_flDelayTime + config.m_flDelayTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLiftTime = MAX( config.m_flLiftTime, 0.0625f );
+		controllerConfig.m_flDelayTime = std::max( 0.0625f, config.m_flDelayTime + config.m_flDelayTimeIncrement * i );
+		controllerConfig.m_flLiftTime = std::max( 0.0625f, config.m_flLiftTime );
 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
-		controllerConfig.m_flHoldTime = MAX( config.m_flHoldTime + config.m_flHoldTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLaunchTime = MAX( config.m_flLaunchTime, 0.0625f );
+		controllerConfig.m_flHoldTime = std::max( 0.0625f, config.m_flHoldTime + config.m_flHoldTimeIncrement * i );
+		controllerConfig.m_flLaunchTime = std::max( 0.0625f, config.m_flLaunchTime );
 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
 		controllerConfig.m_pPsychokinesisObject = NULL;
@@ -383,15 +382,14 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 		{
 			if ( flRandom >= summonConfigurations[j].m_flWeight )
 			{
-				strModelName = summonConfigurations[j].m_strModelName;
+				controllerConfig.m_strSummonedObjectModelName = summonConfigurations[j].m_strModelName;
 				break;
 			}
 		}
 
 		controllerConfig.m_bShouldSummonObject = true;
-		controllerConfig.m_strSummonedObjectModelName = strModelName;
-		controllerConfig.m_vecSummonedObjectPosition = config.m_TeleportDestinations[i].m_vecPosition;
-		controllerConfig.m_angSummonedObjectRotation = config.m_TeleportDestinations[i].m_angRotation;
+		controllerConfig.m_vecSummonedObjectPosition = dest.m_vecPosition;
+		controllerConfig.m_angSummonedObjectRotation = dest.m_angRotation;
 		controllerConfig.m_pPossiblePsychokinesisEventListener = config.m_pPossiblePsychokinesisEventListener;
 
 		CPsychokinesisObjectController controller;
@@ -408,19 +406,21 @@ void CAttackComponentPsychokinesis::LaunchSelectedObjects( const PsychokinesisAt
 	FOR_EACH_VEC_BACK( m_SelectedPsychokinesisObjectsList, i )
 	{
 		CBaseEntity *pObject = m_SelectedPsychokinesisObjectsList[i];
-		m_SelectedPsychokinesisObjectsList.Remove( i );
-		m_LaunchedPsychokinesisObjectsList.AddToTail( pObject );
 
 		PsychokinesisObjectControllerConfiguration controllerConfig;
-		controllerConfig.m_flDelayTime = MAX( config.m_flDelayTime + config.m_flDelayTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLiftTime = MAX( config.m_flLiftTime, 0.0625f );
+		controllerConfig.m_flDelayTime = std::max( 0.0625f, config.m_flDelayTime + config.m_flDelayTimeIncrement * i );
+		controllerConfig.m_flLiftTime = std::max( 0.0625f, config.m_flLiftTime );
 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
-		controllerConfig.m_flHoldTime = MAX( config.m_flHoldTime + config.m_flHoldTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLaunchTime = MAX( config.m_flLaunchTime, 0.0625f );
+		controllerConfig.m_flHoldTime = std::max( 0.0625f, config.m_flHoldTime + config.m_flHoldTimeIncrement * i );
+		controllerConfig.m_flLaunchTime = std::max( 0.0625f, config.m_flLaunchTime );
 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
+
+		m_SelectedPsychokinesisObjectsList.Remove( i );
+		m_LaunchedPsychokinesisObjectsList.AddToTail( pObject );
+
 		controllerConfig.m_pPsychokinesisObject = pObject;
 		controllerConfig.m_pLaunchTargetEntity = config.m_pLaunchTargetEntity;
 		controllerConfig.m_pParentCombatCharacter = GetParentCombatCharacter();

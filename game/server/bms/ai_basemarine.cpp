@@ -754,11 +754,11 @@ void CAI_BaseMarine::ChooseWeapon()
 	if ( IsCommander() || IsMedic() )
 		m_iszWeaponChoice = AllocPooledString( "weapon_mp5" );
 
-	if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
+	if ( !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
 		m_iszWeaponChoice = m_spawnEquipment;
-	else if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
+	if ( !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
 		m_iszWeaponChoice = m_spawnEquipment;
-	else if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
+	if ( !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
 		m_iszWeaponChoice = m_spawnEquipment;
 
 	m_spawnEquipment = m_iszWeaponChoice;
