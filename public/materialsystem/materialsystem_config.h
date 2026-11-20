@@ -156,6 +156,7 @@ struct MaterialSystem_Config_t
 		// video config defaults
 		SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_RESIZING, false );
+		SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_NO_WAIT_FOR_VSYNC, true );
 		SetFlag( MATSYS_VIDCFG_FLAGS_STENCIL, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_FORCE_TRILINEAR, true );
@@ -170,7 +171,6 @@ struct MaterialSystem_Config_t
 		SetFlag( MATSYS_VIDCFG_FLAGS_USING_MULTIPLE_WINDOWS, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_DISABLE_PHONG, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_VR_MODE, false );
-		SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 
 		m_VideoMode.m_Width = 640;
 		m_VideoMode.m_Height = 480;
