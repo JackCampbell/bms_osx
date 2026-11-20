@@ -115,7 +115,13 @@ void CFunc50Cal::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 		m_hDynamicProp->DoMuzzleFlash();
 	}
 
-	FireBulletsInfo_t info( bulletCount, barrelEnd, forward, g50CalSpread[m_spread], 4096.0f, GetAmmoDef()->Index( "50cal" ) );
+	FireBulletsInfo_t info;
+	info.m_iShots = bulletCount;
+	info.m_vecSrc = barrelEnd;
+	info.m_vecDirShooting = forward;
+	info.m_vecSpread = g50CalSpread[m_spread];
+	info.m_flDistance = 4096.0f;
+	info.m_iAmmoType = GetAmmoDef()->Index( "50cal" );
 	info.m_flDamage = m_iBulletDamage;
 	info.m_iPlayerDamage = m_iBulletDamageVsPlayer;
 	info.m_pAttacker = pAttacker;
@@ -137,8 +143,7 @@ void CFunc50Cal::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 	}
 
 	trace_t tr;
-	CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
-	UTIL_TraceLine( barrelEnd, barrelEnd + forward * MAX_TRACE_LENGTH, MASK_SHOT & ~CONTENTS_GRATE, &filter, &tr );
+	UTIL_TraceLine( barrelEnd, barrelEnd + info.m_vecDirShooting * MAX_TRACE_LENGTH, MASK_SHOT & ~CONTENTS_GRATE, this, COLLISION_GROUP_NONE, &tr );
 
 	FireBullets( info );
 
