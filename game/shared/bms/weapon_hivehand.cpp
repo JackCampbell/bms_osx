@@ -183,13 +183,13 @@ public:
 			{
 				if ( GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() ) > pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
 				{
-					if ( m_flRegenAmmoTimer < gpGlobals->curtime )
-					{
+					if ( m_flRegenAmmoTimer >= gpGlobals->curtime )
+						return;
+
 #ifndef CLIENT_DLL
-						pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+					pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
 #endif
-						m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
-					}
+					m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
 				}
 				else
 				{
@@ -335,18 +335,21 @@ public:
 			ResetFidgetTime();
 		}
 
-		if ( gpGlobals->curtime > m_flNextPrimaryAttack && pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) > 0 )
+		if ( gpGlobals->curtime > m_flNextPrimaryAttack )
 		{
-			if ( nButtons & IN_ATTACK )
+			if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) > 0 )
 			{
-				HornetAttack( WEAPON_ATTACK_PRIMARY );
-				return;
-			}
+				if ( nButtons & IN_ATTACK )
+				{
+					HornetAttack( WEAPON_ATTACK_PRIMARY );
+					return;
+				}
 
-			if ( nButtons & IN_ATTACK2 )
-			{
-				HornetAttack( WEAPON_ATTACK_SECONDARY );
-				return;
+				if ( nButtons & IN_ATTACK2 )
+				{
+					HornetAttack( WEAPON_ATTACK_SECONDARY );
+					return;
+				}
 			}
 		}
 

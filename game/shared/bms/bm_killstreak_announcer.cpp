@@ -462,7 +462,8 @@ void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
 	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( bm_killstreaks_enabled.GetBool() && event )
+	if ( bm_killstreaks_enabled.GetBool() )
+	if ( event )
 	{
 		if ( !strcmp( event->GetName(), "player_death" ) )
 		{
