@@ -40,7 +40,8 @@
 #include "cdll_bounded_cvars.h"
 #include "inetchannelinfo.h"
 #include "proto_version.h"
-
+#include "bms/bms_codelights.h"
+#line 43
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -2913,12 +2914,15 @@ bool C_BaseEntity::IsSubModel( void )
 	return false;
 }
 
+extern ConVar bm_generating_menu_images;
+
 //-----------------------------------------------------------------------------
 // Purpose: Create entity lighting effects
 //-----------------------------------------------------------------------------
 void C_BaseEntity::CreateLightEffects( void )
 {
-	dlight_t *dl;
+	if ( bm_generating_menu_images.GetBool() )
+		return;
 
 	// Is this for player flashlights only, if so move to linkplayers?
 	if ( index == render->GetViewEntity() )
@@ -2926,22 +2930,36 @@ void C_BaseEntity::CreateLightEffects( void )
 
 	if (IsEffectActive(EF_BRIGHTLIGHT))
 	{
-		dl = effects->CL_AllocDlight ( index );
-		dl->origin = GetAbsOrigin();
-		dl->origin[2] += 16;
-		dl->color.r = dl->color.g = dl->color.b = 250;
-		dl->radius = random->RandomFloat(400,431);
-		dl->die = gpGlobals->curtime + 0.001;
+		newCodeLight_Point_t *dl = g_NewRenderer.CreateCodePointLight( 1 );
+		dl->m_bActive = true;
+		dl->m_nUnknown34[1] = 0;
+		Vector origin = GetAbsOrigin();
+		origin[2] += 16;
+		CodeLightSetOrigin( dl, origin );
+		dl->m_vecColor.x = GammaToLinearFullRange( 250 / 255.0f );
+		dl->m_vecColor.y = GammaToLinearFullRange( 250 / 255.0f );
+		dl->m_vecColor.z = GammaToLinearFullRange( 250 / 255.0f );
+		dl->m_flMaxDist = 256.0f;
+		dl->m_flRange = random->RandomFloat(400,431);
+		CodeLightDieTime( dl ) = gpGlobals->curtime + 0.001;
+		g_NewRenderer.AddCodeLight( dl );
 	}
 	if (IsEffectActive(EF_DIMLIGHT))
 	{			
-		dl = effects->CL_AllocDlight ( index );
-		dl->origin = GetAbsOrigin();
-		dl->color.r = dl->color.g = dl->color.b = 100;
-		dl->radius = random->RandomFloat(200,231);
-		dl->die = gpGlobals->curtime + 0.001;
+		newCodeLight_Point_t *dl = g_NewRenderer.CreateCodePointLight( 1 );
+		dl->m_bActive = true;
+		dl->m_nUnknown34[1] = 0;
+		CodeLightSetOrigin( dl, GetAbsOrigin() );
+		dl->m_vecColor.x = GammaToLinearFullRange( 100 / 255.0f );
+		dl->m_vecColor.y = GammaToLinearFullRange( 100 / 255.0f );
+		dl->m_vecColor.z = GammaToLinearFullRange( 100 / 255.0f );
+		dl->m_flMaxDist = 256.0f;
+		dl->m_flRange = random->RandomFloat(200,231);
+		CodeLightDieTime( dl ) = gpGlobals->curtime + 0.001;
+		g_NewRenderer.AddCodeLight( dl );
 	}
 }
+#line 2945
 
 void C_BaseEntity::MoveToLastReceivedPosition( bool force )
 {
@@ -4783,7 +4801,7 @@ CON_COMMAND( cl_sizeof, "Determines the size of the specified client class." )
 
 CON_COMMAND_F( dlight_debug, "Creates a dlight in front of the player", FCVAR_CHEAT )
 {
-	dlight_t *el = effects->CL_AllocDlight( 1 );
+	newCodeLight_Point_t *el = g_NewRenderer.CreateCodePointLight( 1 );
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 	if ( !player )
 		return;
@@ -4793,16 +4811,25 @@ CON_COMMAND_F( dlight_debug, "Creates a dlight in front of the player", FCVAR_CH
 	Vector end = start + forward * MAX_TRACE_LENGTH;
 	trace_t tr;
 	UTIL_TraceLine( start, end, MASK_SHOT_HULL & (~CONTENTS_GRATE), player, COLLISION_GROUP_NONE, &tr );
-	el->origin = tr.endpos - forward * 12.0f;
-	el->radius = 200; 
-	el->decay = el->radius / 5.0f;
-	el->die = gpGlobals->curtime + 5.0f;
-	el->color.r = 255;
-	el->color.g = 192;
-	el->color.b = 64;
-	el->color.exponent = 5;
-
+	if ( el )
+	{
+		el->m_bActive = true;
+		el->m_nUnknown34[1] = 0;
+		CodeLightSetOrigin( el, tr.endpos - forward * 12.0f );
+		el->m_flRange = 200.0f;
+		CodeLightDieTime( el ) = gpGlobals->curtime + 5.0f;
+		el->m_vecColor.x = GammaToLinearFullRange( 255 / 255.0f );
+		el->m_vecColor.y = GammaToLinearFullRange( 192 / 255.0f );
+		el->m_vecColor.z = GammaToLinearFullRange( 64 / 255.0f );
+		el->m_flMaxDist = 512.0f;
+		el->m_Fades[1].m_bActive = true;
+		el->m_Fades[1].m_flValue = -512.0f / 5.0f;
+		el->m_Fades[1].m_flMax = 0.0f;
+		el->m_Fades[1].m_flMin = 512.0f;
+		g_NewRenderer.AddCodeLight( el );
+	}
 }
+#line 4805
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Output : Returns true on success, false on failure.
