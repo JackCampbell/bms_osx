@@ -67,12 +67,11 @@ BEGIN_VS_SHADER( grportalmask, "Help for grportalmask" )
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( grportalmask_ps30 );
 			SET_DYNAMIC_PIXEL_SHADER( grportalmask_ps30 );
-
-			Draw();
-
-			pShaderAPI->SetStencilEnable( false );
-			return;
 		}
 		Draw();
+		DYNAMIC_STATE
+		{
+			pShaderAPI->SetStencilEnable( false );
+		}
 	}
 END_SHADER
