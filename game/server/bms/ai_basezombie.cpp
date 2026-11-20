@@ -2393,7 +2393,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 		{
 			FixupBurningServerRagdoll( pGib );
 			PhysSetEntityGameFlags( pGib, FVPHYSICS_NO_SELF_COLLISIONS );
-			float flHealth = MAX( fabs( info.GetDamage() ), 10.0f );
+			float flHealth = MAX( 10.0f, fabs( info.GetDamage() ) );
 			pGib->SetHealth( flHealth );
 
 			CBaseAnimating *pAnimatingGib = dynamic_cast<CBaseAnimating*>(pGib);

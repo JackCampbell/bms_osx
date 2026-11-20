@@ -323,7 +323,7 @@ void CAI_BaseAviator<BASE_NPC>::GetFaceDirection( Vector &vecPitchDir, Vector &v
 	{
 		if ( this->GetAbsOrigin().z > GetCurrentTarget()->GetAbsOrigin().z )
 		{
-			vecPitchDir.Negate();
+			vecPitchDir *= -1.0f;
 		}
 	}
 }
