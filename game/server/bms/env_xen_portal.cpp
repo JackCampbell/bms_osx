@@ -93,34 +93,34 @@ public:
 	void InputPushPlayerAway( inputdata_t &inputdata )
 	{
 		CBasePlayer *pPlayer = AI_GetSinglePlayer();
-		if ( !pPlayer )
-			return;
-
-		Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
-		float flRadius = m_flSize + m_flSize;
-		float flDist = vecDir.NormalizeInPlace();
-		if ( flDist < 0.0f || flDist >= flRadius )
-			return;
-
-		if ( flDist <= 0.01f )
+		if ( pPlayer )
 		{
-			vecDir.z = 0.0f;
-			vecDir.x = random->RandomFloat( 0.1f, 1.0f );
-			vecDir.y = random->RandomFloat( 0.1f, 1.0f );
-			flDist = vecDir.NormalizeInPlace();
+			Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+			float flRadius = m_flSize + m_flSize;
+			float flDist = vecDir.NormalizeInPlace();
+			if ( flDist < 0.0f || flDist >= flRadius )
+				return;
+
+			if ( flDist <= 0.01f )
+			{
+				vecDir.z = 0.0f;
+				vecDir.x = random->RandomFloat( 0.1f, 1.0f );
+				vecDir.y = random->RandomFloat( 0.1f, 1.0f );
+				flDist = vecDir.NormalizeInPlace();
+			}
+
+			float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
+			if ( flForce > 0.0f )
+			{
+				float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
+				if ( flDot <= 0.0f )
+				{
+					flForce -= flDot;
+				}
+
+				pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+			}
 		}
-
-		float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
-		if ( flForce <= 0.0f )
-			return;
-
-		float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
-		if ( flDot <= 0.0f )
-		{
-			flForce -= flDot;
-		}
-
-		pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
 #line 124
 	}
 
@@ -319,12 +319,10 @@ public:
 		pChild->GetEnemies()->SetFreeKnowledgeDuration( 1.0f );
 		pChild->GetSenses()->Look( 1024 );
 
-		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) )
+		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) &&
+			 pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
 		{
-			if ( pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
-			{
-				pChild->SetEnemy( AI_GetSinglePlayer() );
-			}
+			pChild->SetEnemy( AI_GetSinglePlayer() );
 		}
 
 		if ( !pChild->GetEnemy() )
@@ -367,8 +365,7 @@ public:
 			{
 				Vector vecForward;
 				AngleVectors( pChild->GetAbsAngles(), &vecForward );
-				const Vector &vecOrigin = this->GetAbsOrigin();
-				vecTarget = vecOrigin + vecForward * m_flJumpDistance;
+				VectorMA( this->GetAbsOrigin(), m_flJumpDistance, vecForward, vecTarget );
 			}
 
 			Vector vecVelocity( 0, 0, 0 );
