@@ -171,16 +171,16 @@ public:
 	{
 		switch ( scheduleType )
 		{
-		case SCHED_RANGE_ATTACK1:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
-				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
-			return SCHED_RANGE_ATTACK1;
-
 		case SCHED_HIDE_AND_RELOAD:
 		case SCHED_RELOAD:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && VectorLength( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ) <= 128.0f )
+			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
 				return SCHED_BACK_AWAY_AND_RELOAD;
 			break;
+
+		case SCHED_RANGE_ATTACK1:
+			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f )
+				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
+			return SCHED_RANGE_ATTACK1;
 		}
 
 		return BaseClass::TranslateSchedule( scheduleType );
@@ -258,11 +258,14 @@ public:
 		{
 			m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
 		}
-		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() && info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
 		{
-			m_flContinuousDamage = info.GetDamage();
-			m_flLastInfractionTime = gpGlobals->curtime;
-			return;
+			if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+			{
+				m_flContinuousDamage = info.GetDamage();
+				m_flLastInfractionTime = gpGlobals->curtime;
+				return;
+			}
 		}
 
 		if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )

@@ -442,19 +442,20 @@ CBaseEntity *CNPC_Beneathticle::TongueTouchEnt( float &flLength )
 
 void CNPC_Beneathticle::UpdateTongue()
 {
-	if ( !m_bInterpTongueLen )
+	if ( m_bInterpTongueLen )
+	{
+		float flLength = Lerp( ( gpGlobals->curtime - m_flInterpStartTime ) / m_flInterpDuration, m_flInterpStartLength, (float)m_flTongueLength );
+		SetPoseParameter( m_poseTongueHeight, flLength );
+		m_vWaterSurface.GetForModify().z = GetAbsOrigin().z + flLength;
+
+		if ( gpGlobals->curtime >= m_flInterpStartTime + m_flInterpDuration )
+		{
+			m_bInterpTongueLen = false;
+		}
+	}
+	else
 	{
 		SetPoseParameter( m_poseTongueHeight, m_flTongueLength );
-		return;
-	}
-
-	float flLength = Lerp( ( gpGlobals->curtime - m_flInterpStartTime ) / m_flInterpDuration, m_flInterpStartLength, (float)m_flTongueLength );
-	SetPoseParameter( m_poseTongueHeight, flLength );
-	m_vWaterSurface.GetForModify().z = GetAbsOrigin().z + flLength;
-
-	if ( gpGlobals->curtime >= m_flInterpStartTime + m_flInterpDuration )
-	{
-		m_bInterpTongueLen = false;
 	}
 }
 

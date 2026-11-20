@@ -2798,6 +2798,58 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_HEADCRAB_HOP_OFF_NPC:
+		{
+			CBaseEntity *ground = GetGroundEntity();
+			if( ground )
+			{
+				// If jumping off of a physics object that the player is holding, create a 
+				// solver to prevent the headcrab from colliding with that object for a 
+				// short time.
+				if( ground && ground->VPhysicsGetObject() )
+				{
+					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+					{
+						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
+					}
+				}
+
+
+				Vector vecJumpDir; 
+
+				// Jump in some random direction. This way if the person I'm standing on is
+				// against a wall, I'll eventually get away.
+				
+				vecJumpDir.z = 0;
+				vecJumpDir.x = 0;
+				vecJumpDir.y = 0;
+				
+				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
+				{
+					vecJumpDir.x = random->RandomInt( -1, 1 ); 
+					vecJumpDir.y = random->RandomInt( -1, 1 );
+				}
+
+				vecJumpDir.NormalizeInPlace();
+
+				SetGroundEntity( NULL );
+				
+				if( HasHeadroom() )
+				{
+					// Bump up
+					MoveOrigin( Vector( 0, 0, 1 ) );
+				}
+				
+				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
+			}
+			else
+			{
+				// *shrug* I guess they're gone now. Or dead.
+				TaskComplete();
+			}
+		}
+		break;
+
 	case TASK_HEADCRAB_HOP_ASIDE:
 		{
 			Vector vecDir, vecForward, vecRight;
@@ -2884,58 +2936,6 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 			else
 			{
 				TaskFail( "No enemy" );
-			}
-		}
-		break;
-
-	case TASK_HEADCRAB_HOP_OFF_NPC:
-		{
-			CBaseEntity *ground = GetGroundEntity();
-			if( ground )
-			{
-				// If jumping off of a physics object that the player is holding, create a 
-				// solver to prevent the headcrab from colliding with that object for a 
-				// short time.
-				if( ground && ground->VPhysicsGetObject() )
-				{
-					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
-					{
-						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
-					}
-				}
-
-
-				Vector vecJumpDir; 
-
-				// Jump in some random direction. This way if the person I'm standing on is
-				// against a wall, I'll eventually get away.
-				
-				vecJumpDir.z = 0;
-				vecJumpDir.x = 0;
-				vecJumpDir.y = 0;
-				
-				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
-				{
-					vecJumpDir.x = random->RandomInt( -1, 1 ); 
-					vecJumpDir.y = random->RandomInt( -1, 1 );
-				}
-
-				vecJumpDir.NormalizeInPlace();
-
-				SetGroundEntity( NULL );
-				
-				if( HasHeadroom() )
-				{
-					// Bump up
-					MoveOrigin( Vector( 0, 0, 1 ) );
-				}
-				
-				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
-			}
-			else
-			{
-				// *shrug* I guess they're gone now. Or dead.
-				TaskComplete();
 			}
 		}
 		break;

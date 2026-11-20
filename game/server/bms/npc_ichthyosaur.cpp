@@ -346,11 +346,11 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	if ( GetIdealActivity() == ACT_RUN )
 	{
 		float flMin = Max( GetMaxSpeedRatio(), 0.05f );
-		m_flPlaybackRate = clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f );
+		SetPlaybackRate( clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f ) );
 	}
 	else
 	{
-		m_flPlaybackRate = 1.0f;
+		SetPlaybackRate( 1.0f );
 	}
 }
 
