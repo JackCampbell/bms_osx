@@ -131,7 +131,7 @@ void ClientModeBlackMesaNormal::InitViewport()
 
 ConVar default_fov( "default_fov", "75", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "90", FCVAR_ARCHIVE|FCVAR_USERINFO, "Sets the base field-of-view.", true, 20.0f, true, 120.0f );
-ConVar viewmodel_fov_override( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
+ConVar v_viewmodel_fov( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar cl_pickup_colorcorrection( "cl_pickup_colorcorrection", "1", FCVAR_ARCHIVE, "If enabled, performs color correction effects on item pickup." );
 ConVar mat_geiger_noise_enable( "mat_geiger_noise_enable", "1", FCVAR_ARCHIVE );
 ConVar mat_chromatic_damage_enable( "mat_chromatic_damage_enable", "1", FCVAR_ARCHIVE );
@@ -150,17 +150,18 @@ static ClientModeBlackMesaNormal g_ClientModeNormal;
 
 float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 {
-	if ( viewmodel_fov_override.GetFloat() < 0.0f )
-	{
-		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-		C_BlackMesaBaseWeapon *pWeapon = pPlayer ? pPlayer->GetActiveBlackMesaWeapon() : NULL;
-		if ( !pWeapon )
-			return 75.0f;
+	if ( v_viewmodel_fov.GetFloat() >= 0.0f )
+		return v_viewmodel_fov.GetFloat();
 
-		return BmsGetWeaponFov( pWeapon );
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		if ( pWeapon )
+			return BmsGetWeaponFov( pWeapon );
 	}
 
-	return viewmodel_fov_override.GetFloat();
+	return 75.0f;
 }
 
 void __MsgFunc_Geiger( bf_read &msg )
@@ -289,51 +290,52 @@ void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 
 void ClientModeBlackMesaNormal::UpdatePostProcess( void )
 {
-	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 90 && GetLocalOrObservedPlayer() )
+	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
 	{
-		float flFrameTime = MAX( gpGlobals->frametime, 1e-6f );
-		UpdateGeiger( flFrameTime );
-
 		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
 		{
-			PostProcessChannel_t &channel = m_PostProcess[i];
-
-			channel.m_flValue = 0.0f;
-			for ( int j = 0; j < channel.m_Values.Count(); j++ )
-			{
-				channel.m_flValue += channel.m_Values[j];
-			}
-
-			for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
-			{
-				PostProcessFade_t &fade = channel.m_Fades[j];
-				fade.m_flTimeLeft -= flFrameTime;
-
-				float flValue;
-				if ( fade.m_flDuration == 0.0f )
-				{
-					flValue = fade.m_flTimeLeft < 0.0f ? fade.m_flEnd : fade.m_flStart;
-				}
-				else
-				{
-					flValue = Lerp( clamp( fade.m_flTimeLeft / fade.m_flDuration, 0.0f, 1.0f ), fade.m_flEnd, fade.m_flStart );
-				}
-
-				channel.m_flValue = MAX( flValue, channel.m_flValue );
-
-				if ( fade.m_flTimeLeft <= 0.0f )
-				{
-					channel.m_Fades.FastRemove( j );
-				}
-			}
+			m_PostProcess[i].m_Fades.RemoveAll();
+			m_PostProcess[i].m_Values.RemoveAll();
 		}
 		return;
 	}
 
+	if ( !GetLocalOrObservedPlayer() )
+	{
+		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+		{
+			m_PostProcess[i].m_Fades.RemoveAll();
+			m_PostProcess[i].m_Values.RemoveAll();
+		}
+		return;
+	}
+
+	float flFrameTime = MAX( gpGlobals->frametime, 1e-6f );
+	UpdateGeiger( flFrameTime );
+
 	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
 	{
-		m_PostProcess[i].m_Fades.RemoveAll();
-		m_PostProcess[i].m_Values.RemoveAll();
+		PostProcessChannel_t &channel = m_PostProcess[i];
+
+		channel.m_flValue = 0.0f;
+		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_flValue += channel.m_Values[j];
+		}
+
+		for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
+
+			float flCur = channel.m_flValue;
+			float flFade = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
+			channel.m_flValue = MAX( flFade, flCur );
+
+			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
+			{
+				channel.m_Fades.FastRemove( j );
+			}
+		}
 	}
 }
 
@@ -415,49 +417,57 @@ void ClientModeBlackMesaNormal::Update()
 	// Pick the Steam Controller action set from the visible UI
 	if ( ::input->IsSteamControllerActive() )
 	{
-		bool bSpectatorActive = false;
-		bool bMenuActive = false;
-		bool bHudActive = false;
+		bool bNeedMenu = false;
+		bool bNeedHUD = false;
+		bool bNeedSpectator = false;
 
-		for ( int i = 0; i < m_pViewport->GetPanels().Count(); ++i )
-		{
-			IViewPortPanel *pPanel = m_pViewport->GetPanels()[i];
+		m_pViewport->ForEachPanel( [&]( IViewPortPanel *pPanel ) {
 			if ( pPanel && pPanel->IsVisible() )
 			{
-				GameActionSet_t actionSet = pPanel->GetPreferredActionSet();
-				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
-					bMenuActive = true;
-				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
-					bHudActive = true;
-				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
-					bSpectatorActive = true;
+				auto actionset = pPanel->GetPreferredActionSet();
+				if ( actionset == GAME_ACTION_SET_MENUCONTROLS )
+				{
+					bNeedMenu = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_IN_GAME_HUD )
+				{
+					bNeedHUD = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_SPECTATOR )
+				{
+					bNeedSpectator = true;
+				}
 			}
-		}
+		} );
 
-		for ( int i = 0; i < gHUD.m_HudList.Count(); ++i )
-		{
-			CHudElement *pElement = gHUD.m_HudList[i];
+		gHUD.ForEachHudElement( [&]( CHudElement *pElement ) {
 			if ( pElement && pElement->IsActive() )
 			{
-				GameActionSet_t actionSet = pElement->GetPreferredActionSet();
-				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
-					bMenuActive = true;
-				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
-					bHudActive = true;
-				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
-					bSpectatorActive = true;
+				auto actionset = pElement->GetPreferredActionSet();
+				if ( actionset == GAME_ACTION_SET_MENUCONTROLS )
+				{
+					bNeedMenu = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_IN_GAME_HUD )
+				{
+					bNeedHUD = true;
+				}
+				else if ( actionset == GAME_ACTION_SET_SPECTATOR )
+				{
+					bNeedSpectator = true;
+				}
 			}
-		}
+		} );
 
-		if ( !engine->IsInGame() || !engine->IsConnected() || enginevgui->IsGameUIVisible() || bMenuActive )
+		if ( !engine->IsInGame() || !engine->IsConnected() || enginevgui->IsGameUIVisible() || bNeedMenu )
 		{
 			::input->SetPreferredGameActionSet( GAME_ACTION_SET_MENUCONTROLS );
 		}
-		else if ( bHudActive )
+		else if ( bNeedHUD )
 		{
 			::input->SetPreferredGameActionSet( GAME_ACTION_SET_IN_GAME_HUD );
 		}
-		else if ( bSpectatorActive || ( pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_SPECTATOR ) )
+		else if ( bNeedSpectator || ( pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_SPECTATOR ) )
 		{
 			::input->SetPreferredGameActionSet( GAME_ACTION_SET_SPECTATOR );
 		}
@@ -502,19 +512,16 @@ void ClientModeBlackMesaNormal::FireGameEvent( IGameEvent *event )
 	{
 		int iUserID = event->GetInt( "userid", -1 );
 		int iItemID = event->GetInt( "itemid", -1 );
-		C_BasePlayer *pPlayer = UTIL_PlayerByUserId( iUserID );
-		if ( pPlayer )
+		C_BasePlayer *pPlayer = ToBasePlayer( UTIL_PlayerByUserId( iUserID ) );
+		if ( pPlayer && pPlayer == GetLocalOrObservedPlayer() )
 		{
-			if ( pPlayer->IsPlayer() && pPlayer == GetLocalOrObservedPlayer() )
+			if ( iItemID == 22 || iItemID == 26 )
 			{
-				if ( iItemID == 26 || iItemID == 22 )
-				{
-					m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
-				}
-				else if ( iItemID == 23 )
-				{
-					m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
-				}
+				m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+			}
+			else if ( iItemID == 23 )
+			{
+				m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
 			}
 		}
 	}

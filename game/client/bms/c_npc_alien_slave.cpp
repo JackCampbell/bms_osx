@@ -93,31 +93,35 @@ void C_NPC_AlienSlave::ClientThink( void )
 	if ( !IsAlive() || !m_hAlienControllerOwner || !m_hAlienControllerOwner->IsAlive() )
 		return;
 
-	if ( !m_pTelekinesisEffect || !m_pTelekinesisEffect->IsValid() || m_pTelekinesisEffect->IsFinished() )
+	if ( m_pTelekinesisEffect && m_pTelekinesisEffect->IsValid() && !m_pTelekinesisEffect->IsFinished() )
+	{
+		int iEyes = LookupAttachment( "eyes" );
+		int iBrain = m_hAlienControllerOwner->LookupAttachment( "brain" );
+		if ( iBrain == -1 || iEyes == -1 )
+			return;
+
+		Vector vecEyes, vecBrain;
+		GetAttachment( iEyes, vecEyes );
+		m_hAlienControllerOwner->GetAttachment( iBrain, vecBrain );
+
+		Vector vecForward = vecEyes - vecBrain;
+		VectorNormalize( vecForward );
+
+		Vector vecRight, vecUp;
+		VectorVectors( vecForward, vecRight, vecUp );
+
+		m_pTelekinesisEffect->SetControlPoint( 0, vecBrain );
+		m_pTelekinesisEffect->SetControlPoint( 1, vecEyes );
+		m_pTelekinesisEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+		Vector vecNegUp = -vecUp;
+		Vector vecNegRight = -vecRight;
+		Vector vecNegForward = -vecForward;
+		m_pTelekinesisEffect->SetControlPointOrientation( 1, vecNegForward, vecNegRight, vecNegUp );
+	}
+	else
 	{
 		m_pTelekinesisEffect = NULL;
-		return;
 	}
-
-	int iEyes = LookupAttachment( "eyes" );
-	int iBrain = m_hAlienControllerOwner->LookupAttachment( "brain" );
-	if ( iBrain == -1 || iEyes == -1 )
-		return;
-
-	Vector vecEyes, vecBrain;
-	GetAttachment( iEyes, vecEyes );
-	m_hAlienControllerOwner->GetAttachment( iBrain, vecBrain );
-
-	Vector vecForward = vecEyes - vecBrain;
-	VectorNormalize( vecForward );
-
-	Vector vecRight, vecUp;
-	VectorVectors( vecForward, vecRight, vecUp );
-
-	m_pTelekinesisEffect->SetControlPoint( 0, vecBrain );
-	m_pTelekinesisEffect->SetControlPoint( 1, vecEyes );
-	m_pTelekinesisEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-	m_pTelekinesisEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
 }
 
 //-----------------------------------------------------------------------------

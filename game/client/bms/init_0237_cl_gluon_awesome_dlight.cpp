@@ -323,7 +323,7 @@ void C_Weapon_Gluon::WeaponPerformGluonTrace_DLL( Vector &vecForward, Vector &ve
 	float flFrameTime = gpGlobals->frametime;
 	float flNoiseX = m_EndNoiseX.Sample( flFrameTime );
 	float flNoiseY = m_EndNoiseY.Sample( flFrameTime );
-	vecForward += vecRight * ( vecSpread.x * flNoiseX ) + vecUp * ( vecSpread.y * flNoiseY );
+	vecForward = vecForward + vecRight * vecSpread.x * flNoiseX + vecUp * vecSpread.y * flNoiseY;
 }
 
 void C_Weapon_Gluon::KillEffect( CNewParticleEffect **ppEffect )

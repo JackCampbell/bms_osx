@@ -529,23 +529,29 @@ public:
 		return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
 	}
 
+	void	StopTauEffectIfActive( CNewParticleEffect *&pEffect )
+	{
+		if ( !pEffect )
+			return;
+		if ( UseViewModelEffects() )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( pViewModel )
+			{
+				pViewModel->ParticleProp()->StopEmission( pEffect );
+			}
+		}
+		else
+		{
+			ParticleProp()->StopEmission( pEffect );
+		}
+	}
+
 	virtual void	Release( void )
 	{
-		if ( m_pChargeEffect )
-		{
-			StopTauEffect( m_pChargeEffect );
-		}
-
-		if ( m_pChargeLoopEffect )
-		{
-			StopTauEffect( m_pChargeLoopEffect );
-		}
-
-		if ( m_pFireEffect )
-		{
-			StopTauEffect( m_pFireEffect );
-		}
-
+		StopTauEffectIfActive( m_pChargeEffect );
+		StopTauEffectIfActive( m_pChargeLoopEffect );
+		StopTauEffectIfActive( m_pFireEffect );
 		BaseClass::Release();
 	}
 
@@ -647,6 +653,7 @@ public:
 		}
 	}
 #endif
+#line 661
 
 private:
 	CNetworkVar( float, m_flChargeStartTime );
