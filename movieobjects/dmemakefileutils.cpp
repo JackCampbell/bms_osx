@@ -30,7 +30,7 @@ IDmeMakefileUtils *GetDefaultDmeMakefileUtils()
 //-----------------------------------------------------------------------------
 // Constructor, destructor
 //-----------------------------------------------------------------------------
-CDmeMakefileUtils::CDmeMakefileUtils() : BaseClass( false )
+CDmeMakefileUtils::CDmeMakefileUtils() : BaseClass()
 {
 	m_CompilationStep = NOT_COMPILING;
 	m_hCompileProcess = PROCESS_HANDLE_INVALID;
