@@ -584,11 +584,11 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
 		return false;
 
-	bool bForward = ( m_nButtons & IN_FORWARD ) != 0;
-	bool bBack = ( m_nButtons & IN_BACK ) != 0;
-	bool bLeft = ( m_nButtons & IN_MOVELEFT ) != 0;
-	bool bRight = ( m_nButtons & IN_MOVERIGHT ) != 0;
-	if ( !( bLeft || bRight || bBack || bForward ) )
+	bool bMoving = ( m_nButtons & IN_FORWARD ) != 0;
+	if ( m_nButtons & IN_MOVELEFT ) bMoving = true;
+	if ( m_nButtons & IN_MOVERIGHT ) bMoving = true;
+	if ( m_nButtons & IN_BACK ) bMoving = true;
+	if ( !bMoving )
 		return false;
 
 	if ( !sv_always_run.GetBool() && !( m_nButtons & IN_SPEED ) && !( m_afButtonPressed & IN_SPEED ) )
