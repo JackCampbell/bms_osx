@@ -841,7 +841,7 @@ public:
 //-----------------------------------------------------------------------------
 // Computes draw flags for the engine to build its world surface lists
 //-----------------------------------------------------------------------------
-static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags, bool bGBufferWater )
+static unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags, bool bGBufferWater )
 {
 	unsigned long nEngineFlags = 0;
 
@@ -2097,7 +2097,6 @@ void CViewRender::RenderPlayerSprites()
 //-----------------------------------------------------------------------------
 void CViewRender::SetupMain3DView( const CViewSetup &view, int &nClearFlags )
 {
-	CMatRenderContextPtr pRenderContext( materials );
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
 
 	// FIXME: I really want these fields removed from CViewSetup 
@@ -2110,26 +2109,28 @@ void CViewRender::SetupMain3DView( const CViewSetup &view, int &nClearFlags )
 	{
 		nClearFlags |= nDepthStencilFlags; // Add them back in if we're clearing color
 	}
+	{
+		CMatRenderContextPtr pRenderContext( materials );
 
-	// If we are using HDR, we render to the HDR full frame buffer texture
-	// instead of whatever was previously the render target
-	if( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
-	{
-		render->Push3DView( pRenderContext, view, nClearFlags, GetFullFrameFrameBufferTexture( 0 ), GetFrustum() );
-	}
-	else
-	{
-		ITexture *pRTColor = NULL;
-		ITexture *pRTDepth = NULL;
-		if( view.m_eStereoEye != STEREO_EYE_MONO )
+		// If we are using HDR, we render to the HDR full frame buffer texture
+		// instead of whatever was previously the render target
+		if( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
 		{
-			pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Color );
-			pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+			render->Push3DView( pRenderContext, view, nClearFlags, GetFullFrameFrameBufferTexture( 0 ), GetFrustum() );
 		}
+		else
+		{
+			ITexture *pRTColor = NULL;
+			ITexture *pRTDepth = NULL;
+			if( view.m_eStereoEye != STEREO_EYE_MONO )
+			{
+				pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Color );
+				pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+			}
 
-		render->Push3DView( pRenderContext, view, nClearFlags, pRTColor, GetFrustum(), pRTDepth );
+			render->Push3DView( pRenderContext, view, nClearFlags, pRTColor, GetFrustum(), pRTDepth );
+		}
 	}
-
 	// If we didn't clear the depth here, we'll need to clear it later
 	nClearFlags ^= nDepthStencilFlags; // Toggle these bits
 	if ( nClearFlags & VIEW_CLEAR_COLOR )
