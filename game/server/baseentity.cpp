@@ -3590,12 +3590,7 @@ int CBaseEntity::UpdateTransmitState()
 	}
 
 	// Always send the world
-	if ( GetModelIndex() == 1 )
-	{
-		return SetTransmitState( FL_EDICT_ALWAYS );
-	}
-
-	if ( IsEFlagSet( EFL_IN_SKYBOX ) )
+	if ( GetModelIndex() == 1 || IsEFlagSet( EFL_IN_SKYBOX ) )
 	{
 		return SetTransmitState( FL_EDICT_ALWAYS );
 	}
