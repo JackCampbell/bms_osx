@@ -33,7 +33,7 @@ void CDirectorScenarioSurvival::CreateScene( KeyValues *pKeyValues )
 	m_pScene = std::move( pScene );
 	m_pScene->Init( pKeyValues );
 
-	g_pDirectorResource->m_nActiveSceneID = m_pScene->GetSceneID();
+	g_pDirectorResource->SetActiveSceneID( m_pScene->GetSceneID() );
 }
 
 //-----------------------------------------------------------------------------
@@ -100,7 +100,7 @@ void CDirectorScenarioSurvival::OnSceneStarted( void )
 	m_NextWaveTimer.Invalidate();
 
 	g_pDirectorResource->m_flCountdownTime = 0.0f;
-	g_pDirectorResource->m_nStage = DIRECTOR_STAGE_ACTIVE;
+	g_pDirectorResource->SetStage( DIRECTOR_STAGE_ACTIVE );
 }
 
 //-----------------------------------------------------------------------------
@@ -204,18 +204,16 @@ void CDirectorScenarioSurvival::OnScenarioBegin( void )
 
 	m_iCurrentScene = LoadScene( -1 );
 
-	g_pDirectorResource->m_nStage = DIRECTOR_STAGE_ACTIVE;
+	g_pDirectorResource->SetStage( DIRECTOR_STAGE_ACTIVE );
 }
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 {
-	float flDelay;
 	if ( !bSuccess )
 	{
-		g_pDirectorResource->m_nStageRestartReason = DIRECTOR_RESTART_WAVE_FAILED;
-		flDelay = survival_nextwavetime.GetFloat();
+		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_FAILED );
 	}
 	else
 	{
@@ -227,15 +225,14 @@ void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 		}
 
 		g_pDirectorResource->m_nSurivalWaveIndex = m_nWave + 1;
-		g_pDirectorResource->m_nStageRestartReason = DIRECTOR_RESTART_WAVE_CLEARED;
+		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_CLEARED );
 		m_iCurrentScene = -1;
-		flDelay = survival_nextwavetime.GetFloat();
 	}
 
-	m_NextWaveTimer.Start( flDelay );
+	m_NextWaveTimer.Start( survival_nextwavetime.GetFloat() );
 
-	g_pDirectorResource->m_flCountdownTime = gpGlobals->curtime + survival_nextwavetime.GetFloat();
-	g_pDirectorResource->m_nStage = DIRECTOR_STAGE_COUNTDOWN;
+	g_pDirectorResource->m_flCountdownTime = survival_nextwavetime.GetFloat() + gpGlobals->curtime;
+	g_pDirectorResource->SetStage( DIRECTOR_STAGE_COUNTDOWN );
 
 	ShutdownScene();
 	m_iCurrentScene = LoadScene( m_iCurrentScene );
