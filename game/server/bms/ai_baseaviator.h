@@ -144,18 +144,14 @@ void CAI_BaseAviator<BASE_NPC>::ValidateGoalPosition( Vector &vecGoal )
 	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, flCeiling ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
 	{
-		vecGoal.x = tr.endpos.x;
-		vecGoal.y = tr.endpos.y;
-		vecGoal.z = tr.endpos.z + flCeiling * ( 1.0f - tr.fraction );
+		vecGoal = tr.endpos + Vector( 0, 0, flCeiling ) * ( 1.0f - tr.fraction );
 	}
 
-	float flGround = -( GetGroundDistance() + fabs( NAI_Hull::Mins( this->GetHullType() ).z ) );
-	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, flGround ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+	float flGround = GetGroundDistance() + fabs( NAI_Hull::Mins( this->GetHullType() ).z );
+	UTIL_TraceHull( vecGoal, vecGoal + Vector( 0, 0, -flGround ), this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
 	{
-		vecGoal.x = tr.endpos.x;
-		vecGoal.y = tr.endpos.y;
-		vecGoal.z = tr.endpos.z + flGround * ( 1.0f - tr.fraction );
+		vecGoal = tr.endpos + Vector( 0, 0, -flGround ) * ( 1.0f - tr.fraction );
 	}
 
 	UTIL_TraceHull( this->GetAbsOrigin(), vecGoal, this->GetHullMins(), this->GetHullMaxs(), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
@@ -315,17 +311,20 @@ void CAI_BaseAviator<BASE_NPC>::GetFaceDirection( Vector &vecPitchDir, Vector &v
 	}
 	else
 	{
-		vecYawDir = m_vecIdealDirection;
+		VectorCopy( m_vecIdealDirection, vecYawDir );
 	}
 	VectorNormalize( vecYawDir );
 
-	vecPitchDir = this->GetAbsVelocity();
+	VectorCopy( this->GetAbsVelocity(), vecPitchDir );
 	VectorNormalize( vecPitchDir );
-	vecRollDir = vecPitchDir;
+	VectorCopy( vecPitchDir, vecRollDir );
 
-	if ( GetCurrentTarget() && this->GetAbsOrigin().z > GetCurrentTarget()->GetAbsOrigin().z )
+	if ( GetCurrentTarget() )
 	{
-		vecPitchDir = -vecPitchDir;
+		if ( this->GetAbsOrigin().z > GetCurrentTarget()->GetAbsOrigin().z )
+		{
+			vecPitchDir.Negate();
+		}
 	}
 }
 

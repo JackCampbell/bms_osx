@@ -754,17 +754,12 @@ void CAI_BaseMarine::ChooseWeapon()
 	if ( IsCommander() || IsMedic() )
 		m_iszWeaponChoice = AllocPooledString( "weapon_mp5" );
 
-	if ( m_spawnEquipment != NULL_STRING )
-	{
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
-			m_iszWeaponChoice = m_spawnEquipment;
-
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
-			m_iszWeaponChoice = m_spawnEquipment;
-
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
-			m_iszWeaponChoice = m_spawnEquipment;
-	}
+	if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
+		m_iszWeaponChoice = m_spawnEquipment;
+	else if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
+		m_iszWeaponChoice = m_spawnEquipment;
+	else if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
+		m_iszWeaponChoice = m_spawnEquipment;
 
 	m_spawnEquipment = m_iszWeaponChoice;
 }
@@ -1240,7 +1235,10 @@ void CAI_BaseMarine::TaskFail( const char *pszGeneralFailText )
 //-----------------------------------------------------------------------------
 int CAI_BaseMarine::MeleeAttack1Conditions ( float flDot, float flDist )
 {
-	if ( flDist > 56 || flDot < 0.7933533f )
+	if ( flDist > 56 )
+		return COND_NONE;
+
+	if ( flDot < 0.7933533f )
 		return COND_NONE;
 
 	// Check Z
@@ -3644,12 +3642,7 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
-		if ( pEnemy && ( EyePosition() - pEnemy->EyePosition() ).LengthSqr() < Square( 256.0f ) )
-		{
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2;
-		}
-
-		return ( Activity )ACT_COMBINE_THROW_GRENADE;
+		return ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 256.0f ) ) ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{

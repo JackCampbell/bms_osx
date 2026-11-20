@@ -16,15 +16,11 @@
 class CBehaviorTreeNodeSafePointerSaveRestoreOperations : public CDefSaveRestoreOps
 {
 public:
-	CBehaviorTreeNodeSafePointerSaveRestoreOperations() : m_Factories( CaselessStringLessThan ) {}
-	~CBehaviorTreeNodeSafePointerSaveRestoreOperations()
+	CBehaviorTreeNodeSafePointerSaveRestoreOperations()
 	{
-		FOR_EACH_MAP( m_Factories, i )
-		{
-			free( (void *)m_Factories.Key( i ) );
-		}
-		m_Factories.RemoveAll();
+		m_Factories.SetLessFunc( CaselessStringLessThan );
 	}
+	~CBehaviorTreeNodeSafePointerSaveRestoreOperations();
 
 	virtual void Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave );
 	virtual void Restore( const SaveRestoreFieldInfo_t &fieldInfo, IRestore *pRestore );

@@ -11,6 +11,13 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+void CAI_BaseSwimmer::Spawn()
+{
+	BaseClass::Spawn();
+	AddFlag( FL_SWIM );
+	m_iLastWaterLevel = GetWaterLevel();
+}
+
 bool CAI_BaseSwimmer::IsValidEnemy( CBaseEntity *pEnemy )
 {
 	if ( pEnemy && pEnemy->GetMoveType() == MOVETYPE_FLY )
@@ -159,7 +166,14 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 
 	if ( ( tr.fraction != 1.0f || tr.startsolid ) && tr.m_pEnt )
 	{
-		if ( tr.m_pEnt != GetEnemy() || m_flNextAttack <= gpGlobals->curtime )
+		if ( tr.m_pEnt == GetEnemy() && m_flNextAttack > gpGlobals->curtime )
+		{
+			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			{
+				SetSchedule( SCHED_MELEE_ATTACK1 );
+			}
+		}
+		else
 		{
 			// Bounce off whatever we're about to swim into
 			Vector vecRemaining = vecVelocity * 0.1f * ( 1.0f - tr.fraction );
@@ -170,33 +184,32 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 
 			VectorNormalize( vecPush );
 			float flDot = DotProduct( -vecPush, tr.plane.normal );
-			float flSpeed = Clamp( vecVelocity.Length(), 100.0f, 400.0f );
+			float flSpeed = clamp( vecVelocity.Length(), 100.0f, 400.0f );
 			vecVelocity += ( tr.plane.normal * -2.0f * flDot - vecPush ) * flSpeed;
 		}
-		else if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-		{
-			SetSchedule( SCHED_MELEE_ATTACK1 );
-		}
-	}
 
-	if ( GetEnemy() && m_flNextAttack > gpGlobals->curtime )
-	{
-		if ( GetNavigator()->IsGoalActive() && !( GetNavigator()->GetPath()->CurWaypointFlags() & bits_WP_TO_GOAL ) )
+		if ( GetEnemy() )
 		{
-			AIMoveTrace_t moveTrace;
-			GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), 100, 0, &moveTrace );
-			if ( IsMoveBlocked( moveTrace.fStatus ) && moveTrace.pObstruction != GetEnemy() )
+			if ( m_flNextAttack > gpGlobals->curtime )
 			{
-				TaskFail( FAIL_NO_ROUTE );
-				m_flNextAttack = gpGlobals->curtime + 1.0f;
-				GetNavigator()->ClearGoal();
+				if ( GetNavigator()->IsGoalActive() && !( GetNavigator()->GetPath()->CurWaypointFlags() & bits_WP_TO_PATHCORNER ) )
+				{
+					AIMoveTrace_t moveTrace;
+					GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), 100, 0, &moveTrace );
+					if ( IsMoveBlocked( moveTrace.fStatus ) && moveTrace.pObstruction != GetEnemy() )
+					{
+						m_flNextAttack = gpGlobals->curtime + 1.0f;
+						TaskFail( FAIL_NO_ROUTE );
+						GetNavigator()->ClearGoal();
+					}
+				}
 			}
 		}
 	}
 
 	if ( vecVelocity.Length() > GetMaxSpeed() )
 	{
-		VectorNormalize( vecVelocity );
+		vecVelocity.NormalizeInPlace();
 		vecVelocity *= GetMaxSpeed();
 	}
 
