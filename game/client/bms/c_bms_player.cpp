@@ -326,22 +326,23 @@ void C_BlackMesaPlayer::UpdateUnderwaterEffect( void )
 
 		m_flWaterSurfaceZ = UTIL_WaterLevel( WorldSpaceCenter(), WorldSpaceCenter().z, WorldSpaceCenter().z + 256.0f );
 		m_pUnderwaterEffect = ParticleProp()->Create( GetClientWorldEntity()->GetUnderWaterParticle(), PATTACH_ABSORIGIN );
-		if ( !m_pUnderwaterEffect )
-			return;
 	}
 
-	Vector vecForward, vecRight, vecUp;
-	GetVectors( &vecForward, &vecRight, &vecUp );
-
-	Vector vecRandom( rand() * ( 256.0f / VALVE_RAND_MAX ), rand() * ( 256.0f / VALVE_RAND_MAX ), rand() * ( 256.0f / VALVE_RAND_MAX ) );
-	Vector vecOrigin = WorldSpaceCenter() - Vector( 128.0f, 128.0f, 128.0f ) + vecForward * 128.0f + vecRandom;
-	if ( vecOrigin.z > m_flWaterSurfaceZ )
+	if ( m_pUnderwaterEffect )
 	{
-		vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
-	}
+		Vector vecForward, vecRight, vecUp;
+		GetVectors( &vecForward, &vecRight, &vecUp );
 
-	m_pUnderwaterEffect->SetControlPoint( 0, vecOrigin );
-	m_pUnderwaterEffect->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
+		Vector vecRandom = RandomVector( -128.0f, 128.0f );
+		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + vecRandom;
+		if ( vecOrigin.z > m_flWaterSurfaceZ )
+		{
+			vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
+		}
+
+		m_pUnderwaterEffect->SetControlPoint( 0, vecOrigin );
+		m_pUnderwaterEffect->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
+	}
 }
 
 void C_BlackMesaPlayer::ClientThink( void )
