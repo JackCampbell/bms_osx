@@ -19,41 +19,15 @@
 #include "hudelement.h"
 #include "c_world.h"
 #include "ivrenderview.h"
+#include "clientmode_bmsnormal.h"
+#include "newrenderer.h"
+#include "newpostprocess.h"
 #include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
 #include <vgui_controls/Controls.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// init_0200 (ClientModeBlackMesaNormal)
-class ClientModeBlackMesaNormal : public ClientModeShared
-{
-public:
-	bool IsColorCorrectionActive();
-};
-
-// init_0545 (np_*)
-class CBlackMesaNPSystem
-{
-public:
-	void LevelInit( void *pContext );
-	void LevelShutdown();
-};
-extern CBlackMesaNPSystem g_BlackMesaNPSystem;
-
-// init_0546 (gb_*): the G-buffer renderer also owns the cascaded shadow map targets
-class CBlackMesaGBufferSystem
-{
-public:
-	void LevelInit( void *pContext );
-	void LevelShutdown();
-
-	byte		m_pad[0x434];
-	ITexture	*m_pCSMDepthTexture;
-	ITexture	*m_pCSMRenderTarget;
-};
-extern CBlackMesaGBufferSystem g_BlackMesaGBufferSystem;
 
 extern bool g_bCrossbowScopeDrawn;
 
@@ -114,7 +88,7 @@ void CBlackMesaViewRender::UpdateCascadedShadows( const CViewSetup &view )
 {
 	static ConVarRef cl_csm_enabled( "cl_csm_enabled" );
 	if ( cl_csm_enabled.GetBool() )
-		UpdateDepthTexture( g_BlackMesaGBufferSystem.m_pCSMRenderTarget, g_BlackMesaGBufferSystem.m_pCSMDepthTexture, view, true, false );
+		UpdateDepthTexture( g_NewRenderer.m_GBufDepthRT, g_NewRenderer.m_GBufDepth, view, true, false );
 }
 
 void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
@@ -224,7 +198,7 @@ void CBlackMesaViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
 	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
 		return;
 
-	if ( !GetClientModeNormal() || !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsColorCorrectionActive() )
+	if ( !GetClientModeNormal() || !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsPostProcessActive() )
 		return;
 
 	IMaterial *pMaterial = materials->FindMaterial( "dev/bms_postprocess", TEXTURE_GROUP_CLIENT_EFFECTS );
@@ -257,15 +231,15 @@ CBlackMesaViewRender::CBlackMesaViewRender()
 void CBlackMesaViewRender::LevelInit( void *pContext )
 {
 	InitRenderTargets();
-	g_BlackMesaGBufferSystem.LevelInit( pContext );
-	g_BlackMesaNPSystem.LevelInit( pContext );
+	g_NewRenderer.InitCustomRenderTargets( static_cast< IMaterialSystem * >( pContext ) );
+	g_NewPostProcess.InitializeCustomRenderTargets( static_cast< IMaterialSystem * >( pContext ) );
 }
 
 void CBlackMesaViewRender::ShutdownPostProcessRenderTargets()
 {
 	ShutdownRenderTargets();
-	g_BlackMesaGBufferSystem.LevelShutdown();
-	g_BlackMesaNPSystem.LevelShutdown();
+	g_NewRenderer.ShutdownCustomRenderTargets();
+	g_NewPostProcess.ShutdownCustomRenderTargets();
 }
 
 void CBlackMesaViewRender::InitRenderTargets()
