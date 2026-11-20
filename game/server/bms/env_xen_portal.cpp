@@ -383,12 +383,33 @@ public:
 		}
 	}
 
+	Vector FindRadiusSpawnPos( float flRadius, Vector vecStart )
+	{
+		QAngle angDir;
+		angDir.x = 0;
+		angDir.z = 0;
+		angDir.y = RandomFloat( 0, 1 ) * 360.0f;
+		Vector vecDir;
+		AngleVectors( angDir, &vecDir );
+
+		trace_t tr;
+		UTIL_TraceLine( vecStart, vecStart + vecDir * flRadius, MASK_SHOT, NULL, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction == 1.0f )
+		{
+			return tr.endpos;
+		}
+
+		DevMsg( "Radius spawn failed! LD: Lower the radius!\n" );
+		return vecStart;
+	}
+
 	void InputInternalStartPortal( inputdata_t &inputdata )
 	{
-		CBaseEntity *pDestination = this->GetPortalDestination();
-		if ( !pDestination )
+		CBaseEntity *pDestination = this;
+		CBaseEntity *pDest = this->GetPortalDestination();
+		if ( pDest )
 		{
-			pDestination = this;
+			pDestination = pDest;
 		}
 
 		m_vecSpawnPos = pDestination->GetAbsOrigin();
@@ -396,50 +417,30 @@ public:
 
 		if ( ( this->m_spawnflags & ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) ) == ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) )
 		{
-			float flRadius = this->GetPortalRadius();
-			Vector vecStart = m_vecSpawnPos;
-
-			QAngle angDir;
-			angDir.x = 0;
-			angDir.z = 0;
-			angDir.y = RandomFloat( 0, 1 ) * 360.0f;
-			Vector vecDir;
-			AngleVectors( angDir, &vecDir );
-
-			trace_t tr;
-			UTIL_TraceLine( vecStart, vecStart + vecDir * flRadius, MASK_SHOT, NULL, COLLISION_GROUP_NONE, &tr );
-			if ( tr.fraction == 1.0f )
-			{
-				vecStart = tr.endpos;
-			}
-			else
-			{
-				DevMsg( "Radius spawn failed! LD: Lower the radius!\n" );
-			}
-
-			m_vecSpawnPos = vecStart;
+			m_vecSpawnPos = FindRadiusSpawnPos( this->GetPortalRadius(), m_vecSpawnPos );
 		}
 
 		CBaseEntity *pEffect = CBaseEntity::CreateNoSpawn( "env_xen_portal_effect", m_vecSpawnPos, angles, pDestination );
-		if ( !pEffect )
+		if ( pEffect )
+		{
+			pEffect->KeyValue( "size", m_flSize );
+			pEffect->KeyValue( "sound", STRING( m_iszSound ) );
+
+			variant_t value;
+			value.SetString( MAKE_STRING( UTIL_VarArgs( "OnBurst %s,InternalFinishPortal,,0,1", STRING( this->GetEntityName() ) ) ) );
+			pEffect->AcceptInput( "AddOutput", this, this, value, 0 );
+
+			pEffect->AddSpawnFlags( SF_XENPORTAL_REMOVE_AFTER_BURST | this->m_spawnflags );
+			pEffect->Spawn();
+			pEffect->Activate();
+
+			m_OnStartPortal.FireOutput( this, this );
+		}
+		else
 		{
 			m_nPendingChildren--;
 			Warning( "Failed to create env_xen_portal_effect!\n" );
-			return;
 		}
-
-		pEffect->KeyValue( "size", m_flSize );
-		pEffect->KeyValue( "sound", STRING( m_iszSound ) );
-
-		variant_t value;
-		value.SetString( MAKE_STRING( UTIL_VarArgs( "OnBurst %s,InternalFinishPortal,,0,1", STRING( this->GetEntityName() ) ) ) );
-		pEffect->AcceptInput( "AddOutput", this, this, value, 0 );
-
-		pEffect->AddSpawnFlags( SF_XENPORTAL_REMOVE_AFTER_BURST | this->m_spawnflags );
-		pEffect->Spawn();
-		pEffect->Activate();
-
-		m_OnStartPortal.FireOutput( this, this );
 	}
 
 	void InputInternalFinishPortal( inputdata_t &inputdata )
