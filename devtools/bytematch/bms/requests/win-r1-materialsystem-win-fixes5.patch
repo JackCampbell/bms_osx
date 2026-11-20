@@ -1,0 +1,128 @@
+diff --git a/materialsystem/cmaterial.cpp b/materialsystem/cmaterial.cpp
+index 086257117..9b9729511 100644
+--- a/materialsystem/cmaterial.cpp
++++ b/materialsystem/cmaterial.cpp
+@@ -3536,11 +3536,14 @@ void ExpandPatchFile( KeyValues& keyValues, KeyValues &patchKeyValues, const cha
+ 				MaterialSystem()->LookupParallaxCubemapVolume( vecOrigin, vecMins, vecMaxs );
+ 				char szBuf[512];
+ 				Q_snprintf( szBuf, sizeof( szBuf ), "[%g %g %g]", vecOrigin.x, vecOrigin.y, vecOrigin.z );
+-				keyValues.FindKey( "$envmapparallaxorigin", true )->SetStringValue( szBuf );
++				KeyValues *pKV = keyValues.FindKey( "$envmapparallaxorigin", true );
++				pKV->SetStringValue( szBuf );
+ 				Q_snprintf( szBuf, sizeof( szBuf ), "[%g %g %g]", vecMins.x, vecMins.y, vecMins.z );
+-				keyValues.FindKey( "$envmapparallaxboxmin", true )->SetStringValue( szBuf );
++				pKV = keyValues.FindKey( "$envmapparallaxboxmin", true );
++				pKV->SetStringValue( szBuf );
+ 				Q_snprintf( szBuf, sizeof( szBuf ), "[%g %g %g]", vecMaxs.x, vecMaxs.y, vecMaxs.z );
+-				keyValues.FindKey( "$envmapparallaxboxmax", true )->SetStringValue( szBuf );
++				pKV = keyValues.FindKey( "$envmapparallaxboxmax", true );
++				pKV->SetStringValue( szBuf );
+ 			}
+ 		}
+ 	}
+@@ -3553,33 +3556,39 @@ void ExpandPatchFile( KeyValues& keyValues, KeyValues &patchKeyValues, const cha
+ 			( bIsVertexLit && mat_forcebumpmap_vertexlit.GetBool() );
+ 
+ 		KeyValues *pDetailBlendMode = keyValues.FindKey( "$detailblendmode" );
+-		bool bValidDetail = !pDetailBlendMode || !bIsVertexLit || ( pDetailBlendMode->GetInt() <= 6 );
+-		bForce = bForce && bValidDetail;
++		bool bInvalidDetail = bIsVertexLit && pDetailBlendMode && ( pDetailBlendMode->GetInt() > 6 );
++		bForce = bForce && !bInvalidDetail;
+ 
+ 		KeyValues *pDecal = keyValues.FindKey( "$decal" );
+ 		bool bIsDecal = pDecal && pDecal->GetBool();
++		bForce = bForce && !bIsDecal;
+ 		KeyValues *pBumpMap = keyValues.FindKey( "$bumpmap" );
+-		if ( !bIsDecal && !pBumpMap && bForce )
++		bool bHasBumpMap = ( pBumpMap != NULL );
++		if ( bForce && !bHasBumpMap )
+ 		{
+ 			KeyValues *pBaseAlphaEnvmapMask = keyValues.FindKey( "$basealphaenvmapmask" );
+ 			KeyValues *pEnvmapMask = keyValues.FindKey( "$envmapmask" );
+ 			KeyValues *pNormalMapAlphaEnvmapMask = keyValues.FindKey( "$normalmapalphaenvmapmask" );
+-			bool bBaseAlphaEnvmapMask = pBaseAlphaEnvmapMask ? pBaseAlphaEnvmapMask->GetBool() : false;
++			bool bBaseAlphaEnvmapMask = ( pBaseAlphaEnvmapMask && pBaseAlphaEnvmapMask->GetBool() );
++			bool bEnvmapMask = ( pEnvmapMask != NULL );
+ 			if ( pNormalMapAlphaEnvmapMask )
+ 				pNormalMapAlphaEnvmapMask->GetBool();
+ 
+ 			char szBumpMap[512] = "dev/flat_normal";
+-			if ( pEnvmapMask )
++			if ( bEnvmapMask )
+ 			{
+ 				char szPath[512];
+ 				V_strncpy( szPath, "materials/", sizeof( szPath ) );
+-				V_strncat( szPath, pEnvmapMask->GetString(), sizeof( szPath ) );
++				const char *pEnvmapMaskStr = pEnvmapMask->GetString();
++				V_strncat( szPath, pEnvmapMaskStr, sizeof( szPath ) );
+ 				V_strncat( szPath, "_hotfix_envmapmask_generated.vtf", sizeof( szPath ) );
+ 				if ( g_pFullFileSystem->FileExists( szPath, "MOD" ) )
+ 				{
+-					V_strncpy( szBumpMap, pEnvmapMask->GetString(), sizeof( szBumpMap ) );
++					const char *pEnvmapMaskStr2 = pEnvmapMask->GetString();
++					V_strncpy( szBumpMap, pEnvmapMaskStr2, sizeof( szBumpMap ) );
+ 					V_strncat( szBumpMap, "_hotfix_envmapmask_generated", sizeof( szBumpMap ) );
+-					keyValues.FindKey( "$normalmapalphaenvmapmask", true )->SetInt( NULL, 1 );
++					KeyValues *pNormKV = keyValues.FindKey( "$normalmapalphaenvmapmask", true );
++					pNormKV->SetInt( NULL, 1 );
+ 				}
+ 				keyValues.RemoveSubKey( pEnvmapMask );
+ 				pEnvmapMask->deleteThis();
+@@ -3589,18 +3598,22 @@ void ExpandPatchFile( KeyValues& keyValues, KeyValues &patchKeyValues, const cha
+ 				KeyValues *pBaseTexture = keyValues.FindKey( "$basetexture" );
+ 				char szPath[512];
+ 				V_strncpy( szPath, "materials/", sizeof( szPath ) );
+-				V_strncat( szPath, pBaseTexture->GetString(), sizeof( szPath ) );
++				const char *pBaseTextureStr = pBaseTexture->GetString();
++				V_strncat( szPath, pBaseTextureStr, sizeof( szPath ) );
+ 				V_strncat( szPath, "_hotfix_basetexture_generated.vtf", sizeof( szPath ) );
+ 				if ( g_pFullFileSystem->FileExists( szPath, "MOD" ) )
+ 				{
+-					V_strncpy( szBumpMap, pBaseTexture->GetString(), sizeof( szBumpMap ) );
++					const char *pBaseTextureStr2 = pBaseTexture->GetString();
++					V_strncpy( szBumpMap, pBaseTextureStr2, sizeof( szBumpMap ) );
+ 					V_strncat( szBumpMap, "_hotfix_basetexture_generated", sizeof( szBumpMap ) );
+-					keyValues.FindKey( "$normalmapalphaenvmapmask", true )->SetInt( NULL, 1 );
++					KeyValues *pNormKV = keyValues.FindKey( "$normalmapalphaenvmapmask", true );
++					pNormKV->SetInt( NULL, 1 );
+ 				}
+ 				keyValues.RemoveSubKey( pBaseAlphaEnvmapMask );
+ 				pBaseAlphaEnvmapMask->deleteThis();
+ 			}
+-			keyValues.FindKey( "$bumpmap", true )->SetStringValue( szBumpMap );
++			KeyValues *pBumpKV = keyValues.FindKey( "$bumpmap", true );
++			pBumpKV->SetStringValue( szBumpMap );
+ 		}
+ 	}
+ }
+diff --git a/materialsystem/cmaterialsystem.cpp b/materialsystem/cmaterialsystem.cpp
+index 1307eb001..26652ff51 100644
+--- a/materialsystem/cmaterialsystem.cpp
++++ b/materialsystem/cmaterialsystem.cpp
+@@ -61,12 +61,7 @@ ConVar mat_requires_rt_alloc_first( "mat_requires_rt_alloc_first", "0", FCVAR_HI
+ // Make sure this convar gets created before videocfg.lib is initialized, so it can be driven by dxsupport.cfg
+ static ConVar mat_tonemapping_occlusion_use_stencil( "mat_tonemapping_occlusion_use_stencil", "0" );
+ 
+-#ifdef DX_TO_GL_ABSTRACTION
+-// In GL mode, we currently require mat_dxlevel to be between 90-95
+ static ConVar mat_dxlevel( "mat_dxlevel", "95", 0, "", true, 90, true, 95, NULL );
+-#else
+-static ConVar mat_dxlevel( "mat_dxlevel", "0", 0, "Current DirectX Level. Competitive play requires at least mat_dxlevel 90", false, 0, false, 0, true, 90, false, 0, NULL  );
+-#endif
+ 
+ IMaterialInternal *g_pErrorMaterial = NULL;
+ 
+diff --git a/materialsystem/cmatrendercontext.cpp b/materialsystem/cmatrendercontext.cpp
+index cd3c2758e..ae7e64452 100644
+--- a/materialsystem/cmatrendercontext.cpp
++++ b/materialsystem/cmatrendercontext.cpp
+@@ -640,7 +640,8 @@ void CMatRenderContextBase::RecomputeViewState()
+ 		viewMatrix[1][3] * viewMatrix[1][2] + 
+ 		viewMatrix[2][3] * viewMatrix[2][2] );
+ 
+-	m_vecViewForward.Init( -viewMatrix[2][0], -viewMatrix[2][1], -viewMatrix[2][2] );
++	m_vecViewForward.Init( viewMatrix[2][0], viewMatrix[2][1], viewMatrix[2][2] );
++	m_vecViewForward *= -1.0f;
+ 	m_vecViewRight.Init( viewMatrix[0][0], viewMatrix[0][1], viewMatrix[0][2] );
+ 	m_vecViewUp.Init( viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2] );
+ }

@@ -1,0 +1,82 @@
+diff --git a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
+index e07ae59af..87f0c83ff 100644
+--- a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
++++ b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
+@@ -526,8 +526,9 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 
+ 				int bumpmap_variant=(hasSSBump) ? 2 : hasBump;
+ 
+-				bool bCSMStaticEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() &&
+-					( !pShaderAPI || pShaderAPI->IsCascadedShadowMapping() );
++				bool bCSMStaticEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
++				if ( pShaderAPI && bCSMStaticEnabled )
++					bCSMStaticEnabled = pShaderAPI->IsCascadedShadowMapping();
+ 
+ 				DECLARE_STATIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
+ 				SET_STATIC_VERTEX_SHADER_COMBO( ENVMAP_MASK,  hasEnvmapMask );
+@@ -621,7 +622,6 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 			bumpblendfactors[ 0 ] = clamp( GetFloatParam( info.m_nTexture2BumpBlendFactor, params, 1.0f ), 0.0f, 1.0f );
+ 			bumpblendfactors[ 1 ] = clamp( GetFloatParam( info.m_nTexture3BumpBlendFactor, params, 1.0f ), 0.0f, 1.0f );
+ 			bumpblendfactors[ 2 ] = clamp( GetFloatParam( info.m_nTexture4BumpBlendFactor, params, 1.0f ), 0.0f, 1.0f );
+-			bumpblendfactors[ 3 ] = 0.0f;
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 1, bumpblendfactors );
+ 
+ 			float ranges[ 4 ];
+@@ -671,7 +671,6 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 			lumblends[ 0 ] = clamp( GetFloatParam( info.m_nLumBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
+ 			lumblends[ 1 ] = clamp( GetFloatParam( info.m_nLumBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
+ 			lumblends[ 2 ] = clamp( GetFloatParam( info.m_nLumBlendFactor4, params, 1.0f ), 0.0f, 1.0f );
+-			lumblends[ 3 ] = 0.0f;
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 18, lumblends );
+ 
+ 			float envmapTintVal[4];
+@@ -778,11 +777,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 		int nFixedLightingMode = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+ 		ClampFixedLightingAndWarn( nFixedLightingMode, 0, 1 );
+ 
+-		bool bVertexShaderFastPath = pContextData->m_bVertexShaderFastPath;
+-		if( nFixedLightingMode && bSeamlessMapping )
+-		{
+-			bVertexShaderFastPath = false;
+-		}
++		bool bVertexShaderFastPath = ( nFixedLightingMode && bSeamlessMapping ) ? false : pContextData->m_bVertexShaderFastPath;
+ 
+ 		if ( nFixedLightingMode == 3 )
+ 		{
+@@ -810,12 +805,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 
+ 		if ( nFixedLightingMode != ENABLE_FIXED_LIGHTING_NONE )
+ 		{
+-			if ( bPixelShaderFastPath )
+-				bPixelShaderFastPath = false;
+-		}
+-		else
+-		{
+-			bPixelShaderFastPath = pContextData->m_bPixelShaderFastPath;
++			bPixelShaderFastPath = false;
+ 		}
+ 		bool bWriteDepthToAlpha = false;
+ 		bool bWriteWaterFogToAlpha;
+@@ -834,8 +824,8 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 
+ 		float envmapContrast = params[info.m_nEnvmapContrast]->GetFloatValue();
+ 
+-		bool bCSMEnabled = false;
+-		if ( pShaderAPI->IsCascadedShadowMapping() && g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() )
++		bool bCSMEnabled = !hasFlashlight && pShaderAPI->IsCascadedShadowMapping() && g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
++		if ( bCSMEnabled )
+ 		{
+ 			ITexture *pDepthTextureAtlas = NULL;
+ 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, true );
+@@ -845,7 +835,10 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 				Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
+ 				DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
+ 				DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+-				bCSMEnabled = true;
++			}
++			else
++			{
++				bCSMEnabled = false;
+ 			}
+ 		}
+ 
