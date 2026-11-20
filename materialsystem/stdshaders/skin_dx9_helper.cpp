@@ -332,7 +332,8 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 		// Alpha test: FIXME: shouldn't this be handled in CBaseVSShader::SetInitialShadowState
 		pShaderShadow->EnableAlphaTest( bIsAlphaTested );
 
-		if( info.m_nAlphaTestReference != -1 && params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+		if ( info.m_nAlphaTestReference != -1 )
+		if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 		{
 			pShaderShadow->AlphaFunc( SHADER_ALPHAFUNC_GEQUAL, params[info.m_nAlphaTestReference]->GetFloatValue() );
 		}
@@ -636,7 +637,8 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			}
 		}
 
-		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle && !bHasBaseTextureWrinkle )
+		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle )
+		if ( !bHasBaseTextureWrinkle )
 		{
 			pShader->BindTexture( SHADER_SAMPLER9, info.m_nHeightMap, info.m_nBumpFrame );
 		}
@@ -756,7 +758,8 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			{
 				ITexture *pDepthTextureAtlas = NULL;
 				const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
-				if ( cascadeState.m_bIsRenderingViewModels )
+				bool bIsRenderingViewModels = cascadeState.m_bIsRenderingViewModels;
+				if ( bIsRenderingViewModels )
 				{
 					nCSMDerred = 0;
 				}
@@ -795,10 +798,15 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			}
 
 			int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
-			if ( nCSMMode > 2 )
-				nCSMMode = 2;
-			if ( !bCSMEnabled || nCSMDerred )
+			if ( bCSMEnabled && !nCSMDerred )
+			{
+				if ( nCSMMode > 2 )
+					nCSMMode = 2;
+			}
+			else
+			{
 				nCSMMode = 0;
+			}
 
 			BOOL bCSMEnabledBool = bCSMEnabled;
 			pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabledBool, 1 );

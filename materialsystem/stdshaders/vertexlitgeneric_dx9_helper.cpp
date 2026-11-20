@@ -1919,7 +1919,8 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			}
 
 			bool bSRGBWrite = true;
-			if( (info.m_nLinearWrite != -1) && (params[info.m_nLinearWrite]->GetIntValue() == 1) )
+			if ( (info.m_nLinearWrite != -1) )
+			if ( (params[info.m_nLinearWrite]->GetIntValue() == 1) )
 			{
 				bSRGBWrite = false;
 			}
