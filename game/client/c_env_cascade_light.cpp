@@ -1855,8 +1855,8 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 			// The view->camera matrix only has 0,-1,1 values so it shouldn't affect precision.
 			shadowView.m_matCustomViewMatrix = ( g_matViewToCameraMatrix * VMatrix( cascadeFrustum.GetView() ) ).As3x4();
 
-			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
 			shadowView.m_bCustomProjMatrix = true;
+			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
 		}
 
 		cascadeFrustum.GetClipSpaceBounds( shadowView.m_OrthoLeft, shadowView.m_OrthoBottom, shadowView.m_OrthoRight, shadowView.m_OrthoTop );
@@ -1925,7 +1925,7 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 		// Render to the shadow depth texture with appropriate view
 		if ( !lightState.m_bStaticCascade )
 		{
-			const bool *pFlags = lightState.m_CascadeRenderFlags[ bIncludeViewModels ? 0 : nCascadeIndex ];
+			const bool *pFlags = bIncludeViewModels ? lightState.m_CascadeRenderFlags[0] : lightState.m_CascadeRenderFlags[nCascadeIndex];
 			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTexture, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], true );
 		}
 		else
