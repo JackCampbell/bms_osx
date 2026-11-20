@@ -18,9 +18,6 @@ static CInput g_StandinInput;
 ConVar joy_autosprint( "joy_autosprint", "0", 0 );
 ConVar joy_response_move_vehicle( "joy_response_move_vehicle", "6" );
 
-// hl2_clientmode.cpp defines viewmodel_fov_override as v_viewmodel_fov in retail
-ConVar v_viewmodel_fov( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY | FCVAR_CHEAT );
-
 // weapon_parse.cpp (retail reads weapon scripts through bm_params_weapons)
 FileWeaponInfo_t::FileWeaponInfo_t() {}
 void FileWeaponInfo_t::Parse( KeyValues *pKeyValuesData, const char *szWeaponName ) {}

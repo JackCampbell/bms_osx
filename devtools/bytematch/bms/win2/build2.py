@@ -346,8 +346,9 @@ class Builder2(B.Builder):
                 args += ["/I" + (B.relto(proj, inc) or ".") for inc in incs]
                 if pch:
                     hdr = pch_hdr or m.get("pch_header")
-                    pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
-                    args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
+                    if hdr:
+                        pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
+                        args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
                 args += ["/FoRelease\\", "/errorReport:none"]
                 if self.a.zi:
                     args.append("/FdRelease\\vc120.pdb")
