@@ -755,8 +755,7 @@ bool CBlackMesaRagdollManager::ShouldSuppressRagdollCreation( C_BaseAnimating *p
 
 	cplane_t plane;
 	VectorIRotate( m_ViewPlane.normal, matrix, plane.normal );
-	plane.dist = m_ViewPlane.dist * DotProduct( plane.normal, plane.normal );
-	plane.dist -= DotProduct( plane.normal, vecInvTranslation );
+	plane.dist = m_ViewPlane.dist * plane.normal.LengthSqr() - DotProduct( plane.normal, vecInvTranslation );
 	plane.type = PLANE_ANYX;
 	plane.signbits = SignbitsForPlane( &plane );
 
