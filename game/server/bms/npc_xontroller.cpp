@@ -1111,7 +1111,7 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass <= flMaximumWeight && flMass >= flMinimumWeight )
+		if ( flMass >= flMinimumWeight && flMass <= flMaximumWeight )
 		{
 			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
 				continue;
@@ -1122,17 +1122,20 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			if ( !IsPhysicsObjectAvailableToBeSelected( this, pObject, flRadius * 1.5f ) )
 				continue;
 
-			objects[nObjects++] = pObject;
+			objects[nObjects] = pObject;
+			nObjects++;
 		}
 	}
 
 	m_selectedTelekinesisObjectsList.RemoveAll();
-	if ( !nObjects )
-		return false;
+	if ( nObjects > 0 )
+	{
+		std::random_shuffle( objects, objects + nObjects );
+		m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
+		return true;
+	}
 
-	std::random_shuffle( objects, objects + nObjects );
-	m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
