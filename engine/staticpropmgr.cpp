@@ -2134,7 +2134,7 @@ void CStaticPropMgr::ComputePropOpacity( CStaticProp &prop )
 #endif
 
 	// If we're taking devshots, don't fade anything
-	if ( g_MakingDevShots || m_flLastViewFactor < 0 || bVisionOverride )
+	if ( g_MakingDevShots || m_flLastViewFactor < 0 || bVisionOverride || !r_FadeProps_Static.GetBool() )
 	{
 		prop.SetAlpha( 255 );
 		ChangeRenderGroup( prop );

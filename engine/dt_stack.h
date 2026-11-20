@@ -170,8 +170,8 @@ public:
 
 		void *pVal = NULL;
 
-		if ( !pProp )
-			return NULL;
+		Assert( pProp );
+#line 175
 
 		pProp->GetDataTableProxyFn()( 
 			pProp,

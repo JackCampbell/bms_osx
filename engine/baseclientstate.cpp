@@ -738,7 +738,7 @@ void CBaseClientState::Disconnect( const char *pszReason, bool bShowMainMenu )
 	CL_NotifyRPTOfDisconnect( );
 #endif
 
-	m_nSignonState = SIGNONSTATE_NONE;
+	SetSignonState( SIGNONSTATE_NONE, -1, NULL );
 
 	netadr_t adr;
 	if ( m_NetChannel )
