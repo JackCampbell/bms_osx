@@ -13,7 +13,7 @@
 //-----------------------------------------------------------------------------
 CBehaviorTreeNodeSafePointerSaveRestoreOperations::~CBehaviorTreeNodeSafePointerSaveRestoreOperations()
 {
-	FOR_EACH_MAP( m_Factories, i )
+	for ( unsigned short i = m_Factories.FirstInorder(); i != m_Factories.InvalidIndex(); i = m_Factories.NextInorder( i ) )
 	{
 		free( (void *)m_Factories.Key( i ) );
 	}
