@@ -836,16 +836,15 @@ void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
 
 void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 {
+	Vector vecForward, vecRight, vecUp;
+
 	if ( GetTarget() )
 	{
 		m_vTargetPosition = GetTarget()->GetAbsOrigin();
 	}
 	else if ( !IsCrashing() && GetEnemy() && ( m_bBlindfire || ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f ) ) )
 	{
-		if ( FVisible( GetEnemy() ) )
-			m_vTargetPosition = GetEnemy()->EyePosition();
-		else
-			m_vTargetPosition = GetEnemies()->LastKnownPosition( GetEnemy() );
+		m_vTargetPosition = FVisible( GetEnemy() ) ? GetEnemy()->EyePosition() : GetEnemies()->LastKnownPosition( GetEnemy() );
 	}
 	else
 	{
@@ -865,11 +864,9 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 		m_vFacingDirection = vecVelDir;
 	}
 
-	Vector vecForward, vecRight, vecUp;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
-	Vector vecAccelDir;
-	vecAccelDir = m_vLinearAcceleration;
+	Vector vecAccelDir = m_vLinearAcceleration;
 	VectorNormalize( vecAccelDir );
 
 	bool bAttacking = ( m_nRocketState != 0 || m_nGunState != 0 );
@@ -884,8 +881,7 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 
 	if ( !GetTarget() )
 	{
-		const Vector2D &vPitchLimit = GetThetaPitchLimit();
-		flPitch = clamp( flPitch, vPitchLimit.x, vPitchLimit.y );
+		flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
 	}
 	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
 }
