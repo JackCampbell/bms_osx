@@ -1896,7 +1896,33 @@ bool SavePhysicsObject( const physsaveparams_t &params, CPhysicsObject *pObject 
 	return true;
 }
 
-// Non-finite saved angles become 0; angles beyond 960 turns keep the fraction and at most 768 whole turns
+// Non-finite saved angles become 0; angles beyond nMaxTurns turns keep the fraction and at most nClampTurns whole turns
+#ifdef _MSC_VER
+static QAngle WrapRestoredAngles( const QAngle &angles, int nClampTurns, int nMaxTurns )
+{
+	float flMaxAngle = nMaxTurns * 360.0;
+	QAngle out = angles;
+	for ( int i = 0; i < 3; i++ )
+	{
+		if ( !IsFinite( out[i] ) )
+		{
+			out[i] = 0.0f;
+		}
+		else if ( fabsf( out[i] ) > flMaxAngle )
+		{
+			int nTurns = (int)( out[i] / 360.0f );
+			int nMin = -nClampTurns;
+			float flRem = fmodf( out[i], 360.0f );
+			if ( nTurns < nMin )
+				nTurns = nMin;
+			else if ( nTurns > nClampTurns )
+				nTurns = nClampTurns;
+			out[i] = nTurns * 360.0f + flRem;
+		}
+	}
+	return out;
+}
+#else
 static QAngle WrapRestoredAngles( QAngle angles )
 {
 	for ( int i = 0; i < 3; i++ )
@@ -1912,13 +1938,19 @@ static QAngle WrapRestoredAngles( QAngle angles )
 	}
 	return angles;
 }
+#endif
 
 bool RestorePhysicsObject( const physrestoreparams_t &params, CPhysicsObject **ppObject )
 {
 	vphysics_save_cphysicsobject_t objectTemplate;
 	memset( &objectTemplate, 0, sizeof(objectTemplate) );
 	params.pRestore->ReadAll( &objectTemplate );
+#ifdef _MSC_VER
+	objectTemplate.angles = WrapRestoredAngles( objectTemplate.angles, 768, 960 );
+#else
 	objectTemplate.angles = WrapRestoredAngles( objectTemplate.angles );
+#endif
+#line 1922
 	Assert(objectTemplate.origin.IsValid());
 	Assert(objectTemplate.angles.IsValid());
 	objectTemplate.pCollide = params.pCollisionModel;
