@@ -431,37 +431,24 @@ bool CBaseTrigger::PassesTriggerFilters(CBaseEntity *pOther)
 
 		bool bOtherIsPlayer = pOther->IsPlayer();
 
-		if ( bOtherIsPlayer )
+		if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_IN_VEHICLES) && bOtherIsPlayer )
 		{
-			CBasePlayer *pPlayer = (CBasePlayer*)pOther;
-			if ( !pPlayer->IsAlive() )
+			if ( !((CBasePlayer*)pOther)->IsInAVehicle() )
 				return false;
 
-			if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_IN_VEHICLES) )
-			{
-				if ( !pPlayer->IsInAVehicle() )
-					return false;
+			// Make sure we're also not exiting the vehicle at the moment
+			IServerVehicle *pVehicleServer = ((CBasePlayer*)pOther)->GetVehicle();
+			if ( pVehicleServer == NULL )
+				return false;
 
-				// Make sure we're also not exiting the vehicle at the moment
-				IServerVehicle *pVehicleServer = pPlayer->GetVehicle();
-				if ( pVehicleServer == NULL )
-					return false;
+			if ( pVehicleServer->IsPassengerExiting() )
+				return false;
+		}
 
-				if ( pVehicleServer->IsPassengerExiting() )
-					return false;
-			}
-
-			if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_OUT_OF_VEHICLES) )
-			{
-				if ( pPlayer->IsInAVehicle() )
-					return false;
-			}
-
-			if ( HasSpawnFlags( SF_TRIGGER_DISALLOW_BOTS ) )
-			{
-				if ( pPlayer->IsFakeClient() )
-					return false;
-			}
+		if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_OUT_OF_VEHICLES) && bOtherIsPlayer )
+		{
+			if ( ((CBasePlayer*)pOther)->IsInAVehicle() )
+				return false;
 		}
 
 		CBaseFilter *pFilter = m_hFilter.Get();

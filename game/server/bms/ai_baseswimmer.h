@@ -18,12 +18,7 @@ public:
 	DECLARE_CLASS( CAI_BaseSwimmer, CAI_BaseFlyer );
 	DECLARE_DATADESC();
 
-	virtual void Spawn()
-	{
-		BaseClass::Spawn();
-		AddFlag( FL_SWIM );
-		m_iLastWaterLevel = GetWaterLevel();
-	}
+	virtual void Spawn();
 	virtual bool FVisible( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 	virtual bool IsValidEnemy( CBaseEntity *pEnemy );
 	virtual bool CanBeAnEnemyOf( CBaseEntity *pEnemy );

@@ -191,33 +191,6 @@ CAI_BaseZombie::CAngryZombieCounter g_AngryZombieCounter( "CAngryZombieCounter" 
 
 //=========================================================
 //=========================================================
-BEGIN_DATADESC( CAI_BaseZombie )
-
-	DEFINE_INPUTFUNC( FIELD_VOID, "BecomeTorso", InputBecomeTorso ),
-	DEFINE_SOUNDPATCH( m_pMoanSound ),
-	DEFINE_FIELD( m_fIsTorso, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_fIsHeadless, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_flNextFlinch, FIELD_TIME ),
-	DEFINE_FIELD( m_bHeadShot, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_flBurnDamage, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flBurnDamageResetTime, FIELD_TIME ),
-	DEFINE_FIELD( m_hPhysicsEnt, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_flNextMoanSound, FIELD_TIME ),
-	DEFINE_FIELD( m_flNextSwat, FIELD_TIME ),
-	DEFINE_FIELD( m_flNextSwatScan, FIELD_TIME ),
-	DEFINE_FIELD( m_crabHealth, FIELD_FLOAT ),
-	DEFINE_FIELD( m_flMoanPitch, FIELD_FLOAT ),
-	DEFINE_FIELD( m_iMoanSound, FIELD_INTEGER ),
-	DEFINE_FIELD( m_hObstructor, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_bIsSlumped, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_hBlockingDoor, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_flDoorBashYaw, FIELD_FLOAT ),
-	DEFINE_EMBEDDED( m_DurationDoorBash ),
-	DEFINE_EMBEDDED( m_NextTimeToStartDoorBash ),
-
-END_DATADESC()
-
-
 //LINK_ENTITY_TO_CLASS( base_zombie, CAI_BaseZombie );
 
 //---------------------------------------------------------
@@ -309,8 +282,11 @@ void CAI_BaseZombie::IdleSound( void )
 		return;
 	}
 
-	if ( m_ActBusyBehavior.IsInsideActBusy() && !m_ActBusyBehavior.IsStopBusying() )
+	if ( IsSlumped() )
+	{
+		// Sleeping zombies are quiet.
 		return;
+	}
 
 	EmitSound( "npc_zombie.Idle" );
 }
@@ -1054,7 +1030,10 @@ bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 {
 	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
 
-	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 )
+	if ( m_iHealth > 0 )
+		return false;
+
+	if ( flDamageThreshold <= 0.5 )
 		return false;
 
 	if ( !( info.GetDamageType() & DMG_SLASH) )
@@ -1339,10 +1318,7 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		pHurt = m_hPhysicsEnt;
 
-		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter(); 
-		VectorNormalize( vForce );
-
-		vForce *= 5 * 24;
+		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
 
 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
 		pHurt->TakeDamage( info );
@@ -1371,20 +1347,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 			{
 			case ZOMBIE_BLOOD_LEFT_HAND:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_RIGHT_HAND:
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_BITE:
@@ -3033,6 +3009,31 @@ AI_BEGIN_CUSTOM_NPC( base_zombie, CAI_BaseZombie )
 
 AI_END_CUSTOM_NPC()
 
+BEGIN_DATADESC( CAI_BaseZombie )
+
+	DEFINE_INPUTFUNC( FIELD_VOID, "BecomeTorso", InputBecomeTorso ),
+	DEFINE_SOUNDPATCH( m_pMoanSound ),
+	DEFINE_FIELD( m_fIsTorso, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_fIsHeadless, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_flNextFlinch, FIELD_TIME ),
+	DEFINE_FIELD( m_bHeadShot, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_flBurnDamage, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flBurnDamageResetTime, FIELD_TIME ),
+	DEFINE_FIELD( m_hPhysicsEnt, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flNextMoanSound, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextSwat, FIELD_TIME ),
+	DEFINE_FIELD( m_flNextSwatScan, FIELD_TIME ),
+	DEFINE_FIELD( m_crabHealth, FIELD_FLOAT ),
+	DEFINE_FIELD( m_flMoanPitch, FIELD_FLOAT ),
+	DEFINE_FIELD( m_iMoanSound, FIELD_INTEGER ),
+	DEFINE_FIELD( m_hObstructor, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_bIsSlumped, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_hBlockingDoor, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_flDoorBashYaw, FIELD_FLOAT ),
+	DEFINE_EMBEDDED( m_DurationDoorBash ),
+	DEFINE_EMBEDDED( m_NextTimeToStartDoorBash ),
+
+END_DATADESC()
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CAI_BaseZombie::InputBecomeTorso( inputdata_t &inputdata )

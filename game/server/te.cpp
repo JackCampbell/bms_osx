@@ -479,7 +479,7 @@ public:
 	virtual void GaussExplosion( IRecipientFilter& filter, float delay,
 				const Vector &pos, const Vector &dir, int type )
 	{
-#ifdef HL2_DLL
+#if 0 // BMS: retail GaussExplosion is empty
 		if ( !SuppressTE( filter ) )
 		{
 			TE_GaussExplosion( filter, delay, pos, dir, type );

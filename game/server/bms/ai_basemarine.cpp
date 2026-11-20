@@ -39,7 +39,7 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-FORCEINLINE bool IsValidPoint( const Vector &v ) { bool bValid = v.IsValid(); return v != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid; }
+FORCEINLINE bool IsValidPoint( const Vector &v ) { return v.IsValid(); }
 
 
 
@@ -466,10 +466,11 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 			const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
 			if ( pEntry )
 			{
+				float flDistance = pEntry->m_flDistance;
 				float flPenalty = 0.0f;
 				if ( IsFinite( pEntry->m_flDot ) )
 				{
-					float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 512.0f );
+					flDistance = Clamp( flDistance, 0.0f, 512.0f );
 					flPenalty = ( pEntry->m_flDot + 1.0f ) * 0.5f * ( 512.0f - flDistance );
 				}
 				flCost += flPenalty;
@@ -485,22 +486,23 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		if ( !pEnemy )
 			continue;
 
-		int iEntry = GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pEnemy );
-		const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
+		const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pEnemy ) );
 		if ( !pEntry )
 			continue;
 
+		float flDistance = pEntry->m_flDistance;
 		float flPenalty = 0.0f;
 		if ( IsFinite( pEntry->m_flDot ) )
 		{
-			float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+			flDistance = Clamp( flDistance, 0.0f, 4096.0f );
 			float flDot = MAX( pEntry->m_flDot, 0.0f );
 			flPenalty = sqrtf( flDot ) * ( 4096.0f - flDistance );
 		}
 
 		flCost += ( pEnemy == GetEnemy() ? 1.0f : 0.375f ) * flPenalty;
 
-		if ( flPenalty > 3072.0f && RandomFloat( 0.0f, 1.0f ) < ( flPenalty - 4097.0f ) * ( 3.5f / 4096.0f ) + 1.0f )
+		if ( flPenalty > 3072.0f )
+		if ( RandomFloat( 0.0f, 1.0f ) < ( flPenalty - 4097.0f ) * ( 3.5f / 4096.0f ) + 1.0f )
 		{
 			flCost = FLT_MAX;
 			break;
@@ -752,17 +754,12 @@ void CAI_BaseMarine::ChooseWeapon()
 	if ( IsCommander() || IsMedic() )
 		m_iszWeaponChoice = AllocPooledString( "weapon_mp5" );
 
-	if ( m_spawnEquipment != NULL_STRING )
-	{
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
-			m_iszWeaponChoice = m_spawnEquipment;
-
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
-			m_iszWeaponChoice = m_spawnEquipment;
-
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
-			m_iszWeaponChoice = m_spawnEquipment;
-	}
+	if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
+		m_iszWeaponChoice = m_spawnEquipment;
+	else if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
+		m_iszWeaponChoice = m_spawnEquipment;
+	else if ( m_spawnEquipment != NULL_STRING && !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
+		m_iszWeaponChoice = m_spawnEquipment;
 
 	m_spawnEquipment = m_iszWeaponChoice;
 }
@@ -1036,7 +1033,8 @@ bool CAI_BaseMarine::PickTacticalLookTarget( AILookTargetArgs_t *pArgs )
 	Vector vecSuppressionPoint = GetSuppressionPoint();
 	bool bEnemyIsValidHeadTarget = false;
 
-	if ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) )
+	if ( pEnemy )
+	if ( ValidHeadTarget( pEnemy->EyePosition() ) )
 	{
 		if ( FVisible( pEnemy ) )
 		{
@@ -1099,7 +1097,7 @@ int CAI_BaseMarine::SelectFlinchSchedule()
 	bool bPhysicsDamage = HasCondition( COND_PHYSICS_DAMAGE );
 	bool bRepeatedDamage = HasCondition( COND_REPEATED_DAMAGE );
 
-	if ( !bHeavyDamage && !bLightDamage && !bRepeatedDamage && !bPhysicsDamage )
+	if ( !bLightDamage && !bHeavyDamage && !bPhysicsDamage && !bRepeatedDamage )
 		return SCHED_NONE;
 
 	if ( bHeavyDamage || ( bRepeatedDamage && !HasMemory( bits_MEMORY_FLINCHED ) ) )
@@ -1237,11 +1235,15 @@ void CAI_BaseMarine::TaskFail( const char *pszGeneralFailText )
 //-----------------------------------------------------------------------------
 int CAI_BaseMarine::MeleeAttack1Conditions ( float flDot, float flDist )
 {
-	if ( flDist > 56 || flDot < 0.7933533f )
+	if ( flDist > 56 )
+		return COND_NONE;
+
+	if ( flDot < 0.7933533f )
 		return COND_NONE;
 
 	// Check Z
-	if ( GetEnemy() && fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
+	if ( GetEnemy() )
+	if ( fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
 		return COND_NONE;
 
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_UNKNOWN_22 )
@@ -1286,7 +1288,8 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 {
 	// if I was killed before I could finish throwing my grenade, drop
 	// a grenade item that the player can retrieve.
-	if( GetActivity() == ACT_RANGE_ATTACK2 && m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
+	if ( GetActivity() == ACT_RANGE_ATTACK2 )
+	if ( m_iLastAnimEventHandled != COMBINE_AE_GREN_TOSS )
 	{
 		// Drop the grenade as an item.
 		Vector vecStart;
@@ -1927,49 +1930,53 @@ bool CAI_BaseMarine::CanThrowGrenade( const Vector &vecTarget )
 
 bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 {
-	if ( IsValidPoint( vecTarget ) )
+	if ( !IsValidPoint( vecTarget ) )
 	{
-		float flDist = ( EyePosition() - vecTarget ).Length();
-		if ( flDist >= 256 && flDist <= 2048 )
-		{
-			if ( m_pSquad && m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
-			{
-				// Don't check again for a while.
-				m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-
-				// Tell my squad members to clear out so I can get a grenade in
-				CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
-				return false;
-			}
-
-			Vector vecSrc = EyePosition();
-			if ( GetActiveWeapon() )
-			{
-				GetActiveWeapon()->GetAttachment( "muzzle", vecSrc );
-			}
-
-			ConVarRef sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity" );
-			float flSpeed = npc_marines_detenator_mp5_airspeed.GetFloat();
-			float flGravity = UTIL_ScaleForGravity( sk_detenator_mp5_gravity.GetFloat() );
-			Vector vecMins = -Vector( 16, 16, 16 );
-			Vector vecMaxs = Vector( 16, 16, 16 );
-
-			Vector vecThrow = VecCheckThrow( this, vecSrc, vecTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
-			if ( vecThrow.IsZero() )
-			{
-				m_vecAlternativeFireTarget = vec3_invalid;
-				m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-				return false;
-			}
-
-			m_vecAlternativeFireTarget = vecTarget;
-			m_flNextGrenadeCheck = gpGlobals->curtime + 0.25f;
-			return true;
-		}
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
 	}
 
-	m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-	return false;
+	float flDist = ( EyePosition() - vecTarget ).Length();
+	if ( flDist > 2048 || flDist < 256 )
+	{
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
+	}
+
+	if ( m_pSquad )
+	if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
+	{
+		// Don't check again for a while.
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+
+		// Tell my squad members to clear out so I can get a grenade in
+		CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
+		return false;
+	}
+
+	Vector vecSrc = EyePosition();
+	if ( GetActiveWeapon() )
+	{
+		GetActiveWeapon()->GetAttachment( "muzzle", vecSrc );
+	}
+
+	ConVarRef sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity" );
+	float flSpeed = npc_marines_detenator_mp5_airspeed.GetFloat();
+	float flGravity = UTIL_ScaleForGravity( sk_detenator_mp5_gravity.GetFloat() );
+	Vector vecMins = -Vector( 16, 16, 16 );
+	Vector vecMaxs = Vector( 16, 16, 16 );
+
+	Vector vecThrow = VecCheckThrow( this, vecSrc, vecTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
+	if ( vecThrow.IsZero() )
+	{
+		m_vecAlternativeFireTarget = vec3_invalid;
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
+	}
+
+	m_vecAlternativeFireTarget = vecTarget;
+	m_flNextGrenadeCheck = gpGlobals->curtime + 0.25f;
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -1980,7 +1987,8 @@ bool CAI_BaseMarine::CanAltFireEnemy( bool bUseFreeKnowledge )
 	if ( !IsCommander() )
 		return false;
 
-	if ( GetActiveWeapon() && strcmp( GetActiveWeapon()->GetClassname(), "weapon_mp5" ) )
+	if ( GetActiveWeapon() )
+	if ( strcmp( GetActiveWeapon()->GetClassname(), "weapon_mp5" ) )
 		return false;
 
 	if ( gpGlobals->curtime < m_flNextAltFireTime )
@@ -2263,26 +2271,24 @@ Vector CAI_BaseMarine::GetAltFireTarget()
 float CAI_BaseMarine::GetMovementSpeedScale() const
 {
 	Activity activity = const_cast<CAI_BaseMarine *>( this )->GetActivity();
-	if ( m_NPCState != NPC_STATE_SCRIPT && activity >= ACT_WALK && activity <= ACT_RUN_PROTECTED )
-	{
-		float flRecoveryTime = ( activity < ACT_RUN ) ? 1.25f : 0.625f;
-		float flTimeSinceTag = gpGlobals->curtime - m_flLastMovementTagTime;
-		if ( flTimeSinceTag < flRecoveryTime )
-		{
-			float flSkill = 1.0f;
-			if ( g_pGameRules )
-				flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+	if ( m_NPCState == NPC_STATE_SCRIPT || activity < ACT_WALK || activity > ACT_RUN_PROTECTED )
+		return 1.0f;
 
-			float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
-			if ( flFraction < 1.0f )
-			{
-				flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
-				return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
-			}
-		}
-	}
+	float flTimeSinceTag = gpGlobals->curtime - m_flLastMovementTagTime;
+	float flRecoveryTime = ( activity > ACT_WALK_CROUCH_AIM ) ? 0.625f : 1.25f;
+	if ( flTimeSinceTag >= flRecoveryTime )
+		return 1.0f;
 
-	return 1.0f;
+	float flSkill = 1.0f;
+	if ( g_pGameRules )
+		flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+
+	float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
+	if ( flFraction >= 1.0f )
+		return 1.0f;
+
+	flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
+	return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
 }
 
 //-----------------------------------------------------------------------------
@@ -2530,7 +2536,8 @@ void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( C
 		for ( CAI_BaseNPC *pSquadmate = pSquad->GetFirstMember( &iter ); pSquadmate; pSquadmate = pSquad->GetNextMember( &iter ) )
 		{
 			CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( pSquadmate );
-			if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() && marines.Find( pMarine ) == -1 )
+			if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() )
+			if ( marines.Find( pMarine ) == -1 )
 				marines.AddToTail( pMarine );
 		}
 	}
@@ -2539,7 +2546,8 @@ void CAI_BaseMarine::ExecuteLambdaExpressionForEachMarine( std::function<void( C
 	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CAI_BaseMarine *pMarine = dynamic_cast<CAI_BaseMarine *>( pEntity );
-		if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() && marines.Find( pMarine ) == -1 )
+		if ( pMarine && pMarine->IsAlive() && !pMarine->IsMarkedForDeletion() )
+		if ( marines.Find( pMarine ) == -1 )
 			marines.AddToTail( pMarine );
 	}
 
@@ -3601,14 +3609,14 @@ bool CAI_BaseMarine::IsCurTaskContinuousMove()
 	if ( !pTask )
 		return false;
 
-	switch ( pTask->iTask )
-	{
-	case TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY:
-	case TASK_MARINE_RESTRAINED_ADVANCE:
-	case TASK_MARINE_PLAY_CAT_AND_MOUSE:
-	case TASK_RELOAD:
+	if ( pTask->iTask == TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY )
 		return true;
-	}
+
+	if ( pTask->iTask == TASK_MARINE_RESTRAINED_ADVANCE || pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE )
+		return true;
+
+	if ( pTask->iTask == TASK_RELOAD )
+		return true;
 
 	return BaseClass::IsCurTaskContinuousMove();
 }
@@ -3638,12 +3646,7 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
-		if ( pEnemy && ( EyePosition() - pEnemy->EyePosition() ).LengthSqr() < Square( 256.0f ) )
-		{
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2;
-		}
-
-		return ( Activity )ACT_COMBINE_THROW_GRENADE;
+		return ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 256.0f ) ) ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{
@@ -3900,24 +3903,13 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 void CAI_BaseMarine::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
-	const char *pszShotLocation;
-	switch ( ptr->hitgroup )
-	{
-	case HITGROUP_LEFTLEG:
-	case HITGROUP_RIGHTLEG:
+	const char *pszShotLocation = NULL;
+	if ( ptr->hitgroup == HITGROUP_LEFTLEG || ptr->hitgroup == HITGROUP_RIGHTLEG )
 		pszShotLocation = "shotloc:leg";
-		break;
-	case HITGROUP_LEFTARM:
-	case HITGROUP_RIGHTARM:
+	else if ( ptr->hitgroup == HITGROUP_LEFTARM || ptr->hitgroup == HITGROUP_RIGHTARM )
 		pszShotLocation = "shotloc:arm";
-		break;
-	case HITGROUP_STOMACH:
+	else if ( ptr->hitgroup == HITGROUP_STOMACH )
 		pszShotLocation = "shotloc:gut";
-		break;
-	default:
-		pszShotLocation = NULL;
-		break;
-	}
 
 	CFmtStrN<128> modifiers( "%s,damageammo:%s", pszShotLocation, info.GetAmmoName() );
 
@@ -3938,7 +3930,7 @@ void CAI_BaseMarine::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 
 	m_flNextPainSoundTime = gpGlobals->curtime + RandomFloat( 2.5f, 5.0f );
 
-	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
+	CAI_BaseHumanoid::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 
 //-----------------------------------------------------------------------------
@@ -4263,17 +4255,3 @@ AI_BEGIN_CUSTOM_NPC( npc_cai_basemarine, CAI_BaseMarine )
 	)
 
 AI_END_CUSTOM_NPC()
-
-
-int CAI_MarineAssaultBehavior::TranslateSchedule( int scheduleType )
-{
-	return BaseClass::TranslateSchedule( scheduleType );
-}
-
-bool CAI_MarineAssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
-{
-	if ( pSound->SoundContext() & SOUND_CONTEXT_MORTAR )
-		return false;
-
-	return BaseClass::ShouldTakeCoverFromSound( pSound );
-}

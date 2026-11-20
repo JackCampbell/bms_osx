@@ -90,7 +90,7 @@ void CNPC_AlienSlave::Spawn()
 	NPCInit();
 
 	m_bIsPossessed = !m_bIsInitiallyPassive;
-	memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
+	V_memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
 
 	if ( !m_bIsPossessed )
 	{
@@ -389,9 +389,9 @@ Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
 		{
 			if ( eNewActivity == ACT_IDLE )
 				return ACT_IDLE_STIMULATED;
-
-			if ( eNewActivity == ACT_WALK )
-				return ACT_WALK_AIM;
+			if ( eNewActivity != ACT_WALK )
+				return BaseClass::NPC_TranslateActivity( eNewActivity );
+			return ACT_WALK_AIM;
 		}
 		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
 		{
@@ -407,15 +407,12 @@ int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	CTakeDamageInfo newInfo = info;
 	if ( newInfo.GetDamageType() & DMG_BULLET )
 	{
-		float flScale;
 		if ( newInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			flScale = sk_alien_slave_357_dmg_scale.GetFloat();
+			newInfo.ScaleDamage( sk_alien_slave_357_dmg_scale.GetFloat() );
 		else if ( info.GetDamageType() & DMG_BUCKSHOT )
-			flScale = sk_alien_slave_buckshot_dmg_scale.GetFloat();
+			newInfo.ScaleDamage( sk_alien_slave_buckshot_dmg_scale.GetFloat() );
 		else
-			flScale = sk_alien_slave_bullet_dmg_scale.GetFloat();
-
-		newInfo.ScaleDamage( flScale );
+			newInfo.ScaleDamage( sk_alien_slave_bullet_dmg_scale.GetFloat() );
 	}
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
@@ -493,7 +490,7 @@ int CNPC_AlienSlave::SelectFailSchedule( int failedSchedule, int failedTask, AI_
 {
 	if ( GetEnemy() )
 	{
-		if ( failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY )
+		if ( failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY || failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY )
 		{
 			if ( GetSenses()->CanSeeEntity( GetEnemy() ) )
 				return SCHED_VORTIGAUNT_RANGE_ATTACK;
@@ -1042,7 +1039,8 @@ void CNPC_AlienSlave::DispelAttack()
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_alien_slave_dispel_range.GetFloat() * 2 );
-			float flForce = sk_alien_slave_dispel_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_alien_slave_dispel_force.GetFloat() * flFalloff;
+			flForce *= (double)fabs( DotProduct( vecForward, vecDir ) );
 
 			pBCC->RemoveFlag( FL_ONGROUND );
 			pBCC->SetGroundEntity( NULL );
@@ -1055,11 +1053,10 @@ void CNPC_AlienSlave::DispelAttack()
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = sk_alien_slave_dispel_punch_angle.GetFloat() * flFalloff;
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pBCC->EntityToWorldTransform() );
-					angLocal.z = angLocal.y;
+					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+					angLocal.z = clamp( angLocal.y, -flPunch, flPunch );
 					angLocal.x = -flPunch;
 					angLocal.y = 0;
-					angLocal.z = clamp( angLocal.z, -flPunch, flPunch );
 					pBCC->ViewPunch( angLocal );
 				}
 
@@ -1086,7 +1083,7 @@ void CNPC_AlienSlave::SetAlienControllerOwner( const CBaseEntity *pOwner )
 
 void CNPC_AlienSlave::NotifyAboutAlienControllerOwnerRelease( const CBaseEntity *pOwner )
 {
-	if ( m_bIsInitiallyPassive && m_bIsPossessed && m_hAlienControllerOwner.Get() == pOwner && !const_cast< CBaseEntity * >( pOwner )->IsAlive() )
+	if ( m_bIsInitiallyPassive && m_bIsPossessed && m_hAlienControllerOwner == pOwner && !const_cast< CBaseEntity * >( pOwner )->IsAlive() )
 	{
 		if ( m_hAlienControllerOwner )
 			m_hAlienControllerOwner = NULL;

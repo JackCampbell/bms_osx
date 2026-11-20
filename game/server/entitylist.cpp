@@ -33,6 +33,7 @@ static CUtlVector<IServerNetworkable*> g_DeleteList;
 CGlobalEntityList gEntList;
 CBaseEntityList *g_pEntityList = &gEntList;
 
+#if 0 // BMS: replaced by CAutoAimGameSystem
 class CAimTargetManager : public IEntityListener
 {
 public:
@@ -132,6 +133,7 @@ void AimTarget_ForceRepopulateList()
 {
 	g_AimManager.ForceRepopulateList();
 }
+#endif
 
 
 // Manages a list of all entities currently doing game simulation or thinking
@@ -1452,9 +1454,11 @@ public:
 	{
 		g_NotifyList.LevelInitPreEntity();
 		g_TouchManager.LevelInitPreEntity();
+#if 0 // BMS: replaced by CAutoAimGameSystem
 		g_AimManager.LevelInitPreEntity();
+#endif
 		g_SimThinkManager.LevelInitPreEntity();
-#ifdef HL2_DLL
+#if 0 // BMS: retail does not call OverrideMoveCache_LevelInitPreEntity
 		OverrideMoveCache_LevelInitPreEntity();
 #endif	// HL2_DLL
 	}
@@ -1465,9 +1469,11 @@ public:
 	void LevelShutdownPostEntity()
 	{
 		g_TouchManager.LevelShutdownPostEntity();
+#if 0 // BMS: replaced by CAutoAimGameSystem
 		g_AimManager.LevelShutdownPostEntity();
+#endif
 		g_SimThinkManager.LevelShutdownPostEntity();
-#ifdef HL2_DLL
+#if 0 // BMS: retail does not call OverrideMoveCache_LevelShutdownPostEntity
 		OverrideMoveCache_LevelShutdownPostEntity();
 #endif // HL2_DLL
 		CBaseEntityClassList *pClassList = s_pClassLists;
