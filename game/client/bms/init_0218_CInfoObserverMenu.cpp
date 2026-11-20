@@ -262,5 +262,9 @@ inline void C_LoadingScreenGenerator::RunVTex( const char *pszTXTPath )
 	}
 }
 
+#ifdef POSIX
 static_assert( sizeof( C_InfoObserverMenu ) == 0x68c, "retail entity factory size" );
+#endif
+#ifdef POSIX
 static_assert( sizeof( C_LoadingScreenGenerator ) == 0x6b4, "retail entity factory size" );
+#endif

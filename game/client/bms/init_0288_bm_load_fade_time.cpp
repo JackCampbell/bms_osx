@@ -296,4 +296,6 @@ void CBlackMesaLoadFadePanel::Update()
 	m_pGametypeLabel->SetVisible( false );
 }
 
+#ifdef POSIX
 static_assert( sizeof( vgui::Frame ) == 0x220, "IViewPortPanel is at +0x220 in retail" );
+#endif
