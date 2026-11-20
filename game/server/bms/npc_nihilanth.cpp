@@ -3910,10 +3910,12 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 	case NIHI_WT_CAMP:
 		LaunchBallzOut();
 		return;
-	}
 
-	myParams.lastsched = -1;
-	LaunchBallzOut();
+	default:
+		myParams.lastsched = -1;
+		LaunchBallzOut();
+		return;
+	}
 }
 int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 {
@@ -4752,22 +4754,17 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 }
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
-	int nSpawn;
-	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime )
-	{
-		if ( !bForce )
-			return true;
+	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime && !bForce )
+		return true;
 
-		nSpawn = m_TelePropData.listSpawnQueue.Count();
-	}
-	else
-	{
-		nSpawn = bForce ? m_TelePropData.listSpawnQueue.Count() : ( m_TelePropData.listSpawnQueue.Count() > 0 );
-	}
+	int nSpawn = m_TelePropData.listSpawnQueue.Count();
+	int nOne = ( nSpawn > 0 ) ? 1 : 0;
+	if ( !bForce )
+		nSpawn = nOne;
 
 	float flTimeToActivate = m_TelePropData.fTimeToActivate;
 	float flHalfTime = flTimeToActivate * 0.5f;
-	float flTimeToLive = sk_nihi_teleprop_time_to_live.GetFloat();
+	float flTimeToLive = sk_nihi_teleprop_time_to_live.GetFloat() + flTimeToActivate;
 	float flForceStart = sk_nihi_teloported_junk_launch_force_starting_p1.GetFloat();
 	float flForceEnd = sk_nihi_teloported_junk_launch_force_ending_p1.GetFloat();
 
@@ -4794,7 +4791,7 @@ bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 	for ( int i = 0; i < nSpawn; i++ )
 	{
 		NIHI_TELEPROP_SPAWN_t spawn = m_TelePropData.listSpawnQueue[i];
-		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flHalfTime, flTimeToLive + flTimeToActivate, flHalfTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
+		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flHalfTime, flTimeToLive, flHalfTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
 	}
 
 	m_TelePropData.listSpawnQueue.RemoveMultipleFromHead( nSpawn );
@@ -5476,15 +5473,16 @@ void CNPC_Nihilanth::LaunchTelekinesis( void )
 }
 bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
-	if ( !pViewer || !pObject )
+	if ( !pViewer )
+		return false;
+	if ( !pObject )
 		return false;
 
 	IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
 	if ( !pPhysics )
 		return false;
 
-	const Vector &vecViewerOrigin = pViewer->GetAbsOrigin();
-	Vector vecEye = vecViewerOrigin + pViewer->GetViewOffset();
+	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
@@ -5494,13 +5492,15 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt != pObject )
-		return false;
+	if ( tr.m_pEnt == pObject )
+	{
+		tr.endpos += vecOffset;
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		return trBack.m_pEnt == pViewer;
+	}
 
-	tr.endpos += vecOffset;
-	trace_t trBack;
-	UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-	return trBack.m_pEnt == pViewer;
+	return false;
 }
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const
 {
@@ -5549,29 +5549,31 @@ bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( !( flMass <= flMaximumWeight && flMinimumWeight <= flMass ) )
-			continue;
+		if ( flMass <= flMaximumWeight && flMass >= flMinimumWeight )
+		{
+			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
+				continue;
 
-		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
-			continue;
+			if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+				continue;
 
-		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
-			continue;
+			if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
+				continue;
 
-		if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
-			continue;
-
-		objects[nObjects] = pObject;
-		nObjects++;
+			objects[nObjects] = pObject;
+			nObjects++;
+		}
 	}
 
 	m_selectedTelekinesisObjectsList.RemoveAll();
-	if ( !nObjects )
-		return false;
+	if ( nObjects > 0 )
+	{
+		std::random_shuffle( objects, objects + nObjects );
+		m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
+		return true;
+	}
 
-	std::random_shuffle( objects, objects + nObjects );
-	m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
-	return true;
+	return false;
 }
 void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 {

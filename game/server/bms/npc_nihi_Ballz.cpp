@@ -943,7 +943,7 @@ void CNihiBallz::MyThinkSleep( void )
 				static ConVarRef sk_nihi_bs_beam_scrollrate( "sk_nihi_bs_beam_scrollrate" );
 
 				QAngle angles = GetAbsAngles();
-				Vector vecForward, vecRight, vecUp;
+				Vector vecForward, vecUp, vecRight;
 				AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 
 				trace_t tr;
@@ -983,8 +983,8 @@ void CNihiBallz::MyThinkSleep( void )
 
 		case 9:
 			DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
-			m_bBallActive = true;
 			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
+			m_bBallActive = true;
 			SetThink( &CNihiBallz::MyThink );
 			SetNextThink( gpGlobals->curtime );
 			EmitSound( "npc.nihilanth.shockwave_start" );
@@ -1008,7 +1008,7 @@ void CNihiBallz::MyThinkSleep( void )
 			if ( myParams.m_pTarget )
 			{
 				Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecDir.Normalized();
 				QAngle angles;
 				VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
 				SetAbsAngles( angles );
