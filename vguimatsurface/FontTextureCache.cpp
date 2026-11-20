@@ -214,11 +214,8 @@ bool CFontTextureCache::GetTextureForChars( vgui::HFont font, vgui::FontDrawType
 			HCacheEntry cacheHandle = m_CharCache.Find( cacheItem );
 			if ( ! m_CharCache.IsValidIndex( cacheHandle ) )
 			{
-				// All characters must come out of the same font
-				if ( winFont != FontManager().GetFontForChar( font, wch[i] ) )
-					return false;
-
 				// get the char details
+				winFont = FontManager().GetFontForChar( font, wch[i] );
 				int a, b, c;
 				winFont->GetCharABCWidths( wch[i], a, b, c );
 				int fontWide = max( b, 1 );
@@ -310,7 +307,7 @@ bool CFontTextureCache::GetTextureForChars( vgui::HFont font, vgui::FontDrawType
 					// render the character into the buffer
 					Q_memset( pRGBA, 0, nByteCount );
 
-					winFont->GetCharRGBA( newChar.wch, newChar.fontWide, newChar.fontTall, pRGBA );
+					FontManager().GetFontForChar( font, newChar.wch )->GetCharRGBA( newChar.wch, newChar.fontWide, newChar.fontTall, pRGBA );
 
 					if ( g_mat_texture_outline_fonts )
 					{

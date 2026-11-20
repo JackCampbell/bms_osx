@@ -34,7 +34,7 @@ class COptionsSubHaptics : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubHaptics, vgui::PropertyPage );
 
 public:
-	COptionsSubHaptics(vgui::Panel *parent);
+	COptionsSubHaptics(vgui::Panel *parent, const char *name);
 	~COptionsSubHaptics();
 
 	virtual void OnResetData();
