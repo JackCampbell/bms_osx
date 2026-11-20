@@ -1962,6 +1962,18 @@ each), `func_movelinear.o` 131 -> **132 / 137**, `slideshow_display.o` 137 -> **
 606 / 631, `colorcorrection.o` 123 / 125, `env_projectedtexture.o` 98 / 100 unchanged (code changes in functions
 not exact either way); `bms_player.o` byte-identical. +14, 0 losses (bms-server-r2 measured +16 on its newer tree).
 
+### 119. `MINIMUM_TICK_INTERVAL` / `MAXIMUM_TICK_INTERVAL` (intake `engine-const-minmax-tick-interval.patch`)
+
+`public/const.h`: `MINIMUM_TICK_INTERVAL (0.00390625f)` (4/1024 s, `0x3b800000`) and `MAXIMUM_TICK_INTERVAL (0.048828125f)`
+(50/1024 s, `0x3d480000`), from bms-engine-r3 `8061bf90d`. Only `engine/baseclientstate.cpp` and `engine/sv_main.cpp`
+use these macros across the tree. Strict (FASTAS + i386 `as`, er3 `0e6e729a0` export, `.r3d`):
+- `engine_srv.so`: `baseclientstate.o` 118 -> **119 / 120** (`CBaseClientState::ProcessServerInfo`, 1,483 B),
+  `sv_main.o` 153 -> **154 / 156** (`SV_InitGameDLL`, 747 B).
+- `engine.so`: `sv_main.o` 156 -> **157 / 161** (`SV_InitGameDLL`, 1,067 B); `baseclientstate.o` 114 / 121 unchanged
+  (`ProcessServerInfo` has an unrelated client-only size diff on `0e6e729a0`).
+
+Total +3 strict exact (+3,297 B), 0 losses.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
