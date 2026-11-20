@@ -448,17 +448,18 @@ void COcclusionTracker::LevelInit()
 
 	CMeshBuilder meshBuilder;
 	meshBuilder.Begin( m_pMesh, MATERIAL_TRIANGLES, ARRAYSIZE( s_vecCubeVerts ), ARRAYSIZE( s_nCubeIndices ) );
+	meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
 
-	for ( int i = 0; i < ARRAYSIZE( s_vecCubeVerts ); i++ )
+	for ( const Vector &v : s_vecCubeVerts )
 	{
-		meshBuilder.Position3fv( s_vecCubeVerts[i].Base() );
+		meshBuilder.Position3fv( v.Base() );
 		meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
 		meshBuilder.AdvanceVertex();
 	}
 
-	for ( int i = 0; i < ARRAYSIZE( s_nCubeIndices ); i++ )
+	for ( unsigned short nIndex : s_nCubeIndices )
 	{
-		meshBuilder.Index( s_nCubeIndices[i] );
+		meshBuilder.Index( nIndex );
 		meshBuilder.AdvanceIndex();
 	}
 
@@ -503,7 +504,12 @@ void COcclusionTracker::EndView()
 			while ( i != m_Entries.InvalidHandle() )
 			{
 				OcclusionEntry_t &entry = m_Entries.Element( i );
-				if ( entry.m_nIssuedFrame >= 0 && gpGlobals->framecount - entry.m_nIssuedFrame > 240 )
+				if ( entry.m_nResultFrame < 0 )
+				{
+					i = m_Entries.NextHandle( i );
+					continue;
+				}
+				if ( gpGlobals->framecount - entry.m_nResultFrame > 240 )
 				{
 					FreeQuery( &entry );
 					i = m_Entries.RemoveAndAdvance( i );

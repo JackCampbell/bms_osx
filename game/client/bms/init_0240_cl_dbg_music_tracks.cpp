@@ -82,7 +82,7 @@ struct ActiveMusicTrack_t
 	{
 	}
 
-	int					m_nTrack;
+	unsigned int		m_nTrack;
 	IEngineMixerChannel	*m_pChannel;
 	HSOUNDSCRIPTHANDLE	m_hSoundScript;
 	float				m_flStartTime;
@@ -187,7 +187,7 @@ public:
 	void RegisterTrack( const char *pszTrack );
 
 private:
-	int FindActiveTrack( int iTrack )
+	int FindActiveTrack( unsigned short iTrack )
 	{
 		for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
 		{
@@ -290,7 +290,8 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 		int nPosition = pActiveTrack->m_pChannel->GetSamplePosition();
 		float flPlaybackRate = pActiveTrack->m_pChannel->GetPlaybackRate();
 		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSampleRate ) * flPlaybackRate;
-		flTimeToNextMeasure = ceil( flSecondsPlayed / track.m_flMeasureLength ) * track.m_flMeasureLength - flSecondsPlayed;
+		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
+		flTimeToNextMeasure = ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
 	}
 	else
 	{
@@ -307,10 +308,10 @@ CUtlString CBlackMesaMusicTrackManager::GetTrackName( unsigned short iTrack )
 
 void CMusicTrackOperator_FadeOut::Update( float flFrameTime )
 {
-	EmitSound_t params;
-
 	m_flElapsed += flFrameTime;
-	m_flVolume = ( 1.0f - m_flElapsed / m_flDuration ) * m_flStartVolume;
+	m_flVolume = m_flStartVolume * ( 1.0f - ( m_flElapsed / m_flDuration ) );
+
+	EmitSound_t params;
 
 	params.m_hSoundScriptHandle = m_pActiveTrack->m_hSoundScript;
 	params.m_flVolume = m_flVolume;
@@ -347,8 +348,16 @@ void CBlackMesaMusicTrackManager::StopTrack( const char *pszTrack )
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Stopping track %s\n", pszTrack );
 	}
 
-	int iTrack = m_Tracks.Find( pszTrack );
-	int iActive = FindActiveTrack( iTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
+	int iActive = -1;
+	for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
+	{
+		if ( m_ActiveTracks[i].m_nTrack == iTrack )
+		{
+			iActive = i;
+			break;
+		}
+	}
 
 	enginemixer->ReleaseChannel( m_ActiveTracks[iActive].m_pChannel );
 	m_ActiveTracks[iActive].m_pChannel = NULL;
@@ -396,7 +405,7 @@ void CBlackMesaMusicTrackManager::RequestPlay( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::RequestFade( const char *pszTrack )
 {
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	if ( !m_Tracks.IsValidIndex( iTrack ) )
 	{
 		Warning( "Invalid track %s received for RequestFade.\n", pszTrack );
@@ -434,7 +443,7 @@ void CBlackMesaMusicTrackManager::RequestNext( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::RequestStopSound( const char *pszTrack )
 {
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	if ( !m_Tracks.IsValidIndex( iTrack ) )
 	{
 		Warning( "Invalid track %s received for RequestStopSound.\n", pszTrack );
@@ -468,7 +477,7 @@ void CBlackMesaMusicTrackManager::PlayTrack( const char *pszTrack )
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Playing music track %s\n", pszTrack );
 	}
 
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	MusicTrack_t &track = m_Tracks[iTrack];
 
 	ActiveMusicTrack_t activeTrack;
@@ -500,33 +509,33 @@ void CBlackMesaMusicTrackManager::PlayTrack( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::RestoreTrack( const char *pszTrack )
 {
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	MusicTrack_t &track = m_Tracks[iTrack];
 
 	IEngineMixerChannel *pChannel = enginemixer->FindChannel( track.m_Params.soundname, 0 );
-	if ( !pChannel )
-		return;
-
-	if ( cl_dbg_music_tracks.GetBool() )
+	if ( pChannel )
 	{
-		ConColorMsg( Color( 255, 255, 255, 255 ), "Restoring active track %s\n", pszTrack );
+		if ( cl_dbg_music_tracks.GetBool() )
+		{
+			ConColorMsg( Color( 255, 255, 255, 255 ), "Restoring active track %s\n", pszTrack );
+		}
+
+		ActiveMusicTrack_t activeTrack;
+		activeTrack.m_nTrack = iTrack;
+		activeTrack.m_hSoundScript = track.m_hSoundScript;
+		activeTrack.m_pChannel = pChannel;
+
+		float flTimeToNextMeasure = ComputeTimeToNextMeasure( &activeTrack );
+		float flSecondsActive = track.m_flMeasureLength - flTimeToNextMeasure;
+		activeTrack.m_flStartTime = gpGlobals->curtime - flSecondsActive;
+
+		if ( cl_dbg_music_tracks.GetBool() )
+		{
+			ConColorMsg( Color( 255, 255, 255, 255 ), "\tflSecondsActive: %f\n", flSecondsActive );
+		}
+
+		m_ActiveTracks.AddToTail( activeTrack );
 	}
-
-	ActiveMusicTrack_t activeTrack;
-	activeTrack.m_nTrack = iTrack;
-	activeTrack.m_pChannel = pChannel;
-	activeTrack.m_hSoundScript = track.m_hSoundScript;
-
-	float flTimeToNextMeasure = ComputeTimeToNextMeasure( &activeTrack );
-	float flSecondsActive = track.m_flMeasureLength - flTimeToNextMeasure;
-	activeTrack.m_flStartTime = gpGlobals->curtime - flSecondsActive;
-
-	if ( cl_dbg_music_tracks.GetBool() )
-	{
-		ConColorMsg( Color( 255, 255, 255, 255 ), "\tflSecondsActive: %f\n", flSecondsActive );
-	}
-
-	m_ActiveTracks.AddToTail( activeTrack );
 }
 
 CBlackMesaMusicTrackManager::CBlackMesaMusicTrackManager( const char *pszName ) :
@@ -560,7 +569,7 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Fading out track %s\n", pszTrack );
 	}
 
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	int iActive = FindActiveTrack( iTrack );
 	float flFadeTime = m_Tracks[iTrack].m_Params.fadetime;
 

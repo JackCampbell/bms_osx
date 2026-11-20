@@ -29,6 +29,7 @@ public:
 
 private:
 	void StartBurnSound();
+	inline void StartFlare();
 
 	void StopSmoke()
 	{
@@ -187,25 +188,30 @@ void C_Prop_Flare::OnDataChanged( DataUpdateType_t updateType )
 
 	if ( m_bActive )
 	{
-		if ( !m_bUnderwater )
-		{
-			StopSmoke();
-		}
-		else if ( !m_pSmokeEffect )
-		{
-			m_pSmokeEffect = ParticleProp()->Create( "prop_flare_smoke", PATTACH_CUSTOMORIGIN, 0 );
-		}
-
-		if ( !m_pFireEffect )
-		{
-			m_pFireEffect = ParticleProp()->Create( "prop_flare_fire", PATTACH_CUSTOMORIGIN, 0 );
-		}
-
-		StartBurnSound();
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
+		StartFlare();
 		return;
 	}
 
 	StopFlare();
 	SetNextClientThink( CLIENT_THINK_NEVER );
+}
+
+inline void C_Prop_Flare::StartFlare()
+{
+	if ( !m_bUnderwater )
+	{
+		StopSmoke();
+	}
+	else if ( !m_pSmokeEffect )
+	{
+		m_pSmokeEffect = ParticleProp()->Create( "prop_flare_smoke", PATTACH_CUSTOMORIGIN, 0 );
+	}
+
+	if ( !m_pFireEffect )
+	{
+		m_pFireEffect = ParticleProp()->Create( "prop_flare_fire", PATTACH_CUSTOMORIGIN, 0 );
+	}
+
+	StartBurnSound();
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
