@@ -120,7 +120,7 @@ static FORCEINLINE bool __atomic_compare_exchange_n( uint32 *p, uint32 *e, uint3
 {
 	return reinterpret_cast< std::atomic< uint32 > * >( p )->compare_exchange_strong( *e, d, ( std::memory_order )s, ( std::memory_order )f );
 }
-static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); return 31 - ( int )nIndex; }
+static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); return ( int )nIndex ^ 31; }
 #endif
 #line 109
 // memdbgon must be the last include file in a .cpp file!!!
@@ -438,6 +438,9 @@ struct Texture_t
 {
 	Texture_t()
 	{
+#ifdef _MSC_VER
+		__atomic_store_n( &m_nShareableLock, 0, __ATOMIC_SEQ_CST );
+#endif
 		m_Flags = 0;
 		m_Count = 1;
 		m_CountIndex = 0;
@@ -11237,7 +11240,7 @@ void CShaderAPIDx8::SortLights( int* index )
 	if ( ComputeLightType( index[0] ) == LIGHT_DIRECTIONAL )
 		return;
 
-	for ( int j = MIN( m_DynamicState.m_NumLights, MAX_NUM_LIGHTS - 1 ); j > 0; --j )
+	for ( int j = MIN( MAX_NUM_LIGHTS - 1, m_DynamicState.m_NumLights ); j > 0; --j )
 	{
 		m_DynamicState.m_LightType[j] = m_DynamicState.m_LightType[j-1];
 		index[j] = index[j-1];

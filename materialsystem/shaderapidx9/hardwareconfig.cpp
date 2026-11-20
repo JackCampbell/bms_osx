@@ -898,12 +898,10 @@ int CHardwareConfig::GetShadowFilterMode() const
 		case IMAGE_FORMAT_D32_SHADOW:
 
 #if !defined( DX_TO_GL_ABSTRACTION )
-			switch ( m_Caps.m_VendorID )
-			{
-			case VENDORID_NVIDIA:
-			case VENDORID_INTEL:
+			if ( m_Caps.m_VendorID == VENDORID_NVIDIA || m_Caps.m_VendorID == VENDORID_INTEL )
 				return NVIDIA_PCF_POISSON;
-			case VENDORID_ATI:
+			else if ( m_Caps.m_VendorID == VENDORID_ATI )
+			{
 				if ( m_Caps.m_bSupportsFetch4 )
 					return ATI_NO_PCF_FETCH4;
 				return ATI_NOPCF;
@@ -1493,7 +1491,9 @@ CSMQualityMode_t CHardwareConfig::GetCSMQuality() const
 bool CHardwareConfig::SupportsBilinearPCFSampling() const
 {
 #if !defined( DX_TO_GL_ABSTRACTION )
-	if ( IsOpenGL() || ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
+	if ( IsOpenGL() && IsOSX() )
+		return true;
+	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
 #else
 	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
 #endif
@@ -1518,6 +1518,9 @@ CSMShaderMode_t CHardwareConfig::GetCSMShaderMode( CSMQualityMode_t nQualityLeve
 	// Crowbar's fifth quality level (4) maps to CSMSHADERMODE_VERY_HIGH (4)
 	switch ( (int)nQualityLevel )
 	{
+	case CSMQUALITY_VERY_LOW:
+	case CSMQUALITY_LOW:
+		return CSMSHADERMODE_LOW_OR_VERY_LOW;
 	case CSMQUALITY_MEDIUM: return CSMSHADERMODE_MEDIUM;
 	case CSMQUALITY_HIGH: return CSMSHADERMODE_HIGH;
 	case 4: return CSMSHADERMODE_VERY_HIGH;

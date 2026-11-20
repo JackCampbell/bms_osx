@@ -411,14 +411,16 @@ void ComputeVertexSpec( VertexFormat_t fmt, D3DVERTEXELEMENT9 *pDecl, bool bStat
 		// force stream 1 to have specular color in it, which is used for baked static lighting
 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
 		int nStreams = r_bakedvertexlit_streams.GetInt();
+		int staticOffset = 0;
 		for ( int nStream = 0; nStream < nStreams; ++nStream )
 		{
 			pDecl[i].Stream = 1;
-			pDecl[i].Offset = nStream * 4;
+			pDecl[i].Offset = staticOffset;
 			pDecl[i].Method = D3DDECLMETHOD_DEFAULT;
 			pDecl[i].Usage = D3DDECLUSAGE_COLOR;
 			pDecl[i].UsageIndex = nStream + 1; // SPECULAR goes into the second COLOR slot
 			pDecl[i].Type = VertexElementToDeclType( VERTEX_ELEMENT_SPECULAR, compressionType );
+			staticOffset += GetVertexElementSize( VERTEX_ELEMENT_SPECULAR, compressionType );
 			++i;
 		}
 	}
