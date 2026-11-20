@@ -288,15 +288,13 @@ void CBlackMesaBaseFrame::OnNavigateTo( const char *panelName )
 }
 
 //=============================================================================
-static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
+static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
 {
-	const char *pValue = pScheme->GetResourceString( pName );
-	if ( pValue && *pValue )
-		return atoi( pValue );
-	return nDefault;
+	const char *pValue;
+	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
 }
 
-static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *pName, Color defaultColor )
+static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *pName, const Color &defaultColor )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
 	if ( pValue && *pValue )
@@ -304,24 +302,17 @@ static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *
 	return defaultColor;
 }
 
-static inline const char *GetSchemeResourceString( vgui::IScheme *pScheme, const char *pName, const char *pDefault )
-{
-	const char *pValue = pScheme->GetResourceString( pName );
-	if ( pValue && *pValue )
-		return pValue;
-	return pDefault;
-}
-
 //=============================================================================
 void CBlackMesaBaseFrame::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	m_nTitleInsetX = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BaseFrame.TitleInsetX", m_nTitleInsetX ) );
-	m_nTitleInsetY = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BaseFrame.TitleInsetY", m_nTitleInsetY ) );
+	m_nTitleInsetX = GetSchemeResourceScaledInt( pScheme, "BaseFrame.TitleInsetX", m_nTitleInsetX );
+	m_nTitleInsetY = GetSchemeResourceScaledInt( pScheme, "BaseFrame.TitleInsetY", m_nTitleInsetY );
 	m_TitleColor = GetSchemeResourceColor( pScheme, "BaseFrame.TitleColor", m_TitleColor );
-	m_hTitleFont = pScheme->GetFont( GetSchemeResourceString( pScheme, "BaseFrame.TitleFont", "Default" ), true );
-	m_nBorderSize = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BaseFrame.BorderSize", m_nBorderSize ) );
+	const char *pszTitleFont = pScheme->GetResourceString( "BaseFrame.TitleFont" );
+	m_hTitleFont = pScheme->GetFont( ( pszTitleFont && *pszTitleFont ) ? pszTitleFont : "Default", true );
+	m_nBorderSize = GetSchemeResourceScaledInt( pScheme, "BaseFrame.BorderSize", m_nBorderSize );
 	m_FrameColor = GetSchemeResourceColor( pScheme, "BaseFrame.FrameColor", m_FrameColor );
 	m_FrameInnerColor = GetSchemeResourceColor( pScheme, "BaseFrame.FrameInnerColor", m_FrameInnerColor );
 	m_FrameBorderColor = GetSchemeResourceColor( pScheme, "BaseFrame.FrameBorderColor", m_FrameBorderColor );

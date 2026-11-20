@@ -20,6 +20,7 @@
 #include "tier1/fmtstr.h"
 #include "tier1/utlbuffer.h"
 #include "mathlib/mathlib.h"
+#include "mathlib/vector4d.h"
 #include "KeyValues.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -182,7 +183,7 @@ protected:
 
 		for ( int i = 0; i < 3; i++ )
 		{
-			const char *pState;
+			const char *pState = "Default";
 			switch ( i )
 			{
 			case 1:
@@ -190,9 +191,6 @@ protected:
 				break;
 			case 2:
 				pState = "Focus";
-				break;
-			default:
-				pState = "Default";
 				break;
 			}
 

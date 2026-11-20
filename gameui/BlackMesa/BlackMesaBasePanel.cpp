@@ -30,6 +30,7 @@
 #include "tier1/smartptr.h"
 #include "filesystem.h"
 #include "KeyValues.h"
+#include "steam/steam_api.h"
 
 #include <sys/time.h>
 
@@ -43,7 +44,7 @@ CUtlVector< IBaseModFrameListener * > CBlackMesaBasePanel::m_FrameListeners;
 
 static bool s_bShuttingDown = false;
 
-ConVar ui_debug( "ui_debug", "0", 0 );
+ConVar ui_debug( "ui_debug", "1", 0 );
 
 bool UI_IsDebug()
 {
@@ -146,38 +147,26 @@ void CBlackMesaBasePanel::PostChildPaint()
 	int wide, tall;
 	GetSize( wide, tall );
 
-	if ( m_iFadeImageID == -1 )
-		return;
-
-	float flHoldEnd = m_flFadeStartTime + m_flFadeHoldTime;
-	float flFadeEnd = flHoldEnd + m_flFadeOutTime;
-	float flTime = Plat_FloatTime();
-
-	int nAlpha;
-	if ( flHoldEnd == flFadeEnd )
+	if ( m_iFadeImageID != -1 )
 	{
-		if ( flTime >= flHoldEnd )
-			goto done;
-		nAlpha = 255;
-	}
-	else
-	{
-		float flFrac = clamp( ( flTime - flHoldEnd ) / ( flFadeEnd - flHoldEnd ), 0.0f, 1.0f );
-		if ( 1.0f - flFrac <= FLT_EPSILON )
-			goto done;
-		nAlpha = ( 1.0f - flFrac ) * 255.0f;
-	}
+		float flHoldEnd = m_flFadeStartTime + m_flFadeOutTime;
+		float flFadeEnd = flHoldEnd + m_flFadeHoldTime;
+		float flAlpha = RemapValClamped( Plat_FloatTime(), flHoldEnd, flFadeEnd, 1.0f, 0.0f );
 
-	vgui::surface()->DrawSetColor( 255, 255, 255, nAlpha );
-	vgui::surface()->DrawSetTexture( m_iFadeImageID );
-	vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
-	return;
-
-done:
-	m_iFadeImageID = -1;
-	m_flFadeStartTime = Plat_FloatTime();
-	m_flFadeHoldTime = 0.0f;
-	m_flFadeOutTime = 0.0f;
+		if ( flAlpha > FLT_EPSILON )
+		{
+			vgui::surface()->DrawSetColor( 255, 255, 255, flAlpha * 255.0f );
+			vgui::surface()->DrawSetTexture( m_iFadeImageID );
+			vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		}
+		else
+		{
+			m_iFadeImageID = -1;
+			m_flFadeStartTime = Plat_FloatTime();
+			m_flFadeHoldTime = 0.0f;
+			m_flFadeOutTime = 0.0f;
+		}
+	}
 }
 
 //=============================================================================
@@ -378,12 +367,12 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 		if ( nPriority == WPRI_LOADINGPLAQUE && !(ePolicy & CLOSE_POLICY_EVEN_LOADING) )
 			continue;
 
-		if ( nPriority == WPRI_MESSAGE && !(ePolicy & CLOSE_POLICY_EVEN_MSGS) )
-			continue;
-
-		pFrame->Close();
-		m_Frames[i] = NULL;
-		m_ActiveWindow[ nPriority ] = WT_NONE;
+		if ( nPriority != WPRI_MESSAGE || (ePolicy & CLOSE_POLICY_EVEN_MSGS) )
+		{
+			pFrame->Close();
+			m_Frames[i] = NULL;
+			m_ActiveWindow[ nPriority ] = WT_NONE;
+		}
 	}
 }
 
@@ -539,11 +528,8 @@ void CBlackMesaBasePanel::DrawBorderedRect( int nStyle, int x, int y, int wide, 
 {
 	BorderStyle_t &style = GetSingleton().m_BorderStyles[nStyle];
 
-	int x1 = x + wide;
-	int y1 = y + tall;
-
 	vgui::surface()->DrawSetColor( style.m_BgColor );
-	vgui::surface()->DrawFilledRect( x, y, x1, y1 );
+	vgui::surface()->DrawFilledRect( x, y, x + wide, y + tall );
 
 	if ( style.m_nBorderFlags > 0 && style.m_nBorderSize > 0 )
 	{
@@ -551,19 +537,19 @@ void CBlackMesaBasePanel::DrawBorderedRect( int nStyle, int x, int y, int wide, 
 
 		if ( style.m_nBorderFlags & 1 )
 		{
-			vgui::surface()->DrawFilledRect( x, y, x1, y + style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x, y, x + wide, y + style.m_nBorderSize );
 		}
 		if ( style.m_nBorderFlags & 2 )
 		{
-			vgui::surface()->DrawFilledRect( x, y1 - style.m_nBorderSize, x1, y1 );
+			vgui::surface()->DrawFilledRect( x, y + tall - style.m_nBorderSize, x + wide, y + tall );
 		}
 		if ( style.m_nBorderFlags & 4 )
 		{
-			vgui::surface()->DrawFilledRect( x, y + style.m_nBorderSize, x + style.m_nBorderSize, y1 - style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x, y + style.m_nBorderSize, x + style.m_nBorderSize, y + tall - style.m_nBorderSize );
 		}
 		if ( style.m_nBorderFlags & 8 )
 		{
-			vgui::surface()->DrawFilledRect( x1 - style.m_nBorderSize, y + style.m_nBorderSize, x1, y1 - style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x + wide - style.m_nBorderSize, y + style.m_nBorderSize, x + wide, y + tall - style.m_nBorderSize );
 		}
 	}
 }
@@ -633,16 +619,13 @@ void CBlackMesaBasePanel::DrawGradientRect( int x, int y, int wide, int tall, in
 //=============================================================================
 void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wide, int tall, vgui::HFont hFont, const Color &color, const wchar_t *pText, int *pRight, int *pBottom )
 {
-	if ( !hFont )
-		return;
-
-	if ( !pText )
+	if ( !hFont || !pText )
 		return;
 
 	int textWide = 0, textTall = 0;
 	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
 
-	int xOffset = 0;
+	int xOffset;
 	switch ( nAlignment )
 	{
 	case vgui::Label::a_northeast:
@@ -654,6 +637,9 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	case vgui::Label::a_center:
 	case vgui::Label::a_south:
 		xOffset = ( wide - textWide ) / 2;
+		break;
+	default:
+		xOffset = 0;
 		break;
 	}
 
@@ -824,33 +810,33 @@ void CBlackMesaBasePanel::PaintBackground()
 	if ( m_bLevelLoading )
 		return;
 
-	if ( GameUI().IsInLevel() && !GameUI().IsInBackgroundLevel() )
-		return;
-
-	int wide, tall;
-	GetSize( wide, tall );
-
-	if ( engine->IsDrawingLoadingImage() )
+	if ( !GameUI().IsInLevel() || GameUI().IsInBackgroundLevel() )
 	{
-		vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
-		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
-		return;
-	}
+		int wide, tall;
+		GetSize( wide, tall );
 
-	if ( !m_bLoadingFromBackgroundMap && !GameUI().IsInBackgroundLevel() )
-	{
-		UpdateBackgroundMusic();
+		if ( engine->IsTransitioningToLoad() )
+		{
+			vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
+			vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
+			return;
+		}
+
+		if ( !IsMenuBackgroundMap() )
+		{
+			UpdateBackgroundMusic();
+
+			vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+			vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
+			vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		}
+
+		DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
 
 		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-		vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
-		vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		vgui::surface()->DrawSetTexture( m_iLogoImageID );
+		vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 	}
-
-	DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
-
-	vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-	vgui::surface()->DrawSetTexture( m_iLogoImageID );
-	vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 }
 
 //=============================================================================
@@ -1030,6 +1016,11 @@ CBlackMesaBasePanel::CBlackMesaBasePanel() :
 	m_nMenuMusicGuid( 0 )
 {
 	m_CFactoryBasePanel = this;
+
+	if ( steamapicontext && steamapicontext->SteamUtils() )
+	{
+		steamapicontext->SteamUtils()->SetOverlayNotificationPosition( k_EPositionTopRight );
+	}
 
 	MakePopup( false, false );
 

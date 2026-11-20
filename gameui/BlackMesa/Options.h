@@ -41,7 +41,33 @@
 const char *UTIL_Parse( const char *data, char *token, int sizeofToken );
 int GetScreenAspectMode( int width, int height );
 
-class Options;
+//=============================================================================
+class Options : public CBlackMesaBaseFrame
+{
+	DECLARE_CLASS_SIMPLE( Options, CBlackMesaBaseFrame );
+
+public:
+	Options( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
+	~Options();
+
+	static Options *Create( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
+
+	GenericPanelList *GetOptionsList() { return m_pOptionsList; }
+
+	void RefreshList();
+
+	virtual void OnCommand( const char *command );
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+
+	virtual void ResetOptions() {}
+	virtual void ApplyOptions() {}
+	virtual void DefaultOptions() {}
+	virtual void PopulateOptions() {}
+
+protected:
+	GenericPanelList *m_pOptionsList;
+};
+
 
 //=============================================================================
 class COptions_Item : public vgui::EditablePanel
@@ -49,7 +75,14 @@ class COptions_Item : public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( COptions_Item, vgui::EditablePanel );
 
 public:
-	COptions_Item( Options *pParent, const char *pName );
+	COptions_Item( Options *pParent, const char *pName ) :
+		BaseClass( pParent, pName ),
+		m_pList( pParent->GetOptionsList() ),
+		m_BgColor()
+	{
+		SetPaintBackgroundEnabled( true );
+		SetMouseInputEnabled( true );
+	}
 
 	virtual void OnCursorEntered() {}
 
@@ -152,7 +185,18 @@ class COptionsCvarSlider_Item : public COptions_Item
 	DECLARE_CLASS_SIMPLE( COptionsCvarSlider_Item, COptions_Item );
 
 public:
-	COptionsCvarSlider_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvarName, float flMin, float flMax );
+	COptionsCvarSlider_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvarName, float flMin, float flMax ) :
+		BaseClass( pParent, pName )
+	{
+		SetProportional( true );
+
+		m_pSlider = new CCvarSlider( this, "Slider", "", flMin, flMax, pCvarName, false );
+		m_pLabel = new vgui::Label( this, "Label", pLabel );
+		m_pLabel->DisableMouseInputForThisPanel( true );
+		m_pEntry = new vgui::TextEntry( this, "Entry" );
+
+		m_flInitialValue = m_pSlider->GetSliderValue();
+	}
 
 	~COptionsCvarSlider_Item()
 	{
@@ -234,12 +278,307 @@ private:
 };
 
 //=============================================================================
+class COptionsDropDown_Item : public COptions_Item, public FlyoutMenuListener
+{
+	DECLARE_CLASS_SIMPLE( COptionsDropDown_Item, COptions_Item );
+
+public:
+	COptionsDropDown_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvar1, const char *pCvar2, const char *pCvar3 ) :
+		BaseClass( pParent, pName ),
+		m_Cvar1( pCvar1 ),
+		m_Cvar2( pCvar2 ),
+		m_Cvar3( pCvar3 )
+	{
+		SetProportional( true );
+
+		m_pDropDown = new DropDownMenu( this, "DropDown" );
+		m_pLabel = new vgui::Label( this, "Label", pLabel );
+		m_pLabel->DisableMouseInputForThisPanel( true );
+		m_pFlyout = new FlyoutMenu( this, "FlyoutMenu" );
+		m_pButton = new HybridButton( m_pDropDown, "BtnDropButton", "----------------" );
+
+		m_nCurrent = -1;
+		m_nInitial = -1;
+
+		m_pFlyout->SetListener( this );
+	}
+
+	~COptionsDropDown_Item()
+	{
+		Revert();
+	}
+
+	virtual void ApplyChanges()
+	{
+		m_nInitial = m_nCurrent;
+		if ( !m_Items.IsValidIndex( m_nInitial ) )
+			return;
+
+		if ( !m_Cvar1.IsValid() )
+			return;
+
+		KeyValues *pCommand = m_Items[m_nInitial]->GetCommand();
+		if ( !pCommand )
+			return;
+
+		const char *pszCommand = pCommand->GetString( "command", NULL );
+		if ( !pszCommand )
+			return;
+
+		int nValue1, nValue2, nValue3;
+		int nValues = sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
+		if ( nValues >= 3 )
+		{
+			if ( m_Cvar3.IsValid() )
+			{
+				m_Cvar3.SetValue( nValue3 );
+			}
+		}
+		if ( nValues >= 2 )
+		{
+			if ( m_Cvar2.IsValid() )
+			{
+				m_Cvar2.SetValue( nValue2 );
+			}
+		}
+		if ( nValues >= 1 )
+		{
+			m_Cvar1.SetValue( nValue1 );
+		}
+	}
+
+	virtual void Revert()
+	{
+		SetCurrentItem( m_nInitial );
+	}
+
+	virtual void SetDefault( KeyValues *pDefaults = NULL )
+	{
+		int nDefault1 = 0;
+		int nDefault2 = 0;
+		int nDefault3 = 0;
+
+		if ( m_Cvar1.IsValid() )
+		{
+			nDefault1 = pDefaults ? pDefaults->GetInt( CFmtStr( "ConVar.%s", m_Cvar1.GetName() ), atoi( m_Cvar1.GetDefault() ) ) : atoi( m_Cvar1.GetDefault() );
+		}
+		if ( m_Cvar2.IsValid() )
+		{
+			nDefault2 = pDefaults ? pDefaults->GetInt( CFmtStr( "ConVar.%s", m_Cvar2.GetName() ), atoi( m_Cvar2.GetDefault() ) ) : atoi( m_Cvar2.GetDefault() );
+		}
+		if ( m_Cvar3.IsValid() )
+		{
+			nDefault3 = pDefaults ? pDefaults->GetInt( CFmtStr( "ConVar.%s", m_Cvar3.GetName() ), atoi( m_Cvar3.GetDefault() ) ) : atoi( m_Cvar3.GetDefault() );
+		}
+
+		if ( m_Cvar1.IsValid() )
+		{
+			for ( int i = 0; i < m_Items.Count(); i++ )
+			{
+				if ( m_Items[i]->GetCommand() )
+				{
+					const char *pszCommand = m_Items[i]->GetCommand()->GetString( "command", NULL );
+					if ( !pszCommand || !*pszCommand )
+						continue;
+
+					int nValue1, nValue2, nValue3;
+					sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
+					if ( nDefault1 == m_Cvar1.GetInt() &&
+						( !m_Cvar2.IsValid() || nDefault2 == m_Cvar2.GetInt() ) &&
+						( !m_Cvar3.IsValid() || nDefault3 == m_Cvar3.GetInt() ) )
+					{
+						m_nInitial = m_Items.Count() - 1;
+						SetCurrentItem( m_nInitial );
+						return;
+					}
+				}
+			}
+		}
+
+		SetCurrentItem( 0 );
+	}
+
+	virtual void OnNotifyChildFocus( vgui::Panel *child ) {}
+
+	virtual void OnFlyoutMenuOpened( vgui::Panel *flyFrom )
+	{
+		vgui::Panel *pBasePanel = CBlackMesaBasePanel::GetSingletonPtr();
+
+		int x0, y0, x1, y1;
+		vgui::VPANEL vpDropDown = m_pDropDown->GetVPanel();
+		vgui::ipanel()->GetClipRect( vpDropDown, x0, y0, x1, y1 );
+		int wide = x1 - x0;
+		int tall = y1 - y0;
+
+		m_pFlyout->SetParent( pBasePanel );
+		pBasePanel->ScreenToLocal( x0, y0 );
+
+		int nSpacing = tall / 6;
+		m_pFlyout->SetBounds( x0, y0 + tall, wide, tall * m_Items.Count() + ( m_Items.Count() + 1 ) * nSpacing );
+
+		for ( int i = 0; i < m_Items.Count(); i++ )
+		{
+			m_Items[i]->SetBounds( nSpacing, nSpacing + i * ( nSpacing + tall ), wide - nSpacing * 2, tall );
+		}
+	}
+
+	virtual void OnFlyoutMenuClose( vgui::Panel *flyTo )
+	{
+		m_pFlyout->SetParent( this );
+	}
+
+	virtual void OnFlyoutMenuCancelled()
+	{
+		m_pFlyout->SetParent( this );
+	}
+
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
+	{
+		BaseClass::ApplySchemeSettings( pScheme );
+
+		LoadControlSettings( "resource/gameui/options_dropdown_item.res" );
+		SetCurrentItem( m_nInitial );
+	}
+
+	virtual void OnCommand( const char *command )
+	{
+		for ( int i = 0; i < m_Items.Count(); i++ )
+		{
+			if ( m_Items[i]->GetCommand() )
+			{
+				if ( !stricmp( command, m_Items[i]->GetCommand()->GetString( "command", NULL ) ) )
+				{
+					SetCurrentItem( i );
+					break;
+				}
+			}
+		}
+
+		BaseClass::OnCommand( command );
+	}
+
+	void AddItem( const char *pszText, const char *pszCommand )
+	{
+		vgui::Panel *pTarget = GetParent();
+		HybridButton *pButton = new HybridButton( m_pFlyout, pszText, pszText, m_pFlyout, pszCommand );
+		pButton->AddActionSignalTarget( pTarget );
+		m_Items.AddToTail( pButton );
+
+		KeyValues *pSettings = new KeyValues( "BtnList" );
+		pSettings->SetInt( "autoResize", 0 );
+		pSettings->SetString( "style", "DropDown" );
+		pSettings->SetInt( "ActivationType", 1 );
+		pButton->ApplySettings( pSettings );
+		pButton->SetAllCaps( true );
+		pSettings->deleteThis();
+
+		if ( m_nInitial == -1 )
+		{
+			m_nInitial = 0;
+			SetCurrentItem( 0 );
+			return;
+		}
+
+		if ( m_Cvar1.IsValid() )
+		{
+			int nValue1, nValue2, nValue3;
+			sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
+			if ( nValue1 == m_Cvar1.GetInt() &&
+				( !m_Cvar2.IsValid() || nValue2 == m_Cvar2.GetInt() ) &&
+				( !m_Cvar3.IsValid() || nValue3 == m_Cvar3.GetInt() ) )
+			{
+				m_nInitial = m_Items.Count() - 1;
+				SetCurrentItem( m_Items.Count() - 1 );
+			}
+		}
+	}
+
+	int GetCurrentItem() { return m_nCurrent; }
+	int GetItemCount() { return m_Items.Count(); }
+
+	const char *GetCurrentItemCommand()
+	{
+		if ( m_nCurrent >= 0 && m_nCurrent < m_Items.Count() )
+		{
+			KeyValues *pCommand = m_Items[m_nCurrent]->GetCommand();
+			if ( pCommand )
+			{
+				return pCommand->GetString( "command", NULL );
+			}
+		}
+		return NULL;
+	}
+
+	void RemoveAllItems()
+	{
+		m_nCurrent = -1;
+		m_nInitial = -1;
+		for ( int i = 0; i < m_Items.Count(); i++ )
+		{
+			delete m_Items[i];
+			m_Items[i] = NULL;
+		}
+		m_Items.RemoveAll();
+	}
+
+	void SetCurrentItem( int nItem )
+	{
+		if ( nItem == -1 )
+		{
+			nItem = 0;
+		}
+
+		if ( m_nInitial == -1 )
+		{
+			m_nInitial = nItem;
+		}
+
+		if ( nItem >= 0 && nItem < m_Items.Count() )
+		{
+			m_nCurrent = nItem;
+
+			char szText[256];
+			m_Items[nItem]->GetText( szText, sizeof( szText ) );
+			m_pButton->SetText( szText );
+			m_pDropDown->SetCurrentSelection( m_pButton->GetName() );
+		}
+	}
+
+protected:
+	DropDownMenu *m_pDropDown;
+	FlyoutMenu *m_pFlyout;
+	HybridButton *m_pButton;
+	vgui::Label *m_pLabel;
+	ConVarRef m_Cvar1;
+	ConVarRef m_Cvar2;
+	ConVarRef m_Cvar3;
+	int m_nCurrent;
+	int m_nInitial;
+	CUtlVector< HybridButton * > m_Items;
+};
+
+//=============================================================================
 class COptionsKeyBinding_Item : public COptions_Item
 {
 	DECLARE_CLASS_SIMPLE( COptionsKeyBinding_Item, COptions_Item );
 
 public:
-	COptionsKeyBinding_Item( Options *pParent, const char *pName, const char *pBinding, const char *pDescription );
+	COptionsKeyBinding_Item( Options *pParent, const char *pName, const char *pBinding, const char *pDescription ) :
+		BaseClass( pParent, pName ),
+		m_Binding( pBinding ),
+		m_KeyName( "" ),
+		m_bCapturing( false )
+	{
+		SetProportional( true );
+
+		m_pDescriptionLabel = new vgui::Label( this, "DescriptionLabel", pDescription );
+		m_pDescriptionLabel->DisableMouseInputForThisPanel( true );
+		m_pKeyLabel = new vgui::Label( this, "KeyLabel", "" );
+		m_pKeyLabel->DisableMouseInputForThisPanel( true );
+
+		SetMouseInputEnabled( true );
+		SetKeyBoardInputEnabled( true );
+	}
 
 	~COptionsKeyBinding_Item()
 	{
@@ -361,356 +700,6 @@ private:
 	CUtlString m_KeyName;
 	bool m_bCapturing;
 };
-
-//=============================================================================
-class COptionsDropDown_Item : public COptions_Item, public FlyoutMenuListener
-{
-	DECLARE_CLASS_SIMPLE( COptionsDropDown_Item, COptions_Item );
-
-public:
-	COptionsDropDown_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvar1, const char *pCvar2, const char *pCvar3 );
-
-	~COptionsDropDown_Item()
-	{
-		Revert();
-	}
-
-	virtual void ApplyChanges()
-	{
-		m_nInitial = m_nCurrent;
-		if ( !m_Items.IsValidIndex( m_nInitial ) )
-			return;
-
-		if ( !m_Cvar1.IsValid() )
-			return;
-
-		KeyValues *pCommand = m_Items[m_nInitial]->GetCommand();
-		if ( !pCommand )
-			return;
-
-		const char *pszCommand = pCommand->GetString( "command", NULL );
-		if ( !pszCommand )
-			return;
-
-		int nValue1, nValue2, nValue3;
-		int nValues = sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
-		if ( nValues >= 3 )
-		{
-			if ( m_Cvar3.IsValid() )
-			{
-				m_Cvar3.SetValue( nValue3 );
-			}
-		}
-		if ( nValues >= 2 )
-		{
-			if ( m_Cvar2.IsValid() )
-			{
-				m_Cvar2.SetValue( nValue2 );
-			}
-		}
-		if ( nValues >= 1 )
-		{
-			m_Cvar1.SetValue( nValue1 );
-		}
-	}
-
-	virtual void Revert()
-	{
-		SetCurrentItem( m_nInitial );
-	}
-
-	virtual void SetDefault( KeyValues *pDefaults = NULL )
-	{
-		int nDefault1 = 0;
-		int nDefault2 = 0;
-		int nDefault3 = 0;
-
-		if ( m_Cvar1.IsValid() )
-		{
-			nDefault1 = pDefaults ? pDefaults->GetInt( CFmtStr( "ConVar.%s", m_Cvar1.GetName() ), atoi( m_Cvar1.GetDefault() ) ) : atoi( m_Cvar1.GetDefault() );
-		}
-		if ( m_Cvar2.IsValid() )
-		{
-			nDefault2 = pDefaults ? pDefaults->GetInt( CFmtStr( "ConVar.%s", m_Cvar2.GetName() ), atoi( m_Cvar2.GetDefault() ) ) : atoi( m_Cvar2.GetDefault() );
-		}
-		if ( m_Cvar3.IsValid() )
-		{
-			nDefault3 = pDefaults ? pDefaults->GetInt( CFmtStr( "ConVar.%s", m_Cvar3.GetName() ), atoi( m_Cvar3.GetDefault() ) ) : atoi( m_Cvar3.GetDefault() );
-		}
-
-		if ( m_Cvar1.IsValid() )
-		{
-			for ( int i = 0; i < m_Items.Count(); i++ )
-			{
-				KeyValues *pCommand = m_Items[i]->GetCommand();
-				if ( !pCommand )
-					continue;
-
-				const char *pszCommand = pCommand->GetString( "command", NULL );
-				if ( !pszCommand || !*pszCommand )
-					continue;
-
-				int nValue1, nValue2, nValue3;
-				sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
-				if ( nDefault1 == m_Cvar1.GetInt() &&
-					( !m_Cvar2.IsValid() || nDefault2 == m_Cvar2.GetInt() ) &&
-					( !m_Cvar3.IsValid() || nDefault3 == m_Cvar3.GetInt() ) )
-				{
-					m_nInitial = m_Items.Count() - 1;
-					SetCurrentItem( m_nInitial );
-					return;
-				}
-			}
-		}
-
-		SetCurrentItem( 0 );
-	}
-
-	virtual void OnNotifyChildFocus( vgui::Panel *child ) {}
-
-	virtual void OnFlyoutMenuOpened( vgui::Panel *flyFrom )
-	{
-		vgui::Panel *pBasePanel = CBlackMesaBasePanel::GetSingletonPtr();
-
-		int x0, y0, x1, y1;
-		vgui::VPANEL vpDropDown = m_pDropDown->GetVPanel();
-		vgui::ipanel()->GetClipRect( vpDropDown, x0, y0, x1, y1 );
-		int wide = x1 - x0;
-		int tall = y1 - y0;
-
-		m_pFlyout->SetParent( pBasePanel );
-		pBasePanel->ScreenToLocal( x0, y0 );
-
-		int nSpacing = tall / 6;
-		m_pFlyout->SetBounds( x0, y0 + tall, wide, tall * m_Items.Count() + ( m_Items.Count() + 1 ) * nSpacing );
-
-		int y = nSpacing;
-		for ( int i = 0; i < m_Items.Count(); i++ )
-		{
-			m_Items[i]->SetBounds( nSpacing, y, wide - nSpacing * 2, tall );
-			y += nSpacing + tall;
-		}
-	}
-
-	virtual void OnFlyoutMenuClose( vgui::Panel *flyTo )
-	{
-		m_pFlyout->SetParent( this );
-	}
-
-	virtual void OnFlyoutMenuCancelled()
-	{
-		m_pFlyout->SetParent( this );
-	}
-
-	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
-	{
-		BaseClass::ApplySchemeSettings( pScheme );
-
-		LoadControlSettings( "resource/gameui/options_dropdown_item.res" );
-		SetCurrentItem( m_nInitial );
-	}
-
-	virtual void OnCommand( const char *command )
-	{
-		for ( int i = 0; i < m_Items.Count(); i++ )
-		{
-			KeyValues *pCommand = m_Items[i]->GetCommand();
-			if ( pCommand && !stricmp( command, m_Items[i]->GetCommand()->GetString( "command", NULL ) ) )
-			{
-				SetCurrentItem( i );
-				break;
-			}
-		}
-
-		BaseClass::OnCommand( command );
-	}
-
-	void AddItem( const char *pszText, const char *pszCommand )
-	{
-		vgui::Panel *pTarget = GetParent();
-		HybridButton *pButton = new HybridButton( m_pFlyout, pszText, pszText, m_pFlyout, pszCommand );
-		pButton->AddActionSignalTarget( pTarget );
-		m_Items.AddToTail( pButton );
-
-		KeyValues *pSettings = new KeyValues( "BtnList" );
-		pSettings->SetInt( "autoResize", 0 );
-		pSettings->SetString( "style", "DropDown" );
-		pSettings->SetInt( "ActivationType", 1 );
-		pButton->ApplySettings( pSettings );
-		pButton->SetAllCaps( true );
-		pSettings->deleteThis();
-
-		if ( m_nInitial == -1 )
-		{
-			m_nInitial = 0;
-			SetCurrentItem( 0 );
-			return;
-		}
-
-		if ( m_Cvar1.IsValid() )
-		{
-			int nValue1, nValue2, nValue3;
-			sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
-			if ( nValue1 == m_Cvar1.GetInt() &&
-				( !m_Cvar2.IsValid() || nValue2 == m_Cvar2.GetInt() ) &&
-				( !m_Cvar3.IsValid() || nValue3 == m_Cvar3.GetInt() ) )
-			{
-				m_nInitial = m_Items.Count() - 1;
-				SetCurrentItem( m_Items.Count() - 1 );
-			}
-		}
-	}
-
-	int GetCurrentItem() { return m_nCurrent; }
-	int GetItemCount() { return m_Items.Count(); }
-
-	const char *GetCurrentItemCommand()
-	{
-		if ( m_nCurrent >= 0 && m_nCurrent < m_Items.Count() )
-		{
-			KeyValues *pCommand = m_Items[m_nCurrent]->GetCommand();
-			if ( pCommand )
-			{
-				return pCommand->GetString( "command", NULL );
-			}
-		}
-		return NULL;
-	}
-
-	void RemoveAllItems()
-	{
-		m_nCurrent = -1;
-		m_nInitial = -1;
-		for ( int i = 0; i < m_Items.Count(); i++ )
-		{
-			delete m_Items[i];
-			m_Items[i] = NULL;
-		}
-		m_Items.RemoveAll();
-	}
-
-	void SetCurrentItem( int nItem )
-	{
-		if ( nItem == -1 )
-		{
-			nItem = 0;
-		}
-
-		if ( m_nInitial == -1 )
-		{
-			m_nInitial = nItem;
-		}
-
-		if ( nItem >= 0 && nItem < m_Items.Count() )
-		{
-			m_nCurrent = nItem;
-
-			char szText[256];
-			m_Items[nItem]->GetText( szText, sizeof( szText ) );
-			m_pButton->SetText( szText );
-			m_pDropDown->SetCurrentSelection( m_pButton->GetName() );
-		}
-	}
-
-protected:
-	DropDownMenu *m_pDropDown;
-	FlyoutMenu *m_pFlyout;
-	HybridButton *m_pButton;
-	vgui::Label *m_pLabel;
-	ConVarRef m_Cvar1;
-	ConVarRef m_Cvar2;
-	ConVarRef m_Cvar3;
-	int m_nCurrent;
-	int m_nInitial;
-	CUtlVector< HybridButton * > m_Items;
-};
-
-//=============================================================================
-class Options : public CBlackMesaBaseFrame
-{
-	DECLARE_CLASS_SIMPLE( Options, CBlackMesaBaseFrame );
-
-public:
-	Options( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
-	~Options();
-
-	static Options *Create( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
-
-	GenericPanelList *GetOptionsList() { return m_pOptionsList; }
-
-	void RefreshList();
-
-	virtual void OnCommand( const char *command );
-	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
-
-	virtual void ResetOptions() {}
-	virtual void ApplyOptions() {}
-	virtual void DefaultOptions() {}
-	virtual void PopulateOptions() {}
-
-protected:
-	GenericPanelList *m_pOptionsList;
-};
-
-//=============================================================================
-inline COptions_Item::COptions_Item( Options *pParent, const char *pName ) :
-	BaseClass( pParent, pName ),
-	m_pList( pParent->GetOptionsList() ),
-	m_BgColor()
-{
-	SetPaintBackgroundEnabled( true );
-	SetMouseInputEnabled( true );
-}
-
-inline COptionsCvarSlider_Item::COptionsCvarSlider_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvarName, float flMin, float flMax ) :
-	BaseClass( pParent, pName )
-{
-	SetProportional( true );
-
-	m_pSlider = new CCvarSlider( this, "Slider", "", flMin, flMax, pCvarName, false );
-	m_pLabel = new vgui::Label( this, "Label", pLabel );
-	m_pLabel->DisableMouseInputForThisPanel( true );
-	m_pEntry = new vgui::TextEntry( this, "Entry" );
-
-	m_flInitialValue = m_pSlider->GetSliderValue();
-}
-
-inline COptionsKeyBinding_Item::COptionsKeyBinding_Item( Options *pParent, const char *pName, const char *pBinding, const char *pDescription ) :
-	BaseClass( pParent, pName ),
-	m_Binding( pBinding ),
-	m_KeyName( "" ),
-	m_bCapturing( false )
-{
-	SetProportional( true );
-
-	m_pDescriptionLabel = new vgui::Label( this, "DescriptionLabel", pDescription );
-	m_pDescriptionLabel->DisableMouseInputForThisPanel( true );
-	m_pKeyLabel = new vgui::Label( this, "KeyLabel", "" );
-	m_pKeyLabel->DisableMouseInputForThisPanel( true );
-
-	SetMouseInputEnabled( true );
-	SetKeyBoardInputEnabled( true );
-}
-
-inline COptionsDropDown_Item::COptionsDropDown_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvar1, const char *pCvar2, const char *pCvar3 ) :
-	BaseClass( pParent, pName ),
-	m_Cvar1( pCvar1 ),
-	m_Cvar2( pCvar2 ),
-	m_Cvar3( pCvar3 )
-{
-	SetProportional( true );
-
-	m_pDropDown = new DropDownMenu( this, "DropDown" );
-	m_pLabel = new vgui::Label( this, "Label", pLabel );
-	m_pLabel->DisableMouseInputForThisPanel( true );
-	m_pFlyout = new FlyoutMenu( this, "FlyoutMenu" );
-	m_pButton = new HybridButton( m_pDropDown, "BtnDropButton", "----------------" );
-
-	m_nCurrent = -1;
-	m_nInitial = -1;
-
-	m_pFlyout->SetListener( this );
-}
 
 //=============================================================================
 class GameOptions : public Options
@@ -868,7 +857,7 @@ public:
 private:
 	void ParseActionDescriptions()
 	{
-		if ( m_KeyBindings.Count() )
+		if ( m_KeyBindings.Count() > 0 )
 		{
 			for ( int i = m_KeyBindings.Count() - 1; i >= 0; i-- )
 			{
@@ -1247,7 +1236,7 @@ public:
 
 		int nWidth = -1, nHeight = -1;
 		int nWindowed = 0;
-		bool bBorderless;
+		bool bBorderless = false;
 
 		const char *pszResolution = m_pResolution->GetCurrentItemCommand();
 		if ( pszResolution )
@@ -1259,12 +1248,16 @@ public:
 		if ( pszDisplayMode )
 		{
 			sscanf( pszDisplayMode, "wmode_%i", &nWindowed );
-			bBorderless = ( nWindowed == 2 );
-			nWindowed = clamp( nWindowed, 0, 1 );
-		}
-		else
-		{
-			bBorderless = false;
+			if ( nWindowed == 2 )
+			{
+				bBorderless = true;
+				nWindowed = 1;
+			}
+			else
+			{
+				bBorderless = false;
+				nWindowed = clamp( nWindowed, 0, 1 );
+			}
 		}
 
 		if ( config.m_VideoMode.m_Width != nWidth || config.m_VideoMode.m_Height != nHeight || config.Windowed() != nWindowed || config.NoWindowBorder() != bBorderless )
