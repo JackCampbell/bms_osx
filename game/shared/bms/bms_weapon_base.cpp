@@ -67,6 +67,9 @@ BEGIN_DATADESC( CBlackMesaBaseWeapon )
 #endif
 END_DATADESC()
 
+#ifdef CLIENT_DLL
+IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
+#endif
 BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponData )
 #ifdef CLIENT_DLL
 	RecvPropBool( RECVINFO( m_bReleasedAttack1Button ) ),
@@ -82,8 +85,10 @@ BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponD
 	SendPropBool( SENDINFO( m_bIsLowered ) ),
 #endif
 END_NETWORK_TABLE()
-
+#ifndef CLIENT_DLL
 IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
+#endif
+#line 87
 
 BEGIN_NETWORK_TABLE( CBlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
 #ifdef CLIENT_DLL
