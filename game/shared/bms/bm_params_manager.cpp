@@ -184,7 +184,7 @@ void CParamsManager::LevelInitPreEntity( void )
 		{
 			pWorkshop->GetSubscribedAddons( addons );
 		}
-		bHasWorkshopAddons = addons.Count() > 0;
+		if ( addons.Count() > 0 ) bHasWorkshopAddons = true;
 	}
 
 	if ( m_bHasWorkshopAddons != bHasWorkshopAddons )

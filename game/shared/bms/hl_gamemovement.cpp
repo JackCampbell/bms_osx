@@ -464,18 +464,21 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 		}
 	}
 #line 468
-	if ( player->GetMoveType() != MOVETYPE_LADDER && player->GetGroundEntity() )
+	if ( player->GetMoveType() != MOVETYPE_LADDER )
 	{
-		Vector vecForward;
-		AngleVectors( mv->m_vecAngles, &vecForward );
-		if ( fabs( vecForward.z ) == 1.0f )
-			return false;
+		if ( player->GetGroundEntity() )
+		{
+			Vector vecForward;
+			AngleVectors( mv->m_vecAngles, &vecForward );
+			if ( fabs( vecForward.z ) == 1.0f )
+				return false;
 
-		Vector2D vecForward2D = vecForward.AsVector2D();
-		Vector2DNormalize( vecForward2D );
-		Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
-		Vector2DNormalize( vecToLadder );
-		return DotProduct2D( vecForward2D, vecToLadder ) >= sv_ladder_mount_dot.GetFloat();
+			Vector2D vecForward2D = vecForward.AsVector2D();
+			vecForward2D.NormalizeInPlace();
+			Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
+			vecToLadder.NormalizeInPlace();
+			return sv_ladder_mount_dot.GetFloat() <= DotProduct2D( vecForward2D, vecToLadder );
+		}
 	}
 
 	return true;

@@ -115,36 +115,35 @@ public:
 	virtual void	PrimaryAttackNPC( void )
 	{
 		CAI_BaseNPC *pNPC = GetOwner()->MyNPCPointer();
-		if ( !pNPC )
-			return;
-
-		pNPC->RemoveAmmo( 1, GetPrimaryAmmoType() );
-		WeaponSound( SINGLE );
-
-		Vector vecTarget;
-		if ( pNPC->GetEnemy() )
+		if ( pNPC )
 		{
-			vecTarget = pNPC->GetEnemy()->BodyTarget( pNPC->GetAbsOrigin(), true );
+			pNPC->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			WeaponSound( SINGLE );
+
+			Vector vecTarget;
+			if ( pNPC->GetEnemy() )
+			{
+				vecTarget = pNPC->GetEnemy()->BodyTarget( pNPC->GetAbsOrigin(), true );
+			}
+			else
+			{
+				trace_t tr;
+				CTraceFilterSkipTwoEntities filter( pNPC, this, COLLISION_GROUP_NONE );
+				UTIL_TraceHull( pNPC->EyePosition(), pNPC->EyePosition() + pNPC->EyeDirection3D() * MAX_TRACE_LENGTH,
+					Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
+				vecTarget = tr.endpos;
+			}
+
+			CBlackMesaBaseDetonator *pRocket = CBlackMesaBaseDetonator::Create( DETENATOR_RPG, vecTarget, sk_detenator_rpg_intial_speed.GetFloat(), pNPC, NULL );
+			if ( m_hHomingGrenade )
+				static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() )->SetDetonateTimer( 0.0f );
+			m_hHomingGrenade = pRocket;
+
+			Vector vecMuzzle = EyePosition();
+			GetAttachment( "muzzle", vecMuzzle );
+			pRocket->SetAbsOrigin( vecMuzzle );
+			UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
 		}
-		else
-		{
-			trace_t tr;
-			CTraceFilterSkipTwoEntities filter( pNPC, this, COLLISION_GROUP_NONE );
-			UTIL_TraceHull( pNPC->EyePosition(), pNPC->EyePosition() + pNPC->EyeDirection3D() * MAX_TRACE_LENGTH,
-				Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
-			vecTarget = tr.endpos;
-		}
-
-		CBlackMesaBaseDetonator *pRocket = CBlackMesaBaseDetonator::Create( DETENATOR_RPG, vecTarget, sk_detenator_rpg_intial_speed.GetFloat(), pNPC, NULL );
-		if ( m_hHomingGrenade )
-			static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() )->SetDetonateTimer( 0.0f );
-		m_hHomingGrenade = pRocket;
-
-		Vector vecMuzzle = EyePosition();
-		GetAttachment( "muzzle", vecMuzzle );
-		pRocket->SetAbsOrigin( vecMuzzle );
-
-		UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
 	}
 #endif
 

@@ -67,6 +67,8 @@ BEGIN_DATADESC( CBlackMesaBaseWeapon )
 #endif
 END_DATADESC()
 
+IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
+
 BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponData )
 #ifdef CLIENT_DLL
 	RecvPropBool( RECVINFO( m_bReleasedAttack1Button ) ),
@@ -82,8 +84,6 @@ BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponD
 	SendPropBool( SENDINFO( m_bIsLowered ) ),
 #endif
 END_NETWORK_TABLE()
-
-IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
 
 BEGIN_NETWORK_TABLE( CBlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
 #ifdef CLIENT_DLL
@@ -109,7 +109,7 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeapon )
 END_PREDICTION_DATA()
 
 #ifndef CLIENT_DLL
-ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT );
+ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT, "" );
 #endif
 
 bool CBlackMesaBaseWeapon::ForceWeaponSwitch( void ) const
@@ -1100,6 +1100,18 @@ void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 	UpdateButtons();
 }
 
+FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
+{
+	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	{
+		flLastTime = gpGlobals->curtime;
+		nCount = 0;
+	}
+
+	nCount++;
+	return nCount <= limit.GetInt();
+}
+
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
 {
 	if ( !GetBlackMesaWpnData().m_szTracer[0] )
@@ -1116,22 +1128,10 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 		return;
 	}
 
-	int nEffects;
-	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime ) > 0.07 )
-	{
-		s_flEffectsFrameTime = gpGlobals->curtime;
-		nEffects = 1;
-	}
-	else
-	{
-		nEffects = s_numEffectsThisFrame + 1;
-	}
-	s_numEffectsThisFrame = nEffects;
-
-#ifdef CLIENT_DLL
-	if ( nEffects > sv_tracereffects_limit_general.GetInt() )
+	if ( !TracerEffectsUnderLimit( s_flEffectsFrameTime, s_numEffectsThisFrame, sv_tracereffects_limit_general ) )
 		return;
 
+#ifdef CLIENT_DLL
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
 	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
@@ -1146,11 +1146,9 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 
 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, GetMuzzleAttachmentIndex(), true );
 #else
-	if ( nEffects <= sv_tracereffects_limit_general.GetInt() )
-	{
-		Vector vecStart = vecTracerSrc;
-		UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, entindex(), m_iMuzzleAttachment, true );
-	}
+	Vector vecStart = vecTracerSrc;
+	int iEntIndex = entindex();
+	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, m_iMuzzleAttachment, true );
 #endif
 }
 

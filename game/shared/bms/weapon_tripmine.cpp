@@ -152,6 +152,7 @@ public:
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
+		CHandle< CBlackMesaBaseDetonator > hTripmine;
 		switch ( pEvent->Event() )
 		{
 		case EVENT_WEAPON_THROW:
@@ -176,7 +177,7 @@ public:
 						CWeapon_Tripmine::DeathNotice( m_TripmineList[0] );
 					}
 
-					CHandle< CBlackMesaBaseDetonator > hTripmine = pTripmine;
+					hTripmine = pTripmine;
 					hTripmine->AddNotifier( this );
 					m_TripmineList.AddToTail( hTripmine );
 				}

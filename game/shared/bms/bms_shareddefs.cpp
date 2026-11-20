@@ -592,8 +592,7 @@ bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vec
 	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
-	vecOrigin = pOwner->EyePosition();
-	vecOrigin.z -= 10.0f;
+	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
 	angAngles = pOwner->EyeAngles();
 
 	return true;
@@ -685,7 +684,7 @@ CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBa
 
 void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
 {
-	vec.Init();
+	vec.z = 0.0f; vec.y = 0.0f; vec.x = 0.0f;
 
 	if ( !pKV || !pszKey )
 		return;
