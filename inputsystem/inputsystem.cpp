@@ -26,7 +26,7 @@ static void initKeymap(void);
 //-----------------------------------------------------------------------------
 // Singleton instance
 //-----------------------------------------------------------------------------
-#if !defined( LINUX )
+#if !defined( LINUX ) && !defined( WIN32 )
 static CInputSystem g_InputSystem;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CInputSystem, IInputSystem, 
 						INPUTSYSTEM_INTERFACE_VERSION, g_InputSystem );
@@ -394,6 +394,34 @@ void CInputSystem::AttachToWindow( void* hWnd )
 int CInputSystem::ButtonMaskFromMouseWParam( WPARAM wParam, ButtonCode_t code, bool bDown ) const
 {
 	int nButtonMask = 0;
+
+#if defined( PLATFORM_WINDOWS )
+	if ( wParam & MK_LBUTTON )
+	{
+		nButtonMask |= 1;
+	}
+
+	if ( wParam & MK_RBUTTON )
+	{
+		nButtonMask |= 2;
+	}
+
+	if ( wParam & MK_MBUTTON )
+	{
+		nButtonMask |= 4;
+	}
+
+	if ( wParam & MS_MK_BUTTON4 )
+	{
+		nButtonMask |= 8;
+	}
+
+	if ( wParam & MS_MK_BUTTON5 )
+	{
+		nButtonMask |= 16;
+	}
+#endif
+
 	return nButtonMask;
 }
 
@@ -548,26 +576,6 @@ bool MapCocoaVirtualKeyToButtonCode( int nCocoaVirtualKeyCode, ButtonCode_t *pOu
 #elif defined( PLATFORM_WINDOWS_PC )
 void CInputSystem::PollInputState_Platform()
 {
-	if ( m_bPumpEnabled )
-	{
-		// Poll mouse + keyboard
-		MSG msg;
-		while ( PeekMessage( &msg, NULL, 0, 0, PM_REMOVE ) )
-		{
-			if ( msg.message == WM_QUIT )
-			{
-				PostEvent( IE_Quit, m_nLastSampleTick );
-				break;
-			}
-
-			TranslateMessage( &msg );
-			DispatchMessage( &msg );
-		}
-
-		// NOTE: Under some implementations of Win9x, 
-		// dispatching messages can cause the FPU control word to change
-		SetupFPUControlWord();
-	}
 }
 #endif // USE_SDL
 #line 840
@@ -662,19 +670,19 @@ void CInputSystem::UpdateMousePositionState( InputState_t &state, short x, short
 
 	state.m_pAnalogValue[ MOUSE_X ] = x;
 	state.m_pAnalogValue[ MOUSE_Y ] = y;
+	bool bMoved = false;
 	state.m_pAnalogDelta[ MOUSE_X ] = state.m_pAnalogValue[ MOUSE_X ] - nOldX;
 	state.m_pAnalogDelta[ MOUSE_Y ] = state.m_pAnalogValue[ MOUSE_Y ] - nOldY;
 
-	bool bMoved = false;
 	if ( state.m_pAnalogDelta[ MOUSE_X ] != 0 )
 	{
-		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_X, state.m_pAnalogValue[ MOUSE_X ], state.m_pAnalogDelta[ MOUSE_X ] );
 		bMoved = true;
+		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_X, state.m_pAnalogValue[ MOUSE_X ], state.m_pAnalogDelta[ MOUSE_X ] );
 	}
 	if ( state.m_pAnalogDelta[ MOUSE_Y ] != 0 )
 	{
-		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_Y, state.m_pAnalogValue[ MOUSE_Y ], state.m_pAnalogDelta[ MOUSE_Y ] );
 		bMoved = true;
+		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_Y, state.m_pAnalogValue[ MOUSE_Y ], state.m_pAnalogDelta[ MOUSE_Y ] );
 	}
 	if ( state.m_pAnalogDelta[ MOUSE_X ] != 0 || state.m_pAnalogDelta[ MOUSE_Y ] != 0 )
 	{
