@@ -32,7 +32,15 @@
 #include "KeyValues.h"
 #include "steam/steam_api.h"
 
+#ifdef WIN32
+#include "winlite.h"
+#ifdef CreateWindow
+#undef CreateWindow
+#endif
+#else
+#line 35
 #include <sys/time.h>
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -883,9 +891,17 @@ void CBlackMesaBasePanel::PlayGameStartupSound()
 	// did we find any?
 	if ( fileNames.Count() > 0 )
 	{
+#ifdef WIN32
+		SYSTEMTIME tm;
+		GetSystemTime( &tm );
+		int index = tm.wMilliseconds % fileNames.Count();
+#else
+#line 886
 		struct timeval tm;
 		gettimeofday( &tm, NULL );
 		int index = (tm.tv_usec/1000) % fileNames.Count();
+#endif
+#line 889
 
 		if ( fileNames.IsValidIndex( index ) && fileNames[index] )
 		{
