@@ -1693,8 +1693,15 @@ void CChangeLevel::ChangeLevelNow( CBaseEntity *pActivator )
 
 	Assert(!FStrEq(m_szMapName, ""));
 
+	if ( !engine->IsMapValid( m_szMapName ) )
+	{
+		engine->ClientCommand( UTIL_GetLocalPlayer()->edict(), "disconnect" );
+		return;
+	}
+
 	// Don't work in deathmatch
 	if ( g_pGameRules->IsDeathmatch() )
+#line 1698
 		return;
 
 	// Some people are firing these multiple times in a frame, disable
@@ -2556,7 +2563,7 @@ LINK_ENTITY_TO_CLASS( trigger_togglesave, CTriggerToggleSave );
 //-----------------------------------------------------------------------------
 void CTriggerToggleSave::Spawn( void )
 {
-	if ( g_pGameRules->IsDeathmatch() )
+	if ( g_pGameRules->IsDeathmatch() || ( UTIL_PlayerByIndex( 1 ) && !g_pGameRules->IsSavingAllowed() ) )
 	{
 		UTIL_Remove( this );
 		return;
@@ -2578,11 +2585,15 @@ void CTriggerToggleSave::Touch( CBaseEntity *pOther )
 	// Only save on clients
 	if ( !pOther->IsPlayer() )
 		return;
+
+	if ( !g_pGameRules->IsSavingAllowed() )
+		return;
     
 	// Can be re-enabled
 	m_bDisabled = true;
 
 	engine->ServerCommand( "autosave\n" );
+#line 2586
 }
 
 //-----------------------------------------------------------------------------
@@ -2618,13 +2629,15 @@ LINK_ENTITY_TO_CLASS( trigger_autosave, CTriggerSave );
 //-----------------------------------------------------------------------------
 void CTriggerSave::Spawn( void )
 {
-	if ( g_pGameRules->IsDeathmatch() )
+	if ( g_pGameRules->IsDeathmatch() || ( UTIL_PlayerByIndex( 1 ) && !g_pGameRules->IsSavingAllowed() ) )
 	{
 		UTIL_Remove( this );
 		return;
 	}
 
+	PrecacheScriptSound( "Player.Dev.Savesound" );
 	InitTrigger();
+#line 2628
 }
 
 
@@ -4718,8 +4731,11 @@ static void PlayCDTrack( int iTrack )
 	}
 	else
 	{
-		engine->ClientCommand ( pClient, "cd play %3d\n", iTrack);
+		char szCmd[64];
+		Q_snprintf( szCmd, sizeof(szCmd), "cd play %3d\n", iTrack );
+		engine->ClientCommand( pClient, szCmd );
 	}
+#line 4723
 }
 
 
