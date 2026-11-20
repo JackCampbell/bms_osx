@@ -3403,15 +3403,17 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
 	{
 		ClearCondition( COND_SHIELD_DAMAGED_LIGHT );
 		ClearCondition( COND_SHIELD_DAMAGED_HEAVY );
-		myParams.bLatScheduleWasRelief = true;
 		myParams.nextFlinchTime = gpGlobals->curtime + sk_nihi_flinch_time_p1.GetFloat();
+		myParams.bLatScheduleWasRelief = true;
 		return SCHED_NIHILANTH_RELIEF_FLINCH;
 	}
 
 	if ( !myParams.bLatScheduleWasRelief && RandomInt( 0, 100 ) < 50 )
 	{
 		myParams.bLatScheduleWasRelief = true;
-		return RandomInt( 0, 3 ) == 2 ? SCHED_NIHILANTH_RELIEF_SCARED : SCHED_NIHILANTH_RELIEF_ANGER;
+		if ( RandomInt( 0, 3 ) == 2 )
+			return SCHED_NIHILANTH_RELIEF_SCARED;
+		return SCHED_NIHILANTH_RELIEF_ANGER;
 	}
 
 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
@@ -3433,7 +3435,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
 	if ( HasCondition( COND_ATK_MORTAR ) && myParams.lastsched != NIHI_WT_MORTAR )
 		arrWeights[NIHI_WT_MORTAR] += sk_nihi_p1_mortar_wt.GetInt();
 	if ( HasCondition( COND_ATK_SUMMON ) )
-		arrWeights[NIHI_WT_SUMMON] += sk_nihi_p1_summon_wt.GetInt();
+		arrWeights[NIHI_WT_SUMMON] = arrWeights[NIHI_WT_SUMMON] + sk_nihi_p1_summon_wt.GetInt();
 	if ( HasCondition( COND_ATK_SHOCKWAVE ) )
 		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p1_shockwave_wt.GetInt();
 	if ( HasCondition( COND_ATK_TELEKENESIS ) )
@@ -3545,8 +3547,11 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
 	{
 		if ( IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
 		{
-			if ( m_listPylons.Count() < 1 && myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
-				return SCHED_NIHILANTH_TELEKINESIS;
+			if ( m_listPylons.Count() < 1 )
+			{
+				if ( myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
+					return SCHED_NIHILANTH_TELEKINESIS;
+			}
 
 			arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p2_tk_wt.GetInt();
 		}
@@ -3678,9 +3683,12 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 		return SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT;
 	}
 
-	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 && RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 )
 	{
-		m_OnBarrierRequest.FireOutput( this, this );
+		if ( RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+		{
+			m_OnBarrierRequest.FireOutput( this, this );
+		}
 	}
 
 	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BEAMSWIPE] == 0 && RandomInt( 0, 100 ) < 30 && NIHI_ATK_AVAILABLE( NIHI_WT_BEAMSWIPE ) )
