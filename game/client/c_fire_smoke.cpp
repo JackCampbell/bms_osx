@@ -428,5 +428,5 @@ void C_EntityFlame::Simulate( void )
 void C_EntityFlame::ClientThink( void )
 {
 	StopEffect();
-	Release();
+	cl_entitylist->AddToDeleteList( this );
 }
