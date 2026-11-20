@@ -56,7 +56,7 @@ const float HEADCRAB_UNBURROWED_FOV = 0.5f;
 
 #define HEADCRAB_IGNORE_WORLD_COLLISION_TIME 0.5
 
-const int HEADCRAB_MIN_JUMP_DIST = 48;
+const int HEADCRAB_MIN_JUMP_DIST = 28;
 const int HEADCRAB_MAX_JUMP_DIST = 256;
 
 #define HEADCRAB_BURROW_POINT_SEARCH_RADIUS 256.0
@@ -2349,7 +2349,7 @@ void CHeadcrab::Precache( void )
 void CHeadcrab::Spawn( void )
 {
 	Precache();
-	SetModel( "models/headcrabclassic.mdl" );
+	SetModel( "models/xenians/headcrab.mdl" );
 
 	BaseClass::Spawn();
 
@@ -4552,14 +4552,14 @@ AI_BEGIN_CUSTOM_NPC( npc_headcrab_poison, CBlackHeadcrab )
 AI_END_CUSTOM_NPC()
 
 
-AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
-AI_END_CUSTOM_NPC()
-
 AI_BEGIN_CUSTOM_NPC( npc_headcrab_fast, CFastHeadcrab )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE1 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE2 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE3 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE4 )
+AI_END_CUSTOM_NPC()
+
+AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
 AI_END_CUSTOM_NPC()
 
 FORCEINLINE void CBaseHeadcrab::HeadcrabInitInline()

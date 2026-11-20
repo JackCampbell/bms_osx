@@ -937,10 +937,10 @@ inline void DispInfo_DrawDecalMeshList( IMatRenderContext *pRenderContext, Decal
 void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
 {
 #ifndef SWDS
-	VPROF( __FUNCTION__ );
-
 	DecalMeshList_t		meshList;
 	CMeshBuilder		meshBuilder;
+
+	VPROF( __FUNCTION__ );
 
 	int nVertCount = 0;
 	int nIndexCount = 0;
@@ -1541,6 +1541,8 @@ void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, Sur
 #ifndef SWDS
 	if( !r_DrawDisp.GetInt() || !listCount )
 		return;
+
+	VPROF_BUDGET( "DispInfo_RenderList", VPROF_BUDGETGROUP_DISPLACEMENT_RENDERING );
 
 	g_bDispOrthoRender = bOrtho;
 

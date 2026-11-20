@@ -143,8 +143,8 @@ $Project "Client (BMS)"
 			$File	"$SRCDIR\game\shared\bms\weapon_frag.cpp"
 			$File	"$SRCDIR\game\shared\bms\weapon_glock.cpp"
 			$File	"$SRCDIR\game\shared\bms\weapon_gluon_shared.cpp"
-			$File	"bms\init_0089_CWeapon_Headcrab.cpp"
-			$File	"bms\init_0090_CWeapon_HiveHand.cpp"
+			$File	"$SRCDIR\game\shared\bms\weapon_headcrab.cpp"
+			$File	"$SRCDIR\game\shared\bms\weapon_hivehand.cpp"
 			$File	"$SRCDIR\game\shared\bms\weapon_mp5.cpp"
 			$File	"$SRCDIR\game\shared\bms\weapon_rpg.cpp"
 			$File	"$SRCDIR\game\shared\bms\weapon_satchel.cpp"
@@ -182,6 +182,16 @@ $Project "Client (BMS)"
 			$File	"bms\c_env_xen_portal.cpp"
 			$File	"bms\c_func_bm_tracktrain.cpp"
 			$File	"bms\init_0218_CInfoObserverMenu.cpp"
+			$File	"bms\loadingscreen_resize.cpp"
+			{
+				$Configuration
+				{
+					$Compiler
+					{
+						$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+					}
+				}
+			}
 			$File	"bms\c_npc_alien_slave.cpp"
 			$File	"bms\c_npc_human_assassin.cpp"
 			$File	"bms\init_0221_CNPC_Barnacle.cpp"
@@ -242,6 +252,15 @@ $Project "Client (BMS)"
 			$File	"bms\init_0277_GameConsole004.cpp"
 			$File	"bms\init_0278_ui_leaveserver.cpp"
 			$File	"bms\bms_proxyuimessage.cpp"
+			{
+				$Configuration
+				{
+					$Compiler
+					{
+						$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+					}
+				}
+			}
 			$File	"bms\init_0279.cpp"
 			$File	"bms\init_0280_ui_menu_blur.cpp"
 			$File	"bms\te_brassejectmanager.cpp"

@@ -16,6 +16,7 @@
 #include "spectatorgui.h"
 #include "viewport_panel_names.h"
 #include "c_bms_player.h"
+#include "cdll_bounded_cvars.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
 #include <vgui/IInput.h>
 #include <vgui_controls/AnimationController.h>
@@ -58,10 +59,6 @@ public:
 private:
 	byte	m_Data[0x200 - 0x1b0];
 };
-
-// game rules state reset on level change (owner unknown)
-extern int g_nBmsLevelChangeCount;
-extern bool g_bBmsLevelChangeFlag;
 
 // C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413) is missing from our headers
 FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
@@ -583,11 +580,11 @@ public:
 	{
 		g_pClientMode->LevelInit( newmap );
 
-		if ( g_nBmsLevelChangeCount > 0 )
+		if ( g_nKillCamMode > OBS_MODE_NONE )
 		{
-			g_bBmsLevelChangeFlag = false;
+			g_bForceCLPredictOff = false;
 		}
-		g_nBmsLevelChangeCount = 0;
+		g_nKillCamMode = OBS_MODE_NONE;
 	}
 
 	virtual void	LevelShutdown( void )

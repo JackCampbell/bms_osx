@@ -48,9 +48,10 @@ def ours_strings(dirs):
 
 
 def load_map(mod):
-    path = f'{MAPS}/{mod}.lnx.map.r3b'
-    if not os.path.exists(path):
-        path = f'{MAPS}/{mod}.lnx.map.r3'
+    for ext in ('.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
+        path = f'{MAPS}/{mod}{ext}'
+        if os.path.exists(path):
+            break
     fns = {}
     for line in open(path):
         f = line.rstrip('\n').split('\t')

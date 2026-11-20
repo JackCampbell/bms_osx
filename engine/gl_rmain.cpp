@@ -1057,27 +1057,7 @@ void CRender::ExtractMatrices( void )
 	m_matrixProjection = m_ViewStack.Top().m_matrixProjection;
 	m_matrixWorldToScreen = m_ViewStack.Top().m_matrixWorldToScreen;
 }
-#if 0 // Defined in mathlib/camera.cpp (retail engine.so 0x5fa4a0); retail gl_rmain.cpp has nothing between ExtractMatrices (0x3cbf00) and SetViewport (0x3cbfa0)
-void ComputeViewMatrix( VMatrix *pViewMatrix, const Vector &origin, const QAngle &angles )
-{
-	static VMatrix baseRotation;
-	static bool bDidInit;
 
-	if ( !bDidInit )
-	{
-		MatrixBuildRotationAboutAxis( baseRotation, Vector( 1, 0, 0 ), -90 );
-		MatrixRotate( baseRotation, Vector( 0, 0, 1 ), 90 );
-		bDidInit = true;
-	}
-
-	*pViewMatrix = baseRotation;
-	MatrixRotate( *pViewMatrix, Vector( 1, 0, 0 ), -angles[2] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 1, 0 ), -angles[0] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 0, 1 ), -angles[1] );
-
-	MatrixTranslate( *pViewMatrix, -origin );
-}
-#endif
 void CRender::SetViewport( int x, int y, int w, int h )
 {
 	int	x2, y2;
