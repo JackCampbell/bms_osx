@@ -385,7 +385,8 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 
 	{
 		matrix3x4_t matEntity = EntityToWorldTransform();
-		VMatrix matWorld( matEntity ), matInv;
+		VMatrix matInv;
+		VMatrix matWorld( matEntity );
 		if ( !MatrixInverseGeneral( matWorld, matInv ) )
 		{
 			Warning( "CPropNihilanthShield::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
@@ -412,7 +413,7 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 			}
 		}
 
-		flFactor = clamp( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 0.0f, 1.32f );
+		flFactor = Max( Min( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 1.32f ), 0.0f );
 
 		if ( iBest != -1 )
 		{
@@ -434,9 +435,12 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 			if ( info.GetDamageType() & DMG_ENERGYBEAM )
 			{
 				flFactor *= 0.8f;
+				flNewFactor = Max( Min( flNewFactor + flFactor, 1.32f ), 0.0f );
 			}
-
-			flNewFactor = clamp( flNewFactor + flFactor, 0.0f, 1.32f );
+			else
+			{
+				flNewFactor = Max( Min( flFactor + flNewFactor, 1.32f ), 0.0f );
+			}
 			m_arrImpactFactor.Set( iBest, flNewFactor );
 
 			int nResult = BaseClass::OnTakeDamage( newInfo );
@@ -446,14 +450,14 @@ int CPropNihilanthShield::OnTakeDamage( const CTakeDamageInfo &info )
 	}
 	else
 	{
-		flFactor = clamp( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 0.0f, 1.32f );
+		flFactor = Max( Min( newInfo.GetDamage() * sk_nihi_shield_impact_factor_per_dmg.GetFloat(), 1.32f ), 0.0f );
 	}
 
 	if ( m_nImpactCount < NIHI_SHIELD_MAX_IMPACTS )
 	{
 		m_arrImpactPoints.Set( m_nImpactCount, vecDir );
 		m_arrImpactFactor.Set( m_nImpactCount, flFactor );
-		m_nImpactCount++;
+		m_nImpactCount = m_nImpactCount + 1;
 	}
 
 	int nResult = BaseClass::OnTakeDamage( newInfo );

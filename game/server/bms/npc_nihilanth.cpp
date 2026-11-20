@@ -5549,29 +5549,31 @@ bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( !( flMass <= flMaximumWeight && flMinimumWeight <= flMass ) )
-			continue;
+		if ( flMass <= flMaximumWeight && flMass >= flMinimumWeight )
+		{
+			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
+				continue;
 
-		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
-			continue;
+			if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+				continue;
 
-		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
-			continue;
+			if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
+				continue;
 
-		if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
-			continue;
-
-		objects[nObjects] = pObject;
-		nObjects++;
+			objects[nObjects] = pObject;
+			nObjects++;
+		}
 	}
 
 	m_selectedTelekinesisObjectsList.RemoveAll();
-	if ( !nObjects )
-		return false;
+	if ( nObjects > 0 )
+	{
+		std::random_shuffle( objects, objects + nObjects );
+		m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
+		return true;
+	}
 
-	std::random_shuffle( objects, objects + nObjects );
-	m_selectedTelekinesisObjectsList.AddMultipleToTail( MIN( nCount, nObjects ), objects );
-	return true;
+	return false;
 }
 void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 {
