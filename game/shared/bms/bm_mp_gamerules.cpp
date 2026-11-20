@@ -308,17 +308,12 @@ void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo
 {
 	BaseClass::PlayerKilled( pVictim, info );
 
-	CBaseEntity *pAttacker = info.GetAttacker();
-	if ( !pAttacker || !pAttacker->IsPlayer() )
-		return;
-
-	if ( !GetFragLimit() )
-		return;
-
-	if ( CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
+	CBasePlayer *pAttacker = ToBasePlayer( info.GetAttacker() );
+	if ( pAttacker && GetFragLimit() && CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
 	{
 		OnFragLimitReached();
 	}
+#line 322
 }
 
 SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPointProperties *pFirst, SSpawnPointProperties *pSecond )
@@ -372,14 +367,15 @@ static bool SpawnPointSortFunc( SSpawnPointProperties * const &pLeft, SSpawnPoin
 
 void CBM_MP_GameRules::PlayerSpawn( CBasePlayer *pPlayer )
 {
-	CBlackMesaPlayer *pBMPlayer = static_cast< CBlackMesaPlayer * >( pPlayer );
+	pPlayer->EquipSuit( true );
 
-	pBMPlayer->EquipSuit( true );
-
-	if ( !pBMPlayer->IsPlayer() || pBMPlayer->UsesSpawnpointWeapons() )
+	CBlackMesaPlayer *pBMPlayer = ToBlackMesaPlayer( pPlayer );
+	if ( !pBMPlayer )
 		return;
 
-	pBMPlayer->GiveDefaultItems();
+	if ( !pBMPlayer->UsesSpawnpointWeapons() )
+		pBMPlayer->GiveDefaultItems();
+#line 378
 }
 
 void CBM_MP_GameRules::ResetPlayerScores( void )
@@ -413,20 +409,22 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 {
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( UTIL_PlayerByIndex( i ) );
-		if ( !pPlayer || !pPlayer->IsPlayer() )
-			continue;
-
-		if ( pPlayer->IsReadyToPlay() )
+		CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
+		if ( pPlayer )
 		{
-			pPlayer->ForceRespawn();
-			pPlayer->RemoveLongJump();
-		}
-		else if ( pPlayer->ShouldGainInstantSpawn() )
-		{
-			pPlayer->AllowInstantSpawn();
+			if ( !pPlayer->IsReadyToPlay() )
+			{
+				if ( pPlayer->ShouldGainInstantSpawn() )
+					pPlayer->AllowInstantSpawn();
+			}
+			else
+			{
+				pPlayer->ForceRespawn();
+				pPlayer->RemoveLongJump();
+			}
 		}
 	}
+#line 425
 }
 
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
@@ -684,32 +682,28 @@ bool CBM_MP_GameRules::ShouldIgnoreEntityOnCleanup( CBaseEntity *pEnt ) const
 
 bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 {
-	if ( g_fGameOver )
-		return false;
+	if ( !g_fGameOver )
+	{
+		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+		if ( pState && !pState->IsInIntermission() )
+		{
+			if ( pPlayer->GetTeamNumber() != TEAM_INVALID && pPlayer->GetTeamNumber() != TEAM_SPECTATOR )
+			{
+				return BaseClass::FPlayerCanRespawn( pPlayer );
+			}
+		}
+	}
 
-	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return false;
-
-	if ( pState->IsInIntermission() )
-		return false;
-
-	if ( pPlayer->GetTeamNumber() == TEAM_INVALID || pPlayer->GetTeamNumber() == TEAM_SPECTATOR )
-		return false;
-
-	return BaseClass::FPlayerCanRespawn( pPlayer );
+	return false;
 }
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
 {
-	if ( GetCurrentState() == BM_MP_STATE_ROUND )
-	{
-		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-		if ( !pState->IsInIntermission() )
-		{
-			State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
-		}
-	}
+	if ( GetCurrentState() != BM_MP_STATE_ROUND || GetState( GetCurrentState() )->IsInIntermission() )
+		return;
+
+	State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+#line 713
 }
 
 void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
@@ -717,8 +711,11 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	if ( !m_pCurrentState )
 		return;
 
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
-		return;
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		if ( !IsGameUnderTimeLimit() )
+			return;
+	}
 
 	int nTimeLeft = 0;
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
@@ -733,38 +730,38 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	CBlackMesaKillStreaks::StreakSounds sound;
 	switch ( nTimeLeft )
 	{
-	case 900:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
-		break;
-	case 600:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
-		break;
-	case 300:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
-		break;
-	case 60:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
-		break;
-	case 30:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
-		break;
-	case 10:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
-		break;
-	case 5:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
-		break;
-	case 4:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
-		break;
-	case 3:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+	case 1:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
 		break;
 	case 2:
 		sound = CBlackMesaKillStreaks::STREAK_TIME_2SECONDS;
 		break;
-	case 1:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
+	case 3:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+		break;
+	case 4:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
+		break;
+	case 5:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
+		break;
+	case 10:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
+		break;
+	case 30:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
+		break;
+	case 60:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
+		break;
+	case 300:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
+		break;
+	case 600:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
+		break;
+	case 900:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
 		break;
 	default:
 		return;

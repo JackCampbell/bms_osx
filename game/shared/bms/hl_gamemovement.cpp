@@ -457,27 +457,30 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 		{
 			vecLadderNormal.z = 0.0f;
 			vecTraceNormal.z = 0.0f;
-			VectorNormalize( vecLadderNormal );
-			VectorNormalize( vecTraceNormal );
+			vecLadderNormal.NormalizeInPlace();
+			vecTraceNormal.NormalizeInPlace();
 			if ( DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
 				return false;
 		}
 	}
 #line 468
-	if ( player->GetMoveType() != MOVETYPE_LADDER && player->GetGroundEntity() )
+	if ( player->GetMoveType() != MOVETYPE_LADDER )
 	{
-		Vector vecForward;
-		AngleVectors( mv->m_vecAngles, &vecForward );
-		if ( fabs( vecForward.z ) == 1.0f )
+		if ( player->GetGroundEntity() )
+		{
+			Vector vecForward;
+			AngleVectors( mv->m_vecAngles, &vecForward );
+			if ( fabs( vecForward.z ) != 1.0f )
+			{
+				Vector2D vecForward2D = vecForward.AsVector2D();
+				vecForward2D.NormalizeInPlace();
+				Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
+				vecToLadder.NormalizeInPlace();
+				return sv_ladder_mount_dot.GetFloat() <= DotProduct2D( vecForward2D, vecToLadder );
+			}
 			return false;
-
-		Vector2D vecForward2D = vecForward.AsVector2D();
-		Vector2DNormalize( vecForward2D );
-		Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
-		Vector2DNormalize( vecToLadder );
-		return DotProduct2D( vecForward2D, vecToLadder ) >= sv_ladder_mount_dot.GetFloat();
+		}
 	}
-
 	return true;
 }
 
@@ -1111,10 +1114,10 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
-#if 0
+#ifndef CLIENT_DLL
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
-		GetHL2Player()->DisplayLadderHudHint();
+		// GetHL2Player()->DisplayLadderHudHint();
 	}
 #endif
 

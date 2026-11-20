@@ -523,25 +523,33 @@ void CBlackMesaBaseWeapon::OnSprintLeaved( void )
 #ifndef CLIENT_DLL
 bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 {
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer )
-		return false;
+	CBaseEntity *pOwner = GetOwner();
+	if ( pOwner && pOwner->IsPlayer() )
+	{
+		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pOwner );
+		if ( pPlayer->GetForcedWeaponDeployID() == GetWeaponID() )
+			return true;
 
-	if ( pPlayer->GetForcedWeaponDeployID() == GetWeaponID() )
-		return true;
+		if ( !m_bFirstDeploy )
+			return false;
 
-	if ( !m_bFirstDeploy || g_pGameRules->IsMultiplayer() || gEvilImpulse101 )
-		return false;
+		if ( !g_pGameRules->IsMultiplayer() && !gEvilImpulse101 )
+		{
+			BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+			PlayerPersistentData_t &data = pPlayer->m_persistentData;
+			data.NetworkStateChanged();
+			if ( iWeaponID < WEAPON_MAX && data.m_bPlayedWeaponPickup[iWeaponID] )
+				return false;
 
-	BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
-	pPlayer->m_persistentData.NetworkStateChanged();
-	if ( iWeaponID < WEAPON_MAX && pPlayer->m_persistentData.m_bPlayedWeaponPickup[iWeaponID] )
-		return false;
+			if ( GetWeaponID() != WEAPON_HIVEHAND )
+				return true;
 
-	if ( GetWeaponID() != WEAPON_GLOCK )
-		return true;
+			return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
+		}
+	}
 
-	return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
+	return false;
+#line 545
 }
 #endif
 
@@ -567,24 +575,24 @@ void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 	if ( !pPlayer )
 		return;
 
-	const recoilParams_t &snap = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
-	const recoilParams_t &offset = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
-	const recoilParams_t &punch = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
+	const Vector *pSnap = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinSnapAngles;
+	const Vector *pOffset = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchOffset;
+	const Vector *pPunch = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchAngles;
 
 	QAngle angPunch;
-	angPunch.x = SharedRandomFloat( "PunchPitch", punch.m_vecMinPunchAngles.x, punch.m_vecMaxPunchAngles.x ) * flScale;
-	angPunch.y = SharedRandomFloat( "PunchYaw", punch.m_vecMinPunchAngles.y, punch.m_vecMaxPunchAngles.y ) * flScale;
-	angPunch.z = SharedRandomFloat( "PunchRoll", punch.m_vecMinPunchAngles.z, punch.m_vecMaxPunchAngles.z ) * flScale;
+	angPunch.x = SharedRandomFloat( "PunchPitch", pPunch[0].x, pPunch[1].x ) * flScale;
+	angPunch.y = SharedRandomFloat( "PunchYaw", pPunch[0].y, pPunch[1].y ) * flScale;
+	angPunch.z = SharedRandomFloat( "PunchRoll", pPunch[0].z, pPunch[1].z ) * flScale;
 
 	QAngle angSnap;
-	angSnap.x = SharedRandomFloat( "SnapPitch", snap.m_vecMinSnapAngles.x, snap.m_vecMaxSnapAngles.x ) * flScale;
-	angSnap.y = SharedRandomFloat( "SnapYaw", snap.m_vecMinSnapAngles.y, snap.m_vecMaxSnapAngles.y ) * flScale;
+	angSnap.x = SharedRandomFloat( "SnapPitch", pSnap[0].x, pSnap[1].x ) * flScale;
+	angSnap.y = SharedRandomFloat( "SnapYaw", pSnap[0].y, pSnap[1].y ) * flScale;
 	angSnap.z = 0.0f;
 
 	Vector vecOffset;
-	vecOffset.x = SharedRandomFloat( "OffsetForward", offset.m_vecMinPunchOffset.x, offset.m_vecMaxPunchOffset.x ) * flScale;
-	vecOffset.y = SharedRandomFloat( "OffsetRight", offset.m_vecMinPunchOffset.y, offset.m_vecMaxPunchOffset.y ) * flScale;
-	vecOffset.z = SharedRandomFloat( "OffsetUp", offset.m_vecMinPunchOffset.z, offset.m_vecMaxPunchOffset.z ) * flScale;
+	vecOffset.x = SharedRandomFloat( "OffsetForward", pOffset[0].x, pOffset[1].x ) * flScale;
+	vecOffset.y = SharedRandomFloat( "OffsetRight", pOffset[0].y, pOffset[1].y ) * flScale;
+	vecOffset.z = SharedRandomFloat( "OffsetUp", pOffset[0].z, pOffset[1].z ) * flScale;
 
 	pPlayer->IncrementRecoil( angPunch, angSnap, vecOffset );
 }
@@ -985,13 +993,19 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 		Lower();
 	}
 
-	if ( CanPlayPickupAnimation() )
+	if ( !CanPlayPickupAnimation() )
 	{
-		float flNextAttack = gpGlobals->curtime + 0.1;
-		m_flNextPrimaryAttack = flNextAttack;
-		m_flNextSecondaryAttack = flNextAttack;
+		m_bFirstDeploy = false;
+		return bRet;
+	}
 
-		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
+	float flNextAttack = gpGlobals->curtime + 0.1;
+	m_flNextPrimaryAttack = flNextAttack;
+	m_flNextSecondaryAttack = flNextAttack;
+
+	CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
+	if ( pOwner )
+	{
 		pOwner->m_flNextAttack = flNextAttack;
 
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
@@ -1003,6 +1017,7 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 
 	m_bFirstDeploy = false;
 	return bRet;
+#line 1014
 #endif
 }
 
@@ -1064,15 +1079,15 @@ void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float f
 void CBlackMesaBaseWeapon::ItemPreFrame( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer && ( pPlayer->m_nButtons & IN_ZOOM ) && IsWeaponVisible() )
+	if ( pPlayer )
 	{
-		int nButtons = IN_ATTACK | IN_ATTACK2;
-		if ( InIronsights() && !InIronsightTransition() )
+		if ( pPlayer->m_nButtons & IN_ZOOM )
 		{
-			nButtons = IN_ATTACK;
+			if ( IsWeaponVisible() )
+			{
+				pPlayer->m_nButtons &= ( InIronsights() && !InIronsightTransition() ) ? ~IN_ATTACK : ~( IN_ATTACK | IN_ATTACK2 );
+			}
 		}
-
-		pPlayer->m_nButtons &= ~nButtons;
 	}
 
 	BaseClass::ItemPreFrame();
@@ -1311,58 +1326,72 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 		case AE_CL_ENABLE_BODYGROUP:
 			{
 				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
-				if ( !pPlayer )
-					return;
-
-				CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
-				if ( !pViewModel )
-					return;
-
-				int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
-				if ( iBodygroup < 0 )
-					return;
-
-				pViewModel->SetBodygroup( iBodygroup, 1 );
+				if ( pPlayer )
+				{
+					CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
+					if ( pViewModel )
+					{
+						int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
+						if ( iBodygroup >= 0 )
+							pViewModel->SetBodygroup( iBodygroup, 1 );
+					}
+				}
 				return;
 			}
 
 		case AE_CL_DISABLE_BODYGROUP:
 			{
 				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
-				if ( !pPlayer )
-					return;
-
-				CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
-				if ( !pViewModel )
-					return;
-
-				int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
-				if ( iBodygroup < 0 )
-					return;
-
-				pViewModel->SetBodygroup( iBodygroup, 0 );
+				if ( pPlayer )
+				{
+					CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
+					if ( pViewModel )
+					{
+						int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
+						if ( iBodygroup >= 0 )
+							pViewModel->SetBodygroup( iBodygroup, 0 );
+					}
+				}
 				return;
 			}
+		default:
+			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+			return;
 		}
 	}
 	else if ( pEvent->event == 3110 )
 	{
 		if ( sv_reload_point_enabled.GetBool() )
 		{
-			int iWeaponID = GetWeaponID();
-			if ( iWeaponID == WEAPON_357 || iWeaponID == WEAPON_CROSSBOW || iWeaponID == WEAPON_GLOCK || iWeaponID == WEAPON_MP5 )
+			bool bValid = false;
+			switch ( GetWeaponID() )
+			{
+			case WEAPON_357:
+			case WEAPON_CROSSBOW:
+			case WEAPON_GLOCK:
+			case WEAPON_MP5:
+				bValid = true;
+				break;
+			default:
+				break;
+			}
+
+			if ( bValid )
 			{
 				FinishReload();
 				m_flNextPrimaryAttack = gpGlobals->curtime;
 				m_flNextSecondaryAttack = gpGlobals->curtime;
 				m_bInReload = false;
-				ToBlackMesaPlayer( GetOwner() )->m_flNextAttack = gpGlobals->curtime;
+				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
+				pPlayer->m_flNextAttack = gpGlobals->curtime;
 			}
 		}
-		return;
 	}
-
-	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	else
+	{
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	}
+#line 1375
 }
 #endif
 

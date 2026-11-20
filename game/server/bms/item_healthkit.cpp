@@ -166,7 +166,7 @@ public:
 		if ( !pPlayer )
 			return false;
 
-		if ( pPlayer->TakeHealth( MAX( GetHealthValue(), 0.0f ), DMG_GENERIC ) > 0 )
+		if ( pPlayer->TakeHealth( MAX( FClassnameIs( this, "item_healthvial" ) ? sk_item_healthvial_value.GetFloat() : sk_item_healthkit_value.GetFloat(), 0.0f ), DMG_GENERIC ) > 0 )
 		{
 			if ( !HasSpawnFlags( SF_PICKUP_SILENT ) )
 			{

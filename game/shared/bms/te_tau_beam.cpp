@@ -94,10 +94,10 @@ void CTauBeam::ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir,
 	int iDamageType = ( flCharge < 0.45f ) ? ( DMG_ENERGYBEAM | DMG_SHOCK | DMG_NEVERGIB ) : ( DMG_ENERGYBEAM | DMG_SHOCK );
 
 	float flDamage;
-	if ( flCharge >= 0.2f )
-		flDamage = RemapValClamped( flCharge, 0.2f, 1.0f, sk_weapon_tau_beam_undercharged_dmg.GetFloat(), sk_weapon_tau_beam_charged_dmg.GetFloat() );
-	else
+	if ( flCharge < 0.2f )
 		flDamage = sk_weapon_tau_beam_undercharged_dmg.GetFloat() * 0.5f;
+	else
+		flDamage = RemapValClamped( flCharge, 0.2f, 1.0f, sk_weapon_tau_beam_undercharged_dmg.GetFloat(), sk_weapon_tau_beam_charged_dmg.GetFloat() );
 
 	CTakeDamageInfo info;
 	info.SetDamage( flDamage );

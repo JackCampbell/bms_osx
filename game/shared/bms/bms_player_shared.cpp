@@ -189,7 +189,7 @@ BEGIN_DATADESC( CBlackMesaPlayer )
 	DEFINE_FIELD( m_flTimeUseSuspended, FIELD_TIME ),
 	DEFINE_FIELD( m_flTargetFindTime, FIELD_TIME ),
 	DEFINE_FIELD( m_bUseCappedPhysicsDamageTable, FIELD_BOOLEAN ),
-	DEFINE_FUNCTION( PlayerThink ),
+	DEFINE_THINKFUNC( PlayerThink ),
 	DEFINE_EMBEDDED( m_persistentData ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),
@@ -323,27 +323,34 @@ void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, flo
 #line 235
 void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
 {
-	CBaseEntity *pDeathCamera = m_hDeathCamera.Get();
-	if ( !IsAlive() && pDeathCamera )
+	if ( !IsAlive() )
 	{
-		eyeOrigin = pDeathCamera->GetAbsOrigin();
-		eyeAngles = pDeathCamera->GetAbsAngles();
-		fov = GetFOV();
-		return;
+		if ( m_hDeathCamera.Get() )
+		{
+			eyeOrigin = m_hDeathCamera->WorldSpaceCenter();
+			eyeAngles = m_hDeathCamera->GetAbsAngles();
+			return;
+		}
 	}
 
-	eyeOrigin = EyePosition();
-	eyeAngles = EyeAngles();
+	VectorCopy( EyePosition(), eyeOrigin );
+	VectorCopy( EyeAngles(), eyeAngles );
 
 	SmoothViewOnStairs( eyeOrigin );
+
+	QAngle angRecoil = eyeAngles;
+
 	CalcViewRoll( eyeAngles );
 
 	eyeAngles += m_Local.m_vecPunchAngle;
 	eyeAngles += m_recoilPunchAngles;
 
-	Vector vecForward, vecRight, vecUp;
-	AngleVectors( eyeAngles, &vecForward, &vecRight, &vecUp );
-	eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+	if ( fabs( m_recoilPositionOffset->LengthSqr() ) > 0.001f )
+	{
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angRecoil, &vecForward, &vecRight, &vecUp );
+		eyeOrigin += vecForward * m_recoilPositionOffset.GetX() + vecRight * m_recoilPositionOffset.GetY() + vecUp * m_recoilPositionOffset.GetZ();
+	}
 
 	fov = GetFOV();
 }
@@ -381,26 +388,31 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 	if ( pWeapon )
-		return pWeapon->ActivityOverride( baseAct, pRequired );
-
-	if ( pRequired )
-		*pRequired = false;
-
-	switch ( baseAct )
 	{
-	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
-	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
-	case ACT_MP_RUN:			return ACT_BMMP_RUN;
-	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
-	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
-	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
-	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
-	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
-	default:
-		break;
+		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+	}
+	else
+	{
+		if ( pRequired )
+			*pRequired = false;
+
+		switch ( baseAct )
+		{
+		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
+		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
+		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
+		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
+		default:
+			break;
+		}
 	}
 
 	return baseAct;
+#line 404
 }
 
 bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
@@ -447,14 +459,14 @@ void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 
 	RemoveEffects( EF_DIMLIGHT );
 
-	if ( playSound && IsAlive() )
+	if ( IsAlive() && playSound )
 	{
 		CPASAttenuationFilter filter( this, "HL2Player.FlashLightOff" );
 		EmitSound( filter, entindex(), "HL2Player.FlashLightOff" );
-	}
 
-	variant_t emptyVariant;
-	FirePlayerProxyOutput( "OnFlashlightOff", emptyVariant, this, this );
+		variant_t emptyVariant;
+		FirePlayerProxyOutput( "OnFlashlightOff", emptyVariant, this, this );
+	}
 }
 
 #ifdef GAME_DLL
@@ -559,18 +571,34 @@ CBlackMesaBaseWeapon *CBlackMesaPlayer::GetActiveBlackMesaWeapon( void ) const
 
 bool CBlackMesaPlayer::CanSprint( void ) const
 {
+	if ( g_pGameRules->IsMultiplayer() )
+		return false;
+	if ( !m_Local.m_bWearingSuit )
+		return false;
+	if ( m_Local.m_bDucked && !m_Local.m_bDucking )
+		return false;
+	if ( !m_bSprintEnabled )
+		return false;
+	if ( m_hLadder.Get() )
+		return false;
+	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
+		return false;
+
 	bool bForward = ( m_nButtons & IN_FORWARD ) != 0;
 	bool bBack = ( m_nButtons & IN_BACK ) != 0;
 	bool bLeft = ( m_nButtons & IN_MOVELEFT ) != 0;
 	bool bRight = ( m_nButtons & IN_MOVERIGHT ) != 0;
+	if ( !( bLeft || bRight || bBack || bForward ) )
+		return false;
 
-	return !g_pGameRules->IsMultiplayer() && m_Local.m_bWearingSuit && ( !m_Local.m_bDucked || m_Local.m_bDucking ) && m_bSprintEnabled && !m_hLadder.Get()
-		&& m_Local.m_flFallVelocity < g_pGameRules->CalcMaxSafeFallSpeed() && ( bLeft || bRight || bBack || bForward )
-		&& ( sv_always_run.GetBool() || ( m_nButtons & IN_SPEED ) || ( m_afButtonPressed & IN_SPEED ) ) && GetWaterLevel() < WL_Waist
+	if ( !sv_always_run.GetBool() && !( m_nButtons & IN_SPEED ) && !( m_afButtonPressed & IN_SPEED ) )
+		return false;
+	if ( GetWaterLevel() >= WL_Waist )
+		return false;
 #ifdef CLIENT_DLL
-		&& const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
+	return const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
 #else
-		&& GetGroundEntity() != NULL;
+	return GetGroundEntity() != NULL;
 #endif
 }
 #line 502
@@ -764,8 +792,8 @@ void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &an
 
 	for ( int i = 0; i < 3; i++ )
 	{
-		m_recoilPunchAngles.Set( i, clamp( angPunch[i] + m_recoilPunchAngles[i], -s_maxPunchAngles[i], s_maxPunchAngles[i] ) );
-		m_recoilPositionOffset.Set( i, clamp( vecOffset[i] + m_recoilPositionOffset[i], -8.0f, 8.0f ) );
+		m_recoilPunchAngles.Set( i, clamp( m_recoilPunchAngles[i] + angPunch[i], -s_maxPunchAngles[i], s_maxPunchAngles[i] ) );
+		m_recoilPositionOffset.Set( i, clamp( m_recoilPositionOffset[i] + vecOffset[i], -8.0f, 8.0f ) );
 	}
 
 #ifdef CLIENT_DLL

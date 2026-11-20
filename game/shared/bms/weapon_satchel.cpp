@@ -360,7 +360,7 @@ void CWeapon_Satchel::SetNextRadioIdleTime( const float &flTime )
 
 void CWeapon_Satchel::CheckRadioIdleAnim( void )
 {
-	if ( gpGlobals->curtime >= GetNextRadioIdleTime() )
+	if ( GetNextRadioIdleTime() <= gpGlobals->curtime )
 	{
 		CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 1 );
 		if ( !pViewModel )
@@ -453,31 +453,42 @@ void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
 
 void CWeapon_Satchel::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
-	if ( pEvent && pOperator && pEvent->Event() == EVENT_WEAPON_THROW )
+	if ( !pEvent || !pOperator )
 	{
-		float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
-
-		QAngle angAim;
-		pOperator->GetAimAngles( angAim );
-
-		Vector vecForward, vecUp;
-		AngleVectors( angAim, &vecForward, NULL, &vecUp );
-
-		Vector vecVelocity = vecForward * flSpeed;
-		Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
-
-		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
-
-		CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
-
-		WeaponSound( SINGLE, 0.0f, true );
-
-		AddSatchel( pSatchel );
-
-		pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 		return;
 	}
 
-	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	switch ( pEvent->Event() )
+	{
+	case EVENT_WEAPON_THROW:
+		{
+			float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
+
+			QAngle angAim;
+			pOperator->GetAimAngles( angAim );
+
+			Vector vecForward, vecUp;
+			AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+			Vector vecVelocity = vecForward * flSpeed;
+			Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
+
+			CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
+
+			CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
+
+			WeaponSound( SINGLE, 0.0f, true );
+
+			AddSatchel( pSatchel );
+
+			pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+		}
+		break;
+
+	default:
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		break;
+	}
 }
 #endif

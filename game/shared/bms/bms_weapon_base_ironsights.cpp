@@ -141,14 +141,15 @@ bool CBlackMesaBaseWeaponIronSights::ShouldFidget( void )
 
 void CBlackMesaBaseWeaponIronSights::WeaponSound( WeaponSound_t sound_type, float soundtime )
 {
-	if ( InIronsights() && sound_type == SINGLE )
+	if ( InIronsights() )
 	{
-		BaseClass::WeaponSound( WPN_DOUBLE, soundtime );
+		if ( sound_type == SINGLE )
+		{
+			BaseClass::WeaponSound( WPN_DOUBLE, soundtime );
+			return;
+		}
 	}
-	else
-	{
-		BaseClass::WeaponSound( sound_type, soundtime );
-	}
+	BaseClass::WeaponSound( sound_type, soundtime );
 }
 
 CBlackMesaBaseWeaponIronSights::CBlackMesaBaseWeaponIronSights()

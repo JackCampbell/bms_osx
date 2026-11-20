@@ -939,10 +939,6 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 			m_flJumpStartTime = gpGlobals->curtime;
 		}
 	}
-	else if ( !m_bJumping )
-	{
-		return false;
-	}
 
 	if ( m_bJumping )
 	{
@@ -976,25 +972,20 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 	}
 	if ( m_bJumping )
 	{
-		if ( !m_PoseParameterData.m_bHasJumpGestures )
+		if ( m_PoseParameterData.m_bHasJumpGestures )
+		{
+			if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
+				idealActivity = ACT_MP_JUMP_FLOAT;
+			else
+				idealActivity = ACT_MP_JUMP_START;
+		}
+		else
 		{
 			idealActivity = ACT_MP_JUMP;
-			return true;
 		}
-
-		if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
-		{
-			idealActivity = ACT_MP_JUMP_FLOAT;
-			return true;
-		}
-
-		idealActivity = ACT_MP_JUMP_START;
 		return true;
 	}
-	else
-	{
-		return false;
-	}
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -1148,11 +1139,10 @@ float CBlackMesaPlayerAnimState::GetCurrentMaxGroundSpeed()
 
 	float flSpeed = sv_speed_mp.GetFloat();
 	if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
-	{
-		flSpeed *= sv_speed_crouch_crop.GetFloat();
-	}
+		return flSpeed * sv_speed_crouch_crop.GetFloat();
 
 	return flSpeed;
+#line 1147
 }
 
 //-----------------------------------------------------------------------------
