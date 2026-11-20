@@ -47,7 +47,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	}
 
 	bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
-	bool bHasBump = (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
+	bool bHasBump = IsTextureSet( info.m_nBumpmap, params );
 
 	bool bHasBaseTextureWrinkle = bHasBaseTexture &&
 		(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
@@ -240,12 +240,14 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureScaledTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, info.m_nBaseTextureTransform, info.m_nDetailScale );
 			}
-			pContextData->m_SemiStaticCmdsOut.End();
 		}
 		else
 		{
-			pContextData->m_SemiStaticCmdsOut.End();
+			Vector4D transformation[2];
+			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, transformation[0].Base(), 2 );
 		}
+
+		pContextData->m_SemiStaticCmdsOut.End();
 	}
 
 	if ( pShaderAPI )
@@ -322,7 +324,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			{
 				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
 			}
-			if ( info.m_nHalfLambertGBufferOff == -1 || params[info.m_nHalfLambertGBufferOff]->GetIntValue() < 1 )
+			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 )
 			{
 				flWarpIndex += 64.0f;
 			}
@@ -407,7 +409,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
 		}
 
-		if ( (info.m_nPhongFresnelRanges != -1) && params[info.m_nPhongFresnelRanges]->IsDefined() )
+		if ( info.m_nPhongFresnelRanges != -1 )
+		if ( params[info.m_nPhongFresnelRanges]->IsDefined() )
 		{
 			params[info.m_nPhongFresnelRanges]->GetVecValue( vFresnelRanges_SpecBoost, 3 );	// Grab optional Fresnel range parameters
 			// Change fresnel range encoding from (min, mid, max) to ((mid-min)*2, mid, (max-mid)*2)
