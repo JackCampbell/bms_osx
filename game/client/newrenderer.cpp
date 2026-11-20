@@ -3930,12 +3930,24 @@ void CNewRenderer::RenderShadows()
 		s_nFrames = 1;
 	}
 
-	if ( s_nFrames > 3 && !g_CascadeLightManager.GetUnknown992e() )
+	if ( s_nFrames <= 3 )
 	{
-		VPROF_BUDGET( "CViewRender::RenderShadows", "DEFERRED_SHADOWS" );
-		static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
-		if ( !r_gbuffer_disable.GetInt() && m_bShadowRenderTargetsReady && nr_shadow_quality.GetInt() > 0 )
-		{
+		m_ShadowUpdateQueue.RemoveAll();
+		return;
+	}
+	if ( g_CascadeLightManager.GetUnknown992e() )
+	{
+		m_ShadowUpdateQueue.RemoveAll();
+		return;
+	}
+	VPROF_BUDGET( "CViewRender::RenderShadows", "DEFERRED_SHADOWS" );
+	static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
+	if ( r_gbuffer_disable.GetInt() || !m_bShadowRenderTargetsReady || nr_shadow_quality.GetInt() <= 0 )
+	{
+		m_ShadowUpdateQueue.RemoveAll();
+		return;
+	}
+	{
 			static ConVarRef nr_fps_spam( "nr_fps_spam" );
 			static NRPerfStats_t s_Stats( "ShadowPass" );
 			s_Stats.Start();
@@ -3990,13 +4002,6 @@ void CNewRenderer::RenderShadows()
 			s_Stats.End();
 			if ( nr_fps_spam.GetInt() > 0 )
 				DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
-			return;
-		}
-		m_ShadowUpdateQueue.RemoveAll();
-	}
-	else
-	{
-		m_ShadowUpdateQueue.RemoveAll();
 	}
 }
 
