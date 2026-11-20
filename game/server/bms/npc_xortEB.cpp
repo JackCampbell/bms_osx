@@ -1429,10 +1429,10 @@ int CNPC_XortEB::TestAndSelectSideStepRandomly( void )
 			return 0;
 	}
 
-	if ( nDirection == 1 )
-		return ACT_VORT_DODGE_RIGHT;
+	if ( nDirection != 1 )
+		return ACT_VORT_DODGE_LEFT;
 
-	return ACT_VORT_DODGE_LEFT;
+	return ACT_VORT_DODGE_RIGHT;
 }
 
 bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
@@ -1648,7 +1648,8 @@ int CNPC_XortEB::SelectCombatScheduleEvil( void )
 
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
-		if ( sk_xorteb_zap_attack_slots.GetInt() < 1 || bZapSlot )
+		int nMaxSlots = sk_xorteb_zap_attack_slots.GetInt();
+		if ( nMaxSlots <= 0 || bZapSlot )
 			return SCHED_RANGE_ATTACK1;
 	}
 
@@ -1750,7 +1751,8 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Brave( void )
 
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
-		if ( sk_xorteb_zap_attack_slots.GetInt() < 1 || bZapSlot )
+		int nMaxSlots = sk_xorteb_zap_attack_slots.GetInt();
+		if ( nMaxSlots <= 0 || bZapSlot )
 			return SCHED_RANGE_ATTACK1;
 	}
 
@@ -1768,8 +1770,8 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Brave( void )
 		return SCHED_CHASE_ENEMY;
 	}
 
-	float flBraveness = clamp( -(float)m_nFearLevel, 0.0f, 4.0f );
-	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < (int)( flBraveness * 10.0f + 60.0f ) )
+	int nChance = (int)( clamp( -(float)m_nFearLevel, 0.0f, 4.0f ) * 10.0f + 60.0f );
+	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && nChance > RandomInt( 0, 100 ) )
 		return SCHED_CHASE_ENEMY;
 
 	return SCHED_TAKE_COVER_FROM_ENEMY;
