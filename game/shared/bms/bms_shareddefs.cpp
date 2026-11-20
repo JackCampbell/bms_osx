@@ -592,8 +592,7 @@ bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vec
 	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
-	vecOrigin = pOwner->EyePosition();
-	vecOrigin.z -= 10.0f;
+	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
 	angAngles = pOwner->EyeAngles();
 
 	return true;
