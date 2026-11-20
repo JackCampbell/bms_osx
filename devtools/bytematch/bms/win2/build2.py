@@ -29,6 +29,23 @@ DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
 STANDIN2_DIR = "devtools/bytematch/bms/win2/Release"
 LIBZ_OBJS = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/libz"
 SDK2013_LIB = "/Volumes/Storage/sco/source-sdk-2013/src/lib"
+TP_CACHE = os.path.join(B.T, "thirdparty")
+WIN2_COMPAT_INCLUDE = os.path.join(HERE, "compat-include")
+
+# Patch B.env() to append thirdparty/include (png.h, cryptopp/) and win2/compat-include (sys/time.h)
+_orig_env = B.env
+def _win2_env():
+    e = _orig_env()
+    extra_inc = []
+    tp_inc = os.path.join(TP_CACHE, "include")
+    if os.path.isdir(tp_inc):
+        extra_inc.append("Z:" + tp_inc.replace("/", "\\"))
+    if os.path.isdir(WIN2_COMPAT_INCLUDE):
+        extra_inc.append("Z:" + WIN2_COMPAT_INCLUDE.replace("/", "\\"))
+    if extra_inc:
+        e["INCLUDE"] = e["INCLUDE"] + ";" + ";".join(extra_inc)
+    return e
+B.env = _win2_env
 
 # Module aliases -> VPC paths
 ALIASES = {
@@ -59,8 +76,8 @@ STANDIN2_MAP = {
     "libprotobuf.lib": "sdk_public_libprotobuf",
     "lib/public/ATI_Compress_MT_VC10.lib": "ati",
     "lib/public/nvtc.lib": "nvtc",
-    "lib/public/libpng.lib": "empty",
-    "lib/public/2013/release/cryptlib.lib": "empty",
+    "lib/public/libpng.lib": "tp_libpng",
+    "lib/public/2013/release/cryptlib.lib": "tp_cryptlib",
     "lib/public/socketlib.lib": "empty",
     "lib/common/binkw32.lib": "empty",
 }
@@ -125,13 +142,20 @@ def ensure_standin2(kind, prebuilt):
         out_rel = os.path.join(STANDIN2_DIR, "libcurl.lib")
         if not os.path.exists(os.path.join(REPO, out_rel)):
             os.makedirs(os.path.join(REPO, STANDIN2_DIR), exist_ok=True)
-            shutil.copyfile(os.path.join(SDK2013_LIB, "common/libcurl.lib"), os.path.join(REPO, out_rel))
+            os.symlink(os.path.join(SDK2013_LIB, "common/libcurl.lib"), os.path.join(REPO, out_rel))
         return out_rel
     if kind == "sdk_public_libprotobuf":
         out_rel = os.path.join(STANDIN2_DIR, "libprotobuf.lib")
         if not os.path.exists(os.path.join(REPO, out_rel)):
             os.makedirs(os.path.join(REPO, STANDIN2_DIR), exist_ok=True)
-            shutil.copyfile(os.path.join(SDK2013_LIB, "public/libprotobuf.lib"), os.path.join(REPO, out_rel))
+            os.symlink(os.path.join(SDK2013_LIB, "public/libprotobuf.lib"), os.path.join(REPO, out_rel))
+        return out_rel
+    if kind in ("tp_libpng", "tp_cryptlib"):
+        fn = "libpng.lib" if kind == "tp_libpng" else "cryptlib.lib"
+        out_rel = os.path.join(STANDIN2_DIR, fn)
+        if not os.path.exists(os.path.join(REPO, out_rel)):
+            os.makedirs(os.path.join(REPO, STANDIN2_DIR), exist_ok=True)
+            os.symlink(os.path.join(TP_CACHE, "lib", fn), os.path.join(REPO, out_rel))
         return out_rel
 
     out_rel = os.path.join(STANDIN2_DIR, os.path.basename(prebuilt))
@@ -216,6 +240,8 @@ class Builder2(B.Builder):
                     if os.path.exists(os.path.join(REPO, proj, pf)):
                         continue
                 cl = s.get("cl", m["cl"]) + B.FILE_CL.get(s["path"], [])
+                if not self.a.zi:
+                    cl = ["/Z7" if x == "/Zi" else x for x in cl]
                 defs = s.get("defines", m["defines"]) + B.EXTRA_DEFINES + B.PROJECT_DEFINES.get(name, []) + extra_defs
                 # dedupe preserving order
                 defs = list(dict.fromkeys(defs))
@@ -262,7 +288,9 @@ class Builder2(B.Builder):
                     hdr = pch_hdr or m.get("pch_header")
                     pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
                     args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
-                args += ["/FoRelease\\", "/FdRelease\\vc120.pdb", "/errorReport:none"]
+                args += ["/FoRelease\\", "/errorReport:none"]
+                if self.a.zi:
+                    args.append("/FdRelease\\vc120.pdb")
                 args += [B.relto(proj, f) for f in files]
                 rc, dt = B.run_in(proj, "cl", args, log)
                 tag = " [pch %s]" % pch if pch else ""
@@ -427,7 +455,9 @@ class Builder2(B.Builder):
             elif o not in B.SKIP_LINK_OBJECTS and os.path.exists(os.path.join(REPO, o)):
                 args.append(B.relto(proj, o))
 
-        args += objs + res + libs + m["system_libs"]
+        have_basenames = {os.path.basename(x.replace("\\", "/")).lower() for x in libs}
+        sys_libs = [s for s in m["system_libs"] if s.lower() not in have_basenames]
+        args += objs + res + libs + sys_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()
         print("  link %s rc=%d %.0fs" % (outname, rc, dt))
@@ -450,6 +480,7 @@ def main():
     ap.add_argument("--chunk", type=int, default=25, help="max files per cl invocation")
     ap.add_argument("--clean", action="store_true")
     ap.add_argument("--no-ftol3", action="store_true", help="skip linking ftol3.obj")
+    ap.add_argument("--zi", action="store_true", help="use /Zi + mspdbsrv instead of /Z7 (15x slower under wine)")
     a = ap.parse_args()
     a.jobs = min(a.jobs, 2)  # Host load cap: at most /MP2
     if os.path.realpath(B.JENKINS_LINK) != os.path.realpath(REPO):

@@ -88,58 +88,320 @@ static char *GetBaseDir( const char *pszBuffer )
 
 #ifdef WIN32
 
+#include <shellapi.h>
+#include <stdlib.h>
+
+typedef PVOID (WINAPI *AddDllDirectory_t)( PCWSTR NewDirectory );
+typedef BOOL (WINAPI *SetDefaultDllDirectories_t)( DWORD DirectoryFlags );
+typedef BOOL (WINAPI *PathRemoveFileSpecW_t)( LPWSTR pszPath );
+typedef BOOL (WINAPI *PathCanonicalizeW_t)( LPWSTR pszBuf, LPCWSTR pszPath );
+typedef BOOL (WINAPI *SetProcessInformation_t)( HANDLE hProcess, DWORD ProcessInformationClass, LPVOID ProcessInformation, DWORD ProcessInformationSize );
+
+struct BMS_PROCESS_POWER_THROTTLING_STATE
+{
+	ULONG Version;
+	ULONG ControlMask;
+	ULONG StateMask;
+};
+
+#ifndef LOAD_LIBRARY_SEARCH_USER_DIRS
+#define LOAD_LIBRARY_SEARCH_USER_DIRS 0x00000400
+#endif
+#ifndef LOAD_LIBRARY_SEARCH_SYSTEM32
+#define LOAD_LIBRARY_SEARCH_SYSTEM32 0x00000800
+#endif
+
+static wchar_t g_szDllSearchPaths[32767];
+static bool g_bDisableNewDllDirectoryFunctions = false;
+
+static bool UseNewDllDirectoryFunctions()
+{
+	static AddDllDirectory_t pAddDllDirectory = (AddDllDirectory_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "AddDllDirectory" );
+	static SetDefaultDllDirectories_t pSetDefaultDllDirectories = (SetDefaultDllDirectories_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "SetDefaultDllDirectories" );
+	return !g_bDisableNewDllDirectoryFunctions && pAddDllDirectory != NULL && pSetDefaultDllDirectories != NULL;
+}
+
+static void AddDllDir( const wchar_t *pDir )
+{
+	static AddDllDirectory_t pAddDllDirectory = (AddDllDirectory_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "AddDllDirectory" );
+	if ( UseNewDllDirectoryFunctions() )
+	{
+		pAddDllDirectory( pDir );
+	}
+	else
+	{
+		if ( wcsnlen( g_szDllSearchPaths, 32767 ) > 0 )
+		{
+			wcscat_s( g_szDllSearchPaths, 32767, L";" );
+		}
+		wcscat_s( g_szDllSearchPaths, 32767, pDir );
+	}
+}
+
+static bool IsRunningUnderProton()
+{
+	wchar_t szBuf[32767] = { 0 };
+	SetLastError( 0 );
+	GetEnvironmentVariableW( L"STEAM_COMPAT_PROTON", szBuf, 32767 );
+	bool bExists = ( GetLastError() != ERROR_ENVVAR_NOT_FOUND );
+	SetLastError( 0 );
+	if ( !bExists )
+		return false;
+	return wcstol( szBuf, NULL, 10 ) != 0;
+}
+
+static void DisplayLauncherLoadError( DWORD dwError )
+{
+	wchar_t *pMsg = (wchar_t *)LocalAlloc( LPTR, 0x40000 );
+	FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dwError,
+		MAKELANGID( LANG_NEUTRAL, SUBLANG_DEFAULT ), pMsg, 0x20000, NULL );
+	wchar_t *pBuf = (wchar_t *)LocalAlloc( LPTR, 0x40000 );
+	swprintf_s( pBuf, 0x20000, L"Failed to load the Launcher DLL:\n\n%ls", pMsg );
+	MessageBoxW( NULL, pBuf, L"Launcher Error", MB_OK | MB_ICONERROR );
+	LocalFree( pBuf );
+	LocalFree( pMsg );
+}
+
+static void CommitDllDirectories()
+{
+	static SetDefaultDllDirectories_t pSetDefaultDllDirectories = (SetDefaultDllDirectories_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "SetDefaultDllDirectories" );
+	if ( UseNewDllDirectoryFunctions() )
+	{
+		pSetDefaultDllDirectories( LOAD_LIBRARY_SEARCH_USER_DIRS | LOAD_LIBRARY_SEARCH_SYSTEM32 );
+	}
+	else
+	{
+		wchar_t szOldPath[32767] = { 0 };
+		wchar_t szNewPath[32767] = { 0 };
+		GetEnvironmentVariableW( L"PATH", szOldPath, 32767 );
+		wcscat_s( szNewPath, 32767, g_szDllSearchPaths );
+		if ( wcsnlen( szOldPath, 32767 ) > 0 )
+		{
+			wcscat_s( szNewPath, 32767, L";" );
+			wcscat_s( szNewPath, 32767, szOldPath );
+		}
+		SetEnvironmentVariableW( L"PATH", szNewPath );
+	}
+}
+
 int APIENTRY WinMain( HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow )
 {
-	// Must add 'bin' to the path....
-	char* pPath = getenv("PATH");
+	bool bIsProton = IsRunningUnderProton();
 
-	// Use the .EXE name to determine the root directory
-	char moduleName[ MAX_PATH ];
-	char szBuffer[4096];
-	if ( !GetModuleFileName( hInstance, moduleName, MAX_PATH ) )
+	OSVERSIONINFOW osvi;
+	memset( &osvi, 0, sizeof( osvi ) );
+	osvi.dwOSVersionInfoSize = sizeof( osvi );
+	GetVersionExW( &osvi );
+	bool bWin8OrGreater = ( osvi.dwMajorVersion > 6 ) || ( osvi.dwMajorVersion == 6 && osvi.dwMinorVersion >= 2 );
+
+	HMODULE hShlwapi = LoadLibraryW( L"shlwapi.dll" );
+	PathRemoveFileSpecW_t pPathRemoveFileSpecW = (PathRemoveFileSpecW_t)GetProcAddress( hShlwapi, "PathRemoveFileSpecW" );
+	PathCanonicalizeW_t pPathCanonicalizeW = (PathCanonicalizeW_t)GetProcAddress( hShlwapi, "PathCanonicalizeW" );
+
+	wchar_t szBaseDir[MAX_PATH];
+	GetModuleFileNameW( hInstance, szBaseDir, MAX_PATH );
+	pPathRemoveFileSpecW( szBaseDir );
+
+	bool bForceUID3D9 = false;
+	bool bDisableDXVK = false;
+	bool bOldGameUI = false;
+	bool bDisablePowerThrottling = true;
+
+	int argc;
+	LPWSTR *argv = CommandLineToArgvW( GetCommandLineW(), &argc );
+	if ( argv )
 	{
-		MessageBox( 0, "Failed calling GetModuleFileName", "Launcher Error", MB_OK );
-		return 0;
+		for ( int i = 0; i < argc; ++i )
+		{
+			if ( wcscmp( argv[i], L"-forceuid3d9" ) == 0 )
+				bForceUID3D9 = true;
+			if ( wcscmp( argv[i], L"-forceuid3d11" ) == 0 )
+				bForceUID3D9 = false;
+			if ( wcscmp( argv[i], L"-enabledxvk" ) == 0 )
+				bDisableDXVK = false;
+			if ( wcscmp( argv[i], L"-disabledxvk" ) == 0 )
+				bDisableDXVK = true;
+			if ( wcscmp( argv[i], L"-oldgameui" ) == 0 )
+				bOldGameUI = true;
+			if ( wcscmp( argv[i], L"-enablenewdlldirectoryfunctions" ) == 0 )
+				g_bDisableNewDllDirectoryFunctions = false;
+			if ( wcscmp( argv[i], L"-disablenewdlldirectoryfunctions" ) == 0 )
+				g_bDisableNewDllDirectoryFunctions = true;
+			if ( wcscmp( argv[i], L"-enableprocesspowerthrottlingstate" ) == 0 )
+				bDisablePowerThrottling = false;
+			if ( wcscmp( argv[i], L"-disableprocesspowerthrottlingstate" ) == 0 )
+				bDisablePowerThrottling = true;
+		}
+		LocalFree( argv );
 	}
 
-	// Get the root directory the .exe is in
-	char* pRootDir = GetBaseDir( moduleName );
+	SetLastError( 0 );
+	GetEnvironmentVariableW( L"DXVK_CONFIG_FILE", NULL, 0 );
+	bool bHasDXVKConfig = ( GetLastError() != ERROR_ENVVAR_NOT_FOUND );
+	SetLastError( 0 );
 
-#ifdef _DEBUG
-	int len = 
-#endif
-	_snprintf( szBuffer, sizeof( szBuffer ), "PATH=%s\\bin\\;%s", pRootDir, pPath );
-	szBuffer[sizeof( szBuffer ) - 1] = '\0';
-	assert( len < sizeof( szBuffer ) );
-	_putenv( szBuffer );
+	SetLastError( 0 );
+	GetEnvironmentVariableW( L"BLACKMESAUI_DISABLE_INTEGRATED_QT", NULL, 0 );
+	bool bDisableQt = bOldGameUI || ( GetLastError() != ERROR_ENVVAR_NOT_FOUND );
+	SetLastError( 0 );
 
-	// Assemble the full path to our "launcher.dll"
-	_snprintf( szBuffer, sizeof( szBuffer ), "%s\\bin\\launcher.dll", pRootDir );
-	szBuffer[sizeof( szBuffer ) - 1] = '\0';
+	bool bUseDXVK = !bDisableDXVK || bIsProton;
+	bool bLoadLocalDXVK = bUseDXVK && !bIsProton;
+	bool bAngleUseD3D9 = bForceUID3D9 || bUseDXVK;
 
-	// STEAM OK ... filesystem not mounted yet
-#if defined(_X360)
-	HINSTANCE launcher = LoadLibrary( szBuffer );
-#else
-	HINSTANCE launcher = LoadLibraryEx( szBuffer, NULL, LOAD_WITH_ALTERED_SEARCH_PATH );
-#endif
-	if ( !launcher )
+	wchar_t szTemp[MAX_PATH];
+	wchar_t szCanon[MAX_PATH];
+
+	if ( bUseDXVK )
 	{
-		char *pszError;
-		FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, GetLastError(), MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), (LPTSTR)&pszError, 0, NULL);
+		if ( !bHasDXVKConfig )
+		{
+			swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\dxvk.conf", szBaseDir, L"bin\\thirdparty\\dxvk-windows-x86" );
+			pPathCanonicalizeW( szCanon, szTemp );
+			SetEnvironmentVariableW( L"DXVK_CONFIG_FILE", szCanon );
+		}
 
-		char szBuf[1024];
-		_snprintf(szBuf, sizeof( szBuf ), "Failed to load the launcher DLL:\n\n%s", pszError);
-		szBuf[sizeof( szBuf ) - 1] = '\0';
-		MessageBox( 0, szBuf, "Launcher Error", MB_OK );
-
-		LocalFree(pszError);
-		return 0;
+		SetEnvironmentVariableW( L"DISABLE_GAMEPP_LAYER", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_LAYER", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_MANGOHUD", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_RTSS_LAYER", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_SAMPLE_LAYER", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_VK_LAYER_bandicam_helper_1", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_VK_LAYER_GPUOpen_GRS", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_VK_LAYER_TENCENT_wegame_cross_overlay_1", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_VKBASALT", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_VULKAN_OBS_CAPTURE", L"1" );
+		SetEnvironmentVariableW( L"DISABLE_VULKAN_OW_OBS_CAPTURE", L"1" );
+		SetEnvironmentVariableW( L"VK_LAYER_bandicam_helper_DEBUG_1", L"1" );
 	}
 
-	LauncherMain_t main = (LauncherMain_t)GetProcAddress( launcher, "LauncherMain" );
+	if ( bLoadLocalDXVK )
+	{
+		SetLastError( 0 );
+		GetEnvironmentVariableW( L"ENABLE_VK_LAYER_VALVE_steam_overlay_1", NULL, 0 );
+		DWORD dwErr = GetLastError();
+		SetLastError( 0 );
+		if ( dwErr == ERROR_ENVVAR_NOT_FOUND )
+		{
+			SetEnvironmentVariableW( L"ENABLE_VK_LAYER_VALVE_steam_overlay_1", L"1" );
+			SetLastError( 0 );
+		}
+
+		if ( UseNewDllDirectoryFunctions() )
+		{
+			LoadLibraryW( L"d3d11.dll" );
+			SetLastError( 0 );
+			LoadLibraryW( L"d3d10core.dll" );
+			SetLastError( 0 );
+			LoadLibraryW( L"dxgi.dll" );
+			SetLastError( 0 );
+		}
+
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls", szBaseDir, L"bin\\thirdparty\\dxvk-windows-x86" );
+		pPathCanonicalizeW( szCanon, szTemp );
+		AddDllDir( szCanon );
+
+		if ( !UseNewDllDirectoryFunctions() )
+		{
+			swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\d3d9.dll", szBaseDir, L"bin\\thirdparty\\dxvk-windows-x86" );
+			pPathCanonicalizeW( szCanon, szTemp );
+			LoadLibraryW( szCanon );
+		}
+	}
+
+	if ( !bDisableQt )
+	{
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		pPathCanonicalizeW( szCanon, szTemp );
+		AddDllDir( szCanon );
+
+		if ( !UseNewDllDirectoryFunctions() )
+		{
+			SetDllDirectoryW( szCanon );
+		}
+
+		wchar_t szEnvBuf[32767];
+		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\plugins\\platforms", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		SetEnvironmentVariableW( L"QT_QPA_PLATFORM_PLUGIN_PATH", szEnvBuf );
+
+		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\plugins", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		SetEnvironmentVariableW( L"QT_PLUGIN_PATH", szEnvBuf );
+
+		swprintf_s( szEnvBuf, 32767, L"%ls\\%ls\\qml", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		SetEnvironmentVariableW( L"QML2_IMPORT_PATH", szEnvBuf );
+
+		SetEnvironmentVariableW( L"QT_OPENGL", L"angle" );
+		SetEnvironmentVariableW( L"QT_ANGLE_PLATFORM", bAngleUseD3D9 ? L"d3d9" : L"d3d11" );
+		SetEnvironmentVariableW( L"QML_DISABLE_DISK_CACHE", L"1" );
+	}
+
+	swprintf_s( szTemp, MAX_PATH, L"%ls\\bin", szBaseDir );
+	pPathCanonicalizeW( szCanon, szTemp );
+	AddDllDir( szCanon );
+
+	pPathCanonicalizeW( szCanon, szBaseDir );
+	AddDllDir( szCanon );
+
+	CommitDllDirectories();
+
+	if ( !bDisableQt )
+	{
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\libEGL.dll", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		pPathCanonicalizeW( szCanon, szTemp );
+		LoadLibraryW( szCanon );
+
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\libGLESv2.dll", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		pPathCanonicalizeW( szCanon, szTemp );
+		LoadLibraryW( szCanon );
+
+		swprintf_s( szTemp, MAX_PATH, L"%ls\\%ls\\bin\\D3Dcompiler_47.dll", szBaseDir, L"bin\\thirdparty\\qt-5.9.x-windows-x86-msvc2013-angle" );
+		pPathCanonicalizeW( szCanon, szTemp );
+		LoadLibraryW( szCanon );
+	}
+
+	if ( bWin8OrGreater && !bDisablePowerThrottling )
+	{
+		HANDLE hProc = GetCurrentProcess();
+		SetPriorityClass( hProc, ABOVE_NORMAL_PRIORITY_CLASS );
+		SetThreadExecutionState( ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED );
+
+		SetProcessInformation_t pSetProcessInformation = (SetProcessInformation_t)GetProcAddress( GetModuleHandleW( L"kernel32.dll" ), "SetProcessInformation" );
+		if ( pSetProcessInformation )
+		{
+			BMS_PROCESS_POWER_THROTTLING_STATE throttling;
+			throttling.Version = 1;
+			throttling.ControlMask = 5;
+			throttling.StateMask = 0;
+			pSetProcessInformation( hProc, 4, &throttling, sizeof( throttling ) );
+		}
+	}
+
+	swprintf_s( szTemp, MAX_PATH, L"%ls\\bin\\launcher.dll", szBaseDir );
+	pPathCanonicalizeW( szCanon, szTemp );
+
+	SetLastError( 0 );
+	HMODULE hLauncher = LoadLibraryW( szCanon );
+	DWORD dwErr = GetLastError();
+	SetLastError( 0 );
+	if ( !hLauncher )
+	{
+		DisplayLauncherLoadError( dwErr );
+		return 2;
+	}
+
+	SetLastError( 0 );
+	LauncherMain_t main = (LauncherMain_t)GetProcAddress( hLauncher, "LauncherMain" );
+	dwErr = GetLastError();
+	SetLastError( 0 );
+	if ( !main )
+	{
+		DisplayLauncherLoadError( dwErr );
+		return 2;
+	}
+
 	return main( hInstance, hPrevInstance, lpCmdLine, nCmdShow );
 }
+#line 144
 
 #elif defined (POSIX)
 
