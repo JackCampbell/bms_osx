@@ -63,50 +63,20 @@ public:
 			UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 
 			bool bCanRetry = ( nRetries > 0 );
-			if ( !tr.startsolid && tr.DidHitWorld() )
+			if ( tr.startsolid || !tr.DidHitWorld() || ( bCanRetry && CheckOverlap( tr.endpos ) ) )
 			{
 				if ( bCanRetry )
 				{
-					float flBoundsXY = sk_mine_bounds_xy.GetFloat() * 0.5f;
-					float flBoundsZ = sk_mine_bounds_xy.GetFloat() * 0.5f;
-					Vector vecBounds( flBoundsXY, flBoundsXY, flBoundsZ );
-
-					bool bOverlap = false;
-					for ( int j = m_vMineList.Count() - 1; j >= 0; j-- )
-					{
-						CBaseEntity *pMine = m_vMineList[j];
-						if ( !pMine )
-						{
-							m_vMineList.FastRemove( j );
-							continue;
-						}
-
-						const Vector &vecMineOrigin = pMine->GetAbsOrigin();
-						if ( IsBoxIntersectingBox( vecMineOrigin - vecBounds, vecMineOrigin + vecBounds, tr.endpos - vecBounds, tr.endpos + vecBounds ) )
-						{
-							bOverlap = true;
-							break;
-						}
-					}
-
-					if ( bOverlap )
-					{
-						nRetries--;
-						i++;
-						continue;
-					}
+					nRetries--;
+					i++;
 				}
-
-				CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
-				if ( pMine )
-				{
-					m_vMineList.AddToTail( pMine );
-				}
+				continue;
 			}
-			else if ( bCanRetry )
+
+			CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
+			if ( pMine )
 			{
-				nRetries--;
-				i++;
+				m_vMineList.AddToTail( pMine );
 			}
 		}
 	}
@@ -117,6 +87,7 @@ public:
 		float flStart = flStep * 0.5f;
 		int nRetries = 10;
 
+		Vector vecStart, vecEnd;
 		for ( float x = flStart; x <= 1.0f; x += flStep )
 		{
 			for ( float y = flStart; y <= 1.0f; y += flStep )
@@ -124,7 +95,6 @@ public:
 				float flX = clamp( random->RandomFloat( -m_flRx, m_flRx ) * 0.01f + x, 0.0f, 1.0f );
 				float flY = clamp( random->RandomFloat( -m_flRy, m_flRy ) * 0.01f + y, 0.0f, 1.0f );
 
-				Vector vecStart, vecEnd;
 				CollisionProp()->NormalizedToWorldSpace( Vector( flX, flY, 1.0f ), &vecStart );
 				CollisionProp()->NormalizedToWorldSpace( Vector( flX, flY, 0.0f ), &vecEnd );
 
@@ -133,7 +103,8 @@ public:
 
 				if ( !tr.startsolid && tr.DidHitWorld() )
 				{
-					CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
+					Vector vecPos = tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) );
+					CBaseEntity *pMine = CBaseEntity::Create( "env_mine", vecPos, vec3_angle, this );
 					if ( pMine )
 					{
 						m_vMineList.AddToTail( pMine );
@@ -157,6 +128,8 @@ public:
 		}
 	}
 
+	inline bool CheckOverlap( const Vector &vecPos );
+
 private:
 	int		m_iMineCount;
 	bool	m_bGeneratedMines;
@@ -164,6 +137,31 @@ private:
 	float	m_flRy;
 	CUtlVector<EHANDLE> m_vMineList;
 };
+
+inline bool CFuncMineField::CheckOverlap( const Vector &vecPos )
+{
+	float flBoundsXY = sk_mine_bounds_xy.GetFloat() * 0.5f;
+	float flBoundsZ = sk_mine_bounds_xy.GetFloat() * 0.5f;
+	Vector vecBounds( flBoundsXY, flBoundsXY, flBoundsZ );
+
+	for ( int j = m_vMineList.Count() - 1; j >= 0; j-- )
+	{
+		CBaseEntity *pMine = m_vMineList[j];
+		if ( !pMine )
+		{
+			m_vMineList.FastRemove( j );
+			continue;
+		}
+
+		const Vector &vecMineOrigin = pMine->GetAbsOrigin();
+		if ( IsBoxIntersectingBox( vecMineOrigin - vecBounds, vecMineOrigin + vecBounds, vecPos - vecBounds, vecPos + vecBounds ) )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
 
 LINK_ENTITY_TO_CLASS( func_minefield, CFuncMineField );
 

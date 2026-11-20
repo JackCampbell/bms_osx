@@ -395,13 +395,11 @@ public:
 		bool bShouldApply = pPlayer->GetAmmoCount( AMMO_URANIUM ) < GetAmmoDef()->MaxCarry( AMMO_URANIUM );
 
 		CBlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-		if ( pWeapon && pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM )
-		{
-			if ( pPlayer->m_nButtons & IN_ATTACK )
-			{
-				bShouldApply = true;
-			}
-		}
+		if ( !pWeapon )
+			return bShouldApply;
+
+		if ( pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM && ( pPlayer->m_nButtons & IN_ATTACK ) )
+			return true;
 
 		return bShouldApply;
 	}
@@ -467,7 +465,7 @@ BEGIN_DATADESC( CPropChargerBase )
 	DEFINE_OUTPUT( m_OnStartCharging, "OnStartCharging" ),
 	DEFINE_OUTPUT( m_OnStopCharging, "OnStopCharging" ),
 	DEFINE_OUTPUT( m_OnFinishedCharging, "OnFinishedCharging" ),
-	DEFINE_FUNCTION( ChargerThink ),
+	DEFINE_THINKFUNC( ChargerThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CPropChargerBase, DT_PropChargerBase )

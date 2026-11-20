@@ -75,7 +75,7 @@ void CBlackMesaHeatMap::LevelInitPostEntity()
 	m_DeathInfo.Purge();
 }
 
-CBlackMesaHeatMap *BlackMesaHeatMapSystem()
+IGameSystem *BlackMesaHeatMapSystem()
 {
 	return &s_BlackMesaHeatMap;
 }

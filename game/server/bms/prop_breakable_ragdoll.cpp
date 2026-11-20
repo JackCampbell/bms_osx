@@ -46,15 +46,12 @@ static FORCEINLINE Vector ClampRagdollCoord( const Vector &vecIn )
 
 static FORCEINLINE void ClampGibForce( Vector &vecForce )
 {
-	bool bValid = vecForce.IsValid();
-	if ( vecForce != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( vecForce.IsValid() )
 	{
 		float flLength = vecForce.Length();
 		if ( flLength > 0.0f )
 		{
-			Vector vecDir = vecForce;
-			VectorNormalize( vecDir );
-			vecForce = vecDir * MIN( flLength, 65536.0f );
+			vecForce = vecForce.Normalized() * MIN( flLength, 65536.0f );
 			return;
 		}
 	}
