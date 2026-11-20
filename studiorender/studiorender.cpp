@@ -478,6 +478,9 @@ void CStudioRender::InitDebugMaterials( void )
 	m_pGBFast2PropWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 	m_pGBFast2PropWrite[1][1][1]->IncrementReferenceCount();
 
+#ifdef _MSC_VER
+	memset( m_pGBFast3PropWrite, 0, sizeof( m_pGBFast3PropWrite ) );
+#else
 	m_pGBFast3PropWrite[0][0][0] = NULL;
 	m_pGBFast3PropWrite[0][0][1] = NULL;
 	m_pGBFast3PropWrite[0][1][0] = NULL;
@@ -486,6 +489,7 @@ void CStudioRender::InitDebugMaterials( void )
 	m_pGBFast3PropWrite[1][0][1] = NULL;
 	m_pGBFast3PropWrite[1][1][0] = NULL;
 	m_pGBFast3PropWrite[1][1][1] = NULL;
+#endif
 
 	pVMTKeyValues = new KeyValues( "EyeGlint" );
 	m_pGlintBuildMaterial = g_pMaterialSystem->CreateMaterial( "___glintbuildmaterial", pVMTKeyValues );
@@ -560,13 +564,11 @@ void CStudioRender::ShutdownDebugMaterials( void )
 		if ( m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
 		{
 			m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
-			m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
 		}
 
 		if ( m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
 		{
 			m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
-			m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
 		}
 	}
 
