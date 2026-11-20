@@ -1460,6 +1460,9 @@ void C_BaseAnimating::UpdateVisibility()
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::DelayedInitModelEffects( void )
 {
+	if ( !ShouldDraw() )
+		return;
+
 	m_bInitModelEffects = false;
 
 	// Parse the keyvalues and see if they want to make ropes on this model.
@@ -1536,6 +1539,7 @@ void C_BaseAnimating::DelayedInitModelEffects( void )
 					#endif
 					// Spawn the particle effect
 					ParticleProp()->Create( pszParticleEffect, (ParticleAttachment_t)iAttachType, iAttachment );
+					m_bUnknownA00 = true;
 				}
 			}
 		}
@@ -3034,6 +3038,11 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		m_BoneSetupLock.Unlock();
 	}
 
+	if ( GetPredictable() && prediction->InPrediction() )
+	{
+		currentTime = prediction->GetSavedTime();
+	}
+
 	if ( m_iMostRecentModelBoneCounter != g_iModelBoneCounter )
 	{
 		// Clear out which bones we've touched this frame if this is 
@@ -3169,11 +3178,7 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		
 		if( !( oldReadableBones & BONE_USED_BY_ATTACHMENT ) && ( boneMask & BONE_USED_BY_ATTACHMENT ) )
 		{
-			if ( !SetupBones_AttachmentHelper( hdr ) )
-			{
-				DevWarning( 2, "SetupBones: SetupBones_AttachmentHelper failed.\n" );
-				return false;
-			}
+			SetupBones_AttachmentHelper( hdr );
 		}
 	}
 
@@ -3262,6 +3267,11 @@ static BoneAccess g_BoneAcessBase;
 
 bool C_BaseAnimating::IsBoneAccessAllowed() const
 {
+	if ( !ThreadInMainThread() )
+	{
+		return true;
+	}
+
 	if ( IsViewModel() )
 		return g_BoneAcessBase.bAllowBoneAccessForViewModels;
 	else
@@ -4840,7 +4850,12 @@ void C_BaseAnimating::PostDataUpdate( DataUpdateType_t updateType )
 	bool bScaleChanged = ( m_flOldModelScale != GetModelScale() );
 	if ( bAnimationChanged || bSequenceChanged || bScaleChanged )
 	{
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		int nFlags = bAnimationChanged ? ANIMATION_CHANGED : 0;
+		if ( bSequenceChanged )
+		{
+			nFlags |= BOUNDS_CHANGED | SEQUENCE_CHANGED;
+		}
+		InvalidatePhysicsRecursive( nFlags );
 	}
 
 	if ( bAnimationChanged || bSequenceChanged )
@@ -5438,8 +5453,7 @@ bool C_BaseAnimating::TestHitboxes( const Ray_t &ray, unsigned int fContentsMask
 			IPhysicsObject *pReplace = m_pRagdoll->GetElement( tr.physicsbone );
 			if ( pReplace )
 			{
-				VPhysicsSetObject( NULL );
-				VPhysicsSetObject( pReplace );
+				m_pPhysicsObject = pReplace;
 			}
 		}
 	}
