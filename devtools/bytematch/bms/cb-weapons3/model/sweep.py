@@ -16,6 +16,7 @@ Environment / options (defaults are the cb-weapons3 server setup):
   --map FILE      extra `ADDR NAME SIZE` map for stripped modules (repeatable)
   --lane NAME     container-name prefix (bms-<lane>-sweep-<pid>); SWEEP_LANE
   --image IMG     build image; IMAGE.  CPUS (default 2, the coordinator's cap), JOBS (default 3)
+                  FASTAS=1 with the amd64 image: assemble with the i386 image's as from $I386AS (same objects)
   -t FAMILIES     comma list of srcxf families (nest,swapcmp,swapar,incr,fn,ret,brk,hoist); default all
   --max N         at most N single-site variants per job (default 80; families are taken round robin)
   --out DIR       output root (default <tree>/obj_logs/sweep); one subdirectory per job
@@ -234,8 +235,12 @@ def compile_all(files, tree, cmdfile, a):
         f.write(''.join(p + '\n' for p in pre))
         f.write("cat %s/%s | xargs -d '\\n' -P %s -I{} bash -c '{}'\n" % (MOUNT, os.path.relpath(script, tree),
                                                                       os.environ.get('JOBS', '3')))
+    fastas = []
+    if os.environ.get('FASTAS') == '1':
+        fastas = ['-v', '%s:/i386as:ro' % os.environ.get('I386AS', '/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as'),
+                  '-e', 'COMPILER_PATH=/i386as']
     subprocess.run(['docker', 'run', '--rm', '--cpus', str(os.environ.get('CPUS', '2')), '--name', name,
-                    '--platform', 'linux/amd64', '-v', '%s:%s' % (tree, MOUNT), a.image, 'bash',
+                    '--platform', 'linux/amd64', '-v', '%s:%s' % (tree, MOUNT)] + fastas + [a.image, 'bash',
                     '%s/%s' % (MOUNT, os.path.relpath(driver, tree))], stdout=subprocess.DEVNULL)
     os.remove(script)
     os.remove(driver)

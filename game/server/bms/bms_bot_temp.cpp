@@ -338,10 +338,9 @@ void Bot_HandleRespawn( CBlackMesaBot *pBot, CUserCmd &cmd )
 CON_COMMAND_F( bot_kill, "Kills the bot with the specified userid or kills all of them if no id is given.", FCVAR_CHEAT )
 {
 	CUtlVector< int > botIds;
-
 	if ( args.ArgC() == 2 )
 	{
-		CBlackMesaBot *pBot = dynamic_cast< CBlackMesaBot * >( UTIL_PlayerByIndex( atoi( args[1] ) ) );
+		CBlackMesaBot *pBot = dynamic_cast< CBlackMesaBot * >( UTIL_PlayerByIndex( V_atoi( args[1] ) ) );
 		if ( pBot && pBot->IsBot() )
 		{
 			pBot->CommitSuicide( true, true );
@@ -350,6 +349,7 @@ CON_COMMAND_F( bot_kill, "Kills the bot with the specified userid or kills all o
 		{
 			Msg( "Player with user id of %s is not valid.\n", args.Arg( 1 ) );
 		}
+		return;
 	}
 	else
 	{
