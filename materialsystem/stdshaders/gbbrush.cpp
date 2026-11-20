@@ -229,7 +229,9 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			int nVertexColor = 0;
 			if ( IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
 			{
-				nVertexColor = ( hasBaseTexture2 || hasBump2 ) ? 2 : 1;
+				nVertexColor = 1;
+				if ( hasBaseTexture2 || hasBump2 )
+					nVertexColor = 2;
 			}
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
 				( int )bSeamlessMapping, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, nVertexColor );

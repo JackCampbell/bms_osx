@@ -62,9 +62,19 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 	bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
 	bool bHasSpecularExponentTexture = (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
+#ifdef _MSC_VER
+	float fBlendFactor = ( info.m_nDetailTextureBlendFactor == -1 ) ? 1.0f : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
+	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
+	int nDetailBlendMode = 0;
+	if ( bHasDetailTexture )
+	{
+		nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
+	}
+#else
 	float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
 	int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
+#endif
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
@@ -328,6 +338,21 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		{
+#ifdef _MSC_VER
+			float vWarpIndices[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( info.m_nWarpIndexDiff != -1 )
+			{
+				vWarpIndices[0] = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
+			}
+			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 )
+			{
+				vWarpIndices[0] += 64.0f;
+			}
+			if ( info.m_nWarpIndexSpec != -1 )
+			{
+				vWarpIndices[1] = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
+			}
+#else
 			float flWarpIndex = 0.0f;
 			if ( info.m_nWarpIndexDiff != -1 )
 			{
@@ -347,6 +372,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			vWarpIndices[1] = flWarpIndexSpec;
 			vWarpIndices[2] = 0.0f;
 			vWarpIndices[3] = 0.0f;
+#endif
 			DynamicCmdsOut.SetPixelShaderConstant( 99, vWarpIndices, 1 );
 		}
 
@@ -378,10 +404,19 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		DynamicCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
 
+#ifdef _MSC_VER
+		bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
+		float vParams27[4];
+		vParams27[0] = ( float )( int )bAlphaPhongMask;
+		vParams27[1] = 0.0f;
+		vParams27[2] = 0.0f;
+		vParams27[3] = 0.0f;
+#else
 		float flAlphaPhongMask = 0.0f;
 		if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
 			flAlphaPhongMask = 1.0f;
 		float vParams27[4] = { flAlphaPhongMask, 0.0f, 0.0f, 0.0f };
+#endif
 		DynamicCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
 
 		// Pack Phong exponent in with the eye position
@@ -423,7 +458,11 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		if ( bHasRimLight && (info.m_nRimLightPower != -1) )
 		if ( params[info.m_nRimLightPower]->IsDefined() )
 		{
+#ifdef _MSC_VER
+			vSpecularTint[3] = max( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
+#else
 			vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
+#endif
 		}
 
 		if ( info.m_nPhongFresnelRanges != -1 )
