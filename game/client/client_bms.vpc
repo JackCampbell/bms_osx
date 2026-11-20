@@ -69,7 +69,6 @@ $Project "Client (BMS)"
 		$File	"hud_voicestatus.cpp"
 		$File	"replay\cdll_replay.cpp"
 		$File	"replay\replaycamera.cpp"
-		$File	"$SRCDIR\game\shared\Multiplayer\multiplayer_animstate.cpp"
 		$File	"episodic\c_prop_scalable.cpp"
 		$File	"NextBot\C_NextBot.cpp"
 
