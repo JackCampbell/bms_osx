@@ -148,6 +148,34 @@ struct newLightPoint_t
 
 	virtual void Reset();
 
+	void SetOrigin( Vector vecOrigin )
+	{
+		m_vecOrigin = vecOrigin;
+		for ( int i = 0; i < 6; i++ )
+		{
+			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
+		}
+	}
+
+	void EnableShadows()
+	{
+		for ( int i = 0; i < 6; i++ )
+		{
+			m_bFaceEnabled[i] = true;
+		}
+
+		for ( int i = 0; i < 6; i++ )
+		{
+			newLightShadowFace_t &face = m_Faces[i];
+			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
+			face.m_nShadowType = m_bFaceEnabled[i] ? m_nUnknown34[1] + 1 : 0;
+			face.m_flParams[4] = 10.0f;
+			face.m_flParams[5] = m_flRange;
+			face.m_flParams[6] = 90.0f;
+			m_bFaceEnabled[i] = m_Faces[i].m_nShadowType > 0;
+		}
+	}
+
 	bool		m_bActive;
 	Vector		m_vecOrigin;
 	float		m_flRange;
@@ -179,6 +207,27 @@ struct newLightSpot_t
 	virtual void Reset();
 
 	void	ComputeBounds();
+
+	void EnableShadow()
+	{
+		newLightShadowFace_t &face = m_Face;
+		face.m_flParams[4] = 1.0f;
+		face.m_vecOrigin = m_vecOrigin;
+		face.m_nShadowType = m_nUnknown60 + 1;
+		face.m_flParams[6] = 90.0f;
+		face.m_flParams[5] = m_flRange;
+	}
+
+	void SetOriginAngles( Vector vecOrigin, QAngle angles )
+	{
+		m_vecOrigin = vecOrigin;
+		Vector vecForward;
+		AngleVectors( angles, &vecForward );
+		vecForward.NormalizeInPlace();
+		m_vecDirection = vecForward;
+		m_Face.m_vecOrigin = m_vecOrigin;
+		m_Face.m_angAngles = angles;
+	}
 
 	bool		m_bActive;
 	Vector		m_vecOrigin;
@@ -366,14 +415,15 @@ extern ConVar nr_debug_light_mesh_volumesize_large;
 // Bounding box of the cone (m_vecUnknown188/m_vecUnknown194)
 inline void newLightSpot_t::ComputeBounds()
 {
-	float flRadius = m_flRange;
+	float flRange = m_flRange;
+	float flRadius = flRange;
 	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
 	{
 		float flHalfAngle = m_flOuterAngle * 0.5f;
 		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
 			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
-			flRadius = ( flRadius / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
+			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
 		}
 	}
 
@@ -381,12 +431,12 @@ inline void newLightSpot_t::ComputeBounds()
 	m_vecUnknown194 = m_vecOrigin;
 
 	Vector vecDir = m_vecDirection;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
 	VectorNormalize( vecRight );
 	VectorNormalize( vecRight );
 	Vector vecUp = CrossProduct( vecDir, vecRight );
-	Vector vecEnd = m_vecOrigin + vecDir * m_flRange;
+	Vector vecEnd = m_vecOrigin + vecDir * flRange;
 
 	AddPointToBounds( vecEnd + m_vecOrigin, m_vecUnknown188, m_vecUnknown194 );
 	vecRight *= flRadius;
@@ -544,7 +594,7 @@ public:	friend class CBaseWorldView;
 	static void UpdateWholeSceneStats();
 
 	// Shadow atlas updates of the frame (CViewRender::RenderView)
-	void	RenderShadows();
+	void	RenderShadows( const CViewSetup &view );
 
 	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
 	void	RenderFlashlightShadowMap();
@@ -553,7 +603,7 @@ public:	friend class CBaseWorldView;
 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
 
 private:
-	friend class CNewPostProcess; friend class CBlackMesaViewRender;
+	friend class CNewPostProcess; friend class CBlackMesaViewRender; friend class CViewRender;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
