@@ -526,7 +526,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// Alpha test: FIXME: shouldn't this be handled in CBaseVSShader::SetInitialShadowState
 			pShaderShadow->EnableAlphaTest( bIsAlphaTested );
 
-			if( info.m_nAlphaTestReference != -1 && params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+			if ( info.m_nAlphaTestReference != -1 )
+			if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 			{
 				pShaderShadow->AlphaFunc( SHADER_ALPHAFUNC_GEQUAL, params[info.m_nAlphaTestReference]->GetFloatValue() );
 			}
@@ -587,7 +588,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// Normal map
 			pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-			if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+			if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBaseTextureWrinkle )
+			if ( !bHasBumpWrinkle )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -719,7 +721,12 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBaseTexture, info.m_nBaseTextureFrame );
 			}
 
-			if ( !pContextData->m_bOnePixelTextures )
+			if ( pContextData->m_bOnePixelTextures )
+			{
+				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER9, TEXTURE_WHITE );
+				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_WHITE );
+			}
+			else
 			{
 				if ( bHasBaseTextureWrinkle )
 				{
@@ -732,15 +739,14 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER10, info.m_nBaseTexture, info.m_nBaseTextureFrame );
 				}
 			}
-			else
-			{
-				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER9, TEXTURE_WHITE );
-				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_WHITE );
-			}
 
 			if( bHasDiffuseWarp && bHasPhong )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
+				if ( pContextData->m_bOnePixelTextures )
+				{
+					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER2, TEXTURE_BLACK );
+				}
+				else
 				{
 					if ( r_lightwarpidentity.GetBool() )
 					{
@@ -751,18 +757,14 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 						pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER2, info.m_nDiffuseWarpTexture, -1 );
 					}
 				}
-				else
-				{
-					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER2, TEXTURE_BLACK );
-				}
 			}
 
 			if( bHasPhongWarp )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nPhongWarpTexture, -1 );
-				else
+				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER1, TEXTURE_WHITE );
+				else
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nPhongWarpTexture, -1 );
 			}
 
 			if ( !bHasSpecularExponentTexture || !bHasPhong || pContextData->m_bOnePixelTextures )
@@ -774,7 +776,19 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, info.m_nPhongExponentTexture, -1 );
 			}
 
-			if( !g_pConfig->m_bFastNoBump && !pContextData->m_bOnePixelTextures )
+			if( g_pConfig->m_bFastNoBump || pContextData->m_bOnePixelTextures )
+			{
+				if( bHasBump )
+				{
+					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER3, TEXTURE_NORMALMAP_FLAT );
+				}
+				if ( bHasBaseTextureWrinkle || bHasBumpWrinkle )
+				{
+					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER11, TEXTURE_NORMALMAP_FLAT );
+					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER12, TEXTURE_NORMALMAP_FLAT );
+				}
+			}
+			else
 			{
 				if( bHasBump )
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER3, info.m_nBumpmap, info.m_nBumpFrame );
@@ -792,33 +806,22 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nBumpmap, info.m_nBumpFrame );
 				}
 			}
-			else
-			{
-				if( bHasBump )
-				{
-					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER3, TEXTURE_NORMALMAP_FLAT );
-				}
-				if ( bHasBaseTextureWrinkle || bHasBumpWrinkle )
-				{
-					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER11, TEXTURE_NORMALMAP_FLAT );
-					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER12, TEXTURE_NORMALMAP_FLAT );
-				}
-			}
 
-			if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle && !bHasBaseTextureWrinkle )
+			if ( info.m_nHeightMap != -1 )
+			if ( params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle && !bHasBaseTextureWrinkle )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER9, info.m_nHeightMap, info.m_nBumpFrame );
-				else
+				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER9, TEXTURE_WHITE );
+				else
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER9, info.m_nHeightMap, info.m_nBumpFrame );
 			}
 
 			if ( m_bHasDetailTexture )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER13, info.m_nDetail, info.m_nDetailFrame );
-				else
+				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER13, TEXTURE_WHITE );
+				else
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER13, info.m_nDetail, info.m_nDetailFrame );
 			}
 
 			if ( bHasSelfIllum )
@@ -1033,10 +1036,14 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		int nLightBufferQuality = 0;
 		bool bCSMEnabled = false;
-		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
+		if ( nGBufferMode != 2 )
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = !pContextData->m_bTexturedPolys && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
+		}
+		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() )
+		if ( pShaderAPI->IsCascadedShadowMapping() )
+		{
+			bCSMEnabled = true;
 		}
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
