@@ -1328,11 +1328,14 @@ bool CFuncVPhysicsClip::EntityPassesFilter( CBaseEntity *pOther )
 	if ( pFilter )
 		return pFilter->PassesFilter( this, pOther );
 
-	if ( HasSpawnFlags( 2 ) && pOther->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
-		return false;
+	if ( HasSpawnFlags( 2 ) )
+	{
+		if ( pOther->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			return false;
+	}
 
-	if ( pOther->GetMoveType() == MOVETYPE_VPHYSICS )
-		return pOther->VPhysicsGetObject()->IsMoveable();
+	if ( pOther->GetMoveType() == MOVETYPE_VPHYSICS && pOther->VPhysicsGetObject()->IsMoveable() )
+		return true;
 #line 1334
 	return false;
 }
