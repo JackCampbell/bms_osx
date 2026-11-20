@@ -566,6 +566,9 @@ void ClientModeBlackMesaNormal::ActivateInGameVGuiContext( vgui::Panel *pPanel )
 class CBlackMesaModeManager : public IVModeManager
 {
 public:
+	CBlackMesaModeManager() {}
+	~CBlackMesaModeManager() {}
+
 	virtual void	Init( void )
 	{
 		g_pClientMode = GetClientModeNormal();
