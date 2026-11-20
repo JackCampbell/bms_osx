@@ -913,10 +913,10 @@ void CBaseFileSystem::MoveOrAddVPKFile( const char *pPath, const char *pPathID, 
 		{
 			// Keep the search path, but move it to the requested end of the list
 			CSearchPath searchPath = m_SearchPaths[i];
-			CPackFile *pPackFile = searchPath.GetPackFile();
-			searchPath.SetPackFile( NULL );
 			CPackedStoreRefCount *pPackedStore = searchPath.GetPackedStore();
 			searchPath.SetPackedStore( NULL );
+			CPackFile *pPackFile = searchPath.GetPackFile();
+			searchPath.SetPackFile( NULL );
 			m_SearchPaths.Remove( i );
 
 			int idx = ( addType == PATH_ADD_TO_TAIL ) ? m_SearchPaths.AddToTail( searchPath ) : m_SearchPaths.AddToHead( searchPath );

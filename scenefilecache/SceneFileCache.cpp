@@ -172,9 +172,9 @@ bool CSceneFileCache::GetSceneCachedData( char const *pFilename, SceneCachedData
 		char szFilename[MAX_PATH];
 		V_strncpy( szFilename, pFilename, sizeof( szFilename ) );
 		V_SetExtension( szFilename, ".vcd", sizeof( szFilename ) );
-		V_FixSlashes( szFilename, '/' );
+		V_FixSlashes( szFilename );
 
-		std::unordered_map< std::string, unsigned int >::const_iterator it = m_DynamicCache.find( szFilename );
+		std::unordered_map< std::string, unsigned int >::iterator it = m_DynamicCache.find( szFilename );
 		if ( it != m_DynamicCache.end() )
 		{
 			pData->sceneId = -1;

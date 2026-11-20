@@ -178,6 +178,11 @@ BEGIN_BYTESWAP_DATADESC( CDispTri )
 	DEFINE_FIELD( m_uiTags, FIELD_SHORT ),
 END_BYTESWAP_DATADESC()
 
+BEGIN_BYTESWAP_DATADESC( CDispMultiBlend )
+	DEFINE_FIELD( m_vMultiBlend, FIELD_QUATERNION ),
+	DEFINE_FIELD( m_vAlphaBlend, FIELD_QUATERNION ),
+END_BYTESWAP_DATADESC()
+
 BEGIN_BYTESWAP_DATADESC( CFaceMacroTextureInfo )
 	DEFINE_FIELD( m_MacroTextureNameID, FIELD_SHORT ),
 END_BYTESWAP_DATADESC()
@@ -268,6 +273,25 @@ BEGIN_BYTESWAP_DATADESC( dareaportal_t )
 	DEFINE_FIELD( planenum, FIELD_INTEGER ),
 END_BYTESWAP_DATADESC()
 
+BEGIN_BYTESWAP_DATADESC( dworldlight_version0_t )
+	DEFINE_FIELD( origin, FIELD_VECTOR ),
+	DEFINE_FIELD( intensity, FIELD_VECTOR ),
+	DEFINE_FIELD( normal, FIELD_VECTOR ),
+	DEFINE_FIELD( cluster, FIELD_INTEGER ),
+	DEFINE_FIELD( type, FIELD_INTEGER ),	// enumeration
+	DEFINE_FIELD( style, FIELD_INTEGER ),
+	DEFINE_FIELD( stopdot, FIELD_FLOAT ),
+	DEFINE_FIELD( stopdot2, FIELD_FLOAT ),
+	DEFINE_FIELD( exponent, FIELD_FLOAT ),
+	DEFINE_FIELD( radius, FIELD_FLOAT ),
+	DEFINE_FIELD( constant_attn, FIELD_FLOAT ),
+	DEFINE_FIELD( linear_attn, FIELD_FLOAT ),
+	DEFINE_FIELD( quadratic_attn, FIELD_FLOAT ),
+	DEFINE_FIELD( flags, FIELD_INTEGER ),
+	DEFINE_FIELD( texinfo, FIELD_INTEGER ),
+	DEFINE_FIELD( owner, FIELD_INTEGER ),
+END_BYTESWAP_DATADESC()
+
 BEGIN_BYTESWAP_DATADESC( dworldlight_t )
 	DEFINE_FIELD( origin, FIELD_VECTOR ),
 	DEFINE_FIELD( intensity, FIELD_VECTOR ),
@@ -285,6 +309,7 @@ BEGIN_BYTESWAP_DATADESC( dworldlight_t )
 	DEFINE_FIELD( flags, FIELD_INTEGER ),
 	DEFINE_FIELD( texinfo, FIELD_INTEGER ),
 	DEFINE_FIELD( owner, FIELD_INTEGER ),
+	DEFINE_FIELD( shadow_cast_offset, FIELD_VECTOR ),
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( dleafwaterdata_t )
@@ -526,6 +551,7 @@ static const char *s_LumpNames[] = {
 	"LUMP_FACES_HDR",						// 58
 	"LUMP_MAP_FLAGS",						// 59
 	"LUMP_OVERLAY_FADES",					// 60
+	"LUMP_DISP_MULTIBLEND",					// 61
 };
 
 const char *GetLumpName( unsigned int lumpnum )
@@ -611,6 +637,7 @@ dtexdata_t	dtexdata[MAX_MAP_TEXDATA];
 CUtlVector<ddispinfo_t> g_dispinfo;
 CUtlVector<CDispVert> g_DispVerts;
 CUtlVector<CDispTri> g_DispTris;
+CUtlVector<CDispMultiBlend> g_DispMultiBlend;
 CUtlVector<unsigned char> g_DispLightmapSamplePositions; // LUMP_DISP_LIGHTMAP_SAMPLE_POSITIONS
 
 int         numorigfaces;
@@ -2209,6 +2236,55 @@ void CloseBSPFile( void )
 //-----------------------------------------------------------------------------
 //	LoadBSPFile
 //-----------------------------------------------------------------------------
+static int LoadWorldLightsLump( int lumpnum, dworldlight_t *pLights )
+{
+	if ( lumpnum != LUMP_WORLDLIGHTS && lumpnum != LUMP_WORLDLIGHTS_HDR )
+	{
+		Error( "Unexpected worldlight lumpnum %d\n", lumpnum );
+	}
+
+	if ( g_pBSPHeader->lumps[lumpnum].filelen <= 0 )
+		return 0;
+
+	int numLights = 0;
+	int nVersion = g_pBSPHeader->lumps[lumpnum].version;
+	if ( nVersion == 0 )
+	{
+		dworldlight_version0_t *pOldLights = (dworldlight_version0_t *)malloc( g_pBSPHeader->lumps[lumpnum].filelen );
+		numLights = CopyLump( lumpnum, pOldLights );
+		for ( int i = 0; i < numLights; ++i )
+		{
+			pLights[i].origin = pOldLights[i].origin;
+			pLights[i].intensity = pOldLights[i].intensity;
+			pLights[i].normal = pOldLights[i].normal;
+			pLights[i].shadow_cast_offset.Init();
+			pLights[i].cluster = pOldLights[i].cluster;
+			pLights[i].type = pOldLights[i].type;
+			pLights[i].style = pOldLights[i].style;
+			pLights[i].stopdot = pOldLights[i].stopdot;
+			pLights[i].stopdot2 = pOldLights[i].stopdot2;
+			pLights[i].exponent = pOldLights[i].exponent;
+			pLights[i].radius = pOldLights[i].radius;
+			pLights[i].constant_attn = pOldLights[i].constant_attn;
+			pLights[i].linear_attn = pOldLights[i].linear_attn;
+			pLights[i].quadratic_attn = pOldLights[i].quadratic_attn;
+			pLights[i].flags = pOldLights[i].flags;
+			pLights[i].texinfo = pOldLights[i].texinfo;
+			pLights[i].owner = pOldLights[i].owner;
+		}
+		free( pOldLights );
+	}
+	else if ( nVersion == 1 )
+	{
+		numLights = CopyLump( lumpnum, pLights );
+	}
+	else
+	{
+		Error( "Unexpected worldlights lump version %d\n", nVersion );
+	}
+	return numLights;
+}
+
 void LoadBSPFile( const char *filename )
 {
 	OpenBSPFile( filename );
@@ -2224,6 +2300,7 @@ void LoadBSPFile( const char *filename )
 	CopyLump( LUMP_DISPINFO, g_dispinfo );
     CopyLump( LUMP_DISP_VERTS, g_DispVerts );
 	CopyLump( LUMP_DISP_TRIS, g_DispTris );
+	CopyLump( LUMP_DISP_MULTIBLEND, g_DispMultiBlend );
     CopyLump( FIELD_CHARACTER, LUMP_DISP_LIGHTMAP_SAMPLE_POSITIONS, g_DispLightmapSamplePositions );
 	CopyLump( LUMP_FACE_MACRO_TEXTURE_INFO, g_FaceMacroTextureInfos );
 	
@@ -2255,8 +2332,8 @@ void LoadBSPFile( const char *filename )
 	LoadLeafAmbientLighting( numleafs );
 
 	CopyLump( FIELD_CHARACTER, LUMP_ENTITIES, dentdata );
-	numworldlightsLDR = CopyLump( LUMP_WORLDLIGHTS, dworldlightsLDR );
-	numworldlightsHDR = CopyLump( LUMP_WORLDLIGHTS_HDR, dworldlightsHDR );
+	numworldlightsLDR = LoadWorldLightsLump( LUMP_WORLDLIGHTS, dworldlightsLDR );
+	numworldlightsHDR = LoadWorldLightsLump( LUMP_WORLDLIGHTS_HDR, dworldlightsHDR );
 	
 	numleafwaterdata = CopyLump( LUMP_LEAFWATERDATA, dleafwaterdata );
 	g_PhysCollideSize = CopyVariableLump<byte>( FIELD_CHARACTER, LUMP_PHYSCOLLIDE, (void**)&g_pPhysCollide );
@@ -2351,6 +2428,7 @@ void UnloadBSPFile()
 	g_dispinfo.Purge();
 	g_DispVerts.Purge();
 	g_DispTris.Purge();
+	g_DispMultiBlend.Purge();
 
 	g_DispLightmapSamplePositions.Purge();
 	g_FaceMacroTextureInfos.Purge();
@@ -2653,6 +2731,7 @@ void WriteBSPFile( const char *filename, char *pUnused )
     AddLump( LUMP_DISPINFO, g_dispinfo );
     AddLump( LUMP_DISP_VERTS, g_DispVerts );
 	AddLump( LUMP_DISP_TRIS, g_DispTris );
+	AddLump( LUMP_DISP_MULTIBLEND, g_DispMultiBlend );
     AddLump( LUMP_DISP_LIGHTMAP_SAMPLE_POSITIONS, g_DispLightmapSamplePositions );
 	AddLump( LUMP_FACE_MACRO_TEXTURE_INFO, g_FaceMacroTextureInfos );
  
@@ -2679,8 +2758,8 @@ void WriteBSPFile( const char *filename, char *pUnused )
 	AddLump( LUMP_LIGHTING_HDR, dlightdataHDR, LUMP_LIGHTING_VERSION );
 	AddLump( LUMP_VISIBILITY, dvisdata, visdatasize );
 	AddLump( LUMP_ENTITIES, dentdata );
-	AddLump( LUMP_WORLDLIGHTS, dworldlightsLDR, numworldlightsLDR );
-	AddLump( LUMP_WORLDLIGHTS_HDR, dworldlightsHDR, numworldlightsHDR );
+	AddLump( LUMP_WORLDLIGHTS, dworldlightsLDR, numworldlightsLDR, LUMP_WORLDLIGHTS_VERSION );
+	AddLump( LUMP_WORLDLIGHTS_HDR, dworldlightsHDR, numworldlightsHDR, LUMP_WORLDLIGHTS_VERSION );
 	AddLump( LUMP_LEAFWATERDATA, dleafwaterdata, numleafwaterdata );
 
 	AddOcclusionLump();
@@ -4824,6 +4903,7 @@ bool SwapBSPFile( const char *pInFilename, const char *pOutFilename, bool bSwapO
 	// Strip dead or non relevant lumps
 	g_pBSPHeader->lumps[LUMP_DISP_LIGHTMAP_ALPHAS].filelen = 0;
 	g_pBSPHeader->lumps[LUMP_FACEIDS].filelen = 0;
+	g_pBSPHeader->lumps[LUMP_DISP_MULTIBLEND].filelen = 0;
 
 	// Strip obsolete LDR in favor of HDR
 	if ( SwapLumpToDisk<dface_t>( LUMP_FACES_HDR ) )
