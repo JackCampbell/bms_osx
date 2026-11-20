@@ -27,9 +27,12 @@ CMD=$(cat "$HERE/compile_cmd.txt")
 script=$LOG/compile.sh
 echo 'cd /workspace/src/game/server' > "$script"
 names=()
+I386AS=${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}
+USE_I386AS=0
+[ "$FASTAS" = 1 ] && [ -x "$I386AS/as" ] && USE_I386AS=1
 for n in "$@"; do
   n=${n%.cpp}; n=${n##*/}; names+=("$n")
-  if [ "$FASTAS" = 1 ]; then
+  if [ "$FASTAS" = 1 ] && [ "$USE_I386AS" = 0 ]; then
     c=${CMD//@OBJ@//workspace/src/game/server/obj_npc3/$n.s}
     c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
     c=${c/ -c / -S }
@@ -73,9 +76,14 @@ fi
 CCIMAGE=$IMAGE
 [ "$FASTAS" = 1 ] && CCIMAGE=$IMAGE_AMD64
 [ -f "$HERE/../linux/fake_cpuinfo" ] && mounts+=(-v "$HERE/../linux/fake_cpuinfo:/proc/cpuinfo:ro")
-docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tu-$$ --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$CCIMAGE" \
+as_env=()
+if [ "$USE_I386AS" = 1 ]; then
+  mounts+=(-v "$I386AS:/i386as:ro")
+  as_env+=(-e COMPILER_PATH=/i386as)
+fi
+docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tu-$$ --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} ${as_env[@]+"${as_env[@]}"} "$CCIMAGE" \
   bash -c "cat /workspace/src/obj_logs/npc3/compile.sh | xargs -d '\n' -P ${JOBS:-2} -I{} bash -c '{}'"
-if [ "$FASTAS" = 1 ]; then
+if [ "$FASTAS" = 1 ] && [ "$USE_I386AS" = 0 ]; then
   docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tuas-$$ --platform linux/amd64 -v "$OBJ":/out -w /out "$IMAGE_I386" \
     bash -c 'for n in "$@"; do [ -s "$n.s" ] && as --32 -o "$n.o" "$n.s" && rm -f "$n.s"; done; true' _ "${names[@]}"
 fi

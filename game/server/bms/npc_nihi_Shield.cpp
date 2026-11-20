@@ -229,7 +229,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 
 	int bitsDamageType = info.GetDamageType();
 	Vector vecPos = info.GetDamagePosition();
-	Vector vecLocal = vecPos - GetAbsOrigin();
+	Vector vecOrigin = GetAbsOrigin();
+	Vector vecLocal = vecPos - vecOrigin;
 
 	VMatrix matWorld( EntityToWorldTransform() ), matInv;
 	if ( !MatrixInverseGeneral( matWorld, matInv ) )
@@ -254,7 +255,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	{
 		DevMsg( "Attacked impact point %d with dmg: %f \n", iClosest, info.GetDamage() );
 
-		float flFactor = Clamp( sk_nihi_vs_impact_factor_per_dmg.GetFloat() * info.GetDamage(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
+		float flFactor = Clamp( info.GetDamage() * sk_nihi_vs_impact_factor_per_dmg.GetFloat(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
 			flFactor *= sk_nihi_vs_impact_factor_gluon_mul.GetFloat();
@@ -282,7 +283,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		}
 	}
 
-	m_fColImpactDelta = Clamp( info.GetDamage() / sk_nihi_vs_col_shift_impact_per_dmg.GetFloat() + m_fColImpactDelta, 0.0f, sk_nihi_vs_col_shift_delta_max.GetFloat() );
+	m_fColImpactDelta += info.GetDamage() / sk_nihi_vs_col_shift_impact_per_dmg.GetFloat();
+	m_fColImpactDelta = Clamp( m_fColImpactDelta, 0.0f, sk_nihi_vs_col_shift_delta_max.GetFloat() );
 
 	return 0;
 }
@@ -295,7 +297,7 @@ void CNihilanth_Shield_Front::Spawn( void )
 
 	PrecacheModel( NIHI_VORTEX_SHIELD_MODEL );
 	Precache();
-	SetModel( NIHI_VORTEX_SHIELD_MODEL );
+	UTIL_SetModel( this, NIHI_VORTEX_SHIELD_MODEL );
 
 	SetMoveType( MOVETYPE_NONE );
 	SetSolid( SOLID_VPHYSICS );
@@ -609,15 +611,11 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
 
 	Vector vecToEnemy = m_pEnemy->GetAbsOrigin() - pCenter->GetAbsOrigin();
-	VectorNormalize( vecToEnemy );
+	vecToEnemy.NormalizeInPlace();
 
 	Vector vecFacing = vec3_origin;
 	QAngle angFacing;
-	if ( !bMove )
-	{
-		VectorAngles( vecToEnemy, angFacing );
-	}
-	else
+	if ( bMove )
 	{
 		Vector vecCurrent = vecFacing;
 		AngleVectors( angCurrent, &vecCurrent );
@@ -636,6 +634,10 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 		vecFacing = vecFacing * flStep + vecCurrent;
 		VectorNormalize( vecFacing );
 		VectorAngles( vecFacing, angFacing );
+	}
+	else
+	{
+		VectorAngles( vecToEnemy, angFacing );
 	}
 
 	Vector vecOffset = vecFacing * sk_nihi_vs_attach_offset_x.GetFloat();

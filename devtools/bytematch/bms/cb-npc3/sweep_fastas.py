@@ -19,7 +19,9 @@ import sweep  # noqa: E402
 
 IMAGE_AMD64 = os.environ.get('IMAGE_AMD64', 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0')
 IMAGE_I386 = os.environ.get('IMAGE_I386', 'registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0')
+I386AS = os.environ.get('I386AS', '/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as')
 FASTAS = os.environ.get('FASTAS', '1') != '0'
+USE_I386AS = FASTAS and os.access(os.path.join(I386AS, 'as'), os.X_OK)
 MOUNT = sweep.MOUNT
 
 
@@ -45,12 +47,13 @@ def compile_all_fastas(files, tree, cmdfile, a):
             src_, dst = '%s/%s' % (MOUNT, pch), '%s/%s/%s.gch' % (MOUNT, os.path.relpath(jd, tree), hdr[1])
             pre.append('[ -s %s ] && { ln -f %s %s 2>/dev/null || cp %s %s; }' % (src_, src_, dst, src_, dst))
     rel_bases = []
+    two_step = FASTAS and not USE_I386AS
     with open(script, 'w') as f:
         for path, orig in files:
             rel = os.path.relpath(path, tree)
             b = rel[:-4]
             rel_bases.append(b)
-            if FASTAS:
+            if two_step:
                 c = cmd.replace('@SRC@', '%s/%s' % (MOUNT, rel)).replace('@OBJ@', '%s/%s.s' % (MOUNT, b)).replace(' -c ', ' -S ')
                 c += ' -iquote %s/%s' % (MOUNT, os.path.dirname(os.path.relpath(orig, tree)))
                 f.write('( %s %s > %s/%s.err 2>&1 || rm -f %s/%s.s )\n' % (c, os.environ.get('EXTRA', ''), MOUNT, b, MOUNT, b))
@@ -69,7 +72,9 @@ def compile_all_fastas(files, tree, cmdfile, a):
     mounts = ['-v', '%s:%s' % (tree, MOUNT)]
     if os.path.exists(fake_cpu):
         mounts += ['-v', '%s:/proc/cpuinfo:ro' % fake_cpu]
-    cc_name = 'bms-%s-sweep-cc-%d' % (a.lane, os.getpid())
+    if USE_I386AS:
+        mounts += ['-v', '%s:/i386as:ro' % I386AS, '-e', 'COMPILER_PATH=/i386as']
+    cc_name = 'bms-%s-sweep-%d' % (a.lane, os.getpid())
     with open(driver, 'w') as f:
         f.write(''.join(p + '\n' for p in pre))
         f.write("cat %s/%s | xargs -d '\\n' -P %s -I{} bash -c '{}'\n" % (
@@ -78,7 +83,7 @@ def compile_all_fastas(files, tree, cmdfile, a):
     subprocess.run(['docker', 'run', '--rm', '--cpus', cpus, '--name', cc_name,
                     '--platform', 'linux/amd64', *mounts, cc_image, 'bash',
                     '%s/%s' % (MOUNT, os.path.relpath(driver, tree))], stdout=subprocess.DEVNULL)
-    if FASTAS:
+    if two_step:
         as_driver = os.path.join(logdir, 'as%s.sh' % stamp)
         with open(as_driver, 'w') as f:
             f.write('#!/bin/bash\n')
