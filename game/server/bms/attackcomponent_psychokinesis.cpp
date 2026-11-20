@@ -106,22 +106,24 @@ void CPsychokinesisObjectController::SetPhysicsMotionController( IPhysicsMotionC
 
 void CPsychokinesisObjectController::OnRestore()
 {
-	if ( m_StateCurrent != STATE_FINISHED && m_StateCurrent != STATE_INIT )
-	{
-		CBaseEntity *pObject;
-		IPhysicsObject *pPhysicsObject;
-		if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
-		{
-			if ( m_StateCurrent == STATE_LIFT )
-			{
-				DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, pObject );
-				pObject->EmitSound( "npc.nihilanth.mind_lift" );
-			}
+	if ( m_StateCurrent == STATE_INIT )
+		return;
+	if ( m_StateCurrent == STATE_FINISHED )
+		return;
 
-			if ( m_StateCurrent != STATE_DELAY )
-			{
-				m_pPhysicsMotionController->AttachObject( pPhysicsObject, true );
-			}
+	CBaseEntity *pObject;
+	IPhysicsObject *pPhysicsObject;
+	if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
+	{
+		if ( m_StateCurrent == STATE_LIFT )
+		{
+			DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, pObject );
+			pObject->EmitSound( "npc.nihilanth.mind_lift" );
+		}
+
+		if ( m_StateCurrent != STATE_DELAY )
+		{
+			m_pPhysicsMotionController->AttachObject( pPhysicsObject, true );
 		}
 	}
 }
@@ -136,25 +138,27 @@ Vector CPsychokinesisObjectController::ComputeForceVector()
 	Vector vecForce( 0, 0, 0 );
 	float flCurTime = gpGlobals->curtime;
 
-	if ( m_StateCurrent == STATE_LIFT )
+	switch ( m_StateCurrent )
 	{
-		float flLiftForce = RemapValClamped( flCurTime, m_ArrayStateTimeTargets[STATE_DELAY], m_ArrayStateTimeTargets[STATE_LIFT], m_flLiftForceStarting, m_flLiftForceEnding );
-		vecForce = m_vecDesiredLiftDirection * flLiftForce;
-
-		CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
-		if ( pParent && !pParent->IsMarkedForDeletion() )
+	case STATE_LIFT:
 		{
-			CBaseEntity *pObject = GetPsychokinesisObject();
-			if ( pObject && !pObject->IsMarkedForDeletion() )
+			float flStart = m_ArrayStateTimeTargets[STATE_DELAY];
+			float flEnd = m_ArrayStateTimeTargets[STATE_LIFT];
+			float flLiftForce = RemapValClamped( flCurTime, flStart, flEnd, m_flLiftForceStarting, m_flLiftForceEnding );
+			vecForce = m_vecDesiredLiftDirection * flLiftForce;
+
+			CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
+			if ( pParent && !pParent->IsMarkedForDeletion() )
 			{
-				IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
-				if ( pPhysicsObject )
+				CBaseEntity *pObject;
+				IPhysicsObject *pPhysicsObject;
+				if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
 				{
 					Vector vecMassCenter;
 					pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
 
 					Vector vecToParent = pParent->EyePosition() - vecMassCenter;
-					float flDistance = VectorNormalize( vecToParent );
+					float flDistance = vecToParent.NormalizeInPlace();
 
 					Vector vecPull( 0, 0, 0 );
 					if ( flLiftForce > 0.0f )
@@ -166,11 +170,19 @@ Vector CPsychokinesisObjectController::ComputeForceVector()
 				}
 			}
 		}
-	}
-	else if ( m_StateCurrent == STATE_LAUNCH )
-	{
-		float flLaunchForce = RemapValClamped( flCurTime, m_ArrayStateTimeTargets[STATE_HOLD], m_ArrayStateTimeTargets[STATE_LAUNCH], m_flLaunchForceStarting, m_flLaunchForceEnding );
-		vecForce = m_vecLaunchTargetDirection * flLaunchForce;
+		break;
+
+	case STATE_LAUNCH:
+		{
+			float flStart = m_ArrayStateTimeTargets[STATE_HOLD];
+			float flEnd = m_ArrayStateTimeTargets[STATE_LAUNCH];
+			float flLaunchForce = RemapValClamped( flCurTime, flStart, flEnd, m_flLaunchForceStarting, m_flLaunchForceEnding );
+			vecForce = m_vecLaunchTargetDirection * flLaunchForce;
+		}
+		break;
+
+	default:
+		break;
 	}
 
 	return vecForce;
