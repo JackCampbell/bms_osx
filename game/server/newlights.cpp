@@ -1405,22 +1405,27 @@ void CNewLightSpot::ThinkLight()
 		m_iStyle = le_light_lightstyle.GetInt();
 
 		QAngle angles;
-		if ( !le_light_dir_override.GetBool() )
+		if ( le_light_dir_override.GetBool() )
+		{
+			UTIL_StringToFloatArray( vals, 3, le_light_dir.GetString() );
+			Vector vecDir;
+			vecDir.x = vals[0];
+			vecDir.y = vals[1];
+			vecDir.z = vals[2];
+			vecDir.NormalizeInPlace();
+			vecDir = -vecDir;
+			VectorAngles( vecDir, angles );
+			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
+		}
+		else
 		{
 			UTIL_StringToFloatArray( vals, 3, le_light_angles.GetString() );
 			angles = QAngle( vals[0], vals[1], vals[2] );
 			Vector vecDir;
 			AngleVectors( angles, &vecDir );
-			VectorNormalize( vecDir );
-			le_light_dir.SetValue( -vecDir );
-		}
-		else
-		{
-			UTIL_StringToFloatArray( vals, 3, le_light_dir.GetString() );
-			Vector vecDir( vals[0], vals[1], vals[2] );
-			VectorNormalize( vecDir );
-			VectorAngles( -vecDir, angles );
-			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
+			vecDir.NormalizeInPlace();
+			vecDir = -vecDir;
+			le_light_dir.SetValue( vecDir );
 		}
 		SetAbsAngles( angles );
 
