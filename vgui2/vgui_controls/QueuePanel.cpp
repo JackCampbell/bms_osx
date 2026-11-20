@@ -5,57 +5,13 @@
 //
 //=============================================================================//
 
-#include <vgui_controls/Panel.h>
+#include <vgui_controls/QueuePanel.h>
 #include <vgui_controls/AnimationController.h>
 #include <KeyValues.h>
 #include "tier1/utlvector.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
-
-namespace vgui
-{
-
-class QueuePanel : public Panel
-{
-	DECLARE_CLASS_SIMPLE( QueuePanel, Panel );
-public:
-	QueuePanel();
-	QueuePanel( Panel *parent );
-	QueuePanel( Panel *parent, const char *panelName );
-	QueuePanel( Panel *parent, const char *panelName, HScheme scheme );
-	~QueuePanel();
-
-	virtual void ApplySchemeSettings( IScheme *pScheme );
-	virtual void ApplySettings( KeyValues *inResourceData );
-	virtual void GetSettings( KeyValues *outResourceData );
-	virtual void OnThink();
-	virtual void Paint();
-	virtual void RemoveAllPanels();
-	virtual void AddPanel( Panel *pPanel );
-
-	void RefreshPanel( Panel *pPanel, float flAlpha );
-
-private:
-	void LayoutPanels();
-	bool IsPanelInside( Panel *pPanel );
-	bool ShouldFadePanel( Panel *pPanel );
-	void FadePanel( Panel *pPanel );
-
-	bool m_bBestFit;
-	bool m_bReverse;
-	bool m_bVerticalShift;
-	bool m_bFadeOnlyVisible;
-	bool m_bFadeOnlyTop;
-	float m_flFadeDelay;
-	float m_flFadeTime;
-	float m_flShiftTime;
-	int m_iTall;
-	int m_iWide;
-	CUtlVector< Panel * > m_FadingPanels;
-};
-
-}
 
 using namespace vgui;
 
