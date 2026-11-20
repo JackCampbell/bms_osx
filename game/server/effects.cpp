@@ -643,7 +643,7 @@ class CEnvShooter : public CGibShooter
 public:
 	DECLARE_CLASS( CEnvShooter, CGibShooter );
 
-	CEnvShooter() { m_flGibGravityScale = 1.0f; m_cBloodColor = DONT_BLEED; m_bKillOnImpact = false; }
+	CEnvShooter() { m_cBloodColor = DONT_BLEED; m_bKillOnImpact = false; m_flGibGravityScale = 1.0f; }
 	void		Precache( void );
 	bool		KeyValue( const char *szKeyName, const char *szValue );
 
@@ -1562,7 +1562,7 @@ public:
 	DECLARE_SERVERCLASS();
 
 private:
-#ifdef POSIX
+#if defined(POSIX) || (defined(_MSC_VER) && _MSC_VER >= 1800)
 	CEnvWindShared m_EnvWindShared; // FIXME - fails to compile as networked var due to operator= problem
 #else
 	CNetworkVarEmbedded( CEnvWindShared, m_EnvWindShared );

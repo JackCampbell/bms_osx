@@ -244,6 +244,10 @@ void CEnvLaser::StrikeThink( void )
 	trace_t tr;
 
 	UTIL_TraceLine( GetAbsOrigin(), vecFireAt, MASK_SOLID, NULL, COLLISION_GROUP_NONE, &tr );
+	if ( tr.m_pEnt && tr.m_pEnt->IsPlayer() )
+	{
+		m_OnTouchedByPlayer.FireOutput( tr.m_pEnt, this );
+	}
 	FireAtPoint( tr );
 	SetNextThink( gpGlobals->curtime );
 }

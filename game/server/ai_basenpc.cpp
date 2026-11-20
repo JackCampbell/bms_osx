@@ -4008,11 +4008,11 @@ void CAI_BaseNPC::NPCThink( void )
 
 		if ( GetMoveEfficiency() == AIME_NORMAL || GetEfficiency() == AIE_NORMAL )
 		{
-			SetNextThink( gpGlobals->curtime + .1 );
+			SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
 		}
 		else
 		{
-			SetNextThink( gpGlobals->curtime + .2 );
+			SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick * 2.0f );
 		}
 	}
 	else
@@ -6829,7 +6829,7 @@ void CAI_BaseNPC::NPCInit ( void )
 	// Only give weapon of allowed to have one
 	if (CapabilitiesGet() & bits_CAP_USE_WEAPONS)
 	{	// Does this npc spawn with a weapon
-		if ( m_spawnEquipment != NULL_STRING && strcmp(STRING(m_spawnEquipment), "0"))
+		if ( m_spawnEquipment != NULL_STRING && strcmp(STRING(m_spawnEquipment), "Default") && strcmp(STRING(m_spawnEquipment), "0"))
 		{
 			CBaseCombatWeapon *pWeapon = Weapon_Create( STRING(m_spawnEquipment) );
 			if ( pWeapon )
@@ -11868,6 +11868,10 @@ bool CAI_BaseNPC::CineCleanup()
 
 			// UNDONE: THIS SHOULD ONLY HAPPEN IF WE ACTUALLY PLAYED THE SEQUENCE.
 			Vector oldOrigin = GetLocalOrigin();
+
+			if ( !IsEntityPositionReasonable( new_origin ) )
+				return false;
+#line 11871
 
 			// UNDONE: ugly hack.  Don't move NPC if they don't "seem" to move
 			// this really needs to be done with the AX,AY,etc. flags, but that aren't consistantly

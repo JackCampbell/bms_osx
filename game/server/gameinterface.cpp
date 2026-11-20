@@ -1842,84 +1842,33 @@ static TITLECOMMENT gTitleComments[] =
 	{ "escape_",				"#Portal_Chapter11_Title"  },
 	{ "background2",			"#Portal_Chapter12_Title"  },
 #else
-	{ "intro", "#HL2_Chapter1_Title" },
-
-	{ "d1_trainstation_05", "#HL2_Chapter2_Title" },
-	{ "d1_trainstation_06", "#HL2_Chapter2_Title" },
-	
-	{ "d1_trainstation_", "#HL2_Chapter1_Title" },
-
-	{ "d1_canals_06", "#HL2_Chapter4_Title" },
-	{ "d1_canals_07", "#HL2_Chapter4_Title" },
-	{ "d1_canals_08", "#HL2_Chapter4_Title" },
-	{ "d1_canals_09", "#HL2_Chapter4_Title" },
-	{ "d1_canals_1", "#HL2_Chapter4_Title" },
-	
-	{ "d1_canals_0", "#HL2_Chapter3_Title" },
-
-	{ "d1_eli_", "#HL2_Chapter5_Title" },
-
-	{ "d1_town_", "#HL2_Chapter6_Title" },
-
-	{ "d2_coast_09", "#HL2_Chapter8_Title" },
-	{ "d2_coast_1", "#HL2_Chapter8_Title" },
-	{ "d2_prison_01", "#HL2_Chapter8_Title" },
-
-	{ "d2_coast_", "#HL2_Chapter7_Title" },
-
-	{ "d2_prison_06", "#HL2_Chapter9a_Title" },
-	{ "d2_prison_07", "#HL2_Chapter9a_Title" },
-	{ "d2_prison_08", "#HL2_Chapter9a_Title" },
-
-	{ "d2_prison_", "#HL2_Chapter9_Title" },
-
-	{ "d3_c17_01", "#HL2_Chapter9a_Title" },
-	{ "d3_c17_09", "#HL2_Chapter11_Title" },
-	{ "d3_c17_1", "#HL2_Chapter11_Title" },
-
-	{ "d3_c17_", "#HL2_Chapter10_Title" },
-
-	{ "d3_citadel_", "#HL2_Chapter12_Title" },
-
-	{ "d3_breen_", "#HL2_Chapter13_Title" },
-	{ "credits", "#HL2_Chapter14_Title" },
-
-	{ "ep1_citadel_00", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_01", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_02b", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_02", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_03", "#episodic_Chapter2_Title" },
-	{ "ep1_citadel_04", "#episodic_Chapter2_Title" },
-	{ "ep1_c17_00a", "#episodic_Chapter3_Title" },
-	{ "ep1_c17_00", "#episodic_Chapter3_Title" },
-	{ "ep1_c17_01", "#episodic_Chapter4_Title" },
-	{ "ep1_c17_02b", "#episodic_Chapter4_Title" },
-	{ "ep1_c17_02", "#episodic_Chapter4_Title" },
-	{ "ep1_c17_05", "#episodic_Chapter5_Title" },
-	{ "ep1_c17_06", "#episodic_Chapter5_Title" },
-
-	{ "ep2_outland_01a", "#ep2_Chapter1_Title" },
-	{ "ep2_outland_01", "#ep2_Chapter1_Title" },
-	{ "ep2_outland_02", "#ep2_Chapter2_Title" },
-	{ "ep2_outland_03", "#ep2_Chapter2_Title" },
-	{ "ep2_outland_04", "#ep2_Chapter2_Title" },
-	{ "ep2_outland_05", "#ep2_Chapter3_Title" },
-	
-	{ "ep2_outland_06a", "#ep2_Chapter4_Title" },
-	{ "ep2_outland_06", "#ep2_Chapter3_Title" },
-
-	{ "ep2_outland_07", "#ep2_Chapter4_Title" },
-	{ "ep2_outland_08", "#ep2_Chapter4_Title" },
-	{ "ep2_outland_09", "#ep2_Chapter5_Title" },
-	
-	{ "ep2_outland_10a", "#ep2_Chapter5_Title" },
-	{ "ep2_outland_10", "#ep2_Chapter5_Title" },
-
-	{ "ep2_outland_11a", "#ep2_Chapter6_Title" },
-	{ "ep2_outland_11", "#ep2_Chapter6_Title" },
-	
-	{ "ep2_outland_12a", "#ep2_Chapter7_Title" },
-	{ "ep2_outland_12", "#ep2_Chapter6_Title" },
+	{ "bm_c0a0", "#BMS_Chapter1_Title" },
+	{ "bm_c1a0", "#BMS_Chapter2_Title" },
+	{ "bm_c1a1", "#BMS_Chapter3_Title" },
+	{ "bm_c1a2", "#BMS_Chapter4_Title" },
+	{ "bm_c1a3", "#BMS_Chapter5_Title" },
+	{ "bm_c1a4", "#BMS_Chapter6_Title" },
+	{ "bm_c2a1", "#BMS_Chapter7_Title" },
+	{ "bm_c2a2", "#BMS_Chapter8_Title" },
+	{ "bm_c2a3", "#BMS_Chapter9_Title" },
+	{ "bm_c2a4a", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4b", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4c", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4d", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4e", "#BMS_Chapter11_Title" },
+	{ "bm_c2a4f", "#BMS_Chapter11_Title" },
+	{ "bm_c2a4g", "#BMS_Chapter11_Title" },
+	{ "bm_c2a4h", "#BMS_Chapter11_Title" },
+	{ "bm_c2a5", "#BMS_Chapter12_Title" },
+	{ "bm_c3a1", "#BMS_Chapter13_Title" },
+	{ "bm_c3a2", "#BMS_Chapter14_Title" },
+	{ "bm_c4a1", "#BMS_Chapter15_Title" },
+	{ "bm_c4a2", "#BMS_Chapter16_Title" },
+	{ "bm_c4a3", "#BMS_Chapter17_Title" },
+	{ "bm_c4a4", "#BMS_Chapter18_Title" },
+	{ "bm_c5a1", "#BMS_Chapter19_Title" },
+	{ "credits", "#BMS_Chapter20_Title" },
+#line 1923
 #endif
 };
 

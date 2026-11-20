@@ -1064,6 +1064,9 @@ void PrecachePhysicsSounds()
 		pprop->soundhandles.rolling = PrecachePhysicsSoundByStringIndex( pprop->sounds.rolling );
 		pprop->soundhandles.breakSound = PrecachePhysicsSoundByStringIndex( pprop->sounds.breakSound );
 		pprop->soundhandles.strainSound = PrecachePhysicsSoundByStringIndex( pprop->sounds.strainSound );
+		pprop->soundhandles.jump = PrecachePhysicsSoundByStringIndex( pprop->sounds.jump );
+		pprop->soundhandles.land = PrecachePhysicsSoundByStringIndex( pprop->sounds.land );
+#line 1067
 	}
 }
 

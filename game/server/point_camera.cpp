@@ -50,6 +50,8 @@ CPointCamera::CPointCamera()
 	m_bIsOn = false;
 	
 	m_bFogEnable = false;
+	m_nFrameRate = 255;
+#line 53
 
 	g_PointCameraList.Insert( this );
 }
@@ -240,7 +242,7 @@ bool CPointCamera::KeyValue( const char *szKeyName, const char *szValue )
 {
 	if ( FStrEq( szKeyName, "framerate" ) )
 	{
-		m_nFrameRate = Max( Min( atoi( szValue ), 240 ), 0 );
+		m_nFrameRate.Set( clamp( atoi( szValue ), 0, 240 ) );
 		return true;
 	}
 

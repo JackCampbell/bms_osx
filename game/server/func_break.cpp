@@ -1014,10 +1014,15 @@ void CBreakable::Die( void )
 		break;
 
 	case matFlesh:
-	case matWeb:
 		soundname = "Breakable.Flesh";
 		cFlag = BREAK_FLESH;
 		break;
+
+	case matWeb:
+		soundname = "sfx.xen.web_break";
+		cFlag = BREAK_FLESH;
+		break;
+#line 1021
 
 	case matRocks:
 	case matCinderBlock:
