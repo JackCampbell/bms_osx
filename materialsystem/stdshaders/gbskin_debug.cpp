@@ -40,22 +40,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 
 		bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
-		bool bHasBump = false;
-		bool bHasBaseTextureWrinkle = false;
-		bool bHasBumpWrinkle = false;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			bHasBump = (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
-			bHasBaseTextureWrinkle = bHasBaseTexture &&
-				(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
-				(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
-			if ( bHasBump )
-			{
-				bHasBumpWrinkle =
-					(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
-					(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
-			}
-		}
+		bool bHasBump = !pContextData->m_bForceMinimal && (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
+		bool bHasBaseTextureWrinkle = bHasBaseTexture && !pContextData->m_bForceMinimal &&
+			(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
+			(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
+		bool bHasBumpWrinkle = bHasBump && !pContextData->m_bForceMinimal &&
+			(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
+			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
 		bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
 		bool bHasSpecularExponentTexture = !pContextData->m_bForceMinimal && (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
@@ -121,7 +112,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			int nTexCoordCount = 1;
 
 			// Special morphed decal information
-			if ( bIsDecal && g_pHardwareConfig->HasFastVertexTextures() )
+			if ( bIsDecal )
+			if ( g_pHardwareConfig->HasFastVertexTextures() )
 			{
 				nTexCoordCount = 3;
 			}
@@ -243,12 +235,18 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 					pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureScaledTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, info.m_nBaseTextureTransform, info.m_nDetailScale );
 				}
 			}
+			else
+			{
+				Vector4D transformation[2];
+				pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, transformation[0].Base(), 2 );
+			}
 
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
 
 			{
 				float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) )
+				if ( ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
 				{
 					vParams[0] = 1.0f;
 				}
@@ -258,12 +256,14 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			float vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
 			float vSpecularTint[4] = {1, 1, 1, 4};
 
-			if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+			if ( bHasRimLight )
+			if ( (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 			{
 				vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
 			}
 
-			if ( (info.m_nPhongFresnelRanges != -1) && params[info.m_nPhongFresnelRanges]->IsDefined() )
+			if ( (info.m_nPhongFresnelRanges != -1) )
+			if ( params[info.m_nPhongFresnelRanges]->IsDefined() )
 			{
 				params[info.m_nPhongFresnelRanges]->GetVecValue( vFresnelRanges_SpecBoost, 3 );	// Grab optional Fresnel range parameters
 				// Change fresnel range encoding from (min, mid, max) to ((mid-min)*2, mid, (max-mid)*2)
@@ -334,7 +334,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			vGBufferParams.w = flHalfLambert;
 			if ( IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
 			{
-				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				if ( ( info.m_nAlphaTestReference != -1 ) )
+				if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
@@ -361,16 +362,17 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
 			}
-			float vWarpIndices[4] = { flWarpIndex, flWarpIndexSpec, 0.0f, 0.0f };
+			float vWarpIndices[4];
+			vWarpIndices[0] = flWarpIndex;
+			vWarpIndices[1] = flWarpIndexSpec;
+			vWarpIndices[2] = 0.0f;
+			vWarpIndices[3] = 0.0f;
 			DynamicCmdsOut.SetPixelShaderConstant( 20, vWarpIndices, 1 );
 		}
 
 		{
-			float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			if ( numBones > 0 )
-			{
-				vParams[0] = 1.0f;
-			}
+			float vParams[4] = { 0.0f };
+			vParams[0] = ( numBones > 0 ) ? 1.0f : 0.0f;
 			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
 		}
 
@@ -397,21 +399,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 		DynamicCmdsOut.SetPixelShaderConstant( 11, vEyePos_SpecExponent, 1 );
 
-		float flWebBurn = 0.0f;
-		if ( pContextData->m_bHasWebShader )
 		{
-			if ( dev_web_burn_test_factor.GetFloat() < 0.0f )
+			float vWebParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( pContextData->m_bHasWebShader )
 			{
-				flWebBurn = GetFloatParam( info.m_nWebBurnFactor, params, 0.0f );
+				vWebParams[1] = ( dev_web_burn_test_factor.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebBurnFactor, params, 0.0f ) : dev_web_burn_test_factor.GetFloat();
+				DynamicCmdsOut.BindTexture( SHADER_SAMPLER11, info.m_nWebMaskTexture );
 			}
-			else
-			{
-				flWebBurn = dev_web_burn_test_factor.GetFloat();
-			}
-			DynamicCmdsOut.BindTexture( SHADER_SAMPLER11, info.m_nWebMaskTexture );
-		}
-		{
-			float vWebParams[4] = { 0.0f, flWebBurn, 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 13, vWebParams, 1 );
 		}
 
@@ -465,15 +459,15 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
 		bool bHasSpecularExponentTexture = !pContextData->m_bForceMinimal && (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
 		bool bHasPhongTintMap = bHasSpecularExponentTexture && (info.m_nPhongAlbedoTint != -1) && ( params[info.m_nPhongAlbedoTint]->GetIntValue() != 0 );
-		bool bHasDiffuseWarp = !pContextData->m_bForceMinimal && bHasPhong && (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture();
-		bool bHasPhongWarp = !pContextData->m_bForceMinimal && bHasPhong && (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture();
+		bool bHasDiffuseWarp = bHasPhong && !pContextData->m_bForceMinimal && (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture();
+		bool bHasPhongWarp = bHasPhong && !pContextData->m_bForceMinimal && (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture();
 		bool bHasNormalMapAlphaEnvmapMask = IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
-		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
 
 		// Rimlight must be set to non-zero to trigger rim light combo (also requires Phong)
 		bool bHasRimLight = !pContextData->m_bForceMinimal && r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 );
 		bool bHasRimMaskMap = bHasSpecularExponentTexture && bHasRimLight && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 );
 		pContextData->m_flRimMaskControl = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
+		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
 
 		float fBlendFactor=( info.m_nDetailTextureBlendFactor == -1 )? 1 : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
 		bool m_bHasDetailTexture = !bPom && !pContextData->m_bHasWebShader && !pContextData->m_bForceMinimal && ( info.m_nDetail != -1 ) && params[info.m_nDetail]->IsTexture();

@@ -881,15 +881,14 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER13, TEXTURE_BLACK );
 
 				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
-				float flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
+				float flMossScale;
 				if ( params[info.m_nSeamlessMappingScale]->GetFloatValue() > 0.0f )
 				{
-					float flSeamlessScale = params[info.m_nSeamlessMappingScale]->GetFloatValue();
-					if ( params[info.m_nMossScaleTurnOnAbsolute]->GetIntValue() )
-					{
-						flSeamlessScale = 1.0f;
-					}
-					flMossScale /= flSeamlessScale;
+					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f ) / ( params[info.m_nMossScaleTurnOnAbsolute]->GetIntValue() ? 1.0f : params[info.m_nSeamlessMappingScale]->GetFloatValue() );
+				}
+				else
+				{
+					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
 				}
 				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
@@ -1015,12 +1014,12 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
-			float vScreenParams[4];
-			vScreenParams[0] = 1.0f / viewport.m_nWidth;
-			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams.Base(), 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			if ( info.m_nSpecularColor != -1 )
@@ -1040,12 +1039,12 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
-			float vScreenParams[4];
-			vScreenParams[0] = 1.0f / viewport.m_nWidth;
-			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams.Base(), 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 67, vSpecularColor, 1 );

@@ -496,8 +496,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	bool bHasAlpha2Map = bAlphaTest2 && IsTextureSet( info.m_nAlphaTest2Texture, params );
 	bool bHasBump = !bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
 	bool hasDiffuseLighting = bVertexLitGeneric && !bHasAlpha2Map;
-	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 
 	bool bPom = r_pom_enabled.GetBool() && !bHasSelfIllum && !bHasAlpha2Map && bHasBump && IsTextureSet( info.m_nHeightMap, params );
 
@@ -518,7 +518,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	int nDetailTranslucencyTexture = -1;
 	if ( bHasDetailTexture )
 	{
-		if ( ( nDetailBlendMode == 6 ) && ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
+		if ( ( nDetailBlendMode == 6 ) )
+		if ( ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
 		{
 			nDetailBlendMode = 5;								// skip fancy threshold blending if ps2.0
 		}
@@ -546,12 +547,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
 	bool bTreeSway = !r_treesway_force_off.GetBool() && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
-	int nTreeSwayMode = 0;
-	if ( !r_treesway_force_off.GetBool() )
-	{
-		nTreeSwayMode = GetIntParam( info.m_nTreeSway, params, 0 );
-		nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
-	}
+	int nTreeSwayMode = r_treesway_force_off.GetBool() ? 0 : GetIntParam( info.m_nTreeSway, params, 0 );
+	nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
 	bool bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !bTreeSway && g_pHardwareConfig->HasFastVertexTextures();
 
 	if ( pShader->IsSnapshotting() || bNewContext || pContextData->m_bMaterialVarsChanged )
@@ -823,7 +820,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER11, TEXTURE_BLACK );	// Bind dummy
 				}
 			}
-			if ( (info.m_nDepthBlend != -1) && (params[info.m_nDepthBlend]->GetIntValue()) )
+			if ( (info.m_nDepthBlend != -1) )
+			if ( (params[info.m_nDepthBlend]->GetIntValue()) )
 			{
 				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_FRAME_BUFFER_FULL_DEPTH );
 			}
@@ -1059,15 +1057,16 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		if ( bFullyOpaque )
 		{
 			bWriteDepthToAlpha = pShaderAPI->ShouldWriteDepthToDestAlpha();
+			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
-		bWriteWaterFogToAlpha = bFullyOpaque && ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 
 		int nLightBufferQuality = 0;
 		bool bCSMEnabled = false;
 		if ( nGBufferMode != 2 )
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup;
+			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup )
+				bCSMEnabled = true;
 		}
 
 		if ( bMorphing )
@@ -1103,17 +1102,13 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 
+				Vector4D vLightColor = cascadeState.m_vLightColor;
 				float flLightScale = 0.5f;
 				if ( r_bakedvertexlit_version.GetInt() == 1 )
 					flLightScale = 0.33333334f;
-				Vector4D vLightColor;
-				vLightColor.y = cascadeState.m_vLightColor.y * flLightScale;
-				vLightColor.x = cascadeState.m_vLightColor.x * flLightScale;
-				vLightColor.z = cascadeState.m_vLightColor.z * flLightScale;
-				vLightColor.w = cascadeState.m_vLightColor.w;
+				vLightColor.AsVector3D() *= flLightScale;
 				float flMax = Max( Max( vLightColor.x, vLightColor.y ), vLightColor.z );
-				if ( flMax > 4.0f )
-				if ( nVertexShaderStaticLightingVariant != 2 )
+				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
 				{
 					vLightColor.AsVector3D() /= ( flMax / 4.0f );
 				}
