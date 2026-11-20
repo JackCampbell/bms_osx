@@ -21,7 +21,7 @@ BEGIN_DATADESC( CNihiPortalsTeleProp )
 	DEFINE_FIELD( m_fTimePropHover, FIELD_FLOAT ),
 	DEFINE_FIELD( m_pMyTeleProp, FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_bHoldingTeleprop, FIELD_BOOLEAN ),
-	DEFINE_FUNCTION( MyThink ),
+	DEFINE_THINKFUNC( MyThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CNihiPortalsTeleProp, DT_NihiPortalsTeleProp )

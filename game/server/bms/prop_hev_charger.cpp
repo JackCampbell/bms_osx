@@ -465,7 +465,7 @@ BEGIN_DATADESC( CPropChargerBase )
 	DEFINE_OUTPUT( m_OnStartCharging, "OnStartCharging" ),
 	DEFINE_OUTPUT( m_OnStopCharging, "OnStopCharging" ),
 	DEFINE_OUTPUT( m_OnFinishedCharging, "OnFinishedCharging" ),
-	DEFINE_FUNCTION( ChargerThink ),
+	DEFINE_THINKFUNC( ChargerThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CPropChargerBase, DT_PropChargerBase )
