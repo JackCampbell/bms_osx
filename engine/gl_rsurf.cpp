@@ -2106,13 +2106,14 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
  
 
 
-	if ( DepthMode == DEPTH_MODE_SSA0 )
+	switch ( DepthMode )
 	{
+	case DEPTH_MODE_SSA0:
 		pRenderContext->Bind( g_pMaterialSSAODepthWrite[0][1] );
-	}
-	else
-	{
+		break;
+	default:
 		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
+		break;
 	}
 
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( false );

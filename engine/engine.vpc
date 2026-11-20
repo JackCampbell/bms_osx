@@ -95,7 +95,6 @@ $Project "engine"
 		$File	"baseclient.cpp"				\
 				"baseclientstate.cpp"			\
 				"cbenchmark.cpp"				\
-				"CBlackMesaWorkshopClient.cpp" [!$DEDICATED]	\
 				"cdll_engine_int.cpp" [!$DEDICATED]			\
 				"cl_main.cpp"		[!$DEDICATED]			\
 				"cl_sessionmanager.cpp"	[!$DEDICATED]		\
@@ -286,6 +285,7 @@ $Project "engine"
 		$File	"GameEventManagerOld.cpp"
 		$File	"gametrace_engine.cpp"
 		$File	"CBlackMesaWorkshopBase.cpp"
+		$File	"CBlackMesaWorkshopClient.cpp" [!$DEDICATED]
 		$File	"gametype.cpp"
 		$File	"hltvclient.cpp"
 		$File	"hltvclientstate.cpp"

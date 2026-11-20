@@ -4,14 +4,16 @@
 //
 //===========================================================================//
 
-#include "client_pch.h"
-#line 7
+#include "mathlib/vector2d.h"
 #include "CBlackMesaWorkshopClient.h"
 #include "cl_steamauth.h"
 #include "common.h"
 #include "filesystem.h"
+#include "tier0/icommandline.h"
 #include "tier1/KeyValues.h"
 #include "tier1/strtools.h"
+#include "tier1/utlbuffer.h"
+#include "mathlib/vector4d.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
