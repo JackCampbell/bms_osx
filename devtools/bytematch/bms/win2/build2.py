@@ -70,6 +70,18 @@ ALIASES = {
     "vrad_dll": "utils/vrad/vrad_dll.vpc",
     "vrad": "utils/vrad_launcher/vrad_launcher.vpc",
     "vbsp": "utils/vbsp/vbsp.vpc",
+    "vbspinfo": "utils/vbspinfo/vbspinfo.vpc",
+    "vtex_dll": "utils/vtex/vtex_dll.vpc",
+    "vtex": "utils/vtex/vtex_launcher.vpc",
+    "vtf2tga": "utils/vtf2tga/vtf2tga.vpc",
+    "splitskybox": "utils/splitskybox/splitskybox.vpc",
+    "height2normal": "utils/height2normal/height2normal.vpc",
+    "height2ssbump": "utils/height2ssbump/height2ssbump.vpc",
+    "normal2ssbump": "utils/normal2ssbump/normal2ssbump.vpc",
+    "mksheet": "utils/mksheet/mksheet.vpc",
+    "pfm2tgas": "utils/pfm2tgas/pfm2tgas.vpc",
+    "glview": "utils/glview/glview.vpc",
+    "shadercompile": "utils/shadercompile_launcher/shadercompile_launcher.vpc",
     "studiomdl": "utils/studiomdl/studiomdl.vpc",
     "mdllib": "mdllib/mdllib.vpc",
     "unicode": "unicode/unicode.vpc",
@@ -87,6 +99,7 @@ EXTRA_PROJ_LIBS = {
 }
 EXTRA_PREBUILT_LIBS = {
     "vvis_dll": ["lib/public/libz.lib"],
+    "vrad_dll": ["lib/public/libz.lib"],
 }
 EXTRA_SYS_LIBS = {
     "gameui": ["rpcrt4.lib"],

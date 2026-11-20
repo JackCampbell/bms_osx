@@ -48,6 +48,18 @@ RETAIL = {
     "vrad_dll": ("bin/vrad_dll.dll", "vrad_dll"),
     "vrad_launcher": ("bin/vrad.exe", "vrad"),
     "vbsp": ("bin/vbsp.exe", "vbsp"),
+    "vbspinfo": ("bin/vbspinfo.exe", "vbspinfo"),
+    "vtex_dll": ("bin/vtex_dll.dll", "vtex_dll"),
+    "vtex_launcher": ("bin/vtex.exe", "vtex"),
+    "vtf2tga": ("bin/vtf2tga.exe", "vtf2tga"),
+    "splitskybox": ("bin/splitskybox.exe", "splitskybox"),
+    "height2normal": ("bin/height2normal.exe", "height2normal"),
+    "height2ssbump": ("bin/height2ssbump.exe", "height2ssbump"),
+    "normal2ssbump": ("bin/normal2ssbump.exe", "normal2ssbump"),
+    "mksheet": ("bin/mksheet.exe", "mksheet"),
+    "pfm2tgas": ("bin/pfm2tgas.exe", "pfm2tgas"),
+    "glview": ("bin/glview.exe", "glview"),
+    "shadercompile_launcher": ("bin/shadercompile.exe", "shadercompile"),
     "studiomdl": ("bin/studiomdl.exe", "studiomdl"),
 }
 
