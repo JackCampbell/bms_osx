@@ -1005,8 +1005,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		if ( pContextData->m_bFullyOpaque )
 		{
 			bWriteDepthToAlpha = pShaderAPI->ShouldWriteDepthToDestAlpha();
+			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
-		bWriteWaterFogToAlpha = pContextData->m_bFullyOpaque && ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 
 		int nLightBufferQuality = 0;
 		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )

@@ -65,9 +65,9 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 	float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
 	int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
-	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
+	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
 
 	float flPhongExponentFactor =  ( info.m_nPhongExponentFactor != -1 ) ? GetFloatParam( info.m_nPhongExponentFactor, params ) : 0.0f;
 	const bool bHasPhongExponentFactor = flPhongExponentFactor != 0.0f;
@@ -85,7 +85,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );		// Specular exponent map
 		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-		if ( IsTextureSet( info.m_nHeightMap, params ) && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+		if ( IsTextureSet( info.m_nHeightMap, params ) )
+		if ( !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -408,7 +409,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		float vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
 		float vSpecularTint[4] = {1, 1, 1, 4};
 
-		if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+		if ( bHasRimLight && (info.m_nRimLightPower != -1) )
+		if ( params[info.m_nRimLightPower]->IsDefined() )
 		{
 			vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
 		}
@@ -422,7 +424,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		float flPhongBoost = 1.0f;
-		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
+		if ( (info.m_nPhongBoost != -1 ) )
+		if ( params[info.m_nPhongBoost]->IsDefined() )
 			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
 		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
 		vFresnelRanges_SpecBoost[3] = flPhongBoost;

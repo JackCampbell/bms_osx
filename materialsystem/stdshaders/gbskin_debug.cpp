@@ -239,7 +239,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 			{
 				float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) )
+				if ( ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
 				{
 					vParams[0] = 1.0f;
 				}
@@ -325,7 +326,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			vGBufferParams.w = flHalfLambert;
 			if ( IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
 			{
-				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				if ( ( info.m_nAlphaTestReference != -1 ) )
+				if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
