@@ -489,3 +489,25 @@ before acting; links >= 625 are static-library members and not listed.
   early returns didn't fix it here.
 - **bms-ccl-world-b (newrenderer.h, 79a88ac9, under the paused-owner exception):** `NRPerfStats_t`'s constructor is plain in-class
   inline again; numbers for slots 352/379/545/546/547 are in the commit message (net +4 named, +4 found in world-b's TUs).
+
+## Session 19 (int4 client link blockers)
+
+- **bms-ccl-shared (`game/shared/bms/BotAIAnimationLayer.cpp`):** `bms-client-ccl-shared-botai-ctor.patch`.
+  Int4 undefined symbol `CBotAIAnimationLayer::CBotAIAnimationLayer()` (called by `C_BotAI::ResizeClientAnimatedOverlay`,
+  retail `0x3accb0`, call at `0x3acd76` -> `0x29de00`). Retail `0x29de00` (27 B, unnamed in `.r3c` map, between
+  `ClientClassInit<DT_BotAIAnimationLayer::ignored>` and `CBotAIAnimationLayer::Bind` in TU 42) is the client
+  constructor setting `vptr` for `DECLARE_EMBEDDED_NETWORKVAR()`. `BotAIAnimationLayer.cpp` only defined it under
+  `#ifndef CLIENT_DLL`. Measured on the client build (strict `.r3c`, i386 FAST=1): `nm -C` defines
+  `T CBotAIAnimationLayer::CBotAIAnimationLayer()` (C1/C2, 27 B), BotAIAnimationLayer.o 102/112 named exact unchanged,
+  found 113 -> 117 (+C1, +C2, +both `NetworkStateChanged` virtuals, all byte-exact in retail).
+- **bms-ccl-shared (`game/client/client_bms.vpc`, shared weapon lines):** `bms-client-ccl-shared-vpc-headcrab.patch`.
+  Int4 undefined symbol `DrawHeadcrabBlur(int, int, int, int)` (called by `CViewRender::RenderView`, retail `0x714870`,
+  call at `0x715016` -> `0x2d1e10` right between `DoPostScreenSpaceEffects` and `DrawViewModels`). Retail `0x2d1e10`
+  (851 B, unnamed in `.r3c` map) lives in `game/shared/bms/weapon_headcrab.cpp` (TU 89) and is already written there
+  by `bms-ccl-npc-weapons` (`nm -C`: `T DrawHeadcrabBlur(int, int, int, int)`, byte-exact in retail; weapon_headcrab.o
+  247/257 named exact, 276 found). `client_bms.vpc` lines 147-148 still build the empty stubs `init_0089_CWeapon_Headcrab.cpp`
+  and `init_0090_CWeapon_HiveHand.cpp` instead of `$SRCDIR\game\shared\bms\weapon_headcrab.cpp` and `weapon_hivehand.cpp`
+  (both compile cleanly on the client; weapon_hivehand.o 239/250 named exact, 263 found).
+- **symbols (client `.r3c` map):** 0x2d1e10 is `DrawHeadcrabBlur(int, int, int, int)` (851 B, TU 89 `weapon_headcrab.cpp`);
+  0x29de00 is `CBotAIAnimationLayer::CBotAIAnimationLayer()` (27 B, C1/C2, TU 42 `BotAIAnimationLayer.cpp`).
+
