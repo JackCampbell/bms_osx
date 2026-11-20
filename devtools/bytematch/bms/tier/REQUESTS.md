@@ -296,3 +296,14 @@ Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--r
 |---|---|---|---|
 | `win-r1-ivp-inline-isqrt` | `ivp/ivp_utility/ivu_linear.{cxx,hxx}` | **Landed** (`3ac6ba7d2`), as written | `seccmp` 20/20 identical across `ivp_physics_linux32_srv.mak` & `ivp_physics_linux32.mak` (7/7 each: `ivu_linear`, `ivp_mindist_mcases`, `ivp_friction`, `ivp_mindist_event`, `ivp_mindist_friction`, `ivp_core`, `ivp_car_system`) and `vphysics_linux32_srv.mak` & `vphysics_linux32.mak` (3/3 each: `physics_object`, `physics_constraint`, `physics_shadow`); strict vs `vphysics_srv.so` 831/832 (99.9%, 197,294/197,809 B) unchanged, 0 losses. |
 | `win-r2-tier-keyvalues-appsystem` | `tier1/KeyValues.cpp`, `appframework/AppSystemGroup.cpp` | **Landed** (`86b79645d`): `KeyValues.cpp` as written (`#ifdef _MSC_VER` / `#ifndef _MSC_VER` + `#line`); `AppSystemGroup.cpp` `SortLessFunc` unguarded `return false;` (+ `#line 446`) | `KeyValues.o`: `seccmp` 1/1 identical on `tier1_linux32_srv.mak` and `tier1_linux32.mak`; strict vs `engine_srv.so` 118/121 (97.5%, 39,964/48,651 B) unchanged. `AppSystemGroup.o`: guarded form is `seccmp` 1/1 identical on srv & nrm; unguarded `SortLessFunc` matches retail Linux as well as Windows (**+1 exact, +437 B, 0 losses**): `engine_srv.so` **75/76 -> 76/76 (100.0% FULL TU, 21,041/21,041 B)**, `dedicated_srv.so` **72/76 -> 73/76 (18,643 B)**, `launcher.so` `.r3e` **72/76 -> 73/76 (18,643 B)**. |
+
+## Windows intake round 5 (2026-11-20, bms-win-r1 064c2bd5a)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--rm --cpus 2`),
+`tier/seccmp.py`, and strict `fnmatch_named.py`. Objects:
+`/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win5/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-vstdlib-jobthread` | `vstdlib/jobthread.cpp` | **Landed** (`f08846111`), as written (`#ifdef _MSC_VER` / `#else` / `#endif` + `#line 321`) | `seccmp` 1/1 identical on both `vstdlib_linux32_srv.mak` and `vstdlib_linux32.mak`; strict vs `libvstdlib_srv.so` `jobthread.o` 125/125 (100.0% FULL TU, 31,942/31,942 B) unchanged, 0 losses. |
+| `win-r1-vphysics-win-fixes` | `ivp/ivp_intern/ivp_controller_phantom.cxx`, `ivp/ivp_intern/ivp_friction.cxx`, `ivp/ivp_intern/ivp_mindist_friction.cxx` | **Landed** (`6f0f162b1`), unguarded as written | `seccmp` 6/6 identical (3/3 each on `ivp_physics_linux32_srv.mak` & `ivp_physics_linux32.mak`: `ivp_controller_phantom.o`, `ivp_friction.o`, `ivp_mindist_friction.o`); strict vs `vphysics_srv.so` 148/148 (100.0%, 3/3 FULL TUs, 41,065/41,065 B) unchanged, 0 losses. |
