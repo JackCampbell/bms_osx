@@ -1,0 +1,36 @@
+diff -ru a/engine/gl_lightmap.cpp b/engine/gl_lightmap.cpp
+--- a/engine/gl_lightmap.cpp	2026-11-19 12:08:08
++++ b/engine/gl_lightmap.cpp	2026-11-19 12:08:08
+@@ -26,7 +26,7 @@
+ #include "lightcache.h"
+ #include "cl_main.h"
+ #include "materialsystem/imaterial.h"
+-#include "utlsortvector.h"
++#include "UtlSortVector.h"
+ 
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+diff -ru a/game/client/c_baseentity.h b/game/client/c_baseentity.h
+--- a/game/client/c_baseentity.h	2026-11-19 12:08:08
++++ b/game/client/c_baseentity.h	2026-11-19 12:08:08
+@@ -2294,7 +2294,7 @@
+ 
+ #if !defined( NO_ENTITY_PREDICTION )
+ 
+-#include "utlsortvector.h"
++#include "UtlSortVector.h"
+ 
+ class CEntIndexLessFunc
+ {
+diff -ru a/game/server/bms/bms_mp_statistics.h b/game/server/bms/bms_mp_statistics.h
+--- a/game/server/bms/bms_mp_statistics.h	2026-11-19 12:08:08
++++ b/game/server/bms/bms_mp_statistics.h	2026-11-19 12:08:08
+@@ -13,7 +13,7 @@
+ #include "igamesystem.h"
+ #include "GameEventListener.h"
+ #include "utlmap.h"
+-#include "utlsortvector.h"
++#include "UtlSortVector.h"
+ #include "utlstring.h"
+ 
+ struct PlayerStatistics

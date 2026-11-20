@@ -1084,17 +1084,17 @@ void CStudioRender::GetDepthWriteMaterial( IMaterial** ppDepthMaterial, bool *pI
 	int nNoCull = (int) pSrcMaterial->IsTwoSided();
 	int nTreeSway = (int) ( pOriginalTreeSwayVar && pOriginalTreeSwayVar->GetIntValue() );
 
-	if ( nOverrideType == OVERRIDE_SSAO_DEPTH_WRITE )
+	switch ( nOverrideType )
 	{
+	case OVERRIDE_SSAO_DEPTH_WRITE:
 		*ppDepthMaterial = m_pSSAODepthWrite[ nAlphaTest ][ nNoCull ][ nTreeSway ];
-	}
-	else if ( nOverrideType == OVERRIDE_GBUFFER_WRITE )
-	{
+		break;
+	case OVERRIDE_GBUFFER_WRITE:
 		*ppDepthMaterial = m_pGBFastPropWrite[ nAlphaTest ][ nNoCull ][ nTreeSway ];
-	}
-	else
-	{
+		break;
+	default:
 		*ppDepthMaterial = m_pDepthWrite[ nAlphaTest ][ nNoCull ][ nTreeSway ];
+		break;
 	}
 	*pIsAlphaTested = ( nAlphaTest != 0 );
 	*pUsesTreeSway = ( nTreeSway != 0 );
