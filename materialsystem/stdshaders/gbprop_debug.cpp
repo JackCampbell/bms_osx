@@ -562,7 +562,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 		pContextData->m_bFullyOpaque = ( nBlendType != BT_BLENDADD ) && ( nBlendType != BT_BLEND ) && !bIsAlphaTested && !pContextData->m_bHasAlpha2Map; //dest alpha is free for special use
 
-		pContextData->m_bHasEnvmap = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nEnvmap, params );
+		pContextData->m_bHasEnvmap = !pContextData->m_bHasAlpha2Map && !pContextData->m_bForceMinimal && IsTextureSet( info.m_nEnvmap, params );
 		bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
 		pContextData->m_bTreesSway = ( pContextData->m_bForceMinimal || !r_treesway_force_off.GetBool() ) && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );

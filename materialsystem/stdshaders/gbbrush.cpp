@@ -1000,7 +1000,9 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		LightState_t lightState = { 0, false, false, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
 
-		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
+		bool bCSMEnabled = false;
+		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
+			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
 
 		if( hasEnvmap )
 		{
