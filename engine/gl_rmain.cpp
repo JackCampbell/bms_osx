@@ -252,8 +252,8 @@ public:
 	void ViewDrawFade( byte *color, IMaterial* pMaterial );
 
 	IWorldRenderList * CreateWorldList();
-	void BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, bool bShadowDepth, float *pWaterReflectionHeight );
-	void DrawWorldLists( IWorldRenderList *pList, unsigned long flags, float waterZAdjust );
+	void BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, int nDepthMode, float *pWaterReflectionHeight );
+	void DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pList, unsigned long flags, float waterZAdjust );
 
 	void DrawSceneBegin( void );
 	void DrawSceneEnd( void );
@@ -286,10 +286,10 @@ public:
 	virtual bool	ClipTransform( const Vector& point, Vector* pClip );
 	virtual bool	ScreenTransform( const Vector& point, Vector* pScreen );
 
-	virtual void Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes );
-	virtual void Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes, ITexture* pDepthTexture );
-	virtual void Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes );
-	virtual void PopView( Frustum frustumPlanes );
+	virtual void Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes );
+	virtual void Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes, ITexture* pDepthTexture );
+	virtual void Push2DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes );
+	virtual void PopView( IMatRenderContext *pRenderContext, Frustum frustumPlanes );
 	virtual void SetMainView( const Vector &vecOrigin, const QAngle &angles );
 
 	virtual void UpdateBrushModelLightmap( model_t *model, IClientRenderable *Renderable );
@@ -302,7 +302,7 @@ private:
 	void OnViewActive( Frustum frustumPlanes );
 
 	// Clear the view (assumes the render target has already been pushed)
-	void ClearView( CViewSetup &view, int nFlags, ITexture* pRenderTarget, ITexture* pDepthTexture = NULL );
+	void ClearView( IMatRenderContext *pRenderContext, CViewSetup &view, int nFlags, ITexture* pRenderTarget, ITexture* pDepthTexture = NULL );
 
 	const CViewSetup &CurrentView() const { return m_ViewStack.Top().m_View; }
 	CViewSetup &CurrentView() { return m_ViewStack.Top().m_View; }
@@ -361,7 +361,7 @@ CRender::CRender()
 	m_iLightmapUpdateDepth = 0;
 }
 
-	
+extern bool g_RendererInLevel;
 //-----------------------------------------------------------------------------
 // Called when the engine is about to begin rendering for any reason
 //-----------------------------------------------------------------------------
@@ -375,13 +375,21 @@ void CRender::FrameBegin( void )
 		// FIXME: Why isn't this being done in DrawSceneBegin 
 		// or some other client-side simulation of state?
 		r_framecount++;
-		R_AnimateLight ();
-		R_PushDlights();
+		if ( g_RendererInLevel )
+		{
+			R_AnimateLight ();
+			R_PushDlights();
+		}
 
 		if (!r_norefresh.GetInt())
 		{
 			m_frameStartTime = Sys_FloatTime ();
 		}
+
+		g_LightmapTransformList.RemoveAll();
+		int index = g_LightmapTransformList.AddToTail();
+		g_LightmapTransformList[index].pModel = host_state.worldmodel;
+		SetIdentityMatrix( g_LightmapTransformList[index].xform );
 	}
 
 	UpdateStudioRenderConfig();
@@ -406,6 +414,8 @@ void CRender::FrameEnd( void )
 	}
 
 	g_pStudioRender->EndFrame();
+
+	g_LightmapTransformList.RemoveAll();
 }
 
 
@@ -487,7 +497,7 @@ void CRender::OnViewActive( Frustum frustumPlanes )
 //-----------------------------------------------------------------------------
 // Clear the view (assumes the render target has already been pushed)
 //-----------------------------------------------------------------------------
-void CRender::ClearView( CViewSetup &view, int nFlags, ITexture* pRenderTarget, ITexture* pDepthTexture /* = NULL */ )
+void CRender::ClearView( IMatRenderContext *pRenderContext, CViewSetup &view, int nFlags, ITexture* pRenderTarget, ITexture* pDepthTexture /* = NULL */ )
 {
 	bool bClearColor = (nFlags & VIEW_CLEAR_COLOR) != 0;
 	bool bClearDepth = (nFlags & VIEW_CLEAR_DEPTH) != 0;
@@ -499,7 +509,7 @@ void CRender::ClearView( CViewSetup &view, int nFlags, ITexture* pRenderTarget, 
 	if ( !bClearColor && !bClearDepth && !bClearStencil )
 		return;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	if ( !bForceClearWholeRenderTarget )
 	{
@@ -537,52 +547,52 @@ void CRender::ClearView( CViewSetup &view, int nFlags, ITexture* pRenderTarget, 
 //-----------------------------------------------------------------------------
 // Push, pop views
 //-----------------------------------------------------------------------------
-void CRender::Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
+void CRender::Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
 {
-	Push3DView( view, nFlags, pRenderTarget, frustumPlanes, NULL );
+	Push3DView( pRenderContext, view, nFlags, pRenderTarget, frustumPlanes, NULL );
 }
 
 
 
-//-----------------------------------------------------------------------------
-// Computes view matrices
-//-----------------------------------------------------------------------------
-float ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection, const CViewSetup &viewSetup )
-{
-	float flAspectRatio = viewSetup.m_flAspectRatio;
-	if ( flAspectRatio == 0.0f )
-	{
-		flAspectRatio = (viewSetup.height != 0) ? ( (float)viewSetup.width / (float)viewSetup.height ) : 1.0f;
-	}
 
-	ComputeViewMatrix( pWorldToView, viewSetup.origin, viewSetup.angles );
 
-	if ( viewSetup.m_bOrtho )
-	{
-		MatrixBuildOrtho( *pViewToProjection, viewSetup.m_OrthoLeft, viewSetup.m_OrthoTop, 
-			viewSetup.m_OrthoRight, viewSetup.m_OrthoBottom, viewSetup.zNear, viewSetup.zFar );
-	}
-	else if ( viewSetup.m_bOffCenter ) // Off-center projection, useful for AA jitter and tiled output of posters
-	{
-		MatrixBuildPerspectiveOffCenterX( *pViewToProjection, viewSetup.fov, flAspectRatio, 
-			viewSetup.zNear, viewSetup.zFar, viewSetup.m_flOffCenterBottom, viewSetup.m_flOffCenterTop,
-			viewSetup.m_flOffCenterLeft, viewSetup.m_flOffCenterRight );
-	}
-    else if ( viewSetup.m_bViewToProjectionOverride )
-    {
-        *pViewToProjection = viewSetup.m_ViewToProjection;
-		// ...but then override the Z range (needed for correct skybox rendering, etc).
-		MatrixBuildPerspectiveZRange ( *pViewToProjection, viewSetup.zNear, viewSetup.zFar );
-    }
-	else
-	{
-		MatrixBuildPerspectiveX( *pViewToProjection, viewSetup.fov, flAspectRatio, viewSetup.zNear, viewSetup.zFar );
-	}
 
-	MatrixMultiply( *pViewToProjection, *pWorldToView, *pWorldToProjection );
 
-	return flAspectRatio;
-}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
@@ -611,7 +621,7 @@ void ComputeWorldToScreenMatrix( VMatrix *pWorldToScreen, const VMatrix &worldTo
 //-----------------------------------------------------------------------------
 // Push, pop views
 //-----------------------------------------------------------------------------
-void CRender::Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes, ITexture* pDepthTexture )
+void CRender::Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes, ITexture* pDepthTexture )
 {
 	Assert( !IsX360() || (pDepthTexture == NULL) ); //Don't render to a depth texture on the 360. Instead, render using a normal depth buffer and use IDirect3DDevice9::Resolve()
 
@@ -629,8 +639,8 @@ void CRender::Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 	}
 
 	ViewStack_t &viewStack = m_ViewStack.Top();
-	topView.m_flAspectRatio = ComputeViewMatrices( &viewStack.m_matrixView, 
-		&viewStack.m_matrixProjection, &viewStack.m_matrixWorldToScreen, topView );
+	topView.m_flAspectRatio = topView.ComputeViewMatrices( &viewStack.m_matrixView, 
+		&viewStack.m_matrixProjection, &viewStack.m_matrixWorldToScreen );
 
 	m_zNear = topView.zNear;
 	m_zFar = topView.zFar;	// cache this for queries
@@ -639,7 +649,7 @@ void CRender::Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 
 	if ( !m_ViewStack[i].m_bNoDraw )
 	{
-		CMatRenderContextPtr pRenderContext( materials );
+
 
 		if ( !pRenderTarget )
 		{
@@ -650,7 +660,7 @@ void CRender::Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 		pRenderContext->PushRenderTargetAndViewport( pRenderTarget, pDepthTexture, topView.x, topView.y, topView.width, topView.height );
 
 		// Handle an initial clear request if asked for
-		ClearView( topView, nFlags, pRenderTarget, pDepthTexture );
+		ClearView( pRenderContext, topView, nFlags, pRenderTarget, pDepthTexture );
 
 		pRenderContext->DepthRange( 0, 1 );
 
@@ -669,7 +679,7 @@ void CRender::Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 	}
 }
 
-void CRender::Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
+void CRender::Push2DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
 {
 	int i = m_ViewStack.Push( );
 	m_ViewStack[i].m_View = view;
@@ -682,7 +692,7 @@ void CRender::Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 	CViewSetup &topView = m_ViewStack[i].m_View;
 	g_bCanAccessCurrentView = false;
 
-	CMatRenderContextPtr pRenderContext( materials );
+
 
 	if ( !pRenderContext )
 	{
@@ -693,7 +703,7 @@ void CRender::Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 	pRenderContext->PushRenderTargetAndViewport( pRenderTarget, topView.x, topView.y, topView.width, topView.height );
 
 	// Handle an initial clear request if asked for
-	ClearView( topView, nFlags, pRenderTarget );
+	ClearView( pRenderContext, topView, nFlags, pRenderTarget );
 
 	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
 	pRenderContext->PushMatrix();
@@ -710,11 +720,11 @@ void CRender::Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderT
 	pRenderContext->LoadIdentity();
 }
 
-void CRender::PopView( Frustum frustumPlanes )
+void CRender::PopView( IMatRenderContext *pRenderContext, Frustum frustumPlanes )
 {
 	if ( !m_ViewStack.Top().m_bNoDraw )
 	{
-		CMatRenderContextPtr pRenderContext( materials );
+
 
 		pRenderContext->MatrixMode( MATERIAL_PROJECTION );
 		pRenderContext->PopMatrix();
@@ -757,26 +767,12 @@ void CRender::SetMainView( const Vector &vecOrigin, const QAngle &angles )
 CUtlVector<LightmapUpdateInfo_t> g_LightmapUpdateList;
 CUtlVector<LightmapTransformInfo_t> g_LightmapTransformList;
 
-int __cdecl LightmapPageCompareFunc( const void *pElem0, const void *pElem1 )
-{
-	const LightmapUpdateInfo_t *pSurf0 = (const LightmapUpdateInfo_t *)pElem0;
-	const LightmapUpdateInfo_t *pSurf1 = (const LightmapUpdateInfo_t *)pElem1;
-	int page0 = materialSortInfoArray[MSurf_MaterialSortID( (pSurf0->m_SurfHandle) )].lightmapPageID;
-	int page1 = materialSortInfoArray[MSurf_MaterialSortID( (pSurf1->m_SurfHandle) )].lightmapPageID;
-	return page0 - page1;
-}
-
 void CRender::BeginUpdateLightmaps( void )
 {
 	if ( ++m_iLightmapUpdateDepth  == 1)
 	{
 		Assert( g_LightmapUpdateList.Count() == 0 );
 		materials->BeginUpdateLightmaps();
-		// UNDONE: Move this to an init or constructor?
-		g_LightmapTransformList.RemoveAll();
-		int index = g_LightmapTransformList.AddToTail();
-		g_LightmapTransformList[index].pModel = host_state.worldmodel;
-		SetIdentityMatrix( g_LightmapTransformList[index].xform );
 	}
 }
 
@@ -788,7 +784,9 @@ void CRender::UpdateBrushModelLightmap( model_t *model, IClientRenderable *pRend
 		return;
 
 	R_MarkDlightsOnBrushModel( model, pRenderable );
-	if ( model->flags & MODELFLAG_HAS_DLIGHT )
+	bool bLightingChanged = Mod_NeedsLightstyleUpdate( model );
+
+	if ( (model->flags & MODELFLAG_HAS_DLIGHT) || bLightingChanged )
 	{
 		int transformIndex = g_LightmapTransformList.AddToTail();
 		LightmapTransformInfo_t &transform = g_LightmapTransformList[transformIndex];
@@ -800,17 +798,21 @@ void CRender::UpdateBrushModelLightmap( model_t *model, IClientRenderable *pRend
 		{
 			if ( MSurf_Flags(surfID) & (SURFDRAW_HASDLIGHT|SURFDRAW_HASLIGHTSYTLES) )
 			{
-				LightmapUpdateInfo_t tmp;
-				tmp.m_SurfHandle = surfID;
-				tmp.transformIndex = transformIndex;
-				g_LightmapUpdateList.AddToTail( tmp );
-				bLight = true;
+				R_CheckForLightmapUpdates( surfID, transformIndex );
+				if ( MSurf_Flags(surfID) & SURFDRAW_HASDLIGHT )
+				{
+					bLight = true;
+				}
 			}
 		}
 		if ( !bLight )
 		{
 			model->flags &= ~MODELFLAG_HAS_DLIGHT; // don't need to check again unless a dlight hits us
 		}
+	}
+	if ( bLightingChanged )
+	{
+		model->brush.nLightstyleLastComputedFrame = r_framecount;
 	}
 }
 
@@ -822,38 +824,17 @@ void CRender::EndUpdateLightmaps( void )
 		VPROF_BUDGET( "EndUpdateLightmaps", VPROF_BUDGETGROUP_DLIGHT_RENDERING );
 		if ( g_LightmapUpdateList.Count() && r_dynamiclighting.GetBool() && !r_unloadlightmaps.GetBool() )
 		{
-			CMatRenderContextPtr pRenderContext( materials );
-			ICallQueue *pCallQueue = pRenderContext->GetCallQueue();
-			dlight_t *pLights = &cl_dlights[0];
-			// only do the copy when there are valid dlights to process and threading is on
-			if ( g_bActiveDlights && pCallQueue )
-			{
-				// keep a copy of the current dlight state around for the thread to work on 
-				// in parallel.  This way the main thread can continue to modify this state without
-				// generating any bad results
-				static dlight_t threadDlights[MAX_DLIGHTS*2];
-				static int threadFrameCount = 0;
-				pLights = &threadDlights[MAX_DLIGHTS*threadFrameCount];
-				Q_memcpy( pLights, cl_dlights, sizeof(dlight_t) * MAX_DLIGHTS );
-				threadFrameCount = (threadFrameCount+1) & 1;
-			}
-
-			qsort( g_LightmapUpdateList.Base(), g_LightmapUpdateList.Count(), sizeof(g_LightmapUpdateList.Element(0)), LightmapPageCompareFunc );
-			int i;
-			for ( i = g_LightmapUpdateList.Count()-1; i >= 0; --i )
-			{
-				const LightmapUpdateInfo_t &lightmapUpdateInfo = g_LightmapUpdateList.Element(i);
-				// a surface can get queued more than once if it's visible in multiple views (e.g. water reflection can do this)
-				// so check frame to make sure we only recompute once
-				if ( SurfaceLighting(lightmapUpdateInfo.m_SurfHandle)->m_nLastComputedFrame != r_framecount )
-				{
-					R_RenderDynamicLightmaps( pLights, pCallQueue, lightmapUpdateInfo.m_SurfHandle, g_LightmapTransformList[lightmapUpdateInfo.transformIndex].xform );
-				}
-			}
+			VPROF_("R_BuildLightmapUpdateList", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
+			R_BuildLightmapUpdateList();
 		}
-		materials->EndUpdateLightmaps();
-		g_LightmapUpdateList.RemoveAll();
-		g_LightmapTransformList.RemoveAll();
+		{
+			VPROF_("materials_EndUpdateLightmaps", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
+			materials->EndUpdateLightmaps();
+		}
+		{
+			g_LightmapUpdateList.RemoveAll();
+			VPROF_("lightmap_RemoveAll", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
+		}
 	}
 }
 	
@@ -1077,26 +1058,6 @@ void CRender::ExtractMatrices( void )
 	m_matrixWorldToScreen = m_ViewStack.Top().m_matrixWorldToScreen;
 }
 
-void ComputeViewMatrix( VMatrix *pViewMatrix, const Vector &origin, const QAngle &angles )
-{
-	static VMatrix baseRotation;
-	static bool bDidInit;
-
-	if ( !bDidInit )
-	{
-		MatrixBuildRotationAboutAxis( baseRotation, Vector( 1, 0, 0 ), -90 );
-		MatrixRotate( baseRotation, Vector( 0, 0, 1 ), 90 );
-		bDidInit = true;
-	}
-
-	*pViewMatrix = baseRotation;
-	MatrixRotate( *pViewMatrix, Vector( 1, 0, 0 ), -angles[2] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 1, 0 ), -angles[0] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 0, 1 ), -angles[1] );
-
-	MatrixTranslate( *pViewMatrix, -origin );
-}
-
 void CRender::SetViewport( int x, int y, int w, int h )
 {
 	int	x2, y2;
@@ -1227,19 +1188,19 @@ IWorldRenderList * CRender::CreateWorldList()
 
 
 // JasonM TODO: optimize in the case of shadow depth mapping (i.e. don't update lightmaps)
-void CRender::BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, bool bShadowDepth, float *pWaterReflectionHeight )
+void CRender::BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, int nDepthMode, float *pWaterReflectionHeight )
 {
 	Assert( pList );
 	Assert( m_iLightmapUpdateDepth > 0 || g_LightmapUpdateList.Count() == 0 );
 
-	if ( !bShadowDepth )
+	if ( !nDepthMode )
 	{
 		BeginUpdateLightmaps();
 	}
 
-	R_BuildWorldLists( pList, pInfo, iForceViewLeaf, pVisData, bShadowDepth, pWaterReflectionHeight );
+	R_BuildWorldLists( pList, pInfo, iForceViewLeaf, pVisData, nDepthMode, pWaterReflectionHeight );
 
-	if ( !bShadowDepth )
+	if ( !nDepthMode )
 	{
 		EndUpdateLightmaps();
 	}
@@ -1247,8 +1208,8 @@ void CRender::BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, 
 	Assert( m_iLightmapUpdateDepth > 0 || g_LightmapUpdateList.Count() == 0 );
 }
 
-void CRender::DrawWorldLists( IWorldRenderList *pList, unsigned long flags, float flWaterZAdjust )
+void CRender::DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pList, unsigned long flags, float flWaterZAdjust )
 {
 	Assert( pList );
-	R_DrawWorldLists( pList, flags, flWaterZAdjust );
+	R_DrawWorldLists( pRenderContext, pList, flags, flWaterZAdjust );
 }

@@ -300,32 +300,18 @@ inline Vector CTakeDamageInfo::GetDamageForce() const
 
 inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 {
-	bool bValid = damageForce.IsValid();
-	Vector vecForce;
-	if ( ( damageForce.x == FLT_MAX && damageForce.y == FLT_MAX && damageForce.z == FLT_MAX ) || !bValid )
+	if ( damageForce.IsValid() && damageForce.Length() > 0.0f )
 	{
-		vecForce = vec3_origin;
+		m_vecDamageForce = damageForce.Normalized() * MIN( damageForce.Length(), 65536.0f );
+		return;
 	}
-	else
-	{
-		float flLength = damageForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecForce = vec3_origin;
-		}
-		else
-		{
-			vecForce = damageForce;
-			VectorNormalize( vecForce );
-			vecForce *= MIN( flLength, 65536.0f );
-		}
-	}
-	m_vecDamageForce = vecForce;
+	m_vecDamageForce = vec3_origin;
 }
 
 inline void	CTakeDamageInfo::ScaleDamageForce( float flScaleAmount )
 {
 	m_vecDamageForce *= flScaleAmount;
+	SetDamageForce( m_vecDamageForce );
 }
 
 inline float CTakeDamageInfo::GetDamageForForceCalc() const

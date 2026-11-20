@@ -2185,7 +2185,9 @@ void CSceneEntity::InputInterjectResponse( inputdata_t &inputdata )
 		if ( !pBaseActor || !pBaseActor->IsAlive() )
 			continue;
 
-		candidates.AddToTail( pBaseActor );
+		if ( pBaseActor->IsAlive() )
+			candidates.AddToTail( pBaseActor );
+#line 2189
 	}
 
 	int c = candidates.Count();
@@ -3309,37 +3311,57 @@ bool CSceneEntity::ShouldNetwork() const
 
 CChoreoScene *CSceneEntity::LoadScene( const char *filename, IChoreoEventCallback *pCallback )
 {
-	DevMsg( 2, "Blocking load of scene from '%s'\n", filename );
-
+#line 3314
 	char loadfile[MAX_PATH];
 	Q_strncpy( loadfile, filename, sizeof( loadfile ) );
 	Q_SetExtension( loadfile, ".vcd", sizeof( loadfile ) );
 	Q_FixSlashes( loadfile );
 
-	// binary compiled vcd
-	void *pBuffer;
-	int fileSize;
-	if ( !CopySceneFileIntoMemory( loadfile, &pBuffer, &fileSize ) )
+	char *pBuffer = NULL;
+	CChoreoScene *pScene;
+	if ( filesystem->ReadFileEx( loadfile, NULL, (void **)&pBuffer, true ) )
 	{
-		MissingSceneWarning( loadfile );
-		return NULL;
-	}
-
-	CChoreoScene *pScene = new CChoreoScene( NULL );
-	CUtlBuffer buf( pBuffer, fileSize, CUtlBuffer::READ_ONLY );
-	if ( !pScene->RestoreFromBinaryBuffer( buf, loadfile, &g_ChoreoStringPool ) )
-	{
-		Warning( "CSceneEntity::LoadScene: Unable to load binary scene '%s'\n", loadfile );
-		delete pScene;
-		pScene = NULL;
+		g_TokenProcessor.SetBuffer( pBuffer );
+		pScene = ChoreoLoadScene( loadfile, NULL, &g_TokenProcessor, Scene_Printf );
+#line 3335
 	}
 	else
 	{
-		pScene->SetPrintFunc( LocalScene_Printf );
+		pScene = new CChoreoScene( NULL );
+		size_t bufsize = scenefilecache->GetSceneBufferSize( loadfile );
+		bool bLoaded = false;
+		if ( bufsize > 0 )
+		{
+			pBuffer = new char[ bufsize ];
+			bLoaded = scenefilecache->GetSceneData( loadfile, (byte *)pBuffer, bufsize );
+		}
+		else
+		{
+			pBuffer = NULL;
+		}
+		if ( !bLoaded )
+		{
+			MissingSceneWarning( loadfile );
+			return NULL;
+		}
+
+		CUtlBuffer buf( pBuffer, bufsize, CUtlBuffer::READ_ONLY );
+		if ( !pScene->RestoreFromBinaryBuffer( buf, loadfile, &g_ChoreoStringPool ) )
+		{
+			Warning( "CSceneEntity::LoadScene: Unable to load scene '%s'\n", loadfile );
+			delete pScene;
+			pScene = NULL;
+		}
+	}
+
+	if ( pScene )
+	{
+		pScene->SetPrintFunc( Scene_Printf );
+#line 3339
 		pScene->SetEventCallbackInterface( pCallback );
 	}
 
-	FreeSceneFileMemory( pBuffer );
+	delete[] pBuffer;
 	return pScene;
 }
 
@@ -4605,24 +4627,70 @@ void PrecacheInstancedScene( char const *pszScene )
 		g_pFullFileSystem->Size( pszScene );
 	}
 
-	// verify existence, cache is pre-populated, should be there
-	SceneCachedData_t sceneData;
-	if ( !scenefilecache->GetSceneCachedData( pszScene, &sceneData ) )
+	SceneCachedData_t sceneData = { 0, 0, -1 };
+
+	char loadfile[ MAX_PATH ];
+	Q_strncpy( loadfile, pszScene, sizeof( loadfile ) );
+	Q_SetExtension( loadfile, ".vcd", sizeof( loadfile ) );
+	Q_FixSlashes( loadfile );
+
+	void *pBuffer = NULL;
+	if ( filesystem->ReadFileEx( loadfile, NULL, &pBuffer, true ) )
 	{
-		// Scenes are sloppy and don't always exist.
-		// A scene that is not in the pre-built cache image, but on disk, is a true error.
-		if ( developer.GetInt() && ( IsX360() && ( g_pFullFileSystem->GetDVDMode() != DVDMODE_STRICT ) && g_pFullFileSystem->FileExists( pszScene, "GAME" ) ) )
+		g_TokenProcessor.SetBuffer( (char *)pBuffer );
+		CChoreoScene *pScene = ChoreoLoadScene( loadfile, NULL, &g_TokenProcessor, Scene_Printf );
+		if ( pScene )
 		{
-			Warning( "PrecacheInstancedScene: Missing scene '%s' from scene image cache.\nRebuild scene image cache!\n", pszScene );
+			unsigned int msecs = (unsigned int)( pScene->FindStopTime() * 1000.0f + 0.5f );
+
+			for ( int i = 0; i < pScene->GetNumEvents(); i++ )
+			{
+				CChoreoEvent *pEvent = pScene->GetEvent( i );
+				if ( !pEvent )
+					continue;
+
+				switch ( pEvent->GetType() )
+				{
+				default:
+					break;
+				case CChoreoEvent::SPEAK:
+					{
+						CBaseEntity::PrecacheScriptSound( pEvent->GetParameters() );
+
+						if ( pEvent->GetCloseCaptionType() == CChoreoEvent::CC_MASTER && 
+							 pEvent->GetNumSlaves() > 0 )
+						{
+							char tok[ CChoreoEvent::MAX_CCTOKEN_STRING ];
+							if ( pEvent->GetPlaybackCloseCaptionToken( tok, sizeof( tok ) ) )
+							{
+								CBaseEntity::PrecacheScriptSound( tok );
+							}
+						}
+					}
+					break;
+				}
+			}
+
+			SceneCachedData_t cachedData = { msecs, 0, -1 };
+			scenefilecache->DynamicAddCache( loadfile, &cachedData );
+
+			delete pScene;
 		}
 	}
-	else
+	else if ( scenefilecache->GetSceneCachedData( pszScene, &sceneData ) )
+#line 4620
 	{
 		for ( int i = 0; i < sceneData.numSounds; ++i )
 		{
 			short stringId = scenefilecache->GetSceneCachedSound( sceneData.sceneId, i );
 			CBaseEntity::PrecacheScriptSound( scenefilecache->GetSceneString( stringId ) );
 		}
+	}
+
+	if ( pBuffer )
+	{
+		delete[] (char *)pBuffer;
+#line 4626
 	}
 
 	g_pStringTableClientSideChoreoScenes->AddString( CBaseEntity::IsServer(), pszScene );

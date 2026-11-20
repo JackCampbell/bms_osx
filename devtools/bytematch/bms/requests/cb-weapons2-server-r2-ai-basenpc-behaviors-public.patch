@@ -1,0 +1,12 @@
+diff --git a/game/server/ai_basenpc.h b/game/server/ai_basenpc.h
+index efe6e779..d5864cf5 100644
+--- a/game/server/ai_basenpc.h
++++ b/game/server/ai_basenpc.h
+@@ -823,7 +823,6 @@ public:
+ 	// Return "true" to signal a schedule interrupt is desired
+ 	virtual bool OnBehaviorChangeStatus(  CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule ) { return false; }
+ 
+-private:
+ 	virtual CAI_BehaviorBase **	AccessBehaviors() 	{ return NULL; }
+ 	virtual int					NumBehaviors()		{ return 0; }
+ 

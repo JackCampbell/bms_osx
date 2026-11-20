@@ -8,7 +8,13 @@
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+# FASTAS=1: amd64 scout cc1plus (Rosetta, not qemu) with the i386 image's as 2.22; same objects, 3-4x faster
+FASTMOUNTS=()
+if [ "${FASTAS:-0}" = 1 ]; then
+  IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+  FASTMOUNTS=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+fi
 RETAIL=${RETAIL:-/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so}
 PY=${PY:-$TREE/devtools/bytematch/.venv-bms/bin/python}
 [ -x "$PY" ] || PY=/Users/yashsingh/.t3/worktrees/source-engine/t3-41e39ccd-5d351e312cfae4a8/devtools/bytematch/.venv-bms/bin/python
@@ -18,7 +24,7 @@ OBJ=$TREE/game/server/obj_npc2; LOG=$TREE/obj_logs/npc2
 mkdir -p "$OBJ" "$LOG"
 CMD=$(cat "$HERE/compile_cmd.txt")
 [ -n "${EXTRA:-}" ] && CMD="$CMD $EXTRA"   # extra compiler flags, e.g. EXTRA=-fdump-ipa-inline
-script=$LOG/compile.sh
+script=$LOG/compile.$$.sh   # per run, so concurrent tu.sh runs don't overwrite each other
 echo 'cd /workspace/src/game/server' > "$script"
 names=()
 for n in "$@"; do
@@ -31,8 +37,9 @@ done
 mounts=(); created=()
 # overlay-patches/*.patch and the pending request patches of this lane and the server lane
 # apply to the current tree files; patches the tree already contains are skipped
-PATCHED=$LOG/overlay-patched
+PATCHED=$LOG/overlay-patched.$$
 rm -rf "$PATCHED"; mkdir -p "$PATCHED"
+trap 'rm -rf "$PATCHED" "$script"' EXIT
 if [ "${NO_OVERLAY:-0}" != 1 ]; then
   for p in "$HERE"/overlay-patches/*.patch "$HERE"/../requests/cb-ai-*.patch "$HERE"/../requests/cb-npc2-*.patch "$HERE"/../requests/server-r2-*.patch; do
     [ -e "$p" ] || continue
@@ -57,8 +64,8 @@ if [ "${NO_OVERLAY:-0}" != 1 ]; then
     done < <(find "$root" -type f ! -name README.md)
   done
 fi
-docker run --rm --cpus "${CPUS:-2}" --name "cbnpc2-tu-$$" --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$IMAGE" \
-  bash -c "cat /workspace/src/obj_logs/npc2/compile.sh | xargs -d '\n' -P ${JOBS:-4} -I{} bash -c '{}'"
+docker run --rm --cpus "${CPUS:-2}" --name "cbnpc2-tu-$$" --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} ${FASTMOUNTS[@]+"${FASTMOUNTS[@]}"} "$IMAGE" \
+  bash -c "cat /workspace/src/obj_logs/npc2/compile.$$.sh | xargs -d '\n' -P ${JOBS:-4} -I{} bash -c '{}'"
 # docker leaves empty mount points on the host for overlay files the tree doesn't have
 for rel in ${created[@]+"${created[@]}"}; do
   rm -f "$TREE/$rel"; d=$(dirname "$rel")

@@ -5,13 +5,19 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "bm_mp_coop_gamerules.h"
 #include "bm_mp_teamplay_gamerules.h"
 #include "coop/director.h"
-
+#endif
+#ifdef CLIENT_DLL
+#include "bm_mp_coop_gamerules.h"
+#include "bm_mp_teamplay_gamerules.h"
+#endif
+#line 13
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 extern ConVar friendlyfire;
 
 REGISTER_GAMERULES_CLASS( CBM_MP_Coop_GameRules );
@@ -114,3 +120,40 @@ void CBM_MP_Coop_GameRules::OnStateLeave( EBM_MP_GameRulesStates state )
 		m_pDirector->OnRoundEnd();
 	}
 }
+#endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+REGISTER_GAMERULES_CLASS( CBM_MP_Coop_GameRules );
+
+BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_Coop_GameRules, DT_BM_MP_Coop_GameRules )
+	RecvPropDataTable( "baseclass", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_GameRules ) ),
+END_NETWORK_TABLE()
+
+IMPLEMENT_NETWORKCLASS_ALIASED( BM_MP_Coop_GameRulesProxy, DT_BM_MP_Coop_GameRulesProxy )
+
+LINK_ENTITY_TO_CLASS( blackmesa_mp_coop_gamerules, CBM_MP_Coop_GameRulesProxy );
+
+void RecvProxy_BM_MP_Coop_GameRules( const RecvProp *pProp, void **pOut, void *pData, int objectID )
+{
+	CBM_MP_Coop_GameRules *pRules = (CBM_MP_Coop_GameRules *)BlackMesaMPTeamplayGameRules();
+	Assert( pRules );
+	*pOut = pRules;
+}
+
+BEGIN_RECV_TABLE( CBM_MP_Coop_GameRulesProxy, DT_BM_MP_Coop_GameRulesProxy )
+	RecvPropDataTable( "blackmesa_mp_coop_gamerules_data", 0, 0, &REFERENCE_RECV_TABLE( DT_BM_MP_Coop_GameRules ), RecvProxy_BM_MP_Coop_GameRules ),
+END_RECV_TABLE()
+
+CBM_MP_Coop_GameRules::~CBM_MP_Coop_GameRules()
+{
+}
+
+CBM_MP_Coop_GameRules::CBM_MP_Coop_GameRules()
+{
+}
+
+bool CBM_MP_Coop_GameRules::IsCoOp( void )
+{
+	return true;
+}
+#endif // CLIENT_DLL

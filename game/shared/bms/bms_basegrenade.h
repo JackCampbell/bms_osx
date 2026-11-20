@@ -12,7 +12,29 @@
 
 #include "bms_basedetenator.h"
 
-#ifndef CLIENT_DLL
+#ifdef CLIENT_DLL
+
+#define CBlackMesaBaseGrenade C_BlackMesaBaseGrenade
+
+class C_BlackMesaBaseGrenade : public C_BlackMesaBaseDetonator
+{
+public:
+	DECLARE_CLASS( C_BlackMesaBaseGrenade, C_BlackMesaBaseDetonator );
+	DECLARE_CLIENTCLASS();
+	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
+
+	C_BlackMesaBaseGrenade();
+
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+
+	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_vecVelocity );
+
+protected:
+	CNetworkVector( m_vInitialVelocity );
+};
+
+#else
 
 // Hits only entities that the grenade's own collision group skips, and never other grenades or projectiles.
 class CTraceFilterCollisionGrenades : public CTraceFilterEntitiesOnly
@@ -62,6 +84,6 @@ public:
 	virtual void	Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower );
 };
 
-#endif // !CLIENT_DLL
+#endif // CLIENT_DLL
 
 #endif // BMS_BASEGRENADE_H

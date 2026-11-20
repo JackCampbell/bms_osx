@@ -103,7 +103,7 @@ CAudioSourceMP3::CAudioSourceMP3( CSfxTable *pSfx )
 	{
 		// No sound cache, the file isn't here, print this so that the relatively deep failure points that are about to
 		// spew make a little more sense
-		Warning( "MP3 is completely missing, sound system will be upset to learn of this [ %s ]\n", pSfx->GetFileName() );
+		Warning( "OGG is completely missing, sound system will be upset to learn of this [ %s ]\n", pSfx->GetFileName() );
 		m_dataSize = 0;
 	}
 
@@ -558,7 +558,7 @@ bool Audio_IsMP3( const char *pName )
 	int len = strlen(pName);
 	if ( len > 4 )
 	{
-		if ( !Q_strnicmp( &pName[len - 4], ".mp3", 4 ) )
+		if ( !Q_strnicmp( &pName[len - 4], ".ogg", 4 ) )
 		{
 			return true;
 		}

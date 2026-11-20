@@ -8,17 +8,10 @@
 #include "baseclientrendertargets.h"
 #include "materialsystem/imaterialsystem.h"
 #include "rendertexture.h"
+#include "bms_viewrender.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-class CBMSPostProcess
-{
-public:
-	void InitRenderTargets( IMaterialSystem *pMaterialSystem );
-	void ShutdownRenderTargets();
-};
-extern CBMSPostProcess *GetBMSPostProcess();
 
 class CBlackMesaRenderTargets : public CBaseClientRenderTargets
 {
@@ -47,7 +40,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CBlackMesaRenderTargets, IClientRenderTargets
 void CBlackMesaRenderTargets::ShutdownClientRenderTargets()
 {
 	m_HudTexture.Shutdown();
-	GetBMSPostProcess()->ShutdownRenderTargets();
+	GetBlackMesaViewRender()->ShutdownPostProcessRenderTargets();
 	BaseClass::ShutdownClientRenderTargets();
 }
 
@@ -59,7 +52,7 @@ void CBlackMesaRenderTargets::InitClientRenderTargets( IMaterialSystem* pMateria
 	m_DofBlurTexture.Init( CreateDofBlurTexture( pMaterialSystem ) );
 	m_DofBlurDownsampledTexture.Init( CreateDofBlurDownsampledTexture( pMaterialSystem ) );
 
-	GetBMSPostProcess()->InitRenderTargets( pMaterialSystem );
+	GetBlackMesaViewRender()->LevelInit( pMaterialSystem );
 }
 
 CBlackMesaRenderTargets *BlackMesaRenderTargets()

@@ -1,0 +1,26 @@
+diff --git a/public/tier1/utlbuffer.h b/public/tier1/utlbuffer.h
+index 0de85fda..580f8a79 100644
+--- a/public/tier1/utlbuffer.h
++++ b/public/tier1/utlbuffer.h
+@@ -185,6 +185,7 @@ public:
+ 	unsigned short	GetUnsignedShort( );
+ 	int				GetInt( );
+ 	int64			GetInt64( );
++	uint64			GetUint64( );
+ 	int				GetIntHex( );
+ 	unsigned int	GetUnsignedInt( );
+ 	float			GetFloat( );
+@@ -731,6 +732,13 @@ inline int64 CUtlBuffer::GetInt64( )
+ 	return i;
+ }
+ 
++inline uint64 CUtlBuffer::GetUint64( )
++{
++	uint64 u;
++	GetType( u, "%llu" );
++	return u;
++}
++
+ inline int CUtlBuffer::GetIntHex( )
+ {
+ 	int i;

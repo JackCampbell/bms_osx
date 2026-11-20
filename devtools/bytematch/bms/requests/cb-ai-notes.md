@@ -24,24 +24,8 @@ Patches in this directory are applied as an uncommitted overlay by
 
 ## bms-server-r2
 
-- `cb-ai-ai_hint-mini-hint-types.patch` (`game/server/ai_hint.h`, `ai_hint.cpp`): Crowbar's hint types 1200-1208,
-  `HINT_MINI_BOSS_NODE` .. `HINT_MINI_NIHILANTH_AIR`, and their nine `g_pszHintDescriptions` rows. Read from retail
-  `g_pszHintDescriptions` (35 rows; ours has 26; each new description string is the enum name). Users still
-  write the numbers: `CAI_TauntBehavior` 1200 (local `HINT_GARGANTUA_TAUNT`), `npc_apache` 1200, `npc_nihilanth`
-  1203/1207/1208; they switch to the names once this lands. Applies to bms-server-r2 92020e9f.
-- `cb-ai-squadmanager-onsquadsinitialized.patch` (`game/server/ai_squad.h`, `ai_squad.cpp`): Black Mesa's
-  `CAI_SquadManager::OnSquadsInitialized()` (retail 0x50ae80, right after `DeleteAllSquads`): for every squad, every
-  live member gets `CAI_BaseNPC::OnSquadInitialized()` (slot 545, already declared). Called once per level by
-  `CSquadManagerSystem::FrameUpdatePostEntityThink` (this lane, exact with the patch; it doesn't link without it).
-  Ours is 144/144 bytes: only the inner loop's exit compare has its operands swapped (retail `cmp 0x48(%edi), %esi;
-  jge`); `Count() > i`, `FOR_EACH_VEC` and indexing twice all give the same. Applies to bms-server-r2 92020e9f.
-- `cb-ai-util-entityplacementtest-decl.patch` (`game/shared/util_shared.h`): declares Crowbar's
-  `bool UTIL_EntityPlacementTest( CBaseEntity *, const Vector &vOrigin, Vector &outPos, bool bDropToGround,
-  unsigned int mask, ITraceFilter *pFilter, float flZTolerance )` (retail 0x3e0000, 2,415 bytes, in
-  `util_shared.cpp` after `UTIL_DropToGround`; the CS/DOD gamerules `EntityPlacementTest` with a mask, filter and
-  Z tolerance). `CBlackMesaDirector::GenerateSpawnLocation` calls it as `( pEntity, spot, vecOrigin, false,
-  MASK_NPCSOLID, NULL, 0.03125f )`. Only the declaration: the definition is still unwritten in `util_shared.cpp`
-  (link blocker for server.so until it is). Applies to bms-server-r2 92020e9f.
+- Landed in bms-server-r2 323fed92 (patches retired): the mini hint types 1200-1208, `CAI_SquadManager::OnSquadsInitialized`,
+  and `UTIL_EntityPlacementTest` (declaration and body).
 - `cb-ai-debugoverlay-screentextline.patch` (`game/shared/debugoverlay_shared.h`): declares Black Mesa's
   `NDebugOverlay::ScreenTextLine( float x, float y, int line, const char *, int r, int g, int b, int a,
   float duration )` (retail `_ZN13NDebugOverlay14ScreenTextLineEffiPKciiiif`, 119 bytes). Its body calls
@@ -65,11 +49,18 @@ Patches in this directory are applied as an uncommitted overlay by
   condition moves up by one (retail `CAI_BaseNPC::InitDefaultConditionSR` ids).
 - (Withdrawn: the earlier `cb-ai-behaviorhost-debugflag.patch`. The unused byte at 0xe55 is
   `CAI_BaseZombie`'s own schedule loader: its `DEFINE_CUSTOM_AI` is the first member.)
-- `cb-ai-behaviorhost-no-debugflag.patch`: bms-server-r2 d8689950 applied the withdrawn request anyway
-  (`m_fDebugInCreateBehaviors` outside `#ifdef DEBUG`). It moves every `CAI_BehaviorHost<>` subclass's
-  members by one byte: retail `m_fIsTorso` is at 0xe56, ours 0xe57, and `ai_basezombie.cpp` drops from
-  94 to 59 exact functions. Please put the `#ifdef DEBUG` back. (The copy committed in dbbd03b0 was an
-  empty file; fixed after the drive outage.)
+- **Landed in bms-server-r2 74858c6e (patch retired):** `cb-ai-behaviorhost-no-debugflag.patch` (refiled after 323fed92): `m_fDebugInCreateBehaviors` must go back under
+  `#ifdef DEBUG`. 323fed92 kept it because retail's first zombie field is at 0xe56, one byte after the host's last
+  flag at 0xe54. That byte at 0xe55 is not the host's: `CAI_BaseZombie` starts with `DEFINE_CUSTOM_AI`, and its
+  schedule-loader member (a 1-byte empty object) is the zombie's first member. Measured with offsetof probes in this
+  tree (bms-server-r2 323fed92 merged, scout g++-4.8, server flags):
+  - without the debug flag: `m_bCalledBehaviorSelectSchedule` 0xe54, a bool appended to `CAI_BehaviorHost<CAI_BaseNPC>`
+    or to `CAI_BlendingHost<...>` lands at 0xe55 (tail-padding reuse; sizeof 0xe58 either way), so the zombie's loader
+    takes 0xe55 and `m_fIsTorso` is at 0xe56, as in retail.
+  - with the flag (323fed92 as is): the flag takes 0xe55, the loader 0xe56, `m_fIsTorso` 0xe57, and every later zombie
+    member is one byte off retail's datamap.
+  Retail's `CAI_BehaviorHost<CAI_BaseNPC>::CreateComponents` (0x42e520, 52 bytes) doesn't store to the flag either.
+  Earlier measurement: `ai_basezombie.cpp` 94 exact functions without the flag, 59 with it.
 - `cb-ai-detonator-damage-radius.patch` (for the owner of `game/shared/bms/bms_basedetenator.h`):
   `GetDamageRadius`/`SetDamageRadius` and `GetDetenatorID` inline accessors. The copy committed in
   9680b935 deleted the whole header; the fixed patch only adds the three lines. Don't apply the
@@ -102,6 +93,17 @@ Patches in this directory are applied as an uncommitted overlay by
   `CBotAIBody`/`CBotAILocomotion` getters with `SetAcceleration`/`SetVelocity` at locomotion slots
   104/105). Please take it over (and split the component classes into their own headers).
 - `CBlackMesaNavMesh` (`CollectPlayerBaseAreas`) is needed for `CBotSeekAndDestroy::ChooseGoalArea`.
+
+## bms-cb-npc1-r2 (npc_alien_slave.h, pending)
+
+- `ai_basecolleague.cpp` keeps a three-line `CNPC_AlienSlave` stand-in (`Spawn`, `IsPossessed() const`) until
+  bms-cb-npc1-r2's header lands: `CAI_BaseColleague::IRelationType` (exact) does
+  `dynamic_cast< CNPC_AlienSlave * >( pTarget )`, which needs the complete type, so a forward declaration doesn't
+  compile. Its base `CAI_BaseActor` is retail's: `_ZTI15CNPC_AlienSlave` (0xedd170) is a `__si_class_type_info` whose
+  base is `_ZTI13CAI_BaseActor`, and npc1's class uses the same base. This lane switches to `npc_alien_slave.h` as soon
+  as it exists.
+- The marine's tactical-awareness and `CBlackMesaBaseGrenade` stand-ins are gone: it includes bms-cb-world-r2's
+  `gamesystem_tacticalawareness.h` and `bms_basegrenade.h` (merged f3c0a4d8).
 
 ## bms-cb-npc1 / bms-cb-npc2 (base classes now on bms-cb-ai-r2, commit 3e0fc426)
 

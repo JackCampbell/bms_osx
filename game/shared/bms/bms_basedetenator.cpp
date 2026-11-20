@@ -8,6 +8,7 @@
 #include "bms_basedetenator.h"
 #include "bms_shareddefs.h"
 #include "hl2_shareddefs.h"
+#ifndef CLIENT_DLL
 #include "soundent.h"
 #include "explode.h"
 #include "te.h"
@@ -17,9 +18,12 @@
 #include "saverestore_utlvector.h"
 
 extern short g_sModelIndexWExplosion;
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
 
 BEGIN_DATADESC( CBlackMesaBaseDetonator )
 	DEFINE_FIELD( m_hThrower, FIELD_EHANDLE ),
@@ -188,7 +192,7 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 	}
 
 	trace_t tr;
-	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 
 	if ( tr.surface.flags & SURF_SKY )
 	{
@@ -392,6 +396,35 @@ void CBlackMesaBaseDetonator::Explode( trace_t *pTrace )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 }
 
+#else
+
+BEGIN_DATADESC( C_BlackMesaBaseDetonator )
+END_DATADESC()
+
+IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseDetonator, DT_BlackMesaBaseDetonator, CBlackMesaBaseDetonator )
+
+BEGIN_RECV_TABLE( C_BlackMesaBaseDetonator, DT_BlackMesaBaseDetonator )
+	RecvPropEHandle( RECVINFO( m_hThrower ) ),
+	RecvPropEHandle( RECVINFO( m_hOriginalThrower ) ),
+	RecvPropBool( RECVINFO( m_bShouldAttempNearMiss ) ),
+END_RECV_TABLE()
+
+BEGIN_PREDICTION_DATA( C_BlackMesaBaseDetonator )
+END_PREDICTION_DATA()
+
+C_BlackMesaBaseDetonator::C_BlackMesaBaseDetonator()
+{
+	m_bShouldAttempNearMiss = false;
+	m_flNextNearMissCheck = 0.0f;
+	m_bNearMissPlayed = false;
+}
+
+C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
+{
+}
+
+#endif // !CLIENT_DLL
+#line 399
 CBaseCombatCharacter *CBlackMesaBaseDetonator::GetThrower( void ) const
 {
 	CBaseEntity *pThrower = m_hThrower.Get();
@@ -411,6 +444,8 @@ void CBlackMesaBaseDetonator::SetThrower( CBaseCombatCharacter *pThrower )
 	}
 }
 
+#ifndef CLIENT_DLL
+#line 418
 void CBlackMesaBaseDetonator::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	IPhysicsObject *pPhysicsObject = VPhysicsGetObject();
@@ -687,14 +722,7 @@ CBlackMesaBaseDetonator::~CBlackMesaBaseDetonator()
 void CBlackMesaBaseDetonator::RemoveNotifier( CBaseEntity *pNotifier )
 {
 	EHANDLE hNotifier = pNotifier;
-	for ( int i = 0; i < m_DetenatorDeathNoticeList.Count(); i++ )
-	{
-		if ( m_DetenatorDeathNoticeList[i] == hNotifier.Get() )
-		{
-			m_DetenatorDeathNoticeList.FastRemove( i );
-			return;
-		}
-	}
+	m_DetenatorDeathNoticeList.FindAndFastRemove( hNotifier );
 }
 
 CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
@@ -722,15 +750,71 @@ CBlackMesaBaseDetonator::CBlackMesaBaseDetonator()
 void CBlackMesaBaseDetonator::AddNotifier( CBaseEntity *pNotifier )
 {
 	EHANDLE hNotifier = pNotifier;
-	for ( int i = 0; i < m_DetenatorDeathNoticeList.Count(); i++ )
-	{
-		if ( m_DetenatorDeathNoticeList[i] == hNotifier.Get() )
-			return;
-	}
-
-	m_DetenatorDeathNoticeList.AddToTail( pNotifier );
+	if ( !m_DetenatorDeathNoticeList.IsValidIndex( m_DetenatorDeathNoticeList.Find( hNotifier ) ) )
+		m_DetenatorDeathNoticeList.AddToTail( pNotifier );
 }
 
+#else
+
+void C_BlackMesaBaseDetonator::CheckNearMiss( void )
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer || !pPlayer->IsAlive() )
+		return;
+
+	if ( !m_pAttachedTo && GetMoveType() != MOVETYPE_NONE )
+	{
+		Vector vecPlayer = pPlayer->GetAbsOrigin();
+		Vector vecStart = GetAbsOrigin();
+		Vector vecForward;
+		AngleVectors( GetAbsAngles(), &vecForward );
+		Vector vecEnd = GetAbsOrigin() + vecForward * 200.0f;
+
+		if ( vecStart.DistToSqr( vecPlayer ) >= vecEnd.DistToSqr( vecPlayer ) )
+		{
+			Vector vecClosest;
+			float flDist;
+			CalcClosestPointOnLineSegment( vecPlayer, vecStart, vecEnd, vecClosest, &flDist );
+			flDist = vecPlayer.DistTo( vecClosest );
+			if ( flDist > 128.0f )
+				return;
+
+			m_bNearMissPlayed = true;
+			SetNextClientThink( CLIENT_THINK_NEVER );
+
+			trace_t tr;
+			UTIL_TraceLine( vecStart, vecStart + vecForward * 400.0f, CONTENTS_SOLID | CONTENTS_MONSTER | CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+				return;
+
+			float flDuration = 0.0f;
+			EmitSound_t params;
+			params.m_pSoundName = "Projectiles.Nearmiss";
+			params.m_pflSoundDuration = &flDuration;
+
+			CSingleUserRecipientFilter filter( pPlayer );
+			EmitSound( filter, pPlayer->entindex(), params );
+			return;
+		}
+	}
+
+	m_bNearMissPlayed = true;
+}
+
+void C_BlackMesaBaseDetonator::ClientThink( void )
+{
+	if ( m_bShouldAttempNearMiss && !m_bNearMissPlayed )
+	{
+		if ( gpGlobals->curtime > m_flNextNearMissCheck )
+		{
+			CheckNearMiss();
+			m_flNextNearMissCheck = gpGlobals->curtime + 0.05f;
+		}
+	}
+}
+
+#endif // !CLIENT_DLL
+#line 726
 int CBlackMesaBaseDetonator::ObjectCaps( void )
 {
 	int caps = BaseClass::ObjectCaps();
@@ -741,6 +825,8 @@ int CBlackMesaBaseDetonator::ObjectCaps( void )
 	return caps;
 }
 
+#ifndef CLIENT_DLL
+#line 736
 void CBlackMesaBaseDetonator::Precache( void )
 {
 	if ( m_nDetenatorID == -1 )
@@ -776,6 +862,20 @@ void CBlackMesaBaseDetonator::OnRestore( void )
 	}
 }
 
+#else
+
+void C_BlackMesaBaseDetonator::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+
+	if ( updateType == DATA_UPDATE_CREATED )
+	{
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
+	}
+}
+
+#endif // !CLIENT_DLL
+#line 771
 bool CBlackMesaBaseDetonator::CanBePickedUp( void ) const
 {
 	return false;
@@ -786,6 +886,8 @@ bool CBlackMesaBaseDetonator::IsDetonator( void ) const
 	return true;
 }
 
+#ifndef CLIENT_DLL
+#line 781
 void CBlackMesaBaseDetonator::InvalidateTargetPos( void )
 {
 	m_vecTargetPos.Invalidate();
@@ -805,3 +907,5 @@ int CBlackMesaBaseDetonator::GetDamageType( void ) const
 {
 	return m_nDamageType;
 }
+
+#endif // !CLIENT_DLL

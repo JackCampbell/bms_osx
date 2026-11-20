@@ -13,7 +13,7 @@
 #include "vgui/ILocalize.h"
 #include "BasePanel.h"
 #include "matchmakingbasepanel.h"
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 

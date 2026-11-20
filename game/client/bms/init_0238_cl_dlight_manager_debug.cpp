@@ -8,6 +8,7 @@
 #include "igamesystem.h"
 #include "iefx.h"
 #include "dlight.h"
+#include "c_bms_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -18,9 +19,6 @@ ConVar cl_dlight_manager_debug( "cl_dlight_manager_debug", "0", FCVAR_CHEAT | FC
 ConVar cl_dlight_manager_enable( "cl_dlight_manager_enable", "1", FCVAR_ARCHIVE | FCVAR_CLIENTDLL );
 
 extern ConVar bm_generating_menu_images;
-
-// Typed local player accessor of the Black Mesa player (client link slot 210).
-extern C_BasePlayer *GetLocalBlackMesaPlayer();
 
 class CDlightManager : public CAutoGameSystemPerFrame
 {
@@ -51,7 +49,7 @@ void CDlightManager::LevelInitPreEntity()
 
 void CDlightManager::PreRender()
 {
-	if ( !cl_dlight_manager_enable.GetBool() || bm_generating_menu_images.GetBool() || !GetLocalBlackMesaPlayer() )
+	if ( !cl_dlight_manager_enable.GetBool() || bm_generating_menu_images.GetBool() || !C_BlackMesaPlayer::GetLocalBlackMesaPlayer() )
 		return;
 
 	if ( m_flMultiplier < 1.0f )
@@ -73,7 +71,7 @@ void CDlightManager::Update( float frametime )
 	if ( bm_generating_menu_images.GetBool() )
 		return;
 
-	if ( !GetLocalBlackMesaPlayer() )
+	if ( !C_BlackMesaPlayer::GetLocalBlackMesaPlayer() )
 		return;
 
 	if ( cl_dlight_manager_max_fps.GetFloat() > cl_dlight_manager_min_fps.GetFloat() )
@@ -97,14 +95,10 @@ void CDlightManager::Update( float frametime )
 
 		if ( m_flMultiplier != flGoal )
 		{
-			float flMultiplier = Lerp( flDelta * 2.0f, m_flMultiplier, flGoal );
-			if ( fabs( flMultiplier - flGoal ) < 0.01f )
+			m_flMultiplier = Lerp( flDelta * 2.0f, m_flMultiplier, flGoal );
+			if ( fabs( m_flMultiplier - flGoal ) < 0.01 )
 			{
 				m_flMultiplier = flGoal;
-			}
-			else
-			{
-				m_flMultiplier = flMultiplier;
 			}
 		}
 

@@ -148,16 +148,11 @@ public:
 		g_pVGuiLocalize->ConvertANSIToUnicode( chapterNumber, num, sizeof(num) );
 		_snwprintf( text, ARRAYSIZE(text), L"%ls %ls", chapter ? chapter : L"CHAPTER", num );
 
-		if ( ModInfo().IsSinglePlayerOnly() )
-		{
-			m_pChapterLabel = new Label( this, "ChapterLabel", text );
-			m_pChapterNameLabel = new Label( this, "ChapterNameLabel", chapterName );
-		}
-		else
-		{
-			m_pChapterLabel = new Label( this, "ChapterLabel", chapterName );
-			m_pChapterNameLabel = new Label( this, "ChapterNameLabel", "#GameUI_LoadCommentary" );
-		}
+		bool bSinglePlayer = ModInfo().IsSinglePlayerOnly();
+
+		m_pChapterLabel = new Label( this, "ChapterLabel", text );
+		m_pChapterNameLabel = new Label( this, "ChapterNameLabel", chapterName );
+
 
 		SetPaintBackgroundEnabled( false );
 
@@ -1361,7 +1356,11 @@ void CNewGameDialog::StartGame( void )
 	{
 		char mapcommand[512];
 		mapcommand[0] = 0;
-		Q_snprintf( mapcommand, sizeof( mapcommand ), "disconnect\ndeathmatch 0\nprogress_enable\nexec %s\n", m_ChapterPanels[m_iSelectedChapter]->GetConfigFile() );
+
+		engine->ExecuteClientCmd( "disconnect" );
+		engine->ClientCmd_Unrestricted( "maxplayers 1\nsv_cheats 1\nexec config.cfg\nsv_cheats 0\n" );
+
+		Q_snprintf( mapcommand, sizeof( mapcommand ), "sv_lan 0\nmp_teamplay 0\ndeathmatch 0\nprogress_enable\nexec %s\n", m_ChapterPanels[m_iSelectedChapter]->GetConfigFile() );
 
 		// Set commentary
 		ConVarRef commentary( "commentary" );

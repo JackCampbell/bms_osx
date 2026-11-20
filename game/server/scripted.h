@@ -77,6 +77,12 @@ class CAI_ScriptedSequence : public CBaseEntity
 {
 	DECLARE_CLASS( CAI_ScriptedSequence, CBaseEntity );
 public:
+	CAI_ScriptedSequence()
+	{
+		m_flPostYaw = -1.0f;
+		m_bNoBlendedMovement = false;
+	}
+
 	void Spawn( void );
 	virtual void Blocked( CBaseEntity *pOther );
 	virtual void Touch( CBaseEntity *pOther );
@@ -149,6 +155,7 @@ public:
 
 private:
 	friend class CAI_BaseNPC;	// should probably try to eliminate this relationship
+	friend class CAI_BlendedMotor;
 
 	string_t m_iszEntry;		// String index for animation that must be played before entering the main action anim
 	string_t m_iszPreIdle;		// String index for idle animation to play before playing the action anim (only played while waiting for the script to begin)

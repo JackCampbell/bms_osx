@@ -12,6 +12,9 @@
 
 #include "igamesystem.h"
 #include "GameEventListener.h"
+#ifdef CLIENT_DLL
+#include "utlqueue.h"
+#endif
 
 class CBlackMesaKillStreaks : public CAutoGameSystemPerFrame, public CGameEventListener
 {
@@ -60,6 +63,31 @@ public:
 
 	CBlackMesaKillStreaks();
 
+#ifdef CLIENT_DLL
+	// CAutoGameSystemPerFrame
+	virtual const char *Name( void );
+	virtual bool	Init( void );
+	virtual void	LevelInitPreEntity( void );
+	virtual void	LevelInitPostEntity( void );
+	virtual void	LevelShutdownPreEntity( void );
+	virtual void	Update( float frametime );
+
+	// CGameEventListener
+	virtual void	FireGameEvent( IGameEvent *event );
+
+	const char		*IdToSoundname( StreakSounds sound );
+	StreakSounds	SoundnameToId( const char *pszSoundname, bool bStripPrefix );
+
+	bool			LoadTeamVoicePack( int iTeam );
+	bool			LoadVoicePack( const char *pszFile );
+	void			PlayStreakSound( const char *pszSoundname );
+
+private:
+	char			m_szVoicePack[64];
+	CUtlQueue< int > m_SoundQueue;
+	float			m_flSoundDurations[STREAK_SOUND_COUNT];
+	float			m_flNextSoundTime;
+#else
 	// CAutoGameSystemPerFrame
 	virtual const char *Name( void );
 	virtual bool	Init( void );
@@ -77,6 +105,9 @@ public:
 	void			FireTeamSound( int iTeam, StreakSounds sound );
 	void			FireSoundForSinglePlayer( int iPlayer, StreakSounds sound );
 	bool			SuppressSound( StreakSounds sound );
+
+	bool			LoadTeamVoicePack( int iTeam );
+	bool			LoadVoicePack( const char *pszFile );
 
 	void			Reset( void );
 	void			ClearAllKillStreaks( void );
@@ -96,6 +127,7 @@ private:
 
 	KillStreak_t	m_KillStreaks[ MAX_PLAYERS + 1 ];
 	bool			m_bFirstBloodAnnounced;
+#endif
 };
 
 CBlackMesaKillStreaks *BlackMesaKillStreaksSystem( void );

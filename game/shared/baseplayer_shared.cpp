@@ -42,6 +42,8 @@
 #endif // CSTRIKE_DLL
 
 #include "in_buttons.h"
+#include "ammodef.h"
+#line 45
 #include "bms_shareddefs.h"
 #include "engine/IEngineSound.h"
 #include "tier0/vprof.h"
@@ -56,6 +58,10 @@
 #include "haptics/haptic_utils.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+ConVar sv_infinite_ammo( "sv_infinite_ammo", "0", FCVAR_REPLICATED | FCVAR_CHEAT, "Player's active weapon will never run out of ammo" );
+ConVar mp_footsteps_minsoundlevel( "mp_footsteps_minsoundlevel", "80", FCVAR_REPLICATED, "Minimum sound level for footsteps.", true, 65.0f, true, 100.0f );
+#line 59
 
 #if defined(GAME_DLL) && !defined(_XBOX)
 	extern ConVar sv_pushaway_max_force;
@@ -357,6 +363,25 @@ void CBasePlayer::ItemPostFrame()
 	// remove this line and call ImpulseCommands instead.
 	m_nImpulse = 0;
 #endif
+
+	if ( sv_infinite_ammo.GetBool() && GetActiveWeapon() )
+	{
+		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+
+		pWeapon->m_iClip1 = pWeapon->GetMaxClip1();
+		pWeapon->m_iClip2 = pWeapon->GetMaxClip2();
+
+#if defined( GAME_DLL )
+		int iPrimaryAmmoType = pWeapon->GetPrimaryAmmoType();
+		if ( iPrimaryAmmoType >= 0 )
+			SetAmmoCount( GetAmmoDef()->MaxCarry( iPrimaryAmmoType ), iPrimaryAmmoType );
+
+		int iSecondaryAmmoType = pWeapon->GetSecondaryAmmoType();
+		if ( iSecondaryAmmoType >= 0 )
+			SetAmmoCount( GetAmmoDef()->MaxCarry( iSecondaryAmmoType ), iSecondaryAmmoType );
+#endif
+	}
+#line 360
 }
 
 
@@ -662,13 +687,13 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 			iSkipStep = 0;
 		}
 		psurface = physprops->GetSurfaceData( physprops->GetSurfaceIndex( "wade" ) );
-		fvol = 0.65;
+		fvol = bWalking ? 0.8f : 1.0f;
 		SetStepSoundTime( STEPSOUNDTIME_WATER_KNEE, bWalking );
 	}
 	else if ( GetWaterLevel() == WL_Feet )
 	{
 		psurface = physprops->GetSurfaceData( physprops->GetSurfaceIndex( "water" ) );
-		fvol = bWalking ? 0.2 : 0.5;
+		fvol = bWalking ? 0.8f : 1.0f;
 
 		SetStepSoundTime( STEPSOUNDTIME_WATER_FOOT, bWalking );
 	}
@@ -679,38 +704,9 @@ void CBasePlayer::UpdateStepSound( surfacedata_t *psurface, const Vector &vecOri
 
 		SetStepSoundTime( STEPSOUNDTIME_NORMAL, bWalking );
 
-		switch ( psurface->game.material )
-		{
-		default:
-		case CHAR_TEX_CONCRETE:						
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_METAL:	
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_DIRT:
-			fvol = bWalking ? 0.25 : 0.55;
-			break;
-
-		case CHAR_TEX_VENT:	
-			fvol = bWalking ? 0.4 : 0.7;
-			break;
-
-		case CHAR_TEX_GRATE:
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_TILE:	
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-
-		case CHAR_TEX_SLOSH:
-			fvol = bWalking ? 0.2 : 0.5;
-			break;
-		}
+		fvol = bWalking ? 0.8f : 1.0f;
 	}
+#line 739
 	
 	// play the sound
 	// 65% volume if ducking
@@ -788,21 +784,19 @@ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, flo
 #endif
 
 	EmitSound_t ep;
-	ep.m_nChannel = CHAN_BODY;
+	ep.m_nChannel = params.channel;
 	ep.m_pSoundName = params.soundname;
-#if defined ( TF_DLL ) || defined ( TF_CLIENT_DLL )
-	if( TFGameRules()->IsMannVsMachineMode() )
+	if ( gpGlobals->maxClients < 2 )
 	{
-		ep.m_flVolume = params.volume;
+		ep.m_flVolume = fvol * params.volume;
+		ep.m_SoundLevel = params.soundlevel;
 	}
 	else
 	{
 		ep.m_flVolume = fvol;
+		ep.m_SoundLevel = (soundlevel_t)MAX( mp_footsteps_minsoundlevel.GetInt(), params.soundlevel );
 	}
-#else
-	ep.m_flVolume = fvol;
-#endif
-	ep.m_SoundLevel = params.soundlevel;
+#line 806
 	ep.m_nFlags = 0;
 	ep.m_nPitch = params.pitch;
 	ep.m_pOrigin = &vecOrigin;
@@ -1901,9 +1895,6 @@ void CBasePlayer::SharedSpawn()
 	m_flNextAttack	= gpGlobals->curtime;
 	m_flMaxspeed		= 0.0f;
 
-	MDLCACHE_CRITICAL_SECTION();
-	SetSequence( SelectWeightedSequence( ACT_IDLE ) );
-
 	if ( GetFlags() & FL_DUCKING ) 
 		SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
 	else
@@ -2059,33 +2050,16 @@ void CBasePlayer::UpdateUnderwaterState( void )
 	{
 		SetPlayerUnderwater( false );
 	}
-
-	if ( GetWaterLevel() == 0 )
-	{
-		if ( GetFlags() & FL_INWATER )
-		{
-#ifndef CLIENT_DLL
-			if ( m_iHealth > 0 && IsAlive() )
-			{
-				EmitSound( "Player.Wade" );
-			}
-#endif
-			RemoveFlag( FL_INWATER );
-		}
-	}
-	else if ( !(GetFlags() & FL_INWATER) )
-	{
-#ifndef CLIENT_DLL
-		// player enter water sound
-		if (GetWaterType() == CONTENTS_WATER)
-		{
-			EmitSound( "Player.Wade" );
-		}
-#endif
-
-		AddFlag( FL_INWATER );
-	}
 }
+
+
+void CBasePlayer::GetAimAngles( QAngle &angles )
+{
+	angles = EyeAngles();
+	angles += m_Local.m_vecPunchAngle;
+}
+
+#line 2089
 
 //-----------------------------------------------------------------------------
 // Purpose: data accessor

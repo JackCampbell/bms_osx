@@ -63,8 +63,8 @@ public:
 // For sanity checking getting stuck on CMoveData::SetAbsOrigin
 	virtual void	TracePlayerBBox( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm );
 	
-	// allows derived classes to exclude entities from trace
-	void			TryTouchGround( const Vector& start, const Vector& end, const Vector& mins, const Vector& maxs, unsigned int fMask, int collisionGroup, trace_t& pm );
+
+
 
 
 #define BRUSH_ONLY true
@@ -136,7 +136,8 @@ protected:
 	{
 		GROUND = 0,
 		STUCK,
-		LADDER
+		LADDER,
+		LADDER_WEDGE
 	} IntervalType_t;
 
 	virtual int		GetCheckInterval( IntervalType_t type );
@@ -258,8 +259,8 @@ protected:
 	virtual ITraceFilter *LockTraceFilter( int collisionGroup );
 	virtual void	UnlockTraceFilter( ITraceFilter *&pFilter );
 
-	// when we step on ground that's too steep, search to see if there's any ground nearby that isn't too steep
-	void			TryTouchGroundInQuadrants( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm );
+	// Determine if the trace hit something we can stand on
+	bool			CheckValidStandableGroundCandidate( trace_t &pm, float flStandableZ );
 
 
 protected:

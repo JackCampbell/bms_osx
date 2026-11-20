@@ -336,7 +336,7 @@ public:
 	virtual const WeaponProficiencyInfo_t *GetProficiencyValues();
 
 	// Autoaim
-	virtual float			GetMaxAutoAimDeflection() { return 0.99f; }
+	virtual float			GetMaxAutoAimDeflection() { return 0.9921875f; }
 	virtual float			WeaponAutoAimScale() { return 1.0f; } // allows a weapon to influence the perceived size of the target's autoaim radius.
 
 	// TF Sprinting functions
@@ -378,11 +378,7 @@ public:
 public:
 
 	// Weapon info accessors for data in the weapon's data file
-#ifdef GAME_DLL
 	const weaponParams_t	&GetWpnData( void ) const;
-#else
-	const FileWeaponInfo_t	&GetWpnData( void ) const;
-#endif
 	virtual const char		*GetViewModel( int viewmodelindex = 0 ) const;
 	virtual const char		*GetWorldModel( void ) const;
 	virtual const char		*GetAnimPrefix( void ) const;

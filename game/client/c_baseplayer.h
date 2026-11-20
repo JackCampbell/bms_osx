@@ -167,6 +167,8 @@ public:
 	virtual const QAngle &EyeAngles();		// Direction of eyes
 	void				 EyePositionAndVectors( Vector *pPosition, Vector *pForward, Vector *pRight, Vector *pUp );
 	virtual const QAngle &LocalEyeAngles();		// Direction of eyes
+	virtual void		GetAimAngles( QAngle &angles );
+#line 170
 	
 	// This can be overridden to return something other than m_pRagdoll if the mod uses separate 
 	// entities for ragdolls.
@@ -195,7 +197,8 @@ public:
 	// Flashlight
 	void	Flashlight( void );
 	void	UpdateFlashlight( void );
-
+	void	TurnOffFlashlight( void );
+	int		GetArmorValue() const { return m_ArmorValue; }
 	// Weapon selection code
 	virtual bool				IsAllowedToSwitchWeapons( void ) { return !IsObserver(); }
 	virtual C_BaseCombatWeapon	*GetActiveWeaponForSelection( void );
@@ -596,7 +599,7 @@ private:
 
 	bool							m_bPlayerUnderwater;
 
-	friend class CPrediction;
+	friend class CPrediction; friend class CFlashlightEffect;
 
 	// HACK FOR TF2 Prediction
 	friend class CTFGameMovementRecon;
@@ -604,7 +607,7 @@ private:
 	friend class CTFGameMovement;
 	friend class CHL1GameMovement;
 	friend class CCSGameMovement;
-	friend class CHL2GameMovement;
+	friend class CHL2GameMovement; friend class CBlackMesaGameMovement;
 	friend class CDODGameMovement;
 	friend class CPortalGameMovement;
 	
@@ -617,9 +620,11 @@ private:
 	float m_flAvoidanceDotForward;
 	float m_flAvoidanceDotRight;
 
-protected:
+public:
 	virtual bool IsDucked( void ) const { return m_Local.m_bDucked; }
 	virtual bool IsDucking( void ) const { return m_Local.m_bDucking; }
+
+protected:
 	virtual float GetFallVelocity( void ) { return m_Local.m_flFallVelocity; }
 	bool ForceSetupBonesAtTimeFakeInterpolation( matrix3x4_t *pBonesOut, float curtimeOffset );
 

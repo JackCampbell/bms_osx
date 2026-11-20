@@ -13,11 +13,11 @@
 #include "tier0/tslist.h"
 
 #ifdef CLIENT_DLL
-
+static ConVar cl_show_bounds_errors( "cl_show_bounds_errors", "0" );
 #include "c_baseentity.h"
 #include "c_baseanimating.h"
 #include "recvproxy.h"
-
+#include "engine/ivdebugoverlay.h"
 #else
 
 #include "baseentity.h"
@@ -883,6 +883,10 @@ void CCollisionProperty::RandomPointInBounds( const Vector &vecNormalizedMins, c
 }
 
 
+#ifndef CLIENT_DLL
+bool g_bRepeatTransformAABB = false;
+#endif
+#line 886
 //-----------------------------------------------------------------------------
 // Transforms an AABB measured in entity space to a box that surrounds it in world space
 //-----------------------------------------------------------------------------
@@ -896,7 +900,17 @@ void CCollisionProperty::CollisionAABBToWorldAABB( const Vector &entityMins,
 	}
 	else
 	{
+#ifndef CLIENT_DLL
+		do
+		{
+			matrix3x4_t tm = CollisionToWorldTransform();
+			TransformAABB( tm, entityMins, entityMaxs, *pWorldMins, *pWorldMaxs );
+		}
+		while ( g_bRepeatTransformAABB );
+#else
 		TransformAABB( CollisionToWorldTransform(), entityMins, entityMaxs, *pWorldMins, *pWorldMaxs );
+#endif
+#line 900
 	}
 }
 
@@ -1100,6 +1114,61 @@ void CCollisionProperty::ComputeCollisionSurroundingBox( bool bUseVPhysics, Vect
 }
 
   
+
+//-----------------------------------------------------------------------------
+// Computes the surrounding collision bounds based on the current sequence box
+//-----------------------------------------------------------------------------
+void CCollisionProperty::ComputeOBBBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
+{
+	bool bUseVPhysics = false;
+	if ( ( GetSolid() == SOLID_VPHYSICS ) && ( GetOuter()->GetMoveType() == MOVETYPE_VPHYSICS ) )
+	{
+		// UNDONE: This may not be necessary any more.
+		IPhysicsObject *pPhysics = GetOuter()->VPhysicsGetObject();
+		bUseVPhysics = pPhysics && pPhysics->IsAsleep();
+	}
+	ComputeCollisionSurroundingBox( bUseVPhysics, pVecWorldMins, pVecWorldMaxs );
+}
+
+
+//-----------------------------------------------------------------------------
+// Computes the surrounding collision bounds from the current sequence box
+//-----------------------------------------------------------------------------
+void CCollisionProperty::ComputeRotationExpandedSequenceBounds( Vector *pVecWorldMins, Vector *pVecWorldMaxs )
+{
+	CBaseAnimating *pAnim = GetOuter()->GetBaseAnimating();
+	if ( !pAnim || !pAnim->GetModelPtr() )
+	{
+		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
+		return;
+	}
+
+	Vector mins, maxs;
+	pAnim->ExtractBbox( pAnim->GetSequence(), mins, maxs );
+
+	float flRadius = MAX( MAX( FloatMakePositive( mins.x ), FloatMakePositive( maxs.x ) ),
+					      MAX( FloatMakePositive( mins.y ), FloatMakePositive( maxs.y ) ) );
+	mins.x = mins.y = -flRadius;
+	maxs.x = maxs.y = flRadius;
+
+	// Add bloat to account for gesture sequences
+	Vector vecBloat( 6, 6, 0 );
+	mins -= vecBloat;
+	maxs += vecBloat;
+	ASSERT_COORD( m_vecSurroundingMins );
+	ASSERT_COORD( m_vecSurroundingMaxs );
+	// NOTE: This is necessary because the server doesn't know how to blend
+	// animations together. Therefore, we have to just pick a box that can
+	// surround all of our potential sequences. This should be something we
+	// should be able to compute @ tool time instead, however.
+	VectorMin( mins, m_vecSurroundingMins, mins );
+	VectorMax( maxs, m_vecSurroundingMaxs, maxs );
+
+	VectorAdd( mins, GetCollisionOrigin(), *pVecWorldMins );
+	VectorAdd( maxs, GetCollisionOrigin(), *pVecWorldMaxs );
+}
+
+#line 1103
 //-----------------------------------------------------------------------------
 // Computes the surrounding collision bounds based on whatever algorithm we want...
 //-----------------------------------------------------------------------------
@@ -1117,22 +1186,19 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 	switch( m_nSurroundType )
 	{
 	case USE_OBB_COLLISION_BOUNDS:
-		{
-			Assert( GetSolid() != SOLID_CUSTOM );
-			bool bUseVPhysics = false;
-			if ( ( GetSolid() == SOLID_VPHYSICS ) && ( GetOuter()->GetMoveType() == MOVETYPE_VPHYSICS ) )
-			{
-				// UNDONE: This may not be necessary any more.
-				IPhysicsObject *pPhysics = GetOuter()->VPhysicsGetObject();
-				bUseVPhysics = pPhysics && pPhysics->IsAsleep();
-			}
-			ComputeCollisionSurroundingBox( bUseVPhysics, pVecWorldMins, pVecWorldMaxs );
-		}
+		Assert( GetSolid() != SOLID_CUSTOM );
+		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
+#line 1131
 		break;
 
 	case USE_BEST_COLLISION_BOUNDS:
 		Assert( GetSolid() != SOLID_CUSTOM );
 		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
+		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
+#line 1136
 		break;
 
 	case USE_COLLISION_BOUNDS_NEVER_VPHYSICS:
@@ -1161,25 +1227,57 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		return;
 	}
 
-#ifdef DEBUG
-	/*
-	// For debugging purposes, make sure the bounds actually does surround the thing.
-	// Otherwise the optimization we were using isn't really all that great, is it?
-	Vector vecTestMins, vecTestMaxs;
-	ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), &vecTestMins, &vecTestMaxs );
+//#ifdef DEBUG
+#ifdef CLIENT_DLL
+	if ( cl_show_bounds_errors.GetBool() && ( m_nSurroundType == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS ) )
+	{ 
+		// For debugging purposes, make sure the bounds actually does surround the thing.
+		// Otherwise the optimization we were using isn't really all that great, is it?
+		Vector vecTestMins, vecTestMaxs;
+		if ( GetOuter()->GetBaseAnimating() )
+		{
+			GetOuter()->GetBaseAnimating()->InvalidateBoneCache();
+		}
+		ComputeHitboxSurroundingBox( &vecTestMins, &vecTestMaxs );
+		
+		Assert( vecTestMins.x >= pVecWorldMins->x && vecTestMins.y >= pVecWorldMins->y && vecTestMins.z >= pVecWorldMins->z );
+		Assert( vecTestMaxs.x <= pVecWorldMaxs->x && vecTestMaxs.y <= pVecWorldMaxs->y && vecTestMaxs.z <= pVecWorldMaxs->z );
 
-	// Now that we have the basics, let's expand for hitboxes if appropriate
-	Vector vecWorldHitboxMins, vecWorldHitboxMaxs;
-	if ( ComputeHitboxSurroundingBox( &vecWorldHitboxMins, &vecWorldHitboxMaxs ) )
-	{
-		VectorMin( vecWorldHitboxMaxs, vecTestMins, vecTestMins );
-		VectorMax( vecWorldHitboxMaxs, vecTestMaxs, vecTestMaxs );
+		if ( vecTestMins.x < pVecWorldMins->x || vecTestMins.y < pVecWorldMins->y || vecTestMins.z < pVecWorldMins->z ||
+			 vecTestMaxs.x > pVecWorldMaxs->x || vecTestMaxs.y > pVecWorldMaxs->y || vecTestMaxs.z > pVecWorldMaxs->z )
+		{
+			const char *pSeqName = "<unknown seq>";
+			C_BaseAnimating *pAnim = GetOuter()->GetBaseAnimating();
+			if ( pAnim )
+			{
+				int nSequence = pAnim->GetSequence();
+				pSeqName = pAnim->GetSequenceName( nSequence );
+			}
+
+			Warning( "*** Bounds problem, index %d Eng %s, Seqeuence %s ", GetOuter()->entindex(), GetOuter()->GetClassname(), pSeqName );
+			Vector vecDelta = *pVecWorldMins - vecTestMins;
+			Vector vecDelta2 = vecTestMaxs - *pVecWorldMaxs;
+			if ( vecDelta.x > 0.0f || vecDelta2.x > 0.0f || vecDelta.y > 0.0f || vecDelta2.y > 0.0f )
+			{
+				Msg( "Outside X/Y by %.2f ", MAX( MAX( vecDelta.x, vecDelta2.x ), MAX( vecDelta.y, vecDelta2.y ) ) );
+			}
+			if ( vecDelta.z > 0.0f || vecDelta2.z > 0.0f )
+			{
+				Msg( "Outside Z by (below) %.2f, (above) %.2f ", MAX( vecDelta.z, 0.0f ), MAX( vecDelta2.z, 0.0f ) );
+			}
+			Msg( "\n" );
+
+			char pTemp[MAX_PATH];
+			Q_snprintf( pTemp, sizeof(pTemp), "%s [seq: %s]", GetOuter()->GetClassname(), pSeqName ); 
+
+			debugoverlay->AddBoxOverlay( vec3_origin, vecTestMins, vecTestMaxs, vec3_angle, 255, 0, 0, 0, 2 );
+			debugoverlay->AddBoxOverlay( vec3_origin, *pVecWorldMins, *pVecWorldMaxs, vec3_angle, 0, 0, 255, 0, 2 );
+			debugoverlay->AddTextOverlay( ( vecTestMins + vecTestMaxs ) * 0.5f, 2, "%s", pTemp );
+		}
 	}
-
-	Assert( vecTestMins.x >= pVecWorldMins->x && vecTestMins.y >= pVecWorldMins->y && vecTestMins.z >= pVecWorldMins->z );
-	Assert( vecTestMaxs.x <= pVecWorldMaxs->x && vecTestMaxs.y <= pVecWorldMaxs->y && vecTestMaxs.z <= pVecWorldMaxs->z );
-	*/
 #endif
+//#endif
+#line 1183
 }
 
 
@@ -1235,6 +1333,12 @@ void CCollisionProperty::SetSurroundingBoundsType( SurroundingBoundsType_t type,
 //-----------------------------------------------------------------------------
 void CCollisionProperty::MarkSurroundingBoundsDirty()
 {
+#ifndef CLIENT_DLL
+	// don't bother with the world
+	if ( m_pOuter->entindex() == 0 )
+		return;
+#endif
+#line 1323
 	GetOuter()->AddEFlags( EFL_DIRTY_SURROUNDING_COLLISION_BOUNDS );
 	MarkPartitionHandleDirty();
 
@@ -1267,6 +1371,8 @@ bool CCollisionProperty::DoesVPhysicsInvalidateSurroundingBox( ) const
 	case USE_HITBOXES:
 	case USE_ROTATION_EXPANDED_BOUNDS:
 	case USE_SPECIFIED_BOUNDS:
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
+#line 1360
 		return false;
 
 	default:
@@ -1320,6 +1426,47 @@ void CCollisionProperty::DestroyPartitionHandle()
 }
 
 
+
+uint CCollisionProperty::ComputeServerPartitionMask( )
+{
+	uint nMask = 0;
+#ifndef CLIENT_DLL
+	// Don't bother with deleted things
+	// don't add the world
+	if ( m_pOuter->edict() && m_pOuter->entindex() != 0 )
+	{
+
+		// Make sure it's in the list of all entities
+		bool bIsSolid = IsSolid() || IsSolidFlagSet(FSOLID_TRIGGER);
+		if ( bIsSolid || m_pOuter->IsEFlagSet(EFL_USE_PARTITION_WHEN_NOT_SOLID) )
+		{
+			nMask |= PARTITION_ENGINE_NON_STATIC_EDICTS;
+		}
+
+		if ( bIsSolid )
+		{
+			// Insert it into the appropriate lists.
+			// We have to continually reinsert it because its solid type may have changed
+			if ( !IsSolidFlagSet(FSOLID_NOT_SOLID) )
+			{
+				nMask |= PARTITION_ENGINE_SOLID_EDICTS;
+			}
+			if ( IsSolidFlagSet(FSOLID_TRIGGER) )
+			{
+				nMask |=	PARTITION_ENGINE_TRIGGER_EDICTS;
+			}
+			int nMoveType = GetOuter()->GetMoveType();
+			if ( IsPushableMoveType( nMoveType ) )
+			{
+				nMask |= PARTITION_ENGINE_PUSHABLE;
+			}
+		}
+	}
+#endif
+	return nMask;
+}
+
+#line 1323
 //-----------------------------------------------------------------------------
 // Updates the spatial partition
 //-----------------------------------------------------------------------------
@@ -1330,41 +1477,11 @@ void CCollisionProperty::UpdateServerPartitionMask( )
 	if ( handle == PARTITION_INVALID_HANDLE )
 		return;
 
+	uint nMask = ComputeServerPartitionMask();
 	// Remove it from whatever lists it may be in at the moment
 	// We'll re-add it below if we need to.
-	partition->Remove( handle );
-
-	// Don't bother with deleted things
-	if ( !m_pOuter->edict() )
-		return;
-
-	// don't add the world
-	if ( m_pOuter->entindex() == 0 )
-		return;		
-
-	// Make sure it's in the list of all entities
-	bool bIsSolid = IsSolid() || IsSolidFlagSet(FSOLID_TRIGGER);
-	if ( bIsSolid || m_pOuter->IsEFlagSet(EFL_USE_PARTITION_WHEN_NOT_SOLID) )
-	{
-		partition->Insert( PARTITION_ENGINE_NON_STATIC_EDICTS, handle );
-	}
-
-	if ( !bIsSolid )
-		return;
-
-	// Insert it into the appropriate lists.
-	// We have to continually reinsert it because its solid type may have changed
-	SpatialPartitionListMask_t mask = 0;
-	if ( !IsSolidFlagSet(FSOLID_NOT_SOLID) )
-	{
-		mask |=	PARTITION_ENGINE_SOLID_EDICTS;
-	}
-	if ( IsSolidFlagSet(FSOLID_TRIGGER) )
-	{
-		mask |=	PARTITION_ENGINE_TRIGGER_EDICTS;
-	}
-	Assert( mask != 0 );
-	partition->Insert( mask, handle );
+	::partition->RemoveAndInsert( ~0, nMask, handle );
+#line 1368
 #endif
 }
 
@@ -1380,8 +1497,14 @@ void CCollisionProperty::MarkPartitionHandleDirty()
 	
 	if ( !m_pOuter->IsEFlagSet( EFL_DIRTY_SPATIAL_PARTITION ) )
 	{
+#ifndef CLIENT_DLL
+		s_DirtyKDTree.AddEntity( m_pOuter );
+		m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
+#else
 		m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
 		s_DirtyKDTree.AddEntity( m_pOuter );
+#endif
+#line 1475
 	}
 
 #ifdef CLIENT_DLL
@@ -1410,8 +1533,9 @@ void CCollisionProperty::UpdatePartition( )
 		if ( GetPartitionHandle() == PARTITION_INVALID_HANDLE )
 		{
 			CreatePartitionHandle();
-			UpdateServerPartitionMask();
 		}
+		UpdateServerPartitionMask();
+#line 1515
 #else
 		if ( GetPartitionHandle() == PARTITION_INVALID_HANDLE )
 			return;

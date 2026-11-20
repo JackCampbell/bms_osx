@@ -89,10 +89,13 @@ static ConVar mod_dynamicloadpause( "mod_dynamicloadpause", "0", FCVAR_CHEAT | F
 static ConVar mod_dynamicloadthrottle( "mod_dynamicloadthrottle", "0", FCVAR_CHEAT | FCVAR_HIDDEN | FCVAR_DONTRECORD );
 static ConVar mod_dynamicloadspew( "mod_dynamicloadspew", "0", FCVAR_HIDDEN | FCVAR_DONTRECORD );
 
+static ConVar r_bakedvertexlit_streams( "r_bakedvertexlit_streams", "1", FCVAR_HIDDEN );
+static ConVar r_bakedvertexlit_version( "r_bakedvertexlit_version", "0", FCVAR_HIDDEN );
+static ConVar r_bakedvertexlit_rgbe( "r_bakedvertexlit_rgbe", "1", FCVAR_ARCHIVE );
+
 #define DynamicModelDebugMsg(...) ( mod_dynamicloadspew.GetBool() ? Msg(__VA_ARGS__) : (void)0 )
 
 
-bool g_bMapHasLightmapAlphaData;
 bool g_bHunkAllocLightmaps;
 
 extern	CGlobalVars g_ServerGlobalVariables;
@@ -101,6 +104,12 @@ extern	ConVar		r_rootlod;
 
 bool g_bLoadedMapHasBakedPropLighting = false;
 bool g_bBakedPropLightingNoSeparateHDR = false;  // Some maps only have HDR lighting on props, contained in the file for non-hdr light data
+bool g_bHasLightmapAlphaData = false;
+bool g_bHasLightmapAlphaData3 = false;		// newer alpha data for CSM blending
+bool g_bBakedPropLightingStreams3 = false;
+bool g_bCascadeShadowDataHasAlternateLayout = false;
+bool g_bDirectSunlightIsForAdditiveMode = false;
+bool g_bBakedStaticPropLightingWithStableOrthonormalBasis = false;
 
 double g_flAccumulatedModelLoadTime;
 double g_flAccumulatedModelLoadTimeStudio;
@@ -950,7 +959,7 @@ void EnableHDR( bool bEnable )
 		((MaterialSystem_Config_t *)g_pMaterialSystemConfig)->SetFlag( MATSYS_VIDCFG_FLAGS_ENABLE_HDR, bEnable );
 		return;
 	}
-
+	materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 	ShutdownWellKnownRenderTargets();
 	InitWellKnownRenderTargets();
 
@@ -998,10 +1007,25 @@ void EnableHDR( bool bEnable )
 //-----------------------------------------------------------------------------
 // Determine feature flags
 //-----------------------------------------------------------------------------
+#ifndef LVLFLAGS_LIGHTMAP_ALPHA
+#define LVLFLAGS_LIGHTMAP_ALPHA							0x00000004
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3			0x00000008
+#define LVLFLAGS_LIGHTMAP_ALPHA_3						0x00000010
+#define LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT		0x00000020
+#define LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE				0x00000040
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS	0x00001000
+#define LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE		0x00002000
+#endif
+
 void Map_CheckFeatureFlags()
 {
 	g_bLoadedMapHasBakedPropLighting = false;
 	g_bBakedPropLightingNoSeparateHDR = false;
+	g_bHasLightmapAlphaData = false;
+
+	static ConVarRef r_bakedvertexlit_rgbe( "r_bakedvertexlit_rgbe" );
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+	static ConVarRef r_bakedvertexlit_version( "r_bakedvertexlit_version" );
 
 	if ( CMapLoadHelper::LumpSize( LUMP_MAP_FLAGS ) > 0 )
 	{
@@ -1015,6 +1039,28 @@ void Map_CheckFeatureFlags()
 			( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR ) != 0;
 		g_bBakedPropLightingNoSeparateHDR = 
 			( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR ) == 0;
+		g_bHasLightmapAlphaData = ( flags_lump.m_LevelFlags & LVLFLAGS_LIGHTMAP_ALPHA ) != 0;
+		g_bHasLightmapAlphaData3 = ( flags_lump.m_LevelFlags & LVLFLAGS_LIGHTMAP_ALPHA_3 ) != 0;
+
+		g_pMaterialSystemHardwareConfig->SetCSMAccurateBlending( g_bHasLightmapAlphaData3 );
+
+		g_bBakedPropLightingStreams3 = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3 ) != 0;
+		r_bakedvertexlit_streams.SetValue( g_bBakedPropLightingStreams3 ? 3 : 1 );
+
+		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
+		if ( g_bBakedPropLightingStreams3 && ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+		{
+			r_bakedvertexlit_streams.SetValue( 4 );
+		}
+
+		r_bakedvertexlit_version.SetValue( 0 );
+		if ( g_bBakedStaticPropLightingWithStableOrthonormalBasis )
+		{
+			r_bakedvertexlit_version.SetValue( 1 );
+		}
+
+		g_bCascadeShadowDataHasAlternateLayout = ( flags_lump.m_LevelFlags & LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT ) != 0;
+		g_bDirectSunlightIsForAdditiveMode = ( flags_lump.m_LevelFlags & LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE ) != 0;
 	}
 }
 
@@ -1081,15 +1127,25 @@ static void AllocateLightingData( worldbrushdata_t *pBrushData, int nSize )
 	pBrushData->unloadedlightmaps = false;
 }
 
-static void DeallocateLightingData( worldbrushdata_t *pBrushData )
+void DeallocateLightingData( worldbrushdata_t *pBrushData )
 {
 	if ( pBrushData && pBrushData->lightdata )
 	{
 		if ( !g_bHunkAllocLightmaps )
 		{
-			free( pBrushData->lightdata );
+			if ( pBrushData->m_pLightingDataStack && pBrushData->m_pLightingDataStack->GetSize() )
+			{
+				// the lighting data was placed in the memory stack
+				pBrushData->m_pLightingDataStack->Term();
+			}
+			else
+			{
+				free( pBrushData->lightdata );
+			}
 		}
+
 		pBrushData->lightdata = NULL;
+		pBrushData->m_nLightingDataSize = 0;
 	}
 }
 
@@ -1681,6 +1737,8 @@ static void CalcSurfaceExtents ( CMapLoadHelper& lh, SurfaceHandle_t surfID )
 //			*pLump - 
 //			*loadname - 
 //-----------------------------------------------------------------------------
+static ConVar mod_curlvertnormals( "mod_curlvertnormals", "0", FCVAR_INTERNAL_USE );
+
 void Mod_LoadVertNormals( void )
 {
 	CMapLoadHelper lh( LUMP_VERTNORMALS );
@@ -1697,6 +1755,21 @@ void Mod_LoadVertNormals( void )
 	int count = lh.LumpSize() / sizeof(*pVertNormals);
 	Vector *out = (Vector *)Hunk_AllocName( lh.LumpSize(), va( "%s [%s]", lh.GetLoadName(), "vertnormals" ) );
 	memcpy( out, pVertNormals, lh.LumpSize() );
+
+	if ( mod_curlvertnormals.GetBool() )
+	{
+		for ( int i = 0; i < count; i++ )
+		{
+			Vector &vecNormal = out[i];
+			float flCurl = 0.125f / ( vecNormal.Length() + ( 1.0f / 16384.0f ) );
+			vecNormal += Vector( flCurl, flCurl, flCurl );
+			VectorNormalize( vecNormal );
+			for ( int j = 0; j < 3; j++ )
+			{
+				vecNormal[j] = floor( vecNormal[j] * 512.0f + 0.5f ) * ( 1.0f / 512.0f );
+			}
+		}
+	}
 	
 	lh.GetMap()->vertnormals = out;
 	lh.GetMap()->numvertnormals = count;
@@ -2440,14 +2513,15 @@ void Mod_LoadCubemapSamples( void )
 	lh.GetMap()->m_nCubemapSamples = count;
 
 	bool bHDR = g_pMaterialSystemHardwareConfig->GetHDRType() != HDR_TYPE_NONE;
-	int nCreateFlags = bHDR ? 0 : TEXTUREFLAGS_SRGB;
 
 	// We have separate HDR versions of the textures.  In order to deal with this,
 	// we have blahenvmap.hdr.vtf and blahenvmap.vtf.
 	char *pHDRExtension = "";
+	int nCreateFlags = TEXTUREFLAGS_SRGB;
 	if( bHDR )
 	{
 		pHDRExtension = ".hdr";
+		nCreateFlags = 0;
 	}
 
 	for ( i=0 ; i<count ; i++, in++, out++)
@@ -2503,7 +2577,7 @@ void Mod_LoadCubemapSamples( void )
 			pTexture = materials->FindTexture( "engine/defaultcubemap", TEXTURE_GROUP_CUBE_MAP, true, nCreateFlags );
 		}
 		pTexture->IncrementReferenceCount();
-		pRenderContext->BindLocalCubemap( pTexture, vec3_origin );
+		pRenderContext->BindLocalCubemap( pTexture, Vector( -32768.0f, -32768.0f, -32768.0f ) );
 	}
 }
 
@@ -4047,6 +4121,24 @@ static void Mod_ComputeBrushModelFlags( model_t *mod )
 	}
 }
 
+bool Mod_NeedsLightstyleUpdate( model_t *pModel )
+{
+#ifndef SWDS
+	if ( pModel->brush.nLightstyleCount != 0 )
+	{
+		byte *pLightstyles = g_ModelLoader.GetLightstyles( pModel );
+		int nCount = pModel->brush.nLightstyleCount;
+		int nLastComputed = pModel->brush.nLightstyleLastComputedFrame;
+		for( int i = 0; i < nCount; i++ )
+		{
+			if( d_lightstyleframe[pLightstyles[i]] > nLastComputed )
+				return true;
+		}
+	}
+#endif
+	return false;
+}
+
 
 //-----------------------------------------------------------------------------
 // Recomputes translucency for the model...
@@ -4093,9 +4185,6 @@ void Mod_RecomputeTranslucency( model_t* mod, int nSkin, int nBody, void /*IClie
 			{
 				if ( pMaterials[i] != NULL )
 				{
-					// Bind material first so all material proxies execute
-					CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-					pRenderContext->Bind( pMaterials[i], pClientRenderable );
 					bool bIsTranslucent = pMaterials[i]->IsTranslucent();
 
 					if ( bIsTranslucent )
@@ -4237,6 +4326,37 @@ void Mod_SetMaterialVarFlag( model_t *pModel, unsigned int uiFlag, bool on )
 			if ( pMaterial )
 			{
 				pMaterial->SetMaterialVarFlag( flag, on );
+			}
+		}
+	}
+}
+
+void Mod_SetMaterialVarsVec4( IMaterialVar **ppVars, unsigned int nCount, float *pValue )
+{
+	for ( unsigned int i = 0; i < nCount; ++i )
+	{
+		ppVars[ i ]->SetVecValue( pValue[0], pValue[1], pValue[2], pValue[3] );
+	}
+}
+
+void Mod_SetMaterialVarVec4( model_t *pModel, const char *pVarName, float *pValue )
+{
+	IMaterial *pMaterials[ 128 ];
+	if ( pModel )
+	{
+		int materialCount = Mod_GetModelMaterials( pModel, ARRAYSIZE( pMaterials ), pMaterials );
+
+		for ( int i = 0; i < materialCount; ++i )
+		{
+			IMaterial *pMaterial = pMaterials[ i ];
+			if ( pMaterial )
+			{
+				bool bFound = false;
+				IMaterialVar *pVar = pMaterial->FindVar( pVarName, &bFound, true );
+				if ( bFound && pVar )
+				{
+					pVar->SetVecValue( pValue[0], pValue[1], pValue[2], pValue[3] );
+				}
 			}
 		}
 	}
@@ -4457,9 +4577,17 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 
 	SetWorldModel( mod );
 
+	COM_TimestampedLog( "  LoadParallaxCubemapVolumes" );
+	{
+		char szParallaxCubemapFile[512];
+		V_sprintf_safe( szParallaxCubemapFile, "maps/%s.pcv", m_szLoadName );
+		materials->LoadParallaxCubemapVolumes( szParallaxCubemapFile );
+	}
+
 	// point at the shared world/brush data
 	mod->brush.pShared = &m_worldBrushData;
 	mod->brush.renderHandle = 0;
+#line 4585
 
 	// HDR and features must be established first
 	COM_TimestampedLog( "  Map_CheckForHDR" );
@@ -4651,6 +4779,32 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 
 	COM_TimestampedLog( "  Map_SetRenderInfoAllocated" );
 	Map_SetRenderInfoAllocated( false );
+
+	COM_TimestampedLog( "  LoadSkyAmbientCube" );
+	{
+		for ( int i = 0; i < 6; i++ )
+		{
+			m_SkyAmbientCube[i].Init();
+		}
+		for ( int i = 0; i < m_worldBrushData.numworldlights; i++ )
+		{
+			dworldlight_t *pLight = &m_worldBrushData.worldlights[i];
+			if ( pLight->type == emit_skyambient )
+			{
+				for ( int j = 0; j < 6; j++ )
+				{
+					m_SkyAmbientCube[j] = pLight->intensity;
+				}
+				break;
+			}
+		}
+		CUtlBuffer skyAmbientBuf;
+		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_SkyAmbientCube ) ) )
+		{
+			memcpy( m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_SkyAmbientCube ) );
+		}
+	}
+#line 4776
 
 	// Close map file, etc.
 	CMapLoadHelper::Shutdown();
@@ -5037,7 +5191,7 @@ bool CModelLoader::LastLoadedMapHasHDRLighting(void)
 
 bool CModelLoader::LastLoadedMapHasLightmapAlphaData(void)
 {
-	return g_bMapHasLightmapAlphaData;
+	return g_bHasLightmapAlphaData;
 }
 
 byte *CModelLoader::GetLightstyles( model_t *pModel )

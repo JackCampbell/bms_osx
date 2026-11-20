@@ -333,6 +333,7 @@ enum soundlevel_t;
 
 // Drops an entity onto the floor
 int			UTIL_DropToFloor( CBaseEntity *pEntity, unsigned int mask, CBaseEntity *pIgnore = NULL );
+void		UTIL_CustomExplosion( CBaseEntity *pAttacker, const Vector &vecOrigin, const QAngle &angles, float flDamage, float flRadius, int iDamageType, const char *pszParticle, const char *pszParticleWater, const char *pszSound, const char *pszSoundWater );
 
 // Returns false if any part of the bottom of the entity is off an edge that is not a staircase.
 bool		UTIL_CheckBottom( CBaseEntity *pEntity, ITraceFilter *pTraceFilter, float flStepSize );
@@ -638,5 +639,20 @@ void UTIL_BoundToWorldSize( Vector *pVecPos );
 SendProp *UTIL_FindSendProp( SendTable *pTable, const char *pszPropName );
 bool UTIL_ToggleSendProp( const char *pszExcludeDTName, SendProp *pProp, bool bEnable );
 bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const char *pszPropName, bool bEnable );
+
+// Classnames the map compiler or engine consume, so they have no entity factory
+inline bool UTIL_IsEngineOnlyEntity( const char *pClassName )
+{
+	bool bWarn = true;
+	if ( !V_stricmp( pClassName, "env_cubemap" ) )
+		bWarn = false;
+	if ( !V_stricmp( pClassName, "func_detail" ) )
+		bWarn = false;
+	if ( !V_stricmp( pClassName, "func_remove" ) )
+		bWarn = false;
+	if ( !V_stricmp( pClassName, "info_overlay" ) )
+		bWarn = false;
+	return !bWarn;
+}
 
 #endif // UTIL_H

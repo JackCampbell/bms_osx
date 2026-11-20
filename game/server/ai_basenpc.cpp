@@ -69,6 +69,8 @@
 #include "saverestore_bitstring.h"
 #include "checksum_crc.h"
 #include "iservervehicle.h"
+#include "bms_hitgroup_special.h"
+#line 72
 #include "filters.h"
 #ifdef HL2_DLL
 #include "npc_bullseye.h"
@@ -396,29 +398,7 @@ void CAI_BaseNPC::ClearAllSchedules(void)
 }
 
 // ==============================================================================
-
-//-----------------------------------------------------------------------------
-// Purpose:
-// Input  :
-// Output :
-//-----------------------------------------------------------------------------
-bool CAI_BaseNPC::Event_Gibbed( const CTakeDamageInfo &info )
-{
-	bool gibbed = CorpseGib( info );
-
-	if ( gibbed )
-	{
-		// don't remove players!
-		UTIL_Remove( this );
-		SetThink( NULL ); //We're going away, so don't think anymore.
-	}
-	else
-	{
-		CorpseFade();
-	}
-
-	return gibbed;
-}
+#line 422
 
 //=========================================================
 // GetFlinchActivity - determines the best type of flinch
@@ -789,7 +769,7 @@ int CAI_BaseNPC::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 	}
 
-	if( (info.GetDamageType() & DMG_CRUSH) && !(info.GetDamageType() & DMG_PHYSGUN) && info.GetDamage() >= MIN_PHYSICS_FLINCH_DAMAGE )
+	if( (info.GetDamageType() & DMG_CRUSH) && info.GetDamage() >= MIN_PHYSICS_FLINCH_DAMAGE )
 	{
 		SetCondition( COND_PHYSICS_DAMAGE );
 	}
@@ -1130,6 +1110,10 @@ void CAI_BaseNPC::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 
 	CTakeDamageInfo subInfo = info;
 
+	bool bSpecialHitGroup = ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) != 0;
+	DoHitBoxGroupSpecial( this, &subInfo, vecDir, ptr );
+
+#line 1133
 	SetLastHitGroup( ptr->hitgroup );
 	m_nForceBone = ptr->physicsbone;		// save this bone for physics forces
 
@@ -1184,7 +1168,7 @@ void CAI_BaseNPC::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 
 	if ( subInfo.GetDamage() >= 1.0 && !(subInfo.GetDamageType() & DMG_SHOCK ) )
 	{
-		if( !IsPlayer() || ( IsPlayer() && g_pGameRules->IsMultiplayer() ) )
+		if( !bSpecialHitGroup && ( !IsPlayer() || ( IsPlayer() && g_pGameRules->IsMultiplayer() ) ) )
 		{
 			// NPC's always bleed. Players only bleed in multiplayer.
 			SpawnBlood( ptr->endpos, vecDir, BloodColor(), subInfo.GetDamage() );// a little surface blood.
@@ -1195,19 +1179,7 @@ void CAI_BaseNPC::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir
 		if ( ptr->hitgroup == HITGROUP_HEAD && m_iHealth - subInfo.GetDamage() > 0 )
 		{
 			m_fNoDamageDecal = true;
-		}
-	}
-
-	// Airboat gun will impart major force if it's about to kill him....
-	if ( info.GetDamageType() & DMG_AIRBOAT )
-	{
-		if ( subInfo.GetDamage() >= GetHealth() )
-		{
-			float flMagnitude = subInfo.GetDamageForce().Length();
-			if ( (flMagnitude != 0.0f) && (flMagnitude < 400.0f * 65.0f) )
-			{
-				subInfo.ScaleDamageForce( 400.0f * 65.0f / flMagnitude );
-			}
+#line 1211
 		}
 	}
 
@@ -4036,11 +4008,11 @@ void CAI_BaseNPC::NPCThink( void )
 
 		if ( GetMoveEfficiency() == AIME_NORMAL || GetEfficiency() == AIE_NORMAL )
 		{
-			SetNextThink( gpGlobals->curtime + .1 );
+			SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
 		}
 		else
 		{
-			SetNextThink( gpGlobals->curtime + .2 );
+			SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick * 2.0f );
 		}
 	}
 	else
@@ -4746,9 +4718,9 @@ void CAI_BaseNPC::GatherConditions( void )
 //-----------------------------------------------------------------------------
 void CAI_BaseNPC::PrescheduleThink( void )
 {
-#ifdef HL2_EPISODIC
+
 	CheckForScriptedNPCInteractions();
-#endif
+
 
 	// If we use weapons, and our desired weapon state is not the current, fix it
 	if( (CapabilitiesGet() & bits_CAP_USE_WEAPONS) && (m_iDesiredWeaponState == DESIREDWEAPONSTATE_HOLSTERED || m_iDesiredWeaponState == DESIREDWEAPONSTATE_UNHOLSTERED || m_iDesiredWeaponState == DESIREDWEAPONSTATE_HOLSTERED_DESTROYED ) )
@@ -6857,7 +6829,7 @@ void CAI_BaseNPC::NPCInit ( void )
 	// Only give weapon of allowed to have one
 	if (CapabilitiesGet() & bits_CAP_USE_WEAPONS)
 	{	// Does this npc spawn with a weapon
-		if ( m_spawnEquipment != NULL_STRING && strcmp(STRING(m_spawnEquipment), "0"))
+		if ( m_spawnEquipment != NULL_STRING && strcmp(STRING(m_spawnEquipment), "Default") && strcmp(STRING(m_spawnEquipment), "0"))
 		{
 			CBaseCombatWeapon *pWeapon = Weapon_Create( STRING(m_spawnEquipment) );
 			if ( pWeapon )
@@ -8232,7 +8204,7 @@ void CAI_BaseNPC::HandleAnimEvent( animevent_t *pEvent )
 			EmitSound( "AI_BaseNPC.BodyDrop_Heavy" );
 		}
 		break;
-
+	case AE_NPC_BODYDROP_LIGHT:
 	case NPC_EVENT_BODYDROP_LIGHT:
 		if ( GetFlags() & FL_ONGROUND )
 		{
@@ -11896,6 +11868,10 @@ bool CAI_BaseNPC::CineCleanup()
 
 			// UNDONE: THIS SHOULD ONLY HAPPEN IF WE ACTUALLY PLAYED THE SEQUENCE.
 			Vector oldOrigin = GetLocalOrigin();
+
+			if ( !IsEntityPositionReasonable( new_origin ) )
+				return false;
+#line 11871
 
 			// UNDONE: ugly hack.  Don't move NPC if they don't "seem" to move
 			// this really needs to be done with the AX,AY,etc. flags, but that aren't consistantly

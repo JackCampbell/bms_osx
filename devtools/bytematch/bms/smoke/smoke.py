@@ -188,7 +188,7 @@ def main():
     stamp = time.strftime("%Y%m%d-%H%M%S")
     out = os.path.abspath(args.out or os.path.join(os.path.dirname(args.cache), "runs", stamp))
     os.makedirs(out, exist_ok=True)
-    name = "bms-smoke-%s-%d" % (stamp, os.getpid())
+    name = "%s-%s-%d" % (os.environ.get("CNAME", "bms-smoke"), stamp, os.getpid())
 
     cmd = ["docker", "run", "-i", "--rm", "--name", name, "--platform", "linux/amd64",
            "-v", args.retail + ":/retail:ro", "-v", args.content + ":/content:ro",

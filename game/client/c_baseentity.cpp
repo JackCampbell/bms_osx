@@ -74,9 +74,9 @@ void cc_cl_interp_all_changed( IConVar *pConVar, const char *pOldString, float f
 
 
 static ConVar  cl_extrapolate( "cl_extrapolate", "1", FCVAR_CHEAT, "Enable/disable extrapolation if interpolation history runs out." );
-static ConVar  cl_interp_npcs( "cl_interp_npcs", "0.0", FCVAR_USERINFO, "Interpolate NPC positions starting this many seconds in past (or cl_interp, if greater)" );  
+static ConVar  cl_interp_npcs( "cl_interp_npcs", "0", FCVAR_USERINFO, "Interpolate NPC positions starting this many seconds in past (or cl_interp, if greater)" );  
 static ConVar  cl_interp_all( "cl_interp_all", "0", 0, "Disable interpolation list optimizations.", 0, 0, 0, 0, cc_cl_interp_all_changed );
-ConVar  r_drawmodeldecals( "r_drawmodeldecals", "1" );
+ConVar  r_drawmodeldecals( "r_drawmodeldecals", "1", FCVAR_ALLOWED_IN_COMPETITIVE );
 extern ConVar	cl_showerror;
 int C_BaseEntity::m_nPredictionRandomSeed = -1;
 C_BasePlayer *C_BaseEntity::m_pPredictionPlayer = NULL;
@@ -95,36 +95,23 @@ static unsigned short g_iAbsRecomputationStackPos = 0;
 static CUtlLinkedList<C_BaseEntity*, unsigned short> g_InterpolationList;
 static CUtlLinkedList<C_BaseEntity*, unsigned short> g_TeleportList;
 
+int C_BaseEntity::s_nIncomingPacketCommandsAcknowledged = -1;
+
 #if !defined( NO_ENTITY_PREDICTION )
-//-----------------------------------------------------------------------------
-// Purpose: Maintains a list of predicted or client created entities
-//-----------------------------------------------------------------------------
-class CPredictableList : public IPredictableList
-{
-public:
-	virtual C_BaseEntity *GetPredictable( int slot );
-	virtual int GetPredictableCount( void );
-
-protected:
-	void	AddToPredictableList( ClientEntityHandle_t add );
-	void	RemoveFromPredictablesList( ClientEntityHandle_t remove );
-
-private:
-	CUtlVector< ClientEntityHandle_t >	m_Predictables;
-
-	friend class C_BaseEntity;
-};
 
 // Create singleton
 static CPredictableList g_Predictables;
-IPredictableList *predictables = &g_Predictables;
+CPredictableList *GetPredictables()
+{
+	return &g_Predictables;
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: Add entity to list
 // Input  : add - 
 // Output : int
 //-----------------------------------------------------------------------------
-void CPredictableList::AddToPredictableList( ClientEntityHandle_t add )
+void CPredictableList::AddToPredictableList( C_BaseEntity *add )
 {
 	// This is a hack to remap slot to index
 	if ( m_Predictables.Find( add ) != m_Predictables.InvalidIndex() )
@@ -132,75 +119,20 @@ void CPredictableList::AddToPredictableList( ClientEntityHandle_t add )
 		return;
 	}
 
-	// Add to general list
-	m_Predictables.AddToTail( add );
-
-	// Maintain sort order by entindex
-	int count = m_Predictables.Size();
-	if ( count < 2 )
-		return;
-
-	int i, j;
-	for ( i = 0; i < count; i++ )
-	{
-		for ( j = i + 1; j < count; j++ )
-		{
-			ClientEntityHandle_t h1 = m_Predictables[ i ];
-			ClientEntityHandle_t h2 = m_Predictables[ j ];
-
-			C_BaseEntity *p1 = cl_entitylist->GetBaseEntityFromHandle( h1 );
-			C_BaseEntity *p2 = cl_entitylist->GetBaseEntityFromHandle( h2 );
-
-			if ( !p1 || !p2 )
-			{
-				Assert( 0 );
-				continue;
-			}
-
-			if ( p1->entindex() != -1 && 
-				 p2->entindex() != -1 )
-			{
-				if ( p1->entindex() < p2->entindex() )
-					continue;
-			}
-
-			if ( p2->entindex() == -1 )
-				continue;
-
-			m_Predictables[ i ] = h2;
-			m_Predictables[ j ] = h1;
-		}
-	}
+	// Add to general sorted list
+	m_Predictables.Insert( add );
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : remove - 
 //-----------------------------------------------------------------------------
-void CPredictableList::RemoveFromPredictablesList( ClientEntityHandle_t remove )
+void CPredictableList::RemoveFromPredictablesList( C_BaseEntity *remove )
 {
 	m_Predictables.FindAndRemove( remove );
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Input  : slot - 
-// Output : C_BaseEntity
-//-----------------------------------------------------------------------------
-C_BaseEntity *CPredictableList::GetPredictable( int slot )
-{
-	return cl_entitylist->GetBaseEntityFromHandle( m_Predictables[ slot ] );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Output : int
-//-----------------------------------------------------------------------------
-int CPredictableList::GetPredictableCount( void )
-{
-	return m_Predictables.Count();
-}
-
+#line 204
 //-----------------------------------------------------------------------------
 // Purpose: Searc predictables for previously created entity (by testId)
 // Input  : testId - 
@@ -208,12 +140,12 @@ int CPredictableList::GetPredictableCount( void )
 //-----------------------------------------------------------------------------
 static C_BaseEntity *FindPreviouslyCreatedEntity( CPredictableId& testId )
 {
-	int c = predictables->GetPredictableCount();
+	int c = GetPredictables()->GetPredictableCount();
 
 	int i;
 	for ( i = 0; i < c; i++ )
 	{
-		C_BaseEntity *e = predictables->GetPredictable( i );
+		C_BaseEntity *e = GetPredictables()->GetPredictable( i );
 		if ( !e || !e->IsClientCreated() )
 			continue;
 
@@ -466,6 +398,7 @@ BEGIN_RECV_TABLE_NOBASE(C_BaseEntity, DT_BaseEntity)
 	
 	RecvPropInt( RECVINFO ( m_iTextureFrameIndex ) ),
 #if !defined( NO_ENTITY_PREDICTION )
+	RecvPropEHandle (RECVINFO(m_hPlayerSimulationOwner)),
 	RecvPropDataTable( "predictable_id", 0, 0, &REFERENCE_RECV_TABLE( DT_PredictableId ) ),
 #endif
 
@@ -539,6 +472,9 @@ BEGIN_PREDICTION_DATA_NO_BASE( C_BaseEntity )
 //	DEFINE_FIELD( m_ModelInstance, FIELD_SHORT ),
 	DEFINE_FIELD( m_flProxyRandomValue, FIELD_FLOAT ),
 
+	DEFINE_FIELD( m_bEverHadPredictionErrorsForThisCommand, FIELD_BOOLEAN ),
+
+	DEFINE_PRED_FIELD( m_hPlayerSimulationOwner, FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
 //	DEFINE_FIELD( m_PredictableID, FIELD_INTEGER ),
 //	DEFINE_FIELD( m_pPredictionContext, FIELD_POINTER ),
 	// Stuff specific to rendering and therefore not to be copied back and forth
@@ -1170,7 +1106,7 @@ void C_BaseEntity::Term()
 	// Remove from the predictables list
 	if ( GetPredictable() || IsClientCreated() )
 	{
-		g_Predictables.RemoveFromPredictablesList( GetClientHandle() );
+		g_Predictables.RemoveFromPredictablesList( this );
 	}
 
 	// If it's play simulated, remove from simulation list if the player still exists...
@@ -1476,14 +1412,14 @@ void* C_BaseEntity::GetDataTableBasePtr()
 //-----------------------------------------------------------------------------
 ShadowType_t C_BaseEntity::ShadowCastType()
 {
+	static ConVarRef r_shadows_gamecontrol( "r_shadows_gamecontrol" );
+	if ( r_shadows_gamecontrol.GetInt() == 0 )
+		return SHADOWS_NONE;
 	if (IsEffectActive(EF_NODRAW | EF_NOSHADOW))
 		return SHADOWS_NONE;
-
 	int modelType = modelinfo->GetModelType( model );
 	return (modelType == mod_studio) ? SHADOWS_RENDER_TO_TEXTURE : SHADOWS_NONE;
 }
-
-
 //-----------------------------------------------------------------------------
 // Per-entity shadow cast distance + direction
 //-----------------------------------------------------------------------------
@@ -2680,6 +2616,27 @@ void C_BaseEntity::CheckInitPredictable( const char *context )
 #endif
 }
 
+//-----------------------------------------------------------------------------
+// Purpose: See if a predictable should stop predicting
+// Input  : *context - 
+//-----------------------------------------------------------------------------
+void C_BaseEntity::CheckShutdownPredictable( const char *context )
+{
+	if ( IsClientCreated() )
+		return;
+
+	if ( !ShouldPredict() || 
+		!GetPredictionEligible() ||
+		(GetPredictionOwner() == NULL) )
+	{
+		if( IsIntermediateDataAllocated() )
+		{
+			ShutdownPredictable();
+		}
+	}
+}
+
+#line 2687
 bool C_BaseEntity::IsSelfAnimating()
 {
 	return true;
@@ -3171,7 +3128,7 @@ void C_BaseEntity::TextureAnimationWrapped()
 {
 }
 
-
+static ConVar cl_simulationtimefix( "cl_simulationtimefix", "1", FCVAR_DEVELOPMENTONLY );
 void C_BaseEntity::ClientThink()
 {
 }
@@ -3180,7 +3137,7 @@ void C_BaseEntity::Simulate()
 {
 	AddEntity();	// Legacy support. Once-per-frame stuff should go in Simulate().
 }
-
+static ConVar hermite( "hermite_fix", "1", FCVAR_DEVELOPMENTONLY, "Don't interpolate previous hermite sample when fixing up times." );
 // Defined in engine
 static ConVar cl_interpolate( "cl_interpolate", "1.0f", FCVAR_USERINFO | FCVAR_DEVELOPMENTONLY );
 
@@ -3241,10 +3198,10 @@ void C_BaseEntity::AddVisibleEntities()
 	VPROF_BUDGET( "C_BaseEntity::AddVisibleEntities", VPROF_BUDGETGROUP_WORLD_RENDERING );
 
 	// Let non-dormant client created predictables get added, too
-	int c = predictables->GetPredictableCount();
+	int c = GetPredictables()->GetPredictableCount();
 	for ( int i = 0 ; i < c ; i++ )
 	{
-		C_BaseEntity *pEnt = predictables->GetPredictable( i );
+		C_BaseEntity *pEnt = GetPredictables()->GetPredictable( i );
 		if ( !pEnt )
 			continue;
 
@@ -4519,7 +4476,7 @@ void C_BaseEntity::ShutdownPredictable( void )
 #if !defined( NO_ENTITY_PREDICTION )
 	Assert( GetPredictable() );
 
-	g_Predictables.RemoveFromPredictablesList( GetClientHandle() );
+	g_Predictables.RemoveFromPredictablesList( this );
 	DestroyIntermediateData();
 	SetPredictable( false );
 #endif
@@ -4538,7 +4495,7 @@ void C_BaseEntity::InitPredictable( void )
 	// Allocate buffers into which we copy data
 	AllocateIntermediateData();
 	// Add to list of predictables
-	g_Predictables.AddToPredictableList( GetClientHandle() );
+	g_Predictables.AddToPredictableList( this );
 	// Copy everything from "this" into the original_state_data
 	//  object.  Don't care about client local stuff, so pull from slot 0 which
 
@@ -4933,7 +4890,7 @@ C_BaseEntity *C_BaseEntity::CreatePredictedEntityByName( const char *classname, 
 	ClientEntityList().AddNonNetworkableEntity( ent );
 
 	//  and predictables
-	g_Predictables.AddToPredictableList( ent->GetClientHandle() );
+	g_Predictables.AddToPredictableList( ent );
 
 	// Duhhhh..., but might as well be safe
 	Assert( !ent->GetPredictable() );
@@ -5177,15 +5134,25 @@ void C_BaseEntity::DestroyIntermediateData( void )
 #if !defined( NO_ENTITY_PREDICTION )
 	if ( !m_pOriginalData )
 		return;
-	for ( int i = 0; i < MULTIPLAYER_BACKUP; i++ )
+	for ( int i = 0; i < ARRAYSIZE( m_pIntermediateData ); i++ )
 	{
 		delete[] m_pIntermediateData[ i ];
 		m_pIntermediateData[ i ] = NULL;
 	}
+
+	if( m_pIntermediateData_FirstPredicted[0] != NULL )
+	{
+		for ( int i = 0; i < ARRAYSIZE( m_pIntermediateData_FirstPredicted ); i++ )
+		{
+			delete[] m_pIntermediateData_FirstPredicted[ i ];
+			m_pIntermediateData_FirstPredicted[ i ] = NULL;
+		}		
+	}
+
 	delete[] m_pOriginalData;
 	m_pOriginalData = NULL;
 
-	m_nIntermediateDataCount = 0;
+	m_nIntermediateDataCount = -1;
 #endif
 }
 
@@ -5204,13 +5171,13 @@ void C_BaseEntity::ShiftIntermediateDataForward( int slots_to_remove, int number
 	Assert( number_of_commands_run >= slots_to_remove );
 
 	// Just moving pointers, yeah
-	CUtlVector< unsigned char * > saved;
+	byte *saved[ ARRAYSIZE( m_pIntermediateData ) ];
 
 	// Remember first slots
 	int i = 0;
 	for ( ; i < slots_to_remove; i++ )
 	{
-		saved.AddToTail( m_pIntermediateData[ i ] );
+		saved[ i ] = m_pIntermediateData[ i ];
 	}
 
 	// Move rest of slots forward up to last slot
@@ -5226,6 +5193,152 @@ void C_BaseEntity::ShiftIntermediateDataForward( int slots_to_remove, int number
 
 		m_pIntermediateData[ slot ] = saved[ i ];
 	}
+
+	m_nIntermediateDataCount -= slots_to_remove;
+	if( m_nIntermediateDataCount < -1 )
+	{
+		m_nIntermediateDataCount = -1;
+	}
+#endif
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : slots_to_remove -  
+//-----------------------------------------------------------------------------
+void C_BaseEntity::ShiftFirstPredictedIntermediateDataForward( int slots_to_remove )
+{
+#if !defined( NO_ENTITY_PREDICTION )
+	if ( !m_pIntermediateData_FirstPredicted[0] || m_nIntermediateData_FirstPredictedShiftMarker == -1 )
+		return;
+
+	if( m_nIntermediateData_FirstPredictedShiftMarker <= slots_to_remove ) //acknowledged more commands than we predicted, early out
+	{
+		m_nIntermediateData_FirstPredictedShiftMarker = 0;
+		return;
+	}
+
+	// Just moving pointers, yeah
+	byte *saved_FirstPredicted[ ARRAYSIZE( m_pIntermediateData_FirstPredicted ) ];
+
+	// Remember first slots
+	int i = 0;
+	for ( ; i < slots_to_remove; i++ )
+	{
+		saved_FirstPredicted[ i ] = m_pIntermediateData_FirstPredicted[ i ];
+	}
+
+	// Move rest of slots forward up to last slot
+	for ( ; i <= m_nIntermediateData_FirstPredictedShiftMarker; i++ )
+	{
+		m_pIntermediateData_FirstPredicted[ i - slots_to_remove ] = m_pIntermediateData_FirstPredicted[ i ];
+	}
+
+	int iEndBase = (m_nIntermediateData_FirstPredictedShiftMarker + 1) - slots_to_remove;
+
+	Assert( iEndBase >= 0 );
+
+	// Put remembered slots onto end
+	for ( i = 0; i < slots_to_remove; i++ )
+	{
+		m_pIntermediateData_FirstPredicted[ iEndBase + i ] = saved_FirstPredicted[ i ];
+	}
+
+	m_nIntermediateData_FirstPredictedShiftMarker -= slots_to_remove;
+	
+#endif
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: For a predicted entity that is physically simulated, compensate for the prediction frames being coupled to player commands
+//			by shifting them around if there's an unequal number of ticks and player commands executed on the server
+// Input  : delta - number of server ticks elapsed minus the number of player commands acknowledged
+//			last_slot - the number of valid frames currently stored in m_pIntermediateData
+//-----------------------------------------------------------------------------
+void C_BaseEntity::ShiftIntermediateData_TickAdjust( int delta, int last_slot )
+{
+#if !defined( NO_ENTITY_PREDICTION )
+	Assert( m_pIntermediateData );
+	if ( !m_pIntermediateData || (last_slot == 0) )
+		return;
+
+	//Warning( "C_BaseEntity::ShiftIntermediateData_TickAdjust( %f ) delta: %i  last: %i\n", gpGlobals->curtime, delta, last_slot );
+
+	if( delta > last_slot )
+	{
+		delta = last_slot;
+	}
+	else if( delta < -last_slot )
+	{
+		return; //acknowledged more commands than we predicted. Won't be restoring frames anyway
+	}
+
+	//Warning( "\t" );
+
+	size_t allocsize = GetIntermediateDataSize();
+
+#if defined( DBGFLAG_ASSERT ) && 1
+	// Remember starting configuration
+	byte *debugCheck[ ARRAYSIZE( m_pIntermediateData ) ];
+	memcpy( debugCheck, m_pIntermediateData, ARRAYSIZE( m_pIntermediateData ) * sizeof( byte * ) );
+#endif
+
+	byte *saved[ ARRAYSIZE( m_pIntermediateData ) ];
+	memcpy( saved, m_pIntermediateData, last_slot * sizeof( byte * ) );
+
+	if( delta < 0 ) //more commands acknowledged than ticks run, slots indices should increment in value by negative delta
+	{
+		int i = 0;
+		int iStop = last_slot + delta;
+		for( ; i < iStop; ++i )
+		{
+			//Warning( "%i<-%i,", i - delta, i );
+			m_pIntermediateData[i - delta] = saved[i];
+		}
+
+		for( ; i < last_slot; ++i )
+		{
+			//Warning( "%i<-%i,", i - iStop, i );
+			m_pIntermediateData[i - iStop] = saved[i];
+			memcpy( m_pIntermediateData[i - iStop], saved[0], allocsize ); //make duplicates of the first frame we have available
+		}
+	}
+	else //more ticks run than commands acknowledged, slot indices should decrement by delta
+	{
+		int i = 0;
+		int iStop = last_slot - delta;
+		for( ; i < iStop; ++i )
+		{
+			//Warning( "%i<-%i,", i, i + delta );
+			m_pIntermediateData[i] = saved[i + delta];
+		}
+
+		for( ; i < last_slot; ++i )
+		{
+			//Warning( "%i<-%i,", i, i - iStop );
+			m_pIntermediateData[i] = saved[i - iStop];
+			memcpy( m_pIntermediateData[i], saved[last_slot - 1], allocsize ); //make duplicates of the last frame we have available
+		}
+	}
+
+	//Warning( "\n" );
+
+#if defined( DBGFLAG_ASSERT ) && 1
+	for( int i = 0; i < ARRAYSIZE( m_pIntermediateData ); ++i )
+	{
+		int j = 0;
+		for( ; j < ARRAYSIZE( m_pIntermediateData ); ++j )
+		{
+			if( m_pIntermediateData[i] == debugCheck[j] )
+				break;
+		}
+
+		Assert( j != ARRAYSIZE( m_pIntermediateData ) );
+	}
+#endif
+
 #endif
 }
 
@@ -5243,12 +5356,25 @@ void *C_BaseEntity::GetPredictedFrame( int framenumber )
 		Assert( 0 );
 		return NULL;
 	}
-	return (void *)m_pIntermediateData[ framenumber % MULTIPLAYER_BACKUP ];
+	return (void *)m_pIntermediateData[ framenumber % ARRAYSIZE( m_pIntermediateData ) ];
 #else
 	return NULL;
 #endif
 }
 
+void *C_BaseEntity::GetFirstPredictedFrame( int framenumber )
+{
+#if !defined( NO_ENTITY_PREDICTION )
+	Assert( framenumber >= 0 );
+	Assert( m_pIntermediateData_FirstPredicted[0] != 0 );
+
+	return (void *)m_pIntermediateData_FirstPredicted[ framenumber % ARRAYSIZE( m_pIntermediateData_FirstPredicted ) ];
+#else
+	return NULL;
+#endif
+}
+
+#line 5256
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -5856,7 +5982,7 @@ void C_BaseEntity::EstimateAbsVelocity( Vector& vel )
 
 	CInterpolationContext context;
 	context.EnableExtrapolation( true );
-	m_iv_vecOrigin.GetDerivative_SmoothVelocity( &vel, gpGlobals->curtime );
+	m_iv_vecOrigin.GetDerivative_SmoothVelocity( &vel, gpGlobals->curtime, !IsPlayer() ); //disable Hermite interpolation fix for the velocity estimation for players. Fixes bugbait #82165. Limiting to players only to reduce risk of regressions
 }
 
 void C_BaseEntity::Interp_Reset( VarMapping_t *map )
@@ -6542,6 +6668,17 @@ void C_BaseEntity::UnknownVirtual148( void )
 }
 
 
-void C_BaseEntity::UnknownVirtual215( void )
+void C_BaseEntity::Teleport( const Vector *newPosition, const QAngle *newAngles, const Vector *newVelocity )
 {
+	if ( newPosition )
+		m_vecNetworkOrigin = *newPosition;
+
+	if ( newAngles )
+		m_angNetworkAngles = *newAngles;
+
+	if ( newVelocity )
+		SetLocalVelocity( *newVelocity );
+
+	if ( newPosition || newAngles || newVelocity )
+		m_ubInterpolationFrame = ( m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
 }

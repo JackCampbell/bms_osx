@@ -12,10 +12,13 @@
 #include "ai_squadslot.h"
 #include "ammodef.h"
 #include "npcevent.h"
+#include "shot_manipulator.h"
+#include "bms_basedetenator.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 extern const char *DetenatorIDToClassname( int iDetonatorID );
+extern ConVar sk_detenator_spit_gravity;
 
 ConVar sk_bullsquid_health( "sk_bullsquid_health", "0", 0 );
 ConVar sk_bullsquid_whip_dmg( "sk_bullsquid_whip_dmg", "0", 0 );
@@ -87,6 +90,24 @@ public:
 	virtual bool CreateBehaviors();
 	virtual bool OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 );
 	void InputAssault( inputdata_t &inputdata );
+
+	bool CanSpit( const Vector &vecTarget, Vector *pvecToss )
+	{
+		static Vector mins( -1, -1, -1 );
+		static Vector maxs( 1, 1, 1 );
+
+		float flGravity = UTIL_ScaleForGravity( sk_detenator_spit_gravity.GetFloat() );
+		float flSpeed = sk_bullsquid_spit_speed.GetFloat();
+
+		Vector vecMouth;
+		Vector vecSpitPos = GetAttachment( "mouth", vecMouth ) ? vecMouth : EyePosition();
+
+		*pvecToss = VecCheckThrow( this, vecSpitPos, vecTarget, flSpeed, flGravity, &mins, &maxs );
+		if ( pvecToss->IsZero() )
+			return false;
+
+		return true;
+	}
 
 	DEFINE_CUSTOM_AI;
 
@@ -173,9 +194,91 @@ float CNPC_Bullsquid::GetIdealAccel() const
 	return GetIdealSpeed();
 }
 
-void CNPC_Bullsquid::HandleAnimEvent( animevent_t* a0 )
+void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_SQUID_RANGE_ATTACK1 )
+	{
+		if ( GetEnemy() )
+		{
+			Vector vecToss;
+			if ( CanSpit( GetEnemy()->EyePosition(), &vecToss ) )
+			{
+				float flVelocity = VectorNormalize( vecToss );
+				CShotManipulator manipulator( vecToss );
+
+				for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
+				{
+					Vector vecSpread = sk_bullsquid_spit_cone.GetVector();
+					Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
+
+					float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
+
+					Vector vecMouth;
+					Vector vecSrc = GetAttachment( "mouth", vecMouth ) ? vecMouth : EyePosition();
+					vecSrc.z += 5.0f;
+
+					QAngle angAngles = RandomAngle( 0, 360 );
+					AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
+
+					CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
+					GetShotRegulator()->OnFiredWeapon();
+				}
+			}
+		}
+	}
+	else if ( nEvent == AE_SQUID_MELEE_ATTACK1 )
+	{
+		CTakeDamageInfo info;
+		info.SetAttacker( this );
+		info.SetInflictor( this );
+		info.SetDamage( sk_bullsquid_whip_dmg.GetFloat() );
+		info.SetDamageType( DMG_SLASH | DMG_CLUB );
+
+		CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() );
+		for ( CBaseEntity *pEntity = sphere.GetCurrentEntity(); pEntity; sphere.NextEntity() )
+		{
+			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+			VectorNormalize( vecDir );
+
+			if ( pEntity->IsPlayer() )
+			{
+				pEntity->ViewPunch( UTIL_QAngleFromConVar( sk_bullsquid_viewpunch_whip ) );
+				pEntity->ApplyAbsVelocityImpulse( vecDir * sk_bullsquid_whip_force.GetFloat() + Vector( 0, 0, sk_bullsquid_whip_force.GetFloat() * 0.4f ) );
+			}
+
+			if ( pEntity != this )
+			{
+				CalculateMeleeDamageForce( &info, vecDir, GetAbsOrigin(), 1.0f );
+				pEntity->TakeDamage( info );
+			}
+		}
+	}
+	else if ( nEvent == AE_SQUID_MELEE_ATTACK2 )
+	{
+		Vector vecMouth;
+		if ( GetAttachment( "mouth", vecMouth ) )
+		{
+			Vector vecForward;
+			GetVectors( &vecForward, NULL, NULL );
+
+			Vector vecEnd = vecMouth + vecForward * sk_bullsquid_bite_range.GetFloat();
+			CBaseEntity *pHurt = CheckTraceHullAttack( vecMouth, vecEnd, Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_bullsquid_bite_dmg.GetFloat(), DMG_SLASH | DMG_CLUB, 1.0f, true );
+			if ( pHurt )
+			{
+				if ( pHurt->IsPlayer() )
+				{
+					pHurt->SetGroundEntity( NULL );
+					pHurt->ViewPunch( UTIL_QAngleFromConVar( sk_bullsquid_viewpunch_bite ) );
+					pHurt->ApplyAbsVelocityImpulse( vecForward * 200 + Vector( 0, 0, 100 ) );
+				}
+			}
+		}
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
@@ -409,9 +512,54 @@ bool CNPC_Bullsquid::UpdateTurnGesture()
 	return true;
 }
 
-bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& a0, Vector const& a1, bool a2 )
+bool CNPC_Bullsquid::InnateWeaponLOSCondition( Vector const& ownerPos, Vector const& targetPos, bool bSetConditions )
 {
-	return BaseClass::InnateWeaponLOSCondition( a0, a1, a2 );
+	if ( !IsCurSchedule( SCHED_SQUID_BASH ) )
+	{
+		// Something in the way of the whip?
+		Vector vecStart = ownerPos + GetViewOffset();
+		Vector vecDir = targetPos - vecStart;
+		VectorNormalize( vecDir );
+
+		trace_t tr;
+		UTIL_TraceHull( vecStart, vecStart + vecDir * sk_bullsquid_whip_range.GetFloat(), Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+
+		if ( tr.DidHitNonWorldEntity() && tr.m_pEnt != GetEnemy() )
+		{
+			if ( !bSetConditions )
+				return false;
+
+			if ( IsInterruptable() && gpGlobals->curtime > m_flNextForceBash && tr.m_pEnt )
+			{
+				CPhysicsProp *pProp = dynamic_cast<CPhysicsProp *>( tr.m_pEnt );
+				if ( pProp )
+				{
+					IPhysicsObject *pPhysics = pProp->VPhysicsGetObject();
+					if ( pPhysics->GetMass() <= 100.0f && pPhysics->IsMoveable() )
+					{
+						m_flNextForceBash = gpGlobals->curtime + 0.25f;
+						SetSchedule( SCHED_SQUID_BASH );
+					}
+				}
+			}
+
+			SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
+			SetEnemyOccluder( tr.m_pEnt );
+			return false;
+		}
+	}
+
+	Vector vecToss;
+	if ( !CanSpit( targetPos, &vecToss ) )
+	{
+		if ( bSetConditions )
+		{
+			SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
+		}
+		return false;
+	}
+
+	return BaseClass::InnateWeaponLOSCondition( ownerPos, targetPos, bSetConditions );
 }
 
 bool CNPC_Bullsquid::CreateBehaviors()
@@ -441,20 +589,6 @@ void CNPC_Bullsquid::InputAssault( inputdata_t &inputdata )
 {
 	m_AssaultBehavior.SetParameters( AllocPooledString( inputdata.value.String() ), CUE_DONT_WAIT, RALLY_POINT_SELECT_DEFAULT );
 }
-
-// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
-// Items are in retail construction order.
-
-BEGIN_DATADESC( CNPC_Bullsquid )	// base CAI_BaseNPC
-	DEFINE_FIELD( m_flNextForceBash, FIELD_FLOAT ),	// +0xec0
-	DEFINE_FIELD( m_hBlocker, FIELD_EHANDLE ),	// +0xec4
-	DEFINE_FIELD( m_eBullsquidType, FIELD_INTEGER ),	// +0xebc
-	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
-END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_bullsquid, CNPC_Bullsquid );	// sizeof 3784
-
-LINK_ENTITY_TO_CLASS( npc_bullsquid_melee, CNPC_Bullsquid );	// sizeof 3784
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_bullsquid, CNPC_Bullsquid )
 
@@ -499,4 +633,19 @@ AI_BEGIN_CUSTOM_NPC( npc_cnpc_bullsquid, CNPC_Bullsquid )
 	)
 
 AI_END_CUSTOM_NPC()
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+BEGIN_DATADESC( CNPC_Bullsquid )	// base CAI_BaseNPC
+	DEFINE_FIELD( m_flNextForceBash, FIELD_FLOAT ),	// +0xec0
+	DEFINE_FIELD( m_hBlocker, FIELD_EHANDLE ),	// +0xec4
+	DEFINE_FIELD( m_eBullsquidType, FIELD_INTEGER ),	// +0xebc
+	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_bullsquid, CNPC_Bullsquid );	// sizeof 3784
+
+LINK_ENTITY_TO_CLASS( npc_bullsquid_melee, CNPC_Bullsquid );	// sizeof 3784
+
 

@@ -180,6 +180,22 @@ int GlobalEntity_AddToCounter( int globalIndex, int delta )
 	return gGlobalState.AddToCounter( globalIndex, delta );
 }
 
+void GlobalEntity_SetFlags( int globalIndex, int flags )
+{
+	gGlobalState.SetCounter( globalIndex, flags );
+}
+
+void GlobalEntity_AddFlags( int globalIndex, int flags )
+{
+	gGlobalState.SetCounter( globalIndex, gGlobalState.GetCounter( globalIndex ) | flags );
+}
+
+void GlobalEntity_RemoveFlags( int globalIndex, int flags )
+{
+	gGlobalState.SetCounter( globalIndex, gGlobalState.GetCounter( globalIndex ) & ~flags );
+}
+
+#line 183
 void GlobalEntity_EnableStateUpdates( bool bEnable )
 {
 	gGlobalState.EnableStateUpdates( bEnable );
@@ -207,6 +223,12 @@ GLOBALESTATE GlobalEntity_GetState( int globalIndex )
 }
 
 int GlobalEntity_GetCounter( int globalIndex )
+{
+	return gGlobalState.GetCounter( globalIndex );
+}
+
+int GlobalEntity_GetFlags( int globalIndex )
+#line 210
 {
 	return gGlobalState.GetCounter( globalIndex );
 }

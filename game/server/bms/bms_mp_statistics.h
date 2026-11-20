@@ -13,15 +13,21 @@
 #include "igamesystem.h"
 #include "GameEventListener.h"
 #include "utlmap.h"
-#include "utlsortvector.h"
+#include "UtlSortVector.h"
 #include "utlstring.h"
 
 struct PlayerStatistics
 {
-	int m_iKills;
-	int m_iDeaths;
-	int m_iUnknown08;
-	int m_iUnknown0C;
+	PlayerStatistics()
+	{
+		m_steamID = 0;
+		m_iKills = 0;
+		m_iDeaths = 0;
+	}
+
+	uint64			m_steamID;
+	unsigned int	m_iKills;
+	unsigned int	m_iDeaths;
 };
 
 struct SteamIDSortedByKills
@@ -35,7 +41,6 @@ class CBM_MP_statistics : public CAutoGameSystem, public CGameEventListener
 {
 public:
 	CBM_MP_statistics( const char *pszName );
-	virtual ~CBM_MP_statistics();
 
 	// CAutoGameSystem
 	virtual char const *Name( void );
@@ -48,7 +53,7 @@ public:
 	virtual void FireGameEvent( IGameEvent *event );
 
 	PlayerStatistics *GetPlayerStatisticsForSteamID( uint64 steamID );
-	const char *GetNameForSteamID( uint64 steamID );
+	CUtlString &GetNameForSteamID( uint64 steamID );
 
 	void ResetAllStats( void );
 

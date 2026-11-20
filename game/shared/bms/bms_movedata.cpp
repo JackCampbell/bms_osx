@@ -33,6 +33,17 @@ BEGIN_RECV_TABLE_NOBASE( CBlackMesaJumpData, DT_BlackMesaJumpData )
 	RecvPropBool( RECVINFO( m_bCanDoubleJump ) ),
 	RecvPropTime( RECVINFO( m_flNextAirJump ) ),
 END_RECV_TABLE()
+
+BEGIN_PREDICTION_DATA_NO_BASE( CBlackMesaJumpData )
+	DEFINE_PRED_FIELD( m_flNextLongJump, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flLongJumpMana, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bHasJumpModule, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bIsPerformingLongJump, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bIsPerformingJumpPadBoost, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bCanAirBoost, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bCanDoubleJump, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flNextAirJump, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
 #else
 BEGIN_SEND_TABLE_NOBASE( CBlackMesaJumpData, DT_BlackMesaJumpData )
 	SendPropTime( SENDINFO( m_flNextLongJump ) ),
@@ -57,6 +68,7 @@ CBlackMesaMoveData::~CBlackMesaMoveData()
 
 CBlackMesaJumpData::CBlackMesaJumpData()
 {
+	m_flLastLongJumpBreakTime = 0.0f;
 	m_flNextLongJump = 0.0f;
 	m_flLongJumpMana = 100.0f;
 	m_bHasJumpModule = false;
@@ -65,7 +77,6 @@ CBlackMesaJumpData::CBlackMesaJumpData()
 	m_bCanAirBoost = false;
 	m_bCanDoubleJump = true;
 	m_flNextAirJump = 0.0f;
-	m_flLastLongJumpBreakTime = 0.0f;
 }
 
 bool CBlackMesaJumpData::JumpMotionBlur() const

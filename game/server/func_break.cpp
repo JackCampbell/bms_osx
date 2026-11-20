@@ -48,32 +48,58 @@ extern Vector		g_vecAttackDir;
 	const char *CBreakable::pSpawnObjects[] =
 	{
 		NULL,						// 0
-		"item_battery",				// 1
-		"item_healthkit",			// 2
-		"item_ammo_pistol",			// 3
-		"item_ammo_pistol_large",	// 4
-		"item_ammo_smg1",			// 5
-		"item_ammo_smg1_large",		// 6
-		"item_ammo_ar2",			// 7
-		"item_ammo_ar2_large",		// 8
-		"item_box_buckshot",		// 9
-		"item_flare_round",			// 10
-		"item_box_flare_rounds",	// 11
-		"item_rpg_round",			// 12
-		"unused (item_smg1_grenade) 13",// 13
-		"item_box_sniper_rounds",	// 14
-		"unused (???"") 15",		// 15 - split into two strings to avoid trigraph warning 
-		"weapon_stunstick",			// 16
+		"item_battery",	// 1
+		"item_healthkit",	// 2
+		"unused (item_ammo_pistol) 3",	// 3
+		"unused (item_ammo_pistol_large) 4",	// 4
+		"unused (item_ammo_smg1) 5",	// 5
+		"unused (item_ammo_smg1_large) 6",	// 6
+		"unused (item_ammo_ar2) 7",	// 7
+		"unused (item_ammo_ar2_large) 8",	// 8
+		"unused (item_box_buckshot) 9",	// 9
+		"unused (item_flare_round) 10",	// 10
+		"unused (item_box_flare_rounds) 11",	// 11
+		"unused (item_rpg_round) 12",	// 12
+		"unused (item_smg1_grenade) 13",	// 13
+		"unused (item_box_sniper_rounds) 14",	// 14
+		"unused (???"") 15",	// 15
+		"unused (weapon_stunstick) 16",	// 16
 		"unused (weapon_ar1) 17",	// 17
-		"weapon_ar2",				// 18
-		"unused (???"") 19",		// 19 - split into two strings to avoid trigraph warning 
-		"weapon_rpg",				// 20
-		"weapon_smg1",				// 21
+		"unused (weapon_ar2) 18",	// 18
+		"unused (???"") 19",	// 19
+		"weapon_rpg",	// 20
+		"unused (weapon_smg1) 21",	// 21
 		"unused (weapon_smg2) 22",	// 22
 		"unused (weapon_slam) 23",	// 23
-		"weapon_shotgun",			// 24
-		"unused (weapon_molotov) 25",// 25
-		"item_dynamic_resupply",	// 26
+		"weapon_shotgun",	// 24
+		"unused (weapon_molotov) 25",	// 25
+		"unused (item_dynamic_resupply) 26",	// 26
+		"item_ammo_glock",	// 27
+		"item_ammo_mp5",	// 28
+		"item_ammo_357",	// 29
+		"item_ammo_crossbow",	// 30
+		"item_ammo_shotgun",	// 31
+		"item_ammo_energy",	// 32
+		"item_grenade_mp5",	// 33
+		"item_grenade_rpg",	// 34
+		"item_weapon_357",	// 35
+		"item_weapon_crossbow",	// 36
+		"item_weapon_crowbar",	// 37
+		"item_weapon_frag",	// 38
+		"item_weapon_glock",	// 39
+		"item_weapon_gluon",	// 40
+		"item_weapon_hivehand",	// 41
+		"item_weapon_mp5",	// 42
+		"item_weapon_rpg",	// 43
+		"item_weapon_satchel",	// 44
+		"item_weapon_shotgun",	// 45
+		"item_weapon_snark",	// 46
+		"item_weapon_tau",	// 47
+		"item_weapon_tripmine",	// 48
+		"item_syringe",	// 49
+		"item_ammo_box",	// 50
+		"prop_soda",	// 51
+#line 77
 	};
 #else
 	// Half-Life 1 spawn objects!
@@ -192,6 +218,10 @@ BEGIN_DATADESC( CBreakable )
 	DEFINE_FIELD( m_flLastPhysicsInfluenceTime, FIELD_TIME ),
 
 END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CBreakable, DT_Breakable )
+END_SEND_TABLE()
+#line 195
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -342,8 +372,10 @@ const char *CBreakable::MaterialSound( Materials precacheMaterial )
 	{
 	case matWood:
 		return "Breakable.MatWood";
-	case matFlesh:
 	case matWeb:
+		return "sfx.xen.web_break";
+	case matFlesh:
+#line 347
 		return "Breakable.MatFlesh";
 	case matComputer:
 		return "Breakable.Computer";
@@ -437,13 +469,21 @@ void CBreakable::Precache( void )
 	case matCinderBlock:
 		pGibName = "ConcreteChunks";
 		break;
-#endif
 
-#if HL2_EPISODIC 
-	case matNone:
+	case matCeilingTile:
+		pGibName = "CeilingTile";
+		break;
+
+	case matWeb:
 		pGibName = "";
 		break;
 #endif
+
+#line 443
+	case matNone:
+		pGibName = "";
+		break;
+#line 447
 
 	default:
 		Warning("%s (%s) at (%.3f %.3f %.3f) using obsolete or unknown material type.\n", GetClassname(), GetDebugName(), GetAbsOrigin().x, GetAbsOrigin().y, GetAbsOrigin().z );
@@ -497,6 +537,8 @@ void CBreakable::Precache( void )
 	PrecacheScriptSound( "Breakable.Flesh" );
 	PrecacheScriptSound( "Breakable.Concrete" );
 	PrecacheScriptSound( "Breakable.Ceiling" );
+	PrecacheScriptSound( "sfx.xen.web_break" );
+#line 500
 }
 
 // play shard sound when func_breakable takes damage.
@@ -972,10 +1014,15 @@ void CBreakable::Die( void )
 		break;
 
 	case matFlesh:
-	case matWeb:
 		soundname = "Breakable.Flesh";
 		cFlag = BREAK_FLESH;
 		break;
+
+	case matWeb:
+		soundname = "sfx.xen.web_break";
+		cFlag = BREAK_FLESH;
+		break;
+#line 1021
 
 	case matRocks:
 	case matCinderBlock:

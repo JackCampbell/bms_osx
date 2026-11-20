@@ -19,7 +19,7 @@
 #include "particle_parse.h"
 #include "KeyValues.h"
 #include "time.h"
-
+#include "debugoverlay_shared.h"
 #ifdef USES_ECON_ITEMS
 	#include "econ_item_constants.h"
 	#include "econ_holidays.h"
@@ -176,7 +176,7 @@ Vector SharedRandomVector( const char *sharedname, float minVal, float maxVal, i
 {
 	Assert( CBaseEntity::GetPredictionRandomSeed() != -1 );
 
-	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed(), sharedname, additionalSeed );
+	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed( true ), sharedname, additionalSeed );
 	RandomSeed( seed );
 	// HACK:  Can't call RandomVector/Angle because it uses rand() not vstlib Random*() functions!
 	// Get a random vector.
@@ -191,7 +191,7 @@ QAngle SharedRandomAngle( const char *sharedname, float minVal, float maxVal, in
 {
 	Assert( CBaseEntity::GetPredictionRandomSeed() != -1 );
 
-	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed(), sharedname, additionalSeed );
+	int seed = SeedFileLineHash( CBaseEntity::GetPredictionRandomSeed( true ), sharedname, additionalSeed );
 	RandomSeed( seed );
 
 	// HACK:  Can't call RandomVector/Angle because it uses rand() not vstlib Random*() functions!

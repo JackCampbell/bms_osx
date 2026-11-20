@@ -5,12 +5,31 @@
 //=============================================================================//
 
 #include "cbase.h"
+#line 9
 #include "env_xbow_bolt_trail.h"
-
+#line 11
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#line 14
 static ConVar bm_crossbow_tracer_fade_duration( "bm_crossbow_tracer_fade_duration", "0.66", FCVAR_REPLICATED );
+#ifdef CLIENT_DLL
+static ConVar bm_crossbow_tracer_wind_scalar( "bm_crossbow_tracer_wind_scalar", "1.5", 0 );
+static ConVar bm_crossbow_tracer_start_width( "bm_crossbow_tracer_start_width", "0.75", 0 );
+static ConVar bm_crossbow_tracer_end_width( "bm_crossbow_tracer_end_width", "2.0", 0 );
+static ConVar bm_crossbow_tracer_alpha( "bm_crossbow_tracer_alpha", "40", 0 );
+
+IMPLEMENT_CLIENTCLASS( C_EnvCrossbowTracerEffect, DT_EnvCrossbowTracerEffect, CEnvCrossbowTracerEffect )
+
+LINK_ENTITY_TO_CLASS( blackmesa_crossbow_tracer, C_EnvCrossbowTracerEffect );
+
+BEGIN_RECV_TABLE( C_EnvCrossbowTracerEffect, DT_EnvCrossbowTracerEffect )
+	RecvPropVector( RECVINFO( m_vEnd ) ),
+	RecvPropVector( RECVINFO( m_vStart ) ),
+	RecvPropVector( RECVINFO( m_vWindDir ) ),
+	RecvPropFloat( RECVINFO( m_flStartTime ) ),
+END_RECV_TABLE()
+#else
+#line 15
 
 IMPLEMENT_SERVERCLASS( CEnvCrossbowTracerEffect, DT_EnvCrossbowTracerEffect );
 
@@ -54,28 +73,77 @@ void CEnvCrossbowTracerEffect::Think( void )
 	}
 }
 
+#endif // !CLIENT_DLL
+#line 58
 CEnvCrossbowTracerEffect::CEnvCrossbowTracerEffect()
 {
 	m_vStart.GetForModify().Init();
 	m_vEnd.GetForModify().Init();
 	m_vWindDir.GetForModify().Init();
 	m_flStartTime = 0.0f;
+#ifndef CLIENT_DLL
+#line 64
 	m_bFirstThink = true;
+#endif
+#line 65
 }
 
 void CEnvCrossbowTracerEffect::InitTracer( const Vector &vecStart, const Vector &vecEnd )
 {
-	if ( m_vStart != vecStart )
-		m_vStart.GetForModify() = vecStart;
-	if ( m_vEnd != vecEnd )
-		m_vEnd.GetForModify() = vecEnd;
-	if ( m_flStartTime != gpGlobals->curtime )
-		m_flStartTime = gpGlobals->curtime;
+	m_vStart = vecStart;
+	m_vEnd = vecEnd;
+	m_flStartTime = gpGlobals->curtime;
 
 	Vector vecWindDir = vecEnd - vecStart;
 	VectorYawRotate( vecWindDir, 90.0f, vecWindDir );
 
-	Vector vecNormal = vecWindDir.Normalized();
-	if ( m_vWindDir != vecNormal )
-		m_vWindDir.GetForModify() = vecNormal;
+	m_vWindDir = vecWindDir.Normalized();
 }
+
+#ifdef CLIENT_DLL
+
+void TE_BeamPoints( IRecipientFilter& filter, float delay,
+	const Vector* start, const Vector* end, int modelindex, int haloindex, int startframe, int framerate,
+	float life, float width, float endWidth, int fadeLength, float amplitude,
+	int r, int g, int b, int a, int speed );
+
+void C_EnvCrossbowTracerEffect::ClientThink( void )
+{
+	C_RecipientFilter filter;
+	filter.MakeReliable();
+	filter.AddAllPlayers();
+	filter.SetIgnorePredictionCull( true );
+
+	int nModelIndex = modelinfo->GetModelIndex( "sprites/bolttrail.vmt" );
+	if ( nModelIndex >= 0 )
+	{
+		float flWidth = bm_crossbow_tracer_end_width.GetFloat();
+		float flEndWidth = bm_crossbow_tracer_end_width.GetFloat();
+		float flLife = gpGlobals->frametime;
+
+		float flFade = clamp( ( gpGlobals->curtime - m_flStartTime ) / bm_crossbow_tracer_fade_duration.GetFloat(), 0.0f, 1.0f );
+		int nAlpha = (int)( bm_crossbow_tracer_alpha.GetFloat() * ( 1.0f - flFade ) );
+
+		float flElapsed = gpGlobals->curtime - m_flStartTime;
+		Vector vecWind = m_vWindDir.Get() * flElapsed * bm_crossbow_tracer_wind_scalar.GetFloat();
+		Vector vecStart = m_vStart.Get() + vecWind;
+		Vector vecEnd = vecWind + m_vEnd.Get();
+
+		if ( nAlpha > 0 )
+		{
+			TE_BeamPoints( filter, 0.0f, &vecStart, &vecEnd, nModelIndex, 0, 0, 10, flLife, flWidth, flEndWidth, flLife, 0, 255, 255, 255, nAlpha, 10 );
+		}
+	}
+
+	SetNextClientThink( gpGlobals->curtime + gpGlobals->frametime );
+	BaseClass::ClientThink();
+}
+
+void C_EnvCrossbowTracerEffect::Spawn( void )
+{
+	SetNextClientThink( gpGlobals->curtime );
+
+	BaseClass::Spawn();
+}
+
+#endif // CLIENT_DLL

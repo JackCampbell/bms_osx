@@ -174,7 +174,6 @@ IN_Joystick_Advanced_f
 */
 void IN_Joystick_Advanced_f (void)
 {
-	::input->Joystick_Advanced();
 }
 
 /*
@@ -951,7 +950,7 @@ void CInput::ControllerMove( float frametime, CUserCmd *cmd )
 		}
 	}
 
-	JoyStickMove( frametime, cmd);
+	SteamControllerMove( frametime, cmd );
 
 	// NVNT if we have a haptic device..
 	if(haptics && haptics->HasDevice())

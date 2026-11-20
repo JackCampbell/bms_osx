@@ -360,11 +360,11 @@ public:
 
 	static bool				m_bInDebugSelect;
 	static int				m_nDebugPlayer;
+	static int				m_nNewLightEditorPlayer;
 	static bool				m_bNewLightEditorSelect;
 	static bool				m_bNewLightEditorSelect_Lock;
 	static bool				m_bNewXogEditorSelect;
 	static bool				m_bNewXogEditorSelect_Lock;
-
 protected:
 
 	static bool				m_bDebugPause;		// Whether entity i/o is paused for debugging.
@@ -1243,6 +1243,8 @@ public:
 
 	virtual	bool FVisible ( CBaseEntity *pEntity, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
 	virtual bool FVisible( const Vector &vecTarget, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
+	bool FVisibleTrace( CBaseEntity *pEntity, const Vector &vecTarget, int traceMask = MASK_BLOCKLOS, CBaseEntity **ppBlocker = NULL );
+#line 1246
 
 	virtual bool CanBeSeenBy( CAI_BaseNPC *pNPC ) { return true; } // allows entities to be 'invisible' to NPC senses.
 
@@ -1346,6 +1348,8 @@ public:
 
 	// See CSoundEmitterSystem
 	void					EmitSound( const char *soundname, float soundtime = 0.0f, float *duration = NULL );  // Override for doing the general case of CPASAttenuationFilter filter( this ), and EmitSound( filter, entindex(), etc. );
+	void					EmitSoundVol( const char *soundname, float flVolume, float soundtime = 0.0f, float *duration = NULL );
+#line 1349
 	void					EmitSound( const char *soundname, HSOUNDSCRIPTHANDLE& handle, float soundtime = 0.0f, float *duration = NULL );  // Override for doing the general case of CPASAttenuationFilter filter( this ), and EmitSound( filter, entindex(), etc. );
 	void					StopSound( const char *soundname );
 	void					StopSound( const char *soundname, HSOUNDSCRIPTHANDLE& handle );
@@ -1638,6 +1642,8 @@ private:
 
 	friend class CCollisionProperty;
 	friend class CServerNetworkProperty;
+	friend class CPhysicsSwapTemp;
+#line 1645
 	CNetworkVarEmbedded( CCollisionProperty, m_Collision );
 
 	CNetworkHandle( CBaseEntity, m_hOwnerEntity );	// only used to point to an edict it won't collide with
@@ -2757,5 +2763,11 @@ void SendProxy_Origin( const SendProp *pProp, const void *pStruct, const void *p
 void SendProxy_OriginXY( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
 void SendProxy_OriginZ( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
 
+inline void CBaseEntity::IncrementInterpolationFrame()
+{
+	m_ubInterpolationFrame = (m_ubInterpolationFrame + 1) % NOINTERP_PARITY_MAX;
+}
+
+#line 2760
 
 #endif // BASEENTITY_H

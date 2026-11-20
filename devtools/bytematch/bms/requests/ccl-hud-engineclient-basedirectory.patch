@@ -1,0 +1,11 @@
+--- a/public/cdll_int.h	2026-11-18 21:20:59
++++ b/public/cdll_int.h	2026-11-18 21:20:59
+@@ -600,7 +600,7 @@
+ 	virtual bool IsSecureServerAllowed() = 0;			// [Host_IsSecureServerAllowed]
+ 	virtual int Unknown160() = 0;
+ 	virtual int Unknown161() = 0;
+-	virtual void *Unknown162() = 0;
++	virtual const char *GetBaseDirectory() = 0;			// com_basedir
+ };
+ 
+ 

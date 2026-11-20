@@ -239,9 +239,9 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 			continue;
 
 		// If this entity is an NPC, only aim if it is an enemy.
-		if ( pEntity->MyNPCPointer() && pPlayer->IRelationType( pEntity ) != D_HT )
-			continue;
-
+		if ( pEntity->MyNPCPointer() )
+			if ( pPlayer->IRelationType( pEntity ) != D_HT )
+				continue;
 		// don't look through water
 		if ( ( nWaterLevel != 3 && pEntity->GetWaterLevel() == 3 ) || ( nWaterLevel == 3 && pEntity->GetWaterLevel() == 0 ) )
 			continue;
@@ -329,6 +329,9 @@ CAutoAimGameSystem::CAutoAimGameSystem() : CAutoGameSystemPerFrame( "AutoAimSyst
 //-----------------------------------------------------------------------------
 void CAutoAimGameSystem::RemoveEntity( CBaseEntity *pEntity )
 {
+	if ( !pEntity )
+		return;
+
 	m_Entities.FindAndRemove( pEntity );
 }
 

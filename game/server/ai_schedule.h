@@ -77,6 +77,7 @@ public:
 	CAI_Schedule*	GetScheduleByName( const char *name );
 
 	bool LoadAllSchedules(void);
+	bool HasLoadedSchedulesAndTasks( void );
 
 	bool LoadSchedules( const char* prefix, CAI_ClassScheduleIdSpace *pIdSpace  );
 	bool LoadSchedulesFromBuffer( const char *prefix, const char *pfile, CAI_ClassScheduleIdSpace *pIdSpace );

@@ -68,6 +68,8 @@ public:
 	virtual bool			DLLInit(CreateInterfaceFn engineFactory, CreateInterfaceFn physicsFactory, 
 										CreateInterfaceFn fileSystemFactory, CGlobalVars *pGlobals) OVERRIDE;
 	virtual void			DLLShutdown( void ) OVERRIDE;
+	void					PrecacheWeapons( void );
+#line 71
 	// Get the simulation interval (must be compiled with identical values into both client and game .dll for MOD!!!)
 	virtual bool			ReplayInit( CreateInterfaceFn fnReplayFactory ) OVERRIDE;
 	virtual float			GetTickInterval( void ) const OVERRIDE;

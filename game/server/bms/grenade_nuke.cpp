@@ -98,8 +98,7 @@ void CGrenade_Nuke::NukeDetonateThink( void )
 
 	float flRadius = ( ( 1.0f - cos( flProgress * 2.0 * M_PI ) ) * 0.5f ) * m_flDamageRadius;
 
-	CBaseEntity *pReporter = GetThrower() ? static_cast< CBaseEntity * >( GetThrower() ) : this;
-	Vector vecReported = pReporter->GetAbsOrigin();
+	Vector vecReported = GetThrower() ? GetThrower()->GetAbsOrigin() : GetAbsOrigin();
 
 	CTakeDamageInfo info( this, GetThrower(), vec3_origin, GetAbsOrigin(), GetDamage(), GetDamageType(), 0, &vecReported );
 	RadiusDamage( info, GetAbsOrigin(), flRadius, CLASS_NONE, NULL );

@@ -98,16 +98,7 @@ BEGIN_DATADESC( CAI_BaseActor )
 
 END_DATADESC()
 
-
-BEGIN_SIMPLE_DATADESC( CAI_InterestTarget_t )
-	DEFINE_FIELD( m_eType,		FIELD_INTEGER ),
-	DEFINE_FIELD( m_hTarget,		FIELD_EHANDLE ),
-	DEFINE_FIELD( m_vecPosition,	FIELD_POSITION_VECTOR ),
-	DEFINE_FIELD( m_flStartTime,	FIELD_TIME ),
-	DEFINE_FIELD( m_flEndTime,	FIELD_TIME ),
-	DEFINE_FIELD( m_flRamp,		FIELD_FLOAT ),
-	DEFINE_FIELD( m_flInterest,	FIELD_FLOAT ),
-END_DATADESC()
+#line 111
 
 
 
@@ -910,7 +901,7 @@ void CAI_BaseActor::UpdateBodyControl( )
 static ConVar scene_clamplookat( "scene_clamplookat", "1", FCVAR_NONE, "Clamp head turns to a max of 20 degrees per think." );
 
 
-void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadInfluence )
+void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadInfluence, float flInterval )
 {
 	float flTarget;
 	float flLimit;
@@ -1011,9 +1002,9 @@ void CAI_BaseActor::UpdateHeadControl( const Vector &vHeadTarget, float flHeadIn
 	float s0 = 1.0 - flHeadInfluence + GetHeadDebounce() * flHeadInfluence;
 	float s1 = (1.0 - s0);
 	// limit velocity of head turns
-	m_goalHeadCorrection.x = UTIL_Approach( m_goalHeadCorrection.x * s0 + vTargetAngles.x * s1, m_goalHeadCorrection.x, 10.0 );
-	m_goalHeadCorrection.y = UTIL_Approach( m_goalHeadCorrection.y * s0 + vTargetAngles.y * s1, m_goalHeadCorrection.y, 30.0 );
-	m_goalHeadCorrection.z = UTIL_Approach( m_goalHeadCorrection.z * s0 + vTargetAngles.z * s1, m_goalHeadCorrection.z, 10.0 );
+	m_goalHeadCorrection.x = Approach( m_goalHeadCorrection.x * s0 + vTargetAngles.x * s1, m_goalHeadCorrection.x, flInterval * 100.0f );
+	m_goalHeadCorrection.y = Approach( m_goalHeadCorrection.y * s0 + vTargetAngles.y * s1, m_goalHeadCorrection.y, flInterval * 300.0f );
+	m_goalHeadCorrection.z = Approach( m_goalHeadCorrection.z * s0 + vTargetAngles.z * s1, m_goalHeadCorrection.z, flInterval * 100.0f );
 
 	/*
 	if ( (m_debugOverlays & OVERLAY_NPC_SELECTED_BIT) )
@@ -1440,9 +1431,12 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	}
 
 	// decay body/spine yaw
-	m_goalSpineYaw = m_goalSpineYaw * 0.8;
-	m_goalBodyYaw = m_goalBodyYaw * 0.8;
-	m_goalHeadCorrection = m_goalHeadCorrection * 0.8;
+	m_goalSpineYaw = Approach( 0.0f, m_goalSpineYaw, flInterval * 40.0f );
+	m_goalBodyYaw = Approach( 0.0f, m_goalBodyYaw, flInterval * 40.0f );
+	m_goalHeadCorrection.x = Approach( 0.0f, m_goalHeadCorrection.x, flInterval * 40.0f );
+	m_goalHeadCorrection.y = Approach( 0.0f, m_goalHeadCorrection.y, flInterval * 120.0f );
+	m_goalHeadCorrection.z = Approach( 0.0f, m_goalHeadCorrection.z, flInterval * 40.0f );
+#line 1437
 
 	// ARRGGHHH, this needs to be moved!!!!
 	SetAccumulatedYawAndUpdate( );
@@ -1592,19 +1586,19 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	// turn head toward target
 	if (bValidHeadTarget)
 	{
-		UpdateHeadControl( vEyePosition + vHead * 100, flHeadInfluence );
+		UpdateHeadControl( vEyePosition + vHead * 100, flHeadInfluence, flInterval );
 		m_goalHeadDirection = vHead;
 		m_goalHeadInfluence = flHeadInfluence;
 	}
 	else
 	{
 		// no target, decay all head control direction
-		m_goalHeadDirection = m_goalHeadDirection * 0.8 + vHead * 0.2;
+		VectorLerp( m_goalHeadDirection, vHead, flInterval, m_goalHeadDirection );
 
-		m_goalHeadInfluence = MAX( m_goalHeadInfluence - 0.2, 0 );
+		m_goalHeadInfluence = MAX( m_goalHeadInfluence - flInterval * 2.0f, 0.0f );
 
 		VectorNormalize( m_goalHeadDirection );
-		UpdateHeadControl( vEyePosition + m_goalHeadDirection * 100, m_goalHeadInfluence );
+		UpdateHeadControl( vEyePosition + m_goalHeadDirection * 100, m_goalHeadInfluence, flInterval );
 		// NDebugOverlay::Line( vEyePosition, vEyePosition + m_goalHeadDirection * 100, 255,0,0, false, 0.1);
 	}
 
@@ -1802,13 +1796,11 @@ void CAI_BaseActor::OnStateChange( NPC_STATE OldState, NPC_STATE NewState )
 {
 	PlayExpressionForState( NewState );
 
-#ifdef HL2_EPISODIC
 	// If we've just switched states, ensure we stop any scenes that asked to be stopped
 	if ( OldState == NPC_STATE_IDLE )
 	{
 		RemoveActorFromScriptedScenes( this, true, true );
 	}
-#endif
 
 	BaseClass::OnStateChange( OldState, NewState );
 }

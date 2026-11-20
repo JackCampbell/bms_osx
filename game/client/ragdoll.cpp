@@ -22,15 +22,18 @@
 #ifdef _DEBUG
 extern ConVar r_FadeProps;
 #endif
+extern ConVar phys_ragdoll_force_magnitude;
 
 CRagdoll::CRagdoll()
 {
 	m_ragdoll.listCount = 0;
 	m_vecLastOrigin.Init();
 	m_flLastOriginChangeTime = - 1.0f;
+	m_flAwakeTime = - 1.0f;
 	
 	m_lastUpdate = -FLT_MAX;
 }
+#line 34
 
 #define DEFINE_RAGDOLL_ELEMENT( i ) \
 	DEFINE_FIELD( m_ragdoll.list[i].originParentSpace, FIELD_VECTOR ), \
@@ -103,15 +106,33 @@ void CRagdoll::Init(
 	params.pGameData = static_cast<void *>( ent );
 	params.modelIndex = ent->GetModelIndex();
 	params.pCollide = modelinfo->GetVCollide( params.modelIndex );
+
+	if ( !params.pCollide )
+	{
+		if ( params.pStudioHdr )
+		{
+			DevWarning( "Failed to init ragdoll collide for %s\n", params.pStudioHdr->pszName() );
+		}
+		else
+		{
+			DevWarning( "Failed to init ragdoll collide and pStudioHdr is NULL!\n" );
+		}
+		return;
+	}
+
 	params.pStudioHdr = pstudiohdr;
-	params.forceVector = forceVector;
+	params.forceVector = forceVector * phys_ragdoll_force_magnitude.GetFloat();
 	params.forceBoneIndex = forceBone;
 	params.forcePosition.Init();
 	params.pCurrentBones = pCurrentBonePosition;
 	params.jointFrictionScale = 1.0;
 	params.allowStretch = false;
 	params.fixedConstraints = bFixedConstraints;
-	RagdollCreate( m_ragdoll, params, physenv );
+	if ( !RagdollCreate( m_ragdoll, params, physenv ) )
+	{
+		DevWarning( "Failed to create ragdoll for %s\n", params.pStudioHdr->pszName() );
+		return;
+	}
 	ent->VPhysicsSetObject( NULL );
 	ent->VPhysicsSetObject( m_ragdoll.list[0].pObject );
 	// Mark the ragdoll as debris.
@@ -121,14 +142,19 @@ void CRagdoll::Init(
 	RagdollActivate( m_ragdoll, params.pCollide, ent->GetModelIndex() );
 
 	// It's moving now...
-	m_flLastOriginChangeTime = gpGlobals->curtime;
+	m_flLastOriginChangeTime = physenv->GetSimulationTime();
+	m_flAwakeTime = physenv->GetSimulationTime();
 
 	// So traces hit it.
 	ent->AddEFlags( EFL_USE_PARTITION_WHEN_NOT_SOLID );
 
 	if ( !m_ragdoll.listCount )
+	{
+		DevWarning( "Failed to generate ragdoll physics for %s\n", params.pStudioHdr->pszName() );
 		return;
+	}
 
+	m_ragdoll.list[0].pObject->GetPosition( &m_origin, 0 );
 	BuildRagdollBounds( ent );
 
 	for ( int i = 0; i < m_ragdoll.listCount; i++ )
@@ -142,6 +168,7 @@ void CRagdoll::Init(
 	memcpy( m_savedBone3, &pCurrentBonePosition[0], sizeof(matrix3x4_t) * pstudiohdr->numbones() );
 #endif
 }
+#line 147
 
 CRagdoll::~CRagdoll( void )
 {
@@ -175,9 +202,9 @@ void CRagdoll::RagdollBone( C_BaseEntity *ent, mstudiobone_t *pbones, int boneCo
 
 const Vector& CRagdoll::GetRagdollOrigin( )
 {
-	m_ragdoll.list[0].pObject->GetPosition( &m_origin, 0 );
 	return m_origin;
 }
+#line 183
 
 void CRagdoll::GetRagdollBounds( Vector &theMins, Vector &theMaxs )
 {
@@ -185,11 +212,14 @@ void CRagdoll::GetRagdollBounds( Vector &theMins, Vector &theMaxs )
 	theMaxs = m_maxs;
 }
 
-void CRagdoll::VPhysicsUpdate( IPhysicsObject *pPhysics )
+bool CRagdoll::VPhysicsUpdate( IPhysicsObject *pPhysics )
 {
 	if ( m_lastUpdate == gpGlobals->curtime )
-		return;
+		return false;
+
+	m_ragdoll.list[0].pObject->GetPosition( &m_origin, 0 );
 	m_lastUpdate = gpGlobals->curtime;
+	bool bWasAsleep = m_allAsleep;
 	m_allAsleep = RagdollIsAsleep( m_ragdoll );
 	if ( m_allAsleep )
 	{
@@ -200,22 +230,49 @@ void CRagdoll::VPhysicsUpdate( IPhysicsObject *pPhysics )
 		RagdollComputeExactBbox( m_ragdoll, origin, m_mins, m_maxs );
 		m_mins -= origin;
 		m_maxs -= origin;
+		return true;
 	}
-	else
-	{
-		m_mins.Init(-m_radius,-m_radius,-m_radius);
-		m_maxs.Init(m_radius,m_radius,m_radius);
 
-		if ( m_ragdoll.pGroup->IsInErrorState() )
+	m_mins.Init(-m_radius,-m_radius,-m_radius);
+	m_maxs.Init(m_radius,m_radius,m_radius);
+
+	if ( m_ragdoll.pGroup->IsInErrorState() )
+	{
+		C_BaseEntity *pEntity = static_cast<C_BaseEntity *>(m_ragdoll.list[0].pObject->GetGameData());
+		if ( pEntity->IncrementRagdollSeparationAttemptCount() )
 		{
-			C_BaseEntity *pEntity = static_cast<C_BaseEntity *>(m_ragdoll.list[0].pObject->GetGameData());
 			RagdollSolveSeparation( m_ragdoll, pEntity );
+
+			if ( pEntity->entindex() < 0 )
+			{
+				int nAttempts = pEntity->GetRagdollSeparationConsecutiveAttemptCount();
+				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
+				{
+					Vector vecStart = pEntity->GetAbsOrigin();
+					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );
+					trace_t tr;
+					UTIL_TraceLine( vecStart, vecStart + vecDir, MASK_SOLID, pEntity, COLLISION_GROUP_NONE, &tr );
+					tr.fraction = 0.984375f;
+					tr.m_pEnt = pEntity;
+					int nDamageType = ( nAttempts >= 32 ) ? ( DMG_ALWAYSGIB | DMG_CRUSH ) : ( DMG_BUCKSHOT | DMG_NEVERGIB | DMG_BULLET );
+					pEntity->ImpactTrace( &tr, ( nAttempts - 15 ) * 8.0f, nDamageType, NULL );
+				}
+			}
 		}
 	}
 
 	// See if we should go to sleep...
-	CheckSettleStationaryRagdoll();
+	if ( bWasAsleep )
+	{
+		ResetRagdollSleepAfterTime();
+	}
+	else
+	{
+		CheckSettleStationaryRagdoll();
+	}
+	return true;
 }
+#line 221
 
 //=============================================================================
 // HPE_BEGIN:
@@ -266,40 +323,38 @@ static ConVar ragdoll_sleepaftertime( "ragdoll_sleepaftertime", "5.0f", 0, "Afte
 
 void CRagdoll::CheckSettleStationaryRagdoll()
 {
+	float dt = physenv->GetSimulationTime() - m_flAwakeTime;
+	float tolerance = clamp( (RAGDOLL_SLEEP_TOLERANCE * dt), RAGDOLL_SLEEP_TOLERANCE, (RAGDOLL_SLEEP_TOLERANCE * 10) );
+
 	Vector delta = GetRagdollOrigin() - m_vecLastOrigin;
-	m_vecLastOrigin = GetRagdollOrigin();
 	for ( int i = 0; i < 3; ++i )
 	{
 		// It's still moving...
-		if ( fabs( delta[ i ] ) > RAGDOLL_SLEEP_TOLERANCE )
+		if ( fabs( delta[ i ] ) > tolerance )
 		{
-			m_flLastOriginChangeTime = gpGlobals->curtime;
-			// Msg( "%d [%p] Still moving\n", gpGlobals->tickcount, this );
+			m_flLastOriginChangeTime = physenv->GetSimulationTime();
+			m_vecLastOrigin = GetRagdollOrigin();
 			return;
 		}
 	}
 
-	// It's totally asleep, don't worry about forcing it to settle
-	if ( m_allAsleep )
-		return;
-
-	// Msg( "%d [%p] Settling\n", gpGlobals->tickcount, this );
-
 	// It has stopped moving, see if it
-	float dt = gpGlobals->curtime - m_flLastOriginChangeTime;
+	dt = physenv->GetSimulationTime() - m_flLastOriginChangeTime;
 	if ( dt < ragdoll_sleepaftertime.GetFloat() )
 		return;
 
-	// Msg( "%d [%p] FORCE SLEEP\n",gpGlobals->tickcount, this );
-
 	// Force it to go to sleep
 	PhysForceRagdollToSleep();
+	m_allAsleep = true;
 }
+#line 300
 
 void CRagdoll::ResetRagdollSleepAfterTime( void )
 {
-	m_flLastOriginChangeTime = gpGlobals->curtime;
+	m_flLastOriginChangeTime = physenv->GetSimulationTime();
+	m_flAwakeTime = physenv->GetSimulationTime();
 }
+#line 305
 
 void CRagdoll::DrawWireframe()
 {

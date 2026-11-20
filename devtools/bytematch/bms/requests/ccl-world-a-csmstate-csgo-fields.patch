@@ -1,0 +1,56 @@
+diff --git a/public/materialsystem/imaterialsystem.h b/public/materialsystem/imaterialsystem.h
+index 10d89a12..f68c317f 100644
+--- a/public/materialsystem/imaterialsystem.h
++++ b/public/materialsystem/imaterialsystem.h
+@@ -1140,19 +1140,42 @@ struct CascadedShadowMappingState_t
+ 	float m_flData0;
+ 	float m_flData1;
+ 	bool m_bData1;
+-	float m_flData2;
+-	float m_flData3;
+-	float m_flData4;
+-	float m_flData5;
+-	int m_nData1[3];
+-	float m_flData6;
+-	matrix3x4_t m_matData0;
++
++	Vector4D m_vLightColor;
++
++	Vector m_vLightDir;
++	float m_flPadding1;
++
++	struct
++	{
++		float m_flInvShadowTextureWidth;
++		float m_flInvShadowTextureHeight;
++		float m_flHalfInvShadowTextureWidth;
++		float m_flHalfInvShadowTextureHeight;
++	} m_TexParams;
++
++	struct
++	{
++		float m_flShadowTextureWidth;
++		float m_flShadowTextureHeight;
++		float m_flSplitLerpFactorBase;
++		float m_flSplitLerpFactorInvRange;
++	} m_TexParams2;
++
++	struct
++	{
++		float m_flDistLerpFactorBase;
++		float m_flDistLerpFactorInvRange;
++		float m_flUnused0;
++		float m_flUnused1;
++	} m_TexParams3;
++
+ 	VMatrix m_matWorldToShadowTexMatrices[4];
+ 	Vector4D m_vecCascadeAtlasUVOffsets[4];
+ 	Vector4D m_vecCamPosition;
+-	Vector4D m_vecData0[4];
++	Vector4D m_vecCascadeNearFarRadius[4];	// zNear, zFar, light radius, light radius
+ 	VMatrix m_matData1;
+-	VMatrix m_matData2[4];
++	VMatrix m_matCascadeWorldToView[4];
+ };
+ 
+ enum GPU_GBUFFER_MODES_TYPE_T

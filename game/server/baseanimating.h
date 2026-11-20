@@ -75,7 +75,7 @@ public:
 	// Tells whether or not we're using client-side animation. Used for controlling
 	// the transmission of animtime.
 	bool	IsUsingClientSideAnimation()	{ return m_bClientSideAnimation; }
-
+	void	SetClientSideAnimation( bool bClientSideAnimation ) { m_bClientSideAnimation = bClientSideAnimation; }
 
 	// Basic NPC Animation functions
 	virtual float	GetIdealSpeed( ) const;
@@ -138,6 +138,8 @@ public:
 	virtual void SetupBones( matrix3x4_t *pBoneToWorld, int boneMask );
 	virtual void CalculateIKLocks( float currentTime );
 	virtual void Teleport( const Vector *newPosition, const QAngle *newAngles, const Vector *newVelocity );
+	virtual int OnTakeDamage( const CTakeDamageInfo &info );
+#line 141
 
 	bool HasAnimEvent( int nSequence, int nEvent );
 	virtual	void DispatchAnimEvents ( CBaseAnimating *eventHandler ); // Handle events that have happend since last time called up until X seconds into the future
@@ -275,6 +277,10 @@ public:
 	// also calculate IK on server? (always done on client)
 	void EnableServerIK();
 	void DisableServerIK();
+
+	static void CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTarget, bool bClone );
+	static void ProcessDetailModelFx( CBaseAnimating *pEntity, int nType );
+#line 278
 
 	// for ragdoll vs. car
 	int GetHitboxesFrontside( int *boxList, int boxMax, const Vector &normal, float dist );

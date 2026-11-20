@@ -40,6 +40,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDialog")
 {
+	SetScheme( "ClientScheme" );
 	SetDeleteSelfOnClose(true);
 
 	// Use console style
@@ -90,6 +91,7 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 	SetCloseButtonVisible( false );
 	SetSizeable( false );
 	SetMoveable( false );
+	SetProportional( true );
 
 	if ( m_bConsoleStyle )
 	{
@@ -114,9 +116,9 @@ CLoadingDialog::CLoadingDialog( vgui::Panel *parent ) : Frame(parent, "LoadingDi
 		m_pProgress2->SetVisible(false);
 	}
 
-	m_bLevelNameSet = false;
-
 	SetupControlSettings( false );
+
+	m_bLevelNameSet = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -701,6 +703,13 @@ const char *CLoadingDialog::GetRandomKeyName( KeyValues *pKeyValues )
 	return names[ RandomInt( 0, names.Count() - 1 ) ];
 }
 
+static float GetScreenAspectRatio()
+{
+	int screenWide, screenTall;
+	vgui::surface()->GetScreenSize( screenWide, screenTall );
+	return (float)screenWide / (float)screenTall;
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: per-level loading screen (map image, name, description) and a random tip
 //-----------------------------------------------------------------------------
@@ -726,10 +735,12 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
 	{
 		DevMsg( 1, "[GAMEUI]: Loading map information for %s\n", pszLevelName );
 
-		m_pMapNameLabel->SetText( pMapData->GetString( "name", pszLevelName ) );
+		const char *pszMapName = pMapData->GetString( "name", pszLevelName );
+		m_pMapNameLabel->SetText( pszMapName );
 		m_pMapNameLabel->SetEnabled( true );
 		m_pMapNameLabel->SetVisible( true );
-		m_pMapPlayerCountLabel->SetText( pMapData->GetString( "players", "32" ) );
+		const char *pszPlayers = pMapData->GetString( "players", "32" );
+		m_pMapPlayerCountLabel->SetText( pszPlayers );
 		m_pMapPlayerCountLabel->SetVisible( true );
 
 		KeyValues *pImages = pMapData->FindKey( "Images" );
@@ -739,12 +750,10 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
 			KeyValues *pImage = pImages->FindKey( pszImageKey );
 			if ( pImage )
 			{
-				const char *pszImage = pImage->GetString( NULL, "" );
+				const char *pszImage = pImage->GetString();
 				if ( pszImage )
 				{
-					int screenWide, screenTall;
-					vgui::surface()->GetScreenSize( screenWide, screenTall );
-					float flAspect = (float)screenWide / (float)screenTall;
+					float flAspect = GetScreenAspectRatio();
 
 					const char *pszSuffix;
 					if ( flAspect > 1.77 && flAspect < 1.78 )
@@ -774,7 +783,7 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
 			KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
 			if ( pDescription )
 			{
-				const char *pszDescription = pDescription->GetString( NULL, "" );
+				const char *pszDescription = pDescription->GetString();
 				if ( pszDescription )
 				{
 					m_pMapDescriptionLabel->SetText( pszDescription );

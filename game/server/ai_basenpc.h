@@ -252,7 +252,7 @@ enum DebugBaseNPCBits_e
 //-------------------------------------
 enum SentenceIndex_t
 {
-	SENTENCE_BASE_BEHAVIOR_INDEX = 1000,
+	SENTENCE_BASE_BEHAVIOR_INDEX = 1300,
 };
 
 #ifdef AI_MONITOR_FOR_OSCILLATION
@@ -1769,7 +1769,7 @@ public:
 
 	virtual Activity	GetFlinchActivity( bool bHeavyDamage, bool bGesture );
 	
-	virtual bool		Event_Gibbed( const CTakeDamageInfo &info );
+
 	virtual void		Event_Killed( const CTakeDamageInfo &info );
 
 	virtual Vector		GetShootEnemyDir( const Vector &shootOrigin, bool bNoisy = true );

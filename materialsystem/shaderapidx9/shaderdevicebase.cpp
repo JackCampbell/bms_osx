@@ -835,7 +835,7 @@ int CShaderDeviceMgrBase::GetClosestActualDXLevel( int nDxLevel ) const
 
 	if ( IsOpenGL() )
 	{
-		return ( nDxLevel <= 90 ) ? 90 : 92;
+		return ( nDxLevel <= 90 ) ? 90 : 95;
 	}
 
 	if ( nDxLevel <= 94 )

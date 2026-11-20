@@ -472,7 +472,7 @@ inline void CPsychokinesisObjectController::BeginLaunch()
 		vecToTarget = vecTargetPosition - vecMassCenter;
 		for ( int i = 0; i < 4; i++ )
 		{
-			float flTime = ( sqrt( vecToTarget.Length() * 2.0f * flAcceleration + m_flLaunchForceStarting * m_flLaunchForceStarting ) - m_flLaunchForceStarting ) / flAcceleration;
+			float flTime = ( sqrtf( vecToTarget.Length() * 2.0f * flAcceleration + m_flLaunchForceStarting * m_flLaunchForceStarting ) - m_flLaunchForceStarting ) / flAcceleration;
 
 			if ( pTarget->GetMoveType() == MOVETYPE_VPHYSICS )
 			{

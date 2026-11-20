@@ -21,6 +21,10 @@ BEGIN_VS_SHADER_FLAGS( BlurFilterY, "Help for BlurFilterY", SHADER_NOT_EDITABLE 
 
 	SHADER_INIT_PARAMS()
 	{
+		if ( !( params[BLOOMTINTENABLE]->IsDefined() ) )
+		{
+			params[BLOOMTINTENABLE]->SetIntValue( 0 );
+		}
 		if ( !( params[BLOOMAMOUNT]->IsDefined() ) )
 		{
 			params[BLOOMAMOUNT]->SetFloatValue( 1.0 );
@@ -118,12 +122,43 @@ BEGIN_VS_SHADER_FLAGS( BlurFilterY, "Help for BlurFilterY", SHADER_NOT_EDITABLE 
 			
 			pShaderAPI->SetPixelShaderConstant( 3, v, 1 );
 
+			float vTint[4] = { r_bloomtintr_nextgen.GetFloat(),
+							   r_bloomtintg_nextgen.GetFloat(),
+							   r_bloomtintb_nextgen.GetFloat(),
+							   r_bloomtintexponent_nextgen.GetFloat() };
+			int nBloomTintEnable = params[BLOOMTINTENABLE]->GetIntValue();
+			bool bBloomTintEnabled = nBloomTintEnable > 0;
+			if ( nBloomTintEnable == 1 )
+			{
+				vTint[0] = 0.333f;
+				vTint[1] = 0.333f;
+				vTint[2] = 0.333f;
+				vTint[3] = 1.0f;
+			}
+			else if ( nBloomTintEnable == 0 )
+			{
+				vTint[0] = 1.0f;
+				vTint[1] = 1.0f;
+				vTint[2] = vTint[3] = 1.0f;
+			}
+			GPU_NEXTGEN_BLOOM_t bloomState = pShaderAPI->GetNextGenBloomState();
+			const NextGenBloomState_t &nextGenBloom = *( const NextGenBloomState_t * )&bloomState;
+			if ( nextGenBloom.m_bUseCustomBloomNextGen_tintExponent )
+			{
+				vTint[0] = nextGenBloom.m_fCustomBloomNextGen_r;
+				vTint[1] = nextGenBloom.m_fCustomBloomNextGen_g;
+				vTint[2] = nextGenBloom.m_fCustomBloomNextGen_b;
+				vTint[3] = nextGenBloom.m_fCustomBloomNextGen_exponent;
+			}
+			pShaderAPI->SetPixelShaderConstant( 4, vTint, 1 );
+
 			DECLARE_DYNAMIC_VERTEX_SHADER( blurfilter_ps20 );
 			SET_DYNAMIC_VERTEX_SHADER( blurfilter_ps20 );
 
 			if( g_pHardwareConfig->SupportsPixelShaders_2_b() || g_pHardwareConfig->ShouldAlwaysUseShaderModel2bShaders() )
 			{
 				DECLARE_DYNAMIC_PIXEL_SHADER( blurfilter_ps20b );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( NEW_BLOOM, bBloomTintEnabled );
 				SET_DYNAMIC_PIXEL_SHADER( blurfilter_ps20b );
 			}
 			else

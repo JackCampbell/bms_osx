@@ -32,8 +32,17 @@ extern IFileSystem *filesystem;
 
 #ifndef CLIENT_DLL
 	#include "env_player_surface_trigger.h"
+	#include "bms_player.h"
 	static ConVar dispcoll_drawplane( "dispcoll_drawplane", "0" );
 #endif
+
+ConVar sv_airspeedcap( "sv_airspeedcap", "30", FCVAR_REPLICATED | FCVAR_CHEAT, "" );
+ConVar sv_slide_momentum_factor( "sv_slide_momentum_factor", "1.04", FCVAR_REPLICATED | FCVAR_CHEAT, "logarithmic factor to control how much momentum is maintained during a slide.\nMost meaningful values are between 1 and 1.1", true, 1.0f, true, 2.0f );
+
+extern ConVar sv_speed_sprint;
+extern ConVar sv_speed_run;
+extern ConVar sv_speed_crouch_crop;
+#line 37
 
 
 // tickcount currently isn't set during prediction, although gpGlobals->curtime and
@@ -78,7 +87,14 @@ bool g_bMovementOptimizations = true;
 #define CHECK_LADDER_INTERVAL			0.2f
 #define CHECK_LADDER_TICK_INTERVAL		( (int)( CHECK_LADDER_INTERVAL / TICK_INTERVAL ) )
 
+#define CHECK_LADDER_WEDGE_INTERVAL			0.5f
+#define CHECK_LADDER_WEDGE_TICK_INTERVAL	( (int)( CHECK_LADDER_WEDGE_INTERVAL / TICK_INTERVAL ) )
+
 #define	NUM_CROUCH_HINTS	3
+
+#define MINIMUM_MOVE_FRACTION			0.0001f
+#define EFFECTIVELY_HORIZONTAL_NORMAL_Z	0.0001f
+#line 82
 
 extern IGameMovement *g_pGameMovement;
 
@@ -711,9 +727,13 @@ int CGameMovement::GetCheckInterval( IntervalType_t type )
 	case LADDER:
 		tickInterval = CHECK_LADDER_TICK_INTERVAL;
 		break;
+	case LADDER_WEDGE:
+		tickInterval = CHECK_LADDER_WEDGE_TICK_INTERVAL;
+		break;
 	}
 	return tickInterval;
 }
+#line 721
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -815,9 +835,12 @@ inline void CGameMovement::TracePlayerBBox( const Vector& start, const Vector& e
 
 CBaseHandle CGameMovement::TestPlayerPosition( const Vector& pos, int collisionGroup, trace_t& pm )
 {
+	++m_nTraceCount;
 	Ray_t ray;
 	ray.Init( pos, pos, GetPlayerMins(), GetPlayerMaxs() );
-	UTIL_TraceRay( ray, PlayerSolidMask(), mv->m_nPlayerHandle.Get(), collisionGroup, &pm );
+	ITraceFilter *filter = LockTraceFilter( collisionGroup );
+	UTIL_TraceRay( ray, PlayerSolidMask(), filter, &pm );
+	UnlockTraceFilter( filter );
 	if ( (pm.contents & PlayerSolidMask()) && pm.m_pEnt )
 	{
 		return pm.m_pEnt->GetRefEHandle();
@@ -827,6 +850,7 @@ CBaseHandle CGameMovement::TestPlayerPosition( const Vector& pos, int collisionG
 		return INVALID_EHANDLE_INDEX;
 	}
 }
+#line 842
 
 
 /*
@@ -1355,7 +1379,7 @@ void CGameMovement::StartGravity( void )
 
 	// Add gravity so they'll be in the correct position during movement
 	// yes, this 0.5 looks wrong, but it's not.  
-	mv->m_vecVelocity[2] -= (ent_gravity * sv_gravity.GetFloat() * 0.5 * gpGlobals->frametime );
+	mv->m_vecVelocity[2] -= (ent_gravity * GetCurrentGravity() * 0.5 * gpGlobals->frametime );
 	mv->m_vecVelocity[2] += player->GetBaseVelocity()[2] * gpGlobals->frametime;
 
 	Vector temp = player->GetBaseVelocity();
@@ -1772,6 +1796,20 @@ void CGameMovement::Friction( void )
 		drop += control*friction*gpGlobals->frametime;
 	}
 
+	if ( player->m_Local.m_bDucked )
+	{
+		float flCrouchSpeed = sv_speed_run.GetFloat() * sv_speed_crouch_crop.GetFloat();
+		if ( speed > flCrouchSpeed + 1.0f )
+		{
+			ConVarRef sv_slide_momentum_factor( "sv_slide_momentum_factor", false );
+			float flMomentumFactor = sv_slide_momentum_factor.GetFloat();
+			float flSlideFactor = RemapVal( speed, flCrouchSpeed, sv_speed_sprint.GetFloat(), 2.0f, flMomentumFactor );
+			flSlideFactor = MAX( flSlideFactor, flMomentumFactor );
+			drop *= log2f( flSlideFactor );
+		}
+	}
+
+#line 1775
 	// scale the velocity
 	newspeed = speed - drop;
 	if (newspeed < 0)
@@ -1829,8 +1867,8 @@ void CGameMovement::AirAccelerate( Vector& wishdir, float wishspeed, float accel
 		return;
 
 	// Cap speed
-	if (wishspd > 30)
-		wishspd = 30;
+	if ( wishspd > GetAirSpeedCap() )
+		wishspd = GetAirSpeedCap();
 
 	// Determine veer amount
 	currentspeed = mv->m_vecVelocity.Dot(wishdir);
@@ -1855,6 +1893,14 @@ void CGameMovement::AirAccelerate( Vector& wishdir, float wishspeed, float accel
 		mv->m_vecVelocity[i] += accelspeed * wishdir[i];
 		mv->m_outWishVel[i] += accelspeed * wishdir[i];
 	}
+
+#ifndef CLIENT_DLL
+	if ( ToBlackMesaPlayer( player )->GetJumpData()->m_bIsPerformingLongJump && ( player->m_nButtons & IN_BACK ) )
+	{
+		ToBlackMesaPlayer( player )->DoLongJumpBreak();
+	}
+#endif
+#line 1858
 }
 
 //-----------------------------------------------------------------------------
@@ -1949,14 +1995,21 @@ void CGameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
 	if (addspeed <= 0)
 		return;
 
-	const float kAccelerationScale = MAX(250.0f, wishspeed);
-
 	// Determine amount of acceleration.
-	accelspeed = accel * gpGlobals->frametime * kAccelerationScale * player->m_surfaceFriction;
+	accelspeed = accel * gpGlobals->frametime * wishspeed * player->m_surfaceFriction;
 
 	// Cap at addspeed
 	if (accelspeed > addspeed)
 		accelspeed = addspeed;
+
+	if ( player->GetMoveType() != MOVETYPE_NOCLIP )
+	{
+		if ( !player->GetGroundEntity() || !( player->GetGroundEntity()->GetFlags() & FL_CONVEYOR ) )
+		{
+			accelspeed = Min( accelspeed, sv_accelerate_cap.GetFloat() );
+		}
+	}
+#line 1973
 	
 	// Adjust velocity.
 	for (i=0 ; i<3 ; i++)
@@ -2073,15 +2126,15 @@ void CGameMovement::WalkMove( void )
 	Accelerate( wishdir, wishspeed, sv_accelerate.GetFloat() );
 	mv->m_vecVelocity[2] = 0;
 
+	// Add in any base velocity to the current velocity.
+	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
+
 	// Additional max speed clamp to keep us from going faster than allowed while turning
-	if ( mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+	if ( !player->m_Local.m_bDucked && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
 	{
 		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
 		mv->m_vecVelocity *= fRatio;
 	}
-
-	// Add in any base velocity to the current velocity.
-	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
 
 	spd = VectorLength( mv->m_vecVelocity );
 
@@ -2202,12 +2255,18 @@ void CGameMovement::FullWalkMove( )
 		// Was jump button pressed?
 		if (mv->m_nButtons & IN_JUMP)
 		{
+			if ( mv->m_flJumpPressedTime == 0.0f )
+			{
+				mv->m_flJumpPressedTime = gpGlobals->curtime;
+			}
  			CheckJumpButton();
 		}
 		else
 		{
+			mv->m_flJumpPressedTime = 0.0f;
 			mv->m_nOldButtons &= ~IN_JUMP;
 		}
+#line 2236
 
 		// Fricion is handled before we add in any base velocity. That way, if we are on a conveyor, 
 		//  we don't slow when standing still, relative to the conveyor.
@@ -2470,8 +2529,12 @@ void CGameMovement::FullNoClipMove( float factor, float maxacceleration )
 //-----------------------------------------------------------------------------
 void CGameMovement::PlaySwimSound()
 {
-	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
+	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() > WL_Feet )
+	{
+		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
+	}
 }
+#line 2486
 
 
 //-----------------------------------------------------------------------------
@@ -2516,6 +2579,8 @@ bool CGameMovement::CheckJumpButton( void )
 
 		return false;
 	}
+
+	player->m_bHasWalkMovedSinceLastJump = false;
 
 	// No more effect
  	if (player->GetGroundEntity() == NULL)
@@ -2744,6 +2809,13 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 			TracePlayerBBox( mv->GetAbsOrigin(), end, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
 		}
 
+		if ( pm.fraction > 0 && pm.fraction < MINIMUM_MOVE_FRACTION )
+		{
+			//HACK: extremely tiny move fractions cause problems in later computations that determine values using portions of distance moved.
+			pm.fraction = 0;
+		}
+
+#line 2747
 		allFraction += pm.fraction;
 
 		// If we started in a solid object, or we were in solid space
@@ -2811,8 +2883,10 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 		}
 		// If the plane has a zero z component in the normal, then it's a 
 		//  step or wall
-		if (!pm.plane.normal[2])
+		if ( fabs(pm.plane.normal[2]) < EFFECTIVELY_HORIZONTAL_NORMAL_Z )
 		{
+			pm.plane.normal[2] = 0;
+#line 2816
 			blocked |= 2;		// step / wall
 		}
 
@@ -2925,16 +2999,20 @@ int CGameMovement::TryPlayerMove( Vector *pFirstDest, trace_t *pFirstTrace )
 	float fSlamVol = 0.0f;
 
 	float fLateralStoppingAmount = primal_velocity.Length2D() - mv->m_vecVelocity.Length2D();
-	if ( fLateralStoppingAmount > PLAYER_MAX_SAFE_FALL_SPEED * 2.0f )
+	if ( fLateralStoppingAmount > g_pGameRules->CalcMaxSafeFallSpeed() * 2.0f )
 	{
 		fSlamVol = 1.0f;
 	}
-	else if ( fLateralStoppingAmount > PLAYER_MAX_SAFE_FALL_SPEED )
+	else if ( fLateralStoppingAmount > g_pGameRules->CalcMaxSafeFallSpeed() )
 	{
 		fSlamVol = 0.85f;
 	}
 
-	PlayerRoughLandingEffects( fSlamVol );
+	if ( fSlamVol > 0.0f )
+	{
+		PlayerRoughLandingEffects( fSlamVol );
+	}
+#line 2938
 
 	return blocked;
 }
@@ -3228,7 +3306,7 @@ void CGameMovement::AddGravity( void )
 		ent_gravity = 1.0;
 
 	// Add gravity incorrectly
-	mv->m_vecVelocity[2] -= (ent_gravity * sv_gravity.GetFloat() * gpGlobals->frametime);
+	mv->m_vecVelocity[2] -= (ent_gravity * GetCurrentGravity() * gpGlobals->frametime);
 	mv->m_vecVelocity[2] += player->GetBaseVelocity()[2] * gpGlobals->frametime;
 	Vector temp = player->GetBaseVelocity();
 	temp[2] = 0;
@@ -3575,7 +3653,7 @@ int CGameMovement::CheckStuck( void )
 	// Only an issue on the client.
 	idx = player->IsServer() ? 0 : 1;
 
-	fTime = Plat_FloatTime();
+	fTime = engine->Time();
 	// Too soon?
 	if ( m_flStuckCheckTime[ player->entindex() ][ idx ] >=  fTime - CHECKSTUCK_MINTIME )
 	{
@@ -3788,16 +3866,31 @@ void CGameMovement::SetGroundEntity( trace_t *pm )
 	}
 }
 
+static inline void DoTrace( ITraceListData *pTraceListData, const Ray_t &ray, uint32 fMask, ITraceFilter *filter, trace_t *ptr, int *counter )
+{
+	++*counter;
+
+	if ( pTraceListData && pTraceListData->CanTraceRay(ray) )
+	{
+		enginetrace->TraceRayAgainstLeafAndEntityList( ray, pTraceListData, fMask, filter, ptr );
+	}
+	else
+	{
+		enginetrace->TraceRay( ray, fMask, filter, ptr );
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Traces the player's collision bounds in quadrants, looking for a plane that
-// can be stood upon (normal's z >= 0.7f).  Regardless of success or failure,
+// can be stood upon (normal's z >= flStandableZ).  Regardless of success or failure,
+#line 3794
 // replace the fraction and endpos with the original ones, so we don't try to
 // move the player down to the new floor and get stuck on a leaning wall that
 // the original trace hit first.
 //-----------------------------------------------------------------------------
-void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vector& minsSrc,
-							  const Vector& maxsSrc, IHandleEntity *player, unsigned int fMask,
-							  int collisionGroup, trace_t& pm )
+void TracePlayerBBoxForGround( ITraceListData *pTraceListData, const Vector& start, const Vector& end, const Vector& minsSrc,
+							  const Vector& maxsSrc, unsigned int fMask,
+							  ITraceFilter *filter, trace_t& pm, float minGroundNormalZ, bool overwriteEndpos, int *pCounter )
 {
 	VPROF( "TracePlayerBBoxForGround" );
 
@@ -3811,11 +3904,15 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	mins = minsSrc;
 	maxs.Init( MIN( 0, maxsSrc.x ), MIN( 0, maxsSrc.y ), maxsSrc.z );
 	ray.Init( start, end, mins, maxs );
-	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
+	DoTrace( pTraceListData, ray, fMask, filter, &pm, pCounter );
+	if ( pm.m_pEnt && pm.plane.normal[2] >= minGroundNormalZ)
 	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
+		if ( overwriteEndpos )
+		{
+			pm.fraction = fraction;
+			pm.endpos = endpos;
+		}
+#line 3819
 		return;
 	}
 
@@ -3823,11 +3920,15 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	mins.Init( MAX( 0, minsSrc.x ), MAX( 0, minsSrc.y ), minsSrc.z );
 	maxs = maxsSrc;
 	ray.Init( start, end, mins, maxs );
-	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
+	DoTrace( pTraceListData, ray, fMask, filter, &pm, pCounter );
+	if ( pm.m_pEnt && pm.plane.normal[2] >= minGroundNormalZ)
 	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
+		if ( overwriteEndpos )
+		{
+			pm.fraction = fraction;
+			pm.endpos = endpos;
+		}
+#line 3831
 		return;
 	}
 
@@ -3835,11 +3936,15 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	mins.Init( minsSrc.x, MAX( 0, minsSrc.y ), minsSrc.z );
 	maxs.Init( MIN( 0, maxsSrc.x ), maxsSrc.y, maxsSrc.z );
 	ray.Init( start, end, mins, maxs );
-	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
+	DoTrace( pTraceListData, ray, fMask, filter, &pm, pCounter );
 	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
 	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
+		if ( overwriteEndpos )
+		{
+			pm.fraction = fraction;
+			pm.endpos = endpos;
+		}
+#line 3843
 		return;
 	}
 
@@ -3847,82 +3952,24 @@ void TracePlayerBBoxForGround( const Vector& start, const Vector& end, const Vec
 	mins.Init( MAX( 0, minsSrc.x ), minsSrc.y, minsSrc.z );
 	maxs.Init( maxsSrc.x, MIN( 0, maxsSrc.y ), maxsSrc.z );
 	ray.Init( start, end, mins, maxs );
-	UTIL_TraceRay( ray, fMask, player, collisionGroup, &pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
+	DoTrace( pTraceListData, ray, fMask, filter, &pm, pCounter );
+	if ( pm.m_pEnt && pm.plane.normal[2] >= minGroundNormalZ)
 	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
+		if ( overwriteEndpos )
+		{
+			pm.fraction = fraction;
+			pm.endpos = endpos;
+		}
 		return;
 	}
 
-	pm.fraction = fraction;
-	pm.endpos = endpos;
-}
-
-//-----------------------------------------------------------------------------
-// Traces the player's collision bounds in quadrants, looking for a plane that
-// can be stood upon (normal's z >= 0.7f).  Regardless of success or failure,
-// replace the fraction and endpos with the original ones, so we don't try to
-// move the player down to the new floor and get stuck on a leaning wall that
-// the original trace hit first.
-//-----------------------------------------------------------------------------
-void CGameMovement::TryTouchGroundInQuadrants( const Vector& start, const Vector& end, unsigned int fMask, int collisionGroup, trace_t& pm )
-{
-	VPROF( "CGameMovement::TryTouchGroundInQuadrants" );
-
-	Vector mins, maxs;
-	Vector minsSrc = GetPlayerMins();
-	Vector maxsSrc = GetPlayerMaxs();
-
-	float fraction = pm.fraction;
-	Vector endpos = pm.endpos;
-
-	// Check the -x, -y quadrant
-	mins = minsSrc;
-	maxs.Init( MIN( 0, maxsSrc.x ), MIN( 0, maxsSrc.y ), maxsSrc.z );
-	TryTouchGround( start, end, mins, maxs, fMask, collisionGroup, pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
+	if ( overwriteEndpos )
+#line 3852
 	{
 		pm.fraction = fraction;
 		pm.endpos = endpos;
-		return;
 	}
-
-	// Check the +x, +y quadrant
-	mins.Init( MAX( 0, minsSrc.x ), MAX( 0, minsSrc.y ), minsSrc.z );
-	maxs = maxsSrc;
-	TryTouchGround( start, end, mins, maxs, fMask, collisionGroup, pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
-	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
-		return;
-	}
-
-	// Check the -x, +y quadrant
-	mins.Init( minsSrc.x, MAX( 0, minsSrc.y ), minsSrc.z );
-	maxs.Init( MIN( 0, maxsSrc.x ), maxsSrc.y, maxsSrc.z );
-	TryTouchGround( start, end, mins, maxs, fMask, collisionGroup, pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
-	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
-		return;
-	}
-
-	// Check the +x, -y quadrant
-	mins.Init( MAX( 0, minsSrc.x ), minsSrc.y, minsSrc.z );
-	maxs.Init( maxsSrc.x, MIN( 0, maxsSrc.y ), maxsSrc.z );
-	TryTouchGround( start, end, mins, maxs, fMask, collisionGroup, pm );
-	if ( pm.m_pEnt && pm.plane.normal[2] >= 0.7)
-	{
-		pm.fraction = fraction;
-		pm.endpos = endpos;
-		return;
-	}
-
-	pm.fraction = fraction;
-	pm.endpos = endpos;
+#line 3926
 }
 
 //-----------------------------------------------------------------------------
@@ -3965,7 +4012,7 @@ void CGameMovement::CategorizePosition( void )
 	// Shooting up really fast.  Definitely not on ground.
 	// On ladder moving up, so not on ground either
 	// NOTE: 145 is a jump.
-#define NON_JUMP_VELOCITY 140.0f
+#define NON_JUMP_VELOCITY 320.0f
 
 	float zvel = mv->m_vecVelocity[2];
 	bool bMovingUp = zvel > 0.0f;
@@ -3987,24 +4034,43 @@ void CGameMovement::CategorizePosition( void )
 		}
 	}
 
+	// NOTE YWB 7/5/07:  Since we're already doing a traceline here, we'll subsume the StayOnGround (stair debouncing) check into the main traceline we do here to see what we're standing on
+	bool bUnderwater = ( player->GetWaterLevel() >= WL_Eyes );
+	bool bMoveToEndPos = false;
+	if ( player->GetMoveType() == MOVETYPE_WALK && 
+		player->GetGroundEntity() != NULL && !bUnderwater )
+	{
+		// if walking and still think we're on ground, we'll extend trace down by stepsize so we don't bounce down slopes
+		bMoveToEndPos = true;
+		point.z -= player->m_Local.m_flStepSize;
+	}
+
+#line 3990
 	// Was on ground, but now suddenly am not
 	if ( bMovingUpRapidly || 
 		( bMovingUp && player->GetMoveType() == MOVETYPE_LADDER ) )   
 	{
 		SetGroundEntity( NULL );
+		bMoveToEndPos = false;
+#line 3995
 	}
 	else
 	{
 		// Try and move down.
-		TryTouchGround( bumpOrigin, point, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
-		
+		TracePlayerBBox( bumpOrigin, point, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+
 		// Was on ground, but now suddenly am not.  If we hit a steep plane, we are not on ground
-		if ( !pm.m_pEnt || pm.plane.normal[2] < 0.7 )
+		float flStandableZ = 0.7;
+
+		if ( !CheckValidStandableGroundCandidate( pm, flStandableZ ) )
 		{
 			// Test four sub-boxes, to see if any of them would have found shallower slope we could actually stand on
-			TryTouchGroundInQuadrants( bumpOrigin, point, MASK_PLAYERSOLID, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
-
-			if ( !pm.m_pEnt || pm.plane.normal[2] < 0.7 )
+			ITraceFilter *pFilter = LockTraceFilter( COLLISION_GROUP_PLAYER_MOVEMENT );
+			TracePlayerBBoxForGround( m_pTraceListData, bumpOrigin, point, GetPlayerMins(), 
+				GetPlayerMaxs(), PlayerSolidMask(), pFilter, pm, flStandableZ, true, &m_nTraceCount );
+			UnlockTraceFilter( pFilter );
+			if ( !CheckValidStandableGroundCandidate( pm, flStandableZ ) )
+#line 4008
 			{
 				SetGroundEntity( NULL );
 				// probably want to add a check for a +z velocity too!
@@ -4013,6 +4079,8 @@ void CGameMovement::CategorizePosition( void )
 				{
 					player->m_surfaceFriction = 0.25f;
 				}
+				bMoveToEndPos = false;
+#line 4016
 			}
 			else
 			{
@@ -4025,7 +4093,7 @@ void CGameMovement::CategorizePosition( void )
 		}
 
 #ifndef CLIENT_DLL
-		
+
 		//Adrian: vehicle code handles for us.
 		if ( player->IsInAVehicle() == false )
 		{
@@ -4048,6 +4116,33 @@ void CGameMovement::CategorizePosition( void )
 		}
 #endif
 	}
+
+	// YWB:  This logic block essentially lifted from StayOnGround implementation
+	if ( bMoveToEndPos &&
+		!pm.startsolid &&				// not sure we need this check as fraction would == 0.0f?
+		pm.fraction > 0.0f &&			// must go somewhere
+		pm.fraction < 1.0f ) 			// must hit something
+	{
+		mv->SetAbsOrigin( pm.endpos );
+	}
+}
+
+bool CGameMovement::CheckValidStandableGroundCandidate( trace_t &pm, float flStandableZ )
+{
+	//if the trace didn't hit or it hit something bogus, it's not standable.
+	if ( !pm.DidHit() || !pm.m_pEnt )
+		return false;
+
+	//players are a special case. Strictly speaking they ARE standable. Note this is not 
+	//where we check for and prevent stacks of players, this is just an answer to the question
+	//can I stand on this thing, and in the case of players the answer is Yes until 
+	//we prove otherwise elsewhere in code.
+	if ( pm.m_pEnt->IsPlayer() )
+		return true;
+	
+	//can't stand if the floor is too steep.
+	return ( pm.plane.normal[2] >= flStandableZ );
+#line 4051
 }
 
 //-----------------------------------------------------------------------------
@@ -4087,7 +4182,7 @@ void CGameMovement::CheckFalling( void )
 				player->m_Local.m_flFallVelocity = MAX( 0.1f, player->m_Local.m_flFallVelocity );
 			}
 
-			if ( player->m_Local.m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED )
+			if ( player->m_Local.m_flFallVelocity > g_pGameRules->CalcMaxSafeFallSpeed() )
 			{
 				//
 				// If they hit the ground going this fast they may take damage (and die).
@@ -4095,7 +4190,7 @@ void CGameMovement::CheckFalling( void )
 				bAlive = MoveHelper( )->PlayerFallingDamage();
 				fvol = 1.0;
 			}
-			else if ( player->m_Local.m_flFallVelocity > PLAYER_MAX_SAFE_FALL_SPEED / 2 )
+			else if ( player->m_Local.m_flFallVelocity > g_pGameRules->CalcMaxSafeFallSpeed() / 2 )
 			{
 				fvol = 0.85;
 			}
@@ -4119,7 +4214,7 @@ void CGameMovement::CheckFalling( void )
 	//
 	// Clear the fall velocity so the impact doesn't happen again.
 	//
-	player->m_Local.m_flFallVelocity = 0;
+	if ( player->GetGroundEntity() ) player->m_Local.m_flFallVelocity = 0;
 }
 
 void CGameMovement::PlayerRoughLandingEffects( float fvol )
@@ -4131,7 +4226,7 @@ void CGameMovement::PlayerRoughLandingEffects( float fvol )
 		player->m_flStepSoundTime = 400;
 
 		// Play step sound for current texture.
-		player->PlayStepSound( (Vector &)mv->GetAbsOrigin(), player->m_pSurfaceData, fvol, true );
+		player->PlayStepSound( (Vector &)mv->GetAbsOrigin(), player->m_pSurfaceData, MAX( 0.1f, fvol ), false );
 
 		//
 		// Knock the screen around a little bit, temporary effect.
@@ -4364,14 +4459,14 @@ void CGameMovement::FinishDuck( void )
 		for ( int i = 0; i < 3; i++ )
 		{
 			Vector org = mv->GetAbsOrigin();
-			org[ i ]-= ( VEC_DUCK_HULL_MIN[i] - VEC_HULL_MIN[i] );
+			org[ i ]-= ( VEC_DUCK_HULL_MIN_SCALED( player )[i] - VEC_HULL_MIN_SCALED( player )[i] );
 			mv->SetAbsOrigin( org );
 		}
 	}
 	else
 	{
-		Vector hullSizeNormal = VEC_HULL_MAX - VEC_HULL_MIN;
-		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX - VEC_DUCK_HULL_MIN;
+		Vector hullSizeNormal = VEC_HULL_MAX_SCALED( player ) - VEC_HULL_MIN_SCALED( player );
+		Vector hullSizeCrouch = VEC_DUCK_HULL_MAX_SCALED( player ) - VEC_DUCK_HULL_MIN_SCALED( player );
 		Vector viewDelta = ( hullSizeNormal - hullSizeCrouch );
 		Vector out;
    		VectorAdd( mv->GetAbsOrigin(), viewDelta, out );
@@ -4387,6 +4482,11 @@ void CGameMovement::FinishDuck( void )
 
 	// Recategorize position since ducking can change origin
 	CategorizePosition();
+
+#ifndef CLIENT_DLL
+	ToBlackMesaPlayer( player )->OnFinishDuck();
+#endif
+#line 4390
 }
 
 //-----------------------------------------------------------------------------
@@ -4496,6 +4596,7 @@ void CGameMovement::Duck( void )
 	bool bInDuck = ( player->GetFlags() & FL_DUCKING ) ? true : false;
 	bool bDuckJump = ( player->m_Local.m_flJumpTime > 0.0f );
 	bool bDuckJumpTime = ( player->m_Local.m_flDuckJumpTime > 0.0f );
+	bool bUnducking = ( player->m_Local.m_bDucked && player->m_Local.m_bDucking );
 
 	if ( mv->m_nButtons & IN_DUCK )
 	{
@@ -4519,20 +4620,21 @@ void CGameMovement::Duck( void )
 		// DUCK
 		if ( ( mv->m_nButtons & IN_DUCK ) || bDuckJump )
 		{
-// XBOX SERVER ONLY
-#if !defined(CLIENT_DLL)
-			if ( IsX360() && buttonsPressed & IN_DUCK )
+			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag )
 			{
-				// Hinting logic
-				if ( player->GetToggledDuckState() && player->m_nNumCrouches < NUM_CROUCH_HINTS )
-				{
-					UTIL_HudHintText( player, "#Valve_Hint_Crouch" );
-					player->m_nNumCrouches++;
-				}
+				// Invert time if pressed again before fully unducked
+				float unduckMilliseconds = 1000.0f * TIME_TO_UNDUCK;
+				float duckMilliseconds = 1000.0f * TIME_TO_DUCK;
+				float elapsedMilliseconds = GAMEMOVEMENT_DUCK_TIME - player->m_Local.m_flDucktime;
+
+				float fracUnducked = elapsedMilliseconds / unduckMilliseconds;
+				float remainingDuckMilliseconds = fracUnducked * duckMilliseconds;
+
+				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME - duckMilliseconds + remainingDuckMilliseconds;
 			}
-#endif
+			player->m_Local.m_bDuckFlag = false;
 			// Have the duck button pressed, but the player currently isn't in the duck position.
-			if ( ( buttonsPressed & IN_DUCK ) && !bInDuck && !bDuckJump && !bDuckJumpTime )
+			if ( ( buttonsPressed & IN_DUCK ) && !bDuckJump && !bInDuck && !bDuckJumpTime )
 			{
 				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
 				player->m_Local.m_bDucking = true;
@@ -4545,7 +4647,7 @@ void CGameMovement::Duck( void )
 				float flDuckSeconds = flDuckMilliseconds * 0.001f;
 				
 				// Finish in duck transition when transition time is over, in "duck", in air.
-				if ( ( flDuckSeconds > TIME_TO_DUCK ) || bInDuck || bInAir )
+				if ( ( flDuckSeconds > TIME_TO_DUCK ) || bInAir )
 				{
 					FinishDuck();
 				}
@@ -4654,6 +4756,8 @@ void CGameMovement::Duck( void )
 							SetDuckedEyeOffset( flDuckFraction );
 							player->m_Local.m_bDucking = true;
 						}
+
+						player->m_Local.m_bDuckFlag = true;
 					}
 				}
 				else
@@ -4694,6 +4798,7 @@ void CGameMovement::Duck( void )
 		}
 	}
 }
+#line 4697
 
 static ConVar sv_optimizedmovement( "sv_optimizedmovement", "1", FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY );
 
@@ -4717,10 +4822,11 @@ void CGameMovement::PlayerMove( void )
 	AngleVectors (mv->m_vecViewAngles, &m_vecForward, &m_vecRight, &m_vecUp );  // Determine movement angles
 
 	// Always try and unstick us unless we are using a couple of the movement modes
-	if ( player->GetMoveType() != MOVETYPE_NOCLIP && 
-		 player->GetMoveType() != MOVETYPE_NONE && 		 
-		 player->GetMoveType() != MOVETYPE_ISOMETRIC && 
-		 player->GetMoveType() != MOVETYPE_OBSERVER && 
+	MoveType_t moveType = player->GetMoveType();
+	if ( moveType != MOVETYPE_NOCLIP && 
+		 moveType != MOVETYPE_NONE && 		 
+		 moveType != MOVETYPE_ISOMETRIC && 
+		 moveType != MOVETYPE_OBSERVER && 
 		 !player->pl.deadflag )
 	{
 		if ( CheckInterval( STUCK ) )
@@ -5056,16 +5162,4 @@ bool CGameMovement::GameHasLadders() const
 
 
 
-
-//-----------------------------------------------------------------------------
-// Purpose: overridded by game classes to limit results (to standable objects for example)
-//-----------------------------------------------------------------------------
-void  CGameMovement::TryTouchGround( const Vector& start, const Vector& end, const Vector& mins, const Vector& maxs, unsigned int fMask, int collisionGroup, trace_t& pm )
-{
-	VPROF( "CGameMovement::TryTouchGround" );
-
-	Ray_t ray;
-	ray.Init( start, end, mins, maxs );
-	UTIL_TraceRay( ray, fMask, mv->m_nPlayerHandle.Get(), collisionGroup, &pm );
-}
 

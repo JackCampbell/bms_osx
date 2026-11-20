@@ -73,7 +73,7 @@ void MPTimeLimitCallback( IConVar *var, const char *pOldString, float flOldValue
 }
 #endif 
 
-ConVar mp_timelimit( "mp_timelimit", "0", FCVAR_NOTIFY|FCVAR_REPLICATED, "game time per map in minutes"
+ConVar mp_timelimit( "mp_timelimit", "0", FCVAR_NOTIFY|FCVAR_REPLICATED, "game time per map in seconds"
 #ifdef GAME_DLL
 					, MPTimeLimitCallback 
 #endif
@@ -253,6 +253,15 @@ bool CMultiplayRules::Damage_ShouldNotBleed( int iDmgType )
 	return ( ( iDmgType & ( DMG_POISON | DMG_ACID ) ) != 0 );
 }
 
+#ifndef CLIENT_DLL
+static void OnChangeNextlevel( IConVar *var, const char *pOldValue, float flOldValue )
+{
+	CMultiplayRules *pRules = dynamic_cast< CMultiplayRules * >( g_pGameRules );
+	pRules->AnnounceNextlevelToClients();
+}
+#endif
+
+#line 256
 //*********************************************************
 // Rules for the half-life multiplayer game.
 //*********************************************************
@@ -303,6 +312,8 @@ CMultiplayRules::CMultiplayRules()
 
 	nextlevel.SetValue( "" );
 	LoadMapCycleFile();
+	nextlevel.InstallChangeCallback( OnChangeNextlevel );
+#line 306
 
 #endif
 
@@ -487,7 +498,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
 			return false;
 		}
 
-		if ( pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
+		if ( V_atoi( engine->GetClientConVarValue( pPlayer->entindex(), "cl_weapon_autoswitch" ) ) && pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
+#line 491
 		{
 			return true;
 		}
@@ -835,11 +847,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
 						// If the inflictor is the killer,  then it must be their current weapon doing the damage
 						if ( pScorer->GetActiveWeapon() )
 						{
-#ifdef HL1MP_DLL
 							killer_weapon_name = pScorer->GetActiveWeapon()->GetClassname();
-#else
-							killer_weapon_name = pScorer->GetActiveWeapon()->GetDeathNoticeName();
-#endif
+#line 843
 						}
 					}
 					else
@@ -862,6 +871,19 @@ ConVarRef suitcharger( "sk_suitcharger" );
 			{
 				killer_weapon_name += 4;
 			}
+			else if ( strncmp( killer_weapon_name, "npc_", 4 ) == 0 )
+			{
+				killer_weapon_name += 4;
+			}
+			else if ( strncmp( killer_weapon_name, "grenade_", 8 ) == 0 )
+			{
+				killer_weapon_name += 8;
+			}
+			else if ( strncmp( killer_weapon_name, "WEAPON_", 4 ) == 0 )
+			{
+				killer_weapon_name += 7;
+			}
+#line 865
 			else if ( strncmp( killer_weapon_name, "func_", 5 ) == 0 )
 			{
 				killer_weapon_name += 5;
@@ -873,11 +895,14 @@ ConVarRef suitcharger( "sk_suitcharger" );
 		{
 			event->SetInt("userid", pVictim->GetUserID() );
 			event->SetInt("attacker", killer_ID );
+			event->SetString("weapon", killer_weapon_name );
+			Vector vecVictim = pVictim->GetAbsOrigin();
+			event->SetFloat("victim_x", vecVictim.x );
+			event->SetFloat("victim_y", vecVictim.y );
+			event->SetFloat("victim_z", vecVictim.z );
 			event->SetInt("customkill", info.GetDamageCustom() );
 			event->SetInt("priority", 7 );	// HLTV event priority, not transmitted
-#ifdef HL1MP_DLL
-			event->SetString("weapon", killer_weapon_name );
-#endif			
+#line 881
 			gameeventmanager->FireEvent( event );
 		}
 

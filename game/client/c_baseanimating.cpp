@@ -54,6 +54,10 @@
 #include "replay/replay_ragdoll.h"
 #include "studio_stats.h"
 #include "tier1/callqueue.h"
+#include "bms_gib_manager_client.h"
+#include "bms_ragdoll_manager.h"
+#include "bms/bms_codelights.h"
+#line 57
 
 #ifdef TF_CLIENT_DLL
 #include "c_tf_player.h"
@@ -92,7 +96,7 @@ bool NPC_IsImportantNPC( C_BaseAnimating *pAnimating );
 void VCollideWireframe_ChangeCallback( IConVar *pConVar, char const *pOldString, float flOldValue );
 
 ConVar vcollide_wireframe( "vcollide_wireframe", "0", FCVAR_CHEAT, "Render physics collision models in wireframe", VCollideWireframe_ChangeCallback );
-
+ConVar cl_clientragdoll_normalize_impact( "cl_clientragdoll_normalize_impact", "1", FCVAR_ARCHIVE, "Normalizes the impact force applied to client-side ragdolls to ensure consistent and stable physics reactions: 0 = Off, 1 = On" );
 bool C_AnimationLayer::IsActive( void )
 {
 	return (m_nOrder != C_BaseAnimatingOverlay::MAX_OVERLAYS);
@@ -201,11 +205,11 @@ IMPLEMENT_CLIENTCLASS_DT(C_BaseAnimating, DT_BaseAnimating, CBaseAnimating)
 	RecvPropEHandle(RECVINFO(m_hLightingOriginRelative)),
 
 	RecvPropDataTable( "serveranimdata", 0, 0, &REFERENCE_RECV_TABLE( DT_ServerAnimationData ) ),
-
 	RecvPropFloat( RECVINFO( m_fadeMinDist ) ), 
 	RecvPropFloat( RECVINFO( m_fadeMaxDist ) ), 
 	RecvPropFloat( RECVINFO( m_flFadeScale ) ), 
-
+	RecvPropInt( RECVINFO( m_nDeathFlags ) ),
+	RecvPropArray3( RECVINFO_ARRAY( m_ModulationColors ), RecvPropInt( RECVINFO( m_ModulationColors[0] ), 0, RecvProxy_IntToColor32 ) ),
 END_RECV_TABLE()
 
 BEGIN_PREDICTION_DATA( C_BaseAnimating )
@@ -256,7 +260,7 @@ BEGIN_PREDICTION_DATA( C_BaseAnimating )
 
 END_PREDICTION_DATA()
 
-LINK_ENTITY_TO_CLASS( client_ragdoll, C_ClientRagdoll );
+LINK_ENTITY_TO_CLASS_CLIENTONLY( client_ragdoll_legacy, C_ClientRagdoll );
 
 BEGIN_DATADESC( C_ClientRagdoll )
 	DEFINE_FIELD( m_bFadeOut, FIELD_BOOLEAN ),
@@ -293,13 +297,29 @@ C_ClientRagdoll::C_ClientRagdoll( bool bRestoring, bool fullInit )
 	m_bImportant = false;
 	m_bNoModelParticles = false;
 
-	SetClassname("client_ragdoll");
+	SetClassname("client_ragdoll_legacy");
 
-	if ( bRestoring == true )
+	m_gibParams.deathFlags = 0;
+	m_gibParams.ragdollType = 0;
+	m_gibParams.gibType = 0;
+	m_gibParams.health = 0;
+
+	if ( fullInit )
 	{
-		m_pRagdoll = new CRagdoll;
+		SetClassname("client_ragdoll_legacy");
+
+		if ( bRestoring == true )
+		{
+			m_pRagdoll = new CRagdoll;
+		}
 	}
 }
+
+C_ClientRagdoll *C_BaseAnimating::CreateClientRagdoll( bool bRestoring )
+{
+	return new C_ClientRagdoll( bRestoring );
+}
+#line 303
 
 void C_ClientRagdoll::OnSave( void )
 {
@@ -371,14 +391,47 @@ void C_ClientRagdoll::OnRestore( void )
 	
 	if ( m_bFadeOut == true )
 	{
-		s_RagdollLRU.MoveToTopOfLRU( this, m_bImportant );
+		if ( m_gibParams.ragdollType == 4 )
+			BlackMesaGibManager()->AddGib( this, m_gibParams.gibType );
+		else
+			s_pBlackMesaRagdollManager->AddRagdoll( this, (eBlackMesaRagdollType)m_gibParams.ragdollType );
 	}
+#line 376
 
 	NoteRagdollCreationTick( this );
 	
 	BaseClass::OnRestore();
 
 	RagdollMoved();
+}
+
+static inline bool IsReasonableImpactVector( const Vector &vec )
+{
+	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+}
+
+static inline float ClampImpactCoord( float flValue )
+{
+	if ( !IsFinite( flValue ) )
+		return -16383.9375f;
+
+	return clamp( flValue, -16383.9375f, 16383.9375f );
+}
+
+static inline Vector ClampImpactVectorLength( const Vector &vec, float flMaxLength )
+{
+	if ( IsReasonableImpactVector( vec ) )
+	{
+		float flLength = vec.Length();
+		if ( flLength > 0.0f )
+		{
+			Vector vecDir = vec;
+			VectorNormalize( vecDir );
+			return vecDir * MIN( flLength, flMaxLength );
+		}
+	}
+
+	return vec3_origin;
 }
 
 void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
@@ -390,30 +443,77 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 	if( !pPhysicsObject )
 		return;
 
-	Vector dir = pTrace->endpos - pTrace->startpos;
-
-	if ( iDamageType == DMG_BLAST )
+	if ( !cl_clientragdoll_normalize_impact.GetBool() )
 	{
-		dir *= 500;  // adjust impact strenght
+		Vector dir = pTrace->endpos - pTrace->startpos;
 
-		// apply force at object mass center
-		pPhysicsObject->ApplyForceCenter( dir );
+		if ( iDamageType == DMG_BLAST )
+		{
+			dir *= 500;  // adjust impact strenght
+
+			// apply force at object mass center
+			pPhysicsObject->ApplyForceCenter( dir );
+		}
+		else
+		{
+			Vector hitpos;  
+		
+			VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
+			VectorNormalize( dir );
+
+			dir *= 4000;  // adjust impact strenght
+
+			// apply force where we hit it
+			pPhysicsObject->ApplyForceOffset( dir, hitpos );	
+		}
+
+		m_pRagdoll->ResetRagdollSleepAfterTime();
+		return;
+	}
+
+	if ( !IsReasonableImpactVector( pTrace->startpos ) || !IsReasonableImpactVector( pTrace->endpos ) )
+		return;
+
+	Vector vecStart = pTrace->startpos;
+	for ( int i = 0; i < 3; i++ )
+	{
+		vecStart[i] = ClampImpactCoord( vecStart[i] );
+	}
+
+	Vector vecEnd = pTrace->endpos;
+	for ( int i = 0; i < 3; i++ )
+	{
+		vecEnd[i] = ClampImpactCoord( vecEnd[i] );
+	}
+
+	Vector dir = vecEnd - vecStart;
+	Vector hitpos;
+
+	if ( iDamageType & DMG_BLAST )
+	{
+		hitpos = vecStart;
 	}
 	else
 	{
-		Vector hitpos;  
-	
-		VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
-		VectorNormalize( dir );
-
-		dir *= 4000;  // adjust impact strenght
-
-		// apply force where we hit it
-		pPhysicsObject->ApplyForceOffset( dir, hitpos );	
+		VectorMA( vecStart, pTrace->fraction, dir, hitpos );
+		hitpos.x = ClampImpactCoord( hitpos.x );
+		hitpos.y = ClampImpactCoord( hitpos.y );
+		hitpos.z = ClampImpactCoord( hitpos.z );
 	}
+
+	float flMinForce = RandomFloat( 1024.0f, 2048.0f );
+	float flForce = ( ( iDamageType & DMG_BLAST ) ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
+	flForce = MAX( flForce, flMinForce );
+
+	VectorNormalize( dir );
+	dir = ClampImpactVectorLength( dir * flForce, 65536.0f );
+
+	// apply force where we hit it
+	pPhysicsObject->ApplyForceOffset( dir, hitpos );
 
 	m_pRagdoll->ResetRagdollSleepAfterTime();
 }
+#line 417
 
 ConVar g_debug_ragdoll_visualize( "g_debug_ragdoll_visualize", "0", FCVAR_CHEAT );
 
@@ -665,6 +765,79 @@ class C_BaseAnimatingGameSystem : public CAutoGameSystem
 		}
 	}
 } g_BaseAnimatingGameSystem;
+
+BEGIN_DATADESC( C_BaseAnimating )
+	DEFINE_FIELD( m_mdlDetailFx.bIntialized, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_mdlDetailFx.bActive, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_mdlDetailFx.nType, FIELD_SHORT ),
+	DEFINE_FIELD( m_mdlDetailFx.endTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_mdlDetailFx.sOffset, FIELD_FLOAT ),
+	DEFINE_FIELD( m_mdlDetailFx.tOffset, FIELD_FLOAT ),
+	DEFINE_FIELD( m_mdlDetailFx.scale, FIELD_FLOAT ),
+END_DATADESC()
+
+extern ConVar cl_mdldetailfx_blood_time;
+extern ConVar cl_mdldetailfx_slime_time;
+
+#define MDLDETAILFX_RAGDOLL_TIME	666.0f
+
+bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
+{
+	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
+	{
+		ClearMdlDetailFx();
+		m_mdlDetailFx.bIntialized = false;
+		m_mdlDetailFx.bActive = true;
+		m_mdlDetailFx.nType = start.nType;
+	}
+
+	float flDuration = start.flDuration;
+	if ( flDuration <= 0.0f )
+	{
+		if ( IsRagdoll() )
+		{
+			flDuration = MDLDETAILFX_RAGDOLL_TIME;
+		}
+		else if ( m_mdlDetailFx.nType == 2 )
+		{
+			flDuration = cl_mdldetailfx_slime_time.GetFloat();
+		}
+		else
+		{
+			flDuration = cl_mdldetailfx_blood_time.GetFloat();
+		}
+	}
+
+	m_mdlDetailFx.endTime = flDuration + gpGlobals->curtime;
+	return true;
+}
+
+bool C_BaseAnimating::SetMdlDetailFxTransform( const Vector &vecTransform )
+{
+	m_mdlDetailFx.bIntialized = true;
+	m_mdlDetailFx.sOffset = vecTransform.x;
+	m_mdlDetailFx.tOffset = vecTransform.y;
+	m_mdlDetailFx.scale = vecTransform.z;
+	return true;
+}
+
+void C_BaseAnimating::CopyMdlDetailFx( C_BaseAnimating *pOther )
+{
+	if ( !pOther )
+		return;
+
+	memcpy( &m_mdlDetailFx, pOther->GetMdlDetailFx(), sizeof( m_mdlDetailFx ) );
+	if ( IsRagdoll() )
+	{
+		m_mdlDetailFx.endTime = MDLDETAILFX_RAGDOLL_TIME + gpGlobals->curtime;
+	}
+}
+
+void C_BaseAnimating::ClearMdlDetailFx( void )
+{
+	memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
+}
+#line 668
 
 
 //-----------------------------------------------------------------------------
@@ -3779,41 +3952,42 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		{
 			int iAttachment = -1;
 			int iAttachType = PATTACH_ABSORIGIN_FOLLOW;
-			char token[256];
 			char szParticleEffect[256];
+			CSplitString splitString( options, " " );
+
+			if ( splitString.Count() < 2 )
+			{
+				Warning( "Invalid options specified for AE_CL_CREATE_PARTICLE_EFFECT event. Must specify \"<particle effect name> <attachment type> <attachment point>\"\n" );
+				return;
+			}
 
 			// Get the particle effect name
-			const char *p = options;
-			p = nexttoken(token, p, ' ');
-
-			const char* mtoken = ModifyEventParticles( token );
+			const char* mtoken = ModifyEventParticles( splitString[0] );
 			if ( !mtoken || mtoken[0] == '\0' )
 				return;
-			Q_strncpy( szParticleEffect, mtoken, sizeof(szParticleEffect) );
+			V_strncpy( szParticleEffect, mtoken, sizeof(szParticleEffect) );
 
-			// Get the attachment type
-			p = nexttoken(token, p, ' ');
-
-			iAttachType = GetAttachTypeFromString( token );
+			const char *pszAttachType = splitString[1];
+			iAttachType = GetAttachTypeFromString( pszAttachType );
 			if ( iAttachType == -1 )
 			{
-				Warning("Invalid attach type specified for particle effect anim event. Trying to spawn effect '%s' with attach type of '%s'\n", szParticleEffect, token );
+				Warning( "Invalid attach type specified for AE_CL_CREATE_PARTICLE_EFFECT event. Trying to spawn effect '%s' with attach type of '%s'\n", szParticleEffect, pszAttachType );
 				return;
 			}
 
 			// Get the attachment point index
-			p = nexttoken(token, p, ' ');
-			if ( token[0] )
+			if ( splitString.Count() > 2 )
 			{
-				iAttachment = atoi(token);
+				const char *pszAttachment = splitString[2];
+				iAttachment = atoi( pszAttachment );
 
 				// See if we can find any attachment points matching the name
-				if ( token[0] != '0' && iAttachment == 0 )
+				if ( pszAttachment[0] != '0' && iAttachment == 0 )
 				{
-					iAttachment = LookupAttachment( token );
+					iAttachment = LookupAttachment( pszAttachment );
 					if ( iAttachment <= 0 )
 					{
-						Warning( "Failed to find attachment point specified for particle effect anim event. Trying to spawn effect '%s' on attachment named '%s'\n", szParticleEffect, token );
+						Warning( "Failed to find attachment point specified for AE_CL_CREATE_PARTICLE_EFFECT event. Trying to spawn effect '%s' on attachment named '%s'\n", szParticleEffect, pszAttachment );
 						return;
 					}
 				}
@@ -3824,19 +3998,72 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		}
 		break;
 
-	case AE_CL_PLAYSOUND:
+	case AE_CL_REMOVE_PARTICLE_EFFECT:
 		{
-			CLocalPlayerFilter filter;
-
-			if ( m_Attachments.Count() > 0)
+			int iAttachment = -1;
+			char szParticleEffect[256];
+			CSplitString splitString( options, " " );
+			if ( splitString.Count() < 1 )
 			{
-				GetAttachment( 1, attachOrigin, attachAngles );
-				EmitSound( filter, GetSoundSourceIndex(), options, &attachOrigin );
+				Warning( "Invalid options specified for AE_CL_REMOVE_PARTICLE_EFFECT event. Must specify \"<particle effect name> <attachment point>\"\n" );
+				return;
+			}
+
+			const char* mtoken = ModifyEventParticles( splitString[0] );
+			if ( !mtoken || mtoken[0] == '\0' )
+				return;
+			V_strncpy( szParticleEffect, mtoken, sizeof(szParticleEffect) );
+
+			if ( splitString.Count() > 1 )
+			{
+				const char *pszAttachment = splitString[1];
+				iAttachment = atoi( pszAttachment );
+
+				// See if we can find any attachment points matching the name
+				if ( pszAttachment[0] != '0' && iAttachment == 0 )
+				{
+					iAttachment = LookupAttachment( pszAttachment );
+					if ( iAttachment <= 0 )
+					{
+						Warning( "Failed to find attachment point specified for AE_CL_REMOVE_PARTICLE_EFFECT event. Trying to spawn effect '%s' on attachment named '%s'\n", szParticleEffect, pszAttachment );
+						return;
+					}
+				}
+			}
+			
+			if ( iAttachment != -1 )
+			{
+				ParticleProp()->StopParticlesWithNameAndAttachment( szParticleEffect, iAttachment );
 			}
 			else
 			{
-				EmitSound( filter, GetSoundSourceIndex(), options, &GetAbsOrigin() );
-			} 
+				// if no attachment specicied, just remove all particles with specified name from this entity
+				ParticleProp()->StopParticlesNamed( szParticleEffect );
+			}
+		}
+		break;
+
+#line 3827
+	case AE_CL_PLAYSOUND:
+		{
+			CLocalPlayerFilter filter;
+			char token[256] = "";
+			char szSoundName[256] = "";
+			attachOrigin = GetAbsOrigin();
+			const char *p = options;
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				Q_strncpy( szSoundName, token, sizeof( szSoundName ) );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+			{
+				int iAttachment = atoi( token );
+				if ( token[0] && iAttachment == 0 )
+					iAttachment = LookupAttachment( token );
+				if ( iAttachment != -1 )
+					GetAttachment( iAttachment, attachOrigin, attachAngles );
+			}
+			EmitSound( filter, GetSoundSourceIndex(), szSoundName, &attachOrigin );
 		}
 		break;
 	case AE_CL_STOPSOUND:
@@ -4021,10 +4248,63 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		}
 		break;
 
+	case AE_CL_CREATE_DLIGHT_EFFECT:
+		{
+			attachOrigin = GetAbsOrigin();
+
+			char token[256] = "";
+			const char *p = options;
+
+			p = nexttoken( token, p, ' ' );
+			int r = token[0] ? atoi( token ) : 0;
+			p = nexttoken( token, p, ' ' );
+			int g = token[0] ? atoi( token ) : 0;
+			p = nexttoken( token, p, ' ' );
+			int b = token[0] ? atoi( token ) : 255;
+			p = nexttoken( token, p, ' ' );
+			int exponent = token[0] ? atoi( token ) : 255;
+			p = nexttoken( token, p, ' ' );
+			int radius = token[0] ? atoi( token ) : 255;
+			p = nexttoken( token, p, ' ' );
+			int decay = token[0] ? atoi( token ) : 0;
+			p = nexttoken( token, p, ' ' );
+			int iAttachment = token[0] ? atoi( token ) : -1;
+			if ( token[0] )
+			{
+				iAttachment = atoi( token );
+				if ( token[0] && iAttachment == 0 )
+					iAttachment = LookupAttachment( token );
+				if ( iAttachment != -1 )
+					GetAttachment( iAttachment, attachOrigin, attachAngles );
+			}
+
+			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+			if ( pLight )
+			{
+				pLight->m_bActive = true;
+				pLight->m_nUnknown34[1] = 0;
+				CodeLightSetOrigin( pLight, attachOrigin );
+				pLight->m_flRange = radius;
+				pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
+				pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
+				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
+				float flIntensity = powf( 2.0f, exponent + 2.0f );
+				pLight->m_flMaxDist = flIntensity;
+				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+				pLight->m_Fades[1].m_bActive = true;
+				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
+				pLight->m_Fades[1].m_flMax = 0.0f;
+				pLight->m_Fades[1].m_flMin = flIntensity;
+				g_NewRenderer.AddCodeLight( pLight );
+			}
+		}
+		break;
+
 	default:
 		break;
 	}
 }
+#line 4028
 
 //-----------------------------------------------------------------------------
 // Purpose: These events are all obsolete events, left here to support old games.
@@ -4450,7 +4730,7 @@ void C_BaseAnimating::RagdollMoved( void )
 	SetCollisionBounds( mins, maxs );
 
 	// If the ragdoll moves, its render-to-texture shadow is dirty
-	InvalidatePhysicsRecursive( ANIMATION_CHANGED ); 
+	InvalidatePhysicsRecursive( BOUNDS_CHANGED ); 
 }
 
 
@@ -4463,10 +4743,10 @@ void C_BaseAnimating::VPhysicsUpdate( IPhysicsObject *pPhysics )
 	// is the ragdoll physics object, but I think it's pretty safe not to check
 	if (IsRagdoll())
 	{	 
-		m_pRagdoll->VPhysicsUpdate( pPhysics );
-		
-		RagdollMoved();
-
+		if ( m_pRagdoll->VPhysicsUpdate( pPhysics ) )
+		{
+			RagdollMoved();
+		}
 		return;
 	}
 
@@ -4636,23 +4916,57 @@ bool C_BaseAnimating::GetRagdollInitBoneArrays( matrix3x4_t *pDeltaBones0, matri
 	return bSuccess;
 }
 
-C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy()
+void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 {
-	//Adrian: We now create a separate entity that becomes this entity's ragdoll.
-	//That way the server side version of this entity can go away. 
-	//Plus we can hook save/restore code to these ragdolls so they don't fall on restore anymore.
-	C_ClientRagdoll *pRagdoll = new C_ClientRagdoll( false );
-	if ( pRagdoll == NULL )
-		return NULL;
+	CUtlVector< C_AnimationLayer > &layers = m_SequenceTransitioner.m_animationQueue;
+	layers.RemoveAll();
+	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
+	layers.AddMultipleToTail( nCount );
+	for ( int i = 0; i < nCount; i++ )
+	{
+		layers[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
+	}
+}
 
-	TermRopes();
+C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams &params, bool bHideSelf )
+{
+	if ( params.ragdollType == 4 )
+	{
+		if ( BlackMesaGibManager()->ShouldSuppressGib( this, params.gibType ) )
+		{
+			AddEffects( EF_NODRAW );
+			return NULL;
+		}
+	}
+	else if ( AddRagdollToFadeQueue() && s_pBlackMesaRagdollManager->ShouldSuppressRagdollCreation( this, (eBlackMesaRagdollType)params.ragdollType ) )
+	{
+		AddEffects( EF_NODRAW );
+		return NULL;
+	}
 
 	const model_t *model = GetModel();
 	const char *pModelName = modelinfo->GetModelName( model );
+	if ( !pModelName || modelinfo->GetModelIndex( pModelName ) == -1 )
+		return NULL;
+
+	//Adrian: We now create a separate entity that becomes this entity's ragdoll.
+	//That way the server side version of this entity can go away. 
+	//Plus we can hook save/restore code to these ragdolls so they don't fall on restore anymore.
+	C_ClientRagdoll *pRagdoll = CreateClientRagdoll( false );
+	if ( pRagdoll == NULL )
+		return NULL;
+
+	if ( !pRagdoll->SetClientRagdollParams( params ) )
+	{
+		ClientEntityList().AddToDeleteList( pRagdoll );
+		return NULL;
+	}
+
+	TermRopes();
 
 	if ( pRagdoll->InitializeAsClientEntity( pModelName, RENDER_GROUP_OPAQUE_ENTITY ) == false )
 	{
-		pRagdoll->Release();
+		ClientEntityList().AddToDeleteList( pRagdoll );
 		return NULL;
 	}
 
@@ -4666,16 +4980,23 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy()
 	pRagdoll->IgniteRagdoll( this );
 	pRagdoll->TransferDissolveFrom( this );
 	pRagdoll->InitModelEffects();
+	pRagdoll->m_flModelScale = m_flModelScale;
 
 	if ( AddRagdollToFadeQueue() == true )
 	{
 		pRagdoll->m_bImportant = NPC_IsImportantNPC( this );
-		s_RagdollLRU.MoveToTopOfLRU( pRagdoll, pRagdoll->m_bImportant );
+		if ( params.ragdollType == 4 )
+			BlackMesaGibManager()->AddGib( pRagdoll, params.gibType );
+		else
+			s_pBlackMesaRagdollManager->AddRagdoll( pRagdoll, (eBlackMesaRagdollType)params.ragdollType );
 		pRagdoll->m_bFadeOut = true;
 	}
 
-	m_builtRagdoll = true;
-	AddEffects( EF_NODRAW );
+	if ( bHideSelf )
+	{
+		m_builtRagdoll = true;
+		AddEffects( EF_NODRAW );
+	}
 
 	if ( IsEffectActive( EF_NOSHADOW ) )
 	{
@@ -4694,43 +5015,59 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy()
 
 	pRagdoll->SetModelName( AllocPooledString(pModelName) );
 	pRagdoll->SetModelScale( GetModelScale() );
+	pRagdoll->CopyRagdollAnimationLayers( this );
 	return pRagdoll;
 }
 
-C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient()
+C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollParams &params )
 {
+	StopParticleEffects( this );
 	MoveToLastReceivedPosition( true );
 	GetAbsOrigin();
 
-	C_BaseAnimating *pRagdoll = CreateRagdollCopy();
-	if ( pRagdoll )
+	C_BaseAnimating *pRagdoll = CreateRagdollCopy( params, true );
+	if ( !pRagdoll )
+		return NULL;
+
+	if ( GetSequence() == -1 )
 	{
-		matrix3x4_t boneDelta0[MAXSTUDIOBONES];
-		matrix3x4_t boneDelta1[MAXSTUDIOBONES];
-		matrix3x4_t currentBones[MAXSTUDIOBONES];
-		const float boneDt = 0.1f;
+		SetSequence( 0 );
+	}
 
-		bool bInitAsClient = false;
-		bool bInitBoneArrays = GetRagdollInitBoneArrays( boneDelta0, boneDelta1, currentBones, boneDt );
+	for ( int i = 0; i < 3; i++ )
+	{
+		pRagdoll->m_ModulationColors[i].r = params.unknown10[i][0];
+		pRagdoll->m_ModulationColors[i].g = params.unknown10[i][1];
+		pRagdoll->m_ModulationColors[i].b = params.unknown10[i][2];
+		pRagdoll->m_ModulationColors[i].a = params.unknown10[i][3];
+	}
 
-		if ( bInitBoneArrays )
-		{
-			bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt );
-		}
+	matrix3x4_t boneDelta0[MAXSTUDIOBONES];
+	matrix3x4_t boneDelta1[MAXSTUDIOBONES];
+	matrix3x4_t currentBones[MAXSTUDIOBONES];
+	const float boneDt = 0.1f;
 
-		if ( !bInitAsClient || !bInitBoneArrays )
-		{
-			Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
-					 pRagdoll, bInitBoneArrays, bInitAsClient );
-			pRagdoll->Release();
-			return NULL;
-		}
+	bool bInitAsClient = false;
+	bool bInitBoneArrays = GetRagdollInitBoneArrays( boneDelta0, boneDelta1, currentBones, boneDt );
+
+	if ( bInitBoneArrays )
+	{
+		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt, m_vecForce, m_nForceBone );
+	}
+
+	if ( !bInitAsClient || !bInitBoneArrays )
+	{
+		Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
+				 pRagdoll, bInitBoneArrays, bInitAsClient );
+		ClientEntityList().AddToDeleteList( pRagdoll );
+		return NULL;
 	}
 
 	return pRagdoll;
 }
+#line 4732
 
-bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, bool bFixedConstraints )
+bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, const matrix3x4_t *pDeltaBones1, const matrix3x4_t *pCurrentBonePosition, float boneDt, Vector vecForce, int nForceBone, bool bFixedConstraints )
 {
 	CStudioHdr *hdr = GetModelPtr();
 	if ( !hdr || m_pRagdoll || m_builtRagdoll )
@@ -4750,7 +5087,7 @@ bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, cons
 	// HACKHACK: force time to last interpolation position
 	m_flPlaybackRate = 1;
 	
-	m_pRagdoll = CreateRagdoll( this, hdr, m_vecForce, m_nForceBone, pDeltaBones0, pDeltaBones1, pCurrentBonePosition, boneDt, bFixedConstraints );
+	m_pRagdoll = CreateRagdoll( this, hdr, vecForce, nForceBone, pDeltaBones0, pDeltaBones1, pCurrentBonePosition, boneDt, bFixedConstraints );
 
 	// Cause the entity to recompute its shadow	type and make a
 	// version which only updates when physics state changes
@@ -4851,7 +5188,7 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// If there's a significant change, make sure the shadow updates
 	if ( modelchanged || (GetSequence() != m_nPrevSequence))
 	{
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED ); 
+		InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED ); 
 		m_nPrevSequence = GetSequence();
 	}
 
@@ -4867,8 +5204,14 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// build a ragdoll if necessary
 	if ( m_nRenderFX == kRenderFxRagdoll && !m_builtRagdoll )
 	{
-		BecomeRagdollOnClient();
+		SClientRagdollParams params;
+		params.deathFlags = m_nDeathFlags;
+		params.health = GetMaxHealth();
+		params.gibType = IsBaseCombatCharacter();
+		params.ragdollType = IsBaseCombatCharacter();
+		BecomeRagdollOnClient( params );
 	}
+#line 4872
 
 	//HACKHACK!!!
 	if ( m_nRenderFX == kRenderFxRagdoll && m_builtRagdoll == true )
@@ -4925,6 +5268,24 @@ int C_BaseAnimating::LookupAttachment( const char *pAttachmentName )
 	// UNDONE: Make the server do this too to be consistent.
 	return Studio_FindAttachment( hdr, pAttachmentName ) + 1;
 }
+
+//-----------------------------------------------------------------------------
+// Reset any global fields that are dependant on the sequence
+//-----------------------------------------------------------------------------
+void C_BaseAnimating::OnSequenceChanged( int nPrevSequence, int nNewSequence )
+{ 
+	CStudioHdr *pStudioHdr = GetModelPtr();
+	// Assert( pStudioHdr );
+	if ( pStudioHdr )
+	{
+		m_bSequenceLoops = ((GetSequenceFlags( pStudioHdr, GetSequence() ) & STUDIO_LOOPING) != 0);
+		m_flGroundSpeed = GetSequenceGroundSpeed( pStudioHdr, GetSequence() );
+
+		// FIXME: why is this called here?  Nothing should have changed to make this nessesary
+		SetEventIndexForSequence( pStudioHdr->pSeqdesc( GetSequence() ) );
+	}
+}
+#line 4928
 
 //-----------------------------------------------------------------------------
 // Purpose: Get a random index of an attachment point with the specified substring in its name
@@ -5126,7 +5487,8 @@ void C_BaseAnimating::SetCycle( float flCycle )
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::SetSequence( int nSequence )
 { 
-	if ( m_nSequence != nSequence )
+	int nPrevSequence = m_nSequence;
+	if ( nPrevSequence != nSequence )
 	{
 		/*
 		CStudioHdr *hdr = GetModelPtr();
@@ -5138,13 +5500,16 @@ void C_BaseAnimating::SetSequence( int nSequence )
 		*/
 
 		m_nSequence = nSequence; 
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED );
 		if ( m_bClientSideAnimation )
 		{
 			ClientSideAnimationChanged();
 		}
+
+		OnSequenceChanged( nPrevSequence, m_nSequence );
 	}
 }
+#line 5148
 
 
 //=========================================================
@@ -5222,6 +5587,12 @@ void C_BaseAnimating::StudioFrameAdvance()
 	}
 }
 
+int C_BaseAnimating::ExtractBbox( int sequence, Vector& mins, Vector& maxs )
+{
+	return ::ExtractBbox( GetModelPtr(), sequence, mins, maxs );
+}
+
+#line 5225
 float C_BaseAnimating::GetSequenceGroundSpeed( CStudioHdr *pStudioHdr, int iSequence )
 {
 	float t = SequenceDuration( pStudioHdr, iSequence );
@@ -6548,15 +6919,6 @@ void C_BaseAnimating::MoveBoneAttachments( C_BaseAnimating* attachTarget )
 			m_BoneAttachments.Remove(0);
 		}
 	}
-}
-
-C_ClientRagdoll *C_BaseAnimating::UnknownVirtual264( void )
-{
-	return NULL;
-}
-
-void C_BaseAnimating::UnknownVirtual271( int nOldSequence, int nNewSequence )
-{
 }
 
 bool C_ClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )

@@ -161,12 +161,10 @@ void CBaseCombatWeapon::GiveDefaultAmmo( void )
 	}
 }
 
-#ifdef GAME_DLL
 const weaponParams_t &CBaseCombatWeapon::GetWpnData( void ) const
 {
 	return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo );
 }
-#endif
 #line 163
 
 //-----------------------------------------------------------------------------
@@ -263,7 +261,7 @@ void CBaseCombatWeapon::Precache( void )
 	if ( ReadWeaponDataFromFileForSlot( filesystem, GetClassname(), &m_hWeaponFileInfo, GetEncryptionKey() ) )
 	{
 		// Get the ammo indexes for the ammo's specified in the data file
-#ifdef GAME_DLL
+#line 267
 		if ( GetWpnData().m_szPrimaryAmmo[0] )
 		{
 			m_iPrimaryAmmoType = GetAmmoDef()->Index( GetWpnData().m_szPrimaryAmmo );
@@ -281,34 +279,7 @@ void CBaseCombatWeapon::Precache( void )
 			}
 
 		}
-#else
-		if ( GetWpnData().szAmmo1[0] )
-		{
-			m_iPrimaryAmmoType = GetAmmoDef()->Index( GetWpnData().szAmmo1 );
-			if (m_iPrimaryAmmoType == -1)
-			{
-				Msg("ERROR: Weapon (%s) using undefined primary ammo type (%s)\n",GetClassname(), GetWpnData().szAmmo1);
-			}
- #if defined ( TF_DLL ) || defined ( TF_CLIENT_DLL )
-			// Ammo override
-			int iModUseMetalOverride = 0;
-			CALL_ATTRIB_HOOK_INT( iModUseMetalOverride, mod_use_metal_ammo_type );
-			if ( iModUseMetalOverride )
-			{
-				m_iPrimaryAmmoType = (int)TF_AMMO_METAL;
-			}
-#endif
- 		}
-		if ( GetWpnData().szAmmo2[0] )
-		{
-			m_iSecondaryAmmoType = GetAmmoDef()->Index( GetWpnData().szAmmo2 );
-			if (m_iSecondaryAmmoType == -1)
-			{
-				Msg("ERROR: Weapon (%s) using undefined secondary ammo type (%s)\n",GetClassname(),GetWpnData().szAmmo2);
-			}
-
-		}
-#endif
+#line 312
 #if defined( CLIENT_DLL )
 		gWR.LoadWeaponSprites( GetWeaponFileInfoHandle() );
 #endif
@@ -342,7 +313,7 @@ void CBaseCombatWeapon::Precache( void )
 	}
 }
 
-#ifdef GAME_DLL
+#line 346
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -560,264 +531,7 @@ int CBaseCombatWeapon::GetRumbleEffect() const
 {
 	return -1;
 }
-#else
-//-----------------------------------------------------------------------------
-// Purpose: Get my data in the file weapon info array
-//-----------------------------------------------------------------------------
-const FileWeaponInfo_t &CBaseCombatWeapon::GetWpnData( void ) const
-{
-	return *GetFileWeaponInfoFromHandle( m_hWeaponFileInfo );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetViewModel( int /*viewmodelindex = 0 -- this is ignored in the base class here*/ ) const
-{
-	return GetWpnData().szViewModel;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetWorldModel( void ) const
-{
-	return GetWpnData().szWorldModel;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetAnimPrefix( void ) const
-{
-	return GetWpnData().szAnimationPrefix;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-// Output : char const
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetPrintName( void ) const
-{
-	return GetWpnData().szPrintName;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetMaxClip1( void ) const
-{
-#if defined ( TF_DLL ) || defined ( TF_CLIENT_DLL )
-	int iModMaxClipOverride = 0;
-	CALL_ATTRIB_HOOK_INT( iModMaxClipOverride, mod_max_primary_clip_override );
-	if ( iModMaxClipOverride != 0 )
-		return iModMaxClipOverride;
-#endif
-
-	return GetWpnData().iMaxClip1;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetMaxClip2( void ) const
-{
-	return GetWpnData().iMaxClip2;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetDefaultClip1( void ) const
-{
-	return GetWpnData().iDefaultClip1;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetDefaultClip2( void ) const
-{
-	return GetWpnData().iDefaultClip2;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-bool CBaseCombatWeapon::UsesClipsForAmmo1( void ) const
-{
-	return ( GetMaxClip1() != WEAPON_NOCLIP );
-}
-
-bool CBaseCombatWeapon::IsMeleeWeapon() const
-{
-	return false;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-bool CBaseCombatWeapon::UsesClipsForAmmo2( void ) const
-{
-	return ( GetMaxClip2() != WEAPON_NOCLIP );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetWeight( void ) const
-{
-	return GetWpnData().iWeight;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Whether this weapon can be autoswitched to when the player runs out
-//			of ammo in their current weapon or they pick this weapon up.
-//-----------------------------------------------------------------------------
-bool CBaseCombatWeapon::AllowsAutoSwitchTo( void ) const
-{
-	return GetWpnData().bAutoSwitchTo;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Whether this weapon can be autoswitched away from when the player
-//			runs out of ammo in this weapon or picks up another weapon or ammo.
-//-----------------------------------------------------------------------------
-bool CBaseCombatWeapon::AllowsAutoSwitchFrom( void ) const
-{
-	return GetWpnData().bAutoSwitchFrom;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetWeaponFlags( void ) const
-{
-	return GetWpnData().iFlags;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetSlot( void ) const
-{
-	return GetWpnData().iSlot;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetPosition( void ) const
-{
-	return GetWpnData().iPosition;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Bucket and position used by the controller weapon selection
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetSlot_controller( void ) const
-{
-	return GetWpnData().iSlot;
-}
-
-int CBaseCombatWeapon::GetPosition_controller( void ) const
-{
-	return GetWpnData().iPosition;
-}
-
-float CBaseCombatWeapon::GetWeaponFov( void ) const
-{
-	return 0.0f;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetName( void ) const
-{
-	return GetWpnData().szClassName;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteActive( void ) const
-{
-	return GetWpnData().iconActive;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteInactive( void ) const
-{
-	return GetWpnData().iconInactive;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteAmmo( void ) const
-{
-	return GetWpnData().iconAmmo;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteAmmo2( void ) const
-{
-	return GetWpnData().iconAmmo2;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteCrosshair( void ) const
-{
-	return GetWpnData().iconCrosshair;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteAutoaim( void ) const
-{
-	return GetWpnData().iconAutoaim;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteZoomedCrosshair( void ) const
-{
-	return GetWpnData().iconZoomedCrosshair;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-CHudTexture const *CBaseCombatWeapon::GetSpriteZoomedAutoaim( void ) const
-{
-	return GetWpnData().iconZoomedAutoaim;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-const char *CBaseCombatWeapon::GetShootSound( int iIndex ) const
-{
-	return GetWpnData().aShootSounds[ iIndex ];
-}
-
-//-----------------------------------------------------------------------------
-// Purpose:
-//-----------------------------------------------------------------------------
-int CBaseCombatWeapon::GetRumbleEffect() const
-{
-	return GetWpnData().iRumbleEffect;
-}
-#endif // GAME_DLL
+#line 821
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -1752,11 +1466,13 @@ bool CBaseCombatWeapon::Holster( CBaseCombatWeapon *pSwitchingTo )
 	SetThink(NULL);
 
 	// Send holster animation
-	SendWeaponAnim( ACT_VM_HOLSTER );
+	// Send holster animation
+	Activity act = GetHolsterActivity();
+	SendWeaponAnim( GetHolsterActivity() );
 
 	// Some weapon's don't have holster anims yet, so detect that
 	float flSequenceDuration = 0;
-	if ( GetActivity() == ACT_VM_HOLSTER )
+	if ( GetActivity() == act )
 	{
 		flSequenceDuration = SequenceDuration();
 	}
@@ -2172,7 +1888,7 @@ void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /
 			EmitSound( filter, GetOwner()->entindex(), shootsound, NULL, soundtime ); 
 
 #if !defined( CLIENT_DLL )
-			if( sound_type == EMPTY )
+			if( ( sound_type == EMPTY || sound_type == SINGLE ) && !bSkipPrediction )
 			{
 				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), SOUNDENT_VOLUME_EMPTY, 0.2, GetOwner() );
 			}

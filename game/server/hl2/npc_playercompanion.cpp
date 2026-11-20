@@ -528,7 +528,9 @@ void CNPC_PlayerCompanion::DoCustomSpeechAI( void )
 	{
 		if ( m_SpeechWatch_PlayerLooking.Expired() )
 		{
-			SpeakIfAllowed( TLK_LOOK );
+			if ( !SpeakIfAllowed( TLK_VITALIDLE ) )
+				SpeakIfAllowed( TLK_LOOK );
+#line 532
 			m_SpeechWatch_PlayerLooking.Stop();
 		}
 	}
@@ -1444,7 +1446,7 @@ void CNPC_PlayerCompanion::HandleAnimEvent( animevent_t *pEvent )
 	}
 #endif // HL2_EPISODIC
 
-	switch( pEvent->event )
+	switch( pEvent->Event() )
 	{
 	case EVENT_WEAPON_RELOAD:
 		if ( GetActiveWeapon() )
@@ -3602,12 +3604,12 @@ void CNPC_PlayerCompanion::OnPlayerKilledOther( CBaseEntity *pVictim, const CTak
 		return;
 	}
 
-	// check if the player killed an enemy by punting a grenade
+#if 0 // check if the player killed an enemy by punting a grenade
 	if ( pInflictor && Fraggrenade_WasPunted( pInflictor ) && Fraggrenade_WasCreatedByCombine( pInflictor ) )
 	{
 		bPuntedGrenade = true;
 	}
-
+#endif
 	// check if the victim was Alyx's enemy
 	if ( GetEnemy() == pVictim )
 	{

@@ -11,18 +11,35 @@
 #include "voice_gamemgr.h"
 #include "haptics/haptic_msgs.h"
 #include "tier1/tokenset.h"
+#include "hl2_shareddefs.h"
+#include "KeyValues.h"
+#include "movevars_shared.h"
 #ifndef CLIENT_DLL
 #include "bms_basegrenade.h"
-#include "hl2_shareddefs.h"
 #include "bone_setup.h"
 #include "physics.h"
 #include "player.h"
+#include "props.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static const char *s_pszWeaponClassnames[WEAPON_MAX] =
+#ifndef CLIENT_DLL
+TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
+{
+	{ DMG_PARALYZE,		2 },
+	{ DMG_NERVEGAS,		2 },
+	{ DMG_POISON,		9 },
+	{ DMG_RADIATION,	2 },
+	{ DMG_DROWNRECOVER,	4 },
+	{ DMG_ACID,			2 },
+	{ DMG_SLOWBURN,		2 },
+	{ DMG_SLOWFREEZE,	2 },
+};
+#endif
+#line 28
+static const char *s_szWeaponClassNames[WEAPON_MAX] =
 {
 	"weapon_357",
 	"weapon_crossbow",
@@ -42,7 +59,7 @@ static const char *s_pszWeaponClassnames[WEAPON_MAX] =
 	"weapon_assassin_glock",
 };
 
-static const char *s_pszItemClassnames[ITEM_MAX] =
+static const char *s_szItemClassNames[ITEM_MAX] =
 {
 	"item_ammo_glock",
 	"item_ammo_mp5",
@@ -76,7 +93,7 @@ static const char *s_pszItemClassnames[ITEM_MAX] =
 	NULL,
 };
 
-static const char *s_pszAmmoNames[AMMO_MAX] =
+static const char *s_szAmmoNames[AMMO_MAX] =
 {
 	"default",
 	"9mm",
@@ -97,7 +114,7 @@ static const char *s_pszAmmoNames[AMMO_MAX] =
 	"SniperPenetratedRound",
 };
 
-static const char *s_pszDetenatorClassnames[DETENATOR_MAX] =
+static const char *s_szDetenatorClassNames[DETENATOR_MAX] =
 {
 	"grenade_mp5_contact",
 	"grenade_frag",
@@ -128,14 +145,14 @@ const char *WeaponIDToClassname( int iWeaponID )
 	if ( iWeaponID < 0 || iWeaponID >= WEAPON_MAX )
 		return "";
 
-	return s_pszWeaponClassnames[iWeaponID];
+	return s_szWeaponClassNames[iWeaponID];
 }
 
 int ClassnameToWeaponID( const char *pszClassname )
 {
 	for ( int i = 0; i < WEAPON_MAX; i++ )
 	{
-		if ( !strcmp( s_pszWeaponClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szWeaponClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -147,14 +164,14 @@ const char *ItemIDToClassname( int iItemID )
 	if ( iItemID < 0 || iItemID >= ITEM_MAX )
 		return "";
 
-	return s_pszItemClassnames[iItemID];
+	return s_szItemClassNames[iItemID];
 }
 
 int ClassnameToItemID( const char *pszClassname )
 {
 	for ( int i = 0; i < ITEM_MAX; i++ )
 	{
-		if ( !strcmp( s_pszItemClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szItemClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -166,14 +183,14 @@ const char *AmmoIDToAmmoName( int iAmmoID )
 	if ( iAmmoID < 1 || iAmmoID >= AMMO_MAX )
 		return "";
 
-	return s_pszAmmoNames[iAmmoID];
+	return s_szAmmoNames[iAmmoID];
 }
 
 int AmmoNameToAmmoID( const char *pszAmmoName )
 {
 	for ( int i = 0; i < AMMO_MAX; i++ )
 	{
-		if ( !strcmp( s_pszAmmoNames[i], pszAmmoName ) )
+		if ( !strcmp( s_szAmmoNames[i], pszAmmoName ) )
 			return i;
 	}
 
@@ -185,21 +202,191 @@ const char *DetenatorIDToClassname( int iDetenatorID )
 	if ( iDetenatorID < 0 || iDetenatorID >= DETENATOR_MAX )
 		return "";
 
-	return s_pszDetenatorClassnames[iDetenatorID];
+	return s_szDetenatorClassNames[iDetenatorID];
 }
 
 int ClassnameToDetenatorID( const char *pszClassname )
 {
 	for ( int i = 0; i < DETENATOR_MAX; i++ )
 	{
-		if ( !strcmp( s_pszDetenatorClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szDetenatorClassNames[i], pszClassname ) )
 			return i;
 	}
 
 	return -1;
 }
 
+#ifdef CLIENT_DLL
+ConVar dev_bebcrab_block_player_movement_client( "dev_bebcrab_block_player_movement_client", "0", 0 );
+#define dev_bebcrab_block_player_movement dev_bebcrab_block_player_movement_client
+#else
+ConVar dev_bebcrab_block_player_movement_server( "dev_bebcrab_block_player_movement_server", "0", 0 );
+#define dev_bebcrab_block_player_movement dev_bebcrab_block_player_movement_server
+#endif
+
+bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+{
+	if ( collisionGroup0 > collisionGroup1 )
+	{
+		// swap so that lowest is always first
+		::V_swap( collisionGroup0, collisionGroup1 );
+	}
+
+	if ( ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH || collisionGroup0 == BMSCOLLISION_GROUP_21 ) &&
+		 ( collisionGroup1 == BMSCOLLISION_GROUP_GONARCH || collisionGroup1 == BMSCOLLISION_GROUP_21 ) )
+		return false;
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == BMSCOLLISION_GROUP_GONARCH )
+		return false;
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH )
+		return false;
+
+	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
+		return false;
+
+	if ( collisionGroup1 == COLLISION_GROUP_NPC_ACTOR )
+	{
+		if ( collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT || collisionGroup0 == COLLISION_GROUP_PLAYER )
+			return false;
+
+		collisionGroup1 = COLLISION_GROUP_NPC;
+	}
+
+	if ( collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED )
+		return false;
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE )
+	{
+		if ( collisionGroup0 == COLLISION_GROUP_PLAYER ||
+			 collisionGroup0 == COLLISION_GROUP_NPC_ACTOR ||
+			 collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
+			return false;
+	}
+
+	if ( collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
+	{
+		if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE ||
+			 collisionGroup1 == BMSCOLLISION_GROUP_PROJECTILE ||
+			 collisionGroup1 == BMSCOLLISION_GROUP_27 )
+			return false;
+	}
+
+	if ( collisionGroup0 == BMSCOLLISION_GROUP_GRENADE || collisionGroup0 == BMSCOLLISION_GROUP_PROJECTILE )
+		collisionGroup0 = COLLISION_GROUP_PROJECTILE;
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE || collisionGroup1 == BMSCOLLISION_GROUP_PROJECTILE )
+		collisionGroup1 = COLLISION_GROUP_PROJECTILE;
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_27 )
+	{
+		if ( collisionGroup0 == BMSCOLLISION_GROUP_27 ||
+			 collisionGroup0 == COLLISION_GROUP_PLAYER ||
+			 collisionGroup0 == COLLISION_GROUP_NPC_ACTOR ||
+			 collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED )
+			return false;
+	}
+
+	if ( collisionGroup0 == BMSCOLLISION_GROUP_27 )
+		collisionGroup0 = COLLISION_GROUP_NPC;
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_27 )
+		collisionGroup1 = COLLISION_GROUP_NPC;
+
+	if ( ( collisionGroup0 == COLLISION_GROUP_PLAYER || collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT ) &&
+		 collisionGroup1 == COLLISION_GROUP_PUSHAWAY )
+		return false;
+
+	if ( collisionGroup0 == COLLISION_GROUP_DEBRIS && collisionGroup1 == COLLISION_GROUP_PUSHAWAY )
+		return true;
+
+	if ( ( collisionGroup0 == COLLISION_GROUP_IN_VEHICLE ) || ( collisionGroup1 == COLLISION_GROUP_IN_VEHICLE ) )
+		return false;
+
+	if ( ( collisionGroup1 == COLLISION_GROUP_DOOR_BLOCKER ) && ( collisionGroup0 != COLLISION_GROUP_NPC ) )
+		return false;
+
+	if ( ( collisionGroup0 == COLLISION_GROUP_PLAYER ) && ( collisionGroup1 == COLLISION_GROUP_PASSABLE_DOOR ) )
+		return false;
+
+	if ( collisionGroup0 == COLLISION_GROUP_DEBRIS || collisionGroup0 == COLLISION_GROUP_DEBRIS_TRIGGER )
+		return false;
+
+	if ( ( collisionGroup0 == COLLISION_GROUP_DISSOLVING ) || ( collisionGroup1 == COLLISION_GROUP_DISSOLVING ) )
+	{
+		if ( collisionGroup0 != COLLISION_GROUP_NONE )
+			return false;
+	}
+
+	if ( collisionGroup0 == COLLISION_GROUP_INTERACTIVE_DEBRIS && collisionGroup1 == COLLISION_GROUP_INTERACTIVE_DEBRIS )
+		return false;
+
+	if ( collisionGroup0 == COLLISION_GROUP_INTERACTIVE_DEBRIS && ( collisionGroup1 == COLLISION_GROUP_PLAYER_MOVEMENT || collisionGroup1 == COLLISION_GROUP_PLAYER ) )
+		return false;
+
+	if ( collisionGroup0 == COLLISION_GROUP_BREAKABLE_GLASS && collisionGroup1 == COLLISION_GROUP_BREAKABLE_GLASS )
+		return false;
+
+	if ( collisionGroup1 == COLLISION_GROUP_INTERACTIVE && collisionGroup0 != COLLISION_GROUP_NONE )
+		return false;
+
+	if ( collisionGroup1 == COLLISION_GROUP_PROJECTILE )
+	{
+		if ( collisionGroup0 == COLLISION_GROUP_DEBRIS ||
+			 collisionGroup0 == COLLISION_GROUP_WEAPON ||
+			 collisionGroup0 == COLLISION_GROUP_PROJECTILE )
+			return false;
+	}
+
+	if ( collisionGroup1 == COLLISION_GROUP_WEAPON )
+	{
+		if ( collisionGroup0 == COLLISION_GROUP_VEHICLE ||
+			 collisionGroup0 == COLLISION_GROUP_PLAYER ||
+			 collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT ||
+			 collisionGroup0 == COLLISION_GROUP_NPC )
+			return false;
+	}
+
+	if ( collisionGroup0 == COLLISION_GROUP_VEHICLE_CLIP || collisionGroup1 == COLLISION_GROUP_VEHICLE_CLIP )
+	{
+		if ( collisionGroup0 == COLLISION_GROUP_VEHICLE )
+			return true;
+		return false;
+	}
+
+	if ( collisionGroup1 == BMSCOLLISION_GROUP_DYNAMIC_PROP )
+	{
+		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_GONARCH ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_BABYCRAB ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
+			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB )
+			return false;
+	}
+
+	return true;
+}
+
 #ifndef CLIENT_DLL
+bool IsFlimsy( CBaseEntity *pEntity )
+{
+	if ( pEntity->GetCollisionGroup() != COLLISION_GROUP_BREAKABLE_GLASS && pEntity->GetCollisionGroup() != COLLISION_GROUP_NONE )
+		return false;
+
+	if ( pEntity->m_takedamage != DAMAGE_YES || pEntity->GetHealth() > 10.0f )
+		return false;
+
+	if ( pEntity->ClassMatches( "func_breakable_surf" ) )
+		return true;
+
+	if ( pEntity->ClassMatches( "func_breakable" ) )
+		return true;
+
+	return dynamic_cast< CBreakableProp * >( pEntity ) != NULL;
+}
+
 bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
@@ -226,6 +413,58 @@ bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntit
 
 	return true;
 }
+#endif // !CLIENT_DLL
+
+void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int iUnused )
+{
+	V_snprintf( pszBuffer, iBufferSize, "%f", flValue );
+	pszBuffer[iBufferSize - 1] = '\0';
+
+	char *pszDot = strchr( pszBuffer, '.' );
+	if ( !pszDot )
+		return;
+
+	char *pszEnd = pszBuffer + strlen( pszBuffer ) - 1;
+	while ( pszEnd > pszDot && *pszEnd == '0' )
+	{
+		*pszEnd = '\0';
+		pszEnd--;
+	}
+
+	if ( pszEnd == pszDot )
+		*pszEnd = '\0';
+}
+
+#ifndef CLIENT_DLL
+Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr )
+{
+	Vector vecGrenadeVel = ( vecSpot2 - vecSpot1 );
+	float flGravity = sv_gravity.GetFloat();
+
+	trace_t tr;
+	if ( !ptr )
+		ptr = &tr;
+
+	float time = vecGrenadeVel.Length() / flSpeed;
+
+	Vector vecApex = vecSpot1 + ( vecSpot2 - vecSpot1 ) * 0.5f;
+	vecApex.z += 0.5f * flGravity * flGravityScale * ( time * 0.5f ) * ( time * 0.5f );
+
+	UTIL_TraceHull( vecSpot1, vecApex, vecMins, vecMaxs, MASK_NPCSOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
+	if ( ptr->fraction == 1.0f )
+	{
+		UTIL_TraceHull( vecApex, vecSpot2, vecMins, vecMaxs, MASK_SOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
+		if ( ptr->fraction == 1.0f || ( flTolerance > 0.0f && ( ptr->endpos - vecSpot2 ).LengthSqr() >= flTolerance * flTolerance ) )
+		{
+			vecGrenadeVel = vecGrenadeVel * ( 1.0f / time );
+			vecGrenadeVel.z += flGravity * flGravityScale * time * 0.5f;
+			return vecGrenadeVel;
+		}
+	}
+
+	return vec3_origin;
+}
+
 static bool IsInvalidBoneMergeOrigin( const Vector &vec )
 {
 	return vec.x == FLT_MAX && vec.y == FLT_MAX && vec.z == FLT_MAX;
@@ -442,7 +681,29 @@ CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBa
 
 	return pAnimating;
 }
+#endif // !CLIENT_DLL
 
+void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
+{
+	vec.Init();
+
+	if ( !pKV || !pszKey )
+		return;
+
+	const char *pszValue = pKV->GetString( pszKey, "0 0 0" );
+	if ( !pszValue || !*pszValue )
+		return;
+
+	float x = 0, y = 0, z = 0;
+	if ( sscanf( pszValue, "%f %f %f", &x, &y, &z ) == 3 )
+	{
+		vec.x = x;
+		vec.y = y;
+		vec.z = z;
+	}
+}
+
+#ifndef CLIENT_DLL
 CTraceFilterCollisionGrenades::CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 )
 	: m_pPassEnt( passentity ), m_pPassEnt2( passentity2 )
 {
@@ -533,5 +794,5 @@ const char *DamageIDToClassname( unsigned int iDamageID )
 
 unsigned int ClassnameToDamageID( const char *pszClassname )
 {
-	return s_damageClassNames->GetToken( pszClassname );
+	return s_damageClassNames->GetTokenI( pszClassname );
 }

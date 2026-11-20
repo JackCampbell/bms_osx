@@ -8,10 +8,14 @@
 #include "bms_basedetenator.h"
 #include "hl2_shareddefs.h"
 
+#ifndef CLIENT_DLL
 extern void SendProxy_Angles( const SendProp *pProp, const void *pStruct, const void *pData, DVariant *pOut, int iElement, int objectID );
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifndef CLIENT_DLL
 
 BEGIN_DATADESC( CBlackMesaBaseProjectile )
 	DEFINE_FIELD( m_vInitialVelocity, FIELD_VECTOR ),
@@ -25,15 +29,42 @@ IMPLEMENT_SERVERCLASS_ST( CBlackMesaBaseProjectile, DT_BlackMesaBaseProjectile )
 	SendPropVector( SENDINFO( m_vInitialVelocity ), 12, 0, -2000.0f, 2000.0f ),
 END_SEND_TABLE()
 
+#else
+
+BEGIN_DATADESC( C_BlackMesaBaseProjectile )
+END_DATADESC()
+
+IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseProjectile, DT_BlackMesaBaseProjectile, CBlackMesaBaseProjectile )
+
+BEGIN_RECV_TABLE( C_BlackMesaBaseProjectile, DT_BlackMesaBaseProjectile )
+	RecvPropVector( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ) ),
+	RecvPropQAngles( RECVINFO_NAME( m_angNetworkAngles, m_angRotation ) ),
+	RecvPropVector( RECVINFO( m_vInitialVelocity ) ),
+END_RECV_TABLE()
+
+BEGIN_PREDICTION_DATA( C_BlackMesaBaseProjectile )
+END_PREDICTION_DATA()
+
+#endif // !CLIENT_DLL
+#line 32
 CBlackMesaBaseProjectile::~CBlackMesaBaseProjectile()
 {
 }
 
+#ifdef CLIENT_DLL
+C_BlackMesaBaseProjectile::C_BlackMesaBaseProjectile()
+{
+	m_vInitialVelocity.Init();
+}
+#endif
+#line 36
 unsigned int CBlackMesaBaseProjectile::PhysicsSolidMaskForEntity( void ) const
 {
 	return BaseClass::PhysicsSolidMaskForEntity() | CONTENTS_HITBOX;
 }
 
+#ifndef CLIENT_DLL
+#line 41
 void CBlackMesaBaseProjectile::Spawn( void )
 {
 	Precache();
@@ -54,14 +85,53 @@ CBlackMesaBaseProjectile::CBlackMesaBaseProjectile()
 	m_vInitialVelocity.Init();
 }
 
+#endif // !CLIENT_DLL
+#line 61
 void CBlackMesaBaseProjectile::Precache( void )
 {
 	BaseClass::Precache();
 }
 
+#ifdef CLIENT_DLL
+
+void C_BlackMesaBaseProjectile::PostDataUpdate( DataUpdateType_t type )
+{
+	// Pass through to the base class.
+	BaseClass::PostDataUpdate( type );
+
+	if ( type == DATA_UPDATE_CREATED )
+	{
+		// Now stick our initial velocity and angles into the interpolation history.
+		CInterpolatedVar<Vector> &interpolator = GetOriginInterpolator();
+		interpolator.ClearHistory();
+
+		CInterpolatedVar<QAngle> &rotInterpolator = GetRotationInterpolator();
+		rotInterpolator.ClearHistory();
+
+		float flChangeTime = GetLastChangeTime( LATCH_SIMULATION_VAR );
+
+		// Add a sample 1 second back.
+		Vector vCurOrigin = GetLocalOrigin() - m_vInitialVelocity;
+		interpolator.AddToHead( flChangeTime - 1.0f, &vCurOrigin, false );
+
+		QAngle vCurAngles = GetLocalAngles();
+		rotInterpolator.AddToHead( flChangeTime - 1.0f, &vCurAngles, false );
+
+		// Add the current sample.
+		vCurOrigin = GetLocalOrigin();
+		interpolator.AddToHead( flChangeTime, &vCurOrigin, false );
+
+		rotInterpolator.AddToHead( flChangeTime - 1.0, &vCurAngles, false );
+	}
+}
+
+#else
+#line 66
 void CBlackMesaBaseProjectile::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
 {
 	BaseClass::Init( vecVelocity, vecAngVelocity, pThrower );
 
 	m_vInitialVelocity = vecVelocity;
 }
+
+#endif // !CLIENT_DLL

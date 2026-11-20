@@ -311,7 +311,11 @@ public:
 
 	virtual int	IsMapValid( const char *filename )
 	{
-		return modelloader->Map_IsValid( filename );
+		if ( !filename || !filename[0] )
+			return false;
+		char szFilename[64] = { 0 };
+		Host_DefaultMapFileName( filename, szFilename, sizeof( szFilename ) );
+		return modelloader->Map_IsValid( szFilename );
 	}
 
 	virtual bool IsDedicatedServer( void )
@@ -1839,6 +1843,54 @@ void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, 
 		return;
 	}
 	
+	bool bSendReliable = filter.IsReliable();
+
+	// Reliable events are sent one by one to each recipient
+	// Unreliable events are queued below and added to delta update packet if there is space...
+	if ( bSendReliable )
+	{
+		int c = filter.GetRecipientCount();
+		for ( int slot = 0; slot < c; slot++ )
+		{
+			int index = filter.GetRecipientIndex( slot );
+			if ( index < 1 || index > sv.GetClientCount() )
+				continue;
+			CGameClient *cl = sv.Client( index - 1 );
+			if ( ( cl->IsFakeClient() && !cl->IsHLTV() ) || !cl->IsActive() )
+				continue;
+
+			SVC_TempEntities eventMsg;
+			eventMsg.SetReliable( true );
+
+			// special case 0 signals single reliable event
+			eventMsg.m_nNumEntries = 0;
+
+			ALIGN4 unsigned char eventData[ CEventInfo::MAX_EVENT_DATA ] ALIGN4_POST;
+			eventMsg.m_DataOut.StartWriting( eventData, sizeof( eventData ) );
+
+			if ( delay == 0.0f )
+			{
+				eventMsg.m_DataOut.WriteOneBit( 0 ); // no delay
+			} 
+			else
+			{
+				eventMsg.m_DataOut.WriteOneBit( 1 );
+				eventMsg.m_DataOut.WriteUBitLong( delay*100.0f, 16 );
+			}
+
+			eventMsg.m_DataOut.WriteOneBit( 1 ); // full update
+
+			eventMsg.m_DataOut.WriteUBitLong( classID, sv.serverclassbits ); // classID 
+
+			// write event properties
+			eventMsg.m_DataOut.WriteBits( data, buffer.GetNumBitsWritten() );
+
+			cl->SendNetMsg( eventMsg, true );
+		}
+
+		return;
+	}
+
 	// create CEventInfo:
 	CEventInfo *newEvent = new CEventInfo;
 

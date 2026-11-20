@@ -85,7 +85,7 @@ IParamsInstance *CParamsManager::GetParamsInstance( ParamsHandle_t hInstance ) c
 
 void CParamsManager::DestoryInstances( void )
 {
-	for ( unsigned short i = m_Instances.First(); i != m_Instances.InvalidIndex(); i = m_Instances.Next( i ) )
+	for ( int i = m_Instances.First(); i != m_Instances.InvalidIndex(); i = m_Instances.Next( i ) )
 	{
 		delete m_Instances[i];
 		m_Instances[i] = NULL;
@@ -98,11 +98,11 @@ void CParamsManager::InitInstances( const char *pszPath, bool bReload )
 {
 	if ( bReload )
 	{
-		Msg( "Reloading %s Params\n", m_nGameMode ? "MultiPlayer" : "SinglePlayer" );
+		Msg( "Reloading %s Params\n", !m_nGameMode ? "SinglePlayer" : "MultiPlayer" );
 	}
 	else
 	{
-		Msg( "Init %s Params\n", m_nGameMode ? "MultiPlayer" : "SinglePlayer" );
+		Msg( "Init %s Params\n", !m_nGameMode ? "SinglePlayer" : "MultiPlayer" );
 		DestoryInstances();
 	}
 
@@ -194,11 +194,12 @@ void CParamsManager::LevelInitPreEntity( void )
 	}
 }
 
-CParamsManager::CParamsManager() : CAutoGameSystem( NULL ), m_Instances( k_eDictCompareTypeCaseInsensitive, 0, 32 )
+CParamsManager::CParamsManager() : CAutoGameSystem( NULL )
 {
 	m_nGameMode = 1;
 	m_bHasWorkshopAddons = false;
 	m_bVerbose = false;
+	m_Instances.EnsureCapacity( 32 );
 }
 
 IParamsManager *GetParamsManager( void )
@@ -210,9 +211,19 @@ IParamsManager *GetParamsManager( void )
 static void ParamsReload_f( void )
 {
 	GetParamsManager()->Reload();
+#ifdef CLIENT_DLL
+	engine->ClientCmd( "params_reload_server" );
+#endif
+#line 214
 }
 
+#ifdef CLIENT_DLL
+static ConCommand params_reload( "params_reload", ParamsReload_f, "Reload all params", FCVAR_CHEAT );
+#else
+#line 216
 static ConCommand params_reload_server( "params_reload_server", ParamsReload_f, "Reload all params", FCVAR_CHEAT );
+#endif
+#line 217
 
 CParamsManager::~CParamsManager()
 {
@@ -231,8 +242,9 @@ ParamsHandle_t CParamsManager::LoadParamsInstance( const char *pszName, CUtlBuff
 {
 	DECLARE_DMX_CONTEXT();
 
-	CDmxElement *pRoot = NULL;
-	if ( !UnserializeDMX( buf, &pRoot, pszName ) || !pRoot )
+	CDmxElement *pRoot;
+	bool bOK = UnserializeDMX( buf, &pRoot, pszName );
+	if ( !pRoot || !bOK )
 	{
 		Warning( "Unable to read params definition '%s'! Invalid Buffer!\n", pszName );
 		return m_Instances.InvalidIndex();
@@ -253,8 +265,8 @@ ParamsHandle_t CParamsManager::LoadParamsInstance( const char *pszName, CUtlBuff
 
 	iParamsDefinition *pDefinition = m_Definitions[hDefinition];
 
-	unsigned short hInstance = GetParamsInstanceHandle( pszName );
-	IParamsInstance *pInstance = GetParamsInstance( hInstance );
+	unsigned short hInstance = CParamsManager::GetParamsInstanceHandle( pszName );
+	IParamsInstance *pInstance = CParamsManager::GetParamsInstance( hInstance );
 	if ( !pInstance )
 	{
 		pInstance = pDefinition->CreateInstance();

@@ -13,6 +13,8 @@
 #include <vcollide_parse.h>
 #include <bone_setup.h>
 #include <tier0/vprof.h>
+#include "particle_parse.h"
+#line 16
 
 #ifdef CLIENT_DLL
 #include "gamestringpool.h"
@@ -361,6 +363,14 @@ int CPropData::ParsePropFromKV( CBaseEntity *pProp, KeyValues *pSection, KeyValu
 		{
 			pProp->RemoveSpawnFlags( SF_PHYSPROP_DONT_TAKE_PHYSICS_DAMAGE );
 		}
+
+		pBreakableInterface->SetCustomExplosionOverride( pSection->GetBool( "explosion_override", pBreakableInterface->GetCustomExplosionOverride() ) );
+		pBreakableInterface->SetCustomExplosionParticle( AllocPooledString( pSection->GetString( "explosion_particle", STRING( pBreakableInterface->GetCustomExplosionParticle() ) ) ) );
+		pBreakableInterface->SetCustomExplosionParticleUnderwater( AllocPooledString( pSection->GetString( "explosion_particle_liquid", STRING( pBreakableInterface->GetCustomExplosionParticleUnderwater() ) ) ) );
+		pBreakableInterface->SetCustomExplosionScriptSound( AllocPooledString( pSection->GetString( "explosion_scriptsound", STRING( pBreakableInterface->GetCustomExplosionScriptSound() ) ) ) );
+		pBreakableInterface->SetCustomExplosionScriptSoundUnderwater( AllocPooledString( pSection->GetString( "explosion_scriptsound_liquid", STRING( pBreakableInterface->GetCustomExplosionScriptSoundUnderwater() ) ) ) );
+		pBreakableInterface->SetCustomExplosionAttachment( AllocPooledString( pSection->GetString( "explosion_attachment", STRING( pBreakableInterface->GetCustomExplosionAttachment() ) ) ) );
+#line 364
 #endif
 	}
 
@@ -577,8 +587,13 @@ public:
 		}
 		else if ( !strcmpi( pKey, "debris" ) )
 		{
-			pModel->collisionGroup = atoi(pValue) > 0 ? COLLISION_GROUP_DEBRIS : COLLISION_GROUP_INTERACTIVE;
+			int iDebris = atoi( pValue );
+			if ( iDebris == 0 )
+				pModel->collisionGroup = COLLISION_GROUP_INTERACTIVE;
+			else
+				pModel->collisionGroup = ( iDebris == 2 ) ? COLLISION_GROUP_NPC : COLLISION_GROUP_DEBRIS;
 			m_wroteCollisionGroup = true;
+#line 592
 		}
 		else if ( !strcmpi( pKey, "burst" ) )
 		{
@@ -648,14 +663,14 @@ public:
 		pModel->placementIsBone = false;
 		pModel->mpBreakMode = MULTIPLAYER_BREAK_DEFAULT;
 		pModel->velocity = vec3_origin;
+		m_wroteCollisionGroup = false;
 		pModel->bEffectOnly = false;
 		pModel->szParticleName[0] = 0;
 		pModel->szSoundName[0] = 0;
 		pModel->nOdds = 100;
 		pModel->bRandomVelocity = false;
-		pModel->flRandomVelocityMin = 0.0f;
 		pModel->flRandomVelocityMax = 0.0f;
-		m_wroteCollisionGroup = false;
+		pModel->flRandomVelocityMin = 0.0f;
 	}
 
 private:
@@ -936,7 +951,7 @@ CGameGibManager *GetGibManager( void )
 
 #endif
 
-void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const breakablepropparams_t &params, CBaseEntity *pEntity, int iPrecomputedBreakableCount, bool bIgnoreGibLimit, bool defaultLocation )
+void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const breakablepropparams_t &params, CBaseEntity *pEntity, int iPrecomputedBreakableCount, bool bIgnoreGibLimit, bool defaultLocation, bool bGibbed )
 {
         // Check for prop breakable count reset. 
 	int nPropCount = props_break_max_pieces_perframe.GetInt(); 
@@ -1023,6 +1038,20 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 	{
 		for ( int i = 0; i < list.Count(); i++ )
 		{
+			if ( list[i].bEffectOnly )
+			{
+				if ( list[i].szParticleName[0] )
+				{
+					DispatchParticleEffect( list[i].szParticleName, pOwnerEntity->GetAbsOrigin(), pOwnerEntity->GetAbsAngles() );
+				}
+				if ( list[i].szSoundName[0] )
+				{
+					pOwnerEntity->EmitSound( list[i].szSoundName );
+				}
+				continue;
+			}
+
+#line 1026
 			int modelIndex = modelinfo->GetModelIndex( list[i].modelName );
 			if ( modelIndex <= 0 )
 				continue;
@@ -1051,6 +1080,10 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 			if ( ( iPrecomputedBreakableCount != -1 ) && ( i >= iPrecomputedBreakableCount ) )
 				break;
+
+			if ( list[i].nOdds != 100 && random->RandomInt( 1, 100 ) > list[i].nOdds )
+				continue;
+#line 1054
 
 			matrix3x4_t matrix;
 			AngleMatrix( params.angles, params.origin, matrix );
@@ -1103,7 +1136,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 			}
 			Vector objectVelocity = params.velocity;
 
-			if (pPhysics)
+			if ( pPhysics && !params.bUseGibType )
 			{
 				pPhysics->GetVelocityAtPoint( position, &objectVelocity );
 			}
@@ -1159,6 +1192,28 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 					{
 						pPhysicsObject->EnableMotion( false );
 					}
+				}
+
+				if ( list[i].szParticleName[0] )
+				{
+					DispatchParticleEffect( list[i].szParticleName, PATTACH_ABSORIGIN_FOLLOW, pBreakable );
+				}
+
+				if ( list[i].szSoundName[0] )
+				{
+					pBreakable->EmitSound( list[i].szSoundName );
+				}
+
+				pBreakable->SetCollisionGroup( list[i].collisionGroup );
+
+				IPhysicsObject *pBreakablePhysics = pBreakable->VPhysicsGetObject();
+				pBreakablePhysics->AddVelocity( &list[i].velocity, NULL );
+				if ( list[i].bRandomVelocity )
+				{
+					Vector vecRandomVelocity;
+					vecRandomVelocity.Random( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
+					pBreakablePhysics->AddVelocity( &vecRandomVelocity, NULL );
+#line 1162
 				}
 			}
 		}
@@ -1254,7 +1309,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 		}
 	}
 }
-
+#line 1258
 
 void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const Vector &origin, const QAngle &angles, const Vector &velocity, const AngularImpulse &angularVelocity, float impactEnergyScale, float defBurstScale, int defCollisionGroup, CBaseEntity *pEntity, bool defaultLocation )
 {
@@ -1271,6 +1326,8 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const Vec
 //-----------------------------------------------------------------------------
 void PrecachePropsForModel( int iModel, const char *pszBlockName )
 {
+	VPROF_BUDGET( "PrecacheGibsForModel", VPROF_BUDGETGROUP_PLAYER );
+#line 1274
 	vcollide_t *pCollide = modelinfo->GetVCollide( iModel );
 	if ( !pCollide )
 		return;
@@ -1288,6 +1345,14 @@ void PrecachePropsForModel( int iModel, const char *pszBlockName )
 			breakmodel_t breakModel;
 			pParse->ParseCustom( &breakModel, &breakParser );
 			CBaseEntity::PrecacheModel( breakModel.modelName );
+			if ( breakModel.szParticleName[0] )
+			{
+				PrecacheParticleSystem( breakModel.szParticleName );
+			}
+			if ( breakModel.szSoundName[0] )
+			{
+				CBaseEntity::PrecacheScriptSound( breakModel.szSoundName );
+			}
 		}
 		else
 		{
@@ -1445,6 +1510,23 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 			if ( ( iPrecomputedBreakableCount != -1 ) && ( i >= iPrecomputedBreakableCount ) )
 				break;
 
+			if ( list[i].nOdds != 100 && random->RandomInt( 1, 100 ) > list[i].nOdds )
+				continue;
+
+			if ( list[i].bEffectOnly )
+			{
+				if ( list[i].szParticleName[0] )
+				{
+					DispatchParticleEffect( list[i].szParticleName, pOwnerEntity->GetAbsOrigin(), pOwnerEntity->GetAbsAngles() );
+				}
+				if ( list[i].szSoundName[0] )
+				{
+					pOwnerEntity->EmitSound( list[i].szSoundName );
+				}
+				continue;
+			}
+
+#line 1448
 			matrix3x4_t matrix;
 			AngleMatrix( params.angles, params.origin, matrix );
 
@@ -1512,7 +1594,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 				objectVelocity *= flScale;
 			}
 
-			if (pPhysics)
+			if ( pPhysics && !params.bUseGibType )
 			{
 				pPhysics->GetVelocityAtPoint( position, &objectVelocity );
 			}
@@ -1586,6 +1668,35 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 				{
 					pGibList->AddToTail( pBreakable );
 				}
+
+				if ( list[i].szParticleName[0] )
+				{
+					DispatchParticleEffect( list[i].szParticleName, PATTACH_ABSORIGIN_FOLLOW, pBreakable );
+				}
+
+				if ( list[i].szSoundName[0] )
+				{
+					pBreakable->EmitSound( list[i].szSoundName );
+				}
+
+				pBreakable->SetCollisionGroup( list[i].collisionGroup );
+
+				IPhysicsObject *pBreakablePhysics = pBreakable->VPhysicsGetObject();
+				if ( pBreakablePhysics )
+				{
+					pBreakablePhysics->AddVelocity( &list[i].velocity, NULL );
+					if ( list[i].bRandomVelocity )
+					{
+						Vector vecRandomVelocity;
+						vecRandomVelocity.Random( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
+						pBreakablePhysics->AddVelocity( &vecRandomVelocity, NULL );
+					}
+				}
+			}
+			else
+			{
+				DevWarning( "PropBreakableCreateAll: Could not create model %s\n", list[i].modelName );
+#line 1589
 			}
 		}
 	}

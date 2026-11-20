@@ -31,31 +31,10 @@
 #include "newlights.h"
 #include "hl2_shareddefs.h"
 #include "bms_basedetenator.h"
+#include "misc_psychokinesis_projectile.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Declared in misc_psychokinesis_projectile.cpp.
-class CPsychokinesisProjectile : public CBaseAnimating
-{
-public:
-	DECLARE_CLASS( CPsychokinesisProjectile, CBaseAnimating );
-	DECLARE_DATADESC();
-
-	virtual void Spawn();
-	virtual void Precache();
-	virtual void OnRestore();
-
-	void HomingThink();
-	void SetTargetEntity( CBaseEntity *pTarget );
-
-private:
-	void InitAssociatedEffects();
-	void PrepareToVanish();
-
-	float m_flSpawnTime;
-	EHANDLE m_hTargetEntity;
-};
 
 bool CalculateRandomPointsInSphereFractal3( float flRadius, float flVariance, CUtlVector<Vector> &list );
 bool CalculateRandomPointsInSphereFractal4( float flRadius, float flVariance, CUtlVector<Vector> &list );
@@ -591,90 +570,26 @@ ConVar sk_nihi_p4_barriers_min_cd( "sk_nihi_p4_barriers_min_cd", "5", FCVAR_GAME
 ConVar sk_nihi_p4_bswipe_wt( "sk_nihi_p4_bswipe_wt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
 ConVar sk_nihi_p4_bswipe_cd_min( "sk_nihi_p4_bswipe_cd_min", "8", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
 ConVar sk_nihi_p4_bswipe_cd( "sk_nihi_p4_bswipe_cd", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
+ConVar sk_nihi_p4_bswipe_cnt( "sk_nihi_p4_bswipe_cnt", "0", FCVAR_GAMEDLL|FCVAR_CHEAT, " " );
 
-Vector g_tempVectorRef;
-
-BEGIN_DATADESC( CNPC_Nihilanth )
-	DEFINE_EMBEDDED( m_AttackPsychokinesis ),
-	DEFINE_EMBEDDED( m_AttackBlastRain ),
-	DEFINE_FIELD( m_flNextPossibleHealingRequestTime, FIELD_TIME ),
-	DEFINE_FIELD( m_bIsXenShieldDestoyed, FIELD_BOOLEAN ),
-	DEFINE_PHYSPTR( m_pPhysicsMotionController ),
-	DEFINE_UTLVECTOR( m_selectedTelekinesisObjectsList, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_nLightningSprite, FIELD_INTEGER ),
-	DEFINE_FIELD( m_nextZapAttackTime, FIELD_FLOAT ),
-	DEFINE_FIELD( m_ZapAccuracy, FIELD_FLOAT ),
-	DEFINE_FIELD( m_nZapType, FIELD_INTEGER ),
-	DEFINE_FIELD( m_vecBeamSwipe_EndOffset, FIELD_VECTOR ),
-	DEFINE_FIELD( m_vecBeamSwipe_Velocity, FIELD_VECTOR ),
-	DEFINE_FIELD( m_bCanUseVortexShield, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_bVortexSpawned, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_bFirstShockwave, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_bHealing, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_fHealTime, FIELD_FLOAT ),
-	DEFINE_FIELD( m_fHealDefendersTime, FIELD_FLOAT ),
-	DEFINE_FIELD( m_bFirstHealInPhase2, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_bNeedDamageThresholdEvent, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_fDamageThreshold, FIELD_FLOAT ),
-	DEFINE_FIELD( m_pShield, FIELD_CLASSPTR ),
-	DEFINE_FIELD( m_bGodMode, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_bForceIdle, FIELD_BOOLEAN ),
-	DEFINE_KEYFIELD( m_tNHState, FIELD_INTEGER, "m_tNHState" ),
-	DEFINE_FIELD( myParams.distToEnemy, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.zone, FIELD_INTEGER ),
-	DEFINE_FIELD( myParams.lastsched, FIELD_INTEGER ),
-	DEFINE_FIELD( myParams.bLatScheduleWasRelief, FIELD_BOOLEAN ),
-	DEFINE_FIELD( myParams.hpLostTracker, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.lastHpLostTime, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.shieldDmgTracker, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.lastShieldDmgTime, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.playerCampingMeter, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.bPlayerInHealingPool, FIELD_BOOLEAN ),
-	DEFINE_FIELD( myParams.playerHealingTime, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.bPlayerDamaged, FIELD_BOOLEAN ),
-	DEFINE_FIELD( myParams.lastPlayerDmgTime, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.lastPlayerHP, FIELD_FLOAT ),
-	DEFINE_FIELD( myParams.nextFlinchTime, FIELD_FLOAT ),
-	DEFINE_ARRAY( myParams.arrAtksBlocked, FIELD_INTEGER, NIHI_WT_COUNT ),
-	DEFINE_ARRAY( myParams._debug_AIP, FIELD_INTEGER, NIHI_WT_COUNT ),
-	DEFINE_ARRAY( myParams.arrAtksPRobBuff, FIELD_INTEGER, NIHI_WT_COUNT ),
-	DEFINE_FIELD( m_pLightL, FIELD_CLASSPTR ),
-	DEFINE_FIELD( m_pLightR, FIELD_CLASSPTR ),
-	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetDamageThreshold", InputSetDamageThreshold ),
-	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetDamageThresholdPercent", InputSetDamageThresholdPercent ),
-	DEFINE_OUTPUT( m_OnDamageThreshold, "OnDamageThreshold" ),
-	DEFINE_INPUTFUNC( FIELD_INTEGER, "InputChangeInternalState", InputChangeInternalState ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "InputOnPhaseEnd", InputOnPhaseEnd ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "InputOnSpawnedMinionDead", InputOnSpawnedMinionDead ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "InputRegisterPylon", InputRegisterPylon ),
-	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetGodMode", InputSetGodMode ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "InputEnableForcedIDLE", InputEnableForcedIDLE ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "InputDisableForcedIDLE", InputDisableForcedIDLE ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "InputSetRockBarrier1", InputSetRockBarrier1 ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "InputSetRockBarrier2", InputSetRockBarrier2 ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "InputPlayerHealingPoolEnter", InputPlayerHealingPoolEnter ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "InputPlayerHealingPoolExit", InputPlayerHealingPoolExit ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "NotifyXenShieldIsDestroyed", InputNotifyXenShieldIsDestroyed ),
-	DEFINE_OUTPUT( m_OnFirstShockWave, "OnFirstShockWave" ),
-	DEFINE_OUTPUT( m_OnMortarPhasee3, "OnMortarPhasee3" ),
-	DEFINE_OUTPUT( m_OnPhase2Enter, "OnPhase2Enter" ),
-	DEFINE_OUTPUT( m_OnPhase3Enter, "OnPhase3Enter" ),
-	DEFINE_OUTPUT( m_OnPhase4Enter, "OnPhase4Enter" ),
-	DEFINE_OUTPUT( m_OnBarrierRequest, "OnBarrierRequest" ),
-	DEFINE_OUTPUT( m_OnEverythingMustPerish, "OnEverythingMustPerish" ),
-END_DATADESC()
-
-IMPLEMENT_SERVERCLASS_ST( CNPC_Nihilanth, DT_NPC_Nihilanth )
-END_SEND_TABLE()
-
-BEGIN_DATADESC( CInfoNihilanthSummon )
-END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_nihilanth, CNPC_Nihilanth );
-LINK_ENTITY_TO_CLASS( info_nihilanth_summon, CInfoNihilanthSummon );
+Vector g_tempVectorRef = vec3_origin;
 
 //-----------------------------------------------------------------------------
-CNPC_Nihilanth::CNPC_Nihilanth()
+CNPC_Nihilanth::CNPC_Nihilanth() :
+	m_fSummonNextSpawnTime( 0.0f ),
+	m_fSummonTimeBetweenSpawns( 0.0f ),
+	m_nSummonPerSpawn( 0 ),
+	m_nSummonSpawnSteps( 0 ),
+	m_nSummonQueued( 0 ),
+	m_pPhysicsMotionController( NULL ),
+	m_bTelekinesisActive( false ),
+	m_fTelekinesisMinMass( 256.0f ),
+	m_flTelekinesisThrowImpulse( 2560.0f ),
+	m_flTelekinesisPhysicsDamageScale( 0.25f ),
+	m_flTelekinesisPhysicsDamageLimit( 50.0f ),
+	m_flNextPossibleHealingRequestTime( 0.0f ),
+	m_flLastHealingRequestTime( 0.0f ),
+	m_bIsXenShieldDestoyed( false )
 {
 	m_bHealing = false;
 	m_fHealTime = 0.0f;
@@ -693,10 +608,7 @@ CNPC_Nihilanth::CNPC_Nihilanth()
 
 	m_pLightL = NULL;
 	m_pLightR = NULL;
-	for ( int i = 0; i < 9; i++ )
-	{
-		m_arrBeamIndex[i] = -1;
-	}
+	memset( m_arrBeamIndex, -1, sizeof( m_arrBeamIndex ) );
 
 	m_bCanUseVortexShield = true;
 	m_bVortexSpawned = false;
@@ -782,6 +694,651 @@ void CNPC_Nihilanth::InputSetDamageThreshold( inputdata_t &inputdata )
 	m_fDamageThreshold = inputdata.value.Float();
 	m_bNeedDamageThresholdEvent = true;
 }
+
+BEGIN_DATADESC( CNPC_Nihilanth )
+	DEFINE_EMBEDDED( m_AttackPsychokinesis ),
+	DEFINE_EMBEDDED( m_AttackBlastRain ),
+	DEFINE_FIELD( m_flNextPossibleHealingRequestTime, FIELD_TIME ),
+	DEFINE_FIELD( m_bIsXenShieldDestoyed, FIELD_BOOLEAN ),
+	DEFINE_PHYSPTR( m_pPhysicsMotionController ),
+	DEFINE_UTLVECTOR( m_selectedTelekinesisObjectsList, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_nLightningSprite, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nextZapAttackTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_ZapAccuracy, FIELD_FLOAT ),
+	DEFINE_FIELD( m_nZapType, FIELD_INTEGER ),
+	DEFINE_FIELD( m_vecBeamSwipe_EndOffset, FIELD_VECTOR ),
+	DEFINE_FIELD( m_vecBeamSwipe_Velocity, FIELD_VECTOR ),
+	DEFINE_FIELD( m_bCanUseVortexShield, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bVortexSpawned, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bFirstShockwave, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bHealing, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_fHealTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_fHealDefendersTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_bFirstHealInPhase2, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bNeedDamageThresholdEvent, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_fDamageThreshold, FIELD_FLOAT ),
+	DEFINE_FIELD( m_pShield, FIELD_CLASSPTR ),
+	DEFINE_FIELD( m_bGodMode, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bForceIdle, FIELD_BOOLEAN ),
+	DEFINE_KEYFIELD( m_tNHState, FIELD_INTEGER, "m_tNHState" ),
+	DEFINE_FIELD( myParams.distToEnemy, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.zone, FIELD_INTEGER ),
+	DEFINE_FIELD( myParams.lastsched, FIELD_INTEGER ),
+	DEFINE_FIELD( myParams.bLatScheduleWasRelief, FIELD_BOOLEAN ),
+	DEFINE_FIELD( myParams.hpLostTracker, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.lastHpLostTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.shieldDmgTracker, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.lastShieldDmgTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.playerCampingMeter, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.bPlayerInHealingPool, FIELD_BOOLEAN ),
+	DEFINE_FIELD( myParams.playerHealingTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.bPlayerDamaged, FIELD_BOOLEAN ),
+	DEFINE_FIELD( myParams.lastPlayerDmgTime, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.lastPlayerHP, FIELD_FLOAT ),
+	DEFINE_FIELD( myParams.nextFlinchTime, FIELD_FLOAT ),
+	DEFINE_ARRAY( myParams.arrAtksBlocked, FIELD_INTEGER, NIHI_WT_COUNT ),
+	DEFINE_ARRAY( myParams._debug_AIP, FIELD_INTEGER, NIHI_WT_COUNT ),
+	DEFINE_ARRAY( myParams.arrAtksPRobBuff, FIELD_INTEGER, NIHI_WT_COUNT ),
+	DEFINE_FIELD( m_pLightL, FIELD_CLASSPTR ),
+	DEFINE_FIELD( m_pLightR, FIELD_CLASSPTR ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetDamageThreshold", InputSetDamageThreshold ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputSetDamageThresholdPercent", InputSetDamageThresholdPercent ),
+	DEFINE_OUTPUT( m_OnDamageThreshold, "OnDamageThreshold" ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "InputChangeInternalState", InputChangeInternalState ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputOnPhaseEnd", InputOnPhaseEnd ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputOnSpawnedMinionDead", InputOnSpawnedMinionDead ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "InputRegisterPylon", InputRegisterPylon ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "SetGodMode", InputSetGodMode ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputEnableForcedIDLE", InputEnableForcedIDLE ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputDisableForcedIDLE", InputDisableForcedIDLE ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "InputSetRockBarrier1", InputSetRockBarrier1 ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "InputSetRockBarrier2", InputSetRockBarrier2 ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputPlayerHealingPoolEnter", InputPlayerHealingPoolEnter ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "InputPlayerHealingPoolExit", InputPlayerHealingPoolExit ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "NotifyXenShieldIsDestroyed", InputNotifyXenShieldIsDestroyed ),
+	DEFINE_OUTPUT( m_OnFirstShockWave, "OnFirstShockWave" ),
+	DEFINE_OUTPUT( m_OnMortarPhasee3, "OnMortarPhasee3" ),
+	DEFINE_OUTPUT( m_OnPhase2Enter, "OnPhase2Enter" ),
+	DEFINE_OUTPUT( m_OnPhase3Enter, "OnPhase3Enter" ),
+	DEFINE_OUTPUT( m_OnPhase4Enter, "OnPhase4Enter" ),
+	DEFINE_OUTPUT( m_OnBarrierRequest, "OnBarrierRequest" ),
+	DEFINE_OUTPUT( m_OnEverythingMustPerish, "OnEverythingMustPerish" ),
+END_DATADESC()
+
+//-----------------------------------------------------------------------------
+// Schedules
+//-----------------------------------------------------------------------------
+AI_BEGIN_CUSTOM_NPC( npc_nihilanth, CNPC_Nihilanth )
+
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SHOCKWAVE )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_ENTER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_LOOP )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_END )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_VORTEX_SHIELD )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_END )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_DROP_MOON )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELEKENESIS )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_PSYCHOKINESIS )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_P2 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_P3 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_OUT )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_ZAP )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_ZAP_P2 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_FINAL_FLASH )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BEAM_SWIPE )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_ENTER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_END )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_INTERRUPT )
+	DECLARE_ACTIVITY( ACT_IDLE_SWITCH )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_ANGER )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_FLINCH_BIG )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_FLINCH_LIGHT )
+	DECLARE_ACTIVITY( ACT_AGONY_START )
+	DECLARE_ACTIVITY( ACT_AGONY )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_TAUNT )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_LAUGH )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED_FAST1 )
+	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED_FAST2 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_A )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_A )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_B )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_C )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SUMMON )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_VORTEX_SHIELD )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELE_PROP )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_DROP_MOON )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELEKENESIS_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_1 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_2 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_3 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_4 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P3 )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_OUT )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P2_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P2_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P3_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P3_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BEAM_SWIPE_START )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BEAM_SWIPE_END )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_DRAW_HEALTH )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_BARRIER_REQUEST )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_LIGHT_ON )
+	DECLARE_ANIMEVENT( AE_NIHILANTH_LIGHT_OFF )
+
+	DECLARE_CONDITION( COND_NIHILANTH_PYLON_KILLED )
+	DECLARE_CONDITION( COND_NIHI_ZONE_CHANGED )
+	DECLARE_CONDITION( COND_ATK_AVAILABLE )
+	DECLARE_CONDITION( COND_ATK_BALLZ )
+	DECLARE_CONDITION( COND_ATK_ZAP )
+	DECLARE_CONDITION( COND_ATK_MORTAR )
+	DECLARE_CONDITION( COND_ATK_SUMMON )
+	DECLARE_CONDITION( COND_ATK_SHOCKWAVE )
+	DECLARE_CONDITION( COND_ATK_HEALING )
+	DECLARE_CONDITION( COND_ATK_VORTEX_SHIELD )
+	DECLARE_CONDITION( COND_ATK_VORTEX_SHIELD_URGENT )
+	DECLARE_CONDITION( COND_ATK_TELEKENESIS )
+	DECLARE_CONDITION( COND_ATK_TELEPORT_PROPS )
+	DECLARE_CONDITION( COND_ATK_CAMPING_COUNTER )
+	DECLARE_CONDITION( COND_ATK_BEAMSWIPE )
+	DECLARE_CONDITION( COND_SHIELD_DAMAGED_LIGHT )
+	DECLARE_CONDITION( COND_SHIELD_DAMAGED_HEAVY )
+	DECLARE_CONDITION( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT )
+	DECLARE_CONDITION( COND_NIHI_INTERRUPT_STATE_CHANGED )
+	DECLARE_CONDITION( COND_NIHI_INTERRUPT_HEAVY_DAMAGE )
+	DECLARE_CONDITION( COND_NIHI_P3_READY_FOR_NEXT_ATTACK )
+	DECLARE_CONDITION( COND_NIHI_TAUNT )
+	DECLARE_CONDITION( COND_NIHI_BREAK_FORCED_IDLE )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P1_START )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P1_END )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P2_START )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_P2_END )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_FF_START )
+	DECLARE_TASK( TASK_NIHILANTH_ZAP_FF_END )
+	DECLARE_TASK( TASK_NIHILANTH_BEAM_SWIPE_START )
+	DECLARE_TASK( TASK_NIHILANTH_BEAM_SWIPE_END )
+	DECLARE_TASK( TASK_NIHILANTH_HEALING_FIND_DICKS )
+	DECLARE_TASK( TASK_NIHILANTH_HEALING_EXECUTE )
+	DECLARE_TASK( TASK_NIHILANTH_HEALING_END )
+	DECLARE_TASK( TASK_NIHILANTH_VORTEX_SHIELD_CREATE )
+	DECLARE_TASK( TASK_NIHILANTH_SUMMON )
+	DECLARE_TASK( TASK_NIHILANTH_SUMMON_ONLY_GATHER )
+	DECLARE_TASK( TASK_NIHILANTH_TELE_PROP )
+	DECLARE_TASK( TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE )
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_ANGER,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ANGER"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_FLINCH,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_FLINCH_BIG"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_SCARED,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_QUICK_BREAK1,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED_FAST1"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_P3_READY_FOR_NEXT_ATTACK"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_QUICK_BREAK2,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED_FAST2"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_P3_READY_FOR_NEXT_ATTACK"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_TAUNT,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_TAUNT"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_RELIEF_LAUGH,
+
+		"   Tasks"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_LAUGH"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_P2"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_P3"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_BALLZ_OUT,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_OUT"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ZAP,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_ZAP"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_ZAP_P2,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_ZAP_P2"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_FINAL_FLASH,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_ZAP_FF_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_FINAL_FLASH"
+		"       TASK_NIHILANTH_ZAP_FF_END\t\t\t\t\t0"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_FINAL_FLASH_WAIT,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_ZAP_FF_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_FINAL_FLASH"
+		"       TASK_NIHILANTH_ZAP_FF_END\t\t\t\t\t0"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_BEAM_SWIPE,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_BEAM_SWIPE_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BEAM_SWIPE"
+		"       TASK_NIHILANTH_BEAM_SWIPE_END\t\t\t\t\t0"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_BEAM_SWIPE_WAIT,
+
+		"   Tasks"
+		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_NIHILANTH_BEAM_SWIPE_START\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BEAM_SWIPE"
+		"       TASK_NIHILANTH_BEAM_SWIPE_END\t\t\t\t\t0"
+		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
+		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ANGER"
+		"   Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SHOCKWAVE_ATTACK,
+
+		"    Tasks"
+		"\t\tTASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SHOCKWAVE_ATTACK_WAIT,
+
+		"    Tasks"
+		"\t\tTASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SHOCKWAVE"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY"
+		"\t\tTASK_WAIT\t\t\t\t\t\t\t\t\t1"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE_WAIT,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_MORTAR_SIMPLE_2,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_TELE_PROP,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER"
+		"        TASK_NIHILANTH_TELE_PROP\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELE_PROP_END"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_TELE_PROP_QUICK,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_NIHILANTH_TELE_PROP\t\t\t\t\t0"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_TELEKINESIS,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELEKENESIS"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_VORTEX_SHIELD,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_NIHILANTH_VORTEX_SHIELD_CREATE\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_VORTEX_SHIELD"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_DROP_MOON,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_DROP_MOON"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_DRAW_HEALTH,
+
+		"    Tasks"
+		"        TASK_SET_FAIL_SCHEDULE\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_ENTER"
+		"        TASK_NIHILANTH_HEALING_EXECUTE\t\t\t\t0"
+		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_END"
+		"    Interrupts"
+		"       COND_NIHILANTH_PYLON_KILLED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT,
+
+		"    Tasks"
+		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_INTERRUPT"
+		"    Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SUMMON,
+
+		"    Tasks"
+		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SUMMON_ENTER"
+		"        TASK_NIHILANTH_SUMMON\t\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SUMMON_END"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
+		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_SUMMON_AND_HEAL,
+
+		"    Tasks"
+		"        TASK_NIHILANTH_SUMMON_ONLY_GATHER\t\t\t0"
+		"\t\tTASK_SET_SCHEDULE\t\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH"
+		"       TASK_SET_FAIL_SCHEDULE\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH"
+		"    Interrupts"
+		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_AGONY,
+
+		"\tTasks"
+		"\t\tTASK_STOP_MOVING\t\t\t\t\t\t\t\t0.25"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\t\tACTIVITY:ACT_AGONY_START"
+		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\t\tACTIVITY:ACT_AGONY"
+		"\t\tTASK_WAIT_INDEFINITE\t\t\t\t\t\t\t0"
+		"\tInterrupts"
+		"\t\tCOND_NO_CUSTOM_INTERRUPTS"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_NIHILANTH_FORCED_IDLE,
+
+		"\tTasks"
+		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
+		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_IDLE"
+		"\t\t TASK_WAIT_INDEFINITE\t\t\t\t\t\t0"
+		"\tInterrupts"
+		"\t\tCOND_NIHI_BREAK_FORCED_IDLE"
+	)
+
+AI_END_CUSTOM_NPC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Nihilanth, DT_NPC_Nihilanth )
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_nihilanth, CNPC_Nihilanth );
+LINK_ENTITY_TO_CLASS( info_nihilanth_summon, CInfoNihilanthSummon );
+
+BEGIN_DATADESC( CInfoNihilanthSummon )
+END_DATADESC()
 
 void CNPC_Nihilanth::InputPlayerHealingPoolExit( inputdata_t &inputdata )
 {
@@ -1436,12 +1993,7 @@ void CNPC_Nihilanth::OnRestore( void )
 	BaseClass::OnRestore();
 }
 
-Class_T CNPC_Nihilanth::Classify( void )
-{
-	return CLASS_ALIEN_MONSTER;
-}
-
-bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
+inline bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
 {
 	switch ( pHint->HintType() )
 	{
@@ -1696,9 +2248,9 @@ void CNPC_Nihilanth::LaunchRockBarrier1( void )
 		Vector vecOrigin = GetAbsOrigin();
 		if ( GetEnemy() )
 		{
-			const Vector &vecEnemy = GetEnemy()->GetAbsOrigin();
-			Vector vecDir = vecEnemy - GetAbsOrigin();
-			vecDir.z = 0;
+			Vector vecEnemy = GetEnemy()->GetAbsOrigin();
+			const Vector &vecMyOrigin = GetAbsOrigin();
+			Vector vecDir( vecEnemy.x - vecMyOrigin.x, vecEnemy.y - vecMyOrigin.y, 0 );
 			VectorNormalize( vecDir );
 
 			QAngle angles;
@@ -2082,11 +2634,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		const char *p = pEvent->options;
 
 		p = nexttoken( token, p, ' ' );
-		byte r = token[0] ? atoi( token ) : 0;
+		int r = token[0] ? atoi( token ) : 0;
 		p = nexttoken( token, p, ' ' );
-		byte g = token[0] ? atoi( token ) : 0;
+		int g = token[0] ? atoi( token ) : 0;
 		p = nexttoken( token, p, ' ' );
-		byte b = token[0] ? atoi( token ) : 0;
+		int b = token[0] ? atoi( token ) : 0;
 		p = nexttoken( token, p, ' ' );
 		float flRange = token[0] ? atof( token ) : 0;
 		p = nexttoken( token, p, ' ' );
@@ -2100,7 +2652,8 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			m_pLightL->m_tColor.SetA( 255 );
 			m_pLightL->m_fRange = flRange;
 			m_pLightL->m_fIntensity = flIntensity;
-			m_pLightL->m_bEnabled = true;
+			if ( !m_pLightL->m_bEnabled )
+				m_pLightL->m_bEnabled.GetForModify() = true;
 		}
 
 		if ( m_pLightR )
@@ -2111,7 +2664,8 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			m_pLightR->m_tColor.SetA( 255 );
 			m_pLightR->m_fRange = flRange;
 			m_pLightR->m_fIntensity = flIntensity;
-			m_pLightR->m_bEnabled = true;
+			if ( !m_pLightR->m_bEnabled )
+				m_pLightR->m_bEnabled.GetForModify() = true;
 		}
 	}
 	else if ( nEvent == AE_NIHILANTH_LIGHT_OFF )
@@ -2131,7 +2685,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		DevMsg( " SHOCK WAVE\n" );
 		LaunchShockwave();
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B || nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
+	{
+		DevMsg( " SHOCK WAVE\n" );
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
 	{
 		DevMsg( " SHOCK WAVE\n" );
 	}
@@ -2242,7 +2800,11 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 	{
 		LaunchBallzOut();
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE || nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	{
+		LaunchMortars();
+	}
+	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
 	{
 		LaunchMortars();
 	}
@@ -2360,10 +2922,7 @@ void CNPC_Nihilanth::GatherConditions( void )
 		myParams.playerCampingMeter += gpGlobals->frametime * 10.0f;
 	}
 
-	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
-	{
-		myParams.arrAtks[i].RemoveExpiredTimes( gpGlobals->curtime );
-	}
+	myParams.RemoveExpiredTimes( gpGlobals->curtime );
 
 	CBaseEntity *pEnemy = GetEnemy();
 	int nOldZone = myParams.zone;
@@ -2552,7 +3111,13 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_NIHILANTH_ZAP_FF_END:
+		TaskComplete();
+		break;
+
 	case TASK_NIHILANTH_BEAM_SWIPE_START:
+		TaskComplete();
+		break;
+
 	case TASK_NIHILANTH_BEAM_SWIPE_END:
 		TaskComplete();
 		break;
@@ -2605,7 +3170,7 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 			ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
 			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
 			TelePropGatherNodes();
-			TelePropWave( nCount, nCount + 10, m_TelePropData.fRadius, m_TelePropData );
+			TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
 		}
 		break;
 
@@ -2635,7 +3200,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_HEAL:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			SetHealth( sk_nihi_hp_max.GetInt() / 2 );
 			if ( m_pShield )
@@ -2649,7 +3214,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_ZAP1:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 10.0f;
 			return SCHED_NIHILANTH_ZAP;
@@ -2658,7 +3223,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_ZAP2:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 10.0f;
 			return SCHED_NIHILANTH_ZAP_P2;
@@ -2667,7 +3232,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_FINALFLASH:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 1000.0f;
 			return SCHED_NIHILANTH_FINAL_FLASH;
@@ -2676,7 +3241,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZ1:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 3.0f;
 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK;
@@ -2685,7 +3250,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZ2:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 30.0f;
 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2;
@@ -2694,7 +3259,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZ3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 20.0f;
 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
@@ -2703,7 +3268,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SHOCKWAVE:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 40.0f;
 			return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
@@ -2714,7 +3279,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 	case NH_STATE_MORTAR_2:
 	case NH_STATE_MORTAR_3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 2500.0f;
 			return SCHED_NIHILANTH_MORTAR_SIMPLE;
@@ -2723,7 +3288,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SUMMON:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_SUMMON;
@@ -2732,7 +3297,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_VORTEXSHIELD:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_VORTEX_SHIELD;
@@ -2743,7 +3308,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 	case NH_STATE_TELEPROPS_2:
 	case NH_STATE_TELEPROPS_3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_TELE_PROP;
@@ -2752,7 +3317,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BALLZOUT:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_BALLZ_OUT;
@@ -2761,7 +3326,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_DROPMOON:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_DROP_MOON;
@@ -2770,7 +3335,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_BEAMSWIPE:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 600.0f;
 			return SCHED_NIHILANTH_BEAM_SWIPE;
@@ -2779,7 +3344,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_TELEKENESIS:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 100.0f;
 			return SCHED_NIHILANTH_TELEKINESIS;
@@ -2788,7 +3353,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SUMMON_2:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_SUMMON;
@@ -2797,18 +3362,10 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 
 	case NH_STATE_SUMMON_3:
 		myParams.Reset();
-		if ( gpGlobals->curtime > m_flNextAttack )
+		if ( gpGlobals->curtime > GetNextAttack() )
 		{
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
 			return SCHED_NIHILANTH_SUMMON;
-		}
-		break;
-
-	case NH_STATE_ROCKBARRIER1:
-		if ( gpGlobals->curtime > m_flNextAttack )
-		{
-			LaunchRockBarrier1();
-			m_flNextAttack = gpGlobals->curtime + 500.0f;
 		}
 		break;
 
@@ -2817,6 +3374,16 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 		{
 			LaunchRockBarrier2();
 			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_IDLE_STAND;
+		}
+		break;
+
+	case NH_STATE_ROCKBARRIER1:
+		if ( gpGlobals->curtime > m_flNextAttack )
+		{
+			LaunchRockBarrier1();
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+			return SCHED_IDLE_STAND;
 		}
 		break;
 	}
@@ -3311,7 +3878,7 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 			}
 			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
 			TelePropGatherNodes();
-			TelePropWave( nCount, nCount + 10, m_TelePropData.fRadius, m_TelePropData );
+			TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
 		}
 		return;
 
@@ -3391,7 +3958,7 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	}
 
 	float flAngularSpeed;
-	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE || iID == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+	if ( iID == DETENATOR_ELECTRIC_BALL_LARGE_2 || iID == DETENATOR_ELECTRIC_BALL_LARGE )
 	{
 		flAngularSpeed = 750.0f;
 	}
@@ -3407,7 +3974,10 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	if ( GetEnemy() )
 	{
 		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
-		Vector vecDir = vecEnemyPredicted + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
+		Vector vecDir = vecEnemyPredicted;
+		vecDir += GetEnemy()->BodyTarget( vecPredicted, true );
+		vecDir -= vecSrc;
+		vecDir -= vecEnemyOrigin;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
@@ -3460,11 +4030,11 @@ void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex )
 	tempParams.m_pTarget = GetEnemy();
 	tempParams.m_vecVelocity = vec3_origin;
 
-	Vector vecUp, vecRight;
+	QAngle angDir;
 	Vector vecDir = tempParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
 	VectorNormalize( vecDir );
-	QAngle angDir;
 	VectorAngles( vecDir, angDir );
+	Vector vecUp, vecRight;
 	AngleVectors( angDir, &vecDir, &vecRight, &vecUp );
 
 	switch ( iIndex )
@@ -3712,10 +4282,9 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			float flPitchOffset = sk_nihi_bs_move_offset_pitch.GetFloat() * flRand * flScale;
 			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * flSign;
 
-			QAngle angBeam;
-			angBeam.x = angDir.x - flPitchOffset;
-			angBeam.y = angDir.y - flYawOffset * 0.75f;
-			angBeam.z = angDir.z;
+			QAngle angBeam = angDir;
+			angBeam.x -= flPitchOffset;
+			angBeam.y -= flYawOffset * 0.75f;
 			angBeam.x = AngleNormalizePositive( angBeam.x );
 			angBeam.y = AngleNormalizePositive( angBeam.y );
 
@@ -3763,7 +4332,7 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			VectorAngles( vecDir, Vector( 0, 1, 0 ), angDir );
 
 			float flSign = i ? -1.0f : 1.0f;
-			float flHalf = 0.5f * flSign;
+			float flHalf = i ? -0.5f : 0.5f;
 			float flScale;
 			if ( !bReduced && ( RandomInt( 0, 100 ) < 50 || !i ) )
 			{
@@ -3778,10 +4347,9 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			float flPitchOffset = sk_nihi_bs_move_offset_pitch_p3.GetFloat() * flScale;
 			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * flSign;
 
-			QAngle angBeam;
-			angBeam.x = angDir.x - flPitchOffset;
-			angBeam.y = angDir.y - flYawOffset * 0.75f;
-			angBeam.z = angDir.z;
+			QAngle angBeam = angDir;
+			angBeam.x -= flPitchOffset;
+			angBeam.y -= flYawOffset * 0.75f;
 			angBeam.x = AngleNormalizePositive( angBeam.x );
 			angBeam.y = AngleNormalizePositive( angBeam.y );
 
@@ -3799,9 +4367,7 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			tempParams.m_pTarget = GetEnemy();
 			tempParams.m_fPredictionTime = 0;
 			tempParams.m_fVelocityTime = 0;
-			tempParams.m_vecVelocity.x = 0;
-			tempParams.m_vecVelocity.y = ( flYawOffset * 2 ) / tempParams.m_fExplosionDelay;
-			tempParams.m_vecVelocity.z = 0;
+			tempParams.m_vecVelocity = Vector( 0, ( flYawOffset * 2 ) / tempParams.m_fExplosionDelay, 0 );
 
 			if ( i == 0 )
 			{
@@ -3818,14 +4384,15 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			tempParams.m_bBeamSounds = false;
 
 			int nCount = sk_nihi_bs_move_beam_count.GetInt();
-			int nBottom = Min( nCount / 2, sk_nihi_bs_move_beam_count_max_bottom.GetInt() );
+			int nBottom = Min( sk_nihi_bs_move_beam_count_max_bottom.GetInt(), nCount / 2 );
 			int nTop = nCount - nBottom;
 
 			QAngle angUp = angBeam;
 			QAngle angDown = angBeam;
 			for ( int j = 1; j <= nBottom; j++ )
 			{
-				angUp.x = AngleNormalizePositive( angUp.x + j * sk_nihi_bs_move_offset_pitch_p3.GetFloat() );
+				angUp.x += j * sk_nihi_bs_move_offset_pitch_p3.GetFloat();
+				angUp.x = AngleNormalizePositive( angUp.x );
 				pBall = CNihiBallz::Shoot( this, vecOrigin, tempParams );
 				if ( pBall )
 				{
@@ -3835,7 +4402,8 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 
 			for ( int j = 1; j <= nTop; j++ )
 			{
-				angDown.x = AngleNormalizePositive( angDown.x - sk_nihi_bs_move_offset_pitch_p3.GetFloat() * j );
+				angDown.x -= j * sk_nihi_bs_move_offset_pitch_p3.GetFloat();
+				angDown.x = AngleNormalizePositive( angDown.x );
 				pBall = CNihiBallz::Shoot( this, vecOrigin, tempParams );
 				if ( pBall )
 				{
@@ -4044,7 +4612,7 @@ bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttackOnFace( Vector vecTarget, f
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecDir = vecTarget - vecOrigin;
 	vecDir.z = 0;
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
 	Vector vecPlayerForward = vec3_origin;
 	bool bCheckFOV = false;
@@ -4645,8 +5213,7 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			float flOuter = sk_nihi_mortar_p3_spawn_radius_outer.GetFloat();
 
 			BlastRainAttackConfiguration config;
-			config.m_vecOrigin.Init();
-			LaunchMortarsInternal( config.m_vecOrigin, flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
+			LaunchMortarsInternal( Vector( 0, 0, 0 ), flOuter, sk_nihi_mortar_p3_spawn_radius_outer_variance.GetFloat(), flRadius, sk_nihi_mortar_p3_spawn_radius_inner_variance.GetFloat(), 2, listMortarOffsetsFinal );
 
 			if ( !bOk )
 			{
@@ -4670,28 +5237,30 @@ void CNPC_Nihilanth::LaunchMortars( void )
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				config.m_vecOrigin = vecPredicted;
 				vecDir = config.m_vecOrigin - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecDir.Normalized();
 			}
 			else if ( nMode == 2 )
 			{
 				Vector vecEnemy = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = vecEnemy - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecEnemy;
+				vecDir -= GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
 			else if ( nMode == 0 )
 			{
 				config.m_vecOrigin = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = config.m_vecOrigin - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = config.m_vecOrigin;
+				vecDir -= GetAbsOrigin();
+				vecDir.NormalizeInPlace();
 			}
 			else
 			{
 				Vector vecPredicted = GetAbsOrigin();
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
 				vecDir = vecPredicted - GetAbsOrigin();
-				VectorNormalize( vecDir );
+				vecDir = vecDir.Normalized();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 			}
@@ -4712,8 +5281,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				Vector vecSide( 1, 1, 0 );
 				VectorNormalize( vecSide );
-				Vector vecLeft = GetAbsOrigin() + ( vecDir - vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
-				Vector vecRight = GetAbsOrigin() + ( vecDir + vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				Vector vecLeft = GetAbsOrigin() + sk_nihi_mortar_spawn_pos_push_dist.GetFloat() * ( vecDir - vecSide );
+				Vector vecRight = GetAbsOrigin() + sk_nihi_mortar_spawn_pos_push_dist.GetFloat() * ( vecDir + vecSide );
 
 				config.m_vecOrigin = vecLeft;
 				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
@@ -4779,7 +5348,8 @@ void CNPC_Nihilanth::MortarsInternalSpawnSimple( Vector vecOrigin )
 	tempParams.m_fPredictionTime = 0;
 	tempParams.m_fVelocityTime = 0;
 	tempParams.m_vecVelocity = vec3_origin;
-	CNihiBallz::Shoot( this, vecOrigin, tempParams );
+	Vector vecSpawn = vecOrigin;
+	CNihiBallz::Shoot( this, vecSpawn, tempParams );
 }
 void CNPC_Nihilanth::LaunchTelekinesis( void )
 {
@@ -5007,569 +5577,3 @@ void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 		}
 	}
 }
-
-//-----------------------------------------------------------------------------
-// Schedules
-//-----------------------------------------------------------------------------
-AI_BEGIN_CUSTOM_NPC( npc_nihilanth, CNPC_Nihilanth )
-
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SHOCKWAVE )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_ENTER )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_LOOP )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_SUMMON_END )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_VORTEX_SHIELD )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELE_PROP_END )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_DROP_MOON )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_TELEKENESIS )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_PSYCHOKINESIS )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_P2 )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_P3 )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BALLZ_OUT )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_ZAP )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_ZAP_P2 )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_FINAL_FLASH )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ATTACK_BEAM_SWIPE )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_ENTER )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_END )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_HEAL_INTERRUPT )
-	DECLARE_ACTIVITY( ACT_IDLE_SWITCH )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_ANGER )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_FLINCH_BIG )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_FLINCH_LIGHT )
-	DECLARE_ACTIVITY( ACT_AGONY_START )
-	DECLARE_ACTIVITY( ACT_AGONY )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_TAUNT )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_LAUGH )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED_FAST1 )
-	DECLARE_ACTIVITY( ACT_NIHILANTH_SCARED_FAST2 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_A )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_A )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_B )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SHOCKWAVE_P3_C )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_SUMMON )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_VORTEX_SHIELD )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELE_PROP )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_DROP_MOON )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_TELEKENESIS_END )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_1 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_2 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_3 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P2_4 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_P3 )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BALLZ_OUT )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_START )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_END )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P2_START )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P2_END )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P3_START )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_ZAP_P3_END )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BEAM_SWIPE_START )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_ATTACK_BEAM_SWIPE_END )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_DRAW_HEALTH )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_BARRIER_REQUEST )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_LIGHT_ON )
-	DECLARE_ANIMEVENT( AE_NIHILANTH_LIGHT_OFF )
-
-	DECLARE_CONDITION( COND_NIHILANTH_PYLON_KILLED )
-	DECLARE_CONDITION( COND_NIHI_ZONE_CHANGED )
-	DECLARE_CONDITION( COND_ATK_AVAILABLE )
-	DECLARE_CONDITION( COND_ATK_BALLZ )
-	DECLARE_CONDITION( COND_ATK_ZAP )
-	DECLARE_CONDITION( COND_ATK_MORTAR )
-	DECLARE_CONDITION( COND_ATK_SUMMON )
-	DECLARE_CONDITION( COND_ATK_SHOCKWAVE )
-	DECLARE_CONDITION( COND_ATK_HEALING )
-	DECLARE_CONDITION( COND_ATK_VORTEX_SHIELD )
-	DECLARE_CONDITION( COND_ATK_VORTEX_SHIELD_URGENT )
-	DECLARE_CONDITION( COND_ATK_TELEKENESIS )
-	DECLARE_CONDITION( COND_ATK_TELEPORT_PROPS )
-	DECLARE_CONDITION( COND_ATK_CAMPING_COUNTER )
-	DECLARE_CONDITION( COND_ATK_BEAMSWIPE )
-	DECLARE_CONDITION( COND_SHIELD_DAMAGED_LIGHT )
-	DECLARE_CONDITION( COND_SHIELD_DAMAGED_HEAVY )
-	DECLARE_CONDITION( COND_NIHI_INTERRUPT_NEED_HEAL_URGENT )
-	DECLARE_CONDITION( COND_NIHI_INTERRUPT_STATE_CHANGED )
-	DECLARE_CONDITION( COND_NIHI_INTERRUPT_HEAVY_DAMAGE )
-	DECLARE_CONDITION( COND_NIHI_P3_READY_FOR_NEXT_ATTACK )
-	DECLARE_CONDITION( COND_NIHI_TAUNT )
-	DECLARE_CONDITION( COND_NIHI_BREAK_FORCED_IDLE )
-	DECLARE_TASK( TASK_NIHILANTH_ZAP_P1_START )
-	DECLARE_TASK( TASK_NIHILANTH_ZAP_P1_END )
-	DECLARE_TASK( TASK_NIHILANTH_ZAP_P2_START )
-	DECLARE_TASK( TASK_NIHILANTH_ZAP_P2_END )
-	DECLARE_TASK( TASK_NIHILANTH_ZAP_FF_START )
-	DECLARE_TASK( TASK_NIHILANTH_ZAP_FF_END )
-	DECLARE_TASK( TASK_NIHILANTH_BEAM_SWIPE_START )
-	DECLARE_TASK( TASK_NIHILANTH_BEAM_SWIPE_END )
-	DECLARE_TASK( TASK_NIHILANTH_HEALING_FIND_DICKS )
-	DECLARE_TASK( TASK_NIHILANTH_HEALING_EXECUTE )
-	DECLARE_TASK( TASK_NIHILANTH_HEALING_END )
-	DECLARE_TASK( TASK_NIHILANTH_VORTEX_SHIELD_CREATE )
-	DECLARE_TASK( TASK_NIHILANTH_SUMMON )
-	DECLARE_TASK( TASK_NIHILANTH_SUMMON_ONLY_GATHER )
-	DECLARE_TASK( TASK_NIHILANTH_TELE_PROP )
-	DECLARE_TASK( TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE )
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_ANGER,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ANGER"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_FLINCH,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_FLINCH_BIG"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_SCARED,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_QUICK_BREAK1,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED_FAST1"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_P3_READY_FOR_NEXT_ATTACK"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_QUICK_BREAK2,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_SCARED_FAST2"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_P3_READY_FOR_NEXT_ATTACK"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_TAUNT,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_TAUNT"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_RELIEF_LAUGH,
-
-		"   Tasks"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_LAUGH"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_ENERGY_BALL_ATTACK,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_P2"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_P3"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_BALLZ_OUT,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BALLZ_OUT"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_ZAP,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE_FACE_ENEMY\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_ZAP"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_ZAP_P2,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_ZAP_P2"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_FINAL_FLASH,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_NIHILANTH_ZAP_FF_START\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_FINAL_FLASH"
-		"       TASK_NIHILANTH_ZAP_FF_END\t\t\t\t\t0"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_FINAL_FLASH_WAIT,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_NIHILANTH_ZAP_FF_START\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_FINAL_FLASH"
-		"       TASK_NIHILANTH_ZAP_FF_END\t\t\t\t\t0"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_BEAM_SWIPE,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_NIHILANTH_BEAM_SWIPE_START\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BEAM_SWIPE"
-		"       TASK_NIHILANTH_BEAM_SWIPE_END\t\t\t\t\t0"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_BEAM_SWIPE_WAIT,
-
-		"   Tasks"
-		"       TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_NIHILANTH_BEAM_SWIPE_START\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_BEAM_SWIPE"
-		"       TASK_NIHILANTH_BEAM_SWIPE_END\t\t\t\t\t0"
-		"       TASK_FACE_ENEMY\t\t\t\t\t\t\t\t0"
-		"       TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ANGER"
-		"   Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_SHOCKWAVE_ATTACK,
-
-		"    Tasks"
-		"\t\tTASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SHOCKWAVE_DUMMY"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_SHOCKWAVE_ATTACK_WAIT,
-
-		"    Tasks"
-		"\t\tTASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SHOCKWAVE"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_MORTAR_SIMPLE,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY"
-		"\t\tTASK_WAIT\t\t\t\t\t\t\t\t\t1"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_MORTAR_SIMPLE_WAIT,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_DUMMY"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_MORTAR_SIMPLE_2,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_MORTAR_SIMPLE_2"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_TELE_PROP,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELE_PROP_ENTER"
-		"        TASK_NIHILANTH_TELE_PROP\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELE_PROP_END"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_TELE_PROP_QUICK,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_NIHILANTH_TELE_PROP\t\t\t\t\t0"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_TELEKINESIS,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_TELEKENESIS"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_VORTEX_SHIELD,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_NIHILANTH_VORTEX_SHIELD_CREATE\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_VORTEX_SHIELD"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_DROP_MOON,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_DROP_MOON"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_DRAW_HEALTH,
-
-		"    Tasks"
-		"        TASK_SET_FAIL_SCHEDULE\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_ENTER"
-		"        TASK_NIHILANTH_HEALING_EXECUTE\t\t\t\t0"
-		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_END"
-		"    Interrupts"
-		"       COND_NIHILANTH_PYLON_KILLED"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT,
-
-		"    Tasks"
-		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_HEAL_INTERRUPT"
-		"    Interrupts"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_SUMMON,
-
-		"    Tasks"
-		"        TASK_TARGET_PLAYER\t\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SUMMON_ENTER"
-		"        TASK_NIHILANTH_SUMMON\t\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_NIHILANTH_ATTACK_SUMMON_END"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-		"\t\tCOND_NIHI_INTERRUPT_NEED_HEAL_URGENT"
-		"\t\tCOND_NIHI_INTERRUPT_HEAVY_DAMAGE"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_SUMMON_AND_HEAL,
-
-		"    Tasks"
-		"        TASK_NIHILANTH_SUMMON_ONLY_GATHER\t\t\t0"
-		"\t\tTASK_SET_SCHEDULE\t\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH"
-		"       TASK_SET_FAIL_SCHEDULE\t\t\t\t\t\tSCHEDULE:SCHED_NIHILANTH_DRAW_HEALTH"
-		"    Interrupts"
-		"\t\tCOND_NIHI_INTERRUPT_STATE_CHANGED"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_AGONY,
-
-		"\tTasks"
-		"\t\tTASK_STOP_MOVING\t\t\t\t\t\t\t\t0.25"
-		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\t\tACTIVITY:ACT_AGONY_START"
-		"\t\tTASK_PLAY_SEQUENCE\t\t\t\t\t\t\t\tACTIVITY:ACT_AGONY"
-		"\t\tTASK_WAIT_INDEFINITE\t\t\t\t\t\t\t0"
-		"\tInterrupts"
-		"\t\tCOND_NO_CUSTOM_INTERRUPTS"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_NIHILANTH_FORCED_IDLE,
-
-		"\tTasks"
-		"        TASK_NIHILANTH_HEALING_END\t\t\t\t\t0"
-		"        TASK_PLAY_SEQUENCE\t\t\t\t\t\t\tACTIVITY:ACT_IDLE"
-		"\t\t TASK_WAIT_INDEFINITE\t\t\t\t\t\t0"
-		"\tInterrupts"
-		"\t\tCOND_NIHI_BREAK_FORCED_IDLE"
-	)
-
-AI_END_CUSTOM_NPC()

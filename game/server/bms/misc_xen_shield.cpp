@@ -15,42 +15,12 @@
 #include "world.h"
 #include "hl2_shareddefs.h"
 #include "bms_hitgroup_special.h"
+#include "mp_round_time.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 class CXenShieldController;
-
-//-----------------------------------------------------------------------------
-// Trace filter that ignores static props and entities with the given name
-//-----------------------------------------------------------------------------
-class CTraceFilterTargetName : public CTraceFilterSimple
-{
-public:
-	CTraceFilterTargetName( const IHandleEntity *passentity, int collisionGroup, const char *pszTargetName )
-		: CTraceFilterSimple( passentity, collisionGroup )
-	{
-		m_pszTargetName = pszTargetName;
-	}
-
-	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
-	{
-		if ( staticpropmgr->IsStaticProp( pHandleEntity ) )
-			return false;
-
-		CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
-		if ( !pEntity )
-			return false;
-
-		if ( pEntity->NameMatches( m_pszTargetName ) )
-			return false;
-
-		return CTraceFilterSimple::ShouldHitEntity( pHandleEntity, contentsMask );
-	}
-
-private:
-	const char *m_pszTargetName;
-};
 
 //-----------------------------------------------------------------------------
 // Healing request queued on a pylon
@@ -89,26 +59,23 @@ public:
 		PYLON_STATE_COUNT
 	};
 
-	CXenHealingPylon()
+	CXenHealingPylon() :
+		m_flDangerRecoveryTime( 0.0f ),
+		m_iHealingBeamOriginAttachment( -1 ),
+		m_flHealingRequestDuration( 2.5f ),
+		m_flRecoveringFromDangerDuration( 2.5f ),
+		m_iHealingRequestPointsPerTick( 16 ),
+		m_flHealingRequestTickDelta( 0.125f ),
+		m_flHealingBeamSpreadRadius( 64.0f ),
+		m_flHealingBeamNoiseAmplitude( 4.0f ),
+		m_flHealingBeamStartingWidth( 2.0f ),
+		m_flHealingBeamEndingWidth( 8.0f ),
+		m_HealingBeamColor{ 255, 255, 255, 255 },
+		m_flLastPainTime( 0.0f ),
+		m_bCanBeDamagedOnlyWhileHealing( false ),
+		m_iStateCurrent( PYLON_STATE_NONE ),
+		m_bIsImmune( false )
 	{
-		m_flDangerRecoveryTime = 0.0f;
-		m_iHealingBeamOriginAttachment = -1;
-		m_flHealingRequestDuration = 2.5f;
-		m_flRecoveringFromDangerDuration = 2.5f;
-		m_iHealingRequestPointsPerTick = 16;
-		m_flHealingRequestTickDelta = 0.125f;
-		m_flHealingBeamSpreadRadius = 64.0f;
-		m_flHealingBeamNoiseAmplitude = 4.0f;
-		m_flHealingBeamStartingWidth = 2.0f;
-		m_flHealingBeamEndingWidth = 8.0f;
-		m_HealingBeamColor.r = 255;
-		m_HealingBeamColor.g = 255;
-		m_HealingBeamColor.b = 255;
-		m_HealingBeamColor.a = 255;
-		m_flLastPainTime = 0.0f;
-		m_bCanBeDamagedOnlyWhileHealing = false;
-		m_iStateCurrent = PYLON_STATE_NONE;
-		m_bIsImmune = false;
 	}
 
 	virtual void Spawn( void );
@@ -177,26 +144,26 @@ class CXenShieldController : public CBaseEntity
 	DECLARE_DATADESC();
 
 public:
-	CXenShieldController()
+	CXenShieldController() :
+		m_iMaxHealthForPanel( 75 ),
+		m_iHealingPointsPerTickForPanel( 4 ),
+		m_flHealingTickDeltaForPanel( 0.125f ),
+		m_flNextPossibleHealingRequestTime( 0.0f ),
+		m_flHealingRequestCooldown( 5.0f ),
+		m_flHealthAmountToStartRequestingForHeal( 1.0f ),
+		m_iAngularVelocityValuesUsed( 2 ),
+		m_iHealthColorsUsed( 2 ),
+		m_iPanelsAmount( 1 ),
+		m_flIntroDurationMinimumForPanel( 2.5f ),
+		m_flIntroDurationMaximumForPanel( 5.0f ),
+		m_flIntroPauseDurationMinimumForPanel( 0.5f ),
+		m_flIntroPauseDurationMaximumForPanel( 2.5f ),
+		m_flDeathDurationForPanel( 1.5f ),
+		m_bWasIntroductionEverStarted( false ),
+		m_bShouldUsePerPanelColorScheme( false ),
+		m_bAlreadyReactedToPylonsLoss( false ),
+		m_bDisableImpactEffectsWhilePylonsAreAlive( true )
 	{
-		m_iMaxHealthForPanel = 75;
-		m_iHealingPointsPerTickForPanel = 4;
-		m_flHealingTickDeltaForPanel = 0.125f;
-		m_flNextPossibleHealingRequestTime = 0.0f;
-		m_flHealingRequestCooldown = 5.0f;
-		m_flHealthAmountToStartRequestingForHeal = 1.0f;
-		m_iAngularVelocityValuesUsed = 2;
-		m_iHealthColorsUsed = 2;
-		m_iPanelsAmount = 1;
-		m_flIntroDurationMinimumForPanel = 2.5f;
-		m_flIntroDurationMaximumForPanel = 5.0f;
-		m_flIntroPauseDurationMinimumForPanel = 0.5f;
-		m_flIntroPauseDurationMaximumForPanel = 2.5f;
-		m_flDeathDurationForPanel = 1.5f;
-		m_bWasIntroductionEverStarted = false;
-		m_bShouldUsePerPanelColorScheme = false;
-		m_bAlreadyReactedToPylonsLoss = false;
-		m_bDisableImpactEffectsWhilePylonsAreAlive = true;
 	}
 
 	virtual void Spawn( void );
@@ -329,7 +296,7 @@ BEGIN_DATADESC( CXenHealingPylon )
 	DEFINE_OUTPUT( m_arrayStateChangeOutputs[CXenHealingPylon::PYLON_STATE_DYING], "OnPylonDying" ),
 	DEFINE_OUTPUT( m_arrayStateChangeOutputs[CXenHealingPylon::PYLON_STATE_DIED], "OnPylonDied" ),
 	DEFINE_UTLVECTOR( m_HealingRequestsList, FIELD_EMBEDDED ),
-	DEFINE_ARRAY( m_ArrayStateSequences, FIELD_INTEGER, CXenHealingPylon::PYLON_STATE_COUNT ),
+	DEFINE_AUTO_ARRAY( m_ArrayStateSequences, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flLastPainTime, FIELD_TIME ),
 	DEFINE_KEYFIELD( m_flRecoveringFromDangerDuration, FIELD_FLOAT, "danger_recovering_duration" ),
 	DEFINE_KEYFIELD( m_iszHealingBeamOriginAttachmentName, FIELD_STRING, "healing_beam_attachment_name" ),
@@ -931,14 +898,16 @@ FORCEINLINE T InterpolateShieldValues( const T *pValues, int iValuesUsed, float 
 	float flSegmentSize = 1.0f;
 	if ( iValuesUsed >= 2 )
 	{
-		flSegments = (float)( Min( iValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
+		flSegments = (float)( MIN( iValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
 		flSegmentSize = 1.0f / flSegments;
 	}
 
-	unsigned int iNext = Max( (unsigned int)ceil( flSegments * flFraction ), 1u );
+	unsigned int iNext = (unsigned int)ceil( flSegments * flFraction );
+	if ( iNext == 0 )
+		iNext = 1;
 	unsigned int iPrev = iNext - 1;
 
-	float flLerp = clamp( ( flFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 0.0f, 1.0f );
+	float flLerp = Max( Min( ( flFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
 	return Lerp( flLerp, pValues[iPrev], pValues[iNext] );
 }
 
@@ -1419,7 +1388,9 @@ void CXenShieldPanel::SetPanelColor( const Vector &vecColor )
 {
 	Vector vecNormalizedColor = vecColor;
 
-	float flMax = Max( Max( vecNormalizedColor.x, vecNormalizedColor.y ), vecNormalizedColor.z );
+	float flMax = vecNormalizedColor.x;
+	for ( int i = 1; i < 3; i++ )
+		flMax = Max( flMax, vecNormalizedColor[i] );
 	if ( flMax > 1.0f )
 	{
 		vecNormalizedColor /= flMax;

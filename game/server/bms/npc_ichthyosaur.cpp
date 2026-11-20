@@ -3,6 +3,9 @@
 #include "cbase.h"
 #include "ai_baseswimmer.h"
 #include "dopplereffecthelper.h"
+#include "ai_utils.h"
+#include "npcevent.h"
+#include "shake.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -14,9 +17,18 @@ ConVar sk_ichthyosaur_max_linear_accel_f( "sk_ichthyosaur_max_linear_accel_f", "
 ConVar sk_ichthyosaur_max_linear_accel_r( "sk_ichthyosaur_max_linear_accel_r", "0", 0 );
 ConVar sk_ichthyosaur_max_linear_accel_u( "sk_ichthyosaur_max_linear_accel_u", "0", 0 );
 
+#define ICH_AE_BITE			11
+#define ICH_AE_BITE_START	12
+
 static int ACT_ICH_THRASH;
 static int ACT_ICH_BITE_HIT;
 static int ACT_ICH_BITE_MISS;
+
+enum
+{
+	SCHED_ICH_CIRCLE_ENEMY = LAST_SHARED_SCHEDULE,	// 88
+	SCHED_ICH_MELEE_ATTACK1,	// 89
+};
 
 class CNPC_Ichthyosaur : public CAI_BaseSwimmer
 {
@@ -67,133 +79,337 @@ private:
 
 void CNPC_Ichthyosaur::Spawn()
 {
+	Precache();
+
 	BaseClass::Spawn();
+
+	SetModel( "models/xenians/ichthyosaur.mdl" );
+
+	SetSolid( SOLID_BBOX );
+	AddSolidFlags( FSOLID_NOT_STANDABLE );
+	SetHullType( HULL_LARGE_CENTERED );
+	SetHullSizeNormal();
+
+	SetDefaultEyeOffset();
+	SetBloodColor( BLOOD_COLOR_RED );
+
+	m_iHealth = sk_ichthyosaur_health.GetFloat();
+	m_flFieldOfView = -1.0f;
+	SetState( NPC_STATE_NONE );
+
+	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
+
+	SetNextAttack( gpGlobals->curtime );
+
+	NPCInit();
+
+	m_SwimSound.AttachTo( this );
+	m_SwimSound.TurnOn();
 }
 
 void CNPC_Ichthyosaur::Precache()
 {
+	PrecacheScriptSound( "NPC_Ichthyosaur.Pain" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.Death" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.Idle" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.Alert" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.AttackGrowl" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.Bite" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.BiteMiss" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.Swoosh" );
+	PrecacheScriptSound( "NPC_Ichthyosaur.Splash" );
+
+	PrecacheModel( "models/xenians/ichthyosaur.mdl" );
+
+	m_SwimSound.Precache();
+
 	BaseClass::Precache();
 }
 
 Class_T CNPC_Ichthyosaur::Classify()
 {
-	return BaseClass::Classify();
+	return CLASS_ICHTHYOSAUR;
 }
 
-void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t* a0 )
+void CNPC_Ichthyosaur::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	switch ( pEvent->Event() )
+	{
+	case ICH_AE_BITE:
+		{
+			if ( !GetEnemy() )
+			{
+				EmitSound( "NPC_Ichthyosaur.BiteMiss" );
+				SetActivity( (Activity)ACT_ICH_BITE_MISS );
+				return;
+			}
+
+			Vector vecDir = GetEnemy()->EyePosition() - GetAbsOrigin();
+			VectorNormalize( vecDir );
+
+			CBaseEntity *pHurt = CheckTraceHullAttack( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flFarAttackDistance, Vector( -32, -32, -32 ), Vector( 32, 32, 32 ), 0, DMG_CLUB );
+			if ( !pHurt )
+				return;
+
+			CTakeDamageInfo info( this, this, sk_ichthyosaur_melee_dmg.GetFloat(), DMG_CLUB );
+			info.SetDamage( sk_ichthyosaur_melee_dmg.GetFloat() * 3.0f );
+			CalculateMeleeDamageForce( &info, GetAbsVelocity(), pHurt->GetAbsOrigin() );
+			pHurt->TakeDamage( info );
+
+			if ( pHurt->IsPlayer() )
+			{
+				CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+				if ( pPlayer )
+				{
+					Vector vecPush = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+					VectorNormalize( vecPush );
+
+					float flScale = ( 1.0f - DotProduct( pPlayer->BodyDirection3D(), BodyDirection3D() ) ) * 150.0f;
+					vecPush *= flScale;
+					vecPush.z -= 300.0f;
+					pPlayer->ApplyAbsVelocityImpulse( vecPush );
+
+					color32 red = { 64, 0, 0, 255 };
+					UTIL_ScreenFade( pPlayer, red, 1.0f, 0.1f, FFADE_IN );
+
+					QAngle angPunch( random->RandomInt( 60, 25 ), random->RandomInt( 60, 25 ), 0 );
+					pPlayer->ViewPunch( angPunch );
+				}
+			}
+
+			SetNextAttack( gpGlobals->curtime + 5.0f );
+
+			UTIL_Bubbles( pHurt->GetAbsOrigin() - Vector( 32, 32, 32 ), pHurt->GetAbsOrigin() + Vector( 32, 32, 0 ), random->RandomInt( 16, 32 ) );
+
+			EmitSound( "NPC_Ichthyosaur.Bite" );
+			SetActivity( (Activity)ACT_ICH_BITE_HIT );
+		}
+		break;
+
+	case ICH_AE_BITE_START:
+		EmitSound( "NPC_Ichthyosaur.AttackGrowl" );
+		break;
+	}
 }
 
 void CNPC_Ichthyosaur::PopulatePoseParameters()
 {
+	m_poseMove[0] = LookupPoseParameter( "upanddown" );
+	m_poseMove[1] = LookupPoseParameter( "sidetoside" );
+
 	BaseClass::PopulatePoseParameters();
 }
 
-int CNPC_Ichthyosaur::SelectFailSchedule( int a0, int a1, int a2 )
+int CNPC_Ichthyosaur::SelectFailSchedule( int failedSchedule, int failedTask, int taskFailCode )
 {
-	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+	if ( failedSchedule == SCHED_ICH_MELEE_ATTACK1 )
+		return SCHED_ICH_CIRCLE_ENEMY;
+
+	return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 }
 
-int CNPC_Ichthyosaur::TranslateSchedule( int a0 )
+int CNPC_Ichthyosaur::TranslateSchedule( int scheduleType )
 {
-	return BaseClass::TranslateSchedule( a0 );
+	return ( gpGlobals->curtime < GetNextAttack() && scheduleType == SCHED_ICH_MELEE_ATTACK1 ) ? SCHED_ICH_CIRCLE_ENEMY : BaseClass::TranslateSchedule( scheduleType );
 }
 
-void CNPC_Ichthyosaur::DeathSound( CTakeDamageInfo const& a0 )
+void CNPC_Ichthyosaur::DeathSound( const CTakeDamageInfo &info )
 {
-	BaseClass::DeathSound( a0 );
+	EmitSound( "NPC_Ichthyosaur.Death" );
 }
 
 void CNPC_Ichthyosaur::AlertSound()
 {
-	BaseClass::AlertSound();
+	EmitSound( "NPC_Ichthyosaur.Alert" );
 }
 
 void CNPC_Ichthyosaur::IdleSound()
 {
-	BaseClass::IdleSound();
+	if ( m_NPCState == NPC_STATE_IDLE )
+	{
+		EmitSound( "NPC_Ichthyosaur.Idle" );
+	}
+	else
+	{
+		CBasePlayer *pPlayer = AI_GetSinglePlayer();
+		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			EmitSound( "NPC_Ichthyosaur.Swoosh" );
+		}
+		else
+		{
+			EmitSound( "NPC_Ichthyosaur.Splash" );
+		}
+	}
+
+	UTIL_Bubbles( GetAbsOrigin() - Vector( 32, 32, 32 ), GetAbsOrigin() + Vector( 32, 32, 0 ), random->RandomInt( 16, 32 ) );
 }
 
-void CNPC_Ichthyosaur::PainSound( CTakeDamageInfo const& a0 )
+void CNPC_Ichthyosaur::PainSound( const CTakeDamageInfo &info )
 {
-	BaseClass::PainSound( a0 );
+	EmitSound( "NPC_Ichthyosaur.Pain" );
 }
 
 bool CNPC_Ichthyosaur::ShouldPlayIdleSound()
 {
-	return BaseClass::ShouldPlayIdleSound();
+	if ( random->RandomInt( 0, 99 ) == 0 && !HasSpawnFlags( SF_NPC_GAG ) )
+		return true;
+
+	return false;
 }
 
-int CNPC_Ichthyosaur::MeleeAttack1Conditions( float a0, float a1 )
+int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	return BaseClass::MeleeAttack1Conditions( a0, a1 );
+	if ( gpGlobals->curtime < m_flNextAttack )
+		return COND_NONE;
+
+	if ( flDist > m_flFarAttackDistance )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	if ( flDot < 0.75f )
+		return COND_NONE;
+
+	if ( !GetEnemy() )
+		return COND_NONE;
+
+	return COND_CAN_MELEE_ATTACK1;
 }
 
 float CNPC_Ichthyosaur::GetGroundDistance()
 {
-	return BaseClass::GetGroundDistance();
+	return 32.0f;
 }
 
-void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& a0 )
+void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )
 {
-	BaseClass::ComputeIdealAcceleration( a0 );
+	float flSpeed;
+	if ( !CanMeleeAttack() )
+	{
+		SetSpeed( GetMaxSpeed() );
+		flSpeed = GetSpeed();
+	}
+	else
+	{
+		flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
+	}
+
+	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
+	vecAccel -= GetAbsVelocity();
 }
 
-void CNPC_Ichthyosaur::ApplyVelocity( Vector& a0 )
+void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )
 {
-	BaseClass::ApplyVelocity( a0 );
+	Vector vecForward;
+	GetVectors( &vecForward, NULL, NULL );
+
+	float flFactor = clamp( vecForward.x * m_vecIdealDirection.x + vecForward.y * m_vecIdealDirection.y + 0.2f, 0.4f, 1.0f );
+
+	float flSpeed = VectorNormalize( vecVelocity );
+	vecVelocity *= flFactor * flSpeed;
+
+	Vector vecCurrent = GetAbsVelocity();
+	float flCurrentSpeed = VectorNormalize( vecCurrent );
+	vecVelocity += vecCurrent * ( ( 1.0f - flFactor ) * flCurrentSpeed );
+
+	BaseClass::ApplyVelocity( vecVelocity );
 }
 
-void CNPC_Ichthyosaur::SetPoses( float const& a0 )
+void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 {
-	BaseClass::SetPoses( a0 );
+	Vector vecVelocity;
+	vecVelocity = GetAbsVelocity();
+	vecVelocity.NormalizeInPlace();
+
+	float flSide = GetPoseParameter( m_poseMove[1] ) * 0.8f;
+	float flUp = GetPoseParameter( m_poseMove[0] ) * 0.8f;
+
+	Vector vecForward, vecUp, vecRight;
+	GetVectors( &vecForward, &vecRight, &vecUp );
+
+	bool bValid = vecVelocity.IsValid();
+	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	{
+		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
+		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
+	}
+
+	SetPoseParameter( m_poseMove[1], clamp( flSide, -90.0f, 90.0f ) );
+	SetPoseParameter( m_poseMove[0], clamp( flUp, -90.0f, 90.0f ) );
+
+	if ( GetIdealActivity() == ACT_RUN )
+	{
+		float flMin = Max( GetMaxSpeedRatio(), 0.05f );
+		m_flPlaybackRate = clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f );
+	}
+	else
+	{
+		m_flPlaybackRate = 1.0f;
+	}
 }
 
 float CNPC_Ichthyosaur::GetMaxSpeed()
 {
-	return BaseClass::GetMaxSpeed();
+	return sk_ichthyosaur_max_linear_speed.GetFloat();
 }
 
 Vector CNPC_Ichthyosaur::GetLinearAccel()
 {
-	return BaseClass::GetLinearAccel();
+	return Vector( sk_ichthyosaur_max_linear_accel_f.GetFloat(), sk_ichthyosaur_max_linear_accel_r.GetFloat(), sk_ichthyosaur_max_linear_accel_u.GetFloat() );
 }
 
 Vector2D CNPC_Ichthyosaur::GetThetaPitchLimit()
 {
-	return BaseClass::GetThetaPitchLimit();
+	return Vector2D( -180, 180 );
 }
 
 Vector2D CNPC_Ichthyosaur::GetThetaRollLimit()
 {
-	return BaseClass::GetThetaRollLimit();
+	return Vector2D( -60, 60 );
 }
 
 Vector2D CNPC_Ichthyosaur::GetVelPitchLimit()
 {
-	return BaseClass::GetVelPitchLimit();
+	return Vector2D( -90, 90 );
 }
 
 Vector2D CNPC_Ichthyosaur::GetVelYawLimit()
 {
-	return BaseClass::GetVelYawLimit();
+	return Vector2D( -135, 135 );
 }
 
 Vector2D CNPC_Ichthyosaur::GetVelRollLimit()
 {
-	return BaseClass::GetVelRollLimit();
+	return Vector2D( -30, 30 );
 }
 
 Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 {
-	return BaseClass::GetMaxAngularAccel();
+	float flYawPitch = 1080;
+	float flRoll = 720;
+	if ( !CanMeleeAttack() )
+	{
+		flYawPitch = 270;
+		flRoll = 180;
+	}
+
+	return Vector( flYawPitch, flYawPitch, flRoll );
 }
 
-Activity CNPC_Ichthyosaur::TranslateActivity( Activity a0 )
+Activity CNPC_Ichthyosaur::TranslateActivity( Activity baseAct )
 {
-	return BaseClass::TranslateActivity( a0 );
+	if ( baseAct == ACT_FLY || baseAct == ACT_IDLE || baseAct == ACT_WALK )
+		return ACT_RUN;
+
+	return BaseClass::TranslateActivity( baseAct );
 }
+
+AI_BEGIN_CUSTOM_NPC( npc_cnpc_ichthyosaur, CNPC_Ichthyosaur )
+
+	DECLARE_ACTIVITY( ACT_ICH_THRASH )
+	DECLARE_ACTIVITY( ACT_ICH_BITE_HIT )
+	DECLARE_ACTIVITY( ACT_ICH_BITE_MISS )
+
+AI_END_CUSTOM_NPC()
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
 // Items are in retail construction order.
@@ -205,11 +421,4 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_ichthyosaur, CNPC_Ichthyosaur );	// sizeof 3724
 
-AI_BEGIN_CUSTOM_NPC( npc_cnpc_ichthyosaur, CNPC_Ichthyosaur )
-
-	DECLARE_ACTIVITY( ACT_ICH_THRASH )
-	DECLARE_ACTIVITY( ACT_ICH_BITE_HIT )
-	DECLARE_ACTIVITY( ACT_ICH_BITE_MISS )
-
-AI_END_CUSTOM_NPC()
 

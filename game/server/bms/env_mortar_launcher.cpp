@@ -78,7 +78,9 @@ public:
 
 	void ComputeVelocity( Vector &vecStart, Vector &vecEnd, Vector &vecVelocity )
 	{
-		if ( m_iPathOption == 0 )
+		switch ( m_iPathOption )
+		{
+		case 0:
 		{
 			Vector vecMidpoint = vecStart + ( vecEnd - vecStart ) * 0.5f;
 
@@ -150,20 +152,24 @@ public:
 			vecVelocity.x = ( vecEnd.x - vecStart.x ) / flTime;
 			vecVelocity.y = ( vecEnd.y - vecStart.y ) / flTime;
 			vecVelocity.z = flGravity * flTimeUp;
+			break;
 		}
-		else if ( m_iPathOption == 1 )
+		case 1:
 		{
 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
 			float flTime = sqrt( fabs( vecEnd.z - vecStart.z ) / ( 0.5 * flGravity ) );
 
 			vecVelocity = ( vecEnd - vecStart ) / flTime;
 			vecVelocity.z += flGravity * 0.5f * flTime;
+			break;
 		}
-		else
+		default:
 		{
 			Vector vecDir = vecEnd - vecStart;
 			VectorNormalize( vecDir );
 			vecVelocity = vecDir * 4000.0f;
+			break;
+		}
 		}
 	}
 

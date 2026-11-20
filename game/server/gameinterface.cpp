@@ -7,6 +7,9 @@
 //===========================================================================//
 
 #include "cbase.h"
+#include "bms_shareddefs.h"
+#include "hl2_shareddefs.h"
+#line 10
 #include "gamestringpool.h"
 #include "mapentities_shared.h"
 #include "game.h"
@@ -333,6 +336,99 @@ bool UTIL_GetModDir( char *lpszTextOut, unsigned int nSize )
 	return true;
 }
 
+CBaseEntity *FindNewLightForward( CBasePlayer *pMe, bool fHull )
+{
+	if ( pMe )
+	{
+		trace_t tr;
+		Vector forward;
+		int mask;
+
+		if( fHull )
+		{
+			mask = MASK_SOLID;
+		}
+		else
+		{
+			mask = MASK_SHOT;
+		}
+
+		pMe->EyeVectors( &forward );
+		UTIL_TraceLine(pMe->EyePosition(),
+			pMe->EyePosition() + forward * MAX_COORD_RANGE,
+			mask, pMe, BMSCOLLISION_GROUP_EDITOR, &tr );
+		if ( tr.fraction != 1.0 && tr.DidHitNonWorldEntity() )
+		{
+			return tr.m_pEnt;
+		}
+	}
+	return NULL;
+}
+
+CBaseEntity *FindPickerEntityNewLight( CBasePlayer *pPlayer )
+{
+	// First try to trace a hull to an entity
+	CBaseEntity *pEntity = FindNewLightForward( pPlayer, true );
+
+	// If that fails just look for the nearest facing entity
+	if (!pEntity) 
+	{
+		Vector forward;
+		Vector origin;
+		pPlayer->EyeVectors( &forward );
+		origin = pPlayer->WorldSpaceCenter();		
+		pEntity = gEntList.FindEntityClassNearestFacingTwoNames( origin, forward, 0.95, "newlight_point", "newlight_spot" );
+	}
+	return pEntity;
+}
+
+CBaseEntity *FindNewXogForward( CBasePlayer *pMe, bool fHull )
+{
+	if ( pMe )
+	{
+		trace_t tr;
+		Vector forward;
+		int mask;
+
+		if( fHull )
+		{
+			mask = MASK_SOLID;
+		}
+		else
+		{
+			mask = MASK_SHOT;
+		}
+
+		pMe->EyeVectors( &forward );
+		UTIL_TraceLine(pMe->EyePosition(),
+			pMe->EyePosition() + forward * MAX_COORD_RANGE,
+			mask, pMe, BMSCOLLISION_GROUP_EDITOR, &tr );
+		if ( tr.fraction != 1.0 && tr.DidHitNonWorldEntity() )
+		{
+			return tr.m_pEnt;
+		}
+	}
+	return NULL;
+}
+
+CBaseEntity *FindPickerEntityNewXog( CBasePlayer *pPlayer )
+{
+	// First try to trace a hull to an entity
+	CBaseEntity *pEntity = FindNewXogForward( pPlayer, true );
+
+	// If that fails just look for the nearest facing entity
+	if (!pEntity) 
+	{
+		Vector forward;
+		Vector origin;
+		pPlayer->EyeVectors( &forward );
+		origin = pPlayer->WorldSpaceCenter();		
+		pEntity = gEntList.FindEntityClassNearestFacingTwoNames( origin, forward, 0.95, "newxog_global", "newxog_volume" );
+	}
+	return pEntity;
+#line 334
+}
+
 extern void InitializeCvars( void );
 
 CBaseEntity*	FindPickerEntity( CBasePlayer* pPlayer );
@@ -436,6 +532,73 @@ void DrawAllDebugOverlays( void )
 			}
 		}
 	}
+
+	if ( CBaseEntity::m_bNewLightEditorSelect )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( CBaseEntity::m_nNewLightEditorPlayer );
+		if ( pPlayer )
+		{
+			CBaseEntity *pEntity = FindPickerEntityNewLight( pPlayer );
+			if ( pEntity )
+			{
+				pEntity->DrawDebugTextOverlays();
+				pEntity->DrawBBoxOverlay();
+				pEntity->SendDebugPivotOverlay();
+				if ( CBaseEntity::m_bNewLightEditorSelect_Lock )
+				{
+					pEntity->OnNewLightSelectedFromPicker();
+					CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+					CBaseEntity::m_bNewLightEditorSelect = false;
+				}
+			}
+			else if ( CBaseEntity::m_bNewLightEditorSelect_Lock )
+			{
+				Msg( "LIGHT_EDITOR>> ERROR - Trying to LOCK A NULL LIGHT ENTITY ?? \n" );
+				CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+				CBaseEntity::m_bNewLightEditorSelect = false;
+			}
+		}
+		else
+		{
+			Msg( "LIGHT_EDITOR>> ERROR - NULL Player ?? \n" );
+			CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+			CBaseEntity::m_bNewLightEditorSelect = false;
+		}
+	}
+
+	if ( CBaseEntity::m_bNewXogEditorSelect )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+		if ( pPlayer )
+		{
+			CBaseEntity *pEntity = FindPickerEntityNewXog( pPlayer );
+			if ( pEntity )
+			{
+				pEntity->DrawDebugTextOverlays();
+				pEntity->DrawBBoxOverlay();
+				pEntity->SendDebugPivotOverlay();
+				if ( CBaseEntity::m_bNewXogEditorSelect_Lock )
+				{
+					pEntity->OnNewXogSelectedFromPicker();
+					CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+					CBaseEntity::m_bNewXogEditorSelect = false;
+				}
+			}
+			else if ( CBaseEntity::m_bNewXogEditorSelect_Lock )
+			{
+				Msg( "XOG_EDITOR>> ERROR - Trying to LOCK A NULL LIGHT ENTITY ?? \n" );
+				CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+				CBaseEntity::m_bNewXogEditorSelect = false;
+			}
+		}
+		else
+		{
+			Msg( "XOG_EDITOR>> ERROR - NULL Player ?? \n" );
+			CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+			CBaseEntity::m_bNewXogEditorSelect = false;
+		}
+	}
+#line 439
 
 	// --------------------------------------------------------
 	//  Draw debug overlay lines 
@@ -855,7 +1018,7 @@ float CServerGameDLL::GetTickInterval( void ) const
 // [Forrest] For Counter-Strike, set default tick rate of 66 and removed -tickrate command line parameter.
 //=============================================================================
 // Ignoring this for now, server ops are abusing it
-#if !defined( TF_DLL ) && !defined( CSTRIKE_DLL ) && !defined( DOD_DLL )
+#if 0
 //=============================================================================
 // HPE_END
 //=============================================================================
@@ -899,6 +1062,22 @@ static bool g_OneWayTransition = false;
 void Game_SetOneWayTransition( void )
 {
 	g_OneWayTransition = true;
+}
+
+void CServerGameDLL::PrecacheWeapons( void )
+{
+	const char *pszClassname = WeaponIDToClassname( WEAPON_TAU );
+	if ( pszClassname && pszClassname[0] )
+	{
+		UTIL_PrecacheOther( pszClassname );
+	}
+
+	pszClassname = WeaponIDToClassname( WEAPON_SHOTGUN );
+	if ( pszClassname && pszClassname[0] )
+	{
+		UTIL_PrecacheOther( pszClassname );
+	}
+#line 902
 }
 
 static CUtlVector<EHANDLE> g_RestoredEntities;
@@ -985,7 +1164,7 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, 
 #endif // USES_ECON_ITEMS
 
 	ResetWindspeed();
-	UpdateChapterRestrictions( pMapName );
+	// UpdateChapterRestrictions( pMapName );
 
 	if ( IsX360() && !background && (gpGlobals->maxClients == 1) && (g_nCurrentChapterIndex >= 0) )
 	{
@@ -1065,6 +1244,8 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, 
 
 		// Now call the mod specific parse
 		LevelInit_ParseAllEntities( pMapEntities );
+		PrecacheWeapons();
+#line 1247
 	}
 
 	// Check low violence settings for this map
@@ -1663,84 +1844,33 @@ static TITLECOMMENT gTitleComments[] =
 	{ "escape_",				"#Portal_Chapter11_Title"  },
 	{ "background2",			"#Portal_Chapter12_Title"  },
 #else
-	{ "intro", "#HL2_Chapter1_Title" },
-
-	{ "d1_trainstation_05", "#HL2_Chapter2_Title" },
-	{ "d1_trainstation_06", "#HL2_Chapter2_Title" },
-	
-	{ "d1_trainstation_", "#HL2_Chapter1_Title" },
-
-	{ "d1_canals_06", "#HL2_Chapter4_Title" },
-	{ "d1_canals_07", "#HL2_Chapter4_Title" },
-	{ "d1_canals_08", "#HL2_Chapter4_Title" },
-	{ "d1_canals_09", "#HL2_Chapter4_Title" },
-	{ "d1_canals_1", "#HL2_Chapter4_Title" },
-	
-	{ "d1_canals_0", "#HL2_Chapter3_Title" },
-
-	{ "d1_eli_", "#HL2_Chapter5_Title" },
-
-	{ "d1_town_", "#HL2_Chapter6_Title" },
-
-	{ "d2_coast_09", "#HL2_Chapter8_Title" },
-	{ "d2_coast_1", "#HL2_Chapter8_Title" },
-	{ "d2_prison_01", "#HL2_Chapter8_Title" },
-
-	{ "d2_coast_", "#HL2_Chapter7_Title" },
-
-	{ "d2_prison_06", "#HL2_Chapter9a_Title" },
-	{ "d2_prison_07", "#HL2_Chapter9a_Title" },
-	{ "d2_prison_08", "#HL2_Chapter9a_Title" },
-
-	{ "d2_prison_", "#HL2_Chapter9_Title" },
-
-	{ "d3_c17_01", "#HL2_Chapter9a_Title" },
-	{ "d3_c17_09", "#HL2_Chapter11_Title" },
-	{ "d3_c17_1", "#HL2_Chapter11_Title" },
-
-	{ "d3_c17_", "#HL2_Chapter10_Title" },
-
-	{ "d3_citadel_", "#HL2_Chapter12_Title" },
-
-	{ "d3_breen_", "#HL2_Chapter13_Title" },
-	{ "credits", "#HL2_Chapter14_Title" },
-
-	{ "ep1_citadel_00", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_01", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_02b", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_02", "#episodic_Chapter1_Title" },
-	{ "ep1_citadel_03", "#episodic_Chapter2_Title" },
-	{ "ep1_citadel_04", "#episodic_Chapter2_Title" },
-	{ "ep1_c17_00a", "#episodic_Chapter3_Title" },
-	{ "ep1_c17_00", "#episodic_Chapter3_Title" },
-	{ "ep1_c17_01", "#episodic_Chapter4_Title" },
-	{ "ep1_c17_02b", "#episodic_Chapter4_Title" },
-	{ "ep1_c17_02", "#episodic_Chapter4_Title" },
-	{ "ep1_c17_05", "#episodic_Chapter5_Title" },
-	{ "ep1_c17_06", "#episodic_Chapter5_Title" },
-
-	{ "ep2_outland_01a", "#ep2_Chapter1_Title" },
-	{ "ep2_outland_01", "#ep2_Chapter1_Title" },
-	{ "ep2_outland_02", "#ep2_Chapter2_Title" },
-	{ "ep2_outland_03", "#ep2_Chapter2_Title" },
-	{ "ep2_outland_04", "#ep2_Chapter2_Title" },
-	{ "ep2_outland_05", "#ep2_Chapter3_Title" },
-	
-	{ "ep2_outland_06a", "#ep2_Chapter4_Title" },
-	{ "ep2_outland_06", "#ep2_Chapter3_Title" },
-
-	{ "ep2_outland_07", "#ep2_Chapter4_Title" },
-	{ "ep2_outland_08", "#ep2_Chapter4_Title" },
-	{ "ep2_outland_09", "#ep2_Chapter5_Title" },
-	
-	{ "ep2_outland_10a", "#ep2_Chapter5_Title" },
-	{ "ep2_outland_10", "#ep2_Chapter5_Title" },
-
-	{ "ep2_outland_11a", "#ep2_Chapter6_Title" },
-	{ "ep2_outland_11", "#ep2_Chapter6_Title" },
-	
-	{ "ep2_outland_12a", "#ep2_Chapter7_Title" },
-	{ "ep2_outland_12", "#ep2_Chapter6_Title" },
+	{ "bm_c0a0", "#BMS_Chapter1_Title" },
+	{ "bm_c1a0", "#BMS_Chapter2_Title" },
+	{ "bm_c1a1", "#BMS_Chapter3_Title" },
+	{ "bm_c1a2", "#BMS_Chapter4_Title" },
+	{ "bm_c1a3", "#BMS_Chapter5_Title" },
+	{ "bm_c1a4", "#BMS_Chapter6_Title" },
+	{ "bm_c2a1", "#BMS_Chapter7_Title" },
+	{ "bm_c2a2", "#BMS_Chapter8_Title" },
+	{ "bm_c2a3", "#BMS_Chapter9_Title" },
+	{ "bm_c2a4a", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4b", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4c", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4d", "#BMS_Chapter10_Title" },
+	{ "bm_c2a4e", "#BMS_Chapter11_Title" },
+	{ "bm_c2a4f", "#BMS_Chapter11_Title" },
+	{ "bm_c2a4g", "#BMS_Chapter11_Title" },
+	{ "bm_c2a4h", "#BMS_Chapter11_Title" },
+	{ "bm_c2a5", "#BMS_Chapter12_Title" },
+	{ "bm_c3a1", "#BMS_Chapter13_Title" },
+	{ "bm_c3a2", "#BMS_Chapter14_Title" },
+	{ "bm_c4a1", "#BMS_Chapter15_Title" },
+	{ "bm_c4a2", "#BMS_Chapter16_Title" },
+	{ "bm_c4a3", "#BMS_Chapter17_Title" },
+	{ "bm_c4a4", "#BMS_Chapter18_Title" },
+	{ "bm_c5a1", "#BMS_Chapter19_Title" },
+	{ "credits", "#BMS_Chapter20_Title" },
+#line 1923
 #endif
 };
 
@@ -2051,8 +2181,11 @@ static ConVar motdfile( "motdfile", "motd.txt", 0, "The MOTD file to load.", Val
 static ConVar motdfile_text( "motdfile_text", "motd_text.txt", 0, "The text-only MOTD file to use for clients that have disabled HTML MOTDs.", ValidateMOTDFilename );
 void CServerGameDLL::LoadMessageOfTheDay()
 {
+#if 0
 	LoadSpecificMOTDMsg( motdfile, "motd" );
 	LoadSpecificMOTDMsg( motdfile_text, "motd_text" );
+#endif
+#line 2184
 }
 
 void CServerGameDLL::LoadSpecificMOTDMsg( const ConVar &convar, const char *pszStringName )

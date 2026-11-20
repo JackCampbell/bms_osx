@@ -50,6 +50,8 @@ CPointCamera::CPointCamera()
 	m_bIsOn = false;
 	
 	m_bFogEnable = false;
+	m_nFrameRate = 255;
+#line 53
 
 	g_PointCameraList.Insert( this );
 }
@@ -216,6 +218,38 @@ void CPointCamera::InputSetFrameRate( inputdata_t &inputdata )
 	m_nFrameRate = clamp( inputdata.value.Int(), 0, 240 );
 }
 
+void CPointCamera::Activate( void )
+{
+	BaseClass::Activate();
+
+	if ( m_nFrameRate == 255 )
+	{
+		m_nFrameRate = 32;
+	}
+}
+
+void CPointCamera::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( m_nFrameRate == 255 )
+	{
+		m_nFrameRate = 32;
+	}
+}
+
+bool CPointCamera::KeyValue( const char *szKeyName, const char *szValue )
+{
+	if ( FStrEq( szKeyName, "framerate" ) )
+	{
+		m_nFrameRate.Set( clamp( atoi( szValue ), 0, 240 ) );
+		return true;
+	}
+
+	return BaseClass::KeyValue( szKeyName, szValue );
+}
+
+#line 219
 BEGIN_DATADESC( CPointCamera )
 
 	// Save/restore Keyvalue fields
