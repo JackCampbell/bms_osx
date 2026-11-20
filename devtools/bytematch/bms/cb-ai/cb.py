@@ -96,10 +96,10 @@ def build(files):
         st = o[:-2]
         stems.append(st)
         if fastas:
-            lines.append(f'{CMD} -S -o obj_cbai/{st}.s /workspace/src/game/server/../../{f} '
+            lines.append(f'{CMD} -S -o obj_cbai/{st}.s /workspace/src/{f} '
                          f'> obj_cbai/{st}.log 2>&1 || echo "FAILED {f}"')
         else:
-            lines.append(f'{CMD} -o obj_cbai/{o} -c /workspace/src/game/server/../../{f} '
+            lines.append(f'{CMD} -o obj_cbai/{o} -c /workspace/src/{f} '
                          f'> obj_cbai/{st}.log 2>&1 || echo "FAILED {f}"')
     script = os.path.join(OBJ, 'build.sh')
     with open(script, 'w') as fh:
@@ -248,10 +248,10 @@ def variants(f, pattern, sources):
         stems.append(vst)
         tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'{vst}.o')))
         if fastas:
-            lines.append(f'{CMD} -S -o obj_cbai/{vst}.s /workspace/src/game/server/../../{rel} '
+            lines.append(f'{CMD} -S -o obj_cbai/{vst}.s /workspace/src/{rel} '
                          f'> obj_cbai/{vst}.log 2>&1 || echo "FAILED {i}"')
         else:
-            lines.append(f'{CMD} -o obj_cbai/{vst}.o -c /workspace/src/game/server/../../{rel} '
+            lines.append(f'{CMD} -o obj_cbai/{vst}.o -c /workspace/src/{rel} '
                          f'> obj_cbai/{vst}.log 2>&1 || echo "FAILED {i}"')
     os.makedirs(OBJ, exist_ok=True)
     with open(os.path.join(OBJ, f'variants_{stem}.sh'), 'w') as fh:

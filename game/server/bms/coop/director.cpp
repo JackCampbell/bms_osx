@@ -47,7 +47,7 @@ CBlackMesaDirector::CBlackMesaDirector()
 
 
 
-
+#line 51 "/workspace/src/game/server/bms/coop/director.cpp"
 	AssertFatal( g_pDirector == nullptr );
 	g_pDirector = this;
 }

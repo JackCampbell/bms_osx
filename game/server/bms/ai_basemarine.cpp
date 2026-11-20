@@ -3583,7 +3583,7 @@ bool CAI_BaseMarine::CreateBehaviors()
 
 Vector CAI_BaseMarine::Weapon_ShootPosition( )
 {
-	return BaseClass::Weapon_ShootPosition();
+	return CBaseCombatCharacter::Weapon_ShootPosition();
 }
 
 void CAI_BaseMarine::OnRestore()
