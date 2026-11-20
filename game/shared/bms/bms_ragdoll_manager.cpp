@@ -594,30 +594,25 @@ public:
 		int iMaxRagdollCount = m_iMaxRagdolls;
 		if ( g_RagdollLVManager.IsLowViolence() )
 		{
-			iMaxRagdollCount = 0;
 			bKeepActiveRagdolls = false;
+			iMaxRagdollCount = 0;
 		}
-		else
+		else if ( iMaxRagdollCount == -1 )
 		{
-			if ( iMaxRagdollCount == -1 )
+			if ( !bUseGlobalMax )
+				iMaxRagdollCount = g_pRagdolMaxByType[iType]->GetInt();
+			else
+				iMaxRagdollCount = g_ragdoll_maxcount.GetInt();
+		}
+
+		if ( iMaxRagdollCount > 0 && fabs( 1.0 - m_flFramerateMultiplier ) > 0.01 )
+		{
+			if ( list.Count() && g_debug_ragdoll_removal.GetBool() && C_BasePlayer::GetLocalPlayer() )
 			{
-				if ( bUseGlobalMax )
-					iMaxRagdollCount = g_ragdoll_maxcount.GetInt();
-				else
-					iMaxRagdollCount = g_pRagdolMaxByType[iType]->GetInt();
+				engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
 			}
 
-			if ( iMaxRagdollCount > 0 && fabs( 1.0 - m_flFramerateMultiplier ) > 0.01 )
-			{
-				if ( list.Count() && g_debug_ragdoll_removal.GetBool() && C_BasePlayer::GetLocalPlayer() )
-				{
-					engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
-				}
-
-				iMaxRagdollCount = RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier );
-				if ( iMaxRagdollCount < 1 )
-					iMaxRagdollCount = 1;
-			}
+			iMaxRagdollCount = Max( RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ), 1 );
 		}
 
 		if ( list.Count() <= iMaxRagdollCount )
@@ -645,20 +640,22 @@ public:
 
 			C_BaseAnimating *pRagdoll = list[i].Get();
 			IPhysicsObject *pObject = pRagdoll->VPhysicsGetObject();
-			if ( pObject && !pObject->IsAsleep() )
+			if ( pObject )
 			{
-				m_iSimulatedRagdollCount++;
+				if ( !pObject->IsAsleep() )
+					m_iSimulatedRagdollCount++;
 			}
 
 			if ( ShouldRemoveThisRagdoll( list[i] ) )
 			{
-				RetireRagdoll( list, i );
+				list[i]->m_iHealth = 0;
+				m_iRagdollCount--;
+				m_iRemovedThisFrame++;
+				list[i]->SUB_Remove();
+				list.Remove( i );
 			}
 
-			if ( list.Count() <= iMaxRagdollCount )
-				return;
-
-			if ( m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
+			if ( list.Count() <= iMaxRagdollCount || m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
 				return;
 		}
 
@@ -669,9 +666,9 @@ public:
 			players.AddToTail( pLocalPlayer );
 		}
 
-		for ( i = list.Head(); i != list.InvalidIndex() && list.Count() > iMaxRagdollCount; i = next )
+		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
 		{
-			if ( m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
+			if ( list.Count() <= iMaxRagdollCount || m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
 				break;
 
 			next = list.Next( i );
@@ -679,17 +676,14 @@ public:
 			C_BaseAnimating *pRagdoll = list[i].Get();
 			IPhysicsObject *pObject = pRagdoll->VPhysicsGetObject();
 
-			if ( bKeepActiveRagdolls )
+			if ( !bKeepActiveRagdolls || ( !pRagdoll->GetEffectEntity() && ( !pObject || pObject->IsAsleep() ) ) )
 			{
-				//Just ignore it until we're done burning/dissolving.
-				if ( pRagdoll->GetEffectEntity() )
-					continue;
-
-				if ( pObject && !pObject->IsAsleep() )
-					continue;
+				list[i]->m_iHealth = 0;
+				m_iRagdollCount--;
+				m_iRemovedThisFrame++;
+				list[i]->SUB_Remove();
+				list.Remove( i );
 			}
-
-			RetireRagdoll( list, i );
 		}
 	}
 
