@@ -330,17 +330,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			int nFastNormals = ( r_4way_use_fast_normals_override.GetInt() == -1 ) ? r_4way_use_fast_normals.GetBool() : r_4way_use_fast_normals_override.GetInt();
 			NOTE_UNUSED( nFastNormals );
 			int nMinimalMode = ( r_4way_minimal_mode_override.GetInt() == -1 ) ? r_4way_minimal_mode.GetBool() : r_4way_minimal_mode_override.GetInt();
-			bool bForceSingleBump = false;
-			if ( pContextData->m_bTexturedPolys || nMinimalMode > 1 || mat_perf_test_shader.GetInt() == 1 || mat_perf_test_shader.GetInt() == 3 )
-			{
-				pContextData->m_bForceMinimal = true;
-			}
-			else
-			{
-				pContextData->m_bForceMinimal = false;
-				bForceSingleBump = r_4way_force_single_bump.GetBool();
-			}
-			pContextData->m_bForceSingleBump = bForceSingleBump;
+			pContextData->m_bForceMinimal = pContextData->m_bTexturedPolys || nMinimalMode >= 2 || mat_perf_test_shader.GetInt() == 1 || mat_perf_test_shader.GetInt() == 3;
+			pContextData->m_bForceSingleBump = !pContextData->m_bForceMinimal && r_4way_force_single_bump.GetBool();
 			pContextData->m_bFastnormalHack = false;
 
 			pContextData->m_bOnePixelTextures = ( mat_perf_test_shader.GetInt() == 2 || mat_perf_test_shader.GetInt() == 3 );
@@ -350,24 +341,21 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 								  ( params[info.m_nSeamlessMappingScale]->GetFloatValue() != 0.0 ) );
 
 		int nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
-		bool bHasSpecMap = false;
-		bool bHasMoss = false;
-		if ( pContextData->m_bForceMinimal )
+		if ( nDetailBlendMode == 10 || bSeamlessMapping || pContextData->m_bForceMinimal || pContextData->m_bTexturedPolys )
 		{
 			nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
 		}
-		else
-		{
-			if ( bSeamlessMapping || nDetailBlendMode == 10 || pContextData->m_bTexturedPolys )
-				nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
-			bHasSpecMap = ( info.m_nSpecmapMode != -1 ) && params[info.m_nSpecmapMode]->GetIntValue() &&
-						  ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
-			bHasMoss = ( info.m_nMossEnable != -1 ) && params[info.m_nMossEnable]->GetIntValue() &&
-					   ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
-		}
+		int nSpecMode = 0;
+		if ( !pContextData->m_bForceMinimal )
+			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
+		bool bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
+		int nMossEnable = 0;
+		if ( !pContextData->m_bForceMinimal )
+			nMossEnable = GetIntParam( info.m_nMossEnable, params );
+		bool bHasMoss = nMossEnable && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
 
-		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || !!params[info.m_nForceBumpEnable]->GetIntValue();
-		bool hasBump = bShouldUseBump && !g_pConfig->m_bFastNoBump && params[info.m_nBumpmap]->IsTexture();
+		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
+		bool hasBump = !g_pConfig->m_bFastNoBump && params[info.m_nBumpmap]->IsTexture() && bShouldUseBump;
 		bool hasSSBump = hasBump && !pContextData->m_bFastnormalHack && ( info.m_nSelfShadowedBumpFlag != -1 ) && ( params[info.m_nSelfShadowedBumpFlag]->GetIntValue() );
 		bool hasDetailTexture = !pContextData->m_bForceMinimal && !bSeamlessMapping && params[info.m_nDetail]->IsTexture() && ( nDetailBlendMode != DETAIL_BLEND_MODE_NONE );
 		bool hasBump2 = params[info.m_nBasenormalmap2]->IsDefined() && hasBump && !pContextData->m_bForceSingleBump && !pContextData->m_bFastnormalHack;
