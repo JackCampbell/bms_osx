@@ -395,13 +395,11 @@ public:
 		bool bShouldApply = pPlayer->GetAmmoCount( AMMO_URANIUM ) < GetAmmoDef()->MaxCarry( AMMO_URANIUM );
 
 		CBlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-		if ( pWeapon && pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM )
-		{
-			if ( pPlayer->m_nButtons & IN_ATTACK )
-			{
-				bShouldApply = true;
-			}
-		}
+		if ( !pWeapon )
+			return bShouldApply;
+
+		if ( pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM && ( pPlayer->m_nButtons & IN_ATTACK ) )
+			return true;
 
 		return bShouldApply;
 	}
