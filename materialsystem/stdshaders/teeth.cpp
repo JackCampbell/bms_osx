@@ -515,9 +515,11 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 			SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 			SET_DYNAMIC_VERTEX_SHADER( gbteeth_vs30 );
 
-			Vector4D vSpecExponent;
-			vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
-			pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+			{
+				Vector4D vSpecExponent;
+				vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+			}
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
