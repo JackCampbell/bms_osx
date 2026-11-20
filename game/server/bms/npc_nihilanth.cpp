@@ -3671,7 +3671,8 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 	{
 		ClearCondition( COND_NIHI_TAUNT );
 		myParams.bLatScheduleWasRelief = true;
-		return RandomInt( 0, 10 ) >= 5 ? SCHED_NIHILANTH_RELIEF_TAUNT : SCHED_NIHILANTH_RELIEF_LAUGH;
+		int nR = RandomInt( 0, 10 );
+		return ( nR >= 0 && nR < 5 ) ? SCHED_NIHILANTH_RELIEF_LAUGH : SCHED_NIHILANTH_RELIEF_TAUNT;
 	}
 
 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
@@ -3684,12 +3685,12 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 	if ( myParams.nextAttackTime > gpGlobals->curtime )
 	{
 		myParams.bLatScheduleWasRelief = true;
-		int nSchedule = SCHED_NIHILANTH_RELIEF_QUICK_BREAK2;
-		if ( !IsCurSchedule( SCHED_NIHILANTH_RELIEF_QUICK_BREAK1 ) && ( IsCurSchedule( SCHED_NIHILANTH_RELIEF_QUICK_BREAK2 ) || RandomInt( 0, 100 ) > 60 ) )
-		{
-			nSchedule = SCHED_NIHILANTH_RELIEF_QUICK_BREAK1;
-		}
-		return nSchedule;
+		if ( IsCurSchedule( SCHED_NIHILANTH_RELIEF_QUICK_BREAK1 ) )
+			return SCHED_NIHILANTH_RELIEF_QUICK_BREAK2;
+		else if ( IsCurSchedule( SCHED_NIHILANTH_RELIEF_QUICK_BREAK2 ) )
+			return SCHED_NIHILANTH_RELIEF_QUICK_BREAK1;
+		else
+			return RandomInt( 0, 100 ) > 60 ? SCHED_NIHILANTH_RELIEF_QUICK_BREAK1 : SCHED_NIHILANTH_RELIEF_QUICK_BREAK2;
 	}
 
 	myParams.bLatScheduleWasRelief = false;
@@ -3700,9 +3701,9 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 		return SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT;
 	}
 
-	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 )
+	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) )
 	{
-		if ( RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+		if ( myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 && RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
 		{
 			m_OnBarrierRequest.FireOutput( this, this );
 		}
