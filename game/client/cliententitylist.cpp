@@ -361,6 +361,7 @@ void CClientEntityList::OnAddEntity( IHandleEntity *pEnt, CBaseHandle handle )
 		Assert( dynamic_cast< IClientUnknown* >( pEnt ) );
 		Assert( ((IClientUnknown*)pEnt)->GetClientNetworkable() ); // Server entities should all be networkable.
 		pCache->m_pNetworkable = ((IClientUnknown*)pEnt)->GetClientNetworkable();
+		pCache->m_bDormant = true;
 	}
 
 	IClientUnknown *pUnknown = (IClientUnknown*)pEnt;
