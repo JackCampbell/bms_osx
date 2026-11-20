@@ -507,22 +507,19 @@ void CNPC_Xort::NPCThink( void )
 
 bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions )
 {
-	Vector vecShootPos = ownerPos + GetViewOffset();
-
 	Ray_t ray;
-	ray.Init( vecShootPos, targetPos );
+	ray.Init( ownerPos + GetViewOffset(), targetPos );
 	CBreakGlassFilter filter( ray, this, false );
 
 	trace_t tr;
-	UTIL_TraceHull( vecShootPos, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
+	UTIL_TraceHull( ray.m_Start, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
 
-	CBaseEntity *pHitEntity = tr.m_pEnt;
-	if ( pHitEntity == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( pHitEntity ) )
+	if ( tr.m_pEnt == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( tr.m_pEnt ) )
 		return true;
 
-	if ( pHitEntity && pHitEntity->MyCombatCharacterPointer() )
+	if ( tr.m_pEnt && tr.m_pEnt->MyCombatCharacterPointer() )
 	{
-		if ( IRelationType( pHitEntity ) == D_HT )
+		if ( IRelationType( tr.m_pEnt ) == D_HT )
 			return true;
 
 		if ( bSetConditions )
@@ -533,7 +530,7 @@ bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &
 	else if ( bSetConditions )
 	{
 		SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
-		SetEnemyOccluder( pHitEntity );
+		SetEnemyOccluder( tr.m_pEnt );
 	}
 
 	return false;
