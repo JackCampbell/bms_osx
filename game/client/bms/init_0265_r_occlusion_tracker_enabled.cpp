@@ -504,7 +504,12 @@ void COcclusionTracker::EndView()
 			while ( i != m_Entries.InvalidHandle() )
 			{
 				OcclusionEntry_t &entry = m_Entries.Element( i );
-				if ( entry.m_nIssuedFrame >= 0 && gpGlobals->framecount - entry.m_nIssuedFrame > 240 )
+				if ( entry.m_nResultFrame < 0 )
+				{
+					i = m_Entries.NextHandle( i );
+					continue;
+				}
+				if ( gpGlobals->framecount - entry.m_nResultFrame > 240 )
 				{
 					FreeQuery( &entry );
 					i = m_Entries.RemoveAndAdvance( i );
