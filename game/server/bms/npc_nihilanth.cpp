@@ -3459,14 +3459,11 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
 	if ( HasCondition( COND_ATK_MORTAR ) && myParams.lastsched != NIHI_WT_MORTAR )
 		arrWeights[NIHI_WT_MORTAR] += sk_nihi_p1_mortar_wt.GetInt();
 	if ( HasCondition( COND_ATK_SUMMON ) )
-		arrWeights[NIHI_WT_SUMMON] = arrWeights[NIHI_WT_SUMMON] + sk_nihi_p1_summon_wt.GetInt();
+		arrWeights[NIHI_WT_SUMMON] += sk_nihi_p1_summon_wt.GetInt();
 	if ( HasCondition( COND_ATK_SHOCKWAVE ) )
 		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p1_shockwave_wt.GetInt();
-	if ( HasCondition( COND_ATK_TELEKENESIS ) )
-	{
-		if ( IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) && myParams.lastsched != NIHI_WT_TELEKINESIS )
-			arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p1_tk_wt.GetInt();
-	}
+	if ( HasCondition( COND_ATK_TELEKENESIS ) && IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) && myParams.lastsched != NIHI_WT_TELEKINESIS )
+		arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p1_tk_wt.GetInt();
 	if ( HasCondition( COND_ATK_TELEPORT_PROPS ) && myParams.lastsched != NIHI_WT_TELEPROPS )
 		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p1_tp_wt.GetInt();
 
@@ -3567,18 +3564,12 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
 		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p2_shockwave_wt.GetInt();
 	if ( HasCondition( COND_ATK_BEAMSWIPE ) && myParams.lastsched != NIHI_WT_BEAMSWIPE )
 		arrWeights[NIHI_WT_BEAMSWIPE] += sk_nihi_p2_bswipe_wt.GetInt();
-	if ( HasCondition( COND_ATK_TELEKENESIS ) )
+	if ( HasCondition( COND_ATK_TELEKENESIS ) && IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
 	{
-		if ( IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
-		{
-			if ( m_listPylons.Count() < 1 )
-			{
-				if ( myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
-					return SCHED_NIHILANTH_TELEKINESIS;
-			}
+		if ( m_listPylons.Count() < 1 && myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
+			return SCHED_NIHILANTH_TELEKINESIS;
 
-			arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p2_tk_wt.GetInt();
-		}
+		arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p2_tk_wt.GetInt();
 	}
 	if ( HasCondition( COND_ATK_TELEPORT_PROPS ) && myParams.lastsched != NIHI_WT_TELEPROPS )
 		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p2_tp_wt.GetInt();
