@@ -171,7 +171,7 @@ ConVar sc_dbg_actions( "sc_dbg_actions", "0", 0 );
 
 static void steam_input_show_bindings( const CCommand &args )
 {
-	if ( SteamInput() && g_pInputSystem->IsSteamControllerActive() )
+	if ( SteamInput() && g_pInputSystem->IsSteamInputActive() )
 	{
 		SteamInput()->ShowBindingPanel( g_pInputSystem->GetSteamControllerHandle( g_pInputSystem->GetLastActiveController() ) );
 	}
@@ -184,7 +184,7 @@ bool CInputSystem::IsSteamInputAvailable()
 	return m_pSteamInput != NULL;
 }
 
-bool CInputSystem::IsSteamControllerActive()
+bool CInputSystem::IsSteamInputActive()
 {
 	return m_bSteamInputInitialized && m_bControllersConnected;
 }
@@ -464,11 +464,8 @@ void CInputSystem::ActivateSteamControllerActionSetForSlot( int nSlot, GameActio
 
 		m_pSteamInput->ActivateActionSet( STEAM_INPUT_HANDLE_ALL_CONTROLLERS, g_GameActionSets[eActionSet].handle );
 	}
-	else
+	else if ( nSlot < m_nNumControllers )
 	{
-		if ( nSlot >= m_nNumControllers )
-			return;
-
 		if ( m_CurrentActionSet[nSlot] != eActionSet )
 		{
 			bChangedActionSet = true;
@@ -683,7 +680,7 @@ bool CInputSystem::GetAnalogActionData( int nController, int nAction, InputAnalo
 
 InputHandle_t CInputSystem::GetSteamControllerHandle( int nController )
 {
-	if ( IsSteamControllerConnected() )
+	if ( IsSteamControllerActive() )
 	{
 		if ( nController < m_nNumControllers )
 			return m_ControllerHandles[nController];

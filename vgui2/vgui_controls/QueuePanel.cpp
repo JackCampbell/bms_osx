@@ -85,21 +85,9 @@ void QueuePanel::AddPanel( Panel *pPanel )
 		pLast->GetPos( x, y );
 
 		if ( m_bVerticalShift )
-		{
-			if ( m_bReverse )
-				y -= pPanel->GetTall();
-			else
-				y += pLast->GetTall();
-		}
+			pPanel->SetPos( x, m_bReverse ? y - pPanel->GetTall() : y + pLast->GetTall() );
 		else
-		{
-			if ( m_bReverse )
-				x -= pPanel->GetWide();
-			else
-				x += pLast->GetWide();
-		}
-
-		pPanel->SetPos( x, y );
+			pPanel->SetPos( m_bReverse ? x - pPanel->GetWide() : x + pLast->GetWide(), y );
 	}
 	else if ( m_bReverse )
 	{
@@ -203,6 +191,7 @@ void QueuePanel::ApplySchemeSettings( IScheme *pScheme )
 
 	GetSize( m_iWide, m_iTall );
 
+	CUtlVector< Panel * > panels;
 	for ( int i = 0; i < GetChildCount(); i++ )
 	{
 		if ( m_bVerticalShift )
@@ -214,14 +203,11 @@ void QueuePanel::ApplySchemeSettings( IScheme *pScheme )
 
 void QueuePanel::FadePanel( Panel *pPanel )
 {
-	if ( !ShouldFadePanel( pPanel ) )
-		return;
-
-	if ( m_FadingPanels.Find( pPanel ) != m_FadingPanels.InvalidIndex() )
-		return;
-
-	m_FadingPanels.AddToTail( pPanel );
-	GetAnimationController()->RunAnimationCommand( pPanel, "alpha", 0.0f, m_flFadeDelay, m_flFadeTime, AnimationController::INTERPOLATOR_LINEAR );
+	if ( ShouldFadePanel( pPanel ) && m_FadingPanels.Find( pPanel ) == m_FadingPanels.InvalidIndex() )
+	{
+		m_FadingPanels.AddToTail( pPanel );
+		GetAnimationController()->RunAnimationCommand( pPanel, "alpha", 0.0f, m_flFadeDelay, m_flFadeTime, AnimationController::INTERPOLATOR_LINEAR );
+	}
 }
 
 void QueuePanel::RefreshPanel( Panel *pPanel, float flAlpha )
@@ -239,8 +225,8 @@ void QueuePanel::RefreshPanel( Panel *pPanel, float flAlpha )
 
 void QueuePanel::LayoutPanels()
 {
+	int nWide = 0, nTall = 0;
 	int nBestDiff = 64;
-	int nTall = 0, nWide = 0;
 	for ( int i = 0; i < GetChildCount(); i++ )
 	{
 		if ( m_bVerticalShift )
