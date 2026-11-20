@@ -3968,13 +3968,13 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	if ( GetEnemy() )
 	{
 		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
-		Vector vecDir = vecEnemyPredicted + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
+		Vector vecDir = GetEnemy()->BodyTarget( vecPredicted, true ) + vecEnemyPredicted - vecSrc - vecEnemyOrigin;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
 		QAngle angAngles;
 		VectorAngles( vecDir, angAngles );
-		angAngles += RandomAngle( -5.0f, 5.0f );
+		angAngles = angAngles + RandomAngle( -5.0f, 5.0f );
 
 		AngularImpulse angVelocity = RandomAngularImpulse( -flAngularSpeed, flAngularSpeed );
 
@@ -4474,7 +4474,7 @@ bool CNPC_Nihilanth::LaunchVortexSheild( void )
 	Vector vecUp, vecForward, vecRight;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 	Vector vecOffset = vecForward * sk_nihi_vs_attach_offset_x.GetFloat();
-	Vector vecPos = GetAbsOrigin() + vecOffset + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() );
+	Vector vecPos = GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
 
 	QAngle angles;
 	VectorAngles( vecForward, vecUp, angles );
@@ -4679,8 +4679,9 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 			for ( iVariant = 0; iVariant < data.listVariants.Count() - 1; iVariant++ )
 			{
 				nWeight += data.listVariants[iVariant].fWeight;
-				if ( nRand < nWeight )
-					break;
+				if ( !( nRand < nWeight ) )
+					continue;
+				break;
 			}
 			const NIHI_TELEPROP_PROP_VARIANT_t &variant = data.listVariants[iVariant];
 

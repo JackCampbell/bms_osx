@@ -476,7 +476,7 @@ void CPropNihilanthShield::MahThink( void )
 	int nNewCount = 0;
 	for ( int i = 0; i < m_nImpactCount; i++ )
 	{
-		float flFactor = clamp( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( m_fHealingBoost * 0.1f ), 0.0f, 1.32f );
+		float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( m_fHealingBoost * 0.1f ), 1.32f ), 0.0f );
 		if ( flFactor > 0.0f )
 		{
 			arrFactors[nNewCount] = flFactor;
@@ -610,11 +610,12 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	QAngle angCurrent = GetAbsAngles();
 	CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
 
-	Vector vecToEnemy = m_pEnemy->GetAbsOrigin() - pCenter->GetAbsOrigin();
-	vecToEnemy.NormalizeInPlace();
+	Vector vecToEnemy;
+	VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
+	VectorNormalize( vecToEnemy );
 
-	Vector vecFacing = vec3_origin;
 	QAngle angFacing;
+	Vector vecFacing = vec3_origin;
 	if ( bMove )
 	{
 		Vector vecCurrent = vecFacing;
@@ -632,7 +633,7 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 		}
 
 		vecFacing = vecFacing * flStep + vecCurrent;
-		VectorNormalize( vecFacing );
+		vecFacing = vecFacing.Normalized();
 		VectorAngles( vecFacing, angFacing );
 	}
 	else
@@ -641,9 +642,7 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	}
 
 	Vector vecOffset = vecFacing * sk_nihi_vs_attach_offset_x.GetFloat();
-	float flOffsetZ = sk_nihi_vs_attach_offset_z.GetFloat();
-	Vector vecOrigin = pCenter->GetAbsOrigin();
-	Vector vecNewPos( vecOffset.x + vecOrigin.x, vecOrigin.y + vecOffset.y, flOffsetZ + vecOrigin.z + vecOffset.z );
+	Vector vecNewPos = pCenter->GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
 
 	SetAbsOrigin( vecNewPos );
 	SetAbsAngles( angFacing );

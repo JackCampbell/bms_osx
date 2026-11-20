@@ -310,13 +310,17 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 	switch ( myParams.ballType )
 	{
 	case 0:
-		pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
-		if ( pTrace->fraction != 1.0f )
 		{
-			SetAbsOrigin( pTrace->endpos + pTrace->plane.normal * 0.6f );
+			CBaseEntity *pOwner = GetOwnerEntity();
+			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+			if ( pTrace->fraction != 1.0f )
+			{
+				Vector vecNewPos = pTrace->endpos + pTrace->plane.normal * 0.6f;
+				SetAbsOrigin( vecNewPos );
+			}
+			DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
+			UTIL_DecalTrace( pTrace, "RedGlowFade" );
 		}
-		DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
-		UTIL_DecalTrace( pTrace, "RedGlowFade" );
 		break;
 
 	case 1:
@@ -331,11 +335,17 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 		break;
 
 	case 3:
-		pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN ) );
+		{
+			CBaseEntity *pOwner = GetOwnerEntity();
+			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+		}
 		break;
 
 	case 4:
-		pOther->TakeDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_SHOCK ) );
+		{
+			CBaseEntity *pOwner = GetOwnerEntity();
+			pOther->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_SHOCK ) );
+		}
 		break;
 	}
 
