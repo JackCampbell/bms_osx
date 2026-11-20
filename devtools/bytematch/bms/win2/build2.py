@@ -82,6 +82,8 @@ ALIASES = {
     "pfm2tgas": "utils/pfm2tgas/pfm2tgas.vpc",
     "glview": "utils/glview/glview.vpc",
     "shadercompile": "utils/shadercompile_launcher/shadercompile_launcher.vpc",
+    "dmxconvert": "utils/dmxconvert/dmxconvert.vpc",
+    "motionmapper": "utils/motionmapper/motionmapper.vpc",
     "studiomdl": "utils/studiomdl/studiomdl.vpc",
     "mdllib": "mdllib/mdllib.vpc",
     "unicode": "unicode/unicode.vpc",
@@ -121,6 +123,11 @@ PREBUILT_TO_PROJECT = {
     "lib/common/libjpeg.lib": "jpeglib",
     "lib/public/vmpi.lib": "utils/vmpi/vmpi.vpc",
     "lib/public/fgdlib.lib": "fgdlib/fgdlib.vpc",
+    "lib/public/datamodel.lib": "datamodel/datamodel.vpc",
+    "lib/public/dmserializers.lib": "dmserializers/dmserializers.vpc",
+    "lib/public/mdlobjects.lib": "mdlobjects/mdlobjects.vpc",
+    "lib/public/movieobjects.lib": "movieobjects/movieobjects.vpc",
+    "lib/public/nvtristrip.lib": "utils/nvtristriplib/nvtristriplib.vpc",
 }
 
 # Prebuilt / external libs handled by stand-ins or SDK 2013 prebuilts

@@ -1,0 +1,28 @@
+diff --git a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp b/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
+index 90708ab52..ab41649a9 100644
+--- a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
++++ b/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
+@@ -1957,12 +1957,12 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
+ 	if ( !BMSGameUI()->GetFileSystem()->RelativePathToFullPath( pFileName, pPathID, szFullPath, sizeof( szFullPath ), FILTER_NONE, NULL ) )
+ 		return 0;
+ 
+-	V_FixSlashes( szFullPath, '/' );
++	V_FixSlashes( szFullPath );
+ 
+ 	CUtlVector< PublishedFileId_t > items;
+ 	uint32 nItems = pSteamUGC->GetNumSubscribedItems();
+ 	items.SetCount( nItems );
+-	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), nItems ) );
++	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), items.Count() ) );
+ 	for ( int i = 0; i < items.Count(); i++ )
+ 	{
+ 		uint64 nSizeOnDisk = 0;
+@@ -1971,7 +1971,7 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
+ 		if ( !pSteamUGC->GetItemInstallInfo( items[i], &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+ 			continue;
+ 
+-		V_FixSlashes( szFolder, '/' );
++		V_FixSlashes( szFolder );
+ 		V_AppendSlash( szFolder, sizeof( szFolder ) );
+ 		if ( !V_strnicmp( szFullPath, szFolder, V_strlen( szFolder ) ) )
+ 			return items[i];

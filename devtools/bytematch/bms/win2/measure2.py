@@ -60,6 +60,8 @@ RETAIL = {
     "pfm2tgas": ("bin/pfm2tgas.exe", "pfm2tgas"),
     "glview": ("bin/glview.exe", "glview"),
     "shadercompile_launcher": ("bin/shadercompile.exe", "shadercompile"),
+    "dmxconvert": ("bin/dmxconvert.exe", "dmxconvert"),
+    "motionmapper": ("bin/motionmapper.exe", "motionmapper"),
     "studiomdl": ("bin/studiomdl.exe", "studiomdl"),
 }
 
