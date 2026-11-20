@@ -179,7 +179,7 @@ public:
 
 	// textures created shareable: ITexture shareable handle and lock of the texture behind an id
 	virtual void *GetTextureShareableHandle( int id ) = 0;
-	virtual bool CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
 	virtual uint32 LoadTextureShareableLock( int id ) = 0;
 
 	virtual void GetScreenSize(int &wide, int &tall) = 0;
