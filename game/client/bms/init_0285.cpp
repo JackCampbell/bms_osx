@@ -71,9 +71,9 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 			BmsUI_DrawText( m_hHintFont, hintX + BmsUI_YRes( 8 ), textY, BmsUI_FadeColor( g_clrBmsUIWhite ), hint.m_wszKey );
 		}
 
-		int labelX = hintX + keyWide + BmsUI_YRes( 10 );
-		BmsUI_DrawText( m_hHintFont, labelX, textY, BmsUI_FadeColor( g_clrBmsUIWhite ), hint.m_pwszLabel );
-		hintX = labelX + BmsUI_GetTextWide( m_hHintFont, hint.m_pwszLabel ) + spacing;
+		hintX += keyWide + BmsUI_YRes( 10 );
+		BmsUI_DrawText( m_hHintFont, hintX, textY, BmsUI_FadeColor( g_clrBmsUIWhite ), hint.m_pwszLabel );
+		hintX += BmsUI_GetTextWide( m_hHintFont, hint.m_pwszLabel ) + spacing;
 	}
 }
 
