@@ -927,7 +927,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
 		bool hasEnvmap = params[info.m_nEnvmap]->IsTexture();
-		LightState_t lightState = { 0, false, false, false };
+		LightState_t lightState = { 0, false, false, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
 
 		BOOL bCSMEnabled = false;
