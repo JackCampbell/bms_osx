@@ -2122,10 +2122,14 @@ void CNPC_Gonarch::PrescheduleThink()
 		m_tGSState = dev_gonarch_State.GetInt();
 		dev_gonarch_State.SetValue( -1 );
 
-		if ( m_tGSState == GONARCHSTATE_MAPB_CLIFF && !GetEnemy() )
+		if ( m_tGSState == GONARCHSTATE_MAPB_CLIFF )
 		{
-			SetEnemy( UTIL_GetLocalPlayer() );
+			if ( !GetEnemy() )
+			{
+				SetEnemy( UTIL_GetLocalPlayer() );
+			}
 		}
+#line 2129
 
 		SetupStateData( (GONARCHSTATE_t)m_tGSState );
 	}
@@ -3288,7 +3292,8 @@ void CNPC_Gonarch::BuildScheduleTestBits()
 {
 	BaseClass::BuildScheduleTestBits();
 
-	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA && m_tGSState != GONARCHSTATE_CUSTOM_AI && m_tGSState != GONARCHSTATE_FINAL_ARENA )
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
+	if ( m_tGSState != GONARCHSTATE_CUSTOM_AI && m_tGSState != GONARCHSTATE_FINAL_ARENA )
 	{
 		// Interrupt if we can shove something
 		if ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) )
@@ -3302,6 +3307,7 @@ void CNPC_Gonarch::BuildScheduleTestBits()
 			ClearCustomInterruptCondition( COND_ENEMY_OCCLUDED );
 		}
 	}
+#line 3307
 
 	// Interrupt if we've been given a charge target
 	if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) == false )
@@ -4592,11 +4598,13 @@ int CNPC_Gonarch::SelectScheduleFinalArena3()
 
 		Vector vecDelta = GetAbsOrigin() - GetEnemy()->GetAbsOrigin();
 
-		if ( myParams.m_iZone > 2 && m_iNumLiveCrabs < 5 && HasCondition( COND_GONARCH_CAN_SUMMON ) )
+		if ( myParams.m_iZone > 2 )
+		if ( m_iNumLiveCrabs < 5 && HasCondition( COND_GONARCH_CAN_SUMMON ) )
 		{
 			m_iNumLiveCrabs = 0;
 			return SCHED_GONARCH_SUMMON;
 		}
+#line 4600
 
 		bool bFailedChase = GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY || GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ||
 							GetFailSchedule()->GetId() == SCHED_GONARCH_CHASE_ENEMY_AFTER_QUICK_ROAR;
@@ -5274,7 +5282,8 @@ int CNPC_Gonarch::SelectScheduleMapCChase()
 	if ( HasCondition( COND_GONARCH_PHYSICS_TARGET_CHASE ) )
 		return SCHED_GONARCH_PHYSICS_ATTACK;
 
-	if ( HasCondition( COND_GONARCH_FLINCH ) && !bInFlinch )
+	if ( HasCondition( COND_GONARCH_FLINCH ) )
+	if ( !bInFlinch )
 	{
 		if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
 		{
