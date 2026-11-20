@@ -682,20 +682,19 @@ bool CBM_MP_GameRules::ShouldIgnoreEntityOnCleanup( CBaseEntity *pEnt ) const
 
 bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 {
-	if ( g_fGameOver )
-		return false;
+	if ( !g_fGameOver )
+	{
+		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+		if ( pState && !pState->IsInIntermission() )
+		{
+			if ( pPlayer->GetTeamNumber() != TEAM_INVALID && pPlayer->GetTeamNumber() != TEAM_SPECTATOR )
+			{
+				return BaseClass::FPlayerCanRespawn( pPlayer );
+			}
+		}
+	}
 
-	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return false;
-
-	if ( pState->IsInIntermission() )
-		return false;
-
-	if ( pPlayer->GetTeamNumber() == TEAM_INVALID || pPlayer->GetTeamNumber() == TEAM_SPECTATOR )
-		return false;
-
-	return BaseClass::FPlayerCanRespawn( pPlayer );
+	return false;
 }
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
