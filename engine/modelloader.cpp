@@ -1048,9 +1048,12 @@ void Map_CheckFeatureFlags()
 		r_bakedvertexlit_streams.SetValue( g_bBakedPropLightingStreams3 ? 3 : 1 );
 
 		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
-		if ( g_bBakedPropLightingStreams3 && ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+		if ( g_bBakedPropLightingStreams3 )
 		{
-			r_bakedvertexlit_streams.SetValue( 4 );
+			if ( ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+			{
+				r_bakedvertexlit_streams.SetValue( 4 );
+			}
 		}
 
 		r_bakedvertexlit_version.SetValue( 0 );
