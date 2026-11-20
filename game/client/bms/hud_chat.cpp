@@ -343,7 +343,8 @@ void CHudChat::LayoutChat( void )
 	int nInset = BmsUI_YRes( 12 );
 	int nGap = BmsUI_YRes( 5 );
 	int nInputTall = m_iFontHeight;
-	int nInputY = tall - nInset - ( nInputTall + nGap * 2 );
+	int nInputBoxTall = nInputTall + nGap * 2;
+	int nInputY = tall - nInset - nInputBoxTall;
 	int nHistoryY = nInset;
 
 	if ( m_pFiltersButton && m_pFiltersButton->GetFont() )
@@ -355,7 +356,8 @@ void CHudChat::LayoutChat( void )
 		vgui::surface()->GetTextSize( m_pFiltersButton->GetFont(), wszText, nTextWide, nTextTall );
 
 		int nTextInset = BmsUI_YRes( 10 );
-		int nButtonWide = nTextWide + nTextInset * 2 + BmsUI_YRes( 4 ) * 2 + BmsUI_YRes( 6 );
+		int nArrow = BmsUI_YRes( 4 );
+		int nButtonWide = BmsUI_YRes( 6 ) + nArrow * 2 + nTextWide + nTextInset * 2;
 		int nButtonTall = nTextTall + BmsUI_YRes( 4 ) * 2;
 		int nButtonY = BmsUI_YRes( 6 );
 
