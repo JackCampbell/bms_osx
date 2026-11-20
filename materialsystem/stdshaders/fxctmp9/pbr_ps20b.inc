@@ -107,7 +107,7 @@ public:
 #endif
 	}
 public:
-	pbr_ps20b_Static_Index( )
+	pbr_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bFLASHLIGHT = false;
@@ -250,7 +250,7 @@ public:
 #endif
 	}
 public:
-	pbr_ps20b_Dynamic_Index()
+	pbr_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITEWATERFOGTODESTALPHA = false;

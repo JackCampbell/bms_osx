@@ -2709,9 +2709,12 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 		if ( !nStartingOffset )
 		{
 			g_pFullFileSystem->Close( hFile );
-			Warning( "Shader '%s' - All dynamic combos skipped. This is bad!\n", m_ShaderSymbolTable.String( pFileCache->m_Filename ) );
+			const char *pShaderName;
+			pShaderName = m_ShaderSymbolTable.String( pFileCache->m_Filename );
+			Warning( "Shader '%s' - All dynamic combos skipped. This is bad!\n", pShaderName );
 			return false;
 		}
+#line 2715
 	}
 	else
 	{

@@ -128,7 +128,7 @@ public:
 #endif
 	}
 public:
-	flashlight_ps20_Static_Index( )
+	flashlight_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bNORMALMAP = false;
@@ -191,7 +191,7 @@ public:
 #endif
 	}
 public:
-	flashlight_ps20_Dynamic_Index()
+	flashlight_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

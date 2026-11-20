@@ -34,6 +34,14 @@ struct Shader_VertexArrayData_t;
 struct ShaderRenderState_t;
 class KeyValues;
 
+struct tokencache_t
+{
+	unsigned short symbol;
+	unsigned char varIndex;
+	unsigned char cached : 1;
+	unsigned char subrect : 1;
+};
+
 //-----------------------------------------------------------------------------
 // Interface for materials used only within the material system
 //-----------------------------------------------------------------------------

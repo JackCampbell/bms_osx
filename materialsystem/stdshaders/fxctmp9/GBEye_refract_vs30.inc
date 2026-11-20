@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	gbeye_refract_vs30_Static_Index( )
+	gbeye_refract_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bINTRO = false;
@@ -242,7 +242,7 @@ public:
 #endif
 	}
 public:
-	gbeye_refract_vs30_Dynamic_Index()
+	gbeye_refract_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

@@ -530,7 +530,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 				pShaderShadow->EnableTexture( SHADER_SAMPLER15, true );
 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER15, false );
 
-				if( hasBaseTexture2 || hasVertexColor || hasBump2 )
+				if( hasVertexColor || hasBaseTexture2 || hasBump2 )
 				{
 					flags |= VERTEX_COLOR;
 				}
@@ -742,7 +742,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_MODULATION_COLOR, color );
 
-			color[3] *= ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f;
+			color[3] = ( ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f ) * color[3];
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 12, color );
 			
 			if ( hasDetailTexture )
@@ -927,14 +927,13 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
 		bool hasEnvmap = params[info.m_nEnvmap]->IsTexture();
-		LightState_t lightState = { 0, false, false, false };
+		LightState_t lightState = { 0, false, false, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
 
 		BOOL bCSMEnabled = false;
 		int nCSMDerred = 0;
-		int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
-		if ( !bCSMEnabled || nCSMDerred )
-			nCSMMode = 0;
+		int nCSMShaderMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
+		int nCSMMode = ( !bCSMEnabled || nCSMDerred ) ? 0 : nCSMShaderMode;
 
 		if( hasEnvmap )
 		{
@@ -947,7 +946,9 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 
 		if( nFixedLightingMode != 0 )
 		{
-			if ( IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) || pContextData->m_bPixelShaderForceFastPathBecauseOutline )
+			if ( pContextData->m_bPixelShaderForceFastPathBecauseOutline )
+				nFixedLightingMode = 0;
+			if ( IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) )
 				nFixedLightingMode = 0;
 		}
 
@@ -997,7 +998,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar** 
 
 			pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabled, 1 );
 
-			if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+			if ( IsTextureSet( info.m_nEnvmap, params ) )
 			{
 				Vector4D vOrigin, vBoxMin, vBoxMax;
 				if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
@@ -1165,8 +1166,6 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 
 				pShader->SetDefaultBlendingShadowState( nAlphaChannelTextureVar, hasBaseTexture );
 
-				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
-
 				// base texture
 				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
@@ -1210,6 +1209,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 					}
 				}
 
+				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
 				int nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
 				if ( hasDetailTexture )
 				{
@@ -1226,7 +1226,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER12, IsSRGBDetailTexture( nDetailBlendMode ) );
 				}
 
-				if( hasNormalMapAlphaEnvmapMask || hasBump )
+				if( hasBump || hasNormalMapAlphaEnvmapMask )
 				{
 					pShaderShadow->EnableTexture( SHADER_SAMPLER4, true );
 				}
@@ -1247,7 +1247,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 					pShaderShadow->EnableTexture( SHADER_SAMPLER5, true );
 				}
 
-				if( hasBaseTexture2 || hasVertexColor || hasBump2 )
+				if( hasVertexColor || hasBaseTexture2 || hasBump2 )
 				{
 					flags |= VERTEX_COLOR;
 				}
@@ -1346,7 +1346,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 				if (!bSeamlessMapping )
 					pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nBaseTextureTransform );
 				// If we have a detail texture, then the bump texcoords are the same as the base texcoords.
-				if( !hasDetailTexture && hasBump )
+				if( hasBump && !hasDetailTexture )
 				{
 					pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBumpTransform );
 				}
@@ -1576,7 +1576,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
 			DynamicCmdsOut.SetPixelShaderConstant( 42, vPomSamples, 1 );
 		}
 
-		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+		if ( IsTextureSet( info.m_nEnvmap, params ) )
 		{
 			Vector4D vOrigin, vBoxMin, vBoxMax;
 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
@@ -1649,8 +1649,8 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
-		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
-			return;
+		if ( nGBufferMode == GPU_GBUFFER_MODE_ON )
+			if ( bIsTranslucent ) return;
 	}
 
 	if ( !bForward )

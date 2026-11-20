@@ -191,7 +191,7 @@ public:
 #endif
 	}
 public:
-	spritecard_ps20_Static_Index( )
+	spritecard_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bDUALSEQUENCE = false;
@@ -245,7 +245,7 @@ public:
 class spritecard_ps20_Dynamic_Index
 {
 public:
-	spritecard_ps20_Dynamic_Index()
+	spritecard_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	sprite_vs20_Static_Index( )
+	sprite_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bVERTEXCOLOR = false;
@@ -91,7 +91,7 @@ public:
 #endif
 	}
 public:
-	sprite_vs20_Dynamic_Index()
+	sprite_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

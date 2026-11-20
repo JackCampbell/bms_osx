@@ -86,7 +86,7 @@ public:
 #endif
 	}
 public:
-	csmshadowbuffer_ps30_Static_Index( )
+	csmshadowbuffer_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bSTATIC_CASCADE = false;
@@ -120,7 +120,7 @@ public:
 class csmshadowbuffer_ps30_Dynamic_Index
 {
 public:
-	csmshadowbuffer_ps30_Dynamic_Index()
+	csmshadowbuffer_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

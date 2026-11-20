@@ -17,6 +17,7 @@
 #include "texturemanager.h"
 #include "shaderlib/ShaderDLL.h"
 #include "tier1/callqueue.h"
+#include "datacache/iresourceaccesscontrol.h"
 #include "vstdlib/jobthread.h"
 #include "cmatnullrendercontext.h"
 #include "filesystem/IQueuedLoader.h"
@@ -36,6 +37,8 @@
 #ifdef POSIX
 #define _finite finite
 #endif
+
+ConVar mat_autoconfigtriggered( "mat_autoconfigtriggered", "1", FCVAR_HIDDEN, "Indicates whether auto-config was triggered" );
 
 // this is hooked into the engines convar
 ConVar mat_debugalttab( "mat_debugalttab", "0", FCVAR_CHEAT );
@@ -59,8 +62,8 @@ ConVar mat_requires_rt_alloc_first( "mat_requires_rt_alloc_first", "0", FCVAR_HI
 static ConVar mat_tonemapping_occlusion_use_stencil( "mat_tonemapping_occlusion_use_stencil", "0" );
 
 #ifdef DX_TO_GL_ABSTRACTION
-// In GL mode, we currently require mat_dxlevel to be between 90-92
-static ConVar mat_dxlevel( "mat_dxlevel", "92", 0, "", true, 90, true, 92, NULL );
+// In GL mode, we currently require mat_dxlevel to be between 90-95
+static ConVar mat_dxlevel( "mat_dxlevel", "95", 0, "", true, 90, true, 95, NULL );
 #else
 static ConVar mat_dxlevel( "mat_dxlevel", "0", 0, "Current DirectX Level. Competitive play requires at least mat_dxlevel 90", false, 0, false, 0, true, 90, false, 0, NULL  );
 #endif
@@ -825,9 +828,7 @@ InitReturnVal_t CMaterialSystem::Init()
 	// Set up debug materials...
 	CreateDebugMaterials();	
 
-#if !defined(DEDICATED)
 	CreateCompositorMaterials();
-#endif
 
 	if ( IsX360() )
 	{
@@ -1338,6 +1339,7 @@ bool CMaterialSystem::SetMode( void* hwnd, const MaterialSystem_Config_t &config
 	// Copy over that state which isn't stored currently in convars
 	g_config.m_VideoMode = config.m_VideoMode;
 	g_config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, config.Windowed() );
+	g_config.SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, config.NoWindowBorder() );
 	g_config.SetFlag( MATSYS_VIDCFG_FLAGS_STENCIL, config.Stencil() );
 	g_config.SetFlag( MATSYS_VIDCFG_FLAGS_VR_MODE, config.VRMode() );
 	WriteConfigIntoConVars( config );
@@ -1766,8 +1768,8 @@ static ConVar mat_showmiplevels(	"mat_showmiplevels", "0", FCVAR_CHEAT, "color-c
 static ConVar mat_specular(			"mat_specular", "1", FCVAR_ALLOWED_IN_COMPETITIVE, "Enable/Disable specularity for perf testing.  Will cause a material reload upon change." );
 static ConVar mat_bumpmap(			"mat_bumpmap", "1", FCVAR_ALLOWED_IN_COMPETITIVE );
 static ConVar mat_phong(			"mat_phong", "1" );
-static ConVar mat_parallaxmap(		"mat_parallaxmap", "1", FCVAR_HIDDEN | FCVAR_ALLOWED_IN_COMPETITIVE );
-static ConVar mat_reducefillrate(	"mat_reducefillrate", "0", FCVAR_ALLOWED_IN_COMPETITIVE );
+static ConVar mat_parallaxmap(		"mat_parallaxmap", "0", FCVAR_HIDDEN | FCVAR_ALLOWED_IN_COMPETITIVE );
+static ConVar mat_reducefillrate(	"mat_reducefillrate", "0", FCVAR_ALLOWED_IN_COMPETITIVE, "", true, 0.0f, true, 0.0f );
 
 #if defined( OSX ) && !defined( STAGING_ONLY ) && !defined( _DEBUG )
 // OSX users are currently running OOM. We limit them to texture quality high here, which avoids the problem while we come up with a real solution.
@@ -1794,9 +1796,11 @@ static ConVar mat_monitorgamma_tv_enabled( "mat_monitorgamma_tv_enabled", "1", F
 static ConVar mat_monitorgamma_tv_enabled( "mat_monitorgamma_tv_enabled", "0", FCVAR_ARCHIVE, "" );
 #endif
 
-static ConVar mat_antialias(		"mat_antialias", "0", FCVAR_ARCHIVE );
-static ConVar mat_aaquality(		"mat_aaquality", "0", FCVAR_ARCHIVE );
+static ConVar mat_antialias(		"mat_antialias", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 0.0f );
+static ConVar mat_aaquality(		"mat_aaquality", "0", FCVAR_ARCHIVE, "", true, 0.0f, true, 0.0f );
+static ConVar mat_fxaa_enabled(		"mat_fxaa_enabled", "0", FCVAR_ARCHIVE );
 static ConVar mat_diffuse(			"mat_diffuse", "1", FCVAR_CHEAT );
+static ConVar mat_easymenu_quality_level( "mat_easymenu_quality_level", "0", FCVAR_ARCHIVE, "0:POTATO 1:LOW 2:MEDIUM 3:HIGH 4:ULTRA 5:CUSTOM", true, 0.0f, true, 5.0f );
 //=============================================================================
 // HPE_BEGIN:
 // [Forrest] Make this a cheat variable because low res textures makes enemy
@@ -1825,7 +1829,7 @@ static ConVar mat_fastspecular(		"mat_fastspecular", "1", 0, "Enable/Disable spe
 static ConVar mat_fastnobump(		"mat_fastnobump", "0", FCVAR_CHEAT ); // Binds 1-texel normal map for quick internal testing
 
 // These are not controlled by the material system, but are limited by settings in the material system
-static ConVar r_shadowrendertotexture(		"r_shadowrendertotexture", "0", FCVAR_ARCHIVE );
+static ConVar r_shadowrendertotexture(		"r_shadowrendertotexture", "1", FCVAR_ARCHIVE );
 static ConVar r_flashlightdepthtexture(		"r_flashlightdepthtexture", "1" );
 #ifndef _X360
 static ConVar r_waterforceexpensive(		"r_waterforceexpensive", "0", FCVAR_ARCHIVE );
@@ -1927,6 +1931,7 @@ void CMaterialSystem::ReadConfigFromConVars( MaterialSystem_Config_t *pConfig )
 		// so that we will start up on the main display. Once
 		// VR overrides the adapter the only place we can go
 		// full screen is on the HMD.
+		pConfig->SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 		pConfig->SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
 	}
 }
@@ -1946,23 +1951,45 @@ static bool WasConVarSpecifiedOnCommandLine( const char *pConfigName )
 
 
 static const char *pConvarsAllowedInDXSupport[]={
+	"bms_lf_enabled",
+	"cl_blobbyshadows",
+	"cl_csm_enabled",
+	"cl_csm_memoryusage",
+	"cl_csm_qualitymode",
 	"cl_detaildist",
 	"cl_detailfade",
 	"cl_ejectbrass",
+	"cl_particle_retire_cost",
+	"cl_ragdoll_fade_time",
+	"cl_ragdoll_forcefade",
 	"dsp_off",
 	"dsp_slow_cpu",
-	"mat_antialias",
+	"fx_drawimpactdebris",
+	"fx_drawimpactdust",
+	"fx_drawmetalspark",
+	"hud_post",
 	"mat_aaquality",
+	"mat_antialias",
 	"mat_bumpmap",
+	"mat_chromatic_damage_enable",
 	"mat_colorcorrection",
+	"mat_compressedtextures",
 	"mat_depthbias_decal",
 	"mat_depthbias_normal",
 	"mat_disable_ps_patch",
+	"mat_disablehwmorph",
+	"mat_dxlevel",
+	"mat_easymenu_quality_level",
+	"mat_fallbackeyerefract20",
 	"mat_forceaniso",
 	"mat_forcehardwaresync",
 	"mat_forcemanagedtextureintohardware",
+	"mat_fxaa_enabled",
+	"mat_geiger_noise_enable",
 	"mat_hdr_level",
+	"mat_motion_blur_enabled",
 	"mat_parallaxmap",
+	"mat_phong",
 	"mat_picmip",
 	"mat_reducefillrate",
 	"mat_reduceparticles",
@@ -1971,51 +1998,54 @@ static const char *pConvarsAllowedInDXSupport[]={
 	"mat_softwarelighting",
 	"mat_specular",
 	"mat_trilinear",
+	"mat_unlock_gfx_highend_unsupported",
+	"mat_use_compressed_hdr_textures",
 	"mat_vsync",
+	"mem_max_heapsize",
+	"mem_max_heapsize_dedicated",
+	"mem_min_heapsize",
+	"np_gr_quality",
+	"np_gr_quality_pass_count",
+	"np_gr_quality_sample_count",
+	"nr_lights_quality",
+	"nr_shadow_active",
+	"nr_shadow_filter_quality",
+	"nr_shadow_max_passes_per_frame",
+	"nr_shadow_quality",
+	"nr_shadow_res",
 	"props_break_max_pieces",
-	"r_VehicleViewDampen",
+	"r_4way_minimal_mode",
+	"r_4way_use_fast_normals",
 	"r_decal_cullsize",
 	"r_dopixelvisibility",
 	"r_drawdetailprops",
 	"r_drawflecks",
 	"r_drawmodeldecals",
+	"r_drawropes",
 	"r_dynamic",
-	"r_lightcache_zbuffercache",
 	"r_fastzreject",
+	"r_flashlightdepthtexture",
+	"r_flex",
+	"r_lightcache_zbuffercache",
+	"r_overlayfadeenable",
 	"r_overlayfademax",
 	"r_overlayfademin",
+	"r_portal_stencil_depth",
+	"r_propsmaxdist",
 	"r_rootlod",
 	"r_screenfademaxsize",
 	"r_screenfademinsize",
+	"r_shader_srgb",
 	"r_shadowrendertotexture",
 	"r_shadows",
+	"r_vehicleviewdampen",
 	"r_waterforceexpensive",
 	"r_waterforcereflectentities",
-	"sv_alternateticks",
-	"mat_dxlevel",
-	"mat_fallbackEyeRefract20",
-	"r_shader_srgb",
-	"mat_motion_blur_enabled",
-	"r_flashlightdepthtexture",
-	"mat_disablehwmorph",
-	"r_portal_stencil_depth",
-	"cl_blobbyshadows",
-	"r_flex",
-	"r_drawropes",
-	"props_break_max_pieces",
-	"cl_ragdoll_fade_time",
-	"cl_ragdoll_forcefade",
-	"tf_impactwatertimeenable",
-	"fx_drawimpactdebris",
-	"fx_drawimpactdust",
-	"fx_drawmetalspark",
-	"mem_min_heapsize",
-	"mem_max_heapsize",
-	"mem_max_heapsize_dedicated",
-	"snd_spatialize_roundrobin",
 	"snd_cull_duplicates",
-	"cl_particle_retire_cost",
-	"mat_phong"
+	"snd_mixahead",
+	"snd_spatialize_roundrobin",
+	"sv_alternateticks",
+	"tf_impactwatertimeenable",
 };
 
 //-----------------------------------------------------------------------------
@@ -2031,6 +2061,18 @@ void CMaterialSystem::WriteConfigurationInfoToConVars( bool bOverwriteCommandLin
 	{
 		pKeyValues->deleteThis();
 		return;
+	}
+
+	FileHandle_t fh = g_pFullFileSystem->Open( "cfg/autoconfig_intermediate.cfg", "wb", "MOD" );
+	if ( fh )
+	{
+		g_pFullFileSystem->FPrintf( fh, "// %s\n// %s\n\n",
+			"This file is part of the autoconfig process and should stay unaltered.",
+			"If you see it on your disk, the startup sequence encountered an error." );
+	}
+	else
+	{
+		Warning( "The process was unable to open the designated intermediate file required for writing out the auto-configuration variables\n" );
 	}
 
 	for( KeyValues *pKey = pKeyValues->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
@@ -2068,17 +2110,26 @@ void CMaterialSystem::WriteConfigurationInfoToConVars( bool bOverwriteCommandLin
 				// Yes, this causes a memory leak. Too bad!
 				int nLen = Q_strlen( pConfigName ) + 1;
 				char *pString = new char[nLen];
-				Q_strncpy( pString, pConfigName, nLen );
+				memcpy( pString, pConfigName, nLen );
 
 				// Actually, we need two memory leaks, or we lose the default string.
-				int nDefaultLen = Q_strlen( pKey->GetString() ) + 1;
-				char *pDefaultString = new char[nDefaultLen];
-				Q_strncpy( pDefaultString, pKey->GetString(), nDefaultLen );
+				char *pDefaultString = new char[10];
+				Q_strcpy( pDefaultString, "undefined" );
 
-				pConVar = new ConVar( pString, pDefaultString );
+				pConVar = new ConVar( pString, pDefaultString, FCVAR_ARCHIVE );
 			}
 			pConVar->SetValue( pKey->GetString() );
+			if ( fh )
+			{
+				g_pFullFileSystem->FPrintf( fh, "%s \"%s\"\n", pConfigName, pKey->GetString() );
+			}
 		}
+	}
+
+	if ( fh )
+	{
+		g_pFullFileSystem->FPrintf( fh, "mat_savechanges\n" );
+		g_pFullFileSystem->Close( fh );
 	}
 
 	pKeyValues->deleteThis();
@@ -2443,6 +2494,7 @@ bool CMaterialSystem::OverrideConfig( const MaterialSystem_Config_t &_config, bo
 		config.m_nAASamples != g_config.m_nAASamples ||
 		config.m_nAAQuality != g_config.m_nAAQuality ||
 		config.Windowed() != g_config.Windowed() ||
+		config.NoWindowBorder() != g_config.NoWindowBorder() ||
 		config.Stencil() != g_config.Stencil() )
 	{
 		if( mat_debugalttab.GetBool() )
@@ -2728,12 +2780,19 @@ IMaterial *CMaterialSystem::FindProceduralMaterial( const char *pMaterialName, c
 	IMaterialInternal *pMaterial = m_MaterialDict.FindMaterial( pTemp, true );
 	if ( pMaterial )
 	{
-		pVMTKeyValues->deleteThis();
+		if ( pVMTKeyValues )
+		{
+			pVMTKeyValues->deleteThis();
+		}
 	}
-	else
+	else if ( pVMTKeyValues )
 	{
 		pMaterial = IMaterialInternal::CreateMaterial( pMaterialName, pTextureGroupName, pVMTKeyValues );
 		AddMaterialToMaterialList( static_cast<IMaterialInternal*>( pMaterial ) );
+	}
+	else
+	{
+		pMaterial = g_pErrorMaterial;
 	}
 
 	return pMaterial->GetQueueFriendlyVersion();
@@ -2778,6 +2837,9 @@ IMaterial* CMaterialSystem::FindMaterial( char const *pMaterialName, const char 
 //-----------------------------------------------------------------------------
 IMaterial* CMaterialSystem::FindMaterialEx( char const* pMaterialName, const char *pTextureGroupName, int nContext, bool bComplain, const char *pComplainPrefix )
 {
+	if ( g_pResourceAccessControl && !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_MATERIAL, pMaterialName ) )
+		return g_pErrorMaterial->GetRealTimeVersion();
+
 	// We need lower-case symbols for this to work
 	int nLen = Q_strlen( pMaterialName ) + 1;
 	char *pFixedNameTemp = (char*)stackalloc( nLen );
@@ -3524,7 +3586,7 @@ ConVar mat_queue_mode( "mat_queue_mode", "-1", FCVAR_ARCHIVE, "The queue/thread 
 #ifdef MAT_QUEUE_MODE_PROFILE
 	", 1=queued single thread"
 #endif
-	", 2=queued multithreaded" );
+	", 2=queued multithreaded", true, -2.0f, true, 2.0f );
 
 ConVar mat_queue_report( "mat_queue_report", "0", FCVAR_ARCHIVE, "Report thread stalls.  Positive number will filter by stalls >= time in ms.  -1 reports all locks." );
 
@@ -4475,6 +4537,12 @@ ITexture* CMaterialSystem::CreateNamedRenderTargetTextureEx(
 	unsigned int textureFlags, 
 	unsigned int renderTargetFlags )
 {
+	if ( !m_nAllocatingRenderTargets )
+	{
+		Warning( "\n Tried to create render target outside of CMaterialSystem::BeginRenderTargetAllocation/EndRenderTargetAllocation block \n" );
+		return NULL;
+	}
+
 	RenderTargetType_t rtType;
 
 	bool gl_canMixTargetSizes = (HardwareConfig() && HardwareConfig()->SupportsGLMixedSizeTargets());
@@ -4533,11 +4601,6 @@ ITexture* CMaterialSystem::CreateNamedRenderTargetTextureEx(
 	// If we're not in a BeginRenderTargetAllocation-EndRenderTargetAllocation block
 	// because we're being called by a legacy path (i.e. a mod), force an Alt-Tab after every
 	// RT allocation to ensure that all RTs get priority during allocation
-	if ( m_nAllocatingRenderTargets == 0 )
-	{
-		EndRenderTargetAllocation();
-	}
-
 	return pTex;
 }
 
@@ -4752,8 +4815,9 @@ void CMaterialSystem::LookupParallaxCubemapVolume( const Vector &vecOrigin, Vect
 	unsigned short i = m_ParallaxCubemapVolumes.Find( ParallaxCubemapVolumeKey( vecOrigin ) );
 	if ( m_ParallaxCubemapVolumes.IsValidIndex( i ) )
 	{
-		vecMins = m_ParallaxCubemapVolumes[i].m_vecMins;
-		vecMaxs = m_ParallaxCubemapVolumes[i].m_vecMaxs;
+		const parallaxCubemapVolumeData_s &data = m_ParallaxCubemapVolumes[i];
+		vecMins = data.m_vecMins;
+		vecMaxs = data.m_vecMaxs;
 		return;
 	}
 
@@ -4846,10 +4910,7 @@ void CMaterialSystem::EndRenderTargetAllocation( void )
 
 void CMaterialSystem::FinishRenderTargetAllocation( void )
 {
-	if ( CommandLine()->CheckParm( "-tools" ) )
-		return;
-
-	if ( !m_bRequestedEditorMaterials )
+	if ( !CommandLine()->CheckParm( "-tools" ) && !m_bRequestedEditorMaterials )
 	{
 		m_bDisableRenderTargetAllocationForever = true;
 	}

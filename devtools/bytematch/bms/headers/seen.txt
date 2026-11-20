@@ -141,3 +141,9 @@ b6c8122163f7a2d49fe48c3815814e5462c89a15
 8ccfd1ac171a5f4e9ae117ef80fea5143c465304
 2a851e84a41f20cb43d28f9293aeb58a62b6a764
 ce3f36ad156f032aa1fc706447b192983148388e
+611800b5423c35d2b70bfa3bccd26fa4c6a262cf engine-const-tick-interval.patch applied
+528cb04114ff484ce303c3b61c573f967f6b640b engine-bspfile-max-dispinfo.patch applied
+a6f19e067f29fa868b1e2c33ff4fdbb3bb40fa30 cb-weapons3-headers-networkvar-value-ctor.patch applied
+5d33de930959d5171e9e28476b6e1deca5dd3c2d win-r1-cshader-index-ctor-args.patch applied
+1003317cf004ffe7ef7deff52eb4d96845553113 win-r2-headers-win-fixes.patch applied
+dc4eb3089a win-r2-gbufferstate-substruct.md applied-CHANGES-124

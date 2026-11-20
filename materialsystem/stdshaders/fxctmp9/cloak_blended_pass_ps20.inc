@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	cloak_blended_pass_ps20_Static_Index( )
+	cloak_blended_pass_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBUMPMAP = false;
@@ -45,7 +45,7 @@ public:
 class cloak_blended_pass_ps20_Dynamic_Index
 {
 public:
-	cloak_blended_pass_ps20_Dynamic_Index()
+	cloak_blended_pass_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

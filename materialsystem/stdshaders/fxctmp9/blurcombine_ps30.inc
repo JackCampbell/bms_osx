@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	blurcombine_ps30_Static_Index( )
+	blurcombine_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bTAKE_AVG = false;
@@ -45,7 +45,7 @@ public:
 class blurcombine_ps30_Dynamic_Index
 {
 public:
-	blurcombine_ps30_Dynamic_Index()
+	blurcombine_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

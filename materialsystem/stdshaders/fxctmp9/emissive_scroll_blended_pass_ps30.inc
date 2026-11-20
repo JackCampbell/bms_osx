@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	emissive_scroll_blended_pass_ps30_Static_Index( )
+	emissive_scroll_blended_pass_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -45,7 +45,7 @@ public:
 class emissive_scroll_blended_pass_ps30_Dynamic_Index
 {
 public:
-	emissive_scroll_blended_pass_ps30_Dynamic_Index()
+	emissive_scroll_blended_pass_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

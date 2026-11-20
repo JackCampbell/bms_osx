@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	monitorscreen_ps20_Static_Index( )
+	monitorscreen_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bTEXTURE2 = false;
@@ -66,7 +66,7 @@ public:
 #endif
 	}
 public:
-	monitorscreen_ps20_Dynamic_Index()
+	monitorscreen_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

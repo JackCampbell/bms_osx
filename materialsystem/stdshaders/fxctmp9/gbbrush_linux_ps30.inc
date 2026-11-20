@@ -254,7 +254,7 @@ public:
 #endif
 	}
 public:
-	gbbrush_linux_ps30_Static_Index( )
+	gbbrush_linux_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBASETEXTURE2 = false;
@@ -467,7 +467,7 @@ public:
 #endif
 	}
 public:
-	gbbrush_linux_ps30_Dynamic_Index()
+	gbbrush_linux_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCASCADED_SHADOW_MAPPING = false;

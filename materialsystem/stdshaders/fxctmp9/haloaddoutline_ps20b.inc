@@ -2,7 +2,7 @@
 class haloaddoutline_ps20b_Static_Index
 {
 public:
-	haloaddoutline_ps20b_Static_Index( )
+	haloaddoutline_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class haloaddoutline_ps20b_Dynamic_Index
 {
 public:
-	haloaddoutline_ps20b_Dynamic_Index()
+	haloaddoutline_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

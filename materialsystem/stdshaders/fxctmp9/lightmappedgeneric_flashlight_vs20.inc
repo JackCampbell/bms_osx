@@ -86,7 +86,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_flashlight_vs20_Static_Index( )
+	lightmappedgeneric_flashlight_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bNORMALMAP = false;
@@ -141,7 +141,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_flashlight_vs20_Dynamic_Index()
+	lightmappedgeneric_flashlight_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

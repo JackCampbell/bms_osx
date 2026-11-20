@@ -2,7 +2,7 @@
 class eyeglint_ps20b_Static_Index
 {
 public:
-	eyeglint_ps20b_Static_Index( )
+	eyeglint_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class eyeglint_ps20b_Dynamic_Index
 {
 public:
-	eyeglint_ps20b_Dynamic_Index()
+	eyeglint_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -2,7 +2,7 @@
 class nihi_vortex_shield_ps30_Static_Index
 {
 public:
-	nihi_vortex_shield_ps30_Static_Index( )
+	nihi_vortex_shield_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	nihi_vortex_shield_ps30_Dynamic_Index()
+	nihi_vortex_shield_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSKIP_IMPACT_POINTS = false;

@@ -2,7 +2,7 @@
 class fillrate_vs11_Static_Index
 {
 public:
-	fillrate_vs11_Static_Index( )
+	fillrate_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -60,7 +60,7 @@ public:
 #endif
 	}
 public:
-	fillrate_vs11_Dynamic_Index()
+	fillrate_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

@@ -2,7 +2,7 @@
 class color_projection_ps20_Static_Index
 {
 public:
-	color_projection_ps20_Static_Index( )
+	color_projection_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -81,7 +81,7 @@ public:
 #endif
 	}
 public:
-	color_projection_ps20_Dynamic_Index()
+	color_projection_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bNEED_BLINDMK = false;

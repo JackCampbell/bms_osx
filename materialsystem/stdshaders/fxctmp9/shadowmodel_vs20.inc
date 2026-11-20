@@ -2,7 +2,7 @@
 class shadowmodel_vs20_Static_Index
 {
 public:
-	shadowmodel_vs20_Static_Index( )
+	shadowmodel_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -60,7 +60,7 @@ public:
 #endif
 	}
 public:
-	shadowmodel_vs20_Dynamic_Index()
+	shadowmodel_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

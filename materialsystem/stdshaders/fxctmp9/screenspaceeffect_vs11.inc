@@ -2,7 +2,7 @@
 class screenspaceeffect_vs11_Static_Index
 {
 public:
-	screenspaceeffect_vs11_Static_Index( )
+	screenspaceeffect_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class screenspaceeffect_vs11_Dynamic_Index
 {
 public:
-	screenspaceeffect_vs11_Dynamic_Index()
+	screenspaceeffect_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

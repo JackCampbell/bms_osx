@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	portalstaticoverlay_vs11_Static_Index( )
+	portalstaticoverlay_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMODEL = false;
@@ -66,7 +66,7 @@ public:
 #endif
 	}
 public:
-	portalstaticoverlay_vs11_Dynamic_Index()
+	portalstaticoverlay_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSKINNING = false;

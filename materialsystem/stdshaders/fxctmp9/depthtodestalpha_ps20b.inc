@@ -2,7 +2,7 @@
 class depthtodestalpha_ps20b_Static_Index
 {
 public:
-	depthtodestalpha_ps20b_Static_Index( )
+	depthtodestalpha_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class depthtodestalpha_ps20b_Dynamic_Index
 {
 public:
-	depthtodestalpha_ps20b_Dynamic_Index()
+	depthtodestalpha_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

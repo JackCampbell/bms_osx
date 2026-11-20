@@ -2,7 +2,7 @@
 class unlitgeneric_notexture_ps11_Static_Index
 {
 public:
-	unlitgeneric_notexture_ps11_Static_Index( )
+	unlitgeneric_notexture_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class unlitgeneric_notexture_ps11_Dynamic_Index
 {
 public:
-	unlitgeneric_notexture_ps11_Dynamic_Index()
+	unlitgeneric_notexture_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

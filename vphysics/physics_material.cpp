@@ -558,6 +558,14 @@ int CPhysicsSurfaceProps::ParseSurfaceData( const char *pFileName, const char *p
 				{
 					prop.data.physics.dampening = atof(value);
 				}
+				else if ( !strcmpi( key, "jump" ) )
+				{
+					prop.data.sounds.jump = m_strings.AddString( value );
+				}
+				else if ( !strcmpi( key, "land" ) )
+				{
+					prop.data.sounds.land = m_strings.AddString( value );
+				}
 				else
 				{
 					// force a breakpoint

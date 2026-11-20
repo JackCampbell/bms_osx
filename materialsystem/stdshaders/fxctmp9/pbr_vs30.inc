@@ -2,7 +2,7 @@
 class pbr_vs30_Static_Index
 {
 public:
-	pbr_vs30_Static_Index( )
+	pbr_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -123,7 +123,7 @@ public:
 #endif
 	}
 public:
-	pbr_vs30_Dynamic_Index()
+	pbr_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

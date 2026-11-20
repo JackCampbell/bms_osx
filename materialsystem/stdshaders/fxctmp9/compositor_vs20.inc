@@ -2,7 +2,7 @@
 class compositor_vs20_Static_Index
 {
 public:
-	compositor_vs20_Static_Index( )
+	compositor_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class compositor_vs20_Dynamic_Index
 {
 public:
-	compositor_vs20_Dynamic_Index()
+	compositor_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	skin_vs30_Static_Index( )
+	skin_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bDECAL = false;
@@ -150,7 +150,7 @@ public:
 #endif
 	}
 public:
-	skin_vs30_Dynamic_Index()
+	skin_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

@@ -2,7 +2,7 @@
 class luminance_compare_ps20_Static_Index
 {
 public:
-	luminance_compare_ps20_Static_Index( )
+	luminance_compare_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class luminance_compare_ps20_Dynamic_Index
 {
 public:
-	luminance_compare_ps20_Dynamic_Index()
+	luminance_compare_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

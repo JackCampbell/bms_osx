@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	screenspaceeffect_vs20_Static_Index( )
+	screenspaceeffect_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bVERTEXCOLOR = true;
@@ -70,7 +70,7 @@ public:
 class screenspaceeffect_vs20_Dynamic_Index
 {
 public:
-	screenspaceeffect_vs20_Dynamic_Index()
+	screenspaceeffect_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

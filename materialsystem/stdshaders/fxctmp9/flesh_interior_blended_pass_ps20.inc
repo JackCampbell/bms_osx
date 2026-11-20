@@ -2,7 +2,7 @@
 class flesh_interior_blended_pass_ps20_Static_Index
 {
 public:
-	flesh_interior_blended_pass_ps20_Static_Index( )
+	flesh_interior_blended_pass_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class flesh_interior_blended_pass_ps20_Dynamic_Index
 {
 public:
-	flesh_interior_blended_pass_ps20_Dynamic_Index()
+	flesh_interior_blended_pass_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

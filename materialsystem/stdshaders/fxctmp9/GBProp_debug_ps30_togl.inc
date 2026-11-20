@@ -380,7 +380,7 @@ public:
 #endif
 	}
 public:
-	gbprop_debug_ps30_togl_Static_Index( )
+	gbprop_debug_ps30_togl_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBUMPMAP = false;
@@ -533,7 +533,7 @@ public:
 #endif
 	}
 public:
-	gbprop_debug_ps30_togl_Dynamic_Index()
+	gbprop_debug_ps30_togl_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSTATIC_LIGHTING = false;

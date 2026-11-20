@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	luminance_compare_ps20b_Static_Index( )
+	luminance_compare_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -45,7 +45,7 @@ public:
 class luminance_compare_ps20b_Dynamic_Index
 {
 public:
-	luminance_compare_ps20b_Dynamic_Index()
+	luminance_compare_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

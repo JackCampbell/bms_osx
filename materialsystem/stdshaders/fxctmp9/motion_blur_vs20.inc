@@ -2,7 +2,7 @@
 class motion_blur_vs20_Static_Index
 {
 public:
-	motion_blur_vs20_Static_Index( )
+	motion_blur_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class motion_blur_vs20_Dynamic_Index
 {
 public:
-	motion_blur_vs20_Dynamic_Index()
+	motion_blur_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

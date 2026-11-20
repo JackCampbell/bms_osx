@@ -2,7 +2,7 @@
 class floattoscreen_notonemap_ps20_Static_Index
 {
 public:
-	floattoscreen_notonemap_ps20_Static_Index( )
+	floattoscreen_notonemap_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class floattoscreen_notonemap_ps20_Dynamic_Index
 {
 public:
-	floattoscreen_notonemap_ps20_Dynamic_Index()
+	floattoscreen_notonemap_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	flashlight_ps11_Static_Index( )
+	flashlight_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bNORMALMAP = false;
@@ -70,7 +70,7 @@ public:
 class flashlight_ps11_Dynamic_Index
 {
 public:
-	flashlight_ps11_Dynamic_Index()
+	flashlight_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

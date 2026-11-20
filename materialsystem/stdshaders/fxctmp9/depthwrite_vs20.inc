@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_vs20_Static_Index( )
+	depthwrite_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bONLY_PROJECT_POSITION = false;
@@ -112,7 +112,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_vs20_Dynamic_Index()
+	depthwrite_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;
