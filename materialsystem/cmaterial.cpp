@@ -480,31 +480,20 @@ CMaterial::CMaterial( char const* materialName, const char *pTextureGroupName, K
 	Q_strncpy( m_pDebugName, pTemp, strlen(pTemp) + 1 );
 #endif
 
-#ifndef _MSC_VER
 	m_bShouldReloadFromWhitelist = false;
-#endif
 	m_Flags = 0;
 	m_pShader = NULL;
 	m_pShaderParams = NULL;
 	m_RefCount = 0;
-#ifndef _MSC_VER
-	m_nUnknown = 0;
-#endif
 	m_representativeTexture = NULL;
-#ifndef _MSC_VER
 	m_pReplacementProxy = NULL;
-#endif
 	m_VarCount = 0;
+	m_nUnknown = 0;
 	m_MappingWidth = m_MappingHeight = 0;
 	m_iEnumerationID = 0;
 	m_minLightmapPageID = m_maxLightmapPageID = 0;
 	m_TextureGroupName = pTextureGroupName;
 	m_pVMTKeyValues = pKeyValues;
-#ifdef _MSC_VER
-	m_pReplacementProxy = NULL;
-	m_nUnknown = 0;
-	m_bShouldReloadFromWhitelist = false;
-#endif
 #line 497
 	if (m_pVMTKeyValues)
 	{

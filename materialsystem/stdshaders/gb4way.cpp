@@ -588,7 +588,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			vBlendParams[ 22 ] = clamp( GetFloatParam( info.m_nTexture3BlendStart, params, 0.0f ), 0.0f, 1.0f );
 			vBlendParams[ 23 ] = clamp( GetFloatParam( info.m_nTexture3BlendEnd, params, 1.0f ), 0.0f, 1.0f );
 
-			if ( g_pConfig->bShowSpecular && my_mat_fullbright.GetInt() != 2 )
+			if ( g_pConfig->bShowSpecular )
+			if ( my_mat_fullbright.GetInt() != 2 )
 			{
 				params[ info.m_nEnvmapTint ]->GetVecValue( &vBlendParams[ 24 ], 4 );
 			}
@@ -603,9 +604,9 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				{
 					params[ info.m_nDetailTint ]->GetVecValue( &vBlendParams[ 25 ], 3 );
 				}
-				vBlendParams[ 29 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0f ), 0.0f, 1.0f );
-				vBlendParams[ 30 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
-				vBlendParams[ 31 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 29 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 30 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 31 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
 				vBlendParams[ 32 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor4, params, 1.0f ), 0.0f, 1.0f );
 			}
 

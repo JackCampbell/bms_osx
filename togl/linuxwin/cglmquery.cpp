@@ -281,6 +281,15 @@ bool	CGLMQuery::IsDone( void )
 	return m_done;
 }
 
+static FORCEINLINE void GLQueryWaitBackoff( uint32 &nSpin )
+{
+	uint32 nPeriod = std::max( 1u, ( 1u << ( 31 ^ __builtin_clz( 0x10000 - std::min( 0xffffu, nSpin ) ) ) ) >> 1 );
+	ThreadPause();
+	if ( nSpin % nPeriod == 0 )
+		ThreadSleep( 0 );
+	++nSpin;
+}
+
 void	CGLMQuery::Complete( uint *result )
 {
 	uint resultval = 0;
@@ -319,19 +328,10 @@ void	CGLMQuery::Complete( uint *result )
 					{
 						// flush once, then poll in 50us steps, yielding more often the longer it takes
 						syncstate = gGL->glClientWaitSync( m_syncobj, GL_SYNC_FLUSH_COMMANDS_BIT, 50000 );
-						for ( uint nSpins = 0; syncstate == GL_TIMEOUT_EXPIRED; nSpins++ )
+						uint32 nSpins = 0;
+						while ( syncstate == GL_TIMEOUT_EXPIRED )
 						{
-							uint nRemainder = 0;
-							if ( nSpins < 0xFFFF )
-							{
-								uint nPeriod = ( 1u << ( __builtin_clz( 0x10000 - nSpins ) ^ 31 ) ) >> 1;
-								if ( nPeriod > 1 )
-									nRemainder = nSpins % nPeriod;
-							}
-							ThreadPause();
-							if ( nRemainder == 0 )
-								ThreadSleep( 0 );
-
+							GLQueryWaitBackoff( nSpins );
 							syncstate = gGL->glClientWaitSync( m_syncobj, 0, 50000 );
 						}
 					}
