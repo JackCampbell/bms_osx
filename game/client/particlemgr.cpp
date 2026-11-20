@@ -315,7 +315,7 @@ int CParticleEffectBinding::DrawModel( int flags )
 
 	//Avoid drawing particles while building depth textures. Perf win.
 	//At the very least, we absolutely should not do refraction updates below. So if this gets removed, be sure to wrap the refract/screen texture updates.
-	if( flags & ( STUDIO_SHADOWDEPTHTEXTURE | STUDIO_SSAODEPTHTEXTURE ) )
+	if( flags & ( STUDIO_SHADOWDEPTHTEXTURE | STUDIO_SSAODEPTHTEXTURE | 0x06000000 ) )
 	{
 		return 0;
 	}
@@ -468,7 +468,7 @@ int CParticleEffectBinding::DrawModel( int flags )
 				}
 			}
 		
-			if ( bDraw )
+			if ( bDraw && debugoverlay )
 			{
 				debugoverlay->AddBoxOverlay( center, mins, maxs, QAngle( 0, 0, 0 ), r, g, b, 16, 0 );
 				debugoverlay->AddTextOverlayRGB( center, 0, 0, r, g, b, 64, "%s:(%d)", m_pSim->GetEffectName(), m_nActiveParticles );
