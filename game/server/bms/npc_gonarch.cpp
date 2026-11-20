@@ -5964,24 +5964,28 @@ void CNPC_Gonarch::SetupStateData( GONARCHSTATE_t state )
 	if ( m_strCoverTargetsHI != NULL_STRING )
 	{
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_strCoverTargetsHI ) ) ) != NULL )
+		do
 		{
-			m_CoverPositionsHI.AddToTail( pEntity->GetAbsOrigin() );
-			if ( m_CoverPositionsHI.Count() >= 16 )
-				break;
-		}
+			pEntity = gEntList.FindEntityByName( pEntity, STRING( m_strCoverTargetsHI ) );
+			if ( pEntity )
+			{
+				m_CoverPositionsHI.AddToTail( pEntity->GetAbsOrigin() );
+			}
+		} while ( pEntity && m_CoverPositionsHI.Count() < 16 );
 	}
 
 	m_AttackPositionsHI.RemoveAll();
 	if ( m_strAttackTargetsHI != NULL_STRING )
 	{
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_strAttackTargetsHI ) ) ) != NULL )
+		do
 		{
-			m_AttackPositionsHI.AddToTail( pEntity->GetAbsOrigin() );
-			if ( m_AttackPositionsHI.Count() >= 16 )
-				break;
-		}
+			pEntity = gEntList.FindEntityByName( pEntity, STRING( m_strAttackTargetsHI ) );
+			if ( pEntity )
+			{
+				m_AttackPositionsHI.AddToTail( pEntity->GetAbsOrigin() );
+			}
+		} while ( pEntity && m_AttackPositionsHI.Count() < 16 );
 	}
 
 	myParams.Reset();
@@ -6055,6 +6059,7 @@ void CNPC_Gonarch::SetupStateData( GONARCHSTATE_t state )
 	case GONARCHSTATE_FINAL_ARENA:
 	case GONARCHSTATE_NOT_USED:
 	case GONARCHSTATE_CUSTOM_AI:
+	default:
 		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs_fa.GetInt();
 		myParams.m_bUnknown35 = true;
 		myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval = dev_gn_cd_Summon_minCD_fa.GetFloat();
@@ -6144,7 +6149,22 @@ void CNPC_Gonarch::SetupStateData( GONARCHSTATE_t state )
 		myParams.m_iMaxLiveCrabs = dev_gn_max_livecrabs.GetInt();
 		break;
 
-	default:
+	case GONARCHSTATE_BALL_SPIT:
+	case GONARCHSTATE_BALL_WAVE:
+	case GONARCHSTATE_SUMMON:
+	case GONARCHSTATE_CHASE:
+	case GONARCHSTATE_MORTAR:
+	case GONARCHSTATE_CHARGE:
+	case GONARCHSTATE_SHOCK_WAVE:
+	case GONARCHSTATE_PHYSX:
+	case GONARCHSTATE_PHYSX2:
+	case GONARCHSTATE_GONA_RUN_TO_CAVE:
+		break;
+	case GONARCHSTATE_MORTARSPAM:
+		break;
+	case GONARCHSTATE_IDLE_FOREVER:
+		break;
+	case GONARCHSTATE_MORTAR_ACID:
 		break;
 	}
 }
