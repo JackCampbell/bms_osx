@@ -1,0 +1,14 @@
+diff --git a/game/client/cbase.h b/game/client/cbase.h
+index 57e3260bd..4f13c963b 100644
+--- a/game/client/cbase.h
++++ b/game/client/cbase.h
+@@ -18,6 +18,9 @@ struct studiohdr_t;
+ 
+ #include <tier0/platform.h>
+ #include <tier0/dbg.h>
++#ifdef _WIN32
++#include <tier0/vprof.h>
++#endif
+ 
+ #include <tier1/strtools.h>
+ #include <vstdlib/random.h>
