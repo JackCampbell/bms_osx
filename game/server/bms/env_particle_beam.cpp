@@ -131,7 +131,7 @@ void CEnvParticleBeam::BeamThink()
 	if ( gpGlobals->curtime > m_flNextDamageTime && m_flDamage > 0.0f )
 	{
 		Vector vecDir = m_vTarget.Get() - GetAbsOrigin();
-		VectorNormalize( vecDir );
+		vecDir.NormalizeInPlace();
 		if ( vecDir.IsZero() )
 		{
 			AngleVectors( GetAbsAngles(), &vecDir, NULL, NULL );
