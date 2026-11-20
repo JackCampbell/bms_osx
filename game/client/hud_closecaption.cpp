@@ -39,6 +39,7 @@ static ConVar cc_captiontrace( "cc_captiontrace", "1", 0, "Show missing closecap
 static ConVar cc_subtitles( "cc_subtitles", "0", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "If set, don't show sound effect captions, just voice overs (i.e., won't help hearing impaired players)." );
 ConVar english( "english", "1", FCVAR_USERINFO, "If set to 1, running the english language set of assets." );
 static ConVar cc_smallfontlength( "cc_smallfontlength", "300", 0, "If text stream is this long, force usage of small font size." );
+static ConVar cc_rightaligned( "cc_rightaligned", "0", 0, "Align closed captions on the right. Use it for Arabic, Hebrew..." );
 
 #define	MAX_CAPTION_CHARACTERS		4096
 
@@ -856,9 +857,17 @@ CHudCloseCaption::CHudCloseCaption( const char *pElementName )
 		english.SetValue( 0 );
 	}
 
+	if ( !Q_stricmp( uilanguage, "arabic" ) || !Q_stricmp( uilanguage, "aramaic" ) || !Q_stricmp( uilanguage, "azeri" ) ||
+		!Q_stricmp( uilanguage, "dhivehi" ) || !Q_stricmp( uilanguage, "maldivian" ) || !Q_stricmp( uilanguage, "hebrew" ) ||
+		!Q_stricmp( uilanguage, "kurdish" ) || !Q_stricmp( uilanguage, "sorani" ) || !Q_stricmp( uilanguage, "persian" ) ||
+		!Q_stricmp( uilanguage, "farsi" ) || !Q_stricmp( uilanguage, "urdu" ) )
+	{
+		cc_rightaligned.SetValue( 1 );
+	}
+
 	char dbfile [ 512 ];
-	Q_snprintf( dbfile, sizeof( dbfile ), "resource/closecaption_%s.dat", uilanguage );
-	InitCaptionDictionary( dbfile );
+	Q_snprintf( dbfile, sizeof( dbfile ), "%sresource%sclosecaption_%s.dat", CORRECT_PATH_SEPARATOR_S, CORRECT_PATH_SEPARATOR_S, uilanguage );
+	InitCaptionDictionary( dbfile, false );
 }
 
 //-----------------------------------------------------------------------------
@@ -1574,19 +1583,22 @@ void CHudCloseCaption::Process( const wchar_t *stream, float duration, const cha
 
 void CHudCloseCaption::CreateFonts( void )
 {
+	bool bRightAligned = cc_rightaligned.GetBool();
 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
 
-	m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal" );
-
-	if ( IsPC() )
+	if ( !bRightAligned )
 	{
+		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal" );
 		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold" );
 		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic" );
 		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic" );
 	}
 	else
 	{
-		m_hFonts[CCFONT_SMALL] = pScheme->GetFont( "CloseCaption_Small" );
+		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal_Arabic" );
+		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold_Arabic" );
+		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic_Arabic" );
+		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic_Arabic" );
 	}
 
 	m_nLineHeight = MAX( 6, vgui::surface()->GetFontTall( m_hFonts[ CCFONT_NORMAL ] ) );
@@ -2553,9 +2565,9 @@ void CHudCloseCaption::Flush()
 	g_AsyncCaptionResourceManager.Flush();
 }
 
-void CHudCloseCaption::InitCaptionDictionary( const char *dbfile )
+void CHudCloseCaption::InitCaptionDictionary( const char *dbfile, bool bForce )
 {
-	if ( m_CurrentLanguage.IsValid() && !Q_stricmp( m_CurrentLanguage.String(), dbfile ) )
+	if ( !bForce && m_CurrentLanguage.IsValid() && !Q_stricmp( m_CurrentLanguage.String(), dbfile ) )
 		return;
 
 	m_CurrentLanguage = dbfile;
@@ -2564,8 +2576,9 @@ void CHudCloseCaption::InitCaptionDictionary( const char *dbfile )
 
 	g_AsyncCaptionResourceManager.Clear();
 
-	char searchPaths[4096];
-	filesystem->GetSearchPath( "GAME", true, searchPaths, sizeof( searchPaths ) );
+	int searchPathLen = g_pFullFileSystem->GetSearchPath( NULL, true, NULL, 0 );
+	char *searchPaths = (char *)stackalloc( searchPathLen );
+	g_pFullFileSystem->GetSearchPath( NULL, true, searchPaths, searchPathLen );
 
 	for ( char *path = strtok( searchPaths, ";" ); path; path = strtok( NULL, ";" ) )
 	{
@@ -2586,7 +2599,7 @@ void CHudCloseCaption::InitCaptionDictionary( const char *dbfile )
 			Q_strncpy( fullpath, fullpath360, sizeof( fullpath ) );
 		}
 
-        FileHandle_t fh = filesystem->Open( fullpath, "rb" );
+        FileHandle_t fh = filesystem->Open( fullpath, "rb", "MOD" );
 		if ( FILESYSTEM_INVALID_HANDLE != fh )
 		{
 			MEM_ALLOC_CREDIT();
@@ -2736,15 +2749,16 @@ CON_COMMAND( cc_showblocks, "Toggles showing which blocks are pending/loaded asy
 	}
 }
 
-void OnCaptionLanguageChanged( IConVar *pConVar, const char *pOldString, float flOldValue )
+void OnCaptionLanguageChanged( IConVar *pConVar, bool bForce )
 {
 	if ( !g_pVGuiLocalize )
 		return;
 
 	ConVarRef var( pConVar );
+	const char *pszLanguage = var.GetString();
 
 	char fn[ 512 ];
-	Q_snprintf( fn, sizeof( fn ), "resource/closecaption_%s.txt", var.GetString() );
+	Q_snprintf( fn, sizeof( fn ), "%sresource%sclosecaption_%s.txt", CORRECT_PATH_SEPARATOR_S, CORRECT_PATH_SEPARATOR_S, pszLanguage );
 
 	// Re-adding the file, even if it's "english" will overwrite the tokens as needed
 	if ( !IsX360() )
@@ -2758,6 +2772,23 @@ void OnCaptionLanguageChanged( IConVar *pConVar, const char *pOldString, float f
 
 	CHudCloseCaption *hudCloseCaption = GET_HUDELEMENT( CHudCloseCaption );
 
+	if ( !Q_stricmp( pszLanguage, "arabic" ) || !Q_stricmp( pszLanguage, "aramaic" ) || !Q_stricmp( pszLanguage, "azeri" ) ||
+		!Q_stricmp( pszLanguage, "dhivehi" ) || !Q_stricmp( pszLanguage, "maldivian" ) || !Q_stricmp( pszLanguage, "hebrew" ) ||
+		!Q_stricmp( pszLanguage, "kurdish" ) || !Q_stricmp( pszLanguage, "sorani" ) || !Q_stricmp( pszLanguage, "persian" ) ||
+		!Q_stricmp( pszLanguage, "farsi" ) || !Q_stricmp( pszLanguage, "urdu" ) )
+	{
+		cc_rightaligned.SetValue( 1 );
+	}
+	else if ( pszLanguage[0] )
+	{
+		cc_rightaligned.SetValue( 0 );
+	}
+
+	if ( hudCloseCaption )
+	{
+		hudCloseCaption->CreateFonts();
+	}
+
 	// If it's not the default, load the language on top of the user's default language
 	if ( Q_strlen( var.GetString() ) > 0 && Q_stricmp( var.GetString(), uilanguage ) )
 	{
@@ -2770,7 +2801,7 @@ void OnCaptionLanguageChanged( IConVar *pConVar, const char *pOldString, float f
 			else
 			{
 				char fallback[ 512 ];
-				Q_snprintf( fallback, sizeof( fallback ), "resource/closecaption_%s.txt", uilanguage );
+				Q_snprintf( fallback, sizeof( fallback ), "%sresource%sclosecaption_%s.txt", CORRECT_PATH_SEPARATOR_S, CORRECT_PATH_SEPARATOR_S, uilanguage );
 
 				Msg( "%s not found\n", fn );
 				Msg( "%s will be used\n", fallback );
@@ -2780,8 +2811,8 @@ void OnCaptionLanguageChanged( IConVar *pConVar, const char *pOldString, float f
 		if ( hudCloseCaption )
 		{
 			char dbfile [ 512 ];
-			Q_snprintf( dbfile, sizeof( dbfile ), "resource/closecaption_%s.dat", var.GetString() );
-			hudCloseCaption->InitCaptionDictionary( dbfile );
+			Q_snprintf( dbfile, sizeof( dbfile ), "%sresource%sclosecaption_%s.dat", CORRECT_PATH_SEPARATOR_S, CORRECT_PATH_SEPARATOR_S, var.GetString() );
+			hudCloseCaption->InitCaptionDictionary( dbfile, bForce );
 		}
 	}
 	else
@@ -2789,11 +2820,15 @@ void OnCaptionLanguageChanged( IConVar *pConVar, const char *pOldString, float f
 		if ( hudCloseCaption )
 		{
 			char dbfile [ 512 ];
-			Q_snprintf( dbfile, sizeof( dbfile ), "resource/closecaption_%s.dat", uilanguage );
-			hudCloseCaption->InitCaptionDictionary( dbfile );
+			Q_snprintf( dbfile, sizeof( dbfile ), "%sresource%sclosecaption_%s.dat", CORRECT_PATH_SEPARATOR_S, CORRECT_PATH_SEPARATOR_S, uilanguage );
+			hudCloseCaption->InitCaptionDictionary( dbfile, bForce );
 		}
 	}
-	DevMsg( "cc_lang = %s\n", var.GetString() );
+}
+
+void OnCaptionLanguageChanged( IConVar *pConVar, const char *pOldString, float flOldValue )
+{
+	OnCaptionLanguageChanged( pConVar, false );
 }
 
 

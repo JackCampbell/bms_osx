@@ -39,7 +39,7 @@ using namespace vgui;
 
 class ScrollTextLabelLJ : public vgui::Label
 {
-	DECLARE_CLASS_SIMPLE( ScrollTextLabelLJ, vgui::Label );
+	DECLARE_CLASS_SIMPLE( ScrollTextLabelLJ, Label );
 public:
 	ScrollTextLabelLJ( vgui::Panel *parent, const wchar_t *pszText, float flScrollStartTime, float flCharPeriod, float flFadeDelay, float flFadeDuration, bool bShowFullText ) :
 		BaseClass( parent, "", L"" ), m_nCurChar( 0 ), m_bShowFullText( false ), m_bLayoutApplied( false ), m_flScrollStartTime( flScrollStartTime ), m_flCharPeriod( flCharPeriod )
@@ -117,7 +117,7 @@ private:
 
 class CLJBootUpSequenceActivation : public vgui::SectionedListPanel
 {
-	DECLARE_CLASS_SIMPLE( CLJBootUpSequenceActivation, vgui::SectionedListPanel );
+	DECLARE_CLASS_SIMPLE( CLJBootUpSequenceActivation, SectionedListPanel );
 public:
 	CLJBootUpSequenceActivation( vgui::Panel *parent, int nPhase ) : BaseClass( parent, "CLongJumpSequenceActivation" )
 	{
@@ -142,7 +142,7 @@ private:
 
 class CLJHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 {
-	DECLARE_CLASS_SIMPLE( CLJHudBootUpSequence, vgui::EditablePanel );
+	DECLARE_CLASS_SIMPLE( CLJHudBootUpSequence, EditablePanel );
 public:
 	CLJHudBootUpSequence( const char *pElementName ) :
 		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CLJHudBootUpSequence" ),

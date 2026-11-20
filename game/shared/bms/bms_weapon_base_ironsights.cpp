@@ -33,15 +33,18 @@ BEGIN_NETWORK_TABLE( CBlackMesaBaseWeaponIronSights, DT_BlackMesaBaseWeaponIronS
 #endif
 END_NETWORK_TABLE()
 
-BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponIronSights )
-END_PREDICTION_DATA()
-
-#ifndef CLIENT_DLL
 BEGIN_DATADESC( CBlackMesaBaseWeaponIronSights )
 	DEFINE_FIELD( m_bIronSights, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_bIronSightsScopePostprocess, FIELD_BOOLEAN ),
 END_DATADESC()
+
+BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponIronSights )
+#ifdef CLIENT_DLL
+	DEFINE_PRED_FIELD( m_bIronSights, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bIronSightsScopePostprocess, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_TYPEDESCRIPTION( m_IronsightTransitionTimer, CountdownTimer ),
 #endif
+END_PREDICTION_DATA()
 
 ConVar mp_weapon_zoom_time( "mp_weapon_zoom_time", "0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 
@@ -96,7 +99,11 @@ Activity CBlackMesaBaseWeaponIronSights::GetIdleActivity( void ) const
 Activity CBlackMesaBaseWeaponIronSights::GetPrimaryAttackActivity( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+#ifdef CLIENT_DLL
+	bool bClassicZoom = pPlayer && ( pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() );
+#else
 	bool bClassicZoom = pPlayer && pPlayer->m_bIronSightsClassicZoom;
+#endif
 	return ( InIronsights() && !bClassicZoom ) ? ACT_VM_PRIMARYATTACK_IS : BaseClass::GetPrimaryAttackActivity();
 }
 
@@ -157,78 +164,89 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 	if ( !pPlayer )
 		return false;
 
+#ifdef CLIENT_DLL
 	if ( !InIronsights() && !IronSightsEnabled() )
-		return false;
-
-	if ( pPlayer->IsZooming() && !InIronsights() )
 		return false;
 
 	if ( pPlayer->IsWeaponLowered() )
 		return false;
 
-	bool bMultiplayer = g_pGameRules && g_pGameRules->IsMultiplayer();
-
-	m_bIronSights = !m_bIronSights;
-	if ( bMultiplayer )
 	{
-		m_bIronSightsScopePostprocess = m_bIronSights;
-	}
-
-	float flZoomTime = bMultiplayer ? mp_weapon_zoom_time.GetFloat() : GetBlackMesaWpnData().m_flFovZoomSpeed;
-
-	if ( pPlayer->m_bIronSightsClassicZoom )
+#else
+	if ( ( InIronsights() || IronSightsEnabled() ) && ( !pPlayer->IsZooming() || InIronsights() ) && !pPlayer->IsWeaponLowered() )
 	{
-		pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomClassic : 0, flZoomTime );
-	}
-	else
-	{
-		if ( SkipAnimations() )
+#endif
+		bool bMultiplayer = false;
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			bMultiplayer = true;
+
+		m_bIronSights = !m_bIronSights;
+		if ( bMultiplayer )
 		{
-			flZoomTime = 0.0f;
+			m_bIronSightsScopePostprocess = m_bIronSights;
+		}
+
+#ifdef CLIENT_DLL
+		bool bClassicZoom = pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer();
+#endif
+		float flZoomTime = bMultiplayer ? mp_weapon_zoom_time.GetFloat() : GetBlackMesaWpnData().m_flFovZoomSpeed;
+
+#ifdef CLIENT_DLL
+		if ( !bClassicZoom )
+#else
+		if ( pPlayer->m_bIronSightsClassicZoom )
+		{
+			pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomClassic : 0, flZoomTime );
 		}
 		else
+#endif
 		{
-			SendWeaponAnim( GetISToggleActivity() );
-			m_flPlaybackRate = 1.0f / flZoomTime;
-
-			CBaseViewModel *pViewModel = pPlayer->GetViewModel( m_nViewModelIndex );
-			if ( pViewModel )
+			if ( SkipAnimations() )
 			{
-				pViewModel->SetPlaybackRate( GetPlaybackRate() );
+				flZoomTime = 0.0f;
 			}
+			else
+			{
+				SendWeaponAnim( GetISToggleActivity() );
+				m_flPlaybackRate = 1.0f / flZoomTime;
+
+				CBaseViewModel *pViewModel = pPlayer->GetViewModel( m_nViewModelIndex );
+				if ( pViewModel )
+				{
+					pViewModel->SetPlaybackRate( GetPlaybackRate() );
+				}
+			}
+
+#ifndef CLIENT_DLL
+			if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
+			{
+				pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomIronsight : 0, flZoomTime );
+				pPlayer->ShowCrosshair( !m_bIronSights );
+			}
+
+			if ( SkipAnimations() )
+			{
+				pPlayer->ShowViewModel( !m_bIronSights );
+			}
+			else
+			{
+				pPlayer->ShowViewModel( true );
+			}
+#endif
 		}
 
-		if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
+		if ( flZoomTime > 0.0f )
 		{
-			pPlayer->SetFOV( this, m_bIronSights ? (int)GetBlackMesaWpnData().m_flFovZoomIronsight : 0, flZoomTime );
-#ifndef CLIENT_DLL
-			pPlayer->ShowCrosshair( !m_bIronSights );
-#endif
+			SetNextPrimaryAttack( gpGlobals->curtime + flZoomTime, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + flZoomTime, false );
+			m_IronsightTransitionTimer.Start( flZoomTime );
 		}
 
-		if ( SkipAnimations() )
-		{
-#ifndef CLIENT_DLL
-			pPlayer->ShowViewModel( !m_bIronSights );
-#endif
-		}
-		else
-		{
-#ifndef CLIENT_DLL
-			pPlayer->ShowViewModel( true );
-#endif
-		}
+		SetWeaponIdleTime( gpGlobals->curtime );
+		return true;
 	}
 
-	if ( flZoomTime > 0.0f )
-	{
-		SetNextPrimaryAttack( gpGlobals->curtime + flZoomTime, false );
-		SetNextSecondaryAttack( gpGlobals->curtime + flZoomTime, false );
-		m_IronsightTransitionTimer.Start( flZoomTime );
-	}
-
-	SetWeaponIdleTime( gpGlobals->curtime );
-	return true;
+	return false;
 }
 
 bool CBlackMesaBaseWeaponIronSights::Holster( CBaseCombatWeapon *pSwitchingTo )
@@ -291,6 +309,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 			}
 		}
 
+#ifndef CLIENT_DLL
 		if ( GetWeaponID() == WEAPON_CROSSBOW && !pPlayer->m_bIronSightsClassicZoom && InIronsightTransition() && !( g_pGameRules && g_pGameRules->IsMultiplayer() ) )
 		{
 			float flRemaining = GetIronsightTransitionRemainingTime();
@@ -298,19 +317,16 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 			{
 				m_bIronSightsScopePostprocess = true;
 				pPlayer->SetFOV( this, (int)GetBlackMesaWpnData().m_flFovZoomIronsight, flRemaining );
-#ifndef CLIENT_DLL
 				pPlayer->ShowCrosshair( false );
-#endif
 			}
 			else if ( !m_bIronSights && m_bIronSightsScopePostprocess )
 			{
 				m_bIronSightsScopePostprocess = false;
 				pPlayer->SetFOV( this, 0, GetBlackMesaWpnData().m_flFovZoomSpeed * 0.5f );
-#ifndef CLIENT_DLL
 				pPlayer->ShowCrosshair( true );
-#endif
 			}
 		}
+#endif
 	}
 
 	BaseClass::ItemPostFrame();

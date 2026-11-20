@@ -25,7 +25,21 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static const char *s_pszWeaponClassnames[WEAPON_MAX] =
+#ifndef CLIENT_DLL
+TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED] =
+{
+	{ DMG_PARALYZE,		2 },
+	{ DMG_NERVEGAS,		2 },
+	{ DMG_POISON,		9 },
+	{ DMG_RADIATION,	2 },
+	{ DMG_DROWNRECOVER,	4 },
+	{ DMG_ACID,			2 },
+	{ DMG_SLOWBURN,		2 },
+	{ DMG_SLOWFREEZE,	2 },
+};
+#endif
+#line 28
+static const char *s_szWeaponClassNames[WEAPON_MAX] =
 {
 	"weapon_357",
 	"weapon_crossbow",
@@ -45,7 +59,7 @@ static const char *s_pszWeaponClassnames[WEAPON_MAX] =
 	"weapon_assassin_glock",
 };
 
-static const char *s_pszItemClassnames[ITEM_MAX] =
+static const char *s_szItemClassNames[ITEM_MAX] =
 {
 	"item_ammo_glock",
 	"item_ammo_mp5",
@@ -79,7 +93,7 @@ static const char *s_pszItemClassnames[ITEM_MAX] =
 	NULL,
 };
 
-static const char *s_pszAmmoNames[AMMO_MAX] =
+static const char *s_szAmmoNames[AMMO_MAX] =
 {
 	"default",
 	"9mm",
@@ -100,7 +114,7 @@ static const char *s_pszAmmoNames[AMMO_MAX] =
 	"SniperPenetratedRound",
 };
 
-static const char *s_pszDetenatorClassnames[DETENATOR_MAX] =
+static const char *s_szDetenatorClassNames[DETENATOR_MAX] =
 {
 	"grenade_mp5_contact",
 	"grenade_frag",
@@ -131,14 +145,14 @@ const char *WeaponIDToClassname( int iWeaponID )
 	if ( iWeaponID < 0 || iWeaponID >= WEAPON_MAX )
 		return "";
 
-	return s_pszWeaponClassnames[iWeaponID];
+	return s_szWeaponClassNames[iWeaponID];
 }
 
 int ClassnameToWeaponID( const char *pszClassname )
 {
 	for ( int i = 0; i < WEAPON_MAX; i++ )
 	{
-		if ( !strcmp( s_pszWeaponClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szWeaponClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -150,14 +164,14 @@ const char *ItemIDToClassname( int iItemID )
 	if ( iItemID < 0 || iItemID >= ITEM_MAX )
 		return "";
 
-	return s_pszItemClassnames[iItemID];
+	return s_szItemClassNames[iItemID];
 }
 
 int ClassnameToItemID( const char *pszClassname )
 {
 	for ( int i = 0; i < ITEM_MAX; i++ )
 	{
-		if ( !strcmp( s_pszItemClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szItemClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -169,14 +183,14 @@ const char *AmmoIDToAmmoName( int iAmmoID )
 	if ( iAmmoID < 1 || iAmmoID >= AMMO_MAX )
 		return "";
 
-	return s_pszAmmoNames[iAmmoID];
+	return s_szAmmoNames[iAmmoID];
 }
 
 int AmmoNameToAmmoID( const char *pszAmmoName )
 {
 	for ( int i = 0; i < AMMO_MAX; i++ )
 	{
-		if ( !strcmp( s_pszAmmoNames[i], pszAmmoName ) )
+		if ( !strcmp( s_szAmmoNames[i], pszAmmoName ) )
 			return i;
 	}
 
@@ -188,14 +202,14 @@ const char *DetenatorIDToClassname( int iDetenatorID )
 	if ( iDetenatorID < 0 || iDetenatorID >= DETENATOR_MAX )
 		return "";
 
-	return s_pszDetenatorClassnames[iDetenatorID];
+	return s_szDetenatorClassNames[iDetenatorID];
 }
 
 int ClassnameToDetenatorID( const char *pszClassname )
 {
 	for ( int i = 0; i < DETENATOR_MAX; i++ )
 	{
-		if ( !strcmp( s_pszDetenatorClassnames[i], pszClassname ) )
+		if ( !strcmp( s_szDetenatorClassNames[i], pszClassname ) )
 			return i;
 	}
 
@@ -780,5 +794,5 @@ const char *DamageIDToClassname( unsigned int iDamageID )
 
 unsigned int ClassnameToDamageID( const char *pszClassname )
 {
-	return s_damageClassNames->GetToken( pszClassname );
+	return s_damageClassNames->GetTokenI( pszClassname );
 }

@@ -116,3 +116,60 @@ members instead of casting. Checked: applies to bms-ccl-npc-weapons fd8a8cf2 and
 header; the light TUs' numbers were not re-measured here. `CodeLightSetOrigin` and
 `CodeLightEnableShadows` keep their byte-offset face addressing (the induction-variable note), and
 `NewRendererUnknownd7f48` is untouched.
+
+## Session 10: bms-headers-r2 (+ render lane for stdshaders): `ccl-world-b-godraystate.patch`
+
+**Session 14:** the header half landed (bms-headers-r2 d05fd332, merged via bms-client-r2 135b02ee). The
+patch now holds only the five stdshader hunks for **bms-render-r2** (`grmask`, `grfinal`, `grblur`,
+`grdisk`, `fpsindicator`): they still read the old `m_nData*`/`m_flData0`/`m_bData0` names, which the
+landed header no longer has, so those TUs don't compile against it without the patch.
+
+`GPU_GodRayState_t` (`public/materialsystem/imaterialsystem.h`) has the right size (0x128) but types the
+matrices, colours and most floats as `int` arrays. `CNewPostProcess::Render` (client 0x672c90, slot 545)
+stores floats and `VMatrix`es into it at `CNewPostProcess`+0x33c, so with `int` fields GCC would emit
+float-to-int conversions. The patch retypes the fields without moving anything (offsets asserted):
+
+| offset | field | evidence (retail `Render`) |
+|---:|---|---|
+| 0x00 | `float m_flDepth` | 1.0 for directional rays, projected z/w (or FLT_MAX) for point rays; grmask reads it |
+| 0x1c | `int m_nSampleCount` | `np_gr_quality_sample_count`; grblur's `NUM_SAMPLES_COUNT_COMBO` |
+| 0x20 | `bool m_bWorldSpace` | point rays' `m_bEnableWorldSpace`; grfinal's `WORLDSPACE` combo |
+| 0x24, 0x64 | `VMatrix m_matWorldSpace`, `m_matWorldToProjection` | disk placement (`SetupMatrixOrgAngles` * `Scale`) and the view's world-to-projection; grdisk uploads both as 8 VS constants |
+| 0xa4 | `float m_flData1` (name kept) | 1.0 before each pass (-1 in the constructor); grblur |
+| 0xa8..0xc4 | density, weight, decay, exposure, screen x/y, radius, aspect | `np_gr_*` ConVars or the rays' fields |
+| 0xc8..0xf4 | ray colour, dist factor, inner colour, inner radius, outer colour, outer width | the FPS indicator reuses inner colour + radius as RGBA (fpsindicator.cpp) |
+| 0xf8..0x124 | `m_flEllipse[8]`, disk alphas, tone-map flags as floats | point rays +0x54..+0x81 |
+
+The five god-ray/FPS stdshaders only rename their field accesses (no code change: same offsets and types
+as before).
+
+## Session 10: bms-client-r2, `CViewRender` member at 0x6cc (no patch)
+
+`CNewPostProcess::Render` stores a bool at `view`+0x6cc every frame (crossbow scope post-process drawn:
+local player's active Black Mesa weapon `Has3DScope() && InIronsights()`, player+0x17e4 false,
+`!g_pGameRules->IsMultiplayer()`, `InIronsightsScopePostprocess()`). Other readers/writers: 0x2afd38,
+0x2b0540, 0x2b0b3d.., 0x509d5f, 0x5a74b7... Our `CViewRender` ends before 0x6cc; until it has the member,
+`newpostprocess.cpp` writes `*( (bool *)pView + 0x6cc )` (same code).
+
+## Session 14-15: bms-client-r2, `ccl-world-b-input-steaminit.patch` (retail `CInput` layout, Steam Input)
+
+`game/client/bms/init_0533_in_gyro_look_pitch_sensitivity.cpp` (slot 533, Black Mesa's rewrite of TF2's
+`in_steamcontroller.cpp`) needs:
+
+- `CInput` declarations: `InitializeSteamControllerGameActionSets()` (retail 0x660b20) and the two look helpers
+  `SteamControllerJoystickLook` (0x660110) / `SteamControllerGyroLook` (0x6606d0), both
+  `( float frametime, QAngle &viewangles, CUserCmd *cmd )` (cdecl, called from `SteamControllerMove`).
+- Retail `CInput` is 0x120 bytes; ours is 0xf4. Retail `CInput::CInput` (0x65b9c0) and `GetUserCmd` (0x657040,
+  reads `m_pCommands` at 0xf4) show TF2's order: `int m_nControllerType[MAX_JOYSTICKS+MAX_STEAM_CONTROLLERS]` at
+  0xc4, `m_PreferredGameActionSet` 0xe8, `m_GameActionSetFlags` 0xec, `m_bSteamControllerGameActionsInitialized`
+  0xf0, then `m_pCommands` 0xf4, `m_pVerifiedCommands` 0xf8, `m_pCameraThirdData` 0xfc, `m_hSelectedWeapon` 0x100
+  (ctor stores -1), `m_EntityGroundContact` 0x104, and two Black Mesa members: a bool at 0x118 that `Init_All`
+  (0x65d82e) sets from `CommandLine()->FindParm( "-inputdebug" )`, and an int at 0x11c, the `Con_NPrintf` line
+  counter (`MouseMove` 0x65f9e9 and the Steam Input functions print debug lines with it). The patch names them
+  `m_bInputDebug` / `m_nInputDebugLine`; `in_main.cpp`'s ctor and `Init_All` should set them as retail does.
+  With the old order, our 0xe8..0xf0 only matched by accident (the 0x24 bytes of `m_pCommands`..`m_EntityGroundContact`
+  have the same size as `m_nControllerType`), so every `in_main.cpp` function that touches `m_pCommands` or
+  later members reads the wrong offsets.
+- `ILoadingDisc::SetPausedVisible( bool, float flExpireTime = -1.0f )`: retail passes two arguments both in
+  `VGui_PreRender` (0x6d8478) and in `SteamControllerMove` (`(true, -1.0f)` after "pause"). The patch only
+  changes the signature (`vgui_loadingdiscpanel.cpp` ignores the time); retail's `CLoadingDisc` body wasn't checked.

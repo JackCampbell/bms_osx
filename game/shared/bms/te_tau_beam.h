@@ -11,11 +11,11 @@
 #pragma once
 #endif
 
-#ifndef CLIENT_DLL
-
 class CBaseCombatWeapon;
 
+#ifndef CLIENT_DLL
 void TE_TauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAngles, float flCharge );
+#endif
 
 class CTauBeam
 {
@@ -28,6 +28,10 @@ public:
 	bool			ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float flCharge, bool bUnused );
 	void			ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge );
 	void			ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir, float flCharge );
+#ifdef CLIENT_DLL
+	void			DrawBeam( const trace_t &tr, const Vector &vecDir, float flCharge, bool bInitialBeam, bool bSplitBeam );
+	void			DrawImpact( const Vector &vecOrigin, const Vector &vecNormal, float flCharge );
+#endif
 
 private:
 	CBasePlayer			*m_pPlayer;
@@ -36,7 +40,5 @@ private:
 	Vector				m_vecOrigin;
 	QAngle				m_angAngles;
 };
-
-#endif // !CLIENT_DLL
 
 #endif // TE_TAU_BEAM_H

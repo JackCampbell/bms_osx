@@ -60,6 +60,7 @@ void CEntityPlayerBase::Spawn( void )
 #ifdef CLIENT_DLL
 IMPLEMENT_AUTO_LIST( IPlayerBaseAutoList );
 
-IMPLEMENT_CLIENTCLASS_DT( C_EntityPlayerBase, DT_EntityPlayerBase, CEntityPlayerBase )
+IMPLEMENT_CLIENTCLASS( C_EntityPlayerBase, DT_EntityPlayerBase, CEntityPlayerBase )
+BEGIN_RECV_TABLE( C_EntityPlayerBase, DT_EntityPlayerBase )
 END_RECV_TABLE()
 #endif // CLIENT_DLL

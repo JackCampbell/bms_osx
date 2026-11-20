@@ -93,8 +93,20 @@ int SortServerTags( char* const *p1, char* const *p2 )
 	return ( Q_strcmp( *p1, *p2 ) > 0 );
 }
 
+struct NoReentry_t
+{
+	NoReentry_t( int *pn ) : m_pn( pn ) { ++ *m_pn; }
+	~NoReentry_t() { -- *m_pn; }
+	int *m_pn;
+};
+
 static void ServerTagsCleanUp( void )
 {
+	static int s_nNoReentry = 0;
+	if ( s_nNoReentry )
+		return;
+	NoReentry_t noReentry( &s_nNoReentry );
+
 	CUtlVector<char*> TagList;
 	ConVarRef sv_tags( "sv_tags" );
 	if ( sv_tags.IsValid() )
@@ -144,36 +156,52 @@ static void ServerTagsCleanUp( void )
 		}
 
 		// set our convar and purge our list
-		sv_tags.SetValue( tmptags );
+		if ( Q_strcmp( tmptags, sv_tags.GetString() ) )
+		{
+			sv_tags.SetValue( tmptags );
+		}
 		TagList.PurgeAndDeleteElements();
 	}
 }
 
 static void SvTagsChangeCallback( IConVar *pConVar, const char *pOldValue, float flOldValue )
 {
-	// We're going to modify the sv_tags convar here, which will cause this to be called again. Prevent recursion.
-	static bool bTagsChangeCallback = false;
-	if ( bTagsChangeCallback )
-		return;
-
-	bTagsChangeCallback = true;
-
-	ServerTagsCleanUp();
-
-	ConVarRef var( pConVar );
-	if ( Steam3Server().SteamGameServer() )
+	sv.UpdateTags();
+	if ( sv.IsActive() )
 	{
-		Steam3Server().SteamGameServer()->SetGameTags( var.GetString() );
+		Cbuf_AddText( "heartbeat\n" );
 	}
-
-	bTagsChangeCallback = false;
+	ServerTagsCleanUp();
 }
 
+static void SvPasswordChangeCallback( IConVar *pConVar, const char *pOldValue, float flOldValue )
+{
+	ConVarRef cvref( pConVar );
+	bool bOldPassword = ( pOldValue && pOldValue[0] && Q_stricmp( pOldValue, "none" ) );
+	char const *pNewValue = cvref.GetString();
+	bool bNewPassword = ( pNewValue && pNewValue[0] && Q_stricmp( pNewValue, "none" ) );
+
+	if ( sv.GetNumHumanPlayers() > 0 )
+	{
+		if ( !bOldPassword && bNewPassword )
+		{
+			Msg( "Cannot require sv_password when server is already reserved or clients connected!\n" );
+			cvref.SetValue( "" );
+		}
+	}
+
+	if ( sv.IsActive() )
+	{
+		Cbuf_AddText( "heartbeat\n" );
+	}
+}
+
+#line 172
 ConVar			sv_region( "sv_region","-1", FCVAR_NONE, "The region of the world to report this server in." );
 static ConVar	sv_instancebaselines( "sv_instancebaselines", "1", FCVAR_DEVELOPMENTONLY, "Enable instanced baselines. Saves network overhead." );
 static ConVar	sv_stats( "sv_stats", "1", 0, "Collect CPU usage stats" );
 static ConVar	sv_enableoldqueries( "sv_enableoldqueries", "0", 0, "Enable support for old style (HL1) server queries" );
-static ConVar	sv_password( "sv_password", "", FCVAR_NOTIFY | FCVAR_PROTECTED | FCVAR_DONTRECORD, "Server password for entry into multiplayer games" );
+static ConVar	sv_password( "sv_password", "", FCVAR_NOTIFY | FCVAR_PROTECTED | FCVAR_DONTRECORD, "Server password for entry into multiplayer games", SvPasswordChangeCallback );
 ConVar			sv_tags( "sv_tags", "", FCVAR_NOTIFY, "Server tags. Used to provide extra information to clients when they're browsing for servers. Separate tags with a comma.", SvTagsChangeCallback );
 ConVar			sv_visiblemaxplayers( "sv_visiblemaxplayers", "-1", 0, "Overrides the max players reported to prospective clients" );
 ConVar			sv_alternateticks( "sv_alternateticks", ( IsX360() ) ? "1" : "0", FCVAR_SPONLY, "If set, server only simulates entities on even numbered ticks.\n" );
@@ -1233,7 +1261,7 @@ void CBaseServer::ReconnectClients( void )
 		{
 			cl->m_nSignonState = SIGNONSTATE_CONNECTED;
 			NET_SignonState signon( cl->m_nSignonState, -1 );
-			cl->SendNetMsg( signon );
+			cl->FillSignOnFullServerInfo( signon ); cl->SendNetMsg( signon );
 		}
 	}
 }
@@ -1820,7 +1848,7 @@ void CBaseServer::UpdateMasterServer()
 
 	if ( !Steam3Server().SteamGameServer() )
 		return;
-	
+	ForwardPacketsFromMasterServerUpdater();
 	// Only update every so often.
 	double flCurTime = Plat_FloatTime();
 	if ( flCurTime - m_flLastMasterServerUpdateTime < MASTER_SERVER_UPDATE_INTERVAL )
@@ -1829,7 +1857,7 @@ void CBaseServer::UpdateMasterServer()
 	m_flLastMasterServerUpdateTime = flCurTime;
 
 
-	ForwardPacketsFromMasterServerUpdater();
+	
 	CheckMasterServerRequestRestart();
 	
 
@@ -2148,7 +2176,7 @@ void CBaseServer::Shutdown( void )
 	}
 
 	// Let drop messages go out
-	Sys_Sleep( 100 );
+	Sys_Sleep( 250 ); g_pCVar->RemoveGlobalChangeCallback( ServerNotifyVarChangeCallback );
 
 	// clear everything
 	Clear();
@@ -2554,4 +2582,100 @@ void CBaseServer::SetPausedForced( bool bPaused, float flDuration /*= -1.f*/ )
 
 	SVC_SetPauseTimed setpause( bPaused, m_flPausedTimeEnd );
 	BroadcastMessage( setpause );
+}
+
+void CBaseServer::ClearTagStrings()
+{
+	m_TagStrings = "";
+}
+
+void CBaseServer::ShowTags() const
+{
+	Msg( "Tags: %s\n", m_TagStrings.Get() );
+}
+
+CON_COMMAND( sv_showtags, "Describe current gametags." )
+{
+	sv.ShowTags();
+}
+
+static void BuildTokenList( char const *pchString, char chDelim, CUtlVector< CUtlString > &list )
+{
+	// Have to split up the string
+	int len = Q_strlen( pchString );
+	char *szCritBuf = (char *)stackalloc( len + 1 );
+	Q_strncpy( szCritBuf, pchString, len + 1 );
+	char *pszTok = strchr( szCritBuf, chDelim );
+	char *pszPrevTok = szCritBuf;
+
+	while ( pszTok && pszPrevTok )
+	{
+		// Save character
+		char szTemp = *pszTok; 
+		*pszTok = 0;
+		if ( *pszPrevTok )
+		{
+			list.AddToTail( CUtlString( pszPrevTok ) );
+		}
+		// Restore and advance to next token after delim
+		*pszTok = szTemp;
+		pszPrevTok = pszTok + 1;
+		pszTok = strchr( pszPrevTok, chDelim );
+	}
+
+	// Close off any trailing token w/o a delim at the end
+	if ( pszPrevTok && *pszPrevTok )
+	{
+		list.AddToTail( CUtlString( pszPrevTok ) );
+	}
+}
+
+void CBaseServer::AddTagString( char const *pchString )
+{
+	if ( !pchString )
+		return;
+
+	char *chDelim = ",";
+
+	if ( strchr( pchString, *chDelim ) )
+	{
+		CUtlVector< CUtlString > list;
+		BuildTokenList( pchString, *chDelim, list );
+		for ( int i = 0; i < list.Count(); ++i )
+		{
+			AddTagString( list[ i ].Get() );
+		}
+		return;
+	}
+
+	if ( *pchString == '*' )
+	{
+		pchString++;
+	}
+	m_TagStrings += pchString;
+	m_TagStrings += chDelim;
+}
+
+void CBaseServer::UpdateTags()
+{
+	ClearTagStrings();
+
+	CUtlString tags;
+
+	bool bHaveAnyClients = GetNumHumanPlayers() > 0;
+	if ( !bHaveAnyClients )
+	{
+		AddTagString( "empty" );
+	}
+
+	static ConVarRef var( "sv_tags" );
+	if ( var.IsValid() && var.GetString()[ 0 ] )
+	{
+		AddTagString( var.GetString() );
+	}
+
+	if ( Steam3Server().SteamGameServer() )
+	{
+		Steam3Server().SteamGameServer()->SetGameTags( m_TagStrings.Get() );
+	}
 }

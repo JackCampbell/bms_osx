@@ -115,7 +115,7 @@ dynpitchvol_t rgdpvpreset[CDPVPRESETMAX] =
 
 BEGIN_DATADESC( CAmbientGeneric )
 
-	DEFINE_KEYFIELD( m_iszSound, FIELD_SOUNDNAME, "message" ),
+	DEFINE_FIELD( m_iszSound, FIELD_SOUNDNAME ),
 	DEFINE_KEYFIELD( m_radius,			FIELD_FLOAT, "radius" ),
 	DEFINE_KEYFIELD( m_sSourceEntName,	FIELD_STRING, "SourceEntityName" ),
 	// recomputed in Activate()
@@ -126,7 +126,7 @@ BEGIN_DATADESC( CAmbientGeneric )
 	DEFINE_FIELD( m_fActive, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_fLooping, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_iSoundLevel, FIELD_INTEGER ),
-
+	DEFINE_FIELD( m_bDontModifyPitchVolOnSpawn, FIELD_BOOLEAN ),
 	// HACKHACK - This is not really in the spirit of the save/restore design, but save this
 	// out as a binary data block.  If the dynpitchvol_t is changed, old saved games will NOT
 	// load these correctly, so bump the save/restore version if you change the size of the struct
@@ -374,7 +374,7 @@ void CAmbientGeneric::ValidateSoundFile( void )
 			if ( !g_pFullFileSystem->FileExists( szPathTest ) )
 			{
 				V_strcpy_safe( szNewSoundFile, szSoundFile );
-				V_SetExtension( szNewSoundFile, ".mp3", ARRAYSIZE( szNewSoundFile ) );
+				V_SetExtension( szNewSoundFile, ".ogg", ARRAYSIZE( szNewSoundFile ) );
 				V_sprintf_safe( szPathTest, "sound/%s", szNewSoundFile );
 				if ( g_pFullFileSystem->FileExists( szPathTest ) )
 				{
@@ -981,6 +981,12 @@ bool CAmbientGeneric::KeyValue( const char *szKeyName, const char *szValue )
 	// NOTE: changing any of the modifiers in this code
 	// NOTE: also requires changing InitModulationParms code.
 
+	if ( FStrEq( szKeyName, "m_bDontModifyPitchVolOnSpawn" ) )
+	{
+		m_bDontModifyPitchVolOnSpawn = atoi( szValue ) > 0;
+	}
+
+#line 1079
 	// preset
 	if (FStrEq(szKeyName, "preset"))
 	{
@@ -1121,6 +1127,25 @@ bool CAmbientGeneric::KeyValue( const char *szKeyName, const char *szValue )
 		m_dpv.cspinup = atoi(szValue);
 		if (m_dpv.cspinup > 100) m_dpv.cspinup = 100;
 		if (m_dpv.cspinup < 0) m_dpv.cspinup = 0;
+	}
+	else if ( FStrEq( szKeyName, "message" ) )
+	{
+		if ( szValue && szValue[0] )
+		{
+			if ( V_stristr( szValue, ".mp3" ) )
+			{
+				Warning( "%s (%s) is using an mp3!!! Attemping to replace with .ogg!!! \n", GetClassname(), GetDebugName() );
+
+				char szSoundFile[512];
+				V_StripExtension( szValue, szSoundFile, sizeof( szSoundFile ) );
+				V_DefaultExtension( szSoundFile, ".ogg", sizeof( szSoundFile ) );
+				m_iszSound = AllocPooledString( szSoundFile );
+				return true;
+			}
+
+			m_iszSound = AllocPooledString( szValue );
+		}
+#line 1219
 	}
 	else
 		return BaseClass::KeyValue( szKeyName, szValue );

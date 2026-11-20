@@ -28,6 +28,7 @@ public:
 
 	void SetTGA( const char *filename );
 	void SetTGANonMod( const char *filename );
+	void SetScaleToPanel( bool bScaleToPanel ) { m_bScaleToPanel = bScaleToPanel; }
 
 	virtual void Paint( void );
 

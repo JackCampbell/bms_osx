@@ -11,6 +11,8 @@
 #pragma once
 #endif
 
+#include "inputsystem/InputEnums.h"
+
 class bf_write;
 class bf_read;
 class CUserCmd;
@@ -53,11 +55,6 @@ public:
 	// Look for key
 	virtual kbutton_t	*FindKey( const char *name ) = 0;
 
-	// Issue commands from controllers
-	virtual void		ControllerCommands( void ) = 0;
-	// Extra initialization for some joysticks
-	virtual void		Joystick_Advanced( void ) = 0;
-	virtual void		Joystick_SetSampleTime( float frametime ) = 0;
 	virtual void		IN_SetSampleTime( float frametime ) = 0;
 
 	// Accumulate mouse delta
@@ -76,10 +73,6 @@ public:
 	virtual void		SetFullscreenMousePos( int mx, int my ) = 0;
 	virtual void		ResetMouse( void ) = 0;
 	virtual	float		GetLastForwardMove( void ) = 0;
-	virtual	float		Joystick_GetForward( void ) = 0;
-	virtual	float		Joystick_GetSide( void ) = 0;
-	virtual	float		Joystick_GetPitch( void ) = 0;
-	virtual	float		Joystick_GetYaw( void ) = 0;
 
 	// Third Person camera ( TODO/FIXME:  Move this to a separate interface? )
 	virtual void		CAM_Think( void ) = 0;
@@ -91,11 +84,17 @@ public:
 	virtual void		CAM_StartDistance(void) = 0;
 	virtual void		CAM_EndDistance(void) = 0;
 	virtual int			CAM_InterceptingMouse( void ) = 0;
+	virtual	void		CAM_SetCameraThirdData( CameraThirdData_t *pCameraData, const QAngle &vecCameraOffset ) = 0;
+	virtual void		CAM_CameraThirdThink( void ) = 0;
 
 	// orthographic camera info	( TODO/FIXME:  Move this to a separate interface? )
 	virtual void		CAM_ToOrthographic() = 0;
 	virtual	bool		CAM_IsOrthographic() const = 0;
 	virtual	void		CAM_OrthographicSize( float& w, float& h ) const = 0;
+
+	virtual void		SetPreferredGameActionSet( GameActionSet_t action_set ) = 0;
+	virtual GameActionSet_t GetPreferredGameActionSet() = 0;
+	virtual void		SetGameActionSetFlags( GameActionSetFlags_t action_set_flags ) = 0;
 
 #if defined( HL2_CLIENT_DLL )
 	// IK back channel info
@@ -107,10 +106,8 @@ public:
 	// Causes an input to have to be re-pressed to become active
 	virtual void		ClearInputButton( int bits ) = 0;
 
-	virtual	void		CAM_SetCameraThirdData( CameraThirdData_t *pCameraData, const QAngle &vecCameraOffset ) = 0;
-	virtual void		CAM_CameraThirdThink( void ) = 0;
 
-	virtual	bool		EnableJoystickMode() = 0;
+	virtual bool		IsSteamControllerActive() = 0;
 };
 
 extern ::IInput *input;

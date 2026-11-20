@@ -19,6 +19,7 @@
 #endif
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
+#include "in_buttons.h"
 #include "vgui/ISurface.h"
 #include "vgui_controls/Controls.h"
 #endif
@@ -46,9 +47,12 @@ public:
 	CWeapon_RPG()
 	{
 		m_bLaserOn = false;
+#ifndef CLIENT_DLL
 		m_hLaserDot = NULL;
+#endif
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Precache( void )
 	{
 		PrecacheMaterial( "sprites/redglow1.vmt" );
@@ -57,11 +61,11 @@ public:
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_NUKE ) );
 		BaseClass::Precache();
 	}
+#endif
 
 	virtual int		GetWeaponID( void ) const;
 #ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
-#endif
 
 	virtual bool	HasAnyAmmo( void )
 	{
@@ -108,7 +112,6 @@ public:
 		return bRet;
 	}
 
-#ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
 	{
 		CAI_BaseNPC *pNPC = GetOwner()->MyNPCPointer();
@@ -146,6 +149,8 @@ public:
 #endif
 
 #ifdef CLIENT_DLL
+	virtual bool	ShouldDrawCrosshair( void ) { return true; }
+
 	virtual void	DrawCrosshair( void )
 	{
 		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -200,6 +205,60 @@ public:
 	}
 #endif
 
+#ifdef CLIENT_DLL
+	virtual void	PrimaryAttack( void )
+	{
+		m_bNeedReload = true;
+
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			RandomSeed( CBaseEntity::GetPredictionRandomSeed() & 255 );
+			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			pPlayer->ViewPunch( QAngle( RandomFloat( 1.0f, 2.0f ), RandomFloat( -3.5f, -1.5f ), 0 ) );
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+		}
+
+		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
+		SetNextReload( gpGlobals->curtime + SequenceDuration() );
+		WeaponSound( SINGLE );
+	}
+
+	void			CheckLaserToggle( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer && ( pPlayer->m_afButtonPressed & IN_ATTACK2 ) && GetActivity() != ACT_VM_RELOAD )
+		{
+			m_bLaserOn = !m_bLaserOn;
+		}
+	}
+
+	virtual void	ItemPostFrame( void )
+	{
+		CheckLaserToggle();
+
+		if ( !m_bNeedReload )
+		{
+			BaseClass::ItemPostFrame();
+			return;
+		}
+
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack &&
+			( !m_hHomingGrenade.Get() || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
+		{
+			m_bNeedReload = false;
+			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		}
+	}
+
+	virtual void	ItemBusyFrame( void )
+	{
+		CheckLaserToggle();
+		BaseClass::ItemBusyFrame();
+	}
+#else
 	virtual void	PrimaryAttack( void )
 	{
 		m_bNeedReload = true;
@@ -262,25 +321,23 @@ public:
 		UpdateLaser();
 		BaseClass::ItemBusyFrame();
 	}
+#endif
 
+#ifndef CLIENT_DLL
 	void			StartLaser( void )
 	{
-#ifndef CLIENT_DLL
 		if ( !m_hLaserDot )
 			m_hLaserDot = CEnvLaserDot::Create( GetAbsOrigin(), GetOwner() );
-#endif
 		m_bLaserOn = ( m_hLaserDot.Get() != NULL );
 	}
 
 	void			StopLaser( void )
 	{
-#ifndef CLIENT_DLL
 		if ( m_hLaserDot )
 		{
 			UTIL_Remove( m_hLaserDot );
 			m_hLaserDot = NULL;
 		}
-#endif
 		m_bLaserOn = ( m_hLaserDot.Get() != NULL );
 	}
 
@@ -311,7 +368,6 @@ public:
 			}
 		}
 
-#ifndef CLIENT_DLL
 		if ( m_hLaserDot )
 		{
 			trace_t tr;
@@ -327,14 +383,16 @@ public:
 
 			static_cast< CEnvLaserDot * >( m_hLaserDot.Get() )->Update( pTarget, tr.endpos, tr.plane.normal );
 		}
-#endif
 	}
+#endif
 
 private:
 	CNetworkHandle( CBaseEntity, m_hHomingGrenade );
 	CNetworkVar( bool, m_bNeedReload );
 	CNetworkVar( bool, m_bLaserOn );
+#ifndef CLIENT_DLL
 	EHANDLE			m_hLaserDot;
+#endif
 };
 
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_RPG, DT_Weapon_RPG )
@@ -370,8 +428,10 @@ acttable_t	CWeapon_RPG::m_acttable[] =
 IMPLEMENT_ACTTABLE( CWeapon_RPG );
 
 BEGIN_DATADESC( CWeapon_RPG )
+#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_hHomingGrenade, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_bLaserOn, FIELD_BOOLEAN ),
+#endif
 END_DATADESC()
 
 BEGIN_NETWORK_TABLE( CWeapon_RPG, DT_Weapon_RPG )
@@ -385,6 +445,13 @@ BEGIN_NETWORK_TABLE( CWeapon_RPG, DT_Weapon_RPG )
 	SendPropBool( SENDINFO( m_bLaserOn ) ),
 #endif
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_RPG )
+	DEFINE_PRED_FIELD( m_bNeedReload, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_bLaserOn, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_rpg, CWeapon_RPG );
 

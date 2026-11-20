@@ -32,6 +32,7 @@
 #define TLK_QUESTION 		"TLK_QUESTION"
 #define TLK_IDLE 			"TLK_IDLE"
 #define TLK_STARE 			"TLK_STARE"
+#define TLK_VITALIDLE		"TLK_VITALIDLE"
 #define TLK_LOOK 			"TLK_LOOK"	// player looking at player for a second
 #define TLK_USE				"TLK_USE"
 #define TLK_STARTFOLLOW 	"TLK_STARTFOLLOW"
@@ -141,7 +142,7 @@
 #define TALKER_STARE_DIST	128				// anyone closer than this and looking at me is probably staring at me.
 
 #define TALKER_DEFER_IDLE_SPEAK_MIN		10
-#define TALKER_DEFER_IDLE_SPEAK_MAX		20
+#define TALKER_DEFER_IDLE_SPEAK_MAX		30
 
 //-----------------------------------------------------------------------------
 

@@ -93,6 +93,12 @@ bool CAI_SchedulesManager::LoadAllSchedules(void)
 	return true;
 }
 
+bool CAI_SchedulesManager::HasLoadedSchedulesAndTasks( void )
+{
+	return allSchedules != NULL;
+#line 94
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: Creates and returns schedule of the given name
 //			This should eventually be replaced when we convert to

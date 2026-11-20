@@ -22,6 +22,7 @@
 #include "tier1/netadr.h"
 #include "game/client/iviewport.h"
 #include "c_playerresource.h"
+#include "CharacterFile.h"
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -516,6 +517,27 @@ int ProxyUIEngineClient::GetMultiplayerModelSkins( const char *pModel )
 	return ProxyUI_GetCharacterSkinCount( ProxyUI_FindCharacter( pModel ) );
 }
 
+static inline CCharacter GetCurrentCharacter( CCharacterFile *pFile )
+{
+	ConVarRef cl_charactername( "cl_charactername" );
+	CCharacter character = pFile->GetCharacterByName( cl_charactername.GetString() );
+	if ( !character.GetRawKeyValues() )
+		character = pFile->GetCharacterByIndex( 0 );
+	return character;
+}
+
+void ProxyUIEngineClient::SetCurrentMultiplayerModel( const char *pModel, int nSkin )
+{
+	CCharacterFile *pFile = CCharacterFile::LoadCharacterFile();
+	CCharacter character = GetCurrentCharacter( pFile );
+	character.SetType( pModel );
+	character.SetSkin( nSkin );
+	ConVarRef cl_charactername( "cl_charactername" );
+	cl_charactername.SetValue( character.GetName() );
+	pFile->Write();
+	pFile->DeleteThis();
+}
+
 void ProxyUIEngineClient::ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h )
 {
 	GetProxyUIRootPanel()->ShowCharacterPreview( pModel, nSkin, flYaw, x, y, w, h );
@@ -881,6 +903,16 @@ void *ProxyUIEngineClient::RequestSpectatorServerList()
 	MatchMakingKeyValuePair_t *pFilters;
 	int nFilters = ProxyUI_GetServerFilters( &pFilters );
 	return BMSGameUI()->GetSteamMatchmakingServers()->RequestSpectatorServerList( GetSteamApplicationId(), &pFilters, nFilters, BMSGameUI() );
+}
+
+void ProxyUIEngineClient::GetCurrentMultiplayerModel( ProxyUIMultiplayerModel *pModel )
+{
+	CCharacterFile *pFile = CCharacterFile::LoadCharacterFile();
+	CCharacter character = GetCurrentCharacter( pFile );
+	V_strncpy( pModel->name, character.GetName(), sizeof( pModel->name ) );
+	V_strncpy( pModel->model, character.GetType(), sizeof( pModel->model ) );
+	pModel->skins = character.GetSkin();
+	pFile->DeleteThis();
 }
 
 void ProxyUIEngineClient::ListVideoModes( int *pCount, ProxyUIVideoModeDescription *pModes )
@@ -1300,11 +1332,11 @@ const char *ProxyUIEngineClient::GetControllerType()
 			case k_ESteamInputType_XBox360Controller:
 			case k_ESteamInputType_XBoxOneController:
 				return "xbox";
-			case k_ESteamInputType_GenericGamepad:
-				return "generic";
 			case k_ESteamInputType_PS3Controller:
 			case k_ESteamInputType_PS4Controller:
 				return "playstation4";
+			case k_ESteamInputType_GenericGamepad:
+				return "generic";
 			case k_ESteamInputType_PS5Controller:
 				return "playstation5";
 			case k_ESteamInputType_SwitchJoyConPair:

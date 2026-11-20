@@ -142,7 +142,7 @@ static ConVar mat_use_smp( "mat_use_smp", "0" );
 // Convars for driving PIX (not all hooked up yet...JasonM)
 static ConVar r_pix_start( "r_pix_start", "0" );
 static ConVar r_pix_recordframes( "r_pix_recordframes", "0" );
-
+static ConVar r_release_internal_shareable_texture_locks_strategy( "r_release_internal_shareable_texture_locks_strategy", "1" );
 
 #define D3DDeviceWrapper IDirect3DDevice9
 
@@ -848,7 +848,7 @@ public:
 
 	// Shareable (cross-process) textures
 	void *GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle );
-	bool CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand );
+	uint32 CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand );
 	uint32 LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle );
 	void ReleaseInternalShareableTextureLocks();
 
@@ -1546,6 +1546,8 @@ private:
 	// Recomputes ambient light cube
 	void RecomputeAmbientLightCube( );
 
+	void SetLightState( int lightNum, const LightDesc_t& desc, bool bUpdateEnable );
+
 	// Debugging spew
 	void SpewBoardState();
 
@@ -1562,6 +1564,7 @@ private:
 	// Returns copies of the front and back buffers
 	IDirect3DSurface* GetFrontBufferImage( ImageFormat& format );
 	IDirect3DSurface* GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format );
+	IDirect3DSurface* GetBackBufferImageInline( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format );
 	IDirect3DSurface* GetBackBufferImageHDR( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format );
 
 	// Copy bits from a host-memory surface
@@ -2039,7 +2042,8 @@ CShaderAPIDx8::CShaderAPIDx8() :
 	m_fShadowSlopeScaleDepthBias( 16.0f ),
 	m_fShadowDepthBias( 0.00008f ),
 	m_hCachedRenderTarget( INVALID_SHADERAPI_TEXTURE_HANDLE ),
-	m_bUsingSRGBRenderTarget( false )
+	m_bUsingSRGBRenderTarget( false ),
+	m_InternalShareableTextureLocks( 64, 256 )
 {
 	// FIXME: Remove! Backward compat
 	m_bAdapterSet = false;
@@ -2082,6 +2086,39 @@ CShaderAPIDx8::CShaderAPIDx8() :
 	m_MaxIntegerPixelShaderConstant = 0;
 
 	ClearStdTextureHandles();
+
+	memset( &m_CascadedShadowMappingState, 0, sizeof( m_CascadedShadowMappingState ) );
+	memset( &m_CascadedShadowMappingStateStatic, 0, sizeof( m_CascadedShadowMappingStateStatic ) );
+	m_pCascadedShadowMappingDepthTexture = NULL;
+
+	m_nGBufferViewModelMode = 0;
+	m_nGBufferEnableNoise = 0;
+	m_nGBufferMode = (GPU_GBUFFER_MODES_TYPE_T)2;
+	m_nGBufferQualityLevel = 0;
+	m_nGLightBufferQualityLevel = 0;
+	m_nGBNormalCompressMode = 0;
+	memset( &m_GBufferState, 0, sizeof( m_GBufferState ) );
+	m_pGBufferTexDepth = NULL;
+	m_pGBufferTexNormal = NULL;
+	m_pGBufferTexData = NULL;
+	m_pGBufferTexLightDiff = NULL;
+	m_pGBufferTexLightSpec = NULL;
+	m_pGBufferTexLightRim = NULL;
+	m_pGBufferShadowMap = NULL;
+	m_pGBufferShadowMapStatic = NULL;
+	m_pGBufferNoise = NULL;
+	memset( &m_GpuCsmData, 0, sizeof( m_GpuCsmData ) );
+
+	memset( &m_GodRayState, 0, sizeof( m_GodRayState ) );
+	m_pGodRayBackBuffer = NULL;
+	m_pGodRayBlur = NULL;
+	m_pGodRayMask = NULL;
+
+	memset( &m_XogState, 0, sizeof( m_XogState ) );
+	m_pXogGradientTex = NULL;
+	memset( &m_NihiShieldState, 0, sizeof( m_NihiShieldState ) );
+	memset( &m_NextGenBloomState, 0, sizeof( m_NextGenBloomState ) );
+	m_bAutoConstantsEnabled = false;
 	
 	//Debugger();
 #ifdef ENABLE_NULLREF_DEVICE_SUPPORT
@@ -5386,6 +5423,11 @@ void CShaderAPIDx8::CullMode( MaterialCullMode_t nCullMode )
 		nNewCullMode = D3DCULL_CW;
 		break;
 
+	case MATERIAL_CULLMODE_NONE:
+		// Culls nothing
+		nNewCullMode = D3DCULL_NONE;
+		break;
+
 	default:
 		Warning( "CullMode: invalid cullMode\n" );
 		return;
@@ -5894,10 +5936,10 @@ void CShaderAPIDx8::EnabledSRGBWrite( bool bEnabled )
 	{
 		UpdatePixelFogColorConstant();
 
-		if ( bEnabled && g_pHardwareConfig->NeedsShaderSRGBConversion() )
-			BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableTexture );
-		else
-			BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableIdentityTexture );
+		//if ( bEnabled && g_pHardwareConfig->NeedsShaderSRGBConversion() )
+		//	BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableTexture );
+		//else
+		//	BindTexture( SHADER_SAMPLER15, m_hLinearToGammaTableIdentityTexture );
 	}
 }
 
@@ -6880,6 +6922,23 @@ inline bool CShaderAPIDx8::WouldBeOverTextureLimit( ShaderAPITextureHandle_t hTe
 		}
 
 
+#define SHAREABLE_TEXTURE_LOCK_INTERNAL 0x4c7
+
+static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
+{
+	uint32 nRemainder = 0;
+	if ( nSpin < 0xffff )
+	{
+		uint32 nPeriod = ( 1u << ( 31 ^ __builtin_clz( 0x10000 - nSpin ) ) ) >> 1;
+		if ( nPeriod > 1 )
+			nRemainder = nSpin % nPeriod;
+	}
+	ThreadPause();
+	if ( !nRemainder )
+		ThreadSleep( 0 );
+	++nSpin;
+}
+
 //-----------------------------------------------------------------------------
 // Sets state on the board related to the texture state
 //-----------------------------------------------------------------------------
@@ -6889,7 +6948,7 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 	SamplerState_t &samplerState = SamplerState( sampler );
 
 	// Set the texture state, but only if it changes
-	if ( ( samplerState.m_BoundTexture == hTexture ) && !force )
+	if ( ( samplerState.m_BoundTexture == hTexture ) && !force && !GetShareableTextureHandle( hTexture ) )
 		return;
 
 	// Disabling texturing
@@ -6911,6 +6970,28 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 	RECORD_INT( GetTexture( hTexture).m_CurrentCopy );
 
 	IDirect3DBaseTexture *pTexture = CShaderAPIDx8::GetD3DTexture( hTexture );
+
+	if ( (uintp)GetShareableTextureHandle( hTexture ) != 0 )
+	{
+		for ( ;; )
+		{
+			int nStartTime = Plat_MSTime();
+			uint32 nLock = CompareExchangeShareableTextureLock( hTexture, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
+			if ( nLock == 0 || nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL )
+				break;
+
+			uint32 nSpin = 0;
+			uint32 nElapsed;
+			do
+			{
+				nElapsed = Plat_MSTime() - nStartTime;
+				ShareableTextureLockBackoff( nSpin );
+				nLock = LoadShareableTextureLock( hTexture );
+			} while ( nLock != 0 && nLock != SHAREABLE_TEXTURE_LOCK_INTERNAL && nElapsed < 8 );
+		}
+		m_InternalShareableTextureLocks.FindAndRemove( hTexture );
+		m_InternalShareableTextureLocks.AddToTail( hTexture );
+	}
 
 #if defined( _X360 )
 	DWORD linearFormatBackup = pTexture->Format.dword[0]; 
@@ -7324,7 +7405,7 @@ void CShaderAPIDx8::CreateTextures(
 	{
 		depth = 1;
 	}
-
+	if ( creationFlags & TEXTURE_CREATE_SHAREABLE ) creationFlags |= TEXTURE_CREATE_RENDERTARGET;
 	bool isCubeMap = (creationFlags & TEXTURE_CREATE_CUBEMAP) != 0;
 	bool isRenderTarget = (creationFlags & TEXTURE_CREATE_RENDERTARGET) != 0;
 	bool managed = (creationFlags & TEXTURE_CREATE_MANAGED) != 0;
@@ -7408,7 +7489,12 @@ void CShaderAPIDx8::CreateTextures(
 			tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s - CreateD3DTexture", __FUNCTION__ );
 
 			pTexture->m_NumCopies = 1;
-			pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName );
+			pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName, &pTexture->m_pShareableHandle );
+			if ( creationFlags & TEXTURE_CREATE_SHAREABLE )
+			{
+				Dx9Device()->CreateQuery( D3DQUERYTYPE_EVENT, &pTexture->m_pShareableQuery );
+				pTexture->m_pShareableQuery->Issue( D3DISSUE_END );
+			}
 			pTexture->SetTexture( pD3DTex );
 		}
 		else
@@ -7423,7 +7509,12 @@ void CShaderAPIDx8::CreateTextures(
 			}
 			for (int k = 0; k < numCopies; ++k)
 			{
-				pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName );
+				pD3DTex = CreateD3DTexture( width, height, depth, dstImageFormat, numMipLevels, creationFlags, (char*)pDebugName, &pTexture->m_pShareableHandle );
+				if ( creationFlags & TEXTURE_CREATE_SHAREABLE )
+				{
+					Dx9Device()->CreateQuery( D3DQUERYTYPE_EVENT, &pTexture->m_pShareableQuery );
+					pTexture->m_pShareableQuery->Issue( D3DISSUE_END );
+				}
 				pTexture->SetTexture( k, pD3DTex );
 			}
 		}
@@ -7467,7 +7558,10 @@ void CShaderAPIDx8::CreateTextures(
 		{
 #if !defined( _X360 )
 			if ( ( dstImageFormat == IMAGE_FORMAT_NV_INTZ   ) || ( dstImageFormat == IMAGE_FORMAT_NV_RAWZ   ) || 
-				 ( dstImageFormat == IMAGE_FORMAT_ATI_DST16 ) || ( dstImageFormat == IMAGE_FORMAT_ATI_DST24 ) )
+				 ( dstImageFormat == IMAGE_FORMAT_ATI_DST16 ) || ( dstImageFormat == IMAGE_FORMAT_ATI_DST24 ) ||
+				 ( dstImageFormat == IMAGE_FORMAT_D16 ) || ( dstImageFormat == IMAGE_FORMAT_D32 ) || ( dstImageFormat == IMAGE_FORMAT_D24S8 ) || ( dstImageFormat == IMAGE_FORMAT_D24X8 ) ||
+				 ( ( g_pHardwareConfig->Caps().m_VendorID == VENDORID_ATI ) &&
+				   ( ( dstImageFormat == IMAGE_FORMAT_D16_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D32_SHADOW ) ) ) )
 			{
 				pTexture->m_MinFilter = pTexture->m_MagFilter = D3DTEXF_POINT;
 			}
@@ -7657,12 +7751,41 @@ void CShaderAPIDx8::DeleteTexture( ShaderAPITextureHandle_t textureHandle )
 	// Unbind it!
 	UnbindTexture( textureHandle );
 
+	if ( GetShareableTextureHandle( textureHandle ) )
+	{
+		for ( ;; )
+		{
+			int nStartTime = Plat_MSTime();
+			uint32 nLock = CompareExchangeShareableTextureLock( textureHandle, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
+			if ( nLock == 0 || nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL )
+				break;
+
+			uint32 nSpin = 0;
+			uint32 nElapsed;
+			do
+			{
+				nElapsed = Plat_MSTime() - nStartTime;
+				ShareableTextureLockBackoff( nSpin );
+				nLock = LoadShareableTextureLock( textureHandle );
+			} while ( nLock != 0 && nLock != SHAREABLE_TEXTURE_LOCK_INTERNAL && nElapsed < 8 );
+		}
+		m_InternalShareableTextureLocks.FindAndRemove( textureHandle );
+	}
+
 	// Delete it baby
 	DeleteD3DTexture( textureHandle );
 
 	// Now remove the texture from the list
 	// Mark as deallocated so that it can be reused.
-	GetTexture( textureHandle ).m_Flags = 0;
+	Texture_t &tex = GetTexture( textureHandle );
+	__atomic_exchange_n( &tex.m_nShareableLock, 0, __ATOMIC_SEQ_CST );
+	if ( tex.m_pShareableQuery )
+	{
+		tex.m_pShareableQuery->Release();
+	}
+	memset( &tex, 0, sizeof( tex ) );
+	tex.m_Count = 1;
+	tex.SetImageFormat( IMAGE_FORMAT_RGBA8888 );
 }
 
 
@@ -7801,6 +7924,12 @@ IDirect3DSurface* CShaderAPIDx8::GetTextureSurface( ShaderAPITextureHandle_t tex
 
 	// We'll be modifying this sucka
 	AssertValidTextureHandle( textureHandle );
+
+	if ( !m_Textures.IsValidIndex( textureHandle ) )
+	{
+		return NULL;
+	}
+
 	Texture_t &tex = GetTexture( textureHandle );
 	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
 	{
@@ -8781,13 +8910,20 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 	if( lightNum >= g_pHardwareConfig->Caps().m_MaxNumLights || lightNum < 0 )
 		return;
 	
-	m_DynamicState.m_LightDescs[lightNum] = desc;
-	
 	FlushBufferedPrimitives();
+
+	SetLightState( lightNum, desc, true );
+}
+
+void CShaderAPIDx8::SetLightState( int lightNum, const LightDesc_t& desc_, bool bUpdateEnable )
+{
+	LightDesc_t &desc = const_cast<LightDesc_t &>(desc_); // to permit '&'
+
+	m_DynamicState.m_LightDescs[lightNum] = desc;
 
 	if (desc.m_Type == MATERIAL_LIGHT_DISABLE)
 	{
-		if (m_DynamicState.m_LightEnable[lightNum])
+		if ( bUpdateEnable && m_DynamicState.m_LightEnable[lightNum] )
 		{
 			m_DynamicState.m_LightEnableChanged[lightNum] = STATE_CHANGED;
 			m_DynamicState.m_LightEnable[lightNum] = false;
@@ -8795,7 +8931,7 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 		return;
 	}
 
-	if (!m_DynamicState.m_LightEnable[lightNum])
+	if ( bUpdateEnable && !m_DynamicState.m_LightEnable[lightNum] )
 	{
 		m_DynamicState.m_LightEnableChanged[lightNum] = STATE_CHANGED;
 		m_DynamicState.m_LightEnable[lightNum] = true;
@@ -8824,9 +8960,6 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 		return;
 	}
 
-	// This is a D3D limitation
-	Assert( (light.Range >= 0) && (light.Range <= sqrt(FLT_MAX)) );
-
 	memcpy( &light.Diffuse, &desc.m_Color[0], 3*sizeof(float) );
 	memcpy( &light.Specular, &desc.m_Color[0], 3*sizeof(float) );
 	light.Diffuse.a = 1.0f;
@@ -8839,14 +8972,11 @@ void CShaderAPIDx8::SetLight( int lightNum, const LightDesc_t& desc_ )
 	light.Attenuation1 = desc.m_Attenuation1;
 	light.Attenuation2 = desc.m_Attenuation2;
 
-	// normalize light color...
 	light.Theta = desc.m_Theta;
 	light.Phi = desc.m_Phi;
 	if (light.Phi > M_PI)
 		light.Phi = M_PI;
 
-	// This piece of crap line of code is because if theta gets too close to phi,
-	// we get no light at all.
 	if (light.Theta - light.Phi > -1e-3)
 		light.Theta = light.Phi - 1e-3;
 
@@ -11030,12 +11160,11 @@ VertexShaderLightTypes_t CShaderAPIDx8::ComputeLightType( int i ) const
 	Assert(0);
 	return LIGHT_NONE;
 }
-
-
+ConVar r_force_first_dynamic_light_to_directional_for_csm( "r_force_first_dynamic_light_to_directional_for_csm", "1", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY, "" );
+ConVar r_csm_disable_Add_Dummy_DirLight( "r_csm_disable_Add_Dummy_DirLight", "1" );
 //-----------------------------------------------------------------------------
 // Sort the lights by type
 //-----------------------------------------------------------------------------
-
 void CShaderAPIDx8::SortLights( int* index )
 {
 	m_DynamicState.m_NumLights = 0;
@@ -11063,6 +11192,29 @@ void CShaderAPIDx8::SortLights( int* index )
 			++m_DynamicState.m_NumLights;
 		}
 	}
+
+	if ( r_csm_disable_Add_Dummy_DirLight.GetBool() )
+		return;
+
+	if ( m_DynamicState.m_NumLights == 0 )
+	{
+		m_DynamicState.m_NumLights = 1;
+		index[0] = -99;
+		return;
+	}
+
+	if ( ComputeLightType( index[0] ) == LIGHT_DIRECTIONAL )
+		return;
+
+	for ( int j = MIN( m_DynamicState.m_NumLights, MAX_NUM_LIGHTS - 1 ); j > 0; --j )
+	{
+		m_DynamicState.m_LightType[j] = m_DynamicState.m_LightType[j-1];
+		index[j] = index[j-1];
+	}
+	index[0] = -99;
+
+	if ( m_DynamicState.m_NumLights < MAX_NUM_LIGHTS )
+		++m_DynamicState.m_NumLights;
 }
 
 //-----------------------------------------------------------------------------
@@ -11096,10 +11248,30 @@ void CShaderAPIDx8::CommitVertexShaderLighting()
 
 	bool bAtLeastDX90 = g_pHardwareConfig->GetDXSupportLevel() >= 90; 
 
+	static D3DLIGHT s_DummyLight;
+	if ( lightIndex[0] == -99 )
+	{
+		s_DummyLight.Diffuse.a = 1.0f;
+		s_DummyLight.Diffuse.r = 0.0f;
+		s_DummyLight.Diffuse.g = 0.0f;
+		s_DummyLight.Diffuse.b = 0.0f;
+		s_DummyLight.Direction.x = 0.0f;
+		s_DummyLight.Direction.y = 0.0f;
+		s_DummyLight.Direction.z = -1.0f;
+		s_DummyLight.Position.x = 0.0f;
+		s_DummyLight.Position.y = 0.0f;
+		s_DummyLight.Position.z = -2000000.0f;
+		s_DummyLight.Range = 0.0f;
+		s_DummyLight.Attenuation0 = 0.0f;
+		s_DummyLight.Attenuation1 = 0.0f;
+		s_DummyLight.Attenuation2 = 0.0f;
+		s_DummyLight.Type = D3DLIGHT_DIRECTIONAL;
+	}
+
 	// Set the lighting state
 	for ( i = 0; i < m_DynamicState.m_NumLights; ++i )
 	{
-		D3DLIGHT& light = m_DynamicState.m_Lights[lightIndex[i]];
+		D3DLIGHT& light = ( lightIndex[0] == -99 ) ? s_DummyLight : m_DynamicState.m_Lights[lightIndex[i]];
 
 		Vector4D lightState[5];
 
@@ -11176,7 +11348,31 @@ void CShaderAPIDx8::CommitPixelShaderLighting( int pshReg )
 	int nNumLights = m_DynamicState.m_NumLights;
 	if ( nNumLights > 0  )
 	{
-		D3DLIGHT *light = &m_DynamicState.m_Lights[lightIndex[0]];
+		D3DLIGHT *light;
+		if ( lightIndex[0] == -99 )
+		{
+			static D3DLIGHT s_DummyLight;
+			s_DummyLight.Diffuse.a = 1.0f;
+			s_DummyLight.Diffuse.r = 0.0f;
+			s_DummyLight.Diffuse.g = 0.0f;
+			s_DummyLight.Diffuse.b = 0.0f;
+			s_DummyLight.Direction.x = 0.0f;
+			s_DummyLight.Direction.y = 0.0f;
+			s_DummyLight.Direction.z = -1.0f;
+			s_DummyLight.Position.x = 0.0f;
+			s_DummyLight.Position.y = 0.0f;
+			s_DummyLight.Position.z = -2000000.0f;
+			s_DummyLight.Range = 0.0f;
+			s_DummyLight.Attenuation0 = 0.0f;
+			s_DummyLight.Attenuation1 = 0.0f;
+			s_DummyLight.Attenuation2 = 0.0f;
+			s_DummyLight.Type = D3DLIGHT_DIRECTIONAL;
+			light = &s_DummyLight;
+		}
+		else
+		{
+			light = &m_DynamicState.m_Lights[lightIndex[0]];
+		}
 		lightState[0].Init( light->Diffuse.r, light->Diffuse.g, light->Diffuse.b, 0.0f );
 
 		if ( light->Type == D3DLIGHT_DIRECTIONAL )
@@ -12151,9 +12347,81 @@ CleanUp:
 
 
 //-----------------------------------------------------------------------------
+// Reads from the current read buffer
+//-----------------------------------------------------------------------------
+void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned char *pData, ImageFormat dstFormat )
+{
+	Rect_t rect;
+	rect.x = x;
+	rect.y = y;
+	rect.width = width;
+	rect.height = height;
+
+	if ( IsPC() || !IsX360() )
+	{
+		ImageFormat format;
+		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( &rect, &rect, format );
+		if (pSurfaceBits)
+		{
+			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
+		
+			// Release the temporary surface
+			pSurfaceBits->Release();
+		}
+	}
+	else
+	{
+#if defined( _X360 )
+		// 360 requires material system to handle due to RT complexities
+		ShaderUtil()->ReadBackBuffer( &rect, &rect, pData, dstFormat, 0 );
+#endif
+	}
+}
+
+
+//-----------------------------------------------------------------------------
+// Reads from the current read buffer  + stretches
+//-----------------------------------------------------------------------------
+void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned char *pData, ImageFormat dstFormat, int nDstStride )
+{
+	LOCK_SHADERAPI();
+	Assert( pDstRect );
+	
+	if ( IsPC() || !IsX360() )
+	{
+		Rect_t srcRect;
+		if ( !pSrcRect )
+		{
+			srcRect.x = srcRect.y = 0;
+			srcRect.width = m_nWindowWidth;
+			srcRect.height = m_nWindowHeight;
+			pSrcRect = &srcRect;
+		}
+
+		ImageFormat format;
+		IDirect3DSurface* pSurfaceBits = GetBackBufferImageInline( pSrcRect, pDstRect, format );
+		if ( pSurfaceBits )
+		{
+			CopyBitsFromHostSurface( pSurfaceBits, *pDstRect, pData, format, dstFormat, nDstStride );
+		
+			// Release the temporary surface
+			pSurfaceBits->Release();
+		}
+	}
+	else
+	{
+#if defined( _X360 )
+		// 360 requires material system to handle due to RT complexities
+		ShaderUtil()->ReadBackBuffer( pSrcRect, pDstRect, pData, dstFormat, nDstStride );
+#endif
+	}
+}
+
+
+//-----------------------------------------------------------------------------
 // Returns a copy of the back buffer
 //-----------------------------------------------------------------------------
-IDirect3DSurface* CShaderAPIDx8::GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
+inline IDirect3DSurface* CShaderAPIDx8::GetBackBufferImageInline( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
 {
 #if !defined( _X360 )
 	if ( !m_pBackBufferSurface || ( m_hFullScreenTexture == INVALID_SHADERAPI_TEXTURE_HANDLE ) )
@@ -12281,6 +12549,11 @@ CleanUp:
 	return 0;
 }
 
+IDirect3DSurface* CShaderAPIDx8::GetBackBufferImage( Rect_t *pSrcRect, Rect_t *pDstRect, ImageFormat& format )
+{
+	return GetBackBufferImageInline( pSrcRect, pDstRect, format );
+}
+
 
 //-----------------------------------------------------------------------------
 // Copy bits from a host-memory surface
@@ -12309,78 +12582,6 @@ void CShaderAPIDx8::CopyBitsFromHostSurface( IDirect3DSurface* pSurfaceBits,
 			pData, dstFormat, dstRect.width, dstRect.height, lockedRect.Pitch, nDstStride );
 
 		hr = pSurfaceBits->UnlockRect( );
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Reads from the current read buffer  + stretches
-//-----------------------------------------------------------------------------
-void CShaderAPIDx8::ReadPixels( Rect_t *pSrcRect, Rect_t *pDstRect, unsigned char *pData, ImageFormat dstFormat, int nDstStride )
-{
-	LOCK_SHADERAPI();
-	Assert( pDstRect );
-	
-	if ( IsPC() || !IsX360() )
-	{
-		Rect_t srcRect;
-		if ( !pSrcRect )
-		{
-			srcRect.x = srcRect.y = 0;
-			srcRect.width = m_nWindowWidth;
-			srcRect.height = m_nWindowHeight;
-			pSrcRect = &srcRect;
-		}
-
-		ImageFormat format;
-		IDirect3DSurface* pSurfaceBits = GetBackBufferImage( pSrcRect, pDstRect, format );
-		if ( pSurfaceBits )
-		{
-			CopyBitsFromHostSurface( pSurfaceBits, *pDstRect, pData, format, dstFormat, nDstStride );
-		
-			// Release the temporary surface
-			pSurfaceBits->Release();
-		}
-	}
-	else
-	{
-#if defined( _X360 )
-		// 360 requires material system to handle due to RT complexities
-		ShaderUtil()->ReadBackBuffer( pSrcRect, pDstRect, pData, dstFormat, nDstStride );
-#endif
-	}
-}
-
-
-//-----------------------------------------------------------------------------
-// Reads from the current read buffer
-//-----------------------------------------------------------------------------
-void CShaderAPIDx8::ReadPixels( int x, int y, int width, int height, unsigned char *pData, ImageFormat dstFormat )
-{
-	Rect_t rect;
-	rect.x = x;
-	rect.y = y;
-	rect.width = width;
-	rect.height = height;
-
-	if ( IsPC() || !IsX360() )
-	{
-		ImageFormat format;
-		IDirect3DSurface* pSurfaceBits = GetBackBufferImage( &rect, &rect, format );
-		if (pSurfaceBits)
-		{
-			CopyBitsFromHostSurface( pSurfaceBits, rect, pData, format, dstFormat, 0 );
-		
-			// Release the temporary surface
-			pSurfaceBits->Release();
-		}
-	}
-	else
-	{
-#if defined( _X360 )
-		// 360 requires material system to handle due to RT complexities
-		ShaderUtil()->ReadBackBuffer( &rect, &rect, pData, dstFormat, 0 );
-#endif
 	}
 }
 
@@ -13128,67 +13329,67 @@ ImageFormat CShaderAPIDx8::GetShadowDepthTextureFormat( void ) const
 
 ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_Low( void ) const
 {
-	return g_pHardwareConfig->Caps().m_CSMDepthTextureFormat_Low;
+	return g_pHardwareConfig->Caps().m_TexFmt_CSM_Depth_Low;
 }
 
 ImageFormat CShaderAPIDx8::GetCSMDepthTextureFormat_High( void ) const
 {
-	return g_pHardwareConfig->Caps().m_CSMDepthTextureFormat_High;
+	return g_pHardwareConfig->Caps().m_TexFmt_CSM_Depth_High;
 }
 
 ImageFormat CShaderAPIDx8::GetDefShadow_DepthTextureFormat_Low( void ) const
 {
-	return g_pHardwareConfig->Caps().m_DefShadow_DepthTextureFormat_Low;
+	return g_pHardwareConfig->Caps().m_TexFmt_DefShadow_Depth_Low;
 }
 
 ImageFormat CShaderAPIDx8::GetDefShadow_DepthTextureFormat_High( void ) const
 {
-	return g_pHardwareConfig->Caps().m_DefShadow_DepthTextureFormat_High;
+	return g_pHardwareConfig->Caps().m_TexFmt_DefShadow_Depth_High;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_DepthRT_32( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_DepthRT_32;
+	return g_pHardwareConfig->Caps().m_TexFmt_DepthRT_32;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_DepthRT_16( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_DepthRT_16;
+	return g_pHardwareConfig->Caps().m_TexFmt_DepthRT_16;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Normal_32( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Normal_32;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Normal_32;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Normal_64( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Normal_64;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Normal_64;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Warp_RGB( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Warp_RGB;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Warp_RGB;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Warp_ARGB( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Warp_ARGB;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Warp_ARGB;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB8( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB8;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_RGB8;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB10( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB10;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_ARGB10;
 }
 
 ImageFormat CShaderAPIDx8::GetGbuffer_Diff_RGB16( void ) const
 {
-	return g_pHardwareConfig->Caps().m_Gbuffer_Diff_RGB16;
+	return g_pHardwareConfig->Caps().m_TexFmt_Gb_Diff_ARGB16;
 }
 
 ImageFormat CShaderAPIDx8::GetNullTextureFormat( void ) const
@@ -13226,20 +13427,7 @@ ITexture *CShaderAPIDx8::GetRenderTargetEx( int nRenderTargetID )
 
 float CShaderAPIDx8::GetLightMapScaleFactor( void ) const
 {
-	switch( HardwareConfig()->GetHDRType() )
-	{
-
-		case HDR_TYPE_FLOAT:
-			return 1.0;
-			break;
-
-		case HDR_TYPE_INTEGER:
-			return 16.0;
-
-		case HDR_TYPE_NONE:
-		default:
-			return GammaToLinearFullRange( 2.0 );	// light map scale
-	}
+	return HardwareConfig()->GetLightMapScaleFactor();
 }
 
 void CShaderAPIDx8::SetToneMappingScaleLinear( const Vector &scale )
@@ -14454,68 +14642,64 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 //-----------------------------------------------------------------------------
 // Shareable (cross-process) textures
 //-----------------------------------------------------------------------------
-#define SHAREABLE_TEXTURE_LOCK_INTERNAL 0x4c7
 
-static ConVar r_release_internal_shareable_texture_locks_strategy( "r_release_internal_shareable_texture_locks_strategy", "1" );
 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {
-	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
-		return NULL;
-
-	Texture_t &tex = GetTexture( textureHandle );
-	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
-		return NULL;
-
-	return tex.m_pShareableHandle;
+	void *pHandle = NULL;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
+	{
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+			pHandle = tex.m_pShareableHandle;
+	}
+	return pHandle;
 }
 
-bool CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
+uint32 CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
 {
-	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
-		return false;
-
-	Texture_t &tex = GetTexture( textureHandle );
-	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
-		return false;
-
-	return ThreadInterlockedAssignIf( (long volatile *)&tex.m_nShareableLock, nValue, nComperand );
+	uint32 nPrevious = 0;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
+	{
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+		{
+			nPrevious = nComperand;
+			__atomic_compare_exchange_n( &tex.m_nShareableLock, &nPrevious, nValue, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST );
+		}
+	}
+	return nPrevious;
 }
 
 uint32 CShaderAPIDx8::LoadShareableTextureLock( ShaderAPITextureHandle_t textureHandle )
 {
-	if ( textureHandle == INVALID_SHADERAPI_TEXTURE_HANDLE )
-		return 0;
-
-	Texture_t &tex = GetTexture( textureHandle );
-	if ( !( tex.m_Flags & Texture_t::IS_ALLOCATED ) )
-		return 0;
-
-	return tex.m_nShareableLock;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
+	{
+		Texture_t &tex = GetTexture( textureHandle );
+		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
+			return __atomic_load_n( &tex.m_nShareableLock, __ATOMIC_SEQ_CST );
+	}
+	return 0;
 }
 
 void CShaderAPIDx8::ReleaseInternalShareableTextureLocks()
 {
-	FOR_EACH_VEC( m_InternalShareableTextureLocks, i )
+	for ( ShaderAPITextureHandle_t textureHandle : m_InternalShareableTextureLocks )
 	{
-		ShaderAPITextureHandle_t textureHandle = m_InternalShareableTextureLocks[i];
 		if ( LoadShareableTextureLock( textureHandle ) != SHAREABLE_TEXTURE_LOCK_INTERNAL )
 			continue;
 
 		Texture_t &tex = GetTexture( textureHandle );
-		if ( !r_release_internal_shareable_texture_locks_strategy.GetInt() )
+		if ( !r_release_internal_shareable_texture_locks_strategy.GetBool() )
 		{
 			tex.m_pShareableQuery->Issue( D3DISSUE_END );
 		}
 
 		// Wait for the GPU to finish with the texture before handing it back
-		for ( int nSpin = 0; tex.m_pShareableQuery->GetData( NULL, 0, D3DGETDATA_FLUSH ) != S_OK; ++nSpin )
+		uint32 nSpin = 0;
+		while ( tex.m_pShareableQuery->GetData( NULL, 0, D3DGETDATA_FLUSH ) != S_OK )
 		{
-			ThreadPause();
-			if ( nSpin && !( nSpin % 64 ) )
-			{
-				ThreadSleep( 0 );
-			}
+			ShareableTextureLockBackoff( nSpin );
 		}
 
 		CompareExchangeShareableTextureLock( textureHandle, 0, SHAREABLE_TEXTURE_LOCK_INTERNAL );

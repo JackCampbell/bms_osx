@@ -12,7 +12,7 @@
 #include "filesystem.h"
 #include "vgui_controls/Button.h"
 #include "vgui_controls/CheckButton.h"
-
+#include "mathlib/vector4d.h"
 using namespace vgui;
 
 //-----------------------------------------------------------------------------

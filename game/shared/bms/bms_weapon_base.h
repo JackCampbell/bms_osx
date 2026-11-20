@@ -23,15 +23,6 @@
 class CBlackMesaPlayer;
 class CBlackMesaViewModel;
 
-#ifdef CLIENT_DLL
-// The local player, or the player it spectates in first person or chase mode.
-C_BasePlayer *GetLocalOrObservedOrChasedPlayer( void );
-// pEntity == GetLocalOrObservedPlayer()
-bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity );
-// pEntity == C_BasePlayer::GetLocalPlayer()
-bool IsLocalPlayerEntity( const C_BaseEntity *pEntity );
-#endif
-
 class CBlackMesaBaseWeapon : public CBaseCombatWeapon
 {
 public:
@@ -148,6 +139,7 @@ public:
 	void			UpdateButtons( void );
 	bool			IsActivityAvailable( Activity activity );
 	int				GetMuzzleAttachmentIndex( void ) const;
+	int				GetWorldMuzzleAttachment( void ) const { return m_iMuzzleAttachment; }
 	void			SendWeaponAnimResetAttack( Activity activity, float flRate );
 	void			ResetFidgetTime( void );
 

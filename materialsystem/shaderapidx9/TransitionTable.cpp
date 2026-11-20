@@ -1401,6 +1401,11 @@ StateSnapshot_t CTransitionTable::TakeSnapshot( )
 void CTransitionTable::ApplyShaderState( const ShadowState_t &shadowState, const ShadowShaderState_t &shaderState )
 {
 	VPROF("CTransitionTable::ApplyShaderState");
+	if ( shadowState.m_ZBias == SHADER_POLYOFFSET_SHADOW_BIAS )
+	{
+		g_pShaderAPIDX8->ApplyZBias( shadowState );
+	}
+
 	// Don't bother testing against the current state because there
 	// could well be dynamic state modifiers affecting this too....
 	// FIXME: Improve early-binding of vertex shader index

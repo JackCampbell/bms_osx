@@ -296,7 +296,7 @@ BEGIN_DATADESC( CXenHealingPylon )
 	DEFINE_OUTPUT( m_arrayStateChangeOutputs[CXenHealingPylon::PYLON_STATE_DYING], "OnPylonDying" ),
 	DEFINE_OUTPUT( m_arrayStateChangeOutputs[CXenHealingPylon::PYLON_STATE_DIED], "OnPylonDied" ),
 	DEFINE_UTLVECTOR( m_HealingRequestsList, FIELD_EMBEDDED ),
-	DEFINE_ARRAY( m_ArrayStateSequences, FIELD_INTEGER, CXenHealingPylon::PYLON_STATE_COUNT ),
+	DEFINE_AUTO_ARRAY( m_ArrayStateSequences, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flLastPainTime, FIELD_TIME ),
 	DEFINE_KEYFIELD( m_flRecoveringFromDangerDuration, FIELD_FLOAT, "danger_recovering_duration" ),
 	DEFINE_KEYFIELD( m_iszHealingBeamOriginAttachmentName, FIELD_STRING, "healing_beam_attachment_name" ),

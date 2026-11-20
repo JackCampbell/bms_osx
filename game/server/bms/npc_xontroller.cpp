@@ -312,9 +312,10 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 			}
 		}
 
-		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_NPC | FL_FAKECLIENT | FL_CLIENT ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+		CBaseEntity *pEntity;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 256.0f, FL_NPC | FL_FAKECLIENT | FL_CLIENT, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
-			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( sphere.GetCurrentEntity() );
+			CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pEntity );
 			if ( pBCC && pBCC != this && !pBCC->IsMarkedForDeletion() && IRelationType( pBCC ) != D_HT )
 			{
 				float flRadius = pBCC->CollisionProp()->BoundingRadius();
@@ -459,7 +460,7 @@ bool CNPC_Xontroller::IsKillerPacifistic()
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
+FORCEINLINE void CNPC_Xontroller::UpdateMovementGestureInline( Activity activity, float flWeight )
 {
 	if ( !IsPlayingGesture( activity ) )
 	{
@@ -478,6 +479,11 @@ void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
 		SetLayerCycle( iLayer, 0.0f );
 		SetLayerWeight( iLayer, flWeight );
 	}
+}
+
+void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
+{
+	UpdateMovementGestureInline( activity, flWeight );
 }
 
 //-----------------------------------------------------------------------------
@@ -535,7 +541,7 @@ void CNPC_Xontroller::UpdateAnimations( void )
 	float flLerp = ( gpGlobals->curtime - m_flFlightWeightStartingTimeUpdate ) / m_flFlightWeightInterpolationDurationTime;
 	float flForwardWeight = Lerp( flLerp, m_flFlightForwardWeightPrevious, m_flFlightForwardWeightTarget );
 	float flUpWeight = Lerp( flLerp, m_flFlightUpWeightPrevious, m_flFlightUpWeightTarget );
-	UpdateMovementGesture( ACT_RUN, flForwardWeight );
+	UpdateMovementGestureInline( ACT_RUN, flForwardWeight );
 	UpdateMovementGesture( (Activity)ACT_XONTROLLER_FLY_Z, flUpWeight );
 }
 
@@ -632,12 +638,19 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::IsPhysicsObjectAvailableToBeSelected( const CNPC_Xontroller *pSelector, const CBaseEntity *pObject, float flRadius ) const
 {
-	if ( !pSelector || !pObject || !pObject->VPhysicsGetObject() )
+	if ( !pSelector )
 		return false;
 
-	for ( CEntitySphereQuery sphere( pSelector->GetAbsOrigin(), flRadius, FL_NPC ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	if ( !pObject )
+		return false;
+
+	if ( !pObject->VPhysicsGetObject() )
+		return false;
+
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( pSelector->GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CNPC_Xontroller *pOther = dynamic_cast<CNPC_Xontroller *>( sphere.GetCurrentEntity() );
+		CNPC_Xontroller *pOther = dynamic_cast<CNPC_Xontroller *>( pEntity );
 		if ( !pOther )
 			continue;
 
@@ -687,8 +700,9 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 
 	if ( IsValidLayer( iLayer ) )
 	{
+		float flCurTime = gpGlobals->curtime;
 		m_bIsTelekinesisActionDelayed = true;
-		m_flTelekinesisDelayRequestTime = gpGlobals->curtime;
+		m_flTelekinesisDelayRequestTime = flCurTime;
 		SetLayerPlaybackRate( iLayer, 0.0f );
 	}
 }
@@ -1030,9 +1044,10 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 	CHandle<CNPC_Xort> pawns[XONTROLLER_MAX_SELECTED];
 	int nPawns = 0;
 
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	CBaseEntity *pEntity;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( sphere.GetCurrentEntity() );
+		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
 		if ( !pPawn )
 			continue;
 
@@ -1081,9 +1096,9 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 	CHandle<CBaseEntity> objects[XONTROLLER_MAX_SELECTED];
 	int nObjects = 0;
 
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius ); sphere.GetCurrentEntity(); sphere.NextEntity() )
+	CBaseEntity *pObject;
+	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pObject = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CBaseEntity *pObject = sphere.GetCurrentEntity();
 		if ( pObject->GetMoveType() != MOVETYPE_VPHYSICS )
 			continue;
 
@@ -1092,10 +1107,10 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass > flMaximumWeight || flMass < flMinimumWeight )
+		if ( flMass < flMinimumWeight || flMaximumWeight < flMass )
 			continue;
 
-		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, vec3_origin ) )
+		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
 			continue;
 
 		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
@@ -1307,7 +1322,8 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
-		m_bIsGlowing = true;
+		if ( !m_bIsGlowing )
+			m_bIsGlowing.GetForModify() = true;
 		TaskComplete();
 		break;
 

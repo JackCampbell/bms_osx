@@ -18,6 +18,7 @@
 #include "vgui/ISurface.h"
 #include "vgui/ILocalize.h"
 #include "filesystem.h"
+#include "vgui_queuepanel.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -31,41 +32,16 @@ extern ConVar hidehud;
 
 // Boot-up hooks of the HUD elements the activation lists switch on
 void HudArmorBootUp();
-void HudBootUpPhase1();
+void HudDamageTypeBootUp();
 void HudHealthBootUp();
 void HudPlayerInformationBootUp();
 void HudWeaponSelectionBootUp();
 
 using namespace vgui;
 
-namespace vgui
-{
-// Crowbar's vgui_controls panel that shows queued child panels one after another
-class QueuePanel : public Panel
-{
-	DECLARE_CLASS_SIMPLE( QueuePanel, Panel );
-public:
-	QueuePanel( Panel *parent, const char *panelName );
-	~QueuePanel();
-
-	virtual void ApplySchemeSettings( IScheme *pScheme );
-	virtual void ApplySettings( KeyValues *inResourceData );
-	virtual void GetSettings( KeyValues *outResourceData );
-	virtual void OnThink();
-	virtual void Paint();
-	virtual void LayoutPanels();
-	virtual void AddPanel( Panel *pPanel );
-
-protected:
-	unsigned char m_QueueData[0x18c - sizeof( Panel )];
-	float m_flAddDelay;
-	float m_flNextAddTime;
-};
-}
-
 class ScrollTextLabel : public vgui::Label
 {
-	DECLARE_CLASS_SIMPLE( ScrollTextLabel, vgui::Label );
+	DECLARE_CLASS_SIMPLE( ScrollTextLabel, Label );
 public:
 	ScrollTextLabel( vgui::Panel *parent, const wchar_t *pszText, vgui::HFont hFont, float flScrollStartDelay, float flFadeDelay, float flFadeDuration, bool bSelfFade ) :
 		BaseClass( parent, "", L"" ), m_nCurChar( 0 ), m_flScrollStartTime( flScrollStartDelay ), m_flCharPeriod( 0.02f )
@@ -131,7 +107,7 @@ private:
 
 class CBootUpSequenceFiles : public vgui::QueuePanel
 {
-	DECLARE_CLASS_SIMPLE( CBootUpSequenceFiles, vgui::QueuePanel );
+	DECLARE_CLASS_SIMPLE( CBootUpSequenceFiles, QueuePanel );
 public:
 	CBootUpSequenceFiles( vgui::Panel *parent ) : BaseClass( parent, "CBootUpSequenceFiles" )
 	{
@@ -157,15 +133,19 @@ public:
 
 	void Start()
 	{
-		m_flAddDelay = m_flAddDelayVar;
+		m_flCurrentAddDelay = m_flAddDelay;
 		m_flNextAddTime = gpGlobals->curtime + m_flDelayStart;
 	}
 
 	int GetFilesToShow() const { return m_iFilesToShow; }
 
+public:
+	float m_flCurrentAddDelay;
+	float m_flNextAddTime;
+
 private:
 	CPanelAnimationVar( int, m_iFilesToShow, "filestoshow", "10" );
-	CPanelAnimationVar( float, m_flAddDelayVar, "adddelay", "0.35" );
+	CPanelAnimationVar( float, m_flAddDelay, "adddelay", "0.35" );
 	CPanelAnimationVar( float, m_flDelayStart, "delaystart", "5.0" );
 
 	CUtlVector< vgui::Panel * > m_PendingPanels;
@@ -173,7 +153,7 @@ private:
 
 class CBootUpSequenceActivation : public vgui::SectionedListPanel
 {
-	DECLARE_CLASS_SIMPLE( CBootUpSequenceActivation, vgui::SectionedListPanel );
+	DECLARE_CLASS_SIMPLE( CBootUpSequenceActivation, SectionedListPanel );
 public:
 	CBootUpSequenceActivation( vgui::Panel *parent, int nPhase ) : BaseClass( parent, "CBootUpSequenceActivation" )
 	{
@@ -196,7 +176,7 @@ private:
 
 class CHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 {
-	DECLARE_CLASS_SIMPLE( CHudBootUpSequence, vgui::EditablePanel );
+	DECLARE_CLASS_SIMPLE( CHudBootUpSequence, EditablePanel );
 public:
 	CHudBootUpSequence( const char *pElementName ) :
 		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudBootUpSequence" )
@@ -267,7 +247,7 @@ void CBootUpSequenceFiles::OnThink()
 {
 	BaseClass::OnThink();
 
-	if ( m_flAddDelay + m_flNextAddTime < gpGlobals->curtime && m_PendingPanels.Count() )
+	if ( m_flNextAddTime + m_flCurrentAddDelay < gpGlobals->curtime && m_PendingPanels.Count() )
 	{
 		m_PendingPanels[0]->SetEnabled( true );
 		m_PendingPanels[0]->SetParent( this );
@@ -286,7 +266,7 @@ void CHudBootUpSequence::Paint()
 	int nTall = ScreenHeight();
 	m_nSuitTall = nTall / 2;
 	m_nSuitWide = m_nSuitTall / 2;
-	m_nSuitX = ScreenWidth() - m_nSuitWide * 1.5f;
+	m_nSuitX = ScreenWidth() - m_nSuitWide * 1.5;
 	m_nSuitY = m_nSuitTall - m_nSuitTall / 2;
 
 	surface()->DrawSetTexture( m_nTextureId );
@@ -350,7 +330,7 @@ void CBootUpSequenceActivation::OnThink()
 			HudArmorBootUp();
 			break;
 		case 1:
-			HudBootUpPhase1();
+			HudDamageTypeBootUp();
 			break;
 		case 2:
 			HudHealthBootUp();
@@ -419,10 +399,21 @@ void CHudBootUpSequence::CreateActivationPanels()
 		}
 
 		pPanel->SetAlpha( 0 );
-		pController->RunAnimationCommand( pPanel, "Alpha", 255.0f, flStartTime, 1.0f, AnimationController::INTERPOLATOR_DEACCEL );
-		pController->RunAnimationCommand( pPanel, "Alpha", 0.0f, flStartTime + flDuration, 0.25f, AnimationController::INTERPOLATOR_DEACCEL );
+		pController->QueueAnimationCommand( pPanel, "Alpha", 255.0f, flStartTime, 1.0f, AnimationController::INTERPOLATOR_DEACCEL );
+		pController->QueueAnimationCommand( pPanel, "Alpha", 0.0f, flStartTime + flDuration, 0.25f, AnimationController::INTERPOLATOR_DEACCEL );
 		m_Panels.AddToTail( pPanel );
 		nPhase++;
+	}
+}
+
+FORCEINLINE void AddFilePanels( CBootUpSequenceFiles *pFiles )
+{
+	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
+	{
+		char szPath[8];
+		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
+		if ( g_pVGuiLocalize->Find( szPath ) )
+			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
 	}
 }
 
@@ -453,10 +444,10 @@ void CHudBootUpSequence::CreateTextPanels()
 	m_Panels.AddToTail( pStandby );
 	m_Panels.AddToTail( pFiles );
 
-	pController->RunAnimationCommand( this, "SuitColor", m_cWarnBrightTextFGColor, 12.5f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( this, "SuitColor", m_cWarnTextFGColor, 13.6f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( this, "SuitColor", m_cNormalBrightTextFGColor, 15.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
-	pController->RunAnimationCommand( this, "SuitColor", Color( 0, 0, 0, 0 ), 45.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "SuitColor", m_cWarnBrightTextFGColor, 12.5f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "SuitColor", m_cWarnTextFGColor, 13.6f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "SuitColor", m_cNormalBrightTextFGColor, 15.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+	pController->QueueAnimationCommand( this, "SuitColor", Color( 0, 0, 0, 0 ), 45.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 
 	g_pVGuiLocalize->AddFile( "resource/bootup_%language%.txt", "GAME", true );
 
@@ -464,13 +455,7 @@ void CHudBootUpSequence::CreateTextPanels()
 		pFiles->ApplySettings( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) );
 	pFiles->Start();
 
-	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
-	{
-		char szPath[8];
-		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
-		if ( g_pVGuiLocalize->Find( szPath ) )
-			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
-	}
+	AddFilePanels( pFiles );
 }
 
 void CHudBootUpSequence::Start()
@@ -567,3 +552,5 @@ void CHudBootUpSequence::OnThink()
 		hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP_DONE );
 	}
 }
+
+static_assert( offsetof( CBootUpSequenceFiles, m_flCurrentAddDelay ) == 0x190, "retail offset" );

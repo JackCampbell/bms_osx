@@ -46,10 +46,7 @@ def main():
     start = min((int(m.group(1), 16) for m in re.finditer(r'^\s*([0-9a-f]+):\s+\S', out, re.M) if 'R_386' not in m.group(0)), default=0)
     relocs = {k - start: v for k, v in relocs.items()}
     open(prefix + '.ours', 'w').write('\n'.join(skel_lines(fn['code'], 0, relocs)) + '\n')
-    names = {}
-    for row in calls.csv.reader(open(calls.CSV)):
-        if row and row[0].startswith('0x') and row[3]:
-            names[int(row[0], 16)] = row[3]
+    names = calls.map_names()
     names.update(calls.lane_names())
     names.update(calls.plt_names())
     R = fm.load_retail(lane.RETAIL)

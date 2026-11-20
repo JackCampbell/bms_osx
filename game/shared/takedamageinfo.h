@@ -326,6 +326,7 @@ inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 inline void	CTakeDamageInfo::ScaleDamageForce( float flScaleAmount )
 {
 	m_vecDamageForce *= flScaleAmount;
+	SetDamageForce( m_vecDamageForce );
 }
 
 inline float CTakeDamageInfo::GetDamageForForceCalc() const

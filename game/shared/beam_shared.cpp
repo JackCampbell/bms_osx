@@ -42,6 +42,8 @@ public:
 	DECLARE_CLASS( CInfoTarget, CPointEntity );
 
 	void	Spawn( void );
+	virtual int UpdateTransmitState();
+#line 45
 };
 
 //info targets are like point entities except you can force them to spawn on the client
@@ -53,6 +55,18 @@ void CInfoTarget::Spawn( void )
 	{
 		SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Always transmitted to clients
+//-----------------------------------------------------------------------------
+int CInfoTarget::UpdateTransmitState()
+{
+	// Spawn flags 2 means we always transmit
+	if ( HasSpawnFlags(0x02) )
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	return BaseClass::UpdateTransmitState();
+#line 56
 }
 
 LINK_ENTITY_TO_CLASS( info_target, CInfoTarget );

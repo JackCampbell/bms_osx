@@ -313,4 +313,12 @@ inline bool IsEntityQAngleVelReasonable( const QAngle &q )
 
 extern bool CheckEmitReasonablePhysicsSpew();
 
+inline bool IsPushableMoveType( int nMoveType )
+{
+	if ( nMoveType == MOVETYPE_PUSH || nMoveType == MOVETYPE_NONE || 
+		nMoveType == MOVETYPE_VPHYSICS || nMoveType == MOVETYPE_NOCLIP )
+		return false;
+	return true;
+}
+
 #endif // BASEENTITY_SHARED_H

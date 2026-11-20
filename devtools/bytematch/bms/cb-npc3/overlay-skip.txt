@@ -10,3 +10,7 @@ server-r2-networkarray-construct.patch
 server-r2-networkvar-flags.patch
 cb-ai-detonator-damage-radius.patch
 cb-npc3-cb-ai-blastrain-nihilanth-counters.patch
+cb-npc2-beam-damagetype.patch
+cb-npc2-cb-ai-motortracks.patch
+cb-npc2-cb-ai-baselandvehicle.patch
+cb-ai-cb-world-botai-unknown96c-accessor.patch

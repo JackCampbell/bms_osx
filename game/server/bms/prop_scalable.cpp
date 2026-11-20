@@ -5,14 +5,14 @@
 //=============================================================================//
 
 #include "cbase.h"
-#include "baseentity.h"
+#include "props.h"
 
 #define COREBALL_MODEL "models/props_combine/coreball.mdl"
 
-class CPropScalable : public CBaseAnimating
+class CPropScalable : public CDynamicProp
 {
 public:
-	DECLARE_CLASS( CPropScalable, CBaseAnimating );
+	DECLARE_CLASS( CPropScalable, CDynamicProp );
 	DECLARE_DATADESC();
 	DECLARE_SERVERCLASS();
 
@@ -79,7 +79,8 @@ CPropScalable::CPropScalable( void )
 	m_flScaleY = 1.0f;
 	m_flScaleZ = 1.0f;
 
-	UseClientSideAnimation();
+	if ( g_pGameRules->IsMultiplayer() )
+		UseClientSideAnimation();
 }
 
 void CPropScalable::Spawn( void )
@@ -103,6 +104,9 @@ void CPropScalable::Spawn( void )
 		PrecacheModel( szModel );
 		SetModel( szModel );
 	}
+
+	if ( !strcmp( STRING( GetModelName() ), "props_am\\am_blind_animated.mdl" ) )
+		Warning( "Spawning blinds!\n" );
 
 	SetMoveType( MOVETYPE_NONE );
 

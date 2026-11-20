@@ -80,7 +80,7 @@ C_NewXogGlobal::C_NewXogGlobal() : m_bEnabled( true ), m_iXogType( XOG_TYPE_GLOB
 
 void C_NewXogGlobal::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetRenderMode( kRenderNone );
 }
@@ -259,7 +259,7 @@ C_NewXogVolume::C_NewXogVolume() : m_bEnabled( true ), m_iXogType( 0 )
 
 void C_NewXogVolume::Spawn( void )
 {
-	MarkMessageReceived();
+	BaseClass::Spawn();
 	SetSolid( SOLID_NONE );
 	SetRenderMode( kRenderNone );
 }

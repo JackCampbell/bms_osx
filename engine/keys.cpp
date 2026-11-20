@@ -42,7 +42,7 @@ struct KeyInfo_t
 // Current keypress state
 //-----------------------------------------------------------------------------
 static KeyInfo_t	s_pKeyInfo[BUTTON_CODE_LAST];
-
+static ButtonCode_t	s_toggleConsoleKeyCode = BUTTON_CODE_NONE;
 
 //-----------------------------------------------------------------------------
 // Trap mode is used by the keybinding UI
@@ -90,8 +90,13 @@ void Key_SetBinding( ButtonCode_t keynum, const char *pBinding )
 	pNewBinding = (char *)new char[ l+1 ];
 	Q_strncpy( pNewBinding, pBinding, l + 1 );
 	pNewBinding[l] = 0;
+	if ( !Q_strcmp( "toggleconsole", pBinding ) )
+	{
+		s_toggleConsoleKeyCode = keynum;
+	}
 	s_pKeyInfo[keynum].m_pKeyBinding = pNewBinding;	
 }
+#line 95
 
 /*
 ===================
@@ -323,7 +328,11 @@ void Key_WriteBindings( CUtlBuffer &buf )
 		buf.Printf( "bind \"%s\" \"%s\"\n", g_pInputSystem->ButtonCodeToString( (ButtonCode_t)i ), s_pKeyInfo[i].m_pKeyBinding );
 	}
 }
-
+ButtonCode_t Key_ButtonCodeForToggleConsole( void )
+{
+	return s_toggleConsoleKeyCode;
+}
+#line 327
 
 /*
 ============
@@ -510,7 +519,7 @@ bool Key_CheckDoneTrapping( ButtonCode_t& code )
 
 	code = s_nTrapKey;
 	s_nTrapKey = BUTTON_CODE_INVALID;
-
+	if ( code >= STEAMCONTROLLER_FIRST && code <= STEAMCONTROLLER_LAST ) code = KEY_ESCAPE;
 	// Reset since we retrieved the results
 	s_bDoneTrapping = false;
 	return true;

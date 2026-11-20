@@ -345,6 +345,14 @@ bool CFlexSceneFileManager::Init()
 	FindSceneFile( NULL, "phonemes", true );
 	FindSceneFile( NULL, "phonemes_weak", true );
 	FindSceneFile(NULL,  "phonemes_strong", true );
+	FindSceneFile( NULL, "humans/scientist/expressions_scientist", true );
+	FindSceneFile( NULL, "humans/scientist_female/expresssions_scientist_female", true );
+	FindSceneFile( NULL, "humans/marine/marine", true );
+	FindSceneFile( NULL, "humans/guard/guard", true );
+	FindSceneFile( NULL, "eli/expressions_eli", true );
+	FindSceneFile( NULL, "kleiner/expresssions_kleiner", true );
+	FindSceneFile( NULL, "common_expressions", true );
+#line 348
 
 #if defined( HL2_CLIENT_DLL )
 	FindSceneFile( NULL, "random", true );

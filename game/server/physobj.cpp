@@ -24,6 +24,8 @@
 #include "collisionutils.h"
 #include "decals.h"
 #include "bone_setup.h"
+#include "bms_player.h"
+#line 27
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -387,6 +389,9 @@ BEGIN_DATADESC( CPhysBox )
 	DEFINE_INPUTFUNC( FIELD_VOID, "DisableMotion", InputDisableMotion ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDrop", InputForceDrop ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFloating", InputDisableFloating ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnablePhyscannonPickup", InputEnablePhyscannonPickup ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisablePhyscannonPickup", InputDisablePhyscannonPickup ),
+#line 390
 
 	// Function pointers
 	DEFINE_ENTITYFUNC( BreakTouch ),
@@ -556,7 +561,7 @@ int CPhysBox::ObjectCaps()
 	}
 	else if ( !HasSpawnFlags( SF_PHYSBOX_IGNOREUSE ) )
 	{
-		if ( CBasePlayer::CanPickupObject( this, 35, 128 ) )
+		if ( CBlackMesaPlayer::CanPickupObject( this, 35, 128 ) )
 		{
 			caps |= FCAP_IMPULSE_USE;
 		}
@@ -706,6 +711,17 @@ void CPhysBox::InputForceDrop( inputdata_t &inputdata )
 void CPhysBox::Move( const Vector &direction )
 {
 	VPhysicsGetObject()->ApplyForceCenter( direction );
+}
+
+void CPhysBox::InputEnablePhyscannonPickup( inputdata_t &inputdata )
+{
+	AddSpawnFlags( SF_PHYSBOX_ENABLE_ON_PHYSCANNON );
+}
+
+void CPhysBox::InputDisablePhyscannonPickup( inputdata_t &inputdata )
+{
+	RemoveSpawnFlags( SF_PHYSBOX_ENABLE_ON_PHYSCANNON );
+#line 709
 }
 
 // Update the visible representation of the physic system's representation of this object
@@ -1265,7 +1281,7 @@ public:
 	{ 
 		int caps = BaseClass::ObjectCaps() | FCAP_WCEDIT_POSITION;
 
-		if ( CBasePlayer::CanPickupObject( this, 35, 128 ) )
+		if ( CBlackMesaPlayer::CanPickupObject( this, 35, 128 ) )
 		{
 			caps |= FCAP_IMPULSE_USE;
 		}

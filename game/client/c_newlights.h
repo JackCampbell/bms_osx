@@ -150,6 +150,7 @@ public:
 	virtual void	OnDataChanged( DataUpdateType_t type );
 
 	void		UpdateGodRays( void );
+	void		UpdateGodRaysInline( void );
 
 	bool		m_bLightEnv;
 	float		m_fPushbackDist;
@@ -188,10 +189,11 @@ public:
 	virtual void	UpdateVisibility();
 
 	virtual bool			ShouldDraw() { return m_bEnabled; }
-	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
+	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_DEFERRED_LIGHTS; }
 	virtual int				DrawModel( int flags );
 
 	void		SetupCookieTexture( void );
+	void		SetupCookieTextureInline( void );
 	void		UpdateLight( void );
 	void		UpdateGodRays( void );
 
@@ -271,7 +273,7 @@ public:
 	virtual void	UpdateVisibility();
 
 	virtual bool			ShouldDraw() { return m_bEnabled; }
-	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
+	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_DEFERRED_LIGHTS; }
 	virtual int				DrawModel( int flags );
 
 	void		SetupCookieTexture( void );

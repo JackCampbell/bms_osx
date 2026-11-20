@@ -1,0 +1,13 @@
+diff --git a/game/client/bms/init_0204_ClientRenderTargets001.cpp b/game/client/bms/init_0204_ClientRenderTargets001.cpp
+index d9161fbd8..f16b42c95 100644
+--- a/game/client/bms/init_0204_ClientRenderTargets001.cpp
++++ b/game/client/bms/init_0204_ClientRenderTargets001.cpp
+@@ -40,7 +40,7 @@ EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CBlackMesaRenderTargets, IClientRenderTargets
+ void CBlackMesaRenderTargets::ShutdownClientRenderTargets()
+ {
+ 	m_HudTexture.Shutdown();
+-	GetBlackMesaViewRender()->LevelShutdown();
++	GetBlackMesaViewRender()->ShutdownPostProcessRenderTargets();
+ 	BaseClass::ShutdownClientRenderTargets();
+ }
+ 

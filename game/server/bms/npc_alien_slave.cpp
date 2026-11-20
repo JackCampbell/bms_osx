@@ -168,18 +168,20 @@ void CNPC_AlienSlave::TraceAttack( const CTakeDamageInfo &inputInfo, const Vecto
 
 void CNPC_AlienSlave::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( !m_bIsPossessed && info.GetAttacker() )
+	if ( !m_bIsPossessed )
 	{
 		CBaseEntity *pAttacker = info.GetAttacker();
-
-		CBaseEntity *pEntity;
-		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		if ( pAttacker )
 		{
-			CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pEntity );
-			if ( pSlave && pSlave->FVisible( this, MASK_BLOCKLOS ) && pSlave->FVisible( pAttacker, MASK_BLOCKLOS ) && !pSlave->m_bIsPossessed )
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
-				pSlave->m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
-				pSlave->m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_friendly_killed_min.GetInt(), sk_alien_slave_angry_points_friendly_killed_max.GetInt() );
+				CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pEntity );
+				if ( pSlave && pSlave->FVisible( this, MASK_BLOCKLOS ) && pSlave->FVisible( pAttacker, MASK_BLOCKLOS ) && !pSlave->m_bIsPossessed )
+				{
+					pSlave->m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
+					pSlave->m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_friendly_killed_min.GetInt(), sk_alien_slave_angry_points_friendly_killed_max.GetInt() );
+				}
 			}
 		}
 	}
@@ -266,8 +268,13 @@ Vector CNPC_AlienSlave::BodyTarget( const Vector &posSrc, bool bNoisy )
 
 float CNPC_AlienSlave::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 {
-	if ( GetActivity() == ACT_RANGE_ATTACK1 && sk_alien_slave_charge_time.GetFloat() > 0.0f )
-		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_alien_slave_charge_time.GetFloat();
+	switch ( GetActivity() )
+	{
+	case ACT_RANGE_ATTACK1:
+		if ( sk_alien_slave_charge_time.GetFloat() > 0.0f )
+			return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * sk_alien_slave_charge_time.GetFloat();
+		break;
+	}
 
 	return BaseClass::SequenceDuration( pStudioHdr, iSequence );
 }
@@ -403,7 +410,7 @@ int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		float flScale;
 		if ( newInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
 			flScale = sk_alien_slave_357_dmg_scale.GetFloat();
-		else if ( newInfo.GetDamageType() & DMG_BUCKSHOT )
+		else if ( info.GetDamageType() & DMG_BUCKSHOT )
 			flScale = sk_alien_slave_buckshot_dmg_scale.GetFloat();
 		else
 			flScale = sk_alien_slave_bullet_dmg_scale.GetFloat();
@@ -413,21 +420,23 @@ int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
 
-	if ( !m_bIsPossessed && nRet > 0 && m_iHealth - nRet > 0 && newInfo.GetAttacker() )
+	if ( !m_bIsPossessed && nRet > 0 && m_iHealth - nRet > 0 )
 	{
 		CBaseEntity *pAttacker = newInfo.GetAttacker();
-
-		m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
-		m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_injured_min.GetInt(), sk_alien_slave_angry_points_injured_max.GetInt() );
-
-		CBaseEntity *pEntity;
-		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+		if ( pAttacker )
 		{
-			CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pEntity );
-			if ( pSlave && pSlave->FVisible( this, MASK_BLOCKLOS ) && pSlave->FVisible( pAttacker, MASK_BLOCKLOS ) && !pSlave->m_bIsPossessed )
+			m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
+			m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_injured_min.GetInt(), sk_alien_slave_angry_points_injured_max.GetInt() );
+
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
-				pSlave->m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
-				pSlave->m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_friendly_injured_min.GetInt(), sk_alien_slave_angry_points_friendly_injured_max.GetInt() );
+				CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pEntity );
+				if ( pSlave && pSlave->FVisible( this, MASK_BLOCKLOS ) && pSlave->FVisible( pAttacker, MASK_BLOCKLOS ) && !pSlave->m_bIsPossessed )
+				{
+					pSlave->m_bIsInFearOfClass[ pAttacker->Classify() ] = true;
+					pSlave->m_nAngryMessagePoints += RandomInt( sk_alien_slave_angry_points_friendly_injured_min.GetInt(), sk_alien_slave_angry_points_friendly_injured_max.GetInt() );
+				}
 			}
 		}
 	}
@@ -695,22 +704,19 @@ float CNPC_AlienSlave::InnateRange1MaxRange()
 
 bool CNPC_AlienSlave::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &targetPos, bool bSetConditions )
 {
-	Vector vecShootPos = ownerPos + GetViewOffset();
-
 	Ray_t ray;
-	ray.Init( vecShootPos, targetPos );
+	ray.Init( ownerPos + GetViewOffset(), targetPos );
 	CBreakGlassFilter filter( ray, this, false );
 
 	trace_t tr;
-	UTIL_TraceHull( vecShootPos, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
+	UTIL_TraceHull( ray.m_Start, targetPos, Vector( -2, -2, -2 ), Vector( 2, 2, 2 ), MASK_SHOT, &filter, &tr );
 
-	CBaseEntity *pHitEntity = tr.m_pEnt;
-	if ( pHitEntity == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( pHitEntity ) )
+	if ( tr.m_pEnt == GetEnemy() || tr.fraction == 1.0 || IsPlayerHoldingItem( tr.m_pEnt ) )
 		return true;
 
-	if ( pHitEntity && pHitEntity->MyCombatCharacterPointer() )
+	if ( tr.m_pEnt && tr.m_pEnt->MyCombatCharacterPointer() )
 	{
-		if ( IRelationType( pHitEntity ) == D_HT )
+		if ( IRelationType( tr.m_pEnt ) == D_HT )
 			return true;
 
 		if ( bSetConditions )
@@ -721,7 +727,7 @@ bool CNPC_AlienSlave::InnateWeaponLOSCondition( const Vector &ownerPos, const Ve
 	else if ( bSetConditions )
 	{
 		SetCondition( COND_WEAPON_SIGHT_OCCLUDED );
-		SetEnemyOccluder( pHitEntity );
+		SetEnemyOccluder( tr.m_pEnt );
 	}
 
 	return false;
@@ -1080,19 +1086,16 @@ void CNPC_AlienSlave::SetAlienControllerOwner( const CBaseEntity *pOwner )
 
 void CNPC_AlienSlave::NotifyAboutAlienControllerOwnerRelease( const CBaseEntity *pOwner )
 {
-	if ( !m_bIsInitiallyPassive || !m_bIsPossessed || m_hAlienControllerOwner.Get() != pOwner )
-		return;
+	if ( m_bIsInitiallyPassive && m_bIsPossessed && m_hAlienControllerOwner.Get() == pOwner && !const_cast< CBaseEntity * >( pOwner )->IsAlive() )
+	{
+		if ( m_hAlienControllerOwner )
+			m_hAlienControllerOwner = NULL;
 
-	if ( const_cast< CBaseEntity * >( pOwner )->IsAlive() )
-		return;
+		if ( !sk_alien_slave_remain_possessed.GetBool() )
+			m_bIsPossessed = false;
 
-	if ( m_hAlienControllerOwner )
-		m_hAlienControllerOwner = NULL;
-
-	if ( !sk_alien_slave_remain_possessed.GetBool() )
-		m_bIsPossessed = false;
-
-	CapabilitiesRemove( bits_CAP_FRIENDLY_DMG_IMMUNE );
+		CapabilitiesRemove( bits_CAP_FRIENDLY_DMG_IMMUNE );
+	}
 }
 
 CNPC_AlienSlave::CBreakGlassFilter::CBreakGlassFilter( Ray_t &ray, CBaseEntity *pOwner, bool bDamageGlass )

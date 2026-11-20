@@ -1251,6 +1251,25 @@ void ConvertImageFormat_RGBA16161616F_To_RGBA16161616( float16 *pSrcImage, unsig
 	}
 }
 
+void ConvertImageFormat_RGBA16161616F_To_RGBA8888( float16 *pSrcImage, uint8 *pDstImage, int width, int height )
+{
+	int srcSize = width * height * 4;
+	float16 *pSrcEnd = pSrcImage + srcSize;
+	float16 *pSrcScan = pSrcImage;
+	uint8 *pDstScan = pDstImage;
+	for( ; pSrcScan < pSrcEnd; pSrcScan += 4, pDstScan += 4 )
+	{
+		uint8 r = ( uint8 )( min( pSrcScan[0].GetFloat(), 1.0f ) * 255.0f );
+		uint8 g = ( uint8 )( min( pSrcScan[1].GetFloat(), 1.0f ) * 255.0f );
+		uint8 b = ( uint8 )( min( pSrcScan[2].GetFloat(), 1.0f ) * 255.0f );
+		uint8 a = ( uint8 )( min( pSrcScan[3].GetFloat(), 1.0f ) * 255.0f );
+		pDstScan[0] = r;
+		pDstScan[1] = g;
+		pDstScan[2] = b;
+		pDstScan[3] = a;
+	}
+}
+
 bool ConvertImageFormat( const uint8 *src, ImageFormat srcImageFormat,
  					     uint8 *dst, ImageFormat dstImageFormat, 
 						 int width, int height, int srcStride, int dstStride )
@@ -1289,6 +1308,12 @@ bool ConvertImageFormat( const uint8 *src, ImageFormat srcImageFormat,
 		{
 			Assert( srcStride == 0 && dstStride == 0 );
 			ConvertImageFormat_RGBA16161616F_To_RGBA16161616( ( float16 * )src, ( unsigned short * )dst, width, height );
+			return true;
+		}
+		if ( dstImageFormat == IMAGE_FORMAT_RGBA8888 )
+		{
+			Assert( srcStride == 0 && dstStride == 0 );
+			ConvertImageFormat_RGBA16161616F_To_RGBA8888( ( float16 * )src, dst, width, height );
 			return true;
 		}
 	}

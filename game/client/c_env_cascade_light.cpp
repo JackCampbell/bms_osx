@@ -11,12 +11,14 @@
 #include "engine/ivdebugoverlay.h"
 #include "debugoverlay_shared.h"
 #include "materialsystem/imaterialvar.h"
+#include "materialsystem/itexture.h"
 #include "view_shared.h"
 #include "iviewrender.h"
 #include "c_world.h"
 #include "materialsystem/materialsystem_config.h"
 #include "clienteffectprecachesystem.h"
 #include "tier0/vprof.h"
+#include "newrenderer.h"
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -1325,6 +1327,294 @@ Vector CCascadeLightManager::GetShadowDirection()
 // bSetup indicates whether to execute once per frame setup code, do this in the buildlist (1st pass) pass only
 // Needed since this will get called twice on PS3 if 2 pass drawing is on
 // bSetup = true otherwise
+void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup, bool bSetup )
+{
+	m_bUnknown992e = false;
+
+	static ConVarRef r_gbuffer_disable( "r_gbuffer_disable" );
+	if ( r_gbuffer_disable.GetInt() )
+		return;
+
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "csmStats" );
+
+	if ( m_nFramesSinceLevelInit < 10 )
+	{
+		m_nFramesSinceLevelInit++;
+		return;
+	}
+
+	s_Stats.Start();
+
+	m_bStateIsValid = false;
+	m_bCSMIsActive = false;
+
+	C_CascadeLight *pLight = C_CascadeLight::Get();
+	if ( !pLight )
+		return;
+
+	float flLightRadius[3] = { pLight->m_fLightRadius1, pLight->m_fLightRadius2, pLight->m_fLightRadius3 };
+
+	if ( cl_csm_volume_auto_mode_disabled.GetBool() && !pLight->m_bCSMVolumeManualMode && pLight->m_bXenMap && ( cl_csm_qualitymode.GetFloat() < 5.0f ) )
+	{
+		if ( m_bRenderTargetsAllocated )
+		{
+			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+			DeinitRenderTargets();
+			materials->FinishRenderTargetAllocation();
+		}
+		return;
+	}
+
+	if ( !cl_csm_enabled.GetBool() || !g_pMaterialSystemHardwareConfig->SupportsCascadedShadowMapping() )
+	{
+		cl_csm_enabled.SetValue( 0 );
+
+		if ( m_bRenderTargetsAllocated )
+		{
+			// This code path will only execute if CSM initializes successfully at startup, but is then disabled either from the console or a config/device change.
+			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+			DeinitRenderTargets();
+			materials->FinishRenderTargetAllocation();
+		}
+		
+		return;
+	}
+
+	if ( !m_bRenderTargetsAllocated )
+	{
+		// If shadow depth texture is now needed but wasn't allocated, allocate it. 
+		// (This is not a normal code path - it's only taken if the user turns on CSM from the console.)
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		InitRenderTargets();
+		materials->FinishRenderTargetAllocation();
+	}
+	else if ( m_nCurRenderTargetQualityMode != GetCSMQualityMode() )
+	{
+		DeinitRenderTargets();
+		
+		// Quality level has changed - recreate render targets as they may change size.
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		InitRenderTargets();
+		materials->FinishRenderTargetAllocation();
+	}
+	
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+
+	if ( !m_bRenderTargetsAllocated || !pLight )
+	{
+		m_curState.Reset();
+		m_curViewModelState.Reset();
+		m_staticState.Reset();
+	}
+	else
+	{
+		Vector vShadowDir( GetShadowDirection() );
+
+		color32 lightColor = pLight->GetColor();
+		int lightColorScale = pLight->GetColorScale();
+		
+		float flMaxStaticShadowDist = cl_csm_max_shadow_dist.GetFloat();
+		float flMaxShadowDist = cl_csm_max_shadow_dist.GetFloat();
+		if ( flMaxShadowDist <= 0.0f )
+		{
+			flMaxStaticShadowDist = pLight->GetMaxShadowDist();
+			flMaxShadowDist = flMaxStaticShadowDist;
+			CSMQualityMode_t nQualityMode = GetCSMQualityMode();
+			if ( nQualityMode > CSMQUALITY_MEDIUM )
+			{
+				if ( pLight->m_bXenMap )
+				{
+					if ( nQualityMode != CSMQUALITY_HIGH )
+						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1500.0f );
+					else
+						flMaxShadowDist = MIN( flMaxStaticShadowDist, 1200.0f );
+					flMaxStaticShadowDist = flMaxShadowDist;
+				}
+			}
+			else if ( nQualityMode == CSMQUALITY_VERY_LOW )
+			{
+				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
+				flMaxStaticShadowDist = Min( Max( flMaxShadowDist, 400.0f ), 500.0f );
+			}
+			else if ( nQualityMode == CSMQUALITY_LOW )
+			{
+				flMaxShadowDist = Min( flMaxStaticShadowDist, 300.0f );
+				flMaxStaticShadowDist = Min( Max( flMaxShadowDist, 400.0f ), 500.0f );
+			}
+			else if ( nQualityMode == CSMQUALITY_MEDIUM )
+			{
+				flMaxShadowDist = Min( flMaxStaticShadowDist, 600.0f );
+				flMaxStaticShadowDist = Min( Max( flMaxShadowDist, 400.0f ), 600.0f );
+			}
+
+			if ( flMaxShadowDist <= 0.0f )
+				flMaxShadowDist = flMaxStaticShadowDist = 400.0f;
+		}
+
+		SunLightState_t &staticLightState = m_staticState.m_CSMParallelSplit.GetLightState();
+		static float s_flNextStaticVolumeUpdate = -1.0f;
+		bool bUpdateStatic = false;
+		if ( !pLight->m_bCSMVolumeManualMode )
+		{
+			if ( gpGlobals->curtime > s_flNextStaticVolumeUpdate )
+			{
+				Vector vecOrigin = C_BasePlayer::GetLocalPlayer()->GetAbsOrigin();
+				staticLightState.m_vecStaticBoundsMin = Vector( vecOrigin.x - flMaxStaticShadowDist, vecOrigin.y - flMaxStaticShadowDist, pLight->m_vecSceneBounds_Min.z );
+				staticLightState.m_vecStaticBoundsMax = Vector( vecOrigin.x + flMaxStaticShadowDist, vecOrigin.y + flMaxStaticShadowDist, pLight->m_vecSceneBounds_Max.z );
+				staticLightState.m_bStaticBoundsValid = true;
+				s_flNextStaticVolumeUpdate = gpGlobals->curtime + cl_csm_volume_update_rate.GetFloat();
+				bUpdateStatic = true;
+			}
+		}
+		else
+		{
+			staticLightState.m_vecStaticBoundsMin = pLight->m_vecBounds_Min;
+			staticLightState.m_vecStaticBoundsMax = pLight->m_vecBounds_Max;
+			staticLightState.m_bStaticBoundsValid = pLight->m_bBoundsReady;
+		}
+
+
+
+		bool bRenderStatic = false;
+		if ( m_bUnknown993c || cl_csm_cascade_static_force_on.GetBool() )
+		{
+			if ( !staticLightState.m_bStaticBoundsValid )
+				return;
+
+			if ( cl_csm_cascade_static_cache_disable.GetBool() || pLight->m_bStaticCacheDirty )
+			{
+				pLight->m_bStaticCacheDirty = false;
+				bUpdateStatic = true;
+			}
+		}
+		else
+		{
+			pLight->m_bStaticCacheDirty = false;
+			bUpdateStatic = false;
+		}
+
+		CViewSetup viewModelViewSetup( viewSetup );
+		if ( bUpdateStatic )
+		{
+			m_staticState.Update( viewSetup, vShadowDir, lightColor, lightColorScale, flMaxStaticShadowDist, cl_csm_max_visible_dist.GetFloat(), 1, 0, GetCSMQualityMode(), true );
+			bRenderStatic = true;
+		}
+		else
+		{
+			flMaxShadowDist = clamp<float>( flMaxShadowDist, 1.0f, 10000.0f );
+			m_curState.Update( viewSetup, vShadowDir, lightColor, lightColorScale, flMaxShadowDist, cl_csm_max_visible_dist.GetFloat(), ( m_nUnknown9938 > 1 ) ? MAX_CSM_CASCADES : 1, 0, GetCSMQualityMode(), m_nUnknown9938 == 1 );
+
+			if ( m_bUnknown993d )
+			{
+				viewModelViewSetup.zNear = .5f;
+				viewModelViewSetup.zFar = cl_csm_viewmodel_farz.GetFloat();
+				m_curViewModelState.Update( viewModelViewSetup, vShadowDir, lightColor, lightColorScale, cl_csm_viewmodel_max_shadow_dist.GetFloat(), cl_csm_viewmodel_max_visible_dist.GetFloat(), 1, 3, GetCSMQualityMode(), true );
+			}
+		}
+
+		if ( cl_csm_convar_override.GetBool() )
+		{
+			int nColor[3];
+			UTIL_StringToIntArray( nColor, 3, cl_csm_shadow_color.GetString() );
+			float flIntensity = cl_csm_shadow_color_intensity.GetFloat();
+			Vector vColor( nColor[0] / 255.0f, nColor[1] / 255.0f, nColor[2] / 255.0f );
+			if ( cl_csm_shadow_color_GAMMA.GetBool() )
+			{
+				vColor.x = GammaToLinearFullRange( vColor.x ) * flIntensity * 3.0f;
+				vColor.y = GammaToLinearFullRange( vColor.y ) * flIntensity * 3.0f;
+				vColor.z = GammaToLinearFullRange( vColor.z ) * flIntensity * 3.0f;
+				flIntensity = 1.0f / g_pMaterialSystemHardwareConfig->GetLightMapScaleFactor();
+			}
+
+			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+			curParams.m_vLightColor.x = vColor.x;
+			curParams.m_vLightColor.y = vColor.y;
+			curParams.m_vLightColor.z = vColor.z;
+			curParams.m_vLightColor.w = flIntensity;
+			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
+			staticParams.m_vLightColor.x = vColor.x;
+			staticParams.m_vLightColor.y = vColor.y;
+			staticParams.m_vLightColor.z = vColor.z;
+			staticParams.m_vLightColor.w = flIntensity;
+		}
+
+		if ( !cl_csm_softshadow_override.GetBool() )
+		{
+			CascadedShadowMappingState_t &curParams = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+			for ( int i = 0; i < 3; i++ )
+			{
+				curParams.m_vecCascadeNearFarRadius[i].z = flLightRadius[i];
+				curParams.m_vecCascadeNearFarRadius[i].w = flLightRadius[i];
+			}
+			CascadedShadowMappingState_t &staticParams = staticLightState.m_SunLightShaderParams;
+			staticParams.m_vecCascadeNearFarRadius[0].z = flLightRadius[2];
+			staticParams.m_vecCascadeNearFarRadius[0].w = flLightRadius[2];
+		}
+
+		if ( cl_csm_capture_state.GetInt() )
+		{
+			if ( cl_csm_capture_state.GetInt() == 1 )
+				m_capturedState = m_curState;
+			else
+				m_capturedState = m_staticState;
+			cl_csm_capture_state.SetValue( 0 );
+		}
+
+		if ( cl_csm_clear_captured_state.GetInt() )
+		{
+			cl_csm_clear_captured_state.SetValue( 0 );
+			m_capturedState.Clear();
+		}
+
+		if ( bRenderStatic )
+		{
+			m_bUnknown992e = true;
+			RenderViews( m_staticState, false );
+		}
+
+		if ( m_nUnknown9938 > 0 )
+		{
+			if ( m_bStaticCacheDirty || cl_csm_cascade_dynamic_clear_everyframe.GetBool() )
+			{
+				pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+				pRenderContext->PushRenderTargetAndViewport( m_DummyColorTexture, m_ShadowDepthTexture, 0, 0, m_nDepthTextureResolution, m_nDepthTextureResolution );
+				pRenderContext->ClearBuffers( true, true, true );
+				pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+				pRenderContext->Bind( m_pMaterials[4] );
+				g_NewRenderer.m_pLightMesh2->Draw();
+				pRenderContext->PopRenderTargetAndViewport();
+			}
+
+			RenderViews( m_curState, false );
+
+			if ( m_bUnknown993d && cl_csm_viewmodel_shadows.GetBool() )
+			{
+				RenderViews( m_curViewModelState, true );
+			}
+		}
+
+		m_bCSMIsActive = true;
+		m_bStateIsValid = true;
+	}
+
+	if ( m_bCSMIsActive )
+	{
+		if ( cl_csm_debug_2d.GetBool() )
+		{
+			// Draw the text here so it doesn't lag 1 frame behind the other debug info
+			DrawTextDebugInfo();
+		}
+	}
+
+	m_bStateIsValid = m_bCSMIsActive;
+	m_bStaticCacheDirty = false;
+
+	s_Stats.End();
+	if ( nr_fps_spam.GetInt() > 0 )
+		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+}
+
 void CCascadeLightManager::UnlockAllShadowDepthTextures()
 {
 	if ( m_bCSMIsActive )
@@ -1380,6 +1670,122 @@ void CCascadeLightManager::CFullCSMState::Update( const CViewSetup &viewSetup, c
 bool CCascadeLightManager::GetUnknown992e() const
 {
 	return m_bUnknown992e;
+}
+
+void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool bViewModel )
+{
+	static ConVarRef nr_fps_spam( "nr_fps_spam" );
+	static NRPerfStats_t s_Stats( "csmStatsPP" );
+	s_Stats.Start();
+
+	CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+
+	if ( !IsEnabledAndActive() || !m_bStateIsValid )
+		return;
+
+	m_bCSMIsActive = true;
+
+	if ( !bViewModel )
+		pRenderContext->SetGBufferTexDepth( g_NewRenderer.m_GBufDepthRT );
+	else
+		pRenderContext->SetGBufferTexDepth( g_NewRenderer.m_GBufDepthRT2 );
+
+	int nWidth = m_ShadowBufferTexture->GetActualWidth();
+	int nHeight = m_ShadowBufferTexture->GetActualHeight();
+	int nTextureWidth = m_ShadowBufferTexture->GetActualWidth();
+	int nTextureHeight = m_ShadowBufferTexture->GetActualHeight();
+	float flScaleX = (float)nWidth / (float)nTextureWidth;
+	float flScaleY = (float)nHeight / (float)nTextureHeight;
+
+	pRenderContext->PushRenderTargetAndViewport( m_ShadowBufferTexture );
+	pRenderContext->ClearColor4ub( 255, 255, 255, 255 );
+	pRenderContext->ClearBuffers( true, true, true );
+	pRenderContext->CullMode( MATERIAL_CULLMODE_NONE );
+
+	if ( ( m_bUnknown993c || cl_csm_cascade_static_force_on.GetBool() ) && !cl_csm_cascade_static_ignore.GetBool() )
+	{
+		CascadedShadowMappingState_t &params = m_staticState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+		params.m_bIsRenderingViewModels = false;
+		params.m_matData1 = g_NewRenderer.m_GBufferState.m_matProjectionToWorld;
+		params.m_flData0 = flScaleX;
+		params.m_flData1 = flScaleY;
+		pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTextureStatic );
+		pRenderContext->DrawScreenSpaceRectangle( m_pMaterials[3], 0, 0, nWidth, nHeight, 0, 0, nWidth - 2, nHeight - 2, nWidth, nHeight );
+	}
+
+	if ( ( m_nUnknown9938 > 0 ) && !cl_csm_cascade_dynamic_ignore.GetBool() )
+	{
+		CascadedShadowMappingState_t &params = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+		params.m_bIsRenderingViewModels = false;
+		params.m_matData1 = g_NewRenderer.m_GBufferState.m_matProjectionToWorld;
+		params.m_flData0 = flScaleX;
+		params.m_flData1 = flScaleY;
+		pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTexture );
+		pRenderContext->DrawScreenSpaceRectangle( m_pMaterials[0], 0, 0, nWidth, nHeight, 0, 0, nWidth - 2, nHeight - 2, nWidth, nHeight );
+	}
+
+	pRenderContext->PopRenderTargetAndViewport();
+
+	if ( !bViewModel && !cl_csm_cascade_viewmodel_ignore.GetBool() )
+	{
+		if ( m_nCurRenderTargetQualityMode <= CSMQUALITY_MEDIUM )
+		{
+			CascadedShadowMappingState_t &params = m_staticState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+			params.m_bIsRenderingViewModels = false;
+			params.m_matData1 = g_NewRenderer.m_GBufferState.m_matData1;
+			params.m_flData0 = flScaleX;
+			params.m_flData1 = flScaleY;
+			pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTextureStatic );
+		}
+		else if ( m_nCurRenderTargetQualityMode == CSMQUALITY_HIGH )
+		{
+			CascadedShadowMappingState_t &params = m_curState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+			params.m_bIsRenderingViewModels = false;
+			params.m_matData1 = g_NewRenderer.m_GBufferState.m_matData1;
+			params.m_flData0 = flScaleX;
+			params.m_flData1 = flScaleY;
+			pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTexture );
+		}
+		else
+		{
+			CascadedShadowMappingState_t &params = m_curViewModelState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams;
+			params.m_bIsRenderingViewModels = false;
+			params.m_matData1 = g_NewRenderer.m_GBufferState.m_matData1;
+			params.m_flData0 = flScaleX;
+			params.m_flData1 = flScaleY;
+			pRenderContext->SetCascadedShadowMappingState( params, m_ShadowDepthTexture );
+		}
+
+		pRenderContext->PushRenderTargetAndViewport( m_ShadowBufferTexture, g_NewRenderer.m_GBufDepth, 0, 0, nWidth, nHeight );
+		pRenderContext->SetStencilEnable( true );
+		pRenderContext->SetStencilReferenceValue( 0xff );
+		pRenderContext->SetStencilCompareFunction( STENCILCOMPARISONFUNCTION_EQUAL );
+		pRenderContext->SetStencilPassOperation( STENCILOPERATION_KEEP );
+		pRenderContext->SetStencilZFailOperation( STENCILOPERATION_KEEP );
+		pRenderContext->SetStencilFailOperation( STENCILOPERATION_KEEP );
+		pRenderContext->SetStencilTestMask( 0xf0 );
+		pRenderContext->SetStencilWriteMask( 0 );
+		pRenderContext->DrawScreenSpaceRectangle( m_pMaterials[1], 0, 0, nWidth, nHeight, 0, 0, nWidth - 2, nHeight - 2, nWidth, nHeight );
+		pRenderContext->SetStencilEnable( false );
+		pRenderContext->PopRenderTargetAndViewport();
+	}
+
+	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );
+	pRenderContext->SetCascadedShadowMapping( m_bCSMIsActive );
+	if ( m_bCSMIsActive )
+	{
+		if ( m_nUnknown9938 > 0 )
+			pRenderContext->SetCascadedShadowMappingState( GetActiveState().m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, m_ShadowBufferTexture );
+		else
+			pRenderContext->SetCascadedShadowMappingState( m_staticState.m_CSMParallelSplit.GetLightState().m_SunLightShaderParams, m_ShadowBufferTexture );
+	}
+
+	m_bStateIsValid = m_bCSMIsActive;
+	pRenderContext->Flush();
+
+	s_Stats.End();
+	if ( nr_fps_spam.GetInt() > 0 )
+		DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
 }
 
 void CCascadeLightManager::BeginViewModelRendering()

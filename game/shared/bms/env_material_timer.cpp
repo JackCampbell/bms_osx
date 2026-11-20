@@ -5,6 +5,10 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifdef CLIENT_DLL
+#include "c_material_countdown.h"
+#endif
+#line 8
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -125,3 +129,39 @@ CMaterialCountdown::CMaterialCountdown()
 }
 
 #endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+
+static CUtlVector< C_MaterialCountdown * > s_MaterialCountdowns;
+
+IMPLEMENT_CLIENTCLASS( C_MaterialCountdown, DT_MaterialCountdown, CMaterialCountdown )
+
+BEGIN_RECV_TABLE( C_MaterialCountdown, DT_MaterialCountdown )
+	RecvPropFloat( RECVINFO( m_flEndTime ) ),
+	RecvPropFloat( RECVINFO( m_fLength ) ),
+	RecvPropBool( RECVINFO( m_bActive ) ),
+	RecvPropBool( RECVINFO( m_bStarted ) ),
+END_RECV_TABLE()
+
+BEGIN_DATADESC( C_MaterialCountdown )
+END_DATADESC()
+
+C_MaterialCountdown::~C_MaterialCountdown()
+{
+	s_MaterialCountdowns.FindAndRemove( this );
+}
+
+C_MaterialCountdown *GetMaterialCountdown()
+{
+	if ( s_MaterialCountdowns.Count() > 0 )
+		return s_MaterialCountdowns[0];
+
+	return NULL;
+}
+
+C_MaterialCountdown::C_MaterialCountdown()
+{
+	s_MaterialCountdowns.AddToTail( this );
+}
+
+#endif // CLIENT_DLL
