@@ -441,7 +441,7 @@ void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int
 Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr )
 {
 	Vector vecGrenadeVel = ( vecSpot2 - vecSpot1 );
-	float flGravity = sv_gravity.GetFloat();
+	float flGravity = sv_gravity.GetFloat() * flGravityScale;
 
 	trace_t tr;
 	if ( !ptr )
@@ -450,21 +450,21 @@ Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, 
 	float time = vecGrenadeVel.Length() / flSpeed;
 
 	Vector vecApex = vecSpot1 + ( vecSpot2 - vecSpot1 ) * 0.5f;
-	vecApex.z += 0.5f * flGravity * flGravityScale * ( time * 0.5f ) * ( time * 0.5f );
+	vecApex.z += 0.5f * flGravity * ( time * time ) * 0.25f;
 
 	UTIL_TraceHull( vecSpot1, vecApex, vecMins, vecMaxs, MASK_NPCSOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
-	if ( ptr->fraction == 1.0f )
+	if ( ptr->fraction != 1.0f )
 	{
-		UTIL_TraceHull( vecApex, vecSpot2, vecMins, vecMaxs, MASK_SOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
-		if ( ptr->fraction == 1.0f || ( flTolerance > 0.0f && ( ptr->endpos - vecSpot2 ).LengthSqr() >= flTolerance * flTolerance ) )
-		{
-			vecGrenadeVel = vecGrenadeVel * ( 1.0f / time );
-			vecGrenadeVel.z += flGravity * flGravityScale * time * 0.5f;
-			return vecGrenadeVel;
-		}
+		return vec3_origin;
+	}
+	UTIL_TraceHull( vecApex, vecSpot2, vecMins, vecMaxs, MASK_SOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
+	if ( ptr->fraction != 1.0f )
+	{
+		if ( flTolerance <= 0.0f || DotProduct( ptr->endpos - vecSpot2, ptr->endpos - vecSpot2 ) < flTolerance * flTolerance )
+			return vec3_origin;
 	}
 
-	return vec3_origin;
+	return Vector( vecGrenadeVel.x / time, vecGrenadeVel.y / time, vecGrenadeVel.z / time + flGravity * time * 0.5f );
 }
 
 bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAngles, CBaseAnimating *pFollow )
