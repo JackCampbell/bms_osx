@@ -587,11 +587,18 @@ public:
 		}
 		else if ( !strcmpi( pKey, "debris" ) )
 		{
-			int iDebris = atoi( pValue );
-			if ( iDebris == 0 )
+			switch ( atoi( pValue ) )
+			{
+			case 0:
 				pModel->collisionGroup = COLLISION_GROUP_INTERACTIVE;
-			else
-				pModel->collisionGroup = ( iDebris == 2 ) ? COLLISION_GROUP_NPC : COLLISION_GROUP_DEBRIS;
+				break;
+			case 2:
+				pModel->collisionGroup = COLLISION_GROUP_NPC;
+				break;
+			default:
+				pModel->collisionGroup = COLLISION_GROUP_DEBRIS;
+				break;
+			}
 			m_wroteCollisionGroup = true;
 #line 592
 		}
@@ -784,7 +791,7 @@ const char *GetMassEquivalent(float flMass)
 extern const char *GetMassEquivalent(float flMass);
 #endif
 
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 //=========================================================
 //=========================================================
 class CGameGibManager : public CBaseEntity
@@ -1147,7 +1154,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 			CBaseEntity *pBreakable = NULL;
 			
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 			if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 			{
@@ -1156,7 +1163,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 			if ( pBreakable )
 			{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() )
 				{
 					GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );
@@ -1264,7 +1271,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 				CBaseEntity *pBreakable = NULL;
 
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 				{
@@ -1277,7 +1284,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 				if ( pBreakable )
 				{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 					if ( GetGibManager() )
 					{
 						GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );
@@ -1605,7 +1612,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 			CBaseEntity *pBreakable = NULL;
 			
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 			if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 			{
@@ -1614,7 +1621,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 			if ( pBreakable )
 			{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() )
 				{
 					GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );
@@ -1746,7 +1753,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 				CBaseEntity *pBreakable = NULL;
 
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 				{
@@ -1755,7 +1762,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 				if( pBreakable )
 				{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 					if ( GetGibManager() )
 					{
 						GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );

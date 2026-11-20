@@ -724,6 +724,8 @@ CBaseCombatCharacter::CBaseCombatCharacter( void )
 	m_impactEnergyScale = 1.0f;
 
 	m_bForceServerRagdoll = ai_force_serverside_ragdolls.GetBool();
+	m_bForceServerGibs = false;
+#line 728
 
 #ifdef GLOWS_ENABLE
 	m_bGlowEnabled.Set( false );

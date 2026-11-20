@@ -28,10 +28,9 @@
 const float MAX_SPRITE_SCALE = 64.0f;
 const float MAX_GLOW_PROXY_SIZE = 64.0f;
 
+#if defined( CLIENT_DLL )
 LINK_ENTITY_TO_CLASS( env_sprite, CSprite );
 LINK_ENTITY_TO_CLASS( env_sprite_oriented, CSpriteOriented );
-#if !defined( CLIENT_DLL )
-LINK_ENTITY_TO_CLASS( env_glow, CSprite ); // For backwards compatibility, remove when no longer needed.
 #endif
 
 #if !defined( CLIENT_DLL )
@@ -172,6 +171,11 @@ BEGIN_NETWORK_TABLE( CSprite, DT_Sprite )
 	RecvPropBool( RECVINFO(m_bWorldSpaceScale) ),
 #endif
 END_NETWORK_TABLE()
+
+#if !defined( CLIENT_DLL )
+LINK_ENTITY_TO_CLASS( env_sprite, CSprite );
+LINK_ENTITY_TO_CLASS( env_glow, CSprite ); // For backwards compatibility, remove when no longer needed.
+#endif
 
 
 CSprite::CSprite()
@@ -839,6 +843,7 @@ const Vector& CSprite::GetRenderOrigin()
 #if !defined( CLIENT_DLL )
 IMPLEMENT_SERVERCLASS_ST( CSpriteOriented, DT_SpriteOriented )
 END_SEND_TABLE()
+LINK_ENTITY_TO_CLASS( env_sprite_oriented, CSpriteOriented );
 #else
 #undef CSpriteOriented
 IMPLEMENT_CLIENTCLASS_DT(C_SpriteOriented, DT_SpriteOriented, CSpriteOriented)

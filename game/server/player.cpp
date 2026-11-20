@@ -631,6 +631,8 @@ CBasePlayer::CBasePlayer( )
 	m_bDuckToggled = false;
 	m_bPhysicsWasFrozen = false;
 
+	m_bDuckEnabled = true;
+
 	// Used to mask off buttons
 	m_afButtonDisabled = 0;
 	m_afButtonForced = 0;
@@ -648,6 +650,9 @@ CBasePlayer::CBasePlayer( )
 	m_flMovementTimeForUserCmdProcessingRemaining = 0.0f;
 
 	m_flLastObjectiveTime = -1.f;
+	m_bHasWalkMovedSinceLastJump = false;
+	m_quickSwitchFire_originalWeapon = -1;
+#line 651
 }
 
 CBasePlayer::~CBasePlayer( )
@@ -4984,12 +4989,15 @@ void CBasePlayer::Spawn( void )
 
 	m_Local.m_bDucked = false;// This will persist over round restart if you hold duck otherwise. 
 	m_Local.m_bDucking = false;
+	m_bDuckEnabled = true;
     SetViewOffset( VEC_VIEW_SCALED( this ) );
 	Precache();
 	
 	m_bitsDamageType = 0;
 	m_bitsHUDDamage = -1;
 	SetPlayerUnderwater( false );
+	m_quickSwitchFire_originalWeapon = -1;
+#line 4994
 
 	m_iTrain = TRAIN_NEW;
 	
@@ -5069,8 +5077,6 @@ void CBasePlayer::Spawn( void )
 
 	// track where we are in the nav mesh
 	UpdateLastKnownArea();
-
-	m_weaponFiredTimer.Invalidate();
 }
 
 void CBasePlayer::Activate( void )
