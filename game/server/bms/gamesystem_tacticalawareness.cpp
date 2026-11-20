@@ -129,8 +129,7 @@ void CGameSystemTacticalAwareness::FrameUpdatePostEntityThink()
 			vecCenter = pPlayer->GetAbsOrigin();
 		}
 
-		bool bValid = vecCenter.IsValid();
-		if ( vecCenter == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !bValid )
+		if ( !vecCenter.IsValid() )
 			return;
 
 		ResetAwarenessData();

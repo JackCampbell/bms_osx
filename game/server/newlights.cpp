@@ -186,8 +186,8 @@ float			CNewLightDir::m_flEnvLightShadowPitch = 0;
 QAngle			CNewLightDir::m_EnvLightShadowAngles;
 
 CNewLightDir::CNewLightDir()
+	: m_fPushbackDist( 0.0f )
 {
-	m_fPushbackDist = 0;
 	m_bLightEnv = true;
 	m_bEnableGodRays = false;
 	m_fDensity = 1.0f;
@@ -630,23 +630,23 @@ BEGIN_DATADESC( CNewLightPoint )	// base CBaseEntity
 END_DATADESC()
 
 CNewLightPoint::CNewLightPoint()
+	: m_bThinking( false )
+	, m_bLEditorSelected( false )
+	, m_bEnabled( true )
+	, m_fIntensity( 5000.0f )
+	, m_fSpecMultiplier( 1.0f )
+	, m_fRange( 100.0f )
+	, m_tLightType( 0 )
+	, m_bHasShadow( false )
+	, m_tShadowLod( 0 )
+	, m_fShadowRadius( -1.0f )
+	, m_bShadowFaceX( true )
+	, m_bShadowFaceX_Minus( true )
+	, m_bShadowFaceY( true )
+	, m_bShadowFaceY_Minus( true )
+	, m_bShadowFaceZ( true )
+	, m_bShadowFaceZ_Minus( true )
 {
-	m_bThinking = false;
-	m_bLEditorSelected = false;
-	m_bEnabled = true;
-	m_fIntensity = 5000.0f;
-	m_fSpecMultiplier = 1.0f;
-	m_fRange = 100.0f;
-	m_tLightType = 0;
-	m_bHasShadow = false;
-	m_tShadowLod = 0;
-	m_fShadowRadius = -1.0f;
-	m_bShadowFaceX = true;
-	m_bShadowFaceX_Minus = true;
-	m_bShadowFaceY = true;
-	m_bShadowFaceY_Minus = true;
-	m_bShadowFaceZ = true;
-	m_bShadowFaceZ_Minus = true;
 	color32 col = { 255, 255, 255, 1 };
 	m_tColor = col;
 	m_fNearZ = 10.0f;
@@ -658,11 +658,11 @@ CNewLightPoint::CNewLightPoint()
 	m_pGodRaysTargetSettings = NULL;
 	m_flGodRaysTransitionStart = 0;
 	m_flGodRaysTransitionFraction = 0;
-	m_GodRaysStartSettings.m_bEnableGodRays = false;
+	memset( &m_GodRaysStartSettings, 0, sizeof( m_GodRaysStartSettings ) );
 	m_pTargetSettings = NULL;
 	m_flTransitionStart = 0;
 	m_flTransitionFraction = 0;
-	m_StartSettings.m_bEnabled = false;
+	memset( &m_StartSettings, 0, sizeof( m_StartSettings ) );
 	m_bThinking = false;
 	lightName = MAKE_STRING( "Unnamed CNewLightPoint" );
 	m_bLightnGodRayMode = 0;
@@ -721,12 +721,19 @@ void CNewLightPoint::Spawn()
 	SetSolid( SOLID_NONE );
 	SetCollisionGroup( BMSCOLLISION_GROUP_EDITOR );
 
-	float flSize;
 	if ( nr_light_spot_bbox_optimizie.GetInt() == 3 )
-		flSize = 16.0f;
+	{
+		Vector vecMax( 16.0f, 16.0f, 16.0f );
+		Vector vecMin( -16.0f, -16.0f, -16.0f );
+		SetCollisionBounds( vecMin, vecMax );
+	}
 	else
-		flSize = MIN( m_fRange, 8191.0f );
-	SetCollisionBounds( Vector( -flSize, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+	{
+		float flSize = MIN( m_fRange, 8191.0f );
+		Vector vecMax( flSize, flSize, flSize );
+		Vector vecMin( -flSize, -flSize, -flSize );
+		SetCollisionBounds( vecMin, vecMax );
+	}
 
 	SetThink( &CNewLightPoint::ThinkLight );
 	m_bThinking = false;
@@ -1093,28 +1100,28 @@ BEGIN_DATADESC( CNewLightSpot )	// base CBaseEntity
 END_DATADESC()
 
 CNewLightSpot::CNewLightSpot()
+	: m_bThinking( false )
+	, m_bLEditorSelected( false )
+	, m_bReverseDir( false )
+	, m_bEnabled( true )
+	, m_fIntensity( 5000.0f )
+	, m_fSpecMultiplier( 1.0f )
+	, m_fRange( 100.0f )
+	, phi( 0.0f )
+	, theta( 0.0f )
+	, angularFallOff( 0.0f )
+	, m_tLightType( 0 )
+	, m_bHasShadow( false )
+	, m_tShadowLod( 0 )
+	, m_fShadowRadius( -1.0f )
+	, m_fShadowFOV( 0.0f )
+	, m_nTexCookieFramesX( 1 )
+	, m_nTexCookieFramesY( 1 )
+	, m_fTexCookieFps( 0.0f )
+	, bTexCookieScrollMode( false )
+	, m_fTexCookieScrollSpeedU( 0.0f )
+	, m_fTexCookieScrollSpeedV( 0.0f )
 {
-	m_bThinking = false;
-	m_bLEditorSelected = false;
-	m_bReverseDir = false;
-	m_bEnabled = true;
-	m_fIntensity = 5000.0f;
-	m_fSpecMultiplier = 1.0f;
-	m_fRange = 100.0f;
-	phi = 0;
-	theta = 0;
-	angularFallOff = 0;
-	m_tLightType = 0;
-	m_bHasShadow = false;
-	m_tShadowLod = 0;
-	m_fShadowRadius = -1.0f;
-	m_fShadowFOV = 0;
-	m_nTexCookieFramesX = 1;
-	m_nTexCookieFramesY = 1;
-	m_fTexCookieFps = 0;
-	bTexCookieScrollMode = false;
-	m_fTexCookieScrollSpeedU = 0;
-	m_fTexCookieScrollSpeedV = 0;
 	color32 col = { 255, 255, 255, 1 };
 	m_tColor = col;
 	m_fNearZ = 10.0f;
@@ -1126,7 +1133,7 @@ CNewLightSpot::CNewLightSpot()
 	m_pTargetSettings = NULL;
 	m_flTransitionStart = 0;
 	m_flTransitionFraction = 0;
-	m_StartSettings.m_bEnabled = false;
+	memset( &m_StartSettings, 0, sizeof( m_StartSettings ) );
 	lightName = MAKE_STRING( "Unnamed CNewLightSpot" );
 	m_bSRO_Brush = true;
 	m_bSRO_StaticProp = true;
