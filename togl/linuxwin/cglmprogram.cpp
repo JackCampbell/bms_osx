@@ -1082,7 +1082,21 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 
 						GLint nLinked = 0;
 						gGL->glGetProgramiv( (GLuint)m_program, GL_LINK_STATUS, &nLinked );
-						if ( nLinked == GL_TRUE )
+						if ( nLinked != GL_TRUE )
+						{
+							GLint nLogLength = 0;
+							gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &nLogLength );
+							if ( nLogLength > 0 )
+							{
+								GLchar *pLog = (GLchar *)malloc( nLogLength );
+								gGL->glGetProgramInfoLog( (GLuint)m_program, nLogLength, NULL, pLog );
+								Warning( "!-- ToGL, Program, Link Error: [%s/%s]\n%s\n", vp->m_labelName, fp->m_labelName, pLog );
+								if ( Plat_IsInDebugSession() )
+									DebuggerBreak();
+								free( pLog );
+							}
+						}
+						else
 						{
 							if (bTimeShaderCompiles)
 							{
@@ -1095,18 +1109,6 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 							m_vertexProg = vp;
 							m_fragmentProg = fp;
 							return true;
-						}
-
-						GLint nLogLength = 0;
-						gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &nLogLength );
-						if ( nLogLength > 0 )
-						{
-							GLchar *pLog = (GLchar *)malloc( nLogLength );
-							gGL->glGetProgramInfoLog( (GLuint)m_program, nLogLength, NULL, pLog );
-							Warning( "!-- ToGL, Program, Link Error: [%s/%s]\n%s\n", vp->m_labelName, fp->m_labelName, pLog );
-							if ( Plat_IsInDebugSession() )
-								DebuggerBreak();
-							free( pLog );
 						}
 					}
 					else
