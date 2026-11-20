@@ -1,0 +1,365 @@
+diff --git a/game/server/bms/ai_basecolleague.cpp b/game/server/bms/ai_basecolleague.cpp
+index bea973185..6ef38da70 100644
+--- a/game/server/bms/ai_basecolleague.cpp
++++ b/game/server/bms/ai_basecolleague.cpp
+@@ -79,7 +79,7 @@ static inline int StudioEventIndex( const mstudioevent_t *pEvent )
+ }
+ 
+ BEGIN_DATADESC( CAI_BaseColleague )
+-	DEFINE_FUNCTION( Use ),
++	DEFINE_USEFUNC( Use ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),
+diff --git a/game/server/bms/env_tram_screen.cpp b/game/server/bms/env_tram_screen.cpp
+index 8ae28e1a0..aa950239f 100644
+--- a/game/server/bms/env_tram_screen.cpp
++++ b/game/server/bms/env_tram_screen.cpp
+@@ -216,6 +216,10 @@ END_SEND_TABLE()
+ // Retail layout (server_srv.so 26713286: factory, KeyValue, InputAttachScreenToPropTrain)
+ class CTramScreenLayoutCheck
+ {
++#ifdef POSIX
+ 	static_assert( sizeof( CTramScreen ) == 0x3a8, "" );
++#endif
++#ifdef POSIX
+ 	static_assert( offsetof( CBMS_FuncTrackTrain, m_hTramScreenListener ) == 0x440, "" );
++#endif
+ };
+diff --git a/game/server/bms/env_xen_portal.cpp b/game/server/bms/env_xen_portal.cpp
+index 0428a601b..1619eb69b 100644
+--- a/game/server/bms/env_xen_portal.cpp
++++ b/game/server/bms/env_xen_portal.cpp
+@@ -522,6 +522,12 @@ END_DATADESC()
+ 
+ LINK_ENTITY_TO_CLASS( env_xen_portal_template, CEnv_XenPortalTemplate );
+ 
++#ifdef POSIX
+ COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalEffect ) == 904 );
++#endif
++#ifdef POSIX
+ COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalMaker ) == 1116 );
++#endif
++#ifdef POSIX
+ COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
++#endif
+diff --git a/game/server/bms/misc_dead_hev.cpp b/game/server/bms/misc_dead_hev.cpp
+index 8602b4085..29570ad85 100644
+--- a/game/server/bms/misc_dead_hev.cpp
++++ b/game/server/bms/misc_dead_hev.cpp
+@@ -46,8 +46,8 @@ private:
+ };
+ 
+ BEGIN_DATADESC( CMiscDeadHEV )
+-	DEFINE_FUNCTION( TouchHEV ),
+-	DEFINE_FUNCTION( DeferredInitializationThink ),
++	DEFINE_ENTITYFUNC( TouchHEV ),
++	DEFINE_THINKFUNC( DeferredInitializationThink ),
+ 	DEFINE_FIELD( m_hLightSprite, FIELD_EHANDLE ),
+ 	DEFINE_KEYFIELD( m_spriteColor, FIELD_COLOR32, "spritecolor" ),
+ 	DEFINE_KEYFIELD( m_lightColor, FIELD_COLOR32, "lightcolor" ),
+@@ -172,5 +172,7 @@ void CMiscDeadHEV::ShutdownHEV( void )
+ // Retail layout (server_srv.so 26713286: constructor, DeferredInitializationThink)
+ class CMiscDeadHEVLayoutCheck
+ {
++#ifdef POSIX
+ 	static_assert( sizeof( CMiscDeadHEV ) == 0xc70, "" );
++#endif
+ };
+diff --git a/game/server/bms/misc_xen_shield.cpp b/game/server/bms/misc_xen_shield.cpp
+index 1c68ddbb3..342ea6880 100644
+--- a/game/server/bms/misc_xen_shield.cpp
++++ b/game/server/bms/misc_xen_shield.cpp
+@@ -70,12 +70,15 @@ public:
+ 		m_flHealingBeamNoiseAmplitude( 4.0f ),
+ 		m_flHealingBeamStartingWidth( 2.0f ),
+ 		m_flHealingBeamEndingWidth( 8.0f ),
+-		m_HealingBeamColor{ 255, 255, 255, 255 },
+ 		m_flLastPainTime( 0.0f ),
+ 		m_bCanBeDamagedOnlyWhileHealing( false ),
+ 		m_iStateCurrent( PYLON_STATE_NONE ),
+ 		m_bIsImmune( false )
+ 	{
++		m_HealingBeamColor.r = 255;
++		m_HealingBeamColor.g = 255;
++		m_HealingBeamColor.b = 255;
++		m_HealingBeamColor.a = 255;
+ 	}
+ 
+ 	virtual void Spawn( void );
+diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
+index 7234bdd78..f31463e27 100644
+--- a/game/server/bms/npc_beneathticle.cpp
++++ b/game/server/bms/npc_beneathticle.cpp
+@@ -695,7 +695,7 @@ BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
+ 	DEFINE_FIELD( m_bInterpTongueLen, FIELD_BOOLEAN ),	// +0xe94
+ 	DEFINE_FIELD( m_hPrey, FIELD_EHANDLE ),	// +0xe78
+ 	DEFINE_FIELD( m_bIsGlowing, FIELD_BOOLEAN ),	// +0xe48
+-	DEFINE_FUNCTION( BeneathicleThink ),
++	DEFINE_THINKFUNC( BeneathicleThink ),
+ 	DEFINE_KEYFIELD( m_flBeneathiclePullSpeed, FIELD_FLOAT, "TonguePullSpeed" ),	// +0xe50
+ 	DEFINE_KEYFIELD( m_flTongueLengthOverride, FIELD_FLOAT, "TongueLength" ),	// +0xe60
+ 	DEFINE_INPUTFUNC( FIELD_STRING, "GoToNextHeight", InputGoToNextHeight ),
+@@ -728,9 +728,15 @@ AI_END_CUSTOM_NPC()
+ 
+ CNPC_Beneathticle::CNPC_Beneathticle()
+ {
++#ifdef POSIX
+ 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_nStrikeAttachment ) == 0xe38 );
++#endif
++#ifdef POSIX
+ 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_bIsGlowing ) == 0xe48 );
++#endif
++#ifdef POSIX
+ 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_flInterpDuration ) == 0xea0 );
++#endif
+ 
+ 	m_nStrikeAttachment = -1;
+ 	m_poseTongueHeight = -1;
+diff --git a/game/server/bms/npc_boid.cpp b/game/server/bms/npc_boid.cpp
+index 7c8569a75..e2a1aded6 100644
+--- a/game/server/bms/npc_boid.cpp
++++ b/game/server/bms/npc_boid.cpp
+@@ -126,11 +126,11 @@ BEGIN_DATADESC( CNPC_FlockingFlyer )
+ 	DEFINE_FIELD( m_flLastBlockedTime, FIELD_TIME ),
+ 	DEFINE_FIELD( m_flFakeBlockedTime, FIELD_TIME ),
+ 	DEFINE_FIELD( m_flAlertTime, FIELD_TIME ),
+-	DEFINE_FUNCTION( IdleThink ),
+-	DEFINE_FUNCTION( Start ),
+-	DEFINE_FUNCTION( FlockLeaderThink ),
+-	DEFINE_FUNCTION( FlockFollowerThink ),
+-	DEFINE_FUNCTION( FallHack ),
++	DEFINE_THINKFUNC( IdleThink ),
++	DEFINE_THINKFUNC( Start ),
++	DEFINE_THINKFUNC( FlockLeaderThink ),
++	DEFINE_THINKFUNC( FlockFollowerThink ),
++	DEFINE_THINKFUNC( FallHack ),
+ 
+ 	DEFINE_FIELD( m_flFlockNextSoundTime, FIELD_TIME ),
+ 	DEFINE_FIELD( m_flTempVar, FIELD_FLOAT ),
+diff --git a/game/server/bms/npc_hecu_marine.cpp b/game/server/bms/npc_hecu_marine.cpp
+index dbbfd9cd2..b7d3decd8 100644
+--- a/game/server/bms/npc_hecu_marine.cpp
++++ b/game/server/bms/npc_hecu_marine.cpp
+@@ -778,7 +778,9 @@ END_DATADESC()
+ 
+ LINK_ENTITY_TO_CLASS( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit );	// sizeof 4292
+ 
++#ifdef POSIX
+ COMPILE_TIME_ASSERT( sizeof( CNPC_HazardousEnvironmentCombatUnit ) == 0x10c4 );
++#endif
+ 
+ AI_BEGIN_CUSTOM_NPC( npc_hecu_marine, CNPC_HazardousEnvironmentCombatUnit )
+ 
+diff --git a/game/server/bms/npc_human_commander.cpp b/game/server/bms/npc_human_commander.cpp
+index 8accb3105..292244b1c 100644
+--- a/game/server/bms/npc_human_commander.cpp
++++ b/game/server/bms/npc_human_commander.cpp
+@@ -21,7 +21,9 @@ public:
+ 	DEFINE_CUSTOM_AI;
+ 
+ private:
++	#ifdef POSIX
+ 	char	m_pad[5288 - sizeof( CAI_BaseMarine ) - 1];
++#endif
+ 	// sizeof 5288 (0x14a8)
+ };
+ 
+diff --git a/game/server/bms/npc_human_grenadier.cpp b/game/server/bms/npc_human_grenadier.cpp
+index 8e9cfaf1d..33c37b2da 100644
+--- a/game/server/bms/npc_human_grenadier.cpp
++++ b/game/server/bms/npc_human_grenadier.cpp
+@@ -46,7 +46,9 @@ public:
+ 	DEFINE_CUSTOM_AI;
+ 
+ private:
++	#ifdef POSIX
+ 	char	m_pad_lead[5285 - sizeof( CAI_BaseMarine ) - 1];
++#endif
+ 	bool	m_bForceFireRPG;	// 0x14a5
+ 	char	m_pad_14a6[2];
+ 	// sizeof 5288 (0x14a8)
+diff --git a/game/server/bms/npc_human_grunt.cpp b/game/server/bms/npc_human_grunt.cpp
+index 6709f0841..e77342fe4 100644
+--- a/game/server/bms/npc_human_grunt.cpp
++++ b/game/server/bms/npc_human_grunt.cpp
+@@ -20,7 +20,9 @@ public:
+ 	DEFINE_CUSTOM_AI;
+ 
+ private:
++	#ifdef POSIX
+ 	char	m_pad[5288 - sizeof( CAI_BaseMarine ) - 1];
++#endif
+ 	// sizeof 5288 (0x14a8)
+ };
+ 
+diff --git a/game/server/bms/npc_human_security.cpp b/game/server/bms/npc_human_security.cpp
+index 807fd672a..fe47c9083 100644
+--- a/game/server/bms/npc_human_security.cpp
++++ b/game/server/bms/npc_human_security.cpp
+@@ -293,7 +293,7 @@ private:
+ // Items are in retail construction order.
+ 
+ BEGIN_DATADESC( CNPC_Human_Security )	// base CAI_BaseColleague
+-	DEFINE_FUNCTION( Use ),
++	DEFINE_USEFUNC( Use ),
+ END_DATADESC()
+ 
+ AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_security, CNPC_Human_Security )
+diff --git a/game/server/bms/npc_nihi_Ballz.cpp b/game/server/bms/npc_nihi_Ballz.cpp
+index 72680edc3..3e080b6f9 100644
+--- a/game/server/bms/npc_nihi_Ballz.cpp
++++ b/game/server/bms/npc_nihi_Ballz.cpp
+@@ -52,8 +52,8 @@ BEGIN_DATADESC( CNihiBallz )
+ 	DEFINE_FIELD( m_fCosThetaFreq, FIELD_FLOAT ),
+ 	DEFINE_FIELD( m_fSinThetaScale, FIELD_FLOAT ),
+ 	DEFINE_FIELD( m_fCosThetaScale, FIELD_FLOAT ),
+-	DEFINE_FUNCTION( MyThinkSleep ),
+-	DEFINE_FUNCTION( MyThink ),
++	DEFINE_THINKFUNC( MyThinkSleep ),
++	DEFINE_THINKFUNC( MyThink ),
+ END_DATADESC()
+ 
+ LINK_ENTITY_TO_CLASS( nihiballz, CNihiBallz );
+diff --git a/game/server/bms/npc_nihi_Shield.cpp b/game/server/bms/npc_nihi_Shield.cpp
+index 2ebff510e..ca2f8d75b 100644
+--- a/game/server/bms/npc_nihi_Shield.cpp
++++ b/game/server/bms/npc_nihi_Shield.cpp
+@@ -63,7 +63,7 @@ BEGIN_DATADESC( CPropNihilanthShield )
+ 	DEFINE_FIELD( m_nImpactCount, FIELD_INTEGER ),
+ 	DEFINE_FIELD( m_fHPFactorShield, FIELD_FLOAT ),
+ 	DEFINE_FIELD( m_fHealingBoost, FIELD_FLOAT ),
+-	DEFINE_FUNCTION( MahThink ),
++	DEFINE_THINKFUNC( MahThink ),
+ END_DATADESC()
+ 
+ IMPLEMENT_SERVERCLASS_ST( CPropNihilanthShield, DT_PropNihilanthShield )
+@@ -99,7 +99,7 @@ BEGIN_DATADESC( CNihilanth_Shield_Front )
+ 	DEFINE_ARRAY( m_arrImpactDmgType, FIELD_INTEGER, NIHI_SHIELD_MAX_IMPACTS ),
+ 	DEFINE_ARRAY( m_arrImpactDmg, FIELD_FLOAT, NIHI_SHIELD_MAX_IMPACTS ),
+ 	DEFINE_FIELD( m_nImpactCount, FIELD_INTEGER ),
+-	DEFINE_FUNCTION( MahThink ),
++	DEFINE_THINKFUNC( MahThink ),
+ END_DATADESC()
+ 
+ LINK_ENTITY_TO_CLASS( prop_nihi_shield, CPropNihilanthShield );
+diff --git a/game/server/bms/npc_nihi_teles.cpp b/game/server/bms/npc_nihi_teles.cpp
+index 037db1352..5b64109f7 100644
+--- a/game/server/bms/npc_nihi_teles.cpp
++++ b/game/server/bms/npc_nihi_teles.cpp
+@@ -21,7 +21,7 @@ BEGIN_DATADESC( CNihiPortalsTeleProp )
+ 	DEFINE_FIELD( m_fTimePropHover, FIELD_FLOAT ),
+ 	DEFINE_FIELD( m_pMyTeleProp, FIELD_CLASSPTR ),
+ 	DEFINE_FIELD( m_bHoldingTeleprop, FIELD_BOOLEAN ),
+-	DEFINE_FUNCTION( MyThink ),
++	DEFINE_THINKFUNC( MyThink ),
+ END_DATADESC()
+ 
+ IMPLEMENT_SERVERCLASS_ST( CNihiPortalsTeleProp, DT_NihiPortalsTeleProp )
+diff --git a/game/server/bms/npc_nihilanth_pylon.cpp b/game/server/bms/npc_nihilanth_pylon.cpp
+index 1559703dd..ef3af95c9 100644
+--- a/game/server/bms/npc_nihilanth_pylon.cpp
++++ b/game/server/bms/npc_nihilanth_pylon.cpp
+@@ -32,7 +32,7 @@ BEGIN_DATADESC( CNPC_NihilanthPylon )
+ 	DEFINE_OUTPUT( m_Crystal_Open, "OnCrystal_Open" ),
+ 	DEFINE_OUTPUT( m_Crystal_Closed, "OnCrystal_Closed" ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "DangerWarning", InputDangerWarning ),
+-	DEFINE_FUNCTION( AnimThink ),
++	DEFINE_THINKFUNC( AnimThink ),
+ END_DATADESC()
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_snark.cpp b/game/server/bms/npc_snark.cpp
+index 28271f4b6..16cd7746c 100644
+--- a/game/server/bms/npc_snark.cpp
++++ b/game/server/bms/npc_snark.cpp
+@@ -59,8 +59,8 @@ private:
+ LINK_ENTITY_TO_CLASS( npc_snark, CNPC_Snark );
+ 
+ BEGIN_DATADESC( CNPC_Snark )
+-	DEFINE_FUNCTION( SnarkExplode ),
+-	DEFINE_FUNCTION( SnarkPreExplode ),
++	DEFINE_THINKFUNC( SnarkExplode ),
++	DEFINE_THINKFUNC( SnarkPreExplode ),
+ 	DEFINE_FIELD( m_hOwner, FIELD_EHANDLE ),
+ 	DEFINE_FIELD( m_fLifeTime, FIELD_FLOAT ),
+ END_DATADESC()
+diff --git a/game/server/bms/prop_hev_charger.cpp b/game/server/bms/prop_hev_charger.cpp
+index 11caab911..10a20d949 100644
+--- a/game/server/bms/prop_hev_charger.cpp
++++ b/game/server/bms/prop_hev_charger.cpp
+@@ -467,7 +467,7 @@ BEGIN_DATADESC( CPropChargerBase )
+ 	DEFINE_OUTPUT( m_OnStartCharging, "OnStartCharging" ),
+ 	DEFINE_OUTPUT( m_OnStopCharging, "OnStopCharging" ),
+ 	DEFINE_OUTPUT( m_OnFinishedCharging, "OnFinishedCharging" ),
+-	DEFINE_FUNCTION( ChargerThink ),
++	DEFINE_THINKFUNC( ChargerThink ),
+ END_DATADESC()
+ 
+ IMPLEMENT_SERVERCLASS_ST( CPropChargerBase, DT_PropChargerBase )
+diff --git a/game/server/bms/prop_trains.cpp b/game/server/bms/prop_trains.cpp
+index 48456e5a7..bd2483c7f 100644
+--- a/game/server/bms/prop_trains.cpp
++++ b/game/server/bms/prop_trains.cpp
+@@ -437,7 +437,7 @@ BEGIN_DATADESC( CBasePropTrain )
+ 	DEFINE_KEYFIELD( m_bTrainDisabled, FIELD_BOOLEAN, "bTrainDisabled" ),
+ 	DEFINE_FIELD( m_hNotificationLight, FIELD_EHANDLE ),
+ 	DEFINE_FIELD( m_pPointL, FIELD_CLASSPTR ),
+-	DEFINE_FUNCTION( TrainThink ),
++	DEFINE_THINKFUNC( TrainThink ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "ClearParent", InputClearParent ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainOFF", InputMesaTrainOFF ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainON", InputMesaTrainON ),
+diff --git a/game/server/effects.cpp b/game/server/effects.cpp
+index af3dc4d24..1c5ff979f 100644
+--- a/game/server/effects.cpp
++++ b/game/server/effects.cpp
+@@ -1562,7 +1562,7 @@ public:
+ 	DECLARE_SERVERCLASS();
+ 
+ private:
+-#ifdef POSIX
++#if defined(POSIX) || (defined(_MSC_VER) && _MSC_VER >= 1800)
+ 	CEnvWindShared m_EnvWindShared; // FIXME - fails to compile as networked var due to operator= problem
+ #else
+ 	CNetworkVarEmbedded( CEnvWindShared, m_EnvWindShared );
+diff --git a/game/server/env_cascade_light.cpp b/game/server/env_cascade_light.cpp
+index dff4a2b48..33027a86d 100644
+--- a/game/server/env_cascade_light.cpp
++++ b/game/server/env_cascade_light.cpp
+@@ -599,5 +599,9 @@ void CCSMVolume::Spawn( void )
+ {
+ }
+ 
++#ifdef POSIX
+ COMPILE_TIME_ASSERT( sizeof( CCascadeLight ) == 1016 );
++#endif
++#ifdef POSIX
+ COMPILE_TIME_ASSERT( sizeof( CCSMVolume ) == 884 );
++#endif
+diff --git a/game/server/props.cpp b/game/server/props.cpp
+index 30728da8c..5653efbfa 100644
+--- a/game/server/props.cpp
++++ b/game/server/props.cpp
+@@ -6420,7 +6420,7 @@ BEGIN_DATADESC( CDynamicProp_PlayerTouch )
+ 	DEFINE_KEYFIELD( m_szSoundOnBreak, FIELD_STRING, "m_szSoundOnBreak" ),
+ 	DEFINE_KEYFIELD( m_fGluonDmgMultiplier, FIELD_FLOAT, "fGluonDmgMultiplier" ),
+ 	DEFINE_FIELD( m_fHealthWTF, FIELD_INTEGER ),
+-	DEFINE_FUNCTION( BreakablePropTouch_PlayerTouch ),
++	DEFINE_ENTITYFUNC( BreakablePropTouch_PlayerTouch ),
+ 	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputChangePlayerTouchDamge", InputChangePlayerTouchDamge ),
+ END_DATADESC()
+ 
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 17b55edbc..e43e7efaf 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -186,7 +186,7 @@ BEGIN_DATADESC( CBlackMesaPlayer )
+ 	DEFINE_FIELD( m_flTimeUseSuspended, FIELD_TIME ),
+ 	DEFINE_FIELD( m_flTargetFindTime, FIELD_TIME ),
+ 	DEFINE_FIELD( m_bUseCappedPhysicsDamageTable, FIELD_BOOLEAN ),
+-	DEFINE_FUNCTION( PlayerThink ),
++	DEFINE_THINKFUNC( PlayerThink ),
+ 	DEFINE_EMBEDDED( m_persistentData ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
+ 	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),

@@ -32,7 +32,14 @@ SDK2013_LIB = "/Volumes/Storage/sco/source-sdk-2013/src/lib"
 TP_CACHE = os.path.join(B.T, "thirdparty")
 WIN2_COMPAT_INCLUDE = os.path.join(HERE, "compat-include")
 
-# Patch B.env() to append thirdparty/include (png.h, cryptopp/) and win2/compat-include (sys/time.h)
+# Valve VPC allows commas in semicolon-separated lists (e.g. client_bms.vpc AdditionalIncludeDirectories)
+_orig_split_list = M.split_list
+def _win2_split_list(value, sep):
+    if not value:
+        return []
+    parts = re.split(r"[;,]", value) if sep == ";" else value.split()
+    return [p.strip() for p in parts if p.strip() and not p.strip().startswith("%(")]
+M.split_list = _win2_split_list
 _orig_env = B.env
 def _win2_env():
     e = _orig_env()
@@ -68,6 +75,8 @@ EXTRA_PROJ_LIBS = {
 }
 EXTRA_SYS_LIBS = {
     "gameui": ["rpcrt4.lib"],
+    "client_bms": ["rpcrt4.lib"],
+    "server_bms": ["rpcrt4.lib"],
 }
 # Prebuilt libs that map to a built-in VPC library project
 PREBUILT_TO_PROJECT = {
@@ -476,6 +485,8 @@ class Builder2(B.Builder):
             args.append("/IMPLIB:Release\\%s.lib" % m["output"])
         if m.get("def_file"):
             args.append("/DEF:" + B.relto(proj, m["def_file"]))
+        if self.a.force_unresolved:
+            args.append("/FORCE:UNRESOLVED")
 
         # Link objects (including our rebuilt ftol3.obj!)
         for o in m["link_objects"]:
@@ -514,6 +525,7 @@ def main():
     ap.add_argument("--clean", action="store_true")
     ap.add_argument("--no-ftol3", action="store_true", help="skip linking ftol3.obj")
     ap.add_argument("--zi", action="store_true", help="use /Zi + mspdbsrv instead of /Z7 (15x slower under wine)")
+    ap.add_argument("--force-unresolved", action="store_true", help="pass /FORCE:UNRESOLVED to link (measurement link)")
     a = ap.parse_args()
     a.jobs = min(a.jobs, 2)  # Host load cap: at most /MP2
     if os.path.realpath(B.JENKINS_LINK) != os.path.realpath(REPO):
