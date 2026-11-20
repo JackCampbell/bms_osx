@@ -957,7 +957,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			}
 
 			// Get the rim boost (goes in w of flashlight position)
-			if ( bHasRimLight && (info.m_nRimLightBoost != -1) && params[info.m_nRimLightBoost]->IsDefined() )
+			if ( bHasRimLight && (info.m_nRimLightBoost != -1) )
+			if ( params[info.m_nRimLightBoost]->IsDefined() )
 			{
 				vRimBoost[3] = params[info.m_nRimLightBoost]->GetFloatValue();
 			}
