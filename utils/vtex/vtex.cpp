@@ -1793,7 +1793,7 @@ bool ProcessFiles( const char *pFullNameWithoutExtension,
 
 	// Name of the destination file
 	char dstFileName[1024];
-	sprintf( dstFileName, "%s/%s%s.vtf", pOutputDir, pBaseName, ( ( eModePFM == g_eMode ) && isCubeMap ) ? ".hdr" : "" );
+	Q_snprintf( dstFileName, sizeof( dstFileName ), "%s/%s.vtf", pOutputDir, pBaseName );
 
 	// Now if we are only validating the CRC
 	if( CommandLine()->FindParm( "-crcvalidate" ) )
