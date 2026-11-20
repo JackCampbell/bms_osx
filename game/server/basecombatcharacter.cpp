@@ -2377,12 +2377,6 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 		retVal = OnTakeDamage_Alive( info );
 		if ( m_iHealth <= 0 )
 		{
-			IPhysicsObject *pPhysics = VPhysicsGetObject();
-			if ( pPhysics )
-			{
-				pPhysics->EnableCollisions( false );
-			}
-			
 			bool bGibbed = false;
 
 			Event_Killed( info );
@@ -2398,6 +2392,7 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 				Event_Dying( info );
 			}
 		}
+#line 2401
 		return retVal;
 		break;
 
@@ -3070,16 +3065,10 @@ void CBaseCombatCharacter::VPhysicsShadowCollision( int index, gamevcollisioneve
 
 	// Player can't damage himself if he's was physics attacker *on this frame*
 	// which can occur owing to ordering issues it appears.
-	float flOtherAttackerTime = 0.0f;
+	if ( this == pOther->HasPhysicsAttacker( 0.0f ) )
+		return;
 
-#if defined( HL2_DLL ) && !defined( HL2MP )
-	if ( HL2GameRules()->MegaPhyscannonActive() == true )
-	{
-		flOtherAttackerTime = 1.0f;
-	}
-#endif // HL2_DLL && !HL2MP
-
-	if ( this == pOther->HasPhysicsAttacker( flOtherAttackerTime ) )
+	if ( pOther->BloodColor() != DONT_BLEED && pOther->GetBaseAnimating() && pOther->GetBaseAnimating()->IsRagdoll() )
 		return;
 
 	int damageType = 0;
@@ -3094,38 +3083,11 @@ void CBaseCombatCharacter::VPhysicsShadowCollision( int index, gamevcollisioneve
 	// REVISIT: Maybe resolve this collision on death with a different (not approximately infinite like AABB tensor)
 	// inertia tensor to get torque?
 	Vector damageForce = pEvent->postVelocity[index] * pEvent->pObjects[index]->GetMass() * phys_impactforcescale.GetFloat();
-	
-	IServerVehicle *vehicleOther = pOther->GetServerVehicle();
-	if ( vehicleOther )
-	{
-		CBaseCombatCharacter *pPassenger = vehicleOther->GetPassenger();
-		if ( pPassenger != NULL )
-		{
-			// flag as vehicle damage
-			damageType |= DMG_VEHICLE;
-			// if hit by vehicle driven by player, add some upward velocity to force
-			float len = damageForce.Length();
-			damageForce.z += len*phys_upimpactforcescale.GetFloat();
-			//Msg("Force %.1f / %.1f\n", damageForce.Length(), damageForce.z );
-
-			if ( pPassenger->IsPlayer() )
-			{
-				CBasePlayer *pPlayer = assert_cast<CBasePlayer *>(pPassenger);
-				if( damage >= GetMaxHealth() )
-				{
-					pPlayer->RumbleEffect( RUMBLE_357, 0, RUMBLE_FLAG_RESTART );
-				}
-				else
-				{
-					pPlayer->RumbleEffect( RUMBLE_PISTOL, 0, RUMBLE_FLAG_RESTART );
-				}
-			}
-		}
-	}
 
 	Vector damagePos;
 	pEvent->pInternalData->GetContactPoint( damagePos );
 	CTakeDamageInfo dmgInfo( pOther, pOther, damageForce, damagePos, damage, damageType );
+#line 3130
 
 	// FIXME: is there a better way for physics objects to keep track of what root entity responsible for them moving?
 	CBasePlayer *pPlayer = pOther->HasPhysicsAttacker( 1.0 );
@@ -3566,7 +3528,6 @@ float CBaseCombatCharacter::GetTimeSinceLastInjury( int team /*= TEAM_ANY */ ) c
 //-----------------------------------------------------------------------------
 bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 {
-	bool bShouldGib = false;
 	if ( PropBreakablePrecacheAll( GetModelName() ) > 0 )
 	{
 		SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
@@ -3584,9 +3545,10 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 				return false;
 		}
 
-		bShouldGib = BlackMesaGibManager()->ShouldGib( criteria );
+		return BlackMesaGibManager()->ShouldGib( criteria );
 	}
-	return bShouldGib;
+	return false;
+#line 3591
 }
 
 //-----------------------------------------------------------------------------

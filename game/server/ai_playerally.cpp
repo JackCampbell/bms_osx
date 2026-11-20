@@ -462,30 +462,27 @@ void CAI_PlayerAlly::GatherEnemyConditions( CBaseEntity *pEnemy )
 #ifdef HL2_DLL
 		if ( HasCondition( COND_SEE_ENEMY ) && ( pEnemy->Classify() != CLASS_BULLSEYE ) )
 		{
-			if( Classify() == CLASS_PLAYER_ALLY_VITAL && hl2_episodic.GetBool() )
-			{
-				CBasePlayer *pPlayer = AI_GetSinglePlayer();
+			CBasePlayer *pPlayer = AI_GetSinglePlayer();
 
-				if( pPlayer )
+			if( pPlayer )
+			{
+				// If I can see the player, and the player would see this enemy if he turned around...
+				if( !pPlayer->FInViewCone(pEnemy) && FVisible( pPlayer ) && pPlayer->FVisible(pEnemy) )
 				{
-				
-					// If I can see the player, and the player would see this enemy if he turned around...
-					if( !pPlayer->FInViewCone(pEnemy) && FVisible( pPlayer ) && pPlayer->FVisible(pEnemy) )
+					Vector2D vecPlayerView = pPlayer->EyeDirection2D().AsVector2D();
+					Vector2D vecToEnemy = ( pEnemy->GetAbsOrigin() - pPlayer->GetAbsOrigin() ).AsVector2D();
+					Vector2DNormalize( vecToEnemy );
+					
+					if( DotProduct2D(vecPlayerView, vecToEnemy) <= -0.75 )
 					{
-						Vector2D vecPlayerView = pPlayer->EyeDirection2D().AsVector2D();
-						Vector2D vecToEnemy = ( pEnemy->GetAbsOrigin() - pPlayer->GetAbsOrigin() ).AsVector2D();
-						Vector2DNormalize( vecToEnemy );
-						
-						if( DotProduct2D(vecPlayerView, vecToEnemy) <= -0.75 )
-						{
-							SpeakIfAllowed( TLK_WATCHOUT, "dangerloc:behind" );
-							return;
-						}
+						SpeakIfAllowed( TLK_WATCHOUT, "dangerloc:behind" );
+						return;
 					}
 				}
 			}
 			SpeakIfAllowed( TLK_STARTCOMBAT );
 		}
+#line 489
 #else
 		if ( HasCondition( COND_SEE_ENEMY ) )
 		{
@@ -713,25 +710,8 @@ bool CAI_PlayerAlly::SelectAlertSpeech( AISpeechSelection_t *pSelection )
 
 bool CAI_PlayerAlly::SelectInterjection()
 {
-	if ( HasPendingSpeech() )
-		return false;
-
-	if ( HasCondition(COND_RECEIVED_ORDERS) )
-		return false;
-
-	if ( GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT )
-	{
-		AISpeechSelection_t selection;
-
-		if ( SelectIdleSpeech( &selection ) )
-		{
-			SetSpeechTarget( selection.hSpeechTarget );
-			SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
-			return true;
-		}
-	}
-
 	return false;
+#line 736
 }
 
 //-----------------------------------------------------------------------------
@@ -744,7 +724,7 @@ bool CAI_PlayerAlly::SelectPlayerUseSpeech()
 		if ( Speak( TLK_USE ) )
 			DeferAllIdleSpeech();
 		else
-			return Speak( ( !GetExpresser()->SpokeConcept( TLK_HELLO ) ) ? TLK_HELLO : TLK_IDLE );
+			return Speak( TLK_IDLE );
 	}	
 	return false;
 }
@@ -971,17 +951,6 @@ int CAI_PlayerAlly::SelectNonCombatSpeech( AISpeechSelection_t *pSelection )
 //-----------------------------------------------------------------------------
 int CAI_PlayerAlly::SelectNonCombatSpeechSchedule()
 {
-	if ( !HasPendingSpeech() )
-	{
-		AISpeechSelection_t selection;
-
-		if ( SelectNonCombatSpeech( &selection ) )
-		{
-			SetSpeechTarget( selection.hSpeechTarget );
-			SetPendingSpeech( selection.concept.c_str(), selection.Response );
-		}
-	}
-	
 	if ( HasPendingSpeech() )
 	{
 		if ( m_TimePendingSet == gpGlobals->curtime || IsAllowedToSpeak( m_PendingConcept.c_str() ) )
@@ -989,6 +958,7 @@ int CAI_PlayerAlly::SelectNonCombatSpeechSchedule()
 	}
 	
 	return SCHED_NONE;
+#line 975
 } 
 
 //-----------------------------------------------------------------------------
@@ -1243,7 +1213,9 @@ bool CAI_PlayerAlly::CreateVPhysics()
 //-----------------------------------------------------------------------------
 void CAI_PlayerAlly::PainSound( const CTakeDamageInfo &info )
 {
-	SpeakIfAllowed( TLK_WOUND );
+	if ( m_iHealth - info.GetDamage() > 0.0f )
+		SpeakIfAllowed( TLK_WOUND );
+#line 1248
 }
 
 //-----------------------------------------------------------------------------
@@ -1669,6 +1641,9 @@ void CAI_PlayerAlly::OnStartSpeaking()
 	{
 		GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
 	}
+
+	m_flNextIdleSpeechTime = GetExpresser()->GetTimeSpeechComplete() + RandomFloat( 10.0f, 15.0f );
+#line 1673
 }
 
 //-----------------------------------------------------------------------------

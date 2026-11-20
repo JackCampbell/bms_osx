@@ -765,13 +765,8 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxspeed;
-	CBasePlayer *pPlayer = ToBasePlayer( (CBaseEntity*)pEntity );
-	if ( pPlayer )
-		maxspeed = pPlayer->MaxSpeed();
-	else
-		maxspeed = 600;
-	float maxDistance = 1.5 * maxspeed * sv_maxunlag.GetFloat();
+	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 600.0 ) ) * sv_maxunlag.GetFloat();
+#line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
 	if ( vHisOrigin.DistTo( vMyOrigin ) < maxDistance )
@@ -1695,7 +1690,10 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 		Hints()->ResetHintTimers();
 	}
 
+	DeathSound( info );
+
 	g_pGameRules->PlayerKilled( this, info );
+#line 1700
 
 	gamestats->Event_PlayerKilled( this, info );
 
@@ -1738,6 +1736,8 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	pl.deadflag = true;
 	AddSolidFlags( FSOLID_NOT_SOLID );
+	m_takedamage = DAMAGE_NO;
+#line 1741
 	// force contact points to get flushed if no longer valid
 	// UNDONE: Always do this on RecheckCollisionFilter() ?
 	IPhysicsObject *pObject = VPhysicsGetObject();
@@ -5686,7 +5686,17 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 		pWeapon->SetSubType( iSubType );
 	}
 
+	GiveNamedItemPreSpawn( pent, bForce );
 	DispatchSpawn( pent );
+	GiveNamedItemPostSpawn( pent, bForce );
+
+	if ( pWeapon )
+	{
+		if ( iPrimaryAmmo >= 0 )
+			pWeapon->SetPrimaryAmmoCount( iPrimaryAmmo );
+		if ( iSecondaryAmmo >= 0 )
+			pWeapon->SetSecondaryAmmoCount( iSecondaryAmmo );
+	}
 
 	if ( pent != NULL && !(pent->IsMarkedForDeletion()) ) 
 	{
@@ -5694,6 +5704,7 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 	}
 
 	return pent;
+#line 5698
 }
 
 //-----------------------------------------------------------------------------
@@ -5879,19 +5890,8 @@ void CBasePlayer::ImpulseCommands( )
 	int iImpulse = (int)m_nImpulse;
 	switch (iImpulse)
 	{
-	case 100:
-        // temporary flashlight for level designers
-        if ( FlashlightIsOn() )
-		{
-			FlashlightTurnOff();
-		}
-        else 
-		{
-			FlashlightTurnOn();
-		}
-		break;
-
 	case 200:
+#line 5895
 		if ( sv_cheats->GetBool() )
 		{
 			CBaseCombatWeapon *pWeapon;
@@ -8996,7 +8996,7 @@ const QAngle CPlayerInfo::GetLocalAngles( void )
 	}
 	else
 	{
-		return QAngle();
+		return QAngle( 0, 0, 0 );
 	}
 }
 
