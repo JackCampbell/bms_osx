@@ -2045,10 +2045,9 @@ void CNPC_XortEB::DispelAttack( void )
 
 					float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
 					QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
-					angPunch.z = angPunch.y;
+					angPunch.z = clamp( angPunch.y, -flPunch, flPunch );
 					angPunch.x = -flPunch;
 					angPunch.y = 0;
-					angPunch.z = clamp( angPunch.z, -flPunch, flPunch );
 					pBCC->ViewPunch( angPunch );
 				}
 
