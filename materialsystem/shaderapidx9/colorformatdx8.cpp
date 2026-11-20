@@ -291,6 +291,26 @@ D3DFORMAT GetNearestD3DColorFormat( ImageFormat fmt,
 			return D3DFMT_R32F;
 		break;
 
+	case IMAGE_FORMAT_R16F:
+		if ( TestTextureFormat( D3DFMT_R16F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_R16F;
+		break;
+
+	case IMAGE_FORMAT_G16R16F:
+		if ( TestTextureFormat( D3DFMT_G16R16F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_G16R16F;
+		break;
+
+	case IMAGE_FORMAT_A2B10G10R10:
+		if ( TestTextureFormat( D3DFMT_A2B10G10R10, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_A2B10G10R10;
+		break;
+
+	case IMAGE_FORMAT_A2R10G10B10:
+		if ( TestTextureFormat( D3DFMT_A2R10G10B10, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_A2R10G10B10;
+		break;
+
 	case IMAGE_FORMAT_RGBA32323232F:
 		if ( TestTextureFormat( D3DFMT_A32B32G32R32F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
 			return D3DFMT_A32B32G32R32F;
@@ -338,9 +358,9 @@ D3DFORMAT GetNearestD3DColorFormat( ImageFormat fmt,
 			return D3DFMT_D16;
 		break;
 
-	case IMAGE_FORMAT_D32:
-		if ( TestTextureFormat( D3DFMT_D32, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
-			return D3DFMT_D32;
+	case IMAGE_FORMAT_D24X8:
+		if ( TestTextureFormat( D3DFMT_D24X8, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_D24X8;
 		break;
 
 	case IMAGE_FORMAT_D24S8:
@@ -348,9 +368,9 @@ D3DFORMAT GetNearestD3DColorFormat( ImageFormat fmt,
 			return D3DFMT_D24S8;
 		break;
 
-	case IMAGE_FORMAT_D24X8:
-		if ( TestTextureFormat( D3DFMT_D24X8, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
-			return D3DFMT_D24X8;
+	case IMAGE_FORMAT_D32:
+		if ( TestTextureFormat( D3DFMT_D32, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
+			return D3DFMT_D32;
 		break;
 
 	// nVidia overloads DST formats as texture formats
@@ -397,26 +417,6 @@ D3DFORMAT GetNearestD3DColorFormat( ImageFormat fmt,
 	case IMAGE_FORMAT_ATI1N:
 		if ( TestTextureFormat( ATIFMT_ATI1N, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
 			return ATIFMT_ATI1N;
-		break;
-
-	case IMAGE_FORMAT_R16F:
-		if ( TestTextureFormat( D3DFMT_R16F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
-			return D3DFMT_R16F;
-		break;
-
-	case IMAGE_FORMAT_G16R16F:
-		if ( TestTextureFormat( D3DFMT_G16R16F, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
-			return D3DFMT_G16R16F;
-		break;
-
-	case IMAGE_FORMAT_A2B10G10R10:
-		if ( TestTextureFormat( D3DFMT_A2B10G10R10, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
-			return D3DFMT_A2B10G10R10;
-		break;
-
-	case IMAGE_FORMAT_A2R10G10B10:
-		if ( TestTextureFormat( D3DFMT_A2R10G10B10, isRenderTarget, bIsVertexTexture, bIsFilterableRequired ) )
-			return D3DFMT_A2R10G10B10;
 		break;
 	}
 
