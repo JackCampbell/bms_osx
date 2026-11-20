@@ -92,7 +92,7 @@ bool CBM_MP_GameRules::CheckFragLimitReached( CBlackMesaPlayer *pPlayer )
 	if ( !pPlayer )
 		return false;
 
-	return GetFragLimit() <= pPlayer->FragCount();
+	return pPlayer->FragCount() >= GetFragLimit();
 }
 
 void CBM_MP_GameRules::LevelInitPostEntity( void )
