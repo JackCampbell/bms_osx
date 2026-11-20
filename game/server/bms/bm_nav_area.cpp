@@ -240,7 +240,7 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	int tolerance = nav_flood_select_tolerance.GetInt();
 	if ( tolerance > 0 )
 	{
-		if ( (int)( m_start->GetCenter().z + tolerance ) < (int)area->GetCenter().z )
+		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + tolerance ) )
 			return false;
 
 		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - tolerance ) )

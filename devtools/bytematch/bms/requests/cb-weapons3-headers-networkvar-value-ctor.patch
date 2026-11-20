@@ -1,0 +1,28 @@
+# Request for bms-headers-r2: add explicit value constructor to CNetworkVarBase
+#
+# Retail initializes CNetworkVar members in constructor member-initializer lists, e.g.
+# CNPC_XortEB::CNPC_XortEB() : m_nXortState( XORT_STATE_EVIL ) and CNPC_Xort::CNPC_Xort().
+# In both retail constructors, m_nXortState is stored and NetworkStateChanged() is called
+# without reading the prior value (no cmp) and before later class members (m_DodgeMain_Slots,
+# m_DodgeGes_Slots) are constructed — and the exception landing pad for NetworkStateChanged()
+# does not destroy those later members.
+#
+# Adding `explicit FORCEINLINE CNetworkVarBase( const Type &val )` (explicit avoids ?:
+# ambiguity with operator const Type&() in CountdownTimer::GetCountdownDuration) makes both
+# CNPC_XortEB::CNPC_XortEB() C1/C2 100% strict byte-exact (+3,524 B in npc_xortEB.o,
+# 520 -> 522/547 strict exact, 0 regressions, wrong_target=0, wrong_literal=0).
+#
+--- a/public/networkvar.h
++++ b/public/networkvar.h
+@@ -208,6 +208,11 @@ public:
+ 	{
+ 	}
+ 
++	explicit FORCEINLINE CNetworkVarBase( const Type &val ) : m_Value( val )
++	{
++		NetworkStateChanged();
++	}
++
+ 	template< class C >
+ 	FORCEINLINE const Type& operator=( const C &val ) 
+ 	{ 

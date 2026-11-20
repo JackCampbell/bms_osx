@@ -654,7 +654,7 @@ LINK_ENTITY_TO_CLASS( npc_vortigaunt, CNPC_XortEB );
 //-----------------------------------------------------------------------------
 CNPC_XortEB::CNPC_XortEB()
 {
-	m_nXortState = XORT_STATE_EVIL;
+	m_nXortState.GetForModify() = XORT_STATE_EVIL;
 	m_flNextPainSoundTime = 0;
 	m_nFearLevel = -1;
 	m_flDistToEnemy = 0;
@@ -667,28 +667,28 @@ CNPC_XortEB::CNPC_XortEB()
 	m_nDamageCall_IgnoreRadius = -1;
 	m_fDamageCallRadius = -1.0f;
 	m_flNextDamageCallTime = 0;
-	m_bUnknown1340 = false;
-	m_bDeathCallDone = false;
 	m_nAlertCallEveryone = -1;
 	m_fAlertCallRadius = -1.0f;
 	m_flUnknown134c = 0;
 	m_flDispelTimeScale = 1.0f;
 	m_flDispelDamageScale = 1.0f;
-	m_flAnimRateScale = 1.0f;
 	m_bUnknown135c = false;
+	m_flAnimRateScale = 1.0f;
 	m_bHealingEnabled = false;
 	m_flHealthRegenAccum = 0;
-	m_nHealSearchThreshold = -1;
 	m_nHealBreakThreshold = 0;
+	m_nHealSearchThreshold = -1;
 	m_bUnknown136c = false;
 	m_bHasFearNodes = false;
 	m_nFearPoints = 0;
 	m_nUnknown1374 = 0;
-	m_bPlayTeleportAnimOnSpawn = false;
-	m_bDisableSpells = false;
+	m_bUnknown1340 = false;
+	m_bDeathCallDone = false;
+	m_pFoundHint = NULL;
 	m_szFearNodeGrpName = NULL_STRING;
 	m_szHealNodeGrpName = NULL_STRING;
-	m_pFoundHint = NULL;
+	m_bPlayTeleportAnimOnSpawn = false;
+	m_bDisableSpells = false;
 	m_DodgeMain_bCanDo = true;
 	m_DodgeMain_CheckTime = 0;
 	m_DodgeMain_nLastRight = -1;
@@ -1506,8 +1506,8 @@ void CNPC_XortEB::NPCThink( void )
 	{
 		float flRegen = sk_xorteb_health_regen_rate.GetFloat() * gpGlobals->frametime + m_flHealthRegenAccum;
 		int nRegen = (int)flRegen;
-		int nNewHealth = nRegen + m_iHealth;
 		m_flHealthRegenAccum = flRegen - nRegen;
+		int nNewHealth = nRegen + m_iHealth;
 		m_iHealth = MIN( nNewHealth, GetMaxHealth() );
 	}
 
@@ -1516,43 +1516,52 @@ void CNPC_XortEB::NPCThink( void )
 	if ( !m_DodgeGes_bCanDo )
 		return;
 
-	int nExpired = 0;
-	while ( nExpired < m_DodgeGes_Slots.Count() && m_DodgeGes_Slots[nExpired] <= gpGlobals->curtime )
-	{
-		nExpired++;
-	}
-	m_DodgeGes_Slots.RemoveMultipleFromHead( nExpired );
+	float flCurTime = gpGlobals->curtime;
 
-	if ( gpGlobals->curtime <= m_DodgeGes_PlayTime )
+	if ( m_DodgeGes_Slots.Count() > 0 && m_DodgeGes_Slots[0] <= flCurTime )
+	{
+		int nExpired = 0;
+		for ( int i = 0; i < m_DodgeGes_Slots.Count(); i++ )
+		{
+			if ( m_DodgeGes_Slots[i] > flCurTime )
+				break;
+			nExpired++;
+		}
+		if ( nExpired > 0 )
+		{
+			m_DodgeGes_Slots.RemoveMultipleFromHead( nExpired );
+		}
+	}
+
+	if ( flCurTime > m_DodgeGes_PlayTime )
+	{
+		if ( m_DodgeGes_Slots.Count() < m_DodgeGes_nMaxSlots && flCurTime > m_DodgeGes_CheckTime )
+		{
+			int nChance = g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_chance_gesture_hard.GetInt() : sk_xorteb_dodge_chance_gesture.GetInt();
+			if ( UpdateEnemyGunDirectionAvoidance( true, flCurTime, nChance ) > 0 )
+			{
+				TestAndSelectSideStepRandomly_Gesture();
+			}
+		}
+	}
+	else
 	{
 		float flMoveTime = m_DodgeGes_TimeMovement - gpGlobals->frametime;
 		flMoveTime = ( flMoveTime >= 0 ) ? flMoveTime : m_DodgeGes_TimeMovement;
-		if ( flMoveTime <= 0 )
-			return;
+		if ( flMoveTime > 0 )
+		{
+			int nDirection = m_DodgeGes_nLastRight;
+			m_DodgeGes_TimeMovement -= flMoveTime;
 
-		int nDirection = m_DodgeGes_nLastRight;
-		m_DodgeGes_TimeMovement -= flMoveTime;
+			Vector vecRight;
+			GetVectors( NULL, &vecRight, NULL );
 
-		Vector vecRight;
-		GetVectors( NULL, &vecRight, NULL );
-
-		Vector vecOrigin = GetAbsOrigin();
-		float flSpeed = sk_xorteb_dodge_move_speed.GetFloat();
-		SetAbsVelocity( GetAbsVelocity() + vecRight * ( nDirection * sk_xorteb_dodge_move_speed.GetFloat() ) );
-		m_DodgeGes_TimeMovement = -1.0f;
-		return;
-	}
-
-	if ( m_DodgeGes_Slots.Count() >= m_DodgeGes_nMaxSlots )
-		return;
-
-	if ( gpGlobals->curtime <= m_DodgeGes_CheckTime )
-		return;
-
-	int nChance = g_pGameRules->IsSkillLevel( SKILL_HARD ) ? sk_xorteb_dodge_chance_gesture_hard.GetInt() : sk_xorteb_dodge_chance_gesture.GetInt();
-	if ( UpdateEnemyGunDirectionAvoidance( true, gpGlobals->curtime, nChance ) > 0 )
-	{
-		TestAndSelectSideStepRandomly_Gesture();
+			Vector vecOrigin = GetAbsOrigin();
+			float flSpeed = sk_xorteb_dodge_move_speed.GetFloat();
+			Vector vecImpulse = vecRight * ( nDirection * sk_xorteb_dodge_move_speed.GetFloat() );
+			SetAbsVelocity( vecImpulse + GetAbsVelocity() );
+			m_DodgeGes_TimeMovement = -1.0f;
+		}
 	}
 }
 
@@ -2610,13 +2619,14 @@ void CNPC_XortEB::GatherConditions( void )
 		ClearCondition( COND_CAN_MELEE_ATTACK2 );
 	}
 
-	if ( m_bCanFindHealingNodes && ( m_iHealth > m_nHealBreakThreshold || !m_bHealingEnabled ) )
+	int nHealth = GetHealth();
+	if ( m_bCanFindHealingNodes && ( nHealth > m_nHealBreakThreshold || !m_bHealingEnabled ) )
 	{
 		SetCondition( COND_XORTEB_INTERRUPT_HEALING );
 		ClearCondition( COND_XORTEB_SEARCH_FEAR_NODE );
 	}
 
-	if ( m_bCanFindHealingNodes && !m_bHealingEnabled && m_iHealth < m_nHealSearchThreshold && !IsCurSchedule( SCHED_XORTEB_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORTEB_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
+	if ( m_bCanFindHealingNodes && !m_bHealingEnabled && nHealth < m_nHealSearchThreshold && !IsCurSchedule( SCHED_XORTEB_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORTEB_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
 	{
 		SetCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL );
 	}
@@ -2631,12 +2641,20 @@ void CNPC_XortEB::GatherConditions( void )
 			{
 				float flCurTime = gpGlobals->curtime;
 
-				int nExpired = 0;
-				while ( nExpired < m_DodgeMain_Slots.Count() && m_DodgeMain_Slots[nExpired] <= flCurTime )
+				if ( m_DodgeMain_Slots.Count() > 0 && m_DodgeMain_Slots[0] <= flCurTime )
 				{
-					nExpired++;
+					int nExpired = 0;
+					for ( int i = 0; i < m_DodgeMain_Slots.Count(); i++ )
+					{
+						if ( m_DodgeMain_Slots[i] > flCurTime )
+							break;
+						nExpired++;
+					}
+					if ( nExpired > 0 )
+					{
+						m_DodgeMain_Slots.RemoveMultipleFromHead( nExpired );
+					}
 				}
-				m_DodgeMain_Slots.RemoveMultipleFromHead( nExpired );
 
 				if ( m_DodgeMain_Slots.Count() < m_DodgeMain_nMaxSlots && flCurTime > m_DodgeMain_CheckTime )
 				{
