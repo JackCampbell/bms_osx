@@ -1,0 +1,497 @@
+diff --git a/materialsystem/stdshaders/Engine_Post_dx9.cpp b/materialsystem/stdshaders/Engine_Post_dx9.cpp
+index a8561889c..82e845e2e 100644
+--- a/materialsystem/stdshaders/Engine_Post_dx9.cpp
++++ b/materialsystem/stdshaders/Engine_Post_dx9.cpp
+@@ -253,11 +253,8 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
+ 				aaEnabled = 1;
+ 			}
+ 
+-			fxaaConst[0] = -0.5f * dX;
+-			fxaaConst[1] = -0.5f * dY;
+-			fxaaConst[2] = 0.5f * dX;
+-			fxaaConst[3] = 0.5f * dY;
+-			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, fxaaConst );
++			float fxaaVertConst[4] = { -0.5f * dX, -0.5f * dY, 0.5f * dX, 0.5f * dY };
++			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, fxaaVertConst );
+ 
+ 			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
+ 			{
+diff --git a/materialsystem/stdshaders/blurcombine.cpp b/materialsystem/stdshaders/blurcombine.cpp
+index 6f56e490a..e4f988272 100644
+--- a/materialsystem/stdshaders/blurcombine.cpp
++++ b/materialsystem/stdshaders/blurcombine.cpp
+@@ -42,11 +42,7 @@ BEGIN_VS_SHADER_FLAGS( blurcombine, "Help for blurcombine", SHADER_NOT_EDITABLE
+ 
+ 	SHADER_DRAW
+ 	{
+-		int bTakeAvg = 0;
+-		if ( TAKE_AVG != -1 )
+-		{
+-			bTakeAvg = params[TAKE_AVG]->GetIntValue() > 0;
+-		}
++		int bTakeAvg = GetIntParam( TAKE_AVG, params, 0 ) > 0;
+ 
+ 		SHADOW_STATE
+ 		{
+diff --git a/materialsystem/stdshaders/blurcombine_final.cpp b/materialsystem/stdshaders/blurcombine_final.cpp
+index 154e00b08..50b3f0f35 100644
+--- a/materialsystem/stdshaders/blurcombine_final.cpp
++++ b/materialsystem/stdshaders/blurcombine_final.cpp
+@@ -66,12 +66,8 @@ BEGIN_VS_SHADER_FLAGS( blurcombine_final, "Help for blurcombine_final", SHADER_N
+ 
+ 		DYNAMIC_STATE
+ 		{
+-			float c0[4];
++			float c0[4] = { params[SHARPNESS]->GetFloatValue(), 0.0f, params[BLOOMAMOUNT]->GetFloatValue(), params[ALPHASHARPENFACTOR]->GetFloatValue() };
+ 			float c1[4];
+-			memset( c0, 0, sizeof( c0 ) );
+-			c0[0] = params[SHARPNESS]->GetFloatValue();
+-			c0[2] = params[BLOOMAMOUNT]->GetFloatValue();
+-			c0[3] = params[ALPHASHARPENFACTOR]->GetFloatValue();
+ 			c1[0] = params[BLOOMEXPONENT]->GetFloatValue();
+ 			c1[1] = params[VIGNETTE_MIN_BRIGHT]->GetFloatValue();
+ 			c1[2] = params[VIGNETTE_POWER]->GetFloatValue();
+diff --git a/materialsystem/stdshaders/bms_flare.cpp b/materialsystem/stdshaders/bms_flare.cpp
+index 333a668be..82c43c48b 100644
+--- a/materialsystem/stdshaders/bms_flare.cpp
++++ b/materialsystem/stdshaders/bms_flare.cpp
+@@ -121,18 +121,20 @@ BEGIN_VS_SHADER( BMS_Flare, "Help for BMS_Flare" )
+ 				SET_DYNAMIC_PIXEL_SHADER( bms_flare_ps20 );
+ 			}
+ 
+-			float vFlareParams[4];
+-			memset( vFlareParams, 0, sizeof( vFlareParams ) );
+-			vFlareParams[0] = params[FLARE_DISPERSAL]->GetFloatValue();
+-			vFlareParams[1] = params[FLARE_HALO_WIDTH]->GetFloatValue();
+-			vFlareParams[2] = params[CENTER_FLARE_INTENSITY]->GetFloatValue();
++			float vFlareParams[4] = {
++				params[FLARE_DISPERSAL]->GetFloatValue(),
++				params[FLARE_HALO_WIDTH]->GetFloatValue(),
++				params[CENTER_FLARE_INTENSITY]->GetFloatValue(),
++				0.0f
++			};
+ 			pShaderAPI->SetPixelShaderConstant( 0, vFlareParams, 1 );
+ 
+-			float vChromaDistortion[4];
+-			memset( vChromaDistortion, 0, sizeof( vChromaDistortion ) );
+-			vChromaDistortion[0] = params[FLARE_CHROMA_DISTORTIONX]->GetFloatValue();
+-			vChromaDistortion[1] = params[FLARE_CHROMA_DISTORTIONY]->GetFloatValue();
+-			vChromaDistortion[2] = params[FLARE_CHROMA_DISTORTIONZ]->GetFloatValue();
++			float vChromaDistortion[4] = {
++				params[FLARE_CHROMA_DISTORTIONX]->GetFloatValue(),
++				params[FLARE_CHROMA_DISTORTIONY]->GetFloatValue(),
++				params[FLARE_CHROMA_DISTORTIONZ]->GetFloatValue(),
++				0.0f
++			};
+ 			pShaderAPI->SetPixelShaderConstant( 0, vChromaDistortion, 1 );
+ 		}
+ 		Draw();
+diff --git a/materialsystem/stdshaders/bms_flare_modulate.cpp b/materialsystem/stdshaders/bms_flare_modulate.cpp
+index 697a00fae..c611bdcf4 100644
+--- a/materialsystem/stdshaders/bms_flare_modulate.cpp
++++ b/materialsystem/stdshaders/bms_flare_modulate.cpp
+@@ -87,9 +87,7 @@ BEGIN_VS_SHADER( bms_flare_modulate, "Help for bms_flare_modulate" )
+ 				SET_DYNAMIC_PIXEL_SHADER( bms_flare_modulate_ps20 );
+ 			}
+ 
+-			float vParams[4];
+-			memset( vParams, 0, sizeof( vParams ) );
+-			vParams[0] = params[MODULATE_INTENSITY]->GetFloatValue();
++			float vParams[4] = { params[MODULATE_INTENSITY]->GetFloatValue(), 0.0f, 0.0f, 0.0f };
+ 			pShaderAPI->SetPixelShaderConstant( 0, vParams, 1 );
+ 		}
+ 		Draw();
+diff --git a/materialsystem/stdshaders/bms_scanlines.cpp b/materialsystem/stdshaders/bms_scanlines.cpp
+index d96a4957c..89f295530 100644
+--- a/materialsystem/stdshaders/bms_scanlines.cpp
++++ b/materialsystem/stdshaders/bms_scanlines.cpp
+@@ -86,7 +86,7 @@ BEGIN_VS_SHADER_FLAGS( BMS_Scanlines, "Help for BMS_Scanlines", SHADER_NOT_EDITA
+ 		}
+ 	}
+ 
+-	void DrawScanlinePass( IMaterialVar **params, IShaderShadow *pShaderShadow, IShaderDynamicAPI *pShaderAPI, bool bIsDarkPass )
++	void DrawScanlinePass( IMaterialVar **params, CBaseVSShader *pShader, IShaderDynamicAPI *pShaderAPI, IShaderShadow *pShaderShadow, bool bIsDarkPass )
+ 	{
+ 		SHADOW_STATE
+ 		{
+@@ -162,10 +162,7 @@ BEGIN_VS_SHADER_FLAGS( BMS_Scanlines, "Help for BMS_Scanlines", SHADER_NOT_EDITA
+ 
+ 			if ( bIsDarkPass )
+ 			{
+-				float vDarkPassParams[4];
+-				memset( vDarkPassParams, 0, sizeof( vDarkPassParams ) );
+-				vDarkPassParams[0] = params[DARKPASSDIMSCALE]->GetFloatValue();
+-				vDarkPassParams[1] = params[DARKPASSLUMINANCEPOW]->GetFloatValue();
++				float vDarkPassParams[4] = { params[DARKPASSDIMSCALE]->GetFloatValue(), params[DARKPASSLUMINANCEPOW]->GetFloatValue(), 0.0f, 0.0f };
+ 				pShaderAPI->SetPixelShaderConstant( 1, vDarkPassParams, 1 );
+ 			}
+ 		}
+@@ -175,9 +172,9 @@ BEGIN_VS_SHADER_FLAGS( BMS_Scanlines, "Help for BMS_Scanlines", SHADER_NOT_EDITA
+ 	SHADER_DRAW
+ 	{
+ 		if ( params[DARKPASS]->GetIntValue() )
+-			DrawScanlinePass( params, pShaderShadow, pShaderAPI, true );
++			DrawScanlinePass( params, this, pShaderAPI, pShaderShadow, true );
+ 
+ 		if ( params[LIGHTPASS]->GetIntValue() )
+-			DrawScanlinePass( params, pShaderShadow, pShaderAPI, false );
++			DrawScanlinePass( params, this, pShaderAPI, pShaderShadow, false );
+ 	}
+ END_SHADER
+diff --git a/materialsystem/stdshaders/csmshadowbuffer.cpp b/materialsystem/stdshaders/csmshadowbuffer.cpp
+index b74412c1c..b10db5967 100644
+--- a/materialsystem/stdshaders/csmshadowbuffer.cpp
++++ b/materialsystem/stdshaders/csmshadowbuffer.cpp
+@@ -47,17 +47,17 @@ BEGIN_VS_SHADER( csmShadowBuffer, "Help for csmShadowBuffer" )
+ 
+ 			pShaderShadow->EnableDepthWrites( false );
+ 			pShaderShadow->EnableDepthTest( false );
+-			if ( !bEnableBlend )
++			if ( bEnableBlend )
+ 			{
+-				pShaderShadow->EnableBlending( false );
++				pShaderShadow->EnableBlending( true );
+ 				pShaderShadow->BlendOp( SHADER_BLEND_OP_ADD );
+-				pShaderShadow->BlendFunc( SHADER_BLEND_ONE, SHADER_BLEND_ZERO );
++				pShaderShadow->BlendFunc( SHADER_BLEND_DST_COLOR, SHADER_BLEND_ZERO );
+ 			}
+ 			else
+ 			{
+-				pShaderShadow->EnableBlending( true );
++				pShaderShadow->EnableBlending( false );
+ 				pShaderShadow->BlendOp( SHADER_BLEND_OP_ADD );
+-				pShaderShadow->BlendFunc( SHADER_BLEND_DST_COLOR, SHADER_BLEND_ZERO );
++				pShaderShadow->BlendFunc( SHADER_BLEND_ONE, SHADER_BLEND_ZERO );
+ 			}
+ 			pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER1 );
+ 
+@@ -80,7 +80,7 @@ BEGIN_VS_SHADER( csmShadowBuffer, "Help for csmShadowBuffer" )
+ 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+ 			pShaderAPI->SetPixelShaderConstant( 65, cascadeState.m_vLightDir.Base(), 33 );
+ 
+-			if ( g_pHardwareConfig->GetDXSupportLevel() > 94 )
++			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
+ 			{
+ 				DECLARE_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
+ 				SET_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
+diff --git a/materialsystem/stdshaders/depthwrite.cpp b/materialsystem/stdshaders/depthwrite.cpp
+index a2188717f..51605765a 100644
+--- a/materialsystem/stdshaders/depthwrite.cpp
++++ b/materialsystem/stdshaders/depthwrite.cpp
+@@ -175,9 +175,11 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
+ 			ShaderViewport_t viewport;
+ 			pShaderAPI->GetViewports( &viewport, 1 );
+ 
+-			float vParms[4] = { 0.694f, 0.0f, 0.0f, 0.0f };
+-			vParms[1] = viewport.m_flMinZ;
+-			vParms[2] = viewport.m_flMaxZ;
++			Vector4D vParms;
++			vParms.x = 0.694f;
++			vParms.y = viewport.m_flMinZ;
++			vParms.z = viewport.m_flMaxZ;
++			vParms.w = 0.0f;
+ 
+ 			if ( bAlphaClip )
+ 			{
+@@ -192,7 +194,7 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
+ 				vParms[0] = -9000.0f;
+ 			}
+ 
+-			pShaderAPI->SetPixelShaderConstant( 0, vParms, ARRAYSIZE( vParms ) );
++			pShaderAPI->SetPixelShaderConstant( 0, vParms.Base(), 4 );
+ 		}	// DYNAMIC_STATE
+ 
+ 		Draw( );
+diff --git a/materialsystem/stdshaders/downsample_nohdr.cpp b/materialsystem/stdshaders/downsample_nohdr.cpp
+index 9cade96da..fc860bd17 100644
+--- a/materialsystem/stdshaders/downsample_nohdr.cpp
++++ b/materialsystem/stdshaders/downsample_nohdr.cpp
+@@ -48,7 +48,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
+ 
+ 	SHADER_DRAW
+ 	{
+-		int bSingleSample = ( SINGLE_SAMPLE != -1 ) && ( params[SINGLE_SAMPLE]->GetIntValue() > 0 );
++		int bSingleSample = GetIntParam( SINGLE_SAMPLE, params, 0 ) > 0;
+ 
+ 		SHADOW_STATE
+ 		{
+@@ -142,8 +142,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample_nohdr, "Help for Downsample_nohdr", SHADER_NOT
+ 			}
+ 			pShaderAPI->SetPixelShaderConstant( 0, flPixelShaderParams, 1 );
+ 
+-			float flThreshold[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+-			flThreshold[0] = r_bloom_nextgen_threshold.GetFloat();
++			float flThreshold[4] = { r_bloom_nextgen_threshold.GetFloat(), 0.0f, 0.0f, 0.0f };
+ 			if ( nextGenBloom.m_bUseCustomBloomNextGen_Threshold )
+ 			{
+ 				flThreshold[0] = nextGenBloom.m_fCustomBloomNextGen_Threshold;
+diff --git a/materialsystem/stdshaders/lightmapped_4wayblend.cpp b/materialsystem/stdshaders/lightmapped_4wayblend.cpp
+index 2a3c7a079..717d30b8d 100644
+--- a/materialsystem/stdshaders/lightmapped_4wayblend.cpp
++++ b/materialsystem/stdshaders/lightmapped_4wayblend.cpp
+@@ -193,10 +193,10 @@ END_SHADER_PARAMS
+ 		info.m_nEnvMapLightScaleMinMax = ENVMAPLIGHTSCALEMINMAX;
+ 
+ 		info.m_nBasenormalmap2 = BASENORMALMAP2;
+-		info.m_nBasenormalmap2frame = BASENORMALMAP2FRAME;
+ 		info.m_nBasenormalmap3 = BASENORMALMAP3;
+-		info.m_nBasenormalmap3frame = BASENORMALMAP3FRAME;
+ 		info.m_nBasenormalmap4 = BASENORMALMAP4;
++		info.m_nBasenormalmap2frame = BASENORMALMAP2FRAME;
++		info.m_nBasenormalmap3frame = BASENORMALMAP3FRAME;
+ 		info.m_nBasenormalmap4frame = BASENORMALMAP4FRAME;
+ 		info.m_nSpecularcolor = SPECULARCOLOR;
+ 		info.m_nSpeculargloss = SPECULARGLOSS;
+@@ -243,7 +243,7 @@ END_SHADER_PARAMS
+ 		int nGBufferMode;
+ 		if ( IsSnapshotting() )
+ 		{
+-			if ( bUsingGBuffer && bIsTranslucent )
++			if ( bIsTranslucent && bUsingGBuffer )
+ 				return;
+ 			nGBufferMode = 2;
+ 		}
+diff --git a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
+index 4cd6ce36c..7e82ae0cf 100644
+--- a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
++++ b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
+@@ -237,8 +237,8 @@ void InitLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 
+ 	if ( bShouldUseBump && params[info.m_nBumpmap]->IsDefined() )
+ 	{
+-		pShader->LoadBumpMap( info.m_nBumpmap );
+ 		bHasBump = true;
++		pShader->LoadBumpMap( info.m_nBumpmap );
+ 	}
+ 
+ 	if ( bShouldUseBump && params[info.m_nBumpmap2]->IsDefined() )
+@@ -784,14 +784,6 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 			bVertexShaderFastPath = false;
+ 		}
+ 
+-		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
+-
+-		DECLARE_DYNAMIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
+-		SET_DYNAMIC_VERTEX_SHADER_COMBO( FASTPATH,  bVertexShaderFastPath );
+-		SET_DYNAMIC_VERTEX_SHADER_COMBO( EDITOR_LIGHTING_PREVIEW, ( nFixedLightingMode ) ? 1 : 0 );
+-		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+-		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, lightmapped_4wayblend_vs30 );
+-
+ 		// This block of logic is up here and is so verbose because the compiler on the Mac was previously
+ 		// optimizing much of this away and allowing out of range values into the logic which ultimately
+ 		// computes the dynamic index.  Please leave this here and don't try to weave it into the dynamic
+@@ -816,6 +808,14 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 		{
+ 			DynamicCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_MODULATION_COLOR, 0.0f, 0.0f, 0.0f, 1.0f );
+ 		}
++
++		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
++
++		DECLARE_DYNAMIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
++		SET_DYNAMIC_VERTEX_SHADER_COMBO( FASTPATH,  bVertexShaderFastPath );
++		SET_DYNAMIC_VERTEX_SHADER_COMBO( EDITOR_LIGHTING_PREVIEW, ( nFixedLightingMode ) ? 1 : 0 );
++		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
++		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, lightmapped_4wayblend_vs30 );
+ 		bool bWriteDepthToAlpha = false;
+ 		bool bWriteWaterFogToAlpha;
+ 		if(  pContextData->m_bFullyOpaque ) 
+diff --git a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
+index f1d0d75d9..e108c5684 100644
+--- a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
++++ b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
+@@ -742,7 +742,9 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 
+ 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_MODULATION_COLOR, color );
+ 
+-			color[3] = ( ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f ) * color[3];
++			float flAlpha2 = ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f;
++			flAlpha2 *= color[3];
++			color[3] = flAlpha2;
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 12, color );
+ 			
+ 			if ( hasDetailTexture )
+@@ -1465,7 +1467,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nDetail, info.m_nDetailFrame );
+ 			}
+ 
+-			if( hasNormalMapAlphaEnvmapMask || hasBump )
++			if( hasBump || hasNormalMapAlphaEnvmapMask )
+ 			{
+ 				if( !g_pConfig->m_bFastNoBump )
+ 				{
+@@ -1639,7 +1641,7 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
+ 	int nGBufferMode;
+ 	if ( pShader->IsSnapshotting() )
+ 	{
+-		if ( bUsingGBuffer && bIsTranslucent )
++		if ( bIsTranslucent && bUsingGBuffer )
+ 			return;
+ 		nGBufferMode = 2;
+ 	}
+diff --git a/materialsystem/stdshaders/skin_dx9_helper.cpp b/materialsystem/stdshaders/skin_dx9_helper.cpp
+index 74491040f..0c2acbd54 100644
+--- a/materialsystem/stdshaders/skin_dx9_helper.cpp
++++ b/materialsystem/stdshaders/skin_dx9_helper.cpp
+@@ -1131,7 +1131,7 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
+ 	int nGBufferMode;
+ 	if ( pShader->IsSnapshotting() )
+ 	{
+-		if ( bUsingGBuffer && bIsTranslucent )
++		if ( bIsTranslucent && bUsingGBuffer )
+ 			return;
+ 		nGBufferMode = 2;
+ 	}
+diff --git a/materialsystem/stdshaders/teeth.cpp b/materialsystem/stdshaders/teeth.cpp
+index bb6934b29..52460ef96 100644
+--- a/materialsystem/stdshaders/teeth.cpp
++++ b/materialsystem/stdshaders/teeth.cpp
+@@ -497,12 +497,12 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
+ 				static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+ 				ShaderViewport_t viewport;
+ 				pShaderAPI->GetViewports( &viewport, 1 );
+-				float vLightBufferParams[4];
++				Vector4D vLightBufferParams;
+ 				vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+ 				vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+-				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
+-				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
+-				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
++				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
++				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
++				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams.Base(), 1 );
+ 				BindTexture( SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg() );
+ 			}
+ 
+@@ -516,9 +516,9 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
+ 			SET_DYNAMIC_VERTEX_SHADER( gbteeth_vs30 );
+ 
+ 			{
+-				Vector4D vSpecExponent;
++				float vSpecExponent[4];
+ 				vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+-				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
++				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent, 1 );
+ 			}
+ 
+ 			DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
+diff --git a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
+index b15d969ef..783979f5a 100644
+--- a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
++++ b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
+@@ -834,6 +834,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ 						SET_STATIC_PIXEL_SHADER_COMBO( HALFLAMBERT,  bHalfLambert);
+ 						SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT,  bHasFlashlight );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE,  bHasDetailTexture );
++						ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 6 );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
+ 						SET_STATIC_PIXEL_SHADER( vertexlit_and_unlit_generic_bump_ps20 );
+@@ -1429,27 +1430,26 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ 
+ 				if ( r_vertexlit_disable_csm_ifnodirlight.GetBool() && !bHasDirectionalLight )
+ 				{
+-					bCSMEnabled = false;
+ 					nCSMDerred = 0;
++					bCSMEnabled = false;
+ 				}
+-
+-				if ( bCSMEnabled )
++				else if ( bCSMEnabled )
+ 				{
+ 					ITexture *pDepthTextureAtlas = NULL;
+ 					const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+ 					if ( pDepthTextureAtlas )
+ 					{
+ 						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
+-						if ( !nCSMDerred )
+-						{
+-							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
+-						}
+-						else
++						if ( nCSMDerred )
+ 						{
+ 							Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
+ 							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
+ 							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+ 						}
++						else
++						{
++							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
++						}
+ 					}
+ 					else
+ 					{
+@@ -1460,7 +1460,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ 				BOOL bCSMEnabledBool = bCSMEnabled;
+ 				pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabledBool, 1 );
+ 
+-				if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++				if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 				{
+ 					Vector4D vOrigin, vBoxMin, vBoxMax;
+ 					if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+@@ -1558,27 +1558,26 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ 
+ 				if ( r_vertexlit_disable_csm_ifnodirlight.GetBool() && !bHasDirectionalLight )
+ 				{
+-					bCSMEnabled = false;
+ 					nCSMDerred = 0;
++					bCSMEnabled = false;
+ 				}
+-
+-				if ( bCSMEnabled )
++				else if ( bCSMEnabled )
+ 				{
+ 					ITexture *pDepthTextureAtlas = NULL;
+ 					const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+ 					if ( pDepthTextureAtlas )
+ 					{
+ 						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
+-						if ( !nCSMDerred )
+-						{
+-							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
+-						}
+-						else
++						if ( nCSMDerred )
+ 						{
+ 							Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
+ 							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
+ 							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+ 						}
++						else
++						{
++							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
++						}
+ 					}
+ 					else
+ 					{
+@@ -1589,7 +1588,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ 				BOOL bCSMEnabledBool = bCSMEnabled;
+ 				pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabledBool, 1 );
+ 
+-				if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++				if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 				{
+ 					Vector4D vOrigin, vBoxMin, vBoxMax;
+ 					if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+@@ -1693,7 +1692,11 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ }
+ 
+ 
++#ifdef _MSC_VER
++static const bool s_bUsePropShader = false;
++#else
+ static bool s_bUsePropShader = false;
++#endif
+ 
+ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 											   IShaderDynamicAPI *pShaderAPI,
+@@ -2478,7 +2481,7 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
+ 	int nGBufferMode;
+ 	if ( pShader->IsSnapshotting() )
+ 	{
+-		if ( bUsingGBuffer && bIsTranslucent )
++		if ( bIsTranslucent && bUsingGBuffer )
+ 			return;
+ 		nGBufferMode = 2;
+ 	}
