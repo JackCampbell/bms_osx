@@ -1790,6 +1790,19 @@ returns `0.015625f`. Strict (FASTAS, i386 `as`, r3c maps; engine-r3 10435075 exp
   (`CServerGameDLL::GetTickInterval` float literal moves `0x3c75c28f` -> `0x3c800000`).
 - `client.so` `physics.o`: 182 / 213 unchanged (`PhysicsLevelInit` timestep moves `0x3c75c28f` -> `0x3c800000`).
 
+### 106. `MAX_MAP_DISPINFO` is 4096 (bms-engine-r3 `engine-bspfile-max-dispinfo.patch`)
+
+`public/bspfile.h`: `MAX_MAP_DISPINFO` 2048 -> 4096 (retail `DispInfo_LoadDisplacements` frame is `0x58000`
+bytes larger = 2048 more `ddispinfo_t` entries). Strict (FASTAS, i386 `as`, r3c maps; engine-r3 10435075
+export `e3snap` for engines, int-4 9ebdc881 snapshot for game):
+- `engine_srv` `disp_interface.o`: 55 -> 56 / 56 (whole TU; `DispInfo_BuildPrimLists` exact);
+  `disp_mapload.o`: 58 / 59 unchanged (`DispInfo_LoadDisplacements` frame 391,852 -> 752,300 = +`0x58000`);
+  `cmodel_disp.o`: 30 / 31 unchanged.
+- `engine.so` `disp_interface.o`: 54 -> 55 / 59 (`DispInfo_BuildPrimLists` exact); `disp_mapload.o`: 60 / 62,
+  `cmodel_disp.o`: 30 / 31, `shadowmgr.o`: 156 / 161 unchanged.
+- `server_srv` `physics_shared.o`: 36 -> 37 / 39 (`PhysCreateVirtualTerrain` exact).
+- `client.so` `physics_shared.o`: 131 -> 132 / 143 (`PhysCreateVirtualTerrain` exact).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
