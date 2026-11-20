@@ -432,23 +432,23 @@ CWeapon_Satchel::CWeapon_Satchel()
 #ifndef CLIENT_DLL
 void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
 {
-	if ( !pSatchel )
-		return;
-
-	int nMaxActive = sk_weapon_satchel_max_active.GetInt();
-	while ( m_SatchelList.Count() >= nMaxActive )
+	if ( pSatchel )
 	{
-		if ( m_SatchelList[0] )
+		int nMaxActive = sk_weapon_satchel_max_active.GetInt();
+		while ( m_SatchelList.Count() >= nMaxActive )
 		{
-			m_SatchelList[0]->Detonate();
+			if ( m_SatchelList[0] )
+			{
+				m_SatchelList[0]->Detonate();
+			}
+
+			RemoveSatchel( m_SatchelList[0] );
 		}
 
-		RemoveSatchel( m_SatchelList[0] );
+		CHandle< CBlackMesaBaseDetonator > hSatchel = pSatchel;
+		hSatchel->AddNotifier( this );
+		m_SatchelList.AddToTail( hSatchel );
 	}
-
-	CHandle< CBlackMesaBaseDetonator > hSatchel = pSatchel;
-	hSatchel->AddNotifier( this );
-	m_SatchelList.AddToTail( hSatchel );
 }
 
 void CWeapon_Satchel::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )

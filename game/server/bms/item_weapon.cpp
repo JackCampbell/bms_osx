@@ -119,15 +119,18 @@ public:
 
 	virtual void DoRespawn( void )
 	{
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_item.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnitem.pick" );
+			if ( sv_mp_spawneffect_item.GetBool() )
+			{
+				EmitSound( "item_spawnitem.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		BaseClass::DoRespawn();

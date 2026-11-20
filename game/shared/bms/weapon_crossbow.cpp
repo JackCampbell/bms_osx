@@ -690,9 +690,12 @@ void CWeapon_Crossbow::CheckRearmActivityState( void )
 	if ( !pViewModel )
 		return;
 
-	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() && pViewModel->IsSequenceFinished() )
+	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() )
 	{
-		m_bNeedsToRearm = false;
+		if ( pViewModel->IsSequenceFinished() )
+		{
+			m_bNeedsToRearm = false;
+		}
 	}
 }
 
