@@ -1,0 +1,101 @@
+From: bms-client-r2 (Session 26)
+Owner: bms-server-r2 (game/shared/particle_property.{h,cpp})
+Unlocks:
+- particle_property.o (client.so): CParticleProperty::Create(const char*, ...) (0x308e80, 132 B) 100% strict exact + CParticleProperty::CreatePrecached(int, ...) (0x308f10, 114 B) 100% strict byte-exact (unnamed+F) + CParticleProperty::Create(CParticleSystemDefinition*, ...) (0x308bf0; missing only 7th arg matOffset on AddControlPoint(int, ...))
+- c_particle_system.o (client.so): ParticleEffectCallback (0x53b340, 1,266 B) calls 0x308f10 CParticleProperty::CreatePrecached(data.m_nHitBox, ...) directly instead of GetParticleSystemNameFromIndex + Create(const char*, ...).
+
+Evidence from retail client.so:
+- 0x308e80 CParticleProperty::Create(const char*, ParticleAttachment_t, int, Vector, matrix3x4_t*) (132 B): calls FindParticleSystem(pszParticleName), warns if NULL, tail-calls 0x308bf0 Create(CParticleSystemDefinition*, ...).
+- 0x308f10 CParticleProperty::CreatePrecached(int, ParticleAttachment_t, int, Vector, matrix3x4_t*) (114 B): calls FindPrecachedParticleSystem(nPrecacheIndex), returns NULL if NULL, tail-calls 0x308bf0 Create(CParticleSystemDefinition*, ...).
+- 0x53b458 inside ParticleEffectCallback (0x53b340) calls 0x308f10 directly with data.m_nHitBox.
+
+--- a/game/shared/particle_property.h
++++ b/game/shared/particle_property.h
+@@ -78,6 +78,8 @@
+ 	// Effect Creation
+ 	CNewParticleEffect *Create( const char *pszParticleName, ParticleAttachment_t iAttachType, const char *pszAttachmentName );
+ 	CNewParticleEffect *Create( const char *pszParticleName, ParticleAttachment_t iAttachType, int iAttachmentPoint = INVALID_PARTICLE_ATTACHMENT, Vector vecOriginOffset = vec3_origin, matrix3x4_t *vecOffsetMatrix = NULL );
++	CNewParticleEffect *Create( CParticleSystemDefinition *pDef, ParticleAttachment_t iAttachType, int iAttachmentPoint = INVALID_PARTICLE_ATTACHMENT, Vector vecOriginOffset = vec3_origin, matrix3x4_t *vecOffsetMatrix = NULL );
++	CNewParticleEffect *CreatePrecached( int nPrecacheIndex, ParticleAttachment_t iAttachType, int iAttachmentPoint = INVALID_PARTICLE_ATTACHMENT, Vector vecOriginOffset = vec3_origin, matrix3x4_t *vecOffsetMatrix = NULL );
+ 	void				AddControlPoint( CNewParticleEffect *pEffect, int iPoint, C_BaseEntity *pEntity, ParticleAttachment_t iAttachType, const char *pszAttachmentName = NULL, Vector vecOriginOffset = vec3_origin, matrix3x4_t *vecOffsetMatrix = NULL );
+ 	void				AddControlPoint( int iEffectIndex, int iPoint, C_BaseEntity *pEntity, ParticleAttachment_t iAttachType, int iAttachmentPoint = INVALID_PARTICLE_ATTACHMENT, Vector vecOriginOffset = vec3_origin );
+ 
+--- a/game/shared/particle_property.cpp
++++ b/game/shared/particle_property.cpp
+@@ -122,19 +122,13 @@
+ // Purpose: Create a new particle system and attach it to our owner
+ //-----------------------------------------------------------------------------
+ static ConVar cl_particle_batch_mode( "cl_particle_batch_mode", "1" );
+-CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
++CNewParticleEffect *CParticleProperty::Create( CParticleSystemDefinition *pDef, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
+ {
+-	if ( GameRules() )
+-	{
+-		pszParticleName = GameRules()->TranslateEffectForVisionFilter( "particles", pszParticleName );
+-	}
+-
+ 	int nBatchMode = cl_particle_batch_mode.GetInt();
+-	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindParticleSystem( pszParticleName );
+ 	bool bRequestedBatch = ( nBatchMode == 2 ) || ( ( nBatchMode == 1 ) && pDef && pDef->ShouldBatch() ); 
+ 	if ( ( iAttachType == PATTACH_CUSTOMORIGIN ) && bRequestedBatch )
+ 	{
+-		int iIndex = FindEffect( pszParticleName );
++		int iIndex = FindEffect( pDef->GetName() );
+ 		if ( iIndex >= 0 )
+ 		{
+ 			CNewParticleEffect *pEffect = m_ParticleEffects[iIndex].pParticleEffect.GetObject();
+@@ -143,16 +137,9 @@
+ 		}
+ 	}
+ 
+-	if ( !pDef )
+-	{
+-		AssertMsg( 0, "Attempting to create unknown particle system" );
+-		Warning( "Attempting to create unknown particle system '%s' \n", pszParticleName );
+-		return NULL;
+-	}
+-
+ 	int iIndex = m_ParticleEffects.AddToTail();
+ 	ParticleEffectList_t *newEffect = &m_ParticleEffects[iIndex];
+-	newEffect->pParticleEffect = CNewParticleEffect::Create( m_pOuter, pDef );
++	newEffect->pParticleEffect = CNewParticleEffect::Create( m_pOuter, pDef, pDef->GetName() );
+ 
+ 	if ( !newEffect->pParticleEffect->IsValid() )
+ 	{
+@@ -165,10 +152,35 @@
+ 
+ 	if ( m_pOuter )
+ 	{
+-		m_pOuter->OnNewParticleEffect( pszParticleName, newEffect->pParticleEffect.GetObject() );
++		m_pOuter->OnNewParticleEffect( pDef->GetName(), newEffect->pParticleEffect.GetObject() );
+ 	}
+ 	
+ 	return newEffect->pParticleEffect.GetObject();
++}
++
++CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
++{
++	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindParticleSystem( pszParticleName );
++	if ( !pDef )
++	{
++		AssertMsg( 0, "Attempting to create unknown particle system" );
++		Warning( "Attempting to create unknown particle system '%s' \n", pszParticleName );
++		return NULL;
++	}
++
++	return Create( pDef, iAttachType, iAttachmentPoint, vecOriginOffset, matOffset );
++}
++
++CNewParticleEffect *CParticleProperty::CreatePrecached( int nPrecacheIndex, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
++{
++	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( nPrecacheIndex );
++	if ( !pDef )
++	{
++		AssertMsg( 0, "Attempting to create unknown particle system" );
++		return NULL;
++	}
++
++	return Create( pDef, iAttachType, iAttachmentPoint, vecOriginOffset, matOffset );
+ }
+ 
+ //-----------------------------------------------------------------------------
