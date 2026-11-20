@@ -158,10 +158,18 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				DECLARE_STATIC_VERTEX_SHADER( gbbrush_gbuffer_vs30 );
 				SET_STATIC_VERTEX_SHADER( gbbrush_gbuffer_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 				DECLARE_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
+#else
+				DECLARE_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30 );
+#endif
 				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 				SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
+#if defined( DX_TO_GL_ABSTRACTION )
 				SET_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
+#else
+				SET_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30 );
+#endif
 
 				pShaderShadow->EnableAlphaWrites( false );
 				pShaderShadow->EnableSRGBWrite( false );
@@ -230,10 +238,10 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			bool hasEnvmap = !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture();
 
 			pContextData->m_bPixelShaderFastPath = true;
-			bool bUsingContrast = hasEnvmap && ( (envmapContrast != 1.0f) && (envmapContrast != 0.0f) ) && (envmapSaturation != 1.0f);
+			bool bUsingContrast = hasEnvmap && ( (envmapContrast != 0.0f) && (envmapContrast != 1.0f) ) && (envmapSaturation != 1.0f);
 			bool bUsingFresnel = hasEnvmap && (fresnelReflection != 1.0f);
 			bool bUsingSelfIllumTint = IS_FLAG_SET(MATERIAL_VAR_SELFILLUM) && (selfIllumTintVal[0] != 1.0f || selfIllumTintVal[1] != 1.0f || selfIllumTintVal[2] != 1.0f); 
-			if ( bUsingSelfIllumTint || bUsingContrast || bUsingFresnel || !g_pConfig->bShowSpecular )
+			if ( bUsingContrast || bUsingFresnel || bUsingSelfIllumTint || !g_pConfig->bShowSpecular )
 			{
 				pContextData->m_bPixelShaderFastPath = false;
 			}
@@ -288,7 +296,10 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nBlendModulateTexture, -1 );
 			}
 
-			if ( ( info.m_nSpecMapMode != -1 ) && !hasSelfIllum && ( params[info.m_nSpecMapMode]->GetIntValue() != 0 ) && IsTextureSet( info.m_nSpecMapTexture, params ) )
+			int nSpecMap = 0;
+			if ( info.m_nSpecMapMode != -1 && !hasSelfIllum )
+				nSpecMap = params[info.m_nSpecMapMode]->GetIntValue();
+			if ( nSpecMap && IsTextureSet( info.m_nSpecMapTexture, params ) )
 			{
 				if ( !pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER14, info.m_nSpecMapTexture, -1 );
@@ -317,32 +328,52 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		bool bPom = r_pom_enabled.GetBool() && !pContextData->m_bForceMinimal && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
 		if ( bPom )
 		{
+			float vPomScale[4] = { 0.0f };
 			float flPomScale = params[info.m_nPOMScale]->GetFloatValue();
 			float flPomScaleY = params[info.m_nPOMScaleY]->GetFloatValue();
-			float vPomScale[4] = { flPomScale, ( flPomScaleY > FLT_EPSILON ) ? flPomScaleY : flPomScale, 0.0f, 0.0f };
+			vPomScale[0] = flPomScale;
+			vPomScale[1] = ( flPomScaleY > FLT_EPSILON ) ? flPomScaleY : flPomScale;
 			DynamicCmdsOut.SetPixelShaderConstant( 41, vPomScale, 1 );
 
-			float vPomSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
+			float vPomSamples[4] = { 0.0f };
+			vPomSamples[0] = ( float )params[info.m_nPOMMaxSamples]->GetIntValue();
+			vPomSamples[1] = ( float )params[info.m_nPOMMinSamples]->GetIntValue();
 			DynamicCmdsOut.SetPixelShaderConstant( 42, vPomSamples, 1 );
 		}
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_gbuffer_ps30 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_gbuffer_ps30_togl );
+#else
+		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_gbuffer_ps30 );
+#endif
 
 		int nPixelFogCombo = pShaderAPI->GetPixelFogCombo(); NOTE_UNUSED( nPixelFogCombo );
 
-		float vGBufferParams[4] = { 0.694f, 0.0f, 0.0f, ( pShaderAPI->GetPixelFogCombo() == 1 ) ? 1.0f : 0.0f };
-		if ( !bIsAlphaTested )
+		Vector4D vGBufferParams;
+		vGBufferParams.x = 0.694f;
+		vGBufferParams.y = 0.0f;
+		vGBufferParams.z = 0.0f;
+		vGBufferParams.w = ( pShaderAPI->GetPixelFogCombo() == 1 ) ? 1.0f : 0.0f;
+		if ( bIsAlphaTested )
 		{
-			vGBufferParams[2] = -9000.0f;
+			if ( ( info.m_nAlphaTestReference != -1 ) )
+			if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+			{
+				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+			}
 		}
-		else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+		else
 		{
-			vGBufferParams[0] = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+			vGBufferParams.z = -9000.0f;
 		}
-		DynamicCmdsOut.SetPixelShaderConstant( 1, vGBufferParams, 1 );
+		DynamicCmdsOut.SetPixelShaderConstant( 1, vGBufferParams.Base(), 1 );
 
 		DynamicCmdsOut.End();
 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );
@@ -590,7 +621,11 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamlessMapping );
 				SET_STATIC_VERTEX_SHADER( gbbrush_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 				DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
+#else
+				DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30 );
+#endif
 				SET_STATIC_PIXEL_SHADER_COMBO( BASETEXTURE2, hasBaseTexture2 );
 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP2, hasBump2 );
@@ -607,7 +642,11 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
 				int psh_forgot_to_set_static_MOSS = 0;
 				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 				SET_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
+#else
+				SET_STATIC_PIXEL_SHADER( gbbrush_ps30 );
+#endif
 
 				pShaderShadow->EnableAlphaWrites( true );
 				pShaderShadow->EnableSRGBWrite( true );
@@ -949,7 +988,11 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			DynamicCmdsOut.SetPixelShaderConstant( 50, vBoxMax.Base(), 1 );
 		}
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_ps30 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( FASTPATH, ( !pContextData->m_bTexturedPolys && ( bPixelShaderFastPath || pContextData->m_bPixelShaderForceFastPathBecauseOutline ) ) );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( FASTPATHENVMAPCONTRAST, ( !pContextData->m_bTexturedPolys && bPixelShaderFastPath && envmapContrast == 1.0f ) );
@@ -958,7 +1001,11 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, !pContextData->m_bTexturedPolys && bWriteWaterFogToAlpha );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_ps30_togl );
+#else
+		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_ps30 );
+#endif
 
 		if ( nGBufferMode == 0 )
 		{

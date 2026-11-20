@@ -180,11 +180,19 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, pContextData->m_bTreesSway ? nTreeSwayMode : 0 );
 			SET_STATIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested || pContextData->m_bHasAlpha2Map );
 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHATEST2, pContextData->m_bHasAlpha2Map );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
+#endif
 
 			pShaderShadow->EnableAlphaWrites( false );
 		}
@@ -349,23 +357,40 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pContextData->m_bMorphing );
 		SET_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, 0 );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30_togl );
-
-		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
-		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+#else
+		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30 );
+#endif
 
 		{
-			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, 0.0f );
-			if ( !bIsAlphaTested && !pContextData->m_bHasAlpha2Map )
+			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		}
+
+		{
+			Vector4D vGBufferParams;
+			vGBufferParams.x = 0.694f;
+			vGBufferParams.y = 0.0f;
+			vGBufferParams.z = 0.0f;
+			vGBufferParams.w = 0.0f;
+			if ( bIsAlphaTested || pContextData->m_bHasAlpha2Map )
+			{
+				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				{
+					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+				}
+			}
+			else
 			{
 				vGBufferParams.x = -9000.0f;
-			}
-			else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
-			{
-				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
 			DynamicCmdsOut.SetPixelShaderConstant( 6, vGBufferParams.Base(), 1 );
 		}
@@ -658,12 +683,24 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// The vertex shader uses the vertex id stream
 			SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
+#else
+			DECLARE_STATIC_VERTEX_SHADER( gbprop_debug_vs30 );
+#endif
 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, pContextData->m_bTreesSway ? nTreeSwayMode : 0 );
 			SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
+#else
+			SET_STATIC_VERTEX_SHADER( gbprop_debug_vs30 );
+#endif
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( gbprop_debug_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( POM, pContextData->m_bPom );
 			SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, pContextData->m_bHasBump );
 			SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, pContextData->m_bHasEnvmap );
@@ -683,7 +720,11 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
 			int psh_forgot_to_set_static_MOSS = 0;
 			int psh_forgot_to_set_static_NEW_SPECMAP = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( gbprop_debug_ps30 );
+#endif
 
 			pShader->DefaultFog();
 
@@ -1019,18 +1060,34 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			DynamicCmdsOut.SetPixelShaderConstant4( 128, ( r_bakedvertexlit_streams.GetInt() > 1 ) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
 		}
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
+#else
+		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30 );
+#endif
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pContextData->m_bMorphing );
 		int vsh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
+#else
+		SET_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30 );
+#endif
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_debug_ps30 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
 		int psh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30_togl );
+#else
+		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30 );
+#endif
 
 		{
 			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };

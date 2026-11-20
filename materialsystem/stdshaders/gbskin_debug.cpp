@@ -138,11 +138,19 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, 0 );
 			SET_STATIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
 			SET_STATIC_PIXEL_SHADER_COMBO( WRINKLEMAP, bHasBaseTextureWrinkle || bHasBumpWrinkle );
 			SET_STATIC_PIXEL_SHADER_COMBO( WEBBURN, bHasWebShader );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
+#endif
 
 			pShaderShadow->EnableAlphaWrites( false );
 		}
@@ -296,27 +304,44 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 		SET_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, 0 );
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
+#else
+		SET_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
+#endif
 
-		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
-		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		{
+			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		}
 
 		{
 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
 			float flHalfLambert = 0.0f;
 			if ( state.m_bEnabled )
 				flHalfLambert = 64.0f;
-			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, flHalfLambert );
-			if ( !IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
+			Vector4D vGBufferParams;
+			vGBufferParams.x = 0.694f;
+			vGBufferParams.y = 0.0f;
+			vGBufferParams.z = 0.0f;
+			vGBufferParams.w = flHalfLambert;
+			if ( IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
+			{
+				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				{
+					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+				}
+			}
+			else
 			{
 				vGBufferParams.x = -9000.0f;
-			}
-			else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
-			{
-				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vGBufferParams.Base(), 1 );
 		}
@@ -620,11 +645,23 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// The vertex shader uses the vertex id stream
 			SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
+#else
+			DECLARE_STATIC_VERTEX_SHADER( gbskin_debug_vs30 );
+#endif
 			SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
+#else
+			SET_STATIC_VERTEX_SHADER( gbskin_debug_vs30 );
+#endif
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL, bHasSelfIllumFresnel );
@@ -641,7 +678,11 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
 			int psh_forgot_to_set_static_RIMLIGHT = 0;
 			int psh_forgot_to_set_static_MOSS = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
+#endif
 
 			pShader->DefaultFog();
 
@@ -1024,14 +1065,26 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			DynamicCmdsOut.SetPixelShaderConstant4( 128, ( r_bakedvertexlit_streams.GetInt() > 1 ) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
 		}
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
+#else
+		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30 );
+#endif
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pShaderAPI->IsHWMorphingEnabled() );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 		int vsh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
+#else
+		SET_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30 );
+#endif
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, !pContextData->m_bTexturedPolys && bWriteWaterFogToAlpha );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, !pContextData->m_bTexturedPolys && bWriteDepthToAlpha );
@@ -1039,7 +1092,11 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 		int psh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
 		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
+#else
+		SET_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30 );
+#endif
 
 		{
 			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
