@@ -256,7 +256,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			float vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
 			float vSpecularTint[4] = {1, 1, 1, 4};
 
-			if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+			if ( bHasRimLight )
+			if ( (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 			{
 				vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
 			}
