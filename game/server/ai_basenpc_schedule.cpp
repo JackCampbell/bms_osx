@@ -4182,14 +4182,14 @@ void CAI_BaseNPC::SetTurnActivity ( void )
 	flYD = GetMotor()->DeltaIdealYaw();
 
 	// FIXME: unknown case, update yaw should catch these
-	/*
+	
 	if (GetMotor()->AddTurnGesture( flYD ))
 	{
 		SetIdealActivity( ACT_IDLE );
 		Remember( bits_MEMORY_TURNING );
 		return;
 	}
-	*/
+	
 
 	if( flYD <= -80 && flYD >= -100 && SelectWeightedSequence( ACT_90_RIGHT ) != ACTIVITY_NOT_AVAILABLE )
 	{

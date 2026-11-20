@@ -1,0 +1,18 @@
+# Request for bms-headers-r2: add CS:GO's PARTITION_ENGINE_PUSHABLE = (1 << 10)
+# to public/ispatialpartition.h.
+# Retail CPhysicsPushedEntities::GenerateBlockingEntityList and
+# GenerateBlockingEntityListAddBox (physics_main.cpp) pass 0x400 instead of
+# PARTITION_ENGINE_NON_STATIC_EDICTS (0x10). Until this lands, physics_main.cpp
+# passes `(1 << 10)` directly.
+diff --git a/public/ispatialpartition.h b/public/ispatialpartition.h
+index 0000000..1111111 100644
+--- a/public/ispatialpartition.h
++++ b/public/ispatialpartition.h
+@@ -38,6 +38,7 @@ enum
+ 	PARTITION_ENGINE_STATIC_PROPS		= (1 << 6),
+ 	PARTITION_CLIENT_NON_STATIC_EDICTS	= (1 << 7),		// everything except the static props
+ 	PARTITION_CLIENT_TRIGGER_ENTITIES	= (1 << 8),		// client side prediction related triggers
++	PARTITION_ENGINE_PUSHABLE			= (1 << 10),
+ };
+ 
+ // Use this to look for all client edicts.

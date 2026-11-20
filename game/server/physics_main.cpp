@@ -317,7 +317,7 @@ bool CPhysicsPushedEntities::SpeculativelyCheckPush( PhysicsPushedInfo_t &info, 
 			}
 		}
 		pBlocker->SetAbsOrigin( pushDestPosition );
-		DevMsg(1, "Ignoring player blocking train!\n");
+		//DevMsg(1, "Ignoring player blocking train!\n");
 		return true;
 	}
 	else
@@ -803,7 +803,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityList()
 
 		Vector vecAbsMins, vecAbsMaxs;
 		pPusher->CollisionProp()->WorldSpaceAABB( &vecAbsMins, &vecAbsMaxs );
-		partition->EnumerateElementsInBox( PARTITION_ENGINE_NON_STATIC_EDICTS, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
+		partition->EnumerateElementsInBox( (1 << 10) /* PARTITION_ENGINE_PUSHABLE */, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
 
 		//Go back throught the generated list.
 	}
@@ -843,7 +843,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityListAddBox( const Vector &vec
 			}
 		}
 
-		partition->EnumerateElementsInBox( PARTITION_ENGINE_NON_STATIC_EDICTS, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
+		partition->EnumerateElementsInBox( (1 << 10) /* PARTITION_ENGINE_PUSHABLE */, vecAbsMins, vecAbsMaxs, false, &blockerEnum );
 
 		//Go back throught the generated list.
 	}

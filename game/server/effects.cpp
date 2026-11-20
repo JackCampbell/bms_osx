@@ -643,7 +643,7 @@ class CEnvShooter : public CGibShooter
 public:
 	DECLARE_CLASS( CEnvShooter, CGibShooter );
 
-	CEnvShooter() { m_flGibGravityScale = 1.0f; m_cBloodColor = DONT_BLEED; m_bKillOnImpact = false; }
+	CEnvShooter() { m_cBloodColor = DONT_BLEED; m_bKillOnImpact = false; m_flGibGravityScale = 1.0f; }
 	void		Precache( void );
 	bool		KeyValue( const char *szKeyName, const char *szValue );
 
