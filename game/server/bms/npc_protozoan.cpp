@@ -256,21 +256,23 @@ void CNPCXenProtozoan::GatherConditions( void )
 		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512.0f, 0, PARTITION_ENGINE_NON_STATIC_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
 			CBaseCombatCharacter *pCharacter = dynamic_cast<CBaseCombatCharacter *>( pEntity );
-			if ( !pCharacter )
-				continue;
-
-			hCharacters[nCharacters++] = pCharacter;
-			if ( pCharacter->IsPlayer() )
+			if ( pCharacter )
 			{
-				hPlayers[nPlayers++] = pCharacter;
+				hCharacters[nCharacters] = pCharacter;
+				nCharacters++;
+				if ( pCharacter->IsPlayer() )
+				{
+					hPlayers[nPlayers] = pCharacter;
+					nPlayers++;
+				}
 			}
 		}
 
-		if ( nPlayers && RandomFloat( 0, 1 ) < 0.75f )
+		if ( nPlayers > 0 && RandomFloat( 0, 1 ) < 0.75f )
 		{
 			m_hSomethingInteresting = hPlayers[RandomInt( 0, nPlayers - 1 )];
 		}
-		else if ( nCharacters )
+		else if ( nCharacters > 0 )
 		{
 			m_hSomethingInteresting = hCharacters[RandomInt( 0, nCharacters - 1 )];
 		}
