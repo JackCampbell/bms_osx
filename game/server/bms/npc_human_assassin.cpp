@@ -170,7 +170,7 @@ FORCEINLINE void CAI_AssassinMotor::ReCloakInline( float flTime, bool bDecloak )
 void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 {
 	m_vecJumpVelocity = velocity;
-	m_flJumpSpeed = velocity.Length();
+	m_flJumpSpeed = VectorLength( velocity );
 
 	// take the npc off the ground and throw them in the air
 	SetSmoothedVelocity( velocity );
@@ -182,9 +182,9 @@ void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 	SetPoseParameter( GetOuter()->LookupPoseMoveYaw(), AngleDiff( UTIL_VecToYaw( m_vecJumpVelocity ), GetOuter()->GetLocalAngles().y ) );
 
 	const Vector &vecLand = GetOuter()->GetNavigator()->GetPath()->CurWaypointPos();
-	m_flJumpTime = ( GetAbsOrigin() - vecLand ).Length2D() / m_vecJumpVelocity.Length2D();
+	m_flJumpTime = Vector2DLength( ( GetAbsOrigin() - vecLand ).AsVector2D() ) / Vector2DLength( m_vecJumpVelocity.AsVector2D() );
 
-	ReCloakInline( m_flJumpTime * sk_human_assassin_decloak_flip.GetFloat(), false );
+	ReCloakInline( sk_human_assassin_decloak_flip.GetFloat() * m_flJumpTime, false );
 
 	GetOuter()->EmitSound( "NPC_Assassin.Jump" );
 	DispatchParticleEffect( "npc_assassin_jump", PATTACH_ABSORIGIN, GetOuter() );

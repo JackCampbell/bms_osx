@@ -616,27 +616,26 @@ bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 	if ( ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() ) && !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
 	{
 		float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
-		if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() > flCrushDistance * flCrushDistance )
-			return false;
+		if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= flCrushDistance * flCrushDistance )
+		{
+			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+			vecDir.NormalizeInPlace();
 
-		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
-		VectorNormalize( vecDir );
+			Vector vecForward, vecRight, vecUp;
+			AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 
-		Vector vecForward, vecRight, vecUp;
-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+			float flDot = DotProduct( vecDir, vecRight );
+			if ( fabs( flDot ) <= 0.15f )
+				vecDir = ( RandomInt( 0, 1 ) ) ? -vecRight : vecRight;
+			else if ( flDot < 0 )
+				vecDir = vecRight;
+			else
+				vecDir = -vecRight;
 
-		Vector vecPush;
-		float flDot = DotProduct( vecDir, vecRight );
-		if ( fabs( flDot ) <= 0.15f )
-			vecPush = ( RandomInt( 0, 1 ) == 0 ) ? vecRight : -vecRight;
-		else if ( flDot < 0 )
-			vecPush = vecRight;
-		else
-			vecPush = -vecRight;
-
-		CTakeDamageInfo info( this, this, vecPush, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
-		CalculateExplosiveDamageForce( &info, vecPush, pEntity->GetAbsOrigin() );
-		pEntity->TakeDamage( info );
+			CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
+			CalculateExplosiveDamageForce( &info, vecDir, pEntity->GetAbsOrigin() );
+			pEntity->TakeDamage( info );
+		}
 		return false;
 	}
 
