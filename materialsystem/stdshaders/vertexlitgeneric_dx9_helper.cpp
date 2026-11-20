@@ -2386,8 +2386,10 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, propshader_ps30 );
 #endif
 
-		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
-		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		{
+			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		}
 
 		if ( bTreeSway )
 		{

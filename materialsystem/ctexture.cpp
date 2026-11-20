@@ -1306,7 +1306,7 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
-		case (RenderTargetSizeMode_t)10:
+		case RT_SIZE_HALF_FRAME_BUFFER:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 2;
@@ -1314,7 +1314,7 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
-		case (RenderTargetSizeMode_t)14:
+		case RT_SIZE_QUARTER_FRAME_BUFFER:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 4;
@@ -1322,7 +1322,7 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
-		case (RenderTargetSizeMode_t)11:
+		case RT_SIZE_EIGHTH_FRAME_BUFFER:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 8;
@@ -1330,7 +1330,7 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
-		case (RenderTargetSizeMode_t)12:
+		case RT_SIZE_SIXTEENTH_FRAME_BUFFER:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 16;
@@ -1338,7 +1338,7 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
-		case (RenderTargetSizeMode_t)13:
+		case RT_SIZE_THIRTYSECOND_FRAME_BUFFER:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 32;
@@ -1997,7 +1997,7 @@ bool CTexture::AllocateShaderAPITextures()
 		nCreateFlags |= TEXTURE_CREATE_VERTEXTEXTURE;
 	}
 
-	if ( m_nFlags & TEXTUREFLAGS_UNUSED_10000000 )
+	if ( m_nFlags & TEXTUREFLAGS_SHAREABLE )
 	{
 		nCreateFlags |= TEXTURE_CREATE_SHAREABLE;
 	}
