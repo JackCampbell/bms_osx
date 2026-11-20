@@ -46,10 +46,10 @@ class CNPCXenProtozoan : public CAI_BaseFlyer
 
 public:
 	CNPCXenProtozoan()
+		: m_flSineOffsetForSpeed( 0 ),
+		  m_flNextIdleSound( 0 ),
+		  m_flNextCheckForSomethingInteresting( 0 )
 	{
-		m_flSineOffsetForSpeed = 0;
-		m_flNextIdleSound = 0;
-		m_flNextCheckForSomethingInteresting = 0;
 		m_hSomethingInteresting = NULL;
 	}
 

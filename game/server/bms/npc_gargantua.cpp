@@ -55,6 +55,7 @@ public:
 		m_EyeParticle( "gargantua_eye" ),
 		m_BreathSound( "npc_sounds_gargantua.Breath", 1.0f, 100.0f, 8016.0f )
 	{
+		m_bForceServerGibs = true;
 	}
 
 	DECLARE_CLASS( CNPC_Gargantua, CAI_BaseActor );

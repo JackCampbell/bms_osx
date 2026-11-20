@@ -36,7 +36,8 @@ class CNPC_Zombie_Hev : public CAI_BaseZombie
 public:
 	CNPC_Zombie_Hev()
 	{
-		m_flashlightStatusNetwork.GetForModify() = 1;
+		m_flashlightStatusNetwork.m_Value = 1;
+		m_flashlightStatusNetwork.GetForModify();
 	}
 
 	virtual void	Spawn( void );
