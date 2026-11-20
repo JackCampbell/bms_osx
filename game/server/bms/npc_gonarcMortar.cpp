@@ -229,8 +229,7 @@ Vector VecCheckSplatToss2( CBaseEntity *pEnt, const Vector &vecSpot1, Vector vec
 		if ( flTime > flFallTime )
 		{
 			float flRiseTime = flTime - flFallTime;
-			float flTerm = flGravity * 0.5f * flRiseTime;
-			flVelZ = flTerm + flRise / flRiseTime;
+			flVelZ = flRise / flRiseTime + flGravity * 0.5f * flRiseTime;
 		}
 		else
 		{

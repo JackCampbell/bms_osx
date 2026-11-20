@@ -542,8 +542,11 @@ int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( info.GetDamageType() == DMG_BLAST ||
-		( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 ) )
+	if ( info.GetDamageType() == DMG_BLAST )
+	{
+		Break( this );
+	}
+	else if ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 )
 	{
 		Break( this );
 	}

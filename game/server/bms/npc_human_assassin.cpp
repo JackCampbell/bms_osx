@@ -782,11 +782,7 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 
 bool CNPC_Human_Assassin::IsInterruptable()
 {
-	if ( BaseClass::IsInterruptable() )
-		return true;
-
-	Activity activity = GetActivity();
-	return ( activity == ACT_ASSASSIN_FLIP_PISTOL_JUMP || activity == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || activity == ACT_ASSASSIN_FLIP_PISTOL_LAND || activity == ACT_ASSASSIN_FLIP_PISTOL );
+	return BaseClass::IsInterruptable() ? true : ( GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_JUMP || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_LAND || GetActivity() == ACT_ASSASSIN_FLIP_PISTOL );
 }
 
 void CNPC_Human_Assassin::BuildScheduleTestBits()
