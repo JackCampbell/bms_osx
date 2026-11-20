@@ -4913,6 +4913,7 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 
 int CNPC_Gonarch::SelectScheduleMapCCrystalCaves()
 {
+	int nTotal;
 	bool bInFlinch = IsCurSchedule( SCHED_GONARCH_FLINCH ) || IsCurSchedule( SCHED_GONARCH_FLINCH_QUICK ) ||
 					 IsCurSchedule( SCHED_GONARCH_ROAR ) || IsCurSchedule( SCHED_GONARCH_ROAR_QUICK );
 
@@ -5147,7 +5148,7 @@ int CNPC_Gonarch::SelectScheduleMapCCrystalCaves()
 	}
 
 	int iCumulative[GON_ATK_COUNT];
-	int nTotal = 0;
+	nTotal = 0;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		nTotal += iWeights[i];
