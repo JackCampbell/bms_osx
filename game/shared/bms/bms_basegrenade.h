@@ -12,8 +12,6 @@
 
 #include "bms_basedetenator.h"
 
-#ifndef CLIENT_DLL
-
 // Hits only entities that the grenade's own collision group skips, and never other grenades or projectiles.
 class CTraceFilterCollisionGrenades : public CTraceFilterEntitiesOnly
 {
@@ -28,6 +26,8 @@ protected:
 	const IHandleEntity *m_pPassEnt;
 	const IHandleEntity *m_pPassEnt2;
 };
+
+#ifndef CLIENT_DLL
 
 class CBlackMesaBaseGrenade : public CBlackMesaBaseDetonator
 {
