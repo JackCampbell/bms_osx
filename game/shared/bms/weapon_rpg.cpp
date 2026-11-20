@@ -88,15 +88,11 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		bool bRet = BaseClass::Deploy();
-		if ( bRet )
-		{
-			if ( m_bLaserOn )
-			{
-				StartLaser();
-			}
-		}
-		return bRet;
+		if ( !BaseClass::Deploy() )
+			return false;
+		if ( m_bLaserOn )
+			StartLaser();
+		return true;
 #line 100
 	}
 
@@ -142,8 +138,8 @@ public:
 
 			Vector vecMuzzle = EyePosition();
 			GetAttachment( "muzzle", vecMuzzle );
-			pRocket->SetAbsOrigin( vecMuzzle );
 			UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
+			pRocket->SetAbsOrigin( vecMuzzle );
 		}
 	}
 #endif
@@ -373,10 +369,10 @@ public:
 			}
 			else if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
 			{
-				if ( m_hLaserDot )
-					StopLaser();
-				else
+				if ( !m_hLaserDot )
 					StartLaser();
+				else
+					StopLaser();
 			}
 		}
 
