@@ -620,13 +620,17 @@ void IVP_Friction_System::test_hole_fr_system_data()
 #endif
 	for(int i=0;i<2;i++){
 	    IVP_Core *r_obj= mindist->get_synapse(i)->l_obj->friction_core;	    
+#if !defined(_X360)
 	    IVP_Real_Object *obj_obj=r_obj->objects.element_at(0);
+#endif
 	    IVP_Time time=r_obj->environment->get_current_time();
 	    
 	    IVP_Friction_Info_For_Core *fr_info = r_obj->get_friction_info(fs);
 
 	    if(fr_info->l_friction_system!=this){
+#if !defined(_X360)
 		printf("test_fr l_friction_system %f %lx\n",time.get_time(),(long)obj_obj); CORE;
+#endif
 	    }
 	    
 	    int found_mine=0;
@@ -802,6 +806,7 @@ void IVP_Friction_Solver::setup_coords_mindists(IVP_Friction_System *fs)
 void out_friction_info_obj(IVP_Core *obj)
 {
     return; //absturz
+#if 0
     IVP_IF(1) {
 	IVP_Friction_Info_For_Core *fr_info=obj->moveable_core_has_friction_info();
 	while(fr_info)    {
@@ -815,6 +820,7 @@ void out_friction_info_obj(IVP_Core *obj)
 	    printf("\n");
 	}
     }
+#endif
 }
 
 /* friction distance with number 'current_contact_point_index' is tested. Therefore both objects of distance get a test push

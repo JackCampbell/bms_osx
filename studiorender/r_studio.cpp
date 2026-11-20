@@ -87,7 +87,16 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 	}
 	else
 	{
-		if ( !m_pRC->m_pForcedMaterial && ( m_pRC->m_nForcedMaterialType == OVERRIDE_NORMAL || m_pRC->m_nForcedMaterialType == OVERRIDE_DEPTH_WRITE ) )
+		if ( !m_pRC->m_pForcedMaterial && m_pRC->m_nForcedMaterialType == OVERRIDE_NORMAL )
+		{
+			pMaterial = ppMaterials[index];
+			if ( !pMaterial )
+			{
+				Assert( 0 );
+				return 0;
+			}
+		}
+		else if ( !m_pRC->m_pForcedMaterial && m_pRC->m_nForcedMaterialType == OVERRIDE_DEPTH_WRITE )
 		{
 			pMaterial = ppMaterials[index];
 			if ( !pMaterial )
@@ -96,14 +105,14 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 				return 0;
 			}
 
-			if ( m_pRC->m_nForcedMaterialType == OVERRIDE_DEPTH_WRITE )
-			{
-				// Disable any alpha modulation on the material that was left over from when it was last rendered
-				pMaterial->AlphaModulate( 1.0f );
+			// Disable any alpha modulation on the material that was left over from when it was last rendered
+			pMaterial->AlphaModulate( 1.0f );
 
-				// Bail if the material is still considered translucent after setting the AlphaModulate to 1.0
-				if ( pMaterial->IsTranslucent() )
-					return NULL;
+			// Bail if the material is still considered translucent after setting the AlphaModulate to 1.0
+			if ( pMaterial->IsTranslucent() )
+			{
+				pMaterial = NULL;
+				return NULL;
 			}
 		}
 		else

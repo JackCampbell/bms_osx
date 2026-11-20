@@ -92,6 +92,19 @@
 class IVP_ScopedExtendedPrecision {
     unsigned short old_control_word;
 public:
+#ifdef _MSC_VER
+    IVP_ScopedExtendedPrecision() {
+	volatile unsigned short control_word;
+	__asm fnstcw control_word
+	old_control_word = control_word;
+	control_word |= 0x0300;
+	__asm fldcw control_word
+    }
+    ~IVP_ScopedExtendedPrecision() {
+	volatile unsigned short control_word = old_control_word;
+	__asm fldcw control_word
+    }
+#else
     IVP_ScopedExtendedPrecision() {
 	volatile unsigned short control_word;
 	__asm__ __volatile__ ("fnstcw %0" : "=m" (control_word));
@@ -103,6 +116,8 @@ public:
 	volatile unsigned short control_word = old_control_word;
 	__asm__ __volatile__ ("fldcw %0" : : "m" (control_word));
     }
+#endif
+#line 106
 };
 
 #define IVP_NO_MD_INTERPOLATION 
