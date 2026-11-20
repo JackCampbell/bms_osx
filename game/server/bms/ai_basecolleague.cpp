@@ -468,10 +468,10 @@ bool CAI_BaseColleague::IgnorePlayerPushing()
 	if ( IsScripting() || IsPredisaster() )
 		return true;
 
-	if ( m_FollowBehavior.GetFollowTarget() )
-		return BaseClass::IgnorePlayerPushing();
+	if ( !m_FollowBehavior.GetFollowTarget() )
+		return true;
 
-	return true;
+	return BaseClass::IgnorePlayerPushing();
 }
 
 //-----------------------------------------------------------------------------
