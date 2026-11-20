@@ -71,28 +71,28 @@ CBotAIVision::CBotAIVision( const CBotAIVisionParams &params ) : IVision( params
 
 void CBotAIVision::UpdatePotentiallyVisibleNPCVector( void )
 {
-	if ( !m_potentiallyVisibleUpdateTimer.IsElapsed() )
-		return;
-
-	m_potentiallyVisibleUpdateTimer.Start( RandomFloat( 3.0f, 4.0f ) );
-
-	m_potentiallyVisibleNPCVector.RemoveAll();
-
-	for ( int i = 0; i < IPlayerBaseAutoList::AutoList().Count(); ++i )
+	if ( m_potentiallyVisibleUpdateTimer.IsElapsed() )
 	{
-		CEntityPlayerBase *pPlayerBase = static_cast< CEntityPlayerBase * >( IPlayerBaseAutoList::AutoList()[i] );
-		m_potentiallyVisibleNPCVector.AddToTail( pPlayerBase );
-	}
+		m_potentiallyVisibleUpdateTimer.Start( RandomFloat( 3.0f, 4.0f ) );
 
-	CUtlVector< INextBot * > botVector;
-	TheNextBots().CollectAllBots( &botVector );
+		m_potentiallyVisibleNPCVector.RemoveAll();
 
-	for ( int i = 0; i < botVector.Count(); ++i )
-	{
-		CBaseCombatCharacter *botEntity = botVector[i]->GetEntity();
-		if ( botEntity && !botEntity->IsPlayer() )
+		for ( int i = 0; i < IPlayerBaseAutoList::AutoList().Count(); ++i )
 		{
-			m_potentiallyVisibleNPCVector.AddToTail( botEntity );
+			CEntityPlayerBase *pPlayerBase = static_cast< CEntityPlayerBase * >( IPlayerBaseAutoList::AutoList()[i] );
+			m_potentiallyVisibleNPCVector.AddToTail( pPlayerBase );
+		}
+
+		CUtlVector< INextBot * > botVector;
+		TheNextBots().CollectAllBots( &botVector );
+
+		for ( int i = 0; i < botVector.Count(); ++i )
+		{
+			CBaseCombatCharacter *botEntity = botVector[i]->GetEntity();
+			if ( botEntity && !botEntity->IsPlayer() )
+			{
+				m_potentiallyVisibleNPCVector.AddToTail( botEntity );
+			}
 		}
 	}
 }
