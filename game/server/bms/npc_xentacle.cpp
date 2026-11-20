@@ -697,8 +697,12 @@ void CNPC_Xentacle::Activate( void )
 			continue;
 
 		CBaseEntity *pTarget = NULL;
-		while ( ( pTarget = gEntList.FindEntityByName( pTarget, m_iszTargetNames[i] ) ) != NULL )
+		while ( true )
 		{
+			pTarget = gEntList.FindEntityByName( pTarget, m_iszTargetNames[i] );
+			if ( !pTarget )
+				break;
+
 			m_targetsList.AddToTail( pTarget );
 		}
 	}

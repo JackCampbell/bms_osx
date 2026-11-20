@@ -197,9 +197,16 @@ float CNPC_Xort::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * m_flAnimRateScale;
 	}
 
-	if ( GetActivity() == ACT_RANGE_ATTACK1 && sk_xort_charge_time.GetFloat() > 0.0f )
+	switch ( GetActivity() )
 	{
-		return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * m_flAnimRateScale * sk_xort_charge_time.GetFloat();
+	case ACT_RANGE_ATTACK1:
+		if ( sk_xort_charge_time.GetFloat() > 0.0f )
+		{
+			float flBase = BaseClass::SequenceDuration( pStudioHdr, iSequence );
+			float flCharge = sk_xort_charge_time.GetFloat();
+			return ( flBase * m_flAnimRateScale ) * flCharge;
+		}
+		break;
 	}
 
 	return BaseClass::SequenceDuration( pStudioHdr, iSequence );

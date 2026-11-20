@@ -289,11 +289,13 @@ int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPCPuffballFungus::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( m_iPuffState != PUFFBALL_STATE_EXPLODED )
-		return;
-
-	Break( this );
-	BaseClass::Event_Killed( info );
+	switch ( m_iPuffState )
+	{
+	case PUFFBALL_STATE_EXPLODED:
+		Break( this );
+		BaseClass::Event_Killed( info );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
