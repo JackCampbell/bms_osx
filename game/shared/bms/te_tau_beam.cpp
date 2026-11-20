@@ -545,10 +545,11 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 
 			Vector vecSplitDir = manipulator.ApplySpread( vecSpread );
 			Vector vecStart = tr.endpos + vecSplitDir * 20.0f;
+			Vector vecEnd = vecStart + vecSplitDir * 128.0f;
 
 			trace_t trSplit;
 			CTraceFilterTauBeamExclude filter( tr.m_pEnt, COLLISION_GROUP_NONE );
-			UTIL_TraceLine( vecStart, vecStart + vecSplitDir * 128.0f, TAU_BEAM_MASK, &filter, &trSplit );
+			UTIL_TraceLine( vecStart, vecEnd, TAU_BEAM_MASK, &filter, &trSplit );
 
 			ApplyDamage( trSplit, vecSplitDir, flCharge );
 
