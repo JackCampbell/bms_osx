@@ -553,9 +553,9 @@ CBlackMesaViewModel *CBlackMesaPlayer::GetBlackMesaViewModel( int iViewModel )
 bool CBlackMesaPlayer::IsWeaponLowered( void ) const
 {
 	CBaseCombatWeapon *pWeapon = BaseClass::GetActiveWeapon();
-	if ( pWeapon && pWeapon->IsBaseCombatWeapon() )
-		static_cast< CBlackMesaBaseWeapon * >( pWeapon )->CanLower();
-
+	if ( !pWeapon || !pWeapon->IsBaseCombatWeapon() )
+		return false;
+	static_cast< CBlackMesaBaseWeapon * >( pWeapon )->CanLower();
 	return false;
 }
 
