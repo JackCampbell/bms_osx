@@ -1094,6 +1094,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 	{
 		switch ( iHitGroup )
 		{
+		case HITGROUP_GENERIC:
+			return 1.0f;
+
 		case HITGROUP_HEAD:
 			return sk_player_head.GetFloat();
 
@@ -1110,6 +1113,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 		case HITGROUP_LEFTLEG:
 		case HITGROUP_RIGHTLEG:
 			return sk_player_leg.GetFloat();
+
+		default:
+			return 1.0f;
 		}
 	}
 
@@ -1627,7 +1633,9 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 {
 	// No need to lag compensate at all if we're not attacking in this command and
 	// we haven't attacked recently.
-	if ( !( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) && ( pCmd->command_number - m_iLastWeaponFireUsercmd > bm_lagcompensation_max_usercmds.GetInt() ) )
+	bool bAttacking = ( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) != 0;
+	bool bTooOld = ( pCmd->command_number - m_iLastWeaponFireUsercmd ) > bm_lagcompensation_max_usercmds.GetInt();
+	if ( !bAttacking && bTooOld )
 		return false;
 
 	// If this entity hasn't been transmitted to us and acked, then don't bother lag compensating it.
@@ -1642,7 +1650,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	float flMaxSpeed;
 	if ( pEntity->IsPlayer() )
 	{
-		flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed();
+		flMaxSpeed = static_cast< const CBasePlayer * >( pEntity )->MaxSpeed();
 	}
 	else
 	{
@@ -1670,7 +1678,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	AngleVectors( pCmd->viewangles, &vForward );
 
 	Vector vDiff = vHisOrigin - vMyOrigin;
-	VectorNormalize( vDiff );
+	vDiff.NormalizeInPlace();
 
 	float flCosAngle = 0.707107f;	// 45 degree angle
 	if ( vForward.Dot( vDiff ) < flCosAngle )
@@ -2024,25 +2032,22 @@ extern ConVar sv_speed_sprint;
 
 void CBlackMesaPlayer::OnAutoRunChanged( bool bAutoRun )
 {
-	if ( g_pGameRules->IsMultiplayer() )
-		return;
-
-	if ( m_bIsWalking )
+	if ( g_pGameRules->IsMultiplayer() || m_bIsWalking )
 		return;
 
 	if ( m_nButtons & ( IN_DUCK | IN_SPEED ) )
 		return;
 
-	if ( bAutoRun )
+	if ( !bAutoRun )
+	{
+		SetMaxSpeed( sv_speed_run.GetFloat() );
+	}
+	else
 	{
 		if ( !IsSuitEquipped() )
 			return;
 
 		SetMaxSpeed( sv_speed_sprint.GetFloat() );
-	}
-	else
-	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 }
 
@@ -3640,9 +3645,9 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 		}
 	}
 
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules() )
+	if ( BlackMesaMPGameRules() )
 	{
-		CCopyableUtlVector< SBodygroupOverride > teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
+		const CCopyableUtlVector< SBodygroupOverride > &teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
 		for ( int i = 0; i < teamOverrides.Count(); i++ )
 		{
 			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszBodygroup ) );
@@ -4014,16 +4019,19 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 
 	case STATE_ACTIVE:
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_player.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnplayer.pick" );
+			if ( sv_mp_spawneffect_player.GetBool() )
+			{
+				EmitSound( "item_spawnplayer.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			data.m_fFlags = -99;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				data.m_fFlags = -99;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		m_RateLimitLastCommandTimes.RemoveAll();
@@ -4034,7 +4042,7 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 	}
 
-	m_iSpawnCounter = m_iSpawnCounter ^ 1;
+	m_iSpawnCounter = !m_iSpawnCounter;
 	m_bAllowInstantSpawn = false;
 
 	ClearZoomOwner();
@@ -4053,7 +4061,7 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
 	{
-		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * ( GetModelScale() * GetModelScale() ) );
+		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * GetModelScale() * GetModelScale() );
 	}
 
 	if ( g_pGameRules->IsMultiplayer() )
@@ -4079,13 +4087,12 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+		// Spawn protection
+		float flProtectionTime = player_respawn_protection_time.GetFloat();
+		m_PainSoundTimer.Start( flProtectionTime );
+		SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
+		SetRenderMode( kRenderTransColor );
 	}
-
-	// Spawn protection
-	float flProtectionTime = player_respawn_protection_time.GetFloat();
-	m_PainSoundTimer.Start( flProtectionTime );
-	SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
-	SetRenderMode( kRenderTransColor );
 }
 
 //-----------------------------------------------------------------------------
@@ -4346,9 +4353,10 @@ void CBlackMesaPlayer::EquipSuit( bool bPlayEffects )
 
 	BaseClass::EquipSuit();
 
-	if ( bPlayEffects && g_pGameRules && !g_pGameRules->IsMultiplayer() )
+	if ( bPlayEffects )
 	{
-		StartAdmireGlovesAnimation();
+		if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+			StartAdmireGlovesAnimation();
 	}
 
 	OnAutoRunChanged( sv_always_run.GetBool() );

@@ -70,12 +70,17 @@ public:
 		m_flHealingBeamNoiseAmplitude( 4.0f ),
 		m_flHealingBeamStartingWidth( 2.0f ),
 		m_flHealingBeamEndingWidth( 8.0f ),
+#ifndef _MSC_VER
 		m_HealingBeamColor{ 255, 255, 255, 255 },
+#endif
 		m_flLastPainTime( 0.0f ),
 		m_bCanBeDamagedOnlyWhileHealing( false ),
 		m_iStateCurrent( PYLON_STATE_NONE ),
 		m_bIsImmune( false )
 	{
+#ifdef _MSC_VER
+		m_HealingBeamColor.r = 255; m_HealingBeamColor.g = 255; m_HealingBeamColor.b = 255; m_HealingBeamColor.a = 255;
+#endif
 	}
 
 	virtual void Spawn( void );
@@ -524,7 +529,11 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
 {
 	CTakeDamageInfo newInfo = info;
 
-	if ( !( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) && !m_bIsImmune )
+	if ( ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) || m_bIsImmune )
+	{
+		newInfo = CTakeDamageInfo( this, this, 0.0f, DMG_GENERIC );
+	}
+	else
 	{
 		QAngle angDir;
 		VectorAngles( vecDir, angDir );
@@ -536,10 +545,6 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
 			EmitSound( STRING( m_iszBleedingSound ) );
 			m_flLastPainTime = flCurTime;
 		}
-	}
-	else
-	{
-		newInfo = CTakeDamageInfo( this, this, 0.0f, DMG_GENERIC );
 	}
 
 	BaseClass::TraceAttack( newInfo, vecDir, ptr, pAccumulator );

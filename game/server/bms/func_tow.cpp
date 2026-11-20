@@ -42,6 +42,18 @@ public:
 	virtual void UpdateOnRemove();
 
 private:
+	void SetHasMissile( bool bHas )
+	{
+		if ( m_hDynamicProp )
+		{
+			int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
+			if ( iBodygroup != -1 )
+			{
+				m_hDynamicProp->SetBodygroup( iBodygroup, bHas ? 0 : 1 );
+			}
+		}
+	}
+
 	bool HasMissile()
 	{
 		if ( m_hDynamicProp )
@@ -92,16 +104,7 @@ bool CFuncTOW::AcceptInput( const char *szInputName, CBaseEntity *pActivator, CB
 	if ( FStrEq( szInputName, "ReloadTOW" ) && !HasMissile() )
 	{
 		EmitSound( "func_tow.Reload" );
-
-		if ( m_hDynamicProp )
-		{
-			int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
-			if ( iBodygroup != -1 )
-			{
-				m_hDynamicProp->SetBodygroup( iBodygroup, 0 );
-			}
-		}
-
+		SetHasMissile( true );
 		return true;
 	}
 
@@ -140,14 +143,7 @@ void CFuncTOW::Fire( int bulletCount, const Vector &barrelEnd, const Vector &for
 	float flSpeed = sk_detenator_tow_intial_speed.GetFloat();
 	CBlackMesaBaseDetonator::Create( DETENATOR_TOW, vecSrc, flSpeed, (CBaseCombatCharacter *)pAttacker, m_hDynamicProp );
 
-	if ( m_hDynamicProp )
-	{
-		int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
-		if ( iBodygroup != -1 )
-		{
-			m_hDynamicProp->SetBodygroup( iBodygroup, 1 );
-		}
-	}
+	SetHasMissile( false );
 
 	EmitSound( "func_tow.Single" );
 

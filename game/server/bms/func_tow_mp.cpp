@@ -43,6 +43,22 @@ public:
 	virtual void UpdateOnRemove();
 
 private:
+	void SetHasMissile( bool bHas )
+	{
+		if ( m_bMissileLoaded != bHas )
+		{
+			if ( m_hDynamicProp )
+			{
+				int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
+				if ( iBodygroup != -1 )
+				{
+					m_hDynamicProp->SetBodygroup( iBodygroup, bHas ? 0 : 1 );
+					m_bMissileLoaded = bHas;
+				}
+			}
+		}
+	}
+
 	CHandle< CDynamicProp > m_hDynamicProp;
 	bool m_bMissileLoaded;
 };
@@ -74,15 +90,7 @@ void CFuncTOWMP::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 	float flSpeed = sk_detenator_rpg_intial_speed.GetFloat();
 	CBlackMesaBaseDetonator::Create( DETENATOR_TOW, vecSrc, flSpeed, (CBaseCombatCharacter *)pAttacker, m_hDynamicProp );
 
-	if ( m_bMissileLoaded && m_hDynamicProp )
-	{
-		int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
-		if ( iBodygroup != -1 )
-		{
-			m_hDynamicProp->SetBodygroup( iBodygroup, 1 );
-			m_bMissileLoaded = false;
-		}
-	}
+	SetHasMissile( false );
 
 	EmitSound( "func_tow.Single" );
 
@@ -124,17 +132,9 @@ void CFuncTOWMP::Think()
 		m_hDynamicProp->NotifyPositionChanged( GetParent() );
 	}
 
-	if ( gpGlobals->curtime <= GetNextAttack() || m_bMissileLoaded || !m_hDynamicProp )
+	if ( gpGlobals->curtime > GetNextAttack() )
 	{
-		BaseClass::Think();
-		return;
-	}
-
-	int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
-	if ( iBodygroup != -1 )
-	{
-		m_hDynamicProp->SetBodygroup( iBodygroup, 0 );
-		m_bMissileLoaded = true;
+		SetHasMissile( true );
 	}
 
 	BaseClass::Think();
