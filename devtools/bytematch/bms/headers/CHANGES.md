@@ -1778,6 +1778,18 @@ Landed under the coordinator's paused-owner exception: ui-r2's half on `bms-ui-r
 `bms-ccl-world-b`. ccl-hud was resumed for sweeps at 18:36 (its sweep was editing init_0275 in place), so its half
 stays a request; without it, its three init_0275 calls silently move to slot 40 (see int4-deps.md).
 
+### 105. `DEFAULT_TICK_INTERVAL` is `1/64` s (bms-engine-r3 `engine-const-tick-interval.patch`)
+
+`public/const.h`: `DEFAULT_TICK_INTERVAL` `(0.015)` -> `(0.015625)` (1/64 s). Retail `engine_srv` `Host_Init`
+stores `0x3c800000` into `host_state.interval_per_tick`, and retail `server_srv` `CServerGameDLL::GetTickInterval`
+returns `0.015625f`. Strict (FASTAS, i386 `as`, r3c maps; engine-r3 10435075 export `e3snap` for engines, int-4
+9ebdc881 snapshot for game):
+- `engine_srv` `host.o`: 81 -> 82 / 82 (whole TU; `Host_Init` exact).
+- `engine.so` `host.o`: 138 -> 139 / 148 (`Host_Init` exact).
+- `server_srv` `physics.o`: 240 -> 241 / 249 (`physics_budget` exact); `gameinterface.o`: 274 / 281 unchanged
+  (`CServerGameDLL::GetTickInterval` float literal moves `0x3c75c28f` -> `0x3c800000`).
+- `client.so` `physics.o`: 182 / 213 unchanged (`PhysicsLevelInit` timestep moves `0x3c75c28f` -> `0x3c800000`).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
