@@ -81,6 +81,7 @@
 #include "newpostprocess.h"
 #include "c_env_cascade_light.h"
 #include "IOcclusionTracker.h"
+#include "c_func_movelinear.h"
 // Defined in game/shared/bms/weapon_headcrab.cpp.
 extern void DrawHeadcrabBlur( int x, int y, int w, int h );
 // Defined in bms/init_0265_r_occlusion_tracker_enabled.cpp.
@@ -4207,6 +4208,15 @@ static inline void DrawOpaqueRenderable( IClientRenderable *pEnt, bool bTwoPass,
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
 
+	{
+		Vector mins, maxs;
+		pEnt->GetRenderBoundsWorldspace( mins, maxs );
+		C_BaseEntity *pBaseEnt = pEnt->GetIClientUnknown()->GetBaseEntity();
+		int nKey = pBaseEnt ? pBaseEnt->GetRefEHandle().ToInt() : pEnt->RenderHandle();
+		if ( !OcclusionTracker()->IsBoxVisible( 0, nKey, mins, maxs ) )
+			return;
+	}
+
 	float color[3];
 
 	pEnt->GetColorModulation( color );
@@ -4225,6 +4235,10 @@ static inline void DrawOpaqueRenderable( IClientRenderable *pEnt, bool bTwoPass,
 	else if ( DepthMode == DEPTH_MODE_SSA0 )
 	{
 		flags |= STUDIO_SSAODEPTHTEXTURE;
+	}
+	else if ( (int)DepthMode >= 4 )
+	{
+		flags |= 0x04000000;
 	}
 
 	float *pRenderClipPlane = NULL;
@@ -4285,9 +4299,6 @@ static void DrawOpaqueRenderables_DrawBrushModels( CClientRenderablesList::CEntr
 
 static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntry *pEntitiesBegin, CClientRenderablesList::CEntry *pEntitiesEnd, ERenderDepthMode DepthMode )
 {
-	if ( pEntitiesEnd == pEntitiesBegin )
-		return;
-
 	float one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	render->SetColorModulation(	one );
 	render->SetBlend( 1.0f );
@@ -4303,6 +4314,14 @@ static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntr
 			/**/;
 		else
 			continue;
+
+		{
+			Vector mins, maxs;
+			itEntity->m_pRenderable->GetRenderBoundsWorldspace( mins, maxs );
+			int nIndex = itEntity->m_pRenderable->GetIClientUnknown()->GetRefEHandle().GetEntryIndex();
+			if ( !OcclusionTracker()->IsBoxVisible( 3, nIndex, mins, maxs ) )
+				continue;
+		}
 
 		if ( g_pStudioStatsEntity != NULL && g_CurrentViewID == VIEW_MAIN && itEntity->m_pRenderable == g_pStudioStatsEntity )
 		{
@@ -4772,8 +4791,9 @@ void CRendering3dView::DrawNoZBufferTranslucentRenderables( void )
 
 void CRendering3dView::DrawDelayedRefractRenderables()
 {
-	DelayedRefract_t *pEnd = m_DelayedRefracts.Base() + m_DelayedRefracts.Count();
-	for ( DelayedRefract_t *pRefract = m_DelayedRefracts.Base(); pRefract != pEnd; ++pRefract )
+	DelayedRefract_t *pRefract = m_DelayedRefracts.Base();
+	DelayedRefract_t *pEnd = pRefract + m_DelayedRefracts.Count();
+	for ( ; pRefract != pEnd; ++pRefract )
 	{
 		DelayedRefract_t refract = *pRefract;
 
@@ -4835,7 +4855,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 			bool bDrawDetailProps = ClientLeafSystem()->ShouldDrawDetailObjectsInLeaf( nLeaf, m_pMainView->BuildWorldListsNumber() );
 			if ( bDrawDetailProps )
 			{
-				for( ;pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf == iThisLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
 					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
@@ -4843,7 +4863,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 			}
 			else
 			{
-				for( ;pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf == iThisLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
 					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
@@ -5132,6 +5152,13 @@ void CRendering3dView::EnableWorldFog( void )
 	if ( pbp )
 	{
 		pFogParams = pbp->GetFogParams();
+
+		C_FuncMoveLinear *pWater = GetWaterAnalogEntity( pbp );
+		if ( pWater && pWater->m_bFogEnabled )
+		{
+			m_pMainView->SetWaterOverlayMaterial( pWater->m_UnderwaterOverlay );
+			m_pMainView->DrawUnderwaterOverlay();
+		}
 	}
 
 	if( GetFogEnable( pFogParams ) )

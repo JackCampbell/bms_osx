@@ -43,6 +43,7 @@ CLIENTEFFECT_MATERIAL( "engine/writez" )
 CLIENTEFFECT_REGISTER_END()
 
 
+#if 0
 // ----------------------------------------------------------------------------- //
 // This is a cache of preloaded keyvalues.
 // ----------------------------------------------------------------------------- // 
@@ -75,6 +76,7 @@ void ClearKeyValuesCache()
 	}
 	g_KeyValuesCache.Purge();
 }
+#endif
 
 
 IMPLEMENT_CLIENTCLASS_DT(C_VGuiScreen, DT_VGuiScreen, CVGuiScreen)
@@ -818,8 +820,7 @@ bool CVGuiScreenPanel::Init( KeyValues* pKeyValues, VGuiScreenInitData_t* pInitD
 	const char *pResFile = pKeyValues->GetString( "resfile" );
 	if (pResFile[0] != 0)
 	{
-		KeyValues *pCachedKeyValues = CacheKeyValuesForFile( pResFile );
-		LoadControlSettings( pResFile, NULL, pCachedKeyValues );
+		LoadControlSettings( pResFile );
 	}
 
 	// Dimensions in pixels
@@ -833,13 +834,6 @@ bool CVGuiScreenPanel::Init( KeyValues* pKeyValues, VGuiScreenInitData_t* pInitD
 	if ( pInitData )
 	{
 		m_hEntity.Set( pInitData->m_pEntity );
-
-		C_VGuiScreen *screen = dynamic_cast< C_VGuiScreen * >( pInitData->m_pEntity );
-		if ( screen )
-		{
-			bool acceptsInput = pKeyValues->GetInt( "acceptsinput", 1 ) ? true : false;
-			screen->SetAcceptsInput( acceptsInput );
-		}
 	}
 
 	SetBounds( 0, 0, nWidth, nHeight );

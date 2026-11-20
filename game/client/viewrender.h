@@ -476,6 +476,7 @@ public:
 	}
 
 	void SetScopePostProcessActive( bool bActive ) { m_bScopePostProcessActive = bActive; }
+	void DrawUnderwaterOverlay( void );
 private:
 	int				m_BuildWorldListsNumber;
 
@@ -502,8 +503,6 @@ private:
 	void			SetScreenOverlayMaterial( IMaterial *pMaterial );
 	IMaterial		*GetScreenOverlayMaterial( );
 	void			PerformScreenOverlay( int x, int y, int w, int h );
-
-	void DrawUnderwaterOverlay( void );
 
 	// Water-related methods
 	void			DrawWorldAndEntities( bool drawSkybox, const CViewSetup &view, int nClearFlags, ViewCustomVisibility_t *pCustomVisibility = NULL );
