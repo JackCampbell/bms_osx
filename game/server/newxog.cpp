@@ -398,15 +398,15 @@ void CNewXogGlobal::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
@@ -419,7 +419,7 @@ void CNewXogGlobal::ThinkLight()
 	{
 		if ( xe_force_enable.GetBool() )
 		{
-			if ( !m_bEnabled )
+			if ( m_bEnabled != true )
 				m_bEnabled.GetForModify() = true;
 		}
 
@@ -500,7 +500,12 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogGlobal *pXog )
 
 void chXOGSettings_t::Change( CNewXogGlobal *pXog, chXOGSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
@@ -558,7 +563,12 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogVolume *pXog )
 
 void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
@@ -895,15 +905,15 @@ void CNewXogVolume::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
@@ -916,7 +926,7 @@ void CNewXogVolume::ThinkLight()
 	{
 		if ( xe_force_enable.GetBool() )
 		{
-			if ( !m_bEnabled )
+			if ( m_bEnabled != true )
 				m_bEnabled.GetForModify() = true;
 		}
 
