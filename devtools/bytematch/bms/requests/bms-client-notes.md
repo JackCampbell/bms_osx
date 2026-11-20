@@ -523,4 +523,29 @@ before acting; links >= 625 are static-library members and not listed.
   - `0x5d9390` (862 B): `ShellEject50CallFunTimeCallback` in `fx_shelleject.cpp` (`.r3d` mislabels `CMultiPlayerAnimState::DebugShowAnimState`; reads `"models/props_marines/50cal_shell.mdl"`).
   - `0x496300` (169 B, session 19): `CColorCorrectionMgr::SetColorCorrectionExclusive(ClientCCHandle_t__, bool)`; `0x39b290` (110 B, session 19): `CBaseClientRenderTargets::CreateCameraPointCamTexture(IMaterialSystem*, int)`.
 
+## Session 21 (client `.r3d` map labels & cross-lane notes)
+
+- **symbols (client `.r3d` map, all verified byte-exact in this lane's objects from 2026-11-20):**
+  - `0x6a0ea0` (84 B): `_ZN18CNewParticleEffect20RemoveParticleEffectEi` (unnamed in `.r3d`; `particles_new.o` passes strict as `unnamed+F`).
+  - `0x53b950` (252 B) vs `0x53adc0` (1,400 B): `0x53b950` is `_ZN16C_ParticleSystem11ClientThinkEv`, and `0x53adc0` (labelled `ClientThink` in `.r3d`) is `_ZN16C_ParticleSystem11StartEffectEv` (`c_particle_system.o` passes strict on both).
+  - `0x631820` (1,767 B): `_ZN16CHudCloseCaption24ReverseRightAlignedLinesEP17CCloseCaptionItem` (unnamed in `.r3d`; `hud_closecaption.o` passes strict as `unnamed+F`).
+  - `0x64b6c0` (363 B): 6-bool `_ZN11CPDumpPanel19PredictionDumpColorEbbbbbbRiS0_S0_S0_`; `0x64b9d0` (729 B): `_ZN11CPDumpPanel15DumpComparisionEPKcS1_S1_bbbbS1_` (`.r3d` labels `UTIL_PlayerByCommandArg`); `0x64cbe0` (172 B): `CUtlSortVector<CPDumpPanel::DumpInfo,...>::InsertNoSort` (`.r3d` labels `DumpComparision`); `0x64cc90` (157 B): `CompareHelper` (`hud_pdump.o` passes strict on all four).
+  - `0x56f630` (1,189 B): `C_SoundscapeSystem::AddLoopingSound(..., float)`; `0x570020` (479 B): `C_SoundscapeSystem::AddLoopingAmbient(..., float)`; plus `GetSoundscapeFadeRate` (133 B) and `ProcessSoundscapeFadetime` (87 B) (`c_soundscape.o` passes strict on all four as `unnamed+F`).
+  - `0x651970..0x651c00`: `CHudVoiceStatus::GetVar_*` addresses shifted by Crowbar's `CPanelAnimationVar` order (`voice_icon_*` before `avatar_*`, no `avatar_xpos`/`avatar_ypos`; `hud_voicestatus.o` passes strict on all as `named_diff+F`).
+  - `0x63ecb0` vs `0x63f160`: `CHudHintKeyDisplay` C2 (`0x63ecb0`, 1,192 B) and `CHudHintDisplay` C2 (`0x63f160`, 1,208 B) are swapped in `.r3d` (`hud_hintdisplay.o` passes strict on both as `named_diff+F`).
+  - `0x5e3d50` (311 B): `CModelPanel::OnCommand(const char*)`; plus `CModelPanel::SetBodyGroup` (313 B) and `CModelPanel::SetSkin` (31 B) (`basemodelpanel.o` passes strict as `unnamed+F`).
+  - `c_prop_scalable.o`: `RecvProxy_ScaleX`/`Y`/`Z` (49 B x 3) pass strict as `unnamed+F`.
+  - `0x55d4c0` (821 B): `_ZN13C_SceneEntity9LoadSceneEPKc` (`.r3d` has shorter size; `c_sceneentity.o` passes strict as `named_diff+F`), plus `OnResetClientTime` (5 B) and `GetHWMorphSceneFileName.part.18` (331 B) as `unnamed+F`.
+  - `0x6b44a0` (133 B): `_Z13FindBoneIndexP10CStudioHdrPKc` (unnamed in `.r3d`; `physpropclientside.o` passes strict as `unnamed+F`); `0x6b29b0` (2,125 B): static `BreakModelCreateRagdoll` (`.isra` helper, 434/438 insns identical).
+  - `baseviewport.o`: `CBaseViewport::IsAnyPanelVisibleExceptScores()` (172 B) and `CBaseViewport::IsPanelVisible(const char*)` (45 B) pass strict as `unnamed+F`.
+  - `0x587830` (717 B): `_Z24DispatchEffectToCallbackPKcRK11CEffectData` (unnamed in `.r3d`; `c_te_effect_dispatch.o` passes strict as `unnamed+F`).
+  - `0x4662f0` (107 B): `_Z28UpdateLocalPlayerVisionFlagsv` (`.r3d` labels `GetLocalPlayerVisionFilterFlags`; `cdll_util.o` passes strict on both `UpdateLocalPlayerVisionFlags` 107 B `unnamed+F` and `GetLocalPlayerVisionFilterFlags` 40 B `named_diff+F`).
+- **bms-ccl-npc-weapons (`game/client/hl2/hl2_clientmode.cpp`):** `devtools/bytematch/bms/requests/bms-client-ccl-npc-weapons-viewmodel-fov.patch` — retail drops `v_viewmodel_fov` from `view.cpp` (weak standin kept in `client_link_standins.cpp` until `hl2_clientmode.cpp` switches to `viewmodel_fov`).
+- **bms-server-r2 (`game/shared/particle_property.{h,cpp}`):** `c_particle_system.cpp` `ParticleEffectCallback` entity branch needs CS:GO `CParticleProperty::CreatePrecached(int, ParticleAttachment_t, ...)` / `Create(CParticleSystemDefinition*, ...)` to finish its last function.
+- **bms-headers-r2 (`public/materialsystem/imaterialsystem.h`):** `IMatRenderContext::BindLocalCubemap` has a second parameter defaulting to `Vector(-32768.0f, -32768.0f, -32768.0f)` (verified by `basemodelpanel.cpp::Paint`).
+- **Coordinator notes triaged (2026-11-20):**
+  - `bms-win-r2 c112e8037` (`win-r2-client-msvc.patch`): 0 hunks belong to `bms-client-r2` (12 client files belong to `bms-ccl-hud`, `game/shared/bms/lensflare.cpp` to `bms-ccl-shared` / `bms-cb-world-r2`).
+  - `bms-ccl-world-a-r2 b7b356c1f` (`ccl-world-a-fx-impact-magnitude.patch`): already identically applied on `bms-client-r2` in `fda2732636` (`git apply --check -R` clean).
+
+
 
