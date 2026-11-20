@@ -644,11 +644,9 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 		debugoverlay->AddLineOverlay( tr.startpos, tr.endpos, 0, 255, 0, true, 5.0f );
 	}
 
-	bool bPenetrated = false;
 	if ( tr.DidHit() )
 	{
-		bPenetrated = tr.DidHitWorld();
-		if ( bPenetrated )
+		if ( tr.DidHitWorld() )
 		{
 			Vector vecStart = tr.endpos + vecDir * 2.0f;
 
@@ -662,11 +660,7 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 			}
 
 			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
-			Vector vecDelta;
-			vecDelta.y = tr.endpos.x - trExit.startpos.x;
-			vecDelta.z = tr.endpos.y - trExit.startpos.y;
-			vecDelta.x = tr.endpos.z - trExit.startpos.z;
-			float flDepth = floor( vecDelta.Length() );
+			float flDepth = floor( tr.endpos.DistTo( trExit.startpos ) );
 			if ( flDepth <= flMaxDepth )
 			{
 				DrawImpact( trExit.startpos, trExit.plane.normal, flCharge );
@@ -674,15 +668,12 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 				trace_t trSplit;
 				V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
 				ProgressBeam( trSplit, vecDir, flCharge, false, true );
-			}
-			else
-			{
-				bPenetrated = false;
+				return true;
 			}
 		}
 	}
 
-	return bPenetrated;
+	return false;
 }
 
 #endif // CLIENT_DLL
