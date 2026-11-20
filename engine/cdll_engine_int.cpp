@@ -2170,7 +2170,7 @@ bool CEngineClient::IsConnectedToVACSecureServer()
 
 void CEngineClient::DecayLights()
 {
-	CL_DecayLights();
+	CL_UpdateDAndELights( false );
 }
 
 bool CEngineClient::IsTransitioningToLoad()

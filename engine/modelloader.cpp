@@ -4066,6 +4066,11 @@ static void Mod_ComputeBrushModelFlags( model_t *mod )
 	int scount = mod->brush.nummodelsurfaces;
 	bool bHasOpaqueSurfaces = false;
 	bool bHasTranslucentSurfaces = false;
+	mod->brush.nLightstyleIndex = 0;
+	mod->brush.nLightstyleCount = 0;
+
+	CUtlVector<byte> lightStyles;
+
 	for ( i = 0; i < scount; ++i )
 	{
 		SurfaceHandle_t surfID = SurfaceHandleFromIndex( mod->brush.firstmodelsurface + i, pBrushData );
@@ -4113,11 +4118,27 @@ static void Mod_ComputeBrushModelFlags( model_t *mod )
 		{
 			MSurf_Flags( surfID ) |= SURFDRAW_ALPHATEST;
 		}
+
+		msurfacelighting_t *pLighting = SurfaceLighting( surfID, pBrushData );
+
+		for ( int maps = 0; maps < MAXLIGHTMAPS && pLighting->m_nStyles[maps] != 255; ++maps )
+		{
+			byte nStyle = pLighting->m_nStyles[maps];
+			if ( lightStyles.Find( nStyle ) == -1 )
+			{
+				lightStyles.AddToTail( nStyle );
+			}
+		}
 	}
 
 	if ( bHasOpaqueSurfaces && bHasTranslucentSurfaces )
 	{
 		mod->flags |= MODELFLAG_TRANSLUCENT_TWOPASS;
+	}
+	if ( lightStyles.Count() )
+	{
+		mod->brush.nLightstyleLastComputedFrame = 0;
+		g_ModelLoader.AllocateLightstyles( mod, lightStyles.Base(), lightStyles.Count() );
 	}
 }
 

@@ -1950,6 +1950,7 @@ void CStaticPropMgr::DrawStaticProps_Fast( IClientRenderable **pProps, int count
 	g_pStudioRender->SetAlphaModulation(1.0f);
 	g_pStudioRender->SetViewState( CurrentViewOrigin(), CurrentViewRight(), CurrentViewUp(), CurrentViewForward() );
 	CMatRenderContextPtr pRenderContext( materials );
+	VPROF( "DrawStaticProps_Fast" );
 	pRenderContext->MatrixMode( MATERIAL_MODEL );
 	pRenderContext->PushMatrix();
 	pRenderContext->LoadIdentity();

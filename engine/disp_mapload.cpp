@@ -321,6 +321,29 @@ void FillStaticBuffer(
 			pCoreDisp->GetLuxelCoord( 0, i, lightCoord );
 			builder.TexCoord2f( DISP_LMCOORDS_STAGE, lightCoord.x, lightCoord.y );
 		}
+
+		if ( ( pCoreDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND ) != 0 )
+		{
+			Vector4D	vMultiBlend, vAlphaBlend;
+			Vector		vMultiBlendColor[ MAX_MULTIBLEND_CHANNELS ];
+
+			CoreDispVert_t *pDispVert = ( ( CCoreDispInfo * )pCoreDisp )->GetDispVert( i );
+			vMultiBlend = pDispVert->m_MultiBlend;
+			vAlphaBlend = pDispVert->m_AlphaBlend;
+			vMultiBlendColor[ 0 ] = pDispVert->m_vBlendColors[ 0 ];
+			vMultiBlendColor[ 1 ] = pDispVert->m_vBlendColors[ 1 ];
+			vMultiBlendColor[ 2 ] = pDispVert->m_vBlendColors[ 2 ];
+			vMultiBlendColor[ 3 ] = pDispVert->m_vBlendColors[ 3 ];
+
+			builder.TexCoord4fv( DISP_MULTIBLEND_STAGE, vAlphaBlend.Base() );
+
+			for ( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )
+			{
+				builder.TexCoord4f( DISP_MULTIBLEND_STAGE + j + 1, vMultiBlendColor[ j ].x, vMultiBlendColor[ j ].y, vMultiBlendColor[ j ].z, vMultiBlend.Base()[ j ] );
+			}
+
+			builder.Specular4fv( vMultiBlend.Base() );
+		}
 		
 		float flAlpha = ( ( CCoreDispInfo * )pCoreDisp )->GetAlpha( i );
 		flAlpha *= ( 1.0f / 255.0f );
