@@ -4,16 +4,18 @@
 # usage: tu.sh [-v] <name> [<name> ...]     name: npc_leech or npc_leech.cpp
 #   -v   list every function (status, ours/retail size) instead of only the summary
 # Objects: game/server/obj_npc3/<name>.o; JSON per TU: obj_logs/npc3/<name>.json.
-# Env: JOBS (parallel compiles, default 4), RETAIL, PY, FNM_OVERRIDE (matcher), EXTRA (extra compiler flags, diagnostics only).
+# Env: JOBS (parallel compiles, default 2), FASTAS (1=amd64 gcc -S + i386 as, default 1; 0=i386 gcc), RETAIL, PY, FNM_OVERRIDE (matcher), EXTRA (extra compiler flags, diagnostics only).
 set -uo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+FASTAS=${FASTAS:-1}
+IMAGE_I386=${IMAGE_I386:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+IMAGE_AMD64=${IMAGE_AMD64:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-$IMAGE_I386}
 RETAIL=${RETAIL:-/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so}
 PY=${PY:-$TREE/devtools/bytematch/.venv-bms/bin/python}
 [ -x "$PY" ] || PY=/Users/yashsingh/.t3/worktrees/source-engine/t3-41e39ccd-5d351e312cfae4a8/devtools/bytematch/.venv-bms/bin/python
-# strict matcher (strict_exact: call/data targets and literals checked); until bms-xengine carries it, an
-# export of bms-symbols-r3's copy: git show bms-symbols-r3:devtools/bytematch/bms/linux/fnmatch_named.py
+# strict matcher (strict_exact: call/data targets and literals checked)
 FNM=$HERE/../linux/fnmatch_named.py
 grep -q 'def strict_exact' "$FNM" || FNM=$TREE/obj_logs/npc3/fnmatch_named_strict.py
 FNM=${FNM_OVERRIDE:-$FNM}
@@ -27,9 +29,16 @@ echo 'cd /workspace/src/game/server' > "$script"
 names=()
 for n in "$@"; do
   n=${n%.cpp}; n=${n##*/}; names+=("$n")
-  c=${CMD//@OBJ@//workspace/src/game/server/obj_npc3/$n.o}
-  c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
-  echo "( $c ${EXTRA:-} > /workspace/src/obj_logs/npc3/$n.err 2>&1 || echo FAIL $n )" >> "$script"
+  if [ "$FASTAS" = 1 ]; then
+    c=${CMD//@OBJ@//workspace/src/game/server/obj_npc3/$n.s}
+    c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
+    c=${c/ -c / -S }
+    echo "( rm -f /workspace/src/game/server/obj_npc3/$n.o /workspace/src/game/server/obj_npc3/$n.s; $c ${EXTRA:-} > /workspace/src/obj_logs/npc3/$n.err 2>&1 || { rm -f /workspace/src/game/server/obj_npc3/$n.s; echo FAIL $n; } )" >> "$script"
+  else
+    c=${CMD//@OBJ@//workspace/src/game/server/obj_npc3/$n.o}
+    c=${c//@SRC@//workspace/src/game/server/bms/$n.cpp}
+    echo "( rm -f /workspace/src/game/server/obj_npc3/$n.o; $c ${EXTRA:-} > /workspace/src/obj_logs/npc3/$n.err 2>&1 || echo FAIL $n )" >> "$script"
+  fi
 done
 # measurement-only header overlays (see overlay/README.md), mounted over the tree
 mounts=(); created=()
@@ -37,7 +46,7 @@ mounts=(); created=()
 # apply to the current tree files; patches the tree already contains are skipped
 PATCHED=$LOG/overlay-patched
 rm -rf "$PATCHED"; mkdir -p "$PATCHED"
-if [ "${NO_OVERLAY:-0}" != 1 ]; then
+if [ "${NO_OVERLAY:-1}" != 1 ]; then
   for p in "$HERE"/overlay-patches/*.patch "$HERE"/../requests/cb-ai-*.patch "$HERE"/../requests/cb-npc2-*.patch "$HERE"/../requests/cb-npc3-*.patch "$HERE"/../requests/server-r2-*.patch; do
     [ -e "$p" ] || continue
     grep -qxF "$(basename "$p")" "$HERE/overlay-skip.txt" 2>/dev/null && continue
@@ -61,8 +70,15 @@ if [ "${NO_OVERLAY:-0}" != 1 ]; then
     done < <(find "$root" -type f ! -name README.md)
   done
 fi
-docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tu-$$ --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$IMAGE" \
+CCIMAGE=$IMAGE
+[ "$FASTAS" = 1 ] && CCIMAGE=$IMAGE_AMD64
+[ -f "$HERE/../linux/fake_cpuinfo" ] && mounts+=(-v "$HERE/../linux/fake_cpuinfo:/proc/cpuinfo:ro")
+docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tu-$$ --platform linux/amd64 -v "$TREE":/workspace/src ${mounts[@]+"${mounts[@]}"} "$CCIMAGE" \
   bash -c "cat /workspace/src/obj_logs/npc3/compile.sh | xargs -d '\n' -P ${JOBS:-2} -I{} bash -c '{}'"
+if [ "$FASTAS" = 1 ]; then
+  docker run --rm --cpus ${CPUS:-2} --name bms-cbn3-tuas-$$ --platform linux/amd64 -v "$OBJ":/out -w /out "$IMAGE_I386" \
+    bash -c 'for n in "$@"; do [ -s "$n.s" ] && as --32 -o "$n.o" "$n.s" && rm -f "$n.s"; done; true' _ "${names[@]}"
+fi
 # docker leaves empty mount points on the host for overlay files the tree doesn't have
 for rel in ${created[@]+"${created[@]}"}; do
   rm -f "$TREE/$rel"; d=$(dirname "$rel")
