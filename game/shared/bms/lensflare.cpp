@@ -1236,11 +1236,11 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 	const char *pszParams = pFlare->m_pszParams;
 
 	unsigned int nLength = 0;
-	while ( pszParams[nLength] )
+	while ( pszParams[nLength] != '\0' )
 	{
-		nLength++;
-		if ( nLength == 64 )
+		if ( nLength == 63 )
 			return false;
+		nLength++;
 	}
 
 	if ( nLength == 0 )
