@@ -1469,11 +1469,9 @@ int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int
 
 	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
 	if ( !pEnemy )
-	{
 		pEnemy = UTIL_GetLocalPlayer();
-		if ( !pEnemy )
-			return -1;
-	}
+	if ( !pEnemy )
+		return -1;
 
 	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
 	VectorNormalize( vecToMe );
@@ -2149,11 +2147,7 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
 			float flCone = sk_xorteb_zap_cone.GetFloat();
 
-			if ( !GetEnemy() )
-			{
-				m_vShotDirection = GetActualShootTrajectory( vecSrc );
-			}
-			else
+			if ( GetEnemy() )
 			{
 				if ( FVisible( GetEnemy(), MASK_BLOCKLOS ) )
 				{
@@ -2168,6 +2162,10 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 				{
 					flCone = sk_xorteb_zap_cone_non_player.GetFloat();
 				}
+			}
+			else
+			{
+				m_vShotDirection = GetActualShootTrajectory( vecSrc );
 			}
 
 			Vector2D vecShot2D = m_vShotDirection.AsVector2D();
