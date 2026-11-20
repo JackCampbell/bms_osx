@@ -45,10 +45,10 @@ void CInfoMultiplayerSpawn::OnPlayerSpawned( CBlackMesaPlayer *pPlayer )
 
 		for ( int i = 0; i < items.Count(); i++ )
 		{
-			if ( !items[i] || !items[i][0] )
+			char *pszItem = items[i];
+			if ( !pszItem || !pszItem[0] )
 				continue;
-
-			pPlayer->GiveNamedItem( items[i] );
+			pPlayer->GiveNamedItem( pszItem );
 		}
 
 		pPlayer->SetUsesSpawnpointWeapons( items.Count() > 0 );
