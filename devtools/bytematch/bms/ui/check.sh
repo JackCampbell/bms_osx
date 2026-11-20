@@ -4,7 +4,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 M=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
-MAP=$M/$1.lnx.map${MAPEXT-.r3b}; [ -f "$MAP" ] || MAP=$M/$1.lnx.map.r3
+MAP=$M/$1.lnx.map${MAPEXT-.r3c}; [ -f "$MAP" ] || MAP=$M/$1.lnx.map.r3b; [ -f "$MAP" ] || MAP=$M/$1.lnx.map.r3
 "$HERE/../../.venv-bms/bin/python" "$HERE/fnmatch_named.py" --quiet --retail-map "$MAP" \
   --json /tmp/check_$$.json "$R/$1.so" "$2" | head -1
 "$HERE/../../.venv-bms/bin/python" - "$3" /tmp/check_$$.json <<'EOF'
