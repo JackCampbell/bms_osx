@@ -1362,7 +1362,11 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vector2D &vecPoint, Vector2D &vecOut )
 {
 	float s, c;
+#ifdef WIN32
+	SinCos( flAngle, &s, &c );
+#else
 	sincosf( flAngle, &s, &c );
+#endif
 
 	float dx = vecPoint.x - flCenterX;
 	float dy = vecPoint.y - flCenterY;
