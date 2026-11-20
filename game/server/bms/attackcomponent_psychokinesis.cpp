@@ -203,18 +203,22 @@ IMotionEvent::simresult_e CAttackComponentPsychokinesis::Simulate( IPhysicsMotio
 	int iController = m_PsychokinesisObjectControllersList.FindPredicate( [pObject]( const CPsychokinesisObjectController &controller ) -> bool
 	{
 		CBaseEntity *pEntity = controller.GetPsychokinesisObject();
-		return pEntity && !pEntity->IsMarkedForDeletion() && pEntity->VPhysicsGetObject() == pObject;
+		if ( !pEntity || pEntity->IsMarkedForDeletion() )
+			return false;
+		return pEntity->VPhysicsGetObject() == pObject;
 	} );
 
-	if ( iController == -1 )
-		return SIM_GLOBAL_ACCELERATION;
+	if ( iController != -1 )
+	{
+		CPsychokinesisObjectController &controller = m_PsychokinesisObjectControllersList[iController];
+		float flMass = pObject->GetMass();
+		Vector vecForce = controller.ComputeForceVector();
+		Vector vecImpulse = vecForce * 1.125f * flMass;
 
-	float flMass = pObject->GetMass();
-	Vector vecImpulse = m_PsychokinesisObjectControllersList[iController].ComputeForceVector() * 1.125f * flMass;
-
-	Vector vecMassCenter;
-	pObject->LocalToWorld( &vecMassCenter, pObject->GetMassCenterLocalSpace() );
-	pObject->CalculateVelocityOffset( vecImpulse, vecMassCenter, &linear, &angular );
+		Vector vecMassCenter;
+		pObject->LocalToWorld( &vecMassCenter, pObject->GetMassCenterLocalSpace() );
+		pObject->CalculateVelocityOffset( vecImpulse, vecMassCenter, &linear, &angular );
+	}
 
 	return SIM_GLOBAL_ACCELERATION;
 }

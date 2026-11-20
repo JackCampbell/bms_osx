@@ -196,97 +196,101 @@ void CAI_ChargeBehavior::IdealYawChargeUpdate( const Vector &vecDir )
 //-----------------------------------------------------------------------------
 void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 {
-	switch ( pTask->iTask )
+	if ( pTask->iTask == TASK_CHARGE )
 	{
-	case TASK_CHARGE:
+		if ( GetEnemy() )
 		{
-			if ( GetEnemy() )
+			if ( GetOuter()->GetActivity() != ACT_CHARGE_CRASH )
 			{
-				if ( GetOuter()->GetActivity() == ACT_CHARGE_CRASH )
-				{
-					ChainRunTask( TASK_CHARGE_CRASH );
-					return;
-				}
-
-				Vector vecDir = GetEnemy()->WorldSpaceCenter() - GetOuter()->WorldSpaceCenter();
+				Vector vecOrigin;
+				vecOrigin = GetOuter()->WorldSpaceCenter();
+				Vector vecDir = GetEnemy()->WorldSpaceCenter() - vecOrigin;
 				VectorNormalize( vecDir );
 				IdealYawChargeUpdate( vecDir );
 
 				AIMoveTrace_t moveTrace;
 				if ( GetOuter()->AutoMovement( GetEnemy(), &moveTrace ) )
 				{
-					if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) >= 0.25f )
-						return;
+					if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) < 0.25f )
+						TaskComplete();
+					return;
 				}
-				else if ( moveTrace.pObstruction && gpGlobals->maxClients < 2 && UTIL_GetLocalPlayer() )
+				else
 				{
-					if ( moveTrace.pObstruction->IsWorld() )
-					{
-						UTIL_ScreenShake( GetOuter()->GetAbsOrigin(), 5.0f, 4.0f, 1.0f, 600.0f, SHAKE_START );
-						ChainStartTask( TASK_CHARGE_CRASH );
-						return;
-					}
-
 					CBaseEntity *pTarget = moveTrace.pObstruction;
-					if ( BreakOrDropPlayerHeldItem( GetOuter(), pTarget, NULL, pTarget->GetHealth() ) )
+					if ( pTarget )
+					if ( AI_GetSinglePlayer() )
 					{
-						pTarget = NULL;
-						if ( gpGlobals->maxClients < 2 )
-							pTarget = UTIL_GetLocalPlayer();
-					}
-
-					Vector vecHitDir = pTarget->WorldSpaceCenter() - GetOuter()->WorldSpaceCenter();
-					VectorNormalize( vecHitDir );
-
-					if ( GetOuter()->IRelationType( pTarget ) == D_HT )
-					{
-						if ( !GetOuter()->IsPlayingGesture( ACT_GESTURE_CHARGE_ATTACK ) )
+						if ( pTarget->IsWorld() )
 						{
-							GetOuter()->RestartGesture( ACT_GESTURE_CHARGE_ATTACK, true, true );
+							UTIL_ScreenShake( GetAbsOrigin(), 5.0f, 4.0f, 1.0f, 600.0f, SHAKE_START );
+							ChainStartTask( TASK_CHARGE_CRASH );
+							return;
 						}
 
-						if ( pTarget->IsPlayer() || pTarget->IsNPC() || pTarget->m_takedamage == DAMAGE_YES )
+						if ( BreakOrDropPlayerHeldItem( GetOuter(), pTarget, NULL, pTarget->GetHealth() ) )
 						{
-							if ( pTarget->IsPlayer() )
+							pTarget = AI_GetSinglePlayer();
+						}
+
+						Vector vecMyOrigin;
+						vecMyOrigin = GetOuter()->WorldSpaceCenter();
+						Vector vecHitDir = pTarget->WorldSpaceCenter() - vecMyOrigin;
+						VectorNormalize( vecHitDir );
+
+						if ( GetOuter()->IRelationType( pTarget ) == D_HT )
+						{
+							if ( !GetOuter()->IsPlayingGesture( ACT_GESTURE_CHARGE_ATTACK ) )
 							{
-								static color32 red = { 128, 0, 0, 128 };
-								UTIL_ScreenFade( pTarget, red, 1.0f, 0.1f, FFADE_IN );
-
-								CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pTarget );
-								pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );
-
-								Vector vecForward = GetOuter()->BodyDirection2D();
-								pTarget->ApplyAbsVelocityImpulse( ( vecForward + Vector( 0, 0, 0.75f ) ) * 400.0f );
-
-								CBaseEntity *pHeld = GetPlayerHeldEntity( pPlayer );
-								if ( pHeld )
-								{
-									BreakOrDropPlayerHeldItem( GetOuter(), pHeld, NULL, pHeld->GetHealth() );
-								}
+								GetOuter()->RestartGesture( ACT_GESTURE_CHARGE_ATTACK, true, true );
 							}
 
-							float flDamage = pTarget->IsPlayer() ? 30.0f : pTarget->GetHealth();
+							if ( pTarget->IsPlayer() || pTarget->IsNPC() || pTarget->m_takedamage == DAMAGE_YES )
+							{
+								CBasePlayer *pPlayer = ToBasePlayer( pTarget );
+								if ( pPlayer )
+								{
+									static color32 red = { 128, 0, 0, 128 };
+									UTIL_ScreenFade( pPlayer, red, 1.0f, 0.1f, FFADE_IN );
 
-							const Vector &vecCenter = pTarget->WorldSpaceCenter();
-							Vector vecDamagePos;
-							vecDamagePos.Random( -32.0f, 32.0f );
-							vecDamagePos += vecCenter;
+									pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );
 
-							CTakeDamageInfo info( GetOuter(), GetOuter(), vecHitDir * ImpulseScale( 75, 700 ), vecDamagePos, flDamage, DMG_CLUB );
-							pTarget->TakeDamage( info );
+									pPlayer->ApplyAbsVelocityImpulse( ( GetOuter()->BodyDirection2D() + Vector( 0, 0, 0.75f ) ) * 400.0f );
+
+									CBaseEntity *pHeld = GetPlayerHeldEntity( pPlayer );
+									if ( pHeld )
+									{
+										BreakOrDropPlayerHeldItem( GetOuter(), pHeld, NULL, pHeld->GetHealth() );
+									}
+								}
+
+								float flDamage = pTarget->IsPlayer() ? 30.0f : pTarget->GetHealth();
+
+								const Vector &vecCenter = pTarget->WorldSpaceCenter();
+								Vector vecRand;
+								vecRand.Random( -32.0f, 32.0f );
+
+								CTakeDamageInfo info( GetOuter(), GetOuter(), vecHitDir * ImpulseScale( 75, 700 ), vecCenter + vecRand, flDamage, DMG_CLUB );
+								pTarget->TakeDamage( info );
+							}
 						}
 					}
 				}
 			}
+			else
+			{
+				ChainRunTask( TASK_CHARGE_CRASH );
+				return;
+			}
 		}
-		break;
-
-	case TASK_CHARGE_CRASH:
+	}
+	else if ( pTask->iTask == TASK_CHARGE_CRASH )
+	{
 		if ( !GetOuter()->IsActivityFinished() )
 			return;
-		break;
-
-	default:
+	}
+	else
+	{
 		BaseClass::RunTask( pTask );
 		return;
 	}

@@ -1039,7 +1039,8 @@ void CNPC_AlienSlave::DispelAttack()
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_alien_slave_dispel_range.GetFloat() * 2 );
-			float flForce = sk_alien_slave_dispel_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_alien_slave_dispel_force.GetFloat() * flFalloff;
+			flForce *= (double)fabs( DotProduct( vecForward, vecDir ) );
 
 			pBCC->RemoveFlag( FL_ONGROUND );
 			pBCC->SetGroundEntity( NULL );
@@ -1052,11 +1053,10 @@ void CNPC_AlienSlave::DispelAttack()
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = sk_alien_slave_dispel_punch_angle.GetFloat() * flFalloff;
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pBCC->EntityToWorldTransform() );
-					angLocal.z = angLocal.y;
+					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+					angLocal.z = clamp( angLocal.y, -flPunch, flPunch );
 					angLocal.x = -flPunch;
 					angLocal.y = 0;
-					angLocal.z = clamp( angLocal.z, -flPunch, flPunch );
 					pBCC->ViewPunch( angLocal );
 				}
 
