@@ -988,24 +988,21 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 	m_bIsLowered = false;
 
 	bool bRet = BaseClass::Deploy();
-	if ( bRet && pPlayer->IsWeaponLowered() )
+	if ( bRet )
 	{
-		Lower();
+		if ( pPlayer->IsWeaponLowered() )
+		{
+			Lower();
+		}
 	}
 
-	if ( !CanPlayPickupAnimation() )
+	if ( CanPlayPickupAnimation() )
 	{
-		m_bFirstDeploy = false;
-		return bRet;
-	}
+		float flNextAttack = gpGlobals->curtime + 0.1;
+		SetNextPrimaryAttack( flNextAttack, false );
+		SetNextSecondaryAttack( flNextAttack, false );
 
-	float flNextAttack = gpGlobals->curtime + 0.1;
-	m_flNextPrimaryAttack = flNextAttack;
-	m_flNextSecondaryAttack = flNextAttack;
-
-	CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
-	if ( pOwner )
-	{
+		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
 		pOwner->m_flNextAttack = flNextAttack;
 
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
