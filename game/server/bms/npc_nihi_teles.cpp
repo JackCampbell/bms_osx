@@ -169,8 +169,12 @@ void CNihiPortalsTeleProp::OnPsychokinesisObjectLifted( CBaseEntity *pObject, bo
 	if ( pTeleProp )
 	{
 		m_pMyTeleProp = pTeleProp;
+#ifdef _MSC_VER
+		m_bHoldingTeleprop = true;
+#else
 		if ( !m_bHoldingTeleprop )
 			m_bHoldingTeleprop.GetForModify() = true;
+#endif
 		pTeleProp->m_hMyPortalHandle = this;
 		pTeleProp->m_nTeleState = 1;
 	}
