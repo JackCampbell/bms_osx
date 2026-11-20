@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Measure bms-win-r2 built Windows modules against retail 26713286 using .w2 maps.
+
+Outputs JSONs to /Volumes/Expansion/mac-ports/blackmesa-work/windows/win2-out/measure/ (off Storage).
+"""
+import argparse, json, os, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WIN_DIR = os.path.abspath(os.path.join(HERE, "..", "win"))
+sys.path.insert(0, WIN_DIR)
+sys.path.insert(0, HERE)
+
+import manifest as M
+import build2 as B2
+
+DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
+MAPS = "/Volumes/Storage/sco/bms-survey/symbols/out/26713286"
+DEFAULT_OUT = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/win2-out/measure"
+
+RETAIL = {
+    "unitlib": ("bin/unitlib.dll", "unitlib"),
+    "shaderapiempty": ("bin/shaderapiempty.dll", "shaderapiempty"),
+    "launcher_main": ("bms.exe", "bms"),
+    "launcher": ("bin/launcher.dll", "launcher"),
+    "vgui2": ("bin/vgui2.dll", "vgui2"),
+    "vguimatsurface": ("bin/vguimatsurface.dll", "vguimatsurface"),
+    "gameui": ("bin/GameUI.dll", "GameUI"),
+    "serverbrowser": ("bin/ServerBrowser.dll", "ServerBrowser"),
+    "engine": ("bin/engine.dll", "engine"),
+    "server_bms": ("bms/bin/server.dll", "server"),
+    "client_bms": ("bms/bin/client.dll", "client"),
+    "tier0": ("bin/tier0.dll", "tier0"),
+    "vstdlib": ("bin/vstdlib.dll", "vstdlib"),
+}
+
+
+def find_map(map_stem):
+    for ext, tag in ((".win.map.w2b", ".w2b"), (".win.map.w2", ".w2"), (".win.map", ".win")):
+        p = os.path.join(MAPS, map_stem + ext)
+        if os.path.exists(p):
+            return p, tag
+    return None, "none"
+
+
+def measure_one(name, out_dir, tu=False, labels=False):
+    key = B2.resolve_module_name(name)
+    mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
+    m = M.module(key)
+    outname = B2.OUTPUT_OVERRIDE.get(mod_stem, m["output"])
+    ext = ".exe" if m["type"] == "exe" else ".dll"
+    ours = os.path.join(M.REPO, m["project_dir"], "Release", outname + ext)
+    if not os.path.exists(ours) or mod_stem not in RETAIL:
+        return mod_stem, None, "not built"
+    rrel, map_stem = RETAIL[mod_stem]
+    retail = os.path.join(DEPOT, rrel)
+    mp, tag = find_map(map_stem)
+    out_json = os.path.join(out_dir, mod_stem + ".json")
+    cmd = [sys.executable, os.path.join(WIN_DIR, "winmatch.py"), retail, ours, "--json", out_json]
+    if mp:
+        cmd += ["--map", mp]
+    else:
+        # create an empty map so winmatch can still run found-matching
+        emp = os.path.join(out_dir, "_empty.map")
+        open(emp, "w").close()
+        cmd += ["--map", emp]
+    if tu:
+        cmd.append("--tu")
+    if labels:
+        cmd.append("--labels")
+    p = subprocess.run(cmd, capture_output=True, text=True)
+    if p.returncode != 0:
+        return mod_stem, None, "error: " + (p.stderr or p.stdout).strip()[:200]
+    if tu or labels:
+        print(p.stdout)
+    d = json.load(open(out_json))
+    return mod_stem, d["summary"], tag
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("modules", nargs="+")
+    ap.add_argument("--out", default=DEFAULT_OUT)
+    ap.add_argument("--tu", action="store_true")
+    ap.add_argument("--labels", action="store_true")
+    a = ap.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    pct = lambda x, y: 100.0 * x / max(1, y)
+    print("| module | map | our fns (B) | found (% B) | named | exact / strict (% B) | retail non-CRT covered (% B) |")
+    print("|---|---|---|---|---|---|---|")
+    for n in a.modules:
+        mod_stem, s, tag = measure_one(n, a.out, tu=a.tu, labels=a.labels)
+        if s is None:
+            print("| %s | - | %s | | | | |" % (mod_stem, tag))
+            continue
+        g = lambda k: s.get(k, 0)
+        print("| %s | %s | %d (%d B) | %d (%.1f%%) | %d | %d / %d (%.1f%%) | %d/%d (%.1f%%) |" % (
+            mod_stem, tag, g("funcs"), g("bytes"), g("found"), pct(g("found_bytes"), g("bytes")),
+            g("named"), g("exact"), g("strict"), pct(g("strict_bytes"), g("bytes")),
+            g("retail_covered_funcs"), g("retail_own_funcs"), pct(g("retail_covered_bytes"), g("retail_own_bytes")),
+        ))
+
+
+if __name__ == "__main__":
+    main()

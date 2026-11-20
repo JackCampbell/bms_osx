@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""bms-win-r2 Windows builder: uses prefix-win2, /MP2 max, real ftol3.obj, and win-r2 stand-ins.
+
+Wraps devtools/bytematch/bms/win/{manifest,build}.py without modifying them (no merge conflicts
+with bms-win-r1). Outputs go to <project>/Release/ in this worktree; stand-ins and ftol3.obj go
+to devtools/bytematch/bms/win2/Release/ (git-ignored).
+
+usage: build2.py [-j 2] [--files a.cpp,b.cpp] [--no-link] [--deps-existing] [--clean] MODULE...
+"""
+import argparse, fcntl, os, re, shutil, subprocess, sys, pefile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WIN_DIR = os.path.abspath(os.path.join(HERE, "..", "win"))
+sys.path.insert(0, WIN_DIR)
+sys.path.insert(0, HERE)
+
+# Force win-r2 private wine prefix BEFORE importing win/build.py
+WIN2_PREFIX = os.environ.setdefault(
+    "BMS_WINEPREFIX",
+    "/Volumes/Expansion/mac-ports/blackmesa-work/windows/prefix-win2",
+)
+
+import manifest as M
+import build as B
+import mk_ftol3
+
+REPO = M.REPO
+DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
+STANDIN2_DIR = "devtools/bytematch/bms/win2/Release"
+LIBZ_OBJS = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/libz"
+SDK2013_LIB = "/Volumes/Storage/sco/source-sdk-2013/src/lib"
+
+# Module aliases -> VPC paths
+ALIASES = {
+    "server": "game/server/server_bms.vpc",
+    "server_bms": "game/server/server_bms.vpc",
+    "client": "game/client/client_bms.vpc",
+    "client_bms": "game/client/client_bms.vpc",
+    "gameui2": "gameui2/GameUI2.vpc",
+    "bms": "launcher_main",
+}
+
+# Output name overrides where BMS Jenkins differs from Valve VPC
+OUTPUT_OVERRIDE = {
+    "launcher_main": "bms",
+}
+
+# Prebuilt libs that map to a built-in VPC library project
+PREBUILT_TO_PROJECT = {
+    "lib/common/libjpeg.lib": "jpeglib",
+}
+
+# Prebuilt / external libs handled by stand-ins or SDK 2013 prebuilts
+STANDIN2_MAP = {
+    "lib/public/libz.lib": "libz",
+    "libz.lib": "libz",
+    "steam_api.lib": "steam_api",
+    "lib/common/libcurl.lib": "sdk_common_libcurl",
+    "libprotobuf.lib": "sdk_public_libprotobuf",
+    "lib/public/ATI_Compress_MT_VC10.lib": "ati",
+    "lib/public/nvtc.lib": "nvtc",
+    "lib/public/libpng.lib": "empty",
+    "lib/public/2013/release/cryptlib.lib": "empty",
+    "lib/public/socketlib.lib": "empty",
+    "lib/common/binkw32.lib": "empty",
+}
+
+# Extra per-project defines needed on Windows
+EXTRA_PROJ_DEFINES = {
+    "bitmap": ["NO_X360_XDK"],
+    "vtf": ["NO_X360_XDK"],
+    "engine": ["NO_X360_XDK"],
+    "gameui": ["NO_X360_XDK"],
+    "vguimatsurface": ["NO_X360_XDK"],
+    "client_bms": ["NO_X360_XDK"],
+    "server_bms": ["NO_X360_XDK"],
+}
+
+# Crowbar Jenkins Release builds omit debug_dll_check.cpp (Rich header Utc1800_CPP count confirms);
+# client_link_standins.cpp is Linux-only ELF __attribute__((weak)) scaffolding.
+SKIP_SOURCES = {"common/debug_dll_check.cpp", "game/client/bms/client_link_standins.cpp"}
+
+
+def resolve_module_name(name):
+    return ALIASES.get(name.lower(), name)
+
+
+def ensure_ftol3():
+    out = os.path.join(REPO, STANDIN2_DIR, "ftol3.obj")
+    if not os.path.exists(out):
+        mk_ftol3.build_coff(mk_ftol3.DEFAULT_RETAIL, out)
+    return os.path.join(STANDIN2_DIR, "ftol3.obj")
+
+
+def ensure_steam_api_lib():
+    out_rel = os.path.join(STANDIN2_DIR, "steam_api.lib")
+    out_abs = os.path.join(REPO, out_rel)
+    if os.path.exists(out_abs):
+        return out_rel
+    d = os.path.join(REPO, STANDIN2_DIR)
+    os.makedirs(d, exist_ok=True)
+    pe = pefile.PE(os.path.join(DEPOT, "bin/steam_api.dll"), fast_load=True)
+    pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+    def_path = os.path.join(d, "steam_api.def")
+    with open(def_path, "w") as f:
+        f.write("LIBRARY steam_api.dll\nEXPORTS\n")
+        for sym in pe.DIRECTORY_ENTRY_EXPORT.symbols:
+            if sym.name:
+                f.write("    %s\n" % sym.name.decode())
+    proj = os.path.dirname(STANDIN2_DIR)
+    log = os.path.join(d, "_build.log")
+    rc, _ = B.run_in(proj, "lib", ["/nologo", "/MACHINE:X86", "/DEF:Release\\steam_api.def", "/OUT:Release\\steam_api.lib"], log)
+    if rc or not os.path.exists(out_abs):
+        raise RuntimeError("failed to generate steam_api.lib (rc=%d)" % rc)
+    print("  stand-in %s (from retail steam_api.dll exports)" % out_rel)
+    return out_rel
+
+
+def ensure_standin2(kind, prebuilt):
+    if kind == "steam_api":
+        return ensure_steam_api_lib()
+    if kind == "empty":
+        return None
+    if kind == "sdk_common_libcurl":
+        out_rel = os.path.join(STANDIN2_DIR, "libcurl.lib")
+        if not os.path.exists(os.path.join(REPO, out_rel)):
+            os.makedirs(os.path.join(REPO, STANDIN2_DIR), exist_ok=True)
+            shutil.copyfile(os.path.join(SDK2013_LIB, "common/libcurl.lib"), os.path.join(REPO, out_rel))
+        return out_rel
+    if kind == "sdk_public_libprotobuf":
+        out_rel = os.path.join(STANDIN2_DIR, "libprotobuf.lib")
+        if not os.path.exists(os.path.join(REPO, out_rel)):
+            os.makedirs(os.path.join(REPO, STANDIN2_DIR), exist_ok=True)
+            shutil.copyfile(os.path.join(SDK2013_LIB, "public/libprotobuf.lib"), os.path.join(REPO, out_rel))
+        return out_rel
+
+    out_rel = os.path.join(STANDIN2_DIR, os.path.basename(prebuilt))
+    out_abs = os.path.join(REPO, out_rel)
+    if os.path.exists(out_abs):
+        return out_rel
+    d = os.path.join(REPO, STANDIN2_DIR)
+    os.makedirs(d, exist_ok=True)
+    log = os.path.join(d, "_build.log")
+    proj = os.path.dirname(STANDIN2_DIR)
+    if kind == "libz":
+        objs = []
+        for f in sorted(os.listdir(LIBZ_OBJS)):
+            if f.endswith(".obj"):
+                o = "libz_" + f
+                shutil.copyfile(os.path.join(LIBZ_OBJS, f), os.path.join(d, o))
+                objs.append("Release\\" + o)
+        rc, _ = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
+        print("  stand-in %s rc=%d (%d objs)" % (out_rel, rc, len(objs)))
+        return out_rel
+    if kind == "ati":
+        objs = []
+        for f in sorted(os.listdir(B.ATI_OBJS)):
+            if f.startswith("VS2010\\") and f.endswith(".obj"):
+                o = "ati_" + f.split("\\")[-1]
+                shutil.copyfile(os.path.join(B.ATI_OBJS, f), os.path.join(d, o))
+                objs.append("Release\\" + o)
+        rc, _ = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
+        print("  stand-in %s rc=%d" % (out_rel, rc))
+        return out_rel
+    if kind == "nvtc":
+        src = B.relto(proj, "devtools/bytematch/bms/win/nvtc_stub.cpp")
+        B.run_in(proj, "cl", ["/nologo", "/c", "/O2", "/MT", "/GS", "/Z7", "/I" + B.relto(proj, "public"),
+                              "/FoRelease\\nvtc_stub.obj", src], log)
+        rc, _ = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt), "Release\\nvtc_stub.obj"], log)
+        print("  stand-in %s rc=%d" % (out_rel, rc))
+        return out_rel
+    raise KeyError(kind)
+
+
+class Builder2(B.Builder):
+    def __init__(self, a):
+        super().__init__(a)
+        self.use_ftol3 = not a.no_ftol3
+
+    def compile(self, name, m):
+        proj, out = m["project_dir"], self.outdir(m)
+        os.makedirs(os.path.join(REPO, out), exist_ok=True)
+        log = os.path.join(REPO, out, "_build.log")
+        want = set(self.a.files.split(",")) if self.a.files else None
+        extra_defs = EXTRA_PROJ_DEFINES.get(name.lower(), [])
+        groups, order, failed = {}, [], []
+        for s in m["sources"]:
+            if s.get("missing"):
+                print("  missing source %s" % s["path"])
+                continue
+            if s["path"] in SKIP_SOURCES:
+                continue
+            if want and os.path.basename(s["path"]) not in want and s["path"] not in want:
+                continue
+            obj_name = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
+            obj_abs = os.path.join(REPO, out, obj_name)
+            if s["lang"] in ("c++", "c"):
+                pch = s.get("pch")
+                # server_bms.vpc omits /Yc on stdafx.cpp (Linux VPC ignored /Yc)
+                if s["path"] == "game/server/stdafx.cpp":
+                    pch = "create"
+                # If a file marked /Yu doesn't actually #include the PCH header (e.g. public/*.cpp in
+                # server_bms.vpc, empty init_*.cpp in client_bms.vpc, CBlackMesaWorkshopClient.cpp),
+                # compile it without PCH to avoid MSVC C1010.
+                if pch == "use":
+                    hdr = s.get("pch_header") or m.get("pch_header")
+                    if hdr:
+                        txt = open(os.path.join(REPO, s["path"]), errors="replace").read(8192)
+                        if not re.search(r'#\s*include\s*["<]' + re.escape(hdr) + r'[">]', txt, re.I):
+                            pch = None
+                if self.a.skip_existing and os.path.exists(obj_abs):
+                    if pch != "create":
+                        continue
+                    pf = (s.get("pch_file") or m.get("pch_file") or "$(IntDir)/%s.pch" % name)
+                    pf = pf.replace("$(IntDir)/", "Release/").replace("$(IntDir)", "Release").replace("\\", "/")
+                    if os.path.exists(os.path.join(REPO, proj, pf)):
+                        continue
+                cl = s.get("cl", m["cl"]) + B.FILE_CL.get(s["path"], [])
+                defs = s.get("defines", m["defines"]) + B.EXTRA_DEFINES + B.PROJECT_DEFINES.get(name, []) + extra_defs
+                # dedupe preserving order
+                defs = list(dict.fromkeys(defs))
+                incs = s.get("includes", m["includes"])
+                key = (tuple(cl), tuple(defs), tuple(incs), pch, s.get("pch_header"), s.get("pch_file"))
+                if key not in groups:
+                    groups[key] = []
+                    order.append(key)
+                groups[key].append(s["path"])
+            elif s["lang"] == "asm":
+                if self.a.skip_existing and os.path.exists(obj_abs):
+                    continue
+                rc, dt = B.run_in(proj, "ml", ["/nologo", "/safeseh", "/c", "/Cp", "/Zi",
+                                               "/FoRelease\\" + obj_name, B.relto(proj, s["path"])], log)
+                print("  ml %s rc=%d %.0fs" % (s["path"], rc, dt))
+                if rc:
+                    failed.append(s["path"])
+            elif s["lang"] == "mc":
+                base = os.path.splitext(os.path.basename(s["path"]))[0]
+                rc, dt = B.run_in(proj, "mc", ["-um", B.relto(proj, s["path"]), "-z", base + "Events"], log)
+                print("  mc %s rc=%d" % (s["path"], rc))
+            elif s["lang"] == "rc":
+                res_abs = os.path.join(REPO, out, os.path.splitext(os.path.basename(s["path"]))[0] + ".res")
+                if self.a.skip_existing and os.path.exists(res_abs):
+                    continue
+                rc, dt = B.run_in(proj, "rc", ["/nologo", "/d", "NDEBUG", "/l", "0x409",
+                                               "/i", B.relto(proj, "devtools/bytematch/bms/win/rc-include"),
+                                               "/fo", "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res",
+                                               B.relto(proj, s["path"])], log)
+                print("  rc %s rc=%d" % (s["path"], rc))
+        order.sort(key=lambda k: 0 if k[3] == "create" else 1)
+        chunk_sz = max(1, self.a.chunk)
+        for key in order:
+            cl, defs, incs, pch, pch_hdr, pch_file = key
+            all_files = groups[key]
+            for i in range(0, len(all_files), chunk_sz):
+                files = all_files[i:i + chunk_sz]
+                args = ["/nologo", "/c"] + list(cl)
+                if len(files) > 1 and self.a.jobs > 1:
+                    args.append("/MP%d" % min(self.a.jobs, len(files)))
+                args += ["/D" + d for d in defs if d]
+                args += ["/I" + (B.relto(proj, inc) or ".") for inc in incs]
+                if pch:
+                    hdr = pch_hdr or m.get("pch_header")
+                    pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
+                    args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
+                args += ["/FoRelease\\", "/FdRelease\\vc120.pdb", "/errorReport:none"]
+                args += [B.relto(proj, f) for f in files]
+                rc, dt = B.run_in(proj, "cl", args, log)
+                tag = " [pch %s]" % pch if pch else ""
+                prog = " (%d/%d)" % (min(i + len(files), len(all_files)), len(all_files)) if len(all_files) > chunk_sz else ""
+                print("  cl %d file(s)%s%s rc=%d %.0fs" % (len(files), tag, prog, rc, dt), flush=True)
+                if rc:
+                    for f in files:
+                        o = os.path.splitext(os.path.basename(f))[0] + ".obj"
+                        if not os.path.exists(os.path.join(REPO, out, o)):
+                            failed.append(f)
+        return failed
+
+    def build(self, name, dep=False):
+        key = resolve_module_name(name)
+        if key in self.built:
+            return self.built[key]
+        m = M.module(key)
+        mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
+        if mod_stem in OUTPUT_OVERRIDE:
+            m["output"] = OUTPUT_OVERRIDE[mod_stem]
+        self.built[key] = m
+        proj, out = m["project_dir"], self.outdir(m)
+        deps = []
+        lib_entries = []
+        if m["type"] != "lib" and not self.a.no_deps:
+            for l in m["libs"]:
+                if l.get("project"):
+                    d = self.build(l["project"], True)
+                    deps.append(d)
+                    lib_entries.append(("dep", d))
+                elif l.get("implib"):
+                    if l["implib"] == "steam_api":
+                        lib_entries.append(("prebuilt", "steam_api.lib"))
+                    else:
+                        d = self.build(l["implib"], True)
+                        deps.append(d)
+                        lib_entries.append(("dep", d))
+                elif l.get("prebuilt") and l["prebuilt"] in PREBUILT_TO_PROJECT:
+                    d = self.build(PREBUILT_TO_PROJECT[l["prebuilt"]], True)
+                    deps.append(d)
+                    lib_entries.append(("dep", d))
+                elif l.get("prebuilt"):
+                    lib_entries.append(("prebuilt", l["prebuilt"]))
+                elif l.get("external"):
+                    lib_entries.append(("prebuilt", l["external"]))
+
+        print("== %s (%s -> %s, %s, %d sources)" % (mod_stem, m["type"], m["output"], proj, len(m["sources"])))
+        if self.a.clean and os.path.isdir(os.path.join(REPO, out)):
+            shutil.rmtree(os.path.join(REPO, out))
+        os.makedirs(os.path.join(REPO, out), exist_ok=True)
+        if dep and self.a.deps_existing:
+            # Only compile if output .lib/.dll is missing
+            if m["type"] == "lib":
+                existing = os.path.exists(os.path.join(REPO, out, m["output"] + ".lib"))
+            else:
+                existing = os.path.exists(os.path.join(REPO, out, m["output"] + ".lib"))
+            failed = [] if existing else self.compile(mod_stem, m)
+        else:
+            failed = [] if self.a.no_compile else self.compile(mod_stem, m)
+        if failed:
+            print("  FAILED (%d): %s" % (len(failed), " ".join(failed[:10])))
+        if self.a.files and not self.a.link:
+            return m
+        log = os.path.join(REPO, out, "_build.log")
+        objs = []
+        seen = set()
+        for s in m["sources"]:
+            if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
+                o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
+                if o.lower() in seen:
+                    print("  warning: object name clash %s" % o)
+                seen.add(o.lower())
+                if os.path.exists(os.path.join(REPO, out, o)):
+                    objs.append("Release\\" + o)
+                else:
+                    print("  missing object %s" % o)
+        m["_objs"] = [os.path.join(out, o.split("\\", 1)[1]) for o in objs]
+        if m["type"] == "lib":
+            if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
+                m["_lib"] = os.path.join(out, m["output"] + ".lib")
+                return m
+            rc, dt = B.run_in(proj, "lib", ["/nologo", "/OUT:Release\\%s.lib" % m["output"]] + objs, log)
+            print("  lib %s.lib rc=%d %.0fs" % (m["output"], rc, dt))
+            m["_lib"] = os.path.join(out, m["output"] + ".lib")
+            return m
+        if self.a.no_link:
+            return m
+        if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
+            m["_implib"] = os.path.join(out, m["output"] + ".lib")
+            m["_bin"] = os.path.join(out, m["output"] + (".exe" if m["type"] == "exe" else ".dll"))
+            return m
+
+        libs = []
+        seen_libs = set()
+        def add_lib(rel):
+            if not rel:
+                return
+            k = rel.lower()
+            if k not in seen_libs:
+                seen_libs.add(k)
+                libs.append(B.relto(proj, rel))
+
+        for kind, val in lib_entries:
+            if kind == "dep":
+                add_lib(val.get("_lib") or val.get("_implib"))
+            else:
+                pb = val
+                if pb in B.SKIP_LIBS:
+                    continue
+                if pb in STANDIN2_MAP:
+                    add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
+                elif os.path.exists(os.path.join(REPO, pb)):
+                    add_lib(pb)
+                else:
+                    print("  warning: skipping missing prebuilt %s" % pb)
+
+        # Static libraries' own prebuilts
+        for d in deps:
+            if d["type"] == "lib":
+                for l in d["libs"]:
+                    pb = l.get("prebuilt") or l.get("external")
+                    if not pb or pb in B.SKIP_LIBS:
+                        continue
+                    if pb in STANDIN2_MAP:
+                        add_lib(ensure_standin2(STANDIN2_MAP[pb], pb))
+                    elif os.path.exists(os.path.join(REPO, pb)):
+                        add_lib(pb)
+
+        for f in m["file_libs"]:
+            p = f["path"]
+            if (f.get("missing") or not os.path.exists(os.path.join(REPO, p))) and p.lower().startswith("dx9sdk/lib/"):
+                cand = "dx9sdk/lib/x86/" + os.path.basename(p)
+                if os.path.exists(os.path.join(REPO, cand)):
+                    p = cand
+            if os.path.exists(os.path.join(REPO, p)):
+                add_lib(p)
+            else:
+                print("  warning: missing file_lib %s" % p)
+
+        res = ["Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res"
+               for s in m["sources"] if s["lang"] == "rc" and not s.get("missing")]
+        res = [r for r in res if os.path.exists(os.path.join(REPO, proj, r.replace("\\", "/")))]
+        ext = ".exe" if m["type"] == "exe" else ".dll"
+        outname = m["output"] + ext
+        args = ["/NOLOGO"] + m["link"] + [
+            "/OUT:Release\\" + outname,
+            "/PDB:Release\\%s.pdb" % m["output"],
+            "/MAP:Release\\%s.map" % m["output"],
+            "/ERRORREPORT:NONE",
+        ]
+        if m["type"] == "dll":
+            args.append("/DLL")
+            args.append("/IMPLIB:Release\\%s.lib" % m["output"])
+        if m.get("def_file"):
+            args.append("/DEF:" + B.relto(proj, m["def_file"]))
+
+        # Link objects (including our rebuilt ftol3.obj!)
+        for o in m["link_objects"]:
+            if o == "lib/public/ftol3.obj":
+                if self.use_ftol3:
+                    args.append(B.relto(proj, ensure_ftol3()))
+            elif o not in B.SKIP_LINK_OBJECTS and os.path.exists(os.path.join(REPO, o)):
+                args.append(B.relto(proj, o))
+
+        args += objs + res + libs + m["system_libs"]
+        rc, dt = B.run_in(proj, "link", args, log)
+        B.wineserver_kill()
+        print("  link %s rc=%d %.0fs" % (outname, rc, dt))
+        m["_implib"] = os.path.join(out, m["output"] + ".lib")
+        m["_bin"] = os.path.join(out, outname)
+        return m
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("modules", nargs="+")
+    ap.add_argument("-j", "--jobs", type=int, default=2)
+    ap.add_argument("--files", help="comma-separated sources to compile; skips lib/link unless --link")
+    ap.add_argument("--link", action="store_true")
+    ap.add_argument("--no-link", action="store_true")
+    ap.add_argument("--no-compile", action="store_true")
+    ap.add_argument("--no-deps", action="store_true")
+    ap.add_argument("--deps-existing", action="store_true")
+    ap.add_argument("--skip-existing", action="store_true", help="skip compiling sources whose .obj already exists")
+    ap.add_argument("--chunk", type=int, default=25, help="max files per cl invocation")
+    ap.add_argument("--clean", action="store_true")
+    ap.add_argument("--no-ftol3", action="store_true", help="skip linking ftol3.obj")
+    a = ap.parse_args()
+    a.jobs = min(a.jobs, 2)  # Host load cap: at most /MP2
+    if os.path.realpath(B.JENKINS_LINK) != os.path.realpath(REPO):
+        sys.exit("%s must link to %s (ln -sfn %s %s)" % (B.JENKINS_LINK, REPO, REPO, B.JENKINS_LINK))
+    lock = open(os.path.join(B.PREFIX, ".bms-win-build.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("waiting for another build2.py in prefix-win2 ...", flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    b = Builder2(a)
+    try:
+        for n in a.modules:
+            b.build(n)
+    finally:
+        B.wineserver_kill()
+
+
+if __name__ == "__main__":
+    main()
