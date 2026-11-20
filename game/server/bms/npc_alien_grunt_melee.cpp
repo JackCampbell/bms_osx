@@ -421,19 +421,19 @@ void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* pEvent )
 			return;
 		}
 
-		if ( nEvent != AE_AGRUNT_RANGE_ATTACK1 )
-		{
-			if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
-			{
-				MeleeAttack( false );
-				return;
-			}
+		if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
+			return;
 
-			if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
-			{
-				MeleeAttack( true );
-				return;
-			}
+		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+		{
+			MeleeAttack( false );
+			return;
+		}
+
+		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+		{
+			MeleeAttack( true );
+			return;
 		}
 	}
 
@@ -467,13 +467,10 @@ int CNPC_AlienGrunt_Melee::SelectCombatSchedule()
 	if ( !GetEnemy() )
 		return SCHED_MGRUNT_PATROL;
 
-	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) )
+	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) && random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
 	{
-		if ( random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
-		{
-			Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
-			return SCHED_MGRUNT_CHARGE;
-		}
+		Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
+		return SCHED_MGRUNT_CHARGE;
 	}
 
 	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK2 ) )
@@ -545,10 +542,7 @@ int CNPC_AlienGrunt_Melee::SelectSchedule()
 		m_flChargeCooldownTime = gpGlobals->curtime + sk_mgrunt_charge_cooldown.GetFloat();
 	}
 
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( m_NPCState == NPC_STATE_COMBAT )
+	if ( !BehaviorSelectSchedule() && m_NPCState == NPC_STATE_COMBAT )
 		return SelectCombatSchedule();
 
 	return BaseClass::SelectSchedule();
@@ -1207,9 +1201,9 @@ void CNPC_AlienGrunt_Melee::MeleeAttack( bool bLow )
 				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_mgrunt_melee_dmg.GetFloat() );
 			}
 
-			if ( pHurt->IsPlayer() )
+			CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+			if ( pPlayer )
 			{
-				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
 				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
 				pPlayer->VelocityPunch( vecForward + vecRight );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );

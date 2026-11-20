@@ -938,7 +938,7 @@ void CNPC_AlienController::ComputeIdealPosition( Vector &vecIdeal )
 		m_vSavePosition = vecIdeal;
 	}
 
-	if ( vecIdeal == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !vecIdeal.IsValid() )
+	if ( !vecIdeal.IsValid() )
 	{
 		vecIdeal = GetAbsOrigin();
 		m_vSavePosition = vecIdeal;
