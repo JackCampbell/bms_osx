@@ -1,0 +1,55 @@
+diff --git a/game/server/bms/npc_barnacle.cpp b/game/server/bms/npc_barnacle.cpp
+index daa61fd2a..60b716601 100644
+--- a/game/server/bms/npc_barnacle.cpp
++++ b/game/server/bms/npc_barnacle.cpp
+@@ -1487,7 +1487,7 @@ You can use this stanza to try to counterplace the constraint on the player's he
+ 	// barnacle might let go if ragdoll is separated - so increase the separation checking a bit
+ 	constraint_groupparams_t params;
+ 	pRagdoll->pGroup->GetErrorParams( &params );
+-	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
++	params.minErrorTicks = min( params.minErrorTicks, 5 );
+ 	pRagdoll->pGroup->SetErrorParams( params );
+ 
+ 	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
+@@ -1551,15 +1551,15 @@ void CNPC_Barnacle::BitePrey( void )
+ 
+ 	// Kill the victim instantly
+ 	int iDamageType = DMG_SLASH;
+-	float flDamage; 
++	int iDamage; 
+ 	if ( !pVictim->IsPlayer() )
+ 	{
+ 		iDamageType |= DMG_ALWAYSGIB;
+-		flDamage = pVictim->m_iHealth; 
++		iDamage = pVictim->m_iHealth; 
+ 	}
+ 	else
+ 	{
+-		flDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
++		iDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
+ 	}
+ 
+ 	if ( m_hRagdoll )
+@@ -1572,7 +1572,7 @@ void CNPC_Barnacle::BitePrey( void )
+ 	pVictim->m_bForceServerRagdoll = false;
+ 
+ 	// DMG_CRUSH because we don't wan't to impart physics forces
+-	pVictim->TakeDamage( CTakeDamageInfo( this, this, flDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
++	pVictim->TakeDamage( CTakeDamageInfo( this, this, iDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
+ 
+ 	m_cGibs = 3;
+ 
+diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
+index e631602dc..9acf9db0b 100644
+--- a/game/server/bms/npc_beneathticle.cpp
++++ b/game/server/bms/npc_beneathticle.cpp
+@@ -84,8 +84,7 @@ public:
+ 		SetThink( &CNPC_Beneathticle::BeneathicleThink );
+ 		SetNextThink( gpGlobals->curtime + 0.125f );
+ 
+-		if ( !m_bIsGlowing )
+-			m_bIsGlowing.GetForModify() = true;
++		m_bIsGlowing = true;
+ 	}
+ 
+ 	virtual void Precache()

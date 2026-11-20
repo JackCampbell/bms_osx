@@ -1,0 +1,29 @@
+diff --git a/game/server/bms/npc_osprey.cpp b/game/server/bms/npc_osprey.cpp
+index 2633ab194..ebf5385e4 100644
+--- a/game/server/bms/npc_osprey.cpp
++++ b/game/server/bms/npc_osprey.cpp
+@@ -486,8 +486,8 @@ void CNPC_Osprey::SetPoses( const float &flInterval )
+ 	float flRoll = SimpleSplineRemapVal( GetLocalAngularVelocity().z, -25, 25, 10, -10 );
+ 	float flClimb = SimpleSplineRemapVal( GetAbsVelocity().z, -50, 50, 15, -15 );
+ 
+-	float flWingFlapR = RemapVal( flRoll + flClimb + 25.0f + OspreySinWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
+-	float flWingFlapL = RemapVal( flClimb + 25.0f - flRoll + OspreyCosWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
++	float flWingFlapR = RemapVal( flRoll + flClimb + OspreySinWave( 4.0f, 1.5f ), -25, 25, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
++	float flWingFlapL = RemapVal( flClimb - flRoll + OspreyCosWave( 4.0f, 1.5f ), -25, 25, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
+ 	SetPoseParameter( m_poseWingFlapR, flWingFlapR );
+ 	SetPoseParameter( m_poseWingFlapL, flWingFlapL );
+ 
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index a7f9fbb60..583a84bba 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -1191,8 +1191,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
+ 		break;
+ 
+ 	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
+-		if ( !m_bIsGlowing )
+-			m_bIsGlowing.GetForModify() = true;
++		m_bIsGlowing = true;
+ 		TaskComplete();
+ 		break;
+ 

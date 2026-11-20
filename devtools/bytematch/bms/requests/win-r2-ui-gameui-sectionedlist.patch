@@ -1,0 +1,98 @@
+diff --git a/gameui/GameConsoleDialog.cpp b/gameui/GameConsoleDialog.cpp
+index ad9fda959..cc9d0cf87 100644
+--- a/gameui/GameConsoleDialog.cpp
++++ b/gameui/GameConsoleDialog.cpp
+@@ -90,8 +90,7 @@ void CGameConsoleDialog::OnClosedByHittingTilde()
+ {
+ 	if ( !LoadingDialog() )
+ 	{
+-		ConVarRef con_allowhidegameui( "con_allowhidegameui" );
+-		if ( con_allowhidegameui.GetBool() )
++		if ( ConVarRef( "con_allowhidegameui" ).GetBool() )
+ 		{
+ 			GameUI().HideGameUI();
+ 		}
+diff --git a/gameui/OptionsSubKeyboard.cpp b/gameui/OptionsSubKeyboard.cpp
+index 465452b8a..a7ed3deab 100644
+--- a/gameui/OptionsSubKeyboard.cpp
++++ b/gameui/OptionsSubKeyboard.cpp
+@@ -5,6 +5,7 @@
+ //===========================================================================//
+ 
+ 
++#include "tier1/KeyValues.h"
+ #include "OptionsSubKeyboard.h"
+ #include "EngineInterface.h"
+ #include "vcontrolslistpanel.h"
+@@ -786,26 +787,7 @@ public:
+ 		hud_fastswitch.SetValue( GetControlInt( "FastSwitchCheck", 0 ) );
+ 
+ 		PostMessage( GetParent(), new KeyValues( "PropagateKeyboardAdvancedOptions" ) );
+-
+-		KeyValues *pPropagate = new KeyValues( "PropagateKeyboardAdvancedOptions" );
+-		Panel *pParent = GetParent();
+-		Panel *pSheet = pParent->GetParent();
+-		if ( pSheet )
+-		{
+-			int nCount = pSheet->GetChildCount();
+-			for ( int i = 0; i < nCount; i++ )
+-			{
+-				Panel *pChild = pSheet->GetChild( i );
+-				if ( pChild == pParent || !pChild )
+-					continue;
+-
+-				if ( dynamic_cast< PropertyPage * >( pChild ) )
+-				{
+-					pParent->PostMessage( pChild->GetVPanel(), pPropagate->MakeCopy() );
+-				}
+-			}
+-		}
+-		pPropagate->deleteThis();
++		GetParent()->PostMessageToAllSiblingsOfType< PropertyPage >( new KeyValues( "PropagateKeyboardAdvancedOptions" ) );
+ 	}
+ #line 800
+ 
+diff --git a/gameui/OptionsSubMultiplayer.cpp b/gameui/OptionsSubMultiplayer.cpp
+index 86f3d81ef..31cecfbea 100644
+--- a/gameui/OptionsSubMultiplayer.cpp
++++ b/gameui/OptionsSubMultiplayer.cpp
+@@ -1573,6 +1573,7 @@ void COptionsSubMultiplayer::InitModelList( CLabeledCommandComboBox *cb )
+ 	KeyValues *pManifest = new KeyValues( "playermodel_manifest.txt" );
+ 	ConVarRef cl_playermodel( "cl_playermodel", true );
+ 
++	int initialItem = 0, i = 0;
+ 	cb->DeleteAllItems();
+ 
+ 	if ( !pManifest->LoadFromFile( g_pFullFileSystem, "scripts/playermodel_manifest.txt", "MOD" ) )
+@@ -1582,7 +1583,6 @@ void COptionsSubMultiplayer::InitModelList( CLabeledCommandComboBox *cb )
+ 		return;
+ 	}
+ 
+-	int i = 0, initialItem = 0;
+ 	for ( KeyValues *pModel = pManifest->GetFirstSubKey(); pModel; pModel = pModel->GetNextKey() )
+ 	{
+ 		const char *pszName = pModel->GetName();
+diff --git a/vgui2/vgui_controls/SectionedListPanel.cpp b/vgui2/vgui_controls/SectionedListPanel.cpp
+index c2746963a..332a3cd59 100644
+--- a/vgui2/vgui_controls/SectionedListPanel.cpp
++++ b/vgui2/vgui_controls/SectionedListPanel.cpp
+@@ -394,7 +394,8 @@ public:
+ 								}
+ 								else
+ 								{
+-									textImage->SetColor(m_OutOfFocusSelectedTextColor);
++									Color *clrOverride = m_pListPanel->GetColorOverrideForCell(m_iSectionID, m_iID, i);
++									textImage->SetColor( (clrOverride != NULL) ? *clrOverride : GetFgColor() );
+ 								}
+ 							}
+ 							else if (columnFlags & SectionedListPanel::COLUMN_BRIGHT)
+@@ -415,8 +416,7 @@ public:
+ 							}
+ 							else
+ 							{
+-								Color *clrOverride = m_pListPanel->GetColorOverrideForCell(m_iSectionID, m_iID, i);
+-								textImage->SetColor( (clrOverride != NULL) ? *clrOverride : GetFgColor());
++								textImage->SetColor(GetFgColor());
+ 							}
+ 						}
+ 					}

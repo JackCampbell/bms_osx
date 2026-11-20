@@ -1,0 +1,76 @@
+diff --git a/game/server/ai_basenpc.cpp b/game/server/ai_basenpc.cpp
+index 68665299e..79b4e3975 100644
+--- a/game/server/ai_basenpc.cpp
++++ b/game/server/ai_basenpc.cpp
+@@ -8871,7 +8871,7 @@ void CAI_BaseNPC::DrawDebugGeometryOverlays(void)
+ 						(eMemory->vLastKnownLocation - npcEnemy->GetAbsOrigin()).Length()<10 )
+ 					{
+ 						Vector vEnemyFacing = npcEnemy->BodyDirection2D( );
+-						Vector eyePos = npcEnemy->EyePosition() + vEnemyFacing*10.0;
++						Vector eyePos = vEnemyFacing*10.0 + npcEnemy->EyePosition();
+ 						Vector upVec	= Vector(0,0,2);
+ 						Vector sideVec;
+ 						CrossProduct( vEnemyFacing, upVec, sideVec);
+diff --git a/game/server/gameinterface.cpp b/game/server/gameinterface.cpp
+index 78978e6a9..8a3ac2105 100644
+--- a/game/server/gameinterface.cpp
++++ b/game/server/gameinterface.cpp
+@@ -568,7 +568,7 @@ void DrawAllDebugOverlays( void )
+ 
+ 	if ( CBaseEntity::m_bNewXogEditorSelect )
+ 	{
+-		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
++		CBasePlayer *pPlayer = UTIL_PlayerByIndex( CBaseEntity::m_bNewXogEditorSelect );
+ 		if ( pPlayer )
+ 		{
+ 			CBaseEntity *pEntity = FindPickerEntityNewXog( pPlayer );
+diff --git a/game/shared/gamemovement.cpp b/game/shared/gamemovement.cpp
+index ed873ca6c..171e45482 100644
+--- a/game/shared/gamemovement.cpp
++++ b/game/shared/gamemovement.cpp
+@@ -4652,7 +4652,7 @@ void CGameMovement::Duck( void )
+ 		// DUCK
+ 		if ( ( mv->m_nButtons & IN_DUCK ) || bDuckJump )
+ 		{
+-			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag )
++			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag == true )
+ 			{
+ 				// Invert time if pressed again before fully unducked
+ 				float unduckMilliseconds = 1000.0f * TIME_TO_UNDUCK;
+@@ -4666,7 +4666,7 @@ void CGameMovement::Duck( void )
+ 			}
+ 			player->m_Local.m_bDuckFlag = false;
+ 			// Have the duck button pressed, but the player currently isn't in the duck position.
+-			if ( ( buttonsPressed & IN_DUCK ) && !bDuckJump && !bInDuck && !bDuckJumpTime )
++			if ( ( buttonsPressed & IN_DUCK ) && !bInDuck && !bDuckJump && !bDuckJumpTime )
+ 			{
+ 				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
+ 				player->m_Local.m_bDucking = true;
+diff --git a/game/shared/saverestore.cpp b/game/shared/saverestore.cpp
+index 514ccb156..8ba6b6f9d 100644
+--- a/game/shared/saverestore.cpp
++++ b/game/shared/saverestore.cpp
+@@ -3010,7 +3010,7 @@ CSaveRestoreData *SaveInit( int size )
+ 
+ #if ( defined( CLIENT_DLL ) || defined( DISABLE_DEBUG_HISTORY ) )
+ 	if ( size <= 0 )
+-		size = 2*1024*1024;		// Reserve 2048K for now, UNDONE: Shrink this after compressing strings
++		size = 8*1024*1024;		// Reserve 8192K for now, UNDONE: Shrink this after compressing strings
+ #else
+ 	if ( size <= 0 )
+ 		size = 12*1024*1024;		// Reserve 12288K for now, UNDONE: Shrink this after compressing strings
+diff --git a/game/shared/util_shared.cpp b/game/shared/util_shared.cpp
+index 351c9cbc5..57ef59838 100644
+--- a/game/shared/util_shared.cpp
++++ b/game/shared/util_shared.cpp
+@@ -1013,7 +1013,9 @@ bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vecto
+ 	trace_t trace;
+ 	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pFilter, &trace );
+ 
+-	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
++	if ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) )
++		return true;
++	return false;
+ }
+ 
+ Vector UTIL_DropToGround( CBaseEntity *pMainEnt, const Vector &vPos, const Vector &vMins, const Vector &vMaxs )

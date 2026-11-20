@@ -1,0 +1,410 @@
+diff --git a/engine/audio/private/snd_dma.cpp b/engine/audio/private/snd_dma.cpp
+index 87a0eceab..728424f29 100644
+--- a/engine/audio/private/snd_dma.cpp
++++ b/engine/audio/private/snd_dma.cpp
+@@ -2076,7 +2076,8 @@ float SND_GetGain( channel_t *ch, bool fplayersound, bool fmusicsound, bool floo
+ 
+ 		if ( fmusicsound )
+ 		{
+-			gain = snd_musicvolume.GetFloat() * g_DashboardMusicMixValue;
++			float flMusicVol = snd_musicvolume.GetFloat();
++			gain = g_DashboardMusicMixValue * flMusicVol;
+ 		}
+ 
+ 		if ( ch->dist_mult )
+diff --git a/engine/audio/private/snd_mix.cpp b/engine/audio/private/snd_mix.cpp
+index e993d7ef2..1934c70be 100644
+--- a/engine/audio/private/snd_mix.cpp
++++ b/engine/audio/private/snd_mix.cpp
+@@ -537,10 +537,10 @@ void MIX_MixChannelsToPaintbuffer( CChannelList &list, int endtime, int flags, i
+ 		//  for the "soundsource" but we still need the lipsync to pause if the game is paused.  Therefore
+ 		//  I changed SND_IsMouth to look for any .wav on any channels which has sentence data
+ 		bool bIsMouth = SND_IsMouth(ch);
+-		bool bShouldPause = !ch->sfx->m_bIsUISound; 
++		bool bIsUISound = ch->sfx->m_bIsUISound;
+ 
+ 		// Tracker 14637:  Pausing the game pauses voice sounds, but not other sounds...
+-		if ( g_pSoundServices->IsGamePaused() && bShouldPause )
++		if ( g_pSoundServices->IsGamePaused() && !bIsUISound )
+ 		{
+ 			continue;
+ 		}
+diff --git a/engine/baseserver.cpp b/engine/baseserver.cpp
+index 51ff72d24..7087b504b 100644
+--- a/engine/baseserver.cpp
++++ b/engine/baseserver.cpp
+@@ -2301,8 +2301,6 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
+ 	msg.m_DataOut.StartWriting( data, sizeof(data) );
+ 	bf_write &buffer = msg.m_DataOut; // shortcut
+ 	
+-	CEventInfo *pLastEvent = NULL;
+-
+ 	bool bDebug = sv_debugtempentities.GetBool();
+ 
+ 	// Container which calls ReleaseReference on all snapshots in list on exit of function scope
+@@ -2311,7 +2309,7 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
+ 	framesnapshotmanager->BuildSnapshotList( pCurrentSnapshot, pLastSnapshot, snapshotlist );
+ 
+ 	// limit max entities to field bit length
+-	ev_max = min( ev_max, ((1<<CEventInfo::EVENT_INDEX_BITS)-1) );
++	ev_max = MIN( ev_max, ((1<<CEventInfo::EVENT_INDEX_BITS)-1) );
+ 
+ 	CUtlRBTree< CEventInfo * >	sorted( 0, ev_max, CEventInfo_LessFunc );
+ 
+@@ -2339,6 +2337,8 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
+ 	if ( sorted.Count() <= 0 )
+ 		return;
+ 
++	CEventInfo *pLastEvent = NULL;
++
+ 	for ( int i = sorted.FirstInorder(); 
+ 		i != sorted.InvalidIndex(); 
+ 		i = sorted.NextInorder( i ) )
+@@ -2637,7 +2637,7 @@ void CBaseServer::AddTagString( char const *pchString )
+ 
+ 	char *chDelim = ",";
+ 
+-	if ( strchr( pchString, *chDelim ) )
++	if ( V_strstr( pchString, chDelim ) )
+ 	{
+ 		CUtlVector< CUtlString > list;
+ 		BuildTokenList( pchString, *chDelim, list );
+diff --git a/engine/client.cpp b/engine/client.cpp
+index 1f487387f..14d664f53 100644
+--- a/engine/client.cpp
++++ b/engine/client.cpp
+@@ -1439,6 +1439,17 @@ void CClientState::StartUpdatingSteamResources()
+ //-----------------------------------------------------------------------------
+ // Purpose: checks to see if we're done updating files
+ //-----------------------------------------------------------------------------
++static bool ShouldShowSteamResourceProgress()
++{
++	if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
++	{
++		DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
++		return false;
++	}
++	return true;
++}
++
++#line 1442
+ void CClientState::CheckUpdatingSteamResources()
+ {
+ 	if ( IsX360() )
+@@ -1467,11 +1478,7 @@ void CClientState::CheckUpdatingSteamResources()
+ 		case IServerGameDLL::ePrepareLevelResources_InProgress:
+ 			if (!m_bShownSteamResourceUpdateProgress)
+ 			{
+-				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+-				{
+-					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+-				}
+-				else
++				if ( ShouldShowSteamResourceProgress() )
+ 				{
+ 					// make sure the loading dialog is up
+ 					EngineVGui()->StartCustomProgress();
+@@ -1578,11 +1585,7 @@ void CClientState::CheckUpdatingSteamResources()
+ 		{
+ 			if (!m_bShownSteamResourceUpdateProgress)
+ 			{
+-				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+-				{
+-					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+-				}
+-				else
++				if ( ShouldShowSteamResourceProgress() )
+ 				{
+ 					// make sure the loading dialog is up
+ 					EngineVGui()->StartCustomProgress();
+diff --git a/engine/cmodel.cpp b/engine/cmodel.cpp
+index 45291b271..f8d7c9dff 100644
+--- a/engine/cmodel.cpp
++++ b/engine/cmodel.cpp
+@@ -1182,7 +1182,7 @@ bool IntersectRayWithBox( const Ray_t &ray, const VectorAligned &inInvDelta, con
+ 				else if ( t2 > pTrace->fractionleftsolid )
+ 				{
+ 					pTrace->fractionleftsolid = t2;
+-					pTrace->startpos += ray.m_Delta * pTrace->fractionleftsolid;
++					pTrace->startpos += ray.m_Delta * t2;
+ 				}
+ 				return true;
+ 			}
+diff --git a/engine/gl_lightmap.cpp b/engine/gl_lightmap.cpp
+index 01b86904a..624bc8cfb 100644
+--- a/engine/gl_lightmap.cpp
++++ b/engine/gl_lightmap.cpp
+@@ -1116,7 +1116,7 @@ static void ComputeLightmapFromLightstyle( msurfacelighting_t *pLighting, bool c
+ 
+ 	ColorRGBExp32 *pLightmap = pLighting->m_pSamples;
+ 
+-	int nLightmaps;
++	unsigned int nLightmaps;
+ 	for ( nLightmaps = 0; nLightmaps < MAXLIGHTMAPS; ++nLightmaps )
+ 	{
+ 		if ( pLighting->m_nStyles[nLightmaps] == 255 )
+diff --git a/engine/host_cmd.cpp b/engine/host_cmd.cpp
+index 8ff09bdbd..94fb4797a 100644
+--- a/engine/host_cmd.cpp
++++ b/engine/host_cmd.cpp
+@@ -333,7 +333,7 @@ CON_COMMAND( changegame, "Switch to another installed game." )
+ 
+ 	char szGameDir[MAX_PATH];
+ 	V_strncpy( szGameDir, pszGameDir, sizeof( szGameDir ) );
+-	V_FixSlashes( szGameDir, '/' );
++	V_FixSlashes( szGameDir );
+ 	V_FixDoubleSlashes( szGameDir );
+ 
+ 	if ( !g_pFullFileSystem )
+diff --git a/engine/l_studio.cpp b/engine/l_studio.cpp
+index 258c61913..5c8df73d7 100644
+--- a/engine/l_studio.cpp
++++ b/engine/l_studio.cpp
+@@ -2614,6 +2614,7 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
+ 	if ( !(pInfo.flags & STUDIO_RENDER) )
+ 		return 0;
+ 
++	ModelInstanceHandle_t instance = pInfo.instance;
+ 	int drawFlags = STUDIORENDER_DRAW_ENTIRE_MODEL;
+ 	if ( pInfo.flags & STUDIO_TWOPASS )
+ 	{
+@@ -2643,7 +2644,7 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
+ 	}
+ 
+ 	// Shadow state...
+-	g_pShadowMgr->SetModelShadowState( pInfo.instance );
++	g_pShadowMgr->SetModelShadowState( instance );
+ 
+ 	bool bStaticLighting = (( drawFlags & STUDIORENDER_DRAW_STATIC_LIGHTING ) &&
+ 		( state.m_pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) && 
+@@ -2763,13 +2764,13 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
+ 	Assert( VectorsAreEqual( pInfo.origin, tmp, 1e-3 ) );
+ #endif
+ 
+-	float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
++	Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
+ 	if ( pInfo.pRenderable )
+ 	{
+-		pInfo.pRenderable->GetColorModulation( flColor );
++		pInfo.pRenderable->GetColorModulation( flColor.Base() );
+ 		flColor[3] = pInfo.pRenderable->GetColorModulationAlpha();
+ 	}
+-	g_pStudioRender->SetColorModulation( flColor );
++	g_pStudioRender->SetColorModulation( flColor.Base() );
+ 
+ 	g_pStudioRender->DrawModelStaticProp( info, *pInfo.pModelToWorld, drawFlags );
+ 
+@@ -3192,13 +3193,13 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
+ 			info.m_Lod = obj.lod;
+ 			info.m_pColorMeshes = obj.pColorMeshes;
+ 
+-			float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
++			Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
+ 			if ( obj.pRenderable )
+ 			{
+-				obj.pRenderable->GetColorModulation( flColor );
++				obj.pRenderable->GetColorModulation( flColor.Base() );
+ 				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
+ 			}
+-			g_pStudioRender->SetColorModulation( flColor );
++			g_pStudioRender->SetColorModulation( flColor.Base() );
+ 
+ 			{
+ 				VPROF( "DrawStaticPropArrayFast (Call DrawModelStaticProp)" );
+@@ -3242,13 +3243,13 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
+ 			info.m_Lod = obj.lod;
+ 			info.m_pColorMeshes = obj.pColorMeshes;
+ 
+-			float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
++			Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
+ 			if ( obj.pRenderable )
+ 			{
+-				obj.pRenderable->GetColorModulation( flColor );
++				obj.pRenderable->GetColorModulation( flColor.Base() );
+ 				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
+ 			}
+-			g_pStudioRender->SetColorModulation( flColor );
++			g_pStudioRender->SetColorModulation( flColor.Base() );
+ 
+ 			{
+ 				VPROF( "DrawStaticPropArrayFast (DrawModelStaticProp)" );
+diff --git a/engine/modelloader.cpp b/engine/modelloader.cpp
+index d4a4bf404..082f8438b 100644
+--- a/engine/modelloader.cpp
++++ b/engine/modelloader.cpp
+@@ -1050,7 +1050,8 @@ void Map_CheckFeatureFlags()
+ 		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
+ 		if ( g_bBakedPropLightingStreams3 )
+ 		{
+-			if ( ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
++			bool bHasRGBE = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) != 0;
++			if ( bHasRGBE && r_bakedvertexlit_rgbe.GetBool() )
+ 			{
+ 				r_bakedvertexlit_streams.SetValue( 4 );
+ 			}
+diff --git a/engine/staticpropmgr.cpp b/engine/staticpropmgr.cpp
+index 6c45ff9ae..83f22c981 100644
+--- a/engine/staticpropmgr.cpp
++++ b/engine/staticpropmgr.cpp
+@@ -503,8 +503,8 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
+ 	V_memcpy( &m_Origin, &lump, sizeof( StaticPropLump_t ) );
+ 	m_EntHandle.Init(index, STATICPROP_EHANDLE_MASK >> NUM_ENT_ENTRY_BITS);
+ 	m_Partition = PARTITION_INVALID_HANDLE;
+-	m_FadeIndex = INVALID_FADE_INDEX;
+ 	m_pModel = pModel;
++	m_FadeIndex = INVALID_FADE_INDEX;
+ 	m_flDiffuseModulation[0] = (uint32)lump.m_DiffuseModulation.r / 255.0f;
+ 	m_flDiffuseModulation[1] = (uint32)lump.m_DiffuseModulation.g / 255.0f;
+ 	m_flDiffuseModulation[2] = (uint32)lump.m_DiffuseModulation.b / 255.0f;
+@@ -552,11 +552,11 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
+ 	int nCurrentDXLevel = g_pMaterialSystemHardwareConfig->GetDXSupportLevel();
+ 	int nMinDXLevel = m_nMinDXLevel;
+ 	int nMaxDXLevel = m_nMaxDXLevel;
+-	if ( nCurrentDXLevel < nMinDXLevel && nMinDXLevel != 0 )
++	if ( nMinDXLevel != 0 && nMinDXLevel > nCurrentDXLevel )
+ 	{
+ 		m_Flags |= STATIC_PROP_NO_DRAW;
+ 	}
+-	else if ( nCurrentDXLevel > nMaxDXLevel && nMaxDXLevel != 0 )
++	else if ( nMaxDXLevel != 0 && nMaxDXLevel < nCurrentDXLevel )
+ 	{
+ 		m_Flags |= STATIC_PROP_NO_DRAW;
+ 	}
+diff --git a/engine/sv_steamauth.cpp b/engine/sv_steamauth.cpp
+index 3e7c96b56..f20d2dc78 100644
+--- a/engine/sv_steamauth.cpp
++++ b/engine/sv_steamauth.cpp
+@@ -286,7 +286,8 @@ bool CSteam3Server::InitializeUGC()
+ 	if ( SteamGameServerUGC() )
+ 	{
+ 		AppId_t nAppID = GetSteamInfIDVersionInfo().AppID;
+-		g_pFullFileSystem->RelativePathToFullPath( "addons/workshop", "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
++		static const char *pszWorkshopDir = "addons\\workshop";
++		g_pFullFileSystem->RelativePathToFullPath( pszWorkshopDir, "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
+ 		bool bRes = SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath );
+ 		if ( bRes )
+ 		{
+@@ -309,9 +310,9 @@ bool CSteam3Server::InitializeUGC()
+ //-----------------------------------------------------------------------------
+ bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
+ {
++	char szFolder[MAX_PATH] = { 0 };
+ 	uint64 nSizeOnDisk = 0;
+ 	uint32 nTimeStamp = 0;
+-	char szFolder[MAX_PATH] = { 0 };
+ 	bool bRes = SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp );
+ 	if ( bRes )
+ 	{
+@@ -468,8 +469,7 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
+ 		MsgAndLog( "Connection to Steam servers successful.\n" );
+ 		if ( SteamGameServer() )
+ 		{
+-			SteamIPAddress_t addr = SteamGameServer()->GetPublicIP();
+-			uint32 ip = addr.m_unIPv4;
++			uint32 ip = SteamGameServer()->GetPublicIP().m_unIPv4;
+ 			MsgAndLog( "    Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
+ 		}
+ 	}
+@@ -1156,7 +1156,7 @@ bool CSteam3Server::DownloadSubscribedUGCs()
+ 	if ( !BLoggedOn() || !SteamGameServerUGC() || !m_bWorkshopInitialized )
+ 		return false;
+ 
+-	const char *pszFileName = "subscribed_file_ids.txt";
++	static const char *pszFileName = "subscribed_file_ids.txt";
+ 	FileHandle_t hFile = g_pFullFileSystem->Open( pszFileName, "r", "MOD" );
+ 	if ( !hFile )
+ 	{
+@@ -1207,10 +1207,9 @@ bool CSteam3Server::DownloadSubscribedUGCs()
+ 				bResult = false;
+ 			}
+ 		}
+-		else if ( nItemState & k_EItemStateInstalled )
++		else if ( ( nItemState & k_EItemStateInstalled ) != 0 )
+ 		{
+-			if ( !AddUGCToSearchPath( nFileID ) )
+-				bResult = false;
++			bResult &= AddUGCToSearchPath( nFileID );
+ 		}
+ 	}
+ 
+diff --git a/engine/sys_getmodes.cpp b/engine/sys_getmodes.cpp
+index 48a8c78f3..84907cfdf 100644
+--- a/engine/sys_getmodes.cpp
++++ b/engine/sys_getmodes.cpp
+@@ -892,10 +892,9 @@ void CVideoMode_Common::DrawStartupGraphic()
+     int lw = m_pLoadingTexture->Width();
+     int lh = m_pLoadingTexture->Height();
+ 
+-#ifdef _MSC_VER
++	float flAspectRatio = GetScreenAspect();
+ 	float flTexWide = 1600.0f;
+ 	float flTexTall = 1200.0f;
+-	float flAspectRatio = GetScreenAspect();
+ 	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
+ 	{
+ 		flTexWide = 1920.0f;
+@@ -906,25 +905,6 @@ void CVideoMode_Common::DrawStartupGraphic()
+ 		flTexWide = 1920.0f;
+ 		flTexTall = 1200.0f;
+ 	}
+-#else
+-	float flTexWide, flTexTall;
+-	float flAspectRatio = GetScreenAspect();
+-	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
+-	{
+-		flTexWide = 1920.0f;
+-		flTexTall = 1080.0f;
+-	}
+-	else if ( flAspectRatio != 1.6f )
+-	{
+-		flTexWide = 1600.0f;
+-		flTexTall = 1200.0f;
+-	}
+-	else
+-	{
+-		flTexWide = 1920.0f;
+-		flTexTall = 1200.0f;
+-	}
+-#endif
+ #line 912
+ 
+ 	if (debugstartup)
+diff --git a/engine/vengineserver_impl.cpp b/engine/vengineserver_impl.cpp
+index 9f5136069..ae8e08b36 100644
+--- a/engine/vengineserver_impl.cpp
++++ b/engine/vengineserver_impl.cpp
+@@ -1817,7 +1817,7 @@ static CUtlMemoryPool s_PVSInfoAllocator( 128, 128 * 64, CUtlMemoryPool::GROW_SL
+ //			*pST - 
+ //			classID - 
+ //-----------------------------------------------------------------------------
+-static void SendReliableTempEntity( int classID, float delay, const void *pData, int nBits, IClient *pClient )
++static void SendReliableTempEntity( float delay, int classID, const void *pData, int nBits, IClient *pClient, bf_write *pBuffer = NULL )
+ {
+ 	SVC_TempEntities eventMsg;
+ 	eventMsg.SetReliable( true );
+@@ -1845,7 +1845,15 @@ static void SendReliableTempEntity( int classID, float delay, const void *pData,
+ 	// write event properties
+ 	eventMsg.m_DataOut.WriteBits( pData, nBits );
+ 
+-	pClient->SendNetMsg( eventMsg, true );
++	if ( pClient )
++	{
++		pClient->SendNetMsg( eventMsg, true );
++	}
++
++	if ( pBuffer )
++	{
++		eventMsg.WriteToBuffer( *pBuffer );
++	}
+ }
+ 
+ void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, const void *pSender, const SendTable *pST, int classID  )
+@@ -1890,7 +1898,7 @@ void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay,
+ 			if ( ( cl->IsFakeClient() && !cl->IsHLTV() ) || !cl->IsActive() )
+ 				continue;
+ 
+-			SendReliableTempEntity( classID, delay, data, buffer.GetNumBitsWritten(), cl );
++			SendReliableTempEntity( delay, classID, data, buffer.GetNumBitsWritten(), cl, NULL );
+ 		}
+ 
+ 		return;

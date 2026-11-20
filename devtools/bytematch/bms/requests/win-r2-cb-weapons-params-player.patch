@@ -1,0 +1,56 @@
+diff --git a/game/shared/bms/bm_params_manager.cpp b/game/shared/bms/bm_params_manager.cpp
+index c113fdce6..198ee6572 100644
+--- a/game/shared/bms/bm_params_manager.cpp
++++ b/game/shared/bms/bm_params_manager.cpp
+@@ -132,7 +132,7 @@ void CParamsManager::InitInstances( const char *pszPath, bool bReload )
+ 
+ 		char szFullPath[MAX_PATH];
+ 		V_snprintf( szFullPath, sizeof( szFullPath ), "%s/%s", pszPath, pszFile );
+-		V_FixSlashes( szFullPath, '/' );
++		V_FixSlashes( szFullPath );
+ 
+ 		CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
+ 		if ( !g_pFullFileSystem->ReadFile( szFullPath, "GAME", buf ) )
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 7234f0b33..1d8326559 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -888,12 +888,10 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
+ 	m_flAutoAimLockTime( -1.0f )
+ {
+ 	m_bIsSprinting = false;
+-	if ( !m_bSprintEnabled )
+-		m_bSprintEnabled.GetForModify() = true;
++	m_bSprintEnabled = true;
+ 	m_hLadder.Set( NULL );
+ 	m_iSpawnCounter = 0;
+-	if ( !m_bFlashlightEnabled )
+-		m_bFlashlightEnabled.GetForModify() = true;
++	m_bFlashlightEnabled = true;
+ 	m_hDeathCamera = NULL;
+ 	m_nPlayerState = STATE_CONNECTING;
+ 
+@@ -931,7 +929,7 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
+ 
+ 	SetContextThink( &CBlackMesaPlayer::PlayerThink, gpGlobals->curtime, "PlayerThink" );
+ 
+-	for ( int i = 0; i <= MAX_PLAYERS; i++ )
++	for ( int i = 0; i < MAX_PLAYERS + 1; i++ )
+ 	{
+ 		m_bPlayerDominated.GetForModify( i ) = false;
+ 		m_bPlayerDominatingMe.GetForModify( i ) = false;
+@@ -1198,12 +1196,10 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
+ 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
+ {
+ 	m_bIsSprinting = false;
+-	if ( !m_bSprintEnabled )
+-		m_bSprintEnabled.GetForModify() = true;
++	m_bSprintEnabled = true;
+ 	m_hLadder.Set( NULL );
+ 	m_iSpawnCounter = 0;
+-	if ( !m_bFlashlightEnabled )
+-		m_bFlashlightEnabled.GetForModify() = true;
++	m_bFlashlightEnabled = true;
+ 	m_hDeathCamera = NULL;
+ 	m_nPlayerState = 4;
+ 
