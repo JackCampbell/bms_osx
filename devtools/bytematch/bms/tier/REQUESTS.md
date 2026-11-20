@@ -249,3 +249,15 @@ Scan 14 (part 11): `reqscan.py` now also covers the paths this lane took over (`
 | `matsys-bitmap` | `bitmap/imageformat.cpp`, bms-cb-ai-r3's copy | Same text as `04e08697`'s `D3DFormatToImageFormat` (the patch reverse-applies); nothing more to do. |
 | `headers-lightstate-staticlight-tier` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-ccl-npc-weapons | Already in the tree (`e59fae7c`, the `LightState_t::m_bStaticLight` rename). |
 | `render-shareable-lock-shaderapiempty` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-render-r2 | Landed as `f3f7ed3f` (`CompareExchangeShareableTextureLock` returns `uint32`); the patch no longer applies because the tree has it. |
+
+## Windows intake (2026-11-20, bms-win-r1 229959a3a)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`), base vs patched files
+mounted read-only, then `tier/seccmp.py` (every non-debug section, relocations, symbols) and strict
+`fnmatch_named.py`. Driver and results: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-bitmap-d3dformat-tables` | `bitmap/imageformat.cpp` | **Landed** (`f2686879`), no `#ifdef` | Code, relocations and symbols identical; strict 8/8 in materialsystem_srv, engine_srv, engine.so (`.r3d`). `.rodata` gains: `ImageFormatToD3DFormat`'s `CSWTCH.66` (200 B) had 12 default entries; patched it equals retail's table in both `_srv` modules and occurs in stripped engine.so/materialsystem.so (the old one doesn't). |
+| `win-r1-ivp-scoped-precision-msvc` | `ivp/ivp_physics/ivp_physics.hxx` | **Landed** (`285ebb10`) | With the next row: all 195 ivp+vphysics TUs identical; ivp 3415/3448, vphysics 1365/1372 unchanged. |
+| `win-r1-ivp-msvc-fixes` | `base_math.h`, `qhull_geom2/io/poly2.cxx`, `ivp_core.cxx`, `ivu_types.hxx` | **Landed** (`d25eb767`) | As above; qhull `.s` identical even in debug info. Rechecked after merging bms-small-r2 `5519e61f` (9 TUs, identical). |
