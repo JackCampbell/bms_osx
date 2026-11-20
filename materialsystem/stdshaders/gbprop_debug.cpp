@@ -32,6 +32,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 	{
 		if ( !pContextData )
 		{
+			++g_nSnapShots;
 			pContextData = new CVertexLitGeneric_DX9_Context;
 			*pContextDataPtr = pContextData;
 
@@ -438,6 +439,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 	{
 		if ( !pContextData )
 		{
+			++g_nSnapShots;
 			pContextData = new CVertexLitGeneric_DX9_Context;
 			*pContextDataPtr = pContextData;
 
