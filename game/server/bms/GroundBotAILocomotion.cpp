@@ -441,7 +441,12 @@ void CGroundBotAILocomotion::ApplyAccumulatedApproach( void )
 			float governor = 1.0f - ( ratio * ratio * ratio * ratio );
 			
 			// accelerate towards goal
-			m_acceleration += governor * GetGroundAcceleration() * m_moveVector;
+			float flAccel = governor * GetGroundAcceleration();
+			if ( forwardSpeed + deltaT * flAccel > maxSpeed )
+			{
+				flAccel = ( maxSpeed - forwardSpeed ) / deltaT;
+			}
+			m_acceleration += flAccel * m_moveVector;
 		}
 	}
 }
