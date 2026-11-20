@@ -1114,10 +1114,10 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
-#if 0
+#if 1
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
-		GetHL2Player()->DisplayLadderHudHint();
+		// GetHL2Player()->DisplayLadderHudHint();
 	}
 #endif
 

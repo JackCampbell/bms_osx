@@ -78,19 +78,28 @@ public:
 			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
 
 			CBaseEntity *pEntity = tr.m_pEnt;
-			if ( pEntity && pEntity->GetCollisionGroup() != COLLISION_GROUP_WEAPON && pEntity->GetCollisionGroup() != COLLISION_GROUP_PROJECTILE &&
-				!pEntity->IsPlayer() && !pEntity->IsNPC() &&
-				V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) && V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
+			if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else
 			{
 				Ready();
 				m_vecPlacementOrigin = tr.endpos;
 				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
 			}
-			else
-			{
-				Lower();
-				pPlayer->m_nButtons &= ~IN_ATTACK;
-			}
+#line 95
 		}
 
 		BaseClass::ItemPostFrame();

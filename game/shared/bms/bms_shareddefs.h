@@ -11,9 +11,12 @@
 #endif
 
 #ifdef CLIENT_DLL
+class C_BaseEntity;
+#define CBaseEntity C_BaseEntity
 class C_BaseAnimating;
 #define CBaseAnimating C_BaseAnimating
 #else
+class CBaseEntity;
 class CBaseAnimating;
 #endif
 
@@ -101,10 +104,9 @@ class KeyValues;
 bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 );
 void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int iUnused );
 void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec );
-#ifndef CLIENT_DLL
-class CBaseEntity;
-bool IsFlimsy( CBaseEntity *pEntity );
 Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr );
+#ifndef CLIENT_DLL
+bool IsFlimsy( CBaseEntity *pEntity );
 
 struct TimeBasedDamage_t
 {

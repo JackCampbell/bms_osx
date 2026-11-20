@@ -26,7 +26,7 @@ public:
 
 #define PARAMS_PATH		"scripts/gameplay"
 
-static const char *s_pszGameModeNames[] =
+static const char *s_suffix[] =
 {
 	"SinglePlayer",
 	"MultiPlayer",
@@ -251,29 +251,29 @@ ParamsHandle_t CParamsManager::LoadParamsInstance( const char *pszName, CUtlBuff
 	}
 
 	const char *pszParamDef = pRoot->GetValueString( "paramDef" );
-	unsigned short hDefinition = m_Definitions.InvalidIndex();
-	if ( pszParamDef && pszParamDef[0] )
+	if ( !pszParamDef || !pszParamDef[0] )
 	{
-		hDefinition = m_Definitions.Find( pszParamDef );
+		Warning( "Unable to read params definition '%s'! Invalid Param Definition!\n", pszName );
+		return m_Instances.InvalidIndex();
 	}
 
+
+	unsigned short hDefinition = m_Definitions.Find( pszParamDef );
 	if ( !m_Definitions.IsValidIndex( hDefinition ) )
 	{
 		Warning( "Unable to read params definition '%s'! Invalid Param Definition!\n", pszName );
 		return m_Instances.InvalidIndex();
 	}
 
-	iParamsDefinition *pDefinition = m_Definitions[hDefinition];
-
-	unsigned short hInstance = CParamsManager::GetParamsInstanceHandle( pszName );
-	IParamsInstance *pInstance = CParamsManager::GetParamsInstance( hInstance );
+	unsigned short hInstance = m_Instances.Find( pszName );
+	IParamsInstance *pInstance = m_Instances.IsValidIndex( hInstance ) ? m_Instances[hInstance] : NULL;
 	if ( !pInstance )
 	{
-		pInstance = pDefinition->CreateInstance();
+		pInstance = m_Definitions[hDefinition]->CreateInstance();
 	}
 
 	pInstance->InitParams( pszName );
-	pRoot->UnpackIntoStructure( pInstance, pInstance->m_pDefinition->GetDMXStructure(), s_pszGameModeNames[m_nGameMode] );
+	pRoot->UnpackIntoStructure( pInstance, pInstance->m_pDefinition->GetDMXStructure(), s_suffix[m_nGameMode] );
 	CleanupDMX( pRoot );
 
 	if ( !pInstance->ValidateParams() )
@@ -288,7 +288,7 @@ ParamsHandle_t CParamsManager::LoadParamsInstance( const char *pszName, CUtlBuff
 
 	if ( m_bVerbose )
 	{
-		Msg( "Param: %s[%i] | Def: %s[%i]\n", pszName, hInstance, pDefinition->GetName(), hDefinition );
+		Msg( "Param: %s[%i] | Def: %s[%i]\n", pszName, hInstance, m_Definitions[hDefinition]->GetName(), hDefinition );
 	}
 
 	return hInstance;
