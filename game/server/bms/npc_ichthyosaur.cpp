@@ -277,7 +277,7 @@ int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 
 float CNPC_Ichthyosaur::GetGroundDistance()
 {
-	return BaseClass::GetGroundDistance();
+	return 32.0f;
 }
 
 void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )

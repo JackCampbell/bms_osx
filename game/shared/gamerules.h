@@ -40,7 +40,7 @@ class CItem;
 class CAmmoDef;
 class CTacticalMissionManager;
 
-extern ConVar sk_autoaim_mode;
+// extern ConVar sk_autoaim_mode; (defined static in server autoaimsystem.cpp and in client hud_autoaim.cpp)
 
 // Autoaiming modes
 enum

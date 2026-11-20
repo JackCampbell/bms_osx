@@ -1351,7 +1351,7 @@ void UTIL_RestartAmbientSounds( void )
 	{
 		if ( pAmbient->m_fActive )
 		{
-			if ( V_strstr( pAmbient->m_szSoundFile, "mp3" ) )
+			if ( V_strstr( pAmbient->m_szSoundFile, "ogg" ) )
 			{
 				pAmbient->SendSound( SND_CHANGE_VOL ); // fake a change, so we don't create 2 sounds
 			}

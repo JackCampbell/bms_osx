@@ -136,7 +136,7 @@ void CEntityDissolve::Spawn()
 	m_flFadeOutStart = DISSOLVE_FADE_OUT_START_TIME;
 	m_flFadeOutLength = DISSOLVE_FADE_OUT_END_TIME - DISSOLVE_FADE_OUT_START_TIME;
 
-	if ( m_nDissolveType == ENTITY_DISSOLVE_CORE )
+	if ( m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE )
 	{
 		m_flFadeInStart = 0.0f;
 		m_flFadeOutStart = CORE_DISSOLVE_FADE_START;

@@ -295,7 +295,7 @@ public:
     static inline IVP_FLOAT fast_approx_asin(IVP_FLOAT angle);   //   "
     static inline IVP_FLOAT fast_anywhere_asin(IVP_FLOAT angle); //   "
 
-#if defined(IVP_PIII)
+#if defined(IVP_PIII) && defined(__GNUC__)
     static inline IVP_FLOAT isqrt_float(IVP_FLOAT quad){ return __builtin_ia32_rsqrtf( quad ); }
     static inline IVP_DOUBLE isqrt_double(IVP_DOUBLE quad){ return 1.0f / ::sqrt(quad); }
 #else

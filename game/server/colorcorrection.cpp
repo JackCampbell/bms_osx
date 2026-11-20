@@ -76,6 +76,7 @@ CColorCorrection::CColorCorrection() : BaseClass()
 	m_bEnabled = true;
 	m_MinFalloff = 0.0f;
 	m_MaxFalloff = 1000.0f;
+	m_Exclusive = false;
 	m_flMaxWeight = 1.0f;
 	m_flCurWeight.Set( 0.0f );
 	m_flFadeInDuration = 0.0f;

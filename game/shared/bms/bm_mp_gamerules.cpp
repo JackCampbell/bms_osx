@@ -55,8 +55,8 @@ struct PreviousTeam_t
 	int		m_iTeam;
 };
 
-static bool g_bPreviousTeamsInitialized = false;
-static PreviousTeam_t g_sPreviousTeams[MAX_PLAYERS + 1];
+bool g_bPreviousTeamsInitialized = false;
+PreviousTeam_t g_sPreviousTeams[MAX_PLAYERS];
 
 #line 130
 int CBM_MP_GameRules::GetFragLimit( void ) const
@@ -182,7 +182,8 @@ void CBM_MP_GameRules::Think( void )
 
 	if ( m_pCurrentState->IsStateDone() )
 	{
-		State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+		EBM_MP_GameRulesStates nextState = (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState();
+		State_Transition( nextState );
 	}
 }
 
@@ -385,8 +386,8 @@ void CBM_MP_GameRules::ResetPlayerScores( void )
 {
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( UTIL_PlayerByIndex( i ) );
-		if ( pPlayer && pPlayer->IsPlayer() )
+		CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
+		if ( pPlayer )
 		{
 			pPlayer->ResetScores();
 			pPlayer->ClearAllDominations();
@@ -610,6 +611,8 @@ void *SendProxy_BM_MP_GameRules( const SendProp *pProp, const void *pStructBase,
 	return pRules;
 }
 
+REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
+
 BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_GameRules, DT_BM_MP_GameRules )
 	SendPropDataTable( SENDINFO_DT( m_StateWarmup ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateWarmup ) ),
 	SendPropDataTable( SENDINFO_DT( m_StateRound ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateRound ) ),
@@ -632,8 +635,6 @@ void CBM_MP_GameRulesProxy::Activate( void )
 BEGIN_SEND_TABLE( CBM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
 	SendPropDataTable( "blackmesa_mp_gamerules_data", 0, &REFERENCE_SEND_TABLE( DT_BM_MP_GameRules ), SendProxy_BM_MP_GameRules ),
 END_SEND_TABLE()
-
-REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
 
 void OnFragLimitCvarChanged( IConVar *pConVar, const char *pszOldValue, float flOldValue )
 {
@@ -716,8 +717,11 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	if ( !m_pCurrentState )
 		return;
 
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
-		return;
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		if ( !IsGameUnderTimeLimit() )
+			return;
+	}
 
 	int nTimeLeft = 0;
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
@@ -732,38 +736,38 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	CBlackMesaKillStreaks::StreakSounds sound;
 	switch ( nTimeLeft )
 	{
-	case 900:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
-		break;
-	case 600:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
-		break;
-	case 300:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
-		break;
-	case 60:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
-		break;
-	case 30:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
-		break;
-	case 10:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
-		break;
-	case 5:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
-		break;
-	case 4:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
-		break;
-	case 3:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+	case 1:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
 		break;
 	case 2:
 		sound = CBlackMesaKillStreaks::STREAK_TIME_2SECONDS;
 		break;
-	case 1:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
+	case 3:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+		break;
+	case 4:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
+		break;
+	case 5:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
+		break;
+	case 10:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
+		break;
+	case 30:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
+		break;
+	case 60:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
+		break;
+	case 300:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
+		break;
+	case 600:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
+		break;
+	case 900:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
 		break;
 	default:
 		return;

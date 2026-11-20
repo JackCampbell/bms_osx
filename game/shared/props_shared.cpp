@@ -587,8 +587,13 @@ public:
 		}
 		else if ( !strcmpi( pKey, "debris" ) )
 		{
-			pModel->collisionGroup = atoi(pValue) > 0 ? COLLISION_GROUP_DEBRIS : COLLISION_GROUP_INTERACTIVE;
+			int iDebris = atoi( pValue );
+			if ( iDebris == 0 )
+				pModel->collisionGroup = COLLISION_GROUP_INTERACTIVE;
+			else
+				pModel->collisionGroup = ( iDebris == 2 ) ? COLLISION_GROUP_NPC : COLLISION_GROUP_DEBRIS;
 			m_wroteCollisionGroup = true;
+#line 592
 		}
 		else if ( !strcmpi( pKey, "burst" ) )
 		{
@@ -658,14 +663,14 @@ public:
 		pModel->placementIsBone = false;
 		pModel->mpBreakMode = MULTIPLAYER_BREAK_DEFAULT;
 		pModel->velocity = vec3_origin;
+		m_wroteCollisionGroup = false;
 		pModel->bEffectOnly = false;
 		pModel->szParticleName[0] = 0;
 		pModel->szSoundName[0] = 0;
 		pModel->nOdds = 100;
 		pModel->bRandomVelocity = false;
-		pModel->flRandomVelocityMin = 0.0f;
 		pModel->flRandomVelocityMax = 0.0f;
-		m_wroteCollisionGroup = false;
+		pModel->flRandomVelocityMin = 0.0f;
 	}
 
 private:
