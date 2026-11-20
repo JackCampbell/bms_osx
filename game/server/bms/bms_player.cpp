@@ -1094,6 +1094,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 	{
 		switch ( iHitGroup )
 		{
+		case HITGROUP_GENERIC:
+			return 1.0f;
+
 		case HITGROUP_HEAD:
 			return sk_player_head.GetFloat();
 
@@ -1110,6 +1113,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 		case HITGROUP_LEFTLEG:
 		case HITGROUP_RIGHTLEG:
 			return sk_player_leg.GetFloat();
+
+		default:
+			return 1.0f;
 		}
 	}
 
@@ -4013,16 +4019,19 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 
 	case STATE_ACTIVE:
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_player.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnplayer.pick" );
+			if ( sv_mp_spawneffect_player.GetBool() )
+			{
+				EmitSound( "item_spawnplayer.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			data.m_fFlags = -99;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				data.m_fFlags = -99;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		m_RateLimitLastCommandTimes.RemoveAll();
@@ -4033,7 +4042,7 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 	}
 
-	m_iSpawnCounter = m_iSpawnCounter ^ 1;
+	m_iSpawnCounter = !m_iSpawnCounter;
 	m_bAllowInstantSpawn = false;
 
 	ClearZoomOwner();
@@ -4052,7 +4061,7 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
 	{
-		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * ( GetModelScale() * GetModelScale() ) );
+		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * GetModelScale() * GetModelScale() );
 	}
 
 	if ( g_pGameRules->IsMultiplayer() )
@@ -4078,13 +4087,12 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+		// Spawn protection
+		float flProtectionTime = player_respawn_protection_time.GetFloat();
+		m_PainSoundTimer.Start( flProtectionTime );
+		SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
+		SetRenderMode( kRenderTransColor );
 	}
-
-	// Spawn protection
-	float flProtectionTime = player_respawn_protection_time.GetFloat();
-	m_PainSoundTimer.Start( flProtectionTime );
-	SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
-	SetRenderMode( kRenderTransColor );
 }
 
 //-----------------------------------------------------------------------------
@@ -4345,9 +4353,10 @@ void CBlackMesaPlayer::EquipSuit( bool bPlayEffects )
 
 	BaseClass::EquipSuit();
 
-	if ( bPlayEffects && g_pGameRules && !g_pGameRules->IsMultiplayer() )
+	if ( bPlayEffects )
 	{
-		StartAdmireGlovesAnimation();
+		if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+			StartAdmireGlovesAnimation();
 	}
 
 	OnAutoRunChanged( sv_always_run.GetBool() );
