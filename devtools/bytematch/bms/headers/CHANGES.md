@@ -1916,6 +1916,20 @@ Strict (FASTAS + i386 `as`, er3 0e6e729a0 export, `.r3d`): with the engine chang
 in engine_srv and 250 -> **251 / 256** in engine.so (`CStaticPropMgr::UnserializeModels`, 3,220 B); header alone
 250 / 255 and 250 / 256 (no loss); client.so `detailobjectsystem.o` (int-4 9ebdc881) byte-identical.
 
+### 115. `ISurface::CompareExchangeTextureShareableLock` returns `uint32` (intake `ui-isurface-compareexchange-uint32.patch`)
+
+bms-ui-r2 (ec69b516c): retail `CTextureDictionary::CompareExchangeShareableTextureLock` (vguimatsurface.so 0x740a0)
+returns `ITexture`'s `%eax` without `setne`, `BlackMesaUIRenderer::render` (BlackMesaUI.so 0x120e6) tests
+`testl %eax, %eax`, and client.so's forwarders (0x3ff370, 0x415b70) pass the value through, matching `ITexture` /
+`IShaderAPI`'s `uint32`. **Lands together with** `requests/headers-isurface-uint32-ui.patch` (bms-ui-r2:
+`CMatSystemSurface`, `CTextureDictionary`), `requests/headers-isurface-uint32-client.patch` (bms-ccl-hud:
+`ProxyUIRootPanel`, `ProxyUIEngineClient`), and integration dropping int-4 `5880c29e` (`IProxyUIEngineClient`
+back to `unsigned int`, as on bms-ui-r2). Measured with all of it (int-4 9ebdc881, FASTAS + i386 `as`, `.r3d`):
+vguimatsurface `MatSystemSurface.o` byte-identical, `TextureDictionary.o` 49 / 52 unchanged (the `setne` goes;
+the function now differs from retail only in where its 0 result is set); BlackMesaUI `BlackMesaUIRenderer.o`
+(bms-ui-r2's `bmui_build.sh`) 12 / 14 unchanged, its only change is retail's `testl %eax, %eax`; client
+`init_0275_bms_ui_controllerinfo.o`, `init_0280_ui_menu_blur.o` byte-identical.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
