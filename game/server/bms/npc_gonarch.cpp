@@ -5798,7 +5798,7 @@ void CNPC_Gonarch::LaunchBallSpit( void )
 	}
 
 	CBaseEntity *pEnemy = GetEnemy();
-	const Vector &vecEnemyOrigin = pEnemy->GetAbsOrigin();
+	Vector vecEnemyOrigin = pEnemy->GetAbsOrigin();
 	myParams.m_flEnemyDist = ( vecEnemyOrigin - GetAbsOrigin() ).Length();
 #line 5794
 
@@ -5842,12 +5842,13 @@ void CNPC_Gonarch::LaunchBallSpitWave( void )
 	if ( idBallSpitWave < 0 )
 		idBallSpitWave = LookupAttachment( "ball_spit_wave" );
 
-	CBaseEntity *pEnemy = GetEnemy();
-	Vector vecPredicted;
-	UTIL_PredictedPosition( pEnemy, 0.5f, &vecPredicted );
-	myParams.m_flEnemyDist = ( vecPredicted - GetAbsOrigin() ).Length();
-
 	{
+		CBaseEntity *pEnemy = GetEnemy();
+		Vector vecPredicted;
+		UTIL_PredictedPosition( pEnemy, 0.5f, &vecPredicted );
+		Vector vecDiff = vecPredicted;
+		myParams.m_flEnemyDist = ( vecDiff - GetAbsOrigin() ).Length();
+
 		Vector vecStart, vecTarget, vecVelocity;
 		bool bResult = CalculateBallWaveLocation( idBallSpitWave, pEnemy, vecStart, vecTarget, vecVelocity );
 		m_hBallSpitTarget = NULL;
@@ -6421,8 +6422,7 @@ void CNPC_Gonarch::Shove( void )
 
 	if ( pHurt )
 	{
-		Vector	traceDir = ( tr.endpos - tr.startpos );
-		VectorNormalize( traceDir );
+		Vector	traceDir = ( tr.endpos - tr.startpos ).Normalized();
 
 		// Generate enough force to make a 75kg guy move away at 600 in/sec
 		Vector vecForce = traceDir * ImpulseScale( 75, 600 );

@@ -310,27 +310,26 @@ void CBlackMesaBaseDetonator::CalculateTrackTargetPosition( Vector &vecTarget )
 	}
 	else
 	{
-		Vector vecInitialTarget = GetTargetPos();
-		bool bValid = vecInitialTarget.IsValid();
-		if ( vecInitialTarget != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid && UseInitialTarget() )
+		const Vector &vInit = GetTargetPos();
+		bool bValid = vInit.IsValid();
+		if ( ( vInit.x != FLT_MAX || vInit.y != FLT_MAX || vInit.z != FLT_MAX ) && bValid && UseInitialTarget() )
 		{
-			vecTarget = vecInitialTarget;
+			vecTarget = GetTargetPos();
 			InvalidateTargetPos();
+			return;
+		}
+
+		const Vector &vecVelocity = GetAbsVelocity();
+		bValid = vecVelocity.IsValid();
+		if ( ( vecVelocity.x != FLT_MAX || vecVelocity.y != FLT_MAX || vecVelocity.z != FLT_MAX ) && bValid )
+		{
+			vecTarget = GetAbsOrigin() + GetAbsVelocity() * 2.0f;
 		}
 		else
 		{
-			const Vector &vecVelocity = GetAbsVelocity();
-			bValid = vecVelocity.IsValid();
-			if ( vecVelocity == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !bValid )
-			{
-				Vector vecForward;
-				AngleVectors( GetAbsAngles(), &vecForward );
-				vecTarget = GetAbsOrigin() + vecForward * 128.0f;
-			}
-			else
-			{
-				vecTarget = GetAbsOrigin() + GetAbsVelocity() * 2.0f;
-			}
+			Vector vecForward;
+			AngleVectors( GetAbsAngles(), &vecForward );
+			vecTarget = GetAbsOrigin() + vecForward * 128.0f;
 		}
 	}
 }
