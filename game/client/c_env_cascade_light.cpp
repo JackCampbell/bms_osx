@@ -2327,5 +2327,5 @@ CSMQualityMode_t CCascadeLightManager::GetCSMQualityMode()
 	if ( materials->GetCurrentConfigForVideoCard().m_nUnknown1 < nQualityMode )
 		cl_csm_qualitymode.SetValue( materials->GetCurrentConfigForVideoCard().m_nUnknown1 );
 
-	return CSMQUALITY_TOTAL_MODES;
+	return (CSMQualityMode_t)clamp( nQualityMode, (int)CSMQUALITY_TOTAL_MODES, (int)CSMQUALITY_TOTAL_MODES );
 }
