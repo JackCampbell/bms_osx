@@ -781,7 +781,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 
 		if ( nFixedLightingMode == 3 )
 		{
-			DynamicCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_MODULATION_COLOR, 0.0f, 0.0f, 0.0f, 1.0f );
+			DynamicCmdsOut.SetVertexShaderConstant4( 12, 0.0f, 0.0f, 0.0f, 1.0f );
 		}
 
 		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();

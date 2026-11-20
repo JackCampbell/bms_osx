@@ -459,13 +459,17 @@ void Draw_Eyes_Refract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 	bool bForward = g_pConfig->bEditMode || pShader->CanUseEditorMaterials() || bHasFlashlight ||
 		g_pHardwareConfig->GetDXSupportLevel() < 95;
 
-	int nGBufferMode = 2;
+	int nGBufferMode;
 	if ( !pShader->IsSnapshotting() )
 	{
 		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
+	}
+	else
+	{
+		nGBufferMode = 2;
 	}
 
 	if ( !bForward )

@@ -475,7 +475,15 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 
 /*^*/ // 	printf("\t\t>DrawVertexLitGeneric_DX9_Internal\n");
 
+#ifdef _MSC_VER
+	bool bDisableCSMLookup = false;
+	if ( ( info.m_nDisableCSMLookup != -1 ) && params[info.m_nDisableCSMLookup]->GetIntValue() )
+	{
+		bDisableCSMLookup = true;
+	}
+#else
 	bool bDisableCSMLookup = ( info.m_nDisableCSMLookup != -1 ) && ( params[info.m_nDisableCSMLookup]->GetIntValue() != 0 );
+#endif
 	bool bHasBump = IsTextureSet( info.m_nBumpmap, params );
 #if !defined( _X360 )
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
@@ -544,12 +552,35 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 	bool bHasSelfIllum = (!bHasFlashlight || IsX360() ) && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 	bool bDistanceAlpha = IsBoolSet( info.m_nDistanceAlpha, params );
 
+#ifdef _MSC_VER
+	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() &&
+		!bHasFlashlight && !bDisableCSMLookup && !bDistanceAlpha;
+	int nCSMDerred = bCSMEnabled ? 1 : 0;
+	int nCSMMode;
+	if ( pShaderAPI )
+	{
+		if ( bCSMEnabled )
+		{
+			bCSMEnabled = pShaderAPI->IsCascadedShadowMapping();
+			if ( bCSMEnabled )
+				nCSMDerred = pShaderAPI->IsCSMDeferred();
+			else
+				nCSMDerred = 0;
+		}
+		nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
+	}
+	else
+	{
+		nCSMMode = 0;
+	}
+#else
 	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() &&
 		!bHasFlashlight && !bDisableCSMLookup && !bDistanceAlpha && ( !pShaderAPI || pShaderAPI->IsCascadedShadowMapping() );
 	int nCSMDerred = 0;
 	if ( bCSMEnabled )
 		nCSMDerred = !pShaderAPI || pShaderAPI->IsCSMDeferred();
 	int nCSMMode = pShaderAPI ? g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() ) : 0;
+#endif
 	if ( !bCSMEnabled || nCSMDerred )
 		nCSMMode = 0;
 	
@@ -2495,8 +2526,13 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
-		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
-			return;
+		switch ( nGBufferMode )
+		{
+		case GPU_GBUFFER_MODE_ON:
+			if ( bIsTranslucent )
+				return;
+			break;
+		}
 	}
 
 	if ( !bForward )

@@ -1148,8 +1148,13 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
-		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
-			return;
+		switch ( nGBufferMode )
+		{
+		case GPU_GBUFFER_MODE_ON:
+			if ( bIsTranslucent )
+				return;
+			break;
+		}
 	}
 
 	if ( !bForward )
