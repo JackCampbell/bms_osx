@@ -888,7 +888,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
 
-		LightState_t lightState = { 0, false, false, false, false };
+		LightState_t lightState = { 0 };
 		pShaderAPI->GetDX9LightState( &lightState );
 
 		bool bHasEnvmap = params[info.m_nEnvmap]->IsTexture();
@@ -1049,7 +1049,9 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
-		if ( nGBufferMode == 0 )
+		switch ( nGBufferMode )
+		{
+		case 0:
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
@@ -1066,8 +1068,9 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, pShaderAPI->GetGBufferTexLightSpec(), 0 );
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightRim(), 0 );
 			}
+			break;
 		}
-		else if ( nGBufferMode == 1 )
+		case 1:
 		{
 			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, bIsRenderingViewModels ? 64.0f : 0.0f );
 			if ( bIsAlphaTested && ( info.m_nAlphaTestReference != -1 ) )
@@ -1076,8 +1079,9 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vGBufferParams.Base(), 1 );
+			break;
 		}
-		else
+		default:
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
@@ -1088,6 +1092,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
+			break;
+		}
 		}
 
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );

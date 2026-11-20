@@ -609,13 +609,13 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				}
 
 				pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-				if( g_pHardwareConfig->GetHDRType() == HDR_TYPE_NONE )
+				if( g_pHardwareConfig->GetHDRType() != HDR_TYPE_NONE )
 				{
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
 				}
 				else
 				{
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );
 				}
 
 				if( hasEnvmap )
