@@ -1942,6 +1942,15 @@ channel in 8 bits instead of 3; `ReadDelta` reads 8 or 3 bits on the flag. bms-e
 engine_srv `servermsghandler`, engine.so `cl_main`, `snd_dma`; client.so (int-4 9ebdc881) `c_baseanimating`,
 `c_baseentity`, `c_baseflex`, `c_func_tracktrain`. +7, 0 losses.
 
+### 117. `MATERIAL_VERTEX_FORMAT_MODEL` includes `VERTEX_FORMAT_PAD_POS_NORM` (intake `small-istudiorender-pad-pos-norm.patch`)
+
+`public/istudiorender.h`: bms-small-r2 (5519e61fb) found retail `CStudioRenderContext::CalculateVertexFormat`'s DX8
+non-skinned return 0xa0807 and DX9 loop constant 0xa0803 (ours 0xa0007 / 0xa0003); the skinned format keeps no
+0x800. `studiorendercontext.cpp` is the only user; materialsystem never includes the header. Strict (FASTAS + i386
+`as`, `.r3d`): studiorender_srv `studiorendercontext.o` 157 -> **158 / 161** (`CalculateVertexFormat`, 562 B);
+byte-identical: studiorender_srv `studiorender`, `r_studiodraw`, engine.so `l_studio`, `modelloader` (er3
+0e6e729a0), client.so `c_baseanimating`, `view` (int-4 9ebdc881).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
