@@ -226,22 +226,24 @@ static void nr_debug_print_shadow_slots_info( const CCommand &args )
 	for ( int i = 0; i < g_NewRenderer.m_PointLights.Count(); i++ )
 	{
 		newLightPoint_t *pLight = g_NewRenderer.m_PointLights[i];
+		const char *pszName = pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0x1040 : "No_name_PointL";
 		Msg( "\nPoint(%d) ShadowEnabled( %d, %d, %d, %d, %d, %d ), ShadowNums - %d, %d, %d, %d, %d, %d, Name- %s(%g, %g, %g)", i,
 			pLight->m_Faces[0].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[1].m_nShadowType > NEWLIGHT_SHADOW_NONE,
 			pLight->m_Faces[2].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[3].m_nShadowType > NEWLIGHT_SHADOW_NONE,
 			pLight->m_Faces[4].m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Faces[5].m_nShadowType > NEWLIGHT_SHADOW_NONE,
 			pLight->m_Faces[0].m_nIndex, pLight->m_Faces[1].m_nIndex, pLight->m_Faces[2].m_nIndex,
 			pLight->m_Faces[3].m_nIndex, pLight->m_Faces[4].m_nIndex, pLight->m_Faces[5].m_nIndex,
-			pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0x1040 : "No_name_PointL",
+			pszName,
 			pLight->m_vecOrigin.x, pLight->m_vecOrigin.y, pLight->m_vecOrigin.z );
 	}
 	Msg( "\n\n" );
 	for ( int i = 0; i < g_NewRenderer.m_SpotLights.Count(); i++ )
 	{
 		newLightSpot_t *pLight = g_NewRenderer.m_SpotLights[i];
+		const char *pszName = pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0xd00 : "No_name_PointL";
 		Msg( "\nSpot(%d) ShadowsEnabled( %d ), ShadowIndices - %d, Name- %s(%g, %g, %g)", i,
 			pLight->m_Face.m_nShadowType > NEWLIGHT_SHADOW_NONE, pLight->m_Face.m_nIndex,
-			pLight->m_pOwner ? (const char *)pLight->m_pOwner + 0xd00 : "No_name_PointL",
+			pszName,
 			pLight->m_vecOrigin.x, pLight->m_vecOrigin.y, pLight->m_vecOrigin.z );
 	}
 	Msg( "\n ******************************************************** \n\n" );
