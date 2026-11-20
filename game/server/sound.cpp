@@ -1297,7 +1297,7 @@ int SENTENCEG_PlaySequentialSz(edict_t *entity, const char *szgroupname,
 		int sentenceIndex = SENTENCEG_Lookup( name );
 		CPASAttenuationFilter filter( GetContainingEntity( entity ), soundlevel );
 		CBaseEntity::EmitSentenceByIndex( filter, ENTINDEX(entity), CHAN_VOICE, sentenceIndex, volume, soundlevel, flags, pitch );
-		return sentenceIndex;
+		return ipicknext;
 	}
 	
 	return -1;
