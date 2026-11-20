@@ -370,18 +370,27 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30 );
 #endif
 
-		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
-		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		{
+			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		}
 
 		{
-			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, 0.0f );
-			if ( !bIsAlphaTested && !pContextData->m_bHasAlpha2Map )
+			Vector4D vGBufferParams;
+			vGBufferParams.x = 0.694f;
+			vGBufferParams.y = 0.0f;
+			vGBufferParams.z = 0.0f;
+			vGBufferParams.w = 0.0f;
+			if ( bIsAlphaTested || pContextData->m_bHasAlpha2Map )
+			{
+				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				{
+					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+				}
+			}
+			else
 			{
 				vGBufferParams.x = -9000.0f;
-			}
-			else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
-			{
-				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
 			DynamicCmdsOut.SetPixelShaderConstant( 6, vGBufferParams.Base(), 1 );
 		}

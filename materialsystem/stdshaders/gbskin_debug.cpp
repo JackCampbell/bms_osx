@@ -317,22 +317,31 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		SET_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
 #endif
 
-		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
-		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		{
+			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+		}
 
 		{
 			GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
 			float flHalfLambert = 0.0f;
 			if ( state.m_bEnabled )
 				flHalfLambert = 64.0f;
-			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, flHalfLambert );
-			if ( !IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
+			Vector4D vGBufferParams;
+			vGBufferParams.x = 0.694f;
+			vGBufferParams.y = 0.0f;
+			vGBufferParams.z = 0.0f;
+			vGBufferParams.w = flHalfLambert;
+			if ( IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) )
+			{
+				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				{
+					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+				}
+			}
+			else
 			{
 				vGBufferParams.x = -9000.0f;
-			}
-			else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
-			{
-				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vGBufferParams.Base(), 1 );
 		}
