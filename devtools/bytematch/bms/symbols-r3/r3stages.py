@@ -78,6 +78,78 @@ def exact_order(T, R, rf, pats, out, chain, stats):
         paired_r = set(chain.values())
 
 
+R_386_GOTOFF = 9
+LIT_MAX = 48
+
+
+def _rodata_str(img, a):
+    ro = img.sec.get('.rodata')
+    if not ro or not ro['addr'] <= a < ro['addr'] + ro['size']:
+        return None
+    b = img.read(a, min(LIT_MAX, ro['addr'] + ro['size'] - a)) or b''
+    return b.split(b'\0', 1)[0]
+
+
+def literals(T, R, r, t):
+    """Strings and .LC constants a reference function reads through GOTOFF fields, and what the retail
+    function reads at the same field offsets: (ours, retail), None where the field isn't a .rodata address."""
+    f = R.funcs[r]
+    ours, theirs = [], []
+    for off in range(f.start, f.start + f.size - 3):
+        if R.relocs.get(off) != R_386_GOTOFF:
+            continue
+        k = off - f.start
+        ours.append(_rodata_str(R, (R.got_base + R.u32(off)) & 0xffffffff))
+        theirs.append(_rodata_str(T, (T.got_base + T.u32(t + k)) & 0xffffffff) if T.got_base else None)
+    return ours, theirs
+
+
+def lit_sig(R, r):
+    f = R.funcs[r]
+    return tuple(_rodata_str(R, (R.got_base + R.u32(off)) & 0xffffffff)
+                 for off in range(f.start, f.start + f.size - 3) if R.relocs.get(off) == R_386_GOTOFF)
+
+
+def lit_agree(T, R, r, t):
+    ours, theirs = literals(T, R, r, t)
+    return all(o is None or o == x for o, x in zip(ours, theirs))
+
+
+_exact = crefanchor.exact
+
+
+def exact(T, R, pats, todo_t, todo_r):
+    """cref-exact with a literal tie-break: masked bytes can't separate copies that differ only in a string
+    (message maps, ClientClassInit, DataMapInit) or a float constant. Where a reference function's exact hits
+    are several retail functions, or a retail function's are several reference functions, keep the
+    candidates whose literals agree, if any do."""
+    t_hits, r_hits = _exact(T, R, pats, todo_t, todo_r)
+    if not getattr(T, 'got_base', None) or not getattr(R, 'got_base', None):
+        return t_hits, r_hits
+    st = crefanchor._r3_lit_stats = collections.Counter()
+    for r, ts in list(r_hits.items()):
+        if len(ts) > 1 and lit_sig(R, r):
+            keep = [t for t in ts if lit_agree(T, R, r, t)]
+            if keep and len(keep) < len(ts):
+                r_hits[r] = keep
+                st['r-side-narrowed'] += 1
+    t_hits = collections.defaultdict(set)
+    for r, ts in r_hits.items():
+        for t in ts:
+            t_hits[t].add(r)
+    for t, rs in list(t_hits.items()):
+        if len(rs) > 1:
+            keep = {r for r in rs if lit_sig(R, r) and lit_agree(T, R, r, t)}
+            if keep and len(keep) < len(rs):
+                for r in rs - keep:
+                    r_hits[r] = [x for x in r_hits[r] if x != t]
+                    if not r_hits[r]:
+                        del r_hits[r]
+                t_hits[t] = keep
+                st['t-side-narrowed'] += 1
+    return t_hits, r_hits
+
+
 _near = crefanchor.near
 
 
@@ -121,6 +193,7 @@ def run_lnx(self, obj_hits=None, use_vtables=True, use_symbols=True, use_objs=Tr
 if not getattr(crefanchor, '_r3_hooked', False):
     import lnx_match
     crefanchor.near = near
+    crefanchor.exact = exact
     _run_lnx = lnx_match.LMatcher.run_lnx
     lnx_match.LMatcher.run_lnx = run_lnx
     crefanchor._r3_hooked = True

@@ -17,7 +17,7 @@ if cmd == 'link':
     def run(argv, *a, **k):
         if argv[:2] == ['docker', 'run']:
             mod = os.path.basename(argv[-1])[len('link_'):-len('.sh')]
-            argv = argv[:2] + ['--name', f'bms-sym3-link-{mod}-{os.getpid()}'] + argv[2:]
+            argv = argv[:2] + ['--name', f'bms-sym3-link-{mod}-{os.getpid()}', '--cpus', '2'] + argv[2:]
         return real(argv, *a, **k)
     subprocess.run = run
     os.makedirs(cref.ROOT, exist_ok=True)
