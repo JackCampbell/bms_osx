@@ -15,7 +15,7 @@ import capstone
 from elftools.elf.elffile import ELFFile
 
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.map.r3d'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.map.r3e'
 INDEX = '/Volumes/Storage/sco/bms-survey/gameui-basemod-scratch/index.txt'
 TUS = [
     (0x1f4e50, 'BlackMesaBaseFrame'),
