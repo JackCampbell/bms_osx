@@ -466,10 +466,11 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 			const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
 			if ( pEntry )
 			{
+				float flDistance = pEntry->m_flDistance;
 				float flPenalty = 0.0f;
 				if ( IsFinite( pEntry->m_flDot ) )
 				{
-					float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 512.0f );
+					flDistance = Clamp( flDistance, 0.0f, 512.0f );
 					flPenalty = ( pEntry->m_flDot + 1.0f ) * 0.5f * ( 512.0f - flDistance );
 				}
 				flCost += flPenalty;
@@ -485,15 +486,15 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 		if ( !pEnemy )
 			continue;
 
-		int iEntry = GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pEnemy );
-		const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, iEntry );
+		const TacticalAwarenessEntry_t *pEntry = GameSystemTacticalAwareness()->GetTacticalAwarenessEntryByIndex( iDestNode, GameSystemTacticalAwareness()->FindTacticalAwarenessEntryIndex( pEnemy ) );
 		if ( !pEntry )
 			continue;
 
+		float flDistance = pEntry->m_flDistance;
 		float flPenalty = 0.0f;
 		if ( IsFinite( pEntry->m_flDot ) )
 		{
-			float flDistance = Clamp( pEntry->m_flDistance, 0.0f, 4096.0f );
+			flDistance = Clamp( flDistance, 0.0f, 4096.0f );
 			float flDot = MAX( pEntry->m_flDot, 0.0f );
 			flPenalty = sqrtf( flDot ) * ( 4096.0f - flDistance );
 		}

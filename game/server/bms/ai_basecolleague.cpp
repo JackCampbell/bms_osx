@@ -78,17 +78,6 @@ static inline int StudioEventIndex( const mstudioevent_t *pEvent )
 	return pEvent->event;
 }
 
-BEGIN_DATADESC( CAI_BaseColleague )
-	DEFINE_FUNCTION( Use ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),
-	DEFINE_OUTPUT( m_OnPlayerUse, "OnPlayerUse" ),
-	DEFINE_KEYFIELD( m_ExpressionType, FIELD_INTEGER, "expressiontype" ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "EnableGeneralIdles", InputEnableGeneralIdles ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "DisableGeneralIdles", InputDisableGeneralIdles ),
-END_DATADESC()
-
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 int CAI_BaseColleague::GetSoundInterests()
@@ -479,10 +468,10 @@ bool CAI_BaseColleague::IgnorePlayerPushing()
 	if ( IsScripting() || IsPredisaster() )
 		return true;
 
-	if ( m_FollowBehavior.GetFollowTarget() )
-		return BaseClass::IgnorePlayerPushing();
+	if ( !m_FollowBehavior.GetFollowTarget() )
+		return true;
 
-	return true;
+	return BaseClass::IgnorePlayerPushing();
 }
 
 //-----------------------------------------------------------------------------
@@ -883,3 +872,14 @@ AI_BEGIN_CUSTOM_NPC( npc_cai_basecolleague, CAI_BaseColleague )
 	DECLARE_ANIMEVENT( AE_NPC_ITEM_REMOVE )
 
 AI_END_CUSTOM_NPC()
+
+BEGIN_DATADESC( CAI_BaseColleague )
+	DEFINE_FUNCTION( Use ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),
+	DEFINE_OUTPUT( m_OnPlayerUse, "OnPlayerUse" ),
+	DEFINE_KEYFIELD( m_ExpressionType, FIELD_INTEGER, "expressiontype" ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableGeneralIdles", InputEnableGeneralIdles ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableGeneralIdles", InputDisableGeneralIdles ),
+END_DATADESC()

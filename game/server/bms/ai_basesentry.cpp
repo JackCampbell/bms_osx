@@ -87,13 +87,15 @@ void CAI_BaseSentry::OnUpdateShotRegulator()
 //-----------------------------------------------------------------------------
 int CAI_BaseSentry::SelectSchedule()
 {
-	if ( IsRetired() )
-		return SCHED_SENTRY_WAIT_RETIRED;
+	if ( m_lifeState == LIFE_ALIVE && m_bDeployed )
+	{
+		if ( HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_NEW_ENEMY ) || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
+			return IsClosed() ? SCHED_SENTRY_REDEPLOY : SCHED_SENTRY_TARGET;
 
-	if ( HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_NEW_ENEMY ) || HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
-		return IsClosed() ? SCHED_SENTRY_REDEPLOY : SCHED_SENTRY_TARGET;
+		return HasSpawnFlags( SF_SENTRY_NEVER_RETIRE ) ? SCHED_SENTRY_SCAN : SCHED_SENTRY_SCAN_AND_CLOSE;
+	}
 
-	return HasSpawnFlags( SF_SENTRY_NEVER_RETIRE ) ? SCHED_SENTRY_SCAN : SCHED_SENTRY_SCAN_AND_CLOSE;
+	return SCHED_SENTRY_WAIT_RETIRED;
 }
 
 //-----------------------------------------------------------------------------
@@ -332,18 +334,22 @@ void CAI_BaseSentry::RemoveIgnoredConditions()
 //-----------------------------------------------------------------------------
 void CAI_BaseSentry::RunAI()
 {
-	if ( HasCondition( COND_IN_PVS ) && !IsAlive() && RandomInt( 0, 10 ) == 0 )
+	if ( HasCondition( COND_IN_PVS ) )
+	if ( !IsAlive() )
+	if ( RandomInt( 0, 10 ) == 0 )
 	{
 		Vector vecSmoke;
 		if ( GetAttachment( "smoke", vecSmoke ) )
 		{
+			Vector vecPos;
 			Vector vecDir;
 			vecDir.Random( -1, 1 );
 
 			Vector vecOffset;
 			vecOffset.Random( -7, 7 );
+			VectorAdd( vecSmoke, vecOffset, vecPos );
 
-			UTIL_BloodDrips( vecSmoke + vecOffset, vecDir, BLOOD_COLOR_MECH, 4 );
+			UTIL_BloodDrips( vecPos, vecDir, BLOOD_COLOR_MECH, 4 );
 		}
 	}
 
@@ -484,8 +490,9 @@ void CAI_BaseSentry::NPCThink()
 {
 	BaseClass::NPCThink();
 
-	if ( GetTask() && GetTask()->iTask == TASK_SENTRY_TARGET && !HasSpawnFlags( SF_SENTRY_NO_SHOOTING ) &&
-		GetShotRegulator()->ShouldShoot() && m_angDelta.Length() < 8 )
+	if ( GetTask() && GetTask()->iTask == TASK_SENTRY_TARGET )
+	if ( !HasSpawnFlags( SF_SENTRY_NO_SHOOTING ) && GetShotRegulator()->ShouldShoot() )
+	if ( m_angDelta.Length() < 8 )
 	{
 		DoMuzzleFlash();
 		ShootSound();
