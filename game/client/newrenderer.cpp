@@ -3195,11 +3195,13 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 {
 	static Color s_DefaultColor( 255, 0, 255, 255 );
 
+	bool bFound = false;
 	if ( m_pLightPresets )
 	{
 		KeyValues *pPreset = m_pLightPresets->FindKey( pszName );
 		if ( pPreset )
 		{
+			bFound = true;
 			if ( pColor )
 			{
 				KeyValues *pKey = pPreset->FindKey( "color" );
@@ -3233,7 +3235,10 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 					else if ( !stricmp( "FAST STROBE", pszStyle ) )
 						*pStyle = 4;
 					else if ( !stricmp( "GENTLE PULSE", pszStyle ) )
+					{
 						*pStyle = 5;
+						return;
+					}
 					else if ( !stricmp( "CANDLE 2", pszStyle ) )
 						*pStyle = 7;
 					else if ( !stricmp( "CANDLE 3", pszStyle ) )
@@ -3254,16 +3259,18 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 					*pStyle = 0;
 				}
 			}
-			return;
 		}
 	}
 
-	if ( pColor )
-		*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
-	if ( pIntensity )
-		*pIntensity = 2048.0f;
-	if ( pStyle )
-		*pStyle = 0;
+	if ( !bFound )
+	{
+		if ( pColor )
+			*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
+		if ( pIntensity )
+			*pIntensity = 2048.0f;
+		if ( pStyle )
+			*pStyle = 0;
+	}
 }
 
 void CNewRenderer::UpdateWholeSceneStats()
