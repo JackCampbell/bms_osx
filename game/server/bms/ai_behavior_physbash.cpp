@@ -95,10 +95,9 @@ bool CAI_PhysicsBashBehavior::FoundBlockingOject( void )
 	m_hPhysicsObj = NULL;
 
 	Vector vecDir = GetEnemy()->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
-	float flWidth = GetOuter()->WorldAlignSize().x * 0.5;
-	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * flWidth );
+	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * GetOuter()->WorldAlignSize().x * 0.5f );
 
 	AIMoveTrace_t moveTrace;
 	GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecTargetPos, MASK_SOLID, GetEnemy(), &moveTrace );

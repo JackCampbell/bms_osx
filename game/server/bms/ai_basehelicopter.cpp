@@ -458,11 +458,12 @@ void CAI_BaseHelicopter::TraceAttack( const CTakeDamageInfo &info, const Vector 
 {
 	CTakeDamageInfo newInfo = info;
 
-	if ( info.GetAmmoType() != 13 && ( ( info.GetDamageType() & DMG_BULLET ) || ( info.GetDamageType() & ( DMG_CLUB | DMG_BUCKSHOT ) ) ) )
+	if ( newInfo.GetAmmoType() != 13 && ( ( newInfo.GetDamageType() & DMG_BULLET ) || ( newInfo.GetDamageType() & DMG_CLUB ) || ( newInfo.GetDamageType() & DMG_BUCKSHOT ) ) )
 	{
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 
-		Vector vecReflect = vecDir + ptr->plane.normal * ( DotProduct( ptr->plane.normal, vecDir ) * -2.0f ) + RandomVector( -0.2f, 0.2f );
+		Vector vecReflect = vecDir + ptr->plane.normal * ( DotProduct( vecDir, ptr->plane.normal ) * -2.0f );
+		vecReflect += RandomVector( -0.2f, 0.2f );
 
 		trace_t tr;
 		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192.0f, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
