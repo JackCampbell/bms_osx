@@ -154,7 +154,11 @@ public:
 #endif
 	}
 
+#ifdef CLIENT_DLL
+	FORCEINLINE void	SendFireEffectMessages( bool bChargedShot )
+#else
 	void	SendFireEffectMessages( bool bChargedShot )
+#endif
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();

@@ -30,7 +30,7 @@
 
 // TU 283 (bms-ccl-world-a)
 extern Color g_clrBmsUIOrange;
-extern const Color g_clrBmsUIBackground;
+extern Color g_clrBmsUIBackground;
 Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam );
 
 DECLARE_HUDELEMENT( CHudChat );
