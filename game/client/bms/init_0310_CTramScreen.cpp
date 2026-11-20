@@ -207,9 +207,12 @@ void CTramControlScreen::OnTick()
 			if ( nDesired != 0 )
 			{
 				float flFraction = (float)nDesired / (float)(int)pTrain->m_maxSpeed;
-				nLevel = TRAM_LEVEL_SLOW;
-				if ( flFraction >= 0.33 )
-					nLevel = ( flFraction >= 0.66 ) ? TRAM_LEVEL_FAST : TRAM_LEVEL_MEDIUM;
+				if ( flFraction < 0.33 )
+					nLevel = TRAM_LEVEL_SLOW;
+				else if ( flFraction < 0.66 )
+					nLevel = TRAM_LEVEL_MEDIUM;
+				else
+					nLevel = TRAM_LEVEL_FAST;
 			}
 		}
 
@@ -246,11 +249,13 @@ void CTramControlScreen::OnTick()
 		{
 			m_nDisplayedSpeed = m_nSpeed;
 			char buf[20];
-			float flFeetPerSecond = m_nSpeed / 12.0f;
-			if ( cl_tram_units.GetInt() == 1 )
-				V_snprintf( buf, sizeof( buf ), "%.2f\nkm/h", flFeetPerSecond * 1.09728 );
+			float flSpeed = m_nSpeed;
+			int nUnits = cl_tram_units.GetInt();
+			flSpeed /= 12.0f;
+			if ( nUnits == 1 )
+				V_snprintf( buf, sizeof( buf ), "%.2f\nkm/h", flSpeed * 1.09728 );
 			else
-				V_snprintf( buf, sizeof( buf ), "%.2f\nmi/h", flFeetPerSecond * 0.6818181804 );
+				V_snprintf( buf, sizeof( buf ), "%.2f\nmi/h", flSpeed * ( 0.000189393939 * 3600.0 ) );
 			m_pTramSpeed->SetText( buf );
 		}
 		m_pTramSpeed->SetAlpha( (int)flAlpha );
