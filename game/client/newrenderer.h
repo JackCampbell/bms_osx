@@ -475,7 +475,7 @@ inline void newCodeLight_Spot_t::Reset()
 
 class CNewRenderer : CAutoGameSystem
 {
-public:
+public:	friend class CBaseWorldView;
 	CNewRenderer();
 	virtual ~CNewRenderer();
 
@@ -535,7 +535,7 @@ public:
 	void	UpdatePerFrame( const CViewSetup &view );
 
 	// Per-view gbuffer state and visible light lists (CDepthViewNew::Draw)
-	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView );
+	void	UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID );
 
 	// Light accumulation pass of a gbuffer view (CDepthViewNew::Draw); the last two arguments are unused
 	void	RenderLightBuffer( CViewSetup &view, bool bMainView, int nPass, int nUnused, bool *pUnused );

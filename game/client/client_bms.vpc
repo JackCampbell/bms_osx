@@ -40,6 +40,16 @@ $Project "Client (BMS)"
 				}
 			}
 		}
+		$File	"$SRCDIR\common\imageutils.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+				}
+			}
+		}
 		$File	"$SRCDIR\game\shared\script_intro_shared.cpp"
 		$File	"hl2\c_barnacle.cpp"
 		$File	"hl2\c_env_starfield.cpp"
@@ -230,6 +240,7 @@ $Project "Client (BMS)"
 			$File	"bms\init_0276_ui_character_preview_exposure.cpp"
 			$File	"bms\init_0277_GameConsole004.cpp"
 			$File	"bms\init_0278_ui_leaveserver.cpp"
+			$File	"bms\bms_proxyuimessage.cpp"
 			$File	"bms\init_0279.cpp"
 			$File	"bms\init_0280_ui_menu_blur.cpp"
 			$File	"bms\te_brassejectmanager.cpp"
@@ -282,5 +293,11 @@ $Project "Client (BMS)"
 			$File	"bms\init_0547_le_config_selected_sphere_size.cpp"
 			$File	"bms\client_link_standins.cpp"
 		}
+	}
+
+	$Folder	"Link Libraries"
+	{
+		$Lib	"$LIBCOMMON/libjpeg"
+		$Lib	libpng
 	}
 }

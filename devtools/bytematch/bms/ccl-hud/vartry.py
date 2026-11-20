@@ -2,8 +2,9 @@
 """Try source variants in one TU and score functions by masked diff lines.
 usage: vartry.py SPEC.py [NAME ...] [--keep NAME]
 SPEC.py defines FUNC (fd.py regex) and VARIANTS = {name: [(old, new), ...]} (applied to the current file;
-'base' is always scored first), optionally FILE (TU path relative to the tree; default TU 275)."""
-import re, subprocess, sys
+'base' is always scored first), optionally FILE (TU path relative to the tree; default TU 275).
+MASK=1 in the environment scores masked diff lines (ndiff.py -m: registers and stack offsets ignored)."""
+import os, re, subprocess, sys
 T = '/Users/yashsingh/.t3/worktrees/source-engine/t3-50d9a7f0-6b1bf00d70a5f273'
 S = '/Volumes/Storage/sco/bms-survey/ccl-hud-scratch'
 args = sys.argv[1:]
@@ -41,7 +42,8 @@ def score(name):
                            capture_output=True, text=True, cwd=T).stdout
         p = f'{S}/vt-{name}-{re.sub(r"[^A-Za-z0-9]", "", fn)[:20]}.txt'
         open(p, 'w').write(o)
-        nd = subprocess.run(['python3', S + '/ndiff.py', p], capture_output=True, text=True).stdout
+        nd = subprocess.run(['python3', S + '/ndiff.py'] + (['-m'] if os.environ.get('MASK') else []) + [p],
+                            capture_output=True, text=True).stdout
         n = sum(1 for l in nd.splitlines() if l[:1] in '+-' and l[:3] not in ('+++', '---'))
         m = re.search(r'ours=(\d+)', o)
         out.append(f"{fn}: size {m.group(1) if m else '?'} ndiff {n}")

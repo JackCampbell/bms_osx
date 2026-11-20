@@ -1446,6 +1446,216 @@ it) constructs its CSM GPU data member: two bools, four floats, an identity
 matrix, then eight floats. Elsewhere in our tree the struct only appears
 behind pointers (`SetGpuCsmData`, `GetGpuCsmData`), so no other code changes.
 
+### 81. bms-engine-r3 25c4283e: `AdjustSurfPointData`, level flags, changes-often priority
+
+- `engine-builddisp-adjustsurfpointdata`: CS:GO's `CCoreDispSurface::AdjustSurfPointData`
+  (Kisak-Strike 9cec48ae `public/builddisp.cpp`) also rotates the multiblend, alpha-blend and
+  blend-colour arrays. Retail engine_srv 0x40fc0 is 1,118 B (ours 488). Measured here (single TU,
+  engine-r3's `engine_linux32_srv.mak`): `builddisp.o` 82 / 82 exact, 46,577 / 46,577 B against
+  engine_srv (requester's baseline 81 / 82); both scout images' `as` give the same object. Only the
+  engine (engine.so, engine_srv) builds this file among the shipped Linux modules.
+- `engine-bspfile-lvlflags`: level flags 0x4 / 0x8 / 0x10 (CS:GO names) and Black Mesa's 0x20 /
+  0x40 / 0x1000 / 0x2000 (names from retail's globals), tested by retail `Map_CheckFeatureFlags`.
+- `engine-dt-send-changes-often-priority`: `SENDPROP_CHANGES_OFTEN_PRIORITY` 64 (CS:GO
+  `dt_send.h`), compared by retail `SendTable_SortByPriority`.
+
+The two defines change no code by themselves; engine-r3 defines them under `#ifndef` until this
+lands and can drop those fallbacks after merging.
+
+### 82. `GPU_NIHI_SHIELD_DATA_t::m_vecParams` split, `IBaseClientDLL::MarkEntitiesAsTouching`
+
+- bms-tier-r3 63e1d548 (`tier-nihi-shield-params-vector`, blob 5c236ed6): +0x24 of
+  `GPU_NIHI_SHIELD_DATA_t` is a `Vector` plus a `float` (retail `GetNihiShieldState` copies three
+  dwords and one `movss` there). Requester: `shaderapiempty.o` 740 -> 741 / 741. No code in any lane
+  tree reads the member by name; the struct is only passed whole.
+- bms-engine-r3 331f4c9c (`engine-cdll-markentitiesastouching`, blob a9cbabd9), header hunk only:
+  `VClient018` slot 79 is CS:GO's `MarkEntitiesAsTouching( IClientEntity *, IClientEntity * )`
+  (retail engine.so `CL_TriggerMoved` calls `g_ClientDLL` +0x13c with the touched and trigger
+  entities). Lands together with engine-r3's `engine/world.cpp` hunk (same patch) and bms-client-r2's
+  `engine-client-markentitiesastouching.patch` (`CHLClient` body, 197 B like retail's); until both
+  owners merge, their trees keep compiling against the old `Unknown079` name.
+
+### 83. `FlashlightState_t::operator=` as `memcpy`
+
+bms-render-r2 a908e9a6 (`render-flashlightstate-memcpy-assign`, blob 4e77e77f): retail assigns
+`FlashlightState_t` as one block (`rep movsd` into a stack local in stdshader's
+`Draw_Eyes_Refract_Internal`; GCC's unknown-alignment memcpy expansion into `m_FlashlightState` in
+`CShaderAPIDx8::SetFlashlightStateEx`). Ours copied member by member because `Vector`'s user-declared
+`operator=` makes the implicit assignment non-trivial; a user-defined `operator=` calling `memcpy`
+gives both of retail's forms. The copy constructor stays implicit.
+
+Measured on the owners' trees with the header mounted over them (`hostas.sh` `OVERLAY`, i386 `as`):
+
+| TU | before | after |
+|---|---|---|
+| engine.so `shadowmgr.o` (engine-r3 25c4283e) | 150 / 161 | 149 / 161: `UpdateFlashlightState` 395 -> 154 B = retail and `SetNumWorldMaterialBuckets` exact; lost the `CShadowMgr` constructor (C1/C2 aliases: one 8-byte loop pad) and `CUtlLinkedList<FlashlightInfo_t>::RemoveAll` (now calls a helper instead of inlining it) |
+| client `clientshadowmgr.o`, `flashlighteffect.o`, `entity_client_tools.o` (client-r2) | 303 / 333, 99 / 130, 177 / 188 | unchanged |
+
+Requester: shaderapidx9 1761 -> 1762 named exact from the header alone, stdshader
+`eye_refract_helper.o` 5 / 5. The two shadowmgr losses are knock-on effects of a 241-byte smaller
+function on the TU's layout and inline budget (shadowmgr still has 11 unmatched functions); retail's
+154-byte `UpdateFlashlightState` shows the original file had the `memcpy` assignment.
+`c_env_projectedtexture.cpp` doesn't compile in client-r2's current tree, so it isn't measured.
+
+### 84. bms-engine-r3: displacement lightmap 253 / 256, `ERenderDepthMode` 4-6, budget panel height
+
+- `engine-bspfile-disp-lightmap-dim` (blob b6c81221): `MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER` 253,
+  `_INCLUDING_BORDER` 256 (and so `MAX_LIGHTMAP_DIM_*`). Retail `CCoreDispSurface::CalcLuxelCoords`
+  clamps against 253.0f; engine.so `R_AddDynamicLights` steps `blocklights` bump planes by
+  256 x 256 x 16 bytes. Requester: engine_srv +1, engine.so +2, no losses in builddisp, modelloader,
+  disp, gl_lightmap. Other users are the map tools only (vbsp, vrad, hammer).
+- `engine-ivrenderview-depthmodes` (blob d57af2e1): `DEPTH_MODE_GBUFFER` 4, `DEPTH_MODE_GBUFFER_FAST`
+  5, `DEPTH_MODE_GBUFFER_FAST2` 6 (names ours), from retail `Shader_SetChainTextureState` /
+  `Shader_DrawDynamicChain`. Nothing uses `DEPTH_MODE_MAX`; engine-r3 commits its
+  `depthmode-overlay.patch` once this lands, and client-r2's `viewrender.cpp` can drop its
+  `(ERenderDepthMode)4` cast.
+- `engine-budgetpanel-height` (blob 959734cd): `budget_panel_height` default "768" (retail ConVar dump
+  and initializer literal). Requester: engine.so +1 (`_GLOBAL__sub_I_vgui_budgetpanelshared.cpp`).
+
+### 85. Assembler host per module: i386 everywhere (follow-up to 78)
+
+Same `.s` (compiled once in the amd64 image from the owners' trees) assembled with both images'
+`as` (`hostas.sh`), then classified per function against retail (`hostcmp.py`). Sample: 7.6 MB of
+code (server_srv 85 TUs, engine.so 38, engine_srv 56, client 29, shaderapidx9 19, libtogl 11). In
+every clean case (all earlier functions of the section match retail, or for stripped modules the same
+offset from the TU's first function) only the i386 `as` reproduces retail: 8 to 0 (server
+`collisionutils` x2 and `CBaseCombatCharacter::IsAbleToSee`; engine.so and client `collisionutils`;
+client `CMapOverview::DrawIcon`). The amd64-only matches (CHANGES 78's `CommitUserClipPlanes`,
+engine-r3's `cmodel` `CM_BoxTrace`, server `CAI_BaseNPC`/`CAI_Navigator`) all follow earlier code that
+differs from retail. On engine `shadowmgr` the constructor's matching image flips from i386 to amd64
+when only `UpdateFlashlightState` (earlier in `.text`) changes size (83). Compiler host doesn't
+matter (identical code from both images' `cc1plus`), and static libgcc/crt code is identical in both
+images. Per-module table and evidence: lane-headers-r2.md session 9.
+
+### 86. `VGUI_LOCALIZE_INTERFACE_VERSION` "Localize_001"
+
+bms-ui-r2 23728ea9 (`ui-ilocalize-version`): Black Mesa uses CS:GO's single localize interface.
+All 43 retail Linux modules carry `"Localize_001"` and none carries `"VGUI_Localize005"`.
+`public/interfaces/interfaces.h` already defines `LOCALIZE_INTERFACE_VERSION` with that string, so
+vgui2's expose and vgui_controls' lookup now name the same interface (one merged literal).
+
+### 87. Inline parameters: no tree-wide setting (partial; measurement only, no change)
+
+Frozen snapshots of the owners' trees, owner's compile line plus one `--param`, i386 `as`
+(`inlvar.sh`, `inlcmp.py`). 15 complete server_srv / datacache TUs, 5,353 functions exact at the
+defaults: `inline-unit-growth` 25 / 40 / 200 net -74 / -39 / -122, `max-inline-insns-auto=60` -173,
+`large-unit-insns=20000` -52, `large-function-growth=200` no change. Gains only in the TUs lanes
+flagged (cb-world `newlights`/`newxog`), losses in every complete Valve TU. engine_srv, client and
+engine.so are still to be measured, and the CHANGES 83 shadowmgr numbers are to be rechecked from a
+snapshot (engine-r3 changed `gl_matsysiface.h` between those two compiles). Details:
+lane-headers-r2.md session 10.
+
+### 88. collisionutils `LineCircleIntersection` / `IntersectRayWithAACylinder`, dt_send `SendProxy_SendNonLocalDataTable` (int4 link blockers)
+
+Retail server_srv has both collision functions at the end of collisionutils.o (0x402ae0, 294 B;
+0x402c10, 1069 B) and the proxy right after `SendProxy_SendLocalDataTable` in dt_send.o (0x403220,
+95 B, registered: `__proxy_SendProxy_SendNonLocalDataTable` sits in dt_send's .bss). engine.so and
+client.so carry the same collision pair. Text: CS:GO's (Kisak-Strike 9cec48ae
+`public/collisionutils.cpp`; its tangent case and `-1e-6` bound are in retail, the SDK 2013
+hl2_player.cpp copy isn't) and SDK 2013's cs_player.cpp body for the proxy. bms_player.cpp's `extern`
+declaration still matches; cs/dod_player.cpp's copies aren't built for BMS.
+Measured (`ovmeasure.sh`, owners' trees, i386 `as`): server dt_send.o 47 -> 49 / 50; both new
+collision functions byte-identical to server_srv's; client collisionutils.o 48 -> 49 / 53 by name
+(the client map doesn't name the cylinder function). `FloatMakePositive` (bms-server-r2 note) is
+already `fabsf` in tier0/basetypes.h; nothing to add.
+
+### 89. bms-engine-r3 94f1e3bb: `DRAWWORLDLISTS_*` flags read from retail client.so
+
+`engine-ivrenderview-depthmodes.patch`, flags hunk (the `ERenderDepthMode` 4-6 hunk landed in 84):
+`DRAWWORLDLISTS_DRAW_SSAO` 0x800 -> 0x200, plus `GBUFFER_FAST` 0x400, `GBUFFER_FAST2` 0x800,
+`SKIP_DISPLACEMENTS` 0x1000, `GBUFFER_FAST3` 0x2000, `GBUFFER` 0x4000 (names provisional, engine-r3's).
+engine-r3's committed gl_rsurf.cpp needs the names; its local copy of the header is byte-identical to
+this one, so engine objects are what engine-r3 already builds. Client (client-r2's tree): viewrender.o's
+two `0x807` immediates become retail's `0x207`; 304 / 383 exact before and after (those functions
+differ elsewhere). Other users: engine disp_interface.cpp (same header as engine-r3's).
+
+### 90. `IVRenderView::BuildWorldLists` takes an int depth mode (bms-client-r2 03ce3244)
+
+Retail client `CDepthViewNew::Draw` passes 2 through `BuildWorldRenderLists` as a dword; retail engine
+`R_BuildWorldLists` tests the argument against 1 and 2 and `CRender`/`CVRenderView::BuildWorldLists`
+forward it whole. Header: `int nDepthMode = 0` for `bool bShadowDepth = false`. Engine half (type only,
+`IRender`, `CRender`, `CVRenderView`, `R_BuildWorldLists`): `requests/headers-buildworldlists-int-engine.patch`.
+Measured on engine-r3's tree with the patch: `CVRenderView::BuildWorldLists` byte-identical to retail
+(82 B; was 83 with `movzbl`), view.o otherwise unchanged, `R_BuildWorldLists` still differs (mode-2 logic
+not written); engine-r3's working copy of gl_rmain.cpp doesn't compile at the moment (theirs, unrelated).
+Client viewrender.o 304 / 383 unchanged until client-r2 makes `BuildWorldRenderLists` take the int.
+Symbols: the engine r3b map names the three engine functions with the bool mangling (`...tbPf`).
+
+### 91. `VCLIENT_PREDICTION_INTERFACE_VERSION` "VClientPrediction002"
+
+bms-ccl-world-a-r2 65e7a35f and bms-engine-r3 fb0fc062 filed the same one-line patch. Retail engine.so and
+client.so carry only `VClientPrediction002` (engine_srv none). Users: engine cdll_engine_int.cpp (lookup)
+and client `init_0203_VClientPrediction002.cpp` (expose). Literal only: cdll_engine_int.o 186 / 195 and
+init_0203 100 / 113 before and after, `.rodata` now "002" in both.
+
+### 92. CSM shader mode 4 and `TEXTURE_CREATE_SHAREABLE` 0x8000 (bms-render-r2 e36a5b25, 38b7d98f)
+
+`CSMSHADERMODE_VERY_HIGH = 4` (name provisional): Crowbar's fifth quality level maps to shader mode 4 in
+retail `CHardwareConfig::GetCSMShaderMode`, which render-r2 writes with a cast today.
+`CSMSHADERMODE_TOTAL_MODES` becomes 5; nothing in any lane uses it. `TEXTURE_CREATE_SHAREABLE = 0x8000` joins
+`CreateTextureFlags_t` in `shaderapi/ishaderapi.h`; render-r2's local `#define` in texturedx8.h comes after its
+`ishaderapi.h` include, so both compile until it's dropped. render-r2's tree (live, c2a244ec+): shaderapidx8.o,
+hardwareconfig.o and texturedx8.o code identical (870 / 888, 123 / 124, 34 / 35).
+
+### 93. bone_setup: CS:GO `InitPose`, `AccumulatePose`'s non-finite cycle guard (server bone_setup.o whole-TU exact)
+
+bms-server-r2's stub list named `IBoneSetup::InitPose` (it existed, but with the SDK body). Retail inlines
+CS:GO's `InitPose` (Kisak-Strike 9cec48ae `bonesetup/bone_setup.cpp`): with linear bones it `memcpy`s all
+quaternions, then all positions, without the bone-mask test; otherwise the mask loop. The server
+string-constant diff over `public/` and `common/` TUs (bms-server-r2's `strdiff_srv.py` with the TU filter
+widened, below) found one more: retail `CBoneSetup::AccumulatePose` (server_srv 0x3f8080) starts with
+`if ( !IsFinite( cycle ) ) { DevWarning( 2, "%s: Non-finite cycle detected in pose: %f!\n", __FUNCTION__, cycle ); cycle = 0.0f; }`
+(not in the CS:GO leak; `__FUNCTION__` is "AccumulatePose"). Measured: server bone_setup.o 150 -> 160 / 160
+(whole TU); client bone_setup.o 149 -> 154 / 160 by raw names, +7 -0 after clone numbering (both
+`InitPose`s, `AccumulatePose`, `DoAimAtBone`, `Studio_SeqMovement`, `CalcAnimation`, `CBoneSetupMemoryPool::Alloc`;
+the two "losses" are `.isra.25/.26` renumbered to `.26/.27`).
+
+String diff, server, `public/` + `common/` TUs (objects: server-r2 obj_s19b1, then obj_sr2-p2): two retail-only
+strings. The other, `language.o`, is from an object older than CHANGES 50 (those two functions are exact).
+Output: `/Volumes/Storage/sco/bms-survey/headers-r2-scratch/strdiff/server_public_common.txt`.
+
+Also measured for 88 after the CS:GO text: server collisionutils.o 51 -> 53 / 53 (whole TU) and engine
+collisionutils.o 49 -> 51 / 53, both new functions exact in each.
+
+### 94. `public/vgui_controls/QueuePanel.h`, `StaticImage.h` (Crowbar classes, from bms-ui-r2's declarations)
+
+bms-ui-r2 92413bd6 / de352f5b wrote `vgui::QueuePanel` (0x18c bytes; fade delay / fade time / shift time
+floats at 0x164 / 0x168 / 0x16c) and the global-namespace `StaticImage : CRefCounted<>, vgui::IImage`
+(0x30 bytes) with the class declarations inside their new `.cpp` files. The declarations move verbatim into
+the two headers, and this branch carries copies of ui-r2's `vgui2/vgui_controls/QueuePanel.cpp` and
+`StaticImage.cpp` that include them instead (coordinator exception: ui-r2 is paused; the `.vpc` lines stay
+ui-r2's). Integration: the two `.cpp` files are add/add against bms-ui-r2; take this branch's. Measured in
+ui-r2's tree (its makefile predates the files, so with rules added to a copy): both objects identical in
+code, relocations and every non-debug section. bms-ccl-hud can include them in place of its shims
+(`vgui_queuepanel.h`, `hud_staticimage.h`).
+
+### 95. imageutils `ReadPNGData` bounds against `Size()` (bms-client-r2 76a2f307) + strict numbers for 88-94
+
+`bms-client-imageutils-readpngdata-size.patch`: retail GameUI `ReadPNGData` (0x1b3c80) compares against
+`[eax+4]` (`CUtlBuffer::Size()`), ours `[eax+0x10]` (`TellPut()`). engine.so doesn't link imageutils (no
+`ImgUtl_*` in its map or makefile). Strict matcher (bms-symbols-r3 4e62acf6 `fnmatch_named.py`, targets and
+literals checked): GameUI imageutils.o 33 -> 34 / 35 named (bms-ui-r2's tree); the client map names none of
+the 36 (client-r2 measured 36 / 36 by address).
+
+The counts in 88-94 came from `tuclean.py`, whose comparison masks every immediate and displacement. The
+strict matcher on the same objects (`headers-r2-scratch/strict/run.sh`): server dt_send.o 47 / 49 -> 49 / 50,
+collisionutils.o server 51 -> 53 / 53, engine 49 -> 51 / 51 named, client 48 -> 49 / 49 named;
+bone_setup.o server 150 / 157 -> 160 / 160, client 149 / 155 -> 154 / 154 named (every named function exact);
+engine view.o 62 / 63 -> 62 / 62 named (the int `CVRenderView::BuildWorldLists` is unnamed in the map);
+client viewrender.o 300 / 352 either way; client init_0203 99 -> 100 / 109 (the literal); engine
+cdll_engine_int.o 185 / 194 either way.
+
+### 96. `inline-min-speedup`: retail used the default 10 (measurement only, no change)
+
+bms-render-r2 7422091b found `Handle_DCL` exact with `--param inline-min-speedup=13`. Both scout images
+ship retail's gcc-4.8 build and honour the parameter; `=10` gives the same code as no flag (40 TUs).
+Frozen snapshots, `inlvar.sh` / `inlcmp.py`, 141 TUs: libtogl 592 -> 588 / 586 / 582 at 11 / 13 / 15,
+shaderapidx9 1,819 -> 1,809 / 1,781 / 1,779, studiorender_srv 943 -> 940 / 937 / 936, cb-world-r2's 78 server
+TUs 8,480 -> 8,476 / 8,468 / 8,464, 23 client TUs 6,118 -> 6,092 / 6,053 / 6,016; total 17,952 -> 17,905
+(+9 -56) / 17,825 (+18 -145) / 17,777 (+20 -195). Whole-TU-exact files lose from 11 or 12 up (server
+bms_game_instance_data, misc_dead_hev; studiorender r_studiodecal). No global or per-file flag.
+Verdict: `/Volumes/Storage/sco/bms-survey/requests/headers-inline-min-speedup.md`.
+
 ## Not done
 
 - `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend

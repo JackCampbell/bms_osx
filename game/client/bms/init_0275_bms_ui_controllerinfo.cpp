@@ -583,7 +583,7 @@ IProxyUIEngineClient *GetProxyUIEngineClient()
 	return g_pProxyUIEngineClient;
 }
 
-bool ProxyUI_UseOldGameUI()
+bool ProxyUI_IsOldGameUI()
 {
 	return CommandLine()->FindParm( "-oldgameui" ) != 0;
 }
@@ -664,10 +664,11 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 	s_CurrentServer.m_unIP = DWordSwap( unIP );
 	s_CurrentServer.m_usConnectionPort = nConnectionPort;
 	s_CurrentServer.m_usQueryPort = nQueryPort;
-	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	if ( steamapicontext )
 	{
-		steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
-			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+		if ( steamapicontext->SteamMatchmaking() )
+			steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
+				s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
 	}
 	s_bServerHistoryChanged = true;
 }
@@ -1332,11 +1333,11 @@ const char *ProxyUIEngineClient::GetControllerType()
 			case k_ESteamInputType_XBox360Controller:
 			case k_ESteamInputType_XBoxOneController:
 				return "xbox";
-			case k_ESteamInputType_GenericGamepad:
-				return "generic";
 			case k_ESteamInputType_PS3Controller:
 			case k_ESteamInputType_PS4Controller:
 				return "playstation4";
+			case k_ESteamInputType_GenericGamepad:
+				return "generic";
 			case k_ESteamInputType_PS5Controller:
 				return "playstation5";
 			case k_ESteamInputType_SwitchJoyConPair:

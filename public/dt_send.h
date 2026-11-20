@@ -184,6 +184,7 @@ class CSendTablePrecalc;
 #define DATATABLE_PROXY_INDEX_INVALID	254
 
 #define SENDPROP_DEFAULT_PRIORITY ((byte)128)
+#define SENDPROP_CHANGES_OFTEN_PRIORITY ((byte)64)
 
 
 // This adds in all the flags that we OR into the var's offset.
@@ -684,6 +685,7 @@ void* SendProxy_DataTablePtrToDataTable( const SendProp *pProp, const void *pStr
 
 // Used on player entities - only sends the data to the local player (objectID-1).
 void* SendProxy_SendLocalDataTable( const SendProp *pProp, const void *pStruct, const void *pVarData, CSendProxyRecipients *pRecipients, int objectID );
+void* SendProxy_SendNonLocalDataTable( const SendProp *pProp, const void *pStruct, const void *pVarData, CSendProxyRecipients *pRecipients, int objectID );
 
 
 // ------------------------------------------------------------------------ //

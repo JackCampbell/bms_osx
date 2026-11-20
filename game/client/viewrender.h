@@ -244,7 +244,7 @@ protected:
 	void			DrawDeferredLights( bool bUnknown0, bool bUnknown1, bool bUnknown2 );
 
 	// Draws all opaque/translucent renderables in leaves that were rendered
-	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool bUnknown1 = true, bool bUnknown2 = true );
+	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool bDrawBrushesAndProps = true, bool bDrawEntities = true );
 	void			DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth );
 
 	// Renders all translucent entities in the render list
@@ -252,6 +252,9 @@ protected:
 
 	// Draws translucent renderables that ignore the Z buffer
 	void			DrawNoZBufferTranslucentRenderables( void );
+
+	// Draws the queued frame-buffer readers after the post-process pass, then clears the queue
+	void			DrawDelayedRefractRenderables();
 
 	// Translucent entities of a G-buffer pass (no translucent world, no detail props)
 	void			DrawTranslucentRenderablesGBuffer();
@@ -282,17 +285,18 @@ protected:
 	ClientWorldListInfo_t *m_pWorldListInfo;
 	ViewCustomVisibility_t *m_pCustomVisibility;
 
-	// Black Mesa: 256 inline entries at +0x170, read by the translucent passes; names not recovered
-	struct UnknownEntry_t
+	// Translucent renderables that read the frame buffer, queued by DrawTranslucentRenderables
+	// (unless nrdf_delay_refracts_disable) and drawn by DrawDelayedRefractRenderables
+	struct DelayedRefract_t
 	{
-		UnknownEntry_t() : m_pUnknown0( NULL ), m_bUnknown4( false ), m_bUnknown5( false ), m_bUnknown6( false ) {}
+		DelayedRefract_t() : m_pRenderable( NULL ), m_bUsesPowerOfTwoFB( false ), m_bUsesFullFB( false ), m_bTwoPass( false ) {}
 
-		void *m_pUnknown0;
-		bool m_bUnknown4;
-		bool m_bUnknown5;
-		bool m_bUnknown6;
+		IClientRenderable *m_pRenderable;
+		bool m_bUsesPowerOfTwoFB;
+		bool m_bUsesFullFB;
+		bool m_bTwoPass;
 	};
-	CUtlVectorFixedGrowable< UnknownEntry_t, 256 > m_UnknownEntries;
+	CUtlVectorFixedGrowable< DelayedRefract_t, 256 > m_DelayedRefracts;
 	bool m_bUnknownFlags[16];
 };
 
@@ -482,7 +486,7 @@ private:
 
 	// Drawing primitives
 	bool			ShouldDrawViewModel( bool drawViewmodel );
-	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel, bool bUnknown );
+	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel, bool bDrawTranslucent );
 
 protected:
 	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );

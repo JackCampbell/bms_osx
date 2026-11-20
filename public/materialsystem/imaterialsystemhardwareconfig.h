@@ -82,6 +82,7 @@ enum CSMShaderMode_t
 	CSMSHADERMODE_MEDIUM = 1,
 	CSMSHADERMODE_HIGH = 2,
 	CSMSHADERMODE_ATIFETCH4 = 3,
+	CSMSHADERMODE_VERY_HIGH = 4,	// Crowbar's fifth quality level (name provisional)
 
 	CSMSHADERMODE_TOTAL_MODES
 };

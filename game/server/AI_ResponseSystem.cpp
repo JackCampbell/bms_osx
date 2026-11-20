@@ -2866,7 +2866,7 @@ class CDefaultResponseSystem : public CResponseSystem, public CAutoGameSystem
 	typedef CAutoGameSystem BaseClass;
 
 public:
-	CDefaultResponseSystem() : CAutoGameSystem( "CDefaultResponseSystem" )
+	CDefaultResponseSystem() : CAutoGameSystem( "CDefaultResponseSystem" ), m_bUnused( false )
 	{
 	}
 
@@ -2978,6 +2978,8 @@ private:
 		m_InstancedSystems.RemoveAll();
 	}
 
+	bool m_bUnused;
+#line 2981
 	CUtlDict< CInstancedResponseSystem *, int > m_InstancedSystems;
 };
 
