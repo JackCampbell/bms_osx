@@ -380,6 +380,12 @@ ImageFormat D3DFormatToImageFormat( D3DFORMAT format )
 #else
 		return IMAGE_FORMAT_X360_DST16;
 #endif
+#if !defined( _X360 )
+	case D3DFMT_D32:
+		return IMAGE_FORMAT_D32;
+	case D3DFMT_D24X8:
+		return IMAGE_FORMAT_D24X8;
+#endif
 	case D3DFMT_D24S8:
 #if !defined( _X360 )
 		return IMAGE_FORMAT_D24S8;
@@ -387,10 +393,6 @@ ImageFormat D3DFormatToImageFormat( D3DFORMAT format )
 		return IMAGE_FORMAT_X360_DST24;
 #endif
 #if !defined( _X360 )
-	case D3DFMT_D24X8:
-		return IMAGE_FORMAT_D24X8;
-	case D3DFMT_D32:
-		return IMAGE_FORMAT_D32;
 	case D3DFMT_R16F:
 		return IMAGE_FORMAT_R16F;
 	case D3DFMT_G16R16F:
@@ -498,8 +500,12 @@ D3DFORMAT ImageFormatToD3DFormat( ImageFormat format )
 	case IMAGE_FORMAT_NV_NULL:
 		return (D3DFORMAT)(MAKEFOURCC('N','U','L','L'));
 	case IMAGE_FORMAT_NV_DST16:
+	case IMAGE_FORMAT_D16:
+	case IMAGE_FORMAT_D16_SHADOW:
 		return D3DFMT_D16;
 	case IMAGE_FORMAT_NV_DST24:
+	case IMAGE_FORMAT_D24S8:
+	case IMAGE_FORMAT_D24S8_SHADOW:
 		return D3DFMT_D24S8;
 	case IMAGE_FORMAT_ATI_DST16:
 		return (D3DFORMAT)(MAKEFOURCC('D','F','1','6'));
@@ -511,6 +517,22 @@ D3DFORMAT ImageFormatToD3DFormat( ImageFormat format )
 		return (D3DFORMAT)(MAKEFOURCC('A','T','I','1'));
 	case IMAGE_FORMAT_ATI2N:
 		return (D3DFORMAT)(MAKEFOURCC('A','T','I','2'));
+#if !defined( _X360 )
+	case IMAGE_FORMAT_D32:
+	case IMAGE_FORMAT_D32_SHADOW:
+		return D3DFMT_D32;
+	case IMAGE_FORMAT_D24X8:
+	case IMAGE_FORMAT_D24X8_SHADOW:
+		return D3DFMT_D24X8;
+	case IMAGE_FORMAT_R16F:
+		return D3DFMT_R16F;
+	case IMAGE_FORMAT_G16R16F:
+		return D3DFMT_G16R16F;
+	case IMAGE_FORMAT_A2B10G10R10:
+		return D3DFMT_A2B10G10R10;
+	case IMAGE_FORMAT_A2R10G10B10:
+		return D3DFMT_A2R10G10B10;
+#endif
 
 #if defined( _X360 )
 	case IMAGE_FORMAT_LINEAR_BGRA8888:
