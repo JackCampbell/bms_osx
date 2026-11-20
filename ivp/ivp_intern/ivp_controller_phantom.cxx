@@ -232,7 +232,7 @@ void IVP_Controller_Phantom:: mindist_left_volume(class IVP_Mindist *mindist)
 	if (set_of_objects)
 	{
         IVP_Real_Object *other_object;
-		if (object == mindist->get_synapse(0)->get_object())
+		if (mindist->get_synapse(0)->get_object() == object)
 		{
 			other_object = mindist->get_synapse(1)->get_object();
 		}
@@ -254,7 +254,7 @@ void IVP_Controller_Phantom:: mindist_left_volume(class IVP_Mindist *mindist)
 	if (set_of_cores)
 	{
         IVP_Real_Object *other_object;
-		if (object == mindist->get_synapse(0)->get_object())
+		if (mindist->get_synapse(0)->get_object() == object)
 		{
 			other_object = mindist->get_synapse(1)->get_object();
 		}

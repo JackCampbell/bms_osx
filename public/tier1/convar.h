@@ -526,7 +526,8 @@ FORCEINLINE_CVAR const char *ConVar::GetString( void ) const
 	if ( m_nFlags & FCVAR_NEVER_AS_STRING )
 		return "FCVAR_NEVER_AS_STRING";
 
-	return ( m_pParent->m_Value.m_pszString ) ? m_pParent->m_Value.m_pszString : "";
+	char const *str = m_pParent->m_Value.m_pszString;
+	return str ? str : "";
 }
 
 //-----------------------------------------------------------------------------
