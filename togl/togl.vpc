@@ -111,6 +111,7 @@ $Project "togl"
 	{
 		$Lib tier2
 		$Lib mathlib
+		$ImpLib SDL2 [$POSIX]
 	}	
 }
 
