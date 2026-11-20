@@ -63,6 +63,32 @@ index cce779ce1..bee3ce655 100644
  class gbprop_gbuffer_ps30_togl_Dynamic_Index
  {
  private:
+diff --git a/materialsystem/stdshaders/fxctmp9/GBProp_debug_vs30_togl.inc b/materialsystem/stdshaders/fxctmp9/GBProp_debug_vs30_togl.inc
+index 08d71a93e..63536576e 100644
+--- a/materialsystem/stdshaders/fxctmp9/GBProp_debug_vs30_togl.inc
++++ b/materialsystem/stdshaders/fxctmp9/GBProp_debug_vs30_togl.inc
+@@ -66,7 +66,7 @@ public:
+ 		return ( 8 * m_nTREESWAY ) + ( 24 * m_nSEAMLESS ) + 0;
+ 	}
+ };
+-#define shaderStaticTest_gbprop_debug_vs30_togl vsh_forgot_to_set_static_SEAMLESS + 0
++#define shaderStaticTest_gbprop_debug_vs30_togl vsh_forgot_to_set_static_SEAMLESS + vsh_forgot_to_set_static_TREESWAY + 0
+ class gbprop_debug_vs30_togl_Dynamic_Index
+ {
+ private:
+diff --git a/materialsystem/stdshaders/fxctmp9/GBProp_vs30_togl.inc b/materialsystem/stdshaders/fxctmp9/GBProp_vs30_togl.inc
+index 989e6f7eb..7e3f47aed 100644
+--- a/materialsystem/stdshaders/fxctmp9/GBProp_vs30_togl.inc
++++ b/materialsystem/stdshaders/fxctmp9/GBProp_vs30_togl.inc
+@@ -66,7 +66,7 @@ public:
+ 		return ( 24 * m_nTREESWAY ) + ( 72 * m_nSEAMLESS ) + 0;
+ 	}
+ };
+-#define shaderStaticTest_gbprop_vs30_togl vsh_forgot_to_set_static_SEAMLESS + 0
++#define shaderStaticTest_gbprop_vs30_togl vsh_forgot_to_set_static_SEAMLESS + vsh_forgot_to_set_static_TREESWAY + 0
+ class gbprop_vs30_togl_Dynamic_Index
+ {
+ private:
 diff --git a/materialsystem/stdshaders/fxctmp9/GBSkin_GBuffer_ps30_togl.inc b/materialsystem/stdshaders/fxctmp9/GBSkin_GBuffer_ps30_togl.inc
 index b27c5c17d..cd32e7e3c 100644
 --- a/materialsystem/stdshaders/fxctmp9/GBSkin_GBuffer_ps30_togl.inc
@@ -116,7 +142,7 @@ index d5f6e47a6..f522942ce 100644
  {
  private:
 diff --git a/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_bump_ps30.inc b/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_bump_ps30.inc
-index b2428a83b..c9579ac2c 100644
+index b2428a83b..df502058c 100644
 --- a/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_bump_ps30.inc
 +++ b/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_bump_ps30.inc
 @@ -341,7 +341,7 @@ public:
@@ -128,8 +154,17 @@ index b2428a83b..c9579ac2c 100644
  class vertexlit_and_unlit_generic_bump_ps30_Dynamic_Index
  {
  private:
+@@ -484,7 +484,7 @@ public:
+ 		return ( 1 * m_nNUM_LIGHTS ) + ( 5 * m_nAMBIENT_LIGHT ) + ( 10 * m_nFLASHLIGHTSHADOWS ) + ( 20 * m_nCSM_MODE ) + ( 20 * m_nCSM_DEFERRED ) + 0;
+ 	}
+ };
+-#define shaderDynamicTest_vertexlit_and_unlit_generic_bump_ps30 psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + 0
++#define shaderDynamicTest_vertexlit_and_unlit_generic_bump_ps30 psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_CSM_MODE + psh_forgot_to_set_dynamic_CSM_DEFERRED + 0
+ 
+ static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_bump_ps30[5] = 
+ {
 diff --git a/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_ps30.inc b/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_ps30.inc
-index cf1b936dd..88c9104a6 100644
+index cf1b936dd..75d3fcbb0 100644
 --- a/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_ps30.inc
 +++ b/materialsystem/stdshaders/fxctmp9/vertexlit_and_unlit_generic_ps30.inc
 @@ -566,7 +566,7 @@ public:
@@ -141,3 +176,34 @@ index cf1b936dd..88c9104a6 100644
  class vertexlit_and_unlit_generic_ps30_Dynamic_Index
  {
  private:
+@@ -734,7 +734,7 @@ public:
+ 		return ( 1 * m_nLIGHTING_PREVIEW ) + ( 2 * m_nFLASHLIGHTSHADOWS ) + ( 4 * m_nSTATIC_LIGHT_LIGHTMAP ) + ( 8 * m_nDEBUG_LUXELS ) + ( 16 * m_nCSM_MODE ) + ( 16 * m_nCSM_DEFERRED ) + 0;
+ 	}
+ };
+-#define shaderDynamicTest_vertexlit_and_unlit_generic_ps30 psh_forgot_to_set_dynamic_LIGHTING_PREVIEW + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_STATIC_LIGHT_LIGHTMAP + psh_forgot_to_set_dynamic_DEBUG_LUXELS + 0
++#define shaderDynamicTest_vertexlit_and_unlit_generic_ps30 psh_forgot_to_set_dynamic_LIGHTING_PREVIEW + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_STATIC_LIGHT_LIGHTMAP + psh_forgot_to_set_dynamic_DEBUG_LUXELS + psh_forgot_to_set_dynamic_CSM_MODE + psh_forgot_to_set_dynamic_CSM_DEFERRED + 0
+ 
+ static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_ps30[6] = 
+ {
+diff --git a/materialsystem/stdshaders/gbbrush.cpp b/materialsystem/stdshaders/gbbrush.cpp
+index 8c805b46e..f062bb62b 100644
+--- a/materialsystem/stdshaders/gbbrush.cpp
++++ b/materialsystem/stdshaders/gbbrush.cpp
+@@ -329,7 +329,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_gbuffer_ps30_togl );
+ 
+-		int nPixelFogCombo = pShaderAPI->GetPixelFogCombo();
++		int nPixelFogCombo = pShaderAPI->GetPixelFogCombo(); NOTE_UNUSED( nPixelFogCombo );
+ 
+ 		float vGBufferParams[4] = { 0.694f, 0.0f, 0.0f, ( pShaderAPI->GetPixelFogCombo() == 1 ) ? 1.0f : 0.0f };
+ 		if ( !bIsAlphaTested )
+@@ -397,7 +397,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
+ 		float fDetailBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
+ 
+ 		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() &&
+-			!g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() && pShaderAPI && pShaderAPI->IsCascadedShadowMapping();
++			!g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() && pShaderAPI && pShaderAPI->IsCascadedShadowMapping(); NOTE_UNUSED( bCSMEnabled );
+ 
+ 		if ( pShaderShadow || bNeedRegenStaticCmds )
+ 		{
