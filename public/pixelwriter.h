@@ -161,7 +161,7 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
 		m_GMask = 0xFFFF;
 		m_BMask = 0x0;
 		m_AMask = 0x0;
-		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
+		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
 	case IMAGE_FORMAT_RGBA16161616F:

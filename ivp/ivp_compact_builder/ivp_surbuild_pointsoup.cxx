@@ -360,7 +360,7 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::try_to_build_convex_ledge_from_
         intp in = intp(point_indizes.element_at(i0));
 		if (skip_list[in]) goto no_point_skipped;
 		IVP_U_Point *p2 = plane->points.element_at( i0 );
-		IVP_DOUBLE dist = plane->points.element_at( 0 )->quad_distance_to(p2);
+		IVP_DOUBLE dist = IVP_Inline_Math::ivp_sqrtf(plane->points.element_at( 0 )->quad_distance_to(p2));
 		if (dist > max_dist){
 		  max_index = i0;
 		  max_dist = dist;
@@ -372,7 +372,7 @@ IVP_Compact_Ledge *IVP_SurfaceBuilder_Pointsoup::try_to_build_convex_ledge_from_
 		  for (int i1 = 0; i1 < point_indizes.len(); i1++){
 		    *skip_point = IVP_TRUE;
 		    IVP_U_Point *p2 = plane->points.element_at( i1 );
-		    IVP_DOUBLE dist = plane->points.element_at( max_index )->quad_distance_to(p2);
+		    IVP_DOUBLE dist = IVP_Inline_Math::ivp_sqrtf(plane->points.element_at( max_index )->quad_distance_to(p2));
 		    if (dist > max_dist){
 		      max_index2 = i1;
 		      max_dist = dist;

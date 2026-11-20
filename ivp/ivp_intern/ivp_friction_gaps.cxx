@@ -944,7 +944,9 @@ void debug_out_friction_system(IVP_Friction_System *fr_sys)
 	if(syn0->get_status() !=IVP_ST_POINT){
 	    syn0=syn1;
 	}
+#line 953
 	CORE; // no calc_object_coords should be used
+#line 948
 	//syn0->calc_object_coords(&obj_p);
 	IVP_U_Matrix *mat;
 	mat=&syn0->get_object()->physical_core->m_world_f_core_last_psi;
@@ -1183,11 +1185,16 @@ void IVP_Friction_System::do_friction_system(const IVP_Event_Sim *es_in)
     this->do_pushes_distance_keepers(es_in);  // do local constraint pushes
 #endif
 
-    if((this->friction_dist_number - this->complex_not_necessary_number) > IVP_MAX_FRICTION_MATRIX) {
-	this->static_fr_oversized_matrix_panic();
-	my_mem->end_memory_transaction();
-	return;    
-    }
+	if((this->friction_dist_number - this->complex_not_necessary_number) > IVP_MAX_FRICTION_MATRIX) 
+	{
+		IVP_Anomaly_Manager *am = l_environment->get_anomaly_manager();
+		if ( am->max_contacts_exceeded_check_freezing( (IVP_Core **)cores_of_friction_system.elems, cores_of_friction_system.len() ) )
+		{
+			this->static_fr_oversized_matrix_panic();
+			my_mem->end_memory_transaction();
+			return;
+		}
+	}
     
     IVP_Friction_Solver fr_solver(this,es_in);
 

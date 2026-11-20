@@ -89,6 +89,7 @@ enum CreateTextureFlags_t
 	TEXTURE_CREATE_UNFILTERABLE_OK     = 0x1000,
 	TEXTURE_CREATE_CANCONVERTFORMAT    = 0x2000,	// 360 only, allow format conversions at load
 	TEXTURE_CREATE_SRGB                = 0x4000,	// Posix/GL only, for textures which are SRGB-readable
+	TEXTURE_CREATE_SHAREABLE           = 0x8000,	// shared with another device; implies TEXTURE_CREATE_RENDERTARGET
 
 };
 
