@@ -234,9 +234,7 @@ void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
 		return;
 	}
 
-	const Vector &vecVelocity = GetAbsVelocity();
-	bool bValid = vecVelocity.IsValid();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( GetAbsVelocity().IsValid() )
 	{
 		vecTarget = GetAbsOrigin() + GetAbsVelocity() * 2.0f;
 		VectorAngles( GetAbsVelocity(), m_vDrunkAngles );

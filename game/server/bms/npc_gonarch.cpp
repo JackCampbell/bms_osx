@@ -1171,6 +1171,9 @@ void CNPC_Gonarch::Spawn()
 
 	switch ( m_tGSState )
 	{
+	case GONARCHSTATE_CUSTOM_AI:
+		m_iHealth = sk_gonarch_health_custom_ai.GetFloat();
+		break;
 	case GONARCHSTATE_FINAL_ARENA:
 	case GONARCHSTATE_NOT_USED:
 		m_iHealth = sk_gonarch_health3.GetFloat();
@@ -2332,9 +2335,6 @@ int CNPC_Gonarch::SelectSchedule()
 		}
 		return SCHED_IDLE_STAND;
 
-	default:
-		return SelectScheduleDefault();
-
 	case GONARCHSTATE_PHASE2_CHASEMAP:
 		return SelectScheduleChase();
 
@@ -2367,10 +2367,6 @@ int CNPC_Gonarch::SelectSchedule()
 		}
 		return SCHED_GONARCH_IDLE_INTERRUPTABLE;
 
-	case GONARCHSTATE_SUMMON:
-		m_iNumLiveCrabs = 0;
-		return SCHED_GONARCH_SUMMON;
-
 	case GONARCHSTATE_CHASE:
 		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 			return SCHED_GONARCH_MELEE_ATTACK1;
@@ -2379,6 +2375,10 @@ int CNPC_Gonarch::SelectSchedule()
 			return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
 
 		return SCHED_GONARCH_TAUNT;
+
+	case GONARCHSTATE_SUMMON:
+		m_iNumLiveCrabs = 0;
+		return SCHED_GONARCH_SUMMON;
 
 	case GONARCHSTATE_MORTAR:
 		if ( gpGlobals->curtime > m_fSpecialInterruptTime )
@@ -2483,6 +2483,9 @@ int CNPC_Gonarch::SelectSchedule()
 
 	case GONARCHSTATE_GONA_RUN_TO_CAVE:
 		return SelectScheduleMapACaveRun();
+
+	default:
+		return SelectScheduleDefault();
 	}
 }
 
@@ -5387,6 +5390,9 @@ int CNPC_Gonarch::SelectScheduleMapACaveRun()
 			case GON_ATK_SHOCKWAVE:
 				return SCHED_GONARCH_SHOCK_WAVE;
 
+			case GON_ATK_4:
+				return SCHED_GONARCH_MELEE_ATTACK1;
+
 			case GON_ATK_SPIT:
 				{
 					static int staticTEmp = 0;
@@ -5396,9 +5402,6 @@ int CNPC_Gonarch::SelectScheduleMapACaveRun()
 
 			case GON_ATK_SUMMON:
 				return SCHED_GONARCH_SUMMON;
-
-			case GON_ATK_4:
-				return SCHED_GONARCH_MELEE_ATTACK1;
 
 			default:
 				return SCHED_GONARCH_CHASE_MAPA_CAVES;
@@ -5798,7 +5801,7 @@ void CNPC_Gonarch::LaunchBallSpit( void )
 	}
 
 	CBaseEntity *pEnemy = GetEnemy();
-	const Vector &vecEnemyOrigin = pEnemy->GetAbsOrigin();
+	Vector vecEnemyOrigin = pEnemy->GetAbsOrigin();
 	myParams.m_flEnemyDist = ( vecEnemyOrigin - GetAbsOrigin() ).Length();
 #line 5794
 
@@ -5842,12 +5845,13 @@ void CNPC_Gonarch::LaunchBallSpitWave( void )
 	if ( idBallSpitWave < 0 )
 		idBallSpitWave = LookupAttachment( "ball_spit_wave" );
 
-	CBaseEntity *pEnemy = GetEnemy();
-	Vector vecPredicted;
-	UTIL_PredictedPosition( pEnemy, 0.5f, &vecPredicted );
-	myParams.m_flEnemyDist = ( vecPredicted - GetAbsOrigin() ).Length();
-
 	{
+		CBaseEntity *pEnemy = GetEnemy();
+		Vector vecPredicted;
+		UTIL_PredictedPosition( pEnemy, 0.5f, &vecPredicted );
+		Vector vecDiff = vecPredicted;
+		myParams.m_flEnemyDist = ( vecDiff - GetAbsOrigin() ).Length();
+
 		Vector vecStart, vecTarget, vecVelocity;
 		bool bResult = CalculateBallWaveLocation( idBallSpitWave, pEnemy, vecStart, vecTarget, vecVelocity );
 		m_hBallSpitTarget = NULL;
@@ -6394,7 +6398,7 @@ void CNPC_Gonarch::Shove( void )
 	// If the target's still inside the shove cone, ensure we hit him	
 	Vector vecForward, vecEnd;
 	AngleVectors( GetAbsAngles(), &vecForward );
-  	float flDistSqr = ( pTarget->WorldSpaceCenter() - WorldSpaceCenter() ).LengthSqr();
+  	float flDistSqr = pTarget->WorldSpaceCenter().DistToSqr( WorldSpaceCenter() );
   	Vector2D v2LOS = ( pTarget->WorldSpaceCenter() - WorldSpaceCenter() ).AsVector2D();
   	Vector2DNormalize(v2LOS);
   	float flDot	= DotProduct2D (v2LOS, vecForward.AsVector2D() );
@@ -6421,7 +6425,7 @@ void CNPC_Gonarch::Shove( void )
 
 	if ( pHurt )
 	{
-		Vector	traceDir = ( tr.endpos - tr.startpos );
+		Vector	traceDir = tr.endpos - tr.startpos;
 		VectorNormalize( traceDir );
 
 		// Generate enough force to make a 75kg guy move away at 600 in/sec
@@ -7905,13 +7909,12 @@ void CNPC_Gonarch::CalculateMortarFractalTargets( void )
 	if ( IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_ACID ) || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
 		flScale = sk_gonarch_spit_multi_bomb_target_scale_acid.GetFloat();
 
-	int i;
 	float flOuter = ( RandomFloat( 0, 1 ) * 0.5f + 1.4f ) * flScale;
 	float flInner = ( RandomFloat( 0, 1 ) * 0.1f + 0.9f ) * flScale;
 	Vector vecOrigin = vec3_origin;
 #line 7901
 	int iOuterOffset = RandomInt( 0, 360 );
-	for ( i = 0; i < 360; i += 120 )
+	for ( int i = 0; i < 360; i += 120 )
 	{
 		float flAngle = DEG2RAD( i + iOuterOffset );
 		float flOuterX = cosf( flAngle ) * flOuter;
@@ -8355,7 +8358,8 @@ void CNPC_Gonarch::ChargeDamage( CBaseEntity *pTarget )
 		//Kick the player angles
 		pPlayer->ViewPunch( UTIL_QAngleFromConVar( sk_gonarch_viewpunch_charge ) );	
 
-		Vector	dir = pPlayer->WorldSpaceCenter() - WorldSpaceCenter();
+		Vector	dir;
+		VectorSubtract( pPlayer->WorldSpaceCenter(), WorldSpaceCenter(), dir );
 		VectorNormalize( dir );
 		dir.z = 0.0f;
 		
