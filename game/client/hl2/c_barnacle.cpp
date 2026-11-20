@@ -54,28 +54,18 @@ public:
 	}
 
 	void	OnDataChanged( DataUpdateType_t updateType );
-	void	InitTonguePhysics( void );
+	inline void	InitTonguePhysics( void );
 	void	ClientThink( void );
-	void	StandardBlendingRules( CStudioHdr *pStudioHdr, Vector pos[], Quaternion q[], float currentTime, int boneMask );
+	void	StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternion q[], float currentTime, int boneMask );
+	void	UpdateSlimeEffect( void );
 
 	void	SetVecTip( const float *pPosition );
 	void	SetAltitude( float flAltitude );
 
 	// Purpose: 
-	void	ComputeVisualTipPoint( Vector *pTip );
-
-protected:
-	Vector	m_vecTipPrevious;
-	Vector	m_vecRoot;
-	Vector	m_vecTip;
-	Vector  m_vecTipDrawOffset;
+	inline void	ComputeVisualTipPoint( Vector *pTip );
 
 private:
-	// Tongue points
-	float	m_flAltitude;
-	Vector	m_vecTonguePoints[BARNACLE_TONGUE_POINTS];
-	CRopePhysics<BARNACLE_TONGUE_POINTS>	m_TonguePhysics;
-
 	// Tongue physics delegate
 	class CBarnaclePhysicsDelegate : public CSimplePhysics::IHelper
 	{
@@ -87,6 +77,21 @@ private:
 	};
 	friend class CBarnaclePhysicsDelegate;
 	CBarnaclePhysicsDelegate	m_PhysicsDelegate;
+
+	// Tongue points
+	CRopePhysics<BARNACLE_TONGUE_POINTS>	m_TonguePhysics;
+	float	m_flAltitude;
+	Vector	m_vecTonguePoints[BARNACLE_TONGUE_POINTS];
+
+protected:
+	Vector	m_vecTipPrevious;
+	Vector	m_vecRoot;
+	Vector	m_vecTip;
+	Vector  m_vecTipDrawOffset;
+
+private:
+	CNewParticleEffect *m_pSlimeEffect;
+	int m_iInnardsAttachment;
 
 private:
 	C_NPC_Barnacle( const C_NPC_Barnacle & ); // not defined, not accessible
@@ -128,6 +133,8 @@ void C_NPC_Barnacle::OnDataChanged( DataUpdateType_t updateType )
 		SetNextClientThink( CLIENT_THINK_ALWAYS );
 		return;
 	}
+
+	m_iInnardsAttachment = LookupAttachment( "innards" );
 }
 
 
@@ -183,6 +190,36 @@ void C_NPC_Barnacle::InitTonguePhysics( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void C_NPC_Barnacle::UpdateSlimeEffect( void )
+{
+	if ( !m_pSlimeEffect )
+	{
+		m_pSlimeEffect = ParticleProp()->Create( "barnacle_slime", PATTACH_ABSORIGIN_FOLLOW );
+		if ( !m_pSlimeEffect )
+		{
+			SetNextClientThink( CLIENT_THINK_NEVER );
+			return;
+		}
+	}
+
+	Vector vecOrigin;
+	QAngle angAngles;
+	GetAttachment( m_iInnardsAttachment, vecOrigin, angAngles );
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
+
+	trace_t tr;
+	UTIL_TraceLine( vecOrigin, vecOrigin + Vector( 0, 0, -MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+
+	m_pSlimeEffect->SetControlPoint( 0, vecOrigin );
+	m_pSlimeEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+
+	VectorVectors( tr.plane.normal, vecRight, vecUp );
+	m_pSlimeEffect->SetControlPoint( 1, tr.endpos );
+	m_pSlimeEffect->SetControlPointOrientation( 0, tr.plane.normal, vecRight, vecUp );
+}
+
 void C_NPC_Barnacle::ClientThink( void )
 {
 	m_TonguePhysics.Simulate( gpGlobals->frametime );
@@ -193,7 +230,9 @@ void C_NPC_Barnacle::ClientThink( void )
 	// Necessary because ComputeVisualTipPoint depends on m_vecTipPrevious
 	Vector vecTemp;
 	ComputeVisualTipPoint( &vecTemp );
-	m_vecTipPrevious = vecTemp; 
+	m_vecTipPrevious = vecTemp;
+
+	UpdateSlimeEffect();
 }
 
 

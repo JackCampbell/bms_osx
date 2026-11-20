@@ -5,10 +5,11 @@
 //=============================================================================
 
 #include "cbase.h"
+#include "c_props.h"
 
-class C_PropScalable : public C_BaseAnimating
+class C_PropScalable : public C_DynamicProp
 {
-	DECLARE_CLASS( C_PropScalable, C_BaseAnimating );
+	DECLARE_CLASS( C_PropScalable, C_DynamicProp );
 	DECLARE_CLIENTCLASS();
 	DECLARE_DATADESC();
 

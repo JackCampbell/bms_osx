@@ -92,7 +92,7 @@ bool GetHWMExpressionFileName( const char *pFilename, char *pHWMFilename )
 
 	// Find the hardware morph scene name and pass that along as well.
 	char szExpression[MAX_PATH];
-	V_strcpy( szExpression, pFilename );
+	V_strcpy_safe( szExpression, pFilename );
 
 	char szExpressionHWM[MAX_PATH];
 	szExpressionHWM[0] = '\0';
@@ -228,7 +228,7 @@ void C_BaseFlex::StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quaternio
 {
 	BaseClass::StandardBlendingRules( hdr, pos, q, currentTime, boneMask );
 
-#ifdef HL2_CLIENT_DLL
+#if 0 // def HL2_CLIENT_DLL
 	// shift pelvis, rotate body
 	if (hdr->GetNumIKChains() != 0 && (m_vecShift.x != 0.0 || m_vecShift.y != 0.0))
 	{
@@ -439,13 +439,13 @@ void *CFlexSceneFileManager::FindSceneFile( IHasLocalToGlobalFlexSettings *insta
 {
 	char szFilename[MAX_PATH];
 	Assert( V_strlen( filename ) < MAX_PATH );
-	V_strcpy( szFilename, filename );
+	V_strcpy_safe( szFilename, filename );
 	
 #if defined( TF_CLIENT_DLL )	
 	char szHWMFilename[MAX_PATH];
 	if ( GetHWMExpressionFileName( szFilename, szHWMFilename ) )
 	{
-		V_strcpy( szFilename, szHWMFilename );
+		V_strcpy_safe( szFilename, szHWMFilename );
 	}
 #endif
 
@@ -1157,7 +1157,7 @@ void C_BaseFlex::SetupWeights( const matrix3x4_t *pBoneToWorld, int nFlexWeightC
 {
 	// hack in an initialization
 	LinkToGlobalFlexControllers( GetModelPtr() );
-	m_iBlink = AddGlobalFlexController( "UH" );
+	// m_iBlink = AddGlobalFlexController( "UH" );
 
 	if ( SetupGlobalWeights( pBoneToWorld, nFlexWeightCount, pFlexWeights, pFlexDelayedWeights ) )
 	{
@@ -1705,8 +1705,7 @@ void C_BaseFlex::ProcessSceneEvents( bool bFlexEvents )
 		return;
 	}
 
-	// slowly decay to netural expression
-
+#if 0 // slowly decay to netural expression
 	if ( bFlexEvents )
 	{
 		for ( LocalFlexController_t i = LocalFlexController_t(0); i < GetNumFlexControllers(); i++)
@@ -1714,6 +1713,7 @@ void C_BaseFlex::ProcessSceneEvents( bool bFlexEvents )
 			SetFlexWeight( i, GetFlexWeight( i ) * 0.95 );
 		}
 	}
+#endif
 
 	// Iterate SceneEvents and look for active slots
 	for ( int i = 0; i < m_SceneEvents.Count(); i++ )

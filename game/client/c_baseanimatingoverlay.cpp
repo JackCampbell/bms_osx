@@ -512,6 +512,8 @@ void C_BaseAnimatingOverlay::AccumulateLayers( IBoneSetup &boneSetup, Vector pos
 	}
 }
 
+extern mstudioevent_t *GetEventIndexForSequence( mstudioseqdesc_t &seqdesc );
+
 void C_BaseAnimatingOverlay::DoAnimationEvents( CStudioHdr *pStudioHdr )
 {
 	if ( !pStudioHdr || !pStudioHdr->SequencesAvailable() )
@@ -564,7 +566,7 @@ void C_BaseAnimatingOverlay::DoAnimationEvents( CStudioHdr *pStudioHdr )
 			}
 		}
 
-		mstudioevent_t *pevent = seqdesc.pEvent( 0 );
+		mstudioevent_t *pevent = GetEventIndexForSequence( seqdesc );
 
 		// This makes sure events that occur at the end of a sequence occur are
 		// sent before events that occur at the beginning of a sequence.

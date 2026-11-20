@@ -18,7 +18,8 @@
 #include "fx_quad.h"
 #include "fx_line.h"
 #include "fx_water.h"
-
+#include "bms/bms_codelights.h"
+#line 22
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -170,6 +171,11 @@ float C_BaseExplosionEffect::ScaleForceByDeviation( Vector &deviant, Vector &sou
 //-----------------------------------------------------------------------------
 void C_BaseExplosionEffect::Create( const Vector &position, float force, float scale, int flags )
 {
+	PrecacheParticleSystem( "grenade_explosion_01" );
+	PrecacheParticleSystem( "xen_barrel_cactus_explosion" );
+	PrecacheParticleSystem( "grenade_explosion_01" );
+	PrecacheParticleSystem( "xen_barrel_cactus_explosion_underwater" );
+
 	m_vecOrigin = position;
 	m_fFlags	= flags;
 
@@ -185,13 +191,18 @@ void C_BaseExplosionEffect::Create( const Vector &position, float force, float s
 
 	if ( scale != 0 )
 	{
-		// UNDONE: Make core size parametric to scale or remove scale?
-		CreateCore();
+		bool bUnderwater = ( enginetrace->GetPointContents( m_vecOrigin, CONTENTS_WATER ) & CONTENTS_WATER ) != 0;
+		bool bXenBarrel = ( m_fFlags & 0x100 ) != 0;
+		const char *pszEffect = bUnderwater
+			? ( bXenBarrel ? "xen_barrel_cactus_explosion_underwater" : "grenade_explosion_01" )
+			: ( bXenBarrel ? "xen_barrel_cactus_explosion" : "grenade_explosion_01" );
+		DispatchParticleEffect( pszEffect, m_vecOrigin, vec3_angle );
 	}
 
 	CreateDebris();
-	//FIXME: CreateDynamicLight();
+	CreateDynamicLight();
 	CreateMisc();
+#line 195
 }
 
 //-----------------------------------------------------------------------------
@@ -700,16 +711,29 @@ void C_BaseExplosionEffect::CreateDynamicLight( void )
 	if ( m_fFlags & TE_EXPLFLAG_NODLIGHTS )
 		return;
 
-	dlight_t *dl = effects->CL_AllocDlight( 0 );
-	
-	VectorCopy (m_vecOrigin, dl->origin);
-	
-	dl->decay	= 200;
-	dl->radius	= 255;
-	dl->color.r = 255;
-	dl->color.g = 220;
-	dl->color.b = 128;
-	dl->die		= gpGlobals->curtime + 0.1f;
+	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+	if ( pLight )
+	{
+		pLight->m_bActive = true;
+		pLight->m_nUnknown34[1] = 2;
+		CodeLightSetOrigin( pLight, m_vecOrigin );
+		pLight->m_vecColor.x = GammaToLinearFullRange( 1.0f - RandomFloat( 0.0f, 1.0f ) * 0.175f );
+		pLight->m_vecColor.y = GammaToLinearFullRange( ( 1.0f - RandomFloat( 0.0f, 1.0f ) * 0.175f ) * 0.625f );
+		pLight->m_vecColor.z = GammaToLinearFullRange( ( 1.0f - RandomFloat( 0.0f, 1.0f ) * 0.175f ) * 0.25f );
+		pLight->m_flMaxDist = 8192.0f;
+		pLight->m_Fades[1].m_bActive = true;
+		pLight->m_Fades[1].m_flValue = -16384.0f;
+		pLight->m_Fades[1].m_flMax = 0.0f;
+		pLight->m_Fades[1].m_flMin = 8192.0f;
+		pLight->m_flRange = 384.0f;
+		pLight->m_Fades[0].m_bActive = true;
+		pLight->m_Fades[0].m_flValue = 1280.0f;
+		pLight->m_Fades[0].m_flMax = 384.0f;
+		pLight->m_Fades[0].m_flMin = 1024.0f;
+		CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.5f;
+		g_NewRenderer.AddCodeLight( pLight );
+	}
+#line 713
 }
 
 //-----------------------------------------------------------------------------
@@ -893,7 +917,7 @@ C_WaterExplosionEffect &WaterExplosionEffect( void )
 	return C_WaterExplosionEffect::Instance(); 
 }
 
-#define	MAX_WATER_SURFACE_DISTANCE	512
+#define	MAX_WATER_SURFACE_DISTANCE	1536
 
 //-----------------------------------------------------------------------------
 // Purpose: 

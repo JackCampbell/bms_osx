@@ -27,6 +27,7 @@ END_RECV_TABLE()
 C_BreakableProp::C_BreakableProp( void )
 {
 	m_takedamage = DAMAGE_YES;
+	m_bClientPhysics = false;
 }
 
 //-----------------------------------------------------------------------------

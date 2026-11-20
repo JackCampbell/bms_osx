@@ -35,7 +35,9 @@
 #include "c_te_effect_dispatch.h"
 #include "c_props.h"
 #include "c_basedoor.h"
-
+#include "bms/bms_codelights.h"
+#include "bms_gib_manager_client.h"
+#line 39
 // NOTE: Always include this last!
 #include "tier0/memdbgon.h"
 
@@ -572,13 +574,21 @@ bool C_LocalTempEntity::Frame( float frametime, int framenumber )
 
 	if ( (flags & FTENT_FLICKER) && framenumber == m_nFlickerFrame )
 	{
-		dlight_t *dl = effects->CL_AllocDlight (LIGHT_INDEX_TE_DYNAMIC);
-		VectorCopy (GetLocalOrigin(), dl->origin);
-		dl->radius = 60;
-		dl->color.r = 255;
-		dl->color.g = 120;
-		dl->color.b = 0;
-		dl->die = gpGlobals->curtime + 0.01;
+		newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+		if ( pLight )
+		{
+			pLight->m_bActive = true;
+			pLight->m_nUnknown34[1] = 0;
+			CodeLightSetOrigin( pLight, GetLocalOrigin() );
+			pLight->m_flRange = 60.0f;
+			pLight->m_vecColor.x = GammaToLinearFullRange( 255 / 255.0f );
+			pLight->m_vecColor.y = GammaToLinearFullRange( 120 / 255.0f );
+			pLight->m_vecColor.z = GammaToLinearFullRange( 0 / 255.0f );
+			pLight->m_flMaxDist = 256.0f;
+			CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.01;
+			g_NewRenderer.AddCodeLight( pLight );
+		}
+#line 582
 	}
 
 	if ( flags & FTENT_SMOKETRAIL )
@@ -1108,6 +1118,7 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 
 	if ( !model )
 	{
+		ClientEntityList().AddToDeleteList( pEntity );
 		DevMsg("CTempEnts::PhysicsProp: model index %i not found\n", modelindex );
 		return;
 	}
@@ -1119,9 +1130,18 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 	pEntity->SetPhysicsMode( PHYSICS_MULTIPLAYER_CLIENTSIDE );
 	pEntity->SetEffects( effects );
 
-	if ( !pEntity->Initialize() )
+	if ( flags & 2 )
 	{
-		pEntity->Release();
+		if ( BlackMesaGibManager()->ShouldSuppressGib( pEntity, 0 ) || !pEntity->Initialize() )
+		{
+			ClientEntityList().AddToDeleteList( pEntity );
+			return;
+		}
+		BlackMesaGibManager()->AddGib( pEntity, 0 );
+	}
+	else if ( !pEntity->Initialize() )
+	{
+		ClientEntityList().AddToDeleteList( pEntity );
 		return;
 	}
 
@@ -1134,7 +1154,7 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 	else
 	{
 		// failed to create a physics object
-		pEntity->Release();
+		ClientEntityList().AddToDeleteList( pEntity );
 		return;
 	}
 
@@ -2213,7 +2233,7 @@ void CTempEnts::PlaySound ( C_LocalTempEntity *pTemp, float damp )
 #endif
 	}
 
-	zvel = abs( pTemp->GetVelocity()[2] );
+	zvel = fabsf( pTemp->GetVelocity()[2] );
 		
 	// only play one out of every n
 
@@ -2781,18 +2801,25 @@ void CTempEnts::MuzzleFlash_Combine_NPC( ClientEntityHandle_t hEntity, int attac
 		C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( hEntity );
 		if ( pEnt )
 		{
-			dlight_t *el = effects->CL_AllocElight( LIGHT_INDEX_MUZZLEFLASH + pEnt->entindex() );
-
-			el->origin	= origin;
-
-			el->color.r = 64;
-			el->color.g = 128;
-			el->color.b = 255;
-			el->color.exponent = 5;
-
-			el->radius	= random->RandomInt( 32, 128 );
-			el->decay	= el->radius / 0.05f;
-			el->die		= gpGlobals->curtime + 0.05f;
+			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+			if ( pLight )
+			{
+				pLight->m_bActive = true;
+				pLight->m_nUnknown34[1] = 0;
+				CodeLightSetOrigin( pLight, origin );
+				pLight->m_vecColor.x = GammaToLinearFullRange( 64 / 255.0f );
+				pLight->m_vecColor.y = GammaToLinearFullRange( 128 / 255.0f );
+				pLight->m_vecColor.z = GammaToLinearFullRange( 255 / 255.0f );
+				pLight->m_flMaxDist = 512.0f;
+				pLight->m_flRange = random->RandomInt( 32, 128 );
+				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.05f;
+				pLight->m_Fades[1].m_bActive = true;
+				pLight->m_Fades[1].m_flValue = -pLight->m_flMaxDist / 0.05f;
+				pLight->m_Fades[1].m_flMax = 0.0f;
+				pLight->m_Fades[1].m_flMin = pLight->m_flMaxDist;
+				g_NewRenderer.AddCodeLight( pLight );
+			}
+#line 2796
 		}
 	}
 }

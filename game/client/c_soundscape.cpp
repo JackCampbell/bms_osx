@@ -27,12 +27,77 @@ const float DEFAULT_SOUND_RADIUS = 36.0f;
 // Keep an array of all looping sounds so they can be faded in/out
 // OPTIMIZE: Get a handle/pointer to the engine's sound channel instead 
 //			of searching each frame!
+enum soundfadestyle_t
+{
+	FADE_VOLUME_LINEAR = 0,
+	FADE_VOLUME_SINE = 1,
+};
+
+// contains a set of data to implement a simple envelope to fade in/out sounds
+struct soundfader_t
+{
+	float m_flCurrent;
+	float m_flTarget;
+	float m_flRate;
+	float m_flStart;
+	float m_flFadeT;
+	int	m_nType;
+
+	bool IsFading()
+	{
+		return ( m_flCurrent != m_flTarget ) ? true : false;
+	}
+
+	void FadeToValue( float flTarget, float flRate, soundfadestyle_t fadeType )
+	{
+		m_flStart = m_flCurrent;
+		m_flFadeT = 0;
+		m_flTarget = flTarget;
+		m_flRate = flRate;
+		m_nType = fadeType;
+	}
+
+	void ForceToTargetValue( float flTarget )
+	{
+		m_flFadeT = 1.0f;
+		m_flCurrent = m_flTarget = flTarget;
+		m_flRate = 0;
+	}
+
+	void UpdateFade( float flDt )
+	{
+		m_flFadeT += flDt * m_flRate;
+		if ( m_flFadeT >= 1.0f )
+		{
+			ForceToTargetValue( m_flTarget );
+			return;
+		}
+		float flFactor = m_flFadeT;
+		float flDelta = m_flTarget - m_flStart;
+		switch ( m_nType )
+		{
+		case FADE_VOLUME_LINEAR:
+			break;
+		case FADE_VOLUME_SINE:
+			if ( flDelta >= 0 )
+			{
+				flFactor = sin( m_flFadeT * M_PI * 0.5f );
+			}
+			else
+			{
+				flFactor = 1.0f - cos( m_flFadeT * M_PI * 0.5f );
+			}
+			break;
+		}
+		m_flCurrent = m_flStart + flDelta * flFactor;
+	}
+};
+
 struct loopingsound_t
 {
 	Vector		position;		// position (if !isAmbient)
 	const char *pWaveName;		// name of the wave file
-	float		volumeTarget;	// target volume level (fading towards this)
-	float		volumeCurrent;	// current volume level
+	soundfader_t m_volume;
 	soundlevel_t soundlevel;	// sound level (if !isAmbient)
 	int			pitch;			// pitch shift
 	int			id;				// Used to fade out sounds that don't belong to the most current setting
@@ -40,6 +105,14 @@ struct loopingsound_t
 };
 
 ConVar soundscape_fadetime( "soundscape_fadetime", "3.0", FCVAR_CHEAT, "Time to crossfade sound effects between soundscapes" );
+
+float GetSoundscapeFadeRate()
+{
+	float flFadeTime = soundscape_fadetime.GetFloat();
+	float flFadeRate = 1.0f / (flFadeTime > 0 ? flFadeTime : 3.0f);
+
+	return flFadeRate;
+}
 
 #include "interval.h"
 
@@ -73,6 +146,7 @@ struct subsoundscapeparams_t
 	bool	allowDSP;
 	bool	wroteSoundMixer;
 	bool	wroteDSPVolume;
+	float	flFadeRate;
 };
 
 class C_SoundscapeSystem : public CBaseGameSystemPerFrame
@@ -170,11 +244,11 @@ public:
 	}
 	void DevReportSoundscapeName( int index );
 	void UpdateLoopingSounds( float frametime );
-	int AddLoopingAmbient( const char *pSoundName, float volume, int pitch );
+	int AddLoopingAmbient( const char *pSoundName, float volume, int pitch, float flFadeRate );
 	void UpdateLoopingSound( loopingsound_t &loopSound );
 	void StopLoopingSound( loopingsound_t &loopSound );
 	int AddLoopingSound( const char *pSoundName, bool isAmbient, float volume, 
-		soundlevel_t soundLevel, int pitch, const Vector &position );
+		soundlevel_t soundLevel, int pitch, const Vector &position, float flFadeRate );
 	int AddRandomSound( const randomsound_t &sound );
 	void PlayRandomSound( randomsound_t &sound );
 	void UpdateRandomSounds( float gameClock );
@@ -206,6 +280,8 @@ public:
 	void ProcessSoundMixer( KeyValues *pSoundMixer, subsoundscapeparams_t &params );
 	// "dsp_volume"
 	void ProcessDSPVolume( KeyValues *pKey, subsoundscapeparams_t &params );
+	// "fadetime"
+	void ProcessSoundscapeFadetime( KeyValues *pKey, subsoundscapeparams_t &params );
 
 
 private:
@@ -509,10 +585,10 @@ void C_SoundscapeSystem::UpdateLoopingSounds( float frametime )
 		fadeCount--;
 		loopingsound_t &sound = m_loopingSounds[fadeCount];
 
-		if ( sound.volumeCurrent != sound.volumeTarget )
+		if ( sound.m_volume.IsFading() )
 		{
-			sound.volumeCurrent = Approach( sound.volumeTarget, sound.volumeCurrent, amount );
-			if ( sound.volumeTarget == 0 && sound.volumeCurrent == 0 )
+			sound.m_volume.UpdateFade( frametime );
+			if ( sound.m_volume.m_flTarget == 0 && sound.m_volume.m_flCurrent == 0 )
 			{
 				// sound is done, remove from list.
 				StopLoopingSound( sound );
@@ -582,15 +658,19 @@ void C_SoundscapeSystem::StartNewSoundscape( KeyValues *pSoundscape )
 {
 	int i;
 
+	float flFadeRate = GetSoundscapeFadeRate();
+
 	// Reset the system
 	// fade out the current loops
+	// save off the count of old looping sounds
+	int nOldLoopingSoundMax = m_loopingSounds.Count()-1;
 	for ( i = m_loopingSounds.Count()-1; i >= 0; --i )
 	{
-		m_loopingSounds[i].volumeTarget = 0;
+		m_loopingSounds[i].m_volume.FadeToValue( 0, flFadeRate, FADE_VOLUME_SINE );
 		if ( !pSoundscape )
 		{
 			// if we're cancelling the soundscape, stop the sound immediately
-			m_loopingSounds[i].volumeCurrent = 0;
+			m_loopingSounds[i].m_volume.ForceToTargetValue( 0 );
 		}
 	}
 	// update ID
@@ -612,6 +692,7 @@ void C_SoundscapeSystem::StartNewSoundscape( KeyValues *pSoundscape )
 		params.recurseLevel = 0;
 		params.positionOverride = -1;
 		params.ambientPositionOverride = -1;
+		params.flFadeRate = flFadeRate;
 		StartSubSoundscape( pSoundscape, params );
 
 		if ( !params.wroteDSPVolume )
@@ -621,6 +702,20 @@ void C_SoundscapeSystem::StartNewSoundscape( KeyValues *pSoundscape )
 		if ( !params.wroteSoundMixer )
 		{
 			m_pSoundMixerVar->Revert();
+		}
+		// if we processed a fade rate, update the fade
+		// This is a little bit of a hack but since we don't pre-parse soundscapes
+		// into structs we can't know if there is a rate change on this soundscape
+		if ( params.flFadeRate != flFadeRate )
+		{
+			for ( i = nOldLoopingSoundMax; i >= 0; --i )
+			{
+				// if we're still fading out at the old rate, fade at the new rate
+				if ( m_loopingSounds[i].m_volume.m_flTarget == 0.0f && m_loopingSounds[i].m_volume.m_flRate == flFadeRate )
+				{
+					m_loopingSounds[i].m_volume.m_flRate = params.flFadeRate;
+				}
+			}
 		}
 	}
 }
@@ -643,6 +738,13 @@ void C_SoundscapeSystem::StartSubSoundscape( KeyValues *pSoundscape, subsoundsca
 			if ( params.allowDSP )
 			{
 				ProcessDSPPlayer( pKey );
+			}
+		}
+		else if ( !Q_strcasecmp( pKey->GetName(), "fadetime" ) )
+		{
+			if ( params.recurseLevel <= 0 )
+			{
+				ProcessSoundscapeFadetime( pKey, params );
 			}
 		}
 		else if ( !Q_strcasecmp( pKey->GetName(), "playlooping" ) )
@@ -718,6 +820,15 @@ void C_SoundscapeSystem::ProcessDSPVolume( KeyValues *pKey, subsoundscapeparams_
 	params.wroteDSPVolume = true;
 }
 
+void C_SoundscapeSystem::ProcessSoundscapeFadetime( KeyValues *pKey, subsoundscapeparams_t &params )
+{
+	float flFadeTime = pKey->GetFloat();
+	if ( flFadeTime > 0.0f )
+	{
+		params.flFadeRate = 1.0f / flFadeTime;
+	}
+}
+
 // start a new looping sound
 void C_SoundscapeSystem::ProcessPlayLooping( KeyValues *pAmbient, const subsoundscapeparams_t &params )
 {
@@ -791,7 +902,7 @@ void C_SoundscapeSystem::ProcessPlayLooping( KeyValues *pAmbient, const subsound
 	{
 		if ( positionIndex < 0 )
 		{
-			AddLoopingAmbient( pSoundName, volume, pitch );
+			AddLoopingAmbient( pSoundName, volume, pitch, params.flFadeRate );
 		}
 		else
 		{
@@ -801,7 +912,7 @@ void C_SoundscapeSystem::ProcessPlayLooping( KeyValues *pAmbient, const subsound
 				//DevMsg( 1, "Bad position %d\n", positionIndex );
 				return;
 			}
-			AddLoopingSound( pSoundName, false, volume, soundlevel, pitch, m_params.localSound[positionIndex] );
+			AddLoopingSound( pSoundName, false, volume, soundlevel, pitch, m_params.localSound[positionIndex], params.flFadeRate );
 		}
 	}
 }
@@ -1092,15 +1203,15 @@ void C_SoundscapeSystem::ProcessPlaySoundscape( KeyValues *pPlaySoundscape, subs
 }
 
 // special kind of looping sound with no spatialization
-int C_SoundscapeSystem::AddLoopingAmbient( const char *pSoundName, float volume, int pitch )
+int C_SoundscapeSystem::AddLoopingAmbient( const char *pSoundName, float volume, int pitch, float flFadeRate )
 {
-	return AddLoopingSound( pSoundName, true, volume, SNDLVL_NORM, pitch, vec3_origin );
+	return AddLoopingSound( pSoundName, true, volume, SNDLVL_NORM, pitch, vec3_origin, flFadeRate );
 }
 
 // add a looping sound to the list
 // NOTE: will reuse existing entry (fade from current volume) if possible
 //		this prevents pops
-int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient, float volume, soundlevel_t soundlevel, int pitch, const Vector &position )
+int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient, float volume, soundlevel_t soundlevel, int pitch, const Vector &position, float flFadeRate )
 {
 	loopingsound_t *pSoundSlot = NULL;
 	int soundSlot = m_loopingSounds.Count() - 1;
@@ -1159,7 +1270,7 @@ int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient,
 		{
 			// start at 0 and fade in
 			enginesound->EmitAmbientSound( pSoundName, 0, pitch );
-			m_loopingSounds[soundSlot].volumeCurrent = 0.0;
+			m_loopingSounds[soundSlot].m_volume.m_flCurrent = 0.0;
 		}
 		else
 		{
@@ -1175,13 +1286,13 @@ int C_SoundscapeSystem::AddLoopingSound( const char *pSoundName, bool isAmbient,
 			ep.m_pOrigin = &position;
 
 			C_BaseEntity::EmitSound( filter, SOUND_FROM_WORLD, ep );
-			m_loopingSounds[soundSlot].volumeCurrent = 0.05;
+			m_loopingSounds[soundSlot].m_volume.m_flCurrent = 0.05;
 		}
 	}
 	loopingsound_t &sound = m_loopingSounds[soundSlot];
 	// fill out the slot
 	sound.pWaveName = pSoundName;
-	sound.volumeTarget = volume;
+	sound.m_volume.FadeToValue( volume, flFadeRate, FADE_VOLUME_SINE );
 	sound.pitch = pitch;
 	sound.id = m_loopingSoundId;
 	sound.isAmbient = isAmbient;
@@ -1214,7 +1325,7 @@ void C_SoundscapeSystem::UpdateLoopingSound( loopingsound_t &loopSound )
 {
 	if ( loopSound.isAmbient )
 	{
-		enginesound->EmitAmbientSound( loopSound.pWaveName, loopSound.volumeCurrent, loopSound.pitch, SND_CHANGE_VOL );
+		enginesound->EmitAmbientSound( loopSound.pWaveName, loopSound.m_volume.m_flCurrent, loopSound.pitch, SND_CHANGE_VOL );
 	}
 	else
 	{
@@ -1223,7 +1334,7 @@ void C_SoundscapeSystem::UpdateLoopingSound( loopingsound_t &loopSound )
 		EmitSound_t ep;
 		ep.m_nChannel = CHAN_STATIC;
 		ep.m_pSoundName =  loopSound.pWaveName;
-		ep.m_flVolume = loopSound.volumeCurrent;
+		ep.m_flVolume = loopSound.m_volume.m_flCurrent;
 		ep.m_SoundLevel = loopSound.soundlevel;
 		ep.m_nFlags = SND_CHANGE_VOL;
 		ep.m_nPitch = loopSound.pitch;

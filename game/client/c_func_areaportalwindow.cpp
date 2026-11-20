@@ -78,6 +78,9 @@ bool C_FuncAreaPortalWindow::IsTransparent()
 
 int C_FuncAreaPortalWindow::DrawModel( int flags )
 {
+	if ( flags & ( STUDIO_SHADOWDEPTHTEXTURE | STUDIO_SSAODEPTHTEXTURE ) )
+		return 0;
+
 	if ( !m_bReadyToDraw )
 		return 0;
 

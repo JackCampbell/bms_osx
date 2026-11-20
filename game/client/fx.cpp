@@ -25,7 +25,8 @@
 #include "fx.h"
 #include "c_te_legacytempents.h"
 #include "toolframework_client.h"
-
+#include "bms/bms_codelights.h"
+#line 29
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -38,15 +39,6 @@ CLIENTEFFECT_MATERIAL( "effects/muzzleflash3" )
 CLIENTEFFECT_MATERIAL( "effects/muzzleflash4" )
 #ifndef CSTRIKE_DLL
 CLIENTEFFECT_MATERIAL( "effects/bluemuzzle" )
-CLIENTEFFECT_MATERIAL( "effects/gunshipmuzzle" )
-CLIENTEFFECT_MATERIAL( "effects/gunshiptracer" )
-#ifndef HL2MP
-CLIENTEFFECT_MATERIAL( "effects/huntertracer" )
-#endif
-CLIENTEFFECT_MATERIAL( "sprites/physcannon_bluelight2" )
-CLIENTEFFECT_MATERIAL( "effects/combinemuzzle1" )
-CLIENTEFFECT_MATERIAL( "effects/combinemuzzle2" )
-CLIENTEFFECT_MATERIAL( "effects/combinemuzzle2_nocull" )
 #endif
 CLIENTEFFECT_REGISTER_END()
 #endif
@@ -1232,19 +1224,25 @@ void FX_BuildTeslaHitbox(
 	// Create an elight to illuminate the target
 	if ( pEntity != NULL )
 	{
-		dlight_t *el = effects->CL_AllocElight( LIGHT_INDEX_TE_DYNAMIC + pEntity->entindex() );
-
-		// Randomly place it
-		el->origin	= pEntity->WorldSpaceCenter() + RandomVector( -32, 32 );
-
-		el->color.r = 235;
-		el->color.g = 235;
-		el->color.b = 255;
-		el->color.exponent = 4;
-
-		el->radius	= random->RandomInt( 32, 128 );
-		el->decay	= el->radius / 0.1f;
-		el->die		= gpGlobals->curtime + 0.1f;
+		newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+		if ( pLight )
+		{
+			pLight->m_bActive = true;
+			pLight->m_nUnknown34[1] = 0;
+			CodeLightSetOrigin( pLight, pEntity->WorldSpaceCenter() + RandomVector( -32, 32 ) );
+			pLight->m_vecColor.x = GammaToLinearFullRange( 235 / 255.0f );
+			pLight->m_vecColor.y = GammaToLinearFullRange( 235 / 255.0f );
+			pLight->m_vecColor.z = GammaToLinearFullRange( 235 / 255.0f );
+			pLight->m_flMaxDist = 256.0f;
+			pLight->m_flRange = random->RandomInt( 32, 128 );
+			CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+			pLight->m_Fades[1].m_bActive = true;
+			pLight->m_Fades[1].m_flValue = -pLight->m_flMaxDist / 0.1f;
+			pLight->m_Fades[1].m_flMax = 0.0f;
+			pLight->m_Fades[1].m_flMin = pLight->m_flMaxDist;
+			g_NewRenderer.AddCodeLight( pLight );
+		}
+#line 1248
 	}
 }
 

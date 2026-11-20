@@ -8,7 +8,8 @@
 #include "cbase.h"
 #include "dlight.h"
 #include "iefx.h"
-
+#include "bms/bms_codelights.h"
+#line 12
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -25,6 +26,7 @@ public:
 	DECLARE_INTERPOLATION();
 
 	C_SpotlightEnd();
+	~C_SpotlightEnd();
 
 public:
 	void	OnDataChanged(DataUpdateType_t updateType);
@@ -40,7 +42,7 @@ public:
 	float	m_Radius;
 
 private:
-	dlight_t*	m_pDynamicLight;
+	newCodeLight_Point_t*	m_pDynamicLight;
 
 	//dlight_t*	m_pModelLight;
 };
@@ -54,6 +56,17 @@ C_SpotlightEnd::C_SpotlightEnd(void) : /*m_pModelLight(0), */m_pDynamicLight(0)
 {
 	m_flLightScale	= 100;
 }
+
+C_SpotlightEnd::~C_SpotlightEnd(void)
+{
+	if ( m_pDynamicLight )
+	{
+		g_NewRenderer.RemoveCodeLight( m_pDynamicLight );
+		g_NewRenderer.FreeCodePointLight( m_pDynamicLight );
+		m_pDynamicLight = NULL;
+	}
+}
+#line 57
 
 //------------------------------------------------------------------------------
 // Purpose :
@@ -109,17 +122,25 @@ void C_SpotlightEnd::ClientThink(void)
 		return;
 
 	// Deal with the environment light
-	if ( !m_pDynamicLight || (m_pDynamicLight->key != index) )
+	if ( !m_pDynamicLight )
 	{
-		m_pDynamicLight = effects->CL_AllocDlight( index );
-		assert (m_pDynamicLight);
+		m_pDynamicLight = g_NewRenderer.CreateCodePointLight( 0 );
+		if ( m_pDynamicLight )
+		{
+			m_pDynamicLight->m_bActive = true;
+			m_pDynamicLight->m_nUnknown34[1] = 2;
+			g_NewRenderer.AddCodeLight( m_pDynamicLight );
+		}
 	}
 
-	//m_pDynamicLight->flags = DLIGHT_NO_MODEL_ILLUMINATION;
-	m_pDynamicLight->radius		= m_flLightScale*3.0f;
-	m_pDynamicLight->origin		= GetAbsOrigin() + Vector(0,0,5);
-	m_pDynamicLight->die		= gpGlobals->curtime + 0.05f;
-	m_pDynamicLight->color		= color;
+	if ( m_pDynamicLight )
+	{
+		m_pDynamicLight->m_flRange = m_flLightScale * 3.0f;
+		CodeLightSetOrigin( m_pDynamicLight, GetAbsOrigin() + Vector(0,0,5) );
+		ColorRGBExp32ToVector( color, m_pDynamicLight->m_vecColor );
+		m_pDynamicLight->m_flMaxDist = 64.0f;
+	}
+#line 124
 
 	/*
 	// For bumped lighting

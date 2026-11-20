@@ -99,7 +99,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-world-b-viewsetup (bms-ccl-world-b, blob ff5e0a72) | applied (53) | engine_srv: no function changes in the 62 TUs that include `view_shared.h`; server_srv doesn't include it |
 | ccl-world-a-animationcontroller-queue (bms-ccl-world-a-r2, blob 48bd88c6) | applied (54) | bodies are bms-ui-r2's (b91edfc6), exact in client.so and GameUI.so |
 | render-headers-xogstate (bms-render-r2, blob 8b509c7a), ccl-world-b-godraystate (bms-ccl-world-b 643c2bb7, blob f029e1fa) | applied with changes (55) | as filed each lost one shaderapiempty_srv getter; Xog four-vectors as `float[4]`, god-ray tail as three `Vector4D` |
-| ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | held (52) | server_srv sample -14 net (+10 -24, 10 of 30 TUs move); needs a whole-client measurement before a `CLIENT_DLL`-only version |
+| ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | rejected (52) | server_srv int-4 16-TU strict sample 5,867 -> 5,864 (-3 net, +8 -11) and shifts GCC clone numbers away from retail's exact `.constprop.39`/`.part.1`/`.part.61` (proving retail built server_srv without SDK `CTraceListData`); client int-4 7-TU sample nets 0 with churn (`ParseValue` regresses exact -> named_diff), and ccl-hud's `bms_proxyuimessage` no longer uses `cbase.h`/PCH |
 | cb-world-headers v3 (bms-cb-world-r2 8fa8eebd, blob 2f77ca42: plain `CNetworkVectorBase::DetectChange` passes `&out`) | rejected, superseded by (38) | the evidence is `bms_player` `PostThink`'s `m_angEyeAngles.SetX/Y/Z`; retail sends `m_angEyeAngles` with flag 3, so the member is a `CNetworkQAngleXYZ` (whose `DetectChange` already reports each component). Declared that way in `bms_player.h` it gives the same code without touching plain vectors, whose component offsets the engine doesn't map (flag 0: one offset per vector) |
 
 ### CSoundParameters is 176 bytes
@@ -1961,6 +1961,42 @@ server_srv `team.o` 136 -> **139 / 142** (`CTeam` C1/C2, factory `Create`), `col
 each), `func_movelinear.o` 131 -> **132 / 137**, `slideshow_display.o` 137 -> **138 / 138** (factories); `player.o`
 606 / 631, `colorcorrection.o` 123 / 125, `env_projectedtexture.o` 98 / 100 unchanged (code changes in functions
 not exact either way); `bms_player.o` byte-identical. +14, 0 losses (bms-server-r2 measured +16 on its newer tree).
+
+### 119. `MINIMUM_TICK_INTERVAL` / `MAXIMUM_TICK_INTERVAL` (intake `engine-const-minmax-tick-interval.patch`)
+
+`public/const.h`: `MINIMUM_TICK_INTERVAL (0.00390625f)` (4/1024 s, `0x3b800000`) and `MAXIMUM_TICK_INTERVAL (0.048828125f)`
+(50/1024 s, `0x3d480000`), from bms-engine-r3 `8061bf90d`. Only `engine/baseclientstate.cpp` and `engine/sv_main.cpp`
+use these macros across the tree. Strict (FASTAS + i386 `as`, er3 `0e6e729a0` export, `.r3d`):
+- `engine_srv.so`: `baseclientstate.o` 118 -> **119 / 120** (`CBaseClientState::ProcessServerInfo`, 1,483 B),
+  `sv_main.o` 153 -> **154 / 156** (`SV_InitGameDLL`, 747 B).
+- `engine.so`: `sv_main.o` 156 -> **157 / 161** (`SV_InitGameDLL`, 1,067 B); `baseclientstate.o` 114 / 121 unchanged
+  (`ProcessServerInfo` has an unrelated client-only size diff on `0e6e729a0`).
+
+Total +3 strict exact (+3,297 B), 0 losses.
+
+### 120. `MAX_MAP_TEXDATA` 2048 -> 4096 (intake `engine-bspfile-max-texdata.patch`)
+
+`public/bspfile.h`: `MAX_MAP_TEXDATA` 2048 -> 4096 (bms-engine-r3 `c54c1c4f2`). Across all rebuilt engine/game modules,
+only `engine/cmodel_bsp.cpp` uses `MAX_MAP_TEXDATA` (the other users are offline `utils/vbsp*` tools). Strict (FASTAS +
+i386 `as`, er3 `0e6e729a0` export, `.r3d`):
+- `engine_srv.so`: `cmodel_bsp.o` 26 -> **27 / 27** named (100% whole TU exact; `CollisionBSPData_LoadTextures`, 909 B).
+- `engine.so`: `cmodel_bsp.o` 26 -> **27 / 27** named (100% whole TU exact; `CollisionBSPData_LoadTextures`, 909 B).
+
+Total +2 strict exact (+1,818 B), 0 losses.
+
+### 52 (rechecked, session 16): `ccl-hud-gametrace-tracelistdata-gamedlls.patch` rejected
+
+Rechecked under the strict matcher (FASTAS + i386 `as`, `.r3d`, int-4 `9ebdc881` snapshot):
+- `server_srv.so` (16 TUs): **5,867 -> 5,864 (-3 net, +8 -11)** (`ai_basenpc_schedule` 67 -> 65/67, `ai_navigator` 211 ->
+  208/213, `baseanimating` 325 -> 323/337, `props` 762 -> 763/780 losing 3 own functions while outlining 3 helpers;
+  `bms_player` +2, `triggers` +1). Crucially, adding `CTraceListData` shifts GCC 4.8's clone counters away from retail's
+  exact symbols (`.constprop.39` -> `.52` in `ai_basenpc_schedule`, `.part.1` -> `.2`, `.part.61` -> `.63` in
+  `ai_navigator`), proving retail `server_srv.so` was compiled without SDK `CTraceListData` in `public/gametrace.h`.
+- `client.so` (7 TUs with PCH): net 0 with churn (`bms_proxyuimessage` `ParseValue` regresses `exact -> named_diff`,
+  `c_baseplayer` swaps `PlayPlayerJingle`/`Interpolate` for `InFirstPersonView`/`_Interpolate`); and on `bms-ccl-hud`,
+  `bms_proxyuimessage.cpp` no longer uses `cbase.h`/PCH, so `gametrace.h` does not reach it.
+
+Decision: **rejected / do not land**. Keep `public/gametrace.h` without SDK `CTraceListData`.
 
 ## Not done
 
