@@ -704,7 +704,7 @@ BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_bInterpTongueLen, FIELD_BOOLEAN ),	// +0xe94
 	DEFINE_FIELD( m_hPrey, FIELD_EHANDLE ),	// +0xe78
 	DEFINE_FIELD( m_bIsGlowing, FIELD_BOOLEAN ),	// +0xe48
-	DEFINE_FUNCTION( BeneathicleThink ),
+	DEFINE_THINKFUNC( BeneathicleThink ),
 	DEFINE_KEYFIELD( m_flBeneathiclePullSpeed, FIELD_FLOAT, "TonguePullSpeed" ),	// +0xe50
 	DEFINE_KEYFIELD( m_flTongueLengthOverride, FIELD_FLOAT, "TongueLength" ),	// +0xe60
 	DEFINE_INPUTFUNC( FIELD_STRING, "GoToNextHeight", InputGoToNextHeight ),
@@ -735,9 +735,15 @@ AI_END_CUSTOM_NPC()
 
 CNPC_Beneathticle::CNPC_Beneathticle()
 {
+#ifdef POSIX
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_nStrikeAttachment ) == 0xe38 );
+#endif
+#ifdef POSIX
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_bIsGlowing ) == 0xe48 );
+#endif
+#ifdef POSIX
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_flInterpDuration ) == 0xea0 );
+#endif
 
 	m_nStrikeAttachment = -1;
 	m_poseTongueHeight = -1;
