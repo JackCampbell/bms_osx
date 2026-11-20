@@ -429,33 +429,36 @@ void CTauBeam::DrawBeam( const trace_t &tr, const Vector &vecDir, float flCharge
 	if ( bInitialBeam && !input->CAM_IsThirdPerson() && C_BasePlayer::IsLocalPlayer( m_pPlayer ) && m_pPlayer->GetViewModel( 0, true ) )
 	{
 		CNewParticleEffect *pEffect = m_pPlayer->GetViewModel( 0, true )->ParticleProp()->Create( "tau_beam_view", PATTACH_CUSTOMORIGIN, 0 );
-		if ( !pEffect )
-			return;
+		if ( pEffect )
+		{
+			C_BaseAnimating::AutoAllowBoneAccess boneaccess( true, true );
 
-		C_BaseAnimating::AutoAllowBoneAccess boneaccess( true, true );
+			QAngle angAngles;
+			Vector vecOrigin;
+			int iAttachment = m_pPlayer->GetViewModel( 0, true )->LookupAttachment( "Fire02" );
+			m_pPlayer->GetViewModel( 0, true )->GetAttachment( iAttachment, vecOrigin, angAngles );
 
-		QAngle angAngles;
-		Vector vecOrigin;
-		int iAttachment = m_pPlayer->GetViewModel( 0, true )->LookupAttachment( "Fire02" );
-		m_pPlayer->GetViewModel( 0, true )->GetAttachment( iAttachment, vecOrigin, angAngles );
+			AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
 
-		AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
-
-		pEffect->SetControlPoint( 0, vecOrigin );
-		pEffect->SetControlPoint( 1, vecEnd );
-		pEffect->SetControlPoint( 2, Vector( 0.1f, flCharge, flCharge ) );
-		pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-		return;
+			pEffect->SetControlPoint( 0, vecOrigin );
+			pEffect->SetControlPoint( 1, vecEnd );
+			pEffect->SetControlPoint( 2, Vector( 0.1f, flCharge, flCharge ) );
+			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+		}
 	}
-
-	if ( m_pPlayer->GetActiveWeapon() )
+	else if ( m_pPlayer->GetActiveWeapon() )
 	{
 		const char *pszEffect = bSplitBeam ? "tau_wave" : "tau_beam";
 		CNewParticleEffect *pEffect = m_pPlayer->GetActiveWeapon()->ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
 		if ( pEffect )
 		{
-			VectorSubtract( vecEnd, vecStart, vecForward );
-			VectorNormalize( vecForward );
+			vecForward = vecEnd - vecStart;
+			float sqrlen = vecForward.y * vecForward.y + vecForward.z * vecForward.z + 1.0e-10f + vecForward.x * vecForward.x;
+			float invlen;
+			_SSE_RSqrtInline( sqrlen, &invlen );
+			vecForward.x *= invlen;
+			vecForward.y *= invlen;
+			vecForward.z *= invlen;
 			VectorVectors( vecForward, vecRight, vecUp );
 
 			pEffect->SetControlPoint( 0, vecStart );
