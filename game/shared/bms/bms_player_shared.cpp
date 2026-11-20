@@ -626,17 +626,16 @@ void CBlackMesaPlayer::StopWalking( void )
 	{
 		SetMaxSpeed( sv_speed_sprint.GetFloat() );
 	}
-	else if ( !sv_always_run.GetBool() )
+	else if ( sv_always_run.GetBool() )
 	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
-	}
-	else if ( !m_Local.m_bWearingSuit )
-	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
+		if ( m_Local.m_bWearingSuit )
+			SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		else
+			SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 	else
 	{
-		SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 
 	m_bIsWalking = false;
@@ -760,15 +759,15 @@ void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
 	if ( FlashlightIsOn() )
 		FlashlightTurnOff( true );
 	else
-		FlashlightTurnOn();
+		FlashlightTurnOn( true );
 }
 
 bool CBlackMesaPlayer::GetTeamColor( Color &color )
 {
-	if ( !BlackMesaMPTeamplayGameRules() )
-		return false;
+	if ( BlackMesaMPTeamplayGameRules() )
+		return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
 
-	return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
+	return false;
 }
 
 void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )
@@ -1023,8 +1022,8 @@ const char *CBlackMesaPlayer::GetDrownContinueSound( void )
 #ifdef CLIENT_DLL
 
 //-----------------------------------------------------------------------------
-// Purpose: Third-person animation events. The local player predicts its own
-//			primary attack and grenade events.
+// Purpose: Third-person animation events. A predicted player has already
+//			played its own primary attack and grenade events.
 //-----------------------------------------------------------------------------
 class C_TEPlayerAnimEvent : public C_BaseTempEntity
 {
@@ -1038,10 +1037,10 @@ public:
 		if ( pPlayer && !pPlayer->IsDormant() )
 		{
 			int iEvent = m_iEvent;
-			if ( !pPlayer->IsLocalPlayer() || ( iEvent != PLAYERANIMEVENT_ATTACK_PRIMARY && iEvent != PLAYERANIMEVENT_ATTACK_GRENADE ) )
-			{
-				pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
-			}
+			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
+				return;
+
+			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
 		}
 	}
 
@@ -1276,7 +1275,7 @@ Activity C_BlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired
 	return baseAct;
 }
 
-bool C_BlackMesaPlayer::FlashlightIsOn( void )
+int C_BlackMesaPlayer::FlashlightIsOn( void )
 {
 	return IsEffectActive( EF_DIMLIGHT );
 }

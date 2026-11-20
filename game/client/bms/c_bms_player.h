@@ -117,7 +117,7 @@ public:
 	virtual surfacedata_t	*GetLadderSurface( const Vector &origin );
 	virtual const QAngle	&GetAnimEyeAngles( void );
 	virtual Activity		TranslateActivity( Activity baseAct, bool *pRequired = NULL );
-	virtual bool			FlashlightIsOn( void );
+	virtual int				FlashlightIsOn( void );
 	virtual bool			FlashlightTurnOn( bool bPlaySound = false );
 	virtual void			FlashlightTurnOff( bool bPlaySound = false );
 	virtual Vector			GetRagdollEyePosition( void );
