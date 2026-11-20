@@ -46,10 +46,10 @@ class CNPCXenProtozoan : public CAI_BaseFlyer
 
 public:
 	CNPCXenProtozoan()
+		: m_flSineOffsetForSpeed( 0 ),
+		  m_flNextIdleSound( 0 ),
+		  m_flNextCheckForSomethingInteresting( 0 )
 	{
-		m_flSineOffsetForSpeed = 0;
-		m_flNextIdleSound = 0;
-		m_flNextCheckForSomethingInteresting = 0;
 		m_hSomethingInteresting = NULL;
 	}
 
@@ -294,24 +294,28 @@ void CNPCXenProtozoan::StartTask( const Task_t *pTask )
 		if ( !pInteresting )
 		{
 			TaskFail( FAIL_NO_GOAL );
-			return;
+			break;
 		}
-
-		AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
-		if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
+		else
 		{
-			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f, AIN_DEF_FLAGS, pInteresting );
-			if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
+			if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
 			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
+				AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
+				if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					break;
+				}
+				else
+				{
+					ClearCondition( COND_TASK_FAILED );
+				}
 			}
 
-			ClearCondition( COND_TASK_FAILED );
+			GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
+			TaskComplete();
 		}
-
-		GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
-		TaskComplete();
 	}
 	break;
 

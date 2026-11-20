@@ -195,21 +195,24 @@ void CNPC_Snark::Touch( CBaseEntity *pOther )
 		StopParticleEffects( this );
 	}
 
-	if ( pOther == GetEnemy() && GetShotRegulator()->ShouldShoot() )
+	if ( pOther == GetEnemy() )
 	{
-		GetShotRegulator()->FireNoEarlierThan( gpGlobals->curtime + 0.5f );
-
-		float flDamage = sk_weapon_snark_npc_dmg_bite.GetFloat();
-		if ( m_hOwner && m_hOwner->IsPlayer() )
+		if ( GetShotRegulator()->ShouldShoot() )
 		{
-			flDamage = sk_weapon_snark_plr_dmg_bite.GetFloat();
+			GetShotRegulator()->FireNoEarlierThan( gpGlobals->curtime + 0.5f );
+
+			float flDamage = sk_weapon_snark_npc_dmg_bite.GetFloat();
+			if ( m_hOwner && m_hOwner->IsPlayer() )
+			{
+				flDamage = sk_weapon_snark_plr_dmg_bite.GetFloat();
+			}
+
+			CTakeDamageInfo info( this, m_hOwner ? m_hOwner : this, flDamage, DMG_SLASH );
+			pOther->TakeDamage( info );
+
+			EmitSound( "npc_snark.Bite" );
+			CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER, GetAbsOrigin(), 512, 0.1f );
 		}
-
-		CTakeDamageInfo info( this, m_hOwner ? m_hOwner : this, flDamage, DMG_SLASH );
-		pOther->TakeDamage( info );
-
-		EmitSound( "npc_snark.Bite" );
-		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER, GetAbsOrigin(), 512, 0.1f );
 	}
 
 	EmitSound( "npc_snark.Hunt" );

@@ -55,6 +55,7 @@ public:
 		m_EyeParticle( "gargantua_eye" ),
 		m_BreathSound( "npc_sounds_gargantua.Breath", 1.0f, 100.0f, 8016.0f )
 	{
+		m_bForceServerGibs = true;
 	}
 
 	DECLARE_CLASS( CNPC_Gargantua, CAI_BaseActor );
@@ -398,18 +399,20 @@ void CNPC_Gargantua::MeleeAttack( bool bRight )
 			}
 			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS )
 			{
-				if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() &&
-					pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+				if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() )
 				{
-					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-					if ( pProp )
+					if ( pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
 					{
-						CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
-						pProp->Break( this, info );
-					}
-					else
-					{
-						Pickup_ForcePlayerToDropThisObject( pHurt );
+						CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+						if ( pProp )
+						{
+							CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+							pProp->Break( this, info );
+						}
+						else
+						{
+							Pickup_ForcePlayerToDropThisObject( pHurt );
+						}
 					}
 				}
 			}
@@ -511,7 +514,7 @@ int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
 
 int CNPC_Gargantua::TranslateSchedule( int a0 )
 {
-	if ( a0 == SCHED_ALERT_FACE || a0 == SCHED_ALERT_STAND )
+	if ( a0 == SCHED_ALERT_STAND || a0 == SCHED_ALERT_FACE )
 		return SCHED_GARGANTUA_PATROL;
 
 	return BaseClass::TranslateSchedule( a0 );
@@ -612,31 +615,42 @@ float CNPC_Gargantua::InnateRange1MaxRange()
 
 bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	if ( ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() ) && !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
+	if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() )
 	{
-		float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
-		if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() > flCrushDistance * flCrushDistance )
+		if ( !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
+		{
+			float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
+			if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= flCrushDistance * flCrushDistance )
+			{
+				Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+				vecDir.NormalizeInPlace();
+
+				Vector vecForward, vecRight, vecUp;
+				AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+
+				float flDot = DotProduct( vecDir, vecRight );
+				if ( fabs( flDot ) <= 0.15f )
+				{
+					if ( RandomInt( 0, 1 ) )
+						vecDir = vecRight * -1.0f;
+					else
+						vecDir = vecRight;
+				}
+				else if ( flDot < 0 )
+				{
+					vecDir = vecRight;
+				}
+				else
+				{
+					vecDir = vecRight * -1.0f;
+				}
+
+				CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
+				CalculateExplosiveDamageForce( &info, vecDir, pEntity->GetAbsOrigin() );
+				pEntity->TakeDamage( info );
+			}
 			return false;
-
-		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
-		VectorNormalize( vecDir );
-
-		Vector vecForward, vecRight, vecUp;
-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
-
-		Vector vecPush;
-		float flDot = DotProduct( vecDir, vecRight );
-		if ( fabs( flDot ) <= 0.15f )
-			vecPush = ( RandomInt( 0, 1 ) == 0 ) ? vecRight : -vecRight;
-		else if ( flDot < 0 )
-			vecPush = vecRight;
-		else
-			vecPush = -vecRight;
-
-		CTakeDamageInfo info( this, this, vecPush, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
-		CalculateExplosiveDamageForce( &info, vecPush, pEntity->GetAbsOrigin() );
-		pEntity->TakeDamage( info );
-		return false;
+		}
 	}
 
 	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );

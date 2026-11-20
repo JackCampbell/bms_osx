@@ -193,8 +193,7 @@ IMotionEvent::simresult_e CNPC_Xontroller::Simulate( IPhysicsMotionController *p
 	angular.Init();
 
 	linear.z += 600.0f;
-	if ( !m_bIsTelekinesisActionDelayed )
-		linear.z += m_flTelekinesisLiftForce;
+	linear.z += m_bIsTelekinesisActionDelayed ? 0.0f : m_flTelekinesisLiftForce;
 
 	Vector vecVelocity;
 	pObject->GetVelocity( &vecVelocity, NULL );
@@ -334,20 +333,22 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
-	bool bEnergy = ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) != 0;
-	if ( bEnergy )
+	int nEnergy = newInfo.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM );
+	if ( nEnergy )
 	{
 		newInfo.ScaleDamage( sk_xontroller_take_damage_energy_scale.GetFloat() );
 	}
 
-	if ( gpGlobals->curtime + m_flTakeDamageAccumulationDuration < m_flLastTakeDamageTime )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime + m_flTakeDamageAccumulationDuration < m_flLastTakeDamageTime )
 	{
 		m_flAccumulatedDamage = 0.0f;
 	}
 
-	float flPrevious = HasCondition( COND_HEAVY_DAMAGE ) ? 0.0f : m_flAccumulatedDamage;
-	m_flLastTakeDamageTime = gpGlobals->curtime;
-	m_flAccumulatedDamage = flPrevious + newInfo.GetDamage() * ( bEnergy ? 0.703125f : 1.0f );
+	float flPrevious = !HasCondition( COND_HEAVY_DAMAGE ) ? m_flAccumulatedDamage : 0.0f;
+	float flScale = !nEnergy ? 1.0f : 0.703125f;
+	m_flLastTakeDamageTime = flCurTime;
+	m_flAccumulatedDamage = flPrevious + flScale * newInfo.GetDamage();
 
 	return BaseClass::OnTakeDamage( newInfo );
 }
@@ -355,10 +356,16 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
 {
-	if ( iTaskId == TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME || iTaskId == TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME )
-		return;
+	switch ( iTaskId )
+	{
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME:
+	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME:
+		break;
 
-	BaseClass::BehaviorTreeNodeInitialize( iTaskId, flTaskData, strTaskData );
+	default:
+		BaseClass::BehaviorTreeNodeInitialize( iTaskId, flTaskData, strTaskData );
+		break;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -371,9 +378,10 @@ BehaviorResult_e CNPC_Xontroller::BehaviorTreeNodeUpdate( int iTaskId, float flT
 
 	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME:
 		return MindControlSelectPawnsByName( strTaskData, m_selectedPawnsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
-	}
 
-	return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
+	default:
+		return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -585,12 +593,12 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 	Vector vecVelocity = vecDir * 48.0f;
 
 	CBlackMesaBaseDetonator *pDetonator = CBlackMesaBaseDetonator::Create( iDetenatorID, vecSrc, angAngles, vecVelocity, vecAngVelocity, this );
-	if ( pDetonator )
-	{
-		variant_t value;
-		value.SetEntity( pEnemy );
-		pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
-	}
+	if ( !pDetonator )
+		return;
+
+	variant_t value;
+	value.SetEntity( pEnemy );
+	pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
 }
 
 //-----------------------------------------------------------------------------
@@ -802,10 +810,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 			vecTarget.z -= 65536.0f;
 		}
 
-		float flImpulse = m_flTelekinesisThrowOrSmashImpulse;
-		Vector vecVelocity = vecTarget - pObject->CollisionProp()->WorldSpaceCenter();
-		vecVelocity.NormalizeInPlace();
-		vecVelocity *= flImpulse;
+		Vector vecVelocity = ( vecTarget - pObject->CollisionProp()->WorldSpaceCenter() ).Normalized() * m_flTelekinesisThrowOrSmashImpulse;
 
 		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );
 		if ( pProp )
@@ -832,54 +837,50 @@ void CNPC_Xontroller::ExecuteAvoidanceInDirection( const Vector &vecDirection )
 
 	m_flNextDodgeAvailableTime = gpGlobals->curtime + sk_xontroller_dodge_span_abosolute_minimum.GetFloat();
 
-	Vector vecDir = vecDirection + m_vecLastAvoidanceDirection * 0.5f;
-	VectorNormalize( vecDir );
+	Vector vecDir = ( vecDirection + m_vecLastAvoidanceDirection * 0.5f ).Normalized();
 	m_vecLastAvoidanceDirection = vecDir;
 
-	Vector vecImpulse = vecDir * ( GetMaxSpeed() * 1.5f );
-	ApplyAbsVelocityImpulse( vecImpulse );
+	vecDir *= ( GetMaxSpeed() * 1.5f );
+	ApplyAbsVelocityImpulse( vecDir );
 
-	QAngle angVelocity = GetLocalAngularVelocity() + QAngle( vecImpulse.y, vecImpulse.z, vecImpulse.x );
+	QAngle angVelocity = GetLocalAngularVelocity() + QAngle( vecDir.y, vecDir.z, vecDir.x );
 	Vector2D vecPitchLimit = GetThetaPitchLimit();
 	Vector2D vecRollLimit = GetThetaRollLimit();
-	angVelocity.x = clamp( angVelocity.x, vecPitchLimit.x, vecPitchLimit.y );
-	angVelocity.y = clamp( angVelocity.y, -90.0f, 90.0f );
-	angVelocity.z = clamp( angVelocity.z, vecRollLimit.x, vecRollLimit.y );
+	angVelocity.x = Clamp( angVelocity.x, vecPitchLimit.x, vecPitchLimit.y );
+	angVelocity.y = Clamp( angVelocity.y, -90.0f, 90.0f );
+	angVelocity.z = Clamp( angVelocity.z, vecRollLimit.x, vecRollLimit.y );
 	SetLocalAngularVelocity( angVelocity );
 }
 
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
 {
-	if ( gpGlobals->curtime < m_flNextDodgeCheckTime )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime < m_flNextDodgeCheckTime )
 		return;
 
-	m_flNextDodgeCheckTime = gpGlobals->curtime + RandomFloat( sk_xontroller_dodge_span_randomization_minimum.GetFloat(), sk_xontroller_dodge_span_randomization_maximum.GetFloat() );
+	float flMinSpan = sk_xontroller_dodge_span_randomization_minimum.GetFloat();
+	float flMaxSpan = sk_xontroller_dodge_span_randomization_maximum.GetFloat();
+	m_flNextDodgeCheckTime = flCurTime + RandomFloat( flMinSpan, flMaxSpan );
 
-	if ( RandomFloat( 0.0f, 1.0f ) > sk_xontroller_dodge_chance.GetFloat() )
+	if ( sk_xontroller_dodge_chance.GetFloat() < RandomFloat( 0.0f, 1.0f ) )
 		return;
 
 	CBaseEntity *pEnemy = GetEnemyCombatCharacterPointer();
 	if ( !pEnemy )
-	{
 		pEnemy = UTIL_GetLocalPlayer();
-		if ( !pEnemy )
-			return;
-	}
+	if ( !pEnemy )
+		return;
 
 	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
-	VectorNormalize( vecToMe );
+	vecToMe.NormalizeInPlace();
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
 
 	if ( DotProduct( vecToMe, vecForward ) >= 0.9659258f && pEnemy->FVisible( this, MASK_BLOCKLOS ) )
 	{
-		float flUp = RandomFloat( -1.0f, 1.0f );
-		float flRight = RandomFloat( -2.0f, 2.0f );
-		Vector vecDodge = vecRight * flRight + vecUp * flUp;
-		VectorNormalize( vecDodge );
-		ExecuteAvoidanceInDirection( vecDodge );
+		ExecuteAvoidanceInDirection( ( vecRight * RandomFloat( -2.0f, 2.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized() );
 	}
 }
 
@@ -898,9 +899,15 @@ void CNPC_Xontroller::GatherConditions( void )
 			m_bPacifisticKiller = false;
 		}
 
-		if ( flRadius > 0.0f && pPawn && ( vecOrigin - pPawn->GetAbsOrigin() ).Length() > flRadius )
+		if ( flRadius > 0.0f )
 		{
-			ReleasePawn( pPawn );
+			if ( pPawn )
+			{
+				if ( vecOrigin.DistTo( pPawn->GetAbsOrigin() ) > flRadius )
+				{
+					ReleasePawn( pPawn );
+				}
+			}
 		}
 	}
 
@@ -1107,19 +1114,19 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass < flMinimumWeight || flMaximumWeight < flMass )
-			continue;
+		if ( flMass <= flMaximumWeight && flMass >= flMinimumWeight )
+		{
+			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
+				continue;
 
-		if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
-			continue;
+			if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+				continue;
 
-		if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
-			continue;
+			if ( !IsPhysicsObjectAvailableToBeSelected( this, pObject, flRadius * 1.5f ) )
+				continue;
 
-		if ( !IsPhysicsObjectAvailableToBeSelected( this, pObject, flRadius * 1.5f ) )
-			continue;
-
-		objects[nObjects++] = pObject;
+			objects[nObjects++] = pObject;
+		}
 	}
 
 	m_selectedTelekinesisObjectsList.RemoveAll();
@@ -1463,8 +1470,10 @@ void CNPC_Xontroller::Activate( void )
 {
 	BaseClass::Activate();
 
-	std::stable_sort( std::begin( m_strPreferredPawnsGroups ), std::end( m_strPreferredPawnsGroups ), []( string_t strFirst, string_t strSecond ) { return strFirst != NULL_STRING; } );
-	m_iPreferredPawnsGroupsCount = std::find( std::begin( m_strPreferredPawnsGroups ), std::end( m_strPreferredPawnsGroups ), NULL_STRING ) - std::begin( m_strPreferredPawnsGroups );
+	string_t *pBegin = m_strPreferredPawnsGroups;
+	string_t *pEnd = m_strPreferredPawnsGroups + ARRAYSIZE( m_strPreferredPawnsGroups );
+	std::stable_sort( pBegin, pEnd, []( string_t strFirst, string_t strSecond ) { return strFirst != NULL_STRING; } );
+	m_iPreferredPawnsGroupsCount = std::find( pBegin, pEnd, NULL_STRING ) - pBegin;
 }
 
 static const char *s_pszTelekinesisThrowScript =

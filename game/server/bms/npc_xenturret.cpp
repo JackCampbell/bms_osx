@@ -435,21 +435,23 @@ void CNPC_XenTurret::RunTask( const Task_t *pTask )
 		BaseClass::RunTask( pTask );
 		return;
 	}
-
-	if ( gpGlobals->curtime > m_flAttackEndTime )
+	else
 	{
-		TaskComplete();
-		return;
+		if ( gpGlobals->curtime > m_flAttackEndTime )
+		{
+			TaskComplete();
+			return;
+		}
+
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+
+		trace_t tr;
+		UTIL_TraceLine( m_hBeam->GetAbsStartPos(), pPlayer->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+
+		m_hBeam->SetEndPos( tr.endpos );
+		m_hBeam->SetDamage( sk_xenturret_damage.GetFloat() );
+		m_hBeam->BeamDamage( &tr, DMG_SHOCK );
 	}
-
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-
-	trace_t tr;
-	UTIL_TraceLine( m_hBeam->GetAbsStartPos(), pPlayer->GetAbsOrigin(), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
-
-	m_hBeam->SetEndPos( tr.endpos );
-	m_hBeam->SetDamage( sk_xenturret_damage.GetFloat() );
-	m_hBeam->BeamDamage( &tr, DMG_SHOCK );
 }
 
 //-----------------------------------------------------------------------------

@@ -377,13 +377,14 @@ void CNPC_Tentacle::DrawDebugGeometryOverlays( void )
 	if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
 	{
 		Vector vecForward = UTIL_YawToVector( m_flInitialYaw );
-		Vector vecLimit;
+		Vector vecLeft;
+		Vector vecRight;
 
-		VectorYawRotate( vecForward, m_flMaxYaw, vecLimit );
-		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLimit * 512.0f, 0, 255, 0, true, 0 );
+		VectorYawRotate( vecForward, m_flMaxYaw, vecLeft );
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLeft * 512.0f, 0, 255, 0, true, 0 );
 
-		VectorYawRotate( vecForward, -m_flMaxYaw, vecLimit );
-		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLimit * 512.0f, 0, 255, 0, true, 0 );
+		VectorYawRotate( vecForward, -m_flMaxYaw, vecRight );
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecRight * 512.0f, 0, 255, 0, true, 0 );
 	}
 
 	BaseClass::DrawDebugGeometryOverlays();
