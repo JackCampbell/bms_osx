@@ -1898,6 +1898,14 @@ symbols and non-debug sections; `sprite_dx9.o` 33/34 -> 33/33 named with `OnDraw
 0xef6b0 is `Sprite_DX9::CShader::SetSpriteCommonShadowState(unsigned int, IMaterialVar**)`, 0xefa60 (821 B)
 `SetSpriteCommonDynamicState(unsigned int)`. `headers/incctor.py` rewrites a directory of headers.
 
+### 113. `PARTITION_ENGINE_PUSHABLE` (intake `server-r2-ispatialpartition-pushable.patch`)
+
+CS:GO's `PARTITION_ENGINE_PUSHABLE = (1 << 10)` in `public/ispatialpartition.h`. bms-server-r2 (38e625101): retail
+`CPhysicsPushedEntities::GenerateBlockingEntityList` / `GenerateBlockingEntityListAddBox` pass 0x400; its
+`physics_main.cpp` passes `(1 << 10)` until it can use the name. An enum addition, so no code changes: engine_srv
+`spatialpartition.o` (er3 0e6e729a0 export) and server_srv `physics_main.o` (int-4 9ebdc881) have identical
+disassembly, relocations, symbols and non-debug sections (FASTAS + i386 `as`).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
