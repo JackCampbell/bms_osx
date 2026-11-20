@@ -60,13 +60,13 @@ private:
 	bool			m_bExplodingBolt;
 };
 
-LINK_ENTITY_TO_CLASS( grenade_bolt, CGrenade_Bolt );
-
 BEGIN_DATADESC( CGrenade_Bolt )
 	DEFINE_FIELD( m_bExplodingBolt, FIELD_BOOLEAN ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetToExplode", InputSetToExplodeg ),
 	DEFINE_FUNCTION( BoltTouch ),
 END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( grenade_bolt, CGrenade_Bolt );
 
 void CGrenade_Bolt::SelectModel( void )
 {

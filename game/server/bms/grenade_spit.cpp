@@ -16,7 +16,7 @@ ConVar sk_detenator_spit_airspeed( "sk_detenator_spit_airspeed", "1000", FCVAR_N
 ConVar sk_detenator_spit_plr_dmg( "sk_detenator_spit_plr_dmg", "4", FCVAR_NOTIFY );
 ConVar sk_detenator_spit_plr_dmg_radius( "sk_detenator_spit_plr_dmg_radius", "96", FCVAR_NOTIFY );
 
-static const char *s_szSpitModels[] =
+const char *s_szSpitModels[] =
 {
 	"models/spitball_small.mdl",
 	"models/spitball_large.mdl",
