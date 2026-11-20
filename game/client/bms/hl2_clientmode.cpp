@@ -405,15 +405,6 @@ void ClientModeBlackMesaNormal::LevelShutdown( void )
 	m_MedkitCCInterp.Init( 0.0f, 0.0f, 0.0f );
 }
 
-template< typename T, typename THandler >
-static inline void ForEachVec( const CUtlVector< T > &vec, THandler handler )
-{
-	FOR_EACH_VEC( vec, i )
-	{
-		handler( vec[i] );
-	}
-}
-
 void ClientModeBlackMesaNormal::Update()
 {
 	UpdatePickupFades();
@@ -430,7 +421,7 @@ void ClientModeBlackMesaNormal::Update()
 		bool bNeedHUD = false;
 		bool bNeedSpectator = false;
 
-		ForEachVec( m_pViewport->GetPanels(), [&]( IViewPortPanel *pPanel ) {
+		m_pViewport->ForEachPanel( [&]( IViewPortPanel *pPanel ) {
 			if ( pPanel && pPanel->IsVisible() )
 			{
 				auto actionset = pPanel->GetPreferredActionSet();
@@ -449,7 +440,7 @@ void ClientModeBlackMesaNormal::Update()
 			}
 		} );
 
-		ForEachVec( gHUD.m_HudList, [&]( CHudElement *pElement ) {
+		gHUD.ForEachHudElement( [&]( CHudElement *pElement ) {
 			if ( pElement && pElement->IsActive() )
 			{
 				auto actionset = pElement->GetPreferredActionSet();
