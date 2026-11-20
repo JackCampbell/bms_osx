@@ -525,8 +525,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
 		(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
-	bool bPom = r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
-	bool bHasWebShader = !bPom && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
+	bool bPom = r_pom_enabled.GetBool() && !( bHasBaseTextureWrinkle || bHasBumpWrinkle ) && bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
+	bool bHasWebShader = !bPom && !( bHasBaseTextureWrinkle || bHasBumpWrinkle ) && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
 
 	bool bHasVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
 	bool bHasVertexAlpha = IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
@@ -601,8 +601,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		// Alpha test: FIXME: shouldn't this be handled in CBaseVSShader::SetInitialShadowState
 		pShaderShadow->EnableAlphaTest( bIsAlphaTested );
 
-		if ( info.m_nAlphaTestReference != -1 )
-		if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+		if ( info.m_nAlphaTestReference != -1 && params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 		{
 			pShaderShadow->AlphaFunc( SHADER_ALPHAFUNC_GEQUAL, params[info.m_nAlphaTestReference]->GetFloatValue() );
 		}
@@ -663,10 +662,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		// Normal map
 		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-		if ( ( info.m_nHeightMap != -1 ) )
-		if ( params[info.m_nHeightMap]->IsTexture() )
-		if ( !bHasBaseTextureWrinkle )
-		if ( !bHasBumpWrinkle )
+		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !( bHasBaseTextureWrinkle || bHasBumpWrinkle ) )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -1017,11 +1013,12 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		if ( lightState.m_bStaticLightVertex )
 		{
 			Vector4D vStaticLightParams;
-			vStaticLightParams.x = 0.0f;
+			float flMode = 0.0f;
 			if ( r_bakedvertexlit_streams.GetInt() > 1 )
 			{
-				vStaticLightParams.x = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 2.0f : 1.0f;
+				flMode = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 2.0f : 1.0f;
 			}
+			vStaticLightParams.x = flMode;
 			vStaticLightParams.y = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 1.0f : 1.7320508f;
 			DynamicCmdsOut.SetPixelShaderConstant( 128, vStaticLightParams.Base(), 1 );
 		}
@@ -1227,8 +1224,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		// Get the rim boost (goes in w of flashlight position)
-		if ( bHasRimLight && (info.m_nRimLightBoost != -1) )
-		if ( params[info.m_nRimLightBoost]->IsDefined() )
+		if ( bHasRimLight && (info.m_nRimLightBoost != -1) && params[info.m_nRimLightBoost]->IsDefined() )
 		{
 			vRimBoost[3] = params[info.m_nRimLightBoost]->GetFloatValue();
 		}
@@ -1271,11 +1267,11 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
 		}
 
-		float flPhongBoost = 1.0f;
-		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
-			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
-		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
-		vFresnelRanges_SpecBoost[3] = flPhongBoost;
+		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined() )
+			vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
+		else
+			vFresnelRanges_SpecBoost[3] = 1.0f;
+		vFresnelRanges_SpecBoost[3] *= ( g_pConfig->UseSpecular() ? 1.0f : 0.0f );
 		DynamicCmdsOut.SetPixelShaderConstant( 11, vEyePos_SpecExponent, 1 );
 		DynamicCmdsOut.SetPixelShaderConstant( 19, vFresnelRanges_SpecBoost, 1 );
 		DynamicCmdsOut.SetPixelShaderConstant( 14, vRimBoost, 1 );	// Rim boost in w on non-flashlight pass
