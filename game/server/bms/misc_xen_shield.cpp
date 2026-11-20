@@ -1043,7 +1043,27 @@ void CXenShieldController::UpdateOnRemove( void )
 //-----------------------------------------------------------------------------
 Vector CXenShieldController::ComputePanelColor( float flHealthFraction ) const
 {
-	return InterpolateShieldValues( m_ArrayHealthColors, m_iHealthColorsUsed, flHealthFraction );
+	float flSegments = 1.0f;
+	float flSegmentSize = 1.0f;
+	if ( m_iHealthColorsUsed >= 2 )
+	{
+		flSegments = (float)( MIN( m_iHealthColorsUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
+		flSegmentSize = 1.0f / flSegments;
+	}
+
+	unsigned int iNext = (unsigned int)ceil( flSegments * flHealthFraction );
+	unsigned int iPrev = iNext;
+	if ( iNext == 0 )
+	{
+		iNext = 1;
+	}
+	else
+	{
+		iPrev = iNext - 1;
+	}
+
+	float flLerp = Max( Min( ( flHealthFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
+	return Lerp( flLerp, m_ArrayHealthColors[iPrev], m_ArrayHealthColors[iNext] );
 }
 
 //-----------------------------------------------------------------------------
