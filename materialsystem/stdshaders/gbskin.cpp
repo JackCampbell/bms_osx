@@ -1220,8 +1220,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		// Get the rim light power (goes in w of Phong tint)
-		if ( bHasRimLight )
-		if ( (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+		if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 		{
 			vSpecularTint[3] = params[info.m_nRimLightPower]->GetFloatValue();
 			vSpecularTint[3] = max(vSpecularTint[3], 1.0f);	// Make sure this is at least 1
