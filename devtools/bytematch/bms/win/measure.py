@@ -34,7 +34,10 @@ def wm(retail, ours, out, extra=()):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("modules", nargs="*", default=["tier0", "vstdlib", "shaderapidx9", "tier1", "mathlib"])
+    ap.add_argument("modules", nargs="*", default=[
+        "tier0", "vstdlib", "shaderapidx9", "materialsystem", "studiorender",
+        "datacache", "vphysics", "inputsystem", "filesystem_stdio", "stdshader_dx9",
+        "tier1", "mathlib"])
     ap.add_argument("--out", default="/Volumes/Storage/sco/bms-survey/win-r1-scratch/measure")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)

@@ -37,7 +37,11 @@ FILE_CL = {}
 SKIP_SOURCES = {"inputsystem/novint.cpp", "inputsystem/joystick_sdl.cpp"}
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
-OVERLAYS = ["devtools/bytematch/bms/requests/win-r1-ivp-scoped-precision-msvc.patch"]
+OVERLAYS = [
+    "devtools/bytematch/bms/requests/win-r1-ivp-scoped-precision-msvc.patch",
+    "devtools/bytematch/bms/requests/win-r1-inputsystem-poll-platform-win32.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-combocheck.patch",
+]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
 SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
@@ -233,6 +237,8 @@ class Builder:
             args = ["/nologo", "/c"] + list(cl)
             if len(files) > 1 and self.a.jobs > 1:
                 args.append("/MP%d" % min(self.a.jobs, len(files)))
+                if "/Zi" in cl and "/FS" not in cl:
+                    args.append("/FS")
             args += ["/D" + d for d in defs if d]
             args += ["/I" + (relto(proj, i) or ".") for i in incs]
             if pch:
