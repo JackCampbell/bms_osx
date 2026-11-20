@@ -2365,6 +2365,7 @@ float SND_GetGainObscured( channel_t *ch, bool fplayersound, bool flooping, bool
 		{
 			// UNDONE: some endpoints are in walls - in this case, trace from the wall hit location
 
+			Ray_t ray;
 			ray.Init( MainViewOrigin(), endpoints[i] );
 			g_pEngineTraceClient->TraceRay( ray, MASK_BLOCK_AUDIO, &filter, &tr );
 			
