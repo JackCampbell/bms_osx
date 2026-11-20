@@ -1235,7 +1235,7 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 {
 	const char *pszParams = pFlare->m_pszParams;
 
-	int nLength = 0;
+	unsigned int nLength = 0;
 	while ( pszParams[nLength] )
 	{
 		nLength++;
@@ -1251,7 +1251,7 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 	int nChar = 0;
 	bool bInToken = false;
 
-	for ( int i = 0; i < nLength; i++ )
+	for ( unsigned int i = 0; i < nLength; i++ )
 	{
 		char c = pszParams[i];
 		if ( c == ' ' )
@@ -1264,19 +1264,12 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		}
 		else
 		{
-			if ( bInToken )
-			{
-				if ( nTokens > 4 )
-					return false;
-				if ( nChar > 14 )
-					return false;
-			}
-			else
-			{
-				if ( nTokens > 4 )
-					return false;
+			if ( !bInToken )
 				nChar = 0;
-			}
+			if ( nTokens > 4 )
+				return false;
+			if ( nChar > 14 )
+				return false;
 
 			szTokens[nTokens][nChar] = c;
 			szTokens[nTokens][nChar + 1] = '\0';
@@ -1293,7 +1286,7 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 	for ( int i = nTokens; i < 5; i++ )
 		szTokens[i][0] = '\0';
 
-	if ( !strcmp( szTokens[0], "CLA" ) || !strcmp( szTokens[0], "DISK" ) )
+	if ( !strcmp( "CLA", szTokens[0] ) || !strcmp( "DISK", szTokens[0] ) )
 	{
 		pFlare->m_nShape = LENSFLARE_SHAPE_CLA;
 		if ( nTokens != 4 && nTokens != 5 )
@@ -1303,11 +1296,36 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		pFlare->m_flParams[1] = atof( szTokens[2] );
 		pFlare->m_flParams[2] = atof( szTokens[3] );
 		pFlare->m_bRotate = false;
-		if ( nTokens == 5 && !strcmp( szTokens[4], "1" ) )
+		if ( nTokens == 5 && szTokens[4][0] == '1' && szTokens[4][1] == '\0' )
 			pFlare->m_bRotate = true;
 		return true;
 	}
-	else if ( !strcmp( szTokens[0], "DISKH" ) )
+	else if ( strcmp( "DISKH", szTokens[0] ) != 0 )
+	{
+		if ( !strcmp( "BOW", szTokens[0] ) )
+		{
+			if ( nTokens != 2 )
+				return false;
+
+			pFlare->m_nShape = LENSFLARE_SHAPE_BOW;
+			pFlare->m_flParams[0] = atof( szTokens[1] );
+			return true;
+		}
+		else if ( !strcmp( "RAY", szTokens[0] ) )
+		{
+			pFlare->m_nShape = LENSFLARE_SHAPE_RAY;
+			if ( nTokens != 3 )
+				return false;
+
+			pFlare->m_flParams[0] = atof( szTokens[1] );
+			pFlare->m_flParams[1] = atof( szTokens[2] );
+			return true;
+		}
+
+		pFlare->m_nShape = LENSFLARE_SHAPE_NONE;
+		return false;
+	}
+	else
 	{
 		pFlare->m_nShape = LENSFLARE_SHAPE_DISKH;
 		if ( nTokens != 5 )
@@ -1319,28 +1337,6 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		pFlare->m_flParam3 = atof( szTokens[4] );
 		return true;
 	}
-	else if ( !strcmp( szTokens[0], "BOW" ) )
-	{
-		if ( nTokens != 2 )
-			return false;
-
-		pFlare->m_nShape = LENSFLARE_SHAPE_BOW;
-		pFlare->m_flParams[0] = atof( szTokens[1] );
-		return true;
-	}
-	else if ( !strcmp( szTokens[0], "RAY" ) )
-	{
-		pFlare->m_nShape = LENSFLARE_SHAPE_RAY;
-		if ( nTokens != 3 )
-			return false;
-
-		pFlare->m_flParams[0] = atof( szTokens[1] );
-		pFlare->m_flParams[1] = atof( szTokens[2] );
-		return true;
-	}
-
-	pFlare->m_nShape = LENSFLARE_SHAPE_NONE;
-	return false;
 }
 
 void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, Vector2D &vecOut )
@@ -1352,7 +1348,11 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 	pRenderContext->GetMatrix( MATERIAL_PROJECTION, &matProj );
 	MatrixMultiply( matProj, matView, matViewProj );
 
-	Vector4D vecIn( vecWorld.x, vecWorld.y, vecWorld.z, 1.0f );
+	Vector4D vecIn;
+	vecIn.x = vecWorld.x;
+	vecIn.y = vecWorld.y;
+	vecIn.z = vecWorld.z;
+	vecIn.w = 1.0f;
 	Vector4D vecClip;
 	Vector4DMultiply( matViewProj, vecIn, vecClip );
 
