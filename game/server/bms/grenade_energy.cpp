@@ -217,13 +217,17 @@ void CGrenade_Energy::OnRestore( void )
 
 inline void CGrenade_Energy::InitAssociatedEffects( void )
 {
-	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE || GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+	switch ( GetDetenatorID() )
 	{
+	case DETENATOR_ELECTRIC_BALL_LARGE:
 		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
-	}
-	else
-	{
+		break;
+	case DETENATOR_ELECTRIC_BALL_LARGE_2:
+		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
+		break;
+	default:
 		DispatchParticleEffect( "grenade_energy_trail", PATTACH_ABSORIGIN_FOLLOW, this );
+		break;
 	}
 
 	EmitSound( "npc_sounds_alien_controller.Grenade.Loop" );
