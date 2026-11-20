@@ -1629,8 +1629,8 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
 {
 	bool hasFlashlight = pShader->UsingFlashlight( params );
 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
-	bool bGBufferForce = ( info.m_nGBufferForce != -1 ) && ( params[info.m_nGBufferForce]->GetIntValue() > 0 );
-	bool bDecalsGBufferForceDisable = ( info.m_nDecalsGBufferForceDisable != -1 ) && ( params[info.m_nDecalsGBufferForceDisable]->GetIntValue() > 0 );
+	bool bGBufferForce = ( info.m_nGBufferForce != -1 ) ? ( params[info.m_nGBufferForce]->GetIntValue() > 0 ) : false;
+	bool bDecalsGBufferForceDisable = ( info.m_nDecalsGBufferForceDisable != -1 ) ? ( params[info.m_nDecalsGBufferForceDisable]->GetIntValue() > 0 ) : false;
 	bool bIsTranslucent = pShader->IsTranslucent( params ) && !bGBufferForce;
 	if ( bIsTranslucent && bIsDecal )
 		bIsTranslucent = bDecalsGBufferForceDisable;
@@ -1651,8 +1651,18 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
+#ifdef _MSC_VER
+		switch ( nGBufferMode )
+		{
+		case GPU_GBUFFER_MODE_ON:
+			if ( bIsTranslucent )
+				return;
+			break;
+		}
+#else
 		if ( nGBufferMode == GPU_GBUFFER_MODE_ON )
 			if ( bIsTranslucent ) return;
+#endif
 	}
 
 	if ( !bForward )

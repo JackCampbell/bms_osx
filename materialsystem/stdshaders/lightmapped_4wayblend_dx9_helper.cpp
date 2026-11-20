@@ -784,6 +784,19 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 			bVertexShaderFastPath = false;
 		}
 
+		if ( nFixedLightingMode == 3 )
+		{
+			DynamicCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_MODULATION_COLOR, 0.0f, 0.0f, 0.0f, 1.0f );
+		}
+
+		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
+
+		DECLARE_DYNAMIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( FASTPATH,  bVertexShaderFastPath );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( EDITOR_LIGHTING_PREVIEW, ( nFixedLightingMode ) ? 1 : 0 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, lightmapped_4wayblend_vs30 );
+
 		// This block of logic is up here and is so verbose because the compiler on the Mac was previously
 		// optimizing much of this away and allowing out of range values into the logic which ultimately
 		// computes the dynamic index.  Please leave this here and don't try to weave it into the dynamic
@@ -804,18 +817,6 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 		{
 			bPixelShaderFastPath = pContextData->m_bPixelShaderFastPath;
 		}
-		if ( nFixedLightingMode == 3 )
-		{
-			DynamicCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_MODULATION_COLOR, 0.0f, 0.0f, 0.0f, 1.0f );
-		}
-
-		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
-
-		DECLARE_DYNAMIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( FASTPATH,  bVertexShaderFastPath );
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( EDITOR_LIGHTING_PREVIEW, ( nFixedLightingMode ) ? 1 : 0 );
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, lightmapped_4wayblend_vs30 );
 		bool bWriteDepthToAlpha = false;
 		bool bWriteWaterFogToAlpha;
 		if(  pContextData->m_bFullyOpaque ) 
