@@ -765,13 +765,8 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxspeed;
-	CBasePlayer *pPlayer = ToBasePlayer( (CBaseEntity*)pEntity );
-	if ( pPlayer )
-		maxspeed = pPlayer->MaxSpeed();
-	else
-		maxspeed = 600;
-	float maxDistance = 1.5 * maxspeed * sv_maxunlag.GetFloat();
+	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 600.0 ) ) * sv_maxunlag.GetFloat();
+#line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
 	if ( vHisOrigin.DistTo( vMyOrigin ) < maxDistance )
@@ -1194,7 +1189,7 @@ int CBasePlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	m_lastDamageAmount = info.GetDamage();
 
 	// Armor. 
-	if (m_ArmorValue && !(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON | DMG_RADIATION)) )// armor doesn't protect against fall or drown damage!
+	if (m_ArmorValue && !(info.GetDamageType() & (DMG_FALL | DMG_DROWN | DMG_POISON)) )// armor doesn't protect against fall or drown damage!
 	{
 		float flNew = info.GetDamage() * flRatio;
 
@@ -1695,7 +1690,10 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 		Hints()->ResetHintTimers();
 	}
 
+	DeathSound( info );
+
 	g_pGameRules->PlayerKilled( this, info );
+#line 1700
 
 	gamestats->Event_PlayerKilled( this, info );
 
@@ -1738,6 +1736,8 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	pl.deadflag = true;
 	AddSolidFlags( FSOLID_NOT_SOLID );
+	m_takedamage = DAMAGE_NO;
+#line 1741
 	// force contact points to get flushed if no longer valid
 	// UNDONE: Always do this on RecheckCollisionFilter() ?
 	IPhysicsObject *pObject = VPhysicsGetObject();
@@ -2644,31 +2644,16 @@ bool CBasePlayer::SetObserverTarget(CBaseEntity *target)
 		return false;
 	
 	// set new target
-	m_hObserverTarget.Set( target ); 
+	m_hObserverTarget = target;
 
 	// reset fov to default
 	SetFOV( this, 0 );	
 	
 	if ( m_iObserverMode == OBS_MODE_ROAMING )
 	{
-		Vector	dir, end;
-		Vector	start = target->EyePosition();
-		
-		QAngle ang = target->EyeAngles();
-		ang.z = 0; // PASSTIME no view roll when spectating ball
-
-		AngleVectors( ang, &dir );
-		VectorNormalize( dir );
-		VectorMA( start, -64.0f, dir, end );
-
-		Ray_t ray;
-		ray.Init( start, end, VEC_DUCK_HULL_MIN	, VEC_DUCK_HULL_MAX );
-
-		trace_t	tr;
-		UTIL_TraceRay( ray, MASK_PLAYERSOLID, target, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
-
-		JumptoPosition( tr.endpos, ang );
+		JumptoPosition( target->GetAbsOrigin(), target->EyeAngles() );
 	}
+#line 2672
 	
 	return true;
 }
@@ -5701,7 +5686,17 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 		pWeapon->SetSubType( iSubType );
 	}
 
+	GiveNamedItemPreSpawn( pent, bForce );
 	DispatchSpawn( pent );
+	GiveNamedItemPostSpawn( pent, bForce );
+
+	if ( pWeapon )
+	{
+		if ( iPrimaryAmmo >= 0 )
+			pWeapon->SetPrimaryAmmoCount( iPrimaryAmmo );
+		if ( iSecondaryAmmo >= 0 )
+			pWeapon->SetSecondaryAmmoCount( iSecondaryAmmo );
+	}
 
 	if ( pent != NULL && !(pent->IsMarkedForDeletion()) ) 
 	{
@@ -5709,6 +5704,7 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 	}
 
 	return pent;
+#line 5698
 }
 
 //-----------------------------------------------------------------------------
@@ -5894,19 +5890,8 @@ void CBasePlayer::ImpulseCommands( )
 	int iImpulse = (int)m_nImpulse;
 	switch (iImpulse)
 	{
-	case 100:
-        // temporary flashlight for level designers
-        if ( FlashlightIsOn() )
-		{
-			FlashlightTurnOff();
-		}
-        else 
-		{
-			FlashlightTurnOn();
-		}
-		break;
-
 	case 200:
+#line 5895
 		if ( sv_cheats->GetBool() )
 		{
 			CBaseCombatWeapon *pWeapon;
@@ -6478,9 +6463,9 @@ bool CBasePlayer::ClientCommand( const CCommand &args )
 			 args.ArgC() == 6 )
 		{
 			Vector origin;
-			origin.x = atof( args[1] );
-			origin.y = atof( args[2] );
-			origin.z = atof( args[3] );
+			origin.x = clamp( (float)atof( args[1] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
+			origin.y = clamp( (float)atof( args[2] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
+			origin.z = clamp( (float)atof( args[3] ), MIN_COORD_FLOAT, MAX_COORD_FLOAT );
 
 			QAngle angle;
 			angle.x = atof( args[4] );
@@ -9011,7 +8996,7 @@ const QAngle CPlayerInfo::GetLocalAngles( void )
 	}
 	else
 	{
-		return QAngle();
+		return QAngle( 0, 0, 0 );
 	}
 }
 

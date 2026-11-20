@@ -793,6 +793,16 @@ void InitMaterialSystemConfig( bool bInEditMode )
 		 !CommandLine()->FindParm( "-autoconfig" ) &&
 		 !CommandLine()->FindParm( "-dxlevel" ))
 	{
+		ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+		if ( mat_autoconfigtriggered.IsValid() )
+		{
+			mat_autoconfigtriggered.SetValue( 0 );
+		}
+		else
+		{
+			Warning( "The 'mat_autoconfigtriggered' console variable was not recognized during the initialization stage\n" );
+		}
+#line 796
 		// the stored configuration looks like it will be valid, load it in
 		ReadMaterialSystemConfigFromRegistry( config );
 	}
@@ -872,6 +882,7 @@ void GetMaterialSystemConfigForBenchmarkUpload(KeyValues *dataToUpload)
 	dataToUpload->SetInt( "ShadowDepthTexture", g_pMaterialSystemConfig->ShadowDepthTexture() );
 	dataToUpload->SetInt( "MotionBlur", g_pMaterialSystemConfig->MotionBlur() );
 	dataToUpload->SetInt( "Windowed", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_WINDOWED) ? 1 : 0 );
+	dataToUpload->SetInt( "WindowedNoBorder", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER) ? 1 : 0 );
 	dataToUpload->SetInt( "Trilinear", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_FORCE_TRILINEAR) ? 1 : 0 );
 	dataToUpload->SetInt( "ForceHWSync", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_FORCE_HWSYNC) ? 1 : 0 );
 	dataToUpload->SetInt( "NoWaitForVSync", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_NO_WAIT_FOR_VSYNC) ? 1 : 0 );

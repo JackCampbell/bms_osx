@@ -114,3 +114,16 @@ Retail calls, on the global manager at 0xce4fe0: 0x67fe40 create( 1 ) -> light *
 +0x30 intensity, +0x38 = 2, +0x4b0 = 2, +0x7bc = 0, and six 0xac-byte entries from +0x70 whose first Vector is
 set to the origin. Once the class and its header exist, bms-ccl-shared writes the charger overrides (Spawn,
 OnRestore, PostDataUpdate, OnDataChanged, dtors; decompiles in ccl-shared-scratch/dec/t45.c, t46.c).
+
+## For bms-ccl-world-a-r2 (c_bms_player.h): client C_BlackMesaPlayer::FireBullets / ItemPostFrame overrides (session 12)
+
+`ccl-shared-world-a-player-firebullets-decl.patch` declares `virtual void FireBullets( const FireBulletsInfo_t &info )`
+and `virtual void ItemPostFrame( void )` in C_BlackMesaPlayer, after UpdateStepSound. Retail C_BlackMesaPlayer
+overrides vtable slot 19 (C_BaseEntity::FireBullets, 0x26bf90) with 0x2906d0 (42 B) and slot 359
+(C_BasePlayer::ItemPostFrame, 0x270440) with 0x290650 (35 B); `.r3c` names both. Each only calls its BaseClass
+version; in TU 30 they sit around UpdateStepSound (SharedSpawn 0x2905b0, ItemPostFrame, UpdateStepSound,
+FireBullets). bms-ccl-shared's definitions (its `ccl-shared/pending-tu30-client-firebullets.patch`; the server's
+FireBullets body stays server-only, server lines unchanged per linesim) wait for these declarations. Measured with
+both applied: both functions byte-exact in TU 30 (FireBullets +1; tumatch already credited 0x290650 to a
+same-shaped TU 58 function), TU 210 c_bms_player.o identical (74/95). Byte-neutral elsewhere: both override
+existing slots, so the vtable size doesn't change.

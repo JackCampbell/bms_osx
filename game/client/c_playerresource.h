@@ -56,6 +56,9 @@ public : // IGameResources intreface
 	virtual void ClientThink();
 	virtual	void	OnDataChanged(DataUpdateType_t updateType);
 
+	uint32 GetAccountID( int iIndex );
+	bool IsValid( int iIndex );
+
 protected:
 	void	UpdatePlayerName( int slot );
 
@@ -70,7 +73,10 @@ protected:
 	bool	m_bAlive[MAX_PLAYERS+1];
 	int		m_iHealth[MAX_PLAYERS+1];
 	Color	m_Colors[MAX_TEAMS];
+	uint32	m_iAccountID[MAX_PLAYERS+1];
+	bool	m_bValid[MAX_PLAYERS+1];
 	string_t m_szUnconnectedName;
+	int		m_iFrags[MAX_PLAYERS+1];
 
 };
 

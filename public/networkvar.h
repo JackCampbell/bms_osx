@@ -208,6 +208,11 @@ public:
 	{
 	}
 
+	explicit FORCEINLINE CNetworkVarBase( const Type &val ) : m_Value( val )
+	{
+		NetworkStateChanged();
+	}
+
 	template< class C >
 	FORCEINLINE const Type& operator=( const C &val ) 
 	{ 
@@ -609,7 +614,7 @@ private:
 	class NetworkVar_##name : public CNetworkVarFlagsBase\
 	{ \
 	public: \
-		NetworkVar_##name() { m_Value[0] = '\0'; } \
+		NetworkVar_##name() {} \
 		operator const char*() const { return m_Value; } \
 		const char* Get() const { return m_Value; } \
 		char* GetForModify() \

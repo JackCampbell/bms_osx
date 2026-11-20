@@ -218,6 +218,8 @@ public:
 
 	virtual void	Draw() {};
 
+	void			EnableGBuffer();
+
 protected:
 
 	// Fog setup
@@ -232,7 +234,7 @@ protected:
 	// If iForceViewLeaf is not -1, then it uses the specified leaf as your starting area for setting up area portal culling.
 	// This is used by water since your reflected view origin is often in solid space, but we still want to treat it as though
 	// the first portal we're looking out of is a water portal, so our view effectively originates under the water.
-	void			BuildWorldRenderLists( bool bDrawEntities, int iForceViewLeaf = -1, bool bUseCacheIfEnabled = true, bool bShadowDepth = false, float *pReflectionWaterHeight = NULL );
+	void			BuildWorldRenderLists( bool bDrawEntities, int iForceViewLeaf = -1, bool bUseCacheIfEnabled = true, int nDepthMode = 0, float *pReflectionWaterHeight = NULL );
 
 	// Purpose: Builds render lists for renderables. Called once for refraction, once for over water
 	void			BuildRenderableRenderLists( int viewID );
@@ -297,6 +299,7 @@ protected:
 		bool m_bTwoPass;
 	};
 	CUtlVectorFixedGrowable< DelayedRefract_t, 256 > m_DelayedRefracts;
+public:
 	bool m_bUnknownFlags[16];
 };
 
@@ -479,13 +482,14 @@ private:
 	// baseDrawFlags is a combination of DF_ defines. DF_MONITOR is passed into here while drawing a monitor.
 	void			ViewDrawScene( bool bDrew3dSkybox, SkyboxVisibility_t nSkyboxVisible, const CViewSetup &view, int nClearFlags, view_id_t viewID, bool bDrawViewModel = false, int baseDrawFlags = 0, ViewCustomVisibility_t *pCustomVisibility = NULL );
 
-	void			DrawMonitors( const CViewSetup &cameraView );
+	bool			DrawMonitors( const CViewSetup &cameraView );
 
 	bool			DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_PointCamera *pCameraEnt, const CViewSetup &cameraView, C_BasePlayer *localPlayer, 
 						int x, int y, int width, int height );
 
 	// Drawing primitives
 	bool			ShouldDrawViewModel( bool drawViewmodel );
+	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
 	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel, bool bDrawTranslucent );
 
 protected:
@@ -565,7 +569,7 @@ private:
 	bool			m_bScopePostProcessActive;	// Black Mesa: crossbow scope post-process drawn this frame (hides the view model)
 	int				m_BuildRenderableListsNumber;
 
-	friend class CBase3dView; friend class CBaseWorldView;
+	friend class CBase3dView; friend class CBaseWorldView; friend class CShadowDepthView; friend class CShadowCSMDepthView; friend class CDepthViewNew;
 
 	Frustum m_Frustum;
 

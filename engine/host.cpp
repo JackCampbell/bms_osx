@@ -275,16 +275,13 @@ void Snd_Restart_f()
 #ifndef SWDS
 	extern bool snd_firsttime;
 
-	char szVoiceCodec[_MAX_PATH] = { 0 };
-	int nVoiceSampleRate = Voice_ConfiguredSampleRate();
+	extern char g_szVoiceCodec[_MAX_PATH];
 
+	char szVoiceCodec[_MAX_PATH];
+	szVoiceCodec[0] = 0;
+	if ( g_szVoiceCodec[0] )
 	{
-		// This is not valid after voice shuts down
-		const char *pPreviousCodec = Voice_ConfiguredCodec();
-		if ( pPreviousCodec && *pPreviousCodec )
-		{
-			V_strncpy( szVoiceCodec, pPreviousCodec, sizeof( szVoiceCodec ) );
-		}
+		V_strncpy( szVoiceCodec, g_szVoiceCodec, sizeof( szVoiceCodec ) );
 	}
 
 	S_Shutdown();
@@ -294,7 +291,7 @@ void Snd_Restart_f()
 
 	// Restart voice if it was running
 	if ( szVoiceCodec[0] )
-		Voice_Init( szVoiceCodec, nVoiceSampleRate );
+		Voice_Init( szVoiceCodec );
 
 	// Do this or else it won't have anything in the cache.
 	if ( audiosourcecache && sv.GetMapName()[0] )

@@ -395,8 +395,9 @@ void CBasePlayerAnimState::OptimizeLayerWeights( int iFirstLayer, int nLayers )
 	CAnimationLayer *pLayer = m_pOuter->GetAnimOverlay( iFirstLayer );
 	if ( pLayer->IsActive() && pLayer->m_flWeight > 0.0f )
 	{
-		pLayer->m_flWeight = 1.0f - totalWeight;
-		pLayer->m_flWeight = MAX( (float)pLayer->m_flWeight, 0.0f);
+		float flWeight = Max( 1.0f - totalWeight, 0.0f );
+		pLayer->m_flWeight = flWeight;
+#line 400
 	}
 
 	// This part is just an optimization. Since we have the walk/run animations weighted on top of 

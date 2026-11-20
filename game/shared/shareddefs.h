@@ -234,7 +234,7 @@ enum CastVote
 
 #define MAX_PLACE_NAME_LENGTH		18
 
-#define MAX_FOV						90
+#define MAX_FOV						120.0f
 
 //===================================================================================================================
 // Team Defines
@@ -910,7 +910,7 @@ enum
 #ifdef GAME_HAS_NO_USE_KEY
 #define COMMENTARY_BUTTONS		(IN_ATTACK | IN_ATTACK2 | IN_USE)
 #else
-#define COMMENTARY_BUTTONS		(IN_USE)
+#define COMMENTARY_BUTTONS		(IN_ATTACK | IN_ATTACK2 | IN_USE)
 #endif
 
 #define TEAM_TRAIN_MAX_TEAMS			4

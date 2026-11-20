@@ -178,9 +178,21 @@ struct SoundInfo_t
 
 		WRITE_DELTA_UINT( nSoundNum, MAX_SOUND_INDEX_BITS );
 
+		if ( nChannel > CHAN_VOICE_BASE && nChannel <= CHAN_USER_BASE )
+		{
+			nFlags |= SND_EXTENDED_CHANNEL;
+		}
+
 		WRITE_DELTA_UINT( nFlags, SND_FLAG_BITS_ENCODE );
 
-		WRITE_DELTA_UINT( nChannel, 3 );
+		if ( nFlags & SND_EXTENDED_CHANNEL )
+		{
+			WRITE_DELTA_UINT( nChannel, 8 );
+		}
+		else
+		{
+			WRITE_DELTA_UINT( nChannel, 3 );
+		}
 
 		buffer.WriteOneBit( bIsAmbient?1:0 );
 		buffer.WriteOneBit( bIsSentence?1:0 ); // NOTE: SND_STOP behavior is different depending on this flag
@@ -296,7 +308,14 @@ struct SoundInfo_t
 			READ_DELTA_UINT( nFlags, 9 );
 		}
 
-		READ_DELTA_UINT( nChannel, 3 );
+		if ( nFlags & SND_EXTENDED_CHANNEL )
+		{
+			READ_DELTA_UINT( nChannel, 8 );
+		}
+		else
+		{
+			READ_DELTA_UINT( nChannel, 3 );
+		}
 
 		bIsAmbient = buffer.ReadOneBit() != 0;
 		bIsSentence = buffer.ReadOneBit() != 0; // NOTE: SND_STOP behavior is different depending on this flag

@@ -4,14 +4,14 @@
 # usage: match_ui.sh <var> [name ...]   -> $RES/<var>_<name>{,_hi}.json, then a summary table
 # Env: SRC (tree root, default this checkout), RES (default $SRC/obj_logs/res),
 #      PY (python with linux/requirements.txt), MAPS (symbols/out/<build>), SEARCH=0 (skip the
-#      name-independent search; faster), MAPEXT (map suffix, default .r3b = bms-symbols-r3 corrected
-#      round 3, falling back to .r3 for modules without one; MAPEXT= for the round-2 maps),
+#      name-independent search; faster), MAPEXT (map suffix, default .r3c = bms-symbols-r3 corrected
+#      round 3, falling back to .r3b/.r3 for modules without one; MAPEXT= for the round-2 maps),
 #      FNFLAGS (extra fnmatch_named.py flags, e.g. --no-strict for the masked-bytes-only count).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V=$1; shift
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 MAPS=${MAPS:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286}
-MAPEXT=${MAPEXT-.r3b}
+MAPEXT=${MAPEXT-.r3c}
 L=${SRC:-$(cd "$HERE/../../../.." && pwd)}
 RES=${RES:-$L/obj_logs/res}
 PYBIN=${PY:-$HERE/../../.venv-bms/bin/python}
