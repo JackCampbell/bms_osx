@@ -663,12 +663,12 @@ void CNihiBallz::MyThink( void )
 
 			Vector vecAttach = GetAbsOrigin();
 			QAngle angAttach;
-			if ( !myParams.m_bRightHand )
+			if ( myParams.m_bRightHand )
 			{
 				CBaseAnimating *pOwner = (CBaseAnimating *)GetOwnerEntity();
 				if ( pOwner )
 				{
-					pOwner->GetAttachment( "hand_l", vecAttach, angAttach );
+					pOwner->GetAttachment( "hand_r", vecAttach, angAttach );
 				}
 			}
 			else
@@ -676,7 +676,7 @@ void CNihiBallz::MyThink( void )
 				CBaseAnimating *pOwner = (CBaseAnimating *)GetOwnerEntity();
 				if ( pOwner )
 				{
-					pOwner->GetAttachment( "hand_r", vecAttach, angAttach );
+					pOwner->GetAttachment( "hand_l", vecAttach, angAttach );
 				}
 			}
 
@@ -714,8 +714,7 @@ void CNihiBallz::MyThink( void )
 				{
 					static NihiBallzParams_t tempParams;
 
-					Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
-					VectorNormalize( vecDir );
+					Vector vecDir = ( myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin() ).Normalized();
 					float flYawOffset = ( m_iShockwavesIndex % 2 == 1 ) ? 0.0f : 8.0f;
 					QAngle angles;
 					VectorAngles( vecDir, angles );
@@ -752,13 +751,13 @@ void CNihiBallz::MyThink( void )
 
 					EmitSound( "npc.nihilanth.shockwave_attack" );
 					EmitSound( "npc.nihilanth.shockwave_attack2" );
-					m_iShockwavesIndex++;
+					m_iShockwavesIndex = m_iShockwavesIndex + 1;
 					if ( m_iShockwavesIndex < m_nNumShockwaves )
 					{
 						m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
+						DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
+						EmitSound( "npc.nihilanth.shockwave_start" );
 					}
-					DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
-					EmitSound( "npc.nihilanth.shockwave_start" );
 				}
 			}
 			if ( m_iShockwavesIndex >= m_nNumShockwaves )
