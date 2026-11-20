@@ -167,7 +167,7 @@ public:
 
 	void PostRestore( void )
 	{
-#ifdef HL2_DLL
+#if 0 // BMS: retail does not call OverrideMoveCache_ForceRepopulateList
 		// We need this list to be regenerated
 		OverrideMoveCache_ForceRepopulateList();
 #endif // HL2_DLL
