@@ -807,7 +807,8 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
 CAI_BehaviorTreeHost<BASE_NPC>::CAI_BehaviorTreeHost()
-	: m_iSavedTaskStatus( 0 ),
+	: BASE_NPC(),
+	m_iSavedTaskStatus( 0 ),
 	m_flTimeTaskStarted( 0 ),
 	m_bScriptedOverride( false ),
 	m_bScheduledFollowPath( false ),
