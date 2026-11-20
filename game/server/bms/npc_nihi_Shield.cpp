@@ -318,8 +318,9 @@ void CNihilanth_Shield_Front::Spawn( void )
 	SetThink( &CNihilanth_Shield_Front::MahThink );
 	SetNextThink( gpGlobals->curtime + 0.1f );
 
-	const Vector &vecSize = CollisionProp()->OBBSize();
-	m_fMyRadius = sqrt( vecSize.y * vecSize.y + vecSize.z * vecSize.z );
+	Vector vecSize = CollisionProp()->OBBSize();
+	vecSize.x = 0.0f;
+	m_fMyRadius = vecSize.Length();
 
 	color32 color;
 	UTIL_StringToColor32( &color, sk_nihi_vs_col_normal.GetString() );
