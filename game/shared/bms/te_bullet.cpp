@@ -348,12 +348,10 @@ void FireWeaponBullets( C_BaseCombatCharacter *pShooter, const Vector &vOrigin, 
 void C_TEWeaponBullets::PostDataUpdate( DataUpdateType_t updateType )
 {
 	C_BaseEntity *pEntity = m_hShooter.Get();
-	if ( !pEntity )
-		return;
-
-	C_BaseCombatCharacter *pShooter = pEntity->MyCombatCharacterPointer();
+	C_BaseCombatCharacter *pShooter = pEntity ? pEntity->MyCombatCharacterPointer() : NULL;
 	if ( !pShooter )
 		return;
+
 
 	m_vecAngles.z = 0;
 
