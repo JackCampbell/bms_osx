@@ -142,10 +142,10 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
 int CBlackMesaSpectatorGUI::GetHintWide( const SpectatorHint_t &hint )
 {
 	int wide;
-	if ( !hint.m_wszGlyph[0] )
-		wide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
-	else
+	if ( hint.m_wszGlyph[0] )
 		wide = BmsUI_GetTextWide( m_hGlyphFont, hint.m_wszGlyph );
+	else
+		wide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
 
 	return wide + BmsUI_YRes( 10 ) + BmsUI_GetTextWide( m_hHintFont, hint.m_pwszLabel );
 }
