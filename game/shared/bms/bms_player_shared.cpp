@@ -232,17 +232,26 @@ surfacedata_t *CBlackMesaPlayer::GetLadderSurface( const Vector &origin )
 
 	return BaseClass::GetLadderSurface( origin );
 }
+#endif // !CLIENT_DLL
+#line 216
 
 void CBlackMesaPlayer::FireBullets( const FireBulletsInfo_t &info )
 {
+#ifndef CLIENT_DLL
+#line 219
 	NoteWeaponFired();
 
 	lagcompensation->StartLagCompensation( this, LAG_COMPENSATE_HITBOXES );
+#endif
+#line 222
 	BaseClass::FireBullets( info );
+#ifndef CLIENT_DLL
+#line 223
 	lagcompensation->FinishLagCompensation( this );
+#endif
+#line 224
 }
 
-#endif // !CLIENT_DLL
 #line 226
 void CBlackMesaPlayer::CalcViewRoll( QAngle& eyeAngles )
 {
@@ -509,6 +518,13 @@ void CBlackMesaPlayer::SharedSpawn()
 	m_flSpawnTime = gpGlobals->curtime;
 }
 
+#ifdef CLIENT_DLL
+void C_BlackMesaPlayer::ItemPostFrame( void )
+{
+	BaseClass::ItemPostFrame();
+}
+
+#endif
 #ifndef CLIENT_DLL
 #line 428
 void TE_PlayerAnimEvent( CBasePlayer *pPlayer, PlayerAnimEvent_t event, int nData )
@@ -610,17 +626,16 @@ void CBlackMesaPlayer::StopWalking( void )
 	{
 		SetMaxSpeed( sv_speed_sprint.GetFloat() );
 	}
-	else if ( !sv_always_run.GetBool() )
+	else if ( sv_always_run.GetBool() )
 	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
-	}
-	else if ( !m_Local.m_bWearingSuit )
-	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
+		if ( m_Local.m_bWearingSuit )
+			SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		else
+			SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 	else
 	{
-		SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 
 	m_bIsWalking = false;
@@ -744,15 +759,15 @@ void CBlackMesaPlayer::UpdateFlashlightImpulse( void )
 	if ( FlashlightIsOn() )
 		FlashlightTurnOff( true );
 	else
-		FlashlightTurnOn();
+		FlashlightTurnOn( true );
 }
 
 bool CBlackMesaPlayer::GetTeamColor( Color &color )
 {
-	if ( !BlackMesaMPTeamplayGameRules() )
-		return false;
+	if ( BlackMesaMPTeamplayGameRules() )
+		return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
 
-	return BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), color );
+	return false;
 }
 
 void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset )
@@ -1007,8 +1022,8 @@ const char *CBlackMesaPlayer::GetDrownContinueSound( void )
 #ifdef CLIENT_DLL
 
 //-----------------------------------------------------------------------------
-// Purpose: Third-person animation events. The local player predicts its own
-//			primary attack and grenade events.
+// Purpose: Third-person animation events. A predicted player has already
+//			played its own primary attack and grenade events.
 //-----------------------------------------------------------------------------
 class C_TEPlayerAnimEvent : public C_BaseTempEntity
 {
@@ -1022,10 +1037,10 @@ public:
 		if ( pPlayer && !pPlayer->IsDormant() )
 		{
 			int iEvent = m_iEvent;
-			if ( !pPlayer->IsLocalPlayer() || ( iEvent != PLAYERANIMEVENT_ATTACK_PRIMARY && iEvent != PLAYERANIMEVENT_ATTACK_GRENADE ) )
-			{
-				pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
-			}
+			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
+				return;
+
+			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
 		}
 	}
 
@@ -1260,7 +1275,7 @@ Activity C_BlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired
 	return baseAct;
 }
 
-bool C_BlackMesaPlayer::FlashlightIsOn( void )
+int C_BlackMesaPlayer::FlashlightIsOn( void )
 {
 	return IsEffectActive( EF_DIMLIGHT );
 }
@@ -1270,7 +1285,10 @@ bool C_BlackMesaPlayer::FlashlightTurnOn( bool bPlaySound )
 	if ( !m_bFlashlightEnabled )
 		return false;
 
-	if ( m_lifeState != LIFE_ALIVE || !IsSuitEquipped() )
+	if ( m_lifeState != LIFE_ALIVE )
+		return false;
+
+	if ( !IsSuitEquipped() )
 		return false;
 
 	if ( IsEffectActive( EF_DIMLIGHT ) )

@@ -41,7 +41,7 @@ struct NRTimer_t
 
 struct NRPerfStats_t
 {
-	FORCEINLINE NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
+	NRPerfStats_t( const char *pszName ) : m_flLast( 0.0f ), m_flAvg( 0.0f ), m_flAccum( 0.0f ), m_nCount( 0 )
 	{
 		m_flLast = 0.0f;
 		m_flAvg = 0.0f;
