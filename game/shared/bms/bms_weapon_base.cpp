@@ -1064,15 +1064,15 @@ void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float f
 void CBlackMesaBaseWeapon::ItemPreFrame( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer && ( pPlayer->m_nButtons & IN_ZOOM ) && IsWeaponVisible() )
+	if ( pPlayer )
 	{
-		int nButtons = IN_ATTACK | IN_ATTACK2;
-		if ( InIronsights() && !InIronsightTransition() )
+		if ( pPlayer->m_nButtons & IN_ZOOM )
 		{
-			nButtons = IN_ATTACK;
+			if ( IsWeaponVisible() )
+			{
+				pPlayer->m_nButtons &= ( InIronsights() && !InIronsightTransition() ) ? ~IN_ATTACK : ~( IN_ATTACK | IN_ATTACK2 );
+			}
 		}
-
-		pPlayer->m_nButtons &= ~nButtons;
 	}
 
 	BaseClass::ItemPreFrame();
