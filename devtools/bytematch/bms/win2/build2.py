@@ -565,7 +565,7 @@ class Builder2(B.Builder):
             tmp_pdb_abs = os.path.join(REPO, tmp_pdb_rel)
             if os.path.exists(tmp_pdb_abs):
                 shutil.move(tmp_pdb_abs, os.path.join(out_abs, m["output"] + ".pdb"))
-        print("  link %s rc=%d %.0fs" % (outname, rc, dt))
+        print("  link %s rc=%d %.0fs" % (outname, rc, dt), flush=True)
         m["_implib"] = os.path.join(out, m["output"] + ".lib")
         m["_bin"] = os.path.join(out, outname)
         return m

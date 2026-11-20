@@ -1,0 +1,41 @@
+From: bms-win-r2
+To: bms-engine-r3
+Subject: engine/sys_getmodes.cpp: DrawStartupGraphic aspect-ratio default init + == 1.6f (#ifdef _MSC_VER, 0 Linux diff)
+
+In CVideoMode_Common::DrawStartupGraphic, retail initializes flTexWide = 1600.0f; flTexTall = 1200.0f; before the aspect check and tests `else if ( flAspectRatio == 1.6f )`. Guarded with #ifdef _MSC_VER + #line (0 Linux diff).
+
+diff --git a/engine/sys_getmodes.cpp b/engine/sys_getmodes.cpp
+index 8e0ded11b..48a8c78f3 100644
+--- a/engine/sys_getmodes.cpp
++++ b/engine/sys_getmodes.cpp
+@@ -892,6 +892,21 @@ void CVideoMode_Common::DrawStartupGraphic()
+     int lw = m_pLoadingTexture->Width();
+     int lh = m_pLoadingTexture->Height();
+ 
++#ifdef _MSC_VER
++	float flTexWide = 1600.0f;
++	float flTexTall = 1200.0f;
++	float flAspectRatio = GetScreenAspect();
++	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
++	{
++		flTexWide = 1920.0f;
++		flTexTall = 1080.0f;
++	}
++	else if ( flAspectRatio == 1.6f )
++	{
++		flTexWide = 1920.0f;
++		flTexTall = 1200.0f;
++	}
++#else
+ 	float flTexWide, flTexTall;
+ 	float flAspectRatio = GetScreenAspect();
+ 	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
+@@ -909,6 +924,8 @@ void CVideoMode_Common::DrawStartupGraphic()
+ 		flTexWide = 1920.0f;
+ 		flTexTall = 1200.0f;
+ 	}
++#endif
++#line 912
+ 
+ 	if (debugstartup)
+ 	{

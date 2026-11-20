@@ -1,0 +1,83 @@
+From: bms-win-r2
+To: bms-tier-r3
+Subject: tier1/KeyValues.cpp + appframework/AppSystemGroup.cpp: MSVC Windows exact fixes (launcher.dll 100.0% B, soundemittersystem.dll 100.0% B, replay.dll 99.1% B)
+
+All changes guarded with #ifdef _MSC_VER / #ifndef _MSC_VER + #line (0 diff on Linux GCC):
+1. tier1/KeyValues.cpp RecursiveLoadFromBuffer: `bool bFloatOverflow = ( std::isinf( fval ) || std::isnan( fval ) ) && errno == ERANGE;` + `&& !bFloatOverflow` (Linux -ffast-math folds isinf/isnan away, MSVC emits _fdclass checks -> 1,069 B exact across all 26+ Windows DLLs!).
+2. tier1/KeyValues.cpp SaveKeyToFile: omit `{}` braces on `case TYPE_COLOR:` under MSVC so `char buf[48]` gets its own stack slot [ebp-0x64] (sub esp, 0x6c -> 1,076 B exact across all 26+ Windows DLLs!).
+3. appframework/AppSystemGroup.cpp SortLessFunc: return false after Find (already noted in bms-tier-r3 b83979c0d for retail Linux too!) -> SortDependentLibraries 730 B exact -> launcher.dll 377/377 = 100.0% B!
+
+diff --git a/appframework/AppSystemGroup.cpp b/appframework/AppSystemGroup.cpp
+index fa2586229..b9d61993d 100644
+--- a/appframework/AppSystemGroup.cpp
++++ b/appframework/AppSystemGroup.cpp
+@@ -442,7 +442,13 @@ bool CAppSystemGroup::SortLessFunc( const int &left, const int &right )
+ 	const char *pLeftInterface = sm_pSortDependencies->String( left );
+ 	const char *pRightInterface = sm_pSortDependencies->String( right );
+ 	bool bRightDependsOnLeft = ( (*sm_pSortDependencies)[pRightInterface].Find( pLeftInterface ) != UTL_INVAL_SYMBOL );
++#ifdef _MSC_VER
++	(void)bRightDependsOnLeft;
++	return false;
++#else
+ 	return ( bRightDependsOnLeft );
++#endif
++#line 446
+ }
+ 
+ void CAppSystemGroup::SortDependentLibraries( LibraryDependencies_t &depend )
+diff --git a/tier1/KeyValues.cpp b/tier1/KeyValues.cpp
+index 9ff6fc28e..249a0b9a9 100644
+--- a/tier1/KeyValues.cpp
++++ b/tier1/KeyValues.cpp
+@@ -8,6 +8,7 @@
+ 
+ #if defined( _WIN32 ) && !defined( _X360 )
+ #include <windows.h>		// for WideCharToMultiByte and MultiByteToWideChar
++#include <cmath>
+ #elif defined(POSIX)
+ #include <wchar.h> // wcslen()
+ #define _alloca alloca
+@@ -961,7 +962,9 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
+ 				break;
+ 			}
+ 		case TYPE_COLOR:
++#ifndef _MSC_VER
+ 			{
++#endif
+ 				WriteIndents(filesystem, f, pBuf, indentLevel + 1);
+ 				INTERNALWRITE("\"", 1);
+ 				INTERNALWRITE(dat->GetName(), Q_strlen(dat->GetName()));
+@@ -973,7 +976,10 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
+ 				INTERNALWRITE(buf, Q_strlen(buf));
+ 				INTERNALWRITE("\"\n", 2);
+ 				break;
++#ifndef _MSC_VER
+ 			}
++#endif
++#line 977
+ 
+ 		default:
+ 			break;
+@@ -2482,6 +2488,9 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
+ 			int ival = strtol( value, &pIEnd, 10 );
+ 			bool bOverflow = ( ival == LONG_MAX || ival == LONG_MIN ) && errno == ERANGE;
+ 			float fval = strtof( value, &pFEnd );
++#ifdef _MSC_VER
++			bool bFloatOverflow = ( std::isinf( fval ) || std::isnan( fval ) ) && errno == ERANGE;
++#endif
+ #ifdef POSIX
+ 			// strtod supports hex representation in strings under posix but we DON'T
+ 			// want that support in keyvalues, so undo it here if needed
+@@ -2514,7 +2523,12 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
+ 				*((uint64 *)dat->m_sValue) = retVal;
+ 				dat->m_iDataType = TYPE_UINT64;
+ 			}
++#ifdef _MSC_VER
++			else if ( (pFEnd > pIEnd) && (pFEnd == pSEnd) && !bFloatOverflow )
++#else
+ 			else if ( (pFEnd > pIEnd) && (pFEnd == pSEnd) )
++#endif
++#line 2518
+ 			{
+ 				dat->m_flValue = fval; 
+ 				dat->m_iDataType = TYPE_FLOAT;

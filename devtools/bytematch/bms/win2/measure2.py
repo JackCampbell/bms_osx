@@ -115,7 +115,7 @@ def main():
             mod_stem, tag, g("funcs"), g("bytes"), g("found"), pct(g("found_bytes"), g("bytes")),
             g("named"), g("exact"), g("strict"), pct(g("strict_bytes"), g("bytes")),
             g("retail_covered_funcs"), g("retail_own_funcs"), pct(g("retail_covered_bytes"), g("retail_own_bytes")),
-        ))
+        ), flush=True)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,315 @@
+From: bms-win-r2
+To: bms-ui-r2
+Subject: vgui2 + vgui_controls: Windows-only FontManager, Scheme, Surface, Frame, RichText, BuildGroup, AnimationController fixes (vgui2 99.7% B, ServerBrowser 98.1% B, vguimatsurface 97.5% B)
+
+All changes guarded with #ifdef WIN32 / #ifdef _MSC_VER + #line (0 diff on Linux GCC), plus Surface.cpp uint32 return type matching ISurface.h CHANGES 115:
+1. vgui2/vgui_surfacelib/FontManager.cpp: GetForeignFallbackFontName() Win7+ GetVersionEx check returning "Segoe UI" vs "Tahoma" -> SetFontGlyphSet 647 B exact in vgui2.dll & vguimatsurface.dll.
+2. vgui2/src/Scheme.cpp: GetProportionalScale switch returning 0.00208333333 / 0.00092592592 / 0.0 before `* rootTall`, ProportionalRound `+ 0.5` before `+ 6755399441055744.0` (Linux -ffast-math folds 0.5 away), non-inline GetProportional*ValueEx(CScheme*), and `int bHighResolution = ... ? 1 : 0;` -> ReloadFontGlyphs 1,387 B exact (vgui2.dll 95.8% -> 99.7% B!).
+3. vgui2/src/Surface.cpp: CompareExchangeTextureShareableLock returns uint32 (matching ISurface.h CHANGES 115).
+4. vgui2/vgui_controls/Frame.cpp & RichText.cpp: same GetProportionalScale + ProportionalRound (+ 0.5).
+5. vgui2/vgui_controls/BuildGroup.cpp: bDeleteKeys = !bUsePrecaching; bShouldCacheKeys = bUsePrecaching; + drop `else` -> LoadControlSettings 788 B exact.
+6. vgui2/vgui_controls/AnimationController.cpp: GetValue `(float)( panel->IsVisible() ? 1 : 0 )` (1,500 B exact) + SetValue `bool bVisible = true; if ( value.a == 0.0f ) bVisible = false;` (1,432 B exact).
+
+diff --git a/vgui2/src/Scheme.cpp b/vgui2/src/Scheme.cpp
+index 9e1a46a8c..2b36f00d2 100644
+--- a/vgui2/src/Scheme.cpp
++++ b/vgui2/src/Scheme.cpp
+@@ -885,7 +885,12 @@ void CScheme::ReloadFontGlyphs()
+ 			int scanlines = fontdata->GetInt( "scanlines" );
+ 			float scalex = fontdata->GetFloat( "scalex", 1.0f );
+ 			float scaley = fontdata->GetFloat( "scaley", 1.0f );
++#ifdef _MSC_VER
++			int bHighResolution = fontdata->GetInt( "highresolution" ) ? 1 : 0;
++#else
+ 			bool bHighResolution = fontdata->GetInt( "highresolution" ) != 0;
++#endif
++#line 889
+ 			// only grow this font if it doesn't have a resolution filter specified
+ 			if ( ( !fontYResMin && !fontYResMax ) && m_FontAliases[i].m_bProportional )
+ 			{
+@@ -1121,6 +1126,29 @@ HScheme CSchemeManager::GetScheme(const char *tag)
+ //-----------------------------------------------------------------------------
+ // Purpose: scale from the proportional base height to the given height
+ //-----------------------------------------------------------------------------
++#ifdef _MSC_VER
++static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootTall )
++{
++	double scale;
++	switch ( nProportionalMode )
++	{
++	case 0:
++		scale = 0.00208333333; break;
++	case 1:
++		scale = 0.00092592592; break;
++	default:
++		scale = 0.0; break;
++	}
++	return scale * rootTall;
++}
++
++static FORCEINLINE int ProportionalRound( double flValue )
++{
++	flValue += 0.5;
++	flValue += 6755399441055744.0;
++	return *(int *)&flValue;
++}
++#else
+ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+ {
+ 	double flTall = rootTall;
+@@ -1140,8 +1168,20 @@ static inline int ProportionalRound( double flValue )
+ 	flValue += 6755399441055744.0;
+ 	return *(int *)&flValue;
+ }
++#endif
+ 
+ #line 1121
++#ifdef _MSC_VER
++FORCEINLINE int CSchemeManager::GetProportionalScaledValue_( int nProportionalMode, int rootWide, int rootTall, int normalizedValue )
++{
++	return ProportionalRound( GetProportionalScale( nProportionalMode, rootTall ) * normalizedValue );
++}
++
++FORCEINLINE int CSchemeManager::GetProportionalNormalizedValue_( int nProportionalMode, int rootWide, int rootTall, int scaledValue )
++{
++	return ProportionalRound( (double)scaledValue / GetProportionalScale( nProportionalMode, rootTall ) );
++}
++#else
+ inline int CSchemeManager::GetProportionalScaledValue_( int nProportionalMode, int rootWide, int rootTall, int normalizedValue )
+ {
+ 	double flValue = normalizedValue;
+@@ -1155,6 +1195,8 @@ inline int CSchemeManager::GetProportionalNormalizedValue_( int nProportionalMod
+ 	double scale = GetProportionalScale( nProportionalMode, rootTall );
+ 	return ProportionalRound( flValue / scale );
+ }
++#endif
++#line 1158
+ 
+ //-----------------------------------------------------------------------------
+ // Purpose: converts a value into proportional mode
+@@ -1178,7 +1220,10 @@ int CSchemeManager::GetProportionalNormalizedValue( int nProportionalMode, int s
+ 
+ // gets the proportional coordinates for doing screen-size independant panel layouts
+ // use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
+-inline int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue )
++#ifndef _MSC_VER
++inline
++#endif
++int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue )
+ {
+ 	VPANEL sizing = pScheme->GetSizingPanel();
+ 	if ( !sizing )
+@@ -1191,7 +1236,10 @@ inline int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode,
+ 	return GetProportionalScaledValue_( nProportionalMode, w, h, normalizedValue );
+ }
+ 
+-inline int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue )
++#ifndef _MSC_VER
++inline
++#endif
++int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue )
+ {
+ 	VPANEL sizing = pScheme->GetSizingPanel();
+ 	if ( !sizing )
+diff --git a/vgui2/src/Surface.cpp b/vgui2/src/Surface.cpp
+index c81bc961e..58c157101 100644
+--- a/vgui2/src/Surface.cpp
++++ b/vgui2/src/Surface.cpp
+@@ -163,7 +163,7 @@ public:
+ 	virtual void DrawTexturedRect(int x0, int y0, int x1, int y1);
+ 	virtual int CreateNewTextureID( bool procedural = false, bool bShareable = false );
+ 	virtual void *GetTextureShareableHandle( int id ) { return NULL; }
+-	virtual bool CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) { return false; }
++	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) { return 0; }
+ 	virtual uint32 LoadTextureShareableLock( int id ) { return 0; }
+ 	virtual bool IsTextureIDValid(int id);
+ 	virtual void FreeTextureData( Texture *pTexture );
+diff --git a/vgui2/vgui_controls/AnimationController.cpp b/vgui2/vgui_controls/AnimationController.cpp
+index a497eb2d9..21a9c69d8 100644
+--- a/vgui2/vgui_controls/AnimationController.cpp
++++ b/vgui2/vgui_controls/AnimationController.cpp
+@@ -1642,7 +1642,12 @@ AnimationController::Value_t AnimationController::GetValue(ActiveAnimation_t& an
+ 	}
+ 	else if ( var == m_sVisible )
+ 	{
++#ifdef _MSC_VER
++		val.a = (float)( panel->IsVisible() ? 1 : 0 );
++#else
+ 		val.a = panel->IsVisible() ? 1.0f : 0.0f;
++#endif
++#line 1646
+ 	}
+ 	else
+ 	{
+@@ -1743,7 +1748,15 @@ void AnimationController::SetValue(ActiveAnimation_t& anim, Panel *panel, UtlSym
+ 	}
+ 	else if (var == m_sVisible)
+ 	{
++#ifdef _MSC_VER
++		bool bVisible = true;
++		if ( value.a == 0.0f )
++			bVisible = false;
++		panel->SetVisible( bVisible );
++#else
+ 		panel->SetVisible( value.a != 0.0f );
++#endif
++#line 1747
+ 	}
+ 	else
+ 	{
+diff --git a/vgui2/vgui_controls/BuildGroup.cpp b/vgui2/vgui_controls/BuildGroup.cpp
+index b5b274dbe..41d3fcd67 100644
+--- a/vgui2/vgui_controls/BuildGroup.cpp
++++ b/vgui2/vgui_controls/BuildGroup.cpp
+@@ -942,8 +942,14 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
+ 					rDat->ProcessResolutionKeys( "_minmode" );
+ 				}
+ 			}
++#ifdef _MSC_VER
++			bDeleteKeys = !bUsePrecaching;
++			bShouldCacheKeys = bUsePrecaching;
++#else
+ 			bDeleteKeys = true;
+ 			bShouldCacheKeys = true;
++#endif
++#line 947
+ 		}
+ 		else
+ 		{
+@@ -995,7 +1001,12 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
+ 		Assert( m_dictCachedResFiles.Find( controlResourceName ) == m_dictCachedResFiles.InvalidIndex() );
+ 		m_dictCachedResFiles.Insert( controlResourceName, rDat );
+ 	}
++#ifdef _MSC_VER
++	if ( bDeleteKeys )
++#else
+ 	else if ( bDeleteKeys )
++#endif
++#line 999
+ 	{
+ 		Assert( m_dictCachedResFiles.Find( controlResourceName ) != m_dictCachedResFiles.InvalidIndex() || pConditions || pPreloadedKeyValues );
+ 		rDat->deleteThis();
+diff --git a/vgui2/vgui_controls/Frame.cpp b/vgui2/vgui_controls/Frame.cpp
+index a29f1f2c3..b33e64d0c 100644
+--- a/vgui2/vgui_controls/Frame.cpp
++++ b/vgui2/vgui_controls/Frame.cpp
+@@ -1019,6 +1019,34 @@ void Frame::MoveToCenterOfScreen()
+ 	SetPos((ww - GetWide()) / 2, (wt - GetTall()) / 2);
+ }
+ 
++#ifdef _MSC_VER
++static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootTall )
++{
++	double scale;
++	switch ( nProportionalMode )
++	{
++	case 0:
++		scale = 0.00208333333; break;
++	case 1:
++		scale = 0.00092592592; break;
++	default:
++		scale = 0.0; break;
++	}
++	return scale * rootTall;
++}
++
++static FORCEINLINE int ProportionalRound( double flValue )
++{
++	flValue += 0.5;
++	flValue += 6755399441055744.0;
++	return *(int *)&flValue;
++}
++
++static FORCEINLINE int GetProportionalNormalizedValue( int nProportionalMode, int rootTall, int scaledValue )
++{
++	return ProportionalRound( (double)scaledValue / GetProportionalScale( nProportionalMode, rootTall ) );
++}
++#else
+ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+ {
+ 	double flTall = rootTall;
+@@ -1046,6 +1074,7 @@ static inline int GetProportionalNormalizedValue( int nProportionalMode, int roo
+ 	double scale = GetProportionalScale( nProportionalMode, rootTall );
+ 	return ProportionalRound( flValue / scale );
+ }
++#endif
+ 
+ #line 1022
+ 
+diff --git a/vgui2/vgui_controls/RichText.cpp b/vgui2/vgui_controls/RichText.cpp
+index b132cc063..44cf2062a 100644
+--- a/vgui2/vgui_controls/RichText.cpp
++++ b/vgui2/vgui_controls/RichText.cpp
+@@ -137,6 +137,34 @@ private:
+ 
+ DECLARE_BUILD_FACTORY( RichText );
+ 
++#ifdef _MSC_VER
++static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootTall )
++{
++	double scale;
++	switch ( nProportionalMode )
++	{
++	case 0:
++		scale = 0.00208333333; break;
++	case 1:
++		scale = 0.00092592592; break;
++	default:
++		scale = 0.0; break;
++	}
++	return scale * rootTall;
++}
++
++static FORCEINLINE int ProportionalRound( double flValue )
++{
++	flValue += 0.5;
++	flValue += 6755399441055744.0;
++	return *(int *)&flValue;
++}
++
++static FORCEINLINE int ProportionalScaledValue( int nProportionalMode, int rootTall, int normalizedValue )
++{
++	return ProportionalRound( GetProportionalScale( nProportionalMode, rootTall ) * normalizedValue );
++}
++#else
+ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+ {
+ 	double flTall = rootTall;
+@@ -164,6 +192,7 @@ static inline int ProportionalScaledValue( int nProportionalMode, int rootTall,
+ 	double scale = GetProportionalScale( nProportionalMode, rootTall );
+ 	return ProportionalRound( flValue * scale );
+ }
++#endif
+ 
+ #line 140
+ //-----------------------------------------------------------------------------
+diff --git a/vgui2/vgui_surfacelib/FontManager.cpp b/vgui2/vgui_surfacelib/FontManager.cpp
+index 8942c1583..541af5b44 100644
+--- a/vgui2/vgui_surfacelib/FontManager.cpp
++++ b/vgui2/vgui_surfacelib/FontManager.cpp
+@@ -4,6 +4,10 @@
+ //
+ //=====================================================================================//
+ 
++#ifdef WIN32
++#include <windows.h>
++#endif
++#line 7
+ #include <locale.h>
+ #include "vgui_surfacelib/BitmapFont.h"
+ #include "vgui_surfacelib/FontManager.h"
+@@ -645,8 +649,12 @@ const char *CFontManager::GetFallbackFontName(const char *windowsFontName)
+ const char *CFontManager::GetForeignFallbackFontName()
+ {
+ #ifdef WIN32
+-	// tahoma has all the necessary characters for asian/russian languages for winXP/2K+
+-	return "Tahoma";
++	OSVERSIONINFO osvi;
++	ZeroMemory( &osvi, sizeof( OSVERSIONINFO ) );
++	osvi.dwOSVersionInfoSize = sizeof( OSVERSIONINFO );
++	GetVersionEx( &osvi );
++	int bIsWindows7OrLater = ( osvi.dwMajorVersion > 6 ) || ( ( osvi.dwMajorVersion == 6 ) && ( osvi.dwMinorVersion >= 1 ) );
++	return bIsWindows7OrLater ? "Segoe UI" : "Tahoma";
+ #elif defined(OSX)
+ 	return "Helvetica";
+ #elif defined(LINUX)
