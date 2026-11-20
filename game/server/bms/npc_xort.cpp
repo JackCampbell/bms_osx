@@ -2604,8 +2604,8 @@ int CNPC_Xort::SelectCombatScheduleNeutral( void )
 		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 50 )
 			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
-		if ( ( ( HasCondition( COND_HEAVY_DAMAGE ) && m_nFearLevel > 1 ) || ( HasCondition( COND_LIGHT_DAMAGE ) && m_nFearLevel > 1 ) ) &&
-			!HasCondition( COND_CAN_MELEE_ATTACK1 ) && RandomInt( 0, 100 ) < 50 )
+		if ( ( HasCondition( COND_HEAVY_DAMAGE ) && m_nFearLevel > 1 ) || ( HasCondition( COND_LIGHT_DAMAGE ) && m_nFearLevel > 1 ) )
+		if ( !HasCondition( COND_CAN_MELEE_ATTACK1 ) && RandomInt( 0, 100 ) < 50 )
 		{
 			m_failSchedule = SCHED_RUN_FROM_ENEMY;
 			return SCHED_TAKE_COVER_FROM_ENEMY;
