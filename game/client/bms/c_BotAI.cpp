@@ -101,7 +101,7 @@ void C_BotAI::UpdateMovementAnimation()
 
 	if ( !HasActivityFlag( 0x01 ) && flGroundSpeed < flSpeed && 0.0f < flGroundSpeed && ( GetFlags() & FL_ONGROUND ) )
 	{
-		m_flPlaybackRate = clamp( flSpeed / flGroundSpeed, -4.0f, 4.0f );
+		m_flPlaybackRate = Clamp( flSpeed / flGroundSpeed, -4.0f, 4.0f );
 		return;
 	}
 

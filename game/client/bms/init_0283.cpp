@@ -277,16 +277,16 @@ void BmsUI_RequestAvatar( int iPlayerIndex )
 		return;
 
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID || !steamapicontext->SteamUtils() )
-		return;
-
-	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
-	if ( pFriends->RequestUserInformation( steamID, false ) )
-		return;
-
-	pFriends->GetMediumFriendAvatar( steamID );
-	if ( BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2 > 96 )
-		pFriends->GetLargeFriendAvatar( steamID );
+	if ( engine->GetPlayerInfo( iPlayerIndex, &pi ) && pi.friendsID && steamapicontext->SteamUtils() )
+	{
+		CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+		if ( !pFriends->RequestUserInformation( steamID, false ) )
+		{
+			pFriends->GetMediumFriendAvatar( steamID );
+			if ( BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2 > 96 )
+				pFriends->GetLargeFriendAvatar( steamID );
+		}
+	}
 }
 
 int BmsUI_YRes( int value )

@@ -346,10 +346,9 @@ void C_PropChargerBase::UpdateChargingPlayers()
 	for ( unsigned short i = m_ChargeBeams.FirstInorder(); i != m_ChargeBeams.LastInorder(); i = m_ChargeBeams.NextInorder( i ) )
 	{
 		EHANDLE hPlayer = m_ChargeBeams.Key( i );
-		if ( !m_hChargingPlayers.HasElement( hPlayer ) )
-		{
-			RemoveChargingPlayer( hPlayer );
-		}
+		if ( m_hChargingPlayers.HasElement( hPlayer ) )
+			continue;
+		RemoveChargingPlayer( hPlayer );
 	}
 
 	for ( CUtlVector<EHANDLE>::iterator it = m_hChargingPlayers.begin(); it != m_hChargingPlayers.end(); ++it )
