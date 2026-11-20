@@ -1474,17 +1474,20 @@ void CNPC_Xort::DispelAttack( void )
 
 			if ( flForce > 0 && flFalloff > 0 )
 			{
-				if ( pBCC->IsPlayer() && sk_xort_dispel_punch_angle.GetFloat() > 0 )
+				if ( pBCC->IsPlayer() )
 				{
-					QAngle angPunch;
-					VectorAngles( -vecDir, angPunch );
+					if ( sk_xort_dispel_punch_angle.GetFloat() > 0 )
+					{
+						QAngle angPunch;
+						VectorAngles( -vecDir, angPunch );
 
-					float flPunch = sk_xort_dispel_punch_angle.GetFloat() * flFalloff;
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
-					angLocal.z = clamp( angLocal.y, -flPunch, flPunch );
-					angLocal.x = -flPunch;
-					angLocal.y = 0;
-					pBCC->ViewPunch( angLocal );
+						float flPunch = sk_xort_dispel_punch_angle.GetFloat() * flFalloff;
+						QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+						angLocal.z = clamp( angLocal.y, -flPunch, flPunch );
+						angLocal.x = -flPunch;
+						angLocal.y = 0;
+						pBCC->ViewPunch( angLocal );
+					}
 				}
 
 				vecDir.x *= flForce;
@@ -2728,24 +2731,10 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 				return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
 			}
 
-			double flBaseChance = sk_xort_cornered_force_dispel_chance.GetInt();
-			double flExtraChance = sk_xort_cornered_force_dispel_chance.GetInt();
-			double flFearScale = 1.0;
-			if ( m_nFearLevel < -3 )
-			{
-				flFearScale = 3.0;
-			}
-			else if ( m_nFearLevel < 0 )
-			{
-				flFearScale = -(double)m_nFearLevel;
-			}
+			int nDispelChance = (int)( sk_xort_cornered_force_dispel_chance.GetInt() + sk_xort_cornered_force_dispel_chance.GetInt() * ( m_nFearLevel < -3 ? 3.0 : ( m_nFearLevel < 0 ? -(double)m_nFearLevel : 1.0 ) ) );
 
-			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
-			{
-				float flDist = m_flDistToEnemy;
-				if ( sk_xort_dispel_range.GetFloat() > flDist && ( m_nFearLevel < -1 || (int)( flFearScale * flExtraChance + flBaseChance ) > RandomInt( 0, 100 ) ) )
-					return SCHED_MELEE_ATTACK2;
-			}
+			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xort_dispel_range.GetFloat() && ( m_nFearLevel < -1 || nDispelChance > RandomInt( 0, 100 ) ) )
+				return SCHED_MELEE_ATTACK2;
 
 			if ( GetSenses()->CanSeeEntity( GetEnemy() ) && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 			{

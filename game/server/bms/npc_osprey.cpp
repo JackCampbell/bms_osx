@@ -277,11 +277,14 @@ void CNPC_Osprey::Precache()
 
 	PropBreakablePrecacheAll( MAKE_STRING( OSPREY_MODEL ) );
 
-	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
+	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
 	{
-		if ( m_GruntRoster[i].sTemplateName != NULL_STRING && m_GruntRoster[i].sTemplateData == NULL_STRING )
+		if ( m_GruntRoster[i].sTemplateName != NULL_STRING )
 		{
-			m_GruntRoster[i].sTemplateData = Templates_FindByTargetName( STRING( m_GruntRoster[i].sTemplateName ) );
+			if ( m_GruntRoster[i].sTemplateData == NULL_STRING )
+			{
+				m_GruntRoster[i].sTemplateData = Templates_FindByTargetName( STRING( m_GruntRoster[i].sTemplateName ) );
+			}
 		}
 	}
 
@@ -373,7 +376,7 @@ void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
 		}
 	}
 
-	m_GruntRoster.RemoveAll();
+	m_GruntRoster.Purge();
 }
 
 //-----------------------------------------------------------------------------
@@ -659,7 +662,7 @@ void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
 	TaskFail( "Dead" );
 	m_iOspreyState = OSPREY_STATE_DEAD;
 
-	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
+	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
 	{
 		if ( m_GruntRoster[i].Entity && m_GruntRoster[i].Entity->IsAlive() && !( m_GruntRoster[i].Entity->GetFlags() & FL_ONGROUND ) )
 		{
