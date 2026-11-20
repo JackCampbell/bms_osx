@@ -1679,10 +1679,107 @@ morph 114 / 115, texturemanager 239 / 244, r_studioflex 20 / 21; those functions
 `LockTexture`'s case order). shaderapidx8, ctexture, cmaterialsystem, cmatlightmaps and vguimatsurface's
 TextureDictionary / FontTextureCache compile to identical code.
 
+### 99. Brush lightmaps 64 texels with border (bms-engine-r3 cd4cbeae / 6dd2e625)
+
+`engine-bspfile-brush-lightmap-dim.patch`: `MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER` 35 -> 64,
+`_WITHOUT_BORDER` 32 -> 61. Retail checks for 64: engine-r3's inlined `ComputeLightmapSize` cap (0x1000 =
+64 x 64) and `Mod_LoadFaces`; also retail Windows `vrad_dll.dll` `BuildFacesamples` (0x10047520, after the
+two `sqrtss` for `worldAreaPerLuxel`) calls `sampleData.SetCount( 0x2000 )` = `SINGLE_BRUSH_MAP * 2` with 64
+(35 would be 0x992, absent from vrad). 61 can't be checked in any shipped binary: retail `vbsp.exe` still cuts
+faces at `g_maxLightmapDimension` = 32.0f (0x529508), and hammer's `CMapFace::MaxLightmapSize`, the only
+user, isn't linked into `hammer_dll.dll`; 61 keeps the 3-texel border used for 32/35 and 253/256. Strict,
+engine-r3 d8a6b175 export with its overlay: engine_srv modelloader.o 190 -> 191 / 208 (`Mod_LoadFaces`),
+engine.so gl_lightmap.o 58 -> 59 / 60 (`R_BuildLightMapGuts`), engine.so modelloader.o 188 / 206 unchanged.
+engine-r3 can drop the patch from overlay.sh.
+
+### 100. imageutils: GameUI's `ImgUtl_ConvertToVTFAndDumpVMT` doesn't prefix the game directory
+
+Retail GameUI's copy (0x1b7190, 1,792 B; ours 1,848) appends the `materials` subdirectory straight to the empty
+`finalPath`; client.so's copy (0x23da60) and replay's (1,840 B, `g_pEngine->GetGameDir()`) still copy the game
+directory first (client: `engine` vtable +0x90). The `#else` branch becomes `#elif !defined( GAMEUI_EXPORTS )`
+(same line count). Strict, int-4 snapshot 9ebdc881: GameUI imageutils.o 34 -> 35 / 35 (whole TU); client
+imageutils.o `.text` byte-identical.
+
+### 101. `QueuePanel`'s three timing floats protected (bms-ccl-hud `ccl-hud-headers-queuepanel-protected-timing.patch`)
+
+`m_flFadeDelay`, `m_flFadeTime`, `m_flShiftTime` get `protected:` so ccl-hud's and world-a's subclasses
+(TUs 251/295) can drop the `vgui_queuepanel.h` shim (`ccl-hud-world-a-queuepanel-header.patch`, optional,
+byte-neutral per ccl-hud). Layout-neutral: GCC keeps declaration order across access specifiers, and the class
+is already non-POD. Measured on an export of this branch at ca213bbc^ (int-4 vgui_controls makefile):
+bms-ui-r2's QueuePanel.o is identical with and without it (`.text`, `.rodata`, `.data.rel.ro`, `.eh_frame`,
+disassembly and relocations). world-a's exact TU 251 (`CHudIntroCredits`) writes these fields from its subclass.
+Also marks `engine-iprediction-version.patch` (91) and `engine-ivrenderview-buildworldlists-mode.patch` (90)
+blobs as seen.
+
+### 102. CS:GO multiblend surface props in `CDispCollTree::AABBTree_CopyDispData` (string-diff follow-up)
+
+Retail engine_srv 0x54eb0 (2,025 B; ours 1,841) tests `pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND`
+(`test byte [pDisp+0x303], 0x40`) and then sums the multiblend y/z/w weights of the three vertices (vertex +0x94,
++0x98, +0x9c at stride 0xe0) against 2.0f, as CS:GO does (Kisak-Strike 9cec48ae `public/dispcoll_common.cpp`).
+`SURFPROP3`/`SURFPROP4` don't fit the 5-bit `CDispCollTri::m_uiFlags`, so those ORs fold away and retail jumps
+straight to the `SURFACE` OR on those paths, as ours now does. Adds CS:GO's `CCoreDispInfo::GetFlags() const`
+and `GetMultiBlend( int, Vector4D & ) const` (builddisp.h), `DISPSURF_FLAG_SURFPROP3/4` and their `trace_t`
+tests (trace.h), and `DISP_MULTIBLEND_PROP_THRESHOLD` 2.0f (bspfile.h, on a blank line; the tree keeps the leak's
+`DISPTRI_TAG_REMOVE` at bit 5 where CS:GO has `DISPTRI_FLAG_SURFPROP3`). Strict, engine-r3 d8a6b175 export:
+engine_srv dispcoll_common.o 63 -> 64 / 64 (whole TU), builddisp.o 82 / 82 unchanged; engine.so dispcoll_common.o 63 -> 64 / 64 (whole TU), builddisp.o 82 / 82
+unchanged.
+
+### 103. `SVC_VoiceInit` is the classic codec-pointer + quality message (string diff)
+
+Retail (engine_srv, engine.so, replay) has the pre-2017 class: `const char *m_szVoiceCodec` (+0x10),
+`int m_nQuality` (+0x14), `char m_szVoiceCodecBuffer[MAX_OSPATH]` (+0x18); `WriteToBuffer` writes
+`m_szVoiceCodec ? m_szVoiceCodec : "svc_voiceinit NULL"` and the quality byte, `ReadFromBuffer` points the codec
+at the buffer, `ToString` prints `"%s: codec \"%s\", qualitty %i"`. Ours was the 2018 leak's sample-rate rewrite.
+The rewrite's `sv_use_steam_voice` placeholder goes too: retail defines that ConVar in `host_cmd.cpp` (default
+"1", replicated; engine-r3 has it), so the netmessages copy was a duplicate global. Engine half
+`requests/headers-voiceinit-engine.patch` (bms-engine-r3): retail `SV_WriteVoiceCodec` builds
+`SVC_VoiceInit( IsMultiplayer() ? "vaudio_speex" : "", 5 )` and retail has no `sv_voicecodec` ConVar;
+`ProcessVoiceInit` gets a compiling placeholder, `Voice_Init( codec, 0 )` (0 = automatic rate; retail engine.so's
+`Voice_Init` takes only the codec, which is engine-r3's to settle). Strict,
+engine-r3 d8a6b175 export with the engine patch: engine_srv netmessages.o 468 -> 472 / 472 (whole TU: the three
+voice functions and the static initializer), sv_main.o 150 -> 153 / 156 (`SV_WriteVoiceCodec`,
+`SV_CreateBaseline`, static initializer), baseclientstate.o 117 -> 118 / 120 (`ConnectionStart`), cl_null and
+hltvclientstate unchanged. engine.so: netmessages.o 468 -> 472 / 472 (whole TU), sv_main.o 152 -> 156 / 161
+(the same three plus `CGameServer::SpawnServer`), baseclientstate.o 113 -> 114 / 121 (`ConnectionStart`),
+servermsghandler.o 46 / 53 and hltvclientstate.o 91 / 93 unchanged (with the first placeholder,
+`Voice_GetDefaultSampleRate( codec )`, `ProcessVoiceInit` grew to 144 B and its thunk's `jmp` went long: -1).
+replay_srv and replay.so (int-4 snapshot): netmessages.o 468 -> 472 / 472 each (whole TU). +16 netmessages
+functions over the four modules.
+
+### 104. `IInputSystem` slot 39 is a Crowbar Steam Input check, slot 40 `IsSteamControllerActive` (coordinator, bms-server-r2)
+
+Retail client calls `IsSteamControllerActive` through +0xa0 (slot 40) where Valve-derived text names it:
+`CInput::IsSteamControllerActive` (client 0x661440, the leak's `m_bSteamControllerGameActionsInitialized &&
+g_pInputSystem->IsSteamControllerActive()`) and GameStats' `"SteamControllerActive"` key in
+`CBaseGameStats_Driver::AddBaseDataForSend` (0x2fbcc0). Ours had it at slot 39 (+0x9c). Retail `CInputSystem`'s
+vtable has the same 65 entries as ours (no slot is missing), so slot 39 is a different function. Its callers are all
+Crowbar code: `bms_ui_controllerinfo` prints it as `"steam input active: %d\n"` (0x3ff458),
+`ProxyUIEngineClient::GetControllerType` (0x3ff061) and `ProxyUI_UpdateControllerBindings` (0x402c7d) test it,
+and inputsystem's `steam_input_show_bindings` (0x9775) and 0x74d7 call it. Slot 39 becomes `IsSteamInputActive()`
+(name from that message; retail body `m_bSteamInputInitialized && m_bControllersConnected`), slot 40
+`IsSteamControllerActive()` (retail body: in-class `return m_bControllersConnected;`), and the
+`IsSteamControllerConnected` name goes. Owners' halves rename only (`requests/headers-inputsystem-steaminputactive-
+{ui,ccl-hud,ccl-world-b}.patch`): ui-r2's two implementations and three internal callers swap names; ccl-hud's three
+init_0275 sites and ccl-world-b's `SteamControllerMove` test in init_0533 call `IsSteamInputActive()` where
+retail uses slot 39, and init_0533's `CInput::IsSteamControllerActive` calls slot 40 by its new name (the draft
+patch missed that line; it wouldn't have compiled).
+
+Measured on the int-4 snapshot (9ebdc881), FASTAS objects: byte-neutral everywhere. inputsystem.o, steamcontroller.o
+and key_translation.o disassemble identically with the renamed methods mapped back to the old names; only the
+symbol/section name tables differ. The r3c strict counts move by label only (inputsystem 83 -> 82, steamcontroller
+31 -> 30: r3c names the retail functions by the old names). Client GameStats.o, init_0275 and init_0533 are
+identical with and without (strict 171 / 182, 244 / 266, 106 / 116), because Black Mesa's code already called the
+right slots under the old names (`CInput::IsSteamControllerActive`, exact, reached slot 40 through
+`IsSteamControllerConnected`). The value is the names: Valve-derived code that says `IsSteamControllerActive` now
+reaches retail's slot. Lead for the GameStats.cpp owner: retail `AddBaseDataForSend` (0x2fbcc0, ours
+`sizediff_near`) calls slot 40 for `"SteamControllerActive"`; ours has no such call.
+
+Landed under the coordinator's paused-owner exception: ui-r2's half on `bms-ui-r2` and ccl-world-b's on
+`bms-ccl-world-b`. ccl-hud was resumed for sweeps at 18:36 (its sweep was editing init_0275 in place), so its half
+stays a request; without it, its three init_0275 calls silently move to slot 40 (see int4-deps.md).
+
 ## Not done
 
-- `CDispCollTree` is 0xf8 bytes in retail (ours 256 after the multiblend
-  change's `m_nSurfaceProps[4]`): a new dword at 0x24 and smaller vectors.
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
   (client.so, `CBlackMesaPrediction`) ends `IPrediction` at slot 14
   (`SetLocalViewAngles`), as ours does. After `InPrediction` (15) retail has
