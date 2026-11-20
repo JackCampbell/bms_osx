@@ -1571,21 +1571,18 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	MDLCACHE_CRITICAL_SECTION();
 
 	CBaseViewModel *pViewModel = GetViewModel( 0 );
-	if ( !pViewModel )
-		return;
-	if ( GetActiveWeapon() )
-		return;
-#line 1568
+	if ( pViewModel && !GetActiveWeapon() )
+	{
+		pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
+		ShowViewModel( true );
 
-	pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
-	ShowViewModel( true );
-
-	int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
-	if ( iSequence < 0 )
-		return;
-
-	pViewModel->SendViewModelMatchingSequence( iSequence );
-	m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+		int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
+		if ( iSequence >= 0 )
+		{
+			pViewModel->SendViewModelMatchingSequence( iSequence );
+			m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -4320,7 +4317,8 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 		CreateRagdollEntity( nDeathFlags );
 	}
 
-	m_iHealth = 0;
+	if ( m_iHealth != 0 )
+		m_iHealth = 0;
 
 	if ( GetPlayerProxy() )
 	{
@@ -4503,23 +4501,17 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 		return;
 
 	CBlackMesaPlayer *pVictimPlayer = ToBlackMesaPlayer( pVictim );
+	if ( !pVictimPlayer )
+		return;
 
 	bool bWasDominating = IsDominating( pVictimPlayer );
 	bool bWasDominated = pVictimPlayer->IsDominating( this );
 	UpdateDomination( pVictim );
 	bool bIsDominating = IsDominating( pVictimPlayer );
+	bool bIsDominated = pVictimPlayer->IsDominating( this );
 
-	bool bRevenge = false;
-	if ( !g_pGameRules || g_pGameRules->IsMultiplayer() )
-	{
-		if ( entindex() != pVictimPlayer->entindex() )
-		{
-			bRevenge = pVictimPlayer->m_iKillsAgainstPlayer[entindex()] < bm_domination_streak.GetInt();
-		}
-	}
-
-	const char *pszDomination;
-	if ( bRevenge && bWasDominated )
+	const char *pszDomination = "domination:none";
+	if ( !bIsDominated && bWasDominated )
 	{
 		pszDomination = "domination:revenge";
 	}
@@ -4527,26 +4519,19 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 	{
 		pszDomination = "domination:dominated";
 	}
-	else
-	{
-		pszDomination = "domination:none";
-	}
 
 	const char *pszVictimClass = "default";
 	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
 	for ( int i = 0; i < models.Count(); i++ )
 	{
-		if ( models[i].m_iszModel == GetModelName() )
+		if ( models[i].m_iszModel == pVictimPlayer->GetModelName() )
 		{
-			if ( models[i].m_iszCriteria != NULL_STRING )
-			{
-				pszVictimClass = STRING( models[i].m_iszCriteria );
-			}
+			pszVictimClass = models[i].m_iszCriteria.ToCStr();
 			break;
 		}
 	}
 
-	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStr( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
+	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
 }
 
 //-----------------------------------------------------------------------------
