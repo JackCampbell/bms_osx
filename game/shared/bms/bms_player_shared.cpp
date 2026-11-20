@@ -77,7 +77,7 @@ public:
 
 IMPLEMENT_SERVERCLASS_ST_NOBASE( CTEPlayerAnimEvent, DT_TEPlayerAnimEvent )
 	SendPropEHandle( SENDINFO( m_hPlayer ) ),
-	SendPropInt( SENDINFO( m_iEvent ), 4, SPROP_UNSIGNED ),
+	SendPropInt( SENDINFO( m_iEvent ), Q_log2( 9 ) + 1, SPROP_UNSIGNED ),
 	SendPropInt( SENDINFO( m_nData ), 32 ),
 END_SEND_TABLE()
 
@@ -101,7 +101,7 @@ BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	SendPropBool( SENDINFO( m_bIronSightsClassicZoom ) ),
 	SendPropBool( SENDINFO( m_bIronSightsSticky ) ),
 	SendPropBool( SENDINFO( m_bAutoCrouchJump ) ),
-	SendPropArray3( SENDINFO_ARRAY3( m_flCharacterFlexData ), SendPropFloat( SENDINFO_ARRAY( m_flCharacterFlexData ), 11, SPROP_ROUNDDOWN, 0.0f, 0.999512f ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_flCharacterFlexData ), SendPropFloat( SENDINFO_ARRAY( m_flCharacterFlexData ), 11, SPROP_ROUNDDOWN, 0.0f, 1.0f ) ),
 	SendPropInt( SENDINFO( m_fFlags ) ),
 	SendPropFloat( SENDINFO( m_flLastTimeHitEnemyPlayer ) ),
 	SendPropEHandle( SENDINFO( m_hAutoAimTarget ) ),
@@ -155,8 +155,8 @@ IMPLEMENT_SERVERCLASS_ST( CBlackMesaPlayer, DT_BlackMesaPlayer )
 	SendPropFloat( SENDINFO_VECTORELEM( m_recoilPositionOffset, 1 ), -1, SPROP_NOSCALE|SPROP_CHANGES_OFTEN, -8.0f, 8.0f ),
 	SendPropFloat( SENDINFO_VECTORELEM( m_recoilPositionOffset, 2 ), -1, SPROP_NOSCALE|SPROP_CHANGES_OFTEN, -8.0f, 8.0f ),
 	SendPropFloat( SENDINFO( m_recoilStartTime ), -1, SPROP_CHANGES_OFTEN ),
-	SendPropArray3( SENDINFO_ARRAY3( m_bPlayerDominated ), SendPropInt( SENDINFO_ARRAY( m_bPlayerDominated ), 1, SPROP_UNSIGNED ) ),
-	SendPropArray3( SENDINFO_ARRAY3( m_bPlayerDominatingMe ), SendPropInt( SENDINFO_ARRAY( m_bPlayerDominatingMe ), 1, SPROP_UNSIGNED ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_bPlayerDominated ), SendPropBool( SENDINFO_ARRAY( m_bPlayerDominated ) ) ),
+	SendPropArray3( SENDINFO_ARRAY3( m_bPlayerDominatingMe ), SendPropBool( SENDINFO_ARRAY( m_bPlayerDominatingMe ) ) ),
 	SendPropDataTable( SENDINFO_DT( m_persistentData ), &REFERENCE_SEND_TABLE( DT_PlayerPersistentData ), SendProxy_SendLocalDataTable ),
 END_SEND_TABLE()
 
@@ -397,14 +397,9 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 	return baseAct;
 }
 
-static bool BlackMesaPlayerCanUseFlashlight( CBlackMesaPlayer *pPlayer )
-{
-	return pPlayer->m_bFlashlightEnabled && pPlayer->IsAlive() && pPlayer->IsSuitEquipped() && g_pGameRules->FAllowFlashlight();
-}
-
 bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
 {
-	if ( !BlackMesaPlayerCanUseFlashlight( this ) )
+	if ( !CanUseFlashlight() )
 		return false;
 
 	if ( IsEffectActive( EF_DIMLIGHT ) )
@@ -476,20 +471,7 @@ private:
 
 void CBlackMesaPlayer::ItemPostFrame( void )
 {
-	if ( m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && IsSuitEquipped() && g_pGameRules->FAllowFlashlight() )
-	{
-		if ( GetImpulse() == 100 )
-		{
-			if ( FlashlightIsOn() )
-				FlashlightTurnOff( true );
-			else
-				FlashlightTurnOn( true );
-		}
-	}
-	else if ( FlashlightIsOn() )
-	{
-		FlashlightTurnOff( true );
-	}
+	UpdateFlashlightImpulse();
 
 #ifdef GAME_DLL
 	const char *pszMessages[] = { "Fade", "Damage" };

@@ -182,7 +182,8 @@ void CBM_MP_GameRules::Think( void )
 
 	if ( m_pCurrentState->IsStateDone() )
 	{
-		State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+		EBM_MP_GameRulesStates nextState = (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState();
+		State_Transition( nextState );
 	}
 }
 
@@ -385,8 +386,8 @@ void CBM_MP_GameRules::ResetPlayerScores( void )
 {
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( UTIL_PlayerByIndex( i ) );
-		if ( pPlayer && pPlayer->IsPlayer() )
+		CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
+		if ( pPlayer )
 		{
 			pPlayer->ResetScores();
 			pPlayer->ClearAllDominations();
