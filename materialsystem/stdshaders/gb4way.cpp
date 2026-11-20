@@ -341,14 +341,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		{
 			nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
 		}
-		int nSpecMode = 0;
-		if ( !pContextData->m_bForceMinimal )
-			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-		bool bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
-		int nMossEnable = 0;
-		if ( !pContextData->m_bForceMinimal )
-			nMossEnable = GetIntParam( info.m_nMossEnable, params );
-		bool bHasMoss = nMossEnable && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
+		bool bHasSpecMap = !pContextData->m_bForceMinimal && GetIntParam( info.m_nSpecmapMode, params ) && IsTextureSet( info.m_nSpecmapTexture, params );
+		bool bHasMoss = !pContextData->m_bForceMinimal && GetIntParam( info.m_nMossEnable, params ) && IsTextureSet( info.m_nMossTexture, params );
 
 		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
 		bool hasBump = !g_pConfig->m_bFastNoBump && params[info.m_nBumpmap]->IsTexture() && bShouldUseBump;
@@ -360,7 +354,19 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		bool hasEnvmap = !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
 		int bumpCount = 0;
 		if ( hasBump && !pContextData->m_bFastnormalHack )
-			bumpCount = 1 + hasBump2 + hasBump3 + hasBump4;
+		{
+			bumpCount = 1;
+			if ( hasBump2 )
+			{
+				bumpCount = 2;
+				if ( hasBump3 )
+				{
+					bumpCount = 3;
+					if ( hasBump4 )
+						bumpCount = 4;
+				}
+			}
+		}
 
 		pContextData->m_bFullyOpaque = true;
 		pContextData->m_bFullyOpaqueWithoutAlphaTest = true;
@@ -401,11 +407,15 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 					if ( hasBump )
 						pShaderShadow->EnableTexture( SHADER_SAMPLER5, true );
 					if ( bumpCount > 1 )
+					{
 						pShaderShadow->EnableTexture( SHADER_SAMPLER6, true );
-					if ( bumpCount > 2 )
-						pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );
-					if ( bumpCount > 3 )
-						pShaderShadow->EnableTexture( SHADER_SAMPLER8, true );
+						if ( bumpCount > 2 )
+						{
+							pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );
+							if ( bumpCount > 3 )
+								pShaderShadow->EnableTexture( SHADER_SAMPLER8, true );
+						}
+					}
 					if ( hasEnvmap )
 					{
 						pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
@@ -584,8 +594,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			vBlendParams[ 22 ] = clamp( GetFloatParam( info.m_nTexture3BlendStart, params, 0.0f ), 0.0f, 1.0f );
 			vBlendParams[ 23 ] = clamp( GetFloatParam( info.m_nTexture3BlendEnd, params, 1.0f ), 0.0f, 1.0f );
 
-			if ( g_pConfig->bShowSpecular )
-			if ( my_mat_fullbright.GetInt() != 2 )
+			if ( g_pConfig->bShowSpecular && my_mat_fullbright.GetInt() != 2 )
 			{
 				params[ info.m_nEnvmapTint ]->GetVecValue( &vBlendParams[ 24 ], 4 );
 			}
@@ -767,7 +776,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		}
 
 		bool bCSMEnabled = false;
-		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 &&
+		if ( nGBufferMode != 2 && !pContextData->m_bTexturedPolys &&
 			 g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
@@ -787,8 +796,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			{
 				if ( ( info.m_nEnvmapparallaxorigin >= 0 ) && params[info.m_nEnvmapparallaxorigin]->IsDefined() )
 					params[info.m_nEnvmapparallaxorigin]->GetVecValue( vOrigin.Base(), 3 );
-				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) )
-				if ( params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
+				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) && params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmin]->GetVecValue( vBoxMin.Base(), 3 );
 				if ( ( info.m_nEnvmapparallaxboxmax >= 0 ) && params[info.m_nEnvmapparallaxboxmax]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmax]->GetVecValue( vBoxMax.Base(), 3 );
