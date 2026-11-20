@@ -26,37 +26,25 @@ ConVar gib_ragdoll_energy_chance( "gib_ragdoll_energy_chance", "0.075", FCVAR_AR
 
 #define RAGDOLL_COORD_MAX	16383.9375f
 
-static FORCEINLINE float ClampRagdollCoord( float flValue )
-{
-	if ( !IsFinite( flValue ) )
-		return -RAGDOLL_COORD_MAX;
-
-	return fpmax( fpmin( flValue, RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
-}
-
 static FORCEINLINE Vector ClampRagdollCoord( const Vector &vecIn )
 {
 	Vector vecOut = vecIn;
 	for ( int i = 0; i < 3; i++ )
 	{
-		vecOut[i] = ClampRagdollCoord( vecOut[i] );
+		if ( !IsFinite( vecOut[i] ) )
+			vecOut[i] = -RAGDOLL_COORD_MAX;
+		else
+			vecOut[i] = Max( Min( vecOut[i], RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
 	}
 	return vecOut;
 }
 
 static FORCEINLINE void ClampGibForce( Vector &vecForce )
 {
-	if ( vecForce.IsValid() )
-	{
-		float flLength = vecForce.Length();
-		if ( flLength > 0.0f )
-		{
-			vecForce = vecForce.Normalized() * MIN( flLength, 65536.0f );
-			return;
-		}
-	}
-
-	vecForce = vec3_origin;
+	if ( vecForce.IsValid() && vecForce.Length() > 0.0f )
+		vecForce = vecForce.Normalized() * MIN( vecForce.Length(), 65536.0f );
+	else
+		vecForce = vec3_origin;
 }
 
 
