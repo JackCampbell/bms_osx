@@ -109,7 +109,6 @@ private:
 
 	// Spit out the prey; add physics force!
 	void SpitPrey();
-	inline void SpitPreyInline();
 
 
 	// What type of enemy do we have?
