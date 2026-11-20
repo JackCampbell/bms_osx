@@ -470,37 +470,15 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		// Tie these to specular
 		bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
-		bool bHasSpecularExponentTexture = false;
-		bool bHasPhongTintMap = false;
-		bool bHasDiffuseWarp = false;
-		bool bHasPhongWarp = false;
+		bool bHasSpecularExponentTexture = !pContextData->m_bForceMinimal && (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
+		bool bHasPhongTintMap = !pContextData->m_bForceMinimal && bHasSpecularExponentTexture && (info.m_nPhongAlbedoTint != -1) && ( params[info.m_nPhongAlbedoTint]->GetIntValue() != 0 );
+		bool bHasDiffuseWarp = !pContextData->m_bForceMinimal && bHasPhong && (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture();
+		bool bHasPhongWarp = !pContextData->m_bForceMinimal && bHasPhong && (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture();
 		bool bHasNormalMapAlphaEnvmapMask = IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
-		bool bHasRimLight = false;
-		bool bHasRimMaskMap = false;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			if ( (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture() )
-			{
-				bHasSpecularExponentTexture = true;
-				if ( (info.m_nPhongAlbedoTint != -1) && ( params[info.m_nPhongAlbedoTint]->GetIntValue() != 0 ) )
-					bHasPhongTintMap = true;
-			}
-			if ( bHasPhong )
-			{
-				if ( (info.m_nDiffuseWarpTexture != -1) && params[info.m_nDiffuseWarpTexture]->IsTexture() )
-					bHasDiffuseWarp = true;
-				if ( (info.m_nPhongWarpTexture != -1) && params[info.m_nPhongWarpTexture]->IsTexture() )
-					bHasPhongWarp = true;
-			}
-			if ( r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 ) )
-			{
-				bHasRimLight = true;
-				if ( bHasSpecularExponentTexture && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 ) )
-					bHasRimMaskMap = true;
-			}
-		}
-		pContextData->m_flRimMaskControl = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
+		bool bHasRimLight = !pContextData->m_bForceMinimal && r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 );
+		bool bHasRimMaskMap = bHasRimLight && bHasSpecularExponentTexture && (info.m_nRimMask != -1) && ( params[info.m_nRimMask]->GetIntValue() != 0 );
+		pContextData->m_flRimMaskControl = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
 
 		float fBlendFactor=( info.m_nDetailTextureBlendFactor == -1 )? 1 : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
 		bool m_bHasDetailTexture = !bPom && !pContextData->m_bHasWebShader && !pContextData->m_bForceMinimal && ( info.m_nDetail != -1 ) && params[info.m_nDetail]->IsTexture();
@@ -942,11 +920,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			bool bHasBaseAlphaPhongMask = (info.m_nBaseMapAlphaPhongMask != -1) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
 			float fHasBaseAlphaPhongMask = bHasBaseAlphaPhongMask ? 1 : 0;
 			// Controls for lerp-style paths through shader code
-			float vShaderControls[4];
-			vShaderControls[0] = fHasBaseAlphaPhongMask;
-			vShaderControls[1] = 0.0f;
-			vShaderControls[2] = flTintReplacementAmount;
-			vShaderControls[3] = fInvertPhongMask;
+			float vShaderControls[4] = { fHasBaseAlphaPhongMask, 0.0f, flTintReplacementAmount, fInvertPhongMask };
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vShaderControls, 1 );
 
 			{
@@ -1037,8 +1011,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		CCommandBufferBuilder< CFixedCommandStorageBuffer< 1000 > > DynamicCmdsOut;
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
-		LightState_t lightState = { 0, false, false, false, false };
-		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
+		LightState_t lightState = { 0 };
 
 		if ( !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() )
 		{
@@ -1046,6 +1019,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 
 		pShaderAPI->GetDX9LightState( &lightState );
+		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL );
 
 		bool bHasDirectionalLight = false;
 		if ( lightState.m_nNumLights > 0 )
@@ -1073,15 +1047,15 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		int nLightBufferQuality = 0;
 		bool bCSMEnabled = false;
-		if ( nGBufferMode != 2 )
+		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-		}
-		if ( !pContextData->m_bTexturedPolys )
-		if ( nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() )
-		if ( pShaderAPI->IsCascadedShadowMapping() )
-		{
-			bCSMEnabled = true;
+			if ( !pContextData->m_bTexturedPolys )
+			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() )
+			if ( pShaderAPI->IsCascadedShadowMapping() )
+			{
+				bCSMEnabled = true;
+			}
 		}
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
