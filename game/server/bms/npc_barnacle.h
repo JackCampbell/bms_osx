@@ -48,7 +48,6 @@ public:
 	DECLARE_DATADESC();
 
 	virtual void Spawn( void );
-	virtual void Precache( void );
 	virtual void UpdateOnRemove( );
 	virtual void VPhysicsUpdate( IPhysicsObject *pPhysics );
 
