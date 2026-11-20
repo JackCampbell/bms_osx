@@ -1823,6 +1823,16 @@ strict): `libvstdlib_srv` 15/15, `engine_srv` 15/15, `dedicated_srv` 15/15, `Gam
 disassembly, relocations, and `.text`/`.rodata`/`.data`/`.eh_frame` are byte-identical in all four modules.
 Provenance: `/Volumes/Storage/sco/source-sdk-2013` `0d8dceea:mp/src/public/tier0/memoverride.cpp`.
 
+### 108. `CBaseBudgetPanel::PerformLayout`: loop-local `int x` and `float y`
+
+Retail `engine.so` `0x2007b0` (1,517 B) keeps the time-label loop's `x` (`int x = ...`) and FPS-label loop's
+`y` (`float y = ...`) as loop-local variables rather than writing back to the outer address-taken `int x, y`
+from `GetPos( x, y )`. Keeping `y` a `float` also preserves float subtraction in
+`( int )( budgetHistoryHeight - y - 1 - labelHeight * 0.5f )` as in retail (`subss` instead of `cvttss2si` +
+integer `sub` + `cvtsi2ss`). Strict (`int-4` 9ebdc881 snapshot, FASTAS, i386 `as`, r3c): `engine.so`
+`vgui_basebudgetpanel.o` 39 -> 40 / 40 named (10,467 -> 11,984 / 11,984 B, 100.0% whole TU;
+`CBaseBudgetPanel::PerformLayout` exact).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
