@@ -792,33 +792,26 @@ void CColorCorrectionSystem::GetNormalizedWeights( float *pDefaultWeight, float 
 
 		if ( m_ColorCorrectionList[i]->m_bExclusive && m_ColorCorrectionList[i]->m_flWeight > flMaxExclusiveWeight )
 		{
-			flMaxExclusiveWeight = m_ColorCorrectionList[i]->m_flWeight;
 			nExclusive = i;
+			flMaxExclusiveWeight = m_ColorCorrectionList[i]->m_flWeight;
 		}
 	}
 
 	// An exclusive lookup takes its weight first; the others share what's left
-	if ( nExclusive != -1 )
+	if ( nExclusive >= 0 )
 	{
-		float flExclusiveWeight = min( m_ColorCorrectionList[nExclusive]->m_flWeight, 1.0f );
+		float flExclusiveWeight = m_ColorCorrectionList[nExclusive]->m_flWeight;
+		if ( flExclusiveWeight > 1.0f )
+			flExclusiveWeight = 1.0f;
 		total_weight -= flExclusiveWeight;
-		double flInvTotalWeight = 1.0 / total_weight;
-		if ( total_weight > 0.0f )
+		for ( int i = 0; i < nLoopCount; i++ )
 		{
-			for ( int i=0; i<nLoopCount; i++ )
-			{
-				if ( i == nExclusive )
-					pLookupWeights[i] = flExclusiveWeight;
-				else
-					pLookupWeights[i] = m_ColorCorrectionList[i]->m_flWeight * flInvTotalWeight * ( 1.0 - flExclusiveWeight );
-			}
-		}
-		else
-		{
-			for ( int i=0; i<nLoopCount; i++ )
-			{
-				pLookupWeights[i] = ( i == nExclusive ) ? flExclusiveWeight : 0.0f;
-			}
+			if ( i == nExclusive )
+				pLookupWeights[i] = flExclusiveWeight;
+			else if ( total_weight > 0.0f )
+				pLookupWeights[i] = ( 1.0 - flExclusiveWeight ) * m_ColorCorrectionList[i]->m_flWeight / total_weight;
+			else
+				pLookupWeights[i] = 0.0f;
 		}
 		total_weight = 1.0f;
 	}

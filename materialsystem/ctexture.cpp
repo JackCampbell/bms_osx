@@ -1298,19 +1298,19 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
-		case RT_SIZE_HDR:
-		{
-			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
-			width = width / 4;
-			height = height / 4;
-		}
-		break;
-
 		case RT_SIZE_HALF_FRAME_BUFFER:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 2;
 			height = height / 2;
+		}
+		break;
+
+		case RT_SIZE_HDR:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 4;
+			height = height / 4;
 		}
 		break;
 
@@ -2680,17 +2680,20 @@ void CTexture::DecrementReferenceCount( void )
 
 void *CTexture::GetShareableHandle()
 {
-	return g_pShaderAPI->GetShareableTextureHandle( m_pTextureHandles[0] );
+	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
+	return g_pShaderAPI->GetShareableTextureHandle( h );
 }
 
 uint32 CTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
 {
-	return g_pShaderAPI->CompareExchangeShareableTextureLock( m_pTextureHandles[0], nExpected, nDesired );
+	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
+	return g_pShaderAPI->CompareExchangeShareableTextureLock( h, nExpected, nDesired );
 }
 
 uint32 CTexture::LoadShareableTextureLock()
 {
-	return g_pShaderAPI->LoadShareableTextureLock( m_pTextureHandles[0] );
+	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
+	return g_pShaderAPI->LoadShareableTextureLock( h );
 }
 
 int CTexture::GetReferenceCount( )
