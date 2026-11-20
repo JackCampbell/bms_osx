@@ -308,7 +308,7 @@ bool CEngineTool::IsCursorVisible() const
 
 int CEngineTool::GetPointContents( const Vector &vecPosition )
 {
-	return g_pEngineTraceClient->GetPointContents( vecPosition, MASK_ALL, NULL );
+	return g_pEngineTraceClient->GetPointContents( vecPosition, 0, NULL );
 }
 
 int CEngineTool::GetActiveDLights( dlight_t *pList[MAX_DLIGHTS] )
@@ -385,7 +385,7 @@ const char *CEngineTool::GetCurrentMap()
 
 void CEngineTool::ChangeToMap( const char *mapname )
 {
-	if ( modelloader->Map_IsValid( mapname ) )
+	if ( IsMapValid( mapname ) )
 	{
 		Cbuf_AddText( va( "map \"%s\"\n", mapname ) );
 	}

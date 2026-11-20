@@ -1135,7 +1135,7 @@ void CEngineAPI::SetStartupInfo( StartupInfo_t &info )
 			else
 			{
 				DevMsg( "Enabling whitelist file tracking in filesystem...\n" );
-				g_pFileSystem->EnableWhitelistFileTracking( true, false, false );
+				g_pFileSystem->EnableWhitelistFileTracking( true, true, false );
 			}
 		}
 #line 1155
@@ -1561,20 +1561,6 @@ void CEngineAPI::ShutdownRegistry( )
 //-----------------------------------------------------------------------------
 bool CEngineAPI::InitVR()
 {
-	if ( m_bSupportsVR )
-	{
-		g_pSourceVR = (ISourceVirtualReality *)g_AppSystemFactory( SOURCE_VIRTUAL_REALITY_INTERFACE_VERSION, NULL );
-		if ( g_pSourceVR )
-		{
-			// make sure that the sourcevr DLL we loaded is secure. If not, don't 
-			// let this client connect to secure servers.
-			if ( !Host_AllowLoadModule( "sourcevr" DLL_EXT_STRING, "EXECUTABLE_PATH", false ) )
-			{
-				Warning( "Preventing connections to secure servers because sourcevr.dll is not signed.\n" );
-				Host_DisallowSecureServers();
-			}
-		}
-	}
 	return true;
 }
 
@@ -1944,14 +1930,21 @@ bool CModAppSystemGroup::Create()
 {
 #ifndef SWDS
 	if ( !IsServerOnly() )
-{
+	{
 		if ( !ClientDLL_Load() )
-	return false;
-}
+			return false;
+		ClientDLL_Connect();
+	}
 #endif 
 
 	if ( !ServerDLL_Load( IsServerOnly() ) )
+	{
+#ifndef SWDS
+		if ( !IsServerOnly() )
+			ClientDLL_Disconnect();
+#endif
 		return false;
+	}
 
 	IClientDLLSharedAppSystems *clientSharedSystems = 0;
 

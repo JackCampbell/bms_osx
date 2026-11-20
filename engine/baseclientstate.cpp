@@ -1209,6 +1209,7 @@ bool CBaseClientState::ProcessServerInfo( SVC_ServerInfo *msg )
 
 #if !defined(SWDS)
 	audiosourcecache->LevelInit( m_szLevelBaseName );
+	EngineVGui()->OnLevelLoadingStarted( m_szLevelBaseName, false, sv.IsActive() );
 #endif
 
 	ConVarRef skyname( "sv_skyname" );

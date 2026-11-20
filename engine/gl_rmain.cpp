@@ -54,6 +54,8 @@ extern float scr_demo_override_fov;
 extern colorVec R_LightPoint (Vector& p);
 
 CEngineStats g_EngineStats;
+CUtlVector<LightmapUpdateInfo_t> g_LightmapUpdateList;
+CUtlVector<LightmapTransformInfo_t> g_LightmapTransformList;
 
 //-----------------------------------------------------------------------------
 // view origin
@@ -763,9 +765,6 @@ void CRender::SetMainView( const Vector &vecOrigin, const QAngle &angles )
 	VectorCopy( vecOrigin, g_MainViewOrigin );
 	AngleVectors( angles, &g_MainViewForward, &g_MainViewRight, &g_MainViewUp );
 }
-
-CUtlVector<LightmapUpdateInfo_t> g_LightmapUpdateList;
-CUtlVector<LightmapTransformInfo_t> g_LightmapTransformList;
 
 void CRender::BeginUpdateLightmaps( void )
 {

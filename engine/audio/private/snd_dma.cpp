@@ -1533,10 +1533,13 @@ channel_t *S_FindChannelForSong( const char *pSongName )
 		channel_t *pChannel = list.GetChannel( i );
 		if ( !S_IsMusic( pChannel ) )
 			continue;
-		if ( pChannel->flags.bdry && pChannel->sfx && !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+		if ( pChannel->flags.bdry && pChannel->sfx )
 		{
-			DevMsg( 2, "Found existing channel with song %s\n", pSongName );
-			return pChannel;
+			if ( !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+			{
+				DevMsg( 2, "Found existing channel with song %s\n", pSongName );
+				return pChannel;
+			}
 		}
 	}
 	DevMsg( 2, "Did not find channel matching existing song %s\n", pSongName );
@@ -2069,12 +2072,11 @@ float SND_GetGain( channel_t *ch, bool fplayersound, bool fmusicsound, bool floo
 	}
 	else
 	{
-		float gain = snd_gain.GetFloat();
+		float gain = 1.0f;
 
 		if ( fmusicsound )
 		{
-			gain = gain * snd_musicvolume.GetFloat();
-			gain = gain * g_DashboardMusicMixValue;
+			gain = snd_musicvolume.GetFloat() * g_DashboardMusicMixValue;
 		}
 
 		if ( ch->dist_mult )
@@ -2363,6 +2365,7 @@ float SND_GetGainObscured( channel_t *ch, bool fplayersound, bool flooping, bool
 		{
 			// UNDONE: some endpoints are in walls - in this case, trace from the wall hit location
 
+			Ray_t ray;
 			ray.Init( MainViewOrigin(), endpoints[i] );
 			g_pEngineTraceClient->TraceRay( ray, MASK_BLOCK_AUDIO, &filter, &tr );
 			

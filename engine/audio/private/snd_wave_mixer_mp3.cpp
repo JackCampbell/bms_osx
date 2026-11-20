@@ -47,33 +47,7 @@ void CAudioMixerWaveMP3::Mix( IAudioDevice *pDevice, channel_t *pChannel, void *
 }
 
 
-// Some MP3 files are wrapped in ID3
-void CAudioMixerWaveMP3::GetID3HeaderOffset()
-{
-	char copyBuf[AUDIOSOURCE_COPYBUF_SIZE];
-	byte *pData;
-
-	int bytesRead = m_pData->ReadSourceData( (void **)&pData, 0, 10, copyBuf );
-	if ( bytesRead < 10 )
-		return;
-
-	m_headerOffset = 0;
-	if (( pData[ 0 ] == 0x49 ) &&
-		( pData[ 1 ] == 0x44 ) &&
-		( pData[ 2 ] == 0x33 ) &&
-		( pData[ 3 ] < 0xff ) &&
-		( pData[ 4 ] < 0xff ) &&
-		( pData[ 6 ] < 0x80 ) &&
-		( pData[ 7 ] < 0x80 ) &&
-		( pData[ 8 ] < 0x80 ) &&
-		( pData[ 9 ] < 0x80 ) )
-	{
-		// this is in id3 file
-		// compute the size of the wrapper and skip it
-		m_headerOffset = 10 + ( pData[9] | (pData[8]<<7) | (pData[7]<<14) | (pData[6]<<21) );
-   }
-}
-
+#line 77
 int CAudioMixerWaveMP3::StreamRequestData( void *pBuffer, int bytesRequested, int offset )
 {
 	if ( offset < 0 )
@@ -89,8 +63,7 @@ int CAudioMixerWaveMP3::StreamRequestData( void *pBuffer, int bytesRequested, in
 
 	if ( offset == 0 )
 	{
-		// top of file, check for ID3 wrapper
-		GetID3HeaderOffset();
+		m_headerOffset = 0;
 	}
 
 	offset += m_headerOffset; // skip any id3 header/wrapper

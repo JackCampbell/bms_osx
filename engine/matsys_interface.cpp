@@ -39,6 +39,8 @@
 #include "LoadScreenUpdate.h"
 #include "client.h"
 #include "sourcevr/isourcevirtualreality.h"
+#include "staticpropmgr.h"
+#line 42
 #if defined( _X360 )
 #include "xbox/xbox_launch.h"
 #endif
@@ -791,8 +793,8 @@ void InitMaterialSystemConfig( bool bInEditMode )
 		// Update the autoconfig version.
 		WriteVideoConfigInt( "AutoConfigVersion", AUTOCONFIG_VERSION );
 	}
-	
-	if ( driverInfo.m_VendorID == currentVendorID && 
+	if ( autoConfigVersion == AUTOCONFIG_VERSION &&
+		 driverInfo.m_VendorID == currentVendorID && 
 		 driverInfo.m_DeviceID == currentDeviceID &&
 		 !CommandLine()->FindParm( "-autoconfig" ) &&
 		 !CommandLine()->FindParm( "-dxlevel" ))
@@ -1818,6 +1820,7 @@ void RestoreMaterialSystemObjects( int nChangeFlags )
 		// Need to re-figure out the env_cubemaps, so blow away the lightcache.
 		R_StudioInitLightingCache();
 		modelrender->RestoreAllStaticPropColorData();
+		StaticPropMgr()->RestoreStaticProps();
 #endif
 	}
 

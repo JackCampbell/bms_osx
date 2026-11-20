@@ -4,7 +4,7 @@
 # usage: composite.sh srv|cl <new_name> <base_dir> <quick_var> <obj> [<obj> ...]
 #   composite.sh srv rF1 /tmp/engr3_rE1 e3s world     -> /tmp/engr3_rF1, $RES/engine_rF1.json
 #   composite.sh cl  cF1 /tmp/engr3_cE1 e3q world cdll_engine_int   -> $RES/client_cF1.json
-# FNM=<matcher> and MATCH_ARGS (e.g. --check-literals) override the matcher; MAP= the engine.so name map (default .r3c).
+# FNM=<matcher> and MATCH_ARGS (e.g. --check-literals) override the matcher; MAP= the engine.so name map (default .r3f).
 set -euo pipefail
 L=$(cd "$(dirname "$0")/../../../.." && pwd)
 M=$1; N=$2; B=$3; Q=$4; shift 4
@@ -20,7 +20,7 @@ if [ "$M" = srv ]; then
   "$PY" "$FNM" ${MATCH_ARGS:-} --quiet --no-search --json "$RES/engine_$N.json" "$R/engine_srv.so" "$D"
 else
   "$PY" "$FNM" ${MATCH_ARGS:-} --quiet \
-    --retail-map ${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3d} \
+    --retail-map ${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3f} \
     --json "$RES/client_$N.json" "$R/engine.so" "$D"
   "$PY" "$L/devtools/bytematch/bms/engine/client_cov.py" "$RES/client_$N.json"
 fi

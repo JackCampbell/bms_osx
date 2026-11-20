@@ -892,6 +892,21 @@ void CVideoMode_Common::DrawStartupGraphic()
     int lw = m_pLoadingTexture->Width();
     int lh = m_pLoadingTexture->Height();
 
+#ifdef _MSC_VER
+	float flTexWide = 1600.0f;
+	float flTexTall = 1200.0f;
+	float flAspectRatio = GetScreenAspect();
+	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
+	{
+		flTexWide = 1920.0f;
+		flTexTall = 1080.0f;
+	}
+	else if ( flAspectRatio == 1.6f )
+	{
+		flTexWide = 1920.0f;
+		flTexTall = 1200.0f;
+	}
+#else
 	float flTexWide, flTexTall;
 	float flAspectRatio = GetScreenAspect();
 	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
@@ -909,6 +924,8 @@ void CVideoMode_Common::DrawStartupGraphic()
 		flTexWide = 1920.0f;
 		flTexTall = 1200.0f;
 	}
+#endif
+#line 912
 
 	if (debugstartup)
 	{
@@ -1385,7 +1402,7 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 	{
 		// Give it a frame (pretty much WS_OVERLAPPEDWINDOW except for we do not modify the
 		// flags corresponding to resizing-frame and maximize-box)
-		if( !CommandLine()->FindParm( "-noborder" ) && !m_bVROverride )
+		if( !CommandLine()->FindParm( "-noborder" ) && !m_bVROverride && !bNoWindowBorder )
 		{
 			style |= WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 		}

@@ -588,14 +588,14 @@ void Cmd_Exec_f( const CCommand &args )
 	Q_DefaultExtension( szRelativePath, ".cfg", sizeof( szRelativePath ) );
 
 	char szFullPath[MAX_PATH];
-	if ( g_pFullFileSystem->RelativePathToFullPath( szRelativePath, "game", szFullPath, sizeof( szFullPath ) ) )
-	{
-		V_strcpy( fileName, szFullPath );
-	}
-	else
+	if ( !g_pFullFileSystem->RelativePathToFullPath( szRelativePath, "game", szFullPath, sizeof( szFullPath ) ) )
 	{
 		Q_snprintf( fileName, sizeof( fileName ), "//%s/cfg/%s", pPathID, szFile );
 		Q_DefaultExtension( fileName, ".cfg", sizeof( fileName ) );
+	}
+	else
+	{
+		V_strcpy( fileName, szFullPath );
 	}
 
 	// check path validity

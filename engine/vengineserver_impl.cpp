@@ -1817,6 +1817,37 @@ static CUtlMemoryPool s_PVSInfoAllocator( 128, 128 * 64, CUtlMemoryPool::GROW_SL
 //			*pST - 
 //			classID - 
 //-----------------------------------------------------------------------------
+static void SendReliableTempEntity( int classID, float delay, const void *pData, int nBits, IClient *pClient )
+{
+	SVC_TempEntities eventMsg;
+	eventMsg.SetReliable( true );
+
+	// special case 0 signals single reliable event
+	eventMsg.m_nNumEntries = 0;
+
+	ALIGN4 unsigned char eventData[ CEventInfo::MAX_EVENT_DATA ] ALIGN4_POST;
+	eventMsg.m_DataOut.StartWriting( eventData, sizeof( eventData ) );
+
+	if ( delay == 0.0f )
+	{
+		eventMsg.m_DataOut.WriteOneBit( 0 ); // no delay
+	} 
+	else
+	{
+		eventMsg.m_DataOut.WriteOneBit( 1 );
+		eventMsg.m_DataOut.WriteUBitLong( delay*100.0f, 16 );
+	}
+
+	eventMsg.m_DataOut.WriteOneBit( 1 ); // full update
+
+	eventMsg.m_DataOut.WriteUBitLong( classID, sv.serverclassbits ); // classID 
+
+	// write event properties
+	eventMsg.m_DataOut.WriteBits( pData, nBits );
+
+	pClient->SendNetMsg( eventMsg, true );
+}
+
 void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, const void *pSender, const SendTable *pST, int classID  )
 {
 	VPROF( "PlaybackTempEntity" );
@@ -1859,33 +1890,7 @@ void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, 
 			if ( ( cl->IsFakeClient() && !cl->IsHLTV() ) || !cl->IsActive() )
 				continue;
 
-			SVC_TempEntities eventMsg;
-			eventMsg.SetReliable( true );
-
-			// special case 0 signals single reliable event
-			eventMsg.m_nNumEntries = 0;
-
-			ALIGN4 unsigned char eventData[ CEventInfo::MAX_EVENT_DATA ] ALIGN4_POST;
-			eventMsg.m_DataOut.StartWriting( eventData, sizeof( eventData ) );
-
-			if ( delay == 0.0f )
-			{
-				eventMsg.m_DataOut.WriteOneBit( 0 ); // no delay
-			} 
-			else
-			{
-				eventMsg.m_DataOut.WriteOneBit( 1 );
-				eventMsg.m_DataOut.WriteUBitLong( delay*100.0f, 16 );
-			}
-
-			eventMsg.m_DataOut.WriteOneBit( 1 ); // full update
-
-			eventMsg.m_DataOut.WriteUBitLong( classID, sv.serverclassbits ); // classID 
-
-			// write event properties
-			eventMsg.m_DataOut.WriteBits( data, buffer.GetNumBitsWritten() );
-
-			cl->SendNetMsg( eventMsg, true );
+			SendReliableTempEntity( classID, delay, data, buffer.GetNumBitsWritten(), cl );
 		}
 
 		return;

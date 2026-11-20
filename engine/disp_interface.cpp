@@ -587,12 +587,8 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 
 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
 	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
-	int nLightmapMode;
-	if ( nFullbright != 1 && DepthMode == DEPTH_MODE_NORMAL )
-	{
-		nLightmapMode = 2;
-	}
-	else
+	int nLightmapMode = 2;
+	if ( DepthMode != DEPTH_MODE_NORMAL || nFullbright == 1 )
 	{
 		nLightmapMode = ( DepthMode == DEPTH_MODE_NORMAL ) ? 1 : 0;
 	}
@@ -1142,6 +1138,7 @@ void DispInfo_DrawDecals( IMatRenderContext *pRenderContext, CDispInfo **visible
 #endif
 }
 
+#if 0 // Removed in Black Mesa (not present in retail engine.so or engine_srv.so)
 void DispInfo_DrawDecals_Old( CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVisibleDisps )
 {
 #ifndef SWDS
@@ -1281,6 +1278,7 @@ void DispInfo_DrawDecals_Old( CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVi
 	}
 #endif
 }
+#endif // 0
 
 // ----------------------------------------------------------------------------- //
 // Adds shadow rendering data to a particular mesh builder

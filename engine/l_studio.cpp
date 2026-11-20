@@ -3667,9 +3667,9 @@ void CModelRender::ComputeModelVertexLighting( IHandleEntity *pProp,
 				unsigned short nIndex3 = *pStripGroup->pIndex( i + 2 );
 
 				int v[3];
-				v[0] = pStripGroup->pVertex( nIndex1 )->origMeshVertID + pMesh->vertexoffset;
-				v[1] = pStripGroup->pVertex( nIndex2 )->origMeshVertID + pMesh->vertexoffset;
-				v[2] = pStripGroup->pVertex( nIndex3 )->origMeshVertID + pMesh->vertexoffset;
+				v[0] = pStripGroup->GetOrigMeshVertID( nIndex1 ) + pMesh->vertexoffset;
+				v[1] = pStripGroup->GetOrigMeshVertID( nIndex2 ) + pMesh->vertexoffset;
+				v[2] = pStripGroup->GetOrigMeshVertID( nIndex3 ) + pMesh->vertexoffset;
 
 				Assert( v[0] < pModel->numvertices );
 				Assert( v[1] < pModel->numvertices );
@@ -3921,17 +3921,17 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 					int nAvg = 0;
 					for ( int c = 0; c < numLightingComponents; c++ )
 					{
-						nAvg += pIn[c * 4 + 3];
+						nAvg += pIn[( c << 2 ) + 3];
 					}
 					nCSMNonZero += nAvg / numLightingComponents;
-					pIn += numLightingComponents * 4;
+					pIn += numLightingComponents << 2;
 				}
 			}
 			else
 			{
 				for ( int i = 0; i < ( numVertexes * numLightingComponents ); i++ )
 				{
-					nCSMNonZero += ( 255 - pIn[i * 4 + 3] );
+					nCSMNonZero += ( 255 - pIn[( i << 2 ) + 3] );
 				}
 			}
 		}
@@ -4625,27 +4625,19 @@ bool CModelRender::RecomputeStaticLighting( ModelInstanceHandle_t handle )
 	ModelInstance_t& instance = m_ModelInstances[handle];
 	Assert( modelloader->IsLoaded( instance.m_pModel ) && ( instance.m_pModel->type == mod_studio ) );
 
-	// get data, possibly delayed due to async
-	studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( instance.m_pModel->studio );
-	if ( !pStudioHdr )
+	if ( instance.m_pModel->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP )
 	{
-		// data not available
-		return false;
-	}
+		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
+		{
+			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
+		}
 
-	if ( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP )
-	{
 		// get data, possibly delayed due to async
 		studiohwdata_t *pStudioHWData = g_pMDLCache->GetHardwareData( instance.m_pModel->studio );
 		if ( !pStudioHWData )
 		{
 			// data not available
 			return false;
-		}
-
-		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
-		{
-			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
 		}
 
 		return UpdateStaticPropColorData( instance.m_pRenderable->GetIClientUnknown(), handle );

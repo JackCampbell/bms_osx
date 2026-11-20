@@ -386,7 +386,7 @@ void CProfileHierarchyPanel::PerformLayout()
 
 		for ( int col = 0; col < numColumns; ++col )
 		{
-			int left, right, bottom;
+			int left, top, right, bottom;
 			GetGridElementBounds( col, row, left, top, right, bottom );
 
 			ColumnPanels_t search;

@@ -1048,9 +1048,12 @@ void Map_CheckFeatureFlags()
 		r_bakedvertexlit_streams.SetValue( g_bBakedPropLightingStreams3 ? 3 : 1 );
 
 		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
-		if ( g_bBakedPropLightingStreams3 && ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+		if ( g_bBakedPropLightingStreams3 )
 		{
-			r_bakedvertexlit_streams.SetValue( 4 );
+			if ( ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+			{
+				r_bakedvertexlit_streams.SetValue( 4 );
+			}
 		}
 
 		r_bakedvertexlit_version.SetValue( 0 );
@@ -1664,6 +1667,7 @@ static void CheckSurfaceLighting( SurfaceHandle_t surfID, worldbrushdata_t *pBru
 				ColorRGBExp32 *pLightmapOverwrite = pLighting->m_pSamples + (i * offset);
 				memcpy( pLightmapOverwrite, pLightmapOverwrite+offset, offset * sizeof(*pLightmapOverwrite) );
 				pLighting->m_nStyles[i] = pLighting->m_nStyles[i+1];
+				pLighting->m_pSamples[-(i+1)] = pLighting->m_pSamples[-(i+2)];
 			}
 			// mark end lightstyle as removed, decrement max index
 			pLighting->m_nStyles[maxLightmapIndex] = 255;
@@ -1766,7 +1770,10 @@ void Mod_LoadVertNormals( void )
 		{
 			Vector &vecNormal = out[i];
 			float flCurl = 0.125f / ( vecNormal.Length() + ( 1.0f / 16384.0f ) );
-			vecNormal += Vector( flCurl, flCurl, flCurl );
+			for ( int j = 0; j < 3; j++ )
+			{
+				vecNormal[j] += flCurl;
+			}
 			VectorNormalize( vecNormal );
 			for ( int j = 0; j < 3; j++ )
 			{
@@ -2676,7 +2683,7 @@ void Mod_LoadMarksurfaces( void )
 		int numMark = 0;
 		bool foundDetail = false;
 		int numMarkNode = 0;
-		for ( j = 0; j < pLeaf[i].nummarksurfaces; j++ )
+		for ( int j = 0; j < pLeaf[i].nummarksurfaces; j++ )
 		{
 			// write a new copy of the mark surfaces for this leaf, strip out the nodraw & terrain
 			SurfaceHandle_t surfID = tempDiskData[pLeaf[i].firstmarksurface+j];
@@ -5161,9 +5168,9 @@ void CModelLoader::DumpVCollideStats()
 {
 	int i;
 	CUtlSortVector< modelsize_t, CModelsize_Less > list;
-	for ( i = 0; (m_Models).IsUtlMap && i < (m_Models).MaxElement(); ++i ) if ( !(m_Models).IsValidIndex( i ) ) continue; else
+	for ( int idx = 0; idx < m_Models.MaxElement(); ++idx ) if ( !m_Models.IsValidIndex( idx ) ) continue; else
 	{
-		model_t *pModel = m_Models[ i ].modelpointer;
+		model_t *pModel = m_Models[ idx ].modelpointer;
 		if ( pModel && pModel->type == mod_studio )
 		{
 			int size = 0;
