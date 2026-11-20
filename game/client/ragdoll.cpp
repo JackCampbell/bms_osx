@@ -246,7 +246,7 @@ bool CRagdoll::VPhysicsUpdate( IPhysicsObject *pPhysics )
 			if ( pEntity->entindex() < 0 )
 			{
 				int nAttempts = pEntity->GetRagdollSeparationConsecutiveAttemptCount();
-				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
+				if ( nAttempts >= 16 && ( nAttempts % 4 ) == 0 )
 				{
 					Vector vecStart = pEntity->GetAbsOrigin();
 					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );

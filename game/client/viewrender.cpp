@@ -5654,7 +5654,7 @@ void CShadowDepthView::Draw()
 
 	if ( m_bCSMView )
 	{
-		if ( cl_csm_translucent_shadows.GetBool() && ( g_CascadeLightManager.GetCSMQualityMode() > CSMQUALITY_LOW ) )
+		if ( cl_csm_translucent_shadows.GetBool() && ( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM ) )
 		{
 			DrawTranslucentRenderablesGBuffer();
 		}

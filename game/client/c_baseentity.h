@@ -876,6 +876,7 @@ public:
 public:
 	void							SetSize( const Vector &vecMin, const Vector &vecMax ); // UTIL_SetSize( pev, mins, maxs );
 	char const						*GetClassname( void );
+	inline bool						ClassMatches( const char *pszClassOrWildcard );
 	char const						*GetDebugName( void );
 	static int						PrecacheModel( const char *name ); 
 	static bool						PrecacheSound( const char *name );
@@ -1788,10 +1789,15 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 	return false;
 }
 
-inline bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
+inline bool C_BaseEntity::ClassMatches( const char *pszClassOrWildcard )
+{
+	return NamesMatch( pszClassOrWildcard, GetClassname() );
+}
+
+FORCEINLINE bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
 { 
 	Assert( pEntity );
-	return NamesMatch( szClassname, pEntity->GetClassname() );
+	return pEntity->ClassMatches( szClassname );
 }
 
 #define SetThink( a ) ThinkSet( static_cast <void (CBaseEntity::*)(void)> (a), 0, NULL )

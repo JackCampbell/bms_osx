@@ -4944,7 +4944,7 @@ C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams 
 			return NULL;
 		}
 	}
-	else if ( AddRagdollToFadeQueue() && s_pBlackMesaRagdollManager->ShouldSuppressRagdollCreation( this, (eBlackMesaRagdollType)params.ragdollType ) )
+	else if ( AddRagdollToFadeQueue() == true && s_pBlackMesaRagdollManager->ShouldSuppressRagdollCreation( this, (eBlackMesaRagdollType)params.ragdollType ) )
 	{
 		AddEffects( EF_NODRAW );
 		return NULL;
