@@ -185,45 +185,49 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 		BaseClass::ReceiveMessage( classID, msg );
 		return;
 	}
-	else
+
+	int messageType = msg.ReadByte();
+	switch ( messageType )
 	{
-		if ( msg.ReadByte() != 0 )
-			return;
-
-		int nIndex = msg.ReadLong();
-		C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( nIndex ) );
-		if ( !pEnt )
-			return;
-
-		Vector vecEndPos;
-		msg.ReadBitVec3Coord( vecEndPos );
-
-		for ( int i = 0; i < 2; i++ )
+	case 0:
 		{
-			int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+			int nIndex = msg.ReadLong();
+			C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( nIndex ) );
+			if ( !pEnt )
+				break;
 
-			QAngle vecAngles;
-			Vector vecStart;
-			GetAttachment( nAttachment, vecStart, vecAngles );
+			Vector vecEndPos;
+			msg.ReadBitVec3Coord( vecEndPos );
 
-			Vector vecForward = vecEndPos - vecStart;
-			VectorNormalize( vecForward );
-
-			Vector vecRight, vecUp;
-			VectorVectors( vecForward, vecRight, vecUp );
-
-			CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beamswipe", PATTACH_POINT_FOLLOW, nAttachment );
-			if ( !pEffect )
+			for ( int i = 0; i < 2; i++ )
 			{
-				DevMsg( "NIHI BeamSWIPE Beams Effect creation failure!\n" );
-				continue;
-			}
+				int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
 
-			pEffect->SetControlPoint( 0, vecStart );
-			pEffect->SetControlPoint( 1, vecEndPos );
-			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-			pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+				Vector vecStart;
+				QAngle vecAngles;
+				GetAttachment( nAttachment, vecStart, vecAngles );
+
+				Vector vecForward = vecEndPos - vecStart;
+				vecForward.NormalizeInPlace();
+
+				Vector vecRight, vecUp;
+				VectorVectors( vecForward, vecRight, vecUp );
+
+				CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beamswipe", PATTACH_POINT_FOLLOW, nAttachment );
+				if ( pEffect )
+				{
+					pEffect->SetControlPoint( 0, vecStart );
+					pEffect->SetControlPoint( 1, vecEndPos );
+					pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+					pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+				}
+				else
+				{
+					DevMsg( "NIHI BeamSWIPE Beams Effect creation failure!\n" );
+				}
+			}
 		}
+		break;
 	}
 }
 
@@ -284,13 +288,9 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	state.m_vecData1.z = sk_nihi_vs_impact_max_rad.GetFloat();
 	state.m_vecData1.w = m_fPrepToFireRadius;
 
-	Vector &vecFireColor = state.m_vecParams;
-	vecFireColor.y = m_tShieldColorFire.g * 2.0f / 255.0f;
-	vecFireColor.z = m_tShieldColorFire.b * 2.0f / 255.0f;
-	vecFireColor.x = m_tShieldColorFire.r * 2.0f / 255.0f;
-
-	int nCount = MIN( m_nImpactCount, 20 );
+	state.m_vecParams = Vector( m_tShieldColorFire.r / 255.0f, m_tShieldColorFire.g / 255.0f, m_tShieldColorFire.b / 255.0f ) * 2.0f;
 	state.m_flParamsW = m_tShieldColorFire.a / 255.0f;
+	int nCount = MIN( m_nImpactCount, 20 );
 
 	color32 colFire;
 	UTIL_StringToColor32( &colFire, sk_nihi_vs_col_fire.GetString() );
@@ -303,8 +303,7 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	for ( int i = 0; i < nCount; i++ )
 	{
 		Vector vecPoint = m_arrImpactPoints[i];
-		float flFactor = m_arrImpactFactor[i];
-		state.m_vecData2[i].Init( vecPoint.y, -vecPoint.x, vecPoint.z, sk_nihi_vs_impact_max_rad.GetFloat() * flFactor );
+		state.m_vecData2[i] = Vector4D( vecPoint.y, -vecPoint.x, vecPoint.z, m_arrImpactFactor[i] * sk_nihi_vs_impact_max_rad.GetFloat() );
 		state.m_vecData3[i] = ( m_arrImpactDmgType[i] == 0 ) ? vecFire : vecShock;
 	}
 
@@ -314,8 +313,8 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 
 C_PropNihilanthShield::C_PropNihilanthShield()
 {
-	memset( m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
-	memset( m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
+	V_memset( m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
+	V_memset( m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
 	m_nImpactCount = 0;
 	m_fHPFactorShield = 1.0f;
 }
@@ -332,9 +331,9 @@ C_Nihilanth_Shield_Front::C_Nihilanth_Shield_Front()
 	m_tShieldColorFire.a = 255;
 	m_bPrepToFire = false;
 	m_fPrepToFireRadius = 0.0f;
-	memset( m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
-	memset( m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
-	memset( m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
+	V_memset( m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
+	V_memset( m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
+	V_memset( m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
 	m_nImpactCount = 0;
 }
 

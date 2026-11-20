@@ -30,8 +30,11 @@ BEGIN_NETWORK_TABLE( CBlackMesaBaseWeaponMelee, DT_BlackMesaBaseWeaponMelee )
 #endif
 END_NETWORK_TABLE()
 
+#ifndef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponMelee )
 END_PREDICTION_DATA()
+#endif
+#line 35
 
 bool CBlackMesaBaseWeaponMelee::IsMeleeWeapon( void ) const
 {

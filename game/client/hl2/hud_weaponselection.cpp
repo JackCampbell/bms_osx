@@ -205,7 +205,7 @@ public:
 			return;
 
 		// Don't try and read past our possible number of slots
-		if ( iSlot >= MAX_WEAPON_SLOTS )
+		if ( iSlot > MAX_WEAPON_SLOTS )
 			return;
 
 		// Make sure the player's allowed to switch weapons
@@ -223,21 +223,43 @@ public:
 
 		if ( hud_fastswitch.GetInt() == HUDTYPE_PLUS )
 		{
-			pWeapon = FindControllerWeapon( pActiveWeapon, iSlot );
-			if ( !pWeapon )
+			int slotPos = 0;
+			pWeapon = NULL;
+			bool bPrev = false;
+			if ( IsInSelectionMode() && pActiveWeapon )
 			{
-				if ( !pActiveWeapon )
+				int iActiveSlot = pActiveWeapon->GetSlot_controller();
+				if ( iActiveSlot == iSlot )
 				{
-					for ( int i = 0; i < 4; i++ )
+					slotPos = pActiveWeapon->GetPosition_controller() + 1;
+				}
+				else if ( ( iActiveSlot == 0 && iSlot == 2 ) || ( iActiveSlot == 2 && iSlot == 0 ) ||
+						  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
+				{
+					int iPos = pActiveWeapon->GetPosition_controller() - 1;
+					if ( iPos != -1 )
 					{
-						pWeapon = GetNextActivePos( i, 0 );
-						if ( pWeapon )
-							break;
+						int iPrevSlot = pActiveWeapon->GetSlot_controller();
+						pWeapon = GetPrevActivePos( iPrevSlot, iPos );
+						bPrev = true;
 					}
 				}
-				else
+			}
+			if ( !bPrev )
+			{
+				pWeapon = GetNextActivePos( iSlot, slotPos );
+			}
+			if ( !pWeapon )
+			{
+				pWeapon = pActiveWeapon;
+			}
+			if ( !pWeapon )
+			{
+				for ( int i = 0; i < 4; i++ )
 				{
-					pWeapon = pActiveWeapon;
+					pWeapon = GetNextActivePos( i, 0 );
+					if ( pWeapon )
+						break;
 				}
 			}
 		}
@@ -286,39 +308,8 @@ public:
 		pPlayer->EmitSound( "Player.WeaponSelectionMoveSlot" );
 	}
 
-	float GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
-	{
-		int nAmmo = 0;
-		int nAmmoType = pWeapon->GetPrimaryAmmoType();
-		if ( pWeapon->GetOwner() )
-			nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
-
-		int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-		if ( pWeapon->UsesClipsForAmmo1() )
-		{
-			nAmmo += pWeapon->Clip1();
-			nMaxAmmo += pWeapon->GetMaxClip1();
-		}
-
-		return (float)nAmmo / (float)nMaxAmmo;
-	}
-
-	float GetSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
-	{
-		int nAmmo = 0;
-		int nAmmoType = pWeapon->GetSecondaryAmmoType();
-		if ( pWeapon->GetOwner() )
-			nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
-
-		int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-		if ( pWeapon->UsesClipsForAmmo2() )
-		{
-			nAmmo += pWeapon->Clip2();
-			nMaxAmmo += pWeapon->GetMaxClip2();
-		}
-
-		return (float)nAmmo / (float)nMaxAmmo;
-	}
+	float GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon );
+	float GetSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon );
 
 	virtual void Paint()
 	{
@@ -893,4 +884,38 @@ void HudWeaponSelectionBootUp()
 	pSelection->m_bBootingUp = 1.0f;
 	pController->RunAnimationCommand( pSelection, "BootingUp", 0.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
 	pController->RunAnimationCommand( pSelection, "BootUpSlot", 6.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+}
+
+float CHudWeaponSelection::GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+{
+	int nAmmo = 0;
+	int nAmmoType = pWeapon->GetPrimaryAmmoType();
+	if ( pWeapon->GetOwner() )
+		nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
+
+	int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+	if ( pWeapon->UsesClipsForAmmo1() )
+	{
+		nAmmo += pWeapon->Clip1();
+		nMaxAmmo += pWeapon->GetMaxClip1();
+	}
+
+	return (float)nAmmo / (float)nMaxAmmo;
+}
+
+float CHudWeaponSelection::GetSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+{
+	int nAmmo = 0;
+	int nAmmoType = pWeapon->GetSecondaryAmmoType();
+	if ( pWeapon->GetOwner() )
+		nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
+
+	int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+	if ( pWeapon->UsesClipsForAmmo2() )
+	{
+		nAmmo += pWeapon->Clip2();
+		nMaxAmmo += pWeapon->GetMaxClip2();
+	}
+
+	return (float)nAmmo / (float)nMaxAmmo;
 }

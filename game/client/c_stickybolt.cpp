@@ -191,7 +191,7 @@ void CreateCrossbowBolt( const Vector &vecOrigin, const Vector &vecDirection )
 	VectorAngles( vecDirection, vAngles );
 
 	float flLifetime = sk_detenator_bolt_client_lifetime.GetFloat();
-	tempents->SpawnTempModel( pModel, vecOrigin - vecDirection, vAngles, Vector(0, 0, 0 ), flLifetime, FTENT_NONE );
+	tempents->SpawnTempModel( pModel, vecOrigin - ( vecDirection * 1.0f ), vAngles, Vector(0, 0, 0 ), flLifetime, FTENT_NONE );
 }
 
 void StickRagdollNow( const Vector &vecOrigin, const Vector &vecDirection )

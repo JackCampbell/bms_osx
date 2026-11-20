@@ -48,6 +48,7 @@ private:
 	virtual CStudioHdr	*OnNewModel( void );
 	virtual bool	ShouldPredict( void );
 	virtual void	ProcessMuzzleFlashEvent( void );
+	virtual bool	UnknownVirtual42( VarMapEntry_t *pEntry = NULL );
 
 	void			ResetGunLowering( void );
 	void			CalcGunLowering( CBlackMesaPlayer *pPlayer, CBlackMesaBaseWeapon *pWeapon, QAngle &angles );

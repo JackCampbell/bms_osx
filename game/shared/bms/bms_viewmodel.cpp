@@ -223,4 +223,12 @@ CStudioHdr *C_BlackMesaViewModel::OnNewModel( void )
 	m_iEjectBrassAttachment = LookupAttachment( "ejectbrass" );
 	return hdr;
 }
+
+bool C_BlackMesaViewModel::UnknownVirtual42( VarMapEntry_t *pEntry )
+{
+	if ( pEntry->watcher == &m_iv_flPoseParameter )
+		return false;
+
+	return BaseClass::UnknownVirtual42( pEntry );
+}
 #endif
