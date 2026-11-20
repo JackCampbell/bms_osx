@@ -812,12 +812,12 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
-			float vScreenParams[4];
-			vScreenParams[0] = 1.0f / viewport.m_nWidth;
-			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			DynamicCmdsOut.SetPixelShaderConstant( 18, vScreenParams );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 18, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER10, pShaderAPI->GetGBufferTexLightDiff(), 0 );
 			if ( nLightBufferQuality )
 			{
@@ -828,12 +828,12 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
-			float vScreenParams[4];
-			vScreenParams[0] = 1.0f / viewport.m_nWidth;
-			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_BLACK );
 		}
 
