@@ -75,8 +75,18 @@ EXTRA_PROJ_LIBS = {
 }
 EXTRA_SYS_LIBS = {
     "gameui": ["rpcrt4.lib"],
-    "client_bms": ["rpcrt4.lib"],
+    "client_bms": ["rpcrt4.lib", "ws2_32.lib"],
     "server_bms": ["rpcrt4.lib"],
+}
+# Extra WIN32 sources omitted from Linux-authored BMS VPCs (present in server_base.vpc [$WIN32])
+EXTRA_SOURCES = {
+    "server_bms": [
+        {"path": "game/server/h_export.cpp", "lang": "c++", "pch": None},
+        {"path": "public/haptics/haptic_utils.cpp", "lang": "c++", "pch": None},
+    ],
+    "client_bms": [
+        {"path": "devtools/bytematch/bms/win2/client_standins_win.cpp", "lang": "c++", "pch": "use"},
+    ],
 }
 # Prebuilt libs that map to a built-in VPC library project
 PREBUILT_TO_PROJECT = {
@@ -343,6 +353,11 @@ class Builder2(B.Builder):
         mod_stem = os.path.splitext(os.path.basename(key))[0] if key.endswith(".vpc") else key
         if mod_stem in OUTPUT_OVERRIDE:
             m["output"] = OUTPUT_OVERRIDE[mod_stem]
+        have_srcs = {s["path"].lower() for s in m["sources"]}
+        for es in EXTRA_SOURCES.get(mod_stem.lower(), []):
+            if es["path"].lower() not in have_srcs:
+                m["sources"].append(dict(es))
+                have_srcs.add(es["path"].lower())
         self.built[key] = m
         proj, out = m["project_dir"], self.outdir(m)
         deps = []
@@ -402,6 +417,7 @@ class Builder2(B.Builder):
             return m
         log = os.path.join(REPO, out, "_build.log")
         objs = []
+        asm_objs = []
         seen = set()
         for s in m["sources"]:
             if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
@@ -410,9 +426,14 @@ class Builder2(B.Builder):
                     print("  warning: object name clash %s" % o)
                 seen.add(o.lower())
                 if os.path.exists(os.path.join(REPO, out, o)):
-                    objs.append("Release\\" + o)
+                    if s["lang"] == "asm":
+                        asm_objs.append("Release\\" + o)
+                    else:
+                        objs.append("Release\\" + o)
                 else:
                     print("  missing object %s" % o)
+        # MSBuild Link task puts MASM outputs (pointeroverride.obj) before ClCompile outputs
+        objs = asm_objs + objs
         m["_objs"] = [os.path.join(out, o.split("\\", 1)[1]) for o in objs]
         if m["type"] == "lib":
             if dep and self.a.deps_existing and os.path.exists(os.path.join(REPO, out, m["output"] + ".lib")):
@@ -483,12 +504,21 @@ class Builder2(B.Builder):
         res = [r for r in res if os.path.exists(os.path.join(REPO, proj, r.replace("\\", "/")))]
         ext = ".exe" if m["type"] == "exe" else ".dll"
         outname = m["output"] + ext
+        # If Release is symlinked to slow external storage (/Volumes/Expansion), write the PDB
+        # on fast internal SSD first and move it into Release/ after link (5-10x faster link).
+        out_abs = os.path.join(REPO, out)
+        use_tmp_pdb = os.path.islink(out_abs)
+        tmp_pdb_rel = os.path.join(STANDIN2_DIR, "_tmp_%s.pdb" % m["output"])
+        pdb_arg = B.relto(proj, tmp_pdb_rel) if use_tmp_pdb else ("Release\\%s.pdb" % m["output"])
         args = ["/NOLOGO"] + m["link"] + [
             "/OUT:Release\\" + outname,
-            "/PDB:Release\\%s.pdb" % m["output"],
+            "/PDB:" + pdb_arg,
             "/MAP:Release\\%s.map" % m["output"],
             "/ERRORREPORT:NONE",
         ]
+        if use_tmp_pdb:
+            args.append("/PDBALTPATH:C:\\Jenkins\\workspace\\bms_win32\\src\\%s\\Release\\%s.pdb" % (
+                proj.replace("/", "\\"), m["output"]))
         if m["type"] == "dll":
             args.append("/DLL")
             args.append("/IMPLIB:Release\\%s.lib" % m["output"])
@@ -513,6 +543,10 @@ class Builder2(B.Builder):
         args += objs + res + libs + sys_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()
+        if use_tmp_pdb:
+            tmp_pdb_abs = os.path.join(REPO, tmp_pdb_rel)
+            if os.path.exists(tmp_pdb_abs):
+                shutil.move(tmp_pdb_abs, os.path.join(out_abs, m["output"] + ".pdb"))
         print("  link %s rc=%d %.0fs" % (outname, rc, dt))
         m["_implib"] = os.path.join(out, m["output"] + ".lib")
         m["_bin"] = os.path.join(out, outname)

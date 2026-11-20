@@ -363,3 +363,26 @@ index 17b55edbc..e43e7efaf 100644
  	DEFINE_EMBEDDED( m_persistentData ),
  	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
  	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),
+diff --git a/game/server/bms/bm_heatmap.cpp b/game/server/bms/bm_heatmap.cpp
+--- a/game/server/bms/bm_heatmap.cpp
++++ b/game/server/bms/bm_heatmap.cpp
+@@ -75,7 +75,7 @@ void CBlackMesaHeatMap::LevelInitPostEntity()
+ 	m_DeathInfo.Purge();
+ }
+ 
+-CBlackMesaHeatMap *BlackMesaHeatMapSystem()
++IGameSystem *BlackMesaHeatMapSystem()
+ {
+ 	return &s_BlackMesaHeatMap;
+ }
+diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
+--- a/game/shared/bms/weapon_crossbow.cpp
++++ b/game/shared/bms/weapon_crossbow.cpp
+@@ -33,6 +33,6 @@
+ class CTracerBullet : public CBaseEntity
+ {
+ public:
+-	void Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
++	bool Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
+ };
+ #endif

@@ -2,7 +2,25 @@ diff --git a/game/client/bms/hud_bms_player.h b/game/client/bms/hud_bms_player.h
 index 5aeffcc79..486f5ed9b 100644
 --- a/game/client/bms/hud_bms_player.h
 +++ b/game/client/bms/hud_bms_player.h
-@@ -91,10 +91,12 @@ public:
+@@ -14,6 +14,8 @@
+ 
+ #include "c_baseplayer.h"
+ 
++class C_BlackMesaBaseWeapon;
++
+ class C_BlackMesaPlayer : public C_BasePlayer
+ {
+ public:
+@@ -22,7 +24,7 @@ public:
+ 	bool GetTeamColor( Color &clr );
+ 	int GetArmorValue();
+ 	// returns C_BlackMesaBaseWeapon in Crowbar's header
+-	C_BaseCombatWeapon *GetActiveBlackMesaWeapon() const;
++	C_BlackMesaBaseWeapon *GetActiveBlackMesaWeapon() const;
+ 
+ 	bool IsSprinting() const { return m_bIsSprinting; }
+ 	bool IsZooming() const { return m_bZooming; }
+@@ -91,10 +93,12 @@ public:
  	bool IsPlayerDominatingMe( int iPlayerIndex ) { return iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS && m_bPlayerDominatingMe[iPlayerIndex]; }
  };
  
@@ -33,13 +51,14 @@ diff --git a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp b/game/client/b
 index e6ca1788f..fa6b40da6 100644
 --- a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
 +++ b/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
-@@ -26,6 +26,10 @@
+@@ -26,6 +26,11 @@
  #include <algorithm>
  
  // memdbgon must be the last include file in a .cpp file!!!
 +#ifdef WIN32
 +#undef time
 +#include <time.h>
++#define time(x) ((uint32)_time64(x))
 +#endif
  #include "tier0/memdbgon.h"
  
@@ -178,3 +197,29 @@ index 07cab3967..a68b24f9e 100644
  
  	float dx = vecPoint.x - flCenterX;
  	float dy = vecPoint.y - flCenterY;
+diff --git a/game/client/bms/init_0278_ui_leaveserver.cpp b/game/client/bms/init_0278_ui_leaveserver.cpp
+--- a/game/client/bms/init_0278_ui_leaveserver.cpp
++++ b/game/client/bms/init_0278_ui_leaveserver.cpp
+@@ -6,6 +6,10 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#ifdef WIN32
++#undef _snprintf
++extern "C" int __cdecl _snprintf( char *, size_t, const char *, ... );
++#endif
+ #include "bms_proxyui.h"
+ #include "tier0/icommandline.h"
+ #include "tier2/tier2.h"
+diff --git a/game/client/bms/init_0308.cpp b/game/client/bms/init_0308.cpp
+--- a/game/client/bms/init_0308.cpp
++++ b/game/client/bms/init_0308.cpp
+@@ -348,7 +348,7 @@ void CHudBaseAmmo::OnThink()
+ 	if ( !pPlayer )
+ 		return;
+ 
+-	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
++	C_BaseCombatWeapon *pWeapon = (C_BaseCombatWeapon *)pPlayer->GetActiveBlackMesaWeapon();
+ 	if ( pWeapon != m_hWeapon.Get() )
+ 	{
+ 		if ( m_bBootingUp == 0.0f )
