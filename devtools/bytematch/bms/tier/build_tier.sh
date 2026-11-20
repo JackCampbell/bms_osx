@@ -17,7 +17,7 @@ IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
 SHIM=$SRC/obj_logs/sdl2shim
 if [ ! -f "$SHIM/SDL2/_real_SDL_config.h" ]; then
   mkdir -p "$SHIM/SDL2"
-  docker run --rm --platform linux/amd64 "$IMAGE" cat /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h \
+  docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" --name "tier-sdl-$$" "$IMAGE" cat /usr/include/x86_64-linux-gnu/SDL2/_real_SDL_config.h \
     > "$SHIM/SDL2/_real_SDL_config.h"
 fi
 for p in $PROJS; do

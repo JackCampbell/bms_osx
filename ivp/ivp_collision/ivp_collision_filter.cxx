@@ -118,7 +118,7 @@ void IVP_Collision_Filter_Exclusive_Pair::generate_hash_entry(IVP_Real_Object *o
 
 void IVP_Collision_Filter_Exclusive_Pair::disable_collision_between_objects(IVP_Real_Object *obj0, IVP_Real_Object *obj1)
 {
-	IVP_CFEP_Objectpair *new_pair = new IVP_CFEP_Objectpair;
+	IVP_CFEP_Objectpair *new_pair = new IVP_CFEP_Objectpair();
 
 	generate_hash_entry(obj0, obj1, new_pair);
 

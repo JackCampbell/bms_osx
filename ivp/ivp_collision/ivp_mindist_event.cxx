@@ -1255,7 +1255,7 @@ void IVP_Mindist_Event_Solver::next_event_default_poly_poly(IVP_Mindist_Event_So
 
 void IVP_Mindist_Event_Solver::next_event_illegal(IVP_Mindist_Event_Solver *){
     // error: inconsistency between IVP_Mindist_Event_Solver and IVP_Mindist_Minimize_Solver
-    CORE;
+    ;
 }
 
 void (*IVP_Mindist_Event_Solver::mim_function_table[IVP_ST_MAX_LEGAL][IVP_ST_MAX_LEGAL])(IVP_Mindist_Event_Solver *mim);

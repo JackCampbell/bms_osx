@@ -20,7 +20,7 @@ for tu in "$@"; do
   echo "cd /workspace/src/$P && $line" >> "$script"
   objs+=("$SRC/$P/obj_$V/${tu%.*}.o")
 done
-docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src "$IMAGE" bash "/workspace/src/obj_logs/retu_$$.sh" 2>&1 \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" --name "tier-retu-$$" -v "$SRC":/workspace/src "$IMAGE" bash "/workspace/src/obj_logs/retu_$$.sh" 2>&1 \
   | grep -E 'error' | head -5 || true
 rm -f "$script"
 "$SRC/devtools/bytematch/.venv-bms/bin/python" "$SRC/devtools/bytematch/bms/linux/fnmatch_named.py" --quiet --no-search \

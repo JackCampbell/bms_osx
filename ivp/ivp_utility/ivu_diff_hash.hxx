@@ -44,8 +44,10 @@ public:
 	}
 	n_found_objects = 0;
 	base_vector = base;
-	for (int i = buffersize_minus_one>>1; i>=0; i--){
-	    ((int *)hash_to_vector_index)[i] = 0xffffffff;
+
+	for (int i = 0; i <= buffersize_minus_one; i++)
+	{
+		hash_to_vector_index[i] = -1;
 	}
 
 	{
