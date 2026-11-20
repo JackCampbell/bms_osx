@@ -40,12 +40,8 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-inputsystem-win32-class.patch",
-    "devtools/bytematch/bms/requests/win-r1-vpklib-packedstore-ctor.patch",
-    "devtools/bytematch/bms/requests/win-r1-headers-matsys-config-noborder-order.patch",
-    "devtools/bytematch/bms/requests/win-r1-materialsystem-win-fixes5.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-fixes4.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-draw-fixes5.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-draw-fixes6.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-fixes5.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
