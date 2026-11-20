@@ -2254,6 +2254,24 @@ Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, str
 
 0 regressions.
 
+### 132. `public/builddisp.cpp`: duplicate `m_Alphas[i] = tmpAlphas[i];` in `CCoreDispSurface::AdjustSurfPointData` (intake `win-r2-headers-builddisp-adjustsurf.patch`)
+
+From `bms-win-r2` (`45fd50bf8`, blob `4bd11f6d57429f61c44c2c3ecb7b18642b939cac`): adds the duplicate
+`m_Alphas[i] = tmpAlphas[i];` line in `CCoreDispSurface::AdjustSurfPointData` (line 408, inside `#pragma optimize( "g", off )`
+from lines 176-2262). Under MSVC with global optimizations disabled, this emits the second store present in retail
+Windows `engine.dll` (+1,305 B exact). Landed unguarded because GCC 4.8 ignores `#pragma optimize( "g", off )` and
+eliminates the redundant store, producing byte-identical Linux objects.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/er3`):
+- `engine_srv.so` `builddisp.o`: **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `engine.so` `builddisp.o` (`.r3f`): **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `client.so` and `server_srv.so` do not compile `public/builddisp.cpp` (only `engine` builds it on Linux; `hammer_dll`,
+  `vbsp`, and `vrad_dll` also compile it on Windows).
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
