@@ -784,18 +784,14 @@ public:
 	{
 		if ( m_fShoveAttackPitFallTimeLimit > gpGlobals->curtime )
 		{
-			IAchievementMgr *pMgr = engine->GetAchievementMgr();
-			if ( pMgr )
+			CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( engine->GetAchievementMgr() );
+			if ( pAchievementMgr )
 			{
-				CAchievementMgr *pAchievementMgr = dynamic_cast<CAchievementMgr *>( pMgr );
-				if ( pAchievementMgr )
+				CBaseAchievement *pAchievement = pAchievementMgr->GetAchievementByID( 38 );
+				const char *pszMapName = STRING( gpGlobals->mapname );
+				if ( !V_strncmp( pAchievement->GetMapNameFilter(), pszMapName, strlen( pszMapName ) ) )
 				{
-					CBaseAchievement *pAchievement = pAchievementMgr->GetAchievementByID( 38 );
-					const char *pszMapName = STRING( gpGlobals->mapname );
-					if ( !V_strncmp( pAchievement->GetMapNameFilter(), pszMapName, strlen( pszMapName ) ) )
-					{
-						pAchievementMgr->OnAchievementEvent( 38, 1 );
-					}
+					pAchievementMgr->OnAchievementEvent( 38, 1 );
 				}
 			}
 
@@ -6224,8 +6220,11 @@ void CNPC_Gonarch::SetupMortarParams( GONARCHSTATE_t state )
 int CNPC_Gonarch::MeleeAttack1Conditions( float flDot, float flDist )
 {
 	// Don't attack again too soon
-	if ( GetNextAttack() > gpGlobals->curtime && m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC && m_tGSState != GONARCHSTATE_CHASE_MAPC )
-		return 0;
+	if ( GetNextAttack() > gpGlobals->curtime )
+	{
+		if ( m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC && m_tGSState != GONARCHSTATE_CHASE_MAPC )
+			return 0;
+	}
 
 	// While charging, we can't melee attack
 	if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) )
@@ -8358,8 +8357,7 @@ void CNPC_Gonarch::ChargeDamage( CBaseEntity *pTarget )
 		//Kick the player angles
 		pPlayer->ViewPunch( UTIL_QAngleFromConVar( sk_gonarch_viewpunch_charge ) );	
 
-		Vector	dir;
-		VectorSubtract( pPlayer->WorldSpaceCenter(), WorldSpaceCenter(), dir );
+		Vector	dir = pPlayer->WorldSpaceCenter() - WorldSpaceCenter();
 		VectorNormalize( dir );
 		dir.z = 0.0f;
 		
