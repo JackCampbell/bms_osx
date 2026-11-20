@@ -618,7 +618,7 @@ void CNetGraphPanel::DrawTimes( vrect_t vrect, cmdinfo_t *cmdinfo, int x, int w,
 //-----------------------------------------------------------------------------
 void CNetGraphPanel::DrawSvFrameRate( vrect_t vrect, svframerate_t *svframerate, int x, int w, int graphtype )
 {
-	if ( !net_graphshowsvframerate.GetBool() || graphtype < 2 )
+	if ( !net_graphshowsvframerate.GetBool() || graphtype <= 1 )
 		return;
 
 	int i;
