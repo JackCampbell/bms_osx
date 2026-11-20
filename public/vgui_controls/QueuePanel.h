@@ -49,9 +49,11 @@ private:
 	bool m_bVerticalShift;
 	bool m_bFadeOnlyVisible;
 	bool m_bFadeOnlyTop;
+protected:
 	float m_flFadeDelay;
 	float m_flFadeTime;
 	float m_flShiftTime;
+private:
 	int m_iTall;
 	int m_iWide;
 	CUtlVector< Panel * > m_FadingPanels;
