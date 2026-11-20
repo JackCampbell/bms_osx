@@ -8,6 +8,8 @@
 #include "newlights.h"
 #include "world.h"
 #include "hl2_shareddefs.h"
+#include "props.h"
+#include "beam_shared.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -1256,10 +1258,8 @@ void CNewLightSpot::Spawn()
 {
 	BaseClass::Spawn();
 
-	if ( m_nTexCookieFramesX < 1 )
-		m_nTexCookieFramesX = 1;
-	if ( m_nTexCookieFramesY < 1 )
-		m_nTexCookieFramesY = 1;
+	m_nTexCookieFramesX = Max( 1, m_nTexCookieFramesX.Get() );
+	m_nTexCookieFramesY = Max( 1, m_nTexCookieFramesY.Get() );
 
 	AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
 	SetSolid( SOLID_NONE );
@@ -1547,7 +1547,7 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 		return;
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_szNameTarget ), this ) ) != NULL )
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, m_szNameTarget, this ) ) != NULL )
 	{
 		switch ( m_nLightType )
 		{
