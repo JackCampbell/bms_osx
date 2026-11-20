@@ -435,5 +435,5 @@ bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 	}
 
 	g_DetailFxProxies.AddToTail( this );
-	return bFound;
+	return true;
 }

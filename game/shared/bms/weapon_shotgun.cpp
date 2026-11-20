@@ -229,14 +229,43 @@ public:
 				return;
 			}
 
+#ifdef CLIENT_DLL
+			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+			else
+				( this->*pfnAttack )();
+#line 236
+#else
 			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
 				( this->*pfnAttack )();
 			else
 				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+#endif
 			return;
 		}
 
 		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+#ifdef CLIENT_DLL
+		if ( !nAttack || m_iClip1 == 0 )
+		{
+			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+				return;
+
+			if ( Reload() )
+				return;
+		}
+		else
+		{
+			m_nButtons |= nAttack;
+			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			{
+				SetNextPrimaryAttack( gpGlobals->curtime, false );
+				m_bInReload = false;
+				return;
+			}
+		}
+#line 258
+#else
 		if ( nAttack && m_iClip1 != 0 )
 		{
 			m_nButtons |= nAttack;
@@ -255,6 +284,7 @@ public:
 			if ( Reload() )
 				return;
 		}
+#endif
 
 		FinishReload();
 	}
