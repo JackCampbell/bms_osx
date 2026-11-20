@@ -361,9 +361,8 @@ Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 	if ( vecNoise.IsValid() )
 	{
 		CTraceFilterWorldAndPropsOnly filter;
-
 		Vector vecStart = vecNoise;
-		Vector vecDelta = vecNoise - m_vecInitialOrigin;
+		Vector vecDelta = vecStart - m_vecInitialOrigin;
 		vecDelta.z = 0.0f;
 		float flDist = vecDelta.Length();
 
@@ -397,6 +396,7 @@ Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 			{
 				vecResult.Invalidate();
 			}
+			return vecResult;
 		}
 	}
 
