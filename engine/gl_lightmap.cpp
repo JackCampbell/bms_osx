@@ -298,7 +298,7 @@ static void AddSingleDynamicLightToBumpLighting( dlight_t& dl, SurfaceHandle_t s
 				float lDotN = DotProduct( lightDirection, MSurf_Plane( surfID ).normal );
 				if (lDotN < 1e-3)
 					lDotN = 1e-3;
-				scale /= lDotN;
+				scale *= lDotN;
 
 				int i;
 				for( i = 1; i < NUM_BUMP_VECTS + 1; i++ )

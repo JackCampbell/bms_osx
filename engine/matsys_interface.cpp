@@ -746,7 +746,7 @@ void HandleServerAllowColorCorrection()
 }
 
 // auto config version to store in the registry so we can force reconfigs if needed
-#define AUTOCONFIG_VERSION 1 
+#define AUTOCONFIG_VERSION 13
 
 //-----------------------------------------------------------------------------
 // Purpose: Initializes configuration
