@@ -553,7 +553,7 @@ public:	friend class CBaseWorldView;
 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
 
 private:
-	friend class CNewPostProcess;
+	friend class CNewPostProcess; friend class CBlackMesaViewRender;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
