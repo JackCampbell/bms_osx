@@ -2263,26 +2263,24 @@ Vector CAI_BaseMarine::GetAltFireTarget()
 float CAI_BaseMarine::GetMovementSpeedScale() const
 {
 	Activity activity = const_cast<CAI_BaseMarine *>( this )->GetActivity();
-	if ( m_NPCState != NPC_STATE_SCRIPT && activity >= ACT_WALK && activity <= ACT_RUN_PROTECTED )
-	{
-		float flRecoveryTime = ( activity < ACT_RUN ) ? 1.25f : 0.625f;
-		float flTimeSinceTag = gpGlobals->curtime - m_flLastMovementTagTime;
-		if ( flTimeSinceTag < flRecoveryTime )
-		{
-			float flSkill = 1.0f;
-			if ( g_pGameRules )
-				flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+	if ( m_NPCState == NPC_STATE_SCRIPT || activity < ACT_WALK || activity > ACT_RUN_PROTECTED )
+		return 1.0f;
 
-			float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
-			if ( flFraction < 1.0f )
-			{
-				flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
-				return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
-			}
-		}
-	}
+	float flTimeSinceTag = gpGlobals->curtime - m_flLastMovementTagTime;
+	float flRecoveryTime = ( activity > ACT_WALK_CROUCH_AIM ) ? 0.625f : 1.25f;
+	if ( flTimeSinceTag >= flRecoveryTime )
+		return 1.0f;
 
-	return 1.0f;
+	float flSkill = 1.0f;
+	if ( g_pGameRules )
+		flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+
+	float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
+	if ( flFraction >= 1.0f )
+		return 1.0f;
+
+	flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
+	return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
 }
 
 //-----------------------------------------------------------------------------
@@ -3601,14 +3599,14 @@ bool CAI_BaseMarine::IsCurTaskContinuousMove()
 	if ( !pTask )
 		return false;
 
-	switch ( pTask->iTask )
-	{
-	case TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY:
-	case TASK_MARINE_RESTRAINED_ADVANCE:
-	case TASK_MARINE_PLAY_CAT_AND_MOUSE:
-	case TASK_RELOAD:
+	if ( pTask->iTask == TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY )
 		return true;
-	}
+
+	if ( pTask->iTask == TASK_MARINE_RESTRAINED_ADVANCE || pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE )
+		return true;
+
+	if ( pTask->iTask == TASK_RELOAD )
+		return true;
 
 	return BaseClass::IsCurTaskContinuousMove();
 }
@@ -3900,24 +3898,13 @@ void CAI_BaseMarine::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 void CAI_BaseMarine::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
-	const char *pszShotLocation;
-	switch ( ptr->hitgroup )
-	{
-	case HITGROUP_LEFTLEG:
-	case HITGROUP_RIGHTLEG:
+	const char *pszShotLocation = NULL;
+	if ( ptr->hitgroup == HITGROUP_LEFTLEG || ptr->hitgroup == HITGROUP_RIGHTLEG )
 		pszShotLocation = "shotloc:leg";
-		break;
-	case HITGROUP_LEFTARM:
-	case HITGROUP_RIGHTARM:
+	else if ( ptr->hitgroup == HITGROUP_LEFTARM || ptr->hitgroup == HITGROUP_RIGHTARM )
 		pszShotLocation = "shotloc:arm";
-		break;
-	case HITGROUP_STOMACH:
+	else if ( ptr->hitgroup == HITGROUP_STOMACH )
 		pszShotLocation = "shotloc:gut";
-		break;
-	default:
-		pszShotLocation = NULL;
-		break;
-	}
 
 	CFmtStrN<128> modifiers( "%s,damageammo:%s", pszShotLocation, info.GetAmmoName() );
 
@@ -3938,7 +3925,7 @@ void CAI_BaseMarine::TraceAttack( const CTakeDamageInfo &info, const Vector &vec
 
 	m_flNextPainSoundTime = gpGlobals->curtime + RandomFloat( 2.5f, 5.0f );
 
-	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
+	CAI_BaseHumanoid::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 
 //-----------------------------------------------------------------------------

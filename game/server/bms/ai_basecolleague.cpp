@@ -315,7 +315,7 @@ void CAI_BaseColleague::DoCustomSpeechAI()
 			CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
 			if ( pWeapon && pWeapon->UsesClipsForAmmo1() &&
 				pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
-				pWeapon->GetActivity() != ACT_VM_RELOAD &&
+				pWeapon->GetActivity() != ACT_RELOAD &&
 				pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
 			{
 				SpeakIfAllowed( TLK_PLRELOAD );
@@ -477,10 +477,13 @@ bool CAI_BaseColleague::ShouldRegenerateHealth()
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::IgnorePlayerPushing()
 {
-	if ( IsScripting() || IsPredisaster() || !m_FollowBehavior.GetFollowTarget() )
+	if ( IsScripting() || IsPredisaster() )
 		return true;
 
-	return BaseClass::IgnorePlayerPushing();
+	if ( m_FollowBehavior.GetFollowTarget() )
+		return BaseClass::IgnorePlayerPushing();
+
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -577,16 +580,18 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 			{
 				CAI_BaseColleague *pColleague = dynamic_cast< CAI_BaseColleague * >( g_AI_Manager.AccessAIs()[i] );
-				if ( pColleague == this || !pColleague )
+				if ( pColleague == this )
+					continue;
+				if ( !pColleague )
 					continue;
 
 				if ( pColleague->IsAlive() && pColleague->FVisible( this, MASK_BLOCKLOS ) && !pColleague->IsScripting() && pColleague->IsOkToSpeak( SPEECH_IMPORTANT ) )
 				{
-					float flDistSqr = ( subInfo.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr();
+					float flDistSqr = subInfo.GetAttacker()->GetAbsOrigin().DistToSqr( pColleague->GetAbsOrigin() );
 					if ( flDistSqr < flNearestDistSqr )
 					{
-						pNearest = pColleague;
 						flNearestDistSqr = flDistSqr;
+						pNearest = pColleague;
 					}
 				}
 			}
