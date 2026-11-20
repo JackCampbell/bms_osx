@@ -178,28 +178,19 @@ protected:
 		BaseClass::ApplySettings( pInResourceData );
 
 		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
-		if ( !pScheme )
-			return;
-
-		for ( int i = 0; i < 3; i++ )
+		if ( pScheme )
 		{
-			const char *pState = "Default";
-			switch ( i )
+			for ( int i = 0; i < 3; i++ )
 			{
-			case 1:
-				pState = "Selected";
-				break;
-			case 2:
-				pState = "Focus";
-				break;
+				const char *pState = ( i == 1 ) ? "Selected" : ( ( i == 2 ) ? "Focus" : "Default" );
+
+				m_ChapterColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Chapter.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
+				m_DateColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Date.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
 			}
 
-			m_ChapterColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Chapter.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
-			m_DateColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Date.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
+			m_hChapterFont = pScheme->GetFont( pInResourceData->GetString( "Chapter.Font", "" ), true );
+			m_hDateFont = pScheme->GetFont( pInResourceData->GetString( "Date.Font", "" ), true );
 		}
-
-		m_hChapterFont = pScheme->GetFont( pInResourceData->GetString( "Chapter.Font", "" ), true );
-		m_hDateFont = pScheme->GetFont( pInResourceData->GetString( "Date.Font", "" ), true );
 	}
 
 private:

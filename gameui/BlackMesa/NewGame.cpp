@@ -312,22 +312,22 @@ void ChapterSelection::Slide( int nDelta )
 //=============================================================================
 void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
 {
-	if ( m_nCurrentChapter == nChapter )
-		return;
-
-	ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
-	if ( sv_unlockedchapters.GetInt() < nChapter || nChapter < 0 )
+	if ( m_nCurrentChapter != nChapter )
 	{
-		surface()->PlaySound( "player/suit_denydevice.wav" );
-	}
-	else
-	{
-		surface()->PlaySound( "UI/buttonclick.wav" );
-	}
+		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
+		if ( sv_unlockedchapters.GetInt() < nChapter || nChapter < 0 )
+		{
+			surface()->PlaySound( "player/suit_denydevice.wav" );
+		}
+		else
+		{
+			surface()->PlaySound( "UI/buttonclick.wav" );
+		}
 
-	m_nTargetChapter = nChapter;
-	m_bSlideRight = bSlideRight;
-	m_flSlideStartTime = Plat_FloatTime();
+		m_nTargetChapter = nChapter;
+		m_bSlideRight = bSlideRight;
+		m_flSlideStartTime = Plat_FloatTime();
+	}
 }
 
 //=============================================================================
