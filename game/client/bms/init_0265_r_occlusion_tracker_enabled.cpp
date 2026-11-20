@@ -367,14 +367,14 @@ OcclusionEntry_t *COcclusionTracker::GetEntry( const OcclusionKey_t &key )
 	CMatRenderContextPtr pRenderContext( materials );
 
 	OcclusionEntry_t entry;
-	if ( m_FreeQueries.Count() > 0 )
+	if ( m_FreeQueries.IsEmpty() )
 	{
-		entry.m_hQuery = m_FreeQueries.Tail();
-		m_FreeQueries.RemoveMultipleFromTail( 1 );
+		entry.m_hQuery = pRenderContext->CreateOcclusionQueryObject();
 	}
 	else
 	{
-		entry.m_hQuery = pRenderContext->CreateOcclusionQueryObject();
+		entry.m_hQuery = m_FreeQueries.Tail();
+		m_FreeQueries.Remove( m_FreeQueries.Count() - 1 );
 	}
 
 	hEntry = m_Entries.Insert( key, entry );
