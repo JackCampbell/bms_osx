@@ -727,24 +727,24 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 	if ( !m_bBoltAdvanceSnap )
 	{
 		if ( fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
-		{
 			m_bBoltAdvanceSnap = true;
-		}
-		else
-		{
-			float flValue = Approach( m_flBoltAdvanceTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
-			m_flBoltAdvanceCurrent = pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, flValue );
-			if ( m_flBoltAdvanceCurrent >= m_flBoltAdvanceTarget )
-			{
-				m_bBoltAdvancing = false;
-			}
-			return;
-		}
 	}
 
-	pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
-	m_bBoltAdvanceSnap = false;
-	m_bBoltAdvancing = false;
+	if ( m_bBoltAdvanceSnap )
+	{
+		pViewModel->SetPoseParameter( m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
+		m_bBoltAdvanceSnap = false;
+		m_bBoltAdvancing = false;
+	}
+	else
+	{
+		float flValue = Approach( m_flBoltAdvanceTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
+		m_flBoltAdvanceCurrent = pViewModel->SetPoseParameter( m_nBoltAdvancePoseParam, flValue );
+		if ( m_flBoltAdvanceCurrent >= m_flBoltAdvanceTarget )
+		{
+			m_bBoltAdvancing = false;
+		}
+	}
 }
 
 void CWeapon_Crossbow::UpdateBoltAdvanceTarget( void )
