@@ -1058,7 +1058,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
 		}
-		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() )
+		if ( !pContextData->m_bTexturedPolys )
+		if ( nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() )
 		if ( pShaderAPI->IsCascadedShadowMapping() )
 		{
 			bCSMEnabled = true;
@@ -1178,7 +1179,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		{
 			// Use the alpha channel of the normal map for the exponent by default
 			vEyePos_SpecExponent[3] = -1.f;
-			if ( (info.m_nPhongExponent != -1) && params[info.m_nPhongExponent]->IsDefined() )
+			if ( (info.m_nPhongExponent != -1) )
+			if ( params[info.m_nPhongExponent]->IsDefined() )
 			{
 				float fValue = params[info.m_nPhongExponent]->GetFloatValue();
 				if ( fValue > 0.f )
