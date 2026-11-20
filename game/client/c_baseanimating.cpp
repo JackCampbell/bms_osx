@@ -4057,8 +4057,8 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 	case AE_CL_PLAYSOUND:
 		{
 			CLocalPlayerFilter filter;
-			char token[256] = "";
-			char szSoundName[256] = "";
+			char token[256] = { 0 };
+			char szSoundName[256] = { 0 };
 			attachOrigin = GetAbsOrigin();
 			const char *p = options;
 			p = nexttoken( token, p, ' ' );
@@ -4083,62 +4083,13 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		break;
 
 	case CL_EVENT_FOOTSTEP_LEFT:
-		{
-#ifndef HL2MP
-			char pSoundName[256];
-			if ( !options || !options[0] )
-			{
-				options = "NPC_CombineS";
-			}
-
-			Vector vel;
-			EstimateAbsVelocity( vel );
-
-			// If he's moving fast enough, play the run sound
-			if ( vel.Length2DSqr() > RUN_SPEED_ESTIMATE_SQR )
-			{
-				Q_snprintf( pSoundName, 256, "%s.RunFootstepLeft", options );
-			}
-			else
-			{
-				Q_snprintf( pSoundName, 256, "%s.FootstepLeft", options );
-			}
-			EmitSound( pSoundName );
-#endif
-		}
-		break;
-
-	case CL_EVENT_FOOTSTEP_RIGHT:
-		{
-#ifndef HL2MP
-			char pSoundName[256];
-			if ( !options || !options[0] )
-			{
-				options = "NPC_CombineS";
-			}
-
-			Vector vel;
-			EstimateAbsVelocity( vel );
-			// If he's moving fast enough, play the run sound
-			if ( vel.Length2DSqr() > RUN_SPEED_ESTIMATE_SQR )
-			{
-				Q_snprintf( pSoundName, 256, "%s.RunFootstepRight", options );
-			}
-			else
-			{
-				Q_snprintf( pSoundName, 256, "%s.FootstepRight", options );
-			}
-			EmitSound( pSoundName );
-#endif
-		}
-		break;
-
 	case CL_EVENT_MFOOTSTEP_LEFT:
 		{
 			MaterialFootstepSound( this, true, VOL_NORM * 0.5f );
 		}
 		break;
 
+	case CL_EVENT_FOOTSTEP_RIGHT:
 	case CL_EVENT_MFOOTSTEP_RIGHT:
 		{
 			MaterialFootstepSound( this, false, VOL_NORM * 0.5f );
@@ -4262,7 +4213,7 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		{
 			attachOrigin = GetAbsOrigin();
 
-			char token[256] = "";
+			char token[256] = { 0 };
 			const char *p = options;
 
 			p = nexttoken( token, p, ' ' );
@@ -4278,10 +4229,9 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 			p = nexttoken( token, p, ' ' );
 			int decay = token[0] ? atoi( token ) : 0;
 			p = nexttoken( token, p, ' ' );
-			int iAttachment = token[0] ? atoi( token ) : -1;
 			if ( token[0] )
 			{
-				iAttachment = atoi( token );
+				int iAttachment = atoi( token );
 				if ( token[0] && iAttachment == 0 )
 					iAttachment = LookupAttachment( token );
 				if ( iAttachment != -1 )
