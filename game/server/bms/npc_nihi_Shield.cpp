@@ -257,7 +257,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	{
 		DevMsg( "Attacked impact point %d with dmg: %f \n", iClosest, info.GetDamage() );
 
-		float flFactor = Clamp( sk_nihi_vs_impact_factor_per_dmg.GetFloat() * info.GetDamage(), 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
+		float flFactor = info.GetDamage() * sk_nihi_vs_impact_factor_per_dmg.GetFloat();
+		flFactor = Clamp( flFactor, 0.0f, sk_nihi_vs_impact_factor_max_single.GetFloat() );
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
 			flFactor *= sk_nihi_vs_impact_factor_gluon_mul.GetFloat();

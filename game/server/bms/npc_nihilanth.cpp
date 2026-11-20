@@ -1566,7 +1566,17 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
 
 int CNPC_Nihilanth::OnTakeDamage_Dying( const CTakeDamageInfo &info )
 {
-	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 || m_tNHState == NH_STATE_PHASE3 )
+	if ( m_tNHState == NH_STATE_PHASE1 )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+	else if ( m_tNHState == NH_STATE_PHASE2 )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+	else if ( m_tNHState == NH_STATE_PHASE3 )
 	{
 		m_iHealth = 200;
 		return 0;
@@ -3981,8 +3991,7 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 	if ( GetEnemy() )
 	{
 		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
-		Vector vecLead;
-		VectorCopy( vecEnemyPredicted, vecLead );
+		Vector vecLead = vecEnemyPredicted;
 		Vector vecDir = vecLead + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
@@ -4478,7 +4487,7 @@ void CNPC_Nihilanth::LaunchShockwave( void )
 		m_bFirstShockwave = false;
 	}
 
-	float flDuration = tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay;
+	float flDuration = tempParams.m_fActivationDelay + tempParams.m_fVelocityTime + tempParams.m_fExplosionDelay;
 	myParams.arrAtks[NIHI_WT_SHOCKWAVE].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDownMin;
 	myParams.arrAtks[NIHI_WT_SHOCKWAVE].listTimes.AddToTail( flDuration + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDown );
 }
@@ -4800,13 +4809,13 @@ bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
 		}
 	}
 
-	if ( m_listSummonNodes.Count() <= nMin )
+	if ( m_listSummonNodes.Count() > nMin )
 	{
-		Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodes.Count() );
-		return false;
+		return true;
 	}
 
-	return true;
+	Warning( "CNPC_Nihilanth::SummonGatherNodes - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodes.Count() );
+	return false;
 }
 
 bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
@@ -4836,13 +4845,13 @@ bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 		}
 	}
 
-	if ( m_listSummonNodesAir.Count() <= nMin )
+	if ( m_listSummonNodesAir.Count() > nMin )
 	{
-		Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodesAir.Count() );
-		return false;
+		return true;
 	}
 
-	return true;
+	Warning( "CNPC_Nihilanth::SummonGatherNodesAir - FAILED Requested :( %d ) Found : ( %d ) \n", nMin, m_listSummonNodesAir.Count() );
+	return false;
 }
 
 bool CNPC_Nihilanth::SummonGetNodesForCurrentAttack( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list )
@@ -5452,7 +5461,8 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 	if ( !pPhysics )
 		return false;
 
-	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
+	const Vector &vecViewerOrigin = pViewer->GetAbsOrigin();
+	Vector vecEye = vecViewerOrigin + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );

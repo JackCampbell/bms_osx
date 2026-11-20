@@ -263,31 +263,29 @@ CNihiBallz *CNihiBallz::Shoot( CBaseEntity *pOwner, Vector vecOrigin, NihiBallzP
 	static int tempNihiBallzID = 0;
 
 	CNihiBallz *pBall = CREATE_ENTITY( CNihiBallz, "nihiballz" );
-	if ( !pBall )
-		return NULL;
-
-	pBall->myParams = params;
-	pBall->Precache();
-	pBall->SetAbsOrigin( vecOrigin );
-	DispatchSpawn( pBall );
-	pBall->Activate();
-	UTIL_SetOrigin( pBall, vecOrigin );
-	pBall->SetModelScale( params.m_fScale );
-	pBall->SetOwnerEntity( pOwner );
-	pBall->m_nBallID = tempNihiBallzID;
-	tempNihiBallzID++;
-
-	if ( params.ballType == 3 || params.ballType == 4 )
+	if ( pBall )
 	{
-		pBall->m_vecMyLocalPos = vecOrigin;
-		pBall->m_fMYLocalPosDist = vecOrigin.Length();
-		Vector vecDir = vecOrigin;
-		VectorNormalize( vecDir );
-		pBall->m_vecMyLocalPosDirection = -vecDir;
-		pBall->m_fSinThetaFreq = RandomFloat( 2.0f, 6.0f );
-		pBall->m_fCosThetaFreq = RandomFloat( 2.0f, 6.0f );
-		pBall->m_fSinThetaScale = RandomFloat( 10.0f, 20.0f );
-		pBall->m_fCosThetaScale = RandomFloat( 10.0f, 20.0f );
+		pBall->myParams = params;
+		pBall->Precache();
+		pBall->SetAbsOrigin( vecOrigin );
+		DispatchSpawn( pBall );
+		pBall->Activate();
+		UTIL_SetOrigin( pBall, vecOrigin );
+		pBall->SetModelScale( params.m_fScale );
+		pBall->SetOwnerEntity( pOwner );
+		pBall->m_nBallID = tempNihiBallzID;
+		tempNihiBallzID++;
+
+		if ( params.ballType == 3 || params.ballType == 4 )
+		{
+			pBall->m_vecMyLocalPos = vecOrigin;
+			pBall->m_vecMyLocalPosDirection = -vecOrigin.Normalized();
+			pBall->m_fMYLocalPosDist = vecOrigin.Length();
+			pBall->m_fSinThetaFreq = RandomFloat( 2.0f, 6.0f );
+			pBall->m_fCosThetaFreq = RandomFloat( 2.0f, 6.0f );
+			pBall->m_fSinThetaScale = RandomFloat( 10.0f, 20.0f );
+			pBall->m_fCosThetaScale = RandomFloat( 10.0f, 20.0f );
+		}
 	}
 
 	return pBall;
@@ -387,6 +385,9 @@ void CNihiBallz::Touch( CBaseEntity *pOther )
 	switch ( myParams.ballType )
 	{
 	case 3:
+		Explode( pOther, &tr );
+		break;
+
 	case 4:
 		Explode( pOther, &tr );
 		break;
