@@ -295,7 +295,13 @@ void RecvProxy_SimulationTime( const CRecvProxyData *pData, void *pStruct, void 
 	while (t > gpGlobals->tickcount + 127)
 		t -= 256;
 	
-	pEntity->m_flSimulationTime = ( t * TICK_INTERVAL );
+	float simtime = ( t * TICK_INTERVAL );
+
+	if ( simtime != pEntity->m_flSimulationTime )
+	{
+		pEntity->OnSimulationTimeChanging( pEntity->m_flSimulationTime, simtime );
+		pEntity->m_flSimulationTime = simtime;
+	}
 }
 
 void RecvProxy_LocalVelocity( const CRecvProxyData *pData, void *pStruct, void *pOut )
@@ -760,7 +766,10 @@ void C_BaseEntity::Interp_RestoreToLastNetworked( VarMapping_t *map )
 	{
 		VarMapEntry_t *e = &map->m_Entries[ i ];
 		IInterpolatedVar *watcher = e->watcher;
-		watcher->RestoreToLastNetworked();
+		if ( UnknownVirtual42( e ) )
+		{
+			watcher->RestoreToLastNetworked();
+		}
 	}
 
 	BaseInterpolatePart2( oldOrigin, oldAngles, oldVel, 0 );
@@ -2121,6 +2130,7 @@ void C_BaseEntity::PreDataUpdate( DataUpdateType_t updateType )
 	}
 
 	m_ubOldInterpolationFrame = m_ubInterpolationFrame;
+	m_bUnknown678 = ShouldDraw();
 }
 
 const Vector& C_BaseEntity::GetOldOrigin()
@@ -2543,18 +2553,13 @@ void C_BaseEntity::PostDataUpdate( DataUpdateType_t updateType )
 		m_nCreationTick = gpGlobals->tickcount;
 	}
 
-	CheckInitPredictable( "PostDataUpdate" );
-
 	// It's possible that a new entity will need to be forceably added to the 
 	//   player simulation list.  If so, do this here
 #if !defined( NO_ENTITY_PREDICTION )
-	C_BasePlayer *local = C_BasePlayer::GetLocalPlayer();
-	if ( IsPlayerSimulated() &&
-		( NULL != local ) && 
-		( local == m_hOwnerEntity ) )
+	if ( IsPlayerSimulated() && C_BasePlayer::IsLocalPlayer( m_hPlayerSimulationOwner ) )
 	{
 		// Make sure player is driving simulation (field is only ever sent to local player)
-		SetPlayerSimulated( local );
+		SetPlayerSimulated( ToBasePlayer( m_hPlayerSimulationOwner ) );
 	}
 #endif
 
@@ -2569,6 +2574,11 @@ void C_BaseEntity::PostDataUpdate( DataUpdateType_t updateType )
 
 	// if we changed parents, recalculate visibility
 	if ( m_hOldMoveParent != m_hNetworkMoveParent )
+	{
+		UpdateVisibility();
+	}
+
+	if ( m_bUnknown678 != ShouldDraw() )
 	{
 		UpdateVisibility();
 	}
@@ -2596,6 +2606,9 @@ void C_BaseEntity::CheckInitPredictable( const char *context )
 	if ( !cl_predict->GetInt() )
 		return;
 
+	if ( !ShouldPredict() )
+		return;
+
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 
 	if ( !player )
@@ -2618,15 +2631,16 @@ void C_BaseEntity::CheckInitPredictable( const char *context )
 	if ( IsClientCreated() )
 		return;
 
-	if ( !ShouldPredict() )
-		return;
-
 	if ( IsIntermediateDataAllocated() )
 		return;
 
 	// Msg( "Predicting init %s at %s\n", GetClassname(), context );
 
-	InitPredictable();
+	C_BasePlayer *pOwner = GetPredictionOwner();
+	if ( pOwner )
+	{
+		InitPredictable( pOwner );
+	}
 #endif
 }
 
@@ -3160,6 +3174,48 @@ void C_BaseEntity::TextureAnimationWrapped()
 }
 
 static ConVar cl_simulationtimefix( "cl_simulationtimefix", "1", FCVAR_DEVELOPMENTONLY );
+void C_BaseEntity::OnSimulationTimeChanging( float flPreviousSimulationTime, float flNextSimulationTime )
+{
+	if ( IsPlayer() )
+		return;
+
+	if ( !cl_simulationtimefix.GetBool() )
+		return;
+
+	if ( GetPredictable() || IsClientCreated() )
+		return;
+
+	if ( !ShouldDraw() )
+		return;
+
+	float flOriginInterpolationAmount = m_iv_vecOrigin.GetInterpolationAmount();
+	float dtSimulationTimestamps = ROUND_TO_TICKS( flNextSimulationTime - flPreviousSimulationTime );
+	if ( dtSimulationTimestamps <= flOriginInterpolationAmount )
+		return;
+
+	float dtFromLastPacket = ROUND_TO_TICKS( engine->GetLastTimeStamp() - m_flLastMessageTime );
+	if ( dtSimulationTimestamps <= dtFromLastPacket )
+		return;
+
+	float flSampleBackFillMaxTime = ROUND_TO_TICKS( 0.1f );
+
+	m_iv_vecOrigin.RestoreToLastNetworked();
+	m_iv_angRotation.RestoreToLastNetworked();
+
+	float flTimeBeforeWhichToLeaveOldSamples = flPreviousSimulationTime + TICK_INTERVAL * 0.5f;
+
+	for ( float simtime = flNextSimulationTime - flSampleBackFillMaxTime;
+		  simtime < flNextSimulationTime;
+		  simtime += TICK_INTERVAL )
+	{
+		if ( simtime < flTimeBeforeWhichToLeaveOldSamples )
+			continue;
+
+		m_iv_vecOrigin.NoteChanged( gpGlobals->curtime, simtime, false );
+		m_iv_angRotation.NoteChanged( gpGlobals->curtime, simtime, false );
+	}
+}
+#line 3163
 void C_BaseEntity::ClientThink()
 {
 }
@@ -3204,7 +3260,14 @@ void C_BaseEntity::InterpolateServerEntities()
 		}
 	}
 
-	if ( IsSimulatingOnAlternateTicks() != g_bWasSkipping || IsEngineThreaded() != g_bWasThreaded || bPrevInterpolate != s_bInterpolate )
+	// Don't interpolate, either, if we are timing out
+	INetChannelInfo *nci = engine->GetNetChannelInfo();
+	if ( nci && nci->GetTimeSinceLastReceived() > 0.5f )
+	{
+		s_bInterpolate = false;
+	}
+
+	if ( IsSimulatingOnAlternateTicks() != g_bWasSkipping || IsEngineThreaded() != g_bWasThreaded )
 	{
 		g_bWasSkipping = IsSimulatingOnAlternateTicks();
 		g_bWasThreaded = IsEngineThreaded();
@@ -3223,6 +3286,17 @@ void C_BaseEntity::InterpolateServerEntities()
 	if ( cl_extrapolate.GetBool() && !engine->IsPaused() )
 	{
 		context.EnableExtrapolation( true );
+	}
+
+	if ( bPrevInterpolate != s_bInterpolate && !s_bInterpolate )
+	{
+		// Clear interp history when we disable interpolation
+		C_BaseEntityIterator iterator;
+		C_BaseEntity *pEnt;
+		while ( (pEnt = iterator.Next()) != NULL )
+		{
+			pEnt->ResetLatched();
+		}
 	}
 
 	// Smoothly interpolate position for server entities.
@@ -3274,9 +3348,6 @@ void C_BaseEntity::OnPreDataChanged( DataUpdateType_t type )
 
 void C_BaseEntity::OnDataChanged( DataUpdateType_t type )
 {
-	// See if it needs to allocate prediction stuff
-	CheckInitPredictable( "OnDataChanged" );
-
 	// Set up shadows; do it here so that objects can change shadowcasting state
 	CreateShadow();
 
@@ -3988,6 +4059,9 @@ void C_BaseEntity::SetDormant( bool bDormant )
 	UpdateVisibility();
 
 	ParticleProp()->OwnerSetDormantTo( bDormant );
+
+	UnknownVirtual80( bDormant );
+	cl_entitylist->SetDormant( index, bDormant );
 }
 
 //-----------------------------------------------------------------------------
@@ -4525,7 +4599,7 @@ void C_BaseEntity::ShutdownPredictable( void )
 //-----------------------------------------------------------------------------
 // Purpose: Turn entity into something the predicts locally
 //-----------------------------------------------------------------------------
-void C_BaseEntity::InitPredictable( void )
+void C_BaseEntity::InitPredictable( C_BasePlayer *pOwner )
 {
 #if !defined( NO_ENTITY_PREDICTION )
 	Assert( !GetPredictable() );
@@ -5172,7 +5246,12 @@ void C_BaseEntity::AllocateIntermediateData( void )
 		Q_memset( m_pIntermediateData[ i ], 0, allocsize );
 	}
 
-	m_nIntermediateDataCount = 0;
+	if ( !physenv )
+	{
+		m_nIntermediateData_FirstPredictedShiftMarker = -1;
+	}
+
+	m_nIntermediateDataCount = -1;
 #endif
 }
 
@@ -6714,7 +6793,7 @@ void CC_CL_Find_Ent_Index( const CCommand& args )
 }
 static ConCommand cl_find_ent_index("cl_find_ent_index", CC_CL_Find_Ent_Index, "Display data for clientside entity matching specified index.\nFormat: cl_find_ent_index <index>\n", FCVAR_CHEAT);
 
-bool C_BaseEntity::UnknownVirtual42( void )
+bool C_BaseEntity::UnknownVirtual42( VarMapEntry_t *pEntry )
 {
 	return true;
 }
