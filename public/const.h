@@ -29,8 +29,8 @@
 
 // This is the default, see shareddefs.h for mod-specific value, which can override this
 #define DEFAULT_TICK_INTERVAL	(0.015625)			// 1/64 sec is the default
-#define MINIMUM_TICK_INTERVAL   (0.001)
-#define MAXIMUM_TICK_INTERVAL	(0.1)
+#define MINIMUM_TICK_INTERVAL   (0.00390625f)
+#define MAXIMUM_TICK_INTERVAL	(0.048828125f)
 
 // This is the max # of players the engine can handle
 #define ABSOLUTE_PLAYER_LIMIT 255  // not 256, so we can send the limit as a byte 
