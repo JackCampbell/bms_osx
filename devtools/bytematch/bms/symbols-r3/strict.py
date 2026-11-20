@@ -9,7 +9,8 @@ every map tier (low). Target drops are off - tgt, literal drops tgt - on. mapche
 drop in a mapped module at other retail addresses: where our function passes every check somewhere else,
 the map label is the suspect, not the source.
 
-usage: python strict.py stage|run|mapcheck|report|write [module ...]      (default: all modules below)"""
+usage: python strict.py stage|run|mapcheck|report|write [module ...]      (default: all modules below)
+       python strict.py verify <module> ADDR[=NAME] ... [--map=FILE] [--obj=PATH]   (check map corrections)"""
 import collections, json, os, re, shutil, subprocess, sys
 
 import r3env  # noqa: F401  (round-2 cref with the deduplicating makefile parser)
@@ -26,24 +27,37 @@ MAPS = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286'
 FN = os.path.join(HERE, '..', 'linux', 'fnmatch_named.py')
 PY = sys.executable
 INT3 = 'bms-int-3'
+# Integration 3's objects and makefiles (638ad20a), copied before integration 4 reused its worktree.
+INT3_TREE = '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/int3snap/tree'
+# Integration 3's last merge of every lane head (catch-up round 2): an owner-lane object older than this
+# carries source integration 3 already has, so integration 3's build of the file is preferred.
+INT3_MERGED = 1795062600     # 2026-11-18 22:30 local
+# Integration 4's client makefile (bms-int-4 1d5bde5e, 09:29): generated from the merged client_bms.vpc, so it lists
+# every lane's real files where integration 3's still has init_NNNN placeholders.
+CLIENT_MAK_ROOT = '/Volumes/Expansion/mac-ports/blackmesa-work/symbols-r3/int4mak'
+MAP_TAGS = [t for t in os.environ.get('STRICT_MAPS', 'r3c r3b r3').split()]
 
 # module: retail binary, (projdir, makefile), name map (None: the retail .symtab), engine variant
 MODULES = {
     'server_srv': ('bms/bin/server_srv.so', ('game/server', 'server_linux32_srv_bms.mak'), None),
     'engine_srv': ('bin/engine_srv.so', ('engine', 'engine_linux32_srv.mak'), None),
-    'engine': ('bin/engine.so', ('engine', 'engine_linux32.mak'), 'engine.lnx.map.r3'),
+    'engine': ('bin/engine.so', ('engine', 'engine_linux32.mak'), 'engine.lnx.map.r3b'),
     'client': ('bms/bin/client.so', ('game/client', 'client_linux32_bms.mak'), 'client.lnx.map.r3b'),
     'shaderapidx9': ('bin/shaderapidx9.so', ('materialsystem/shaderapidx9', 'shaderapidx9_linux32.mak'),
                      'shaderapidx9.lnx.map.r3b'),
     'GameUI': ('bin/GameUI.so', ('gameui', 'GameUI_linux32.mak'), 'GameUI.lnx.map.r3b'),
     'GameUI2': ('bin/GameUI2.so', ('gameui2', 'GameUI2_linux32.mak'), 'GameUI2.lnx.map.r3b'),
     'ServerBrowser': ('bin/ServerBrowser.so', ('serverbrowser', 'ServerBrowser_linux32.mak'),
-                      'ServerBrowser.lnx.map.r3'),
-    'vgui2': ('bin/vgui2.so', ('vgui2/src', 'vgui_dll_linux32.mak'), 'vgui2.lnx.map.r3'),
+                      'ServerBrowser.lnx.map.r3b'),
+    'vgui2': ('bin/vgui2.so', ('vgui2/src', 'vgui_dll_linux32.mak'), 'vgui2.lnx.map.r3b'),
     'vguimatsurface': ('bin/vguimatsurface.so', ('vguimatsurface', 'vguimatsurface_linux32.mak'),
                        'vguimatsurface.lnx.map.r3'),
-    'inputsystem': ('bin/inputsystem.so', ('inputsystem', 'inputsystem_linux32.mak'), 'inputsystem.lnx.map.r3'),
+    'inputsystem': ('bin/inputsystem.so', ('inputsystem', 'inputsystem_linux32.mak'), 'inputsystem.lnx.map.r3b'),
 }
+for _m, (_r, _p, _map) in list(MODULES.items()):
+    if _map:
+        _base = _map.rsplit('.', 1)[0]
+        MODULES[_m] = (_r, _p, next((f'{_base}.{t}' for t in MAP_TAGS if os.path.exists(f'{MAPS}/{_base}.{t}')), _map))
 
 # Ownership (COMMON.md Lanes), most specific first.
 SERVER_LISTS = ['world', 'ai', 'npc1', 'npc2', 'weapons', 'weapons2', 'npc3', 'weapons3']   # later lists win
@@ -85,6 +99,7 @@ def worktrees():
             path = line.split(' ', 1)[1]
         elif line.startswith('branch refs/heads/'):
             out[line[len('branch refs/heads/'):]] = path
+    out[INT3] = INT3_TREE
     return out
 
 
@@ -110,8 +125,13 @@ def owners():
             m = line.split('[moved to bms-ccl-', 1)
             own[('client', p)] = CLIENT_LANE[m[1].split()[0].replace('-r2', '')] if len(m) == 2 else lane
     own[('client', 'game/client/hl2/hud_weaponselection.cpp')] = 'bms-ccl-npc-weapons'
+    for f in ('hud_chat', 'hl2_clientmode', 'hud_itempickup'):          # TUs 517, 200, 302 (lane-ccl-npc-weapons.md)
+        own[('client', f'game/client/bms/{f}.cpp')] = 'bms-ccl-npc-weapons'
     own[('client', 'game/client/bms/c_bms_player.cpp')] = 'bms-ccl-world-a-r2'
     own[('client', 'game/shared/bms/bm_playeranimstate.cpp')] = 'bms-ccl-world-a-r2'
+    own[('client', 'game/client/bms/tentacle_spine_solver.cpp')] = 'bms-ccl-shared'      # TU 71 (f5ad602c)
+    own[('client', 'game/client/bms/bms_proxyuimessage.cpp')] = 'bms-ccl-hud'           # 66df5c35
+    own[('client', 'game/shared/func_movelinear_shared.cpp')] = 'bms-ccl-world-b'       # int4 6598d8c3
     basemod = subprocess.run(['git', '-C', SELF, 'diff', '--name-only', '--diff-filter=A', 'bms-xengine',
                               'bms-gameui-basemod', '--', 'gameui/'], capture_output=True, text=True).stdout.split()
     for p in basemod:
@@ -121,11 +141,13 @@ def owners():
 
 
 def owner(own, side, path):
+    if side == 'client' and CLIENT_SHARED_WEAPONS.search(path):          # from 23:07, over the brief lists
+        return 'bms-ccl-npc-weapons'
     for key in ((side, path), ('any', path)):
         if key in own:
             return own[key]
     if side == 'client' and path.startswith('game/shared/bms/'):
-        return 'bms-ccl-npc-weapons' if CLIENT_SHARED_WEAPONS.search(path) else 'bms-ccl-shared'
+        return 'bms-ccl-shared'
     if side == 'client' and path.startswith('game/shared/'):
         return 'bms-client-r2'
     for pre, lane in PREFIX:
@@ -141,6 +163,37 @@ def objects(root, projdir, mak):
     for o, src in re.findall(r'^\$\(OBJ_DIR\)/(\S+\.o) : \$\(abspath (\S+)\)', text, re.M):
         out.setdefault(o, os.path.normpath(os.path.join(projdir, src)))
     return list(out.items())
+
+
+def vpc_files(text, projdir):
+    out = set()
+    for f in re.findall(r'\$File\s+"([^"]+\.cpp)"', text):
+        f = f.replace('\\', '/')
+        out.add(f[len('$SRCDIR/'):] if f.startswith('$SRCDIR/') else os.path.normpath(os.path.join(projdir, f)))
+    return out
+
+
+def client_objects(root, projdir, mak):
+    """The client's objects: integration 3's makefile with the newest client lane's client_bms.vpc file list
+    applied (lanes replace the makefile's init_NNNN placeholder TUs with the real files)."""
+    objs = objects(root, projdir, mak)
+    lanes = list(CLIENT_LANE.values()) + ['bms-client-r2']
+    when = {b: subprocess.run(['git', '-C', SELF, 'log', '-1', '--format=%ct', b, '--', f'{projdir}/client_bms.vpc'],
+                              capture_output=True, text=True).stdout.strip() for b in lanes}
+    lane = max((b for b in lanes if when[b]), key=lambda b: int(when[b]))
+    text = subprocess.run(['git', '-C', SELF, 'show', f'{lane}:{projdir}/client_bms.vpc'], capture_output=True,
+                          text=True).stdout
+    base = vpc_files(open(os.path.join(root, projdir, 'client_bms.vpc')).read(), projdir)
+    files = vpc_files(text, projdir)
+    keep = [(o, s) for o, s in objs if s not in base - files]
+    removed, names = len(objs) - len(keep), {o for o, _ in keep}
+    for f in sorted(files - base):
+        o = os.path.splitext(os.path.basename(f))[0] + '.o'
+        if o not in names:
+            keep.append((o, f))
+            names.add(o)
+    print(f'client: {lane} client_bms.vpc: -{removed} +{len(keep) - len(objs) + removed} objects', flush=True)
+    return keep
 
 
 def valid(path):
@@ -199,7 +252,11 @@ def stage(mods):
     for mod in mods:
         retail, (projdir, mak), _ = MODULES[mod]
         root = int3 if os.path.exists(os.path.join(int3, projdir, mak)) else wts['bms-ui-r2']
-        jobs = [(projdir, objects(root, projdir, mak))]
+        if mod == 'client' and os.path.exists(os.path.join(CLIENT_MAK_ROOT, projdir, mak)):
+            root = CLIENT_MAK_ROOT
+            jobs = [(projdir, objects(root, projdir, mak))]
+        else:
+            jobs = [(projdir, client_objects(root, projdir, mak) if mod == 'client' else objects(root, projdir, mak))]
         for item in cref.parse(root, projdir, mak)['libs']:
             b = cref.ALIASES.get(os.path.basename(item), os.path.basename(item))
             if b in libidx[mod.endswith('_srv')]:
@@ -215,12 +272,14 @@ def stage(mods):
                 lane = owner(own, side, src)
                 builder = owner({}, side, pd + '/x.cpp')          # the lane that builds the whole project
                 pick = None
-                for cand_lane in dict.fromkeys([l for l in (lane, builder) if l in wts] + [INT3]):
+                lanes = [l for l in (lane, builder) if l in wts and l != INT3]
+                order = [(l, True) for l in lanes] + [(INT3, False)] + [(l, False) for l in lanes]
+                for cand_lane, fresh in dict.fromkeys(order):
                     best = None
                     found = []
                     for d in objdirs(wts[cand_lane], pd, mod, lib=pd != projdir):
                         p = os.path.join(d, o)
-                        if os.path.exists(p):
+                        if os.path.exists(p) and (not fresh or os.path.getmtime(p) >= INT3_MERGED):
                             found.append((os.path.getmtime(p), p))
                     for _, p in sorted(found, reverse=True):     # lanes are compiling: copy, then check the copy
                         shutil.copy2(p, os.path.join(dst, pd, o))
@@ -350,6 +409,53 @@ def mapcheck(mods):
         print(mod, len(drops), dict(n), flush=True)
 
 
+def verify(mod, specs, mapfile=None, extra=()):
+    """Check map corrections against the staged objects. Each spec is ADDR or ADDR=NAME (mangled). Prints the
+    retail size and labels at ADDR, every staged function that passes every check there and, for NAME, its
+    copies: size, whether it passes at ADDR, the target/literal misses when only the masked bytes agree, and
+    the other retail addresses where it passes. --map=FILE replaces the module's map (e.g. a candidate .r3b);
+    --obj=PATH adds an object (e.g. a lane's quick compile that staging skips)."""
+    sys.path.insert(0, os.path.dirname(FN))
+    import fnmatch_named as F
+    retail, _, m = MODULES[mod]
+    R = F.load_retail(f'{LNX}/{retail}', [mapfile or f'{MAPS}/{m}'], targets=True)
+    T = R['T']
+    rows = os.path.join(r3env.WORK, 'out-r3', f'{mod}.lnx.json')        # boundaries of unnamed functions too
+    bounds = {int(r['address'], 16): r['size'] for r in json.load(open(rows))} if os.path.exists(rows) else {}
+    bysize, byname = collections.defaultdict(list), collections.defaultdict(list)
+    paths = [os.path.join(dp, f) for dp, dn, fn in os.walk(os.path.join(WORK, mod)) for f in fn if f.endswith('.o')]
+    for p in paths + list(extra):
+        for g in F.obj_functions(p, refs=True):
+            g['obj'] = p if p in extra else os.path.relpath(p, os.path.join(WORK, mod))
+            bysize[g['size']].append(g)
+            byname[g['name']].append(g)
+    for spec in specs:
+        a, _, name = spec.partition('=')
+        at = int(a, 16)
+        size = T['sizes'].get(at) or bounds.get(at)
+        print(f'{at:#x} retail {size} B, map: {", ".join(sorted(T["raw"].get(at, ()))) or "-"}')
+        if size:
+            rb = F.retail_bytes(R, at, size)
+            ok = [g for g in bysize.get(size, []) if F.masked_eq(rb, g['code'], g['mask']) and F.strict_exact(R, g, at, rb)]
+            for g in ok:
+                print(f'   passes here: {g["name"]} ({g["obj"]})')
+        for g in byname.get(name, []) if name else ():
+            rb = F.retail_bytes(R, at, g['size'])
+            here = rb is not None and F.masked_eq(rb, g['code'], g['mask'])
+            verdict = 'passes' if here and F.strict_exact(R, g, at, rb) else 'masked-equal only' if here else 'differs'
+            print(f'   {name} ({g["obj"]}, {g["size"]} B): {verdict} at {at:#x}')
+            if here and verdict != 'passes':
+                for x in F.target_misses(R, g, at, rb)[0] + (F.literal_misses(R, g, rb) or []):
+                    print(f'      {x}')
+            other = [R['base'] + o for o in F.find_all(R['text'], g['code'], g['mask'], limit=64)]
+            other = [b for b in other if b != at and F.strict_exact(R, g, b, F.retail_bytes(R, b, g['size']))]
+            if other:
+                print('      also passes at ' + ', '.join(f'{b:#x} ({"/".join(sorted(T["raw"].get(b, ()))) or "-"})'
+                                                    for b in other))
+        if name and not byname.get(name):
+            print(f'   {name}: not in the staged objects')
+
+
 CXXFILT = '/opt/homebrew/opt/llvm/bin/llvm-cxxfilt'
 KIND = {'branch': 'call', 'gotoff': 'data', 'got': 'GOT slot', 'literal': 'literal'}
 
@@ -407,10 +513,23 @@ def _fixed():
     return out
 
 
-def _prefix_counts():
+def _session6(head='# Session 6'):
+    """hand.tsv rows from one fold-in (after its `# Session N` comment): [(module, address, name, source)]."""
+    out, on = [], False
+    for line in open(os.path.join(HERE, 'corrections', 'hand.tsv')):
+        if line.startswith('#'):
+            on = line.startswith(head)
+            continue
+        f = line.rstrip('\n').split('\t')
+        if on and len(f) == 4:
+            out.append(tuple(f))
+    return out
+
+
+def _prefix_counts(sub='pre-fix'):
     """{module: (exact with both checks before the map fixes, after)} for modules rerun after fixing maps."""
     out = {}
-    pre = os.path.join(OUT, 'pre-fix')
+    pre = os.path.join(OUT, sub)
     for mod in MODULES:
         p = os.path.join(pre, f'{mod}-on.json')
         if os.path.exists(p):
@@ -420,7 +539,43 @@ def _prefix_counts():
     return out
 
 
+CMP = '/Volumes/Storage/sco/bms-survey/symbols-r3-scratch/r3c/cmp'
+
+
+def _cmp_counts():
+    """{module: (exact with the .r3b map, with the .r3c map)}: cmp/run.sh's .r3b runs against `run`'s, same objects."""
+    out = {}
+    for mod in MODULES:
+        p = [os.path.join(CMP, f'{mod}-r3b.json'), os.path.join(OUT, f'{mod}-on.json')]
+        if all(os.path.exists(x) for x in p):
+            out[mod] = tuple(sum(r['status'] == 'exact' for r in json.load(open(x))) for x in p)
+    return out
+
+
+def _lane_notes(path):
+    """{lane: [lines]}: paragraphs starting with `**Status` that lanes added under their `## <lane>` heading,
+    kept across rewrites."""
+    out, lane = collections.defaultdict(list), None
+    if not os.path.exists(path):
+        return out
+    keep = False
+    for line in open(path).read().split('\n'):
+        if line.startswith('## '):
+            lane, keep = line[3:].strip(), False
+        elif line.startswith('#'):
+            lane, keep = None, False
+        elif lane and line.startswith('**Status'):
+            keep = True
+        if keep and lane:
+            if not line.strip():
+                keep = False
+                continue
+            out[lane].append(line)
+    return out
+
+
 def write(mods, path):
+    notes = _lane_notes(path)
     summary, by_lane, lit_lane = report(mods)
     src = {}
     for line in open(os.path.join(OUT, 'SOURCES.tsv')):
@@ -436,8 +591,8 @@ def write(mods, path):
                 if t['kind'] != 'literal':
                     for x in (t['ours'], t['retail']):
                         names += [y.split('+')[0].split('@')[0] for y in x.split(' = ')]
-    fixed = _fixed()
-    names += [n for _, _, n, _ in fixed if n != '-']
+    fixed, s6 = _fixed(), _session6()
+    names += [n for _, _, n, _ in fixed + s6 + _session6('# Session 8') if n != '-']
     dm = demangle(names)
 
     def d(x):
@@ -472,12 +627,20 @@ def write(mods, path):
 
     L = ['# Functions the strict metric removes from exact (target and literal checks)', '',
          'Generated by `bms-symbols-r3:devtools/bytematch/bms/symbols-r3/strict.py` (`stage`, `run`, `mapcheck`, '
-         "`write`). Each object is the owning lane's newest build of the file (the project's builder, then "
-         'integration 3, fill gaps; per-object source in `symbols-r3-scratch/strict/SOURCES.tsv`), staged '
-         '2026-11-19 06:18. Static libraries come from builds of the module\'s own configuration (`obj_*_srv` only '
+         "`write`). Every module was staged 2026-11-19 09:37-09:40 from integration 3's objects (bms-int-3 "
+         '638ad20a, copied before integration 4 reused its worktree), each replaced by the owning lane\'s newest '
+         'build of the file when that is newer than integration 3\'s last merge of every lane (Nov 18 22:30), then '
+         'by the project builder\'s; older lane objects only where integration 3 has none (per-object source in '
+         '`symbols-r3-scratch/strict/SOURCES.tsv`). That replaces the earlier owner-first rule, which picked '
+         'bms-server-r2\'s Nov 18 objects over integration 3\'s newer builds. Maps: `.r3c`. The client\'s object '
+         'list is integration 3\'s makefile (Nov 18 22:27) with the '
+         'newest client lane\'s `client_bms.vpc` applied: the lanes replaced 32 `init_NNNN` placeholder TUs with '
+         'real files (the weapons, `bms_viewmodel`, `hud_chat`, `hl2_clientmode`, `hud_itempickup`, the game '
+         'rules and round states, `te_bullet`), which earlier lists left out. Static libraries come from builds of '
+         'the module\'s own configuration (`obj_*_srv` only '
          'for the `_srv` modules; the 06:00 list had taken `_srv` tier objects for every module). Retail: '
-         '`server_srv`/`engine_srv` by their `.symtab`; stripped modules through the `.r3b` maps (`.r3` where no '
-         '`.r3b` exists), with a map name counted as a call target only at the high tier (>= 0.9).', '',
+         '`server_srv`/`engine_srv` by their `.symtab`; stripped modules through the `.r3c` maps, with a map name '
+         'counted as a call target only at the high tier (>= 0.9).', '',
          '- **Target drops**: the masked bytes equal retail\'s, but a call, jump, GOTOFF or GOT-slot field points '
          'at another symbol (or offset). Each row: what ours calls or reads → what retail calls or reads there, '
          'with the evidence for the retail name (`symtab`, `plt`, `got` = GOT slot relocation, `offset` = same '
@@ -504,15 +667,43 @@ def write(mods, path):
         nl = len({(p, r['name']) for _, p, r in lit_lane.get(lane, [])})
         m = len({(p, r['name']) for _, p, r in low.get(lane, [])})
         L.append(f'| {lane} | {n} | {nl} | {nmap(lane, by_lane) + nmap(lane, lit_lane)} | {m} |')
-    pre = _prefix_counts()
+    s8 = _session6('# Session 8')
+    if s8:
+        cmp = _cmp_counts()
+        L += ['', '## Map labels fixed in session 8 (`.r3c`, 2026-11-19 10:30)', '',
+              'The `symbols-corrections.md` rows added after session 6, each checked with `strict.py verify` '
+              'against the lanes\' newest objects (column 4 says whether ours passes every check there or what the '
+              'evidence is). Render\'s rows come with bms-render-r2 7422091b\'s fix files (libtogl `GLMContext::'
+              'EndFrame`, nihishield\'s swapped pair, five clone numbers). engine\'s round-3 rows were rebuilt from '
+              'the same staged set as this list (integration 3\'s objects, each replaced by its owner lane\'s build '
+              'when that is newer than integration 3\'s last merge), with a literal tie-break for byte-identical '
+              '`cref-exact` copies; the other modules keep their 02:09 round-3 rows plus the corrections. Effect on '
+              'the 09:40 staged objects (exact under the metric, `.r3b` → `.r3c`, same objects and matcher): '
+              + ', '.join(f'{m} {a} → {b}' for m, (a, b) in sorted(cmp.items())) + '.', '',
+              '| module | address | name now | source and evidence |', '|---|---|---|---|']
+        for mod, a, n, ev in s8:
+            L.append(f"| {mod} | {a} | {'`' + dm.get(n, n) + '`' if n != '-' else '(label removed)'} | {ev} |")
+    if s6:
+        L += ['', '## Map labels fixed in session 6 (`.r3b`, 08:2x)', '',
+              'The `symbols-corrections.md` rows not yet in the maps, each checked with `strict.py verify` (our '
+              'function passes every check at the address) where an object of ours has it, otherwise by its callers '
+              'or the lane\'s evidence (column 4). Rebuilt with `R3_TAG=r3b r3post.py`; engine, vgui2, ServerBrowser '
+              'and inputsystem get their first `.r3b`. C1/C2 and D1/D2 twins are no longer written at one address '
+              'when the twin has its own address (classes with a virtual base, e.g. every vgui panel): 432 client, '
+              '460 engine and 624 GameUI aliases dropped. Effect on the staged objects (exact under the metric, old '
+              'map → new map, same objects, no function lost): GameUI 8139 → 8147, ServerBrowser 4837 → 4838, '
+              'client 23879 → 23888, engine 17292 → 17298, inputsystem 592 → 594, shaderapidx9 2955 → 2957, '
+              'vgui2 1381 → 1383.', '',
+              '| module | address | name now | source and evidence |', '|---|---|---|---|']
+        for mod, a, n, ev in s6:
+            L.append(f"| {mod} | {a} | {'`' + dm.get(n, n) + '`' if n != '-' else '(label removed)'} | {ev} |")
     if fixed:
-        L += ['', '## Map label errors the checks found (fixed in the `.r3b` maps)', '',
+        L += ['', '## Map label errors the checks found (session 4, fixed in the `.r3b` maps)', '',
               'Found by `mapcheck`: our function passes every check at the new address and not at the old label '
               '(a string, constant or call target tells the byte-identical copies apart). Added to '
               '`symbols-r3/corrections/hand.tsv` and rebuilt with `R3_TAG=r3b r3post.py client GameUI2`; thunks '
-              'follow their targets. GameUI2 had no `.r3b` before; it is now `.r3` plus these rows. '
-              'Effect on the staged objects (exact under the metric, old map → fixed map): '
-              + ', '.join(f'{m} {a} → {b}' for m, (a, b) in sorted(pre.items())) + '.', '',
+              'follow their targets. Effect on the 06:18 objects (exact under the metric, old map → fixed map): '
+              'client 23222 → 23249, GameUI2 3831 → 3834.', '',
               '| module | address | name now | evidence |', '|---|---|---|---|']
         for mod, a, n, ev in fixed:
             L.append(f"| {mod} | {a} | {'`' + dm.get(n, n) + '`' if n != '-' else '(no name of ours)'} | {ev} |")
@@ -521,8 +712,22 @@ def write(mods, path):
           'rows in stripped modules rest on the map label of the target (high tier: 97% precision) and of the caller.',
           '- Literal rows are certain for the function at that address; in stripped modules the map check says '
           'whether the address is really that function.',
-          '- Server `__tcf_0` rows (props, triggers, baseviewmodel_shared): no retail atexit helper of any number '
-          'matches with the right targets, so the file\'s set of statics with destructors differs from retail\'s.',
+          '- Matcher fixes at 07:45 (bms-server-r2 session 16 reports): an address where one object ends and the next '
+          'starts also counts as the end of the first when the code uses it as an end pointer (a `lea` stepped by '
+          '`sub`/`add` or compared, as in array destructors\' loops; an object address passed on keeps its one '
+          'name, so renamed statics in initializers stay rows), a file-static function with several '
+          'same-named retail copies (`__tcf_0`, clones) pairs with the copy nearest its own unit first, and COMDAT '
+          'copies follow the link (strong over weak, objects retail links over archive members it didn\'t pull, '
+          'such as choreoobjects\' `sceneimage.o`). That removed the props and triggers `__tcf_0` rows and the five '
+          'scene-image misses. baseviewmodel_shared\'s `__tcf_0` stays: retail\'s own helper (0x2b5910) bounds a '
+          '17-element `DT_BaseViewModel` `g_SendProps` (`cmp $-0x594`), ours 16 (`-0x540`), so the send table '
+          'lacks a prop (its `ServerClassInit` misses by size too); the only byte-equal helpers belong to other '
+          'units\' 16-prop tables, hence the odd target. Side effects on server_srv: `CBaseCombatCharacter::'
+          'OnNavAreaChanged` now takes basecombatcharacter.o\'s strong definition (exact); `CUtlVector<int>::'
+          'GrowVector` loses its exact pick, which came only from sceneimage.o\'s copy (the first linked copy, '
+          'behaviortreenode_npc_interrupter.o\'s, is 229 bytes against retail\'s 245). client +10: strong definitions '
+          'in the lane objects now win over sceneimage.o\'s and client_link_standins.o\'s weak copies '
+          '(`CSceneTokenProcessor`, `CInput` Steam Input methods, `CSteamID` parsers).',
           '- `__FILE__`-style path literals (`../../`) are real differences in how the file was named on the '
           'compile line or in the source.',
           '- One unresolved label: client 0x3eca30 (`CMaterialProxyRenderColor` D1/D2, map 0.80) calls '
@@ -530,12 +735,18 @@ def write(mods, path):
           'and `Init`, so probably that class\'s D0. Tiny destructors match at hundreds of addresses, so mapcheck '
           'can\'t place ours; bms-ccl-world-a-r2 should check before changing the source.',
           '- Round-3 `cref-exact` pairs byte-identical copies by masked bytes only, so it can mislabel copies '
-          'that differ only in a string (message maps, `ClientClassInit`s); two of the fixes above override such '
-          'names. The next map rerun should break those ties by literals.',
-          '- Not in the list: BlackMesaUI (Qt project, no objects), and the TUs no lane has built (client '
-          '`newpostprocess`, `newrenderer`; GameUI/GameUI2 `common/crypto.cpp`).']
+          'that differ only in a string (message maps, `ClientClassInit`s). Session 8 adds a literal tie-break '
+          '(engine\'s `.r3c` uses it; the other modules get it at their next rerun).',
+          '- Not in the list: BlackMesaUI (Qt project, no objects), and client `imageutils.o` and `CharacterFile.o` '
+          '(no build has them).',
+          '- client 0x67ff70/0x680360/0x67ff30 (session 8): bms-ccl-world-b\'s `CNewRenderer::AddCodeLight`/'
+          '`RemoveCodeLight`/`FreeCodePointLight` pass every check there (two of three), so bms-ccl-world-a-r2\'s '
+          'charger (`C_PropChargerBase::CreateDynamicLight`/`DestroyDynamicLight`) should call those, not '
+          '`CDeferredLightManager::UpdateLight`/`RemoveLight`/`FreeLight` (undefined in integration 3\'s client link).']
     for lane in lanes:
         L += ['', f'## {lane}']
+        if notes.get(lane):
+            L += [''] + notes[lane]
         if by_lane.get(lane):
             L += ['', '### Target drops', '', '| module | file | function | wrong → expected target | map check |',
                   '|---|---|---|---|---|'] + rows(by_lane[lane])
@@ -557,6 +768,10 @@ if __name__ == '__main__':
         run(mods)
     elif cmd == 'mapcheck':
         mapcheck(mods)
+    elif cmd == 'verify':
+        mp = next((x.split('=', 1)[1] for x in mods if x.startswith('--map=')), None)
+        extra = [x.split('=', 1)[1] for x in mods if x.startswith('--obj=')]
+        verify(mods[0], [x for x in mods[1:] if not x.startswith('--')], mp, extra)
     elif cmd == 'write':
         write(list(MODULES), '/Volumes/Storage/sco/bms-survey/strict-target-misses.md')
     elif cmd == 'report':

@@ -155,7 +155,7 @@
 0x2c400 _ZN13CShaderAPIDx825AddShaderComboInformationEPK22ShaderComboSemantics_t	# was _ZN13CShaderAPIDx817GetRenderTargetExEi
 0x2d090 _ZN13CShaderAPIDx835OcclusionQuery_GetNumPixelsRenderedEP27ShaderAPIOcclusionQuery_t__b	# was unnamed
 0x2dbf0 _ZN13CShaderAPIDx813SetGpuCsmDataEP15GPU_GBCsmData_t	# was unnamed
-0x30380 _ZL17AdjustUpdateRangePKfPKviPi.constprop.164	# was _ZL17AdjustUpdateRangePKfPKviPi.constprop.175
+0x30380 _ZL17AdjustUpdateRangePKfPKviPi.constprop.162	# stripped: clone number is ours (was .175, then .164)
 0x36260 _ZN13CShaderAPIDx87Color3fEfff	# was _ZN13CShaderAPIDx815SetAmbientLightEfff
 0x36310 _ZN13CShaderAPIDx815SetAmbientLightEfff	# was _ZN13CShaderAPIDx87Color3fEfff
 0x36910 _ZN13CShaderAPIDx823SetStencilFailOperationE18StencilOperation_t	# was unnamed
@@ -308,11 +308,11 @@
 # by position and equal size within the object span
 0x30820 _ZNK13CShaderAPIDx815GetGBufferStateEv
 0x30480 _ZNK13CShaderAPIDx814GetGodRayStateEv
-0x34ea0 _ZN13CShaderAPIDx823SetVertexShaderViewProjEv.part.103
-0x354d0 _ZN13CShaderAPIDx840SetVertexShaderModelViewProjAndModelViewEv.part.104
+0x34ea0 _ZN13CShaderAPIDx823SetVertexShaderViewProjEv.part.101	# stripped: clone number is ours (was .part.103)
+0x354d0 _ZN13CShaderAPIDx840SetVertexShaderModelViewProjAndModelViewEv.part.102	# stripped: clone number is ours (was .part.104)
 0x53920 _Z11LoadTextureR17TextureLoadInfo_t
 0x548e0 _Z14LoadSubTextureR17TextureLoadInfo_tiii
-0x5d640 _ZL20CreateD3DPixelShaderPjjiPKcPc.isra.13
+0x5d640 _ZL20CreateD3DPixelShaderPjjiPKcPc.isra.14	# stripped: clone number is ours (was .isra.13 when labelled)
 0x61ea0 _ZN14CShaderManager25AddShaderComboInformationEPK22ShaderComboSemantics_t
 0x62020 _ZNK13CShaderBufferI11ID3DXBufferE7GetSizeEv
 0x620a0 _ZN13CUtlStringMapIPK22ShaderComboSemantics_tED2Ev
@@ -390,3 +390,7 @@
 0x62240 _ZN10CUtlVectorI19StaticComboRecord_t10CUtlMemoryIS0_iEED2Ev	# COMDAT order in vertexshaderdx8.o; was unnamed
 0x622b0 _ZN10CUtlVectorIPK22ShaderComboSemantics_t10CUtlMemoryIS2_iEED2Ev	# COMDAT order in vertexshaderdx8.o; was StaticComboRecord_t
 0x3e680 _ZN13CShaderAPIDx814SpewBoardStateEv	# empty, after SetLightState in shaderapidx8.o order; was unnamed
+0x5e7d0 _ZN14CShaderManager15LoadShaderCacheEPcb	# extra bool (base cache): callers pass 1 then 0; was ...EPc
+# CreateD3DTexture takes an 8th argument (void **ppSharedHandle, stored on success for TEXTURE_CREATE_SHAREABLE); CreateTextures passes &pTexture->m_pShareableHandle
+0x52de0 _Z16CreateD3DTextureiii11ImageFormatiiPcPPv	# was _Z16CreateD3DTextureiii11ImageFormatiiPc
+0xd810 _ZN15CUtlFixedMemoryI19UtlLinkedListElem_tIN14CShaderManager14ShaderLookup_tEiEE5PurgeEv.isra.46	# stripped: clone number is ours (r3b has .isra.45)
