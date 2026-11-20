@@ -1335,6 +1335,8 @@ COptionsSubVideo::COptionsSubVideo(vgui::Panel *parent, const char *name) : Prop
 
 	m_pWindowed->AddItem( "#GameUI_Fullscreen", NULL );
 	m_pWindowed->AddItem( "#GameUI_Windowed", NULL );
+	m_pWindowed->AddItem( "#GameUI_WindowNoBorder", NULL );
+#line 1338
 #endif
 
 	LoadControlSettings("Resource\\OptionsSubVideo.res");
@@ -1602,7 +1604,11 @@ void COptionsSubVideo::OnResetData()
 
     m_pWindowed->ActivateItem( ItemIndex );
 #else
-    m_pWindowed->ActivateItem( config.Windowed() ? 1 : 0 );
+    if ( config.NoWindowBorder() )
+        m_pWindowed->ActivateItem( 2 );
+    else
+        m_pWindowed->ActivateItem( config.Windowed() ? 1 : 0 );
+#line 1606
 #endif
 
 	// reset gamma control

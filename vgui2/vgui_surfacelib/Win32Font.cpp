@@ -139,14 +139,14 @@ bool CWin32Font::Create(const char *windowsFontName, int tall, int weight, int b
 	logfont.lfCharSet = DEFAULT_CHARSET;
 	logfont.lfPitchAndFamily = 0;
 	strcpy(logfont.lfFaceName, m_szName.String());
-	g_bFontFound = false;
-	::EnumFontFamiliesEx(m_hDC, &logfont, &FontEnumProc, 0, 0);
-	if (!g_bFontFound)
-	{
-		// needs to go to a fallback
-		m_szName = UTL_INVAL_SYMBOL;
-		return false;
-	}
+	// g_bFontFound = false;
+	// ::EnumFontFamiliesEx(m_hDC, &logfont, &FontEnumProc, 0, 0);
+	// if (!g_bFontFound)
+	// {
+	// 	// needs to go to a fallback
+	// 	m_szName = UTL_INVAL_SYMBOL;
+	// 	return false;
+	// }
 
 	m_hFont = ::CreateFontA(tall, 0, 0, 0, 
 								m_iWeight, 
@@ -270,30 +270,8 @@ void CWin32Font::GetCharRGBA(wchar_t ch, int rgbaWide, int rgbaTall, unsigned ch
 	MAT2 mat2 = { { 0, 1}, { 0, 0}, { 0, 0}, { 0, 1}};
 	int bytesNeeded = 0;
 
-	bool bShouldAntialias = m_bAntiAliased;
-	// filter out 
-	if ( ch > 0x00FF && !(m_iFlags & vgui::ISurface::FONTFLAG_CUSTOM) )
-	{
-		bShouldAntialias = false;
-	}
-	if ( !s_bSupportsUnicode )
-	{
-		// win98 hack, don't antialias some characters that ::GetGlyphOutline() produces bad results for
-		if (ch == 'I' || ch == '1')
-		{
-			bShouldAntialias = false;
-		}
-
-		// don't antialias big fonts at all (since win98 often produces bad results)
-		if (m_iHeight >= 13)
-		{
-			bShouldAntialias = false;
-		}
-	}
-
-
-	// only antialias latin characters, since it essentially always fails for asian characters
-	if (bShouldAntialias)
+#line 296
+	if (m_bAntiAliased)
 	{
 		// try and get the glyph directly
 		::SelectObject(m_hDC, m_hFont);

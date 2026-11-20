@@ -9,7 +9,7 @@ CXXFILT = '/opt/homebrew/opt/binutils/bin/c++filt'
 
 
 def load(module):
-    for ext in ('.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
+    for ext in ('.lnx.map.r3e', '.lnx.map.r3d', '.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
         p = os.path.join(MAPS, module + ext)
         if os.path.exists(p):
             break

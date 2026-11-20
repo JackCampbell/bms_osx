@@ -30,7 +30,7 @@ public:
 
 	// Shareable textures
 	virtual void *GetShareableHandle( int id ) = 0;
-	virtual bool CompareExchangeShareableTextureLock( int id, unsigned int nExpected, unsigned int nDesired ) = 0;
+	virtual unsigned int CompareExchangeShareableTextureLock( int id, unsigned int nExpected, unsigned int nDesired ) = 0;
 	virtual unsigned int LoadShareableTextureLock( int id ) = 0;
 
 	virtual void DestroyTexture( int id ) = 0;

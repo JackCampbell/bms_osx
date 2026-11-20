@@ -123,7 +123,7 @@ public:
 	int	CreateTexture( bool procedural = false, bool bShareable = false );
 	int CreateTextureByTexture( ITexture *pTexture, bool procedural = true, bool bShareable = false ) OVERRIDE;
 	void *GetShareableHandle( int id );
-	bool CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired );
+	uint32 CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired );
 	uint32 LoadShareableTextureLock( int id );
 	void DestroyTexture( int id );
 	void DestroyAllTextures();
@@ -812,18 +812,18 @@ void *CTextureDictionary::GetShareableHandle( int id )
 	return pHandle;
 }
 
-bool CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
+uint32 CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
 {
-	bool bResult = false;
+	uint32 nResult = 0;
 	if ( m_Textures.Count() > 1 && id != INVALID_TEXTURE_ID )
 	{
 		ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
 		if ( pTexture )
 		{
-			bResult = pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired );
+			nResult = pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired );
 		}
 	}
-	return bResult;
+	return nResult;
 }
 
 uint32 CTextureDictionary::LoadShareableTextureLock( int id )
