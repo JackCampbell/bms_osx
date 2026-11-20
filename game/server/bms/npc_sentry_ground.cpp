@@ -351,11 +351,9 @@ void CNPC_Sentry_Ground::GatherConditions()
 		SetCondition( COND_SENTRY_UPRIGHT );
 	}
 
-	if ( m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0 )
+	if ( IsOutOfAmmo() )
 	{
 		SetCondition( COND_SENTRY_OUT_OF_AMMO );
-		BaseClass::GatherConditions();
-		return;
 	}
 
 	BaseClass::GatherConditions();

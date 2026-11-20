@@ -406,7 +406,8 @@ void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
 		return;
 	}
 
-	vecAccel = ( vecIdeal - GetAbsVelocity() ) * 2.0f;
+	VectorSubtract( vecIdeal, GetAbsVelocity(), vecAccel );
+	vecAccel *= 2.0f;
 }
 
 //-----------------------------------------------------------------------------
@@ -549,7 +550,7 @@ void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vect
 
 	if ( GetCurrentTarget() )
 	{
-		vecYawDir = GetCurrentTarget()->GetAbsOrigin() - GetAbsOrigin();
+		VectorSubtract( GetCurrentTarget()->GetAbsOrigin(), GetAbsOrigin(), vecYawDir );
 	}
 	else
 	{
