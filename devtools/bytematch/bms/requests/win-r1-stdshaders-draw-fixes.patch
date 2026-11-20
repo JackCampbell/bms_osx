@@ -1,0 +1,466 @@
+diff --git a/materialsystem/stdshaders/Downsample.cpp b/materialsystem/stdshaders/Downsample.cpp
+index 30ed51153..88b3e39c9 100644
+--- a/materialsystem/stdshaders/Downsample.cpp
++++ b/materialsystem/stdshaders/Downsample.cpp
+@@ -37,7 +37,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
+ 
+ 	SHADER_DRAW
+ 	{
+-		int bNewVer = ( NEW_VER != -1 ) && ( params[NEW_VER]->GetIntValue() > 0 );
++		int bNewVer = GetIntParam( NEW_VER, params, 0 ) > 0;
+ 
+ 		SHADOW_STATE
+ 		{
+@@ -98,7 +98,6 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
+ 			int width, height;
+ 			pShaderAPI->GetBackBufferDimensions( width, height );
+ 
+-			float v[4];
+ 			float dX = 1.0f / width;
+ 			float dY = 1.0f / height;
+ 
+@@ -120,6 +119,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
+ 			}
+ 			else
+ 			{
++				float v[4];
+ 				BindTexture( SHADER_SAMPLER0, BASETEXTURE, -1 );
+ 
+ 				v[0] = -dX;
+diff --git a/materialsystem/stdshaders/cloak_dx9_helper.cpp b/materialsystem/stdshaders/cloak_dx9_helper.cpp
+index 46760c063..865ddb28f 100644
+--- a/materialsystem/stdshaders/cloak_dx9_helper.cpp
++++ b/materialsystem/stdshaders/cloak_dx9_helper.cpp
+@@ -308,11 +308,11 @@ void DrawCloak_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynami
+ 			vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
+ 		}
+ 
+-		float flPhongBoost = 1.0f;
+-		if ( ( info.m_nPhongBoost != -1 ) &&params[info.m_nPhongBoost]->IsDefined() )		// Grab optional phong boost param
+-			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
+-		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
+-		vFresnelRanges_SpecBoost[3] = flPhongBoost;
++		if ( ( info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined() )		// Grab optional phong boost param
++			vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
++		else
++			vFresnelRanges_SpecBoost[3] = 1.0f;
++		vFresnelRanges_SpecBoost[3] *= ( g_pConfig->UseSpecular() ? 1.0f : 0.0f );
+ 		pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
+ 		pShaderAPI->SetPixelShaderConstant( PSREG_FRESNEL_SPEC_PARAMS, vFresnelRanges_SpecBoost, 1 );
+ 
+diff --git a/materialsystem/stdshaders/gbfast.cpp b/materialsystem/stdshaders/gbfast.cpp
+index b9bbe5aff..0de359126 100644
+--- a/materialsystem/stdshaders/gbfast.cpp
++++ b/materialsystem/stdshaders/gbfast.cpp
+@@ -54,12 +54,10 @@ BEGIN_VS_SHADER_FLAGS( GBFast, "Help for GBFast", SHADER_NOT_EDITABLE )
+ 	{
+ 		bool bAlphaClip = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST );
+ 		int nTreeSwayMode = 0;
+-		{
+-			nTreeSwayMode = GetIntParam( TREESWAY, params, 0 );
+-			nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
+-		}
++		nTreeSwayMode = clamp( GetIntParam( TREESWAY, params, 0 ), 0, 2 );
+ 		bool bPropMode = GetIntParam( PROP_MODE, params, 0 ) > 0;
+ 		int nGBufferMode = GetIntParam( GBUFFER_MODE, params, 0 );
++		bool bGBufferMode = nGBufferMode > 0;
+ 
+ 		SHADOW_STATE
+ 		{
+@@ -82,7 +80,7 @@ BEGIN_VS_SHADER_FLAGS( GBFast, "Help for GBFast", SHADER_NOT_EDITABLE )
+ 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, nTreeSwayMode );
+ 			SET_STATIC_VERTEX_SHADER( gbfast_vs30 );
+ 
+-			if ( bAlphaClip || g_pHardwareConfig->PlatformRequiresNonNullPixelShaders() || nGBufferMode > 0 )
++			if ( bAlphaClip || g_pHardwareConfig->PlatformRequiresNonNullPixelShaders() || bGBufferMode )
+ 			{
+ 				if ( bAlphaClip )
+ 				{
+@@ -168,21 +166,21 @@ BEGIN_VS_SHADER_FLAGS( GBFast, "Help for GBFast", SHADER_NOT_EDITABLE )
+ 			else
+ 				pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_NORMALMAP_FLAT );
+ 
+-			float vParms[4];
+-			vParms[0] = 0.694f;
+-			vParms[1] = 0.0f;
+-			vParms[2] = 0.0f;
+-			vParms[3] = 0.0f;
++			Vector4D vParms;
++			vParms.x = 0.694f;
++			vParms.y = 0.0f;
++			vParms.z = 0.0f;
++			vParms.w = 0.0f;
+ 
+ 			if ( bAlphaClip )
+ 			{
+ 				BindTexture( SHADER_SAMPLER0, BASETEXTURE, FRAME );
+ 				if ( ALPHATESTREFERENCE != -1 && params[ALPHATESTREFERENCE]->GetFloatValue() > 0.0f )
+ 				{
+-					vParms[0] = params[ALPHATESTREFERENCE]->GetFloatValue();
++					vParms.x = params[ALPHATESTREFERENCE]->GetFloatValue();
+ 				}
+ 			}
+-			pShaderAPI->SetPixelShaderConstant( 0, vParms, ARRAYSIZE( vParms ) );
++			pShaderAPI->SetPixelShaderConstant( 0, vParms.Base(), 4 );
+ 		}
+ 		Draw();
+ 	}
+diff --git a/materialsystem/stdshaders/gbxog.cpp b/materialsystem/stdshaders/gbxog.cpp
+index 666cb8889..60673f745 100644
+--- a/materialsystem/stdshaders/gbxog.cpp
++++ b/materialsystem/stdshaders/gbxog.cpp
+@@ -56,7 +56,7 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
+ 			pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION, 1, pTexCoordDim, 0 );
+ 
+ 			int nXogType = GetIntParam( XOG_TYPE, params );
+-			if ( nXogType > 2 )
++			if ( nXogType >= 3 )
+ 			{
+ 				pShaderShadow->EnableDepthTest( false );
+ 				pShaderShadow->EnableDepthWrites( false );
+@@ -111,7 +111,7 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
+ 			pShaderShadow->EnableTexture( SHADER_SAMPLER4, true );
+ 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER4, true );
+ 
+-			int nMeshType = 0;
++			int nMeshType;
+ 			switch ( nXogType )
+ 			{
+ 			case 2:
+@@ -123,6 +123,9 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
+ 			case 4:
+ 				nMeshType = 3;
+ 				break;
++			default:
++				nMeshType = 0;
++				break;
+ 			}
+ 
+ 			DECLARE_STATIC_VERTEX_SHADER( gbxog_vs30 );
+diff --git a/materialsystem/stdshaders/grportal.cpp b/materialsystem/stdshaders/grportal.cpp
+index 92d434976..a12d2456d 100644
+--- a/materialsystem/stdshaders/grportal.cpp
++++ b/materialsystem/stdshaders/grportal.cpp
+@@ -141,13 +141,12 @@ BEGIN_VS_SHADER_FLAGS( grportal, "Help for grportal", SHADER_NOT_EDITABLE )
+ 			else
+ 				BindTexture( SHADER_SAMPLER0, TEXTURE_WHITE, 0 );
+ 
+-			if ( TEX_CUBE != -1 && params[TEX_CUBE]->IsTexture() )
++			if ( IsTextureSet( TEX_CUBE, params ) )
+ 				BindTexture( SHADER_SAMPLER1, TEX_CUBE, 0 );
+ 			else
+ 				BindTexture( SHADER_SAMPLER1, TEXTURE_BLACK, 0 );
+ 
+-			float vConsts[28];
+-			memset( vConsts, 0, sizeof( vConsts ) );
++			float vConsts[28] = { 0 };
+ 
+ 			vConsts[1] = GetFloatParam( WAVES_SIZE_INNER_CORE, params );
+ 			vConsts[0] = 1.0f - vConsts[1];
+diff --git a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
+index 66bbdbb4f..4cd6ce36c 100644
+--- a/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
++++ b/materialsystem/stdshaders/lightmapped_4wayblend_dx9_helper.cpp
+@@ -805,7 +805,16 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 
+ 		if ( nFixedLightingMode != ENABLE_FIXED_LIGHTING_NONE )
+ 		{
+-			bPixelShaderFastPath = false;
++			if ( bPixelShaderFastPath )
++				bPixelShaderFastPath = false;
++		}
++		else
++		{
++			bPixelShaderFastPath = pContextData->m_bPixelShaderFastPath;
++		}
++		if ( nFixedLightingMode == 3 )
++		{
++			DynamicCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_MODULATION_COLOR, 0.0f, 0.0f, 0.0f, 1.0f );
+ 		}
+ 		bool bWriteDepthToAlpha = false;
+ 		bool bWriteWaterFogToAlpha;
+@@ -839,7 +848,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
+ 			}
+ 		}
+ 
+-		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++		if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 		{
+ 			Vector4D vOrigin, vBoxMin, vBoxMax;
+ 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+diff --git a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
+index cb055b715..f80ce05e0 100644
+--- a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
++++ b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
+@@ -530,7 +530,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 				pShaderShadow->EnableTexture( SHADER_SAMPLER15, true );
+ 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER15, false );
+ 
+-				if( hasBaseTexture2 || hasVertexColor || hasBump2 )
++				if( hasVertexColor || hasBaseTexture2 || hasBump2 )
+ 				{
+ 					flags |= VERTEX_COLOR;
+ 				}
+@@ -742,7 +742,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 
+ 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_MODULATION_COLOR, color );
+ 
+-			color[3] *= ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f;
++			color[3] = ( ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f ) * color[3];
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 12, color );
+ 			
+ 			if ( hasDetailTexture )
+@@ -932,9 +932,8 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 
+ 		BOOL bCSMEnabled = false;
+ 		int nCSMDerred = 0;
+-		int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
+-		if ( !bCSMEnabled || nCSMDerred )
+-			nCSMMode = 0;
++		int nCSMShaderMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
++		int nCSMMode = ( !bCSMEnabled || nCSMDerred ) ? 0 : nCSMShaderMode;
+ 
+ 		if( hasEnvmap )
+ 		{
+@@ -947,7 +946,9 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 
+ 		if( nFixedLightingMode != 0 )
+ 		{
+-			if ( IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) || pContextData->m_bPixelShaderForceFastPathBecauseOutline )
++			if ( pContextData->m_bPixelShaderForceFastPathBecauseOutline )
++				nFixedLightingMode = 0;
++			if ( IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) )
+ 				nFixedLightingMode = 0;
+ 		}
+ 
+@@ -997,7 +998,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 
+ 			pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabled, 1 );
+ 
+-			if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++			if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 			{
+ 				Vector4D vOrigin, vBoxMin, vBoxMax;
+ 				if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+@@ -1165,8 +1166,6 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 
+ 				pShader->SetDefaultBlendingShadowState( nAlphaChannelTextureVar, hasBaseTexture );
+ 
+-				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
+-
+ 				// base texture
+ 				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+ 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
+@@ -1210,6 +1209,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 					}
+ 				}
+ 
++				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
+ 				int nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
+ 				if ( hasDetailTexture )
+ 				{
+@@ -1226,7 +1226,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER12, IsSRGBDetailTexture( nDetailBlendMode ) );
+ 				}
+ 
+-				if( hasNormalMapAlphaEnvmapMask || hasBump )
++				if( hasBump || hasNormalMapAlphaEnvmapMask )
+ 				{
+ 					pShaderShadow->EnableTexture( SHADER_SAMPLER4, true );
+ 				}
+@@ -1247,7 +1247,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 					pShaderShadow->EnableTexture( SHADER_SAMPLER5, true );
+ 				}
+ 
+-				if( hasBaseTexture2 || hasVertexColor || hasBump2 )
++				if( hasVertexColor || hasBaseTexture2 || hasBump2 )
+ 				{
+ 					flags |= VERTEX_COLOR;
+ 				}
+@@ -1346,7 +1346,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 				if (!bSeamlessMapping )
+ 					pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nBaseTextureTransform );
+ 				// If we have a detail texture, then the bump texcoords are the same as the base texcoords.
+-				if( !hasDetailTexture && hasBump )
++				if( hasBump && !hasDetailTexture )
+ 				{
+ 					pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBumpTransform );
+ 				}
+@@ -1576,7 +1576,7 @@ void DrawLightmappedGeneric_DX9_New( CBaseVSShader *pShader, IMaterialVar** para
+ 			DynamicCmdsOut.SetPixelShaderConstant( 42, vPomSamples, 1 );
+ 		}
+ 
+-		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++		if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 		{
+ 			Vector4D vOrigin, vBoxMin, vBoxMax;
+ 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+diff --git a/materialsystem/stdshaders/refract_dx9_helper.cpp b/materialsystem/stdshaders/refract_dx9_helper.cpp
+index f261bea30..ff1e317fb 100644
+--- a/materialsystem/stdshaders/refract_dx9_helper.cpp
++++ b/materialsystem/stdshaders/refract_dx9_helper.cpp
+@@ -256,7 +256,7 @@ void DrawRefract_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDyna
+ 			pShader->BindTexture( SHADER_SAMPLER5, info.m_nRefractTintTexture, info.m_nRefractTintTextureFrame );
+ 		}
+ 
+-		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++		if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 		{
+ 			Vector4D vOrigin, vBoxMin, vBoxMax;
+ 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+diff --git a/materialsystem/stdshaders/skin_dx9_helper.cpp b/materialsystem/stdshaders/skin_dx9_helper.cpp
+index 88d08d635..74491040f 100644
+--- a/materialsystem/stdshaders/skin_dx9_helper.cpp
++++ b/materialsystem/stdshaders/skin_dx9_helper.cpp
+@@ -282,9 +282,24 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 		*pContextDataPtr = pContextData;
+ 	}
+ 
+-	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !pShader->CanUseEditorMaterials() && !g_pConfig->bEditMode &&
+-		!bHasFlashlight && ( !pShaderAPI || pShaderAPI->IsCascadedShadowMapping() );
+-	int nCSMDerred = bCSMEnabled && ( !pShaderAPI || pShaderAPI->IsCSMDeferred() );
++	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !pShader->CanUseEditorMaterials() && !g_pConfig->bEditMode && !bHasFlashlight;
++	int nCSMDerred = bCSMEnabled ? 1 : 0;
++	if ( pShaderAPI )
++	{
++		if ( bCSMEnabled )
++		{
++			bCSMEnabled = pShaderAPI->IsCascadedShadowMapping();
++			if ( bCSMEnabled )
++				nCSMDerred = pShaderAPI->IsCSMDeferred();
++			else
++				nCSMDerred = 0;
++		}
++		else
++		{
++			bCSMEnabled = false;
++			nCSMDerred = 0;
++		}
++	}
+ 
+ 	if( pShader->IsSnapshotting() )
+ 	{
+@@ -497,11 +512,12 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			SET_STATIC_VERTEX_SHADER_COMBO( DECAL, bIsDecal );
+ 			SET_STATIC_VERTEX_SHADER( skin_vs30 );
+ 
+-			int psh_forgot_to_set_static_RIMLIGHT = 0;
+ #if defined( DX_TO_GL_ABSTRACTION )
++			int psh_forgot_to_set_static_RIMLIGHT = 0;
+ 			DECLARE_STATIC_PIXEL_SHADER( skin_ps30_togl );
+ #else
+ 			DECLARE_STATIC_PIXEL_SHADER( skin_ps30 );
++			SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
+ #endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT, bHasFlashlight );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM,  bHasSelfIllum && !bHasFlashlight );
+@@ -733,11 +749,10 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 
+ 			if ( r_vertexlit_disable_csm_ifnodirlight.GetBool() && !bHasDirectionalLight )
+ 			{
+-				bCSMEnabled = false;
+ 				nCSMDerred = 0;
++				bCSMEnabled = false;
+ 			}
+-
+-			if ( bCSMEnabled )
++			else if ( bCSMEnabled )
+ 			{
+ 				ITexture *pDepthTextureAtlas = NULL;
+ 				const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+@@ -748,16 +763,16 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 				if ( pDepthTextureAtlas )
+ 				{
+ 					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
+-					if ( !nCSMDerred )
+-					{
+-						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
+-					}
+-					else
++					if ( nCSMDerred )
+ 					{
+ 						Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
+ 						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
+ 						pShaderAPI->SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+ 					}
++					else
++					{
++						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
++					}
+ 				}
+ 				else
+ 				{
+@@ -765,22 +780,23 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 				}
+ 			}
+ 
+-			int bPom = 0;
+-			if ( r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
++			bool bPom;
++			if ( r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && IsTextureSet( info.m_nHeightMap, params ) )
+ 			{
+-				if ( bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
+-				{
+-					float vPOMParams[4] = { params[info.m_nPOMScale]->GetFloatValue(), 0.0f, 0.0f, 0.0f };
+-					pShaderAPI->SetPixelShaderConstant( 41, vPOMParams, 1 );
+-					float vPOMSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
+-					pShaderAPI->SetPixelShaderConstant( 42, vPOMSamples, 1 );
+-					bPom = 1;
+-				}
++				bPom = true;
++				float vPOMParams[4] = { params[info.m_nPOMScale]->GetFloatValue(), 0.0f, 0.0f, 0.0f };
++				pShaderAPI->SetPixelShaderConstant( 41, vPOMParams, 1 );
++				float vPOMSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
++				pShaderAPI->SetPixelShaderConstant( 42, vPOMSamples, 1 );
++			}
++			else
++			{
++				bPom = false;
+ 			}
+ 
+ 			int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
+ 			if ( bCSMEnabled && !nCSMDerred )
+-				nCSMMode = Min( nCSMMode, 2 );
++				nCSMMode = ( nCSMMode > 2 ) ? 2 : nCSMMode;
+ 			else
+ 				nCSMMode = 0;
+ 
+@@ -790,7 +806,7 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			int nFixedLightingMode = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
+ 			ClampFixedLightingAndWarn( nFixedLightingMode, 0, 1 );
+ 
+-			if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
++			if ( IsTextureSet( info.m_nEnvmap, params ) )
+ 			{
+ 				Vector4D vOrigin, vBoxMin, vBoxMax;
+ 				if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
+@@ -815,11 +831,12 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
+ 			SET_DYNAMIC_VERTEX_SHADER( skin_vs30 );
+ 
+-			int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
+ #if defined( DX_TO_GL_ABSTRACTION )
++			int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
+ 			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30_togl );
+ #else
+ 			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30 );
++			SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, bHasPhongExponentFactor );
+ #endif
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
+@@ -1036,11 +1053,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
+ 		}
+ 
+-		float flPhongBoost = 1.0f;
+ 		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
+-			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
+-		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
+-		vFresnelRanges_SpecBoost[3] = flPhongBoost;
++			vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
++		else
++			vFresnelRanges_SpecBoost[3] = 1.0f;
++		vFresnelRanges_SpecBoost[3] *= ( g_pConfig->UseSpecular() ? 1.0f : 0.0f );
+ 		pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
+ 		pShaderAPI->SetPixelShaderConstant( PSREG_FRESNEL_SPEC_PARAMS, vFresnelRanges_SpecBoost, 1 );
+ 		

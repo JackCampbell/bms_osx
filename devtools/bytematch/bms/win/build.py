@@ -30,8 +30,8 @@ JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
 EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
 # Per project: Valve's tree had the Xbox 360 XDK's win32 headers (bitmap/ImageByteSwap.cpp); we don't.
 PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"]}
-# Per project: compiler flag replacements where retail VPCs differ from the leak (ivp_physics uses /Ob2).
-PROJECT_CL_REPLACE = {"ivp_physics": {"/Ob1": "/Ob2"}}
+# Per project: compiler flag replacements where retail VPCs differ from the leak.
+PROJECT_CL_REPLACE = {}
 # Per file: extra cl switches (measurement aids only).
 FILE_CL = {}
 # Sources the VPCs list for Windows that retail doesn't contain: retail inputsystem.dll imports
@@ -40,13 +40,13 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-ivp-win-layouts.patch",
-    "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes2.patch",
+    "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes3.patch",
     "devtools/bytematch/bms/requests/win-r1-convar-xorfloat-inplace.patch",
-    "devtools/bytematch/bms/requests/win-r1-convar-accessors-win.patch",
-    "devtools/bytematch/bms/requests/win-r1-materialsystem-win-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-materialsystem-cmatlightmaps.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-win-nontogl.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-win-nontogl.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-draw-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-inputsystem-win-fixes.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
@@ -396,15 +396,15 @@ def main():
         print("waiting for another build.py in this prefix ...", flush=True)
         fcntl.flock(lock, fcntl.LOCK_EX)
     applied = []
-    for p in OVERLAYS:
-        git = ["git", "-C", REPO, "apply"]
-        if subprocess.call(git + ["--check", p], stderr=subprocess.DEVNULL) == 0:
-            subprocess.check_call(git + [p])
-            applied.append(p)
-        elif subprocess.call(git + ["--check", "-R", p], stderr=subprocess.DEVNULL) != 0:
-            sys.exit("overlay %s doesn't apply (owner changed the file?)" % p)
-    b = Builder(a)
     try:
+        for p in OVERLAYS:
+            git = ["git", "-C", REPO, "apply"]
+            if subprocess.call(git + ["--check", p], stderr=subprocess.DEVNULL) == 0:
+                subprocess.check_call(git + [p])
+                applied.append(p)
+            elif subprocess.call(git + ["--check", "-R", p], stderr=subprocess.DEVNULL) != 0:
+                sys.exit("overlay %s doesn't apply (owner changed the file?)" % p)
+        b = Builder(a)
         for n in a.modules:
             b.build(n)
     finally:
