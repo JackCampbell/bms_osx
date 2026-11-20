@@ -270,6 +270,29 @@ void CBaseViewport::UpdateAllPanels( void )
 	}
 }
 
+// Check if we have any visible panel (that's not the MainMenuOverride or the Scoreboard)
+bool CBaseViewport::IsAnyPanelVisibleExceptScores()
+{
+	int count = m_UnorderedPanels.Count();
+	for ( int i = 0; i < count; i++ )
+	{
+		IViewPortPanel *p = m_UnorderedPanels[i];
+
+		if ( p->IsVisible() && Q_strcmp("MainMenuOverride", p->GetName()) && Q_strcmp("scores", p->GetName()) )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool CBaseViewport::IsPanelVisible( const char* panel )
+{
+	IViewPortPanel *p = FindPanelByName( panel );
+	return p && p->IsVisible();
+}
+
 IViewPortPanel* CBaseViewport::CreatePanelByName(const char *szPanelName)
 {
 	IViewPortPanel* newpanel = NULL;

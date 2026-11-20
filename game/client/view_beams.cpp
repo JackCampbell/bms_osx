@@ -1756,6 +1756,7 @@ void CViewRenderBeams::DrawBeamFollow( const model_t* pSprite, Beam_t *pbeam,
 		return;
 	}
 
+#if 0
 	// Draw it
 	::DrawBeamFollow( pSprite, pbeam->trail, frame, rendermode, delta, screen, screenLast, 
 		pbeam->die, pbeam->attachment[0], pbeam->flags, pbeam->width, 
@@ -1768,6 +1769,7 @@ void CViewRenderBeams::DrawBeamFollow( const model_t* pSprite, Beam_t *pbeam,
 		VectorMA( particles->org, frametime, particles->vel, particles->org );
 		particles = particles->next;
 	}
+#endif
 }
 
 //------------------------------------------------------------------------------
