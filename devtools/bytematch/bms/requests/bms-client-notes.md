@@ -547,5 +547,21 @@ before acting; links >= 625 are static-library members and not listed.
   - `bms-win-r2 c112e8037` (`win-r2-client-msvc.patch`): 0 hunks belong to `bms-client-r2` (12 client files belong to `bms-ccl-hud`, `game/shared/bms/lensflare.cpp` to `bms-ccl-shared` / `bms-cb-world-r2`).
   - `bms-ccl-world-a-r2 b7b356c1f` (`ccl-world-a-fx-impact-magnitude.patch`): already identically applied on `bms-client-r2` in `fda2732636` (`git apply --check -R` clean).
 
+## Session 22 (client `.r3e` map labels & cross-lane notes)
+
+- **symbols (client `.r3e` map, all verified byte-exact in this lane's objects from 2026-11-20):**
+  - `0x6b0680` (1,293 B): `VPhysicsShadowUpdateHierarchical(C_BaseEntity*, IPhysicsObject*, const Vector&, const QAngle&, float)` (unnamed in `.r3e`, between `FluidStartTouch` and `VPhysicsShadowDataChanged`; `physics.o` passes strict as `unnamed+F`).
+  - `0x4621f0` (66 B): `_ZN9CHLClient21DeleteNetworkedEntityEP18IClientNetworkable` (`.r3e` mislabels `_ZN9CHLClient17SetCrosshairAngleERK6QAngle`; `cdll_client_int.o` passes strict on both `DeleteNetworkedEntity` 66 B `unnamed+F` and `SetCrosshairAngle` 67 B `named_diff+F`).
+  - `0x460de0` (98 B): `_Z26OnEffectStringTableChangedPvP19INetworkStringTableiPKcPKv` (unnamed in `.r3e`; `cdll_client_int.o` passes strict as `unnamed+F`).
+  - `0x6b3900` (5 B): `_ZN20C_PhysPropClientside10DestroyAllEv` (unnamed in `.r3e`, right after `C_PhysPropClientside::C_PhysPropClientside`; called by `CHLClient::LevelShutdown`).
+  - `0x5ad8e0` (1,733 B) vs `0x5b0250` (1,443 B): swapped in `.r3e` — `0x5ad8e0` is `CDetailObjectSystem::SortSpritesBackToFront` and `0x5b0250` is `CDetailObjectSystem::BuildOutSortedSprites`.
+  - `0x4782d0` (218 B) vs `0x4783b0` (168 B): swapped in `.r3e` — `0x4782d0` is `CClientShadowMgr::RemoveAllShadowsFromReceiver(IClientRenderable*, ShadowReceiver_t)` and `0x4783b0` is `CClientShadowMgr::AddToDirtyShadowList(IClientRenderable*, bool)` (`clientshadowmgr.o` passes strict on `AddToDirtyShadowList` 168 B as `named_diff+F`).
+  - `0x308e80`: `_ZN17CParticleProperty6CreateEPKc20ParticleAttachment_ti6VectorP11matrix3x4_t` (`.r3e` mislabels `_ZN12C_BaseEntity13OnDataChangedE16DataUpdateType_t`; called by `C_BaseAnimating::DelayedInitModelEffects` and `FireEvent` and `C_NPC_Barnacle::UpdateSlimeEffect`).
+  - `0x3c3660` (789 B): `C_NPC_Barnacle::UpdateSlimeEffect()` (`.r3e` mislabels `_ZN20C_TEHL2MPFireBullets13CreateEffectsEv`; `c_barnacle.o` passes strict as `unnamed+F`). Also `0x3c2720` (119 B) is `_ZL16RecvProxy_VecTipPK14CRecvProxyDataPvS2_` (`.r3e` labels `RecvProxy_VectorDirtySurround`; `c_barnacle.o` passes strict as `unnamed+F`).
+- **bms-ccl-hud note (`ccl-hud-note-client-characterfile.md`):** checked — `game/client/client_bms.vpc` line 36 already compiles `$File "$SRCDIR\public\CharacterFile.cpp"` right after `bone_setup.cpp` (landed back in Session 6).
+- **bms-headers-r2 (`public/ispatialpartition.h`, `public/const.h`, `public/engine/ivmodelrender.h`):** `PARTITION_CLIENT_IK_ATTACHMENT = (1 << 9)` (`0x200`), `EF_NOSHADOWDEPTH = 0x4000`, `STUDIO_GBUFFER = 0x4000000`, `STUDIO_GBUFFER_FAST = 0x2000000` (all verified exact in `c_baseentity.cpp` using literals for now to avoid PCH churn).
+- **bms-server-r2 (`game/shared/shareddefs.h`):** `COMMENTARY_BUTTONS` in retail client `c_point_commentary_node.cpp` is `(IN_ATTACK | IN_ATTACK2 | IN_USE)` (`0x821`, currently overridden locally in `c_point_commentary_node.cpp` for 100% exact match).
+
+
 
 

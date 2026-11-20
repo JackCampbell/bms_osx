@@ -124,6 +124,13 @@
 #include "sourcevr/isourcevirtualreality.h"
 #include "client_virtualreality.h"
 #include "mumble.h"
+#include "vgui_controls/BuildGroup.h"
+#include "engine/igametypes.h"
+#include "activitylist.h"
+#include "eventlist.h"
+#include "datacache/iprecachesystem.h"
+#include "precache_register.h"
+#line 127
 
 // NVNT includes
 #include "hud_macros.h"
@@ -205,6 +212,9 @@ ISceneFileCache *scenefilecache = NULL;
 IXboxSystem *xboxsystem = NULL;	// Xbox 360 only
 IMatchmaking *matchmaking = NULL;
 IUploadGameStats *gamestatsuploader = NULL;
+IGameTypes *g_pGameTypes = NULL;
+extern ISaveRestoreBlockHandler *GetDetailModelFxSaveRestoreBlockHandler();
+extern void UpdateLocalPlayerVisionFlags();
 IClientReplayContext *g_pClientReplayContext = NULL;
 #if defined( REPLAY_ENABLED )
 IReplayManager *g_pReplayManager = NULL;
@@ -880,6 +890,27 @@ int CHLClient::Connect( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGl
 	ConnectTier1Libraries( &appSystemFactory, 1 );
 	ConnectTier2Libraries( &appSystemFactory, 1 );
 	ConnectTier3Libraries( &appSystemFactory, 1 );
+
+#ifndef NO_STEAM
+	SteamAPI_InitSafe();
+	SteamAPI_SetTryCatchCallbacks( false ); // We don't use exceptions, so tell steam not to use try/catch in callback handlers
+
+	ClientSteamContext().Activate();
+
+	if ( !ClientSteamContext().SteamFriends() || !ClientSteamContext().SteamUser() || !ClientSteamContext().SteamUtils() ||
+		!ClientSteamContext().SteamNetworking() || !ClientSteamContext().SteamMatchmaking() ||
+		!ClientSteamContext().SteamUser()->GetSteamID().IsValid() )
+	{
+		fprintf( stderr, "FATAL ERROR: This game requires latest version of Steam to be running!\nYour Steam Client can be updated using Steam > Check for Steam Client Updates...\n" );
+		Error( "FATAL ERROR: Failed to connect with local Steam Client process!\n\nPlease make sure that you are running latest version of Steam Client.\nYou can check for Steam Client updates using Steam main menu:\n             Steam > Check for Steam Client Updates..." );
+		Plat_ExitProcess( 100 );
+		return false;
+	}
+#endif
+
+	// Initialize the console variables.
+	ConVar_Register( FCVAR_CLIENTDLL );
+
 	return true;
 }
 
@@ -892,16 +923,12 @@ void CHLClient::DeleteNetworkedEntity( IClientNetworkable *pNetworkable )
 {
 	if ( pNetworkable )
 	{
-		pNetworkable->Release();
+		cl_entitylist->AddToDeleteList( pNetworkable->GetIClientUnknown()->GetBaseEntity() );
 	}
 }
 
 int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGlobals )
 {
-#ifndef NO_STEAM
-	ClientSteamContext().Activate();
-#endif
-
 	// We aren't happy unless we get all of our interfaces.
 	// please don't collapse this into one monolithic boolean expression (impossible to debug)
 	if ( (engine = (IVEngineClient *)appSystemFactory( VENGINE_CLIENT_INTERFACE_VERSION, NULL )) == NULL )
@@ -969,6 +996,9 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 	if (!g_pMatSystemSurface)
 		return false;
 
+	if ( ( g_pGameTypes = (IGameTypes *)appSystemFactory( VENGINE_GAMETYPES_VERSION, NULL ) ) == NULL )
+		return false;
+
 #ifdef WORKSHOP_IMPORT_ENABLED
 	if ( !ConnectDataModel( appSystemFactory ) )
 		return false;
@@ -976,9 +1006,6 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 		return false;
 	InitFbx();
 #endif
-
-	// it's ok if this is NULL. That just means the sourcevr.dll wasn't found
-	g_pSourceVR = (ISourceVirtualReality *)appSystemFactory(SOURCE_VIRTUAL_REALITY_INTERFACE_VERSION, NULL);
 
 	factorylist_t factories;
 	factories.appSystemFactory = appSystemFactory;
@@ -1004,9 +1031,6 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 
 	// Hook up the gaussian random number generator
 	s_GaussianRandomStream.AttachToStream( random );
-
-	// Initialize the console variables.
-	ConVar_Register( FCVAR_CLIENTDLL );
 
 	g_pcv_ThreadMode = g_pCVar->FindVar( "host_thread_mode" );
 
@@ -1057,6 +1081,11 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 	IGameSystem::Add( GetPredictionCopyTester() );
 #endif
 
+	ActivityList_Init();
+	ActivityList_RegisterSharedActivities();
+	EventList_Init();
+	EventList_RegisterSharedEvents();
+
 	modemanager->Init( );
 
 	g_pClientMode->InitViewport();
@@ -1103,18 +1132,21 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetEntitySaveRestoreBlockHandler() );
 	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetPhysSaveRestoreBlockHandler() );
 	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetViewEffectsRestoreBlockHandler() );
+	g_pGameSaveRestoreBlockSet->AddBlockHandler( GetDetailModelFxSaveRestoreBlockHandler() );
 
 	ClientWorldFactoryInit();
 
 	C_BaseAnimating::InitBoneSetupThreadPool();
 
-#if defined( WIN32 ) && !defined( _X360 )
+#if defined( WIN32 ) && !defined( _XBOX )
 	// NVNT connect haptics sytem
 	ConnectHaptics(appSystemFactory);
 #endif
-#ifndef _X360
+#ifndef _XBOX
 	HookHapticMessages(); // Always hook the messages
 #endif
+
+	g_pGameTypes->Initialize();
 
 	return true;
 }
@@ -1201,12 +1233,16 @@ void CHLClient::Shutdown( void )
 	g_pSixenseInput = NULL;
 #endif
 
+	ActivityList_Free();
+	EventList_Free();
+
 	C_BaseAnimating::ShutdownBoneSetupThreadPool();
 	ClientWorldFactoryShutdown();
 
 	g_pGameSaveRestoreBlockSet->RemoveBlockHandler( GetViewEffectsRestoreBlockHandler() );
 	g_pGameSaveRestoreBlockSet->RemoveBlockHandler( GetPhysSaveRestoreBlockHandler() );
 	g_pGameSaveRestoreBlockSet->RemoveBlockHandler( GetEntitySaveRestoreBlockHandler() );
+	g_pGameSaveRestoreBlockSet->RemoveBlockHandler( GetDetailModelFxSaveRestoreBlockHandler() );
 
 	ClientVoiceMgr_Shutdown();
 
@@ -1229,7 +1265,7 @@ void CHLClient::Shutdown( void )
 	
 	ParticleMgr()->Term();
 	
-	ClearKeyValuesCache();
+	vgui::BuildGroup::ClearResFileCache();
 
 #ifndef NO_STEAM
 	ClientSteamContext().Shutdown();
@@ -1244,6 +1280,7 @@ void CHLClient::Shutdown( void )
 	// This call disconnects the VGui libraries which we rely on later in the shutdown path, so don't do it
 //	DisconnectTier3Libraries( );
 	DisconnectTier2Libraries( );
+	ConVar_Unregister( );
 	DisconnectTier1Libraries( );
 
 	gameeventmanager = NULL;
@@ -1840,6 +1877,14 @@ void OnMaterialStringTableChanged( void *object, INetworkStringTable *stringTabl
 }
 
 
+void OnEffectStringTableChanged( void *object, INetworkStringTable *stringTable, int stringNumber, const char *newString, void const *newData )
+{
+	// Make sure this puppy is precached
+	g_pPrecacheSystem->Cache( g_pPrecacheHandler, DISPATCH_EFFECT, newString, true, RESOURCE_LIST_INVALID, true );
+	RequestCacheUsedMaterials();
+}
+
+
 //-----------------------------------------------------------------------------
 // Called when the string table for particle systems changes
 //-----------------------------------------------------------------------------
@@ -1900,6 +1945,7 @@ void CHLClient::InstallStringTableCallback( const char *tableName )
 	else if ( !Q_strcasecmp( tableName, "EffectDispatch" ) )
 	{
 		g_StringTableEffectDispatch = networkstringtable->FindTable( tableName );
+		g_StringTableEffectDispatch->SetStringChangedCallback( NULL, OnEffectStringTableChanged );
 	}
 	else if ( !Q_strcasecmp( tableName, "InfoPanel" ) )
 	{
@@ -1921,6 +1967,10 @@ void CHLClient::InstallStringTableCallback( const char *tableName )
 	{
 		g_pStringTableServerMapCycle = networkstringtable->FindTable( tableName );
 	}
+	else if ( !Q_strcasecmp( tableName, "GameRulesCreation" ) )
+	{
+		InstallStringTableCallback_GameRules();
+	}
 #ifdef TF_CLIENT_DLL
 	else if ( !Q_strcasecmp( tableName, "ServerPopFiles" ) )
 	{
@@ -1931,8 +1981,6 @@ void CHLClient::InstallStringTableCallback( const char *tableName )
 		g_pStringTableServerMapCycleMvM = networkstringtable->FindTable( tableName );
 	}
 #endif
-
-	InstallStringTableCallback_GameRules();
 }
 
 
@@ -2055,6 +2103,13 @@ void ProcessOnDataChangedEvents()
 		pNetworkable->OnDataChanged( pEvent->m_UpdateType );
 	}
 
+	//now run through the list again and initialize any predictables that are ready
+	FOR_EACH_LL( g_DataChangedEvents, i )
+	{
+		IClientNetworkable *pNetworkable = g_DataChangedEvents[i].m_pEntity;
+		pNetworkable->GetIClientUnknown()->GetBaseEntity()->CheckInitPredictable( "ProcessOnDataChangedEvents()" );
+	}
+
 	g_DataChangedEvents.Purge();
 }
 
@@ -2142,6 +2197,7 @@ void OnRenderStart()
 	C_BaseEntity::SetAbsQueriesValid( false );
 
 	Rope_ResetCounters();
+	UpdateLocalPlayerVisionFlags();
 
 	// Interpolate server entities and move aiments.
 	{
@@ -2170,6 +2226,9 @@ void OnRenderStart()
 	// Make sure the camera simulation happens before OnRenderStart, where it's used.
 	// NOTE: the only thing that happens in CAM_Think is thirdperson related code.
 	input->CAM_Think();
+
+	C_BaseAnimating::PopBoneAccess( "OnRenderStart->CViewRender::SetUpView" );
+	C_BaseAnimating::PushAllowBoneAccess( true, true, "CViewRender::SetUpView->OnRenderEnd" );
 
 	// This will place the player + the view models + all parent
 	// entities	at the correct abs position so that their attachment points
@@ -2242,6 +2301,8 @@ void OnRenderStart()
 	CReplayRagdollRecorder::Instance().Think();
 	CReplayRagdollCache::Instance().Think();
 #endif
+
+	engine->DecayLights();
 
 	// Finally, link all the entities into the leaf system right before rendering.
 	C_BaseEntity::AddVisibleEntities();

@@ -1111,9 +1111,9 @@ void C_BaseEntity::Term()
 	}
 
 	// If it's play simulated, remove from simulation list if the player still exists...
-	if ( IsPlayerSimulated() && C_BasePlayer::GetLocalPlayer() )
+	if ( IsPlayerSimulated() )
 	{
-		C_BasePlayer::GetLocalPlayer()->RemoveFromPlayerSimulationList( this );
+		UnsetPlayerSimulated();
 	}
 #endif
 
@@ -1883,6 +1883,14 @@ int C_BaseEntity::DrawBrushModel( bool bDrawingTranslucency, int nFlags, bool bT
 	{
 		DepthMode = DEPTH_MODE_SHADOW;
 	}
+	else if ( ( nFlags & 0x4000000 ) != 0 )
+	{
+		DepthMode = DEPTH_MODE_GBUFFER;
+	}
+	else if ( ( nFlags & 0x2000000 ) != 0 )
+	{
+		DepthMode = DEPTH_MODE_GBUFFER_FAST;
+	}
 
 	if ( DepthMode != DEPTH_MODE_NORMAL )
 	{
@@ -1977,8 +1985,13 @@ void C_BaseEntity::UpdatePartitionListEntry()
 	else if (shouldCollide == ENTITY_SHOULD_RESPOND)
 		list |= PARTITION_CLIENT_RESPONSIVE_EDICTS;
 
+	if ( m_bIsValidIKAttachment )
+	{
+		list |= 0x200; // PARTITION_CLIENT_IK_ATTACHMENT
+	}
+
 	// add the entity to the KD tree so we will collide against it
-	partition->RemoveAndInsert( PARTITION_CLIENT_SOLID_EDICTS | PARTITION_CLIENT_RESPONSIVE_EDICTS | PARTITION_CLIENT_NON_STATIC_EDICTS, list, CollisionProp()->GetPartitionHandle() );
+	partition->RemoveAndInsert( PARTITION_CLIENT_SOLID_EDICTS | PARTITION_CLIENT_RESPONSIVE_EDICTS | PARTITION_CLIENT_NON_STATIC_EDICTS | 0x200, list, CollisionProp()->GetPartitionHandle() );
 }
 
 
@@ -2017,7 +2030,7 @@ void C_BaseEntity::NotifyShouldTransmit( ShouldTransmitState_t state )
 					if ( OnPredictedEntityRemove( false, otherEntity ) )
 					{
 						// Mark it for delete after receive all network data
-						otherEntity->Release();
+						ClientEntityList().AddToDeleteList( otherEntity );
 					}
 				}
 			}
@@ -3164,6 +3177,15 @@ void C_BaseEntity::InterpolateServerEntities()
 {
 	VPROF_BUDGET( "C_BaseEntity::InterpolateServerEntities", VPROF_BUDGETGROUP_INTERPOLATION );
 
+	bool bPrevInterpolate = s_bInterpolate;
+
+	bool bHermiteFix = hermite.GetBool();
+	if ( bHermiteFix != g_bHermiteFix )
+	{
+		g_bHermiteFix = bHermiteFix;
+	}
+
+	// Determine whether interpolation is enabled
 	s_bInterpolate = cl_interpolate.GetBool();
 
 	// Don't interpolate during timedemo playback
@@ -3182,7 +3204,7 @@ void C_BaseEntity::InterpolateServerEntities()
 		}
 	}
 
-	if ( IsSimulatingOnAlternateTicks() != g_bWasSkipping || IsEngineThreaded() != g_bWasThreaded )
+	if ( IsSimulatingOnAlternateTicks() != g_bWasSkipping || IsEngineThreaded() != g_bWasThreaded || bPrevInterpolate != s_bInterpolate )
 	{
 		g_bWasSkipping = IsSimulatingOnAlternateTicks();
 		g_bWasThreaded = IsEngineThreaded();
@@ -3290,7 +3312,6 @@ void C_BaseEntity::ComputeFxBlend( void )
 	if ( m_nFXComputeFrame == gpGlobals->framecount )
 		return;
 
-	MDLCACHE_CRITICAL_SECTION();
 	int blend=0;
 	float offset;
 
@@ -3894,6 +3915,7 @@ void C_BaseEntity::AddToLeafSystem( RenderGroup_t group )
 		ClientLeafSystem()->SetRenderGroup( m_hRender, group );
 		ClientLeafSystem()->RenderableChanged( m_hRender );
 	}
+	ClientLeafSystem()->DisableShadowDepthRendering( m_hRender, ( m_fEffects & 0x4000 ) != 0 );
 }
 
 
@@ -4595,9 +4617,6 @@ void C_BaseEntity::PostEntityPacketReceived( void )
 	Assert( GetPredictable() );
 	Assert( cl_predict->GetInt() );
 
-	// Always mark as changed
-	AddDataChangeEvent( this, DATA_UPDATE_DATATABLE_CHANGED, &m_DataChangeEventRef );
-
 	// Save networked fields into "original data" store
 	SaveData( "PostEntityPacketReceived", SLOT_ORIGINALDATA, PC_NETWORKED_ONLY );
 #endif
@@ -4693,7 +4712,7 @@ void C_BaseEntity::Remove( )
 		AddEFlags( EFL_KILLME );	// Make sure to ignore further calls into here or UTIL_Remove.
 	}
 
-	Release();
+	ClientEntityList().AddToDeleteList( this );
 }
 
 
@@ -4741,6 +4760,10 @@ const char *C_BaseEntity::GetClassname( void )
 {
 	static char outstr[ 256 ];
 	outstr[ 0 ] = 0;
+	ClientClass *pClientClass = GetClientClass();
+	if ( pClientClass && pClientClass->m_pMapClassname )
+		return pClientClass->m_pMapClassname;
+
 	bool gotname = false;
 #ifndef NO_ENTITY_PREDICTION
 	if ( GetPredDescMap() )
@@ -5744,16 +5767,22 @@ void C_BaseEntity::DrawBBoxVisualizations( void )
 {
 	if ( m_fBBoxVisFlags & VISUALIZE_COLLISION_BOUNDS )
 	{
-		debugoverlay->AddBoxOverlay( CollisionProp()->GetCollisionOrigin(), CollisionProp()->OBBMins(),
-			CollisionProp()->OBBMaxs(), CollisionProp()->GetCollisionAngles(), 190, 190, 0, 0, 0.01 );
+		if ( debugoverlay )
+		{
+			debugoverlay->AddBoxOverlay( CollisionProp()->GetCollisionOrigin(), CollisionProp()->OBBMins(),
+				CollisionProp()->OBBMaxs(), CollisionProp()->GetCollisionAngles(), 190, 190, 0, 0, 0.01 );
+		}
 	}
 
 	if ( m_fBBoxVisFlags & VISUALIZE_SURROUNDING_BOUNDS )
 	{
 		Vector vecSurroundMins, vecSurroundMaxs;
 		CollisionProp()->WorldSpaceSurroundingBounds( &vecSurroundMins, &vecSurroundMaxs );
-		debugoverlay->AddBoxOverlay( vec3_origin, vecSurroundMins,
-			vecSurroundMaxs, vec3_angle, 0, 255, 255, 0, 0.01 );
+		if ( debugoverlay )
+		{
+			debugoverlay->AddBoxOverlay( vec3_origin, vecSurroundMins,
+				vecSurroundMaxs, vec3_angle, 0, 255, 255, 0, 0.01 );
+		}
 	}
 
 	if ( m_fBBoxVisFlags & VISUALIZE_RENDER_BOUNDS || r_drawrenderboxes.GetInt() )

@@ -93,7 +93,7 @@ static ConVar r_flashlight_version2( "r_flashlight_version2", "0", FCVAR_CHEAT |
 static ConVar r_eb_allow_legacy_shadows( "r_eb_allow_legacy_shadows", "0", FCVAR_CHEAT );
 #line 93
 
-ConVar r_flashlightdepthtexture( "r_flashlightdepthtexture", "1" );
+ConVar r_flashlightdepthtexture( "r_flashlightdepthtexture", "1", FCVAR_ALLOWED_IN_COMPETITIVE );
 
 #if defined( _X360 )
 ConVar r_flashlightdepthres( "r_flashlightdepthres", "512" );
@@ -1300,12 +1300,11 @@ bool CClientShadowMgr::Init()
 
 	SetShadowBlobbyCutoffArea( 0.005 );
 
-	bool bTools = CommandLine()->CheckParm( "-tools" ) != NULL;
-	m_nMaxDepthTextureShadows = bTools ? 4 : 1;	// Just one shadow depth texture in games, more in tools
+	m_nMaxDepthTextureShadows = 4;
 
 	bool bLowEnd = ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 80 );
 
-	if ( !bLowEnd && r_shadowrendertotexture.GetBool() )
+	if ( !bLowEnd && r_shadowrendertotexture.GetBool() && !r_shadows_gamecontrol_forceblobs.GetBool() )
 	{
 		InitRenderToTextureShadows();
 	}
@@ -1429,7 +1428,9 @@ void CClientShadowMgr::InitRenderToTextureShadows()
 		m_RenderToTextureActive = true;
 		m_RenderShadow.Init( "decals/rendershadow", TEXTURE_GROUP_DECAL );
 		m_RenderModelShadow.Init( "decals/rendermodelshadow", TEXTURE_GROUP_DECAL );
+		materials->BeginRenderTargetAllocation();
 		m_ShadowAllocator.Init();
+		materials->EndRenderTargetAllocation();
 
 		m_ShadowAllocator.Reset();
 		m_bRenderTargetNeedsClear = true;
@@ -1567,7 +1568,8 @@ void CClientShadowMgr::LevelShutdownPostEntity()
 		m_ShadowAllocator.DeallocateAllTextures();
 	}
 
-	r_shadows_gamecontrol.SetValue( -1 );
+	r_shadows_gamecontrol.SetValue( 0 );
+	r_shadows_gamecontrol_forceblobs.SetValue( 1 );
 }
 
 
@@ -1871,6 +1873,9 @@ ClientShadowHandle_t CClientShadowMgr::CreateProjectedTexture( ClientEntityHandl
 
 ClientShadowHandle_t CClientShadowMgr::CreateFlashlight( const FlashlightState_t &lightState )
 {
+	if ( !r_shadows_gamecontrol.GetInt() )
+		return CLIENTSHADOW_INVALID_HANDLE;
+
 	// We don't really need a model entity handle for a projective light source, so use an invalid one.
 	static ClientEntityHandle_t invalidHandle = INVALID_CLIENTENTITY_HANDLE;
 
@@ -1889,6 +1894,9 @@ ClientShadowHandle_t CClientShadowMgr::CreateFlashlight( const FlashlightState_t
 		 
 ClientShadowHandle_t CClientShadowMgr::CreateShadow( ClientEntityHandle_t entity, int flags )
 {
+	if ( !r_shadows_gamecontrol.GetInt() )
+		return CLIENTSHADOW_INVALID_HANDLE;
+
 	// We don't really need a model entity handle for a projective light source, so use an invalid one.
 	flags &= ~SHADOW_FLAGS_PROJECTED_TEXTURE_TYPE_MASK;
 	flags |= SHADOW_FLAGS_SHADOW | SHADOW_FLAGS_TEXTURE_DIRTY;
@@ -2918,7 +2926,9 @@ void CClientShadowMgr::PreRender()
 				}
 				else if ( bDepthTextureActive && !m_bDepthTextureActive)	// Turning on shadow depth mapping
 				{
+					materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 					InitDepthTextureShadows();
+					materials->FinishRenderTargetAllocation();
 				}
 			}
 		}
@@ -2928,9 +2938,13 @@ void CClientShadowMgr::PreRender()
 	// -- Render to Texture Shadows -----------------------
 	//
 
-	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool();
+	if ( !r_shadows.GetBool() )
+		return;
+
+	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool() && !r_shadows_gamecontrol_forceblobs.GetBool();
 	if ( bRenderToTextureActive != m_RenderToTextureActive )
 	{
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
 		if ( m_RenderToTextureActive )
 		{
 			ShutdownRenderToTextureShadows();
@@ -2939,6 +2953,7 @@ void CClientShadowMgr::PreRender()
 		{
 			InitRenderToTextureShadows();
 		}
+		materials->FinishRenderTargetAllocation();
 
 		UpdateAllShadows();
 		return;
@@ -2998,6 +3013,9 @@ IClientRenderable *CClientShadowMgr::GetParentShadowEntity( ClientShadowHandle_t
 //-----------------------------------------------------------------------------
 void CClientShadowMgr::AddToDirtyShadowList( ClientShadowHandle_t handle, bool bForce )
 {
+	if ( !r_shadows_gamecontrol.GetInt() )
+		return;
+
 	// Don't add to the dirty shadow list while we're iterating over it
 	// The only way this can happen is if a child is being rendered into a parent
 	// shadow, and we don't need it to be added to the dirty list in that case.
@@ -3030,6 +3048,9 @@ void CClientShadowMgr::AddToDirtyShadowList( ClientShadowHandle_t handle, bool b
 //-----------------------------------------------------------------------------
 void CClientShadowMgr::AddToDirtyShadowList( IClientRenderable *pRenderable, bool bForce )
 {
+	if ( !r_shadows_gamecontrol.GetInt() )
+		return;
+
 	// Don't add to the dirty shadow list while we're iterating over it
 	// The only way this can happen is if a child is being rendered into a parent
 	// shadow, and we don't need it to be added to the dirty list in that case.
@@ -3063,6 +3084,9 @@ void CClientShadowMgr::AddToDirtyShadowList( IClientRenderable *pRenderable, boo
 //-----------------------------------------------------------------------------
 void CClientShadowMgr::MarkRenderToTextureShadowDirty( ClientShadowHandle_t handle )
 {
+	if ( !r_shadows_gamecontrol.GetInt() )
+		return;
+
 	// Don't add bogus handles!
 	if (handle != CLIENTSHADOW_INVALID_HANDLE)
 	{
@@ -4015,12 +4039,15 @@ void CClientShadowMgr::ComputeShadowTextures( const CViewSetup &view, int leafCo
 	if ( !m_RenderToTextureActive || (r_shadows.GetInt() == 0) || r_shadows_gamecontrol.GetInt() == 0 )
 		return;
 
-	if ( !r_eb_allow_legacy_shadows.GetBool() )
+	if ( r_eb_allow_legacy_shadows.GetBool() )
+	{
+		DevMsg( "Legacy Shadows are Enabled ??? \n" );
+	}
+	else
 	{
 		Error( "YOU HAVE COMMITTED THE MOST SINFUL SIN OF ENABLING OLD LEGACY SHADOWS IN XEN. YOU MUST BE PUNISHED" );
 		return;
 	}
-	DevMsg( "Legacy Shadows are Enabled ??? \n" );
 #line 4003
 	m_bThreaded = false;//( r_threaded_client_shadow_manager.GetBool() && g_pThreadPool->NumIdleThreads() );
 

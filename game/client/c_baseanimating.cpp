@@ -1460,6 +1460,9 @@ void C_BaseAnimating::UpdateVisibility()
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::DelayedInitModelEffects( void )
 {
+	if ( !ShouldDraw() )
+		return;
+
 	m_bInitModelEffects = false;
 
 	// Parse the keyvalues and see if they want to make ropes on this model.
@@ -1536,6 +1539,7 @@ void C_BaseAnimating::DelayedInitModelEffects( void )
 					#endif
 					// Spawn the particle effect
 					ParticleProp()->Create( pszParticleEffect, (ParticleAttachment_t)iAttachType, iAttachment );
+					m_bUnknownA00 = true;
 				}
 			}
 		}
@@ -3034,6 +3038,11 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		m_BoneSetupLock.Unlock();
 	}
 
+	if ( GetPredictable() && prediction->InPrediction() )
+	{
+		currentTime = prediction->GetSavedTime();
+	}
+
 	if ( m_iMostRecentModelBoneCounter != g_iModelBoneCounter )
 	{
 		// Clear out which bones we've touched this frame if this is 
@@ -3169,11 +3178,7 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		
 		if( !( oldReadableBones & BONE_USED_BY_ATTACHMENT ) && ( boneMask & BONE_USED_BY_ATTACHMENT ) )
 		{
-			if ( !SetupBones_AttachmentHelper( hdr ) )
-			{
-				DevWarning( 2, "SetupBones: SetupBones_AttachmentHelper failed.\n" );
-				return false;
-			}
+			SetupBones_AttachmentHelper( hdr );
 		}
 	}
 
@@ -3262,6 +3267,11 @@ static BoneAccess g_BoneAcessBase;
 
 bool C_BaseAnimating::IsBoneAccessAllowed() const
 {
+	if ( !ThreadInMainThread() )
+	{
+		return true;
+	}
+
 	if ( IsViewModel() )
 		return g_BoneAcessBase.bAllowBoneAccessForViewModels;
 	else
@@ -4047,8 +4057,8 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 	case AE_CL_PLAYSOUND:
 		{
 			CLocalPlayerFilter filter;
-			char token[256] = "";
-			char szSoundName[256] = "";
+			char token[256] = { 0 };
+			char szSoundName[256] = { 0 };
 			attachOrigin = GetAbsOrigin();
 			const char *p = options;
 			p = nexttoken( token, p, ' ' );
@@ -4073,62 +4083,13 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		break;
 
 	case CL_EVENT_FOOTSTEP_LEFT:
-		{
-#ifndef HL2MP
-			char pSoundName[256];
-			if ( !options || !options[0] )
-			{
-				options = "NPC_CombineS";
-			}
-
-			Vector vel;
-			EstimateAbsVelocity( vel );
-
-			// If he's moving fast enough, play the run sound
-			if ( vel.Length2DSqr() > RUN_SPEED_ESTIMATE_SQR )
-			{
-				Q_snprintf( pSoundName, 256, "%s.RunFootstepLeft", options );
-			}
-			else
-			{
-				Q_snprintf( pSoundName, 256, "%s.FootstepLeft", options );
-			}
-			EmitSound( pSoundName );
-#endif
-		}
-		break;
-
-	case CL_EVENT_FOOTSTEP_RIGHT:
-		{
-#ifndef HL2MP
-			char pSoundName[256];
-			if ( !options || !options[0] )
-			{
-				options = "NPC_CombineS";
-			}
-
-			Vector vel;
-			EstimateAbsVelocity( vel );
-			// If he's moving fast enough, play the run sound
-			if ( vel.Length2DSqr() > RUN_SPEED_ESTIMATE_SQR )
-			{
-				Q_snprintf( pSoundName, 256, "%s.RunFootstepRight", options );
-			}
-			else
-			{
-				Q_snprintf( pSoundName, 256, "%s.FootstepRight", options );
-			}
-			EmitSound( pSoundName );
-#endif
-		}
-		break;
-
 	case CL_EVENT_MFOOTSTEP_LEFT:
 		{
 			MaterialFootstepSound( this, true, VOL_NORM * 0.5f );
 		}
 		break;
 
+	case CL_EVENT_FOOTSTEP_RIGHT:
 	case CL_EVENT_MFOOTSTEP_RIGHT:
 		{
 			MaterialFootstepSound( this, false, VOL_NORM * 0.5f );
@@ -4252,7 +4213,7 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		{
 			attachOrigin = GetAbsOrigin();
 
-			char token[256] = "";
+			char token[256] = { 0 };
 			const char *p = options;
 
 			p = nexttoken( token, p, ' ' );
@@ -4268,10 +4229,9 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 			p = nexttoken( token, p, ' ' );
 			int decay = token[0] ? atoi( token ) : 0;
 			p = nexttoken( token, p, ' ' );
-			int iAttachment = token[0] ? atoi( token ) : -1;
 			if ( token[0] )
 			{
-				iAttachment = atoi( token );
+				int iAttachment = atoi( token );
 				if ( token[0] && iAttachment == 0 )
 					iAttachment = LookupAttachment( token );
 				if ( iAttachment != -1 )
@@ -4840,7 +4800,12 @@ void C_BaseAnimating::PostDataUpdate( DataUpdateType_t updateType )
 	bool bScaleChanged = ( m_flOldModelScale != GetModelScale() );
 	if ( bAnimationChanged || bSequenceChanged || bScaleChanged )
 	{
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		int nFlags = bAnimationChanged ? ANIMATION_CHANGED : 0;
+		if ( bSequenceChanged )
+		{
+			nFlags |= BOUNDS_CHANGED | SEQUENCE_CHANGED;
+		}
+		InvalidatePhysicsRecursive( nFlags );
 	}
 
 	if ( bAnimationChanged || bSequenceChanged )
@@ -5438,8 +5403,7 @@ bool C_BaseAnimating::TestHitboxes( const Ray_t &ray, unsigned int fContentsMask
 			IPhysicsObject *pReplace = m_pRagdoll->GetElement( tr.physicsbone );
 			if ( pReplace )
 			{
-				VPhysicsSetObject( NULL );
-				VPhysicsSetObject( pReplace );
+				m_pPhysicsObject = pReplace;
 			}
 		}
 	}

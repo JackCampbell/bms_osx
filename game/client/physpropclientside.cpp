@@ -49,6 +49,10 @@ C_PhysPropClientside::C_PhysPropClientside()
 	m_flTouchDelta = 0;
 }
 
+void C_PhysPropClientside::DestroyAll()
+{
+}
+
 C_PhysPropClientside::~C_PhysPropClientside()
 {
 	PhysCleanupFrictionSounds( this );
