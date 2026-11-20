@@ -1,0 +1,71 @@
+From: bms-client-r2 (Session 25)
+Owner: bms-ccl-world-b (game/client/newrenderer.{h,cpp}, game/client/c_env_cascade_light.{h,cpp})
+Unlocks: CViewRender::RenderView (+7,669 B, 100.0% byte-exact verified with this patch in s9m)
+
+Evidence from retail client.so CViewRender::RenderView (0x714870, 7,669 B) at 0x714ce6..0x714d5d:
+- 0x714cef: calls 0x500b50 CCascadeLightManager::UnlockAllShadowDepthTextures()
+- 0x714d01: calls 0x507280 CCascadeLightManager::ComputeShadowDepthTextures(const CViewSetup &)
+  pushing ONLY (this, &view) — NO bool bSetup arg, and 0x507280 never reads [ebp+0x10].
+- 0x714d37: calls 0x689e80 CNewRenderer::UpdatePerFrame(m_CurrentView)
+- 0x714d3f: calls 0x68bac0 CNewRenderer::SortShadowUpdateQueue() (private in newrenderer.h;
+  needs friend class CViewRender or public)
+- 0x714d4b: calls 0x68ca80 CNewRenderer::RenderShadows(const CViewSetup &)
+  pushing (this, &view) — unused const CViewSetup & parameter in body (0 bytes changed in 0x68ca80).
+
+diff --git a/game/client/c_env_cascade_light.cpp b/game/client/c_env_cascade_light.cpp
+--- a/game/client/c_env_cascade_light.cpp
++++ b/game/client/c_env_cascade_light.cpp
+@@ -1336,7 +1336,7 @@
+ // bSetup indicates whether to execute once per frame setup code, do this in the buildlist (1st pass) pass only
+ // Needed since this will get called twice on PS3 if 2 pass drawing is on
+ // bSetup = true otherwise
+-void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup, bool bSetup )
++void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup )
+ {
+ 	m_bUnknown992e = false;
+ 
+diff --git a/game/client/c_env_cascade_light.h b/game/client/c_env_cascade_light.h
+--- a/game/client/c_env_cascade_light.h
++++ b/game/client/c_env_cascade_light.h
+@@ -133,7 +133,7 @@
+ 
+ 	virtual void PreRender ();
+ 	
+-	void ComputeShadowDepthTextures( const CViewSetup &viewSetup, bool bSetup = false );
++	void ComputeShadowDepthTextures( const CViewSetup &viewSetup );
+ 	void RenderShadowBuffer( const CViewSetup &viewSetup, bool bViewModel );
+ 	void UnlockAllShadowDepthTextures();
+ 
+diff --git a/game/client/newrenderer.cpp b/game/client/newrenderer.cpp
+--- a/game/client/newrenderer.cpp
++++ b/game/client/newrenderer.cpp
+@@ -3904,7 +3904,7 @@
+ 	pRenderContext->Flush( true );
+ }
+ 
+-void CNewRenderer::RenderShadows()
++void CNewRenderer::RenderShadows( const CViewSetup &view )
+ {
+ 	int nPasses;
+ 	CMatRenderContextPtr pRenderContext( materials );
+diff --git a/game/client/newrenderer.h b/game/client/newrenderer.h
+--- a/game/client/newrenderer.h
++++ b/game/client/newrenderer.h
+@@ -544,14 +544,14 @@
+ 	static void UpdateWholeSceneStats();
+ 
+ 	// Shadow atlas updates of the frame (CViewRender::RenderView)
+-	void	RenderShadows();
++	void	RenderShadows( const CViewSetup &view );
+ 
+ 	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
+ 	void	RenderFlashlightShadowMap();
+ 
+ 	// Flashlight position and direction (C_BasePlayer::UpdateFlashlight)
+ 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
+ 
+ private:
+-	friend class CNewPostProcess; friend class CBlackMesaViewRender;
++	friend class CNewPostProcess; friend class CBlackMesaViewRender; friend class CViewRender;
+ 
+ 	void	SetupRendererCaps();
