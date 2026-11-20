@@ -39,6 +39,7 @@ SKIP_SOURCES = {"inputsystem/novint.cpp", "inputsystem/joystick_sdl.cpp"}
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r1-ivp-scoped-precision-msvc.patch",
+    "devtools/bytematch/bms/requests/win-r1-ivp-msvc-fixes.patch",
     "devtools/bytematch/bms/requests/win-r1-inputsystem-poll-platform-win32.patch",
     "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-combocheck.patch",
 ]
