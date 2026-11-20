@@ -729,13 +729,13 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 		return;
 
 	float flCurrent = Studio_GetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, pViewModel->GetPoseParameter( m_nBoltAdvancePoseParam ) );
-	if ( !m_bBoltAdvanceSnap )
+	bool bSnap = m_bBoltAdvanceSnap;
+	if ( !bSnap && fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
 	{
-		if ( fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
-			m_bBoltAdvanceSnap = true;
+		m_bBoltAdvanceSnap = true;
+		bSnap = true;
 	}
-
-	if ( m_bBoltAdvanceSnap )
+	if ( bSnap )
 	{
 		pViewModel->SetPoseParameter( m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
 		m_bBoltAdvanceSnap = false;

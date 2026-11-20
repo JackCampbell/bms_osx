@@ -19,6 +19,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NihiPortalsBase();
+	virtual ~C_NihiPortalsBase();
 
 	virtual void	Spawn( void );
 	virtual void	OnDataChanged( DataUpdateType_t updateType );

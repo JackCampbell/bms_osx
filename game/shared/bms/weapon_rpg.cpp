@@ -240,12 +240,23 @@ public:
 		}
 
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack &&
-			( !m_hHomingGrenade.Get() || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
+		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack )
 		{
-			m_bNeedReload = false;
-			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			if ( m_hHomingGrenade.Get() )
+			{
+				if ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) )
+				{
+					m_bNeedReload = false;
+					SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+					pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+				}
+			}
+			else
+			{
+				m_bNeedReload = false;
+				SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+				pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			}
 		}
 	}
 
@@ -254,6 +265,7 @@ public:
 		CheckLaserToggle();
 		BaseClass::ItemBusyFrame();
 	}
+#line 261
 #else
 	virtual void	PrimaryAttack( void )
 	{

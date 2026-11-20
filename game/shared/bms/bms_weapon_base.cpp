@@ -699,12 +699,16 @@ int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
 {
 #ifdef CLIENT_DLL
 	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer && IsLocalOrObservedPlayer( pPlayer ) )
+	if ( pPlayer )
 	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( pViewModel )
-			return pViewModel->GetMuzzleAttachment();
+		if ( IsLocalOrObservedPlayer( pPlayer ) )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( pViewModel )
+				return pViewModel->GetMuzzleAttachment();
+		}
 	}
+#line 708
 #endif
 	return m_iMuzzleAttachment;
 }
