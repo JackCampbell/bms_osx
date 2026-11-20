@@ -1,0 +1,114 @@
+diff --git a/materialsystem/stdshaders/bms_flare_threshold.cpp b/materialsystem/stdshaders/bms_flare_threshold.cpp
+index 398b20fc5..a9e42abcc 100644
+--- a/materialsystem/stdshaders/bms_flare_threshold.cpp
++++ b/materialsystem/stdshaders/bms_flare_threshold.cpp
+@@ -104,11 +104,12 @@ BEGIN_VS_SHADER( bms_flare_Threshold, "Help for bms_flare_Threshold" )
+ 				SET_DYNAMIC_PIXEL_SHADER( bms_flare_threshold_ps20 );
+ 			}
+ 
+-			float vThreshold[4];
+-			vThreshold[0] = params[RGB_THRESHOLDR]->GetFloatValue();
+-			vThreshold[1] = params[RGB_THRESHOLDG]->GetFloatValue();
+-			vThreshold[2] = params[RGB_THRESHOLDB]->GetFloatValue();
+-			vThreshold[3] = params[RGB_THRESHOLDA]->GetFloatValue();
++			float vThreshold[4] = {
++				params[RGB_THRESHOLDR]->GetFloatValue(),
++				params[RGB_THRESHOLDG]->GetFloatValue(),
++				params[RGB_THRESHOLDB]->GetFloatValue(),
++				params[RGB_THRESHOLDA]->GetFloatValue()
++			};
+ 			pShaderAPI->SetPixelShaderConstant( 0, vThreshold, 1 );
+ 		}
+ 		Draw();
+diff --git a/materialsystem/stdshaders/bms_postprocess.cpp b/materialsystem/stdshaders/bms_postprocess.cpp
+index 96d50930c..464000bcd 100644
+--- a/materialsystem/stdshaders/bms_postprocess.cpp
++++ b/materialsystem/stdshaders/bms_postprocess.cpp
+@@ -162,18 +162,12 @@ BEGIN_VS_SHADER( BMS_PostProcess, "Help for BMS_PostProcess" )
+ 			vChromaticParams[3] = params[CHROMATIC_DISPERTIONBY]->GetFloatValue();
+ 			pShaderAPI->SetPixelShaderConstant( 0, vChromaticParams, 1 );
+ 
+-			float vChromaticScale[4];
+-			memset( vChromaticScale, 0, sizeof( vChromaticScale ) );
+-			vChromaticScale[0] = params[CHROMATIC_SCALE]->GetFloatValue();
+-			vChromaticScale[1] = params[CHROMATIC_STRENGTH]->GetFloatValue();
++			float vChromaticScale[4] = { params[CHROMATIC_SCALE]->GetFloatValue(), params[CHROMATIC_STRENGTH]->GetFloatValue(), 0.0f, 0.0f };
+ 			pShaderAPI->SetPixelShaderConstant( 1, vChromaticScale, 1 );
+ 
+-			float vNoiseParams[4] = { 0.0f };
+-			vNoiseParams[0] = params[NOISE_STRENGTH]->GetFloatValue();
+-			vNoiseParams[1] = params[NOISE_RANGE]->GetFloatValue();
+-			vNoiseParams[2] = params[NOISE_LUMINANCE_WEIGHT]->GetFloatValue();
+-			float flTime = pShaderAPI->CurrentTime();
+-			vNoiseParams[3] = flTime - ( int )( flTime * 0.001f ) * 1000.0f;
++			float vNoiseParams[4] = { params[NOISE_STRENGTH]->GetFloatValue(), params[NOISE_RANGE]->GetFloatValue(), params[NOISE_LUMINANCE_WEIGHT]->GetFloatValue(), 0.0f };
++			vNoiseParams[3] = pShaderAPI->CurrentTime();
++			vNoiseParams[3] -= ( int )( vNoiseParams[3] * 0.001f ) * 1000.0f;
+ 			pShaderAPI->SetPixelShaderConstant( 2, vNoiseParams, 1 );
+ 		}
+ 		Draw();
+diff --git a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
+index b14e982ef..684d5914a 100644
+--- a/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
++++ b/materialsystem/stdshaders/lightmappedgeneric_dx9_helper.cpp
+@@ -742,9 +742,7 @@ void DrawLightmappedGeneric_DX9_Internal(CBaseVSShader *pShader, IMaterialVar**
+ 
+ 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_MODULATION_COLOR, color );
+ 
+-			float flAlpha2 = ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f;
+-			flAlpha2 *= color[3];
+-			color[3] = flAlpha2;
++			color[3] = ( ( IS_PARAM_DEFINED( info.m_nAlpha2 ) && params[ info.m_nAlpha2 ]->GetFloatValue() > 0.0f ) ? params[ info.m_nAlpha2 ]->GetFloatValue() : 1.0f ) * color[3];
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 12, color );
+ 			
+ 			if ( hasDetailTexture )
+diff --git a/materialsystem/stdshaders/screenspace_general.cpp b/materialsystem/stdshaders/screenspace_general.cpp
+index 247259a6b..947721a0f 100644
+--- a/materialsystem/stdshaders/screenspace_general.cpp
++++ b/materialsystem/stdshaders/screenspace_general.cpp
+@@ -178,16 +178,23 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general",
+ 					pShaderShadow->EnableSRGBRead(SHADER_SAMPLER3, !params[LINEARREAD_TEXTURE3]->IsDefined() || !params[LINEARREAD_TEXTURE3]->GetIntValue() );
+ 			}				
+ 			int fmt = VERTEX_POSITION;
++			bool bVertexColor;
+ 
+ 			if ( IS_PARAM_DEFINED( X360APPCHOOSER ) && ( params[X360APPCHOOSER]->GetIntValue() ) )
+ 			{
++				bVertexColor = true;
+ 				fmt |= VERTEX_COLOR;
+ 				EnableAlphaBlending( SHADER_BLEND_SRC_ALPHA, SHADER_BLEND_ONE_MINUS_SRC_ALPHA );
+ 			}
+ 			else
+ 			{
+-				if ( IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
++				if ( !IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
+ 				{
++					bVertexColor = false;
++				}
++				else
++				{
++					bVertexColor = true;
+ 					fmt |= VERTEX_COLOR;
+ 				}
+ 
+@@ -218,7 +225,7 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general",
+ 
+ 			// Pre-cache shaders
+ 			DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+-			SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT( VERTEXCOLOR, ( fmt & VERTEX_COLOR ) != 0 );
++			SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT( VERTEXCOLOR, bVertexColor );
+ 			SET_STATIC_VERTEX_SHADER_COMBO( X360APPCHOOSER, IS_PARAM_DEFINED( X360APPCHOOSER ) ? params[X360APPCHOOSER]->GetIntValue() : 0 );
+ 			vsh_forgot_to_set_static_X360APPCHOOSER = 0; // This is a dirty workaround to the shortcut [= 0] in the fxc
+ 			SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+diff --git a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
+index 1941d82da..fc4453888 100644
+--- a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
++++ b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
+@@ -948,6 +948,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
+ 						SET_STATIC_PIXEL_SHADER_COMBO( VERTEXCOLOR,  bHasVertexColor );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT,  bHasFlashlight );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE,  bHasDetailTexture );
++						ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 9 );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS_BASE, bSeamlessBase );
+ 						SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS_DETAIL, bSeamlessDetail );

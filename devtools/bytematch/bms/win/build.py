@@ -40,12 +40,13 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes4.patch",
-    "devtools/bytematch/bms/requests/win-r1-materialsystem-win-fixes2.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-fixes2.patch",
-    "devtools/bytematch/bms/requests/win-r1-stdshaders-draw-fixes2.patch",
-    "devtools/bytematch/bms/requests/win-r1-inputsystem-win-fixes2.patch",
-    "devtools/bytematch/bms/requests/win-r1-ivp-inline-isqrt.patch",
+    "devtools/bytematch/bms/requests/win-r1-materialsystem-win-fixes3.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-fixes3.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-draw-fixes3.patch",
+    "devtools/bytematch/bms/requests/win-r1-vstdlib-jobthread.patch",
+    "devtools/bytematch/bms/requests/win-r1-studiorender-win-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-datacache-win-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-vphysics-win-fixes.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).

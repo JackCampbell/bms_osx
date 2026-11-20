@@ -1,0 +1,56 @@
+diff --git a/studiorender/r_studio.cpp b/studiorender/r_studio.cpp
+index 5c3609111..b689cb5d5 100644
+--- a/studiorender/r_studio.cpp
++++ b/studiorender/r_studio.cpp
+@@ -149,7 +149,7 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
+ 						pOriginalMaterialVar->SetMaterialValue( NULL );
+ 				}
+ 			}
+-			else if ( m_pRC->m_nForcedMaterialType > OVERRIDE_DEPTH_WRITE )
++			else if ( m_pRC->m_nForcedMaterialType >= OVERRIDE_SELECTIVE )
+ 			{
+ 				// Disable any alpha modulation on the original material that was left over from when it was last rendered
+ 				ppMaterials[index]->AlphaModulate( 1.0f );
+@@ -175,7 +175,7 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
+ 		// Set this bool to check after the bind below
+ 		bCheckForConVarDrawTranslucentSubModels = true;
+ 
+-		if ( m_pRC->m_nForcedMaterialType <= OVERRIDE_NORMAL )
++		if ( m_pRC->m_nForcedMaterialType < OVERRIDE_BUILD_SHADOWS )
+ 		{
+ 			// Try to set the alpha based on the blend
+ 			pMaterial->AlphaModulate( m_pRC->m_AlphaMod );
+diff --git a/studiorender/studiorender.cpp b/studiorender/studiorender.cpp
+index d10adeea6..cc06e5bda 100644
+--- a/studiorender/studiorender.cpp
++++ b/studiorender/studiorender.cpp
+@@ -478,14 +478,7 @@ void CStudioRender::InitDebugMaterials( void )
+ 	m_pGBFast2PropWrite[1][1][1] = g_pMaterialSystem->FindProceduralMaterial( "__GBFast2PropWrite111", TEXTURE_GROUP_OTHER, pVMTKeyValues );
+ 	m_pGBFast2PropWrite[1][1][1]->IncrementReferenceCount();
+ 
+-	m_pGBFast3PropWrite[0][0][0] = NULL;
+-	m_pGBFast3PropWrite[0][0][1] = NULL;
+-	m_pGBFast3PropWrite[0][1][0] = NULL;
+-	m_pGBFast3PropWrite[0][1][1] = NULL;
+-	m_pGBFast3PropWrite[1][0][0] = NULL;
+-	m_pGBFast3PropWrite[1][0][1] = NULL;
+-	m_pGBFast3PropWrite[1][1][0] = NULL;
+-	m_pGBFast3PropWrite[1][1][1] = NULL;
++	memset( m_pGBFast3PropWrite, 0, sizeof( m_pGBFast3PropWrite ) );
+ 
+ 	pVMTKeyValues = new KeyValues( "EyeGlint" );
+ 	m_pGlintBuildMaterial = g_pMaterialSystem->CreateMaterial( "___glintbuildmaterial", pVMTKeyValues );
+@@ -560,13 +553,11 @@ void CStudioRender::ShutdownDebugMaterials( void )
+ 		if ( m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
+ 		{
+ 			m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
+-			m_pDepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
+ 		}
+ 
+ 		if ( m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] )
+ 		{
+ 			m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ]->DecrementReferenceCount();
+-			m_pSSAODepthWrite[ ( i & 0x4 ) >> 2 ][ ( i & 0x2 ) >> 1 ][ i & 0x1 ] = NULL;
+ 		}
+ 	}
+ 
