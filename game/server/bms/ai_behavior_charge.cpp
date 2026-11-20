@@ -118,55 +118,53 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 //-----------------------------------------------------------------------------
 bool CAI_ChargeBehavior::CanSelectSchedule( void )
 {
-	if ( !GetOuter()->IsInterruptable() )
-		return false;
-
-	if ( !GetEnemy() )
-		return false;
-
-	if ( GetOuter()->IsUnreachable( GetEnemy() ) )
-		return false;
-
-	if ( HasCondition( COND_ENEMY_OCCLUDED ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_NEW_ENEMY ) )
-		return false;
-
-	if ( !m_flChargeTimer.Expired() )
-		return false;
-
-	m_flChargeTimer.Start( 4.0f );
-
-	if ( GetOuter()->GetSquad() )
+	if ( GetOuter()->IsInterruptable() )
 	{
-		float flOurDistToEnemySqr = ( GetOuter()->GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr();
-		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pSquadMember = GetOuter()->GetSquad()->GetFirstMember( &iter ); pSquadMember; pSquadMember = GetOuter()->GetSquad()->GetNextMember( &iter ) )
-		{
-			if ( pSquadMember->IsAlive() == false || pSquadMember == GetOuter() )
-				continue;
+		if ( !GetEnemy() || GetOuter()->IsUnreachable( GetEnemy() ) )
+			return false;
 
-			if ( ( pSquadMember->GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr() < flOurDistToEnemySqr )
+		if ( HasCondition( COND_ENEMY_OCCLUDED ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_NEW_ENEMY ) )
+			return false;
+
+		if ( m_flChargeTimer.Expired() )
+		{
+			m_flChargeTimer.Start( 4.0f );
+
+			if ( GetOuter()->GetSquad() )
+			{
+				float flOurDistToEnemySqr = ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr();
+				AISquadIter_t iter;
+				for ( CAI_BaseNPC *pSquadMember = GetOuter()->GetSquad()->GetFirstMember( &iter ); pSquadMember; pSquadMember = GetOuter()->GetSquad()->GetNextMember( &iter ) )
+				{
+					if ( pSquadMember->IsAlive() == false || pSquadMember == GetOuter() )
+						continue;
+
+					if ( pSquadMember->GetAbsOrigin().DistToSqr( GetEnemy()->GetAbsOrigin() ) < flOurDistToEnemySqr )
+						return false;
+				}
+			}
+
+			if ( fabs( GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z ) > GetOuter()->StepHeight() )
 				return false;
+
+			Vector vecOrigin = GetOuter()->WorldSpaceCenter();
+			Vector vecDir = GetEnemy()->WorldSpaceCenter();
+			vecDir -= vecOrigin;
+			float flDist = VectorNormalize( vecDir );
+			if ( flDist > 128.0f && flDist < 512.0f )
+			{
+				if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) < 0.25f )
+					return false;
+
+				if ( !GetOuter()->OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
+					return false;
+
+				return IsValidPath();
+			}
 		}
 	}
 
-	if ( fabs( GetEnemy()->GetAbsOrigin().z - GetOuter()->GetAbsOrigin().z ) > GetOuter()->StepHeight() )
-		return false;
-
-	Vector vecDir = GetEnemy()->WorldSpaceCenter() - GetOuter()->WorldSpaceCenter();
-	float flDist = VectorNormalize( vecDir );
-	if ( flDist >= 512.0f )
-		return false;
-
-	if ( flDist <= 128.0f )
-		return false;
-
-	if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) < 0.25f )
-		return false;
-
-	if ( !GetOuter()->OccupyStrategySlotRange( SQUAD_SLOT_ATTACK1, SQUAD_SLOT_ATTACK2 ) )
-		return false;
-
-	return IsValidPath();
+	return false;
 }
 
 //-----------------------------------------------------------------------------
