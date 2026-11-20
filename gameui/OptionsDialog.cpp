@@ -57,7 +57,7 @@ COptionsDialog::COptionsDialog(vgui::Panel *parent) : PropertyDialog(parent, "Op
 	checkHap.Init("hap_HasDevice",true);
 	if(checkHap.GetBool())
 	{
-		AddPage(new COptionsSubHaptics(this), "#GameUI_Haptics_TabTitle");
+		AddPage(new COptionsSubHaptics(this, "OptionsSubHaptics"), "#GameUI_Haptics_TabTitle");
 	}
 	// NVNT END
 #endif

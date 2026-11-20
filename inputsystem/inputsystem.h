@@ -183,7 +183,7 @@ public:
 		InputAnalogActionData_t m_Data[STEAM_INPUT_MAX_COUNT];
 	};
 
-private:
+protected:
 	// Dispatches all joystick button events through the game's window procs
 	void ProcessEvent( UINT uMsg, WPARAM wParam, LPARAM lParam );
 
