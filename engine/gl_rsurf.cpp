@@ -4725,7 +4725,23 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 		skipLight = true;
 	}
 
-	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
+	bool bDepthOverride = false;
+	if ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 )
+	{
+		bDepthOverride = true;
+	}
+	else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+	{
+		bDepthOverride = true;
+	}
+	else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+	{
+		bDepthOverride = true;
+	}
+	if ( !skipLight )
+	{
+		skipLight = ( DepthMode != DEPTH_MODE_NORMAL );
+	}
 
 	void *pProxyData = baseentity ? baseentity->GetClientRenderable() : NULL;
 	float pOldColor[4];
@@ -4803,7 +4819,7 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 
 				// Store off the old color + alpha
 				ModulateMaterial( pMaterial, pOldColor );
-				if ( !skipLight && DepthMode == DEPTH_MODE_NORMAL )
+				if ( !skipLight )
 				{
 					pRenderContext->BindLightmapPage( materialSortInfoArray[batch.sortID].lightmapPageID );
 				}
