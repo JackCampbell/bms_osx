@@ -4845,7 +4845,7 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 		CUtlBuffer skyAmbientBuf;
 		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_worldBrushData.m_SkyAmbientCube ) ) )
 		{
-			memcpy( m_worldBrushData.m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_worldBrushData.m_SkyAmbientCube ) );
+			Q_memcpy( m_worldBrushData.m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_worldBrushData.m_SkyAmbientCube ) );
 		}
 	}
 #line 4776
