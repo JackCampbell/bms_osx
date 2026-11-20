@@ -10,20 +10,10 @@
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imaterialvar.h"
 #include "materialsystem/itexture.h"
+#include "c_material_countdown.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-class C_MaterialCountdown : public C_BaseEntity
-{
-public:
-	bool	m_bActive;
-	bool	m_bStarted;
-	float	m_flEndTime;
-	float	m_fLength;
-};
-
-C_MaterialCountdown *GetMaterialCountdown();
 
 class CProxyMaterialCountdown : public IMaterialProxy
 {

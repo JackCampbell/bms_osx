@@ -506,15 +506,18 @@ void ClientModeBlackMesaNormal::FireGameEvent( IGameEvent *event )
 		int iUserID = event->GetInt( "userid", -1 );
 		int iItemID = event->GetInt( "itemid", -1 );
 		C_BasePlayer *pPlayer = UTIL_PlayerByUserId( iUserID );
-		if ( pPlayer && pPlayer->IsPlayer() && pPlayer == GetLocalOrObservedPlayer() )
+		if ( pPlayer )
 		{
-			if ( iItemID == 26 || iItemID == 22 )
+			if ( pPlayer->IsPlayer() && pPlayer == GetLocalOrObservedPlayer() )
 			{
-				m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
-			}
-			else if ( iItemID == 23 )
-			{
-				m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+				if ( iItemID == 26 || iItemID == 22 )
+				{
+					m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+				}
+				else if ( iItemID == 23 )
+				{
+					m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+				}
 			}
 		}
 	}

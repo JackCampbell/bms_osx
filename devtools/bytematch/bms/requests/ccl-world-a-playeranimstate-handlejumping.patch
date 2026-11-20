@@ -1,0 +1,62 @@
+From: bms-ccl-world-a-r2
+Owner: bms-cb-weapons-r3 (game/shared/bms/bm_playeranimstate.cpp)
+Subject: HandleJumping source shape makes HandleJumping and CalcMainActivity strict-exact on both client and server
+
+In CBlackMesaPlayerAnimState::HandleJumping:
+1. Drop the redundant else-if(!m_bJumping) return false; after if (!(GetFlags() & FL_ONGROUND))
+   so GCC predicts the on-ground early return inline at the top as retail does.
+2. Invert if (!m_bHasJumpGestures) to if (m_bHasJumpGestures) with an if/else on curtime - m_flJumpStartTime > 0.5f
+   and a shared return true; to avoid GCC's branchless seta/add fold.
+
+Measured (i386/FASTAS=1, strict):
+- Client (client.so, .r3d): HandleJumping (383 B) and CalcMainActivity (808 B) strict-exact (+1,191 B; TU 24 77 -> 79/81, 0 regressions).
+- Server (server_srv.so, scc.sh): HandleJumping (383 B) and CalcMainActivity (838 B) strict-exact (+1,221 B; bm_playeranimstate.o 55 -> 57/62, 0 regressions).
+
+--- a/game/shared/bms/bm_playeranimstate.cpp
++++ b/game/shared/bms/bm_playeranimstate.cpp
+@@ -938,10 +938,6 @@
+ 			m_bJumping = true;
+ 			m_flJumpStartTime = gpGlobals->curtime;
+ 		}
+-	}
+-	else if ( !m_bJumping )
+-	{
+-		return false;
+ 	}
+ 
+ 	if ( m_bJumping )
+@@ -976,25 +972,20 @@
+ 	}
+ 	if ( m_bJumping )
+ 	{
+-		if ( !m_PoseParameterData.m_bHasJumpGestures )
++		if ( m_PoseParameterData.m_bHasJumpGestures )
+ 		{
+-			idealActivity = ACT_MP_JUMP;
+-			return true;
+-		}
+-
+-		if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
++			if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
++				idealActivity = ACT_MP_JUMP_FLOAT;
++			else
++				idealActivity = ACT_MP_JUMP_START;
++		}
++		else
+ 		{
+-			idealActivity = ACT_MP_JUMP_FLOAT;
+-			return true;
++			idealActivity = ACT_MP_JUMP;
+ 		}
+-
+-		idealActivity = ACT_MP_JUMP_START;
+ 		return true;
+ 	}
+-	else
+-	{
+-		return false;
+-	}
++	return false;
+ }
+ 
+ //-----------------------------------------------------------------------------
