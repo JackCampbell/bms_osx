@@ -256,6 +256,8 @@ private:
 		unsigned short		m_FirstShadow;	// The first shadow caster that cast on it
 		short m_Area;	// -1 if the renderable spans multiple areas.
 		signed char			m_TranslucencyCalculatedView;
+		Vector				m_vecBloatedAbsMins;
+		Vector				m_vecBloatedAbsMaxs;
 		unsigned char		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
 	};
 
