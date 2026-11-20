@@ -13,7 +13,8 @@ import argparse, collections, json, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
 sys.path.insert(0, os.path.join(HERE, '..', 'server'))
-from fnmatch_named import load_retail, obj_functions, retail_bytes, masked_eq, classify  # noqa: E402
+from fnmatch_named import (load_retail, obj_functions, retail_bytes, masked_eq, classify,  # noqa: E402
+                           strict_exact, target_misses, literal_misses)
 import mf  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
@@ -39,13 +40,15 @@ def main():
     ap.add_argument('--json')
     ap.add_argument('--tu', default='')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'server', 'obj_npc1'))
+    ap.add_argument('--masked-only', action='store_true',
+                    help='old metric: relocation-masked bytes only (no target/literal checks)')
     a = ap.parse_args()
     files = [l.strip() for l in open(LIST) if l.strip() and l.strip() not in EXCLUDE]
-    R = load_retail(RETAIL)
+    R = load_retail(RETAIL, targets=not a.masked_only)
     ours = {}
     for fn in sorted(os.listdir(a.objdir)):
         if fn.endswith('.o'):
-            for f in obj_functions(os.path.join(a.objdir, fn)):
+            for f in obj_functions(os.path.join(a.objdir, fn), refs=not a.masked_only):
                 ours.setdefault(f['name'], []).append((fn, f))
                 if CLONE.search(f['name']):
                     ours.setdefault(CLONE.sub(r'.\1', f['name']), []).append((fn, f))
@@ -68,14 +71,25 @@ def main():
             ph = 'own' if f['phase'] == 'text' else 'tail'
             rb = retail_bytes(R, f['srv'], f['size'])
             st, cls = 'missing', ''
+            masked_hit = False
             for objn, of in ours.get(f['name'], []) or ours.get(CLONE.sub(r'.\1', f['name']), []):
                 if of['size'] == f['size'] and masked_eq(rb, of['code'], of['mask']):
-                    st = 'exact'
-                    break
-                st = 'diff'
-                cls = ('sizediff_' if of['size'] != f['size'] else '') + classify(of['code'], rb) + f' ours={of["size"]}'
+                    masked_hit = True
+                    if a.masked_only or strict_exact(R, of, f['srv'], rb):
+                        st = 'exact'
+                        cls = ''
+                        break
+                    st = 'diff'
+                    tm, _ = target_misses(R, of, f['srv'], rb)
+                    cls = 'wrong_target' if tm else 'wrong_literal'
+                elif not masked_hit:
+                    st = 'diff'
+                    cls = ('sizediff_' if of['size'] != f['size'] else '') + classify(of['code'], rb) + f' ours={of["size"]}'
             c[ph + '_n'] += 1
             c[ph + '_b'] += f['size']
+            if masked_hit:
+                c['masked_x'] += 1
+                c['masked_xb'] += f['size']
             if st == 'exact':
                 c[ph + '_x'] += 1
                 c[ph + '_xb'] += f['size']
@@ -91,9 +105,10 @@ def main():
         out.append(dict(file=t['file'], counts=dict(c), rows=rows))
     n = tot['own_n'] + tot['tail_n']; x = tot['own_x'] + tot['tail_x']
     b = tot['own_b'] + tot['tail_b']; xb = tot['own_xb'] + tot['tail_xb']
+    extra = '' if a.masked_only else f" | masked-only {tot['masked_x']}/{n} ({tot['masked_xb']}/{b} B)"
     print(f"TOTAL own {tot['own_x']}/{tot['own_n']} fns {tot['own_xb']}/{tot['own_b']} B | "
           f"all {x}/{n} fns ({100.0 * x / max(n, 1):.1f}%) {xb}/{b} B ({100.0 * xb / max(b, 1):.1f}%) | "
-          f"full TUs {sum(1 for o in out if o['counts'].get('own_n',0)==o['counts'].get('own_x',0) and o['counts'].get('tail_n',0)==o['counts'].get('tail_x',0))}/{len(out)}")
+          f"full TUs {sum(1 for o in out if o['counts'].get('own_n',0)==o['counts'].get('own_x',0) and o['counts'].get('tail_n',0)==o['counts'].get('tail_x',0))}/{len(out)}{extra}")
     if a.json:
         json.dump(out, open(a.json, 'w'), indent=0)
 
