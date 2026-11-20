@@ -1,0 +1,53 @@
+--- a/inputsystem/inputsystem.h
++++ b/inputsystem/inputsystem.h
+@@ -102,8 +102,8 @@
+ 	// Steam Input
+ 	virtual bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY );
+ 	virtual bool IsSteamInputAvailable();
+-	virtual bool IsSteamControllerActive();
+-	virtual bool IsSteamControllerConnected() { return m_bControllersConnected; }
++	virtual bool IsSteamInputActive();
++	virtual bool IsSteamControllerActive() { return m_bControllersConnected; }
+ 	virtual int GetNumSteamControllersConnected();
+ 	virtual int RegisterDigitalAction( const char *pszActionName );
+ 	virtual int RegisterAnalogAction( const char *pszActionName );
+--- a/inputsystem/steamcontroller.cpp
++++ b/inputsystem/steamcontroller.cpp
+@@ -171,7 +171,7 @@
+ 
+ static void steam_input_show_bindings( const CCommand &args )
+ {
+-	if ( SteamInput() && g_pInputSystem->IsSteamControllerActive() )
++	if ( SteamInput() && g_pInputSystem->IsSteamInputActive() )
+ 	{
+ 		SteamInput()->ShowBindingPanel( g_pInputSystem->GetSteamControllerHandle( g_pInputSystem->GetLastActiveController() ) );
+ 	}
+@@ -184,7 +184,7 @@
+ 	return m_pSteamInput != NULL;
+ }
+ 
+-bool CInputSystem::IsSteamControllerActive()
++bool CInputSystem::IsSteamInputActive()
+ {
+ 	return m_bSteamInputInitialized && m_bControllersConnected;
+ }
+@@ -683,7 +683,7 @@
+ 
+ InputHandle_t CInputSystem::GetSteamControllerHandle( int nController )
+ {
+-	if ( IsSteamControllerConnected() )
++	if ( IsSteamControllerActive() )
+ 	{
+ 		if ( nController < m_nNumControllers )
+ 			return m_ControllerHandles[nController];
+--- a/inputsystem/inputsystem.cpp
++++ b/inputsystem/inputsystem.cpp
+@@ -870,7 +870,7 @@
+ 	m_pEngineServer->Con_NPrintf( 9, "  Raw Input supported? %s", m_bRawInputSupported ? "yes" : "no" );
+ 	m_pEngineServer->Con_NPrintf( 10, "  Last input source: %s", pszInputSource );
+ 
+-	if ( !IsSteamControllerActive() )
++	if ( !IsSteamInputActive() )
+ 		return;
+ 
+ 	InputActionSetHandle_t hActionSet = GetCurrentActionSetForController( 0 );
