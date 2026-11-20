@@ -37,7 +37,11 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 
 	SHADER_DRAW
 	{
+#ifdef _WIN32
+		int bNewVer = GetIntParam( NEW_VER, params, 0 ) > 0;
+#else
 		int bNewVer = ( NEW_VER != -1 ) && ( params[NEW_VER]->GetIntValue() > 0 );
+#endif
 
 		SHADOW_STATE
 		{
@@ -98,7 +102,6 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 			int width, height;
 			pShaderAPI->GetBackBufferDimensions( width, height );
 
-			float v[4];
 			float dX = 1.0f / width;
 			float dY = 1.0f / height;
 
@@ -120,6 +123,7 @@ BEGIN_VS_SHADER_FLAGS( Downsample, "Help for Downsample", SHADER_NOT_EDITABLE )
 			}
 			else
 			{
+				float v[4];
 				BindTexture( SHADER_SAMPLER0, BASETEXTURE, -1 );
 
 				v[0] = -dX;
