@@ -398,16 +398,16 @@ void CNPC_Xontroller::BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, c
 		activity = (Activity)ACT_XONTROLLER_ATTACK_HEAD;
 		break;
 
-	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
 		TelekinesisDelayTerminate();
-		RemoveGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+		RemoveGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
 		TelekinesisEndWithSelectedObjects();
 		StopParticleEffects( this );
 		return;
 
-	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
 		TelekinesisDelayTerminate();
-		RemoveGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
+		RemoveGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 		TelekinesisEndWithSelectedObjects();
 		StopParticleEffects( this );
 		return;
