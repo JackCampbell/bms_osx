@@ -402,7 +402,7 @@ int CNPC_AlienController::SelectSchedule()
 							if ( tr.m_pEnt == pEnt )
 							{
 								vecDir = vecEnemyEyes - vecCenter;
-								VectorNormalize( vecDir );
+								vecDir.NormalizeInPlace();
 
 								trace_t trEnemy;
 								UTIL_TraceLine( vecCenter, vecCenter + vecDir * 8192, MASK_SHOT_HULL, pEnt, COLLISION_GROUP_NONE, &trEnemy );
@@ -421,7 +421,10 @@ int CNPC_AlienController::SelectSchedule()
 									}
 
 									if ( !bTaken )
-										pCandidates[ nCandidates++ ] = pEnt;
+									{
+										pCandidates[ nCandidates ] = pEnt;
+										nCandidates++;
+									}
 								}
 							}
 						}
@@ -429,7 +432,7 @@ int CNPC_AlienController::SelectSchedule()
 				}
 			}
 
-			if ( nCandidates )
+			if ( nCandidates > 0 )
 				m_hChosenThrowObj = pCandidates[ RandomInt( 0, nCandidates - 1 ) ];
 		}
 	}
@@ -497,7 +500,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 				UTIL_TraceHull( vecOrigin, vecOrigin + Vector( 0, 0, 256 ), NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 				if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
 				{
-					activity = ( random->RandomInt( 1, 10 ) < 5 ) ? (Activity)ACT_CONTROLLER_ATTACK_HEAD : (Activity)ACT_CONTROLLER_ATTACK_BOTH;
+					activity = ( random->RandomInt( 1, 10 ) > 4 ) ? (Activity)ACT_CONTROLLER_ATTACK_BOTH : (Activity)ACT_CONTROLLER_ATTACK_HEAD;
 				}
 			}
 
@@ -621,10 +624,13 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			{
 				CNPC_Xort *pXort = dynamic_cast< CNPC_Xort * >( pEnt );
 				if ( pXort && FVisible( pXort ) && pXort->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED && pXort->IsAlive() )
-					pSlaves[ nSlaves++ ] = pXort;
+				{
+					pSlaves[ nSlaves ] = pXort;
+					nSlaves++;
+				}
 			}
 
-			if ( nSlaves )
+			if ( nSlaves > 0 )
 				m_hSelectedSlave = pSlaves[ RandomInt( 0, nSlaves - 1 ) ];
 
 			SetTarget( m_hSelectedSlave );
@@ -632,7 +638,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			if ( !m_hSelectedSlave )
 			{
 				TaskFail( "No one to take control over!" );
-				return;
+				break;
 			}
 
 			TaskComplete();
@@ -1199,10 +1205,12 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
 	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + vecOffset;
 
 	Vector vecDir = vecTarget - vecSrc;
-	VectorNormalize( vecDir );
-	vecDir.x += CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecDir.y += CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecDir.z += CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	vecDir.NormalizeInPlace();
+	Vector vecJitter;
+	vecJitter.x = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	vecJitter.y = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	vecJitter.z = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	vecDir += vecJitter;
 
 	QAngle angAngles;
 	VectorAngles( vecDir, angAngles );
