@@ -902,13 +902,16 @@ Vector C_BlackMesaPlayer::GetRagdollEyePosition( void )
 {
 	Vector vecOrigin = EyePosition();
 
-	if ( m_nRenderFX == kRenderFxRagdoll && m_hRagdoll.Get() )
+	if ( m_nRenderFX == kRenderFxRagdoll )
 	{
-		IRagdoll *pRagdoll = GetRepresentativeRagdoll();
-		if ( pRagdoll )
+		if ( m_hRagdoll.Get() )
 		{
-			vecOrigin = pRagdoll->GetRagdollOrigin();
-			vecOrigin.z += VEC_DEAD_VIEWHEIGHT_SCALED( this ).z;
+			IRagdoll *pRagdoll = GetRepresentativeRagdoll();
+			if ( pRagdoll )
+			{
+				vecOrigin = pRagdoll->GetRagdollOrigin();
+				vecOrigin.z += VEC_DEAD_VIEWHEIGHT_SCALED( this ).z;
+			}
 		}
 	}
 
