@@ -517,12 +517,9 @@ static void VoicePackChangedCallback( IConVar *var, const char *pOldValue, float
 
 	C_BaseEntity::SetAllowPrecache( true );
 
-	if ( strcmp( static_cast<ConVar *>( var )->GetString(), bm_killstreaks_voice_pack_file.GetDefault() ) )
+	if ( strcmp( static_cast<ConVar *>( var )->GetString(), bm_killstreaks_voice_pack_file.GetDefault() ) && !s_BlackMesaKillStreaks.LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() ) )
 	{
-		if ( !s_BlackMesaKillStreaks.LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() ) )
-		{
-			static_cast<ConVar *>( var )->SetValue( pOldValue );
-		}
+		static_cast<ConVar *>( var )->SetValue( pOldValue );
 	}
 
 	C_BaseEntity::SetAllowPrecache( false );
