@@ -8162,7 +8162,7 @@ CBaseEntity *CNPC_Gonarch::FindPhysicsObjectTarget( const PhysicsObjectCriteria_
 
 	// Cost is determined by distance to the object, modified by how "in line" it is with our target direction of travel
 	// Use the distance to the player as the base cost for throwing an object (avoids pushing things too close to the player)
-	float flLeastCost = ( criteria.bPreferObjectsAlongTargetVector ) ? criteria.pTarget->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) : Square( criteria.flRadius );
+	float flLeastCost = ( criteria.bPreferObjectsAlongTargetVector ) ? ( criteria.pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() : Square( criteria.flRadius );
 	float flCost;
 
 	AISightIter_t iter = (AISightIter_t)(-1);
@@ -8216,19 +8216,16 @@ CBaseEntity *CNPC_Gonarch::FindPhysicsObjectTarget( const PhysicsObjectCriteria_
 				continue;
 
 			// Calculate a "cost" to this object
-			Vector vecDelta = GetAbsOrigin() - vecObjCenter;
+			flDistSqr = ( GetAbsOrigin() - vecObjCenter ).LengthSqr();
 			flDot = DotProduct( vecDirToTarget, vecDirToObject );
 			
 			// Ignore things outside our allowed cone
-			if ( !sk_gonarch_spherical_viewcone.GetBool() )
-			{
-				if ( flDot < criteria.flTargetCone )
-					continue;
-			}
+			if ( !sk_gonarch_spherical_viewcone.GetBool() && flDot < criteria.flTargetCone )
+				continue;
 
 			// The more perpendicular we are, the higher the cost
 			float flCostScale = RemapValClamped( flDot, 1.0f, criteria.flTargetCone, 1.0f, 4.0f );
-			flCost = vecDelta.LengthSqr() * flCostScale;
+			flCost = flDistSqr * flCostScale;
 		}
 		else
 		{
