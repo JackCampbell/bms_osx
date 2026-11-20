@@ -1472,7 +1472,7 @@ void FileOpenDialog::OnSelectFolder()
 		Q_strncpy( pFullPath, pFileName, sizeof(pFullPath) );
 	}
 
-	if ( m_pFileList->GetSelectedItemsCount() == 0 && g_pFullFileSystem->FileExists( pFullPath ) )
+	if ( m_pFileList->GetSelectedItemsCount() == 0 && g_pFullFileSystem->IsDirectory( pFullPath ) )
 	{
 		// open the file!
 		SaveFileToStartDirContext( pFullPath );

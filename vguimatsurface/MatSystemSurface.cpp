@@ -1476,7 +1476,7 @@ int CMatSystemSurface::CreateNewTextureID( bool procedural /*=false*/, bool bSha
 
 void *CMatSystemSurface::GetTextureShareableHandle( int id )
 {
-	return TextureDictionary()->GetShareableHandle( id );
+	return (void *)TextureDictionary()->GetShareableHandle( id );
 }
 
 uint32 CMatSystemSurface::CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired )

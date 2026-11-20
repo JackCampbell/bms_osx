@@ -38,7 +38,7 @@ void COptionsSubHaptics::OnCommand(const char *command)
 	}
 
 }
-COptionsSubHaptics::COptionsSubHaptics(vgui::Panel *parent) : PropertyPage(parent, NULL)
+COptionsSubHaptics::COptionsSubHaptics(vgui::Panel *parent, const char *name) : PropertyPage(parent, name)
 {
 
 	m_pForceMasterPreLabel = new Label(this, "ForceMasterPreLabel", "#GameUI_Haptics_ForceMasterScale" );

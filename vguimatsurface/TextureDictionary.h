@@ -29,7 +29,11 @@ public:
 	virtual int CreateTextureByTexture( ITexture *pTexture, bool procedural = true, bool bShareable = false ) = 0;
 
 	// Shareable textures
+#ifdef _MSC_VER
 	virtual void *GetShareableHandle( int id ) = 0;
+#else
+	virtual unsigned int GetShareableHandle( int id ) = 0;
+#endif
 	virtual unsigned int CompareExchangeShareableTextureLock( int id, unsigned int nExpected, unsigned int nDesired ) = 0;
 	virtual unsigned int LoadShareableTextureLock( int id ) = 0;
 

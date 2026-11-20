@@ -1402,6 +1402,9 @@ void RichText::RecalculateLineBreaks()
 			hasWord = false;
 		}
 
+#ifdef _WIN32
+		flLineWidthSoFar += surface()->GetCharacterWidth( font, ch );
+#else
 		float w = 0;
 		wchar_t wchBefore = 0;
 		wchar_t wchAfter = 0;
@@ -1414,6 +1417,8 @@ void RichText::RecalculateLineBreaks()
 		float flabcA;
 		surface()->GetKernedCharWidth( font, ch, wchBefore, wchAfter, w, flabcA );
 		flLineWidthSoFar += w;
+#endif
+#line 1417
 	
 		// See if we've exceeded the width we have available, with 
 		if ( floor(flLineWidthSoFar + 0.6) + x > wide )
