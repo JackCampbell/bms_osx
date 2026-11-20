@@ -1930,49 +1930,53 @@ bool CAI_BaseMarine::CanThrowGrenade( const Vector &vecTarget )
 
 bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 {
-	if ( IsValidPoint( vecTarget ) )
+	if ( !IsValidPoint( vecTarget ) )
 	{
-		float flDist = ( EyePosition() - vecTarget ).Length();
-		if ( flDist >= 256 && flDist <= 2048 )
-		{
-			if ( m_pSquad && m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
-			{
-				// Don't check again for a while.
-				m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-
-				// Tell my squad members to clear out so I can get a grenade in
-				CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
-				return false;
-			}
-
-			Vector vecSrc = EyePosition();
-			if ( GetActiveWeapon() )
-			{
-				GetActiveWeapon()->GetAttachment( "muzzle", vecSrc );
-			}
-
-			ConVarRef sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity" );
-			float flSpeed = npc_marines_detenator_mp5_airspeed.GetFloat();
-			float flGravity = UTIL_ScaleForGravity( sk_detenator_mp5_gravity.GetFloat() );
-			Vector vecMins = -Vector( 16, 16, 16 );
-			Vector vecMaxs = Vector( 16, 16, 16 );
-
-			Vector vecThrow = VecCheckThrow( this, vecSrc, vecTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
-			if ( vecThrow.IsZero() )
-			{
-				m_vecAlternativeFireTarget = vec3_invalid;
-				m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-				return false;
-			}
-
-			m_vecAlternativeFireTarget = vecTarget;
-			m_flNextGrenadeCheck = gpGlobals->curtime + 0.25f;
-			return true;
-		}
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
 	}
 
-	m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-	return false;
+	float flDist = ( EyePosition() - vecTarget ).Length();
+	if ( flDist > 2048 || flDist < 256 )
+	{
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
+	}
+
+	if ( m_pSquad )
+	if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
+	{
+		// Don't check again for a while.
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+
+		// Tell my squad members to clear out so I can get a grenade in
+		CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
+		return false;
+	}
+
+	Vector vecSrc = EyePosition();
+	if ( GetActiveWeapon() )
+	{
+		GetActiveWeapon()->GetAttachment( "muzzle", vecSrc );
+	}
+
+	ConVarRef sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity" );
+	float flSpeed = npc_marines_detenator_mp5_airspeed.GetFloat();
+	float flGravity = UTIL_ScaleForGravity( sk_detenator_mp5_gravity.GetFloat() );
+	Vector vecMins = -Vector( 16, 16, 16 );
+	Vector vecMaxs = Vector( 16, 16, 16 );
+
+	Vector vecThrow = VecCheckThrow( this, vecSrc, vecTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
+	if ( vecThrow.IsZero() )
+	{
+		m_vecAlternativeFireTarget = vec3_invalid;
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
+	}
+
+	m_vecAlternativeFireTarget = vecTarget;
+	m_flNextGrenadeCheck = gpGlobals->curtime + 0.25f;
+	return true;
 }
 
 //-----------------------------------------------------------------------------
