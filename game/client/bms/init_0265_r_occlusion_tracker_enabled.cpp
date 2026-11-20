@@ -458,7 +458,8 @@ void COcclusionTracker::LevelInit()
 
 	for ( int i = 0; i < ARRAYSIZE( s_nCubeIndices ); i++ )
 	{
-		meshBuilder.FastIndex( s_nCubeIndices[i] );
+		meshBuilder.Index( s_nCubeIndices[i] );
+		meshBuilder.AdvanceIndex();
 	}
 
 	meshBuilder.End();
