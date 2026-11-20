@@ -204,12 +204,8 @@ void CAI_RotorWash::PhysicsPush( void )
 		if ( bAlreadyPushing )
 			continue;
 
-		float flMass = FLT_MAX;
-		if ( pShooter )
-		{
-			flMass = 1.0f;
-		}
-		else
+		float flMass = pShooter ? 1.0f : FLT_MAX;
+		if ( !pShooter )
 		{
 			// Don't try to push anything too big
 			IPhysicsObject *pPhysObject = pEntity->VPhysicsGetObject();
@@ -228,7 +224,8 @@ void CAI_RotorWash::PhysicsPush( void )
 		if ( flMass > flLightestMass )
 			continue;
 
-		Vector vecSpot = pEntity->BodyTarget( vecPhysicsOrigin );
+		Vector vecSpot;
+		vecSpot = pEntity->BodyTarget( vecPhysicsOrigin );
 
 		// Don't push things too far below our starting point (helps reduce through-roof cases w/o doing a trace)
 		if ( fabs( vecSpot.z - vecPhysicsOrigin.z ) > 96 )

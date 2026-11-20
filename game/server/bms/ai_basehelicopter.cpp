@@ -175,7 +175,9 @@ void CAI_BaseHelicopter::InputMoveSpecifiedSpeed( inputdata_t &inputdata )
 	}
 	else
 	{
-		vecVelocity = m_vecIdealDirection * inputdata.value.Float();
+		float flSpeed = inputdata.value.Float();
+		vecVelocity = m_vecIdealDirection;
+		vecVelocity *= flSpeed;
 	}
 
 	SetAbsVelocity( vecVelocity );
@@ -255,7 +257,7 @@ bool CAI_BaseHelicopter::ShouldGib( const CTakeDamageInfo &info )
 	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll )
 		return false;
 
-	return !IsMarkedForDeletion();
+	return !IsEFlagSet( EFL_KILLME );
 }
 
 void CAI_BaseHelicopter::SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways )
@@ -482,7 +484,8 @@ void CAI_BaseHelicopter::InputMoveTopSpeed( inputdata_t &inputdata )
 	}
 	else
 	{
-		vecVelocity = flSpeed * m_vecIdealDirection;
+		vecVelocity = m_vecIdealDirection;
+		vecVelocity *= flSpeed;
 	}
 
 	SetAbsVelocity( vecVelocity );
@@ -661,7 +664,8 @@ void Chopper_CreateChunk( CBaseEntity *pChopper, const Vector &vecChunkPos, cons
 
 void CAI_BaseHelicopter::CreateExplosion( bool bChunks, Vector vecPosition )
 {
-	if ( vecPosition.IsZero() && GetModelPtr() )
+	if ( vecPosition.IsZero() )
+	if ( GetModelPtr() )
 	{
 		matrix3x4_t matBone;
 		GetBoneTransform( random->RandomInt( 0, GetModelPtr()->numbones() ), matBone );

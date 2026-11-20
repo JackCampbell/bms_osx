@@ -309,10 +309,8 @@ void CAI_BaseZombie::IdleSound( void )
 		return;
 	}
 
-	if ( m_ActBusyBehavior.IsInsideActBusy() && !m_ActBusyBehavior.IsStopBusying() )
-		return;
-
-	EmitSound( "npc_zombie.Idle" );
+	if ( !m_ActBusyBehavior.IsInsideActBusy() || m_ActBusyBehavior.IsStopBusying() )
+		EmitSound( "npc_zombie.Idle" );
 }
 
 
@@ -1054,7 +1052,10 @@ bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 {
 	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
 
-	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 )
+	if ( m_iHealth > 0 )
+		return false;
+
+	if ( flDamageThreshold <= 0.5 )
 		return false;
 
 	if ( !( info.GetDamageType() & DMG_SLASH) )

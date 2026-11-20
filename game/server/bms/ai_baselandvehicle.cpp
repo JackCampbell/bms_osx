@@ -26,7 +26,7 @@ bool CAI_BaseLandVehicle::ShouldGib( const CTakeDamageInfo &info )
 	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll )
 		return false;
 
-	return !IsMarkedForDeletion();
+	return !IsEFlagSet( EFL_KILLME );
 }
 
 bool CAI_BaseLandVehicle::CurrentWeaponLOSCondition( const Vector &targetPos, bool bSetConditions )
@@ -85,10 +85,10 @@ bool CAI_BaseLandVehicle::FInAimCone( const Vector &vecSpot )
 	VectorAngles( vecSpot - EyePosition(), angles );
 	angles = TransformAnglesToLocalSpace( angles, EntityToWorldTransform() );
 
-	if ( angles.x >= m_flUnknownE50 && angles.x <= m_flUnknownE54 && angles.y >= m_flUnknownE58 && angles.y <= m_flUnknownE5C )
-		return BaseClass::FInViewCone( vecSpot );
+	if ( angles.x < m_flUnknownE50 || angles.x > m_flUnknownE54 || angles.y < m_flUnknownE58 || angles.y > m_flUnknownE5C )
+		return false;
 
-	return false;
+	return BaseClass::FInViewCone( vecSpot );
 }
 
 void CAI_BaseLandVehicle::StartTask( const Task_t *pTask )

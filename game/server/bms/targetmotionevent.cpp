@@ -39,7 +39,7 @@ IMotionEvent::simresult_e CTargetMotionEvent::Simulate( IPhysicsMotionController
 	{
 		Vector vecTarget = pTarget->BodyTarget( vecPosition );
 		Vector vecDir = vecVelocity;
-		VectorNormalize( vecDir );
+		vecDir.NormalizeInPlace();
 		Vector vecDelta = vecTarget - vecPosition;
 
 		if ( m_flAngularPrecision != 0.0f )
@@ -68,15 +68,16 @@ IMotionEvent::simresult_e CTargetMotionEvent::Simulate( IPhysicsMotionController
 
 		if ( m_flSpiralNoise_Mag != 0.0f && m_flSpiralNoise_Amp != 0.0f )
 		{
-			linear.x += m_flSpiralNoise_Mag * sin( gpGlobals->curtime * m_flSpiralNoise_Amp + m_flSpiralNoise_Offset );
-			linear.y += m_flSpiralNoise_Mag * cos( gpGlobals->curtime * m_flSpiralNoise_Amp + m_flSpiralNoise_Offset );
-			linear.z -= m_flSpiralNoise_Mag * cos( gpGlobals->curtime * m_flSpiralNoise_Amp + m_flSpiralNoise_Offset );
+			linear.x += m_flSpiralNoise_Mag * sin( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
+			linear.y += m_flSpiralNoise_Mag * cos( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
+			linear.z -= m_flSpiralNoise_Mag * cos( m_flSpiralNoise_Amp * gpGlobals->curtime + m_flSpiralNoise_Offset );
 		}
 	}
 
 	float flSpeed = VectorNormalize( linear );
-	flSpeed = MIN( flSpeed, m_flAirSpeed );
-	linear *= flInvDeltaTime * flSpeed;
+	flSpeed = Min( flSpeed, m_flAirSpeed );
+	linear *= flInvDeltaTime;
+	linear *= flSpeed;
 
 	return SIM_GLOBAL_ACCELERATION;
 }
