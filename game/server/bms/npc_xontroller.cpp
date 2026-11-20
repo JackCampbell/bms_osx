@@ -292,7 +292,8 @@ void CNPC_Xontroller::PainSound( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 bool CNPC_Xontroller::OverrideMove( float flInterval )
 {
-	BaseClass::OverrideMove( flInterval );
+	if ( !BaseClass::OverrideMove( flInterval ) )
+		return false;
 
 	if ( gpGlobals->curtime > m_flNextObstacleCheckTime )
 	{
@@ -623,7 +624,7 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 	if ( !pPhysics )
 		return false;
 
-	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
+	Vector vecEye = pViewer->GetViewOffset() + pViewer->GetAbsOrigin();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
@@ -633,14 +634,12 @@ bool CNPC_Xontroller::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnt
 
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt == pObject )
-	{
-		trace_t trBack;
-		UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-		return trBack.m_pEnt == pViewer;
-	}
+	if ( tr.m_pEnt != pObject )
+		return false;
 
-	return false;
+	trace_t trBack;
+	UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+	return trBack.m_pEnt == pViewer;
 }
 
 //-----------------------------------------------------------------------------
@@ -988,16 +987,16 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::RunTask( const Task_t *pTask )
 {
-	Activity activity;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
-		activity = (Activity)ACT_XONTROLLER_ATTACK_HANDS;
+		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS ) )
+			TaskComplete();
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
-		activity = (Activity)ACT_XONTROLLER_ATTACK_HEAD;
+		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD ) )
+			TaskComplete();
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
@@ -1005,12 +1004,12 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 		{
 			m_bTelekinesisHasRequestedDeferredDrop = false;
 			TaskFail( NO_TASK_FAILURE );
-			return;
+			break;
 		}
-
 		TelekinesisDelayUpdate();
 		UpdateTelekinesisAvoidanceBroadcast();
-		activity = (Activity)ACT_XONTROLLER_TELEKINESIS_THROW;
+		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW ) )
+			TaskComplete();
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
@@ -1018,24 +1017,22 @@ void CNPC_Xontroller::RunTask( const Task_t *pTask )
 		{
 			m_bTelekinesisHasRequestedDeferredDrop = false;
 			TaskFail( NO_TASK_FAILURE );
-			return;
+			break;
 		}
-
 		TelekinesisDelayUpdate();
-		activity = (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH;
+		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH ) )
+			TaskComplete();
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_MIND_CONTROL_WAVE:
-		activity = (Activity)ACT_XONTROLLER_MIND_CONTROL;
+		if ( !IsPlayingGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL ) )
+			TaskComplete();
 		break;
 
 	default:
 		BaseClass::RunTask( pTask );
-		return;
+		break;
 	}
-
-	if ( !IsPlayingGesture( activity ) )
-		TaskComplete();
 }
 
 //-----------------------------------------------------------------------------
@@ -1143,6 +1140,72 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_ENERGY_PROJECTILES_ENABLED:
+		if ( m_bIsAttackModeEnergyProjectilesEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		break;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_CLUSTER_PROJECTILES_ENABLED:
+		if ( m_bIsAttackModeClusterProjectilesEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		break;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_MIND_CONTROL_ENABLED:
+		if ( m_bIsAttackModeMindControlEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		break;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_TELEKINESIS_THROW_ENABLED:
+		if ( m_bIsAttackModeTelekinesisThrowEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		break;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_TELEKINESIS_SMASH_ENABLED:
+		if ( m_bIsAttackModeTelekinesisSmashEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		break;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_SUCCESS:
+		m_outputEventOnScriptedTelekinesisSuccess.FireOutput( this, this );
+		TaskComplete();
+		break;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE:
+		m_outputEventOnScriptedTelekinesisFailure.FireOutput( this, this );
+		TaskComplete();
+		break;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_MIND_CONTROL_SUCCESS:
+		m_outputEventOnScriptedMindControlSuccess.FireOutput( this, this );
+		TaskComplete();
+		break;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_MIND_CONTROL_FAILURE:
+		m_outputEventOnScriptedMindControlFailure.FireOutput( this, this );
+		TaskComplete();
+		break;
+
+	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
+		if ( !m_bIsGlowing )
+			m_bIsGlowing.GetForModify() = true;
+		TaskComplete();
+		break;
+
+	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_DISABLE:
+		m_bIsGlowing = false;
+		TaskComplete();
+		break;
+
 	case TASK_ANNOUNCE_ATTACK:
 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), 256, 2.5f, this );
 		EmitSound( "npc_sounds_alien_controller.Alert" );
@@ -1150,9 +1213,23 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
+		{
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( NO_TASK_FAILURE );
+				break;
+			}
+
+			SetLayerPlaybackRate( iLayer, sk_xontroller_aggression_scale.GetFloat() );
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+		}
+		break;
+
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
 		{
-			int iLayer = AddGesture( (Activity)( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS ? ACT_XONTROLLER_ATTACK_HANDS : ACT_XONTROLLER_ATTACK_HEAD ) );
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD );
 			if ( !IsValidLayer( iLayer ) )
 			{
 				TaskFail( NO_TASK_FAILURE );
@@ -1191,8 +1268,14 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_TO_THROW:
+		if ( TelekinesisSelectObjects( (int)pTask->flTaskData, m_flTelekinesisMinimumWeight, m_flTelekinesisMaximumWeight, m_flTelekinesisSearchRadius, true ) )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		break;
+
 	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_TO_SMASH:
-		if ( TelekinesisSelectObjects( (int)pTask->flTaskData, m_flTelekinesisMinimumWeight, m_flTelekinesisMaximumWeight, m_flTelekinesisSearchRadius, pTask->iTask == TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_TO_THROW ) )
+		if ( TelekinesisSelectObjects( (int)pTask->flTaskData, m_flTelekinesisMinimumWeight, m_flTelekinesisMaximumWeight, m_flTelekinesisSearchRadius, false ) )
 			TaskComplete();
 		else
 			TaskFail( NO_TASK_FAILURE );
@@ -1208,7 +1291,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 				SetLayerWeight( iLayer, 1.0f );
 				SetLayerPriority( iLayer, 1 );
 				m_flTelekinesisDelayRequestDuration = pTask->flTaskData;
-				DevMsg( "TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS: %f\n", pTask->flTaskData );
+				DevMsg( "TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS: %f\n", m_flTelekinesisDelayRequestDuration );
 				break;
 			}
 		}
@@ -1226,7 +1309,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 				SetLayerWeight( iLayer, 1.0f );
 				SetLayerPriority( iLayer, 1 );
 				m_flTelekinesisDelayRequestDuration = pTask->flTaskData;
-				DevMsg( "TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS: %f\n", pTask->flTaskData );
+				DevMsg( "TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS: %f\n", m_flTelekinesisDelayRequestDuration );
 				break;
 			}
 		}
@@ -1267,76 +1350,10 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_XEN_CONTROLLER_CHECK_HAS_OWNERSHIP_OVER_PAWNS:
-		if ( m_controlledPawnsList.Count() )
-			TaskComplete();
-		else
+		if ( !m_controlledPawnsList.Count() )
 			TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_SUCCESS:
-		m_outputEventOnScriptedTelekinesisSuccess.FireOutput( this, this );
-		TaskComplete();
-		break;
-
-	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE:
-		m_outputEventOnScriptedTelekinesisFailure.FireOutput( this, this );
-		TaskComplete();
-		break;
-
-	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_MIND_CONTROL_SUCCESS:
-		m_outputEventOnScriptedMindControlSuccess.FireOutput( this, this );
-		TaskComplete();
-		break;
-
-	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_MIND_CONTROL_FAILURE:
-		m_outputEventOnScriptedMindControlFailure.FireOutput( this, this );
-		TaskComplete();
-		break;
-
-	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_ENERGY_PROJECTILES_ENABLED:
-		if ( m_bIsAttackModeEnergyProjectilesEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
-			TaskComplete();
 		else
-			TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_CLUSTER_PROJECTILES_ENABLED:
-		if ( m_bIsAttackModeClusterProjectilesEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
 			TaskComplete();
-		else
-			TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_MIND_CONTROL_ENABLED:
-		if ( m_bIsAttackModeMindControlEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
-			TaskComplete();
-		else
-			TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_TELEKINESIS_THROW_ENABLED:
-		if ( m_bIsAttackModeTelekinesisThrowEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
-			TaskComplete();
-		else
-			TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_TELEKINESIS_SMASH_ENABLED:
-		if ( m_bIsAttackModeTelekinesisSmashEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
-			TaskComplete();
-		else
-			TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
-		if ( !m_bIsGlowing )
-			m_bIsGlowing.GetForModify() = true;
-		TaskComplete();
-		break;
-
-	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_DISABLE:
-		m_bIsGlowing = false;
-		TaskComplete();
 		break;
 
 	default:
