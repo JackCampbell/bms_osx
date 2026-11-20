@@ -2005,7 +2005,7 @@ void CNPC_XortEB::DispelAttack( void )
 
 			trace_t tr;
 			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), CONTENTS_SOLID | CONTENTS_MOVEABLE, this, COLLISION_GROUP_NONE, &tr );
-			if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+			if ( tr.DidHit() )
 			{
 				info.SetDamage( 0 );
 			}
@@ -2038,17 +2038,20 @@ void CNPC_XortEB::DispelAttack( void )
 
 			if ( flForce > 0 && flFalloff > 0 )
 			{
-				if ( pBCC->IsPlayer() && sk_xorteb_dispel_punch_angle.GetFloat() > 0 )
+				if ( pBCC->IsPlayer() )
 				{
-					QAngle angles;
-					VectorAngles( -vecDir, angles );
+					if ( sk_xorteb_dispel_punch_angle.GetFloat() > 0 )
+					{
+						QAngle angles;
+						VectorAngles( -vecDir, angles );
 
-					float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
-					QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
-					angPunch.z = clamp( angPunch.y, -flPunch, flPunch );
-					angPunch.x = -flPunch;
-					angPunch.y = 0;
-					pBCC->ViewPunch( angPunch );
+						float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
+						QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
+						angPunch.z = clamp( angPunch.y, -flPunch, flPunch );
+						angPunch.x = -flPunch;
+						angPunch.y = 0;
+						pBCC->ViewPunch( angPunch );
+					}
 				}
 
 				vecDir.x *= flForce;
