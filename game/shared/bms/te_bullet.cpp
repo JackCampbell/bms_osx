@@ -335,25 +335,23 @@ void FireWeaponBullets( C_BaseCombatCharacter *pShooter, const Vector &vOrigin, 
 		QAngle angAngles = pWeapon->GetAbsAngles();
 		pWeapon->GetAttachment( "ejectbrass", vecOrigin, angAngles );
 
-		int iWeapon = pWeapon->GetWeaponID();
-		switch ( iWeapon )
-		{
-		case WEAPON_MP5: pWeapon->EjectBrass( vecOrigin, angAngles, "mp5-primary-attack-thirdperson" ); break;
-		case WEAPON_SHOTGUN: pWeapon->EjectBrass( vecOrigin, angAngles, "shotgun-primary-attack-thirdperson" ); break;
-		default: pWeapon->EjectShell( vecOrigin, angAngles, 1 ); break;
-		}
+		const char *pszBrass = NULL;
+		switch ( pWeapon->GetWeaponID() ) {
+		case WEAPON_MP5: pszBrass = "mp5-primary-attack-thirdperson"; break;
+		case WEAPON_SHOTGUN: pszBrass = "shotgun-primary-attack-thirdperson"; break;
+		default: break; }
+		if ( pszBrass ) pWeapon->EjectBrass( vecOrigin, angAngles, pszBrass );
+		else pWeapon->EjectShell( vecOrigin, angAngles, 1 );
 	}
 }
 
 void C_TEWeaponBullets::PostDataUpdate( DataUpdateType_t updateType )
 {
 	C_BaseEntity *pEntity = m_hShooter.Get();
-	if ( !pEntity )
-		return;
-
-	C_BaseCombatCharacter *pShooter = pEntity->MyCombatCharacterPointer();
+	C_BaseCombatCharacter *pShooter = pEntity ? pEntity->MyCombatCharacterPointer() : NULL;
 	if ( !pShooter )
 		return;
+
 
 	m_vecAngles.z = 0;
 

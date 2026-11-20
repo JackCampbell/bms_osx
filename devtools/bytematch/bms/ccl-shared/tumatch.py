@@ -39,7 +39,7 @@ load_retail, obj_functions, retail_bytes, classify = FNM.load_retail, FNM.obj_fu
 strict_exact = FNM.strict_exact
 
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = os.environ.get('MAP', '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3e')
+MAP = os.environ.get('MAP', '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f')
 VT = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-shared.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')

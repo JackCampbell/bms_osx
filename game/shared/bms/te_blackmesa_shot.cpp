@@ -193,7 +193,17 @@ public:
 			}
 			else
 			{
-				UTIL_TraceLine( m_vecOrigin, vecEnd, MASK_SHOT, &traceFilter, &tr );
+				Ray_t ray;
+				ray.m_Delta.x = vecEnd.x - m_vecOrigin->x;
+				ray.m_Delta.z = vecEnd.z - m_vecOrigin->z;
+				ray.m_Delta.y = vecEnd.y - m_vecOrigin->y;
+				ray.m_IsSwept = ( ( ray.m_Delta.x * ray.m_Delta.x + ray.m_Delta.z * ray.m_Delta.z + ray.m_Delta.y * ray.m_Delta.y ) != 0 );
+				VectorClear( ray.m_Extents );
+				ray.m_pWorldAxisTransform = NULL;
+				ray.m_IsRay = true;
+				VectorClear( ray.m_StartOffset );
+				VectorCopy( m_vecOrigin.Get(), ray.m_Start );
+				UTIL_TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
 			}
 
 			if ( m_bDoTracers )

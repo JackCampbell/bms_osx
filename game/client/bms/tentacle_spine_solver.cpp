@@ -43,33 +43,37 @@ void CTentacleSpineSolver::BuildBones( Vector *pPos, Quaternion *pQ )
 
 	matrix3x4_t matParent = pEntity->EntityToWorldTransform();
 
-	Vector vecDir = m_vecPoints[m_nTipPoint] - m_vecPoints[0];
+	Vector vecPoint;
+	Vector vecForward;
 	Vector vecRight, vecUp;
-	VectorVectors( vecDir, vecRight, vecUp );
+	QAngle angles;
 
+	Vector *pPoints = m_vecPoints;
+	VectorVectors( pPoints[m_nTipPoint] - m_vecPoints[0], vecRight, vecUp );
+
+	Vector *pCurr = pPoints;
 	for ( int i = 0; i < m_nBones; i++ )
 	{
-		Vector vecPoint = m_vecPoints[i];
+		VectorCopy( *pCurr, vecPoint );
 		VectorITransform( vecPoint, matParent, pPos[i] );
 
-		Vector vecForward = m_vecPoints[i + 1] - vecPoint;
+		Vector *pNext = &m_vecPoints[i + 1];
+		vecForward = *pNext - vecPoint;
 		VectorNormalize( vecForward );
 
-		vecRight -= vecForward * DotProduct( vecForward, vecRight );
+		VectorMA( vecRight, -DotProduct( vecForward, vecRight ), vecForward, vecRight );
 		VectorNormalize( vecRight );
 
-		QAngle angles;
 		VectorAngles( vecForward, vecRight, angles );
-		QAngle angLocal = TransformAnglesToLocalSpace( angles, matParent );
-		AngleQuaternion( angLocal, pQ[i] );
+		AngleQuaternion( TransformAnglesToLocalSpace( angles, matParent ), pQ[i] );
 		AngleMatrix( angles, vecPoint, matParent );
+		pCurr = pNext;
 	}
 
-	Vector vecForward = m_vecPoints[m_nTipPoint] - m_vecPoints[m_nBones];
+	vecForward = pPoints[m_nTipPoint] - pPoints[m_nBones];
 	VectorNormalize( vecForward );
 
-	QAngle angles;
 	VectorAngles( vecForward, Vector( 0, 0, 1 ), angles );
 	QAngle angLocal = TransformAnglesToLocalSpace( angles, matParent );
-	AngleQuaternion( QAngle( angLocal.x, angLocal.y + 15.0f, angLocal.z + 90.0f ), pQ[m_nBones] );
+	AngleQuaternion( angLocal + QAngle( 0.0f, 15.0f, 90.0f ), pQ[m_nBones] );
 }

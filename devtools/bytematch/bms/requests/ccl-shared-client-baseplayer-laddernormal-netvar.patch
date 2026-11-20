@@ -1,0 +1,13 @@
+diff --git a/game/client/c_baseplayer.h b/game/client/c_baseplayer.h
+index a57ab0cb1..4d02a626b 100644
+--- a/game/client/c_baseplayer.h
++++ b/game/client/c_baseplayer.h
+@@ -553,7 +553,7 @@ private:
+ 	float			m_flSwimSoundTime;
+ 	bool			m_bHasWalkMovedSinceLastJump;
+ 	int				m_ladderSurfaceProps;
+-	Vector			m_vecLadderNormal;
++	CNetworkVector( m_vecLadderNormal );
+ 	
+ 	QAngle			m_vecOldViewAngles;
+ 
