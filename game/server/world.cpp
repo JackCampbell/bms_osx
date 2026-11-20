@@ -618,7 +618,7 @@ void CWorld::Precache( void )
 	InstallGameRules();
 	Assert( g_pGameRules );
 	g_pGameRules->Init();
-	GetBlackMesaGameInstanceData()->Init();
+	GetBlackMesaGameInstanceData().Init();
 
 	CSoundEnt::InitSoundEnt();
 
@@ -656,7 +656,7 @@ void CWorld::Precache( void )
 	W_Precache ();									// get weapon precaches
 	ClientPrecache();
 	g_pGameRules->Precache();
-	GetBlackMesaGameInstanceData()->Precache();
+	GetBlackMesaGameInstanceData().Precache();
 	// precache all temp ent stuff
 	CBaseTempEntity::PrecacheTempEnts();
 
