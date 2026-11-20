@@ -364,8 +364,6 @@ private:
 public: // HACKHACK
 	worldbrushdata_t	m_worldBrushData;
 
-	Vector				m_SkyAmbientCube[6];
-
 private:
 	// local name of current loading model
 	char				m_szLoadName[64];
@@ -4805,7 +4803,7 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 	{
 		for ( int i = 0; i < 6; i++ )
 		{
-			m_SkyAmbientCube[i].Init();
+			m_worldBrushData.m_SkyAmbientCube[i].Init();
 		}
 		for ( int i = 0; i < m_worldBrushData.numworldlights; i++ )
 		{
@@ -4814,15 +4812,15 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 			{
 				for ( int j = 0; j < 6; j++ )
 				{
-					m_SkyAmbientCube[j] = pLight->intensity;
+					m_worldBrushData.m_SkyAmbientCube[j] = pLight->intensity;
 				}
 				break;
 			}
 		}
 		CUtlBuffer skyAmbientBuf;
-		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_SkyAmbientCube ) ) )
+		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_worldBrushData.m_SkyAmbientCube ) ) )
 		{
-			memcpy( m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_SkyAmbientCube ) );
+			memcpy( m_worldBrushData.m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_worldBrushData.m_SkyAmbientCube ) );
 		}
 	}
 #line 4776
