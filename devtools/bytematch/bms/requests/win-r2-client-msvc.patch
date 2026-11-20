@@ -142,20 +142,6 @@ index 8b20f8631..35e91c61d 100644
 +#ifdef POSIX
  static_assert( sizeof( CTramControlScreen ) == 0x204, "retail operator new size" );
 +#endif
-diff --git a/game/client/bms/vgui_queuepanel.h b/game/client/bms/vgui_queuepanel.h
-index dd097b736..46688d1b5 100644
---- a/game/client/bms/vgui_queuepanel.h
-+++ b/game/client/bms/vgui_queuepanel.h
-@@ -36,7 +36,9 @@ public:
- 	void RefreshPanel( Panel *pPanel, float flAlpha );
- 
- private:
-+	#ifdef POSIX
- 	unsigned char m_QueueData0[0x160 - sizeof( Panel )];
-+#endif
- public:
- 	float m_flFadeInTime;
- 	float m_flHoldTime;
 diff --git a/game/client/hl2mp/hud_deathnotice.cpp b/game/client/hl2mp/hud_deathnotice.cpp
 index e03c2cdc8..8fcb691ec 100644
 --- a/game/client/hl2mp/hud_deathnotice.cpp

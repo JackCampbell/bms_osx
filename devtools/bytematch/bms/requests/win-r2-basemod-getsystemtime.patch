@@ -12,9 +12,9 @@ On Linux/POSIX this patch is a 100% no-op (exact same tokens and line numbers vi
 
 --- a/gameui/BlackMesa/BlackMesaBasePanel.cpp
 +++ b/gameui/BlackMesa/BlackMesaBasePanel.cpp
-@@ -31,7 +31,15 @@
- #include "filesystem.h"
+@@ -32,7 +32,15 @@
  #include "KeyValues.h"
+ #include "steam/steam_api.h"
  
 +#ifdef WIN32
 +#include "winlite.h"
@@ -24,11 +24,11 @@ On Linux/POSIX this patch is a 100% no-op (exact same tokens and line numbers vi
 +#else
  #include <sys/time.h>
 +#endif
-+#line 35
++#line 36
  
  // memdbgon must be the last include file in a .cpp file!!!
  #include "tier0/memdbgon.h"
-@@ -897,9 +905,16 @@
+@@ -883,9 +891,16 @@
  	// did we find any?
  	if ( fileNames.Count() > 0 )
  	{
@@ -41,7 +41,7 @@ On Linux/POSIX this patch is a 100% no-op (exact same tokens and line numbers vi
  		gettimeofday( &tm, NULL );
  		int index = (tm.tv_usec/1000) % fileNames.Count();
 +#endif
-+#line 903
++#line 889
  
  		if ( fileNames.IsValidIndex( index ) && fileNames[index] )
  		{

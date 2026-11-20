@@ -375,9 +375,18 @@ class Builder2(B.Builder):
                     lib_entries.append(("dep", d))
 
         print("== %s (%s -> %s, %s, %d sources)" % (mod_stem, m["type"], m["output"], proj, len(m["sources"])))
-        if self.a.clean and not dep and os.path.isdir(os.path.join(REPO, out)):
-            shutil.rmtree(os.path.join(REPO, out))
-        os.makedirs(os.path.join(REPO, out), exist_ok=True)
+        out_abs = os.path.join(REPO, out)
+        if self.a.clean and not dep and os.path.isdir(out_abs):
+            if os.path.islink(out_abs):
+                for entry in os.listdir(out_abs):
+                    ep = os.path.join(out_abs, entry)
+                    if os.path.isdir(ep) and not os.path.islink(ep):
+                        shutil.rmtree(ep)
+                    else:
+                        os.unlink(ep)
+            else:
+                shutil.rmtree(out_abs)
+        os.makedirs(out_abs, exist_ok=True)
         if dep and self.a.deps_existing:
             # Only compile if output .lib/.dll is missing
             if m["type"] == "lib":
