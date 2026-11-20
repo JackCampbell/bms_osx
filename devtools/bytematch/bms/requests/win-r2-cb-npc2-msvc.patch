@@ -1,0 +1,28 @@
+diff --git a/game/server/bms/npc_nihilanth_pylon.cpp b/game/server/bms/npc_nihilanth_pylon.cpp
+index 1559703dd..ef3af95c9 100644
+--- a/game/server/bms/npc_nihilanth_pylon.cpp
++++ b/game/server/bms/npc_nihilanth_pylon.cpp
+@@ -32,7 +32,7 @@ BEGIN_DATADESC( CNPC_NihilanthPylon )
+ 	DEFINE_OUTPUT( m_Crystal_Open, "OnCrystal_Open" ),
+ 	DEFINE_OUTPUT( m_Crystal_Closed, "OnCrystal_Closed" ),
+ 	DEFINE_INPUTFUNC( FIELD_VOID, "DangerWarning", InputDangerWarning ),
+-	DEFINE_FUNCTION( AnimThink ),
++	DEFINE_THINKFUNC( AnimThink ),
+ END_DATADESC()
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_snark.cpp b/game/server/bms/npc_snark.cpp
+index 28271f4b6..16cd7746c 100644
+--- a/game/server/bms/npc_snark.cpp
++++ b/game/server/bms/npc_snark.cpp
+@@ -59,8 +59,8 @@ private:
+ LINK_ENTITY_TO_CLASS( npc_snark, CNPC_Snark );
+ 
+ BEGIN_DATADESC( CNPC_Snark )
+-	DEFINE_FUNCTION( SnarkExplode ),
+-	DEFINE_FUNCTION( SnarkPreExplode ),
++	DEFINE_THINKFUNC( SnarkExplode ),
++	DEFINE_THINKFUNC( SnarkPreExplode ),
+ 	DEFINE_FIELD( m_hOwner, FIELD_EHANDLE ),
+ 	DEFINE_FIELD( m_fLifeTime, FIELD_FLOAT ),
+ END_DATADESC()
