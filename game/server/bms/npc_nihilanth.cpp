@@ -3910,10 +3910,12 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 	case NIHI_WT_CAMP:
 		LaunchBallzOut();
 		return;
-	}
 
-	myParams.lastsched = -1;
-	LaunchBallzOut();
+	default:
+		myParams.lastsched = -1;
+		LaunchBallzOut();
+		return;
+	}
 }
 int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 {
@@ -4752,22 +4754,17 @@ bool CNPC_Nihilanth::TelePropWave( int nCount, int nMax, float flRadius, NIHI_TE
 }
 bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 {
-	int nSpawn;
-	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime )
-	{
-		if ( !bForce )
-			return true;
+	if ( m_TelePropData.fNextSpawnTime > gpGlobals->curtime && !bForce )
+		return true;
 
-		nSpawn = m_TelePropData.listSpawnQueue.Count();
-	}
-	else
-	{
-		nSpawn = bForce ? m_TelePropData.listSpawnQueue.Count() : ( m_TelePropData.listSpawnQueue.Count() > 0 );
-	}
+	int nSpawn = m_TelePropData.listSpawnQueue.Count();
+	int nOne = ( nSpawn > 0 ) ? 1 : 0;
+	if ( !bForce )
+		nSpawn = nOne;
 
 	float flTimeToActivate = m_TelePropData.fTimeToActivate;
 	float flHalfTime = flTimeToActivate * 0.5f;
-	float flTimeToLive = sk_nihi_teleprop_time_to_live.GetFloat();
+	float flTimeToLive = sk_nihi_teleprop_time_to_live.GetFloat() + flTimeToActivate;
 	float flForceStart = sk_nihi_teloported_junk_launch_force_starting_p1.GetFloat();
 	float flForceEnd = sk_nihi_teloported_junk_launch_force_ending_p1.GetFloat();
 
@@ -4794,7 +4791,7 @@ bool CNPC_Nihilanth::TelePropProcessSpawnQueue( bool bForce )
 	for ( int i = 0; i < nSpawn; i++ )
 	{
 		NIHI_TELEPROP_SPAWN_t spawn = m_TelePropData.listSpawnQueue[i];
-		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flHalfTime, flTimeToLive + flTimeToActivate, flHalfTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
+		CNihiPortalsTeleProp::Shoot( this, spawn.vecPos, GetEnemy(), spawn.variant, flHalfTime, flTimeToLive, flHalfTime, spawn.fForceScale * flForceStart, flForceEnd * spawn.fForceScale );
 	}
 
 	m_TelePropData.listSpawnQueue.RemoveMultipleFromHead( nSpawn );
