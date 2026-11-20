@@ -163,8 +163,10 @@ void CNavMesh::GetEditVectors( Vector *pos, Vector *forward )
 		AngleVectors( player->EyeAngles() + player->GetPunchAngle(), forward );
 	}
 #else
-	Vector dir;
-	AngleVectors( player->EyeAngles() + player->GetPunchAngle(), forward );
+	QAngle angles;
+	player->GetAimAngles( angles );
+	AngleVectors( angles, forward );
+#line 169
 #endif
 
 	*pos = player->EyePosition();

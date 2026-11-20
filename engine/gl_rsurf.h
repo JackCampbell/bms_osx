@@ -31,7 +31,10 @@ struct VisibleFogVolumeInfo_t;
 struct LightmapUpdateInfo_t
 {
 	SurfaceHandle_t m_SurfHandle;
-	int				transformIndex;
+	int m_nDlightMask;
+	short m_nTransformIndex;
+	bool m_bNeedsLightmap;
+	bool m_bNeedsBumpmap;
 };
 
 struct LightmapTransformInfo_t
@@ -59,7 +62,7 @@ void R_Surface_LevelInit();
 void R_Surface_LevelShutdown();
 void R_SceneBegin( void );
 void R_SceneEnd( void );
-void R_BuildWorldLists( IWorldRenderList *pRenderList, WorldListInfo_t* pInfo, int iForceViewLeaf, const struct VisOverrideData_t* pVisData, bool bShadowDepth = false, float *pWaterReflectionHeight = NULL );
+void R_BuildWorldLists( IWorldRenderList *pRenderList, WorldListInfo_t* pInfo, int iForceViewLeaf, const struct VisOverrideData_t* pVisData, int nDepthMode = 0, float *pWaterReflectionHeight = NULL );
 void R_DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pRenderList, unsigned long flags, float waterZAdjust );
 
 void R_GetVisibleFogVolume( const Vector& vEyePoint, VisibleFogVolumeInfo_t *pInfo );

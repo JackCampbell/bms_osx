@@ -1190,11 +1190,11 @@ void CBaseEntity::EmitSoundVol( const char *soundname, float flVolume, float sou
 
 	EmitSound_t params;
 	params.m_pSoundName = soundname;
-	params.m_flVolume = flVolume;
-	params.m_nFlags = SND_CHANGE_VOL;
 	params.m_flSoundTime = soundtime;
 	params.m_pflSoundDuration = duration;
 	params.m_bWarnOnDirectWaveReference = true;
+	params.m_flVolume = flVolume;
+	params.m_nFlags = SND_CHANGE_VOL;
 
 	EmitSound( filter, entindex(), params );
 }

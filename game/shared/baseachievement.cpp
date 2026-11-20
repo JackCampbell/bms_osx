@@ -383,7 +383,9 @@ void CBaseAchievement::AwardAchievement()
 	if ( IsAchieved() )
 		return;
 
+	ShowProgressNotification();
 	m_pAchievementMgr->AwardAchievement( m_iAchievementID );
+#line 387
 }
 
 //-----------------------------------------------------------------------------

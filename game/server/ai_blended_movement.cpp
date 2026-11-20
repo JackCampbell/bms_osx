@@ -13,6 +13,8 @@
 #include "ai_navigator.h"
 #include "ai_moveprobe.h"
 #include "KeyValues.h"
+#include "scripted.h"
+#line 16
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -541,17 +543,17 @@ AIMotorMoveResult_t CAI_BlendedMotor::MoveGroundExecute( const AILocalMoveGoal_t
 
 	GetOuter()->m_flGroundSpeed = GetSequenceGroundSpeed( GetSequence());
 
-
-
-	/*
-	if (1 || flNewSpeed > GetIdealSpeed())
+	bool bBlended = true;
+	if ( CAI_ScriptedSequence *pCine = dynamic_cast<CAI_ScriptedSequence *>( move.pMoveTarget ) )
 	{
-		// DevMsg( "%6.2f : Speed %.1f : %.1f (%.1f) :  %d\n", gpGlobals->curtime, flNewSpeed, move.maxDist, move.transitionDist, GetOuter()->m_pHintNode != NULL );
-		// DevMsg( "%6.2f : Speed %.1f : %.1f\n", gpGlobals->curtime, flNewSpeed, GetIdealSpeed() );
+		if ( pCine->m_bNoBlendedMovement )
+			bBlended = false;
 	}
-	*/
-
-	SetMoveScriptAnim( flNewSpeed );
+	if ( bBlended )
+	{
+		SetMoveScriptAnim( flNewSpeed );
+	}
+#line 555
 
 	/*
 	if ((GetOuter()->m_debugOverlays & OVERLAY_NPC_SELECTED_BIT))

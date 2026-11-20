@@ -3032,6 +3032,10 @@ bool CAI_Navigator::SimplifyPath( bool bFirstForPath, float scanDist )
 {
 	AI_PROFILE_SCOPE(CAI_Navigator_SimplifyPath);
 	
+	if ( !GetOuter()->AllowPathSimplification() )
+		return false;
+#line 3035
+
 	if ( TestingSteering() || IsSimplifyPathDisabled() )
 		return false;
 

@@ -1431,9 +1431,12 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	}
 
 	// decay body/spine yaw
-	m_goalSpineYaw = m_goalSpineYaw * 0.8;
-	m_goalBodyYaw = m_goalBodyYaw * 0.8;
-	m_goalHeadCorrection = m_goalHeadCorrection * 0.8;
+	m_goalSpineYaw = Approach( 0.0f, m_goalSpineYaw, flInterval * 40.0f );
+	m_goalBodyYaw = Approach( 0.0f, m_goalBodyYaw, flInterval * 40.0f );
+	m_goalHeadCorrection.x = Approach( 0.0f, m_goalHeadCorrection.x, flInterval * 40.0f );
+	m_goalHeadCorrection.y = Approach( 0.0f, m_goalHeadCorrection.y, flInterval * 120.0f );
+	m_goalHeadCorrection.z = Approach( 0.0f, m_goalHeadCorrection.z, flInterval * 40.0f );
+#line 1437
 
 	// ARRGGHHH, this needs to be moved!!!!
 	SetAccumulatedYawAndUpdate( );
@@ -1590,9 +1593,9 @@ void CAI_BaseActor::MaintainLookTargets( float flInterval )
 	else
 	{
 		// no target, decay all head control direction
-		m_goalHeadDirection = m_goalHeadDirection * 0.8 + vHead * 0.2;
+		VectorLerp( m_goalHeadDirection, vHead, flInterval, m_goalHeadDirection );
 
-		m_goalHeadInfluence = MAX( m_goalHeadInfluence - 0.2, 0 );
+		m_goalHeadInfluence = MAX( m_goalHeadInfluence - flInterval * 2.0f, 0.0f );
 
 		VectorNormalize( m_goalHeadDirection );
 		UpdateHeadControl( vEyePosition + m_goalHeadDirection * 100, m_goalHeadInfluence, flInterval );
@@ -1793,13 +1796,11 @@ void CAI_BaseActor::OnStateChange( NPC_STATE OldState, NPC_STATE NewState )
 {
 	PlayExpressionForState( NewState );
 
-#ifdef HL2_EPISODIC
 	// If we've just switched states, ensure we stop any scenes that asked to be stopped
 	if ( OldState == NPC_STATE_IDLE )
 	{
 		RemoveActorFromScriptedScenes( this, true, true );
 	}
-#endif
 
 	BaseClass::OnStateChange( OldState, NewState );
 }

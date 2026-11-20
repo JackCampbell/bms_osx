@@ -97,7 +97,7 @@ void CTeamMarker::Draw()
 		Vector vecRight( vecViewRight.x, vecViewRight.y, 0.0f );
 		VectorNormalize( vecRight );
 
-		float flSize = g_flPlayerMarkerSize;
+		float flSize = g_flHeadIconSize;
 		Vector vecUp( 0.0f, 0.0f, 1.0f );
 
 		pRenderContext->Bind( m_pMaterial );

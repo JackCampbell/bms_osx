@@ -138,16 +138,16 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
-	case IMAGE_FORMAT_RGBA32323232F:
-		m_Size = 16;
+	case IMAGE_FORMAT_R16F:
+		m_Size = 2;
 		m_RShift = 0;
-		m_GShift = 32;
-		m_BShift = 64;
-		m_AShift = 96;
-		m_RMask = 0xFFFFFFFF;
-		m_GMask = 0xFFFFFFFF;
-		m_BMask = 0xFFFFFFFF;
-		m_AMask = 0xFFFFFFFF;
+		m_GShift = 0;
+		m_BShift = 0;
+		m_AShift = 0;
+		m_RMask = 0xFFFF;
+		m_GMask = 0x0;
+		m_BMask = 0x0;
+		m_AMask = 0x0;
 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
@@ -161,7 +161,20 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
 		m_GMask = 0xFFFF;
 		m_BMask = 0x0;
 		m_AMask = 0x0;
-		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
+		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
+		break;
+
+	case IMAGE_FORMAT_RGBA32323232F:
+		m_Size = 16;
+		m_RShift = 0;
+		m_GShift = 32;
+		m_BShift = 64;
+		m_AShift = 96;
+		m_RMask = 0xFFFFFFFF;
+		m_GMask = 0xFFFFFFFF;
+		m_BMask = 0xFFFFFFFF;
+		m_AMask = 0xFFFFFFFF;
+		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
 	case IMAGE_FORMAT_RGBA16161616F:
@@ -175,19 +188,6 @@ FORCEINLINE_PIXEL void CPixelWriter::SetPixelMemory( ImageFormat format, void* p
 		m_BMask = 0xFFFF;
 		m_AMask = 0xFFFF;
 		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT | PIXELWRITER_USING_16BIT_FLOAT_FORMAT;
-		break;
-
-	case IMAGE_FORMAT_R16F:
-		m_Size = 2;
-		m_RShift = 0;
-		m_GShift = 0;
-		m_BShift = 0;
-		m_AShift = 0;
-		m_RMask = 0xFFFF;
-		m_GMask = 0x0;
-		m_BMask = 0x0;
-		m_AMask = 0x0;
-		m_nFlags |= PIXELWRITER_USING_FLOAT_FORMAT;
 		break;
 
 	case IMAGE_FORMAT_RGBA8888:

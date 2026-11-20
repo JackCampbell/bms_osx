@@ -21,10 +21,6 @@
 
 using namespace vgui;
 
-// TU 210 (bms-ccl-shared) and TU 30 (bms_player_shared.cpp)
-extern C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
-extern void BmsPlayer_GetTeamColor( C_BlackMesaPlayer *pPlayer, Color &clrTeam );
-
 ConVar hud_item_bright_time( "hud_item_bright_time", "1", FCVAR_DEVELOPMENTONLY );
 ConVar hud_item_idle_time( "hud_item_idle_time", "3", FCVAR_DEVELOPMENTONLY );
 ConVar hud_item_fade_time( "hud_item_fade_time", "1", FCVAR_DEVELOPMENTONLY );
@@ -67,11 +63,11 @@ public:
 
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 		{
-			C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+			C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 			Color clrTeam;
 			if ( pPlayer )
 			{
-				BmsPlayer_GetTeamColor( pPlayer, clrTeam );
+				pPlayer->GetTeamColor( clrTeam );
 				m_cNormalColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cNormalColor.a() );
 				m_cBrightColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cBrightColor.a() );
 			}

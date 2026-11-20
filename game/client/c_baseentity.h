@@ -2294,7 +2294,7 @@ C_BaseEntity *CreateEntityByName( const char *className );
 
 #if !defined( NO_ENTITY_PREDICTION )
 
-#include "utlsortvector.h"
+#include "UtlSortVector.h"
 
 class CEntIndexLessFunc
 {

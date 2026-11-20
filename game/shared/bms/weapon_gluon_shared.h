@@ -123,7 +123,9 @@ public:
 	virtual const Vector &GetBulletSpread( WeaponAttackMode_t mode ) const;
 	virtual void	ItemPostFrame( void );
 	virtual void	PrimaryAttack( void );
+#ifndef CLIENT_DLL
 	virtual void	SecondaryAttack( void );
+#endif
 	virtual void	Drop( const Vector &vecVelocity );
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL );
 	virtual void	Precache( void );
