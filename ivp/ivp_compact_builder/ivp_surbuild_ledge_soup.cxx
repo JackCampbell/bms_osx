@@ -189,30 +189,27 @@ void IVP_SurfaceBuilder_Ledge_Soup::add_ledge_tree_to_convex_hull(class IVP_Comp
 }
 
 // todo(melvyn2) recreate using demcompiled version, much has changed
-// IVP_Compact_Ledge IVP_SurfaceBuilder_Ledge_Soup::build_root_convex_hull(){
 void IVP_SurfaceBuilder_Ledge_Soup::build_root_convex_hull(){
     IVV_Sphere *node = this->spheres_cluster[this->spheres_cluster[0].next].sphere;
 
     IVP_Compact_Recursive cr;
     add_ledge_tree_to_convex_hull(cr, node);
 
-    // if( this->parameters->force_convex_hull == NULL ) {
-    // something_1 = IVP_Compact_Recursive::compile();
-    // }
-    // else {
-    // IVP_Compact_Recursive::set_rekursive_convex_hull(); // not a typo
-    // something_1 = this->parameters->force_convex_hull
-    // }
-    // if ( something_1 != NULL ) {
-
-    // }
-    // return something_1;
-
-
-    IVP_Compact_Ledge *hull = cr.compile(); 
-    c_ledge_vec.add(hull);
-    node->compact_ledge = hull;
-    rec_spheres.add(node);
+	IVP_Compact_Ledge* hull;
+	if(parameters->force_convex_hull == 0)
+	{
+		hull = cr.compile();
+	}
+	else
+	{
+		cr.hull = parameters->force_convex_hull;
+		cr.set_rekursive_convex_hull();
+		hull = cr.hull;
+	}
+    
+	c_ledge_vec.add(hull);
+	node->compact_ledge = hull;
+	rec_spheres.add(node);
 }
 /* decompiled version for references:
 IVP_Compact_Ledge * __thiscall build_root_convex_hull(IVP_SurfaceBuilder_Ledge_Soup *this)
@@ -1434,11 +1431,11 @@ void IVP_SurfaceBuilder_Ledge_Soup::ledgetree_array_debug_output() {
     int i;
     for (i=0; i<this->number_of_nodes; i++) {
 	node = &nodes[i];
-	printf("Node %d (address: 0x%zx / %zd)\n", i, (size_t)node, (size_t)node);
+	printf("Node %d (address: 0x%x / %d)\n", i, (size_t)node, (size_t)node);
 	//node->center.print("     center ");
 	printf("        radius %.6f)\n", node->radius);
-	printf("         left branch offset: %zd (address: 0x%zx / %zd)\n", sizeof(*node), (size_t)(node+1), (size_t)(node+1));
-	printf("        right branch offset: %zd (address: 0x%zx / %zd)\n", (size_t)node->offset_right_node, (size_t)node+node->offset_right_node, (size_t)node+node->offset_right_node);
+	printf("         left branch offset: %d (address: 0x%x / %d)\n", sizeof(*node), (size_t)(node+1), (size_t)(node+1));
+	printf("        right branch offset: %d (address: 0x%x / %d)\n", (size_t)node->offset_right_node, (size_t)node+node->offset_right_node, (size_t)node+node->offset_right_node);
 	printf("\n");
     }
     // *** debugging END ********************************************************
@@ -1517,7 +1514,7 @@ void IVP_SurfaceBuilder_Ledge_Soup::convert_ledges_to_templates(IVP_U_BigVector<
 	    p->k[0] = cpp_array[j].k[0];
 	    p->k[1] = cpp_array[j].k[1];
 	    p->k[2] = cpp_array[j].k[2];
-		p->hesse_val = 0;
+	    // p->hesse_val = 0;
 	    points.add(p);
 	    //p->print();
 	}

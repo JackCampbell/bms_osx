@@ -22,6 +22,7 @@ $Project "vpklib"
 		$File	"packedstore.cpp"
 		$Folder	"Crypto"
 		{
+			$File	"$SRCDIR\common\crypto.cpp"
 			$File	"$SRCDIR\common\simplebitstring.cpp"
 		}
 	}
