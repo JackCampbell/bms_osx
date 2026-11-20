@@ -82,17 +82,17 @@ protected:
 		vgui::AnimationController *pController = vgui::GetAnimationController();
 		pController->CancelAnimation( this, "TextFGColor" );
 		pController->CancelAnimation( this, "TextBGColor" );
-		if ( nHealth >= m_nWarnIfLessThan )
-		{
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-		}
-		else
+		if ( nHealth < m_nWarnIfLessThan )
 		{
 			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
 			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
 			pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		}
+		else
+		{
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 		m_iHealth = nHealth;
 
