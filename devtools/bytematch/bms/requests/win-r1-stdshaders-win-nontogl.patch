@@ -1,0 +1,221 @@
+diff --git a/materialsystem/stdshaders/fxctmp9/skin_ps30.inc b/materialsystem/stdshaders/fxctmp9/skin_ps30.inc
+index 1ee9f4637..47e950ac3 100644
+--- a/materialsystem/stdshaders/fxctmp9/skin_ps30.inc
++++ b/materialsystem/stdshaders/fxctmp9/skin_ps30.inc
+@@ -391,7 +391,7 @@ public:
+ 		return ( 2560 * m_nCONVERT_TO_SRGB ) + ( 2560 * m_nCUBEMAP ) + ( 5120 * m_nSELFILLUM ) + ( 10240 * m_nSELFILLUMFRESNEL ) + ( 20480 * m_nFLASHLIGHT ) + ( 40960 * m_nLIGHTWARPTEXTURE ) + ( 81920 * m_nPHONGWARPTEXTURE ) + ( 163840 * m_nWRINKLEMAP ) + ( 327680 * m_nDETAIL_BLEND_MODE ) + ( 2293760 * m_nDETAILTEXTURE ) + ( 4587520 * m_nRIMLIGHT ) + ( 9175040 * m_nFLASHLIGHTDEPTHFILTERMODE ) + ( 27525120 * m_nFASTPATH_NOBUMP ) + ( 55050240 * m_nBLENDTINTBYBASEALPHA ) + ( 110100480 * m_nCASCADED_SHADOW_MAPPING ) + 0;
+ 	}
+ };
+-#define shaderStaticTest_skin_ps30 psh_forgot_to_set_static_CONVERT_TO_SRGB + psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_PHONGWARPTEXTURE + psh_forgot_to_set_static_WRINKLEMAP + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_RIMLIGHT + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_FASTPATH_NOBUMP + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + 0
++#define shaderStaticTest_skin_ps30 psh_forgot_to_set_static_CONVERT_TO_SRGB + psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_PHONGWARPTEXTURE + psh_forgot_to_set_static_WRINKLEMAP + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_RIMLIGHT + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_FASTPATH_NOBUMP + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + psh_forgot_to_set_static_CASCADED_SHADOW_MAPPING + 0
+ class skin_ps30_Dynamic_Index
+ {
+ private:
+@@ -634,7 +634,7 @@ public:
+ 		return ( 1 * m_nWRITEWATERFOGTODESTALPHA ) + ( 2 * m_nPIXELFOGTYPE ) + ( 4 * m_nNUM_LIGHTS ) + ( 20 * m_nWRITE_DEPTH_TO_DESTALPHA ) + ( 40 * m_nFLASHLIGHTSHADOWS ) + ( 80 * m_nPHONG_USE_EXPONENT_FACTOR ) + ( 160 * m_nCSM_MODE ) + ( 640 * m_nCSM_DEFERRED ) + ( 1280 * m_nPOM ) + 0;
+ 	}
+ };
+-#define shaderDynamicTest_skin_ps30 psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR + 0
++#define shaderDynamicTest_skin_ps30 psh_forgot_to_set_dynamic_WRITEWATERFOGTODESTALPHA + psh_forgot_to_set_dynamic_PIXELFOGTYPE + psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_WRITE_DEPTH_TO_DESTALPHA + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR + psh_forgot_to_set_dynamic_CSM_MODE + psh_forgot_to_set_dynamic_CSM_DEFERRED + psh_forgot_to_set_dynamic_POM + 0
+ 
+ static const ShaderComboInformation_t s_DynamicComboArray_skin_ps30[9] = 
+ {
+diff --git a/materialsystem/stdshaders/skin_dx9_helper.cpp b/materialsystem/stdshaders/skin_dx9_helper.cpp
+index bf91e3325..88d08d635 100644
+--- a/materialsystem/stdshaders/skin_dx9_helper.cpp
++++ b/materialsystem/stdshaders/skin_dx9_helper.cpp
+@@ -498,7 +498,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			SET_STATIC_VERTEX_SHADER( skin_vs30 );
+ 
+ 			int psh_forgot_to_set_static_RIMLIGHT = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( skin_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( skin_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT, bHasFlashlight );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM,  bHasSelfIllum && !bHasFlashlight );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL,  bHasSelfIllumFresnel && !bHasFlashlight );
+@@ -514,7 +518,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			SET_STATIC_PIXEL_SHADER_COMBO( FASTPATH_NOBUMP, pContextData->m_bFastPath );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( skin_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( skin_ps30 );
++#endif
+ 		}
+ #endif
+ 
+@@ -808,7 +816,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			SET_DYNAMIC_VERTEX_SHADER( skin_vs30 );
+ 
+ 			int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30_togl );
++#else
++			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30 );
++#endif
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITEWATERFOGTODESTALPHA, bWriteWaterFogToAlpha );
+@@ -817,7 +829,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( FLASHLIGHTSHADOWS, bFlashlightShadows );
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_MODE, nCSMMode );
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_DEFERRED, nCSMDerred );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_DYNAMIC_PIXEL_SHADER( skin_ps30_togl );
++#else
++			SET_DYNAMIC_PIXEL_SHADER( skin_ps30 );
++#endif
+ 
+ 			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+ 			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+diff --git a/materialsystem/stdshaders/sprite_dx9.cpp b/materialsystem/stdshaders/sprite_dx9.cpp
+index f35a3f4d6..aa762a221 100644
+--- a/materialsystem/stdshaders/sprite_dx9.cpp
++++ b/materialsystem/stdshaders/sprite_dx9.cpp
+@@ -114,7 +114,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ #define SHADER_USE_VERTEX_COLOR		1
+ #define SHADER_USE_CONSTANT_COLOR	2
+ 
+-	void SetSpriteCommonShadowState( unsigned int shaderFlags )
++	void SetSpriteCommonShadowState( unsigned int shaderFlags, IMaterialVar **params )
+ 	{
+ 		IShaderShadow *pShaderShadow = s_pShaderShadow;
+ 		s_pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+@@ -232,7 +232,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 			{
+ 				FogToFogColor();
+ 
+-				SetSpriteCommonShadowState( 0 );
++				SetSpriteCommonShadowState( 0, params );
+ 			}
+ 			DYNAMIC_STATE
+ 			{
+@@ -250,7 +250,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 				
+ 				FogToFogColor();
+ 
+-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
++				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
+ 			}
+ 			DYNAMIC_STATE
+ 			{
+@@ -269,7 +269,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 				
+ 				FogToBlack();
+ 
+-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
++				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
+ 			}
+ 			DYNAMIC_STATE
+ 			{
+@@ -287,7 +287,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 				
+ 				FogToFogColor();
+ 
+-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
++				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
+ 			}
+ 			DYNAMIC_STATE
+ 			{
+@@ -304,7 +304,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 				
+ 				FogToFogColor();
+ 
+-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
++				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
+ 			}
+ 			DYNAMIC_STATE
+ 			{
+@@ -321,7 +321,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 				
+ 				FogToBlack();
+ 
+-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
++				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
+ 			}
+ 			DYNAMIC_STATE
+ 			{
+@@ -345,7 +345,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 					
+ 					FogToBlack();
+ 
+-					SetSpriteCommonShadowState( flags );
++					SetSpriteCommonShadowState( flags, params );
+ 				}
+ 				DYNAMIC_STATE
+ 				{
+@@ -371,7 +371,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 					
+ 					FogToBlack();
+ 
+-					SetSpriteCommonShadowState( flags );
++					SetSpriteCommonShadowState( flags, params );
+ 				}
+ 				DYNAMIC_STATE
+ 				{
+@@ -427,7 +427,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
+ 				{
+ 					FogToBlack();
+ 
+-					SetSpriteCommonShadowState( flags );
++					SetSpriteCommonShadowState( flags, params );
+ 				}
+ 				DYNAMIC_STATE
+ 				{
+diff --git a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
+index 104aab8e1..bfa4f46bd 100644
+--- a/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
++++ b/materialsystem/stdshaders/vertexlitgeneric_dx9_helper.cpp
+@@ -1957,7 +1957,11 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 			SET_STATIC_VERTEX_SHADER( propshader_vs30 );
+ 
+ 			int psh_forgot_to_set_static_POM_SILHOUETTES = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( propshader_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( propshader_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bHasBump );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, bHasEnvmap );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( LIGHTWARPTEXTURE, bHasDiffuseWarp && !bHasSelfIllumFresnel );
+@@ -1975,7 +1979,11 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM_ENVMAPMASK_ALPHA, ( hasSelfIllumInEnvMapMask && ( bHasEnvmapMask ) ) );
+ 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL, bHasSelfIllumFresnel );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( propshader_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( propshader_ps30 );
++#endif
+ 
+ 			if ( bHasFlashlight )
+ 			{
+@@ -2358,13 +2366,24 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, fogIndex );
+ 		SET_DYNAMIC_VERTEX_SHADER( propshader_vs30 );
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( propshader_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( propshader_ps30 );
++#endif
++#if !defined( DX_TO_GL_ABSTRACTION )
++		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHT_VERTEX, lightState.m_bStaticLightVertex ? 1 : 0 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( FLASHLIGHTSHADOWS, bFlashlightShadows );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, propshader_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, propshader_ps30 );
++#endif
+ 
+ 		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+ 		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );

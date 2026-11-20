@@ -1,0 +1,545 @@
+diff --git a/materialsystem/stdshaders/gb4way.cpp b/materialsystem/stdshaders/gb4way.cpp
+index baff07dfc..e4847f2e1 100644
+--- a/materialsystem/stdshaders/gb4way.cpp
++++ b/materialsystem/stdshaders/gb4way.cpp
+@@ -143,3 +143,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				DECLARE_STATIC_PIXEL_SHADER( gb4way_gbuffer_ps30_togl );
++#else
++				DECLARE_STATIC_PIXEL_SHADER( gb4way_gbuffer_ps30 );
++#endif
+ 				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+@@ -148,3 +152,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
+ 				SET_STATIC_PIXEL_SHADER_COMBO( SEAMLESS, ( ( int ) bSeamlessMapping ) );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				SET_STATIC_PIXEL_SHADER( gb4way_gbuffer_ps30_togl );
++#else
++				SET_STATIC_PIXEL_SHADER( gb4way_gbuffer_ps30 );
++#endif
+ 
+@@ -293,5 +301,13 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gb4way_gbuffer_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gb4way_gbuffer_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gb4way_gbuffer_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gb4way_gbuffer_ps30 );
++#endif
+ 
+@@ -508,3 +524,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
++#else
++				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30 );
++#endif
+ 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
+@@ -521,3 +541,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
+ 				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				SET_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
++#else
++				SET_STATIC_PIXEL_SHADER( gb4way_ps30 );
++#endif
+ 
+@@ -791,3 +815,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gb4way_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gb4way_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
+@@ -799,3 +827,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, !pContextData->m_bTexturedPolys && pShaderAPI->GetPixelFogCombo() );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gb4way_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gb4way_ps30 );
++#endif
+ 
+diff --git a/materialsystem/stdshaders/gbbrush.cpp b/materialsystem/stdshaders/gbbrush.cpp
+index 8c805b46e..7d4d6e1e3 100644
+--- a/materialsystem/stdshaders/gbbrush.cpp
++++ b/materialsystem/stdshaders/gbbrush.cpp
+@@ -158,6 +158,14 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				DECLARE_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
++#else
++				DECLARE_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30 );
++#endif
+ 				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+ 				SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				SET_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
++#else
++				SET_STATIC_PIXEL_SHADER( gbbrush_gbuffer_ps30 );
++#endif
+ 
+@@ -326,6 +334,14 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_gbuffer_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_gbuffer_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_gbuffer_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_gbuffer_ps30 );
++#endif
+ 
+@@ -589,3 +605,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
++#else
++				DECLARE_STATIC_PIXEL_SHADER( gbbrush_ps30 );
++#endif
+ 				SET_STATIC_PIXEL_SHADER_COMBO( BASETEXTURE2, hasBaseTexture2 );
+@@ -606,3 +626,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
+ 				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 				SET_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
++#else
++				SET_STATIC_PIXEL_SHADER( gbbrush_ps30 );
++#endif
+ 
+@@ -947,3 +971,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbbrush_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+@@ -956,3 +984,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_ps30 );
++#endif
+ 
+diff --git a/materialsystem/stdshaders/gblight.cpp b/materialsystem/stdshaders/gblight.cpp
+index c2dc38b67..e6209fa95 100644
+--- a/materialsystem/stdshaders/gblight.cpp
++++ b/materialsystem/stdshaders/gblight.cpp
+@@ -110,3 +110,7 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gblight_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gblight_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( LIGHT_TYPE, nLightType );
+@@ -115,4 +119,10 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
+ 			SET_STATIC_PIXEL_SHADER_COMBO( INSIDE_TYPE, nInsideType );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			int psh_forgot_to_set_static_DX_TO_GL_ABSTRACTION = 0;
++#endif
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gblight_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gblight_ps30 );
++#endif
+ 		}
+@@ -148,3 +158,7 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_DYNAMIC_PIXEL_SHADER( gblight_ps30_togl );
++#else
++			DECLARE_DYNAMIC_PIXEL_SHADER( gblight_ps30 );
++#endif
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
+@@ -156,3 +170,7 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
+ 			SET_DYNAMIC_PIXEL_SHADER_COMBO( FORCE_DIFFUSE_ONLY, tempFORCE_DIFFUSE_ONLY );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_DYNAMIC_PIXEL_SHADER( gblight_ps30_togl );
++#else
++			SET_DYNAMIC_PIXEL_SHADER( gblight_ps30 );
++#endif
+ 
+diff --git a/materialsystem/stdshaders/gbprop.cpp b/materialsystem/stdshaders/gbprop.cpp
+index 9e1217635..b709ddd69 100644
+--- a/materialsystem/stdshaders/gbprop.cpp
++++ b/materialsystem/stdshaders/gbprop.cpp
+@@ -186,3 +186,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+@@ -190,3 +194,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHATEST2, bHasAlpha2Map );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
++#endif
+ 
+@@ -381,6 +389,14 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30 );
++#endif
+ 
+@@ -702,8 +718,20 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_VERTEX_SHADER( gbprop_vs30_togl );
++#else
++			DECLARE_STATIC_VERTEX_SHADER( gbprop_vs30 );
++#endif
+ 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, bTreeSway ? nTreeSwayMode : 0 );
+ 			SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_VERTEX_SHADER( gbprop_vs30_togl );
++#else
++			SET_STATIC_VERTEX_SHADER( gbprop_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
+@@ -726,3 +754,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 			int psh_forgot_to_set_static_NEW_SPECMAP = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gbprop_ps30 );
++#endif
+ 
+@@ -1137,3 +1169,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_vs30_togl );
++#else
++		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_vs30 );
++#endif
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, nVertexShaderStaticLightingVariant );
+@@ -1142,5 +1178,13 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, bMorphing );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, gbprop_vs30_togl );
++#else
++		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, gbprop_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
+@@ -1148,3 +1192,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_ps30 );
++#endif
+ 
+diff --git a/materialsystem/stdshaders/gbprop_debug.cpp b/materialsystem/stdshaders/gbprop_debug.cpp
+index e7d582fb3..87d69c4a9 100644
+--- a/materialsystem/stdshaders/gbprop_debug.cpp
++++ b/materialsystem/stdshaders/gbprop_debug.cpp
+@@ -177,3 +177,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
+@@ -181,3 +185,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHATEST2, pContextData->m_bHasAlpha2Map );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
++#endif
+ 
+@@ -344,6 +352,14 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_gbuffer_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_gbuffer_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, 0 );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30 );
++#endif
+ 
+@@ -646,8 +662,20 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
++#else
++			DECLARE_STATIC_VERTEX_SHADER( gbprop_debug_vs30 );
++#endif
+ 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, pContextData->m_bTreesSway ? nTreeSwayMode : 0 );
+ 			SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
++#else
++			SET_STATIC_VERTEX_SHADER( gbprop_debug_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gbprop_debug_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( POM, pContextData->m_bPom );
+@@ -671,3 +699,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 			int psh_forgot_to_set_static_NEW_SPECMAP = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gbprop_debug_ps30 );
++#endif
+ 
+@@ -1009,3 +1041,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
++#else
++		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30 );
++#endif
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+@@ -1014,5 +1050,13 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 		int vsh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30_togl );
++#else
++		SET_DYNAMIC_VERTEX_SHADER( gbprop_debug_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_debug_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbprop_debug_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
+@@ -1020,3 +1064,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 		int psh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30 );
++#endif
+ 
+diff --git a/materialsystem/stdshaders/gbskin.cpp b/materialsystem/stdshaders/gbskin.cpp
+index 37d30034c..635d728bf 100644
+--- a/materialsystem/stdshaders/gbskin.cpp
++++ b/materialsystem/stdshaders/gbskin.cpp
+@@ -138,3 +138,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++		DECLARE_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 		SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
+@@ -142,3 +146,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 		SET_STATIC_PIXEL_SHADER_COMBO( WEBBURN, bHasWebShader );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++		SET_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 
+@@ -263,6 +271,14 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_gbuffer_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_gbuffer_ps30 );
++#endif
+ 
+@@ -639,7 +655,19 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_STATIC_VERTEX_SHADER( gbskin_vs30_togl );
++#else
++		DECLARE_STATIC_VERTEX_SHADER( gbskin_vs30 );
++#endif
+ 		SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_STATIC_VERTEX_SHADER( gbskin_vs30_togl );
++#else
++		SET_STATIC_VERTEX_SHADER( gbskin_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_STATIC_PIXEL_SHADER( gbskin_ps30_togl );
++#else
++		DECLARE_STATIC_PIXEL_SHADER( gbskin_ps30 );
++#endif
+ 		SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
+@@ -659,3 +687,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 		int psh_forgot_to_set_static_MOSS = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_STATIC_PIXEL_SHADER( gbskin_ps30_togl );
++#else
++		SET_STATIC_PIXEL_SHADER( gbskin_ps30 );
++#endif
+ 
+@@ -954,3 +986,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_vs30_togl );
++#else
++		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_vs30 );
++#endif
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHTING, nVertexShaderStaticLightingVariant );
+@@ -959,5 +995,13 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, gbskin_vs30_togl );
++#else
++		SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, gbskin_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
+@@ -969,3 +1013,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
+ 		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_ps30 );
++#endif
+ 
+diff --git a/materialsystem/stdshaders/gbskin_debug.cpp b/materialsystem/stdshaders/gbskin_debug.cpp
+index cc2b199bd..7a20b0197 100644
+--- a/materialsystem/stdshaders/gbskin_debug.cpp
++++ b/materialsystem/stdshaders/gbskin_debug.cpp
+@@ -133,3 +133,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bIsAlphaTested );
+@@ -137,3 +141,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 			SET_STATIC_PIXEL_SHADER_COMBO( WEBBURN, bHasWebShader );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 
+@@ -291,6 +299,14 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, 0 );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER( gbskin_gbuffer_ps30 );
++#endif
+ 
+@@ -619,7 +635,19 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
++#else
++			DECLARE_STATIC_VERTEX_SHADER( gbskin_debug_vs30 );
++#endif
+ 			SET_STATIC_VERTEX_SHADER_COMBO( SEAMLESS, bSeamless );
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
++#else
++			SET_STATIC_VERTEX_SHADER( gbskin_debug_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
++#else
++			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
++#endif
+ 			SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
+@@ -640,3 +668,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 			int psh_forgot_to_set_static_MOSS = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 			SET_STATIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
++#else
++			SET_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
++#endif
+ 
+@@ -1021,3 +1053,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
++#else
++		DECLARE_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30 );
++#endif
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
+@@ -1026,5 +1062,13 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 		int vsh_forgot_to_set_dynamic_STATIC_LIGHTING = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30_togl );
++#else
++		SET_DYNAMIC_VERTEX_SHADER( gbskin_debug_vs30 );
++#endif
+ 
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
++#else
++		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30 );
++#endif
+ 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
+@@ -1036,3 +1080,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
++#if defined( DX_TO_GL_ABSTRACTION )
+ 		SET_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30_togl );
++#else
++		SET_DYNAMIC_PIXEL_SHADER( gbskin_debug_ps30 );
++#endif
+ 

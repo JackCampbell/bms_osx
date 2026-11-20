@@ -46,6 +46,10 @@ OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r1-pixelwriter-r16f-order.patch",
     "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes.patch",
     "devtools/bytematch/bms/requests/win-r1-convar-xorfloat-inplace.patch",
+    "devtools/bytematch/bms/requests/win-r1-cshader-index-ctor-args.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-inc-ctor-args.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-win-nontogl.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-win-nontogl.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
