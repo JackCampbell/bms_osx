@@ -686,43 +686,48 @@ BEGIN_VS_SHADER( Water_DX90,
 		Draw();
 	}
 
+	void DrawGBuffer( IMaterialVar** params, IShaderShadow* pShaderShadow, IShaderDynamicAPI* pShaderAPI, bool bReflection, bool bRefraction )
+	{
+		SHADOW_STATE
+		{
+			SetInitialShadowState();
+			pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION | VERTEX_NORMAL, 1, 0, 0 );
+
+			DECLARE_STATIC_VERTEX_SHADER( water_gbuffer_vs30 );
+			SET_STATIC_VERTEX_SHADER( water_gbuffer_vs30 );
+
+			DECLARE_STATIC_PIXEL_SHADER( water_gbuffer_ps30 );
+			SET_STATIC_PIXEL_SHADER( water_gbuffer_ps30 );
+
+			DisableFog();
+			pShaderShadow->EnableDepthTest( true );
+			pShaderShadow->EnableDepthWrites( true );
+			pShaderShadow->EnableSRGBWrite( false );
+			pShaderShadow->EnableAlphaWrites( false );
+		}
+		DYNAMIC_STATE
+		{
+			pShaderAPI->SetDefaultState();
+
+			int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
+
+			DECLARE_DYNAMIC_VERTEX_SHADER( water_gbuffer_vs30 );
+			SET_DYNAMIC_VERTEX_SHADER( water_gbuffer_vs30 );
+
+			DECLARE_DYNAMIC_PIXEL_SHADER( water_gbuffer_ps30 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+			SET_DYNAMIC_PIXEL_SHADER( water_gbuffer_ps30 );
+		}
+		Draw();
+	}
+
 	SHADER_DRAW
 	{
 		bool bUsingGBuffer = UsingGBuffer( params );
 		bool bForward = g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95;
-		if ( !bForward ) if ( bUsingGBuffer )
+		if ( !bForward && bUsingGBuffer )
 		{
-			SHADOW_STATE
-			{
-				SetInitialShadowState();
-				pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION | VERTEX_NORMAL, 1, 0, 0 );
-
-				DECLARE_STATIC_VERTEX_SHADER( water_gbuffer_vs30 );
-				SET_STATIC_VERTEX_SHADER( water_gbuffer_vs30 );
-
-				DECLARE_STATIC_PIXEL_SHADER( water_gbuffer_ps30 );
-				SET_STATIC_PIXEL_SHADER( water_gbuffer_ps30 );
-
-				DisableFog();
-				pShaderShadow->EnableDepthTest( true );
-				pShaderShadow->EnableDepthWrites( true );
-				pShaderShadow->EnableSRGBWrite( false );
-				pShaderShadow->EnableAlphaWrites( false );
-			}
-			DYNAMIC_STATE
-			{
-				pShaderAPI->SetDefaultState();
-
-				int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
-
-				DECLARE_DYNAMIC_VERTEX_SHADER( water_gbuffer_vs30 );
-				SET_DYNAMIC_VERTEX_SHADER( water_gbuffer_vs30 );
-
-				DECLARE_DYNAMIC_PIXEL_SHADER( water_gbuffer_ps30 );
-				SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
-				SET_DYNAMIC_PIXEL_SHADER( water_gbuffer_ps30 );
-			}
-			Draw();
+			DrawGBuffer( params, pShaderShadow, pShaderAPI, false, false );
 			return;
 		}
 

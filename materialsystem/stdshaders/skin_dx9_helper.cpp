@@ -800,8 +800,7 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
 			if ( bCSMEnabled && !nCSMDerred )
 			{
-				if ( nCSMMode > 2 )
-					nCSMMode = 2;
+				nCSMMode = ( nCSMMode > 2 ) ? 2 : nCSMMode;
 			}
 			else
 			{

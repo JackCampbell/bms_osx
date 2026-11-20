@@ -50,14 +50,13 @@ BEGIN_VS_SHADER( Cable_DX9,
 
 		bool bIsTranslucent = IsTranslucent( params );
 		bool bUsingGBuffer = UsingGBuffer( params );
+		int nGBufferMode = 2;
 		bool bForward = g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95;
 
-		int nGBufferMode;
 		if ( IsSnapshotting() )
 		{
-			if ( bUsingGBuffer && bIsTranslucent )
+			if ( bIsTranslucent && bUsingGBuffer )
 				return;
-			nGBufferMode = 2;
 		}
 		else
 		{
@@ -65,8 +64,13 @@ BEGIN_VS_SHADER( Cable_DX9,
 			ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 			bForward = bForward || nFixedLighting;
 			nGBufferMode = pShaderAPI->GetGBufferMode();
-			if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
-				return;
+			switch ( nGBufferMode )
+			{
+			case GPU_GBUFFER_MODE_ON:
+				if ( bIsTranslucent )
+					return;
+				break;
+			}
 		}
 
 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST );
@@ -237,15 +241,13 @@ BEGIN_VS_SHADER( Cable_DX9,
 					SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
 					SET_DYNAMIC_PIXEL_SHADER( gbcable_gbuffer_ps30 );
 
-					GPU_GBufferState_t state = pShaderAPI->GetGBufferState();
-					float flHalfLambert = 0.0f;
-					if ( state.m_bEnabled )
-						flHalfLambert = 64.0f;
+					const GPU_GBufferState_t &state = pShaderAPI->GetGBufferState();
+					int nHalfLambert = state.m_bEnabled ? 64 : 0;
 					float vGBufferParams[4];
 					vGBufferParams[0] = 0.694f;
 					vGBufferParams[1] = 0.0f;
 					vGBufferParams[2] = 0.0f;
-					vGBufferParams[3] = flHalfLambert;
+					vGBufferParams[3] = ( float )nHalfLambert;
 					pShaderAPI->SetPixelShaderConstant( 15, vGBufferParams, 1 );
 				
 				}
@@ -270,14 +272,38 @@ BEGIN_VS_SHADER( Cable_DX9,
 
 					static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
 					float vLightBufferParams[4];
+#ifdef _MSC_VER
+					if ( nGBufferMode != 0 )
+					{
+						ShaderViewport_t viewport;
+						pShaderAPI->GetViewports( &viewport, 1 );
+						vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+						vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+						vLightBufferParams[2] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[0];
+						vLightBufferParams[3] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[1];
+						pShaderAPI->SetPixelShaderConstant( 15, vLightBufferParams, 1 );
+						pShaderAPI->BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
+					}
+					else
+					{
+						ShaderViewport_t viewport;
+						pShaderAPI->GetViewports( &viewport, 1 );
+						vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+						vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+						vLightBufferParams[2] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[0];
+						vLightBufferParams[3] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[1];
+						pShaderAPI->SetPixelShaderConstant( 15, vLightBufferParams, 1 );
+						BindTexture( SHADER_SAMPLER4, pShaderAPI->GetGBufferTexLightDiff() );
+					}
+#else
 					if ( nGBufferMode == 0 )
 					{
 						ShaderViewport_t viewport;
 						pShaderAPI->GetViewports( &viewport, 1 );
 						vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
 						vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
-						vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
-						vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
+						vLightBufferParams[2] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[0];
+						vLightBufferParams[3] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[1];
 						pShaderAPI->SetPixelShaderConstant( 15, vLightBufferParams, 1 );
 						BindTexture( SHADER_SAMPLER4, pShaderAPI->GetGBufferTexLightDiff() );
 					}
@@ -287,11 +313,12 @@ BEGIN_VS_SHADER( Cable_DX9,
 						pShaderAPI->GetViewports( &viewport, 1 );
 						vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
 						vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
-						vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
-						vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
+						vLightBufferParams[2] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[0];
+						vLightBufferParams[3] = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vLightBufferParams[1];
 						pShaderAPI->SetPixelShaderConstant( 15, vLightBufferParams, 1 );
 						pShaderAPI->BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
 					}
+#endif
 				
 				}
 			}
