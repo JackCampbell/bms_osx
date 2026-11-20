@@ -1200,7 +1200,7 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_bIsSprinting = false;
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
-	m_hLadder = NULL;
+	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
@@ -1211,11 +1211,7 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	UseClientSideAnimation();
 
 	m_angEyeAngles.Init();
-	m_recoilPunchAngles.Init();
-	m_recoilPositionOffset.Init();
-	m_recoilStartTime = 0.0f;
-	m_flRecoilSnapTime = 0.0f;
-	m_angRecoilSnap.Init();
+	ClearRecoil( false );
 	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
 	m_pUnderwaterEffect = NULL;
