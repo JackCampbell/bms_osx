@@ -1320,16 +1320,21 @@ void CStaticPropMgr::UpdatePropVisibility( int nIndex, int nVisible )
 		if ( prop.LeafCount() == 0 )
 		{
 			prop.CleanUpRenderHandle();
-			continue;
 		}
-
-		if ( prop.RenderHandle() == INVALID_CLIENT_RENDER_HANDLE )
+		else
 		{
-			clientleafsystem->CreateRenderableHandle( &prop, true );
-			ClientRenderHandle_t handle = prop.RenderHandle();
-			clientleafsystem->AddRenderableToLeaves( handle, prop.LeafCount(), (unsigned short*)&m_StaticPropLeaves[prop.FirstLeaf()] );
+			if ( prop.RenderHandle() == INVALID_CLIENT_RENDER_HANDLE )
+			{
+				clientleafsystem->CreateRenderableHandle( &prop, true );
+				ClientRenderHandle_t handle = prop.RenderHandle();
+				clientleafsystem->AddRenderableToLeaves( handle, prop.LeafCount(), (unsigned short*)&m_StaticPropLeaves[prop.FirstLeaf()] );
+				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
+			}
+			else
+			{
+				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
+			}
 		}
-		clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
 	}
 #endif
 }

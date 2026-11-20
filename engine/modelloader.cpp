@@ -1667,6 +1667,7 @@ static void CheckSurfaceLighting( SurfaceHandle_t surfID, worldbrushdata_t *pBru
 				ColorRGBExp32 *pLightmapOverwrite = pLighting->m_pSamples + (i * offset);
 				memcpy( pLightmapOverwrite, pLightmapOverwrite+offset, offset * sizeof(*pLightmapOverwrite) );
 				pLighting->m_nStyles[i] = pLighting->m_nStyles[i+1];
+				pLighting->m_pSamples[-(i+1)] = pLighting->m_pSamples[-(i+2)];
 			}
 			// mark end lightstyle as removed, decrement max index
 			pLighting->m_nStyles[maxLightmapIndex] = 255;
