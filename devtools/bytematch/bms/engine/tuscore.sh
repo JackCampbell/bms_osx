@@ -14,7 +14,7 @@ for o in "$@"; do
     "$PY" "$L/devtools/bytematch/bms/linux/fnmatch_named.py" --quiet --no-search --json "$D/r.json" "$R/engine_srv.so" "$D" > /dev/null
   else
     "$PY" "$L/devtools/bytematch/bms/linux/fnmatch_named.py" --quiet --no-search \
-      --retail-map "${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3c}" \
+      --retail-map "${MAP:-/Volumes/Storage/sco/bms-survey/symbols/out/26713286/engine.lnx.map.r3e}" \
       --json "$D/r.json" "$R/engine.so" "$D" > /dev/null
   fi
   "$PY" - "$D/r.json" "$o" "${LIST:-0}" <<'EOF'

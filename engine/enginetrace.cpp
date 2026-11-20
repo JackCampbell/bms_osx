@@ -2073,8 +2073,7 @@ void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter 
 
 	CM_ClearTrace( pTrace );
 
-#define TRACE_VECTOR_OK( v ) ( (v).IsValid() & ( (v) != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) ) )
-	if ( !TRACE_VECTOR_OK( ray.m_Delta ) || !TRACE_VECTOR_OK( ray.m_Extents ) || !TRACE_VECTOR_OK( ray.m_Start ) || !TRACE_VECTOR_OK( ray.m_StartOffset ) )
+	if ( !ray.m_Delta.IsValid() || !ray.m_Extents.IsValid() || !ray.m_Start.IsValid() || !ray.m_StartOffset.IsValid() )
 	{
 		static int nWarnings = 10;
 		if ( nWarnings )
@@ -2085,7 +2084,7 @@ void CEngineTrace::TraceRay( const Ray_t &ray, unsigned int fMask, ITraceFilter 
 			DevWarning( "***************************************************\n" );
 			DevWarning( "***************************************************\n" );
 			DevWarning( "REPORT THIS! CEngineTrace::TraceRay is tracing against NaN! (%d || %d || %d || %d )\n",
-				!TRACE_VECTOR_OK( ray.m_Delta ), !TRACE_VECTOR_OK( ray.m_Extents ), !TRACE_VECTOR_OK( ray.m_Start ), !TRACE_VECTOR_OK( ray.m_StartOffset ) );
+				!ray.m_Delta.IsValid(), !ray.m_Extents.IsValid(), !ray.m_Start.IsValid(), !ray.m_StartOffset.IsValid() );
 			DevWarning( "***************************************************\n" );
 			DevWarning( "***************************************************\n" );
 			DevWarning( "***************************************************\n" );
