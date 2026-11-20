@@ -732,14 +732,13 @@ bool CInputSystem::GetAnalogActionData( int nController, int nAction, InputAnalo
 
 InputHandle_t CInputSystem::GetSteamControllerHandle( int nController )
 {
-	if ( IsSteamControllerActive() )
-	{
-		if ( nController < m_nNumControllers )
-			return m_ControllerHandles[nController];
+	if ( !IsSteamControllerActive() )
+		return 0;
 
-		DWarning( "SteamInput", 1, "GetSteamControllerHandle failed: Invalid controller index '%d'.\n", nController );
-	}
+	if ( nController < m_nNumControllers )
+		return m_ControllerHandles[nController];
 
+	DWarning( "SteamInput", 1, "GetSteamControllerHandle failed: Invalid controller index '%d'.\n", nController );
 	return 0;
 }
 
