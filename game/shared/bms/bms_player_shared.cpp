@@ -1024,6 +1024,12 @@ public:
 	DECLARE_CLASS( C_TEPlayerAnimEvent, C_BaseTempEntity );
 	DECLARE_CLIENTCLASS();
 
+	C_TEPlayerAnimEvent()
+	{
+		m_iEvent = 0;
+		m_nData = 0;
+	}
+
 	virtual void PostDataUpdate( DataUpdateType_t updateType )
 	{
 		C_BlackMesaPlayer *pPlayer = dynamic_cast< C_BlackMesaPlayer * >( m_hPlayer.Get() );
