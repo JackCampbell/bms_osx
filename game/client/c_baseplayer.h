@@ -553,7 +553,7 @@ private:
 	float			m_flSwimSoundTime;
 	bool			m_bHasWalkMovedSinceLastJump;
 	int				m_ladderSurfaceProps;
-	Vector			m_vecLadderNormal;
+	CNetworkVector( m_vecLadderNormal );
 	
 	QAngle			m_vecOldViewAngles;
 
