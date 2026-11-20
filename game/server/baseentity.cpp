@@ -4872,9 +4872,11 @@ void CBaseEntity::PrecacheModelComponents( int nModelIndex )
 				{
 					mstudioevent_t *pEvent = seq.pEvent( j );
 
+					int nEvent = ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pEvent->event )[1] : pEvent->event;
 					if ( !( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) || ( pEvent->type & AE_TYPE_CLIENT ) )
 					{
-						if ( pEvent->event == AE_CL_CREATE_PARTICLE_EFFECT )
+						if ( nEvent == AE_CL_CREATE_PARTICLE_EFFECT )
+#line 4878
 						{
 							char token[256];
 							const char *pOptions = pEvent->pszOptions();
