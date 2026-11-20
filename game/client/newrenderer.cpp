@@ -2442,6 +2442,11 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
 	pRenderContext->PopRenderTargetAndViewport();
 }
 
+static inline bool IsPointLightOutside( Vector vecOrigin, float flRadius, Vector vecEye, float flZNear, float flThreshold )
+{
+	return nr_debug_lights_mesh.GetBool() || ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold <= ( vecOrigin - vecEye ).LengthSqr() && !nr_debug_lights_mesh_fullscreen.GetBool() );
+}
+
 void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID )
 {
 	VPROF_BUDGET( "CNewRenderer::UpdatePerCamera", "DEFERRED_LIGHTS" );
@@ -2487,9 +2492,7 @@ void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, 
 		if ( nr_debug_cull_deferred_lights.GetBool() && !m_PointLights[i]->m_bDrawnThisFrame )
 			continue;
 
-		float flRadius = m_PointLights[i]->m_flRange;
-		Vector vecOrigin = m_PointLights[i]->m_vecOrigin;
-		if ( nr_debug_lights_mesh.GetBool() || ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold <= ( vecOrigin - vecEye ).LengthSqr() && !nr_debug_lights_mesh_fullscreen.GetBool() ) )
+		if ( IsPointLightOutside( m_PointLights[i]->m_vecOrigin, m_PointLights[i]->m_flRange, vecEye, flZNear, flThreshold ) )
 			m_VisiblePointLights0[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
 		else
 			m_VisiblePointLights1[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
@@ -2526,9 +2529,7 @@ void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, 
 			}
 		}
 
-		float flRadius = m_PointLightList0[i]->m_flRange;
-		Vector vecOrigin = m_PointLightList0[i]->m_vecOrigin;
-		if ( nr_debug_lights_mesh.GetBool() || ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold <= ( vecOrigin - vecEye ).LengthSqr() && !nr_debug_lights_mesh_fullscreen.GetBool() ) )
+		if ( IsPointLightOutside( m_PointLightList0[i]->m_vecOrigin, m_PointLightList0[i]->m_flRange, vecEye, flZNear, flThreshold ) )
 			m_VisiblePointLights0[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
 		else
 			m_VisiblePointLights1[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
@@ -3497,9 +3498,9 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 		face.m_vecOrigin = vecDebugPos;
 	}
 
+	Vector vecAngles;
 	if ( gb_flashlight_angles_override.GetInt() == 1 )
 	{
-		Vector vecAngles;
 		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
 		VectorNormalize( vecAngles );
 		light.m_vecDirection = vecAngles;
@@ -3508,15 +3509,15 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	}
 	else if ( gb_flashlight_angles_override.GetInt() == 2 )
 	{
-		Vector vecAngles;
 		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
-		face.m_angAngles.Init( vecAngles.x, vecAngles.y, vecAngles.z );
+		face.m_angAngles.x = vecAngles.x;
+		face.m_angAngles.y = vecAngles.y;
+		face.m_angAngles.z = vecAngles.z;
 		angles = face.m_angAngles;
 		Vector vecDebugDir;
 		AngleVectors( angles, &vecDebugDir );
-		VectorNormalize( vecDebugDir );
-		light.m_vecDirection = vecDebugDir;
-		VectorNormalize( light.m_vecDirection );
+		vecDebugDir.NormalizeInPlace();
+		light.m_vecDirection = vecDebugDir.Normalized();
 	}
 
 	face.m_flParams[4] = gb_flashlight_shadow_nearZ.GetFloat();
@@ -3826,9 +3827,7 @@ void CNewRenderer::RenderLightBuffer( CViewSetup &view, bool bMainView, int nPas
 
 void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, bool bFlag5, bool bClear, bool bFlags01, bool bFlag2 )
 {
-	if ( nr_debug_shadow_render_internal_disable.GetBool() )
-		return;
-	if ( pFace->m_nIndex < 0 )
+	if ( nr_debug_shadow_render_internal_disable.GetBool() || pFace->m_nIndex < 0 )
 		return;
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -3840,13 +3839,13 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[0];
 		break;
-	case NEWLIGHT_SHADOWRES_HIGH:
-		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
-		vecOffset = m_vecShadowTexelOffset[2];
-		break;
 	case NEWLIGHT_SHADOWRES_MEDIUM:
 		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[1];
+		break;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[2];
 		break;
 	default:
 		vecRect.Init();
@@ -3868,10 +3867,10 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	shadowView.zNear = nr_shadow_nearz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[4] : nr_shadow_nearz_overrite.GetFloat();
 	shadowView.zFar = nr_shadow_farz_overrite.GetFloat() < 0.0f ? pFace->m_flParams[5] : nr_shadow_farz_overrite.GetFloat();
 	VMatrix matView, matProj, matViewProj;
+	shadowView.m_bDoBloomAndToneMapping = false;
 	MatrixSetIdentity( matView );
 	MatrixSetIdentity( matProj );
 	MatrixSetIdentity( matViewProj );
-	shadowView.m_bDoBloomAndToneMapping = false;
 	shadowView.ComputeViewMatrices( &matView, &matProj, &matViewProj );
 	pFace->m_matShadow = matViewProj;
 
