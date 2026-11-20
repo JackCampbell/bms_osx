@@ -170,7 +170,7 @@ FORCEINLINE void CAI_AssassinMotor::ReCloakInline( float flTime, bool bDecloak )
 void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 {
 	m_vecJumpVelocity = velocity;
-	m_flJumpSpeed = velocity.Length();
+	m_flJumpSpeed = VectorLength( velocity );
 
 	// take the npc off the ground and throw them in the air
 	SetSmoothedVelocity( velocity );
@@ -182,9 +182,9 @@ void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
 	SetPoseParameter( GetOuter()->LookupPoseMoveYaw(), AngleDiff( UTIL_VecToYaw( m_vecJumpVelocity ), GetOuter()->GetLocalAngles().y ) );
 
 	const Vector &vecLand = GetOuter()->GetNavigator()->GetPath()->CurWaypointPos();
-	m_flJumpTime = ( GetAbsOrigin() - vecLand ).Length2D() / m_vecJumpVelocity.Length2D();
+	m_flJumpTime = Vector2DLength( ( GetAbsOrigin() - vecLand ).AsVector2D() ) / Vector2DLength( m_vecJumpVelocity.AsVector2D() );
 
-	ReCloakInline( m_flJumpTime * sk_human_assassin_decloak_flip.GetFloat(), false );
+	ReCloakInline( sk_human_assassin_decloak_flip.GetFloat() * m_flJumpTime, false );
 
 	GetOuter()->EmitSound( "NPC_Assassin.Jump" );
 	DispatchParticleEffect( "npc_assassin_jump", PATTACH_ABSORIGIN, GetOuter() );
@@ -218,8 +218,7 @@ AIMoveResult_t CAI_AssassinMotor::MoveJumpStop()
 
 	if ( GetOuter()->GetActivity() == ACT_ASSASSIN_FLIP_PISTOL_GLIDE )
 	{
-		float flTime = GetOuter()->GetGroundChangeTime();
-		GetOuter()->AddStepDiscontinuity( flTime, GetAbsOrigin(), GetAbsAngles() );
+		GetOuter()->AddStepDiscontinuity( GetOuter()->GetGroundChangeTime(), GetAbsOrigin(), GetAbsAngles() );
 
 		if ( SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_LAND ) == ACT_INVALID )
 			return AIMR_CHANGE_TYPE;
@@ -292,7 +291,11 @@ void CNPC_Human_Assassin::Spawn()
 			m_pSecondWeapon->Spawn();
 			m_pSecondWeapon->m_iWorldModelIndex = PrecacheModel( "models/weapons/w_glock_lh.mdl" );
 
-			if ( m_pSecondWeapon->VPhysicsGetObject() )
+			if ( !m_pSecondWeapon->VPhysicsGetObject() )
+			{
+				UTIL_Remove( m_pSecondWeapon );
+			}
+			else
 			{
 				m_pSecondWeapon->VPhysicsGetObject()->EnableCollisions( false );
 				m_pSecondWeapon->SetCollisionGroup( COLLISION_GROUP_NONE );
@@ -304,10 +307,6 @@ void CNPC_Human_Assassin::Spawn()
 				m_pSecondWeapon->SetOwner( this );
 				m_pSecondWeapon->RemoveSolidFlags( FSOLID_TRIGGER );
 				m_pSecondWeapon->FollowEntity( this );
-			}
-			else
-			{
-				UTIL_Remove( m_pSecondWeapon );
 			}
 		}
 	}
@@ -368,7 +367,8 @@ void CNPC_Human_Assassin::Event_Killed( const CTakeDamageInfo &info )
 	if ( m_pSecondWeapon )
 		UTIL_Remove( m_pSecondWeapon );
 
-	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsAngles(), NULL );
+	Vector vecOrigin = GetAbsOrigin() + Vector( 0, 0, 48 );
+	CBaseEntity *pItem = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 0 ), vecOrigin, GetAbsAngles(), NULL );
 	if ( pItem )
 	{
 		pItem->AddSpawnFlags( SF_NORESPAWN );
@@ -398,6 +398,7 @@ void CNPC_Human_Assassin::FireBullets( const FireBulletsInfo_t &info )
 	CEffectData data;
 	data.m_vStart = info.m_vecSrc;
 	data.m_vOrigin = info.m_vecSrc + info.m_vecDirShooting * 2048;
+	data.m_fFlags = TRACER_FLAG_WHIZ;
 	DispatchEffect( "TracerSound", data );
 
 	BaseClass::FireBullets( modinfo );
@@ -406,7 +407,7 @@ void CNPC_Human_Assassin::FireBullets( const FireBulletsInfo_t &info )
 float CNPC_Human_Assassin::GetIdealSpeed() const
 {
 	Activity activity = const_cast<CNPC_Human_Assassin *>( this )->GetActivity();
-	if ( activity == ACT_RUN || activity == ACT_RUN_AIM_PISTOL )
+	if ( activity == ACT_RUN_AIM_PISTOL || activity == ACT_RUN )
 		return BaseClass::GetIdealSpeed() * 0.75f;
 
 	return BaseClass::GetIdealSpeed();
@@ -582,19 +583,23 @@ void CNPC_Human_Assassin::PrescheduleThink()
 
 int CNPC_Human_Assassin::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( !HasCondition( COND_ENEMY_DEAD ) && m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
+	if ( !BehaviorSelectSchedule() )
 	{
-		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-			return SCHED_MELEE_ATTACK1;
-
-		if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
-			return SCHED_ASSASSIN_FORCE_FLIP;
-
-		if ( GetEnemy()->IsPlayer() && HasCondition( COND_SEE_ENEMY ) && HasCondition( COND_ENEMY_FACING_ME ) )
-			return SCHED_TAKE_COVER_FROM_ENEMY;
+		if ( !HasCondition( COND_ENEMY_DEAD ) && m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
+		{
+			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+				return SCHED_MELEE_ATTACK1;
+			if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
+				return SCHED_ASSASSIN_FORCE_FLIP;
+			if ( GetEnemy()->IsPlayer() )
+			{
+				if ( HasCondition( COND_SEE_ENEMY ) )
+				{
+					if ( HasCondition( COND_ENEMY_FACING_ME ) )
+						return SCHED_TAKE_COVER_FROM_ENEMY;
+				}
+			}
+		}
 	}
 
 	return BaseClass::SelectSchedule();

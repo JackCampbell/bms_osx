@@ -603,12 +603,12 @@ void CNPC_Abrams::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 void CAI_MotorAbramsTracks::PlayMovingSounds()
 {
-	if ( m_pTreadsSP )
-		return;
-
-	CPASAttenuationFilter filter( GetOuter(), "npc_sounds_abrams.Treads" );
-	m_pTreadsSP = CSoundEnvelopeController::GetController().SoundCreate( filter, GetOuter()->entindex(), "npc_sounds_abrams.Treads" );
-	CSoundEnvelopeController::GetController().Play( m_pTreadsSP, 1.0f, 100.0f );
+	if ( !m_pTreadsSP )
+	{
+		CPASAttenuationFilter filter( GetOuter(), "npc_sounds_abrams.Treads" );
+		m_pTreadsSP = CSoundEnvelopeController::GetController().SoundCreate( filter, GetOuter()->entindex(), "npc_sounds_abrams.Treads" );
+		CSoundEnvelopeController::GetController().Play( m_pTreadsSP, 1.0f, 100.0f );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -702,37 +702,37 @@ void CNPC_Abrams::AimMiniTurret1()
 	if ( m_MiniTurret1Regulator.IsInRestInterval() )
 		return;
 
-	if ( m_MiniTurret1Regulator.ShouldShoot() )
+	if ( !m_MiniTurret1Regulator.ShouldShoot() )
+		return;
+
+	DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun1_muzzle" );
+
+	Vector vecMuzzle;
+	if ( GetAttachment( LookupAttachment( "minigun1_muzzle" ), vecMuzzle ) )
 	{
-		DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun1_muzzle" );
+		Vector vecDir = vecTarget - vecMuzzle;
+		VectorNormalize( vecDir );
 
-		Vector vecMuzzle;
-		if ( GetAttachment( LookupAttachment( "minigun1_muzzle" ), vecMuzzle ) )
-		{
-			Vector vecDir = vecTarget - vecMuzzle;
-			VectorNormalize( vecDir );
+		CShotManipulator manipulator( vecDir );
+		const Vector &vecShot = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
 
-			CShotManipulator manipulator( vecDir );
-			const Vector &vecShot = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
+		FireBulletsInfo_t info;
+		info.m_vecSrc = vecMuzzle;
+		info.m_vecSpread = vec3_origin;
+		info.m_flDistance = MAX_TRACE_LENGTH;
+		info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
+		info.m_iTracerFreq = 1;
+		info.m_iShots = random->RandomInt( 3, 4 );
+		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+		info.m_pAttacker = this;
+		info.m_flDamage = sk_abrams_miniturret_damage.GetFloat();
+		info.m_vecDirShooting = vecShot;
+		FireBullets( info );
 
-			FireBulletsInfo_t info;
-			info.m_vecSrc = vecMuzzle;
-			info.m_vecSpread = vec3_origin;
-			info.m_flDistance = MAX_TRACE_LENGTH;
-			info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
-			info.m_iTracerFreq = 1;
-			info.m_iShots = random->RandomInt( 3, 4 );
-			info.m_vecDirShooting = vecShot;
-			info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
-			info.m_pAttacker = this;
-			info.m_flDamage = sk_abrams_miniturret_damage.GetFloat();
-			FireBullets( info );
-
-			EmitSound( "npc_sounds_abrams.MiniFire" );
-		}
-
-		m_MiniTurret1Regulator.OnFiredWeapon();
+		EmitSound( "npc_sounds_abrams.MiniFire" );
 	}
+
+	m_MiniTurret1Regulator.OnFiredWeapon();
 }
 
 //-----------------------------------------------------------------------------
@@ -779,37 +779,37 @@ void CNPC_Abrams::AimMiniTurret2()
 	if ( m_MiniTurret2Regulator.IsInRestInterval() )
 		return;
 
-	if ( m_MiniTurret2Regulator.ShouldShoot() )
+	if ( !m_MiniTurret2Regulator.ShouldShoot() )
+		return;
+
+	DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun2_muzzle" );
+
+	Vector vecMuzzle;
+	if ( GetAttachment( LookupAttachment( "minigun2_muzzle" ), vecMuzzle ) )
 	{
-		DispatchParticleEffect( "npc_abrams_sentry_muzzleflash", PATTACH_POINT_FOLLOW, this, "minigun2_muzzle" );
+		Vector vecDir = vecTarget - vecMuzzle;
+		VectorNormalize( vecDir );
 
-		Vector vecMuzzle;
-		if ( GetAttachment( LookupAttachment( "minigun2_muzzle" ), vecMuzzle ) )
-		{
-			Vector vecDir = vecTarget - vecMuzzle;
-			VectorNormalize( vecDir );
+		CShotManipulator manipulator( vecDir );
+		const Vector &vecShot = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
 
-			CShotManipulator manipulator( vecDir );
-			const Vector &vecShot = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
+		FireBulletsInfo_t info;
+		info.m_vecSrc = vecMuzzle;
+		info.m_vecSpread = vec3_origin;
+		info.m_flDistance = MAX_TRACE_LENGTH;
+		info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
+		info.m_iTracerFreq = 1;
+		info.m_iShots = random->RandomInt( 3, 4 );
+		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+		info.m_pAttacker = this;
+		info.m_flDamage = sk_abrams_miniturret_damage.GetFloat();
+		info.m_vecDirShooting = vecShot;
+		FireBullets( info );
 
-			FireBulletsInfo_t info;
-			info.m_vecSrc = vecMuzzle;
-			info.m_vecSpread = vec3_origin;
-			info.m_flDistance = MAX_TRACE_LENGTH;
-			info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
-			info.m_iTracerFreq = 1;
-			info.m_iShots = random->RandomInt( 3, 4 );
-			info.m_vecDirShooting = vecShot;
-			info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
-			info.m_pAttacker = this;
-			info.m_flDamage = sk_abrams_miniturret_damage.GetFloat();
-			FireBullets( info );
-
-			EmitSound( "npc_sounds_abrams.MiniFire" );
-		}
-
-		m_MiniTurret2Regulator.OnFiredWeapon();
+		EmitSound( "npc_sounds_abrams.MiniFire" );
 	}
+
+	m_MiniTurret2Regulator.OnFiredWeapon();
 }
 
 //-----------------------------------------------------------------------------

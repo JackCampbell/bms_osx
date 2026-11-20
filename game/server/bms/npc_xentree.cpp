@@ -325,8 +325,16 @@ int CNPCXenTree::MeleeAttack1Conditions( float flDot, float flDist )
 
 	if ( m_iRetractState == HACKTREE_STATE_IDLE && gpGlobals->curtime > m_flNextAttack )
 	{
-		if ( flDist <= sk_xen_tree_attack_rad.GetFloat() && flDot >= 0.1f )
+		if ( flDist > sk_xen_tree_attack_rad.GetFloat() )
+		{
+		}
+		else if ( flDot < 0.1f )
+		{
+		}
+		else
+		{
 			iCondition = COND_CAN_MELEE_ATTACK1;
+		}
 	}
 
 	return iCondition;
