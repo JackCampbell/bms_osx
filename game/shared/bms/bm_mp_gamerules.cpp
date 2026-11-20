@@ -816,8 +816,11 @@ CBM_GameRulesStateBase *CBM_MP_GameRules::GetState( EBM_MP_GameRulesStates state
 
 float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 {
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
-		return -1.0f;
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		if ( !IsGameUnderTimeLimit() )
+			return 999.0f;
+	}
 
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
 	if ( !pState )
