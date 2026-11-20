@@ -75,6 +75,53 @@ public:
 	void			InputDetonate( inputdata_t &inputdata );
 
 private:
+	inline void CreateBeam( const Vector &vecEnd )
+	{
+		int iTeam = 0;
+		int iOwner = 0;
+		if ( g_pGameRules->IsMultiplayer() )
+		{
+			CBaseEntity *pThrower = GetThrower();
+			if ( pThrower )
+			{
+				iTeam = pThrower->GetTeamNumber();
+				iOwner = pThrower->entindex();
+			}
+		}
+
+		m_hBeam = CEnvBeamTeam::BeamCreate( iTeam, iOwner, TRIPMINE_BEAM, 0.75f );
+		if ( m_hBeam )
+		{
+			m_hBeam->PointEntInit( vecEnd, this );
+			m_hBeam->SetEndAttachment( LookupAttachment( "beam" ) );
+			m_hBeam->SetColor( 0, 216, 200 );
+			m_hBeam->SetScrollRate( 25 );
+			m_hBeam->SetBrightness( 64 );
+		}
+	}
+
+	inline void CreateLight( void )
+	{
+		int iTeam = 0;
+		int iOwner = 0;
+		if ( g_pGameRules->IsMultiplayer() )
+		{
+			CBaseEntity *pThrower = GetThrower();
+			if ( pThrower )
+			{
+				iTeam = pThrower->GetTeamNumber();
+				iOwner = pThrower->entindex();
+			}
+		}
+
+		m_hLight = CSpriteTeam::SpriteCreate( iTeam, iOwner, TRIPMINE_GLOW, vec3_origin, false );
+		if ( m_hLight )
+		{
+			m_hLight->SetAttachment( this, LookupAttachment( "beam" ) );
+			m_hLight->SetScale( 0.25f );
+			m_hLight->SetTransparency( kRenderWorldGlow, 0, 216, 200, 255, kRenderFxNoDissipation );
+		}
+	}
 	bool IsStillAttached( void )
 	{
 		if ( m_hAttachedTo )
@@ -319,40 +366,8 @@ void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
 	RemoveSolidFlags( FSOLID_NOT_SOLID );
 	SetCollisionGroup( COLLISION_GROUP_NONE );
 
-	int iTeam = 0;
-	int iOwner = 0;
-	CBaseEntity *pThrower;
-	if ( g_pGameRules->IsMultiplayer() && ( pThrower = GetThrower() ) != NULL )
-	{
-		iTeam = pThrower->GetTeamNumber();
-		iOwner = pThrower->entindex();
-	}
-
-	m_hBeam = CEnvBeamTeam::BeamCreate( iTeam, iOwner, TRIPMINE_BEAM, 0.75f );
-	if ( m_hBeam )
-	{
-		m_hBeam->PointEntInit( tr.endpos, this );
-		m_hBeam->SetEndAttachment( LookupAttachment( "beam" ) );
-		m_hBeam->SetColor( 0, 216, 200 );
-		m_hBeam->SetScrollRate( 25 );
-		m_hBeam->SetBrightness( 64 );
-	}
-
-	iTeam = 0;
-	iOwner = 0;
-	if ( g_pGameRules->IsMultiplayer() && ( pThrower = GetThrower() ) != NULL )
-	{
-		iTeam = pThrower->GetTeamNumber();
-		iOwner = pThrower->entindex();
-	}
-
-	m_hLight = CSpriteTeam::SpriteCreate( iTeam, iOwner, TRIPMINE_GLOW, vec3_origin, false );
-	if ( m_hLight )
-	{
-		m_hLight->SetAttachment( this, LookupAttachment( "beam" ) );
-		m_hLight->SetScale( 0.25f );
-		m_hLight->SetTransparency( kRenderWorldGlow, 0, 216, 200, 255, kRenderFxNoDissipation );
-	}
+	CreateBeam( tr.endpos );
+	CreateLight();
 
 	int iHealth = clamp( sk_detenator_tripmine_health.GetInt(), 0, 100 );
 	if ( iHealth > 0 )
