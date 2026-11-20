@@ -1408,10 +1408,9 @@ void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int 
 
 	flRight = 2.0f * flRight / vw - 1.0f;
 	flLeft = 2.0f * flLeft / vw - 1.0f;
+	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5;
 	flBottom = -2.0f * flBottom / vh + 1.0f;
 	flTop = -2.0f * flTop / vh + 1.0f;
-
-	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5;
 
 	for ( int i = 0; i < 4; i++ )
 	{
@@ -1450,9 +1449,7 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	CMatRenderContextPtr pRenderContext( materials );
 
 	float flPos = 0.0f;
-	if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA )
-		flPos = pFlare->m_flParams[0];
-	if ( pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
+	if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA || pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
 		flPos = pFlare->m_flParams[0];
 
 	Vector vecCamera;
@@ -1470,19 +1467,24 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	float flDist = sqrt( dx * dx + dy * dy );
 	float flQuarter = vecScreen.y * 0.25f;
 
-	float flIntensity = pFlare->m_vecIntensity.z;
-	float flSize = pFlare->m_vecSizes.z;
+	float flIntensity;
+	float flSize;
 	if ( flDist < flQuarter )
 	{
 		flIntensity = ( ( pFlare->m_vecIntensity.y - pFlare->m_vecIntensity.x ) / flQuarter ) * flDist + pFlare->m_vecIntensity.x;
 		flSize = ( ( pFlare->m_vecSizes.y - pFlare->m_vecSizes.x ) / flQuarter ) * flDist + pFlare->m_vecSizes.x;
 	}
-	if ( flDist >= flQuarter && flDist <= flHalfHeight )
+	else if ( flDist <= flHalfHeight )
 	{
 		float flSlope = ( pFlare->m_vecIntensity.z - pFlare->m_vecIntensity.y ) / flQuarter;
 		flIntensity = ( pFlare->m_vecIntensity.y - flSlope * flQuarter ) + flSlope * flDist;
 		flSlope = ( pFlare->m_vecSizes.z - pFlare->m_vecSizes.y ) / flQuarter;
 		flSize = ( pFlare->m_vecSizes.y - flQuarter * flSlope ) + flSlope * flDist;
+	}
+	else
+	{
+		flIntensity = pFlare->m_vecIntensity.z;
+		flSize = pFlare->m_vecSizes.z;
 	}
 
 	if ( flIntensity <= 0.0f )
@@ -1606,6 +1608,7 @@ int C_Lensflare::DrawLensflare( int flags )
 	{
 		QAngle angles = GetAbsAngles();
 		angles.x = -angles.x;
+		angles.y = angles.z;
 		angles.z = 0;
 
 		Vector vecForward;
