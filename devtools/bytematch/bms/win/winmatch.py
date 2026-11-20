@@ -355,6 +355,8 @@ def _own_module(path):
     p = path.lower().replace("/", "\\")
     if p.startswith(("f:\\", "import:", "* ")) or p.endswith((".dll", ".exp")):
         return False
+    if re.split(r"\\", p)[-1].startswith(("ati_", "nvtc_stub")):   # build.py's prebuilt stand-ins
+        return False
     return "bms_win32\\src\\" in p or not re.match(r"^[a-z]:\\", p)
 
 
@@ -386,9 +388,13 @@ def pdb_functions(pe_path, namer):
                     procs[va] = dict(va=va, size=int(m.group(3) or 0), uname=pending[1], obj=mod,
                                      local=pending[0] == "LPROC32")
             pending = None
-    funcs = []
+    funcs, crt = [], []
     for va, p in procs.items():
-        if not p["size"] or not _own_module(p["obj"] or ""):
+        if not p["size"]:
+            continue
+        if not _own_module(p["obj"] or ""):
+            if (p["obj"] or "").lower().startswith("f:\\"):
+                crt.append(p)
             continue
         dec = pubs.get(va, [])
         p["names"] = dec
@@ -408,6 +414,7 @@ def pdb_functions(pe_path, namer):
     ik = dict(zip(imps, namer.keys(imps)))
     for va, n in img.imports.items():
         tnames[va] = {"imp:" + ik[n]}
+    img.crt_funcs = crt
     return img, sorted(funcs, key=lambda f: f["va"]), tnames
 
 
@@ -533,6 +540,11 @@ def run(retail_path, ours_path, maps, args):
     else:
         img, funcs, tnames = pdb_functions(ours_path[0], namer)
     rtext = R.img.text
+    if img is not None:
+        # the static CRT is the same libcmt build: retail functions identical to ours are CRT too
+        for c in getattr(img, "crt_funcs", []):
+            for va in found(pe_fields(img, c["va"], c["size"]), R, rtext, limit=4):
+                R.crt.add(va)
     res = []
     for f in funcs:
         mine = f["norm"] if img is None else pe_fields(img, f["va"], f["size"])
@@ -672,6 +684,8 @@ def main():
     ap.add_argument("ours", nargs="+", help="linked PE (PDB next to it), or .obj/.lib files")
     ap.add_argument("--map", action="append", default=[])
     ap.add_argument("--min-confidence", type=float, default=0.0)
+    ap.add_argument("--retail-from", type=lambda x: int(x, 16), default=0,
+                    help="count retail coverage only from this address (skip prebuilt code linked first)")
     ap.add_argument("--json")
     ap.add_argument("--tu", action="store_true", help="per-object breakdown")
     ap.add_argument("--list", choices=["exact", "miss", "all"])
@@ -685,7 +699,7 @@ def main():
     tot = summarize(res)
     hit = set(r.get("retail") for r in res if r["status"] in ("exact", "wrong_target")) | \
         set(r["found_at"] for r in res if r.get("found_at"))
-    own = dict((va, sz) for va, sz in R.all_starts.items() if va not in R.crt and sz)
+    own = dict((va, sz) for va, sz in R.all_starts.items() if va not in R.crt and sz and va >= a.retail_from)
     tot["retail_own_funcs"], tot["retail_own_bytes"] = len(own), sum(own.values())
     tot["retail_covered_funcs"] = sum(1 for va in own if va in hit)
     tot["retail_covered_bytes"] = sum(sz for va, sz in own.items() if va in hit)

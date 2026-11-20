@@ -11,7 +11,7 @@ usage: build.py [-j 4] [--files a.cpp,b.cpp] [--no-link] [--clean] MODULE...
 Static libraries a DLL names in $Lib are built first (same run) when they're in LIB_PROJECTS;
 tier0/vstdlib import libraries come from our own tier0/vstdlib links.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, fcntl, json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,6 +28,11 @@ JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
 # Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
 # Telemetry (no g_Telemetry export from tier0, no imports of it).
 EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
+# Per project: Valve's tree had the Xbox 360 XDK's win32 headers (bitmap/ImageByteSwap.cpp); we don't.
+PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"]}
+# Per file: extra cl switches (measurement aids only; see the headers).
+FILE_CL = {"materialsystem/shaderapidx9/shaderapidx8.cpp": ["/FIgcc_atomic_msvc.h"]}
+COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
 SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
 # Valve-private objects we don't have (ftol3.obj: MASM 12.00.21210, rebuilt from retail later).
@@ -36,6 +41,15 @@ SKIP_LINK_OBJECTS = {"lib/public/ftol3.obj"}
 
 NOISE = (b"Wine cannot find the FreeType", b"use TrueType fonts please install", b"or equal to 2.0.5",
          b"http://www.freetype.org")
+
+
+# Stand-ins for Valve prebuilt libraries the tree lacks, built into <stand-in dir>:
+#  ATI_Compress: the SDK 2013 MP bitmap.lib VS2010 objects (retail links these as-is), extracted
+#  by the Windows survey; nvtc: NVIDIA's S3TC encoder (third-party, not available) as the HL2
+#  lane's stub that encodes nothing.
+STANDIN_DIR = "devtools/bytematch/bms/win/Release"   # git-ignored (Release/)
+ATI_OBJS = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/bitmaplib"
+STANDINS = {"lib/public/ATI_Compress_MT_VC10.lib": "ati", "lib/public/nvtc.lib": "nvtc"}
 
 
 def winpath(rel):
@@ -47,7 +61,7 @@ def env():
     e.update(WINEPREFIX=PREFIX, WINEDEBUG="-all", MVK_CONFIG_LOG_LEVEL="0",
              WINEDLLOVERRIDES="msvcr120,msvcp120=n;msxml6=n,b;mscoree,mshtml=;winemenubuilder.exe=d")
     vs = "Z:" + VS.replace("/", "\\")
-    e["INCLUDE"] = "%s\\VC\\include;%s\\sdk71a\\Include" % (vs, vs)
+    e["INCLUDE"] = "%s\\VC\\include;%s\\sdk71a\\Include;%s" % (vs, vs, "Z:" + COMPAT_INCLUDE.replace("/", "\\"))
     e["LIB"] = "%s\\VC\\lib;%s\\sdk71a\\Lib" % (vs, vs)
     for k in ("CL", "_CL_", "LINK", "_LINK_"):
         e.pop(k, None)
@@ -106,6 +120,31 @@ class Builder:
         self.a = a
         self.built = {}
 
+    def standin(self, prebuilt):
+        """Repo-relative path of the stand-in library for PREBUILT (built once)."""
+        kind = STANDINS[prebuilt]
+        out = os.path.join(STANDIN_DIR, os.path.basename(prebuilt))
+        if os.path.exists(os.path.join(REPO, out)):
+            return out
+        d = os.path.join(REPO, STANDIN_DIR)
+        os.makedirs(d, exist_ok=True)
+        log = os.path.join(d, "_build.log")
+        proj = os.path.dirname(STANDIN_DIR)
+        if kind == "ati":
+            objs = []
+            for f in sorted(os.listdir(ATI_OBJS)):
+                if f.startswith("VS2010\\") and f.endswith(".obj"):
+                    o = "ati_" + f.split("\\")[-1]
+                    shutil.copyfile(os.path.join(ATI_OBJS, f), os.path.join(d, o))
+                    objs.append("Release\\" + o)
+            run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
+        else:
+            run_in(proj, "cl", ["/nologo", "/c", "/O2", "/MT", "/GS", "/Z7", "/I" + relto(proj, "public"),
+                                "/FoRelease\\nvtc_stub.obj", "nvtc_stub.cpp"], log)
+            run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt), "Release\\nvtc_stub.obj"], log)
+        print("  stand-in %s rc=%s" % (out, os.path.exists(os.path.join(REPO, out))))
+        return out
+
     def outdir(self, m):
         return os.path.join(m["project_dir"], "Release")
 
@@ -122,8 +161,8 @@ class Builder:
             if want and os.path.basename(s["path"]) not in want and s["path"] not in want:
                 continue
             if s["lang"] in ("c++", "c"):
-                cl = s.get("cl", m["cl"])
-                defs = s.get("defines", m["defines"]) + EXTRA_DEFINES
+                cl = s.get("cl", m["cl"]) + FILE_CL.get(s["path"], [])
+                defs = s.get("defines", m["defines"]) + EXTRA_DEFINES + PROJECT_DEFINES.get(name, [])
                 incs = s.get("includes", m["includes"])
                 pch = s.get("pch")
                 key = (tuple(cl), tuple(defs), tuple(incs), pch, s.get("pch_header"), s.get("pch_file"))
@@ -219,9 +258,14 @@ class Builder:
             p = d.get("_lib") or d.get("_implib")
             if p:
                 libs.append(relto(proj, p))
-        for l in m["libs"]:
-            if l.get("prebuilt") and l["prebuilt"] not in SKIP_LIBS:
-                libs.append(relto(proj, l["prebuilt"]))
+        prebuilt = [l["prebuilt"] for l in m["libs"] if l.get("prebuilt")]
+        for d in deps:   # a static library's own $Lib prebuilts go to whoever links it
+            if d["type"] == "lib":
+                prebuilt += [l["prebuilt"] for l in d["libs"] if l.get("prebuilt") and l["prebuilt"] not in prebuilt]
+        for pb in prebuilt:
+            if pb in SKIP_LIBS:
+                continue
+            libs.append(relto(proj, self.standin(pb) if pb in STANDINS else pb))
         for f in m["file_libs"]:
             p = f["path"]
             if f.get("missing") and p.startswith("dx9sdk/lib/") and os.path.exists(os.path.join(REPO, "dx9sdk/lib/x86", os.path.basename(p))):
@@ -264,6 +308,13 @@ def main():
     a.jobs = min(a.jobs, 4)
     if os.path.realpath(JENKINS_LINK) != os.path.realpath(REPO):
         sys.exit("%s must link to %s (ln -sfn %s %s)" % (JENKINS_LINK, REPO, REPO, JENKINS_LINK))
+    # One build per prefix at a time: the wineserver -k after links (mspdbsrv) would kill another run's tools.
+    lock = open(os.path.join(PREFIX, ".bms-win-build.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("waiting for another build.py in this prefix ...", flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
     b = Builder(a)
     try:
         for n in a.modules:
