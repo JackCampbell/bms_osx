@@ -1015,12 +1015,12 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
-			float vScreenParams[4];
-			vScreenParams[0] = 1.0f / viewport.m_nWidth;
-			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams.Base(), 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			if ( info.m_nSpecularColor != -1 )
@@ -1040,12 +1040,12 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
-			float vScreenParams[4];
-			vScreenParams[0] = 1.0f / viewport.m_nWidth;
-			vScreenParams[1] = 1.0f / viewport.m_nHeight;
-			vScreenParams[2] = vScreenParams[0] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams[3] = vScreenParams[1] * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 1, vScreenParams.Base(), 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 67, vSpecularColor, 1 );

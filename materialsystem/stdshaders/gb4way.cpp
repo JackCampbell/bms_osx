@@ -812,7 +812,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			{
 				if ( ( info.m_nEnvmapparallaxorigin >= 0 ) && params[info.m_nEnvmapparallaxorigin]->IsDefined() )
 					params[info.m_nEnvmapparallaxorigin]->GetVecValue( vOrigin.Base(), 3 );
-				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) && params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
+				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) )
+				if ( params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmin]->GetVecValue( vBoxMin.Base(), 3 );
 				if ( ( info.m_nEnvmapparallaxboxmax >= 0 ) && params[info.m_nEnvmapparallaxboxmax]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmax]->GetVecValue( vBoxMax.Base(), 3 );

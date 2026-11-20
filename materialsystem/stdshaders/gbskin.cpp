@@ -476,12 +476,12 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
 	bool bPom = r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
-	bool bHasWebShader = !bHasBaseTextureWrinkle && !bHasBumpWrinkle && !bPom && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
+	bool bHasWebShader = !bPom && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
 
 	bool bHasVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
 	bool bHasVertexAlpha = IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
-	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
+	bool bHasSelfIllum = !bPom && ( IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0 );
 	bool bHasSelfIllumFresnel = ( bHasSelfIllum ) && ( info.m_nSelfIllumFresnel != -1 ) && ( params[info.m_nSelfIllumFresnel]->GetIntValue() != 0 );
 	bool bHasSelfIllumMask = ( bHasSelfIllum ) && (info.m_nSelfIllumMask != -1) && params[info.m_nSelfIllumMask]->IsTexture();
 
@@ -918,14 +918,11 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			{
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
 
+				Vector4D vLightColor = cascadeState.m_vLightColor;
 				float flLightScale = 0.5f;
 				if ( r_bakedvertexlit_version.GetInt() == 1 )
 					flLightScale = 0.33333334f;
-				Vector4D vLightColor;
-				vLightColor.y = cascadeState.m_vLightColor.y * flLightScale;
-				vLightColor.x = cascadeState.m_vLightColor.x * flLightScale;
-				vLightColor.z = cascadeState.m_vLightColor.z * flLightScale;
-				vLightColor.w = cascadeState.m_vLightColor.w;
+				vLightColor.AsVector3D() *= flLightScale;
 				float flMax = Max( Max( vLightColor.x, vLightColor.y ), vLightColor.z );
 				if ( flMax > 4.0f )
 				if ( nVertexShaderStaticLightingVariant != 2 )
@@ -1173,7 +1170,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		{
-			float vRimMaskControl[4] = {0, 0, 0, 0}; // Only x is relevant in shader code
+			Vector4D vRimMaskControl( 0, 0, 0, 0 );
 			vRimMaskControl[0] = bHasRimMaskMap ? params[info.m_nRimMask]->GetFloatValue() : 0.0f;
 
 			if ( bHasWebShader )
@@ -1184,7 +1181,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			}
 
 			// Rim mask...if this is true, use alpha channel of spec exponent texture to mask the rim term
-			DynamicCmdsOut.SetPixelShaderConstant( 13, vRimMaskControl, 1 );
+			DynamicCmdsOut.SetPixelShaderConstant( 13, vRimMaskControl.Base(), 1 );
 		}
 
 		// If it's all zeros, there was no constant tint in the vmt
