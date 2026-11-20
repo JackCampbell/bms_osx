@@ -18,6 +18,7 @@ def build(mods):
         p = cref.parse(root, projdir, mak)
         p['root'] = root
         _, libs = cref.closure(strict.INT3_TREE, mod, libidx)
+        libs = [(b, dict(cref.parse(r, *libidx[b]), root=r)) for b, _ in libs for r in [strict.mak_root(*libidx[b])]]
         for q in [p] + [l for _, l in libs]:
             src = os.path.join(strict.WORK, mod, q['projdir'])
             dst = os.path.join(cref.SNAP, q['projdir'])
