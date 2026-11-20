@@ -468,7 +468,8 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_GET_PATH_TO_ENEMY:
-		if ( GetEnemy() && GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
+		if ( GetEnemy() )
+		if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
 		{
 			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
 			ValidateGoalPosition( vecGoal );
