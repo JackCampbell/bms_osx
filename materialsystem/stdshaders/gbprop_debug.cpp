@@ -42,6 +42,18 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 		pContextData->m_SemiStaticCmdsOut.Reset();
 
+#ifdef _MSC_VER
+		bool bHasSelfIllum = !pContextData->m_bTexturedPolys && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
+		bool bHasAlpha2Map = bVertexLitGeneric && bHasSelfIllum && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 );
+		pContextData->m_bHasAlpha2Map = !pContextData->m_bTexturedPolys && bHasAlpha2Map && IsTextureSet( info.m_nAlphaTest2Texture, params );
+		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
+		pContextData->m_bTreesSway = ( !pContextData->m_bForceMinimal && !r_treesway_force_off.GetBool() ) ? ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 ) : false;
+		pContextData->m_bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !pContextData->m_bTreesSway && g_pHardwareConfig->HasFastVertexTextures();
+
+		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+		int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecMapMode, params ) : 0;
+		bool bHasSpecMap = !bHasSelfIllum && !pContextData->m_bHasAlpha2Map && bVertexLitGeneric && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+#else
 		bool bHasSelfIllum = !pContextData->m_bTexturedPolys && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
 		bool bHasAlpha2Map = false;
 		if ( bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
@@ -61,6 +73,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
 		}
 		bool bHasSpecMap = !pContextData->m_bHasAlpha2Map && !bHasSelfIllum && bVertexLitGeneric && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+#endif
 
 		float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 		bool bHasDetailTexture = !pContextData->m_bForceMinimal && IsTextureSet( info.m_nDetail, params );
@@ -449,8 +462,13 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 
 		bool bHasSelfIllum = !pContextData->m_bTexturedPolys && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
+#ifdef _MSC_VER
+		bool bHasAlpha2Map = bVertexLitGeneric && bHasSelfIllum && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 );
+		pContextData->m_bHasAlpha2Map = !pContextData->m_bTexturedPolys && bHasAlpha2Map && IsTextureSet( info.m_nAlphaTest2Texture, params );
+#else
 		pContextData->m_bHasAlpha2Map = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
 										IsTextureSet( info.m_nAlphaTest2Texture, params );
+#endif
 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
 

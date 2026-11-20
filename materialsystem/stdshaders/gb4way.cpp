@@ -44,11 +44,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 			pContextData->m_bOnePixelTextures = ( mat_perf_test_shader.GetInt() == 2 || mat_perf_test_shader.GetInt() == 3 );
 		}
 
-		int nSpecMode = 0;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-		}
+		int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecmapMode, params ) : 0;
 		bool bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
 		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
 		bool hasBump = params[info.m_nBumpmap]->IsTexture() && bShouldUseBump;
