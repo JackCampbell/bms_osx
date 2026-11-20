@@ -63,25 +63,20 @@ public:
 			UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 
 			bool bCanRetry = ( nRetries > 0 );
-			if ( !tr.startsolid && tr.DidHitWorld() )
+			if ( tr.startsolid || !tr.DidHitWorld() || ( bCanRetry && CheckOverlap( tr.endpos ) ) )
 			{
-				if ( bCanRetry && CheckOverlap( tr.endpos ) )
+				if ( bCanRetry )
 				{
 					nRetries--;
 					i++;
-					continue;
 				}
-
-				CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
-				if ( pMine )
-				{
-					m_vMineList.AddToTail( pMine );
-				}
+				continue;
 			}
-			else if ( bCanRetry )
+
+			CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
+			if ( pMine )
 			{
-				nRetries--;
-				i++;
+				m_vMineList.AddToTail( pMine );
 			}
 		}
 	}
@@ -108,7 +103,8 @@ public:
 
 				if ( !tr.startsolid && tr.DidHitWorld() )
 				{
-					CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
+					Vector vecPos = tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) );
+					CBaseEntity *pMine = CBaseEntity::Create( "env_mine", vecPos, vec3_angle, this );
 					if ( pMine )
 					{
 						m_vMineList.AddToTail( pMine );
