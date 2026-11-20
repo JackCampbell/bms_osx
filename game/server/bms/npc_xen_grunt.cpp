@@ -115,6 +115,18 @@ class CNPC_XenGrunt : public CNPC_XenGrunt_BehaviorTreeHost
 	DECLARE_CLASS( CNPC_XenGrunt, CNPC_XenGrunt_BehaviorTreeHost );
 	DECLARE_DATADESC();
 public:
+	CNPC_XenGrunt()
+		: m_bIsSwarmingEnabled( false ),
+		  m_flNextObstacleCheckTime( 0 ),
+		  m_flNextJumpAvailableTime( 0 ),
+		  m_flLastTakeDamageTime( 0 ),
+		  m_flTakeDamageAccumulationDuration( 0.109375f ),
+		  m_flAccumulatedDamage( 0 ),
+		  m_flNextDodgeAvailableTime( 0 ),
+		  m_flNextDodgeCheckTime( 0 )
+	{
+	}
+
 	virtual void		Spawn();
 	virtual void		Precache();
 	virtual Class_T		Classify();
