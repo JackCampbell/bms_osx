@@ -36,6 +36,8 @@ public:
 	CNPC_Ichthyosaur() :
 		m_SwimSound( "NPC_Ichthyosaur.SwimLoop", 1.0f, 100.0f, 8016.0f )
 	{
+		m_flNearAttackDistance = 128.0f;
+		m_flFarAttackDistance = 128.0f;
 	}
 
 	DECLARE_CLASS( CNPC_Ichthyosaur, CAI_BaseSwimmer );
@@ -327,7 +329,8 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
 	bool bValid = vecVelocity.IsValid();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+	if ( bValid )
 	{
 		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
 		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;

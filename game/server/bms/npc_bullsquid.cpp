@@ -235,8 +235,8 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 		info.SetDamage( sk_bullsquid_whip_dmg.GetFloat() );
 		info.SetDamageType( DMG_SLASH | DMG_CLUB );
 
-		CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() );
-		for ( CBaseEntity *pEntity = sphere.GetCurrentEntity(); pEntity; sphere.NextEntity() )
+		CBaseEntity *pEntity = NULL;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
 			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
 			VectorNormalize( vecDir );
@@ -324,7 +324,8 @@ int CNPC_Bullsquid::SelectFailSchedule( int a0, int a1, int a2 )
 			return SCHED_SQUID_BASH;
 	}
 
-	if ( GetEnemy() && a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
+	if ( GetEnemy() )
+	if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
 	{
 		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 			return SCHED_MELEE_ATTACK1;
@@ -421,19 +422,22 @@ bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIM
 
 int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 {
-	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( pEnemy && pEnemy->Classify() == CLASS_ALIEN_PREY )
 		return COND_NONE;
 
 	if ( a0 < 0.45 )
 		return COND_NOT_FACING_ATTACK;
 
-	if ( a1 < InnateRange1MinRange() )
-		return COND_NONE;
+	if ( a1 >= InnateRange1MinRange() )
+	{
+		if ( a1 > InnateRange1MaxRange() )
+			return COND_TOO_FAR_TO_ATTACK;
 
-	if ( a1 > InnateRange1MaxRange() )
-		return COND_TOO_FAR_TO_ATTACK;
+		return COND_CAN_RANGE_ATTACK1;
+	}
 
-	return COND_CAN_RANGE_ATTACK1;
+	return COND_NONE;
 }
 
 int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )

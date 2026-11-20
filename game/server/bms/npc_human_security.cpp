@@ -160,7 +160,8 @@ public:
 
 	virtual int SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )
 	{
-		if ( failedSchedule == SCHED_MOVE_AWAY && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+		if ( failedSchedule == SCHED_MOVE_AWAY )
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 			return SCHED_RANGE_ATTACK1;
 
 		return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
@@ -236,7 +237,8 @@ public:
 		if ( !pAttacker || !pAttacker->IsPlayer() )
 			return;
 
-		if ( GetEnemy() && !GetEnemy()->IsPlayer() )
+		if ( GetEnemy() )
+		if ( !GetEnemy()->IsPlayer() )
 			return;
 
 		if ( IsProvokedForever() )

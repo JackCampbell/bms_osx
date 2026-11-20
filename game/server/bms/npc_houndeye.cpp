@@ -90,9 +90,9 @@ private:
 	EHANDLE	m_hBlocker;	// 0xec4
 	int	m_eHoundeyeType;	// 0xec8
 	float	m_flNextIdleSound;	// 0xecc
-	bool	m_bEnableMemoryUpdateEveryFrame;	// 0xed0
+	bool	m_bEnableMemoryUpdateEveryFrame = false;	// 0xed0
 	char	m_pad_ed1[3];
-	float	m_fLastBlastAttack;	// 0xed4
+	float	m_fLastBlastAttack = 0.0f;	// 0xed4
 	// sizeof 3800 (0xed8)
 };
 
@@ -618,8 +618,6 @@ void CNPC_Houndeye::Knockback()
 					pPlayer->OnDamagedByExplosion( info );
 			}
 		}
-
-		pEntity->TakeDamage( info );
 	}
 
 	EmitSound( "npc_houndeye.Blast" );

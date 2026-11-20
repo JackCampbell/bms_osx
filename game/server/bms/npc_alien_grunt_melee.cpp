@@ -556,11 +556,14 @@ int CNPC_AlienGrunt_Melee::SelectSchedule()
 
 void CNPC_AlienGrunt_Melee::StartTask( Task_t const* pTask )
 {
-	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && pTask->iTask == TASK_MOVE_AWAY_PATH )
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) )
 	{
-		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
-		BaseClass::StartTask( &task );
-		return;
+		if ( pTask->iTask == TASK_MOVE_AWAY_PATH )
+		{
+			Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+			BaseClass::StartTask( &task );
+			return;
+		}
 	}
 
 	switch ( pTask->iTask )
@@ -1185,54 +1188,54 @@ void CNPC_AlienGrunt_Melee::RangeAttack()
 void CNPC_AlienGrunt_Melee::MeleeAttack( bool bLow )
 {
 	Vector vecAttachment;
-	if ( !GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
-		return;
-
-	Vector vecForward, vecRight;
-	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
-
-	vecRight *= bLow ? 100.0f : -100.0f;
-	vecForward *= 600.0f;
-
-	static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
-	static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
-
-	CBaseEntity *pHurt = CheckTraceHullAttack( sk_mgrunt_melee_range.GetFloat(), vMins, vMaxs, sk_mgrunt_melee_dmg.GetFloat(), DMG_CLUB );
-	if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
+	if ( GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
 	{
-		if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
-		{
-			SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_mgrunt_melee_dmg.GetFloat() );
-		}
+		Vector vecForward, vecRight;
+		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
 
-		if ( pHurt->IsPlayer() )
+		vecRight *= bLow ? 100.0f : -100.0f;
+		vecForward *= 600.0f;
+
+		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
+		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_mgrunt_melee_range.GetFloat(), vMins, vMaxs, sk_mgrunt_melee_dmg.GetFloat(), DMG_CLUB );
+		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
 		{
-			CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
-			pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
-			pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
-			UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
-		}
-		else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
-		{
-			if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
+			if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
 			{
-				CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-				if ( pProp )
+				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_mgrunt_melee_dmg.GetFloat() );
+			}
+
+			if ( pHurt->IsPlayer() )
+			{
+				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
+				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
+				pPlayer->VelocityPunch( vecForward + vecRight );
+				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+			}
+			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
+			{
+				if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
 				{
-					CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
-					pProp->Break( this, info );
+					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+					if ( pProp )
+					{
+						CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
+						pProp->Break( this, info );
+					}
 				}
 			}
-		}
 
-		if ( pHurt->IsPlayer() )
-		{
-			ShoveHitEntitySound();
-		}
+			if ( pHurt->IsPlayer() )
+			{
+				ShoveHitEntitySound();
+			}
 
-		if ( pHurt->IsWorld() )
-		{
-			ShoveHitWorldSound();
+			if ( pHurt->IsWorld() )
+			{
+				ShoveHitWorldSound();
+			}
 		}
 	}
 }
@@ -1459,6 +1462,8 @@ float CNPC_AlienGrunt_Melee::ChargeSteer( void )
 	//Offset by step height
 	Vector testHullMins = GetHullMins();
 	testHullMins.z += (StepHeight() * 2);
+	if ( GetHullMaxs().z < testHullMins.z )
+		testHullMins.z = 1.0f;
 
 	//Probe
 	TraceHull_SkipPhysics( GetAbsOrigin(), testPos, testHullMins, GetHullMaxs(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5f );
