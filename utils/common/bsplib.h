@@ -108,6 +108,7 @@ extern	dtexdata_t	    dtexdata[MAX_MAP_TEXDATA];
 extern  CUtlVector<ddispinfo_t>		g_dispinfo;
 extern  CUtlVector<CDispVert>		g_DispVerts;
 extern  CUtlVector<CDispTri>		g_DispTris;
+extern  CUtlVector<CDispMultiBlend>	g_DispMultiBlend;
 extern  CDispLightmapSamplePositions g_DispLightmapSamplePositions; // LUMP_DISP_LIGHTMAP_SAMPLE_POSITIONS
 
 extern  int             numorigfaces;

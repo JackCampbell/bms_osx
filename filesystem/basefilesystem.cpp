@@ -913,10 +913,10 @@ void CBaseFileSystem::MoveOrAddVPKFile( const char *pPath, const char *pPathID, 
 		{
 			// Keep the search path, but move it to the requested end of the list
 			CSearchPath searchPath = m_SearchPaths[i];
-			CPackFile *pPackFile = searchPath.GetPackFile();
-			searchPath.SetPackFile( NULL );
 			CPackedStoreRefCount *pPackedStore = searchPath.GetPackedStore();
 			searchPath.SetPackedStore( NULL );
+			CPackFile *pPackFile = searchPath.GetPackFile();
+			searchPath.SetPackFile( NULL );
 			m_SearchPaths.Remove( i );
 
 			int idx = ( addType == PATH_ADD_TO_TAIL ) ? m_SearchPaths.AddToTail( searchPath ) : m_SearchPaths.AddToHead( searchPath );
@@ -1262,13 +1262,18 @@ void CBaseFileSystem::AddMapPackFile( const char *pPath, const char *pPathID, Se
 	CPackedStoreFileHandle psHandle;
 	for ( int i = 0; i < c; i++ )
 	{
+#ifdef _MSC_VER
+		CPackedStore *pVPK = m_SearchPaths[i].GetPackedStore();
+#else
 		CPackedStoreRefCount *pVPK = m_SearchPaths[i].GetPackedStore();
-		if ( !pVPK )
-			continue;
-
-		psHandle = pVPK->OpenFile( pPath );
-		if ( psHandle )
-			break;
+#endif
+#line 1266
+		if ( pVPK )
+		{
+			psHandle = pVPK->OpenFile( pPath );
+			if ( psHandle )
+				break;
+		}
 	}
 
 	if ( psHandle )
