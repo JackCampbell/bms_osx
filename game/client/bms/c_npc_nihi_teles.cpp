@@ -121,37 +121,38 @@ int C_PhysicsProp_Teleprop::DrawModel( int flags )
 		Warning( "PhysicsProp_Teleprop: State 0 ?? This should not happen. Undefined Behaviour. \n" );
 		return -1;
 	}
+	else if ( m_nTeleState == 1 )
+	{
+		CMatRenderContextPtr pRenderContext( materials );
 
-	if ( m_nTeleState != 1 )
-		return BaseClass::DrawModel( flags );
+		// Mark the portal's surface in the stencil buffer
+		pRenderContext->ClearBuffers( false, false, true );
+		m_hMyPortalHandle->DrawPortal( flags );
 
-	CMatRenderContextPtr pRenderContext( materials );
+		// Draw the prop only where the portal is
+		pRenderContext->SetStencilEnable( true );
+		pRenderContext->SetStencilReferenceValue( 0 );
+		pRenderContext->SetStencilCompareFunction( STENCILCOMPARISONFUNCTION_EQUAL );
+		pRenderContext->SetStencilPassOperation( STENCILOPERATION_KEEP );
+		pRenderContext->SetStencilZFailOperation( STENCILOPERATION_KEEP );
+		pRenderContext->SetStencilFailOperation( STENCILOPERATION_KEEP );
+		pRenderContext->SetStencilTestMask( 0xFFFFFFFF );
+		pRenderContext->SetStencilWriteMask( 0 );
 
-	// Mark the portal's surface in the stencil buffer
-	pRenderContext->ClearBuffers( false, false, true );
-	m_hMyPortalHandle->DrawPortal( flags );
+		int nResult = BaseClass::DrawModel( flags );
 
-	// Draw the prop only where the portal is
-	pRenderContext->SetStencilEnable( true );
-	pRenderContext->SetStencilReferenceValue( 0 );
-	pRenderContext->SetStencilCompareFunction( STENCILCOMPARISONFUNCTION_EQUAL );
-	pRenderContext->SetStencilPassOperation( STENCILOPERATION_KEEP );
-	pRenderContext->SetStencilZFailOperation( STENCILOPERATION_KEEP );
-	pRenderContext->SetStencilFailOperation( STENCILOPERATION_KEEP );
-	pRenderContext->SetStencilTestMask( 0xFFFFFFFF );
-	pRenderContext->SetStencilWriteMask( 0 );
+		pRenderContext->SetStencilEnable( false );
+		pRenderContext->ClearBuffers( false, false, true );
 
-	int nResult = BaseClass::DrawModel( flags );
+		// Draw the portal again over the prop
+		pRenderContext->OverrideColorWriteEnable( true, false );
+		pRenderContext->OverrideDepthEnable( true, true );
+		m_hMyPortalHandle->DrawPortal( flags );
+		pRenderContext->OverrideColorWriteEnable( false, true );
+		pRenderContext->OverrideDepthEnable( false, true );
 
-	pRenderContext->SetStencilEnable( false );
-	pRenderContext->ClearBuffers( false, false, true );
+		return nResult;
+	}
 
-	// Draw the portal again over the prop
-	pRenderContext->OverrideColorWriteEnable( true, false );
-	pRenderContext->OverrideDepthEnable( true, true );
-	m_hMyPortalHandle->DrawPortal( flags );
-	pRenderContext->OverrideColorWriteEnable( false, true );
-	pRenderContext->OverrideDepthEnable( false, true );
-
-	return nResult;
+	return BaseClass::DrawModel( flags );
 }

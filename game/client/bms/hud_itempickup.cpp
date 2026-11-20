@@ -88,7 +88,7 @@ public:
 
 	virtual void FireGameEvent( IGameEvent *event )
 	{
-		if ( Q_strcmp( event->GetName(), "item_pickup" ) == 0 )
+		if ( Q_strcmp( "item_pickup", event->GetName() ) == 0 )
 		{
 			int iUserID = event->GetInt( "userid", -1 );
 			int iItemID = event->GetInt( "itemid", -1 );
@@ -98,19 +98,22 @@ public:
 			bool bSilent = event->GetBool( "silent", false );
 
 			C_BasePlayer *pPlayer = UTIL_PlayerByUserId( iUserID );
-			if ( pPlayer && pPlayer->IsLocalPlayer() && !bSilent )
+			if ( pPlayer && pPlayer->IsLocalPlayer() )
 			{
-				if ( iWeaponID >= 0 && iWeaponID < 16 )
+				if ( !bSilent )
 				{
-					AddPickup( iWeaponID, PICKUP_WEAPON, iCount );
-				}
-				else if ( iAmmoID > 0 && iAmmoID <= 16 )
-				{
-					AddPickup( iAmmoID, PICKUP_AMMO, iCount );
-				}
-				else if ( iItemID >= 0 && iItemID < 30 )
-				{
-					AddPickup( iItemID, PICKUP_ITEM, iCount );
+					if ( iWeaponID >= 0 && iWeaponID < 16 )
+					{
+						AddPickup( iWeaponID, PICKUP_WEAPON, iCount );
+					}
+					else if ( iAmmoID > 0 && iAmmoID <= 16 )
+					{
+						AddPickup( iAmmoID, PICKUP_AMMO, iCount );
+					}
+					else if ( iItemID >= 0 && iItemID < 30 )
+					{
+						AddPickup( iItemID, PICKUP_ITEM, iCount );
+					}
 				}
 			}
 		}

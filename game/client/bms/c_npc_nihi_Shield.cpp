@@ -185,43 +185,45 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 		BaseClass::ReceiveMessage( classID, msg );
 		return;
 	}
-
-	if ( msg.ReadByte() != 0 )
-		return;
-
-	int nIndex = msg.ReadLong();
-	C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( nIndex ) );
-	if ( !pEnt )
-		return;
-
-	Vector vecEndPos;
-	msg.ReadBitVec3Coord( vecEndPos );
-
-	for ( int i = 0; i < 2; i++ )
+	else
 	{
-		int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+		if ( msg.ReadByte() != 0 )
+			return;
 
-		Vector vecStart;
-		QAngle vecAngles;
-		GetAttachment( nAttachment, vecStart, vecAngles );
+		int nIndex = msg.ReadLong();
+		C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( nIndex ) );
+		if ( !pEnt )
+			return;
 
-		Vector vecForward = vecEndPos - vecStart;
-		VectorNormalize( vecForward );
+		Vector vecEndPos;
+		msg.ReadBitVec3Coord( vecEndPos );
 
-		Vector vecRight, vecUp;
-		VectorVectors( vecForward, vecRight, vecUp );
-
-		CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beamswipe", PATTACH_POINT_FOLLOW, nAttachment );
-		if ( !pEffect )
+		for ( int i = 0; i < 2; i++ )
 		{
-			DevMsg( "NIHI BeamSWIPE Beams Effect creation failure!\n" );
-			continue;
-		}
+			int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
 
-		pEffect->SetControlPoint( 0, vecStart );
-		pEffect->SetControlPoint( 1, vecEndPos );
-		pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-		pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+			Vector vecStart;
+			QAngle vecAngles;
+			GetAttachment( nAttachment, vecStart, vecAngles );
+
+			Vector vecForward = vecEndPos - vecStart;
+			VectorNormalize( vecForward );
+
+			Vector vecRight, vecUp;
+			VectorVectors( vecForward, vecRight, vecUp );
+
+			CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beamswipe", PATTACH_POINT_FOLLOW, nAttachment );
+			if ( !pEffect )
+			{
+				DevMsg( "NIHI BeamSWIPE Beams Effect creation failure!\n" );
+				continue;
+			}
+
+			pEffect->SetControlPoint( 0, vecStart );
+			pEffect->SetControlPoint( 1, vecEndPos );
+			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+			pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+		}
 	}
 }
 
