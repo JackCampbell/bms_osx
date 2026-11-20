@@ -171,13 +171,13 @@ IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pCo
 
 void CFuncConveyor::InputToggle( inputdata_t &inputdata )
 {
-	if ( !HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
+	if ( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
 	{
-		AddSpawnFlags( SF_CONVEYOR_ACTIVE );
+		RemoveSpawnFlags( SF_CONVEYOR_ACTIVE );
 	}
 	else
 	{
-		RemoveSpawnFlags( SF_CONVEYOR_ACTIVE );
+		AddSpawnFlags( SF_CONVEYOR_ACTIVE );
 	}
 }
 
