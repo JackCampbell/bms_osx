@@ -554,11 +554,11 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	if ( pShader->IsSnapshotting() || bNewContext || pContextData->m_bMaterialVarsChanged )
 	{
 		bool bHasEnvmapMask = !bHasBump && !bHasFlashlight && IsTextureSet( info.m_nEnvmapMask, params );
-		bool bHasSelfIllumFresnel = bHasSelfIllum && bHasBump && !IsTextureSet( info.m_nDetail, params ) && ( info.m_nSelfIllumFresnel != -1 ) && ( params[info.m_nSelfIllumFresnel]->GetIntValue() != 0 );
 		bool bHasSelfIllumMask = !bHasBump && bHasSelfIllum && IsTextureSet( info.m_nSelfIllumMask, params );
 		bool hasSelfIllumInEnvMapMask = !bHasBump &&
 			( info.m_nSelfIllumEnvMapMask_Alpha != -1 ) &&
 			( params[info.m_nSelfIllumEnvMapMask_Alpha]->GetFloatValue() != 0.0 ) ;
+		bool bHasSelfIllumFresnel = bHasSelfIllum && bHasBump && !IsTextureSet( info.m_nDetail, params ) && ( info.m_nSelfIllumFresnel != -1 ) && ( params[info.m_nSelfIllumFresnel]->GetIntValue() != 0 );
 
 		if ( pShader->IsSnapshotting() )
 		{

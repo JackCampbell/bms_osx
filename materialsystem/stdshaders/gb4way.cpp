@@ -600,9 +600,9 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				{
 					params[ info.m_nDetailTint ]->GetVecValue( &vBlendParams[ 25 ], 3 );
 				}
-				vBlendParams[ 29 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0f ), 0.0f, 1.0f );
-				vBlendParams[ 30 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
-				vBlendParams[ 31 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 29 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 30 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 31 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
 				vBlendParams[ 32 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor4, params, 1.0f ), 0.0f, 1.0f );
 			}
 
@@ -737,8 +737,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		DynamicCmdsOut.Call( pContextData->m_pStaticCmds );
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
-		if ( !pContextData->m_bForceMinimal )
-		if ( params[info.m_nEnvmap]->IsTexture() )
+		if ( !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() )
 		{
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER9, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
