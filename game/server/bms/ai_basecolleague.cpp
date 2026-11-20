@@ -404,10 +404,9 @@ void CAI_BaseColleague::GatherConditions()
 		}
 	}
 
-	if ( flNumEnemies > 2 )
-	{
-		SpeakIfAllowed( TLK_HELP_ME );
-	}
+	if ( !( flNumEnemies > 2 ) )
+		return;
+	SpeakIfAllowed( TLK_HELP_ME );
 }
 
 //-----------------------------------------------------------------------------
@@ -585,7 +584,8 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 				if ( !pColleague )
 					continue;
 
-				if ( pColleague->IsAlive() && pColleague->FVisible( this, MASK_BLOCKLOS ) && !pColleague->IsScripting() && pColleague->IsOkToSpeak( SPEECH_IMPORTANT ) )
+				if ( pColleague->IsAlive() )
+				if ( pColleague->FVisible( this, MASK_BLOCKLOS ) && !pColleague->IsScripting() && pColleague->IsOkToSpeak( SPEECH_IMPORTANT ) )
 				{
 					float flDistSqr = subInfo.GetAttacker()->GetAbsOrigin().DistToSqr( pColleague->GetAbsOrigin() );
 					if ( flDistSqr < flNearestDistSqr )
@@ -604,7 +604,8 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 	else if ( pInflictor && pInflictor->IsDetonator() && !IsGameEndAlly() && ( subInfo.GetDamageType() & DMG_BLAST ) )
 	{
-		if ( pInflictor->IsDetonator() && static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
+		if ( pInflictor->IsDetonator() )
+		if ( static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
 		{
 			subInfo.SetDamage( MAX( m_iHealth, subInfo.GetDamage() ) );
 		}
@@ -660,7 +661,8 @@ void CAI_BaseColleague::PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 	if ( !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 		return;
 
-	if ( GetEnemy() && !GetEnemy()->IsPlayer() )
+	if ( GetEnemy() )
+	if ( !GetEnemy()->IsPlayer() )
 		return;
 
 	if ( IsOkToSpeak( SPEECH_PRIORITY ) )
@@ -670,7 +672,8 @@ void CAI_BaseColleague::PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 		GetExpresser()->SpokeConcept( TLK_WOUND );
 	}
 
-	if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() && !( info.GetDamageType() & DMG_BLAST ) )
+	if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() )
+	if ( !( info.GetDamageType() & DMG_BLAST ) )
 	{
 		BecomeProvoked( info.GetAttacker(), 6.0 );
 	}
