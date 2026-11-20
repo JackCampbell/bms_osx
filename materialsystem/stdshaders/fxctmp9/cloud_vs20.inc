@@ -2,7 +2,7 @@
 class cloud_vs20_Static_Index
 {
 public:
-	cloud_vs20_Static_Index( )
+	cloud_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class cloud_vs20_Dynamic_Index
 {
 public:
-	cloud_vs20_Dynamic_Index()
+	cloud_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

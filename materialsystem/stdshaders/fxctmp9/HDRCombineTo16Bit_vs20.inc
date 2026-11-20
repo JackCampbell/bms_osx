@@ -2,7 +2,7 @@
 class hdrcombineto16bit_vs20_Static_Index
 {
 public:
-	hdrcombineto16bit_vs20_Static_Index( )
+	hdrcombineto16bit_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class hdrcombineto16bit_vs20_Dynamic_Index
 {
 public:
-	hdrcombineto16bit_vs20_Dynamic_Index()
+	hdrcombineto16bit_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

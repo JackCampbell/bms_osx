@@ -2,7 +2,7 @@
 class example_model_vs20_Static_Index
 {
 public:
-	example_model_vs20_Static_Index( )
+	example_model_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -123,7 +123,7 @@ public:
 #endif
 	}
 public:
-	example_model_vs20_Dynamic_Index()
+	example_model_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

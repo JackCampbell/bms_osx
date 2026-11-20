@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	unlitgeneric_vs20_Static_Index( )
+	unlitgeneric_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bVERTEXCOLOR = false;
@@ -108,7 +108,7 @@ public:
 #endif
 	}
 public:
-	unlitgeneric_vs20_Dynamic_Index()
+	unlitgeneric_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

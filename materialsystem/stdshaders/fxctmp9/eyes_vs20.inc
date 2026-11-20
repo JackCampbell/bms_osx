@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	eyes_vs20_Static_Index( )
+	eyes_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bINTRO = false;
@@ -221,7 +221,7 @@ public:
 #endif
 	}
 public:
-	eyes_vs20_Dynamic_Index()
+	eyes_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

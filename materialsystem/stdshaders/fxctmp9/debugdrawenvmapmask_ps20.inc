@@ -2,7 +2,7 @@
 class debugdrawenvmapmask_ps20_Static_Index
 {
 public:
-	debugdrawenvmapmask_ps20_Static_Index( )
+	debugdrawenvmapmask_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	debugdrawenvmapmask_ps20_Dynamic_Index()
+	debugdrawenvmapmask_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSHOWALPHA = false;

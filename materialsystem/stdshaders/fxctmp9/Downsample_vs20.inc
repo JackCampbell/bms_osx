@@ -2,7 +2,7 @@
 class downsample_vs20_Static_Index
 {
 public:
-	downsample_vs20_Static_Index( )
+	downsample_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class downsample_vs20_Dynamic_Index
 {
 public:
-	downsample_vs20_Dynamic_Index()
+	downsample_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

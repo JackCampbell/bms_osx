@@ -2,7 +2,7 @@
 class eyes_flashlight_vs20_Static_Index
 {
 public:
-	eyes_flashlight_vs20_Static_Index( )
+	eyes_flashlight_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -81,7 +81,7 @@ public:
 #endif
 	}
 public:
-	eyes_flashlight_vs20_Dynamic_Index()
+	eyes_flashlight_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

@@ -2,7 +2,7 @@
 class grmask_vs20_Static_Index
 {
 public:
-	grmask_vs20_Static_Index( )
+	grmask_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class grmask_vs20_Dynamic_Index
 {
 public:
-	grmask_vs20_Dynamic_Index()
+	grmask_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -1649,8 +1649,8 @@ void DrawLightmappedGeneric_DX9(CBaseVSShader *pShader, IMaterialVar** params,
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
-		if ( nGBufferMode == GPU_GBUFFER_MODE_ON && bIsTranslucent )
-			return;
+		if ( nGBufferMode == GPU_GBUFFER_MODE_ON )
+			if ( bIsTranslucent ) return;
 	}
 
 	if ( !bForward )

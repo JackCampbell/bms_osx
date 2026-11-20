@@ -142,15 +142,9 @@ BEGIN_VS_SHADER( DecalModulate_dx9,
 		}
 		DYNAMIC_STATE
 		{
-			if ( UsingGBuffer( params ) )
+			if ( UsingGBuffer( params ) || ( pShaderAPI->InFlashlightMode() && ( !IsX360() && ( r_flashlight_version2.GetInt() == 0 ) ) ) )
 			{
-				Draw( false );
-				return;
-			}
-
-			if ( pShaderAPI->InFlashlightMode() && ( !IsX360() && ( r_flashlight_version2.GetInt() == 0 ) ) )
-			{
-				// Don't draw anything for the flashlight pass
+				// Don't draw anything for the gbuffer or flashlight pass
 				Draw( false );
 				return;
 			}

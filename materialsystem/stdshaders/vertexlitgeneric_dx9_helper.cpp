@@ -1756,7 +1756,8 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 	bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
 	bool bTreeSway = !r_treesway_force_off.GetBool() && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
-	int nTreeSwayMode = !r_treesway_force_off.GetBool() ? clamp( GetIntParam( info.m_nTreeSway, params, 0 ), 0, 2 ) : 0;
+	int nTreeSwayMode = r_treesway_force_off.GetBool() ? 0 : GetIntParam( info.m_nTreeSway, params, 0 );
+	nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
 
 	bool bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !bTreeSway && g_pHardwareConfig->HasFastVertexTextures();
 
@@ -1957,7 +1958,11 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			SET_STATIC_VERTEX_SHADER( propshader_vs30 );
 
 			int psh_forgot_to_set_static_POM_SILHOUETTES = 0;
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( propshader_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( propshader_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bHasBump );
 			SET_STATIC_PIXEL_SHADER_COMBO( CUBEMAP, bHasEnvmap );
 			SET_STATIC_PIXEL_SHADER_COMBO( LIGHTWARPTEXTURE, bHasDiffuseWarp && !bHasSelfIllumFresnel );
@@ -1975,7 +1980,11 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM_ENVMAPMASK_ALPHA, ( hasSelfIllumInEnvMapMask && ( bHasEnvmapMask ) ) );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUMFRESNEL, bHasSelfIllumFresnel );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( propshader_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( propshader_ps30 );
+#endif
 
 			if ( bHasFlashlight )
 			{
@@ -2358,13 +2367,24 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, fogIndex );
 		SET_DYNAMIC_VERTEX_SHADER( propshader_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( propshader_ps30_togl );
+#else
+		DECLARE_DYNAMIC_PIXEL_SHADER( propshader_ps30 );
+#endif
+#if !defined( DX_TO_GL_ABSTRACTION )
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHT_VERTEX, lightState.m_bStaticLightVertex ? 1 : 0 );
+#endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( FLASHLIGHTSHADOWS, bFlashlightShadows );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
+#if defined( DX_TO_GL_ABSTRACTION )
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, propshader_ps30_togl );
+#else
+		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, propshader_ps30 );
+#endif
 
 		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
 		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );

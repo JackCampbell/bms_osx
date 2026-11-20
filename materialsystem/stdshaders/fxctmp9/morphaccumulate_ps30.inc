@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	morphaccumulate_ps30_Static_Index( )
+	morphaccumulate_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONSTANTBASEDMORPH = false;
@@ -45,7 +45,7 @@ public:
 class morphaccumulate_ps30_Dynamic_Index
 {
 public:
-	morphaccumulate_ps30_Dynamic_Index()
+	morphaccumulate_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

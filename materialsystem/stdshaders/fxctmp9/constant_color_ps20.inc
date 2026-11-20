@@ -2,7 +2,7 @@
 class constant_color_ps20_Static_Index
 {
 public:
-	constant_color_ps20_Static_Index( )
+	constant_color_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class constant_color_ps20_Dynamic_Index
 {
 public:
-	constant_color_ps20_Dynamic_Index()
+	constant_color_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

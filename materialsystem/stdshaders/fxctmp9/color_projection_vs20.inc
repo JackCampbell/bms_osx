@@ -2,7 +2,7 @@
 class color_projection_vs20_Static_Index
 {
 public:
-	color_projection_vs20_Static_Index( )
+	color_projection_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class color_projection_vs20_Dynamic_Index
 {
 public:
-	color_projection_vs20_Dynamic_Index()
+	color_projection_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

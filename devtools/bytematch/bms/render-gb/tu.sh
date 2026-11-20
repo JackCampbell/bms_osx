@@ -7,7 +7,9 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 cd "$SRC"
 RB=${RB:-$SRC/devtools/bytematch/bms/render-gb/rb}
+FNM=${FNM:-$SRC/devtools/bytematch/bms/linux/fnmatch_named.py}
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
+export FASTAS=${FASTAS:-1}
 m=$1; shift
 case $m in
   togl) P=togl; M=togl_linux32.mak; V=r; L=libtogl ;;
@@ -28,6 +30,6 @@ grep -E ' error:' "$log" | sed 's|/workspace/src/||' | sort -u | head -40
 ok=""
 for o in $objs; do [ -f "$o" ] && ok="$ok $o" || echo "FAILED $o"; done
 [ -z "$ok" ] && exit 1
-$PY "$RB/fnmatch_named.py" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $L)" \
+$PY "$FNM" --quiet --no-search --retail-map "$("$HERE/maps/merged.sh" $L)" \
   --json obj_logs/tu/last.json /Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/$L.so $ok | sed -n '1p;3p'
 $PY "$SRC/devtools/bytematch/bms/matsys/tu_summary.py" obj_logs/tu/last.json ${BASE:+$BASE}

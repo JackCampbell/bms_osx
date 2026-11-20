@@ -2,7 +2,7 @@
 class gbcable_gbuffer_vs30_Static_Index
 {
 public:
-	gbcable_gbuffer_vs30_Static_Index( )
+	gbcable_gbuffer_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class gbcable_gbuffer_vs30_Dynamic_Index
 {
 public:
-	gbcable_gbuffer_vs30_Dynamic_Index()
+	gbcable_gbuffer_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

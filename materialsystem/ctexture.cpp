@@ -1389,6 +1389,46 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 			}
 			break;
 
+		case (RenderTargetSizeMode_t)10:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 2;
+			height = height / 2;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)14:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 4;
+			height = height / 4;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)11:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 8;
+			height = height / 8;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)13:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 32;
+			height = height / 32;
+		}
+		break;
+
+		case (RenderTargetSizeMode_t)12:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 16;
+			height = height / 16;
+		}
+		break;
+
 		default:
 		{
 			if ( !HushAsserts() )
@@ -1910,10 +1950,11 @@ bool CTexture::AllocateShaderAPITextures()
 	}
 	
 	bool bIsFloat = ( m_ImageFormat == IMAGE_FORMAT_RGBA16161616F ) || ( m_ImageFormat == IMAGE_FORMAT_R32F ) || 
-					( m_ImageFormat == IMAGE_FORMAT_RGB323232F ) || ( m_ImageFormat == IMAGE_FORMAT_RGBA32323232F );
+					( m_ImageFormat == IMAGE_FORMAT_RGB323232F ) || ( m_ImageFormat == IMAGE_FORMAT_RGBA32323232F ) ||
+					( m_ImageFormat == IMAGE_FORMAT_R16F ) || ( m_ImageFormat == IMAGE_FORMAT_G16R16F );
 	
 	// Don't do sRGB on floating point textures
-	if ( ( m_nFlags & TEXTUREFLAGS_SRGB ) && !bIsFloat )
+	if ( !bIsFloat && ( m_nFlags & TEXTUREFLAGS_SRGB ) )
 	{
 		nCreateFlags |= TEXTURE_CREATE_SRGB;	// for Posix/GL only
 	}
@@ -1954,6 +1995,11 @@ bool CTexture::AllocateShaderAPITextures()
 	if ( m_nFlags & TEXTUREFLAGS_VERTEXTEXTURE )
 	{
 		nCreateFlags |= TEXTURE_CREATE_VERTEXTEXTURE;
+	}
+
+	if ( m_nFlags & TEXTUREFLAGS_UNUSED_10000000 )
+	{
+		nCreateFlags |= TEXTURE_CREATE_SHAREABLE;
 	}
 
 	int nCopies = 1;
@@ -3077,6 +3123,10 @@ void CTexture::GenerateShowMipLevelsTextures( IVTFTexture *pTexture )
 	case IMAGE_FORMAT_R32F:
 	case IMAGE_FORMAT_RGB323232F:
 	case IMAGE_FORMAT_RGBA32323232F:
+	case IMAGE_FORMAT_R16F:
+	case IMAGE_FORMAT_G16R16F:
+	case IMAGE_FORMAT_A2B10G10R10:
+	case IMAGE_FORMAT_A2R10G10B10:
 	case IMAGE_FORMAT_UV88:
 		break;
 	default:

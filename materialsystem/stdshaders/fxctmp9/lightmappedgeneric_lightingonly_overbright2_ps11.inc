@@ -2,7 +2,7 @@
 class lightmappedgeneric_lightingonly_overbright2_ps11_Static_Index
 {
 public:
-	lightmappedgeneric_lightingonly_overbright2_ps11_Static_Index( )
+	lightmappedgeneric_lightingonly_overbright2_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class lightmappedgeneric_lightingonly_overbright2_ps11_Dynamic_Index
 {
 public:
-	lightmappedgeneric_lightingonly_overbright2_ps11_Dynamic_Index()
+	lightmappedgeneric_lightingonly_overbright2_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

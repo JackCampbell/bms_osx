@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	bms_flare_modulate_ps20_Static_Index( )
+	bms_flare_modulate_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bDIRT = false;
@@ -45,7 +45,7 @@ public:
 class bms_flare_modulate_ps20_Dynamic_Index
 {
 public:
-	bms_flare_modulate_ps20_Dynamic_Index()
+	bms_flare_modulate_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

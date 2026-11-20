@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_ps20b_Static_Index( )
+	depthwrite_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCOLOR_DEPTH = false;
@@ -66,7 +66,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_ps20b_Dynamic_Index()
+	depthwrite_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bALPHACLIP = false;

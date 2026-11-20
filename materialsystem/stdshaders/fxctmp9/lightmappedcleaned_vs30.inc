@@ -128,7 +128,7 @@ public:
 #endif
 	}
 public:
-	lightmappedcleaned_vs30_Static_Index( )
+	lightmappedcleaned_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bENVMAP_MASK = false;
@@ -233,7 +233,7 @@ public:
 #endif
 	}
 public:
-	lightmappedcleaned_vs30_Dynamic_Index()
+	lightmappedcleaned_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bFASTPATH = false;

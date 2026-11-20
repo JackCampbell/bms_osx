@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	gbeye_refract_ps30_Static_Index( )
+	gbeye_refract_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bLIGHTWARPTEXTURE = false;
@@ -158,7 +158,7 @@ public:
 #endif
 	}
 public:
-	gbeye_refract_ps30_Dynamic_Index()
+	gbeye_refract_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bNUM_LIGHTS = false;

@@ -464,7 +464,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_ps30_Static_Index( )
+	lightmappedgeneric_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMASKEDBLENDING = false;
@@ -738,7 +738,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_ps30_Dynamic_Index()
+	lightmappedgeneric_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bFASTPATHENVMAPCONTRAST = false;

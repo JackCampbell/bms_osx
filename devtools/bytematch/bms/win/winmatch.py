@@ -693,7 +693,9 @@ def main():
     ap.add_argument("--labels", action="store_true",
                     help="list retail map labels our byte-identical functions contradict (min 16 bytes, found once)")
     a = ap.parse_args()
-    maps = a.map or [os.path.join(MAPS, os.path.splitext(os.path.basename(a.retail))[0] + ".win.map")]
+    stem = os.path.join(MAPS, os.path.splitext(os.path.basename(a.retail))[0] + ".win.map")
+    default_map = next((stem + s for s in (".w2c", ".w2b", ".w2", "") if os.path.exists(stem + s)), stem)
+    maps = a.map or [default_map]
     maps = [m if os.path.exists(m) else os.path.join(MAPS, m) for m in maps]
     R, img, res = run(a.retail, a.ours, maps, a)
     tot = summarize(res)

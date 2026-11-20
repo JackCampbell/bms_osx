@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	showz_ps20b_Static_Index( )
+	showz_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bDEPTH_IN_ALPHA = false;
@@ -70,7 +70,7 @@ public:
 class showz_ps20b_Dynamic_Index
 {
 public:
-	showz_ps20b_Dynamic_Index()
+	showz_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

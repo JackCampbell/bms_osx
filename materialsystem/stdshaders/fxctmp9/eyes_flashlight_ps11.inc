@@ -2,7 +2,7 @@
 class eyes_flashlight_ps11_Static_Index
 {
 public:
-	eyes_flashlight_ps11_Static_Index( )
+	eyes_flashlight_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class eyes_flashlight_ps11_Dynamic_Index
 {
 public:
-	eyes_flashlight_ps11_Dynamic_Index()
+	eyes_flashlight_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

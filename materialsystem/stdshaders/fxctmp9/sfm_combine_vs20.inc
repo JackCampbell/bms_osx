@@ -2,7 +2,7 @@
 class sfm_combine_vs20_Static_Index
 {
 public:
-	sfm_combine_vs20_Static_Index( )
+	sfm_combine_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class sfm_combine_vs20_Dynamic_Index
 {
 public:
-	sfm_combine_vs20_Dynamic_Index()
+	sfm_combine_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

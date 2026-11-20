@@ -1,7 +1,7 @@
 class debugbumpmappedlightmap_ps20b_Static_Index
 {
 public:
-	debugbumpmappedlightmap_ps20b_Static_Index()
+	debugbumpmappedlightmap_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -38,7 +38,7 @@ public:
 #endif
 	}
 public:
-	debugbumpmappedlightmap_ps20b_Dynamic_Index()
+	debugbumpmappedlightmap_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bMODE = false;

@@ -190,7 +190,7 @@ static void DrawFlashlight( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			eyes_flashlight_vs11_Static_Index	vshIndex;
 			pShaderShadow->SetVertexShader( "eyes_flashlight_vs11", vshIndex.GetIndex() );
 
-			eyes_flashlight_ps11_Static_Index	pshIndex;
+			eyes_flashlight_ps11_Static_Index	pshIndex( pShaderShadow, params );
 			pShaderShadow->SetPixelShader( "eyes_flashlight_ps11", pshIndex.GetIndex() );
 		}
 		
@@ -300,7 +300,7 @@ static void DrawFlashlight( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			vshIndex.SetSKINNING( pShaderAPI->GetCurrentNumBones() > 0 );
 			pShaderAPI->SetVertexShaderIndex( vshIndex.GetIndex() );
 
-			eyes_flashlight_ps11_Dynamic_Index pshIndex;
+			eyes_flashlight_ps11_Dynamic_Index pshIndex( pShaderAPI );
 			pShaderAPI->SetPixelShaderIndex( pshIndex.GetIndex() );
 		}
 

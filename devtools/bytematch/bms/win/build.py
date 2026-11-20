@@ -30,11 +30,36 @@ JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
 EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
 # Per project: Valve's tree had the Xbox 360 XDK's win32 headers (bitmap/ImageByteSwap.cpp); we don't.
 PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"]}
-# Per file: extra cl switches (measurement aids only; see the headers).
-FILE_CL = {"materialsystem/shaderapidx9/shaderapidx8.cpp": ["/FIgcc_atomic_msvc.h"]}
+# Per project: compiler flag replacements where retail VPCs differ from the leak.
+PROJECT_CL_REPLACE = {}
+# Per file: extra cl switches (measurement aids only).
+FILE_CL = {}
+# Sources the VPCs list for Windows that retail doesn't contain: retail inputsystem.dll imports
+# neither SDL2 nor XInput and has no Novint strings (requests/win-r1-inputsystem-vpc.md).
+SKIP_SOURCES = set()
+# Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
+# duration of a build.py run and reverted afterwards.
+OVERLAYS = [
+    "devtools/bytematch/bms/requests/win-r1-shaderapidx9-win-fixes3.patch",
+    "devtools/bytematch/bms/requests/win-r1-convar-xorfloat-inplace.patch",
+    "devtools/bytematch/bms/requests/win-r1-materialsystem-cmatlightmaps.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-win-nontogl.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-gb-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-stdshaders-draw-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-inputsystem-win-fixes.patch",
+]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
 SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
+# Third-party static libraries we never rebuild: left out, and the link runs with /FORCE:UNRESOLVED.
+UNRESOLVED_LIBS = {"lib/public/2013/release/cryptlib.lib"}
+# Valve prebuilt libraries that have a VPC project in this tree: built from source instead.
+PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", "lib/common/hk_base.lib": "hk_base",
+                     "lib/common/hk_math.lib": "hk_math", "lib/common/ivp_compactbuilder.lib": "ivp_compactbuilder",
+                     "lib/common/ivp_physics.lib": "ivp_physics"}
+# Import libraries of third-party DLLs, made from the retail DLL's export table.
+DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
+THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll"}
 # Valve-private objects we don't have (ftol3.obj: MASM 12.00.21210, rebuilt from retail later).
 SKIP_LINK_OBJECTS = {"lib/public/ftol3.obj"}
 
@@ -145,6 +170,26 @@ class Builder:
         print("  stand-in %s rc=%s" % (out, os.path.exists(os.path.join(REPO, out))))
         return out
 
+    def thirdparty_implib(self, key):
+        """Repo-relative import library for a third-party DLL, from the retail DLL's exports."""
+        import pefile
+        dll = THIRDPARTY_IMPLIBS[key]
+        stem = os.path.splitext(os.path.basename(dll))[0]
+        out = os.path.join(STANDIN_DIR, stem + ".lib")
+        if os.path.exists(os.path.join(REPO, out)):
+            return out
+        d = os.path.join(REPO, STANDIN_DIR)
+        os.makedirs(d, exist_ok=True)
+        pe = pefile.PE(os.path.join(DEPOT, dll), fast_load=True)
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
+        with open(os.path.join(d, stem + ".def"), "w") as f:
+            f.write("LIBRARY %s.dll\nEXPORTS\n" % stem + "".join("  %s\n" % n for n in names))
+        run_in(os.path.dirname(STANDIN_DIR), "lib", ["/nologo", "/MACHINE:X86", "/DEF:Release\\%s.def" % stem,
+                                                     "/OUT:Release\\%s.lib" % stem], os.path.join(d, "_build.log"))
+        print("  import lib %s (%d exports) rc=%s" % (out, len(names), os.path.exists(os.path.join(REPO, out))))
+        return out
+
     def outdir(self, m):
         return os.path.join(m["project_dir"], "Release")
 
@@ -158,10 +203,15 @@ class Builder:
             if s.get("missing"):
                 print("  missing source %s" % s["path"])
                 continue
+            if s["path"] in SKIP_SOURCES:
+                continue
             if want and os.path.basename(s["path"]) not in want and s["path"] not in want:
                 continue
             if s["lang"] in ("c++", "c"):
-                cl = s.get("cl", m["cl"]) + FILE_CL.get(s["path"], [])
+                rep = PROJECT_CL_REPLACE.get(name, {})
+                cl = [rep.get(x, x) for x in s.get("cl", m["cl"])] + FILE_CL.get(s["path"], [])
+                if not self.a.zi:
+                    cl = ["/Z7" if x == "/Zi" else x for x in cl]
                 defs = s.get("defines", m["defines"]) + EXTRA_DEFINES + PROJECT_DEFINES.get(name, [])
                 incs = s.get("includes", m["includes"])
                 pch = s.get("pch")
@@ -192,22 +242,32 @@ class Builder:
         order.sort(key=lambda k: 0 if k[3] == "create" else 1)
         for key in order:
             cl, defs, incs, pch, pch_hdr, pch_file = key
-            files = groups[key]
-            args = ["/nologo", "/c"] + list(cl)
-            if len(files) > 1 and self.a.jobs > 1:
-                args.append("/MP%d" % min(self.a.jobs, len(files)))
-            args += ["/D" + d for d in defs if d]
-            args += ["/I" + (relto(proj, i) or ".") for i in incs]
-            if pch:
-                hdr = pch_hdr or m.get("pch_header")
-                pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
-                args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
-            args += ["/FoRelease\\", "/FdRelease\\vc120.pdb", "/errorReport:none"]
-            args += [relto(proj, f) for f in files]
-            rc, dt = run_in(proj, "cl", args, log)
-            print("  cl %d file(s)%s rc=%d %.0fs" % (len(files), " [pch %s]" % pch if pch else "", rc, dt))
-            if rc:
-                failed += files
+            all_files = groups[key]
+            chunk_sz = len(all_files) if pch == "create" else max(1, self.a.chunk)
+            for i in range(0, len(all_files), chunk_sz):
+                files = all_files[i:i + chunk_sz]
+                args = ["/nologo", "/c"] + list(cl)
+                if len(files) > 1 and self.a.jobs > 1:
+                    args.append("/MP%d" % min(self.a.jobs, len(files)))
+                    if "/Zi" in cl and "/FS" not in cl:
+                        args.append("/FS")
+                args += ["/D" + d for d in defs if d]
+                args += ["/I" + (relto(proj, inc) or ".") for inc in incs]
+                if pch:
+                    hdr = pch_hdr or m.get("pch_header")
+                    pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
+                    args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
+                    os.makedirs(os.path.dirname(os.path.normpath(os.path.join(REPO, proj, pf.replace("\\", "/")))), exist_ok=True)
+                args += ["/FoRelease\\", "/errorReport:none"]
+                if self.a.zi:
+                    args.append("/FdRelease\\vc120.pdb")
+                args += [relto(proj, f) for f in files]
+                rc, dt = run_in(proj, "cl", args, log)
+                tag = " [pch %s]" % pch if pch else ""
+                prog = " (%d/%d)" % (min(i + len(files), len(all_files)), len(all_files)) if len(all_files) > chunk_sz else ""
+                print("  cl %d file(s)%s%s rc=%d %.0fs" % (len(files), tag, prog, rc, dt), flush=True)
+                if rc:
+                    failed += files
         return failed
 
     def build(self, name, dep=False):
@@ -215,7 +275,17 @@ class Builder:
             return self.built[name]
         m = M.module(name)
         self.built[name] = m
+        for i, l in enumerate(m["libs"]):
+            if l.get("prebuilt") in PREBUILT_PROJECTS:
+                m["libs"][i] = {"project": PREBUILT_PROJECTS[l["prebuilt"]], "path": l["prebuilt"]}
+            elif (l.get("prebuilt") or l.get("implib")) in THIRDPARTY_IMPLIBS:
+                m["libs"][i] = {"thirdparty": l.get("prebuilt") or l.get("implib")}
         proj, out = m["project_dir"], self.outdir(m)
+        if self.a.reuse_deps and dep:
+            out_lib = os.path.join(out, m["output"] + ".lib")
+            if os.path.exists(os.path.join(REPO, out_lib)):
+                m["_lib" if m["type"] == "lib" else "_implib"] = out_lib
+                return m
         deps = []
         if m["type"] != "lib" and not self.a.no_deps:
             for l in m["libs"]:
@@ -236,7 +306,7 @@ class Builder:
         objs = []
         seen = set()
         for s in m["sources"]:
-            if s["lang"] in ("c++", "c", "asm") and not s.get("missing"):
+            if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
                 o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
                 if o.lower() in seen:
                     print("  warning: object name clash %s" % o)
@@ -262,13 +332,18 @@ class Builder:
         for d in deps:   # a static library's own $Lib prebuilts go to whoever links it
             if d["type"] == "lib":
                 prebuilt += [l["prebuilt"] for l in d["libs"] if l.get("prebuilt") and l["prebuilt"] not in prebuilt]
+        force = False
         for pb in prebuilt:
             if pb in SKIP_LIBS:
                 continue
+            if pb in UNRESOLVED_LIBS:
+                force = True
+                continue
             libs.append(relto(proj, self.standin(pb) if pb in STANDINS else pb))
+        libs += [relto(proj, self.thirdparty_implib(l["thirdparty"])) for l in m["libs"] if l.get("thirdparty")]
         for f in m["file_libs"]:
             p = f["path"]
-            if f.get("missing") and p.startswith("dx9sdk/lib/") and os.path.exists(os.path.join(REPO, "dx9sdk/lib/x86", os.path.basename(p))):
+            if not os.path.exists(os.path.join(REPO, p)) and p.startswith("dx9sdk/lib/") and os.path.exists(os.path.join(REPO, "dx9sdk/lib/x86", os.path.basename(p))):
                 p = "dx9sdk/lib/x86/" + os.path.basename(p)
             libs.append(relto(proj, p))
         res = ["Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res"
@@ -281,6 +356,8 @@ class Builder:
                                           "/ERRORREPORT:NONE"]
         if m["type"] == "dll":
             args.append("/DLL")
+        if force:
+            args.append("/FORCE:UNRESOLVED")
         if m.get("def_file"):
             args.append("/DEF:" + relto(proj, m["def_file"]))
         args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]
@@ -296,16 +373,19 @@ class Builder:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("modules", nargs="+")
-    ap.add_argument("-j", "--jobs", type=int, default=4)
+    ap.add_argument("-j", "--jobs", type=int, default=2)
     ap.add_argument("--files", help="comma-separated sources to compile (basename or tree path); skips lib/link")
     ap.add_argument("--link", action="store_true", help="with --files: still archive/link")
     ap.add_argument("--no-link", action="store_true")
     ap.add_argument("--no-compile", action="store_true", help="archive/link existing objects only")
     ap.add_argument("--no-deps", action="store_true", help="don't build $Lib projects first")
     ap.add_argument("--deps-existing", action="store_true", help="archive/link $Lib projects from their existing objects")
+    ap.add_argument("--reuse-deps", action="store_true", help="reuse existing $Lib/.lib outputs without archiving/linking deps")
     ap.add_argument("--clean", action="store_true")
+    ap.add_argument("--chunk", type=int, default=25, help="max files per cl invocation")
+    ap.add_argument("--zi", action="store_true", help="use /Zi + mspdbsrv instead of /Z7 (15x slower under wine)")
     a = ap.parse_args()
-    a.jobs = min(a.jobs, 4)
+    a.jobs = min(a.jobs, 2)
     if os.path.realpath(JENKINS_LINK) != os.path.realpath(REPO):
         sys.exit("%s must link to %s (ln -sfn %s %s)" % (JENKINS_LINK, REPO, REPO, JENKINS_LINK))
     # One build per prefix at a time: the wineserver -k after links (mspdbsrv) would kill another run's tools.
@@ -315,12 +395,22 @@ def main():
     except BlockingIOError:
         print("waiting for another build.py in this prefix ...", flush=True)
         fcntl.flock(lock, fcntl.LOCK_EX)
-    b = Builder(a)
+    applied = []
     try:
+        for p in OVERLAYS:
+            git = ["git", "-C", REPO, "apply"]
+            if subprocess.call(git + ["--check", p], stderr=subprocess.DEVNULL) == 0:
+                subprocess.check_call(git + [p])
+                applied.append(p)
+            elif subprocess.call(git + ["--check", "-R", p], stderr=subprocess.DEVNULL) != 0:
+                sys.exit("overlay %s doesn't apply (owner changed the file?)" % p)
+        b = Builder(a)
         for n in a.modules:
             b.build(n)
     finally:
         wineserver_kill()
+        for p in reversed(applied):
+            subprocess.check_call(["git", "-C", REPO, "apply", "-R", p])
 
 
 if __name__ == "__main__":

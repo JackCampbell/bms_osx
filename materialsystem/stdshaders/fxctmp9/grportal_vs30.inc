@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	grportal_vs30_Static_Index( )
+	grportal_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMODEL = false;
@@ -87,7 +87,7 @@ public:
 #endif
 	}
 public:
-	grportal_vs30_Dynamic_Index()
+	grportal_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

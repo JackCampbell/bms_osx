@@ -1,0 +1,41 @@
+diff --git a/public/tier1/convar.h b/public/tier1/convar.h
+index 3249347a9..ed354d940 100644
+--- a/public/tier1/convar.h
++++ b/public/tier1/convar.h
+@@ -461,8 +461,9 @@ inline float ConVar::GetFloat( void ) const
+ {
+ 	if ( m_pParent == this )
+ 	{
+-		uint32 nValue = *(const uint32 *)&m_Value.m_fValue ^ (uint32)this;
+-		return *(float *)&nValue;
++		float fValue = m_Value.m_fValue;
++		*(uint32 *)&fValue ^= (uint32)this;
++		return fValue;
+ 	}
+ 
+ 	return m_pParent->GetFloat();
+@@ -475,7 +476,7 @@ inline float ConVar::GetFloat( void ) const
+ inline int ConVar::GetInt( void ) const 
+ {
+ 	if ( m_pParent == this )
+-		return m_Value.m_nValue ^ (int)this;
++		return (int)this ^ m_Value.m_nValue;
+ 
+ 	return m_pParent->GetInt();
+ }
+@@ -488,11 +489,10 @@ inline Vector ConVar::GetVector( void ) const
+ {
+ 	if ( m_pParent == this )
+ 	{
+-		uint32 nValue[3];
+-		nValue[0] = *(const uint32 *)&m_Value.m_vecValue.x ^ (uint32)this;
+-		nValue[1] = *(const uint32 *)&m_Value.m_vecValue.y ^ (uint32)this;
+-		nValue[2] = *(const uint32 *)&m_Value.m_vecValue.z ^ (uint32)this;
+-		return Vector( *(float *)&nValue[0], *(float *)&nValue[1], *(float *)&nValue[2] );
++		float f = m_Value.m_vecValue.x; uint32 nx = *(uint32 *)&f ^ (uint32)this;
++		f = m_Value.m_vecValue.y; uint32 ny = *(uint32 *)&f ^ (uint32)this;
++		f = m_Value.m_vecValue.z; *(uint32 *)&f ^= (uint32)this;
++		return Vector( *(float *)&nx, *(float *)&ny, f );
+ 	}
+ 
+ 	return m_pParent->GetVector();

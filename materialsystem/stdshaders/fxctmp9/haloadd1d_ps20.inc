@@ -2,7 +2,7 @@
 class haloadd1d_ps20_Static_Index
 {
 public:
-	haloadd1d_ps20_Static_Index( )
+	haloadd1d_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class haloadd1d_ps20_Dynamic_Index
 {
 public:
-	haloadd1d_ps20_Dynamic_Index()
+	haloadd1d_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -2,7 +2,7 @@
 class introscreenspaceeffect_ps20_Static_Index
 {
 public:
-	introscreenspaceeffect_ps20_Static_Index( )
+	introscreenspaceeffect_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	introscreenspaceeffect_ps20_Dynamic_Index()
+	introscreenspaceeffect_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bMODE = false;

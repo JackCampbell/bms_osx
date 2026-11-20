@@ -233,7 +233,7 @@ public:
 #endif
 	}
 public:
-	spritecard_ps30_Static_Index( )
+	spritecard_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -295,7 +295,7 @@ public:
 class spritecard_ps30_Dynamic_Index
 {
 public:
-	spritecard_ps30_Dynamic_Index()
+	spritecard_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

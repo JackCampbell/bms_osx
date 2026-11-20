@@ -254,7 +254,7 @@ public:
 #endif
 	}
 public:
-	solidenergy_ps30_Static_Index( )
+	solidenergy_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bADDITIVE = false;
@@ -404,7 +404,7 @@ public:
 #endif
 	}
 public:
-	solidenergy_ps30_Dynamic_Index()
+	solidenergy_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bACTIVE = false;

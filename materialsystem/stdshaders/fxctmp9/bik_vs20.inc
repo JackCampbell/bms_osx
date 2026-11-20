@@ -2,7 +2,7 @@
 class bik_vs20_Static_Index
 {
 public:
-	bik_vs20_Static_Index( )
+	bik_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	bik_vs20_Dynamic_Index()
+	bik_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDOWATERFOG = false;

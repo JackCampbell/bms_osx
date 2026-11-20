@@ -2,7 +2,7 @@
 class core_vs11_Static_Index
 {
 public:
-	core_vs11_Static_Index( )
+	core_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	core_vs11_Dynamic_Index()
+	core_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSKINNING = false;

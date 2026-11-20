@@ -2,7 +2,7 @@
 class sample4x4maxmin_ps20_Static_Index
 {
 public:
-	sample4x4maxmin_ps20_Static_Index( )
+	sample4x4maxmin_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class sample4x4maxmin_ps20_Dynamic_Index
 {
 public:
-	sample4x4maxmin_ps20_Dynamic_Index()
+	sample4x4maxmin_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -2,7 +2,7 @@
 class teeth_bump_ps20_Static_Index
 {
 public:
-	teeth_bump_ps20_Static_Index( )
+	teeth_bump_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -81,7 +81,7 @@ public:
 #endif
 	}
 public:
-	teeth_bump_ps20_Dynamic_Index()
+	teeth_bump_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

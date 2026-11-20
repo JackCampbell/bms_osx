@@ -86,7 +86,7 @@ public:
 #endif
 	}
 public:
-	spritecard_vs30_Static_Index( )
+	spritecard_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bZOOM_ANIMATE_SEQ2 = false;
@@ -141,7 +141,7 @@ public:
 #endif
 	}
 public:
-	spritecard_vs30_Dynamic_Index()
+	spritecard_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bORIENTATION = false;

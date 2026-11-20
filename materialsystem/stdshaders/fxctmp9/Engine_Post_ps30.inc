@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	engine_post_ps30_Static_Index( )
+	engine_post_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bLINEAR_INPUT = false;
@@ -175,7 +175,7 @@ public:
 #endif
 	}
 public:
-	engine_post_ps30_Dynamic_Index()
+	engine_post_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bAA_ENABLE = false;

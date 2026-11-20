@@ -22,7 +22,7 @@ public:
 #endif
 	}
 public:
-	particlelit_generic_vs30_Static_Index()
+	particlelit_generic_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bHALFLAMBERT = false;
@@ -44,7 +44,7 @@ public:
 class particlelit_generic_vs30_Dynamic_Index
 {
 public:
-	particlelit_generic_vs30_Dynamic_Index()
+	particlelit_generic_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	portal_vs20_Static_Index( )
+	portal_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bHASALPHAMASK = false;
@@ -137,7 +137,7 @@ public:
 #endif
 	}
 public:
-	portal_vs20_Dynamic_Index()
+	portal_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSKINNING = false;

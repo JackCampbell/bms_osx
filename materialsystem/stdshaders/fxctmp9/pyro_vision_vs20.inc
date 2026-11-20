@@ -191,7 +191,7 @@ public:
 #endif
 	}
 public:
-	pyro_vision_vs20_Static_Index( )
+	pyro_vision_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bEFFECT = false;
@@ -350,7 +350,7 @@ public:
 #endif
 	}
 public:
-	pyro_vision_vs20_Dynamic_Index()
+	pyro_vision_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

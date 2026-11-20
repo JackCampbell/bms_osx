@@ -2,7 +2,7 @@
 class nihishield_ps30_Static_Index
 {
 public:
-	nihishield_ps30_Static_Index( )
+	nihishield_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class nihishield_ps30_Dynamic_Index
 {
 public:
-	nihishield_ps30_Dynamic_Index()
+	nihishield_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

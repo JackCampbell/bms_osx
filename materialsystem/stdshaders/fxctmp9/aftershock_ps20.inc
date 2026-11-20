@@ -2,7 +2,7 @@
 class aftershock_ps20_Static_Index
 {
 public:
-	aftershock_ps20_Static_Index( )
+	aftershock_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class aftershock_ps20_Dynamic_Index
 {
 public:
-	aftershock_ps20_Dynamic_Index()
+	aftershock_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

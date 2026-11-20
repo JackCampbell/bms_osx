@@ -801,22 +801,28 @@ void CMatLightmaps::BumpedLightmapBitsToPixelWriter_LDR( float* pFloatImage, flo
 				float flAlpha1 = pFloatImageBump1[srcTexelOffset+3] * ( 1.0f / 3.0f );
 				float flAlpha2 = pFloatImageBump2[srcTexelOffset+3] * ( 1.0f / 3.0f );
 				float flAlpha3 = pFloatImageBump3[srcTexelOffset+3] * ( 1.0f / 3.0f );
-				float flSum = ( flAlpha1 + flAlpha2 + flAlpha3 ) * ( 1.0f / 3.0f );
-				if ( flSum == 0.0f )
+				float flSum = flAlpha1 + flAlpha2 + flAlpha3;
+				flSum *= ( 1.0f / 3.0f );
+				float flScale;
+				if ( *( int * )&flSum != 0 )
 				{
-					flAlpha1 = flAlpha2 = flAlpha3 = 0.0f;
+					flScale = flAlpha0 / flSum;
 				}
 				else
 				{
-					float flScale = flAlpha0 / flSum;
-					flAlpha1 = flAlpha1 * 255.0f * flScale;
-					flAlpha2 = flAlpha2 * 255.0f * flScale;
-					flAlpha3 = flAlpha3 * 255.0f * flScale;
+					flScale = 0.0f;
+					if ( flSum != 0.0f )
+					{
+						flScale = flAlpha0 / flSum;
+					}
 				}
+				flAlpha1 *= flScale;
+				flAlpha2 *= flScale;
+				flAlpha3 *= flScale;
 				alpha[0] = RoundFloatToByte( flAlpha0 * 255.0f );
-				alpha[1] = RoundFloatToByte( flAlpha1 );
-				alpha[2] = RoundFloatToByte( flAlpha2 );
-				alpha[3] = RoundFloatToByte( flAlpha3 );
+				alpha[1] = RoundFloatToByte( flAlpha1 * 255.0f );
+				alpha[2] = RoundFloatToByte( flAlpha2 * 255.0f );
+				alpha[3] = RoundFloatToByte( flAlpha3 * 255.0f );
 			}
 			else
 			{
@@ -888,20 +894,58 @@ void CMatLightmaps::BumpedLightmapBitsToPixelWriter_HDRF( float* pFloatImage, fl
 			s < nLightmapSize0; 
 			s++, m_LightmapPixelWriter.SkipBytes(nRewindToNextPixel),srcTexelOffset += (sizeof(Vector4D)/sizeof(float)))
 		{
-			m_LightmapPixelWriter.WritePixelNoAdvanceF( pFloatImage[srcTexelOffset], pFloatImage[srcTexelOffset+1],
-				pFloatImage[srcTexelOffset+2], pFloatImage[srcTexelOffset+3] );
+			unsigned char color[4][3];
+
+			ColorSpace::LinearToBumpedLightmap( &pFloatImage[srcTexelOffset],
+				&pFloatImageBump1[srcTexelOffset], &pFloatImageBump2[srcTexelOffset],
+				&pFloatImageBump3[srcTexelOffset],
+				color[0], color[1], color[2], color[3] );
+
+			unsigned char alpha[4];
+			if ( HardwareConfig()->GetCSMAccurateBlending() )
+			{
+				float flAlpha0 = pFloatImage[srcTexelOffset+3] * ( 1.0f / 3.0f );
+				float flAlpha1 = pFloatImageBump1[srcTexelOffset+3] * ( 1.0f / 3.0f );
+				float flAlpha2 = pFloatImageBump2[srcTexelOffset+3] * ( 1.0f / 3.0f );
+				float flAlpha3 = pFloatImageBump3[srcTexelOffset+3] * ( 1.0f / 3.0f );
+				float flSum = flAlpha1 + flAlpha2 + flAlpha3;
+				flSum *= ( 1.0f / 3.0f );
+				float flScale;
+				if ( *( int * )&flSum != 0 )
+				{
+					flScale = flAlpha0 / flSum;
+				}
+				else
+				{
+					flScale = 0.0f;
+					if ( flSum != 0.0f )
+					{
+						flScale = flAlpha0 / flSum;
+					}
+				}
+				flAlpha1 *= flScale;
+				flAlpha2 *= flScale;
+				flAlpha3 *= flScale;
+				alpha[0] = RoundFloatToByte( flAlpha0 * 255.0f );
+				alpha[1] = RoundFloatToByte( flAlpha1 * 255.0f );
+				alpha[2] = RoundFloatToByte( flAlpha2 * 255.0f );
+				alpha[3] = RoundFloatToByte( flAlpha3 * 255.0f );
+			}
+			else
+			{
+				alpha[0] = alpha[1] = alpha[2] = alpha[3] = pFloatImage[srcTexelOffset+3];
+			}
+
+			m_LightmapPixelWriter.WritePixelNoAdvanceF( color[0][0], color[0][1], color[0][2], alpha[0] );
 
 			m_LightmapPixelWriter.SkipBytes( nLightmap0WriterSizeBytes );
-			m_LightmapPixelWriter.WritePixelNoAdvanceF( pFloatImageBump1[srcTexelOffset], pFloatImageBump1[srcTexelOffset+1],
-				pFloatImageBump1[srcTexelOffset+2], pFloatImage[srcTexelOffset+3] );
+			m_LightmapPixelWriter.WritePixelNoAdvanceF( color[1][0], color[1][1], color[1][2], alpha[1] );
 
 			m_LightmapPixelWriter.SkipBytes( nLightmap0WriterSizeBytes );
-			m_LightmapPixelWriter.WritePixelNoAdvanceF( pFloatImageBump2[srcTexelOffset], pFloatImageBump2[srcTexelOffset+1],
-				pFloatImageBump2[srcTexelOffset+2], pFloatImage[srcTexelOffset+3] );
+			m_LightmapPixelWriter.WritePixelNoAdvanceF( color[2][0], color[2][1], color[2][2], alpha[2] );
 
 			m_LightmapPixelWriter.SkipBytes( nLightmap0WriterSizeBytes );
-			m_LightmapPixelWriter.WritePixelNoAdvanceF( pFloatImageBump3[srcTexelOffset], pFloatImageBump3[srcTexelOffset+1],
-				pFloatImageBump3[srcTexelOffset+2], pFloatImage[srcTexelOffset+3] );
+			m_LightmapPixelWriter.WritePixelNoAdvanceF( color[3][0], color[3][1], color[3][2], alpha[3] );
 		}
 	}
 }
@@ -1398,7 +1442,39 @@ void CMatLightmaps::BumpedLightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloat
 						color[0], color[1], color[2], color[3] );
 					float alpha = pFloatImage[srcTexelOffset+3];
 					Assert( alpha >= 0.0f && alpha <= 1.0f );
-					color[0][3] = color[1][3] = color[2][3] = color[3][3] = alpha;
+					if ( HardwareConfig()->GetCSMAccurateBlending() )
+					{
+						float flAlpha0 = pFloatImage[srcTexelOffset+3] * ( 1.0f / 3.0f );
+						float flAlpha1 = pFloatImageBump1[srcTexelOffset+3] * ( 1.0f / 3.0f );
+						float flAlpha2 = pFloatImageBump2[srcTexelOffset+3] * ( 1.0f / 3.0f );
+						float flAlpha3 = pFloatImageBump3[srcTexelOffset+3] * ( 1.0f / 3.0f );
+						float flSum = flAlpha1 + flAlpha2 + flAlpha3;
+						flSum *= ( 1.0f / 3.0f );
+						float flScale;
+						if ( *( int * )&flSum != 0 )
+						{
+							flScale = flAlpha0 / flSum;
+						}
+						else
+						{
+							flScale = 0.0f;
+							if ( flSum != 0.0f )
+							{
+								flScale = flAlpha0 / flSum;
+							}
+						}
+						flAlpha1 *= flScale;
+						flAlpha2 *= flScale;
+						flAlpha3 *= flScale;
+						color[0][3] = ColorSpace::LinearToUnsignedShort( flAlpha0, 16 );
+						color[1][3] = ColorSpace::LinearToUnsignedShort( flAlpha1, 16 );
+						color[2][3] = ColorSpace::LinearToUnsignedShort( flAlpha2, 16 );
+						color[3][3] = ColorSpace::LinearToUnsignedShort( flAlpha3, 16 );
+					}
+					else
+					{
+						color[0][3] = color[1][3] = color[2][3] = color[3][3] = alpha;
+					}
 
 					float toFloat = ( 1.0f / ( float )( 1 << 16 ) );
 
@@ -1457,8 +1533,40 @@ void CMatLightmaps::BumpedLightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloat
 					&pFloatImageBump1[srcTexelOffset], &pFloatImageBump2[srcTexelOffset],
 					&pFloatImageBump3[srcTexelOffset],
 					color[0], color[1], color[2], color[3] );
-				unsigned short alpha = ColorSpace::LinearToUnsignedShort( pFloatImage[srcTexelOffset+3], 16 );
-				color[0][3] = color[1][3] = color[2][3] = color[3][3] = alpha;
+				if ( HardwareConfig()->GetCSMAccurateBlending() )
+				{
+					float flAlpha0 = pFloatImage[srcTexelOffset+3] * ( 1.0f / 3.0f );
+					float flAlpha1 = pFloatImageBump1[srcTexelOffset+3] * ( 1.0f / 3.0f );
+					float flAlpha2 = pFloatImageBump2[srcTexelOffset+3] * ( 1.0f / 3.0f );
+					float flAlpha3 = pFloatImageBump3[srcTexelOffset+3] * ( 1.0f / 3.0f );
+					float flSum = flAlpha1 + flAlpha2 + flAlpha3;
+					flSum *= ( 1.0f / 3.0f );
+					float flScale;
+					if ( *( int * )&flSum != 0 )
+					{
+						flScale = flAlpha0 / flSum;
+					}
+					else
+					{
+						flScale = 0.0f;
+						if ( flSum != 0.0f )
+						{
+							flScale = flAlpha0 / flSum;
+						}
+					}
+					flAlpha1 *= flScale;
+					flAlpha2 *= flScale;
+					flAlpha3 *= flScale;
+					color[0][3] = ColorSpace::LinearToUnsignedShort( flAlpha0, 16 );
+					color[1][3] = ColorSpace::LinearToUnsignedShort( flAlpha1, 16 );
+					color[2][3] = ColorSpace::LinearToUnsignedShort( flAlpha2, 16 );
+					color[3][3] = ColorSpace::LinearToUnsignedShort( flAlpha3, 16 );
+				}
+				else
+				{
+					unsigned short alpha = ColorSpace::LinearToUnsignedShort( pFloatImage[srcTexelOffset+3], 16 );
+					color[0][3] = color[1][3] = color[2][3] = color[3][3] = alpha;
+				}
 
 #if ( defined( USE_32BIT_LIGHTMAPS_ON_360 ) )
 				if( IsX360() )
@@ -1496,7 +1604,7 @@ void CMatLightmaps::BumpedLightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloat
 					pixelData.Red = color[0][0];                  
 					pixelData.Green = color[0][1];                  
 					pixelData.Blue = color[0][2];
-					pixelData.Alpha = alpha;
+					pixelData.Alpha = color[0][3];
 					pfmOut->WritePixelRGBAF(pOffsetIntoLightmapPage[0] + s, pOffsetIntoLightmapPage[1] + t, pixelData);
 				}
 			}
@@ -1611,8 +1719,14 @@ void CMatLightmaps::LightmapBitsToPixelWriter_LDR( float* pFloatImage, int pLigh
 		{
 			unsigned char color[4];
 			ColorSpace::LinearToLightmap( color, pSrc );
-			float flAlphaScale = HardwareConfig()->GetCSMAccurateBlending() ? 85.0f : 255.0f;
-			color[3] =  RoundFloatToByte( flAlphaScale * pSrc[3] );
+			if ( HardwareConfig()->GetCSMAccurateBlending() )
+			{
+				color[3] = RoundFloatToByte( ( pSrc[3] * 255.0f ) / 3.0f );
+			}
+			else
+			{
+				color[3] = RoundFloatToByte( pSrc[3] * 255.0f );
+			}
 			m_LightmapPixelWriter.WritePixel( color[0], color[1], color[2], color[3] );
 
 			if ( pfmOut )
@@ -1674,10 +1788,10 @@ void CMatLightmaps::LightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloatImage,
 				r = ColorSpace::LinearFloatToCorrectedShort( pSrc[0] );
 				g = ColorSpace::LinearFloatToCorrectedShort( pSrc[1] );
 				b = ColorSpace::LinearFloatToCorrectedShort( pSrc[2] );
-				if ( HardwareConfig()->GetCSMAccurateBlending() )
-					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
-				else
+				if ( !HardwareConfig()->GetCSMAccurateBlending() )
 					a = ColorSpace::LinearToUnsignedShort( pSrc[3], 16 );
+				else
+					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
 
 				float toFloat = ( 1.0f / ( float )( 1 << 16 ) );
 
@@ -1719,10 +1833,10 @@ void CMatLightmaps::LightmapBitsToPixelWriter_HDRI( float* RESTRICT pFloatImage,
 				r = ColorSpace::LinearFloatToCorrectedShort( pSrc[0] );
 				g = ColorSpace::LinearFloatToCorrectedShort( pSrc[1] );
 				b = ColorSpace::LinearFloatToCorrectedShort( pSrc[2] );
-				if ( HardwareConfig()->GetCSMAccurateBlending() )
-					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
-				else
+				if ( !HardwareConfig()->GetCSMAccurateBlending() )
 					a = ColorSpace::LinearToUnsignedShort( pSrc[3], 16 );
+				else
+					a = ColorSpace::LinearToUnsignedShort( pSrc[3] * ( 1.0f / 3.0f ), 16 );
 
 #if ( defined( USE_32BIT_LIGHTMAPS_ON_360 ) )
 				if( IsX360() )
