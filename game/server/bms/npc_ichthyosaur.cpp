@@ -36,6 +36,8 @@ public:
 	CNPC_Ichthyosaur() :
 		m_SwimSound( "NPC_Ichthyosaur.SwimLoop", 1.0f, 100.0f, 8016.0f )
 	{
+		m_flNearAttackDistance = 128.0f;
+		m_flFarAttackDistance = 128.0f;
 	}
 
 	DECLARE_CLASS( CNPC_Ichthyosaur, CAI_BaseSwimmer );

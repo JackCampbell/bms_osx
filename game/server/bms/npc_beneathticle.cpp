@@ -683,6 +683,8 @@ IMPLEMENT_SERVERCLASS_ST( CNPC_Beneathticle, DT_Beneathticle )
 	SendPropEHandle( SENDINFO( m_hPrey ) ),	// +0xe78
 END_SEND_TABLE()
 
+LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
+
 BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_flTongueLength, FIELD_FLOAT ),	// +0xe4c
 	DEFINE_FIELD( m_vWaterSurface, FIELD_POSITION_VECTOR ),	// +0xe54
@@ -700,8 +702,6 @@ BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_KEYFIELD( m_flTongueLengthOverride, FIELD_FLOAT, "TongueLength" ),	// +0xe60
 	DEFINE_INPUTFUNC( FIELD_STRING, "GoToNextHeight", InputGoToNextHeight ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_beneathticle, CNPC_Beneathticle )
 
