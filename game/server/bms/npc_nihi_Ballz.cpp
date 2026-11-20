@@ -52,8 +52,8 @@ BEGIN_DATADESC( CNihiBallz )
 	DEFINE_FIELD( m_fCosThetaFreq, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fSinThetaScale, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fCosThetaScale, FIELD_FLOAT ),
-	DEFINE_FUNCTION( MyThinkSleep ),
-	DEFINE_FUNCTION( MyThink ),
+	DEFINE_THINKFUNC( MyThinkSleep ),
+	DEFINE_THINKFUNC( MyThink ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( nihiballz, CNihiBallz );

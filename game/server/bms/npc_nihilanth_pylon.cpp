@@ -32,7 +32,7 @@ BEGIN_DATADESC( CNPC_NihilanthPylon )
 	DEFINE_OUTPUT( m_Crystal_Open, "OnCrystal_Open" ),
 	DEFINE_OUTPUT( m_Crystal_Closed, "OnCrystal_Closed" ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "DangerWarning", InputDangerWarning ),
-	DEFINE_FUNCTION( AnimThink ),
+	DEFINE_THINKFUNC( AnimThink ),
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
