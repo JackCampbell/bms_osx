@@ -766,7 +766,13 @@ void CHudMultiplayer::PaintCoop()
 			wchar_t wszTime[16];
 			swprintf( wszTime, ARRAYSIZE( wszTime ), L"%d:%.2d", nMinutes, (int)( flTime - nMinutes * 60.0f ) );
 
-			const wchar_t *pwszScene = ( g_pDirectorResource->m_nActiveSceneID == 1 ) ? g_pVGuiLocalize->Find( "#BMS_SCENE_ELIMINATION" ) : NULL;
+			const wchar_t *pwszScene = NULL;
+			switch ( g_pDirectorResource->m_nActiveSceneID )
+			{
+			case 1:
+				pwszScene = g_pVGuiLocalize->Find( "#BMS_SCENE_ELIMINATION" );
+				break;
+			}
 			g_pVGuiLocalize->ConstructString( wszText, sizeof( wszText ), g_pVGuiLocalize->Find( "#BMS_SCENARIO_SURVIVAL_WAVE_NEXT" ), 2, wszTime, pwszScene ? pwszScene : L"" );
 		}
 		break;

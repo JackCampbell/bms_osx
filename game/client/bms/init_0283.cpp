@@ -431,9 +431,10 @@ void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar,
 
 	int inset = BmsUI_YRes( 14 );
 	int avatarSize = BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2;
+	int avatarX = x + inset;
 	int textX;
-	if ( avatar.Draw( iPlayerIndex, x + inset, y + inset, avatarSize ) )
-		textX = x + inset + avatarSize + BmsUI_YRes( 18 );
+	if ( avatar.Draw( iPlayerIndex, avatarX, y + inset, avatarSize ) )
+		textX = avatarX + avatarSize + BmsUI_YRes( 18 );
 	else
 		textX = x + BmsUI_YRes( 26 );
 
@@ -442,7 +443,8 @@ void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar,
 	wchar_t wszName[32];
 	g_pVGuiLocalize->ConvertANSIToUnicode( pszName, wszName, sizeof( wszName ) );
 
-	BmsUI_DrawTitleAndText( style, textX, y, tall, maxX - BmsUI_YRes( 20 ), pszTitle, clrTitle, wszName, clrText );
+	int right = maxX - BmsUI_YRes( 20 );
+	BmsUI_DrawTitleAndText( style, textX, y, tall, right, pszTitle, clrTitle, wszName, clrText );
 }
 
 int BmsUI_GetCounterWide( const BmsUIStyle_t &style, int nValue )
