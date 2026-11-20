@@ -149,7 +149,7 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 						pOriginalMaterialVar->SetMaterialValue( NULL );
 				}
 			}
-			else if ( m_pRC->m_nForcedMaterialType > OVERRIDE_DEPTH_WRITE )
+			else if ( m_pRC->m_nForcedMaterialType >= OVERRIDE_SELECTIVE )
 			{
 				// Disable any alpha modulation on the original material that was left over from when it was last rendered
 				ppMaterials[index]->AlphaModulate( 1.0f );
@@ -175,7 +175,7 @@ IMaterial* CStudioRender::R_StudioSetupSkinAndLighting( IMatRenderContext *pRend
 		// Set this bool to check after the bind below
 		bCheckForConVarDrawTranslucentSubModels = true;
 
-		if ( m_pRC->m_nForcedMaterialType <= OVERRIDE_NORMAL )
+		if ( m_pRC->m_nForcedMaterialType < OVERRIDE_BUILD_SHADOWS )
 		{
 			// Try to set the alpha based on the blend
 			pMaterial->AlphaModulate( m_pRC->m_AlphaMod );
