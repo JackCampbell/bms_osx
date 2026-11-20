@@ -226,8 +226,8 @@ void CHudCredits::ReadNames( KeyValues *pKeyValue )
 			else if ( pszName[0] == '!' )
 				Credits.iFlags |= 6;
 		}
-		V_strcpy_safe( Credits.szCreditName, pszName );
-		V_strcpy_safe( Credits.szFontName, pKeyValue->GetString( Credits.szCreditName, "Default" ) );
+		Q_strcpy( Credits.szCreditName, pszName );
+		Q_strcpy( Credits.szFontName, pKeyValue->GetString( Credits.szCreditName, "Default" ) );
 
 		m_CreditsList.AddToTail( Credits );
 		pKVNames = pKVNames->GetNextKey();
@@ -414,7 +414,7 @@ void CHudCredits::DrawLogo( void )
 		{
 			float flDeltaTime = ( m_flFadeTime - gpGlobals->curtime );
 
-			m_Alpha = MAX( 0, RemapValClamped( flDeltaTime, 5.0f, 0, -128, 255 ) );
+			m_Alpha = MAX( 0, RemapValClamped( flDeltaTime, 5.0f, 0, -128, m_cColor[3] ) );
 
 			if ( flDeltaTime <= 0.0f )
 			{
@@ -439,7 +439,7 @@ void CHudCredits::DrawLogo( void )
 		{
 			float flDeltaTime = ( m_flFadeTime - gpGlobals->curtime );
 
-			m_Alpha = RemapValClamped( flDeltaTime, 0.0f, 2.0f, 0, 255 );
+			m_Alpha = RemapValClamped( flDeltaTime, 0.0f, 2.0f, 0, m_cColor[3] );
 
 			if ( flDeltaTime <= 0.0f )
 			{
