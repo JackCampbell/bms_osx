@@ -598,7 +598,8 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			// Normal map
 			pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-			if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBaseTextureWrinkle )
+			if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
+			if ( !bHasBaseTextureWrinkle )
 			if ( !bHasBumpWrinkle )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );

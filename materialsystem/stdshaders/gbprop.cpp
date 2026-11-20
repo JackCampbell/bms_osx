@@ -1061,8 +1061,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 					pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 2, info.m_nEnvmapContrast );
 			}
 
-			if ( bVertexLitGeneric && ( mat_fullbright.GetInt() == 2 ) )
-			if ( !IS_FLAG_SET( MATERIAL_VAR_NO_DEBUG_OVERRIDE ) )
+			if ( bVertexLitGeneric && ( mat_fullbright.GetInt() == 2 ) && !IS_FLAG_SET( MATERIAL_VAR_NO_DEBUG_OVERRIDE ) )
 			{
 				if ( bHasBaseTexture )
 				{
