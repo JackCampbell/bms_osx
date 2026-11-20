@@ -266,11 +266,14 @@ void CBlackMesaPlayer::CalcViewRoll( QAngle& eyeAngles )
 #ifdef CLIENT_DLL
 void CBlackMesaPlayer::CalcPlayerView( Vector& eyeOrigin, QAngle& eyeAngles, float& fov )
 {
-	if ( !IsAlive() && m_hDeathCamera.Get() )
+	if ( !IsAlive() )
 	{
-		eyeOrigin = m_hDeathCamera->WorldSpaceCenter();
-		eyeAngles = m_hDeathCamera->GetAbsAngles();
-		return;
+		if ( m_hDeathCamera.Get() )
+		{
+			eyeOrigin = m_hDeathCamera->WorldSpaceCenter();
+			eyeAngles = m_hDeathCamera->GetAbsAngles();
+			return;
+		}
 	}
 
 	if ( !prediction->InPrediction() )
