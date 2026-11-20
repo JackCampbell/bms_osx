@@ -836,7 +836,12 @@ IVP_Vec_PCore::IVP_Vec_PCore(const IVP_Core *pc,const IVP_U_Float_Point *p){
 void IVP_Core::calc_calc(){
     IVP_ASSERT(get_rot_inertia()->real_length() > P_DOUBLE_EPS);
     for ( int i = 0; i < 3; i++ ){
+#ifdef _MSC_VER
+	if ( !_finite( rot_inertia.k[i] ) || rot_inertia.k[i] > 1e18f ){
+#else
 	if ( !finite( rot_inertia.k[i] ) || rot_inertia.k[i] > 1e18f ){
+#endif
+#line 840
 	    rot_inertia.k[i] = 1e18f;
 	}else if ( rot_inertia.k[i] < -1e18f ){
 	    rot_inertia.k[i] = -1e18f;

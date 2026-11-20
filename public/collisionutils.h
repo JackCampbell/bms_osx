@@ -421,6 +421,11 @@ bool RayHasFullyContainedIntersectionWithQuad( const Ray_t &ray,
 											  const Vector &vQuadExtent1_Normalized, float fQuadExtent1Length, 
 											  const Vector &vQuadExtent2_Normalized, float fQuadExtent2Length );
 
+bool LineCircleIntersection( const Vector2D &center, const float radius, const Vector2D &vLinePt,
+							 const Vector2D &vLineDir, float *fIntersection1, float *fIntersection2 );
+
+bool IntersectRayWithAACylinder( const Ray_t &ray, const Vector &center, float radius, float height, CBaseTrace *pTrace );
+
 
 
 //-----------------------------------------------------------------------------
