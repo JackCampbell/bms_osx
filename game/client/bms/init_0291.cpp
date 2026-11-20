@@ -317,42 +317,42 @@ void CBootUpSequenceActivation::OnThink()
 	BaseClass::OnThink();
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer || !( m_flLastChange + 1.0 < gpGlobals->curtime ) || GetAlpha() <= 128 || m_nCurRow >= GetItemCount() )
-		return;
-
-	KeyValues *pData = GetItemData( GetItemIDFromRow( m_nCurRow ) );
-	if ( pData->GetBool( "changeready", true ) )
+	if ( pPlayer && m_flLastChange + 1.0 < gpGlobals->curtime && GetAlpha() > 128 && m_nCurRow < GetItemCount() )
 	{
-		pData->SetWString( "status", pData->GetWString( "readystring", L"" ) );
-		pPlayer->EmitSound( "Player.WeaponSelectionMoveSlot" );
-		InvalidateItem( GetItemIDFromRow( m_nCurRow ) );
-		m_flLastChange = gpGlobals->curtime;
-	}
-
-	if ( !m_bActivated )
-	{
-		m_bActivated = true;
-		switch ( m_nPhase )
+		KeyValues *pData = GetItemData( GetItemIDFromRow( m_nCurRow ) );
+		if ( pData->GetBool( "changeready", true ) )
 		{
-		case 0:
-			HudArmorBootUp();
-			break;
-		case 1:
-			HudDamageTypeBootUp();
-			break;
-		case 2:
-			HudHealthBootUp();
-			break;
-		case 3:
-			HudWeaponSelectionBootUp();
-			break;
-		case 4:
-			HudAmmoBootUp();
-			break;
+			pData->SetWString( "status", pData->GetWString( "readystring", L"" ) );
+			pPlayer->EmitSound( "Player.WeaponSelectionMoveSlot" );
+			InvalidateItem( GetItemIDFromRow( m_nCurRow ) );
+			m_flLastChange = gpGlobals->curtime;
 		}
-	}
 
-	m_nCurRow++;
+		if ( !m_bActivated )
+		{
+			m_bActivated = true;
+			switch ( m_nPhase )
+			{
+			case 0:
+				HudArmorBootUp();
+				break;
+			case 1:
+				HudDamageTypeBootUp();
+				break;
+			case 2:
+				HudHealthBootUp();
+				break;
+			case 3:
+				HudWeaponSelectionBootUp();
+				break;
+			case 4:
+				HudAmmoBootUp();
+				break;
+			}
+		}
+
+		m_nCurRow++;
+	}
 }
 
 void CBootUpSequenceFiles::AddPanel( vgui::Panel *pPanel )
@@ -520,13 +520,9 @@ void CHudBootUpSequence::Start()
 
 void CHudBootUpSequence::FireGameEvent( IGameEvent *event )
 {
-	if ( event->GetInt( "itemid" ) != 25 )
-		return;
-
-	if ( g_pGameRules->IsMultiplayer() )
-		return;
-
-	if ( V_strcmp( engine->GetLevelName(), "maps/bm_c1a0a.bsp" ) )
+	if ( event->GetInt( "itemid" ) != 25 ||
+		g_pGameRules->IsMultiplayer() ||
+		V_strcmp( engine->GetLevelName(), "maps/bm_c1a0a.bsp" ) )
 		return;
 
 	C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( engine->GetPlayerForUserID( event->GetInt( "userid" ) ) );
