@@ -122,17 +122,15 @@ private:
 			m_hLight->SetTransparency( kRenderWorldGlow, 0, 216, 200, 255, kRenderFxNoDissipation );
 		}
 	}
-	bool IsStillAttached( void )
+	bool HasDetached( void )
 	{
-		if ( m_hAttachedTo )
-		{
-			if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
-				return false;
+		if ( !m_hAttachedTo )
+			return true;
 
-			return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() < 4.0f;
-		}
+		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
+			return true;
 
-		return false;
+		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
 	}
 
 	Vector					m_vAttachedOrigin;
@@ -217,7 +215,7 @@ void CGrenade_Tripmine::TripmineDormantThink( void )
 
 	if ( IsSolidFlagSet( FSOLID_NOT_SOLID ) )
 	{
-		if ( !IsStillAttached() )
+		if ( HasDetached() )
 		{
 			StopSound( "grenade_tripmine.WarmUp" );
 		}
@@ -256,13 +254,25 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
 	trace_t tr;
 	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
 
-	if ( !tr.DidHitNonWorldEntity() || ( !tr.m_pEnt->IsNPC() && !tr.m_pEnt->IsPlayer() ) )
+	if ( tr.DidHitNonWorldEntity() )
 	{
-		if ( IsStillAttached() && fabs( m_flOriginalBeamLengthSqr - ( tr.endpos - tr.startpos ).LengthSqr() ) <= 4.0f )
+		if ( tr.m_pEnt->IsNPC() || tr.m_pEnt->IsPlayer() )
+		{
+			Detonate();
 			return;
+		}
 	}
 
-	Detonate();
+	if ( HasDetached() )
+	{
+		Detonate();
+		return;
+	}
+
+	if ( fabs( m_flOriginalBeamLengthSqr - ( tr.endpos - tr.startpos ).LengthSqr() ) > 4.0f )
+	{
+		Detonate();
+	}
 }
 
 void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
