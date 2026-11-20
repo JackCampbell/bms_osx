@@ -48,7 +48,7 @@ struct BmsGlyph_t
 	int			m_nGlyph;
 };
 
-static BmsGlyph_t s_SteamDeckGlyphs[] =
+static const BmsGlyph_t s_SteamDeckGlyphs[] =
 {
 	{ "L_SHOULDER", 0x21b0 },
 	{ "R_SHOULDER", 0x21b1 },
@@ -56,7 +56,7 @@ static BmsGlyph_t s_SteamDeckGlyphs[] =
 	{ "R_TRIGGER", 0x21b3 },
 };
 
-static BmsGlyph_t s_SwitchGlyphs[] =
+static const BmsGlyph_t s_SwitchGlyphs[] =
 {
 	{ "L_SHOULDER", 0x219c },
 	{ "R_SHOULDER", 0x219d },
@@ -71,13 +71,13 @@ static BmsGlyph_t s_SwitchGlyphs[] =
 	{ "DPAD", 0x21ce },
 };
 
-static BmsGlyph_t s_PS5Glyphs[] =
+static const BmsGlyph_t s_PS5Glyphs[] =
 {
 	{ "BACK", 0x2206 },
 	{ "START", 0x2208 },
 };
 
-static BmsGlyph_t s_PSGlyphs[] =
+static const BmsGlyph_t s_PSGlyphs[] =
 {
 	{ "A_BUTTON", 0x21e3 },
 	{ "B_BUTTON", 0x21e2 },
@@ -98,7 +98,7 @@ static BmsGlyph_t s_PSGlyphs[] =
 	{ "DPAD", 0x21ce },
 };
 
-static BmsGlyph_t s_XboxGlyphs[] =
+static const BmsGlyph_t s_XboxGlyphs[] =
 {
 	{ "A_BUTTON", 0x21d3 },
 	{ "B_BUTTON", 0x21d2 },
@@ -129,7 +129,7 @@ static BmsGlyph_t s_XboxGlyphs[] =
 	{ "DPAD", 0x2284 },
 };
 
-static BmsGlyph_t s_KeyGlyphs[] =
+static const BmsGlyph_t s_KeyGlyphs[] =
 {
 	{ "ENTER", 0x242e },
 	{ "SPACE", 0x243a },
@@ -416,7 +416,7 @@ void BmsUI_DrawTitleAndText( const BmsUIStyle_t &style, int x, int y, int tall, 
 	int titleTall = surface()->GetFontTall( style.m_hLabelFont );
 	int gap = BmsUI_YRes( 4 );
 	int textTall = surface()->GetFontTall( style.m_hNameFont );
-	y += ( tall - ( textTall + titleTall + gap ) ) / 2;
+	y += ( tall - ( titleTall + gap + textTall ) ) / 2;
 
 	BmsUI_DrawText( style.m_hLabelFont, x, y, BmsUI_FadeColor( clrTitle ), wszTitle );
 
@@ -468,32 +468,27 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 	int iconSize = BmsUI_YRes( 32 );
 	int digitWide = surface()->GetCharacterWidth( style.m_hLargeFont, '0' );
 	int nDigits = ( nValue > 999 ) ? 4 : 3;
+	int digitsWide = nDigits * digitWide;
 	int iconX = right - iconSize;
 	int textRight = iconX - BmsUI_YRes( 4 );
-	int textX = textRight - nDigits * digitWide;
+	int textX = textRight - digitsWide;
 	int textY = y - surface()->GetFontTall( style.m_hLargeFont ) / 2;
 
 	surface()->DrawSetTextFont( style.m_hLargeFont );
 	if ( BmsUI_IsFading() )
 	{
 		surface()->DrawSetTextColor( BmsUI_GetTeamColorKeepAlpha( style.m_clrOrangeDark, iTeam ) );
-		int digitX = textX;
 		for ( int i = 0; i < nDigits; i++ )
 		{
-			surface()->DrawSetTextPos( digitX, textY );
+			surface()->DrawSetTextPos( textX + i * digitWide, textY );
 			surface()->DrawUnicodeChar( L'0' );
-			digitX += digitWide;
 		}
 	}
 
 	wchar_t wszValue[16];
 	V_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", nValue );
-	int valueWide, valueTall;
-	surface()->GetTextSize( style.m_hLargeFont, wszValue, valueWide, valueTall );
-	surface()->DrawSetTextFont( style.m_hLargeFont );
-	surface()->DrawSetTextColor( clr );
-	surface()->DrawSetTextPos( textRight - valueWide, textY );
-	surface()->DrawPrintText( wszValue, wcslen( wszValue ) );
+	int valueWide = BmsUI_GetTextWide( style.m_hLargeFont, wszValue );
+	BmsUI_DrawText( style.m_hLargeFont, textRight - valueWide, textY, clr, wszValue );
 
 	if ( iTexture != -1 )
 	{
@@ -506,20 +501,25 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 	return right - textX;
 }
 
+template < int N >
+static wchar_t FindGlyph( const BmsGlyph_t ( &glyphs )[N], const char *pszName )
+{
+	for ( int i = 0; i < N; i++ )
+	{
+		if ( !V_stricmp( glyphs[i].m_pszName, pszName ) )
+			return glyphs[i].m_nGlyph;
+	}
+	return 0;
+}
+
 wchar_t BmsUI_GetKeyGlyph( const char *pszKey )
 {
 	if ( !pszKey || !*pszKey )
 		return 0;
 
-	for ( int i = 0; i < ARRAYSIZE( s_KeyGlyphs ); i++ )
-	{
-		if ( !V_stricmp( s_KeyGlyphs[i].m_pszName, pszKey ) )
-		{
-			if ( s_KeyGlyphs[i].m_nGlyph )
-				return s_KeyGlyphs[i].m_nGlyph;
-			break;
-		}
-	}
+	wchar_t nGlyph = FindGlyph( s_KeyGlyphs, pszKey );
+	if ( nGlyph )
+		return nGlyph;
 
 	if ( !pszKey[1] )
 	{
@@ -528,16 +528,6 @@ wchar_t BmsUI_GetKeyGlyph( const char *pszKey )
 			return c + 0xfee0;
 	}
 
-	return 0;
-}
-
-static int FindGlyph( const BmsGlyph_t *pGlyphs, int nGlyphs, const char *pszName )
-{
-	for ( int i = 0; i < nGlyphs; i++ )
-	{
-		if ( !V_stricmp( pGlyphs[i].m_pszName, pszName ) )
-			return pGlyphs[i].m_nGlyph;
-	}
 	return 0;
 }
 
@@ -566,9 +556,10 @@ wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin )
 			EInputActionOrigin xboxOrigin = origin;
 			if ( origin < k_EInputActionOrigin_XBoxOne_A || origin > k_EInputActionOrigin_XBoxOne_Reserved10 )
 			{
-				if ( !SteamInput() )
+				ISteamInput *pSteamInput = SteamInput();
+				if ( !pSteamInput )
 					return 0;
-				xboxOrigin = SteamInput()->TranslateActionOrigin( k_ESteamInputType_XBoxOneController, origin );
+				xboxOrigin = pSteamInput->TranslateActionOrigin( k_ESteamInputType_XBoxOneController, origin );
 			}
 
 			switch ( xboxOrigin )
@@ -609,25 +600,23 @@ wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin )
 		break;
 	}
 
-	int nGlyph = 0;
+	wchar_t nGlyph = 0;
 	if ( origin >= BMS_INPUT_ORIGIN_STEAMDECK_FIRST )
-		nGlyph = FindGlyph( s_SteamDeckGlyphs, ARRAYSIZE( s_SteamDeckGlyphs ), pszName );
+		nGlyph = FindGlyph( s_SteamDeckGlyphs, pszName );
 	else if ( origin >= k_EInputActionOrigin_PS5_X )
 	{
-		if ( !V_stricmp( "BACK", pszName ) )
-			nGlyph = s_PS5Glyphs[0].m_nGlyph;
-		else if ( !V_stricmp( "START", pszName ) )
-			nGlyph = s_PS5Glyphs[1].m_nGlyph;
-		if ( !nGlyph )
-			nGlyph = FindGlyph( s_PSGlyphs, ARRAYSIZE( s_PSGlyphs ), pszName );
+		nGlyph = FindGlyph( s_PS5Glyphs, pszName );
+		if ( nGlyph )
+			return nGlyph;
+		nGlyph = FindGlyph( s_PSGlyphs, pszName );
 	}
 	else if ( origin >= k_EInputActionOrigin_Switch_A )
-		nGlyph = FindGlyph( s_SwitchGlyphs, ARRAYSIZE( s_SwitchGlyphs ), pszName );
+		nGlyph = FindGlyph( s_SwitchGlyphs, pszName );
 	else if ( origin >= k_EInputActionOrigin_PS4_X && origin < k_EInputActionOrigin_XBoxOne_A )
-		nGlyph = FindGlyph( s_PSGlyphs, ARRAYSIZE( s_PSGlyphs ), pszName );
+		nGlyph = FindGlyph( s_PSGlyphs, pszName );
 
-	if ( nGlyph )
-		return nGlyph;
+	if ( !nGlyph )
+		nGlyph = FindGlyph( s_XboxGlyphs, pszName );
 
-	return FindGlyph( s_XboxGlyphs, ARRAYSIZE( s_XboxGlyphs ), pszName );
+	return nGlyph;
 }
