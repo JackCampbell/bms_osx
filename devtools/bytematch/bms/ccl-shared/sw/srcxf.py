@@ -275,7 +275,7 @@ def find_method(lines, spec):
             br = body_range(lines, k)
             if not br:
                 continue
-            mrx = re.compile(r'^%s\t(?:[\w:<>,*&~ ]+[\s*&])?%s\s*\(' % (m.group(1), name))
+            mrx = re.compile(r'^%s\t(?:[\w:<>,*&~ \t]+[\s*&])?%s\s*\(' % (m.group(1), name))
             cands += [n for n in range(br[0] + 1, br[1]) if mrx.match(lines[n]) and not code(lines[n]).endswith(';')]
     else:
         rx = re.compile(r'^(?=[^\s#]).*?\b%s\s*\(' % name)

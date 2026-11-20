@@ -786,8 +786,10 @@ void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &an
 #ifdef CLIENT_DLL
 	if ( !g_pGameRules->IsMultiplayer() || prediction->IsFirstTimePredicted() )
 	{
+		m_angRecoilSnap.x = angSnap.x;
+		m_angRecoilSnap.y = angSnap.y;
+		m_angRecoilSnap.z = 0.0f;
 		m_flRecoilSnapTime = 0.1f;
-		m_angRecoilSnap.Init( angSnap.x, angSnap.y, 0.0f );
 	}
 #endif
 #line 676
