@@ -38,9 +38,15 @@ TAG = os.environ.get('W2_TAG', 'w2')
 LABELS = '/Volumes/Storage/sco/bms-survey/win-r1-scratch'
 
 PE = {'tier0': 'tier0/Release/tier0.dll', 'vstdlib': 'vstdlib/Release/vstdlib.dll',
-      'shaderapidx9': 'materialsystem/shaderapidx9/Release/shaderapidx9.dll'}
+      'shaderapidx9': 'materialsystem/shaderapidx9/Release/shaderapidx9.dll',
+      'datacache': 'datacache/Release/datacache.dll',
+      'studiorender': 'studiorender/Release/studiorender.dll',
+      'filesystem_stdio': 'filesystem/Release/filesystem_stdio.dll',
+      'materialsystem': 'materialsystem/Release/materialsystem.dll'}
 LIBS = ['tier1/Release/tier1.lib', 'mathlib/Release/mathlib.lib', 'interfaces/Release/interfaces.lib',
-        'tier2/Release/tier2.lib', 'bitmap/Release/bitmap.lib', 'utils/bzip2/Release/bzip2.lib']
+        'tier2/Release/tier2.lib', 'tier3/Release/tier3.lib', 'bitmap/Release/bitmap.lib',
+        'appframework/Release/appframework.lib', 'vpklib/Release/vpklib.lib', 'vtf/Release/vtf.lib',
+        'materialsystem/shaderlib/Release/shaderlib.lib', 'utils/bzip2/Release/bzip2.lib']
 MIN_UNIQUE = 16
 NEAR = 0x200
 NEAR_MIN = 6
@@ -338,7 +344,7 @@ def build(mod, libs, namer, log):
     R = wm.Retail(dll, [old], namer)
     head, rows = read_rows(old)
     funcs = []
-    if mod in PE:
+    if mod in PE and os.path.exists(os.path.join(IN, PE[mod])):
         _, pf = pe_funcs(os.path.join(IN, PE[mod]), namer)
         funcs += pf
     else:
@@ -472,7 +478,7 @@ class _A:
 def cmd_measure():
     """Named exact / strict on win-r1's objects, through `.win` and `.w2`."""
     rows = []
-    jobs = [(m, [os.path.join(IN, p)]) for m, p in PE.items()]
+    jobs = [(m, [os.path.join(IN, p)]) for m, p in PE.items() if os.path.exists(os.path.join(IN, p))]
     libmods = ['client', 'datacache', 'engine', 'filesystem_stdio', 'GameUI', 'materialsystem', 'server',
                'shaderapidx9', 'studiorender', 'vphysics', 'vstdlib']
     for lib in ('tier1/Release/tier1.lib', 'mathlib/Release/mathlib.lib'):
