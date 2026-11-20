@@ -3552,17 +3552,17 @@ void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo,
 	{
 		R_SetupAreaBits( iForceViewLeaf, pVisData, pWaterReflectionHeight );
 
-		if ( nDepthMode == DEPTH_MODE_SHADOW )
+		switch ( nDepthMode )
 		{
+		case DEPTH_MODE_SHADOW:
 			R_RecursiveWorldNodeNoCull( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
-		}
-		else if ( nDepthMode == DEPTH_MODE_SSA0 )
-		{
+			break;
+		case DEPTH_MODE_SSA0:
 			R_RecursiveWorldNodeNoCullSky( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
-		}
-		else
-		{
+			break;
+		default:
 			R_RecursiveWorldNode( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
+			break;
 		}
 	}
 	else
