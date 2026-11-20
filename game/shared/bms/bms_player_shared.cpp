@@ -1171,10 +1171,12 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
 	m_bIsSprinting = false;
-	m_bSprintEnabled = true;
+	if ( !m_bSprintEnabled )
+		m_bSprintEnabled.GetForModify() = true;
 	m_hLadder = NULL;
 	m_iSpawnCounter = 0;
-	m_bFlashlightEnabled = true;
+	if ( !m_bFlashlightEnabled )
+		m_bFlashlightEnabled.GetForModify() = true;
 	m_hDeathCamera = NULL;
 	m_nPlayerState = 4;
 
@@ -1182,7 +1184,11 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	UseClientSideAnimation();
 
 	m_angEyeAngles.Init();
-	ClearRecoil( false );
+	m_recoilPunchAngles.Init();
+	m_recoilPositionOffset.Init();
+	m_recoilStartTime = 0.0f;
+	m_flRecoilSnapTime = 0.0f;
+	m_angRecoilSnap.Init();
 	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
 	m_pUnderwaterEffect = NULL;
@@ -1213,7 +1219,7 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	}
 
 	m_hAutoAimTarget = NULL;
-	m_vecAutoAimPoint = vec3_origin;
+	m_vecAutoAimPoint.Init();
 	m_bAutoAimTarget = false;
 }
 
