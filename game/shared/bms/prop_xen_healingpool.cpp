@@ -129,7 +129,7 @@ void CPropXenHealShower::StartTouch( CBaseEntity *pOther )
 	if ( !pOther )
 		return;
 
-	if ( pOther->IsPlayer() )
+	if ( ToBasePlayer( pOther ) )
 	{
 		BaseClass::StartTouch( pOther );
 	}
@@ -145,11 +145,11 @@ void CPropXenHealShower::Touch( CBaseEntity *pOther )
 	if ( !pOther )
 		return;
 
-	if ( pOther->IsPlayer() )
+	if ( ToBasePlayer( pOther ) )
 	{
 		BaseClass::StartTouch( pOther );
 	}
-	else if ( FClassnameIs( pOther, "npc_xort" ) )
+	else if ( !FClassnameIs( pOther, "npc_xort" ) )
 	{
 		pOther->m_iHealth = pOther->m_iHealth + m_fHealRate * gpGlobals->frametime;
 	}
@@ -160,7 +160,7 @@ void CPropXenHealShower::EndTouch( CBaseEntity *pOther )
 	if ( !pOther )
 		return;
 
-	if ( pOther->IsPlayer() )
+	if ( ToBasePlayer( pOther ) )
 	{
 		BaseClass::StartTouch( pOther );
 	}
@@ -219,13 +219,16 @@ void CPropXenHealPool::Spawn( void )
 
 void CPropXenHealPool::StartTouch( CBaseEntity *pOther )
 {
-	if ( !pOther || !pOther->IsPlayer() )
+	if ( !pOther )
+		return;
+	CBasePlayer *pPlayer = ToBasePlayer( pOther );
+	if ( !pPlayer )
 		return;
 
 	m_flHealAccumulator = 0.0f;
 	m_flLastTouchTime = -1.0f;
 
-	CSingleUserRecipientFilter filter( (CBasePlayer *)pOther );
+	CSingleUserRecipientFilter filter( pPlayer );
 	filter.MakeReliable();
 	UserMessageBegin( filter, "StartTouchPool" );
 	MessageEnd();
