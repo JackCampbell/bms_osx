@@ -209,9 +209,9 @@ private:
 
 inline CBaseViewModel *ToBaseViewModel( CBaseAnimating *pAnim )
 {
-	if ( pAnim && pAnim->IsViewModel() )
-		return assert_cast<CBaseViewModel *>(pAnim);
-	return NULL;
+	if ( !pAnim || !pAnim->IsViewModel() )
+		return NULL;
+	return assert_cast<CBaseViewModel *>(pAnim);
 }
 
 inline CBaseViewModel *ToBaseViewModel( CBaseEntity *pEntity )

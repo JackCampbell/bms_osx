@@ -334,7 +334,6 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CBaseEntity, DT_BaseEntity )
 
 END_SEND_TABLE()
 
-static ConVar le_config_selection_box_size( "le_config_selection_box_size", "10", 0, "Size of box that appears during selection mode" );
 #line 317
 
 // dynamic models
@@ -362,6 +361,8 @@ private:
 };
 
 static CUtlHashtable< CBaseEntityModelLoadProxy, empty_t, PointerHashFunctor, PointerEqualFunctor, CBaseEntity * > sg_DynamicLoadHandlers;
+static ConVar le_config_selection_box_size( "le_config_selection_box_size", "10", 0, "Size of box that appears during selection mode" );
+#line 345
 
 void CBaseEntityModelLoadProxy::Handler::OnModelLoadComplete( const model_t *pModel )
 {
@@ -4871,9 +4872,11 @@ void CBaseEntity::PrecacheModelComponents( int nModelIndex )
 				{
 					mstudioevent_t *pEvent = seq.pEvent( j );
 
+					int nEvent = ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pEvent->event )[1] : pEvent->event;
 					if ( !( pEvent->type & AE_TYPE_NEWEVENTSYSTEM ) || ( pEvent->type & AE_TYPE_CLIENT ) )
 					{
-						if ( pEvent->event == AE_CL_CREATE_PARTICLE_EFFECT )
+						if ( nEvent == AE_CL_CREATE_PARTICLE_EFFECT )
+#line 4878
 						{
 							char token[256];
 							const char *pOptions = pEvent->pszOptions();
@@ -6184,21 +6187,30 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
 	//        handling things like +/-180 degrees properly. This should be revisited.
 	//QAngle angleNormalize( AngleNormalize( angles.x ), AngleNormalize( angles.y ), AngleNormalize( angles.z ) );
 
+	QAngle angReasonable = angles;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( angReasonable[i] ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( angReasonable[i] ) > 345600.0f )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
+	}
+#line 6190
 	// Safety check against NaN's or really huge numbers
-	if ( !IsEntityQAngleReasonable( angles ) )
+	if ( !IsEntityQAngleReasonable( angReasonable ) )
 	{
 		if ( CheckEmitReasonablePhysicsSpew() )
 		{
-			Warning( "Bad SetLocalAngles(%f,%f,%f) on %s\n", angles.x, angles.y, angles.z, GetDebugName() );
+			Warning( "Bad SetLocalAngles(%f,%f,%f) on %s\n", angReasonable.x, angReasonable.y, angReasonable.z, GetDebugName() );
 		}
-		AssertMsg( false, "Bad SetLocalAngles(%f,%f,%f) on %s\n", angles.x, angles.y, angles.z, GetDebugName() );
+		AssertMsg( false, "Bad SetLocalAngles(%f,%f,%f) on %s\n", angReasonable.x, angReasonable.y, angReasonable.z, GetDebugName() );
 		return;
 	}
 
-	if (m_angRotation != angles)
+	if (m_angRotation != angReasonable)
 	{
 		InvalidatePhysicsRecursive( ANGLES_CHANGED );
-		m_angRotation = angles;
+		m_angRotation = angReasonable;
 		SetSimulationTime( gpGlobals->curtime );
 	}
 }
@@ -7187,6 +7199,9 @@ bool CLogicalEntity::KeyValue( const char *szKeyName, const char *szValue )
 //-----------------------------------------------------------------------------
 void CBaseEntity::RemoveDeferred( void )
 {
+	if ( IsPlayer() )
+		return;
+#line 7193
 	// Set our next think to remove us
 	SetThink( &CBaseEntity::SUB_Remove );
 	SetNextThink( gpGlobals->curtime + 0.1f );
@@ -7457,7 +7472,7 @@ void CC_Ent_Create( const CCommand& args )
 	}
 	CBaseEntity::SetAllowPrecache( allowPrecache );
 }
-static ConCommand ent_create("ent_create", CC_Ent_Create, "Creates an entity of the given type where the player is looking.  Additional parameters can be passed in in the form: ent_create <entity name> <param 1 name> <param 1> <param 2 name> <param 2>...<param N name> <param N>", FCVAR_GAMEDLL | FCVAR_CHEAT);
+static ConCommand ent_create("ent_create", CC_Ent_Create, "Creates an entity of the given type where the player is looking.  Additional parameters can be passed in in the form: ent_create <entity name> <param 1 name> <param 1> <param 2 name> <param 2>...<param N name> <param N>", FCVAR_CHEAT);
 
 //------------------------------------------------------------------------------
 // Purpose: Teleport a specified entity to where the player is looking

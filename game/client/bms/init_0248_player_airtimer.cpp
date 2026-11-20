@@ -99,41 +99,39 @@ static inline int GetAirPercent( C_BlackMesaPlayer *pPlayer )
 void CHudAir::OnThink()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-	if ( !pPlayer )
-		return;
-
-	if ( pPlayer->GetWaterLevel() != WL_Eyes )
+	if ( pPlayer )
 	{
-		if ( GetAlpha() != 0 )
+		if ( pPlayer->GetWaterLevel() != WL_Eyes )
 		{
-			SetAlpha( 0 );
+			if ( GetAlpha() != 0 )
+			{
+				SetAlpha( 0 );
+			}
+			m_iAirPercent = 100;
+			return;
 		}
 
-		m_iAirPercent = 100;
-		return;
+		if ( GetAlpha() == 0 )
+		{
+			SetAlpha( 255 );
+		}
+
+		int nPercent = GetAirPercent( pPlayer );
+
+		if ( m_iAirPercent == nPercent )
+			return;
+
+		m_iAirPercent = nPercent;
+		SetText( VarArgs( "%3d", nPercent ) );
+
+		Color clr;
+		int nAlpha = GetAlpha();
+		float flFraction = m_iAirPercent * 0.01f;
+		clr.SetColor( Lerp( flFraction, (float)m_ColorLowAir.r(), (float)m_ColorFullAir.r() ),
+			Lerp( flFraction, (float)m_ColorLowAir.g(), (float)m_ColorFullAir.g() ),
+			Lerp( flFraction, (float)m_ColorLowAir.b(), (float)m_ColorFullAir.b() ),
+			nAlpha );
+		m_pImage->SetColor( clr );
+		SetFgColor( clr );
 	}
-
-	if ( GetAlpha() == 0 )
-	{
-		SetAlpha( 255 );
-	}
-
-	int nPercent = GetAirPercent( pPlayer );
-
-	if ( m_iAirPercent == nPercent )
-		return;
-
-	m_iAirPercent = nPercent;
-	SetText( VarArgs( "%3d", nPercent ) );
-
-	Color clr;
-	int nAlpha = GetAlpha();
-	float flFraction = m_iAirPercent * 0.01f;
-	clr.SetColor( Lerp( flFraction, (float)m_ColorLowAir.r(), (float)m_ColorFullAir.r() ),
-		Lerp( flFraction, (float)m_ColorLowAir.g(), (float)m_ColorFullAir.g() ),
-		Lerp( flFraction, (float)m_ColorLowAir.b(), (float)m_ColorFullAir.b() ),
-		nAlpha );
-
-	m_pImage->SetColor( clr );
-	SetFgColor( clr );
 }

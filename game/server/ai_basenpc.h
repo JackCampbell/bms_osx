@@ -252,7 +252,7 @@ enum DebugBaseNPCBits_e
 //-------------------------------------
 enum SentenceIndex_t
 {
-	SENTENCE_BASE_BEHAVIOR_INDEX = 1000,
+	SENTENCE_BASE_BEHAVIOR_INDEX = 1300,
 };
 
 #ifdef AI_MONITOR_FOR_OSCILLATION

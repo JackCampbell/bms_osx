@@ -19,16 +19,21 @@
 #include "IEffects.h"
 #include "c_entitydissolve.h"
 #include "movevars_shared.h"
-#include "clienteffectprecachesystem.h"
+#include "tier2/resourceprecacher.h"
+#include "particle_parse.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-CLIENTEFFECT_REGISTER_BEGIN( PrecacheEffectBuild )
-CLIENTEFFECT_MATERIAL( "effects/tesla_glow_noz" )
-CLIENTEFFECT_MATERIAL( "effects/spark" )
-CLIENTEFFECT_MATERIAL( "effects/combinemuzzle2" )
-CLIENTEFFECT_REGISTER_END()
+PRECACHE_REGISTER_BEGIN( GLOBAL, PrecacheEffectBuild )
+PRECACHE( MATERIAL, "effects/tesla_glow_noz" )
+PRECACHE( MATERIAL, "effects/spark" )
+PRECACHE( MATERIAL, "effects/combinemuzzle2" )
+PRECACHE( MATERIAL, "effects/gluon_glow_trail" )
+PRECACHE( PARTICLE_SYSTEM, "gloun_zap" )
+PRECACHE( PARTICLE_SYSTEM, "gloun_entburst" )
+PRECACHE_REGISTER_END()
+#line 32
 
 //-----------------------------------------------------------------------------
 // Networking
@@ -45,9 +50,11 @@ IMPLEMENT_CLIENTCLASS_DT( C_EntityDissolve, DT_EntityDissolve, CEntityDissolve )
 	RecvPropVector( RECVINFO( m_vDissolverOrigin) ),
 	RecvPropInt( RECVINFO( m_nMagnitude ) ),
 END_RECV_TABLE()
+#line 54
 
 extern PMaterialHandle g_Material_Spark;
-PMaterialHandle g_Material_AR2Glow = NULL;
+static PMaterialHandle g_Material_AR2Glow = NULL;
+static PMaterialHandle g_Material_GluonGlowTrail = NULL;
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -57,8 +64,11 @@ C_EntityDissolve::C_EntityDissolve( void )
 	m_bLinkedToServerEnt = true;
 	m_pController = NULL;
 	m_bCoreExplode = false;
+	m_bZapStarted = false;
 	m_vEffectColor = Vector( 255, 255, 255 );
+	m_nMagnitude = 255;
 }
+#line 62
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -511,7 +521,7 @@ void C_EntityDissolve::ClientThink( void )
 #ifdef TF_CLIENT_DLL
 	bIsRagdoll = true;
 #else
-	C_BaseAnimating *pAnimating = GetMoveParent() ? GetMoveParent()->GetBaseAnimating() : NULL;
+	C_BaseAnimating *pAnimating = pEnt->GetBaseAnimating();
 	if (!pAnimating)
 		return;
 	bIsRagdoll = pAnimating->IsRagdoll();
@@ -519,7 +529,7 @@ void C_EntityDissolve::ClientThink( void )
 
 	// NOTE: IsRagdoll means *client-side* ragdoll. We shouldn't be trying to fight
 	// the server ragdoll (or any server physics) on the client
-	if (( !m_pController ) && ( m_nDissolveType == ENTITY_DISSOLVE_NORMAL ) && bIsRagdoll )
+	if (( !m_pController ) && ( ( ( m_nDissolveType == ENTITY_DISSOLVE_NORMAL ) && bIsRagdoll ) || ( m_nDissolveType == 6 ) ) && !m_bLinkedToServerEnt )
 	{
 		IPhysicsObject *ppList[VPHYSICS_MAX_OBJECT_LIST_COUNT];
 		int nCount = pEnt->VPhysicsGetObjectList( ppList, ARRAYSIZE(ppList) );
@@ -549,6 +559,12 @@ void C_EntityDissolve::ClientThink( void )
 		m_bCoreExplode = true;
 	}
 
+	if ( !m_bZapStarted )
+	{
+		m_bZapStarted = true;
+		DispatchParticleEffect( "gloun_zap", PATTACH_ABSORIGIN_FOLLOW, pAnimating );
+	}
+
 	// If we're dead, fade out
 	if ( GetFadeOutPercentage() <= 0.0f )
 	{
@@ -564,7 +580,7 @@ void C_EntityDissolve::ClientThink( void )
 		//Adrian: I'll assume we don't need the ragdoll either so I'll remove that too.
 		if ( m_bLinkedToServerEnt == false )
 		{
-			Release();
+			ClientEntityList().AddToDeleteList( this );
 
 			C_ClientRagdoll *pRagdoll = dynamic_cast <C_ClientRagdoll *> ( pEnt );
 
@@ -572,7 +588,6 @@ void C_EntityDissolve::ClientThink( void )
 			{
 				pRagdoll->ReleaseRagdoll();
 			}
-#ifdef TF_CLIENT_DLL
 			else
 			{
 				// Hide the ragdoll -- don't actually delete it or else things get unhappy when
@@ -580,10 +595,10 @@ void C_EntityDissolve::ClientThink( void )
 				pEnt->AddEffects( EF_NODRAW );
 				pEnt->ParticleProp()->StopEmission();
 			}
-#endif
 		}
 	}
 }
+#line 587
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -593,7 +608,7 @@ void C_EntityDissolve::ClientThink( void )
 int C_EntityDissolve::DrawModel( int flags )
 {
 	// See if we should draw
-	if ( gpGlobals->frametime == 0 || m_bReadyToDraw == false )
+	if ( m_nDissolveType == ENTITY_DISSOLVE_GLUON || gpGlobals->frametime == 0 || m_bReadyToDraw == false )
 		return 0;
 
 	C_BaseAnimating *pAnimating = GetMoveParent() ? GetMoveParent()->GetBaseAnimating() : NULL;
@@ -646,6 +661,17 @@ int C_EntityDissolve::DrawModel( int flags )
 		g_Material_AR2Glow = ParticleMgr()->GetPMaterial( "effects/combinemuzzle2" );
 	}
 
+	PMaterialHandle hGlowMaterial = g_Material_AR2Glow;
+	if ( m_nDissolveType == ENTITY_DISSOLVE_GLUON )
+	{
+		hGlowMaterial = g_Material_GluonGlowTrail;
+		if ( hGlowMaterial == NULL )
+		{
+			hGlowMaterial = g_Material_GluonGlowTrail = ParticleMgr()->GetPMaterial( "effects/gluon_glow_trail" );
+		}
+	}
+#line 648
+
 	SimpleParticle *sParticle;
 
 	for ( int i = 0; i < set->numhitboxes; ++i )
@@ -667,7 +693,7 @@ int C_EntityDissolve::DrawModel( int flags )
 
 		int iTempParts = 2;
 
-		if ( m_nDissolveType == ENTITY_DISSOLVE_CORE )
+		if ( ( m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE || m_nDissolveType == ENTITY_DISSOLVE_GLUON ) )
 		{
 			if ( m_bCoreExplode == true )
 			{
@@ -692,7 +718,7 @@ int C_EntityDissolve::DrawModel( int flags )
 
 			sParticle->m_vecVelocity	= Vector( Helper_RandomFloat( -4.0f, 4.0f ), Helper_RandomFloat( -4.0f, 4.0f ), Helper_RandomFloat( 16.0f, 64.0f ) );
 			
-			if ( m_nDissolveType == ENTITY_DISSOLVE_CORE )
+			if ( ( m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE || m_nDissolveType == ENTITY_DISSOLVE_GLUON ) )
 			{
 				if ( m_bCoreExplode == true )
 				{
@@ -720,7 +746,7 @@ int C_EntityDissolve::DrawModel( int flags )
 				sParticle->m_uchStartSize = 2 * spriteScale;
 				sParticle->m_flRollDelta	= Helper_RandomFloat( -4.0f, 4.0f );
 
-				if ( m_nDissolveType == ENTITY_DISSOLVE_CORE )
+				if ( ( m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE || m_nDissolveType == ENTITY_DISSOLVE_GLUON ) )
 				{
 					if ( m_bCoreExplode == true )
 					{
@@ -753,7 +779,7 @@ int C_EntityDissolve::DrawModel( int flags )
 			offset = xDir * Helper_RandomFloat( -xScale*0.5f, xScale*0.5f ) + yDir * Helper_RandomFloat( -yScale*0.5f, yScale*0.5f );
 			offset += vecSkew;
 
-			sParticle = (SimpleParticle *) m_pEmitter->AddParticle( sizeof(SimpleParticle), g_Material_AR2Glow, vecAbsOrigin + offset );
+			sParticle = (SimpleParticle *) m_pEmitter->AddParticle( sizeof(SimpleParticle), hGlowMaterial, vecAbsOrigin + offset );
 
 			if ( sParticle == NULL )
 				return 1;
@@ -775,7 +801,7 @@ int C_EntityDissolve::DrawModel( int flags )
 			sParticle->m_uchEndAlpha	= 0;
 			sParticle->m_uchEndSize		= 0;
 
-			if ( m_nDissolveType == ENTITY_DISSOLVE_CORE )
+			if ( ( m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE || m_nDissolveType == ENTITY_DISSOLVE_GLUON ) )
 			{
 				if ( m_bCoreExplode == true )
 				{

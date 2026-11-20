@@ -80,6 +80,7 @@ public:
 
 	bool			LoadTeamVoicePack( int iTeam );
 	bool			LoadVoicePack( const char *pszFile );
+	void			PlayStreakSound( const char *pszSoundname );
 
 private:
 	char			m_szVoicePack[64];

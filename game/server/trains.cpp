@@ -1231,7 +1231,7 @@ BEGIN_DATADESC( CFuncTrackTrain )
 
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( func_tracktrain, CFuncTrackTrain );
+// LINK_ENTITY_TO_CLASS( func_tracktrain, CFuncTrackTrain ); (registered by CBMS_FuncTrackTrain in func_bm_tracktrain.cpp)
 
 
 //-----------------------------------------------------------------------------
@@ -1584,10 +1584,10 @@ void CFuncTrackTrain::InputTeleportToPathTrack( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CFuncTrackTrain::SetSpeed( float flSpeed, bool bAccel /*= false */  )
 {
-	m_bAccelToSpeed = bAccel;
-
  	m_flUnmodifiedDesiredSpeed = flSpeed;
+	m_bAccelToSpeed = bAccel;
 	float flOldSpeed = m_flSpeed;
+	m_flDesiredSpeed = flSpeed;
 
 	// are we using a speed forward modifier?
 	if ( m_flSpeedForwardModifier < 1.0 && m_dir > 0 )
@@ -1600,7 +1600,7 @@ void CFuncTrackTrain::SetSpeed( float flSpeed, bool bAccel /*= false */  )
 		m_flDesiredSpeed = fabs( flSpeed ) * m_dir;
 		m_flSpeedChangeTime = gpGlobals->curtime;
 
-		if ( m_flSpeed == 0 && abs(m_flDesiredSpeed) > 0 )
+		if ( m_flSpeed == 0 && fabs(m_flDesiredSpeed) > 0 )
 		{
 			m_flSpeed = 0.1;	// little push to get us going
 		}
@@ -1635,7 +1635,7 @@ void CFuncTrackTrain::SetSpeed( float flSpeed, bool bAccel /*= false */  )
 		}
 	}
 
-	DevMsg( 2, "TRAIN(%s), speed to %.2f\n", GetDebugName(), m_flSpeed );
+	DevMsg( 2, "TRAIN(%s), speed to %.2f\n", GetDebugName(), m_flSpeed.Get() );
 }
 
 
@@ -1668,7 +1668,7 @@ static CBaseEntity *FindPhysicsBlockerForHierarchy( CBaseEntity *pParentEntity )
 			{
 				IPhysicsObject *pOther = pSnapshot->GetObject(1);
 				CBaseEntity *pOtherEntity = static_cast<CBaseEntity *>(pOther->GetGameData());
-				if ( pOtherEntity && pOtherEntity->GetMoveType() == MOVETYPE_VPHYSICS )
+				if ( pOtherEntity->GetMoveType() == MOVETYPE_VPHYSICS )
 				{
 					Vector normal;
 					pSnapshot->GetSurfaceNormal(normal);
@@ -1933,7 +1933,7 @@ void CFuncTrackTrain::ArriveAtNode( CPathTrack *pNode )
 		if ( pNode->m_flSpeed != 0 )
 		{
 			SetSpeed( pNode->m_flSpeed );
-			DevMsg( 2, "TrackTrain %s arrived at %s, speed to %4.2f\n", GetDebugName(), pNode->GetDebugName(), pNode->m_flSpeed );
+			DevMsg( 2, "TrackTrain %s arrived at %s, speed to %4.2f\n", GetDebugName(), pNode->GetDebugName(), pNode->m_flSpeed.Get() );
 		}
 	}
 }
@@ -1975,7 +1975,7 @@ void CFuncTrackTrain::UpdateTrainVelocity( CPathTrack *pPrev, CPathTrack *pNext,
 
 				if ( flPrevSpeed != flNextSpeed )
 				{
-					float flSpeedChangeTime = ( abs(flNextSpeed) > abs(flPrevSpeed) ) ? m_flAccelSpeed : m_flDecelSpeed;
+					float flSpeedChangeTime = ( fabs(flNextSpeed) > fabs(flPrevSpeed) ) ? m_flAccelSpeed : m_flDecelSpeed;
 					m_flSpeed = UTIL_Approach( m_flDesiredSpeed, m_flSpeed, flSpeedChangeTime * gpGlobals->frametime );
 				}
 			}
@@ -2181,6 +2181,17 @@ void CFuncTrackTrain::UpdateOrientationBlend( TrainOrientationType_t eOrientatio
 	}
 
 	//Msg( "UpdateOrientationFacePathAngles: %s->%s, p=%f, ", pPrev->GetDebugName(), pNext->GetDebugName(), p );
+
+	// hack to avoid gimble lock
+	if( angPrev[PITCH] == 90 )
+		angPrev[PITCH] = 89;
+	if( angPrev[PITCH] == -90 )
+		angPrev[PITCH] = -89;
+
+	if( angNext[PITCH] == 90 )
+		angNext[PITCH] = 89;
+	if( angNext[PITCH] == -90 )
+		angNext[PITCH] = 89;
 
 	Quaternion qtPrev;
 	Quaternion qtNext;
@@ -2733,6 +2744,8 @@ void CFuncTrackTrain::Spawn( void )
 bool CFuncTrackTrain::CreateVPhysics( void )
 {
 	VPhysicsInitShadow( false, false );
+	if ( VPhysicsGetObject() )
+		VPhysicsGetObject()->Wake();
 	return true;
 }
 

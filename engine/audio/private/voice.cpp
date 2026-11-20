@@ -36,9 +36,6 @@ void Voice_EndChannel( int iChannel );
 void VoiceTweak_EndVoiceTweakMode();
 void EngineTool_OverrideSampleRate( int& rate );
 
-// A fallback codec that should be the most likely to work for local/offline use
-#define VOICE_FALLBACK_CODEC	"vaudio_celt"
-
 // Special entity index used for tweak mode.
 #define TWEAKMODE_ENTITYINDEX				-500
 
@@ -52,7 +49,13 @@ void EngineTool_OverrideSampleRate( int& rate );
 // How long a voice channel has to be inactive before we free it.
 #define DIE_COUNTDOWN	0.5
 
-#define VOICE_RECEIVE_BUFFER_SIZE			(VOICE_OUTPUT_SAMPLE_RATE_MAX * BYTES_PER_SAMPLE)
+#define VOICE_OUTPUT_SAMPLE_RATE			VOICE_OUTPUT_SAMPLE_RATE_LOW
+#define VOICE_RECEIVE_BUFFER_SIZE			(VOICE_OUTPUT_SAMPLE_RATE * BYTES_PER_SAMPLE)
+
+// Time padding added to a channel before it starts playing (for frametime differences).
+#define TIME_PADDING						0.1f
+
+#define VOICE_QUALITY						4
 
 #define LOCALPLAYERTALKING_TIMEOUT			0.2f	// How long it takes for the client to decide the server isn't sending acks
 													// of voice data back.
@@ -72,19 +75,6 @@ WAVEFORMATEX g_VoiceSampleFormat =
 	16,						// wBitsPerSample
 	sizeof(WAVEFORMATEX)	// cbSize
 };
-
-static bool Voice_SetSampleRate( DWORD rate )
-{
-	if ( g_VoiceSampleFormat.nSamplesPerSec != rate ||
-	     g_VoiceSampleFormat.nAvgBytesPerSec != rate * 2 )
-	{
-		g_VoiceSampleFormat.nSamplesPerSec = rate;
-		g_VoiceSampleFormat.nAvgBytesPerSec = rate * 2;
-		return true;
-	}
-
-	return false;
-}
 
 int Voice_SamplesPerSec()
 {
@@ -122,11 +112,6 @@ ConVar voice_threshold( "voice_threshold", "2000", FCVAR_ARCHIVE );
 // CD rippers change your waveIn to come from the CD drive
 ConVar voice_forcemicrecord( "voice_forcemicrecord", "1", FCVAR_ARCHIVE );
 
-// This should not be lower than the maximum difference between clients' frame durations (due to cmdrate/updaterate),
-// plus some jitter allowance.
-ConVar voice_buffer_ms( "voice_buffer_ms", "100", FCVAR_INTERNAL_USE,
-                        "How many milliseconds of voice to buffer to avoid dropouts due to jitter and frame time differences." );
-
 int g_nVoiceFadeSamples		= 1;							// Calculated each frame from the cvar.
 float g_VoiceFadeMul		= 1;							// 1 / (g_nVoiceFadeSamples - 1).
 
@@ -137,12 +122,8 @@ int g_VoiceTweakSpeakingVolume = 0;
 
 bool g_bVoiceAtLeastPartiallyInitted = false;
 
-// The codec and sample rate passed to Voice_Init. "" and -1 if voice is not initialized
+// The codec passed to Voice_Init. "" if voice is not initialized
 char g_szVoiceCodec[_MAX_PATH] = { 0 };
-int g_nVoiceRequestedSampleRate = -1;
-
-const char *Voice_ConfiguredCodec() { return g_szVoiceCodec; }
-int Voice_ConfiguredSampleRate() { return g_nVoiceRequestedSampleRate; }
 
 // Timing info for each frame.
 static double	g_CompressTime = 0;
@@ -200,13 +181,10 @@ extern IVoiceRecord* CreateVoiceRecord_OpenAL(int sampleRate);
 
 static bool VoiceRecord_Start()
 {
-	if ( g_bUsingSteamVoice )
+	if ( g_bUsingSteamVoice && steamapicontext && steamapicontext->SteamUser() )
 	{
-		if ( steamapicontext && steamapicontext->SteamUser() )
-		{
-			steamapicontext->SteamUser()->StartVoiceRecording();
-			return true;
-		}
+		steamapicontext->SteamUser()->StartVoiceRecording();
+		return true;
 	}
 	else if ( g_pVoiceRecord )
 	{
@@ -217,12 +195,9 @@ static bool VoiceRecord_Start()
 
 static void VoiceRecord_Stop()
 {
-	if ( g_bUsingSteamVoice )
+	if ( g_bUsingSteamVoice && steamapicontext && steamapicontext->SteamUser() )
 	{
-		if ( steamapicontext && steamapicontext->SteamUser() )
-		{
-			steamapicontext->SteamUser()->StopVoiceRecording();
-		}
+		steamapicontext->SteamUser()->StopVoiceRecording();
 	}
 	else if ( g_pVoiceRecord )
 	{
@@ -285,7 +260,7 @@ void CVoiceChannel::Init(int nEntity)
 	m_iEntity = nEntity;
 	m_bStarved = false;
 	m_Buffer.Flush();
-	m_TimePad = Clamp( voice_buffer_ms.GetFloat(), 1.f, 5000.f ) / 1000.f;
+	m_TimePad = TIME_PADDING;
 	m_LastSample = 0;
 	m_LastFraction = 0.999;
 
@@ -551,25 +526,7 @@ CVoiceChannel* GetVoiceChannel(int iChannel, bool bAssert=true)
 	}
 }
 
-// Helper for doing a default-init with some codec if we weren't passed specific parameters
-bool Voice_InitWithDefault( const char *pCodecName )
-{
-	if ( !pCodecName || !*pCodecName )
-	{
-		return false;
-	}
-
-	int nRate = Voice_GetDefaultSampleRate( pCodecName );
-	if ( nRate < 0 )
-	{
-		Msg( "Voice_InitWithDefault: Unable to determine defaults for codec \"%s\"\n", pCodecName );
-		return false;
-	}
-
-	return Voice_Init( pCodecName, Voice_GetDefaultSampleRate( pCodecName ) );
-}
-
-bool Voice_Init( const char *pCodecName, int nSampleRate )
+bool Voice_Init( const char *pCodecName )
 {
 	if ( voice_enable.GetInt() == 0 )
 	{
@@ -581,14 +538,8 @@ bool Voice_Init( const char *pCodecName, int nSampleRate )
 		return false;
 	}
 
-	bool bSpeex = Q_stricmp( pCodecName, "vaudio_speex" ) == 0;
-	bool bCelt  = Q_stricmp( pCodecName, "vaudio_celt" )  == 0;
-	bool bSteam = Q_stricmp( pCodecName, "steam" )        == 0;
-	// Miles has not been in use for voice in a long long time.  Not worth the surface to support ancient demos that may
-	// use it (and probably do not work for other reasons)
-	// "vaudio_miles"
-
-	if ( !( bSpeex || bCelt || bSteam ) )
+	// Only load the codecs we know about.
+	if ( Q_stricmp( pCodecName, "vaudio_speex" ) && Q_stricmp( pCodecName, "vaudio_miles" ) )
 	{
 		Msg( "Voice_Init Failed: invalid voice codec %s.\n", pCodecName );
 		return false;
@@ -598,42 +549,6 @@ bool Voice_Init( const char *pCodecName, int nSampleRate )
 
 	g_bVoiceAtLeastPartiallyInitted = true;
 	V_strncpy( g_szVoiceCodec, pCodecName, sizeof(g_szVoiceCodec) );
-	g_nVoiceRequestedSampleRate = nSampleRate;
-
-	g_bUsingSteamVoice = bSteam;
-
-	if ( !steamapicontext )
-	{
-		steamapicontext = &g_SteamAPIContext;
-		steamapicontext->Init();
-	}
-
-	if ( g_bUsingSteamVoice )
-	{
-		if ( !steamapicontext->SteamFriends() || !steamapicontext->SteamUser() )
-		{
-			Msg( "Voice_Init: Requested Steam voice, but cannot access API.  Voice will not function\n" );
-			return false;
-		}
-	}
-
-	// For steam, nSampleRate 0 means "use optimal steam sample rate".
-	if ( bSteam && nSampleRate == 0 )
-	{
-		Msg( "Voice_Init: Using Steam voice optimal sample rate %d\n",
-		     steamapicontext->SteamUser()->GetVoiceOptimalSampleRate() );
-		// Steam's sample rate may change and not be supported by our rather unflexible sound engine. However, steam
-		// will resample as necessary in DecompressVoice, so we can pretend we're outputting at native rates.
-		//
-		// Behind the scenes, we'll request steam give us the encoded stream at its "optimal" rate, then we'll try to
-		// decompress the output at this rate, making it transparent to us that the encoded stream is not at our output
-		// rate.
-		Voice_SetSampleRate( SOUND_DMA_SPEED );
-	}
-	else
-	{
-		Voice_SetSampleRate( nSampleRate );
-	}
 
 	if(!VoiceSE_Init())
 		return false;
@@ -649,55 +564,48 @@ bool Voice_Init( const char *pCodecName, int nSampleRate )
 #elif defined( WIN32 )
 	g_pVoiceRecord = CreateVoiceRecord_DSound( Voice_SamplesPerSec() );
 #else
-	g_pVoiceRecord = CreateVoiceRecord_OpenAL( Voice_SamplesPerSec() );
+	g_pVoiceRecord = NULL;
 #endif
 
 	if( !g_pVoiceRecord )
 	{
-		Msg( "Unable to initialize sound capture. You won't be able to speak to other players." );
+		Msg( "Unable to initialize DirectSoundCapture. You won't be able to speak to other players." );
 	}
 
-	// Init codec DLL for non-steam
-	if ( !bSteam )
+	if ( !steamapicontext )
 	{
-		// CELT's qualities are 0-3, we historically just passed 4 to the other two even though they don't really map to the
-		// same thing.
-		//
-		// Changing the quality level we use here will require either extending SVC_VoiceInit to pass down which quality is
-		// in use or using a different codec name (vaudio_celtHD!) for backwards compatibility
-		int quality = bCelt ? 3 : 4;
+		steamapicontext = &g_SteamAPIContext;
+		steamapicontext->Init();
+	}
 
-		// Get the codec.
-		CreateInterfaceFn createCodecFn = NULL;
-		g_hVoiceCodecDLL = FileSystem_LoadModule(pCodecName);
+	g_bUsingSteamVoice = ( steamapicontext && steamapicontext->SteamUser() );
 
-		if ( !g_hVoiceCodecDLL || (createCodecFn = Sys_GetFactory(g_hVoiceCodecDLL)) == NULL ||
-		     (g_pEncodeCodec = (IVoiceCodec*)createCodecFn(pCodecName, NULL)) == NULL || !g_pEncodeCodec->Init( quality ) )
+	// Get the codec.
+	CreateInterfaceFn createCodecFn;
+	g_hVoiceCodecDLL = FileSystem_LoadModule(pCodecName);
+
+	if ( !g_hVoiceCodecDLL || (createCodecFn = Sys_GetFactory(g_hVoiceCodecDLL)) == NULL ||
+		(g_pEncodeCodec = (IVoiceCodec*)createCodecFn(pCodecName, NULL)) == NULL || !g_pEncodeCodec->Init( VOICE_QUALITY ) )
+	{
+		Msg("Unable to load voice codec '%s'. Voice disabled.\n", pCodecName);
+		Voice_Deinit();
+		return false;
+	}
+
+	for (int i=0; i < VOICE_NUM_CHANNELS; i++)
+	{
+		CVoiceChannel *pChannel = &g_VoiceChannels[i];
+
+		if ((pChannel->m_pVoiceCodec = (IVoiceCodec*)createCodecFn(pCodecName, NULL)) == NULL || !pChannel->m_pVoiceCodec->Init( VOICE_QUALITY ))
 		{
-			Msg("Unable to load voice codec '%s'. Voice disabled. (module %i, iface %i, codec %i)\n",
-			    pCodecName, !!g_hVoiceCodecDLL, !!createCodecFn, !!g_pEncodeCodec);
 			Voice_Deinit();
 			return false;
 		}
-
-		for (int i=0; i < VOICE_NUM_CHANNELS; i++)
-		{
-			CVoiceChannel *pChannel = &g_VoiceChannels[i];
-
-			if ((pChannel->m_pVoiceCodec = (IVoiceCodec*)createCodecFn(pCodecName, NULL)) == NULL || !pChannel->m_pVoiceCodec->Init( quality ))
-			{
-				Voice_Deinit();
-				return false;
-			}
-		}
 	}
 
-	// XXX(JohnS): These don't do much in Steam codec mode, but code below uses their presence to mean 'voice fully
-	//             initialized' and other things assume they will succeed.
 	InitMixerControls();
 
-	// Steam mode uses steam for raw input so this isn't meaningful and could have side-effects
-	if( voice_forcemicrecord.GetInt() && !bSteam )
+	if( voice_forcemicrecord.GetInt() )
 	{
 		if( g_pMixerControls )
 			g_pMixerControls->SelectMicrophoneForWaveInput();
@@ -800,8 +708,6 @@ void Voice_Deinit()
 
 	g_bVoiceAtLeastPartiallyInitted = false;
 	g_szVoiceCodec[0] = '\0';
-	g_nVoiceRequestedSampleRate = -1;
-	g_bUsingSteamVoice = false;
 }
 
 bool Voice_GetLoopback()
@@ -853,6 +759,9 @@ void Voice_Idle(float frametime)
 		return;
 	}
 
+	static ConVarRef sv_use_steam_voice( "sv_use_steam_voice" );
+	g_bUsingSteamVoice = steamapicontext && steamapicontext->SteamUser() && sv_use_steam_voice.GetBool();
+
 	if( g_bLocalPlayerTalkingAck )
 	{
 		g_LocalPlayerTalkingTimeout += frametime;
@@ -866,7 +775,7 @@ void Voice_Idle(float frametime)
 	}
 
 	// Precalculate these to speedup the voice fadeout.
-	g_nVoiceFadeSamples = max((int)(voice_fadeouttime.GetFloat() * g_VoiceSampleFormat.nSamplesPerSec ), 2);
+	g_nVoiceFadeSamples = max((int)(voice_fadeouttime.GetFloat() * VOICE_OUTPUT_SAMPLE_RATE ), 2);
 	g_VoiceFadeMul = 1.0f / (g_nVoiceFadeSamples - 1);
 
 	if(g_pVoiceRecord)
@@ -954,17 +863,14 @@ bool Voice_RecordStart(
 	const char *pDecompressedFile,
 	const char *pMicInputFile)
 {
-	if( !g_pEncodeCodec && !g_bUsingSteamVoice )
+	if( !g_pEncodeCodec )
 		return false;
 
 	g_VoiceWriter.Flush();
 
 	Voice_RecordStop();
 
-	if ( !g_bUsingSteamVoice )
-	{
-		g_pEncodeCodec->ResetState();
-	}
+	g_pEncodeCodec->ResetState();
 	
 	if(pMicInputFile)
 	{
@@ -994,7 +900,7 @@ bool Voice_RecordStart(
 		g_bVoiceRecording = VoiceRecord_Start();
 		if ( g_bVoiceRecording )
 		{
-			if ( steamapicontext && steamapicontext->SteamFriends() && steamapicontext->SteamUser() )
+			if ( steamapicontext->SteamFriends() && steamapicontext->SteamUser() )
 			{
 				// Tell Friends' Voice chat that the local user has started speaking
 				steamapicontext->SteamFriends()->SetInGameVoiceSpeaking( steamapicontext->SteamUser()->GetSteamID(), true );
@@ -1081,17 +987,13 @@ int Voice_GetCompressedData(char *pchDest, int nCount, bool bFinal)
 		uint32 cbUncompressedWritten = 0;
 		uint32 cbCompressed = 0;
 		uint32 cbUncompressed = 0;
-		// We're going to always request steam give us the encoded stream at the optimal rate, unless our final output
-		// rate is lower than it.  We'll pass our output rate when we actually extract the data, which Steam will
-		// happily upsample from its optimal rate for us.
-		int nEncodeRate = min( (int)steamapicontext->SteamUser()->GetVoiceOptimalSampleRate(), Voice_SamplesPerSec() );
-		EVoiceResult result = steamapicontext->SteamUser()->GetAvailableVoice( &cbCompressed, &cbUncompressed, nEncodeRate );
+		EVoiceResult result = steamapicontext->SteamUser()->GetAvailableVoice( &cbCompressed, &cbUncompressed, VOICE_OUTPUT_SAMPLE_RATE );
 		if ( result == k_EVoiceResultOK )
 		{
 			result = steamapicontext->SteamUser()->GetVoice( true, pchDest, nCount, &cbCompressedWritten, 
 			                                                 g_pUncompressedFileData != NULL, g_pUncompressedFileData,
 			                                                 MAX_WAVEFILEDATA_LEN - g_nUncompressedDataBytes,
-			                                                 &cbUncompressedWritten, nEncodeRate );
+			                                                 &cbUncompressedWritten, VOICE_OUTPUT_SAMPLE_RATE );
 
 			if ( g_pUncompressedFileData )
 			{
@@ -1131,7 +1033,6 @@ int Voice_GetCompressedData(char *pchDest, int nCount, bool bFinal)
 			             (size_t)min(nShouldGet, (g_nMicInputFileBytes - g_CurMicInputFileByte) / BYTES_PER_SAMPLE));
 			memcpy(tempData, &g_pMicInputFileData[g_CurMicInputFileByte], gotten*BYTES_PER_SAMPLE);
 			g_CurMicInputFileByte += gotten * BYTES_PER_SAMPLE;
-			g_MicStartTime = curtime;
 		}
 #ifdef VOICE_VOX_ENABLE	
 		else if ( gotten && voice_vox.GetBool() == true )
@@ -1218,13 +1119,9 @@ int Voice_AssignChannel(int nEntity, bool bProximity)
 		{
 			return i;
 		}
-		else if(pChannel->m_iEntity == -1 && ( pChannel->m_pVoiceCodec || g_bUsingSteamVoice ) )
+		else if(pChannel->m_iEntity == -1 && pChannel->m_pVoiceCodec)
 		{
-			// Won't exist in steam voice mode
-			if ( pChannel->m_pVoiceCodec )
-			{
-				pChannel->m_pVoiceCodec->ResetState();
-			}
+			pChannel->m_pVoiceCodec->ResetState();
 			iFree = i;
 			break;
 		}
@@ -1309,7 +1206,7 @@ int Voice_AddIncomingData(int nChannel, const char *pchData, int nCount, int iSe
 			return 0;
 	}
 
-	if ( ( pChannel = GetVoiceChannel(nChannel)) == NULL || ( !g_bUsingSteamVoice && !pChannel->m_pVoiceCodec ) )
+	if ( ( pChannel = GetVoiceChannel(nChannel)) == NULL || !pChannel->m_pVoiceCodec )
 	{
 		return(0);
 	}
@@ -1335,7 +1232,7 @@ int Voice_AddIncomingData(int nChannel, const char *pchData, int nCount, int iSe
 		uint32 nBytesWritten = 0;
 		EVoiceResult result = steamapicontext->SteamUser()->DecompressVoice( pchData, nCount,
 		                                                                     decompressed, sizeof( decompressed ),
-		                                                                     &nBytesWritten, Voice_SamplesPerSec() );
+		                                                                     &nBytesWritten, VOICE_OUTPUT_SAMPLE_RATE );
 		if ( result == k_EVoiceResultOK )
 		{
 			nDecompressed = nBytesWritten / BYTES_PER_SAMPLE;
@@ -1370,7 +1267,7 @@ int Voice_AddIncomingData(int nChannel, const char *pchData, int nCount, int iSe
 	                                               nDecompressed,
 	                                               &pChannel->m_Buffer,
 	                                               pChannel->m_LastFraction,
-	                                               (double)Voice_SamplesPerSec()/g_VoiceSampleFormat.nSamplesPerSec );
+	                                               (double)Voice_SamplesPerSec()/VOICE_OUTPUT_SAMPLE_RATE );
 	pChannel->m_LastSample = decompressed[nDecompressed];
 
 	// Write to our file buffer..
@@ -1473,18 +1370,9 @@ void VoiceTweak_SetControlFloat(VoiceTweakControl iControl, float flValue)
 
 void Voice_ForceInit()
 {
-	if ( g_pMixerControls || !voice_enable.GetBool() )
+	if ( !g_pMixerControls && voice_enable.GetBool() )
 	{
-		// Nothing to do
-		return;
-	}
-
-	// Lacking a better default, just peak at what the server's sv_voicecodec is set to
-	static ConVarRef sv_voicecodec( "sv_voicecodec" );
-	if ( !Voice_InitWithDefault( sv_voicecodec.GetString() ) )
-	{
-		// Try ultimate fallback
-		Voice_InitWithDefault( VOICE_FALLBACK_CODEC );
+		Voice_Init( "vaudio_speex" );
 	}
 }
 

@@ -146,6 +146,10 @@ BEGIN_RECV_TABLE_NOBASE( CBotAIAnimationLayer, DT_BotAIAnimationLayer )
 	RecvPropBool( RECVINFO( m_bLooping ) ),
 END_RECV_TABLE()
 
+CBotAIAnimationLayer::CBotAIAnimationLayer()
+{
+}
+
 void CBotAIAnimationLayer::Bind( CBotAI *pOwner, int iLayer )
 {
 	m_pOwner = pOwner;

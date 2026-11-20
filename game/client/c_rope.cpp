@@ -423,10 +423,10 @@ void CRopeManager::DrawRenderCache_NonQueued( bool bShadowDepth, RopeRenderData_
 		pVMTKeyValues->SetInt( "$no_fullbright", 1 );
 		pVMTKeyValues->SetInt( "$alphatest", 0 );
 		pVMTKeyValues->SetInt( "$nocull", 1 );
+		pVMTKeyValues->SetInt( "PROP_MODE", 1 );
 		m_pDepthWriteMaterial = g_pMaterialSystem->FindProceduralMaterial( "__DepthWrite01", TEXTURE_GROUP_OTHER, pVMTKeyValues );
 		m_pDepthWriteMaterial->IncrementReferenceCount();
 	}
-
 	CMatRenderContextPtr pRenderContext( materials );
 
 	C_RopeKeyframe::BuildRopeQueuedData_t stackQueuedData;

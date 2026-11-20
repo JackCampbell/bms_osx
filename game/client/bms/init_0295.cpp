@@ -20,37 +20,13 @@
 #include "vgui_controls/Panel.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/AnimationController.h"
-#include "vgui_queuepanel.h"
+#include "vgui_controls/QueuePanel.h"
+#include "hud_staticimage.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
-
-namespace vgui
-{
-// Crowbar's vgui_controls image of a texture file (0x30 bytes).
-class StaticImage : public CRefCounted<>, public IImage
-{
-public:
-	StaticImage( const char *pszTextureName, bool bHardwareFiltered );
-
-	virtual void Paint();
-	virtual void SetPos( int x, int y );
-	virtual void GetContentSize( int &wide, int &tall );
-	virtual void GetSize( int &wide, int &tall );
-	virtual void SetSize( int wide, int tall );
-	virtual void SetColor( Color col );
-	virtual bool Evict();
-	virtual int GetNumFrames();
-	virtual void SetFrame( int nFrame );
-	virtual HTexture GetID();
-	virtual void SetRotation( int iRotation );
-
-private:
-	int m_ImageData[9];
-};
-}
 
 void HudDamageTypeBootUp();
 

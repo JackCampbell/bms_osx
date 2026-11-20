@@ -27,7 +27,7 @@ private:
 	void SetCameraByName(const char *szName);
 	void ReleaseCameraLink();
 
-	CNetworkHandle( CBaseEntity, m_hCameraTarget );
+	CNetworkVar( EHANDLE, m_hCameraTarget );
 	EHANDLE m_hInfoCameraLink;
 };
 

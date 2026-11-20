@@ -369,7 +369,7 @@ bool CBlackMesaRagdollManager::RemoveRagdoll( CBaseAnimating *pRagdoll, eBlackMe
 ConVar cl_ragdoll_force_multiplier( "cl_ragdoll_force_multiplier", "8", FCVAR_CLIENTDLL, "Multiplies the damage force applied to new ragdolls" );
 ConVar cl_ragdoll_physics_enable( "cl_ragdoll_physics_enable", "1", FCVAR_CLIENTDLL, "Enable/disable ragdoll physics." );
 
-static ConVar phys_ragdoll_force_magnitude( "phys_ragdoll_force_magnitude", "1", FCVAR_REPLICATED|FCVAR_CHEAT );
+ConVar phys_ragdoll_force_magnitude( "phys_ragdoll_force_magnitude", "1", FCVAR_REPLICATED|FCVAR_CHEAT );
 static ConVar g_debug_ragdoll_removal( "g_debug_ragdoll_removal", "0", FCVAR_REPLICATED|FCVAR_CHEAT );
 static ConVar g_ragdoll_max_fps( "cl_ragdoll_max_fps", "30", FCVAR_CHEAT, "Clients with framerates less than this will reduce the ideal number of ragdolls to display" );
 static ConVar g_ragdoll_min_fps( "cl_ragdoll_min_fps", "10", FCVAR_CHEAT, "Clients with framerates less than this will only show 1 ragdoll of each type" );

@@ -304,6 +304,16 @@ void CBaseTrigger::TouchTest( void )
 	}
 }
 
+void CBaseTrigger::OnStartTouchAll( CBaseEntity *pOther )
+{
+	m_OnStartTouchAll.FireOutput( pOther, this );
+}
+
+void CBaseTrigger::OnEndTouchAll( CBaseEntity *pOther )
+{
+	m_OnEndTouchAll.FireOutput( pOther, this );
+}
+#line 307
 //-----------------------------------------------------------------------------
 // Purpose: Draw any debug text overlays
 // Output : Current text offset from the top
@@ -421,37 +431,24 @@ bool CBaseTrigger::PassesTriggerFilters(CBaseEntity *pOther)
 
 		bool bOtherIsPlayer = pOther->IsPlayer();
 
-		if ( bOtherIsPlayer )
+		if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_IN_VEHICLES) && bOtherIsPlayer )
 		{
-			CBasePlayer *pPlayer = (CBasePlayer*)pOther;
-			if ( !pPlayer->IsAlive() )
+			if ( !((CBasePlayer*)pOther)->IsInAVehicle() )
 				return false;
 
-			if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_IN_VEHICLES) )
-			{
-				if ( !pPlayer->IsInAVehicle() )
-					return false;
+			// Make sure we're also not exiting the vehicle at the moment
+			IServerVehicle *pVehicleServer = ((CBasePlayer*)pOther)->GetVehicle();
+			if ( pVehicleServer == NULL )
+				return false;
 
-				// Make sure we're also not exiting the vehicle at the moment
-				IServerVehicle *pVehicleServer = pPlayer->GetVehicle();
-				if ( pVehicleServer == NULL )
-					return false;
+			if ( pVehicleServer->IsPassengerExiting() )
+				return false;
+		}
 
-				if ( pVehicleServer->IsPassengerExiting() )
-					return false;
-			}
-
-			if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_OUT_OF_VEHICLES) )
-			{
-				if ( pPlayer->IsInAVehicle() )
-					return false;
-			}
-
-			if ( HasSpawnFlags( SF_TRIGGER_DISALLOW_BOTS ) )
-			{
-				if ( pPlayer->IsFakeClient() )
-					return false;
-			}
+		if ( HasSpawnFlags(SF_TRIGGER_ONLY_CLIENTS_OUT_OF_VEHICLES) && bOtherIsPlayer )
+		{
+			if ( ((CBasePlayer*)pOther)->IsInAVehicle() )
+				return false;
 		}
 
 		CBaseFilter *pFilter = m_hFilter.Get();
@@ -502,7 +499,6 @@ void CBaseTrigger::StartTouch(CBaseEntity *pOther)
 		if ( bAdded && ( m_hTouchingEntities.Count() == 1 ) )
 		{
 			// First entity to touch us that passes our filters
-			m_OnStartTouchAll.FireOutput( pOther, this );
 			OnStartTouchAll( pOther );
 		}
 	}
@@ -561,7 +557,6 @@ void CBaseTrigger::EndTouch(CBaseEntity *pOther)
 		// Didn't find one?
 		if ( !bFoundOtherTouchee /*&& !m_bDisabled*/ )
 		{
-			m_OnEndTouchAll.FireOutput(pOther, this);
 			OnEndTouchAll( pOther );
 		}
 	}
@@ -1693,8 +1688,15 @@ void CChangeLevel::ChangeLevelNow( CBaseEntity *pActivator )
 
 	Assert(!FStrEq(m_szMapName, ""));
 
+	if ( !engine->IsMapValid( m_szMapName ) )
+	{
+		engine->ClientCommand( UTIL_GetLocalPlayer()->edict(), "disconnect" );
+		return;
+	}
+
 	// Don't work in deathmatch
 	if ( g_pGameRules->IsDeathmatch() )
+#line 1698
 		return;
 
 	// Some people are firing these multiple times in a frame, disable
@@ -2556,7 +2558,7 @@ LINK_ENTITY_TO_CLASS( trigger_togglesave, CTriggerToggleSave );
 //-----------------------------------------------------------------------------
 void CTriggerToggleSave::Spawn( void )
 {
-	if ( g_pGameRules->IsDeathmatch() )
+	if ( g_pGameRules->IsDeathmatch() || ( UTIL_PlayerByIndex( 1 ) && !g_pGameRules->IsSavingAllowed() ) )
 	{
 		UTIL_Remove( this );
 		return;
@@ -2578,11 +2580,15 @@ void CTriggerToggleSave::Touch( CBaseEntity *pOther )
 	// Only save on clients
 	if ( !pOther->IsPlayer() )
 		return;
+
+	if ( !g_pGameRules->IsSavingAllowed() )
+		return;
     
 	// Can be re-enabled
 	m_bDisabled = true;
 
 	engine->ServerCommand( "autosave\n" );
+#line 2586
 }
 
 //-----------------------------------------------------------------------------
@@ -2618,13 +2624,15 @@ LINK_ENTITY_TO_CLASS( trigger_autosave, CTriggerSave );
 //-----------------------------------------------------------------------------
 void CTriggerSave::Spawn( void )
 {
-	if ( g_pGameRules->IsDeathmatch() )
+	if ( g_pGameRules->IsDeathmatch() || ( UTIL_PlayerByIndex( 1 ) && !g_pGameRules->IsSavingAllowed() ) )
 	{
 		UTIL_Remove( this );
 		return;
 	}
 
+	PrecacheScriptSound( "Player.Dev.Savesound" );
 	InitTrigger();
+#line 2628
 }
 
 
@@ -4718,8 +4726,11 @@ static void PlayCDTrack( int iTrack )
 	}
 	else
 	{
-		engine->ClientCommand ( pClient, "cd play %3d\n", iTrack);
+		char szCmd[64];
+		Q_snprintf( szCmd, sizeof(szCmd), "cd play %3d\n", iTrack );
+		engine->ClientCommand( pClient, szCmd );
 	}
+#line 4723
 }
 
 

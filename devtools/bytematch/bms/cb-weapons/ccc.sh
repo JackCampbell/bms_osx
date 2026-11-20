@@ -5,9 +5,16 @@
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+FASTAS=${FASTAS:-1}
+FA=()
+if [ "$FASTAS" = 1 ]; then
+  IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+  FA=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+else
+  IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+fi
 mkdir -p "$TREE/game/client/obj_cbwc"
 cmds=""
 for f in "$@"; do cmds+="bash /workspace/src/devtools/bytematch/bms/cb-weapons/ccc1.sh $f; "; done
-docker run --rm --name "bms-cbw-ccc-$$" --cpus "${CPUS:-2}" --platform linux/amd64 -v "$TREE":/workspace/src \
+docker run --rm --name "bms-cbw-ccc-$$" --cpus "${CPUS:-2}" --platform linux/amd64 "${FA[@]}" -v "$TREE":/workspace/src \
   -e OBJ=/workspace/src/game/client/obj_cbwc -w /workspace/src/game/client "$IMAGE" bash -c "$cmds"

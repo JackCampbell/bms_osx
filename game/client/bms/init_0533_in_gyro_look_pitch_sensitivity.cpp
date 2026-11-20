@@ -406,7 +406,7 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 	}
 	s_nLastSteamControllerCount = nControllers;
 
-	if ( !inputsystem->IsSteamControllerActive() || !inputsystem->IsSteamControllerConnected() )
+	if ( !inputsystem->IsSteamInputActive() || !inputsystem->IsSteamControllerActive() )
 		return;
 
 	// Initialize action handles if we haven't successfully done so already.
@@ -518,5 +518,5 @@ void CInput::SetGameActionSetFlags( GameActionSetFlags_t action_set_flags )
 
 bool CInput::IsSteamControllerActive()
 {
-	return m_bSteamControllerGameActionsInitialized && inputsystem->IsSteamControllerConnected();
+	return m_bSteamControllerGameActionsInitialized && inputsystem->IsSteamControllerActive();
 }

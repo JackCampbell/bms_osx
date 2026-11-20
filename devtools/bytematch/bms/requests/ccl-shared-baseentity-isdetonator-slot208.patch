@@ -1,0 +1,16 @@
+diff --git a/game/client/c_baseentity.h b/game/client/c_baseentity.h
+index 45204e9..2c2ec48 100644
+--- a/game/client/c_baseentity.h
++++ b/game/client/c_baseentity.h
+@@ -1028,10 +1028,10 @@ public:
+ 	virtual bool					IsBaseObject( void ) const { return false; }
+ 	virtual bool					IsBaseCombatWeapon( void ) const { return false; }
+ 	virtual class C_BaseCombatWeapon		*MyCombatWeaponPointer() { return NULL; }
+-	virtual bool					UnknownVirtual206( void ) { return false; }
+ 	virtual bool					IsCombatItem( void ) const { return false; }
+ 
+ 	virtual bool					IsBaseTrain( void ) const { return false; }
++	virtual bool					IsDetonator( void ) const { return false; }
+ 
+ 	// Returns the eye point + angles (used for viewing + shooting)
+ 	virtual Vector			EyePosition( void );

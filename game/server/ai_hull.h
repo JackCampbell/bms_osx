@@ -50,7 +50,7 @@ enum Hull_Bits_t
 	bits_AGRUNT_HULL			=	0x00001000,
 	bits_BULLSQUID_HULL			=	0x00002000,
 	bits_NIHILANTH_HULL			=	0x00004000,
-	bits_HULL_BITS_MASK			=	0x000002ff,
+	bits_HULL_BITS_MASK			=	0x00003fff,
 };
 
 inline int HullToBit( Hull_t hull )

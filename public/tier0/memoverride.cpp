@@ -45,7 +45,7 @@
 #if defined( _WIN32 ) && !defined( _X360 )
 const char *MakeModuleFileName()
 {
-	if ( g_pMemAlloc && g_pMemAlloc->IsDebugHeap() )
+	if ( g_pMemAlloc->IsDebugHeap() )
 	{
 		char *pszModuleName = (char *)HeapAlloc( GetProcessHeap(), 0, MAX_PATH ); // small leak, debug only
 
@@ -70,32 +70,9 @@ const char *MakeModuleFileName()
 	return NULL;
 }
 
-//-----------------------------------------------------------------------------
-// Purpose: helper class to detect when static construction has been done by the CRT
-//-----------------------------------------------------------------------------
-class CStaticConstructionCheck
-{
-public:
-	volatile bool m_bConstructed = true;
-};
-
-static CStaticConstructionCheck s_CheckStaticsConstructed;
-
-const char *GetModuleFileName()
-{
-#if !defined(_MSC_VER) || ( _MSC_VER >= 1900 ) //  VC 2015 and above, with the UCRT, will crash if you use a static before it is constructed
-	if ( !s_CheckStaticsConstructed.m_bConstructed )
-		return nullptr;
-#endif
-
-	static const char *pszOwner = MakeModuleFileName();
-	return pszOwner;
-}
-
-
 static void *AllocUnattributed( size_t nSize )
 {
-	const char *pszOwner = GetModuleFileName();
+	static const char *pszOwner = MakeModuleFileName();
 
 	if ( !pszOwner )
 		return g_pMemAlloc->Alloc(nSize);
@@ -105,7 +82,7 @@ static void *AllocUnattributed( size_t nSize )
 
 static void *ReallocUnattributed( void *pMem, size_t nSize )
 {
-	const char *pszOwner = GetModuleFileName();
+	static const char *pszOwner = MakeModuleFileName();
 
 	if ( !pszOwner )
 		return g_pMemAlloc->Realloc(pMem, nSize);
@@ -185,31 +162,28 @@ void* __cdecl _malloc_base( size_t nSize )
 	return AllocUnattributed( nSize );
 }
 #else
-ALLOC_CALL void *_malloc_base( size_t nSize )
+void *_malloc_base( size_t nSize )
 {
 	return AllocUnattributed( nSize );
 }
 #endif
 
-ALLOC_CALL void *_calloc_base( size_t nCount, size_t nSize )
+void *_calloc_base( size_t nSize )
 {
-	void *pMem = AllocUnattributed( nSize*nCount );
-	memset(pMem, 0, nSize*nCount );
+	void *pMem = AllocUnattributed( nSize );
+	memset(pMem, 0, nSize);
 	return pMem;
 }
 
-ALLOC_CALL void *_realloc_base( void *pMem, size_t nSize )
+void *_realloc_base( void *pMem, size_t nSize )
 {
 	return ReallocUnattributed( pMem, nSize );
 }
 
-ALLOC_CALL void *_recalloc_base( void *pMem, size_t nSize )
+void *_recalloc_base( void *pMem, size_t nSize )
 {
 	void *pMemOut = ReallocUnattributed( pMem, nSize );
-	if ( !pMem )
-	{
-		memset( pMemOut, 0, nSize );
-	}
+	memset(pMemOut, 0, nSize);
 	return pMemOut;
 }
 
@@ -232,7 +206,7 @@ void * __cdecl _malloc_crt(size_t size)
 
 void * __cdecl _calloc_crt(size_t count, size_t size)
 {
-	return _calloc_base( count, size );
+	return _calloc_base( count * size );
 }
 
 void * __cdecl _realloc_crt(void *ptr, size_t size)
@@ -248,10 +222,7 @@ void * __cdecl _recalloc_crt(void *ptr, size_t count, size_t size)
 ALLOC_CALL void * __cdecl _recalloc ( void * memblock, size_t count, size_t size )
 {
 	void *pMem = ReallocUnattributed( memblock, size * count );
-	if ( !memblock )
-	{
-		memset( pMem, 0, size * count );
-	}
+	memset( pMem, 0, size * count );
 	return pMem;
 }
 
@@ -1018,10 +989,7 @@ extern "C" void * __cdecl _aligned_offset_recalloc_dbg( void * memblock, size_t 
 {
 	Assert( IsPC() || 0 );
 	void *pMem = ReallocUnattributed( memblock, size * count );
-	if ( !memblock )
-	{
-		memset( pMem, 0, size * count );
-	}
+	memset( pMem, 0, size * count );
 	return pMem;
 }
 
