@@ -912,7 +912,11 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			bool bHasBaseAlphaPhongMask = (info.m_nBaseMapAlphaPhongMask != -1) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
 			float fHasBaseAlphaPhongMask = bHasBaseAlphaPhongMask ? 1 : 0;
 			// Controls for lerp-style paths through shader code
-			float vShaderControls[4] = { fHasBaseAlphaPhongMask, 0.0f/*unused*/, flTintReplacementAmount, fInvertPhongMask };
+			float vShaderControls[4];
+			vShaderControls[0] = fHasBaseAlphaPhongMask;
+			vShaderControls[1] = 0.0f;
+			vShaderControls[2] = flTintReplacementAmount;
+			vShaderControls[3] = fInvertPhongMask;
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vShaderControls, 1 );
 
 			{
@@ -986,10 +990,10 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
 			}
 
-			float flPhongBoost = 1.0f;
-			if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
-				flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
-			vFresnelRanges_SpecBoost[3] = flPhongBoost;
+			if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined() )
+				vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
+			else
+				vFresnelRanges_SpecBoost[3] = 1.0f;
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 19, vFresnelRanges_SpecBoost, 1 );
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 14, vRimBoost, 1 );	// Rim boost in w on non-flashlight pass
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 26, vSpecularTint, 1 );
