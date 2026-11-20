@@ -1,9 +1,8 @@
 diff --git a/game/server/bms/ai_basecolleague.cpp b/game/server/bms/ai_basecolleague.cpp
-index bea973185..6ef38da70 100644
 --- a/game/server/bms/ai_basecolleague.cpp
 +++ b/game/server/bms/ai_basecolleague.cpp
-@@ -79,7 +79,7 @@ static inline int StudioEventIndex( const mstudioevent_t *pEvent )
- }
+@@ -874,7 +874,7 @@
+ AI_END_CUSTOM_NPC()
  
  BEGIN_DATADESC( CAI_BaseColleague )
 -	DEFINE_FUNCTION( Use ),
@@ -194,27 +193,3 @@ index 28271f4b6..16cd7746c 100644
  	DEFINE_FIELD( m_hOwner, FIELD_EHANDLE ),
  	DEFINE_FIELD( m_fLifeTime, FIELD_FLOAT ),
  END_DATADESC()
-diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
-index 17b55edbc..e43e7efaf 100644
---- a/game/shared/bms/bms_player_shared.cpp
-+++ b/game/shared/bms/bms_player_shared.cpp
-@@ -186,7 +186,7 @@ BEGIN_DATADESC( CBlackMesaPlayer )
- 	DEFINE_FIELD( m_flTimeUseSuspended, FIELD_TIME ),
- 	DEFINE_FIELD( m_flTargetFindTime, FIELD_TIME ),
- 	DEFINE_FIELD( m_bUseCappedPhysicsDamageTable, FIELD_BOOLEAN ),
--	DEFINE_FUNCTION( PlayerThink ),
-+	DEFINE_THINKFUNC( PlayerThink ),
- 	DEFINE_EMBEDDED( m_persistentData ),
- 	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
- 	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),
-diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
---- a/game/shared/bms/weapon_crossbow.cpp
-+++ b/game/shared/bms/weapon_crossbow.cpp
-@@ -33,6 +33,6 @@
- class CTracerBullet : public CBaseEntity
- {
- public:
--	void Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
-+	bool Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
- };
- #endif

@@ -85,6 +85,9 @@ OUTPUT_OVERRIDE = {
 EXTRA_PROJ_LIBS = {
     "gameui": ["dmxloader"],
 }
+EXTRA_PREBUILT_LIBS = {
+    "vvis_dll": ["lib/public/libz.lib"],
+}
 EXTRA_SYS_LIBS = {
     "gameui": ["rpcrt4.lib"],
     "client_bms": ["rpcrt4.lib", "ws2_32.lib"],
@@ -407,6 +410,8 @@ class Builder2(B.Builder):
                     d = self.build(extra_p, True)
                     deps.append(d)
                     lib_entries.append(("dep", d))
+            for extra_pb in EXTRA_PREBUILT_LIBS.get(mod_stem.lower(), []):
+                lib_entries.append(("prebuilt", extra_pb))
 
         print("== %s (%s -> %s, %s, %d sources)" % (mod_stem, m["type"], m["output"], proj, len(m["sources"])))
         out_abs = os.path.join(REPO, out)

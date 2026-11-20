@@ -135,7 +135,7 @@ index 44cf2062a..b3be6823e 100644
 +		if ( startLine < 0 )
 +		{
 +			lineBreakIndexIndex = 0;
-+			return 0;
++			return startIndex;
 +		}
 +#else
  		startLine = m_LineBreaks.Count() > 0 ? m_LineBreaks.Count() - 1 : 0;
@@ -161,4 +161,19 @@ index 9cbbc1fae..6ad2b9fbc 100644
 +#endif
  }
  #line 3749
+ 
+diff --git a/vgui2/vgui_controls/PropertySheet.cpp b/vgui2/vgui_controls/PropertySheet.cpp
+--- a/vgui2/vgui_controls/PropertySheet.cpp
++++ b/vgui2/vgui_controls/PropertySheet.cpp
+@@ -1023,6 +1023,10 @@ void PropertySheet::PerformLayout()
+ 		{
+ 			int tabHeight = IsSmallTabs() ? (m_iTabHeightSmall-1) : (m_iTabHeight-1);
+ 
++#ifdef _MSC_VER
++			int wide, tall;
++#endif
++#line 1026
+             m_PageTabs[i]->GetSize(wide, tall);
+ 
+ 			if ( m_bTabFitText )
  
