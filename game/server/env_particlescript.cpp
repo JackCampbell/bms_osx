@@ -6,6 +6,8 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "eventlist.h"
+#line 12
 #include "baseanimating.h"
 #include "SkyCamera.h"
 #include "studio.h"
@@ -88,7 +90,8 @@ void CEnvParticleScript::PrecacheAnimationEventMaterials()
 			for ( int j = 0 ; j < ecount; ++j )
 			{
 				const mstudioevent_t* event = seqdesc.pEvent( j );
-				if ( event->event == CL_EVENT_SPRITEGROUP_CREATE )
+				int nEvent = ( event->type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &event->event )[1] : event->event;
+				if ( nEvent == CL_EVENT_SPRITEGROUP_CREATE )
 				{
 					char pAttachmentName[256];
 					char pSpriteName[256];

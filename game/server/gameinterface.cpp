@@ -1018,7 +1018,7 @@ float CServerGameDLL::GetTickInterval( void ) const
 // [Forrest] For Counter-Strike, set default tick rate of 66 and removed -tickrate command line parameter.
 //=============================================================================
 // Ignoring this for now, server ops are abusing it
-#if !defined( TF_DLL ) && !defined( CSTRIKE_DLL ) && !defined( DOD_DLL )
+#if 0
 //=============================================================================
 // HPE_END
 //=============================================================================
@@ -1164,7 +1164,7 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, 
 #endif // USES_ECON_ITEMS
 
 	ResetWindspeed();
-	UpdateChapterRestrictions( pMapName );
+	// UpdateChapterRestrictions( pMapName );
 
 	if ( IsX360() && !background && (gpGlobals->maxClients == 1) && (g_nCurrentChapterIndex >= 0) )
 	{
@@ -1244,6 +1244,8 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, 
 
 		// Now call the mod specific parse
 		LevelInit_ParseAllEntities( pMapEntities );
+		PrecacheWeapons();
+#line 1247
 	}
 
 	// Check low violence settings for this map
@@ -2179,8 +2181,11 @@ static ConVar motdfile( "motdfile", "motd.txt", 0, "The MOTD file to load.", Val
 static ConVar motdfile_text( "motdfile_text", "motd_text.txt", 0, "The text-only MOTD file to use for clients that have disabled HTML MOTDs.", ValidateMOTDFilename );
 void CServerGameDLL::LoadMessageOfTheDay()
 {
+#if 0
 	LoadSpecificMOTDMsg( motdfile, "motd" );
 	LoadSpecificMOTDMsg( motdfile_text, "motd_text" );
+#endif
+#line 2184
 }
 
 void CServerGameDLL::LoadSpecificMOTDMsg( const ConVar &convar, const char *pszStringName )

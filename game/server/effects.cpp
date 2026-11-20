@@ -740,15 +740,8 @@ CGib *CEnvShooter::CreateGib ( void )
 {
 	CGib *pGib = CREATE_ENTITY( CGib, "gib" );
 
-	if ( m_bIsSprite == true )
-	{
-		//HACK HACK
-		pGib->Spawn( "", gpGlobals->curtime + m_flGibLife );
-	}
-	else
-	{
-		pGib->Spawn( STRING( GetModelName() ), gpGlobals->curtime + m_flGibLife );
-	}
+	pGib->Spawn( m_bIsSprite ? "" : STRING( GetModelName() ), gpGlobals->curtime + m_flGibLife );
+#line 753
 
 	if ( m_bKillOnImpact )
 	{
@@ -1562,7 +1555,7 @@ public:
 	DECLARE_SERVERCLASS();
 
 private:
-#ifdef POSIX
+#if defined(POSIX) || (defined(_MSC_VER) && _MSC_VER >= 1800)
 	CEnvWindShared m_EnvWindShared; // FIXME - fails to compile as networked var due to operator= problem
 #else
 	CNetworkVarEmbedded( CEnvWindShared, m_EnvWindShared );

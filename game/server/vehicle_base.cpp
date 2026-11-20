@@ -964,6 +964,7 @@ int CPropVehicleDriveable::VPhysicsGetObjectList( IPhysicsObject **pList, int li
 //-----------------------------------------------------------------------------
 void CPropVehicleDriveable::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
+#if 0
 	// If we've just been zapped by the physcannon, try and right ourselves
 	if ( info.GetDamageType() & DMG_PHYSGUN )
 	{
@@ -1005,7 +1006,8 @@ void CPropVehicleDriveable::TraceAttack( const CTakeDamageInfo &info, const Vect
 #endif // HL2_EPISODIC
 
 	}
-
+#endif
+#line 1009
 	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 

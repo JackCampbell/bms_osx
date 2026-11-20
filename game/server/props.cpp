@@ -6414,18 +6414,17 @@ public:
 	float m_fGluonDmgMultiplier;
 };
 
+// This is a dummy. The entity is entirely clientside.
+LINK_ENTITY_TO_CLASS( func_proprrespawnzone, CBaseEntity );
+
+LINK_ENTITY_TO_CLASS( prop_dynamic_playertouch, CDynamicProp_PlayerTouch );
+
 BEGIN_DATADESC( CDynamicProp_PlayerTouch )
 	DEFINE_KEYFIELD( m_FDamageToPlayerOnTouch, FIELD_FLOAT, "m_FDamageToPlayerOnTouch" ),
 	DEFINE_KEYFIELD( m_szParticlesOnBreak, FIELD_STRING, "m_szParticlesOnBreak" ),
 	DEFINE_KEYFIELD( m_szSoundOnBreak, FIELD_STRING, "m_szSoundOnBreak" ),
 	DEFINE_KEYFIELD( m_fGluonDmgMultiplier, FIELD_FLOAT, "fGluonDmgMultiplier" ),
 	DEFINE_FIELD( m_fHealthWTF, FIELD_INTEGER ),
-	DEFINE_FUNCTION( BreakablePropTouch_PlayerTouch ),
+	DEFINE_ENTITYFUNC( BreakablePropTouch_PlayerTouch ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputChangePlayerTouchDamge", InputChangePlayerTouchDamge ),
 END_DATADESC()
-
-#line 6176
-// This is a dummy. The entity is entirely clientside.
-LINK_ENTITY_TO_CLASS( func_proprrespawnzone, CBaseEntity );
-
-LINK_ENTITY_TO_CLASS( prop_dynamic_playertouch, CDynamicProp_PlayerTouch );
