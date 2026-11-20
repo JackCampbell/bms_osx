@@ -442,7 +442,9 @@ bool CAppSystemGroup::SortLessFunc( const int &left, const int &right )
 	const char *pLeftInterface = sm_pSortDependencies->String( left );
 	const char *pRightInterface = sm_pSortDependencies->String( right );
 	bool bRightDependsOnLeft = ( (*sm_pSortDependencies)[pRightInterface].Find( pLeftInterface ) != UTL_INVAL_SYMBOL );
-	return ( bRightDependsOnLeft );
+	(void)bRightDependsOnLeft;
+	return false;
+#line 446
 }
 
 void CAppSystemGroup::SortDependentLibraries( LibraryDependencies_t &depend )

@@ -8,6 +8,7 @@
 
 #if defined( _WIN32 ) && !defined( _X360 )
 #include <windows.h>		// for WideCharToMultiByte and MultiByteToWideChar
+#include <cmath>
 #elif defined(POSIX)
 #include <wchar.h> // wcslen()
 #define _alloca alloca
@@ -961,7 +962,9 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
 				break;
 			}
 		case TYPE_COLOR:
+#ifndef _MSC_VER
 			{
+#endif
 				WriteIndents(filesystem, f, pBuf, indentLevel + 1);
 				INTERNALWRITE("\"", 1);
 				INTERNALWRITE(dat->GetName(), Q_strlen(dat->GetName()));
@@ -973,7 +976,10 @@ void KeyValues::SaveKeyToFile( KeyValues *dat, IBaseFileSystem *filesystem, File
 				INTERNALWRITE(buf, Q_strlen(buf));
 				INTERNALWRITE("\"\n", 2);
 				break;
+#ifndef _MSC_VER
 			}
+#endif
+#line 977
 
 		default:
 			break;
@@ -2482,6 +2488,9 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
 			int ival = strtol( value, &pIEnd, 10 );
 			bool bOverflow = ( ival == LONG_MAX || ival == LONG_MIN ) && errno == ERANGE;
 			float fval = strtof( value, &pFEnd );
+#ifdef _MSC_VER
+			bool bFloatOverflow = ( std::isinf( fval ) || std::isnan( fval ) ) && errno == ERANGE;
+#endif
 #ifdef POSIX
 			// strtod supports hex representation in strings under posix but we DON'T
 			// want that support in keyvalues, so undo it here if needed
@@ -2514,7 +2523,12 @@ void KeyValues::RecursiveLoadFromBuffer( char const *resourceName, CUtlBuffer &b
 				*((uint64 *)dat->m_sValue) = retVal;
 				dat->m_iDataType = TYPE_UINT64;
 			}
+#ifdef _MSC_VER
+			else if ( (pFEnd > pIEnd) && (pFEnd == pSEnd) && !bFloatOverflow )
+#else
 			else if ( (pFEnd > pIEnd) && (pFEnd == pSEnd) )
+#endif
+#line 2518
 			{
 				dat->m_flValue = fval; 
 				dat->m_iDataType = TYPE_FLOAT;
