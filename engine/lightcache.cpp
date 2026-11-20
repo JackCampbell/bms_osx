@@ -53,7 +53,7 @@
 
 
 // this should be prime to make the hash better
-#define MAX_CACHE_ENTRY		200
+#define MAX_CACHE_ENTRY		512
 #define MAX_CACHE_BUCKETS	MAX_CACHE_ENTRY
 
 // number of bits per grid in x, y, z
@@ -136,7 +136,6 @@ enum
 struct LightingStateInfo_t
 {
 	float	m_pIllum[MAXLOCALLIGHTS];
-	bool 	m_LightingStateHasSkylight;
 	LightingStateInfo_t()
 	{
 		memset( this, 0, sizeof( *this ) );
@@ -156,6 +155,7 @@ public:
 	CBaseLightCache()
 	{
 		m_pEnvCubemapTexture = NULL;
+		m_EnvCubemapOrigin.Init( -32768.0f, -32768.0f, -32768.0f );
 		memset( m_pLightstyles, 0, sizeof( m_pLightstyles ) );
 		m_LightingFlags = 0;
 		m_LastFrameUpdated_LightStyles = -1;
@@ -187,6 +187,8 @@ public:
 
 	LightingState_t m_DynamicLightingState; // This includes m_LightStyleLightingState
 	int				m_LastFrameUpdated_DynamicLighting;
+
+	LightingState_t m_DynamicAmbientLightingState; // This includes m_DynamicLightingState
 
 
 	// FIXME: could just use m_LightStyleWorldLights.Count() if we are a static prop
@@ -608,7 +610,7 @@ dworldlight_t* FindAmbientLight()
 // Computes the ambient term from a particular surface
 //-----------------------------------------------------------------------------
 static void ComputeAmbientFromSurface( SurfaceHandle_t surfID, dworldlight_t* pSkylight, 
-									   Vector& radcolor )
+									   const Vector& dir, Vector& radcolor )
 {
 	if (IS_SURF_VALID( surfID ) )
 	{
@@ -618,7 +620,25 @@ static void ComputeAmbientFromSurface( SurfaceHandle_t surfID, dworldlight_t* pS
 			if (pSkylight)
 			{
 				// add in sky ambient
-				VectorCopy( pSkylight->intensity, radcolor );
+				const Vector *pCube = host_state.worldbrush->m_SkyAmbientCube;
+				Vector vPos( Max( 0.0f, dir.x ), Max( 0.0f, dir.y ), Max( 0.0f, dir.z ) );
+				Vector vNeg( Min( 0.0f, dir.x ), Min( 0.0f, dir.y ), Min( 0.0f, dir.z ) );
+				float vWeight[6] =
+				{
+					vPos.x * vPos.x,
+					vNeg.x * vNeg.x,
+					vPos.y * vPos.y,
+					vNeg.y * vNeg.y,
+					vPos.z * vPos.z,
+					vNeg.z * vNeg.z,
+				};
+
+				Vector result( 0.0f, 0.0f, 0.0f );
+				for ( int i = 0; i < 6; ++i )
+				{
+					result += pCube[i] * vWeight[i];
+				}
+				radcolor = result;
 			}
 		}
 		else
@@ -657,7 +677,7 @@ static void ComputeAmbientFromSphericalSamples( const Vector& start,
 		if (!IS_SURF_VALID(surfID) )
 			continue;
 
-		ComputeAmbientFromSurface( surfID, pSkylight, radcolor[i] );
+		ComputeAmbientFromSurface( surfID, pSkylight, g_anorms[i], radcolor[i] );
 	}
 
 	// accumulate samples into radiant box
@@ -725,7 +745,7 @@ static void ComputeAmbientFromAxisAlignedSamples( const Vector& start,
 		if (!IS_SURF_VALID( surfID ) )
 			continue;
 
-		ComputeAmbientFromSurface( surfID, pSkylight, lightBoxColor[i] );
+		ComputeAmbientFromSurface( surfID, pSkylight, pBoxDirs[i], lightBoxColor[i] );
 
 	}
 }
@@ -843,7 +863,7 @@ static float LightIntensityAndDirectionAtPointOld( dworldlight_t* pLight,
 			trace_t tr;
 			Ray_t ray;
 			ray.Init( mid, end );
-			g_pEngineTraceClient->TraceRay( ray, MASK_OPAQUE, pTraceFilter, &tr );
+			g_pEngineTraceClient->TraceRay( ray, MASK_OPAQUE | CONTENTS_UNUSED6, pTraceFilter, &tr );
 
 			// Here, we didn't hit the sky, so we must be in shadow
 			if ( !(tr.surface.flags & SURF_SKY) )
@@ -893,7 +913,7 @@ static float LightIntensityAndDirectionAtPointOld( dworldlight_t* pLight,
 	trace_t pm;
 	Ray_t ray;
 	ray.Init( mid, pLight->origin );
-	g_pEngineTraceClient->TraceRay( ray, MASK_OPAQUE, pTraceFilter, &pm );
+	g_pEngineTraceClient->TraceRay( ray, MASK_OPAQUE | CONTENTS_UNUSED6, pTraceFilter, &pm );
 
 	// hack
 	if ( (1.f-pm.fraction) * dist > 8 )
@@ -1090,6 +1110,7 @@ static float LightIntensityAndDirectionInBox( dworldlight_t* pLight,
 	// Choose the point closest on the box to the light to get max intensity
 	// within the box....
 
+	const float LightRadiusFactor = r_lightcache_radiusfactor.GetFloat();	// TERROR: try harder to get contributions from lights at the edges of their radii
 	if ( !r_oldlightselection.GetBool() )
 	{
 		switch (pLight->type)
@@ -1099,7 +1120,7 @@ static float LightIntensityAndDirectionInBox( dworldlight_t* pLight,
 				float sphereRadius = (maxs-mid).Length();
 				// first do a sphere/sphere check
 				float dist = (pLight->origin - mid).Length();
-				if ( dist > (sphereRadius + pLight->radius) )
+				if ( dist > (sphereRadius + pLight->radius * LightRadiusFactor) )
 					return 0;
 				// PERFORMANCE: precalc this and store in the light?
 				float angle = acos(pLight->stopdot2);
@@ -1111,7 +1132,7 @@ static float LightIntensityAndDirectionInBox( dworldlight_t* pLight,
 		case emit_point:
 			{
 				float distSqr = CalcSqrDistanceToAABB( mins, maxs, pLight->origin );
-				if ( distSqr > pLight->radius * pLight->radius )
+				if ( distSqr > pLight->radius * pLight->radius * LightRadiusFactor )
 					return 0;
 			}
 
@@ -1173,7 +1194,7 @@ bool ComputeVertexLightingFromSphericalSamples( const Vector& vecVertex,
 	CTraceFilterWorldAndProps filter( pIgnoreEnt );
 	Ray_t ray;
 	ray.Init( vecVertex, vecVertex );
-	g_pEngineTraceClient->TraceRay( ray, MASK_OPAQUE, &filter, &tr );
+	g_pEngineTraceClient->TraceRay( ray, MASK_OPAQUE | CONTENTS_UNUSED6, &filter, &tr );
 	if ( tr.startsolid || tr.allsolid )
 		return false;
 
@@ -1203,7 +1224,7 @@ bool ComputeVertexLightingFromSphericalSamples( const Vector& vecVertex,
 		// FIXME: Maybe make sure we aren't obstructed by static props?
 		// To do this, R_LightVec would need to return distance of hit...
 		// Or, we need another arg to R_LightVec to return black when hitting a static prop
-		ComputeAmbientFromSurface( surfID, pSkylight, color );
+		ComputeAmbientFromSurface( surfID, pSkylight, s_raddir[i], color );
 
 		t += flDot;
 		VectorMA( *pLinearColor, flDot, color, *pLinearColor );
@@ -1215,7 +1236,6 @@ bool ComputeVertexLightingFromSphericalSamples( const Vector& vecVertex,
 	}
 
 	// Now deal with direct lighting
-	bool bHasSkylight = false;
 
 	// Figure out the PVS info for this location
  	int leaf = CM_PointLeafnum( vecVertex );
@@ -1227,11 +1247,6 @@ bool ComputeVertexLightingFromSphericalSamples( const Vector& vecVertex,
 	{
 		dworldlight_t *wl = &host_state.worldbrush->worldlights[i];
 
-		// FIXME: This is sort of a hack; only one skylight is allowed in the
-		// lighting...
-		if ((wl->type == emit_skylight) && bHasSkylight)
-			continue;
-
 		// only do it if the entity can see into the lights leaf
 		if ((wl->cluster < 0) || (!BIT_SET( pVis, wl->cluster )) )
 			continue;
@@ -1241,10 +1256,6 @@ bool ComputeVertexLightingFromSphericalSamples( const Vector& vecVertex,
 		// No light contribution? Get outta here!
 		if ( flRatio <= 0.0f )
 			continue;
-
-		// Check if we've got a skylight
-		if ( wl->type == emit_skylight )
-			bHasSkylight = true;
 
 		// Figure out spotlight attenuation
 		float flAngularRatio = Engine_WorldLightAngle( wl, wl->normal, vecNormal, vecDirection );
@@ -1366,11 +1377,6 @@ static const byte *AddWorldLightToLightingState( dworldlight_t* pWorldLight,
 {
 	Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
 
-	// FIXME: This is sort of a hack; only one skylight is allowed in the
-	// lighting...
-	if ((pWorldLight->type == emit_skylight) && info.m_LightingStateHasSkylight)
-		return pVis;
-
 	// only do it if the entity can see into the lights leaf
 	if ( !bIgnoreVisTest )
 	{
@@ -1399,10 +1405,6 @@ static const byte *AddWorldLightToLightingState( dworldlight_t* pWorldLight,
 	// No light contribution? Get outta here!
 	if ( ratio <= 0.0f )
 		return pVis;
-
-	// Check if we've got a skylight
-	if (pWorldLight->type == emit_skylight)
-		info.m_LightingStateHasSkylight = true;
 
 	// Figure out spotlight attenuation
 	float angularRatio = Engine_WorldLightAngle( pWorldLight, pWorldLight->normal, direction, direction );
@@ -1590,9 +1592,11 @@ static const byte* AddDLights( LightingStateInfo_t& info, LightingState_t& light
 
 	// Next, add each world light with a lightstyle into the lighting state,
 	// ejecting less relevant local lights + folding them into the ambient cube
-	dlight_t* dl = cl_dlights;
-	for ( int i=0; i<MAX_DLIGHTS; ++i, ++dl )
+	dlight_t* RESTRICT dl;
+	for ( int i=0; i<g_nNumActiveDLights; ++i, ++dl )
 	{
+		dl = &(cl_dlights[ g_ActiveDLightIndex[i] ]);
+
 		// If the light's not active, then continue
 		if ( (r_dlightactive & (1 << i)) == 0 )
 			continue;
@@ -1631,15 +1635,20 @@ static const byte* AddELights( LightingStateInfo_t& info, LightingState_t& light
 	
 	// Next, add each world light with a lightstyle into the lighting state,
 	// ejecting less relevant local lights + folding them into the ambient cube
-	dlight_t* dl = cl_elights;
-	for ( int i=0; i<MAX_ELIGHTS; ++i, ++dl )
+	dlight_t* RESTRICT dl;
+	for ( int i=0; i<g_nNumActiveELights; ++i )
 	{
+		dl = &(cl_elights[ g_ActiveELightIndex[i] ]);
+
 		// If the light's not active, then continue
 		if ( !dl->IsRadiusGreaterThanZero() )
 			continue;
 
 		// If the light doesn't affect models, then continue
 		if (dl->flags & (DLIGHT_NO_MODEL_ILLUMINATION | DLIGHT_DISPLACEMENT_MASK))
+			continue;
+
+		if ( dl->GetRadiusSquared() * 2.25f < origin.DistToSqr( dl->origin ) )
 			continue;
 
 		// Fast reject. If we can reject it here, then we don't have to call WorldLightFromDynamicLight..
@@ -1692,6 +1701,18 @@ static const byte *ComputeDynamicLighting( lightcache_t* pCache, LightingState_t
 	return pVis;
 }
 
+static const byte *ComputeExclusiveDynamicLighting( LightingState_t& lightingState, const Vector& origin,
+												   int leaf, const byte* pVis = 0 )
+{
+	LightingStateInfo_t info;
+
+	lightingState.ZeroLightingState();
+	pVis = AddDLights( info, lightingState, origin, leaf, pVis );
+	pVis = AddELights( info, lightingState, origin, leaf, pVis );
+	Assert( lightingState.numlights >= 0 && lightingState.numlights <= MAXLOCALLIGHTS );
+	return pVis;
+}
+
 //-----------------------------------------------------------------------------
 // Adds a world light to the list of lights
 //-----------------------------------------------------------------------------
@@ -1699,11 +1720,6 @@ static void	AddWorldLightToLightingStateForStaticProps( dworldlight_t* pWorldLig
 	LightingState_t& lightingState, LightingStateInfo_t& info, PropLightcache_t *pCache,
 	bool dynamic = false )
 {
-	// FIXME: This is sort of a hack; only one skylight is allowed in the
-	// lighting...
-	if ((pWorldLight->type == emit_skylight) && info.m_LightingStateHasSkylight)
-		return;
-
 	// Get the lighting ratio
 	float ratio;
 	Vector direction;
@@ -1723,10 +1739,6 @@ static void	AddWorldLightToLightingStateForStaticProps( dworldlight_t* pWorldLig
 	// No light contribution? Get outta here!
 	if ( ratio <= 0.0f )
 		return;
-
-	// Check if we've got a skylight
-	if (pWorldLight->type == emit_skylight)
-		info.m_LightingStateHasSkylight = true;
 
 	// Figure out spotlight attenuation
 	float angularRatio = Engine_WorldLightAngle( pWorldLight, pWorldLight->normal, direction, direction );
@@ -1840,7 +1852,6 @@ static void AddStaticLighting(
 	// First, blat out the lighting state
 	int i;
 	pCache->m_StaticLightingState.numlights = 0;
-	pCache->m_LightingStateHasSkylight = false;
 
 	// NOTE: for static props, we mark lightstyles elsewhere (BuildStaticLightingCacheLightStyleInfo)
 	if( !bStaticProp )
@@ -1857,7 +1868,7 @@ static void AddStaticLighting(
 	{
 		dworldlight_t *wl = &host_state.worldbrush->worldlights[i];
 		lightzbuffer_t *pZBuf;
-		if ( r_lightcache_zbuffercache.GetInt() )
+		if ( r_lightcache_zbuffercache.GetInt() && host_state.worldbrush->shadowzbuffers )
 			pZBuf = &host_state.worldbrush->shadowzbuffers[i];
 		else
 			pZBuf = NULL;
@@ -1883,8 +1894,8 @@ static void AddStaticLighting(
 			if( !bStaticProp )
 			{
 				int byte = wl->style >> 3;
-				int bit = wl->style & 0x7;
-				if( !( pCache->m_pLightstyles[byte] & ( 1 << bit ) ) )
+				int bit = GetBitForBitnum( wl->style & 0x7 );
+				if( !( pCache->m_pLightstyles[byte] & bit ) )
 				{
 					Vector mins, maxs;
 					Vector dummyDirection;
@@ -1902,7 +1913,7 @@ static void AddStaticLighting(
 						{
 							pCache->m_LightingFlags |= HACKLIGHTCACHEFLAGS_HASNONSWITCHABLELIGHTSTYLE;
 						}
-						pCache->m_pLightstyles[byte] |= (1 << bit);
+						pCache->m_pLightstyles[byte] |= bit;
 					}
 				}
 			}
@@ -1919,15 +1930,20 @@ static bool IsCachedLightStylesValid( CBaseLightCache* pCache )
 	if (!pCache->HasLightStyle())
 		return true;
 
-	// FIXME: Can this start at 1, or is 0 required?
-	for (int i = 1; i < MAX_LIGHTSTYLES; ++i)
+	for (int b = 0; b < (MAX_LIGHTSTYLES>>3); ++b)
 	{
-		int byte = i >> 3;
-		int bit = i & 0x7;
-		if (pCache->m_pLightstyles[byte] & ( 1 << bit ))
+		byte test = pCache->m_pLightstyles[b];
+		if ( !test )
+			continue;
+		int offset = b << 3;
+		for (int i = 0; i < 8; ++i)
 		{
-			if (d_lightstyleframe[i] > pCache->m_LastFrameUpdated_LightStyles)
-				return false;
+			int bit = GetBitForBitnum(i & 0x7);
+			if (test & bit)
+			{
+				if (d_lightstyleframe[offset+i] > pCache->m_LastFrameUpdated_LightStyles)
+					return false;
+			}
 		}
 	}
 
@@ -1982,6 +1998,7 @@ static void DebugRenderLightcache( Vector &sampleOrigin, LightingState_t& lighti
 		if ( bDebugModel )
 		{
 			CDebugOverlay::AddSphereOverlay( sampleOrigin, 2.5f, 32, 32, 255, 255, 255, 255, 0.0f );	// 8 inch solid white sphere
+			CDebugOverlay::AddTextOverlay( sampleOrigin, 0.1f, "0" );
 
 			for ( int j = 0; j < lightingState.numlights; ++j )
 			{
@@ -2336,7 +2353,8 @@ LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvC
 	{
 		// already have expected lighting state
 		// get out of here since we already did this this frame.
-		return &pcache->m_DynamicLightingState;
+		pcache->m_DynamicAmbientLightingState = pcache->m_DynamicLightingState;
+		return &pcache->m_DynamicAmbientLightingState;
 	}
 	else
 	{
@@ -2409,7 +2427,8 @@ LightingState_t *LightcacheGetStatic( LightCacheHandle_t cache, ITexture **pEnvC
 	}
 
 	// caller gets requested data
-	return &pcache->m_DynamicLightingState;
+	pcache->m_DynamicAmbientLightingState = pcache->m_DynamicLightingState;
+	return &pcache->m_DynamicAmbientLightingState;
 }
 
 
@@ -2680,6 +2699,8 @@ ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingS
 		pCache->y    = y;
 		pCache->z    = z;
 		pCache->leaf = originLeaf;
+		pCache->m_LastFrameUpdated_DynamicLighting = -1;
+		pCache->m_LastFrameUpdated_LightStyles = -1;
 
 		if ( r_lightcachecenter.GetBool() )
 		{
@@ -2740,8 +2761,13 @@ ITexture *LightcacheGetDynamic( const Vector& origin, LightingState_t& lightingS
 	
 	if ( flags & LIGHTCACHEFLAGS_DYNAMIC )
 	{
+		LightingState_t exclDynamicLightingState;
+		pVis = ComputeExclusiveDynamicLighting( exclDynamicLightingState, pCache->m_LightingOrigin, originLeaf, pVis );
+
 		pVis = AddLightingState( lightingState, pCache->m_DynamicLightingState, info, pCache->m_LightingOrigin, pVis,
 			true /*bDynamic*/, false /*bIgnoreVis*/ );
+		pVis = AddLightingState( lightingState, exclDynamicLightingState, info, pCache->m_LightingOrigin, pVis,
+			true /*bDynamic*/, true /*bIgnoreVis*/ );
 	}
 	
 	if ( r_drawlightcache.GetBool() )
@@ -2858,7 +2884,7 @@ static bool IsDynamicLight( dworldlight_t *pWorldLight )
 //-----------------------------------------------------------------------------
 // Computes an average color (of sorts) at a particular point + optional normal
 //-----------------------------------------------------------------------------
-void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vector& color, Vector *pBoxColors )
+void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, bool bAddDynamicLightsToBox, Vector& color, Vector *pBoxColors )
 {
 	LightingState_t lightingState;
 	LightcacheGetDynamic_Stats stats;
@@ -2884,7 +2910,7 @@ void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vect
 
 		for ( i = 0; i < lightingState.numlights; ++i )
 		{
-			if ( IsDynamicLight( lightingState.locallight[i] ) )
+			if ( !bAddDynamicLightsToBox && IsDynamicLight( lightingState.locallight[i] ) )
 				continue;
 
 			float ratio = LightIntensityAndDirectionAtPoint( lightingState.locallight[i], NULL, pt, LIGHT_NO_OCCLUSION_CHECK, NULL, &direction );
@@ -2908,12 +2934,9 @@ void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vect
 
 	if (bClamp)
 	{
-		if (color.x > 1.0f)
-			color.x = 1.0f;
-		if (color.y > 1.0f)
-			color.y = 1.0f;
-		if (color.z > 1.0f)
-			color.z = 1.0f;
+		color.x = fpmin( color.x, 1.0f );
+		color.y = fpmin( color.y, 1.0f );
+		color.z = fpmin( color.z, 1.0f );
 	}
 }
 

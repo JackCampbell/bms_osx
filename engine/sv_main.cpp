@@ -1672,18 +1672,18 @@ void CGameServer::SetHibernating( bool bHibernating )
 						else
 						{
 							Warning( "Server shutting down because of using %dMB with an sv_memory_limit of %dMB\n", ApproximateProcessMemoryUsage() / ( 1024 * 1024 ), sv_memlimit.GetInt() );
-							bExit = true;
 						}
+						bExit = true;
 					}
-				}
 
-				if ( ( sv_maxuptimelimit.GetFloat() > 0 ) &&
-					( ( Plat_FloatTime() - s_flPlatFloatTimeBeginUptime ) / 3600.0 > sv_maxuptimelimit.GetFloat() ) )
-				{
-					Warning( "Server will shutdown because sv_maxuptimelimit is %.3f hr while current uptime is %.3f, using %dMB with an sv_memory_limit of %dMB\n",
-						sv_maxuptimelimit.GetFloat(), ( Plat_FloatTime() - s_flPlatFloatTimeBeginUptime ) / 3600.0,
-						ApproximateProcessMemoryUsage() / ( 1024 * 1024 ), sv_memlimit.GetInt() );
-					bExit = true;
+					if ( ( sv_maxuptimelimit.GetFloat() > 0 ) &&
+						( ( Plat_FloatTime() - s_flPlatFloatTimeBeginUptime ) / 3600.0 > sv_maxuptimelimit.GetFloat() ) )
+					{
+						Warning( "Server will shutdown because sv_maxuptimelimit is %.3f hr while current uptime is %.3f, using %dMB with an sv_memory_limit of %dMB\n",
+							sv_maxuptimelimit.GetFloat(), ( Plat_FloatTime() - s_flPlatFloatTimeBeginUptime ) / 3600.0,
+							ApproximateProcessMemoryUsage() / ( 1024 * 1024 ), sv_memlimit.GetInt() );
+						bExit = true;
+					}
 				}
 			}
 			
@@ -2153,16 +2153,7 @@ bool SV_ActivateServer()
 
 	COM_TimestampedLog( "serverGameDLL->ServerActivate" );
 
-	host_state.interval_per_tick = serverGameDLL->GetTickInterval();
-	if ( host_state.interval_per_tick < MINIMUM_TICK_INTERVAL ||
-		host_state.interval_per_tick > MAXIMUM_TICK_INTERVAL )
-	{
-		Sys_Error( "GetTickInterval returned bogus tick interval (%f)[%f to %f is valid range]", host_state.interval_per_tick,
-			MINIMUM_TICK_INTERVAL, MAXIMUM_TICK_INTERVAL );
-	}
-
-	Msg( "SV_ActivateServer: setting tickrate to %.1f\n", 1.0f / host_state.interval_per_tick );
-
+#line 2166
 	bool bPrevState = networkStringTableContainerServer->Lock( false );
 	// Activate the DLL server code
 	g_pServerPluginHandler->ServerActivate( sv.edicts, sv.num_edicts, sv.GetMaxClients() );

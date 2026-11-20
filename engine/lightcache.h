@@ -152,7 +152,7 @@ void InvalidateStaticLightingCache(void);
 void ComputeDynamicLighting( const Vector& pt, const Vector* pNormal, Vector& color );
 
 // Computes an average color (of sorts) at a particular point + optional normal
-void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vector& color, Vector *pBoxColors );
+void ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, bool bAddDynamicLightsToBox, Vector& color, Vector *pBoxColors );
 
 // Finds ambient lights
 dworldlight_t* FindAmbientLight();

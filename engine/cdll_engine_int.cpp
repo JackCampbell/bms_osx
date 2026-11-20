@@ -1059,7 +1059,7 @@ void CEngineClient::ComputeDynamicLighting( Vector const& pt, Vector const* pNor
 // If the normal isn't specified, then it'll return the maximum lighting
 void CEngineClient::ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vector& color, Vector *pBoxColors )
 {
-	::ComputeLighting( pt, pNormal, bClamp, color, pBoxColors );
+	::ComputeLighting( pt, pNormal, bClamp, false, color, pBoxColors );
 }
 
 // Returns the color of the ambient light
@@ -2170,7 +2170,7 @@ bool CEngineClient::IsConnectedToVACSecureServer()
 
 void CEngineClient::DecayLights()
 {
-	CL_DecayLights();
+	CL_UpdateDAndELights( false );
 }
 
 bool CEngineClient::IsTransitioningToLoad()

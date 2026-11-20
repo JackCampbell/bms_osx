@@ -327,6 +327,7 @@ struct worldbrushdata_t
 
 	mleafambientindex_t		*m_pLeafAmbient;
 	mleafambientlighting_t	*m_pAmbientSamples;
+	Vector					m_SkyAmbientCube[6];
 #if 0
 	int			numportals;
 	mportal_t	*portals;

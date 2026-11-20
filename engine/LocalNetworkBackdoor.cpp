@@ -10,6 +10,8 @@
 #include "eiface.h"
 #include "cdll_engine_int.h"
 #include "dt_localtransfer.h"
+extern void ClientDLL_DeleteNetworkedEntity( IClientNetworkable *pEnt );
+#line 13
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -142,7 +144,7 @@ void CLocalNetworkBackdoor::EndEntityStateUpdate()
 					{
 						if ( m_CachedEntState[iEdict].m_pNetworkable )
 						{
-							m_CachedEntState[iEdict].m_pNetworkable->Release();
+							ClientDLL_DeleteNetworkedEntity( m_CachedEntState[iEdict].m_pNetworkable );
 							m_CachedEntState[iEdict].m_pNetworkable = NULL;
 						}
 						else
@@ -213,7 +215,7 @@ void CLocalNetworkBackdoor::EntityDormant( int iEnt, int iSerialNum )
 		}
 		else
 		{
-			pNet->Release();
+			ClientDLL_DeleteNetworkedEntity( pNet );
 			pCached->m_pNetworkable = NULL;
 			m_PrevEntsAlive.Clear( iEnt ); 
 		}
@@ -289,7 +291,7 @@ void CLocalNetworkBackdoor::EntState(
 			}
 			else
 			{
-				pNet->Release();
+				ClientDLL_DeleteNetworkedEntity( pNet );
 				pNet = NULL;
 				pCached->m_pNetworkable = NULL;
 				// Since we set this above, need to clear it now to avoid assertion in EndEntityStateUpdate()
@@ -315,7 +317,7 @@ void CLocalNetworkBackdoor::EntState(
 		}
 		else
 		{
-			pNet->Release();
+			ClientDLL_DeleteNetworkedEntity( pNet );
 			pNet = NULL;
 			m_PrevEntsAlive.Clear(iEnt);
 		}

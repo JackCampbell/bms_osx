@@ -2518,7 +2518,7 @@ bool CVoxelTree::EnumerateElementsAlongRay_ExtrudedRay( SpatialPartitionListMask
 
 #ifndef _PS3
 #define THINK_TRACE_COUNTER_COMPILE_FUNCTIONS_ENGINE
-#include "engine/thinktracecounter.h"
+//#include "engine/thinktracecounter.h"
 #endif
 
 #ifdef THINK_TRACE_COUNTER_COMPILED

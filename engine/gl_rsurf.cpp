@@ -43,6 +43,8 @@
 #include "cmodel_engine.h"
 #include "r_decal.h"
 #include "materialsystem/materialsystem_config.h"
+#include "mathlib/volumeculler.h"
+#line 46
 #include "materialsystem/imaterialproxy.h"
 #include "materialsystem/imaterialvar.h"
 #include "coordsize.h"
@@ -3355,6 +3357,10 @@ void R_SetFogVolumeState( int fogVolume, bool useHeightFog )
 
 static inline bool R_CullNodeTopView( mnode_t *pNode )
 {
+	if ( s_pTopViewVolumeCuller )
+	{
+		return !s_pTopViewVolumeCuller->CheckBoxCenterHalfDiagonal( pNode->m_vecCenter, pNode->m_vecHalfDiagonal );
+	}
 	Vector2D delta, size;
 	Vector2DSubtract( pNode->m_vecCenter.AsVector2D(), s_OrthographicCenter, delta );
 	Vector2DAdd( pNode->m_vecHalfDiagonal.AsVector2D(), s_OrthographicHalfDiagonal, size );
@@ -3404,10 +3410,13 @@ static void R_DrawTopViewLeaf( CWorldRenderList *pRenderList, mleaf_t *pleaf )
 		Assert( !(MSurf_Flags( surfID ) & SURFDRAW_NODRAW) );
 
 		// Back face cull; only func_detail are drawn here
-		if ( (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
+		if ( !r_bTopViewNoBackfaceCulling )
 		{
-			if (MSurf_Plane( surfID ).normal.z <= 0.0f)
-				continue;
+			if ( (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
+			{
+				if (MSurf_Plane( surfID ).normal.z <= 0.0f)
+					continue;
+			}
 		}
 
 		// FIXME: For now, blow off translucent world polygons.
@@ -3435,7 +3444,7 @@ void R_RenderWorldTopView( CWorldRenderList *pRenderList, mnode_t *node )
 			return;		// solid
 
 		// Check PVS signature
-		if (node->visframe != r_visframecount)
+		if ( !r_bTopViewNoVisCheck && node->visframe != r_visframecount )
 			return;
 
 		// Cull against the screen frustum or the appropriate area's frustum.
@@ -3474,7 +3483,7 @@ void R_RenderWorldTopView( CWorldRenderList *pRenderList, mnode_t *node )
 
 				Assert( !(MSurf_Flags( surfID ) & SURFDRAW_NODRAW) );
 				// Back face cull
-				if ( (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
+				if ( !r_bTopViewNoBackfaceCulling && (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
 				{
 					if (MSurf_Plane( surfID ).normal.z <= 0.0f)
 						continue;
