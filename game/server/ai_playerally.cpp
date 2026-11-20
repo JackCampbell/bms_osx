@@ -823,7 +823,10 @@ void CAI_PlayerAlly::PostSpeakDispatchResponse( AIConcept_t concept, AI_Response
 //-----------------------------------------------------------------------------
 bool CAI_PlayerAlly::SelectQuestionFriend( CBaseEntity *pFriend, AISpeechSelection_t *pSelection )
 {
-	if ( !ShouldSpeakRandom( TLK_QUESTION, 3 ) )
+	if ( !pFriend->IsNPC() )
+		return false;
+
+	if ( !ShouldSpeakRandom( TLK_QUESTION, 2 ) || static_cast<CAI_BaseNPC *>( pFriend )->HasMemory( bits_MEMORY_PROVOKED ) || !FVisible( pFriend ) || !FInViewCone( pFriend ) || pFriend->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) > Square( sv_npc_friend_talk_maxdist.GetFloat() ) )
 		return false;
 
 	// Tell the response rules who we're trying to question
@@ -1023,6 +1026,8 @@ void CAI_PlayerAlly::StartTask( const Task_t *pTask )
 	case TASK_TALKER_SPEAK_PENDING:
 		if ( !m_PendingConcept.empty() )
 		{
+			AI_Response *pResponse = new AI_Response;
+			*pResponse = m_PendingResponse;
 			SpeakDispatchResponse( m_PendingConcept.c_str(), m_PendingResponse );
 			m_PendingConcept.erase();
 			TaskComplete();
@@ -1284,10 +1289,7 @@ bool CAI_PlayerAlly::IsValidSpeechTarget( int flags, CBaseEntity *pEntity )
 	if ( pNPC )
 	{
 		// If not a NPC for some reason, or in a script.
-		if ( (pNPC->m_NPCState == NPC_STATE_SCRIPT || pNPC->m_NPCState == NPC_STATE_PRONE))
-			return false;
-
-		if ( pNPC->IsInAScript() )
+		if ( ( ( pNPC->IsInAScript() || pNPC->m_NPCState == NPC_STATE_SCRIPT ) && !m_bCanSpeakWhileScripting ) || pNPC->m_NPCState == NPC_STATE_PRONE )
 			return false;
 
 		// Don't bother people who don't want to be bothered
@@ -1437,7 +1439,9 @@ bool CAI_PlayerAlly::IsOkToSpeak( ConceptCategory_t category, bool fRespondingTo
 
 	if ( category == SPEECH_IDLE )
 	{
-		if ( GetState() != NPC_STATE_IDLE && GetState() != NPC_STATE_ALERT )
+		if ( HasMemory( bits_MEMORY_PROVOKED ) )
+			return false;
+		if ( !m_bCanSpeakWhileScripting && GetState() != NPC_STATE_IDLE && GetState() != NPC_STATE_ALERT )
 			return false;
 		if ( GetSpeechFilter() && GetSpeechFilter()->GetIdleModifier() < 0.001 )
 			return false;
@@ -1451,7 +1455,15 @@ bool CAI_PlayerAlly::IsOkToSpeak( ConceptCategory_t category, bool fRespondingTo
 	{
 		// if someone else is talking, don't speak
 		if ( !GetExpresser()->SemaphoreIsAvailable( this ) )
-			return false;
+		{
+			CBaseEntity *pOwner = g_AIFriendliesTalkSemaphore.GetOwner();
+			if ( pOwner )
+			{
+				float flDist = sv_npc_talker_maxdist.GetFloat();
+				if ( ( WorldSpaceCenter() - pOwner->WorldSpaceCenter() ).LengthSqr() <= Square( flDist ) && FVisible( pOwner ) )
+					return false;
+			}
+		}
 
 		if ( fRespondingToPlayer )
 		{

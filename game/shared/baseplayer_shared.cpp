@@ -237,28 +237,28 @@ void CBasePlayer::QuickSwitchFire_Step1( void )
 	if ( m_nButtons & IN_QUICKFRAG )
 	{
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-		if ( pWeapon->GetWeaponID() == WEAPON_FRAG )
-		{
-			m_nButtons |= IN_ATTACK;
-		}
-		else
+		if ( pWeapon->GetWeaponID() != WEAPON_FRAG )
 		{
 			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
 			SelectItem( "weapon_frag" );
+		}
+		else
+		{
+			m_nButtons |= IN_ATTACK;
 		}
 	}
 
 	if ( m_nButtons & IN_QUICKTRIPMINE )
 	{
 		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-		if ( pWeapon->GetWeaponID() == WEAPON_TRIPMINE )
-		{
-			m_nButtons |= IN_ATTACK;
-		}
-		else
+		if ( pWeapon->GetWeaponID() != WEAPON_TRIPMINE )
 		{
 			m_quickSwitchFire_originalWeapon = pWeapon->GetWeaponID() + 1;
 			SelectItem( "weapon_tripmine" );
+		}
+		else
+		{
+			m_nButtons |= IN_ATTACK;
 		}
 	}
 }
