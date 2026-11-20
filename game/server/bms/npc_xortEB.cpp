@@ -1012,41 +1012,25 @@ void CNPC_XortEB::InputAddFearPoints( inputdata_t &inputdata )
 bool CNPC_XortEB::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
-	if ( !pEntity )
+	if ( !pEntity || pEntity == m_hOwner.Get() || ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY ) )
 		return false;
 
-	if ( pEntity == m_hOwner.Get() )
-		return false;
-
-	if ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY )
-		return false;
-
-	if ( pEntity->m_takedamage != DAMAGE_YES )
+	if ( pEntity->m_takedamage != DAMAGE_YES || pEntity->IsPlayer() )
 		return true;
 
-	if ( pEntity->IsPlayer() )
+	if ( ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE ) && !FClassnameIs( pEntity, "func_breakable_surf" ) )
 		return true;
-
-	if ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE )
-	{
-		if ( !FClassnameIs( pEntity, "func_breakable_surf" ) )
-			return true;
-	}
 
 	if ( m_bDamageGlass )
 	{
-		CTraceFilterSimple traceFilter( m_hOwner, COLLISION_GROUP_NONE );
 		trace_t tr;
-		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, &traceFilter, &tr );
+		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
 
-		if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
-			return false;
-
-		if ( tr.m_pEnt != pEntity )
-			return false;
-
-		CTakeDamageInfo info( m_hOwner, m_hOwner, sk_xorteb_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
-		RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
+		if ( tr.DidHit() && tr.m_pEnt == pEntity )
+		{
+			CTakeDamageInfo info( m_hOwner, m_hOwner, sk_xorteb_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
+			RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
+		}
 	}
 
 	return false;
@@ -1397,10 +1381,10 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	}
 
 	AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
-	if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) )
-		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
-	else
+	if ( !g_pGameRules->IsSkillLevel( SKILL_HARD ) )
 		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() );
+	else
+		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
 	m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
 	m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
 	return true;
@@ -1555,7 +1539,8 @@ void CNPC_XortEB::NPCThink( void )
 			Vector vecOrigin = GetAbsOrigin();
 			float flSpeed = sk_xorteb_dodge_move_speed.GetFloat();
 			Vector vecImpulse = vecRight * ( nDirection * sk_xorteb_dodge_move_speed.GetFloat() );
-			SetAbsVelocity( vecImpulse + GetAbsVelocity() );
+			vecImpulse += GetAbsVelocity();
+			SetAbsVelocity( vecImpulse );
 			m_DodgeGes_TimeMovement = -1.0f;
 		}
 	}
@@ -1801,13 +1786,15 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 		return SCHED_MELEE_ATTACK2;
 	}
 
-	if ( m_nFearLevel < 0 )
-		return SelectCombatScheduleEvil_Brave();
+	if ( m_nFearLevel >= 0 )
+	{
+		if ( m_nFearLevel > 0 )
+			return SelectCombatScheduleEvil_Afraid();
 
-	if ( m_nFearLevel > 0 )
-		return SelectCombatScheduleEvil_Afraid();
+		return SelectCombatScheduleEvil();
+	}
 
-	return SelectCombatScheduleEvil();
+	return SelectCombatScheduleEvil_Brave();
 }
 
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
@@ -2092,10 +2079,10 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 		hintCriteria.SetGroup( m_szHealNodeGrpName );
 	}
 
+	CAI_Hint *pBestHint = NULL;
 	CUtlVector< CAI_Hint * > hintList;
 	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
-		CAI_Hint *pBestHint = NULL;
 		CAI_Hint *pNearestHint = NULL;
 		float flBestDistSqr = FLT_MAX;
 		float flNearestDistSqr = FLT_MAX;
@@ -2120,12 +2107,10 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 		}
 
 		if ( !pBestHint )
-			pBestHint = pNearestHint;
-
-		return pBestHint;
+			return pNearestHint;
 	}
 
-	return NULL;
+	return pBestHint;
 }
 
 void CNPC_XortEB::Activate( void )
