@@ -55,8 +55,8 @@ struct PreviousTeam_t
 	int		m_iTeam;
 };
 
-static bool g_bPreviousTeamsInitialized = false;
-static PreviousTeam_t g_sPreviousTeams[MAX_PLAYERS + 1];
+bool g_bPreviousTeamsInitialized = false;
+PreviousTeam_t g_sPreviousTeams[MAX_PLAYERS];
 
 #line 130
 int CBM_MP_GameRules::GetFragLimit( void ) const
