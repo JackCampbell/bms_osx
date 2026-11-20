@@ -589,6 +589,18 @@ before acting; links >= 625 are static-library members and not listed.
   - Landed `bms-win-r2 f79ea5856` `win-r2-client-iclientmode-slot48.patch` (`game/client/iclientmode.h` `#ifdef _MSC_VER LayoutForce(bool)`) and `bms-ccl-shared 9e18ec646` `ccl-shared-client-baseplayer-laddernormal-netvar.patch` (`game/client/c_baseplayer.h` `CNetworkVector(m_vecLadderNormal)`) in `080e05687` (0 Linux regressions on `c_baseplayer.o` and `clientmode_shared.o`).
   - Landed `bms-ccl-npc-weapons 02eb03323` `ccl-npc-weapons-baseanimating-iv-poseparam-protected.patch` (`game/client/c_baseanimating.h` `protected: m_iv_flPoseParameter`) in `302bc1821` (0 regressions on `c_baseanimating.o`).
 
+## Session 25 (client `.r3f` map labels & cross-lane notes)
+
+- **symbols (client `.r3f` map, verified against retail `CViewRender::RenderView` `0x714870` 7,669 B exact in `s9m`):**
+  - `0x507280` (4,907 B): `_ZN20CCascadeLightManager26ComputeShadowDepthTexturesERK10CViewSetup` (1-arg signature without `bool bSetup`; `.r3f` has 2-arg `...ERK10CViewSetupb`; retail `RenderView` `0x714cf4..0x714d01` pushes only `(this, &view)`, and `0x507280` never reads `[ebp+0x10]`).
+  - `0x68ca80` (2,497 B): `_ZN12CNewRenderer13RenderShadowsERK10CViewSetup` (1-arg signature taking unused `const CViewSetup &`; `.r3f` has 0-arg `...Ev`; retail `RenderView` `0x714d44..0x714d4b` pushes `(this, &view)`).
+  - `0x689e80` (1,415 B): `_ZN12CNewRenderer14UpdatePerFrameERK10CViewSetup` (`.r3f` mislabels `_ZN11CViewRender25PerformScreenSpaceEffectsEiiii`; called at `0x714d37` with `(&g_NewRenderer, &m_CurrentView)`).
+- **bms-ccl-world-b (`game/client/newrenderer.{h,cpp}`, `game/client/c_env_cascade_light.{h,cpp}`):** filed verified request patch `devtools/bytematch/bms/requests/bms-client-ccl-world-b-renderview-shadows.patch` (`friend class CViewRender;` for `SortShadowUpdateQueue()`, 1-arg `CNewRenderer::RenderShadows(const CViewSetup &view)`, 1-arg `CCascadeLightManager::ComputeShadowDepthTextures(const CViewSetup &viewSetup)` — unlocks **+7,669 B** 100.0% byte-exact `CViewRender::RenderView`!).
+- **Coordinator steer items landed (2026-11-20):**
+  - Merged `bms-server-r2 890a246e8` and `bms-server-r2 6d79347e2` (all `ccl.sh`-verified; client `beam_shared.o` 238/248 97.9% B, `props_shared.o` 150/161).
+  - Merged `bms-headers-r2 a406f0d2a` (`saverestoretypes.h` `_rotr`, CHANGES 129-133; verified `saverestore.o` **296/307**, 38,698/39,787 = **97.3% B**, +3,077 B).
+  - Landed `bms-win-r2 45fd50bf8` `win-r2-client-in-main-steaminput.patch` unguarded in `f27dd42ef` (`in_main.cpp` `IsSteamInputActive()` -> **+2,253 B** on Linux too, restoring `in_main.o` to 100% own-fn exact `218/227`, `39,287 B = 99.8% B`).
+
 
 
 
