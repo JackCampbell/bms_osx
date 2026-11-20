@@ -226,35 +226,41 @@ public:
 				m_iIconTexture = GetHudImageTextureID( HUDIMAGE_WEAPON, iWeaponID );
 				if ( m_iIconTexture != -1 )
 				{
-					int wide = GetWide();
+					int x = GetWide() - m_iPadding;
 					m_bHasIcon = true;
-					int padding = m_iPadding;
 
 					m_pVictimLabel = new Label( this, "VictimLabel", m_szVictim );
 					m_pVictimLabel->SetContentAlignment( Label::a_east );
-					int labelWide, labelTall;
-					m_pVictimLabel->GetContentSize( labelWide, labelTall );
-					m_pVictimLabel->SetSize( labelWide, labelTall );
-					int x = wide - padding - labelWide;
-					m_pVictimLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
+					{
+						int labelWide, labelTall;
+						m_pVictimLabel->GetContentSize( labelWide, labelTall );
+						m_pVictimLabel->SetSize( labelWide, labelTall );
+						x -= labelWide;
+						m_pVictimLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
+					}
 
-					float flScaleX = 1.0f, flScaleY = 1.0f;
-					GetHudImageScale( HUDIMAGE_WEAPON, iWeaponID, &flScaleX, &flScaleY );
-					int iconTall = RoundFloatToInt( GetTall() * flScaleY );
-					int iconWide = RoundFloatToInt( flScaleX * 2.857143f * iconTall );
-					x -= iconWide + m_iPadding;
-					m_iIconX0 = x;
-					m_iIconY0 = ( GetTall() - iconTall ) / 2;
-					m_iIconX1 = m_iIconX0 + iconWide;
-					m_iIconY1 = m_iIconY0 + iconTall;
+					{
+						float flScaleX = 1.0f, flScaleY = 1.0f;
+						GetHudImageScale( HUDIMAGE_WEAPON, iWeaponID, &flScaleX, &flScaleY );
+						int iconTall = RoundFloatToInt( GetTall() * flScaleY );
+						int iconWide = RoundFloatToInt( flScaleX * 2.857143f * iconTall );
+						x -= iconWide + m_iPadding;
+						m_iIconX0 = x;
+						m_iIconY0 = ( GetTall() - iconTall ) / 2;
+						m_iIconX1 = m_iIconX0 + iconWide;
+						m_iIconY1 = m_iIconY0 + iconTall;
+					}
 
-					padding = m_iPadding;
+					x -= m_iPadding;
 					m_pAttackerLabel = new Label( this, "AttackerLabel", m_szAttacker );
 					m_pAttackerLabel->SetContentAlignment( Label::a_east );
-					m_pAttackerLabel->GetContentSize( labelWide, labelTall );
-					m_pAttackerLabel->SetSize( labelWide, labelTall );
-					x = x - padding - labelWide;
-					m_pAttackerLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
+					{
+						int labelWide, labelTall;
+						m_pAttackerLabel->GetContentSize( labelWide, labelTall );
+						m_pAttackerLabel->SetSize( labelWide, labelTall );
+						x -= labelWide;
+						m_pAttackerLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
+					}
 
 					SetBackgroundLeft( x );
 					return;
@@ -266,14 +272,14 @@ public:
 			std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
 			CreateEntryLabel( text.c_str() );
 		}
-		else if ( m_szAttacker[0] )
+		else if ( !m_szAttacker[0] )
 		{
-			std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
+			std::wstring text = ( CWideStringBuilder() << m_szVictim << GetSuicideVerb() ).Get();
 			CreateEntryLabel( text.c_str() );
 		}
 		else
 		{
-			std::wstring text = ( CWideStringBuilder() << m_szVictim << GetSuicideVerb() ).Get();
+			std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
 			CreateEntryLabel( text.c_str() );
 		}
 	}
@@ -368,45 +374,65 @@ public:
 	{
 		if ( !strcmp( event->GetName(), "player_death" ) )
 		{
-			int iUserID = event->GetInt( "userid" );
-			int iAttacker = event->GetInt( "attacker" );
-			const char *pszVictim = GetPlayerNameForUserID( iUserID );
-			if ( !pszVictim )
-				return;
-
-			const char *pszAttacker = GetPlayerNameForUserID( iAttacker );
-			const char *pszWeapon = event->GetString( "weapon", "" );
-			bool bSelf = g_PR->IsLocalPlayer( engine->GetPlayerForUserID( iUserID ) ) || g_PR->IsLocalPlayer( engine->GetPlayerForUserID( iAttacker ) );
-			Color clrAttacker = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iAttacker ) ) );
-			Color clrVictim = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iUserID ) ) );
-
-			AddDeathNotice( bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+			OnPlayerDeath( event );
 		}
 		else if ( !strcmp( event->GetName(), "player_dominated" ) )
 		{
-			const char *pszAttacker = GetPlayerNameForUserID( event->GetInt( "attacker" ) );
-			const char *pszVictim = GetPlayerNameForUserID( event->GetInt( "dominated" ) );
-			if ( pszAttacker && pszVictim && g_PR )
-			{
-				bool bSelf = g_PR->IsLocalPlayer( engine->GetPlayerForUserID( event->GetInt( "attacker" ) ) ) || g_PR->IsLocalPlayer( engine->GetPlayerForUserID( event->GetInt( "dominated" ) ) );
-				CHudDominationNoticeLabel *pLabel = new CHudDominationNoticeLabel( this, bSelf, pszAttacker, "IS DOMINATING", pszVictim );
-				AddLabel( pLabel, "CHudDominationNoticeLabel" );
-			}
+			OnPlayerDominated( event );
 		}
 		else if ( !strcmp( event->GetName(), "player_revenge" ) )
 		{
-			const char *pszAttacker = GetPlayerNameForUserID( event->GetInt( "attacker" ) );
-			const char *pszVictim = GetPlayerNameForUserID( event->GetInt( "victim" ) );
-			if ( pszAttacker && pszVictim && g_PR )
-			{
-				bool bSelf = g_PR->IsLocalPlayer( engine->GetPlayerForUserID( event->GetInt( "attacker" ) ) ) || g_PR->IsLocalPlayer( engine->GetPlayerForUserID( event->GetInt( "dominated" ) ) );
-				CHudDominationNoticeLabel *pLabel = new CHudDominationNoticeLabel( this, bSelf, pszAttacker, "GOT REVENGE ON", pszVictim );
-				AddLabel( pLabel, "CHudDominationNoticeLabel" );
-			}
+			OnPlayerRevenge( event );
 		}
 	}
 
 private:
+	void OnPlayerDeath( IGameEvent *event )
+	{
+		int iUserID = event->GetInt( "userid" );
+		int iAttacker = event->GetInt( "attacker" );
+		const char *pszVictim = GetPlayerNameForUserID( iUserID );
+		if ( !pszVictim || !g_PR )
+			return;
+
+		const char *pszAttacker = GetPlayerNameForUserID( iAttacker );
+		const char *pszWeapon = event->GetString( "weapon", "" );
+		bool bSelf = IsLocalPlayer( iUserID ) || IsLocalPlayer( iAttacker );
+		Color clrAttacker = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iAttacker ) ) );
+		Color clrVictim = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iUserID ) ) );
+
+		AddDeathNotice( bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+	}
+
+	static bool IsLocalPlayer( int iUserID )
+	{
+		return g_PR->IsLocalPlayer( engine->GetPlayerForUserID( iUserID ) );
+	}
+
+	void OnPlayerDominated( IGameEvent *event )
+	{
+		const char *pszAttacker = GetPlayerNameForUserID( event->GetInt( "attacker" ) );
+		const char *pszVictim = GetPlayerNameForUserID( event->GetInt( "dominated" ) );
+		if ( pszAttacker && pszVictim && g_PR )
+		{
+			bool bSelf = IsLocalPlayer( event->GetInt( "attacker" ) ) || IsLocalPlayer( event->GetInt( "dominated" ) );
+			CHudDominationNoticeLabel *pLabel = new CHudDominationNoticeLabel( this, bSelf, pszAttacker, "IS DOMINATING", pszVictim );
+			AddLabel( pLabel, "CHudDominationNoticeLabel" );
+		}
+	}
+
+	void OnPlayerRevenge( IGameEvent *event )
+	{
+		const char *pszAttacker = GetPlayerNameForUserID( event->GetInt( "attacker" ) );
+		const char *pszVictim = GetPlayerNameForUserID( event->GetInt( "victim" ) );
+		if ( pszAttacker && pszVictim && g_PR )
+		{
+			bool bSelf = IsLocalPlayer( event->GetInt( "attacker" ) ) || IsLocalPlayer( event->GetInt( "dominated" ) );
+			CHudDominationNoticeLabel *pLabel = new CHudDominationNoticeLabel( this, bSelf, pszAttacker, "GOT REVENGE ON", pszVictim );
+			AddLabel( pLabel, "CHudDominationNoticeLabel" );
+		}
+	}
+
 	static const char *GetPlayerNameForUserID( int iUserID )
 	{
 		if ( g_PR )
