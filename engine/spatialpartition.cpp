@@ -2523,7 +2523,11 @@ bool CVoxelTree::EnumerateElementsAlongRay_ExtrudedRay( SpatialPartitionListMask
 
 #ifdef THINK_TRACE_COUNTER_COMPILED
 ConVar think_trace_limit( "think_trace_limit", "0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY, "Break into the debugger if this many or more traces are performed in a single think function. Negative numbers mean that the same think function may be broken into many times (once per [x] may traces), positive numbers mean each think will break only once." );
+#ifdef WIN32
+CTHREADLOCALINT g_DebugTracesRemainingBeforeTrap;
+#else
 CTHREADLOCALINT g_DebugTracesRemainingBeforeTrap(0);
+#endif
 #endif
 
 //-----------------------------------------------------------------------------
