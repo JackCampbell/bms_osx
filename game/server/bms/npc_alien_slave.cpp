@@ -407,15 +407,12 @@ int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	CTakeDamageInfo newInfo = info;
 	if ( newInfo.GetDamageType() & DMG_BULLET )
 	{
-		float flScale;
 		if ( newInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			flScale = sk_alien_slave_357_dmg_scale.GetFloat();
+			newInfo.ScaleDamage( sk_alien_slave_357_dmg_scale.GetFloat() );
 		else if ( info.GetDamageType() & DMG_BUCKSHOT )
-			flScale = sk_alien_slave_buckshot_dmg_scale.GetFloat();
+			newInfo.ScaleDamage( sk_alien_slave_buckshot_dmg_scale.GetFloat() );
 		else
-			flScale = sk_alien_slave_bullet_dmg_scale.GetFloat();
-
-		newInfo.ScaleDamage( flScale );
+			newInfo.ScaleDamage( sk_alien_slave_bullet_dmg_scale.GetFloat() );
 	}
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
