@@ -398,27 +398,25 @@ int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( iOldHealth != m_iHealth )
 	{
+		auto checkThreshold = [&]( float flSteps ) -> bool
+		{
+			return (int)( (float)iOldHealth / GetMaxHealth() * flSteps ) != (int)( (float)m_iHealth / GetMaxHealth() * flSteps );
+		};
+
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 5.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 5.0f ) )
-			{
+			if ( checkThreshold( 5.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			}
+			return nResult;
 		}
-		else if ( info.GetAmmoType() == 13 )
+		if ( info.GetAmmoType() == 13 )
 		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 3.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 3.0f ) )
-			{
+			if ( checkThreshold( 3.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			}
+			return nResult;
 		}
-		else
-		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 15.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 15.0f ) )
-			{
-				CreateExplosion( true, info.GetDamagePosition() );
-			}
-		}
+		if ( checkThreshold( 15.0f ) )
+			CreateExplosion( true, info.GetDamagePosition() );
 	}
 
 	return nResult;
