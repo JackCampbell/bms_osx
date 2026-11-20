@@ -1,0 +1,27 @@
+--- a/public/particles/particles.h
++++ b/public/particles/particles.h
+@@ -1327,17 +1327,23 @@
+ private:
+ 
+ 
++	int m_nAttributeMemorySize;
+ 	unsigned char *m_pParticleMemory;						// fixed size at initialization. Must be aligned for SSE
+ 	unsigned char *m_pParticleInitialMemory;				// fixed size at initialization. Must be aligned for SSE
+ 	unsigned char *m_pConstantMemory;
++	uint8 *m_pPreviousAttributeMemory;						// for simulating at less than the display rate
+ 
+ 	int m_nPerParticleInitializedAttributeMask;
+ 	int m_nPerParticleUpdatedAttributeMask;
+ 	int m_nPerParticleReadInitialAttributeMask;				// What fields do operators want to see initial attribute values for?
++
++	// CS:GO's three CParticleAttributeAddressTables (current, initial, previous frame): pointers then strides
+ 	float *m_pParticleAttributes[MAX_PARTICLE_ATTRIBUTES];
+-	float *m_pParticleInitialAttributes[MAX_PARTICLE_ATTRIBUTES];
+ 	size_t m_nParticleFloatStrides[MAX_PARTICLE_ATTRIBUTES];
++	float *m_pParticleInitialAttributes[MAX_PARTICLE_ATTRIBUTES];
+ 	size_t m_nParticleInitialFloatStrides[MAX_PARTICLE_ATTRIBUTES];
++	float *m_pPreviousFrameAttributes[MAX_PARTICLE_ATTRIBUTES];
++	size_t m_nPreviousFrameFloatStrides[MAX_PARTICLE_ATTRIBUTES];
+ 
+ 	float *m_pConstantAttributes;
+ 

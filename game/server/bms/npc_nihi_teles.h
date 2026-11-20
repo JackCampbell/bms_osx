@@ -15,6 +15,8 @@
 #include "npc_nihilanth.h"
 #include "attackcomponent_psychokinesis.h"
 
+class CPhysicsProp_Teleprop;
+
 class CNihiPortalsTeleProp : public CNihiPortalsBase, public IPsychokinesisEventListener
 {
 	DECLARE_CLASS( CNihiPortalsTeleProp, CNihiPortalsBase );
@@ -33,7 +35,7 @@ public:
 	virtual void	OnPsychokinesisObjectLifted( CBaseEntity *pObject, bool bSummoned );
 	virtual void	OnPsychokinesisObjectLaunched( CBaseEntity *pObject, bool bSummoned );
 
-	static CNihiPortalsTeleProp *Shoot( CBaseEntity *pOwner, Vector vecOrigin, CBaseEntity *pTarget, NIHI_TELEPROP_PROP_VARIANT_t variant, float flTimeToActivate, float flTimeToDie, float flTimeToSpawnProp, float flForceStart, float flForceEnd );
+	static CNihiPortalsTeleProp *Shoot( CBaseEntity *pOwner, Vector vecOrigin, CBaseEntity *pTarget, NIHI_TELEPROP_PROP_VARIANT_t variant, float flTimeToSpawnProp, float flTimeToDie, float flTimePropHover, float flForceStart, float flForceEnd );
 
 	void			SpawnTheProp( void );
 
@@ -41,9 +43,12 @@ public:
 	bool			m_bPropSpawned;
 	float			m_fTimeToSpawnProp;
 	float			m_fTimePropHover;
-	NIHI_TELEPROP_PROP_VARIANT_t m_Variant;
+	float			m_fPropLiftForce;
+	float			m_fForceStart;
+	float			m_fForceEnd;
+	CBaseEntity		*m_pTarget;
 	CAttackComponentPsychokinesis m_AttackPsychokinesis;
-	CBaseEntity		*m_pMyTeleProp;
+	CPhysicsProp_Teleprop *m_pMyTeleProp;
 	CNetworkVar( bool, m_bHoldingTeleprop );
 };
 

@@ -130,8 +130,11 @@ bool CCreateMultiplayerGameDialog::OnOK(bool applyOnly)
 
 	char szMapCommand[1024];
 
+	engine->ExecuteClientCmd( "disconnect" );
+	engine->ClientCmd_Unrestricted( "sv_cheats 1\nexec config_deathmatch.cfg\nsv_cheats 0\n" );
+
 	// create the command to execute
-	Q_snprintf(szMapCommand, sizeof( szMapCommand ), "disconnect\nwait\nwait\nsv_lan 1\nsetmaster enable\nmaxplayers %i\nsv_password \"%s\"\nhostname \"%s\"\nprogress_enable\nmap %s\n",
+	Q_snprintf(szMapCommand, sizeof( szMapCommand ), "wait\nwait\nsv_lan 0\nsetmaster enable\nmaxplayers %i\nsv_password \"%s\"\nhostname \"%s\"\nprogress_enable\nmap %s\n",
 		m_pGameplayPage->GetMaxPlayers(),
 		szPassword,
 		szHostName,
@@ -143,6 +146,7 @@ bool CCreateMultiplayerGameDialog::OnOK(bool applyOnly)
 
 	return true;
 }
+#line 146
 
 void CCreateMultiplayerGameDialog::OnKeyCodePressed( vgui::KeyCode code )
 {

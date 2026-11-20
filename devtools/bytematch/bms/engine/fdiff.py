@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Aligned disassembly diff of one function: compiled object vs retail (by symbol name).
 
-usage: [RMAP=<mod>.lnx.map] fdiff.py <retail.so> <obj.o> <symbol-regex> [max_lines]
+usage: [RMAP=<mod>.lnx.map] [ALL=1] fdiff.py <retail.so> <obj.o> <symbol-regex> [max_lines]
 Like linux/fndiff.py, but aligns with difflib (insertions show as one-sided rows) and reads the
-symbol lane's name map for stripped modules. Only differing rows and 2 lines of context print.
+symbol lane's name map for stripped modules. Only differing rows and 2 lines of context print
+(every row with ALL=1).
 """
 import os, sys, re, difflib
 import capstone
@@ -35,7 +36,10 @@ def main():
             out = 0
             for tag, i1, i2, j1, j2 in sm.get_opcodes():
                 if tag == 'equal':
-                    if out:
+                    if os.environ.get('ALL'):
+                        for k in range(i1, i2):
+                            print(f"  {a[k]:52.52} | {b[j1 + k - i1]}")
+                    elif out:
                         for k in range(i1, min(i2, i1 + 2)):
                             print(f"  {a[k]:52.52} | {b[j1 + k - i1]}")
                     continue

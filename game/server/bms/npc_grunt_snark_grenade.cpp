@@ -81,7 +81,10 @@ private:
 
 		for ( int i = 0; i < SNARK_NEST_SNARK_COUNT; i++ )
 		{
-			Vector vecOffset( RandomFloat( -10.0f, 10.0f ), RandomFloat( -10.0f, 10.0f ), 10.0f );
+			Vector vecOffset;
+			vecOffset.x = RandomFloat( -10.0f, 10.0f );
+			vecOffset.y = RandomFloat( -10.0f, 10.0f );
+			vecOffset.z = 10.0f;
 			CBaseEntity *pSnark = CBaseEntity::Create( "npc_snark", GetAbsOrigin() + vecOffset, GetAbsAngles(), this );
 			if ( !pSnark )
 				continue;

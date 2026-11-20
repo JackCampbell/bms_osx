@@ -25,7 +25,7 @@ extern ConVar rr_debugresponses;
 ConVar sk_ally_regen_time( "sk_ally_regen_time", "0.3003", FCVAR_NONE, "Time taken for an ally to regenerate a point of health." );
 ConVar sv_npc_talker_maxdist( "sv_npc_talker_maxdist", "1024", 0, "NPCs over this distance from the player won't attempt to speak." );
 ConVar ai_no_talk_delay( "ai_no_talk_delay", "0" );
-
+ConVar sv_npc_friend_talk_maxdist( "sv_npc_friend_talk_maxdist", "512", 0, "NPCs only chat with close friends." );
 ConVar rr_debug_qa( "rr_debug_qa", "0", FCVAR_NONE, "Set to 1 to see debug related to the Question & Answer system used to create conversations between allied NPCs.");
 
 //-----------------------------------------------------------------------------
@@ -541,10 +541,25 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 		TakeHealth( flHealthRegen, DMG_GENERIC );
 	}
 
-#ifdef HL2_EPISODIC
-	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT) 
-		 && !HasCondition(COND_RECEIVED_ORDERS) && !IsInAScript() )
+
+	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT || ( GetState() == NPC_STATE_SCRIPT && m_bCanSpeakWhileScripting ) ) 
+		 && !HasCondition(COND_RECEIVED_ORDERS) && ( !IsInAScript() || m_bCanSpeakWhileScripting ) && !GetExpresser()->IsSpeaking() )
 	{
+		if ( ( !m_hSpeechFilter || !m_hSpeechFilter->NeverSayHello() ) && !GetExpresser()->SpokeConcept( TLK_HELLO ) )
+		{
+			AISpeechSelection_t selection;
+			CBaseEntity *pTarget = FindSpeechTarget( AIST_PLAYERS );
+			if ( SelectSpeechResponse( TLK_HELLO, NULL, pTarget, &selection ) )
+			{
+				SetSpeechTarget( selection.hSpeechTarget );
+				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
+				GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
+				DeferAllIdleSpeech( random->RandomFloat( 5, 10 ) );
+				return;
+			}
+		}
+
+#line 548
 		if ( m_flNextIdleSpeechTime && m_flNextIdleSpeechTime < gpGlobals->curtime )
 		{
 			AISpeechSelection_t selection;
@@ -553,15 +568,15 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 			{
 				SetSpeechTarget( selection.hSpeechTarget );
 				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );
-				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 20,30 );
+				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 10,20 );
 			}
 			else
 			{
-				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 10,20 );
+				m_flNextIdleSpeechTime = gpGlobals->curtime + RandomFloat( 5,10 );
 			}
 		}
 	}
-#endif // HL2_EPISODIC
+
 
 #endif // HL2_DLL
 }
@@ -631,12 +646,26 @@ bool CAI_PlayerAlly::SelectIdleSpeech( AISpeechSelection_t *pSelection )
 	if ( !IsOkToSpeak( SPEECH_IDLE ) )
 		return false;
 
-	CBasePlayer *pTarget = assert_cast<CBasePlayer *>(FindSpeechTarget( AIST_PLAYERS | AIST_FACING_TARGET ));
+	CBasePlayer *pTarget = assert_cast<CBasePlayer *>(FindSpeechTarget( AIST_PLAYERS ));
 	if ( pTarget )
 	{
-		if ( SelectSpeechResponse( TLK_HELLO, NULL, pTarget, pSelection ) )
+		if ( SelectSpeechResponse( TLK_VITALIDLE, NULL, pTarget, pSelection ) )
 			return true;
-		
+	}
+
+	if ( GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT || ( GetState() == NPC_STATE_SCRIPT && m_bCanSpeakWhileScripting ) )
+	{
+		CAI_PlayerAlly *pFriend = dynamic_cast<CAI_PlayerAlly *>(FindSpeechTarget( AIST_NPCS ));
+		if ( pFriend && !pFriend->IsMoving() && !pFriend->HasSpawnFlags(SF_NPC_GAG) )
+		{
+			if ( SelectQuestionFriend( pFriend, pSelection ) )
+				return true;
+		}
+	}
+
+	if ( pTarget )
+	{
+#line 640
 		if ( GetTimePlayerStaring() > 6 && !IsMoving() )
 		{
 			if ( SelectSpeechResponse( TLK_STARE, NULL, pTarget, pSelection ) )
@@ -655,7 +684,7 @@ bool CAI_PlayerAlly::SelectIdleSpeech( AISpeechSelection_t *pSelection )
 //-----------------------------------------------------------------------------
 bool CAI_PlayerAlly::SelectAlertSpeech( AISpeechSelection_t *pSelection )
 {
-#ifdef HL2_EPISODIC
+
 	CBasePlayer *pTarget = assert_cast<CBasePlayer *>(FindSpeechTarget( AIST_PLAYERS | AIST_FACING_TARGET ));
 	if ( pTarget )
 	{
@@ -669,7 +698,7 @@ bool CAI_PlayerAlly::SelectAlertSpeech( AISpeechSelection_t *pSelection )
 			}
 		}
 	}
-#endif
+
 
 	return SelectIdleSpeech( pSelection );
 }
@@ -739,7 +768,7 @@ bool CAI_PlayerAlly::SelectQuestionAndAnswerSpeech( AISpeechSelection_t *pSelect
 //-----------------------------------------------------------------------------
 void CAI_PlayerAlly::PostSpeakDispatchResponse( AIConcept_t concept, AI_Response &response )
 {
-#ifdef HL2_EPISODIC
+
 	CAI_AllySpeechManager *pSpeechManager = GetAllySpeechManager();
 	ConceptInfo_t *pConceptInfo	= pSpeechManager->GetConceptInfo( concept );
 	if ( pConceptInfo && (pConceptInfo->flags & AICF_QUESTION) && GetSpeechTarget() )
@@ -801,7 +830,7 @@ void CAI_PlayerAlly::PostSpeakDispatchResponse( AIConcept_t concept, AI_Response
 	}
 
 	m_hPotentialSpeechTarget = NULL;
-#endif // HL2_EPISODIC
+
 }
 
 //-----------------------------------------------------------------------------

@@ -644,7 +644,7 @@ static void ReadPNGData( png_structp png_ptr, png_bytep outBytes, png_size_t byt
 	Assert( pBuf );
 
 	// Check for IO error
-	if ( pBuf->TellGet() + (int)byteCountToRead > pBuf->TellPut() )
+	if ( pBuf->TellGet() + (int)byteCountToRead > pBuf->Size() )
 	{
 		// Attempt to read past the end of the buffer.
 		// Use longjmp to report the error

@@ -13,6 +13,14 @@
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
+#include "bms_basedetenator.h"
+#include "soundent.h"
+#endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "bms_viewmodel.h"
+#include "vgui/ISurface.h"
+#include <vgui_controls/Controls.h>
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -20,6 +28,10 @@
 
 #ifdef CLIENT_DLL
 #define CWeapon_HiveHand C_Weapon_HiveHand
+#endif
+
+#ifndef CLIENT_DLL
+extern ConVar sk_detenator_hornet_intial_speed;
 #endif
 
 ConVar sk_weapon_hivehand_plr_regen_attack_delay( "sk_weapon_hivehand_plr_regen_attack_delay", "0.5", FCVAR_NOTIFY | FCVAR_REPLICATED );
@@ -38,16 +50,60 @@ public:
 
 	CWeapon_HiveHand()
 	{
+#ifndef CLIENT_DLL
 		m_flRegenAmmoTimer = 0;
 		m_iPhase = 0;
+#endif
 	}
 
 	virtual void	Precache( void )
 	{
+#ifndef CLIENT_DLL
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_HORNET ) );
+#endif
 		PrecacheParticleSystem( "weapon_hgun_vent_fire" );
 		BaseClass::Precache();
 	}
+
+#ifdef CLIENT_DLL
+	virtual bool	ShouldDrawCrosshair( void ) { return true; }
+
+	virtual void	DrawCrosshair( void )
+	{
+		int iCenterX = ScreenWidth() / 2;
+		int iCenterY = ScreenHeight() / 2;
+
+		for ( int iAngle = 45; iAngle < 405; iAngle += 90 )
+		{
+			float flRadians = DEG2RAD( iAngle );
+			float flSin = sinf( flRadians );
+			float flCos = cosf( flRadians );
+
+			int x1 = std::floor( flCos * 14.0f + ( iCenterX + 0.5f ) );
+			int y1 = std::floor( flSin * 14.0f + ( iCenterY + 0.5f ) );
+			int x2 = std::floor( flCos * 22.0f + ( iCenterX + 0.5f ) );
+			int y2 = std::floor( flSin * 22.0f + ( iCenterY + 0.5f ) );
+			vgui::surface()->DrawLine( x1, y1, x2, y2 );
+		}
+	}
+
+	virtual void	DoViewModelMuzzleEffects( CBlackMesaViewModel *pViewModel )
+	{
+		BaseClass::DoViewModelMuzzleEffects( pViewModel );
+
+		int iAttachment = LookupAttachment( "organL02" );
+		if ( iAttachment >= 0 )
+		{
+			DispatchParticleEffect( "weapon_hgun_vent_fire", PATTACH_POINT_FOLLOW, pViewModel, iAttachment, false );
+		}
+
+		iAttachment = LookupAttachment( "organR02" );
+		if ( iAttachment >= 0 )
+		{
+			DispatchParticleEffect( "weapon_hgun_vent_fire", PATTACH_POINT_FOLLOW, pViewModel, iAttachment, false );
+		}
+	}
+#endif
 
 	virtual int		GetWeaponID( void ) const;
 
@@ -79,8 +135,10 @@ public:
 			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 			if ( pPlayer )
 			{
+#ifndef CLIENT_DLL
 				SetThink( &CWeapon_HiveHand::RegenAmmoThink );
 				SetNextThink( m_flRegenAmmoTimer );
+#endif
 
 				StopSound( pPlayer->entindex(), "weapon_hivehand.Pickup" );
 				StopSound( pPlayer->entindex(), "weapon_hivehand.BackgroundLoop" );
@@ -90,6 +148,7 @@ public:
 		return bRet;
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		switch ( pEvent->Event() )
@@ -112,7 +171,9 @@ public:
 			break;
 		}
 	}
+#endif
 
+#ifndef CLIENT_DLL
 	void			RegenAmmo( void )
 	{
 		if ( m_iPrimaryAmmoType != -1 )
@@ -124,7 +185,9 @@ public:
 				{
 					if ( m_flRegenAmmoTimer < gpGlobals->curtime )
 					{
+#ifndef CLIENT_DLL
 						pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+#endif
 						m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
 					}
 				}
@@ -141,9 +204,123 @@ public:
 		RegenAmmo();
 		SetNextThink( m_flRegenAmmoTimer );
 	}
+#endif
 
 	void			HornetAttack( WeaponAttackMode_t mode )
 	{
+#ifdef CLIENT_DLL
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( mode == WEAPON_ATTACK_PRIMARY )
+		{
+			m_bHoldingAttack1Button = true;
+			SendWeaponAnim( ACT_VM_PRIMARYATTACK );
+		}
+		else
+		{
+			m_bHoldingAttack2Button = true;
+			SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+		}
+
+		float flFireRate = GetFireRate( mode );
+		SetNextPrimaryAttack( gpGlobals->curtime + flFireRate, false );
+		SetNextSecondaryAttack( gpGlobals->curtime + flFireRate, false );
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+		WeaponSound( SINGLE );
+		AddViewKick( mode, 1.0f );
+#else
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( mode != WEAPON_ATTACK_PRIMARY )
+			m_bHoldingAttack2Button = true;
+		else
+			m_bHoldingAttack1Button = true;
+
+		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
+		SendWeaponAnim( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK );
+
+		float flFireRate = GetFireRate( mode );
+		SetNextPrimaryAttack( gpGlobals->curtime + flFireRate, false );
+		SetNextSecondaryAttack( gpGlobals->curtime + flFireRate, false );
+
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
+		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
+
+		Vector vecSrc = pPlayer->EyePosition();
+		QAngle angAim;
+#ifndef CLIENT_DLL
+		pPlayer->GetAimAngles( angAim );
+#else
+		angAim = pPlayer->EyeAngles();
+#endif
+		Vector vecForward;
+		AngleVectors( angAim, &vecForward );
+
+		if ( bSecondary )
+		{
+			int nPhases = sk_weapon_hivehand_plr_secondary_phase.GetInt();
+			float flPhase = clamp( (float)m_iPhase / (float)nPhases, 0.0f, 1.0f );
+			float flCos = cos( 2.0 * M_PI * flPhase );
+			float flSin = sin( 2.0 * M_PI * flPhase );
+
+			QAngle angForward;
+			VectorAngles( vecForward, angForward );
+
+			float flRadius = sk_weapon_hivehand_plr_secondary_radius.GetFloat();
+			Vector vecOffset( 0.0f, flCos, flSin );
+			Vector vecRotated;
+			VectorRotate( vecOffset, angForward, vecRotated );
+			vecForward += vecRotated * flRadius;
+			VectorNormalize( vecForward );
+
+			m_iPhase = ( m_iPhase + 1 ) % nPhases;
+		}
+
+#ifndef CLIENT_DLL
+		CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
+		trace_t tr;
+		UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
+
+		float flSpeed = sk_detenator_hornet_intial_speed.GetFloat();
+		CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, tr.endpos, flSpeed, GetOwner(), NULL );
+		if ( pHornet )
+		{
+			if ( bSecondary )
+			{
+				float flStartAngle = RandomFloat( -M_PI, M_PI );
+				float flNoiseFactor = RandomFloat( 0.0f, 0.4375f );
+
+				variant_t emptyVariant;
+				pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
+
+				variant_t angleVariant;
+				angleVariant.SetFloat( flStartAngle );
+				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
+
+				variant_t noiseVariant;
+				noiseVariant.SetFloat( flNoiseFactor );
+				pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseVariant, 0 );
+			}
+
+			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), GetShotSoundRadius(), 0.1f, GetOwner() );
+		}
+#endif
+
+		m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_attack_delay.GetFloat();
+
+		WeaponSound( SINGLE );
+		AddViewKick( mode, 1.0f );
+#ifndef CLIENT_DLL
+		pPlayer->OnMyWeaponFired( this );
+#endif
+#endif
 	}
 
 	virtual void	ItemPostFrame( void )
@@ -173,13 +350,17 @@ public:
 			}
 		}
 
+#ifndef CLIENT_DLL
 		RegenAmmo();
+#endif
 		WeaponIdle();
 	}
 
+#ifndef CLIENT_DLL
 private:
 	int				m_iPhase;
 	float			m_flRegenAmmoTimer;
+#endif
 };
 
 IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_HiveHand, DT_Weapon_HiveHand )
@@ -201,13 +382,20 @@ acttable_t	CWeapon_HiveHand::m_acttable[] =
 IMPLEMENT_ACTTABLE( CWeapon_HiveHand );
 
 BEGIN_DATADESC( CWeapon_HiveHand )
+#ifndef CLIENT_DLL
 	DEFINE_THINKFUNC( RegenAmmoThink ),
 	DEFINE_FIELD( m_iPhase, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flRegenAmmoTimer, FIELD_TIME ),
+#endif
 END_DATADESC()
 
 BEGIN_NETWORK_TABLE( CWeapon_HiveHand, DT_Weapon_HiveHand )
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_HiveHand )
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_hivehand, CWeapon_HiveHand );
 

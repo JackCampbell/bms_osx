@@ -18,7 +18,7 @@
 #include <steam/steam_api.h>
 #include <tier1/strtools.h>
 
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -34,18 +34,60 @@ enum SoundQuality_e
 	SOUNDQUALITY_HIGH,
 };
 
+static const ELanguage s_CloseCaptionLanguages[] =
+{
+	k_Lang_English,
+	k_Lang_German,
+	k_Lang_French,
+	k_Lang_Italian,
+	k_Lang_Korean,
+	k_Lang_Spanish,
+	k_Lang_Simplified_Chinese,
+	k_Lang_Traditional_Chinese,
+	k_Lang_Russian,
+	k_Lang_Thai,
+	k_Lang_Japanese,
+	k_Lang_Portuguese,
+	k_Lang_Polish,
+	k_Lang_Danish,
+	k_Lang_Dutch,
+	k_Lang_Finnish,
+	k_Lang_Norwegian,
+	k_Lang_Swedish,
+	k_Lang_Romanian,
+	k_Lang_Turkish,
+	k_Lang_Hungarian,
+	k_Lang_Czech,
+	k_Lang_Brazilian,
+	k_Lang_Bulgarian,
+	k_Lang_Greek,
+	k_Lang_Ukrainian,
+	k_Lang_Mexican_Spanish,
+	k_Lang_Indonesian,
+	k_Lang_Lithuanian,
+	k_Lang_Vietnamese,
+	k_Lang_Arabic,
+};
+
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
-COptionsSubAudio::COptionsSubAudio(vgui::Panel *parent) : PropertyPage(parent, NULL)
+COptionsSubAudio::COptionsSubAudio(vgui::Panel *parent, const char *name) : PropertyPage(parent, name)
 {
-	m_pSFXSlider = new CCvarSlider( this, "SFXSlider", "#GameUI_SoundEffectVolume", 0.0f, 1.0f, "volume" );
-	m_pMusicSlider = new CCvarSlider( this, "MusicSlider", "#GameUI_MusicVolume", 0.0f, 1.0f, "Snd_MusicVolume" );
+	m_pMasterSlider = new CCvarSlider( this, "MasterSlider", "#GameUI_MasterVolume", 0.0f, 1.0f, "volume" );
+	m_pSFXSlider = new CCvarSlider( this, "SFXSlider", "#GameUI_SoundEffectVolume", 0.0f, 1.0f, "snd_fxvolume" );
+	m_pMusicSlider = new CCvarSlider( this, "MusicSlider", "#GameUI_MusicVolume", 0.0f, 1.0f, "snd_musicvolume" );
 	
 	m_pCloseCaptionCombo = new ComboBox( this, "CloseCaptionCheck", 6, false );
 	m_pCloseCaptionCombo->AddItem( "#GameUI_NoClosedCaptions", NULL );
 	m_pCloseCaptionCombo->AddItem( "#GameUI_SubtitlesAndSoundEffects", NULL );
 	m_pCloseCaptionCombo->AddItem( "#GameUI_Subtitles", NULL );
+
+	m_pCloseCaptionLanguageCombo = new ComboBox( this, "CloseCaptionLanguageCheck", 31, false );
+	for ( const ELanguage &eLang : s_CloseCaptionLanguages )
+	{
+		m_pCloseCaptionLanguageCombo->AddItem( GetLanguageVGUILocalization( eLang ), NULL );
+	}
 
 	m_pSoundQualityCombo = new ComboBox( this, "SoundQuality", 6, false );
 	m_pSoundQualityCombo->AddItem( "#GameUI_High", new KeyValues("SoundQuality", "quality", SOUNDQUALITY_HIGH) );
@@ -67,6 +109,7 @@ COptionsSubAudio::COptionsSubAudio(vgui::Panel *parent) : PropertyPage(parent, N
    m_pSoundMuteLoseFocusCheckButton = new CCvarToggleCheckButton( this, "snd_mute_losefocus", "#GameUI_SndMuteLoseFocus", "snd_mute_losefocus" );
 
 	LoadControlSettings("Resource\\OptionsSubAudio.res");
+	SetSize( 640, 480 );
 }
 
 //-----------------------------------------------------------------------------
@@ -84,6 +127,7 @@ void COptionsSubAudio::OnResetData()
 	m_bRequireRestart = false;
 	m_pSFXSlider->Reset();
 	m_pMusicSlider->Reset();
+	m_pMasterSlider->Reset();
 
 
 	// reset the combo boxes
@@ -105,6 +149,24 @@ void COptionsSubAudio::OnResetData()
 	else
 	{
 		m_pCloseCaptionCombo->ActivateItem(0);
+	}
+
+	ConVarRef cc_lang("cc_lang");
+	if ( V_stricmp( cc_lang.GetString(), "" ) )
+	{
+		ELanguage eLang = GetBMSLanguageForVGUILocalizationName( cc_lang.GetString() );
+		int iItem = 0;
+		for ( const ELanguage &eCloseCaptionLanguage : s_CloseCaptionLanguages )
+		{
+			if ( eCloseCaptionLanguage == eLang )
+				break;
+			iItem++;
+		}
+		m_pCloseCaptionLanguageCombo->ActivateItem( iItem );
+	}
+	else
+	{
+		m_pCloseCaptionLanguageCombo->ActivateItem( GetBMSLanguageForVGUILocalizationName( steamapicontext->SteamUtils()->GetSteamUILanguage() ) );
 	}
 
 	// speakers
@@ -219,6 +281,7 @@ void COptionsSubAudio::OnApplyChanges()
 {
 	m_pSFXSlider->ApplyChanges();
 	m_pMusicSlider->ApplyChanges();
+	m_pMasterSlider->ApplyChanges();
 
 	// set the cvars appropriately
 	// Tracker 28933:  Note we can't do this because closecaption is marked
@@ -243,6 +306,22 @@ void COptionsSubAudio::OnApplyChanges()
 		closecaption_value = 1;
 		cc_subtitles.SetValue( 1 );
 		break;
+	}
+
+	const char *pszCloseCaptionLanguage = GetLanguageShortName( s_CloseCaptionLanguages[ m_pCloseCaptionLanguageCombo->GetActiveItem() ] );
+	ConVarRef( "cc_lang" ).SetValue( pszCloseCaptionLanguage );
+	if ( !V_stricmp( pszCloseCaptionLanguage, "arabic" ) || !V_stricmp( pszCloseCaptionLanguage, "aramaic" ) ||
+		 !V_stricmp( pszCloseCaptionLanguage, "azeri" ) || !V_stricmp( pszCloseCaptionLanguage, "dhivehi" ) ||
+		 !V_stricmp( pszCloseCaptionLanguage, "maldivian" ) || !V_stricmp( pszCloseCaptionLanguage, "hebrew" ) ||
+		 !V_stricmp( pszCloseCaptionLanguage, "kurdish" ) || !V_stricmp( pszCloseCaptionLanguage, "sorani" ) ||
+		 !V_stricmp( pszCloseCaptionLanguage, "persian" ) || !V_stricmp( pszCloseCaptionLanguage, "farsi" ) ||
+		 !V_stricmp( pszCloseCaptionLanguage, "urdu" ) )
+	{
+		ConVarRef( "cc_rightaligned" ).SetValue( 1 );
+	}
+	else
+	{
+		ConVarRef( "cc_rightaligned" ).SetValue( 0 );
 	}
 
 	// Stuff the close caption change to the console so that it can be

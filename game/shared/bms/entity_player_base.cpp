@@ -5,11 +5,15 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifndef CLIENT_DLL
 #include "entity_player_base.h"
-
+#endif
+#ifdef CLIENT_DLL
+#include "entity_player_base.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
+#ifndef CLIENT_DLL
 #define ENTITY_PLAYER_BASE_MODEL	"models/props_am/am_ams_bottom_base.mdl"
 
 IMPLEMENT_AUTO_LIST( IPlayerBaseAutoList );
@@ -51,3 +55,12 @@ void CEntityPlayerBase::Spawn( void )
 	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
 	UpdateLastKnownArea();
 }
+#endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+IMPLEMENT_AUTO_LIST( IPlayerBaseAutoList );
+
+IMPLEMENT_CLIENTCLASS( C_EntityPlayerBase, DT_EntityPlayerBase, CEntityPlayerBase )
+BEGIN_RECV_TABLE( C_EntityPlayerBase, DT_EntityPlayerBase )
+END_RECV_TABLE()
+#endif // CLIENT_DLL

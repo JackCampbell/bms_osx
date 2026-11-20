@@ -47,6 +47,7 @@
 #include "autoaimsystem.h"
 #include "info_observer_menu.h"
 #include "logic_playerproxy.h"
+#include "npc_alien_slave.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -166,7 +167,7 @@ IMPLEMENT_SERVERCLASS_ST_NOBASE( CBlackMesaRagdoll, DT_BlackMesaRagdoll )
 	SendPropInt( SENDINFO( m_nForceBone ), 8, 0 ),
 	SendPropVector( SENDINFO( m_vecForce ), -1, SPROP_NOSCALE ),
 	SendPropVector( SENDINFO( m_vecRagdollVelocity ) ),
-	SendPropInt( SENDINFO( m_iDeathPose ), ANIMATION_SEQUENCE_BITS, 0 ),
+	SendPropInt( SENDINFO( m_iDeathPose ), 13, 0 ),
 	SendPropInt( SENDINFO( m_iDeathFrame ), 5 ),
 	SendPropInt( SENDINFO( m_iTeamNum ), TEAMNUM_NUM_BITS, 0 ),
 	SendPropInt( SENDINFO( m_bClientSideAnimation ), 1, SPROP_UNSIGNED ),
@@ -399,8 +400,12 @@ void CBlackMesaPlayer::StateEnter_ACTIVE(  )
 //-----------------------------------------------------------------------------
 Disposition_t CBlackMesaPlayer::IRelationType( CBaseEntity *pTarget )
 {
-	// TODO(decomp) retail likes unpossessed CNPC_AlienSlaves here; that needs npc_alien_slave.h
-	// (requests/cb-world-npc1-alien-slave-header.patch; then apply cb-world/pending/foreign-headers.patch).
+	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
+	if ( pSlave )
+	{
+		if ( !pSlave->IsPossessed() )
+			return D_LI;
+	}
 	return BaseClass::IRelationType( pTarget );
 }
 
@@ -536,11 +541,10 @@ void CBlackMesaPlayer::OnSpokeConcept( AIConcept_t concept, AI_Response *respons
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::SpeakIfAllowed( AIConcept_t concept, SpeechPriorityType priority, const char *modifiers, char *pszOutResponseChosen, size_t bufsize, IRecipientFilter *filter )
 {
-	if ( !IsAlive() )
+	if ( !IsAlive() || !g_pGameRules->IsMultiplayer() )
+	{
 		return false;
-
-	if ( !g_pGameRules->IsMultiplayer() )
-		return false;
+	}
 
 	if ( priority < m_iCurrentSpeechPriority )
 	{
@@ -599,7 +603,7 @@ bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *p
 			AddContext( response.GetContext() );
 		}
 
-		V_strncpy( pszScene, response.GetResponsePtr(), nBufSize );
+		V_memcpy( pszScene, response.GetResponsePtr(), nBufSize );
 	}
 
 	return bResult;
@@ -700,13 +704,7 @@ void CBlackMesaPlayer::CreateViewModel( int viewmodelindex )
 }
 
 //-----------------------------------------------------------------------------
-struct TimeBasedDamage_t
-{
-	int		bitsDamage;
-	byte	nDuration;
-};
-extern TimeBasedDamage_t g_timedBasedDamage[CDMG_TIMEBASED];
-
+#line 714
 void CBlackMesaPlayer::CheckTimeBasedDamage(  )
 {
 	// If we don't have any time based damage return.
@@ -1221,7 +1219,6 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		return 0;
 
 	// have suit diagnose the problem - ie: report damage type
-	int bitsDamage = inputInfo.GetDamageType();
 	int ffound = true;
 	int fmajor;
 	int fcritical;
@@ -1269,23 +1266,25 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		}
 	}
 
-	if ( info.GetDamage() > 0 && info.GetAttacker() )
+	if ( info.GetDamage() > 0 )
 	{
-		NotifyFriendsOfDamage( info.GetAttacker() );
+		if ( info.GetAttacker() )
+			NotifyFriendsOfDamage( info.GetAttacker() );
 	}
 
 	if ( info.GetDamageType() != DMG_GENERIC || info.GetAttacker() != this || info.GetInflictor() != this )
 	{
 		info.AdjustPlayerDamageTakenForSkillLevel();
-
-		if ( ( info.GetDamageType() & DMG_BLAST ) && g_pGameRules->IsMultiplayer() )
-		{
-			// blasts damage armor more.
-			flBonus *= 2;
-		}
 	}
 
 	float flHealthPrev = m_iHealth;
+	int bitsDamage = inputInfo.GetDamageType();
+
+	if ( ( info.GetDamageType() & DMG_BLAST ) && g_pGameRules->IsMultiplayer() )
+	{
+		// blasts damage armor more.
+		flBonus *= 2;
+	}
 
 	// print to console if the appropriate cvar is set
 	if ( player_debug_print_damage.GetBool() && info.GetDamage() > 0 )
@@ -1314,8 +1313,9 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		if ( flArmor > ArmorValue() )
 		{
 			flArmor = ArmorValue();
-			m_DmgSave = flArmor;
-			flNew = info.GetDamage() - flArmor / flBonus;
+			flArmor *= ( 1 / flBonus );
+			flNew = info.GetDamage() - flArmor;
+			m_DmgSave = ArmorValue();
 			SetArmorValue( 0 );
 		}
 		else
@@ -1483,10 +1483,10 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 			flPunch = RandomFloat( -5, -7 );
 	}
 
-	float flForceScale = clamp( info.GetDamageForce().Length() / 2048.0f, 0.0625f, 16.0f );
+	float flForceScale = Max( Min( info.GetDamageForce().Length() / 2048.0f, 16.0f ), 0.0625f );
 
-	m_Local.m_vecPunchAngle.SetX( flPunch * sqrt( flForceScale ) );
-	m_Local.m_vecPunchAngle.SetY( RandomFloat( 1, -1 ) * sqrt( flForceScale ) );
+	m_Local.m_vecPunchAngle.SetX( flPunch * sqrtf( flForceScale ) );
+	m_Local.m_vecPunchAngle.SetY( RandomFloat( 1, -1 ) * sqrtf( flForceScale ) );
 
 	if ( fTookDamage && !ftrivial && fmajor && flHealthPrev >= 75 )
 	{
@@ -1686,13 +1686,10 @@ void CBlackMesaPlayer::CmdJoinTeam( int iTeam )
 			return;
 		}
 
-		if ( iTeam != -2 )
+		if ( iTeam == -2 )
 		{
-			ChangeTeam( iTeam );
-			return;
+			iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
 		}
-
-		iTeam = BlackMesaMPTeamplayGameRules()->GetTeamWithFewestPlayers();
 	}
 	else if ( g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules() && iTeam > TEAM_SPECTATOR )
 	{
@@ -2909,7 +2906,7 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
 	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( pVictim && pVictim->IsPlayer() && pVictim->entindex() != entindex() )
+	if ( pVictim && pVictim->IsPlayer() && entindex() != pVictim->entindex() )
 	{
 		if ( gpGlobals->teamplay && pVictim->GetTeamNumber() == GetTeamNumber() )
 			return;
@@ -3897,7 +3894,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip1 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
-				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
 			}
 		}
 
@@ -3907,7 +3904,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip2 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
-				ammo[iAmmoType].m_iAmount = MIN( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
 			}
 		}
 	}
@@ -4240,10 +4237,31 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 }
 
 //-----------------------------------------------------------------------------
+#include "bms_basedetenator.h"
+#include "weapon_frag.h"
+
 void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 {
-	// TODO(decomp) retail first drops a primed CWeapon_Frag as a live grenade; that needs weapon_frag.h
-	// (requests/cb-world-weapons-frag-header.patch; then apply cb-world/pending/foreign-headers.patch).
+	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon )
+	{
+		Activity nActivity = pWeapon->GetSequenceActivity( pWeapon->GetSequence() );
+		if ( pWeapon->GetWeaponID() == WEAPON_FRAG && ( nActivity == ACT_VM_PULLBACK_HIGH || nActivity == ACT_VM_PULLBACK_LOW ) )
+		{
+			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
+			if ( pFrag )
+			{
+				Vector vecVelocity( 0, 0, 0 );
+				Vector vecAngVelocity( 0, 0, 0 );
+				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				if ( pGrenade )
+				{
+					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
+					pGrenade->SetDetonateTimer( pFrag->m_flFuseTime );
+				}
+			}
+		}
+	}
 
 	m_bHoldingUse = false;
 
@@ -4637,11 +4655,11 @@ const impactdamagetable_t & CBlackMesaPlayer::GetPhysicsImpactDamageTable(  )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::WaterMove(  )
 {
-	if ( ( GetWaterLevel() != WL_Eyes || CanBreatheUnderwater() ) && m_AirFinished < gpGlobals->curtime )
+	if ( GetWaterLevel() != WL_Eyes || CanBreatheUnderwater() )
 	{
-		SpeakSeizeDrowning();
+		if ( m_AirFinished < gpGlobals->curtime )
+			SpeakSeizeDrowning();
 	}
-
 	BaseClass::WaterMove();
 }
 

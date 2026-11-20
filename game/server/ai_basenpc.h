@@ -823,7 +823,6 @@ public:
 	// Return "true" to signal a schedule interrupt is desired
 	virtual bool OnBehaviorChangeStatus(  CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule ) { return false; }
 
-private:
 	virtual CAI_BehaviorBase **	AccessBehaviors() 	{ return NULL; }
 	virtual int					NumBehaviors()		{ return 0; }
 
@@ -1770,7 +1769,7 @@ public:
 
 	virtual Activity	GetFlinchActivity( bool bHeavyDamage, bool bGesture );
 	
-	virtual bool		Event_Gibbed( const CTakeDamageInfo &info );
+
 	virtual void		Event_Killed( const CTakeDamageInfo &info );
 
 	virtual Vector		GetShootEnemyDir( const Vector &shootOrigin, bool bNoisy = true );

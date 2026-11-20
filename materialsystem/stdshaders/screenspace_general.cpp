@@ -9,6 +9,13 @@
 
 #include "screenspaceeffect_vs20.inc"
 
+#ifndef SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT
+#define SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT( var, val ) \
+	int staticvertshadercombo_ ## var ## _missingcurlybraces = 0; \
+	staticvertshadercombo_ ## var ## _missingcurlybraces = staticvertshadercombo_ ## var ## _missingcurlybraces; \
+	_vshIndex.Set ## var( ( val ) ); 
+#endif
+
 DEFINE_FALLBACK_SHADER( screenspace_general, screenspace_general_dx9 )
 BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", SHADER_NOT_EDITABLE )
 	BEGIN_SHADER_PARAMS
@@ -120,7 +127,15 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 	{
 		SHADOW_STATE
 		{
-			pShaderShadow->EnableDepthWrites( false );
+			pShaderShadow->EnableDepthWrites( params[WRITEDEPTH]->GetIntValue() != 0 );
+			if ( params[WRITEDEPTH]->GetIntValue() != 0 )
+			{
+				pShaderShadow->EnableDepthTest( true );
+				pShaderShadow->DepthFunc( SHADER_DEPTHFUNC_ALWAYS );
+			}
+			pShaderShadow->EnableAlphaWrites( params[WRITEALPHA]->GetIntValue() != 0 );
+			pShaderShadow->EnableDepthTest( params[DEPTHTEST]->GetIntValue() != 0 );
+			pShaderShadow->EnableCulling( params[CULL]->GetIntValue() != 0 );
 			
 			if (params[BASETEXTURE]->IsDefined())
 			{
@@ -169,6 +184,30 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 				fmt |= VERTEX_COLOR;
 				EnableAlphaBlending( SHADER_BLEND_SRC_ALPHA, SHADER_BLEND_ONE_MINUS_SRC_ALPHA );
 			}
+			else
+			{
+				if ( IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
+				{
+					fmt |= VERTEX_COLOR;
+				}
+
+				if ( IS_FLAG_SET(MATERIAL_VAR_ADDITIVE) )
+				{
+					EnableAlphaBlending( SHADER_BLEND_ONE, SHADER_BLEND_ONE );
+				}
+				else if ( params[MULTIPLYCOLOR]->GetIntValue() )
+				{
+					EnableAlphaBlending( SHADER_BLEND_ZERO, SHADER_BLEND_SRC_COLOR );
+				}
+				else if ( params[ALPHABLEND]->GetIntValue() )
+				{
+					EnableAlphaBlending( SHADER_BLEND_SRC_ALPHA, SHADER_BLEND_ONE_MINUS_SRC_ALPHA );
+				}
+				else
+				{
+					pShaderShadow->EnableBlending( false );
+				}
+			}
 			pShaderShadow->VertexShaderVertexFormat( fmt, 1, 0, 0 );
 
 			// maybe convert from linear to gamma on write.
@@ -179,6 +218,7 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 
 			// Pre-cache shaders
 			DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+			SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT( VERTEXCOLOR, ( fmt & VERTEX_COLOR ) != 0 );
 			SET_STATIC_VERTEX_SHADER_COMBO( X360APPCHOOSER, IS_PARAM_DEFINED( X360APPCHOOSER ) ? params[X360APPCHOOSER]->GetIntValue() : 0 );
 			vsh_forgot_to_set_static_X360APPCHOOSER = 0; // This is a dirty workaround to the shortcut [= 0] in the fxc
 			SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
@@ -187,14 +227,10 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 			{
 				pShaderShadow->EnableColorWrites(false);
 			}
-//			if (params[ALPHATESTED]->GetFloatValue())
+			if (params[ALPHATESTED]->GetFloatValue())
 			{
 				pShaderShadow->EnableAlphaTest(true);
 				pShaderShadow->AlphaFunc(SHADER_ALPHAFUNC_GREATER,0.0);
-			}
-			if ( IS_FLAG_SET(MATERIAL_VAR_ADDITIVE) )
-			{
-				EnableAlphaBlending( SHADER_BLEND_ONE, SHADER_BLEND_ONE );
 			}
 			if ( params[ ALPHA_BLEND_COLOR_OVERLAY ]->GetIntValue() )
 			{

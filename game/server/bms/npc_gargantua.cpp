@@ -13,6 +13,9 @@
 #include "ai_behavior_taunt.h"
 #include "physics_bone_follower.h"
 #include "triggers.h"
+#include "player_pickup.h"
+#include "IEffects.h"
+#include "npcevent.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -35,6 +38,9 @@ static int AE_GARG_SCREENSHAKE;
 static int AE_GARG_REMOVE;
 static int AE_MELEE_ATTACK_LEFT;
 static int AE_MELEE_ATTACK_RIGHT;
+
+#define GARG_AE_LEFT_FOOT	1
+#define GARG_AE_RIGHT_FOOT	2
 
 enum
 {
@@ -87,6 +93,8 @@ public:
 	virtual float InnateRange1MaxRange();
 	virtual bool ShouldProbeCollideAgainstEntity( CBaseEntity* a0 );
 	virtual bool CreateBehaviors();
+	CBaseEntity *CreateFlameEntity( const char *pszAttachment );
+	void MeleeAttack( bool bRight );
 	void InputChasePlayer( inputdata_t &inputdata );
 	void InputEndChase( inputdata_t &inputdata );
 	void InputFindTriggers( inputdata_t &inputdata );
@@ -196,9 +204,29 @@ bool CNPC_Gargantua::PassesDamageFilter( CTakeDamageInfo const& a0 )
 	return BaseClass::PassesDamageFilter( a0 );
 }
 
-void CNPC_Gargantua::TraceAttack( CTakeDamageInfo const& a0, Vector const& a1, trace_t * a2, CDmgAccumulator* a3 )
+void CNPC_Gargantua::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
-	BaseClass::TraceAttack( a0, a1, a2, a3 );
+	CTakeDamageInfo info = inputInfo;
+
+	if ( ( info.GetDamageType() & DMG_BULLET ) || ( info.GetDamageType() & DMG_BUCKSHOT ) )
+	{
+		info.SetDamage( 0 );
+		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
+
+		Vector vecReflect = vecDir + ptr->plane.normal * ( -2.0f * DotProduct( vecDir, ptr->plane.normal ) );
+		vecReflect += RandomVector( -0.2f, 0.2f );
+
+		trace_t tr;
+		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+		UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
+	}
+	else if ( info.GetDamageType() & DMG_CLUB )
+	{
+		info.SetDamage( 0 );
+		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
+	}
+
+	BaseClass::TraceAttack( info, vecDir, ptr, NULL );
 }
 
 void CNPC_Gargantua::UpdateOnRemove()
@@ -229,14 +257,198 @@ float CNPC_Gargantua::GetIdealSpeed() const
 	return BaseClass::GetIdealSpeed() * 0.925f;
 }
 
-void CNPC_Gargantua::HandleAnimEvent( animevent_t* a0 )
+void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 {
-	BaseClass::HandleAnimEvent( a0 );
+	if ( pEvent->Event() == AE_GARG_PUSH_TRIGGER )
+	{
+		if ( m_hTriggerPush && pEvent->options && pEvent->options[0] )
+		{
+			variant_t value;
+			value.SetFloat( atof( pEvent->options ) );
+			m_hTriggerPush->AcceptInput( "Push", this, this, value, 0 );
+		}
+	}
+	else if ( pEvent->Event() == AE_SCREEN_SHAKE )
+	{
+		char token[256];
+		const char *p = pEvent->options;
+
+		p = nexttoken( token, p, ' ' );
+		float flAmplitude = 0.0f;
+		if ( token[0] )
+			flAmplitude = atof( token );
+
+		p = nexttoken( token, p, ' ' );
+		float flFrequency = 0.0f;
+		if ( token[0] )
+			flFrequency = atof( token );
+
+		p = nexttoken( token, p, ' ' );
+		float flDuration = 0.0f;
+		if ( token[0] )
+			flDuration = atof( token );
+
+		p = nexttoken( token, p, ' ' );
+		float flRadius = 0.0f;
+		if ( token[0] )
+			flRadius = atof( token );
+
+		UTIL_ScreenShake( GetAbsOrigin(), flAmplitude, flFrequency, flDuration, flRadius, SHAKE_START );
+	}
+	else if ( pEvent->Event() == AE_GARG_FLAME_LEFT )
+	{
+		if ( !m_hFlameLeft )
+			m_hFlameLeft = CreateFlameEntity( "fireL" );
+
+		variant_t value;
+		value.SetFloat( atof( pEvent->options ) );
+		if ( m_hFlameLeft )
+			m_hFlameLeft->AcceptInput( "SetLife", this, this, value, 0 );
+	}
+	else if ( pEvent->Event() == AE_GARG_FLAME_RIGHT )
+	{
+		if ( !m_hFlameRight )
+			m_hFlameRight = CreateFlameEntity( "fireR" );
+
+		variant_t value;
+		value.SetFloat( atof( pEvent->options ) );
+		if ( m_hFlameRight )
+			m_hFlameRight->AcceptInput( "SetLife", this, this, value, 0 );
+	}
+	else if ( pEvent->Event() == AE_MELEE_ATTACK_LEFT )
+	{
+		m_flNextAttack = gpGlobals->curtime + 0.5f;
+		MeleeAttack( false );
+	}
+	else if ( pEvent->Event() == AE_MELEE_ATTACK_RIGHT )
+	{
+		m_flNextAttack = gpGlobals->curtime + 0.5f;
+		MeleeAttack( true );
+	}
+	else if ( pEvent->Event() == GARG_AE_LEFT_FOOT )
+	{
+		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
+
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
+	}
+	else if ( pEvent->Event() == GARG_AE_RIGHT_FOOT )
+	{
+		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
+
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
+	}
+	else if ( pEvent->Event() == AE_GARG_SCREENSHAKE )
+	{
+		UTIL_ScreenShake( WorldSpaceCenter(), 4.0f, 4.0f, 1.0f, 5000.0f, SHAKE_START );
+	}
+	else if ( pEvent->Event() == AE_GARG_REMOVE )
+	{
+		CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth() + 1337, DMG_BLAST | DMG_ALWAYSGIB );
+
+		Event_Killed( info );
+
+		if ( !Event_Gibbed( info ) )
+		{
+			Event_Dying();
+		}
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
-int CNPC_Gargantua::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+void CNPC_Gargantua::MeleeAttack( bool bRight )
 {
-	return BaseClass::OnTakeDamage_Alive( a0 );
+	Vector vecOrigin;
+	if ( !GetAttachment( bRight ? "fireR" : "fireL", vecOrigin ) )
+		return;
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
+
+	vecRight *= bRight ? -250.0f : 250.0f;
+	vecForward *= 600.0f;
+	vecUp *= 200.0f;
+
+	static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
+	static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+
+	CBaseEntity *pHurt = CheckTraceHullAttack( 150, vMins, vMaxs, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+	if ( !pHurt || pHurt->m_takedamage != DAMAGE_YES )
+		return;
+
+	if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
+		SpawnBlood( vecOrigin, g_vecAttackDir, pHurt->BloodColor(), sk_gargantua_melee_dmg.GetFloat() );
+
+	CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+	if ( pPlayer )
+	{
+		IGameEvent *event = gameeventmanager->CreateEvent( "npc_garg_damaged_player" );
+		if ( event )
+		{
+			event->SetInt( "entindex", entindex() );
+			event->SetInt( "victim", pHurt->entindex() );
+			gameeventmanager->FireEvent( event );
+		}
+
+		pPlayer->ViewPunch( UTIL_QAngleFromConVar( bRight ? sk_gargantua_viewpunch_melee_left : sk_gargantua_viewpunch_melee_right ) );
+		pPlayer->VelocityPunch( vecForward + vecRight + vecUp );
+		UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+	}
+	else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS )
+	{
+		if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() &&
+			pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+		{
+			CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+			if ( pProp )
+			{
+				CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+				pProp->Break( this, info );
+			}
+			else
+			{
+				Pickup_ForcePlayerToDropThisObject( pHurt );
+			}
+		}
+	}
+}
+
+int CNPC_Gargantua::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+{
+	CTakeDamageInfo info = inputInfo;
+
+	if ( sk_gargantua_debug_allow_death.GetInt() == 2 )
+		info.SetDamage( m_iHealth + 1 );
+
+	if ( !sk_gargantua_debug_allow_death.GetBool() )
+	{
+		if ( ( info.GetDamageType() & ( DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_CLUB ) ) || info.GetAttacker()->IsNPC() || info.GetAttacker()->IsPlayer() )
+			info.SetDamage( 0 );
+	}
+
+	if ( ( info.GetDamageType() & DMG_BLAST ) && CanFlinch() )
+	{
+		Activity flinchActivity = GetFlinchActivity( false, true );
+		if ( HaveSequenceForActivity( flinchActivity ) )
+		{
+			PainSound( inputInfo );
+			RestartGesture( flinchActivity );
+			m_flNextFlinchTime = gpGlobals->curtime + RandomFloat( 2.5, 4.5 );
+		}
+	}
+
+	if ( !sk_gargantua_debug_allow_death.GetBool() && info.GetDamage() != 0 && m_iHealth - info.GetDamage() <= 0 )
+	{
+		m_OnWishToDie.FireOutput( info.GetAttacker(), this );
+		m_iHealth = 1;
+		info.SetDamage( 0 );
+	}
+
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 bool CNPC_Gargantua::ShouldGib( CTakeDamageInfo const& a0 )
@@ -398,9 +610,61 @@ float CNPC_Gargantua::InnateRange1MaxRange()
 	return sk_gargantua_flame_length.GetFloat();
 }
 
-bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity* a0 )
+bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	return BaseClass::ShouldProbeCollideAgainstEntity( a0 );
+	if ( ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS || pEntity->IsNPC() ) && !pEntity->IsPlayer() && pEntity->m_takedamage == DAMAGE_YES )
+	{
+		float flCrushDistance = sk_gargantua_crush_distance.GetFloat();
+		if ( ( pEntity->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() > flCrushDistance * flCrushDistance )
+			return false;
+
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		VectorNormalize( vecDir );
+
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+
+		Vector vecPush;
+		float flDot = DotProduct( vecDir, vecRight );
+		if ( fabs( flDot ) <= 0.15f )
+			vecPush = ( RandomInt( 0, 1 ) == 0 ) ? vecRight : -vecRight;
+		else if ( flDot < 0 )
+			vecPush = vecRight;
+		else
+			vecPush = -vecRight;
+
+		CTakeDamageInfo info( this, this, vecPush, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
+		CalculateExplosiveDamageForce( &info, vecPush, pEntity->GetAbsOrigin() );
+		pEntity->TakeDamage( info );
+		return false;
+	}
+
+	return BaseClass::ShouldProbeCollideAgainstEntity( pEntity );
+}
+
+CBaseEntity *CNPC_Gargantua::CreateFlameEntity( const char *pszAttachment )
+{
+	int iAttachment = LookupAttachment( pszAttachment );
+
+	Vector vecOrigin;
+	QAngle angAngles;
+	GetAttachment( iAttachment, vecOrigin, angAngles );
+
+	CBaseEntity *pFlame = CBaseEntity::CreateNoSpawn( "env_gargantua_flame", vecOrigin, angAngles, this );
+	if ( pFlame )
+	{
+		pFlame->SetParent( this, iAttachment );
+		pFlame->Spawn();
+		pFlame->SetLocalOrigin( vec3_origin );
+		pFlame->SetLocalAngles( vec3_angle );
+
+		for ( int i = 0; i < m_BoneFollowerManager.GetNumBoneFollowers(); i++ )
+		{
+			PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( i )->hFollower, pFlame );
+		}
+	}
+
+	return pFlame;
 }
 
 bool CNPC_Gargantua::CreateBehaviors()
@@ -461,6 +725,51 @@ void CTriggerGargantuaShake::Spawn()
 
 void CTriggerGargantuaShake::SanityCheckThink()
 {
+	if ( m_hGargantua && m_hGargantua->IsAlive() && AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() )
+	{
+		SetNextThink( gpGlobals->curtime + 0.15f );
+
+		if ( m_flPushTime > gpGlobals->curtime )
+			UTIL_ScreenShake( m_hGargantua->GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 1028.0f, SHAKE_START );
+
+		for ( int i = 0; i < m_hTouchingEntities.Count(); i++ )
+		{
+			CBaseEntity *pEntity = m_hTouchingEntities[i];
+			if ( !pEntity || !pEntity->IsAlive() || pEntity->GetMoveType() == MOVETYPE_NONE )
+				continue;
+
+			if ( pEntity->MyCombatCharacterPointer() )
+			{
+				variant_t value;
+				value.SetString( pEntity->IsPlayer() ? AllocPooledString( "!player" ) : MAKE_STRING( pEntity->GetClassname() ) );
+				m_hGargantua->AcceptInput( "UpdateEnemyMemory", this, this, value, 0 );
+			}
+
+			if ( m_flPushTime > gpGlobals->curtime )
+			{
+				Vector vecDir = RandomVector( 50, 100 ) * RandomInt( -1, 1 );
+				vecDir.z = 0;
+				VectorNormalize( vecDir );
+				float flScale = RandomFloat( 0.75f, 1.0f );
+				Vector vecPush = vecDir * flScale * sk_gargantua_trig_push.GetFloat();
+				vecPush.z += sk_gargantua_trig_push_z.GetFloat();
+
+				for ( int j = 0; j < m_hTouchingEntities.Count(); j++ )
+				{
+					CBaseEntity *pOther = m_hTouchingEntities[j];
+					if ( pOther && pOther->GetMoveType() != MOVETYPE_NONE && pOther->GetGroundEntity() )
+					{
+						pOther->SetGroundEntity( NULL );
+						pOther->ApplyAbsVelocityImpulse( vecPush );
+					}
+				}
+			}
+		}
+		return;
+	}
+
+	SetThink( NULL );
+	SetNextThink( TICK_NEVER_THINK );
 }
 
 void CTriggerGargantuaShake::InputGargantua( inputdata_t &inputdata )
@@ -474,36 +783,6 @@ void CTriggerGargantuaShake::InputPush( inputdata_t &inputdata )
 {
 	m_flPushTime = gpGlobals->curtime + inputdata.value.Float();
 }
-
-// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
-// Items are in retail construction order.
-
-IMPLEMENT_SERVERCLASS_ST( CNPC_Gargantua, DT_NPC_Gargantua )
-END_SEND_TABLE()
-
-BEGIN_DATADESC( CNPC_Gargantua )	// base CAI_BaseActor
-	DEFINE_EMBEDDED( m_BoneFollowerManager ),	// +0x1144 td=CBoneFollowerManager
-	DEFINE_EMBEDDED( m_EyeParticle ),	// +0x115c td=CParticleEmitterHelper
-	DEFINE_EMBEDDED( m_BreathSound ),	// +0x1164 td=CDopplerEffectHelper
-	DEFINE_FIELD( m_hTriggerPush, FIELD_EHANDLE ),	// +0x106c
-	DEFINE_INPUTFUNC( FIELD_VOID, "chaseplayer", InputChasePlayer ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "chaseend", InputEndChase ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "findtriggers", InputFindTriggers ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "GargantuaExplode", InputGargantuaExplode ),
-	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
-	DEFINE_OUTPUT( m_OnWishToDie, "OnWishToDie" ),	// +0x1178
-END_DATADESC()
-
-BEGIN_DATADESC( CTriggerGargantuaShake )	// base CBaseTrigger
-	DEFINE_FIELD( m_hGargantua, FIELD_EHANDLE ),	// +0x494
-	DEFINE_FUNCTION( SanityCheckThink ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "SetGargantua", InputGargantua ),
-	DEFINE_INPUTFUNC( FIELD_FLOAT, "Push", InputPush ),
-END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_gargantua, CNPC_Gargantua );	// sizeof 4496
-
-LINK_ENTITY_TO_CLASS( trigger_gargantua_shake, CTriggerGargantuaShake );	// sizeof 1180
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_gargantua, CNPC_Gargantua )
 
@@ -554,4 +833,35 @@ AI_BEGIN_CUSTOM_NPC( npc_cnpc_gargantua, CNPC_Gargantua )
 	)
 
 AI_END_CUSTOM_NPC()
+
+// Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
+// Items are in retail construction order.
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Gargantua, DT_NPC_Gargantua )
+END_SEND_TABLE()
+
+BEGIN_DATADESC( CNPC_Gargantua )	// base CAI_BaseActor
+	DEFINE_EMBEDDED( m_BoneFollowerManager ),	// +0x1144 td=CBoneFollowerManager
+	DEFINE_EMBEDDED( m_EyeParticle ),	// +0x115c td=CParticleEmitterHelper
+	DEFINE_EMBEDDED( m_BreathSound ),	// +0x1164 td=CDopplerEffectHelper
+	DEFINE_FIELD( m_hTriggerPush, FIELD_EHANDLE ),	// +0x106c
+	DEFINE_INPUTFUNC( FIELD_VOID, "chaseplayer", InputChasePlayer ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "chaseend", InputEndChase ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "findtriggers", InputFindTriggers ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "GargantuaExplode", InputGargantuaExplode ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "Assault", InputAssault ),
+	DEFINE_OUTPUT( m_OnWishToDie, "OnWishToDie" ),	// +0x1178
+END_DATADESC()
+
+BEGIN_DATADESC( CTriggerGargantuaShake )	// base CBaseTrigger
+	DEFINE_FIELD( m_hGargantua, FIELD_EHANDLE ),	// +0x494
+	DEFINE_FUNCTION( SanityCheckThink ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "SetGargantua", InputGargantua ),
+	DEFINE_INPUTFUNC( FIELD_FLOAT, "Push", InputPush ),
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( npc_gargantua, CNPC_Gargantua );	// sizeof 4496
+
+LINK_ENTITY_TO_CLASS( trigger_gargantua_shake, CTriggerGargantuaShake );	// sizeof 1180
+
 

@@ -13,7 +13,9 @@ import sys
 from collections import defaultdict
 
 LANE = re.compile(r'^(tier0|tier1|mathlib|vstdlib|public/tier0|public/tier1|public/mathlib|'
-                  r'public/vstdlib|utils/lzma|tier2|tier3|appframework|interfaces|public/interfaces|dmxloader|public/dmxloader)/')
+                  r'public/vstdlib|utils/lzma|tier2|tier3|appframework|interfaces|public/interfaces|dmxloader|public/dmxloader|particles|'
+                  r'vpklib|bitmap|ivp|vphysics|datacache|studiorender|scenefilecache|soundemittersystem|'
+                  r'materialsystem/shaderapiempty)/')
 REQ = 'devtools/bytematch/bms/requests/'
 
 

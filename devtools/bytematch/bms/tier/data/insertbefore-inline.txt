@@ -1,0 +1,12 @@
+datacache_srv            objs   6  exact 641 -> 613 (-28)  bytes 171673 -> 145686  +6 -34
+dedicated_srv            objs   7  exact 918 -> 885 (-33)  bytes 248425 -> 203479  +1 -34
+engine_srv               objs  20  exact 1617 -> 1550 (-67)  bytes 406460 -> 354549  +1 -68
+server_srv               objs 113  exact 10394 -> 10097 (-297)  bytes 2463832 -> 2028995  +24 -321
+materialsystem_srv       objs   7  exact 979 -> 944 (-35)  bytes 254771 -> 224139  +2 -37
+shaderapiempty_srv       objs   1  exact 133 -> 128 (-5)  bytes 31671 -> 24747  +0 -5
+replay_srv               objs   5  exact 423 -> 404 (-19)  bytes 85634 -> 67808  +1 -20
+scenefilecache_srv       objs   2  exact 259 -> 239 (-20)  bytes 54763 -> 36746  +0 -20
+soundemittersystem_srv   objs   3  exact 361 -> 339 (-22)  bytes 88152 -> 69375  +1 -23
+studiorender_srv         objs   4  exact 316 -> 290 (-26)  bytes 100348 -> 73836  +1 -27
+vphysics_srv             objs   3  exact 306 -> 283 (-23)  bytes 69034 -> 48745  +0 -23
+libvstdlib_srv           objs   5  exact 503 -> 468 (-35)  bytes 110527 -> 80632  +1 -36

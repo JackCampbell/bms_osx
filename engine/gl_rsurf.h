@@ -60,7 +60,7 @@ void R_Surface_LevelShutdown();
 void R_SceneBegin( void );
 void R_SceneEnd( void );
 void R_BuildWorldLists( IWorldRenderList *pRenderList, WorldListInfo_t* pInfo, int iForceViewLeaf, const struct VisOverrideData_t* pVisData, bool bShadowDepth = false, float *pWaterReflectionHeight = NULL );
-void R_DrawWorldLists( IWorldRenderList *pRenderList, unsigned long flags, float waterZAdjust );
+void R_DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pRenderList, unsigned long flags, float waterZAdjust );
 
 void R_GetVisibleFogVolume( const Vector& vEyePoint, VisibleFogVolumeInfo_t *pInfo );
 void R_SetFogVolumeState( int fogVolume, bool useHeightFog );
@@ -69,7 +69,7 @@ void R_SetupSkyTexture( model_t *pWorld );
 
 void Shader_DrawLightmapPageChains( IWorldRenderList *pRenderList, int pageId );
 void Shader_DrawLightmapPageSurface( SurfaceHandle_t surfID, float red, float green, float blue );
-void Shader_DrawTranslucentSurfaces( IWorldRenderList *pRenderList, int sortIndex, unsigned long flags, bool bShadowDepth );
+void Shader_DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRenderList *pRenderList, int sortIndex, unsigned long flags, bool bShadowDepth );
 bool Shader_LeafContainsTranslucentSurfaces( IWorldRenderList *pRenderList, int sortIndex, unsigned long flags );
 class CVolumeCuller;
 void R_DrawTopView( bool enable );

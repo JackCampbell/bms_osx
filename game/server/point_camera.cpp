@@ -216,6 +216,38 @@ void CPointCamera::InputSetFrameRate( inputdata_t &inputdata )
 	m_nFrameRate = clamp( inputdata.value.Int(), 0, 240 );
 }
 
+void CPointCamera::Activate( void )
+{
+	BaseClass::Activate();
+
+	if ( m_nFrameRate == 255 )
+	{
+		m_nFrameRate = 32;
+	}
+}
+
+void CPointCamera::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( m_nFrameRate == 255 )
+	{
+		m_nFrameRate = 32;
+	}
+}
+
+bool CPointCamera::KeyValue( const char *szKeyName, const char *szValue )
+{
+	if ( FStrEq( szKeyName, "framerate" ) )
+	{
+		m_nFrameRate = Max( Min( atoi( szValue ), 240 ), 0 );
+		return true;
+	}
+
+	return BaseClass::KeyValue( szKeyName, szValue );
+}
+
+#line 219
 BEGIN_DATADESC( CPointCamera )
 
 	// Save/restore Keyvalue fields

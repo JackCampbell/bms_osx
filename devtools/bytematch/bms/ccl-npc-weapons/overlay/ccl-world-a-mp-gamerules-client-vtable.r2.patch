@@ -1,0 +1,26 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.h b/game/shared/bms/bm_mp_gamerules.h
+index e1782865..5054c080 100644
+--- a/game/shared/bms/bm_mp_gamerules.h
++++ b/game/shared/bms/bm_mp_gamerules.h
+@@ -137,9 +137,21 @@ public:
+ 	virtual void	GoToIntermission( void );
+ #endif
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 59 is inherited (C_MultiplayRules, returns true); 60 and 61 return false
++	virtual bool	UnknownClientVirtual59( void ) { return true; }
++	virtual bool	UnknownClientVirtual60( void ) { return false; }
++	virtual bool	UnknownClientVirtual61( void ) { return false; }
++#endif
++
+ 	virtual int		GetFragLimit( void ) const;
+ 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 64 (uses GameResources(); GetPlayerPlacements on the server)
++	virtual void	UnknownClientVirtual64( void );
++#endif
++
+ #ifndef CLIENT_DLL
+ 	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
+ 	virtual void	Activate( void );

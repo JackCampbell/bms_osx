@@ -17,6 +17,8 @@ void BasicGameStatsRecord_t::Clear()
 	m_bSteam = true;
 	m_bCyberCafe = false;
 	Q_memset( m_nSkill, 0, sizeof( m_nSkill ) );
+	Q_memset( m_nSkill2, 0, sizeof( m_nSkill2 ) );
+#line 20
 	m_nDeaths = 0;
 }
 
@@ -30,6 +32,11 @@ void BasicGameStatsRecord_t::SaveToBuffer( CUtlBuffer &buf )
 	for ( int i = 0; i < 3; ++i )
 	{
 		buf.PutInt( m_nSkill[ i ] );
+	}
+	for ( int i = 0; i < 3; ++i )
+	{
+		buf.PutInt( m_nSkill2[ i ] );
+#line 33
 	}
 
 	buf.PutChar( m_bSteam ? 1 : 0 );
@@ -73,6 +80,15 @@ bool BasicGameStatsRecord_t::ParseFromBuffer( CUtlBuffer &buf, int iBufferStatsV
 	{
 		m_nSkill[ i ] = buf.GetInt();
 		if ( m_nSkill[ i ] < 0 || m_nSkill[ i ]  > 100000 )
+		{
+			bret = false;
+		}
+	}
+	for ( int i = 0; i < 3; ++i )
+	{
+		m_nSkill2[ i ] = buf.GetInt();
+		if ( m_nSkill2[ i ] < 0 || m_nSkill2[ i ]  > 100000 )
+#line 76
 		{
 			bret = false;
 		}

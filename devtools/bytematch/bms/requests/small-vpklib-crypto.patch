@@ -1,0 +1,23 @@
+Request from bms-small-r2 (vpklib/ has no owner; for the coordinator or bms-build).
+
+BMS's vpklib builds common/crypto.cpp. Retail dedicated_srv.so links crypto.o between vpklib's
+packedstore.o and simplebitstring.o (manifest-engine link/dedicated.txt: 0xd2700, after
+packedstore 0xc7020-0xd25ed, before simplebitstring 0xe7860; _GLOBAL__sub_I order packedstore,
+crypto, simplebitstring), and nothing of crypto.cpp sits among dedicated's own objects. So the
+file is in vpklib's "Crypto" folder, ahead of simplebitstring.cpp. crypto.o is 978/978 exact
+when built with vpklib's flags. Modules that still include source_cryptlib_include.vpc keep
+their own crypto.o, which the linker takes before the archive's, so they don't change.
+Goes with bms-small-r2's dedicated.vpc (vpklib and Crypto++ listed after tier3).
+
+diff --git a/vpklib/vpklib.vpc b/vpklib/vpklib.vpc
+index a0c9c66f..0af95872 100644
+--- a/vpklib/vpklib.vpc
++++ b/vpklib/vpklib.vpc
+@@ -22,6 +22,7 @@ $Project "vpklib"
+ 		$File	"packedstore.cpp"
+ 		$Folder	"Crypto"
+ 		{
++			$File	"$SRCDIR\common\crypto.cpp"
+ 			$File	"$SRCDIR\common\simplebitstring.cpp"
+ 		}
+ 	}

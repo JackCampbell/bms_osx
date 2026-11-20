@@ -280,7 +280,7 @@ private:
 
 // Pass in an array of pointers and an array size, it fills the array and returns the number inserted
 int			UTIL_EntitiesInBox( const Vector &mins, const Vector &maxs, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
-int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum  );
+int			UTIL_EntitiesAlongRay( const Ray_t &ray, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
 int			UTIL_EntitiesInSphere( const Vector &center, float radius, CFlaggedEntitiesEnum *pEnum, int nPartitionMask = PARTITION_ENGINE_NON_STATIC_EDICTS );
 
 inline int UTIL_EntitiesInBox( CBaseEntity **pList, int listMax, const Vector &mins, const Vector &maxs, int flagMask )
@@ -325,6 +325,7 @@ public:
 private:
 	int			m_listIndex;
 	int			m_listCount;
+	int			m_nUnused;
 	CBaseEntity *m_pList[MAX_SPHERE_QUERY];
 };
 
@@ -332,6 +333,7 @@ enum soundlevel_t;
 
 // Drops an entity onto the floor
 int			UTIL_DropToFloor( CBaseEntity *pEntity, unsigned int mask, CBaseEntity *pIgnore = NULL );
+void		UTIL_CustomExplosion( CBaseEntity *pAttacker, const Vector &vecOrigin, const QAngle &angles, float flDamage, float flRadius, int iDamageType, const char *pszParticle, const char *pszParticleWater, const char *pszSound, const char *pszSoundWater );
 
 // Returns false if any part of the bottom of the entity is off an edge that is not a staircase.
 bool		UTIL_CheckBottom( CBaseEntity *pEntity, ITraceFilter *pTraceFilter, float flStepSize );
@@ -637,5 +639,20 @@ void UTIL_BoundToWorldSize( Vector *pVecPos );
 SendProp *UTIL_FindSendProp( SendTable *pTable, const char *pszPropName );
 bool UTIL_ToggleSendProp( const char *pszExcludeDTName, SendProp *pProp, bool bEnable );
 bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const char *pszPropName, bool bEnable );
+
+// Classnames the map compiler or engine consume, so they have no entity factory
+inline bool UTIL_IsEngineOnlyEntity( const char *pClassName )
+{
+	bool bEngineOnly = false;
+	if ( !V_stricmp( pClassName, "env_cubemap" ) )
+		bEngineOnly = true;
+	if ( !V_stricmp( pClassName, "func_detail" ) )
+		bEngineOnly = true;
+	if ( !V_stricmp( pClassName, "func_remove" ) )
+		bEngineOnly = true;
+	if ( !V_stricmp( pClassName, "info_overlay" ) )
+		bEngineOnly = true;
+	return bEngineOnly;
+}
 
 #endif // UTIL_H

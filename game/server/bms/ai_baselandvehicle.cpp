@@ -43,9 +43,6 @@ int CAI_BaseLandVehicle::TranslateSchedule( int scheduleType )
 {
 	switch ( scheduleType )
 	{
-	case SCHED_IDLE_WALK:
-		return SCHED_LAND_VEHICLE_IDLE_WALK;
-
 	case SCHED_CHASE_ENEMY:
 	case SCHED_BACK_AWAY_FROM_ENEMY:
 	case SCHED_TAKE_COVER_FROM_ENEMY:
@@ -53,6 +50,9 @@ int CAI_BaseLandVehicle::TranslateSchedule( int scheduleType )
 	case SCHED_MOVE_TO_WEAPON_RANGE:
 	case SCHED_ESTABLISH_LINE_OF_FIRE:
 		return SCHED_COMBAT_FACE;
+
+	case SCHED_IDLE_WALK:
+		return SCHED_LAND_VEHICLE_IDLE_WALK;
 	}
 
 	return BaseClass::TranslateSchedule( scheduleType );
@@ -81,10 +81,8 @@ Vector CAI_BaseLandVehicle::Weapon_ShootPosition()
 
 bool CAI_BaseLandVehicle::FInAimCone( const Vector &vecSpot )
 {
-	Vector los = vecSpot - EyePosition();
-
 	QAngle angles;
-	VectorAngles( los, angles );
+	VectorAngles( vecSpot - EyePosition(), angles );
 	angles = TransformAnglesToLocalSpace( angles, EntityToWorldTransform() );
 
 	if ( angles.x >= m_flUnknownE50 && angles.x <= m_flUnknownE54 && angles.y >= m_flUnknownE58 && angles.y <= m_flUnknownE5C )

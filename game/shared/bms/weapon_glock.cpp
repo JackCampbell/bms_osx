@@ -12,6 +12,11 @@
 #include "ai_basenpc.h"
 #include "bms_player.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "vgui/ISurface.h"
+#include "vgui_controls/Controls.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -39,7 +44,9 @@ public:
 	}
 
 	virtual int		GetWeaponID( void ) const;
+#ifndef CLIENT_DLL
 	virtual int		CapabilitiesGet( void );
+#endif
 	virtual Activity GetReloadActivity( void );
 
 	virtual void	PrimaryAttack( void )
@@ -67,6 +74,33 @@ public:
 
 		m_flNextSecondaryAttack = m_flNextPrimaryAttack;
 	}
+#ifdef CLIENT_DLL
+	virtual void	DrawCrosshair( void )
+	{
+		C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		WeaponAttackMode_t mode = GetCurrentAttackMode();
+		const Vector &vecSpread = GetBulletSpread( mode );
+		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iLength = MIN( XRES( 3 ), YRES( 3 ) );
+		int iCenterX = ScreenWidth() / 2;
+		int iCenterY = ScreenHeight() / 2;
+
+		for ( int i = 0; i < 360; i += 90 )
+		{
+			float flSin = sin( DEG2RAD( i ) );
+			float flCos = cos( DEG2RAD( i ) );
+			int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
+			int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
+			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
+			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
+			vgui::surface()->DrawLine( x0, y0, x1, y1 );
+		}
+	}
+#endif
 };
 
 acttable_t	CWeapon_Glock::m_acttable[] = 
@@ -128,6 +162,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Glock, DT_Weapon_Glock )
 BEGIN_NETWORK_TABLE( CWeapon_Glock, DT_Weapon_Glock )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Glock )
+END_PREDICTION_DATA()
+#endif
+
 BEGIN_DATADESC( CWeapon_Glock )
 END_DATADESC()
 
@@ -149,6 +188,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( WeaponAssassinGlock, DT_WeaponAssassinGlock )
 BEGIN_NETWORK_TABLE( CWeaponAssassinGlock, DT_WeaponAssassinGlock )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeaponAssassinGlock )
+END_PREDICTION_DATA()
+#endif
+
 BEGIN_DATADESC( CWeaponAssassinGlock )
 END_DATADESC()
 
@@ -159,10 +203,12 @@ int CWeapon_Glock::GetWeaponID( void ) const
 	return WEAPON_GLOCK;
 }
 
+#ifndef CLIENT_DLL
 int CWeapon_Glock::CapabilitiesGet( void )
 {
 	return bits_CAP_WEAPON_RANGE_ATTACK1;
 }
+#endif
 
 Activity CWeapon_Glock::GetReloadActivity( void )
 {

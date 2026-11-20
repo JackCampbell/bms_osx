@@ -1,0 +1,16 @@
+# MIN/MAX evaluating each argument once (GCC statement expressions in public/tier0/basetypes.h, obj_logs/hdr/basetypes.minmax1.h)
+# hdrtry.sh mm1 on integration 2 (t3-87417d3f, int2-i3), 95 TUs (up to 12 server / 5 other MIN/MAX users plus 2 non-users per project; list minmax_list.txt); hdrmeas.py
+datacache_srv            objs   7  exact 536 -> 536 (+0)  bytes 145607 -> 145607  +0 -0
+dedicated_srv            objs  13  exact 1056 -> 1050 (-6)  bytes 310203 -> 307864  +2 -8
+engine_srv               objs  17  exact 988 -> 982 (-6)  bytes 261567 -> 258745  +1 -7
+server_srv               objs  28  exact 2393 -> 2359 (-34)  bytes 548718 -> 501758  +1 -35
+materialsystem_srv       objs  15  exact 1097 -> 1091 (-6)  bytes 259317 -> 247491  +1 -7
+shaderapiempty_srv       objs   5  exact 967 -> 967 (+0)  bytes 70364 -> 70364  +0 -0
+replay_srv               objs  14  exact 763 -> 757 (-6)  bytes 199497 -> 196932  +1 -7
+scenefilecache_srv       objs   5  exact 256 -> 256 (+0)  bytes 62998 -> 62998  +0 -0
+soundemittersystem_srv   objs   6  exact 334 -> 333 (-1)  bytes 87149 -> 86228  +0 -1
+studiorender_srv         objs  11  exact 686 -> 685 (-1)  bytes 310244 -> 309349  +1 -2
+libtier0_srv             objs   2  exact 0 -> 0 (+0)  bytes 0 -> 0  +0 -0
+vphysics_srv             objs   7  exact 448 -> 448 (+0)  bytes 128559 -> 128585  +1 -1
+libvstdlib_srv           objs   7  exact 388 -> 386 (-2)  bytes 105353 -> 104035  +0 -2
+TOTAL functions -62, exact bytes -69620, gained 8, lost 70

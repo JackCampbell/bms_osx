@@ -2,27 +2,51 @@
 
 #include "cbase.h"
 #include "igamesystem.h"
+#include "ai_squad.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+//-----------------------------------------------------------------------------
+// Tells the squad members once per level that every squad has been set up
+//-----------------------------------------------------------------------------
 class CSquadManagerSystem : public CAutoGameSystem
 {
 public:
 	DECLARE_CLASS( CSquadManagerSystem, CAutoGameSystem );
 
+	CSquadManagerSystem()
+	{
+		m_bSquadsInitialized = false;
+	}
+	virtual ~CSquadManagerSystem();
+
 	virtual void LevelShutdownPostEntity();
 	virtual void FrameUpdatePostEntityThink();
 
 private:
+	bool m_bSquadsInitialized;
 };
+
+CSquadManagerSystem g_SquadManagerSystem;
 
 void CSquadManagerSystem::LevelShutdownPostEntity()
 {
-	BaseClass::LevelShutdownPostEntity();
+	m_bSquadsInitialized = false;
+}
+
+CSquadManagerSystem::~CSquadManagerSystem()
+{
 }
 
 void CSquadManagerSystem::FrameUpdatePostEntityThink()
 {
-}
+	if ( m_bSquadsInitialized )
+		return;
 
+	if ( g_AI_SquadManager.NumSquads() > 0 )
+	{
+		g_AI_SquadManager.OnSquadsInitialized();
+		m_bSquadsInitialized = true;
+	}
+}

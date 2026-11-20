@@ -57,6 +57,20 @@ public:
 
 	void			InputSetFlashLightState( inputdata_t &inputdata );
 
+	void CreateFlashlightSprite( void )
+	{
+		if ( !m_flashlightSprite && m_flashlightStatusNetwork )
+		{
+			m_flashlightSprite = CSprite::SpriteCreate( ZOMBIE_HEV_FLASHLIGHT, GetAbsOrigin(), false );
+			if ( m_flashlightSprite )
+			{
+				m_flashlightSprite->SetAttachment( this, LookupAttachment( "flashlight" ) );
+				m_flashlightSprite->SetSpriteScale( 0.02f );
+				m_flashlightSprite->SetTransparency( kRenderWorldGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
+			}
+		}
+	}
+
 private:
 	CHandle<CSprite>	m_flashlightSprite;
 	CNetworkVar( int, m_flashlightStatusNetwork );
@@ -101,16 +115,7 @@ void CNPC_Zombie_Hev::Spawn( void )
 
 	BaseClass::Spawn();
 
-	if ( !m_flashlightSprite && m_flashlightStatusNetwork )
-	{
-		m_flashlightSprite = CSprite::SpriteCreate( ZOMBIE_HEV_FLASHLIGHT, GetAbsOrigin(), false );
-		if ( m_flashlightSprite )
-		{
-			m_flashlightSprite->SetAttachment( this, LookupAttachment( "flashlight" ) );
-			m_flashlightSprite->SetSpriteScale( 0.02f );
-			m_flashlightSprite->SetTransparency( kRenderWorldGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
-		}
-	}
+	CreateFlashlightSprite();
 }
 
 //-----------------------------------------------------------------------------
@@ -120,16 +125,7 @@ void CNPC_Zombie_Hev::InputSetFlashLightState( inputdata_t &inputdata )
 	{
 		m_flashlightStatusNetwork = 1;
 
-		if ( !m_flashlightSprite && m_flashlightStatusNetwork )
-		{
-			m_flashlightSprite = CSprite::SpriteCreate( ZOMBIE_HEV_FLASHLIGHT, GetAbsOrigin(), false );
-			if ( m_flashlightSprite )
-			{
-				m_flashlightSprite->SetAttachment( this, LookupAttachment( "flashlight" ) );
-				m_flashlightSprite->SetSpriteScale( 0.02f );
-				m_flashlightSprite->SetTransparency( kRenderWorldGlow, 255, 255, 255, 255, kRenderFxNoDissipation );
-			}
-		}
+		CreateFlashlightSprite();
 
 		if ( m_flashlightSprite )
 		{

@@ -822,7 +822,17 @@ int CNetworkStringTable::AddString( bool bIsServer, const char *string, int leng
 		{
 			bIsServer = true;
 		}
+		else if ( !m_pItemsClientSide )
+		{
+			// NOTE:  YWB 9/11/2008
+			// This case is probably a bug the since the server "owns" the state of the string table and if the client adds 
+			// some extra value in and then the server comes along and uses that slot, then all hell breaks loose (probably).  
+			// SetAllowClientSideAddString was added to allow for client side only precaching to be in a separate chunk of the table -- it should be used in this case.
+			// TODO:  Make this a Sys_Error?
+			DevMsg( "CNetworkStringTable::AddString:  client added string which server didn't put into table (consider SetAllowClientSideAddString?): %s %s\n", GetTableName(), string );
+		}
 	}
+#line 826
 
 	if ( !bIsServer && m_pItemsClientSide )
 	{
@@ -1202,6 +1212,12 @@ int CNetworkStringTable::FindStringIndex( char const *string )
 	int i = m_pItems->Find( string );
 	if ( m_pItems->IsValidIndex( i ) )
 		return i;
+	if ( m_pItemsClientSide )
+	{
+		i = m_pItemsClientSide->Find( string );
+		if ( m_pItemsClientSide->IsValidIndex( i ) )
+			return -i;
+	}
 	return INVALID_STRING_INDEX;
 }
 

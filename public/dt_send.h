@@ -184,6 +184,7 @@ class CSendTablePrecalc;
 #define DATATABLE_PROXY_INDEX_INVALID	254
 
 #define SENDPROP_DEFAULT_PRIORITY ((byte)128)
+#define SENDPROP_CHANGES_OFTEN_PRIORITY ((byte)64)
 
 
 // This adds in all the flags that we OR into the var's offset.

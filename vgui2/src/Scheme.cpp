@@ -885,15 +885,15 @@ void CScheme::ReloadFontGlyphs()
 			int scanlines = fontdata->GetInt( "scanlines" );
 			float scalex = fontdata->GetFloat( "scalex", 1.0f );
 			float scaley = fontdata->GetFloat( "scaley", 1.0f );
-
+			bool bHighResolution = fontdata->GetInt( "highresolution" ) != 0;
 			// only grow this font if it doesn't have a resolution filter specified
 			if ( ( !fontYResMin && !fontYResMax ) && m_FontAliases[i].m_bProportional )
 			{
-				tall = g_Scheme.GetProportionalScaledValueEx( 0, this, tall );
-				blur = g_Scheme.GetProportionalScaledValueEx( 0, this, blur );
-				scanlines = g_Scheme.GetProportionalScaledValueEx( 0, this, scanlines ); 
-				scalex = g_Scheme.GetProportionalScaledValueEx( 0, this, scalex * 10000.0f ) * 0.0001f;
-				scaley = g_Scheme.GetProportionalScaledValueEx( 0, this, scaley * 10000.0f ) * 0.0001f;
+				tall = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, tall );
+				blur = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, blur );
+				scanlines = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scanlines ); 
+				scalex = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scalex * 10000.0f ) * 0.0001f;
+				scaley = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scaley * 10000.0f ) * 0.0001f;
 			}
 
 			// clip the font size so that fonts can't be too big
@@ -1125,13 +1125,12 @@ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
 	double scale = 0.0;
-	if ( nProportionalMode == 0 )
+	switch ( nProportionalMode )
 	{
-		scale = flTall / 480.0;
-	}
-	else if ( nProportionalMode == 1 )
-	{
-		scale = flTall / 1080.0;
+	case 0:
+		scale = flTall * 0.00208333333; break;
+	case 1:
+		scale = flTall * 0.00092592592; break;
 	}
 	return scale;
 }
@@ -1267,11 +1266,11 @@ IImage *CSchemeManager::GetImage(const char *imageName, bool hardwareFiltered)
 	// filename with 'vgui/' already added.
 	char szFileName[MAX_PATH];
 
-	//if ( Q_IsAbsolutePath(imageName) )
-	//{
-	//	Q_strncpy( szFileName, imageName, sizeof(szFileName) );
-	//}
-	//else
+	if ( Q_IsAbsolutePath(imageName) )
+	{
+		Q_strncpy( szFileName, imageName, sizeof(szFileName) );
+	}
+	else
 	{
 		if ( Q_stristr( imageName, ".pic" ) )
 		{

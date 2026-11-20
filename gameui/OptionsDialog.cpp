@@ -28,6 +28,7 @@
 #include "OptionsSubMultiplayer.h"
 #include "OptionsSubDifficulty.h"
 #include "OptionsSubPortal.h"
+#include "OptionsSubBlackMesa.h"
 #ifdef WIN32
 // NVNT haptic configuration dialog
 #include "OptionsSubHaptics.h"
@@ -45,13 +46,10 @@ using namespace vgui;
 COptionsDialog::COptionsDialog(vgui::Panel *parent) : PropertyDialog(parent, "OptionsDialog")
 {
 	SetDeleteSelfOnClose(true);
-	SetBounds(0, 0, 512, 406);
-	SetSizeable( false );
+	SetBounds(0, 0, 602, 406);
+	SetSizeable( true );
 
 	SetTitle("#GameUI_Options", true);
-
-	// debug timing code, this function takes too long
-//	double s4 = system()->GetCurrentTime();
 
 #if defined( WIN32 ) && !defined( _X360 )
 	// NVNT START see if the user has a haptic device via convar. if so create haptics dialog.
@@ -63,39 +61,31 @@ COptionsDialog::COptionsDialog(vgui::Panel *parent) : PropertyDialog(parent, "Op
 	}
 	// NVNT END
 #endif
-	if (ModInfo().IsSinglePlayerOnly() && !ModInfo().NoDifficulty())
-	{
-		AddPage(new COptionsSubDifficulty(this), "#GameUI_Difficulty");
-	}
+	AddPage(new COptionsSubDifficulty(this, "OptionsSubDifficulty"), "#GameUI_Difficulty");
 
 	if (ModInfo().HasPortals())
 	{
-		AddPage(new COptionsSubPortal(this), "#GameUI_Portal");
+		AddPage(new COptionsSubPortal(this, "OptionsSubPortal"), "#GameUI_Portal");
 	}
 
-	AddPage(new COptionsSubKeyboard(this), "#GameUI_Keyboard");
-	AddPage(new COptionsSubMouse(this), "#GameUI_Mouse");
+	AddPage(new COptionsSubKeyboard(this, "OptionsSubKeyboard"), "#GameUI_Keyboard");
+	AddPage(new COptionsSubMouse(this, "OptionsSubMouse"), "#GameUI_Mouse");
 
-	m_pOptionsSubAudio = new COptionsSubAudio(this);
+	m_pOptionsSubAudio = new COptionsSubAudio(this, "OptionsSubAudio");
 	AddPage(m_pOptionsSubAudio, "#GameUI_Audio");
-	m_pOptionsSubVideo = new COptionsSubVideo(this);
+	m_pOptionsSubVideo = new COptionsSubVideo(this, "OptionsSubVideo");
 	AddPage(m_pOptionsSubVideo, "#GameUI_Video");
 
 	if ( !ModInfo().IsSinglePlayerOnly() ) 
 	{
-		AddPage(new COptionsSubVoice(this), "#GameUI_Voice");
+		AddPage(new COptionsSubVoice(this, "OptionsSubVoice"), "#GameUI_Voice");
 	}
 
-	// add the multiplay page last, if we're combo single/multi or just multi
-	if ( (ModInfo().IsMultiplayerOnly() && !ModInfo().IsSinglePlayerOnly()) ||
-		 (!ModInfo().IsMultiplayerOnly() && !ModInfo().IsSinglePlayerOnly()) )
-	{
-		m_pOptionsSubMultiplayer = new COptionsSubMultiplayer(this);
-		AddPage(m_pOptionsSubMultiplayer, "#GameUI_Multiplayer");
-	}
+	m_pOptionsSubMultiplayer = new COptionsSubMultiplayer(this, "OptionsSubMultiplayer");
+	AddPage(m_pOptionsSubMultiplayer, "#GameUI_Multiplayer");
 
-//	double s5 = system()->GetCurrentTime();
-//	Msg("COptionsDialog::COptionsDialog(): %.3fms\n", (float)(s5 - s4) * 1000.0f);
+	m_pOptionsSubBlackMesa = new COptionsSubBlackMesa(this, "OptionsSubBlackMesa");
+	AddPage(m_pOptionsSubBlackMesa, "#GameUI_BlackMesa");
 
 	SetApplyButtonVisible(true);
 	GetPropertySheet()->SetTabWidth(84);

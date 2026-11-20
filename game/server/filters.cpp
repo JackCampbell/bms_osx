@@ -208,7 +208,12 @@ bool CFilterMultiple::PassesDamageFilterImpl(const CTakeDamageInfo &info)
 			if (m_hFilter[i] != NULL)
 			{
 				CBaseFilter* pFilter = (CBaseFilter *)(m_hFilter[i].Get());
-				if (!pFilter->PassesDamageFilter(info))
+				if ( pFilter == this )
+				{
+					ConMsg( "Invalid recursive call from \"%s\" named \"%s\" to itself, ignoring...\n", GetClassname(), STRING( GetEntityName() ) );
+				}
+				else if (!pFilter->PassesDamageFilter(info))
+#line 212
 				{
 					return false;
 				}
@@ -265,6 +270,34 @@ BEGIN_DATADESC( CFilterName )
 
 	// Keyfields
 	DEFINE_KEYFIELD( m_iFilterName,	FIELD_STRING,	"filtername" ),
+
+END_DATADESC()
+
+// ###################################################################
+//	> FilterModel
+// ###################################################################
+class CFilterModel : public CBaseFilter
+{
+	DECLARE_CLASS( CFilterModel, CBaseFilter );
+	DECLARE_DATADESC();
+
+public:
+	string_t m_iFilterModel;
+
+	bool PassesFilterImpl( CBaseEntity *pCaller, CBaseEntity *pEntity )
+	{
+		return ( FStrEq( STRING( m_iFilterModel ), STRING( pEntity->GetModelName() ) ) );
+
+	}
+};
+
+LINK_ENTITY_TO_CLASS( filter_activator_model, CFilterModel );
+
+BEGIN_DATADESC( CFilterModel )
+
+	// Keyfields
+	DEFINE_KEYFIELD( m_iFilterModel,	FIELD_STRING,	"model" ),
+#line 268
 
 END_DATADESC()
 

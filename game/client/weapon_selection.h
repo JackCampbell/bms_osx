@@ -51,6 +51,8 @@ public:
 	virtual void SelectWeaponSlot( int iSlot ) = 0;
 	virtual C_BaseCombatWeapon	*GetFirstPos( int iSlot );
 	virtual C_BaseCombatWeapon	*GetNextActivePos( int iSlot, int iSlotPos );
+	virtual C_BaseCombatWeapon	*GetPrevActivePos( int iSlot, int iSlotPos );
+#line 54
 	virtual void				SetWeaponSelected( void );
 	virtual void				SelectWeapon( void );
 

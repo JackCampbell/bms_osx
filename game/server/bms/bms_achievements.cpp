@@ -8,6 +8,8 @@
 #include "baseachievement.h"
 #include "ai_basenpc.h"
 #include "ai_criteria.h"
+#include "ai_squad.h"
+#include "npc_xontroller.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -763,6 +765,34 @@ class CAchievementContestLaserImmune : public CBaseAchievement
 DECLARE_ACHIEVEMENT( CAchievementContestLaserImmune, 43, "BMS_LASER_IMMUNIZATION", 1 );
 
 //-----------------------------------------------------------------------------
+class CAchievementDecathlonWin : public CFailableAchievement
+{
+	virtual void Init()
+	{
+		SetGoal( 1 );
+		SetFlags( ACH_LISTEN_MAP_EVENTS | ACH_SAVE_GLOBAL );
+	}
+
+	virtual void ListenForEvents()
+	{
+		ListenForGameEvent( "npc_garg_damaged_player" );
+	}
+
+	virtual const char *GetActivationEventName() { return "BMS_DECATHLON_WIN_ACTIVATION"; }
+
+	virtual const char *GetEvaluationEventName() { return "BMS_DECATHLON_WIN_EVALUATION"; }
+
+	virtual void FireGameEvent_Internal( IGameEvent *event )
+	{
+		if ( FStrEq( "npc_garg_damaged_player", event->GetName() ) )
+		{
+			SetFailed();
+		}
+	}
+};
+DECLARE_ACHIEVEMENT( CAchievementDecathlonWin, 44, "BMS_DECATHLON_WIN", 1 );
+
+//-----------------------------------------------------------------------------
 class CAchievementAntiMatterOverMind : public CBaseAchievement
 {
 	virtual void Init()
@@ -770,6 +800,19 @@ class CAchievementAntiMatterOverMind : public CBaseAchievement
 		SetGoal( 1 );
 		SetFlags( ACH_LISTEN_KILL_EVENTS | ACH_SAVE_GLOBAL | ACH_FILTER_ATTACKER_IS_PLAYER | ACH_FILTER_VICTIM_IS_PLAYER_ENEMY );
 		SetVictimFilter( "npc_xontroller" );
+	}
+
+	virtual void Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pAttacker, CBaseEntity *pInflictor, IGameEvent *event )
+	{
+		if ( pInflictor && pVictim )
+		{
+			CNPC_Xontroller *pXontroller = dynamic_cast< CNPC_Xontroller * >( pVictim );
+			if ( pXontroller )
+			{
+				if ( pXontroller->IsKillerPacifistic() )
+					IncrementCount();
+			}
+		}
 	}
 };
 DECLARE_ACHIEVEMENT( CAchievementAntiMatterOverMind, 45, "BMS_ANTI_MATTER_OVER_MIND", 1 );
@@ -839,31 +882,3 @@ class CAchievementBMSWellDone : public CBaseAchievement
 	}
 };
 DECLARE_ACHIEVEMENT_( CAchievementBMSWellDone, 51, "BMS_WELL_DONE", NULL, 1, true );
-
-//-----------------------------------------------------------------------------
-class CAchievementDecathlonWin : public CFailableAchievement
-{
-	virtual void Init()
-	{
-		SetGoal( 1 );
-		SetFlags( ACH_LISTEN_MAP_EVENTS | ACH_SAVE_GLOBAL );
-	}
-
-	virtual void ListenForEvents()
-	{
-		ListenForGameEvent( "npc_garg_damaged_player" );
-	}
-
-	virtual const char *GetActivationEventName() { return "BMS_DECATHLON_WIN_ACTIVATION"; }
-
-	virtual const char *GetEvaluationEventName() { return "BMS_DECATHLON_WIN_EVALUATION"; }
-
-	virtual void FireGameEvent_Internal( IGameEvent *event )
-	{
-		if ( FStrEq( "npc_garg_damaged_player", event->GetName() ) )
-		{
-			SetFailed();
-		}
-	}
-};
-DECLARE_ACHIEVEMENT( CAchievementDecathlonWin, 44, "BMS_DECATHLON_WIN", 1 );
