@@ -96,7 +96,6 @@ bool NPC_IsImportantNPC( C_BaseAnimating *pAnimating );
 void VCollideWireframe_ChangeCallback( IConVar *pConVar, char const *pOldString, float flOldValue );
 
 ConVar vcollide_wireframe( "vcollide_wireframe", "0", FCVAR_CHEAT, "Render physics collision models in wireframe", VCollideWireframe_ChangeCallback );
-ConVar cl_clientragdoll_normalize_impact( "cl_clientragdoll_normalize_impact", "1", FCVAR_ARCHIVE, "Normalizes the impact force applied to client-side ragdolls to ensure consistent and stable physics reactions: 0 = Off, 1 = On" );
 bool C_AnimationLayer::IsActive( void )
 {
 	return (m_nOrder != C_BaseAnimatingOverlay::MAX_OVERLAYS);
@@ -295,6 +294,8 @@ BEGIN_SIMPLE_DATADESC( SClientRagdollParams )
 	DEFINE_FIELD( deathFlags, FIELD_INTEGER ),
 END_DATADESC()
 
+ConVar cl_clientragdoll_normalize_impact( "cl_clientragdoll_normalize_impact", "1", FCVAR_ARCHIVE, "Normalizes the impact force applied to client-side ragdolls to ensure consistent and stable physics reactions: 0 = Off, 1 = On" );
+
 C_ClientRagdoll::C_ClientRagdoll( bool bRestoring, bool fullInit )
 {
 	m_iCurrentFriction = 0;
@@ -419,7 +420,7 @@ static inline void ClampImpactCoord( float &flValue )
 	if ( !IsFinite( flValue ) )
 		flValue = -16383.9375f;
 	else
-		flValue = clamp( flValue, -16383.9375f, 16383.9375f );
+		flValue = MAX( MIN( flValue, 16383.9375f ), -16383.9375f );
 }
 
 static inline Vector ClampImpactVectorLength( const Vector &vec, float flMaxLength )
@@ -491,7 +492,10 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 		Vector dir = vecEnd - vecStart;
 		Vector hitpos;
 
-		if ( !( iDamageType & DMG_BLAST ) )
+		bool bBlast = ( iDamageType & DMG_BLAST ) != 0;
+		bool bBuckshot = ( iDamageType & DMG_BUCKSHOT ) != 0;
+
+		if ( !bBlast )
 		{
 			VectorMA( vecStart, pTrace->fraction, dir, hitpos );
 			ClampImpactCoord( hitpos.x );
@@ -504,7 +508,7 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 		}
 
 		float flMinForce = RandomFloat( 1024.0f, 2048.0f );
-		float flForce = ( ( iDamageType & DMG_BLAST ) ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
+		float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( bBuckshot ? 2.0f : 1.0f );
 		flForce = MAX( flForce, flMinForce );
 
 		VectorNormalize( dir );
@@ -2922,7 +2926,7 @@ CMouthInfo *C_BaseAnimating::GetMouth( void )
 #ifdef DEBUG_BONE_SETUP_THREADING
 ConVar cl_warn_thread_contested_bone_setup("cl_warn_thread_contested_bone_setup", "0" );
 #endif
-ConVar cl_threaded_bone_setup("cl_threaded_bone_setup", "0", 0, "Enable parallel processing of C_BaseAnimating::SetupBones()" );
+ConVar cl_threaded_bone_setup("cl_threaded_bone_setup", "0", FCVAR_DEVELOPMENTONLY | FCVAR_INTERNAL_USE, "Enable parallel processing of C_BaseAnimating::SetupBones()" );
 
 //-----------------------------------------------------------------------------
 // Purpose: Do the default sequence blending rules as done in HL1
@@ -5057,7 +5061,7 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt, m_vecForce, m_nForceBone );
 	}
 
-	if ( !bInitAsClient || !bInitBoneArrays )
+	if ( !bInitBoneArrays || !bInitAsClient )
 	{
 		Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
 				 pRagdoll, bInitBoneArrays, bInitAsClient );
