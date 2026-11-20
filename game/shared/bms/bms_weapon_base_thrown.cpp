@@ -45,19 +45,16 @@ bool CBlackMesaBaseWeaponThrown::CanLower( void )
 
 void CBlackMesaBaseWeaponThrown::ItemPostFrame( void )
 {
-	float flCurTime = gpGlobals->curtime;
-	if ( flCurTime < m_flNextReload )
+	if ( m_flNextReload <= gpGlobals->curtime )
 	{
-		BaseClass::ItemPostFrame();
-		return;
-	}
-
-	if ( !Reload() && !HasAmmo() )
-	{
-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && pPlayer->SwitchToNextBestWeapon( this ) )
+		if ( !Reload() && !HasAmmo() )
 		{
-			pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 );
+			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+			if ( pPlayer && pPlayer->SwitchToNextBestWeapon( this ) )
+			{
+				pPlayer->SetSuitUpdate( "!HEV_AMO0", FALSE, 0 );
+				return;
+			}
 		}
 	}
 
