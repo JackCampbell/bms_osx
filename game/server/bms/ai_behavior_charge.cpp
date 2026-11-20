@@ -61,6 +61,7 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 {
 	Vector vecDir = GetEnemy()->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
 	float flDist = VectorNormalize( vecDir );
+	float flDistSqr = flDist * flDist;
 
 	if ( GetOuter()->GetSquad() )
 	{
@@ -70,13 +71,12 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 			if ( pSquadMember->IsAlive() == false || pSquadMember == GetOuter() )
 				continue;
 
-			if ( ( pSquadMember->GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr() < flDist * flDist )
+			if ( pSquadMember->GetAbsOrigin().DistToSqr( GetEnemy()->GetAbsOrigin() ) < flDistSqr )
 				return false;
 		}
 	}
 
-	float flWidth = GetOuter()->WorldAlignSize().x * 0.5;
-	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * flWidth );
+	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * GetOuter()->WorldAlignSize().x * 0.5f );
 
 	AIMoveTrace_t moveTrace;
 	GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecTargetPos, MASK_SOLID, GetEnemy(), &moveTrace );
@@ -99,14 +99,13 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 	if ( moveTrace.pObstruction->m_takedamage != DAMAGE_NO )
 		return true;
 
-	IPhysicsObject *pPhysics = moveTrace.pObstruction->VPhysicsGetObject();
-	if ( pPhysics )
+	if ( moveTrace.pObstruction->VPhysicsGetObject() )
 	{
-		if ( pPhysics->GetMass() >= 750.0f )
+		if ( moveTrace.pObstruction->VPhysicsGetObject()->GetMass() >= 750.0f )
 			return false;
 
 		if ( moveTrace.pObstruction->GetMoveType() == MOVETYPE_VPHYSICS )
-			return pPhysics->IsMoveable();
+			return moveTrace.pObstruction->VPhysicsGetObject()->IsMoveable();
 	}
 
 	if ( GetOuter()->IRelationType( moveTrace.pObstruction ) == D_HT )
@@ -170,25 +169,25 @@ bool CAI_ChargeBehavior::CanSelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CAI_ChargeBehavior::IdealYawChargeUpdate( const Vector &vecDir )
 {
-	Vector vecForward, vecRight;
+	QAngle angles;
+	Vector vecForward, vecRight, vecSteer;
 	GetOuter()->GetVectors( &vecForward, &vecRight, NULL );
 
-	Vector vecSteer = vecForward;
+	VectorCopy( vecForward, vecSteer );
 	float flYaw = UTIL_VecToYaw( vecForward );
 
-	QAngle angles;
 	VectorAngles( vecForward, angles );
 
 	trace_t tr;
 
 	angles.y += 45;
 	AngleVectors( angles, &vecForward );
-	UTIL_TraceHull( GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
 	vecSteer += vecRight * 0.5f * ( 1.0f - tr.fraction );
 
 	angles.y -= 90;
 	AngleVectors( angles, &vecForward );
-	UTIL_TraceHull( GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
 	vecSteer -= vecRight * 0.5f * ( 1.0f - tr.fraction );
 
 	GetMotor()->SetIdealYawAndUpdate( GetOuter()->CalcIdealYaw( GetEnemy()->GetAbsOrigin() ) + AngleDiff( UTIL_VecToYaw( vecSteer ), flYaw ), 5.0f );

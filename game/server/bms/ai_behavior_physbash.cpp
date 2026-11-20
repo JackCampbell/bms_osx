@@ -179,24 +179,26 @@ Activity CAI_PhysicsBashBehavior::GetSwatActivity( void )
 	AngleVectors( GetOuter()->GetLocalAngles(), NULL, &vecRight, NULL );
 
 	Vector vecDir = m_hPhysicsObj->GetLocalOrigin() - GetOuter()->GetLocalOrigin();
-	vecRight.z = 0;
 	VectorNormalize( vecDir );
+	vecRight.z = 0;
 
 	float flDot = DotProduct( vecDir, vecRight );
 	float flHeight = GetOuter()->WorldSpaceCenter().z - m_hPhysicsObj->WorldSpaceCenter().z;
 
-	if ( flDot < 0 )
+	if ( flDot >= 0.0f )
 	{
-		if ( flHeight >= 0 )
-			return ACT_SWATLEFTLOW;
+		if ( flHeight < 0.0f )
+			return ACT_SWATRIGHTMID;
 
-		return ACT_SWATLEFTMID;
-	}
-
-	if ( flHeight >= 0 )
 		return ACT_SWATRIGHTLOW;
+	}
+	else
+	{
+		if ( flHeight < 0.0f )
+			return ACT_SWATLEFTMID;
 
-	return ACT_SWATRIGHTMID;
+		return ACT_SWATLEFTLOW;
+	}
 }
 
 //-----------------------------------------------------------------------------
