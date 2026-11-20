@@ -199,10 +199,9 @@ CNewLightDir::CNewLightDir()
 	m_fDistFactor = 1.0f;
 	m_fDiskRadius = 0.02f;
 	m_fDiskInnerSizePercent = 0.8f;
-	color32 white = { 255, 255, 255, 255 };
-	m_tColorInner = white;
-	m_tColorOuter = white;
-	m_tColorRays = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorInner = c; }
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorOuter = c; }
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorRays = c; }
 	m_bUseToneMapRays = true;
 	m_bBoundsReady = false;
 	m_vecBounds_Min = Vector( 0, 0, 0 );
@@ -257,8 +256,12 @@ void CNewLightDir::Spawn()
 		Msg( "<<----WORLDBOUNDS---->> %g %g %g -- %g %g %g \n", vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 		m_vecBounds_Min = vecMins;
 		m_vecBounds_Max = vecMaxs;
+#ifdef _MSC_VER
+		m_bBoundsReady = true;
+#else
 		if ( !m_bBoundsReady )
 			m_bBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	lightName = GetEntityName();
@@ -266,8 +269,12 @@ void CNewLightDir::Spawn()
 
 void CNewLightDir::TurnOnGodRays()
 {
+#ifdef _MSC_VER
+	m_bEnableGodRays = true;
+#else
 	if ( !m_bEnableGodRays )
 		m_bEnableGodRays.GetForModify() = true;
+#endif
 }
 
 void CNewLightDir::TurnOffGodRays()
@@ -694,13 +701,12 @@ CNewLightPoint::CNewLightPoint()
 	m_fDecay = 1.0f;
 	m_fExposure = 2.5f;
 	m_fDistFactor = 1.0f;
-	color32 white = { 255, 255, 255, 255 };
-	m_tColorInner = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorInner = c; }
 	m_fDiskRadius = 0.02f;
-	m_tColorRays = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorRays = c; }
 	m_nGodRaysType = 0;
 	m_fDiskInnerSizePercent = 1.0f;
-	m_tColorOuter = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorOuter = c; }
 	m_fEll_FR_ConstA = 1.0f;
 	m_fEll_FR_ConstB = 0;
 	m_fEll_SR_ConstA = 1.0f;
@@ -856,8 +862,12 @@ void CNewLightPoint::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightPoint::OnNewLightSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
@@ -1332,8 +1342,12 @@ void CNewLightSpot::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightSpot::OnNewLightSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );

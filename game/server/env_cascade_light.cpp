@@ -253,8 +253,12 @@ void CCascadeLight::Spawn( void )
 	char *pszMapName = Q_strlower( szMapName );
 	if ( pszMapName[0] == 'b' && pszMapName[1] == 'm' && pszMapName[2] == '_' && pszMapName[3] == 'c' && ( pszMapName[4] == '4' || pszMapName[4] == '5' ) )
 	{
+#ifdef _MSC_VER
+		m_bXenMap = true;
+#else
 		if ( !m_bXenMap )
 			m_bXenMap.GetForModify() = true;
+#endif
 	}
 
 	CWorld *pWorld = dynamic_cast< CWorld * >( CBaseEntity::Instance( 0 ) );
@@ -271,8 +275,12 @@ void CCascadeLight::Spawn( void )
 		{
 			m_vecBounds_Min.GetForModify() = vecWorldMins;
 			m_vecBounds_Max.GetForModify() = vecWorldMaxs;
+#ifdef _MSC_VER
+			m_bBoundsReady = true;
+#else
 			if ( !m_bBoundsReady )
 				m_bBoundsReady.GetForModify() = true;
+#endif
 		}
 	}
 
@@ -393,8 +401,12 @@ void CCascadeLight::InputSetCSMVolume( inputdata_t &inputdata )
 	m_vecBounds_Min.GetForModify() = vecMins;
 	m_vecBounds_Max.GetForModify() = vecMaxs;
 	m_bStaticCacheDirty.GetForModify() = true;
+#ifdef _MSC_VER
+	m_bBoundsReady = true;
+#else
 	if ( !m_bBoundsReady )
 		m_bBoundsReady.GetForModify() = true;
+#endif
 }
 
 void CCascadeLight::InputSetCSMVolumeToSceneBounds( inputdata_t &inputdata )
@@ -417,8 +429,12 @@ void CCascadeLight::InputSetCSMVolumeToSceneBounds( inputdata_t &inputdata )
 	{
 		m_vecBounds_Min.GetForModify() = m_vecSceneBounds_Min;
 		m_vecBounds_Max.GetForModify() = m_vecSceneBounds_Max;
+#ifdef _MSC_VER
+		m_bBoundsReady = true;
+#else
 		if ( !m_bBoundsReady )
 			m_bBoundsReady.GetForModify() = true;
+#endif
 	}
 	else
 	{
@@ -462,8 +478,12 @@ void CCascadeLight::InputSetCSMVolumeViaCSMVolumeEntity( inputdata_t &inputdata 
 
 	m_vecBounds_Min.GetForModify() = vecMins;
 	m_vecBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+	m_bBoundsReady = true;
+#else
 	if ( !m_bBoundsReady )
 		m_bBoundsReady.GetForModify() = true;
+#endif
 	m_bStaticCacheDirty.GetForModify() = true;
 }
 

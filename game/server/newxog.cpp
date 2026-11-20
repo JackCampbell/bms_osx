@@ -273,8 +273,12 @@ void CNewXogGlobal::Spawn()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -289,8 +293,12 @@ void CNewXogGlobal::OnRestore()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -345,8 +353,12 @@ void CNewXogGlobal::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogGlobal::OnNewXogSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
@@ -785,8 +797,12 @@ void CNewXogVolume::Spawn()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -802,8 +818,12 @@ void CNewXogVolume::OnRestore()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -858,8 +878,12 @@ void CNewXogVolume::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogVolume::OnNewXogSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
