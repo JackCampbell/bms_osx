@@ -2272,6 +2272,32 @@ Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, str
 
 0 regressions.
 
+### 133. `public/saverestoretypes.h`: SDK 2013 MP `CSaveRestoreSegment::_rotr` loop on non-Windows (intake `server-r2-saverestoretypes-rotr.patch`)
+
+From `bms-server-r2` (`6d79347e2`, blob `7227a8123bbb680244e1bbb2d8d82d781f07dd58`): restores the SDK 2013 MP (`0d8dceea`)
+`#ifndef _WIN32` `#undef _rotr` member `CSaveRestoreSegment::_rotr( unsigned val, int shift )` loop in `public/saverestoretypes.h`,
+dropping `<x86intrin.h>`, the Clang fallback `_rotr`, and `COMPILE_TIME_ASSERT( sizeof( unsigned int ) == 4 );` in `HashString`.
+Windows (`_WIN32`) still uses MSVC's `_rotr` intrinsic untouched.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `server_srv.so` `saverestore.o`:
+  - With `bms-server-r2 6d79347e2` `game/shared/saverestore.cpp`: **203 -> 206 / 209 (+3 net strict exact, +6 -3, +799 B,
+    41,973 -> 42,772 / 43,921 B, 95.7% -> 97.4%)**. Gained all 6 prior misses (`CSave::WriteHeader` 336 B, `CRestore::ReadFields`
+    864 B, `CRestore::ReadInterval` 235 B, `CRestore::ReadQuaternion` 227 B, `CRestore::ReadFloat` 179 B, `CRestore::ReadShort` 227 B);
+    3 unit-size inline-budget shifts (`CSaveRestoreBlockSet::WriteSaveHeaders` 791 -> 783 B with out-of-line
+    `CUtlMemory<SaveRestoreBlockHeader_t>::Purge` 75 B, `CRestore::ReadVector` 243 -> 187 B, `CRestore::ReadInt` 235 -> 179 B).
+  - With `snap/int4` `game/shared/saverestore.cpp`: **202 -> 205 / 209 (+3 net strict exact, +6 -3, +799 B, 93.9% -> 95.7%)** (same 6 gained, same 3 unit-size shifts).
+- `client.so` `saverestore.o` (`snap/int4`, `.r3f`): **291 -> 296 / 307 (+5 strict exact, -0, +3,077 B, 35,621 -> 38,698 / 39,787 B,
+  88.8% -> 97.3%)** — bonus win! Gained: `CSave::WriteHeader` (336 B), `CSave::WriteGameField` (789 B), `CRestore::ReadFields`
+  (864 B), `CRestore::ReadString` (176 B), `CRestore::ReadGameField` (912 B).
+- All other `saverestoretypes.h` includers tested across all 4 modules are **`dis_same sym_same sec_same`** (0 regressions):
+  - `engine_srv.so` (`snap/er3`): `host.o` (50 non-debug secs), `sv_main.o` (280 secs) (`engine_srv` does not compile `host_saverestore.cpp`).
+  - `engine.so` (`snap/er3`): `host_saverestore.o` (416 secs), `host.o` (241 secs), `sv_main.o` (292 secs).
+  - `server_srv.so` (`snap/int4`): `saverestore_gamedll.o` (23 secs), `physics_saverestore.o` (337 secs), `triggers.o` (1,358 secs), `gameinterface.o` (608 secs).
+  - `client.so` (`snap/int4`): `cdll_client_int.o` (408 secs), `physics_saverestore.o` (461 secs), `view_effects.o` (295 secs).
+
+0 regressions across non-`saverestore` callers; **+8 net strict exact (+3,876 B)** across `server_srv.so` and `client.so`.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table

@@ -161,16 +161,20 @@ bool CHUDAutoAim::ShouldDraw( void )
 	if ( !pPlayer || pPlayer->IsWeaponLowered() )
 		return false;
 
-	bool bRet = false;
-	if ( gpGlobals->maxClients <= 1 )
+	if ( gpGlobals->maxClients > 1 )
+		return false;
+
+	ConVarRef autoaim_enabled( "sk_autoaim_enabled" );
+	if ( !autoaim_enabled.IsValid() || !autoaim_enabled.GetBool() )
+		return false;
+
+	if ( !hud_draw_active_reticle.GetBool() )
 	{
-		ConVarRef autoaim_enabled( "sk_autoaim_enabled" );
-		if ( autoaim_enabled.IsValid() && autoaim_enabled.GetBool() )
-		{
-			bRet = ( (hud_draw_fixed_reticle.GetBool() || hud_draw_active_reticle.GetBool()) && CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage() );
-		}
+		if ( !hud_draw_fixed_reticle.GetBool() )
+			return false;
 	}
-	return bRet;
+
+	return CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage();
 }
 #line 162
 
