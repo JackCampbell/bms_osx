@@ -185,6 +185,11 @@ public:
 		m_pPhase = NULL;
 	}
 
+	virtual ~CHudBootUpSequence()
+	{
+		ClearPanels();
+	}
+
 	virtual void Init();
 	virtual void LevelShutdown();
 	virtual bool ShouldDraw() { return !m_bFinished; }
@@ -299,9 +304,12 @@ void ScrollTextLabel::ApplySettings( KeyValues *inResourceData )
 	BaseClass::ApplySettings( inResourceData );
 
 	SizeToContents();
-	m_flStartTime = gpGlobals->curtime + m_flScrollStartTime;
+	m_flStartTime = m_flScrollStartTime + gpGlobals->curtime;
 	if ( m_bSelfFade )
-		GetAnimationController()->RunAnimationCommand( this, "Alpha", 0.0f, m_flFadeDelay, m_flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
+	{
+		AnimationController *pController = GetAnimationController();
+		pController->RunAnimationCommand( this, "Alpha", 0.0f, m_flFadeDelay, m_flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
+	}
 }
 
 void CBootUpSequenceActivation::OnThink()

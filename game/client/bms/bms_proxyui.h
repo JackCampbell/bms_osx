@@ -242,7 +242,7 @@ public:
 	void SetBackgroundBlur( bool bEnabled );
 	void RequestKeyCapture();
 	void CancelKeyCapture();
-	bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+	unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
 	unsigned int LoadShareableTextureLock();
 	void ShowCharacterPreview( const char *pModel, int nSkin, float flYaw, int x, int y, int w, int h );
 	void SetCharacterPreviewOpacity( float flOpacity );

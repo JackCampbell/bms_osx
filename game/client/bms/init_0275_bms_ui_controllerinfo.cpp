@@ -39,7 +39,7 @@ public:
 	virtual bool IsInGame();
 	virtual bool IsInMultiplayerMode();
 	virtual bool IsLevelMainMenuBackground();
-	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
 	virtual unsigned int LoadShareableTextureLock();
 	virtual void WriteHostMultiplayerSettings();
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels );
@@ -548,7 +548,7 @@ void ProxyUIEngineClient::HideCharacterPreview()
 	GetProxyUIRootPanel()->HideCharacterPreview();
 }
 
-bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
 	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
 }
@@ -1685,6 +1685,8 @@ static void JoinTeam( int nTeam )
 		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
 }
 
+static void HandleOnScreenKeyboardRequested( KeyValues *pMessageKV );
+
 void ProxyUIEngineClient::SendMessage( const char *pMessage )
 {
 	KeyValues *pMessageKV = ProxyUI_ParseMessage( pMessage );
@@ -1756,23 +1758,7 @@ void ProxyUIEngineClient::SendMessage( const char *pMessage )
 	}
 	else if ( !strcmp( pszId, "onScreenKeyboardRequested" ) )
 	{
-		ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
-		if ( pSteamUtils && ( pSteamUtils->IsSteamRunningOnSteamDeck() ||
-			( pSteamUtils->IsSteamInBigPictureMode() && pMessageKV->GetBool( "isControllerUsed" ) ) ) )
-		{
-			const char *pszMode = pMessageKV->GetString( "mode", "" );
-			EFloatingGamepadTextInputMode eMode = k_EFloatingGamepadTextInputModeModeSingleLine;
-			if ( !strcmp( pszMode, "multipleLines" ) )
-				eMode = k_EFloatingGamepadTextInputModeModeMultipleLines;
-			else if ( !strcmp( pszMode, "email" ) )
-				eMode = k_EFloatingGamepadTextInputModeModeEmail;
-			else if ( !strcmp( pszMode, "numeric" ) )
-				eMode = k_EFloatingGamepadTextInputModeModeNumeric;
-			if ( pSteamUtils->ShowFloatingGamepadTextInput( eMode, pMessageKV->GetInt( "x" ), pMessageKV->GetInt( "y" ), pMessageKV->GetInt( "width" ), pMessageKV->GetInt( "height" ) ) )
-				BMSGameUI()->ReleaseHeldKeys();
-			else
-				DevMsg( "Steam's on-screen keyboard did not open.\n" );
-		}
+		HandleOnScreenKeyboardRequested( pMessageKV );
 	}
 	else if ( !strcmp( pszId, "setBackgroundBlur" ) )
 	{
@@ -1787,6 +1773,29 @@ void ProxyUIEngineClient::SendMessage( const char *pMessage )
 		DevMsg( 2, "Unknown UI message \"%s\"\n", pszId );
 	}
 	pMessageKV->deleteThis();
+}
+
+static void HandleOnScreenKeyboardRequested( KeyValues *pMessageKV )
+{
+	ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
+	if ( pSteamUtils && ( pSteamUtils->IsSteamRunningOnSteamDeck() ||
+		( pSteamUtils->IsSteamInBigPictureMode() && pMessageKV->GetBool( "isControllerUsed" ) ) ) )
+	{
+		const char *pszMode = pMessageKV->GetString( "mode", "" );
+		EFloatingGamepadTextInputMode eMode = k_EFloatingGamepadTextInputModeModeSingleLine;
+		if ( !strcmp( pszMode, "multipleLines" ) )
+			eMode = k_EFloatingGamepadTextInputModeModeMultipleLines;
+		else if ( !strcmp( pszMode, "email" ) )
+			eMode = k_EFloatingGamepadTextInputModeModeEmail;
+		else if ( !strcmp( pszMode, "numeric" ) )
+			eMode = k_EFloatingGamepadTextInputModeModeNumeric;
+		if ( !pSteamUtils->ShowFloatingGamepadTextInput( eMode, pMessageKV->GetInt( "x" ), pMessageKV->GetInt( "y" ), pMessageKV->GetInt( "width" ), pMessageKV->GetInt( "height" ) ) )
+		{
+			DevMsg( "Steam's on-screen keyboard did not open.\n" );
+			return;
+		}
+		BMSGameUI()->ReleaseHeldKeys();
+	}
 }
 
 void ProxyUIEngineClient::WriteHostMultiplayerSettings()

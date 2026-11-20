@@ -36,10 +36,10 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 class CHudCrosshair : public CHudElement, public vgui::Panel
 {
-	DECLARE_CLASS_SIMPLE( CHudCrosshair, vgui::Panel );
+	DECLARE_CLASS_SIMPLE( CHudCrosshair, Panel );
 public:
 	CHudCrosshair( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "HudCrosshair" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_CROSSHAIR | HIDEHUD_NEEDSUIT );
 	}

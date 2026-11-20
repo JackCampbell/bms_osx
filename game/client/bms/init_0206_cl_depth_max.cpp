@@ -60,12 +60,7 @@ CLIENTEFFECT_REGISTER_END()
 
 static CBlackMesaViewRender g_BlackMesaViewRender;
 
-FORCEINLINE void SetMaterialVarFloat( IMaterial *pMaterial, const char *pszVarName, float flValue )
-{
-	IMaterialVar *pVar = pMaterial->FindVar( pszVarName, NULL );
-	if ( pVar )
-		pVar->SetFloatValue( flValue );
-}
+static void SetMaterialVarFloat( IMaterial *pMaterial, const char *pszVarName, float flValue );
 
 #define UPDATE_HUD_ELEMENT_VISIBILITY() \
 	for ( int i = 0; i < gHUD.m_HudList.Count(); i++ ) \
@@ -292,4 +287,11 @@ bool CBlackMesaViewRender::IsScopeZoomed()
 void CBlackMesaViewRender::SetScopeZoomed( bool bZoomed )
 {
 	m_bScopeZoomed = bZoomed;
+}
+
+static void SetMaterialVarFloat( IMaterial *pMaterial, const char *pszVarName, float flValue )
+{
+	IMaterialVar *pVar = pMaterial->FindVar( pszVarName, NULL );
+	if ( pVar )
+		pVar->SetFloatValue( flValue );
 }

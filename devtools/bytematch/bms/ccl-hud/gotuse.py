@@ -7,7 +7,7 @@ import bisect, re, struct, subprocess, sys
 from elftools.elf.elffile import ELFFile
 
 R = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3e'
 GOT = 0xc28ff4
 
 e = ELFFile(open(R, 'rb'))

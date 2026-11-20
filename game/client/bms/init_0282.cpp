@@ -1058,17 +1058,13 @@ void CBlackMesaScoreboardDialog::UpdateLayout()
 	int footerTall = BmsUI_YRes( 16 );
 	m_iContentTall = PaintRows( false, wide );
 
-	int listTall;
-	if ( ScreenHeight() - y - BmsUI_YRes( 130 ) - headerTall - footerTall < BmsUI_YRes( 32 ) * 3 )
-		listTall = BmsUI_YRes( 32 ) * 3;
-	else
-		listTall = ScreenHeight() - y - BmsUI_YRes( 130 ) - headerTall - footerTall;
+	int listTall = MAX( BmsUI_YRes( 32 ) * 3, ScreenHeight() - y - BmsUI_YRes( 130 ) - headerTall - footerTall );
 	listTall = MIN( listTall, m_iContentTall );
 
-	SetBounds( ( ScreenWidth() - wide ) / 2, y, wide, footerTall + headerTall + listTall );
+	SetBounds( ( ScreenWidth() - wide ) / 2, y, wide, headerTall + listTall + footerTall );
 	m_pPlayerList->SetBounds( 0, headerTall, wide, listTall );
 
-	m_iScrollOffset = clamp( m_iScrollOffset, 0, MAX( m_iContentTall - listTall, 0 ) );
+	m_iScrollOffset = clamp( m_iScrollOffset, 0, MAX( 0, m_iContentTall - listTall ) );
 }
 
 void CBlackMesaScoreboardDialog::PerformLayout()

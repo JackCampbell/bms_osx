@@ -363,7 +363,7 @@ void ProxyUIRootPanel::CancelKeyCapture()
 	BMSGameUI()->GetInput()->SetMouseCapture( GetVPanel() );
 }
 
-bool ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+unsigned int ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
 	return BMSGameUI()->GetSurface()->CompareExchangeTextureShareableLock( m_nTextureID, nExchange, nComparand );
 }
