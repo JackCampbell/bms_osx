@@ -1405,8 +1405,11 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 		}
 	}
 
-#line 1297
-	if ( info.GetDamageType() & (DMG_VEHICLE|DMG_CRUSH) )
+	CTakeDamageInfo newinfo = info;
+	newinfo.SetDamageForce( vecClampedForce );
+
+	if ( newinfo.GetDamageType() & DMG_CRUSH )
+#line 1298
 	{
 		// if the entity was killed by physics or a vehicle, move to the vphysics shadow position before creating the ragdoll.
 		SyncAnimatingWithPhysics( pAnimating );
@@ -1428,7 +1431,7 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 
 	// NOTE: This currently is only necessary to prevent manhacks from
 	// colliding with server ragdolls they kill
-	pRagdoll->SetKiller( info.GetInflictor() );
+	pRagdoll->SetKiller( newinfo.GetInflictor() );
 	pRagdoll->SetSourceClassName( pAnimating->GetClassname() );
 
 	// NPC_STATE_DEAD npc's will have their COND_IN_PVS cleared, so this needs to force SetupBones to happen
@@ -1502,37 +1505,8 @@ CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, con
 	pAnimating->DrawRawSkeleton( pBoneToWorld, BONE_USED_BY_ANYTHING, true, 20, false );
 	pAnimating->DrawRawSkeleton( pBoneToWorldNext, BONE_USED_BY_ANYTHING, true, 20, true );
 #endif
-	// Is this a vehicle / NPC collision?
-	if ( (info.GetDamageType() & DMG_VEHICLE) && pAnimating->MyNPCPointer() )
-	{
-		// init the ragdoll with no forces
-		pRagdoll->InitRagdoll( vec3_origin, -1, vec3_origin, pBoneToWorld, pBoneToWorldNext, dt, collisionGroup, true );
-
-		// apply vehicle forces
-		// Get a list of bones with hitboxes below the plane of impact
-		int boxList[128];
-		Vector normal(0,0,-1);
-		int count = pAnimating->GetHitboxesFrontside( boxList, ARRAYSIZE(boxList), normal, DotProduct( normal, info.GetDamagePosition() ) );
-		
-		// distribute force over mass of entire character
-		float massScale = Studio_GetMass(pAnimating->GetModelPtr());
-		massScale = clamp( massScale, 1.f, 1.e4f );
-		massScale = 1.f / massScale;
-
-		// distribute the force
-		// BUGBUG: This will hit the same bone twice if it has two hitboxes!!!!
-		ragdoll_t *pRagInfo = pRagdoll->GetRagdoll();
-		for ( int i = 0; i < count; i++ )
-		{
-			int physBone = pAnimating->GetPhysicsBone( pAnimating->GetHitboxBone( boxList[i] ) );
-			IPhysicsObject *pPhysics = pRagInfo->list[physBone].pObject;
-			pPhysics->ApplyForceCenter( vecClampedForce * pPhysics->GetMass() * massScale );
-		}
-	}
-	else
-	{
-		pRagdoll->InitRagdoll( vecClampedForce, forceBone, info.GetDamagePosition(), pBoneToWorld, pBoneToWorldNext, dt, collisionGroup, true );
-	}
+	pRagdoll->InitRagdoll( newinfo.GetDamageForce(), forceBone, newinfo.GetDamagePosition(), pBoneToWorld, pBoneToWorldNext, dt, collisionGroup, true );
+#line 1424
 
 	// Are we dissolving?
 	if ( pAnimating->IsDissolving() )

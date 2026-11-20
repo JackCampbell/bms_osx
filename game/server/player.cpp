@@ -289,6 +289,8 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_vecCameraPVSOrigin, FIELD_POSITION_VECTOR ),
 
 	DEFINE_FIELD( m_hUseEntity, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_bDuckEnabled, FIELD_BOOLEAN ),
+#line 292
 	DEFINE_FIELD( m_iTrain, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iRespawnFrames, FIELD_FLOAT ),
 	DEFINE_FIELD( m_afPhysicsFlags, FIELD_INTEGER ),
@@ -382,8 +384,10 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_vecWaterJumpVel, FIELD_VECTOR ),
 	DEFINE_FIELD( m_nImpulse, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flSwimSoundTime, FIELD_TIME ),
+	DEFINE_FIELD( m_bHasWalkMovedSinceLastJump, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_vecLadderNormal, FIELD_VECTOR ),
-
+	DEFINE_FIELD( m_ladderSurfaceProps, FIELD_INTEGER ),
+#line 387
 	DEFINE_FIELD( m_flFlashTime, FIELD_TIME ),
 	DEFINE_FIELD( m_nDrownDmgRate, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iSuicideCustomKillFlags, FIELD_INTEGER ),
@@ -415,7 +419,9 @@ BEGIN_DATADESC( CBasePlayer )
 	DEFINE_FIELD( m_flOldPlayerViewOffsetZ, FIELD_FLOAT ),
 	DEFINE_FIELD( m_bPlayerUnderwater, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_hViewEntity, FIELD_EHANDLE ),
-
+	DEFINE_FIELD( m_bShouldDrawPlayerWhileUsingViewEntity, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_quickSwitchFire_originalWeapon, FIELD_INTEGER ),
+#line 419
 	DEFINE_FIELD( m_hConstraintEntity, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_vecConstraintCenter, FIELD_VECTOR ),
 	DEFINE_FIELD( m_flConstraintRadius, FIELD_FLOAT ),
@@ -4524,110 +4530,106 @@ void CBasePlayer::PostThink()
 {
 	m_vecSmoothedVelocity = m_vecSmoothedVelocity * SMOOTHING_FACTOR + GetAbsVelocity() * ( 1 - SMOOTHING_FACTOR );
 
-	if ( !g_fGameOver && !m_iPlayerLocked )
+	if ( IsAlive() )
 	{
-		if ( IsAlive() )
-		{
-			// set correct collision bounds (may have changed in player movement code)
-			VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Bounds" );
-			if ( GetFlags() & FL_DUCKING )
-			{
-				SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
+		// set correct collision bounds (may have changed in player movement code)
+		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Bounds" );
+		UpdateCollisionBounds();
+		VPROF_SCOPE_END();
+
+		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Use" );
+		// Handle controlling an entity
+		if ( m_hUseEntity != NULL )
+		{ 
+			// if they've moved too far from the gun, or deployed another weapon, unuse the gun
+			if ( m_hUseEntity->OnControls( this ) && 
+				( !GetActiveWeapon() || GetActiveWeapon()->IsEffectActive( EF_NODRAW ) ||
+				( GetActiveWeapon()->GetActivity() == ACT_VM_HOLSTER ) 
+#ifdef PORTAL // Portalgun view model stays up when holding an object -Jeep
+				|| FClassnameIs( GetActiveWeapon(), "weapon_portalgun" ) 
+#endif //#ifdef PORTAL			
+				) )
+			{  
+				m_hUseEntity->Use( this, this, USE_SET, 2 );	// try fire the gun
+#line 4547
 			}
 			else
 			{
-				SetCollisionBounds( VEC_HULL_MIN, VEC_HULL_MAX );
+				// they've moved off the controls
+				ClearUseEntity();
 			}
-			VPROF_SCOPE_END();
+		}
+		VPROF_SCOPE_END();
 
-			VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Use" );
-			// Handle controlling an entity
-			if ( m_hUseEntity != NULL )
-			{ 
-				// if they've moved too far from the gun, or deployed another weapon, unuse the gun
-				if ( m_hUseEntity->OnControls( this ) && 
-					( !GetActiveWeapon() || GetActiveWeapon()->IsEffectActive( EF_NODRAW ) ||
-					( GetActiveWeapon()->GetActivity() == ACT_VM_HOLSTER ) 
-	#ifdef PORTAL // Portalgun view model stays up when holding an object -Jeep
-					|| FClassnameIs( GetActiveWeapon(), "weapon_portalgun" ) 
-	#endif //#ifdef PORTAL			
-					) )
-				{  
-					m_hUseEntity->Use( this, this, USE_SET, 2 );	// try fire the gun
-				}
-				else
-				{
-					// they've moved off the controls
-					ClearUseEntity();
-				}
+		// do weapon stuff
+		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-ItemPostFrame" );
+		ItemPostFrame();
+		VPROF_SCOPE_END();
+
+		if ( GetFlags() & FL_ONGROUND )
+		{		
+			if (m_Local.m_flFallVelocity > 64 && !g_pGameRules->IsMultiplayer())
+			{
+				CSoundEnt::InsertSound ( SOUND_PLAYER, GetAbsOrigin(), m_Local.m_flFallVelocity, 0.2, this );
+				// Msg( "fall %f\n", m_Local.m_flFallVelocity );
 			}
-			VPROF_SCOPE_END();
-
-			// do weapon stuff
-			VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-ItemPostFrame" );
-			ItemPostFrame();
-			VPROF_SCOPE_END();
-
-			if ( GetFlags() & FL_ONGROUND )
-			{		
-				if (m_Local.m_flFallVelocity > 64 && !g_pGameRules->IsMultiplayer())
-				{
-					CSoundEnt::InsertSound ( SOUND_PLAYER, GetAbsOrigin(), m_Local.m_flFallVelocity, 0.2, this );
-					// Msg( "fall %f\n", m_Local.m_flFallVelocity );
-				}
-				m_Local.m_flFallVelocity = 0;
-			}
-
-			// select the proper animation for the player character	
-			VPROF( "CBasePlayer::PostThink-Animation" );
-			// If he's in a vehicle, sit down
-			if ( IsInAVehicle() )
-				SetAnimation( PLAYER_IN_VEHICLE );
-			else if (!GetAbsVelocity().x && !GetAbsVelocity().y)
-				SetAnimation( PLAYER_IDLE );
-			else if ((GetAbsVelocity().x || GetAbsVelocity().y) && ( GetFlags() & FL_ONGROUND ))
-				SetAnimation( PLAYER_WALK );
-			else if (GetWaterLevel() > 1)
-				SetAnimation( PLAYER_WALK );
+			m_Local.m_flFallVelocity = 0;
 		}
 
-		// Don't allow bogus sequence on player
-		if ( GetSequence() == -1 )
-		{
-			SetSequence( 0 );
-		}
-
-		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-StudioFrameAdvance" );
-		StudioFrameAdvance();
-		VPROF_SCOPE_END();
-
-		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-DispatchAnimEvents" );
-		DispatchAnimEvents( this );
-		VPROF_SCOPE_END();
-
-		SetSimulationTime( gpGlobals->curtime );
-
-		//Let the weapon update as well
-		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Weapon_FrameUpdate" );
-		Weapon_FrameUpdate();
-		VPROF_SCOPE_END();
-
-		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-UpdatePlayerSound" );
-		UpdatePlayerSound();
-		VPROF_SCOPE_END();
-
-		if ( m_bForceOrigin )
-		{
-			SetLocalOrigin( m_vForcedOrigin );
-			SetLocalAngles( m_Local.m_vecPunchAngle );
-			m_Local.m_vecPunchAngle = RandomAngle( -25, 25 );
-			m_Local.m_vecPunchAngleVel.Init();
-		}
-
-		VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-PostThinkVPhysics" );
-		PostThinkVPhysics();
-		VPROF_SCOPE_END();
+		// select the proper animation for the player character	
+		VPROF( "CBasePlayer::PostThink-Animation" );
+		// If he's in a vehicle, sit down
+		if ( IsInAVehicle() )
+			SetAnimation( PLAYER_IN_VEHICLE );
+		else if (!GetAbsVelocity().x && !GetAbsVelocity().y)
+			SetAnimation( PLAYER_IDLE );
+		else if ((GetAbsVelocity().x || GetAbsVelocity().y) && ( GetFlags() & FL_ONGROUND ))
+			SetAnimation( PLAYER_WALK );
+		else if (GetWaterLevel() > 1)
+			SetAnimation( PLAYER_WALK );
 	}
+	else
+	{
+		m_nImpulse = 0;
+	}
+
+	// Don't allow bogus sequence on player
+	if ( GetSequence() == -1 )
+	{
+		SetSequence( 0 );
+	}
+
+	VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-StudioFrameAdvance" );
+	StudioFrameAdvance();
+	VPROF_SCOPE_END();
+
+	VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-DispatchAnimEvents" );
+	DispatchAnimEvents( this );
+	VPROF_SCOPE_END();
+
+	SetSimulationTime( gpGlobals->curtime );
+
+	//Let the weapon update as well
+	VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-Weapon_FrameUpdate" );
+	Weapon_FrameUpdate();
+	VPROF_SCOPE_END();
+
+	VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-UpdatePlayerSound" );
+	UpdatePlayerSound();
+	VPROF_SCOPE_END();
+
+	if ( m_bForceOrigin )
+	{
+		SetLocalOrigin( m_vForcedOrigin );
+		SetLocalAngles( m_Local.m_vecPunchAngle );
+		m_Local.m_vecPunchAngle = RandomAngle( -25, 25 );
+		m_Local.m_vecPunchAngleVel.Init();
+	}
+
+	VPROF_SCOPE_BEGIN( "CBasePlayer::PostThink-PostThinkVPhysics" );
+	PostThinkVPhysics();
+	VPROF_SCOPE_END();
+#line 4642
 
 #if !defined( NO_ENTITY_PREDICTION )
 	// Even if dead simulate entities
@@ -4806,9 +4808,7 @@ USES AND SETS GLOBAL g_pLastSpawn
 CBaseEntity *CBasePlayer::EntSelectSpawnPoint()
 {
 	CBaseEntity *pSpot;
-	edict_t		*player;
-
-	player = edict();
+#line 4823
 
 // choose a info_player_deathmatch point
 	if (g_pGameRules->IsCoOp())
@@ -4833,34 +4833,46 @@ CBaseEntity *CBasePlayer::EntSelectSpawnPoint()
 
 		do 
 		{
-			if ( pSpot )
-			{
-				// check if pSpot is valid
-				if ( g_pGameRules->IsSpawnPointValid( pSpot, this ) )
-				{
-					if ( pSpot->GetLocalOrigin() == vec3_origin )
-					{
-						pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
-						continue;
-					}
+			// check if pSpot is valid and not at the map origin
+			if ( pSpot && g_pGameRules->IsSpawnPointValid( pSpot, this, true ) && pSpot->GetLocalOrigin() != vec3_origin )
+				goto ReturnSpot;
 
-					// if so, go to pSpot
-					goto ReturnSpot;
-				}
-			}
+#line 4862
 			// increment pSpot
 			pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
 		} while ( pSpot != pFirstSpot ); // loop if we're not back to the start
 
+		do 
+		{
+			if ( pSpot && g_pGameRules->IsSpawnPointValid( pSpot, this, false ) && pSpot->GetLocalOrigin() != vec3_origin )
+				goto ReturnSpot;
+
+			pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
+		} while ( pSpot != pFirstSpot );
+
+#line 4866
 		// we haven't found a place to spawn yet,  so kill any guy at the first spawn point and spawn there
 		if ( pSpot )
 		{
-			CBaseEntity *ent = NULL;
-			for ( CEntitySphereQuery sphere( pSpot->GetAbsOrigin(), 128 ); (ent = sphere.GetCurrentEntity()) != NULL; sphere.NextEntity() )
+			if ( GetTeamNumber() != TEAM_SPECTATOR )
 			{
-				// if ent is a client, kill em (unless they are ourselves)
-				if ( ent->IsPlayer() && !(ent->edict() == player) )
-					ent->TakeDamage( CTakeDamageInfo( GetContainingEntity(INDEXENT(0)), GetContainingEntity(INDEXENT(0)), 300, DMG_GENERIC ) );
+				Vector vecMins = GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
+				Vector vecMaxs = GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
+
+				CBaseEntity *pList[32];
+				CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );
+				int count = UTIL_EntitiesInBox( vecMins, vecMaxs, &boxEnum );
+				for ( int i = 0; i < count; i++ )
+				{
+					// if ent is a client, kill em (unless they are ourselves)
+					if ( pList[i]->IsPlayer() && pList[i]->entindex() != entindex() )
+					{
+						CTakeDamageInfo info( pList[i], pList[i], 9999.9f, DMG_AIRBOAT );
+						info.SetDamageCustom( 2 );
+						pList[i]->TakeDamage( info );
+					}
+				}
+#line 4875
 			}
 			goto ReturnSpot;
 		}
@@ -7014,7 +7026,7 @@ QAngle CBasePlayer::AutoaimDeflection( Vector &vecSrc, autoaim_params_t &params 
 		// Autoaim detected a target for us. Aim automatically at its bodytarget.
 		params.m_hAutoAimEntity.Set(bestent);
 		params.m_vecAutoAimDir = bestdir;
-		params.m_vecAutoAimPoint = bestent->BodyTarget( vecSrc, false );
+		params.m_vecAutoAimPoint = bestent->GetAutoAimCenter();
 		params.m_bAutoAimAssisting = true;
 
 		return bestang;
