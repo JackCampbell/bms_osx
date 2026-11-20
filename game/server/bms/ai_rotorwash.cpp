@@ -140,7 +140,7 @@ bool CAI_RotorWash::DidPush( washentity_t *pWash, const Vector &vecWashOrigin )
 
 	// Push it away from the center of the wash
 	float flMass = pPhysObject->GetMass();
-	flMass = MIN( flMass, 30.0f );
+	flMass = Min( flMass, 30.0f );
 
 	Vector vecForce = (0.015f / 0.1f) * flWashAmount * flMass * vecToSpot * phys_pushscale.GetFloat();
 	pEntity->VPhysicsTakeDamage( CTakeDamageInfo( GetOuter(), GetOuter(), vecForce, vecWashOrigin, flWashAmount, DMG_BLAST ) );
