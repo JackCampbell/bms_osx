@@ -5131,18 +5131,20 @@ int CNPC_Gonarch::SelectScheduleMapCCrystalCaves()
 				{
 					nWeight = dev_gnwt_Charge.GetInt() / 2;
 				}
-				else if ( myParams.m_iZone < 4 )
-				{
-					nWeight = dev_gnwt_Charge.GetInt();
-				}
-				else
+				else if ( myParams.m_iZone > 3 )
 				{
 					nWeight = dev_gnwt_Charge.GetInt() * 2.0;
 					if ( myParams.m_flEnemyDist > 2200 )
 						nWeight *= 2.0f;
 				}
+				else
+				{
+					nWeight = dev_gnwt_Charge.GetInt();
+				}
 			}
-			iWeights[GON_ATK_CHARGE] += (int)( nWeight * ( bEnemyOccluded ? 0.65f : 1.0f ) );
+			if ( bEnemyOccluded )
+				nWeight *= 0.65f;
+			iWeights[GON_ATK_CHARGE] += nWeight;
 		}
 
 		iWeights[GON_ATK_CHASE] += (int)( dev_gnwt_Chase.GetInt() * ( ( !bEnemyOccluded || myParams.m_flHPLost >= 2.0f || myParams.m_iZone < 3 ) ? 1.0f : 2.0f ) );
