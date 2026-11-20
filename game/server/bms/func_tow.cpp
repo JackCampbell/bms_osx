@@ -44,36 +44,37 @@ public:
 private:
 	bool HasMissile()
 	{
-		if ( !m_hDynamicProp )
-			return false;
-
-		int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
-		if ( iBodygroup == -1 )
-			return false;
-
-		return m_hDynamicProp->GetBodygroup( iBodygroup ) == 0;
+		if ( m_hDynamicProp )
+		{
+			int iBodygroup = m_hDynamicProp->FindBodygroupByName( "missile" );
+			if ( iBodygroup != -1 )
+			{
+				return m_hDynamicProp->GetBodygroup( iBodygroup ) == 0;
+			}
+		}
+		return false;
 	}
 
 	void UpdateLaserDot()
 	{
-		if ( !m_hDynamicProp || !m_hLaserDot )
-			return;
+		if ( m_hDynamicProp && m_hLaserDot )
+		{
+			int iAttachment = m_hDynamicProp->LookupAttachment( "laser" );
 
-		int iAttachment = m_hDynamicProp->LookupAttachment( "laser" );
+			Vector vecOrigin, vecForward;
+			if ( m_hDynamicProp->GetAttachment( iAttachment, vecOrigin, &vecForward, NULL, NULL ) )
+			{
+				trace_t tr;
+				CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
+				UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
 
-		Vector vecOrigin, vecForward;
-		if ( !m_hDynamicProp->GetAttachment( iAttachment, vecOrigin, &vecForward, NULL, NULL ) )
-			return;
+				CBaseEntity *pTarget = NULL;
+				if ( tr.DidHitNonWorldEntity() && tr.m_pEnt && tr.m_pEnt->m_takedamage != DAMAGE_NO )
+					pTarget = tr.m_pEnt;
 
-		trace_t tr;
-		CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
-		UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
-
-		CBaseEntity *pTarget = NULL;
-		if ( tr.DidHitNonWorldEntity() && tr.m_pEnt && tr.m_pEnt->m_takedamage != DAMAGE_NO )
-			pTarget = tr.m_pEnt;
-
-		m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+				m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+			}
+		}
 	}
 
 	CHandle< CDynamicProp > m_hDynamicProp;

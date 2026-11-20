@@ -193,23 +193,26 @@ CBotZombie::CBotZombie()
 
 void CBotZombie::DoClawAttack( int iEvent )
 {
-	if ( m_hMeleeTarget && m_hMeleeTarget->IsAlive() && IsRangeLessThan( m_hMeleeTarget, 35.0f ) )
+	if ( m_hMeleeTarget && m_hMeleeTarget->IsAlive() )
 	{
-		trace_t result;
-		NextBotTraceFilterIgnoreActors filter( this, COLLISION_GROUP_NONE );
-		UTIL_TraceLine( m_hMeleeTarget->EyePosition(), m_hMeleeTarget->WorldSpaceCenter(), MASK_SOLID_BRUSHONLY | CONTENTS_MONSTER, &filter, &result );
-
-		if ( result.fraction >= 1.0f && !result.startsolid )
+		if ( IsRangeLessThan( m_hMeleeTarget, 35.0f ) )
 		{
-			Vector forward;
-			AngleVectors( EyeAngles(), &forward );
+			trace_t result;
+			NextBotTraceFilterIgnoreActors filter( this, COLLISION_GROUP_NONE );
+			UTIL_TraceLine( m_hMeleeTarget->EyePosition(), m_hMeleeTarget->WorldSpaceCenter(), MASK_SOLID_BRUSHONLY | CONTENTS_MONSTER, &filter, &result );
 
-			CTakeDamageInfo info( this, this, iEvent == AE_ZOMBIE_ATTACK_BOTH ? 16.0f : 8.0f, DMG_CLUB );
-			CalculateMeleeDamageForce( &info, forward, Weapon_ShootPosition() );
-			m_hMeleeTarget->TakeDamage( info );
+			if ( result.fraction >= 1.0f && !result.startsolid )
+			{
+				Vector forward;
+				AngleVectors( EyeAngles(), &forward );
 
-			EmitSound( "npc_zombie.AttackHit" );
-			return;
+				CTakeDamageInfo info( this, this, iEvent == AE_ZOMBIE_ATTACK_BOTH ? 16.0f : 8.0f, DMG_CLUB );
+				CalculateMeleeDamageForce( &info, forward, Weapon_ShootPosition() );
+				m_hMeleeTarget->TakeDamage( info );
+
+				EmitSound( "npc_zombie.AttackHit" );
+				return;
+			}
 		}
 	}
 
