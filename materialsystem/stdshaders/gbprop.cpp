@@ -492,8 +492,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 	bool bDisableCSMLookup = ( info.m_nDisableCSMLookup != -1 ) && ( params[info.m_nDisableCSMLookup]->GetIntValue() != 0 );
 	bool bHasSelfIllum = !bHasFlashlight && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
-	bool bHasAlpha2Map = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
-						 IsTextureSet( info.m_nAlphaTest2Texture, params );
+	bool bAlphaTest2 = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 );
+	bool bHasAlpha2Map = bAlphaTest2 && IsTextureSet( info.m_nAlphaTest2Texture, params );
 	bool bHasBump = !bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
 	bool hasDiffuseLighting = bVertexLitGeneric && !bHasAlpha2Map;
 	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
@@ -1115,10 +1115,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				if ( flMax > 4.0f )
 				if ( nVertexShaderStaticLightingVariant != 2 )
 				{
-					float flScale = 1.0f / ( flMax * 0.25f );
-					vLightColor.x *= flScale;
-					vLightColor.y *= flScale;
-					vLightColor.z *= flScale;
+					vLightColor.AsVector3D() /= ( flMax / 4.0f );
 				}
 				DynamicCmdsOut.SetPixelShaderConstant( 64, vLightColor.Base(), 1 );
 			}

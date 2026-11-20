@@ -45,9 +45,10 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		bool bHasSelfIllum = false;
 		pContextData->m_bHasAlpha2Map = false;
 		if ( !pContextData->m_bTexturedPolys )
+		if ( IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) )
 		{
-			bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
-			pContextData->m_bHasAlpha2Map = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
+			bHasSelfIllum = true;
+			pContextData->m_bHasAlpha2Map = bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
 											IsTextureSet( info.m_nAlphaTest2Texture, params );
 		}
 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
@@ -68,7 +69,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		int nDetailTranslucencyTexture = -1;
 		if ( bHasDetailTexture )
 		{
-			if ( ( nDetailBlendMode == 6 ) && ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
+			if ( ( nDetailBlendMode == 6 ) )
+			if ( ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
 			{
 				nDetailBlendMode = 5;								// skip fancy threshold blending if ps2.0
 			}
@@ -113,7 +115,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER5, false );
 			}
 
-			if ( info.m_nVertexAlphaTest != -1 && params[info.m_nVertexAlphaTest]->GetIntValue() > 0 )
+			if ( info.m_nVertexAlphaTest != -1 )
+			if ( params[info.m_nVertexAlphaTest]->GetIntValue() > 0 )
 			{
 				bHasVertexAlpha = true;
 			}
@@ -164,7 +167,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			}
 
 			// Special morphed decal information
-			if ( bIsDecal && pContextData->m_bMorphing )
+			if ( bIsDecal )
+			if ( pContextData->m_bMorphing )
 			{
 				nTexCoordCount = 3;
 			}
@@ -296,9 +300,11 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER12, TEXTURE_BLACK );
 			}
 
+			bool hasBaseAlphaEnvmapMask = IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK );
+
 			ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, pContextData->m_bHasBump ? 6 : 9 );
 
-			float flSpecularInBaseAlpha = ( !bBlendTintByBaseAlpha && ( pContextData->m_bHasBump || !IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) && !bHasSelfIllum ) ? 1.0f : 0.0f;
+			float flSpecularInBaseAlpha = ( !bBlendTintByBaseAlpha && ( pContextData->m_bHasBump || !hasBaseAlphaEnvmapMask ) && !bHasSelfIllum ) ? 1.0f : 0.0f;
 			if ( !bHasDetailTexture )
 			{
 				fBlendFactor = 0.0f;
@@ -318,7 +324,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
 			}
-			if ( !pContextData->m_bHasAlpha2Map && IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
+			if ( !pContextData->m_bHasAlpha2Map )
+			if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
 			{
 				flWarpIndex += 64.0f;
 			}
@@ -384,7 +391,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			vGBufferParams.w = 0.0f;
 			if ( bIsAlphaTested || pContextData->m_bHasAlpha2Map )
 			{
-				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				if ( ( info.m_nAlphaTestReference != -1 ) )
+				if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
