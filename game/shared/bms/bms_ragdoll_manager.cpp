@@ -416,8 +416,8 @@ public:
 	virtual bool	ShouldSuppressRagdollCreation( C_BaseAnimating *pRagdoll, eBlackMesaRagdollType type );
 	virtual void	AddRagdoll( C_BaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 	{
-		RagdollList_t &list = m_Ragdolls[type];
 		RemoveRagdoll( pRagdoll, type );
+		RagdollList_t &list = m_Ragdolls[type];
 		m_iRagdollCount++;
 		list.AddToTail( pRagdoll );
 	}
@@ -463,15 +463,10 @@ public:
 		float flFrameTime = flCurTime - m_flLastUpdateTime;
 		float flFPS;
 		if ( flFrameTime > 0.0f )
-		{
-			m_flLastUpdateTime = flCurTime;
 			flFPS = 1.0f / flFrameTime;
-		}
 		else
-		{
 			flFPS = 60.0f;
-			m_flLastUpdateTime = flCurTime;
-		}
+		m_flLastUpdateTime = flCurTime;
 
 		if ( m_flFPS > 23.0f && flFPS < 15.0f )
 		{
@@ -538,14 +533,15 @@ public:
 
 		if ( g_debug_ragdoll_removal.GetBool() )
 		{
-			engine->Con_NPrintf( 20, "Ragdoll Manager [CLIENT]\n" );
-			engine->Con_NPrintf( 21, "%d simulated\n", m_iSimulatedRagdollCount );
-			engine->Con_NPrintf( 22, "%d count\n", m_iRagdollCount );
-			engine->Con_NPrintf( 23, "%d removed\n", m_iRemovedThisFrame );
+			int iLine = 20;
+			engine->Con_NPrintf( iLine++, "Ragdoll Manager [CLIENT]\n" );
+			engine->Con_NPrintf( iLine++, "%d simulated\n", m_iSimulatedRagdollCount );
+			engine->Con_NPrintf( iLine++, "%d count\n", m_iRagdollCount );
+			engine->Con_NPrintf( iLine++, "%d removed\n", m_iRemovedThisFrame );
 
 			for ( int i = 0; i < BLACKMESA_RAGDOLL_TYPE_COUNT; i++ )
 			{
-				engine->Con_NPrintf( 24 + i, "%d [%s]\n", m_Ragdolls[i].Count(), s_szDebugRagdollNames[i] );
+				engine->Con_NPrintf( iLine++, "%d [%s]\n", m_Ragdolls[i].Count(), s_szDebugRagdollNames[i] );
 			}
 		}
 	}
@@ -572,20 +568,18 @@ public:
 		Vector vecAbsMins = vMins + origin;
 		Vector vecAbsMaxs = vMaxs + origin;
 
-		if ( FrustumCache()->IsValid() )
-		{
-			Frustum_t frustum = FrustumCache()->m_Frustums[0];
-			bool bCulled = R_CullBox( vecAbsMins, vecAbsMaxs, frustum );
-			if ( bCulled )
-			{
-				if ( !g_debug_ragdoll_removal.GetBool() )
-					return true;
+		if ( !FrustumCache()->IsValid() )
+			return false;
 
+		Frustum_t frustum = FrustumCache()->m_Frustums[0];
+		if ( R_CullBox( vecAbsMins, vecAbsMaxs, frustum ) )
+		{
+			if ( g_debug_ragdoll_removal.GetBool() )
+			{
 				debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 5 );
 				debugoverlay->AddLineOverlay( origin, origin + Vector( 0, 0, 64 ), 0, 255, 0, true, 5 );
 			}
-
-			return bCulled;
+			return true;
 		}
 
 		return false;

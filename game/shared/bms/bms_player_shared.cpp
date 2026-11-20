@@ -771,8 +771,10 @@ void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &an
 #ifdef CLIENT_DLL
 	if ( !g_pGameRules->IsMultiplayer() || prediction->IsFirstTimePredicted() )
 	{
+		m_angRecoilSnap.x = angSnap.x;
+		m_angRecoilSnap.y = angSnap.y;
+		m_angRecoilSnap.z = 0.0f;
 		m_flRecoilSnapTime = 0.1f;
-		m_angRecoilSnap.Init( angSnap.x, angSnap.y, 0.0f );
 	}
 #endif
 #line 676
@@ -785,18 +787,21 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 		return;
 
 #ifdef CLIENT_DLL
-	if ( m_flRecoilSnapTime > FLT_EPSILON && IsLocalPlayer() )
+	if ( m_flRecoilSnapTime > FLT_EPSILON )
 	{
 		QAngle angView;
-		engine->GetViewAngles( angView );
-		if ( m_flRecoilSnapTime > FLT_EPSILON )
+		if ( IsLocalPlayer() )
 		{
-			float flDelta = Min( m_flRecoilSnapTime, gpGlobals->frametime );
-			m_flRecoilSnapTime -= flDelta;
-			angView[PITCH] += m_angRecoilSnap[PITCH] * flDelta * 10.0f;
-			angView[YAW] += m_angRecoilSnap[YAW] * flDelta * 10.0f;
+			engine->GetViewAngles( angView );
+			if ( m_flRecoilSnapTime > FLT_EPSILON )
+			{
+				float flDelta = Min( gpGlobals->frametime, m_flRecoilSnapTime );
+				angView[PITCH] += m_angRecoilSnap[PITCH] * ( flDelta * 10.0f );
+				angView[YAW] += m_angRecoilSnap[YAW] * ( flDelta * 10.0f );
+				m_flRecoilSnapTime -= flDelta;
+			}
+			engine->SetViewAngles( angView );
 		}
-		engine->SetViewAngles( angView );
 	}
 
 #endif

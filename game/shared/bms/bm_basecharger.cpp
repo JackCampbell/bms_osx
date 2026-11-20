@@ -328,27 +328,27 @@ void C_BaseCharger::UpdateClientSideAnimation( void )
 
 	float flCurTime = gpGlobals->curtime;
 	float flDelta = flCurTime - m_flAnimTime;
-	if ( 0.001f < flDelta )
+	if ( flDelta <= 0.001f )
+		return;
+
+	if ( m_flAnimTime == 0.0f )
+		flDelta = 0.0f;
+
+	float flTargetCycle = GetCycleForCharge( m_flCharge );
+	float flCycle = GetCycle();
+	if ( GetEmptyChargeCycle() > flTargetCycle + 0.001f )
 	{
-		if ( m_flAnimTime == 0.0f )
-			flDelta = 0.0f;
-
-		float flTargetCycle = GetCycleForCharge( m_flCharge );
-		float flCycle = GetCycle();
-		if ( GetEmptyChargeCycle() <= flTargetCycle + 0.001f )
-		{
-			flCycle += GetSequenceCycleRate( pStudioHdr, GetSequence() ) * flDelta;
-		}
-		else
-		{
-			float flAnimSpeed = cl_charger_animspeed.GetFloat();
-			flCycle = Approach( flTargetCycle, flCycle, flDelta * m_flChargeRate * flAnimSpeed );
-		}
-
-		m_flAnimTime = flCurTime;
-		SetCycle( flCycle );
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		float flAnimSpeed = cl_charger_animspeed.GetFloat();
+		flCycle = Approach( flTargetCycle, GetCycle(), flDelta * m_flChargeRate * flAnimSpeed );
 	}
+	else
+	{
+		flCycle += GetSequenceCycleRate( pStudioHdr, GetSequence() ) * flDelta;
+	}
+
+	m_flAnimTime = flCurTime;
+	SetCycle( flCycle );
+	InvalidatePhysicsRecursive( ANIMATION_CHANGED );
 }
 
 C_BaseCharger::C_BaseCharger()
