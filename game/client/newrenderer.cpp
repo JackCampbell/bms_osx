@@ -3195,11 +3195,13 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 {
 	static Color s_DefaultColor( 255, 0, 255, 255 );
 
+	bool bFound = false;
 	if ( m_pLightPresets )
 	{
 		KeyValues *pPreset = m_pLightPresets->FindKey( pszName );
 		if ( pPreset )
 		{
+			bFound = true;
 			if ( pColor )
 			{
 				KeyValues *pKey = pPreset->FindKey( "color" );
@@ -3233,7 +3235,10 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 					else if ( !stricmp( "FAST STROBE", pszStyle ) )
 						*pStyle = 4;
 					else if ( !stricmp( "GENTLE PULSE", pszStyle ) )
+					{
 						*pStyle = 5;
+						return;
+					}
 					else if ( !stricmp( "CANDLE 2", pszStyle ) )
 						*pStyle = 7;
 					else if ( !stricmp( "CANDLE 3", pszStyle ) )
@@ -3254,16 +3259,18 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 					*pStyle = 0;
 				}
 			}
-			return;
 		}
 	}
 
-	if ( pColor )
-		*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
-	if ( pIntensity )
-		*pIntensity = 2048.0f;
-	if ( pStyle )
-		*pStyle = 0;
+	if ( !bFound )
+	{
+		if ( pColor )
+			*reinterpret_cast< Color * >( pColor ) = s_DefaultColor;
+		if ( pIntensity )
+			*pIntensity = 2048.0f;
+		if ( pStyle )
+			*pStyle = 0;
+	}
 }
 
 void CNewRenderer::UpdateWholeSceneStats()
@@ -4019,7 +4026,8 @@ static void gb_point_spawn100( const CCommand &args )
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Vector vecOrigin = pPlayer->GetAbsOrigin();
+	Vector vecOrigin;
+	VectorCopy( pPlayer->GetAbsOrigin(), vecOrigin );
 	QAngle angles = pPlayer->GetAbsAngles();
 	if ( gb_point_spawn100_mode_xfire.GetBool() )
 	{
@@ -4028,16 +4036,14 @@ static void gb_point_spawn100( const CCommand &args )
 	}
 
 	VMatrix mat = SetupMatrixAngles( angles );
-	Vector vecForward = mat.GetForward();
-	Vector vecLeft = mat.GetLeft();
-	VectorNormalize( vecForward );
-	VectorNormalize( vecLeft );
+	Vector vecForward = mat.GetForward().Normalized();
+	Vector vecLeft = mat.GetLeft().Normalized();
 
+	int nIdx = 0;
 	for ( int i = 0; i < 10; i++ )
 	{
-		for ( int j = 0; j < 10; j++ )
+		for ( int j = 0; j < 10; j++, nIdx++ )
 		{
-			int nIdx = i * 10 + j;
 			s_pSpawnedLights[nIdx] = NULL;
 			s_pSpawnedLights[nIdx] = g_NewRenderer.CreateCodePointLight( 0 );
 			if ( !s_pSpawnedLights[nIdx] )
@@ -4118,7 +4124,8 @@ static void gb_point_spawn1002( const CCommand &args )
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Vector vecOrigin = pPlayer->GetAbsOrigin();
+	Vector vecOrigin;
+	VectorCopy( pPlayer->GetAbsOrigin(), vecOrigin );
 	QAngle angles = pPlayer->GetAbsAngles();
 	if ( gb_point_spawn100_mode_xfire.GetBool() )
 	{
@@ -4127,16 +4134,14 @@ static void gb_point_spawn1002( const CCommand &args )
 	}
 
 	VMatrix mat = SetupMatrixAngles( angles );
-	Vector vecForward = mat.GetForward();
-	Vector vecLeft = mat.GetLeft();
-	VectorNormalize( vecForward );
-	VectorNormalize( vecLeft );
+	Vector vecForward = mat.GetForward().Normalized();
+	Vector vecLeft = mat.GetLeft().Normalized();
 
+	int nIdx = 0;
 	for ( int i = 0; i < 10; i++ )
 	{
-		for ( int j = 0; j < 10; j++ )
+		for ( int j = 0; j < 10; j++, nIdx++ )
 		{
-			int nIdx = i * 10 + j;
 			s_pSpawnedLights2[nIdx] = NULL;
 			s_pSpawnedLights2[nIdx] = g_NewRenderer.CreateCodePointLight( 0 );
 			if ( !s_pSpawnedLights[nIdx] )
