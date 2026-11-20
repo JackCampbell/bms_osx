@@ -86,7 +86,7 @@ public:
 #endif
 	}
 public:
-	lightmappedreflective_ps20_Static_Index( )
+	lightmappedreflective_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBASETEXTURE = false;
@@ -141,7 +141,7 @@ public:
 #endif
 	}
 public:
-	lightmappedreflective_ps20_Dynamic_Index()
+	lightmappedreflective_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

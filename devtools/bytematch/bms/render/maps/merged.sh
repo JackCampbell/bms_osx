@@ -2,16 +2,18 @@
 # Print the name map to use for a render module: the symbol survey's map with this lane's
 # corrections (maps/<lib>.fix) overlaid, regenerated under obj_logs/maps/ when needed.
 # usage: merged.sh <lib>   (e.g. stdshader_dx9)
-# Base map: the round-3b survey map (<lib>.lnx.map.r3b); MAPV=r3 / MAPV=r2 select the older maps.
+# Base map: the round-3d survey map (<lib>.lnx.map.r3d); MAPV=r3c / r3b / r3 / r2 select the older maps.
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../../.." && pwd)
 S=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin
 lib=$1
-case ${MAPV:-r3b} in
+case ${MAPV:-r3d} in
   r2) base=$S/$lib.lnx.map; out=$SRC/obj_logs/maps/$lib.lnx.map ;;
   r3) base=$S/$lib.lnx.map.r3; out=$SRC/obj_logs/maps/$lib.lnx.map.r3 ;;
-  *) base=$S/$lib.lnx.map.r3b; out=$SRC/obj_logs/maps/$lib.lnx.map.r3b ;;
+  r3b) base=$S/$lib.lnx.map.r3b; out=$SRC/obj_logs/maps/$lib.lnx.map.r3b ;;
+  r3c) base=$S/$lib.lnx.map.r3c; out=$SRC/obj_logs/maps/$lib.lnx.map.r3c ;;
+  *) base=$S/$lib.lnx.map.r3d; out=$SRC/obj_logs/maps/$lib.lnx.map.r3d ;;
 esac
 fix=$HERE/$lib.fix
 [ -f "$fix" ] || { echo "$base"; exit 0; }

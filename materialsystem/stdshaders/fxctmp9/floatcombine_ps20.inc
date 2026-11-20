@@ -2,7 +2,7 @@
 class floatcombine_ps20_Static_Index
 {
 public:
-	floatcombine_ps20_Static_Index( )
+	floatcombine_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class floatcombine_ps20_Dynamic_Index
 {
 public:
-	floatcombine_ps20_Dynamic_Index()
+	floatcombine_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

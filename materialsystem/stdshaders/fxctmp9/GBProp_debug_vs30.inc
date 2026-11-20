@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	gbprop_debug_vs30_Static_Index( )
+	gbprop_debug_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bTREESWAY = false;
@@ -154,7 +154,7 @@ public:
 #endif
 	}
 public:
-	gbprop_debug_vs30_Dynamic_Index()
+	gbprop_debug_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

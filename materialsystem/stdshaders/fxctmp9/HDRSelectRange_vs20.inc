@@ -2,7 +2,7 @@
 class hdrselectrange_vs20_Static_Index
 {
 public:
-	hdrselectrange_vs20_Static_Index( )
+	hdrselectrange_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class hdrselectrange_vs20_Dynamic_Index
 {
 public:
-	hdrselectrange_vs20_Dynamic_Index()
+	hdrselectrange_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

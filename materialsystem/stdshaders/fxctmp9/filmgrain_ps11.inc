@@ -2,7 +2,7 @@
 class filmgrain_ps11_Static_Index
 {
 public:
-	filmgrain_ps11_Static_Index( )
+	filmgrain_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class filmgrain_ps11_Dynamic_Index
 {
 public:
-	filmgrain_ps11_Dynamic_Index()
+	filmgrain_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

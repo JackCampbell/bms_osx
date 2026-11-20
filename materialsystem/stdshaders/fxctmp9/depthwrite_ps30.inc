@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_ps30_Static_Index( )
+	depthwrite_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bALPHACLIP = true;
@@ -66,11 +66,11 @@ public:
 		return ( 1 * m_nALPHACLIP ) + ( 2 * m_nWRITECOLOR ) + 0;
 	}
 };
-#define shaderStaticTest_depthwrite_ps30 0
+#define shaderStaticTest_depthwrite_ps30 psh_forgot_to_set_static_ALPHACLIP + psh_forgot_to_set_static_WRITECOLOR + 0
 class depthwrite_ps30_Dynamic_Index
 {
 public:
-	depthwrite_ps30_Dynamic_Index()
+	depthwrite_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

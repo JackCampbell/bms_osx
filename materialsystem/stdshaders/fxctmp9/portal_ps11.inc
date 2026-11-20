@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	portal_ps11_Static_Index( )
+	portal_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMAXTEXTURESTAGES = false;
@@ -137,7 +137,7 @@ public:
 #endif
 	}
 public:
-	portal_ps11_Dynamic_Index()
+	portal_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bADDSTATIC = false;

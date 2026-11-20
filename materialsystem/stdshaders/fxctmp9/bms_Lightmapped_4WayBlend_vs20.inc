@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	bms_lightmapped_4wayblend_vs20_Static_Index( )
+	bms_lightmapped_4wayblend_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bSEAMLESS = false;
@@ -45,7 +45,7 @@ public:
 class bms_lightmapped_4wayblend_vs20_Dynamic_Index
 {
 public:
-	bms_lightmapped_4wayblend_vs20_Dynamic_Index()
+	bms_lightmapped_4wayblend_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

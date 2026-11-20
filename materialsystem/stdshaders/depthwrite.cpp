@@ -61,12 +61,8 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 	SHADER_DRAW
 	{
 		bool bAlphaClip = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST );
-		int nTreeSwayMode = 0;
-		if ( !r_treesway_force_off.GetBool() )
-		{
-			nTreeSwayMode = GetIntParam( TREESWAY, params, 0 );
-			nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
-		}
+		int nTreeSwayMode = r_treesway_force_off.GetBool() ? 0 : GetIntParam( TREESWAY, params, 0 );
+		nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
 		bool bWriteColor = GetIntParam( WRITE_PIXEL, params, 0 ) > 0;
 
 		SHADOW_STATE
@@ -179,11 +175,9 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
 
-			float vParms[4];
-			vParms[0] = 0.694f;
+			float vParms[4] = { 0.694f, 0.0f, 0.0f, 0.0f };
 			vParms[1] = viewport.m_flMinZ;
 			vParms[2] = viewport.m_flMaxZ;
-			vParms[3] = 0.0f;
 
 			if ( bAlphaClip )
 			{

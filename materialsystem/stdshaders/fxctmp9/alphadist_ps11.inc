@@ -2,7 +2,7 @@
 class alphadist_ps11_Static_Index
 {
 public:
-	alphadist_ps11_Static_Index( )
+	alphadist_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class alphadist_ps11_Dynamic_Index
 {
 public:
-	alphadist_ps11_Dynamic_Index()
+	alphadist_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

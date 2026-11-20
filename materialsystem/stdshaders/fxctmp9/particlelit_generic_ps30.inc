@@ -43,7 +43,7 @@ public:
 #endif
 	}
 public:
-	particlelit_generic_ps30_Static_Index()
+	particlelit_generic_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bHALFLAMBERT = false;
@@ -153,7 +153,7 @@ public:
 #endif
 	}
 public:
-	particlelit_generic_ps30_Dynamic_Index()
+	particlelit_generic_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bLIGHT_COMBO = false;

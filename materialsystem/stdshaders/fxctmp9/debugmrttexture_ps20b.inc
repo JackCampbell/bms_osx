@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	debugmrttexture_ps20b_Static_Index( )
+	debugmrttexture_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -70,7 +70,7 @@ public:
 class debugmrttexture_ps20b_Dynamic_Index
 {
 public:
-	debugmrttexture_ps20b_Dynamic_Index()
+	debugmrttexture_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

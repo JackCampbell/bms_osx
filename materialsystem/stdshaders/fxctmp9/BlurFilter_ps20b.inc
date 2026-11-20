@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	blurfilter_ps20b_Static_Index( )
+	blurfilter_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -91,7 +91,7 @@ public:
 #endif
 	}
 public:
-	blurfilter_ps20b_Dynamic_Index()
+	blurfilter_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bNEW_BLOOM = false;
@@ -109,7 +109,7 @@ public:
 		return ( 1 * m_nNEW_BLOOM ) + 0;
 	}
 };
-#define shaderDynamicTest_blurfilter_ps20b 0
+#define shaderDynamicTest_blurfilter_ps20b psh_forgot_to_set_dynamic_NEW_BLOOM + 0
 
 static const ShaderComboInformation_t s_DynamicComboArray_BlurFilter_ps20b[1] = 
 {

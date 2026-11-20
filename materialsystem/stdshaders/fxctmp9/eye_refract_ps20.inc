@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	eye_refract_ps20_Static_Index( )
+	eye_refract_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bFLASHLIGHT = false;
@@ -91,7 +91,7 @@ public:
 #endif
 	}
 public:
-	eye_refract_ps20_Dynamic_Index()
+	eye_refract_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bNUM_LIGHTS = false;

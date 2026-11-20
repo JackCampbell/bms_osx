@@ -690,7 +690,7 @@ BEGIN_VS_SHADER( Water_DX90,
 	{
 		bool bUsingGBuffer = UsingGBuffer( params );
 		bool bForward = g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95;
-		if ( !bForward && bUsingGBuffer )
+		if ( !bForward ) if ( bUsingGBuffer )
 		{
 			SHADOW_STATE
 			{

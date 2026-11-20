@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	downsample_nohdr_ps20b_Static_Index( )
+	downsample_nohdr_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bSRGB_ADAPTER = false;
@@ -95,7 +95,7 @@ public:
 class downsample_nohdr_ps20b_Dynamic_Index
 {
 public:
-	downsample_nohdr_ps20b_Dynamic_Index()
+	downsample_nohdr_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

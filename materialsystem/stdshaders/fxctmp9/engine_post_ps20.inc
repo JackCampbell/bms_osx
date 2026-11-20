@@ -2,7 +2,7 @@
 class engine_post_ps20_Static_Index
 {
 public:
-	engine_post_ps20_Static_Index( )
+	engine_post_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -102,7 +102,7 @@ public:
 #endif
 	}
 public:
-	engine_post_ps20_Dynamic_Index()
+	engine_post_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bAA_ENABLE = false;

@@ -2,7 +2,7 @@
 class bufferclearobeystencil_ps20_Static_Index
 {
 public:
-	bufferclearobeystencil_ps20_Static_Index( )
+	bufferclearobeystencil_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class bufferclearobeystencil_ps20_Dynamic_Index
 {
 public:
-	bufferclearobeystencil_ps20_Dynamic_Index()
+	bufferclearobeystencil_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

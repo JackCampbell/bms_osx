@@ -2,7 +2,7 @@
 class blurcombine_final_ps30_Static_Index
 {
 public:
-	blurcombine_final_ps30_Static_Index( )
+	blurcombine_final_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class blurcombine_final_ps30_Dynamic_Index
 {
 public:
-	blurcombine_final_ps30_Dynamic_Index()
+	blurcombine_final_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

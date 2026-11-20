@@ -2,7 +2,7 @@
 class csmshadowbuffer_vs30_Static_Index
 {
 public:
-	csmshadowbuffer_vs30_Static_Index( )
+	csmshadowbuffer_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class csmshadowbuffer_vs30_Dynamic_Index
 {
 public:
-	csmshadowbuffer_vs30_Dynamic_Index()
+	csmshadowbuffer_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

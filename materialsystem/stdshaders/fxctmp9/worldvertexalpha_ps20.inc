@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	worldvertexalpha_ps20_Static_Index( )
+	worldvertexalpha_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bPASS = false;
@@ -45,7 +45,7 @@ public:
 class worldvertexalpha_ps20_Dynamic_Index
 {
 public:
-	worldvertexalpha_ps20_Dynamic_Index()
+	worldvertexalpha_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

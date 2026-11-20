@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	propshader_vs30_Static_Index( )
+	propshader_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bDECAL = false;
@@ -154,7 +154,7 @@ public:
 #endif
 	}
 public:
-	propshader_vs30_Dynamic_Index()
+	propshader_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

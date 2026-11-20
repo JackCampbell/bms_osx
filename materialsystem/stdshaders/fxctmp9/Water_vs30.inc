@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	water_vs30_Static_Index( )
+	water_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBASETEXTURE = false;
@@ -95,7 +95,7 @@ public:
 class water_vs30_Dynamic_Index
 {
 public:
-	water_vs30_Dynamic_Index()
+	water_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

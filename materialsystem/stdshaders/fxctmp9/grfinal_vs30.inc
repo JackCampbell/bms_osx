@@ -2,7 +2,7 @@
 class grfinal_vs30_Static_Index
 {
 public:
-	grfinal_vs30_Static_Index( )
+	grfinal_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class grfinal_vs30_Dynamic_Index
 {
 public:
-	grfinal_vs30_Dynamic_Index()
+	grfinal_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

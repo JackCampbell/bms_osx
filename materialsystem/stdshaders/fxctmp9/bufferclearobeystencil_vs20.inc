@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	bufferclearobeystencil_vs20_Static_Index( )
+	bufferclearobeystencil_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bUSESCOLOR = false;
@@ -45,7 +45,7 @@ public:
 class bufferclearobeystencil_vs20_Dynamic_Index
 {
 public:
-	bufferclearobeystencil_vs20_Dynamic_Index()
+	bufferclearobeystencil_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

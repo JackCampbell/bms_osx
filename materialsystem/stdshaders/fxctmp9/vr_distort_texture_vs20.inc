@@ -2,7 +2,7 @@
 class vr_distort_texture_vs20_Static_Index
 {
 public:
-	vr_distort_texture_vs20_Static_Index( )
+	vr_distort_texture_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class vr_distort_texture_vs20_Dynamic_Index
 {
 public:
-	vr_distort_texture_vs20_Dynamic_Index()
+	vr_distort_texture_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

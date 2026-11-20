@@ -2,7 +2,7 @@
 class lightmappedgeneric_decal_ps20_Static_Index
 {
 public:
-	lightmappedgeneric_decal_ps20_Static_Index( )
+	lightmappedgeneric_decal_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_decal_ps20_Dynamic_Index()
+	lightmappedgeneric_decal_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

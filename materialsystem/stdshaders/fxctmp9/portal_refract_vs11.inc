@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	portal_refract_vs11_Static_Index( )
+	portal_refract_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bSTAGE = false;
@@ -45,7 +45,7 @@ public:
 class portal_refract_vs11_Dynamic_Index
 {
 public:
-	portal_refract_vs11_Dynamic_Index()
+	portal_refract_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

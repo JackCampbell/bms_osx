@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	downsample_ps20b_Static_Index( )
+	downsample_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -66,11 +66,11 @@ public:
 		return ( 1 * m_nCONVERT_TO_SRGB ) + ( 2 * m_nNEW_VER ) + 0;
 	}
 };
-#define shaderStaticTest_downsample_ps20b 0
+#define shaderStaticTest_downsample_ps20b psh_forgot_to_set_static_NEW_VER + 0
 class downsample_ps20b_Dynamic_Index
 {
 public:
-	downsample_ps20b_Dynamic_Index()
+	downsample_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -136,7 +136,7 @@ BEGIN_VS_SHADER_FLAGS( grportal, "Help for grportal", SHADER_NOT_EDITABLE )
 			DECLARE_DYNAMIC_PIXEL_SHADER( grportal_ps30 );
 			SET_DYNAMIC_PIXEL_SHADER( grportal_ps30 );
 
-			if ( params[BASETEXTURE]->IsTexture() )
+			if ( IsTextureSet( BASETEXTURE, params ) )
 				BindTexture( SHADER_SAMPLER0, BASETEXTURE, 0 );
 			else
 				BindTexture( SHADER_SAMPLER0, TEXTURE_WHITE, 0 );
@@ -155,11 +155,14 @@ BEGIN_VS_SHADER_FLAGS( grportal, "Help for grportal", SHADER_NOT_EDITABLE )
 			vConsts[2] = 1.0f - vConsts[3];
 			vConsts[5] = GetFloatParam( WAVES_SIZE_RING_OUTER, params );
 			vConsts[4] = 1.0f - vConsts[5];
-			if ( WAVES_SIZE_OVERRIDE_CONST_A != -1 && params[WAVES_SIZE_OVERRIDE_CONST_A]->GetIntValue() > 0 )
+			if ( WAVES_SIZE_OVERRIDE_CONST_A != -1 )
 			{
-				vConsts[0] = GetFloatParam( WAVES_SIZE_INNER_CORE_CONST_A, params );
-				vConsts[2] = GetFloatParam( WAVES_SIZE_RING_INNER_CONST_A, params );
-				vConsts[4] = GetFloatParam( WAVES_SIZE_RING_OUTER_CONST_A, params );
+				if ( params[WAVES_SIZE_OVERRIDE_CONST_A]->GetIntValue() > 0 )
+				{
+					vConsts[0] = GetFloatParam( WAVES_SIZE_INNER_CORE_CONST_A, params );
+					vConsts[2] = GetFloatParam( WAVES_SIZE_RING_INNER_CONST_A, params );
+					vConsts[4] = GetFloatParam( WAVES_SIZE_RING_OUTER_CONST_A, params );
+				}
 			}
 			vConsts[6] = GetFloatParam( WAVES_ROT_SPEED, params ) * 3.14f;
 			vConsts[7] = GetFloatParam( WAVES_FREQ, params );

@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	copyshader_ps30_Static_Index( )
+	copyshader_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCOPY_ALPHA = false;
@@ -95,7 +95,7 @@ public:
 class copyshader_ps30_Dynamic_Index
 {
 public:
-	copyshader_ps30_Dynamic_Index()
+	copyshader_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -359,7 +359,7 @@ public:
 #endif
 	}
 public:
-	propshader_ps30_Static_Index( )
+	propshader_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBUMPMAP = false;
@@ -571,7 +571,7 @@ public:
 #endif
 	}
 public:
-	propshader_ps30_Dynamic_Index()
+	propshader_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSTATIC_LIGHT_VERTEX = false;

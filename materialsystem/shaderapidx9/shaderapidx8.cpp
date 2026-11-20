@@ -7059,16 +7059,16 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 	int finestMipmapLevel		   = tex.m_FinestMipmapLevel;
 	float lodBias				   = tex.m_LodBias;
 
-	if ( materialSystemConfig.bMipMapTextures == 0 )
-	{
-		mipFilter = D3DTEXF_NONE;
-	} 
-
 	if ( materialSystemConfig.bFilterTextures == 0 && tex.m_NumLevels > 1 ) 
 	{
 		minFilter = D3DTEXF_NONE;
 		magFilter = D3DTEXF_NONE;
 		mipFilter = D3DTEXF_POINT;
+	}
+
+	if ( materialSystemConfig.bMipMapTextures == 0 )
+	{
+		mipFilter = D3DTEXF_NONE;
 	}
 
 	D3DTEXTUREADDRESS uTexWrap = tex.m_UTexWrap;

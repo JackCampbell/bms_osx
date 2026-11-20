@@ -2,7 +2,7 @@
 class sky_hdr_compressed_ps20_Static_Index
 {
 public:
-	sky_hdr_compressed_ps20_Static_Index( )
+	sky_hdr_compressed_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class sky_hdr_compressed_ps20_Dynamic_Index
 {
 public:
-	sky_hdr_compressed_ps20_Dynamic_Index()
+	sky_hdr_compressed_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

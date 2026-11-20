@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	example_model_ps20b_Static_Index( )
+	example_model_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = false;
@@ -200,7 +200,7 @@ public:
 #endif
 	}
 public:
-	example_model_ps20b_Dynamic_Index()
+	example_model_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITEWATERFOGTODESTALPHA = false;

@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	cloak_ps20_Static_Index( )
+	cloak_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bLIGHTWARPTEXTURE = false;
@@ -108,7 +108,7 @@ public:
 #endif
 	}
 public:
-	cloak_ps20_Dynamic_Index()
+	cloak_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

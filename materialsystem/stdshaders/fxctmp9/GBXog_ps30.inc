@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	gbxog_ps30_Static_Index( )
+	gbxog_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bXOG_TYPE = false;
@@ -133,7 +133,7 @@ public:
 #endif
 	}
 public:
-	gbxog_ps30_Dynamic_Index()
+	gbxog_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bGRAD_TEX = false;

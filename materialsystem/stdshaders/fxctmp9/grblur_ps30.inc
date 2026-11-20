@@ -2,7 +2,7 @@
 class grblur_ps30_Static_Index
 {
 public:
-	grblur_ps30_Static_Index( )
+	grblur_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	grblur_ps30_Dynamic_Index()
+	grblur_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bNUM_SAMPLES_COUNT_COMBO = false;

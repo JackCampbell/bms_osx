@@ -2,7 +2,7 @@
 class bms_scanlines_ps20_Static_Index
 {
 public:
-	bms_scanlines_ps20_Static_Index( )
+	bms_scanlines_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	bms_scanlines_ps20_Dynamic_Index()
+	bms_scanlines_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bDARKPASS = false;

@@ -2,7 +2,7 @@
 class gbeyes_ps30_Static_Index
 {
 public:
-	gbeyes_ps30_Static_Index( )
+	gbeyes_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -81,7 +81,7 @@ public:
 #endif
 	}
 public:
-	gbeyes_ps30_Dynamic_Index()
+	gbeyes_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITE_DEPTH_TO_DESTALPHA = false;

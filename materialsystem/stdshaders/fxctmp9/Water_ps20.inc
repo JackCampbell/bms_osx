@@ -128,7 +128,7 @@ public:
 #endif
 	}
 public:
-	water_ps20_Static_Index( )
+	water_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBASETEXTURE = false;
@@ -191,7 +191,7 @@ public:
 #endif
 	}
 public:
-	water_ps20_Dynamic_Index()
+	water_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

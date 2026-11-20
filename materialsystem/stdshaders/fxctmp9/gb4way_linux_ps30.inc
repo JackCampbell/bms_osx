@@ -191,7 +191,7 @@ public:
 #endif
 	}
 public:
-	gb4way_linux_ps30_Static_Index( )
+	gb4way_linux_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBUMPMAP = false;
@@ -392,7 +392,7 @@ public:
 #endif
 	}
 public:
-	gb4way_linux_ps30_Dynamic_Index()
+	gb4way_linux_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bFASTPATHENVMAPCONTRAST = false;

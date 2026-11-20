@@ -1756,7 +1756,8 @@ static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 	bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
 	bool bTreeSway = !r_treesway_force_off.GetBool() && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
-	int nTreeSwayMode = !r_treesway_force_off.GetBool() ? clamp( GetIntParam( info.m_nTreeSway, params, 0 ), 0, 2 ) : 0;
+	int nTreeSwayMode = r_treesway_force_off.GetBool() ? 0 : GetIntParam( info.m_nTreeSway, params, 0 );
+	nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
 
 	bool bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !bTreeSway && g_pHardwareConfig->HasFastVertexTextures();
 

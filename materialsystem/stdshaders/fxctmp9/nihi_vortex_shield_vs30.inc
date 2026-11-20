@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	nihi_vortex_shield_vs30_Static_Index( )
+	nihi_vortex_shield_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bVERTEXCOLOR = false;
@@ -108,7 +108,7 @@ public:
 #endif
 	}
 public:
-	nihi_vortex_shield_vs30_Dynamic_Index()
+	nihi_vortex_shield_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

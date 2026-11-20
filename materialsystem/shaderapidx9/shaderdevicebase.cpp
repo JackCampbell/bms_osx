@@ -592,14 +592,6 @@ void CShaderDeviceMgrBase::ReadDXSupportLevels( HardwareCaps_t &caps )
 		if ( nDXSupportLevel != 0 )
 		{
 			caps.m_nDXSupportLevel = nDXSupportLevel;
-			// Don't slam up the dxlevel level to 92 on DX10 cards in OpenGL Linux/Win mode (otherwise Intel will get dxlevel 92 when we want 90)
-			if ( !( IsOpenGL() && ( IsLinux() || IsWindows() ) ) )
-			{
-				if ( caps.m_bDX10Card )
-				{
-					caps.m_nDXSupportLevel = 92;
-				}
-			}
 		}
 		else
 		{

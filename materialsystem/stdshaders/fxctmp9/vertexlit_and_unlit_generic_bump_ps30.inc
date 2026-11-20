@@ -275,7 +275,7 @@ public:
 #endif
 	}
 public:
-	vertexlit_and_unlit_generic_bump_ps30_Static_Index( )
+	vertexlit_and_unlit_generic_bump_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCUBEMAP = false;
@@ -341,7 +341,7 @@ public:
 		return ( 40 * m_nCUBEMAP ) + ( 80 * m_nDIFFUSELIGHTING ) + ( 160 * m_nLIGHTWARPTEXTURE ) + ( 320 * m_nSELFILLUM ) + ( 640 * m_nSELFILLUMFRESNEL ) + ( 1280 * m_nNORMALMAPALPHAENVMAPMASK ) + ( 2560 * m_nHALFLAMBERT ) + ( 5120 * m_nFLASHLIGHT ) + ( 10240 * m_nDETAILTEXTURE ) + ( 20480 * m_nDETAIL_BLEND_MODE ) + ( 143360 * m_nFLASHLIGHTDEPTHFILTERMODE ) + ( 430080 * m_nBLENDTINTBYBASEALPHA ) + ( 860160 * m_nCASCADED_SHADOW_MAPPING ) + 0;
 	}
 };
-#define shaderStaticTest_vertexlit_and_unlit_generic_bump_ps30 psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_DIFFUSELIGHTING + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_NORMALMAPALPHAENVMAPMASK + psh_forgot_to_set_static_HALFLAMBERT + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + 0
+#define shaderStaticTest_vertexlit_and_unlit_generic_bump_ps30 psh_forgot_to_set_static_CUBEMAP + psh_forgot_to_set_static_DIFFUSELIGHTING + psh_forgot_to_set_static_LIGHTWARPTEXTURE + psh_forgot_to_set_static_SELFILLUM + psh_forgot_to_set_static_SELFILLUMFRESNEL + psh_forgot_to_set_static_NORMALMAPALPHAENVMAPMASK + psh_forgot_to_set_static_HALFLAMBERT + psh_forgot_to_set_static_FLASHLIGHT + psh_forgot_to_set_static_DETAILTEXTURE + psh_forgot_to_set_static_DETAIL_BLEND_MODE + psh_forgot_to_set_static_FLASHLIGHTDEPTHFILTERMODE + psh_forgot_to_set_static_BLENDTINTBYBASEALPHA + psh_forgot_to_set_static_CASCADED_SHADOW_MAPPING + 0
 class vertexlit_and_unlit_generic_bump_ps30_Dynamic_Index
 {
 private:
@@ -450,7 +450,7 @@ public:
 #endif
 	}
 public:
-	vertexlit_and_unlit_generic_bump_ps30_Dynamic_Index()
+	vertexlit_and_unlit_generic_bump_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bNUM_LIGHTS = false;
@@ -484,7 +484,7 @@ public:
 		return ( 1 * m_nNUM_LIGHTS ) + ( 5 * m_nAMBIENT_LIGHT ) + ( 10 * m_nFLASHLIGHTSHADOWS ) + ( 20 * m_nCSM_MODE ) + ( 20 * m_nCSM_DEFERRED ) + 0;
 	}
 };
-#define shaderDynamicTest_vertexlit_and_unlit_generic_bump_ps30 psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + 0
+#define shaderDynamicTest_vertexlit_and_unlit_generic_bump_ps30 psh_forgot_to_set_dynamic_NUM_LIGHTS + psh_forgot_to_set_dynamic_AMBIENT_LIGHT + psh_forgot_to_set_dynamic_FLASHLIGHTSHADOWS + psh_forgot_to_set_dynamic_CSM_MODE + psh_forgot_to_set_dynamic_CSM_DEFERRED + 0
 
 static const ShaderComboInformation_t s_DynamicComboArray_vertexlit_and_unlit_generic_bump_ps30[5] = 
 {

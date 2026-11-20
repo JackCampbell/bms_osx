@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	grdisk_ps30_Static_Index( )
+	grdisk_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bLIGHT_TYPE = false;
@@ -45,7 +45,7 @@ public:
 class grdisk_ps30_Dynamic_Index
 {
 public:
-	grdisk_ps30_Dynamic_Index()
+	grdisk_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

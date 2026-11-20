@@ -2,7 +2,7 @@
 class gbteeth_gbuffer_ps30_Static_Index
 {
 public:
-	gbteeth_gbuffer_ps30_Static_Index( )
+	gbteeth_gbuffer_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	gbteeth_gbuffer_ps30_Dynamic_Index()
+	gbteeth_gbuffer_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bGBUFFER_QUALITY = false;
