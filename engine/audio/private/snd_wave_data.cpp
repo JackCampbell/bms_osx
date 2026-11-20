@@ -1625,6 +1625,8 @@ bool CAsyncWavDataCache::IsDataLoadInProgress( memhandle_t handle )
 //-----------------------------------------------------------------------------
 void CAsyncWavDataCache::Flush()
 {
+	if ( !m_bInitialized )
+		return;
 	GetCacheSection()->Flush();
 	SpewMemoryUsage( 0 );
 }
