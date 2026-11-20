@@ -61,7 +61,11 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		pContextData->m_flPhongExponentFactor = flPhongExponentFactor;
 		pContextData->m_bHasPhongExponentFactor = flPhongExponentFactor != 0.0f;
 
-		bool bBlendTintByBaseAlpha = !pContextData->m_bForceMinimal && IsBoolSet( info.m_nBlendTintByBaseAlpha, params ) && !bHasSelfIllum;
+		bool bBlendTintByBaseAlpha = false;
+		if ( !pContextData->m_bForceMinimal )
+		{
+			bBlendTintByBaseAlpha = IsBoolSet( info.m_nBlendTintByBaseAlpha, params ) && !bHasSelfIllum;
+		}
 		bool bHasRimLight = !pContextData->m_bForceMinimal && r_rimlight.GetBool() && bHasPhong && (info.m_nRimLight != -1) && ( params[info.m_nRimLight]->GetIntValue() != 0 );
 		bool bHasWebShader = !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
 
@@ -224,6 +228,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 				pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBumpTransform );
 			}
 
+			Vector4D transformation[2];
 			if ( bHasDetailTexture )
 			{
 				if ( IS_PARAM_DEFINED( info.m_nDetailTextureTransform ) )
@@ -237,27 +242,23 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			}
 			else
 			{
-				Vector4D transformation[2];
 				pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, transformation[0].Base(), 2 );
 			}
 
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
 
 			{
-				float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) )
-				if ( ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
-				{
-					vParams[0] = 1.0f;
-				}
+				float flAlphaPhongMask = 0.0f;
+				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+					flAlphaPhongMask = 1.0f;
+				float vParams[4] = { flAlphaPhongMask, 0.0f, 0.0f, 0.0f };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vParams, 1 );
 			}
 
 			float vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
 			float vSpecularTint[4] = {1, 1, 1, 4};
 
-			if ( bHasRimLight )
-			if ( (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+			if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
 			{
 				vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
 			}
