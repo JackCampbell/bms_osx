@@ -474,13 +474,13 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 
 	if ( !pFollow )
 	{
-		if ( !pEntity->IsFollowingEntity() )
-			return false;
-
-		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
-		if ( !pFollow )
-			return false;
+		if ( pEntity->IsFollowingEntity() )
+			pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
 	}
+
+	if ( !pFollow )
+		return false;
+
 
 	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
 	CStudioHdr *pHdr = pEntity->GetModelPtr();
