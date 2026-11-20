@@ -599,6 +599,10 @@ CNPC_Nihilanth::CNPC_Nihilanth() :
 	m_fDamageThreshold = 0.0f;
 	m_bGodMode = false;
 
+	myParams.zone = 0;
+	myParams.lastsched = 0;
+	myParams.hpLostTracker = 0.0f;
+	myParams.lastHpLostTime = 0.0f;
 	m_tNHState = NH_STATE_IDLE;
 	myParams.Reset();
 
@@ -4960,7 +4964,7 @@ void CNPC_Nihilanth::SummonWaveNPC( int nType, int nNodes, int nCount, const NIH
 		Warning( "Nihilanth:SummonWaveNPC -> Insuffient Nodes Required : ( %d ) Needed : ( %d ) \n", listNodes.Count(), nNodes );
 	}
 
-	int nPerNode = MIN( type.nPerNode, 5 );
+	int nPerNode = Min( 5, type.nPerNode );
 	int iNode = 0;
 	int iLast = m_SummonData.m_listSummonSpawnQueue.Count() - 1;
 	for ( int i = 0; i < nCount; i++ )
@@ -5525,33 +5529,34 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 }
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const
 {
-	if ( !pObject )
-		return false;
-
-	if ( !pObject->VPhysicsGetObject() )
-		return false;
-
-	for ( int i = 0; i < m_selectedTelekinesisObjectsList.Count(); i++ )
+	if ( pObject && pObject->VPhysicsGetObject() )
 	{
-		if ( m_selectedTelekinesisObjectsList[i] == pObject )
-			return false;
-	}
-
-	CBaseEntity *pEntity;
-	for ( CEntitySphereQuery sphere( GetAbsOrigin(), flMaxDist ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
-	{
-		CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
-		if ( !pXontroller )
-			continue;
-
-		for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
+		bool bAvailable = true;
+		for ( int i = 0; i < m_selectedTelekinesisObjectsList.Count() && bAvailable; i++ )
 		{
-			if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
-				return false;
+			if ( m_selectedTelekinesisObjectsList[i] == pObject )
+				bAvailable = false;
+		}
+
+		if ( bAvailable )
+		{
+			CBaseEntity *pEntity;
+			for ( CEntitySphereQuery sphere( GetAbsOrigin(), flMaxDist ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+			{
+				CNPC_Xontroller *pXontroller = dynamic_cast<CNPC_Xontroller *>( pEntity );
+				if ( !pXontroller )
+					continue;
+
+				for ( int i = 0; i < pXontroller->m_selectedTelekinesisObjectsList.Count(); i++ )
+				{
+					if ( pXontroller->m_selectedTelekinesisObjectsList[i] == pObject )
+						return false;
+				}
+			}
+			return true;
 		}
 	}
-
-	return true;
+	return false;
 }
 bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight, float flMaximumWeight, float flRadius, bool bVisibleToEnemy )
 {
