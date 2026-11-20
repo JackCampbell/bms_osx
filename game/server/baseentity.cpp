@@ -344,6 +344,7 @@ protected:
 	{
 	public:
 		explicit Handler( CBaseEntity *pEntity ) : m_pEntity(pEntity) { }
+		virtual ~Handler() { }
 		virtual void OnModelLoadComplete( const model_t *pModel );
 		CBaseEntity* m_pEntity;
 	};
@@ -2798,17 +2799,12 @@ bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 	Vector vecTarget = pEntity->EyePosition();
 	bool bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 
-	Vector vecMins = pEntity->GetCollideable()->GetCollisionOrigin() + pEntity->GetCollideable()->OBBMins() * 0.9375f;
-	Vector vecMaxs = pEntity->GetCollideable()->GetCollisionOrigin() + pEntity->GetCollideable()->OBBMaxs() * 0.9375f;
-	if ( !bVisible )
+	Vector vecMins = pEntity->GetCollideable()->OBBMins() * 0.9375f + pEntity->GetCollideable()->GetCollisionOrigin();
+	Vector vecMaxs = pEntity->GetCollideable()->OBBMaxs() * 0.9375f + pEntity->GetCollideable()->GetCollisionOrigin();
+	for ( int i = 0; !bVisible && i < 2; i++ )
 	{
-		for ( int i = 0; i < 2; i++ )
-		{
-			vecTarget = Vector( RandomFloat( vecMins.x, vecMaxs.x ), RandomFloat( vecMins.y, vecMaxs.y ), RandomFloat( vecMins.z, vecMaxs.z ) );
-			bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
-			if ( bVisible )
-				break;
-		}
+		vecTarget = Vector( RandomFloat( vecMins.x, vecMaxs.x ), RandomFloat( vecMins.y, vecMaxs.y ), RandomFloat( vecMins.z, vecMaxs.z ) );
+		bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 	}
 
 	return bVisible;
@@ -3590,12 +3586,7 @@ int CBaseEntity::UpdateTransmitState()
 	}
 
 	// Always send the world
-	if ( GetModelIndex() == 1 )
-	{
-		return SetTransmitState( FL_EDICT_ALWAYS );
-	}
-
-	if ( IsEFlagSet( EFL_IN_SKYBOX ) )
+	if ( GetModelIndex() == 1 || IsEFlagSet( EFL_IN_SKYBOX ) )
 	{
 		return SetTransmitState( FL_EDICT_ALWAYS );
 	}
@@ -6915,6 +6906,7 @@ void CBaseEntity::ComputeStepSimulationNetwork( StepSimulationData *step )
 			{
 				Vector delta = step->m_Next.vecOrigin - step->m_Previous.vecOrigin;
 				VectorMA( step->m_Previous.vecOrigin, frac, delta, step->m_vecNetworkOrigin );
+				NetworkStateChanged();
 			}
 			else if (!step_spline.GetBool())
 			{
@@ -6942,10 +6934,12 @@ void CBaseEntity::ComputeStepSimulationNetwork( StepSimulationData *step )
 		
 				Vector delta = pNewer->vecOrigin - pOlder->vecOrigin;
 				VectorMA( pOlder->vecOrigin, frac, delta, step->m_vecNetworkOrigin );
+				NetworkStateChanged();
 			}
 			else
 			{
 				Hermite_Spline( step->m_Previous2.vecOrigin, step->m_Previous.vecOrigin, step->m_Next.vecOrigin, frac, step->m_vecNetworkOrigin );
+				NetworkStateChanged();
 			}
 		}
 	}

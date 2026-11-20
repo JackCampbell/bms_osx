@@ -98,6 +98,10 @@ void HapticSetConstantForce(CBasePlayer* pPlayer, Vector force)
 static CSysModule *pFalconModule =0;
 void ConnectHaptics(CreateInterfaceFn appFactory)
 {
+#if 1 // Black Mesa retail disables Falcon haptics DLL loading on Windows
+	pFalconModule = 0;
+	haptics = new CHapticsStubbed;
+#else
 	bool success = false;
 	// NVNT load haptics module
 	pFalconModule = Sys_LoadModule( HAPTICS_TEST_PREFIX HAPTICS_DLL_NAME );
@@ -136,6 +140,7 @@ void ConnectHaptics(CreateInterfaceFn appFactory)
 		Assert( (void*)haptics == inputsystem->GetHapticsInterfaceAddress() );
 	}
 	HookHapticMessages();
+#endif
 }
 
 void DisconnectHaptics()

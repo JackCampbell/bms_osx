@@ -990,7 +990,7 @@ void CBasePlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &v
 		if ( bShouldBleed )
 #endif
 		{
-			SpawnBlood(ptr->endpos, vecDir, BloodColor(), info.GetDamage());// a little surface blood.
+			UTIL_BloodDrips( ptr->endpos, vecDir, BloodColor(), info.GetDamage(), this );// a little surface blood.
 			TraceBleed( info.GetDamage(), vecDir, ptr, info.GetDamageType() );
 		}
 
@@ -4426,6 +4426,7 @@ void CBasePlayer::UpdatePlayerSound ( void )
 		pSound->SetSoundOrigin( GetAbsOrigin() );
 		pSound->m_iType = SOUND_PLAYER;
 		pSound->m_iVolume = iVolume;
+		pSound->m_hOwner = this;
 	}
 
 	// Below are a couple of useful little bits that make it easier to visualize just how much noise the 
