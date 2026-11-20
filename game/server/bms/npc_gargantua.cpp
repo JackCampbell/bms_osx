@@ -131,7 +131,9 @@ public:
 	void InputPush( inputdata_t &inputdata );
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[1172 - sizeof( CBaseTrigger )];
+#endif
 	EHANDLE	m_hGargantua;	// 0x494
 	float	m_flPushTime;	// 0x498 (unsaved)
 	// sizeof 1180 (0x49c)
