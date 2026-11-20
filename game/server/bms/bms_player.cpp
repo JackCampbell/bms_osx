@@ -974,107 +974,110 @@ void CBlackMesaPlayer::PlayerUse(  )
 	{
 		// Slow airborne players down
 		float flDampen = sv_speed_usedampen.GetFloat();
-		const Vector &vecVelocity = GetLocalVelocity();
-		SetAbsVelocity( Vector( vecVelocity.x * flDampen, vecVelocity.y * flDampen, vecVelocity.z ) );
-		return;
+		Vector vecVelocity = GetLocalVelocity();
+		vecVelocity.x *= flDampen;
+		vecVelocity.y *= flDampen;
+		SetAbsVelocity( vecVelocity );
 	}
-
-	if ( m_afButtonPressed & IN_USE )
+	else
 	{
-		// Currently using a latched entity?
-		if ( ClearUseEntity() )
+		if ( m_afButtonPressed & IN_USE )
 		{
-			return;
-		}
-		else
-		{
-			if ( m_afPhysicsFlags & PFLAG_DIROVERRIDE )
+			// Currently using a latched entity?
+			if ( ClearUseEntity() )
 			{
-				m_afPhysicsFlags &= ~PFLAG_DIROVERRIDE;
-				m_iTrain = TRAIN_NEW|TRAIN_OFF;
 				return;
 			}
 			else
-			{	// Start controlling the train!
-				CBaseEntity *pTrain = GetGroundEntity();
-				if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+			{
+				if ( m_afPhysicsFlags & PFLAG_DIROVERRIDE )
 				{
-					pTrain = pTrain->GetParent();
-					if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
-						pTrain = NULL;
-				}
-
-				if ( pTrain && !(m_nButtons & IN_JUMP) && (GetFlags() & FL_ONGROUND) && pTrain->OnControls(this) )
-				{
-					m_afPhysicsFlags |= PFLAG_DIROVERRIDE;
-					m_iTrain = TrainSpeed(pTrain->m_flSpeed, ((CFuncTrackTrain*)pTrain)->GetMaxSpeed());
-					m_iTrain |= TRAIN_NEW;
-					EmitSound( "HL2Player.TrainUse" );
+					m_afPhysicsFlags &= ~PFLAG_DIROVERRIDE;
+					m_iTrain = TRAIN_NEW|TRAIN_OFF;
 					return;
 				}
+				else
+				{	// Start controlling the train!
+					CBaseEntity *pTrain = GetGroundEntity();
+					if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+					{
+						pTrain = pTrain->GetParent();
+						if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+							pTrain = NULL;
+					}
+
+					if ( pTrain && !(m_nButtons & IN_JUMP) && (GetFlags() & FL_ONGROUND) && pTrain->OnControls(this) )
+					{
+						m_afPhysicsFlags |= PFLAG_DIROVERRIDE;
+						m_iTrain = TrainSpeed(pTrain->m_flSpeed, ((CFuncTrackTrain*)pTrain)->GetMaxSpeed());
+						m_iTrain |= TRAIN_NEW;
+						EmitSound( "HL2Player.TrainUse" );
+						return;
+					}
+				}
 			}
-		}
 
-		// Tracker 3926:  We can't +USE something if we're climbing a ladder
-		if ( GetMoveType() == MOVETYPE_LADDER )
-		{
-			return;
-		}
-	}
-
-	if( m_flTimeUseSuspended > gpGlobals->curtime )
-	{
-		// Something has temporarily stopped us being able to USE things.
-		// Obviously, this should be used very carefully.(sjb)
-		return;
-	}
-
-	CBaseEntity *pUseEntity = FindUseEntity();
-
-	// Found an object
-	if ( pUseEntity )
-	{
-		//!!!UNDONE: traceline here to prevent +USEing buttons through walls			
-		int caps = pUseEntity->ObjectCaps();
-		variant_t emptyVariant;
-
-		if ( m_afButtonPressed & IN_USE )
-		{
-			// Robin: Don't play sounds for NPCs, because NPCs will allow respond with speech.
-			if ( !pUseEntity->MyNPCPointer() )
+			// Tracker 3926:  We can't +USE something if we're climbing a ladder
+			if ( GetMoveType() == MOVETYPE_LADDER )
 			{
-				EmitSound( "HL2Player.Use" );
+				return;
 			}
 		}
 
-		if ( ( (m_nButtons & IN_USE) && (caps & FCAP_CONTINUOUS_USE) ) ||
-			 ( (m_afButtonPressed & IN_USE) && (caps & (FCAP_IMPULSE_USE|FCAP_ONOFF_USE)) ) )
+		if( m_flTimeUseSuspended > gpGlobals->curtime )
 		{
-			if ( caps & FCAP_CONTINUOUS_USE )
-				m_afPhysicsFlags |= PFLAG_USING;
-
-			pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
-		}
-		// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
-		else if ( (m_afButtonReleased & IN_USE) && (pUseEntity->ObjectCaps() & FCAP_ONOFF_USE) )	// BUGBUG This is an "off" use
-		{
-			pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
-		}
-		else
-		{
+			// Something has temporarily stopped us being able to USE things.
+			// Obviously, this should be used very carefully.(sjb)
 			return;
 		}
 
-		// Debounce the use key
-		m_Local.m_nOldButtons |= IN_USE;
-		m_afButtonPressed &= ~IN_USE;
-	}
-	else if ( m_afButtonPressed & IN_USE )
-	{
-		// Signal that we want to play the deny sound, unless the user is +USEing on a ladder!
-		// The sound is emitted in ItemPostFrame, since that occurs after GameMovement::ProcessMove which
-		// lets the ladder code unset this flag.
-		m_bPlayUseDenySound = true;
+		CBaseEntity *pUseEntity = FindUseEntity();
+
+		// Found an object
+		if ( pUseEntity )
+		{
+			//!!!UNDONE: traceline here to prevent +USEing buttons through walls			
+			int caps = pUseEntity->ObjectCaps();
+			variant_t emptyVariant;
+
+			if ( m_afButtonPressed & IN_USE )
+			{
+				// Robin: Don't play sounds for NPCs, because NPCs will allow respond with speech.
+				if ( !pUseEntity->MyNPCPointer() )
+				{
+					EmitSound( "HL2Player.Use" );
+				}
+			}
+
+			if ( ( (m_nButtons & IN_USE) && (caps & FCAP_CONTINUOUS_USE) ) ||
+				 ( (m_afButtonPressed & IN_USE) && (caps & (FCAP_IMPULSE_USE|FCAP_ONOFF_USE)) ) )
+			{
+				if ( caps & FCAP_CONTINUOUS_USE )
+					m_afPhysicsFlags |= PFLAG_USING;
+
+				pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
+			}
+			// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
+			else if ( (m_afButtonReleased & IN_USE) && (pUseEntity->ObjectCaps() & FCAP_ONOFF_USE) )	// BUGBUG This is an "off" use
+			{
+				pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
+			}
+			else
+			{
+				return;
+			}
+
+			// Debounce the use key
+			m_Local.m_nOldButtons |= IN_USE;
+			m_afButtonPressed &= ~IN_USE;
+		}
+		else if ( m_afButtonPressed & IN_USE )
+		{
+			// Signal that we want to play the deny sound, unless the user is +USEing on a ladder!
+			// The sound is emitted in ItemPostFrame, since that occurs after GameMovement::ProcessMove which
+			// lets the ladder code unset this flag.
+			m_bPlayUseDenySound = true;
+		}
 	}
 }
 
@@ -1148,18 +1151,17 @@ void CBlackMesaPlayer::TraceArmorEffect( int iArmor, const CTakeDamageInfo &info
 
 	const Vector &vecVelocity = GetAbsVelocity();
 
+	Vector vecInvDir = vecDir * -1;
 	QAngle angles;
-	VectorAngles( vecDir * -1, angles );
+	VectorAngles( vecInvDir, angles );
 
-	int iLevel = (int)( ( (float)iArmor / (float)GetMaxBattery() ) * 4.0f );
-	if ( iLevel > 3 )
-		iLevel = 3;
-	if ( iLevel < 0 )
-		iLevel = 0;
+	int iLevel = clamp( (int)( ( (float)iArmor / (float)GetMaxBattery() ) * 4.0f ), 0, 3 );
 
-	CReliableBroadcastRecipientFilter filter;
-	filter.AddRecipientsByPAS( GetAbsOrigin() );
-	EmitSound( filter, entindex(), soundEffects[iLevel] );
+	{
+		CReliableBroadcastRecipientFilter filter;
+		filter.AddRecipientsByPAS( GetAbsOrigin() );
+		EmitSound( filter, entindex(), soundEffects[iLevel] );
+	}
 
 	UTIL_ArmorImpactEffect( ptr->endpos, -ptr->plane.normal, ArmorValue(), this );
 	DispatchParticleEffect( hevEffects[iLevel], ptr->endpos, vecVelocity, angles );
@@ -1573,11 +1575,11 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	ShowViewModel( true );
 
 	int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
-	if ( iSequence < 0 )
-		return;
-
-	pViewModel->SendViewModelMatchingSequence( iSequence );
-	m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+	if ( iSequence >= 0 )
+	{
+		pViewModel->SendViewModelMatchingSequence( iSequence );
+		m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -2909,7 +2911,7 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
 	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( pVictim && pVictim->IsPlayer() && entindex() != pVictim->entindex() )
+	if ( pVictim && pVictim->IsPlayer() && pVictim->entindex() != entindex() )
 	{
 		if ( gpGlobals->teamplay && pVictim->GetTeamNumber() == GetTeamNumber() )
 			return;
@@ -4208,10 +4210,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		EmitSound( GetBurnPainSound() );
 	}
 
-	if ( ( info.GetDamageType() & DMG_SLASH ) && ( m_afPhysicsFlags & PFLAG_USING ) )
-	{
-		SuspendUse( 0.5f );
-	}
+	if ( info.GetDamageType() & DMG_SLASH )
+		if ( m_afPhysicsFlags & PFLAG_USING )
+			SuspendUse( 0.5f );
+#line 4215
 
 	// Let the client know about damage
 	CSingleUserRecipientFilter user( this );
@@ -4225,10 +4227,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	PainSound( info );
 
 	// Drop the current expression when the player gets hurt badly
-	int nLowHealth = GetMaxHealth() * 0.25f;
+	int nLowHealth = GetMaxHealth() * 0.25;
 	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
 	{
-		if ( m_hExpressionSceneEnt )
+		if ( m_hExpressionSceneEnt.Get() != NULL )
 		{
 			StopScriptedScene( this, m_hExpressionSceneEnt );
 		}
@@ -4568,12 +4570,19 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 	{
 		if ( iTeamNum >= FIRST_GAME_TEAM && iTeamNum <= FIRST_GAME_TEAM + 1 && iTeamNum != TEAM_SPECTATOR )
 		{
-			if ( !IsDead() && iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
+			if ( !IsDead() )
 			{
-				CommitSuicide( false, true );
-				IncrementFragCount( 1 );
+				if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
+				{
+					CommitSuicide( false, true );
+					IncrementFragCount( 1 );
+				}
+				else if ( m_nPlayerState != STATE_ACTIVE )
+				{
+					StateTransition( STATE_INTRO );
+				}
 			}
-			else if ( ( !IsDead() || iOldTeam == TEAM_SPECTATOR ) && m_nPlayerState != STATE_ACTIVE )
+			else if ( iOldTeam == TEAM_SPECTATOR && m_nPlayerState != STATE_ACTIVE )
 			{
 				StateTransition( STATE_INTRO );
 			}
@@ -4600,11 +4609,11 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 	CTeam *pTeam = GetTeam();
 	for ( int i = 0; i < pTeam->GetNumPlayers(); i++ )
 	{
-		CBasePlayer *pPlayer = pTeam->GetPlayer( i );
-		if ( pPlayer && pPlayer->IsPlayer() )
+		CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pTeam->GetPlayer( i ) );
+		if ( pPlayer )
 		{
-			RemoveDominationIndex( ToBlackMesaPlayer( pPlayer ) );
-			ToBlackMesaPlayer( pPlayer )->RemoveDominationIndex( this );
+			RemoveDominationIndex( pPlayer );
+			pPlayer->RemoveDominationIndex( this );
 		}
 	}
 }

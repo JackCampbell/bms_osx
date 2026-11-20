@@ -44,17 +44,17 @@ public:
 		if ( !m_hMortarLauncher || !pCameraList )
 			return;
 
-		if ( Q_strcmp( "fire_mortar", event->GetName() ) )
-			return;
+		if ( Q_strcmp( "fire_mortar", event->GetName() ) == 0 )
+		{
+			float x = event->GetFloat( "x" );
+			float y = event->GetFloat( "y" );
+			float z = event->GetFloat( "z", -1.0f );
+			Vector vecTarget( x, y, z );
+			m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
 
-		float x = event->GetFloat( "x" );
-		float y = event->GetFloat( "y" );
-		float z = event->GetFloat( "z", -1.0f );
-		Vector vecTarget( x, y, z );
-		m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
-
-		variant_t emptyVariant;
-		m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
+			variant_t emptyVariant;
+			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
+		}
 	}
 
 	void InputAttachScreen( inputdata_t &inputdata )
@@ -68,7 +68,9 @@ public:
 
 		int nLLAttachmentIndex = LookupAttachment( "vgui_ll" );
 		int nURAttachmentIndex = LookupAttachment( "vgui_ur" );
-		if ( nURAttachmentIndex <= 0 || nLLAttachmentIndex <= 0 )
+		if ( nLLAttachmentIndex <= 0 )
+			return;
+		if ( nURAttachmentIndex <= 0 )
 			return;
 
 		matrix3x4_t	panelToWorld;
@@ -80,22 +82,16 @@ public:
 		// Now get the upper right position + transform into panel space
 		Vector ur;
 		GetAttachment( nURAttachmentIndex, panelToWorld );
-		{
-			matrix3x4_t urToWorld = panelToWorld;
-			MatrixGetColumn( urToWorld, 3, ur );
-		}
+		MatrixGetColumn( panelToWorld, 3, &ur );
 
 		Vector urlocal;
 		VectorTransform( ur, worldToPanel, urlocal );
-
-		float flWidth = urlocal.x;
-		float flHeight = urlocal.y;
 
 		m_hVgui = CreateVGuiScreen( "vgui_screen", "mortar_control_screen", this, this, nLLAttachmentIndex );
 		if ( !m_hVgui )
 			return;
 
-		m_hVgui->SetActualSize( flWidth, flHeight );
+		m_hVgui->SetActualSize( urlocal.x, urlocal.y );
 		m_hVgui->SetAcceptsInput( true );
 		m_hVgui->SetActive( true );
 		m_hVgui->SetTransparency( true );

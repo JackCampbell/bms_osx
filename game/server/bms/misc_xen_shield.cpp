@@ -70,12 +70,17 @@ public:
 		m_flHealingBeamNoiseAmplitude( 4.0f ),
 		m_flHealingBeamStartingWidth( 2.0f ),
 		m_flHealingBeamEndingWidth( 8.0f ),
+#ifndef _MSC_VER
 		m_HealingBeamColor{ 255, 255, 255, 255 },
+#endif
 		m_flLastPainTime( 0.0f ),
 		m_bCanBeDamagedOnlyWhileHealing( false ),
 		m_iStateCurrent( PYLON_STATE_NONE ),
 		m_bIsImmune( false )
 	{
+#ifdef _MSC_VER
+		m_HealingBeamColor.r = 255; m_HealingBeamColor.g = 255; m_HealingBeamColor.b = 255; m_HealingBeamColor.a = 255;
+#endif
 	}
 
 	virtual void Spawn( void );
@@ -524,7 +529,11 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
 {
 	CTakeDamageInfo newInfo = info;
 
-	if ( !( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) && !m_bIsImmune )
+	if ( ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) || m_bIsImmune )
+	{
+		newInfo = CTakeDamageInfo( this, this, 0.0f, DMG_GENERIC );
+	}
+	else
 	{
 		QAngle angDir;
 		VectorAngles( vecDir, angDir );
@@ -536,10 +545,6 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
 			EmitSound( STRING( m_iszBleedingSound ) );
 			m_flLastPainTime = flCurTime;
 		}
-	}
-	else
-	{
-		newInfo = CTakeDamageInfo( this, this, 0.0f, DMG_GENERIC );
 	}
 
 	BaseClass::TraceAttack( newInfo, vecDir, ptr, pAccumulator );
@@ -665,32 +670,33 @@ void CXenHealingPylon::InternalStateCodeThink( void )
 			return;
 		}
 	}
-	else if ( m_iStateCurrent == PYLON_STATE_DYING )
+
+	if ( m_iStateCurrent == PYLON_STATE_DYING )
 	{
-		float flFade = clamp( 1.0f - GetCycle(), 0.0f, 1.0f );
+		float flFade = Max( Min( 1.0f - GetCycle(), 1.0f ), 0.0f );
 		SetRenderMode( kRenderTransColor );
 		SetRenderColorA( flFade * flFade * 255.0f );
 	}
 
-	if ( IsSequenceFinished() )
+	if ( !IsSequenceFinished() )
+		return;
+
+	switch ( m_iStateCurrent )
 	{
-		switch ( m_iStateCurrent )
-		{
-		case PYLON_STATE_OPENING:
-			GotoState( PYLON_STATE_OPENED );
-			break;
+	case PYLON_STATE_CLOSING:
+		GotoState( PYLON_STATE_CLOSED );
+		break;
 
-		case PYLON_STATE_CLOSING:
-			GotoState( PYLON_STATE_CLOSED );
-			break;
+	case PYLON_STATE_DYING:
+		GotoState( PYLON_STATE_DIED );
+		break;
 
-		case PYLON_STATE_DYING:
-			GotoState( PYLON_STATE_DIED );
-			break;
+	case PYLON_STATE_OPENING:
+		GotoState( PYLON_STATE_OPENED );
+		break;
 
-		default:
-			break;
-		}
+	default:
+		break;
 	}
 }
 
@@ -1043,7 +1049,27 @@ void CXenShieldController::UpdateOnRemove( void )
 //-----------------------------------------------------------------------------
 Vector CXenShieldController::ComputePanelColor( float flHealthFraction ) const
 {
-	return InterpolateShieldValues( m_ArrayHealthColors, m_iHealthColorsUsed, flHealthFraction );
+	float flSegments = 1.0f;
+	float flSegmentSize = 1.0f;
+	if ( m_iHealthColorsUsed >= 2 )
+	{
+		flSegments = (float)( MIN( m_iHealthColorsUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
+		flSegmentSize = 1.0f / flSegments;
+	}
+
+	unsigned int iNext = (unsigned int)ceil( flSegments * flHealthFraction );
+	unsigned int iPrev = iNext;
+	if ( iNext == 0 )
+	{
+		iNext = 1;
+	}
+	else
+	{
+		iPrev = iNext - 1;
+	}
+
+	float flLerp = Max( Min( ( flHealthFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
+	return Lerp( flLerp, m_ArrayHealthColors[iPrev], m_ArrayHealthColors[iNext] );
 }
 
 //-----------------------------------------------------------------------------
@@ -1307,11 +1333,13 @@ int CXenShieldPanel::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	const float flCurTime = gpGlobals->curtime;
 
-	if ( !IsAlive() || flCurTime < m_flTimeOfIntroToHappen )
+	if ( !IsAlive() )
+		return 0;
+	if ( flCurTime < m_flTimeOfIntroToHappen )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
-	newInfo.ScaleDamage( GetDamageMultiplier() );
+	newInfo.SetDamage( info.GetDamage() * GetDamageMultiplier() );
 	GetShieldController()->TakeDamage( newInfo );
 
 	m_iHealth = Max( m_iHealth - (int)info.GetDamage(), 0 );
@@ -1436,16 +1464,15 @@ void CXenShieldPanel::HealingContextThink( void )
 {
 	const float flCurTime = gpGlobals->curtime;
 
-	if ( IsAlive() )
-	{
-		SetHealth( Min( GetMaxHealth(), m_iHealingPointsPerTick + m_iHealth ) );
-		m_flLastHealingContextThinkTime = flCurTime;
-		SetContextThink( &CXenShieldPanel::HealingContextThink, flCurTime + m_flHealingTickDelta, "Healing" );
-	}
-	else
+	if ( !IsAlive() )
 	{
 		SetContextThink( NULL, TICK_NEVER_THINK, "Healing" );
+		return;
 	}
+
+	SetHealth( Min( GetMaxHealth(), m_iHealingPointsPerTick + m_iHealth ) );
+	m_flLastHealingContextThinkTime = flCurTime;
+	SetContextThink( &CXenShieldPanel::HealingContextThink, m_flHealingTickDelta + flCurTime, "Healing" );
 }
 
 //-----------------------------------------------------------------------------
@@ -1453,16 +1480,23 @@ void CXenShieldPanel::ShieldPanelThink( void )
 {
 	const float flCurTime = gpGlobals->curtime;
 	const float flTickInterval = gpGlobals->interval_per_tick;
+	const float flDeathTime = m_flTimeOfDeathHappened;
+	const float flDeathDur = m_flDeathDuration;
 	const float flTimeSinceIntro = flCurTime - m_flTimeOfIntroToHappen;
 
-	const float flIntroFraction = clamp( flTimeSinceIntro / m_flIntroDuration, 0.0009765625f, 1.0f );
-	const float flDeathFraction = clamp( 1.0f - ( flCurTime - m_flTimeOfDeathHappened ) / m_flDeathDuration, 0.0f, 1.0f );
-	const float flAlpha = IsAlive() ? flIntroFraction : flDeathFraction;
+	const float flIntroFraction = Max( Min( flTimeSinceIntro / m_flIntroDuration, 1.0f ), 0.0009765625f );
+	float flAlpha = flIntroFraction;
+	if ( !IsAlive() )
+	{
+		float flDeathFrac = ( flCurTime - flDeathTime ) / flDeathDur;
+		flAlpha = Max( Min( 1.0f - flDeathFrac, 1.0f ), 0.0f );
+	}
 
-	const float flAmplitude = ( ( flTimeSinceIntro < m_flIntroDuration ) ? flIntroFraction : GetHealthAmountWithHealing() ) - 1.0f;
+	const float flHealth = ( flTimeSinceIntro < m_flIntroDuration ) ? flIntroFraction : GetHealthAmountWithHealing();
 	const float flSpeed = ( flTimeSinceIntro < m_flIntroDuration ) ? 8.0f : GetDamageMultiplier();
+	const float flAmplitude = flHealth - 1.0f;
 
-	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45;
+	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
 	const float flBrightness = ( flWave * flAmplitude + 0.5f ) * flAlpha;
 
 	SetRenderColor( m_uRedColor * flBrightness, m_uGreenColor * flBrightness, m_uBlueColor * flBrightness );

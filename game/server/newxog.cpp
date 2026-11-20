@@ -26,21 +26,22 @@ void CC_NewXog_Picker_selection_clear()
 
 void CC_NewXog_Picker_print_Selection()
 {
-	if ( !selectedNewXogEntity )
+	if ( selectedNewXogEntity )
+	{
+		const char *pszType = "NULL";
+		if ( selectedNewXogEntity->ClassMatches( "newxog_global" ) )
+			pszType = "New Xog Global";
+		if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
+			pszType = "New Xog Volume";
+
+		const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
+		Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
+			vecOrigin.x, vecOrigin.y, vecOrigin.z );
+	}
+	else
 	{
 		Msg( "XogEditor>> Selected Xog - NONE" );
-		return;
 	}
-
-	const char *pszType = "NULL";
-	if ( selectedNewXogEntity->ClassMatches( "newxog_global" ) )
-		pszType = "New Xog Global";
-	if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
-		pszType = "New Xog Volume";
-
-	const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
-	Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
-		vecOrigin.x, vecOrigin.y, vecOrigin.z );
 }
 
 void CC_NewXog_Picker_selection_Lock_Global()
@@ -574,6 +575,8 @@ void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, flo
 //-----------------------------------------------------------------------------
 // CNewXogSettings
 //-----------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( newxog_settings, CNewXogSettings );	// sizeof 1000
+
 BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetNewLightEntity" ),	// +0x370
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x374
@@ -599,8 +602,6 @@ BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.m_noiseMultiplier, FIELD_FLOAT, "noiseMultiplier" ),	// +0x3e4
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( newxog_settings, CNewXogSettings );	// sizeof 1000
 
 CNewXogSettings::CNewXogSettings()
 {
