@@ -979,9 +979,9 @@ void CEngineVGui::Shutdown()
 	if ( m_hStaticGameUIModule )
 	{
 		Sys_UnloadModule(m_hStaticGameUIModule);
+		m_hStaticGameUIModule = NULL;
 	}
-#line 985
-	m_hStaticGameUIModule = NULL;
+#line 986
 	m_GameUIFactory = NULL;
 	m_pInputInternal = NULL;
 }
