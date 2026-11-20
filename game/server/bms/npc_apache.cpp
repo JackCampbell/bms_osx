@@ -194,10 +194,10 @@ bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int con
 		{
 			return false;
 		}
-
-		if ( pEnt->IsPlayer() )
-			return true;
 	}
+
+	if ( pEnt->IsPlayer() )
+		return true;
 
 	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
 }
@@ -838,7 +838,8 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 		m_vTargetPosition = GetDesiredPosition();
 	}
 
-	Vector vecVelDir = GetAbsVelocity();
+	Vector vecVelDir;
+	vecVelDir = GetAbsVelocity();
 	VectorNormalize( vecVelDir );
 	if ( GetDestPathTarget() || GetEnemy() || GetTarget() )
 	{
@@ -853,20 +854,24 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 	Vector vecForward, vecRight, vecUp;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
-	Vector vecAccelDir = m_vLinearAcceleration;
+	Vector vecAccelDir;
+	vecAccelDir = m_vLinearAcceleration;
 	VectorNormalize( vecAccelDir );
 
 	bool bAttacking = ( m_nRocketState != 0 || m_nGunState != 0 );
-	Vector vecPitchDir = bAttacking ? -m_vFacingDirection : vecAccelDir;
+	Vector vecPitchDir;
+	vecPitchDir = bAttacking ? -m_vFacingDirection : vecAccelDir;
 	flPitch = RAD2DEG( asin( DotProduct( vecPitchDir, vecUp ) ) ) * 0.75f;
 	flYaw = UTIL_VecToYaw( m_vFacingDirection );
 
-	Vector vecRollDir = bAttacking ? vecAccelDir : m_vFacingDirection;
+	Vector vecRollDir;
+	vecRollDir = bAttacking ? vecAccelDir : m_vFacingDirection;
 	flRoll = RAD2DEG( asin( DotProduct( vecRollDir, vecRight ) ) + m_flGoalRollDmg );
 
 	if ( !GetTarget() )
 	{
-		flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+		const Vector2D &vPitchLimit = GetThetaPitchLimit();
+		flPitch = clamp( flPitch, vPitchLimit.x, vPitchLimit.y );
 	}
 	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
 }

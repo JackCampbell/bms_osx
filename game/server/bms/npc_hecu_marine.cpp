@@ -511,10 +511,11 @@ void CNPC_HazardousEnvironmentCombatUnit::LocalNavigatorCheckForObstacles( float
 
 	m_flNextObstacleCheckTime = flCurTime + RandomFloat( 0.125f, 0.5f );
 
-	if ( GetSquad() )
+	CAI_Squad *pSquad = GetSquad();
+	if ( pSquad )
 	{
 		AISquadIter_t iter;
-		for ( CAI_BaseNPC *pMember = GetSquad()->GetFirstMember( &iter ); pMember; pMember = GetSquad()->GetNextMember( &iter ) )
+		for ( CAI_BaseNPC *pMember = pSquad->GetFirstMember( &iter ); pMember; pMember = pSquad->GetNextMember( &iter ) )
 		{
 			if ( !pMember->IsAlive() || pMember == this )
 				continue;
@@ -578,12 +579,12 @@ void CNPC_HazardousEnvironmentCombatUnit::UpdateEnemyGunDirectionAvoidance()
 void CNPC_HazardousEnvironmentCombatUnit::AddJumpCooldown( bool bForce )
 {
 	float flCurTime = gpGlobals->curtime;
-	if ( !bForce && m_flNextJumpAvailableTime >= flCurTime )
-		return;
-
-	float flMinCooldown = sk_hecu_marine_jump_cooldown_minimum.GetFloat();
-	float flMaxCooldown = sk_hecu_marine_jump_cooldown_maximum.GetFloat();
-	m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	if ( bForce || flCurTime > m_flNextJumpAvailableTime )
+	{
+		float flMinCooldown = sk_hecu_marine_jump_cooldown_minimum.GetFloat();
+		float flMaxCooldown = sk_hecu_marine_jump_cooldown_maximum.GetFloat();
+		m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	}
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::IsInJumpCooldown() const
@@ -603,9 +604,8 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveG
 	{
 		Vector vecEnemyLKP = GetEnemyLKP();
 		Vector vecMoveDir = move.dir;
-		Vector vecEyePosition = EyePosition();
-		Vector vecToEnemy = vecEnemyLKP - vecEyePosition;
-		VectorNormalize( vecToEnemy );
+		Vector vecToEnemy = vecEnemyLKP - EyePosition();
+		vecToEnemy.NormalizeInPlace();
 
 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
 		if ( flDot > -0.38268343f )

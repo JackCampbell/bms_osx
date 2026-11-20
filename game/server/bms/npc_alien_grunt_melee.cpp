@@ -421,19 +421,19 @@ void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* pEvent )
 			return;
 		}
 
-		if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
-			return;
-
-		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+		if ( nEvent != AE_AGRUNT_RANGE_ATTACK1 )
 		{
-			MeleeAttack( false );
-			return;
-		}
+			if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+			{
+				MeleeAttack( false );
+				return;
+			}
 
-		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
-		{
-			MeleeAttack( true );
-			return;
+			if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+			{
+				MeleeAttack( true );
+				return;
+			}
 		}
 	}
 
