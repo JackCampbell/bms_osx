@@ -8,6 +8,7 @@
 #include "bm_basecharger.h"
 #ifdef CLIENT_DLL
 #include "newrenderer.h"
+#include "bms_codelights.h"
 #include "debugoverlay_shared.h"
 #endif
 #line 9
@@ -176,12 +177,7 @@ FORCEINLINE void C_Item_HealthCharger::UpdateLightPosition( void )
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
 
-	newCodeLight_Point_t *pLight = m_pLight;
-	pLight->m_vecOrigin = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-	}
+	CodeLightSetOrigin( m_pLight, vecOrigin );
 }
 
 C_Item_HealthCharger::~C_Item_HealthCharger()

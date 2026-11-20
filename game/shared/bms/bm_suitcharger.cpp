@@ -11,6 +11,7 @@
 #include "player.h"
 #else
 #include "newrenderer.h"
+#include "bms_codelights.h"
 #include "debugoverlay_shared.h"
 #endif
 #line 13
@@ -164,11 +165,7 @@ FORCEINLINE void C_Item_SuitCharger::CreateLight( void )
 	{
 		pLight->m_bActive = true;
 		pLight->m_nUnknown34[1] = 2;
-		pLight->m_vecOrigin = GetAbsOrigin();
-		for ( int i = 0; i < 6; i++ )
-		{
-			pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-		}
+		CodeLightSetOrigin( pLight, GetAbsOrigin() );
 		pLight->m_vecColor.x = GammaToLinearFullRange( cl_suitcharg_light_col_R.GetFloat() / 255.0f );
 		pLight->m_vecColor.y = GammaToLinearFullRange( cl_suitcharg_light_col_G.GetFloat() / 255.0f );
 		pLight->m_vecColor.z = GammaToLinearFullRange( cl_suitcharg_light_col_B.GetFloat() / 255.0f );
@@ -195,12 +192,7 @@ FORCEINLINE void C_Item_SuitCharger::UpdateLightPosition( void )
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
 
-	newCodeLight_Point_t *pLight = m_pLight;
-	pLight->m_vecOrigin = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-	}
+	CodeLightSetOrigin( m_pLight, vecOrigin );
 }
 
 C_Item_SuitCharger::~C_Item_SuitCharger()
