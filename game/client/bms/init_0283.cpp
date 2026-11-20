@@ -227,7 +227,7 @@ CBmsPlayerAvatar::~CBmsPlayerAvatar()
 	delete m_pLargeAvatar;
 }
 
-bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
+static inline bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
 {
 	player_info_t pi;
 	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
@@ -236,7 +236,15 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 	if ( !steamapicontext->SteamUtils() )
 		return false;
 
-	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+	steamID = CSteamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+	return true;
+}
+
+bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
+{
+	CSteamID steamID;
+	if ( !GetPlayerSteamID( iPlayerIndex, steamID ) )
+		return false;
 	if ( m_SteamID != steamID )
 	{
 		m_pAvatar->SetAvatarSteamID( steamID, k_EAvatarSize64x64 );
