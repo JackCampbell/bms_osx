@@ -39,6 +39,8 @@
 #include "LoadScreenUpdate.h"
 #include "client.h"
 #include "sourcevr/isourcevirtualreality.h"
+#include "staticpropmgr.h"
+#line 42
 #if defined( _X360 )
 #include "xbox/xbox_launch.h"
 #endif
@@ -1818,6 +1820,7 @@ void RestoreMaterialSystemObjects( int nChangeFlags )
 		// Need to re-figure out the env_cubemaps, so blow away the lightcache.
 		R_StudioInitLightingCache();
 		modelrender->RestoreAllStaticPropColorData();
+		StaticPropMgr()->RestoreStaticProps();
 #endif
 	}
 

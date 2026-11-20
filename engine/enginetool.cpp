@@ -385,7 +385,7 @@ const char *CEngineTool::GetCurrentMap()
 
 void CEngineTool::ChangeToMap( const char *mapname )
 {
-	if ( modelloader->Map_IsValid( mapname ) )
+	if ( IsMapValid( mapname ) )
 	{
 		Cbuf_AddText( va( "map \"%s\"\n", mapname ) );
 	}
