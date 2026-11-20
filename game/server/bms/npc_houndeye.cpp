@@ -444,10 +444,11 @@ int CNPC_Houndeye::RangeAttack1Conditions( float a0, float a1 )
 	if ( !GetEnemy() )
 		return COND_NONE;
 
-	if ( a1 > InnateRange1MaxRange() )
+	float flMaxRange = InnateRange1MaxRange();
+	float flMinDot = ( m_eHoundeyeType == HOUNDEYE_SUICIDE ) ? 0.0f : m_flFieldOfView;
+	if ( a1 > flMaxRange )
 		return COND_TOO_FAR_TO_ATTACK;
 
-	float flMinDot = ( m_eHoundeyeType == HOUNDEYE_SUICIDE ) ? 0.0f : m_flFieldOfView;
 	if ( a0 < flMinDot )
 		return COND_NOT_FACING_ATTACK;
 
@@ -510,7 +511,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 
 		info.SetDamage( sk_houndeye_blast_damage.GetFloat() );
 
-		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		Vector vecDir;
+		vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
 		float flDist = VectorNormalize( vecDir );
 
 		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
@@ -523,7 +525,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_houndeye_blast_radius.GetFloat() * 2 );
-			float flForce = sk_houndeye_blast_force.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_houndeye_blast_force.GetFloat() * flFalloff;
+			flForce *= fabs( DotProduct( vecForward, vecDir ) );
 
 			pPlayer->RemoveFlag( FL_ONGROUND );
 			pPlayer->SetGroundEntity( NULL );
@@ -536,7 +539,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = flFalloff * sk_houndeye_blast_punch_angle.GetFloat();
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+					QAngle angLocal;
+					angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( angLocal.y, -flPunch, flPunch ) ) );
 				}
 
@@ -582,7 +586,8 @@ void CNPC_Houndeye::Knockback()
 
 		info.SetDamage( sk_houndeye_knockback_blast_damage.GetFloat() );
 
-		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		Vector vecDir;
+		vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
 		float flDist = VectorNormalize( vecDir );
 
 		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
@@ -594,7 +599,8 @@ void CNPC_Houndeye::Knockback()
 			AngleVectors( GetAbsAngles(), &vecForward );
 
 			float flFalloff = 1.0f - flDist / ( sk_houndeye_blast_radius.GetFloat() * 2 );
-			float flForce = sk_houndeye_blast_force_knockback_variant.GetFloat() * flFalloff * fabs( DotProduct( vecDir, vecForward ) );
+			float flForce = sk_houndeye_blast_force_knockback_variant.GetFloat() * flFalloff;
+			flForce *= fabs( DotProduct( vecForward, vecDir ) );
 
 			pPlayer->RemoveFlag( FL_ONGROUND );
 			pPlayer->SetGroundEntity( NULL );
@@ -608,7 +614,8 @@ void CNPC_Houndeye::Knockback()
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = flFalloff * sk_houndeye_blast_punch_angle_knockback_variant.GetFloat();
-					QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
+					QAngle angLocal;
+					angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( angLocal.y, -flPunch, flPunch ) ) );
 				}
 

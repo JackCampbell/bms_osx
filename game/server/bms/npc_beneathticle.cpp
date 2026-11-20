@@ -484,7 +484,7 @@ void CNPC_Beneathticle::WaitTillDead()
 
 	if ( tr.fraction < 1.0 )
 	{
-		float distToSurface = vecOrigin.DistTo( m_vWaterSurface );
+		float distToSurface = VectorLength( vecOrigin - m_vWaterSurface );
 		float clearance = distToSurface - goalAltitude;
 
 		if ( clearance < 80 )
@@ -500,7 +500,7 @@ void CNPC_Beneathticle::WaitTillDead()
 		}
 	}
 
-	float flDist = GetAbsOrigin().DistTo( vecTip );
+	float flDist = ( GetAbsOrigin() - vecTip ).Length();
 	float flDelta = fabs( flDist - goalAltitude );
 	if ( flDelta > 20.0f )
 	{
@@ -592,6 +592,7 @@ void CNPC_Beneathticle::PullPrey()
 
 void CNPC_Beneathticle::BeneathicleThink()
 {
+	float flLength;
 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 
 	StudioFrameAdvance();
@@ -632,7 +633,6 @@ void CNPC_Beneathticle::BeneathicleThink()
 			SetPlaybackRate( random->RandomFloat( 0.8f, 1.2f ) );
 		}
 
-		float flLength;
 		CBaseEntity *pTouchEnt = TongueTouchEnt( flLength );
 		if ( !pTouchEnt )
 			return;

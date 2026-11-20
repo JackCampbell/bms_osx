@@ -338,9 +338,8 @@ bool CNPC_AlienGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float f
 	{
 		Vector vecEnemyLKP = GetEnemyLKP();
 		Vector vecMoveDir = move.dir;
-		Vector vecEyePosition = EyePosition();
-		Vector vecToEnemy = vecEnemyLKP - vecEyePosition;
-		VectorNormalize( vecToEnemy );
+		Vector vecToEnemy = vecEnemyLKP - EyePosition();
+		vecToEnemy.NormalizeInPlace();
 
 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
 		if ( flDot > -0.38268343f )
