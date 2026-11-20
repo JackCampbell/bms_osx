@@ -218,7 +218,7 @@ void CNihiAnimeBeam::MyThink( void )
 
 		if ( m_fChargeUpFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
 		{
-			float flFraction = sk_nihi_ff_chargeup_delay_2.GetFloat() * m_fChargeUpFactor;
+			float flFraction = m_fChargeUpFactor * sk_nihi_ff_chargeup_delay_2.GetFloat();
 			if ( m_pLight )
 			{
 				m_GodRaysStart.ChangePoint( m_pLight, &m_GodRaysCharge, flFraction );
@@ -273,37 +273,37 @@ void CNihiAnimeBeam::MyThink( void )
 				return;
 			}
 
-			m_fDamageLength += sk_nihi_ff_damagebeam_speed.GetFloat() * 0.01f;
+			m_fDamageLength = m_fDamageLength + sk_nihi_ff_damagebeam_speed.GetFloat() * 0.01f;
 			m_fRadiusMdlZ = m_fDamageLength * 0.01f;
 
 			QAngle angles = GetAbsAngles();
-			Vector vecForward, vecRight, vecUp;
+			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 			VectorNormalize( vecForward );
 			VectorNormalize( vecRight );
 			VectorNormalize( vecUp );
 
 			Vector vecOrigin = GetAbsOrigin();
+			Vector vecEnd = vecOrigin + vecForward * m_fDamageLength;
 			float flRadius = sk_nihi_ff_damagebeam_rad.GetFloat();
 
 			Ray_t ray;
-			ray.Init( vecOrigin, vecOrigin + vecForward * m_fDamageLength, Vector( 0, -flRadius, -flRadius ), Vector( m_fDamageLength, flRadius, flRadius ) );
+			ray.Init( vecOrigin, vecEnd, Vector( 0, -flRadius, -flRadius ), Vector( m_fDamageLength, flRadius, flRadius ) );
 
 			CBaseEntity *pList[256];
 			int nCount = UTIL_EntitiesAlongRay( pList, 256, ray, FL_CLIENT );
 			for ( int i = 0; i < nCount; i++ )
 			{
-				CBaseEntity *pEntity = pList[i];
-				if ( !pEntity )
+				if ( !pList[i] )
 					continue;
 
-				Vector vecDelta = pEntity->GetAbsOrigin() - GetAbsOrigin();
+				Vector vecDelta = pList[i]->GetAbsOrigin() - GetAbsOrigin();
 				if ( vecDelta.Length2DSqr() < flRadius * flRadius )
 					continue;
 
 				CTakeDamageInfo info( this, this, sk_nihi_ff_damagebeam_dmg.GetFloat(), DMG_BURN );
 				UTIL_GetLocalPlayer();
-				pEntity->TakeDamage( info );
+				pList[i]->TakeDamage( info );
 			}
 
 			SetNextThink( gpGlobals->curtime + 0.01f );

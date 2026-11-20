@@ -17,8 +17,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar sk_prop_surgerybot_force( "sk_prop_surgerybot_force", "500", 0 );
-static ConVar sk_prop_plr_damage( "sk_prop_plr_damage", "10", 0 );
+ConVar sk_prop_surgerybot_force( "sk_prop_surgerybot_force", "500", 0 );
+ConVar sk_prop_plr_damage( "sk_prop_plr_damage", "10", 0 );
 
 static const char *pFollowerBoneNames[] =
 {
@@ -344,13 +344,13 @@ public:
 
 	void InputToggle( inputdata_t &inputdata )
 	{
-		if ( !m_bActive )
+		if ( m_bActive )
 		{
-			InputTurnOn( inputdata );
+			InputTurnOff( inputdata );
 		}
 		else
 		{
-			InputTurnOff( inputdata );
+			InputTurnOn( inputdata );
 		}
 	}
 
