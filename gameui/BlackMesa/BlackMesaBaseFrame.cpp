@@ -320,7 +320,8 @@ void CBlackMesaBaseFrame::ApplySchemeSettings( IScheme *pScheme )
 	m_nTitleInsetX = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BaseFrame.TitleInsetX", m_nTitleInsetX ) );
 	m_nTitleInsetY = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BaseFrame.TitleInsetY", m_nTitleInsetY ) );
 	m_TitleColor = GetSchemeResourceColor( pScheme, "BaseFrame.TitleColor", m_TitleColor );
-	m_hTitleFont = pScheme->GetFont( GetSchemeResourceString( pScheme, "BaseFrame.TitleFont", "Default" ), true );
+	const char *pszTitleFont = GetSchemeResourceString( pScheme, "BaseFrame.TitleFont", "Default" );
+	m_hTitleFont = pScheme->GetFont( pszTitleFont, true );
 	m_nBorderSize = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BaseFrame.BorderSize", m_nBorderSize ) );
 	m_FrameColor = GetSchemeResourceColor( pScheme, "BaseFrame.FrameColor", m_FrameColor );
 	m_FrameInnerColor = GetSchemeResourceColor( pScheme, "BaseFrame.FrameInnerColor", m_FrameInnerColor );

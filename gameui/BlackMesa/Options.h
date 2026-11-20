@@ -375,23 +375,22 @@ public:
 		{
 			for ( int i = 0; i < m_Items.Count(); i++ )
 			{
-				KeyValues *pCommand = m_Items[i]->GetCommand();
-				if ( !pCommand )
-					continue;
-
-				const char *pszCommand = pCommand->GetString( "command", NULL );
-				if ( !pszCommand || !*pszCommand )
-					continue;
-
-				int nValue1, nValue2, nValue3;
-				sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
-				if ( nDefault1 == m_Cvar1.GetInt() &&
-					( !m_Cvar2.IsValid() || nDefault2 == m_Cvar2.GetInt() ) &&
-					( !m_Cvar3.IsValid() || nDefault3 == m_Cvar3.GetInt() ) )
+				if ( m_Items[i]->GetCommand() )
 				{
-					m_nInitial = m_Items.Count() - 1;
-					SetCurrentItem( m_nInitial );
-					return;
+					const char *pszCommand = m_Items[i]->GetCommand()->GetString( "command", NULL );
+					if ( !pszCommand || !*pszCommand )
+						continue;
+
+					int nValue1, nValue2, nValue3;
+					sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
+					if ( nDefault1 == m_Cvar1.GetInt() &&
+						( !m_Cvar2.IsValid() || nDefault2 == m_Cvar2.GetInt() ) &&
+						( !m_Cvar3.IsValid() || nDefault3 == m_Cvar3.GetInt() ) )
+					{
+						m_nInitial = m_Items.Count() - 1;
+						SetCurrentItem( m_nInitial );
+						return;
+					}
 				}
 			}
 		}
@@ -417,11 +416,9 @@ public:
 		int nSpacing = tall / 6;
 		m_pFlyout->SetBounds( x0, y0 + tall, wide, tall * m_Items.Count() + ( m_Items.Count() + 1 ) * nSpacing );
 
-		int y = nSpacing;
 		for ( int i = 0; i < m_Items.Count(); i++ )
 		{
-			m_Items[i]->SetBounds( nSpacing, y, wide - nSpacing * 2, tall );
-			y += nSpacing + tall;
+			m_Items[i]->SetBounds( nSpacing, nSpacing + i * ( nSpacing + tall ), wide - nSpacing * 2, tall );
 		}
 	}
 
@@ -858,7 +855,7 @@ public:
 private:
 	void ParseActionDescriptions()
 	{
-		if ( m_KeyBindings.Count() )
+		if ( m_KeyBindings.Count() > 0 )
 		{
 			for ( int i = m_KeyBindings.Count() - 1; i >= 0; i-- )
 			{
@@ -1237,7 +1234,7 @@ public:
 
 		int nWidth = -1, nHeight = -1;
 		int nWindowed = 0;
-		bool bBorderless;
+		bool bBorderless = false;
 
 		const char *pszResolution = m_pResolution->GetCurrentItemCommand();
 		if ( pszResolution )
@@ -1249,12 +1246,16 @@ public:
 		if ( pszDisplayMode )
 		{
 			sscanf( pszDisplayMode, "wmode_%i", &nWindowed );
-			bBorderless = ( nWindowed == 2 );
-			nWindowed = clamp( nWindowed, 0, 1 );
-		}
-		else
-		{
-			bBorderless = false;
+			if ( nWindowed == 2 )
+			{
+				bBorderless = true;
+				nWindowed = 1;
+			}
+			else
+			{
+				bBorderless = false;
+				nWindowed = clamp( nWindowed, 0, 1 );
+			}
 		}
 
 		if ( config.m_VideoMode.m_Width != nWidth || config.m_VideoMode.m_Height != nHeight || config.Windowed() != nWindowed || config.NoWindowBorder() != bBorderless )

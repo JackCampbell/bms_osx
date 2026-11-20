@@ -30,6 +30,7 @@
 #include "tier1/smartptr.h"
 #include "filesystem.h"
 #include "KeyValues.h"
+#include "steam/steam_api.h"
 
 #include <sys/time.h>
 
@@ -527,11 +528,8 @@ void CBlackMesaBasePanel::DrawBorderedRect( int nStyle, int x, int y, int wide, 
 {
 	BorderStyle_t &style = GetSingleton().m_BorderStyles[nStyle];
 
-	int x1 = x + wide;
-	int y1 = y + tall;
-
 	vgui::surface()->DrawSetColor( style.m_BgColor );
-	vgui::surface()->DrawFilledRect( x, y, x1, y1 );
+	vgui::surface()->DrawFilledRect( x, y, x + wide, y + tall );
 
 	if ( style.m_nBorderFlags > 0 && style.m_nBorderSize > 0 )
 	{
@@ -539,19 +537,19 @@ void CBlackMesaBasePanel::DrawBorderedRect( int nStyle, int x, int y, int wide, 
 
 		if ( style.m_nBorderFlags & 1 )
 		{
-			vgui::surface()->DrawFilledRect( x, y, x1, y + style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x, y, x + wide, y + style.m_nBorderSize );
 		}
 		if ( style.m_nBorderFlags & 2 )
 		{
-			vgui::surface()->DrawFilledRect( x, y1 - style.m_nBorderSize, x1, y1 );
+			vgui::surface()->DrawFilledRect( x, y + tall - style.m_nBorderSize, x + wide, y + tall );
 		}
 		if ( style.m_nBorderFlags & 4 )
 		{
-			vgui::surface()->DrawFilledRect( x, y + style.m_nBorderSize, x + style.m_nBorderSize, y1 - style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x, y + style.m_nBorderSize, x + style.m_nBorderSize, y + tall - style.m_nBorderSize );
 		}
 		if ( style.m_nBorderFlags & 8 )
 		{
-			vgui::surface()->DrawFilledRect( x1 - style.m_nBorderSize, y + style.m_nBorderSize, x1, y1 - style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x + wide - style.m_nBorderSize, y + style.m_nBorderSize, x + wide, y + tall - style.m_nBorderSize );
 		}
 	}
 }
@@ -621,16 +619,13 @@ void CBlackMesaBasePanel::DrawGradientRect( int x, int y, int wide, int tall, in
 //=============================================================================
 void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wide, int tall, vgui::HFont hFont, const Color &color, const wchar_t *pText, int *pRight, int *pBottom )
 {
-	if ( !hFont )
-		return;
-
-	if ( !pText )
+	if ( !hFont || !pText )
 		return;
 
 	int textWide = 0, textTall = 0;
 	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
 
-	int xOffset = 0;
+	int xOffset;
 	switch ( nAlignment )
 	{
 	case vgui::Label::a_northeast:
@@ -642,6 +637,9 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	case vgui::Label::a_center:
 	case vgui::Label::a_south:
 		xOffset = ( wide - textWide ) / 2;
+		break;
+	default:
+		xOffset = 0;
 		break;
 	}
 
@@ -818,7 +816,7 @@ void CBlackMesaBasePanel::PaintBackground()
 	int wide, tall;
 	GetSize( wide, tall );
 
-	if ( engine->IsDrawingLoadingImage() )
+	if ( engine->IsTransitioningToLoad() )
 	{
 		vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
 		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
@@ -1018,6 +1016,11 @@ CBlackMesaBasePanel::CBlackMesaBasePanel() :
 	m_nMenuMusicGuid( 0 )
 {
 	m_CFactoryBasePanel = this;
+
+	if ( steamapicontext && steamapicontext->SteamUtils() )
+	{
+		steamapicontext->SteamUtils()->SetOverlayNotificationPosition( k_EPositionTopRight );
+	}
 
 	MakePopup( false, false );
 

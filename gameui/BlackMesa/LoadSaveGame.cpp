@@ -183,7 +183,7 @@ protected:
 
 		for ( int i = 0; i < 3; i++ )
 		{
-			const char *pState;
+			const char *pState = "Default";
 			switch ( i )
 			{
 			case 1:
@@ -191,9 +191,6 @@ protected:
 				break;
 			case 2:
 				pState = "Focus";
-				break;
-			default:
-				pState = "Default";
 				break;
 			}
 

@@ -282,35 +282,37 @@ HybridButton::State HybridButton::GetCurrentState()
 //=============================================================================
 void HybridButton::Paint()
 {
-	bool bDrawText = true;
-	bool bDrawBlur = false;
-	bool bPulse = false;
-
+	bool bDrawText, bDrawBlur, bPulse;
 	State curState = GetCurrentState();
 	switch ( curState )
 	{
 	case Focus:
+		bDrawText = true;
 		bDrawBlur = true;
 		bPulse = true;
 		break;
 	case Disabled:
 	case FocusDisabled:
-		bDrawBlur = true;
 		bDrawText = ( m_hTextBlurFont == 0 );
+		bDrawBlur = true;
+		bPulse = false;
 		break;
 	default:
+		bDrawText = true;
+		bDrawBlur = false;
+		bPulse = false;
 		break;
 	}
+
+	StateSettings_t &state = m_States[curState];
 
 	int wide = 0, tall = 0;
 	GetSize( wide, tall );
 
-	StateSettings_t &state = m_States[curState];
-
 	vgui::surface()->DrawSetColor( state.m_BgColor );
 	vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
 
-	wchar_t szText[1024];
+	wchar_t szText[512];
 	GetText( szText, sizeof( szText ) );
 
 	if ( bDrawText )
