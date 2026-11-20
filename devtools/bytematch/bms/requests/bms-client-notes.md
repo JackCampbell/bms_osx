@@ -513,3 +513,14 @@ before acting; links >= 625 are static-library members and not listed.
   0x709f70 is `CRendering3dView::DrawTranslucentRenderables(bool)` (`_ZN16CRendering3dView26DrawTranslucentRenderablesEb`,
   single `bInSkybox` parameter; map currently has the two-bool `...Ebb` SDK signature).
 
+## Session 20 (client `.r3d` map labels & discoveries)
+
+- **symbols (client `.r3d` map, all verified byte-exact in this lane's objects from 2026-11-20):**
+  - `0x4677a0` (930 B): `_Z23UTIL_ReplaceKeyBindingsPKwiPwi15GameActionSet_t` (5-arg Steam Controller overload; `.r3d` has 4-arg `_Z23UTIL_ReplaceKeyBindingsPKwiPwi`; `s20w4/cdll_util.o` passes strict here as `unnamed+F`).
+  - `0x45fea0` (376 B): `_ZL19reset_network_cvarsRK8CCommand` (unnamed in `.r3d`; `s20w5/cdll_bounded_cvars.o` passes strict here as `unnamed+F`).
+  - `0x5c7870` (238 B): `_Z25ArmorEnergyImpactCallbackRK11CEffectData` (`.r3d` mislabels `FX_AirboatGunImpact`; `s20w8/fx_blood.o` passes strict here as `unnamed+F` and unblocks `_GLOBAL__sub_I_fx_blood.cpp` 314 B).
+  - `0x50ef20` (195 B): `_ZN13C_EntityFlameC1Ev` / `_ZN13C_EntityFlameC2Ev` (`.r3d` mislabels `0x4eca50`, which is actually `C_DynamicLight::C_DynamicLight()` 101 B; `s20w7b/c_fire_smoke.o` passes strict at `0x50ef20` as `+F`). Also `_C_EntityFlame_CreateObject` (246 B, `c_fire_smoke.o`, `+F`) sits in `c_fire_smoke.o`'s range, while `0x4ec700` (157 B, currently labelled `_C_EntityFlame_CreateObject`) is `_C_DynamicLight_CreateObject`.
+  - `0x5d9390` (862 B): `ShellEject50CallFunTimeCallback` in `fx_shelleject.cpp` (`.r3d` mislabels `CMultiPlayerAnimState::DebugShowAnimState`; reads `"models/props_marines/50cal_shell.mdl"`).
+  - `0x496300` (169 B, session 19): `CColorCorrectionMgr::SetColorCorrectionExclusive(ClientCCHandle_t__, bool)`; `0x39b290` (110 B, session 19): `CBaseClientRenderTargets::CreateCameraPointCamTexture(IMaterialSystem*, int)`.
+
+
