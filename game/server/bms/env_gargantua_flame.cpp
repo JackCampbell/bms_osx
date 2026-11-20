@@ -124,65 +124,62 @@ public:
 
 		UTIL_TraceLine( GetAbsOrigin(), vecTarget, MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
 
-		if ( tr.m_pEnt != pEntity )
-			return;
-
-		if ( pEntity->m_takedamage != DAMAGE_YES )
-			return;
-
-		Vector vecFlameDir = vecDir;
-		vecDir = vecClosest - tr.endpos;
-		float flDist = VectorNormalize( vecDir );
-
-		float flDamage = sk_gargantua_flame_dmg.GetFloat();
-		if ( flDist > sk_gargantua_flame_dmg_falloff_perc_dist.GetFloat() )
+		if ( tr.m_pEnt == pEntity && pEntity->m_takedamage == DAMAGE_YES )
 		{
-			flDamage -= ( flDist - sk_gargantua_flame_dmg_falloff_perc_dist.GetFloat() ) * sk_gargantua_flame_dmg_falloff_perc.GetFloat();
-		}
+			Vector vecFlameDir = vecDir;
+			vecDir = vecClosest - tr.endpos;
+			float flDist = VectorNormalize( vecDir );
 
-		if ( flDamage <= 0.0f )
-			return;
-
-		ClearMultiDamage();
-
-		CBaseEntity *pParent = GetParent();
-		CTakeDamageInfo info( pParent, pParent, flDamage, DMG_BURN | DMG_NEVERGIB );
-		info.SetDamagePosition( tr.endpos );
-		info.SetDamageForce( vecFlameDir );
-
-		if ( !tr.m_pEnt->IsNPC() && !tr.m_pEnt->IsPlayer() )
-		{
-			IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
-			if ( pPhysics )
+			float flDamage = sk_gargantua_flame_dmg.GetFloat();
+			if ( flDist > sk_gargantua_flame_dmg_falloff_perc_dist.GetFloat() )
 			{
-				pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
+				flDamage -= ( flDist - sk_gargantua_flame_dmg_falloff_perc_dist.GetFloat() ) * sk_gargantua_flame_dmg_falloff_perc.GetFloat();
 			}
 
-			info.ScaleDamage( 5.0f );
-		}
+			if ( flDamage <= 0.0f )
+				return;
 
-		if ( tr.m_pEnt->IsNPC() )
-		{
-			variant_t emptyVariant;
-			if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, emptyVariant, 0 ) )
+			ClearMultiDamage();
+
+			CBaseEntity *pParent = GetParent();
+			CTakeDamageInfo info( pParent, pParent, flDamage, DMG_BURN | DMG_NEVERGIB );
+			info.SetDamagePosition( tr.endpos );
+			info.SetDamageForce( vecFlameDir );
+
+			if ( !tr.m_pEnt->IsNPC() && !tr.m_pEnt->IsPlayer() )
 			{
-				info.ScaleDamage( 0.5f );
-			}
-		}
+				IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
+				if ( pPhysics )
+				{
+					pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
+				}
 
-		if ( tr.m_pEnt->IsPlayer() )
-		{
-			IGameEvent *event = gameeventmanager->CreateEvent( "npc_garg_damaged_player" );
-			if ( event )
+				info.ScaleDamage( 5.0f );
+			}
+
+			if ( tr.m_pEnt->IsNPC() )
 			{
-				event->SetInt( "entindex", entindex() );
-				event->SetInt( "victim", tr.m_pEnt->entindex() );
-				gameeventmanager->FireEvent( event );
+				variant_t emptyVariant;
+				if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, emptyVariant, 0 ) )
+				{
+					info.ScaleDamage( 0.5f );
+				}
 			}
-		}
 
-		tr.m_pEnt->DispatchTraceAttack( info, vecDir, &tr );
-		ApplyMultiDamage();
+			if ( tr.m_pEnt->IsPlayer() )
+			{
+				IGameEvent *event = gameeventmanager->CreateEvent( "npc_garg_damaged_player" );
+				if ( event )
+				{
+					event->SetInt( "entindex", entindex() );
+					event->SetInt( "victim", tr.m_pEnt->entindex() );
+					gameeventmanager->FireEvent( event );
+				}
+			}
+
+			tr.m_pEnt->DispatchTraceAttack( info, vecDir, &tr );
+			ApplyMultiDamage();
+		}
 	}
 
 	void InputSetLife( inputdata_t &inputdata )
