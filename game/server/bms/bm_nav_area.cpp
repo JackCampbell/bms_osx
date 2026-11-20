@@ -234,16 +234,21 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( m_excludedAttributes && area->HasGameAttributes( m_excludedAttributes ) )
 		return false;
 
-	if ( m_maxRange > 0.0f && ( m_start->GetCenter() - area->GetCenter() ).LengthSqr() > m_maxRange * m_maxRange )
-		return false;
+	if ( m_maxRange > 0.0f )
+	{
+		Vector d = m_start->GetCenter() - area->GetCenter();
+		if ( d.y*d.y + d.z*d.z + d.x*d.x > m_maxRange * m_maxRange )
+			return false;
+	}
 
 	int tolerance = nav_flood_select_tolerance.GetInt();
 	if ( tolerance > 0 )
 	{
-		if ( (int)( m_start->GetCenter().z + tolerance ) < (int)area->GetCenter().z )
+		float ftol = tolerance;
+		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + ftol ) )
 			return false;
 
-		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - tolerance ) )
+		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - ftol ) )
 			return false;
 	}
 
