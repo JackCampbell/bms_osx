@@ -276,10 +276,11 @@ void CMiscMarionettist::Spawn( void )
 		if ( *pName == NULL_STRING )
 			continue;
 
-		CBaseEntity *pDestination = NULL;
-		while ( ( pDestination = gEntList.FindEntityByName( pDestination, STRING( *pName ) ) ) != NULL )
+		CBaseEntity *pLast = NULL;
+		while ( CBaseEntity *pDestination = gEntList.FindEntityByName( pLast, STRING( *pName ) ) )
 		{
 			m_destinationsList.AddToTail( pDestination );
+			pLast = pDestination;
 		}
 	}
 

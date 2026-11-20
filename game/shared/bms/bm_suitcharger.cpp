@@ -65,30 +65,24 @@ void CItem_SuitCharger::Precache( void )
 
 bool CItem_SuitCharger::ChargeEntity( CBaseEntity *pEntity )
 {
-	if ( !pEntity || !pEntity->IsPlayer() )
-		return false;
-
-	CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pEntity );
-	if ( !pPlayer->IsSuitEquipped() )
-		return false;
-
-	if ( pPlayer->ArmorValue() >= sk_charger_suit_maxarmor.GetInt() )
-		return false;
-
-	float flAmount = m_flChargeRate * 0.5f * sk_charger_suit_rate.GetFloat();
-	ChargeDecrement( flAmount );
-
-	flAmount += m_flPartialCharge;
-	if ( flAmount > 0.9999f )
+	CBasePlayer *pPlayer = ToBasePlayer( pEntity );
+	if ( pPlayer && pPlayer->IsSuitEquipped() && pPlayer->ArmorValue() < sk_charger_suit_maxarmor.GetInt() )
 	{
-		int nArmor = (int)flAmount;
-		m_flPartialCharge = flAmount - nArmor;
-		pPlayer->IncrementArmorValue( nArmor, sk_charger_suit_maxarmor.GetInt() );
+		float flAmount = m_flChargeRate * 0.5f * sk_charger_suit_rate.GetFloat();
+		ChargeDecrement( flAmount );
+
+		m_flPartialCharge += flAmount;
+		if ( m_flPartialCharge > 0.9999f )
+		{
+			int nArmor = (int)m_flPartialCharge;
+			m_flPartialCharge -= nArmor;
+			pPlayer->IncrementArmorValue( nArmor, sk_charger_suit_maxarmor.GetInt() );
+		}
+
 		return true;
 	}
 
-	m_flPartialCharge = flAmount;
-	return true;
+	return false;
 }
 
 void CItem_SuitCharger::ChargeSound( void )
