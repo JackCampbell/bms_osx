@@ -54,12 +54,10 @@ BEGIN_VS_SHADER_FLAGS( GBFast, "Help for GBFast", SHADER_NOT_EDITABLE )
 	{
 		bool bAlphaClip = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST );
 		int nTreeSwayMode = 0;
-		{
-			nTreeSwayMode = GetIntParam( TREESWAY, params, 0 );
-			nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
-		}
+		nTreeSwayMode = clamp( GetIntParam( TREESWAY, params, 0 ), 0, 2 );
 		bool bPropMode = GetIntParam( PROP_MODE, params, 0 ) > 0;
 		int nGBufferMode = GetIntParam( GBUFFER_MODE, params, 0 );
+		bool bGBufferMode = nGBufferMode > 0;
 
 		SHADOW_STATE
 		{
@@ -82,7 +80,7 @@ BEGIN_VS_SHADER_FLAGS( GBFast, "Help for GBFast", SHADER_NOT_EDITABLE )
 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, nTreeSwayMode );
 			SET_STATIC_VERTEX_SHADER( gbfast_vs30 );
 
-			if ( bAlphaClip || g_pHardwareConfig->PlatformRequiresNonNullPixelShaders() || nGBufferMode > 0 )
+			if ( bAlphaClip || g_pHardwareConfig->PlatformRequiresNonNullPixelShaders() || bGBufferMode )
 			{
 				if ( bAlphaClip )
 				{
@@ -168,21 +166,21 @@ BEGIN_VS_SHADER_FLAGS( GBFast, "Help for GBFast", SHADER_NOT_EDITABLE )
 			else
 				pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_NORMALMAP_FLAT );
 
-			float vParms[4];
-			vParms[0] = 0.694f;
-			vParms[1] = 0.0f;
-			vParms[2] = 0.0f;
-			vParms[3] = 0.0f;
+			Vector4D vParms;
+			vParms.x = 0.694f;
+			vParms.y = 0.0f;
+			vParms.z = 0.0f;
+			vParms.w = 0.0f;
 
 			if ( bAlphaClip )
 			{
 				BindTexture( SHADER_SAMPLER0, BASETEXTURE, FRAME );
 				if ( ALPHATESTREFERENCE != -1 && params[ALPHATESTREFERENCE]->GetFloatValue() > 0.0f )
 				{
-					vParms[0] = params[ALPHATESTREFERENCE]->GetFloatValue();
+					vParms.x = params[ALPHATESTREFERENCE]->GetFloatValue();
 				}
 			}
-			pShaderAPI->SetPixelShaderConstant( 0, vParms, ARRAYSIZE( vParms ) );
+			pShaderAPI->SetPixelShaderConstant( 0, vParms.Base(), 4 );
 		}
 		Draw();
 	}
