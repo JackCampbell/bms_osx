@@ -374,7 +374,7 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT, lightState.m_bStaticLightVertex ? 1 : 0 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pShaderAPI->IsHWMorphingEnabled() );
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 		SET_DYNAMIC_VERTEX_SHADER( gbeye_refract_vs30 );
 
 		// Get luminance of ambient cube and saturate it
@@ -414,20 +414,20 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 		if ( nGBufferMode != 2 )
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
+		}
+		if ( nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
+		{
+			ITexture *pDepthTextureAtlas = NULL;
+			pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+			if ( pDepthTextureAtlas )
 			{
-				ITexture *pDepthTextureAtlas = NULL;
-				pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
-				if ( pDepthTextureAtlas )
-				{
-					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
-					bCSMEnabled = true;
-				}
+				pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
+				bCSMEnabled = true;
 			}
 		}
 
 		{
-			float vDirLights[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			Vector4D vDirLights( 0.0f, 0.0f, 0.0f, 0.0f );
 			int nDirLights = 0;
 			for ( int i = 0; i < pShaderAPI->GetMaxLights(); i++ )
 			{
@@ -438,7 +438,7 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 			{
 				vDirLights[i] = 1.0f;
 			}
-			pShaderAPI->SetPixelShaderConstant( 65, vDirLights, 1 );
+			pShaderAPI->SetPixelShaderConstant( 65, vDirLights.Base(), 1 );
 		}
 
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbeye_refract_ps30 );
