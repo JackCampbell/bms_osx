@@ -427,10 +427,13 @@ void Bot_Think( CBlackMesaBot *pBot )
 	// Make sure we stay being a bot
 	pBot->AddFlag( FL_FAKECLIENT );
 
+	CUserCmd cmd;
+	Q_memset( &cmd, 0, sizeof( cmd ) );
+
 	if ( bot_freeze.GetInt() )
 		pBot->AddEFlags( EFL_BOT_FROZEN );
-
-	CUserCmd cmd;
+	else
+		pBot->RemoveEFlags( EFL_BOT_FROZEN );
 
 	// Finally, override all this stuff if the bot is being forced to mimic a player.
 	if ( !Bot_RunMimicCommand( cmd ) )
@@ -469,9 +472,6 @@ void Bot_Think( CBlackMesaBot *pBot )
 
 	float frametime = gpGlobals->frametime;
 	RunPlayerMove( pBot, cmd, frametime );
-
-	if ( !bot_freeze.GetInt() )
-		pBot->RemoveEFlags( EFL_BOT_FROZEN );
 }
 
 //-----------------------------------------------------------------------------
