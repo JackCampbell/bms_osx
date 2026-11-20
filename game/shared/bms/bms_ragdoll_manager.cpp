@@ -572,20 +572,18 @@ public:
 		Vector vecAbsMins = vMins + origin;
 		Vector vecAbsMaxs = vMaxs + origin;
 
-		if ( FrustumCache()->IsValid() )
-		{
-			Frustum_t frustum = FrustumCache()->m_Frustums[0];
-			bool bCulled = R_CullBox( vecAbsMins, vecAbsMaxs, frustum );
-			if ( bCulled )
-			{
-				if ( !g_debug_ragdoll_removal.GetBool() )
-					return true;
+		if ( !FrustumCache()->IsValid() )
+			return false;
 
+		Frustum_t frustum = FrustumCache()->m_Frustums[0];
+		if ( R_CullBox( vecAbsMins, vecAbsMaxs, frustum ) )
+		{
+			if ( g_debug_ragdoll_removal.GetBool() )
+			{
 				debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 5 );
 				debugoverlay->AddLineOverlay( origin, origin + Vector( 0, 0, 64 ), 0, 255, 0, true, 5 );
 			}
-
-			return bCulled;
+			return true;
 		}
 
 		return false;
