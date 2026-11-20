@@ -38,9 +38,36 @@ TAG = os.environ.get('W2_TAG', 'w2')
 LABELS = '/Volumes/Storage/sco/bms-survey/win-r1-scratch'
 
 PE = {'tier0': 'tier0/Release/tier0.dll', 'vstdlib': 'vstdlib/Release/vstdlib.dll',
-      'shaderapidx9': 'materialsystem/shaderapidx9/Release/shaderapidx9.dll'}
+      'shaderapidx9': 'materialsystem/shaderapidx9/Release/shaderapidx9.dll',
+      'datacache': 'datacache/Release/datacache.dll',
+      'studiorender': 'studiorender/Release/studiorender.dll',
+      'filesystem_stdio': 'filesystem/Release/filesystem_stdio.dll',
+      'materialsystem': 'materialsystem/Release/materialsystem.dll',
+      'vphysics': 'vphysics/Release/vphysics.dll',
+      'inputsystem': 'inputsystem/Release/inputsystem.dll',
+      'stdshader_dx9': 'materialsystem/stdshaders/Release/stdshader_dx9.dll',
+      'shaderapiempty': 'materialsystem/shaderapiempty/Release/shaderapiempty.dll',
+      'launcher': 'launcher/Release/launcher.dll',
+      'vgui2': 'vgui2/src/Release/vgui2.dll',
+      'vguimatsurface': 'vguimatsurface/Release/vguimatsurface.dll',
+      'ServerBrowser': 'serverbrowser/Release/ServerBrowser.dll',
+      'GameUI': 'gameui/Release/GameUI.dll',
+      'engine': 'engine/Release/engine.dll',
+      'server': 'game/server/Release/server.dll',
+      'client': 'game/client/Release/client.dll',
+      'bms': 'launcher_main/Release/bms.exe',
+      'unitlib': 'unitlib/Release/unitlib.dll'}
+WIN_R2_MODS = {'shaderapiempty', 'launcher', 'vgui2', 'vguimatsurface', 'ServerBrowser',
+               'GameUI', 'engine', 'server', 'client', 'bms', 'unitlib'}
+EXTRA_WIN = {'bms': 'bms.exe', 'unitlib': 'bin/unitlib.dll'}
 LIBS = ['tier1/Release/tier1.lib', 'mathlib/Release/mathlib.lib', 'interfaces/Release/interfaces.lib',
-        'tier2/Release/tier2.lib', 'bitmap/Release/bitmap.lib', 'utils/bzip2/Release/bzip2.lib']
+        'tier2/Release/tier2.lib', 'tier3/Release/tier3.lib', 'bitmap/Release/bitmap.lib',
+        'appframework/Release/appframework.lib', 'vpklib/Release/vpklib.lib', 'vtf/Release/vtf.lib',
+        'materialsystem/shaderlib/Release/shaderlib.lib', 'utils/bzip2/Release/bzip2.lib',
+        'vgui2/vgui_controls/Release/vgui_controls.lib', 'vgui2/matsys_controls/Release/matsys_controls.lib',
+        'vgui2/vgui_surfacelib/Release/vgui_surfacelib.lib', 'dmxloader/Release/dmxloader.lib',
+        'particles/Release/particles.lib', 'choreoobjects/Release/choreoobjects.lib',
+        'replay/common/Release/replay_common.lib']
 MIN_UNIQUE = 16
 NEAR = 0x200
 NEAR_MIN = 6
@@ -101,6 +128,7 @@ def coff_funcs(path, lib=None):
 
 
 _objs = {}
+_obj_by_base = None
 
 
 def _q(s):
@@ -113,25 +141,40 @@ def obj_funcs(path):
     return _objs[path]
 
 
+def _get_obj_index():
+    global _obj_by_base
+    if _obj_by_base is None:
+        idx = collections.defaultdict(list)
+        for root, _, files in os.walk(IN):
+            for fn in files:
+                if fn.lower().endswith('.obj'):
+                    idx[fn.lower()].append(os.path.join(root, fn))
+        _obj_by_base = idx
+    return _obj_by_base
+
+
 def local_obj(modname):
     """Snapshot path of a PDB module's object (absolute Jenkins path, or a library member Release\\x.obj)."""
     p = modname.replace('\\', '/')
     m = re.search(r'bms_win32/src/(.*)$', p, re.I)
     if m:
-        return [os.path.join(IN, m.group(1))]
-    base = p.split('/')[-1]
-    return glob.glob(os.path.join(IN, '*', 'Release', base)) + glob.glob(os.path.join(IN, '*', '*', 'Release', base))
+        cand = os.path.join(IN, m.group(1))
+        if os.path.exists(cand):
+            return [cand]
+    base = p.split('/')[-1].lower()
+    return _get_obj_index().get(base, [])
 
 
 def pe_funcs(pe_path, namer):
     pdb = os.path.splitext(pe_path)[0] + '.pdb'
-    out = subprocess.run([os.path.join(wm.LLVM, 'llvm-pdbutil'), 'dump', '--publics', '--symbols', pdb],
-                         capture_output=True, text=True, errors='replace').stdout
     img = wm.Image(pe_path)
     secva = [img.base + s.VirtualAddress for s in img.pe.sections]
     procs, pubs = {}, collections.defaultdict(list)
     mod, pending = None, None
-    for line in out.split('\n'):
+    proc = subprocess.Popen([os.path.join(wm.LLVM, 'llvm-pdbutil'), 'dump', '--publics', '--symbols', pdb],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors='replace')
+    for line in proc.stdout:
+        line = line.rstrip('\n')
         m = re.match(r'^\s*Mod (\d+) \| `(.*)`:', line)
         if m:
             mod = m.group(2)
@@ -151,6 +194,7 @@ def pe_funcs(pe_path, namer):
                     procs[va] = dict(va=va, size=int(m.group(3) or 0), uname=pending[1], obj=mod or '',
                                      local=pending[0] == 'LPROC32')
             pending = None
+    proc.wait()
     funcs = []
     for va, p in sorted(procs.items()):
         if not p['size']:
@@ -213,37 +257,53 @@ def bounded(R, va, n):
 
 def hits(R, mine):
     b, fl = mine
-    if not b:
+    nb = len(b)
+    if not nb:
         return []
-    mask = bytearray(b'\1' * len(b))
+    mask = bytearray(b'\1' * nb)
     for o, n, _, _ in fl:
         mask[o:o + n] = b'\0' * n
     best, cur, bs = (0, 0), 0, 0
-    for i, m in enumerate(mask):
-        if m:
-            if cur == 0:
-                bs = i
-            cur += 1
-            if cur > best[1]:
-                best = (bs, cur)
+    spans = []
+    i = 0
+    while i < nb:
+        if mask[i]:
+            j = i + 1
+            while j < nb and mask[j]:
+                j += 1
+            spans.append((i, j, b[i:j]))
+            if j - i > best[1]:
+                best = (i, j - i)
+            i = j
         else:
-            cur = 0
+            i += 1
     a0, alen = best[0], min(best[1], 32)
+    text = R.img.text
+    tlen = len(text)
+    tva = R.img.text_va
     out = []
     if alen < 4:
-        for sz in range(len(b), len(b) + 16):
+        for sz in range(nb, nb + 16):
             for va in R.by_size.get(sz, ()):
-                if wm.compare(mine, R.fields(va, len(b))) and wm.padded(R, va, len(b), sz):
-                    out.append(va)
+                st = va - tva
+                if 0 <= st and st + nb <= tlen and all(text[st + s0:st + s1] == seg for s0, s1, seg in spans):
+                    if wm.compare(mine, R.fields(va, nb)) and wm.padded(R, va, nb, sz):
+                        out.append(va)
         return sorted(set(out))[:LIMIT]
-    anchor, text = b[a0:a0 + alen], R.img.text
+    anchor = b[a0:a0 + alen]
     pos, tries = text.find(anchor), 0
     while pos >= 0 and tries < 20000 and len(out) < LIMIT:
         st = pos - a0
-        if st >= 0:
-            va = R.img.text_va + st
-            if wm.compare(mine, wm.pe_fields(R.img, va, len(b))) and bounded(R, va, len(b)):
-                out.append(va)
+        if st >= 0 and st + nb <= tlen:
+            va = tva + st
+            if bounded(R, va, nb):
+                ok = True
+                for s0, s1, seg in spans:
+                    if text[st + s0:st + s1] != seg:
+                        ok = False
+                        break
+                if ok and wm.compare(mine, wm.pe_fields(R.img, va, nb)):
+                    out.append(va)
         pos = text.find(anchor, pos + 1)
         tries += 1
     return out
@@ -332,13 +392,29 @@ def same_name(f, oldk):
     return not f['keys'] and _q(wm.canon(f['uname'])) in {_q(wm.bare(k)) for k in oldk}
 
 
+def win_path(mod):
+    if mod in EXTRA_WIN:
+        return f'{bmscfg.WIN_ROOT}/{EXTRA_WIN[mod]}'
+    return bmscfg.win(mod)
+
+
+def _head_desc():
+    parts = []
+    for fn, label in (('WIN_R1_HEAD.txt', 'bms-win-r1'), ('WIN_R2_HEAD.txt', 'bms-win-r2')):
+        p = os.path.join(IN, fn)
+        if os.path.exists(p):
+            parts.append(f'{label} {open(p).read().strip()}')
+    return ' + '.join(parts) or 'bms-win'
+
+
 def build(mod, libs, namer, log):
-    dll = bmscfg.win(mod)
+    dll = win_path(mod)
     old = os.path.join(MAPS, f'{mod}.win.map')
-    R = wm.Retail(dll, [old], namer)
-    head, rows = read_rows(old)
+    has_old = os.path.exists(old)
+    R = wm.Retail(dll, [old] if has_old else [], namer)
+    head, rows = read_rows(old) if has_old else ([], collections.OrderedDict())
     funcs = []
-    if mod in PE:
+    if mod in PE and os.path.exists(os.path.join(IN, PE[mod])):
         _, pf = pe_funcs(os.path.join(IN, PE[mod]), namer)
         funcs += pf
     else:
@@ -371,15 +447,16 @@ def build(mod, libs, namer, log):
     ch = collections.Counter()
     changes = []
     out = collections.OrderedDict((va, [list(r) for r in rs]) for va, rs in rows.items())
+    lane = 'win-r2' if mod in WIN_R2_MODS else 'win-r1'
     for va in sorted(final):
         f, how = final[va]
         oldk = R.key_at.get(va, set())
         conf = CONF[(f['src'], how)]
         src = (os.path.basename(PE[mod]) if f['src'] == 'pe' else f['lib']) + ':' + f['tu']
         if how.startswith('slot'):
-            ev = f"position: only unmatched function between two win-r1 {os.path.basename(PE[mod])} anchors ({how}; ours {f['tu']} {f['size']} B)"
+            ev = f"position: only unmatched function between two {lane} {os.path.basename(PE[mod])} anchors ({how}; ours {f['tu']} {f['size']} B)"
         else:
-            ev = f"bytes == win-r1 {src} ({f['size']} B, relocs masked; {how})"
+            ev = f"bytes == {lane if f['src'] == 'pe' else 'win'} {src} ({f['size']} B, relocs masked; {how})"
         cls = 'crt' if f.get('crt') else ''
         if same_name(f, oldk):
             for r in out[va]:
@@ -424,7 +501,7 @@ def build(mod, libs, namer, log):
     rm = os.path.join(OUTD, f'{mod}.win.retail.map.{TAG}')
     with open(mp, 'w') as fp, open(rm, 'w') as fr:
         fp.write(f'# {dll}\n# ADDR NAME SIZE CONFIDENCE METHOD EVIDENCE (tab separated). {TAG}: .win re-anchored on '
-                 f'bms-win-r1 {open(os.path.join(IN, "WIN_R1_HEAD.txt")).read().strip()} PDBs/libs (bms-symbols-r3 w2.py); '
+                 f'{_head_desc()} PDBs/libs (bms-symbols-r3 w2.py); '
                  f'w2-* rows are byte-exact against our MSVC 2013 build, names are MSVC decorated unless the old '
                  f'Itanium name has the same key\n')
         fr.write(f'# {dll}\n# ADDR NAME SIZE  (bytematch --retail-map; {TAG})\n')
@@ -446,7 +523,11 @@ def build(mod, libs, namer, log):
 
 
 def modules():
-    return sorted(m for m in bmscfg.MODULES if os.path.exists(os.path.join(MAPS, f'{m}.win.map')))
+    mods = [m for m in bmscfg.MODULES if os.path.exists(os.path.join(MAPS, f'{m}.win.map'))]
+    for m in EXTRA_WIN:
+        if m in PE and os.path.exists(os.path.join(IN, PE[m])) and m not in mods:
+            mods.append(m)
+    return sorted(mods)
 
 
 def cmd_build(mods):
@@ -469,31 +550,37 @@ class _A:
     no_search = True
 
 
-def cmd_measure():
-    """Named exact / strict on win-r1's objects, through `.win` and `.w2`."""
+def cmd_measure(mods=None):
+    """Named exact / strict on our PE/lib objects, through W2_PREV (default 'w2b' or 'win') and W2_TAG."""
+    prev_tag = os.environ.get('W2_PREV', 'win')
     rows = []
-    jobs = [(m, [os.path.join(IN, p)]) for m, p in PE.items()]
-    libmods = ['client', 'datacache', 'engine', 'filesystem_stdio', 'GameUI', 'materialsystem', 'server',
-               'shaderapidx9', 'studiorender', 'vphysics', 'vstdlib']
-    for lib in ('tier1/Release/tier1.lib', 'mathlib/Release/mathlib.lib'):
-        for m in libmods:
-            jobs.append((m, [os.path.join(IN, lib)]))
+    pe_list = [m for m in PE if (not mods or m in mods) and os.path.exists(os.path.join(IN, PE[m]))]
+    jobs = [(m, [os.path.join(IN, PE[m])]) for m in pe_list]
+    if not mods:
+        libmods = ['client', 'datacache', 'engine', 'filesystem_stdio', 'GameUI', 'materialsystem', 'server',
+                   'shaderapidx9', 'studiorender', 'vphysics', 'vstdlib']
+        for lib in ('tier1/Release/tier1.lib', 'mathlib/Release/mathlib.lib'):
+            for m in libmods:
+                jobs.append((m, [os.path.join(IN, lib)]))
     tot = collections.defaultdict(collections.Counter)
     for m, ours in jobs:
         res = {}
-        for tag, mp in (('win', f'{m}.win.map'), (TAG, f'{m}.win.map.{TAG}')):
-            R, img, r = wm.run(bmscfg.win(m), ours, [os.path.join(MAPS, mp)], _A())
+        prev_mp = f'{m}.win.map' if prev_tag == 'win' else f'{m}.win.map.{prev_tag}'
+        for tag, mp in ((prev_tag, prev_mp), (TAG, f'{m}.win.map.{TAG}')):
+            full_mp = os.path.join(MAPS, mp)
+            R, img, r = wm.run(win_path(m), ours, [full_mp] if os.path.exists(full_mp) else [], _A())
             res[tag] = wm.summarize(r)
         what = os.path.basename(ours[0])
         grp = what if what.endswith('.lib') else m
-        line = (m, what, res['win']['named'], res[TAG]['named'], res['win']['exact'], res[TAG]['exact'],
-                res['win']['strict'], res[TAG]['strict'], res['win']['funcs'])
-        print('%-16s %-16s named %5d -> %5d  exact %5d -> %5d  strict %5d -> %5d  of %d' % line, flush=True)
+        line = (m, what, res[prev_tag]['named'], res[TAG]['named'], res[prev_tag]['exact'], res[TAG]['exact'],
+                res[prev_tag]['strict'], res[TAG]['strict'], res[prev_tag]['funcs'])
+        print('%-16s %-18s named %5d -> %5d  exact %5d -> %5d  strict %5d -> %5d  of %d' % line, flush=True)
         rows.append(line)
-        for t in ('win', TAG):
+        for t in (prev_tag, TAG):
             for k in ('named', 'exact', 'strict', 'funcs'):
                 tot[(grp, t)][k] += res[t][k]
-    json.dump(rows, open(os.path.join(SCR, 'measure.json'), 'w'), indent=0)
+    os.makedirs(SCR, exist_ok=True)
+    json.dump(rows, open(os.path.join(SCR, f'measure_{prev_tag}_to_{TAG}.json'), 'w'), indent=0)
     for (g, t), c in sorted(tot.items()):
         print('%-16s %-4s %s' % (g, t, dict(c)))
 
@@ -529,6 +616,6 @@ if __name__ == '__main__':
     if not a or a[0] == 'build':
         cmd_build(a[1:])
     elif a[0] == 'measure':
-        cmd_measure()
+        cmd_measure(a[1:])
     elif a[0] == 'labels':
         cmd_labels()
