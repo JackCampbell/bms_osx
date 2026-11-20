@@ -379,7 +379,8 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 
 void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 {
-	if ( IsViewModelHands() && cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+	if ( IsViewModelHands() )
+	if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
 	{
 		C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
 		if ( pWeapon && ApplyDetailFx( pWeapon ) )

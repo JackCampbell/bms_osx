@@ -202,8 +202,8 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 		{
 			int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
 
-			Vector vecStart;
 			QAngle vecAngles;
+			Vector vecStart;
 			GetAttachment( nAttachment, vecStart, vecAngles );
 
 			Vector vecForward = vecEndPos - vecStart;
