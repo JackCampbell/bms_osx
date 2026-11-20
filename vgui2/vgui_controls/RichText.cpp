@@ -2301,10 +2301,11 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	{
 #ifdef _MSC_VER
 		startLine = m_LineBreaks.Count() - 1;
+		lineBreakIndexIndex = startLine;
 		if ( startLine < 0 )
 		{
 			lineBreakIndexIndex = 0;
-			return startIndex;
+			goto done_start_index;
 		}
 #else
 		startLine = m_LineBreaks.Count() > 0 ? m_LineBreaks.Count() - 1 : 0;
@@ -2317,6 +2318,9 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	{
 		startIndex = m_LineBreaks[startLine - 1];
 	}
+#ifdef _MSC_VER
+done_start_index:
+#endif
 	
 	return startIndex;
 }
