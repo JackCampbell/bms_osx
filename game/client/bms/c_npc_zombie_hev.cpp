@@ -141,7 +141,7 @@ void C_NPC_Zombie_Hev::ClientThink( void )
 			trace_t tr;
 			UTIL_TraceHull( vecOrigin, vecEnd, Vector( -1.5f, -1.5f, -1.5f ), Vector( 1.5f, 1.5f, 1.5f ), MASK_SOLID | MASK_VISIBLE_AND_NPCS, NULL, &tr );
 
-			if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+			if ( tr.DidHit() )
 			{
 				float flDist = MAX( 0.01f, ( tr.endpos - vecOrigin ).Length() - sk_zombie_hev_flashlight_2nd_pos_offset.GetFloat() );
 				CodeLightSetOrigin( m_pPointLight, vecOrigin + m_pSpotLight->m_vecDirection * flDist );
