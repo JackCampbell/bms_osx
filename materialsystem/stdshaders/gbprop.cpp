@@ -1065,7 +1065,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		if ( nGBufferMode != 2 )
 		{
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
-			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup;
+			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup )
+				bCSMEnabled = true;
 		}
 
 		if ( bMorphing )

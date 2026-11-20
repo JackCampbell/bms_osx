@@ -881,15 +881,14 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER13, TEXTURE_BLACK );
 
 				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
-				float flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
+				float flMossScale;
 				if ( params[info.m_nSeamlessMappingScale]->GetFloatValue() > 0.0f )
 				{
-					float flSeamlessScale = params[info.m_nSeamlessMappingScale]->GetFloatValue();
-					if ( params[info.m_nMossScaleTurnOnAbsolute]->GetIntValue() )
-					{
-						flSeamlessScale = 1.0f;
-					}
-					flMossScale /= flSeamlessScale;
+					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f ) / ( params[info.m_nMossScaleTurnOnAbsolute]->GetIntValue() ? 1.0f : params[info.m_nSeamlessMappingScale]->GetFloatValue() );
+				}
+				else
+				{
+					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
 				}
 				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
