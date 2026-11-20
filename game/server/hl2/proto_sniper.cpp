@@ -644,7 +644,7 @@ void CProtoSniper::LaserOn( const Vector &vecTarget, const Vector &vecDeviance )
 	if (!m_pBeam)
 	{
 		m_pBeam = CBeam::BeamCreate( "sprites/redlaserbeam.vmt", 1.0f );
-		m_pBeam->SetColor( 0, 100, 255 );
+		m_pBeam->SetColor( 255, 10, 0 );
 	}
 	else
 	{

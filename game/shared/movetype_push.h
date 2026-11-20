@@ -10,7 +10,7 @@
 #pragma once
 #endif
 
-const int MAX_PUSHED_ENTITIES = 32;
+const int MAX_PUSHED_ENTITIES = 64;
 struct physicspushlist_t
 {
 	float	localMoveTime;

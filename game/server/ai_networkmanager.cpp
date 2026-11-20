@@ -30,7 +30,7 @@
 #include "tier0/memdbgon.h"
 
 // Increment this to force rebuilding of all networks
-#define	 AINET_VERSION_NUMBER	37
+#define	 AINET_VERSION_NUMBER	38
 #define	 AINET_HULL_VERSION		0x24000
 #line 34
 
