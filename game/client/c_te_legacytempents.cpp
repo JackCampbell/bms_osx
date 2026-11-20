@@ -36,6 +36,7 @@
 #include "c_props.h"
 #include "c_basedoor.h"
 #include "bms/bms_codelights.h"
+#include "bms_gib_manager_client.h"
 #line 39
 // NOTE: Always include this last!
 #include "tier0/memdbgon.h"
@@ -1117,6 +1118,7 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 
 	if ( !model )
 	{
+		ClientEntityList().AddToDeleteList( pEntity );
 		DevMsg("CTempEnts::PhysicsProp: model index %i not found\n", modelindex );
 		return;
 	}
@@ -1128,9 +1130,18 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 	pEntity->SetPhysicsMode( PHYSICS_MULTIPLAYER_CLIENTSIDE );
 	pEntity->SetEffects( effects );
 
-	if ( !pEntity->Initialize() )
+	if ( flags & 2 )
 	{
-		pEntity->Release();
+		if ( BlackMesaGibManager()->ShouldSuppressGib( pEntity, 0 ) || !pEntity->Initialize() )
+		{
+			ClientEntityList().AddToDeleteList( pEntity );
+			return;
+		}
+		BlackMesaGibManager()->AddGib( pEntity, 0 );
+	}
+	else if ( !pEntity->Initialize() )
+	{
+		ClientEntityList().AddToDeleteList( pEntity );
 		return;
 	}
 
@@ -1143,7 +1154,7 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 	else
 	{
 		// failed to create a physics object
-		pEntity->Release();
+		ClientEntityList().AddToDeleteList( pEntity );
 		return;
 	}
 
@@ -2222,7 +2233,7 @@ void CTempEnts::PlaySound ( C_LocalTempEntity *pTemp, float damp )
 #endif
 	}
 
-	zvel = abs( pTemp->GetVelocity()[2] );
+	zvel = fabsf( pTemp->GetVelocity()[2] );
 		
 	// only play one out of every n
 

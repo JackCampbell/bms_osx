@@ -81,12 +81,13 @@
 #include "newpostprocess.h"
 #include "c_env_cascade_light.h"
 #include "IOcclusionTracker.h"
+#include "c_func_movelinear.h"
 // Defined in game/shared/bms/weapon_headcrab.cpp.
 extern void DrawHeadcrabBlur( int x, int y, int w, int h );
 // Defined in bms/init_0265_r_occlusion_tracker_enabled.cpp.
 extern IOcclusionTracker *OcclusionTracker();
 extern unsigned int HashFNV1a( const void *pData, unsigned int nLength );
-static inline void OcclusionTrackerBeginView( short nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
+static inline void OcclusionTrackerBeginView( int nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries ) { OcclusionTracker()->BeginView( nViewType, nViewId, plane, bAllowNewQueries ); }
 #line 79
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -2324,7 +2325,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 		}
 		else
 		{
-			ViewDrawScene_Intro( view, nClearFlags, *g_pIntroData );
+			ViewDrawScene_Intro( view, nClearFlags, *g_pIntroData, bSkyCamFix );
 		}
 
 		// We can still use the 'current view' stuff set up in ViewDrawScene
@@ -3224,7 +3225,7 @@ void CViewRender::GetWaterLODParams( float &flCheapWaterStartDistance, float &fl
 // Input  : &view - 
 //			&introData - 
 //-----------------------------------------------------------------------------
-void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData )
+void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData, bool bDrewMonitors )
 {
 	VPROF( "CViewRender::ViewDrawScene" );
 
@@ -3314,7 +3315,21 @@ void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, 
 	// Clear alpha to 255 so that masking with the vortigaunts (0) works properly.
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 
-	DrawWorldAndEntities( true /* drawSkybox */, view, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH  );
+	if ( bDrewMonitors )
+	{
+		ITexture *pTex = GetCameraPointCamTexture();
+		Rect_t rect;
+		rect.x = 0;
+		rect.y = 0;
+		rect.width = pTex->GetActualWidth();
+		rect.height = pTex->GetActualHeight();
+		pRenderContext->CopyTextureToRenderTargetEx( 0, pTex, &rect, NULL );
+		DrawWorldAndEntities( false /* drawSkybox */, view, VIEW_CLEAR_DEPTH );
+	}
+	else
+	{
+		DrawWorldAndEntities( true /* drawSkybox */, view, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH );
+	}
 
 	UpdateScreenEffectTexture( 1, view.x, view.y, view.width, view.height );
 
@@ -4207,6 +4222,15 @@ static inline void DrawOpaqueRenderable( IClientRenderable *pEnt, bool bTwoPass,
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
 
+	{
+		Vector mins, maxs;
+		pEnt->GetRenderBoundsWorldspace( mins, maxs );
+		C_BaseEntity *pBaseEnt = pEnt->GetIClientUnknown()->GetBaseEntity();
+		int nKey = pBaseEnt ? pBaseEnt->GetRefEHandle().ToInt() : pEnt->RenderHandle();
+		if ( !OcclusionTracker()->IsBoxVisible( 0, nKey, mins, maxs ) )
+			return;
+	}
+
 	float color[3];
 
 	pEnt->GetColorModulation( color );
@@ -4225,6 +4249,10 @@ static inline void DrawOpaqueRenderable( IClientRenderable *pEnt, bool bTwoPass,
 	else if ( DepthMode == DEPTH_MODE_SSA0 )
 	{
 		flags |= STUDIO_SSAODEPTHTEXTURE;
+	}
+	else if ( (int)DepthMode >= 4 )
+	{
+		flags |= 0x04000000;
 	}
 
 	float *pRenderClipPlane = NULL;
@@ -4285,9 +4313,6 @@ static void DrawOpaqueRenderables_DrawBrushModels( CClientRenderablesList::CEntr
 
 static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntry *pEntitiesBegin, CClientRenderablesList::CEntry *pEntitiesEnd, ERenderDepthMode DepthMode )
 {
-	if ( pEntitiesEnd == pEntitiesBegin )
-		return;
-
 	float one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	render->SetColorModulation(	one );
 	render->SetBlend( 1.0f );
@@ -4303,6 +4328,14 @@ static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntr
 			/**/;
 		else
 			continue;
+
+		{
+			Vector mins, maxs;
+			itEntity->m_pRenderable->GetRenderBoundsWorldspace( mins, maxs );
+			int nIndex = itEntity->m_pRenderable->GetIClientUnknown()->GetRefEHandle().GetEntryIndex();
+			if ( !OcclusionTracker()->IsBoxVisible( 3, nIndex, mins, maxs ) )
+				continue;
+		}
 
 		if ( g_pStudioStatsEntity != NULL && g_CurrentViewID == VIEW_MAIN && itEntity->m_pRenderable == g_pStudioStatsEntity )
 		{
@@ -4772,8 +4805,9 @@ void CRendering3dView::DrawNoZBufferTranslucentRenderables( void )
 
 void CRendering3dView::DrawDelayedRefractRenderables()
 {
-	DelayedRefract_t *pEnd = m_DelayedRefracts.Base() + m_DelayedRefracts.Count();
-	for ( DelayedRefract_t *pRefract = m_DelayedRefracts.Base(); pRefract != pEnd; ++pRefract )
+	DelayedRefract_t *pRefract = m_DelayedRefracts.Base();
+	DelayedRefract_t *pEnd = pRefract + m_DelayedRefracts.Count();
+	for ( ; pRefract != pEnd; ++pRefract )
 	{
 		DelayedRefract_t refract = *pRefract;
 
@@ -4835,7 +4869,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 			bool bDrawDetailProps = ClientLeafSystem()->ShouldDrawDetailObjectsInLeaf( nLeaf, m_pMainView->BuildWorldListsNumber() );
 			if ( bDrawDetailProps )
 			{
-				for( ;pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf == iThisLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
 					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
@@ -4843,7 +4877,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 			}
 			else
 			{
-				for( ;pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf == iThisLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
 					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
@@ -5132,6 +5166,13 @@ void CRendering3dView::EnableWorldFog( void )
 	if ( pbp )
 	{
 		pFogParams = pbp->GetFogParams();
+
+		C_FuncMoveLinear *pWater = GetWaterAnalogEntity( pbp );
+		if ( pWater && pWater->m_bFogEnabled )
+		{
+			m_pMainView->SetWaterOverlayMaterial( pWater->m_UnderwaterOverlay );
+			m_pMainView->DrawUnderwaterOverlay();
+		}
 	}
 
 	if( GetFogEnable( pFogParams ) )
@@ -5710,24 +5751,6 @@ void CShadowCSMDepthView::Draw()
 	pRenderContext->ClearColor3ub( 0, 0, 0 );
 }
 
-static inline unsigned int ShadowDepthViewKey( const CViewSetup &view, ITexture *pRenderTarget, ITexture *pDepthTexture )
-{
-	struct
-	{
-		int x, y, width, height;
-		int64 nRenderTarget;
-		int64 nDepthTexture;
-	} key;
-	memset( &key, 0, sizeof( key ) );
-	key.x = view.x;
-	key.y = view.y;
-	key.width = view.width;
-	key.height = view.height;
-	key.nRenderTarget = (intp)pRenderTarget;
-	key.nDepthTexture = (intp)pDepthTexture;
-	return HashFNV1a( &key, sizeof( key ) );
-}
-
 void CShadowDepthNextGenView::Draw()
 {
 	VPROF_BUDGET( "CShadowDepthNextGenView::Draw", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
@@ -5749,7 +5772,21 @@ void CShadowDepthNextGenView::Draw()
 	bool bOcclusion = r_occlusion_tracker_shadowdepthview_enabled.GetBool();
 	if ( bOcclusion )
 	{
-		OcclusionTrackerBeginView( 4, ShadowDepthViewKey( *this, m_pRenderTarget, m_pDepthTexture ), GetFrustum()[FRUSTUM_NEARZ], true );
+		struct
+		{
+			int x, y, width, height;
+			int64 nRenderTarget;
+			int64 nDepthTexture;
+		} key;
+		memset( &key, 0, sizeof( key ) );
+		key.x = x;
+		key.y = y;
+		key.width = width;
+		key.height = height;
+		key.nRenderTarget = (intp)m_pRenderTarget;
+		key.nDepthTexture = (intp)m_pDepthTexture;
+		unsigned int nViewKey = HashFNV1a( &key, sizeof( key ) );
+		OcclusionTrackerBeginView( 4, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
 	{
@@ -5819,7 +5856,21 @@ void CShadowDepthNextGenView::Draw_Fast()
 	bool bOcclusion = r_occlusion_tracker_shadowdepthview_enabled.GetBool();
 	if ( bOcclusion )
 	{
-		OcclusionTrackerBeginView( 4, ShadowDepthViewKey( *this, m_pRenderTarget, m_pDepthTexture ), GetFrustum()[FRUSTUM_NEARZ], true );
+		struct
+		{
+			int x, y, width, height;
+			int64 nRenderTarget;
+			int64 nDepthTexture;
+		} key;
+		memset( &key, 0, sizeof( key ) );
+		key.x = x;
+		key.y = y;
+		key.width = width;
+		key.height = height;
+		key.nRenderTarget = (intp)m_pRenderTarget;
+		key.nDepthTexture = (intp)m_pDepthTexture;
+		unsigned int nViewKey = HashFNV1a( &key, sizeof( key ) );
+		OcclusionTrackerBeginView( 4, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
 	}
 
 	{

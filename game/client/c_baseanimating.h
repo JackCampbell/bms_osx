@@ -583,7 +583,9 @@ private:
 
 	// Animation blending factors
 	float							m_flPoseParameter[MAXSTUDIOPOSEPARAM];
+protected:
 	CInterpolatedVarArray< float, MAXSTUDIOPOSEPARAM >		m_iv_flPoseParameter;
+private:
 	float							m_flOldPoseParameters[MAXSTUDIOPOSEPARAM];
 
 	int								m_nPrevSequence;
@@ -639,7 +641,7 @@ private:
 	// Calculated attachment points
 	CUtlVector<CAttachmentData>		m_Attachments;
 
-	bool							SetupBones_AttachmentHelper( CStudioHdr *pStudioHdr );
+	void							SetupBones_AttachmentHelper( CStudioHdr *pStudioHdr );
 
 	EHANDLE							m_hLightingOrigin;
 	EHANDLE							m_hLightingOriginRelative;
@@ -696,12 +698,12 @@ struct SClientRagdollParams
 		}
 	}
 
-	SClientRagdollParams( int _ragdollType, int _gibType, float _health )
+	SClientRagdollParams( int _ragdollType, int _gibType, float _health, int _deathFlags = 0 )
 	{
 		ragdollType = _ragdollType;
 		gibType = _gibType;
 		health = _health;
-		deathFlags = 0;
+		deathFlags = _deathFlags;
 		for ( int i = 0; i < 3; i++ )
 		{
 			unknown10[i][0] = unknown10[i][1] = unknown10[i][2] = unknown10[i][3] = 255;

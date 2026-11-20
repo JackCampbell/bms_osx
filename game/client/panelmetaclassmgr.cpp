@@ -409,7 +409,12 @@ vgui::Panel *CPanelMetaClassMgrImp::CreatePanelMetaClass( const char* pMetaClass
 	// Now that we've got the metaclass, we can figure out what kind of
 	// panel to instantiate...
 	MetaClassDict_t &metaClass = m_MetaClassDict[i];
+	if ( metaClass.m_TypeIndex == m_PanelTypeDict.InvalidIndex() )
+		return NULL;
+
 	IPanelFactory* pFactory = m_PanelTypeDict[metaClass.m_TypeIndex];
+	if ( !pFactory )
+		return NULL;
 
 	// Set up the key values for use in initialization
 	if (pChainName)

@@ -55,7 +55,7 @@ bool C_Gib::InitializeGib( const char *pszModelName, Vector vecOrigin, Vector ve
 {
 	if ( InitializeAsClientEntity( pszModelName, RENDER_GROUP_OPAQUE_ENTITY ) == false )
 	{
-		Release();
+		cl_entitylist->AddToDeleteList( this );
 		return false;
 	}
 
@@ -78,7 +78,7 @@ bool C_Gib::InitializeGib( const char *pszModelName, Vector vecOrigin, Vector ve
 	else
 	{
 		// failed to create a physics object
-		Release();
+		cl_entitylist->AddToDeleteList( this );
 		return false;
 	}
 
@@ -97,10 +97,7 @@ void C_Gib::ClientThink( void )
 
 	if ( m_clrRender->a == 0 )
 	{
-#ifdef HL2_CLIENT_DLL
-		s_AntlionGibManager.RemoveGib( this );
-#endif
-		Release();
+		cl_entitylist->AddToDeleteList( this );
 		return;
 	}
 

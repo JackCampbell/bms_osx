@@ -284,7 +284,15 @@ BEGIN_DATADESC( C_ClientRagdoll )
 	DEFINE_AUTO_ARRAY( m_flScaleTimeStart, FIELD_FLOAT ),
 	DEFINE_AUTO_ARRAY( m_flScaleTimeEnd, FIELD_FLOAT ),
 	DEFINE_EMBEDDEDBYREF( m_pRagdoll ),
+	DEFINE_EMBEDDED( m_gibParams ),
 
+END_DATADESC()
+
+BEGIN_SIMPLE_DATADESC( SClientRagdollParams )
+	DEFINE_FIELD( ragdollType, FIELD_INTEGER ),
+	DEFINE_FIELD( gibType, FIELD_INTEGER ),
+	DEFINE_FIELD( health, FIELD_FLOAT ),
+	DEFINE_FIELD( deathFlags, FIELD_INTEGER ),
 END_DATADESC()
 
 C_ClientRagdoll::C_ClientRagdoll( bool bRestoring, bool fullInit )
@@ -349,6 +357,7 @@ void C_ClientRagdoll::OnRestore( void )
 	{
 		m_bReleaseRagdoll = true;
 		m_pRagdoll = NULL;
+		cl_entitylist->AddToDeleteList( this );
 		Assert( !"Attempted to restore a ragdoll without physobjects!" );
 		return;
 	}
@@ -405,22 +414,17 @@ void C_ClientRagdoll::OnRestore( void )
 	RagdollMoved();
 }
 
-static inline bool IsReasonableImpactVector( const Vector &vec )
-{
-	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
-}
-
-static inline float ClampImpactCoord( float flValue )
+static inline void ClampImpactCoord( float &flValue )
 {
 	if ( !IsFinite( flValue ) )
-		return -16383.9375f;
-
-	return clamp( flValue, -16383.9375f, 16383.9375f );
+		flValue = -16383.9375f;
+	else
+		flValue = clamp( flValue, -16383.9375f, 16383.9375f );
 }
 
 static inline Vector ClampImpactVectorLength( const Vector &vec, float flMaxLength )
 {
-	if ( IsReasonableImpactVector( vec ) )
+	if ( vec.IsValid() )
 	{
 		float flLength = vec.Length();
 		if ( flLength > 0.0f )
@@ -446,6 +450,7 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 	if ( !cl_clientragdoll_normalize_impact.GetBool() )
 	{
 		Vector dir = pTrace->endpos - pTrace->startpos;
+		Vector hitpos = pTrace->endpos;
 
 		if ( iDamageType == DMG_BLAST )
 		{
@@ -456,8 +461,6 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 		}
 		else
 		{
-			Vector hitpos;  
-		
 			VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
 			VectorNormalize( dir );
 
@@ -471,47 +474,47 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 		return;
 	}
 
-	if ( !IsReasonableImpactVector( pTrace->startpos ) || !IsReasonableImpactVector( pTrace->endpos ) )
-		return;
-
-	Vector vecStart = pTrace->startpos;
-	for ( int i = 0; i < 3; i++ )
+	if ( pTrace->startpos.IsValid() && pTrace->endpos.IsValid() )
 	{
-		vecStart[i] = ClampImpactCoord( vecStart[i] );
+		Vector vecStart = pTrace->startpos;
+		for ( int i = 0; i < 3; i++ )
+		{
+			ClampImpactCoord( vecStart[i] );
+		}
+
+		Vector vecEnd = pTrace->endpos;
+		for ( int i = 0; i < 3; i++ )
+		{
+			ClampImpactCoord( vecEnd[i] );
+		}
+
+		Vector dir = vecEnd - vecStart;
+		Vector hitpos;
+
+		if ( !( iDamageType & DMG_BLAST ) )
+		{
+			VectorMA( vecStart, pTrace->fraction, dir, hitpos );
+			ClampImpactCoord( hitpos.x );
+			ClampImpactCoord( hitpos.y );
+			ClampImpactCoord( hitpos.z );
+		}
+		else
+		{
+			hitpos = vecStart;
+		}
+
+		float flMinForce = RandomFloat( 1024.0f, 2048.0f );
+		float flForce = ( ( iDamageType & DMG_BLAST ) ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
+		flForce = MAX( flForce, flMinForce );
+
+		VectorNormalize( dir );
+		dir = ClampImpactVectorLength( dir * flForce, 65536.0f );
+
+		// apply force where we hit it
+		pPhysicsObject->ApplyForceOffset( dir, hitpos );
+
+		m_pRagdoll->ResetRagdollSleepAfterTime();
 	}
-
-	Vector vecEnd = pTrace->endpos;
-	for ( int i = 0; i < 3; i++ )
-	{
-		vecEnd[i] = ClampImpactCoord( vecEnd[i] );
-	}
-
-	Vector dir = vecEnd - vecStart;
-	Vector hitpos;
-
-	if ( iDamageType & DMG_BLAST )
-	{
-		hitpos = vecStart;
-	}
-	else
-	{
-		VectorMA( vecStart, pTrace->fraction, dir, hitpos );
-		hitpos.x = ClampImpactCoord( hitpos.x );
-		hitpos.y = ClampImpactCoord( hitpos.y );
-		hitpos.z = ClampImpactCoord( hitpos.z );
-	}
-
-	float flMinForce = RandomFloat( 1024.0f, 2048.0f );
-	float flForce = ( ( iDamageType & DMG_BLAST ) ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
-	flForce = MAX( flForce, flMinForce );
-
-	VectorNormalize( dir );
-	dir = ClampImpactVectorLength( dir * flForce, 65536.0f );
-
-	// apply force where we hit it
-	pPhysicsObject->ApplyForceOffset( dir, hitpos );
-
-	m_pRagdoll->ResetRagdollSleepAfterTime();
 }
 #line 417
 
@@ -662,7 +665,7 @@ void C_ClientRagdoll::ClientThink( void )
 	if ( m_bReleaseRagdoll == true )
 	{
 		DestroyBoneAttachments();
-		Release();
+		cl_entitylist->AddToDeleteList( this );
 		return;
 	}
 
@@ -673,7 +676,10 @@ void C_ClientRagdoll::ClientThink( void )
 		Vector origin = m_pRagdoll->GetRagdollOrigin();
 		m_pRagdoll->GetRagdollBounds( vMins, vMaxs );
 
-		debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 0 );
+		if ( debugoverlay )
+		{
+			debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 0 );
+		}
 	}
 
 	HandleAnimatedFriction();
@@ -726,10 +732,7 @@ void C_ClientRagdoll::Release( void )
 {
 	C_BaseEntity *pChild = GetEffectEntity();
 
-	if ( pChild && pChild->IsMarkedForDeletion() == false )
-	{
-		pChild->Release();
-	}
+	cl_entitylist->AddToDeleteList( pChild );
 
 	if ( GetThinkHandle() != INVALID_THINK_HANDLE )
 	{
@@ -786,25 +789,32 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
 	{
 		ClearMdlDetailFx();
-		m_mdlDetailFx.bIntialized = false;
 		m_mdlDetailFx.bActive = true;
+		m_mdlDetailFx.bIntialized = false;
 		m_mdlDetailFx.nType = start.nType;
 	}
 
 	float flDuration = start.flDuration;
 	if ( flDuration <= 0.0f )
 	{
-		if ( IsRagdoll() )
+		if ( !IsRagdoll() )
 		{
-			flDuration = MDLDETAILFX_RAGDOLL_TIME;
-		}
-		else if ( m_mdlDetailFx.nType == 2 )
-		{
-			flDuration = cl_mdldetailfx_slime_time.GetFloat();
+			switch ( m_mdlDetailFx.nType )
+			{
+			case 1:
+				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+				break;
+			case 2:
+				flDuration = cl_mdldetailfx_slime_time.GetFloat();
+				break;
+			default:
+				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+				break;
+			}
 		}
 		else
 		{
-			flDuration = cl_mdldetailfx_blood_time.GetFloat();
+			flDuration = MDLDETAILFX_RAGDOLL_TIME;
 		}
 	}
 
@@ -848,6 +858,7 @@ C_BaseAnimating::C_BaseAnimating() :
 	m_iv_flPoseParameter( "C_BaseAnimating::m_iv_flPoseParameter" ),
 	m_iv_flEncodedController("C_BaseAnimating::m_iv_flEncodedController")
 {
+	Q_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
 	m_vecForce.Init();
 	m_nForceBone = -1;
 	
@@ -855,7 +866,7 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_nPrevSequence = -1;
 	m_nRestoreSequence = -1;
-	m_pRagdoll		= NULL; Q_memset( &m_mdlDetailFx, 0, sizeof( m_mdlDetailFx ) );
+	m_pRagdoll		= NULL;
 	m_builtRagdoll = false;
 	m_hitboxBoneCacheHandle = 0;
 	int i;
@@ -910,7 +921,9 @@ C_BaseAnimating::C_BaseAnimating() :
 
 	m_bDynamicModelAllowed = false;
 	m_bDynamicModelPending = false;
-	m_bResetSequenceInfoOnLoad = false; m_bModelEffectsInitialized = false;
+	m_bResetSequenceInfoOnLoad = false;
+	m_bModelEffectsInitialized = false;
+	m_bInitModelEffects = false;
 
 	Q_memset(&m_mouth, 0, sizeof(m_mouth));
 	m_flCycle = 0;
@@ -1057,12 +1070,12 @@ void C_BaseAnimating::UpdateRelevantInterpolatedVars()
 void C_BaseAnimating::AddBaseAnimatingInterpolatedVars()
 {
 	AddVar( m_flEncodedController, &m_iv_flEncodedController, LATCH_ANIMATION_VAR, true );
-	AddVar( m_flPoseParameter, &m_iv_flPoseParameter, LATCH_ANIMATION_VAR, true );
-	
+
 	int flags = LATCH_ANIMATION_VAR;
 	if ( m_bClientSideAnimation )
 		flags |= EXCLUDE_AUTO_INTERPOLATE;
-		
+
+	AddVar( m_flPoseParameter, &m_iv_flPoseParameter, flags, true );
 	AddVar( &m_flCycle, &m_iv_flCycle, flags, true );
 }
 
@@ -1460,6 +1473,9 @@ void C_BaseAnimating::UpdateVisibility()
 //-----------------------------------------------------------------------------
 void C_BaseAnimating::DelayedInitModelEffects( void )
 {
+	if ( !ShouldDraw() )
+		return;
+
 	m_bInitModelEffects = false;
 
 	// Parse the keyvalues and see if they want to make ropes on this model.
@@ -1536,6 +1552,7 @@ void C_BaseAnimating::DelayedInitModelEffects( void )
 					#endif
 					// Spawn the particle effect
 					ParticleProp()->Create( pszParticleEffect, (ParticleAttachment_t)iAttachType, iAttachment );
+					m_bUnknownA00 = true;
 				}
 			}
 		}
@@ -1548,7 +1565,7 @@ void C_BaseAnimating::DelayedInitModelEffects( void )
 void C_BaseAnimating::TermRopes()
 {
 	FOR_EACH_LL( m_Ropes, i )
-		m_Ropes[i]->Release();
+		cl_entitylist->AddToDeleteList( m_Ropes[i] );
 
 	m_Ropes.Purge();
 }
@@ -2009,6 +2026,9 @@ void C_BaseAnimating::MaintainSequenceTransitions( IBoneSetup &boneSetup, float 
 		return;
 	}
 
+	if ( IsPlayer() )
+		return;
+
 	m_SequenceTransitioner.CheckForSequenceChange( 
 		boneSetup.GetStudioHdr(),
 		GetSequence(),
@@ -2236,10 +2256,10 @@ bool C_BaseAnimating::PutAttachment( int number, const matrix3x4_t &attachmentTo
 }
 
 
-bool C_BaseAnimating::SetupBones_AttachmentHelper( CStudioHdr *hdr )
+void C_BaseAnimating::SetupBones_AttachmentHelper( CStudioHdr *hdr )
 {
 	if ( !hdr )
-		return false;
+		return;
 
 	// calculate attachment points
 	matrix3x4_t world;
@@ -2265,8 +2285,6 @@ bool C_BaseAnimating::SetupBones_AttachmentHelper( CStudioHdr *hdr )
 		FormatViewModelAttachment( i, world );
 		PutAttachment( i + 1, world );
 	}
-
-	return true;
 }
 
 bool C_BaseAnimating::CalcAttachments()
@@ -3034,6 +3052,11 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		m_BoneSetupLock.Unlock();
 	}
 
+	if ( GetPredictable() && prediction->InPrediction() )
+	{
+		currentTime = prediction->GetSavedTime();
+	}
+
 	if ( m_iMostRecentModelBoneCounter != g_iModelBoneCounter )
 	{
 		// Clear out which bones we've touched this frame if this is 
@@ -3169,11 +3192,7 @@ bool C_BaseAnimating::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, i
 		
 		if( !( oldReadableBones & BONE_USED_BY_ATTACHMENT ) && ( boneMask & BONE_USED_BY_ATTACHMENT ) )
 		{
-			if ( !SetupBones_AttachmentHelper( hdr ) )
-			{
-				DevWarning( 2, "SetupBones: SetupBones_AttachmentHelper failed.\n" );
-				return false;
-			}
+			SetupBones_AttachmentHelper( hdr );
 		}
 	}
 
@@ -3262,6 +3281,11 @@ static BoneAccess g_BoneAcessBase;
 
 bool C_BaseAnimating::IsBoneAccessAllowed() const
 {
+	if ( !ThreadInMainThread() )
+	{
+		return true;
+	}
+
 	if ( IsViewModel() )
 		return g_BoneAcessBase.bAllowBoneAccessForViewModels;
 	else
@@ -3359,10 +3383,25 @@ int C_BaseAnimating::DrawModel( int flags )
 			extraFlags |= STUDIO_SSAODEPTHTEXTURE;
 		}
 
-		if ( ( flags & ( STUDIO_SSAODEPTHTEXTURE | STUDIO_SHADOWDEPTHTEXTURE ) ) == 0 &&
+		if ( flags & 0x04000000 )
+		{
+			extraFlags |= 0x04000000;
+		}
+
+		if ( flags & 0x02000000 )
+		{
+			extraFlags |= 0x02000000;
+		}
+
+		if ( ( flags & ( STUDIO_SSAODEPTHTEXTURE | STUDIO_SHADOWDEPTHTEXTURE | 0x04000000 | 0x02000000 ) ) == 0 &&
 			g_pStudioStatsEntity != NULL && g_pStudioStatsEntity == GetClientRenderable() )
 		{
 			extraFlags |= STUDIO_GENERATE_STATS;
+		}
+
+		if ( flags & STUDIO_NO_OVERRIDE_FOR_ATTACH )
+		{
+			extraFlags |= STUDIO_NO_OVERRIDE_FOR_ATTACH;
 		}
 
 		// Necessary for lighting blending
@@ -3577,6 +3616,7 @@ extern ConVar muzzleflash_light;
 
 void C_BaseAnimating::ProcessMuzzleFlashEvent()
 {
+#if 0
 	// If we have an attachment, then stick a light on it.
 	if ( muzzleflash_light.GetBool() )
 	{
@@ -3599,6 +3639,7 @@ void C_BaseAnimating::ProcessMuzzleFlashEvent()
 			el->color.exponent = 5;
 		}
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -3751,11 +3792,11 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 			}
 				
 				
-			FireEvent( GetAbsOrigin(), GetAbsAngles(), pevent[ i ].event, pevent[ i ].pszOptions() );
+			FireEvent( GetAbsOrigin(), GetAbsAngles(), ( pevent[i].type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pevent[i].event )[0] : pevent[i].event, pevent[ i ].pszOptions() );
 		}
 
 		// Necessary to get the next loop working
-		m_flPrevEventCycle = flEventCycle - 0.001f;
+		m_flPrevEventCycle = -0.01f;
 	}
 
 	for (int i = 0; i < (int)seqdesc.numevents; i++)
@@ -3782,7 +3823,7 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 					gpGlobals->curtime );
 			}
 
-			FireEvent( GetAbsOrigin(), GetAbsAngles(), pevent[ i ].event, pevent[ i ].pszOptions() );
+			FireEvent( GetAbsOrigin(), GetAbsAngles(), ( pevent[i].type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pevent[i].event )[0] : pevent[i].event, pevent[ i ].pszOptions() );
 		}
 	}
 
@@ -3797,6 +3838,8 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 //-----------------------------------------------------------------------------
 bool C_BaseAnimating::DispatchMuzzleEffect( const char *options, bool isFirstPerson )
 {
+	return false;
+#if 0
 	const char	*p = options;
 	char		token[128];
 	int			weaponType = 0;
@@ -3874,6 +3917,7 @@ bool C_BaseAnimating::DispatchMuzzleEffect( const char *options, bool isFirstPer
 	tempents->MuzzleFlash( weaponType, GetRefEHandle(), attachmentIndex, isFirstPerson );
 
 	return true;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -4047,8 +4091,8 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 	case AE_CL_PLAYSOUND:
 		{
 			CLocalPlayerFilter filter;
-			char token[256] = "";
-			char szSoundName[256] = "";
+			char token[256] = { 0 };
+			char szSoundName[256] = { 0 };
 			attachOrigin = GetAbsOrigin();
 			const char *p = options;
 			p = nexttoken( token, p, ' ' );
@@ -4073,62 +4117,13 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		break;
 
 	case CL_EVENT_FOOTSTEP_LEFT:
-		{
-#ifndef HL2MP
-			char pSoundName[256];
-			if ( !options || !options[0] )
-			{
-				options = "NPC_CombineS";
-			}
-
-			Vector vel;
-			EstimateAbsVelocity( vel );
-
-			// If he's moving fast enough, play the run sound
-			if ( vel.Length2DSqr() > RUN_SPEED_ESTIMATE_SQR )
-			{
-				Q_snprintf( pSoundName, 256, "%s.RunFootstepLeft", options );
-			}
-			else
-			{
-				Q_snprintf( pSoundName, 256, "%s.FootstepLeft", options );
-			}
-			EmitSound( pSoundName );
-#endif
-		}
-		break;
-
-	case CL_EVENT_FOOTSTEP_RIGHT:
-		{
-#ifndef HL2MP
-			char pSoundName[256];
-			if ( !options || !options[0] )
-			{
-				options = "NPC_CombineS";
-			}
-
-			Vector vel;
-			EstimateAbsVelocity( vel );
-			// If he's moving fast enough, play the run sound
-			if ( vel.Length2DSqr() > RUN_SPEED_ESTIMATE_SQR )
-			{
-				Q_snprintf( pSoundName, 256, "%s.RunFootstepRight", options );
-			}
-			else
-			{
-				Q_snprintf( pSoundName, 256, "%s.FootstepRight", options );
-			}
-			EmitSound( pSoundName );
-#endif
-		}
-		break;
-
 	case CL_EVENT_MFOOTSTEP_LEFT:
 		{
 			MaterialFootstepSound( this, true, VOL_NORM * 0.5f );
 		}
 		break;
 
+	case CL_EVENT_FOOTSTEP_RIGHT:
 	case CL_EVENT_MFOOTSTEP_RIGHT:
 		{
 			MaterialFootstepSound( this, false, VOL_NORM * 0.5f );
@@ -4151,7 +4146,7 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 	case CL_EVENT_EJECTBRASS1:
 		if ( m_Attachments.Count() > 0 )
 		{
-			if ( MainViewOrigin().DistToSqr( GetAbsOrigin() ) < (256 * 256) )
+			if ( ( MainViewOrigin() - GetAbsOrigin() ).LengthSqr() < (256 * 256) )
 			{
 				Vector attachOrigin;
 				QAngle attachAngles; 
@@ -4252,7 +4247,7 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 		{
 			attachOrigin = GetAbsOrigin();
 
-			char token[256] = "";
+			char token[256] = { 0 };
 			const char *p = options;
 
 			p = nexttoken( token, p, ' ' );
@@ -4268,10 +4263,10 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 			p = nexttoken( token, p, ' ' );
 			int decay = token[0] ? atoi( token ) : 0;
 			p = nexttoken( token, p, ' ' );
-			int iAttachment = token[0] ? atoi( token ) : -1;
+			int style = token[0] ? atoi( token ) : 0;
 			if ( token[0] )
 			{
-				iAttachment = atoi( token );
+				int iAttachment = atoi( token );
 				if ( token[0] && iAttachment == 0 )
 					iAttachment = LookupAttachment( token );
 				if ( iAttachment != -1 )
@@ -4840,7 +4835,12 @@ void C_BaseAnimating::PostDataUpdate( DataUpdateType_t updateType )
 	bool bScaleChanged = ( m_flOldModelScale != GetModelScale() );
 	if ( bAnimationChanged || bSequenceChanged || bScaleChanged )
 	{
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		int nFlags = bAnimationChanged ? ANIMATION_CHANGED : 0;
+		if ( bSequenceChanged )
+		{
+			nFlags |= BOUNDS_CHANGED | SEQUENCE_CHANGED;
+		}
+		InvalidatePhysicsRecursive( nFlags );
 	}
 
 	if ( bAnimationChanged || bSequenceChanged )
@@ -4921,7 +4921,9 @@ void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 	CUtlVector< C_AnimationLayer > &layers = m_SequenceTransitioner.m_animationQueue;
 	layers.RemoveAll();
 	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
-	layers.AddMultipleToTail( nCount );
+	if ( nCount <= 0 )
+		return;
+	layers.SetCount( nCount );
 	for ( int i = 0; i < nCount; i++ )
 	{
 		layers[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
@@ -5110,7 +5112,10 @@ bool C_BaseAnimating::InitAsClientRagdoll( const matrix3x4_t *pDeltaBones0, cons
 	// Now set the dieragdoll sequence to get transforms for all
 	// non-simulated bones
 	m_nRestoreSequence = GetSequence();
-    SetSequence( SelectWeightedSequence( ACT_DIERAGDOLL ) );
+	int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
+	if ( iSequence == -1 )
+		iSequence = 0;
+	SetSequence( iSequence );
 	m_nPrevSequence = GetSequence();
 	m_flPlaybackRate = 0;
 	UpdatePartitionListEntry();
@@ -5185,6 +5190,11 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 		}
 	}
 
+	if ( GetSequence() != m_nPrevSequence )
+	{
+		OnSequenceChanged( m_nPrevSequence, GetSequence() );
+	}
+
 	// If there's a significant change, make sure the shadow updates
 	if ( modelchanged || (GetSequence() != m_nPrevSequence))
 	{
@@ -5204,11 +5214,7 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// build a ragdoll if necessary
 	if ( m_nRenderFX == kRenderFxRagdoll && !m_builtRagdoll )
 	{
-		SClientRagdollParams params;
-		params.deathFlags = m_nDeathFlags;
-		params.health = GetMaxHealth();
-		params.gibType = IsBaseCombatCharacter();
-		params.ragdollType = IsBaseCombatCharacter();
+		SClientRagdollParams params( IsBaseCombatCharacter(), IsBaseCombatCharacter(), GetMaxHealth(), m_nDeathFlags );
 		BecomeRagdollOnClient( params );
 	}
 #line 4872
@@ -5332,9 +5338,8 @@ unsigned int C_BaseAnimating::ComputeClientSideAnimationFlags()
 void C_BaseAnimating::UpdateClientSideAnimation()
 {
 	// Update client side animation
-	if ( m_bClientSideAnimation )
+	if ( m_bClientSideAnimation && m_ClientSideAnimationListHandle != INVALID_CLIENTSIDEANIMATION_LIST_HANDLE )
 	{
-		Assert( m_ClientSideAnimationListHandle != INVALID_CLIENTSIDEANIMATION_LIST_HANDLE );
 		if ( GetSequence() != -1 )
 		{
 			// latch old values
@@ -5342,10 +5347,6 @@ void C_BaseAnimating::UpdateClientSideAnimation()
 			// move frame forward
 			FrameAdvance( 0.0f ); // 0 means to use the time we last advanced instead of a constant
 		}
-	}
-	else
-	{
-		Assert( m_ClientSideAnimationListHandle == INVALID_CLIENTSIDEANIMATION_LIST_HANDLE );
 	}
 }
 
@@ -5438,8 +5439,7 @@ bool C_BaseAnimating::TestHitboxes( const Ray_t &ray, unsigned int fContentsMask
 			IPhysicsObject *pReplace = m_pRagdoll->GetElement( tr.physicsbone );
 			if ( pReplace )
 			{
-				VPhysicsSetObject( NULL );
-				VPhysicsSetObject( pReplace );
+				m_pPhysicsObject = pReplace;
 			}
 		}
 	}
@@ -5455,10 +5455,13 @@ bool C_BaseAnimating::TestHitboxes( const Ray_t &ray, unsigned int fContentsMask
 //-----------------------------------------------------------------------------
 float C_BaseAnimating::GetSequenceCycleRate( CStudioHdr *pStudioHdr, int iSequence )
 {
-	if ( !pStudioHdr )
-		return 0.0f;
+	float t = SequenceDuration( pStudioHdr, iSequence );
 
-	return Studio_CPS( pStudioHdr, pStudioHdr->pSeqdesc(iSequence), iSequence, m_flPoseParameter );
+	if ( t != 0.0f )
+	{
+		return 1.0f / t;
+	}
+	return t;
 }
 
 float C_BaseAnimating::GetAnimTimeInterval( void ) const
@@ -5749,6 +5752,8 @@ float C_BaseAnimating::FrameAdvance( float flInterval )
 	}
 
 	SetCycle( flNewCycle );
+	InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+	m_flGroundSpeed = GetSequenceGroundSpeed( hdr, GetSequence() );
 
 	return flInterval;
 }
@@ -5799,6 +5804,11 @@ float C_BaseAnimating::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 	if ( !pStudioHdr )
 	{
 		return 0.1f;
+	}
+
+	if ( !pStudioHdr->SequencesAvailable() )
+	{
+		return 0.1;
 	}
 
 	if (iSequence >= pStudioHdr->GetNumSeq() || iSequence < 0 )
@@ -5992,7 +6002,8 @@ void C_BaseAnimating::DrawClientHitboxes( float duration /*= 0.0f*/, bool monoco
 			b = ( int ) ( 255.0f * hullcolor[j][2] );
 		}
 
-		debugoverlay->AddBoxOverlay( position, pbox->bbmin, pbox->bbmax, angles, r, g, b, 0 ,duration );
+		if ( debugoverlay )
+			debugoverlay->AddBoxOverlay( position, pbox->bbmin, pbox->bbmax, angles, r, g, b, 0 ,duration );
 	}
 }
 
@@ -6022,7 +6033,7 @@ int C_BaseAnimating::SelectWeightedSequenceFromModifiers( Activity activity, CUt
 int C_BaseAnimating::LookupPoseParameter( CStudioHdr *pstudiohdr, const char *szName )
 {
 	if ( !pstudiohdr )
-		return 0;
+		return -1;
 
 	for (int i = 0; i < pstudiohdr->GetNumPoseParameters(); i++)
 	{
@@ -6888,7 +6899,7 @@ void C_BaseAnimating::DestroyBoneAttachments()
 		C_BaseAnimating *pAttachment = GetBoneAttachment(0);
 		if ( pAttachment )
 		{
-			pAttachment->Release();
+			cl_entitylist->AddToDeleteList( pAttachment );
 		}
 		else
 		{
@@ -6923,6 +6934,6 @@ void C_BaseAnimating::MoveBoneAttachments( C_BaseAnimating* attachTarget )
 
 bool C_ClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )
 {
-	m_gibParams = params;
+	V_memcpy( &m_gibParams, &params, sizeof( SClientRagdollParams ) );
 	return true;
 }

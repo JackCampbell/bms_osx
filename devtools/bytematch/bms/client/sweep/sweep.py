@@ -38,7 +38,7 @@ import srcxf  # noqa: E402
 
 MOUNT = '/workspace/src'
 DEF_RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-DEF_MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.retail.map.r3d'
+DEF_MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.retail.map.r3f'
 DEF_CMD = os.path.join(HERE, 'client_cmd.txt')
 CLONE = re.compile(r'\.(part|isra|constprop)\.\d+$')
 CDN = re.compile(r'([CD])[0-2]E')

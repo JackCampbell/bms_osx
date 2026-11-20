@@ -73,9 +73,10 @@ C_World::~C_World( void )
 
 bool C_World::Init( int entnum, int iSerialNum )
 {
-	m_flWaveHeight = 0.0f;
+	ActivityList_Free();
 	ActivityList_Init();
-	EventList_Init();
+	ActivityList_RegisterSharedActivities();
+	m_flWaveHeight = 0.0f;
 
 	return BaseClass::Init( entnum, iSerialNum );
 }
@@ -161,15 +162,6 @@ void W_Precache(void)
 
 void C_World::Precache( void )
 {
-	// UNDONE: Make most of these things server systems or precache_registers
-	// =================================================
-	//	Activities
-	// =================================================
-	ActivityList_Free();
-	EventList_Free();
-
-	RegisterSharedActivities();
-
 	// Get weapon precaches
 	W_Precache();	
 

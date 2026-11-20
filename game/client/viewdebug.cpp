@@ -71,7 +71,7 @@ public:
 		Frustum frustum;
 		CMatRenderContextPtr pRenderContext( materials );
 		render->Push3DView( pRenderContext, *this, 0, NULL, frustum );
-		BuildWorldRenderLists( true, -1, true, 1 );
+		BuildWorldRenderLists( this, -1, true, 1 );
 		render->PopView( pRenderContext, frustum );
 		s_bCanAccessCurrentView = false;
 

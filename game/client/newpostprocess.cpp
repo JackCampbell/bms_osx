@@ -736,7 +736,7 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		else
 		{
-			if ( pParams->m_nType == XOG_TYPE_SKYONLY )
+			if ( pParams->m_nType <= XOG_TYPE_SKYONLY )
 			{
 				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
 				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
@@ -1594,7 +1594,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 				0, 0, m_nUnknown6e0[1] - 1, m_nUnknown6e0[2] - 1, m_nUnknown6e0[1], m_nUnknown6e0[2] );
 			pRenderContext->PopRenderTargetAndViewport();
 
-			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
+			g_NewRenderer.m_GBufferState.m_Light.m_vecLightShadowRect[0].Init( 0.0f, 0.0f, 0.0f, 0.0f );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
 			pRenderContext->SetGBufferTexDepth( m_Texture700 );
@@ -1606,7 +1606,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			pRenderContext->PopRenderTargetAndViewport();
 
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget() );
-			g_NewRenderer.m_GBufferState.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
+			g_NewRenderer.m_GBufferState.m_Light.m_vecLightShadowRect[0].Init( x / flWidth, y / flHeight, flSize / flWidth, flSize / flHeight );
 			pRenderContext->SetGBufferState( g_NewRenderer.m_GBufferState );
 			pRenderContext->SetGodRayBackBuffer( m_Texture48c );
 			pRenderContext->SetGodRayMask( m_Texture6f4 );

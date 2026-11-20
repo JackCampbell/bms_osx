@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fdiff.py against retail client.so (sweep.py's cached image and .r3d map).
+"""fdiff.py against retail client.so (sweep.py's cached image and .r3f map).
 
 usage: cfdiff.py [--at <mangled>=<addr>:<size>]... <obj.o> <symbol-regex> [-C context] [--full]
   --at compares one of our symbols with a retail address the map leaves unnamed (or names differently).

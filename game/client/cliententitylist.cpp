@@ -96,6 +96,13 @@ EntityCacheInfo_t *CClientEntityList::GetClientNetworkableArray()
 {
 	return m_EntityCacheInfo;
 }
+
+void CClientEntityList::SetDormant( int entityIndex, bool bDormant )
+{
+	Assert( entityIndex >= 0 );
+	Assert( entityIndex < MAX_EDICTS );
+	m_EntityCacheInfo[entityIndex].m_bDormant = bDormant;
+}
 #line 102
 
 IClientEntity* CClientEntityList::GetClientEntity( int entnum )
@@ -361,6 +368,7 @@ void CClientEntityList::OnAddEntity( IHandleEntity *pEnt, CBaseHandle handle )
 		Assert( dynamic_cast< IClientUnknown* >( pEnt ) );
 		Assert( ((IClientUnknown*)pEnt)->GetClientNetworkable() ); // Server entities should all be networkable.
 		pCache->m_pNetworkable = ((IClientUnknown*)pEnt)->GetClientNetworkable();
+		pCache->m_bDormant = true;
 	}
 
 	IClientUnknown *pUnknown = (IClientUnknown*)pEnt;
