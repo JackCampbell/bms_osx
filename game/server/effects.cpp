@@ -740,15 +740,8 @@ CGib *CEnvShooter::CreateGib ( void )
 {
 	CGib *pGib = CREATE_ENTITY( CGib, "gib" );
 
-	if ( m_bIsSprite == true )
-	{
-		//HACK HACK
-		pGib->Spawn( "", gpGlobals->curtime + m_flGibLife );
-	}
-	else
-	{
-		pGib->Spawn( STRING( GetModelName() ), gpGlobals->curtime + m_flGibLife );
-	}
+	pGib->Spawn( m_bIsSprite ? "" : STRING( GetModelName() ), gpGlobals->curtime + m_flGibLife );
+#line 753
 
 	if ( m_bKillOnImpact )
 	{
