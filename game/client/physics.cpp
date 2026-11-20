@@ -205,7 +205,8 @@ void PhysicsLevelInit( void )
 	physenv->SetGravity( Vector(0, 0, -GetCurrentGravity() ) );
 	// 15 ms per tick
 	// NOTE: Always run client physics at this rate - helps keep ragdolls stable
-	physenv->SetSimulationTimestep( IsXbox() ? DEFAULT_XBOX_CLIENT_VPHYSICS_TICK : DEFAULT_TICK_INTERVAL );
+	const float defaultPhysicsTick = 1.0f / 60.0f;
+	physenv->SetSimulationTimestep( IsXbox() ? DEFAULT_XBOX_CLIENT_VPHYSICS_TICK : defaultPhysicsTick );
 	physenv->SetCollisionEventHandler( &g_Collisions );
 	physenv->SetCollisionSolver( &g_Collisions );
 
@@ -563,10 +564,10 @@ bool IsBlockedShouldDisableCollisions( C_BaseEntity *pEntity )
 void CPhysicsSystem::PhysicsSimulate()
 {
 	VPROF_BUDGET( "CPhysicsSystem::PhysicsSimulate", VPROF_BUDGETGROUP_PHYSICS );
-	float frametime = gpGlobals->frametime;
 
 	if ( physenv )
 	{
+		float frametime = gpGlobals->frametime;
 		g_Collisions.BufferTouchEvents( true );
 		if( phys_debug_check_contacts.GetBool() && physenv )
 		{
@@ -577,7 +578,8 @@ void CPhysicsSystem::PhysicsSimulate()
 		int maxTicks = cl_phys_maxticks.GetInt();
 		if ( maxTicks )
 		{
-			float maxFrameTime = physenv->GetNextFrameTime() - physenv->GetSimulationTime() + physenv->GetSimulationTimestep() * maxTicks - 1e-4f;
+			float flMaxTicks = maxTicks;
+			float maxFrameTime = physenv->GetNextFrameTime() - physenv->GetSimulationTime() + physenv->GetSimulationTimestep() * flMaxTicks - 1e-4f;
 			frametime = clamp( frametime, 0, maxFrameTime );
 		}
 
@@ -879,6 +881,9 @@ void CCollisionEvent::Friction( IPhysicsObject *pObject, float energy, int surfa
 		
 	if ( pEntity  )
 	{
+		if ( pEntity->m_nRenderFX == kRenderFxRagdoll )
+			return;
+
 		friction_t *pFriction = g_Collisions.FindFriction( pEntity );
 
 		if ( (gpGlobals->maxClients > 1) && pFriction && pFriction->pObject) 
@@ -962,6 +967,32 @@ static int BestAxisMatchingNormal( matrix3x4_t &matrix, const Vector &normal )
 	return best;
 }
 
+static inline Vector GetReasonablePosition( const Vector &vecPosition )
+{
+	Vector vecReasonable = vecPosition;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( vecReasonable[i] ) )
+			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		else
+			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+	}
+	return vecReasonable;
+}
+
+static inline QAngle GetReasonableAngles( const QAngle &angles )
+{
+	QAngle angReasonable = angles;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( angReasonable[i] ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( angReasonable[i] ) > 345600.0f )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
+	}
+	return angReasonable;
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : *pFluid - 
@@ -1002,11 +1033,13 @@ void PhysicsSplash( IPhysicsFluidController *pFluid, IPhysicsObject *pObject, CB
 	// compute an OBB using this basis
 	
 	// Get object extents in basis
+	Vector origin = GetReasonablePosition( pEntity->GetAbsOrigin() );
+	QAngle angles = GetReasonableAngles( pEntity->GetAbsAngles() );
 	Vector tanPts[2], binPts[2];
-	tanPts[0] = physcollision->CollideGetExtent( pObject->GetCollide(), pEntity->GetAbsOrigin(), pEntity->GetAbsAngles(), -tangent );
-	tanPts[1] = physcollision->CollideGetExtent( pObject->GetCollide(), pEntity->GetAbsOrigin(), pEntity->GetAbsAngles(), tangent );
-	binPts[0] = physcollision->CollideGetExtent( pObject->GetCollide(), pEntity->GetAbsOrigin(), pEntity->GetAbsAngles(), -binormal );
-	binPts[1] = physcollision->CollideGetExtent( pObject->GetCollide(), pEntity->GetAbsOrigin(), pEntity->GetAbsAngles(), binormal );
+	tanPts[0] = physcollision->CollideGetExtent( pObject->GetCollide(), origin, angles, -tangent );
+	tanPts[1] = physcollision->CollideGetExtent( pObject->GetCollide(), origin, angles, tangent );
+	binPts[0] = physcollision->CollideGetExtent( pObject->GetCollide(), origin, angles, -binormal );
+	binPts[1] = physcollision->CollideGetExtent( pObject->GetCollide(), origin, angles, binormal );
 
 	// now compute the centered bbox
 	float mins[2], maxs[2], center[2], extents[2];
@@ -1047,7 +1080,7 @@ void PhysicsSplash( IPhysicsFluidController *pFluid, IPhysicsObject *pObject, CB
 	corner[2] = centerPoint + axes[0] + axes[1];
 	corner[3] = centerPoint - axes[0] + axes[1];
 
-	int contents = enginetrace->GetPointContents( centerPoint-Vector(0,0,2) );
+	int contents = enginetrace->GetPointContents( centerPoint-Vector(0,0,2), MASK_WATER );
 
 	bool bInSlime = ( contents & CONTENTS_SLIME ) ? true : false;
 
@@ -1306,6 +1339,58 @@ float PhysGetSyncCreateTime()
 	return gpGlobals->curtime;
 }
 
+void VPhysicsShadowUpdateHierarchical( C_BaseEntity *pEntity, IPhysicsObject *pPhysics, const Vector &origin, const QAngle &angles, float arrivalTime )
+{
+	CUtlVector<C_BaseEntity *> children;
+	for ( C_BaseEntity *pChild = pEntity->FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
+	{
+		if ( pChild->VPhysicsGetObject() && pChild->VPhysicsGetObject()->GetShadowController() )
+		{
+			children.AddToTail( pChild );
+		}
+	}
+
+	matrix3x4_t m0, m1, m2;
+	if ( children.Count() )
+	{
+		AngleMatrix( angles, origin, m0 );
+		for ( int i = 0; i < children.Count(); i++ )
+		{
+			C_BaseEntity *pChild = children[i];
+			IPhysicsObject *pChildPhys = pChild->VPhysicsGetObject();
+			AngleMatrix( pChild->GetNetworkAngles(), pChild->GetNetworkOrigin(), m2 );
+			ConcatTransforms( m0, m2, m1 );
+			Vector worldPos;
+			QAngle worldAngles;
+			MatrixAngles( m1, worldAngles );
+			MatrixGetColumn( m1, 3, worldPos );
+			pChildPhys->UpdateShadow( worldPos, worldAngles, false, arrivalTime );
+		}
+	}
+
+	C_BaseEntity *pParent = pEntity->GetMoveParent();
+	if ( pParent )
+	{
+		AngleMatrix( angles, m0 );
+		MatrixSetColumn( origin, 3, m0 );
+		MatrixCopy( pParent->EntityToWorldTransform(), m1 );
+		if ( !pParent->GetMoveParent() )
+		{
+			MatrixSetColumn( pParent->GetNetworkOrigin(), 3, m1 );
+		}
+		ConcatTransforms( m1, m0, m2 );
+		Vector worldPos;
+		QAngle worldAngles;
+		MatrixAngles( m2, worldAngles );
+		MatrixGetColumn( m2, 3, worldPos );
+		pEntity->VPhysicsGetObject()->UpdateShadow( worldPos, worldAngles, false, arrivalTime );
+	}
+	else
+	{
+		pEntity->VPhysicsGetObject()->UpdateShadow( origin, angles, false, arrivalTime );
+	}
+}
+
 void VPhysicsShadowDataChanged( bool bCreate, C_BaseEntity *pEntity )
 {
 	// client-side vphysics shadow management
@@ -1318,12 +1403,12 @@ void VPhysicsShadowDataChanged( bool bCreate, C_BaseEntity *pEntity )
 		if ( pEntity->GetSolidFlags() & FSOLID_NOT_MOVEABLE )
 		{
 			pEntity->VPhysicsInitStatic();
-			pEntity->CollisionRulesChanged();
 		}
 		else
 		{
 			pEntity->VPhysicsInitShadow( false, false );
 		}
+		pEntity->CollisionRulesChanged();
 	}
 	else if ( pEntity->VPhysicsGetObject() && !pEntity->VPhysicsGetObject()->IsStatic() )
 	{
@@ -1338,6 +1423,6 @@ void VPhysicsShadowDataChanged( bool bCreate, C_BaseEntity *pEntity )
 		float arrivalTime = physTime - physenv->GetNextFrameTime();
 		if ( arrivalTime < 0 )
 			arrivalTime = 0;
-		pEntity->VPhysicsGetObject()->UpdateShadow( pEntity->GetNetworkOrigin(), pEntity->GetNetworkAngles(), false, arrivalTime );
+		VPhysicsShadowUpdateHierarchical( pEntity, pEntity->VPhysicsGetObject(), pEntity->GetNetworkOrigin(), pEntity->GetNetworkAngles(), arrivalTime );
 	}
 }

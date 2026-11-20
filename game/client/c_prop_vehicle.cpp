@@ -101,7 +101,7 @@ C_PropVehicleDriveable::~C_PropVehicleDriveable()
 //-----------------------------------------------------------------------------
 int C_PropVehicleDriveable::GetJoystickResponseCurve() const
 {
-	return joy_response_move_vehicle.GetInt();
+	return 0;
 }
 
 

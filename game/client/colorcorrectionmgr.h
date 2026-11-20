@@ -37,6 +37,7 @@ public:
 
 	// Modify color correction weights
 	void SetColorCorrectionWeight( ClientCCHandle_t h, float flWeight );
+	void SetColorCorrectionExclusive( ClientCCHandle_t h, bool bExclusive );
 	void ResetColorCorrectionWeights();
 	void SetResetable( ClientCCHandle_t h, bool bResetable );
 

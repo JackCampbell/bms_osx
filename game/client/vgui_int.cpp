@@ -224,8 +224,6 @@ void VGui_CreateGlobalPanels( void )
 
 void VGui_Shutdown()
 {
-	VGUI_DestroyClientDLLRootPanel();
-
 #ifndef _X360
 	MP3Player_Destroy();
 #endif
@@ -246,6 +244,8 @@ void VGui_Shutdown()
 		g_pClientMode->VGui_Shutdown();
 	}
 
+	VGUI_DestroyClientDLLRootPanel();
+
 	// Make sure anything "marked for deletion"
 	//  actually gets deleted before this dll goes away
 	vgui::ivgui()->RunFrame();
@@ -265,11 +265,13 @@ void VGui_PreRender()
 	if ( IsPC() )
 	{
 		loadingdisc->SetLoadingVisible( engine->IsDrawingLoadingImage() && !engine->IsPlayingDemo() );
+
+		bool bShowPausedImage = !enginevgui->IsGameUIVisible() && cl_showpausedimage.GetBool() && engine->IsPaused() && !engine->IsTakingScreenshot() && !engine->IsPlayingDemo();
 #if !defined( TF_CLIENT_DLL )
-		loadingdisc->SetPausedVisible( !enginevgui->IsGameUIVisible() && cl_showpausedimage.GetBool() && engine->IsPaused() && !engine->IsTakingScreenshot() && !engine->IsPlayingDemo() );
+		loadingdisc->SetPausedVisible( bShowPausedImage, engine->GetPausedExpireTime() );
 #else
-		bool bShowPausedImage = cl_showpausedimage.GetBool() && ( TFGameRules() && !TFGameRules()->IsInTraining() );
-		loadingdisc->SetPausedVisible( !enginevgui->IsGameUIVisible() && bShowPausedImage && engine->IsPaused() && !engine->IsTakingScreenshot() && !engine->IsPlayingDemo() );
+		bShowPausedImage &= ( TFGameRules() && !TFGameRules()->IsInTraining() );
+		loadingdisc->SetPausedVisible( bShowPausedImage, engine->GetPausedExpireTime() );
 #endif
 	}
 }

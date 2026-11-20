@@ -1140,7 +1140,7 @@ public:
 	{
 		if ( r_RainHack.GetInt() && g_pPrecipHackEnt )
 		{
-			g_pPrecipHackEnt->Release();
+			cl_entitylist->AddToDeleteList( g_pPrecipHackEnt );
 		}
 		m_bLevelInitted = false;
 	}

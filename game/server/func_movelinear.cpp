@@ -79,6 +79,9 @@ void CFuncMoveLinear::Spawn( void )
 
 	SetMoveType( MOVETYPE_PUSH );
 	SetModel( STRING( GetModelName() ) );
+
+	Q_strncpy( m_netWaterMaterial.GetForModify(), STRING( m_waterMaterial ), 255 );
+#line 82
 	
 	// Don't allow zero or negative speeds
 	if (m_flSpeed <= 0)
@@ -95,13 +98,16 @@ void CFuncMoveLinear::Spawn( void )
 		m_flMoveDistance = DotProductAbs( m_vecMoveDir, vecOBB ) - m_flLip;
 	}
 
-	m_vecPosition1 = GetAbsOrigin() - (m_vecMoveDir * m_flMoveDistance * m_flStartPosition);
+	m_vecPosition1 = GetLocalOrigin() - (m_vecMoveDir * m_flMoveDistance * m_flStartPosition);
 	m_vecPosition2 = m_vecPosition1 + (m_vecMoveDir * m_flMoveDistance);
-	m_vecFinalDest = GetAbsOrigin();
+	m_vecFinalDest = GetLocalOrigin();
 
 	SetTouch( NULL );
 
 	Precache();
+
+	AddFlag( FL_CONVEYOR );
+#line 106
 
 	// It is solid?
 	SetSolid( SOLID_VPHYSICS );
@@ -144,28 +150,9 @@ bool CFuncMoveLinear::CreateVPhysics( void )
 	{
 		// special contents
 		AddSolidFlags( FSOLID_VOLUME_CONTENTS );
-		//SETBITS( m_spawnflags, SF_DOOR_SILENT );	// water is silent for now
-
-		IPhysicsObject *pPhysics = VPhysicsInitShadow( false, false );
-		fluidparams_t fluid;
-		
-		Assert( CollisionProp()->GetCollisionAngles() == vec3_angle );
-		fluid.damping = 0.01f;
-		fluid.surfacePlane[0] = 0;
-		fluid.surfacePlane[1] = 0;
-		fluid.surfacePlane[2] = 1;
-		fluid.surfacePlane[3] = CollisionProp()->GetCollisionOrigin().z + CollisionProp()->OBBMaxs().z - 1;
-		fluid.currentVelocity.Init(0,0,0);
-		fluid.torqueFactor = 0.1f;
-		fluid.viscosityFactor = 0.01f;
-		fluid.pGameData = static_cast<void *>(this);
-		
-		//FIXME: Currently there's no way to specify that you want slime
-		fluid.contents = CONTENTS_WATER;
-		
-		m_pFluidController = physenv->CreateFluidController( pPhysics, &fluid );
+		SetupFluidController();
 	}
-
+#line 169
 	return true;
 }
 
@@ -289,11 +276,11 @@ void CFuncMoveLinear::MoveDone( void )
 	SetNextThink( gpGlobals->curtime + 0.1f );
 	BaseClass::MoveDone();
 
-	if ( GetAbsOrigin() == m_vecPosition2 )
+	if ( GetLocalOrigin() == m_vecPosition2 )
 	{
 		m_OnFullyOpen.FireOutput( this, this );
 	}
-	else if ( GetAbsOrigin() == m_vecPosition1 )
+	else if ( GetLocalOrigin() == m_vecPosition1 )
 	{
 		m_OnFullyClosed.FireOutput( this, this );
 	}
@@ -375,13 +362,7 @@ void CFuncMoveLinear::Blocked( CBaseEntity *pOther )
 	// Hurt the blocker 
 	if ( m_flBlockDamage )
 	{
-		if ( pOther->m_takedamage == DAMAGE_EVENTS_ONLY )
-		{
-			if ( FClassnameIs( pOther, "gib" ) )
-				UTIL_Remove( pOther );
-		}
-		else
-			pOther->TakeDamage( CTakeDamageInfo( this, this, m_flBlockDamage, DMG_CRUSH ) );
+		pOther->TakeDamage( CTakeDamageInfo( this, this, m_flBlockDamage, DMG_CRUSH ) );
 	}
 }
 
@@ -395,11 +376,19 @@ void CFuncMoveLinear::InputSetSpeed( inputdata_t &inputdata )
 	m_flSpeed = inputdata.value.Float();
 
 	// FIXME: This is a little questionable.  Do we want to fix the speed, or let it continue on at the old speed?
-	float flDistToGoalSqr = ( m_vecFinalDest - GetAbsOrigin() ).LengthSqr();
+	float flDistToGoalSqr = ( m_vecFinalDest - GetLocalOrigin() ).LengthSqr();
 	if ( flDistToGoalSqr > Square( FLT_EPSILON ) )
 	{
 		// NOTE: We do NOT want to call sound functions here, just vanilla position changes
-		LinearMove( m_vecFinalDest, m_flSpeed );
+		if ( fabs( m_flSpeed ) > FLT_EPSILON )
+		{
+			LinearMove( m_vecFinalDest, m_flSpeed );
+		}
+		else
+		{
+			m_flSpeed = 1.0f;
+			LinearMove( GetLocalOrigin(), 1.0f );
+		}
 	}
 }
 

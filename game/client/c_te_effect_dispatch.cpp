@@ -12,6 +12,8 @@
 #include "effect_dispatch_data.h"
 #include "c_te_effect_dispatch.h"
 #include "tier1/KeyValues.h"
+#include "tier1/utlstringmap.h"
+#include "datacache/iprecachesystem.h"
 #include "toolframework_client.h"
 #include "tier0/vprof.h"
 
@@ -70,19 +72,34 @@ C_TEEffectDispatch::~C_TEEffectDispatch( void )
 //-----------------------------------------------------------------------------
 void DispatchEffectToCallback( const char *pEffectName, const CEffectData &m_EffectData )
 {
-	// Look through all the registered callbacks
-	for ( CClientEffectRegistration *pReg = CClientEffectRegistration::s_pHead; pReg; pReg = pReg->m_pNext )
+	static CUtlStringMap< CClientEffectRegistration * > s_EffectMap;
+	static bool s_bInitialized = false;
+	if ( !s_bInitialized )
 	{
-		// If the name matches, call it
-		if ( Q_stricmp( pReg->m_pEffectName, pEffectName ) == 0 )
+		for ( CClientEffectRegistration *pReg = CClientEffectRegistration::s_pHead; pReg; pReg = pReg->m_pNext )
 		{
-			pReg->m_pFunction( m_EffectData );
-			return;
+			if ( s_EffectMap.Defined( pReg->m_pEffectName ) )
+			{
+				Warning( "Encountered multiple different effects with the same name \"%s\"!\n", pReg->m_pEffectName );
+			}
+			else
+			{
+				s_EffectMap[ pReg->m_pEffectName ] = pReg;
+			}
 		}
+		s_bInitialized = true;
 	}
 
-	DevMsg("DispatchEffect: effect '%s' not found on client\n", pEffectName );
+	UtlSymId_t i = s_EffectMap.Find( pEffectName );
+	if ( i == UTL_INVAL_SYMBOL )
+	{
+		Warning( "DispatchEffect: effect \"%s\" not found on client\n", pEffectName );
+		return;
+	}
 
+	g_pPrecacheSystem->LimitResourceAccess( DISPATCH_EFFECT, pEffectName );
+	s_EffectMap[ i ]->m_pFunction( m_EffectData );
+	g_pPrecacheSystem->EndLimitedResourceAccess();
 }
 
 
@@ -168,8 +185,11 @@ END_RECV_TABLE()
 //-----------------------------------------------------------------------------
 void TE_DispatchEffect( IRecipientFilter& filter, float delay, const Vector &pos, const char *pName, const CEffectData &data )
 {
-	DispatchEffectToCallback( pName, data );
-	RecordEffect( pName, data );
+	if ( !te->SuppressTE( filter ) )
+	{
+		DispatchEffectToCallback( pName, data );
+		RecordEffect( pName, data );
+	}
 }
 
 // Client version of dispatch effect, for predicted weapons

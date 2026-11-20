@@ -76,7 +76,7 @@ static CMoveHelperClient s_MoveHelperClient;
 //-----------------------------------------------------------------------------
 // Constructor 
 //-----------------------------------------------------------------------------
-CMoveHelperClient::CMoveHelperClient( void )
+CMoveHelperClient::CMoveHelperClient( void ) : m_pHost( NULL ), m_TouchList( 0, 128 )
 {
 	SetSingleton( this );
 }
@@ -136,22 +136,16 @@ bool CMoveHelperClient::AddToTouched( const trace_t& tr, const Vector& impactvel
 
 void CMoveHelperClient::ProcessImpacts( void )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer )
-		return;
-
 	// Relink in order to build absorigin and absmin/max to reflect any changes
 	//  from prediction.  Relink will early out on SOLID_NOT
-
-	// TODO: Touch triggers on the client
-	//pPlayer->PhysicsTouchTriggers();
+	m_pHost->PhysicsTouchTriggers();
 
 	// Don't bother if the player ain't solid
-	if ( pPlayer->IsSolidFlagSet( FSOLID_NOT_SOLID ) )
+	if ( m_pHost->IsSolidFlagSet( FSOLID_NOT_SOLID ) )
 		return;
 
 	// Save off the velocity, cause we need to temporarily reset it
-	Vector vel = pPlayer->GetAbsVelocity();
+	Vector vel = m_pHost->GetAbsVelocity();
 
 	// Touch other objects that were intersected during the movement.
 	for (int i = 0 ; i < m_TouchList.Size(); i++)
@@ -161,22 +155,22 @@ void CMoveHelperClient::ProcessImpacts( void )
 		if ( !entity )
 			continue;
 
-		Assert( entity != pPlayer );
+		Assert( entity != m_pHost );
 		// Don't ever collide with self!!!!
-		if ( entity == pPlayer )
+		if ( entity == m_pHost )
 			continue;
 
 		// Reconstruct trace results.
 		m_TouchList[i].trace.m_pEnt = entity;
 
 		// Use the velocity we had when we collided, so boxes will move, etc.
-		pPlayer->SetAbsVelocity( m_TouchList[i].deltavelocity );
+		m_pHost->SetAbsVelocity( m_TouchList[i].deltavelocity );
 
-		entity->PhysicsImpact( pPlayer, m_TouchList[i].trace );
+		entity->PhysicsImpact( m_pHost, m_TouchList[i].trace );
 	}
 
 	// Restore the velocity
-	pPlayer->SetAbsVelocity( vel );
+	m_pHost->SetAbsVelocity( vel );
 
 	// So no stuff is ever left over, sigh...
 	ResetTouchList();
@@ -189,7 +183,7 @@ void CMoveHelperClient::StartSound( const Vector& origin, const char *soundname 
 
 	CLocalPlayerFilter filter;
 	filter.UsePredictionRules();
-	C_BaseEntity::EmitSound( filter, SOUND_FROM_LOCAL_PLAYER, soundname, &origin );
+	C_BaseEntity::EmitSound( filter, m_pHost->entindex(), soundname, &origin );
 }
 
 
@@ -214,7 +208,7 @@ void CMoveHelperClient::StartSound( const Vector& origin, int channel,
 		ep.m_nPitch = pitch;
 		ep.m_pOrigin = &origin;
 
-		C_BaseEntity::EmitSound( filter, SOUND_FROM_LOCAL_PLAYER, ep );
+		C_BaseEntity::EmitSound( filter, m_pHost->entindex(), ep );
 	}
 }
 

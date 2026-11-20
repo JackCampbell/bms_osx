@@ -43,7 +43,10 @@ extern ConVar cam_idealyaw;
 
 // For showing/hiding the scoreboard
 #include <game/client/iviewport.h>
-
+#include "clientsteamcontext.h"
+#include "inputsystem/iinputsystem.h"
+#include "tier0/icommandline.h"
+#line 47
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -77,7 +80,7 @@ ConVar cl_backspeed( "cl_backspeed", "450", FCVAR_REPLICATED | FCVAR_CHEAT );
 #endif // CSTRIKE_DLL
 ConVar lookspring( "lookspring", "0", FCVAR_ARCHIVE );
 ConVar lookstrafe( "lookstrafe", "0", FCVAR_ARCHIVE );
-ConVar in_joystick( "joystick","0", FCVAR_ARCHIVE );
+// ConVar in_joystick( "joystick","0", FCVAR_ARCHIVE );
 
 ConVar thirdperson_platformer( "thirdperson_platformer", "0", 0, "Player will aim in the direction they are moving." );
 ConVar thirdperson_screenspace( "thirdperson_screenspace", "0", 0, "Movement will be relative to the camera, eg: left means screen-left" );
@@ -308,10 +311,15 @@ void CInput::AddKeyButton( const char *name, kbutton_t *pkb )
 // Purpose: 
 //-----------------------------------------------------------------------------
 CInput::CInput( void )
+	: m_bInputDebug( false )
+	, m_nInputDebugLine( 0 )
 {
 	m_pCommands = NULL;
 	m_pCameraThirdData = NULL;
 	m_pVerifiedCommands = NULL;
+	m_PreferredGameActionSet = GAME_ACTION_SET_MENUCONTROLS;
+	m_bSteamControllerGameActionsInitialized = false;
+#line 315
 }
 
 //-----------------------------------------------------------------------------
@@ -533,10 +541,14 @@ void IN_Impulse( const CCommand &args )
 void IN_ScoreDown( const CCommand &args )
 {
 	KeyDown( &in_score, args[1] );
-	if ( gViewPortInterface )
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 	{
-		gViewPortInterface->ShowPanel( PANEL_SCOREBOARD, true );
+		if ( gViewPortInterface )
+		{
+			gViewPortInterface->ShowPanel( PANEL_SCOREBOARD, true );
+		}
 	}
+#line 540
 }
 
 void IN_ScoreUp( const CCommand &args )
@@ -946,8 +958,12 @@ void CInput::ControllerMove( float frametime, CUserCmd *cmd )
 	{
 		if ( !m_fCameraInterceptingMouse && m_fMouseActive )
 		{
-			MouseMove( cmd);
+			if ( g_pInputSystem->GetLastInputSource() == INPUT_SOURCE_KEYBOARD_MOUSE )
+			{
+				MouseMove( cmd);
+			}
 		}
+#line 951
 	}
 
 	SteamControllerMove( frametime, cmd );
@@ -1197,9 +1213,9 @@ void CInput::CreateMove ( int sequence_number, float input_sample_frametime, boo
 
 	// Using joystick?
 #ifdef SIXENSE
-	if ( in_joystick.GetInt() || g_pSixenseInput->IsEnabled() )
+	if ( g_pInputSystem->IsSteamInputActive() || g_pSixenseInput->IsEnabled() )
 #else
-	if ( in_joystick.GetInt() )
+	if ( g_pInputSystem->IsSteamInputActive() )
 #endif
 	{
 		if ( cmd->forwardmove > 0 )
@@ -1673,6 +1689,9 @@ void CInput::Init_All (void)
 	m_fHadJoysticks = false;
 	m_flLastForwardMove = 0.0;
 
+	// Make sure this is activated now so steam controller stuff works
+	ClientSteamContext().Activate();
+
 	// Initialize inputs
 	if ( IsPC() )
 	{
@@ -1682,6 +1701,11 @@ void CInput::Init_All (void)
 		
 	// Initialize third person camera controls.
 	Init_Camera();
+
+	// Initialize steam controller action sets
+	m_bSteamControllerGameActionsInitialized = InitializeSteamControllerGameActionSets();
+	m_bInputDebug = CommandLine()->HasParm( "-inputdebug" );
+#line 1685
 }
 
 /*

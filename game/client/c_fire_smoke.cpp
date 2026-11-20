@@ -11,6 +11,8 @@
 #include "bone_setup.h"
 #include "engine/ivmodelinfo.h"
 #include "c_fire_smoke.h"
+#include "bms/bms_codelights.h"
+#line 14
 #include "engine/IEngineSound.h"
 #include "iefx.h"
 #include "dlight.h"
@@ -275,9 +277,12 @@ END_RECV_TABLE()
 // Purpose: 
 //-----------------------------------------------------------------------------
 C_EntityFlame::C_EntityFlame( void ) :
-m_hEffect( NULL )
+m_hEffect( NULL ),
+m_pLight( NULL )
 {
 	m_hOldAttached = NULL;
+	g_NewRenderer.GetLightPreset( "Flame", (color32 *)&m_LightColor, &m_flLightIntensity, &m_nLightStyle );
+#line 281
 }
 
 //-----------------------------------------------------------------------------
@@ -311,6 +316,14 @@ void C_EntityFlame::StopEffect( void )
 		
 		m_hEntAttached = NULL;
 	}
+
+	if ( m_pLight )
+	{
+		g_NewRenderer.RemoveCodeLight( m_pLight );
+		g_NewRenderer.FreeCodePointLight( m_pLight );
+		m_pLight = NULL;
+	}
+#line 314
 }
 
 //-----------------------------------------------------------------------------
@@ -382,21 +395,31 @@ void C_EntityFlame::Simulate( void )
 	if ( gpGlobals->frametime <= 0.0f )
 		return;
 
-#ifdef HL2_EPISODIC 
-
 	if ( IsEffectActive(EF_BRIGHTLIGHT) || IsEffectActive(EF_DIMLIGHT) )
 	{
-		dlight_t *dl = effects->CL_AllocDlight ( index );
-		dl->origin = GetAbsOrigin();
- 		dl->origin[2] += 16;
-		dl->color.r = 254;
-		dl->color.g = 174;
-		dl->color.b = 10;
-		dl->radius = random->RandomFloat(400,431);
-		dl->die = gpGlobals->curtime + 0.001;
-	}
+		if ( !m_pLight )
+		{
+			m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
+			if ( !m_pLight )
+				return;
 
-#endif // HL2_EPISODIC 
+			m_pLight->m_bActive = true;
+			m_pLight->m_nUnknown34[1] = 2;
+			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+			m_pLight->m_flMaxDist = m_flLightIntensity;
+			CodeLightStyle( m_pLight ) = m_nLightStyle;
+			m_pLight->m_flRange = random->RandomFloat( 110.0f, 160.0f );
+			g_NewRenderer.AddCodeLight( m_pLight );
+		}
+
+		if ( m_pLight )
+		{
+			CodeLightSetOrigin( m_pLight, GetAbsOrigin() + Vector( 0, 0, 16 ) );
+		}
+	}
+#line 400
 }
 
 //-----------------------------------------------------------------------------
@@ -405,5 +428,5 @@ void C_EntityFlame::Simulate( void )
 void C_EntityFlame::ClientThink( void )
 {
 	StopEffect();
-	Release();
+	cl_entitylist->AddToDeleteList( this );
 }

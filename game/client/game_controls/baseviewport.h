@@ -70,6 +70,21 @@ public:
 	virtual int GetDeathMessageStartHeight( void );	
 
 	// virtual void ChatInputPosition( int *x, int *y );
+
+	// Check if any panel other than the scoreboard is visible
+	virtual bool IsAnyPanelVisibleExceptScores();
+
+	// Walk through all the panels. Handler should be an object taking an IViewPortPanel*
+	template<typename THandler> void ForEachPanel( THandler handler )
+	{
+		FOR_EACH_VEC( m_UnorderedPanels, i )
+		{
+			handler( m_UnorderedPanels[i] );
+		}
+	}
+
+	// Check if the named panel is visible
+	virtual bool IsPanelVisible( const char* panel );
 	
 public: // IGameEventListener:
 	virtual void FireGameEvent( IGameEvent * event);
