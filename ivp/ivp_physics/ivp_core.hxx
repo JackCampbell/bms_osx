@@ -3,6 +3,8 @@
 // IVP_EXPORT_PUBLIC
 #ifndef _IVP_CORE_INCLUDED
 #define _IVP_CORE_INCLUDED
+#pragma pack(push, 2)
+#line 6
 
 #ifndef WIN32
 #	pragma interface
@@ -92,13 +94,13 @@ public:
      *  Note:		For memory reasons, the flags will be combined to a bit-area soon.
      *			So use the corresponding functions to read/set them.
      ********************************************************************************/
-    IVP_BOOL 		fast_piling_allowed_flag:1;
-    IVP_BOOL		physical_unmoveable:1;	// never any movement
-    IVP_BOOL            is_in_wakeup_vec:1;
-    IVP_BOOL		rot_inertias_are_equal:1;
-	IVP_BOOL		pinned:1;
-    IVP_BOOL            temporarily_unmovable:3;
-    IVP_Movement_Type	movement_state:8;		// Movement state
+    unsigned short 		fast_piling_allowed_flag:1;
+    unsigned short		physical_unmoveable:1;	// never any movement
+    unsigned short            is_in_wakeup_vec:1;
+    unsigned short		rot_inertias_are_equal:1;
+	unsigned short		pinned:1;
+    unsigned short            temporarily_unmovable:3;
+    unsigned short	movement_state:8;		// Movement state
     short               impacts_since_last_PSI;
     
     IVP_FLOAT		upper_limit_radius;	// the radius of the object around the mass center
@@ -529,6 +531,7 @@ public:
 };
 
 
+#pragma pack(pop)
 #endif /* _IVP_CORE_INCLUDED */
 
 

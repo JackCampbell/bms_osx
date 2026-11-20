@@ -944,7 +944,9 @@ void debug_out_friction_system(IVP_Friction_System *fr_sys)
 	if(syn0->get_status() !=IVP_ST_POINT){
 	    syn0=syn1;
 	}
+#line 953
 	CORE; // no calc_object_coords should be used
+#line 948
 	//syn0->calc_object_coords(&obj_p);
 	IVP_U_Matrix *mat;
 	mat=&syn0->get_object()->physical_core->m_world_f_core_last_psi;
