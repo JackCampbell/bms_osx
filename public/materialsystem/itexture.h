@@ -74,7 +74,7 @@ public:
 
 	// Shareable (cross-process) textures
 	virtual void *GetShareableHandle() = 0;
-	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) = 0;
+	virtual uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) = 0;
 	virtual uint32 LoadShareableTextureLock() = 0;
 
 	inline void AddRef() { IncrementReferenceCount(); }

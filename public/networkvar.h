@@ -208,6 +208,11 @@ public:
 	{
 	}
 
+	explicit FORCEINLINE CNetworkVarBase( const Type &val ) : m_Value( val )
+	{
+		NetworkStateChanged();
+	}
+
 	template< class C >
 	FORCEINLINE const Type& operator=( const C &val ) 
 	{ 
