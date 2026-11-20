@@ -235,8 +235,8 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 		info.SetDamage( sk_bullsquid_whip_dmg.GetFloat() );
 		info.SetDamageType( DMG_SLASH | DMG_CLUB );
 
-		CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() );
-		for ( CBaseEntity *pEntity = sphere.GetCurrentEntity(); pEntity; sphere.NextEntity() )
+		CBaseEntity *pEntity = NULL;
+		for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
 			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
 			VectorNormalize( vecDir );

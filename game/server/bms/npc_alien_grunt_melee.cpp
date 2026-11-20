@@ -1459,6 +1459,8 @@ float CNPC_AlienGrunt_Melee::ChargeSteer( void )
 	//Offset by step height
 	Vector testHullMins = GetHullMins();
 	testHullMins.z += (StepHeight() * 2);
+	if ( GetHullMaxs().z < testHullMins.z )
+		testHullMins.z = 1.0f;
 
 	//Probe
 	TraceHull_SkipPhysics( GetAbsOrigin(), testPos, testHullMins, GetHullMaxs(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5f );
