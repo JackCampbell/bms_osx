@@ -131,7 +131,7 @@ void ClientModeBlackMesaNormal::InitViewport()
 
 ConVar default_fov( "default_fov", "75", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar fov_desired( "fov_desired", "90", FCVAR_ARCHIVE|FCVAR_USERINFO, "Sets the base field-of-view.", true, 20.0f, true, 120.0f );
-ConVar viewmodel_fov_override( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
+ConVar v_viewmodel_fov( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 ConVar cl_pickup_colorcorrection( "cl_pickup_colorcorrection", "1", FCVAR_ARCHIVE, "If enabled, performs color correction effects on item pickup." );
 ConVar mat_geiger_noise_enable( "mat_geiger_noise_enable", "1", FCVAR_ARCHIVE );
 ConVar mat_chromatic_damage_enable( "mat_chromatic_damage_enable", "1", FCVAR_ARCHIVE );
@@ -150,7 +150,7 @@ static ClientModeBlackMesaNormal g_ClientModeNormal;
 
 float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 {
-	if ( viewmodel_fov_override.GetFloat() < 0.0f )
+	if ( v_viewmodel_fov.GetFloat() < 0.0f )
 	{
 		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer ? pPlayer->GetActiveBlackMesaWeapon() : NULL;
@@ -160,7 +160,7 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 		return BmsGetWeaponFov( pWeapon );
 	}
 
-	return viewmodel_fov_override.GetFloat();
+	return v_viewmodel_fov.GetFloat();
 }
 
 void __MsgFunc_Geiger( bf_read &msg )
