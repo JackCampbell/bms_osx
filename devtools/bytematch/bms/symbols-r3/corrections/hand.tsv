@@ -270,3 +270,64 @@ client	0x48a610	_ZN16CClientShadowMgr20SetShadowsForceBlobsEb	symbols-correction
 client	0x6c7cc0	_Z24GetCameraPointCamTexturev	symbols-corrections.md (bms-client-r2 4428a006): s16r3/rendertexture.o passes strict here (was PerformScreenSpaceEffects)
 client	0x7067e0	_ZN11CSkyboxView5SetupERK10CViewSetupPiP18SkyboxVisibility_tP8ITexture	symbols-corrections.md (bms-client-r2 4428a006): s18e/viewrender.o passes strict here (4-arg signature)
 client	0x705de0	_ZN16CRendering3dView13EnableGBufferEv	symbols-corrections.md (bms-client-r2 4428a006): s18e/viewrender.o passes strict here (was unnamed)
+# Session 10 (r3e): symbols-corrections.md rows added after c99eb1367
+engine	0x5fa4a0	_Z17ComputeViewMatrixP7VMatrixRK6VectorRK6QAngle	symbols-corrections.md (bms-int-4 0e721ee8c, bms-engine-r3 0e6e729a0): mathlib.a(camera.o) 757 B (was unnamed)
+engine	0x527660	_ZN5CGame16CreateGameWindowEv	symbols-corrections.md (bms-engine-r3 0e6e729a0): sys_mainwind.o 1291 B (was Sys_TryInitSteamInfo.constprop.80)
+engine	0x310a10	_Z20CL_UpdateDAndELightsb	symbols-corrections.md (bms-engine-r3 0e6e729a0): cl_main.o 716 B (was CL_DecayLights)
+engine	0x310ce0	_Z14CL_DecayLightsv	symbols-corrections.md (bms-engine-r3 0e6e729a0): cl_main.o 66 B (was CEngineClient::DecayLights)
+engine	0x2d69a0	_ZN13CEngineClient11DecayLightsEv	symbols-corrections.md (bms-engine-r3 0e6e729a0): cdll_engine_int.o 36 B (was CAI_SystemHook::LevelShutdownPreEntity)
+engine	0x41e640	_Z15ComputeLightingRK6VectorPS0_bbRS_PS_	symbols-corrections.md (bms-engine-r3 0e6e729a0): lightcache.o 1202 B, 6-arg signature with extra bool
+engine	0x417690	_ZL25ComputeAmbientFromSurfaceP11msurface2_tP13dworldlight_tRK6VectorRS3_	symbols-corrections.md (bms-engine-r3 0e6e729a0): lightcache.o 371 B (was unnamed)
+engine	0x419200	_ZL10AddDLightsR19LightingStateInfo_tR15LightingState_tRK6VectoriPKh.isra.31.part.32	symbols-corrections.md (bms-engine-r3 0e6e729a0): lightcache.o 345 B (was unnamed)
+engine	0x419360	_ZL10AddELightsR19LightingStateInfo_tR15LightingState_tRK6VectoriPKh.isra.33.part.34	symbols-corrections.md (bms-engine-r3 0e6e729a0): lightcache.o 472 B (was unnamed)
+engine	0x421910	_ZN28CPooledVBAllocator_ColorMesh4InitEyi	symbols-corrections.md (bms-engine-r3 0e6e729a0): l_studio.o 1495 B (was DispInfo_DrawDecals_Old)
+launcher	0x35510	_ZN10CUtlBufferC1Eiii	symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-launcher.bytes.map CUtlRBTree::Find
+launcher	0x35600	_ZN17CUtlInplaceBufferC1Eiii	symbols-corrections.md (bms-small-r2 5519e61fb): restores CUtlInplaceBuffer(int,int,int) over stale dedicated-launcher.bytes.map CUtlBufferC2 so 0x35510 gets both C1/C2 aliases
+filesystem_stdio	0x85e90	mkdir	symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-filesystem_stdio.bytes.map V_strncat
+filesystem_stdio	0x99950	_ZN10CUtlString5ClearEv	symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-filesystem_stdio.bytes.map CUtlString::~CUtlString
+filesystem_stdio	0xb5770	_ZN20CCustomBase32Encoder6EncodeEPKhjPcj	symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-filesystem_stdio.bytes.map CCustomHexEncoder::Encode
+filesystem_stdio	0x86080	_Z18StrLessInsensitiveRKPKcS2_	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout matching server_srv.so 0xb87eb0..0xb88b20
+filesystem_stdio	0x860c0	_Z16StrLessSensitiveRKPKcS2_	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (overrides stale dedicated-filesystem_stdio.bytes.map StrLess)
+filesystem_stdio	0x86260	_ZN11CStringPool7FreeAllEv	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (269 B, was unnamed)
+filesystem_stdio	0x86370	_ZN11CStringPoolD2Ev	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (174 B, D1/D2, was unnamed)
+filesystem_stdio	0x86420	_ZN11CStringPool8AllocateEPKc	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (235 B, bumps 0.666)
+filesystem_stdio	0x86590	_ZN10CUtlMemoryI15UtlRBTreeNode_tIPKcjEjE4GrowEi	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (194 B, was CUtlMemory<unsigned short, int>::Grow)
+filesystem_stdio	0x86660	_ZN10CUtlRBTreeIPKcjPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_jEjEE7NewNodeEv	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (186 B, was CCountedStringPool::CCountedStringPool)
+filesystem_stdio	0x86720	_ZN10CUtlRBTreeIPKcjPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_jEjEE10RotateLeftEj	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (293 B, was unnamed)
+filesystem_stdio	0x86850	_ZN10CUtlRBTreeIPKcjPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_jEjEE11RotateRightEj	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (301 B, was unnamed)
+filesystem_stdio	0x86980	_ZN10CUtlRBTreeIPKcjPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_jEjEE15InsertRebalanceEj	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (586 B, was unnamed)
+filesystem_stdio	0x86bd0	_ZN10CUtlRBTreeIPKcjPFbRKS1_S3_E10CUtlMemoryI15UtlRBTreeNode_tIS1_jEjEE6InsertES3_	symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (287 B, was unnamed)
+GameUI	0x206640	_ZN12HybridButtonC2EPN4vgui5PanelEPKcPKwS2_S4_	symbols-corrections.md (bms-gameui-basemod 83e3544f5): verified strict on obj_gbm1/HybridButton.o (swapped with 0x206fe0)
+GameUI	0x206fe0	_ZN12HybridButtonC2EPN4vgui5PanelEPKcS4_S2_S4_	symbols-corrections.md (bms-gameui-basemod 83e3544f5): verified strict on obj_gbm1/HybridButton.o (swapped with 0x206640)
+GameUI	0x206950	_ZN12HybridButtonC1EPN4vgui5PanelEPKcS4_S2_S4_	strict.py verify on bms-gameui-basemod obj_gbm1/HybridButton.o: bumps 0.666 to 0.99
+GameUI	0x206cd0	_ZN12HybridButtonC1EPN4vgui5PanelEPKcPKwS2_S4_	strict.py verify on bms-gameui-basemod obj_gbm1/HybridButton.o: bumps 0.617 to 0.99
+GameUI	0x211990	_ZN7Options13GetMessageMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "Options" (unrotates 0x211990..0x211b90)
+GameUI	0x211a10	_ZN13COptions_Item13GetMessageMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptions_Item"
+GameUI	0x211a90	_ZN23COptionsCvarSlider_Item13GetMessageMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptionsCvarSlider_Item"
+GameUI	0x211b90	_ZN23COptionsKeyBinding_Item13GetMessageMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptionsKeyBinding_Item"
+GameUI	0x211e10	_ZN7Options10GetAnimMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "Options" (unrotates 0x211e10..0x211ed0)
+GameUI	0x211e40	_ZN13COptions_Item10GetAnimMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptions_Item"
+GameUI	0x211e70	_ZN23COptionsCvarSlider_Item10GetAnimMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptionsCvarSlider_Item"
+GameUI	0x211ed0	_ZN23COptionsKeyBinding_Item10GetAnimMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptionsKeyBinding_Item"
+GameUI	0x211fc0	_ZN7Options8GetKBMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "Options" (unrotates 0x211fc0..0x2121c0)
+GameUI	0x212040	_ZN13COptions_Item8GetKBMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptions_Item"
+GameUI	0x2120c0	_ZN23COptionsCvarSlider_Item8GetKBMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptionsCvarSlider_Item"
+GameUI	0x2121c0	_ZN23COptionsKeyBinding_Item8GetKBMapEv	symbols-corrections.md (bms-gameui-basemod 83e3544f5): reads "COptionsKeyBinding_Item"
+inputsystem	0x4b30	_GLOBAL__sub_I_inputsystem.cpp	symbols-corrections.md (bms-ui-r2 ec69b516c): 123 B static init (was frame_dummy; real frame_dummy is 0x5190 inside merged CRT 0x50b0)
+inputsystem	0x4bb0	_GLOBAL__sub_I_inputsystem_linux32.cpp	symbols-corrections.md (bms-ui-r2 ec69b516c): 157 B static init (was _GLOBAL__sub_I_inputsystem.cpp)
+inputsystem	0x8ee0	_ZN19CInputSystemLinux32C2Ev	symbols-corrections.md (bms-ui-r2 ec69b516c): 45 B C1/C2 ctor (was unnamed)
+client	0x287ea0	_ZN22CBlackMesaGameMovement11DidLongJumpEfb	symbols-corrections.md (bms-ccl-shared 692bff0b7): 1532 B (swapped with DidDoubleJump at 0x2884a0)
+client	0x2884a0	_ZN22CBlackMesaGameMovement13DidDoubleJumpEfb	symbols-corrections.md (bms-ccl-shared 692bff0b7): 854 B (swapped with DidLongJump at 0x287ea0)
+client	0x2d1e10	_Z16DrawHeadcrabBluriiii	symbols-corrections.md (bms-client-r2 2acbb46a6): 851 B TU 89 weapon_headcrab.cpp (was unnamed)
+client	0x29de00	_ZN20CBotAIAnimationLayerC2Ev	symbols-corrections.md (bms-client-r2 2acbb46a6): 27 B C1/C2 TU 42 BotAIAnimationLayer.cpp (was unnamed)
+client	0x709f70	_ZN16CRendering3dView26DrawTranslucentRenderablesEb	symbols-corrections.md (bms-client-r2 2acbb46a6): 2507 B 1-bool signature (was 2-bool)
+client	0x496300	_ZN19CColorCorrectionMgr27SetColorCorrectionExclusiveEP18ClientCCHandle_t__b	symbols-corrections.md (bms-client-r2 2acbb46a6, 086c4d633): 169 B colorcorrectionmgr.o (was unnamed)
+client	0x39b290	_ZN24CBaseClientRenderTargets27CreateCameraPointCamTextureEP15IMaterialSystemi	symbols-corrections.md (bms-client-r2 2acbb46a6, 086c4d633): 110 B baseclientrendertargets.o (was unnamed)
+client	0x4677a0	_Z23UTIL_ReplaceKeyBindingsPKwiPwi15GameActionSet_t	symbols-corrections.md (bms-client-r2 086c4d633): 930 B 5-arg Steam Controller overload (was 4-arg)
+client	0x45fea0	_ZL19reset_network_cvarsRK8CCommand	symbols-corrections.md (bms-client-r2 086c4d633): 376 B cdll_bounded_cvars.o (was unnamed)
+client	0x5c7870	_Z25ArmorEnergyImpactCallbackRK11CEffectData	symbols-corrections.md (bms-client-r2 086c4d633): 238 B fx_blood.o (was FX_AirboatGunImpact)
+client	0x50ef20	_ZN13C_EntityFlameC2Ev	symbols-corrections.md (bms-client-r2 086c4d633): 195 B C1/C2 c_fire_smoke.o (moves off 0x4eca50)
+client	0x50db50	_ZL27_C_EntityFlame_CreateObjectii	symbols-corrections.md (bms-client-r2 086c4d633): 246 B c_fire_smoke.o (calls GetLightPreset; moves off 0x4ec700)
+client	0x4eca50	_ZN14C_DynamicLightC2Ev	symbols-corrections.md (bms-client-r2 086c4d633): 101 B C1/C2 c_dynamiclight.o (was C_EntityFlame ctor)
+client	0x4ec700	_ZL28_C_DynamicLight_CreateObjectii	symbols-corrections.md (bms-client-r2 086c4d633): 157 B c_dynamiclight.o (was _C_EntityFlame_CreateObject)
+client	0x5d9390	_Z31ShellEject50CallFunTimeCallbackRK11CEffectData	symbols-corrections.md (bms-client-r2 086c4d633): 862 B fx_shelleject.cpp (was CMultiPlayerAnimState::DebugShowAnimState)
