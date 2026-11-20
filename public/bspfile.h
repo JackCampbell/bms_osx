@@ -28,13 +28,13 @@
 
 // This needs to match the value in gl_lightmap.h
 // Need to dynamically allocate the weights and light values in radial_t to make this variable.
-#define MAX_BRUSH_LIGHTMAP_DIM_WITHOUT_BORDER 32
+#define MAX_BRUSH_LIGHTMAP_DIM_WITHOUT_BORDER 61
 // This is one more than what vbsp cuts for to allow for rounding errors
-#define MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER	35
+#define MAX_BRUSH_LIGHTMAP_DIM_INCLUDING_BORDER	64
 
 // We can have larger lightmaps on displacements
-#define MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER	125
-#define MAX_DISP_LIGHTMAP_DIM_INCLUDING_BORDER	128
+#define MAX_DISP_LIGHTMAP_DIM_WITHOUT_BORDER	253
+#define MAX_DISP_LIGHTMAP_DIM_INCLUDING_BORDER	256
 
 
 // This is the actual max.. (change if you change the brush lightmap dim or disp lightmap dim
@@ -645,7 +645,7 @@ public:
 };
 
 #define MAX_MULTIBLEND_CHANNELS		4
-
+#define DISP_MULTIBLEND_PROP_THRESHOLD	2.0f
 #define DISP_INFO_FLAG_HAS_MULTIBLEND	0x40000000
 #define DISP_INFO_FLAG_MAGIC			0x80000000
 

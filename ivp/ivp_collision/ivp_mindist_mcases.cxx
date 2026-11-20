@@ -408,6 +408,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_KK(const IVP_Compact_
 							      IVP_Cache_Ledge_Point *m_cache_K,
 							      IVP_Cache_Ledge_Point *m_cache_L)
 {
+    IVP_FLOAT val;
+#line 411
     if(--P_Finish_Counter < 0){
 	if( check_loop_hash(IVP_ST_EDGE, K, IVP_ST_EDGE, L) ){
 	    // we had this situation before: end
@@ -425,7 +427,7 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_Leave_KK(const IVP_Compact_
 	IVP_U_Point diff_l_k;
 	diff_l_k.subtract(kkin.L_Los[0], &kkin.K_Los[0]);
 
-	IVP_FLOAT val = diff_l_k.dot_product(&kkin.cross_KL_Los);
+	val = diff_l_k.dot_product(&kkin.cross_KL_Los);
 	IVP_DOUBLE HH = kkin.cross_KL_Los.quad_length();
 
 	side = (*( unsigned int *)&val)>>31;
