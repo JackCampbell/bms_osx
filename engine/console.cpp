@@ -235,7 +235,7 @@ void Con_ShowConsole_f( void )
 	if ( IsX360() )
 		return;
 
-	if ( vgui::input()->GetAppModalSurface() )
+	if ( !EngineVGui()->IsGameUIVisible() && vgui::input()->GetAppModalSurface() )
 	{
 		// If a dialog has modal, it probably has grabbed keyboard focus, so showing
 		// the console would be a bad idea.
@@ -245,6 +245,9 @@ void Con_ShowConsole_f( void )
 	if ( !g_ClientDLL->ShouldAllowConsole() )
 		return;
 
+	if ( scr_drawloading )
+		return;
+
 	// make sure we're allowed to see the console
 	if ( con_enable.GetBool() || developer.GetInt() || CommandLine()->CheckParm("-console") || CommandLine()->CheckParm("-rpt") )
 	{
@@ -252,9 +255,13 @@ void Con_ShowConsole_f( void )
 		EngineVGui()->ShowConsole();
 
 		// remove any loading screen
-		SCR_EndLoadingPlaque();
+		if ( !EngineVGui()->IsGameUIVisible() )
+		{
+			SCR_EndLoadingPlaque();
+		}
 	}
 }
+#line 259
 
 //-----------------------------------------------------------------------------
 // Purpose: toggles the console
@@ -264,18 +271,25 @@ void Con_ToggleConsole_f( void )
 	if ( IsX360() )
 		return;
 
+	if ( scr_drawloading )
+		return;
+
 	if (EngineVGui()->IsConsoleVisible())
 	{
 		Con_HideConsole_f();
 
 		// If we hide the console, we also hide the game UI
-		EngineVGui()->HideGameUI();
+		if ( con_allowhidegameui.GetBool() )
+		{
+			EngineVGui()->HideGameUI();
+		}
 	}
 	else
 	{
 		Con_ShowConsole_f();
 	}
 }
+#line 279
 
 //-----------------------------------------------------------------------------
 // Purpose: Clears the console
@@ -1221,7 +1235,7 @@ int CConPanel::ProcessNotifyLines( int &left, int &top, int &right, int &bottom,
 				return count;
 
 			count++;
-			y = 20 + 10 * i;
+			int y = 20 + 10 * i;
 
 			if ( bDraw )
 			{
@@ -1241,8 +1255,6 @@ int CConPanel::ProcessNotifyLines( int &left, int &top, int &right, int &bottom,
 				right = max( right, x+len );
 				bottom = max( bottom, y+fontTall );
 			}
-
-			y += fontTall;
 		}
 	}
 
