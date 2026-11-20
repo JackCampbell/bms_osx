@@ -260,23 +260,23 @@ public:
 		angAim = pPlayer->EyeAngles();
 #endif
 		Vector vecForward;
-		AngleVectors( angAim, &vecForward );
+		AngleVectors( angAim, &vecForward, NULL, NULL );
 
 		if ( bSecondary )
 		{
 			int nPhases = sk_weapon_hivehand_plr_secondary_phase.GetInt();
 			float flPhase = clamp( (float)m_iPhase / (float)nPhases, 0.0f, 1.0f );
-			float flCos = cos( 2.0 * M_PI * flPhase );
 			float flSin = sin( 2.0 * M_PI * flPhase );
+			float flCos = cos( 2.0 * M_PI * flPhase );
 
 			QAngle angForward;
 			VectorAngles( vecForward, angForward );
 
 			float flRadius = sk_weapon_hivehand_plr_secondary_radius.GetFloat();
-			Vector vecOffset( 0.0f, flCos, flSin );
 			Vector vecRotated;
+			Vector vecOffset( 0.0f, flCos, flSin );
 			VectorRotate( vecOffset, angForward, vecRotated );
-			vecForward += vecRotated * flRadius;
+			VectorMA( vecForward, flRadius, vecRotated, vecForward );
 			VectorNormalize( vecForward );
 
 			m_iPhase = ( m_iPhase + 1 ) % nPhases;
