@@ -472,7 +472,7 @@ bool CClientState::ProcessVoiceInit( SVC_VoiceInit *msg )
 	}
 	else
 	{
-		Voice_Init( msg->m_szVoiceCodec, msg->m_nSampleRate );
+		Voice_Init( msg->m_szVoiceCodec );
 	}
 #endif
 	return true;
