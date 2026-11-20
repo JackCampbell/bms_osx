@@ -1,0 +1,28 @@
+diff --git a/tier1/convar.cpp b/tier1/convar.cpp
+index 44185c0ab..e94b30fcb 100644
+--- a/tier1/convar.cpp
++++ b/tier1/convar.cpp
+@@ -702,8 +702,8 @@ static inline bool ShouldQueueMaterialThreadSet( const ConVar *pVar )
+ //-----------------------------------------------------------------------------
+ static inline float XorFloat( float flValue, const ConVar *pVar )
+ {
+-	int nValue = *(int *)&flValue ^ (int)pVar;
+-	return *(float *)&nValue;
++	*(int *)&flValue ^= (int)pVar;
++	return flValue;
+ }
+ 
+ static inline int XorInt( int nValue, const ConVar *pVar )
+@@ -946,9 +946,9 @@ bool ConVar::ClampValue( float& value )
+ //-----------------------------------------------------------------------------
+ void ConVar::InternalSetVectorValue( const Vector &value )
+ {
+-	if ( XorFloat( m_Value.m_vecValue.x, this ) == value.x &&
+-		 XorFloat( m_Value.m_vecValue.y, this ) == value.y &&
+-		 XorFloat( m_Value.m_vecValue.z, this ) == value.z )
++	if ( value.x == XorFloat( m_Value.m_vecValue.x, this ) &&
++		 value.y == XorFloat( m_Value.m_vecValue.y, this ) &&
++		 value.z == XorFloat( m_Value.m_vecValue.z, this ) )
+ 		return;
+ 
+ 	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
