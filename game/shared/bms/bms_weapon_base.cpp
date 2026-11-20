@@ -567,24 +567,24 @@ void CBlackMesaBaseWeapon::AddViewKick( WeaponAttackMode_t mode, float flScale )
 	if ( !pPlayer )
 		return;
 
-	const recoilParams_t &snap = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
-	const recoilParams_t &offset = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
-	const recoilParams_t &punch = GetBlackMesaWpnData().m_Attacks[mode].m_Recoil;
+	const Vector *pSnap = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinSnapAngles;
+	const Vector *pOffset = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchOffset;
+	const Vector *pPunch = &GetBlackMesaWpnData().m_Attacks[mode].m_Recoil.m_vecMinPunchAngles;
 
 	QAngle angPunch;
-	angPunch.x = SharedRandomFloat( "PunchPitch", punch.m_vecMinPunchAngles.x, punch.m_vecMaxPunchAngles.x ) * flScale;
-	angPunch.y = SharedRandomFloat( "PunchYaw", punch.m_vecMinPunchAngles.y, punch.m_vecMaxPunchAngles.y ) * flScale;
-	angPunch.z = SharedRandomFloat( "PunchRoll", punch.m_vecMinPunchAngles.z, punch.m_vecMaxPunchAngles.z ) * flScale;
+	angPunch.x = SharedRandomFloat( "PunchPitch", pPunch[0].x, pPunch[1].x ) * flScale;
+	angPunch.y = SharedRandomFloat( "PunchYaw", pPunch[0].y, pPunch[1].y ) * flScale;
+	angPunch.z = SharedRandomFloat( "PunchRoll", pPunch[0].z, pPunch[1].z ) * flScale;
 
 	QAngle angSnap;
-	angSnap.x = SharedRandomFloat( "SnapPitch", snap.m_vecMinSnapAngles.x, snap.m_vecMaxSnapAngles.x ) * flScale;
-	angSnap.y = SharedRandomFloat( "SnapYaw", snap.m_vecMinSnapAngles.y, snap.m_vecMaxSnapAngles.y ) * flScale;
+	angSnap.x = SharedRandomFloat( "SnapPitch", pSnap[0].x, pSnap[1].x ) * flScale;
+	angSnap.y = SharedRandomFloat( "SnapYaw", pSnap[0].y, pSnap[1].y ) * flScale;
 	angSnap.z = 0.0f;
 
 	Vector vecOffset;
-	vecOffset.x = SharedRandomFloat( "OffsetForward", offset.m_vecMinPunchOffset.x, offset.m_vecMaxPunchOffset.x ) * flScale;
-	vecOffset.y = SharedRandomFloat( "OffsetRight", offset.m_vecMinPunchOffset.y, offset.m_vecMaxPunchOffset.y ) * flScale;
-	vecOffset.z = SharedRandomFloat( "OffsetUp", offset.m_vecMinPunchOffset.z, offset.m_vecMaxPunchOffset.z ) * flScale;
+	vecOffset.x = SharedRandomFloat( "OffsetForward", pOffset[0].x, pOffset[1].x ) * flScale;
+	vecOffset.y = SharedRandomFloat( "OffsetRight", pOffset[0].y, pOffset[1].y ) * flScale;
+	vecOffset.z = SharedRandomFloat( "OffsetUp", pOffset[0].z, pOffset[1].z ) * flScale;
 
 	pPlayer->IncrementRecoil( angPunch, angSnap, vecOffset );
 }
