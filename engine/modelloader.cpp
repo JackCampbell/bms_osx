@@ -394,7 +394,9 @@ private:
 	// Dynamic model load queue
 	CUtlVector< model_t* > m_DynamicModelLoadQueue;
 	bool m_bDynamicLoadQueueHeadActive;
+	CMemoryStack m_WorldLightingDataStack;
 };
+#line 399
 
 // Expose interface
 static CModelLoader g_ModelLoader;
@@ -1186,7 +1188,11 @@ void Mod_LoadLighting( CMapLoadHelper &lh )
 	Assert ( lh.LumpVersion() != 0 );
 
 	AllocateLightingData( lh.GetMap(), lh.LumpSize() );
-	memcpy( lh.GetMap()->lightdata, lh.LumpBase(), lh.LumpSize());
+	if ( lh.GetMap()->lightdata )
+	{
+		memcpy( lh.GetMap()->lightdata, lh.LumpBase(), lh.LumpSize());
+	}
+#line 1190
 
 	if ( IsX360() )
 	{
@@ -3035,7 +3041,9 @@ void CMDLCacheNotify::ComputeModelFlags( model_t* pModel, MDLHandle_t handle )
 	// Clear out those flags we set...
 	pModel->flags &= ~(MODELFLAG_TRANSLUCENT_TWOPASS | MODELFLAG_VERTEXLIT | 
 		MODELFLAG_TRANSLUCENT | MODELFLAG_MATERIALPROXY | MODELFLAG_FRAMEBUFFER_TEXTURE |
-		MODELFLAG_STUDIOHDR_USES_FB_TEXTURE | MODELFLAG_STUDIOHDR_USES_BUMPMAPPING | MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP );
+		MODELFLAG_STUDIOHDR_USES_FB_TEXTURE | MODELFLAG_STUDIOHDR_USES_BUMPMAPPING | MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP |
+		MODELFLAG_STUDIOHDR_IS_STATIC_PROP );
+#line 3039
 
 	bool bForceOpaque = (pStudioHdr->flags & STUDIOHDR_FLAGS_FORCE_OPAQUE) != 0;
 
@@ -3063,6 +3071,11 @@ void CMDLCacheNotify::ComputeModelFlags( model_t* pModel, MDLHandle_t handle )
 	{
 		pModel->flags |= MODELFLAG_STUDIOHDR_DO_NOT_CAST_SHADOWS;
 	}
+	if ( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP )
+	{
+		pModel->flags |= MODELFLAG_STUDIOHDR_IS_STATIC_PROP;
+	}
+#line 3066
 
 	IMaterial *pMaterials[ 128 ];
 	int materialCount = Mod_GetModelMaterials( pModel, ARRAYSIZE( pMaterials ), pMaterials );
@@ -3444,6 +3457,8 @@ void CModelLoader::Init( void )
 	m_Models.RemoveAll();
 	m_InlineModels.Purge();
 
+	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
+#line 3447
 	m_pWorldModel = NULL;
 	m_bMapRenderInfoLoaded = false;
 	m_bMapHasHDRLighting = false;
@@ -4251,11 +4266,14 @@ int Mod_GetMaterialCount( model_t* mod )
 
 	case mod_studio:
 		{
-			// FIXME: This should return the list of all materials
-			// across all LODs if we every decide to implement this
-			Assert(0);
+			if ( mod->ppMaterials )
+				return ((intptr_t *)(mod->ppMaterials))[-1];
+			studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( mod->studio );
+			if ( pStudioHdr )
+				return pStudioHdr->numtextures;
 		}
 		break;
+#line 4259
 
 	default:
 		// unimplemented
@@ -5402,9 +5420,11 @@ void CModelLoader::SetWorldModel( model_t *mod )
 void CModelLoader::ClearWorldModel( void )
 {
 	m_pWorldModel = NULL;
-	memset( &m_worldBrushData, 0, sizeof(m_worldBrushData) );
 	m_InlineModels.Purge();
+	memset( &m_worldBrushData, 0, sizeof(m_worldBrushData) );
+	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
 }
+#line 5408
 
 //-----------------------------------------------------------------------------
 // Purpose: 
