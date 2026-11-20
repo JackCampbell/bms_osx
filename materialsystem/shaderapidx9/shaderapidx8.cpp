@@ -105,7 +105,24 @@ mat_fullbright 1 doesn't work properly on alpha materials in testroom_standards
 #endif
 
 #include "winutils.h"
-
+#include <algorithm>
+#ifdef _MSC_VER
+// GCC atomic builtins on MSVC
+#include <atomic>
+#define __ATOMIC_RELAXED 0
+#define __ATOMIC_ACQUIRE 2
+#define __ATOMIC_RELEASE 3
+#define __ATOMIC_SEQ_CST 5
+static FORCEINLINE void __atomic_store_n( uint32 *p, uint32 v, int o ) { reinterpret_cast< std::atomic< uint32 > * >( p )->store( v, ( std::memory_order )o ); }
+static FORCEINLINE uint32 __atomic_load_n( uint32 *p, int o ) { return reinterpret_cast< std::atomic< uint32 > * >( p )->load( ( std::memory_order )o ); }
+static FORCEINLINE uint32 __atomic_exchange_n( uint32 *p, uint32 v, int o ) { return reinterpret_cast< std::atomic< uint32 > * >( p )->exchange( v, ( std::memory_order )o ); }
+static FORCEINLINE bool __atomic_compare_exchange_n( uint32 *p, uint32 *e, uint32 d, bool, int s, int f )
+{
+	return reinterpret_cast< std::atomic< uint32 > * >( p )->compare_exchange_strong( *e, d, ( std::memory_order )s, ( std::memory_order )f );
+}
+static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); return 31 - ( int )nIndex; }
+#endif
+#line 109
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -585,7 +602,7 @@ public:
 
 	// Shared with another device/process (Crowbar)
 	void *m_pShareableHandle;
-	volatile uint32 m_nShareableLock;
+	uint32 m_nShareableLock;
 	IDirect3DQuery9 *m_pShareableQuery;
 
 	short GetCount() const
@@ -6933,18 +6950,13 @@ inline bool CShaderAPIDx8::WouldBeOverTextureLimit( ShaderAPITextureHandle_t hTe
 
 static FORCEINLINE void ShareableTextureLockBackoff( uint32 &nSpin )
 {
-	uint32 nRemainder = 0;
-	if ( nSpin < 0xffff )
-	{
-		uint32 nPeriod = ( 1u << ( 31 ^ __builtin_clz( 0x10000 - nSpin ) ) ) >> 1;
-		if ( nPeriod > 1 )
-			nRemainder = nSpin % nPeriod;
-	}
+	uint32 nPeriod = std::max( 1u, ( 1u << ( 31 ^ __builtin_clz( 0x10000 - std::min( 0xffffu, nSpin ) ) ) ) >> 1 );
 	ThreadPause();
-	if ( !nRemainder )
+	if ( nSpin % nPeriod == 0 )
 		ThreadSleep( 0 );
 	++nSpin;
 }
+#line 6948
 
 //-----------------------------------------------------------------------------
 // Sets state on the board related to the texture state
@@ -6983,11 +6995,11 @@ void CShaderAPIDx8::SetTextureState( Sampler_t sampler, ShaderAPITextureHandle_t
 		for ( ;; )
 		{
 			int nStartTime = Plat_MSTime();
+			uint32 nSpin = 0;
 			uint32 nLock = CompareExchangeShareableTextureLock( hTexture, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
 			if ( nLock == 0 || nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL )
 				break;
 
-			uint32 nSpin = 0;
 			uint32 nElapsed;
 			do
 			{
@@ -7566,7 +7578,7 @@ void CShaderAPIDx8::CreateTextures(
 #if !defined( _X360 )
 			if ( ( dstImageFormat == IMAGE_FORMAT_NV_INTZ   ) || ( dstImageFormat == IMAGE_FORMAT_NV_RAWZ   ) || 
 				 ( dstImageFormat == IMAGE_FORMAT_ATI_DST16 ) || ( dstImageFormat == IMAGE_FORMAT_ATI_DST24 ) ||
-				 ( dstImageFormat == IMAGE_FORMAT_D16 ) || ( dstImageFormat == IMAGE_FORMAT_D32 ) || ( dstImageFormat == IMAGE_FORMAT_D24S8 ) || ( dstImageFormat == IMAGE_FORMAT_D24X8 ) ||
+				 ( dstImageFormat == IMAGE_FORMAT_D16 ) || ( dstImageFormat == IMAGE_FORMAT_D24X8 ) || ( dstImageFormat == IMAGE_FORMAT_D24S8 ) || ( dstImageFormat == IMAGE_FORMAT_D32 ) ||
 				 ( ( g_pHardwareConfig->Caps().m_VendorID == VENDORID_ATI ) &&
 				   ( ( dstImageFormat == IMAGE_FORMAT_D16_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) || ( dstImageFormat == IMAGE_FORMAT_D32_SHADOW ) ) ) )
 			{
@@ -7763,11 +7775,11 @@ void CShaderAPIDx8::DeleteTexture( ShaderAPITextureHandle_t textureHandle )
 		for ( ;; )
 		{
 			int nStartTime = Plat_MSTime();
+			uint32 nSpin = 0;
 			uint32 nLock = CompareExchangeShareableTextureLock( textureHandle, SHAREABLE_TEXTURE_LOCK_INTERNAL, 0 );
 			if ( nLock == 0 || nLock == SHAREABLE_TEXTURE_LOCK_INTERNAL )
 				break;
 
-			uint32 nSpin = 0;
 			uint32 nElapsed;
 			do
 			{
@@ -14680,7 +14692,7 @@ uint32 CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandl
 		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
 		{
 			nPrevious = nComperand;
-			__atomic_compare_exchange_n( &tex.m_nShareableLock, &nPrevious, nValue, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST );
+			__atomic_compare_exchange_n( &tex.m_nShareableLock, &nPrevious, nValue, false, nValue ? __ATOMIC_ACQUIRE : __ATOMIC_RELEASE, nValue ? __ATOMIC_ACQUIRE : __ATOMIC_RELAXED );
 		}
 	}
 	return nPrevious;
