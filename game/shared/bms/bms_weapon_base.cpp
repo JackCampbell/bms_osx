@@ -320,13 +320,13 @@ void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pVie
 		}
 	}
 
-	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash )
+	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash && GetBlackMesaWpnData().m_szBrassEjectionModel[0] )
 	{
-		if ( GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pViewModel->GetEjectBrassAttachment() >= 0 )
+		int iBrassAttachment = pViewModel->GetEjectBrassAttachment();
+		if ( iBrassAttachment >= 0 )
 		{
-			Vector vecOrigin;
-			QAngle angAngles;
-			if ( pViewModel->GetAttachment( pViewModel->GetEjectBrassAttachment(), vecOrigin, angAngles ) )
+			Vector vecOrigin; QAngle angAngles;
+			if ( pViewModel->GetAttachment( iBrassAttachment, vecOrigin, angAngles ) )
 			{
 				EjectShell( vecOrigin, angAngles, 1 );
 			}
