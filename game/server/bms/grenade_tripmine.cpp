@@ -422,9 +422,9 @@ int CGrenade_Tripmine::OnTakeDamage( const CTakeDamageInfo &info )
 			}
 		}
 
-		if ( pAttacker && pThrower && pAttacker->GetTeamNumber() == pThrower->GetTeamNumber() )
+		if ( pAttacker && pThrower )
 		{
-			if ( pAttacker->entindex() != pThrower->entindex() )
+			if ( pAttacker->GetTeamNumber() == pThrower->GetTeamNumber() && pAttacker->entindex() != pThrower->entindex() )
 				return 0;
 		}
 	}

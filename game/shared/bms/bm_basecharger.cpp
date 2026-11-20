@@ -236,21 +236,22 @@ void CBaseCharger::InputFill( inputdata_t &inputdata )
 {
 	IncrementResetCounter();
 
+	float flCur = m_flCharge;
 	float flCharge = inputdata.value.Float();
 	if ( flCharge > 1.0f )
 	{
 		flCharge *= 0.01f;
 	}
 
-	m_flCharge = MAX( clamp( m_flCharge, flCharge, 1.0f ), 0.0f );
+	m_flCharge = MAX( clamp( flCur, flCharge, 1.0f ), 0.0f );
 
-	if ( m_bOn && !HasCharge() )
-	{
-		TurnOff();
-	}
-	else if ( !m_bOn && HasCharge() )
+	if ( !m_bOn && HasCharge() )
 	{
 		TurnOn();
+	}
+	else if ( m_bOn && !HasCharge() )
+	{
+		TurnOff();
 	}
 }
 

@@ -76,27 +76,28 @@ void CGrenade_Nuke::NukeDetonateThink( void )
 		return;
 	}
 
-	if ( flProgress < 0.5f )
+	if ( flProgress >= 0.5f )
 	{
-		if ( !m_bIsNukingGrowing )
+		if ( m_bIsNukingGrowing )
 		{
 			if ( m_pNukeGlow )
 			{
-				m_pNukeGlow->SetScale( sk_detenator_nuke_sprite_radius.GetFloat(), sk_detenator_nuke_lifetime.GetFloat() * 0.5f );
+				m_pNukeGlow->SetScale( 0.0f, sk_detenator_nuke_lifetime.GetFloat() * 0.5f );
 			}
-			m_bIsNukingGrowing = true;
+			m_bIsNukingGrowing = false;
 		}
 	}
-	else if ( m_bIsNukingGrowing )
+	else if ( !m_bIsNukingGrowing )
 	{
 		if ( m_pNukeGlow )
 		{
-			m_pNukeGlow->SetScale( 0.0f, sk_detenator_nuke_lifetime.GetFloat() * 0.5f );
+			m_pNukeGlow->SetScale( sk_detenator_nuke_sprite_radius.GetFloat(), sk_detenator_nuke_lifetime.GetFloat() * 0.5f );
 		}
-		m_bIsNukingGrowing = false;
+		m_bIsNukingGrowing = true;
 	}
 
-	float flRadius = ( ( 1.0f - cos( flProgress * 2.0 * M_PI ) ) * 0.5f ) * m_flDamageRadius;
+	float flFactor = ( 1.0f - cos( flProgress * 2.0 * M_PI ) ) * 0.5f;
+	float flRadius = flFactor * m_flDamageRadius;
 
 	Vector vecReported = GetThrower() ? GetThrower()->GetAbsOrigin() : GetAbsOrigin();
 
