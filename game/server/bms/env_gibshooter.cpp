@@ -113,8 +113,7 @@ void CEnv_GibShooter::SpawnGib()
 	AngularImpulse angVelocity( 0, 0, 0 );
 	breakablepropparams_t params( GetAbsOrigin(), GetAbsAngles(), vecVelocity, angVelocity );
 
-	m_iGibs--;
-	CBaseEntity *pGib = BreakModelCreateSingle( this, &m_GibModels[m_iGibs], GetAbsOrigin(), GetAbsAngles(), vecVelocity, angVelocity, 0, params, true );
+	CBaseEntity *pGib = BreakModelCreateSingle( this, &m_GibModels[--m_iGibs], GetAbsOrigin(), GetAbsAngles(), vecVelocity, angVelocity, 0, params, true );
 	if ( pGib )
 	{
 		pGib->SetAbsOrigin( GetAbsOrigin() );
@@ -125,19 +124,24 @@ void CEnv_GibShooter::SpawnGib()
 		{
 			pPhysics->SetPosition( GetAbsOrigin(), m_angGibRotation, true );
 
-			Vector vecForward, vecRight, vecUp;
-			AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+			Vector vecShootDir, vForward, vRight, vUp;
+			AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
 
-			Vector vecShootDir = vecForward;
-			vecShootDir += vecRight * m_flVariance * random->RandomFloat( -1, 1 );
-			vecShootDir += vecForward * m_flVariance * random->RandomFloat( -1, 1 );
-			vecShootDir += vecUp * m_flVariance * random->RandomFloat( -1, 1 );
-			VectorNormalizeFast( vecShootDir );
+			vecShootDir = vForward;
+			vecShootDir += vRight * random->RandomFloat( -1, 1 ) * m_flVariance;
+			vecShootDir += vForward * random->RandomFloat( -1, 1 ) * m_flVariance;
+			vecShootDir += vUp * random->RandomFloat( -1, 1 ) * m_flVariance;
+			VectorNormalize( vecShootDir );
+
 			vecShootDir *= m_flGibVelocity;
 			pPhysics->AddVelocity( &vecShootDir, NULL );
 
-			AngularImpulse angImpulse( m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f ), m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f ), 0 );
-			pPhysics->ApplyTorqueCenter( angImpulse * pPhysics->GetMass() );
+			AngularImpulse torque;
+			torque.x = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
+			torque.y = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
+			torque.z = 0.0f;
+
+			pPhysics->ApplyTorqueCenter( torque * pPhysics->GetMass() );
 		}
 	}
 

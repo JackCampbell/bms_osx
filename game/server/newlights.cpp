@@ -8,6 +8,8 @@
 #include "newlights.h"
 #include "world.h"
 #include "hl2_shareddefs.h"
+#include "props.h"
+#include "beam_shared.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -19,7 +21,7 @@ CBaseEntity *selectedNewLight = NULL;
 
 ConVar nr_light_spot_bbox_optimizie( "nr_light_spot_bbox_optimizie", "2", 0, "Default: 2 0 - 3  (1 is broken)  (3: nuclear RED BUTTON)", true, 0.0f, true, 3.0f );
 
-ConVar nr_light_spot_mesh_volumesize_large( "nr_light_spot_mesh_volumesize_large", "0", 0 );
+ConVar nr_light_spot_mesh_volumesize_large( "nr_light_spot_mesh_volumesize_large", "0", 0, "" );
 
 ConVar nr_light_settings_transition_exp( "nr_light_settings_transition_exp", "2", 0, "min 1" );
 
@@ -76,21 +78,22 @@ void CC_NewLight_Picker_selection_clear()
 
 void CC_NewLight_Picker_print_Selection()
 {
-	if ( !selectedNewLight )
+	if ( selectedNewLight )
+	{
+		const char *pszType = "NULL";
+		if ( selectedNewLight->ClassMatches( "newlight_point" ) )
+			pszType = "New Point Light";
+		if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
+			pszType = "New Spot Light";
+
+		const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
+		Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
+			vecOrigin.x, vecOrigin.y, vecOrigin.z );
+	}
+	else
 	{
 		Msg( "LightEditor>> Selected Light - NONE" );
-		return;
 	}
-
-	const char *pszType = "NULL";
-	if ( selectedNewLight->ClassMatches( "newlight_point" ) )
-		pszType = "New Point Light";
-	if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
-		pszType = "New Spot Light";
-
-	const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
-	Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
-		vecOrigin.x, vecOrigin.y, vecOrigin.z );
 }
 
 static ConCommand le_editor_selection_clear( "le_editor_selection_clear", CC_NewLight_Picker_selection_clear, "Clears Light Selection", FCVAR_CHEAT );
@@ -185,8 +188,8 @@ float			CNewLightDir::m_flEnvLightShadowPitch = 0;
 QAngle			CNewLightDir::m_EnvLightShadowAngles;
 
 CNewLightDir::CNewLightDir()
+	: m_fPushbackDist( 0.0f )
 {
-	m_fPushbackDist = 0;
 	m_bLightEnv = true;
 	m_bEnableGodRays = false;
 	m_fDensity = 1.0f;
@@ -254,7 +257,8 @@ void CNewLightDir::Spawn()
 		Msg( "<<----WORLDBOUNDS---->> %g %g %g -- %g %g %g \n", vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 		m_vecBounds_Min = vecMins;
 		m_vecBounds_Max = vecMaxs;
-		m_bBoundsReady = true;
+		if ( !m_bBoundsReady )
+			m_bBoundsReady.GetForModify() = true;
 	}
 
 	lightName = GetEntityName();
@@ -335,16 +339,16 @@ void CNewLightDir::ThinkGodRays()
 	if ( !m_pTargetSettings )
 		return;
 
-	m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+	float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+	m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 	m_StartSettings.ChangeDir( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-	if ( m_flTransitionFraction <= 1.0f )
+	if ( m_flTransitionFraction > 1.0f )
 	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
+		m_pTargetSettings = NULL;
+		m_flTransitionStart = 0;
 		return;
 	}
-
-	m_pTargetSettings = NULL;
-	m_flTransitionStart = 0;
+	SetNextThink( gpGlobals->curtime + 0.016f );
 }
 
 //-----------------------------------------------------------------------------
@@ -380,7 +384,8 @@ void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTa
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
 	{
-		pLight->m_bEnabled = pTarget->m_bEnabled;
+		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
+			pLight->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
 		pLight->m_iStyle = Lerp( flFraction, m_iStyle, pTarget->m_iStyle );
 	}
 
@@ -400,7 +405,8 @@ void chLightsSettings_t::Change( CNewLightSpot *pLight, chLightsSettings_t *pTar
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
 	{
-		pLight->m_bEnabled = pTarget->m_bEnabled;
+		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
+			pLight->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
 		pLight->m_iStyle = Lerp( flFraction, m_iStyle, pTarget->m_iStyle );
 	}
 
@@ -474,7 +480,10 @@ void GodRaysSettings_t::ChangePoint( CNewLightPoint *pLight, GodRaysSettings_t *
 {
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
-		pLight->m_bEnableGodRays = pTarget->m_bEnableGodRays;
+	{
+		if ( pLight->m_bEnableGodRays != pTarget->m_bEnableGodRays )
+			pLight->m_bEnableGodRays.GetForModify() = pTarget->m_bEnableGodRays;
+	}
 
 	pLight->m_fDensity = Lerp( flFraction, m_fDensity, pTarget->m_fDensity );
 	pLight->m_fWeight = Lerp( flFraction, m_fWeight, pTarget->m_fWeight );
@@ -623,23 +632,23 @@ BEGIN_DATADESC( CNewLightPoint )	// base CBaseEntity
 END_DATADESC()
 
 CNewLightPoint::CNewLightPoint()
+	: m_bThinking( false )
+	, m_bLEditorSelected( false )
+	, m_bEnabled( true )
+	, m_fIntensity( 5000.0f )
+	, m_fSpecMultiplier( 1.0f )
+	, m_fRange( 100.0f )
+	, m_tLightType( 0 )
+	, m_bHasShadow( false )
+	, m_tShadowLod( 0 )
+	, m_fShadowRadius( -1.0f )
+	, m_bShadowFaceX( true )
+	, m_bShadowFaceX_Minus( true )
+	, m_bShadowFaceY( true )
+	, m_bShadowFaceY_Minus( true )
+	, m_bShadowFaceZ( true )
+	, m_bShadowFaceZ_Minus( true )
 {
-	m_bThinking = false;
-	m_bLEditorSelected = false;
-	m_bEnabled = true;
-	m_fIntensity = 5000.0f;
-	m_fSpecMultiplier = 1.0f;
-	m_fRange = 100.0f;
-	m_tLightType = 0;
-	m_bHasShadow = false;
-	m_tShadowLod = 0;
-	m_fShadowRadius = -1.0f;
-	m_bShadowFaceX = true;
-	m_bShadowFaceX_Minus = true;
-	m_bShadowFaceY = true;
-	m_bShadowFaceY_Minus = true;
-	m_bShadowFaceZ = true;
-	m_bShadowFaceZ_Minus = true;
 	color32 col = { 255, 255, 255, 1 };
 	m_tColor = col;
 	m_fNearZ = 10.0f;
@@ -651,11 +660,11 @@ CNewLightPoint::CNewLightPoint()
 	m_pGodRaysTargetSettings = NULL;
 	m_flGodRaysTransitionStart = 0;
 	m_flGodRaysTransitionFraction = 0;
-	m_GodRaysStartSettings.m_bEnableGodRays = false;
+	memset( &m_GodRaysStartSettings, 0, sizeof( m_GodRaysStartSettings ) );
 	m_pTargetSettings = NULL;
 	m_flTransitionStart = 0;
 	m_flTransitionFraction = 0;
-	m_StartSettings.m_bEnabled = false;
+	memset( &m_StartSettings, 0, sizeof( m_StartSettings ) );
 	m_bThinking = false;
 	lightName = MAKE_STRING( "Unnamed CNewLightPoint" );
 	m_bLightnGodRayMode = 0;
@@ -714,12 +723,15 @@ void CNewLightPoint::Spawn()
 	SetSolid( SOLID_NONE );
 	SetCollisionGroup( BMSCOLLISION_GROUP_EDITOR );
 
-	float flSize;
 	if ( nr_light_spot_bbox_optimizie.GetInt() == 3 )
-		flSize = 16.0f;
+	{
+		SetCollisionBounds( Vector( -16.0f, -16.0f, -16.0f ), Vector( 16.0f, 16.0f, 16.0f ) );
+	}
 	else
-		flSize = MIN( m_fRange, 8191.0f );
-	SetCollisionBounds( Vector( -flSize, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+	{
+		float flSize = MIN( m_fRange, 8191.0f );
+		SetCollisionBounds( Vector( -flSize, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+	}
 
 	SetThink( &CNewLightPoint::ThinkLight );
 	m_bThinking = false;
@@ -824,13 +836,21 @@ void CNewLightPoint::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightPoint::OnNewLightSelectedFromPicker()
 {
-	m_bLEditorSelected = true;
+	if ( !m_bLEditorSelected )
+		m_bLEditorSelected.GetForModify() = true;
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
 	le_light_Range.SetValue( m_fRange );
-	le_light_ColAmbient.SetValue( Vector( m_tColorAmbient.GetR(), m_tColorAmbient.GetG(), m_tColorAmbient.GetB() ) );
-	le_light_Col.SetValue( Vector( m_tColor.GetR(), m_tColor.GetG(), m_tColor.GetB() ) );
+	Vector vecColor;
+	vecColor.x = m_tColorAmbient.GetR();
+	vecColor.y = m_tColorAmbient.GetG();
+	vecColor.z = m_tColorAmbient.GetB();
+	le_light_ColAmbient.SetValue( vecColor );
+	vecColor.x = m_tColor.GetR();
+	vecColor.y = m_tColor.GetG();
+	vecColor.z = m_tColor.GetB();
+	le_light_Col.SetValue( vecColor );
 	le_light_Intensity.SetValue( m_fIntensity );
 	le_light_SpecMul.SetValue( m_fSpecMultiplier );
 	le_light_lightstyle.SetValue( m_iStyle );
@@ -881,7 +901,8 @@ void CNewLightPoint::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
 		if ( m_flTransitionFraction <= 1.0f )
 		{
@@ -917,76 +938,76 @@ void CNewLightPoint::ThinkLight()
 	if ( selectedNewLight != this )
 	{
 		m_bLEditorSelected = false;
-		return;
 	}
 
-	if ( !m_bLEditorSelected )
-		return;
-
-	float vals[3];
-	UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
-	selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
-	m_fRange = le_light_Range.GetFloat();
-
-	color32 col;
-	UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
-	m_tColorAmbient.SetR( col.r );
-	m_tColorAmbient.SetG( col.g );
-	m_tColorAmbient.SetB( col.b );
-	UTIL_StringToColor32( &col, le_light_Col.GetString() );
-	m_tColor.SetR( col.r );
-	m_tColor.SetG( col.g );
-	m_tColor.SetB( col.b );
-
-	m_fIntensity = le_light_Intensity.GetFloat();
-	m_fSpecMultiplier = le_light_SpecMul.GetFloat();
-	m_iStyle = le_light_lightstyle.GetInt();
-	m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
-	m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
-	m_fNearZ = le_light_shadow_nearZ.GetFloat();
-
-	m_fDensity = le_gr_density.GetFloat();
-	m_fWeight = le_gr_weight.GetFloat();
-	m_fExposure = le_gr_exposure.GetFloat();
-	m_fDistFactor = le_gr_distfactor.GetFloat();
-	m_fDiskRadius = le_gr_radius.GetFloat();
-
-	UTIL_StringToColor32( &col, le_gr_col_inner.GetString() );
-	m_tColorInner.SetR( col.r );
-	m_tColorInner.SetG( col.g );
-	m_tColorInner.SetB( col.b );
-	m_tColorInner.SetA( col.a );
-	UTIL_StringToColor32( &col, le_gr_col_outer.GetString() );
-	m_tColorOuter.SetR( col.r );
-	m_tColorOuter.SetG( col.g );
-	m_tColorOuter.SetB( col.b );
-	m_tColorOuter.SetA( col.a );
-	UTIL_StringToColor32( &col, le_gr_col_rays.GetString() );
-	m_tColorRays.SetR( col.r );
-	m_tColorRays.SetG( col.g );
-	m_tColorRays.SetB( col.b );
-	m_tColorRays.SetA( col.a );
-
-	m_nGodRaysType = le_gr_godray_type.GetInt();
-	m_fDiskInnerSizePercent = le_gr_radius_inner_perc.GetFloat();
-	m_fEll_FR_ConstA = le_gr_ell_FR_constA.GetFloat();
-	m_fEll_FR_ConstB = le_gr_ell_FR_constB.GetFloat();
-	m_fEll_SR_ConstA = le_gr_ell_SR_constA.GetFloat();
-	m_fEll_SR_ConstB = le_gr_ell_SR_constB.GetFloat();
-	m_fEll_RRF_ConstA = le_gr_ell_RRF_constA.GetFloat();
-	m_fEll_RRF_ConstB = le_gr_ell_RRF_constB.GetFloat();
-	m_fRotSpeed = le_gr_ell_rotspeed.GetFloat();
-	m_fRotPatternFreq = le_gr_ell_rot_pattern.GetFloat();
-	m_bEnableWorldSpace = le_gr_worldspace_enable.GetBool();
-	m_fAlphaDiskInner = le_gr_alpha_disk_inner.GetFloat();
-	m_fAlphaDiskOuter = le_gr_alpha_disk_outer.GetFloat();
-	m_bUseToneMapRays = le_gr_tonemap_rays.GetBool();
-	m_bUseToneMapDisk = le_gr_tonemap_disk.GetBool();
-
-	if ( !m_bThinking )
+	if ( m_bLEditorSelected )
 	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		m_bThinking = true;
+		float vals[4];
+		UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
+		Vector vecPos( vals[0], vals[1], vals[2] );
+		SetAbsOrigin( vecPos );
+		m_fRange = le_light_Range.GetFloat();
+
+		color32 col;
+		UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
+		m_tColorAmbient.SetR( col.r );
+		m_tColorAmbient.SetG( col.g );
+		m_tColorAmbient.SetB( col.b );
+		UTIL_StringToColor32( &col, le_light_Col.GetString() );
+		m_tColor.SetR( col.r );
+		m_tColor.SetG( col.g );
+		m_tColor.SetB( col.b );
+
+		m_fIntensity = le_light_Intensity.GetFloat();
+		m_fSpecMultiplier = le_light_SpecMul.GetFloat();
+		m_iStyle = le_light_lightstyle.GetInt();
+		m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
+		m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
+		m_fNearZ = le_light_shadow_nearZ.GetFloat();
+
+		m_fDensity = le_gr_density.GetFloat();
+		m_fWeight = le_gr_weight.GetFloat();
+		m_fExposure = le_gr_exposure.GetFloat();
+		m_fDistFactor = le_gr_distfactor.GetFloat();
+		m_fDiskRadius = le_gr_radius.GetFloat();
+
+		UTIL_StringToColor32( &col, le_gr_col_inner.GetString() );
+		m_tColorInner.SetR( col.r );
+		m_tColorInner.SetG( col.g );
+		m_tColorInner.SetB( col.b );
+		m_tColorInner.SetA( col.a );
+		UTIL_StringToColor32( &col, le_gr_col_outer.GetString() );
+		m_tColorOuter.SetR( col.r );
+		m_tColorOuter.SetG( col.g );
+		m_tColorOuter.SetB( col.b );
+		m_tColorOuter.SetA( col.a );
+		UTIL_StringToColor32( &col, le_gr_col_rays.GetString() );
+		m_tColorRays.SetR( col.r );
+		m_tColorRays.SetG( col.g );
+		m_tColorRays.SetB( col.b );
+		m_tColorRays.SetA( col.a );
+
+		m_nGodRaysType = le_gr_godray_type.GetInt();
+		m_fDiskInnerSizePercent = le_gr_radius_inner_perc.GetFloat();
+		m_fEll_FR_ConstA = le_gr_ell_FR_constA.GetFloat();
+		m_fEll_FR_ConstB = le_gr_ell_FR_constB.GetFloat();
+		m_fEll_SR_ConstA = le_gr_ell_SR_constA.GetFloat();
+		m_fEll_SR_ConstB = le_gr_ell_SR_constB.GetFloat();
+		m_fEll_RRF_ConstA = le_gr_ell_RRF_constA.GetFloat();
+		m_fEll_RRF_ConstB = le_gr_ell_RRF_constB.GetFloat();
+		m_fRotSpeed = le_gr_ell_rotspeed.GetFloat();
+		m_fRotPatternFreq = le_gr_ell_rot_pattern.GetFloat();
+		m_bEnableWorldSpace = le_gr_worldspace_enable.GetBool();
+		m_fAlphaDiskInner = le_gr_alpha_disk_inner.GetFloat();
+		m_fAlphaDiskOuter = le_gr_alpha_disk_outer.GetFloat();
+		m_bUseToneMapRays = le_gr_tonemap_rays.GetBool();
+		m_bUseToneMapDisk = le_gr_tonemap_disk.GetBool();
+
+		if ( !m_bThinking )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
+		}
 	}
 }
 
@@ -1078,28 +1099,28 @@ BEGIN_DATADESC( CNewLightSpot )	// base CBaseEntity
 END_DATADESC()
 
 CNewLightSpot::CNewLightSpot()
+	: m_bThinking( false )
+	, m_bLEditorSelected( false )
+	, m_bReverseDir( false )
+	, m_bEnabled( true )
+	, m_fIntensity( 5000.0f )
+	, m_fSpecMultiplier( 1.0f )
+	, m_fRange( 100.0f )
+	, phi( 0.0f )
+	, theta( 0.0f )
+	, angularFallOff( 0.0f )
+	, m_tLightType( 0 )
+	, m_bHasShadow( false )
+	, m_tShadowLod( 0 )
+	, m_fShadowRadius( -1.0f )
+	, m_fShadowFOV( 0.0f )
+	, m_nTexCookieFramesX( 1 )
+	, m_nTexCookieFramesY( 1 )
+	, m_fTexCookieFps( 0.0f )
+	, bTexCookieScrollMode( false )
+	, m_fTexCookieScrollSpeedU( 0.0f )
+	, m_fTexCookieScrollSpeedV( 0.0f )
 {
-	m_bThinking = false;
-	m_bLEditorSelected = false;
-	m_bReverseDir = false;
-	m_bEnabled = true;
-	m_fIntensity = 5000.0f;
-	m_fSpecMultiplier = 1.0f;
-	m_fRange = 100.0f;
-	phi = 0;
-	theta = 0;
-	angularFallOff = 0;
-	m_tLightType = 0;
-	m_bHasShadow = false;
-	m_tShadowLod = 0;
-	m_fShadowRadius = -1.0f;
-	m_fShadowFOV = 0;
-	m_nTexCookieFramesX = 1;
-	m_nTexCookieFramesY = 1;
-	m_fTexCookieFps = 0;
-	bTexCookieScrollMode = false;
-	m_fTexCookieScrollSpeedU = 0;
-	m_fTexCookieScrollSpeedV = 0;
 	color32 col = { 255, 255, 255, 1 };
 	m_tColor = col;
 	m_fNearZ = 10.0f;
@@ -1111,7 +1132,7 @@ CNewLightSpot::CNewLightSpot()
 	m_pTargetSettings = NULL;
 	m_flTransitionStart = 0;
 	m_flTransitionFraction = 0;
-	m_StartSettings.m_bEnabled = false;
+	memset( &m_StartSettings, 0, sizeof( m_StartSettings ) );
 	lightName = MAKE_STRING( "Unnamed CNewLightSpot" );
 	m_bSRO_Brush = true;
 	m_bSRO_StaticProp = true;
@@ -1155,65 +1176,71 @@ void CNewLightSpot::SetUpBBoxCone()
 
 	if ( nr_light_spot_bbox_optimizie.GetInt() == 3 )
 	{
-		SetCollisionBounds( Vector( -16, -16, -16 ), Vector( 16, 16, 16 ) );
+		Vector vecMin( -16, -16, -16 );
+		Vector vecMax( 16, 16, 16 );
+		SetCollisionBounds( vecMin, vecMax );
+		return;
 	}
-	else if ( nr_light_spot_bbox_optimizie.GetInt() == 0 )
+	if ( nr_light_spot_bbox_optimizie.GetInt() == 0 )
 	{
 		float flSize = MIN( m_fRange, 8191.0f );
-		SetCollisionBounds( Vector( -flSize, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+		Vector vecMin( -flSize, -flSize, -flSize );
+		Vector vecMax( flSize, flSize, flSize );
+		SetCollisionBounds( vecMin, vecMax );
+		return;
 	}
-	else if ( nr_light_spot_bbox_optimizie.GetInt() == 1 )
+	if ( nr_light_spot_bbox_optimizie.GetInt() == 1 )
 	{
 		float flSize = MIN( m_fRange, 8191.0f );
-		SetCollisionBounds( Vector( 0, -flSize, -flSize ), Vector( flSize, flSize, flSize ) );
+		Vector vecMin( 0, -flSize, -flSize );
+		Vector vecMax( flSize, flSize, flSize );
+		SetCollisionBounds( vecMin, vecMax );
+		return;
 	}
-	else
+
+	float flRange = m_fRange;
+	float flRadius = flRange;
+	if ( !nr_light_spot_mesh_volumesize_large.GetBool() )
 	{
-		float flRange = m_fRange;
-		float flRadius = flRange;
-		if ( !nr_light_spot_mesh_volumesize_large.GetBool() )
+		float flHalfAngle = DEG2RAD( phi * 0.5f );
+		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
-			float flHalfAngle = DEG2RAD( phi * 0.5f );
-			if ( flHalfAngle >= DEG2RAD( 92.0f ) || flHalfAngle <= DEG2RAD( 88.0f ) )
-			{
-				float s, c;
-				SinCos( flHalfAngle + DEG2RAD( 1.0f ), &s, &c );
-				flRadius = fabs( s ) * ( flRange / ( fabs( c ) + FLT_MIN ) ) + 1.0f;
-			}
+			float flAng = flHalfAngle + DEG2RAD( 1.0f );
+			flRadius = fabsf( sinf( flAng ) ) * ( flRange / ( fabsf( cosf( flAng ) ) + FLT_MIN ) ) + 1.0f;
 		}
-
-		Vector vecPos = vec3_origin;
-		Vector vecMins = vecPos;
-		Vector vecMaxs = vecPos;
-
-		QAngle angles = GetAbsAngles();
-		if ( !m_bReverseDir )
-			angles.x = -angles.x;
-		angles.z = 0;
-
-		Vector vecForward;
-		AngleVectors( angles, &vecForward );
-		VectorNormalize( vecForward );
-		Vector vecDir = vecForward;
-		VectorNormalize( vecDir );
-		Vector vecRight( -vecDir.y, vecDir.x, 0 );
-		VectorNormalize( vecRight );
-		VectorNormalize( vecRight );
-		Vector vecUp = CrossProduct( vecDir, vecRight ) * flRadius;
-		vecRight *= flRadius;
-
-		Vector vecEnd = vecPos + vecDir * flRange;
-		AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
-		AddPointToBounds( vecPos + vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecPos + vecRight - vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecPos - vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecPos - vecRight - vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
-		AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
-		SetCollisionBounds( vecMins, vecMaxs );
 	}
+
+	Vector vecPos = vec3_origin;
+	Vector vecMins = vecPos;
+	Vector vecMaxs = vecPos;
+
+	Vector vecForward;
+	const QAngle &absAng = GetAbsAngles();
+	float flPitch = absAng.x;
+	float flYaw = absAng.y;
+	if ( !m_bReverseDir )
+		flPitch = -flPitch;
+	QAngle angles( flPitch, flYaw, 0.0f );
+	AngleVectors( angles, &vecForward );
+	vecForward.NormalizeInPlace();
+	Vector vecDir = vecForward;
+	vecDir.NormalizeInPlace();
+	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+	vecRight.NormalizeInPlace();
+	vecRight.NormalizeInPlace();
+	Vector vecUp = CrossProduct( vecDir, vecRight );
+
+	Vector vecEnd = vecPos + vecDir * flRange;
+	AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	SetCollisionBounds( vecMins, vecMaxs );
 }
 
 void CNewLightSpot::InputFixRotationBugDueToTram( inputdata_t &inputdata )
@@ -1231,10 +1258,8 @@ void CNewLightSpot::Spawn()
 {
 	BaseClass::Spawn();
 
-	if ( m_nTexCookieFramesX < 1 )
-		m_nTexCookieFramesX = 1;
-	if ( m_nTexCookieFramesY < 1 )
-		m_nTexCookieFramesY = 1;
+	m_nTexCookieFramesX = Max( 1, m_nTexCookieFramesX.Get() );
+	m_nTexCookieFramesY = Max( 1, m_nTexCookieFramesY.Get() );
 
 	AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
 	SetSolid( SOLID_NONE );
@@ -1287,24 +1312,35 @@ void CNewLightSpot::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightSpot::OnNewLightSelectedFromPicker()
 {
-	m_bLEditorSelected = true;
+	if ( !m_bLEditorSelected )
+		m_bLEditorSelected.GetForModify() = true;
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
 	le_light_Range.SetValue( m_fRange );
-	le_light_ColAmbient.SetValue( Vector( m_tColorAmbient.GetR(), m_tColorAmbient.GetG(), m_tColorAmbient.GetB() ) );
-	le_light_Col.SetValue( Vector( m_tColor.GetR(), m_tColor.GetG(), m_tColor.GetB() ) );
+	Vector vecColor;
+	vecColor.x = m_tColorAmbient.GetR();
+	vecColor.y = m_tColorAmbient.GetG();
+	vecColor.z = m_tColorAmbient.GetB();
+	le_light_ColAmbient.SetValue( vecColor );
+	vecColor.x = m_tColor.GetR();
+	vecColor.y = m_tColor.GetG();
+	vecColor.z = m_tColor.GetB();
+	le_light_Col.SetValue( vecColor );
 	le_light_Intensity.SetValue( m_fIntensity );
 	le_light_SpecMul.SetValue( m_fSpecMultiplier );
 	le_light_lightstyle.SetValue( m_iStyle );
 
-	Vector vecAngles( GetAbsAngles().x, GetAbsAngles().y, GetAbsAngles().z );
-	le_light_angles.SetValue( vecAngles );
-	QAngle angles( vecAngles.x, vecAngles.y, vecAngles.z );
+	vecColor.x = GetAbsAngles().x;
+	vecColor.y = GetAbsAngles().y;
+	vecColor.z = GetAbsAngles().z;
+	le_light_angles.SetValue( vecColor );
 	Vector vecDir;
+	QAngle angles( vecColor.x, vecColor.y, vecColor.z );
 	AngleVectors( angles, &vecDir );
-	VectorNormalize( vecDir );
-	le_light_dir.SetValue( -vecDir );
+	vecDir.NormalizeInPlace();
+	vecDir = -vecDir;
+	le_light_dir.SetValue( vecDir );
 
 	le_light_innerangle.SetValue( theta );
 	le_light_outerangle.SetValue( phi );
@@ -1326,7 +1362,8 @@ void CNewLightSpot::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
 		if ( m_flTransitionFraction <= 1.0f )
 		{
@@ -1343,68 +1380,75 @@ void CNewLightSpot::ThinkLight()
 	if ( selectedNewLight != this )
 	{
 		m_bLEditorSelected = false;
-		return;
 	}
 
-	if ( !m_bLEditorSelected )
-		return;
-
-	float vals[3];
-	UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
-	selectedNewLight->SetAbsOrigin( Vector( vals[0], vals[1], vals[2] ) );
-	m_fRange = le_light_Range.GetFloat();
-
-	color32 col;
-	UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
-	m_tColorAmbient.SetR( col.r );
-	m_tColorAmbient.SetG( col.g );
-	m_tColorAmbient.SetB( col.b );
-	UTIL_StringToColor32( &col, le_light_Col.GetString() );
-	m_tColor.SetR( col.r );
-	m_tColor.SetG( col.g );
-	m_tColor.SetB( col.b );
-
-	m_fIntensity = le_light_Intensity.GetFloat();
-	m_fSpecMultiplier = le_light_SpecMul.GetFloat();
-	m_iStyle = le_light_lightstyle.GetInt();
-
-	QAngle angles;
-	if ( !le_light_dir_override.GetBool() )
+	if ( m_bLEditorSelected )
 	{
-		UTIL_StringToFloatArray( vals, 3, le_light_angles.GetString() );
-		angles = QAngle( vals[0], vals[1], vals[2] );
-		Vector vecDir;
-		AngleVectors( angles, &vecDir );
-		VectorNormalize( vecDir );
-		le_light_dir.SetValue( -vecDir );
-	}
-	else
-	{
-		UTIL_StringToFloatArray( vals, 3, le_light_dir.GetString() );
-		Vector vecDir( vals[0], vals[1], vals[2] );
-		VectorNormalize( vecDir );
-		VectorAngles( -vecDir, angles );
-		le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
-	}
-	selectedNewLight->SetAbsAngles( angles );
+		float vals[4];
+		UTIL_StringToFloatArray( vals, 3, le_light_Pos.GetString() );
+		Vector vecPos( vals[0], vals[1], vals[2] );
+		SetAbsOrigin( vecPos );
+		m_fRange = le_light_Range.GetFloat();
 
-	theta = le_light_innerangle.GetFloat();
-	phi = le_light_outerangle.GetFloat();
-	angularFallOff = le_light_anglefalloff.GetInt();
-	m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
-	m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
-	m_fNearZ = le_light_shadow_nearZ.GetFloat();
+		color32 col;
+		UTIL_StringToColor32( &col, le_light_ColAmbient.GetString() );
+		m_tColorAmbient.SetR( col.r );
+		m_tColorAmbient.SetG( col.g );
+		m_tColorAmbient.SetB( col.b );
+		UTIL_StringToColor32( &col, le_light_Col.GetString() );
+		m_tColor.SetR( col.r );
+		m_tColor.SetG( col.g );
+		m_tColor.SetB( col.b );
 
-	if ( !m_bThinking )
-	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		m_bThinking = true;
+		m_fIntensity = le_light_Intensity.GetFloat();
+		m_fSpecMultiplier = le_light_SpecMul.GetFloat();
+		m_iStyle = le_light_lightstyle.GetInt();
+
+		QAngle angles;
+		if ( le_light_dir_override.GetBool() )
+		{
+			UTIL_StringToFloatArray( vals, 3, le_light_dir.GetString() );
+			Vector vecDir;
+			vecDir.x = vals[0];
+			vecDir.y = vals[1];
+			vecDir.z = vals[2];
+			vecDir.NormalizeInPlace();
+			vecDir = -vecDir;
+			VectorAngles( vecDir, angles );
+			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
+		}
+		else
+		{
+			UTIL_StringToFloatArray( vals, 3, le_light_angles.GetString() );
+			angles = QAngle( vals[0], vals[1], vals[2] );
+			Vector vecDir;
+			AngleVectors( angles, &vecDir );
+			vecDir.NormalizeInPlace();
+			vecDir = -vecDir;
+			le_light_dir.SetValue( vecDir );
+		}
+		SetAbsAngles( angles );
+
+		theta = le_light_innerangle.GetFloat();
+		phi = le_light_outerangle.GetFloat();
+		angularFallOff = le_light_anglefalloff.GetInt();
+		m_fDepthBias = le_light_shadow_bias_depth.GetFloat();
+		m_fSlopeDepthBias = le_light_shadow_bias_slope.GetFloat();
+		m_fNearZ = le_light_shadow_nearZ.GetFloat();
+
+		if ( !m_bThinking )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
+		}
 	}
 }
 
 //-----------------------------------------------------------------------------
 // CGodRaysSettings
 //-----------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( godrays_settings, CGodRaysSettings );	// sizeof 928
+
 BEGIN_DATADESC( CGodRaysSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetGodRays" ),	// +0x36c
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x370
@@ -1423,8 +1467,6 @@ BEGIN_DATADESC( CGodRaysSettings )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( godrays_settings, CGodRaysSettings );	// sizeof 928
-
 CGodRaysSettings::CGodRaysSettings()
 {
 	m_fTimeToChangeInSec = 0;
@@ -1442,29 +1484,31 @@ void CGodRaysSettings::InputApplySettings( inputdata_t &inputdata )
 	if ( !pEntity )
 		return;
 
-	if ( m_nLightType == 0 )
+	switch ( m_nLightType )
 	{
+	case 0:
 		if ( pEntity->ClassMatches( "newlight_dir" ) )
 			static_cast< CNewLightDir * >( pEntity )->ChangeSettingsGodRays( this );
 		else
 			Msg( "ERROR - Entity Targeted by TargetName is not  NewDirLight. Invalid Class Type. " );
-	}
-	else if ( m_nLightType == 1 )
-	{
+		break;
+	case 1:
 		if ( pEntity->ClassMatches( "newlight_point" ) )
 			static_cast< CNewLightPoint * >( pEntity )->ChangeSettingsGodRays( this );
 		else
 			Msg( "ERROR - Entity Targeted by TargetName is not  NewPointLight. Invalid Class Type. " );
-	}
-	else
-	{
+		break;
+	default:
 		Msg( "ERROR - INVALID Light Type." );
+		break;
 	}
 }
 
 //-----------------------------------------------------------------------------
 // CNewLightsSettings
 //-----------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( newLights_settings, CNewLightsSettings );	// sizeof 940
+
 BEGIN_DATADESC( CNewLightsSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetNewLightEntity" ),	// +0x370
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x374
@@ -1485,8 +1529,6 @@ BEGIN_DATADESC( CNewLightsSettings )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( newLights_settings, CNewLightsSettings );	// sizeof 940
-
 CNewLightsSettings::CNewLightsSettings()
 {
 	m_fTimeToChangeInSec = 0;
@@ -1505,10 +1547,11 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 		return;
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, STRING( m_szNameTarget ), this ) ) != NULL )
+	while ( ( pEntity = gEntList.FindEntityByName( pEntity, m_szNameTarget, this ) ) != NULL )
 	{
-		if ( m_nLightType == 0 )
+		switch ( m_nLightType )
 		{
+		case 0:
 			if ( pEntity->ClassMatches( "newlight_point" ) )
 			{
 				CNewLightPoint *pLight = dynamic_cast< CNewLightPoint * >( pEntity );
@@ -1519,9 +1562,8 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 			{
 				Msg( "ERROR - Entity Targeted by TargetName is not  NewPointLight. Invalid Class Type. " );
 			}
-		}
-		else if ( m_nLightType == 1 )
-		{
+			break;
+		case 1:
 			if ( pEntity->ClassMatches( "newlight_spot" ) )
 			{
 				CNewLightSpot *pLight = dynamic_cast< CNewLightSpot * >( pEntity );
@@ -1532,10 +1574,10 @@ void CNewLightsSettings::InputApplySettings( inputdata_t &inputdata )
 			{
 				Msg( "ERROR - Entity Targeted by TargetName is not  NewSpotLight. Invalid Class Type. " );
 			}
-		}
-		else
-		{
+			break;
+		default:
 			Msg( "ERROR - INVALID Light Type." );
+			break;
 		}
 	}
 }

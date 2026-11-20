@@ -6,6 +6,7 @@
 
 #include "cbase.h"
 #include "soundenvelope.h"
+#include "ai_utils.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -69,23 +70,20 @@ void CEnv_Doppler_Emitter::UpdateDopplerEffect( void )
 	if ( !m_pSoundPatch )
 		return;
 
-	if ( gpGlobals->maxClients <= 1 )
+	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	if ( pPlayer )
 	{
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-		if ( pPlayer )
-		{
-			Vector vecToPlayer = pPlayer->GetAbsOrigin() - GetAbsOrigin();
-			float flDistance = VectorNormalize( vecToPlayer );
+		Vector vecToPlayer = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+		float flDistance = VectorNormalize( vecToPlayer );
 
-			float flVolume = 1.0f - clamp( flDistance / m_flDistance, 0.0f, 1.0f );
+		float flVolume = 1.0f - clamp( flDistance / m_flDistance, 0.0f, 1.0f );
 
-			float flListener = DOPPLER_SPEED_OF_SOUND - DotProduct( pPlayer->GetAbsVelocity(), vecToPlayer );
-			float flSource = DOPPLER_SPEED_OF_SOUND - DotProduct( GetAbsVelocity(), vecToPlayer );
-			float flPitch = clamp( flListener / flSource * 100.0f, 50.0f, 250.0f );
+		float flListener = DOPPLER_SPEED_OF_SOUND - DotProduct( pPlayer->GetAbsVelocity(), vecToPlayer );
+		float flSource = DOPPLER_SPEED_OF_SOUND - DotProduct( vecToPlayer, GetAbsVelocity() );
+		float flPitch = clamp( flListener / flSource * 100.0f, 50.0f, 250.0f );
 
-			CSoundEnvelopeController::GetController().SoundChangePitch( m_pSoundPatch, flPitch, 0 );
-			CSoundEnvelopeController::GetController().SoundChangeVolume( m_pSoundPatch, flVolume, 0 );
-		}
+		CSoundEnvelopeController::GetController().SoundChangePitch( m_pSoundPatch, flPitch, 0 );
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pSoundPatch, flVolume, 0 );
 	}
 
 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
@@ -107,15 +105,15 @@ void CEnv_Doppler_Emitter::Spawn( void )
 
 void CEnv_Doppler_Emitter::InputTurnOn( inputdata_t &inputdata )
 {
-	if ( m_pSoundPatch )
-		return;
-
-	CPASAttenuationFilter filter( this, STRING( m_iszSoundName ) );
-	m_pSoundPatch = CSoundEnvelopeController::GetController().SoundCreate( filter, entindex(), STRING( m_iszSoundName ) );
-	if ( m_pSoundPatch )
+	if ( !m_pSoundPatch )
 	{
-		CSoundEnvelopeController::GetController().Play( m_pSoundPatch, m_flVolume, m_flPitch );
-		SetNextThink( gpGlobals->curtime );
+		CPASAttenuationFilter filter( this, STRING( m_iszSoundName ) );
+		m_pSoundPatch = CSoundEnvelopeController::GetController().SoundCreate( filter, entindex(), STRING( m_iszSoundName ) );
+		if ( m_pSoundPatch )
+		{
+			CSoundEnvelopeController::GetController().Play( m_pSoundPatch, m_flVolume, m_flPitch );
+			SetNextThink( gpGlobals->curtime );
+		}
 	}
 }
 

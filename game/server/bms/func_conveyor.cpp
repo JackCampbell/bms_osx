@@ -149,18 +149,13 @@ IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pCo
 	Vector vecDelta;
 	vecDelta.z = 0.0f;
 
-	if ( fabs( vecVelocity.x ) < fabs( vecTarget.x ) )
-		vecDelta.x = vecTarget.x - vecVelocity.x;
-	else
-		vecDelta.x = -vecVelocity.x * 0.1f;
-
-	if ( fabs( vecVelocity.y ) < fabs( vecTarget.y ) )
-		vecDelta.y = vecTarget.y - vecVelocity.y;
-	else
-		vecDelta.y = -vecVelocity.y * 0.1f;
-
-	if ( fabs( vecTarget.z ) > fabs( vecVelocity.z ) )
-		vecDelta.z = vecTarget.z - vecVelocity.z;
+	for ( int i = 0; i < 3; i++ )
+	{
+		if ( fabs( vecVelocity[i] ) < fabs( vecTarget[i] ) )
+			vecDelta[i] = vecTarget[i] - vecVelocity[i];
+		else if ( i < 2 )
+			vecDelta[i] = -vecVelocity[i] * 0.1f;
+	}
 
 	angular = -angVelocity * ( 1.0f / deltaTime );
 
@@ -171,13 +166,13 @@ IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pCo
 
 void CFuncConveyor::InputToggle( inputdata_t &inputdata )
 {
-	if ( !HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
+	if ( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
 	{
-		AddSpawnFlags( SF_CONVEYOR_ACTIVE );
+		RemoveSpawnFlags( SF_CONVEYOR_ACTIVE );
 	}
 	else
 	{
-		RemoveSpawnFlags( SF_CONVEYOR_ACTIVE );
+		AddSpawnFlags( SF_CONVEYOR_ACTIVE );
 	}
 }
 

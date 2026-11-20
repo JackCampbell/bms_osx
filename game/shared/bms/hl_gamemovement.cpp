@@ -47,7 +47,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
+		wishdir = player->m_vecLadderNormal; wishdir = -wishdir;
 	}
 	else
 	{
@@ -130,7 +130,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 			// Perpendicular in the ladder plane
 			VectorCopy( vec3_origin, tmp );
 			tmp[2] = 1;
-			perp = tmp.Cross( pm.plane.normal );
+			CrossProduct( tmp, pm.plane.normal, perp );
 			VectorNormalize( perp );
 
 			// decompose velocity into ladder plane
