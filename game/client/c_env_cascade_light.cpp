@@ -1855,8 +1855,8 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 			// The view->camera matrix only has 0,-1,1 values so it shouldn't affect precision.
 			shadowView.m_matCustomViewMatrix = ( g_matViewToCameraMatrix * VMatrix( cascadeFrustum.GetView() ) ).As3x4();
 
-			shadowView.m_bCustomProjMatrix = true;
 			shadowView.m_matCustomProjMatrix = cascadeFrustum.GetProj();
+			shadowView.m_bCustomProjMatrix = true;
 		}
 
 		cascadeFrustum.GetClipSpaceBounds( shadowView.m_OrthoLeft, shadowView.m_OrthoBottom, shadowView.m_OrthoRight, shadowView.m_OrthoTop );

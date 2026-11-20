@@ -3814,10 +3814,6 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	Vector4D vecRect, vecOffset;
 	switch ( pFace->m_nShadowRes )
 	{
-	case NEWLIGHT_SHADOWRES_HIGH:
-		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
-		vecOffset = m_vecShadowTexelOffset[2];
-		break;
 	case NEWLIGHT_SHADOWRES_LOW:
 		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[0];
@@ -3825,6 +3821,10 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	case NEWLIGHT_SHADOWRES_MEDIUM:
 		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[1];
+		break;
+	case NEWLIGHT_SHADOWRES_HIGH:
+		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[2];
 		break;
 	default:
 		vecRect.Init();
@@ -3838,8 +3838,8 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	shadowView.y = vecRect.y * m_nShadowAtlasHeight;
 	shadowView.width = ( vecRect.z - vecRect.x ) * m_nShadowAtlasWidth;
 	shadowView.height = ( vecRect.z - vecRect.x ) * m_nShadowAtlasHeight;
-	shadowView.m_bRenderToSubrectOfLargerScreen = true;
 	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.m_bRenderToSubrectOfLargerScreen = true;
 	shadowView.origin = pFace->m_vecOrigin;
 	shadowView.angles = pFace->m_angAngles;
 	shadowView.fov = nr_shadow_fov_overrite.GetFloat() < 0.0f ? pFace->m_flParams[6] : nr_shadow_fov_overrite.GetFloat();
@@ -3892,6 +3892,7 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 
 void CNewRenderer::RenderShadows()
 {
+	int nPasses;
 	CMatRenderContextPtr pRenderContext( materials );
 	static int s_nFrames;
 
@@ -3927,7 +3928,7 @@ void CNewRenderer::RenderShadows()
 			static NRPerfStats_t s_Stats( "ShadowPass" );
 			s_Stats.Start();
 
-			int nPasses = nr_shadow_max_passes_per_frame.GetInt();
+			nPasses = nr_shadow_max_passes_per_frame.GetInt();
 			int nMaxPasses = Clamp( nPasses, 1, 50 );
 			nMaxPasses = MIN( nMaxPasses, m_ShadowUpdateQueue.Count() );
 			if ( nMaxPasses > 0 )
