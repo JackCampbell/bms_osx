@@ -2070,6 +2070,23 @@ Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
 - `client` (int-4 `9ebdc881`, with paired caller edits): `newrenderer.o` (353) and `newpostprocess.o` (349) — both
   **`dis_same sym_same sec_same`**.
 
+### 125. `common/language.cpp`: rename static `s_BMSLanguages` -> `EBMS_SupportedLangauges_All` (intake `engine-language-bms-array-name.patch`)
+
+From `bms-engine-r3` (`b08fe9ac6`): retail `engine_srv.so` (`0x2544c0`) and `server_srv.so` (`0xc0b1a0`) name the
+file-static language table `_ZL27EBMS_SupportedLangauges_All` (Crowbar's typo spelling). Renaming `s_BMSLanguages` ->
+`EBMS_SupportedLangauges_All` is internal-linkage only (non-breaking, line numbers preserved) and clears the last 2
+`wrong_target` misses in `engine_srv.so` (and the same 2 in `server_srv.so`).
+
+Linux verification (FASTAS + i386 `as`, strict `.r3e` for stripped modules):
+- `engine_srv.so` `language.o` (er3): 7 -> **9 / 9** named exact (**+2**, 100% whole TU:
+  `GetBMSLanguageForVGUILocalizationName`, `IsLanguageSupportedBMS`; `engine_srv` `wrong_target` 2 -> 0).
+- `server_srv.so` `language.o` (int-4): 7 -> **9 / 9** named exact (**+2**, 100% whole TU:
+  `GetBMSLanguageForVGUILocalizationName`, `IsLanguageSupportedBMS`).
+- `engine.so` (er3, `.r3e`), `client.so` (int-4, `.r3e`), `GameUI.so` (int-4, `.r3e`) `language.o`: all **9 / 9 ->
+  9 / 9** (`dis_same`).
+
+Total **+4 strict exact, 0 regressions**.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
