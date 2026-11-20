@@ -639,7 +639,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 		{
 			BaseClass::StartTask( pTask );
 
-			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetSequence() );
+			float flDecloakTime = SequenceDuration( GetSequence() ) * sk_human_assassin_decloak_melee.GetFloat();
 			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
 			{
 				EntityMessageBegin( this, true );
