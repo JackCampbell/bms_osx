@@ -3641,7 +3641,7 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 
 	if ( BlackMesaMPGameRules() )
 	{
-		CCopyableUtlVector< SBodygroupOverride > teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
+		const CCopyableUtlVector< SBodygroupOverride > &teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
 		for ( int i = 0; i < teamOverrides.Count(); i++ )
 		{
 			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszBodygroup ) );
@@ -3650,7 +3650,6 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 				SetBodygroup( iBodygroup, teamOverrides[i].m_nValue );
 			}
 		}
-		teamOverrides.Purge();
 	}
 
 	for ( int i = 0; i < pData->m_VMBodygroupOverrides.Count(); i++ )
