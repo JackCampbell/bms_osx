@@ -4019,7 +4019,8 @@ static void gb_point_spawn100( const CCommand &args )
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Vector vecOrigin = pPlayer->GetAbsOrigin();
+	Vector vecOrigin;
+	VectorCopy( pPlayer->GetAbsOrigin(), vecOrigin );
 	QAngle angles = pPlayer->GetAbsAngles();
 	if ( gb_point_spawn100_mode_xfire.GetBool() )
 	{
@@ -4028,16 +4029,14 @@ static void gb_point_spawn100( const CCommand &args )
 	}
 
 	VMatrix mat = SetupMatrixAngles( angles );
-	Vector vecForward = mat.GetForward();
-	Vector vecLeft = mat.GetLeft();
-	VectorNormalize( vecForward );
-	VectorNormalize( vecLeft );
+	Vector vecForward = mat.GetForward().Normalized();
+	Vector vecLeft = mat.GetLeft().Normalized();
 
+	int nIdx = 0;
 	for ( int i = 0; i < 10; i++ )
 	{
-		for ( int j = 0; j < 10; j++ )
+		for ( int j = 0; j < 10; j++, nIdx++ )
 		{
-			int nIdx = i * 10 + j;
 			s_pSpawnedLights[nIdx] = NULL;
 			s_pSpawnedLights[nIdx] = g_NewRenderer.CreateCodePointLight( 0 );
 			if ( !s_pSpawnedLights[nIdx] )
@@ -4118,7 +4117,8 @@ static void gb_point_spawn1002( const CCommand &args )
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Vector vecOrigin = pPlayer->GetAbsOrigin();
+	Vector vecOrigin;
+	VectorCopy( pPlayer->GetAbsOrigin(), vecOrigin );
 	QAngle angles = pPlayer->GetAbsAngles();
 	if ( gb_point_spawn100_mode_xfire.GetBool() )
 	{
@@ -4127,16 +4127,14 @@ static void gb_point_spawn1002( const CCommand &args )
 	}
 
 	VMatrix mat = SetupMatrixAngles( angles );
-	Vector vecForward = mat.GetForward();
-	Vector vecLeft = mat.GetLeft();
-	VectorNormalize( vecForward );
-	VectorNormalize( vecLeft );
+	Vector vecForward = mat.GetForward().Normalized();
+	Vector vecLeft = mat.GetLeft().Normalized();
 
+	int nIdx = 0;
 	for ( int i = 0; i < 10; i++ )
 	{
-		for ( int j = 0; j < 10; j++ )
+		for ( int j = 0; j < 10; j++, nIdx++ )
 		{
-			int nIdx = i * 10 + j;
 			s_pSpawnedLights2[nIdx] = NULL;
 			s_pSpawnedLights2[nIdx] = g_NewRenderer.CreateCodePointLight( 0 );
 			if ( !s_pSpawnedLights[nIdx] )
