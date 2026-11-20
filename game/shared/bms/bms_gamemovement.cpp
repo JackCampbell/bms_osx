@@ -269,62 +269,64 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 	if ( player->m_Local.m_bSlowMovement )
 		return false;
 
-	bool bHeldLongEnough = sv_long_jump_hold.GetFloat() > 0 && ( gpGlobals->curtime - mv->m_flJumpPressedTime ) > sv_long_jump_hold.GetFloat();
-	if ( !bHeldLongEnough && ( mv->m_nOldButtons & IN_JUMP ) )
-		return false;
-
-	if ( player->m_Local.m_bDucking && ( player->GetFlags() & FL_DUCKING ) )
-		return false;
-
-	if ( player->m_Local.m_flDuckJumpTime > 0.0f )
-		return false;
-
-	bool bOnGround = player->GetGroundEntity() != NULL;
-	bool bDucked = player->m_Local.m_bDucking || ( player->GetFlags() & FL_DUCKING );
-
-	float flGroundFactor = 1.0f;
-	if ( player->m_pSurfaceData )
+	if ( ( sv_long_jump_hold.GetFloat() > 0 && ( gpGlobals->curtime - mv->m_flJumpPressedTime ) > sv_long_jump_hold.GetFloat() ) || !( mv->m_nOldButtons & IN_JUMP ) )
 	{
-		flGroundFactor = player->m_pSurfaceData->game.jumpFactor;
-	}
-
-	float startz = mv->m_vecVelocity[2];
-	if ( !bOnGround )
-	{
-		if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
-		{
-			mv->m_nOldButtons |= IN_JUMP;
+		if ( player->m_Local.m_bDucking && ( player->GetFlags() & FL_DUCKING ) )
 			return false;
+
+		if ( player->m_Local.m_flDuckJumpTime > 0.0f )
+			return false;
+
+		bool bOnGround = player->GetGroundEntity() != NULL;
+		bool bDucked = player->m_Local.m_bDucking || ( player->GetFlags() & FL_DUCKING );
+
+		float flGroundFactor = 1.0f;
+		if ( player->m_pSurfaceData )
+		{
+			flGroundFactor = player->m_pSurfaceData->game.jumpFactor;
 		}
 
-		if ( !DidLongJump( flGroundFactor, bDucked ) )
-			mv->m_flJumpPressedTime = 0;
+		float startz = mv->m_vecVelocity[2];
+		if ( !bOnGround )
+		{
+			if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
+			{
+				mv->m_nOldButtons |= IN_JUMP;
+				return false;
+			}
+
+			if ( !DidLongJump( flGroundFactor, bDucked ) )
+				mv->m_flJumpPressedTime = 0;
+		}
+		else
+		{
+			PlayJumpSound( false, 1.0f );
+			player->SetGroundEntity( NULL );
+			DidNormalJump( flGroundFactor, bDucked );
+		}
+
+		m_pBlackMesaPlayer->DoAnimationEvent( (PlayerAnimEvent_t)BM_PLAYERANIMEVENT_JUMP );
+		MoveHelper()->PlayerSetAnimation( PLAYER_JUMP );
+
+		FinishGravity();
+
+		mv->m_outJumpVel.z += mv->m_vecVelocity[2] - startz;
+		mv->m_outStepHeight += 0.15f;
+
+		OnJump( mv->m_outJumpVel.z );
+
+		if ( m_pBlackMesaPlayer->m_bAutoCrouchJump )
+		{
+			player->m_Local.m_flJumpTime = GAMEMOVEMENT_JUMP_TIME;
+			player->m_Local.m_bInDuckJump = true;
+		}
+
+		mv->m_nOldButtons |= IN_JUMP;
+		return true;
 	}
-	else
-	{
-		PlayJumpSound( false, 1.0f );
-		player->SetGroundEntity( NULL );
-		DidNormalJump( flGroundFactor, bDucked );
-	}
 
-	m_pBlackMesaPlayer->DoAnimationEvent( (PlayerAnimEvent_t)BM_PLAYERANIMEVENT_JUMP );
-	MoveHelper()->PlayerSetAnimation( PLAYER_JUMP );
-
-	FinishGravity();
-
-	mv->m_outJumpVel.z += mv->m_vecVelocity[2] - startz;
-	mv->m_outStepHeight += 0.15f;
-
-	OnJump( mv->m_outJumpVel.z );
-
-	if ( m_pBlackMesaPlayer->m_bAutoCrouchJump )
-	{
-		player->m_Local.m_flJumpTime = GAMEMOVEMENT_JUMP_TIME;
-		player->m_Local.m_bInDuckJump = true;
-	}
-
-	mv->m_nOldButtons |= IN_JUMP;
-	return true;
+	return false;
+#line 328
 }
 
 void CBlackMesaGameMovement::DecayPunchAngle( void )
