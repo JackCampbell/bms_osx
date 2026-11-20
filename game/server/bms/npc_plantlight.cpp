@@ -122,21 +122,29 @@ private:
 
 	void			Frighten( void )
 	{
-		float flOldTime = m_fTimeFrightenedUntil;
 		float flCurTime = gpGlobals->curtime;
+		float flOldTime = m_fTimeFrightenedUntil;
 
 		m_fTimeFrightenedUntil = flCurTime + xen_plantlight_delay.GetFloat() + RandomFloat( 0, xen_plantlight_delay_variance.GetFloat() );
 
 		if ( flOldTime > flCurTime )
 			return;
 
-		SetActivity( GetExtendActivity() == GetActivity() ? GetIdleRetractActivity() : GetRetractActivity() );
+		if ( GetActivity() == GetExtendActivity() )
+		{
+			SetActivity( GetIdleRetractActivity() );
+		}
+		else
+		{
+			SetActivity( GetRetractActivity() );
+		}
 	}
 
 	void			TrackNearestPlayer( void )
 	{
 		Vector vecOrigin = GetAbsOrigin();
 		float flMaxDist = xen_plantlight_track_distance.GetFloat();
+		float flMaxDistSqr = flMaxDist * flMaxDist;
 
 		CBasePlayer *pNearest = NULL;
 		float flNearestDistSqr = -1.0f;
@@ -147,10 +155,10 @@ private:
 			if ( !pPlayer || !pPlayer->IsAlive() )
 				continue;
 
-			float flDistSqr = ( vecOrigin - pPlayer->GetAbsOrigin() ).LengthSqr();
-			if ( flDistSqr < flNearestDistSqr || flNearestDistSqr < 0 )
+			float flDistSqr = vecOrigin.DistToSqr( pPlayer->GetAbsOrigin() );
+			if ( flNearestDistSqr < 0.0f || flDistSqr < flNearestDistSqr )
 			{
-				if ( flDistSqr < flMaxDist * flMaxDist )
+				if ( flDistSqr < flMaxDistSqr )
 				{
 					pNearest = pPlayer;
 					flNearestDistSqr = flDistSqr;
@@ -158,21 +166,19 @@ private:
 			}
 		}
 
-		if ( !pNearest )
-			return;
+		if ( pNearest )
+		{
+			Vector vecDir = ( pNearest->GetAbsOrigin() - vecOrigin ).Normalized();
 
-		Vector vecDir = pNearest->GetAbsOrigin() - vecOrigin;
-		VectorNormalize( vecDir );
+			QAngle angDir;
+			Vector vecUp;
+			AngleVectors( GetAbsAngles(), NULL, NULL, &vecUp );
+			VectorAngles( vecDir, vecUp, angDir );
 
-		Vector vecUp;
-		AngleVectors( GetAbsAngles(), NULL, NULL, &vecUp );
-
-		QAngle angDir;
-		VectorAngles( vecDir, vecUp, angDir );
-
-		float flDiff = AngleDiff( -angDir.y, m_flCurrentYaw );
-		m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, flDiff * gpGlobals->frametime / 180.0f * xen_plantlight_track_speed.GetFloat() );
-		SetPoseParameter( GetModelPtr(), m_iPoseFollowPlayer, m_flCurrentYaw );
+			float flDiff = AngleDiff( -angDir.y, m_flCurrentYaw );
+			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, xen_plantlight_track_speed.GetFloat() * ( flDiff * gpGlobals->frametime / 180.0f ) );
+			SetPoseParameter( GetModelPtr(), m_iPoseFollowPlayer, m_flCurrentYaw );
+		}
 	}
 
 	int				m_iActivityVariation;
@@ -312,17 +318,18 @@ void CNPCPlantLight::Think( void )
 
 	if ( m_intensityCurrent != m_intensityTargeted )
 	{
-		if ( m_intensityTargeted <= m_intensityCurrent )
-		{
-			m_intensityCurrent = m_intensityCurrent - ( gpGlobals->curtime - m_flLastIntensityTime ) * m_fLightIndensity;
-		}
-		else
+		if ( m_intensityTargeted > m_intensityCurrent )
 		{
 			m_intensityCurrent = m_intensityCurrent + m_fLightIndensity * 0.25f * ( gpGlobals->curtime - m_flLastIntensityTime );
 			if ( m_intensityCurrent > m_intensityTargeted )
 			{
 				m_intensityCurrent = m_intensityTargeted;
 			}
+		}
+		else
+		{
+			float flDelta = gpGlobals->curtime - m_flLastIntensityTime;
+			m_intensityCurrent = m_intensityCurrent - flDelta * m_fLightIndensity;
 		}
 	}
 
@@ -332,7 +339,7 @@ void CNPCPlantLight::Think( void )
 //-----------------------------------------------------------------------------
 bool CNPCPlantLight::QueryHearSound( CSound *pSound )
 {
-	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT | SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_DANGER | SOUND_PHYSICS_DANGER ) )
+	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
 	{
 		Frighten();
 	}
