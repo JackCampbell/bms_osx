@@ -5708,9 +5708,10 @@ void CNPC_Gonarch::LaunchMortar( void )
 	CBaseEntity *pTarget = m_hMortarSpitTarget;
 	if ( pTarget )
 	{
-		Vector vecTarget = pTarget->GetAbsOrigin();
-		myParams.m_flEnemyDist = ( vecTarget - GetAbsOrigin() ).Length();
+		Vector vecTargetOrigin = pTarget->GetAbsOrigin();
+		myParams.m_flEnemyDist = vecTargetOrigin.DistTo( GetAbsOrigin() );
 
+		Vector vecTarget = pTarget->GetAbsOrigin();
 		bool bResult;
 		if ( m_bMortarUnknown7578 )
 			bResult = CalculateSpitLocation_insta_quicker( idMortar, vecTarget, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
