@@ -77,7 +77,7 @@ int C_BlackMesaClientRagdoll::Restore( IRestore &restore )
 
 static inline bool IsReasonableVector( const Vector &vec )
 {
-	return vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+	return vec.IsValid();
 }
 
 static inline void ClampCoord( float &flValue )

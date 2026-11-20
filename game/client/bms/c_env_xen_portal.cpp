@@ -39,17 +39,6 @@ public:
 		m_flDieTime = 0.0f;
 	}
 
-	const Vector &GetPortalOrigin( void )
-	{
-		bool bValid = m_vecPortalOrigin.IsValid();
-		if ( m_vecPortalOrigin == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) || !bValid )
-		{
-			m_vecPortalOrigin = GetRenderOrigin();
-		}
-
-		return m_vecPortalOrigin;
-	}
-
 	virtual bool ShouldDraw( void )
 	{
 		return gpGlobals->curtime < m_flDieTime;
@@ -59,7 +48,10 @@ public:
 	{
 		if ( ShouldDraw() && PixelVisibility_IsAvailable() )
 		{
-			const Vector &vecOrigin = GetPortalOrigin();
+			if ( !m_vecPortalOrigin.IsValid() )
+			{
+				m_vecPortalOrigin = GetRenderOrigin();
+			}
 
 			CMatRenderContextPtr pRenderContext( materials );
 			pRenderContext->Flush();
@@ -68,7 +60,7 @@ public:
 			IMaterial *pMat = materials->FindMaterial( "effects/strider_pinch_dudv", TEXTURE_GROUP_CLIENT_EFFECTS );
 
 			pixelvis_queryparams_t params;
-			params.Init( vecOrigin, 4.0f );
+			params.Init( m_vecPortalOrigin, 4.0f );
 
 			IMaterialVar *pVar = pMat->FindVar( "$refractamount", NULL );
 			pVar->SetFloatValue( PixelVisibility_FractionVisible( params, &m_queryHandle ) * m_FXCoreAlpha.Interp( gpGlobals->curtime ) );
@@ -83,7 +75,7 @@ public:
 			float scaleX = ( sin2 * sin2 ) * 32.0f;
 
 			static color32 white = { 255, 255, 255, 255 };
-			DrawSpriteTangentSpace( vecOrigin, scale + scaleX, scale + scaleY, white );
+			DrawSpriteTangentSpace( m_vecPortalOrigin, scale + scaleX, scale + scaleY, white );
 		}
 
 		return 1;

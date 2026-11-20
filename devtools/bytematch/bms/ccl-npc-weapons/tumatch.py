@@ -21,7 +21,7 @@ import fnmatch_named as fm  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3d'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3e'
 VT = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-npc-weapons.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')
