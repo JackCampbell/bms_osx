@@ -107,6 +107,8 @@ EXTRA_SYS_LIBS = {
     "gameui": ["rpcrt4.lib"],
     "client_bms": ["rpcrt4.lib", "ws2_32.lib"],
     "server_bms": ["rpcrt4.lib"],
+    "dmxconvert": ["rpcrt4.lib"],
+    "studiomdl": ["rpcrt4.lib"],
 }
 # Extra WIN32 sources omitted from Linux-authored BMS VPCs (present in server_base.vpc [$WIN32])
 EXTRA_SOURCES = {

@@ -1,0 +1,207 @@
+diff --git a/gameui/OptionsSubVideo.cpp b/gameui/OptionsSubVideo.cpp
+index 8a46b283c..886b75855 100644
+--- a/gameui/OptionsSubVideo.cpp
++++ b/gameui/OptionsSubVideo.cpp
+@@ -351,13 +351,13 @@ public:
+ 		if ( m_pHDR->IsEnabled() )
+ 		{
+ 			ConVarRef mat_hdr_level( "mat_hdr_level" );
+-			if ( mat_hdr_level.GetInt() == 3 )
++			if ( mat_hdr_level.GetInt() != 3 )
+ 			{
+-				m_pHDR->SilentActivateItemByRow( 1 );
++				m_pHDR->SilentActivateItemByRow( 0 );
+ 			}
+ 			else
+ 			{
+-				m_pHDR->SilentActivateItemByRow( 0 );
++				m_pHDR->SilentActivateItemByRow( 1 );
+ 			}
+ 		}
+ 
+@@ -387,92 +387,14 @@ public:
+ 
+ 		m_pCSMDetail = new ComboBox( this, "CSMDetail", 7, false );
+ 		m_pCSMVram = new ComboBox( this, "CSMVram", 7, false );
+-		ConVarRef cl_csm_qualitymode( "cl_csm_qualitymode" );
+-		ConVarRef cl_csm_memoryusage( "cl_csm_memoryusage" );
+-		m_pCSMDetail->GetItemCount();
+-		ConVarRef r_flashlightdepthtexture( "r_flashlightdepthtexture" );
+-		bool bShadowDepthTextures = r_flashlightdepthtexture.GetBool() && materials->SupportsShadowDepthTextures();
+-		m_pCSMDetail->RemoveAll();
+-		m_pCSMDetail->AddItem( "#gameui_disabled", NULL );
+-		m_pCSMVram->RemoveAll();
+-		if ( bShadowDepthTextures )
+-		{
+-			m_pCSMDetail->AddItem( "#gameui_verylow", NULL );
+-			m_pCSMDetail->AddItem( "#gameui_low", NULL );
+-			m_pCSMDetail->AddItem( "#gameui_high", NULL );
+-			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+-			if ( mat_unlock_gfx_highend_unsupported.GetInt() )
+-			{
+-				m_pCSMDetail->AddItem( "#gameui_veryhigh", NULL );
+-				m_pCSMDetail->AddItem( "#gameui_ultra", NULL );
+-			}
+-			else if ( cl_csm_qualitymode.GetInt() > 2 )
+-			{
+-				cl_csm_qualitymode.SetValue( 2 );
+-			}
+-			m_pCSMDetail->ActivateItem( cl_csm_qualitymode.GetInt() + 1 );
+-
+-			m_pCSMVram->AddItem( "#gameui_low", NULL );
+-			m_pCSMVram->AddItem( "#gameui_medium", NULL );
+-			m_pCSMVram->AddItem( "#gameui_high", NULL );
+-			m_pCSMVram->ActivateItem( cl_csm_memoryusage.GetInt() );
+-		}
+-		else
+-		{
+-			m_pCSMDetail->ActivateItem( 0 );
+-			m_pCSMVram->ActivateItem( 0 );
+-		}
++		RefreshCSMCombos( true );
+ 
+ 		m_pDLQDetail = new ComboBox( this, "DLQDetail", 7, false );
+-		ConVarRef nr_lights_quality( "nr_lights_quality" );
+-		m_pDLQDetail->RemoveAll();
+-		m_pDLQDetail->AddItem( "#gameui_verylow", NULL );
+-		m_pDLQDetail->AddItem( "#gameui_low", NULL );
+-		m_pDLQDetail->AddItem( "#gameui_medium", NULL );
+-		m_pDLQDetail->AddItem( "#gameui_high", NULL );
+-		m_pDLQDetail->AddItem( "#gameui_veryhigh", NULL );
+-		ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+-		if ( !mat_unlock_gfx_highend_unsupported.GetInt() )
+-		{
+-			if ( nr_lights_quality.GetInt() > 4 )
+-			{
+-				nr_lights_quality.SetValue( 4 );
+-			}
+-		}
+-		else
+-		{
+-			m_pDLQDetail->AddItem( "#GameUI_Insane", NULL );
+-			m_pDLQDetail->AddItem( "#GameUI_Insane2", NULL );
+-		}
+-		m_pDLQDetail->ActivateItem( nr_lights_quality.GetInt() );
++		RefreshDLQCombos( true );
+ 
+ 		m_pDSQDetail = new ComboBox( this, "DSQDetail", 7, false );
+ 		m_pDSVram = new ComboBox( this, "DSVram", 7, false );
+-		ConVarRef nr_shadow_active( "nr_shadow_active" );
+-		ConVarRef nr_shadow_quality( "nr_shadow_quality" );
+-		ConVarRef nr_shadow_res( "nr_shadow_res" );
+-		m_pDSQDetail->RemoveAll();
+-		m_pDSQDetail->AddItem( "#gameui_disabled", NULL );
+-		m_pDSQDetail->AddItem( "#gameui_verylow", NULL );
+-		m_pDSQDetail->AddItem( "#gameui_low", NULL );
+-		m_pDSQDetail->AddItem( "#gameui_medium", NULL );
+-		m_pDSQDetail->AddItem( "#gameui_high", NULL );
+-		m_pDSVram->RemoveAll();
+-		m_pDSVram->AddItem( "#gameui_verylow", NULL );
+-		m_pDSVram->AddItem( "#gameui_low", NULL );
+-		m_pDSVram->AddItem( "#gameui_medium", NULL );
+-		m_pDSVram->AddItem( "#gameui_high", NULL );
+-		ConVarRef nr_shadow_active_state( "nr_shadow_active" );
+-		if ( nr_shadow_active_state.GetInt() == 666 )
+-		{
+-			m_pDSQDetail->ActivateItem( nr_shadow_quality.GetInt() );
+-			m_pDSVram->ActivateItem( 3 - nr_shadow_res.GetInt() );
+-		}
+-		else
+-		{
+-			m_pDSQDetail->ActivateItem( 0 );
+-			m_pDSVram->ActivateItem( 0 );
+-		}
++		RefreshDSQCombos( true );
+ 
+ 		LoadControlSettings( "resource/OptionsSubVideoAdvancedDlg.res" );
+ 		MoveToCenterOfScreen();
+@@ -550,18 +472,18 @@ public:
+ 		ConVarRef cl_csm_qualitymode( "cl_csm_qualitymode" );
+ 		ConVarRef cl_csm_memoryusage( "cl_csm_memoryusage" );
+ 		bool bWasEnabled = m_pCSMDetail->GetItemCount() > 1;
+-		bool bEnabled;
++		int bShadowDepth;
+ 		if ( bInit )
+ 		{
+-			ConVarRef r_flashlightdepthtexture( "r_flashlightdepthtexture" );
+-			bEnabled = r_flashlightdepthtexture.GetBool() && materials->SupportsShadowDepthTextures();
++			bShadowDepth = ConVarRef( "r_flashlightdepthtexture" ).GetInt() != 0;
+ 		}
+ 		else
+ 		{
+-			bEnabled = m_pShadowDetail->GetActiveItem() == 2 && materials->SupportsShadowDepthTextures();
++			bShadowDepth = m_pShadowDetail->GetActiveItem() == 2;
+ 		}
++		bool bEnabled = bShadowDepth && materials->SupportsShadowDepthTextures();
+ 
+-		if ( !bInit && bWasEnabled == bEnabled )
++		if ( bWasEnabled == bEnabled && !bInit )
+ 			return;
+ 
+ 		m_pCSMDetail->RemoveAll();
+@@ -572,8 +494,7 @@ public:
+ 			m_pCSMDetail->AddItem( "#gameui_verylow", NULL );
+ 			m_pCSMDetail->AddItem( "#gameui_low", NULL );
+ 			m_pCSMDetail->AddItem( "#gameui_high", NULL );
+-			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
+-			if ( mat_unlock_gfx_highend_unsupported.GetInt() )
++			if ( ConVarRef( "mat_unlock_gfx_highend_unsupported" ).GetInt() )
+ 			{
+ 				m_pCSMDetail->AddItem( "#gameui_veryhigh", NULL );
+ 				m_pCSMDetail->AddItem( "#gameui_ultra", NULL );
+@@ -596,6 +517,55 @@ public:
+ 		}
+ 	}
+ 
++	void RefreshDLQCombos( bool bInit )
++	{
++		ConVarRef nr_lights_quality( "nr_lights_quality" );
++		m_pDLQDetail->RemoveAll();
++		m_pDLQDetail->AddItem( "#gameui_verylow", NULL );
++		m_pDLQDetail->AddItem( "#gameui_low", NULL );
++		m_pDLQDetail->AddItem( "#gameui_medium", NULL );
++		m_pDLQDetail->AddItem( "#gameui_high", NULL );
++		m_pDLQDetail->AddItem( "#gameui_veryhigh", NULL );
++		if ( ConVarRef( "mat_unlock_gfx_highend_unsupported" ).GetInt() )
++		{
++			m_pDLQDetail->AddItem( "#GameUI_Insane", NULL );
++			m_pDLQDetail->AddItem( "#GameUI_Insane2", NULL );
++		}
++		else if ( nr_lights_quality.GetInt() > 4 )
++		{
++			nr_lights_quality.SetValue( 4 );
++		}
++		m_pDLQDetail->ActivateItem( nr_lights_quality.GetInt() );
++	}
++
++	void RefreshDSQCombos( bool bInit )
++	{
++		ConVarRef nr_shadow_active( "nr_shadow_active" );
++		ConVarRef nr_shadow_quality( "nr_shadow_quality" );
++		ConVarRef nr_shadow_res( "nr_shadow_res" );
++		m_pDSQDetail->RemoveAll();
++		m_pDSQDetail->AddItem( "#gameui_disabled", NULL );
++		m_pDSQDetail->AddItem( "#gameui_verylow", NULL );
++		m_pDSQDetail->AddItem( "#gameui_low", NULL );
++		m_pDSQDetail->AddItem( "#gameui_medium", NULL );
++		m_pDSQDetail->AddItem( "#gameui_high", NULL );
++		m_pDSVram->RemoveAll();
++		m_pDSVram->AddItem( "#gameui_verylow", NULL );
++		m_pDSVram->AddItem( "#gameui_low", NULL );
++		m_pDSVram->AddItem( "#gameui_medium", NULL );
++		m_pDSVram->AddItem( "#gameui_high", NULL );
++		if ( ConVarRef( "nr_shadow_active" ).GetInt() != 666 )
++		{
++			m_pDSQDetail->ActivateItem( 0 );
++			m_pDSVram->ActivateItem( 0 );
++		}
++		else
++		{
++			m_pDSQDetail->ActivateItem( nr_shadow_quality.GetInt() );
++			m_pDSVram->ActivateItem( 3 - nr_shadow_res.GetInt() );
++		}
++	}
++
+ 	MESSAGE_FUNC_PTR( OnTextChanged, "TextChanged", panel )
+ 	{
+ 		if ( panel == m_pDXLevel && RequiresRestart() )

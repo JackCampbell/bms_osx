@@ -1,0 +1,53 @@
+diff --git a/datamodel/DmElementFramework.h b/datamodel/DmElementFramework.h
+index 6cb9098ca..e1e4f4183 100644
+--- a/datamodel/DmElementFramework.h
++++ b/datamodel/DmElementFramework.h
+@@ -31,6 +31,9 @@ public:
+ 	virtual void *QueryInterface( const char *pInterfaceName );
+ 	virtual InitReturnVal_t Init();
+ 	virtual void Shutdown();
++	virtual const AppSystemInfo_t *GetDependencies() { return NULL; }
++	virtual AppSystemTier_t GetTier() { return APP_SYSTEM_TIER_OTHER; }
++	virtual void Reconnect( CreateInterfaceFn factory, const char *pInterfaceName ) {}
+ 
+ 	// Methods of IDmElementFramework
+ 	virtual DmPhase_t GetPhase();
+diff --git a/movieobjects/dmemakefileutils.cpp b/movieobjects/dmemakefileutils.cpp
+index 5f206612d..f6987f2dc 100644
+--- a/movieobjects/dmemakefileutils.cpp
++++ b/movieobjects/dmemakefileutils.cpp
+@@ -30,7 +30,7 @@ IDmeMakefileUtils *GetDefaultDmeMakefileUtils()
+ //-----------------------------------------------------------------------------
+ // Constructor, destructor
+ //-----------------------------------------------------------------------------
+-CDmeMakefileUtils::CDmeMakefileUtils() : BaseClass( false )
++CDmeMakefileUtils::CDmeMakefileUtils() : BaseClass()
+ {
+ 	m_CompilationStep = NOT_COMPILING;
+ 	m_hCompileProcess = PROCESS_HANDLE_INVALID;
+diff --git a/utils/studiomdl/studiomdl.h b/utils/studiomdl/studiomdl.h
+index 413860e87..c62d4cf62 100644
+--- a/utils/studiomdl/studiomdl.h
++++ b/utils/studiomdl/studiomdl.h
+@@ -695,6 +695,11 @@ struct s_autolayer_t
+ };
+ 
+ 
++struct s_activitymodifier_t
++{
++	char name[MAXSTUDIONAME];
++};
++
+ class s_sequence_t
+ {
+ public:
+@@ -708,6 +713,9 @@ public:
+ 	int				activity;
+ 	int				actweight;
+ 
++	int				numactivitymodifiers;
++	s_activitymodifier_t activitymodifier[64];
++
+ 	int				numevents;
+ 	s_event_t		event[MAXSTUDIOEVENTS];
+ 
