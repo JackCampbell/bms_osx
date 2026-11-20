@@ -990,7 +990,7 @@ void CBasePlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &v
 		if ( bShouldBleed )
 #endif
 		{
-			SpawnBlood(ptr->endpos, vecDir, BloodColor(), info.GetDamage());// a little surface blood.
+			UTIL_BloodDrips( ptr->endpos, vecDir, BloodColor(), info.GetDamage(), this );// a little surface blood.
 			TraceBleed( info.GetDamage(), vecDir, ptr, info.GetDamageType() );
 		}
 

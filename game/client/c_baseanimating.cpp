@@ -801,7 +801,11 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 	float flDuration = start.flDuration;
 	if ( flDuration <= 0.0f )
 	{
-		if ( !IsRagdoll() )
+		if ( IsRagdoll() )
+		{
+			flDuration = MDLDETAILFX_RAGDOLL_TIME;
+		}
+		else
 		{
 			switch ( m_mdlDetailFx.nType )
 			{
@@ -815,10 +819,6 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 				flDuration = cl_mdldetailfx_blood_time.GetFloat();
 				break;
 			}
-		}
-		else
-		{
-			flDuration = MDLDETAILFX_RAGDOLL_TIME;
 		}
 	}
 
@@ -5042,10 +5042,12 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 
 	for ( int i = 0; i < 3; i++ )
 	{
-		pRagdoll->m_ModulationColors[i].r = params.unknown10[i][0];
-		pRagdoll->m_ModulationColors[i].g = params.unknown10[i][1];
-		pRagdoll->m_ModulationColors[i].b = params.unknown10[i][2];
-		pRagdoll->m_ModulationColors[i].a = params.unknown10[i][3];
+		color32 c;
+		c.r = params.unknown10[i][0];
+		c.g = params.unknown10[i][1];
+		c.b = params.unknown10[i][2];
+		c.a = params.unknown10[i][3];
+		pRagdoll->m_ModulationColors[i] = c;
 	}
 
 	matrix3x4_t boneDelta0[MAXSTUDIOBONES];
@@ -5066,7 +5068,7 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 		Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
 				 pRagdoll, bInitBoneArrays, bInitAsClient );
 		ClientEntityList().AddToDeleteList( pRagdoll );
-		return NULL;
+		pRagdoll = NULL;
 	}
 
 	return pRagdoll;

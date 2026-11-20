@@ -374,7 +374,8 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 		KeyValues *pSubPhases = m_pPhase->FindKey( "SubPhases" );
 		if ( pSubPhases )
 		{
-			for ( KeyValues *pSub = pSubPhases->GetFirstSubKey(); pSub; pSub = pSub->GetNextKey() )
+			KeyValues *pSub = pSubPhases->GetFirstSubKey();
+			while ( pSub )
 			{
 				KeyValues *pData = new KeyValues( "data" );
 				pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
@@ -384,6 +385,7 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 				int iItem = pPanel->AddItem( 0, pData );
 				pPanel->SetItemFont( iItem, hItemFont );
 				pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
+				pSub = pSub->GetNextKey();
 				pData->deleteThis();
 			}
 		}

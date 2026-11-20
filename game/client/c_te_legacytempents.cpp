@@ -1132,17 +1132,22 @@ void CTempEnts::PhysicsProp( int modelindex, int skin, const Vector& pos, const 
 
 	if ( flags & 2 )
 	{
-		if ( BlackMesaGibManager()->ShouldSuppressGib( pEntity, 0 ) || !pEntity->Initialize() )
+		if ( BlackMesaGibManager()->ShouldSuppressGib( pEntity, 0 ) )
 		{
 			ClientEntityList().AddToDeleteList( pEntity );
 			return;
 		}
-		BlackMesaGibManager()->AddGib( pEntity, 0 );
 	}
-	else if ( !pEntity->Initialize() )
+
+	if ( !pEntity->Initialize() )
 	{
 		ClientEntityList().AddToDeleteList( pEntity );
 		return;
+	}
+
+	if ( flags & 2 )
+	{
+		BlackMesaGibManager()->AddGib( pEntity, 0 );
 	}
 
 	IPhysicsObject *pPhysicsObject = pEntity->VPhysicsGetObject();

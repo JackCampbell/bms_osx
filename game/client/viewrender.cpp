@@ -2918,11 +2918,7 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 
 		CRefPtr<CSimpleWorldView> pNoWaterView = new CSimpleWorldView( this );
 		pNoWaterView->Setup( viewIn, nClearFlags, bDrawSkybox, fogVolumeInfo, info, pCustomVisibility );
-		if ( bMonitorView && !g_NewRenderer.m_bUnknown425 )
-		{
-			V_memset( pNoWaterView->m_bUnknownFlags, 0, sizeof( pNoWaterView->m_bUnknownFlags ) );
-		}
-		else
+		if ( !bMonitorView || g_NewRenderer.m_bUnknown425 )
 		{
 			pNoWaterView->EnableGBuffer();
 			pNoWaterView->m_bUnknownFlags[5] = true;
@@ -2938,6 +2934,10 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 				pNoWaterView->m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
 				pNoWaterView->m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
 			}
+		}
+		else
+		{
+			V_memset( pNoWaterView->m_bUnknownFlags, 0, sizeof( pNoWaterView->m_bUnknownFlags ) );
 		}
 		AddViewToScene( pNoWaterView );
 		return;
@@ -5688,7 +5688,7 @@ void CShadowCSMDepthView::Draw()
 	MDLCACHE_CRITICAL_SECTION();
 
 	unsigned int nViewKey = ( ( (unsigned int)x >> 6 ) & 0xff ) | ( ( ( (unsigned int)y >> 6 ) & 0xff ) << 8 ) | ( ( ( (unsigned int)width >> 6 ) & 0xff ) << 16 ) | ( ( (unsigned int)height >> 6 ) << 24 );
-	OcclusionTrackerBeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
+	OcclusionTracker()->BeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
 
 	bool bRenderWorld = m_bRenderWorld && cl_csm_world_shadows.GetBool() && cl_csm_shadows.GetBool();
 
@@ -5766,7 +5766,8 @@ void CShadowDepthNextGenView::Draw()
 
 	pRenderContext->ClearColor4ub( 0xFF, 0xFF, 0xFF, 0xFF );
 
-	render->Push3DView( pRenderContext, (*this), m_bClear ? ( VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH ) : 0, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
+	int nClearFlags = m_bClear ? ( VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH ) : 0;
+	render->Push3DView( pRenderContext, (*this), nClearFlags, m_pRenderTarget, GetFrustum(), m_pDepthTexture );
 
 	SetupCurrentView( origin, angles, VIEW_SSAO );
 
@@ -6989,22 +6990,20 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 
 	if ( nrdf_pp_debug.GetBool() )
 	{
-		switch ( viewID )
+		if ( viewID == VIEW_MAIN )
 		{
-		case VIEW_MAIN:
 			pRenderContext->ClearColor4ub( 255, 0, 0, 127 );
 			pRenderContext->ClearBuffers( true, true, true );
-			break;
-		case VIEW_NONE:
-			pRenderContext->ClearColor4ub( 0, 255, 0, 127 );
-			pRenderContext->ClearBuffers( true, true, true );
-			break;
-		case VIEW_REFRACTION:
+		}
+		else if ( viewID == VIEW_REFRACTION )
+		{
 			pRenderContext->ClearColor4ub( 0, 0, 255, 128 );
 			pRenderContext->ClearBuffers( true, true, true );
-			break;
-		default:
-			break;
+		}
+		else if ( viewID == VIEW_NONE )
+		{
+			pRenderContext->ClearColor4ub( 0, 255, 0, 127 );
+			pRenderContext->ClearBuffers( true, true, true );
 		}
 		pRenderContext->Flush();
 	}
