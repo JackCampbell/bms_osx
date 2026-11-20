@@ -3910,7 +3910,7 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	pRenderContext->Flush( true );
 }
 
-void CNewRenderer::RenderShadows()
+void CNewRenderer::RenderShadows( const CViewSetup &view )
 {
 	int nPasses;
 	CMatRenderContextPtr pRenderContext( materials );

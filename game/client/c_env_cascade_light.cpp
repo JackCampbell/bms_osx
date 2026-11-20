@@ -1336,7 +1336,7 @@ Vector CCascadeLightManager::GetShadowDirection()
 // bSetup indicates whether to execute once per frame setup code, do this in the buildlist (1st pass) pass only
 // Needed since this will get called twice on PS3 if 2 pass drawing is on
 // bSetup = true otherwise
-void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup, bool bSetup )
+void CCascadeLightManager::ComputeShadowDepthTextures( const CViewSetup &viewSetup )
 {
 	m_bUnknown992e = false;
 

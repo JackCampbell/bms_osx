@@ -548,7 +548,7 @@ public:	friend class CBaseWorldView;
 	static void UpdateWholeSceneStats();
 
 	// Shadow atlas updates of the frame (CViewRender::RenderView)
-	void	RenderShadows();
+	void	RenderShadows( const CViewSetup &view );
 
 	// Flashlight shadow map (IViewRender::UpdateDeferredShadowDepthTexture)
 	void	RenderFlashlightShadowMap();
@@ -557,7 +557,7 @@ public:	friend class CBaseWorldView;
 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
 
 private:
-	friend class CNewPostProcess; friend class CBlackMesaViewRender;
+	friend class CNewPostProcess; friend class CBlackMesaViewRender; friend class CViewRender;
 
 	void	SetupRendererCaps();
 	void	UpdateDebugLights();
