@@ -509,8 +509,11 @@ bool CAI_Expresser::Speak( AIConcept_t concept, const char *modifiers /*= NULL*/
 	bool spoke = SpeakDispatchResponse( concept, response, filter );
 	if ( pszOutResponseChosen )
 	{
-        const char *szResponse = response.GetResponsePtr();
-        Q_strncpy( pszOutResponseChosen, szResponse, bufsize );
+		if ( spoke )
+		{
+			const char *szResponse = response.GetResponsePtr();
+			Q_strncpy( pszOutResponseChosen, szResponse, bufsize );
+		}
 	}
 	
 	return spoke;

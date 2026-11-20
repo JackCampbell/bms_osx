@@ -141,10 +141,10 @@ REGISTER_SEND_PROXY_NON_MODIFIED_POINTER( SendProxy_SendPredictableId );
 #endif
 #endif
 
-LINK_ENTITY_TO_CLASS( beam, CBeam );
-
 // This table encodes the CBeam data.
 IMPLEMENT_NETWORKCLASS_ALIASED( Beam, DT_Beam )
+
+LINK_ENTITY_TO_CLASS( beam, CBeam );
 
 #if !defined( NO_ENTITY_PREDICTION )
 BEGIN_NETWORK_TABLE_NOBASE( CBeam, DT_BeamPredictableId )
