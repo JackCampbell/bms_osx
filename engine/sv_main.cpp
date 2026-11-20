@@ -2752,7 +2752,7 @@ bool SV_IsSimulating( void )
 			return false;
 
 		// Don't simulate in single player if console is down or the bug UI is active and we're in a game 
-		if ( cl.IsActive() && ( Con_IsVisible() || EngineVGui()->ShouldPause() ) )
+		if ( cl.IsActive() && EngineVGui()->ShouldPause() )
 			return false;
 	}
 #endif //SWDS

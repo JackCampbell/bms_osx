@@ -1079,6 +1079,7 @@ void SetupNewBindings()
 			if ( !::Key_BindingForKey( bcCurButton ) )
 			{
 				// Yes - use it.
+				char szBindCmd[ 256 ];
 				V_snprintf( szBindCmd, sizeof( szBindCmd ), "bind \"%s\" \"%s\"", g_pInputSystem->ButtonCodeToString( bcCurButton ), pBinding );
 				Cbuf_AddText( szBindCmd );
 				bFound = true;
@@ -3923,7 +3924,7 @@ void Host_PostInit()
 
 #if defined( LINUX )
 	const char en_US[] = "en_US.UTF-8";
-	const char *CurrentLocale = setlocale( LC_ALL, NULL );
+	const char *CurrentLocale = setlocale( LC_ALL, en_US );
 	if ( !CurrentLocale )
 		CurrentLocale = "c";
 	if ( Q_stricmp( CurrentLocale, en_US ) )

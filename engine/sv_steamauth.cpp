@@ -85,16 +85,6 @@ static void MsgAndLog( const char *fmt, ... )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: singleton accessor
-//-----------------------------------------------------------------------------
-static CSteam3Server s_Steam3Server;
-CSteam3Server  &Steam3Server()
-{
-	return s_Steam3Server;
-}
-
-
-//-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
 CSteam3Server::CSteam3Server() 
@@ -297,7 +287,8 @@ bool CSteam3Server::InitializeUGC()
 	{
 		AppId_t nAppID = GetSteamInfIDVersionInfo().AppID;
 		g_pFullFileSystem->RelativePathToFullPath( "addons/workshop", "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
-		if ( SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath ) )
+		bool bRes = SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath );
+		if ( bRes )
 		{
 			MsgAndLog( "    Workshop initialized successfully.\n" );
 			m_bWorkshopInitialized = true;
@@ -321,7 +312,8 @@ bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
 	uint64 nSizeOnDisk = 0;
 	uint32 nTimeStamp = 0;
 	char szFolder[MAX_PATH] = { 0 };
-	if ( SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+	bool bRes = SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp );
+	if ( bRes )
 	{
 		if ( g_pFullFileSystem->IsDirectory( szFolder ) )
 		{
@@ -863,9 +855,6 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, n
 	case k_EBeginAuthSessionResultExpiredTicket:
 		WarningAndLog("S3: Client connected with expired ticket: UserID: %x\n", unUserID );
 		return false;
-	default:
-		WarningAndLog("S3: Client failed auth session for unknown reason. UserID: %x\n", unUserID );
-		return false;
 	}
 
 	// first checks ok, we know now the SteamID
@@ -1133,12 +1122,20 @@ static void sv_setsteamaccount_f( const CCommand &args )
 	Steam3Server().SetAccount( args[1] );
 }
 
-static ConCommand sv_setsteamaccount( "sv_setsteamaccount", sv_setsteamaccount_f, "token\nSet game server account token to use for logging in to a persistent game server account", 0 );
-
-
 static void sv_setsteamgroup_f( IConVar *pConVar, const char *pOldString, float flOldValue );
 
 ConVar			sv_steamgroup( "sv_steamgroup", "", FCVAR_NOTIFY, "The ID of the steam group that this server belongs to. You can find your group's ID on the admin profile page in the steam community.", sv_setsteamgroup_f );
+
+static ConCommand sv_setsteamaccount( "sv_setsteamaccount", sv_setsteamaccount_f, "token\nSet game server account token to use for logging in to a persistent game server account", 0 );
+
+//-----------------------------------------------------------------------------
+// Purpose: singleton accessor
+//-----------------------------------------------------------------------------
+static CSteam3Server s_Steam3Server;
+CSteam3Server  &Steam3Server()
+{
+	return s_Steam3Server;
+}
 
 
 void CSteam3Server::UpdateGroupSteamID( bool bForce )
@@ -1195,24 +1192,25 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 	MsgAndLog( "%d workshop addons requested.\n", m_vecSubscribedFileIDs.Count() );
 
 	bool bResult = true;
-	for ( PublishedFileId_t nFileID : m_vecSubscribedFileIDs )
+	for ( const PublishedFileId_t &nFileID : m_vecSubscribedFileIDs )
 	{
 		uint32 nItemState = SteamGameServerUGC()->GetItemState( nFileID );
-		if ( ( nItemState & ( k_EItemStateInstalled | k_EItemStateNeedsUpdate ) ) == k_EItemStateInstalled )
+		if ( !( nItemState & k_EItemStateInstalled ) || ( nItemState & k_EItemStateNeedsUpdate ) )
 		{
-			if ( ( nItemState & k_EItemStateInstalled ) && !AddUGCToSearchPath( nFileID ) )
+			if ( SteamGameServerUGC()->DownloadItem( nFileID, false ) )
 			{
+				MsgAndLog( "Downloading workshop item %llu..\n", nFileID );
+			}
+			else
+			{
+				WarningAndLog( "Failed to download workshop item %llu!\n", nFileID );
 				bResult = false;
 			}
 		}
-		else if ( SteamGameServerUGC()->DownloadItem( nFileID, false ) )
+		else if ( nItemState & k_EItemStateInstalled )
 		{
-			MsgAndLog( "Downloading workshop item %llu..\n", nFileID );
-		}
-		else
-		{
-			WarningAndLog( "Failed to download workshop item %llu!\n", nFileID );
-			bResult = false;
+			if ( !AddUGCToSearchPath( nFileID ) )
+				bResult = false;
 		}
 	}
 

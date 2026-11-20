@@ -1358,7 +1358,8 @@ void CStaticPropMgr::UnserializeModels( CUtlBuffer& buf )
 			case 5: UnserializeLump<StaticPropLumpV5_t>(&lump, buf); break;
 			case 6: UnserializeLump<StaticPropLumpV6_t>(&lump, buf); break;
 			case 7: // Falls down to version 10. We promoted TF to version 10 to deal with SFM. 
-			case 10: UnserializeLump<StaticPropLump_t>(&lump, buf); break;
+			case 10: UnserializeLump<StaticPropLumpV10_t>(&lump, buf); break;
+			case 11: UnserializeLump<StaticPropLump_t>(&lump, buf); break;
 
 				break;
 			default:

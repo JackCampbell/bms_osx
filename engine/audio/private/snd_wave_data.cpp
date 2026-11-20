@@ -23,7 +23,7 @@ extern double realtime;
 
 // console streaming buffer implementation, appropriate for high latency and low memory
 // shift this many buffers through the wave
-#define STREAM_BUFFER_COUNT		2
+#define STREAM_BUFFER_COUNT		4
 // duration of audio samples per buffer, 200ms is 2x the worst frame rate (10Hz)
 // the engine then has at least 400ms to deliver a new buffer or pop (assuming 2 buffers)
 #define STREAM_BUFFER_TIME		0.200f
@@ -37,7 +37,7 @@ extern double realtime;
 // Force a small cache for debugging cache issues.
 // #define FORCE_SMALL_MEMORY_CACHE_SIZE	( 6 * 1024 * 1024 )
 
-#define DEFAULT_WAV_MEMORY_CACHE ( 16 * 1024 * 1024 )
+#define DEFAULT_WAV_MEMORY_CACHE ( 128 * 1024 * 1024 )
 #define DEFAULT_XBOX_WAV_MEMORY_CACHE ( 16 * 1024 * 1024 )
 #define TF_XBOX_WAV_MEMORY_CACHE ( 24 * 1024 * 1024 ) // Team Fortress uses a larger cache
 
@@ -1625,6 +1625,8 @@ bool CAsyncWavDataCache::IsDataLoadInProgress( memhandle_t handle )
 //-----------------------------------------------------------------------------
 void CAsyncWavDataCache::Flush()
 {
+	if ( !m_bInitialized )
+		return;
 	GetCacheSection()->Flush();
 	SpewMemoryUsage( 0 );
 }

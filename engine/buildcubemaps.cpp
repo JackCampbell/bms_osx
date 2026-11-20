@@ -427,6 +427,8 @@ static void WriteLightProbe( const char *pBasePath, const LightingState_t& state
 		CDmxElement* pLight = CreateDmxElement( "DmeElement" );
 		lights.AddToTail( pLight );
 
+		CDmxElementModifyScope modify( pLight );
+
 		const dworldlight_t &wl = *state.locallight[i];
 
 		pLight->SetValue( "color", wl.intensity );
@@ -773,13 +775,8 @@ static void AddSampleToBSPFile( bool bHDR, mcubemapsample_t *pSample, const char
 		return;
 
 	char textureName[MAX_PATH] = { 0 };
-	const char *pHDRExtension = "";
-	if( bHDR )
-	{
-		pHDRExtension = ".hdr";
-	}
 	Q_snprintf( textureName, sizeof( textureName ), "%s/c%d_%d_%d%s.vtf", matDir, ( int )pSample->origin[0],
-	            ( int )pSample->origin[1], ( int )pSample->origin[2], pHDRExtension );
+	            ( int )pSample->origin[1], ( int )pSample->origin[2], bHDR ? "_hdr" : "" );
 	char localPath[MAX_PATH] = { 0 };
 	if ( !g_pFileSystem->RelativePathToFullPath_safe( textureName, "DEFAULT_WRITE_PATH", localPath ) || !*localPath )
 	{
@@ -787,8 +784,11 @@ static void AddSampleToBSPFile( bool bHDR, mcubemapsample_t *pSample, const char
 	}
 	else
 	{
+		char bspTextureName[512];
+		Q_snprintf( bspTextureName, sizeof( bspTextureName ), "%s/c%d_%d_%d%s.vtf", matDir, ( int )pSample->origin[0],
+		            ( int )pSample->origin[1], ( int )pSample->origin[2], bHDR ? ".hdr" : "" );
 		Q_FixSlashes( localPath );
-		iBSPPack->AddFileToPack( textureName, localPath );
+		iBSPPack->AddFileToPack( bspTextureName, localPath );
 	}
 	g_pFileSystem->RemoveFile( textureName, "DEFAULT_WRITE_PATH" );
 }
@@ -1002,8 +1002,6 @@ void R_BuildCubemapSamples( int numIterations )
 			drawMRMModelsCVar.SetValue( 0 );
 		}
 
-		bool bOldLightSpritesActive = ActivateLightSprites( true );
-
 		// load the vtex dll
 		CSysModule *pModule;
 		IVTex *ivt = VTex_Load( &pModule );
@@ -1043,6 +1041,7 @@ void R_BuildCubemapSamples( int numIterations )
 		}
 
 		bool bSupportsHDR = g_pMaterialSystemHardwareConfig->GetHDRType() != HDR_TYPE_NONE;
+		const char *pHDRExtension = bSupportsHDR ? "_hdr" : "";
 
 		for( i = 0; i < pWorldModel->brush.pShared->m_nCubemapSamples; i++ )
 		{
@@ -1050,15 +1049,13 @@ void R_BuildCubemapSamples( int numIterations )
 			mcubemapsample_t  *pCubemapSample = &pWorldModel->brush.pShared->m_pCubemapSamples[i];
 
 			char pVTFName[ MAX_PATH ];
-			Q_snprintf( pVTFName, sizeof( pVTFName ), "%s/c%d_%d_%d", pMaterialSrcDir, 
+			Q_snprintf( pVTFName, sizeof( pVTFName ), "%s/c%d_%d_%d%s", pMaterialSrcDir, 
 				( int )pCubemapSample->origin[0], ( int )pCubemapSample->origin[1],	
-				( int )pCubemapSample->origin[2] );
+				( int )pCubemapSample->origin[2], pHDRExtension );
 
 			int nTgaSize = ( pCubemapSample->size == 0 ) ? mat_envmaptgasize.GetInt() : 1 << ( pCubemapSample->size-1 );
 			BuildSingleCubemap( pVTFName, pCubemapSample->origin, nTgaSize, bSupportsHDR, gameDir, ivt );
 		}
-
-		ActivateLightSprites( bOldLightSpritesActive );
 
 		VTex_Unload( pModule );
 

@@ -22,6 +22,7 @@
 #include "host.h"
 #include "fmtstr.h"
 #include "vgui_baseui_interface.h"
+#include "mathlib/vector4d.h"
 
 #ifndef DEDICATED
 #include "screen.h"

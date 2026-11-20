@@ -162,7 +162,7 @@ bool BuildGeneralMapList( CUtlVector<maplist_map_t> *aMaps, bool bUseMapListFile
 			// ensure validity
 			char szMapFile[64] = { 0 };
 			V_snprintf( szMapFile, sizeof( szMapFile ), "maps/%s.bsp", pMapName );
-			if (g_pVEngineServer->IsMapValid( szMapFile ))
+			if (g_pVEngineServer->IsMapValid( pMapName ))
 			{
 				// add to list
 				maplist_map_t newMap;
@@ -202,7 +202,7 @@ bool BuildGeneralMapList( CUtlVector<maplist_map_t> *aMaps, bool bUseMapListFile
 				// ensure validity
 				char szMapFile[64] = { 0 };
 				V_snprintf( szMapFile, sizeof( szMapFile ), "maps/%s.bsp", sz );
-				if (!g_pVEngineServer->IsMapValid( szMapFile ))
+				if (!g_pVEngineServer->IsMapValid( sz ))
 					continue;
 
 				// add to list
@@ -247,7 +247,7 @@ bool BuildGeneralMapList( CUtlVector<maplist_map_t> *aMaps, bool bUseMapListFile
 							// ensure validity
 							char szMapFile[64] = { 0 };
 							V_snprintf( szMapFile, sizeof( szMapFile ), "maps/%s.bsp", szMap );
-							if (!g_pVEngineServer->IsMapValid( szMapFile ))
+							if (!g_pVEngineServer->IsMapValid( szMap ))
 								continue;
 
 							// Any more tokens on this line?

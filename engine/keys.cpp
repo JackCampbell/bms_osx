@@ -692,7 +692,8 @@ static bool FilterKey( const InputEvent_t &event, KeyUpTarget_t target, FilterKe
 		if ( bFiltered )
 		{
 			Assert( s_pKeyInfo[code].m_nKeyUpTarget == KEY_UP_ANYTARGET );
-			s_pKeyInfo[code].m_nKeyUpTarget = target;
+			if ( code != s_toggleConsoleKeyCode )
+				s_pKeyInfo[code].m_nKeyUpTarget = target;
 		}
 	}
 	else // Up case

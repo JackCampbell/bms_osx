@@ -7,6 +7,7 @@
 #include <tier0/dbg.h>
 #include <vstdlib/random.h>
 #include "cdll_int.h"
+#include "mathlib/vector4d.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"

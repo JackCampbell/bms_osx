@@ -1944,14 +1944,21 @@ bool CModAppSystemGroup::Create()
 {
 #ifndef SWDS
 	if ( !IsServerOnly() )
-{
+	{
 		if ( !ClientDLL_Load() )
-	return false;
-}
+			return false;
+		ClientDLL_Connect();
+	}
 #endif 
 
 	if ( !ServerDLL_Load( IsServerOnly() ) )
+	{
+#ifndef SWDS
+		if ( !IsServerOnly() )
+			ClientDLL_Disconnect();
+#endif
 		return false;
+	}
 
 	IClientDLLSharedAppSystems *clientSharedSystems = 0;
 

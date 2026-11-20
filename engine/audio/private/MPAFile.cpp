@@ -12,7 +12,7 @@
 #include "soundchars.h"
 #include "tier1/utlrbtree.h"
 
-#include "memdbgon.h"
+//#include "memdbgon.h"
 
 extern IFileSystem *g_pFullFileSystem;
 

@@ -4625,27 +4625,19 @@ bool CModelRender::RecomputeStaticLighting( ModelInstanceHandle_t handle )
 	ModelInstance_t& instance = m_ModelInstances[handle];
 	Assert( modelloader->IsLoaded( instance.m_pModel ) && ( instance.m_pModel->type == mod_studio ) );
 
-	// get data, possibly delayed due to async
-	studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( instance.m_pModel->studio );
-	if ( !pStudioHdr )
+	if ( instance.m_pModel->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP )
 	{
-		// data not available
-		return false;
-	}
+		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
+		{
+			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
+		}
 
-	if ( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP )
-	{
 		// get data, possibly delayed due to async
 		studiohwdata_t *pStudioHWData = g_pMDLCache->GetHardwareData( instance.m_pModel->studio );
 		if ( !pStudioHWData )
 		{
 			// data not available
 			return false;
-		}
-
-		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
-		{
-			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
 		}
 
 		return UpdateStaticPropColorData( instance.m_pRenderable->GetIClientUnknown(), handle );

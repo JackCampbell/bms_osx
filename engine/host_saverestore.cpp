@@ -3185,10 +3185,12 @@ static void LoadSaveGame( const char *savename )
 	GetTestScriptMgr()->SetWaitCheckPoint( "load_game" );
 
 	// if we're not currently in a game, show progress
-	if ( !sv.IsActive() || sv.IsLevelMainMenuBackground() )
+	extern bool scr_drawloading;
+	if ( ( !sv.IsActive() || sv.IsLevelMainMenuBackground() ) && !scr_drawloading )
 	{
 		EngineVGui()->EnabledProgressBarForNextLoad();
 	}
+#line 3192
 
 	// Put up loading plaque
 	SCR_BeginLoadingPlaque( NULL, false, true );
