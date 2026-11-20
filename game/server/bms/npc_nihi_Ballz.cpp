@@ -286,9 +286,17 @@ CNihiBallz *CNihiBallz::Shoot( CBaseEntity *pOwner, Vector vecOrigin, NihiBallzP
 			pBall->m_fSinThetaScale = RandomFloat( 10.0f, 20.0f );
 			pBall->m_fCosThetaScale = RandomFloat( 10.0f, 20.0f );
 		}
+
+#ifdef _MSC_VER
+		return pBall;
+	}
+
+	return NULL;
+#else
 	}
 
 	return pBall;
+#endif
 }
 
 //-----------------------------------------------------------------------------

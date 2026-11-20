@@ -715,8 +715,12 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tShieldColorFire.Set( colPrepToFire );
 
 			m_fColImpactDelta = 0.0f;
+#ifdef _MSC_VER
+			m_bPrepToFire = true;
+#else
 			if ( !m_bPrepToFire )
 				m_bPrepToFire.GetForModify() = true;
+#endif
 			m_fPrepToFireRadius = 0.0f;
 
 			for ( int i = 0; i < m_listBallz.Count(); i++ )
@@ -802,8 +806,12 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tShieldColor.Set( color );
 
 			m_fColImpactDelta = 0.0f;
+#ifdef _MSC_VER
+			m_bPrepToFire = true;
+#else
 			if ( !m_bPrepToFire )
 				m_bPrepToFire.GetForModify() = true;
+#endif
 			m_fPrepToFireRadius = 0.0f;
 		}
 		else

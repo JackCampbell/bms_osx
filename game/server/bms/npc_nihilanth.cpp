@@ -2659,8 +2659,12 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			m_pLightL->m_tColor.SetA( 255 );
 			m_pLightL->m_fRange = flRange;
 			m_pLightL->m_fIntensity = flIntensity;
+#ifdef _MSC_VER
+			m_pLightL->m_bEnabled = true;
+#else
 			if ( !m_pLightL->m_bEnabled )
 				m_pLightL->m_bEnabled.GetForModify() = true;
+#endif
 		}
 
 		if ( m_pLightR )
@@ -2671,8 +2675,12 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			m_pLightR->m_tColor.SetA( 255 );
 			m_pLightR->m_fRange = flRange;
 			m_pLightR->m_fIntensity = flIntensity;
+#ifdef _MSC_VER
+			m_pLightR->m_bEnabled = true;
+#else
 			if ( !m_pLightR->m_bEnabled )
 				m_pLightR->m_bEnabled.GetForModify() = true;
+#endif
 		}
 	}
 	else if ( nEvent == AE_NIHILANTH_LIGHT_OFF )
