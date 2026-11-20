@@ -260,6 +260,8 @@ void CBlackMesaScoreboardDialog::OnThink()
 	}
 }
 
+static inline int CheckScoreboardVisibleNeg( bool bVis );
+
 void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 {
 	if ( !m_hRowFont )
@@ -267,7 +269,7 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 
 	if ( bShow )
 	{
-		if ( BaseClass::IsVisible() )
+		if ( CheckScoreboardVisibleNeg( BaseClass::IsVisible() ) < 0 )
 			return;
 
 		Reset();
@@ -288,6 +290,11 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 	}
 }
 
+static inline int CheckScoreboardVisibleNeg( bool bVis )
+{
+	return bVis ? -1 : 0;
+}
+
 void CBlackMesaScoreboardDialog::ScrollToLocalPlayer()
 {
 	int listTall = m_pPlayerList->GetTall();
@@ -298,20 +305,26 @@ void CBlackMesaScoreboardDialog::ScrollToLocalPlayer()
 	m_iScrollOffset = clamp( m_iLocalPlayerY - ( listTall - BmsUI_YRes( 32 ) ) / 2, 0, m_iContentTall - listTall );
 }
 
+static inline int CheckWheelScrollNeg( bool bCanScroll );
+
 bool CBlackMesaScoreboardDialog::OnMouseWheel( int delta )
 {
 	int contentTall = m_iContentTall;
 	int listTall = m_pPlayerList->GetTall();
-	bool bVisible = IsVisible();
-	if ( bVisible )
-	{
-		int maxScroll = contentTall - listTall;
-		if ( maxScroll <= 0 )
-			return false;
+	if ( !IsVisible() )
+		return false;
 
-		m_iScrollOffset = clamp( m_iScrollOffset - BmsUI_YRes( 32 ) * delta * 3, 0, maxScroll );
-	}
-	return bVisible;
+	int maxScroll = contentTall - listTall;
+	if ( CheckWheelScrollNeg( maxScroll > 0 ) < 0 )
+		return false;
+
+	m_iScrollOffset = clamp( m_iScrollOffset - BmsUI_YRes( 32 ) * delta * 3, 0, maxScroll );
+	return true;
+}
+
+static inline int CheckWheelScrollNeg( bool bCanScroll )
+{
+	return bCanScroll ? 0 : -1;
 }
 
 void CBlackMesaScoreboardDialog::GetColumns( int wide, ScoreboardColumns_t &cols )
