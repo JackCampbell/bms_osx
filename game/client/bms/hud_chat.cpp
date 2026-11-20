@@ -657,7 +657,7 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 		if ( BmsUI_IsDeveloper( client ) && m_hBmsChatFont )
 		{
 			// leave room for the developer icon after the name
-			int nSpaceWide = MAX( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
+			int nSpaceWide = Max( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
 			int nIconWide = GetAvatarSize() + BmsUI_YRes( 4 ) * 2;
 
 			wchar_t wszName[256];
@@ -750,7 +750,7 @@ void CHudChat::PaintBackground( void )
 		return;
 
 	Color clrBg = GetBgColor();
-	float flAlpha = clamp( clrBg.a() * ( 1.0f / 255.0f ), 0.0f, 1.0f );
+	float flAlpha = clamp( clrBg.a() * ( 1.0f / 127.0f ), 0.0f, 1.0f );
 	if ( flAlpha > 0.0f )
 	{
 		Color clrTeam = GetLocalTeamColor();

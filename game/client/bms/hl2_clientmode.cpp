@@ -8,6 +8,7 @@
 #include "clientmode_bmsnormal.h"
 #include "panelmetaclassmgr.h"
 #include "hud.h"
+#include "hudelement.h"
 #include "hud_macros.h"
 #include "iinput.h"
 #include "ienginevgui.h"
@@ -15,6 +16,7 @@
 #include "spectatorgui.h"
 #include "viewport_panel_names.h"
 #include "c_bms_player.h"
+#include "cdll_bounded_cvars.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
 #include <vgui/IInput.h>
 #include <vgui_controls/AnimationController.h>
@@ -24,9 +26,6 @@
 #include "tier0/memdbgon.h"
 
 #define SCREEN_FILE		"scripts/vgui_screens.txt"
-
-// TU 210 (bms-ccl-shared)
-extern C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
 
 // TU 282 (scoreboard) and TU 285 (spectator panel): only what this file uses
 class CBlackMesaScoreboardDialog : public vgui::EditablePanel, public IViewPortPanel, public CGameEventListener
@@ -60,10 +59,6 @@ public:
 private:
 	byte	m_Data[0x200 - 0x1b0];
 };
-
-// game rules state reset on level change (owner unknown)
-extern int g_nBmsLevelChangeCount;
-extern bool g_bBmsLevelChangeFlag;
 
 // C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413) is missing from our headers
 FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
@@ -157,7 +152,7 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 {
 	if ( viewmodel_fov_override.GetFloat() < 0.0f )
 	{
-		C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer ? pPlayer->GetActiveBlackMesaWeapon() : NULL;
 		if ( !pWeapon )
 			return 75.0f;
@@ -418,10 +413,64 @@ void ClientModeBlackMesaNormal::Update()
 
 	BaseClass::Update();
 
-	// retail picks the Steam Controller action set here (TF2's ClientModeTFNormal::Update);
-	// our IInput has no action-set virtuals yet
-	C_BlackMesaPlayer *pLocalPlayer = GetLocalBlackMesaPlayer();
-	(void)pLocalPlayer;
+	C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+
+	// Pick the Steam Controller action set from the visible UI
+	if ( ::input->IsSteamControllerActive() )
+	{
+		bool bSpectatorActive = false;
+		bool bMenuActive = false;
+		bool bHudActive = false;
+
+		for ( int i = 0; i < m_pViewport->GetPanels().Count(); ++i )
+		{
+			IViewPortPanel *pPanel = m_pViewport->GetPanels()[i];
+			if ( pPanel && pPanel->IsVisible() )
+			{
+				GameActionSet_t actionSet = pPanel->GetPreferredActionSet();
+				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
+					bMenuActive = true;
+				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
+					bHudActive = true;
+				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
+					bSpectatorActive = true;
+			}
+		}
+
+		for ( int i = 0; i < gHUD.m_HudList.Count(); ++i )
+		{
+			CHudElement *pElement = gHUD.m_HudList[i];
+			if ( pElement && pElement->IsActive() )
+			{
+				GameActionSet_t actionSet = pElement->GetPreferredActionSet();
+				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
+					bMenuActive = true;
+				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
+					bHudActive = true;
+				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
+					bSpectatorActive = true;
+			}
+		}
+
+		if ( !engine->IsInGame() || !engine->IsConnected() || enginevgui->IsGameUIVisible() || bMenuActive )
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_MENUCONTROLS );
+		}
+		else if ( bHudActive )
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_IN_GAME_HUD );
+		}
+		else if ( bSpectatorActive || ( pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_SPECTATOR ) )
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_SPECTATOR );
+		}
+		else
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_FPSCONTROLS );
+		}
+
+		::input->SetGameActionSetFlags( GAME_ACTION_SET_FLAGS_NONE );
+	}
 
 	if ( !engine->IsInGame() )
 	{
@@ -457,15 +506,18 @@ void ClientModeBlackMesaNormal::FireGameEvent( IGameEvent *event )
 		int iUserID = event->GetInt( "userid", -1 );
 		int iItemID = event->GetInt( "itemid", -1 );
 		C_BasePlayer *pPlayer = UTIL_PlayerByUserId( iUserID );
-		if ( pPlayer && pPlayer->IsPlayer() && pPlayer == GetLocalOrObservedPlayer() )
+		if ( pPlayer )
 		{
-			if ( iItemID == 26 || iItemID == 22 )
+			if ( pPlayer->IsPlayer() && pPlayer == GetLocalOrObservedPlayer() )
 			{
-				m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
-			}
-			else if ( iItemID == 23 )
-			{
-				m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+				if ( iItemID == 26 || iItemID == 22 )
+				{
+					m_MedkitCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+				}
+				else if ( iItemID == 23 )
+				{
+					m_BatteryCCInterp.Init( 1.0f, 0.0f, 0.5f, INTERP_SPLINE );
+				}
 			}
 		}
 	}
@@ -531,11 +583,11 @@ public:
 	{
 		g_pClientMode->LevelInit( newmap );
 
-		if ( g_nBmsLevelChangeCount > 0 )
+		if ( g_nKillCamMode > OBS_MODE_NONE )
 		{
-			g_bBmsLevelChangeFlag = false;
+			g_bForceCLPredictOff = false;
 		}
-		g_nBmsLevelChangeCount = 0;
+		g_nKillCamMode = OBS_MODE_NONE;
 	}
 
 	virtual void	LevelShutdown( void )

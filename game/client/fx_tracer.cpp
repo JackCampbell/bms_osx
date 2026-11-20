@@ -83,7 +83,7 @@ Vector GetTracerOrigin( const CEffectData &data )
 
 	Vector vecDir;
 	VectorSubtract( data.m_vOrigin, data.m_vStart, vecDir );
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 	VectorMA( vecStart, TRACER_START_OFFSET, vecDir, vecStart );
 
 	return vecStart;

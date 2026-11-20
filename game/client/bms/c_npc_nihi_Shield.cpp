@@ -185,43 +185,45 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 		BaseClass::ReceiveMessage( classID, msg );
 		return;
 	}
-
-	if ( msg.ReadByte() != 0 )
-		return;
-
-	int nIndex = msg.ReadLong();
-	C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( nIndex ) );
-	if ( !pEnt )
-		return;
-
-	Vector vecEndPos;
-	msg.ReadBitVec3Coord( vecEndPos );
-
-	for ( int i = 0; i < 2; i++ )
+	else
 	{
-		int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+		if ( msg.ReadByte() != 0 )
+			return;
 
-		Vector vecStart;
-		QAngle vecAngles;
-		GetAttachment( nAttachment, vecStart, vecAngles );
+		int nIndex = msg.ReadLong();
+		C_BaseEntity *pEnt = ClientEntityList().GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( nIndex ) );
+		if ( !pEnt )
+			return;
 
-		Vector vecForward = vecEndPos - vecStart;
-		VectorNormalize( vecForward );
+		Vector vecEndPos;
+		msg.ReadBitVec3Coord( vecEndPos );
 
-		Vector vecRight, vecUp;
-		VectorVectors( vecForward, vecRight, vecUp );
-
-		CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beamswipe", PATTACH_POINT_FOLLOW, nAttachment );
-		if ( !pEffect )
+		for ( int i = 0; i < 2; i++ )
 		{
-			DevMsg( "NIHI BeamSWIPE Beams Effect creation failure!\n" );
-			continue;
-		}
+			int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
 
-		pEffect->SetControlPoint( 0, vecStart );
-		pEffect->SetControlPoint( 1, vecEndPos );
-		pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-		pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+			QAngle vecAngles;
+			Vector vecStart;
+			GetAttachment( nAttachment, vecStart, vecAngles );
+
+			Vector vecForward = vecEndPos - vecStart;
+			VectorNormalize( vecForward );
+
+			Vector vecRight, vecUp;
+			VectorVectors( vecForward, vecRight, vecUp );
+
+			CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beamswipe", PATTACH_POINT_FOLLOW, nAttachment );
+			if ( !pEffect )
+			{
+				DevMsg( "NIHI BeamSWIPE Beams Effect creation failure!\n" );
+				continue;
+			}
+
+			pEffect->SetControlPoint( 0, vecStart );
+			pEffect->SetControlPoint( 1, vecEndPos );
+			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+			pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+		}
 	}
 }
 
@@ -252,8 +254,8 @@ int C_PropNihilanthShield::DrawModel( int flags )
 	}
 	state.m_vecData0.Init( r, g, b, 1.0f );
 
-	Vector4D &vecOrigin = state.m_vecParams;
-	vecOrigin.AsVector3D() = GetAbsOrigin();
+	Vector &vecOrigin = state.m_vecParams;
+	vecOrigin = GetAbsOrigin();
 
 	int nCount = m_nImpactCount;
 	for ( int i = 0; i < nCount; i++ )
@@ -282,13 +284,13 @@ int C_Nihilanth_Shield_Front::DrawModel( int flags )
 	state.m_vecData1.z = sk_nihi_vs_impact_max_rad.GetFloat();
 	state.m_vecData1.w = m_fPrepToFireRadius;
 
-	Vector4D &vecFireColor = state.m_vecParams;
+	Vector &vecFireColor = state.m_vecParams;
 	vecFireColor.y = m_tShieldColorFire.g * 2.0f / 255.0f;
 	vecFireColor.z = m_tShieldColorFire.b * 2.0f / 255.0f;
 	vecFireColor.x = m_tShieldColorFire.r * 2.0f / 255.0f;
 
 	int nCount = MIN( m_nImpactCount, 20 );
-	vecFireColor.w = m_tShieldColorFire.a / 255.0f;
+	state.m_flParamsW = m_tShieldColorFire.a / 255.0f;
 
 	color32 colFire;
 	UTIL_StringToColor32( &colFire, sk_nihi_vs_col_fire.GetString() );

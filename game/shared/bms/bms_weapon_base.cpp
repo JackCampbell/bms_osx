@@ -108,7 +108,9 @@ BEGIN_PREDICTION_DATA( CBlackMesaBaseWeapon )
 #endif
 END_PREDICTION_DATA()
 
+#ifndef CLIENT_DLL
 ConVar sv_reload_point_enabled( "sv_reload_point_enabled", "1", FCVAR_CHEAT );
+#endif
 
 bool CBlackMesaBaseWeapon::ForceWeaponSwitch( void ) const
 {
@@ -332,11 +334,11 @@ void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, in
 	if ( !pEntity || m_iMuzzleAttachment < 0 )
 		return;
 
-	QAngle angAngles;
 	Vector vecOrigin;
+	Vector vecForward;
+	QAngle angAngles;
 	pEntity->GetAttachment( iAttachment, vecOrigin, angAngles );
 
-	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
@@ -414,9 +416,9 @@ void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( -30, 30 ) +
+		Vector vecVelocity = vecForward * random->RandomFloat( 130, 180 ) +
 			vecRight * random->RandomFloat( -30, 30 ) +
-			vecForward * random->RandomFloat( 130, 180 );
+			vecUp * random->RandomFloat( -30, 30 );
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, flLife,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
@@ -1130,7 +1132,8 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
-	if ( pPlayer && IsLocalOrObservedPlayer( pPlayer ) )
+	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
+	if ( pOwner && IsLocalOrObservedPlayer( pOwner ) )
 	{
 		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 		if ( pViewModel )
@@ -1198,11 +1201,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 
 	Vector vecSrc = pPlayer->Weapon_ShootPosition();
 	QAngle angAim;
-#ifndef CLIENT_DLL
 	pPlayer->GetAimAngles( angAim );
-#else
-	angAim = pPlayer->EyeAngles();
-#endif
 
 	int nShots;
 	float flFireRate = GetFireRate( mode );

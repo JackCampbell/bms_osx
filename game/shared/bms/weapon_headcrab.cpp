@@ -15,6 +15,13 @@
 #endif
 #ifdef CLIENT_DLL
 #include "c_bms_player.h"
+#include "c_world.h"
+#include "proxyentity.h"
+#include "materialsystem/imaterialvar.h"
+#include "materialsystem/itexture.h"
+#include "materialsystem/imaterialsystemhardwareconfig.h"
+#include "rendertexture.h"
+#include "view_scene.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -44,6 +51,7 @@ public:
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.15f + SequenceDuration(), false );
 	}
 
+#ifndef CLIENT_DLL
 	void			HeadcrabThink( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -83,6 +91,7 @@ public:
 		HeadcrabThink();
 		BaseClass::ItemBusyFrame();
 	}
+#endif
 
 	virtual void	OnPickedUp( CBaseCombatCharacter *pNewOwner )
 	{
@@ -147,6 +156,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Headcrab, DT_Weapon_Headcrab )
 BEGIN_NETWORK_TABLE( CWeapon_Headcrab, DT_Weapon_Headcrab )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Headcrab )
+END_PREDICTION_DATA()
+#endif
+
 LINK_ENTITY_TO_CLASS( weapon_headcrab, CWeapon_Headcrab );
 
 bool CWeapon_Headcrab::VisibleInWeaponSelection( void )
@@ -168,3 +182,75 @@ int CWeapon_Headcrab::GetWeaponID( void ) const
 {
 	return WEAPON_HEADCRAB;
 }
+
+#ifdef CLIENT_DLL
+void DrawHeadcrabBlur( int x, int y, int w, int h )
+{
+	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
+		return;
+
+	if ( !C_BasePlayer::GetLocalPlayer() || !C_BasePlayer::GetLocalPlayer()->GetActiveWeapon() )
+		return;
+
+	C_Weapon_Headcrab *pHeadcrab = dynamic_cast< C_Weapon_Headcrab * >( C_BasePlayer::GetLocalPlayer()->GetActiveWeapon() );
+	if ( !pHeadcrab )
+		return;
+
+	ITexture *pTexture = materials->FindTexture( "_rt_FullFrameFB", TEXTURE_GROUP_RENDER_TARGET );
+	IMaterial *pMaterial = materials->FindMaterial( "dev/hc_blur", TEXTURE_GROUP_OTHER );
+	if ( !pTexture || !pMaterial )
+		return;
+
+	int nWidth = pTexture->GetActualWidth();
+	int nHeight = pTexture->GetActualHeight();
+
+	int nViewportWidth, nViewportHeight, nDummy;
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->GetViewport( nDummy, nDummy, nViewportWidth, nViewportHeight );
+
+	if ( g_pMaterialSystemHardwareConfig->GetHDRType() != HDR_TYPE_FLOAT )
+	{
+		UpdateScreenEffectTexture( 0, x, y, w, h, true );
+	}
+
+	pRenderContext->DrawScreenSpaceRectangle( pMaterial, 0, 0, nWidth, nHeight, 0, 0, nViewportWidth - 1, nViewportHeight - 1,
+		nViewportWidth, nViewportHeight, GetClientWorldEntity()->GetClientRenderable() );
+}
+
+class CHeadCrabBlurMaterialProxy : public CEntityMaterialProxy
+{
+public:
+	CHeadCrabBlurMaterialProxy()
+	{
+		m_pMotionBlurInternal = NULL;
+	}
+
+	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+	{
+		bool bFound = false;
+		m_pMotionBlurInternal = pMaterial->FindVar( "$MotionBlurInternal", &bFound, false );
+		return bFound;
+	}
+
+	virtual void OnBind( C_BaseEntity *pEntity )
+	{
+		if ( m_pMotionBlurInternal )
+		{
+			m_pMotionBlurInternal->SetVecValue( 0.3f, 0.3f, 0.3f, 0.3f );
+		}
+	}
+
+	virtual IMaterial *GetMaterial()
+	{
+		if ( !m_pMotionBlurInternal )
+			return NULL;
+
+		return m_pMotionBlurInternal->GetOwningMaterial();
+	}
+
+private:
+	IMaterialVar *m_pMotionBlurInternal;
+};
+
+EXPOSE_INTERFACE( CHeadCrabBlurMaterialProxy, IMaterialProxy, "HeadCrabBlur" IMATERIAL_PROXY_INTERFACE_VERSION );
+#endif

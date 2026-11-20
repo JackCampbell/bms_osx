@@ -15,35 +15,44 @@ import argparse, collections, json, os, re, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'client'))
-from fnmatch_client import load_retail, obj_functions, retail_bytes, classify  # noqa: E402
+sys.path.insert(0, os.path.join(HERE, '..', 'linux'))
+from fnmatch_client import classify  # noqa: E402
+import fnmatch_named as fm  # noqa: E402
 
 TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3c'
 VT = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-npc-weapons.txt'
 MANIFEST = os.path.join(TREE, 'devtools/bytematch/bms/manifest-client/client.manifest.json')
 CLONE = re.compile(r'\.(part|isra|constprop)\.\d+')
 
 
-def masked_eq(rb, code, mask):
-    return len(rb) == len(code) and all(m == 0 or a == b for a, b, m in zip(rb, code, mask))
 
 
 RENAMED = {246: "game/client/c_stickybolt.cpp", 244: "game/client/fx_tracer.cpp", 245: "game/client/bms/bms_gib_manager_client.cpp", 232: "game/client/bms/c_npc_xenturret.cpp", 281: "game/client/bms/te_brassejectmanager.cpp", 201: "game/client/bms/c_bms_clientragdoll.cpp", 223: "game/client/bms/c_npc_gargantua.cpp"}
 
 
 WEAPONS = os.path.join(HERE, 'weapons.txt')
+HUD = os.path.join(HERE, 'hud.txt')
+# manifest entries that belong to another TU (no static initializer to mark the boundary)
+EXCLUDE = {0x4558d0}  # TU 308's ammo HUD boot-up (HudAmmoBootUp, bms-ccl-hud)
+# retail functions the manifest gives to the previous TU (bms-ccl-hud boundaries.txt)
+ADD = {307: [('0x450cb0', 214, '_Z24HudWeaponSelectionBootUpv', 1, 'TU 291 boot phase 3')]}
+# brief TUs that belong to another lane (COMMON.md Lanes): link 210 c_bms_player.cpp is bms-ccl-world-a-r2's
+OTHER_LANE = {210}
 
 
 def lane_tus(which='brief'):
     out = []
-    files = {'brief': [LIST], 'weapons': [WEAPONS], 'all': [LIST, WEAPONS]}[which]
+    files = {'brief': [LIST], 'weapons': [WEAPONS], 'hud': [HUD], 'all': [LIST, WEAPONS, HUD]}[which]
     for l in (l for f in files for l in open(f)):
         if not l.strip():
             continue
         path, rest = l.split('\t', 1)
         link = int(re.search(r'link (\d+)', rest).group(1))
+        if link in OTHER_LANE:
+            continue
         out.append((link, RENAMED.get(link, path.strip())))
     return out
 
@@ -83,18 +92,20 @@ def main():
     ap.add_argument('--misses', action='store_true')
     ap.add_argument('--json')
     ap.add_argument('--tu', default='')
-    ap.add_argument('--set', choices=['brief', 'weapons', 'all'], default='brief',
-                    help='TU list: the brief (40 TUs), the weapon slots (weapons.txt), or both')
+    ap.add_argument('--set', choices=['brief', 'weapons', 'hud', 'all'], default='brief',
+                    help='TU list: the brief (40 TUs), the weapon slots (weapons.txt), hud.txt, or all')
+    ap.add_argument('--no-strict', dest='strict', action='store_false',
+                    help='diagnostics only: masked bytes without the matcher\'s target and literal checks')
     ap.add_argument('--objdir', default=os.path.join(TREE, 'game', 'client', 'obj_ccl'))
     a = ap.parse_args()
-    R = load_retail(RETAIL)
+    R = fm.load_retail(RETAIL, [MAP], targets=a.strict)
     NM = names()
     bysize = collections.defaultdict(list)
     byname = collections.defaultdict(list)
     for fn in sorted(os.listdir(a.objdir)):
         if fn.endswith('.o'):
             try:
-                fns = obj_functions(os.path.join(a.objdir, fn))
+                fns = fm.obj_functions(os.path.join(a.objdir, fn), refs=a.strict)
             except Exception as ex:
                 print(f'skipping {fn}: {ex}', file=sys.stderr)
                 continue
@@ -112,10 +123,12 @@ def main():
         t = man[link]
         c = collections.Counter()
         rows = []
-        for addr_s, size, mname, conf, ev in t['functions']:
+        for addr_s, size, mname, conf, ev in ADD.get(link, []) + t['functions']:
             addr = int(addr_s, 16)
-            rb = retail_bytes(R, addr, size)
-            hit = next((f for f in bysize.get(size, []) if masked_eq(rb, f['code'], f['mask'])), None)
+            if addr in EXCLUDE:
+                continue
+            rb = fm.retail_bytes(R, addr, size)
+            hit = next((f for f in bysize.get(size, []) if fm.strict_exact(R, f, addr, rb)), None)
             n, nc = NM.get(addr, (mname, conf or 0))
             st, cls = ('exact', hit['name']) if hit else ('missing', '')
             if not hit and n:

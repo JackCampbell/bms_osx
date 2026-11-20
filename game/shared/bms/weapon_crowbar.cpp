@@ -31,6 +31,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Crowbar, DT_Weapon_Crowbar )
 BEGIN_NETWORK_TABLE( CWeapon_Crowbar, DT_Weapon_Crowbar )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Crowbar )
+END_PREDICTION_DATA()
+#endif
+
 LINK_ENTITY_TO_CLASS( weapon_crowbar, CWeapon_Crowbar );
 
 acttable_t	CWeapon_Crowbar::m_acttable[] = 

@@ -106,23 +106,23 @@ void C_Grenade_Hornet::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
 
-	if ( updateType != DATA_UPDATE_CREATED )
-		return;
-
-	if ( !m_pTrail )
+	if ( updateType == DATA_UPDATE_CREATED )
 	{
-		m_pTrail = ParticleProp()->Create( "grenade_hornet_trail_secondary", PATTACH_ABSORIGIN_FOLLOW, 0 );
+		if ( !m_pTrail )
+		{
+			m_pTrail = ParticleProp()->Create( "grenade_hornet_trail_secondary", PATTACH_ABSORIGIN_FOLLOW, 0 );
+		}
+
+		const Vector &vecColor = GetTrailColor();
+		m_vecLastOrigin = GetAbsOrigin();
+
+		CBroadcastRecipientFilter filter;
+		te->BeamFollow( filter, 0.0f, entindex(), modelinfo->GetModelIndex( "sprites/hornettrail.vmt" ), 0, 0.5f, 1.25f, 0.0f, 0.5f, vecColor.x, vecColor.y, vecColor.z, 255.0f );
+
+		StartBuzzSound();
+
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
 	}
-
-	const Vector &vecColor = GetTrailColor();
-	m_vecLastOrigin = GetAbsOrigin();
-
-	CBroadcastRecipientFilter filter;
-	te->BeamFollow( filter, 0.0f, entindex(), modelinfo->GetModelIndex( "sprites/hornettrail.vmt" ), 0, 0.5f, 1.25f, 0.0f, 0.5f, vecColor.x, vecColor.y, vecColor.z, 255.0f );
-
-	StartBuzzSound();
-
-	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
 void C_Grenade_Hornet::UpdateOnRemove( void )

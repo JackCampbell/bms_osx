@@ -21,10 +21,6 @@
 
 using namespace vgui;
 
-// TU 210 (bms-ccl-shared) and TU 30 (bms_player_shared.cpp)
-extern C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
-extern void BmsPlayer_GetTeamColor( C_BlackMesaPlayer *pPlayer, Color &clrTeam );
-
 ConVar hud_item_bright_time( "hud_item_bright_time", "1", FCVAR_DEVELOPMENTONLY );
 ConVar hud_item_idle_time( "hud_item_idle_time", "3", FCVAR_DEVELOPMENTONLY );
 ConVar hud_item_fade_time( "hud_item_fade_time", "1", FCVAR_DEVELOPMENTONLY );
@@ -67,11 +63,11 @@ public:
 
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 		{
-			C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+			C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 			Color clrTeam;
 			if ( pPlayer )
 			{
-				BmsPlayer_GetTeamColor( pPlayer, clrTeam );
+				pPlayer->GetTeamColor( clrTeam );
 				m_cNormalColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cNormalColor.a() );
 				m_cBrightColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cBrightColor.a() );
 			}
@@ -92,7 +88,7 @@ public:
 
 	virtual void FireGameEvent( IGameEvent *event )
 	{
-		if ( Q_strcmp( event->GetName(), "item_pickup" ) == 0 )
+		if ( Q_strcmp( "item_pickup", event->GetName() ) == 0 )
 		{
 			int iUserID = event->GetInt( "userid", -1 );
 			int iItemID = event->GetInt( "itemid", -1 );
@@ -102,19 +98,22 @@ public:
 			bool bSilent = event->GetBool( "silent", false );
 
 			C_BasePlayer *pPlayer = UTIL_PlayerByUserId( iUserID );
-			if ( pPlayer && pPlayer->IsLocalPlayer() && !bSilent )
+			if ( pPlayer && pPlayer->IsLocalPlayer() )
 			{
-				if ( iWeaponID >= 0 && iWeaponID < 16 )
+				if ( !bSilent )
 				{
-					AddPickup( iWeaponID, PICKUP_WEAPON, iCount );
-				}
-				else if ( iAmmoID > 0 && iAmmoID <= 16 )
-				{
-					AddPickup( iAmmoID, PICKUP_AMMO, iCount );
-				}
-				else if ( iItemID >= 0 && iItemID < 30 )
-				{
-					AddPickup( iItemID, PICKUP_ITEM, iCount );
+					if ( iWeaponID >= 0 && iWeaponID < 16 )
+					{
+						AddPickup( iWeaponID, PICKUP_WEAPON, iCount );
+					}
+					else if ( iAmmoID > 0 && iAmmoID <= 16 )
+					{
+						AddPickup( iAmmoID, PICKUP_AMMO, iCount );
+					}
+					else if ( iItemID >= 0 && iItemID < 30 )
+					{
+						AddPickup( iItemID, PICKUP_ITEM, iCount );
+					}
 				}
 			}
 		}
