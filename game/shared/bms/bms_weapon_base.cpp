@@ -955,26 +955,26 @@ void CBlackMesaBaseWeapon::Equip( CBaseCombatCharacter *pOwner )
 bool CBlackMesaBaseWeapon::Deploy( void )
 {
 #ifdef CLIENT_DLL
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
 	if ( !pPlayer )
 		return false;
 
-	m_flNextFidget = gpGlobals->curtime + RandomFloat( 10.0f, 25.0f );
+	ResetFidgetTime();
 	m_bReleasedAttack1Button = !( pPlayer->m_nButtons & IN_ATTACK );
 	m_bReleasedAttack2Button = !( pPlayer->m_nButtons & IN_ATTACK2 );
 	m_bHoldingAttack1Button = false;
 	m_bHoldingAttack2Button = false;
 	m_bIsLowered = false;
 
-	if ( !BaseClass::Deploy() )
-		return false;
-
-	if ( pPlayer->IsWeaponLowered() )
+	bool bRet = BaseClass::Deploy();
+	if ( bRet )
 	{
-		Lower();
+		if ( pPlayer->IsWeaponLowered() )
+		{
+			Lower();
+		}
 	}
-
-	return true;
+	return bRet;
 #else
 	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
 	if ( !pPlayer )
