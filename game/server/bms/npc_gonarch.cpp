@@ -6906,7 +6906,19 @@ void CNPC_Gonarch::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( nEvent == AE_GONARCH_SPIT_MORTAR || nEvent == AE_GONARCH_SPIT_MORTAR_2 || nEvent == AE_GONARCH_SPIT_MORTAR_3 )
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR )
+	{
+		LaunchMortar();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR_2 )
+	{
+		LaunchMortar();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR_3 )
 	{
 		LaunchMortar();
 		return;

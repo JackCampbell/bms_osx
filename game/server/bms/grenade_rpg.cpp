@@ -79,11 +79,8 @@ CBaseEntity *CGrenade_RPG::FindPotentialTarget( void ) const
 		if ( !pDot || !pDot->edict() )
 			continue;
 
-		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-		{
-			if ( pDot->GetOwnerEntity() != GetOwnerEntity() )
-				continue;
-		}
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && pDot->GetOwnerEntity() != GetOwnerEntity() )
+			continue;
 
 		Vector vecTarget = pDot->BodyTarget( GetAbsOrigin() );
 
