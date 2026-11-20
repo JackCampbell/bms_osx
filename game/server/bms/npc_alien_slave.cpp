@@ -90,7 +90,7 @@ void CNPC_AlienSlave::Spawn()
 	NPCInit();
 
 	m_bIsPossessed = !m_bIsInitiallyPassive;
-	memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
+	V_memset( m_bIsInFearOfClass, 0, sizeof( m_bIsInFearOfClass ) );
 
 	if ( !m_bIsPossessed )
 	{
