@@ -723,21 +723,18 @@ IMaterial *Shader_SetChainTextureState( IMatRenderContext *pRenderContext, Surfa
 		int nAlphaTest = (int) pSurfaceMaterial->IsAlphaTested();
 		int nNoCull = (int) pSurfaceMaterial->IsTwoSided();
 
-		IMaterial *pDepthWriteMaterial;
-		switch ( DepthMode )
+		IMaterial *pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
+		if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
 		{
-		case DEPTH_MODE_GBUFFER_FAST:
 			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
-			break;
-		case DEPTH_MODE_GBUFFER_FAST2:
+		}
+		else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+		{
 			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
-			break;
-		case DEPTH_MODE_SSA0:
+		}
+		else if ( DepthMode == DEPTH_MODE_SSA0 )
+		{
 			pDepthWriteMaterial = g_pMaterialSSAODepthWrite[ nAlphaTest ][ nNoCull ];
-			break;
-		default:
-			pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
-			break;
 		}
 
 		if ( nAlphaTest == 1 )
@@ -1029,12 +1026,11 @@ void Shader_DrawChainsStatic( IMatRenderContext *pRenderContext, const CMSurface
 		skipBind = true;
 	}
 	bool bDepthOverride = DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2;
+	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 	const CUtlVector<surfacesortgroup_t *> &groupList = sortList.GetSortList(nSortGroup);
 	int count = groupList.Count();
 	
 	int i, listIndex = 0;
-
-	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 
 	//PIXEVENT( pRenderContext, "Shader_DrawChainsStatic" );
 
@@ -5147,7 +5143,7 @@ void R_DrawBrushModel( IClientEntity *baseentity, model_t *model,
 	if ( model->flags & MODELFLAG_FRAMEBUFFER_TEXTURE )
 	{
 		CMatRenderContextPtr pRenderContextMat( materials );
-		pRenderContext->CopyRenderTargetToTexture( pRenderContextMat->GetFrameBufferCopyTexture( 0 ) );
+		pRenderContextMat->CopyRenderTargetToTexture( pRenderContextMat->GetFrameBufferCopyTexture( 0 ) );
 	}
 
 	if ( s_pBrushRenderOverride )

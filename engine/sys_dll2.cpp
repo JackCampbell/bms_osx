@@ -1135,7 +1135,7 @@ void CEngineAPI::SetStartupInfo( StartupInfo_t &info )
 			else
 			{
 				DevMsg( "Enabling whitelist file tracking in filesystem...\n" );
-				g_pFileSystem->EnableWhitelistFileTracking( true, false, false );
+				g_pFileSystem->EnableWhitelistFileTracking( true, true, false );
 			}
 		}
 #line 1155

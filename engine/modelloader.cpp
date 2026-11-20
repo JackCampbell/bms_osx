@@ -1766,7 +1766,10 @@ void Mod_LoadVertNormals( void )
 		{
 			Vector &vecNormal = out[i];
 			float flCurl = 0.125f / ( vecNormal.Length() + ( 1.0f / 16384.0f ) );
-			vecNormal += Vector( flCurl, flCurl, flCurl );
+			for ( int j = 0; j < 3; j++ )
+			{
+				vecNormal[j] += flCurl;
+			}
 			VectorNormalize( vecNormal );
 			for ( int j = 0; j < 3; j++ )
 			{
@@ -2676,7 +2679,7 @@ void Mod_LoadMarksurfaces( void )
 		int numMark = 0;
 		bool foundDetail = false;
 		int numMarkNode = 0;
-		for ( j = 0; j < pLeaf[i].nummarksurfaces; j++ )
+		for ( int j = 0; j < pLeaf[i].nummarksurfaces; j++ )
 		{
 			// write a new copy of the mark surfaces for this leaf, strip out the nodraw & terrain
 			SurfaceHandle_t surfID = tempDiskData[pLeaf[i].firstmarksurface+j];
@@ -5161,9 +5164,9 @@ void CModelLoader::DumpVCollideStats()
 {
 	int i;
 	CUtlSortVector< modelsize_t, CModelsize_Less > list;
-	for ( i = 0; (m_Models).IsUtlMap && i < (m_Models).MaxElement(); ++i ) if ( !(m_Models).IsValidIndex( i ) ) continue; else
+	for ( int idx = 0; idx < m_Models.MaxElement(); ++idx ) if ( !m_Models.IsValidIndex( idx ) ) continue; else
 	{
-		model_t *pModel = m_Models[ i ].modelpointer;
+		model_t *pModel = m_Models[ idx ].modelpointer;
 		if ( pModel && pModel->type == mod_studio )
 		{
 			int size = 0;

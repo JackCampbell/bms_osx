@@ -1533,10 +1533,13 @@ channel_t *S_FindChannelForSong( const char *pSongName )
 		channel_t *pChannel = list.GetChannel( i );
 		if ( !S_IsMusic( pChannel ) )
 			continue;
-		if ( pChannel->flags.bdry && pChannel->sfx && !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+		if ( pChannel->flags.bdry && pChannel->sfx )
 		{
-			DevMsg( 2, "Found existing channel with song %s\n", pSongName );
-			return pChannel;
+			if ( !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+			{
+				DevMsg( 2, "Found existing channel with song %s\n", pSongName );
+				return pChannel;
+			}
 		}
 	}
 	DevMsg( 2, "Did not find channel matching existing song %s\n", pSongName );
