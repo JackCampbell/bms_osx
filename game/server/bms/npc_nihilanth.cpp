@@ -2448,7 +2448,9 @@ bool CNPC_Nihilanth::SpawnAPortalEffect( Vector vecOrigin )
 
 int CNPC_Nihilanth::OnShieldDamage( const CTakeDamageInfo &info )
 {
-	if ( info.GetAttacker() == this || info.GetInflictor() == this )
+	if ( info.GetAttacker() == this )
+		return 0;
+	if ( info.GetInflictor() == this )
 		return 0;
 
 	float flShieldHP = m_pShield->GetHealth();
@@ -2846,10 +2848,13 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 }
 int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
-	if ( inputInfo.GetAttacker() == this || inputInfo.GetInflictor() == this )
+	if ( inputInfo.GetAttacker() == this )
 		return 0;
-
-	if ( m_bGodMode || m_pShield )
+	if ( inputInfo.GetInflictor() == this )
+		return 0;
+	if ( m_bGodMode )
+		return 0;
+	if ( m_pShield )
 		return 0;
 
 	if ( inputInfo.GetDamage() < FLT_EPSILON )
@@ -2870,15 +2875,17 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		AddGesture( (Activity)ACT_NIHILANTH_FLINCH_LIGHT );
 	}
 
-	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 )
+	if ( m_tNHState == NH_STATE_PHASE1 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
 	{
-		if ( nNewHealth <= 200 || nOldHealth <= 200 )
-		{
-			m_iHealth = 200;
-			return 0;
-		}
+		m_iHealth = 200;
+		return 0;
 	}
-	else if ( m_tNHState == NH_STATE_PHASE3 && ( nNewHealth <= 200 || nOldHealth <= 200 ) )
+	else if ( m_tNHState == NH_STATE_PHASE2 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
+	{
+		m_iHealth = 200;
+		return 0;
+	}
+	else if ( m_tNHState == NH_STATE_PHASE3 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
 	{
 		m_iHealth = 200;
 		OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
@@ -3807,9 +3814,9 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
 
 	myParams.lastsched = -1;
 	myParams.NotifyAttackInternal( NIHI_WT_BEAMSWIPE, true );
-	if ( RandomInt( 0, 100 ) > 29 )
-		return SCHED_NIHILANTH_RELIEF_ANGER;
-	return SCHED_NIHILANTH_BEAM_SWIPE;
+	if ( RandomInt( 0, 100 ) <= 29 )
+		return SCHED_NIHILANTH_BEAM_SWIPE;
+	return SCHED_NIHILANTH_RELIEF_ANGER;
 }
 void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 {
@@ -3936,7 +3943,11 @@ int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 	{
 		if ( flShieldHeal > 0 )
 		{
-			if ( m_pShield->GetHealth() < sk_nihi_hp_shield_phase2.GetFloat() )
+			if ( m_pShield->GetHealth() >= sk_nihi_hp_shield_phase2.GetFloat() )
+			{
+				bShieldHealing = false;
+			}
+			else
 			{
 				RepairShield( flShieldHeal );
 				bShieldHealing = true;
@@ -3949,18 +3960,25 @@ int CNPC_Nihilanth::ExecuteHealingFromPylons( void )
 	}
 
 	bool bHealing = false;
-	if ( flHeal > 0 && m_iHealth < sk_nihi_hp_max_phase2.GetFloat() )
+	if ( flHeal > 0 )
 	{
-		TakeHealth( flHeal, DMG_GENERIC );
-		bHealing = true;
+		if ( m_iHealth >= sk_nihi_hp_max_phase2.GetFloat() )
+		{
+			bHealing = false;
+		}
+		else
+		{
+			TakeHealth( flHeal, DMG_GENERIC );
+			bHealing = true;
+		}
 	}
 
 	if ( nResult != -1 )
 	{
 		if ( bHealing || bShieldHealing )
-			return 1;
-
-		return gpGlobals->curtime < m_fHealTime;
+			nResult = 1;
+		else
+			nResult = gpGlobals->curtime < m_fHealTime;
 	}
 
 	return nResult;
@@ -4995,10 +5013,13 @@ void CNPC_Nihilanth::LaunchSummon( void )
 			for ( int i = 0; i < nTypes; i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_listSummonTypes[i];
-				arrCount[i] = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				int nCount = RandomInt( type.nMin, type.nMax ) * 1.0f;
+				arrCount[i] = nCount;
 				if ( m_listPylons.Count() > 3 || m_listPylons.Count() == 1 )
 				{
-					arrCount[i] = MAX( arrCount[i], 2 );
+					if ( nCount < 2 )
+						nCount = 2;
+					arrCount[i] = nCount;
 				}
 
 				if ( flMaxRad <= type.fRadMax )
