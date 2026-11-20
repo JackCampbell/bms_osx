@@ -803,6 +803,7 @@ public:
 	inline int GetWidth( void );
 	inline int GetHeight( void );
 	inline int GetSize( void ) const;
+	inline int GetFlags( void ) const;
 
 	// Use this disp as a CDispUtils.
 	void SetDispUtilsHelperInfo( CCoreDispInfo **ppListBase, int listSize );
@@ -843,6 +844,8 @@ public:
 
 	inline void SetAlpha( int index, float alpha );
 	inline float GetAlpha( int index );
+
+	inline void GetMultiBlend( int index, Vector4D &vBlend ) const;
 
 	int GetTriCount( void );
 	void GetTriIndices( int iTri, unsigned short &v1, unsigned short &v2, unsigned short &v3 );
@@ -1054,6 +1057,14 @@ inline int CCoreDispInfo::GetSize( void ) const
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
+inline int CCoreDispInfo::GetFlags( void ) const
+{
+	return m_nFlags;
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 inline void CCoreDispInfo::SetVert( int index, Vector const &vert )
 {
 	Assert( index >= 0 );
@@ -1232,6 +1243,17 @@ inline float CCoreDispInfo::GetAlpha( int index )
 	Assert( index >= 0 );
 	Assert( index < MAX_VERT_COUNT );
 	return m_pVerts[index].m_Alpha;
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+inline void CCoreDispInfo::GetMultiBlend( int index, Vector4D &vBlend ) const
+{
+	Assert( index >= 0 );
+	Assert( index < MAX_VERT_COUNT );
+
+	vBlend = m_pVerts[ index ].m_MultiBlend;
 }
 
 
