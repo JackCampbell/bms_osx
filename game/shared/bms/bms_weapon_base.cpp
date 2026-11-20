@@ -334,11 +334,11 @@ void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, in
 	if ( !pEntity || m_iMuzzleAttachment < 0 )
 		return;
 
-	QAngle angAngles;
 	Vector vecOrigin;
+	Vector vecForward;
+	QAngle angAngles;
 	pEntity->GetAttachment( iAttachment, vecOrigin, angAngles );
 
-	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
@@ -416,9 +416,9 @@ void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( -30, 30 ) +
+		Vector vecVelocity = vecForward * random->RandomFloat( 130, 180 ) +
 			vecRight * random->RandomFloat( -30, 30 ) +
-			vecForward * random->RandomFloat( 130, 180 );
+			vecUp * random->RandomFloat( -30, 30 );
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, flLife,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
