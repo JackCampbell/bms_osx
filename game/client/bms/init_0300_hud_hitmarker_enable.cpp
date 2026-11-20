@@ -71,7 +71,8 @@ void CHudHitMarker::Paint()
 
 	vgui::surface()->DrawSetColor( Color( 200, 200, 200, (int)m_flAlpha ) );
 
-	float flLength = (int)MIN( XRES( 3 ), YRES( 3 ) ) + 8;
+	int nLength = (int)MIN( XRES( 3 ), YRES( 3 ) ) + 8;
+	float flLength = nLength;
 
 	for ( int i = 45; i < 405; i += 90 )
 	{

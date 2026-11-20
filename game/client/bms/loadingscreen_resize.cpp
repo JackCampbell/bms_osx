@@ -12,10 +12,16 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int nSrcTall, unsigned char *pSrc )
+struct RGBA
 {
-	unsigned char *pDest = (unsigned char *)new uint32[ nDestWide * nDestTall ];
-	unsigned char *pTemp = (unsigned char *)new uint32[ nSrcWide * nDestTall ];
+	unsigned char r, g, b, a;
+};
+
+unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int nSrcTall, unsigned char *pSrcBytes )
+{
+	RGBA *pSrc = (RGBA *)pSrcBytes;
+	RGBA *pDest = new RGBA[ nDestWide * nDestTall ];
+	RGBA *pTemp = new RGBA[ nSrcWide * nDestTall ];
 
 	// rows: nSrcWide x nSrcTall -> nSrcWide x nDestTall
 	if ( nDestTall > nSrcTall )
@@ -30,34 +36,29 @@ unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int 
 
 			float flFrac = flSrc - nSrc;
 			float flInv = 1.0f - flFrac;
-			unsigned char *pIn0 = pSrc + nSrc * nSrcWide * 4;
-			unsigned char *pIn1 = pSrc + ( nSrc * nSrcWide + nSrcWide ) * 4;
-			unsigned char *pOut = pTemp + y * nSrcWide * 4;
+			RGBA *pIn0 = &pSrc[ nSrc * nSrcWide ];
+			RGBA *pIn1 = &pSrc[ ( nSrc + 1 ) * nSrcWide ];
+			RGBA *pOut = &pTemp[ y * nSrcWide ];
 			for ( int x = 0; x < nSrcWide; x++ )
 			{
-				pOut[0] = (int)( pIn1[0] * flFrac + pIn0[0] * flInv );
-				pOut[1] = (int)( pIn1[1] * flFrac + pIn0[1] * flInv );
-				pOut[2] = (int)( pIn1[2] * flFrac + pIn0[2] * flInv );
-				pOut[3] = (int)( pIn1[3] * flFrac + pIn0[3] * flInv );
-				pOut += 4;
-				pIn0 += 4;
-				pIn1 += 4;
+				pOut[x].r = (unsigned char)( pIn1[x].r * flFrac + pIn0[x].r * flInv );
+				pOut[x].g = (unsigned char)( pIn1[x].g * flFrac + pIn0[x].g * flInv );
+				pOut[x].b = (unsigned char)( pIn1[x].b * flFrac + pIn0[x].b * flInv );
+				pOut[x].a = (unsigned char)( pIn1[x].a * flFrac + pIn0[x].a * flInv );
 			}
 		}
 
 		// past the last source row: copy the nearest row
 		for ( ; y < nDestTall; y++ )
 		{
-			unsigned char *pIn = pSrc + (int)( y * ( (float)nSrcTall / (float)nDestTall ) ) * nSrcWide * 4;
-			unsigned char *pOut = pTemp + y * nSrcWide * 4;
+			RGBA *pIn = &pSrc[ (int)( y * ( (float)nSrcTall / (float)nDestTall ) ) * nSrcWide ];
+			RGBA *pOut = &pTemp[ y * nSrcWide ];
 			for ( int x = 0; x < nSrcWide; x++ )
 			{
-				pOut[0] = pIn[0];
-				pOut[1] = pIn[1];
-				pOut[2] = pIn[2];
-				pOut[3] = pIn[3];
-				pOut += 4;
-				pIn += 4;
+				pOut[x].r = pIn[x].r;
+				pOut[x].g = pIn[x].g;
+				pOut[x].b = pIn[x].b;
+				pOut[x].a = pIn[x].a;
 			}
 		}
 	}
@@ -66,32 +67,30 @@ unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int 
 		int nRatio = nSrcTall / nDestTall;
 		for ( int y = 0; y < nDestTall; y++ )
 		{
-			unsigned char *pIn = pSrc + (int)( y * ( (float)nSrcTall / (float)nDestTall ) ) * nSrcWide * 4;
-			unsigned char *pOut = pTemp + y * nSrcWide * 4;
+			int nSrcY = (int)( y * ( (float)nSrcTall / (float)nDestTall ) );
+			RGBA *pOut = &pTemp[ y * nSrcWide ];
 			for ( int x = 0; x < nSrcWide; x++ )
 			{
 				int r = 0, g = 0, b = 0, a = 0;
-				unsigned char *p = pIn;
+				RGBA *p = &pSrc[ nSrcY * nSrcWide + x ];
 				for ( int i = 0; i < nRatio; i++ )
 				{
-					r += p[0];
-					g += p[1];
-					b += p[2];
-					a += p[3];
-					p += nSrcWide * 4;
+					r += p->r;
+					g += p->g;
+					b += p->b;
+					a += p->a;
+					p += nSrcWide;
 				}
-				pOut[0] = r / nRatio;
-				pOut[1] = g / nRatio;
-				pOut[2] = b / nRatio;
-				pOut[3] = a / nRatio;
-				pOut += 4;
-				pIn += 4;
+				pOut[x].r = r / nRatio;
+				pOut[x].g = g / nRatio;
+				pOut[x].b = b / nRatio;
+				pOut[x].a = a / nRatio;
 			}
 		}
 	}
 	else
 	{
-		memcpy( pTemp, pSrc, nSrcWide * nDestTall * 4 );
+		memcpy( pTemp, pSrc, nSrcWide * nDestTall * sizeof( RGBA ) );
 	}
 
 	// columns: nSrcWide x nDestTall -> nDestWide x nDestTall
@@ -100,12 +99,12 @@ unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int 
 		// the last column has no right neighbour
 		for ( int y = 0; y < nDestTall; y++ )
 		{
-			unsigned char *pIn = pTemp + ( y * nSrcWide + nSrcWide - 1 ) * 4;
-			unsigned char *pOut = pDest + ( y * nDestWide + nDestWide - 1 ) * 4;
-			pOut[0] = pIn[0];
-			pOut[1] = pIn[1];
-			pOut[2] = pIn[2];
-			pOut[3] = pIn[3];
+			RGBA *pIn = &pTemp[ y * nSrcWide + nSrcWide - 1 ];
+			RGBA *pOut = &pDest[ y * nDestWide + nDestWide - 1 ];
+			pOut->r = pIn->r;
+			pOut->g = pIn->g;
+			pOut->b = pIn->b;
+			pOut->a = pIn->a;
 		}
 
 		for ( int x = nDestWide - 2; x >= 0; x-- )
@@ -116,12 +115,13 @@ unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int 
 			float flInv = 1.0f - flFrac;
 			for ( int y = 0; y < nDestTall; y++ )
 			{
-				unsigned char *pIn = pTemp + ( y * nSrcWide + nSrc ) * 4;
-				unsigned char *pOut = pDest + ( y * nDestWide + x ) * 4;
-				pOut[0] = (int)( pIn[4] * flFrac + pIn[0] * flInv );
-				pOut[1] = (int)( pIn[5] * flFrac + pIn[1] * flInv );
-				pOut[2] = (int)( pIn[6] * flFrac + pIn[2] * flInv );
-				pOut[3] = (int)( pIn[7] * flFrac + pIn[3] * flInv );
+				RGBA *pIn0 = &pTemp[ y * nSrcWide + nSrc ];
+				RGBA *pIn1 = &pTemp[ y * nSrcWide + nSrc + 1 ];
+				RGBA *pOut = &pDest[ y * nDestWide + x ];
+				pOut->r = (unsigned char)( pIn1->r * flFrac + pIn0->r * flInv );
+				pOut->g = (unsigned char)( pIn1->g * flFrac + pIn0->g * flInv );
+				pOut->b = (unsigned char)( pIn1->b * flFrac + pIn0->b * flInv );
+				pOut->a = (unsigned char)( pIn1->a * flFrac + pIn0->a * flInv );
 			}
 		}
 	}
@@ -130,34 +130,31 @@ unsigned char *ResizeImageRGBA( int nDestWide, int nDestTall, int nSrcWide, int 
 		int nRatio = nSrcWide / nDestWide;
 		for ( int x = 0; x < nDestWide; x++ )
 		{
-			unsigned char *pIn = pTemp + (int)( x * ( (float)nSrcWide / (float)nDestWide ) ) * 4;
-			unsigned char *pOut = pDest + x * 4;
+			int nSrcX = (int)( x * ( (float)nSrcWide / (float)nDestWide ) );
 			for ( int y = 0; y < nDestTall; y++ )
 			{
 				int r = 0, g = 0, b = 0, a = 0;
-				unsigned char *p = pIn;
+				RGBA *p = &pTemp[ y * nSrcWide + nSrcX ];
 				for ( int i = 0; i < nRatio; i++ )
 				{
-					r += p[0];
-					g += p[1];
-					b += p[2];
-					a += p[3];
-					p += 4;
+					r += p[i].r;
+					g += p[i].g;
+					b += p[i].b;
+					a += p[i].a;
 				}
-				pOut[0] = r / nRatio;
-				pOut[1] = g / nRatio;
-				pOut[2] = b / nRatio;
-				pOut[3] = a / nRatio;
-				pOut += nDestWide * 4;
-				pIn += nSrcWide * 4;
+				RGBA *pOut = &pDest[ y * nDestWide + x ];
+				pOut->r = r / nRatio;
+				pOut->g = g / nRatio;
+				pOut->b = b / nRatio;
+				pOut->a = a / nRatio;
 			}
 		}
 	}
 	else
 	{
-		memcpy( pDest, pTemp, nSrcWide * nDestTall * 4 );
+		memcpy( pDest, pTemp, nSrcWide * nDestTall * sizeof( RGBA ) );
 	}
 
 	delete [] pTemp;
-	return pDest;
+	return (unsigned char *)pDest;
 }

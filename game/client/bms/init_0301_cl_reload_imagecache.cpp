@@ -101,9 +101,12 @@ CON_COMMAND_F( cl_reload_imagecache, "", FCVAR_CHEAT )
 {
 	for ( int i = 0; i < HUDIMAGE_TYPE_COUNT; i++ )
 	{
-		for ( int j = 0; j < s_nHudImageCount[i]; j++ )
+		int nCount = s_nHudImageCount[i];
+		int j = 0;
+		while ( j < nCount )
 		{
 			g_HudImageCache.CacheImage( i, j );
+			j++;
 		}
 	}
 }
