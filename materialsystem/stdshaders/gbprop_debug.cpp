@@ -327,14 +327,16 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
 		}
 
-		float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		if ( numBones > 0 )
 		{
-			vParams[0] = 1.0f;
+			float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( numBones > 0 )
+			{
+				vParams[0] = 1.0f;
+			}
+			vParams[1] = GetFloatParam( info.m_nTreeSwaySpeedLerpStart, params, 3.0f );
+			vParams[2] = GetFloatParam( info.m_nTreeSwaySpeedLerpEnd, params, 6.0f );
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
 		}
-		vParams[1] = GetFloatParam( info.m_nTreeSwaySpeedLerpStart, params, 3.0f );
-		vParams[2] = GetFloatParam( info.m_nTreeSwaySpeedLerpEnd, params, 6.0f );
-		pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
 
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
 		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
@@ -350,16 +352,18 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
 		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
 
-		float vGBufferParams[4] = { 0.694f, 0.0f, 0.0f, 0.0f };
-		if ( !bIsAlphaTested && !pContextData->m_bHasAlpha2Map )
 		{
-			vGBufferParams[0] = -9000.0f;
+			float vGBufferParams[4] = { 0.694f, 0.0f, 0.0f, 0.0f };
+			if ( !bIsAlphaTested && !pContextData->m_bHasAlpha2Map )
+			{
+				vGBufferParams[0] = -9000.0f;
+			}
+			else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+			{
+				vGBufferParams[0] = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
+			}
+			DynamicCmdsOut.SetPixelShaderConstant( 6, vGBufferParams );
 		}
-		else if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
-		{
-			vGBufferParams[0] = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
-		}
-		DynamicCmdsOut.SetPixelShaderConstant( 6, vGBufferParams );
 
 		if ( pContextData->m_bTreesSway )
 		{
@@ -369,7 +373,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			Vector windDir = pShaderAPI->GetVectorRenderingParameter( VECTOR_RENDERPARM_WIND_DIRECTION );
 			fTempConst[2] = windDir.x;
 			fTempConst[3] = windDir.y;
-			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, fTempConst );
+			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, fTempConst, 1 );
 		}
 
 		if ( ( info.m_nHDRColorScale != -1 ) && pShader->IsHDREnabled() )
@@ -381,10 +385,12 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		}
 
-		float vEyePos[4];
-		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
-		vEyePos[3] = ( int )pContextData->m_bHasBump;
-		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos );
+		{
+			float vEyePos[4];
+			pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
+			vEyePos[3] = ( int )pContextData->m_bHasBump;
+			DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos, 1 );
+		}
 
 		DynamicCmdsOut.End();
 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );
