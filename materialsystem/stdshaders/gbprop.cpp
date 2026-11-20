@@ -333,8 +333,7 @@ void DrawGBProp_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			bool bHalfLambert = false;
 			if ( !bHasAlpha2Map )
 				bHalfLambert = IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT );
-			if ( info.m_nHalfLambertGBufferOff == -1 || params[info.m_nHalfLambertGBufferOff]->GetIntValue() <= 0 )
-			if ( bHalfLambert )
+			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 && bHalfLambert )
 			{
 				flWarpIndex += 64.0f;
 			}
