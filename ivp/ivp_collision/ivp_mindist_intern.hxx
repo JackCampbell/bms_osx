@@ -249,7 +249,7 @@ public:  // Read only public !!!!
   IVP_MINIMAL_DIST_STATUS mindist_status:4;
     unsigned int coll_dist_selector:8;
 
-  IVP_Synapse_Real         synapse[2];
+  IVP_Synapse              synapse[2];
   IVP_FLOAT           sum_extra_radius;   // sum of extra radius around each object
 
   // calculated by IVP_Mindist::recalc_mindist

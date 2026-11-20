@@ -376,19 +376,51 @@ void CDispCollTree::AABBTree_CopyDispData( CCoreDispInfo *pDisp )
 		m_aTris[iTri].m_uiFlags = pDisp->GetTriTagValue( iTri );
 
 		// Calculate the surface props and set flags.
-		float flTotalAlpha = 0.0f;
-		for ( int iVert = 0; iVert < 3; ++iVert )
+		if ( ( pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND ) != 0 )
 		{
-			flTotalAlpha += pDisp->GetAlpha( m_aTris[iTri].GetVert( iVert ) );
-		}
+			float flTotalAlpha[3] = { 0,0,0 };
+			for ( int iVert = 0; iVert < 3; ++iVert )
+			{
+				Vector4D vBlend;
+				pDisp->GetMultiBlend( m_aTris[iTri].GetVert( iVert ), vBlend );
+				flTotalAlpha[0] += vBlend.y;
+				flTotalAlpha[1] += vBlend.z;
+				flTotalAlpha[2] += vBlend.w;
+			}
 
-		if ( flTotalAlpha > DISP_ALPHA_PROP_DELTA )
-		{
-			m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP2;
+			if ( ( flTotalAlpha[2] > DISP_MULTIBLEND_PROP_THRESHOLD ) && ( flTotalAlpha[2] >= flTotalAlpha[1] ) && ( flTotalAlpha[2] >= flTotalAlpha[0] ) )
+			{
+				m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP4;
+			}
+			else if ( ( flTotalAlpha[1] > DISP_MULTIBLEND_PROP_THRESHOLD ) && ( flTotalAlpha[1] >= flTotalAlpha[0] ) )
+			{
+				m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP3;
+			}
+			else if ( flTotalAlpha[0] > DISP_MULTIBLEND_PROP_THRESHOLD )
+			{
+				m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP2;
+			}
+			else
+			{
+				m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP1;
+			}
 		}
 		else
 		{
-			m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP1;
+			float flTotalAlpha = 0.0f;
+			for ( int iVert = 0; iVert < 3; ++iVert )
+			{
+				flTotalAlpha += pDisp->GetAlpha( m_aTris[iTri].GetVert( iVert ) );
+			}
+
+			if ( flTotalAlpha > DISP_ALPHA_PROP_DELTA )
+			{
+				m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP2;
+			}
+			else
+			{
+				m_aTris[iTri].m_uiFlags |= DISPSURF_FLAG_SURFPROP1;
+			}
 		}
 
 		// Add the displacement surface flag.

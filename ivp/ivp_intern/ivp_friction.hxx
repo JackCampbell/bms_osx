@@ -188,8 +188,8 @@ protected:
     
     IVP_FLOAT get_gap_length() { return last_gap_len; };
     
-    short slowly_turn_on_keeper:8;     // is initialized with IVP_SLOWLY_TURN_ON_KEEPER
-    IVP_CONTACT_POINT_BREAK_STATUS  cp_status:8;
+    int slowly_turn_on_keeper:8;     // is initialized with IVP_SLOWLY_TURN_ON_KEEPER
+    unsigned int  cp_status:8;
     int has_negative_pull_since:16;   //0 means inactive, n>1 means negative since n-1 PSIs, -n>0 means has positive value since n PSIs
     IVP_Time last_time_of_recalc_friction_s_vals; // move to friction system
     IVP_U_Float_Point last_contact_point_ws;
