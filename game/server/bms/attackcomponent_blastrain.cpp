@@ -374,7 +374,10 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 
 		for ( float flAngle = RandomFloat( 0.0f, 1.0f ) * 0.5f * flAngleStep; flAngle < 2.0f * M_PI_F; flAngle += flAngleStep )
 		{
-			Vector vecOffset( sinf( flAngle ) * flRadius, cosf( flAngle ) * flRadius, 0 );
+			Vector vecOffset;
+			vecOffset.x = sinf( flAngle ) * flRadius;
+			vecOffset.y = cosf( flAngle ) * flRadius;
+			vecOffset.z = 0.0f;
 
 			float flJitterX = RandomFloat( 0.0078125f, 1.0f );
 			flJitterX *= ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f;
