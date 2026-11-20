@@ -1067,11 +1067,19 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 			if ( hFile )
 			{
 				int nBinarySize = g_pFullFileSystem->Size( hFile ) - sizeof( gGL->m_ShaderCacheKeyData ) - sizeof( GLenum );
-				if ( nBinarySize >= 0 )
+				if ( nBinarySize < 0 )
+				{
+					g_pFullFileSystem->Close( hFile );
+				}
+				else
 				{
 					COpenGLEntryPoints::ShaderCacheKeyData_t key;
 					g_pFullFileSystem->Read( &key, sizeof( key ), hFile );
-					if ( !memcmp( &key, &gGL->m_ShaderCacheKeyData, sizeof( key ) ) )
+					if ( memcmp( &key, &gGL->m_ShaderCacheKeyData, sizeof( key ) ) != 0 )
+					{
+						g_pFullFileSystem->Close( hFile );
+					}
+					else
 					{
 						GLenum nFormat;
 						g_pFullFileSystem->Read( &nFormat, sizeof( nFormat ), hFile );
@@ -1111,14 +1119,6 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 							return true;
 						}
 					}
-					else
-					{
-						g_pFullFileSystem->Close( hFile );
-					}
-				}
-				else
-				{
-					g_pFullFileSystem->Close( hFile );
 				}
 			}
 		}
@@ -1236,7 +1236,21 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 		{
 			GLint nLinked = 0;
 			gGL->glGetProgramiv( (GLuint)m_program, GL_LINK_STATUS, &nLinked );
-			if ( nLinked == GL_TRUE )
+			if ( nLinked != GL_TRUE )
+			{
+				GLint nLogLength = 0;
+				gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &nLogLength );
+				if ( nLogLength > 0 )
+				{
+					GLchar *pLog = (GLchar *)malloc( nLogLength );
+					gGL->glGetProgramInfoLog( (GLuint)m_program, nLogLength, NULL, pLog );
+					Warning( "!-- ToGL, Program, Link Error: [%s/%s]\n%s\n", vp->m_labelName, fp->m_labelName, pLog );
+					if ( Plat_IsInDebugSession() )
+						DebuggerBreak();
+					free( pLog );
+				}
+			}
+			else
 			{
 				GLint nBinaryLength = 0;
 				gGL->glGetProgramiv( (GLuint)m_program, GL_PROGRAM_BINARY_LENGTH, &nBinaryLength );
@@ -1254,20 +1268,6 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 						g_pFullFileSystem->Write( s_ProgramBinary, nBinaryLength, hFile );
 						g_pFullFileSystem->Close( hFile );
 					}
-				}
-			}
-			else
-			{
-				GLint nLogLength = 0;
-				gGL->glGetProgramiv( (GLuint)m_program, GL_INFO_LOG_LENGTH, &nLogLength );
-				if ( nLogLength > 0 )
-				{
-					GLchar *pLog = (GLchar *)malloc( nLogLength );
-					gGL->glGetProgramInfoLog( (GLuint)m_program, nLogLength, NULL, pLog );
-					Warning( "!-- ToGL, Program, Link Error: [%s/%s]\n%s\n", vp->m_labelName, fp->m_labelName, pLog );
-					if ( Plat_IsInDebugSession() )
-						DebuggerBreak();
-					free( pLog );
 				}
 			}
 		}
