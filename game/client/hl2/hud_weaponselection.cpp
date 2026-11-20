@@ -223,7 +223,32 @@ public:
 
 		if ( hud_fastswitch.GetInt() == HUDTYPE_PLUS )
 		{
-			pWeapon = FindControllerWeapon( pActiveWeapon, iSlot );
+			int slotPos = 0;
+			pWeapon = NULL;
+			bool bPrev = false;
+			if ( IsInSelectionMode() && pActiveWeapon )
+			{
+				int iActiveSlot = pActiveWeapon->GetSlot_controller();
+				if ( iActiveSlot == iSlot )
+				{
+					slotPos = pActiveWeapon->GetPosition_controller() + 1;
+				}
+				else if ( ( iActiveSlot == 0 && iSlot == 2 ) || ( iActiveSlot == 2 && iSlot == 0 ) ||
+						  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
+				{
+					int iPos = pActiveWeapon->GetPosition_controller() - 1;
+					if ( iPos != -1 )
+					{
+						int iPrevSlot = pActiveWeapon->GetSlot_controller();
+						pWeapon = GetPrevActivePos( iPrevSlot, iPos );
+						bPrev = true;
+					}
+				}
+			}
+			if ( !bPrev )
+			{
+				pWeapon = GetNextActivePos( iSlot, slotPos );
+			}
 			if ( !pWeapon )
 			{
 				if ( !pActiveWeapon )

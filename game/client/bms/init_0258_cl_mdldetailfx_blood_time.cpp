@@ -305,7 +305,7 @@ void CModelDetailFxWarmup::LevelInitPostEntity()
 DECLARE_CLIENT_EFFECT( "DetailModelFx", DetailModelFxCallback );
 DECLARE_CLIENT_EFFECT( "DetailModelFxClone", DetailModelFxCloneCallback );
 
-static ConCommand viewmodelfx( "viewmodelfx", CC_ViewModelFx, "", FCVAR_CHEAT );
+static ConCommand viewmodelfx( "viewmodelfx", CC_ViewModelFx, 0, FCVAR_CHEAT );
 
 ModelDetailFx::~ModelDetailFx()
 {

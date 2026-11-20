@@ -67,6 +67,9 @@ BEGIN_DATADESC( CBlackMesaBaseWeapon )
 #endif
 END_DATADESC()
 
+#ifdef CLIENT_DLL
+IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
+#endif
 BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponData )
 #ifdef CLIENT_DLL
 	RecvPropBool( RECVINFO( m_bReleasedAttack1Button ) ),
@@ -82,8 +85,10 @@ BEGIN_NETWORK_TABLE_NOBASE( CBlackMesaBaseWeapon, DT_LocalActiveBlackMesaWeaponD
 	SendPropBool( SENDINFO( m_bIsLowered ) ),
 #endif
 END_NETWORK_TABLE()
-
+#ifndef CLIENT_DLL
 IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
+#endif
+#line 87
 
 BEGIN_NETWORK_TABLE( CBlackMesaBaseWeapon, DT_BlackMesaBaseWeapon )
 #ifdef CLIENT_DLL
@@ -263,10 +268,10 @@ void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max ) +
-			vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max ) -
-			GetAbsVelocity() +
-			vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
+		Vector vecAbsVel = GetAbsVelocity(), vecUpVel = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max );
+		Vector vecRightVel = vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max );
+		Vector vecFwdVel = vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
+		Vector vecVelocity = vecUpVel + vecRightVel - vecAbsVel + vecFwdVel;
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, pData->lifetime,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
