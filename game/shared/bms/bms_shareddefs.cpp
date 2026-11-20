@@ -379,11 +379,10 @@ bool IsFlimsy( CBaseEntity *pEntity )
 	{
 		if ( pEntity->ClassMatches( "func_breakable_surf" ) )
 			return true;
-
-		if ( pEntity->ClassMatches( "func_breakable" ) )
+		else if ( pEntity->ClassMatches( "func_breakable" ) )
 			return true;
-
-		return dynamic_cast< CBreakableProp * >( pEntity ) != NULL;
+		else if ( dynamic_cast< CBreakableProp * >( pEntity ) != NULL )
+			return true;
 	}
 
 	return false;
