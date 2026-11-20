@@ -128,22 +128,16 @@ public:
 
 	virtual bool OnTramControls( CBaseEntity *pActivator )
 	{
-		if ( !pActivator )
-			return false;
-
 		CBasePlayer *pPlayer = dynamic_cast< CBasePlayer * >( pActivator );
-		if ( !pPlayer )
-			return false;
+		if ( pPlayer && m_hTrainProp )
+		{
+			Vector vecLight;
+			m_hTrainProp->GetAttachment( m_hTrainProp->LookupAttachment( "light" ), vecLight );
 
-		if ( !m_hTrainProp )
-			return false;
+			return ( vecLight - pPlayer->GetAbsOrigin() ).Length() < 56.0f;
+		}
 
-		int nAttachment = m_hTrainProp->LookupAttachment( "light" );
-
-		Vector vecLight;
-		m_hTrainProp->GetAttachment( nAttachment, vecLight );
-
-		return ( vecLight - pPlayer->GetAbsOrigin() ).Length() < 56.0f;
+		return false;
 	}
 
 	void InputAttachScreenToPropTrain( inputdata_t &inputdata )
