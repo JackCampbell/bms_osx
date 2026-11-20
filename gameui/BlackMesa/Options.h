@@ -444,11 +444,13 @@ public:
 	{
 		for ( int i = 0; i < m_Items.Count(); i++ )
 		{
-			KeyValues *pCommand = m_Items[i]->GetCommand();
-			if ( pCommand && !stricmp( command, m_Items[i]->GetCommand()->GetString( "command", NULL ) ) )
+			if ( m_Items[i]->GetCommand() )
 			{
-				SetCurrentItem( i );
-				break;
+				if ( !stricmp( command, m_Items[i]->GetCommand()->GetString( "command", NULL ) ) )
+				{
+					SetCurrentItem( i );
+					break;
+				}
 			}
 		}
 
