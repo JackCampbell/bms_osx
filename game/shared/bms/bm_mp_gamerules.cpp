@@ -429,12 +429,16 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
-	bool bHandled = true;
-	if ( !BaseClass::ClientCommand( pEdict, args ) )
+	bool bHandled = false;
+	if ( BaseClass::ClientCommand( pEdict, args ) )
+	{
+		bHandled = true;
+	}
+	else
 	{
 		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
-		if ( !pPlayer || !pPlayer->ClientCommand( args ) )
-			bHandled = false;
+		if ( pPlayer && pPlayer->ClientCommand( args ) )
+			bHandled = true;
 	}
 
 	return bHandled;
@@ -1085,13 +1089,8 @@ void CBM_MP_GameRules::BuildSpawnPointList( void )
 
 SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer )
 {
-	if ( !spawnPoints.Count() )
-	{
-		m_pSpawningPlayer = NULL;
-		return NULL;
-	}
-
 	SSpawnPointProperties *pBest = NULL;
+	if ( spawnPoints.Count() > 0 )
 	{
 		CUtlPriorityQueue< SSpawnPointProperties * > validSpawnPoints( 0, 0, SpawnPointSortFunc );
 
@@ -1123,9 +1122,11 @@ SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &
 	if ( pBest )
 	{
 		pBest->m_flLastUseTime = gpGlobals->curtime;
+		return pBest;
 	}
 
-	return pBest;
+	return NULL;
+#line 1128
 }
 
 void CBM_MP_GameRules::InitHUD( CBasePlayer *pPlayer )
