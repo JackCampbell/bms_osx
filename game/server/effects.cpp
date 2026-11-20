@@ -1562,7 +1562,7 @@ public:
 	DECLARE_SERVERCLASS();
 
 private:
-#ifdef POSIX
+#if defined(POSIX) || (defined(_MSC_VER) && _MSC_VER >= 1800)
 	CEnvWindShared m_EnvWindShared; // FIXME - fails to compile as networked var due to operator= problem
 #else
 	CNetworkVarEmbedded( CEnvWindShared, m_EnvWindShared );
