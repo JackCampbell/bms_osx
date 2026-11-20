@@ -801,10 +801,7 @@ void CNPC_Xontroller::TelekinesisThrowSelectedObjects( bool bSmash )
 			vecTarget.z -= 65536.0f;
 		}
 
-		float flImpulse = m_flTelekinesisThrowOrSmashImpulse;
-		Vector vecVelocity = vecTarget - pObject->CollisionProp()->WorldSpaceCenter();
-		vecVelocity.NormalizeInPlace();
-		vecVelocity *= flImpulse;
+		Vector vecVelocity = ( vecTarget - pObject->CollisionProp()->WorldSpaceCenter() ).Normalized() * m_flTelekinesisThrowOrSmashImpulse;
 
 		CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pObject );
 		if ( pProp )
