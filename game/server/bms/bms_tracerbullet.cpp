@@ -91,16 +91,16 @@ void CTracerBullet::BulletThink( void )
 		GetOwnerEntity()->FireBullets( 1, vecStart, m_vecDir, vec3_origin, flDist, m_AmmoType, 0 );
 		m_iImpacts++;
 
+		if( tr.m_pEnt && tr.m_pEnt->VPhysicsGetObject() )
+		{
+			if( tr.m_pEnt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+			{
+				Pickup_ForcePlayerToDropThisObject( tr.m_pEnt );
+			}
+		}
+
 		if( tr.m_pEnt )
 		{
-			if( tr.m_pEnt->VPhysicsGetObject() )
-			{
-				if( tr.m_pEnt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
-				{
-					Pickup_ForcePlayerToDropThisObject( tr.m_pEnt );
-				}
-			}
-
 			ClearMultiDamage();
 			CTakeDamageInfo info( this, GetOwnerEntity(), m_flDamage, DMG_BULLET );
 			CalculateMeleeDamageForce( &info, m_vecDir * m_Speed, tr.endpos, RandomFloat( 0.125f, 0.375f ) );
@@ -121,14 +121,13 @@ void CTracerBullet::BulletThink( void )
 		{
 			m_pBolt->SetAbsOrigin( tr.endpos );
 		}
+		return;
 	}
-	else
+
+	SetAbsOrigin( vecEnd );
+	if( m_pBolt )
 	{
-		SetAbsOrigin( vecEnd );
-		if( m_pBolt )
-		{
-			m_pBolt->SetAbsOrigin( vecEnd );
-		}
+		m_pBolt->SetAbsOrigin( vecEnd );
 	}
 }
 
