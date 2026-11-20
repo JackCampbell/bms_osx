@@ -104,11 +104,12 @@ BEGIN_VS_SHADER( bms_flare_Threshold, "Help for bms_flare_Threshold" )
 				SET_DYNAMIC_PIXEL_SHADER( bms_flare_threshold_ps20 );
 			}
 
-			float vThreshold[4];
-			vThreshold[0] = params[RGB_THRESHOLDR]->GetFloatValue();
-			vThreshold[1] = params[RGB_THRESHOLDG]->GetFloatValue();
-			vThreshold[2] = params[RGB_THRESHOLDB]->GetFloatValue();
-			vThreshold[3] = params[RGB_THRESHOLDA]->GetFloatValue();
+			float vThreshold[4] = {
+				params[RGB_THRESHOLDR]->GetFloatValue(),
+				params[RGB_THRESHOLDG]->GetFloatValue(),
+				params[RGB_THRESHOLDB]->GetFloatValue(),
+				params[RGB_THRESHOLDA]->GetFloatValue()
+			};
 			pShaderAPI->SetPixelShaderConstant( 0, vThreshold, 1 );
 		}
 		Draw();
