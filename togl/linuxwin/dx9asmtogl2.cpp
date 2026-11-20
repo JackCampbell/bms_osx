@@ -2382,12 +2382,7 @@ void D3DToGL::Handle_DP2ADD()
 	CUtlString sArg1 = EnsureNumSwizzleComponents( pSrc1Reg, 2 );
 	CUtlString sArg2 = EnsureNumSwizzleComponents( pSrc2Reg, 1 );
 
-	int nDestComponents = 4;
-	const char *pDestDot = strchr( pDestReg, '.' );
-	if ( pDestDot )
-	{
-		nDestComponents = V_strlen( pDestDot + 1 );
-	}
+	int nDestComponents = GetNumWriteMaskEntries( pDestReg );
 
 	if ( nDestComponents == 1 )
 	{
@@ -2712,12 +2707,7 @@ void D3DToGL::HandleBinaryOp_GLSL( uint32 nInstruction )
 	}
 	else if ( nInstruction == D3DSIO_POW )
 	{
-		int nDestComponents = 4;
-		const char *pDestDot = strchr( sParam1.String(), '.' );
-		if ( pDestDot )
-		{
-			nDestComponents = V_strlen( pDestDot + 1 );
-		}
+		int nDestComponents = GetNumWriteMaskEntries( sParam1.String() );
 
 		if ( nDestComponents == 1 )
 		{
@@ -2728,7 +2718,7 @@ void D3DToGL::HandleBinaryOp_GLSL( uint32 nInstruction )
 			PrintToBufWithIndents( *m_pBufALUCode, "%s = vec%d( togl_pow( %s, %s ) );\n", sParam1.String(), nDestComponents, sParam2.String(), sParam3.String() );
 		}
 	}
-	else if ( ( nInstruction == D3DSIO_DST ) || ( nInstruction == D3DSIO_CRS ) )
+	else if ( ( nInstruction == D3DSIO_CRS ) || ( nInstruction == D3DSIO_DST ) )
 	{
 		const char *pDestSwizzle = GetSwizzleDot( sParam1.String() );
 		PrintToBufWithIndents( *m_pBufALUCode, "%s = %s( %s, %s )%s;\n", sParam1.String(), ( nInstruction == D3DSIO_CRS ) ? "cross" : "dst", sParam2.String(), sParam3.String(), pDestSwizzle ? pDestSwizzle : "" );
@@ -3376,8 +3366,6 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 			case D3DSIO_CALL:
 			case D3DSIO_LOOP:
 			case D3DSIO_BREAKP:
-			case D3DSIO_DSX:
-			case D3DSIO_DSY:
 				TranslationError();
 				break;
 
@@ -3486,6 +3474,8 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 			case D3DSIO_FRC:
 			case D3DSIO_LIT:
 			case D3DSIO_ABS:
+			case D3DSIO_DSX:
+			case D3DSIO_DSY:
 				Handle_UnaryOp( nInstruction );
 				break;
 
