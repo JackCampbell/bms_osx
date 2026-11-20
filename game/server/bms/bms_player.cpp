@@ -1094,6 +1094,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 	{
 		switch ( iHitGroup )
 		{
+		case HITGROUP_GENERIC:
+			return 1.0f;
+
 		case HITGROUP_HEAD:
 			return sk_player_head.GetFloat();
 
@@ -1110,6 +1113,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 		case HITGROUP_LEFTLEG:
 		case HITGROUP_RIGHTLEG:
 			return sk_player_leg.GetFloat();
+
+		default:
+			return 1.0f;
 		}
 	}
 
