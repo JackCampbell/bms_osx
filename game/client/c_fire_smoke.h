@@ -292,6 +292,11 @@ public:
 	CNewParticleEffect *m_hEffect;
 	EHANDLE				m_hEntAttached;		// The entity that we are burning (attached to).
 	EHANDLE				m_hOldAttached;
+	struct newCodeLight_Point_t *m_pLight;
+	Color				m_LightColor;
+	float				m_flLightIntensity;
+	int					m_nLightStyle;
+#line 296
 
 protected:
 

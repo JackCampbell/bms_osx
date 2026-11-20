@@ -472,9 +472,12 @@ struct ParticleForBlood_t
 	const char *lpszParticleSystemName;
 };
 
+extern void ViewModelDetailFx( short nType );
+
 ParticleForBlood_t	bloodCallbacks[] =
 {
-	{ BLOOD_COLOR_RED,		"blood_impact_red_01" },
+	{ BLOOD_COLOR_RED,		"blood_impact_red_02" },
+	{ BLOOD_COLOR_MECH,		"blood_HEV_01" },
 	{ BLOOD_COLOR_GREEN,	"blood_impact_green_01" },
 	{ BLOOD_COLOR_YELLOW,	"blood_impact_yellow_01" },
 #if defined( HL2_EPISODIC )
@@ -526,6 +529,35 @@ void BloodImpactCallback( const CEffectData & data )
 		GetBloodColor( data.m_nColor, color );
 
 		FX_BloodBulletImpact( vecPosition, data.m_vNormal, data.m_flScale, color.r, color.g, color.b );
+	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer && pPlayer->GetViewModel() )
+	{
+		if ( data.m_nColor != BLOOD_COLOR_MECH )
+		{
+			C_BaseEntity *pEntity = data.GetEntity();
+			if ( pEntity )
+			{
+				if ( pEntity->IsPlayer() )
+					return;
+
+				Vector vEyePos, vForward;
+				pPlayer->EyePositionAndVectors( &vEyePos, &vForward, NULL, NULL );
+				Vector vDir = data.m_vOrigin - vEyePos;
+				float flDist = vDir.NormalizeInPlace();
+				if ( flDist > 96.0f )
+					return;
+
+				if ( DotProduct( vDir, vForward ) >= 0.25f )
+				{
+					if ( pPlayer->GetViewModel() )
+					{
+						ViewModelDetailFx( data.m_nColor != BLOOD_COLOR_RED );
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -589,3 +621,24 @@ void HunterDamageCallback( const CEffectData &data )
 }
 
 DECLARE_CLIENT_EFFECT( "HunterDamage", HunterDamageCallback );
+
+void ArmorEnergyImpactCallback( const CEffectData &data )
+{
+	FX_AddQuad(
+		data.m_vOrigin,
+		data.m_vNormal,
+		random->RandomFloat( 64.0f, 72.0f ),
+		0.0f,
+		0.75f,
+		1.0f,
+		0.0f,
+		0.4f,
+		random->RandomInt( 0, 360 ),
+		0.0f,
+		Vector( 1.0f, 1.0f, 1.0f ),
+		0.25f,
+		"effects/armorimpact2_nocull",
+		FXQUAD_BIAS_SCALE | FXQUAD_BIAS_ALPHA );
+}
+
+DECLARE_CLIENT_EFFECT( "ArmorEnergyImpact", ArmorEnergyImpactCallback );

@@ -59,6 +59,7 @@ protected:
 	ITexture* CreateWaterReflectionTexture( IMaterialSystem* pMaterialSystem, int iSize = 1024 );
 	ITexture* CreateWaterRefractionTexture( IMaterialSystem* pMaterialSystem, int iSize = 1024 );
 	ITexture* CreateCameraTexture( IMaterialSystem* pMaterialSystem, int iSize = 256 );
+	ITexture* CreateCameraPointCamTexture( IMaterialSystem* pMaterialSystem, int iSize = 256 );
 
 };
 

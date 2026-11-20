@@ -84,6 +84,16 @@ void CColorCorrectionMgr::SetColorCorrectionWeight( ClientCCHandle_t h, float fl
 	}
 }
 
+void CColorCorrectionMgr::SetColorCorrectionExclusive( ClientCCHandle_t h, bool bExclusive )
+{
+	if ( h != INVALID_CLIENT_CCHANDLE )
+	{
+		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+		ColorCorrectionHandle_t ccHandle = (ColorCorrectionHandle_t)h;
+		pRenderContext->SetExclusive( ccHandle, bExclusive );
+	}
+}
+
 void CColorCorrectionMgr::ResetColorCorrectionWeights()
 {
 	VPROF_("ResetColorCorrectionWeights", 2, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0);

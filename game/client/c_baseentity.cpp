@@ -40,7 +40,8 @@
 #include "cdll_bounded_cvars.h"
 #include "inetchannelinfo.h"
 #include "proto_version.h"
-
+#include "bms/bms_codelights.h"
+#line 43
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -294,7 +295,13 @@ void RecvProxy_SimulationTime( const CRecvProxyData *pData, void *pStruct, void 
 	while (t > gpGlobals->tickcount + 127)
 		t -= 256;
 	
-	pEntity->m_flSimulationTime = ( t * TICK_INTERVAL );
+	float simtime = ( t * TICK_INTERVAL );
+
+	if ( simtime != pEntity->m_flSimulationTime )
+	{
+		pEntity->OnSimulationTimeChanging( pEntity->m_flSimulationTime, simtime );
+		pEntity->m_flSimulationTime = simtime;
+	}
 }
 
 void RecvProxy_LocalVelocity( const CRecvProxyData *pData, void *pStruct, void *pOut )
@@ -759,7 +766,10 @@ void C_BaseEntity::Interp_RestoreToLastNetworked( VarMapping_t *map )
 	{
 		VarMapEntry_t *e = &map->m_Entries[ i ];
 		IInterpolatedVar *watcher = e->watcher;
-		watcher->RestoreToLastNetworked();
+		if ( UnknownVirtual42( e ) )
+		{
+			watcher->RestoreToLastNetworked();
+		}
 	}
 
 	BaseInterpolatePart2( oldOrigin, oldAngles, oldVel, 0 );
@@ -1110,9 +1120,9 @@ void C_BaseEntity::Term()
 	}
 
 	// If it's play simulated, remove from simulation list if the player still exists...
-	if ( IsPlayerSimulated() && C_BasePlayer::GetLocalPlayer() )
+	if ( IsPlayerSimulated() )
 	{
-		C_BasePlayer::GetLocalPlayer()->RemoveFromPlayerSimulationList( this );
+		UnsetPlayerSimulated();
 	}
 #endif
 
@@ -1882,6 +1892,14 @@ int C_BaseEntity::DrawBrushModel( bool bDrawingTranslucency, int nFlags, bool bT
 	{
 		DepthMode = DEPTH_MODE_SHADOW;
 	}
+	else if ( ( nFlags & 0x4000000 ) != 0 )
+	{
+		DepthMode = DEPTH_MODE_GBUFFER;
+	}
+	else if ( ( nFlags & 0x2000000 ) != 0 )
+	{
+		DepthMode = DEPTH_MODE_GBUFFER_FAST;
+	}
 
 	if ( DepthMode != DEPTH_MODE_NORMAL )
 	{
@@ -1976,8 +1994,13 @@ void C_BaseEntity::UpdatePartitionListEntry()
 	else if (shouldCollide == ENTITY_SHOULD_RESPOND)
 		list |= PARTITION_CLIENT_RESPONSIVE_EDICTS;
 
+	if ( m_bIsValidIKAttachment )
+	{
+		list |= 0x200; // PARTITION_CLIENT_IK_ATTACHMENT
+	}
+
 	// add the entity to the KD tree so we will collide against it
-	partition->RemoveAndInsert( PARTITION_CLIENT_SOLID_EDICTS | PARTITION_CLIENT_RESPONSIVE_EDICTS | PARTITION_CLIENT_NON_STATIC_EDICTS, list, CollisionProp()->GetPartitionHandle() );
+	partition->RemoveAndInsert( PARTITION_CLIENT_SOLID_EDICTS | PARTITION_CLIENT_RESPONSIVE_EDICTS | PARTITION_CLIENT_NON_STATIC_EDICTS | 0x200, list, CollisionProp()->GetPartitionHandle() );
 }
 
 
@@ -2016,7 +2039,7 @@ void C_BaseEntity::NotifyShouldTransmit( ShouldTransmitState_t state )
 					if ( OnPredictedEntityRemove( false, otherEntity ) )
 					{
 						// Mark it for delete after receive all network data
-						otherEntity->Release();
+						ClientEntityList().AddToDeleteList( otherEntity );
 					}
 				}
 			}
@@ -2107,6 +2130,7 @@ void C_BaseEntity::PreDataUpdate( DataUpdateType_t updateType )
 	}
 
 	m_ubOldInterpolationFrame = m_ubInterpolationFrame;
+	m_bUnknown678 = ShouldDraw();
 }
 
 const Vector& C_BaseEntity::GetOldOrigin()
@@ -2529,18 +2553,13 @@ void C_BaseEntity::PostDataUpdate( DataUpdateType_t updateType )
 		m_nCreationTick = gpGlobals->tickcount;
 	}
 
-	CheckInitPredictable( "PostDataUpdate" );
-
 	// It's possible that a new entity will need to be forceably added to the 
 	//   player simulation list.  If so, do this here
 #if !defined( NO_ENTITY_PREDICTION )
-	C_BasePlayer *local = C_BasePlayer::GetLocalPlayer();
-	if ( IsPlayerSimulated() &&
-		( NULL != local ) && 
-		( local == m_hOwnerEntity ) )
+	if ( IsPlayerSimulated() && C_BasePlayer::IsLocalPlayer( m_hPlayerSimulationOwner ) )
 	{
 		// Make sure player is driving simulation (field is only ever sent to local player)
-		SetPlayerSimulated( local );
+		SetPlayerSimulated( ToBasePlayer( m_hPlayerSimulationOwner ) );
 	}
 #endif
 
@@ -2555,6 +2574,11 @@ void C_BaseEntity::PostDataUpdate( DataUpdateType_t updateType )
 
 	// if we changed parents, recalculate visibility
 	if ( m_hOldMoveParent != m_hNetworkMoveParent )
+	{
+		UpdateVisibility();
+	}
+
+	if ( m_bUnknown678 != ShouldDraw() )
 	{
 		UpdateVisibility();
 	}
@@ -2582,6 +2606,9 @@ void C_BaseEntity::CheckInitPredictable( const char *context )
 	if ( !cl_predict->GetInt() )
 		return;
 
+	if ( !ShouldPredict() )
+		return;
+
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 
 	if ( !player )
@@ -2604,15 +2631,16 @@ void C_BaseEntity::CheckInitPredictable( const char *context )
 	if ( IsClientCreated() )
 		return;
 
-	if ( !ShouldPredict() )
-		return;
-
 	if ( IsIntermediateDataAllocated() )
 		return;
 
 	// Msg( "Predicting init %s at %s\n", GetClassname(), context );
 
-	InitPredictable();
+	C_BasePlayer *pOwner = GetPredictionOwner();
+	if ( pOwner )
+	{
+		InitPredictable( pOwner );
+	}
 #endif
 }
 
@@ -2913,12 +2941,15 @@ bool C_BaseEntity::IsSubModel( void )
 	return false;
 }
 
+extern ConVar bm_generating_menu_images;
+
 //-----------------------------------------------------------------------------
 // Purpose: Create entity lighting effects
 //-----------------------------------------------------------------------------
 void C_BaseEntity::CreateLightEffects( void )
 {
-	dlight_t *dl;
+	if ( bm_generating_menu_images.GetBool() )
+		return;
 
 	// Is this for player flashlights only, if so move to linkplayers?
 	if ( index == render->GetViewEntity() )
@@ -2926,22 +2957,36 @@ void C_BaseEntity::CreateLightEffects( void )
 
 	if (IsEffectActive(EF_BRIGHTLIGHT))
 	{
-		dl = effects->CL_AllocDlight ( index );
-		dl->origin = GetAbsOrigin();
-		dl->origin[2] += 16;
-		dl->color.r = dl->color.g = dl->color.b = 250;
-		dl->radius = random->RandomFloat(400,431);
-		dl->die = gpGlobals->curtime + 0.001;
+		newCodeLight_Point_t *dl = g_NewRenderer.CreateCodePointLight( 1 );
+		dl->m_bActive = true;
+		dl->m_nUnknown34[1] = 0;
+		Vector origin = GetAbsOrigin();
+		origin[2] += 16;
+		CodeLightSetOrigin( dl, origin );
+		dl->m_vecColor.x = GammaToLinearFullRange( 250 / 255.0f );
+		dl->m_vecColor.y = GammaToLinearFullRange( 250 / 255.0f );
+		dl->m_vecColor.z = GammaToLinearFullRange( 250 / 255.0f );
+		dl->m_flMaxDist = 256.0f;
+		dl->m_flRange = random->RandomFloat(400,431);
+		CodeLightDieTime( dl ) = gpGlobals->curtime + 0.001;
+		g_NewRenderer.AddCodeLight( dl );
 	}
 	if (IsEffectActive(EF_DIMLIGHT))
 	{			
-		dl = effects->CL_AllocDlight ( index );
-		dl->origin = GetAbsOrigin();
-		dl->color.r = dl->color.g = dl->color.b = 100;
-		dl->radius = random->RandomFloat(200,231);
-		dl->die = gpGlobals->curtime + 0.001;
+		newCodeLight_Point_t *dl = g_NewRenderer.CreateCodePointLight( 1 );
+		dl->m_bActive = true;
+		dl->m_nUnknown34[1] = 0;
+		CodeLightSetOrigin( dl, GetAbsOrigin() );
+		dl->m_vecColor.x = GammaToLinearFullRange( 100 / 255.0f );
+		dl->m_vecColor.y = GammaToLinearFullRange( 100 / 255.0f );
+		dl->m_vecColor.z = GammaToLinearFullRange( 100 / 255.0f );
+		dl->m_flMaxDist = 256.0f;
+		dl->m_flRange = random->RandomFloat(200,231);
+		CodeLightDieTime( dl ) = gpGlobals->curtime + 0.001;
+		g_NewRenderer.AddCodeLight( dl );
 	}
 }
+#line 2945
 
 void C_BaseEntity::MoveToLastReceivedPosition( bool force )
 {
@@ -3129,6 +3174,48 @@ void C_BaseEntity::TextureAnimationWrapped()
 }
 
 static ConVar cl_simulationtimefix( "cl_simulationtimefix", "1", FCVAR_DEVELOPMENTONLY );
+void C_BaseEntity::OnSimulationTimeChanging( float flPreviousSimulationTime, float flNextSimulationTime )
+{
+	if ( IsPlayer() )
+		return;
+
+	if ( !cl_simulationtimefix.GetBool() )
+		return;
+
+	if ( GetPredictable() || IsClientCreated() )
+		return;
+
+	if ( !ShouldDraw() )
+		return;
+
+	float flOriginInterpolationAmount = m_iv_vecOrigin.GetInterpolationAmount();
+	float dtSimulationTimestamps = ROUND_TO_TICKS( flNextSimulationTime - flPreviousSimulationTime );
+	if ( dtSimulationTimestamps <= flOriginInterpolationAmount )
+		return;
+
+	float dtFromLastPacket = ROUND_TO_TICKS( engine->GetLastTimeStamp() - m_flLastMessageTime );
+	if ( dtSimulationTimestamps <= dtFromLastPacket )
+		return;
+
+	float flSampleBackFillMaxTime = ROUND_TO_TICKS( 0.1f );
+
+	m_iv_vecOrigin.RestoreToLastNetworked();
+	m_iv_angRotation.RestoreToLastNetworked();
+
+	float flTimeBeforeWhichToLeaveOldSamples = flPreviousSimulationTime + TICK_INTERVAL * 0.5f;
+
+	for ( float simtime = flNextSimulationTime - flSampleBackFillMaxTime;
+		  simtime < flNextSimulationTime;
+		  simtime += TICK_INTERVAL )
+	{
+		if ( simtime < flTimeBeforeWhichToLeaveOldSamples )
+			continue;
+
+		m_iv_vecOrigin.NoteChanged( gpGlobals->curtime, simtime, false );
+		m_iv_angRotation.NoteChanged( gpGlobals->curtime, simtime, false );
+	}
+}
+#line 3163
 void C_BaseEntity::ClientThink()
 {
 }
@@ -3146,6 +3233,15 @@ void C_BaseEntity::InterpolateServerEntities()
 {
 	VPROF_BUDGET( "C_BaseEntity::InterpolateServerEntities", VPROF_BUDGETGROUP_INTERPOLATION );
 
+	bool bPrevInterpolate = s_bInterpolate;
+
+	bool bHermiteFix = hermite.GetBool();
+	if ( bHermiteFix != g_bHermiteFix )
+	{
+		g_bHermiteFix = bHermiteFix;
+	}
+
+	// Determine whether interpolation is enabled
 	s_bInterpolate = cl_interpolate.GetBool();
 
 	// Don't interpolate during timedemo playback
@@ -3162,6 +3258,13 @@ void C_BaseEntity::InterpolateServerEntities()
 		{
 			s_bInterpolate = false;
 		}
+	}
+
+	// Don't interpolate, either, if we are timing out
+	INetChannelInfo *nci = engine->GetNetChannelInfo();
+	if ( nci && nci->GetTimeSinceLastReceived() > 0.5f )
+	{
+		s_bInterpolate = false;
 	}
 
 	if ( IsSimulatingOnAlternateTicks() != g_bWasSkipping || IsEngineThreaded() != g_bWasThreaded )
@@ -3183,6 +3286,17 @@ void C_BaseEntity::InterpolateServerEntities()
 	if ( cl_extrapolate.GetBool() && !engine->IsPaused() )
 	{
 		context.EnableExtrapolation( true );
+	}
+
+	if ( bPrevInterpolate != s_bInterpolate && !s_bInterpolate )
+	{
+		// Clear interp history when we disable interpolation
+		C_BaseEntityIterator iterator;
+		C_BaseEntity *pEnt;
+		while ( (pEnt = iterator.Next()) != NULL )
+		{
+			pEnt->ResetLatched();
+		}
 	}
 
 	// Smoothly interpolate position for server entities.
@@ -3234,9 +3348,6 @@ void C_BaseEntity::OnPreDataChanged( DataUpdateType_t type )
 
 void C_BaseEntity::OnDataChanged( DataUpdateType_t type )
 {
-	// See if it needs to allocate prediction stuff
-	CheckInitPredictable( "OnDataChanged" );
-
 	// Set up shadows; do it here so that objects can change shadowcasting state
 	CreateShadow();
 
@@ -3272,7 +3383,6 @@ void C_BaseEntity::ComputeFxBlend( void )
 	if ( m_nFXComputeFrame == gpGlobals->framecount )
 		return;
 
-	MDLCACHE_CRITICAL_SECTION();
 	int blend=0;
 	float offset;
 
@@ -3876,6 +3986,7 @@ void C_BaseEntity::AddToLeafSystem( RenderGroup_t group )
 		ClientLeafSystem()->SetRenderGroup( m_hRender, group );
 		ClientLeafSystem()->RenderableChanged( m_hRender );
 	}
+	ClientLeafSystem()->DisableShadowDepthRendering( m_hRender, ( m_fEffects & 0x4000 ) != 0 );
 }
 
 
@@ -3948,6 +4059,9 @@ void C_BaseEntity::SetDormant( bool bDormant )
 	UpdateVisibility();
 
 	ParticleProp()->OwnerSetDormantTo( bDormant );
+
+	UnknownVirtual80( bDormant );
+	cl_entitylist->SetDormant( index, bDormant );
 }
 
 //-----------------------------------------------------------------------------
@@ -4485,7 +4599,7 @@ void C_BaseEntity::ShutdownPredictable( void )
 //-----------------------------------------------------------------------------
 // Purpose: Turn entity into something the predicts locally
 //-----------------------------------------------------------------------------
-void C_BaseEntity::InitPredictable( void )
+void C_BaseEntity::InitPredictable( C_BasePlayer *pOwner )
 {
 #if !defined( NO_ENTITY_PREDICTION )
 	Assert( !GetPredictable() );
@@ -4576,9 +4690,6 @@ void C_BaseEntity::PostEntityPacketReceived( void )
 #if !defined( NO_ENTITY_PREDICTION )
 	Assert( GetPredictable() );
 	Assert( cl_predict->GetInt() );
-
-	// Always mark as changed
-	AddDataChangeEvent( this, DATA_UPDATE_DATATABLE_CHANGED, &m_DataChangeEventRef );
 
 	// Save networked fields into "original data" store
 	SaveData( "PostEntityPacketReceived", SLOT_ORIGINALDATA, PC_NETWORKED_ONLY );
@@ -4675,7 +4786,7 @@ void C_BaseEntity::Remove( )
 		AddEFlags( EFL_KILLME );	// Make sure to ignore further calls into here or UTIL_Remove.
 	}
 
-	Release();
+	ClientEntityList().AddToDeleteList( this );
 }
 
 
@@ -4723,6 +4834,10 @@ const char *C_BaseEntity::GetClassname( void )
 {
 	static char outstr[ 256 ];
 	outstr[ 0 ] = 0;
+	ClientClass *pClientClass = GetClientClass();
+	if ( pClientClass && pClientClass->m_pMapClassname )
+		return pClientClass->m_pMapClassname;
+
 	bool gotname = false;
 #ifndef NO_ENTITY_PREDICTION
 	if ( GetPredDescMap() )
@@ -4783,7 +4898,7 @@ CON_COMMAND( cl_sizeof, "Determines the size of the specified client class." )
 
 CON_COMMAND_F( dlight_debug, "Creates a dlight in front of the player", FCVAR_CHEAT )
 {
-	dlight_t *el = effects->CL_AllocDlight( 1 );
+	newCodeLight_Point_t *el = g_NewRenderer.CreateCodePointLight( 1 );
 	C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
 	if ( !player )
 		return;
@@ -4793,16 +4908,25 @@ CON_COMMAND_F( dlight_debug, "Creates a dlight in front of the player", FCVAR_CH
 	Vector end = start + forward * MAX_TRACE_LENGTH;
 	trace_t tr;
 	UTIL_TraceLine( start, end, MASK_SHOT_HULL & (~CONTENTS_GRATE), player, COLLISION_GROUP_NONE, &tr );
-	el->origin = tr.endpos - forward * 12.0f;
-	el->radius = 200; 
-	el->decay = el->radius / 5.0f;
-	el->die = gpGlobals->curtime + 5.0f;
-	el->color.r = 255;
-	el->color.g = 192;
-	el->color.b = 64;
-	el->color.exponent = 5;
-
+	if ( el )
+	{
+		el->m_bActive = true;
+		el->m_nUnknown34[1] = 0;
+		CodeLightSetOrigin( el, tr.endpos - forward * 12.0f );
+		el->m_flRange = 200.0f;
+		CodeLightDieTime( el ) = gpGlobals->curtime + 5.0f;
+		el->m_vecColor.x = GammaToLinearFullRange( 255 / 255.0f );
+		el->m_vecColor.y = GammaToLinearFullRange( 192 / 255.0f );
+		el->m_vecColor.z = GammaToLinearFullRange( 64 / 255.0f );
+		el->m_flMaxDist = 512.0f;
+		el->m_Fades[1].m_bActive = true;
+		el->m_Fades[1].m_flValue = -512.0f / 5.0f;
+		el->m_Fades[1].m_flMax = 0.0f;
+		el->m_Fades[1].m_flMin = 512.0f;
+		g_NewRenderer.AddCodeLight( el );
+	}
 }
+#line 4805
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Output : Returns true on success, false on failure.
@@ -5122,7 +5246,12 @@ void C_BaseEntity::AllocateIntermediateData( void )
 		Q_memset( m_pIntermediateData[ i ], 0, allocsize );
 	}
 
-	m_nIntermediateDataCount = 0;
+	if ( !physenv )
+	{
+		m_nIntermediateData_FirstPredictedShiftMarker = -1;
+	}
+
+	m_nIntermediateDataCount = -1;
 #endif
 }
 
@@ -5717,16 +5846,22 @@ void C_BaseEntity::DrawBBoxVisualizations( void )
 {
 	if ( m_fBBoxVisFlags & VISUALIZE_COLLISION_BOUNDS )
 	{
-		debugoverlay->AddBoxOverlay( CollisionProp()->GetCollisionOrigin(), CollisionProp()->OBBMins(),
-			CollisionProp()->OBBMaxs(), CollisionProp()->GetCollisionAngles(), 190, 190, 0, 0, 0.01 );
+		if ( debugoverlay )
+		{
+			debugoverlay->AddBoxOverlay( CollisionProp()->GetCollisionOrigin(), CollisionProp()->OBBMins(),
+				CollisionProp()->OBBMaxs(), CollisionProp()->GetCollisionAngles(), 190, 190, 0, 0, 0.01 );
+		}
 	}
 
 	if ( m_fBBoxVisFlags & VISUALIZE_SURROUNDING_BOUNDS )
 	{
 		Vector vecSurroundMins, vecSurroundMaxs;
 		CollisionProp()->WorldSpaceSurroundingBounds( &vecSurroundMins, &vecSurroundMaxs );
-		debugoverlay->AddBoxOverlay( vec3_origin, vecSurroundMins,
-			vecSurroundMaxs, vec3_angle, 0, 255, 255, 0, 0.01 );
+		if ( debugoverlay )
+		{
+			debugoverlay->AddBoxOverlay( vec3_origin, vecSurroundMins,
+				vecSurroundMaxs, vec3_angle, 0, 255, 255, 0, 0.01 );
+		}
 	}
 
 	if ( m_fBBoxVisFlags & VISUALIZE_RENDER_BOUNDS || r_drawrenderboxes.GetInt() )
@@ -6658,7 +6793,7 @@ void CC_CL_Find_Ent_Index( const CCommand& args )
 }
 static ConCommand cl_find_ent_index("cl_find_ent_index", CC_CL_Find_Ent_Index, "Display data for clientside entity matching specified index.\nFormat: cl_find_ent_index <index>\n", FCVAR_CHEAT);
 
-bool C_BaseEntity::UnknownVirtual42( void )
+bool C_BaseEntity::UnknownVirtual42( VarMapEntry_t *pEntry )
 {
 	return true;
 }

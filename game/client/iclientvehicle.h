@@ -46,7 +46,7 @@ public:
 	// Allows vehicles to choose their own curves for players using joysticks
 	virtual int GetJoystickResponseCurve() const = 0;
 
-#ifdef HL2_CLIENT_DLL
+#if 0 // def HL2_CLIENT_DLL
 	// Ammo in the vehicles
 	virtual int GetPrimaryAmmoType() const = 0;
 	virtual int GetPrimaryAmmoClip() const = 0;

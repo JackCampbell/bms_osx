@@ -13,7 +13,8 @@
 #include "tier1/KeyValues.h"
 #include "toolframework_client.h"
 #include "tier0/vprof.h"
-
+#include "bms/bms_codelights.h"
+#line 17
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -83,19 +84,30 @@ C_TEDynamicLight::~C_TEDynamicLight( void )
 void TE_DynamicLight( IRecipientFilter& filter, float delay,
 	const Vector* org, int r, int g, int b, int exponent, float radius, float time, float decay, int nLightIndex )
 {
-	dlight_t *dl = effects->CL_AllocDlight( nLightIndex );
-	if ( !dl )
+	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+	if ( !pLight )
 		return;
 
-	dl->origin	= *org;
-	dl->radius	= radius;
-	dl->color.r	= r;
-	dl->color.g	= g;
-	dl->color.b	= b;
-	dl->color.exponent	= exponent;
-	dl->die		= gpGlobals->curtime + time;
-	dl->decay	= decay;
-
+	pLight->m_bActive = true;
+	pLight->m_nUnknown34[1] = 0;
+	CodeLightSetOrigin( pLight, *org );
+	pLight->m_flRange = radius;
+	pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
+	pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
+	pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
+	float flIntensity = powf( 2.0f, exponent + 2.0f );
+	pLight->m_flMaxDist = flIntensity;
+	CodeLightDieTime( pLight ) = gpGlobals->curtime + time;
+	if ( radius != 0.0f && decay != 0.0f )
+	{
+		double flFadeTime = (double)radius / (double)decay;
+		pLight->m_Fades[1].m_bActive = true;
+		pLight->m_Fades[1].m_flValue = -flIntensity / flFadeTime;
+		pLight->m_Fades[1].m_flMax = 0.0f;
+		pLight->m_Fades[1].m_flMin = flIntensity;
+	}
+	g_NewRenderer.AddCodeLight( pLight );
+#line 98
 	if ( ToolsEnabled() && clienttools->IsInRecordingMode() )
 	{
 		Color clr( r, g, b, 255 );

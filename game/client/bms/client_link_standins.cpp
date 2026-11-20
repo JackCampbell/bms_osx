@@ -50,6 +50,9 @@ STANDIN CMoveData *g_pMoveData = &g_StandinMoveData;
 // Crowbar's client mode
 STANDIN IClientMode *GetClientModeNormal() { return NULL; }
 STANDIN ClientModeHL2MPNormal *GetClientModeHL2MPNormal() { return NULL; }
+// hl2_clientmode.cpp defines viewmodel_fov_override as v_viewmodel_fov in retail (0xc663a0);
+// remove this weak stand-in once bms-ccl-npc-weapons applies bms-client-ccl-npc-weapons-viewmodel-fov.patch
+STANDIN ConVar v_viewmodel_fov( "viewmodel_fov_override", "-1", FCVAR_DEVELOPMENTONLY|FCVAR_CHEAT );
 
 // game/shared/bms/bms_ammodef.cpp
 STANDIN CAmmoDef *GetAmmoDef()

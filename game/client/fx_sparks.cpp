@@ -18,7 +18,8 @@
 #include "fx.h"
 #include "c_pixel_visibility.h"
 #include "particles_ez.h"
-
+#include "bms/bms_codelights.h"
+#line 22
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -1369,12 +1370,21 @@ void FX_ConcussiveExplosion( Vector &origin, Vector &normal )
 	// Dlight
 	//
 
-	dlight_t *dl= effects->CL_AllocDlight ( 0 );
-
-	dl->origin	= offset;
-	dl->color.r = dl->color.g = dl->color.b = 64;
-	dl->radius	= random->RandomFloat(128,256);
-	dl->die		= gpGlobals->curtime + 0.1;
+	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+	if ( pLight )
+	{
+		pLight->m_bActive = true;
+		pLight->m_nUnknown34[1] = 0;
+		CodeLightSetOrigin( pLight, offset );
+		pLight->m_vecColor.x = GammaToLinearFullRange( 64 / 255.0f );
+		pLight->m_vecColor.y = GammaToLinearFullRange( 64 / 255.0f );
+		pLight->m_vecColor.z = GammaToLinearFullRange( 64 / 255.0f );
+		pLight->m_flMaxDist = 256.0f;
+		pLight->m_flRange = random->RandomFloat( 128, 256 );
+		CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
+		g_NewRenderer.AddCodeLight( pLight );
+	}
+#line 1380
 
 
 	//
