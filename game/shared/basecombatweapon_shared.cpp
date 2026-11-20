@@ -1466,11 +1466,13 @@ bool CBaseCombatWeapon::Holster( CBaseCombatWeapon *pSwitchingTo )
 	SetThink(NULL);
 
 	// Send holster animation
-	SendWeaponAnim( ACT_VM_HOLSTER );
+	// Send holster animation
+	Activity act = GetHolsterActivity();
+	SendWeaponAnim( GetHolsterActivity() );
 
 	// Some weapon's don't have holster anims yet, so detect that
 	float flSequenceDuration = 0;
-	if ( GetActivity() == ACT_VM_HOLSTER )
+	if ( GetActivity() == act )
 	{
 		flSequenceDuration = SequenceDuration();
 	}
@@ -1886,7 +1888,7 @@ void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /
 			EmitSound( filter, GetOwner()->entindex(), shootsound, NULL, soundtime ); 
 
 #if !defined( CLIENT_DLL )
-			if( sound_type == EMPTY )
+			if( ( sound_type == EMPTY || sound_type == SINGLE ) && !bSkipPrediction )
 			{
 				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), SOUNDENT_VOLUME_EMPTY, 0.2, GetOwner() );
 			}

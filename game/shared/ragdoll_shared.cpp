@@ -695,7 +695,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 
 		bool bHit = tr.fraction < 1.0f;
 		Vector vecNormal = bHit ? tr.plane.normal : vec3_origin;
-		if ( !vecNormal.IsZero( 1.0f / 128.0f ) && vecNormal.IsValid() && vecNormal != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+		if ( !vecNormal.IsZero( 1.0f / 128.0f ) && vecNormal.IsValid() )
 		{
 			VectorNormalize( vecNormal );
 		}

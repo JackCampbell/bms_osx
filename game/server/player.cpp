@@ -631,6 +631,8 @@ CBasePlayer::CBasePlayer( )
 	m_bDuckToggled = false;
 	m_bPhysicsWasFrozen = false;
 
+	m_bDuckEnabled = true;
+
 	// Used to mask off buttons
 	m_afButtonDisabled = 0;
 	m_afButtonForced = 0;
@@ -648,6 +650,9 @@ CBasePlayer::CBasePlayer( )
 	m_flMovementTimeForUserCmdProcessingRemaining = 0.0f;
 
 	m_flLastObjectiveTime = -1.f;
+	m_bHasWalkMovedSinceLastJump = false;
+	m_quickSwitchFire_originalWeapon = -1;
+#line 651
 }
 
 CBasePlayer::~CBasePlayer( )
@@ -765,13 +770,8 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxspeed;
-	CBasePlayer *pPlayer = ToBasePlayer( (CBaseEntity*)pEntity );
-	if ( pPlayer )
-		maxspeed = pPlayer->MaxSpeed();
-	else
-		maxspeed = 600;
-	float maxDistance = 1.5 * maxspeed * sv_maxunlag.GetFloat();
+	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 600.0 ) ) * sv_maxunlag.GetFloat();
+#line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
 	if ( vHisOrigin.DistTo( vMyOrigin ) < maxDistance )
@@ -1695,7 +1695,10 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 		Hints()->ResetHintTimers();
 	}
 
+	DeathSound( info );
+
 	g_pGameRules->PlayerKilled( this, info );
+#line 1700
 
 	gamestats->Event_PlayerKilled( this, info );
 
@@ -1738,6 +1741,8 @@ void CBasePlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	pl.deadflag = true;
 	AddSolidFlags( FSOLID_NOT_SOLID );
+	m_takedamage = DAMAGE_NO;
+#line 1741
 	// force contact points to get flushed if no longer valid
 	// UNDONE: Always do this on RecheckCollisionFilter() ?
 	IPhysicsObject *pObject = VPhysicsGetObject();
@@ -2644,31 +2649,16 @@ bool CBasePlayer::SetObserverTarget(CBaseEntity *target)
 		return false;
 	
 	// set new target
-	m_hObserverTarget.Set( target ); 
+	m_hObserverTarget = target;
 
 	// reset fov to default
 	SetFOV( this, 0 );	
 	
 	if ( m_iObserverMode == OBS_MODE_ROAMING )
 	{
-		Vector	dir, end;
-		Vector	start = target->EyePosition();
-		
-		QAngle ang = target->EyeAngles();
-		ang.z = 0; // PASSTIME no view roll when spectating ball
-
-		AngleVectors( ang, &dir );
-		VectorNormalize( dir );
-		VectorMA( start, -64.0f, dir, end );
-
-		Ray_t ray;
-		ray.Init( start, end, VEC_DUCK_HULL_MIN	, VEC_DUCK_HULL_MAX );
-
-		trace_t	tr;
-		UTIL_TraceRay( ray, MASK_PLAYERSOLID, target, COLLISION_GROUP_PLAYER_MOVEMENT, &tr );
-
-		JumptoPosition( tr.endpos, ang );
+		JumptoPosition( target->GetAbsOrigin(), target->EyeAngles() );
 	}
+#line 2672
 	
 	return true;
 }
@@ -4999,12 +4989,15 @@ void CBasePlayer::Spawn( void )
 
 	m_Local.m_bDucked = false;// This will persist over round restart if you hold duck otherwise. 
 	m_Local.m_bDucking = false;
+	m_bDuckEnabled = true;
     SetViewOffset( VEC_VIEW_SCALED( this ) );
 	Precache();
 	
 	m_bitsDamageType = 0;
 	m_bitsHUDDamage = -1;
 	SetPlayerUnderwater( false );
+	m_quickSwitchFire_originalWeapon = -1;
+#line 4994
 
 	m_iTrain = TRAIN_NEW;
 	
@@ -5084,8 +5077,6 @@ void CBasePlayer::Spawn( void )
 
 	// track where we are in the nav mesh
 	UpdateLastKnownArea();
-
-	m_weaponFiredTimer.Invalidate();
 }
 
 void CBasePlayer::Activate( void )
@@ -5701,7 +5692,17 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 		pWeapon->SetSubType( iSubType );
 	}
 
+	GiveNamedItemPreSpawn( pent, bForce );
 	DispatchSpawn( pent );
+	GiveNamedItemPostSpawn( pent, bForce );
+
+	if ( pWeapon )
+	{
+		if ( iPrimaryAmmo >= 0 )
+			pWeapon->SetPrimaryAmmoCount( iPrimaryAmmo );
+		if ( iSecondaryAmmo >= 0 )
+			pWeapon->SetSecondaryAmmoCount( iSecondaryAmmo );
+	}
 
 	if ( pent != NULL && !(pent->IsMarkedForDeletion()) ) 
 	{
@@ -5709,6 +5710,7 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 	}
 
 	return pent;
+#line 5698
 }
 
 //-----------------------------------------------------------------------------
@@ -5894,19 +5896,8 @@ void CBasePlayer::ImpulseCommands( )
 	int iImpulse = (int)m_nImpulse;
 	switch (iImpulse)
 	{
-	case 100:
-        // temporary flashlight for level designers
-        if ( FlashlightIsOn() )
-		{
-			FlashlightTurnOff();
-		}
-        else 
-		{
-			FlashlightTurnOn();
-		}
-		break;
-
 	case 200:
+#line 5895
 		if ( sv_cheats->GetBool() )
 		{
 			CBaseCombatWeapon *pWeapon;
@@ -9011,7 +9002,7 @@ const QAngle CPlayerInfo::GetLocalAngles( void )
 	}
 	else
 	{
-		return QAngle();
+		return QAngle( 0, 0, 0 );
 	}
 }
 

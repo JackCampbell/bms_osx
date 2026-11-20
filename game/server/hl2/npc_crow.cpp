@@ -217,7 +217,8 @@ void CNPC_Crow::StopLoopingSounds( void )
 //-----------------------------------------------------------------------------
 void CNPC_Crow::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->Event() == AE_CROW_TAKEOFF )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_CROW_TAKEOFF )
 	{
 		if ( GetNavigator()->GetPath()->GetCurWaypoint() )
 		{
@@ -226,7 +227,7 @@ void CNPC_Crow::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if( pEvent->Event() == AE_CROW_HOP )
+	if( nEvent == AE_CROW_HOP )
 	{
 		SetGroundEntity( NULL );
 
@@ -282,7 +283,7 @@ void CNPC_Crow::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if( pEvent->Event() == AE_CROW_FLY )
+	if( nEvent == AE_CROW_FLY )
 	{
 		//
 		// Start flying.

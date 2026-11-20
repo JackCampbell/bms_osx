@@ -394,7 +394,8 @@ BEGIN_DATADESC( CGibShooter )
 
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( gibshooter, CGibShooter );
+// gibshooter is registered by CEnv_GibShooter (bms/env_gibshooter.cpp)
+// LINK_ENTITY_TO_CLASS( gibshooter, CGibShooter );
 
 
 void CGibShooter::Precache ( void )
