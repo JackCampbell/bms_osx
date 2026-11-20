@@ -69,14 +69,16 @@ float CBlackMesaBaseWeaponMelee::GetFireRate( WeaponAttackMode_t mode ) const
 void CBlackMesaBaseWeaponMelee::ItemPostFrame( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer || !( pPlayer->m_nButtons & IN_ATTACK ) || !( m_flNextPrimaryAttack <= gpGlobals->curtime ) )
+	if ( pPlayer && ( pPlayer->m_nButtons & IN_ATTACK ) )
 	{
-		WeaponIdle();
+		if ( gpGlobals->curtime >= m_flNextPrimaryAttack )
+		{
+			PrimaryAttack();
+			return;
+		}
 	}
-	else
-	{
-		PrimaryAttack();
-	}
+	WeaponIdle();
+#line 80
 }
 
 CBlackMesaBaseWeaponMelee::CBlackMesaBaseWeaponMelee()

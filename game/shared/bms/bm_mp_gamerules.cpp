@@ -702,14 +702,11 @@ bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
 {
-	if ( GetCurrentState() == BM_MP_STATE_ROUND )
-	{
-		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-		if ( !pState->IsInIntermission() )
-		{
-			State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
-		}
-	}
+	if ( GetCurrentState() != BM_MP_STATE_ROUND || GetState( GetCurrentState() )->IsInIntermission() )
+		return;
+
+	State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+#line 713
 }
 
 void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
