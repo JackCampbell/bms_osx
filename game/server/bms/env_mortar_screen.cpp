@@ -80,22 +80,16 @@ public:
 		// Now get the upper right position + transform into panel space
 		Vector ur;
 		GetAttachment( nURAttachmentIndex, panelToWorld );
-		{
-			matrix3x4_t urToWorld = panelToWorld;
-			MatrixGetColumn( urToWorld, 3, ur );
-		}
+		MatrixGetColumn( panelToWorld, 3, &ur );
 
 		Vector urlocal;
 		VectorTransform( ur, worldToPanel, urlocal );
-
-		float flWidth = urlocal.x;
-		float flHeight = urlocal.y;
 
 		m_hVgui = CreateVGuiScreen( "vgui_screen", "mortar_control_screen", this, this, nLLAttachmentIndex );
 		if ( !m_hVgui )
 			return;
 
-		m_hVgui->SetActualSize( flWidth, flHeight );
+		m_hVgui->SetActualSize( urlocal.x, urlocal.y );
 		m_hVgui->SetAcceptsInput( true );
 		m_hVgui->SetActive( true );
 		m_hVgui->SetTransparency( true );
