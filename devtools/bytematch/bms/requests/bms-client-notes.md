@@ -509,5 +509,7 @@ before acting; links >= 625 are static-library members and not listed.
   and `init_0090_CWeapon_HiveHand.cpp` instead of `$SRCDIR\game\shared\bms\weapon_headcrab.cpp` and `weapon_hivehand.cpp`
   (both compile cleanly on the client; weapon_hivehand.o 239/250 named exact, 263 found).
 - **symbols (client `.r3c` map):** 0x2d1e10 is `DrawHeadcrabBlur(int, int, int, int)` (851 B, TU 89 `weapon_headcrab.cpp`);
-  0x29de00 is `CBotAIAnimationLayer::CBotAIAnimationLayer()` (27 B, C1/C2, TU 42 `BotAIAnimationLayer.cpp`).
+  0x29de00 is `CBotAIAnimationLayer::CBotAIAnimationLayer()` (27 B, C1/C2, TU 42 `BotAIAnimationLayer.cpp`);
+  0x709f70 is `CRendering3dView::DrawTranslucentRenderables(bool)` (`_ZN16CRendering3dView26DrawTranslucentRenderablesEb`,
+  single `bInSkybox` parameter; map currently has the two-bool `...Ebb` SDK signature).
 

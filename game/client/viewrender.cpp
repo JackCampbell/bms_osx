@@ -961,6 +961,32 @@ CLIENTEFFECT_REGISTER_END()
 CLIENTEFFECT_REGISTER_BEGIN( PrecachePostProcessingEffects )
 	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_and_add_nohdr" )
 	CLIENTEFFECT_MATERIAL( "dev/blurfilterx" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_small16" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_small16" )
+	CLIENTEFFECT_MATERIAL( "dev/downsample_non_hdr_brightpass" )
+	CLIENTEFFECT_MATERIAL( "dev/downsample_oldver_1to2" )
+	CLIENTEFFECT_MATERIAL( "dev/downsample_oldver_2to4" )
+	CLIENTEFFECT_MATERIAL( "dev/downsample_oldver_4to8" )
+	CLIENTEFFECT_MATERIAL( "dev/downsample_oldver_8to16" )
+	CLIENTEFFECT_MATERIAL( "dev/downsample_oldver_16to32" )
+	CLIENTEFFECT_MATERIAL( "dev/blur_combine_32to16" )
+	CLIENTEFFECT_MATERIAL( "dev/blur_combine_16to8" )
+	CLIENTEFFECT_MATERIAL( "dev/blur_combine_8to4" )
+	CLIENTEFFECT_MATERIAL( "dev/blur_combine_4to2" )
+	CLIENTEFFECT_MATERIAL( "dev/blur_combine_2to1" )
+	CLIENTEFFECT_MATERIAL( "dev/blur_combine_2to1_fancy" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_small32" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_small32" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_small16" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_small16" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_small8" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_small8" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_small4" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_small4" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_small2" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_small2" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_full" )
+	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_full" )
 	CLIENTEFFECT_MATERIAL( "dev/blurfilterx_nohdr" )
 	CLIENTEFFECT_MATERIAL( "dev/blurfiltery" )
 	CLIENTEFFECT_MATERIAL( "dev/blurfiltery_nohdr" )
@@ -977,6 +1003,7 @@ CLIENTEFFECT_REGISTER_BEGIN( PrecachePostProcessingEffects )
 	CLIENTEFFECT_MATERIAL( "dev/copyfullframefb_vanilla" )
 	CLIENTEFFECT_MATERIAL( "dev/copyfullframefb" )
 	CLIENTEFFECT_MATERIAL( "dev/engine_post" )
+	CLIENTEFFECT_MATERIAL( "dev/engine_post_nxtgen" )
 	CLIENTEFFECT_MATERIAL( "dev/motion_blur" )
 	CLIENTEFFECT_MATERIAL( "dev/upscale" )
 
@@ -990,6 +1017,7 @@ CLIENTEFFECT_REGISTER_BEGIN( PrecachePostProcessingEffects )
 #endif
 
 CLIENTEFFECT_REGISTER_END_CONDITIONAL( engine->GetDXSupportLevel() >= 90 )
+#line 808
 
 //-----------------------------------------------------------------------------
 // Accessors to return the current view being rendered
@@ -1602,15 +1630,18 @@ void CViewRender::ViewDrawScene( bool bDrew3dSkybox, SkyboxVisibility_t nSkyboxV
 	g_NewRenderer.m_bUnknownd8bc4 = bDrawViewModel;
 
 	// Shadowed flashlights supported on ps_2_b and up...
-	if ( (viewID == VIEW_MAIN) && r_flashlightdepthtexture.GetBool() )
+	if ( viewID == VIEW_MAIN )
 	{
-		static ConVarRef nr_fps_spam( "nr_fps_spam" );
-		static NRPerfStats_t s_Stats( "oldShadow1" );
-		s_Stats.Start();
-		g_pClientShadowMgr->ComputeShadowDepthTextures( view );
-		s_Stats.End();
-		if ( nr_fps_spam.GetInt() > 0 )
-			DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+		if ( r_flashlightdepthtexture.GetBool() )
+		{
+			static ConVarRef nr_fps_spam( "nr_fps_spam" );
+			static NRPerfStats_t s_Stats( "oldShadow1" );
+			s_Stats.Start();
+			g_pClientShadowMgr->ComputeShadowDepthTextures( view );
+			s_Stats.End();
+			if ( nr_fps_spam.GetInt() > 0 )
+				DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+		}
 	}
 
 	m_BaseDrawFlags = baseDrawFlags;
@@ -2104,11 +2135,7 @@ void CViewRender::SetupMain3DView( const CViewSetup &view, int &nClearFlags )
 	// Clear the color here if requested.
 
 	int nDepthStencilFlags = nClearFlags & ( VIEW_CLEAR_DEPTH | VIEW_CLEAR_STENCIL );
-	nClearFlags &= ~( nDepthStencilFlags ); // Clear these flags
-	if ( nClearFlags & VIEW_CLEAR_COLOR )
-	{
-		nClearFlags |= nDepthStencilFlags; // Add them back in if we're clearing color
-	}
+	nClearFlags = ( nClearFlags & VIEW_CLEAR_COLOR ) ? nClearFlags : ( nClearFlags & ~( VIEW_CLEAR_DEPTH | VIEW_CLEAR_STENCIL ) );
 	{
 		CMatRenderContextPtr pRenderContext( materials );
 
@@ -2888,7 +2915,11 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 
 		CRefPtr<CSimpleWorldView> pNoWaterView = new CSimpleWorldView( this );
 		pNoWaterView->Setup( viewIn, nClearFlags, bDrawSkybox, fogVolumeInfo, info, pCustomVisibility );
-		if ( !bMonitorView || g_NewRenderer.m_bUnknown425 )
+		if ( bMonitorView && !g_NewRenderer.m_bUnknown425 )
+		{
+			V_memset( pNoWaterView->m_bUnknownFlags, 0, sizeof( pNoWaterView->m_bUnknownFlags ) );
+		}
+		else
 		{
 			pNoWaterView->EnableGBuffer();
 			pNoWaterView->m_bUnknownFlags[5] = true;
@@ -2904,10 +2935,6 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 				pNoWaterView->m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
 				pNoWaterView->m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
 			}
-		}
-		else
-		{
-			V_memset( pNoWaterView->m_bUnknownFlags, 0, sizeof( pNoWaterView->m_bUnknownFlags ) );
 		}
 		AddViewToScene( pNoWaterView );
 		return;
@@ -3608,9 +3635,9 @@ CRendering3dView::CRendering3dView(CViewRender *pMainView) :
 	m_pWorldListInfo( NULL ), 
 	m_pCustomVisibility( NULL ),
 	m_DrawFlags( 0 ),
-	m_ClearFlags( 0 ),
-	m_bUnknownFlags()
+	m_ClearFlags( 0 )
 {
+	V_memset( m_bUnknownFlags, 0, sizeof( m_bUnknownFlags ) );
 }
 
 
@@ -3755,6 +3782,8 @@ void CRendering3dView::PruneWorldListInfo()
 {
 	// Drawing everything? Just return the world list info as-is 
 	int nWaterDrawFlags = m_DrawFlags & (DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER);
+	if ( m_bUnknownFlags[3] )
+		return;
 	if ( nWaterDrawFlags == (DF_RENDER_UNDERWATER | DF_RENDER_ABOVEWATER) )
 	{
 		return;
@@ -3810,10 +3839,14 @@ static inline void UpdateBrushModelLightmap( IClientRenderable *pEnt )
 void CRendering3dView::BuildRenderableRenderLists( int viewID )
 {
 	MDLCACHE_CRITICAL_SECTION();
-	bool bUpdateLightmaps = !( viewID == VIEW_SHADOW_DEPTH_TEXTURE || viewID == VIEW_SSAO || viewID == VIEW_GBUFFER );
-	if ( bUpdateLightmaps )
+	bool bUpdateLightmaps = false;
+	if ( viewID != VIEW_SHADOW_DEPTH_TEXTURE && viewID != VIEW_SSAO )
 	{
-		render->BeginUpdateLightmaps();
+		if ( viewID != VIEW_GBUFFER )
+		{
+			render->BeginUpdateLightmaps();
+			bUpdateLightmaps = true;
+		}
 	}
 
 	m_pMainView->IncRenderablesListsNumber();
@@ -4562,6 +4595,8 @@ void CRendering3dView::DrawTranslucentWorldInLeaves( IMatRenderContext *pRenderC
 //-----------------------------------------------------------------------------
 void CRendering3dView::DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderContext *pRenderContext, int iCurLeafIndex, int iFinalLeafIndex, int nEngineDrawFlags, int &nDetailLeafCount, LeafIndex_t* pDetailLeafList, bool bShadowDepth )
 {
+	if ( bShadowDepth )
+		return;
 	VPROF_BUDGET( "CViewRender::DrawTranslucentWorldAndDetailPropsInLeaves", VPROF_BUDGETGROUP_WORLD_RENDERING );
 	const ClientWorldListInfo_t& info = *m_pWorldListInfo;
 	for( ; iCurLeafIndex >= iFinalLeafIndex; iCurLeafIndex-- )
@@ -4815,7 +4850,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 //-----------------------------------------------------------------------------
 // Renders all translucent world, entities, and detail objects in a particular set of leaves
 //-----------------------------------------------------------------------------
-void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth )
+void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox )
 {
 	const ClientWorldListInfo_t& info = *m_pWorldListInfo;
 
@@ -4976,12 +5011,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 
 						if ( bDelayRefracts )
 						{
-							DelayedRefract_t refract;
-							refract.m_pRenderable = pRenderable;
-							refract.m_bUsesPowerOfTwoFB = bUsesPowerOfTwoFB;
-							refract.m_bUsesFullFB = bUsesFullFB;
-							refract.m_bTwoPass = ( pEntities[iCurTranslucentEntity].m_TwoPass != 0 );
-							m_DelayedRefracts.AddToTail( refract );
+							m_DelayedRefracts.AddToTail( DelayedRefract_t( pRenderable, bUsesPowerOfTwoFB, bUsesFullFB, ( pEntities[iCurTranslucentEntity].m_TwoPass != 0 ) ) );
 							continue;
 						}
 
@@ -5029,12 +5059,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 
 						if ( bDelayRefracts )
 						{
-							DelayedRefract_t refract;
-							refract.m_pRenderable = pRenderable;
-							refract.m_bUsesPowerOfTwoFB = bUsesPowerOfTwoFB;
-							refract.m_bUsesFullFB = bUsesFullFB;
-							refract.m_bTwoPass = ( pEntities[iCurTranslucentEntity].m_TwoPass != 0 );
-							m_DelayedRefracts.AddToTail( refract );
+							m_DelayedRefracts.AddToTail( DelayedRefract_t( pRenderable, bUsesPowerOfTwoFB, bUsesFullFB, ( pEntities[iCurTranslucentEntity].m_TwoPass != 0 ) ) );
 							continue;
 						}
 
@@ -5304,6 +5329,7 @@ void CSkyboxView::DrawInternal( view_id_t iSkyBoxViewID, bool bInvokePreAndPostR
 	render->ViewSetupVis( false, 1, &m_pSky3dParams->origin.Get() );
 	CMatRenderContextPtr pRenderContext( materials );
 	render->Push3DView( pRenderContext, (*this), m_ClearFlags, pRenderTarget, GetFrustum(), pDepthTarget );
+	pRenderContext->SetGBufferMode( (GPU_GBUFFER_MODES_TYPE_T)2 );
 
 	// Store off view origin and angles
 	SetupCurrentView( origin, angles, iSkyBoxViewID );
@@ -5333,7 +5359,7 @@ void CSkyboxView::DrawInternal( view_id_t iSkyBoxViewID, bool bInvokePreAndPostR
 	DrawOpaqueRenderables( DEPTH_MODE_NORMAL );
 
 	// Iterate over all leaves and render objects in those leaves
-	DrawTranslucentRenderables( true, false );
+	DrawTranslucentRenderables( true );
 	DrawNoZBufferTranslucentRenderables();
 
 	m_pMainView->DisableFog();
@@ -6853,7 +6879,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 
 			DrawOpaqueRenderables( DEPTH_MODE_NORMAL );
 			DrawDecalTrails();
-			DrawTranslucentRenderables( false, false );
+			DrawTranslucentRenderables( false );
 
 			// Frame-buffer readers were queued: post-process now so they draw over its result
 			if ( m_DelayedRefracts.Count() > 0 )
@@ -6933,6 +6959,7 @@ void CBaseWorldView::DrawExecute( float waterHeight, view_id_t viewID, float wat
 #line 5441
 
 
+#if 0
 void CBaseWorldView::SSAO_DepthPass()
 {
 	if ( !g_pMaterialSystemHardwareConfig->SupportsPixelShaders_2_0() )
@@ -6992,7 +7019,7 @@ void CBaseWorldView::SSAO_DepthPass()
 	if ( m_bRenderFlashlightDepthTranslucents || r_flashlightdepth_drawtranslucents.GetBool() )
 	{
 		VPROF_BUDGET( "DrawTranslucentRenderables", VPROF_BUDGETGROUP_SHADOW_DEPTH_TEXTURING );
-		DrawTranslucentRenderables( false, true );
+		DrawTranslucentRenderables( false );
 	}
 #endif
 
@@ -7019,6 +7046,8 @@ void CBaseWorldView::SSAO_DepthPass()
 	g_CurrentViewID = savedViewID;
 #endif
 }
+#endif // 0
+#line 5527
 
 
 void CBaseWorldView::DrawDepthOfField( )
