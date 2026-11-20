@@ -112,7 +112,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			int nTexCoordCount = 1;
 
 			// Special morphed decal information
-			if ( bIsDecal && g_pHardwareConfig->HasFastVertexTextures() )
+			if ( bIsDecal )
+			if ( g_pHardwareConfig->HasFastVertexTextures() )
 			{
 				nTexCoordCount = 3;
 			}
@@ -255,7 +256,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 				vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
 			}
 
-			if ( (info.m_nPhongFresnelRanges != -1) && params[info.m_nPhongFresnelRanges]->IsDefined() )
+			if ( (info.m_nPhongFresnelRanges != -1) )
+			if ( params[info.m_nPhongFresnelRanges]->IsDefined() )
 			{
 				params[info.m_nPhongFresnelRanges]->GetVecValue( vFresnelRanges_SpecBoost, 3 );	// Grab optional Fresnel range parameters
 				// Change fresnel range encoding from (min, mid, max) to ((mid-min)*2, mid, (max-mid)*2)
@@ -354,16 +356,17 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			{
 				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
 			}
-			float vWarpIndices[4] = { flWarpIndex, flWarpIndexSpec, 0.0f, 0.0f };
+			float vWarpIndices[4];
+			vWarpIndices[0] = flWarpIndex;
+			vWarpIndices[1] = flWarpIndexSpec;
+			vWarpIndices[2] = 0.0f;
+			vWarpIndices[3] = 0.0f;
 			DynamicCmdsOut.SetPixelShaderConstant( 20, vWarpIndices, 1 );
 		}
 
 		{
-			float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			if ( numBones > 0 )
-			{
-				vParams[0] = 1.0f;
-			}
+			float vParams[4] = { 0.0f };
+			vParams[0] = ( numBones > 0 ) ? 1.0f : 0.0f;
 			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
 		}
 
@@ -390,21 +393,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 		DynamicCmdsOut.SetPixelShaderConstant( 11, vEyePos_SpecExponent, 1 );
 
-		float flWebBurn = 0.0f;
-		if ( pContextData->m_bHasWebShader )
 		{
-			if ( dev_web_burn_test_factor.GetFloat() < 0.0f )
+			float vWebParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( pContextData->m_bHasWebShader )
 			{
-				flWebBurn = GetFloatParam( info.m_nWebBurnFactor, params, 0.0f );
+				vWebParams[1] = ( dev_web_burn_test_factor.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebBurnFactor, params, 0.0f ) : dev_web_burn_test_factor.GetFloat();
+				DynamicCmdsOut.BindTexture( SHADER_SAMPLER11, info.m_nWebMaskTexture );
 			}
-			else
-			{
-				flWebBurn = dev_web_burn_test_factor.GetFloat();
-			}
-			DynamicCmdsOut.BindTexture( SHADER_SAMPLER11, info.m_nWebMaskTexture );
-		}
-		{
-			float vWebParams[4] = { 0.0f, flWebBurn, 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 13, vWebParams, 1 );
 		}
 

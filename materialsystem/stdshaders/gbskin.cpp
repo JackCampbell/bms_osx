@@ -300,7 +300,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			vGBufferParams.w = flHalfLambert;
 			if ( bIsAlphaTested )
 			{
-				if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+				if ( info.m_nAlphaTestReference != -1 )
+				if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 				{
 					vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 				}
@@ -336,11 +337,8 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		}
 
 		{
-			float vParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-			if ( numBones > 0 )
-			{
-				vParams[0] = 1.0f;
-			}
+			float vParams[4] = { 0.0f };
+			vParams[0] = ( numBones > 0 ) ? 1.0f : 0.0f;
 			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
 		}
 
@@ -358,7 +356,10 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		DynamicCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
 
-		float vParams27[4] = { ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) ) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
+		float flAlphaPhongMask = 0.0f;
+		if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+			flAlphaPhongMask = 1.0f;
+		float vParams27[4] = { flAlphaPhongMask, 0.0f, 0.0f, 0.0f };
 		DynamicCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
 
 		// Pack Phong exponent in with the eye position
@@ -385,24 +386,12 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			}
 		}
 
-		float flWebBurn = 0.0f;
-		if ( bHasWebShader )
 		{
-			if ( dev_web_burn_test_factor.GetFloat() < 0.0f )
+			float vWebParams[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( bHasWebShader )
 			{
-				flWebBurn = GetFloatParam( info.m_nWebBurnFactor, params, 0.0f );
+				vWebParams[1] = ( dev_web_burn_test_factor.GetFloat() < 0.0f ) ? GetFloatParam( info.m_nWebBurnFactor, params, 0.0f ) : dev_web_burn_test_factor.GetFloat();
 			}
-			else
-			{
-				flWebBurn = dev_web_burn_test_factor.GetFloat();
-			}
-		}
-		{
-			float vWebParams[4];
-			vWebParams[0] = 0.0f;
-			vWebParams[1] = flWebBurn;
-			vWebParams[2] = 0.0f;
-			vWebParams[3] = 0.0f;
 			DynamicCmdsOut.SetPixelShaderConstant( 13, vWebParams, 1 );
 		}
 
@@ -423,12 +412,11 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 			vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
 		}
 
-		float flPhongBoost = 1.0f;
-		if ( (info.m_nPhongBoost != -1 ) )
-		if ( params[info.m_nPhongBoost]->IsDefined() )
-			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
-		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
-		vFresnelRanges_SpecBoost[3] = flPhongBoost;
+		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined() )
+			vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
+		else
+			vFresnelRanges_SpecBoost[3] = 1.0f;
+		vFresnelRanges_SpecBoost[3] *= ( g_pConfig->UseSpecular() ? 1.0f : 0.0f );
 		DynamicCmdsOut.SetPixelShaderConstant( 11, vEyePos_SpecExponent, 1 );
 		DynamicCmdsOut.SetPixelShaderConstant( 19, vFresnelRanges_SpecBoost, 1 );
 		DynamicCmdsOut.SetPixelShaderConstant( 26, vSpecularTint, 1 );
