@@ -602,19 +602,17 @@ void CNPC_Beneathticle::BeneathicleThink()
 
 	if ( GetEnemy() )
 	{
-		if ( GetEnemy()->IsAlive() )
-		{
-			if ( m_bPullingPrey )
-			{
-				PullPrey();
-			}
-		}
-		else
+		if ( !GetEnemy()->IsAlive() )
 		{
 			m_bPullingPrey = false;
 			SetEnemy( NULL );
 			m_hPrey.Set( NULL );
 			return;
+		}
+
+		if ( m_bPullingPrey )
+		{
+			PullPrey();
 		}
 	}
 	else
