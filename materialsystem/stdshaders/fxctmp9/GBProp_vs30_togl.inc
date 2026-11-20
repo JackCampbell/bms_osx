@@ -66,7 +66,7 @@ public:
 		return ( 24 * m_nTREESWAY ) + ( 72 * m_nSEAMLESS ) + 0;
 	}
 };
-#define shaderStaticTest_gbprop_vs30_togl vsh_forgot_to_set_static_SEAMLESS + 0
+#define shaderStaticTest_gbprop_vs30_togl vsh_forgot_to_set_static_SEAMLESS + vsh_forgot_to_set_static_TREESWAY + 0
 class gbprop_vs30_togl_Dynamic_Index
 {
 private:

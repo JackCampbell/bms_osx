@@ -91,7 +91,7 @@ public:
 		return ( 8 * m_nALPHACLIP ) + ( 16 * m_nWRINKLEMAP ) + ( 32 * m_nWEBBURN ) + 0;
 	}
 };
-#define shaderStaticTest_gbskin_gbuffer_ps30_togl psh_forgot_to_set_static_WRINKLEMAP + psh_forgot_to_set_static_WEBBURN + 0
+#define shaderStaticTest_gbskin_gbuffer_ps30_togl psh_forgot_to_set_static_WRINKLEMAP + psh_forgot_to_set_static_WEBBURN + psh_forgot_to_set_static_ALPHACLIP + 0
 class gbskin_gbuffer_ps30_togl_Dynamic_Index
 {
 private:

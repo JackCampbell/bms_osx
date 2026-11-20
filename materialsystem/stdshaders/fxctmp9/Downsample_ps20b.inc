@@ -66,7 +66,7 @@ public:
 		return ( 1 * m_nCONVERT_TO_SRGB ) + ( 2 * m_nNEW_VER ) + 0;
 	}
 };
-#define shaderStaticTest_downsample_ps20b 0
+#define shaderStaticTest_downsample_ps20b psh_forgot_to_set_static_NEW_VER + 0
 class downsample_ps20b_Dynamic_Index
 {
 public:

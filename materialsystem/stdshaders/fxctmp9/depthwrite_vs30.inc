@@ -66,7 +66,7 @@ public:
 		return ( 8 * m_nPROP_MODE ) + ( 16 * m_nTREESWAY ) + 0;
 	}
 };
-#define shaderStaticTest_depthwrite_vs30 0
+#define shaderStaticTest_depthwrite_vs30 vsh_forgot_to_set_static_PROP_MODE + vsh_forgot_to_set_static_TREESWAY + 0
 class depthwrite_vs30_Dynamic_Index
 {
 private:

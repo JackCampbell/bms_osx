@@ -66,7 +66,7 @@ public:
 		return ( 8 * m_nALPHACLIP ) + ( 16 * m_nNEW_SPECMAP ) + 0;
 	}
 };
-#define shaderStaticTest_gbbrush_gbuffer_ps30_togl psh_forgot_to_set_static_NEW_SPECMAP + 0
+#define shaderStaticTest_gbbrush_gbuffer_ps30_togl psh_forgot_to_set_static_NEW_SPECMAP + psh_forgot_to_set_static_ALPHACLIP + 0
 class gbbrush_gbuffer_ps30_togl_Dynamic_Index
 {
 private:

@@ -41,7 +41,7 @@ public:
 		return ( 1 * m_nNEW_VER ) + 0;
 	}
 };
-#define shaderStaticTest_downsample_ps20 0
+#define shaderStaticTest_downsample_ps20 psh_forgot_to_set_static_NEW_VER + 0
 class downsample_ps20_Dynamic_Index
 {
 public:
