@@ -20,6 +20,7 @@
 #include "tier1/fmtstr.h"
 #include "tier1/utlbuffer.h"
 #include "mathlib/mathlib.h"
+#include "mathlib/vector4d.h"
 #include "KeyValues.h"
 
 // memdbgon must be the last include file in a .cpp file!!!

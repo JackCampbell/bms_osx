@@ -41,7 +41,33 @@
 const char *UTIL_Parse( const char *data, char *token, int sizeofToken );
 int GetScreenAspectMode( int width, int height );
 
-class Options;
+//=============================================================================
+class Options : public CBlackMesaBaseFrame
+{
+	DECLARE_CLASS_SIMPLE( Options, CBlackMesaBaseFrame );
+
+public:
+	Options( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
+	~Options();
+
+	static Options *Create( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
+
+	GenericPanelList *GetOptionsList() { return m_pOptionsList; }
+
+	void RefreshList();
+
+	virtual void OnCommand( const char *command );
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+
+	virtual void ResetOptions() {}
+	virtual void ApplyOptions() {}
+	virtual void DefaultOptions() {}
+	virtual void PopulateOptions() {}
+
+protected:
+	GenericPanelList *m_pOptionsList;
+};
+
 
 //=============================================================================
 class COptions_Item : public vgui::EditablePanel
@@ -49,7 +75,14 @@ class COptions_Item : public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( COptions_Item, vgui::EditablePanel );
 
 public:
-	COptions_Item( Options *pParent, const char *pName );
+	COptions_Item( Options *pParent, const char *pName ) :
+		BaseClass( pParent, pName ),
+		m_pList( pParent->GetOptionsList() ),
+		m_BgColor()
+	{
+		SetPaintBackgroundEnabled( true );
+		SetMouseInputEnabled( true );
+	}
 
 	virtual void OnCursorEntered() {}
 
@@ -152,7 +185,18 @@ class COptionsCvarSlider_Item : public COptions_Item
 	DECLARE_CLASS_SIMPLE( COptionsCvarSlider_Item, COptions_Item );
 
 public:
-	COptionsCvarSlider_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvarName, float flMin, float flMax );
+	COptionsCvarSlider_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvarName, float flMin, float flMax ) :
+		BaseClass( pParent, pName )
+	{
+		SetProportional( true );
+
+		m_pSlider = new CCvarSlider( this, "Slider", "", flMin, flMax, pCvarName, false );
+		m_pLabel = new vgui::Label( this, "Label", pLabel );
+		m_pLabel->DisableMouseInputForThisPanel( true );
+		m_pEntry = new vgui::TextEntry( this, "Entry" );
+
+		m_flInitialValue = m_pSlider->GetSliderValue();
+	}
 
 	~COptionsCvarSlider_Item()
 	{
@@ -234,141 +278,30 @@ private:
 };
 
 //=============================================================================
-class COptionsKeyBinding_Item : public COptions_Item
-{
-	DECLARE_CLASS_SIMPLE( COptionsKeyBinding_Item, COptions_Item );
-
-public:
-	COptionsKeyBinding_Item( Options *pParent, const char *pName, const char *pBinding, const char *pDescription );
-
-	~COptionsKeyBinding_Item()
-	{
-		delete m_pDescriptionLabel;
-		delete m_pKeyLabel;
-	}
-
-	virtual void ApplyChanges()
-	{
-		char buf[256];
-		V_snprintf( buf, sizeof( buf ), "bind \"%s\" \"%s\"", m_KeyName.Get(), m_Binding.Get() );
-		engine->ClientCmd_Unrestricted( buf );
-	}
-
-	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
-	{
-		BaseClass::ApplySchemeSettings( pScheme );
-
-		LoadControlSettings( "resource/gameui/options_keybind_item.res" );
-
-		if ( m_bCapturing )
-		{
-			EndCapture();
-		}
-	}
-
-	virtual void OnKeyCodeTyped( vgui::KeyCode code )
-	{
-		if ( code == KEY_ENTER )
-		{
-			if ( !m_bCapturing )
-			{
-				BeginCapture();
-			}
-		}
-		else
-		{
-			BaseClass::OnKeyCodeTyped( code );
-		}
-	}
-
-	virtual void OnMouseDoublePressed( vgui::MouseCode code )
-	{
-		if ( !m_bCapturing )
-		{
-			BeginCapture();
-		}
-
-		BaseClass::OnKeyCodeTyped( code );
-	}
-
-	virtual void OnThink()
-	{
-		BaseClass::OnThink();
-
-		if ( m_bCapturing )
-		{
-			ButtonCode_t code = BUTTON_CODE_INVALID;
-			if ( engine->CheckDoneKeyTrapping( code ) )
-			{
-				Finish( code );
-			}
-		}
-	}
-
-	void Finish( ButtonCode_t code )
-	{
-		vgui::surface()->PlaySound( "UI/buttonclick.wav" );
-
-		if ( m_bCapturing )
-		{
-			EndCapture();
-		}
-
-		SetKeyName( g_pInputSystem->ButtonCodeToString( code ) );
-	}
-
-	const char *GetBinding() { return m_Binding.Get(); }
-	const char *GetKeyName() { return m_KeyName.Get(); }
-
-	void SetKeyName( const char *pKeyName )
-	{
-		if ( !pKeyName )
-		{
-			pKeyName = "";
-		}
-		m_KeyName.Set( pKeyName );
-		m_pKeyLabel->SetText( pKeyName );
-	}
-
-	void ClearKeyName()
-	{
-		m_KeyName.Set( "" );
-		m_pKeyLabel->SetText( "" );
-	}
-
-private:
-	void BeginCapture()
-	{
-		m_bCapturing = true;
-		vgui::surface()->PlaySound( "UI/buttonclickrelease.wav" );
-		RequestFocus();
-		vgui::input()->SetMouseFocus( GetVPanel() );
-		vgui::input()->SetMouseCapture( GetVPanel() );
-		engine->StartKeyTrapMode();
-	}
-
-	void EndCapture()
-	{
-		m_bCapturing = false;
-		vgui::input()->SetMouseFocus( NULL );
-		RequestFocus();
-		vgui::input()->SetMouseCapture( GetVPanel() );
-	}
-
-	vgui::Label *m_pDescriptionLabel;
-	vgui::Label *m_pKeyLabel;
-	CUtlString m_Binding;
-	CUtlString m_KeyName;
-	bool m_bCapturing;
-};
-
-//=============================================================================
 class COptionsDropDown_Item : public COptions_Item, public FlyoutMenuListener
 {
 	DECLARE_CLASS_SIMPLE( COptionsDropDown_Item, COptions_Item );
 
 public:
-	COptionsDropDown_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvar1, const char *pCvar2, const char *pCvar3 );
+	COptionsDropDown_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvar1, const char *pCvar2, const char *pCvar3 ) :
+		BaseClass( pParent, pName ),
+		m_Cvar1( pCvar1 ),
+		m_Cvar2( pCvar2 ),
+		m_Cvar3( pCvar3 )
+	{
+		SetProportional( true );
+
+		m_pDropDown = new DropDownMenu( this, "DropDown" );
+		m_pLabel = new vgui::Label( this, "Label", pLabel );
+		m_pLabel->DisableMouseInputForThisPanel( true );
+		m_pFlyout = new FlyoutMenu( this, "FlyoutMenu" );
+		m_pButton = new HybridButton( m_pDropDown, "BtnDropButton", "----------------" );
+
+		m_nCurrent = -1;
+		m_nInitial = -1;
+
+		m_pFlyout->SetListener( this );
+	}
 
 	~COptionsDropDown_Item()
 	{
@@ -626,91 +559,148 @@ protected:
 };
 
 //=============================================================================
-class Options : public CBlackMesaBaseFrame
+class COptionsKeyBinding_Item : public COptions_Item
 {
-	DECLARE_CLASS_SIMPLE( Options, CBlackMesaBaseFrame );
+	DECLARE_CLASS_SIMPLE( COptionsKeyBinding_Item, COptions_Item );
 
 public:
-	Options( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
-	~Options();
+	COptionsKeyBinding_Item( Options *pParent, const char *pName, const char *pBinding, const char *pDescription ) :
+		BaseClass( pParent, pName ),
+		m_Binding( pBinding ),
+		m_KeyName( "" ),
+		m_bCapturing( false )
+	{
+		SetProportional( true );
 
-	static Options *Create( vgui::Panel *parent, const char *panelName, WINDOW_TYPE windowType, WINDOW_PRIORITY windowPriority );
+		m_pDescriptionLabel = new vgui::Label( this, "DescriptionLabel", pDescription );
+		m_pDescriptionLabel->DisableMouseInputForThisPanel( true );
+		m_pKeyLabel = new vgui::Label( this, "KeyLabel", "" );
+		m_pKeyLabel->DisableMouseInputForThisPanel( true );
 
-	GenericPanelList *GetOptionsList() { return m_pOptionsList; }
+		SetMouseInputEnabled( true );
+		SetKeyBoardInputEnabled( true );
+	}
 
-	void RefreshList();
+	~COptionsKeyBinding_Item()
+	{
+		delete m_pDescriptionLabel;
+		delete m_pKeyLabel;
+	}
 
-	virtual void OnCommand( const char *command );
-	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+	virtual void ApplyChanges()
+	{
+		char buf[256];
+		V_snprintf( buf, sizeof( buf ), "bind \"%s\" \"%s\"", m_KeyName.Get(), m_Binding.Get() );
+		engine->ClientCmd_Unrestricted( buf );
+	}
 
-	virtual void ResetOptions() {}
-	virtual void ApplyOptions() {}
-	virtual void DefaultOptions() {}
-	virtual void PopulateOptions() {}
+	virtual void ApplySchemeSettings( vgui::IScheme *pScheme )
+	{
+		BaseClass::ApplySchemeSettings( pScheme );
 
-protected:
-	GenericPanelList *m_pOptionsList;
+		LoadControlSettings( "resource/gameui/options_keybind_item.res" );
+
+		if ( m_bCapturing )
+		{
+			EndCapture();
+		}
+	}
+
+	virtual void OnKeyCodeTyped( vgui::KeyCode code )
+	{
+		if ( code == KEY_ENTER )
+		{
+			if ( !m_bCapturing )
+			{
+				BeginCapture();
+			}
+		}
+		else
+		{
+			BaseClass::OnKeyCodeTyped( code );
+		}
+	}
+
+	virtual void OnMouseDoublePressed( vgui::MouseCode code )
+	{
+		if ( !m_bCapturing )
+		{
+			BeginCapture();
+		}
+
+		BaseClass::OnKeyCodeTyped( code );
+	}
+
+	virtual void OnThink()
+	{
+		BaseClass::OnThink();
+
+		if ( m_bCapturing )
+		{
+			ButtonCode_t code = BUTTON_CODE_INVALID;
+			if ( engine->CheckDoneKeyTrapping( code ) )
+			{
+				Finish( code );
+			}
+		}
+	}
+
+	void Finish( ButtonCode_t code )
+	{
+		vgui::surface()->PlaySound( "UI/buttonclick.wav" );
+
+		if ( m_bCapturing )
+		{
+			EndCapture();
+		}
+
+		SetKeyName( g_pInputSystem->ButtonCodeToString( code ) );
+	}
+
+	const char *GetBinding() { return m_Binding.Get(); }
+	const char *GetKeyName() { return m_KeyName.Get(); }
+
+	void SetKeyName( const char *pKeyName )
+	{
+		if ( !pKeyName )
+		{
+			pKeyName = "";
+		}
+		m_KeyName.Set( pKeyName );
+		m_pKeyLabel->SetText( pKeyName );
+	}
+
+	void ClearKeyName()
+	{
+		m_KeyName.Set( "" );
+		m_pKeyLabel->SetText( "" );
+	}
+
+private:
+	void BeginCapture()
+	{
+		m_bCapturing = true;
+		vgui::surface()->PlaySound( "UI/buttonclickrelease.wav" );
+		RequestFocus();
+		vgui::input()->SetMouseFocus( GetVPanel() );
+		vgui::input()->SetMouseCapture( GetVPanel() );
+		engine->StartKeyTrapMode();
+	}
+
+	void EndCapture()
+	{
+		m_bCapturing = false;
+		vgui::input()->SetMouseFocus( NULL );
+		RequestFocus();
+		vgui::input()->SetMouseCapture( GetVPanel() );
+	}
+
+	vgui::Label *m_pDescriptionLabel;
+	vgui::Label *m_pKeyLabel;
+	CUtlString m_Binding;
+	CUtlString m_KeyName;
+	bool m_bCapturing;
 };
-
-//=============================================================================
-inline COptions_Item::COptions_Item( Options *pParent, const char *pName ) :
-	BaseClass( pParent, pName ),
-	m_pList( pParent->GetOptionsList() ),
-	m_BgColor()
-{
-	SetPaintBackgroundEnabled( true );
-	SetMouseInputEnabled( true );
-}
-
-inline COptionsCvarSlider_Item::COptionsCvarSlider_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvarName, float flMin, float flMax ) :
-	BaseClass( pParent, pName )
-{
-	SetProportional( true );
-
-	m_pSlider = new CCvarSlider( this, "Slider", "", flMin, flMax, pCvarName, false );
-	m_pLabel = new vgui::Label( this, "Label", pLabel );
-	m_pLabel->DisableMouseInputForThisPanel( true );
-	m_pEntry = new vgui::TextEntry( this, "Entry" );
-
-	m_flInitialValue = m_pSlider->GetSliderValue();
-}
-
-inline COptionsKeyBinding_Item::COptionsKeyBinding_Item( Options *pParent, const char *pName, const char *pBinding, const char *pDescription ) :
-	BaseClass( pParent, pName ),
-	m_Binding( pBinding ),
-	m_KeyName( "" ),
-	m_bCapturing( false )
-{
-	SetProportional( true );
-
-	m_pDescriptionLabel = new vgui::Label( this, "DescriptionLabel", pDescription );
-	m_pDescriptionLabel->DisableMouseInputForThisPanel( true );
-	m_pKeyLabel = new vgui::Label( this, "KeyLabel", "" );
-	m_pKeyLabel->DisableMouseInputForThisPanel( true );
-
-	SetMouseInputEnabled( true );
-	SetKeyBoardInputEnabled( true );
-}
-
-inline COptionsDropDown_Item::COptionsDropDown_Item( Options *pParent, const char *pName, const char *pLabel, const char *pCvar1, const char *pCvar2, const char *pCvar3 ) :
-	BaseClass( pParent, pName ),
-	m_Cvar1( pCvar1 ),
-	m_Cvar2( pCvar2 ),
-	m_Cvar3( pCvar3 )
-{
-	SetProportional( true );
-
-	m_pDropDown = new DropDownMenu( this, "DropDown" );
-	m_pLabel = new vgui::Label( this, "Label", pLabel );
-	m_pLabel->DisableMouseInputForThisPanel( true );
-	m_pFlyout = new FlyoutMenu( this, "FlyoutMenu" );
-	m_pButton = new HybridButton( m_pDropDown, "BtnDropButton", "----------------" );
-
-	m_nCurrent = -1;
-	m_nInitial = -1;
-
-	m_pFlyout->SetListener( this );
-}
 
 //=============================================================================
 class GameOptions : public Options

@@ -43,7 +43,7 @@ CUtlVector< IBaseModFrameListener * > CBlackMesaBasePanel::m_FrameListeners;
 
 static bool s_bShuttingDown = false;
 
-ConVar ui_debug( "ui_debug", "0", 0 );
+ConVar ui_debug( "ui_debug", "1", 0 );
 
 bool UI_IsDebug()
 {
@@ -149,35 +149,23 @@ void CBlackMesaBasePanel::PostChildPaint()
 	if ( m_iFadeImageID == -1 )
 		return;
 
-	float flHoldEnd = m_flFadeStartTime + m_flFadeHoldTime;
-	float flFadeEnd = flHoldEnd + m_flFadeOutTime;
-	float flTime = Plat_FloatTime();
+	float flHoldEnd = m_flFadeStartTime + m_flFadeOutTime;
+	float flFadeEnd = flHoldEnd + m_flFadeHoldTime;
+	float flAlpha = RemapValClamped( Plat_FloatTime(), flHoldEnd, flFadeEnd, 1.0f, 0.0f );
 
-	int nAlpha;
-	if ( flHoldEnd == flFadeEnd )
+	if ( flAlpha > FLT_EPSILON )
 	{
-		if ( flTime >= flHoldEnd )
-			goto done;
-		nAlpha = 255;
+		vgui::surface()->DrawSetColor( 255, 255, 255, flAlpha * 255.0f );
+		vgui::surface()->DrawSetTexture( m_iFadeImageID );
+		vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
 	}
 	else
 	{
-		float flFrac = clamp( ( flTime - flHoldEnd ) / ( flFadeEnd - flHoldEnd ), 0.0f, 1.0f );
-		if ( 1.0f - flFrac <= FLT_EPSILON )
-			goto done;
-		nAlpha = ( 1.0f - flFrac ) * 255.0f;
+		m_iFadeImageID = -1;
+		m_flFadeStartTime = Plat_FloatTime();
+		m_flFadeHoldTime = 0.0f;
+		m_flFadeOutTime = 0.0f;
 	}
-
-	vgui::surface()->DrawSetColor( 255, 255, 255, nAlpha );
-	vgui::surface()->DrawSetTexture( m_iFadeImageID );
-	vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
-	return;
-
-done:
-	m_iFadeImageID = -1;
-	m_flFadeStartTime = Plat_FloatTime();
-	m_flFadeHoldTime = 0.0f;
-	m_flFadeOutTime = 0.0f;
 }
 
 //=============================================================================
