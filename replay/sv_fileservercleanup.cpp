@@ -277,15 +277,15 @@ CFtpFileDeleterJob *SV_CreateFtpFileDeleterJob( const char *pFilename )
 	extern ConVar replay_fileserver_offload_useproxy;
 	extern ConVar replay_fileserver_offload_proxy_port;
 
-	const char *pHostname = SV_GetFileserverIP();
-	const char *pRemotePath = replay_fileserver_offload_remotepath.GetString();
-	const char *pLogin = replay_fileserver_offload_login.GetString();
-	const char *pPassword = replay_fileserver_offload_password.GetString();
-	const int nPort = replay_fileserver_offload_port.GetInt();
-	const char *pProxyHost = replay_fileserver_offload_useproxy.GetBool() ? SV_GetFileserverProxyIP() : NULL;
-	const int nProxyPort = replay_fileserver_offload_proxy_port.GetInt();
-
-	CFtpFileDeleterJob *pJob = new CFtpFileDeleterJob( pHostname, pRemotePath, pLogin, pPassword, nPort, pProxyHost, nProxyPort );
+	CFtpFileDeleterJob *pJob = new CFtpFileDeleterJob(
+		SV_GetFileserverIP(),
+		replay_fileserver_offload_remotepath.GetString(),
+		replay_fileserver_offload_login.GetString(),
+		replay_fileserver_offload_password.GetString(),
+		replay_fileserver_offload_port.GetInt(),
+		replay_fileserver_offload_useproxy.GetBool() ? SV_GetFileserverProxyIP() : NULL,
+		replay_fileserver_offload_proxy_port.GetInt()
+	);
 
 	if ( pFilename )
 	{

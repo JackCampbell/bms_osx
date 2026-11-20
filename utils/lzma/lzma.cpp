@@ -8,10 +8,10 @@
 //
 //========================================================================//
 
-#ifdef POSIX
 #include <stdlib.h>
-#endif
+#ifndef _WIN32
 #include "tier0/memdbgon.h"
+#endif
 #include "../../public/tier1/lzmaDecoder.h"
 #include "C/7zTypes.h"
 #include "C/LzmaEnc.h"

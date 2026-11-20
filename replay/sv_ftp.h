@@ -10,23 +10,19 @@
 
 //----------------------------------------------------------------------------------------
 
-#include "platform.h"
-#include "qlimits.h"
 #include "spew.h"
-
-//----------------------------------------------------------------------------------------
-
-class CBasePublishJob;
+#include "sv_filepublish.h"
+#include <stdio.h>
 
 //----------------------------------------------------------------------------------------
 
 //
-// Callbacks a CFtp uses to customize a curl FTP session.
+// Callbacks a CFtp uses to customize a transfer.
 //
 class IFtp
 {
 public:
-	virtual bool		FTP_IsCurlResultOK( int nResult ) const = 0;
+	virtual bool		FTP_IsCurlResultOK( int nCurlResult ) const = 0;
 	virtual const char	*FTP_GetFilename() const = 0;
 	virtual bool		FTP_SetupAdditionalCurlOperations( void *pCurl ) = 0;
 	virtual void		FTP_OnPreExecuteCurlOperations() = 0;
@@ -41,24 +37,18 @@ class CFtp : public IFtp,
 {
 public:
 	CFtp( const char *pHostname, const char *pRemotePath, const char *pLogin, const char *pPassword,
-		  int nPort, IFtp *pFtp, ISpewer *pSpewer = g_pDefaultSpewer );
-	virtual ~CFtp() {}
+		  int nPort, IFtp *pCallbacks, ISpewer *pSpewer = g_pDefaultSpewer );
 
-	enum FtpError_t
-	{
-		ERROR_CURL_INIT_FAILED = 1000,
-		ERROR_LOCAL_FILE,
-	};
+	void				UseProxy( const char *pProxyHostname, int nProxyPort );
 
-	void				UseProxy( const char *pProxyHost, int nProxyPort );
 	bool				Go();
 
-	static size_t		ReadCallback( void *pPtr, size_t nSize, size_t nMemb, void *pStream );
+	static size_t		ReadCallback( void *pPtr, size_t nSize, size_t nNumItems, void *pStream );
 
 	//
-	// IFtp - forwards to the IFtp passed to the constructor, if any
+	// IFtp - forwards to the callbacks passed in, if any
 	//
-	virtual bool		FTP_IsCurlResultOK( int nResult ) const;
+	virtual bool		FTP_IsCurlResultOK( int nCurlResult ) const;
 	virtual const char	*FTP_GetFilename() const;
 	virtual bool		FTP_SetupAdditionalCurlOperations( void *pCurl );
 	virtual void		FTP_OnPreExecuteCurlOperations();
@@ -73,14 +63,46 @@ private:
 	int					m_nPort;
 	bool				m_bUseProxy;
 	int					m_nProxyPort;
-	char				m_szProxyHost[MAX_OSPATH];
-	IFtp				*m_pFtp;
+	char				m_szProxyHostname[MAX_OSPATH];
+	IFtp				*m_pCallbacks;
 };
 
 //----------------------------------------------------------------------------------------
 
-CBasePublishJob *SV_CreateFtpUploadJob( const char *pLocalFilename );
+class CFtpUploadJob : public CBasePublishJob,
+					  public IFtp
+{
+public:
+	CFtpUploadJob( const char *pLocalFilename, const char *pHostname, const char *pRemotePath,
+				   const char *pLogin, const char *pPassword, int nPort, const char *pProxyHostname,
+				   int nProxyPort );
+
+	enum FtpUploadError_t
+	{
+		ERROR_FAILED_TO_OPEN_FILE = 1001,
+	};
+
+private:
+	virtual void		DoCleanup();
+	virtual JobStatus_t	DoExecute();
+
+	//
+	// IFtp
+	//
+	virtual const char	*FTP_GetFilename() const;
+	virtual bool		FTP_IsCurlResultOK( int nCurlResult ) const;
+	virtual bool		FTP_SetupAdditionalCurlOperations( void *pCurl );
+	virtual void		FTP_OnPreExecuteCurlOperations();
+	virtual void		FTP_OnPostExecuteCurlOperations();
+	virtual void		FTP_SetError( int nError, const char *pError );
+
+	FILE				*m_pFile;
+	char				m_szLocalFilename[MAX_OSPATH];
+	CFtp				*m_pFtp;
+};
+
+CFtpUploadJob *SV_CreateFtpUploadJob( const char *pLocalFilename );
 
 //----------------------------------------------------------------------------------------
 
-#endif // SV_FTP_H
+#endif	// SV_FTP_H
