@@ -1056,8 +1056,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		{
 			float flPomScale = params[info.m_nPOMScale]->GetFloatValue();
 			float flPomScaleY = params[info.m_nPOMScaleY]->GetFloatValue();
-			float vPomScale[4] = { flPomScale, ( flPomScaleY > FLT_EPSILON ) ? flPomScaleY : flPomScale, 0.0f, 0.0f };
-			DynamicCmdsOut.SetPixelShaderConstant( 41, vPomScale, 1 );
+			DynamicCmdsOut.SetPixelShaderConstant4( 41, flPomScale, ( flPomScaleY > FLT_EPSILON ) ? flPomScaleY : flPomScale, 0.0f, 0.0f );
 
 			float vPomSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
 			DynamicCmdsOut.SetPixelShaderConstant( 42, vPomSamples, 1 );
