@@ -411,9 +411,7 @@ void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int 
 	Color clrTeam = BmsUI_GetTeamColor( iTeam, g_clrBmsUIOrange );
 
 	int tall = BmsUI_YRes( 40 );
-	int xPos = x;
-	if ( bRightAlign )
-		xPos -= tall;
+	int xPos = bRightAlign ? x - tall : x;
 
 	wchar_t wszScore[16];
 	V_snwprintf( wszScore, ARRAYSIZE( wszScore ), L"%d", nScore );
@@ -425,8 +423,12 @@ void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int 
 	int nLength = wcslen( wszScore );
 	int nDigits = max( nLength, 2 );
 	if ( nFragLimit > 0 )
-		nDigits = max( nDigits, (int)wcslen( wszLimit ) );
-	int textWide = digitWide * nDigits;
+	{
+		int nLimitLen = wcslen( wszLimit );
+		if ( nLimitLen > nDigits )
+			nDigits = nLimitLen;
+	}
+	int textWide = nDigits * digitWide;
 
 	int boxLeft, boxRight, textX;
 	if ( bRightAlign )
@@ -439,11 +441,11 @@ void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int 
 	}
 	else
 	{
+		boxLeft = xPos;
 		textX = xPos + tall;
 		boxRight = textX + textWide + pad;
 		surface()->DrawSetColor( g_clrBmsUIBackground );
-		surface()->DrawFilledRect( xPos, y, boxRight, y + tall );
-		boxLeft = xPos;
+		surface()->DrawFilledRect( boxLeft, y, boxRight, y + tall );
 	}
 
 	int textY = y + ( tall - surface()->GetFontTall( m_hScoreFont ) ) / 2;

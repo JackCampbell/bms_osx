@@ -124,13 +124,7 @@ public:
 		{
 			C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
-			SClientRagdollParams params;
-			params.deathFlags = m_nDeathFlags;
-			params.health = pPlayer->GetMaxHealth();
-			params.ragdollType = 2;
-			params.gibType = 2;
-			memcpy( params.unknown10, m_ModulationColors, sizeof( params.unknown10 ) );
-
+			SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
 			m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
 			CopyRagdollAnimationLayers( pAnimating );
 		}
@@ -241,11 +235,8 @@ C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
 	{
-		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
-		if ( !pTarget || !pTarget->IsPlayer() )
-			pTarget = NULL;
-
-		return ( pEntity != pTarget ) ? pEntity : pPlayer;
+		if ( pEntity == ToBasePlayer( pPlayer->GetObserverTarget() ) )
+			return pPlayer;
 	}
 
 	return pEntity;
@@ -428,12 +419,11 @@ IRagdoll *C_BlackMesaPlayer::GetRepresentativeRagdoll( void ) const
 {
 	if ( m_nRenderFX == kRenderFxRagdoll )
 	{
-		C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
-		if ( pRagdoll )
+		if ( m_hRagdoll.Get() )
 		{
-			C_BaseAnimating *pClientRagdoll = pRagdoll->m_hClientRagdoll.Get();
-			if ( pClientRagdoll )
-				return pClientRagdoll->m_pRagdoll;
+			C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
+			if ( pRagdoll->m_hClientRagdoll.Get() )
+				return pRagdoll->m_hClientRagdoll.Get()->m_pRagdoll;
 		}
 	}
 

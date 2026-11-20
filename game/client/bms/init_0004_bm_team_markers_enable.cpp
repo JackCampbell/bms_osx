@@ -90,7 +90,7 @@ void CTeamMarker::Draw()
 		color32 color = { (byte)clrTeam.r(), (byte)clrTeam.g(), (byte)clrTeam.b(), 255 };
 
 		Vector vecOrigin = pPlayer->WorldSpaceCenter();
-		const Vector &vecViewRight = CurrentViewRight();
+		Vector vecViewRight = CurrentViewRight();
 		if ( fabs( vecViewRight.z ) > 0.95 )
 			continue;
 
