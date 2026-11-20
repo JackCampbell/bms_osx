@@ -98,6 +98,7 @@ $Project "engine"
 				"CBlackMesaWorkshopClient.cpp" [!$DEDICATED]	\
 				"cdll_engine_int.cpp" [!$DEDICATED]			\
 				"cl_main.cpp"		[!$DEDICATED]			\
+				"cl_sessionmanager.cpp"	[!$DEDICATED]		\
 				"cl_demo.cpp"		[!$DEDICATED]			\
 				"cl_null.cpp"	[$DEDICATED]	\
 				"cl_demoaction.cpp"	[!$DEDICATED]			\
@@ -390,6 +391,7 @@ $Project "engine"
 	{
 		$File	"snd_io.cpp"
 		$File	"EngineSoundServer.cpp"
+		$File	"EngineMixerClient.cpp" [!$DEDICATED]
 		$File	"EngineSoundClient.cpp" [!$DEDICATED]
 		$File	"engsoundservice.cpp" [!$DEDICATED]
 		$File   "audio\private\voice_wavefile.cpp"
