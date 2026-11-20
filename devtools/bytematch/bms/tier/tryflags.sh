@@ -17,7 +17,7 @@ for f in "$@"; do
   echo "cd /workspace/src/$P && $(echo "$line" | sed -E "s# -o [^ ]+\.o# -o $out#") $f" >> "$script"
   i=$((i+1))
 done
-docker run --rm --platform linux/amd64 -v "$SRC":/workspace/src "$IMAGE" bash -c "cat /workspace/src/obj_logs/try/run.sh | xargs -P 6 -I{} bash -c '{}'" 2>&1 | grep -E 'error' | head -5
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" --name "tier-flags-$$" -v "$SRC":/workspace/src "$IMAGE" bash -c "cat /workspace/src/obj_logs/try/run.sh | xargs -P 2 -I{} bash -c '{}'" 2>&1 | grep -E 'error' | head -5
 i=0
 for f in "$@"; do
   printf '%-40s ' "$f"

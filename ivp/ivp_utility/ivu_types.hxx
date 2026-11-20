@@ -11,7 +11,7 @@
 #endif
 
 #ifdef WIN32
-//#define IVP_PIII			/* set for P3 specific code */
+#define IVP_PIII			/* set for P3 specific code */
 //#define IVP_WILLAMETTE	/* set for Willamette specific code */
 //#define IVP_WMT_ALIGN		/* set to compile with MS but Willamette compatible */
 //#define IVP_PSXII			/* playstation II */
@@ -49,7 +49,12 @@
 #if defined(NDEBUG) + defined(DEBUG) != 1
        Exactly DEBUG or NDEBUG has to be defined, check Makefile
 #endif
+#ifdef _MSC_VER
+#include "tier0/dbg.h"
+#else
 extern "C" void Error( const char *pMsg, ... );
+#endif
+#line 53
 #define CORE Error( "IVP Failed at %s %d\n", __FILE__, __LINE__ )
 
 #if defined (PSXII)

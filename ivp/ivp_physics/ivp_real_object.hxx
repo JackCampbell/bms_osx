@@ -59,6 +59,7 @@ enum IVP_Movement_Type {
 #define IVP_MTIS_IS_MOVING(var) (  var & 0x07 )
 #define IVP_MTIS_IS_STATIC(var) ( var & 0x10 )
 
+#pragma pack(push, 2)
 class IVP_Hull_Manager_Base_Gradient {
 public:
     IVP_Time last_vpsi_time;
@@ -102,8 +103,6 @@ public:
     const IVP_U_Float_Point *get_shift_core_f_object() const { return &shift_core_f_object; };
 
 };
-
-#pragma pack(push, 2)
 
 // add dynamics
 class IVP_Real_Object_Fast: public IVP_Real_Object_Fast_Static {
