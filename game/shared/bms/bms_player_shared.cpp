@@ -189,7 +189,7 @@ BEGIN_DATADESC( CBlackMesaPlayer )
 	DEFINE_FIELD( m_flTimeUseSuspended, FIELD_TIME ),
 	DEFINE_FIELD( m_flTargetFindTime, FIELD_TIME ),
 	DEFINE_FIELD( m_bUseCappedPhysicsDamageTable, FIELD_BOOLEAN ),
-	DEFINE_FUNCTION( PlayerThink ),
+	DEFINE_THINKFUNC( PlayerThink ),
 	DEFINE_EMBEDDED( m_persistentData ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ForceDropPhysObjects", InputForceDropPhysObjects ),
 	DEFINE_INPUTFUNC( FIELD_STRING, "PerformForcedWeaponDeploy", InputPerformForcedWeaponDeploy ),
