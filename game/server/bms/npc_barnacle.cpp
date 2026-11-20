@@ -1830,20 +1830,20 @@ void CNPC_Barnacle::InputTongueTipUpdated( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 inline void CNPC_Barnacle::UpdateTongue( void )
 {
-	if ( m_hTongueTip == NULL )
-		return;
+	if ( m_hTongueTip != NULL )
+	{
+		// Set the spring's length to that of the tongue's extension
 
-	// Set the spring's length to that of the tongue's extension
+		// Compute the rest length of the tongue based on the spring. 
+		// This occurs when mg == kx or x = mg/k
+		float flRestStretch = (BARNACLE_TONGUE_TIP_MASS * sv_gravity.GetFloat()) / BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
 
-	// Compute the rest length of the tongue based on the spring. 
-	// This occurs when mg == kx or x = mg/k
-	float flRestStretch = (BARNACLE_TONGUE_TIP_MASS * sv_gravity.GetFloat()) / BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
+		// FIXME: HACK!!!! The code above doesn't quite make the tip end up in the right place.
+		// but it should. So, we're gonna hack it the rest of the way.
+		flRestStretch += 4;
 
-	// FIXME: HACK!!!! The code above doesn't quite make the tip end up in the right place.
-	// but it should. So, we're gonna hack it the rest of the way.
-	flRestStretch += 4;
-
-	m_hTongueTip->m_pSpring->SetSpringLength( m_flAltitude - flRestStretch );
+		m_hTongueTip->m_pSpring->SetSpringLength( m_flAltitude - flRestStretch );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -2036,7 +2036,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 				float flSign = ( flDist > goalAltitude ) ? -1.0f : 1.0f;
 				SetAltitude( m_flAltitude + flSign );
 			}
-			else if ( vecVelocity.x * vecVelocity.x + vecVelocity.y * vecVelocity.y + vecVelocity.z * vecVelocity.z < 0.01f )
+			else if ( vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z + vecVelocity.y * vecVelocity.y < 0.01f )
 			{
 				bTongueInPosition = ( fabs(flDist - goalAltitude) <= 1.0f );
 			}

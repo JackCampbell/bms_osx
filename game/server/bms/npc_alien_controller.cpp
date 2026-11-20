@@ -958,7 +958,9 @@ void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecVelocity, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction < 1.0f )
 	{
-		Vector vecPush = ( tr.plane.normal / flInterval ) * ( vecVelocity * ( 1.0f - tr.fraction ) * flInterval ).Length();
+		float flRem = ( vecVelocity * ( 1.0f - tr.fraction ) * flInterval ).Length();
+		Vector vecPush = tr.plane.normal / flInterval;
+		vecPush *= flRem;
 		if ( vecPush.z < 0.0f )
 		{
 			float flFloor = GetFloorZ( GetAbsOrigin() );
@@ -1238,14 +1240,15 @@ void CNPC_AlienController::OnBallAttack( int iBall )
 	CAI_ShotRegulator &regulator = m_BallRegulator[iBall];
 	regulator.OnFiredWeapon();
 
-	if ( iBall == 1 )
+	switch ( iBall )
 	{
+	case 1:
 		ShootEnergyBall( "brain", 1 );
-	}
-	else
-	{
+		break;
+	default:
 		ShootEnergyBall( m_bShootLeftHand ? "handLeft" : "handRight", iBall );
 		m_bShootLeftHand = !m_bShootLeftHand;
+		break;
 	}
 
 	SetNextAttack( regulator.NextShotTime() );
