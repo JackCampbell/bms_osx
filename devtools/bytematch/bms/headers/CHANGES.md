@@ -2215,6 +2215,45 @@ Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, 
 
 0 regressions.
 
+### 131. `public/p4lib/ip4.h`: `IP4` vtable `VP4001` slot order (`SetOpenFileChangeList` slot 46, `SetFileType` slot 47; intake `win-r1-headers-ip4-vtable.patch`)
+
+From `bms-win-r1` (`3358730e5`, blob `0ed29e91e46dcde9322288ee694abd1390909f0a`): moves `SetOpenFileChangeList` from
+slot 21 (`+0x54`) to slot 46 (`+0xb8`, after `GetLastError` at slot 45 / `+0xb4`) and `SetFileType` from slot 45
+(`+0xb4`) to slot 47 (`+0xbc`), matching Black Mesa's `VP4001` interface ABI (Vitaliy's original `VP4001` had
+`SetOpenFileChangeList` appended at the end; SDK 2013 MP's `VP4002` moved it to slot 21 and inserted `SetFileType`
+before `GetFileListUsingClientSpec`).
+
+Confirmed directly against retail Linux `engine.so` `tier2/p4helpers.o` (`0x61ccb0`-`0x61cf10`):
+- `CP4File::Edit()` (`0x61ccb0`, `CP4File` vtable slot 2 at file offset `0xac6770`): calls `IP4` `+0x58` (`OpenFileForEdit`, slot 22; was `+0x5c`).
+- `CP4File::Add()` (`0x61cd00`, `CP4File` vtable slot 3 at file offset `0xac6774`): calls `IP4` `+0x54` (`OpenFileForAdd`, slot 21; was `+0x58`).
+- `CP4File::Revert()` (`0x61cd50`): calls `IP4` `+0x64` (`RevertFile`, slot 25; was `+0x68`).
+- `CP4File::IsFileInPerforce()` (`0x61cda0`): calls `IP4` `+0x7c` (`IsFileInPerforce`, slot 31; was `+0x80`, 75 B -> 72 B).
+- `CP4File::SetFileType(const CUtlString&)` (`0x61cdf0`): calls `IP4` `+0xbc` (`SetFileType`, slot 47; was `+0xb4`).
+- `CP4Factory::SetOpenFileChangeList(const char*)` (`0x61ced0`): calls `IP4` `+0xb8` (`SetOpenFileChangeList`, slot 46; was `+0x54`, 59 B -> 62 B).
+
+Symbols note (`engine.lnx.retail.map.r3f`): `0x61ccb0` (`_ZN7CP4File4EditEv`) and `0x61cd00` (`_ZN7CP4File3AddEv`) are
+swapped in `.r3f` because our old `ip4.h` gave `Add()` `+0x58` (matching retail `Edit()`). Retail's `CP4File` vtable
+at `0xac6768` (`D1=0x61cc40`, `D0=0x61cc70`, `Edit=0x61ccb0`, `Add=0x61cd00`, `Revert=0x61cd50`, `IsFileInPerforce=0x61cda0`,
+`SetFileType=0x61cdf0`) confirms the swap.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `tier2/p4helpers.o` vs retail Linux `engine.so`:
+  - With `.r3f` `Edit`/`Add` swap corrected: **19 -> 25 / 25 named exact (+6 strict exact, +455 B, 100.0% whole TU)**
+    (`CP4File::Edit` 75 B, `CP4File::Add` 75 B, `CP4File::Revert` 75 B, `CP4File::IsFileInPerforce` 72 B,
+    `CP4File::SetFileType` 96 B, `CP4Factory::SetOpenFileChangeList` 62 B).
+  - Raw unfixed `.r3f` map: **20 -> 23 / 25** (+4 exact, -1 false-positive swapped `Add` at `0x61ccb0`).
+  - `tier2_linux32_srv.mak` `p4helpers.o`: identical shift, compiles cleanly.
+- `materialsystem`: `ctexture.o` in both `materialsystem_srv` (`240 / 246`, 333 non-debug sections) and
+  `materialsystem.so` (333 non-debug sections): **`dis_same sym_same sec_same`**.
+- `engine.so`: `cl_texturelistpanel.o` (`173 / 173`, 449 non-debug sections) and `gl_matsysiface.o` (`46 / 48`, 63
+  non-debug sections): **`dis_same sym_same sec_same`** (`engine_srv` does not compile either TU).
+- `launcher.so`: `launcher.o` (`60 / 60`, 133 non-debug sections): **`dis_same sym_same sec_same`**.
+- `matsys_controls`: `mdlpicker.o` (274 non-debug sections): **`dis_same sym_same sec_same`**.
+- `vgui_controls`: `FileOpenStateMachine.o`, `PerforceFileExplorer.o`, `PerforceFileList.o`, `perforcefilelistframe.o`
+  all compile cleanly with updated `IP4` vtable offsets (not linked into any retail Linux `.so`).
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
