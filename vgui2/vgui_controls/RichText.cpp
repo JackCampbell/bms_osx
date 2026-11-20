@@ -137,6 +137,34 @@ private:
 
 DECLARE_BUILD_FACTORY( RichText );
 
+#ifdef _MSC_VER
+static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootTall )
+{
+	double scale;
+	switch ( nProportionalMode )
+	{
+	case 0:
+		scale = 0.00208333333; break;
+	case 1:
+		scale = 0.00092592592; break;
+	default:
+		scale = 0.0; break;
+	}
+	return scale * rootTall;
+}
+
+static FORCEINLINE int ProportionalRound( double flValue )
+{
+	volatile union { double d; int i[2]; } u;
+	u.d = flValue + 0.5 + 6755399441055744.0;
+	return u.i[0];
+}
+
+static FORCEINLINE int ProportionalScaledValue( int nProportionalMode, int rootTall, int normalizedValue )
+{
+	return ProportionalRound( GetProportionalScale( nProportionalMode, rootTall ) * normalizedValue );
+}
+#else
 static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
@@ -164,6 +192,7 @@ static inline int ProportionalScaledValue( int nProportionalMode, int rootTall, 
 	double scale = GetProportionalScale( nProportionalMode, rootTall );
 	return ProportionalRound( flValue * scale );
 }
+#endif
 
 #line 140
 //-----------------------------------------------------------------------------
@@ -2265,9 +2294,17 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	
 	if ( startLine >= m_LineBreaks.Count() ) // incase the line breaks got reset and the scroll bar hasn't
 	{
+#ifdef _MSC_VER
+		startLine = m_LineBreaks.Count() - 1;
+		if ( startLine < 0 )
+		{
+			lineBreakIndexIndex = 0;
+			return startIndex;
+		}
+#else
 		startLine = m_LineBreaks.Count() > 0 ? m_LineBreaks.Count() - 1 : 0;
-
-
+#endif
+#line 2300
 	}
 
 	lineBreakIndexIndex = startLine;

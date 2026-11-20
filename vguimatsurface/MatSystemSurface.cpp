@@ -1923,30 +1923,43 @@ bool CMatSystemSurface::AddCustomFontFile( const char *fontName, const char *fon
 	// this function is in a newer version of the gdi library (win2k+), so need to try get it directly
 #if defined( WIN32 ) && !defined( _X360 )
 	bool successfullyAdded = false;
+	FileHandle_t fh = g_pFullFileSystem->Open( fullPath, "rb" );
+	if ( !fh )
+	{
+		Warning( "Could not open custom font file '%s'\n", fullPath );
+		return false;
+	}
+
+	CUtlBuffer buf;
+	if ( !g_pFullFileSystem->ReadToBuffer( fh, buf ) )
+	{
+		Warning( "Could not read in custom font file '%s'\n", fontFileName );
+		return false;
+	}
+
+	g_pFullFileSystem->Close( fh );
+
 	HMODULE gdiModule = ::LoadLibrary("gdi32.dll");
 	if (gdiModule)
 	{
-		typedef int (WINAPI *AddFontResourceExProc)(LPCTSTR, DWORD, PVOID);
-		AddFontResourceExProc pAddFontResourceEx = (AddFontResourceExProc)::GetProcAddress(gdiModule, "AddFontResourceExA");
-		if (pAddFontResourceEx)
+		typedef HANDLE (WINAPI *AddFontMemResourceExProc)(PVOID, DWORD, PVOID, DWORD *);
+		AddFontMemResourceExProc pAddFontMemResourceEx = (AddFontMemResourceExProc)::GetProcAddress(gdiModule, "AddFontMemResourceEx");
+		if (pAddFontMemResourceEx)
 		{
-			int result = (*pAddFontResourceEx)(fullPath, 0x10, NULL);
-			if (result > 0)
+			DWORD numFonts = 1;
+			HANDLE result = (*pAddFontMemResourceEx)(buf.Base(), buf.Size(), NULL, &numFonts);
+			if (!result)
 			{
-				successfullyAdded = true;
+				Warning( "Could not load custom font file '%s'\n", fontFileName );
+				::FreeLibrary(gdiModule);
+				return false;
 			}
+			successfullyAdded = true;
 		}
 		::FreeLibrary(gdiModule);
 	}
-
-	// add to windows
-	bool success = successfullyAdded || (::AddFontResource(fullPath) > 0);
-	if ( !success )
-	{
-		Msg( "Failed to load custom font file '%s'\n", fullPath );
-	}
-	Assert( success );
-	return success;
+	return successfullyAdded;
+#line 1950
 #elif OSX
 	
 	FSRef ref;

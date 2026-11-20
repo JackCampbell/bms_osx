@@ -942,8 +942,14 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 					rDat->ProcessResolutionKeys( "_minmode" );
 				}
 			}
+#ifdef _MSC_VER
+			bDeleteKeys = !bUsePrecaching;
+			bShouldCacheKeys = bUsePrecaching;
+#else
 			bDeleteKeys = true;
 			bShouldCacheKeys = true;
+#endif
+#line 947
 		}
 		else
 		{
@@ -995,7 +1001,12 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 		Assert( m_dictCachedResFiles.Find( controlResourceName ) == m_dictCachedResFiles.InvalidIndex() );
 		m_dictCachedResFiles.Insert( controlResourceName, rDat );
 	}
+#ifdef _MSC_VER
+	if ( bDeleteKeys )
+#else
 	else if ( bDeleteKeys )
+#endif
+#line 999
 	{
 		Assert( m_dictCachedResFiles.Find( controlResourceName ) != m_dictCachedResFiles.InvalidIndex() || pConditions || pPreloadedKeyValues );
 		rDat->deleteThis();

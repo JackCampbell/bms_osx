@@ -116,7 +116,7 @@ public:
 // Purpose: Implementation of ISurface for use running under windows, renders using GDI
 //			This is not used in the game, EngineSurface is used instead
 //-----------------------------------------------------------------------------
-class CWin32Surface : public ISurface
+class CWin32Surface : public CBaseAppSystem<ISurface>
 {
 public:
 	friend class CIconImage;
@@ -147,7 +147,7 @@ public:
 	virtual void DrawSetTextColor(Color col);
 	virtual void DrawSetTextPos(int x, int y);
 	virtual void DrawSetTextScale(float sx, float sy);
-	virtual void DrawPrintText(const wchar_t *, int textLen, FontDrawType_t drawType = FONT_DRAW_DEFAULT);
+	virtual void DrawPrintText(const wchar_t *, int textLen, FontDrawType_t drawType = FONT_DRAW_DEFAULT, bool bUnknown = false);
 	virtual void DrawUnicodeChar(wchar_t wch, FontDrawType_t drawType = FONT_DRAW_DEFAULT );
 	virtual void DrawUnicodeString( const wchar_t *pwString, FontDrawType_t drawType = FONT_DRAW_DEFAULT );
 	virtual void DrawGetTextPos(int& x,int& y);
@@ -161,7 +161,10 @@ public:
 	virtual void DrawGetTextureSize(int id, int &wide, int &tall);
 	virtual IVguiMatInfo *DrawGetTextureMatInfoFactory( int id ) { return NULL; }
 	virtual void DrawTexturedRect(int x0, int y0, int x1, int y1);
-	virtual int CreateNewTextureID( bool procedural );
+	virtual int CreateNewTextureID( bool procedural = false, bool bShareable = false );
+	virtual void *GetTextureShareableHandle( int id ) { return NULL; }
+	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) { return 0; }
+	virtual uint32 LoadTextureShareableLock( int id ) { return 0; }
 	virtual bool IsTextureIDValid(int id);
 	virtual void FreeTextureData( Texture *pTexture );
 	virtual bool DeleteTextureByID(int id);
@@ -1414,7 +1417,7 @@ void CWin32Surface::SetLineColor(Color col)
 }
 
 
-void CWin32Surface::DrawPrintText(const wchar_t *text, int textLen, FontDrawType_t drawType /*= FONT_DRAW_DEFAULT*/)
+void CWin32Surface::DrawPrintText(const wchar_t *text, int textLen, FontDrawType_t drawType /*= FONT_DRAW_DEFAULT*/, bool bUnknown /*= false*/)
 {
 	Assert(text);
 	if (!text)
@@ -1476,7 +1479,7 @@ void CWin32Surface::DrawUnicodeChar(wchar_t wch, FontDrawType_t drawType /*= FON
 //-----------------------------------------------------------------------------
 // Purpose: allocates a new texture id
 //-----------------------------------------------------------------------------
-int CWin32Surface::CreateNewTextureID( bool procedural )
+int CWin32Surface::CreateNewTextureID( bool procedural, bool bShareable )
 {
 	//!! hack, arbitrary base
 	static int staticBindIndex = 2700;
@@ -2529,10 +2532,18 @@ void CWin32Surface::CreatePopup(VPANEL panel, bool minimised, bool showTaskbarIc
 		// double endTime = system()->GetCurrentTime();
 		// ivgui()->DPrintf2("PlaySound() : %dms\n", (int)((endTime - startTime) * 1000));
 		first = false;
+		if ( !_embeddedPanel )
+		{
+			SetCurrentContextPanel( panel );
+			return;
+		}
 	}
 
 	//!! hack to set a valid current context panel
-	SetCurrentContextPanel(_embeddedPanel);
+	if ( _embeddedPanel )
+	{
+		SetCurrentContextPanel(_embeddedPanel);
+	}
 }
 
 //-----------------------------------------------------------------------------
