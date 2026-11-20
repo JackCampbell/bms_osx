@@ -7773,7 +7773,7 @@ void CShaderAPIDx8::DeleteTexture( ShaderAPITextureHandle_t textureHandle )
 	// Unbind it!
 	UnbindTexture( textureHandle );
 
-	if ( GetShareableTextureHandle( textureHandle ) )
+	if ( (uintp)GetShareableTextureHandle( textureHandle ) != 0 )
 	{
 		for ( ;; )
 		{
@@ -7947,7 +7947,7 @@ IDirect3DSurface* CShaderAPIDx8::GetTextureSurface( ShaderAPITextureHandle_t tex
 	// We'll be modifying this sucka
 	AssertValidTextureHandle( textureHandle );
 
-	if ( !m_Textures.IsValidIndex( textureHandle ) )
+	if ( !TextureIsAllocated( textureHandle ) )
 	{
 		return NULL;
 	}
@@ -10172,7 +10172,7 @@ void CShaderAPIDx8::RenderPass( int nPass, int nPassCount )
 		for ( int i = 0; i < g_pHardwareConfig->ActualCaps().m_NumSamplers; ++i )
 		{
 			ShaderAPITextureHandle_t hTexture = SamplerState( i ).m_BoundTexture;
-			if ( GetShareableTextureHandle( hTexture ) )
+			if ( (uintp)GetShareableTextureHandle( hTexture ) != 0 )
 			{
 				GetTexture( hTexture ).m_pShareableQuery->Issue( D3DISSUE_END );
 			}

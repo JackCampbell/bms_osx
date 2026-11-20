@@ -4373,7 +4373,11 @@ void CTempMeshDX8::TestSelection()
 	D3DXMATRIX modelToView, projection;
 	ComputeModelToView( modelToView );
 	ShaderAPI()->GetMatrix( MATERIAL_PROJECTION, (float*)&projection );
+#ifdef _WIN32
+	float zNear = ( -1.0f / projection.m[2][2] ) * projection.m[3][2];
+#else
 	float zNear = -projection.m[3][2] / projection.m[2][2];
+#endif
 
 	D3DXVECTOR3* pPos[3];
 	D3DXVECTOR3 edge[2];

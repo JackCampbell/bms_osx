@@ -121,18 +121,20 @@ BEGIN_VS_SHADER( BMS_Flare, "Help for BMS_Flare" )
 				SET_DYNAMIC_PIXEL_SHADER( bms_flare_ps20 );
 			}
 
-			float vFlareParams[4];
-			memset( vFlareParams, 0, sizeof( vFlareParams ) );
-			vFlareParams[0] = params[FLARE_DISPERSAL]->GetFloatValue();
-			vFlareParams[1] = params[FLARE_HALO_WIDTH]->GetFloatValue();
-			vFlareParams[2] = params[CENTER_FLARE_INTENSITY]->GetFloatValue();
+			float vFlareParams[4] = {
+				params[FLARE_DISPERSAL]->GetFloatValue(),
+				params[FLARE_HALO_WIDTH]->GetFloatValue(),
+				params[CENTER_FLARE_INTENSITY]->GetFloatValue(),
+				0.0f
+			};
 			pShaderAPI->SetPixelShaderConstant( 0, vFlareParams, 1 );
 
-			float vChromaDistortion[4];
-			memset( vChromaDistortion, 0, sizeof( vChromaDistortion ) );
-			vChromaDistortion[0] = params[FLARE_CHROMA_DISTORTIONX]->GetFloatValue();
-			vChromaDistortion[1] = params[FLARE_CHROMA_DISTORTIONY]->GetFloatValue();
-			vChromaDistortion[2] = params[FLARE_CHROMA_DISTORTIONZ]->GetFloatValue();
+			float vChromaDistortion[4] = {
+				params[FLARE_CHROMA_DISTORTIONX]->GetFloatValue(),
+				params[FLARE_CHROMA_DISTORTIONY]->GetFloatValue(),
+				params[FLARE_CHROMA_DISTORTIONZ]->GetFloatValue(),
+				0.0f
+			};
 			pShaderAPI->SetPixelShaderConstant( 0, vChromaDistortion, 1 );
 		}
 		Draw();

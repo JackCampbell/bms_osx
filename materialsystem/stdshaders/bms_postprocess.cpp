@@ -162,18 +162,12 @@ BEGIN_VS_SHADER( BMS_PostProcess, "Help for BMS_PostProcess" )
 			vChromaticParams[3] = params[CHROMATIC_DISPERTIONBY]->GetFloatValue();
 			pShaderAPI->SetPixelShaderConstant( 0, vChromaticParams, 1 );
 
-			float vChromaticScale[4];
-			memset( vChromaticScale, 0, sizeof( vChromaticScale ) );
-			vChromaticScale[0] = params[CHROMATIC_SCALE]->GetFloatValue();
-			vChromaticScale[1] = params[CHROMATIC_STRENGTH]->GetFloatValue();
+			float vChromaticScale[4] = { params[CHROMATIC_SCALE]->GetFloatValue(), params[CHROMATIC_STRENGTH]->GetFloatValue(), 0.0f, 0.0f };
 			pShaderAPI->SetPixelShaderConstant( 1, vChromaticScale, 1 );
 
-			float vNoiseParams[4] = { 0.0f };
-			vNoiseParams[0] = params[NOISE_STRENGTH]->GetFloatValue();
-			vNoiseParams[1] = params[NOISE_RANGE]->GetFloatValue();
-			vNoiseParams[2] = params[NOISE_LUMINANCE_WEIGHT]->GetFloatValue();
-			float flTime = pShaderAPI->CurrentTime();
-			vNoiseParams[3] = flTime - ( int )( flTime * 0.001f ) * 1000.0f;
+			float vNoiseParams[4] = { params[NOISE_STRENGTH]->GetFloatValue(), params[NOISE_RANGE]->GetFloatValue(), params[NOISE_LUMINANCE_WEIGHT]->GetFloatValue(), 0.0f };
+			vNoiseParams[3] = pShaderAPI->CurrentTime();
+			vNoiseParams[3] -= ( int )( vNoiseParams[3] * 0.001f ) * 1000.0f;
 			pShaderAPI->SetPixelShaderConstant( 2, vNoiseParams, 1 );
 		}
 		Draw();

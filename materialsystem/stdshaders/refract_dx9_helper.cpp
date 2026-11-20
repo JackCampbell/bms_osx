@@ -256,7 +256,7 @@ void DrawRefract_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDyna
 			pShader->BindTexture( SHADER_SAMPLER5, info.m_nRefractTintTexture, info.m_nRefractTintTextureFrame );
 		}
 
-		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+		if ( IsTextureSet( info.m_nEnvmap, params ) )
 		{
 			Vector4D vOrigin, vBoxMin, vBoxMax;
 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )

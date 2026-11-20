@@ -282,9 +282,24 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 		*pContextDataPtr = pContextData;
 	}
 
-	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !pShader->CanUseEditorMaterials() && !g_pConfig->bEditMode &&
-		!bHasFlashlight && ( !pShaderAPI || pShaderAPI->IsCascadedShadowMapping() );
-	int nCSMDerred = bCSMEnabled && ( !pShaderAPI || pShaderAPI->IsCSMDeferred() );
+	bool bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && !pShader->CanUseEditorMaterials() && !g_pConfig->bEditMode && !bHasFlashlight;
+	int nCSMDerred = bCSMEnabled ? 1 : 0;
+	if ( pShaderAPI )
+	{
+		if ( bCSMEnabled )
+		{
+			bCSMEnabled = pShaderAPI->IsCascadedShadowMapping();
+			if ( bCSMEnabled )
+				nCSMDerred = pShaderAPI->IsCSMDeferred();
+			else
+				nCSMDerred = 0;
+		}
+		else
+		{
+			bCSMEnabled = false;
+			nCSMDerred = 0;
+		}
+	}
 
 	if( pShader->IsSnapshotting() )
 	{
@@ -317,7 +332,8 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 		// Alpha test: FIXME: shouldn't this be handled in CBaseVSShader::SetInitialShadowState
 		pShaderShadow->EnableAlphaTest( bIsAlphaTested );
 
-		if( info.m_nAlphaTestReference != -1 && params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+		if ( info.m_nAlphaTestReference != -1 )
+		if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 		{
 			pShaderShadow->AlphaFunc( SHADER_ALPHAFUNC_GEQUAL, params[info.m_nAlphaTestReference]->GetFloatValue() );
 		}
@@ -497,11 +513,12 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			SET_STATIC_VERTEX_SHADER_COMBO( DECAL, bIsDecal );
 			SET_STATIC_VERTEX_SHADER( skin_vs30 );
 
-			int psh_forgot_to_set_static_RIMLIGHT = 0;
 #if defined( DX_TO_GL_ABSTRACTION )
+			int psh_forgot_to_set_static_RIMLIGHT = 0;
 			DECLARE_STATIC_PIXEL_SHADER( skin_ps30_togl );
 #else
 			DECLARE_STATIC_PIXEL_SHADER( skin_ps30 );
+			SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
 #endif
 			SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT, bHasFlashlight );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM,  bHasSelfIllum && !bHasFlashlight );
@@ -620,7 +637,8 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			}
 		}
 
-		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle && !bHasBaseTextureWrinkle )
+		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBumpWrinkle )
+		if ( !bHasBaseTextureWrinkle )
 		{
 			pShader->BindTexture( SHADER_SAMPLER9, info.m_nHeightMap, info.m_nBumpFrame );
 		}
@@ -733,30 +751,30 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 
 			if ( r_vertexlit_disable_csm_ifnodirlight.GetBool() && !bHasDirectionalLight )
 			{
-				bCSMEnabled = false;
 				nCSMDerred = 0;
+				bCSMEnabled = false;
 			}
-
 			if ( bCSMEnabled )
 			{
 				ITexture *pDepthTextureAtlas = NULL;
 				const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
-				if ( cascadeState.m_bIsRenderingViewModels )
+				bool bIsRenderingViewModels = cascadeState.m_bIsRenderingViewModels;
+				if ( bIsRenderingViewModels )
 				{
 					nCSMDerred = 0;
 				}
 				if ( pDepthTextureAtlas )
 				{
 					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
-					if ( !nCSMDerred )
-					{
-						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
-					}
-					else
+					if ( nCSMDerred )
 					{
 						Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
 						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 						pShaderAPI->SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+					}
+					else
+					{
+						pShaderAPI->SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 					}
 				}
 				else
@@ -765,24 +783,29 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 				}
 			}
 
-			int bPom = 0;
-			if ( r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+			bool bPom;
+			if ( r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && IsTextureSet( info.m_nHeightMap, params ) )
 			{
-				if ( bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
-				{
-					float vPOMParams[4] = { params[info.m_nPOMScale]->GetFloatValue(), 0.0f, 0.0f, 0.0f };
-					pShaderAPI->SetPixelShaderConstant( 41, vPOMParams, 1 );
-					float vPOMSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
-					pShaderAPI->SetPixelShaderConstant( 42, vPOMSamples, 1 );
-					bPom = 1;
-				}
+				bPom = true;
+				float vPOMParams[4] = { params[info.m_nPOMScale]->GetFloatValue(), 0.0f, 0.0f, 0.0f };
+				pShaderAPI->SetPixelShaderConstant( 41, vPOMParams, 1 );
+				float vPOMSamples[4] = { ( float )params[info.m_nPOMMaxSamples]->GetIntValue(), ( float )params[info.m_nPOMMinSamples]->GetIntValue(), 0.0f, 0.0f };
+				pShaderAPI->SetPixelShaderConstant( 42, vPOMSamples, 1 );
+			}
+			else
+			{
+				bPom = false;
 			}
 
 			int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
 			if ( bCSMEnabled && !nCSMDerred )
-				nCSMMode = Min( nCSMMode, 2 );
+			{
+				nCSMMode = ( nCSMMode > 2 ) ? 2 : nCSMMode;
+			}
 			else
+			{
 				nCSMMode = 0;
+			}
 
 			BOOL bCSMEnabledBool = bCSMEnabled;
 			pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabledBool, 1 );
@@ -790,7 +813,7 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			int nFixedLightingMode = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
 			ClampFixedLightingAndWarn( nFixedLightingMode, 0, 1 );
 
-			if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+			if ( IsTextureSet( info.m_nEnvmap, params ) )
 			{
 				Vector4D vOrigin, vBoxMin, vBoxMax;
 				if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
@@ -815,11 +838,12 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
 			SET_DYNAMIC_VERTEX_SHADER( skin_vs30 );
 
-			int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 #if defined( DX_TO_GL_ABSTRACTION )
+			int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30_togl );
 #else
 			DECLARE_DYNAMIC_PIXEL_SHADER( skin_ps30 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, bHasPhongExponentFactor );
 #endif
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( POM, bPom );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
@@ -1036,11 +1060,11 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
 		}
 
-		float flPhongBoost = 1.0f;
 		if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
-			flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
-		if ( !g_pConfig->UseSpecular() ) flPhongBoost = 0.0f;
-		vFresnelRanges_SpecBoost[3] = flPhongBoost;
+			vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
+		else
+			vFresnelRanges_SpecBoost[3] = 1.0f;
+		vFresnelRanges_SpecBoost[3] *= ( g_pConfig->UseSpecular() ? 1.0f : 0.0f );
 		pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
 		pShaderAPI->SetPixelShaderConstant( PSREG_FRESNEL_SPEC_PARAMS, vFresnelRanges_SpecBoost, 1 );
 		
@@ -1114,7 +1138,7 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
 	int nGBufferMode;
 	if ( pShader->IsSnapshotting() )
 	{
-		if ( bUsingGBuffer && bIsTranslucent )
+		if ( bIsTranslucent && bUsingGBuffer )
 			return;
 		nGBufferMode = 2;
 	}

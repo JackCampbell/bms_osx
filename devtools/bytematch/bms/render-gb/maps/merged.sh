@@ -1,7 +1,7 @@
 #!/bin/bash
 # Print the name map for a render module: the symbol survey's map with the render lane's corrections
 # (render/maps/<lib>.fix) and this lane's (render-gb/maps/<lib>.fix) overlaid. usage: merged.sh <lib>
-# Base map: the round-3d survey map (<lib>.lnx.map.r3d); MAPV=r3c/r3b/r3/r2 selects older maps.
+# Base map: the round-3e survey map (<lib>.lnx.map.r3e); MAPV=r3d/r3c/r3b/r3/r2 selects older maps.
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../../.." && pwd)
 S=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
@@ -10,10 +10,10 @@ RM=$HERE/../../render/maps
 PY=$SRC/devtools/bytematch/.venv-bms/bin/python
 lib=$1
 mkdir -p "$SRC/obj_logs/maps"
-case ${MAPV:-r3d} in
+case ${MAPV:-r3e} in
   r2) base=$("$RM/merged.sh" "$lib"); out=$SRC/obj_logs/maps/$lib.gb.lnx.map ;;
-  r3|r3b|r3c|r3d)
-     v=${MAPV:-r3d}
+  r3|r3b|r3c|r3d|r3e)
+     v=${MAPV:-r3e}
      base=$S/$lib.lnx.map.$v; out=$SRC/obj_logs/maps/$lib.gb.lnx.map.$v
      rfix=$RM/$lib.fix
      if [ -f "$rfix" ]; then

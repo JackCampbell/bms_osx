@@ -92,7 +92,10 @@ void DrawColorModPass( CBaseVSShader *pShader, IMaterialVar** params, IShaderDyn
 
 		if ( bHasColorMaskTexture )
 		{
-			float vColors[3][4] = { { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f } };
+			float vColors[3][4];
+			vColors[0][0] = vColors[0][1] = vColors[0][2] = vColors[0][3] = 1.0f;
+			vColors[1][0] = vColors[1][1] = vColors[1][2] = vColors[1][3] = 1.0f;
+			vColors[2][0] = vColors[2][1] = vColors[2][2] = vColors[2][3] = 1.0f;
 			if ( info.m_nPrimaryColor != -1 )
 				params[info.m_nPrimaryColor]->GetVecValue( vColors[0], 3 );
 			if ( info.m_nSecondaryColor != -1 )

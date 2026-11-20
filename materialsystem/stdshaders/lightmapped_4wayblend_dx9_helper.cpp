@@ -237,8 +237,8 @@ void InitLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 
 	if ( bShouldUseBump && params[info.m_nBumpmap]->IsDefined() )
 	{
-		pShader->LoadBumpMap( info.m_nBumpmap );
 		bHasBump = true;
+		pShader->LoadBumpMap( info.m_nBumpmap );
 	}
 
 	if ( bShouldUseBump && params[info.m_nBumpmap2]->IsDefined() )
@@ -784,6 +784,11 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 			bVertexShaderFastPath = false;
 		}
 
+		if ( nFixedLightingMode == 3 )
+		{
+			DynamicCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_MODULATION_COLOR, 0.0f, 0.0f, 0.0f, 1.0f );
+		}
+
 		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
 
 		DECLARE_DYNAMIC_VERTEX_SHADER( lightmapped_4wayblend_vs30 );
@@ -805,7 +810,12 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 
 		if ( nFixedLightingMode != ENABLE_FIXED_LIGHTING_NONE )
 		{
-			bPixelShaderFastPath = false;
+			if ( bPixelShaderFastPath )
+				bPixelShaderFastPath = false;
+		}
+		else
+		{
+			bPixelShaderFastPath = pContextData->m_bPixelShaderFastPath;
 		}
 		bool bWriteDepthToAlpha = false;
 		bool bWriteWaterFogToAlpha;
@@ -839,7 +849,7 @@ void DrawLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** param
 			}
 		}
 
-		if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+		if ( IsTextureSet( info.m_nEnvmap, params ) )
 		{
 			Vector4D vOrigin, vBoxMin, vBoxMax;
 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )

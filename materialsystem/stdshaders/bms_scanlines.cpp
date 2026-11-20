@@ -86,7 +86,7 @@ BEGIN_VS_SHADER_FLAGS( BMS_Scanlines, "Help for BMS_Scanlines", SHADER_NOT_EDITA
 		}
 	}
 
-	void DrawScanlinePass( IMaterialVar **params, IShaderShadow *pShaderShadow, IShaderDynamicAPI *pShaderAPI, bool bIsDarkPass )
+	void DrawScanlinePass( IMaterialVar **params, CBaseVSShader *pShader, IShaderDynamicAPI *pShaderAPI, IShaderShadow *pShaderShadow, bool bIsDarkPass )
 	{
 		SHADOW_STATE
 		{
@@ -162,10 +162,7 @@ BEGIN_VS_SHADER_FLAGS( BMS_Scanlines, "Help for BMS_Scanlines", SHADER_NOT_EDITA
 
 			if ( bIsDarkPass )
 			{
-				float vDarkPassParams[4];
-				memset( vDarkPassParams, 0, sizeof( vDarkPassParams ) );
-				vDarkPassParams[0] = params[DARKPASSDIMSCALE]->GetFloatValue();
-				vDarkPassParams[1] = params[DARKPASSLUMINANCEPOW]->GetFloatValue();
+				float vDarkPassParams[4] = { params[DARKPASSDIMSCALE]->GetFloatValue(), params[DARKPASSLUMINANCEPOW]->GetFloatValue(), 0.0f, 0.0f };
 				pShaderAPI->SetPixelShaderConstant( 1, vDarkPassParams, 1 );
 			}
 		}
@@ -175,9 +172,9 @@ BEGIN_VS_SHADER_FLAGS( BMS_Scanlines, "Help for BMS_Scanlines", SHADER_NOT_EDITA
 	SHADER_DRAW
 	{
 		if ( params[DARKPASS]->GetIntValue() )
-			DrawScanlinePass( params, pShaderShadow, pShaderAPI, true );
+			DrawScanlinePass( params, this, pShaderAPI, pShaderShadow, true );
 
 		if ( params[LIGHTPASS]->GetIntValue() )
-			DrawScanlinePass( params, pShaderShadow, pShaderAPI, false );
+			DrawScanlinePass( params, this, pShaderAPI, pShaderShadow, false );
 	}
 END_SHADER

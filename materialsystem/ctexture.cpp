@@ -1298,11 +1298,51 @@ void CTexture::ApplyRenderTargetSizeMode( int &width, int &height, ImageFormat f
 		}
 		break;
 
+		case RT_SIZE_HALF_FRAME_BUFFER:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 2;
+			height = height / 2;
+		}
+		break;
+
 		case RT_SIZE_HDR:
 		{
 			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
 			width = width / 4;
 			height = height / 4;
+		}
+		break;
+
+		case RT_SIZE_QUARTER_FRAME_BUFFER:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 4;
+			height = height / 4;
+		}
+		break;
+
+		case RT_SIZE_EIGHTH_FRAME_BUFFER:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 8;
+			height = height / 8;
+		}
+		break;
+
+		case RT_SIZE_SIXTEENTH_FRAME_BUFFER:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 16;
+			height = height / 16;
+		}
+		break;
+
+		case RT_SIZE_THIRTYSECOND_FRAME_BUFFER:
+		{
+			MaterialSystem()->GetRenderTargetFrameBufferDimensions( width, height );
+			width = width / 32;
+			height = height / 32;
 		}
 		break;
 
@@ -1910,6 +1950,7 @@ bool CTexture::AllocateShaderAPITextures()
 	}
 	
 	bool bIsFloat = ( m_ImageFormat == IMAGE_FORMAT_RGBA16161616F ) || ( m_ImageFormat == IMAGE_FORMAT_R32F ) || 
+					( m_ImageFormat == IMAGE_FORMAT_R16F ) || ( m_ImageFormat == IMAGE_FORMAT_G16R16F ) ||
 					( m_ImageFormat == IMAGE_FORMAT_RGB323232F ) || ( m_ImageFormat == IMAGE_FORMAT_RGBA32323232F );
 	
 	// Don't do sRGB on floating point textures
@@ -1954,6 +1995,11 @@ bool CTexture::AllocateShaderAPITextures()
 	if ( m_nFlags & TEXTUREFLAGS_VERTEXTEXTURE )
 	{
 		nCreateFlags |= TEXTURE_CREATE_VERTEXTEXTURE;
+	}
+
+	if ( m_nFlags & TEXTUREFLAGS_SHAREABLE )
+	{
+		nCreateFlags |= TEXTURE_CREATE_SHAREABLE;
 	}
 
 	int nCopies = 1;
@@ -2634,17 +2680,20 @@ void CTexture::DecrementReferenceCount( void )
 
 void *CTexture::GetShareableHandle()
 {
-	return g_pShaderAPI->GetShareableTextureHandle( m_pTextureHandles[0] );
+	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
+	return g_pShaderAPI->GetShareableTextureHandle( h );
 }
 
 uint32 CTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
 {
-	return g_pShaderAPI->CompareExchangeShareableTextureLock( m_pTextureHandles[0], nExpected, nDesired );
+	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
+	return g_pShaderAPI->CompareExchangeShareableTextureLock( h, nExpected, nDesired );
 }
 
 uint32 CTexture::LoadShareableTextureLock()
 {
-	return g_pShaderAPI->LoadShareableTextureLock( m_pTextureHandles[0] );
+	ShaderAPITextureHandle_t h = m_pTextureHandles[0];
+	return g_pShaderAPI->LoadShareableTextureLock( h );
 }
 
 int CTexture::GetReferenceCount( )
@@ -3699,8 +3748,8 @@ bool CTexture::IsDepthTextureFormat( ImageFormat fmt )
 			 ( m_ImageFormat == IMAGE_FORMAT_D24S8 ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D24X8 ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D16_SHADOW ) ||
-			 ( m_ImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D32_SHADOW ) ||
+			 ( m_ImageFormat == IMAGE_FORMAT_D24S8_SHADOW ) ||
 			 ( m_ImageFormat == IMAGE_FORMAT_D24X8_SHADOW ) );
 }
 

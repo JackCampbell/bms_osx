@@ -47,17 +47,17 @@ BEGIN_VS_SHADER( csmShadowBuffer, "Help for csmShadowBuffer" )
 
 			pShaderShadow->EnableDepthWrites( false );
 			pShaderShadow->EnableDepthTest( false );
-			if ( !bEnableBlend )
-			{
-				pShaderShadow->EnableBlending( false );
-				pShaderShadow->BlendOp( SHADER_BLEND_OP_ADD );
-				pShaderShadow->BlendFunc( SHADER_BLEND_ONE, SHADER_BLEND_ZERO );
-			}
-			else
+			if ( bEnableBlend )
 			{
 				pShaderShadow->EnableBlending( true );
 				pShaderShadow->BlendOp( SHADER_BLEND_OP_ADD );
 				pShaderShadow->BlendFunc( SHADER_BLEND_DST_COLOR, SHADER_BLEND_ZERO );
+			}
+			else
+			{
+				pShaderShadow->EnableBlending( false );
+				pShaderShadow->BlendOp( SHADER_BLEND_OP_ADD );
+				pShaderShadow->BlendFunc( SHADER_BLEND_ONE, SHADER_BLEND_ZERO );
 			}
 			pShaderShadow->SetShadowDepthFiltering( SHADER_SAMPLER1 );
 
@@ -80,7 +80,7 @@ BEGIN_VS_SHADER( csmShadowBuffer, "Help for csmShadowBuffer" )
 			const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
 			pShaderAPI->SetPixelShaderConstant( 65, cascadeState.m_vLightDir.Base(), 33 );
 
-			if ( g_pHardwareConfig->GetDXSupportLevel() > 94 )
+			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
 			{
 				DECLARE_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );
 				SET_DYNAMIC_VERTEX_SHADER( csmshadowbuffer_vs30 );

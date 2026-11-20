@@ -497,12 +497,12 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 				static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
 				ShaderViewport_t viewport;
 				pShaderAPI->GetViewports( &viewport, 1 );
-				float vLightBufferParams[4];
+				Vector4D vLightBufferParams;
 				vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
 				vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
-				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
-				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
-				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
+				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
+				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
+				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams.Base(), 1 );
 				BindTexture( SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg() );
 			}
 
@@ -515,9 +515,11 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 			SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 			SET_DYNAMIC_VERTEX_SHADER( gbteeth_vs30 );
 
-			Vector4D vSpecExponent;
-			vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
-			pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+			{
+				float vSpecExponent[4];
+				vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent, 1 );
+			}
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
@@ -526,6 +528,93 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, 0 );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
 			SET_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
+
+			if( params[INTRO]->GetIntValue() )
+			{
+				float curTime = params[WARPPARAM]->GetFloatValue();
+				float timeVec[4] = { 0.0f, 0.0f, 0.0f, curTime };
+				Assert( params[ENTITYORIGIN]->IsDefined() );
+				params[ENTITYORIGIN]->GetVecValue( timeVec, 3 );
+				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, timeVec, 1 );
+			}
+		}
+		Draw();
+	}
+
+	void DrawGBTeeth_GBuffer( IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow, VertexCompressionType_t vertexCompression )
+	{
+		bool hasBump = params[BUMPMAP]->IsTexture();
+
+		SHADOW_STATE
+		{
+			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+			pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
+			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+
+			int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_FORMAT_COMPRESSED;
+			pShaderShadow->VertexShaderVertexFormat( flags, 1, NULL, 4 );
+
+			// The vertex shader uses the vertex id stream
+			SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
+
+			DECLARE_STATIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+			SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
+			SET_STATIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+
+			DECLARE_STATIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+			SET_STATIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+		}
+		DYNAMIC_STATE
+		{
+			if ( hasBump )
+			{
+				BindTexture( SHADER_SAMPLER1, BUMPMAP );
+			}
+			else
+			{
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_NORMALMAP_FLAT );
+			}
+
+			float vEyePos_SpecExponent[4];
+			pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
+			vEyePos_SpecExponent[3] = 0.0f;
+			pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
+
+			int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
+			bool bMorphing = pShaderAPI->IsHWMorphingEnabled();
+			if ( bMorphing )
+			{
+				SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
+			}
+
+			DECLARE_DYNAMIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, bMorphing );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+			SET_DYNAMIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+
+			{
+				Vector4D vSpecExponent;
+				vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+			}
+
+			DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+			SET_DYNAMIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+
+			{
+				float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+				pShaderAPI->SetPixelShaderConstant( 67, vConst, 1 );
+			}
+			{
+				float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+				pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+			}
+			{
+				float vConst[4] = { 0.694f, 0.0f, 1.0f, 0.0f };
+				pShaderAPI->SetPixelShaderConstant( 6, vConst, 1 );
+			}
 
 			if( params[INTRO]->GetIntValue() )
 			{
@@ -552,89 +641,7 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 		{
 			if ( bUsingGBuffer )
 			{
-				bool hasBump = params[BUMPMAP]->IsTexture();
-
-				SHADOW_STATE
-				{
-					pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
-					pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
-
-					int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_FORMAT_COMPRESSED;
-					pShaderShadow->VertexShaderVertexFormat( flags, 1, NULL, 4 );
-
-					// The vertex shader uses the vertex id stream
-					SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
-
-					DECLARE_STATIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
-					SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
-					SET_STATIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
-
-					DECLARE_STATIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
-					SET_STATIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
-				}
-				DYNAMIC_STATE
-				{
-					if ( hasBump )
-					{
-						BindTexture( SHADER_SAMPLER1, BUMPMAP );
-					}
-					else
-					{
-						pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_NORMALMAP_FLAT );
-					}
-
-					float vEyePos_SpecExponent[4];
-					pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
-					vEyePos_SpecExponent[3] = 0.0f;
-					pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
-
-					int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
-					bool bMorphing = pShaderAPI->IsHWMorphingEnabled();
-					if ( bMorphing )
-					{
-						SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
-					}
-
-					DECLARE_DYNAMIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, bMorphing );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
-					SET_DYNAMIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
-
-					{
-						Vector4D vSpecExponent;
-						vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
-						pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
-					}
-
-					DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
-					SET_DYNAMIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
-
-					{
-						float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-						pShaderAPI->SetPixelShaderConstant( 67, vConst, 1 );
-					}
-					{
-						float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-						pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
-					}
-					{
-						float vConst[4] = { 0.694f, 0.0f, 1.0f, 0.0f };
-						pShaderAPI->SetPixelShaderConstant( 6, vConst, 1 );
-					}
-
-					if( params[INTRO]->GetIntValue() )
-					{
-						float curTime = params[WARPPARAM]->GetFloatValue();
-						float timeVec[4] = { 0.0f, 0.0f, 0.0f, curTime };
-						Assert( params[ENTITYORIGIN]->IsDefined() );
-						params[ENTITYORIGIN]->GetVecValue( timeVec, 3 );
-						pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, timeVec, 1 );
-					}
-				}
-				Draw();
+				DrawGBTeeth_GBuffer( params, pShaderAPI, pShaderShadow, vertexCompression );
 			}
 			else
 			{

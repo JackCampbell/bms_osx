@@ -15,6 +15,8 @@
 #include "commandbuilder.h"
 #include "vertexlitgeneric_dx9_helper.h"
 
+extern int g_nSnapShots;
+
 class CVertexLitGeneric_DX9_Context : public CBasePerMaterialContextData
 {
 public:

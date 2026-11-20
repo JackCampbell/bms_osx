@@ -193,10 +193,10 @@ END_SHADER_PARAMS
 		info.m_nEnvMapLightScaleMinMax = ENVMAPLIGHTSCALEMINMAX;
 
 		info.m_nBasenormalmap2 = BASENORMALMAP2;
-		info.m_nBasenormalmap2frame = BASENORMALMAP2FRAME;
 		info.m_nBasenormalmap3 = BASENORMALMAP3;
-		info.m_nBasenormalmap3frame = BASENORMALMAP3FRAME;
 		info.m_nBasenormalmap4 = BASENORMALMAP4;
+		info.m_nBasenormalmap2frame = BASENORMALMAP2FRAME;
+		info.m_nBasenormalmap3frame = BASENORMALMAP3FRAME;
 		info.m_nBasenormalmap4frame = BASENORMALMAP4FRAME;
 		info.m_nSpecularcolor = SPECULARCOLOR;
 		info.m_nSpeculargloss = SPECULARGLOSS;
@@ -243,7 +243,7 @@ END_SHADER_PARAMS
 		int nGBufferMode;
 		if ( IsSnapshotting() )
 		{
-			if ( bUsingGBuffer && bIsTranslucent )
+			if ( bIsTranslucent && bUsingGBuffer )
 				return;
 			nGBufferMode = 2;
 		}

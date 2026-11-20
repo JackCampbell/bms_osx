@@ -55,8 +55,8 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			if ( nInsideType == 2 )
 			{
 				nLightType = 0;
-				nShadowType = 0;
 				nTexLight = 0;
+				nShadowType = 0;
 			}
 
 			int pTexCoordDim[1] = { 2 };
@@ -176,7 +176,7 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 
 			pShaderAPI->SetVertexShaderConstant( 14, state.m_matWorldToProjection.Base(), 6, true );
 			pShaderAPI->GetWorldSpaceCameraPosition( state.m_vecCameraOrigin.Base() );
-			pShaderAPI->SetPixelShaderConstant( 8, state.m_vecLightOrigin.Base(), 52, true );
+			pShaderAPI->SetPixelShaderConstant( 8, state.m_Light.m_vecLightOrigin.Base(), 52, true );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );

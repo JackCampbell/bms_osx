@@ -66,12 +66,8 @@ BEGIN_VS_SHADER_FLAGS( blurcombine_final, "Help for blurcombine_final", SHADER_N
 
 		DYNAMIC_STATE
 		{
-			float c0[4];
+			float c0[4] = { params[SHARPNESS]->GetFloatValue(), 0.0f, params[BLOOMAMOUNT]->GetFloatValue(), params[ALPHASHARPENFACTOR]->GetFloatValue() };
 			float c1[4];
-			memset( c0, 0, sizeof( c0 ) );
-			c0[0] = params[SHARPNESS]->GetFloatValue();
-			c0[2] = params[BLOOMAMOUNT]->GetFloatValue();
-			c0[3] = params[ALPHASHARPENFACTOR]->GetFloatValue();
 			c1[0] = params[BLOOMEXPONENT]->GetFloatValue();
 			c1[1] = params[VIGNETTE_MIN_BRIGHT]->GetFloatValue();
 			c1[2] = params[VIGNETTE_POWER]->GetFloatValue();

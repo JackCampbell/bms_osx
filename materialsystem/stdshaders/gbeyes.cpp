@@ -74,10 +74,12 @@ void DrawGBEyes_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, timeVec, 1 );
 		}
 
-		float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
-			vConst[0] = 64.0f;
-		pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+		{
+			float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
+				vConst[0] = 64.0f;
+			pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+		}
 	}
 	pShader->Draw();
 }
@@ -168,8 +170,10 @@ void DrawGBEyes( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		vEyePos_SpecExponent[3] = 0.0f;
 		pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
 
-		int nLightBufferQuality = 0;
-		if ( nGBufferMode != 2 )
+		int nLightBufferQuality;
+		if ( nGBufferMode == 2 )
+			nLightBufferQuality = 0;
+		else
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
 
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbeyes_ps30 );
@@ -187,6 +191,7 @@ void DrawGBEyes( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		}
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+#if defined( DX_TO_GL_ABSTRACTION )
 		float vLightBufferParams[4];
 		if ( nGBufferMode == 0 )
 		{
@@ -210,6 +215,24 @@ void DrawGBEyes( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
 			pShaderAPI->BindStandardTexture( SHADER_SAMPLER3, TEXTURE_BLACK );
 		}
+#else
+		ShaderViewport_t viewport;
+		pShaderAPI->GetViewports( &viewport, 1 );
+		float vLightBufferParams[4];
+		vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+		vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+		vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
+		vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
+		pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
+		if ( nGBufferMode != 0 )
+		{
+			pShaderAPI->BindStandardTexture( SHADER_SAMPLER3, TEXTURE_BLACK );
+		}
+		else
+		{
+			pShader->BindTexture( SHADER_SAMPLER3, pShaderAPI->GetGBufferTexLightDiffNeg() );
+		}
+#endif
 	}
 	pShader->Draw();
 }
@@ -270,12 +293,14 @@ void DrawGBEyesRefract_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, I
 			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, timeVec, 1 );
 		}
 
-		float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		if ( info.m_nWarpIndexDiff != -1 )
-			vConst[0] = params[ info.m_nWarpIndexDiff ]->GetIntValue() + 2;
-		if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
-			vConst[0] += 64.0f;
-		pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+		{
+			float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( info.m_nWarpIndexDiff != -1 )
+				vConst[0] = params[ info.m_nWarpIndexDiff ]->GetIntValue() + 2;
+			if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
+				vConst[0] += 64.0f;
+			pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+		}
 	}
 	pShader->Draw();
 }

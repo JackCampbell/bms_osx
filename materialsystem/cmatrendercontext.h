@@ -452,41 +452,41 @@ public:
 	void									SetCascadedShadowMapping( bool bEnable );
 	bool									IsCSMDeferred() const;
 	void									SetCSMDeferred( bool bEnable );
-	DELEGATE_TO_OBJECT_2V(					SetCascadedShadowMappingState, const CascadedShadowMappingState_t &, ITexture *, g_pShaderAPI );
+	void									SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas );
 	void									SetCSMQualityMode( CSMQualityMode_t mode );
 	CSMQualityMode_t						GetCSMQualityMode() const;
 
-	DELEGATE_TO_OBJECT_1V(					SetGBufferViewModelMode, int, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferEnableNoise, int, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferMode, GPU_GBUFFER_MODES_TYPE_T, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferQualityLevel, int, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBLightBufferQualityLevel, int, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBNormalCompressMode, int, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferState, const GPU_GBufferState_t &, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexDepth, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexNormal, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexData, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightDiff, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightDiffNeg, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightSpec, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexLightRim, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferShadowMap, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferShadowMapStatic, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferNoise, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGpuCsmData, GPU_GBCsmData_t *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGBufferTexCSM, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetCSM_StaticMap, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetCSM_StaticMapRT, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetCSM_AtlasMap, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetCSM_AtlasMapRT, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGodRayState, const GPU_GodRayState_t &, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGodRayBackBuffer, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGodRayBlur, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetGodRayMask, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetXogState, const GPU_XogState_t &, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetXogGradientTex, ITexture *, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetNihiShieldState, const GPU_NIHI_SHIELD_DATA_t &, g_pShaderAPI );
-	DELEGATE_TO_OBJECT_1V(					SetNextGenBloomState, const GPU_NEXTGEN_BLOOM_t &, g_pShaderAPI );
+	void									SetGBufferViewModelMode( int nMode );
+	void									SetGBufferEnableNoise( int nEnable );
+	void									SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode );
+	void									SetGBufferQualityLevel( int nLevel );
+	void									SetGBLightBufferQualityLevel( int nLevel );
+	void									SetGBNormalCompressMode( int nMode );
+	void									SetGBufferState( const GPU_GBufferState_t &state );
+	void									SetGBufferTexDepth( ITexture *pTex );
+	void									SetGBufferTexNormal( ITexture *pTex );
+	void									SetGBufferTexData( ITexture *pTex );
+	void									SetGBufferTexLightDiff( ITexture *pTex );
+	void									SetGBufferTexLightDiffNeg( ITexture *pTex );
+	void									SetGBufferTexLightSpec( ITexture *pTex );
+	void									SetGBufferTexLightRim( ITexture *pTex );
+	void									SetGBufferShadowMap( ITexture *pTex );
+	void									SetGBufferShadowMapStatic( ITexture *pTex );
+	void									SetGBufferNoise( ITexture *pTex );
+	void									SetGpuCsmData( GPU_GBCsmData_t *pData );
+	void									SetGBufferTexCSM( ITexture *pTex );
+	void									SetCSM_StaticMap( ITexture *pTex );
+	void									SetCSM_StaticMapRT( ITexture *pTex );
+	void									SetCSM_AtlasMap( ITexture *pTex );
+	void									SetCSM_AtlasMapRT( ITexture *pTex );
+	void									SetGodRayState( const GPU_GodRayState_t &state );
+	void									SetGodRayBackBuffer( ITexture *pTex );
+	void									SetGodRayBlur( ITexture *pTex );
+	void									SetGodRayMask( ITexture *pTex );
+	void									SetXogState( const GPU_XogState_t &state );
+	void									SetXogGradientTex( ITexture *pTex );
+	void									SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state );
+	void									SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state );
 
 	void									SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor );
 
@@ -747,6 +747,12 @@ inline void CMatRenderContext::FogMaxDensity( float flMaxDensity )
 inline ITexture *CMatRenderContext::GetLocalCubemap( void )
 {
 	return m_pLocalCubemapTexture;
+}
+
+inline void CMatRenderContext::GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const
+{
+	vecOrigin = m_vecLocalCubemapOrigin;
+	MaterialSystem()->LookupParallaxCubemapVolume( vecOrigin, vecMins, vecMaxs );
 }
 
 inline void CMatRenderContextBase::SetRenderTarget( ITexture *pTexture_ )
