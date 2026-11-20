@@ -12,6 +12,7 @@
 #include "ai_behavior_standoff.h"
 #include "SpriteTrail.h"
 #include "ai_route.h"
+#include "ai_senses.h"
 #include "ai_tacticalservices.h"
 #include "ai_hint.h"
 #include "te_effect_dispatch.h"
