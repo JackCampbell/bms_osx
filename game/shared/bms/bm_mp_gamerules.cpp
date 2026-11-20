@@ -308,17 +308,12 @@ void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo
 {
 	BaseClass::PlayerKilled( pVictim, info );
 
-	CBaseEntity *pAttacker = info.GetAttacker();
-	if ( !pAttacker || !pAttacker->IsPlayer() )
-		return;
-
-	if ( !GetFragLimit() )
-		return;
-
-	if ( CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
+	CBasePlayer *pAttacker = ToBasePlayer( info.GetAttacker() );
+	if ( pAttacker && GetFragLimit() && CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
 	{
 		OnFragLimitReached();
 	}
+#line 322
 }
 
 SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPointProperties *pFirst, SSpawnPointProperties *pSecond )
@@ -372,14 +367,15 @@ static bool SpawnPointSortFunc( SSpawnPointProperties * const &pLeft, SSpawnPoin
 
 void CBM_MP_GameRules::PlayerSpawn( CBasePlayer *pPlayer )
 {
-	CBlackMesaPlayer *pBMPlayer = static_cast< CBlackMesaPlayer * >( pPlayer );
+	pPlayer->EquipSuit( true );
 
-	pBMPlayer->EquipSuit( true );
-
-	if ( !pBMPlayer->IsPlayer() || pBMPlayer->UsesSpawnpointWeapons() )
+	CBlackMesaPlayer *pBMPlayer = ToBlackMesaPlayer( pPlayer );
+	if ( !pBMPlayer )
 		return;
 
-	pBMPlayer->GiveDefaultItems();
+	if ( !pBMPlayer->UsesSpawnpointWeapons() )
+		pBMPlayer->GiveDefaultItems();
+#line 378
 }
 
 void CBM_MP_GameRules::ResetPlayerScores( void )
@@ -413,20 +409,22 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 {
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( UTIL_PlayerByIndex( i ) );
-		if ( !pPlayer || !pPlayer->IsPlayer() )
-			continue;
-
-		if ( pPlayer->IsReadyToPlay() )
+		CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
+		if ( pPlayer )
 		{
-			pPlayer->ForceRespawn();
-			pPlayer->RemoveLongJump();
-		}
-		else if ( pPlayer->ShouldGainInstantSpawn() )
-		{
-			pPlayer->AllowInstantSpawn();
+			if ( !pPlayer->IsReadyToPlay() )
+			{
+				if ( pPlayer->ShouldGainInstantSpawn() )
+					pPlayer->AllowInstantSpawn();
+			}
+			else
+			{
+				pPlayer->ForceRespawn();
+				pPlayer->RemoveLongJump();
+			}
 		}
 	}
+#line 425
 }
 
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
@@ -702,14 +700,11 @@ bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
 {
-	if ( GetCurrentState() == BM_MP_STATE_ROUND )
-	{
-		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-		if ( !pState->IsInIntermission() )
-		{
-			State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
-		}
-	}
+	if ( GetCurrentState() != BM_MP_STATE_ROUND || GetState( GetCurrentState() )->IsInIntermission() )
+		return;
+
+	State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
+#line 713
 }
 
 void CBM_MP_GameRules::UpdateTimeAnnouncements( void )

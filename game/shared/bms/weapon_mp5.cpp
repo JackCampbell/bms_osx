@@ -125,12 +125,16 @@ public:
 #ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
-		if ( pEvent->Event() == EVENT_WEAPON_AR2_ALTFIRE )
+		switch ( pEvent->Event() )
 		{
+		case EVENT_WEAPON_AR2_ALTFIRE:
 			LaunchGrenade( pOperator );
+			break;
+		default:
+			break;
 		}
-
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+#line 134
 	}
 
 	void			LaunchGrenade( CBaseCombatCharacter *pOwner )

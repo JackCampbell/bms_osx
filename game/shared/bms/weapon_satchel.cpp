@@ -360,7 +360,7 @@ void CWeapon_Satchel::SetNextRadioIdleTime( const float &flTime )
 
 void CWeapon_Satchel::CheckRadioIdleAnim( void )
 {
-	if ( gpGlobals->curtime >= GetNextRadioIdleTime() )
+	if ( GetNextRadioIdleTime() <= gpGlobals->curtime )
 	{
 		CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 1 );
 		if ( !pViewModel )
