@@ -182,24 +182,24 @@ public:
 			float flRadius = XRES( 6 );
 			float flSize = XRES( 1 );
 			float flTime = gpGlobals->curtime;
-			float flAngle = 0.0f;
-			for ( int i = 0; i < 4; i++ )
+
+			for ( float flAngle = 0.0f; flAngle < 2.0 * M_PI; flAngle += M_PI / 2 )
 			{
 				float flSin = sin( flTime + flAngle );
 				float flCos = cos( flTime + flAngle );
-				float flX = flRadius * flCos + iCenterX;
-				float flY = flRadius * flSin + iCenterY;
 
 				int x[3], y[3];
+
+				float flX = flRadius * flCos + iCenterX;
 				x[0] = std::floor( flX - flSize * flSin + 0.5f );
 				x[1] = std::floor( flX + flSize * flSin + 0.5f );
 				x[2] = std::floor( ( flRadius - flSize ) * flCos + ( iCenterX + 0.5f ) );
+
+				float flY = flRadius * flSin + iCenterY;
 				y[0] = std::floor( flY + flSize * flCos + 0.5f );
 				y[1] = std::floor( flY - flSize * flCos + 0.5f );
 				y[2] = std::floor( ( flRadius - flSize ) * flSin + ( iCenterY + 0.5f ) );
 				vgui::surface()->DrawPolyLine( x, y, 3 );
-
-				flAngle += M_PI / 2;
 			}
 		}
 	}

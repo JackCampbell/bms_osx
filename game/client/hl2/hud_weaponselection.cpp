@@ -251,18 +251,15 @@ public:
 			}
 			if ( !pWeapon )
 			{
-				if ( !pActiveWeapon )
+				pWeapon = pActiveWeapon;
+			}
+			if ( !pWeapon )
+			{
+				for ( int i = 0; i < 4; i++ )
 				{
-					for ( int i = 0; i < 4; i++ )
-					{
-						pWeapon = GetNextActivePos( i, 0 );
-						if ( pWeapon )
-							break;
-					}
-				}
-				else
-				{
-					pWeapon = pActiveWeapon;
+					pWeapon = GetNextActivePos( i, 0 );
+					if ( pWeapon )
+						break;
 				}
 			}
 		}
