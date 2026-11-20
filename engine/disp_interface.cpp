@@ -1542,6 +1542,8 @@ void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, Sur
 	if( !r_DrawDisp.GetInt() || !listCount )
 		return;
 
+	VPROF_BUDGET( "DispInfo_RenderList", VPROF_BUDGETGROUP_DISPLACEMENT_RENDERING );
+
 	g_bDispOrthoRender = bOrtho;
 
 	// Build up the CPrimLists for all the displacements.
