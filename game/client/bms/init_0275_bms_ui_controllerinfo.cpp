@@ -1960,8 +1960,7 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
 	V_FixSlashes( szFullPath );
 
 	CUtlVector< PublishedFileId_t > items;
-	uint32 nItems = pSteamUGC->GetNumSubscribedItems();
-	items.SetCount( nItems );
+	items.SetCount( pSteamUGC->GetNumSubscribedItems() );
 	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), items.Count() ) );
 	for ( int i = 0; i < items.Count(); i++ )
 	{
