@@ -77,8 +77,13 @@ public:
 private:
 	bool IsStillAttached( void )
 	{
-		if ( m_hAttachedTo && m_hAttachedTo->GetAbsOrigin().DistToSqr( m_vAttachedOrigin ) < 4.0f && ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() < 4.0f )
-			return true;
+		if ( m_hAttachedTo )
+		{
+			if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
+				return false;
+
+			return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() < 4.0f;
+		}
 
 		return false;
 	}
@@ -165,13 +170,15 @@ void CGrenade_Tripmine::TripmineDormantThink( void )
 
 	if ( IsSolidFlagSet( FSOLID_NOT_SOLID ) )
 	{
-		if ( IsStillAttached() )
+		if ( !IsStillAttached() )
+		{
+			StopSound( "grenade_tripmine.WarmUp" );
+		}
+		else
 		{
 			SetNextThink( gpGlobals->curtime + 0.1f );
 			return;
 		}
-
-		StopSound( "grenade_tripmine.WarmUp" );
 	}
 
 	Detonate();
