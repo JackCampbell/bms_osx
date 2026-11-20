@@ -852,7 +852,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 							while ( true )
 							{
 								trExit.startpos += vecStep;
-								if ( !( enginetrace->GetPointContents( trExit.startpos ) & MASK_SOLID ) )
+								if ( !( enginetrace->GetPointContents_WorldOnly( trExit.startpos, MASK_ALL ) & MASK_SOLID ) )
 									break;
 								if ( --nSteps == 0 )
 									goto stop;
