@@ -868,13 +868,14 @@ bool CMaterialVar::GetLocalParallaxCubemapVolume( Vector &origin, Vector &mins, 
 	mins.Init( -16777216.0f, -16777216.0f, -16777216.0f );
 	maxs.Init( 16777216.0f, 16777216.0f, 16777216.0f );
 
-	bool bFound = false;
-	if ( m_Type == MATERIAL_VAR_TYPE_TEXTURE && IsTextureInternalEnvCubemap( m_pTexture ) )
-	{
-		MaterialSystem()->GetLocalParallaxCubemapVolume( origin, mins, maxs );
-		bFound = true;
-	}
-	return bFound;
+	if ( m_Type != MATERIAL_VAR_TYPE_TEXTURE )
+		return false;
+
+	if ( !IsTextureInternalEnvCubemap( m_pTexture ) )
+		return false;
+
+	MaterialSystem()->GetLocalParallaxCubemapVolume( origin, mins, maxs );
+	return true;
 }
 
 //-----------------------------------------------------------------------------
