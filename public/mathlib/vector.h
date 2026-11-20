@@ -634,7 +634,7 @@ inline const Vector2D& Vector::AsVector2D() const
 
 inline bool Vector::IsValid() const
 {
-	return IsFinite(x) && IsFinite(y) && IsFinite(z);
+	return ( IsFinite(x) && IsFinite(y) && IsFinite(z) ) & !( *this == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
 }
 
 //-----------------------------------------------------------------------------

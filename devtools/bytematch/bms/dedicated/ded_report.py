@@ -37,19 +37,30 @@ def norm(n):
 
 
 def load_retail_funcs(path, mapfile, csvfile=None):
-    funcs = []
+    byaddr = {}
     if csvfile:
         # symbol-port CSV: every discovered function, named or not (address,size,name,...)
         import csv
         for r in csv.DictReader(open(csvfile)):
-            funcs.append((int(r['address'], 16), int(r['size']), r['name'] or ''))
-    elif mapfile:
+            addr, size = int(r['address'], 16), int(r['size'])
+            byaddr[addr] = (size, '' if mapfile else (r['name'] or ''))
+    if mapfile:
         for line in open(mapfile):
             if line.startswith('#') or not line.strip():
                 continue
-            p = line.split()
-            funcs.append((int(p[0], 16), int(p[2]), p[1]))
+            p = line.rstrip('\n').split('\t') if '\t' in line else line.split()
+            if len(p) < 3 or not p[0].startswith('0x'):
+                continue
+            addr, name, size = int(p[0], 16), p[1], int(p[2])
+            if not size:
+                continue
+            prev = byaddr.get(addr)
+            if prev is None or not prev[1]:
+                byaddr[addr] = (size, name)
+    if byaddr:
+        funcs = [(a, s, n) for a, (s, n) in byaddr.items()]
     else:
+        funcs = []
         with open(path, 'rb') as f:
             e = ELFFile(f)
             seen = set()
@@ -77,11 +88,16 @@ def main():
     ap.add_argument('--bytes', action='store_true',
                     help='also accept any compiled function of the same size and identical masked bytes '
                          '(status exact_bytes; names the unnamed retail functions)')
+    ap.add_argument('--no-strict', action='store_true',
+                    help='diagnostics only: skip strict_exact target and literal checks')
     ap.add_argument('retail')
     ap.add_argument('comps', nargs='+')
     a = ap.parse_args()
 
-    R = fm.load_retail(a.retail)
+    strict = not a.no_strict
+    R = fm.load_retail(a.retail, maps=[a.map] if a.map else (), targets=strict)
+    if strict:
+        R['T']['min_conf'] = 0.9
     rfuncs = load_retail_funcs(a.retail, a.map, a.csv)
     order = []
     byname = collections.defaultdict(list)   # norm name -> [(comp, obj, fn)]
@@ -90,8 +106,10 @@ def main():
         comp, paths = spec.split('=', 1)
         order.append(comp)
         for o in fm.iter_objs(paths.split(',')):
-            for fn in fm.obj_functions(o):
+            for fn in fm.obj_functions(o, refs=strict):
                 byname[norm(fn['name'])].append((comp, os.path.basename(o), fn))
+                if strict and fn['bind'] != 'STB_LOCAL':
+                    R['T']['ours'].setdefault(fn['name'], (fn['code'], fn['mask']))
                 if fn['size'] >= 16:
                     bysize[fn['size']].append((comp, os.path.basename(o), fn))
 
@@ -105,11 +123,11 @@ def main():
         for c, o, fn in cands:
             if obj is None:
                 obj = o
-            if fn['size'] == size and rb is not None and fm.masked_eq(rb, fn['code'], fn['mask']):
+            if fn['size'] == size and rb is not None and fm.strict_exact(R, fn, addr, rb):
                 st, obj = 'exact', o
                 break
         if st != 'exact' and a.bytes and rb is not None:
-            hit = [(c, o, fn) for c, o, fn in bysize.get(size, ()) if fm.masked_eq(rb, fn['code'], fn['mask'])]
+            hit = [(c, o, fn) for c, o, fn in bysize.get(size, ()) if fm.strict_exact(R, fn, addr, rb)]
             if hit and len({c for c, _, _ in hit}) == 1:
                 st, comp, obj = 'exact_bytes', hit[0][0], hit[0][1]
                 name = name or hit[0][2]['name']
