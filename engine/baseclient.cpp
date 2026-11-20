@@ -100,7 +100,7 @@ bool CBaseClient::FillUserInfo( player_info_s &userInfo )
 		return false; // inactive user, no more data available
 
 	Q_strncpy( userInfo.name, GetClientName(), MAX_PLAYER_NAME_LENGTH );
-	V_strcpy_safe( userInfo.guid, GetNetworkIDString() );
+	Q_memcpy( userInfo.guid, GetNetworkIDString(), SIGNED_GUID_LEN + 1 );
 	userInfo.friendsID = m_nFriendsID;
 	Q_strncpy( userInfo.friendsName, m_FriendsName, sizeof(m_FriendsName) );
 	userInfo.userID = GetUserID();
@@ -548,6 +548,8 @@ void CBaseClient::SpawnPlayer( void )
 	// Spawned into server, not fully active, though
 	m_nSignonState = SIGNONSTATE_SPAWN;
 	NET_SignonState signonState (m_nSignonState, m_Server->GetSpawnCount() );
+	FillSignOnFullServerInfo( signonState );
+#line 551
 	SendNetMsg( signonState );
 }
 
@@ -568,6 +570,8 @@ bool CBaseClient::SendSignonData( void )
 		
 	m_nSignonState = SIGNONSTATE_PRESPAWN;
 	NET_SignonState signonState( m_nSignonState, m_Server->GetSpawnCount() );
+	FillSignOnFullServerInfo( signonState );
+#line 571
 	
 	return m_NetChannel->SendNetMsg( signonState );
 }
@@ -750,6 +754,8 @@ bool CBaseClient::SendServerInfo( void )
 	// send signon state
 	m_nSignonState = SIGNONSTATE_NEW;
 	NET_SignonState signonMsg( m_nSignonState, m_Server->GetSpawnCount() );
+	FillSignOnFullServerInfo( signonMsg );
+#line 753
 	signonMsg.WriteToBuffer( msg );
 
 	// send server info as one data block
@@ -1508,7 +1514,7 @@ bool CBaseClient::IsNameChangeOnCooldown( bool bShowStatusMessage /*= false*/ )
 			// Cooldown period still active; throttle the name change
 			if ( bShowStatusMessage )
 			{
-				ClientPrintf( "You have changed your name recently, and must wait %i seconds.\n", (int)abs( timeNow - dNextChangeTime ) );
+				ClientPrintf( "You have changed your name recently, and must wait %i seconds.\n", (int)fabs( timeNow - dNextChangeTime ) );
 			}
 			return true;
 		}

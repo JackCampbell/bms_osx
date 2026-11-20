@@ -3570,13 +3570,13 @@ void CShadowMgr::DrawFlashlightDecals( IMatRenderContext *pRenderContext, int so
 		EnableStencilAndScissorMasking( pRenderContext, flashlightInfo, bDoMasking );
 
 		DecalSurfaceDraw( pRenderContext, sortGroup );
+
+		// Turn off stencil masking
+		DisableStencilAndScissorMasking( pRenderContext );
 	}
 	
 	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
 	pRenderContext->SetFlashlightMode( false );
-
-	// Turn off stencil masking
-	DisableStencilAndScissorMasking( pRenderContext );
 }
 
 void CShadowMgr::DrawFlashlightDecalsOnDisplacements( IMatRenderContext *pRenderContext, int sortGroup, CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVisibleDisps, bool bDoMasking )
@@ -3606,13 +3606,13 @@ void CShadowMgr::DrawFlashlightDecalsOnDisplacements( IMatRenderContext *pRender
 		EnableStencilAndScissorMasking( pRenderContext, flashlightInfo, bDoMasking );
 
 		DispInfo_DrawDecals( pRenderContext, visibleDisps, nVisibleDisps );
+
+		// Turn off stencil masking
+		DisableStencilAndScissorMasking( pRenderContext );
 	}
 
 	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
 	pRenderContext->SetFlashlightMode( false );
-
-	// Turn off stencil masking
-	DisableStencilAndScissorMasking( pRenderContext );
 }
 
 void CShadowMgr::DrawFlashlightDecalsOnSingleSurface( IMatRenderContext *pRenderContext, SurfaceHandle_t surfID, bool bDoMasking )
@@ -3640,13 +3640,13 @@ void CShadowMgr::DrawFlashlightDecalsOnSingleSurface( IMatRenderContext *pRender
 		EnableStencilAndScissorMasking( pRenderContext, flashlightInfo, bDoMasking );
 
 		DrawDecalsOnSingleSurface( pRenderContext, surfID );
+
+		// Turn off stencil masking
+		DisableStencilAndScissorMasking( pRenderContext );
 	}
 	
 	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
 	pRenderContext->SetFlashlightMode( false );
-
-	// Turn off stencil masking
-	DisableStencilAndScissorMasking( pRenderContext );
 }
 
 void CShadowMgr::DrawFlashlightOverlays( IMatRenderContext *pRenderContext, int nSortGroup, bool bDoMasking )
@@ -3677,13 +3677,13 @@ void CShadowMgr::DrawFlashlightOverlays( IMatRenderContext *pRenderContext, int 
 		EnableStencilAndScissorMasking( pRenderContext, flashlightInfo, bDoMasking );
 
 		OverlayMgr()->RenderOverlays( pRenderContext, nSortGroup );
+
+		// Turn off stencil masking
+		DisableStencilAndScissorMasking( pRenderContext );
 	}
 	
 	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
 	pRenderContext->SetFlashlightMode( false );
-
-	// Turn off stencil masking
-	DisableStencilAndScissorMasking( pRenderContext );
 }
 
 void CShadowMgr::DrawFlashlightDepthTexture( )

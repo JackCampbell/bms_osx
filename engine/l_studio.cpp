@@ -185,41 +185,52 @@ void R_InitStudio( void )
 
 bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 {
-	// BAD
-	light.m_Attenuation0 = 0.0f;
-	light.m_Attenuation1 = 0.0f;
-	light.m_Attenuation2 = 0.0f;
+	int nType = pWorldLight->type;
 
-	switch(pWorldLight->type)
+	if ( nType == emit_surface )
+	{
+		// A 180 degree spotlight
+		light.m_Type = MATERIAL_LIGHT_SPOT;
+		light.m_Color = pWorldLight->intensity;
+		light.m_Position = pWorldLight->origin;
+		light.m_Direction = pWorldLight->normal;
+		light.m_Range = pWorldLight->radius;
+		light.m_Falloff = 1.0f;
+		light.m_Attenuation0 = 0.0f;
+		light.m_Attenuation1 = 0.0f;
+		light.m_Attenuation2 = 1.0f;
+		light.m_Theta = M_PI * 0.5f;
+		light.m_Phi = M_PI * 0.5f;
+		light.m_ThetaDot = 0.0f;
+		light.m_PhiDot = 0.0f;
+		light.m_OneOverThetaDotMinusPhiDot = 1.0f;
+		light.m_Flags = LIGHTTYPE_OPTIMIZATIONFLAGS_DERIVED_VALUES_CALCED | LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2;
+		return true;
+	}
+	float flAttenuation0 = 0.0f;
+	float flAttenuation1 = 0.0f;
+	float flAttenuation2 = 0.0f;
+	light.m_OneOverThetaDotMinusPhiDot = 1.0f;
+	switch(nType)
 	{
 	case emit_spotlight:
 		light.m_Type = MATERIAL_LIGHT_SPOT;
-		light.m_Attenuation0 = pWorldLight->constant_attn;
-		light.m_Attenuation1 = pWorldLight->linear_attn;
-		light.m_Attenuation2 = pWorldLight->quadratic_attn;
-		light.m_Theta = 2.0 * acos( pWorldLight->stopdot );
-		light.m_Phi = 2.0 * acos( pWorldLight->stopdot2 );
+		flAttenuation0 = pWorldLight->constant_attn;
+		flAttenuation1 = pWorldLight->linear_attn;
+		flAttenuation2 = pWorldLight->quadratic_attn;
+		light.m_Theta = 2.0 * acos( (double)pWorldLight->stopdot );
+		light.m_Phi = 2.0 * acos( (double)pWorldLight->stopdot2 );
 		light.m_ThetaDot = pWorldLight->stopdot;
 		light.m_PhiDot = pWorldLight->stopdot2;
 		light.m_Falloff = pWorldLight->exponent ? pWorldLight->exponent : 1.0f;
-		break;
-
-	case emit_surface:
-		// A 180 degree spotlight
-		light.m_Type = MATERIAL_LIGHT_SPOT;
-		light.m_Attenuation2 = 1.0;
-		light.m_Theta = M_PI;
-		light.m_Phi = M_PI;
-		light.m_ThetaDot = 0.0f;
-		light.m_PhiDot = 0.0f;
-		light.m_Falloff = 1.0f;
+		light.RecalculateOneOverThetaDotMinusPhiDot();
 		break;
 
 	case emit_point:
 		light.m_Type = MATERIAL_LIGHT_POINT;
-		light.m_Attenuation0 = pWorldLight->constant_attn;
-		light.m_Attenuation1 = pWorldLight->linear_attn;
-		light.m_Attenuation2 = pWorldLight->quadratic_attn;
+		flAttenuation0 = pWorldLight->constant_attn;
+		flAttenuation1 = pWorldLight->linear_attn;
+		flAttenuation2 = pWorldLight->quadratic_attn;
 		break;
 
 	case emit_skylight:
@@ -234,70 +245,72 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 	}
 
 	// No attenuation case..
-	if ((light.m_Attenuation0 == 0.0f) && (light.m_Attenuation1 == 0.0f) &&
-		(light.m_Attenuation2 == 0.0f))
+	if ((flAttenuation0 == 0.0f) && (flAttenuation1 == 0.0f) && (flAttenuation2 == 0.0f))
 	{
-		light.m_Attenuation0 = 1.0f;
+		flAttenuation0 = 1.0f;
 	}
 
 	// renormalize light intensity...
-	memcpy( &light.m_Position, &pWorldLight->origin, 3 * sizeof(float) );
-	memcpy( &light.m_Direction, &pWorldLight->normal, 3 * sizeof(float) );
-	light.m_Color[0] = pWorldLight->intensity[0];
-	light.m_Color[1] = pWorldLight->intensity[1];
-	light.m_Color[2] = pWorldLight->intensity[2];
-
-	// Make it stop when the lighting gets to min%...
-	float intensity = sqrtf( DotProduct( light.m_Color, light.m_Color ) );
+	light.m_Color = pWorldLight->intensity;
+	light.m_Position = pWorldLight->origin;
+	light.m_Direction = pWorldLight->normal;
 
 	// Compute the light range based on attenuation factors
-	if (pWorldLight->radius != 0)
+	float flRange = pWorldLight->radius;
+	if (flRange == 0.0f)
 	{
-		light.m_Range = pWorldLight->radius;
-	}
-	else
-	{
+		// Make it stop when the lighting gets to min%...
+		float intensity = sqrtf( DotProduct( light.m_Color, light.m_Color ) );
 		// FALLBACK: older lights use this
-		if (light.m_Attenuation2 == 0.0f)
+		if (flAttenuation2 == 0.0f)
 		{
-			if (light.m_Attenuation1 == 0.0f)
+			if (flAttenuation1 == 0.0f)
 			{
-				light.m_Range = sqrtf(FLT_MAX);
+				flRange = sqrtf(FLT_MAX);
 			}
 			else
 			{
-				light.m_Range = (intensity / MIN_LIGHT_VALUE - light.m_Attenuation0) / light.m_Attenuation1;
+				flRange = (intensity / MIN_LIGHT_VALUE - flAttenuation0) / flAttenuation1;
 			}
 		}
 		else
 		{
-			float a = light.m_Attenuation2;
-			float b = light.m_Attenuation1;
-			float c = light.m_Attenuation0 - intensity / MIN_LIGHT_VALUE;
+			float a = flAttenuation2;
+			float b = flAttenuation1;
+			float c = flAttenuation0 - intensity / MIN_LIGHT_VALUE;
 			float discrim = b * b - 4 * a * c;
 			if (discrim < 0.0f)
-				light.m_Range = sqrtf(FLT_MAX);
+			{
+				flRange = sqrtf(FLT_MAX);
+			}
 			else
 			{
-				light.m_Range = (-b + sqrtf(discrim)) / (2.0f * a);
-				if (light.m_Range < 0)
-					light.m_Range = 0;
+				flRange = (-b + sqrtf(discrim)) / (2.0f * a);
+				if (flRange < 0)
+				{
+					flRange = 0;
+				}
 			}
 		}
 	}
-	light.m_Flags = LIGHTTYPE_OPTIMIZATIONFLAGS_DERIVED_VALUES_CALCED;
-	if( light.m_Attenuation0 != 0.0f )
+	uint nFlags = LIGHTTYPE_OPTIMIZATIONFLAGS_DERIVED_VALUES_CALCED;
+	if( flAttenuation0 != 0.0f )
 	{
-		light.m_Flags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION0;
+		nFlags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION0;
 	}
-	if( light.m_Attenuation1 != 0.0f )
+	if( flAttenuation1 != 0.0f )
 	{
-		light.m_Flags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION1;
+		nFlags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION1;
 	}
-	if( light.m_Attenuation2 != 0.0f )
+	if( flAttenuation2 != 0.0f )
 	{
-		light.m_Flags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2;
+		nFlags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2;
 	}
+	light.m_Attenuation0 = flAttenuation0;
+	light.m_Attenuation1 = flAttenuation1;
+	light.m_Attenuation2 = flAttenuation2;
+	light.m_Range = flRange;
+	light.m_Flags = nFlags;
 	return true;
 }
 
@@ -309,7 +322,7 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 static void R_SetNonAmbientLightingState( int numLights, dworldlight_t *locallight[MAXLOCALLIGHTS],
 										  int *pNumLightDescs, LightDesc_t *pLightDescs, bool bUpdateStudioRenderLights )
 {
-	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK("R_SetNonAmbientLightingState");
+	VPROF("R_SetNonAmbientLightingState");
 	Assert( numLights >= 0 && numLights <= MAXLOCALLIGHTS );
 
 	// convert dworldlight_t's to LightDesc_t's and send 'em down to g_pStudioRender->
@@ -721,6 +734,9 @@ public:
 	{
 		CColorMeshData *data = new CColorMeshData;
 
+		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+		int numLightingComponents = r_bakedvertexlit_streams.GetInt();
+
 		data->m_bHasInvalidVB = false;
 		data->m_bColorMeshValid = false;
 		data->m_bColorTextureValid = false;
@@ -730,7 +746,7 @@ public:
 		data->m_hAsyncControlTexel = NULL;
 		data->m_fnHandle = params.m_fnHandle;
 		
-		data->m_nTotalSize = params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4;
+		data->m_nTotalSize = params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4 * numLightingComponents;
 		data->m_nMeshes = params.m_nMeshes;
 		data->m_pMeshInfos = new ColorMeshInfo_t[params.m_nMeshes];
 		Q_memset( data->m_pMeshInfos, 0, params.m_nMeshes*sizeof( ColorMeshInfo_t ) );
@@ -742,6 +758,10 @@ public:
 		for ( int i=0; i<params.m_nMeshes; i++ )
 		{
 			VertexFormat_t vertexFormat = VERTEX_SPECULAR;
+			if ( numLightingComponents == 3 )
+				vertexFormat = VERTEX_NORMAL;
+			else if ( numLightingComponents == 4 )
+				vertexFormat = VERTEX_TEXCOORD_SIZE( 0, 4 );
 
 			data->m_pMeshInfos[i].m_pMesh				= NULL;
 			data->m_pMeshInfos[i].m_pPooledVBAllocator	= params.m_pPooledVBAllocator;
@@ -794,8 +814,10 @@ public:
 
 	static unsigned int EstimatedSize( const colormeshparams_t &params )
 	{
+		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+		int numLightingComponents = r_bakedvertexlit_streams.GetInt();
 		// each vertex is a 4 byte color
-		return params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4;
+		return params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4 * numLightingComponents;
 	}
 
 	int					m_nMeshes;
@@ -2505,6 +2527,11 @@ bool CModelRender::DrawModelSetup( ModelRenderInfo_t &pInfo, DrawModelState_t *p
 		state.m_drawFlags |= STUDIORENDER_SHADOWDEPTHTEXTURE;
 	}
 
+	if ( ( pInfo.flags & STUDIO_GBUFFERTEXTURE ) || ( pInfo.flags & STUDIO_GBUFFERTEXTURE2 ) )
+	{
+		state.m_drawFlags |= STUDIORENDER_GBUFFERTEXTURE;
+	}
+
 	return true;
 }
 
@@ -3792,7 +3819,8 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 
 	HardwareVerts::FileHeader_t *pVhvHdr;
 	byte *pOriginalData = NULL;
-	int numLightingComponents = 1;
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+	int numLightingComponents = r_bakedvertexlit_streams.GetInt();
 
 	if ( asyncStatus != FSASYNC_OK )
 	{
@@ -3835,6 +3863,9 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 		}
 	}
 
+	int nCSMNonZero;
+	nCSMNonZero = 0;
+
 	int meshID;
 	for ( meshID = startMesh; meshID<pVhvHdr->m_nMeshes; meshID++ )
 	{
@@ -3852,13 +3883,17 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 			
 		CMeshBuilder meshBuilder;
 		meshBuilder.Begin( pStaticPropContext->m_pColorMeshData->m_pMeshInfos[ nID ].m_pMesh, MATERIAL_HETEROGENOUS, numVertexes, 0 );
-		if ( numLightingComponents > 1 )
+		switch ( numLightingComponents )
 		{
+		case 3:
 			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.Normal() ) );
-		}
-		else
-		{
+			break;
+		case 4:
+			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.TexCoord( 0 ) ) );
+			break;
+		case 1:
 			pOut = meshBuilder.Specular();
+			break;
 		}
 
 #ifdef DX_TO_GL_ABSTRACTION
@@ -3873,10 +3908,50 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 			*pOut++ = red;
 			*pOut++ = *pIn++; // Alpha goes straight across
 		}
+		pIn -= ( numVertexes * 4 ) * numLightingComponents;
 #else
 		V_memcpy( pOut, pIn, numVertexes * 4 * numLightingComponents );
 #endif
+		if ( numLightingComponents == 1 || numLightingComponents == 3 )
+		{
+			if ( g_pMaterialSystemHardwareConfig->GetCSMAccurateBlending() )
+			{
+				for ( int i = 0; i < numVertexes; i++ )
+				{
+					int nAvg = 0;
+					for ( int c = 0; c < numLightingComponents; c++ )
+					{
+						nAvg += pIn[c * 4 + 3];
+					}
+					nCSMNonZero += nAvg / numLightingComponents;
+					pIn += numLightingComponents * 4;
+				}
+			}
+			else
+			{
+				for ( int i = 0; i < ( numVertexes * numLightingComponents ); i++ )
+				{
+					nCSMNonZero += ( 255 - pIn[i * 4 + 3] );
+				}
+			}
+		}
+		else if ( numLightingComponents == 4 )
+		{
+			for ( int i = 0; i < numVertexes; i++ )
+			{
+				if ( *(unsigned int *)( pIn + i * 16 + 12 ) != 0x80000000 )
+				{
+					nCSMNonZero++;
+				}
+			}
+		}
+
 		meshBuilder.End();
+	}
+
+	if ( nCSMNonZero == 0 )
+	{
+		StaticPropMgr()->DisableCSMRenderingForStaticProp( pStaticPropContext->m_nStaticPropIndex );
 	}
 cleanUp:
 	if ( IsX360() )
@@ -4229,6 +4304,13 @@ bool CModelRender::UpdateStaticPropColorData( IHandleEntity *pProp, ModelInstanc
 			// data not available yet
 			return false;
 		}
+	}
+
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+	if ( r_bakedvertexlit_streams.GetInt() > 1 )
+	{
+		pColorMeshData->m_bNeedsRetry = false;
+		return false;
 	}
 
 	inst.m_nFlags |= MODEL_INSTANCE_HAS_COLOR_DATA;

@@ -34,6 +34,7 @@ class CDispGroup;
 
 // The texture stage that displacement lightmap coordinates go in.
 #define DISP_LMCOORDS_STAGE 1
+#define DISP_MULTIBLEND_STAGE 3
 
 
 #define MAX_STATIC_BUFFER_VERTS		(8*1024)

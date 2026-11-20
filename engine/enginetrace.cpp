@@ -1120,7 +1120,7 @@ bool CEngineTrace::ClipRayToVPhysics( const Ray_t &ray, unsigned int fMask, ICol
 	{
 		CStudioConvexInfo studioConvex( pStudioHdr );
 		vcollide_t *pCollide = g_pMDLCache->GetVCollide( pModel->studio );
-		if ( pCollide && pCollide->solidCount )
+		if ( pCollide && pCollide->solidCount && pCollide->solids )
 		{
 			physcollision->TraceBox( 
 				ray,

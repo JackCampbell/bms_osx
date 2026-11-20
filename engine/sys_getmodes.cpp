@@ -788,7 +788,7 @@ void CVideoMode_Common::SetupStartupGraphic()
     COM_TimestampedLog( "CVideoMode_Common::Init  SetupStartupGraphic" );
 
     // get the image to load
-    char material[_MAX_PATH];
+    char material[MAX_PATH];
     CUtlBuffer buf;
 
     ComputeStartupGraphicName( material, sizeof(material) );

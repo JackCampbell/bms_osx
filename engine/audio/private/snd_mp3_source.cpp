@@ -114,7 +114,7 @@ CAudioSourceMP3::CAudioSourceMP3( CSfxTable *pSfx )
 	m_bCheckedForPendingSentence = false;
 }
 
-CAudioSourceMP3::CAudioSourceMP3( CSfxTable *pSfx, CAudioSourceCachedInfo *info )
+CAudioSourceMP3::CAudioSourceMP3( CSfxTable *pSfx, CAudioSourceCachedInfo *info ) : m_sampleRate( 0 )
 {
 	m_pSfx = pSfx;
 	m_refCount = 0;

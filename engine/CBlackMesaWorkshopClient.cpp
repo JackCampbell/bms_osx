@@ -4,6 +4,8 @@
 //
 //===========================================================================//
 
+#include "client_pch.h"
+#line 7
 #include "CBlackMesaWorkshopClient.h"
 #include "cl_steamauth.h"
 #include "common.h"

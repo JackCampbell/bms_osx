@@ -130,7 +130,7 @@ void CL_DeleteDLLEntity( int iEnt, const char *reason, bool bOnRecreatingAllEnti
 			pNet->SetDestroyedOnRecreateEntities();
 		}
 
-		pNet->Release();
+		g_ClientDLL->DeleteNetworkedEntity( pNet );
 	}
 }
 

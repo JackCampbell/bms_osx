@@ -1,0 +1,59 @@
+diff --git a/public/soundflags.h b/public/soundflags.h
+index 309aa634b..0cc4f99b7 100644
+--- a/public/soundflags.h
++++ b/public/soundflags.h
+@@ -130,9 +130,10 @@ enum SoundFlags_t
+ 	SND_IGNORE_NAME		= (1<<9),		// used to change all sounds emitted by an entity, regardless of scriptname
+ 
+ 	SND_DO_NOT_OVERWRITE_EXISTING_ON_CHANNEL = (1<<10),
++	SND_EXTENDED_CHANNEL = (1<<11),
+ };
+ 
+-#define SND_FLAG_BITS_ENCODE 11
++#define SND_FLAG_BITS_ENCODE 12
+ 
+ #define MAX_SOUND_INDEX_BITS	14
+ #define	MAX_SOUNDS				(1<<MAX_SOUND_INDEX_BITS)
+diff --git a/public/soundinfo.h b/public/soundinfo.h
+index ba0583e88..003aef94a 100644
+--- a/public/soundinfo.h
++++ b/public/soundinfo.h
+@@ -178,9 +178,21 @@ struct SoundInfo_t
+ 
+ 		WRITE_DELTA_UINT( nSoundNum, MAX_SOUND_INDEX_BITS );
+ 
++		if ( nChannel > CHAN_VOICE_BASE && nChannel <= CHAN_USER_BASE )
++		{
++			nFlags |= SND_EXTENDED_CHANNEL;
++		}
++
+ 		WRITE_DELTA_UINT( nFlags, SND_FLAG_BITS_ENCODE );
+ 
+-		WRITE_DELTA_UINT( nChannel, 3 );
++		if ( nFlags & SND_EXTENDED_CHANNEL )
++		{
++			WRITE_DELTA_UINT( nChannel, 8 );
++		}
++		else
++		{
++			WRITE_DELTA_UINT( nChannel, 3 );
++		}
+ 
+ 		buffer.WriteOneBit( bIsAmbient?1:0 );
+ 		buffer.WriteOneBit( bIsSentence?1:0 ); // NOTE: SND_STOP behavior is different depending on this flag
+@@ -296,7 +308,14 @@ struct SoundInfo_t
+ 			READ_DELTA_UINT( nFlags, 9 );
+ 		}
+ 
+-		READ_DELTA_UINT( nChannel, 3 );
++		if ( nFlags & SND_EXTENDED_CHANNEL )
++		{
++			READ_DELTA_UINT( nChannel, 8 );
++		}
++		else
++		{
++			READ_DELTA_UINT( nChannel, 3 );
++		}
+ 
+ 		bIsAmbient = buffer.ReadOneBit() != 0;
+ 		bIsSentence = buffer.ReadOneBit() != 0; // NOTE: SND_STOP behavior is different depending on this flag

@@ -454,14 +454,10 @@ void CHostState::State_ChangeLevelMP()
 
 void CHostState::State_ChangeLevelSP()
 {
-	if ( Host_ValidGame() )
+	if ( !Host_Changelevel( true, m_levelName, m_landmarkName ) )
 	{
-		Host_Changelevel( true, m_levelName, m_landmarkName );
-		SetState( HS_RUN, true );
-		return;
+		ConMsg( "Unable to change level!\n" );
 	}
-	// fail
-	ConMsg( "Unable to change level!\n" );
 	SetState( HS_RUN, true );
 }
 

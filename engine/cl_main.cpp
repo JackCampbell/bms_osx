@@ -1922,6 +1922,10 @@ static int CL_AllocLightFromArray( dlight_t *pLights, int lightCount, int key )
 
 bool g_bActiveDlights = false;
 bool g_bActiveElights = false;
+int g_ActiveDLightIndex[MAX_DLIGHTS];
+int g_ActiveELightIndex[MAX_ELIGHTS];
+int g_nNumActiveDLights = 0;
+int g_nNumActiveELights = 0;
 /*
 ===============
 CL_AllocDlight
@@ -1965,15 +1969,13 @@ CL_DecayLights
 
 ===============
 */
-void CL_DecayLights (void)
+void CL_UpdateDAndELights( bool bUpdateDecay )
 {
 	int			i;
 	dlight_t	*dl;
 	float		time;
-	
+
 	time = cl.GetFrameTime();
-	if ( time <= 0.0f )
-		return;
 
 	g_bActiveDlights = false;
 	g_bActiveElights = false;
@@ -1981,6 +1983,7 @@ void CL_DecayLights (void)
 
 	r_dlightchanged = 0;
 	r_dlightactive = 0;
+	g_nNumActiveDLights = 0;
 
 	for (i=0 ; i<MAX_DLIGHTS ; i++, dl++)
 	{
@@ -1995,7 +1998,7 @@ void CL_DecayLights (void)
 			r_dlightchanged |= (1 << i);
 			dl->radius = 0;
 		}
-		else if (dl->decay)
+		else if (dl->decay && bUpdateDecay)
 		{
 			r_dlightchanged |= (1 << i);
 
@@ -2010,6 +2013,8 @@ void CL_DecayLights (void)
 		{
 			g_bActiveDlights = true;
 			r_dlightactive |= (1 << i);
+			g_ActiveDLightIndex[g_nNumActiveDLights] = i;
+			g_nNumActiveDLights++;
 		}
 		else
 		{
@@ -2017,6 +2022,7 @@ void CL_DecayLights (void)
 		}
 	}
 
+	g_nNumActiveELights = 0;
 	dl = cl_elights;
 	for (i=0 ; i<MAX_ELIGHTS ; i++, dl++)
 	{
@@ -2028,8 +2034,11 @@ void CL_DecayLights (void)
 			dl->radius = 0;
 			continue;
 		}
-		
-		dl->radius -= time*dl->decay;
+
+		if ( bUpdateDecay )
+		{
+			dl->radius -= time*dl->decay;
+		}
 		if (dl->radius < 0)
 		{
 			dl->radius = 0;
@@ -2037,8 +2046,21 @@ void CL_DecayLights (void)
 		if ( dl->IsRadiusGreaterThanZero() )
 		{
 			g_bActiveElights = true;
+			g_ActiveELightIndex[g_nNumActiveELights] = i;
+			g_nNumActiveELights++;
 		}
 	}
+}
+
+void CL_DecayLights (void)
+{
+	float		time;
+
+	time = cl.GetFrameTime();
+	if ( time <= 0.0f )
+		return;
+
+	CL_UpdateDAndELights( true );
 }
 
 

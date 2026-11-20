@@ -203,6 +203,7 @@ void CM_DispTreeLeafnum( CCollisionBSPData *pBSPData )
 	}
 	int count = leafBuilder.GetDispListCount();
 	pBSPData->map_dispList.Attach( count, (unsigned short*)Hunk_Alloc( sizeof(unsigned short) * count, false ) );
+	pBSPData->numdisplist = count;
 	leafBuilder.WriteLeafList( pBSPData->map_dispList.Base() );
 }
 

@@ -680,6 +680,8 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 	if ( CommandLine()->FindParm( "-safe" ) )
 	{
 		config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
+#line 683
 		config.m_VideoMode.m_Width = 640;
 		config.m_VideoMode.m_Height = 480;
 		config.m_VideoMode.m_RefreshRate = 0;
@@ -726,7 +728,9 @@ void OverrideMaterialSystemConfig( MaterialSystem_Config_t &config )
 	{
 		WriteVideoConfigInt( "ScreenWindowed", 1 );
 		config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 	}
+#line 730
 }	
 
 
@@ -742,7 +746,7 @@ void HandleServerAllowColorCorrection()
 }
 
 // auto config version to store in the registry so we can force reconfigs if needed
-#define AUTOCONFIG_VERSION 1 
+#define AUTOCONFIG_VERSION 13
 
 //-----------------------------------------------------------------------------
 // Purpose: Initializes configuration

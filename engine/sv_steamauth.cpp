@@ -468,10 +468,8 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 	if ( !BIsActive() )
 		return;
 
-	if ( !m_bLogOnResult )
-	{
-		m_bLogOnResult = true;
-	}
+	m_bLogOnResult = true;
+#line 475
 
 	if ( !BLanOnly() )
 	{
@@ -904,29 +902,13 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 	if ( !client || !BIsActive() || !client->IsConnected() || !client->m_SteamID.IsValid() )
 		return;
 
-	// Check if the client has a local (anonymous) steam account.  This is the
-	// case for bots.  Currently it's also the case for people who connect
-	// directly to the SourceTV port.
+	SteamGameServer()->SendUserDisconnect_DEPRECATED( client->m_SteamID );
 	if ( client->m_SteamID.GetEAccountType() == k_EAccountTypeAnonGameServer )
 	{
-		SteamGameServer()->SendUserDisconnect_DEPRECATED( client->m_SteamID );
-
 		// Clear the steam ID, as it was a dummy one that should not be used again
 		client->m_SteamID = CSteamID();
 	}
-	else
-	{
-
-		// All bots should have an anonymous account ID
-		Assert( !client->IsFakeClient() );
-
-		USERID_t id = client->GetNetworkID();
-		if ( id.idtype != IDTYPE_STEAM )
-			return;
-	
-		// Msg("S3: Sending client disconnect for %x\n", steamIDClient.ConvertToUint64( ) );
-		SteamGameServer()->EndAuthSession( client->m_SteamID );
-	}
+#line 930
 }
 
 
@@ -1084,6 +1066,17 @@ void CSteam3Server::SendUpdatedServerDetails()
 		sGameData.Append( "," );
 	}
 	sGameData.Append( rgchTag );
+
+	if ( m_vecSubscribedFileIDs.Count() > 0 )
+	{
+		V_sprintf_safe( rgchTag, "workshop" );
+		if ( !sGameData.IsEmpty() )
+		{
+			sGameData.Append( "," );
+		}
+		sGameData.Append( rgchTag );
+	}
+#line 1087
 
 	SteamGameServer()->SetGameData( sGameData );
 
