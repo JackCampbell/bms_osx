@@ -2120,6 +2120,29 @@ Linux verification (FASTAS + i386 `as`, strict `.r3e`, `same.sh`):
 
 0 regressions.
 
+### 127. `bms-client-r2 290963b51` non-blocking header constants (`PARTITION_CLIENT_IK_ATTACHMENT`, `EF_NOSHADOWDEPTH`, `STUDIO_GBUFFER{,_FAST}`)
+
+From `bms-client-r2` (`290963b51`, `bms-client-notes.md` session 22):
+- `public/ispatialpartition.h`: adds `PARTITION_CLIENT_IK_ATTACHMENT = (1 << 9)` (`0x200`; `PARTITION_ALL_CLIENT_EDICTS`
+  unchanged).
+- `public/const.h`: adds `EF_NOSHADOWDEPTH = 0x4000` after `EF_MAX_BITS = 10` (`EF_MAX_BITS` remains 10, verified
+  against retail `datatables/json/server_srv.json`: `DT_BaseEntity::m_fEffects`, `DT_BaseViewModel::m_fEffects`, and
+  `DT_TEPhysicsProp::m_nEffects` all send 10 bits).
+- `public/model_types.h`: adds `STUDIO_GBUFFER_FAST 0x02000000` and `STUDIO_GBUFFER 0x04000000` alongside
+  `STUDIO_GENERATE_STATS` (`0x01000000`), `STUDIO_SSAODEPTHTEXTURE` (`0x08000000`), and `STUDIO_SHADOWDEPTHTEXTURE`
+  (`0x40000000`) (the note mentioned `ivmodelrender.h`, but `STUDIO_*` draw flags live in `public/model_types.h`, which
+  `c_baseentity.cpp` and `l_studio.cpp` already include).
+
+Zero macro/enum collisions across all `bms-*` branches; none of the three headers contain `Assert`s. Non-breaking.
+Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3e`):
+- `server_srv.so` (int-4): `baseentity.o` (853 non-debug sections) and `te_physicsprop.o` (50 non-debug sections) both
+  **`dis_same sym_same sec_same`**.
+- `client.so` (int-4): `c_baseentity.o` (661 non-debug sections, `596 / 649`) and `cdll_client_int.o` (`259 / 281`)
+  both **`dis_same sym_same sec_same`**.
+- `engine.so` (er3): `l_studio.o` (`147 / 155`) **`dis_same sym_same`**.
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
