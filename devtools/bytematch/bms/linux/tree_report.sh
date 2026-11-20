@@ -7,6 +7,8 @@
 #   tree_report.sh r3 engine_srv      lane mode: one module (incremental make), rows printed only
 # Env: JOBS (make -j and parallel matcher runs, default 4), NO_BUILD=1 (report on existing objects),
 #      SMOKE=1|each (headless dedicated-server run with the linked _srv modules, see report.py),
+#      FNMATCH_FLAGS (diagnostics only: e.g. "--no-check-literals --no-check-targets"; the default
+#      metric checks call/data targets and literals and matches the COMDAT copy each module's link kept),
 #      plus build_tree.sh's ARCH/EXTRA/TARGET/OUT/STANDINS. Stand-ins and makefiles must exist
 #      (standins.sh, gen_makefiles.sh).
 set -euo pipefail
