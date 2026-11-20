@@ -664,10 +664,11 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 	s_CurrentServer.m_unIP = DWordSwap( unIP );
 	s_CurrentServer.m_usConnectionPort = nConnectionPort;
 	s_CurrentServer.m_usQueryPort = nQueryPort;
-	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	if ( steamapicontext )
 	{
-		steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
-			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+		if ( steamapicontext->SteamMatchmaking() )
+			steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
+				s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
 	}
 	s_bServerHistoryChanged = true;
 }
