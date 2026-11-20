@@ -71,7 +71,9 @@ void GenericConfirmation::LoadLayout()
 	{
 		int titleWide, titleTall;
 		pLblTitle->GetContentSize( titleWide, titleTall );
-		dialogWide = MAX( 0, titleWide + vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), 90 ) );
+		int w = titleWide + vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), 90 );
+		if ( w > dialogWide )
+			dialogWide = w;
 	}
 
 	int dialogTall = 0;
@@ -83,18 +85,21 @@ void GenericConfirmation::LoadLayout()
 		{
 			m_pLblMessage->SetWrap( true );
 			m_pLblMessage->SetWide( screenWide - 100 );
-			m_pLblMessage->InvalidateLayout( false, false );
+			m_pLblMessage->SetTextInset( 0, 0 );
 			m_pLblMessage->GetContentSize( msgWide, msgTall );
 		}
 
 		int padWide = vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), 80 );
 		int padTall = vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), 50 );
-		dialogWide = MAX( dialogWide, msgWide + padWide );
-		dialogTall = MAX( 0, msgTall + padTall ) + nBorder;
+		dialogWide = Max( dialogWide, msgWide + padWide );
+		int h = msgTall + padTall;
+		if ( h > dialogTall )
+			dialogTall = h;
+		dialogTall += nBorder;
 	}
 
-	int wide = MAX( m_nMinWide, dialogWide );
-	int tall = MAX( m_nMinTall, dialogTall );
+	int wide = Max( m_nMinWide, dialogWide );
+	int tall = Max( m_nMinTall, dialogTall );
 
 	SetPos( ( screenWide - dialogWide ) / 2, ( screenTall - dialogTall ) / 2 );
 	SetSize( wide, tall );
@@ -117,27 +122,36 @@ void GenericConfirmation::LoadLayout()
 		pCancelButton->SetVisible( m_data.bCancelButtonEnabled );
 	}
 
-	if ( m_data.bOkButtonEnabled && m_data.bCancelButtonEnabled )
+	if ( m_data.bCancelButtonEnabled )
 	{
-		pCancelButton->GetSize( buttonWide, buttonTall );
-
-		if ( wide <= m_nMinWide )
+		if ( m_data.bOkButtonEnabled )
 		{
-			pOkButton->SetPos( wide / 2 - buttonWide - nBorder / 2, tall - nBorder - buttonTall );
-			pCancelButton->SetPos( wide / 2 + nBorder / 2, tall - nBorder - buttonTall );
+			pCancelButton->GetSize( buttonWide, buttonTall );
+
+			if ( wide > m_nMinWide )
+			{
+				int x = wide - nBorder - vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), 40 ) - pCancelButton->GetWide();
+				pCancelButton->SetPos( x, tall - nBorder - buttonTall );
+				x -= nBorder;
+				x -= pOkButton->GetWide();
+				pOkButton->SetPos( x, tall - nBorder - buttonTall );
+			}
+			else
+			{
+				pOkButton->SetPos( wide / 2 - buttonWide - nBorder / 2, tall - nBorder - buttonTall );
+				pCancelButton->SetPos( wide / 2 + nBorder / 2, tall - nBorder - buttonTall );
+			}
 		}
 		else
 		{
-			int x = wide - nBorder - vgui::scheme()->GetProportionalScaledValueEx( GetProportionalMode(), GetScheme(), 40 ) - pCancelButton->GetWide();
-			pCancelButton->SetPos( x, tall - nBorder - buttonTall );
-			pOkButton->SetPos( x - nBorder - pOkButton->GetWide(), tall - nBorder - buttonTall );
+			pCancelButton->GetSize( buttonWide, buttonTall );
+			pCancelButton->SetPos( ( wide - buttonWide ) / 2, tall - nBorder - buttonTall );
 		}
 	}
-	else if ( m_data.bOkButtonEnabled || m_data.bCancelButtonEnabled )
+	else if ( m_data.bOkButtonEnabled )
 	{
-		vgui::Button *pButton = m_data.bOkButtonEnabled ? pOkButton : pCancelButton;
-		pButton->GetSize( buttonWide, buttonTall );
-		pButton->SetPos( ( wide - buttonWide ) / 2, tall - nBorder - buttonTall );
+		pOkButton->GetSize( buttonWide, buttonTall );
+		pOkButton->SetPos( ( wide - buttonWide ) / 2, tall - nBorder - buttonTall );
 	}
 }
 

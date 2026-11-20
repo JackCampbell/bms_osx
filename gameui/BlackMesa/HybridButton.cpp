@@ -96,13 +96,7 @@ void HybridButton::OnKeyCodePressed( KeyCode code )
 
 	if ( ( localCode == KEY_XBUTTON_A ) )
 	{
-		bool bEnabled = true;
 		if ( !IsEnabled() )
-		{
-			bEnabled = false;
-		}
-
-		if ( !bEnabled )
 		{
 			vgui::surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -260,11 +254,11 @@ void HybridButton::OnCursorEntered()
 //=============================================================================
 void HybridButton::SetOpen()
 {
-	if ( m_isOpen )
-		return;
-	m_isOpen = true;
-
-	::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	if ( !m_isOpen )
+	{
+		m_isOpen = true;
+		::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	}
 }
 
 //=============================================================================
@@ -282,19 +276,20 @@ HybridButton::State HybridButton::GetCurrentState()
 //=============================================================================
 void HybridButton::Paint()
 {
-	bool bDrawText = true;
-	bool bDrawBlur = false;
 	bool bPulse = false;
-
+	bool bDrawBlur = false;
+	bool bDrawText = true;
 	State curState = GetCurrentState();
 	switch ( curState )
 	{
 	case Focus:
-		bDrawBlur = true;
 		bPulse = true;
+		bDrawBlur = true;
+		bDrawText = true;
 		break;
 	case Disabled:
 	case FocusDisabled:
+		bPulse = false;
 		bDrawBlur = true;
 		bDrawText = ( m_hTextBlurFont == 0 );
 		break;
@@ -302,15 +297,15 @@ void HybridButton::Paint()
 		break;
 	}
 
+	StateSettings_t &state = m_States[curState];
+
 	int wide = 0, tall = 0;
 	GetSize( wide, tall );
-
-	StateSettings_t &state = m_States[curState];
 
 	vgui::surface()->DrawSetColor( state.m_BgColor );
 	vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
 
-	wchar_t szText[1024];
+	wchar_t szText[512];
 	GetText( szText, sizeof( szText ) );
 
 	if ( bDrawText )
@@ -323,7 +318,7 @@ void HybridButton::Paint()
 		Color blurColor = state.m_TextColor;
 		if ( bDrawText )
 		{
-			int alpha = 30;
+			unsigned char alpha = 30;
 			if ( bPulse )
 			{
 				alpha = 60 + sin( Plat_FloatTime() * 4.0 ) * 30.0;
