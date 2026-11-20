@@ -70,7 +70,7 @@ void CDopplerEffectHelper::AttachTo( CBaseAnimating *pParent, const char *pszAtt
 
 	if ( m_hEntity )
 	{
-		m_hEntity->SetParent( pParent, pszAttachment ? pParent->LookupAttachment( pszAttachment ) : -1 );
+		m_hEntity->SetParent( pParent, pParent->LookupAttachment( pszAttachment ) );
 		m_hEntity->SetLocalOrigin( vec3_origin );
 	}
 }
