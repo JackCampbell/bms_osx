@@ -2076,7 +2076,8 @@ float SND_GetGain( channel_t *ch, bool fplayersound, bool fmusicsound, bool floo
 
 		if ( fmusicsound )
 		{
-			gain = snd_musicvolume.GetFloat() * g_DashboardMusicMixValue;
+			float flMusicVol = snd_musicvolume.GetFloat();
+			gain = g_DashboardMusicMixValue * flMusicVol;
 		}
 
 		if ( ch->dist_mult )

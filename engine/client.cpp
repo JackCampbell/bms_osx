@@ -1439,6 +1439,17 @@ void CClientState::StartUpdatingSteamResources()
 //-----------------------------------------------------------------------------
 // Purpose: checks to see if we're done updating files
 //-----------------------------------------------------------------------------
+static bool ShouldShowSteamResourceProgress()
+{
+	if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+	{
+		DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+		return false;
+	}
+	return true;
+}
+
+#line 1442
 void CClientState::CheckUpdatingSteamResources()
 {
 	if ( IsX360() )
@@ -1467,11 +1478,7 @@ void CClientState::CheckUpdatingSteamResources()
 		case IServerGameDLL::ePrepareLevelResources_InProgress:
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
-				{
-					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
-				}
-				else
+				if ( ShouldShowSteamResourceProgress() )
 				{
 					// make sure the loading dialog is up
 					EngineVGui()->StartCustomProgress();
@@ -1578,11 +1585,7 @@ void CClientState::CheckUpdatingSteamResources()
 		{
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
-				{
-					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
-				}
-				else
+				if ( ShouldShowSteamResourceProgress() )
 				{
 					// make sure the loading dialog is up
 					EngineVGui()->StartCustomProgress();

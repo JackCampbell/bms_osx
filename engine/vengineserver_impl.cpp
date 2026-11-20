@@ -1817,7 +1817,7 @@ static CUtlMemoryPool s_PVSInfoAllocator( 128, 128 * 64, CUtlMemoryPool::GROW_SL
 //			*pST - 
 //			classID - 
 //-----------------------------------------------------------------------------
-static void SendReliableTempEntity( int classID, float delay, const void *pData, int nBits, IClient *pClient )
+static void SendReliableTempEntity( float delay, int classID, const void *pData, int nBits, IClient *pClient, bf_write *pBuffer = NULL )
 {
 	SVC_TempEntities eventMsg;
 	eventMsg.SetReliable( true );
@@ -1845,7 +1845,15 @@ static void SendReliableTempEntity( int classID, float delay, const void *pData,
 	// write event properties
 	eventMsg.m_DataOut.WriteBits( pData, nBits );
 
-	pClient->SendNetMsg( eventMsg, true );
+	if ( pClient )
+	{
+		pClient->SendNetMsg( eventMsg, true );
+	}
+
+	if ( pBuffer )
+	{
+		eventMsg.WriteToBuffer( *pBuffer );
+	}
 }
 
 void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, const void *pSender, const SendTable *pST, int classID  )
@@ -1890,7 +1898,7 @@ void CVEngineServer::PlaybackTempEntity( IRecipientFilter& filter, float delay, 
 			if ( ( cl->IsFakeClient() && !cl->IsHLTV() ) || !cl->IsActive() )
 				continue;
 
-			SendReliableTempEntity( classID, delay, data, buffer.GetNumBitsWritten(), cl );
+			SendReliableTempEntity( delay, classID, data, buffer.GetNumBitsWritten(), cl, NULL );
 		}
 
 		return;

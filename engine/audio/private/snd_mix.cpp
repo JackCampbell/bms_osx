@@ -537,10 +537,10 @@ void MIX_MixChannelsToPaintbuffer( CChannelList &list, int endtime, int flags, i
 		//  for the "soundsource" but we still need the lipsync to pause if the game is paused.  Therefore
 		//  I changed SND_IsMouth to look for any .wav on any channels which has sentence data
 		bool bIsMouth = SND_IsMouth(ch);
-		bool bShouldPause = !ch->sfx->m_bIsUISound; 
+		bool bIsUISound = ch->sfx->m_bIsUISound;
 
 		// Tracker 14637:  Pausing the game pauses voice sounds, but not other sounds...
-		if ( g_pSoundServices->IsGamePaused() && bShouldPause )
+		if ( g_pSoundServices->IsGamePaused() && !bIsUISound )
 		{
 			continue;
 		}

@@ -2614,6 +2614,9 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	if ( !(pInfo.flags & STUDIO_RENDER) )
 		return 0;
 
+#ifdef _MSC_VER
+	ModelInstanceHandle_t instance = pInfo.instance;
+#endif
 	int drawFlags = STUDIORENDER_DRAW_ENTIRE_MODEL;
 	if ( pInfo.flags & STUDIO_TWOPASS )
 	{
@@ -2643,7 +2646,11 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	}
 
 	// Shadow state...
+#ifdef _MSC_VER
+	g_pShadowMgr->SetModelShadowState( instance );
+#else
 	g_pShadowMgr->SetModelShadowState( pInfo.instance );
+#endif
 
 	bool bStaticLighting = (( drawFlags & STUDIORENDER_DRAW_STATIC_LIGHTING ) &&
 		( state.m_pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) && 
@@ -2763,13 +2770,13 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	Assert( VectorsAreEqual( pInfo.origin, tmp, 1e-3 ) );
 #endif
 
-	float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+	Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
 	if ( pInfo.pRenderable )
 	{
-		pInfo.pRenderable->GetColorModulation( flColor );
+		pInfo.pRenderable->GetColorModulation( flColor.Base() );
 		flColor[3] = pInfo.pRenderable->GetColorModulationAlpha();
 	}
-	g_pStudioRender->SetColorModulation( flColor );
+	g_pStudioRender->SetColorModulation( flColor.Base() );
 
 	g_pStudioRender->DrawModelStaticProp( info, *pInfo.pModelToWorld, drawFlags );
 
@@ -3192,13 +3199,13 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 			info.m_Lod = obj.lod;
 			info.m_pColorMeshes = obj.pColorMeshes;
 
-			float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+			Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
 			if ( obj.pRenderable )
 			{
-				obj.pRenderable->GetColorModulation( flColor );
+				obj.pRenderable->GetColorModulation( flColor.Base() );
 				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
 			}
-			g_pStudioRender->SetColorModulation( flColor );
+			g_pStudioRender->SetColorModulation( flColor.Base() );
 
 			{
 				VPROF( "DrawStaticPropArrayFast (Call DrawModelStaticProp)" );
@@ -3242,13 +3249,13 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 			info.m_Lod = obj.lod;
 			info.m_pColorMeshes = obj.pColorMeshes;
 
-			float flColor[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+			Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
 			if ( obj.pRenderable )
 			{
-				obj.pRenderable->GetColorModulation( flColor );
+				obj.pRenderable->GetColorModulation( flColor.Base() );
 				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
 			}
-			g_pStudioRender->SetColorModulation( flColor );
+			g_pStudioRender->SetColorModulation( flColor.Base() );
 
 			{
 				VPROF( "DrawStaticPropArrayFast (DrawModelStaticProp)" );
