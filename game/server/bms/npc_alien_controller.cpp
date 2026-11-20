@@ -467,132 +467,50 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_GET_PATH_TO_ENEMY:
-		if ( GetEnemy() )
-		if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
-		{
-			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
-			ValidateGoalPosition( vecGoal );
-
-			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
-			{
-				TaskComplete();
-				return;
-			}
-		}
-
-		BaseClass::StartTask( pTask );
-		break;
-
-	case TASK_WAIT_FOR_MOVEMENT:
-		m_flTaskTime = gpGlobals->curtime;
-		BaseClass::StartTask( pTask );
-		break;
-
-	case TASK_RANGE_ATTACK1:
-		{
-			PlanNewAttackAltitude();
-
-			Activity activity = (Activity)ACT_CONTROLLER_ATTACK_HANDS;
-			if ( random->RandomInt( 1, 10 ) > 4 )
-			{
-				Vector vecOrigin = GetAbsOrigin();
-				trace_t tr;
-				UTIL_TraceHull( vecOrigin, vecOrigin + Vector( 0, 0, 256 ), NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
-				if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
-				{
-					activity = ( random->RandomInt( 1, 10 ) > 4 ) ? (Activity)ACT_CONTROLLER_ATTACK_BOTH : (Activity)ACT_CONTROLLER_ATTACK_HEAD;
-				}
-			}
-
-			int iLayer = AddGesture( activity );
-			if ( !IsValidLayer( iLayer ) )
-			{
-				TaskFail( "Gesture Failed" );
-				return;
-			}
-
-			SetLayerWeight( iLayer, 1.0f );
-			SetLayerPriority( iLayer, 1 );
-
-			float flRestInterval = random->RandomFloat( 2.5f, 4.0f );
-			if ( GetSquad() )
-			{
-				int nMembers = clamp( GetSquad()->NumMembers(), 0, 4 );
-				if ( nMembers > 0 )
-					flRestInterval += random->RandomFloat( 0, nMembers );
-			}
-
-			AttackSound();
-
-			if ( activity == ACT_CONTROLLER_ATTACK_HEAD || activity == ACT_CONTROLLER_ATTACK_BOTH )
-			{
-				float flDuration = GetLayerDuration( iLayer );
-				float flMinRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				float flMaxRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				m_BallRegulator[1].SetParameters( sk_controller_max_large_eballs.GetInt(), sk_controller_max_large_eballs.GetInt(), flMinRest, flMaxRest );
-				m_BallRegulator[1].SetRestInterval( flRestInterval, flRestInterval );
-				m_BallRegulator[1].FireNoEarlierThan( gpGlobals->curtime + 0.35f );
-			}
-
-			if ( activity == ACT_CONTROLLER_ATTACK_HANDS || activity == ACT_CONTROLLER_ATTACK_BOTH )
-			{
-				float flDuration = GetLayerDuration( iLayer );
-				float flMinRest = ( flDuration - 0.25f ) / sk_controller_max_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				float flMaxRest = ( flDuration - 0.25f ) / sk_controller_min_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
-				m_BallRegulator[0].SetParameters( sk_controller_min_small_eballs.GetInt(), sk_controller_max_small_eballs.GetInt(), flMinRest, flMaxRest );
-				m_BallRegulator[0].SetRestInterval( flRestInterval, flRestInterval );
-				m_BallRegulator[0].FireNoEarlierThan( gpGlobals->curtime + 0.25f );
-			}
-		}
-		break;
-
 	case TASK_CONTROLLER_GET_PATH_AWAY_FROM_OBJ:
 		{
-			if ( !m_hChosenThrowObj )
+			if ( m_hChosenThrowObj )
+			{
+				Vector vecCover;
+				if ( FindCoverPosInRadius( m_hChosenThrowObj, GetAbsOrigin(), CoverRadius(), &vecCover ) )
+				{
+					ValidateGoalPosition( vecCover );
+
+					GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
+					m_vSavePosition = vecCover;
+					m_flMoveWaitFinished = gpGlobals->curtime + pTask->flTaskData;
+				}
+
+				TaskComplete();
+			}
+			else
 			{
 				TaskFail( "Conditions Failed" );
-				return;
 			}
-
-			Vector vecCover;
-			if ( FindCoverPosInRadius( m_hChosenThrowObj, GetAbsOrigin(), CoverRadius(), &vecCover ) )
-			{
-				ValidateGoalPosition( vecCover );
-
-				GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
-				m_vSavePosition = vecCover;
-				m_flMoveWaitFinished = gpGlobals->curtime + pTask->flTaskData;
-			}
-
-			TaskComplete();
 		}
 		break;
 
 	case TASK_CONTROLLER_OBJ_LIFT:
 		{
-			if ( !m_hChosenThrowObj )
+			if ( m_hChosenThrowObj )
 			{
-				TaskFail( "Conditions Failed" );
-				return;
+				int iLayer = AddGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT );
+				if ( IsValidLayer( iLayer ) )
+				{
+					DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, m_hChosenThrowObj );
+					LiftSound();
+
+					m_pPhysicsController->AttachObject( m_hChosenThrowObj->VPhysicsGetObject(), true );
+					m_pPhysicsController->WakeObjects();
+
+					SetLayerWeight( iLayer, 1.0f );
+					SetLayerPriority( iLayer, 1 );
+					SetLayerDuration( iLayer, GetChosenThrowObjectLiftDuration() );
+					break;
+				}
 			}
 
-			int iLayer = AddGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT );
-			if ( !IsValidLayer( iLayer ) )
-			{
-				TaskFail( "Conditions Failed" );
-				return;
-			}
-
-			DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, m_hChosenThrowObj );
-			LiftSound();
-
-			m_pPhysicsController->AttachObject( m_hChosenThrowObj->VPhysicsGetObject(), true );
-			m_pPhysicsController->WakeObjects();
-
-			SetLayerWeight( iLayer, 1.0f );
-			SetLayerPriority( iLayer, 1 );
-			SetLayerDuration( iLayer, GetChosenThrowObjectLiftDuration() );
+			TaskFail( "Conditions Failed" );
 		}
 		break;
 
@@ -600,7 +518,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 		if ( !m_hChosenThrowObj )
 		{
 			TaskFail( "Conditions Failed" );
-			return;
+			break;
 		}
 
 		m_hCurTarget = NULL;
@@ -612,7 +530,7 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 			if ( m_controlledAlienSlavesList.Count() >= sk_controller_maximum_controlled_slaves_count.GetInt() )
 			{
 				TaskFail( "All slots for controller are busy!" );
-				return;
+				break;
 			}
 
 			m_hSelectedSlave = NULL;
@@ -663,6 +581,86 @@ void CNPC_AlienController::StartTask( const Task_t *pTask )
 
 			SetLayerWeight( iLayer, 1.0f );
 			SetLayerPriority( iLayer, 1 );
+		}
+		break;
+
+	case TASK_GET_PATH_TO_ENEMY:
+		if ( GetEnemy() )
+		if ( GetNavigator()->SetRandomGoal( GetEnemy()->GetAbsOrigin(), m_flFarAttackDistance ) )
+		{
+			Vector vecGoal = GetNavigator()->GetCurWaypointPos();
+			ValidateGoalPosition( vecGoal );
+
+			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
+			{
+				TaskComplete();
+				return;
+			}
+		}
+
+		BaseClass::StartTask( pTask );
+		break;
+
+	case TASK_WAIT_FOR_MOVEMENT:
+		m_flTaskTime = gpGlobals->curtime;
+		BaseClass::StartTask( pTask );
+		break;
+
+	case TASK_RANGE_ATTACK1:
+		{
+			PlanNewAttackAltitude();
+
+			Activity activity = (Activity)ACT_CONTROLLER_ATTACK_HANDS;
+			if ( random->RandomInt( 1, 10 ) > 4 )
+			{
+				Vector vecOrigin = GetAbsOrigin();
+				trace_t tr;
+				UTIL_TraceHull( vecOrigin, vecOrigin + Vector( 0, 0, 256 ), NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
+				if ( !tr.DidHit() )
+				{
+					activity = ( random->RandomInt( 1, 10 ) > 4 ) ? (Activity)ACT_CONTROLLER_ATTACK_BOTH : (Activity)ACT_CONTROLLER_ATTACK_HEAD;
+				}
+			}
+
+			int iLayer = AddGesture( activity );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( "Gesture Failed" );
+				return;
+			}
+
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+
+			float flRestInterval = random->RandomFloat( 2.5f, 4.0f );
+			if ( GetSquad() )
+			{
+				int nMembers = clamp( GetSquad()->NumMembers(), 0, 4 );
+				if ( nMembers > 0 )
+					flRestInterval += random->RandomFloat( 0, nMembers );
+			}
+
+			AttackSound();
+
+			if ( activity == ACT_CONTROLLER_ATTACK_HEAD || activity == ACT_CONTROLLER_ATTACK_BOTH )
+			{
+				float flDuration = GetLayerDuration( iLayer );
+				float flMinRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				float flMaxRest = ( flDuration - 0.35f ) / sk_controller_max_large_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				m_BallRegulator[1].SetParameters( sk_controller_max_large_eballs.GetInt(), sk_controller_max_large_eballs.GetInt(), flMinRest, flMaxRest );
+				m_BallRegulator[1].SetRestInterval( flRestInterval, flRestInterval );
+				m_BallRegulator[1].FireNoEarlierThan( gpGlobals->curtime + 0.35f );
+			}
+
+			if ( activity == ACT_CONTROLLER_ATTACK_HANDS || activity == ACT_CONTROLLER_ATTACK_BOTH )
+			{
+				float flDuration = GetLayerDuration( iLayer );
+				float flMinRest = ( flDuration - 0.25f ) / sk_controller_max_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				float flMaxRest = ( flDuration - 0.25f ) / sk_controller_min_small_eballs.GetFloat() + random->RandomFloat( 0.05f, 0.1f );
+				m_BallRegulator[0].SetParameters( sk_controller_min_small_eballs.GetInt(), sk_controller_max_small_eballs.GetInt(), flMinRest, flMaxRest );
+				m_BallRegulator[0].SetRestInterval( flRestInterval, flRestInterval );
+				m_BallRegulator[0].FireNoEarlierThan( gpGlobals->curtime + 0.25f );
+			}
 		}
 		break;
 
@@ -960,7 +958,9 @@ void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecVelocity, NAI_Hull::Mins( GetHullType() ), NAI_Hull::Maxs( GetHullType() ), MASK_NPCSOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction < 1.0f )
 	{
-		Vector vecPush = tr.plane.normal * ( ( vecVelocity * ( 1.0f - tr.fraction ) * flInterval ).Length() / flInterval );
+		float flRem = ( vecVelocity * ( 1.0f - tr.fraction ) * flInterval ).Length();
+		Vector vecPush = tr.plane.normal / flInterval;
+		vecPush *= flRem;
 		if ( vecPush.z < 0.0f )
 		{
 			float flFloor = GetFloorZ( GetAbsOrigin() );
@@ -970,8 +970,8 @@ void CNPC_AlienController::ComputeLinearVelocity( const float &flInterval )
 
 		VectorNormalize( vecPush );
 		Vector vecDir = -vecPush;
-		float flSpeed = clamp( vecVelocity.Length(), 100.0f, 400.0f );
-		vecVelocity += ( vecDir - 2.0f * DotProduct( vecDir, tr.plane.normal ) * tr.plane.normal ) * flSpeed;
+		Vector vecReflect = ( tr.plane.normal * 2.0f ) * ( -DotProduct( vecDir, tr.plane.normal ) ) + vecDir;
+		vecVelocity += vecReflect * clamp( vecVelocity.Length(), 100.0f, 400.0f );
 	}
 
 	SetAbsVelocity( vecVelocity );
@@ -1202,8 +1202,7 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
 	Vector vecPredicted, vecEnemyPredicted;
 	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
 	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
-	Vector vecOffset = vecEnemyPredicted - GetEnemy()->GetAbsOrigin();
-	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + vecOffset;
+	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() );
 
 	Vector vecDir = vecTarget - vecSrc;
 	vecDir.NormalizeInPlace();
@@ -1241,14 +1240,15 @@ void CNPC_AlienController::OnBallAttack( int iBall )
 	CAI_ShotRegulator &regulator = m_BallRegulator[iBall];
 	regulator.OnFiredWeapon();
 
-	if ( iBall != 1 )
+	switch ( iBall )
 	{
+	case 1:
+		ShootEnergyBall( "brain", 1 );
+		break;
+	default:
 		ShootEnergyBall( m_bShootLeftHand ? "handLeft" : "handRight", iBall );
 		m_bShootLeftHand = !m_bShootLeftHand;
-	}
-	else
-	{
-		ShootEnergyBall( "brain", 1 );
+		break;
 	}
 
 	SetNextAttack( regulator.NextShotTime() );

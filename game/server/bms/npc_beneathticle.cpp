@@ -581,7 +581,9 @@ void CNPC_Beneathticle::PullPrey()
 {
 	float dt = gpGlobals->curtime - GetLastThink();
 	m_flLocalTimer += dt;
-	m_flTongueLength -= fabsf( sinf( m_flLocalTimer * 5.0f ) ) * dt * m_flBeneathiclePullSpeed;
+	float flPull = fabsf( sinf( m_flLocalTimer * 5.0f ) );
+	flPull *= m_flBeneathiclePullSpeed * dt;
+	m_flTongueLength -= flPull;
 
 	CBaseEntity *pEnemy = GetEnemy();
 	float flTongueTip = GetAbsOrigin().z + m_flTongueLength;
@@ -590,7 +592,7 @@ void CNPC_Beneathticle::PullPrey()
 	UTIL_SetOrigin( pEnemy, vecStrike );
 	GetAttachment( m_nStrikeAttachment, vecStrike );
 
-	if ( fabs( vecStrike.z - 8.0f - flTongueTip ) < sk_beneathicle_strike_distance.GetFloat() )
+	if ( fabs( vecStrike.z - flTongueTip - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
 	{
 		m_bPullingPrey = false;
 		SetActivity( (Activity)ACT_BENEATHICLE_BITE_PLAYER );

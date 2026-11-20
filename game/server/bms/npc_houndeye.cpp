@@ -117,7 +117,6 @@ void CNPC_Houndeye::Spawn()
 	switch ( m_eHoundeyeType )
 	{
 	case 0:
-	default:
 		SetModel( "models/xenians/houndeye.mdl" );
 		break;
 	case HOUNDEYE_SUICIDE:
@@ -125,6 +124,9 @@ void CNPC_Houndeye::Spawn()
 		break;
 	case HOUNDEYE_KNOCKBACK:
 		SetModel( "models/xenians/houndeye_knockback.mdl" );
+		break;
+	default:
+		SetModel( "models/xenians/houndeye.mdl" );
 		break;
 	}
 
@@ -214,6 +216,12 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 	}
 }
 
+static inline void HoundeyeSuicide( CNPC_Houndeye *pSelf )
+{
+	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), pSelf->GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+	pSelf->TakeDamage( info );
+}
+
 void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 {
 	int nEvent = a0->Event();
@@ -222,10 +230,7 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 		switch ( m_eHoundeyeType )
 		{
 		case HOUNDEYE_SUICIDE:
-			{
-				CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-				TakeDamage( info );
-			}
+			HoundeyeSuicide( this );
 			break;
 		case HOUNDEYE_KNOCKBACK:
 			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
@@ -242,10 +247,7 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 		switch ( m_eHoundeyeType )
 		{
 		case HOUNDEYE_SUICIDE:
-			{
-				CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-				TakeDamage( info );
-			}
+			HoundeyeSuicide( this );
 			break;
 		case HOUNDEYE_KNOCKBACK:
 			Knockback();

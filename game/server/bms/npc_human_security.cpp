@@ -230,11 +230,7 @@ public:
 
 	virtual void PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 	{
-		if ( IsScripting() )
-			return;
-
-		CBaseEntity *pAttacker = info.GetAttacker();
-		if ( !pAttacker || !pAttacker->IsPlayer() )
+		if ( IsScripting() || !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 			return;
 
 		if ( GetEnemy() )
@@ -250,31 +246,32 @@ public:
 			Speak( "TLK_NOSHOOT" );
 		}
 
-		if ( IsGameEndAlly() || m_FollowBehavior.GetFollowTarget() || ( info.GetDamageType() & DMG_BLAST ) )
-			return;
-
-		m_flTotalDamage += info.GetDamage();
-		if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
+		if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() )
+		if ( !( info.GetDamageType() & DMG_BLAST ) )
 		{
-			m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
-		}
-		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
-		{
-			if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+			m_flTotalDamage += info.GetDamage();
+			if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
 			{
-				m_flContinuousDamage = info.GetDamage();
-				m_flLastInfractionTime = gpGlobals->curtime;
-				return;
+				m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
 			}
-		}
+			else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
+			{
+				if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+				{
+					m_flContinuousDamage = info.GetDamage();
+					m_flLastInfractionTime = gpGlobals->curtime;
+					return;
+				}
+			}
 
-		if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
-		{
-			BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
-		}
+			if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
+			{
+				BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
+			}
 
-		m_flContinuousDamage += info.GetDamage();
-		m_flLastInfractionTime = gpGlobals->curtime;
+			m_flContinuousDamage += info.GetDamage();
+			m_flLastInfractionTime = gpGlobals->curtime;
+		}
 	}
 
 	enum
