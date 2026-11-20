@@ -1778,6 +1778,61 @@ Landed under the coordinator's paused-owner exception: ui-r2's half on `bms-ui-r
 `bms-ccl-world-b`. ccl-hud was resumed for sweeps at 18:36 (its sweep was editing init_0275 in place), so its half
 stays a request; without it, its three init_0275 calls silently move to slot 40 (see int4-deps.md).
 
+### 105. `DEFAULT_TICK_INTERVAL` is `1/64` s (bms-engine-r3 `engine-const-tick-interval.patch`)
+
+`public/const.h`: `DEFAULT_TICK_INTERVAL` `(0.015)` -> `(0.015625)` (1/64 s). Retail `engine_srv` `Host_Init`
+stores `0x3c800000` into `host_state.interval_per_tick`, and retail `server_srv` `CServerGameDLL::GetTickInterval`
+returns `0.015625f`. Strict (FASTAS, i386 `as`, r3c maps; engine-r3 10435075 export `e3snap` for engines, int-4
+9ebdc881 snapshot for game):
+- `engine_srv` `host.o`: 81 -> 82 / 82 (whole TU; `Host_Init` exact).
+- `engine.so` `host.o`: 138 -> 139 / 148 (`Host_Init` exact).
+- `server_srv` `physics.o`: 240 -> 241 / 249 (`physics_budget` exact); `gameinterface.o`: 274 / 281 unchanged
+  (`CServerGameDLL::GetTickInterval` float literal moves `0x3c75c28f` -> `0x3c800000`).
+- `client.so` `physics.o`: 182 / 213 unchanged (`PhysicsLevelInit` timestep moves `0x3c75c28f` -> `0x3c800000`).
+
+### 106. `MAX_MAP_DISPINFO` is 4096 (bms-engine-r3 `engine-bspfile-max-dispinfo.patch`)
+
+`public/bspfile.h`: `MAX_MAP_DISPINFO` 2048 -> 4096 (retail `DispInfo_LoadDisplacements` frame is `0x58000`
+bytes larger = 2048 more `ddispinfo_t` entries). Strict (FASTAS, i386 `as`, r3c maps; engine-r3 10435075
+export `e3snap` for engines, int-4 9ebdc881 snapshot for game):
+- `engine_srv` `disp_interface.o`: 55 -> 56 / 56 (whole TU; `DispInfo_BuildPrimLists` exact);
+  `disp_mapload.o`: 58 / 59 unchanged (`DispInfo_LoadDisplacements` frame 391,852 -> 752,300 = +`0x58000`);
+  `cmodel_disp.o`: 30 / 31 unchanged.
+- `engine.so` `disp_interface.o`: 54 -> 55 / 59 (`DispInfo_BuildPrimLists` exact); `disp_mapload.o`: 60 / 62,
+  `cmodel_disp.o`: 30 / 31, `shadowmgr.o`: 156 / 161 unchanged.
+- `server_srv` `physics_shared.o`: 36 -> 37 / 39 (`PhysCreateVirtualTerrain` exact).
+- `client.so` `physics_shared.o`: 131 -> 132 / 143 (`PhysCreateVirtualTerrain` exact).
+
+### 107. `public/tier0/memoverride.cpp`: SDK 2013 MP Windows-only helpers (bms-win-r1 lead, coordinator)
+
+Retail Windows `vstdlib.dll` and `shaderapidx9.dll` `memoverride.obj` missed only three functions on
+`bms-win-r1` (`bd3ee2c93`): `MakeModuleFileName`, `_calloc_base`, and `_recalloc_base`. Disassembly of retail
+Windows `vstdlib.dll` (`0x1000aa30`-`0x1000ad48`) confirms all match SDK 2013 MP `0d8dceea`:
+- `MakeModuleFileName` (`0x1000aa30`, 132 B): `if ( g_pMemAlloc->IsDebugHeap() )` without the `g_pMemAlloc &&`
+  null check.
+- `AllocUnattributed` / `ReallocUnattributed`: each keeps its own `static const char *pszOwner = MakeModuleFileName();`
+  (retail `0x10097e00`/`0x10097e04` and `0x10097e08`/`0x10097e0c`) without `CStaticConstructionCheck` or
+  `GetModuleFileName()`.
+- `_calloc_base( size_t nSize )` (`0x1000ab40`) takes one size argument and `_calloc_crt` (`0x1000abb0`) multiplies
+  `count * size`.
+- `_recalloc_base` (`0x1000acb0`), `_recalloc`, and `_aligned_offset_recalloc_dbg` unconditionally `memset`
+  without `if ( !pMem )`.
+All changes are inside `#if defined( _WIN32 )` blocks; Linux/POSIX code (including `operator delete(void*, size_t)`
+`_ZdlPvj`, present in retail Linux) is untouched. Measured on Linux (`int-4` 9ebdc881 snapshot, FASTAS, i386 `as`,
+strict): `libvstdlib_srv` 15/15, `engine_srv` 15/15, `dedicated_srv` 15/15, `GameUI` 14/14 named (15 funcs);
+disassembly, relocations, and `.text`/`.rodata`/`.data`/`.eh_frame` are byte-identical in all four modules.
+Provenance: `/Volumes/Storage/sco/source-sdk-2013` `0d8dceea:mp/src/public/tier0/memoverride.cpp`.
+
+### 108. `CBaseBudgetPanel::PerformLayout`: loop-local `int x` and `float y`
+
+Retail `engine.so` `0x2007b0` (1,517 B) keeps the time-label loop's `x` (`int x = ...`) and FPS-label loop's
+`y` (`float y = ...`) as loop-local variables rather than writing back to the outer address-taken `int x, y`
+from `GetPos( x, y )`. Keeping `y` a `float` also preserves float subtraction in
+`( int )( budgetHistoryHeight - y - 1 - labelHeight * 0.5f )` as in retail (`subss` instead of `cvttss2si` +
+integer `sub` + `cvtsi2ss`). Strict (`int-4` 9ebdc881 snapshot, FASTAS, i386 `as`, r3c): `engine.so`
+`vgui_basebudgetpanel.o` 39 -> 40 / 40 named (10,467 -> 11,984 / 11,984 B, 100.0% whole TU;
+`CBaseBudgetPanel::PerformLayout` exact).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
