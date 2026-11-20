@@ -2196,13 +2196,14 @@ void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon )
 void CNPC_Nihilanth::InputUnRegisterPylon( inputdata_t &inputdata )
 {
 	CNPC_NihilanthPylon *pPylon = (CNPC_NihilanthPylon *)inputdata.value.Entity().Get();
-	if ( !pPylon )
+	if ( pPylon )
+	{
+		UnRegisterPylon( pPylon );
+	}
+	else
 	{
 		Warning( "NIHI - I/O UnRegisterPylon Called with wrong param" );
-		return;
 	}
-
-	UnRegisterPylon( pPylon );
 }
 
 void CNPC_Nihilanth::InputChangeInternalState( inputdata_t &inputdata )
@@ -4161,14 +4162,13 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 	for ( int i = 0; i < 24; i++ )
 	{
 		float flRad = DEG2RAD( (int)( i * 15.0f + flYaw ) );
-		float flSin = sinf( flRad );
 		float flCos = cosf( flRad );
-
-		const Vector &vecOrigin = GetAbsOrigin();
-		Vector vecPos;
-		vecPos.x = vecOrigin.x + flCos * 600.0f;
-		vecPos.y = vecOrigin.y + flSin * 600.0f;
-		vecPos.z = vecOrigin.z - ( myParams.bPlayerInHealingPool ? sk_nihi_ballzout_z_offset_healingpool.GetFloat() : sk_nihi_ballzout_z_offset.GetFloat() );
+		float flSin = sinf( flRad );
+		Vector vecPos = GetAbsOrigin() + Vector( flCos, flSin, 0.0f ) * 600.0f;
+		if ( myParams.bPlayerInHealingPool )
+			vecPos.z -= sk_nihi_ballzout_z_offset_healingpool.GetFloat();
+		else
+			vecPos.z -= sk_nihi_ballzout_z_offset.GetFloat();
 
 		Vector vecVelocity = vecPos - GetAbsOrigin();
 		vecVelocity.z = 0;
@@ -4199,9 +4199,12 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 		tempParams.m_vecVelocity = vecVelocity;
 		CNihiBallz::Shoot( this, vecPos, tempParams );
 
+		float flAct = tempParams.m_fActivationDelay;
+		float flVel = tempParams.m_fVelocityTime;
+		float flExp = tempParams.m_fExplosionDelay;
 		myParams.nextAttackTime = 0;
 		myParams.arrAtks[NIHI_WT_CAMP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDownMin;
-		myParams.arrAtks[NIHI_WT_CAMP].listTimes.AddToTail( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDown );
+		myParams.arrAtks[NIHI_WT_CAMP].listTimes.AddToTail( flVel + flAct + flExp + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDown );
 	}
 }
 void CNPC_Nihilanth::DispelAttack( void )
@@ -4504,7 +4507,8 @@ void CNPC_Nihilanth::LaunchShockwave( void )
 	tempParams.m_vecVelocity = vec3_origin;
 
 	Vector vecPos = GetAbsOrigin();
-	float flBaseZ = GetAbsOrigin().z;
+	float flBaseZ = vecPos.z;
+	vecPos.z = GetAbsOrigin().z;
 	tempParams.numShockwaves = sk_nihi_shockwave_wave_count.GetInt();
 	float flOffset = ( m_tNHState == NH_STATE_PHASE4 ) ? sk_nihi_shockwave_offset_p4.GetFloat() : sk_nihi_shockwave_offset.GetFloat();
 	tempParams.m_bNotifyNihi = true;
@@ -5559,19 +5563,22 @@ bool CNPC_Nihilanth::TelekinesisSelectObjects( int nCount, float flMinimumWeight
 			continue;
 
 		float flMass = pPhysics->GetMass();
-		if ( flMass <= flMaximumWeight && flMass >= flMinimumWeight )
+		if ( flMass <= flMaximumWeight )
 		{
-			if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
-				continue;
+			if ( flMass >= flMinimumWeight )
+			{
+				if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( this, pObject, Vector( 0.0f, 0.0f, 0.0f ) ) )
+					continue;
 
-			if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
-				continue;
+				if ( bVisibleToEnemy && !IsMassCenterOfPhysicsObjectVisibleAtOffset( GetEnemy(), pObject, Vector( 0.0f, 0.0f, 256.0f ) ) )
+					continue;
 
-			if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
-				continue;
+				if ( !IsPhysicsObjectAvailableToBeSelected( pObject, flRadius * 1.5f ) )
+					continue;
 
-			objects[nObjects] = pObject;
-			nObjects++;
+				objects[nObjects] = pObject;
+				nObjects++;
+			}
 		}
 	}
 
