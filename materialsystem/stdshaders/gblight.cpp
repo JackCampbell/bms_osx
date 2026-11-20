@@ -55,8 +55,8 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			if ( nInsideType == 2 )
 			{
 				nLightType = 0;
-				nShadowType = 0;
 				nTexLight = 0;
+				nShadowType = 0;
 			}
 
 			int pTexCoordDim[1] = { 2 };

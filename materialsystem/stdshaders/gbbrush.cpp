@@ -640,11 +640,15 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
 				SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
 				SET_STATIC_PIXEL_SHADER_COMBO( SHADER_SPECIAL_MODE, pContextData->m_bTexturedPolys );
+#if defined( DX_TO_GL_ABSTRACTION )
 				int psh_forgot_to_set_static_MOSS = 0;
 				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
-#if defined( DX_TO_GL_ABSTRACTION )
 				SET_STATIC_PIXEL_SHADER( gbbrush_ps30_togl );
 #else
+				int nMossMode = GetIntParam( info.m_nMossEnable, params );
+				int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
+				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 				SET_STATIC_PIXEL_SHADER( gbbrush_ps30 );
 #endif
 

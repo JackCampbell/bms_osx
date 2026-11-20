@@ -689,11 +689,13 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		SET_STATIC_PIXEL_SHADER_COMBO( FASTPATH_NOBUMP, pContextData->m_bFastPath );
 		SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
 		SET_STATIC_PIXEL_SHADER_COMBO( WEBBURN, bHasWebShader );
+#if defined( DX_TO_GL_ABSTRACTION )
 		int psh_forgot_to_set_static_RIMLIGHT = 0;
 		int psh_forgot_to_set_static_MOSS = 0;
-#if defined( DX_TO_GL_ABSTRACTION )
 		SET_STATIC_PIXEL_SHADER( gbskin_ps30_togl );
 #else
+		SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
+		SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
 		SET_STATIC_PIXEL_SHADER( gbskin_ps30 );
 #endif
 
@@ -1015,10 +1017,11 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bWriteDepthToAlpha );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
-		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 #if defined( DX_TO_GL_ABSTRACTION )
+		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_ps30_togl );
 #else
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, bHasPhongExponentFactor );
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_ps30 );
 #endif
 

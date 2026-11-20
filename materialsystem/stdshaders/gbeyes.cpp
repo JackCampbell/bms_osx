@@ -270,12 +270,14 @@ void DrawGBEyesRefract_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, I
 			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, timeVec, 1 );
 		}
 
-		float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
-		if ( info.m_nWarpIndexDiff != -1 )
-			vConst[0] = params[ info.m_nWarpIndexDiff ]->GetIntValue() + 2;
-		if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
-			vConst[0] += 64.0f;
-		pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+		{
+			float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			if ( info.m_nWarpIndexDiff != -1 )
+				vConst[0] = params[ info.m_nWarpIndexDiff ]->GetIntValue() + 2;
+			if ( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) )
+				vConst[0] += 64.0f;
+			pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+		}
 	}
 	pShader->Draw();
 }
