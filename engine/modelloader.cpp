@@ -1050,7 +1050,8 @@ void Map_CheckFeatureFlags()
 		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
 		if ( g_bBakedPropLightingStreams3 )
 		{
-			if ( ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+			bool bHasRGBE = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) != 0;
+			if ( bHasRGBE && r_bakedvertexlit_rgbe.GetBool() )
 			{
 				r_bakedvertexlit_streams.SetValue( 4 );
 			}

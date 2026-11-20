@@ -503,8 +503,8 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	V_memcpy( &m_Origin, &lump, sizeof( StaticPropLump_t ) );
 	m_EntHandle.Init(index, STATICPROP_EHANDLE_MASK >> NUM_ENT_ENTRY_BITS);
 	m_Partition = PARTITION_INVALID_HANDLE;
-	m_FadeIndex = INVALID_FADE_INDEX;
 	m_pModel = pModel;
+	m_FadeIndex = INVALID_FADE_INDEX;
 	m_flDiffuseModulation[0] = (uint32)lump.m_DiffuseModulation.r / 255.0f;
 	m_flDiffuseModulation[1] = (uint32)lump.m_DiffuseModulation.g / 255.0f;
 	m_flDiffuseModulation[2] = (uint32)lump.m_DiffuseModulation.b / 255.0f;
@@ -552,11 +552,11 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	int nCurrentDXLevel = g_pMaterialSystemHardwareConfig->GetDXSupportLevel();
 	int nMinDXLevel = m_nMinDXLevel;
 	int nMaxDXLevel = m_nMaxDXLevel;
-	if ( nCurrentDXLevel < nMinDXLevel && nMinDXLevel != 0 )
+	if ( nMinDXLevel != 0 && nMinDXLevel > nCurrentDXLevel )
 	{
 		m_Flags |= STATIC_PROP_NO_DRAW;
 	}
-	else if ( nCurrentDXLevel > nMaxDXLevel && nMaxDXLevel != 0 )
+	else if ( nMaxDXLevel != 0 && nMaxDXLevel < nCurrentDXLevel )
 	{
 		m_Flags |= STATIC_PROP_NO_DRAW;
 	}

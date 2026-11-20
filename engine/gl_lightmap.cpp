@@ -1116,7 +1116,7 @@ static void ComputeLightmapFromLightstyle( msurfacelighting_t *pLighting, bool c
 
 	ColorRGBExp32 *pLightmap = pLighting->m_pSamples;
 
-	int nLightmaps;
+	unsigned int nLightmaps;
 	for ( nLightmaps = 0; nLightmaps < MAXLIGHTMAPS; ++nLightmaps )
 	{
 		if ( pLighting->m_nStyles[nLightmaps] == 255 )

@@ -286,7 +286,12 @@ bool CSteam3Server::InitializeUGC()
 	if ( SteamGameServerUGC() )
 	{
 		AppId_t nAppID = GetSteamInfIDVersionInfo().AppID;
+#ifdef _MSC_VER
+		static const char *pszWorkshopDir = "addons\\workshop";
+		g_pFullFileSystem->RelativePathToFullPath( pszWorkshopDir, "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
+#else
 		g_pFullFileSystem->RelativePathToFullPath( "addons/workshop", "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
+#endif
 		bool bRes = SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath );
 		if ( bRes )
 		{
@@ -309,9 +314,9 @@ bool CSteam3Server::InitializeUGC()
 //-----------------------------------------------------------------------------
 bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
 {
+	char szFolder[MAX_PATH] = { 0 };
 	uint64 nSizeOnDisk = 0;
 	uint32 nTimeStamp = 0;
-	char szFolder[MAX_PATH] = { 0 };
 	bool bRes = SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp );
 	if ( bRes )
 	{
@@ -468,8 +473,7 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 		MsgAndLog( "Connection to Steam servers successful.\n" );
 		if ( SteamGameServer() )
 		{
-			SteamIPAddress_t addr = SteamGameServer()->GetPublicIP();
-			uint32 ip = addr.m_unIPv4;
+			uint32 ip = SteamGameServer()->GetPublicIP().m_unIPv4;
 			MsgAndLog( "    Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
 		}
 	}
@@ -1156,7 +1160,7 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 	if ( !BLoggedOn() || !SteamGameServerUGC() || !m_bWorkshopInitialized )
 		return false;
 
-	const char *pszFileName = "subscribed_file_ids.txt";
+	static const char *pszFileName = "subscribed_file_ids.txt";
 	FileHandle_t hFile = g_pFullFileSystem->Open( pszFileName, "r", "MOD" );
 	if ( !hFile )
 	{
@@ -1207,10 +1211,9 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 				bResult = false;
 			}
 		}
-		else if ( nItemState & k_EItemStateInstalled )
+		else if ( ( nItemState & k_EItemStateInstalled ) != 0 )
 		{
-			if ( !AddUGCToSearchPath( nFileID ) )
-				bResult = false;
+			bResult &= AddUGCToSearchPath( nFileID );
 		}
 	}
 
