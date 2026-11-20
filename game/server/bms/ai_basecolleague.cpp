@@ -653,13 +653,7 @@ void CAI_BaseColleague::InputEnableGeneralIdles( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 {
-	if ( IsScripting() )
-		return;
-
-	if ( !info.GetAttacker() )
-		return;
-
-	if ( !info.GetAttacker()->IsPlayer() )
+	if ( IsScripting() || !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 		return;
 
 	if ( GetEnemy() )

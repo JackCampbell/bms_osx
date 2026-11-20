@@ -39,7 +39,7 @@
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-FORCEINLINE bool IsValidPoint( const Vector &v ) { bool bValid = v.IsValid(); return v != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid; }
+FORCEINLINE bool IsValidPoint( const Vector &v ) { return v.IsValid(); }
 
 
 
@@ -1101,7 +1101,7 @@ int CAI_BaseMarine::SelectFlinchSchedule()
 	bool bPhysicsDamage = HasCondition( COND_PHYSICS_DAMAGE );
 	bool bRepeatedDamage = HasCondition( COND_REPEATED_DAMAGE );
 
-	if ( !bHeavyDamage && !bLightDamage && !bRepeatedDamage && !bPhysicsDamage )
+	if ( !bLightDamage && !bHeavyDamage && !bPhysicsDamage && !bRepeatedDamage )
 		return SCHED_NONE;
 
 	if ( bHeavyDamage || ( bRepeatedDamage && !HasMemory( bits_MEMORY_FLINCHED ) ) )
