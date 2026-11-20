@@ -372,12 +372,21 @@ bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 		}
 	}
 
+	if ( m_bOmniscient )
+	{
+		if ( bVisible )
+			ClearCondition( COND_ENEMY_OCCLUDED );
+		else
+			SetCondition( COND_ENEMY_OCCLUDED );
+		return true;
+	}
 	if ( bVisible )
+	{
 		ClearCondition( COND_ENEMY_OCCLUDED );
-	else
-		SetCondition( COND_ENEMY_OCCLUDED );
-
-	return bVisible || m_bOmniscient;
+		return true;
+	}
+	SetCondition( COND_ENEMY_OCCLUDED );
+	return false;
 }
 
 void CNPC_Apache::PopulatePoseParameters()
