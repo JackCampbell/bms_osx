@@ -665,32 +665,33 @@ void CXenHealingPylon::InternalStateCodeThink( void )
 			return;
 		}
 	}
-	else if ( m_iStateCurrent == PYLON_STATE_DYING )
+
+	if ( m_iStateCurrent == PYLON_STATE_DYING )
 	{
-		float flFade = clamp( 1.0f - GetCycle(), 0.0f, 1.0f );
+		float flFade = Max( Min( 1.0f - GetCycle(), 1.0f ), 0.0f );
 		SetRenderMode( kRenderTransColor );
 		SetRenderColorA( flFade * flFade * 255.0f );
 	}
 
-	if ( IsSequenceFinished() )
+	if ( !IsSequenceFinished() )
+		return;
+
+	switch ( m_iStateCurrent )
 	{
-		switch ( m_iStateCurrent )
-		{
-		case PYLON_STATE_OPENING:
-			GotoState( PYLON_STATE_OPENED );
-			break;
+	case PYLON_STATE_CLOSING:
+		GotoState( PYLON_STATE_CLOSED );
+		break;
 
-		case PYLON_STATE_CLOSING:
-			GotoState( PYLON_STATE_CLOSED );
-			break;
+	case PYLON_STATE_DYING:
+		GotoState( PYLON_STATE_DIED );
+		break;
 
-		case PYLON_STATE_DYING:
-			GotoState( PYLON_STATE_DIED );
-			break;
+	case PYLON_STATE_OPENING:
+		GotoState( PYLON_STATE_OPENED );
+		break;
 
-		default:
-			break;
-		}
+	default:
+		break;
 	}
 }
 
@@ -1043,7 +1044,27 @@ void CXenShieldController::UpdateOnRemove( void )
 //-----------------------------------------------------------------------------
 Vector CXenShieldController::ComputePanelColor( float flHealthFraction ) const
 {
-	return InterpolateShieldValues( m_ArrayHealthColors, m_iHealthColorsUsed, flHealthFraction );
+	float flSegments = 1.0f;
+	float flSegmentSize = 1.0f;
+	if ( m_iHealthColorsUsed >= 2 )
+	{
+		flSegments = (float)( MIN( m_iHealthColorsUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
+		flSegmentSize = 1.0f / flSegments;
+	}
+
+	unsigned int iNext = (unsigned int)ceil( flSegments * flHealthFraction );
+	unsigned int iPrev = iNext;
+	if ( iNext == 0 )
+	{
+		iNext = 1;
+	}
+	else
+	{
+		iPrev = iNext - 1;
+	}
+
+	float flLerp = Max( Min( ( flHealthFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
+	return Lerp( flLerp, m_ArrayHealthColors[iPrev], m_ArrayHealthColors[iNext] );
 }
 
 //-----------------------------------------------------------------------------
@@ -1436,16 +1457,15 @@ void CXenShieldPanel::HealingContextThink( void )
 {
 	const float flCurTime = gpGlobals->curtime;
 
-	if ( IsAlive() )
-	{
-		SetHealth( Min( GetMaxHealth(), m_iHealingPointsPerTick + m_iHealth ) );
-		m_flLastHealingContextThinkTime = flCurTime;
-		SetContextThink( &CXenShieldPanel::HealingContextThink, flCurTime + m_flHealingTickDelta, "Healing" );
-	}
-	else
+	if ( !IsAlive() )
 	{
 		SetContextThink( NULL, TICK_NEVER_THINK, "Healing" );
+		return;
 	}
+
+	SetHealth( Min( GetMaxHealth(), m_iHealingPointsPerTick + m_iHealth ) );
+	m_flLastHealingContextThinkTime = flCurTime;
+	SetContextThink( &CXenShieldPanel::HealingContextThink, m_flHealingTickDelta + flCurTime, "Healing" );
 }
 
 //-----------------------------------------------------------------------------

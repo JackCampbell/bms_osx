@@ -80,15 +80,20 @@ CFogVolume *CFogVolume::FindFogVolumeForPosition_AndUpdateCC( const Vector &posi
 				if ( pColorCorrection && !pColorCorrection->IsEnabled() && pPlayer )
 				{
 					inputdata_t data;
+					data.pActivator = NULL;
+					data.pCaller = NULL;
+					data.nOutputID = 0;
 					pColorCorrection->InputEnable( data );
 				}
-				continue;
 			}
 		}
 
 		if ( pColorCorrection && pVolume != fogVolume && pColorCorrection->IsEnabled() && pPlayer )
 		{
 			inputdata_t data;
+			data.pActivator = NULL;
+			data.pCaller = NULL;
+			data.nOutputID = 0;
 			pColorCorrection->InputDisable( data );
 		}
 	}
