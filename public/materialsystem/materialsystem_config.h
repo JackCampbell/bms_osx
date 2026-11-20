@@ -156,6 +156,7 @@ struct MaterialSystem_Config_t
 		// video config defaults
 		SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_RESIZING, false );
+		SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_NO_WAIT_FOR_VSYNC, true );
 		SetFlag( MATSYS_VIDCFG_FLAGS_STENCIL, false );
 		SetFlag( MATSYS_VIDCFG_FLAGS_FORCE_TRILINEAR, true );
