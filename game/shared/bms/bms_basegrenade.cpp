@@ -75,22 +75,23 @@ void CBlackMesaBaseGrenade::VPhysicsUpdate( IPhysicsObject *pPhysics )
 
 	m_bInSolid = false;
 
-	if ( !tr.DidHit() )
-		return;
-
-	Touch( tr.m_pEnt );
-
-	// reflect velocity around normal
-	vel = -2.0f * tr.plane.normal * DotProduct( vel, tr.plane.normal ) + vel;
-	vel *= GetElasticity();
-
-	if ( bHitDamageable )
+	if ( tr.DidHit() )
 	{
-		vel *= 0.5f;
-	}
+		Touch( tr.m_pEnt );
 
-	angVel *= -0.5f;
-	pPhysics->SetVelocity( &vel, &angVel );
+		// reflect velocity around normal
+		vel = -2.0f * tr.plane.normal * DotProduct( vel, tr.plane.normal ) + vel;
+		vel *= GetElasticity();
+
+		if ( bHitDamageable )
+		{
+			vel *= 0.5f;
+		}
+
+		angVel *= -0.5f;
+		pPhysics->SetVelocity( &vel, &angVel );
+	}
+#line 97
 }
 
 int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )

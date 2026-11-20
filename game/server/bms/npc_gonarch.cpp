@@ -1437,7 +1437,7 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	if ( dInfo.GetAttacker() && dInfo.GetAttacker() != this && FClassnameIs( dInfo.GetAttacker(), "npc_Gonarch" ) )
 		return 0;
 
-	if ( ( dInfo.GetDamageType() & DMG_CRUSH ) && !( dInfo.GetDamageType() & DMG_VEHICLE ) )
+	if ( ( dInfo.GetDamageType() & DMG_CRUSH ) && !( dInfo.GetDamageType() & DMG_PHYSGUN ) )
 	{
 		// Don't take damage from physics objects that weren't thrown by the player.
 		CBaseEntity *pInflictor = dInfo.GetInflictor();
@@ -7896,12 +7896,13 @@ void CNPC_Gonarch::CalculateMortarFractalTargets( void )
 	if ( IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_ACID ) || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
 		flScale = sk_gonarch_spit_multi_bomb_target_scale_acid.GetFloat();
 
+	int i;
 	float flOuter = ( RandomFloat( 0, 1 ) * 0.5f + 1.4f ) * flScale;
 	float flInner = ( RandomFloat( 0, 1 ) * 0.1f + 0.9f ) * flScale;
 	Vector vecOrigin = vec3_origin;
 #line 7901
 	int iOuterOffset = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 120 )
+	for ( i = 0; i < 360; i += 120 )
 	{
 		float flAngle = DEG2RAD( i + iOuterOffset );
 		float flOuterX = cosf( flAngle ) * flOuter;
@@ -8140,7 +8141,7 @@ CBaseEntity *CNPC_Gonarch::FindPhysicsObjectTarget( const PhysicsObjectCriteria_
 
 	// Cost is determined by distance to the object, modified by how "in line" it is with our target direction of travel
 	// Use the distance to the player as the base cost for throwing an object (avoids pushing things too close to the player)
-	float flLeastCost = ( criteria.bPreferObjectsAlongTargetVector ) ? ( criteria.pTarget->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() : Square( criteria.flRadius );
+	float flLeastCost = ( criteria.bPreferObjectsAlongTargetVector ) ? criteria.pTarget->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) : Square( criteria.flRadius );
 	float flCost;
 
 	AISightIter_t iter = (AISightIter_t)(-1);

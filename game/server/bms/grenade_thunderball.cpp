@@ -269,7 +269,7 @@ void CGrenade_Thunderball::Init( const Vector &vecVelocity, const Vector &vecAng
 	m_flCreationTime = flCurTime;
 	m_flFullyDischargeTime = flCurTime + sk_thunderball_fully_discharge_time.GetFloat();
 	m_flNextDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat() / sk_thunderball_discharge_intervals.GetFloat();
-	Vector vecOrigin = GetAbsOrigin();
+	const Vector &vecOrigin = GetAbsOrigin();
 	m_vecCreationPosition = vecOrigin;
 
 	Vector vecEnd = vecOrigin + vecVelocity.Normalized() * 65536.0f;
