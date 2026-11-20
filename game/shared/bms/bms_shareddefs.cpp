@@ -375,16 +375,18 @@ bool IsFlimsy( CBaseEntity *pEntity )
 	if ( pEntity->GetCollisionGroup() != COLLISION_GROUP_BREAKABLE_GLASS && pEntity->GetCollisionGroup() != COLLISION_GROUP_NONE )
 		return false;
 
-	if ( pEntity->m_takedamage != DAMAGE_YES || pEntity->GetHealth() > 10.0f )
-		return false;
+	if ( pEntity->m_takedamage == DAMAGE_YES && pEntity->GetHealth() <= 10.0f )
+	{
+		if ( pEntity->ClassMatches( "func_breakable_surf" ) )
+			return true;
 
-	if ( pEntity->ClassMatches( "func_breakable_surf" ) )
-		return true;
+		if ( pEntity->ClassMatches( "func_breakable" ) )
+			return true;
 
-	if ( pEntity->ClassMatches( "func_breakable" ) )
-		return true;
+		return dynamic_cast< CBreakableProp * >( pEntity ) != NULL;
+	}
 
-	return dynamic_cast< CBreakableProp * >( pEntity ) != NULL;
+	return false;
 }
 
 #endif // !CLIENT_DLL
