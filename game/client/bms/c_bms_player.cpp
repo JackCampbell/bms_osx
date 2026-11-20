@@ -969,10 +969,13 @@ void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, 
 
 ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
 {
-	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) && m_nRenderFX != kRenderFxRagdoll )
+	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
 	{
-		if ( ShouldDrawThisPlayer() )
-			return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+		if ( m_nRenderFX != kRenderFxRagdoll )
+		{
+			if ( ShouldDrawThisPlayer() )
+				return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+		}
 	}
 
 	return SHADOWS_NONE;
