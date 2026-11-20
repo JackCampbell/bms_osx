@@ -277,25 +277,21 @@ BEGIN_VS_SHADER( Core_DX90,
 
 
 
-			float timeVec[4];
 			if( bHasFlowmap )
 			{
 				float curTime = pShaderAPI->CurrentTime();
-				timeVec[0] = curTime;
-				timeVec[1] = curTime;
-				timeVec[2] = curTime;
-				timeVec[3] = curTime;
+				float timeVec[4] = { curTime, curTime, curTime, curTime };
 				pShaderAPI->SetPixelShaderConstant( 6, timeVec, 1 );
 
 				SetPixelShaderConstant( 7, FLOWMAPSCROLLRATE );
 
 				SetPixelShaderConstant( 9, FLOWMAPTEXCOORDOFFSET );
-			}
 
-			const float *pEntityOrigin = params[ENTITYORIGIN]->GetVecValue();
-			float c10[4] = { pEntityOrigin[0], pEntityOrigin[1], pEntityOrigin[2],
-				params[DIAMETER]->GetFloatValue() };
-			pShaderAPI->SetPixelShaderConstant( 10, c10, 1 );
+				const float *pEntityOrigin = params[ENTITYORIGIN]->GetVecValue();
+				float c10[4] = { pEntityOrigin[0], pEntityOrigin[1], pEntityOrigin[2],
+					params[DIAMETER]->GetFloatValue() };
+				pShaderAPI->SetPixelShaderConstant( 10, c10, 1 );
+			}
 		}
 		Draw();
 	}

@@ -1661,7 +1661,8 @@ void CMaterialSystem::GenerateConfigFromConfigKeyValues( MaterialSystem_Config_t
 	// Get the recommended resolution from dxsupport.cfg, this assumes a 4:3 aspect ratio
 	int nRecommendedWidth, nRecommendedHeight;
 	ReadInt( pKeyValues, "DefaultRes", 640, -1, &nRecommendedWidth );
-	nRecommendedHeight = ( nRecommendedWidth * 3 ) / 4;
+	nRecommendedWidth = pKeyValues->GetInt( "RecommendedWidth", nRecommendedWidth );
+	nRecommendedHeight = pKeyValues->GetInt( "RecommendedHeight", ( nRecommendedWidth * 3 ) / 4 );
 	int nRecommendedPixels = nRecommendedHeight * nRecommendedWidth;
 
 	// Get the desktop resolution and aspect ratio
@@ -2114,7 +2115,7 @@ void CMaterialSystem::WriteConfigurationInfoToConVars( bool bOverwriteCommandLin
 
 				// Actually, we need two memory leaks, or we lose the default string.
 				char *pDefaultString = new char[10];
-				Q_strcpy( pDefaultString, "undefined" );
+				strcpy( pDefaultString, "undefined" );
 
 				pConVar = new ConVar( pString, pDefaultString, FCVAR_ARCHIVE );
 			}

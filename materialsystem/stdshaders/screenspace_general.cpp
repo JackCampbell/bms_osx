@@ -178,18 +178,36 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 					pShaderShadow->EnableSRGBRead(SHADER_SAMPLER3, !params[LINEARREAD_TEXTURE3]->IsDefined() || !params[LINEARREAD_TEXTURE3]->GetIntValue() );
 			}				
 			int fmt = VERTEX_POSITION;
+#ifdef _MSC_VER
+			bool bVertexColor;
+#endif
 
 			if ( IS_PARAM_DEFINED( X360APPCHOOSER ) && ( params[X360APPCHOOSER]->GetIntValue() ) )
 			{
+#ifdef _MSC_VER
+				bVertexColor = true;
+#endif
 				fmt |= VERTEX_COLOR;
 				EnableAlphaBlending( SHADER_BLEND_SRC_ALPHA, SHADER_BLEND_ONE_MINUS_SRC_ALPHA );
 			}
 			else
 			{
+#ifdef _MSC_VER
+				if ( !IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
+				{
+					bVertexColor = false;
+				}
+				else
+				{
+					bVertexColor = true;
+					fmt |= VERTEX_COLOR;
+				}
+#else
 				if ( IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
 				{
 					fmt |= VERTEX_COLOR;
 				}
+#endif
 
 				if ( IS_FLAG_SET(MATERIAL_VAR_ADDITIVE) )
 				{
@@ -218,7 +236,11 @@ BEGIN_VS_SHADER_FLAGS( screenspace_general_dx9, "Help for screenspace_general", 
 
 			// Pre-cache shaders
 			DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+#ifdef _MSC_VER
+			SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT( VERTEXCOLOR, bVertexColor );
+#else
 			SET_STATIC_VERTEX_SHADER_COMBO_HAS_DEFAULT( VERTEXCOLOR, ( fmt & VERTEX_COLOR ) != 0 );
+#endif
 			SET_STATIC_VERTEX_SHADER_COMBO( X360APPCHOOSER, IS_PARAM_DEFINED( X360APPCHOOSER ) ? params[X360APPCHOOSER]->GetIntValue() : 0 );
 			vsh_forgot_to_set_static_X360APPCHOOSER = 0; // This is a dirty workaround to the shortcut [= 0] in the fxc
 			SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
