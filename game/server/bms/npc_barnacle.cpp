@@ -1487,7 +1487,11 @@ You can use this stanza to try to counterplace the constraint on the player's he
 	// barnacle might let go if ragdoll is separated - so increase the separation checking a bit
 	constraint_groupparams_t params;
 	pRagdoll->pGroup->GetErrorParams( &params );
+#ifdef _MSC_VER
+	params.minErrorTicks = min( params.minErrorTicks, 5 );
+#else
 	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
+#endif
 	pRagdoll->pGroup->SetErrorParams( params );
 
 	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
@@ -1551,15 +1555,15 @@ void CNPC_Barnacle::BitePrey( void )
 
 	// Kill the victim instantly
 	int iDamageType = DMG_SLASH;
-	float flDamage; 
+	int iDamage;
 	if ( !pVictim->IsPlayer() )
 	{
 		iDamageType |= DMG_ALWAYSGIB;
-		flDamage = pVictim->m_iHealth; 
+		iDamage = pVictim->m_iHealth;
 	}
 	else
 	{
-		flDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
+		iDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER;
 	}
 
 	if ( m_hRagdoll )
@@ -1572,7 +1576,7 @@ void CNPC_Barnacle::BitePrey( void )
 	pVictim->m_bForceServerRagdoll = false;
 
 	// DMG_CRUSH because we don't wan't to impart physics forces
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, flDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, iDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
 
 	m_cGibs = 3;
 

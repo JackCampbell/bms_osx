@@ -84,8 +84,12 @@ public:
 		SetThink( &CNPC_Beneathticle::BeneathicleThink );
 		SetNextThink( gpGlobals->curtime + 0.125f );
 
+#ifdef _MSC_VER
+		m_bIsGlowing = true;
+#else
 		if ( !m_bIsGlowing )
 			m_bIsGlowing.GetForModify() = true;
+#endif
 	}
 
 	virtual void Precache()
