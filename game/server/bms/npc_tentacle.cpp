@@ -281,17 +281,25 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_STORE_BESTSOUND_IN_SAVEPOSITION:
+		m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 10.0f, 15.0f );
+		m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+
 	case TASK_TENTACLE_IDLE:
 		{
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
-			if ( activity == ACT_INVALID )
+			if ( activity != ACT_INVALID )
+			{
+				ResetActivity();
+				SetIdealActivity( activity );
+			}
+			else
 			{
 				TaskFail( FAIL_BAD_ACTIVITY );
-				return;
 			}
-
-			ResetActivity();
-			SetIdealActivity( activity );
 		}
 		break;
 
@@ -330,27 +338,19 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			int iLevel = GetLevelFromDeltaZ( flDeltaZ );
 
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_STRIKE%i", iLevel ) );
-			if ( activity == ACT_INVALID )
+			if ( activity != ACT_INVALID )
+			{
+				ResetActivity();
+				SetIdealActivity( activity );
+
+				GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
+				m_iLevel = iLevel;
+			}
+			else
 			{
 				TaskFail( FAIL_BAD_ACTIVITY );
-				return;
 			}
-
-			ResetActivity();
-			SetIdealActivity( activity );
-
-			GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
-			m_iLevel = iLevel;
 		}
-		break;
-
-	case TASK_STORE_BESTSOUND_IN_SAVEPOSITION:
-		m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 10.0f, 15.0f );
-		m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
-		// fall through
-
-	default:
-		BaseClass::StartTask( pTask );
 		break;
 	}
 }
