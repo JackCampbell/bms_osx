@@ -536,7 +536,7 @@ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
 	if ( pNewState )
 	{
 		m_pCurrentState = pNewState;
-		m_nCurrentStateId = newState;
+		m_nCurrentStateId.Set( newState );
 		m_pCurrentState->OnStateEnter();
 		OnStateEnter( (EBM_MP_GameRulesStates)m_nCurrentStateId.Get() );
 	}
