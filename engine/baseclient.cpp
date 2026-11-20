@@ -750,6 +750,8 @@ bool CBaseClient::SendServerInfo( void )
 	// send signon state
 	m_nSignonState = SIGNONSTATE_NEW;
 	NET_SignonState signonMsg( m_nSignonState, m_Server->GetSpawnCount() );
+	FillSignOnFullServerInfo( signonMsg );
+#line 753
 	signonMsg.WriteToBuffer( msg );
 
 	// send server info as one data block

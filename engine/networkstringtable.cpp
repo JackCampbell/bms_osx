@@ -645,11 +645,7 @@ void CNetworkStringTable::ParseUpdate( bf_read &buf, int entries )
 			{
 				unsigned int index = buf.ReadUBitLong( 5 );
 				unsigned int bytestocopy = buf.ReadUBitLong( SUBSTRING_BITS );
-				if ( index >= (unsigned int)history.Count() )
-				{
-					Host_Error( "Server sent bogus substring index %i for table %s\n",
-					            entryIndex, GetTableName() );
-				}
+#line 653
 				Q_strncpy( entry, history[ index ].string, Min( sizeof( entry ), (size_t)bytestocopy + 1 ) );
 				buf.ReadString( substr, sizeof(substr) );
 				Q_strncat( entry, substr, sizeof(entry), COPY_ALL_CHARACTERS );

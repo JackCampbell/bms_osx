@@ -1856,8 +1856,8 @@ void CBaseServer::UpdateMasterServer()
 
 	m_flLastMasterServerUpdateTime = flCurTime;
 
+	UpdateTags();
 
-	
 	CheckMasterServerRequestRestart();
 	
 

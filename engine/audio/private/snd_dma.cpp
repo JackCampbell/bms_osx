@@ -6249,7 +6249,7 @@ void S_Update( const AudioState_t *pAudioState )
 
 	// set new target for voice ducking
 	float frametime = g_pSoundServices->GetHostFrametime();
-	S_UpdateVoiceDuck( voiceChannelCount, voiceChannelMaxVolume, frametime );
+	// S_UpdateVoiceDuck( voiceChannelCount, voiceChannelMaxVolume, frametime );
 
 	// update x360 music volume
 	g_DashboardMusicMixValue = Approach( g_DashboardMusicMixTarget, g_DashboardMusicMixValue, g_DashboardMusicFadeRate * frametime );
