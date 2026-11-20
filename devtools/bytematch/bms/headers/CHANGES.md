@@ -1833,6 +1833,24 @@ integer `sub` + `cvtsi2ss`). Strict (`int-4` 9ebdc881 snapshot, FASTAS, i386 `as
 `vgui_basebudgetpanel.o` 39 -> 40 / 40 named (10,467 -> 11,984 / 11,984 B, 100.0% whole TU;
 `CBaseBudgetPanel::PerformLayout` exact).
 
+### 109. `CNetworkVarBase` value constructor (intake `cb-weapons3-headers-networkvar-value-ctor.patch`)
+
+`explicit FORCEINLINE CNetworkVarBase( const Type &val ) : m_Value( val ) { NetworkStateChanged(); }` in
+`public/networkvar.h`. Retail's `CNPC_XortEB` and `CNPC_Xort` constructors initialise `m_nXortState` in the
+member-initializer list: a store plus `NetworkStateChanged()` with no compare against the old value, before the
+later members are constructed. `explicit` keeps `?:` with `operator const Type&()` unambiguous (e.g.
+`CountdownTimer::GetCountdownDuration`). The constructor is only reached by a `m_x( val )` initializer, which
+didn't compile before, so existing code is unchanged. Measured with FASTAS + i386 `as` and the strict matcher
+(symbols-r3 `c99eb1367`, `.r3d` client map):
+- `bms-cb-weapons3` 02a81f126 `npc_xortEB.o` with `CNPC_XortEB::CNPC_XortEB() : m_nXortState( XORT_STATE_EVIL )`
+  (cb-weapons3 lands that line): 520 -> **522 / 547** (C1/C2 constructors exact, exact bytes 57,516 -> 61,040,
+  +3,524 B), no other status change.
+- Header alone, `int-4` 9ebdc881: server_srv `bms_player`, `baseentity`, `player`, `baseanimating`,
+  `basecombatweapon_shared`, `team`, `baseplayer_shared`, `npc_xortEB` (2,857 exact) and client.so
+  `c_baseentity`, `c_baseplayer`, `c_baseanimating`, `c_bms_player`, `c_basecombatweapon`,
+  `basecombatweapon_shared`, `c_team` (2,554 exact) unchanged; disassembly, relocations, symbol tables
+  and every non-debug section byte-identical (only DWARF offsets and local label numbers move).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
