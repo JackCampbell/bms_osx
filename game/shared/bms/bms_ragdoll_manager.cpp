@@ -114,8 +114,8 @@ public:
 	virtual bool	ShouldSuppressRagdollCreation( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type );
 	virtual void	AddRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 	{
-		RagdollList_t &list = m_Ragdolls[type];
 		RemoveRagdoll( pRagdoll, type );
+		RagdollList_t &list = m_Ragdolls[type];
 		m_iRagdollCount++;
 		list.AddToTail( pRagdoll );
 	}
