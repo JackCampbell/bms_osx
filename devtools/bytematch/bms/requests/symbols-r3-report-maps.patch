@@ -1,0 +1,13 @@
+diff --git a/devtools/bytematch/bms/linux/report.py b/devtools/bytematch/bms/linux/report.py
+index 7fd49cfa0..d3a49d9c4 100755
+--- a/devtools/bytematch/bms/linux/report.py
++++ b/devtools/bytematch/bms/linux/report.py
+@@ -43,7 +43,7 @@ def names_for(m):
+     if m['makefile'].endswith('_srv.mak') or '_srv_' in m['makefile']:
+         return retail, [], '.symtab'
+     if m['map'] not in ('', '-'):
+-        for ext in ('.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence
++        for ext in ('.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3 = round 3
+             mp = os.path.join(MAPS, m['map'] + ext)
+             if os.path.exists(mp):
+                 return retail, [mp], 'map'

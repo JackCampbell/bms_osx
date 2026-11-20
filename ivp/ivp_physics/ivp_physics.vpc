@@ -95,7 +95,6 @@ $Configuration	"Release"
 
 	$Compiler [$WINDOWS]
 	{
-		$InlineFunctionExpansion			"Only __inline (/Ob1)"
 		$WarningLevel						"Level 3 (/W3)"
 	}
 

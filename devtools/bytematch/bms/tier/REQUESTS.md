@@ -199,4 +199,78 @@ limit to 31-33% makes it worse, so it is the last few inline choices, not headro
 | Patch (branch) | Files in scope | Decision | Evidence / effect |
 |---|---|---|---|
 | `cb-weapons-dmxloader` (bms-cb-weapons-r2 d8f31c0c, now on most branches) | `public/dmxloader/dmxelement.h`, `dmxloader/dmxelement.cpp` | Header half landed through bms-headers-r2. The `dmxelement.cpp` stub (applied by integration, f1320318) is replaced by the reconstruction below. | |
-| `tier-dmxloader-unpack-retail` (new, this lane) | `public/dmxloader/dmxelement.h` (bms-headers-r2), `particles/particles.cpp` (unowned; integration) | Filed. Needed by this lane's `dmxelement.cpp`, which does not compile without it. | Retail server_srv has only `UnpackIntoStructure( void*, const DmxElementUnpackStructure_t*, const char* )` (0xbc3a80, 905 B) and `AddAttributesFromStructure( const void*, const DmxElementUnpackStructure_t* )` (0xbc4220, 650 B); no size-taking forms. `CParticleSystemDefinition::ParseChildren` passes a NULL suffix (default argument). With the patch: dmxloader in server_srv 272/280 to 274/279 (89,622 to 91,177 exact B), `dmxelement.o` 45/45; particles `particles.o`+`psheet.o` 152 to 158 (`Read`, `Write`, `ParseChildren`, `ParseOperators`, `WriteChildren`, `WriteOperators`), 0 lost; engine_srv unchanged. |
+| `tier-dmxloader-unpack-retail` (new, this lane) | `public/dmxloader/dmxelement.h` (bms-headers-r2), `particles/particles.cpp` (this lane since the coordinator assigned `particles/` to it) | `particles/` half committed by this lane; header half with bms-headers-r2. Needed by this lane's `dmxelement.cpp`, which does not compile without it. | Retail server_srv has only `UnpackIntoStructure( void*, const DmxElementUnpackStructure_t*, const char* )` (0xbc3a80, 905 B) and `AddAttributesFromStructure( const void*, const DmxElementUnpackStructure_t* )` (0xbc4220, 650 B); no size-taking forms. `CParticleSystemDefinition::ParseChildren` passes a NULL suffix (default argument). With the patch: dmxloader in server_srv 272/280 to 274/279 (89,622 to 91,177 exact B), `dmxelement.o` 45/45; particles `particles.o`+`psheet.o` 152 to 158 (`Read`, `Write`, `ParseChildren`, `ParseOperators`, `WriteChildren`, `WriteOperators`), 0 lost; engine_srv unchanged. |
+
+## Scan 11 (part 6) and the `InsertBefore` question
+
+No undecided patches. `reqscan.py` now also covers `particles/`.
+
+| Item | Files | Decision | Evidence / effect |
+|---|---|---|---|
+| `CUtlVector::InsertBefore` as `inline` (coordinator, from bms-cb-ai-r3) | `public/tier1/utlvector.h` | **Rejected.** | Both overloads `inline`, 157 TUs recompiled on integration 2's tree (`hdrtry.sh ib2`, `hdrmeas.py`): **−610 exact functions, +38/−648**, in all 12 `_srv` modules (server_srv −297, engine_srv −67, libvstdlib_srv −35, materialsystem_srv −35, dedicated_srv −33, datacache_srv −28, studiorender_srv −26, vphysics_srv −23, soundemittersystem_srv −22, scenefilecache_srv −20, replay_srv −19, shaderapiempty_srv −5; table in `tier/data/insertbefore-inline.txt`). The losses include retail's own out-of-line `InsertBefore( int, const T& )` copies, which `inline` lets GCC inline everywhere (the `max-inline-insns-single` limit applies instead of `-auto`), so retail's declaration is not `inline`. That also rules out `inline` on that overload alone. CS:GO's `utlvector.h` agrees (both are plain templates). |
+
+## Part 8: particles (outgoing requests)
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-particles-attribute-table-struct` | `public/particles/particles.h`, bms-headers-r2 | Their `a74677ba` has retail's layout as six flat arrays. Retail has `CParticleAttributeAddressTable::CopyParticleAttributes(int,int) const` (server_srv 0xbf2260; `MoveParticle` calls it on the three tables), so the tables are CS:GO's struct with its `FORCEINLINE` accessors; the collection accessors become CS:GO's text, plus `GetAttributeMemory`/`GetPrevAttributeMemory` and the `CopyParticleAttributesToPreviousAttributes` declaration. Same layout and same inline code as theirs. | Needed by this lane's `particles.cpp` (`1d6ca55b`). server_srv particles.o 240/243; client.so particle TUs 1077/1082 high-confidence names. |
+| `tier-particle-parse-manifest` | `game/shared/particle_parse.cpp`, bms-server-r2 | Retail defines both `GetParticleManifest` overloads in particles.o (0xbfd690, 0xbfd8b0) and none in particle_parse.o; `particles.cpp` now has them, so the game copy has to go (duplicate definition when server.so/client.so link). `#line 82` keeps the later lines. | particles.o +2 (both exact). |
+
+## Part 9: particles (outgoing request)
+
+`tier-particles-attribute-table-struct` landed (bms-headers-r2 `872f4a76`, merged in `95ff50d4`; identical to this lane's overlay apart from one trailing space).
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-particles-m128-write-no-hushasserts` | `public/particles/particles.h`, bms-headers-r2 | `CParticleCollection::GetM128AttributePtrForWrite` wraps its three `Assert`s in `if ( !HushAsserts() )` (TF2/leak text). `HushAsserts` is a real tier0 call in release builds, so every inlined use calls it. CS:GO's accessor has the bare `Assert`s. Ours had 30 `HushAsserts` call sites in the particle objects; retail client.so has 2 in the particle range, both the source-level ones in `builtin_particle_render_ops.cpp` (`C_OP_RenderSpritesTrail::Render` 0x804050, `C_OP_RenderSprites::RenderSpriteCard` 0x80a1c3). | See part 9 in lane-tier.md. |
+| `tier-particles-interpolated-rendering` | `public/particles/particles.h`, bms-headers-r2 | CS:GO's `CParticleCollection::IsUsingInterpolatedRendering()` without the `m_bFrozen` term (BMS has no `m_bFrozen`). Retail `CGeneralSpin::Operate` (client.so 0x7ef010) computes exactly `m_flTargetDrawTime < m_flCurTime && m_flTargetDrawTime >= m_flPrevSimTime && m_pPreviousAttributeMemory` right after the zero-rate return, as CS:GO's `bIsInterpolating`. | Needed by `tier/cgeneralspin-interpolating.patch` (this lane, not committed until the header lands): retail skips the whole spin loop while interpolating. Best form found (early `return` before the loop) has retail's frame and `this` register, 666 vs 658 B, not exact yet; no function gained or lost. |
+
+CValidatableThread question from bms-headers-r2 (studiobyteswap inline budget): ruled out, note `requests/tier-note-cvalidatablethread.md` (`5030fb7a`).
+
+Scan 12 (part 9): no undecided patches. `cb-weapons2-tier-utlbuffer-getuint64` (bms-cb-weapons2 617051a0) is the `CUtlBuffer::GetUint64()` request landed in `e37e8985` (part 7).
+
+## Part 10
+
+Both part 9 requests landed in bms-headers-r2 `912396b2` (CHANGES 77), merged in `882b098a` (and `3e080a4e` in `e711959b`). The `CGeneralSpin` half is committed (`0fc26fda`) and `tier/cgeneralspin-interpolating.patch` is gone.
+
+Scan 13 (part 10): no undecided patches.
+
+| Patch (this lane) | Files, owner | Why | Effect (measured with it applied) |
+|---|---|---|---|
+| `tier-nihi-shield-params-vector` | `public/materialsystem/imaterialsystem.h`, bms-headers-r2 | `GPU_NIHI_SHIELD_DATA_t` +0x24 as `Vector m_vecParams; float m_flParamsW;`. bms-headers-r2 `3b834820` (CHANGES 46) made it one `Vector4D` and saw no metric change, but the fresh `tfr1` build shows it costs `CShaderAPIEmpty::GetNihiShieldState` (integration 2 had it exact with `int[3]` + `float`). Retail shaderapiempty_srv 0x9e90 copies the static dummy state with movss for +0x4..+0x20 (two `Vector4D`s, user copy constructor), plain dword moves for +0x24/+0x28/+0x2c and movss for +0x30: a trivially copyable `Vector` then a `float`, which also fits their origin/colour reading. Same size and offsets; client code that wrote `.w` uses `m_flParamsW`. | shaderapiempty.o vs shaderapiempty_srv: 740/741 -> 741/741. |
+
+Note for bms-server-r2 (coordinator question): `requests/tier-note-callqueue.md` (`12af51e0`); `tslist.h`/`callqueue.h` need no change.
+
+Scan 14 (part 11): `reqscan.py` now also covers the paths this lane took over (`vpklib/`, `bitmap/`, `ivp/`, `vphysics/`, `datacache/`, `studiorender/`, `scenefilecache/`, `soundemittersystem/`, `materialsystem/shaderapiempty/`). Four patches had no entry:
+
+| Patch | Files, from | Decision |
+|---|---|---|
+| `small-vpklib-crypto` | `vpklib/vpklib.vpc`, bms-small-r2 (on bms-cb-weapons2) | **Landed.** `common/crypto.cpp` in vpklib's "Crypto" folder ahead of `simplebitstring.cpp` (retail dedicated_srv links crypto.o between packedstore.o and simplebitstring.o); the lane's generated makefile already had it and crypto.o is exact there. |
+| `matsys-bitmap` | `bitmap/imageformat.cpp`, bms-cb-ai-r3's copy | Same text as `04e08697`'s `D3DFormatToImageFormat` (the patch reverse-applies); nothing more to do. |
+| `headers-lightstate-staticlight-tier` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-ccl-npc-weapons | Already in the tree (`e59fae7c`, the `LightState_t::m_bStaticLight` rename). |
+| `render-shareable-lock-shaderapiempty` | `materialsystem/shaderapiempty/shaderapiempty.cpp`, bms-render-r2 | Landed as `f3f7ed3f` (`CompareExchangeShareableTextureLock` returns `uint32`); the patch no longer applies because the tree has it. |
+
+## Windows intake (2026-11-20, bms-win-r1 229959a3a)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`), base vs patched files
+mounted read-only, then `tier/seccmp.py` (every non-debug section, relocations, symbols) and strict
+`fnmatch_named.py`. Driver and results: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-bitmap-d3dformat-tables` | `bitmap/imageformat.cpp` | **Landed** (`f2686879`), no `#ifdef` | Code, relocations and symbols identical; strict 8/8 in materialsystem_srv, engine_srv, engine.so (`.r3d`). `.rodata` gains: `ImageFormatToD3DFormat`'s `CSWTCH.66` (200 B) had 12 default entries; patched it equals retail's table in both `_srv` modules and occurs in stripped engine.so/materialsystem.so (the old one doesn't). |
+| `win-r1-ivp-scoped-precision-msvc` | `ivp/ivp_physics/ivp_physics.hxx` | **Landed** (`285ebb10`) | With the next row: all 195 ivp+vphysics TUs identical; ivp 3415/3448, vphysics 1365/1372 unchanged. |
+| `win-r1-ivp-msvc-fixes` | `base_math.h`, `qhull_geom2/io/poly2.cxx`, `ivp_core.cxx`, `ivu_types.hxx` | **Landed** (`d25eb767`) | As above; qhull `.s` identical even in debug info. Rechecked after merging bms-small-r2 `5519e61f` (9 TUs, identical). |
+
+## Windows intake round 2 (2026-11-20, bms-win-r1 8dffd2d59) & Vector::IsValid (bms-engine-r3 e52806f1c)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`), `tier/seccmp.py`, and
+strict `fnmatch_named.py` (with `.r3d` for stripped modules). Drivers and objects:
+`/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/{win2,vecvalid}/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-ivp-win-layouts` | `base_types.h`, `ivp_friction.hxx`, `ivp_core.hxx`, `ivp_real_object.hxx`, `ivu_linear.{cxx,hxx}`, `ivu_types.hxx` | **Landed** (`fc1cefdc4`), as written | All 195 ivp+vphysics TUs: `seccmp` 189/195 identical; **vphysics_srv +7 exact (+6,791 B, 0 losses)**: ivp 3425/3448 -> 3431/3449 (`ivp_car_system` `.part.6`, all 4 remaining misses in `ivp_controller_raycast_car` -> 100% TU, `ivp_friction` `friction_force_local_constraint_2d_wheel`), vphysics 1367/1372 -> 1368/1372 (`physics_airboat` `DoSimulationSteering` -> 100% TU); combined 4782/4810 -> 4789/4811. |
+| `win-r1-ivp-physics-ob2` | `ivp/ivp_physics/ivp_physics.vpc` | **Landed** (`5d8d78371`), as written | `$Compiler [$WINDOWS]` only; `vpc_linux_leak` regenerated `ivp_physics_linux32.mak` and `ivp_physics_linux32_srv.mak` byte-identical before/after and vs worktree. |
+| `win-r1-convar-accessors-win` | `public/tier1/convar.h` | **Landed** (`0ce779f38`), `#ifdef _MSC_VER` + `#line 500` | Tested unguarded across 183 TUs (`tier1_srv` 43, `tier1` 43, `vstdlib_srv` 8, `dedicated_srv` 18, `datacache_srv` 8, `studiorender_srv` 12, `vphysics_srv` 23, `engine_srv` 27, `engine` 9): unguarded `GetVector()` regresses `_ZNK6ConVar9GetVectorEv` (98 B, `y`/`z` order swapped) in `convar.o` (engine_srv 971->970, dedicated_srv 723->722, libvstdlib_srv 659->658, engine.so `.r3d` 1022->1021) and `cl_bounded_cvars.o` (engine.so `.r3d` 642->641), and unguarded `GetFloat()` swaps `xmm1`/`xmm2` in `snd_dma.o` `S_Update`. Guarded with `#ifdef _MSC_VER` + `#line 500` (preserving Assert lines 610/698/704): Windows gets exact `win-r1` code; Linux is 100% byte-identical (`seccmp` 0 diffs on `convar.o` srv/nrm, `cl_bounded_cvars.o`, `snd_dma.o`). |
+| `engine-tier-vector-isvalid-fltmax` | `public/mathlib/vector.h` (+ `vphysics/physics_shadow.cpp` cleanup) | **Landed** (`78f98d256`, `7622f5477`), as written | 89 TUs across 6 modules, 0 losses: `engine_srv` (7 TUs, er3 `bcd415cca`) 433->435/443 (+1,355 B: `Overlay_BuildBasis`, `CreateFragments`; `&&` and component-wise score +0), +`wip-enginetrace-isvalid` `enginetrace.o` 82->84/84 (+2,473 B, `TraceRay`); `engine.so` (`.r3d`, 4 TUs) 383->385/396 (+1,355 B) + `enginetrace.o` 91->92/92 (+2,345 B); `client.so` (`.r3d`, 13 TUs, int4 `0e721ee8c`) 1399->1403/1536 (+17,358 B: `C_BaseAnimating::BuildTransformations`, `C_BasePlayer::InFirstPersonView`, `C_BasePlayer` C1/C2); `server_srv` (18 TUs, int4) 2746->2746/2954 (+0/-0); `mathlib_srv` 24/24 identical; `vphysics_srv` 23/23 identical (and simplified `physics_shadow.cpp` `GetLastImpulse` 1/1 identical, 135/135 exact). |

@@ -53,9 +53,11 @@ void hk_Rigid_Body_Core::apply_impulses( hk_Core_VMQ_Input &input,
 	int i = input.m_n_queries-1;
 	hk_Impulse_Info *mq = input.m_vmq;
 	hk_Single_Rigid_Body_CFAD *ds = (hk_Single_Rigid_Body_CFAD *)input.m_buffer;
+	hk_real invmass = get_inv_mass();
 	do {
-		_get_spin().add_mul(   impulse_strength[mq->m_matrix_index], ds->m_delta_spin );
-		_get_linear_velocity().add_mul( impulse_strength[mq->m_matrix_index] * this->get_inv_mass(), mq->m_linear );
+		hk_real fImpulseStrength = impulse_strength[mq->m_matrix_index];
+		_get_spin().add_mul(  fImpulseStrength , ds->m_delta_spin );
+		_get_linear_velocity().add_mul( fImpulseStrength * invmass, mq->m_linear );
 		mq ++;
 		ds ++;
 	} while ( --i >= 0);

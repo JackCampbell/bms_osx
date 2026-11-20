@@ -192,9 +192,9 @@ public:
 	{
 		Vector vecImpulse;
 		ConvertPositionToHL( m_lastImpulse, vecImpulse );
-		const bool bValid = vecImpulse.IsValid();
-		*pOut = ( vecImpulse != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid ) ? vecImpulse : vec3_origin;
+		*pOut = vecImpulse.IsValid() ? vecImpulse : vec3_origin;
 	}
+
 	virtual void StepUp( float height );
 	virtual void Jump();
 	virtual IPhysicsObject *GetObject() { return m_pObject; }

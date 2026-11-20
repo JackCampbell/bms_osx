@@ -30,29 +30,16 @@ IVP_DOUBLE get_float(){
 }
 
 
-#if defined(IVP_PIII)
-#include <xmmintrin.h>
-
-IVP_FLOAT IVP_Inline_Math::isqrt_float(IVP_FLOAT quad){
-    __m128 x = _mm_set_ss( quad );
-    __m128 r;
-    __asm__( "rsqrtss %1, %0" : "=x"( r ) : "x"( x ) );
-    x = _mm_mul_ss( x, r );
-    x = _mm_mul_ss( x, r );
-    r = _mm_mul_ss( r, _mm_set_ss( -0.5f ) );
-    x = _mm_add_ss( x, _mm_set_ss( -3.0f ) );
-    return _mm_cvtss_f32( _mm_mul_ss( x, r ) );
-}
-#else
+#if !defined(IVP_PIII) || !defined(__GNUC__)
 IVP_FLOAT IVP_Inline_Math::isqrt_float(IVP_FLOAT quad){
     return IVP_Fast_Math::isqrt(quad,2);
 
 }
-#endif
 
 IVP_DOUBLE IVP_Inline_Math::isqrt_double(IVP_DOUBLE quad){
     return IVP_Fast_Math::isqrt(quad,3);
 }
+#endif
 
 #if !defined(IVP_NO_DOUBLE)
 void IVP_U_Point::set_interpolate(const IVP_U_Point *p0,const IVP_U_Point *p1, IVP_DOUBLE s)
@@ -108,7 +95,7 @@ IVP_DOUBLE IVP_U_Point::real_length()const{
 IVP_RETURN_TYPE IVP_U_Point::fast_normize(){
     IVP_DOUBLE length = this->quad_length();
     if (length< P_DOUBLE_EPS ) return IVP_FAULT;
-    IVP_DOUBLE f = IVP_Fast_Math::isqrt(length,2);
+    IVP_DOUBLE f = IVP_Inline_Math::isqrt_float(length);
     this->mult(f);
     return IVP_OK;
 }
@@ -142,7 +129,7 @@ IVP_DOUBLE IVP_U_Float_Point::real_length_plus_normize() {
 IVP_RETURN_TYPE IVP_U_Float_Point::fast_normize(){
     IVP_DOUBLE length = this->quad_length();
     if (length< P_DOUBLE_EPS ) return IVP_FAULT;
-    IVP_DOUBLE f = IVP_Fast_Math::isqrt(length,2);
+    IVP_DOUBLE f = IVP_Inline_Math::isqrt_float(length);
     this->mult(f);
     return IVP_OK;
 }
@@ -151,7 +138,7 @@ IVP_RETURN_TYPE IVP_U_Float_Point::fast_normize(){
 IVP_RETURN_TYPE IVP_U_Float_Point::normize(){
     IVP_DOUBLE length = this->quad_length();
     if (length< P_DOUBLE_EPS ) return IVP_FAULT;
-    IVP_DOUBLE f = IVP_Fast_Math::isqrt(length,2);
+    IVP_DOUBLE f = IVP_Inline_Math::isqrt_float(length);
     this->mult(f);
     return IVP_OK;
 }

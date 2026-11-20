@@ -89,13 +89,17 @@ int hk_Stiff_Spring_Constraint::get_vmq_storage_size()
 	return HK_NEXT_MULTIPLE_OF(16, sizeof(hk_Stiff_Spring_Work));
 }
 
-float IntervalDistance(float a1, float a2, float a3)
+static inline hk_real IntervalDistance( hk_real value, hk_real intervalStart, hk_real intervalEnd )
 {
-	if ( a2 > a1 )
-		return a1 - a2;
-	if ( a1 <= a3 )
-		return 0.f;
-	return a1 - a3;
+	// if the value is within the interval, the distance is zero, otherwise it's 
+	// the closest point on the interval
+	if ( value < intervalStart )
+		return value - intervalStart;
+
+	if ( value > intervalEnd )
+		return value - intervalEnd;
+
+	return 0;
 }
 
 int	hk_Stiff_Spring_Constraint::setup_and_step_constraint( hk_PSI_Info& pi, void *mem, hk_real tau_factor, hk_real damp_factor )

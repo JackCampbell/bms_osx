@@ -8,7 +8,7 @@
 #include <ivu_memory.hxx>
 #include <ivp_great_matrix.hxx>
 #include <ivp_core_macros.hxx>
-
+#include "mathlib/mathlib.h"
 #include <ivp_mindist_intern.hxx> // because of Mindist
 #include <ivp_friction.hxx>
 #include <ivp_friction_solver.hxx>
@@ -944,7 +944,9 @@ void debug_out_friction_system(IVP_Friction_System *fr_sys)
 	if(syn0->get_status() !=IVP_ST_POINT){
 	    syn0=syn1;
 	}
+#line 953
 	CORE; // no calc_object_coords should be used
+#line 948
 	//syn0->calc_object_coords(&obj_p);
 	IVP_U_Matrix *mat;
 	mat=&syn0->get_object()->physical_core->m_world_f_core_last_psi;
@@ -1183,11 +1185,16 @@ void IVP_Friction_System::do_friction_system(const IVP_Event_Sim *es_in)
     this->do_pushes_distance_keepers(es_in);  // do local constraint pushes
 #endif
 
-    if((this->friction_dist_number - this->complex_not_necessary_number) > IVP_MAX_FRICTION_MATRIX) {
-	this->static_fr_oversized_matrix_panic();
-	my_mem->end_memory_transaction();
-	return;    
-    }
+	if((this->friction_dist_number - this->complex_not_necessary_number) > IVP_MAX_FRICTION_MATRIX) 
+	{
+		IVP_Anomaly_Manager *am = l_environment->get_anomaly_manager();
+		if ( am->max_contacts_exceeded_check_freezing( (IVP_Core **)cores_of_friction_system.elems, cores_of_friction_system.len() ) )
+		{
+			this->static_fr_oversized_matrix_panic();
+			my_mem->end_memory_transaction();
+			return;
+		}
+	}
     
     IVP_Friction_Solver fr_solver(this,es_in);
 
@@ -1246,15 +1253,21 @@ void IVP_Friction_System::undo_complex_pushes() {
     }
 }
 
-IVP_DOUBLE IVP_Friction_System::get_max_energy_gain() {
-    IVP_DOUBLE sum_gain=0.0f;
-    for (int k = cores_of_friction_system.len()-1; k>=0; k--){
-	IVP_Core *my_core = cores_of_friction_system.element_at(k);
-	if(my_core->physical_unmoveable==IVP_FALSE) {
-	    IVP_DOUBLE force_gravity=my_core->get_mass()*9.81f; //@@TL #+# oh oh 
-	    // allow lift of 10cm
-	    sum_gain+=force_gravity*0.1f;
+IVP_DOUBLE IVP_Friction_System::get_max_energy_gain() 
+{
+	IVP_DOUBLE sum_gain=0.0f;
+	float gravLength = l_environment->get_gravity_length();
+	float minFrictionMass = l_environment->get_anomaly_limits()->min_friction_mass;
+	float maxFrictionMass = l_environment->get_anomaly_limits()->min_friction_mass;
+	for (int k = cores_of_friction_system.len()-1; k>=0; k--){
+		IVP_Core *my_core = cores_of_friction_system.element_at(k);
+		if(my_core->physical_unmoveable==IVP_FALSE) {
+			float mass = my_core->get_mass();
+			mass = clamp(mass, minFrictionMass, maxFrictionMass);
+			IVP_DOUBLE force_gravity=mass*gravLength;
+			// allow lift of 10cm
+			sum_gain+=force_gravity*0.1f;
+		}
 	}
-    }
-    return sum_gain;
+	return sum_gain;
 }
