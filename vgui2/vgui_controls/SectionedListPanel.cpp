@@ -394,7 +394,8 @@ public:
 								}
 								else
 								{
-									textImage->SetColor(m_OutOfFocusSelectedTextColor);
+									Color *clrOverride = m_pListPanel->GetColorOverrideForCell(m_iSectionID, m_iID, i);
+									textImage->SetColor( (clrOverride != NULL) ? *clrOverride : GetFgColor() );
 								}
 							}
 							else if (columnFlags & SectionedListPanel::COLUMN_BRIGHT)
@@ -415,8 +416,7 @@ public:
 							}
 							else
 							{
-								Color *clrOverride = m_pListPanel->GetColorOverrideForCell(m_iSectionID, m_iID, i);
-								textImage->SetColor( (clrOverride != NULL) ? *clrOverride : GetFgColor());
+								textImage->SetColor(GetFgColor());
 							}
 						}
 					}
