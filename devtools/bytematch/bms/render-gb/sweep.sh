@@ -79,22 +79,6 @@ s = s.replace(
     "pre.append('[ -s %s ] && { mkdir -p %s && (ln -f %s %s 2>/dev/null || cp %s %s); }' % (src_, os.path.dirname(dst), src_, dst, src_, dst))"
 )
 
-# FASTAS=1 support in compile_all
-old_run = """    subprocess.run(['docker', 'run', '--rm', '--cpus', str(os.environ.get('CPUS', '2')), '--name', name,
-                    '--platform', 'linux/amd64', '-v', '%s:%s' % (tree, MOUNT), a.image, 'bash',
-                    '%s/%s' % (MOUNT, os.path.relpath(driver, tree))], stdout=subprocess.DEVNULL)"""
-new_run = """    fastas = []
-    img = a.image
-    if os.environ.get('FASTAS') == '1':
-        i386as = os.environ.get('I386AS', '/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as')
-        fastas = ['-v', '%s:/i386as:ro' % i386as, '-e', 'COMPILER_PATH=/i386as']
-        img = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
-    subprocess.run(['docker', 'run', '--rm', '--cpus', str(os.environ.get('CPUS', '2')), '--name', name,
-                    '--platform', 'linux/amd64', '-v', '%s:%s' % (tree, MOUNT)] + fastas + [img, 'bash',
-                    '%s/%s' % (MOUNT, os.path.relpath(driver, tree))], stdout=subprocess.DEVNULL)"""
-assert old_run in s, 'docker run pattern missing'
-s = s.replace(old_run, new_run, 1)
-
 open(p, 'w').write(s)
 
 f = open(fp).read()
@@ -137,8 +121,12 @@ RETAIL="/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/
 MAP=$("$HERE/maps/merged.sh" stdshader_dx9)
 PY="$SRC/devtools/bytematch/.venv-bms/bin/python"
 
+IMG="registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0"
+[ "$FASTAS" = 1 ] && IMG="registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0"
+
 exec "$PY" "$SWDIR/sweep.py" \
   --lane render-gb \
+  --image "$IMG" \
   --cmd "$CMDFILE" \
   --retail "$RETAIL" \
   --map "$MAP" \

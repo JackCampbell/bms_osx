@@ -560,7 +560,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			bool hasNormalMapAlphaEnvmapMask = bHasBump && IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
 			bool hasBaseAlphaEnvmapMask = !hasNormalMapAlphaEnvmapMask && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK );
 
-			if ( info.m_nVertexAlphaTest != -1 && params[info.m_nVertexAlphaTest]->GetIntValue() > 0 )
+			if ( info.m_nVertexAlphaTest != -1 )
+			if ( params[info.m_nVertexAlphaTest]->GetIntValue() > 0 )
 			{
 				bHasVertexAlpha = true;
 			}
@@ -647,7 +648,9 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				flags |= VERTEX_COLOR;
 			}
 
-			if( bHasDiffuseWarp && !bHasFlashlight && !bHasSelfIllumFresnel )
+			if ( bHasDiffuseWarp )
+			if ( !bHasFlashlight )
+			if ( !bHasSelfIllumFresnel )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );	// Diffuse warp texture
 			}
@@ -666,7 +669,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			}
 
 			bool bSRGBWrite = true;
-			if( (info.m_nLinearWrite != -1) && (params[info.m_nLinearWrite]->GetIntValue() == 1) )
+			if ( (info.m_nLinearWrite != -1) )
+			if ( (params[info.m_nLinearWrite]->GetIntValue() == 1) )
 			{
 				bSRGBWrite = false;
 			}
@@ -687,7 +691,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			}
 
 			// Special morphed decal information
-			if ( bMorphing && bIsDecal )
+			if ( bMorphing )
+			if ( bIsDecal )
 			{
 				nTexCoordCount = 3;
 			}
@@ -892,7 +897,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 					pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 2, info.m_nEnvmapContrast );
 			}
 
-			if ( bVertexLitGeneric && ( mat_fullbright.GetInt() == 2 ) && !IS_FLAG_SET( MATERIAL_VAR_NO_DEBUG_OVERRIDE ) )
+			if ( bVertexLitGeneric && ( mat_fullbright.GetInt() == 2 ) )
+			if ( !IS_FLAG_SET( MATERIAL_VAR_NO_DEBUG_OVERRIDE ) )
 			{
 				if ( bHasBaseTexture )
 				{

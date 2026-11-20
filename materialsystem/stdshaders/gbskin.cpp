@@ -584,7 +584,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		// Normal map
 		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );		// Normal map
 
-		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
+		if ( !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
 		{
 			pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER9, false );
@@ -764,7 +765,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			}
 		}
 
-		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
+		if ( ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture() )
+		if ( !bHasBaseTextureWrinkle && !bHasBumpWrinkle )
 		{
 			pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER9, info.m_nHeightMap, info.m_nBumpFrame );
 		}
@@ -879,7 +881,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				vLightColor[2] = cascadeState.m_vLightColor.z * flLightScale;
 				vLightColor[3] = cascadeState.m_vLightColor.w;
 				float flMax = Max( Max( vLightColor[0], vLightColor[1] ), vLightColor[2] );
-				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
+				if ( flMax > 4.0f )
+				if ( nVertexShaderStaticLightingVariant != 2 )
 				{
 					float flScale = 1.0f / ( flMax * 0.25f );
 					vLightColor[0] *= flScale;
@@ -895,7 +898,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		{
-			float vDirLights[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			Vector4D vDirLights( 0.0f, 0.0f, 0.0f, 0.0f );
 			int nDirLights = 0;
 			for ( int i = 0; i < pShaderAPI->GetMaxLights(); i++ )
 			{
@@ -906,7 +909,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			{
 				vDirLights[i] = 1.0f;
 			}
-			DynamicCmdsOut.SetPixelShaderConstant( 65, vDirLights );
+			DynamicCmdsOut.SetPixelShaderConstant( 65, vDirLights.Base(), 1 );
 		}
 
 		if ( bPom )
@@ -1000,7 +1003,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			vGBufferParams[1] = 0.0f;
 			vGBufferParams[2] = 0.0f;
 			vGBufferParams[3] = bIsRenderingViewModels ? 64.0f : 0.0f;
-			if ( bIsAlphaTested && ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+			if ( bIsAlphaTested && ( info.m_nAlphaTestReference != -1 ) )
+			if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 			{
 				vGBufferParams[0] = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
