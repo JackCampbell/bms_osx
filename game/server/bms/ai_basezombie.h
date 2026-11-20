@@ -229,7 +229,7 @@ public:
 	virtual const char *GetHeadcrabClassname( void ) { return "npc_headcrab"; }
 	virtual const char *GetLegsModel( void ) = 0;
 	virtual const char *GetTorsoModel( void ) = 0;
-	virtual const char *GetHeadcrabModel( void ) { return "models/headcrab.mdl"; }
+	virtual const char *GetHeadcrabModel( void ) { return "models/xenians/headcrab.mdl"; }
 	virtual float GetClawAttackRange() const { return ZOMBIE_MELEE_REACH; }
 	virtual void SetZombieModel( void ) { };
 
