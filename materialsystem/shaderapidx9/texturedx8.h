@@ -34,9 +34,6 @@ int ComputeTextureMemorySize( const GUID &nDeviceId, D3DDEVTYPE deviceType );
 //-----------------------------------------------------------------------------
 // Texture creation
 //-----------------------------------------------------------------------------
-// Creation flag for textures shared with another device (Crowbar); implies TEXTURE_CREATE_RENDERTARGET
-#define TEXTURE_CREATE_SHAREABLE 0x8000
-
 IDirect3DBaseTexture *CreateD3DTexture( int width, int height, int depth, 
 	ImageFormat dstFormat, int numLevels, int creationFlags, char *debugLabel=NULL, void **ppSharedHandle=NULL );	// OK to not-supply the last params
 

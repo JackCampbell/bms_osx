@@ -78,13 +78,16 @@ def main():
     for i in range(0, len(script), jobs):
         sh.append(' & '.join(script[i:i + jobs]) + ' & wait')
     L = os.path.join(SRC, 'devtools/bytematch/bms/linux')
+    env = os.environ.copy()
+    env['PATH'] = os.path.join(HERE, 'bin') + ':' + env.get('PATH', '')
+    env.setdefault('FASTAS', '1')
     try:
         subprocess.run(['docker', 'run', '--rm', '--cpus', os.environ.get('CPUS', '2'),
                         '--name', 'render-r2-svar-%s-%d' % (tu, os.getpid()), '--platform', 'linux/amd64',
                         '-v', SRC + ':/workspace/src', '-v', L + '/fake_cpuinfo:/proc/cpuinfo:ro',
                         '-v', L + '/image_env.sh:/image_env.sh:ro',
                         os.environ.get('IMAGE', 'registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0'),
-                        'bash', '-c', '\n'.join(sh)], check=False)
+                        'bash', '-c', '\n'.join(sh)], env=env, check=False)
     finally:
         for c in copies: os.remove(c)
     fnm = os.path.join(SRC, 'obj_logs/fnmatch_named_strict.py')
