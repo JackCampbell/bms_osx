@@ -2196,6 +2196,25 @@ Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, 
 
 0 regressions.
 
+### 130. `public/materialsystem/materialsystem_config.h`: `SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false )` (intake `win-r2-headers-matsys-config-noborder.patch`)
+
+From `bms-win-r2` (`f79ea5856`, blob `20c9a1d955f72ca6db8f222e6a095147feeccd88`): initializes
+`MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER` to `false` in `MaterialSystem_Config_t::MaterialSystem_Config_t()` (right
+after `MATSYS_VIDCFG_FLAGS_VR_MODE`). Fixes `MaterialSystem_Config_t::MaterialSystem_Config_t` on Windows
+(`replay.dll` 1,502/1,502 = 100.0% B) and ALSO improves Linux `replay.so`!
+
+Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `replay.so` `cl_replaymoviemanager.o`: **115 -> 117 / 117 named exact (+2 strict exact, +1,904 B, 100.0% whole TU)**:
+  - `CReplayMovieManager::CReplayMovieManager()` `C1` (+952 B) & `C2` (+952 B).
+- `materialsystem_srv.so`: `cmaterialsystem.o` (790 non-debug sections, `476 / 488`) and `mat_stub.o` (1,681 non-debug
+  sections, `959 / 959`) both **`dis_same sym_same sec_same`**.
+- `engine.so`: `client.o` (114 non-debug sections, `82 / 87`) and `matsys_interface.o` (87 non-debug sections,
+  `63 / 68`) both **`dis_same sym_same sec_same`**.
+- `GameUI.so`: `BasePanel.o` (730 non-debug sections, `271 / 271`), `Options.o` (784 non-debug sections, `133 / 144`),
+  and `OptionsSubVideo.o` (401 non-debug sections, `78 / 82`) all **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
