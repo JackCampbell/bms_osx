@@ -1864,7 +1864,6 @@ void ClientDLL_Init( void )
 	{
 		COM_TimestampedLog( "g_ClientDLL->Init" );
 
-		ClientDLL_Connect();
 		if ( !g_ClientDLL->Init(g_AppSystemFactory, &g_ClientGlobalVariables ) )
 		{
 			Sys_Error("Client.dll Init() in library client failed.");
@@ -2150,7 +2149,7 @@ char const *CEngineClient::GetLevelNameShort( void )
 
 bool CEngineClient::MapHasLightMapAlphaData( void )
 {
-	return false;
+	return modelloader->LastLoadedMapHasLightmapAlphaData();
 }
 
 void CEngineClient::SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks )

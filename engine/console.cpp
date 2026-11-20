@@ -556,6 +556,11 @@ void Con_ColorPrint( const Color& clr, char const *msg )
 			return;		// no graphics mode
 		}
 
+#ifdef POSIX
+		fputs( msg, stdout );
+		fflush( stdout );
+#endif
+
 		bool convisible = Con_IsVisible();
 		bool indeveloper = ( developer.GetInt() > 0 );
 		bool debugprint = g_fIsDebugPrint;
