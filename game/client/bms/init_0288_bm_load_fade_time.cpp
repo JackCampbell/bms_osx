@@ -183,6 +183,18 @@ const char *CBlackMesaLoadFadePanel::GetRandomKeyName( KeyValues *pKV )
 	return names[ RandomInt( 0, names.Count() - 1 ) ];
 }
 
+static inline const char *GetAspectSuffix()
+{
+	int wide, tall;
+	surface()->GetScreenSize( wide, tall );
+	float flAspect = (float)wide / (float)tall;
+	if ( flAspect >= 1.7f && flAspect <= 1.9f )
+		return "_widescreen";
+	else if ( flAspect >= 1.5f && flAspect < 1.7f )
+		return "_widescreen_16_10";
+	return "";
+}
+
 void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 {
 	m_bHasMapInfo = false;
@@ -198,11 +210,13 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 		DevMsg( 1, "[GAMEUI]: Loading map information for %s\n", pszMapName );
 		m_bHasMapInfo = true;
 
-		m_pMapNameLabel->SetText( pKV->GetString( "name", pszMapName ) );
-		m_pMapNameLabel->SetAllCaps( true );
+		const char *pszName = pKV->GetString( "name", pszMapName );
+		m_pMapNameLabel->SetText( pszName );
+		m_pMapNameLabel->SetEnabled( true );
 		m_pMapNameLabel->SetVisible( true );
 
-		m_pPlayerCountLabel->SetText( pKV->GetString( "players", "32" ) );
+		const char *pszPlayers = pKV->GetString( "players", "32" );
+		m_pPlayerCountLabel->SetText( pszPlayers );
 		m_pPlayerCountLabel->SetVisible( true );
 
 		KeyValues *pImages = pKV->FindKey( "Images" );
@@ -211,19 +225,10 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 			KeyValues *pImage = pImages->FindKey( bm_loading_screen_index.GetString() );
 			if ( pImage )
 			{
-				const char *pszImage = pImage->GetString( NULL, "" );
+				const char *pszImage = pImage->GetString();
 				if ( pszImage )
 				{
-					int wide, tall;
-					surface()->GetScreenSize( wide, tall );
-					float flAspect = (float)wide / (float)tall;
-					const char *pszSuffix;
-					if ( flAspect <= 1.9f && flAspect >= 1.7f )
-						pszSuffix = "_widescreen";
-					else if ( flAspect < 1.7f && flAspect >= 1.5f )
-						pszSuffix = "_widescreen_16_10";
-					else
-						pszSuffix = "";
+					const char *pszSuffix = GetAspectSuffix();
 
 					CUtlString strImage = CUtlString( "" ) + pszImage + pszSuffix;
 					m_pMapImage->SetImage( strImage.Get() );
@@ -237,7 +242,7 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 				KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
 				if ( pDescription )
 				{
-					const char *pszDescription = pDescription->GetString( NULL, "" );
+					const char *pszDescription = pDescription->GetString();
 					if ( pszDescription )
 					{
 						m_pMapDescriptionLabel->SetText( pszDescription );
