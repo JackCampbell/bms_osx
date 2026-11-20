@@ -2203,8 +2203,8 @@ bool CNPC_Xort::CreateBehaviors( void )
 // Purpose: 
 //-----------------------------------------------------------------------------
 CNPC_Xort::CNPC_Xort()
+	: m_nXortState( XORT_STATE_EVIL )
 {
-	m_nXortState = XORT_STATE_EVIL;
 	m_flNextPainSoundTime = 0;
 	m_nFearLevel = 0;
 	m_flDistToEnemy = 0;
