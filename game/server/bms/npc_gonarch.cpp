@@ -2755,16 +2755,6 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	case TAsk_GONARCH_ENTER_GOD_MODE:
-		m_bGodMode = true;
-		TaskComplete();
-		break;
-
-	case TAsk_GONARCH_LEAVE_GOD_MODE:
-		m_bGodMode = false;
-		TaskComplete();
-		break;
-
 	case TAsk_GONARCH_SIDESTEP_BALLSPIT:
 		{
 			bool bRight = random->RandomInt( 1, 100 ) > 50;
@@ -2787,6 +2777,16 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 				TaskFail( FAIL_NO_ROUTE );
 			}
 		}
+		break;
+
+	case TAsk_GONARCH_ENTER_GOD_MODE:
+		m_bGodMode = true;
+		TaskComplete();
+		break;
+
+	case TAsk_GONARCH_LEAVE_GOD_MODE:
+		m_bGodMode = false;
+		TaskComplete();
 		break;
 
 	case TAsk_GONARCH_GESTURE_ADD:
@@ -2817,7 +2817,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 			float flNearestDist = FLT_MAX;
 			while ( ( pEntity = GetNextTauntNode( pEntity ) ) != NULL )
 			{
-				float flDist = ( vecOrigin - pEntity->GetAbsOrigin() ).LengthSqr();
+				float flDist = vecOrigin.DistToSqr( pEntity->GetAbsOrigin() );
 				if ( flDist < flNearestDist )
 				{
 					flNearestDist = flDist;
@@ -2856,6 +2856,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 				}
 
 				TaskFail( "TAsk_GONARCH_GET_PATH_TO_TAUNTNODE - Unable to navigate to Taunt Node target!\n" );
+				break;
 			}
 		}
 		break;
@@ -2888,6 +2889,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 				}
 
 				TaskFail( "TAsk_GONARCH_GET_PATH_TO_TEABAG_POS - Unable to navigate to Taunt Node target!\n" );
+				break;
 			}
 		}
 		break;
@@ -2922,7 +2924,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 
 	case TAsk_GONARCH_GET_PATH_TO_Chase_TARGET:
 		{
-			if ( !m_hChaseTarget )
+			if ( m_hChaseTarget == NULL )
 			{
 				TaskFail( "Tried to find a path to NULL CHASE target!\n" );
 				break;
@@ -2957,6 +2959,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 				}
 
 				TaskFail( "Unable to navigate to CHASE target!\n" );
+				break;
 			}
 		}
 		break;
@@ -3037,7 +3040,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 
 	case TAsk_GONARCH_GET_PATH_TO_MAPA_CAVES:
 		{
-			if ( !m_hChaseTargetGonACave )
+			if ( m_hChaseTargetGonACave == NULL )
 			{
 				TaskFail( "Tried to find a path to NULL ChaseTargetGonACave target!\n" );
 				break;
@@ -3069,6 +3072,7 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 				}
 
 				TaskFail( "Unable to navigate to ChaseTargetGonACave target!\n" );
+				break;
 			}
 		}
 		break;
