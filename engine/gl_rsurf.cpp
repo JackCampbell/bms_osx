@@ -723,18 +723,21 @@ IMaterial *Shader_SetChainTextureState( IMatRenderContext *pRenderContext, Surfa
 		int nAlphaTest = (int) pSurfaceMaterial->IsAlphaTested();
 		int nNoCull = (int) pSurfaceMaterial->IsTwoSided();
 
-		IMaterial *pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
-		if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+		IMaterial *pDepthWriteMaterial;
+		switch ( DepthMode )
 		{
-			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
-		}
-		else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
-		{
-			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
-		}
-		else if ( DepthMode == DEPTH_MODE_SSA0 )
-		{
+		case DEPTH_MODE_SSA0:
 			pDepthWriteMaterial = g_pMaterialSSAODepthWrite[ nAlphaTest ][ nNoCull ];
+			break;
+		case DEPTH_MODE_GBUFFER_FAST:
+			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
+			break;
+		case DEPTH_MODE_GBUFFER_FAST2:
+			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
+			break;
+		default:
+			pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
+			break;
 		}
 
 		if ( nAlphaTest == 1 )
@@ -3549,17 +3552,17 @@ void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo,
 	{
 		R_SetupAreaBits( iForceViewLeaf, pVisData, pWaterReflectionHeight );
 
-		if ( nDepthMode == DEPTH_MODE_SHADOW )
+		switch ( nDepthMode )
 		{
+		case DEPTH_MODE_SHADOW:
 			R_RecursiveWorldNodeNoCull( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
-		}
-		else if ( nDepthMode == DEPTH_MODE_SSA0 )
-		{
+			break;
+		case DEPTH_MODE_SSA0:
 			R_RecursiveWorldNodeNoCullSky( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
-		}
-		else
-		{
+			break;
+		default:
 			R_RecursiveWorldNode( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
+			break;
 		}
 	}
 	else
@@ -4762,21 +4765,20 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext,
 				int nAlphaTest = (int) batch.pMaterial->IsAlphaTested();
 				int nNoCull = (int) batch.pMaterial->IsTwoSided();
 				IMaterial *pDepthWriteMaterial;
-				if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+				switch ( DepthMode )
 				{
-					pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
-				}
-				else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
-				{
-					pDepthWriteMaterial = g_pMaterialGBufferFast2[nAlphaTest][nNoCull];
-				}
-				else if ( DepthMode == DEPTH_MODE_SSA0 )
-				{
+				case DEPTH_MODE_SSA0:
 					pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull];
-				}
-				else
-				{
+					break;
+				case DEPTH_MODE_GBUFFER_FAST:
+					pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
+					break;
+				case DEPTH_MODE_GBUFFER_FAST2:
+					pDepthWriteMaterial = g_pMaterialGBufferFast2[nAlphaTest][nNoCull];
+					break;
+				default:
 					pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+					break;
 				}
 
 				if ( nAlphaTest == 1 )
