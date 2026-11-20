@@ -527,9 +527,12 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		DoMuzzleFlash();
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
+	if ( g_pGameRules->IsMultiplayer() )
 	{
-		ToggleIronSights();
+		if ( InIronsights() && Clip1() > 0 )
+		{
+			ToggleIronSights();
+		}
 	}
 
 #ifndef CLIENT_DLL
