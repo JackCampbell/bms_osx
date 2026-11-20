@@ -360,3 +360,13 @@ Objects: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win10/`.
 |---|---|---|---|
 | `win-r1-vphysics-win-fixes3` | `local_constraint_system.cpp`, `ivp_mindist_minimize.cxx`, `ivp_controller_raycast_car.cxx`, `ivp_sim_unit.cxx`, `ivu_quat.cxx` | **Landed** (`bc0407d54`): `local_constraint_system.cpp`, `ivp_sim_unit.cxx`, and `ivp_mindist_minimize.cxx` `p_minimize_FF` unguarded (+ `#line 464`); `ivp_mindist_minimize.cxx` `recalc_invalid_mindist` `#ifdef _MSC_VER` (`win-r1` exact) / `#else` (Linux `while(1)` without `pierce_counter`, `#line 228`/`#line 231`); `ivp_controller_raycast_car.cxx` & `ivu_quat.cxx` guarded `#ifdef _MSC_VER` (+ `#line`) | Unguarded patch regressed 2 Linux functions (`CalcSteeringForces` -712 B, `set_interpolate_smoothly` -373 B). Final live tree across all 5 TUs (`havana_constraints_linux32_{srv,}.mak` & `ivp_physics_linux32_{srv,}.mak`): **+2 exact, +3,098 B, 0 losses vs `vphysics_srv.so` (185/188 -> 187/188, 35,356 -> 38,454 B)**: `ivp_mindist_minimize.o` **18/20 -> 20/20 (100.0% FULL TU, 5,929 -> 9,027/9,027 B: `recalc_invalid_mindist` 481 B exact + `p_minimize_FF` 2,617 B exact; MSVC `CORE;` line numbers verified 100% identical to `win-r1`)**; `ivp_sim_unit.o` `seccmp` 2/2 identical (**56/56 FULL TU, 12,863 B**); `local_constraint_system.o` **32/33 unchanged (3,903/5,553 B)** with `apply_effector_PSI` strictly closer to retail (1,677 -> 1,650 vs 1,632 B, `tdiff` diffs 187 -> 159); `ivp_controller_raycast_car.o` `seccmp` 2/2 identical (**60/60 FULL TU, 8,946 B**); `ivu_quat.o` `seccmp` 2/2 identical (**19/19 FULL TU, 3,715 B**). |
 | `win-r1-headers-vector-isvalid-msvc` | `public/mathlib/vector.h` | **Landed** (`93d9fe331`), as written (`#ifdef _MSC_VER` / `#else` / `#endif`) | `seccmp` across 8 TUs in 4 makefiles (`mathlib_srv` 2: `mathlib_base`, `vmatrix`; `mathlib_nrm` 2; `vphysics_srv` 2: `physics_shadow`, `physics_object`; `engine_srv` 2: `Overlay`, `enginetrace`): **8/8 100% identical (0 diffs)**. |
+
+## Windows intake round 11 (2026-11-20, bms-win-r1 063ede1a5)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--rm --cpus 2`),
+`tier/seccmp.py`, and strict `fnmatch_named.py` vs `vphysics_srv.so`.
+Objects: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win11/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-vphysics-friction-dot` | `ivp/ivp_intern/ivp_friction.cxx` | **Landed** (`2e144a6cb`), unguarded as written | `seccmp` **2/2 100% identical (0 diffs)** across `ivp_physics_linux32_srv.mak` and `ivp_physics_linux32.mak`; strict vs `vphysics_srv.so` `ivp_friction.o` **90/90 exact (100.0% FULL TU, 25,176/25,176 B)** unchanged, 0 losses. |
