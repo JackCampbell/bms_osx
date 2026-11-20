@@ -46,6 +46,11 @@ PE = {'tier0': 'tier0/Release/tier0.dll', 'vstdlib': 'vstdlib/Release/vstdlib.dl
       'vphysics': 'vphysics/Release/vphysics.dll',
       'inputsystem': 'inputsystem/Release/inputsystem.dll',
       'stdshader_dx9': 'materialsystem/stdshaders/Release/stdshader_dx9.dll',
+      'dedicated': 'dedicated/Release/dedicated.dll',
+      'replay': 'replay/Release/replay.dll',
+      'soundemittersystem': 'soundemittersystem/Release/soundemittersystem.dll',
+      'scenefilecache': 'scenefilecache/Release/scenefilecache.dll',
+      'stdshader_dbg': 'materialsystem/stdshaders/Release/stdshader_dbg.dll',
       'shaderapiempty': 'materialsystem/shaderapiempty/Release/shaderapiempty.dll',
       'launcher': 'launcher/Release/launcher.dll',
       'vgui2': 'vgui2/src/Release/vgui2.dll',
@@ -56,10 +61,24 @@ PE = {'tier0': 'tier0/Release/tier0.dll', 'vstdlib': 'vstdlib/Release/vstdlib.dl
       'server': 'game/server/Release/server.dll',
       'client': 'game/client/Release/client.dll',
       'bms': 'launcher_main/Release/bms.exe',
-      'unitlib': 'unitlib/Release/unitlib.dll'}
-WIN_R2_MODS = {'shaderapiempty', 'launcher', 'vgui2', 'vguimatsurface', 'ServerBrowser',
-               'GameUI', 'engine', 'server', 'client', 'bms', 'unitlib'}
-EXTRA_WIN = {'bms': 'bms.exe', 'unitlib': 'bin/unitlib.dll'}
+      'unitlib': 'unitlib/Release/unitlib.dll',
+      'bsppack': 'utils/bsppack/Release/bsppack.dll',
+      'unicode': 'unicode/Release/unicode.dll',
+      'vvis': 'utils/vvis_launcher/Release/vvis.exe',
+      'vrad': 'utils/vrad_launcher/Release/vrad.exe',
+      'captioncompiler': 'utils/captioncompiler/Release/captioncompiler.exe',
+      'bspzip': 'utils/bspzip/Release/bspzip.exe',
+      'vpk': 'utils/vpk/Release/vpk.exe',
+      'mdllib': 'mdllib/Release/mdllib.dll'}
+WIN_R2_MODS = {'dedicated', 'replay', 'soundemittersystem', 'scenefilecache', 'stdshader_dbg',
+               'shaderapiempty', 'launcher', 'vgui2', 'vguimatsurface', 'ServerBrowser',
+               'GameUI', 'engine', 'server', 'client', 'bms', 'unitlib',
+               'bsppack', 'unicode', 'vvis', 'vrad', 'captioncompiler', 'bspzip', 'vpk', 'mdllib'}
+EXTRA_WIN = {'bms': 'bms.exe', 'unitlib': 'bin/unitlib.dll',
+             'bsppack': 'bin/bsppack.dll', 'unicode': 'bin/unicode.dll',
+             'vvis': 'bin/vvis.exe', 'vrad': 'bin/vrad.exe',
+             'captioncompiler': 'bin/captioncompiler.exe', 'bspzip': 'bin/bspzip.exe',
+             'vpk': 'bin/vpk.exe', 'mdllib': 'bin/mdllib.dll'}
 LIBS = ['tier1/Release/tier1.lib', 'mathlib/Release/mathlib.lib', 'interfaces/Release/interfaces.lib',
         'tier2/Release/tier2.lib', 'tier3/Release/tier3.lib', 'bitmap/Release/bitmap.lib',
         'appframework/Release/appframework.lib', 'vpklib/Release/vpklib.lib', 'vtf/Release/vtf.lib',
@@ -75,8 +94,8 @@ LIMIT = 64
 STL = ('std::', 'Concurrency::', 'stdext::')
 FUNCLET = ('__ehhandler$', '__unwindfunclet$', '__catch$')
 THUNK = re.compile(r'^(_ZT[hvc]|\?.*@@[GHOPWX](?:[0-9]|[A-P]+@)[AB])')
-CONF = {('pe', 'exact'): 1.0, ('pe', 'order'): 0.97, ('pe', 'slot'): 0.9, ('pe', 'slot-shift'): 0.8,
-        ('lib', 'exact'): 0.99, ('lib', 'near'): 0.95}
+CONF = {('pe', 'exact'): 1.0, ('pe', 'order'): 0.97, ('pe', 'slot'): 0.9, ('pe', 'slot-size'): 0.85,
+        ('pe', 'slot-shift'): 0.8, ('lib', 'exact'): 0.99, ('lib', 'near'): 0.95}
 
 
 # ---------------------------------------------------------------- our functions
@@ -334,6 +353,10 @@ def resolve(R, funcs):
     starts = sorted(R.all_starts)
     pa = sorted((funcs[i]['va'], va) for i, (va, _) in acc.items() if funcs[i]['src'] == 'pe')
     pva = [funcs[i]['va'] for i in pe]
+    def _sz_ok(osz, rsz, mult=1.8, pad=64):
+        if not rsz or not osz:
+            return True
+        return max(osz, rsz) <= max(min(osz, rsz) * mult, min(osz, rsz) + pad)
     for (a1, r1), (a2, r2) in zip(pa, pa[1:]):
         if r2 <= r1:
             continue
@@ -342,8 +365,20 @@ def resolve(R, funcs):
         if not ours or len(ours) != len(theirs) or any(i in acc for i in ours):
             continue
         how = 'slot' if r1 - a1 == r2 - a2 else 'slot-shift'
-        for i, va in zip(ours, theirs):
-            acc[i] = (va, how)
+        if len(ours) == 1:
+            acc[ours[0]] = (theirs[0], how)
+            continue
+        rszs = [R.all_starts.get(va) or R.size.get(va) or 0 for va in theirs]
+        oszs = [funcs[i]['size'] for i in ours]
+        if all(_sz_ok(o, r) for o, r in zip(oszs, rszs)):
+            for i, va in zip(ours, theirs):
+                acc[i] = (va, how)
+        else:
+            # Multi-function gap with swapped/rotated source order: accept only a unique tight size bijection
+            cands = [[va for va, r in zip(theirs, rszs) if _sz_ok(o, r, 1.25, 32)] for o in oszs]
+            if all(len(c) == 1 for c in cands) and len({c[0] for c in cands}) == len(ours):
+                for i, c in zip(ours, cands):
+                    acc[i] = (c[0], 'slot-size')
     tu_at = collections.defaultdict(list)
     for i, (va, how) in acc.items():
         if funcs[i]['src'] == 'lib' and how == 'exact':
@@ -497,6 +532,37 @@ def build(mod, libs, namer, log):
     for va, names in conflicts:
         changes.append((va, 'conflict', ';'.join(r[1] for r in rows.get(va, [])), ' | '.join(names), ''))
     ch['conflict'] = len(conflicts)
+    # Apply hand-verified Windows corrections (corrections/w2_hand.tsv)
+    hp = os.path.join(HERE, 'corrections', 'w2_hand.tsv')
+    if os.path.exists(hp):
+        hand_rows = []
+        for line in open(hp):
+            if line.startswith('#') or not line.strip():
+                continue
+            f = line.rstrip('\n').split('\t')
+            if len(f) >= 4 and f[0] == mod:
+                hand_rows.append((int(f[1], 16), f[2], f[3]))
+        for hva, hname, hwhy in hand_rows:
+            hk = namer.key(hname)
+            cur = out.get(hva)
+            if cur and any(namer.key(r[1]) == hk and r[4] in ('w2-pe-exact', 'w2-pe-order') for r in cur):
+                ch['hand-agree'] += 1
+                continue
+            for ova in list(out):
+                if ova == hva:
+                    continue
+                keep = [r for r in out[ova] if namer.key(r[1]) != hk]
+                if len(keep) != len(out[ova]):
+                    ch['hand-moved'] += len(out[ova]) - len(keep)
+                    if keep:
+                        out[ova] = keep
+                    else:
+                        del out[ova]
+            sz = R.size.get(hva) or R.all_starts.get(hva) or (int(cur[0][2]) if cur else 0)
+            ev = f'w2_hand.tsv: {hwhy}' + (('; was ' + ' / '.join(f'{r[1]} ({r[3]} {r[4]})' for r in cur)) if cur else '')
+            out[hva] = [[f'0x{hva:08x}', hname, str(sz), '0.99', 'w2-hand', ev]]
+            ch['hand'] += 1
+            changes.append((hva, 'hand', ';'.join(r[1] for r in cur or []), hname, 'w2-hand'))
     mp = os.path.join(OUTD, f'{mod}.win.map.{TAG}')
     rm = os.path.join(OUTD, f'{mod}.win.retail.map.{TAG}')
     with open(mp, 'w') as fp, open(rm, 'w') as fr:
