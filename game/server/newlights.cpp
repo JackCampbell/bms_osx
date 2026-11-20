@@ -19,7 +19,7 @@ CBaseEntity *selectedNewLight = NULL;
 
 ConVar nr_light_spot_bbox_optimizie( "nr_light_spot_bbox_optimizie", "2", 0, "Default: 2 0 - 3  (1 is broken)  (3: nuclear RED BUTTON)", true, 0.0f, true, 3.0f );
 
-ConVar nr_light_spot_mesh_volumesize_large( "nr_light_spot_mesh_volumesize_large", "0", 0 );
+ConVar nr_light_spot_mesh_volumesize_large( "nr_light_spot_mesh_volumesize_large", "0", 0, "" );
 
 ConVar nr_light_settings_transition_exp( "nr_light_settings_transition_exp", "2", 0, "min 1" );
 
@@ -76,21 +76,22 @@ void CC_NewLight_Picker_selection_clear()
 
 void CC_NewLight_Picker_print_Selection()
 {
-	if ( !selectedNewLight )
+	if ( selectedNewLight )
+	{
+		const char *pszType = "NULL";
+		if ( selectedNewLight->ClassMatches( "newlight_point" ) )
+			pszType = "New Point Light";
+		if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
+			pszType = "New Spot Light";
+
+		const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
+		Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
+			vecOrigin.x, vecOrigin.y, vecOrigin.z );
+	}
+	else
 	{
 		Msg( "LightEditor>> Selected Light - NONE" );
-		return;
 	}
-
-	const char *pszType = "NULL";
-	if ( selectedNewLight->ClassMatches( "newlight_point" ) )
-		pszType = "New Point Light";
-	if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
-		pszType = "New Spot Light";
-
-	const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
-	Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
-		vecOrigin.x, vecOrigin.y, vecOrigin.z );
 }
 
 static ConCommand le_editor_selection_clear( "le_editor_selection_clear", CC_NewLight_Picker_selection_clear, "Clears Light Selection", FCVAR_CHEAT );
@@ -254,7 +255,8 @@ void CNewLightDir::Spawn()
 		Msg( "<<----WORLDBOUNDS---->> %g %g %g -- %g %g %g \n", vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 		m_vecBounds_Min = vecMins;
 		m_vecBounds_Max = vecMaxs;
-		m_bBoundsReady = true;
+		if ( !m_bBoundsReady )
+			m_bBoundsReady.GetForModify() = true;
 	}
 
 	lightName = GetEntityName();
@@ -332,19 +334,20 @@ void CNewLightDir::ChangeSettingsGodRays( CGodRaysSettings *pSettings )
 
 void CNewLightDir::ThinkGodRays()
 {
-	if ( !m_pTargetSettings )
-		return;
-
-	m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
-	m_StartSettings.ChangeDir( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-	if ( m_flTransitionFraction <= 1.0f )
+	if ( m_pTargetSettings )
 	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		return;
-	}
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+		m_StartSettings.ChangeDir( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
+		if ( m_flTransitionFraction <= 1.0f )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			return;
+		}
 
-	m_pTargetSettings = NULL;
-	m_flTransitionStart = 0;
+		m_pTargetSettings = NULL;
+		m_flTransitionStart = 0;
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -380,7 +383,8 @@ void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTa
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
 	{
-		pLight->m_bEnabled = pTarget->m_bEnabled;
+		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
+			pLight->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
 		pLight->m_iStyle = Lerp( flFraction, m_iStyle, pTarget->m_iStyle );
 	}
 
@@ -400,7 +404,8 @@ void chLightsSettings_t::Change( CNewLightSpot *pLight, chLightsSettings_t *pTar
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
 	{
-		pLight->m_bEnabled = pTarget->m_bEnabled;
+		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
+			pLight->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
 		pLight->m_iStyle = Lerp( flFraction, m_iStyle, pTarget->m_iStyle );
 	}
 
@@ -474,7 +479,10 @@ void GodRaysSettings_t::ChangePoint( CNewLightPoint *pLight, GodRaysSettings_t *
 {
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
-		pLight->m_bEnableGodRays = pTarget->m_bEnableGodRays;
+	{
+		if ( pLight->m_bEnableGodRays != pTarget->m_bEnableGodRays )
+			pLight->m_bEnableGodRays.GetForModify() = pTarget->m_bEnableGodRays;
+	}
 
 	pLight->m_fDensity = Lerp( flFraction, m_fDensity, pTarget->m_fDensity );
 	pLight->m_fWeight = Lerp( flFraction, m_fWeight, pTarget->m_fWeight );
@@ -1405,6 +1413,8 @@ void CNewLightSpot::ThinkLight()
 //-----------------------------------------------------------------------------
 // CGodRaysSettings
 //-----------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( godrays_settings, CGodRaysSettings );	// sizeof 928
+
 BEGIN_DATADESC( CGodRaysSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetGodRays" ),	// +0x36c
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x370
@@ -1422,8 +1432,6 @@ BEGIN_DATADESC( CGodRaysSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.m_tColorRays, FIELD_COLOR32, "ColorRays" ),	// +0x39c
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( godrays_settings, CGodRaysSettings );	// sizeof 928
 
 CGodRaysSettings::CGodRaysSettings()
 {
@@ -1465,6 +1473,8 @@ void CGodRaysSettings::InputApplySettings( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 // CNewLightsSettings
 //-----------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( newLights_settings, CNewLightsSettings );	// sizeof 940
+
 BEGIN_DATADESC( CNewLightsSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetNewLightEntity" ),	// +0x370
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x374
@@ -1484,8 +1494,6 @@ BEGIN_DATADESC( CNewLightsSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.angularFallOff, FIELD_FLOAT, "angularFallOff" ),	// +0x3a8
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( newLights_settings, CNewLightsSettings );	// sizeof 940
 
 CNewLightsSettings::CNewLightsSettings()
 {
