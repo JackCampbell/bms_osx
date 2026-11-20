@@ -226,7 +226,6 @@ struct NIHI_TELEPROP_PROP_VARIANT_t
 {
 	NIHI_TELEPROP_PROP_VARIANT_t() {}
 	NIHI_TELEPROP_PROP_VARIANT_t( const NIHI_TELEPROP_PROP_VARIANT_t &src ) { fWeight = src.fWeight; iszModel = src.iszModel; iszPortalModel = src.iszPortalModel; fPortalScale = src.fPortalScale; }
-	~NIHI_TELEPROP_PROP_VARIANT_t() {}
 
 	float		fWeight;
 	string_t	iszModel;

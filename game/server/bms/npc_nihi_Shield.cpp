@@ -618,48 +618,48 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	static ConVarRef sk_nihi_vs_move_speed_x( "sk_nihi_vs_move_speed_x" );
 	static ConVarRef sk_nihi_vs_move_speed_y( "sk_nihi_vs_move_speed_y" );
 
-	if ( !m_pEnemy )
-		return;
-
-	QAngle angCurrent = GetAbsAngles();
-	CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
-
-	Vector vecToEnemy;
-	VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
-	VectorNormalize( vecToEnemy );
-
-	QAngle angFacing;
-	Vector vecFacing = vec3_origin;
-	if ( bMove )
+	if ( m_pEnemy )
 	{
-		Vector vecCurrent = vecFacing;
-		AngleVectors( angCurrent, &vecCurrent );
-		VectorNormalize( vecCurrent );
+		QAngle angCurrent = GetAbsAngles();
+		CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
 
-		vecFacing = vecToEnemy - vecCurrent;
-		float flDist = vecFacing.Length();
-		VectorNormalize( vecFacing );
+		Vector vecToEnemy;
+		VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
+		VectorNormalize( vecToEnemy );
 
-		float flStep = sk_nihi_vs_move_speed_x.GetFloat();
-		if ( flDist <= flStep )
+		QAngle angFacing;
+		Vector vecFacing = vec3_origin;
+		if ( bMove )
 		{
-			flStep = flDist;
+			Vector vecCurrent = vecFacing;
+			AngleVectors( angCurrent, &vecCurrent );
+			VectorNormalize( vecCurrent );
+
+			vecFacing = vecToEnemy - vecCurrent;
+			float flDist = vecFacing.Length();
+			VectorNormalize( vecFacing );
+
+			float flStep = sk_nihi_vs_move_speed_x.GetFloat();
+			if ( flDist <= flStep )
+			{
+				flStep = flDist;
+			}
+
+			vecFacing = vecFacing * flStep + vecCurrent;
+			vecFacing = vecFacing.Normalized();
+			VectorAngles( vecFacing, angFacing );
+		}
+		else
+		{
+			VectorAngles( vecToEnemy, angFacing );
 		}
 
-		vecFacing = vecFacing * flStep + vecCurrent;
-		vecFacing = vecFacing.Normalized();
-		VectorAngles( vecFacing, angFacing );
-	}
-	else
-	{
-		VectorAngles( vecToEnemy, angFacing );
-	}
+		Vector vecOffset = vecFacing * sk_nihi_vs_attach_offset_x.GetFloat();
+		Vector vecNewPos = pCenter->GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
 
-	Vector vecOffset = vecFacing * sk_nihi_vs_attach_offset_x.GetFloat();
-	Vector vecNewPos = pCenter->GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
-
-	SetAbsOrigin( vecNewPos );
-	SetAbsAngles( angFacing );
+		SetAbsOrigin( vecNewPos );
+		SetAbsAngles( angFacing );
+	}
 }
 
 //-----------------------------------------------------------------------------
