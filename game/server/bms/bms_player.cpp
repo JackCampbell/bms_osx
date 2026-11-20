@@ -4039,7 +4039,7 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 	}
 
-	m_iSpawnCounter = m_iSpawnCounter ^ 1;
+	m_iSpawnCounter = !m_iSpawnCounter;
 	m_bAllowInstantSpawn = false;
 
 	ClearZoomOwner();
@@ -4058,7 +4058,7 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
 	{
-		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * ( GetModelScale() * GetModelScale() ) );
+		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * GetModelScale() * GetModelScale() );
 	}
 
 	if ( g_pGameRules->IsMultiplayer() )
@@ -4084,13 +4084,12 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+		// Spawn protection
+		float flProtectionTime = player_respawn_protection_time.GetFloat();
+		m_PainSoundTimer.Start( flProtectionTime );
+		SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
+		SetRenderMode( kRenderTransColor );
 	}
-
-	// Spawn protection
-	float flProtectionTime = player_respawn_protection_time.GetFloat();
-	m_PainSoundTimer.Start( flProtectionTime );
-	SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
-	SetRenderMode( kRenderTransColor );
 }
 
 //-----------------------------------------------------------------------------
@@ -4351,9 +4350,10 @@ void CBlackMesaPlayer::EquipSuit( bool bPlayEffects )
 
 	BaseClass::EquipSuit();
 
-	if ( bPlayEffects && g_pGameRules && !g_pGameRules->IsMultiplayer() )
+	if ( bPlayEffects )
 	{
-		StartAdmireGlovesAnimation();
+		if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+			StartAdmireGlovesAnimation();
 	}
 
 	OnAutoRunChanged( sv_always_run.GetBool() );

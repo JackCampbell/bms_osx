@@ -332,7 +332,7 @@ public:
 	CNetworkArray( bool, m_bPlayerDominated, MAX_PLAYERS+1 );
 	CNetworkArray( bool, m_bPlayerDominatingMe, MAX_PLAYERS+1 );
 	CNetworkQAngleXYZ( m_angEyeAngles );
-	CNetworkVar( unsigned char, m_iSpawnCounter );
+	CNetworkVar( bool, m_iSpawnCounter );
 	float					m_flSpawnTime;
 	CNetworkVar( float, m_flLastTimeHitEnemyPlayer );
 	CNetworkVar( bool, m_bIsSprinting );
