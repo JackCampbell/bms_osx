@@ -28,7 +28,8 @@ TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 LINUX = os.path.join(TREE, 'devtools', 'bytematch', 'bms', 'linux')
 sys.path.insert(0, LINUX)
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so'
-IMAGE = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
+IMAGE_AMD64 = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0'
+IMAGE_I386 = 'registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0'
 CONTAINER = 'bms-cb-ai-r3-scout'
 OBJ = os.path.join(TREE, 'game', 'server', 'obj_cbai')
 DEC = '/Volumes/Expansion/mac-ports/blackmesa-work/cb-ai/ghidra/dec'
@@ -50,39 +51,67 @@ def select(args):
     return out
 
 
-def ensure_container():
-    r = subprocess.run(['docker', 'inspect', '-f', '{{.State.Running}}', CONTAINER],
-                       capture_output=True, text=True)
-    if r.stdout.strip() == 'true':
-        return
-    subprocess.run(['docker', 'rm', '-f', CONTAINER], capture_output=True)
-    subprocess.check_call(['docker', 'run', '-d', '--name', CONTAINER, '--platform', 'linux/amd64',
-                           '--cpus', os.environ.get('CPUS', '2'),
-                           '-v', f'{TREE}:/workspace/src',
-                           '-v', f'{LINUX}/fake_cpuinfo:/proc/cpuinfo:ro',
-                           IMAGE, 'sleep', 'infinity'], stdout=subprocess.DEVNULL)
+def _docker_run(name, image, workdir, bash_cmd):
+    cpus = os.environ.get('CPUS', '2')
+    return subprocess.run(
+        ['docker', 'run', '--rm', '--name', name, '--platform', 'linux/amd64',
+         '--cpus', cpus,
+         '-v', f'{TREE}:/workspace/src',
+         '-v', f'{LINUX}/fake_cpuinfo:/proc/cpuinfo:ro',
+         '-w', workdir, image, 'bash', '-c', bash_cmd],
+        capture_output=True, text=True)
+
+
+def _run_compile_script(script_rel, stems, jobs, tag):
+    fastas = os.environ.get('FASTAS', '1') != '0'
+    pid = os.getpid()
+    cc_image = IMAGE_AMD64 if fastas else IMAGE_I386
+    r = _docker_run(
+        f'bms-cb-ai-r3-{tag}-cc-{pid}', cc_image, '/workspace/src/game/server',
+        f'tr "\\n" "\\0" < {script_rel} | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"')
+    if fastas and stems:
+        as_script = os.path.join(OBJ, f'as_{tag}_{pid}.sh')
+        as_rel = f'obj_cbai/as_{tag}_{pid}.sh'
+        with open(as_script, 'w') as fh:
+            for st in stems:
+                fh.write(f'[ -f obj_cbai/{st}.s ] && as --32 -o obj_cbai/{st}.o obj_cbai/{st}.s && rm -f obj_cbai/{st}.s\n')
+        _docker_run(
+            f'bms-cb-ai-r3-{tag}-as-{pid}', IMAGE_I386, '/workspace/src/game/server',
+            f'tr "\\n" "\\0" < {as_rel} | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"')
+        try:
+            os.remove(as_script)
+        except FileNotFoundError:
+            pass
+    return r
 
 
 def build(files):
-    ensure_container()
     os.makedirs(OBJ, exist_ok=True)
     jobs = int(os.environ.get('JOBS', '2'))
+    fastas = os.environ.get('FASTAS', '1') != '0'
     lines = []
+    stems = []
     for f in files:
         o = objname(f)
-        lines.append(f'{CMD} -o obj_cbai/{o} -c /workspace/src/game/server/../../{f} '
-                     f'> obj_cbai/{o[:-2]}.log 2>&1 || echo "FAILED {f}"')
+        st = o[:-2]
+        stems.append(st)
+        if fastas:
+            lines.append(f'{CMD} -S -o obj_cbai/{st}.s /workspace/src/game/server/../../{f} '
+                         f'> obj_cbai/{st}.log 2>&1 || echo "FAILED {f}"')
+        else:
+            lines.append(f'{CMD} -o obj_cbai/{o} -c /workspace/src/game/server/../../{f} '
+                         f'> obj_cbai/{st}.log 2>&1 || echo "FAILED {f}"')
     script = os.path.join(OBJ, 'build.sh')
     with open(script, 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
     for f in files:
-        try:
-            os.remove(os.path.join(OBJ, objname(f)))
-        except FileNotFoundError:
-            pass
-    r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
-                        f'tr "\\n" "\\0" < obj_cbai/build.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
-                       capture_output=True, text=True)
+        st = objname(f)[:-2]
+        for ext in ('.o', '.s'):
+            try:
+                os.remove(os.path.join(OBJ, st + ext))
+            except FileNotFoundError:
+                pass
+    r = _run_compile_script('obj_cbai/build.sh', stems, jobs, 'build')
     failed = [l for l in r.stdout.splitlines() if l.startswith('FAILED')]
     for l in failed:
         f = l.split()[1]
@@ -102,32 +131,39 @@ def manifest_tus():
     return by
 
 
-def our_functions(f):
+def our_functions(f, refs=True):
     import fnmatch_named as fm
     p = os.path.join(OBJ, objname(f))
     if not os.path.exists(p):
         return None
-    return fm.obj_functions(p)
+    return fm.obj_functions(p, refs=refs)
 
 
-_ALL = None
+_ALL = {}
 
 
-def all_functions():
+def all_functions(refs=True):
     """name -> function over every lane object (functions the manifest puts in a neighbouring TU)."""
-    global _ALL
-    if _ALL is None:
-        _ALL = {}
+    if refs not in _ALL:
+        d = {}
         for f in FILES:
-            for fn in our_functions(f) or []:
-                _ALL.setdefault(fn['name'], fn)
-    return _ALL
+            for fn in our_functions(f, refs=refs) or []:
+                d.setdefault(fn['name'], fn)
+        _ALL[refs] = d
+    return _ALL[refs]
 
 
-def status_rows(R, f, mfuncs):
+def _check_exact(R, fn, addr, rb, strict=True):
     import fnmatch_named as fm
-    ours = our_functions(f)
-    by = dict(all_functions())
+    if strict:
+        return fm.strict_exact(R, fn, addr, rb)
+    return fn['size'] == len(rb) and fm.masked_eq(rb, fn['code'], fn['mask'])
+
+
+def status_rows(R, f, mfuncs, strict=True):
+    import fnmatch_named as fm
+    ours = our_functions(f, refs=strict)
+    by = dict(all_functions(refs=strict))
     for fn in ours or []:
         by[fn['name']] = fn
     rows = []
@@ -136,22 +172,31 @@ def status_rows(R, f, mfuncs):
         st = 'missing'
         if fn is not None:
             rb = fm.retail_bytes(R, m['srv'], m['size'])
-            if fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+            if _check_exact(R, fn, m['srv'], rb, strict=strict):
                 st = 'exact'
+            elif strict and fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                tbad, _ = fm.target_misses(R, fn, m['srv'], rb)
+                lbad = fm.literal_misses(R, fn, rb)
+                parts = []
+                if tbad:
+                    parts.append(f'tgt:{len(tbad)}')
+                if lbad:
+                    parts.append(f'lit:{len(lbad)}')
+                st = f"strict_miss({','.join(parts)})"
             else:
                 st = f"diff({fn['size']}/{m['size']} {fm.classify(fn['code'], rb)})"
         rows.append((m, st))
     return rows, ours is not None
 
 
-def match(files, jsonpath=None):
+def match(files, jsonpath=None, strict=True):
     import fnmatch_named as fm
-    R = fm.load_retail(RETAIL)
+    R = fm.load_retail(RETAIL, targets=strict)
     mt = manifest_tus()
     tot = collections.Counter()
     out = {}
     for f in files:
-        rows, built = status_rows(R, f, mt[f])
+        rows, built = status_rows(R, f, mt[f], strict=strict)
         n = len(rows); nb = sum(m['size'] for m, _ in rows)
         ex = [m for m, s in rows if s == 'exact']
         pres = [m for m, s in rows if s != 'missing']
@@ -163,20 +208,21 @@ def match(files, jsonpath=None):
         flag = 'FULL' if full else ('    ' if built else 'NOBJ')
         print(f"{flag} {len(ex):4}/{n:<4} {eb:7}/{nb:<7} present={len(pres):4}  {f}")
     pct = lambda a, b: 100.0 * a / b if b else 0
-    print(f"TOTAL functions {tot['ex']}/{tot['n']} ({pct(tot['ex'], tot['n']):.1f}%) "
+    mode = 'STRICT' if strict else 'OLD'
+    print(f"TOTAL [{mode}] functions {tot['ex']}/{tot['n']} ({pct(tot['ex'], tot['n']):.1f}%) "
           f"bytes {tot['eb']}/{tot['nb']} ({pct(tot['eb'], tot['nb']):.1f}%) "
           f"full TUs {tot['full']}/{tot['tus']}")
     if jsonpath:
         json.dump(out, open(jsonpath, 'w'), indent=1)
 
 
-def todo(files, show_all):
+def todo(files, show_all, strict=True):
     import fnmatch_named as fm
-    R = fm.load_retail(RETAIL)
+    R = fm.load_retail(RETAIL, targets=strict)
     mt = manifest_tus()
     for f in files:
         print('==', f)
-        rows, _ = status_rows(R, f, mt[f])
+        rows, _ = status_rows(R, f, mt[f], strict=strict)
         for m, s in rows:
             if s == 'exact' and not show_all:
                 continue
@@ -188,26 +234,31 @@ def variants(f, pattern, sources):
     import re
     import shutil
     import fnmatch_named as fm
-    ensure_container()
     d = os.path.dirname(os.path.join(TREE, f))
     stem = os.path.splitext(os.path.basename(f))[0]
+    fastas = os.environ.get('FASTAS', '1') != '0'
     tmp = []
     lines = []
+    stems = []
     for i, src in enumerate(sources):
         name = f'{stem}__v{i}.cpp'
         shutil.copy(src, os.path.join(d, name))
         rel = os.path.relpath(os.path.join(d, name), TREE)
-        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'__{stem}_v{i}.o')))
-        lines.append(f'{CMD} -o obj_cbai/__{stem}_v{i}.o -c /workspace/src/game/server/../../{rel} '
-                     f'> obj_cbai/__{stem}_v{i}.log 2>&1 || echo "FAILED {i}"')
+        vst = f'__{stem}_v{i}'
+        stems.append(vst)
+        tmp.append((src, os.path.join(d, name), os.path.join(OBJ, f'{vst}.o')))
+        if fastas:
+            lines.append(f'{CMD} -S -o obj_cbai/{vst}.s /workspace/src/game/server/../../{rel} '
+                         f'> obj_cbai/{vst}.log 2>&1 || echo "FAILED {i}"')
+        else:
+            lines.append(f'{CMD} -o obj_cbai/{vst}.o -c /workspace/src/game/server/../../{rel} '
+                         f'> obj_cbai/{vst}.log 2>&1 || echo "FAILED {i}"')
     os.makedirs(OBJ, exist_ok=True)
     with open(os.path.join(OBJ, f'variants_{stem}.sh'), 'w') as fh:
         fh.write('\n'.join(lines) + '\n')
     jobs = int(os.environ.get('JOBS', '3'))
-    r = subprocess.run(['docker', 'exec', '-w', '/workspace/src/game/server', CONTAINER, 'bash', '-c',
-                        f'tr "\\n" "\\0" < obj_cbai/variants_{stem}.sh | xargs -0 -P{jobs} -I{{}} bash -c "{{}}"'],
-                       capture_output=True, text=True)
-    R = fm.load_retail(RETAIL)
+    _run_compile_script(f'obj_cbai/variants_{stem}.sh', stems, jobs, f'var-{stem}')
+    R = fm.load_retail(RETAIL, targets=True)
     rx = re.compile(pattern)
     for i, (src, copy, obj) in enumerate(tmp):
         os.remove(copy)
@@ -215,14 +266,16 @@ def variants(f, pattern, sources):
             print(f'{src}: FAILED')
             continue
         res = []
-        for fn in fm.obj_functions(obj):
+        for fn in fm.obj_functions(obj, refs=True):
             if not rx.search(fn['name']):
                 continue
             st = 'missing'
             for addr, size in R['names'].get(fn['name'], []):
                 rb = fm.retail_bytes(R, addr, size)
-                if size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                if fm.strict_exact(R, fn, addr, rb):
                     st = 'exact'
+                elif size == fn['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                    st = 'strict_miss'
                 else:
                     n = min(size, fn['size'])
                     bad = sum(1 for k in range(n) if rb[k] != fn['code'][k] and fn['mask'][k])
@@ -243,14 +296,17 @@ def main():
         ok = build(select(rest))
         sys.exit(0 if ok else 1)
     elif cmd == 'match':
+        strict = '--old' not in rest
+        rest = [x for x in rest if x != '--old']
         jp = None
         if rest[:1] == ['--json']:
             jp, rest = rest[1], rest[2:]
-        match(select(rest), jp)
+        match(select(rest), jp, strict=strict)
     elif cmd == 'todo':
         show = '-a' in rest
-        rest = [x for x in rest if x != '-a']
-        todo(select(rest), show)
+        strict = '--old' not in rest
+        rest = [x for x in rest if x not in ('-a', '--old')]
+        todo(select(rest), show, strict=strict)
     elif cmd == 'diff':
         f = select(rest[:1])[0]
         subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
@@ -261,24 +317,24 @@ def main():
                          os.path.join(HERE, 'tdiff.py'), RETAIL, os.path.join(OBJ, objname(f))] + rest[1:])
     elif cmd == 'rmiss':
         import fnmatch_named as fm
-        R = fm.load_retail(RETAIL)
+        R = fm.load_retail(RETAIL, targets=True)
         mt = manifest_tus()
         names = []
         for f in select(rest):
-            rows, _ = status_rows(R, f, mt[f])
+            rows, _ = status_rows(R, f, mt[f], strict=True)
             names += ['^' + re.escape(m['name']) + '$' for m, s in rows if s != 'exact' and m['phase'] != 'startup']
         if names:
             subprocess.call([os.path.join(TREE, 'devtools/bytematch/.venv-bms/bin/python'),
                              os.path.join(HERE, '..', 'server', 'rdis.py'), '--max', '500'] + names)
     elif cmd == 'dec':
         import fnmatch_named as fm
-        R = fm.load_retail(RETAIL)
+        R = fm.load_retail(RETAIL, targets=True)
         mt = manifest_tus()
         show = '-a' in rest
         rest = [x for x in rest if x != '-a']
         os.makedirs(DEC, exist_ok=True)
         for f in select(rest):
-            rows, _ = status_rows(R, f, mt[f])
+            rows, _ = status_rows(R, f, mt[f], strict=True)
             stem = os.path.splitext(os.path.basename(f))[0]
             lst = os.path.join(DEC, stem + '.lst')
             with open(lst, 'w') as fh:
@@ -292,21 +348,25 @@ def main():
     elif cmd == 'vmatch':
         # vmatch <tu> <obj.o ...>: score variant objects against the TU's retail functions
         import fnmatch_named as fm
-        R = fm.load_retail(RETAIL)
+        R = fm.load_retail(RETAIL, targets=True)
         f = select(rest[:1])[0]
         mfuncs = manifest_tus()[f]
-        base, _ = status_rows(R, f, mfuncs)
+        base, _ = status_rows(R, f, mfuncs, strict=True)
         base = {m['name']: s for m, s in base}
         for obj in rest[1:]:
-            ours = {fn['name']: fn for fn in fm.obj_functions(obj)}
+            ours = {fn['name']: fn for fn in fm.obj_functions(obj, refs=True)}
             ex, moved = 0, []
             for m in mfuncs:
-                fn = ours.get(m['name']) or all_functions().get(m['name'])
+                fn = ours.get(m['name']) or all_functions(refs=True).get(m['name'])
                 st = 'missing'
                 if fn is not None:
                     rb = fm.retail_bytes(R, m['srv'], m['size'])
-                    st = 'exact' if fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']) \
-                        else f"diff({fn['size']}/{m['size']})"
+                    if fm.strict_exact(R, fn, m['srv'], rb):
+                        st = 'exact'
+                    elif fn['size'] == m['size'] and fm.masked_eq(rb, fn['code'], fn['mask']):
+                        st = 'strict_miss'
+                    else:
+                        st = f"diff({fn['size']}/{m['size']})"
                 ex += st == 'exact'
                 if (st == 'exact') != (base[m['name']] == 'exact') or (st != 'exact' and st[:12] != base[m['name']][:12]):
                     moved.append(f"   {base[m['name']][:16]:16} -> {st:16} {m['dem'][:70]}")
