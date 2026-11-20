@@ -272,15 +272,17 @@ int CNPC_AlienGrunt::SelectSchedule()
 
 void CNPC_AlienGrunt::StartTask( Task_t const* a0 )
 {
-	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && a0->iTask == TASK_MOVE_AWAY_PATH )
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) )
 	{
-		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
-		BaseClass::StartTask( &task );
+		if ( a0->iTask == TASK_MOVE_AWAY_PATH )
+		{
+			Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+			BaseClass::StartTask( &task );
+			return;
+		}
 	}
-	else
-	{
-		BaseClass::StartTask( a0 );
-	}
+
+	BaseClass::StartTask( a0 );
 }
 
 void CNPC_AlienGrunt::RunTask( Task_t const* a0 )

@@ -236,7 +236,8 @@ public:
 		if ( !pAttacker || !pAttacker->IsPlayer() )
 			return;
 
-		if ( GetEnemy() && !GetEnemy()->IsPlayer() )
+		if ( GetEnemy() )
+		if ( !GetEnemy()->IsPlayer() )
 			return;
 
 		if ( IsProvokedForever() )

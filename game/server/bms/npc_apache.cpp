@@ -408,7 +408,8 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			m_flGoalRollDmg = random->RandomFloat( 10, 30 );
 		}
 
-		if ( bKilled && !( dmgInfo.GetDamageType() & DMG_PHYSGUN ) )
+		if ( bKilled )
+		if ( !( dmgInfo.GetDamageType() & DMG_PHYSGUN ) )
 		{
 			m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
 

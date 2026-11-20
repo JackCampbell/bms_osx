@@ -556,11 +556,14 @@ int CNPC_AlienGrunt_Melee::SelectSchedule()
 
 void CNPC_AlienGrunt_Melee::StartTask( Task_t const* pTask )
 {
-	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && pTask->iTask == TASK_MOVE_AWAY_PATH )
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) )
 	{
-		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
-		BaseClass::StartTask( &task );
-		return;
+		if ( pTask->iTask == TASK_MOVE_AWAY_PATH )
+		{
+			Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+			BaseClass::StartTask( &task );
+			return;
+		}
 	}
 
 	switch ( pTask->iTask )
