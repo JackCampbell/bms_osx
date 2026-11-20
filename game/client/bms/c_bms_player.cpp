@@ -902,13 +902,16 @@ Vector C_BlackMesaPlayer::GetRagdollEyePosition( void )
 {
 	Vector vecOrigin = EyePosition();
 
-	if ( m_nRenderFX == kRenderFxRagdoll && m_hRagdoll.Get() )
+	if ( m_nRenderFX == kRenderFxRagdoll )
 	{
-		IRagdoll *pRagdoll = GetRepresentativeRagdoll();
-		if ( pRagdoll )
+		if ( m_hRagdoll.Get() )
 		{
-			vecOrigin = pRagdoll->GetRagdollOrigin();
-			vecOrigin.z += VEC_DEAD_VIEWHEIGHT_SCALED( this ).z;
+			IRagdoll *pRagdoll = GetRepresentativeRagdoll();
+			if ( pRagdoll )
+			{
+				vecOrigin = pRagdoll->GetRagdollOrigin();
+				vecOrigin.z += VEC_DEAD_VIEWHEIGHT_SCALED( this ).z;
+			}
 		}
 	}
 
@@ -966,10 +969,13 @@ void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, 
 
 ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
 {
-	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) && m_nRenderFX != kRenderFxRagdoll )
+	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
 	{
-		if ( ShouldDrawThisPlayer() )
-			return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+		if ( m_nRenderFX != kRenderFxRagdoll )
+		{
+			if ( ShouldDrawThisPlayer() )
+				return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+		}
 	}
 
 	return SHADOWS_NONE;

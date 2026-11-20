@@ -82,7 +82,7 @@ void CDlightManager::Update( float frametime )
 		m_flLastUpdateTime = flTime;
 
 		float flGoal = 1.0f;
-		float flFPS = clamp( m_flFPS, cl_dlight_manager_min_fps.GetFloat(), cl_dlight_manager_max_fps.GetFloat() );
+		float flFPS = Clamp( m_flFPS, cl_dlight_manager_min_fps.GetFloat(), cl_dlight_manager_max_fps.GetFloat() );
 		if ( flFPS == cl_dlight_manager_max_fps.GetFloat() )
 		{
 			m_flGoal = 1.0f;

@@ -175,7 +175,10 @@ bool CHudMultiplayer::ShouldDraw()
 	if ( !pPlayer )
 		return false;
 
-	return ( g_pGameRules && g_pGameRules->IsTeamplay() ) ? pPlayer->GetTeamNumber() > TEAM_SPECTATOR : pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		return pPlayer->GetTeamNumber() > TEAM_SPECTATOR;
+
+	return pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
 }
 
 void CHudMultiplayer::DrawText( const wchar_t *pText, int nLength, HFont font, const Color &clr, int x, int y )
@@ -200,11 +203,14 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 	if ( nSeconds < 0 )
 		return false;
 
-	if ( pRules->IsInIntermission() && pPlayer && nSeconds <= 4 && nSeconds != m_nLastBeepSecond )
+	if ( pRules->IsInIntermission() )
 	{
-		CSingleUserRecipientFilter filter( pPlayer );
-		C_BaseEntity::EmitSound( filter, pPlayer->entindex(), "HL2Player.FlashlightOn" );
-		m_nLastBeepSecond = nSeconds;
+		if ( pPlayer && nSeconds <= 4 && nSeconds != m_nLastBeepSecond )
+		{
+			CSingleUserRecipientFilter filter( pPlayer );
+			C_BaseEntity::EmitSound( filter, pPlayer->entindex(), "HL2Player.FlashlightOn" );
+			m_nLastBeepSecond = nSeconds;
+		}
 	}
 
 	int nMinutes = Floor2Int( flTime / 60.0f );

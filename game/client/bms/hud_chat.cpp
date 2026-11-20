@@ -657,7 +657,7 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 		if ( BmsUI_IsDeveloper( client ) && m_hBmsChatFont )
 		{
 			// leave room for the developer icon after the name
-			int nSpaceWide = MAX( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
+			int nSpaceWide = Max( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
 			int nIconWide = GetAvatarSize() + BmsUI_YRes( 4 ) * 2;
 
 			wchar_t wszName[256];

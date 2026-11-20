@@ -617,18 +617,18 @@ void CBlackMesaMusicTrackManager::RegisterTrack( const char *pszTrack )
 
 	MusicTrack_t track;
 	track.m_hSoundScript = C_BaseEntity::PrecacheScriptSound( pszTrack );
-	if ( !C_BaseEntity::GetParametersForSound( pszTrack, track.m_Params, NULL ) )
-		return;
-
-	track.m_flMeasureLength = ( 60.0f / track.m_Params.bpm ) * track.m_Params.signature;
-	m_Tracks.Insert( pszTrack, track );
-
-	if ( cl_dbg_music_tracks.GetBool() )
+	if ( C_BaseEntity::GetParametersForSound( pszTrack, track.m_Params, NULL ) )
 	{
-		ConColorMsg( Color( 255, 255, 255, 255 ), "Inserted sound script entry %s successfully.\n", pszTrack );
-	}
+		track.m_flMeasureLength = ( 60.0f / track.m_Params.bpm ) * track.m_Params.signature;
+		m_Tracks.Insert( pszTrack, track );
 
-	RestoreTrack( pszTrack );
+		if ( cl_dbg_music_tracks.GetBool() )
+		{
+			ConColorMsg( Color( 255, 255, 255, 255 ), "Inserted sound script entry %s successfully.\n", pszTrack );
+		}
+
+		RestoreTrack( pszTrack );
+	}
 }
 
 void CBlackMesaMusicTrackManager::FireGameEvent( IGameEvent *event )
