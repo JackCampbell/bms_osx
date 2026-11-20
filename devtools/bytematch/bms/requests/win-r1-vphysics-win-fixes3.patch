@@ -1,0 +1,256 @@
+diff --git a/ivp/havana/havok/hk_physics/constraint/local_constraint_system/local_constraint_system.cpp b/ivp/havana/havok/hk_physics/constraint/local_constraint_system/local_constraint_system.cpp
+index 85b7e2b42..705898019 100644
+--- a/ivp/havana/havok/hk_physics/constraint/local_constraint_system/local_constraint_system.cpp
++++ b/ivp/havana/havok/hk_physics/constraint/local_constraint_system/local_constraint_system.cpp
+@@ -247,7 +247,7 @@ void hk_Local_Constraint_System::get_effected_entities(hk_Array<hk_Entity*>& ent
+ 
+ //virtual hk_real get_minimum_simulation_frequency(hk_Array<hk_Entity> *);
+ 
+-static inline IVP_FLOAT GetMoveableMass(IVP_Core* pCore)
++static IVP_FLOAT GetMoveableMass(IVP_Core* pCore)
+ {
+ 	if ( pCore->physical_unmoveable || pCore->pinned )
+ 		return 0;
+@@ -297,7 +297,7 @@ void hk_Local_Constraint_System::apply_effector_PSI(hk_PSI_Info& pi, hk_Array<hk
+ 
+ 	if (m_penetrationCount)
+ 	{
+-		IVP_FLOAT d_time = m_environment->get_delta_PSI_time();
++		IVP_DOUBLE d_time = m_environment->get_delta_PSI_time();
+ 		IVP_DOUBLE grav = m_environment->get_gravity()->real_length();
+ 		IVP_DOUBLE speed_change = (grav * 2.0f) * d_time;
+ 		IVP_FLOAT mass = 0;
+@@ -354,12 +354,13 @@ void hk_Local_Constraint_System::apply_effector_PSI(hk_PSI_Info& pi, hk_Array<hk
+ 		m_penetrationCount = 0;
+ 	}
+ 
+-	if( !m_errorThisTick )
++	if( m_errorThisTick )
++	{
++		if( m_errorCount <= m_minErrorTicks )
++			m_errorCount++;
++	}
++	else
+ 	{
+ 		m_errorCount = 0;
+-		return;
+ 	}
+-
+-	if( m_errorCount <= m_minErrorTicks )
+-		m_errorCount++;
+ }
+diff --git a/ivp/ivp_collision/ivp_mindist_minimize.cxx b/ivp/ivp_collision/ivp_mindist_minimize.cxx
+index f01fc25a1..f7290eaa3 100644
+--- a/ivp/ivp_collision/ivp_mindist_minimize.cxx
++++ b/ivp/ivp_collision/ivp_mindist_minimize.cxx
+@@ -197,47 +197,41 @@ IVP_MRC_TYPE IVP_Mindist::recalc_invalid_mindist()
+ 
+ 	IVP_Mindist_Minimize_Solver mms(this);
+ 	mms.P_Finish_Counter = 0;   // create hash instantly
+-	int pierce_counter = 0;
+-	while(1)
++	IVP_MRC_TYPE res = mms.recalc_mindist_sub();
++	if (res == IVP_MRC_OK)
++	{  // fast return if ok
++		recalc_result = IVP_MDRR_OK;
++		return res;
++	}
++	recalc_result = IVP_MDRR_INTRUSION;
++
++	switch(res)
+ 	{
+-		IVP_MRC_TYPE res = mms.recalc_mindist_sub();
+-		if (res == IVP_MRC_OK)
+-		{  // fast return if ok
+-			recalc_result = IVP_MDRR_OK;
+-			return res;
++	default:
++#ifdef _MSC_VER
++#line 227
++#endif
++		CORE;
++#ifdef _MSC_VER
++#line 213
++#endif
++	case IVP_MRC_BACKSIDE:
++		{
++			// find best triangle on opposite of convex object
++			mms.pierce_mindist();
+ 		}
+-		recalc_result = IVP_MDRR_INTRUSION;
+-
+-		switch(res)
++	case IVP_MRC_ENDLESS_LOOP:
+ 		{
+-		case IVP_MRC_BACKSIDE:
++			if (this->mindist_function == IVP_MF_PHANTOM ||
++				this->mindist_status == IVP_MD_HULL_RECURSIVE )
+ 			{
+-				// find best triangle on opposite of convex object
+-				mms.pierce_mindist();
+-				// try again if phantom, otherwise if the initial guess is bad (wrong side of object) we could
+-				// touch a phantom for a few ticks when the phantom was just created
+-				if (++pierce_counter < IVP_MAX_PIERCINGS)
+-					continue;
+-				// case ENDLESS must follow!
+-			}
+-		case IVP_MRC_ENDLESS_LOOP:
+-			{
+-				if (this->mindist_function == IVP_MF_PHANTOM ||
+-					this->mindist_status == IVP_MD_HULL_RECURSIVE )
+-				{
+-					return res;
+-				}
+-				// MINDIST RESCUE PUSH
+-				mindist_rescue_push();
+ 				return res;
+ 			}
+-		default:
+-			CORE;
+-			break;
++			// MINDIST RESCUE PUSH
++			mindist_rescue_push();
++			return res;
+ 		}
+-		CORE;	
+-	}	// while
+-	CORE;
++	}
+ }
+ 
+ 
+@@ -468,7 +462,13 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge
+ 				break;
+ 			}
+ 			default:
++#ifdef _MSC_VER
++#line 463
++#endif
+ 				CORE;
++#ifdef _MSC_VER
++#line 460
++#endif
+ 			}
+ 		break;
+ 		}
+@@ -483,9 +483,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge
+ 						CFmtStr obj0, obj1;
+ 						ReportObj( syn0, obj0 );
+ 						ReportObj( syn1, obj1 );
+-						Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
++						return IVP_MRC_OK;
+ 					}
+-					CORE;
+ 					break;
+ 			}
+ 			break;
+@@ -496,9 +495,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge
+ 				CFmtStr obj0, obj1;
+ 				ReportObj( syn0, obj0 );
+ 				ReportObj( syn1, obj1 );
+-				Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
++				return IVP_MRC_OK;
+ 			}
+-			CORE;
+ 			break;
+ 
+ 		case IVP_ST_BALL:
+@@ -506,9 +504,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge
+ 				CFmtStr obj0, obj1;
+ 				ReportObj( syn0, obj0 );
+ 				ReportObj( syn1, obj1 );
+-				Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
++				return IVP_MRC_OK;
+ 			}
+-			CORE;
+ 			break;
+ 
+ 		default:
+@@ -516,9 +513,9 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge
+ 				CFmtStr obj0, obj1;
+ 				ReportObj( syn0, obj0 );
+ 				ReportObj( syn1, obj1 );
+-				Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
++				return IVP_MRC_OK;
+ 			}
+-			CORE;
++			break;
+     }
+     
+     return ret_val;
+diff --git a/ivp/ivp_controller/ivp_controller_raycast_car.cxx b/ivp/ivp_controller/ivp_controller_raycast_car.cxx
+index d597da579..ffc333c62 100644
+--- a/ivp/ivp_controller/ivp_controller_raycast_car.cxx
++++ b/ivp/ivp_controller/ivp_controller_raycast_car.cxx
+@@ -378,20 +378,19 @@ void IVP_Controller_Raycast_Car::CalcSteeringForces( IVP_Raycast_Car_Wheel_Temp
+ 	coreReactionSolver[1].init_reaction_solver_translation_ws( pCarCore, NULL, backPosWS, &pTempWheels[iRearWheel].axis_direction_ws, NULL, NULL );
+ 
+ 	// How does a push at the front/back wheel influence the back/front wheel?
+-	IVP_FLOAT front_back; 
+-	front_back = coreReactionSolver[0].cr_mult_inv0[0].dot_product( &coreReactionSolver[1].cross_direction_position_cs0[0]); // rotation part
+-	front_back += pCarCore->get_inv_mass() * pTempWheels[IVP_FRONT_LEFT].axis_direction_ws.dot_product( &pTempWheels[iRearWheel].axis_direction_ws );
++	IVP_DOUBLE front_back = pCarCore->get_inv_mass() * pTempWheels[IVP_FRONT_LEFT].axis_direction_ws.dot_product( &pTempWheels[iRearWheel].axis_direction_ws );
++	front_back += coreReactionSolver[0].cr_mult_inv0[0].dot_product( &coreReactionSolver[1].cross_direction_position_cs0[0] ); // rotation part
+ 
+-	IVP_DOUBLE relaxation_rate = 1.2f;
+-	IVP_DOUBLE a = -coreReactionSolver[0].delta_velocity_ds.k[0] * pEventSim->i_delta_time * relaxation_rate;
+-	IVP_DOUBLE b = -coreReactionSolver[1].delta_velocity_ds.k[0] * pEventSim->i_delta_time * relaxation_rate;
+-	
+ 	IVP_DOUBLE inv_mat2x2[4];
+ 	const IVP_DOUBLE mtx2x2_00 = coreReactionSolver[0].m_velocity_ds_f_impulse_ds.get_elem(0,0);
+ 	const IVP_DOUBLE mtx2x2_01 = front_back;
+ 	const IVP_DOUBLE mtx2x2_10 = front_back;
+ 	const IVP_DOUBLE mtx2x2_11 = coreReactionSolver[1].m_velocity_ds_f_impulse_ds.get_elem(0,0);
+ 
++	IVP_DOUBLE relaxation_rate = 1.2f;
++	IVP_DOUBLE a = -coreReactionSolver[0].delta_velocity_ds.k[0] * pEventSim->i_delta_time * relaxation_rate;
++	IVP_DOUBLE b = -coreReactionSolver[1].delta_velocity_ds.k[0] * pEventSim->i_delta_time * relaxation_rate;
++
+ 	IVP_RETURN_TYPE retValue = IVP_Inline_Math::invert_2x2_matrix( mtx2x2_00, mtx2x2_01, mtx2x2_01, mtx2x2_11, &inv_mat2x2[0], &inv_mat2x2[1],&inv_mat2x2[2],&inv_mat2x2[3] );
+ 	if( retValue == IVP_OK ) 
+ 	{
+diff --git a/ivp/ivp_intern/ivp_sim_unit.cxx b/ivp/ivp_intern/ivp_sim_unit.cxx
+index 5670647e4..a956aa540 100644
+--- a/ivp/ivp_intern/ivp_sim_unit.cxx
++++ b/ivp/ivp_intern/ivp_sim_unit.cxx
+@@ -842,10 +842,12 @@ void IVP_Simulation_Unit::reset_time( IVP_Time offset){
+     IVP_PREFETCH(this->sim_unit_cores.elems,0); }
+ 
+ #define prefetch2_simulate_single_sim_unit_psi(this)     IVP_IF_PREFETCH_ENABLED(IVP_TRUE){	\
++    if ( this->controller_cores.len() ) { \
+ 	IVP_PREFETCH(this->controller_cores.element_at(this->controller_cores.len()-1),0);	\
+ 	IVP_PREFETCH(this->controller_cores.element_at(0),0);    \
+ 	IVP_PREFETCH(this->sim_unit_cores.element_at( this->sim_unit_cores.len()-1),0); \
+ 	this->prefetch0_init_moving_core_for_psi(this->sim_unit_cores.element_at(this->sim_unit_cores.len()-1));    \
++    } \
+     }
+ 
+ 
+diff --git a/ivp/ivp_utility/ivu_quat.cxx b/ivp/ivp_utility/ivu_quat.cxx
+index a5a42e10b..562c9806d 100644
+--- a/ivp/ivp_utility/ivu_quat.cxx
++++ b/ivp/ivp_utility/ivu_quat.cxx
+@@ -314,11 +314,18 @@ void IVP_U_Quat::set_interpolate_smoothly(const IVP_U_Quat * from,const IVP_U_Qu
+ 			    // "from" and "to" quaternions are very close 
+ 			    //  ... so we can do a linear interpolation
+ 	  // calculate final values
+-	  res->x = from->x + t * (sign * to->x - from->x);
+-	  res->y = from->y + t * (sign * to->y - from->y);
+-	  res->z = from->z + t * (sign * to->z - from->z);
+-	  res->w = from->w + t * (sign * to->w - from->w);
+-	  res->normize_correct_step(3);
++	  IVP_DOUBLE x = from->x + t * (sign * to->x - from->x);
++	  IVP_DOUBLE y = from->y + t * (sign * to->y - from->y);
++	  IVP_DOUBLE z = from->z + t * (sign * to->z - from->z);
++	  IVP_DOUBLE w = from->w + t * (sign * to->w - from->w);
++	  IVP_DOUBLE square = ( x * x + y * y + z * z + w * w ) * 0.5f;
++	  IVP_DOUBLE factor = 1.5f - square;
++	  factor += 0.5f - ( factor * factor * square );
++	  factor += 0.5f - ( factor * factor * square );
++	  res->x = factor * x;
++	  res->y = factor * y;
++	  res->z = factor * z;
++	  res->w = factor * w;
+         }
+ }
+ 

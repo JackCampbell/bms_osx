@@ -1,0 +1,36 @@
+diff --git a/materialsystem/ctexture.cpp b/materialsystem/ctexture.cpp
+index e993012e3..3c13be194 100644
+--- a/materialsystem/ctexture.cpp
++++ b/materialsystem/ctexture.cpp
+@@ -2739,14 +2739,16 @@ ImageFormat CTexture::GetImageFormat()	const
+ 
+ int CTexture::GetMappingWidth()	const
+ {
+-	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
++	bool bIsRTSize = ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE ) != 0;
++	if ( bIsRTSize )
+ 		return m_nOriginalRTWidth;
+ 	return m_dimsMapping.m_nWidth;
+ }
+ 
+ int CTexture::GetMappingHeight() const
+ {
+-	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
++	bool bIsRTSize = ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE ) != 0;
++	if ( bIsRTSize )
+ 		return m_nOriginalRTHeight;
+ 	return m_dimsMapping.m_nHeight;
+ }
+diff --git a/materialsystem/shaderapidx9/shaderapidx8.cpp b/materialsystem/shaderapidx9/shaderapidx8.cpp
+index 55448aa02..00a8a8acb 100644
+--- a/materialsystem/shaderapidx9/shaderapidx8.cpp
++++ b/materialsystem/shaderapidx9/shaderapidx8.cpp
+@@ -115,7 +115,7 @@ mat_fullbright 1 doesn't work properly on alpha materials in testroom_standards
+ #define __ATOMIC_SEQ_CST 5
+ static FORCEINLINE void __atomic_store_n( uint32 *p, uint32 v, int o ) { reinterpret_cast< std::atomic< uint32 > * >( p )->store( v, ( std::memory_order )o ); }
+ static FORCEINLINE uint32 __atomic_load_n( uint32 *p, int o ) { return reinterpret_cast< std::atomic< uint32 > * >( p )->load( ( std::memory_order )o ); }
+-static FORCEINLINE uint32 __atomic_exchange_n( uint32 *p, uint32 v, int o ) { return reinterpret_cast< std::atomic< uint32 > * >( p )->exchange( v, ( std::memory_order )o ); }
++static FORCEINLINE uint32 __atomic_exchange_n( uint32 *p, uint32 v, int ) { return _InterlockedExchange( ( volatile long * )p, v ); }
+ static FORCEINLINE bool __atomic_compare_exchange_n( uint32 *p, uint32 *e, uint32 d, bool, int s, int f )
+ {
+ 	return reinterpret_cast< std::atomic< uint32 > * >( p )->compare_exchange_strong( *e, d, ( std::memory_order )s, ( std::memory_order )f );
