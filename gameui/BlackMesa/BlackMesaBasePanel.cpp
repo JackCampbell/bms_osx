@@ -683,12 +683,16 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
-	if ( pValue && *pValue )
-		return atoi( pValue );
-	return nDefault;
+	return ( pValue && *pValue ) ? atoi( pValue ) : nDefault;
 }
 
-static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *pName, Color defaultColor )
+static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
+{
+	const char *pValue;
+	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
+}
+
+static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *pName, const Color &defaultColor )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
 	if ( pValue && *pValue )
@@ -707,19 +711,19 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 		m_BorderStyles[i].m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleName ), 0 );
-		m_BorderStyles[i].m_nBorderSize = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderSize", pszStyleName ), 0 ) );
+		m_BorderStyles[i].m_nBorderSize = GetSchemeResourceScaledInt( pScheme, CFmtStr( "BasePanel.%s.BorderSize", pszStyleName ), 0 );
 	}
 
-	m_nScanlineHeight = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.ScanlineHeight", m_nScanlineHeight ) );
-	m_nScanlineWidth = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.ScanlineWidth", m_nScanlineWidth ) );
+	m_nScanlineHeight = GetSchemeResourceScaledInt( pScheme, "BasePanel.ScanlineHeight", m_nScanlineHeight );
+	m_nScanlineWidth = GetSchemeResourceScaledInt( pScheme, "BasePanel.ScanlineWidth", m_nScanlineWidth );
 	m_nScanlineStartAlpha = GetSchemeResourceInt( pScheme, "BasePanel.ScanlineStartAlpha", m_nScanlineStartAlpha );
 	m_nScanlineEndAlpha = GetSchemeResourceInt( pScheme, "BasePanel.ScanlineEndAlpha", m_nScanlineEndAlpha );
 	m_ScanlineColor = GetSchemeResourceColor( pScheme, "BasePanel.ScanlineColor", m_ScanlineColor );
 
-	m_nLogoX = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoX", m_nLogoX ) );
-	m_nLogoY = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoY", m_nLogoY ) );
-	m_nLogoWide = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoWide", m_nLogoWide ) );
-	m_nLogoTall = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoTall", m_nLogoTall ) );
+	m_nLogoX = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoX", m_nLogoX );
+	m_nLogoY = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoY", m_nLogoY );
+	m_nLogoWide = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoWide", m_nLogoWide );
+	m_nLogoTall = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoTall", m_nLogoTall );
 
 	SetPostChildPaintEnabled( true );
 	SetBgColor( pScheme->GetColor( "Blank", Color( 0, 0, 0, 0 ) ) );
@@ -923,36 +927,39 @@ void CBlackMesaBasePanel::SetupBackgroundPresentation()
 CBlackMesaBaseFrame *CBlackMesaBasePanel::OpenWindow( WINDOW_TYPE wt, CBlackMesaBaseFrame *caller, bool hidePrevious, KeyValues *pParameters )
 {
 	CBlackMesaBaseFrame *newNav = CreateWindow( wt );
-	if ( !newNav )
-		return NULL;
-
-	m_ActiveWindow[ newNav->GetWindowPriority() ] = wt;
-
-	newNav->SetVisible( false );
-	newNav->AddActionSignalTarget( this );
-	newNav->m_CanBeActiveWindowType = true;
-	newNav->SetNavBack( caller );
-	newNav->SetDataSettings( pParameters );
-
-	if ( UI_IsDebug() && pParameters )
+	if ( newNav )
 	{
-		KeyValuesDumpAsDevMsg( pParameters, 1 );
-	}
+		m_ActiveWindow[ newNav->GetWindowPriority() ] = wt;
 
-	if ( caller && hidePrevious )
-	{
-		caller->SetVisible( false );
-	}
+		newNav->SetVisible( false );
+		newNav->AddActionSignalTarget( this );
+		newNav->m_CanBeActiveWindowType = true;
+		newNav->SetNavBack( caller );
+		newNav->SetDataSettings( pParameters );
 
-	if ( GetActiveWindowPriority() <= newNav->GetWindowPriority() )
-	{
-		newNav->InvalidateLayout( false, false );
-		newNav->OnOpen();
-	}
+		if ( UI_IsDebug() )
+		{
+			KeyValuesDumpAsDevMsg( pParameters, 1 );
+		}
 
-	if ( newNav->GetWindowType() == WT_MAINMENU && GetWindow( WT_MAINMENU ) )
-	{
-		PlayGameStartupSound();
+		if ( caller )
+		{
+			if ( hidePrevious )
+			{
+				caller->SetVisible( false );
+			}
+		}
+
+		if ( newNav->GetWindowPriority() >= GetActiveWindowPriority() )
+		{
+			newNav->InvalidateLayout( false, false );
+			newNav->OnOpen();
+		}
+
+		if ( newNav->GetWindowType() == WT_MAINMENU )
+		{
+			SetupBackgroundPresentation();
+		}
 	}
 
 	return newNav;

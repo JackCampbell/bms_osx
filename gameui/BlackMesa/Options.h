@@ -416,9 +416,11 @@ public:
 		int nSpacing = tall / 6;
 		m_pFlyout->SetBounds( x0, y0 + tall, wide, tall * m_Items.Count() + ( m_Items.Count() + 1 ) * nSpacing );
 
+		int y = nSpacing;
 		for ( int i = 0; i < m_Items.Count(); i++ )
 		{
-			m_Items[i]->SetBounds( nSpacing, nSpacing + i * ( nSpacing + tall ), wide - nSpacing * 2, tall );
+			m_Items[i]->SetBounds( nSpacing, y, wide - nSpacing * 2, tall );
+			y += nSpacing + tall;
 		}
 	}
 
@@ -906,7 +908,7 @@ private:
 		}
 	}
 
-	FORCEINLINE void FillInCurrentBindings()
+	void FillInCurrentBindings()
 	{
 		// reset the unbind list
 		// we only unbind keys used by the normal config items (not custom binds)
