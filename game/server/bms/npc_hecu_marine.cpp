@@ -418,7 +418,10 @@ void CNPC_HazardousEnvironmentCombatUnit::PainSound( const CTakeDamageInfo &info
 
 bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vector &vecStart, const Vector &vecEnd, int iSrcNode, int iDestNode, float *pCost )
 {
-	float flCost = sqrtf( ( vecEnd - vecStart ).LengthSqr() );
+	float dx = vecEnd.x - vecStart.x;
+	float dy = vecEnd.y - vecStart.y;
+	float dz = vecEnd.z - vecStart.z;
+	float flCost = sqrtf( dz * dz + dx * dx + dy * dy );
 	CAI_Enemies *pEnemies = GetEnemies();
 	AIEnemiesIter_t iter;
 	for ( AI_EnemyInfo_t *pEMemory = pEnemies->GetFirst( &iter ); pEMemory; pEMemory = pEnemies->GetNext( &iter ) )
