@@ -735,7 +735,7 @@ void ProxyUI_UpdateControllerBindings()
 	ISteamInput *pSteamInput = SteamInput();
 	InputHandle_t hController = 0;
 	bool bControllerConnected = false;
-	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamControllerActive() )
+	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamInputActive() )
 	{
 		hController = pInputSystem->GetSteamControllerHandle( pInputSystem->GetLastActiveController() );
 		bControllerConnected = hController != 0;
@@ -1307,7 +1307,7 @@ const char *ProxyUIEngineClient::GetControllerType()
 
 	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
 	ISteamInput *pSteamInput = SteamInput();
-	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamControllerActive() )
+	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamInputActive() )
 	{
 		int nController = pInputSystem->GetLastActiveController();
 		InputHandle_t hController = pInputSystem->GetSteamControllerHandle( nController );
@@ -1361,7 +1361,7 @@ CON_COMMAND( bms_ui_controllerinfo, "Print the Steam Input state the UI picks bu
 	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
 	ISteamInput *pSteamInput = SteamInput();
 	Msg( "steam deck: %d\n", pSteamUtils ? pSteamUtils->IsSteamRunningOnSteamDeck() : false );
-	Msg( "steam input active: %d\n", pInputSystem ? pInputSystem->IsSteamControllerActive() : false );
+	Msg( "steam input active: %d\n", pInputSystem ? pInputSystem->IsSteamInputActive() : false );
 	if ( pInputSystem && pSteamInput )
 	{
 		int nControllers = pInputSystem->GetNumSteamControllersConnected();
