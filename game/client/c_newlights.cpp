@@ -671,12 +671,15 @@ void C_NewLightSpot::SetupCookieTexture( void )
 	face.m_flShadowRadius = m_fShadowRadius;
 
 	m_Light.m_bHasCookie = bTexLight;
-	if ( bTexLight && !m_Light.m_CookieTexture.IsValid() )
+	if ( bTexLight )
 	{
-		int nFlags = TEXTUREFLAGS_ANISOTROPIC;
-		if ( !bTexCookieScrollMode )
-			nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
-		m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+		if ( !m_Light.m_CookieTexture.IsValid() )
+		{
+			int nFlags = TEXTUREFLAGS_ANISOTROPIC;
+			if ( !bTexCookieScrollMode )
+				nFlags |= TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT;
+			m_Light.m_CookieTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS, true, nFlags ) );
+		}
 	}
 }
 
