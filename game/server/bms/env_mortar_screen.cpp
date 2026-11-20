@@ -44,17 +44,17 @@ public:
 		if ( !m_hMortarLauncher || !pCameraList )
 			return;
 
-		if ( Q_strcmp( "fire_mortar", event->GetName() ) )
-			return;
+		if ( Q_strcmp( "fire_mortar", event->GetName() ) == 0 )
+		{
+			float x = event->GetFloat( "x" );
+			float y = event->GetFloat( "y" );
+			float z = event->GetFloat( "z", -1.0f );
+			Vector vecTarget( x, y, z );
+			m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
 
-		float x = event->GetFloat( "x" );
-		float y = event->GetFloat( "y" );
-		float z = event->GetFloat( "z", -1.0f );
-		Vector vecTarget( x, y, z );
-		m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
-
-		variant_t emptyVariant;
-		m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
+			variant_t emptyVariant;
+			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
+		}
 	}
 
 	void InputAttachScreen( inputdata_t &inputdata )
