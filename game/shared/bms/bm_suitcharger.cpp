@@ -152,13 +152,13 @@ public:
 	virtual float	GetEmptyChargeCycle( void ) { return 0.8333333f; }
 
 private:
-	FORCEINLINE void CreateLight( void );
-	FORCEINLINE void UpdateLightPosition( void );
+	inline void CreateLight( void );
+	inline void UpdateLightPosition( void );
 
 	newCodeLight_Point_t *m_pLight;
 };
 
-FORCEINLINE void C_Item_SuitCharger::CreateLight( void )
+inline void C_Item_SuitCharger::CreateLight( void )
 {
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 	if ( pLight )
@@ -186,7 +186,7 @@ FORCEINLINE void C_Item_SuitCharger::CreateLight( void )
 	}
 }
 
-FORCEINLINE void C_Item_SuitCharger::UpdateLightPosition( void )
+inline void C_Item_SuitCharger::UpdateLightPosition( void )
 {
 	Vector vecOrigin = vec3_origin;
 	QAngle angles;
