@@ -215,9 +215,9 @@ BEGIN_DATADESC( CNewXogGlobal )	// base CBaseEntity
 END_DATADESC()
 
 CNewXogGlobal::CNewXogGlobal()
+	: m_bEnabled( true )
+	, m_iXogType( 0 )
 {
-	m_bEnabled = true;
-	m_iXogType = 0;
 	m_bLEditorSelected = false;
 	color32 col = { 255, 255, 255, 1 };
 	m_skyColorTop = col;
@@ -271,9 +271,10 @@ void CNewXogGlobal::Spawn()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
-		m_bSceneBoundsReady = true;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
 	}
 
 	xogName = GetEntityName();
@@ -286,9 +287,10 @@ void CNewXogGlobal::OnRestore()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
-		m_bSceneBoundsReady = true;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
 	}
 
 	xogName = GetEntityName();
@@ -393,7 +395,8 @@ void CNewXogGlobal::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
 		if ( m_flTransitionFraction <= 1.0f )
 		{
@@ -492,7 +495,10 @@ void chXOGSettings_t::Change( CNewXogGlobal *pXog, chXOGSettings_t *pTarget, flo
 {
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
-		pXog->m_bEnabled = pTarget->m_bEnabled;
+	{
+		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
+			pXog->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
+	}
 
 	pXog->m_skyColorTop.SetR( Lerp( flFraction, (float)m_skyColorTop.r, (float)pTarget->m_skyColorTop.r ) );
 	pXog->m_skyColorTop.SetG( Lerp( flFraction, (float)m_skyColorTop.g, (float)pTarget->m_skyColorTop.g ) );
@@ -547,7 +553,10 @@ void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, flo
 {
 	flFraction = MIN( flFraction, 1.0f );
 	if ( flFraction > 0.999f )
-		pXog->m_bEnabled = pTarget->m_bEnabled;
+	{
+		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
+			pXog->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
+	}
 
 	pXog->m_colorTop.SetR( Lerp( flFraction, (float)m_colorTop.r, (float)pTarget->m_colorTop.r ) );
 	pXog->m_colorTop.SetG( Lerp( flFraction, (float)m_colorTop.g, (float)pTarget->m_colorTop.g ) );
@@ -698,9 +707,9 @@ BEGIN_DATADESC( CNewXogVolume )	// base CBaseTrigger
 END_DATADESC()
 
 CNewXogVolume::CNewXogVolume()
+	: m_bEnabled( true )
+	, m_iXogType( 0 )
 {
-	m_bEnabled = true;
-	m_iXogType = 0;
 	m_bLEditorSelected = false;
 	m_iColorMode = 0;
 	color32 col = { 255, 255, 255, 1 };
@@ -757,9 +766,10 @@ void CNewXogVolume::Spawn()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
-		m_bSceneBoundsReady = true;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
 	}
 
 	xogName = GetEntityName();
@@ -773,9 +783,10 @@ void CNewXogVolume::OnRestore()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
-		m_bSceneBoundsReady = true;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
 	}
 
 	xogName = GetEntityName();
@@ -874,7 +885,8 @@ void CNewXogVolume::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
 		if ( m_flTransitionFraction <= 1.0f )
 		{
