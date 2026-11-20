@@ -3206,6 +3206,9 @@ bool CNetChan::IsValidFileForTransfer( const char *pszFilename )
 	const char *basename = strrchr( szTemp, '/' );
 	if ( !basename )
 		basename = szTemp;
+	if ( !V_stricmp( basename, "qmldir" ) )
+		return true;
+#line 3209
 	const char *extension = strchr( basename, '.' );
 	if ( !extension )
 		return false;

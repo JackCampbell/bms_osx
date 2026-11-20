@@ -28,7 +28,7 @@ class COptionsSubVideo : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubVideo, vgui::PropertyPage );
 
 public:
-	COptionsSubVideo(vgui::Panel *parent);
+	COptionsSubVideo(vgui::Panel *parent, const char *name);
 	~COptionsSubVideo();
 
 	virtual void OnResetData();

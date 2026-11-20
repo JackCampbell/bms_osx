@@ -15,6 +15,8 @@
 #include "lerp_functions.h"
 #include "networkvar.h"
 
+class C_BaseAnimatingOverlay;
+
 class C_AnimationLayer
 {
 public:
@@ -25,32 +27,37 @@ public:
 	C_AnimationLayer();
 	void Reset();
 
+	void SetOwner( C_BaseAnimatingOverlay *pOverlay ) { m_pOwner = pOverlay; }
+	C_BaseAnimatingOverlay *GetOwner() const { return m_pOwner; }
+
 	void SetOrder( int order );
+	void SetSequence( int nSequence );
+	void SetCycle( float flCycle );
+	void SetWeight( float flWeight );
 
 public:
 
 	bool IsActive( void );
 
+	float GetFadeout( float flCurTime );
+
+	float	m_flLayerAnimtime;
+	float	m_flLayerFadeOuttime;
+
+	int		m_nOrder;
 	CRangeCheckedVar<int, -1, 65535, 0>	m_nSequence;
 	CRangeCheckedVar<float, -2, 2, 0>	m_flPrevCycle;
 	CRangeCheckedVar<float, -5, 5, 0>	m_flWeight;
-	int		m_nOrder;
 
 	// used for automatic crossfades between sequence changes
 	CRangeCheckedVar<float, -50, 50, 1>		m_flPlaybackRate;
 	CRangeCheckedVar<float, -2, 2, 0>		m_flCycle;
 
-	float GetFadeout( float flCurTime );
-
-	void BlendWeight();
-
-	float	m_flLayerAnimtime;
-	float	m_flLayerFadeOuttime;
+	C_BaseAnimatingOverlay	*m_pOwner;
+	int		m_nInvalidatePhysicsBits;
 
 	float   m_flBlendIn;
 	float   m_flBlendOut;
-
-	bool    m_bClientBlend;
 };
 #ifdef CLIENT_DLL
 	#define CAnimationLayer C_AnimationLayer
@@ -58,27 +65,9 @@ public:
 
 inline C_AnimationLayer::C_AnimationLayer()
 {
+	m_pOwner = NULL;
+	m_nInvalidatePhysicsBits = 0;
 	Reset();
-}
-
-inline void C_AnimationLayer::Reset()
-{
-	m_nSequence = 0;
-	m_flPrevCycle = 0;
-	m_flWeight = 0;
-	m_flPlaybackRate = 0;
-	m_flCycle = 0;
-	m_flLayerAnimtime = 0;
-	m_flLayerFadeOuttime = 0;
-	m_flBlendIn = 0;
-	m_flBlendOut = 0;
-	m_bClientBlend = false;
-}
-
-
-inline void C_AnimationLayer::SetOrder( int order )
-{
-	m_nOrder = order;
 }
 
 inline float C_AnimationLayer::GetFadeout( float flCurTime )
@@ -178,36 +167,6 @@ inline void Lerp_Clamp( C_AnimationLayer &val )
 	Lerp_Clamp( val.m_nOrder );
 	Lerp_Clamp( val.m_flLayerAnimtime );
 	Lerp_Clamp( val.m_flLayerFadeOuttime );
-}
-
-inline void C_AnimationLayer::BlendWeight()
-{
-	if ( !m_bClientBlend )
-		return;
-
-	m_flWeight = 1;
-
-	// blend in?
-	if ( m_flBlendIn != 0.0f )
-	{
-		if (m_flCycle < m_flBlendIn)
-		{
-			m_flWeight = m_flCycle / m_flBlendIn;
-		}
-	}
-
-	// blend out?
-	if ( m_flBlendOut != 0.0f )
-	{
-		if (m_flCycle > 1.0 - m_flBlendOut)
-		{
-			m_flWeight = (1.0 - m_flCycle) / m_flBlendOut;
-		}
-	}
-
-	m_flWeight = 3.0 * m_flWeight * m_flWeight - 2.0 * m_flWeight * m_flWeight * m_flWeight;
-	if (m_nSequence == 0)
-		m_flWeight = 0;
 }
 
 #endif // ANIMATIONLAYER_H

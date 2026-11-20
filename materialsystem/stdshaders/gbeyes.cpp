@@ -284,4 +284,207 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 						IShaderShadow* pShaderShadow, bool bHasFlashlight, Eye_Refract_Vars_t &info,
 						VertexCompressionType_t vertexCompression, int nGBufferMode )
 {
+	bool bDiffuseWarp = IS_PARAM_DEFINED( info.m_nDiffuseWarpTexture );
+	bool bIntro = IS_PARAM_DEFINED( info.m_nIntro ) ? ( params[info.m_nIntro]->GetIntValue() ? true : false ) : false;
+
+	SHADOW_STATE
+	{
+		SET_FLAGS2( MATERIAL_VAR2_LIGHTING_VERTEX_LIT );
+
+		pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );	// Cornea normal
+		pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );	// Iris
+		pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );	// Cube reflection
+		pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );	// Ambient occlusion
+		pShaderShadow->EnableTexture( SHADER_SAMPLER6, true );	// Light buffer
+		pShaderShadow->EnableTexture( SHADER_SAMPLER15, true );	// CSM depth atlas
+		pShaderShadow->EnableSRGBRead( SHADER_SAMPLER15, false );
+
+		// Set stream format (note that this shader supports compression)
+		unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_FORMAT_COMPRESSED;
+		int nTexCoordCount = 1;
+		int userDataSize = 0;
+		pShaderShadow->VertexShaderVertexFormat( flags, nTexCoordCount, NULL, userDataSize );
+
+		if ( bDiffuseWarp )
+		{
+			pShaderShadow->EnableTexture( SHADER_SAMPLER4, true );	// Light warp
+		}
+
+		// The vertex shader uses the vertex id stream
+		SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
+
+		DECLARE_STATIC_VERTEX_SHADER( gbeye_refract_vs30 );
+		SET_STATIC_VERTEX_SHADER_COMBO( HALFLAMBERT, IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) );
+		SET_STATIC_VERTEX_SHADER_COMBO( INTRO, bIntro ? 1 : 0 );
+		SET_STATIC_VERTEX_SHADER_COMBO( LIGHTWARPTEXTURE, bDiffuseWarp ? 1 : 0 );
+		SET_STATIC_VERTEX_SHADER( gbeye_refract_vs30 );
+
+		bool bSphereTexKillCombo = IS_PARAM_DEFINED( info.m_nSphereTexKillCombo ) ? ( params[info.m_nSphereTexKillCombo]->GetIntValue() ? true : false ) : ( kDefaultSphereTexKillCombo ? true : false );
+		bool bRayTraceSphere = IS_PARAM_DEFINED( info.m_nRaytraceSphere ) ? ( params[info.m_nRaytraceSphere]->GetIntValue() ? true : false ) : ( kDefaultRaytraceSphere ? true : false );
+
+		DECLARE_STATIC_PIXEL_SHADER( gbeye_refract_ps30 );
+		SET_STATIC_PIXEL_SHADER_COMBO( SPHERETEXKILLCOMBO, bSphereTexKillCombo ? 1 : 0 );
+		SET_STATIC_PIXEL_SHADER_COMBO( RAYTRACESPHERE, bRayTraceSphere ? 1 : 0 );
+		SET_STATIC_PIXEL_SHADER_COMBO( LIGHTWARPTEXTURE, bDiffuseWarp ? 1 : 0 );
+		SET_STATIC_PIXEL_SHADER( gbeye_refract_ps30 );
+
+		// On DX9, get the gamma read and write correct
+		pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );			// Iris
+		pShaderShadow->EnableSRGBRead( SHADER_SAMPLER2, true );			// Cube map reflection
+		pShaderShadow->EnableSRGBRead( SHADER_SAMPLER3, true );			// Ambient occlusion
+		pShaderShadow->EnableSRGBRead( SHADER_SAMPLER6, false );		// Light buffer
+		pShaderShadow->EnableSRGBWrite( true );
+
+		pShader->FogToFogColor();
+	}
+	DYNAMIC_STATE
+	{
+		pShader->BindTexture( SHADER_SAMPLER0, info.m_nCorneaTexture );				// Cornea normal
+		pShader->BindTexture( SHADER_SAMPLER1, info.m_nIris, info.m_nIrisFrame );
+		pShader->BindTexture( SHADER_SAMPLER2, info.m_nEnvmap );
+		pShader->BindTexture( SHADER_SAMPLER3, info.m_nAmbientOcclTexture );
+
+		if ( bDiffuseWarp )
+		{
+			if ( r_lightwarpidentity.GetBool() )
+			{
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER4, TEXTURE_IDENTITY_LIGHTWARP );
+			}
+			else
+			{
+				pShader->BindTexture( SHADER_SAMPLER4, info.m_nDiffuseWarpTexture );
+			}
+		}
+
+		pShader->SetAmbientCubeDynamicStateVertexShader();
+
+		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nEyeOrigin );
+		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nIrisU );
+		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3, info.m_nIrisV );
+
+		LightState_t lightState = { 0, false, false };
+		pShaderAPI->GetDX9LightState( &lightState );
+
+		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0 );
+
+		DECLARE_DYNAMIC_VERTEX_SHADER( gbeye_refract_vs30 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT, lightState.m_bStaticLightVertex ? 1 : 0 );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pShaderAPI->IsHWMorphingEnabled() );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
+		SET_DYNAMIC_VERTEX_SHADER( gbeye_refract_vs30 );
+
+		// Get luminance of ambient cube and saturate it
+		float fAverageAmbient = max(0.0f, min( pShaderAPI->GetAmbientLightCubeLuminance(), 1.0f ) );
+
+		// Special constant for DX9 eyes: { Dilation, Glossiness, x, x };
+		float vPSConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		vPSConst[0] = IS_PARAM_DEFINED( info.m_nDilation ) ? params[info.m_nDilation]->GetFloatValue() : kDefaultDilation;
+		vPSConst[1] = IS_PARAM_DEFINED( info.m_nGlossiness ) ? params[info.m_nGlossiness]->GetFloatValue() : kDefaultGlossiness;
+		vPSConst[2] = fAverageAmbient;
+		vPSConst[3] = IS_PARAM_DEFINED( info.m_nCorneaBumpStrength ) ? params[info.m_nCorneaBumpStrength]->GetFloatValue() : kDefaultCorneaBumpStrength;
+		pShaderAPI->SetPixelShaderConstant( 0, vPSConst, 1 );
+
+		pShaderAPI->SetPixelShaderConstant( 1, IS_PARAM_DEFINED( info.m_nEyeOrigin ) ? params[info.m_nEyeOrigin]->GetVecValue() : kDefaultEyeOrigin, 1 );
+		pShaderAPI->SetPixelShaderConstant( 2, IS_PARAM_DEFINED( info.m_nIrisU ) ? params[info.m_nIrisU]->GetVecValue() : kDefaultIrisU, 1 );
+		pShaderAPI->SetPixelShaderConstant( 3, IS_PARAM_DEFINED( info.m_nIrisV ) ? params[info.m_nIrisV]->GetVecValue() : kDefaultIrisV, 1 );
+
+		float vEyePos[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
+		pShaderAPI->SetPixelShaderConstant( 4, vEyePos, 1 );
+		pShaderAPI->SetPixelShaderConstant( 5, IS_PARAM_DEFINED( info.m_nAmbientOcclColor ) ? params[info.m_nAmbientOcclColor]->GetVecValue() : kDefaultAmbientOcclColor, 1 );
+
+		float vPackedConst6[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+		//vPackedConst6[0] Unused
+		vPackedConst6[1] = IS_PARAM_DEFINED( info.m_nEyeballRadius ) ? params[info.m_nEyeballRadius]->GetFloatValue() : kDefaultEyeballRadius;
+		vPackedConst6[3] = IS_PARAM_DEFINED( info.m_nParallaxStrength ) ? params[info.m_nParallaxStrength]->GetFloatValue() : kDefaultParallaxStrength;
+		pShaderAPI->SetPixelShaderConstant( 6, vPackedConst6, 1 );
+
+		float fPixelFogType = pShaderAPI->GetPixelFogCombo() == 1 ? 1 : 0;
+
+		// Controls for lerp-style paths through shader code
+		float vShaderControls[4] = { fPixelFogType, 0, 0, 0 };
+		pShaderAPI->SetPixelShaderConstant( 10, vShaderControls, 1 );
+
+		int nLightBufferQuality = 0;
+		bool bCSMEnabled = false;
+		if ( nGBufferMode != 2 )
+		{
+			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
+			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
+			{
+				ITexture *pDepthTextureAtlas = NULL;
+				pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+				if ( pDepthTextureAtlas )
+				{
+					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
+					bCSMEnabled = true;
+				}
+			}
+		}
+
+		{
+			float vDirLights[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			int nDirLights = 0;
+			for ( int i = 0; i < pShaderAPI->GetMaxLights(); i++ )
+			{
+				if ( pShaderAPI->GetLight( i ).m_Type == MATERIAL_LIGHT_DIRECTIONAL )
+					nDirLights++;
+			}
+			for ( int i = 0; i < nDirLights; i++ )
+			{
+				vDirLights[i] = 1.0f;
+			}
+			pShaderAPI->SetPixelShaderConstant( 65, vDirLights, 1 );
+		}
+
+		DECLARE_DYNAMIC_PIXEL_SHADER( gbeye_refract_ps30 );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
+		SET_DYNAMIC_PIXEL_SHADER( gbeye_refract_ps30 );
+
+		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+		float vLightBufferParams[4];
+		if ( nGBufferMode == 0 )
+		{
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+			vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+			vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
+			vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
+			pShaderAPI->SetPixelShaderConstant( 67, vLightBufferParams, 1 );
+			pShader->BindTexture( SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg() );
+		}
+		else
+		{
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+			vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+			vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
+			vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
+			pShaderAPI->SetPixelShaderConstant( 67, vLightBufferParams, 1 );
+			pShaderAPI->BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
+		}
+
+		pShaderAPI->SetPixelShaderFogParams( 12 );
+		pShaderAPI->CommitPixelShaderLighting( 20 );
+
+		if ( bIntro )
+		{
+			float curTime = params[info.m_nWarpParam]->GetFloatValue();
+			float timeVec[4] = { 0.0f, 0.0f, 0.0f, curTime };
+			if ( IS_PARAM_DEFINED( info.m_nEntityOrigin ) )
+			{
+				params[info.m_nEntityOrigin]->GetVecValue( timeVec, 3 );
+			}
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, timeVec, 1 );
+		}
+	}
+	pShader->Draw();
 }

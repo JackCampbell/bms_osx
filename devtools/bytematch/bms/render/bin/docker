@@ -1,0 +1,10 @@
+#!/bin/bash
+# PATH shim used by render.sh / tu.sh: gives unnamed `docker run` containers a lane-prefixed name
+# (the shared build scripts don't name theirs).
+self=$(cd "$(dirname "$0")" && pwd)
+PATH=$(echo ":$PATH:" | sed "s|:$self:|:|g; s|^:||; s|:$||")
+if [ "$1" = run ] && ! printf '%s\n' "$@" | grep -q -- '^--name'; then
+  shift
+  exec docker run --name "render-r2-$$-$RANDOM" "$@"
+fi
+exec docker "$@"

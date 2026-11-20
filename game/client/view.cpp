@@ -996,6 +996,25 @@ void CViewRender::WriteSaveGameScreenshot( const char *pFilename )
 	WriteSaveGameScreenshotOfSize( pFilename, SAVEGAME_SCREENSHOT_WIDTH, SAVEGAME_SCREENSHOT_HEIGHT );
 }
 
+static FrustumCache_t s_FrustumCache;
+FrustumCache_t *FrustumCache( void )
+{
+	return &s_FrustumCache;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose:
+//-----------------------------------------------------------------------------
+void FrustumCache_t::Add( const CViewSetup *pView, int iSlot )
+{
+	// Check for a valid view setup.
+	if ( !pView )
+		return;
+
+	// Create the perspective frustum.
+	GeneratePerspectiveFrustum( pView->origin, pView->angles, pView->zNear, pView->zFar, pView->fov, pView->m_flAspectRatio, m_Frustums[iSlot] );
+}
+#line 999
 
 float ScaleFOVByWidthRatio( float fovDegrees, float ratio )
 {
@@ -1300,14 +1319,28 @@ void CViewRender::Render( vrect_t *rect )
 		view2d.y				= rect->y;
 		view2d.width			= rect->width;
 		view2d.height			= rect->height;
-
-		render->Push2DView( view2d, 0, NULL, GetFrustum() );
+		CMatRenderContextPtr pRenderContext( materials );
+		render->Push2DView( pRenderContext, view2d, 0, NULL, GetFrustum() );
 		render->VGui_Paint( PAINT_UIPANELS | PAINT_CURSOR );
-		render->PopView( GetFrustum() );
+		render->PopView( pRenderContext, GetFrustum() );
 	}
 
 
 }
+
+// Black Mesa: overridden by CBlackMesaViewRender
+void CViewRender::ResetCrossbowScope( const CViewSetup &view )
+{
+}
+
+void CViewRender::RenderHudPostProcessing( const CViewSetup &view )
+{
+}
+
+void CViewRender::UpdateCascadedShadows( const CViewSetup &view )
+{
+}
+#line 1311
 
 
 

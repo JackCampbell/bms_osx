@@ -21,6 +21,11 @@ class CEnvBeamTeam : public CBeam
 public:
 	DECLARE_CLASS( CEnvBeamTeam, CBeam );
 	DECLARE_NETWORKCLASS();
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+
+	virtual int DrawModel( int flags );
+#endif
 #ifndef CLIENT_DLL
 	DECLARE_DATADESC();
 

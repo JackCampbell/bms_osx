@@ -17,7 +17,7 @@ DECLARE_BUILD_FACTORY( CBaseModelPanel );
 //-----------------------------------------------------------------------------
 // Purpose:
 //-----------------------------------------------------------------------------
-CBaseModelPanel::CBaseModelPanel( vgui::Panel *pParent, const char *pName ): BaseClass( pParent, pName )
+CBaseModelPanel::CBaseModelPanel( vgui::Panel *pParent, const char *pName ): BaseClass( pParent, pName ), m_iOverrideSequence( -1 ), m_flOverrideSequenceDuration( 0.0f )
 {
 	m_bForcePos = false;
 	m_bMousePressed = false;

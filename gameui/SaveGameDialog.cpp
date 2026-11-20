@@ -142,7 +142,7 @@ void CSaveGameDialog::FindSaveSlot( char *buffer, int bufsize )
 	char szFileName[512];
 	for (int i = 0; i < 1000; i++)
 	{
-		Q_snprintf(szFileName, sizeof( szFileName ), "save/half-life-%03i.sav", i );
+		Q_snprintf(szFileName, sizeof( szFileName ), "save/bms-%03i.sav", i );
 
 		FileHandle_t fp = g_pFullFileSystem->Open( szFileName, "rb" );
 		if (!fp)

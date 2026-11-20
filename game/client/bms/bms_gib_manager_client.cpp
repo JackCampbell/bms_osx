@@ -7,6 +7,7 @@
 #include "cbase.h"
 #include "bms_gib_manager_client.h"
 #include "gamerules.h"
+#include "viewrender.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -47,13 +48,18 @@ void CBlackMesaGibManager::LevelShutdownPostEntity( void )
 
 bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< C_BaseAnimating > hGib, int iGibType )
 {
-	// TODO: retail culls the gib's world-space render bounds against CS:GO's FrustumCache()
-	// (R_CullBox with a 0xc0-byte Frustum_t) when the cache is from this frame.
 	if ( !hGib )
 		return true;
 
 	Vector vecMins, vecMaxs;
 	hGib->GetRenderBoundsWorldspace( vecMins, vecMaxs );
+
+	if ( FrustumCache()->IsValid() )
+	{
+		Frustum_t frustum = FrustumCache()->m_Frustums[0];
+		return R_CullBox( vecMins, vecMaxs, frustum );
+	}
+
 	return false;
 }
 

@@ -90,13 +90,13 @@ void C_NPC_Gargantua::Spawn( void )
 	m_pEyeLight = pLight;
 	pLight->m_bActive = true;
 	pLight->m_nUnknown34[1] = 2;
-	SetCodeLightOrigin( pLight, GetAbsOrigin() );
+	CodeLightSetOrigin( pLight, GetAbsOrigin() );
 	pLight->m_vecColor.x = GammaToLinearFullRange( cl_garg_eyeL_light_col_R.GetFloat() / 255.0f );
 	pLight->m_vecColor.y = GammaToLinearFullRange( cl_garg_eyeL_light_col_G.GetFloat() / 255.0f );
 	pLight->m_vecColor.z = GammaToLinearFullRange( cl_garg_eyeL_light_col_B.GetFloat() / 255.0f );
 	pLight->m_flMaxDist = cl_garg_eyeL_light_intensity.GetFloat();
 	pLight->m_flRange = cl_garg_eyeL_light_range.GetFloat();
-	CodeLightUnknown7bc( pLight ) = 0;
+	CodeLightStyle( pLight ) = 0;
 	pLight->m_nQualityLevel = 2;
 	g_NewRenderer.AddCodeLight( pLight );
 }

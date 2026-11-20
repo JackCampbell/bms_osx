@@ -11,7 +11,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static CGameSystemAttackProcessor g_gameSystemAttackProcessor( "CGameSystemAttackProcessor" );
+static CGameSystemAttackProcessor g_gameSystemAttackProcessor( "GameSystemAttackProcessor" );
 
 void CGameSystemAttackProcessor::FrameUpdatePostEntityThink( void )
 {

@@ -1,0 +1,102 @@
+diff --git a/game/client/c_basecombatcharacter.cpp b/game/client/c_basecombatcharacter.cpp
+index 52c63efa0..846901a5d 100644
+--- a/game/client/c_basecombatcharacter.cpp
++++ b/game/client/c_basecombatcharacter.cpp
+@@ -195,7 +195,3 @@ BEGIN_PREDICTION_DATA( C_BaseCombatCharacter )
+ 	DEFINE_PRED_ARRAY( m_hMyWeapons, FIELD_EHANDLE, MAX_WEAPONS, FTYPEDESC_INSENDTABLE ),
+ 
+ END_PREDICTION_DATA()
+-
+-void C_BaseCombatCharacter::UnknownVirtual303( void )
+-{
+-}
+diff --git a/game/client/c_basecombatcharacter.h b/game/client/c_basecombatcharacter.h
+index a1629f3e0..d618b01ac 100644
+--- a/game/client/c_basecombatcharacter.h
++++ b/game/client/c_basecombatcharacter.h
+@@ -46,7 +46,7 @@ public:
+ 	bool IsAbleToSee( const CBaseEntity *entity, FieldOfViewCheckType checkFOV );	// Visible starts with line of sight, and adds all the extra game checks like fog, smoke, camo...
+ 	bool IsAbleToSee( C_BaseCombatCharacter *pBCC, FieldOfViewCheckType checkFOV );	// Visible starts with line of sight, and adds all the extra game checks like fog, smoke, camo...
+ 
+-	virtual void UnknownVirtual303( void );
++	virtual void FireWeaponBullets( const Vector &vecOrigin, const QAngle &vecAngles, int iWeaponID, int iMode, int iSeed );
+ 	virtual bool IsLookingTowards( const CBaseEntity *target, float cosTolerance = BCC_DEFAULT_LOOK_TOWARDS_TOLERANCE ) const;	// return true if our view direction is pointing at the given target, within the cosine of the angular tolerance. LINE OF SIGHT IS NOT CHECKED.
+ 	virtual bool IsLookingTowards( const Vector &target, float cosTolerance = BCC_DEFAULT_LOOK_TOWARDS_TOLERANCE ) const;	// return true if our view direction is pointing at the given target, within the cosine of the angular tolerance. LINE OF SIGHT IS NOT CHECKED.
+ 
+diff --git a/game/client/cliententitylist.cpp b/game/client/cliententitylist.cpp
+index 63ac1a2ce..31d8a3ed2 100644
+--- a/game/client/cliententitylist.cpp
++++ b/game/client/cliententitylist.cpp
+@@ -45,6 +45,7 @@ CClientEntityList::CClientEntityList( void ) :
+ {
+ 	m_iMaxUsedServerIndex = -1;
+ 	m_iMaxServerEnts = 0;
++	m_nDeferDeletion = 0;
+ 	Release();
+ 
+ }
+@@ -178,11 +179,40 @@ void CClientEntityList::RecomputeHighestEntityUsed( void )
+ 
+ void CClientEntityList::AddToDeleteList( C_BaseEntity *pEnt )
+ {
+-	// TODO: retail (0x46bc70) queues the entity while deletion is deferred instead of releasing it.
+ 	if ( pEnt && !pEnt->IsMarkedForDeletion() )
+ 	{
++		if ( m_nDeferDeletion )
++		{
++			m_DeleteList.AddToTail( pEnt );
++			pEnt->SetRemovalFlag( true );
++		}
++		else
++		{
++			pEnt->Release();
++		}
++	}
++}
++
++void CClientEntityList::SetDeferDeletion( bool bDefer )
++{
++	if ( bDefer )
++	{
++		m_nDeferDeletion++;
++		return;
++	}
++
++	if ( --m_nDeferDeletion != 0 )
++		return;
++
++	int c = m_DeleteList.Count();
++	for ( int i = 0; i < c; i++ )
++	{
++		C_BaseEntity *pEnt = m_DeleteList[i];
++		if ( pEnt )
++			pEnt->SetRemovalFlag( false );
+ 		pEnt->Release();
+ 	}
++	m_DeleteList.RemoveAll();
+ }
+ 
+ C_BaseEntity* CClientEntityList::GetBaseEntity( int entnum )
+diff --git a/game/client/cliententitylist.h b/game/client/cliententitylist.h
+index a7f00e81d..21d2ceb72 100644
+--- a/game/client/cliententitylist.h
++++ b/game/client/cliententitylist.h
+@@ -141,6 +141,8 @@ public:
+ 
+ 	// Deletes the entity now, or at the end of the frame while deletion is deferred.
+ 	void					AddToDeleteList( C_BaseEntity *pEnt );
++	// Nested; while any caller defers, AddToDeleteList queues and the last release deletes the queue.
++	void					SetDeferDeletion( bool bDefer );
+ 	ICollideable*			GetCollideable( int entnum );
+ 
+ 	IClientRenderable*		GetClientRenderableFromHandle( ClientEntityHandle_t hEnt );
+@@ -223,6 +225,9 @@ private:
+ 	// entities have to get it this way).
+ 	CUtlLinkedList<CPVSNotifyInfo,unsigned short> m_PVSNotifyInfos;
+ 	CUtlMap<IClientUnknown*,unsigned short,unsigned short> m_PVSNotifierMap;	// Maps IClientUnknowns to indices into m_PVSNotifyInfos.
++
++	CUtlVector< C_BaseEntity * > m_DeleteList;
++	int					m_nDeferDeletion;
+ };
+ 
+ 

@@ -16,6 +16,11 @@
 #include "soundent.h"
 #include "saverestore_utlvector.h"
 #endif
+#ifdef CLIENT_DLL
+#include "c_bms_player.h"
+#include "bms_viewmodel.h"
+#include "bms_basedetenator.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -36,9 +41,7 @@ extern ConVar sk_detenator_satchel_airspeed;
 #endif
 
 class CWeapon_Satchel : public CBlackMesaBaseWeaponThrown
-#ifndef CLIENT_DLL
 	, public iDetonatorDeathNotice
-#endif
 {
 public:
 	DECLARE_CLASS( CWeapon_Satchel, CBlackMesaBaseWeaponThrown );
@@ -81,6 +84,8 @@ public:
 	void			AddSatchel( CBlackMesaBaseDetonator *pSatchel );
 
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator );
+#else
+	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator ) {}
 #endif
 
 private:
@@ -116,10 +121,10 @@ acttable_t	CWeapon_Satchel::m_acttable[] =
 IMPLEMENT_ACTTABLE( CWeapon_Satchel );
 
 BEGIN_DATADESC( CWeapon_Satchel )
+#ifndef CLIENT_DLL
 	DEFINE_FIELD( m_bRadio, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_flNextTurnKey, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flTimeRadioIdle, FIELD_FLOAT ),
-#ifndef CLIENT_DLL
 	DEFINE_UTLVECTOR( m_SatchelList, FIELD_EHANDLE ),
 #endif
 END_DATADESC()
@@ -129,8 +134,20 @@ BEGIN_NETWORK_TABLE( CWeapon_Satchel, DT_Weapon_Satchel )
 	SendPropBool( SENDINFO( m_bRadio ) ),
 	SendPropFloat( SENDINFO( m_flNextTurnKey ) ),
 	SendPropFloat( SENDINFO( m_flTimeRadioIdle ) ),
+#else
+	RecvPropBool( RECVINFO( m_bRadio ) ),
+	RecvPropFloat( RECVINFO( m_flNextTurnKey ) ),
+	RecvPropFloat( RECVINFO( m_flTimeRadioIdle ) ),
 #endif
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Satchel )
+	DEFINE_PRED_FIELD( m_bRadio, FIELD_BOOLEAN, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flNextTurnKey, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_flTimeRadioIdle, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+#endif
 
 LINK_ENTITY_TO_CLASS( weapon_satchel, CWeapon_Satchel );
 
@@ -150,7 +167,9 @@ int CWeapon_Satchel::GetWeaponFlags( void ) const
 void CWeapon_Satchel::Precache( void )
 {
 	PrecacheModel( GetViewModel( 1 ) );
+#ifndef CLIENT_DLL
 	UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_SATCHEL ) );
+#endif
 
 	BaseClass::Precache();
 }
@@ -231,7 +250,9 @@ void CWeapon_Satchel::PrimaryAttack( void )
 		return;
 
 	pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
 	pPlayer->m_PainSoundTimer.Invalidate();
+#endif
 
 	SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
 	SetNextSecondaryAttack( 0.0f, false );
@@ -243,7 +264,9 @@ void CWeapon_Satchel::PrimaryAttack( void )
 		SetNextRadioDeployTime( gpGlobals->curtime + SequenceDuration() );
 	}
 
+#ifndef CLIENT_DLL
 	pPlayer->OnMyWeaponFired( this );
+#endif
 }
 
 CWeapon_Satchel::~CWeapon_Satchel()

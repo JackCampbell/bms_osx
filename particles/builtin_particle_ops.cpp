@@ -1392,6 +1392,7 @@ void CGeneralSpin::Operate( CParticleCollection *pParticles, float flStrength,  
 	if ( fCurSpinRate == 0.0 )
 		return;
 
+	bool bIsInterpolating = pParticles->IsUsingInterpolatedRendering();
 	float dt = pParticles->m_flDt;
 	float drot = dt * fabs( fCurSpinRate * 2.0f * M_PI );
 	if ( m_fSpinRateStopTime == 0.0f )
@@ -1425,6 +1426,8 @@ void CGeneralSpin::Operate( CParticleCollection *pParticles, float flStrength,  
 		fltx4 LifeSpan = *pLifeDuration;
 		fltx4 SpinFadePerc = Four_Zeros;
 		fltx4 OOSpinFadeRate = Four_Zeros;
+		if ( bIsInterpolating )
+			break;
 		if ( m_fSpinRateStopTime )
 		{
 			SpinFadePerc = MulSIMD( LifeSpan, SpinRateStopTime );

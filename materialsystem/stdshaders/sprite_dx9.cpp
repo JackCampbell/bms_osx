@@ -217,6 +217,9 @@ BEGIN_VS_SHADER( Sprite_DX9,
 	{
 		bool bSRGB = params[NOSRGB]->GetIntValue() == 0;
 
+		if ( UsingGBuffer( params ) )
+			return;
+
 		SHADOW_STATE
 		{
 			pShaderShadow->EnableCulling( false );

@@ -92,14 +92,14 @@ public:
 	static const char *ModuleName() { return CBaseEntity::IsServer() ? "SERVER" : "CLIENT"; }
 	int		AdditionalCollisionChecksThisTick( int currentChecksDone ) 
 	{
-		//CallbackContext check(this);
-		if ( currentChecksDone < 1200 )
-		{
-			DevMsg(1,"%s: VPhysics Collision detection getting expensive, check for too many convex pieces!\n", ModuleName());
-			return 1200 - currentChecksDone;
-		}
-		DevMsg(1,"%s: VPhysics exceeded collision check limit (%d)!!!\nInterpenetration may result!\n", ModuleName(), currentChecksDone );
-		return 0; 
+		return 0;
+
+
+
+
+
+
+
 	}
 	bool ShouldFreezeContacts( IPhysicsObject **pObjectList, int objectCount );
 

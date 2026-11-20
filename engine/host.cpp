@@ -364,7 +364,7 @@ static ConVar mem_test_each_frame( "mem_test_each_frame", "0", 0, "Run heap chec
 static ConVar mem_test_every_n_seconds( "mem_test_every_n_seconds", "0", 0, "Run heap check at a specified interval\n" );
 
 static ConVar	singlestep( "singlestep", "0", FCVAR_CHEAT, "Run engine in single step mode ( set next to 1 to advance a frame )" );
-static ConVar	cvarNext( "next", "0", FCVAR_CHEAT, "Set to 1 to advance to next frame ( when singlestep == 1 )" );
+static ConVar	next( "next", "0", FCVAR_CHEAT, "Set to 1 to advance to next frame ( when singlestep == 1 )" );
 // Print a debug message when the client or server cache is missed
 ConVar host_showcachemiss( "host_showcachemiss", "0", 0, "Print a debug message when the client or server cache is missed." );
 static ConVar mem_dumpstats( "mem_dumpstats", "0", 0, "Dump current and max heap usage info to console at end of frame ( set to 2 for continuous output )\n" );
@@ -627,8 +627,8 @@ ConVar  developer( "developer", "0", 0, "Set developer message level");
 #endif
 
 ConVar	skill( "skill","1", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Game skill level (1-3).", true, 1, true, 3 );			// 1 - 3
+ConVar	skill_puzzle( "skill_puzzle","2", FCVAR_ARCHIVE | FCVAR_ARCHIVE_XBOX, "Puzzle skill level (1-3).", true, 1, true, 3 );
 ConVar	deathmatch( "deathmatch","0", FCVAR_NOTIFY | FCVAR_INTERNAL_USE, "Running a deathmatch server." );	// 0, 1, or 2
-ConVar	coop( "coop","0", FCVAR_NOTIFY, "Cooperative play." );			// 0 or 1
 
 #ifdef _DEBUG
 ConVar	r_ForceRestore( "r_ForceRestore", "0", 0 );
@@ -721,7 +721,7 @@ bool Host_IsSinglePlayerGame( void )
 	}
 	else
 	{
-		return cl.m_nMaxClients == 1;
+		return cl.m_nMaxClients <= 1;
 	}
 }
 
@@ -1320,7 +1320,7 @@ void Host_WriteConfiguration( const char *filename, bool bAllVars )
 									Q_SetExtension( g_szDefaultLogoFileName, ".vtf", sizeof(g_szDefaultLogoFileName) );
 									if ( pRemoteStorage->FileWrite( g_szDefaultLogoFileName, pBuffer, unSize ) )
 									{
-										DevMsg( "[Cloud]: SUCCEESS saving %s in remote storage\n", g_szDefaultLogoFileName );
+										DevMsg( "[Cloud]: SUCCESS saving %s in remote storage\n", g_szDefaultLogoFileName );
 									}
 									else
 									{
@@ -1344,7 +1344,7 @@ void Host_WriteConfiguration( const char *filename, bool bAllVars )
 									Q_SetExtension( g_szDefaultLogoFileName, ".vmt", sizeof(g_szDefaultLogoFileName) );
 									if ( pRemoteStorage->FileWrite( g_szDefaultLogoFileName, pBuffer, unSize ) )
 									{
-										DevMsg( "[Cloud]: SUCCEESS saving %s in remote storage\n", g_szDefaultLogoFileName );
+										DevMsg( "[Cloud]: SUCCESS saving %s in remote storage\n", g_szDefaultLogoFileName );
 									}
 									else
 									{
@@ -1636,6 +1636,19 @@ void Host_ReadConfiguration()
 
 	Cbuf_Execute();
 
+	if ( g_pFileSystem->FileExists( "//mod/cfg/autoconfig_intermediate.cfg" ) )
+	{
+		ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+		if ( mat_autoconfigtriggered.GetInt() )
+		{
+			Cbuf_AddText( "exec autoconfig_intermediate.cfg\n" );
+			Cbuf_Execute();
+			saveconfig = true;
+		}
+		g_pFileSystem->RemoveFile( "//mod/cfg/autoconfig_intermediate.cfg" );
+	}
+#line 1638
+
 	if ( pRemoteStorage )
 	{
 		if ( cl_cloud_settings.GetInt() == STEAMREMOTESTORAGE_CLOUD_ON )
@@ -1840,11 +1853,21 @@ void Host_ShutdownServer( void )
 	g_Log.Close();
 }
 
+bool Host_CanChangeTimescale()
+{
+#if defined( SWDS )
+	return false;
+#else
+	return sv.IsActive() && !sv.IsMultiplayer() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+#endif
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 // Input  : time - 
 // Output : bool
 //-----------------------------------------------------------------------------
+#line 1861
 void Host_AccumulateTime( float dt )
 {
 	// Accumulate some time
@@ -1871,7 +1894,7 @@ void Host_AccumulateTime( float dt )
 #if 1
 	if ( host_framerate.GetFloat() > 0 
 #if !defined(SWDS)
-		&& ( CanCheat() || demoplayer->IsPlayingBack() ) 
+		&& ( Host_CanChangeTimescale() || CanCheat() || demoplayer->IsPlayingBack() ) 
 #endif
 		)
 	{
@@ -1895,7 +1918,7 @@ void Host_AccumulateTime( float dt )
 	}
 	else if (host_timescale.GetFloat() > 0 
 #if !defined(SWDS)
-		&& ( CanCheat() || demoplayer->IsPlayingBack() ) 
+		&& ( Host_CanChangeTimescale() || CanCheat() || demoplayer->IsPlayingBack() ) 
 #endif
 		)
 	{
@@ -2484,14 +2507,14 @@ bool Host_ShouldRun( void )
 	}
 
 	// Did user set "next" to 1?
-	if ( cvarNext.GetInt() )
+	if ( next.GetInt() )
 	{
 		// Did we finally finish this frame ( Host_ShouldRun is called in 3 spots to pause
 		//  three different things ).
 		if ( current_tick != (host_tickcount-1) )
 		{
 			// Okay, time to reset to halt execution again
-			cvarNext.SetValue( 0 );
+			next.SetValue( 0 );
 			return false;
 		}
 
@@ -4431,8 +4454,6 @@ bool Host_Changelevel( bool loadfromsavedgame, const char *mapname, const char *
 #endif
 
 #ifndef SWDS
-	SCR_BeginLoadingPlaque();
-
 	// stop sounds (especially looping!)
 	S_StopAllSounds(true);
 #endif
@@ -4446,6 +4467,10 @@ bool Host_Changelevel( bool loadfromsavedgame, const char *mapname, const char *
 	char szMapFile[MAX_PATH] = { 0 };
 	Q_strncpy( szMapName, mapname, sizeof( szMapName ) );
 	Host_DefaultMapFileName( szMapName, szMapFile, sizeof( szMapFile ) );
+
+#ifndef SWDS
+	SCR_BeginLoadingPlaque( szMapName );
+#endif
 
 	// Ask serverDLL to prepare this load
 	if ( g_iServerGameDLLVersion >= 10 )
@@ -4642,7 +4667,11 @@ bool Host_NewGame( char *mapName, bool loadGame, bool bBackgroundLevel, const ch
 	Q_strncpy( previousMapName, host_map.GetString(), sizeof( previousMapName ) );
 
 #ifndef SWDS
-	SCR_BeginLoadingPlaque();
+	if ( sv.GetMaxClients() > 1 )
+	{
+		EngineVGui()->EnabledProgressBarForNextLoad();
+	}
+	SCR_BeginLoadingPlaque( mapName, bBackgroundLevel );
 #endif
 
 	// The qualified name of the map, excluding path/extension

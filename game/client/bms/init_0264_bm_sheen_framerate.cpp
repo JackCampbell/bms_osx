@@ -1,0 +1,179 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Animated sheen sweeping across pickups, tinted with the local player's team colour
+//
+//=============================================================================//
+
+#include "cbase.h"
+#include "baseanimatedtextureproxy.h"
+#include "materialsystem/imaterialvar.h"
+#include "materialsystem/itexture.h"
+#include "bm_mp_teamplay_gamerules.h"
+#include "hud_bms_player.h"
+#include "mathlib/vector4d.h"
+
+// memdbgon must be the last include file in a .cpp file!!!
+#include "tier0/memdbgon.h"
+
+// Stand-in for the client pickup class until its header exists
+class C_BasePickup : public C_BaseAnimating
+{
+public:
+	virtual ~C_BasePickup();
+};
+
+ConVar bm_sheen_framerate( "bm_sheen_framerate", "25", FCVAR_HIDDEN, "Set Sheen Frame Rate" );
+
+class CProxyAnimatedWeaponSheen : public CBaseAnimatedTextureProxy, public CAutoGameSystem
+{
+public:
+	CProxyAnimatedWeaponSheen() : CAutoGameSystem( "CProxyAnimatedWeaponSheen" ) {}
+
+	virtual bool Init( IMaterial *pMaterial, KeyValues *pKeyValues );
+	virtual void OnBind( void *pC_BaseEntity );
+	virtual float GetAnimationStartTime( void *pBaseEntity ) { return 0; }
+
+	virtual void LevelInitPreEntity() { m_flSheenStartTime = 0; }
+
+private:
+	IMaterialVar	*m_pSheenIndexVar;
+	IMaterialVar	*m_pSheenTintVar;
+	IMaterialVar	*m_pMaskScaleXVar;
+	IMaterialVar	*m_pMaskScaleYVar;
+	IMaterialVar	*m_pMaskOffsetXVar;
+	IMaterialVar	*m_pMaskOffsetYVar;
+	IMaterialVar	*m_pMaskDirectionVar;
+	float			m_flSheenStartTime;
+	float			m_flMaskScaleX;
+	float			m_flMaskScaleY;
+	float			m_flMaskOffsetX;
+	float			m_flMaskOffsetY;
+	int				m_nMaskDirection;
+};
+
+EXPOSE_INTERFACE( CProxyAnimatedWeaponSheen, IMaterialProxy, "AnimatedWeaponSheen" IMATERIAL_PROXY_INTERFACE_VERSION );
+
+void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
+{
+	if ( m_AnimatedTextureVar->GetType() != MATERIAL_VAR_TYPE_TEXTURE || !pC_BaseEntity )
+		return;
+
+	ITexture *pTexture = m_AnimatedTextureVar->GetTextureValue();
+	int numFrames = pTexture->GetNumAnimationFrames();
+	if ( numFrames <= 0 )
+		return;
+
+	IClientRenderable *pRenderable = (IClientRenderable *)pC_BaseEntity;
+	C_BaseEntity *pEntity = pRenderable->GetIClientUnknown()->GetBaseEntity();
+	if ( !pEntity || !dynamic_cast< C_BasePickup * >( pEntity ) || gpGlobals->curtime < m_flSheenStartTime )
+	{
+		m_pSheenTintVar->SetVecValue( 0, 0, 0 );
+		m_AnimatedTextureFrameNumVar->SetIntValue( 0 );
+		return;
+	}
+
+	if ( m_flMaskScaleX < 0 )
+	{
+		Vector mins, maxs;
+		pRenderable->GetRenderBounds( mins, maxs );
+		float flSizeX = maxs.x - mins.x;
+		float flSizeY = maxs.y - mins.y;
+		float flSizeZ = maxs.z - mins.z;
+
+		m_flMaskScaleX = flSizeX;
+		m_flMaskOffsetX = mins.x;
+		m_flMaskScaleY = flSizeZ;
+		m_flMaskOffsetY = mins.z;
+		m_nMaskDirection = 0;
+		if ( flSizeY > m_flMaskScaleX )
+		{
+			m_flMaskScaleX = flSizeY;
+			m_flMaskOffsetX = mins.y;
+			m_flMaskOffsetY = mins.x;
+			m_flMaskScaleY = flSizeX;
+			m_nMaskDirection = 1;
+		}
+		if ( flSizeZ > m_flMaskScaleX )
+		{
+			m_flMaskScaleX = flSizeZ;
+			m_flMaskOffsetX = mins.z;
+			m_flMaskScaleY = flSizeY;
+			m_flMaskOffsetY = mins.y;
+			m_nMaskDirection = 2;
+		}
+	}
+
+	float flTime = MAX( gpGlobals->curtime, 0.0f );
+	float flPrevTime = MAX( gpGlobals->curtime - gpGlobals->frametime, 0.0f );
+	float flFrame = flTime * bm_sheen_framerate.GetInt();
+	float flPrevFrame = flPrevTime * bm_sheen_framerate.GetInt();
+	int frame = (int)flFrame % numFrames;
+	int prevFrame = (int)flPrevFrame % numFrames;
+	if ( frame < prevFrame )
+	{
+		frame = 0;
+		m_flSheenStartTime = gpGlobals->curtime;
+	}
+
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+	Color clrTeam;
+	if ( !BlackMesaMPTeamplayGameRules() || !BlackMesaMPTeamplayGameRules()->GetTeamColor( pPlayer->GetTeamNumber(), clrTeam ) )
+		clrTeam.SetColor( 255, 176, 0, 255 );
+
+	float flTint[4] = { (float)( clrTeam.r() / 255 ), (float)( clrTeam.g() / 255 ), (float)( clrTeam.b() / 255 ), 1.0f };
+	m_pSheenTintVar->SetVecValue( flTint, 4 );
+	m_AnimatedTextureFrameNumVar->SetIntValue( frame );
+	m_pMaskScaleXVar->SetFloatValue( m_flMaskScaleX );
+	m_pMaskScaleYVar->SetFloatValue( m_flMaskScaleY );
+	m_pMaskOffsetXVar->SetFloatValue( m_flMaskOffsetX );
+	m_pMaskOffsetYVar->SetFloatValue( m_flMaskOffsetY );
+	m_pMaskDirectionVar->SetIntValue( m_nMaskDirection );
+	m_pSheenIndexVar->SetIntValue( 0 );
+}
+
+bool CProxyAnimatedWeaponSheen::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+{
+	bool bFound = false;
+	m_flSheenStartTime = 0;
+	m_flMaskScaleX = -1.0f;
+	m_flMaskScaleY = -1.0f;
+	m_flMaskOffsetX = 0;
+	m_flMaskOffsetY = 0;
+	m_nMaskDirection = 0;
+	m_pMaskScaleXVar = NULL;
+	m_pMaskScaleYVar = NULL;
+	m_pMaskOffsetXVar = NULL;
+	m_pMaskOffsetYVar = NULL;
+	m_pMaskDirectionVar = NULL;
+	m_pSheenIndexVar = NULL;
+
+	m_pSheenTintVar = pMaterial->FindVar( "$sheenmaptint", &bFound );
+	if ( !bFound )
+		return false;
+
+	m_pSheenIndexVar = pMaterial->FindVar( "$sheenindex", &bFound );
+	if ( !bFound )
+		return false;
+
+	m_pMaskScaleXVar = pMaterial->FindVar( "$sheenmapmaskscaleX", &bFound );
+	if ( !bFound )
+		return false;
+
+	m_pMaskScaleYVar = pMaterial->FindVar( "$sheenmapmaskscaleY", &bFound );
+	if ( !bFound )
+		return false;
+
+	m_pMaskOffsetXVar = pMaterial->FindVar( "$sheenmapmaskoffsetX", &bFound );
+	if ( !bFound )
+		return false;
+
+	m_pMaskOffsetYVar = pMaterial->FindVar( "$sheenmapmaskoffsetY", &bFound );
+	if ( !bFound )
+		return false;
+
+	m_pMaskDirectionVar = pMaterial->FindVar( "$sheenmapmaskdirection", &bFound );
+	if ( !bFound )
+		return false;
+
+	return CBaseAnimatedTextureProxy::Init( pMaterial, pKeyValues );
+}

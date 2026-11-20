@@ -305,8 +305,7 @@ void C_PropChargerBase::ClientThink()
 			iNextState = CHARGER_STATE_NONE;
 		}
 
-		Vector vecColor;
-		VectorLerp( m_vecStartColor, m_vecEndColor, m_flLerp, vecColor );
+		Vector vecColor = Lerp( m_flLerp, m_vecStartColor, m_vecEndColor );
 		if ( m_pLight )
 		{
 			m_pLight->m_vecColor = vecColor;
@@ -325,11 +324,12 @@ void C_PropChargerBase::ClientThink()
 	{
 		if ( flWeight < 1.0f )
 		{
+			ClientCCHandle_t hCC = m_CCHandle;
 			flWeight = MIN( 1.0f, flWeight + gpGlobals->frametime / m_flCCFadeInTime );
 			m_flCCWeight = flWeight;
-			if ( m_CCHandle )
+			if ( hCC )
 			{
-				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
+				g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
 			}
 		}
 		else
@@ -339,11 +339,12 @@ void C_PropChargerBase::ClientThink()
 	}
 	else if ( flWeight > 0.0f )
 	{
+		ClientCCHandle_t hCC = m_CCHandle;
 		flWeight = MAX( 0.0f, flWeight - gpGlobals->frametime / m_flCCFadeOutTime );
 		m_flCCWeight = flWeight;
-		if ( m_CCHandle )
+		if ( hCC )
 		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
 		}
 	}
 }

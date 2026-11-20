@@ -428,7 +428,7 @@ int CNPC_Xort::MeleeAttack2Conditions( float flDot, float flDist )
 
 bool CNPC_Xort::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
-	CBaseEntity *pEntity = EntityFromEntityHandle( pHandleEntity );
+	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
 	if ( !pEntity )
 		return false;
 

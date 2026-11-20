@@ -28,9 +28,11 @@ CRagdoll::CRagdoll()
 	m_ragdoll.listCount = 0;
 	m_vecLastOrigin.Init();
 	m_flLastOriginChangeTime = - 1.0f;
+	m_flUnknown304 = - 1.0f;
 	
 	m_lastUpdate = -FLT_MAX;
 }
+#line 34
 
 #define DEFINE_RAGDOLL_ELEMENT( i ) \
 	DEFINE_FIELD( m_ragdoll.list[i].originParentSpace, FIELD_VECTOR ), \

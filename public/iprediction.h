@@ -62,6 +62,6 @@ public:
 
 extern IPrediction *g_pClientSidePrediction;
 
-#define VCLIENT_PREDICTION_INTERFACE_VERSION	"VClientPrediction001"
+#define VCLIENT_PREDICTION_INTERFACE_VERSION	"VClientPrediction002"
 
 #endif // IPREDICTION_H

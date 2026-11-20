@@ -63,12 +63,12 @@ BEGIN_VS_SHADER_FLAGS( grblur, "Help for grblur", SHADER_NOT_EDITABLE )
 			SET_DYNAMIC_VERTEX_SHADER( grblur_vs30 );
 
 			DECLARE_DYNAMIC_PIXEL_SHADER( grblur_ps30 );
-			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_SAMPLES_COUNT_COMBO, state.m_nData0[6] );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_SAMPLES_COUNT_COMBO, state._nBlurSampleCombo );
 			SET_DYNAMIC_PIXEL_SHADER( grblur_ps30 );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGodRayMask(), 0 );
 
-			pShaderAPI->SetPixelShaderConstant( 9, &state.m_flData2, 8 );
+			pShaderAPI->SetPixelShaderConstant( 9, &state.m_flDensity, 8 );
 
 			float vParams[4] = { state.m_flData1, 0.0f, 0.0f, 0.0f };
 			pShaderAPI->SetVertexShaderConstant( 27, vParams, 1 );

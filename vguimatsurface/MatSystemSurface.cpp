@@ -297,6 +297,23 @@ void *CMatSystemSurface::QueryInterface( const char *pInterfaceName )
 	return BaseClass::QueryInterface( pInterfaceName );
 }
 
+
+//-----------------------------------------------------------------------------
+// Get dependencies
+//-----------------------------------------------------------------------------
+static AppSystemInfo_t s_Dependencies[] =
+{
+	{ "localize" DLL_EXT_STRING,		LOCALIZE_INTERFACE_VERSION },
+	{ "inputsystem" DLL_EXT_STRING,		INPUTSYSTEM_INTERFACE_VERSION },
+	{ "materialsystem" DLL_EXT_STRING,	MATERIAL_SYSTEM_INTERFACE_VERSION },
+	{ NULL, NULL }
+};
+
+const AppSystemInfo_t* CMatSystemSurface::GetDependencies()
+{
+	return s_Dependencies;
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -1630,6 +1647,17 @@ void CMatSystemSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
 	float s0, t0, s1, t1;
 	TextureDictionary()->GetTextureTexCoords( m_iBoundTexture, s0, t0, s1, t1 );
 
+	if ( x0 > x1 )
+	{
+		int nTemp = x0; x0 = x1; x1 = nTemp;
+		float flTemp = s0; s0 = s1; s1 = flTemp;
+	}
+	if ( y0 > y1 )
+	{
+		int nTemp = y0; y0 = y1; y1 = nTemp;
+		float flTemp = t0; t0 = t1; t1 = flTemp;
+	}
+
 	vgui::Vertex_t rect[2];
 	vgui::Vertex_t clippedRect[2];
 	InitVertex( rect[0], x0, y0, s0, t0 );
@@ -1643,6 +1671,7 @@ void CMatSystemSurface::DrawTexturedRect( int x0, int y0, int x1, int y1 )
 	InternalSetMaterial( pMaterial );
 	DrawQuad( clippedRect[0], clippedRect[1], m_DrawColor );
 }
+#line 1646
 
 //-----------------------------------------------------------------------------
 // Draws a textured rectangle
@@ -2407,7 +2436,7 @@ void CMatSystemSurface::DrawRenderCharFromInfo( const CharRenderInfo& info )
 //-----------------------------------------------------------------------------
 // Renders a text buffer
 //-----------------------------------------------------------------------------
-void CMatSystemSurface::DrawPrintText(const wchar_t *text, int iTextLen, FontDrawType_t drawType /*= FONT_DRAW_DEFAULT */, bool bUnknown /*= false */ )
+void CMatSystemSurface::DrawPrintText(const wchar_t *text, int iTextLen, FontDrawType_t drawType /*= FONT_DRAW_DEFAULT */, bool bRightToLeft /*= false */ )
 {
 	MAT_FUNC;
 
@@ -2431,7 +2460,7 @@ void CMatSystemSurface::DrawPrintText(const wchar_t *text, int iTextLen, FontDra
 	int iTotalWidth = 0;
 	for (int i=0; i<iTextLen; ++i)
 	{
-		wchar_t ch = text[i];
+		wchar_t ch = text[ bRightToLeft ? iTextLen - 1 - i : i ];
 
 #if USE_GETKERNEDCHARWIDTH
 		//iTotalWidth += abcA;
@@ -2500,7 +2529,14 @@ void CMatSystemSurface::DrawPrintText(const wchar_t *text, int iTextLen, FontDra
  			vgui::Vertex_t &lr = pQuads[2*iCount + 1];
 			++iCount;
 
-			ul.m_Position.x = x + iTotalWidth + floor(flabcA + 0.6);
+			if ( !bRightToLeft )
+			{
+				ul.m_Position.x = x + iTotalWidth + floor(flabcA + 0.6);
+			}
+			else
+			{
+				ul.m_Position.x = x - iTotalWidth - floor(flWide + 0.6) + floor(flabcA + 0.6);
+			}
 			ul.m_Position.y = y;
 			lr.m_Position.x = ul.m_Position.x +  textureWide;
 			lr.m_Position.y = ul.m_Position.y + iTall;

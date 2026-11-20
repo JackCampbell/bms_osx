@@ -24,6 +24,10 @@
 #include "teeth_bump_ps30.inc"
 #include "teeth_flashlight_vs30.inc"
 #include "teeth_flashlight_ps30.inc"
+#include "gbteeth_gbuffer_vs30.inc"
+#include "gbteeth_gbuffer_ps30.inc"
+#include "gbteeth_vs30.inc"
+#include "gbteeth_ps30.inc"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -32,6 +36,9 @@
 DEFINE_FALLBACK_SHADER( Teeth, Teeth_DX9 )
 
 extern ConVar r_flashlight_version2;
+
+static const StandardTextureId_t s_nLightBufferFlatNormal = (StandardTextureId_t)24;
+
 BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 
 	BEGIN_SHADER_PARAMS
@@ -109,82 +116,27 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 
 			if ( hasBump )
 			{
-#ifndef _X360
-				if ( !g_pHardwareConfig->HasFastVertexTextures() )
-#endif
-				{
-					bool bUseStaticControlFlow = g_pHardwareConfig->SupportsStaticControlFlow();
+				// The vertex shader uses the vertex id stream
+				SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
 
-					DECLARE_STATIC_VERTEX_SHADER( teeth_bump_vs20 );
-					SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[INTRO]->GetIntValue() ? 1 : 0 );
-					SET_STATIC_VERTEX_SHADER_COMBO( USE_STATIC_CONTROL_FLOW, bUseStaticControlFlow );
-					SET_STATIC_VERTEX_SHADER( teeth_bump_vs20 );
+				DECLARE_STATIC_VERTEX_SHADER( teeth_bump_vs30 );
+				SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
+				SET_STATIC_VERTEX_SHADER( teeth_bump_vs30 );
 
-					// ps_2_b version which does phong
-					if ( g_pHardwareConfig->SupportsPixelShaders_2_b() )
-					{
-						DECLARE_STATIC_PIXEL_SHADER( teeth_bump_ps20b );
-						SET_STATIC_PIXEL_SHADER( teeth_bump_ps20b );
-					}
-					else
-					{
-						DECLARE_STATIC_PIXEL_SHADER( teeth_bump_ps20 );
-						SET_STATIC_PIXEL_SHADER( teeth_bump_ps20 );
-					}
-				}
-#ifndef _X360
-				else
-				{
-					// The vertex shader uses the vertex id stream
-					SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
-
-					DECLARE_STATIC_VERTEX_SHADER( teeth_bump_vs30 );
-					SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[INTRO]->GetIntValue() ? 1 : 0 );
-					SET_STATIC_VERTEX_SHADER( teeth_bump_vs30 );
-
-					DECLARE_STATIC_PIXEL_SHADER( teeth_bump_ps30 );
-					SET_STATIC_PIXEL_SHADER( teeth_bump_ps30 );
-				}
-#endif
+				DECLARE_STATIC_PIXEL_SHADER( teeth_bump_ps30 );
+				SET_STATIC_PIXEL_SHADER( teeth_bump_ps30 );
 			}
 			else
 			{
-#ifndef _X360
-				if ( !g_pHardwareConfig->HasFastVertexTextures() )
-#endif
-				{
-					bool bUseStaticControlFlow = g_pHardwareConfig->SupportsStaticControlFlow();
+				// The vertex shader uses the vertex id stream
+				SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
 
-					DECLARE_STATIC_VERTEX_SHADER( teeth_vs20 );
-					SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[INTRO]->GetIntValue() ? 1 : 0 );
-					SET_STATIC_VERTEX_SHADER_COMBO( USE_STATIC_CONTROL_FLOW, bUseStaticControlFlow );
-					SET_STATIC_VERTEX_SHADER( teeth_vs20 );
+				DECLARE_STATIC_VERTEX_SHADER( teeth_vs30 );
+				SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
+				SET_STATIC_VERTEX_SHADER( teeth_vs30 );
 
-					if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
-					{
-						DECLARE_STATIC_PIXEL_SHADER( teeth_ps20b );
-						SET_STATIC_PIXEL_SHADER( teeth_ps20b );
-					}
-					else
-					{
-						DECLARE_STATIC_PIXEL_SHADER( teeth_ps20 );
-						SET_STATIC_PIXEL_SHADER( teeth_ps20 );
-					}
-				}
-#ifndef _X360
-				else
-				{
-					// The vertex shader uses the vertex id stream
-					SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
-
-					DECLARE_STATIC_VERTEX_SHADER( teeth_vs30 );
-					SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[INTRO]->GetIntValue() ? 1 : 0 );
-					SET_STATIC_VERTEX_SHADER( teeth_vs30 );
-
-					DECLARE_STATIC_PIXEL_SHADER( teeth_ps30 );
-					SET_STATIC_PIXEL_SHADER( teeth_ps30 );
-				}
-#endif
+				DECLARE_STATIC_PIXEL_SHADER( teeth_ps30 );
+				SET_STATIC_PIXEL_SHADER( teeth_ps30 );
 			}
 
 			// On DX9, do sRGB
@@ -223,124 +175,47 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 
 			if ( hasBump )
 			{	
-#ifndef _X360
-				if ( !g_pHardwareConfig->HasFastVertexTextures() )
-#endif
-				{
-					bool bUseStaticControlFlow = g_pHardwareConfig->SupportsStaticControlFlow();
+				SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
 
-					DECLARE_DYNAMIC_VERTEX_SHADER( teeth_bump_vs20 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( NUM_LIGHTS, bUseStaticControlFlow ? 0 : lightState.m_nNumLights );
-					SET_DYNAMIC_VERTEX_SHADER( teeth_bump_vs20 );
-		
-					// ps_2_b version which does Phong
-					if ( g_pHardwareConfig->SupportsPixelShaders_2_b() )
-					{
-						Vector4D vSpecExponent;
-						vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+				DECLARE_DYNAMIC_VERTEX_SHADER( teeth_bump_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING,  pShaderAPI->IsHWMorphingEnabled() );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+				SET_DYNAMIC_VERTEX_SHADER( teeth_bump_vs30 );
 
-						pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+				Vector4D vSpecExponent;
+				vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+				pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
 
-						DECLARE_DYNAMIC_PIXEL_SHADER( teeth_bump_ps20b );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS,  lightState.m_nNumLights );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
-						SET_DYNAMIC_PIXEL_SHADER( teeth_bump_ps20b );
-					}
-					else
-					{
-						DECLARE_DYNAMIC_PIXEL_SHADER( teeth_bump_ps20 );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS, lightState.m_nNumLights );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
-						SET_DYNAMIC_PIXEL_SHADER( teeth_bump_ps20 );
-					}
-				}
-#ifndef _X360
-				else
-				{
-					SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
-
-					DECLARE_DYNAMIC_VERTEX_SHADER( teeth_bump_vs30 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING,  pShaderAPI->IsHWMorphingEnabled() );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
-					SET_DYNAMIC_VERTEX_SHADER( teeth_bump_vs30 );
-
-					Vector4D vSpecExponent;
-					vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
-					pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
-
-					DECLARE_DYNAMIC_PIXEL_SHADER( teeth_bump_ps30 );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS,  lightState.m_nNumLights );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
-					SET_DYNAMIC_PIXEL_SHADER( teeth_bump_ps30 );
-				}
-#endif
+				DECLARE_DYNAMIC_PIXEL_SHADER( teeth_bump_ps30 );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS,  lightState.m_nNumLights );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
+				SET_DYNAMIC_PIXEL_SHADER( teeth_bump_ps30 );
 			}
 			else
 			{
 				// For non-bumped case, ambient cube is computed in the vertex shader
 				SetAmbientCubeDynamicStateVertexShader();
 
-#ifndef _X360
-				if ( !g_pHardwareConfig->HasFastVertexTextures() )
-#endif
-				{
-					bool bUseStaticControlFlow = g_pHardwareConfig->SupportsStaticControlFlow();
+				SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
 
-					DECLARE_DYNAMIC_VERTEX_SHADER( teeth_vs20 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( NUM_LIGHTS, bUseStaticControlFlow ? 0 : lightState.m_nNumLights );
-					SET_DYNAMIC_VERTEX_SHADER( teeth_vs20 );
+				DECLARE_DYNAMIC_VERTEX_SHADER( teeth_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING,  pShaderAPI->IsHWMorphingEnabled() );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+				SET_DYNAMIC_VERTEX_SHADER( teeth_vs30 );
 
-					if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
-					{
-						DECLARE_DYNAMIC_PIXEL_SHADER( teeth_ps20b );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
-						SET_DYNAMIC_PIXEL_SHADER( teeth_ps20b );
-					}
-					else
-					{
-						DECLARE_DYNAMIC_PIXEL_SHADER( teeth_ps20 );
-						SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-						SET_DYNAMIC_PIXEL_SHADER( teeth_ps20 );
-					}
-				}
-#ifndef _X360
-				else
-				{
-					SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
-
-					DECLARE_DYNAMIC_VERTEX_SHADER( teeth_vs30 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( DYNAMIC_LIGHT, lightState.HasDynamicLight() );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING,  pShaderAPI->IsHWMorphingEnabled() );
-					SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
-					SET_DYNAMIC_VERTEX_SHADER( teeth_vs30 );
-
-					DECLARE_DYNAMIC_PIXEL_SHADER( teeth_ps30 );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
-					SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
-					SET_DYNAMIC_PIXEL_SHADER( teeth_ps30 );
-				}
-#endif
+				DECLARE_DYNAMIC_PIXEL_SHADER( teeth_ps30 );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
+				SET_DYNAMIC_PIXEL_SHADER( teeth_ps30 );
 			}
 
 			if( params[INTRO]->GetIntValue() )
@@ -393,7 +268,7 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 #endif
 			{
 				DECLARE_STATIC_VERTEX_SHADER( teeth_flashlight_vs20 );
-				SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[INTRO]->GetIntValue() ? 1 : 0 );
+				SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
 				SET_STATIC_VERTEX_SHADER( teeth_flashlight_vs20 );
 
 				if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
@@ -415,7 +290,7 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 				SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
 
 				DECLARE_STATIC_VERTEX_SHADER( teeth_flashlight_vs30 );
-				SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[INTRO]->GetIntValue() ? 1 : 0 );
+				SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
 				SET_STATIC_VERTEX_SHADER( teeth_flashlight_vs30 );
 
 				DECLARE_STATIC_PIXEL_SHADER( teeth_flashlight_ps30 );
@@ -503,7 +378,7 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 				DECLARE_DYNAMIC_VERTEX_SHADER( teeth_flashlight_vs20 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
-				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 				SET_DYNAMIC_VERTEX_SHADER( teeth_flashlight_vs20 );
 
 				if( g_pHardwareConfig->SupportsPixelShaders_2_b() )
@@ -529,7 +404,7 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG, pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING,  pShaderAPI->IsHWMorphingEnabled() );
-				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
 				SET_DYNAMIC_VERTEX_SHADER( teeth_flashlight_vs30 );
 
 				DECLARE_DYNAMIC_PIXEL_SHADER( teeth_flashlight_ps30 );
@@ -551,13 +426,226 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 		Draw();
 	}
 
+	void DrawGBTeeth( IMaterialVar** params, IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow, VertexCompressionType_t vertexCompression )
+	{
+		bool hasBump = params[BUMPMAP]->IsTexture();
+
+		BlendType_t nBlendType = EvaluateBlendRequirements( BASETEXTURE, true );
+		bool bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !IS_FLAG_SET(MATERIAL_VAR_ALPHATEST); //dest alpha is free for special use
+
+		SHADOW_STATE
+		{
+			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );		// Base map
+			pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );		// Bump map
+			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+			pShaderShadow->EnableTexture( SHADER_SAMPLER2, true );
+			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER2, false );
+			pShaderShadow->EnableTexture( SHADER_SAMPLER6, true );		// Light buffer
+			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER6, false );
+
+			int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_FORMAT_COMPRESSED;
+			pShaderShadow->VertexShaderVertexFormat( flags, 1, NULL, 4 );
+
+			// The vertex shader uses the vertex id stream
+			SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
+
+			DECLARE_STATIC_VERTEX_SHADER( gbteeth_vs30 );
+			SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
+			SET_STATIC_VERTEX_SHADER( gbteeth_vs30 );
+
+			DECLARE_STATIC_PIXEL_SHADER( gbteeth_ps30 );
+			SET_STATIC_PIXEL_SHADER( gbteeth_ps30 );
+
+			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
+			pShaderShadow->EnableSRGBWrite( true );
+
+			FogToFogColor();
+
+			pShaderShadow->EnableAlphaWrites( bFullyOpaque );
+		}
+		DYNAMIC_STATE
+		{
+			BindTexture( SHADER_SAMPLER0, BASETEXTURE, FRAME );
+			if ( hasBump )
+			{
+				BindTexture( SHADER_SAMPLER1, BUMPMAP );
+			}
+			else
+			{
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, s_nLightBufferFlatNormal );
+			}
+			pShaderAPI->BindStandardTexture( SHADER_SAMPLER2, TEXTURE_BLACK );
+			pShaderAPI->SetPixelShaderStateAmbientLightCube( PSREG_AMBIENT_CUBE );
+			pShaderAPI->CommitPixelShaderLighting( 13 );
+
+			Vector4D lighting;
+			params[FORWARD]->GetVecValue( lighting.Base(), 3 );
+			lighting[3] = params[ILLUMFACTOR]->GetFloatValue();
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, lighting.Base() );
+
+			LightState_t lightState;
+			pShaderAPI->GetDX9LightState( &lightState );
+
+			pShaderAPI->SetPixelShaderFogParams( PSREG_FOG_PARAMS );
+
+			float vEyePos_SpecExponent[4];
+			pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
+			vEyePos_SpecExponent[3] = 0.0f;
+			pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
+
+			{
+				static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+				ShaderViewport_t viewport;
+				pShaderAPI->GetViewports( &viewport, 1 );
+				float vLightBufferParams[4];
+				vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+				vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+				vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[0] );
+				vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * ( 0.5f * vLightBufferParams[1] );
+				pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
+				BindTexture( SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg() );
+			}
+
+			SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
+
+			DECLARE_DYNAMIC_VERTEX_SHADER( gbteeth_vs30 );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT,  lightState.m_bStaticLightVertex  ? 1 : 0 );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING,  pShaderAPI->IsHWMorphingEnabled() );
+			SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+			SET_DYNAMIC_VERTEX_SHADER( gbteeth_vs30 );
+
+			Vector4D vSpecExponent;
+			vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+			pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+
+			DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( NUM_LIGHTS,  lightState.m_nNumLights );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( AMBIENT_LIGHT, lightState.m_bAmbientLight ? 1 : 0 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, 0 );
+			SET_DYNAMIC_PIXEL_SHADER_COMBO( WRITE_DEPTH_TO_DESTALPHA, bFullyOpaque && pShaderAPI->ShouldWriteDepthToDestAlpha() );
+			SET_DYNAMIC_PIXEL_SHADER( gbteeth_ps30 );
+
+			if( params[INTRO]->GetIntValue() )
+			{
+				float curTime = params[WARPPARAM]->GetFloatValue();
+				float timeVec[4] = { 0.0f, 0.0f, 0.0f, curTime };
+				Assert( params[ENTITYORIGIN]->IsDefined() );
+				params[ENTITYORIGIN]->GetVecValue( timeVec, 3 );
+				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, timeVec, 1 );
+			}
+		}
+		Draw();
+	}
+
 	SHADER_DRAW
 	{
 		SHADOW_STATE
 		{
 			SET_FLAGS2( MATERIAL_VAR2_LIGHTING_VERTEX_LIT );
 		}
+		bool bUsingGBuffer = UsingGBuffer( params );
 		bool hasFlashlight = UsingFlashlight( params );
+		bool bForward = hasFlashlight || g_pConfig->bEditMode || CanUseEditorMaterials() || g_pHardwareConfig->GetDXSupportLevel() < 95;
+		if ( !bForward )
+		{
+			if ( bUsingGBuffer )
+			{
+				bool hasBump = params[BUMPMAP]->IsTexture();
+
+				SHADOW_STATE
+				{
+					pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+					pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+
+					int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_FORMAT_COMPRESSED;
+					pShaderShadow->VertexShaderVertexFormat( flags, 1, NULL, 4 );
+
+					// The vertex shader uses the vertex id stream
+					SET_FLAGS2( MATERIAL_VAR2_USES_VERTEXID );
+
+					DECLARE_STATIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+					SET_STATIC_VERTEX_SHADER_COMBO( INTRO, params[ INTRO ]->GetIntValue() ? 1 : 0 );
+					SET_STATIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+
+					DECLARE_STATIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+					SET_STATIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+				}
+				DYNAMIC_STATE
+				{
+					if ( hasBump )
+					{
+						BindTexture( SHADER_SAMPLER1, BUMPMAP );
+					}
+					else
+					{
+						pShaderAPI->BindStandardTexture( SHADER_SAMPLER1, TEXTURE_NORMALMAP_FLAT );
+					}
+
+					float vEyePos_SpecExponent[4];
+					pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
+					vEyePos_SpecExponent[3] = 0.0f;
+					pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vEyePos_SpecExponent, 1 );
+
+					int nGbufferQuality = pShaderAPI->GetGBuffer_QualityLevel();
+					bool bMorphing = pShaderAPI->IsHWMorphingEnabled();
+					if ( bMorphing )
+					{
+						SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0 );
+					}
+
+					DECLARE_DYNAMIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+					SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, pShaderAPI->GetCurrentNumBones() > 0 );
+					SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, bMorphing );
+					SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+					SET_DYNAMIC_VERTEX_SHADER( gbteeth_gbuffer_vs30 );
+
+					{
+						Vector4D vSpecExponent;
+						vSpecExponent[3] = params[PHONGEXPONENT]->GetFloatValue();
+						pShaderAPI->SetPixelShaderConstant( PSREG_EYEPOS_SPEC_EXPONENT, vSpecExponent.Base(), 1 );
+					}
+
+					DECLARE_DYNAMIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+					SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
+					SET_DYNAMIC_PIXEL_SHADER( gbteeth_gbuffer_ps30 );
+
+					{
+						float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+						pShaderAPI->SetPixelShaderConstant( 67, vConst, 1 );
+					}
+					{
+						float vConst[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+						pShaderAPI->SetPixelShaderConstant( 68, vConst, 1 );
+					}
+					{
+						float vConst[4] = { 0.694f, 0.0f, 1.0f, 0.0f };
+						pShaderAPI->SetPixelShaderConstant( 6, vConst, 1 );
+					}
+
+					if( params[INTRO]->GetIntValue() )
+					{
+						float curTime = params[WARPPARAM]->GetFloatValue();
+						float timeVec[4] = { 0.0f, 0.0f, 0.0f, curTime };
+						Assert( params[ENTITYORIGIN]->IsDefined() );
+						params[ENTITYORIGIN]->GetVecValue( timeVec, 3 );
+						pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, timeVec, 1 );
+					}
+				}
+				Draw();
+			}
+			else
+			{
+				DrawGBTeeth( params, pShaderAPI, pShaderShadow, vertexCompression );
+			}
+			SHADOW_STATE
+			{
+				SetInitialShadowState();
+			}
+			return;
+		}
 		if ( !hasFlashlight || ( IsX360() || r_flashlight_version2.GetInt() ) )
 		{
 			DrawUsingVertexShader( params, pShaderAPI, pShaderShadow, vertexCompression );
@@ -568,7 +656,7 @@ BEGIN_VS_SHADER( Teeth_DX9, "Help for Teeth_DX9" )
 		}
 		if( hasFlashlight )
 		{
-			DrawFlashlight( params, pShaderAPI, pShaderShadow, vertexCompression );
+			Draw( false );
 		}
 	}
 END_SHADER

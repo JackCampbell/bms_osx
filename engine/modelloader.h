@@ -12,6 +12,7 @@
 
 struct model_t;
 class IMaterial;
+class IMaterialVar;
 class IFileList;
 class IModelLoadCallback;
 
@@ -232,6 +233,9 @@ int Mod_GetModelMaterials( model_t* mod, int count, IMaterial** ppMaterial );
 bool Mod_MarkWaterSurfaces( model_t *pModel );
 
 void Mod_SetMaterialVarFlag( model_t *pModel, unsigned int flag, bool on );
+void Mod_SetMaterialVarsVec4( IMaterialVar **ppVars, unsigned int nCount, float *pValue );
+void Mod_SetMaterialVarVec4( model_t *pModel, const char *pVarName, float *pValue );
+bool Mod_NeedsLightstyleUpdate( model_t *pModel );
 
 //-----------------------------------------------------------------------------
 // Hooks the cache notify into the MDL cache system 

@@ -314,7 +314,7 @@ public:
 	virtual int GetReferenceCount( );
 
 	virtual void *GetShareableHandle();
-	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
+	virtual uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
 	virtual uint32 LoadShareableTextureLock();
 
 	// Used to modify the texture bits (procedural textures only)
@@ -690,7 +690,7 @@ public:
 	virtual int GetReferenceCount( ) { return m_nRefCount; }
 
 	virtual void *GetShareableHandle() { return NULL; }
-	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return false; }
+	virtual uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return 0; }
 	virtual uint32 LoadShareableTextureLock() { return 0; }
 
 	// Used to modify the texture bits (procedural textures only)
@@ -2637,7 +2637,7 @@ void *CTexture::GetShareableHandle()
 	return g_pShaderAPI->GetShareableTextureHandle( m_pTextureHandles[0] );
 }
 
-bool CTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+uint32 CTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
 {
 	return g_pShaderAPI->CompareExchangeShareableTextureLock( m_pTextureHandles[0], nExpected, nDesired );
 }

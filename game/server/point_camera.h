@@ -26,6 +26,10 @@ public:
 	~CPointCamera();
 
 	void Spawn( void );
+	void Activate( void );
+	void OnRestore( void );
+	bool KeyValue( const char *szKeyName, const char *szValue );
+#line 29
 
 	// Tell the client that this camera needs to be rendered
 	void SetActive( bool bActive );

@@ -1,0 +1,22 @@
+diff --git a/game/shared/bms/bm_killstreak_announcer.cpp b/game/shared/bms/bm_killstreak_announcer.cpp
+index 00461ece2..7827472d1 100644
+--- a/game/shared/bms/bm_killstreak_announcer.cpp
++++ b/game/shared/bms/bm_killstreak_announcer.cpp
+@@ -59,6 +59,8 @@ CBlackMesaKillStreaks *BlackMesaKillStreaksSystem( void )
+ CBlackMesaKillStreaks::CBlackMesaKillStreaks()
+ {
+ }
++#endif // !CLIENT_DLL
++#line 62
+ 
+ const char *CBlackMesaKillStreaks::IdToSoundname( StreakSounds sound )
+ {
+@@ -228,6 +230,8 @@ CBlackMesaKillStreaks::StreakSounds CBlackMesaKillStreaks::SoundnameToId( const
+ 	return STREAK_FIRSTBLOOD;
+ }
+ 
++#ifndef CLIENT_DLL
++#line 231
+ void CBlackMesaKillStreaks::HandlePlayerDisconnect( IGameEvent *event )
+ {
+ 	ClearKillStreak( event->GetInt( "userid" ) );

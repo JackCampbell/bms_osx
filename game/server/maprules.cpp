@@ -584,6 +584,9 @@ public:
 	bool		KeyValue( const char *szKeyName, const char *szValue );
 	void		Touch( CBaseEntity *pOther );
 	void		Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
+	void		TriggerForAllPlayers( void );
+	void		InputTriggerForAllPlayers( inputdata_t &inputdata );
+#line 587
 
 	inline bool	UseOnly( void ) { return (m_spawnflags & SF_PLAYEREQUIP_USEONLY) ? true : false; }
 
@@ -604,6 +607,9 @@ BEGIN_DATADESC( CGamePlayerEquip )
 
 	DEFINE_AUTO_ARRAY( m_weaponNames,		FIELD_STRING ),
 	DEFINE_AUTO_ARRAY( m_weaponCount,		FIELD_INTEGER ),
+
+	DEFINE_INPUTFUNC( FIELD_VOID, "TriggerForAllPlayers", InputTriggerForAllPlayers ),
+#line 607
 
 END_DATADESC()
 
@@ -667,6 +673,24 @@ void CGamePlayerEquip::EquipPlayer( CBaseEntity *pEntity )
 void CGamePlayerEquip::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value )
 {
 	EquipPlayer( pActivator );
+}
+
+void CGamePlayerEquip::TriggerForAllPlayers( void )
+{
+	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+		if ( pPlayer && CanFireForActivator( pPlayer ) )
+		{
+			EquipPlayer( pPlayer );
+		}
+	}
+}
+
+void CGamePlayerEquip::InputTriggerForAllPlayers( inputdata_t &inputdata )
+{
+	TriggerForAllPlayers();
+#line 670
 }
 
 

@@ -142,13 +142,13 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 	}
 #endif
 
-	if ( mode != WEAPON_ATTACK_PRIMARY )
+	if ( mode == WEAPON_ATTACK_PRIMARY )
 	{
-		m_bHoldingAttack2Button = true;
+		m_bHoldingAttack1Button = true;
 	}
 	else
 	{
-		m_bHoldingAttack1Button = true;
+		m_bHoldingAttack2Button = true;
 	}
 
 	m_bMeleeHit = false;
@@ -234,5 +234,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 	}
 #endif
 
+#ifndef CLIENT_DLL
 	pPlayer->OnMyWeaponFired( this );
+#endif
 }

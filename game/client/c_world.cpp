@@ -172,8 +172,7 @@ void C_World::Precache( void )
 	// Get weapon precaches
 	W_Precache();	
 
-	// Call all registered precachers.
-	CPrecacheRegister::Precache();
+#line 177
 	// NVNT notify system of precache
 	if (haptics)
 		haptics->WorldPrecache();

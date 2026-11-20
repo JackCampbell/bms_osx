@@ -134,8 +134,11 @@ public:
 
 		if ( sk_xen_barrel_light_enable.GetBool() )
 		{
-			if ( m_nVariantType >= XEN_BARREL_CACTUS && m_nVariantType <= XEN_BARREL_CACTUS_SEMILARGE )
+			switch ( m_nVariantType )
 			{
+			case XEN_BARREL_CACTUS:
+			case XEN_BARREL_CACTUS_SEMILARGE:
+				{
 				m_pLight = (CNewLightPoint *)CreateEntityByName( "newlight_point" );
 				m_pLight->SetParent( this, LookupAttachment( "explosion" ) );
 				m_pLight->SetLocalOrigin( vec3_origin );
@@ -152,11 +155,13 @@ public:
 				m_pLight->m_iStyle = sk_xen_barrel_light_style.GetInt();
 				m_pLight->m_tLightType = 2;
 				m_pLight->m_bHasShadow = false;
-				m_pLight->bTexLight = true;
+				if ( !m_pLight->bTexLight ) m_pLight->bTexLight.GetForModify() = true;
 				m_pLight->texName = MAKE_STRING( "lights/lightcookie_xen_barrel_cactus.vtf" );
-			}
-			else if ( m_nVariantType == XEN_BARREL_INTERLOPER || m_nVariantType == XEN_BARREL_INTERLOPER_SMALL )
-			{
+				}
+				break;
+			case XEN_BARREL_INTERLOPER:
+			case XEN_BARREL_INTERLOPER_SMALL:
+				{
 				m_pLight = (CNewLightPoint *)CreateEntityByName( "newlight_point" );
 				m_pLight->SetParent( this, LookupAttachment( "explosion" ) );
 				m_pLight->SetLocalOrigin( vec3_origin );
@@ -173,8 +178,10 @@ public:
 				m_pLight->m_iStyle = sk_xen_barrel_light_style_interloper.GetInt();
 				m_pLight->m_tLightType = 2;
 				m_pLight->m_bHasShadow = false;
-				m_pLight->bTexLight = true;
+				if ( !m_pLight->bTexLight ) m_pLight->bTexLight.GetForModify() = true;
 				m_pLight->texName = MAKE_STRING( "lights/lightcookie_int_cyst.vtf" );
+				}
+				break;
 			}
 		}
 
@@ -277,7 +284,8 @@ public:
 			return;
 		}
 
-		if ( m_nIamDead == 0 && m_iHealth < sk_xen_barrel_hp_explosion_threshold.GetInt() )
+		if ( m_nIamDead == 0 )
+		if ( m_iHealth < sk_xen_barrel_hp_explosion_threshold.GetInt() )
 		{
 			if ( m_tMyState != XEN_BARREL_STATE_IDLE )
 			{
@@ -330,23 +338,28 @@ public:
 
 	virtual void Event_Killed( const CTakeDamageInfo &info )
 	{
-		switch ( m_nIamDead )
+		if ( m_nIamDead == 0 )
 		{
-		case 0:
 			SetHealth( info.GetDamage() );
 			m_nIamDead = 1;
-			GoToExplode();
+			if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
+			{
+				PropSetSequence( m_nSeqExplode );
+				SetCycle( 0 );
+				ResetSequenceInfo();
+				m_tMyState = XEN_BARREL_STATE_EXPLODE;
+			}
 			if ( m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
 			{
 				m_iHealth = m_iMaxHealth;
 			}
-			break;
-
-		case 1:
+		}
+		else if ( m_nIamDead == 1 )
+		{
 			m_iHealth = m_iMaxHealth;
-			break;
-
-		case 2:
+		}
+		else if ( m_nIamDead == 2 )
+		{
 			if ( m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
 			{
 				DevMsg( "Barrel_Cactus->Event_Killed: VARIANT 4 case 2 \n" );
@@ -361,7 +374,6 @@ public:
 			{
 				BaseClass::Event_Killed( info );
 			}
-			break;
 		}
 	}
 
@@ -457,22 +469,19 @@ public:
 			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
 			vecTop = vecMaxs;
 		}
+		Vector vecO1, vecO2, vecO3, vecO4, vecO5;
 
 		if ( enginetrace->GetPointContents( vecTop, CONTENTS_WATER ) & CONTENTS_WATER )
 		{
-			if ( m_nVariantType == XEN_BARREL_INTERLOPER || m_nVariantType == XEN_BARREL_INTERLOPER_SMALL )
+			switch ( m_nVariantType )
 			{
-				{
-					Vector vecOrigin = GetAbsOrigin();
-					DispatchParticleEffect( "int_cyst_explosion", vecOrigin, GetAbsAngles() );
-				}
-			}
-			else
-			{
-				{
-					Vector vecOrigin = GetAbsOrigin();
-					DispatchParticleEffect( "xen_barrel_cactus_explosion_underwater", vecOrigin, GetAbsAngles() );
-				}
+			case XEN_BARREL_INTERLOPER:
+			case XEN_BARREL_INTERLOPER_SMALL:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO5 ); DispatchParticleEffect( "int_cyst_explosion", vecO5, angles ); }
+				break;
+			default:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO4 ); DispatchParticleEffect( "xen_barrel_cactus_explosion_underwater", vecO4, angles ); }
+				break;
 			}
 		}
 		else
@@ -482,35 +491,26 @@ public:
 			case XEN_BARREL_CACTUS_ADOLESCENT:
 			case XEN_BARREL_CACTUS_INFANT:
 			case XEN_BARREL_CACTUS_EXPLODER:
-				{
-					Vector vecOrigin = GetAbsOrigin();
-					DispatchParticleEffect( "xen_barrel_cactus_explosion_small", vecOrigin, GetAbsAngles() );
-				}
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO2 ); DispatchParticleEffect( "xen_barrel_cactus_explosion_small", vecO2, angles ); }
 				break;
 			case XEN_BARREL_INTERLOPER:
 			case XEN_BARREL_INTERLOPER_SMALL:
-				{
-					Vector vecOrigin = GetAbsOrigin();
-					DispatchParticleEffect( "int_cyst_explosion", vecOrigin, GetAbsAngles() );
-				}
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO3 ); DispatchParticleEffect( "int_cyst_explosion", vecO3, angles ); }
 				break;
 			default:
-				{
-					Vector vecOrigin = GetAbsOrigin();
-					DispatchParticleEffect( "xen_barrel_cactus_explosion", vecOrigin, GetAbsAngles() );
-				}
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO1 ); DispatchParticleEffect( "xen_barrel_cactus_explosion", vecO1, angles ); }
 				break;
 			}
 		}
 
-		if ( !m_bDisableGibs )
+		if ( m_bDisableGibs )
 		{
-			CTakeDamageInfo info;
-			Break( this, info );
+			UTIL_Remove( this );
 		}
 		else
 		{
-			UTIL_Remove( this );
+			CTakeDamageInfo info;
+			Break( this, info );
 		}
 	}
 

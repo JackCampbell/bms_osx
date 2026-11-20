@@ -165,6 +165,8 @@ void PhysComputeSlideDirection( IPhysicsObject *pPhysics, const Vector &inputVel
 							   Vector *pOutputVelocity, Vector *pOutputAngularVelocity, float minMass );
 
 void PhysForceClearVelocity( IPhysicsObject *pPhys );
+void PhysClampVelocity( IPhysicsObject *pPhys, float linearLimit, float angularLimit );
+#line 168
 bool PhysHasContactWithOtherInDirection( IPhysicsObject *pPhysics, const Vector &dir );
 
 //-----------------------------------------------------------------------------

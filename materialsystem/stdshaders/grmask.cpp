@@ -61,7 +61,7 @@ BEGIN_VS_SHADER_FLAGS( grmask, "Help for grmask", SHADER_NOT_EDITABLE )
 			SET_DYNAMIC_PIXEL_SHADER( grmask_ps30 );
 
 			GPU_GodRayState_t state = pShaderAPI->GetGodRayState();
-			float vParams[4] = { 0.0f, 0.0f, state.m_flData0, 0.0f };
+			float vParams[4] = { 0.0f, 0.0f, state.m_flDepth, 0.0f };
 			pShaderAPI->SetVertexShaderConstant( 27, vParams, 1 );
 		}
 		Draw();

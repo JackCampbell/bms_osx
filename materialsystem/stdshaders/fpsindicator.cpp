@@ -79,7 +79,7 @@ BEGIN_VS_SHADER_FLAGS( fpsindicator, "Help for fpsindicator", SHADER_NOT_EDITABL
 			SET_DYNAMIC_PIXEL_SHADER( copyshader_ps30 );
 
 			GPU_GodRayState_t state = pShaderAPI->GetGodRayState();
-			const float *pColor = ( const float * )state.m_nData4;
+			const float *pColor = state.m_vecColorInner.Base();
 			float vColor[4] = { pColor[0], pColor[1], pColor[2], pColor[3] };
 			pShaderAPI->SetPixelShaderConstant( 10, vColor, 1 );
 		}
