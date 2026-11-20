@@ -73,11 +73,7 @@ public:
 				continue;
 			}
 
-			CBaseEntity *pMine = CBaseEntity::Create( "env_mine", tr.endpos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
-			if ( pMine )
-			{
-				m_vMineList.AddToTail( pMine );
-			}
+			CreateMine( tr.endpos );
 		}
 	}
 
@@ -129,6 +125,8 @@ public:
 	}
 
 	inline bool CheckOverlap( const Vector &vecPos );
+	inline bool CheckMine( int j, const Vector &vecPos, const Vector &vecBounds );
+	inline void CreateMine( const Vector &vecPos );
 
 private:
 	int		m_iMineCount;
@@ -146,21 +144,35 @@ inline bool CFuncMineField::CheckOverlap( const Vector &vecPos )
 
 	for ( int j = m_vMineList.Count() - 1; j >= 0; j-- )
 	{
-		CBaseEntity *pMine = m_vMineList[j];
-		if ( !pMine )
-		{
-			m_vMineList.FastRemove( j );
-			continue;
-		}
-
-		const Vector &vecMineOrigin = pMine->GetAbsOrigin();
-		if ( IsBoxIntersectingBox( vecMineOrigin - vecBounds, vecMineOrigin + vecBounds, vecPos - vecBounds, vecPos + vecBounds ) )
+		if ( CheckMine( j, vecPos, vecBounds ) )
 		{
 			return true;
 		}
 	}
 
 	return false;
+}
+
+inline bool CFuncMineField::CheckMine( int j, const Vector &vecPos, const Vector &vecBounds )
+{
+	CBaseEntity *pMine = m_vMineList[j];
+	if ( pMine )
+	{
+		const Vector &vecMineOrigin = pMine->GetAbsOrigin();
+		return IsBoxIntersectingBox( vecMineOrigin - vecBounds, vecMineOrigin + vecBounds, vecPos - vecBounds, vecPos + vecBounds );
+	}
+
+	m_vMineList.FastRemove( j );
+	return false;
+}
+
+inline void CFuncMineField::CreateMine( const Vector &vecPos )
+{
+	CBaseEntity *pMine = CBaseEntity::Create( "env_mine", vecPos - Vector( 0, 0, RandomFloat( 19.0f, 21.0f ) ), vec3_angle, this );
+	if ( pMine )
+	{
+		m_vMineList.AddToTail( pMine );
+	}
 }
 
 LINK_ENTITY_TO_CLASS( func_minefield, CFuncMineField );
