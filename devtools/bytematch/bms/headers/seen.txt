@@ -153,3 +153,6 @@ d4b9a9854fb28aeb5efd1ac09ee626b887bf1127 engine-cdll-int-key-lookup-binding-list
 654b8591a3e2f945007576b8e503eabbd7bf0d6b win-r2-headers-bone-setup-3wayblend.patch applied
 20c9a1d955f72ca6db8f222e6a095147feeccd88 win-r2-headers-matsys-config-noborder.patch applied
 0ed29e91e46dcde9322288ee694abd1390909f0a win-r1-headers-ip4-vtable.patch applied
+4bd11f6d57429f61c44c2c3ecb7b18642b939cac win-r2-headers-builddisp-adjustsurf.patch applied
+7227a8123bbb680244e1bbb2d8d82d781f07dd58 server-r2-saverestoretypes-rotr.patch applied
+105c796c079edb711007b8fe9e5f01c98308d331 win-r1-headers-matsys-config-noborder-order.patch applied
