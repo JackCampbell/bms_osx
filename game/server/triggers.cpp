@@ -1248,8 +1248,8 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 			// Is it the first time I'm looking?
 			if (m_flLookTimeTotal == -1)
 			{
-				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeLast	= gpGlobals->curtime;
+				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeTotal	= 0;
 			}
 			else
@@ -6093,7 +6093,7 @@ IMotionEvent::simresult_e CTriggerVPhysicsMotion::Simulate( IPhysicsMotionContro
 	if ( HasGravityScale() )
 	{
 		// assume object already has 1.0 gravities applied to it, so apply the additional amount
-		linear.z -= (m_gravityScale-1) * GetCurrentGravity();
+		linear.z -= (m_gravityScale-1) * sv_gravity.GetFloat();
 	}
 
 	if ( HasLinearForce() )
