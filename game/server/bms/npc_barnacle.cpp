@@ -26,6 +26,9 @@
 #include "combine_mine.h"
 #include "explode.h"
 #include "modelentities.h"
+#include "bms_player.h"
+#include "props.h"
+#include "ai_behavior_follow.h"
 #include "particle_parse.h"
 #include "ammodef.h"
 #include "movevars_shared.h"
@@ -279,7 +282,7 @@ void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_BARNACLE_SPIT )
 	{
-		SpitPreyInline();
+		SpitPrey();
 	}
 	else
 	{
@@ -714,7 +717,7 @@ inline bool CNPC_Barnacle::WaitForRagdollToSettle( float flBiteZOffset )
 		{
 			// A man-sized target has been pulled up to my mouth, but 
 			// is not aligned for biting. Drop it.
-			SpitPreyInline();
+			SpitPrey();
 		}
 
 		return false;
@@ -1507,12 +1510,7 @@ You can use this stanza to try to counterplace the constraint on the player's he
 //-----------------------------------------------------------------------------
 // Spit out the prey; add physics force!
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::SpitPrey()
-{
-	SpitPreyInline();
-}
-
-inline void CNPC_Barnacle::SpitPreyInline()
+inline void CNPC_Barnacle::SpitPrey()
 {
 	if ( GetEnemy() )
 	{
