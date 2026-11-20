@@ -491,12 +491,14 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			{
 				pShader->DisableAlphaBlending();
 
-				bool nTexture3BlendMode = false;
-				bool nTexture4BlendMode = false;
+				int nTexture3BlendMode = 0;
+				int nTexture4BlendMode = 0;
 				if ( !pContextData->m_bTexturedPolys )
 				{
-					nTexture3BlendMode = GetIntParam( info.m_nTexture3BlendMode, params ) != 0;
-					nTexture4BlendMode = GetIntParam( info.m_nTexture4BlendMode, params ) != 0;
+					if ( info.m_nTexture3BlendMode != -1 && params[info.m_nTexture3BlendMode]->GetIntValue() != 0 )
+						nTexture3BlendMode = 1;
+					if ( info.m_nTexture4BlendMode != -1 && params[info.m_nTexture4BlendMode]->GetIntValue() != 0 )
+						nTexture4BlendMode = 1;
 				}
 
 				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_SPECULAR | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
@@ -810,7 +812,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			{
 				if ( ( info.m_nEnvmapparallaxorigin >= 0 ) && params[info.m_nEnvmapparallaxorigin]->IsDefined() )
 					params[info.m_nEnvmapparallaxorigin]->GetVecValue( vOrigin.Base(), 3 );
-				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) && params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
+				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) )
+				if ( params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmin]->GetVecValue( vBoxMin.Base(), 3 );
 				if ( ( info.m_nEnvmapparallaxboxmax >= 0 ) && params[info.m_nEnvmapparallaxboxmax]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmax]->GetVecValue( vBoxMax.Base(), 3 );
