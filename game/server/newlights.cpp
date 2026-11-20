@@ -334,21 +334,19 @@ void CNewLightDir::ChangeSettingsGodRays( CGodRaysSettings *pSettings )
 
 void CNewLightDir::ThinkGodRays()
 {
-	if ( m_pTargetSettings )
+	if ( !m_pTargetSettings )
+		return;
+
+	float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+	m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
+	m_StartSettings.ChangeDir( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
+	if ( m_flTransitionFraction > 1.0f )
 	{
-		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
-		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
-		m_StartSettings.ChangeDir( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-		}
-		else
-		{
-			m_pTargetSettings = NULL;
-			m_flTransitionStart = 0;
-		}
+		m_pTargetSettings = NULL;
+		m_flTransitionStart = 0;
+		return;
 	}
+	SetNextThink( gpGlobals->curtime + 0.016f );
 }
 
 //-----------------------------------------------------------------------------
