@@ -2576,7 +2576,7 @@ void Mod_LoadCubemapSamples( void )
 			pTexture = materials->FindTexture( "engine/defaultcubemap", TEXTURE_GROUP_CUBE_MAP, true, nCreateFlags );
 		}
 		pTexture->IncrementReferenceCount();
-		pRenderContext->BindLocalCubemap( pTexture, vec3_origin );
+		pRenderContext->BindLocalCubemap( pTexture, Vector( -32768.0f, -32768.0f, -32768.0f ) );
 	}
 }
 

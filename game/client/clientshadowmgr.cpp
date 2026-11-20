@@ -798,6 +798,12 @@ public:
 		r_shadows_gamecontrol.SetValue( bDisabled != 1 );
 	}
 
+	void SetShadowsForceBlobs( bool bForceBlobs )
+	{
+		r_shadows_gamecontrol_forceblobs.SetValue( bForceBlobs );
+	}
+#line 796
+
 private:
 	enum
 	{

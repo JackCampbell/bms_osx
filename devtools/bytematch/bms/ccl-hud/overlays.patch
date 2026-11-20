@@ -62,6 +62,19 @@ index 1305382aa..c1ba26085 100644
  	virtual void ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *pItems ) = 0;
  	virtual void ListModEntries( int *pCount, ProxyUIModEntry *pEntries ) = 0;
  };
+diff --git a/game/client/newrenderer.h b/game/client/newrenderer.h
+index 2d7a31821..aed3d4fb6 100644
+--- a/game/client/newrenderer.h
++++ b/game/client/newrenderer.h
+@@ -553,7 +553,7 @@ public:	friend class CBaseWorldView;
+ 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
+ 
+ private:
+-	friend class CNewPostProcess;
++	friend class CNewPostProcess; friend class CBlackMesaViewRender;
+ 
+ 	void	SetupRendererCaps();
+ 	void	UpdateDebugLights();
 diff --git a/public/gametrace.h b/public/gametrace.h
 index 667c7107c..9c99cedfd 100644
 --- a/public/gametrace.h

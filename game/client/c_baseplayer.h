@@ -599,7 +599,7 @@ private:
 
 	bool							m_bPlayerUnderwater;
 
-	friend class CPrediction;
+	friend class CPrediction; friend class CFlashlightEffect;
 
 	// HACK FOR TF2 Prediction
 	friend class CTFGameMovementRecon;

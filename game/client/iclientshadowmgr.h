@@ -98,7 +98,7 @@ public:
 	virtual void SetFlashlightLightWorld( ClientShadowHandle_t shadowHandle, bool bLightWorld ) = 0;
 
 	virtual void SetShadowsDisabled( bool bDisabled ) = 0;
-
+	virtual void SetShadowsForceBlobs( bool bForceBlobs ) = 0;
 	virtual void ComputeShadowDepthTextures( const CViewSetup &pView ) = 0;
 
 };

@@ -410,7 +410,7 @@ public:
 	  {
 	  }
 
-	bool			Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible );
+	bool			Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible, ITexture *pRenderTarget = NULL );
 	void			Draw();
 
 protected:
@@ -429,7 +429,9 @@ protected:
 	sky3dparams_t *	PreRender3dSkyboxWorld( SkyboxVisibility_t nSkyboxVisible );
 
 	sky3dparams_t *m_pSky3dParams;
+	ITexture *m_pRenderTarget;
 };
+#line 403
 
 //-----------------------------------------------------------------------------
 // 3d skybox view when drawing portals
@@ -839,7 +841,7 @@ public:
 //-----------------------------------------------------------------------------
 // Computes draw flags for the engine to build its world surface lists
 //-----------------------------------------------------------------------------
-static inline unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags, bool bGBufferWater )
+static unsigned long BuildEngineDrawWorldListFlags( unsigned nDrawFlags, bool bGBufferWater )
 {
 	unsigned long nEngineFlags = 0;
 
@@ -1595,12 +1597,20 @@ void CViewRender::ViewDrawScene( bool bDrew3dSkybox, SkyboxVisibility_t nSkyboxV
 	// (e.g. once for a monitor scene and once for the main scene)
 	g_viewscene_refractUpdateFrame = gpGlobals->framecount - 1;
 
+	g_CascadeLightManager.PreRender();
 	g_pClientShadowMgr->PreRender();
+	g_NewRenderer.m_bUnknownd8bc4 = bDrawViewModel;
 
 	// Shadowed flashlights supported on ps_2_b and up...
-	if ( r_flashlightdepthtexture.GetBool() && (viewID == VIEW_MAIN) )
+	if ( (viewID == VIEW_MAIN) && r_flashlightdepthtexture.GetBool() )
 	{
+		static ConVarRef nr_fps_spam( "nr_fps_spam" );
+		static NRPerfStats_t s_Stats( "oldShadow1" );
+		s_Stats.Start();
 		g_pClientShadowMgr->ComputeShadowDepthTextures( view );
+		s_Stats.End();
+		if ( nr_fps_spam.GetInt() > 0 )
+			DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
 	}
 
 	m_BaseDrawFlags = baseDrawFlags;
@@ -1676,6 +1686,7 @@ void CViewRender::ViewDrawScene( bool bDrew3dSkybox, SkyboxVisibility_t nSkyboxV
 		g_pClientShadowMgr->UnlockAllShadowDepthTextures();
 	}
 }
+#line 1405
 
 
 void CheckAndTransitionColor( float flPercent, float *pColor, float *pLerpToColor )
@@ -2086,7 +2097,6 @@ void CViewRender::RenderPlayerSprites()
 //-----------------------------------------------------------------------------
 void CViewRender::SetupMain3DView( const CViewSetup &view, int &nClearFlags )
 {
-	CMatRenderContextPtr pRenderContext( materials );
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
 
 	// FIXME: I really want these fields removed from CViewSetup 
@@ -2099,26 +2109,28 @@ void CViewRender::SetupMain3DView( const CViewSetup &view, int &nClearFlags )
 	{
 		nClearFlags |= nDepthStencilFlags; // Add them back in if we're clearing color
 	}
+	{
+		CMatRenderContextPtr pRenderContext( materials );
 
-	// If we are using HDR, we render to the HDR full frame buffer texture
-	// instead of whatever was previously the render target
-	if( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
-	{
-		render->Push3DView( pRenderContext, view, nClearFlags, GetFullFrameFrameBufferTexture( 0 ), GetFrustum() );
-	}
-	else
-	{
-		ITexture *pRTColor = NULL;
-		ITexture *pRTDepth = NULL;
-		if( view.m_eStereoEye != STEREO_EYE_MONO )
+		// If we are using HDR, we render to the HDR full frame buffer texture
+		// instead of whatever was previously the render target
+		if( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
 		{
-			pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Color );
-			pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+			render->Push3DView( pRenderContext, view, nClearFlags, GetFullFrameFrameBufferTexture( 0 ), GetFrustum() );
 		}
+		else
+		{
+			ITexture *pRTColor = NULL;
+			ITexture *pRTDepth = NULL;
+			if( view.m_eStereoEye != STEREO_EYE_MONO )
+			{
+				pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Color );
+				pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(view.m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
+			}
 
-		render->Push3DView( pRenderContext, view, nClearFlags, pRTColor, GetFrustum(), pRTDepth );
+			render->Push3DView( pRenderContext, view, nClearFlags, pRTColor, GetFrustum(), pRTDepth );
+		}
 	}
-
 	// If we didn't clear the depth here, we'll need to clear it later
 	nClearFlags ^= nDepthStencilFlags; // Toggle these bits
 	if ( nClearFlags & VIEW_CLEAR_COLOR )
@@ -2234,15 +2246,17 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 
 		g_pClientShadowMgr->AdvanceFrame();
 
+		bool bDrewMonitors = false;
 	#ifdef USE_MONITORS
 		if ( cl_drawmonitors.GetBool() && 
 			( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 70 ) &&
 			( ( whatToDraw & RENDERVIEW_SUPPRESSMONITORRENDERING ) == 0 ) )
 		{
 			CViewSetup viewMiddle = GetView( STEREO_EYE_MONO );
-			DrawMonitors( viewMiddle );	
+			bDrewMonitors = DrawMonitors( viewMiddle );	
 		}
 	#endif
+		bool bSkyCamFix = r_skycam_hacky_fix_enabled.GetBool() && bDrewMonitors;
 
 		g_bRenderingView = true;
 
@@ -2261,7 +2275,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 
 		// if the 3d skybox world is drawn, then don't draw the normal skybox
 		CSkyboxView *pSkyView = new CSkyboxView( this );
-		if ( ( bDrew3dSkybox = pSkyView->Setup( view, &nClearFlags, &nSkyboxVisible ) ) != false )
+		if ( ( bDrew3dSkybox = pSkyView->Setup( view, &nClearFlags, &nSkyboxVisible, bSkyCamFix ? GetCameraPointCamTexture() : NULL ) ) != false )
 		{
 			AddViewToScene( pSkyView );
 		}
@@ -2621,6 +2635,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 	render->PopView( pRenderContext, GetFrustum() );
 	g_WorldListCache.Flush();
 }
+#line 2347
 
 //-----------------------------------------------------------------------------
 // Purpose: Renders extra 2D effects in derived classes while the 2D view is on the stack
@@ -2834,6 +2849,8 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 	WaterRenderInfo_t info;
 	DetermineWaterRenderInfo( fogVolumeInfo, info );
 
+	bool bMonitorView = ( CurrentViewID() & VIEW_MONITOR ) != 0;
+
 	if ( info.m_bCheapWater )
 	{		     
 		tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "bCheapWater" );
@@ -2842,15 +2859,56 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 		{								    
 			CRefPtr<CReflectiveGlassView> pGlassReflectionView = new CReflectiveGlassView( this );
 			pGlassReflectionView->Setup( viewIn, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, bDrawSkybox, fogVolumeInfo, info, glassReflectionPlane );
+			if ( g_NewRenderer.m_bUnknown426 )
+			{
+				pGlassReflectionView->EnableGBuffer();
+				pGlassReflectionView->m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+				pGlassReflectionView->m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			}
+			else
+			{
+				V_memset( pGlassReflectionView->m_bUnknownFlags, 0, sizeof( pGlassReflectionView->m_bUnknownFlags ) );
+			}
 			AddViewToScene( pGlassReflectionView );
 
 			CRefPtr<CRefractiveGlassView> pGlassRefractionView = new CRefractiveGlassView( this );
 			pGlassRefractionView->Setup( viewIn, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, bDrawSkybox, fogVolumeInfo, info, glassReflectionPlane );
+			if ( !g_NewRenderer.m_bUnknown427 )
+			{
+				V_memset( pGlassRefractionView->m_bUnknownFlags, 0, sizeof( pGlassRefractionView->m_bUnknownFlags ) );
+			}
+			else
+			{
+				pGlassRefractionView->EnableGBuffer();
+				pGlassRefractionView->m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+				pGlassRefractionView->m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			}
 			AddViewToScene( pGlassRefractionView );
 		}
 
 		CRefPtr<CSimpleWorldView> pNoWaterView = new CSimpleWorldView( this );
 		pNoWaterView->Setup( viewIn, nClearFlags, bDrawSkybox, fogVolumeInfo, info, pCustomVisibility );
+		if ( !bMonitorView || g_NewRenderer.m_bUnknown425 )
+		{
+			pNoWaterView->EnableGBuffer();
+			pNoWaterView->m_bUnknownFlags[5] = true;
+			pNoWaterView->m_bUnknownFlags[0] = !bMonitorView;
+			pNoWaterView->m_bUnknownFlags[4] = !bMonitorView;
+			if ( !bMonitorView )
+			{
+				pNoWaterView->m_bUnknownFlags[11] = true;
+				pNoWaterView->m_bUnknownFlags[12] = true;
+			}
+			else
+			{
+				pNoWaterView->m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+				pNoWaterView->m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			}
+		}
+		else
+		{
+			V_memset( pNoWaterView->m_bUnknownFlags, 0, sizeof( pNoWaterView->m_bUnknownFlags ) );
+		}
 		AddViewToScene( pNoWaterView );
 		return;
 	}
@@ -2879,6 +2937,7 @@ void CViewRender::DrawWorldAndEntities( bool bDrawSkybox, const CViewSetup &view
 		AddViewToScene( pUnderWaterView );
 	}
 }
+#line 2605
 
 
 //-----------------------------------------------------------------------------
@@ -3384,7 +3443,26 @@ bool CViewRender::DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_Poin
 	Frustum frustum;
 	CMatRenderContextPtr pRenderContext( materials );
  	render->Push3DView( pRenderContext, monitorView, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, pRenderTarget, (VPlane *)frustum );
-	ViewDrawScene( false, SKYBOX_2DSKYBOX_VISIBLE, monitorView, 0, VIEW_MONITOR );
+	pCameraEnt->PreRender( monitorView, frustum );
+	if ( pCameraEnt->ShouldRenderScene() )
+	{
+		static int nClearFlags;
+		bool bDrew3dSkybox = false;
+		SkyboxVisibility_t nSkyboxVisible = SKYBOX_NOT_VISIBLE;
+
+		if ( pCameraEnt->ShouldRenderSkybox() )
+		{
+			CSkyboxView *pSkyView = new CSkyboxView( this );
+			if ( ( bDrew3dSkybox = pSkyView->Setup( monitorView, &nClearFlags, &nSkyboxVisible, pRenderTarget ) ) != false )
+			{
+				AddViewToScene( pSkyView );
+			}
+			SafeRelease( pSkyView );
+		}
+
+		ViewDrawScene( bDrew3dSkybox, nSkyboxVisible, monitorView, VIEW_CLEAR_DEPTH, VIEW_MONITOR );
+	}
+	pCameraEnt->PostRender( monitorView, frustum );
  	render->PopView( pRenderContext, frustum );
 
 	// Reset the world fog parameters.
@@ -3399,6 +3477,7 @@ bool CViewRender::DrawOneMonitor( ITexture *pRenderTarget, int cameraNum, C_Poin
 #endif // USE_MONITORS
 	return true;
 }
+#line 3125
 
 bool CViewRender::DrawMonitors( const CViewSetup &cameraView )
 {
@@ -4582,7 +4661,7 @@ void CRendering3dView::DrawTranslucentRenderablesNoWorld( bool bInSkybox )
 	// Draw the particle singletons.
 	DrawParticleSingletons( bInSkybox );
 
-	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS ) ) != 0;
+	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS | 0x200000 ) ) != 0;
 
 	CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_TRANSLUCENT_ENTITY];
 	int iCurTranslucentEntity = m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_TRANSLUCENT_ENTITY] - 1;
@@ -4619,7 +4698,7 @@ void CRendering3dView::DrawNoZBufferTranslucentRenderables( void )
 	if ( !m_pMainView->ShouldDrawEntities() || !r_drawtranslucentrenderables.GetBool() )
 		return;
 
-	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS ) ) != 0;
+	bool bShadowDepth = (m_DrawFlags & ( DF_SHADOW_DEPTH_MAP | DF_SSAO_DEPTH_PASS | 0x200000 ) ) != 0;
 
 	CClientRenderablesList::CEntry *pEntities = m_pRenderablesList->m_RenderGroups[RENDER_GROUP_TRANSLUCENT_ENTITY];
 	int iCurTranslucentEntity = m_pRenderablesList->m_RenderGroupCounts[RENDER_GROUP_TRANSLUCENT_ENTITY] - 1;
@@ -4818,13 +4897,13 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox, bool bShadowD
 	}
 #endif
 
-	CMatRenderContextPtr pRenderContext( materials );
-
 	if ( !r_drawtranslucentworld.GetBool() )
 	{
 		DrawTranslucentRenderablesNoWorld( bInSkybox );
 		return;
 	}
+
+	CMatRenderContextPtr pRenderContext( materials );
 
 	VPROF_BUDGET( "CViewRender::DrawTranslucentRenderables", "DrawTranslucentRenderables" );
 	int iPrevLeaf = info.m_LeafCount - 1;
@@ -5067,6 +5146,24 @@ void CRendering3dView::SetFogVolumeState( const VisibleFogVolumeInfo_t &fogInfo,
 #endif //#ifdef PORTAL
 }
 
+void CRendering3dView::EnableGBuffer()
+{
+	m_bUnknownFlags[1] = true;
+	m_bUnknownFlags[4] = false;
+	m_bUnknownFlags[5] = false;
+	m_bUnknownFlags[2] = false;
+	m_bUnknownFlags[6] = !r_gbuffer_disable.GetBool();
+	m_bUnknownFlags[7] = false;
+	m_bUnknownFlags[9] = true;
+	m_bUnknownFlags[10] = true;
+	m_bUnknownFlags[11] = true;
+	m_bUnknownFlags[12] = true;
+	m_bUnknownFlags[13] = true;
+	m_bUnknownFlags[14] = true;
+	m_bUnknownFlags[15] = true;
+}
+#line 4634
+
 
 //-----------------------------------------------------------------------------
 // Standard 3d skybox view
@@ -5266,8 +5363,9 @@ void CSkyboxView::DrawInternal( view_id_t iSkyBoxViewID, bool bInvokePreAndPostR
 //-----------------------------------------------------------------------------
 // 
 //-----------------------------------------------------------------------------
-bool CSkyboxView::Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible )
+bool CSkyboxView::Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibility_t *pSkyboxVisible, ITexture *pRenderTarget )
 {
+	m_pRenderTarget = pRenderTarget;
 	BaseClass::Setup( view );
 
 	// The skybox might not be visible from here
@@ -5293,6 +5391,7 @@ bool CSkyboxView::Setup( const CViewSetup &view, int *pClearFlags, SkyboxVisibil
 
 	return true;
 }
+#line 4861
 
 
 //-----------------------------------------------------------------------------
@@ -5302,9 +5401,9 @@ void CSkyboxView::Draw()
 {
 	VPROF_BUDGET( "CViewRender::Draw3dSkyboxworld", "3D Skybox" );
 
-	ITexture *pRTColor = NULL;
+	ITexture *pRTColor = m_pRenderTarget;
 	ITexture *pRTDepth = NULL;
-	if( m_eStereoEye != STEREO_EYE_MONO )
+	if( !pRTColor && m_eStereoEye != STEREO_EYE_MONO )
 	{
 		pRTColor = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(m_eStereoEye-1), ISourceVirtualReality::RT_Color );
 		pRTDepth = g_pSourceVR->GetRenderTarget( (ISourceVirtualReality::VREye)(m_eStereoEye-1), ISourceVirtualReality::RT_Depth );
@@ -7166,6 +7265,8 @@ void CAboveWaterView::Draw()
 {
 	VPROF( "CViewRender::ViewDrawScene_EyeAboveWater" );
 
+	bool bMonitorView = ( CurrentViewID() & VIEW_MONITOR ) != 0;
+
 	// eye is outside of water
 	
 	CMatRenderContextPtr pRenderContext( materials );
@@ -7174,6 +7275,16 @@ void CAboveWaterView::Draw()
 	if( m_waterInfo.m_bReflect )
 	{
 		m_ReflectionView.Setup( m_waterInfo.m_bReflectEntities );
+		if ( g_NewRenderer.m_bUnknown426 )
+		{
+			m_ReflectionView.EnableGBuffer();
+			m_ReflectionView.m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			m_ReflectionView.m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+		}
+		else
+		{
+			V_memset( m_ReflectionView.m_bUnknownFlags, 0, sizeof( m_ReflectionView.m_bUnknownFlags ) );
+		}
 		m_pMainView->AddViewToScene( &m_ReflectionView );
 	}
 	
@@ -7183,6 +7294,18 @@ void CAboveWaterView::Draw()
 	if ( m_waterInfo.m_bRefract )
 	{
 		m_RefractionView.Setup();
+		if ( g_NewRenderer.m_bUnknown427 )
+		{
+			m_RefractionView.EnableGBuffer();
+			m_RefractionView.m_bUnknownFlags[11] = false;
+			m_RefractionView.m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			m_RefractionView.m_bUnknownFlags[13] = false;
+			m_RefractionView.m_bUnknownFlags[14] = false;
+		}
+		else
+		{
+			V_memset( m_RefractionView.m_bUnknownFlags, 0, sizeof( m_RefractionView.m_bUnknownFlags ) );
+		}
 		m_pMainView->AddViewToScene( &m_RefractionView );
 
 		if( !m_bSoftwareUserClipPlane )
@@ -7209,6 +7332,39 @@ void CAboveWaterView::Draw()
 		m_DrawFlags |= DF_CLIP_Z | DF_CLIP_BELOW;
 	}
 
+	bool bIntersectViewDisabled = nrdf_intersect_view_disable.GetBool();
+	if ( !g_NewRenderer.m_bUnknown425 )
+	{
+		if ( !bMonitorView )
+		{
+			EnableGBuffer();
+			m_bUnknownFlags[0] = true;
+			m_bUnknownFlags[4] = true;
+		}
+		else
+		{
+			V_memset( m_bUnknownFlags, 0, sizeof( m_bUnknownFlags ) );
+		}
+	}
+	else
+	{
+		EnableGBuffer();
+		m_bUnknownFlags[3] = true;
+		bool bDrawIntersection = m_waterInfo.m_bRefract && bViewIntersectsWater && !bIntersectViewDisabled;
+		m_bUnknownFlags[0] = !bMonitorView;
+		m_bUnknownFlags[4] = !bMonitorView;
+		if ( !bMonitorView )
+		{
+			m_bUnknownFlags[11] = true;
+			m_bUnknownFlags[12] = !bDrawIntersection;
+		}
+		else
+		{
+			m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			m_bUnknownFlags[12] = !bDrawIntersection && !nrdf_pp_disable_rays_2ndcam.GetBool();
+		}
+	}
+
 	// render the world
 	DrawSetup( pRenderContext, m_waterHeight, m_DrawFlags, m_waterZAdjust );
 	EnableWorldFog();
@@ -7224,10 +7380,24 @@ void CAboveWaterView::Draw()
 		else if ( bViewIntersectsWater )
 		{
 			m_IntersectionView.Setup();
+			V_memcpy( m_IntersectionView.m_bUnknownFlags, m_bUnknownFlags, sizeof( m_bUnknownFlags ) );
+			if ( g_NewRenderer.m_bUnknown425 || !bMonitorView )
+			{
+				m_IntersectionView.m_bUnknownFlags[3] = false;
+				m_IntersectionView.m_bUnknownFlags[2] = true;
+				m_IntersectionView.m_bUnknownFlags[11] = false;
+				bool bRays = bMonitorView ? !nrdf_pp_disable_rays_2ndcam.GetBool() : true;
+				m_IntersectionView.m_bUnknownFlags[12] = bRays;
+				m_IntersectionView.m_bUnknownFlags[8] = bRays;
+				m_IntersectionView.m_bUnknownFlags[9] = false;
+				m_IntersectionView.m_bUnknownFlags[13] = false;
+				m_IntersectionView.m_bUnknownFlags[14] = !nrdf_intersect_view_disable_pp.GetBool();
+			}
 			m_pMainView->AddViewToScene( &m_IntersectionView );
 		}
 	}
 }
+#line 5832
 
 
 //-----------------------------------------------------------------------------
@@ -7419,12 +7589,33 @@ void CUnderWaterView::Draw()
 
 	VPROF( "CViewRender::ViewDrawScene_EyeUnderWater" );
 
+	bool bMonitorView = ( CurrentViewID() & VIEW_MONITOR ) != 0;
+
 	CMatRenderContextPtr pRenderContext( materials );
 
 	// render refraction (out of water)
 	if ( m_waterInfo.m_bRefract )
 	{
 		m_RefractionView.Setup( );
+		if ( g_NewRenderer.m_bUnknown427 )
+		{
+			m_RefractionView.EnableGBuffer();
+			m_RefractionView.m_bUnknownFlags[0] = !bMonitorView;
+			if ( !bMonitorView )
+			{
+				m_RefractionView.m_bUnknownFlags[11] = true;
+				m_RefractionView.m_bUnknownFlags[12] = true;
+			}
+			else
+			{
+				m_RefractionView.m_bUnknownFlags[11] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+				m_RefractionView.m_bUnknownFlags[12] = !nrdf_pp_disable_rays_2ndcam.GetBool();
+			}
+		}
+		else
+		{
+			V_memset( m_RefractionView.m_bUnknownFlags, 0, sizeof( m_RefractionView.m_bUnknownFlags ) );
+		}
 		m_pMainView->AddViewToScene( &m_RefractionView );
 	}
 
@@ -7434,6 +7625,32 @@ void CUnderWaterView::Draw()
 		unsigned char ucFogColor[3];
 		pRenderContext->GetFogColor( ucFogColor );
 		pRenderContext->ClearColor4ub( ucFogColor[0], ucFogColor[1], ucFogColor[2], 255 );
+	}
+
+	if ( !bMonitorView || g_NewRenderer.m_bUnknown425 )
+	{
+		EnableGBuffer();
+		m_bUnknownFlags[0] = !bMonitorView;
+		m_bUnknownFlags[4] = !bMonitorView;
+		m_bUnknownFlags[5] = true;
+		m_bUnknownFlags[11] = false;
+		m_bUnknownFlags[12] = bMonitorView ? !nrdf_pp_disable_rays_2ndcam.GetBool() : true;
+		m_bUnknownFlags[8] = true;
+		m_bUnknownFlags[13] = false;
+		if ( !nrdf_pp_uw_disable.GetBool() )
+		{
+			m_bUnknownFlags[14] = true;
+			m_bUnknownFlags[7] = nrdf_pp_uw_clip_disable.GetBool();
+		}
+		else
+		{
+			m_bUnknownFlags[14] = false;
+			m_bUnknownFlags[7] = false;
+		}
+	}
+	else
+	{
+		V_memset( m_bUnknownFlags, 0, sizeof( m_bUnknownFlags ) );
 	}
 
 	DrawSetup( pRenderContext, m_waterHeight, m_DrawFlags, m_waterZAdjust );
@@ -7449,6 +7666,7 @@ void CUnderWaterView::Draw()
 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
 
 }
+#line 6061
 
 
 

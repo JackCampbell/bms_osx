@@ -464,3 +464,28 @@ before acting; links >= 625 are static-library members and not listed.
   `CUtlSortVector` keeps a live check where ours doesn't.
 - **symbols:** 0x70dfa0 is now `CRendering3dView::BuildWorldRenderLists(bool, int, bool, int, float*)` (`_ZN16CRendering3dView21BuildWorldRenderListsEbibiPf`;
   the map has the old bool mangling `...EbibbPf`); byte-exact from 2026-11-19 11:30 (bms-client-r2, after bms-headers-r2's int `BuildWorldLists`).
+
+## Session 16
+
+- **symbols (client.so map labels, all byte-exact in this lane's objects from 2026-11-19 12:00):**
+  - flashlighteffect (0x5bd440-0x5c1a30, ed5de624): 0x5be450 is `CFlashlightEffect::UpdateLightTopDown(Vector const&, Vector const&, Vector const&, Vector const&)`
+    (map: `UpdateLightNew`); 0x5bf0f0 is `CFlashlightEffect::ComputeLightPosAndOrientation(Vector const&, Vector const&, Vector const&, Vector const&, Vector&, Quaternion&, bool)`
+    (map: `C_BaseCombatCharacter::FireWeaponBullets`); 0x5c0cb0 is `CFlashlightEffect::LightOff()` (map: `LightOffNew`); 0x5bdfc0 is
+    `CFlashlightEffect::CFlashlightEffect(int, char const*, float, float, float)` (C1/C2; map has the `(int)` mangling). Unnamed today:
+    0x5bd970 `~CFlashlightEffect` (D2/D1), 0x5bdab0 `~CHeadlightEffect` (D2/D1), 0x5bdbf0 / 0x5bdd30 their D0s, 0x5bde70
+    `FlashlightEffectManager(int)`, 0x5be170 `SetMuzzleFlashEnabled(bool, float)`, 0x5bf030 `UpdateFlashlightTexture(char const*)`,
+    0x5c06e0 `UpdateDefaultFlashlightState(FlashlightState_t&, Vector const&, Vector const&, Vector const&, Vector const&, bool, bool)`,
+    0x5c0de0 `UpdateLight(int, Vector const&, Vector const&, Vector const&, Vector const&, float, float, float, bool, char const*)`,
+    0x5c1390 `UpdateLight(int, Vector const&, Vector const&, Vector const&, Vector const&, float, bool, ITexture*, Vector const&, bool)`.
+  - 0x48a610 is `CClientShadowMgr::SetShadowsForceBlobs(bool)` (name ours; vtable slot after SetShadowsDisabled), not
+    `r_newflashlightCallback_f` (retail has no r_newflashlight).
+  - 0x6c7cc0 is `GetCameraPointCamTexture()` (rendertexture.cpp, creates `_rt_CameraPointCam`; name ours), not
+    `CViewRender::PerformScreenSpaceEffects`.
+  - 0x7067e0 is `CSkyboxView::Setup(CViewSetup const&, int*, SkyboxVisibility_t*, ITexture*)` (Black Mesa's 4-argument form;
+    `_ZN11CSkyboxView5SetupERK10CViewSetupPiP18SkyboxVisibility_tP8ITexture`).
+  - 0x705de0 is `CRendering3dView::EnableGBuffer()` (name ours; sets the view's Black Mesa G-buffer flags).
+- **bms-ccl-world-b (newrenderer.cpp):** `CTraceFilterSkipPlayerAndViewModelNew::ShouldHitEntity` (0x68e5e0, 136 B) misses the same
+  way as this lane's CS:GO copy in flashlighteffect (137 B, retail returns false straight after the view-model test); separate
+  early returns didn't fix it here.
+- **bms-ccl-world-b (newrenderer.h, 79a88ac9, under the paused-owner exception):** `NRPerfStats_t`'s constructor is plain in-class
+  inline again; numbers for slots 352/379/545/546/547 are in the commit message (net +4 named, +4 found in world-b's TUs).
