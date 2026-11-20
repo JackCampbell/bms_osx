@@ -772,8 +772,13 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		{
 			pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER10, info.m_nMossTexture, -1 );
 
+#ifdef _MSC_VER
+			float flCosTheta = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
+			float flCosPhi = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+#else
 			float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
 			float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
+#endif
 			float flFalloff = GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f );
 			float flBlendFactor = GetFloatParam( info.m_nMossBlendFactor, params, 0.0f );
 			const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
@@ -1013,13 +1018,28 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		if ( lightState.m_bStaticLightVertex )
 		{
 			Vector4D vStaticLightParams;
+#ifdef _MSC_VER
+			vStaticLightParams.x = 0.0f;
+			if ( r_bakedvertexlit_streams.GetInt() > 1 )
+			{
+				if ( r_bakedvertexlit_version.GetInt() == 1 )
+					vStaticLightParams.x = 2.0f;
+				else
+					vStaticLightParams.x = 1.0f;
+			}
+			if ( r_bakedvertexlit_version.GetInt() == 1 )
+				vStaticLightParams.y = 1.0f;
+			else
+				vStaticLightParams.y = sqrtf( 3.0f );
+#else
 			float flMode = 0.0f;
 			if ( r_bakedvertexlit_streams.GetInt() > 1 )
 			{
 				flMode = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 2.0f : 1.0f;
 			}
 			vStaticLightParams.x = flMode;
-			vStaticLightParams.y = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 1.0f : 1.7320508f;
+			vStaticLightParams.y = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 1.0f : sqrtf( 3.0f );
+#endif
 			DynamicCmdsOut.SetPixelShaderConstant( 128, vStaticLightParams.Base(), 1 );
 		}
 
@@ -1062,8 +1082,10 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 #if defined( DX_TO_GL_ABSTRACTION )
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_ps30_togl );
+		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 #else
 		DECLARE_DYNAMIC_PIXEL_SHADER( gbskin_ps30 );
+		SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, bHasPhongExponentFactor );
 #endif
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHTING, lightState.m_bStaticLightVertex );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
@@ -1072,10 +1094,8 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( PIXELFOGTYPE, pShaderAPI->GetPixelFogCombo() );
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( CASCADED_SHADOW_MAPPING, bCSMEnabled );
 #if defined( DX_TO_GL_ABSTRACTION )
-		int psh_forgot_to_set_dynamic_PHONG_USE_EXPONENT_FACTOR = 0;
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_ps30_togl );
 #else
-		SET_DYNAMIC_PIXEL_SHADER_COMBO( PHONG_USE_EXPONENT_FACTOR, bHasPhongExponentFactor );
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbskin_ps30 );
 #endif
 
@@ -1108,7 +1128,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 		case 1:
 		{
-			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, bIsRenderingViewModels ? 64.0f : 0.0f );
+			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, bIsRenderingViewModels ? 64 : 0 );
 			if ( bIsAlphaTested && ( info.m_nAlphaTestReference != -1 ) )
 			if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 			{

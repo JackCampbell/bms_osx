@@ -773,8 +773,13 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 98, vMossParams, 1 );
 
+#ifdef _MSC_VER
+				float flCosTheta = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
+				float flCosPhi = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+#else
 				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
 				float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
+#endif
 				float vMossAngles[4] = { flCosTheta, flCosPhi,
 					GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f ), GetFloatParam( info.m_nMossBlendFactor, params, 0.0f ) };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 99, vMossAngles, 1 );
@@ -1181,6 +1186,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+#if defined( DX_TO_GL_ABSTRACTION )
 		if ( nGBufferMode == 0 )
 		{
 			ShaderViewport_t viewport;
@@ -1211,6 +1217,41 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
 		}
+#else
+		if ( nGBufferMode != 0 )
+		{
+			if ( nGBufferMode != 1 )
+			{
+				ShaderViewport_t viewport;
+				pShaderAPI->GetViewports( &viewport, 1 );
+				Vector4D vScreenParams;
+				vScreenParams.x = 1.0f / viewport.m_nWidth;
+				vScreenParams.y = 1.0f / viewport.m_nHeight;
+				vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+				vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+				DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams.Base(), 1 );
+				DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER4, TEXTURE_BLACK );
+			}
+		}
+		else
+		{
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 15, vScreenParams.Base(), 1 );
+
+			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER4, pShaderAPI->GetGBufferTexLightDiffNeg(), 0 );
+			if ( nLightBufferQuality )
+			{
+				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, pShaderAPI->GetGBufferTexLightSpec(), 0 );
+				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightRim(), 0 );
+			}
+		}
+#endif
 
 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		pShader->SetAmbientCubeDynamicStateVertexShader();
