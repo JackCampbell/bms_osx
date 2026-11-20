@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	gbxog_vs30_Static_Index( )
+	gbxog_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMESH_TYPE = false;
@@ -45,7 +45,7 @@ public:
 class gbxog_vs30_Dynamic_Index
 {
 public:
-	gbxog_vs30_Dynamic_Index()
+	gbxog_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

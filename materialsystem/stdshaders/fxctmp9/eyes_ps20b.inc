@@ -2,7 +2,7 @@
 class eyes_ps20b_Static_Index
 {
 public:
-	eyes_ps20b_Static_Index( )
+	eyes_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -60,7 +60,7 @@ public:
 #endif
 	}
 public:
-	eyes_ps20b_Dynamic_Index()
+	eyes_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITE_DEPTH_TO_DESTALPHA = false;

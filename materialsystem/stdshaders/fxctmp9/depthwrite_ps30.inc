@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_ps30_Static_Index( )
+	depthwrite_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bALPHACLIP = true;
@@ -70,7 +70,7 @@ public:
 class depthwrite_ps30_Dynamic_Index
 {
 public:
-	depthwrite_ps30_Dynamic_Index()
+	depthwrite_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

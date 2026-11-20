@@ -2,7 +2,7 @@
 class gbcable_ps30_Static_Index
 {
 public:
-	gbcable_ps30_Static_Index( )
+	gbcable_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	gbcable_ps30_Dynamic_Index()
+	gbcable_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

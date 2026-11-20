@@ -2,7 +2,7 @@
 class bloom_ps20_Static_Index
 {
 public:
-	bloom_ps20_Static_Index( )
+	bloom_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class bloom_ps20_Dynamic_Index
 {
 public:
-	bloom_ps20_Dynamic_Index()
+	bloom_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

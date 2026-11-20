@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_vs30_Static_Index( )
+	depthwrite_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bPROP_MODE = true;
@@ -133,7 +133,7 @@ public:
 #endif
 	}
 public:
-	depthwrite_vs30_Dynamic_Index()
+	depthwrite_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

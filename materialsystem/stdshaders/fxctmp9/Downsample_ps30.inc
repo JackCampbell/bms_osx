@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	downsample_ps30_Static_Index( )
+	downsample_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bNEW_VER = false;
@@ -45,7 +45,7 @@ public:
 class downsample_ps30_Dynamic_Index
 {
 public:
-	downsample_ps30_Dynamic_Index()
+	downsample_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

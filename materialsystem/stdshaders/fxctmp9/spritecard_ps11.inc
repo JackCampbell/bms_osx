@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	spritecard_ps11_Static_Index( )
+	spritecard_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bADDBASETEXTURE2 = false;
@@ -95,7 +95,7 @@ public:
 class spritecard_ps11_Dynamic_Index
 {
 public:
-	spritecard_ps11_Dynamic_Index()
+	spritecard_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

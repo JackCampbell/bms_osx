@@ -107,7 +107,7 @@ public:
 #endif
 	}
 public:
-	core_ps20b_Static_Index( )
+	core_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -166,7 +166,7 @@ public:
 #endif
 	}
 public:
-	core_ps20b_Dynamic_Index()
+	core_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

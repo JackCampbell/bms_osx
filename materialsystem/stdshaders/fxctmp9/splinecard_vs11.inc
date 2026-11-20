@@ -2,7 +2,7 @@
 class splinecard_vs11_Static_Index
 {
 public:
-	splinecard_vs11_Static_Index( )
+	splinecard_vs11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class splinecard_vs11_Dynamic_Index
 {
 public:
-	splinecard_vs11_Dynamic_Index()
+	splinecard_vs11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

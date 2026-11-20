@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	accumbuff5sample_ps20b_Static_Index( )
+	accumbuff5sample_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -45,7 +45,7 @@ public:
 class accumbuff5sample_ps20b_Dynamic_Index
 {
 public:
-	accumbuff5sample_ps20b_Dynamic_Index()
+	accumbuff5sample_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

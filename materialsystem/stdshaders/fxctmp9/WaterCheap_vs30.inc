@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	watercheap_vs30_Static_Index( )
+	watercheap_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bBLEND = false;
@@ -45,7 +45,7 @@ public:
 class watercheap_vs30_Dynamic_Index
 {
 public:
-	watercheap_vs30_Dynamic_Index()
+	watercheap_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

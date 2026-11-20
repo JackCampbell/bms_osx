@@ -2,7 +2,7 @@
 class bms_color_mod_pass_vs20_Static_Index
 {
 public:
-	bms_color_mod_pass_vs20_Static_Index( )
+	bms_color_mod_pass_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -60,7 +60,7 @@ public:
 #endif
 	}
 public:
-	bms_color_mod_pass_vs20_Dynamic_Index()
+	bms_color_mod_pass_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bSKINNING = false;

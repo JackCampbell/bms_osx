@@ -128,7 +128,7 @@ public:
 #endif
 	}
 public:
-	shatteredglass_ps20b_Static_Index( )
+	shatteredglass_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -212,7 +212,7 @@ public:
 #endif
 	}
 public:
-	shatteredglass_ps20b_Dynamic_Index()
+	shatteredglass_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bHDRENABLED = false;

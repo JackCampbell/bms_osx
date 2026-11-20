@@ -2,7 +2,7 @@
 class particlesphere_vs20_Static_Index
 {
 public:
-	particlesphere_vs20_Static_Index( )
+	particlesphere_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	particlesphere_vs20_Dynamic_Index()
+	particlesphere_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bFOGTYPE = false;

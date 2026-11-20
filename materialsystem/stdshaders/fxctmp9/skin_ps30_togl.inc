@@ -317,7 +317,7 @@ public:
 #endif
 	}
 public:
-	skin_ps30_togl_Static_Index( )
+	skin_ps30_togl_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = false;
@@ -584,7 +584,7 @@ public:
 #endif
 	}
 public:
-	skin_ps30_togl_Dynamic_Index()
+	skin_ps30_togl_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bWRITEWATERFOGTODESTALPHA = false;

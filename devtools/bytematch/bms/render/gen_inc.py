@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Write materialsystem/stdshaders/fxctmp9/*.inc from retail combo tables (combos.py --json).
 
-Black Mesa's headers are the Source 2013 fxc_prep.pl output (no-argument index constructors,
-static init expressions only) followed by CS:GO's CreateCFuntionToSpewSkippedCombo block
+Black Mesa's headers are the Source 2013 fxc_prep.pl output (static init expressions only) with
+CS:GO's index constructor arguments, ( pShaderShadow, params ) and ( pShaderAPI ) (retail Windows
+constructors end in ret 8 / ret 4), followed by CS:GO's CreateCFuntionToSpewSkippedCombo block
 (ShaderComboInformation_t arrays, ShaderComboSemantics_t, a static ConstructMe registration).
 Retail registers one table per included header from each TU's static initializer.
 
@@ -33,7 +34,7 @@ def body_2013(shader, dyn, sta, inits, unchecked=()):
     prefix = 'vsh_' if re.search(r'_vs\d', shader) else 'psh_'
     o = ['#include "shaderlib/cshader.h"\n', f'class {base}_Static_Index\n{{\n']
     o += [helper_var(*c) for c in sta]
-    o.append(f'public:\n\t{base}_Static_Index( )\n\t{{\n')
+    o.append(f'public:\n\t{base}_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )\n\t{{\n')
     for n, lo, hi in sta:
         if n in inits:
             o.append(f'#ifdef _DEBUG\n\t\tm_b{n} = true;\n#endif // _DEBUG\n\t\tm_n{n} = {inits[n]};\n')
@@ -57,7 +58,7 @@ def body_2013(shader, dyn, sta, inits, unchecked=()):
              ''.join(f'{prefix}forgot_to_set_static_{n} + ' for n, _, _ in sta if n not in inits) + '0\n')
     o.append(f'class {base}_Dynamic_Index\n{{\n')
     o += [helper_var(*c) for c in dyn]
-    o.append(f'public:\n\t{base}_Dynamic_Index()\n\t{{\n')
+    o.append(f'public:\n\t{base}_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )\n\t{{\n')
     for n, lo, hi in dyn:
         o.append(f'#ifdef _DEBUG\n\t\tm_b{n} = false;\n#endif // _DEBUG\n\t\tm_n{n} = 0;\n')
     o.append('\t}\n\tint GetIndex()\n\t{\n'

@@ -2,7 +2,7 @@
 class warp_vs30_Static_Index
 {
 public:
-	warp_vs30_Static_Index( )
+	warp_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class warp_vs30_Dynamic_Index
 {
 public:
-	warp_vs30_Dynamic_Index()
+	warp_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

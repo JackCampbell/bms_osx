@@ -2,7 +2,7 @@
 class windowimposter_ps11_Static_Index
 {
 public:
-	windowimposter_ps11_Static_Index( )
+	windowimposter_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class windowimposter_ps11_Dynamic_Index
 {
 public:
-	windowimposter_ps11_Dynamic_Index()
+	windowimposter_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

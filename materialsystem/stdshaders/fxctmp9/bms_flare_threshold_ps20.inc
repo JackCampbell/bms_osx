@@ -2,7 +2,7 @@
 class bms_flare_threshold_ps20_Static_Index
 {
 public:
-	bms_flare_threshold_ps20_Static_Index( )
+	bms_flare_threshold_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class bms_flare_threshold_ps20_Dynamic_Index
 {
 public:
-	bms_flare_threshold_ps20_Dynamic_Index()
+	bms_flare_threshold_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

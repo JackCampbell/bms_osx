@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	flesh_interior_blended_pass_vs20_Static_Index( )
+	flesh_interior_blended_pass_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bHALFLAMBERT = false;
@@ -196,7 +196,7 @@ public:
 #endif
 	}
 public:
-	flesh_interior_blended_pass_vs20_Dynamic_Index()
+	flesh_interior_blended_pass_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

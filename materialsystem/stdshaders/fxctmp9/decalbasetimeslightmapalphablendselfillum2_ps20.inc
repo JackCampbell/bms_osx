@@ -2,7 +2,7 @@
 class decalbasetimeslightmapalphablendselfillum2_ps20_Static_Index
 {
 public:
-	decalbasetimeslightmapalphablendselfillum2_ps20_Static_Index( )
+	decalbasetimeslightmapalphablendselfillum2_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	decalbasetimeslightmapalphablendselfillum2_ps20_Dynamic_Index()
+	decalbasetimeslightmapalphablendselfillum2_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

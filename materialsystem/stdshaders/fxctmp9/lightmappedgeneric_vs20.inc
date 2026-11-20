@@ -191,7 +191,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_vs20_Static_Index( )
+	lightmappedgeneric_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bENVMAP_MASK = false;
@@ -308,7 +308,7 @@ public:
 #endif
 	}
 public:
-	lightmappedgeneric_vs20_Dynamic_Index()
+	lightmappedgeneric_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bFASTPATH = false;

@@ -2,7 +2,7 @@
 class emissive_scroll_blended_pass_vs20_Static_Index
 {
 public:
-	emissive_scroll_blended_pass_vs20_Static_Index( )
+	emissive_scroll_blended_pass_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -60,7 +60,7 @@ public:
 #endif
 	}
 public:
-	emissive_scroll_blended_pass_vs20_Dynamic_Index()
+	emissive_scroll_blended_pass_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

@@ -2,7 +2,7 @@
 class debugluxel_ps20b_Static_Index
 {
 public:
-	debugluxel_ps20b_Static_Index( )
+	debugluxel_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class debugluxel_ps20b_Dynamic_Index
 {
 public:
-	debugluxel_ps20b_Dynamic_Index()
+	debugluxel_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

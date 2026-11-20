@@ -170,7 +170,7 @@ public:
 #endif
 	}
 public:
-	solidenergy_vs30_Static_Index( )
+	solidenergy_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bDETAIL1 = false;
@@ -304,7 +304,7 @@ public:
 #endif
 	}
 public:
-	solidenergy_vs30_Dynamic_Index()
+	solidenergy_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

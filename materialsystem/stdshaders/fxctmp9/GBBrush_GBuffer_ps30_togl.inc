@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	gbbrush_gbuffer_ps30_togl_Static_Index( )
+	gbbrush_gbuffer_ps30_togl_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bALPHACLIP = true;
@@ -112,7 +112,7 @@ public:
 #endif
 	}
 public:
-	gbbrush_gbuffer_ps30_togl_Dynamic_Index()
+	gbbrush_gbuffer_ps30_togl_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPOM = false;

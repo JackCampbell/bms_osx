@@ -23,7 +23,7 @@ public:
 #endif
 	}
 public:
-	grportal_ps30_Static_Index( )
+	grportal_ps30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bPS_MODE = false;
@@ -45,7 +45,7 @@ public:
 class grportal_ps30_Dynamic_Index
 {
 public:
-	grportal_ps30_Dynamic_Index()
+	grportal_ps30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

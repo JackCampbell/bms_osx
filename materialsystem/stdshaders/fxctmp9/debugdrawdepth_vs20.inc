@@ -2,7 +2,7 @@
 class debugdrawdepth_vs20_Static_Index
 {
 public:
-	debugdrawdepth_vs20_Static_Index( )
+	debugdrawdepth_vs20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -60,7 +60,7 @@ public:
 #endif
 	}
 public:
-	debugdrawdepth_vs20_Dynamic_Index()
+	debugdrawdepth_vs20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCOMPRESSED_VERTS = false;

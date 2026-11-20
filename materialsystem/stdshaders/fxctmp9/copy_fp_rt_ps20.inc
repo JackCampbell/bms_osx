@@ -2,7 +2,7 @@
 class copy_fp_rt_ps20_Static_Index
 {
 public:
-	copy_fp_rt_ps20_Static_Index( )
+	copy_fp_rt_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class copy_fp_rt_ps20_Dynamic_Index
 {
 public:
-	copy_fp_rt_ps20_Dynamic_Index()
+	copy_fp_rt_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

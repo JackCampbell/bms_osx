@@ -44,7 +44,7 @@ public:
 #endif
 	}
 public:
-	bms_flare_modulate_ps20b_Static_Index( )
+	bms_flare_modulate_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -70,7 +70,7 @@ public:
 class bms_flare_modulate_ps20b_Dynamic_Index
 {
 public:
-	bms_flare_modulate_ps20b_Dynamic_Index()
+	bms_flare_modulate_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

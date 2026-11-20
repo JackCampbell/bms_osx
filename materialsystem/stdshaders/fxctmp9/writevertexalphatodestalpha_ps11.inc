@@ -2,7 +2,7 @@
 class writevertexalphatodestalpha_ps11_Static_Index
 {
 public:
-	writevertexalphatodestalpha_ps11_Static_Index( )
+	writevertexalphatodestalpha_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class writevertexalphatodestalpha_ps11_Dynamic_Index
 {
 public:
-	writevertexalphatodestalpha_ps11_Dynamic_Index()
+	writevertexalphatodestalpha_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

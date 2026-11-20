@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	vertexlit_lighting_only_ps20b_Static_Index( )
+	vertexlit_lighting_only_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bCONVERT_TO_SRGB = true;
@@ -137,7 +137,7 @@ public:
 #endif
 	}
 public:
-	vertexlit_lighting_only_ps20b_Dynamic_Index()
+	vertexlit_lighting_only_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bAMBIENT_LIGHT = false;

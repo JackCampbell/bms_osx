@@ -2,7 +2,7 @@
 class appchooser360movie_ps20_Static_Index
 {
 public:
-	appchooser360movie_ps20_Static_Index( )
+	appchooser360movie_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class appchooser360movie_ps20_Dynamic_Index
 {
 public:
-	appchooser360movie_ps20_Dynamic_Index()
+	appchooser360movie_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

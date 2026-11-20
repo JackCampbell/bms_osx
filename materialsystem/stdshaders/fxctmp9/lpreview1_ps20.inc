@@ -2,7 +2,7 @@
 class lpreview1_ps20_Static_Index
 {
 public:
-	lpreview1_ps20_Static_Index( )
+	lpreview1_ps20_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class lpreview1_ps20_Dynamic_Index
 {
 public:
-	lpreview1_ps20_Dynamic_Index()
+	lpreview1_ps20_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

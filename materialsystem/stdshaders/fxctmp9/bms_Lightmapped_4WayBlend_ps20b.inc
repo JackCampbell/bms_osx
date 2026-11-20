@@ -2,7 +2,7 @@
 class bms_lightmapped_4wayblend_ps20b_Static_Index
 {
 public:
-	bms_lightmapped_4wayblend_ps20b_Static_Index( )
+	bms_lightmapped_4wayblend_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	bms_lightmapped_4wayblend_ps20b_Dynamic_Index()
+	bms_lightmapped_4wayblend_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bPIXELFOGTYPE = false;

@@ -2,7 +2,7 @@
 class bloomadd_ps11_Static_Index
 {
 public:
-	bloomadd_ps11_Static_Index( )
+	bloomadd_ps11_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class bloomadd_ps11_Dynamic_Index
 {
 public:
-	bloomadd_ps11_Dynamic_Index()
+	bloomadd_ps11_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

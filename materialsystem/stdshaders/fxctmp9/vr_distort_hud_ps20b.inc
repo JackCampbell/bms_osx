@@ -2,7 +2,7 @@
 class vr_distort_hud_ps20b_Static_Index
 {
 public:
-	vr_distort_hud_ps20b_Static_Index( )
+	vr_distort_hud_ps20b_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -39,7 +39,7 @@ public:
 #endif
 	}
 public:
-	vr_distort_hud_ps20b_Dynamic_Index()
+	vr_distort_hud_ps20b_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 #ifdef _DEBUG
 		m_bCMBO_HUDUNDISTORT = false;

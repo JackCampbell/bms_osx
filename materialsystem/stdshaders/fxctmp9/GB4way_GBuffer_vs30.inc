@@ -65,7 +65,7 @@ public:
 #endif
 	}
 public:
-	gb4way_gbuffer_vs30_Static_Index( )
+	gb4way_gbuffer_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 #ifdef _DEBUG
 		m_bMINIMAL_MODE = false;
@@ -95,7 +95,7 @@ public:
 class gb4way_gbuffer_vs30_Dynamic_Index
 {
 public:
-	gb4way_gbuffer_vs30_Dynamic_Index()
+	gb4way_gbuffer_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()

@@ -114,7 +114,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 #define SHADER_USE_VERTEX_COLOR		1
 #define SHADER_USE_CONSTANT_COLOR	2
 
-	void SetSpriteCommonShadowState( unsigned int shaderFlags )
+	void SetSpriteCommonShadowState( unsigned int shaderFlags, IMaterialVar **params )
 	{
 		IShaderShadow *pShaderShadow = s_pShaderShadow;
 		s_pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
@@ -232,7 +232,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 			{
 				FogToFogColor();
 
-				SetSpriteCommonShadowState( 0 );
+				SetSpriteCommonShadowState( 0, params );
 			}
 			DYNAMIC_STATE
 			{
@@ -250,7 +250,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 				
 				FogToFogColor();
 
-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
+				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
 			}
 			DYNAMIC_STATE
 			{
@@ -269,7 +269,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 				
 				FogToBlack();
 
-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
+				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
 			}
 			DYNAMIC_STATE
 			{
@@ -287,7 +287,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 				
 				FogToFogColor();
 
-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
+				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
 			}
 			DYNAMIC_STATE
 			{
@@ -304,7 +304,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 				
 				FogToFogColor();
 
-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
+				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
 			}
 			DYNAMIC_STATE
 			{
@@ -321,7 +321,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 				
 				FogToBlack();
 
-				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR );
+				SetSpriteCommonShadowState( SHADER_USE_VERTEX_COLOR, params );
 			}
 			DYNAMIC_STATE
 			{
@@ -345,7 +345,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 					
 					FogToBlack();
 
-					SetSpriteCommonShadowState( flags );
+					SetSpriteCommonShadowState( flags, params );
 				}
 				DYNAMIC_STATE
 				{
@@ -371,7 +371,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 					
 					FogToBlack();
 
-					SetSpriteCommonShadowState( flags );
+					SetSpriteCommonShadowState( flags, params );
 				}
 				DYNAMIC_STATE
 				{
@@ -427,7 +427,7 @@ BEGIN_VS_SHADER( Sprite_DX9,
 				{
 					FogToBlack();
 
-					SetSpriteCommonShadowState( flags );
+					SetSpriteCommonShadowState( flags, params );
 				}
 				DYNAMIC_STATE
 				{

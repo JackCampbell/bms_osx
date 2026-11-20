@@ -2,7 +2,7 @@
 class morphweight_vs30_Static_Index
 {
 public:
-	morphweight_vs30_Static_Index( )
+	morphweight_vs30_Static_Index( IShaderShadow *pShaderShadow, IMaterialVar **params )
 	{
 	}
 	int GetIndex()
@@ -18,7 +18,7 @@ public:
 class morphweight_vs30_Dynamic_Index
 {
 public:
-	morphweight_vs30_Dynamic_Index()
+	morphweight_vs30_Dynamic_Index( IShaderDynamicAPI *pShaderAPI )
 	{
 	}
 	int GetIndex()
