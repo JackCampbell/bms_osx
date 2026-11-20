@@ -1517,14 +1517,13 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 	}
 
-	float flHealthLost = nPreHealth - GetHealth();
 	if ( gpGlobals->curtime - myParams.m_flHPLostTime < sk_gonarch_hp_tracker_time.GetFloat() )
 	{
-		myParams.m_flHPLost += flHealthLost;
+		myParams.m_flHPLost += nPreHealth - GetHealth();
 	}
 	else
 	{
-		myParams.m_flHPLost = flHealthLost;
+		myParams.m_flHPLost = nPreHealth - GetHealth();
 	}
 	myParams.m_flHPLostTime = gpGlobals->curtime;
 
@@ -1587,32 +1586,29 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( myParams.m_bHeavyDmgInterruptDisable )
 	{
-		if ( myParams.m_bUnknown35 )
+		if ( !myParams.m_bUnknown35 )
+		{
+			myParams.m_bHeavyDmgInterruptDisable = false;
+		}
+		else
 		{
 			ClearCondition( COND_HEAVY_DAMAGE );
 			ClearCondition( COND_GONARCH_FLINCH );
 			myParams.m_flHPLost = 0;
-		}
-		else
-		{
-			myParams.m_bHeavyDmgInterruptDisable = false;
 		}
 	}
 
 	bool bHurt = GetHealth() < GetMaxHealth() * 0.6f || g_pGameRules->IsSkillLevel( SKILL_HARD );
 	bool bHeavy = HasCondition( COND_HEAVY_DAMAGE ) || g_pGameRules->IsSkillLevel( SKILL_EASY );
 
-	if ( !g_pGameRules->IsSkillLevel( SKILL_EASY ) )
-	{
-		if ( bHurt && ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) )
-		{
-			myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD_fa.GetFloat() * 0.8f;
-			myParams.m_AttackTimers[GON_ATK_CHASE].m_flInterval = dev_gn_cd_Chase_min_fa.GetFloat() * 0.6f;
-		}
-	}
-	else
+	if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) )
 	{
 		bHurt = false;
+	}
+	else if ( bHurt && ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CUSTOM_AI ) )
+	{
+		myParams.m_AttackTimers[GON_ATK_SPIT].m_flInterval = dev_gn_cd_Spit_minCD_fa.GetFloat() * 0.8f;
+		myParams.m_AttackTimers[GON_ATK_CHASE].m_flInterval = dev_gn_cd_Chase_min_fa.GetFloat() * 0.6f;
 	}
 
 	float flInterruptChance = sk_gonarch_hp_tracker_interrupt_chance.GetInt();
@@ -1622,7 +1618,10 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
 	{
-		flInterruptChance *= bHurt ? 0.7f : 1.0f;
+		if ( bHurt )
+		{
+			flInterruptChance *= 0.7f;
+		}
 	}
 
 	bool bReact = bHeavy;
@@ -1630,8 +1629,12 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	if ( myParams.m_flHPLost > sk_gonarch_hp_tracker_threashold.GetFloat() )
 	{
 		float flChaseRange = ( m_tGSState == GONARCHSTATE_PHASE1_MAPA ) ? 2000.0f : 1500.0f;
-		if ( ( myParams.m_flEnemyDist < flChaseRange && ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) ) ) ||
-			 RandomInt( 0, 100 ) < flInterruptChance )
+		if ( myParams.m_flEnemyDist < flChaseRange && ( IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY ) || IsCurSchedule( SCHED_GONARCH_CHASE_ENEMY_TOLERANCE ) ) )
+		{
+			bReact = true;
+			bInterrupted = true;
+		}
+		else if ( RandomInt( 0, 100 ) < flInterruptChance )
 		{
 			bReact = true;
 			bInterrupted = true;
@@ -1738,14 +1741,16 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 		else
 		{
-			bool bClear = true;
 			if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) || ( myParams.m_iZone < 3 && bHeavy && m_tGSState == GONARCHSTATE_PHASE1_MAPA ) )
 			{
-				bool bHealthy = GetHealth() >= GetMaxHealth() * 0.7f;
-				bClear = !( bInterrupted && bHeavy ) && nRandom > 50 && myParams.m_iZone > (int)bHealthy;
+				int nMinZone = ( GetHealth() >= GetMaxHealth() * 0.7f ) ? 1 : 0;
+				if ( ( !bInterrupted || !bHeavy ) && nRandom > 50 && nMinZone < myParams.m_iZone )
+				{
+					ClearCondition( COND_HEAVY_DAMAGE );
+					ClearCondition( COND_GONARCH_FLINCH );
+				}
 			}
-
-			if ( bClear )
+			else
 			{
 				ClearCondition( COND_HEAVY_DAMAGE );
 				ClearCondition( COND_GONARCH_FLINCH );
@@ -6901,7 +6906,19 @@ void CNPC_Gonarch::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( nEvent == AE_GONARCH_SPIT_MORTAR || nEvent == AE_GONARCH_SPIT_MORTAR_2 || nEvent == AE_GONARCH_SPIT_MORTAR_3 )
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR )
+	{
+		LaunchMortar();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR_2 )
+	{
+		LaunchMortar();
+		return;
+	}
+
+	if ( nEvent == AE_GONARCH_SPIT_MORTAR_3 )
 	{
 		LaunchMortar();
 		return;
