@@ -1,6 +1,5 @@
 # Hand-reported name-map corrections (briefs/symbols-corrections.md and lane reports).
 # module	address	name ('-' = the published label is wrong and the right name is not a symbol of ours)	source
-client	0x708930	-	symbols-corrections.md (bms-ccl-world-b 40c70072, bms-client-r2): Black Mesa depth-texture call at IViewRender slot 34, not GetReplayScreenshotSystem
 client	0x689e80	-	symbols-corrections.md (bms-ccl-world-b): "DefLights UpdatePerFrame" timer, not CViewRender::PerformScreenSpaceEffects
 client	0x5306c0	-	lane-ccl-world-b.md: 341 B new-lights helper, not the C_BaseCombatCharacter ctor
 engine	0x5341f0	_ZL18gameui_allowescapeRK8CCommand	symbols-corrections.md (bms-engine-r3 25482a1a)
@@ -21,7 +20,7 @@ client	0x704cc0	_ZN16CRendering3dView42DrawTranslucentWorldAndDetailPropsInLeave
 client	0x46b4b0	_ZN17CClientEntityList16SetDeferDeletionEb	symbols-corrections.md (bms-client-r2 f8abc8ca, 1526dee8)
 client	0x46b550	_ZN17CClientEntityList17ProcessDeleteListEv	symbols-corrections.md (bms-client-r2 1526dee8): SetDeferDeletion's flush helper (name provisional per lane-client.md)
 client	0x706960	_Z22DrawingShadowDepthViewv	symbols-corrections.md (bms-client-r2 f8abc8ca)
-client	0x7049b0	_ZN16CRendering3dView18DrawDeferredLightsEv	symbols-corrections.md (bms-client-r2 f8abc8ca)
+client	0x7049b0	_ZN16CRendering3dView18DrawDeferredLightsEbbb	symbols-corrections.md (bms-client-r2 f8abc8ca; 3-bool signature byte-exact in int4 viewrender.o)
 client	0x26bd90	_ZN12C_BaseEntity20PhysicsTouchTriggersEPK6Vector	symbols-corrections.md (bms-client-r2 fb3265a6)
 client	0x2ce060	_ZN17C_Weapon_Crossbow26UpdateBoltAdvancePoseParamEv	symbols-corrections.md (bms-ccl-npc-weapons 8bdb320b)
 client	0x280c00	_ZN25CBlackMesaPlayerAnimState18DebugShowAnimStateEi	symbols-corrections.md (bms-ccl-world-a-r2 0efde0ef)
@@ -108,8 +107,8 @@ engine	0x5fb920	_ZN8CFrustum23UpdateFrustumFromCameraEv	symbols-corrections.md (
 engine	0x3d3680	_Z24Shader_DrawChainsDynamicP17IMatRenderContextRK17CMSurfaceSortListi16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 2a54eb41), name from engine-r3/engine.s9.map (CS:GO depth-mode signature; ours 311 vs 261 B)
 engine	0x3d3190	_Z23Shader_DrawDynamicChainP17IMatRenderContextRK17CMSurfaceSortListRK18surfacesortgroup_t16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 2a54eb41): its obj_e3r/gl_rsurf.o passes here
 engine	0x449c10	_Z32BuildMSurfaceVertexArraysGBufferP16worldbrushdata_tP11msurface2_tfR12CMeshBuilder	symbols-corrections.md (bms-engine-r3 2a54eb41): its obj_e3r/matsys_interface.o passes here
-engine	0x4098c0	_Z11DataMapInitI11GAME_HEADEREP9datamap_tPT_	symbols-corrections.md (bms-engine-r3 2a54eb41): reads "GAME_HEADER" (swapped with SAVE_HEADER's)
-engine	0x4099b0	_Z11DataMapInitI11SAVE_HEADEREP9datamap_tPT_	symbols-corrections.md (bms-engine-r3 2a54eb41): swapped with GAME_HEADER's
+engine	0x4098c0	_Z11DataMapInitI11GAME_HEADEREP9datamap_tPT_	symbols-corrections.md (bms-engine-r3 2a54eb41, verified strict-exact on obj_h2/host_saverestore.o after ef2d1425): reads "GAME_HEADER" (raw out/engine.lnx.json had SAVE_HEADER here)
+engine	0x4099b0	_Z11DataMapInitI11SAVE_HEADEREP9datamap_tPT_	symbols-corrections.md (bms-engine-r3 2a54eb41, verified strict-exact on obj_h2/host_saverestore.o after ef2d1425): reads "SAVE_HEADER" (raw out/engine.lnx.json had GAME_HEADER here)
 engine	0x3d1310	_Z25Shader_DrawSurfaceDynamicP17IMatRenderContextP11msurface2_t	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): retail signature, no bool
 engine	0x3d20d0	_Z27Shader_SetChainTextureStateP17IMatRenderContextP11msurface2_tP13IClientEntity16ERenderDepthMode	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): takes ERenderDepthMode (lane-engine-r3.md stubs list)
 engine	0x449820	_Z28SurfComputeTextureCoordinateP11msurface2_tRK6VectorPf	engine-r3/engine.s9.map (bms-engine-r3 2a54eb41): its obj_e3r/matsys_interface.o passes here
@@ -140,3 +139,134 @@ GameUI	0x395cd0	_ZN4vgui13ListViewPanel21IsSingleSelectionModeEv	strict.py verif
 GameUI	0x395d50	_ZN4vgui13ListViewPanel12SetImageListEPNS_9ImageListEb	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
 GameUI	0x395ed0	_ZN4vgui13ListViewPanel5PaintEv	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
 GameUI	0x396100	_ZN4vgui13ListViewPanel13ApplySettingsEP9KeyValues	strict.py verify on bms-ui-r2 obj_ui11/ListViewPanel.o: passes here (was unnamed)
+# Session 8 (r3c): symbols-corrections.md rows added after session 6, checked with strict.py verify against the lanes' newest objects
+client	0x46bc70	_ZN17CClientEntityList15AddToDeleteListEP12C_BaseEntity	symbols-corrections.md (bms-ccl-shared 09cd8bfd; bms-client-r2 80564a54 found its copy equal to retail here except member offsets): int3's cliententitylist.o copy is 32 vs 232 B, so lane evidence only
+client	0x2b22c0	_ZN10CUtlVectorI15LensflareData_t10CUtlMemoryIS0_iEE12InsertBeforeEiRKS0_	symbols-corrections.md (bms-ccl-shared c38905c9, f5ad602c): ours (obj_ccls/lensflare.o) passes here
+client	0x30a650	_ZN12C_BaseEntity29PhysicsMarkEntitiesAsTouchingEPS_R10CGameTrace	symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 362 vs 435 B)
+client	0x30a810	_ZN12C_BaseEntity40PhysicsMarkEntitiesAsTouchingEventDrivenEPS_R10CGameTrace	symbols-corrections.md (bms-ccl-world-b 744fd6e0): the client class (ours 385 vs 399 B)
+client	0x67fe40	_ZN12CNewRenderer20CreateCodePointLightEi	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours is the same 234 B, masked bytes differ (was unnamed)
+client	0x67ff70	_ZN12CNewRenderer12AddCodeLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours 1054 vs 1006 B (was unnamed)
+client	0x680360	_ZN12CNewRenderer15RemoveCodeLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours (newrenderer.o) passes here (was unnamed)
+client	0x67ff30	_ZN12CNewRenderer18FreeCodePointLightEP20newCodeLight_Point_t	symbols-corrections.md (bms-ccl-world-b 744fd6e0): ours (newrenderer.o) passes here (was unnamed)
+client	0x409c90	_Z35ProxyUI_ReleaseCharacterPreviewDatav	symbols-corrections.md (bms-ccl-hud db2536de): ours (TU 276) passes here (was MaterialSystem_DestroySortinfo, srv-pool)
+client	0x28a020	_ZN17C_BlackMesaPlayer12GetAimAnglesER6QAngle	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-shared's bms_player_shared.o passes here (r3b had it at 0.85)
+client	0x423b50	_ZN23CBlackMesaLoadFadePanel15GetLoadFadeTimeEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ccl-hud's TU 288 member passes here (was the free GetLoadFadeTime)
+client	0x421660	_ZN13CSpectatorGUI21GetPreferredActionSetEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): ours passes here (10 B, so also at four other addresses; was CSpectatorGUI::GetResFile, cref-vtable)
+client	0x40b8b0	_ZL46__CreateProxyGameConsoleIGameConsole_interfacev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its obj_cwa12/init_0277_GameConsole004.o passes here
+client	0x40b8e0	_ZN16ProxyGameConsole16IsConsoleVisibleEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b900	_ZN16ProxyGameConsoleD2Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b940	_ZN16ProxyGameConsoleD0Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b980	_ZN16ProxyGameConsole8ActivateEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b9b0	_ZN16ProxyGameConsole4HideEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40b9e0	_ZN16ProxyGameConsole5ClearEv	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40ba30	_ZN16ProxyGameConsole14ConsoleState_tC2EPS_	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here
+client	0x40ba50	_ZN16ProxyGameConsoleC2Ev	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f, TU 277 is ProxyGameConsole): its init_0277 object passes here; the TU's static initializer calls it
+client	0x33bfe0	_ZN21CBlackMesaKillStreaks13LoadVoicePackEPKc	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f; lane-ccl-shared.md): no object of ours yet; 0x33c430 tail-jumps here three times
+client	0x33c430	_ZN21CBlackMesaKillStreaks17LoadTeamVoicePackEi	symbols-corrections.md (bms-ccl-world-a-r2 65e7a35f): no object of ours yet; 176 B, ends in jumps to LoadVoicePack
+client	0x2b79f0	_ZN20CTentacleSpineSolver10BuildBonesEP6VectorP10Quaternion	symbols-corrections.md (bms-ccl-shared f5ad602c, dead code in retail): ours 1466 vs 1517 B (was unnamed)
+client	0x2b7fe0	_ZN20CTentacleSpineSolverC2Ev	symbols-corrections.md (bms-ccl-shared f5ad602c): ours is the same 3728 B, masked bytes differ (was unnamed)
+client	0x4c1fb0	_ZN12C_BaseEntity8TeleportEPK6VectorPK6QAngleS2_	symbols-corrections.md (bms-ccl-shared f5ad602c): vtable slot 215, called by C_TriggerTeleport::Touch; our body is still a stub (mangling as server_srv's CBaseEntity::Teleport)
+client	0x4d1580	_ZNK14CUtlSortVectorIP12C_BaseEntity17CEntIndexLessFunc10CUtlVectorIS1_10CUtlMemoryIS1_iEEE4FindIS1_EEiRKT_	lane-client.md session 7 (bms-client-r2): its client-scratch/prediction c_baseentity.o passes here (was unnamed)
+client	0x4d23c0	_ZN14CUtlSortVectorIP12C_BaseEntity17CEntIndexLessFunc10CUtlVectorIS1_10CUtlMemoryIS1_iEEE6InsertERKS1_	lane-client.md session 7 (bms-client-r2): its client-scratch/prediction c_baseentity.o passes here (was unnamed)
+engine	0x3132f0	_Z26CL_GetBackgroundLevelIndexi	symbols-corrections.md (bms-engine-r3 a009394f; fb0fc062 had called it a save-scan function in cl_main): its obj_e3r/cl_main.o copy is 1161 B like retail, masked bytes differ (was ListViewPanel::SetImageList, 0.61)
+engine	0x3f5170	_Z23Host_CanChangeTimescalev	symbols-corrections.md (bms-engine-r3 fb0fc062): ours 80 vs 73 B (was unnamed)
+engine	0x3115e0	_Z22SaveReadNameAndCommentPvPciS0_i	symbols-corrections.md (bms-engine-r3 a009394f): the free function in its obj_e3r/cl_main.o passes here (CSaveRestore's member passes at 0x4074f0)
+engine	0x30d540	_ZL16SaveGameSortFuncPKvS0_	symbols-corrections.md (bms-engine-r3 a009394f): its obj_e3r/cl_main.o passes here (was unnamed)
+engine	0x3ddef0	_Z23Shader_DrawChainsStaticP17IMatRenderContextRK17CMSurfaceSortListi16ERenderDepthMode	symbols-corrections.md (bms-engine-r3 d27f7262): depth-mode signature; its obj_e3r/gl_rsurf.o copy is the same 4096 B, masked bytes differ
+engine	0x534170	_ZL24gameui_allowescapetoshowRK8CCommand	retail static-initializer order (callbacks 0x534130/0x534170/0x5341b0/0x5341f0 follow vgui_baseui_interface.cpp's CON_COMMAND order; 0x534130 and 0x5341f0 are paired with their name strings): the int3 rerun swapped the byte-identical pairs
+engine	0x5341b0	_ZL26gameui_preventescapetoshowRK8CCommand	retail static-initializer order, as 0x534170
+engine	0x3d81e0	_ZL23Shader_WorldGBufferFillP17IMatRenderContextP16CWorldRenderListm	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 4606 vs 4678 B (was unnamed)
+engine	0x3e28b0	_ZN10CUtlVectorIPK18surfacesortgroup_t10CUtlMemoryIS2_iEE12InsertBeforeEiRKS2_	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object) (was unnamed)
+engine	0x3deef0	_Z17Shader_DrawChainsP17IMatRenderContextPK16CWorldRenderListi16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d3f10	_Z20Shader_DrawDispChainP17IMatRenderContextiRK17CMSurfaceSortListm16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d4120	_ZL17Shader_WorldZFillP17IMatRenderContextP16CWorldRenderListm	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 1636 vs 1799 B
+engine	0x3d95d0	_ZL27Shader_WorldShadowDepthFillP17IMatRenderContextP16CWorldRenderListm	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 2391 vs 2266 B
+engine	0x3df1f0	_Z16R_DrawWorldListsP17IMatRenderContextP16IWorldRenderListmf	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 1372 B, masked bytes differ
+engine	0x3800b0	_Z19DispInfo_RenderListP17IMatRenderContextiPP11msurface2_tibm16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 823 B (engine-r3 measures retail at 911 B; the round-3 boundary says 1375)
+engine	0x37f440	_Z22DispInfo_DrawPrimListsP17IMatRenderContext16ERenderDepthMode	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 1596 B, masked bytes differ (engr3_extra.map)
+engine	0x3d3be0	_ZL20DrawDebugInformationP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d3800	_Z28Shader_DrawWireframePolygonsP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3cfa70	_ZL23Shader_DrawChainNormalsP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 2254 vs 2124 B
+engine	0x3d02c0	_ZL25Shader_DrawChainBumpBasisP17IMatRenderContextRK10CUtlVectorIP11msurface2_t10CUtlMemoryIS3_iEE	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x3d6410	_Z19Shader_BrushSurfaceP17IMatRenderContextP11msurface2_tP7model_tP13IClientEntity	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x4bfc90	_ZN10CShadowMgr23RenderProjectedTexturesEP17IMatRenderContextPK7VMatrix	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x4cab30	_ZN10CShadowMgr13RenderShadowsEP17IMatRenderContextPK7VMatrix	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; passes here (its obj_e3r object)
+engine	0x4c4ab0	_ZN10CShadowMgr20DrawFlashlightDecalsEP17IMatRenderContextib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 469 B, masked bytes differ
+engine	0x4c4c90	_ZN10CShadowMgr35DrawFlashlightDecalsOnDisplacementsEP17IMatRenderContextiPP9CDispInfoib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 493 B, masked bytes differ
+engine	0x4c4e80	_ZN10CShadowMgr35DrawFlashlightDecalsOnSingleSurfaceEP17IMatRenderContextP11msurface2_tb	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; same 461 B, masked bytes differ
+engine	0x4c5050	_ZN10CShadowMgr22DrawFlashlightOverlaysEP17IMatRenderContextib	lane-engine-r3.md session 12 (bms-engine-r3 94f1e3bb): IMatRenderContext* signature; ours 472 vs 473 B
+client	0x6da530	_ZN14CNetGraphPanel13OnFontChangedEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md): 30 B wrapper; its client-scratch object passes here (was CNPC_Furniture::UpdateBoneFollowerState, srv-pool)
+client	0x6da410	_ZN14CNetGraphPanel13OnFontChangedEv.part.30	bms-client-r2 03ce3244 (requests/bms-client-notes.md): the .part body (clone number is client-r2's); its client-scratch object passes here
+client	0x710000	_ZN23CShadowDepthNextGenView9Draw_FastEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md): no caller or vtable slot in retail; ours 1494 vs 1484 B (was CBaseWorldView::SSAO_DepthPass, 0.62)
+client	0x6db030	_ZN14CNetGraphPanel14DrawServerTypeEii	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x6e0d30	_ZN14CNetGraphPanel15DrawSvFrameRateE7vrect_tPNS_13svframerate_tEiii	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x671630	_ZN15CNewPostProcess14DrawLensflaresERK10CViewSetup	bms-client-r2 03ce3244 (requests/bms-client-notes.md): its client-scratch object passes here (was unnamed)
+client	0x708930	_ZN11CViewRender32UpdateDeferredShadowDepthTextureEP8ITextureS1_RK10CViewSetupbbbbbbbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): IViewRender slot 34 (8 bools; bms-ccl-world-b 40c70072 had removed the GetReplayScreenshotSystem label); its client-scratch object passes here
+client	0x708c40	_ZN11CViewRender18UpdateDepthTextureEP8ITextureS1_RK10CViewSetupbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): slot 44; its client-scratch object passes here (was unnamed)
+client	0x7083b0	_ZN11CViewRender24UpdateShadowDepthTextureEP8ITextureS1_RK10CViewSetupbb	bms-client-r2 03ce3244 (requests/bms-client-notes.md): slot 32 takes two trailing bools; its client-scratch object passes here
+client	0x46a9b0	_ZN17CClientEntityList25GetClientNetworkableArrayEv	bms-client-r2 03ce3244 (requests/bms-client-notes.md) session 5: its client-scratch object passes here (was unnamed; slots 4 and 6 were already right in r3c)
+# Session 9 (r3d): symbols-corrections.md rows added after 10:10 Nov 19, verified against lane objects
+engine	0x3c24a0	_Z25R_BuildLightmapUpdateListv	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_lightmap.o passes strict here (was R_RenderDynamicLightmaps)
+engine	0x3c2780	_Z25DiscardStaticLightmapDatav	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_lightmap.o passes strict here (was unnamed)
+engine	0x3c2ca0	_Z25R_CheckForLightmapUpdatesP11msurface2_ti	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_lightmap.o passes strict here (was unnamed)
+engine	0x3c2f20	_ZN14CUtlSortVectorIi15SurfaceLessFunc10CUtlVectorIi10CUtlMemoryIiiEEE13CompareHelperEPKiS7_	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_lightmap.o passes strict here (was unnamed)
+engine	0x3bed00	_Z26CacheAndUnloadLightmapDatav.part.3	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_lightmap.o passes strict here (was .part.1)
+engine	0x3d9eb0	_ZL16R_DrawLeafNoCullP16CWorldRenderListP7mleaf_t	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_rsurf.o passes strict here (was R_RecursiveWorldNodeNoCull)
+engine	0x3da2c0	_ZL26R_RecursiveWorldNodeNoCullP16CWorldRenderListP7mnode_ti	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_rsurf.o passes strict here (was unnamed)
+engine	0x3da410	_ZL29R_RecursiveWorldNodeNoCullSkyP16CWorldRenderListP7mnode_ti	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_rsurf.o passes strict here (was unnamed)
+engine	0x3db1d0	_Z17R_BuildWorldListsP16IWorldRenderListP15WorldListInfo_tiPK17VisOverrideData_tiPf	symbols-corrections.md (bms-engine-r3 6dd2e625, bms-headers-r2 3d94ddad): int nDepthMode mangling (ours 1685 vs 1694 B)
+engine	0x3c8f10	_ZN7CRender15BuildWorldListsEP16IWorldRenderListP15WorldListInfo_tiPK17VisOverrideData_tiPf	symbols-corrections.md (bms-engine-r3 6dd2e625, bms-headers-r2 3d94ddad): obj_h2/gl_rmain.o passes strict here (int nDepthMode)
+engine	0x54abc0	_ZN12CVRenderView15BuildWorldListsEP16IWorldRenderListP15WorldListInfo_tiPK17VisOverrideData_tiPf	symbols-corrections.md (bms-engine-r3 6dd2e625, bms-headers-r2 3d94ddad): obj_h2/view.o passes strict here (int nDepthMode)
+engine	0x2630d0	_Z18S_DumpClientSoundsv	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/snd_dma.o passes strict here (was snd_dumpclientsounds)
+engine	0x263410	_ZL20snd_dumpclientsoundsRK8CCommand	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/snd_dma.o passes once 0x2630d0 is S_DumpClientSounds
+engine	0x263420	_Z22DEBUG_ShowChannelCountv	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/snd_dma.o passes once 0x2630d0 is S_DumpClientSounds
+engine	0x25f920	_Z20S_FindChannelForSongPKc	symbols-corrections.md (bms-engine-r3 6dd2e625): ours 733 vs 725 B (was unnamed)
+engine	0x3e31e0	_Z20SCR_EndLoadingPlaquev	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_screen.o passes strict here (moves off 0x319850 stub)
+engine	0x3e3300	_Z16SCR_UpdateScreenv	symbols-corrections.md (bms-engine-r3 6dd2e625): obj_h2/gl_screen.o passes strict here (moves off 0x319840 stub)
+engine	0x41a970	_Z26AddWorldLightToAmbientCubeP13dworldlight_tRK6VectorRA6_S1_b	symbols-corrections.md (bms-engine-r3 a6df4418): obj_h2/lightcache.o passes strict here (4-arg signature)
+engine	0x4527b0	_Z21Map_CheckFeatureFlagsv	symbols-corrections.md (bms-engine-r3 a6df4418): ours 802 vs 804 B (was 0.88 callgraph-sim)
+engine	0x421ef0	_ZL28R_SetNonAmbientLightingStateiPP13dworldlight_tPiP11LightDesc_tb	symbols-corrections.md (bms-engine-r3 a6df4418, 10435075): replaces wrong CPooledVBAllocator_ColorMesh::Init
+engine	0x29fdb0	_Z10Voice_InitPKc	symbols-corrections.md (bms-engine-r3 10435075): obj_h2/voice.o passes strict here (1-arg signature)
+engine	0x37d500	_Z26DispInfo_ShouldRetireDecalP7decal_t	symbols-corrections.md (bms-engine-r3 10435075, 88800f33b): obj_h2/disp_interface.o passes strict here (was unnamed)
+engine	0x37d580	_Z18DispInfo_FadeDecalP7decal_tPh	symbols-corrections.md (bms-engine-r3 10435075): obj_h2/disp_interface.o passes strict here (was unnamed)
+engine	0x4a99d0	_Z23R_DecalAddToDestroyListP7decal_t	symbols-corrections.md (bms-engine-r3 10435075, 88800f33b): obj_h2/r_decal.o passes strict here (was unnamed)
+engine	0x4462e0	_Z41GetMaterialSystemConfigForBenchmarkUploadP9KeyValues	symbols-corrections.md (bms-engine-r3 10435075): obj_h2/matsys_interface.o passes strict here (moves off 0x43bee0 stub)
+engine	0x43be30	-	symbols-corrections.md (bms-engine-r3 10435075): 5-byte matchmaking stub, not HandleServerAllowColorCorrection
+libtogl	0x626c0	__wrap_fopen	symbols-corrections.md (bms-render-r2 22f32207): SteamRT --wrap=fopen wrapper (279 B, strpbrk mode check); fnmatch_named norm() already maps fopen to __wrap_fopen
+GameUI	0x1ae170	_ZN11CCvarSliderC2EPN4vgui5PanelEPKc	symbols-corrections.md (bms-headers-r2 1fcdd7c2): staged cvarslider.o C2 passes strict here (removes duplicate C2 alias on 0x1aebb0)
+GameUI	0x1af140	_ZN11CCvarSliderC2EPN4vgui5PanelEPKcS4_ffS4_b	symbols-corrections.md (bms-headers-r2 1fcdd7c2): staged cvarslider.o C2 passes strict here (removes duplicate C2 alias on 0x1ae6a0)
+inputsystem	0x97f0	_ZN12CInputSystem18IsSteamInputActiveEv	bms-headers-r2 b68a70e1c / bms-ui-r2 815a0fcc0 (CHANGES 104): slot 39 renamed from IsSteamControllerActive
+inputsystem	0x8750	_ZN12CInputSystem23IsSteamControllerActiveEv	bms-headers-r2 b68a70e1c / bms-ui-r2 815a0fcc0 (CHANGES 104): slot 40 renamed from IsSteamControllerConnected
+client	0x242fb0	_ZNK12C_BaseEntity12IsCombatItemEv	symbols-corrections.md (bms-client-r2 a0d16062): int4 c_baseentity.o passes strict here (slot 206; bumps 0.84 cref-exact-order to 0.99)
+client	0x242fc0	_ZNK12C_BaseEntity11IsBaseTrainEv	symbols-corrections.md (bms-client-r2 a0d16062): int4 c_baseentity.o passes strict here (slot 207)
+client	0x242fd0	_ZNK12C_BaseEntity11IsDetonatorEv	symbols-corrections.md (bms-client-r2 a0d16062): int4 c_baseentity.o passes strict here (slot 208)
+client	0x2aea60	_ZN11C_Lensflare13DrawFlareQuadEP9IMaterialiiiiPKhf	symbols-corrections.md (bms-ccl-shared 35fc3b63): const unsigned char * signature (was 0.85 cref-order)
+client	0x4a3800	_ZN15C_BaseAnimating10GetBaseMapEv	symbols-corrections.md (bms-client-r2 a0d16062): int4 c_baseanimating.o passes strict here (was 0.85 cref-order)
+client	0x4a3900	_ZN15C_BaseAnimating16StartMdlDetailFxERK18MdlDetailFxStart_t	symbols-corrections.md (bms-client-r2 a0d16062): int4 c_baseanimating.o (277 vs 336 B; was 0.85 cref-order)
+client	0x6fdf70	_ZL29BuildEngineDrawWorldListFlagsjb	symbols-corrections.md (bms-client-r2 a0d16062): static regparm helper in viewrender.cpp (229 vs 315 B; was unnamed)
+client	0x707f50	_ZN11CViewRender14DrawViewModelsERK10CViewSetupb	symbols-corrections.md (bms-client-r2 0e7f03d8): 2-arg DrawViewModels (1091 vs 1107 B; was 0.85 cref-order)
+client	0x505790	_ZN20CCascadeLightManager19BeginReflectionViewEv	symbols-corrections.md (bms-client-r2 0e7f03d8): int4 c_env_cascade_light.o passes strict here (was 0.617)
+client	0x505830	_ZN20CCascadeLightManager17EndReflectionViewEv	symbols-corrections.md (bms-client-r2 0e7f03d8): int4 c_env_cascade_light.o passes strict here (was 0.617)
+client	0x5058d0	_ZN20CCascadeLightManager19BeginRefractionViewEv	symbols-corrections.md (bms-client-r2 0e7f03d8): int4 c_env_cascade_light.o passes strict here (was 0.617)
+client	0x505970	_ZN20CCascadeLightManager17EndRefractionViewEv	symbols-corrections.md (bms-client-r2 0e7f03d8): int4 c_env_cascade_light.o passes strict here (was 0.617)
+client	0x545df0	_ZN13C_PointCamera18ShouldRenderSkyboxEv	symbols-corrections.md (bms-client-r2 0e7f03d8): int4 c_point_camera.o passes strict here (was 0.85)
+client	0x5451c0	_ZN13C_PointCamera10PostRenderERK10CViewSetupP6VPlane	symbols-corrections.md (bms-client-r2 0e7f03d8): int4 c_point_camera.o passes strict here (was 0.85)
+client	0x545ab0	_Z27PointCameraScreenToWorldDirRK7vrect_tP13C_PointCamera	symbols-corrections.md (bms-client-r2 0e7f03d8): ours 553 vs 537 B (was 0.85)
+client	0x5be450	_ZN17CFlashlightEffect18UpdateLightTopDownERK6VectorS2_S2_S2_	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was UpdateLightNew)
+client	0x5bf0f0	_ZN17CFlashlightEffect29ComputeLightPosAndOrientationERK6VectorS2_S2_S2_RS0_R10Quaternionb	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was FireWeaponBullets)
+client	0x5c0cb0	_ZN17CFlashlightEffect8LightOffEv	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was LightOffNew)
+client	0x5bdfc0	_ZN17CFlashlightEffectC2EiPKcfff	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was C1(int))
+client	0x5bd970	_ZN17CFlashlightEffectD2Ev	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5bdab0	_ZN16CHeadlightEffectD2Ev	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5bdbf0	_ZN17CFlashlightEffectD0Ev	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5bdd30	_ZN16CHeadlightEffectD0Ev	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5bde70	_Z23FlashlightEffectManageri	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5be170	_ZN17CFlashlightEffect21SetMuzzleFlashEnabledEbf	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5bf030	_ZN17CFlashlightEffect23UpdateFlashlightTextureEPKc	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5c06e0	_ZN17CFlashlightEffect28UpdateDefaultFlashlightStateER17FlashlightState_tRK6VectorS4_S4_S4_bb	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o passes strict here (was unnamed)
+client	0x5c0de0	_ZN17CFlashlightEffect11UpdateLightEiRK6VectorS2_S2_S2_fffbPKc	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o masked-exact, passes once helpers above are named (was unnamed)
+client	0x5c1390	_ZN17CFlashlightEffect11UpdateLightEiRK6VectorS2_S2_S2_fbP8ITextureS2_b	symbols-corrections.md (bms-client-r2 4428a006): s16f5/flashlighteffect.o masked-exact, passes once helpers above are named (was unnamed)
+client	0x48a610	_ZN16CClientShadowMgr20SetShadowsForceBlobsEb	symbols-corrections.md (bms-client-r2 4428a006): s18csma/clientshadowmgr.o passes strict here (was r_newflashlightCallback_f)
+client	0x6c7cc0	_Z24GetCameraPointCamTexturev	symbols-corrections.md (bms-client-r2 4428a006): s16r3/rendertexture.o passes strict here (was PerformScreenSpaceEffects)
+client	0x7067e0	_ZN11CSkyboxView5SetupERK10CViewSetupPiP18SkyboxVisibility_tP8ITexture	symbols-corrections.md (bms-client-r2 4428a006): s18e/viewrender.o passes strict here (4-arg signature)
+client	0x705de0	_ZN16CRendering3dView13EnableGBufferEv	symbols-corrections.md (bms-client-r2 4428a006): s18e/viewrender.o passes strict here (was unnamed)
