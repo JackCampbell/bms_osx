@@ -333,8 +333,8 @@ void CNihilanth_Shield_Front::Spawn( void )
 //-----------------------------------------------------------------------------
 CPropNihilanthShield::CPropNihilanthShield()
 {
-	memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
-	memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
+	V_memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
+	V_memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
 	m_nImpactCount = 0;
 	m_fHPFactorShield = 1.0f;
 	m_fHealingBoost = 1.0f;
@@ -473,11 +473,12 @@ void CPropNihilanthShield::MahThink( void )
 
 	Vector arrPoints[NIHI_SHIELD_MAX_IMPACTS];
 	float arrFactors[NIHI_SHIELD_MAX_IMPACTS];
-	memset( arrPoints, 0, sizeof( arrPoints ) );
-	memset( arrFactors, 0, sizeof( arrFactors ) );
+	V_memset( arrPoints, 0, sizeof( arrPoints ) );
+	V_memset( arrFactors, 0, sizeof( arrFactors ) );
 
+	int nCount = m_nImpactCount;
 	int nNewCount = 0;
-	for ( int i = 0; i < m_nImpactCount; i++ )
+	for ( int i = 0; i < nCount; i++ )
 	{
 		float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_shield_impact_recovery_rate.GetFloat() * ( 0.1f * m_fHealingBoost ), 1.32f ), 0.0f );
 		if ( flFactor > 0.0f )

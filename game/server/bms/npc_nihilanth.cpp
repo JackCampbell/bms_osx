@@ -5476,15 +5476,16 @@ void CNPC_Nihilanth::LaunchTelekinesis( void )
 }
 bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pViewer, const CBaseEntity *pObject, Vector vecOffset ) const
 {
-	if ( !pViewer || !pObject )
+	if ( !pViewer )
+		return false;
+	if ( !pObject )
 		return false;
 
 	IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();
 	if ( !pPhysics )
 		return false;
 
-	const Vector &vecViewerOrigin = pViewer->GetAbsOrigin();
-	Vector vecEye = vecViewerOrigin + pViewer->GetViewOffset();
+	Vector vecEye = pViewer->GetAbsOrigin() + pViewer->GetViewOffset();
 
 	Vector vecMassCenter;
 	pPhysics->LocalToWorld( &vecMassCenter, pPhysics->GetMassCenterLocalSpace() );
@@ -5494,13 +5495,15 @@ bool CNPC_Nihilanth::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEnti
 
 	trace_t tr;
 	UTIL_TraceLine( vecEye, vecEye + vecDir * 65536.0f, MASK_VISIBLE_AND_NPCS, pViewer, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt != pObject )
-		return false;
+	if ( tr.m_pEnt == pObject )
+	{
+		tr.endpos += vecOffset;
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		return trBack.m_pEnt == pViewer;
+	}
 
-	tr.endpos += vecOffset;
-	trace_t trBack;
-	UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-	return trBack.m_pEnt == pViewer;
+	return false;
 }
 bool CNPC_Nihilanth::IsPhysicsObjectAvailableToBeSelected( const CBaseEntity *pObject, float flMaxDist ) const
 {
