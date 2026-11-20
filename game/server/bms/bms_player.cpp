@@ -4019,16 +4019,19 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 
 	case STATE_ACTIVE:
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_player.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnplayer.pick" );
+			if ( sv_mp_spawneffect_player.GetBool() )
+			{
+				EmitSound( "item_spawnplayer.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			data.m_fFlags = -99;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				data.m_fFlags = -99;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		m_RateLimitLastCommandTimes.RemoveAll();
