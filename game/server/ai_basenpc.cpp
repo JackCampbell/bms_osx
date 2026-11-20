@@ -2666,9 +2666,10 @@ void CAI_BaseNPC::AimGun( float flInterval )
 {
 	if (GetEnemy())
 	{
-		Vector vecShootOrigin;
-
-		vecShootOrigin = Weapon_ShootPosition();
+		Vector vecPos = GetAbsOrigin();
+		Vector vecShootOrigin = Weapon_ShootPosition();
+		vecShootOrigin.x = vecPos.x;
+		vecShootOrigin.y = vecPos.y;
 		Vector vecShootDir = GetShootEnemyDir( vecShootOrigin, false );
 
 		SetAim( vecShootDir );
@@ -11546,6 +11547,16 @@ void CAI_BaseNPC::InputSetEnemyFilter( inputdata_t &inputdata )
 void CAI_BaseNPC::InputSetHealth( inputdata_t &inputdata )
 {
 	int iNewHealth = inputdata.value.Int();
+	if ( iNewHealth > m_iMaxHealth )
+	{
+		SetHealth( iNewHealth );
+		if ( iNewHealth > m_iMaxHealth )
+		{
+			m_iMaxHealth = iNewHealth;
+		}
+		return;
+	}
+
 	int iDelta = abs(GetHealth() - iNewHealth);
 	if ( iNewHealth > GetHealth() )
 	{
