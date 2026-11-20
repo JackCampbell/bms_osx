@@ -292,7 +292,11 @@ void CNPC_Human_Assassin::Spawn()
 			m_pSecondWeapon->Spawn();
 			m_pSecondWeapon->m_iWorldModelIndex = PrecacheModel( "models/weapons/w_glock_lh.mdl" );
 
-			if ( m_pSecondWeapon->VPhysicsGetObject() )
+			if ( !m_pSecondWeapon->VPhysicsGetObject() )
+			{
+				UTIL_Remove( m_pSecondWeapon );
+			}
+			else
 			{
 				m_pSecondWeapon->VPhysicsGetObject()->EnableCollisions( false );
 				m_pSecondWeapon->SetCollisionGroup( COLLISION_GROUP_NONE );
@@ -304,10 +308,6 @@ void CNPC_Human_Assassin::Spawn()
 				m_pSecondWeapon->SetOwner( this );
 				m_pSecondWeapon->RemoveSolidFlags( FSOLID_TRIGGER );
 				m_pSecondWeapon->FollowEntity( this );
-			}
-			else
-			{
-				UTIL_Remove( m_pSecondWeapon );
 			}
 		}
 	}
@@ -583,19 +583,17 @@ void CNPC_Human_Assassin::PrescheduleThink()
 
 int CNPC_Human_Assassin::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( !HasCondition( COND_ENEMY_DEAD ) && m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
+	if ( !BehaviorSelectSchedule() )
 	{
-		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-			return SCHED_MELEE_ATTACK1;
-
-		if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
-			return SCHED_ASSASSIN_FORCE_FLIP;
-
-		if ( GetEnemy()->IsPlayer() && HasCondition( COND_SEE_ENEMY ) && HasCondition( COND_ENEMY_FACING_ME ) )
-			return SCHED_TAKE_COVER_FROM_ENEMY;
+		if ( !HasCondition( COND_ENEMY_DEAD ) && m_NPCState == NPC_STATE_COMBAT && GetEnemy() )
+		{
+			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+				return SCHED_MELEE_ATTACK1;
+			else if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
+				return SCHED_ASSASSIN_FORCE_FLIP;
+			else if ( GetEnemy()->IsPlayer() && HasCondition( COND_SEE_ENEMY ) && HasCondition( COND_ENEMY_FACING_ME ) )
+				return SCHED_TAKE_COVER_FROM_ENEMY;
+		}
 	}
 
 	return BaseClass::SelectSchedule();

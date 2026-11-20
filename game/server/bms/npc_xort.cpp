@@ -1010,7 +1010,8 @@ int CNPC_Xort::SelectCombatScheduleEvil( void )
 
 		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 		{
-			if ( sk_xort_zap_attack_slots.GetInt() <= 0 || bOccupied )
+			int nSlots = sk_xort_zap_attack_slots.GetInt();
+			if ( nSlots <= 0 || bOccupied )
 				return SCHED_RANGE_ATTACK1;
 		}
 
