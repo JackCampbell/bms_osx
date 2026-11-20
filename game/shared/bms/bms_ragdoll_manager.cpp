@@ -463,15 +463,10 @@ public:
 		float flFrameTime = flCurTime - m_flLastUpdateTime;
 		float flFPS;
 		if ( flFrameTime > 0.0f )
-		{
-			m_flLastUpdateTime = flCurTime;
 			flFPS = 1.0f / flFrameTime;
-		}
 		else
-		{
 			flFPS = 60.0f;
-			m_flLastUpdateTime = flCurTime;
-		}
+		m_flLastUpdateTime = flCurTime;
 
 		if ( m_flFPS > 23.0f && flFPS < 15.0f )
 		{
@@ -538,14 +533,15 @@ public:
 
 		if ( g_debug_ragdoll_removal.GetBool() )
 		{
-			engine->Con_NPrintf( 20, "Ragdoll Manager [CLIENT]\n" );
-			engine->Con_NPrintf( 21, "%d simulated\n", m_iSimulatedRagdollCount );
-			engine->Con_NPrintf( 22, "%d count\n", m_iRagdollCount );
-			engine->Con_NPrintf( 23, "%d removed\n", m_iRemovedThisFrame );
+			int iLine = 20;
+			engine->Con_NPrintf( iLine++, "Ragdoll Manager [CLIENT]\n" );
+			engine->Con_NPrintf( iLine++, "%d simulated\n", m_iSimulatedRagdollCount );
+			engine->Con_NPrintf( iLine++, "%d count\n", m_iRagdollCount );
+			engine->Con_NPrintf( iLine++, "%d removed\n", m_iRemovedThisFrame );
 
 			for ( int i = 0; i < BLACKMESA_RAGDOLL_TYPE_COUNT; i++ )
 			{
-				engine->Con_NPrintf( 24 + i, "%d [%s]\n", m_Ragdolls[i].Count(), s_szDebugRagdollNames[i] );
+				engine->Con_NPrintf( iLine++, "%d [%s]\n", m_Ragdolls[i].Count(), s_szDebugRagdollNames[i] );
 			}
 		}
 	}
