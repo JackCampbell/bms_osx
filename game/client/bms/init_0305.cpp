@@ -543,10 +543,13 @@ void CHudMultiplayer::DrawPlayerScore( int iPlayer, bool bRightAlign, int x, int
 	int nPlace = 1;
 	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 	{
-		if ( i == iPlayer || !gr->IsConnected( i ) || gr->GetTeam( i ) == TEAM_SPECTATOR )
+		if ( i == iPlayer )
 			continue;
-
-		if ( nFrags < gr->GetFrags( i ) )
+		if ( !gr->IsConnected( i ) )
+			continue;
+		if ( gr->GetTeam( i ) == TEAM_SPECTATOR )
+			continue;
+		if ( gr->GetFrags( i ) > nFrags )
 			nPlace++;
 	}
 
@@ -555,20 +558,9 @@ void CHudMultiplayer::DrawPlayerScore( int iPlayer, bool bRightAlign, int x, int
 	int tall = BmsUI_YRes( 40 );
 	int pad = BmsUI_YRes( 4 );
 	int size = tall - pad * 2;
-	int xPos, yPos;
-	CBmsPlayerAvatar *pAvatar;
-	if ( bRightAlign )
-	{
-		xPos = x - tall + pad;
-		yPos = y + pad;
-		pAvatar = &m_LocalAvatar;
-	}
-	else
-	{
-		xPos = x + pad;
-		yPos = y + pad;
-		pAvatar = &m_LeaderAvatar;
-	}
+	int xPos = bRightAlign ? x - tall + pad : x + pad;
+	int yPos = y + pad;
+	CBmsPlayerAvatar *pAvatar = bRightAlign ? &m_LocalAvatar : &m_LeaderAvatar;
 
 	if ( pAvatar->Draw( iPlayer, xPos, yPos, size ) )
 	{
@@ -766,7 +758,13 @@ void CHudMultiplayer::PaintCoop()
 			wchar_t wszTime[16];
 			swprintf( wszTime, ARRAYSIZE( wszTime ), L"%d:%.2d", nMinutes, (int)( flTime - nMinutes * 60.0f ) );
 
-			const wchar_t *pwszScene = ( g_pDirectorResource->m_nActiveSceneID == 1 ) ? g_pVGuiLocalize->Find( "#BMS_SCENE_ELIMINATION" ) : NULL;
+			const wchar_t *pwszScene = NULL;
+			switch ( g_pDirectorResource->m_nActiveSceneID )
+			{
+			case 1:
+				pwszScene = g_pVGuiLocalize->Find( "#BMS_SCENE_ELIMINATION" );
+				break;
+			}
 			g_pVGuiLocalize->ConstructString( wszText, sizeof( wszText ), g_pVGuiLocalize->Find( "#BMS_SCENARIO_SURVIVAL_WAVE_NEXT" ), 2, wszTime, pwszScene ? pwszScene : L"" );
 		}
 		break;

@@ -367,14 +367,14 @@ OcclusionEntry_t *COcclusionTracker::GetEntry( const OcclusionKey_t &key )
 	CMatRenderContextPtr pRenderContext( materials );
 
 	OcclusionEntry_t entry;
-	if ( m_FreeQueries.Count() > 0 )
+	if ( m_FreeQueries.IsEmpty() )
 	{
-		entry.m_hQuery = m_FreeQueries.Tail();
-		m_FreeQueries.RemoveMultipleFromTail( 1 );
+		entry.m_hQuery = pRenderContext->CreateOcclusionQueryObject();
 	}
 	else
 	{
-		entry.m_hQuery = pRenderContext->CreateOcclusionQueryObject();
+		entry.m_hQuery = m_FreeQueries.Tail();
+		m_FreeQueries.Remove( m_FreeQueries.Count() - 1 );
 	}
 
 	hEntry = m_Entries.Insert( key, entry );
@@ -448,17 +448,19 @@ void COcclusionTracker::LevelInit()
 
 	CMeshBuilder meshBuilder;
 	meshBuilder.Begin( m_pMesh, MATERIAL_TRIANGLES, ARRAYSIZE( s_vecCubeVerts ), ARRAYSIZE( s_nCubeIndices ) );
+	meshBuilder.SetCompressionType( VERTEX_COMPRESSION_NONE );
 
-	for ( int i = 0; i < ARRAYSIZE( s_vecCubeVerts ); i++ )
+	for ( const Vector &v : s_vecCubeVerts )
 	{
-		meshBuilder.Position3fv( s_vecCubeVerts[i].Base() );
+		meshBuilder.Position3fv( v.Base() );
 		meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
 		meshBuilder.AdvanceVertex();
 	}
 
-	for ( int i = 0; i < ARRAYSIZE( s_nCubeIndices ); i++ )
+	for ( unsigned short nIndex : s_nCubeIndices )
 	{
-		meshBuilder.FastIndex( s_nCubeIndices[i] );
+		meshBuilder.Index( nIndex );
+		meshBuilder.AdvanceIndex();
 	}
 
 	meshBuilder.End();
@@ -502,7 +504,12 @@ void COcclusionTracker::EndView()
 			while ( i != m_Entries.InvalidHandle() )
 			{
 				OcclusionEntry_t &entry = m_Entries.Element( i );
-				if ( entry.m_nIssuedFrame >= 0 && gpGlobals->framecount - entry.m_nIssuedFrame > 240 )
+				if ( entry.m_nResultFrame < 0 )
+				{
+					i = m_Entries.NextHandle( i );
+					continue;
+				}
+				if ( gpGlobals->framecount - entry.m_nResultFrame > 240 )
 				{
 					FreeQuery( &entry );
 					i = m_Entries.RemoveAndAdvance( i );
@@ -537,8 +544,8 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 		return true;
 
 	Vector vecExtents = ( maxs - mins ) * 0.5f;
-	float flRadius = vecExtents.Length();
-	if ( flRadius > 4096.0f || flRadius < 16.0f )
+	float flRadius = VectorLength( vecExtents );
+	if ( flRadius < 16.0f || flRadius > 4096.0f )
 		return true;
 
 	Vector vecCenter = ( maxs + mins ) * 0.5f;
@@ -555,12 +562,11 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 	UpdateQuery( pEntry );
 	bool bVisible = IsVisible( pEntry );
 
-	float flFrameTime = MAX( gpGlobals->frametime, 1.0f / 16384.0f );
+	int nFPS = RoundFloatToInt( 1.0f / Max( gpGlobals->frametime, 1.0f / 16384.0f ) );
 	bool bQueriedRecently = false;
 	if ( pEntry->m_nPixels > 0 )
 	{
-		int nMaxInterval = MAX( 30, RoundFloatToInt( 1.0f / flFrameTime ) / 2 );
-		bQueriedRecently = gpGlobals->framecount - m_Random.RandomInt( 5, nMaxInterval ) <= pEntry->m_nIssuedFrame;
+		bQueriedRecently = pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) );
 	}
 
 	if ( m_bAllowNewQueries && pEntry->m_nIssuedFrame < gpGlobals->framecount && !bQueriedRecently )

@@ -326,22 +326,23 @@ void C_BlackMesaPlayer::UpdateUnderwaterEffect( void )
 
 		m_flWaterSurfaceZ = UTIL_WaterLevel( WorldSpaceCenter(), WorldSpaceCenter().z, WorldSpaceCenter().z + 256.0f );
 		m_pUnderwaterEffect = ParticleProp()->Create( GetClientWorldEntity()->GetUnderWaterParticle(), PATTACH_ABSORIGIN );
-		if ( !m_pUnderwaterEffect )
-			return;
 	}
 
-	Vector vecForward, vecRight, vecUp;
-	GetVectors( &vecForward, &vecRight, &vecUp );
-
-	Vector vecRandom( rand() * ( 256.0f / VALVE_RAND_MAX ), rand() * ( 256.0f / VALVE_RAND_MAX ), rand() * ( 256.0f / VALVE_RAND_MAX ) );
-	Vector vecOrigin = WorldSpaceCenter() - Vector( 128.0f, 128.0f, 128.0f ) + vecForward * 128.0f + vecRandom;
-	if ( vecOrigin.z > m_flWaterSurfaceZ )
+	if ( m_pUnderwaterEffect )
 	{
-		vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
-	}
+		Vector vecForward, vecRight, vecUp;
+		GetVectors( &vecForward, &vecRight, &vecUp );
 
-	m_pUnderwaterEffect->SetControlPoint( 0, vecOrigin );
-	m_pUnderwaterEffect->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
+		Vector vecRandom = RandomVector( -128.0f, 128.0f );
+		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + vecRandom;
+		if ( vecOrigin.z > m_flWaterSurfaceZ )
+		{
+			vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
+		}
+
+		m_pUnderwaterEffect->SetControlPoint( 0, vecOrigin );
+		m_pUnderwaterEffect->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
+	}
 }
 
 void C_BlackMesaPlayer::ClientThink( void )
@@ -469,7 +470,7 @@ void C_BlackMesaPlayer::ReleaseFlashlight( void )
 
 void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 {
-	if ( this == C_BasePlayer::GetLocalPlayer() )
+	if ( C_BasePlayer::GetLocalPlayer() == this )
 	{
 		if ( !IsEffectActive( EF_DIMLIGHT ) )
 		{
@@ -539,7 +540,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 						pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
 						pLight->m_vecColor.z = GammaToLinearFullRange( 200.0f / 255.0f );
 						pLight->m_flMaxDist = 256.0f;
-						CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+						CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
 						g_NewRenderer.AddCodeLight( pLight );
 					}
 					return;
@@ -845,8 +846,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 	// Don't push the player off a ledge.
 	trace_t tr;
 	CTraceFilterNoNPCsOrPlayer filter( NULL, COLLISION_GROUP_PLAYER_MOVEMENT );
-	Vector vecPush20 = vDirection * 20.0f;
-	UTIL_TraceHull( GetAbsOrigin() + vecPush20, GetAbsOrigin() - Vector( 0, 0, m_Local.m_flStepSize ) + vecPush20, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
+	UTIL_TraceHull( GetAbsOrigin() + vDirection * 20.0f, GetAbsOrigin() + vDirection * 20.0f - Vector( 0, 0, m_Local.m_flStepSize ), GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
 	if ( !tr.DidHit() )
 		return;
 
@@ -1105,15 +1105,15 @@ void C_BlackMesaPlayer::ResetFlexWeights( CStudioHdr *pStudioHdr )
 	m_iv_flexWeight.Reset();
 }
 
-inline ConVar *GetCharacterFlexConVar( int iFlex )
-{
-	static bool s_bInitialized = false;
-	static ConVar *s_pFlexConVars[36];
+static bool s_bFlexConVarsInitialized = false;
+static ConVar *s_pFlexConVars[36];
 
+static inline ConVar *GetCharacterFlexConVarInline( int iFlex )
+{
 	if ( (unsigned int)iFlex >= ARRAYSIZE( s_pFlexConVars ) )
 		return NULL;
 
-	if ( !s_bInitialized )
+	if ( !s_bFlexConVarsInitialized )
 	{
 		s_pFlexConVars[0] = cvar->FindVar( "cl_flex_brow_h" );
 		s_pFlexConVars[1] = cvar->FindVar( "cl_flex_cheek_depth" );
@@ -1151,7 +1151,56 @@ inline ConVar *GetCharacterFlexConVar( int iFlex )
 		s_pFlexConVars[33] = cvar->FindVar( "cl_flex_nost_width" );
 		s_pFlexConVars[34] = cvar->FindVar( "cl_flex_nose_tip" );
 		s_pFlexConVars[35] = cvar->FindVar( "cl_flex_hairline_puff" );
-		s_bInitialized = true;
+		s_bFlexConVarsInitialized = true;
+	}
+
+	return s_pFlexConVars[iFlex];
+}
+
+ConVar *GetCharacterFlexConVar( int iFlex )
+{
+	if ( (unsigned int)iFlex >= ARRAYSIZE( s_pFlexConVars ) )
+		return NULL;
+
+	if ( !s_bFlexConVarsInitialized )
+	{
+		s_pFlexConVars[0] = cvar->FindVar( "cl_flex_brow_h" );
+		s_pFlexConVars[1] = cvar->FindVar( "cl_flex_cheek_depth" );
+		s_pFlexConVars[2] = cvar->FindVar( "cl_flex_cheek_fat_max" );
+		s_pFlexConVars[3] = cvar->FindVar( "cl_flex_cheek_fat_min" );
+		s_pFlexConVars[4] = cvar->FindVar( "cl_flex_chin_butt" );
+		s_pFlexConVars[5] = cvar->FindVar( "cl_flex_chin_width" );
+		s_pFlexConVars[6] = cvar->FindVar( "cl_flex_chin_height" );
+		s_pFlexConVars[7] = cvar->FindVar( "cl_flex_face_d_min" );
+		s_pFlexConVars[8] = cvar->FindVar( "cl_flex_face_d_max" );
+		s_pFlexConVars[9] = cvar->FindVar( "cl_flex_head_height" );
+		s_pFlexConVars[10] = cvar->FindVar( "cl_flex_head_w_min" );
+		s_pFlexConVars[11] = cvar->FindVar( "cl_flex_head_w_max" );
+		s_pFlexConVars[12] = cvar->FindVar( "cl_flex_neck_size" );
+		s_pFlexConVars[13] = cvar->FindVar( "cl_flex_ears_angle" );
+		s_pFlexConVars[14] = cvar->FindVar( "cl_flex_ears_height" );
+		s_pFlexConVars[15] = cvar->FindVar( "cl_flex_eyes_ang_min" );
+		s_pFlexConVars[16] = cvar->FindVar( "cl_flex_eyes_ang_max" );
+		s_pFlexConVars[17] = cvar->FindVar( "cl_flex_eyes_height" );
+		s_pFlexConVars[18] = cvar->FindVar( "cl_flex_jaw_depth" );
+		s_pFlexConVars[19] = cvar->FindVar( "cl_flex_lowlip_size" );
+		s_pFlexConVars[20] = cvar->FindVar( "cl_flex_uplip_size" );
+		s_pFlexConVars[21] = cvar->FindVar( "cl_flex_mouth_w_min" );
+		s_pFlexConVars[22] = cvar->FindVar( "cl_flex_mouth_w_max" );
+		s_pFlexConVars[23] = cvar->FindVar( "cl_flex_mouth_h_min" );
+		s_pFlexConVars[24] = cvar->FindVar( "cl_flex_mouth_h_max" );
+		s_pFlexConVars[25] = cvar->FindVar( "cl_flex_mouth_depth" );
+		s_pFlexConVars[26] = cvar->FindVar( "cl_flex_nose_w_min" );
+		s_pFlexConVars[27] = cvar->FindVar( "cl_flex_nose_w_max" );
+		s_pFlexConVars[28] = cvar->FindVar( "cl_flex_nose_h_min" );
+		s_pFlexConVars[29] = cvar->FindVar( "cl_flex_nose_h_max" );
+		s_pFlexConVars[30] = cvar->FindVar( "cl_flex_nose_angle" );
+		s_pFlexConVars[31] = cvar->FindVar( "cl_flex_nose_d_max" );
+		s_pFlexConVars[32] = cvar->FindVar( "cl_flex_nost_height" );
+		s_pFlexConVars[33] = cvar->FindVar( "cl_flex_nost_width" );
+		s_pFlexConVars[34] = cvar->FindVar( "cl_flex_nose_tip" );
+		s_pFlexConVars[35] = cvar->FindVar( "cl_flex_hairline_puff" );
+		s_bFlexConVarsInitialized = true;
 	}
 
 	return s_pFlexConVars[iFlex];
@@ -1272,7 +1321,7 @@ void C_BlackMesaPlayer::UpdateCharacterFlexes( bool bFindControllers )
 	{
 		if ( IsLocalPlayer() )
 		{
-			ConVar *pConVar = GetCharacterFlexConVar( i );
+			ConVar *pConVar = GetCharacterFlexConVarInline( i );
 			if ( pConVar )
 			{
 				SetFlexWeight( m_CharacterFlexControllers[i], pConVar->GetFloat() );
@@ -1292,7 +1341,7 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 
 	for ( int i = 0; i < 36; i++ )
 	{
-		IConVar *pConVar = GetCharacterFlexConVar( i );
+		IConVar *pConVar = GetCharacterFlexConVarInline( i );
 		if ( pConVar )
 		{
 			float flValue = RandomFloat( 0.0f, 1.0f );
@@ -1300,7 +1349,21 @@ static void CC_RandomizeCharacterFlexes( const CCommand &args )
 		}
 	}
 
-	pPlayer->UpdateCharacterFlexes( false );
+	pPlayer->m_iv_flexWeight.Reset();
+	for ( int i = 0; i < 36; i++ )
+	{
+		if ( pPlayer->IsLocalPlayer() )
+		{
+			ConVar *pConVar = GetCharacterFlexConVar( i );
+			if ( pConVar )
+			{
+				pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pConVar->GetFloat() );
+				continue;
+			}
+		}
+
+		pPlayer->SetFlexWeight( pPlayer->m_CharacterFlexControllers[i], pPlayer->m_flCharacterFlexData[i] );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1692,7 +1755,7 @@ void C_BlackMesaPlayer::ApplyCharacterPreset( void )
 			const char *pszName = pStudioHdr->pFlexcontroller( i )->pszName();
 			float flValue = character.GetFlexControl( i );
 			int iFlex = GetCharacterFlexIndex( pszName );
-			ConVar *pConVar = GetCharacterFlexConVar( iFlex );
+			ConVar *pConVar = GetCharacterFlexConVarInline( iFlex );
 			if ( pConVar )
 			{
 				if ( fabs( flValue - pConVar->GetFloat() ) >= 0.01f )
@@ -1833,9 +1896,11 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 	if ( !GetGroundEntity() )
 	{
-		Vector vecHullOffset = ( VEC_DUCK_HULL_MAX_SCALED( this ) - VEC_DUCK_HULL_MIN_SCALED( this ) ) - ( VEC_HULL_MAX_SCALED( this ) - VEC_HULL_MIN_SCALED( this ) );
+		Vector vecHullMin = VEC_HULL_MIN_SCALED( this );
+		Vector vecHullMax = VEC_HULL_MAX_SCALED( this );
+		Vector vecDuckHullMin = VEC_DUCK_HULL_MIN_SCALED( this );
+		Vector vecDuckHullMax = VEC_DUCK_HULL_MAX_SCALED( this );
 
-		float flFraction;
 		if ( GetFlags() & FL_DUCKING )
 		{
 			if ( !m_bDuckJumping )
@@ -1845,36 +1910,30 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 
 			m_bDuckJumping = true;
 			m_flDuckJumpTime = gpGlobals->curtime;
-
-			flFraction = 1.0f - MIN( gpGlobals->curtime - m_flDuckJumpStartTime, 0.15f ) / 0.15f;
-			m_flDuckJumpFraction = flFraction;
-			if ( flFraction == 0.0f )
-				goto done;
+			m_flDuckJumpFraction = 1.0f - MIN( gpGlobals->curtime - m_flDuckJumpStartTime, 0.15f ) / 0.15f;
 		}
-		else
+		else if ( m_bDuckJumping )
 		{
-			if ( !m_bDuckJumping )
-				goto done;
-
-			flFraction = MIN( gpGlobals->curtime - m_flDuckJumpTime, 0.15f ) / 0.15f - 1.0f;
-			m_flDuckJumpFraction = flFraction;
-			if ( flFraction == 0.0f )
+			m_flDuckJumpFraction = MIN( gpGlobals->curtime - m_flDuckJumpTime, 0.15f ) / 0.15f - 1.0f;
+			if ( m_flDuckJumpFraction == 0.0f )
 			{
 				m_bDuckJumping = false;
-				goto done;
 			}
 		}
 
-		for ( int i = 0; i < pStudioHdr->numbones(); i++ )
+		if ( m_bDuckJumping && m_flDuckJumpFraction != 0.0f )
 		{
-			if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
-				continue;
+			Vector vecOffset = ( ( vecHullMax - vecHullMin ) - ( vecDuckHullMax - vecDuckHullMin ) ) * m_flDuckJumpFraction;
+			for ( int i = 0; i < pStudioHdr->numbones(); i++ )
+			{
+				if ( !( pStudioHdr->boneFlags( i ) & boneMask ) )
+					continue;
 
-			matrix3x4_t &bone = GetBoneForWrite( i );
-			Vector vecBonePos;
-			MatrixGetColumn( bone, 3, vecBonePos );
-			vecBonePos += vecHullOffset * flFraction;
-			MatrixSetColumn( vecBonePos, 3, bone );
+				matrix3x4_t &bone = GetBoneForWrite( i );
+				Vector vecBonePos;
+				MatrixGetColumn( bone, 3, vecBonePos );
+				MatrixSetColumn( vecBonePos - vecOffset, 3, bone );
+			}
 		}
 	}
 	else if ( m_bDuckJumping )
@@ -1882,6 +1941,5 @@ void C_BlackMesaPlayer::BuildTransformations( CStudioHdr *pStudioHdr, Vector *po
 		m_bDuckJumping = false;
 	}
 
-done:
 	m_BoneAccessor.SetWritableBones( BONE_USED_BY_ANYTHING );
 }

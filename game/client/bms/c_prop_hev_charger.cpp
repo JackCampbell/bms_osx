@@ -277,33 +277,28 @@ void C_PropChargerBase::ClientThink()
 		}
 	}
 
-	float flWeight = m_flCCWeight;
 	if ( m_iState == CHARGER_STATE_CHARGING || m_iState == CHARGER_STATE_WARMING )
 	{
-		if ( flWeight < 1.0f )
+		if ( m_flCCWeight < 1.0f )
 		{
-			ClientCCHandle_t hCC = m_CCHandle;
-			flWeight = MIN( 1.0f, flWeight + gpGlobals->frametime / m_flCCFadeInTime );
-			m_flCCWeight = flWeight;
-			if ( hCC )
-			{
-				g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
-			}
+			m_flCCWeight += gpGlobals->frametime / m_flCCFadeInTime;
+			if ( m_flCCWeight > 1.0f )
+				m_flCCWeight = 1.0f;
+			if ( m_CCHandle )
+				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
 		}
 		else
 		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
 		}
 	}
-	else if ( flWeight > 0.0f )
+	else if ( m_flCCWeight > 0.0f )
 	{
-		ClientCCHandle_t hCC = m_CCHandle;
-		flWeight = MAX( 0.0f, flWeight - gpGlobals->frametime / m_flCCFadeOutTime );
-		m_flCCWeight = flWeight;
-		if ( hCC )
-		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
-		}
+		m_flCCWeight -= gpGlobals->frametime / m_flCCFadeOutTime;
+		if ( m_flCCWeight < 0.0f )
+			m_flCCWeight = 0.0f;
+		if ( m_CCHandle )
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
 	}
 }
 
@@ -379,41 +374,43 @@ void C_PropChargerBase::StopChargingPlayers()
 bool C_PropChargerBase::CreateParticles()
 {
 	const char **ppszEffects = GetParticleEffects();
-	if ( !ppszEffects )
-		return false;
-
-	Vector vecOrigin;
-	QAngle angles;
-	GetAttachment( m_Attachments[0], vecOrigin, angles );
-
-	for ( int i = 0; i < CHARGER_NUM_PARTICLES; i++ )
+	if ( ppszEffects )
 	{
-		if ( i == CHARGER_PARTICLE_CHARGE )
-			continue;
+		Vector vecOrigin;
+		QAngle angles;
+		GetAttachment( m_Attachments[0], vecOrigin, angles );
 
-		const char *pszEffect = ppszEffects[i];
-		if ( !pszEffect )
-			continue;
-
-		CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
-		if ( pEffect )
+		for ( int i = 0; i < CHARGER_NUM_PARTICLES; i++ )
 		{
-			pEffect->StopEmission( false, true, false );
-			pEffect->SetControlPoint( 0, vecOrigin );
-			m_Effects.AddToTail( pEffect );
+			if ( i == CHARGER_PARTICLE_CHARGE )
+				continue;
+
+			const char *pszEffect = ppszEffects[i];
+			if ( !pszEffect )
+				continue;
+
+			CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
+			if ( pEffect )
+			{
+				pEffect->StopEmission( false, true, false );
+				pEffect->SetControlPoint( 0, vecOrigin );
+				m_Effects.AddToTail( pEffect );
+			}
 		}
+
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+		vecOrigin += vecUp * 64.0f;
+
+		if ( m_Effects.Count() > 2 && m_Effects[2] )
+		{
+			m_Effects[2]->SetControlPoint( 0, vecOrigin );
+		}
+
+		return true;
 	}
 
-	Vector vecForward, vecRight, vecUp;
-	AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-	vecOrigin += vecUp * 64.0f;
-
-	if ( m_Effects.Count() > 2 && m_Effects[2] )
-	{
-		m_Effects[2]->SetControlPoint( 0, vecOrigin );
-	}
-
-	return true;
+	return false;
 }
 
 void C_PropChargerBase::AddChargingPlayer( EHANDLE &hPlayer )
@@ -444,14 +441,18 @@ void C_PropChargerBase::RemoveChargingPlayer( EHANDLE &hPlayer )
 
 void C_PropChargerBase::Initialize()
 {
-	int iAttachment = LookupAttachment( "beam" );
-	if ( iAttachment != -1 )
+	static const char *s_pszAttachments[] = { "beam" };
+	for ( int i = 0; i < ARRAYSIZE( s_pszAttachments ); i++ )
 	{
-		m_Attachments.Insert( 0, iAttachment );
-	}
-	else
-	{
-		Warning( "Could not find attachment %s for charger.\n", "beam" );
+		int iAttachment = LookupAttachment( s_pszAttachments[i] );
+		if ( iAttachment != -1 )
+		{
+			m_Attachments.Insert( i, iAttachment );
+		}
+		else
+		{
+			Warning( "Could not find attachment %s for charger.\n", s_pszAttachments[i] );
+		}
 	}
 
 	CreateDynamicLight();

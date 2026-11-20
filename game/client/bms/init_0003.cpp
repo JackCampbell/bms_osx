@@ -31,7 +31,10 @@ bool CDominationMarker::Init()
 		m_pNemesisMaterial->IncrementReferenceCount();
 	}
 
-	return !IsErrorMaterial( m_pDominatedMaterial ) && !IsErrorMaterial( m_pNemesisMaterial );
+	if ( IsErrorMaterial( m_pDominatedMaterial ) || IsErrorMaterial( m_pNemesisMaterial ) )
+		return false;
+
+	return true;
 }
 
 void CDominationMarker::Shutdown()
