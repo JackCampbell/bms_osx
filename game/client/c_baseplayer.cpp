@@ -860,7 +860,7 @@ void C_BasePlayer::PostDataUpdate( DataUpdateType_t updateType )
 		if ( flTimeDelta > 0  &&  !( IsNoInterpolationFrame() || bForceEFNoInterp ) )
 		{
 			Vector newVelo = (GetNetworkOrigin() - GetOldOrigin()  ) / flTimeDelta;
-			SetAbsVelocity( newVelo);
+			SetLocalVelocity( newVelo );
 		}
 	}
 
