@@ -1390,52 +1390,37 @@ void CAI_FollowBehavior::StartTask( const Task_t *pTask )
 				{
 					m_TimeNextSpreadFacing.Reset();
 
-					bool bIsEpisodicVitalAlly;
-					
-#ifdef HL2_DLL
-					bIsEpisodicVitalAlly = (hl2_episodic.GetBool() && GetOuter()->Classify() == CLASS_PLAYER_ALLY_VITAL);
-#else
-					bIsEpisodicVitalAlly = false;
-#endif//HL2_DLL
-
-					if( bIsEpisodicVitalAlly )
+					int roll = random->RandomInt(1, 4);
+					if ( roll == 1 )
+					{
+						GetFollowTargetViewLoc( &faceTarget );
+					}
+					else if ( roll == 2 )
 					{
 						faceTarget = m_hFollowTarget->GetAbsOrigin();
 					}
 					else
 					{
-						int roll = random->RandomInt(1, 4);
-						if ( roll == 1 )
+						// Fan out and face to cover all directions.
+						int count = g_AIFollowManager.CountFollowersInGroup( GetOuter() );
+
+						if( count > 0 )
 						{
-							GetFollowTargetViewLoc( &faceTarget );
-						}
-						else if ( roll == 2 )
-						{
-							faceTarget = m_hFollowTarget->GetAbsOrigin();
-						}
-						else
-						{
-							// Fan out and face to cover all directions.
-							int count = g_AIFollowManager.CountFollowersInGroup( GetOuter() );
+							// Slice up the directions among followers and leader. ( +1 because we count the leader!)
+							float flSlice = 360.0 / (count + 1);
 
-							if( count > 0 )
-							{
-								// Slice up the directions among followers and leader. ( +1 because we count the leader!)
-								float flSlice = 360.0 / (count + 1);
+							// Add one to slots so then are 1 to N instead of 0 to N - 1.
+							int slot = random->RandomInt( 0, count );
 
-								// Add one to slots so then are 1 to N instead of 0 to N - 1.
-								int slot = random->RandomInt( 0, count );
+							QAngle angle = m_hFollowTarget->GetAbsAngles();
 
-								QAngle angle = m_hFollowTarget->GetAbsAngles();
+							// split up the remaining angles among followers in my group.
+							angle.y = UTIL_AngleMod( angle.y + ( flSlice * slot ) );
 
-								// split up the remaining angles among followers in my group.
-								angle.y = UTIL_AngleMod( angle.y + ( flSlice * slot ) );
+							Vector vecDir;
+							AngleVectors( angle, &vecDir );
 
-								Vector vecDir;
-								AngleVectors( angle, &vecDir );
-
-								faceTarget = GetOuter()->GetAbsOrigin() + vecDir * 128;
-							}
+							faceTarget = GetOuter()->GetAbsOrigin() + vecDir * 128;
 						}
 					}
 				}

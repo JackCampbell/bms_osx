@@ -1847,7 +1847,7 @@ void CNPC_PlayerCompanion::StopAiming( char *pszReason )
 	SetAimTarget(NULL);
 
 	Activity NewActivity = NPC_TranslateActivity(GetActivity());
-	if (NewActivity != GetActivity())
+	if (GetActivity() != NewActivity)
 	{
 		SetIdealActivity( NewActivity );
 	}
@@ -3249,7 +3249,7 @@ void CNPC_PlayerCompanion::LockReadiness( float duration )
 void CNPC_PlayerCompanion::UnlockReadiness( void )
 {
 	// Set to the past
-	m_flReadinessLockedUntil = gpGlobals->curtime - 0.1f;
+	m_flReadinessLockedUntil = gpGlobals->curtime - gpGlobals->interval_per_tick;
 }
 
 //------------------------------------------------------------------------------
