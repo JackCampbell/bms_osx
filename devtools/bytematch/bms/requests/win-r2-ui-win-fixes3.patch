@@ -1,0 +1,164 @@
+diff --git a/gameui/OptionsDialog_Xbox.cpp b/gameui/OptionsDialog_Xbox.cpp
+index 96b90a12b..8abde9fe6 100644
+--- a/gameui/OptionsDialog_Xbox.cpp
++++ b/gameui/OptionsDialog_Xbox.cpp
+@@ -384,7 +384,12 @@ void COptionsDialogXbox::ApplySchemeSettings( vgui::IScheme *pScheme )
+ 	{
+ 		pPanel = pPanelList[ iPanelList ];
+ 
++#ifdef _MSC_VER
++		int  iX, iY, iZ, iWide;
++#else
+ 		int  iZ, iWide;
++#endif
++#line 388
+ 		bool bVisible;
+ 		pPanel->GetPos( iX, iY );
+ 		iZ = ipanel()->GetZPos( pPanel->GetVPanel() );
+diff --git a/vgui2/src/Scheme.cpp b/vgui2/src/Scheme.cpp
+index 2b36f00d2..58a923cea 100644
+--- a/vgui2/src/Scheme.cpp
++++ b/vgui2/src/Scheme.cpp
+@@ -1144,9 +1144,9 @@ static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootT
+ 
+ static FORCEINLINE int ProportionalRound( double flValue )
+ {
+-	flValue += 0.5;
+-	flValue += 6755399441055744.0;
+-	return *(int *)&flValue;
++	volatile union { double d; int i[2]; } u;
++	u.d = flValue + 0.5 + 6755399441055744.0;
++	return u.i[0];
+ }
+ #else
+ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+diff --git a/vgui2/vgui_controls/Frame.cpp b/vgui2/vgui_controls/Frame.cpp
+index b33e64d0c..9437723d9 100644
+--- a/vgui2/vgui_controls/Frame.cpp
++++ b/vgui2/vgui_controls/Frame.cpp
+@@ -1037,9 +1037,9 @@ static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootT
+ 
+ static FORCEINLINE int ProportionalRound( double flValue )
+ {
+-	flValue += 0.5;
+-	flValue += 6755399441055744.0;
+-	return *(int *)&flValue;
++	volatile union { double d; int i[2]; } u;
++	u.d = flValue + 0.5 + 6755399441055744.0;
++	return u.i[0];
+ }
+ 
+ static FORCEINLINE int GetProportionalNormalizedValue( int nProportionalMode, int rootTall, int scaledValue )
+@@ -1197,6 +1197,33 @@ void Frame::OnFrameFocusChanged(bool bHasFocus)
+ 	}
+ 
+ 	// set our background color
++#ifdef _MSC_VER
++	if ( !m_bDisableFadeEffect )
++	{
++		if ( bHasFocus )
++		{
++			if ( m_flFocusTransitionEffectTime )
++			{
++				GetAnimationController()->RunAnimationCommand(this, "BgColor", m_InFocusBgColor, 0.0f, m_bDisableFadeEffect ? 0.0f : m_flTransitionEffectTime, AnimationController::INTERPOLATOR_LINEAR);
++			}
++			else
++			{
++				SetBgColor(m_InFocusBgColor);
++			}
++		}
++		else
++		{
++			if ( m_flFocusTransitionEffectTime )
++			{
++				GetAnimationController()->RunAnimationCommand(this, "BgColor", m_OutOfFocusBgColor, 0.0f, m_bDisableFadeEffect ? 0.0f : m_flTransitionEffectTime, AnimationController::INTERPOLATOR_LINEAR);
++			}
++			else
++			{
++				SetBgColor(m_OutOfFocusBgColor);
++			}
++		}
++	}
++#else
+ 	if (bHasFocus && !m_bDisableFadeEffect)
+ 	{
+ 		if (m_flFocusTransitionEffectTime && ( !m_bDisableFadeEffect ))
+@@ -1219,6 +1246,8 @@ void Frame::OnFrameFocusChanged(bool bHasFocus)
+ 			SetBgColor(m_OutOfFocusBgColor);
+ 		}
+ 	}
++#endif
++#line 1222
+ 
+ 	// Stop flashing when we get focus
+ 	if (bHasFocus && _flashWindow)
+diff --git a/vgui2/vgui_controls/Panel.cpp b/vgui2/vgui_controls/Panel.cpp
+index 483124bbe..e91f430ad 100644
+--- a/vgui2/vgui_controls/Panel.cpp
++++ b/vgui2/vgui_controls/Panel.cpp
+@@ -5952,7 +5952,12 @@ const char *Panel::GetEffectiveTooltipText() const
+ void Panel::SetProportional(bool state, int nProportionalMode)
+ { 
+ 	// only do something if the state changes
++#ifdef _MSC_VER
++	if( state != _flags.IsFlagSet( IS_PROPORTIONAL ) || m_nProportionalMode != nProportionalMode )
++#else
+ 	if( state != _flags.IsFlagSet( IS_PROPORTIONAL ) || nProportionalMode != m_nProportionalMode )
++#endif
++#line 5956
+ 	{
+ 		_flags.SetFlag( IS_PROPORTIONAL, state );	
+ 		m_nProportionalMode = nProportionalMode;
+diff --git a/vgui2/vgui_controls/RichText.cpp b/vgui2/vgui_controls/RichText.cpp
+index 44cf2062a..b3be6823e 100644
+--- a/vgui2/vgui_controls/RichText.cpp
++++ b/vgui2/vgui_controls/RichText.cpp
+@@ -155,9 +155,9 @@ static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootT
+ 
+ static FORCEINLINE int ProportionalRound( double flValue )
+ {
+-	flValue += 0.5;
+-	flValue += 6755399441055744.0;
+-	return *(int *)&flValue;
++	volatile union { double d; int i[2]; } u;
++	u.d = flValue + 0.5 + 6755399441055744.0;
++	return u.i[0];
+ }
+ 
+ static FORCEINLINE int ProportionalScaledValue( int nProportionalMode, int rootTall, int normalizedValue )
+@@ -2294,9 +2294,17 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
+ 	
+ 	if ( startLine >= m_LineBreaks.Count() ) // incase the line breaks got reset and the scroll bar hasn't
+ 	{
++#ifdef _MSC_VER
++		startLine = m_LineBreaks.Count() - 1;
++		if ( startLine < 0 )
++		{
++			lineBreakIndexIndex = 0;
++			return 0;
++		}
++#else
+ 		startLine = m_LineBreaks.Count() > 0 ? m_LineBreaks.Count() - 1 : 0;
+-
+-
++#endif
++#line 2300
+ 	}
+ 
+ 	lineBreakIndexIndex = startLine;
+diff --git a/vgui2/vgui_controls/TextEntry.cpp b/vgui2/vgui_controls/TextEntry.cpp
+index 9cbbc1fae..6ad2b9fbc 100644
+--- a/vgui2/vgui_controls/TextEntry.cpp
++++ b/vgui2/vgui_controls/TextEntry.cpp
+@@ -3746,7 +3746,11 @@ void TextEntry::ApplySettings( KeyValues *inResourceData )
+ 	SetAllowNonAsciiCharacters(inResourceData->GetInt("unicode", 0));
+ 	SelectAllOnFirstFocus(inResourceData->GetInt("selectallonfirstfocus", 0));
+ 	SetWrap( inResourceData->GetBool( "wrapContents", false ) );
++#ifdef _MSC_VER
++	SetMultiline( _wrap ? true : inResourceData->GetBool( "multiline", false ) );
++#else
+ 	SetMultiline( _wrap || inResourceData->GetBool( "multiline", false ) );
++#endif
+ }
+ #line 3749
+ 

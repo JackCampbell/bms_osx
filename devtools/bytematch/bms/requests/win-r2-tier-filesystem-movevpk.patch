@@ -1,0 +1,23 @@
+diff --git a/filesystem/basefilesystem.cpp b/filesystem/basefilesystem.cpp
+index b99be3ccf..1e11a64ab 100644
+--- a/filesystem/basefilesystem.cpp
++++ b/filesystem/basefilesystem.cpp
+@@ -913,10 +913,18 @@ void CBaseFileSystem::MoveOrAddVPKFile( const char *pPath, const char *pPathID,
+ 		{
+ 			// Keep the search path, but move it to the requested end of the list
+ 			CSearchPath searchPath = m_SearchPaths[i];
++#ifdef _MSC_VER
++			CPackedStoreRefCount *pPackedStore = searchPath.GetPackedStore();
++			searchPath.SetPackedStore( NULL );
++			CPackFile *pPackFile = searchPath.GetPackFile();
++			searchPath.SetPackFile( NULL );
++#else
+ 			CPackFile *pPackFile = searchPath.GetPackFile();
+ 			searchPath.SetPackFile( NULL );
+ 			CPackedStoreRefCount *pPackedStore = searchPath.GetPackedStore();
+ 			searchPath.SetPackedStore( NULL );
++#endif
++#line 920
+ 			m_SearchPaths.Remove( i );
+ 
+ 			int idx = ( addType == PATH_ADD_TO_TAIL ) ? m_SearchPaths.AddToTail( searchPath ) : m_SearchPaths.AddToHead( searchPath );
