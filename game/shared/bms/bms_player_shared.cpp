@@ -68,6 +68,8 @@ public:
 
 	CTEPlayerAnimEvent( const char *name ) : CBaseTempEntity( name )
 	{
+		m_iEvent = 0;
+		m_nData = 0;
 	}
 
 	CNetworkHandle( CBasePlayer, m_hPlayer );
@@ -90,6 +92,10 @@ BEGIN_SIMPLE_DATADESC( PlayerPersistentData_t )
 	DEFINE_ARRAY( m_bPlayedWeaponPickup, FIELD_BOOLEAN, MAX_WEAPONS ),
 END_DATADESC()
 
+IMPLEMENT_NETWORKCLASS_ALIASED( BlackMesaPlayer, DT_BlackMesaPlayer )
+LINK_ENTITY_TO_CLASS( player, CBlackMesaPlayer );
+PRECACHE_REGISTER( player );
+
 BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	SendPropVectorXY( SENDINFO( m_vecOrigin ), -1, SPROP_NOSCALE|SPROP_CHANGES_OFTEN, 0.0f, HIGH_DEFAULT, SendProxy_OriginXY, 2 ),
 	SendPropFloat( SENDINFO_VECTORELEM( m_vecOrigin, 2 ), -1, SPROP_NOSCALE|SPROP_CHANGES_OFTEN, 0.0f, HIGH_DEFAULT, SendProxy_OriginZ, 4 ),
@@ -108,9 +114,6 @@ BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaLocalPlayerExclusive )
 	SendPropVector( SENDINFO( m_vecAutoAimPoint ) ),
 	SendPropBool( SENDINFO( m_bAutoAimTarget ) ),
 END_SEND_TABLE()
-
-LINK_ENTITY_TO_CLASS( player, CBlackMesaPlayer );
-PRECACHE_REGISTER( player );
 #line 100
 
 BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive )
@@ -120,7 +123,7 @@ BEGIN_SEND_TABLE_NOBASE( CBlackMesaPlayer, DT_BlackMesaNonLocalPlayerExclusive )
 	SendPropAngle( SENDINFO_VECTORELEM( m_angEyeAngles, 1 ), 10, SPROP_CHANGES_OFTEN ),
 END_SEND_TABLE()
 
-IMPLEMENT_SERVERCLASS_ST( CBlackMesaPlayer, DT_BlackMesaPlayer )
+BEGIN_SEND_TABLE( CBlackMesaPlayer, DT_BlackMesaPlayer )
 	SendPropExclude( "DT_BaseAnimating", "m_flPoseParameter" ),
 	SendPropExclude( "DT_BaseAnimating", "m_flPlaybackRate" ),
 	SendPropExclude( "DT_BaseAnimating", "m_nSequence" ),

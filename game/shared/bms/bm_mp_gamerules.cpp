@@ -611,6 +611,8 @@ void *SendProxy_BM_MP_GameRules( const SendProp *pProp, const void *pStructBase,
 	return pRules;
 }
 
+REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
+
 BEGIN_NETWORK_TABLE_NOBASE( CBM_MP_GameRules, DT_BM_MP_GameRules )
 	SendPropDataTable( SENDINFO_DT( m_StateWarmup ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateWarmup ) ),
 	SendPropDataTable( SENDINFO_DT( m_StateRound ), &REFERENCE_SEND_TABLE( DT_BM_GameRulesStateRound ) ),
@@ -633,8 +635,6 @@ void CBM_MP_GameRulesProxy::Activate( void )
 BEGIN_SEND_TABLE( CBM_MP_GameRulesProxy, DT_BM_MP_GameRulesProxy )
 	SendPropDataTable( "blackmesa_mp_gamerules_data", 0, &REFERENCE_SEND_TABLE( DT_BM_MP_GameRules ), SendProxy_BM_MP_GameRules ),
 END_SEND_TABLE()
-
-REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
 
 void OnFragLimitCvarChanged( IConVar *pConVar, const char *pszOldValue, float flOldValue )
 {
