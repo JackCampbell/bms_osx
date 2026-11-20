@@ -41,9 +41,14 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 		pContextData->m_SemiStaticCmdsOut.Reset();
 
-		bool bHasSelfIllum = !pContextData->m_bTexturedPolys && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
-		pContextData->m_bHasAlpha2Map = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
-										IsTextureSet( info.m_nAlphaTest2Texture, params );
+		bool bHasSelfIllum = false;
+		pContextData->m_bHasAlpha2Map = false;
+		if ( !pContextData->m_bTexturedPolys )
+		{
+			bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
+			pContextData->m_bHasAlpha2Map = bHasSelfIllum && bVertexLitGeneric && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 ) &&
+											IsTextureSet( info.m_nAlphaTest2Texture, params );
+		}
 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
 		pContextData->m_bTreesSway = ( pContextData->m_bForceMinimal || !r_treesway_force_off.GetBool() ) && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
 		pContextData->m_bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !pContextData->m_bTreesSway && g_pHardwareConfig->HasFastVertexTextures();
@@ -448,7 +453,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		int nDetailTranslucencyTexture = -1;
 		if ( bHasDetailTexture )
 		{
-			if ( ( nDetailBlendMode == 6 ) && ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
+			if ( ( nDetailBlendMode == 6 ) )
+			if ( ( ! (g_pHardwareConfig->SupportsPixelShaders_2_b() ) ) )
 			{
 				nDetailBlendMode = 5;								// skip fancy threshold blending if ps2.0
 			}
@@ -605,7 +611,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				flags |= VERTEX_COLOR;
 			}
 
-			if( bHasDiffuseWarp && !bHasSelfIllumFresnel )
+			if ( bHasDiffuseWarp )
+			if ( !bHasSelfIllumFresnel )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );	// Diffuse warp texture
 			}
@@ -616,7 +623,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			}
 
 			bool bSRGBWrite = true;
-			if( (info.m_nLinearWrite != -1) && (params[info.m_nLinearWrite]->GetIntValue() == 1) )
+			if ( (info.m_nLinearWrite != -1) )
+			if ( (params[info.m_nLinearWrite]->GetIntValue() == 1) )
 			{
 				bSRGBWrite = false;
 			}

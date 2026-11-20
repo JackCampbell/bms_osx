@@ -880,10 +880,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				if ( flMax > 4.0f )
 				if ( nVertexShaderStaticLightingVariant != 2 )
 				{
-					float flScale = 1.0f / ( flMax * 0.25f );
-					vLightColor.x *= flScale;
-					vLightColor.y *= flScale;
-					vLightColor.z *= flScale;
+					vLightColor.AsVector3D() /= ( flMax / 4.0f );
 				}
 				DynamicCmdsOut.SetPixelShaderConstant( 64, vLightColor.Base(), 1 );
 			}

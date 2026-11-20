@@ -999,7 +999,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 
 		LightState_t lightState = { 0, false, false, false, false };
-		if ( !bHasFlashlight && bVertexLitGeneric )
+		if ( !bHasFlashlight )
+		if ( bVertexLitGeneric )
 		{
 			pShaderAPI->GetDX9LightState( &lightState );
 		}
@@ -1065,7 +1066,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				vLightColor.z = cascadeState.m_vLightColor.z * flLightScale;
 				vLightColor.w = cascadeState.m_vLightColor.w;
 				float flMax = Max( Max( vLightColor.x, vLightColor.y ), vLightColor.z );
-				if ( flMax > 4.0f && nVertexShaderStaticLightingVariant != 2 )
+				if ( flMax > 4.0f )
+				if ( nVertexShaderStaticLightingVariant != 2 )
 				{
 					float flScale = 1.0f / ( flMax * 0.25f );
 					vLightColor.x *= flScale;

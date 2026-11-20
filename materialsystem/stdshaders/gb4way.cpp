@@ -55,13 +55,15 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 
 		int nSpecMode = 0;
 		bool bHasSpecMap = false;
+		bool bShouldUseBump = false;
 		if ( !pContextData->m_bForceMinimal )
 		{
 			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
 			bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
+			bShouldUseBump = g_pConfig->UseBumpmapping();
 		}
-
-		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || !!params[info.m_nForceBumpEnable]->GetIntValue();
+		if ( !bShouldUseBump && params[info.m_nForceBumpEnable]->GetIntValue() )
+			bShouldUseBump = true;
 		bool hasBump = bShouldUseBump && params[info.m_nBumpmap]->IsTexture();
 		bool hasSSBump = hasBump && ( info.m_nSelfShadowedBumpFlag != -1 ) && ( params[info.m_nSelfShadowedBumpFlag]->GetIntValue() );
 		bool hasBump2 = params[info.m_nBasenormalmap2]->IsDefined() && hasBump && !pContextData->m_bForceSingleBump;
@@ -729,7 +731,8 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		DynamicCmdsOut.Call( pContextData->m_pStaticCmds );
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
-		if ( !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() )
+		if ( !pContextData->m_bForceMinimal )
+		if ( params[info.m_nEnvmap]->IsTexture() )
 		{
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER9, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
