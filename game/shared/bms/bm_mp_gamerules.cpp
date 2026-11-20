@@ -308,17 +308,12 @@ void CBM_MP_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeDamageInfo
 {
 	BaseClass::PlayerKilled( pVictim, info );
 
-	CBaseEntity *pAttacker = info.GetAttacker();
-	if ( !pAttacker || !pAttacker->IsPlayer() )
-		return;
-
-	if ( !GetFragLimit() )
-		return;
-
-	if ( CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
+	CBasePlayer *pAttacker = ToBasePlayer( info.GetAttacker() );
+	if ( pAttacker && GetFragLimit() && CheckFragLimitReached( static_cast< CBlackMesaPlayer * >( pAttacker ) ) )
 	{
 		OnFragLimitReached();
 	}
+#line 322
 }
 
 SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPointProperties *pFirst, SSpawnPointProperties *pSecond )
