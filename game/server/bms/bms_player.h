@@ -342,7 +342,7 @@ public:
 	CSoundPatch				*m_sndLJBreak;
 	int						m_iLastWeaponFireUsercmd;
 	CUtlDict< float, int >	m_RateLimitLastCommandTimes;
-	CNetworkHandle( CBaseEntity, m_hLadder );
+	CNetworkVar( EHANDLE, m_hLadder );
 	LadderMove_t			m_LadderMove;
 	bool					m_bPlayUseDenySound;
 	CBlackMesaPlayerAnimState *m_PlayerAnimState;
