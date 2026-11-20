@@ -917,7 +917,7 @@ C_WaterExplosionEffect &WaterExplosionEffect( void )
 	return C_WaterExplosionEffect::Instance(); 
 }
 
-#define	MAX_WATER_SURFACE_DISTANCE	512
+#define	MAX_WATER_SURFACE_DISTANCE	1536
 
 //-----------------------------------------------------------------------------
 // Purpose: 
