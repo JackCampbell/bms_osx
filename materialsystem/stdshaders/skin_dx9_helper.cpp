@@ -752,7 +752,7 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 				nCSMDerred = 0;
 				bCSMEnabled = false;
 			}
-			else if ( bCSMEnabled )
+			if ( bCSMEnabled )
 			{
 				ITexture *pDepthTextureAtlas = NULL;
 				const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
@@ -795,9 +795,9 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 			}
 
 			int nCSMMode = g_pHardwareConfig->GetCSMShaderMode( pShaderAPI->GetCSMQualityMode() );
-			if ( bCSMEnabled && !nCSMDerred )
-				nCSMMode = ( nCSMMode > 2 ) ? 2 : nCSMMode;
-			else
+			if ( nCSMMode > 2 )
+				nCSMMode = 2;
+			if ( !bCSMEnabled || nCSMDerred )
 				nCSMMode = 0;
 
 			BOOL bCSMEnabledBool = bCSMEnabled;

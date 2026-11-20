@@ -1895,12 +1895,6 @@ void CMatRenderContext::BindLocalCubemap( ITexture *pTexture, const Vector &vecO
 	}
 }
 
-void CMatRenderContext::GetLocalParallaxCubemapVolume( Vector &vecOrigin, Vector &vecMins, Vector &vecMaxs ) const
-{
-	vecOrigin = m_vecLocalCubemapOrigin;
-	MaterialSystem()->LookupParallaxCubemapVolume( vecOrigin, vecMins, vecMaxs );
-}
-
 void CMatRenderContext::SetNonInteractivePacifierTexture( ITexture *pTexture, float flNormalizedX, float flNormalizedY, float flNormalizedSize )
 {
 	m_pNonInteractivePacifier.Init( pTexture );
@@ -2945,6 +2939,39 @@ void CMatRenderContext::SetFlashlightStateEx( const FlashlightState_t &state, co
 {
 	g_pShaderAPI->SetFlashlightStateEx( state, worldToTexture, pFlashlightDepthTexture );
 }
+
+void CMatRenderContext::SetCascadedShadowMappingState( const CascadedShadowMappingState_t &state, ITexture *pDepthTextureAtlas ) { g_pShaderAPI->SetCascadedShadowMappingState( state, pDepthTextureAtlas ); }
+void CMatRenderContext::SetGBufferViewModelMode( int nMode ) { g_pShaderAPI->SetGBufferViewModelMode( nMode ); }
+void CMatRenderContext::SetGBufferEnableNoise( int nEnable ) { g_pShaderAPI->SetGBufferEnableNoise( nEnable ); }
+void CMatRenderContext::SetGBufferMode( GPU_GBUFFER_MODES_TYPE_T mode ) { g_pShaderAPI->SetGBufferMode( mode ); }
+void CMatRenderContext::SetGBufferQualityLevel( int nLevel ) { g_pShaderAPI->SetGBufferQualityLevel( nLevel ); }
+void CMatRenderContext::SetGBLightBufferQualityLevel( int nLevel ) { g_pShaderAPI->SetGBLightBufferQualityLevel( nLevel ); }
+void CMatRenderContext::SetGBNormalCompressMode( int nMode ) { g_pShaderAPI->SetGBNormalCompressMode( nMode ); }
+void CMatRenderContext::SetGBufferState( const GPU_GBufferState_t &state ) { g_pShaderAPI->SetGBufferState( state ); }
+void CMatRenderContext::SetXogState( const GPU_XogState_t &state ) { g_pShaderAPI->SetXogState( state ); }
+void CMatRenderContext::SetXogGradientTex( ITexture *pTex ) { g_pShaderAPI->SetXogGradientTex( pTex ); }
+void CMatRenderContext::SetNextGenBloomState( const GPU_NEXTGEN_BLOOM_t &state ) { g_pShaderAPI->SetNextGenBloomState( state ); }
+void CMatRenderContext::SetNihiShieldState( const GPU_NIHI_SHIELD_DATA_t &state ) { g_pShaderAPI->SetNihiShieldState( state ); }
+void CMatRenderContext::SetGBufferTexDepth( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexDepth( pTex ); }
+void CMatRenderContext::SetGBufferTexNormal( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexNormal( pTex ); }
+void CMatRenderContext::SetGBufferTexData( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexData( pTex ); }
+void CMatRenderContext::SetGBufferTexLightDiff( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexLightDiff( pTex ); }
+void CMatRenderContext::SetGBufferTexLightDiffNeg( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexLightDiffNeg( pTex ); }
+void CMatRenderContext::SetGBufferTexLightSpec( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexLightSpec( pTex ); }
+void CMatRenderContext::SetGBufferTexLightRim( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexLightRim( pTex ); }
+void CMatRenderContext::SetGBufferShadowMap( ITexture *pTex ) { g_pShaderAPI->SetGBufferShadowMap( pTex ); }
+void CMatRenderContext::SetGBufferShadowMapStatic( ITexture *pTex ) { g_pShaderAPI->SetGBufferShadowMapStatic( pTex ); }
+void CMatRenderContext::SetGBufferNoise( ITexture *pTex ) { g_pShaderAPI->SetGBufferNoise( pTex ); }
+void CMatRenderContext::SetGpuCsmData( GPU_GBCsmData_t *pData ) { g_pShaderAPI->SetGpuCsmData( pData ); }
+void CMatRenderContext::SetGBufferTexCSM( ITexture *pTex ) { g_pShaderAPI->SetGBufferTexCSM( pTex ); }
+void CMatRenderContext::SetCSM_StaticMap( ITexture *pTex ) { g_pShaderAPI->SetCSM_StaticMap( pTex ); }
+void CMatRenderContext::SetCSM_StaticMapRT( ITexture *pTex ) { g_pShaderAPI->SetCSM_StaticMapRT( pTex ); }
+void CMatRenderContext::SetCSM_AtlasMap( ITexture *pTex ) { g_pShaderAPI->SetCSM_AtlasMap( pTex ); }
+void CMatRenderContext::SetCSM_AtlasMapRT( ITexture *pTex ) { g_pShaderAPI->SetCSM_AtlasMapRT( pTex ); }
+void CMatRenderContext::SetGodRayState( const GPU_GodRayState_t &state ) { g_pShaderAPI->SetGodRayState( state ); }
+void CMatRenderContext::SetGodRayBackBuffer( ITexture *pTex ) { g_pShaderAPI->SetGodRayBackBuffer( pTex ); }
+void CMatRenderContext::SetGodRayBlur( ITexture *pTex ) { g_pShaderAPI->SetGodRayBlur( pTex ); }
+void CMatRenderContext::SetGodRayMask( ITexture *pTex ) { g_pShaderAPI->SetGodRayMask( pTex ); }
 
 void CMatRenderContext::SetScissorRect( const int nLeft, const int nTop, const int nRight, const int nBottom, const bool bEnableScissor )
 {
