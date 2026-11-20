@@ -1199,9 +1199,8 @@ void CNewLightSpot::SetUpBBoxCone()
 		float flHalfAngle = DEG2RAD( phi * 0.5f );
 		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
 		{
-			float s, c;
-			SinCos( flHalfAngle + DEG2RAD( 1.0f ), &s, &c );
-			flRadius = fabs( s ) * ( flRange / ( fabs( c ) + FLT_MIN ) ) + 1.0f;
+			float flAng = flHalfAngle + DEG2RAD( 1.0f );
+			flRadius = fabsf( sinf( flAng ) ) * ( flRange / ( fabsf( cosf( flAng ) ) + FLT_MIN ) ) + 1.0f;
 		}
 	}
 
@@ -1209,32 +1208,32 @@ void CNewLightSpot::SetUpBBoxCone()
 	Vector vecMins = vecPos;
 	Vector vecMaxs = vecPos;
 
-	const QAngle &absAng = GetAbsAngles();
-	QAngle angles( absAng.x, absAng.y, 0.0f );
-	if ( !m_bReverseDir )
-		angles.x = -angles.x;
-
 	Vector vecForward;
+	const QAngle &absAng = GetAbsAngles();
+	float flPitch = absAng.x;
+	float flYaw = absAng.y;
+	if ( !m_bReverseDir )
+		flPitch = -flPitch;
+	QAngle angles( flPitch, flYaw, 0.0f );
 	AngleVectors( angles, &vecForward );
-	VectorNormalize( vecForward );
+	vecForward.NormalizeInPlace();
 	Vector vecDir = vecForward;
-	VectorNormalize( vecDir );
-	Vector vecRight( -vecDir.y, vecDir.x, 0 );
-	VectorNormalize( vecRight );
-	VectorNormalize( vecRight );
-	Vector vecUp = CrossProduct( vecDir, vecRight ) * flRadius;
-	vecRight *= flRadius;
+	vecDir.NormalizeInPlace();
+	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+	vecRight.NormalizeInPlace();
+	vecRight.NormalizeInPlace();
+	Vector vecUp = CrossProduct( vecDir, vecRight );
 
 	Vector vecEnd = vecPos + vecDir * flRange;
 	AddPointToBounds( vecPos + vecEnd, vecMins, vecMaxs );
-	AddPointToBounds( vecPos + vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecPos + vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecPos - vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecPos - vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd + vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd + vecRight - vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd - vecRight + vecUp, vecMins, vecMaxs );
-	AddPointToBounds( vecEnd - vecRight - vecUp, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecPos + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecPos - vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd + vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight * flRadius + vecUp * flRadius, vecMins, vecMaxs );
+	AddPointToBounds( vecEnd - vecRight * flRadius - vecUp * flRadius, vecMins, vecMaxs );
 	SetCollisionBounds( vecMins, vecMaxs );
 }
 
