@@ -46,13 +46,9 @@ static CBlackMesaNPCDebugSystem s_BlackMesaNPCDebugSystem( "BlackMesaNPCDebugSys
 void bms_debug_npc_targetname_changefn( IConVar *var, const char *pOldValue, float flOldValue )
 {
 	ConVar *pVar = dynamic_cast< ConVar * >( var );
-	if ( !pVar )
-		return;
-
-	const char *pszName = pVar->GetString();
-	if ( pszName[0] )
+	if ( pVar )
 	{
-		s_BlackMesaNPCDebugSystem.SelectNPC( pszName );
+		s_BlackMesaNPCDebugSystem.SelectNPC( MAKE_STRING( pVar->GetString() ) );
 	}
 }
 
@@ -80,11 +76,7 @@ void CBlackMesaNPCDebugSystem::FrameUpdatePostEntityThink()
 
 void CBlackMesaNPCDebugSystem::LevelInitPostEntity()
 {
-	const char *pszName = bms_debug_npc_targetname.GetString();
-	if ( pszName[0] )
-	{
-		SelectNPC( pszName );
-	}
+	SelectNPC( MAKE_STRING( bms_debug_npc_targetname.GetString() ) );
 }
 
 CBlackMesaNPCDebugSystem::CBlackMesaNPCDebugSystem( char const *name ) : CAutoGameSystemPerFrame( name )

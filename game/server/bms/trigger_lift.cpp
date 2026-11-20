@@ -42,11 +42,7 @@ public:
 
 		for ( int i = 0; i < m_hTouchingEntities.Count(); i++ )
 		{
-			CBaseEntity *pEntity = m_hTouchingEntities[i];
-			if ( !pEntity )
-				continue;
-
-			if ( pEntity->GetAbsVelocity().z > m_flClampSpeed )
+			if ( !m_hTouchingEntities[i] || m_hTouchingEntities[i]->GetAbsVelocity().z > m_flClampSpeed )
 				continue;
 
 			if ( !m_hTouchingEntities[i]->IsPlayer() && m_hTouchingEntities[i]->VPhysicsGetObject() )

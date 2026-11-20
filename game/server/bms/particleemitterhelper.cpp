@@ -66,23 +66,21 @@ void CParticleEmitterHelper::TurnOff( float flDelay )
 
 void CParticleEmitterHelper::CreateEmitter()
 {
-	if ( m_hEmitter )
-		return;
-
-	m_hEmitter = CBaseEntity::CreateNoSpawn( "info_particle_system", vec3_origin, vec3_angle );
 	if ( !m_hEmitter )
 	{
-		Warning( "Unable to create info_particle_system\n" );
-		return;
-	}
+		m_hEmitter = CBaseEntity::CreateNoSpawn( "info_particle_system", vec3_origin, vec3_angle );
+		if ( m_hEmitter )
+		{
+			m_hEmitter->KeyValue( "start_active", "0" );
+			m_hEmitter->KeyValue( "effect_name", STRING( m_strParticleName ) );
+			m_hEmitter->Spawn();
+			m_hEmitter->Activate();
 
-	m_hEmitter->KeyValue( "start_active", "0" );
-	m_hEmitter->KeyValue( "effect_name", STRING( m_strParticleName ) );
-	m_hEmitter->Spawn();
-	m_hEmitter->Activate();
-
-	if ( m_hEmitter )
-	{
-		m_hEmitter->AcceptInput( "Stop", m_hEmitter, m_hEmitter, variant_t(), 0 );
+			TurnOff( 0 );
+		}
+		else
+		{
+			Warning( "Unable to create info_particle_system\n" );
+		}
 	}
 }

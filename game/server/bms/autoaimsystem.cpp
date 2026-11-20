@@ -117,19 +117,25 @@ float CAutoAimGameSystem::GetAutoAimScore( const Vector &vecSrc, const Vector &v
 	}
 
 	float flRadius = pTarget->GetAutoAimRadius() * flScale;
-	float flRadiusSqr = Square( flRadius );
 	float flDistSqr = vecDiff.LengthSqr();
+	float flRadiusSqr = flRadius * flRadius;
 
 	float flScore = 0.0f;
 	if ( flDistSqr <= flRadiusSqr )
 	{
 		flScore = 1.0f - ( flDistSqr / flRadiusSqr );
 	}
+	else
+	{
+		flScore = 0.0f;
+	}
 
 	if ( sk_autoaim_debug.GetInt() == 2 )
 	{
-		bool bValid = flScore > 0.0f;
-		NDebugOverlay::Circle( vecTarget, flRadius, bValid ? 255 : 50, bValid ? 255 : 50, bValid ? 0 : 50, 255, true, 0.0f );
+		int r = ( flScore > 0.0f ) ? 255 : 50;
+		int g = ( flScore > 0.0f ) ? 255 : 50;
+		int b = ( flScore > 0.0f ) ? 0 : 50;
+		NDebugOverlay::Circle( vecTarget, flRadius, r, g, b, 255, true, 0.0f );
 	}
 
 	return flScore;
