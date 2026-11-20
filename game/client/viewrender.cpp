@@ -3691,7 +3691,18 @@ void CRendering3dView::SetupRenderablesList( int viewID )
 		setupInfo.m_nDetailBuildFrame = m_pMainView->BuildWorldListsNumber();	//
 		setupInfo.m_pRenderList = m_pRenderablesList;
 		setupInfo.m_bDrawDetailObjects = g_pClientMode->ShouldDrawDetailObjects() && r_DrawDetailProps.GetInt();
-		setupInfo.m_bDrawTranslucentObjects = (viewID != VIEW_SHADOW_DEPTH_TEXTURE);
+		if ( m_bCSMView )
+		{
+			extern ConVar cl_csm_translucent_shadows;
+			setupInfo.m_bDrawTranslucentObjects = cl_csm_translucent_shadows.GetBool();
+		}
+		else
+		{
+			setupInfo.m_bDrawTranslucentObjects = (viewID != VIEW_SHADOW_DEPTH_TEXTURE);
+		}
+		setupInfo.m_bCSMView = m_bCSMView;
+		setupInfo.m_pCSMVolumeCuller = m_pCSMVolumeCuller;
+#line 3695
 
 		setupInfo.m_vecRenderOrigin = origin;
 		setupInfo.m_vecRenderForward = CurrentViewForward();
