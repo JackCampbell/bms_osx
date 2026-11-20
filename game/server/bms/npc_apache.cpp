@@ -121,6 +121,7 @@ public:
 	void InputBlindfireOff( inputdata_t &inputdata );
 	void CreateWarningLight( int iLight, const char *pszAttachment );
 	void UpdateWarningLights( int iLevel );
+	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
 	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
 	void AttemptToFire9mm();
 
@@ -399,7 +400,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		if ( !HasSpawnFlags( 1 << 18 ) )
 		{
 			Vector damageDir = dmgInfo.GetDamageForce();
-			VectorNormalize( damageDir );
+			damageDir.NormalizeInPlace();
 			ApplyAbsVelocityImpulse( damageDir * 500.0f );
 
 			Vector vecRight;
@@ -452,15 +453,15 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 				switch ( m_nBossStage )
 				{
 				case 1:
-					m_OnBossStage1.FireOutput( dmgInfo.GetAttacker(), this );
+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
 					flHealth = sk_apache_boss_stage_1_health.GetFloat();
 					break;
 				case 2:
-					m_OnBossStage2.FireOutput( dmgInfo.GetAttacker(), this );
+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
 					flHealth = sk_apache_boss_stage_2_health.GetFloat();
 					break;
 				case 3:
-					m_OnBossStage3.FireOutput( dmgInfo.GetAttacker(), this );
+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
 					flHealth = sk_apache_boss_stage_3_health.GetFloat();
 					break;
 				default:
@@ -970,33 +971,7 @@ void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
 
 	// Fire the rest of the bullets at objects around the player
 	CBaseEntity *ppNearbyTargets[16];
-	int nActualTargets = 0;
-
-	CBaseEntity *pEnts[256];
-	Vector radius( 150, 150, 150 );
-	const Vector &vecSource = GetEnemy()->WorldSpaceCenter();
-
-	int numEnts = UTIL_EntitiesInBox( pEnts, 256, vecSource - radius, vecSource+radius, 0 );
-
-	for ( int i = 0; i < numEnts; i++ )
-	{
-		if ( pEnts[i] == NULL )
-			continue;
-
-		if ( nActualTargets >= 16 )
-			break;
-
-		if ( pEnts[i] == GetEnemy() )
-			continue;
-
-		// See if it's a good target candidate
-		if ( FClassnameIs( pEnts[i], "prop_dynamic" ) || 
-			 FClassnameIs( pEnts[i], "prop_physics" ) || 
-			 FClassnameIs( pEnts[i], "physics_prop" ) )
-		{
-			ppNearbyTargets[nActualTargets++] = pEnts[i];
-		}
-	}
+	int nActualTargets = BuildMissTargetList( 16, ppNearbyTargets );
 
 	// Randomly sort it...
 	int i;
@@ -1008,6 +983,7 @@ void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
 
 	// Just shoot where we're facing
 	float flConeDegrees = m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat();
+	int nBurstCount = sk_apache_burst_interval.GetInt();
 	float flSinConeDegrees = sinf( flConeDegrees * 0.5f * (3.14f / 180.0f) );
 	Vector vecSpread( flSinConeDegrees, flSinConeDegrees, flSinConeDegrees );
 
@@ -1015,14 +991,14 @@ void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
 	int nDesiredHitCount = (int)(((float)( m_nMaxBurstHits - m_nBurstHits ) / (float)m_nRemainingBursts) + 0.5f);
 	int nNearbyTargetCount = 0;
 	int nPlayerShotCount = 0;
-	for ( i = sk_apache_burst_interval.GetInt() - 1; --i >= 0; )
+	for ( i = nBurstCount - 1; --i >= 0; )
 	{
 		// Find something interesting around the enemy to shoot instead of just missing.
 		if ( nActualTargets > nNearbyTargetCount )
 		{
 			ppNearbyTargets[nNearbyTargetCount]->CollisionProp()->RandomPointInBounds( Vector(.25, .25, .25), Vector(.75, .75, .75), &info.m_vecDirShooting );
 			info.m_vecDirShooting -= vBasePos;
-			VectorNormalize( info.m_vecDirShooting );
+			info.m_vecDirShooting.NormalizeInPlace();
 			info.m_vecSpread = VECTOR_CONE_PRECALCULATED;
 			info.m_flDistance = MAX_COORD_RANGE;
 			info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
@@ -1392,4 +1368,37 @@ BEGIN_DATADESC( CNPC_Apache )	// base CAI_BaseHelicopter
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( npc_apache, CNPC_Apache );	// sizeof 4300
+
+inline int CNPC_Apache::BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates )
+{
+	int numMissCandidates = 0;
+
+	CBaseEntity *pEnts[256];
+	Vector radius( 150, 150, 150 );
+	const Vector &vecSource = GetEnemy()->WorldSpaceCenter();
+
+	int numEnts = UTIL_EntitiesInBox( pEnts, 256, vecSource - radius, vecSource+radius, 0 );
+
+	for ( int i = 0; i < numEnts; i++ )
+	{
+		if ( pEnts[i] == NULL )
+			continue;
+
+		if ( numMissCandidates >= nCount )
+			break;
+
+		if ( pEnts[i] == GetEnemy() )
+			continue;
+
+		// See if it's a good target candidate
+		if ( FClassnameIs( pEnts[i], "prop_dynamic" ) || 
+			 FClassnameIs( pEnts[i], "prop_physics" ) || 
+			 FClassnameIs( pEnts[i], "physics_prop" ) )
+		{
+			ppMissCandidates[numMissCandidates++] = pEnts[i];
+		}
+	}
+
+	return numMissCandidates;
+}
 
