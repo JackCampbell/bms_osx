@@ -416,8 +416,8 @@ public:
 	virtual bool	ShouldSuppressRagdollCreation( C_BaseAnimating *pRagdoll, eBlackMesaRagdollType type );
 	virtual void	AddRagdoll( C_BaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 	{
-		RagdollList_t &list = m_Ragdolls[type];
 		RemoveRagdoll( pRagdoll, type );
+		RagdollList_t &list = m_Ragdolls[type];
 		m_iRagdollCount++;
 		list.AddToTail( pRagdoll );
 	}
@@ -463,15 +463,10 @@ public:
 		float flFrameTime = flCurTime - m_flLastUpdateTime;
 		float flFPS;
 		if ( flFrameTime > 0.0f )
-		{
-			m_flLastUpdateTime = flCurTime;
 			flFPS = 1.0f / flFrameTime;
-		}
 		else
-		{
 			flFPS = 60.0f;
-			m_flLastUpdateTime = flCurTime;
-		}
+		m_flLastUpdateTime = flCurTime;
 
 		if ( m_flFPS > 23.0f && flFPS < 15.0f )
 		{
@@ -538,14 +533,15 @@ public:
 
 		if ( g_debug_ragdoll_removal.GetBool() )
 		{
-			engine->Con_NPrintf( 20, "Ragdoll Manager [CLIENT]\n" );
-			engine->Con_NPrintf( 21, "%d simulated\n", m_iSimulatedRagdollCount );
-			engine->Con_NPrintf( 22, "%d count\n", m_iRagdollCount );
-			engine->Con_NPrintf( 23, "%d removed\n", m_iRemovedThisFrame );
+			int iLine = 20;
+			engine->Con_NPrintf( iLine++, "Ragdoll Manager [CLIENT]\n" );
+			engine->Con_NPrintf( iLine++, "%d simulated\n", m_iSimulatedRagdollCount );
+			engine->Con_NPrintf( iLine++, "%d count\n", m_iRagdollCount );
+			engine->Con_NPrintf( iLine++, "%d removed\n", m_iRemovedThisFrame );
 
 			for ( int i = 0; i < BLACKMESA_RAGDOLL_TYPE_COUNT; i++ )
 			{
-				engine->Con_NPrintf( 24 + i, "%d [%s]\n", m_Ragdolls[i].Count(), s_szDebugRagdollNames[i] );
+				engine->Con_NPrintf( iLine++, "%d [%s]\n", m_Ragdolls[i].Count(), s_szDebugRagdollNames[i] );
 			}
 		}
 	}
@@ -572,20 +568,18 @@ public:
 		Vector vecAbsMins = vMins + origin;
 		Vector vecAbsMaxs = vMaxs + origin;
 
-		if ( FrustumCache()->IsValid() )
-		{
-			Frustum_t frustum = FrustumCache()->m_Frustums[0];
-			bool bCulled = R_CullBox( vecAbsMins, vecAbsMaxs, frustum );
-			if ( bCulled )
-			{
-				if ( !g_debug_ragdoll_removal.GetBool() )
-					return true;
+		if ( !FrustumCache()->IsValid() )
+			return false;
 
+		Frustum_t frustum = FrustumCache()->m_Frustums[0];
+		if ( R_CullBox( vecAbsMins, vecAbsMaxs, frustum ) )
+		{
+			if ( g_debug_ragdoll_removal.GetBool() )
+			{
 				debugoverlay->AddBoxOverlay( origin, vMins, vMaxs, QAngle( 0, 0, 0 ), 0, 255, 0, 16, 5 );
 				debugoverlay->AddLineOverlay( origin, origin + Vector( 0, 0, 64 ), 0, 255, 0, true, 5 );
 			}
-
-			return bCulled;
+			return true;
 		}
 
 		return false;
@@ -600,30 +594,25 @@ public:
 		int iMaxRagdollCount = m_iMaxRagdolls;
 		if ( g_RagdollLVManager.IsLowViolence() )
 		{
-			iMaxRagdollCount = 0;
 			bKeepActiveRagdolls = false;
+			iMaxRagdollCount = 0;
 		}
-		else
+		else if ( iMaxRagdollCount == -1 )
 		{
-			if ( iMaxRagdollCount == -1 )
+			if ( !bUseGlobalMax )
+				iMaxRagdollCount = g_pRagdolMaxByType[iType]->GetInt();
+			else
+				iMaxRagdollCount = g_ragdoll_maxcount.GetInt();
+		}
+
+		if ( iMaxRagdollCount > 0 && fabs( 1.0 - m_flFramerateMultiplier ) > 0.01 )
+		{
+			if ( list.Count() && g_debug_ragdoll_removal.GetBool() && C_BasePlayer::GetLocalPlayer() )
 			{
-				if ( bUseGlobalMax )
-					iMaxRagdollCount = g_ragdoll_maxcount.GetInt();
-				else
-					iMaxRagdollCount = g_pRagdolMaxByType[iType]->GetInt();
+				engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
 			}
 
-			if ( iMaxRagdollCount > 0 && fabs( 1.0 - m_flFramerateMultiplier ) > 0.01 )
-			{
-				if ( list.Count() && g_debug_ragdoll_removal.GetBool() && C_BasePlayer::GetLocalPlayer() )
-				{
-					engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
-				}
-
-				iMaxRagdollCount = RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier );
-				if ( iMaxRagdollCount < 1 )
-					iMaxRagdollCount = 1;
-			}
+			iMaxRagdollCount = Max( RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ), 1 );
 		}
 
 		if ( list.Count() <= iMaxRagdollCount )
@@ -651,20 +640,22 @@ public:
 
 			C_BaseAnimating *pRagdoll = list[i].Get();
 			IPhysicsObject *pObject = pRagdoll->VPhysicsGetObject();
-			if ( pObject && !pObject->IsAsleep() )
+			if ( pObject )
 			{
-				m_iSimulatedRagdollCount++;
+				if ( !pObject->IsAsleep() )
+					m_iSimulatedRagdollCount++;
 			}
 
 			if ( ShouldRemoveThisRagdoll( list[i] ) )
 			{
-				RetireRagdoll( list, i );
+				list[i]->m_iHealth = 0;
+				m_iRagdollCount--;
+				m_iRemovedThisFrame++;
+				list[i]->SUB_Remove();
+				list.Remove( i );
 			}
 
-			if ( list.Count() <= iMaxRagdollCount )
-				return;
-
-			if ( m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
+			if ( list.Count() <= iMaxRagdollCount || m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
 				return;
 		}
 
@@ -675,9 +666,9 @@ public:
 			players.AddToTail( pLocalPlayer );
 		}
 
-		for ( i = list.Head(); i != list.InvalidIndex() && list.Count() > iMaxRagdollCount; i = next )
+		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
 		{
-			if ( m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
+			if ( list.Count() <= iMaxRagdollCount || m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
 				break;
 
 			next = list.Next( i );
@@ -685,17 +676,14 @@ public:
 			C_BaseAnimating *pRagdoll = list[i].Get();
 			IPhysicsObject *pObject = pRagdoll->VPhysicsGetObject();
 
-			if ( bKeepActiveRagdolls )
+			if ( !bKeepActiveRagdolls || ( !pRagdoll->GetEffectEntity() && ( !pObject || pObject->IsAsleep() ) ) )
 			{
-				//Just ignore it until we're done burning/dissolving.
-				if ( pRagdoll->GetEffectEntity() )
-					continue;
-
-				if ( pObject && !pObject->IsAsleep() )
-					continue;
+				list[i]->m_iHealth = 0;
+				m_iRagdollCount--;
+				m_iRemovedThisFrame++;
+				list[i]->SUB_Remove();
+				list.Remove( i );
 			}
-
-			RetireRagdoll( list, i );
 		}
 	}
 
@@ -767,8 +755,8 @@ bool CBlackMesaRagdollManager::ShouldSuppressRagdollCreation( C_BaseAnimating *p
 
 	cplane_t plane;
 	VectorIRotate( m_ViewPlane.normal, matrix, plane.normal );
-	plane.dist = m_ViewPlane.dist * DotProduct( plane.normal, plane.normal );
-	plane.dist -= DotProduct( plane.normal, vecInvTranslation );
+	float nx = plane.normal.x, nz = plane.normal.z, ny = plane.normal.y;
+	plane.dist = m_ViewPlane.dist * ( ny * ny + nz * nz + nx * nx ) - ( nx * vecInvTranslation.x + nz * vecInvTranslation.z + ny * vecInvTranslation.y );
 	plane.type = PLANE_ANYX;
 	plane.signbits = SignbitsForPlane( &plane );
 

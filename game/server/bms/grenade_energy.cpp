@@ -43,6 +43,7 @@ public:
 	CBaseEntity		*GetTarget( void );
 	void			DetonateTrackThinkNIHI( void );
 	void			InputSetTarget( inputdata_t &inputdata );
+	inline void		InitAssociatedEffects( void );
 
 private:
 	EHANDLE			m_hTarget;
@@ -144,7 +145,7 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 {
 	ConVarRef sk_nihi_ballz2_activation_delay( "sk_nihi_ballz2_activation_delay" );
 
-	if ( m_nDetenatorID == DETENATOR_ELECTRIC_BALL_2 )
+	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_2 )
 	{
 		DevMsg( "CGrenade_Energy::Init  NIHI BALL Init >> Holding \n" );
 		m_fTimeToActivateNihiBallz = gpGlobals->curtime + sk_nihi_ballz2_activation_delay.GetFloat();
@@ -162,7 +163,7 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 
 	AddEffects( EF_NOSHADOW | EF_NORECEIVESHADOW );
 
-	if ( m_nDetenatorID == DETENATOR_ELECTRIC_BALL_LARGE || m_nDetenatorID == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE || GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE_2 )
 	{
 		SetDamage( sk_detenator_energy_plr_dmg.GetFloat() * 4.0f );
 		m_flDamageRadius = sk_detenator_energy_plr_dmg_radius.GetFloat() * 2.0f;
@@ -186,24 +187,17 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 	m_nDamageType = DMG_SHOCK;
 	SetRenderMode( kRenderEnvironmental );
 
-	if ( m_nDetenatorID == DETENATOR_ELECTRIC_BALL_LARGE || m_nDetenatorID == DETENATOR_ELECTRIC_BALL_LARGE_2 )
-	{
-		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
-	}
-	else
-	{
-		DispatchParticleEffect( "grenade_energy_trail", PATTACH_ABSORIGIN_FOLLOW, this );
-	}
-
-	EmitSound( "npc_sounds_alien_controller.Grenade.Loop" );
+	InitAssociatedEffects();
 }
 
 void CGrenade_Energy::DetonateTrackThinkNIHI( void )
 {
 	if ( gpGlobals->curtime > m_fTimeToActivateNihiBallz )
 	{
+		CBaseCombatCharacter *pOwner = m_pOwnerDelayed;
 		DevMsg( "CGrenade_Energy::Init  NIHI BALL DELAYED INIT_Movement \n" );
-		BaseClass::Init( m_vecVelocityWhenActive, m_angularVelocityWhenActive, m_pOwnerDelayed );
+		BaseClass::Init( m_vecVelocityWhenActive, m_angularVelocityWhenActive, pOwner );
+#line 207
 		AddEffects( EF_NOSHADOW | EF_NORECEIVESHADOW );
 		SetThink( &CBlackMesaBaseDetonator::DetonateTrackThink );
 	}
@@ -215,10 +209,15 @@ void CGrenade_Energy::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
-	if ( m_pfnThink != static_cast< BASEPTR >( &CBlackMesaBaseDetonator::DetonateTrackThink ) )
-		return;
+	if ( m_pfnThink == static_cast< BASEPTR >( &CBlackMesaBaseDetonator::DetonateTrackThink ) )
+	{
+		InitAssociatedEffects();
+	}
+}
 
-	if ( m_nDetenatorID == DETENATOR_ELECTRIC_BALL_LARGE || m_nDetenatorID == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+inline void CGrenade_Energy::InitAssociatedEffects( void )
+{
+	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE || GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE_2 )
 	{
 		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
 	}

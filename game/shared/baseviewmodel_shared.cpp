@@ -602,6 +602,7 @@ BEGIN_NETWORK_TABLE_NOBASE(CBaseViewModel, DT_BaseViewModel)
 #if !defined( INVASION_DLL ) && !defined( INVASION_CLIENT_DLL )
 	RecvPropArray(RecvPropFloat(RECVINFO(m_flPoseParameter[0]) ), m_flPoseParameter ),
 #endif
+	RecvPropArray3( RECVINFO_ARRAY( m_ModulationColors ), RecvPropInt( RECVINFO( m_ModulationColors[0] ), 0, RecvProxy_IntToColor32 ) ),
 #endif
 END_NETWORK_TABLE()
 

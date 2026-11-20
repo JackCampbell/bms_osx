@@ -4,51 +4,51 @@
   "own_funcs": 26829,
   "own_bytes": 7467601,
   "old_named": 19486,
-  "new_named": 25808,
+  "new_named": 25841,
   "old_pct_bytes": 74.3,
-  "new_pct_bytes": 96.1,
+  "new_pct_bytes": 96.3,
   "old_pct_bytes_high": 39.9,
-  "new_pct_bytes_high": 78.9,
-  "changed": 1139,
-  "wrong_proven": 780,
+  "new_pct_bytes_high": 79.6,
+  "changed": 1143,
+  "wrong_proven": 806,
   "classes": {
-   "added-proven": 3476,
+   "added-proven": 3543,
    "same-clone-number": 701,
-   "same": 17646,
-   "added": 2902,
-   "renamed-proven": 759,
-   "dropped": 35,
-   "renamed": 324,
-   "dropped-name-moved": 18,
+   "same": 17642,
+   "added": 2862,
+   "renamed-proven": 788,
+   "dropped": 32,
+   "renamed": 305,
+   "dropped-name-moved": 15,
    "dropped-by-correction": 3
   },
   "class_bytes": {
-   "added-proven": 979328,
+   "added-proven": 1003083,
    "same-clone-number": 161600,
-   "same": 5098962,
-   "added": 684403,
-   "renamed-proven": 142808,
-   "dropped": 27240,
-   "renamed": 111518,
-   "dropped-name-moved": 4583,
+   "same": 5095668,
+   "added": 667925,
+   "renamed-proven": 170008,
+   "dropped": 24750,
+   "renamed": 90583,
+   "dropped-name-moved": 4102,
    "dropped-by-correction": 2173
   },
   "old_label_check_vs_proven": {
-   "high:agree": 9630,
-   "medium:agree": 2591,
-   "medium:wrong": 221,
-   "high:wrong": 264,
-   "low:wrong": 274,
-   "low:agree": 654
+   "high:agree": 9632,
+   "medium:agree": 2597,
+   "medium:wrong": 230,
+   "high:wrong": 269,
+   "low:wrong": 289,
+   "low:agree": 657
   },
   "post": {
    "corr-removed": 8,
-   "corr-agrees": 110,
-   "corr-applied": 33,
-   "corr-moved-away": 4,
-   "thunk-same": 1805,
+   "corr-agrees": 114,
+   "corr-applied": 112,
+   "corr-moved-away": 22,
+   "thunk-same": 1806,
    "thunk-renamed": 52,
-   "thunk-target-unnamed": 6,
+   "thunk-target-unnamed": 5,
    "thunk-added": 5,
    "alias-skipped": 464
   },
@@ -92,6 +92,22 @@
     "round3": "_ZN17CFlashlightEffect11LightOffNewEv",
     "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x53adc0",
+    "correction": "_ZN16C_ParticleSystem11StartEffectEv",
+    "source": "hand.tsv: bms-client-r2 s21 (bms-client-notes.md): c_particle_system.o 1400 B strict-exact (moves ClientThink to 0x53b950)",
+    "round3": "_ZN16C_ParticleSystem11ClientThinkEv",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x6519f0",
+    "correction": "_ZN15CHudVoiceStatus22GetVar_show_voice_iconEPN4vgui5PanelE",
+    "source": "hand.tsv: bms-client-r2 s21 (bms-client-notes.md): hud_voicestatus.o 23 B strict-exact (Crowbar CPanelAnimationVar order)",
+    "round3": "_ZN15CHudVoiceStatus18GetVar_show_avatarEPN4vgui5PanelE",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
    }
   ]
  },
@@ -100,52 +116,52 @@
   "own_funcs": 18012,
   "own_bytes": 5657157,
   "old_named": 16409,
-  "new_named": 17163,
+  "new_named": 17197,
   "old_pct_bytes": 90.8,
-  "new_pct_bytes": 93.7,
+  "new_pct_bytes": 93.8,
   "old_pct_bytes_high": 51.9,
-  "new_pct_bytes_high": 69.8,
-  "changed": 265,
-  "wrong_proven": 204,
+  "new_pct_bytes_high": 70.7,
+  "changed": 279,
+  "wrong_proven": 237,
   "classes": {
    "same-clone-number": 588,
-   "same": 15556,
-   "added-proven": 494,
-   "added": 288,
-   "renamed": 46,
-   "renamed-proven": 191,
-   "dropped": 15,
-   "dropped-name-moved": 7,
-   "dropped-by-correction": 6
+   "same": 15542,
+   "added-proven": 540,
+   "added": 281,
+   "renamed": 30,
+   "renamed-proven": 216,
+   "dropped-by-correction": 7,
+   "dropped-name-moved": 14,
+   "dropped": 12
   },
   "class_bytes": {
    "same-clone-number": 122913,
-   "same": 4912376,
-   "added-proven": 131693,
-   "added": 38498,
-   "renamed": 41799,
-   "renamed-proven": 54329,
-   "dropped": 5083,
-   "dropped-name-moved": 954,
-   "dropped-by-correction": 36
+   "same": 4902713,
+   "added-proven": 144367,
+   "added": 30371,
+   "renamed": 21995,
+   "renamed-proven": 86728,
+   "dropped-by-correction": 65,
+   "dropped-name-moved": 709,
+   "dropped": 2367
   },
   "old_label_check_vs_proven": {
-   "high:agree": 10727,
-   "medium:agree": 1349,
+   "high:agree": 10720,
+   "medium:agree": 1353,
    "low:agree": 358,
-   "low:wrong": 73,
-   "high:wrong": 76,
-   "medium:wrong": 42
+   "low:wrong": 84,
+   "high:wrong": 81,
+   "medium:wrong": 51
   },
   "post": {
-   "corr-agrees": 45,
-   "corr-removed": 6,
-   "corr-applied": 29,
-   "corr-moved-away": 4,
-   "thunk-same": 499,
+   "corr-agrees": 47,
+   "corr-removed": 7,
+   "corr-applied": 85,
+   "corr-moved-away": 13,
+   "thunk-same": 500,
    "thunk-renamed": 29,
    "thunk-added": 6,
-   "thunk-target-unnamed": 3,
+   "thunk-target-unnamed": 2,
    "alias-skipped": 458
   },
   "conflicts": [
@@ -164,6 +180,14 @@
     "round3": "_ZL20snd_dumpclientsoundsRK8CCommand",
     "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x2d69a0",
+    "correction": "_ZN13CEngineClient11DecayLightsEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-engine-r3 0e6e729a0): cdll_engine_int.o 36 B (was CAI_SystemHook::LevelShutdownPreEntity)",
+    "round3": "_ZN14CAI_SystemHook22LevelShutdownPreEntityEv",
+    "round3_method": "srv-pool",
+    "why": "byte-proven round-3 name differs"
    }
   ]
  },
@@ -176,13 +200,13 @@
   "old_pct_bytes": 79.5,
   "new_pct_bytes": 95.1,
   "old_pct_bytes_high": 59.3,
-  "new_pct_bytes_high": 85.6,
+  "new_pct_bytes_high": 85.7,
   "changed": 172,
   "wrong_proven": 118,
   "classes": {
    "same": 6716,
-   "added": 547,
-   "added-proven": 1036,
+   "added": 533,
+   "added-proven": 1050,
    "dropped": 18,
    "renamed": 36,
    "renamed-proven": 115,
@@ -191,8 +215,8 @@
   },
   "class_bytes": {
    "same": 2115890,
-   "added": 124624,
-   "added-proven": 312761,
+   "added": 121900,
+   "added-proven": 315485,
    "dropped": 2379,
    "renamed": 11897,
    "renamed-proven": 49313,
@@ -208,13 +232,23 @@
    "medium:wrong": 16
   },
   "post": {
-   "corr-applied": 20,
-   "corr-moved-away": 3,
+   "corr-applied": 34,
+   "corr-moved-away": 7,
+   "corr-agrees": 2,
    "thunk-same": 24,
    "thunk-target-unnamed": 1,
    "alias-skipped": 628
   },
-  "conflicts": []
+  "conflicts": [
+   {
+    "addr": "0x206640",
+    "correction": "_ZN12HybridButtonC2EPN4vgui5PanelEPKcPKwS2_S4_",
+    "source": "hand.tsv: symbols-corrections.md (bms-gameui-basemod 83e3544f5): verified strict on obj_gbm1/HybridButton.o (swapped with 0x206fe0)",
+    "round3": "_ZN12HybridButtonC2EPN4vgui5PanelEPKcS4_S2_S4_",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
  },
  "GameUI2": {
   "module": "GameUI2",
@@ -413,39 +447,40 @@
   "own_funcs": 607,
   "own_bytes": 136868,
   "old_named": 500,
-  "new_named": 582,
+  "new_named": 583,
   "old_pct_bytes": 86.4,
   "new_pct_bytes": 99.7,
   "old_pct_bytes_high": 77.1,
-  "new_pct_bytes_high": 92.8,
-  "changed": 8,
-  "wrong_proven": 5,
+  "new_pct_bytes_high": 93.0,
+  "changed": 9,
+  "wrong_proven": 7,
   "classes": {
-   "renamed": 3,
-   "same": 480,
+   "renamed-proven": 7,
+   "same": 479,
    "added": 28,
-   "added-proven": 54,
+   "added-proven": 55,
    "same-clone-number": 12,
-   "renamed-proven": 5
+   "renamed": 2
   },
   "class_bytes": {
-   "renamed": 484,
-   "same": 115463,
+   "renamed-proven": 894,
+   "same": 115306,
    "added": 4931,
-   "added-proven": 13211,
+   "added-proven": 13256,
    "same-clone-number": 1702,
-   "renamed-proven": 614
+   "renamed": 361
   },
   "old_label_check_vs_proven": {
+   "high:wrong": 4,
+   "medium:wrong": 1,
    "high:agree": 164,
    "medium:agree": 16,
    "low:agree": 7,
-   "low:wrong": 2,
-   "high:wrong": 3
+   "low:wrong": 2
   },
   "post": {
-   "corr-applied": 4,
-   "corr-moved-away": 1,
+   "corr-applied": 7,
+   "corr-moved-away": 2,
    "thunk-same": 11
   },
   "conflicts": [
@@ -477,87 +512,104 @@
   "new_pct_bytes": 98.0,
   "old_pct_bytes_high": 75.7,
   "new_pct_bytes_high": 93.6,
-  "changed": 36,
-  "wrong_proven": 35,
+  "changed": 34,
+  "wrong_proven": 33,
   "classes": {
-   "same": 767,
+   "same": 769,
    "added": 28,
    "added-proven": 66,
    "same-clone-number": 30,
-   "renamed-proven": 27,
+   "renamed-proven": 25,
    "renamed": 1,
    "dropped-name-moved": 8
   },
   "class_bytes": {
-   "same": 229822,
+   "same": 230286,
    "added": 4090,
    "added-proven": 22447,
    "same-clone-number": 5035,
-   "renamed-proven": 3992,
+   "renamed-proven": 3528,
    "renamed": 7,
    "dropped-name-moved": 502
   },
   "old_label_check_vs_proven": {
    "high:agree": 295,
-   "medium:agree": 33,
+   "medium:agree": 35,
    "high:wrong": 9,
    "low:agree": 9,
    "low:wrong": 4,
-   "medium:wrong": 14
+   "medium:wrong": 12
   },
   "post": {
    "corr-agrees": 90,
    "corr-bulk-skipped": 45,
-   "corr-applied": 25,
+   "corr-applied": 27,
    "corr-moved-away": 9,
    "thunk-same": 11
   },
-  "conflicts": []
+  "conflicts": [
+   {
+    "addr": "0x35510",
+    "correction": "_ZN10CUtlBufferC1Eiii",
+    "source": "hand.tsv: symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-launcher.bytes.map CUtlRBTree::Find",
+    "round3": "_ZNK10CUtlRBTreeI10CUtlStringiPFbRKS0_S2_E10CUtlMemoryI15UtlRBTreeNode_tIS0_iEiEE4FindES2_",
+    "round3_method": "lane-fix:dedicated-launcher.bytes.map",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x35600",
+    "correction": "_ZN17CUtlInplaceBufferC1Eiii",
+    "source": "hand.tsv: symbols-corrections.md (bms-small-r2 5519e61fb): restores CUtlInplaceBuffer(int,int,int) over stale dedicated-launcher.bytes.map CUtlBufferC2 so 0x35510 gets both C1/C2 aliases",
+    "round3": "_ZN10CUtlBufferC2Eiii",
+    "round3_method": "lane-fix:dedicated-launcher.bytes.map",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
  },
  "filesystem_stdio": {
   "module": "filesystem_stdio",
   "own_funcs": 2321,
   "own_bytes": 652175,
   "old_named": 1704,
-  "new_named": 1861,
+  "new_named": 1868,
   "old_pct_bytes": 82.6,
-  "new_pct_bytes": 87.9,
+  "new_pct_bytes": 88.2,
   "old_pct_bytes_high": 54.7,
-  "new_pct_bytes_high": 81.1,
+  "new_pct_bytes_high": 81.5,
   "changed": 61,
-  "wrong_proven": 55,
+  "wrong_proven": 57,
   "classes": {
-   "same": 1547,
+   "same": 1548,
    "added": 73,
-   "added-proven": 101,
-   "same-clone-number": 96,
-   "renamed-proven": 42,
-   "dropped-name-moved": 13,
-   "dropped": 4,
+   "added-proven": 105,
+   "same-clone-number": 95,
+   "renamed-proven": 45,
+   "dropped-name-moved": 12,
+   "dropped": 2,
    "renamed": 2
   },
   "class_bytes": {
-   "same": 495193,
+   "same": 495230,
    "added": 1278,
-   "added-proven": 35487,
-   "same-clone-number": 30152,
-   "renamed-proven": 10669,
-   "dropped-name-moved": 1902,
-   "dropped": 710,
+   "added-proven": 36936,
+   "same-clone-number": 29966,
+   "renamed-proven": 11328,
+   "dropped-name-moved": 1853,
+   "dropped": 249,
    "renamed": 177
   },
   "old_label_check_vs_proven": {
    "high:agree": 808,
-   "medium:agree": 102,
-   "low:agree": 77,
+   "medium:agree": 103,
+   "low:agree": 79,
    "high:wrong": 10,
-   "medium:wrong": 13,
-   "low:wrong": 19
+   "medium:wrong": 12,
+   "low:wrong": 23
   },
   "post": {
-   "corr-agrees": 381,
+   "corr-agrees": 382,
    "corr-bulk-skipped": 255,
-   "corr-applied": 98,
+   "corr-applied": 111,
    "corr-moved-away": 68,
    "thunk-same": 153,
    "thunk-renamed": 79,
@@ -565,7 +617,40 @@
    "thunk-added": 418,
    "alias-skipped": 30
   },
-  "conflicts": []
+  "conflicts": [
+   {
+    "addr": "0x85e90",
+    "correction": "mkdir",
+    "source": "hand.tsv: symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-filesystem_stdio.bytes.map V_strncat",
+    "round3": "_Z9V_strncatPcPKcmi",
+    "round3_method": "lane-fix:dedicated-filesystem_stdio.bytes.map",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x99950",
+    "correction": "_ZN10CUtlString5ClearEv",
+    "source": "hand.tsv: symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-filesystem_stdio.bytes.map CUtlString::~CUtlString",
+    "round3": "_ZN10CUtlStringD2Ev",
+    "round3_method": "lane-fix:dedicated-filesystem_stdio.bytes.map",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0xb5770",
+    "correction": "_ZN20CCustomBase32Encoder6EncodeEPKhjPcj",
+    "source": "hand.tsv: symbols-corrections.md (bms-small-r2 5519e61fb): overrides stale dedicated-filesystem_stdio.bytes.map CCustomHexEncoder::Encode",
+    "round3": "_ZN17CCustomHexEncoder6EncodeEPKhjPcj",
+    "round3_method": "lane-fix:dedicated-filesystem_stdio.bytes.map",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0x860c0",
+    "correction": "_Z16StrLessSensitiveRKPKcS2_",
+    "source": "hand.tsv: symbols-corrections.md (bms-tier-r3 d9c5a8126): exact CStringPool stringpool.o layout (overrides stale dedicated-filesystem_stdio.bytes.map StrLess)",
+    "round3": "_Z7StrLessRKPKcS2_",
+    "round3_method": "lane-fix:dedicated-filesystem_stdio.bytes.map",
+    "why": "byte-proven round-3 name differs"
+   }
+  ]
  },
  "shaderapidx9": {
   "module": "shaderapidx9",
@@ -617,46 +702,44 @@
   "own_funcs": 3222,
   "own_bytes": 1287306,
   "old_named": 2914,
-  "new_named": 3180,
+  "new_named": 3181,
   "old_pct_bytes": 65.8,
   "new_pct_bytes": 98.3,
   "old_pct_bytes_high": 29.3,
-  "new_pct_bytes_high": 67.4,
+  "new_pct_bytes_high": 67.5,
   "changed": 30,
-  "wrong_proven": 20,
+  "wrong_proven": 21,
   "classes": {
    "added-proven": 201,
    "same": 2834,
    "added": 69,
    "dropped-by-correction": 2,
    "same-clone-number": 50,
-   "renamed-proven": 17,
+   "renamed-proven": 18,
    "renamed": 9,
-   "dropped-name-moved": 1,
-   "dropped": 1
+   "dropped-name-moved": 1
   },
   "class_bytes": {
    "added-proven": 168164,
-   "same": 815889,
+   "same": 815781,
    "added": 260970,
    "dropped-by-correction": 10931,
    "same-clone-number": 5507,
-   "renamed-proven": 13438,
+   "renamed-proven": 14367,
    "renamed": 871,
-   "dropped-name-moved": 108,
-   "dropped": 821
+   "dropped-name-moved": 108
   },
   "old_label_check_vs_proven": {
    "medium:agree": 458,
    "high:agree": 802,
    "low:agree": 73,
-   "medium:wrong": 5,
+   "medium:wrong": 6,
    "low:wrong": 9,
    "high:wrong": 3
   },
   "post": {
    "corr-agrees": 234,
-   "corr-applied": 18,
+   "corr-applied": 20,
    "corr-moved-away": 4,
    "corr-removed": 3,
    "thunk-same": 13,
@@ -700,6 +783,14 @@
     "correction": "_ZN10CUtlVectorIPN19hsl_filmgrain_pass112CShaderParamE10CUtlMemoryIS2_iEED2Ev",
     "source": "render-stdshader_dx9.fix",
     "round3": "_ZN10CUtlVectorIPN14HDRSelectRange12CShaderParamE10CUtlMemoryIS2_iEED1Ev",
+    "round3_method": "cref-exact",
+    "why": "byte-proven round-3 name differs"
+   },
+   {
+    "addr": "0xef6b0",
+    "correction": "_ZN10Sprite_DX97CShader26SetSpriteCommonShadowStateEjPP12IMaterialVar",
+    "source": "render-stdshader_dx9.fix",
+    "round3": "_ZN10Sprite_DX97CShader26SetSpriteCommonShadowStateEj",
     "round3_method": "cref-exact",
     "why": "byte-proven round-3 name differs"
    }

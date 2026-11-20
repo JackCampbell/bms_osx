@@ -10,7 +10,9 @@
 #include "particles_new.h"
 #include "networkstringtable_clientdll.h"
 #include "tier0/vprof.h"
-
+#include "datacache/iprecachesystem.h"
+#include "view.h"
+#line 14
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -28,9 +30,12 @@ public:
 	void PreDataUpdate( DataUpdateType_t updateType );
 	void PostDataUpdate( DataUpdateType_t updateType );
 	void ClientThink( void );
+	void OnDataChanged( DataUpdateType_t updateType );
 
 protected:
-	bool		m_bUnknown68c;
+	void StartEffect( void );
+
+	bool		m_bStartEffect;
 	bool		m_bOrientationFollowsViewer;
 	int			m_iEffectIndex;
 	int			m_nStopType;
@@ -40,7 +45,13 @@ protected:
 
 	enum { kMAXCONTROLPOINTS = 63 }; ///< actually one less than the total number of cpoints since 0 is assumed to be me
 
-	
+	enum
+	{
+		STOP_NORMAL = 0,
+		STOP_DESTROY_IMMEDIATELY,
+		NUM_STOP_TYPES
+	};
+
 	EHANDLE		m_hControlPointEnts[kMAXCONTROLPOINTS];
 	//	SendPropArray3( SENDINFO_ARRAY3(m_iControlPointParents), SendPropInt( SENDINFO_ARRAY(m_iControlPointParents), 3, SPROP_UNSIGNED ) ),
 	unsigned char m_iControlPointParents[kMAXCONTROLPOINTS];
@@ -72,6 +83,8 @@ END_RECV_TABLE();
 // Purpose: 
 //-----------------------------------------------------------------------------
 C_ParticleSystem::C_ParticleSystem()
+	: m_bStartEffect( false )
+	, m_bOrientationFollowsViewer( false )
 {
 	m_bWeatherEffect = false;
 }
@@ -99,8 +112,7 @@ void C_ParticleSystem::PostDataUpdate( DataUpdateType_t updateType )
 	{
 		if ( m_bActive )
 		{
-			// Delayed here so that we don't get invalid abs queries on level init with active particle systems
-			SetNextClientThink( gpGlobals->curtime );
+			m_bStartEffect = true;
 		}
 	}
 	else
@@ -109,13 +121,20 @@ void C_ParticleSystem::PostDataUpdate( DataUpdateType_t updateType )
 		{
 			if ( m_bActive )
 			{
-				// Delayed here so that we don't get invalid abs queries on level init with active particle systems
-				SetNextClientThink( gpGlobals->curtime );
+				m_bStartEffect = true;
 			}
 			else
 			{
-						ParticleProp()->StopEmission();
-					}
+				switch ( m_nStopType )
+				{
+				case STOP_NORMAL:
+					ParticleProp()->StopEmission();
+					break;
+				case STOP_DESTROY_IMMEDIATELY:
+					ParticleProp()->StopEmissionAndDestroyImmediately();
+					break;
+				}
+			}
 		}
 	}
 }
@@ -123,7 +142,39 @@ void C_ParticleSystem::PostDataUpdate( DataUpdateType_t updateType )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void C_ParticleSystem::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
 void C_ParticleSystem::ClientThink( void )
+{
+	BaseClass::ClientThink();
+
+	if ( m_bStartEffect )
+	{
+		m_bStartEffect = false;
+		StartEffect();
+	}
+
+	if ( m_bOrientationFollowsViewer )
+	{
+		Vector vecRight = MainViewRight();
+		Vector vecUp = MainViewUp();
+		QAngle ang;
+		VectorAngles( -vecRight, -vecUp, ang );
+		SetLocalAngles( ang );
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void C_ParticleSystem::StartEffect( void )
 {
 	if ( m_bActive )
 	{
@@ -185,12 +236,15 @@ void C_ParticleSystem::ClientThink( void )
 //-----------------------------------------------------------------------------
 void ParticleEffectCallback( const CEffectData &data )
 {
+	g_pPrecacheSystem->EndLimitedResourceAccess();
+
 	if ( SuppressingParticleEffects() )
 		return; // this needs to be before using data.m_nHitBox, since that may be a serialized value that's past the end of the current particle system string table
 
-	const char *pszName = GetParticleSystemNameFromIndex( data.m_nHitBox );
+	// Don't crash if we're passed an invalid particle system
+	if ( data.m_nHitBox == 0 )
+		return;
 
-	CSmartPtr<CNewParticleEffect> pEffect = NULL;
 	if ( data.m_fFlags & PARTICLE_DISPATCH_FROM_ENTITY )
 	{
 		if ( data.m_hEntity.Get() )
@@ -203,19 +257,10 @@ void ParticleEffectCallback( const CEffectData &data )
 					pEnt->ParticleProp()->StopEmission();
 				}
 
-				Vector vOffset = vec3_origin;
-				ParticleAttachment_t iAttachType = (ParticleAttachment_t)data.m_nDamageType;
-				if ( iAttachType == PATTACH_ABSORIGIN_FOLLOW || iAttachType == PATTACH_POINT_FOLLOW || iAttachType == PATTACH_ROOTBONE_FOLLOW )
+				CUtlReference<CNewParticleEffect> pEffect = pEnt->ParticleProp()->CreatePrecached( data.m_nHitBox, (ParticleAttachment_t)data.m_nDamageType, data.m_nAttachmentIndex );
+				if ( pEffect && pEffect->IsValid() )
 				{
-					vOffset = data.m_vStart;
-				}
-
-				pEffect = pEnt->ParticleProp()->Create( pszName, iAttachType, data.m_nAttachmentIndex, vOffset );
-				AssertMsg2( pEffect.IsValid() && pEffect->IsValid(), "%s could not create particle effect %s",
-					C_BaseEntity::Instance( data.m_hEntity )->GetDebugName(), pszName );
-				if ( pEffect.IsValid() && pEffect->IsValid() )
-				{
-					if ( iAttachType == PATTACH_CUSTOMORIGIN )
+					if ( (ParticleAttachment_t)data.m_nDamageType == PATTACH_CUSTOMORIGIN )
 					{
 						pEffect->SetSortOrigin( data.m_vOrigin );
 						pEffect->SetControlPoint( 0, data.m_vOrigin );
@@ -230,34 +275,37 @@ void ParticleEffectCallback( const CEffectData &data )
 	}	
 	else
 	{
-		if ( GameRules() )
+		CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( data.m_nHitBox );
+		if ( pDef )
 		{
-			pszName = GameRules()->TranslateEffectForVisionFilter( "particles", pszName );
-		}
+			CUtlReference<CNewParticleEffect> pEffect = CNewParticleEffect::Create( NULL, pDef );
+			if ( pEffect && pEffect->IsValid() )
+			{
+				if ( pEffect->IsValid() )
+				{
+					pEffect->SetSortOrigin( data.m_vOrigin );
+					pEffect->SetControlPoint( 0, data.m_vOrigin );
+					pEffect->SetControlPoint( 1, data.m_vStart );
+					Vector vecForward, vecRight, vecUp;
+					AngleVectors( data.m_vAngles, &vecForward, &vecRight, &vecUp );
+					pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+				}
 
-		pEffect = CNewParticleEffect::Create( NULL, pszName );
-		if ( pEffect->IsValid() )
-		{
-			pEffect->SetSortOrigin( data.m_vOrigin );
-			pEffect->SetControlPoint( 0, data.m_vOrigin );
-			pEffect->SetControlPoint( 1, data.m_vStart );
-			Vector vecForward, vecRight, vecUp;
-			AngleVectors( data.m_vAngles, &vecForward, &vecRight, &vecUp );
-			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-		}
-	}
+				if ( data.m_bCustomColors )
+				{
+					pEffect->SetControlPoint( CUSTOM_COLOR_CP1, data.m_CustomColors.m_vecColor1 );
+					pEffect->SetControlPoint( CUSTOM_COLOR_CP2, data.m_CustomColors.m_vecColor2 );
+				}
 
-	if ( pEffect.IsValid() && pEffect->IsValid() )
-	{
-		if ( data.m_bCustomColors )
-		{
-			pEffect->SetControlPoint( CUSTOM_COLOR_CP1, data.m_CustomColors.m_vecColor1 );
-			pEffect->SetControlPoint( CUSTOM_COLOR_CP2, data.m_CustomColors.m_vecColor2 );
+				if ( data.m_bControlPoint1 )
+				{
+					pEffect->SetControlPoint( 1, data.m_ControlPoint1.m_vecOffset );
+				}
+			}
 		}
-
-		if ( data.m_bControlPoint1 )
+		else
 		{
-			pEffect->SetControlPoint( 1, data.m_ControlPoint1.m_vecOffset );
+			Warning( "StartParticleEffect:  Failed to find precached particle system for %d!!\n", data.m_nHitBox );
 		}
 	}
 }
@@ -278,9 +326,30 @@ void ParticleEffectStopCallback( const CEffectData &data )
 		C_BaseEntity *pEnt = C_BaseEntity::Instance( data.m_hEntity );
 		if ( pEnt )
 		{
-				pEnt->ParticleProp()->StopEmission();
+			if ( data.m_nHitBox > 0 )
+			{
+				if ( pEnt->IsWorld() )
+				{
+					if ( data.m_nHitBox > 0 )
+					{
+						CNewParticleEffect::RemoveParticleEffect( data.m_nHitBox );
+					}
+				}
+				else
+				{
+					CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( data.m_nHitBox );
+					if ( pDef )
+					{
+						pEnt->ParticleProp()->StopParticlesNamed( pDef->GetName(), true );
+					}
+				}
+			}
+			else
+			{
+				pEnt->ParticleProp()->StopEmission( NULL, true, true );
 			}
 		}
 	}
+}
 
 DECLARE_CLIENT_EFFECT( "ParticleEffectStop", ParticleEffectStopCallback );

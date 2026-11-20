@@ -79,7 +79,7 @@ CRagdollExplosionEnumerator::~CRagdollExplosionEnumerator()
 		// move expolsion center a bit down, so things fly higher 
 		tr.startpos.z -= 32.0f;
 
-		pModel->ImpactTrace( &tr, 0, DMG_BLAST, NULL );
+		pModel->ImpactTrace( &tr, force, DMG_BLAST, NULL );
 	}
 }
 
@@ -254,7 +254,7 @@ void C_TEExplosion::PostDataUpdate( DataUpdateType_t updateType )
 	AffectRagdolls();
 
 	// Filter out a water explosion
-	if ( UTIL_PointContents( m_vecOrigin ) & CONTENTS_WATER )
+	if ( UTIL_PointContents( m_vecOrigin, CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		WaterExplosionEffect().Create( m_vecOrigin, m_nMagnitude, m_fScale, m_nFlags );
 		return;

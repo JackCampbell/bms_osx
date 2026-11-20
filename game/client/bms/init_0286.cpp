@@ -328,10 +328,17 @@ void CBlackMesaDeathmatchMenu::UpdateButtons()
 	if ( !pPlayer || !g_pGameRules )
 		return;
 
-	if ( pAllowSpectators && pAllowSpectators->GetInt() )
-		m_pSpectateButton->SetVisible( true );
+	if ( pAllowSpectators )
+	{
+		if ( pAllowSpectators->GetInt() )
+			m_pSpectateButton->SetVisible( true );
+		else
+			m_pSpectateButton->SetVisible( false );
+	}
 	else
+	{
 		m_pSpectateButton->SetVisible( false );
+	}
 }
 
 void CBlackMesaDeathmatchMenu::OnThink()

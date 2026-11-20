@@ -97,7 +97,7 @@ protected:
 	CNetworkVar( float, m_flCharge );
 	CNetworkVar( int, m_iResetCounter );
 	CNetworkVar( int, m_iAdditonalObjectCaps );
-	CNetworkVar( bool, m_bOn );
+	CNetworkVar( unsigned char, m_bOn );
 	CNetworkVar( float, m_flChargeRate );
 };
 

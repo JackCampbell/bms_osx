@@ -424,33 +424,36 @@ void CTauBeam::DrawBeam( const trace_t &tr, const Vector &vecDir, float flCharge
 	if ( bInitialBeam && !input->CAM_IsThirdPerson() && C_BasePlayer::IsLocalPlayer( m_pPlayer ) && m_pPlayer->GetViewModel( 0, true ) )
 	{
 		CNewParticleEffect *pEffect = m_pPlayer->GetViewModel( 0, true )->ParticleProp()->Create( "tau_beam_view", PATTACH_CUSTOMORIGIN, 0 );
-		if ( !pEffect )
-			return;
+		if ( pEffect )
+		{
+			C_BaseAnimating::AutoAllowBoneAccess boneaccess( true, true );
 
-		C_BaseAnimating::AutoAllowBoneAccess boneaccess( true, true );
+			QAngle angAngles;
+			Vector vecOrigin;
+			int iAttachment = m_pPlayer->GetViewModel( 0, true )->LookupAttachment( "Fire02" );
+			m_pPlayer->GetViewModel( 0, true )->GetAttachment( iAttachment, vecOrigin, angAngles );
 
-		QAngle angAngles;
-		Vector vecOrigin;
-		int iAttachment = m_pPlayer->GetViewModel( 0, true )->LookupAttachment( "Fire02" );
-		m_pPlayer->GetViewModel( 0, true )->GetAttachment( iAttachment, vecOrigin, angAngles );
+			AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
 
-		AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
-
-		pEffect->SetControlPoint( 0, vecOrigin );
-		pEffect->SetControlPoint( 1, vecEnd );
-		pEffect->SetControlPoint( 2, Vector( 0.1f, flCharge, flCharge ) );
-		pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-		return;
+			pEffect->SetControlPoint( 0, vecOrigin );
+			pEffect->SetControlPoint( 1, vecEnd );
+			pEffect->SetControlPoint( 2, Vector( 0.1f, flCharge, flCharge ) );
+			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+		}
 	}
-
-	if ( m_pPlayer->GetActiveWeapon() )
+	else if ( m_pPlayer->GetActiveWeapon() )
 	{
 		const char *pszEffect = bSplitBeam ? "tau_wave" : "tau_beam";
 		CNewParticleEffect *pEffect = m_pPlayer->GetActiveWeapon()->ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
 		if ( pEffect )
 		{
-			VectorSubtract( vecEnd, vecStart, vecForward );
-			VectorNormalize( vecForward );
+			vecForward = vecEnd - vecStart;
+			float sqrlen = vecForward.y * vecForward.y + vecForward.z * vecForward.z + 1.0e-10f + vecForward.x * vecForward.x;
+			float invlen;
+			_SSE_RSqrtInline( sqrlen, &invlen );
+			vecForward.x *= invlen;
+			vecForward.y *= invlen;
+			vecForward.z *= invlen;
 			VectorVectors( vecForward, vecRight, vecUp );
 
 			pEffect->SetControlPoint( 0, vecStart );
@@ -537,10 +540,11 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 
 			Vector vecSplitDir = manipulator.ApplySpread( vecSpread );
 			Vector vecStart = tr.endpos + vecSplitDir * 20.0f;
+			Vector vecEnd = vecStart + vecSplitDir * 128.0f;
 
 			trace_t trSplit;
 			CTraceFilterTauBeamExclude filter( tr.m_pEnt, COLLISION_GROUP_NONE );
-			UTIL_TraceLine( vecStart, vecStart + vecSplitDir * 128.0f, TAU_BEAM_MASK, &filter, &trSplit );
+			UTIL_TraceLine( vecStart, vecEnd, TAU_BEAM_MASK, &filter, &trSplit );
 
 			ApplyDamage( trSplit, vecSplitDir, flCharge );
 
@@ -640,34 +644,36 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 		debugoverlay->AddLineOverlay( tr.startpos, tr.endpos, 0, 255, 0, true, 5.0f );
 	}
 
-	bool bPenetrated = false;
-	if ( tr.DidHit() && tr.DidHitWorld() )
+	if ( tr.DidHit() )
 	{
-		Vector vecStart = tr.endpos + vecDir * 2.0f;
-
-		trace_t trExit;
-		UTIL_TraceLine( vecStart, vecStart + vecDir * MAX_TRACE_LENGTH, TAU_BEAM_MASK, NULL, &trExit );
-
-		if ( developer.GetInt() > 1 )
+		if ( tr.DidHitWorld() )
 		{
-			debugoverlay->AddTextOverlay( trExit.startpos, 5.0f, "Trace #2.." );
-			debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
-		}
+			Vector vecStart = tr.endpos + vecDir * 2.0f;
 
-		float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
-		float flDepth = floor( ( tr.endpos - trExit.startpos ).Length() );
-		if ( flDepth <= flMaxDepth )
-		{
-			DrawImpact( trExit.startpos, trExit.plane.normal, flCharge );
+			trace_t trExit;
+			UTIL_TraceLine( vecStart, vecStart + vecDir * MAX_TRACE_LENGTH, TAU_BEAM_MASK, NULL, &trExit );
 
-			trace_t trSplit;
-			V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
-			ProgressBeam( trSplit, vecDir, flCharge, false, true );
-			bPenetrated = true;
+			if ( developer.GetInt() > 1 )
+			{
+				debugoverlay->AddTextOverlay( trExit.startpos, 5.0f, "Trace #2.." );
+				debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
+			}
+
+			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
+			float flDepth = floor( tr.endpos.DistTo( trExit.startpos ) );
+			if ( flDepth <= flMaxDepth )
+			{
+				DrawImpact( trExit.startpos, trExit.plane.normal, flCharge );
+
+				trace_t trSplit;
+				V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
+				ProgressBeam( trSplit, vecDir, flCharge, false, true );
+				return true;
+			}
 		}
 	}
 
-	return bPenetrated;
+	return false;
 }
 
 #endif // CLIENT_DLL

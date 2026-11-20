@@ -305,7 +305,7 @@ void CModelDetailFxWarmup::LevelInitPostEntity()
 DECLARE_CLIENT_EFFECT( "DetailModelFx", DetailModelFxCallback );
 DECLARE_CLIENT_EFFECT( "DetailModelFxClone", DetailModelFxCloneCallback );
 
-static ConCommand viewmodelfx( "viewmodelfx", CC_ViewModelFx, "", FCVAR_CHEAT );
+static ConCommand viewmodelfx( "viewmodelfx", CC_ViewModelFx, 0, FCVAR_CHEAT );
 
 ModelDetailFx::~ModelDetailFx()
 {
@@ -379,7 +379,8 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 
 void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 {
-	if ( IsViewModelHands() && cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+	if ( IsViewModelHands() )
+	if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
 	{
 		C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
 		if ( pWeapon && ApplyDetailFx( pWeapon ) )
@@ -434,5 +435,5 @@ bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 	}
 
 	g_DetailFxProxies.AddToTail( this );
-	return bFound;
+	return true;
 }

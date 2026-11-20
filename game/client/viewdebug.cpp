@@ -13,6 +13,10 @@
 #include "viewdebug.h"
 #include "smoke_fog_overlay.h"
 #include "materialsystem/imaterialvar.h"
+#include "c_env_cascade_light.h"
+extern ConVar cl_csm_debug_2d;
+extern ConVar cl_csm_debug_3d;
+#line 16
 
 #ifdef PORTAL
 //#include "C_Portal_Player.h"
@@ -67,7 +71,7 @@ public:
 		Frustum frustum;
 		CMatRenderContextPtr pRenderContext( materials );
 		render->Push3DView( pRenderContext, *this, 0, NULL, frustum );
-		BuildWorldRenderLists( this, true, true );
+		BuildWorldRenderLists( this, -1, true, 1 );
 		render->PopView( pRenderContext, frustum );
 		s_bCanAccessCurrentView = false;
 
@@ -524,6 +528,11 @@ void CDebugViewRender::Draw3DDebuggingInfo( const CViewSetup &view )
 
 	// Draw the line file used for debugging leaks
 	render->DrawLineFile();
+
+	if ( cl_csm_debug_3d.GetInt() )
+	{
+		g_CascadeLightManager.Draw3DDebugInfo();
+	}
 }
 
 
@@ -572,6 +581,11 @@ void CDebugViewRender::Draw2DDebuggingInfo( const CViewSetup &view )
 	{
 		int nSize = cl_shadowtextureoverlaysize.GetInt();
 		g_pClientShadowMgr->RenderShadowTexture( nSize, nSize );
+	}
+
+	if ( cl_csm_debug_2d.GetInt() )
+	{
+		g_CascadeLightManager.Draw2DDebugInfo();
 	}
 
 	const char *pDrawMaterial = cl_drawmaterial.GetString();

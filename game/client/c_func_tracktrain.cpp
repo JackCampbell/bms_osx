@@ -51,6 +51,8 @@ void C_FuncTrackTrain::OnDataChanged( DataUpdateType_t updateType )
 		m_flRadius = sqrt( vecOBBSize[nIndex1] * vecOBBSize[nIndex1] + vecOBBSize[nIndex2] * vecOBBSize[nIndex2] ) * 0.5f;
 		m_flLineLength = vecOBBSize[m_nLongAxis];
 	}
+
+	VPhysicsShadowDataChanged( updateType == DATA_UPDATE_CREATED, this );
 }
 
 

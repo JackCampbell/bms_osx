@@ -88,7 +88,41 @@ private:
 
 		float	m_flValue;
 		CUtlMap< int, float > m_Values;
+		void SetValue( int nKey, float flVal )
+		{
+			int i = m_Values.Find( nKey );
+			if ( m_Values.IsValidIndex( i ) )
+			{
+				m_Values[i] = flVal;
+			}
+			else
+			{
+				m_Values.Insert( nKey, flVal );
+			}
+		}
 		CUtlVector< PostProcessFade_t > m_Fades;
+	};
+
+	struct PostProcessMgr_t
+	{
+		FORCEINLINE PostProcessMgr_t()
+		{
+			Clear();
+		}
+
+		void Clear( void )
+		{
+			for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+			{
+				m_Channels[i].m_Fades.RemoveAll();
+				m_Channels[i].m_Values.RemoveAll();
+			}
+		}
+
+		PostProcessChannel_t &operator[]( int i ) { return m_Channels[i]; }
+		const PostProcessChannel_t &operator[]( int i ) const { return m_Channels[i]; }
+
+		PostProcessChannel_t m_Channels[BMS_POSTPROCESS_COUNT];
 	};
 
 	void			UpdatePickupFades( void );
@@ -100,7 +134,7 @@ private:
 	wchar_t			m_wszServerName[256];
 	wchar_t			m_wszMapName[256];
 	bool			m_bFading;
-	PostProcessChannel_t m_PostProcess[BMS_POSTPROCESS_COUNT];
+	PostProcessMgr_t m_PostProcess;
 	float			m_flGeigerRange;
 	float			m_flGeigerRangeCurrent;
 	float			m_flBatteryCCWeight;

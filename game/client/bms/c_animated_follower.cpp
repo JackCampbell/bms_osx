@@ -38,16 +38,15 @@ END_RECV_TABLE()
 //-----------------------------------------------------------------------------
 void C_AnimatedFollower::GetAimEntOrigin( IClientEntity *pAttachedTo, Vector *pAbsOrigin, QAngle *pAbsAngles )
 {
-	C_BaseEntity *pMoveParent = GetMoveParent();
-	if ( pMoveParent && pMoveParent->GetBaseAnimating() )
+	if ( !GetMoveParent() || !GetMoveParent()->GetBaseAnimating() )
 	{
-		matrix3x4_t parentBone, localTransform;
-		MatrixCopy( GetMoveParent()->GetBaseAnimating()->GetBone( m_nBone ), parentBone );
-		AngleMatrix( m_qAngleBoneLocalSpace, m_vOriginBoneLocalSpace, localTransform );
-		ConcatTransforms( parentBone, localTransform, GetBoneForWrite( 0 ) );
-		MatrixAngles( GetBone( 0 ), *pAbsAngles, *pAbsOrigin );
+		BaseClass::GetAimEntOrigin( pAttachedTo, pAbsOrigin, pAbsAngles );
 		return;
 	}
 
-	BaseClass::GetAimEntOrigin( pAttachedTo, pAbsOrigin, pAbsAngles );
+	matrix3x4_t parentBone, localTransform;
+	MatrixCopy( GetMoveParent()->GetBaseAnimating()->GetBone( m_nBone ), parentBone );
+	AngleMatrix( m_qAngleBoneLocalSpace, m_vOriginBoneLocalSpace, localTransform );
+	ConcatTransforms( parentBone, localTransform, GetBoneForWrite( 0 ) );
+	MatrixAngles( GetBone( 0 ), *pAbsAngles, *pAbsOrigin );
 }

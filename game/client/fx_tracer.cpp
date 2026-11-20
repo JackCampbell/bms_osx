@@ -14,8 +14,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar r_drawtracers( "r_drawtracers", "1", FCVAR_CHEAT );
-ConVar r_drawtracers_firstperson( "r_drawtracers_firstperson", "1", 0 );
+static ConVar r_drawtracers( "r_drawtracers", "1", FCVAR_CHEAT );
+static ConVar r_drawtracers_firstperson( "r_drawtracers_firstperson", "1", 0 );
 
 #define	TRACER_SPEED			5000 
 #define TRACER_START_OFFSET		24
@@ -30,29 +30,28 @@ C_BaseEntity *GetTracerEntity( const CEffectData &data )
 {
 	C_BaseEntity *pEnt = data.GetEntity();
 	C_BasePlayer *pPlayer = GetLocalOrObservedPlayer();
-	if ( !pEnt )
-		return pEnt;
-
-	C_BaseCombatWeapon *pWpn = pEnt->MyCombatWeaponPointer();
-	if ( !pWpn )
-		return pEnt;
-
-	if ( pWpn->IsCarriedByLocalPlayer() )
+	if ( pEnt )
 	{
-		C_BaseEntity *pOwner = pWpn->GetOwner();
-		if ( !pOwner || !pOwner->IsPlayer() )
-			return pEnt;
+		C_BaseCombatWeapon *pWpn = pEnt->MyCombatWeaponPointer();
+		if ( pWpn )
+		{
+			if ( pWpn->IsCarriedByLocalPlayer() )
+			{
+				pPlayer = ToBasePlayer( pWpn->GetOwner() );
+			}
+			else if ( pWpn->GetOwner() != pPlayer )
+			{
+				pPlayer = NULL;
+			}
 
-		pPlayer = static_cast< C_BasePlayer * >( pOwner );
+			if ( pPlayer )
+			{
+				C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
+				if ( pViewModel )
+					pEnt = pViewModel;
+			}
+		}
 	}
-	else if ( pWpn->GetOwner() != pPlayer || !pPlayer )
-	{
-		return pEnt;
-	}
-
-	C_BaseViewModel *pViewModel = pPlayer->GetViewModel( 0, true );
-	if ( pViewModel )
-		return pViewModel;
 
 	return pEnt;
 }
@@ -83,7 +82,7 @@ Vector GetTracerOrigin( const CEffectData &data )
 
 	Vector vecDir;
 	VectorSubtract( data.m_vOrigin, data.m_vStart, vecDir );
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 	VectorMA( vecStart, TRACER_START_OFFSET, vecDir, vecStart );
 
 	return vecStart;
@@ -128,17 +127,18 @@ void TracerCallback( const CEffectData &data )
 		foo[2] -= 0.5f;
 
 		FX_PlayerTracer( foo, (Vector&)data.m_vOrigin );
-		return;
 	}
-	
-	// Use default velocity if none specified
-	if ( !flVelocity )
+	else
 	{
-		flVelocity = TRACER_SPEED;
-	}
+		// Use default velocity if none specified
+		if ( !flVelocity )
+		{
+			flVelocity = TRACER_SPEED;
+		}
 
-	// Do tracer effect
-	FX_Tracer( (Vector&)vecStart, (Vector&)data.m_vOrigin, flVelocity, bWhiz );
+		// Do tracer effect
+		FX_Tracer( (Vector&)vecStart, (Vector&)data.m_vOrigin, flVelocity, bWhiz );
+	}
 }
 
 DECLARE_CLIENT_EFFECT( "Tracer", TracerCallback );
@@ -163,46 +163,37 @@ void ParticleTracerCallback( const CEffectData &data )
 			return;
 	}
 
-	Vector vecStart;
-	Vector vecEnd;
-
 	C_BaseEntity *pEntity = data.GetEntity();
+	Vector vecEnd;
 	if ( pEntity )
 	{
 		C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-		C_BaseViewModel *pViewModel = NULL;
-		C_BaseCombatWeapon *pWpn;
-		if ( pAnimating && pAnimating->IsViewModel() )
+		C_BaseViewModel *pViewModel = ( pAnimating && pAnimating->IsViewModel() ) ? static_cast< C_BaseViewModel * >( pAnimating ) : NULL;
+		C_BaseCombatWeapon *pWpn = pEntity->MyCombatWeaponPointer();
+		if ( pViewModel || pWpn )
 		{
-			pViewModel = static_cast< C_BaseViewModel * >( pAnimating );
-			pWpn = pEntity->MyCombatWeaponPointer();
-			vecStart = GetTracerOrigin( data );
+			Vector vecStart = GetTracerOrigin( data );
 			vecEnd = data.m_vOrigin;
-			FormatViewModelAttachment( vecStart, true );
+			if ( pViewModel )
+			{
+				FormatViewModelAttachment( vecStart, true );
+			}
+
+			DispatchParticleEffect( data.m_nHitBox, vecStart, vecEnd, vec3_angle );
+
+			// Don't make whiz sounds for our own shots
+			if ( pWpn && C_BasePlayer::IsLocalPlayer( pWpn->GetOwner() ) )
+				return;
+
+			if ( pViewModel && C_BasePlayer::IsLocalPlayer( pViewModel->GetOwner() ) )
+				return;
+
+			goto whiz;
 		}
-		else
-		{
-			pWpn = pEntity->MyCombatWeaponPointer();
-			if ( !pWpn )
-				goto notviewmodel;
-
-			vecStart = GetTracerOrigin( data );
-			vecEnd = data.m_vOrigin;
-		}
-
-		DispatchParticleEffect( data.m_nHitBox, vecStart, vecEnd, vec3_angle );
-
-		// Don't make whiz sounds for our own shots
-		if ( pWpn && C_BasePlayer::IsLocalPlayer( pWpn->GetOwner() ) )
-			return;
-
-		if ( pViewModel && C_BasePlayer::IsLocalPlayer( pViewModel->GetOwner() ) )
-			return;
 	}
-	else
+
 	{
-notviewmodel:
-		vecStart = GetTracerOrigin( data );
+		Vector vecStart = GetTracerOrigin( data );
 		vecEnd = data.m_vOrigin;
 
 		// Adjust view model tracers
@@ -221,15 +212,16 @@ notviewmodel:
 		// Create the particle effect
 		QAngle vecAngles;
 		Vector vecToEnd = vecEnd - vecStart;
-		VectorNormalize(vecToEnd);
+		VectorNormalize( vecToEnd );
 		VectorAngles( vecToEnd, vecAngles );
 		DispatchParticleEffect( data.m_nHitBox, vecStart, vecEnd, vecAngles );
 	}
 
+whiz:
 	if ( data.m_fFlags & TRACER_FLAG_WHIZ )
 	{
-		vecStart = data.m_vStart;
-		FX_TracerSound( vecStart, vecEnd, TRACER_TYPE_DEFAULT );	
+		Vector vecStart = data.m_vStart;
+		FX_TracerSound( vecStart, vecEnd, TRACER_TYPE_DEFAULT );
 	}
 }
 

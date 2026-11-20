@@ -258,23 +258,26 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 			if ( !pEnt )
 				break;
 
-			if ( !m_pLights[0] && cl_xort_light_on.GetBool() )
+			if ( !m_pLights[0] )
 			{
-				for ( int i = 0; i < 2; i++ )
+				if ( cl_xort_light_on.GetBool() )
 				{
-					m_pLights[i] = g_NewRenderer.CreateCodePointLight( 1 );
-					if ( m_pLights[i] )
+					for ( int i = 0; i < 2; i++ )
 					{
-						m_pLights[i]->m_bActive = false;
-						m_pLights[i]->m_nUnknown34[1] = 2;
-						m_pLights[i]->m_vecColor.x = GammaToLinearFullRange( cl_xort_light_col_R.GetFloat() / 255.0f );
-						m_pLights[i]->m_vecColor.y = GammaToLinearFullRange( cl_xort_light_col_G.GetFloat() / 255.0f );
-						m_pLights[i]->m_vecColor.z = GammaToLinearFullRange( cl_xort_light_col_B.GetFloat() / 255.0f );
-						m_pLights[i]->m_flMaxDist = cl_xort_light_intensity.GetFloat();
-						m_pLights[i]->m_flRange = cl_xort_light_range.GetFloat();
-						CodeLightStyle( m_pLights[i] ) = 0;
-						m_pLights[i]->m_nQualityLevel = 2;
-						g_NewRenderer.AddCodeLight( m_pLights[i] );
+						m_pLights[i] = g_NewRenderer.CreateCodePointLight( 1 );
+						if ( m_pLights[i] )
+						{
+							m_pLights[i]->m_bActive = false;
+							m_pLights[i]->m_nUnknown34[1] = 2;
+							m_pLights[i]->m_vecColor.x = GammaToLinearFullRange( cl_xort_light_col_R.GetFloat() / 255.0f );
+							m_pLights[i]->m_vecColor.y = GammaToLinearFullRange( cl_xort_light_col_G.GetFloat() / 255.0f );
+							m_pLights[i]->m_vecColor.z = GammaToLinearFullRange( cl_xort_light_col_B.GetFloat() / 255.0f );
+							m_pLights[i]->m_flMaxDist = cl_xort_light_intensity.GetFloat();
+							m_pLights[i]->m_flRange = cl_xort_light_range.GetFloat();
+							CodeLightStyle( m_pLights[i] ) = 0;
+							m_pLights[i]->m_nQualityLevel = 2;
+							g_NewRenderer.AddCodeLight( m_pLights[i] );
+						}
 					}
 				}
 			}
@@ -357,7 +360,7 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
 				Vector vecForward = vecEndPos - vecStart;
-				VectorNormalize( vecForward );
+				vecForward.NormalizeInPlace();
 
 				Vector vecRight, vecUp;
 				VectorVectors( vecForward, vecRight, vecUp );
@@ -442,9 +445,16 @@ DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
 void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( pAnimating && FClassnameIs( pAnimating, "npc_xort" ) )
+	if ( pAnimating )
 	{
-		SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+		if ( FClassnameIs( pAnimating, "npc_xort" ) )
+		{
+			SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+		}
+		else
+		{
+			SetFloatResult( 0.0f );
+		}
 	}
 	else
 	{

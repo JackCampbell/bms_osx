@@ -104,6 +104,8 @@ CGlowOverlay::CGlowOverlay()
 		m_Sprites[i].m_pMaterial	= NULL;
 	}
 
+	m_bUpdateObstruction = true;
+
 #ifdef PORTAL
 	for( int i = 0; i != MAX_PORTAL_RECURSIVE_VIEWS; ++i )
 	{
@@ -361,7 +363,8 @@ void CGlowOverlay::Draw( bool bCacheFullSceneState )
 
 	float flDot = vToGlow.Dot( CurrentViewForward() );
 
-	UpdateGlowObstruction( vToGlow, bCacheFullSceneState );
+	if ( m_bUpdateObstruction )
+		UpdateGlowObstruction( vToGlow, bCacheFullSceneState );
 	if( m_flGlowObstructionScale == 0 )
 		return;
 	

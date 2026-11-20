@@ -133,7 +133,7 @@ public:
 
 	virtual void PreRender ();
 	
-	void ComputeShadowDepthTextures( const CViewSetup &viewSetup, bool bSetup = false );
+	void ComputeShadowDepthTextures( const CViewSetup &viewSetup );
 	void RenderShadowBuffer( const CViewSetup &viewSetup, bool bViewModel );
 	void UnlockAllShadowDepthTextures();
 

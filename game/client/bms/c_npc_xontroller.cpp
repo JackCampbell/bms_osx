@@ -71,6 +71,8 @@ private:
 	Vector m_vecLightColor;
 	float m_flLightIntensity;
 	int m_nLightStyle;
+
+	friend class CMaterialProxyControllerCharge;
 };
 
 IMPLEMENT_CLIENTCLASS_DT( C_NPC_Xontroller, DT_NPC_Xontroller, CNPC_Xontroller )
@@ -113,14 +115,28 @@ public:
 void CMaterialProxyControllerCharge::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( pAnimating && FClassnameIs( pAnimating, "npc_xontroller" ) )
+	if ( pAnimating )
 	{
-		SetFloatResult( static_cast< C_NPC_Xontroller * >( pAnimating )->GetGlowFraction() );
+		if ( FClassnameIs( pAnimating, "npc_xontroller" ) )
+		{
+			C_NPC_Xontroller *pXontroller = static_cast< C_NPC_Xontroller * >( pAnimating );
+			float flMin = pXontroller->IsAlive() ? 0.0625f : 0.0f;
+			float flCurTime = gpGlobals->curtime;
+			float flFraction;
+			if ( pXontroller->m_bIsGlowing )
+				flFraction = flCurTime - pXontroller->m_flGlowChangeTime;
+			else
+				flFraction = ( pXontroller->m_flGlowChangeTime + XONTROLLER_GLOW_FADE_TIME ) - flCurTime;
+			flFraction /= XONTROLLER_GLOW_FADE_TIME;
+			if ( flFraction < flMin )
+				flFraction = flMin;
+			else if ( flFraction > 1.0f )
+				flFraction = 1.0f;
+			SetFloatResult( flFraction );
+			return;
+		}
 	}
-	else
-	{
-		SetFloatResult( 0.0f );
-	}
+	SetFloatResult( 0.0f );
 }
 
 void C_NPC_Xontroller::OnDataChanged( DataUpdateType_t updateType )

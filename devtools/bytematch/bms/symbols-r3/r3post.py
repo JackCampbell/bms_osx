@@ -143,7 +143,7 @@ def post(mod):
             continue
         if r.get('name') and norm(r['name']) == norm(n):
             st['corr-agrees'] += 1
-            if r['name'] != n:
+            if r['name'] != n or (src.startswith('hand.tsv') and r.get('confidence', 0) < 0.99):
                 set_name(r, n, max(r.get('confidence', 0), 0.99), 'lane-fix:' + src.split(':')[0], [f'name from {src}'])
             continue
         if src.endswith(BULK) and (proven(r) or any(r2.get('name') == n and proven(r2) for r2 in by.values())):

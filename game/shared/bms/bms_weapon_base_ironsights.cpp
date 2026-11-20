@@ -304,10 +304,21 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 					ToggleIronSights();
 				}
 			}
+#ifdef CLIENT_DLL
+			if ( !bSticky && ( pPlayer->m_afButtonReleased & IN_ATTACK2 ) )
+			{
+				if ( InIronsights() )
+				{
+					ToggleIronSights();
+				}
+			}
+#line 312
+#else
 			if ( !bSticky && ( pPlayer->m_afButtonReleased & IN_ATTACK2 ) && InIronsights() )
 			{
 				ToggleIronSights();
 			}
+#endif
 		}
 
 #ifndef CLIENT_DLL

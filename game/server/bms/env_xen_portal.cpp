@@ -57,7 +57,6 @@ public:
 		BaseClass::Spawn();
 
 		AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
-		DispatchUpdateTransmitState();
 
 		if ( !HasSpawnFlags( SF_XENPORTAL_NO_SOUND ) && m_iszSound != NULL_STRING )
 		{
@@ -94,14 +93,14 @@ public:
 	void InputPushPlayerAway( inputdata_t &inputdata )
 	{
 		CBasePlayer *pPlayer = AI_GetSinglePlayer();
-		if ( !pPlayer )
-			return;
-
-		Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
-		float flRadius = m_flSize + m_flSize;
-		float flDist = vecDir.NormalizeInPlace();
-		if ( flDist < flRadius && flDist >= 0.0f )
+		if ( pPlayer )
 		{
+			Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+			float flRadius = m_flSize + m_flSize;
+			float flDist = vecDir.NormalizeInPlace();
+			if ( flDist < 0.0f || flDist >= flRadius )
+				return;
+
 			if ( flDist <= 0.01f )
 			{
 				vecDir.z = 0.0f;
@@ -111,17 +110,18 @@ public:
 			}
 
 			float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
-			if ( flForce <= 0.0f )
-				return;
-
-			float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
-			if ( flDot <= 0.0f )
+			if ( flForce > 0.0f )
 			{
-				flForce -= flDot;
-			}
+				float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
+				if ( flDot <= 0.0f )
+				{
+					flForce -= flDot;
+				}
 
-			pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+				pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+			}
 		}
+#line 124
 	}
 
 	float			m_flSize;
@@ -319,12 +319,10 @@ public:
 		pChild->GetEnemies()->SetFreeKnowledgeDuration( 1.0f );
 		pChild->GetSenses()->Look( 1024 );
 
-		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) )
+		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) &&
+			 pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
 		{
-			if ( pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
-			{
-				pChild->SetEnemy( AI_GetSinglePlayer() );
-			}
+			pChild->SetEnemy( AI_GetSinglePlayer() );
 		}
 
 		if ( !pChild->GetEnemy() )
@@ -367,8 +365,7 @@ public:
 			{
 				Vector vecForward;
 				AngleVectors( pChild->GetAbsAngles(), &vecForward );
-				const Vector &vecOrigin = this->GetAbsOrigin();
-				vecTarget = vecOrigin + vecForward * m_flJumpDistance;
+				VectorMA( this->GetAbsOrigin(), m_flJumpDistance, vecForward, vecTarget );
 			}
 
 			Vector vecVelocity( 0, 0, 0 );
@@ -522,6 +519,12 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_portal_template, CEnv_XenPortalTemplate );
 
+#ifdef POSIX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalEffect ) == 904 );
+#endif
+#ifdef POSIX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalMaker ) == 1116 );
+#endif
+#ifdef POSIX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
+#endif

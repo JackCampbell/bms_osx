@@ -15,7 +15,7 @@ from lane import fm
 HERE = os.path.dirname(os.path.abspath(__file__))
 TREE = os.path.abspath(os.path.join(HERE, '../../../..'))
 OBJDUMP = '/opt/homebrew/opt/llvm/bin/llvm-objdump'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3c'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
 
 
 def ours(obj, rx):

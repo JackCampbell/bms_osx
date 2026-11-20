@@ -13,6 +13,7 @@
 #include "utlstring.h"
 #else
 #include "bm_mp_teamplay_gamerules.h"
+#include "c_bms_player.h"
 #endif
 #line 15
 
@@ -512,19 +513,14 @@ void CBlackMesaKillStreaks::LevelShutdownPreEntity( void )
 
 static void VoicePackChangedCallback( IConVar *var, const char *pOldValue, float flOldValue )
 {
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() && BlackMesaMPTeamplayGameRules() )
+	if ( BlackMesaMPTeamplayGameRules() )
 		return;
 
 	C_BaseEntity::SetAllowPrecache( true );
 
-	const char *pszDefault = bm_killstreaks_voice_pack_file.GetDefault();
-	ConVar *pConVar = (ConVar *)var;
-	if ( strcmp( pConVar->GetString(), pszDefault ) )
+	if ( strcmp( static_cast<ConVar *>( var )->GetString(), bm_killstreaks_voice_pack_file.GetDefault() ) && !s_BlackMesaKillStreaks.LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() ) )
 	{
-		if ( !s_BlackMesaKillStreaks.LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() ) )
-		{
-			pConVar->SetValue( pOldValue );
-		}
+		static_cast<ConVar *>( var )->SetValue( pOldValue );
 	}
 
 	C_BaseEntity::SetAllowPrecache( false );
@@ -548,42 +544,36 @@ CBlackMesaKillStreaks::CBlackMesaKillStreaks()
 
 void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
 {
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() || !bm_killstreaks_enabled.GetBool() || !event )
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+		return;
+	if ( !bm_killstreaks_enabled.GetBool() )
+		return;
+	if ( !event )
 		return;
 
-	if ( !strcmp( event->GetName(), "broadcast_killstreak" ) )
-	{
-		C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
-		int iPlayer = event->GetInt( "playerid" );
-		int iLocalPlayer = pLocalPlayer ? pLocalPlayer->GetUserID() : -1;
-		if ( iPlayer != -1 && bm_announcer.GetInt() != 2 )
+		if ( !strcmp( event->GetName(), "broadcast_killstreak" ) )
 		{
-			if ( bm_announcer.GetInt() != 1 || iPlayer != iLocalPlayer )
-				return;
+			C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+			int iPlayer = event->GetInt( "playerid" );
+			int iLocalPlayer = pLocalPlayer ? pLocalPlayer->GetUserID() : -1;
+			if ( iPlayer == -1 || bm_announcer.GetInt() == 2 || ( bm_announcer.GetInt() == 1 && iLocalPlayer == iPlayer ) )
+				m_SoundQueue.Insert( event->GetInt( "soundid" ) );
 		}
-	}
-	else if ( !strcmp( event->GetName(), "broadcast_teamsound" ) )
-	{
-		C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
-		if ( !pLocalPlayer )
-			return;
-
-		int iTeam = event->GetInt( "teamid" );
-		if ( iTeam != -2 && iTeam != pLocalPlayer->GetTeamNumber() )
-			return;
-	}
-	else if ( !strcmp( event->GetName(), "broadcast_playersound" ) )
-	{
-		if ( engine->GetLocalPlayer() != event->GetInt( "playerid" ) )
-			return;
-	}
-	else
-	{
-		return;
-	}
-
-	int iSound = event->GetInt( "soundid" );
-	m_SoundQueue.Insert( iSound );
+		else if ( !strcmp( event->GetName(), "broadcast_teamsound" ) )
+		{
+			C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+			if ( pLocalPlayer )
+			{
+				int iTeam = event->GetInt( "teamid" );
+				if ( iTeam == -2 || iTeam == pLocalPlayer->GetTeamNumber() )
+					m_SoundQueue.Insert( event->GetInt( "soundid" ) );
+			}
+		}
+		else if ( !strcmp( event->GetName(), "broadcast_playersound" ) )
+		{
+			if ( engine->GetLocalPlayer() == event->GetInt( "playerid" ) )
+				m_SoundQueue.Insert( event->GetInt( "soundid" ) );
+		}
 }
 
 #endif // CLIENT_DLL

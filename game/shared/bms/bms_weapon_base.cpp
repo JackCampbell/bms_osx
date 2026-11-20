@@ -263,10 +263,10 @@ void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max ) +
-			vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max ) -
-			GetAbsVelocity() +
-			vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
+		Vector vecAbsVel = GetAbsVelocity(), vecUpVel = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max );
+		Vector vecRightVel = vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max );
+		Vector vecFwdVel = vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
+		Vector vecVelocity = vecUpVel + vecRightVel - vecAbsVel + vecFwdVel;
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, pData->lifetime,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
@@ -315,13 +315,13 @@ void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pVie
 		}
 	}
 
-	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash )
+	if ( GetBlackMesaWpnData().m_bEjectBrassOnMuzzleflash && GetBlackMesaWpnData().m_szBrassEjectionModel[0] )
 	{
-		if ( GetBlackMesaWpnData().m_szBrassEjectionModel[0] && pViewModel->GetEjectBrassAttachment() >= 0 )
+		int iBrassAttachment = pViewModel->GetEjectBrassAttachment();
+		if ( iBrassAttachment >= 0 )
 		{
-			Vector vecOrigin;
-			QAngle angAngles;
-			if ( pViewModel->GetAttachment( pViewModel->GetEjectBrassAttachment(), vecOrigin, angAngles ) )
+			Vector vecOrigin; QAngle angAngles;
+			if ( pViewModel->GetAttachment( iBrassAttachment, vecOrigin, angAngles ) )
 			{
 				EjectShell( vecOrigin, angAngles, 1 );
 			}
@@ -334,11 +334,11 @@ void C_BlackMesaBaseWeapon::CreateMuzzleFlashLight( C_BaseAnimating *pEntity, in
 	if ( !pEntity || m_iMuzzleAttachment < 0 )
 		return;
 
-	QAngle angAngles;
 	Vector vecOrigin;
+	Vector vecForward;
+	QAngle angAngles;
 	pEntity->GetAttachment( iAttachment, vecOrigin, angAngles );
 
-	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
@@ -416,9 +416,9 @@ void C_BlackMesaBaseWeapon::EjectShell( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecVelocity = vecUp * random->RandomFloat( -30, 30 ) +
+		Vector vecVelocity = vecForward * random->RandomFloat( 130, 180 ) +
 			vecRight * random->RandomFloat( -30, 30 ) +
-			vecForward * random->RandomFloat( 130, 180 );
+			vecUp * random->RandomFloat( -30, 30 );
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, flLife,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
@@ -615,25 +615,25 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 		}
 	}
 
-	if ( GetOwner() == GetLocalOrObservedOrChasedPlayer() && !C_BasePlayer::ShouldDrawLocalPlayer() )
-	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( !pViewModel )
-			return;
-
-		DoViewModelMuzzleEffects( pViewModel );
-		if ( bDynamicLight )
-		{
-			CreateMuzzleFlashLight( pViewModel, pViewModel->GetMuzzleAttachment() );
-		}
-	}
-	else
+	if ( GetOwner() != GetLocalOrObservedOrChasedPlayer() || C_BasePlayer::ShouldDrawLocalPlayer() )
 	{
 		DoWorldModelMuzzleEffects();
 		if ( bDynamicLight )
 		{
 			CreateMuzzleFlashLight( this, m_iMuzzleAttachment );
 		}
+
+		return;
+	}
+
+	C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+	if ( !pViewModel )
+		return;
+
+	DoViewModelMuzzleEffects( pViewModel );
+	if ( bDynamicLight )
+	{
+		CreateMuzzleFlashLight( pViewModel, pViewModel->GetMuzzleAttachment() );
 	}
 }
 
@@ -698,13 +698,15 @@ bool CBlackMesaBaseWeapon::IsActivityAvailable( Activity activity )
 int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
 {
 #ifdef CLIENT_DLL
-	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer && IsLocalOrObservedPlayer( pPlayer ) )
+	if ( C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer() )
 	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( pViewModel )
-			return pViewModel->GetMuzzleAttachment();
+		if ( IsLocalOrObservedPlayer( pPlayer ) )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			return pViewModel ? pViewModel->GetMuzzleAttachment() : m_iMuzzleAttachment;
+		}
 	}
+#line 708
 #endif
 	return m_iMuzzleAttachment;
 }
@@ -955,26 +957,26 @@ void CBlackMesaBaseWeapon::Equip( CBaseCombatCharacter *pOwner )
 bool CBlackMesaBaseWeapon::Deploy( void )
 {
 #ifdef CLIENT_DLL
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
 	if ( !pPlayer )
 		return false;
 
-	m_flNextFidget = gpGlobals->curtime + RandomFloat( 10.0f, 25.0f );
+	ResetFidgetTime();
 	m_bReleasedAttack1Button = !( pPlayer->m_nButtons & IN_ATTACK );
 	m_bReleasedAttack2Button = !( pPlayer->m_nButtons & IN_ATTACK2 );
 	m_bHoldingAttack1Button = false;
 	m_bHoldingAttack2Button = false;
 	m_bIsLowered = false;
 
-	if ( !BaseClass::Deploy() )
-		return false;
-
-	if ( pPlayer->IsWeaponLowered() )
+	bool bRet = BaseClass::Deploy();
+	if ( bRet )
 	{
-		Lower();
+		if ( pPlayer->IsWeaponLowered() )
+		{
+			Lower();
+		}
 	}
-
-	return true;
+	return bRet;
 #else
 	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
 	if ( !pPlayer )
@@ -1114,6 +1116,21 @@ void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 
 FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
 {
+#ifdef CLIENT_DLL
+	int nNew;
+	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	{
+		flLastTime = gpGlobals->curtime;
+		nNew = 1;
+	}
+	else
+	{
+		nNew = nCount + 1;
+	}
+	nCount = nNew;
+	return limit.GetInt() >= nNew;
+#line 1125
+#else
 	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
 	{
 		flLastTime = gpGlobals->curtime;
@@ -1122,6 +1139,7 @@ FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const 
 
 	nCount++;
 	return nCount <= limit.GetInt();
+#endif
 }
 
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
@@ -1147,16 +1165,21 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
 	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
-	if ( pOwner && IsLocalOrObservedPlayer( pOwner ) )
+	if ( pOwner )
 	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( pViewModel )
+		if ( IsLocalOrObservedPlayer( pOwner ) )
 		{
-			iEntIndex = pViewModel->entindex();
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( pViewModel )
+			{
+				iEntIndex = pViewModel->entindex();
+			}
 		}
 	}
 
-	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, GetMuzzleAttachmentIndex(), true );
+	int iAttachment = GetMuzzleAttachmentIndex();
+	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, iAttachment, true );
+#line 1161
 #else
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();

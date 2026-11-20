@@ -150,17 +150,9 @@ Vector PointCameraScreenToWorldDir( const vrect_t &rect, C_PointCamera *pCamera 
 	VMatrix matInvViewProj;
 	MatrixInverseGeneral( pCamera->GetViewProjectionMatrix(), matInvViewProj );
 
-	const VMatrix &m = matInvViewProj;
-	float flInvNearW = 1.0f / ( m[3][0] * x + m[3][1] * y + m[3][3] );
-	float flInvFarW = 1.0f / ( m[3][0] * x + m[3][1] * y + m[3][2] + m[3][3] );
-
 	Vector vecNear, vecFar;
-	vecNear.x = ( m[0][0] * x + m[0][1] * y + m[0][3] ) * flInvNearW;
-	vecNear.y = ( m[1][0] * x + m[1][1] * y + m[1][3] ) * flInvNearW;
-	vecNear.z = ( m[2][0] * x + m[2][1] * y + m[2][3] ) * flInvNearW;
-	vecFar.x = ( m[0][0] * x + m[0][1] * y + m[0][2] + m[0][3] ) * flInvFarW;
-	vecFar.y = ( m[1][0] * x + m[1][1] * y + m[1][2] + m[1][3] ) * flInvFarW;
-	vecFar.z = ( m[2][0] * x + m[2][1] * y + m[2][2] + m[2][3] ) * flInvFarW;
+	matInvViewProj.V3Mul( Vector( x, y, 0.0f ), vecNear );
+	matInvViewProj.V3Mul( Vector( x, y, 1.0f ), vecFar );
 
 	Vector vecDir = vecFar - vecNear;
 	VectorNormalize( vecDir );

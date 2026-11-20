@@ -67,10 +67,7 @@ END_RECV_TABLE()
 
 void C_Item_Battery::CreateLightEffects( void )
 {
-	if ( !cl_battery_dlights.GetBool() )
-		return;
-
-	if ( g_pGameRules->IsMultiplayer() )
+	if ( !cl_battery_dlights.GetBool() || g_pGameRules->IsMultiplayer() )
 		return;
 
 	if ( !m_pLight )

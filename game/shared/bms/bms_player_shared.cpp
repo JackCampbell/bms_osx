@@ -798,8 +798,10 @@ void CBlackMesaPlayer::IncrementRecoil( const QAngle &angPunch, const QAngle &an
 #ifdef CLIENT_DLL
 	if ( !g_pGameRules->IsMultiplayer() || prediction->IsFirstTimePredicted() )
 	{
+		m_angRecoilSnap.x = angSnap.x;
+		m_angRecoilSnap.y = angSnap.y;
+		m_angRecoilSnap.z = 0.0f;
 		m_flRecoilSnapTime = 0.1f;
-		m_angRecoilSnap.Init( angSnap.x, angSnap.y, 0.0f );
 	}
 #endif
 #line 676
@@ -812,18 +814,21 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 		return;
 
 #ifdef CLIENT_DLL
-	if ( m_flRecoilSnapTime > FLT_EPSILON && IsLocalPlayer() )
+	if ( m_flRecoilSnapTime > FLT_EPSILON )
 	{
 		QAngle angView;
-		engine->GetViewAngles( angView );
-		if ( m_flRecoilSnapTime > FLT_EPSILON )
+		if ( IsLocalPlayer() )
 		{
-			float flDelta = Min( m_flRecoilSnapTime, gpGlobals->frametime );
-			m_flRecoilSnapTime -= flDelta;
-			angView[PITCH] += m_angRecoilSnap[PITCH] * flDelta * 10.0f;
-			angView[YAW] += m_angRecoilSnap[YAW] * flDelta * 10.0f;
+			engine->GetViewAngles( angView );
+			if ( m_flRecoilSnapTime > FLT_EPSILON )
+			{
+				float flDelta = Min( gpGlobals->frametime, m_flRecoilSnapTime );
+				angView[PITCH] += m_angRecoilSnap[PITCH] * ( flDelta * 10.0f );
+				angView[YAW] += m_angRecoilSnap[YAW] * ( flDelta * 10.0f );
+				m_flRecoilSnapTime -= flDelta;
+			}
+			engine->SetViewAngles( angView );
 		}
-		engine->SetViewAngles( angView );
 	}
 
 #endif
@@ -1046,6 +1051,12 @@ public:
 	DECLARE_CLASS( C_TEPlayerAnimEvent, C_BaseTempEntity );
 	DECLARE_CLIENTCLASS();
 
+	C_TEPlayerAnimEvent()
+	{
+		m_iEvent = 0;
+		m_nData = 0;
+	}
+
 	virtual void PostDataUpdate( DataUpdateType_t updateType )
 	{
 		C_BlackMesaPlayer *pPlayer = dynamic_cast< C_BlackMesaPlayer * >( m_hPlayer.Get() );
@@ -1187,10 +1198,12 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
 	m_bIsSprinting = false;
-	m_bSprintEnabled = true;
-	m_hLadder = NULL;
+	if ( !m_bSprintEnabled )
+		m_bSprintEnabled.GetForModify() = true;
+	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
-	m_bFlashlightEnabled = true;
+	if ( !m_bFlashlightEnabled )
+		m_bFlashlightEnabled.GetForModify() = true;
 	m_hDeathCamera = NULL;
 	m_nPlayerState = 4;
 
@@ -1229,7 +1242,7 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	}
 
 	m_hAutoAimTarget = NULL;
-	m_vecAutoAimPoint = vec3_origin;
+	m_vecAutoAimPoint.Init();
 	m_bAutoAimTarget = false;
 }
 

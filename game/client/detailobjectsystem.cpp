@@ -184,10 +184,9 @@ public:
 	virtual float *				GetRenderClipPlane() { return NULL; }
 	virtual int					GetSkin() { return 0; }
 	virtual void				RecordToolMessage() {}
-	virtual IMaterialVar		**GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
-
 	void GetColorModulation( float* color );
 	virtual float				GetColorModulationAlpha() { return 1.0f; }
+	virtual IMaterialVar		**GetMaterialVarsToColorModulatate( unsigned int &nCount ) { return NULL; }
 
 	// Computes the render angles for screen alignment
 	void ComputeAngles( void );
@@ -653,7 +652,7 @@ ClientRenderHandle_t& CDetailModel::RenderHandle()
 //-----------------------------------------------------------------------------
 bool CDetailModel::SetupBones( matrix3x4_t *pBoneToWorldOut, int nMaxBones, int boneMask, float currentTime )
 {
-	if (!m_pModel)
+	if ( !m_pModel || !pBoneToWorldOut )
 		return false;
 
 	// Setup our transform.
@@ -1479,7 +1478,7 @@ void CDetailObjectSystem::LevelInitPreEntity()
 		PrecacheMaterial( DETAIL_SPRITE_MATERIAL );
 		IMaterial *pMat = m_DetailSpriteMaterial;
 		// adjust for non-square textures (cropped)
-		float flRatio = (float)( pMat->GetMappingWidth() ) / pMat->GetMappingHeight();
+		float flRatio = (float)( pMat->GetMappingWidth() / pMat->GetMappingHeight() );
 		if ( flRatio > 1.0 )
 		{
 			for( int i = 0; i<m_DetailSpriteDict.Count(); i++ )

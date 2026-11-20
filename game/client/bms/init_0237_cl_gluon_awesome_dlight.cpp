@@ -186,11 +186,11 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
 {
-	float flInv = 1.0f - t;
-	float a = flInv * flInv;
-	float b = 2.0f * t * flInv;
-	float c = t * t;
-	return vecEnd * a + vecControl * b + vecStart * c;
+	float u = 1.0f - t;
+	return Vector(
+		u * u * vecEnd.x + 2.0f * u * t * vecControl.x + t * t * vecStart.x,
+		u * u * vecEnd.y + 2.0f * u * t * vecControl.y + t * t * vecStart.y,
+		u * u * vecEnd.z + 2.0f * u * t * vecControl.z + t * t * vecStart.z );
 }
 
 inline void AddGluonBeamNoise( Vector &vecPoint, float t, float flLength, const Vector &vecRight, const Vector &vecUp )
@@ -323,7 +323,7 @@ void C_Weapon_Gluon::WeaponPerformGluonTrace_DLL( Vector &vecForward, Vector &ve
 	float flFrameTime = gpGlobals->frametime;
 	float flNoiseX = m_EndNoiseX.Sample( flFrameTime );
 	float flNoiseY = m_EndNoiseY.Sample( flFrameTime );
-	vecForward += vecRight * ( vecSpread.x * flNoiseX ) + vecUp * ( vecSpread.y * flNoiseY );
+	vecForward = vecForward + vecRight * vecSpread.x * flNoiseX + vecUp * vecSpread.y * flNoiseY;
 }
 
 void C_Weapon_Gluon::KillEffect( CNewParticleEffect **ppEffect )
@@ -422,14 +422,13 @@ void C_Weapon_Gluon::ClientThink( void )
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
-	float flFrameTime = gpGlobals->frametime;
-	float flNoiseX = m_MiddleNoiseX.Sample( flFrameTime );
-	float flNoiseY = m_MiddleNoiseY.Sample( flFrameTime );
-
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
 	AngleVectors( angAim, NULL, &vecRight, &vecUp );
+	float flFrameTime = gpGlobals->frametime;
+	float flNoiseX = m_MiddleNoiseX.Sample( flFrameTime );
+	float flNoiseY = m_MiddleNoiseY.Sample( flFrameTime );
 	vecControl += vecRight * ( flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat() );
 	vecControl += vecUp * ( flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat() );
 

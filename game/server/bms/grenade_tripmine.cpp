@@ -132,19 +132,26 @@ bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, in
 	if ( pHandleEntity == m_pPassEnt )
 		return false;
 
-	if ( !pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
-		return false;
-
-	if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
-		return false;
-
-	if ( g_pGameRules->IsTeamplay() && BlackMesaMPTeamplayGameRules() )
+	if ( pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
 	{
-		if ( pEntity->IsPlayer() && m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
-			return m_pThrower->entindex() == pEntity->entindex();
+		if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
+			return false;
+
+		if ( g_pGameRules->IsTeamplay() && BlackMesaMPTeamplayGameRules() )
+		{
+			if ( pEntity->IsPlayer() )
+			{
+				if ( m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
+					return m_pThrower->entindex() == pEntity->entindex();
+				return true;
+			}
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
+#line 148
 }
 
 void CGrenade_Tripmine::TripmineDormantThink( void )
@@ -415,9 +422,9 @@ int CGrenade_Tripmine::OnTakeDamage( const CTakeDamageInfo &info )
 			}
 		}
 
-		if ( pAttacker && pThrower && pAttacker->GetTeamNumber() == pThrower->GetTeamNumber() )
+		if ( pAttacker && pThrower )
 		{
-			if ( pAttacker->entindex() != pThrower->entindex() )
+			if ( pAttacker->GetTeamNumber() == pThrower->GetTeamNumber() && pAttacker->entindex() != pThrower->entindex() )
 				return 0;
 		}
 	}

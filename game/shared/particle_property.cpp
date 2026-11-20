@@ -122,19 +122,13 @@ CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, Part
 // Purpose: Create a new particle system and attach it to our owner
 //-----------------------------------------------------------------------------
 static ConVar cl_particle_batch_mode( "cl_particle_batch_mode", "1" );
-CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
+CNewParticleEffect *CParticleProperty::Create( CParticleSystemDefinition *pDef, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
 {
-	if ( GameRules() )
-	{
-		pszParticleName = GameRules()->TranslateEffectForVisionFilter( "particles", pszParticleName );
-	}
-
 	int nBatchMode = cl_particle_batch_mode.GetInt();
-	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindParticleSystem( pszParticleName );
 	bool bRequestedBatch = ( nBatchMode == 2 ) || ( ( nBatchMode == 1 ) && pDef && pDef->ShouldBatch() ); 
 	if ( ( iAttachType == PATTACH_CUSTOMORIGIN ) && bRequestedBatch )
 	{
-		int iIndex = FindEffect( pszParticleName );
+		int iIndex = FindEffect( pDef->GetName() );
 		if ( iIndex >= 0 )
 		{
 			CNewParticleEffect *pEffect = m_ParticleEffects[iIndex].pParticleEffect.GetObject();
@@ -143,16 +137,9 @@ CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, Part
 		}
 	}
 
-	if ( !pDef )
-	{
-		AssertMsg( 0, "Attempting to create unknown particle system" );
-		Warning( "Attempting to create unknown particle system '%s' \n", pszParticleName );
-		return NULL;
-	}
-
 	int iIndex = m_ParticleEffects.AddToTail();
 	ParticleEffectList_t *newEffect = &m_ParticleEffects[iIndex];
-	newEffect->pParticleEffect = CNewParticleEffect::Create( m_pOuter, pDef );
+	newEffect->pParticleEffect = CNewParticleEffect::Create( m_pOuter, pDef, pDef->GetName() );
 
 	if ( !newEffect->pParticleEffect->IsValid() )
 	{
@@ -165,10 +152,35 @@ CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, Part
 
 	if ( m_pOuter )
 	{
-		m_pOuter->OnNewParticleEffect( pszParticleName, newEffect->pParticleEffect.GetObject() );
+		m_pOuter->OnNewParticleEffect( pDef->GetName(), newEffect->pParticleEffect.GetObject() );
 	}
 	
 	return newEffect->pParticleEffect.GetObject();
+}
+
+CNewParticleEffect *CParticleProperty::Create( const char *pszParticleName, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
+{
+	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindParticleSystem( pszParticleName );
+	if ( !pDef )
+	{
+		AssertMsg( 0, "Attempting to create unknown particle system" );
+		Warning( "Attempting to create unknown particle system '%s' \n", pszParticleName );
+		return NULL;
+	}
+
+	return Create( pDef, iAttachType, iAttachmentPoint, vecOriginOffset, matOffset );
+}
+
+CNewParticleEffect *CParticleProperty::CreatePrecached( int nPrecacheIndex, ParticleAttachment_t iAttachType, int iAttachmentPoint, Vector vecOriginOffset, matrix3x4_t *matOffset )
+{
+	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( nPrecacheIndex );
+	if ( !pDef )
+	{
+		AssertMsg( 0, "Attempting to create unknown particle system" );
+		return NULL;
+	}
+
+	return Create( pDef, iAttachType, iAttachmentPoint, vecOriginOffset, matOffset );
 }
 
 //-----------------------------------------------------------------------------

@@ -120,8 +120,7 @@ void CGrenade_RPG::IgniteThink( void )
 	Vector vecTarget;
 	CalculateTrackTargetPosition( vecTarget );
 
-	Vector vecDir = vecTarget - GetAbsOrigin();
-	VectorNormalize( vecDir );
+	Vector vecDir = ( vecTarget - GetAbsOrigin() ).Normalized();
 	SetAbsVelocity( vecDir * GetAbsVelocity().Length() );
 
 	CDisablePredictionFiltering disabler;

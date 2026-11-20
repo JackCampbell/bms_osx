@@ -1,0 +1,25 @@
+# Owner: bms-cb-weapons-r3
+# Target: game/shared/bms/hl_gamemovement.cpp (line count +0, 0 server line shift)
+# Verified:
+#   - client.so: CHL2GameMovement::LadderMove_HL1_Ladder() 0x2a8360 (1,984/1,984 B strict .r3f exact, 0 regressions; TU 62 15->16/16 FULL, TU 63 24/24 FULL)
+#   - server_srv.so: CHL2GameMovement::LadderMove_HL1_Ladder() 0x308ed0 (3,272/3,272 B strict exact, 0 regressions)
+--- a/game/shared/bms/hl_gamemovement.cpp
++++ b/game/shared/bms/hl_gamemovement.cpp
+@@ -47,7 +47,7 @@
+ 	// If I'm already moving on a ladder, use the previous ladder direction
+ 	if ( player->GetMoveType() == MOVETYPE_LADDER )
+ 	{
+-		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
++		wishdir = player->m_vecLadderNormal; wishdir = -wishdir;
+ 	}
+ 	else
+ 	{
+@@ -130,7 +130,7 @@
+ 			// Perpendicular in the ladder plane
+ 			VectorCopy( vec3_origin, tmp );
+ 			tmp[2] = 1;
+-			perp = tmp.Cross( pm.plane.normal );
++			CrossProduct( tmp, pm.plane.normal, perp );
+ 			VectorNormalize( perp );
+ 
+ 			// decompose velocity into ladder plane

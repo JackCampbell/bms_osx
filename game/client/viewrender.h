@@ -247,7 +247,7 @@ protected:
 
 	// Draws all opaque/translucent renderables in leaves that were rendered
 	void			DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool bDrawBrushesAndProps = true, bool bDrawEntities = true );
-	void			DrawTranslucentRenderables( bool bInSkybox, bool bShadowDepth );
+	void			DrawTranslucentRenderables( bool bInSkybox );
 
 	// Renders all translucent entities in the render list
 	void			DrawTranslucentRenderablesNoWorld( bool bInSkybox );
@@ -292,6 +292,8 @@ protected:
 	struct DelayedRefract_t
 	{
 		DelayedRefract_t() : m_pRenderable( NULL ), m_bUsesPowerOfTwoFB( false ), m_bUsesFullFB( false ), m_bTwoPass( false ) {}
+		DelayedRefract_t( IClientRenderable *pRenderable, bool bUsesPowerOfTwoFB, bool bUsesFullFB, bool bTwoPass )
+			: m_pRenderable( pRenderable ), m_bUsesPowerOfTwoFB( bUsesPowerOfTwoFB ), m_bUsesFullFB( bUsesFullFB ), m_bTwoPass( bTwoPass ) {}
 
 		IClientRenderable *m_pRenderable;
 		bool m_bUsesPowerOfTwoFB;
@@ -474,6 +476,7 @@ public:
 	}
 
 	void SetScopePostProcessActive( bool bActive ) { m_bScopePostProcessActive = bActive; }
+	void DrawUnderwaterOverlay( void );
 private:
 	int				m_BuildWorldListsNumber;
 
@@ -501,12 +504,10 @@ private:
 	IMaterial		*GetScreenOverlayMaterial( );
 	void			PerformScreenOverlay( int x, int y, int w, int h );
 
-	void DrawUnderwaterOverlay( void );
-
 	// Water-related methods
 	void			DrawWorldAndEntities( bool drawSkybox, const CViewSetup &view, int nClearFlags, ViewCustomVisibility_t *pCustomVisibility = NULL );
 
-	virtual void			ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData );
+	virtual void			ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData, bool bDrewMonitors = false );
 
 protected:
 	virtual void	UpdateCascadedShadows( const CViewSetup &view );
