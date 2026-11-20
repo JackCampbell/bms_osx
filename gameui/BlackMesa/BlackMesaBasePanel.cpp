@@ -147,25 +147,25 @@ void CBlackMesaBasePanel::PostChildPaint()
 	int wide, tall;
 	GetSize( wide, tall );
 
-	if ( m_iFadeImageID == -1 )
-		return;
-
-	float flHoldEnd = m_flFadeStartTime + m_flFadeOutTime;
-	float flFadeEnd = flHoldEnd + m_flFadeHoldTime;
-	float flAlpha = RemapValClamped( Plat_FloatTime(), flHoldEnd, flFadeEnd, 1.0f, 0.0f );
-
-	if ( flAlpha > FLT_EPSILON )
+	if ( m_iFadeImageID != -1 )
 	{
-		vgui::surface()->DrawSetColor( 255, 255, 255, flAlpha * 255.0f );
-		vgui::surface()->DrawSetTexture( m_iFadeImageID );
-		vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
-	}
-	else
-	{
-		m_iFadeImageID = -1;
-		m_flFadeStartTime = Plat_FloatTime();
-		m_flFadeHoldTime = 0.0f;
-		m_flFadeOutTime = 0.0f;
+		float flHoldEnd = m_flFadeStartTime + m_flFadeOutTime;
+		float flFadeEnd = flHoldEnd + m_flFadeHoldTime;
+		float flAlpha = RemapValClamped( Plat_FloatTime(), flHoldEnd, flFadeEnd, 1.0f, 0.0f );
+
+		if ( flAlpha > FLT_EPSILON )
+		{
+			vgui::surface()->DrawSetColor( 255, 255, 255, flAlpha * 255.0f );
+			vgui::surface()->DrawSetTexture( m_iFadeImageID );
+			vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		}
+		else
+		{
+			m_iFadeImageID = -1;
+			m_flFadeStartTime = Plat_FloatTime();
+			m_flFadeHoldTime = 0.0f;
+			m_flFadeOutTime = 0.0f;
+		}
 	}
 }
 
@@ -367,12 +367,12 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 		if ( nPriority == WPRI_LOADINGPLAQUE && !(ePolicy & CLOSE_POLICY_EVEN_LOADING) )
 			continue;
 
-		if ( nPriority == WPRI_MESSAGE && !(ePolicy & CLOSE_POLICY_EVEN_MSGS) )
-			continue;
-
-		pFrame->Close();
-		m_Frames[i] = NULL;
-		m_ActiveWindow[ nPriority ] = WT_NONE;
+		if ( nPriority != WPRI_MESSAGE || (ePolicy & CLOSE_POLICY_EVEN_MSGS) )
+		{
+			pFrame->Close();
+			m_Frames[i] = NULL;
+			m_ActiveWindow[ nPriority ] = WT_NONE;
+		}
 	}
 }
 
@@ -810,33 +810,33 @@ void CBlackMesaBasePanel::PaintBackground()
 	if ( m_bLevelLoading )
 		return;
 
-	if ( GameUI().IsInLevel() && !GameUI().IsInBackgroundLevel() )
-		return;
-
-	int wide, tall;
-	GetSize( wide, tall );
-
-	if ( engine->IsTransitioningToLoad() )
+	if ( !GameUI().IsInLevel() || GameUI().IsInBackgroundLevel() )
 	{
-		vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
-		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
-		return;
-	}
+		int wide, tall;
+		GetSize( wide, tall );
 
-	if ( !m_bLoadingFromBackgroundMap && !GameUI().IsInBackgroundLevel() )
-	{
-		UpdateBackgroundMusic();
+		if ( engine->IsTransitioningToLoad() )
+		{
+			vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
+			vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
+			return;
+		}
+
+		if ( !IsMenuBackgroundMap() )
+		{
+			UpdateBackgroundMusic();
+
+			vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+			vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
+			vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		}
+
+		DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
 
 		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-		vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
-		vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		vgui::surface()->DrawSetTexture( m_iLogoImageID );
+		vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 	}
-
-	DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
-
-	vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-	vgui::surface()->DrawSetTexture( m_iLogoImageID );
-	vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 }
 
 //=============================================================================
