@@ -33,20 +33,27 @@ float g_flCustomAutoExposureMin = 0;
 float g_flCustomAutoExposureMax = 0;
 float g_flCustomBloomScale = 0.0f;
 float g_flCustomBloomScaleMinimum = 0.0f;
+bool g_bUseNextGenBloom = true;
+bool g_bUseCustomBloomNextGen_Threshold = false;
+float g_fCustomBloomNextGen_Threshold = 0.0001f;
+bool g_bUseCustomBloomNextGen_tintExponent = false;
+float g_fCustomBloomNextGen_r = 1.0f;
+float g_fCustomBloomNextGen_g = 1.0f;
+float g_fCustomBloomNextGen_b = 1.0f;
+float g_fCustomBloomNextGen_exponent = 0.1f;
 
 bool g_bFlashlightIsOn = false;
 
 // hdr parameters
 ConVar mat_bloomscale( "mat_bloomscale", "1" );
-ConVar mat_hdr_level( "mat_hdr_level", "2", FCVAR_ARCHIVE );
-
+ConVar mat_bloomscale_vgui( "mat_bloomscale_vgui", "0.8" );
+ConVar mat_bloom_nextgen( "mat_bloom_nextgen", "1", 0, "-1:Hammer 0:OldBloom 1:New NextGen Bloom" );
 ConVar mat_bloomamount_rate( "mat_bloomamount_rate", "0.05f", FCVAR_CHEAT );
 static ConVar debug_postproc( "mat_debug_postprocessing_effects", "0", FCVAR_NONE, "0 = off, 1 = show post-processing passes in quadrants of the screen, 2 = only apply post-processing to the centre of the screen" );
 static ConVar split_postproc( "mat_debug_process_halfscreen", "0", FCVAR_CHEAT );
 static ConVar mat_postprocessing_combine( "mat_postprocessing_combine", "1", FCVAR_NONE, "Combine bloom, software anti-aliasing and color correction into one post-processing pass" );
 static ConVar mat_dynamic_tonemapping( "mat_dynamic_tonemapping", "1", FCVAR_CHEAT );
 static ConVar mat_show_ab_hdr( "mat_show_ab_hdr", "0" );
-static ConVar mat_tonemapping_occlusion_use_stencil( "mat_tonemapping_occlusion_use_stencil", "0" );
 ConVar mat_debug_autoexposure("mat_debug_autoexposure","0", FCVAR_CHEAT);
 static ConVar mat_autoexposure_max( "mat_autoexposure_max", "2" );
 static ConVar mat_autoexposure_min( "mat_autoexposure_min", "0.5" );
@@ -56,7 +63,9 @@ ConVar mat_hdr_uncapexposure( "mat_hdr_uncapexposure", "0", FCVAR_CHEAT );
 ConVar mat_force_bloom("mat_force_bloom","0", FCVAR_CHEAT);
 ConVar mat_disable_bloom("mat_disable_bloom","0");
 ConVar mat_debug_bloom("mat_debug_bloom","0", FCVAR_CHEAT);
-ConVar mat_colorcorrection( "mat_colorcorrection", "0" );
+ConVar mat_autoexposure_value_override( "mat_autoexposure_value_override", "0", FCVAR_CHEAT );
+ConVar mat_autoexposure_scale_min( "mat_autoexposure_scale_min", "1.0", FCVAR_CHEAT );
+ConVar mat_autoexposure_scale_max( "mat_autoexposure_scale_max", "1.0", FCVAR_CHEAT );
 
 ConVar mat_accelerate_adjust_exposure_down( "mat_accelerate_adjust_exposure_down", "3.0", FCVAR_CHEAT );
 ConVar mat_hdr_manual_tonemap_rate( "mat_hdr_manual_tonemap_rate", "1.0" );
@@ -320,6 +329,27 @@ PostProcessingPass HDRFinal_Float[] =
 	PPP_END
 };
 
+PostProcessingPass NextGenBloom[] =
+{
+	PPP_PROCESS_SRCTEXTURE( "dev/downsample_non_hdr_brightpass", "_rt_FullFrameFB", "_rt_Small2FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/downsample_oldver_2to4", "_rt_Small2FB0", "_rt_SmallFB2" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/downsample_oldver_4to8", "_rt_SmallFB2", "_rt_Small8FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/downsample_oldver_8to16", "_rt_Small8FB0", "_rt_Small16FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/downsample_oldver_16to32", "_rt_Small16FB0", "_rt_Small32FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfilterx_small32", "_rt_Small32FB0", "_rt_Small32FB1" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfiltery_small32", "_rt_Small32FB1", "_rt_Small32FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blur_combine_32to16", "_rt_Small32FB0", "_rt_Small16FB1" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfilterx_small16", "_rt_Small16FB1", "_rt_Small16FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfiltery_small16", "_rt_Small16FB0", "_rt_Small16FB1" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blur_combine_16to8", "_rt_Small16FB1", "_rt_Small8FB1" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfilterx_small8", "_rt_Small8FB1", "_rt_Small8FB0" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfiltery_small8", "_rt_Small8FB0", "_rt_Small8FB1" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blur_combine_8to4", "_rt_Small8FB1", "_rt_SmallFB3" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfilterx_small4", "_rt_SmallFB3", "_rt_SmallFB2" ),
+	PPP_PROCESS_SRCTEXTURE( "dev/blurfiltery_small4", "_rt_SmallFB2", "_rt_SmallFB3" ),
+	PPP_END
+};
+
 PostProcessingPass HDRFinal_Float_NoBloom[] =
 {
 	PPP_PROCESS_SRCTEXTURE("dev/copyfullframefb", "_rt_FullFrameFB",NULL),
@@ -413,6 +443,7 @@ public:
 
 void CHistogram_entry_t::IssueQuery( int frm_num )
 {
+	static ConVarRef mat_tonemapping_occlusion_use_stencil( "mat_tonemapping_occlusion_use_stencil" );
 	CMatRenderContextPtr pRenderContext( materials );
 	if ( !m_occ_handle )
 	{
@@ -779,7 +810,7 @@ static float GetCurrentBloomScale( void )
 static void GetExposureRange( float *flAutoExposureMin, float *flAutoExposureMax )
 {
 	// Get min
-	if ( ( g_bUseCustomAutoExposureMin ) && ( g_flCustomAutoExposureMin > 0.0f ) )
+	if ( !mat_autoexposure_value_override.GetBool() && ( g_bUseCustomAutoExposureMin ) && ( g_flCustomAutoExposureMin > 0.0f ) )
 	{
 		*flAutoExposureMin = g_flCustomAutoExposureMin;
 	}
@@ -789,7 +820,7 @@ static void GetExposureRange( float *flAutoExposureMin, float *flAutoExposureMax
 	}
 
 	// Get max
-	if ( ( g_bUseCustomAutoExposureMax ) && ( g_flCustomAutoExposureMax > 0.0f ) )
+	if ( !mat_autoexposure_value_override.GetBool() && ( g_bUseCustomAutoExposureMax ) && ( g_flCustomAutoExposureMax > 0.0f ) )
 	{
 		*flAutoExposureMax = g_flCustomAutoExposureMax;
 	}
@@ -804,6 +835,9 @@ static void GetExposureRange( float *flAutoExposureMin, float *flAutoExposureMax
 		*flAutoExposureMax = 20.0f;
 		*flAutoExposureMin = 0.0f;
 	}
+
+	*flAutoExposureMax *= mat_autoexposure_scale_max.GetFloat();
+	*flAutoExposureMin *= mat_autoexposure_scale_min.GetFloat();
 
 	// Make sure min <= max
 	if ( *flAutoExposureMin > *flAutoExposureMax )
@@ -1195,6 +1229,14 @@ static ConVar mat_software_aa_tap_offset( "mat_software_aa_tap_offset", "1.0", F
 static ConVar mat_software_aa_debug( "mat_software_aa_debug", "0", FCVAR_NONE, "Software AA debug mode: (0 - off), (1 - show number of 'unlike' samples: 0->black, 1->red, 2->green, 3->blue), (2 - show anti-alias blend strength), (3 - show averaged 'unlike' colour)" );
 static ConVar mat_software_aa_strength_vgui( "mat_software_aa_strength_vgui", "-1.0", FCVAR_ARCHIVE, "Same as mat_software_aa_strength, but forced to this value when called by the post vgui AA pass." );
 
+static ConVar mat_fxaa_subpixel_C( "mat_fxaa_subpixel_C", "0.5", 0, "Effects sub-pixel AA quality and inversely sharpness (only used on FXAA Console): (0.33 - sharper), (0.5 - default)" );
+static ConVar mat_fxaa_edge_sharpness_C( "mat_fxaa_edge_sharpness_C", "8.0", 0, "Does not affect PS3 which uses FXAA_CONSOLE_PS3_EDGE_SHARPNESS define due to being ALU bound (and only safe values are 2, 4, 8). On X360, (2.0 - really soft, good for vector graphics inputs), (4.0 - is softer), (8.0 - is sharper, default)" );
+static ConVar mat_fxaa_edge_threshold_C( "mat_fxaa_edge_threshold_C", "0.125", 0, "Does not affect PS3 which uses FXAA_CONSOLE_PS3_EDGE_THRESHOLD define due to being ALU bound (and only safe values are 1/4, 1/8). On X360, (0.125 - default, leaves less aliasing, but is softer, 0.25 - leaves more aliasing and is sharper)" );
+static ConVar mat_fxaa_edge_threshold_min_C( "mat_fxaa_edge_threshold_min_C", "0.0", 0, "Trims the algorithm from processing darks. Does not affect PS3 due to being ALU bound. (0.04 - slower and less aliasing in darks, 0.05 - default, 0.06 - faster but more aliasing in darks). Special note: when using FXAA_GREEN_AS_LUMA likely want to set this to zero" );
+static ConVar mat_fxaa_subpixel_Q( "mat_fxaa_subpixel_Q", "0.75", 0, "Effects sub-pixel AA quality and inversely sharpness (only used on FXAA Quality): (0.0 - off), (1.0 - upper limit, softer), default = 0.75" );
+static ConVar mat_fxaa_edge_threshold_Q( "mat_fxaa_edge_threshold_Q", ".35", 0, "The minimum amount of local contrast required to apply algorithm: (0.063 - overkill, slower), (0.125 - high quality), (0.166 - default), (0.250 - low quality), (0.333 - too little, faster)" );
+static ConVar mat_fxaa_edge_threshold_min_Q( "mat_fxaa_edge_threshold_min_Q", "0.0", 0, "Trims the algorithm from processing darks: (0.0312 - visible limit, slower), (0.0625 - high quality, faster), (0.0833 - upper limit, the start of fisible unfiltered edges). Special note: when using FXAA_GREEN_AS_LUMA, likely want to set this to zero" );
+
 class CEnginePostMaterialProxy : public CEntityMaterialProxy
 {
 public:
@@ -1205,9 +1247,12 @@ public:
 	virtual IMaterial *GetMaterial();
 
 private:
+	IMaterialVar *m_pMaterialParam_FXAAValuesC;
+	IMaterialVar *m_pMaterialParam_FXAAValuesQ;
 	IMaterialVar *m_pMaterialParam_AAValues;
 	IMaterialVar *m_pMaterialParam_AAValues2;
 	IMaterialVar *m_pMaterialParam_BloomEnable;
+	IMaterialVar *m_pMaterialParam_FXAAEnable;
 	IMaterialVar *m_pMaterialParam_BloomUVTransform;
 	IMaterialVar *m_pMaterialParam_ColCorrectEnable;
 	IMaterialVar *m_pMaterialParam_ColCorrectNumLookups;
@@ -1216,28 +1261,37 @@ private:
 
 public:
 	static IMaterial * SetupEnginePostMaterial( const Vector4D & fullViewportBloomUVs, const Vector4D & fullViewportFBUVs, const Vector2D & destTexSize,
-												bool bPerformSoftwareAA, bool bPerformBloom, bool bPerformColCorrect, float flAAStrength );
+												bool bPerformSoftwareAA, bool bPerformBloom, bool bPerformFXAA, bool bPerformColCorrect, float flAAStrength );
 	static void SetupEnginePostMaterialAA( bool bPerformSoftwareAA, float flAAStrength );
 	static void SetupEnginePostMaterialTextureTransform( const Vector4D & fullViewportBloomUVs, const Vector4D & fullViewportFBUVs, Vector2D destTexSize );
 
 private:
 	static float s_vBloomAAValues[4];
 	static float s_vBloomAAValues2[4];
+	static float s_vFXAAValuesC[4];
+	static float s_vFXAAValuesQ[4];
 	static float s_vBloomUVTransform[4];
 	static int   s_PostBloomEnable;
+	static int   s_PostFXAAEnable;
 };
 
 float CEnginePostMaterialProxy::s_vBloomAAValues[4]					= { 0.0f, 0.0f, 0.0f, 0.0f };
 float CEnginePostMaterialProxy::s_vBloomAAValues2[4]				= { 0.0f, 0.0f, 0.0f, 0.0f };
+float CEnginePostMaterialProxy::s_vFXAAValuesC[4]					= { 0.0f, 0.0f, 0.0f, 0.0f };
+float CEnginePostMaterialProxy::s_vFXAAValuesQ[4]					= { 0.0f, 0.0f, 0.0f, 0.0f };
 float CEnginePostMaterialProxy::s_vBloomUVTransform[4]				= { 0.0f, 0.0f, 0.0f, 0.0f };
 int   CEnginePostMaterialProxy::s_PostBloomEnable					= 1;
+int   CEnginePostMaterialProxy::s_PostFXAAEnable					= 0;
 
 CEnginePostMaterialProxy::CEnginePostMaterialProxy()
 {
+	m_pMaterialParam_FXAAValuesC				= NULL;
+	m_pMaterialParam_FXAAValuesQ				= NULL;
 	m_pMaterialParam_AAValues					= NULL;
 	m_pMaterialParam_AAValues2					= NULL;
 	m_pMaterialParam_BloomUVTransform			= NULL;
 	m_pMaterialParam_BloomEnable				= NULL;
+	m_pMaterialParam_FXAAEnable					= NULL;
 	m_pMaterialParam_ColCorrectEnable			= NULL;
 	m_pMaterialParam_ColCorrectNumLookups		= NULL;
 	m_pMaterialParam_ColCorrectDefaultWeight	= NULL;
@@ -1253,10 +1307,13 @@ bool CEnginePostMaterialProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues
 {
 	bool bFoundVar = false;
 
+	m_pMaterialParam_FXAAValuesC = pMaterial->FindVar( "$FXAAInternalC", &bFoundVar, false );
+	m_pMaterialParam_FXAAValuesQ = pMaterial->FindVar( "$FXAAInternalQ", &bFoundVar, false );
 	m_pMaterialParam_AAValues = pMaterial->FindVar( "$AAInternal1", &bFoundVar, false );
 	m_pMaterialParam_AAValues2 = pMaterial->FindVar( "$AAInternal3", &bFoundVar, false );
 	m_pMaterialParam_BloomUVTransform = pMaterial->FindVar( "$AAInternal2", &bFoundVar, false );
 	m_pMaterialParam_BloomEnable = pMaterial->FindVar( "$bloomEnable", &bFoundVar, false );
+	m_pMaterialParam_FXAAEnable = pMaterial->FindVar( "$fxaaEnable", &bFoundVar, false );
 	m_pMaterialParam_ColCorrectEnable = pMaterial->FindVar( "$colCorrectEnable", &bFoundVar, false );
 	m_pMaterialParam_ColCorrectNumLookups = pMaterial->FindVar( "$colCorrect_NumLookups", &bFoundVar, false );
 	m_pMaterialParam_ColCorrectDefaultWeight = pMaterial->FindVar( "$colCorrect_DefaultWeight", &bFoundVar, false );
@@ -1267,6 +1324,12 @@ bool CEnginePostMaterialProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues
 
 void CEnginePostMaterialProxy::OnBind( C_BaseEntity *pEnt )
 {
+	if ( m_pMaterialParam_FXAAValuesC )
+		m_pMaterialParam_FXAAValuesC->SetVecValue( s_vFXAAValuesC, 4 );
+
+	if ( m_pMaterialParam_FXAAValuesQ )
+		m_pMaterialParam_FXAAValuesQ->SetVecValue( s_vFXAAValuesQ, 4 );
+
 	if ( m_pMaterialParam_AAValues )
 		m_pMaterialParam_AAValues->SetVecValue( s_vBloomAAValues, 4 );
 
@@ -1278,6 +1341,9 @@ void CEnginePostMaterialProxy::OnBind( C_BaseEntity *pEnt )
 
 	if ( m_pMaterialParam_BloomEnable )
 		m_pMaterialParam_BloomEnable->SetIntValue( s_PostBloomEnable );
+
+	if ( m_pMaterialParam_FXAAEnable )
+		m_pMaterialParam_FXAAEnable->SetIntValue( s_PostFXAAEnable );
 }
 
 IMaterial *CEnginePostMaterialProxy::GetMaterial()
@@ -1293,6 +1359,23 @@ void CEnginePostMaterialProxy::SetupEnginePostMaterialAA( bool bPerformSoftwareA
 	if ( bPerformSoftwareAA )
 	{
 		// Pass ConVars to the material by proxy
+
+		// FXAA
+
+		// Console
+		s_vFXAAValuesC[0] = mat_fxaa_subpixel_C.GetFloat();
+		s_vFXAAValuesC[1] = mat_fxaa_edge_sharpness_C.GetFloat();
+		s_vFXAAValuesC[2] = mat_fxaa_edge_threshold_C.GetFloat();
+		s_vFXAAValuesC[3] = mat_fxaa_edge_threshold_min_C.GetFloat();
+
+		// Quality
+		s_vFXAAValuesQ[0] = mat_fxaa_subpixel_Q.GetFloat();
+		s_vFXAAValuesC[1] = 0.0f; // unused
+		s_vFXAAValuesQ[2] = mat_fxaa_edge_threshold_Q.GetFloat();
+		s_vFXAAValuesC[3] = mat_fxaa_edge_threshold_min_Q.GetFloat();
+
+		// Software AA (old)
+
 		//  - the strength of the AA effect (from 0 to 1)
 		//  - how much to allow 1-pixel lines to be blurred (from 0 to 1)
 		//  - pick one of the two quality modes (5-tap or 9-tap filter)
@@ -1350,18 +1433,21 @@ void CEnginePostMaterialProxy::SetupEnginePostMaterialTextureTransform( const Ve
 }
 
 IMaterial * CEnginePostMaterialProxy::SetupEnginePostMaterial(	const Vector4D & fullViewportBloomUVs, const Vector4D & fullViewportFBUVs, const Vector2D & destTexSize,
-																bool bPerformSoftwareAA, bool bPerformBloom, bool bPerformColCorrect, float flAAStrength )
+																bool bPerformSoftwareAA, bool bPerformBloom, bool bPerformFXAA, bool bPerformColCorrect, float flAAStrength )
 {
 	// Shouldn't get here if none of the effects are enabled
 	Assert( bPerformSoftwareAA || bPerformBloom || bPerformColCorrect );
 
 	s_PostBloomEnable		= bPerformBloom ? 1 : 0;
+	s_PostFXAAEnable		= bPerformFXAA ? 1 : 0;
 
 	SetupEnginePostMaterialAA( bPerformSoftwareAA, flAAStrength );
 
 	if ( bPerformSoftwareAA || bPerformColCorrect )
 	{
 		SetupEnginePostMaterialTextureTransform( fullViewportBloomUVs, fullViewportFBUVs, destTexSize );
+		if ( mat_bloom_nextgen.GetBool() || g_bUseNextGenBloom )
+			return materials->FindMaterial( "dev/engine_post_nxtgen", TEXTURE_GROUP_OTHER, true);
 		return materials->FindMaterial( "dev/engine_post", TEXTURE_GROUP_OTHER, true);
 	}
 	else
@@ -1427,6 +1513,7 @@ static float GetBloomAmount( void )
 
 	HDRType_t hdrType = g_pMaterialSystemHardwareConfig->GetHDRType();
 
+	static ConVarRef mat_hdr_level( "mat_hdr_level" );
 	bool bBloomEnabled = (mat_hdr_level.GetInt() >= 1);
 	
 	if ( !engine->MapHasHDRLighting() )
@@ -1520,7 +1607,7 @@ void DumpTGAofRenderTarget( const int width, const int height, const char *pFile
 
 static bool s_bScreenEffectTextureIsUpdated = false;
 
-static void Generate8BitBloomTexture( IMatRenderContext *pRenderContext, float flBloomScale,
+void Generate8BitBloomTexture( IMatRenderContext *pRenderContext, float flBloomScale,
 										int x, int y, int w, int h )
 {
 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
@@ -1596,6 +1683,24 @@ static void Generate8BitBloomTexture( IMatRenderContext *pRenderContext, float f
 	}
 
 	pRenderContext->PopRenderTargetAndViewport();
+}
+
+void GenerateNextGenBloomTexture( IMatRenderContext *pRenderContext, float flBloomScale,
+										int x, int y, int w, int h )
+{
+	ITexture *pDest = materials->FindTexture( "_rt_Small2FB0", TEXTURE_GROUP_RENDER_TARGET );
+	pRenderContext->PushRenderTargetAndViewport( pDest );
+	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+	pRenderContext->ClearBuffers( true, false, false );
+	pRenderContext->PopRenderTargetAndViewport();
+
+	IMaterial *pBlurMaterial = materials->FindMaterial( "dev/blurfiltery_small4", TEXTURE_GROUP_OTHER, true );
+	IMaterialVar *pBloomAmountVar = pBlurMaterial->FindVar( "$bloomamount", NULL );
+	pBloomAmountVar->SetFloatValue( flBloomScale );
+
+	ApplyPostProcessingPasses( NextGenBloom );
+
+	pRenderContext->Viewport( x, y, w, h );
 }
 
 static void DoPreBloomTonemapping( IMatRenderContext *pRenderContext, int nX, int nY, int nWidth, int nHeight, float flAutoExposureMin, float flAutoExposureMax )
@@ -2248,6 +2353,10 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 	}
 
 	float flBloomScale = GetBloomAmount();
+	if ( bPostVGui )
+	{
+		flBloomScale *= mat_bloomscale_vgui.GetFloat();
+	}
 
 	HDRType_t hdrType = g_pMaterialSystemHardwareConfig->GetHDRType();
 
@@ -2323,15 +2432,18 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 				flAAStrength = mat_software_aa_strength.GetFloat();
 			}
 
+			static ConVarRef mat_colorcorrection( cvar->FindVar( "mat_colorcorrection" ) );
+			static ConVarRef mat_fxaa_enabled( cvar->FindVar( "mat_fxaa_enabled" ) );
+
 			// bloom, software-AA and colour-correction (applied in 1 pass, after generation of the bloom texture)
 			bool  bPerformSoftwareAA	= IsX360() && ( engine->GetDXSupportLevel() >= 90 ) && ( flAAStrength != 0.0f );
 			bool  bPerformBloom			= !bPostVGui && ( flBloomScale > 0.0f ) && ( engine->GetDXSupportLevel() >= 90 );
 			bool  bPerformColCorrect	= !bPostVGui && 
 										  ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 90) &&
 										  ( g_pMaterialSystemHardwareConfig->GetHDRType() != HDR_TYPE_FLOAT ) &&
-										  g_pColorCorrectionMgr->HasNonZeroColorCorrectionWeights() &&
 										  mat_colorcorrection.GetInt();
 			bool  bSplitScreenHDR		= mat_show_ab_hdr.GetInt();
+			bool  bPerformFXAA			= mat_fxaa_enabled.GetInt();
 			pRenderContext->EnableColorCorrection( bPerformColCorrect );
 			if ( bPerformBloom || bPerformSoftwareAA || bPerformColCorrect )
 			{
@@ -2353,7 +2465,24 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 
 				if ( bPerformBloom )
 				{
-					Generate8BitBloomTexture( pRenderContext, flBloomScale, x, y, w, h );
+					if ( mat_bloom_nextgen.GetInt() == 1 || g_bUseNextGenBloom )
+					{
+						GPU_NEXTGEN_BLOOM_t nextGenBloomState;
+						nextGenBloomState.m_bUseCustomBloomNextGen_Threshold = g_bUseCustomBloomNextGen_Threshold;
+						nextGenBloomState.m_fCustomBloomNextGen_Threshold = g_fCustomBloomNextGen_Threshold;
+						nextGenBloomState.m_bUseCustomBloomNextGen_tintExponent = g_bUseCustomBloomNextGen_Threshold;
+						nextGenBloomState.m_fCustomBloomNextGen_r = g_fCustomBloomNextGen_r;
+						nextGenBloomState.m_fCustomBloomNextGen_g = g_fCustomBloomNextGen_g;
+						nextGenBloomState.m_fCustomBloomNextGen_b = g_fCustomBloomNextGen_b;
+						nextGenBloomState.m_fCustomBloomNextGen_exponent = g_fCustomBloomNextGen_exponent;
+						pRenderContext->SetNextGenBloomState( nextGenBloomState );
+
+						GenerateNextGenBloomTexture( pRenderContext, flBloomScale, x, y, w, h );
+					}
+					else
+					{
+						Generate8BitBloomTexture( pRenderContext, flBloomScale, x, y, w, h );
+					}
 				}
 
 				// Now add bloom (dest_rt0) to the framebuffer and perform software anti-aliasing and
@@ -2403,7 +2532,7 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 					{
 						// Perform post-processing in one combined pass
 
-						IMaterial *post_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, bPerformSoftwareAA, bPerformBloom, bPerformColCorrect, flAAStrength );
+						IMaterial *post_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, bPerformSoftwareAA, bPerformBloom, bPerformFXAA, bPerformColCorrect, flAAStrength );
 
 						if (bSplitScreenHDR)
 						{
@@ -2431,7 +2560,7 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 						// Perform post-processing in three separate passes
 						if ( bPerformSoftwareAA )
 						{
-							IMaterial *aa_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, bPerformSoftwareAA, false, false, flAAStrength );
+							IMaterial *aa_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, bPerformSoftwareAA, false, false, false, flAAStrength );
 
 							if (bSplitScreenHDR)
 							{
@@ -2456,7 +2585,7 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 
 						if ( bPerformBloom )
 						{
-							IMaterial *bloom_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, false, bPerformBloom, false, flAAStrength );
+							IMaterial *bloom_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, false, false, bPerformBloom, false, flAAStrength );
 
 							if (bSplitScreenHDR)
 							{
@@ -2487,7 +2616,7 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 								UpdateScreenEffectTexture( 0, x, y, w, h, false, &actualRect );
 							}
 
-							IMaterial *colcorrect_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, false, false, bPerformColCorrect, flAAStrength );
+							IMaterial *colcorrect_mat = CEnginePostMaterialProxy::SetupEnginePostMaterial( fullViewportPostSrcCorners, fullViewportPostDestCorners, destTexSize, false, false, false, bPerformColCorrect, flAAStrength );
 
 							if (bSplitScreenHDR)
 							{
@@ -2574,20 +2703,11 @@ void DoEnginePostProcessing( int x, int y, int w, int h, bool bFlashlightIsOn, b
 			}
 			
 			IMaterial *pBloomMaterial;
-			pBloomMaterial = materials->FindMaterial( "dev/floattoscreen_combine", "" );
+			pBloomMaterial = materials->FindMaterial( "dev/blur_combine_2to1", "" );
 			IMaterialVar *pBloomAmountVar = pBloomMaterial->FindVar( "$bloomamount", NULL );
 			pBloomAmountVar->SetFloatValue( flBloomScale );
 			
-			PostProcessingPass* selectedHDR;
-			
-			if ( flBloomScale > 0.0 )
-			{
-				selectedHDR = HDRFinal_Float;
-			}
-			else
-			{
-				selectedHDR = HDRFinal_Float_NoBloom;
-			}
+			PostProcessingPass* selectedHDR = HDRFinal_Float_NoBloom;
 			
 			if (mat_show_ab_hdr.GetInt())
 			{
@@ -2690,7 +2810,6 @@ EXPOSE_INTERFACE( CMotionBlurMaterialProxy, IMaterialProxy, "MotionBlur" IMATERI
 //=====================================================================================================================
 // Image-space Motion Blur ============================================================================================
 //=====================================================================================================================
-ConVar mat_motion_blur_enabled( "mat_motion_blur_enabled", "1", FCVAR_ARCHIVE );
 ConVar mat_motion_blur_forward_enabled( "mat_motion_blur_forward_enabled", "0" );
 ConVar mat_motion_blur_falling_min( "mat_motion_blur_falling_min", "10.0" );
 ConVar mat_motion_blur_falling_max( "mat_motion_blur_falling_max", "20.0" );
@@ -2701,6 +2820,7 @@ ConVar mat_motion_blur_strength( "mat_motion_blur_strength", "1.0" );
 
 void DoImageSpaceMotionBlur( const CViewSetup &view, int x, int y, int w, int h )
 {
+	static ConVarRef mat_motion_blur_enabled( "mat_motion_blur_enabled" );
 #ifdef CSS_PERF_TEST
 	return;
 #endif

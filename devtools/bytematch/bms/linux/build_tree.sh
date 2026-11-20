@@ -6,7 +6,8 @@
 #        build_tree.sh r3 engine_srv          one module plus its static/import libraries
 # Env: JOBS (make -j, default 4; keep <= 6), TARGET (all = compile+link+gendbg+strip, default;
 #      objs = compile only), ARCH / EXTRA (recipe r3 defaults, as build_batch.sh), STD (C++
-#      dialect, default gnu++11), SRC (tree), OUT (default $SRC/obj_bms), STANDINS, IMAGE.
+#      dialect, default gnu++11), SRC (tree), OUT (default $SRC/obj_bms), STANDINS, IMAGE,
+#      CNAME (container name prefix, e.g. the lane name; the container is $CNAME-<variant>-<pid>).
 #
 # Build flow (recipe r3 plus the tier lane's findings): -std=gnu++11 (strict c++11 disables the
 # stpcpy builtin retail uses); each project's own GCC_ExtraCompilerFlags kept ahead of EXTRA;
@@ -43,7 +44,7 @@ python3 "$HERE/plan.py" --src "$SRC" "$@" > "$V/plan.tsv"
 . "$HERE/standin_mounts.sh"
 echo "build $VAR: $(grep -c . "$V/plan.tsv") projects, JOBS=$JOBS TARGET=$TARGET STD=$STD; logs in $V/logs"
 start=$(date +%s)
-docker run --rm --platform linux/amd64 --name "${CONTAINER_PREFIX:-bms-tree}-$VAR-$$" \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-4}" --name "${CNAME:-${CONTAINER_PREFIX:-bms-tree}}-$VAR-$$" \
   -v "$SRC":/workspace/src \
   -v "$V/lib":/workspace/src/lib \
   -v "$V/game":/workspace/game \
@@ -51,6 +52,7 @@ docker run --rm --platform linux/amd64 --name "${CONTAINER_PREFIX:-bms-tree}-$VA
   "${MOUNTS[@]}" \
   -v "$HERE/build_in_image.sh":/build_in_image.sh:ro \
   -v "$HERE/image_env.sh":/image_env.sh:ro \
+  -v "$HERE/tu_flags.mk":/tu_flags.mk:ro \
   -e VAR="$VAR" -e JOBS="$JOBS" -e TARGET="$TARGET" -e ARCH="$ARCH" -e EXTRA="$EXTRA" -e STD="$STD" \
   "$IMAGE" bash /build_in_image.sh > "$V/logs/build.log" 2>&1 || true
 awk -F'\t' 'BEGIN{printf "%-34s %-6s %3s %5s %5s %-7s %5s\n","project","config","rc","objs","fail","output","secs"}

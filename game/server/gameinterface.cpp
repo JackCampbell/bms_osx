@@ -7,6 +7,9 @@
 //===========================================================================//
 
 #include "cbase.h"
+#include "bms_shareddefs.h"
+#include "hl2_shareddefs.h"
+#line 10
 #include "gamestringpool.h"
 #include "mapentities_shared.h"
 #include "game.h"
@@ -333,6 +336,99 @@ bool UTIL_GetModDir( char *lpszTextOut, unsigned int nSize )
 	return true;
 }
 
+CBaseEntity *FindNewLightForward( CBasePlayer *pMe, bool fHull )
+{
+	if ( pMe )
+	{
+		trace_t tr;
+		Vector forward;
+		int mask;
+
+		if( fHull )
+		{
+			mask = MASK_SOLID;
+		}
+		else
+		{
+			mask = MASK_SHOT;
+		}
+
+		pMe->EyeVectors( &forward );
+		UTIL_TraceLine(pMe->EyePosition(),
+			pMe->EyePosition() + forward * MAX_COORD_RANGE,
+			mask, pMe, BMSCOLLISION_GROUP_EDITOR, &tr );
+		if ( tr.fraction != 1.0 && tr.DidHitNonWorldEntity() )
+		{
+			return tr.m_pEnt;
+		}
+	}
+	return NULL;
+}
+
+CBaseEntity *FindPickerEntityNewLight( CBasePlayer *pPlayer )
+{
+	// First try to trace a hull to an entity
+	CBaseEntity *pEntity = FindNewLightForward( pPlayer, true );
+
+	// If that fails just look for the nearest facing entity
+	if (!pEntity) 
+	{
+		Vector forward;
+		Vector origin;
+		pPlayer->EyeVectors( &forward );
+		origin = pPlayer->WorldSpaceCenter();		
+		pEntity = gEntList.FindEntityClassNearestFacingTwoNames( origin, forward, 0.95, "newlight_point", "newlight_spot" );
+	}
+	return pEntity;
+}
+
+CBaseEntity *FindNewXogForward( CBasePlayer *pMe, bool fHull )
+{
+	if ( pMe )
+	{
+		trace_t tr;
+		Vector forward;
+		int mask;
+
+		if( fHull )
+		{
+			mask = MASK_SOLID;
+		}
+		else
+		{
+			mask = MASK_SHOT;
+		}
+
+		pMe->EyeVectors( &forward );
+		UTIL_TraceLine(pMe->EyePosition(),
+			pMe->EyePosition() + forward * MAX_COORD_RANGE,
+			mask, pMe, BMSCOLLISION_GROUP_EDITOR, &tr );
+		if ( tr.fraction != 1.0 && tr.DidHitNonWorldEntity() )
+		{
+			return tr.m_pEnt;
+		}
+	}
+	return NULL;
+}
+
+CBaseEntity *FindPickerEntityNewXog( CBasePlayer *pPlayer )
+{
+	// First try to trace a hull to an entity
+	CBaseEntity *pEntity = FindNewXogForward( pPlayer, true );
+
+	// If that fails just look for the nearest facing entity
+	if (!pEntity) 
+	{
+		Vector forward;
+		Vector origin;
+		pPlayer->EyeVectors( &forward );
+		origin = pPlayer->WorldSpaceCenter();		
+		pEntity = gEntList.FindEntityClassNearestFacingTwoNames( origin, forward, 0.95, "newxog_global", "newxog_volume" );
+	}
+	return pEntity;
+#line 334
+}
+
 extern void InitializeCvars( void );
 
 CBaseEntity*	FindPickerEntity( CBasePlayer* pPlayer );
@@ -436,6 +532,73 @@ void DrawAllDebugOverlays( void )
 			}
 		}
 	}
+
+	if ( CBaseEntity::m_bNewLightEditorSelect )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( CBaseEntity::m_nNewLightEditorPlayer );
+		if ( pPlayer )
+		{
+			CBaseEntity *pEntity = FindPickerEntityNewLight( pPlayer );
+			if ( pEntity )
+			{
+				pEntity->DrawDebugTextOverlays();
+				pEntity->DrawBBoxOverlay();
+				pEntity->SendDebugPivotOverlay();
+				if ( CBaseEntity::m_bNewLightEditorSelect_Lock )
+				{
+					pEntity->OnNewLightSelectedFromPicker();
+					CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+					CBaseEntity::m_bNewLightEditorSelect = false;
+				}
+			}
+			else if ( CBaseEntity::m_bNewLightEditorSelect_Lock )
+			{
+				Msg( "LIGHT_EDITOR>> ERROR - Trying to LOCK A NULL LIGHT ENTITY ?? \n" );
+				CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+				CBaseEntity::m_bNewLightEditorSelect = false;
+			}
+		}
+		else
+		{
+			Msg( "LIGHT_EDITOR>> ERROR - NULL Player ?? \n" );
+			CBaseEntity::m_bNewLightEditorSelect_Lock = false;
+			CBaseEntity::m_bNewLightEditorSelect = false;
+		}
+	}
+
+	if ( CBaseEntity::m_bNewXogEditorSelect )
+	{
+		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+		if ( pPlayer )
+		{
+			CBaseEntity *pEntity = FindPickerEntityNewXog( pPlayer );
+			if ( pEntity )
+			{
+				pEntity->DrawDebugTextOverlays();
+				pEntity->DrawBBoxOverlay();
+				pEntity->SendDebugPivotOverlay();
+				if ( CBaseEntity::m_bNewXogEditorSelect_Lock )
+				{
+					pEntity->OnNewXogSelectedFromPicker();
+					CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+					CBaseEntity::m_bNewXogEditorSelect = false;
+				}
+			}
+			else if ( CBaseEntity::m_bNewXogEditorSelect_Lock )
+			{
+				Msg( "XOG_EDITOR>> ERROR - Trying to LOCK A NULL LIGHT ENTITY ?? \n" );
+				CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+				CBaseEntity::m_bNewXogEditorSelect = false;
+			}
+		}
+		else
+		{
+			Msg( "XOG_EDITOR>> ERROR - NULL Player ?? \n" );
+			CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+			CBaseEntity::m_bNewXogEditorSelect = false;
+		}
+	}
+#line 439
 
 	// --------------------------------------------------------
 	//  Draw debug overlay lines 
@@ -899,6 +1062,22 @@ static bool g_OneWayTransition = false;
 void Game_SetOneWayTransition( void )
 {
 	g_OneWayTransition = true;
+}
+
+void CServerGameDLL::PrecacheWeapons( void )
+{
+	const char *pszClassname = WeaponIDToClassname( WEAPON_TAU );
+	if ( pszClassname && pszClassname[0] )
+	{
+		UTIL_PrecacheOther( pszClassname );
+	}
+
+	pszClassname = WeaponIDToClassname( WEAPON_SHOTGUN );
+	if ( pszClassname && pszClassname[0] )
+	{
+		UTIL_PrecacheOther( pszClassname );
+	}
+#line 902
 }
 
 static CUtlVector<EHANDLE> g_RestoredEntities;

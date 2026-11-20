@@ -209,6 +209,12 @@ void CAI_Squad::Init(string_t newName)
 	m_pLastFoundEnemyInfo = NULL;
 #endif
 
+	m_pSquadLeaderOverride = NULL;
+	for ( int i = 0; i < MAX_SQUAD_DATA_SLOTS; i++ )
+	{
+		m_SquadData[i] = 0;
+	}
+#line 212
 }
 
 //-------------------------------------
@@ -404,10 +410,10 @@ bool CAI_Squad::SquadIsMember( CBaseEntity *pMember )
 
 bool CAI_Squad::IsLeader( CAI_BaseNPC *pNPC )
 {
-	if ( IsSilentMember( pNPC ) )
+	if ( !pNPC )
 		return false;
 
-	if ( !pNPC )
+	if ( IsSilentMember( pNPC ) )
 		return false;
 
 	if ( GetLeader() == pNPC )
@@ -420,6 +426,10 @@ bool CAI_Squad::IsLeader( CAI_BaseNPC *pNPC )
 
 CAI_BaseNPC *CAI_Squad::GetLeader( void )
 {
+	if ( m_pSquadLeaderOverride )
+		return m_pSquadLeaderOverride;
+
+#line 423
 	CAI_BaseNPC *pLeader = NULL;
 	int nSilentMembers = 0;
 	for ( int i = 0; i < m_SquadMembers.Count(); i++ )
@@ -435,6 +445,25 @@ CAI_BaseNPC *CAI_Squad::GetLeader( void )
 		}
 	}
 	return ( m_SquadMembers.Count() - nSilentMembers > 1) ? pLeader : NULL;
+}
+
+//-----------------------------------------------------------------------------
+void CAI_Squad::SetSquadLeaderOverride( CAI_BaseNPC *pLeader )
+{
+	m_pSquadLeaderOverride = pLeader;
+}
+
+//-----------------------------------------------------------------------------
+void CAI_Squad::OnInitialized( void )
+{
+	for ( int i = 0; i < m_SquadMembers.Count(); i++ )
+	{
+		if ( m_SquadMembers[i] )
+		{
+			m_SquadMembers[i]->OnSquadInitialized();
+		}
+	}
+#line 438
 }
 
 //-----------------------------------------------------------------------------

@@ -85,7 +85,13 @@ public:
   // *******************
   // ******** functions:
   // *******************    
-    void init_tmp_contact_info() { impacts_while_system=0; coll_time_is_valid=IVP_FALSE; friction_is_broken = IVP_FALSE; };
+    void init_tmp_contact_info() 
+	{ 
+		surf_normal.set_to_zero();
+		impacts_while_system=0; 
+		coll_time_is_valid = IVP_FALSE; 
+		friction_is_broken = IVP_FALSE; 
+	};
   
     IVP_Impact_Solver_Long_Term() { init_tmp_contact_info(); };
 

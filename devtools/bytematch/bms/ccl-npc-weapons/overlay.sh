@@ -4,7 +4,8 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 cd "$TREE" || exit 1
-for p in $(cat "$HERE/overlay.txt"); do
+if [ "$1" = -r ]; then LIST=$(tail -r "$HERE/overlay.txt"); else LIST=$(cat "$HERE/overlay.txt"); fi
+for p in $LIST; do
   case $p in /*) f=$p;; *) f=devtools/bytematch/bms/requests/$p;; esac
   if [ "$1" = -r ]; then
     git apply -R --check "$f" 2>/dev/null && git apply -R "$f" && echo "reverted $p"

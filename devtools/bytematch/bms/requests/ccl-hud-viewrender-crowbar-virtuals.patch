@@ -1,0 +1,149 @@
+diff --git a/game/client/iviewrender.h b/game/client/iviewrender.h
+index c66061ae..7dad6e37 100644
+--- a/game/client/iviewrender.h
++++ b/game/client/iviewrender.h
+@@ -134,6 +134,9 @@ public:
+ 	virtual void		SetCurrentlyDrawingEntity( C_BaseEntity *pEnt ) = 0;
+ 
+ 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView ) = 0;
++	// Black Mesa: cascaded shadow map depth views; the flags are stored on the depth view (meaning not recovered)
++	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic ) = 0;
++	virtual bool		UpdateCSMShadowDepthTextureEx( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 ) = 0;
+ 
+ 	virtual void		FreezeFrame( float flFreezeTime ) = 0;
+ 
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 67a8307c..e40db9c4 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -930,7 +930,7 @@ void CSimpleRenderExecutor::AddView( CRendering3dView *pView )
+ CViewRender::CViewRender()
+ 	: m_SimpleExecutor( this )
+ {
+-	m_flCheapWaterStartDistance = 0.0f;
++	m_bSkipEntities = false; m_flCheapWaterStartDistance = 0.0f;
+ 	m_flCheapWaterEndDistance = 0.1f;
+ 	m_BaseDrawFlags = 0;
+ 	m_pActiveRenderer = NULL;
+@@ -1154,7 +1154,7 @@ bool CViewRender::ShouldDrawBrushModels( void )
+ //-----------------------------------------------------------------------------
+ // Purpose: Performs screen space effects, if any
+ //-----------------------------------------------------------------------------
+-void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
++void CViewRender::PerformScreenSpaceEffects( const CViewSetup &view )
+ {
+ 	VPROF("CViewRender::PerformScreenSpaceEffects()");
+ 	tmZone( TELEMETRY_LEVEL0, TMZF_NONE, "%s", __FUNCTION__ );
+@@ -1163,7 +1163,7 @@ void CViewRender::PerformScreenSpaceEffects( int x, int y, int w, int h )
+ 	if ( engine->IsHammerRunning() )
+ 		return;
+ 
+-	g_pScreenSpaceEffects->RenderEffects( x, y, w, h );
++	g_pScreenSpaceEffects->RenderEffects( 0, 0, view.width, view.height );
+ }
+ 
+ 
+@@ -1291,6 +1291,11 @@ void CViewRender::SetCurrentlyDrawingEntity( C_BaseEntity *pEnt )
+ 	m_pCurrentlyDrawingEntity = pEnt;
+ }
+ 
++bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects, bool bRenderViewModels )
++{
++	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
++}
++
+ bool CViewRender::UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowViewIn )
+ {
+ 	VPROF_INCREMENT_COUNTER( "shadow depth textures rendered", 1 );
+@@ -2089,7 +2094,7 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
+ 			engine->GrabPreColorCorrectedFrame( view.x, view.y, view.width, view.height );
+ 		}
+ 
+-		PerformScreenSpaceEffects( 0, 0, view.width, view.height );
++		PerformScreenSpaceEffects( view );
+ 
+ 		if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_INTEGER )
+ 		{
+@@ -3016,7 +3021,7 @@ void CViewRender::ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags,
+ 	PixelVisibility_EndCurrentView();
+ 
+ 	// And here are the screen-space effects
+-	PerformScreenSpaceEffects( 0, 0, view.width, view.height );
++	PerformScreenSpaceEffects( view );
+ 
+ 	// Make sure sound doesn't stutter
+ 	engine->Sound_ExtraUpdate();
+@@ -6261,3 +6266,26 @@ void CRefractiveGlassView::Draw()
+ 	pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
+ 	pRenderContext->Flush();
+ }
++
++// Placeholders for Crowbar's CSM depth views (retail 0x708640 / 0x708930) and view.cpp's empty hooks (0x6ed4c0-0x6ed4e0)
++bool CViewRender::UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic )
++{
++	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
++}
++
++bool CViewRender::UpdateCSMShadowDepthTextureEx( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 )
++{
++	return UpdateShadowDepthTexture( pRenderTarget, pDepthTexture, shadowView );
++}
++
++void CViewRender::ResetCrossbowScope()
++{
++}
++
++void CViewRender::RenderHudPostProcessing( const CViewSetup &view )
++{
++}
++
++void CViewRender::UpdateCascadedShadows( const CViewSetup &view )
++{
++}
+diff --git a/game/client/viewrender.h b/game/client/viewrender.h
+index 723c3222..362efa5d 100644
+--- a/game/client/viewrender.h
++++ b/game/client/viewrender.h
+@@ -400,6 +400,13 @@ public:
+ 	virtual void		  SetCurrentlyDrawingEntity( C_BaseEntity *pEnt );
+ 
+ 	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView );
++	virtual bool		UpdateCSMShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bDynamic );
++	virtual bool		UpdateCSMShadowDepthTextureEx( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bFlag0, bool bFlag1, bool bFlag2, bool bFlag3, bool bFlag4, bool bFlag5, bool bFlag6, bool bFlag7 );
++
++	// Black Mesa hooks, empty here (view.cpp); CBlackMesaViewRender overrides them
++	virtual void		ResetCrossbowScope();
++	virtual void		RenderHudPostProcessing( const CViewSetup &view );
++	virtual bool		UpdateShadowDepthTexture( ITexture *pRenderTarget, ITexture *pDepthTexture, const CViewSetup &shadowView, bool bRenderWorldAndObjects, bool bRenderViewModels );
+ 
+ 	int GetBaseDrawFlags() { return m_BaseDrawFlags; }
+ 	virtual bool ShouldForceNoVis()  { return m_bForceNoVis; }
+@@ -440,7 +447,9 @@ private:
+ 	bool			ShouldDrawViewModel( bool drawViewmodel );
+ 	void			DrawViewModels( const CViewSetup &view, bool drawViewmodel );
+ 
+-	void			PerformScreenSpaceEffects( int x, int y, int w, int h );
++protected:
++	virtual void	PerformScreenSpaceEffects( const CViewSetup &view );
++private:
+ 
+ 	// Overlays
+ 	void			SetScreenOverlayMaterial( IMaterial *pMaterial );
+@@ -453,6 +462,9 @@ private:
+ 	void			DrawWorldAndEntities( bool drawSkybox, const CViewSetup &view, int nClearFlags, ViewCustomVisibility_t *pCustomVisibility = NULL );
+ 
+ 	virtual void			ViewDrawScene_Intro( const CViewSetup &view, int nClearFlags, const IntroData_t &introData );
++public:
++	virtual void			UpdateCascadedShadows( const CViewSetup &view );
++private:
+ 
+ #ifdef PORTAL 
+ 	// Intended for use in the middle of another ViewDrawScene call, this allows stencils to be drawn after opaques but before translucents are drawn in the main view.
+@@ -499,6 +511,7 @@ private:
+ 
+ 	int					m_BaseDrawFlags;	// Set in ViewDrawScene and OR'd into m_DrawFlags as it goes.
+ 	C_BaseEntity		*m_pCurrentlyDrawingEntity;
++	bool				m_bSkipEntities;	// Black Mesa, +0x6cc: cleared in the constructor, entity drawing tests !m_bSkipEntities; name not recovered
+ 
+ #if defined( CSTRIKE_DLL )
+ 	float				m_flLastFOV;

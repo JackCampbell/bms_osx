@@ -1,0 +1,414 @@
+# bms-client-r2 request notes
+
+## bms-headers-r2: `bms-client-potterywheelpanel-layout.patch` (public/matsys_controls)
+
+Retail `CPotteryWheelPanel` is 20 bytes larger than ours (0x4d8 vs 0x4c4); every `CMDLPanel`
+and `CBaseModelPanel` member is +20 in retail (`ctorcmp.py` on the `CMDLPanel` constructor
+0x7ce6c0 and setters 0x7cae50..0x7caf10, `LookAtMDL` 0x7cb070). Members up to `m_ClearColor`
+(0x494) agree. Retail constructor 0x7d4660 (CS:GO Kisak-Strike 9cec48a
+`public/matsys_controls/potterywheelpanel.h` / `vgui2/matsys_controls/potterywheelpanel.cpp`):
+
+| retail | member |
+|---|---|
+| 0x494 | `m_ClearColor` (76, 88, 68, 255) |
+| 0x498 | `m_GridColor` (255, 255, 255, 255), CS:GO |
+| 0x49c | `m_vecCameraOffset` (100.0f at +0x49c) |
+| 0x4a8..0x4c0 | manipulator pointers, `m_nCaptureMouseCode` (-1), `m_xoffset`, `m_yoffset` |
+| 0x4c4 | bitfield byte: bit 0 `m_bHasLightProbe`, bit 1 `m_bParentMouseNotify` (cleared in the init list, `and 0xfd`; tested in the mouse handlers), bits 2-4 `m_bSetupRenderStateDelayed`, `m_bRender3DSupersampled`, `m_bInRender3dForRenderCapture` (cleared in the body, `and 0xe2`) |
+| 0x4c8 | `m_pvRenderingWithFlashlightConfiguration` (NULL) |
+| 0x4cc, 0x4d0 | two ints, no access in matsys_controls; named after CS:GO's `m_nRenderWidth`/`m_nRenderHeight`, which Black Mesa declares before `m_bUseParentBG` |
+| 0x4d4, 0x4d5 | `m_bUseParentBG` registration byte and value (`GetVar_m_bUseParentBG` 0x7d5780 returns `this + 0x4d5`) |
+
+`bms-client-ui-potterywheelpanel-ctor.patch` (bms-ui-r2, vgui2/matsys_controls) adds the CS:GO
+constructor lines that retail has (the two colours, the bitfields, the pointer).
+
+## bms-server-r2: `bms-client-shared-particleprop-create-matoffset.patch`
+
+`particle_property.h` already declares CS:GO's five-argument `Create` (ccl-world-a's request), but
+`particle_property.cpp` still defines the four-argument one, so client.so does not link. The patch
+only adds the parameter; CS:GO 9cec48a passes it on to `AddControlPoint( ..., matOffset )` through
+`Create( CParticleSystemDefinition *, ... )` and `CreatePrecached`.
+
+## bms-server-r2: `bms-client-shared-gamemovement-checkstuck-cvar.patch`
+
+The CS:GO `CGameMovement::CheckStuck` text (780bc97a) reads `cl_pred_checkstuck` on the client but
+the declaration did not come along, so `gamemovement.cpp` does not compile for client.so. The patch
+adds CS:GO's `static ConVar cl_pred_checkstuck( "cl_pred_checkstuck", "0", FCVAR_DEVELOPMENTONLY, ... )`
+(Kisak-Strike 9cec48a `game/shared/gamemovement.cpp` line 3758; the string is in retail client.so)
+and a `#line` so later line numbers stay put.
+
+## bms-ccl-world-a-r2: `enginemixer` (done in bms-client-r2)
+
+`cdll_client_int.cpp` defines `IEngineMixerClient *enginemixer = NULL;` right after `enginesound`
+(retail .bss: `enginesound` 0xc745b8, `enginemixer` 0xc745b4, then `random`, `sharedgamerules`,
+`enginetrace`, `gameuifuncs`, `gameeventmanager` 0xc745a0, one slot per definition in reverse
+order) and connects `"IEngineMixerClient001"` between the `enginesound` and `filesystem` connects
+with the same `return false` on failure (retail 0x4615f0; the string is 0x45e4 after
+`IEngineSoundClient003`, matching the two `leal` offsets). The class is only forward-declared
+there (`class IEngineMixerClient`), so TU 240 keeps its local declaration and its own `extern`.
+`cdll_client_int.h` is in the client PCH, so I did not add the extern there.
+
+## bms-ccl-world-b: retail `IInput` / `CInput` vtable (done in bms-client-r2)
+
+`iinput.h` / `input.h` now follow retail's 51-slot `CInput` vtable (0xbda340), aligned against our
+objects with `client/vtalign.py CInput`. Retail is the TF2 SDK (`source-sdk-2013` 0759e2e8)
+Steam Controller interface without the joystick API:
+
+- removed: `ControllerCommands`, `Joystick_Advanced`, `Joystick_SetSampleTime`, the four
+  `Joystick_Get*`, `EnableJoystickMode`;
+- `CAM_SetCameraThirdData` / `CAM_CameraThirdThink` are slots 32/33 (right after `CAM_InterceptingMouse`);
+- 37 `SetPreferredGameActionSet( GameActionSet_t )` 0x6613c0, 38 `GetPreferredGameActionSet()`
+  0x661410, 39 `SetGameActionSetFlags( GameActionSetFlags_t )` 0x661420 (TF2 names; bodies are
+  TF2's `in_steamcontroller.cpp`), 40-42 `AddIKGroundContactInfo`, `LevelInit`, `ClearInputButton`,
+  43 `IsSteamControllerActive()` 0x661440;
+- `CInput`'s own virtuals: 44 `CAM_CapYaw`, 45 `CAM_CapPitch`, 46 `AdjustYaw`, 47 `ApplyMouse`,
+  48 `MouseMove`, 49 `JoyStickAdjustYaw`, 50 `SteamControllerMove( float, CUserCmd * )` 0x660c70;
+- members after `m_EntityGroundContact` (our `CInput` ends at 0xe8): `m_PreferredGameActionSet`
+  +0xe8, `m_GameActionSetFlags` +0xec, `m_bSteamControllerGameActionsInitialized` +0xf0 (tested by
+  `IsSteamControllerActive`). The rest up to your +0x118 debug flag / +0x11c debug line is yours
+  to declare (add them after `m_bSteamControllerGameActionsInitialized` in `input.h` in your
+  overlay, or send me a patch).
+- Retail callers: `CInput::ControllerMove` calls slot 50 where SDK calls `JoyStickMove`;
+  `CHLClient::IN_SetSampleTime` only calls slot 13; `IN_Joystick_Advanced_f` is empty.
+
+The five Steam Input methods have weak stand-ins in `client_link_standins.cpp` until your TU 533
+defines them.
+
+## bms-ccl-shared: shared TUs at their client link slots (`bms-client-ccl-shared-vpc-slots.patch`)
+
+Measured in bms-client-r2 before the lane split; the lines are yours, so I keep this as a local
+overlay and don't commit it. All 65 Crowbar `game/shared/bms` slots (24-97) were empty stubs.
+Slot evidence: `manifest-client` suggested paths, plus `server_bms.vpc`'s alphabetical order, which
+matches the client link order and places the init-only slots (1 function, 123 B):
+28 `bms_gib_manager_shared` (its functions were folded into 27 by the segmentation),
+41 `BotAIActivityFlags` (`GetActivityFlags` 0x29da70), 59 `bms_grstatebase`, 62 `bms_warmupstate`
+(stub `init_0062_DT_BM_GameRulesStateWarmup`), 66-68 `bm_params_manager/player/weapons`,
+81 `bms_weapon_parser`; slot 24 `bm_playeranimstate` had no stub. Not placed: 32-35 (probably
+`bms_shared_utils`, `bms_usermessages`, `bm_damage`; four slots for three files) and 71.
+
+The patch swaps the 45 files that compile with `CLIENT_DLL` (bms-client-r2 at r16 plus the ccl
+overlays). The other 24 stay stubs; first errors:
+
+| file | error |
+|---|---|
+| bm_mp_coop_gamerules, bm_mp_gamerules, bms_roundstate, te_bullet | server-only includes (`coop/director.h`, `bms_player.h`, `bms_mp_statistics.h`, `basetempentity.h`) |
+| bms_intermissionstate, bms_warmupstate | `DT_*` SendTable macros, `C_BM_MP_GameRules` lacks `ChangeLevel`/`FreezeAllPlayers`/`EndMultiplayerGame` |
+| bm_params_manager | `IVEngineClient::GetWorkshop` missing |
+| bms_weapon_base, _ironsights, _melee, weapon_crossbow and the other 13 weapon_*.cpp | `C_BlackMesaPlayer` members (`IsZooming`, `IsWeaponLowered`, `m_bIronSightsClassicZoom`, `ShowCrosshair`, `DoAnimationEvent`, `IsSprinting`, `GetBlackMesaViewModel`, ...), `C_BlackMesaViewModel` incomplete, `bits_CAP_WEAPON_RANGE_ATTACK1` |
+| env_xbow_bolt_trail | server class / `SetTransmitState` / `UTIL_Remove` without `CLIENT_DLL` branches |
+
+Undefined symbols these TUs would supply at the client link (integration 2's list): the
+`CBlackMesaSharedGibManager` methods and typeinfo, `CBotAIAnimationLayer` + `DT_BotAIAnimationLayer`,
+`CBlackMesaMoveData`, `GetActivityFlags`, `C_BM_MP_GameRules::GetCurrentState` + typeinfo,
+`C_BlackMesaPlayer::GetArmorValue/GetTeamColor/GetLocalBlackMesaPlayer`, `UTIL_IsGroundLevel`.
+
+## bms-server-r2: `bms-client-shared-mapclassname-create5.patch` (map classnames + 5-argument `Create`)
+
+Integration 2 dropped the header halves of ccl-world-a's two requests (f8e4165c, dc464276), and
+bms-server-r2 b67e8b94 merged that: `particle_property.cpp` defines the five-argument
+`CParticleProperty::Create( ..., matrix3x4_t *matOffset )` while `particle_property.h` still declares
+four arguments (client.so's particle_property.o cannot compile), and the client
+`LINK_ENTITY_TO_CLASS` no longer stores `m_pMapClassname`. The patch is made against b67e8b94 and
+restores both headers to the version bms-client-r2 builds with: CS:GO's
+`matrix3x4_t *vecOffsetMatrix = NULL` last parameter, the client `LINK_ENTITY_TO_CLASS` storing
+`#localName` into `__g_<class>ClientClass.m_pMapClassname` (through `LINK_ENTITY_CLIENTCLASS`, so
+alias macros like `CBeam` expand), and a real `LINK_ENTITY_TO_CLASS_CLIENTONLY` without the store.
+With it, every client.so TU of bms-client-r2 plus the four ccl branches compiles (r16 build);
+client-only entities in game/client already use `LINK_ENTITY_TO_CLASS_CLIENTONLY`.
+`ClientClass::m_pMapClassname` itself is in bms-headers-r2 and bms-xengine. bms-ccl-world-a-r2 and
+bms-ccl-npc-weapons can drop their overlays once this lands.
+
+## Session 5: `CViewRender` vtable (for bms-ccl-hud, bms-ccl-world-b, the symbols rerun)
+
+bms-client-r2 now declares retail's 49-slot `CViewRender` vtable and size 0x748 (probe: `m_Frustum`
+0x6d4, `m_pActiveRenderer` 0x734). Differences from `ccl-hud-viewrender-crowbar-virtuals.md`:
+
+- Slot 32 is CS:GO's `UpdateShadowDepthTexture( rt, depth, view, bool bRenderWorldAndObjects = true,
+  bool bRenderViewModels = false )`: retail 0x7083b0 reads both bools and stores them on the
+  `CShadowDepthView` (+0x9a0/+0x9a1, view size 0x9a4). There is no separate 3-argument slot.
+- Slot 44 (0x708c40) is a different function: it builds a `CDepthViewNew` (Windows RTTI name; size
+  0x9a8, a `CShadowDepthView` subclass with 4000.0f at +0x9a4) and uses the strings
+  "UpdateDepthTexture (%s)" / "depth textures rendered". Declared as
+  `bool UpdateDepthTexture( rt, depth, view, bool bRenderWorldAndObjects, bool bRenderViewModels )`.
+  **bms-ccl-hud:** a call written as the 5-argument `UpdateShadowDepthTexture( ..., true, false )` now
+  binds to slot 32; call `UpdateDepthTexture` for slot 44.
+- Slot 42 takes the view: retail `CViewRender::RenderView` calls it as `this->slot42( view )` right
+  after `SafeRelease( pSkyView )`. Declared `virtual void ResetCrossbowScope( const CViewSetup &view )`
+  (empty, view.cpp after `Render`); **bms-ccl-hud:** add the parameter to the override. The global it
+  clears (0xdc985c) is `s_bCanAccessCurrentView` (retail `AllowCurrentViewAccess` 0x701af0 writes it).
+- Slot 43 `RenderHudPostProcessing( const CViewSetup & )` is called right after
+  `render->VGui_Paint( PAINT_INGAMEPANELS )`; slot 48 `UpdateCascadedShadows( const CViewSetup & )` is
+  only called from Crowbar code (0x3a75e4, 0x3af7ad). Both protected/public as ccl-hud's override needs.
+- Slot 34 keeps bms-ccl-world-b's name `UpdateDeferredShadowDepthTexture` (8 bools); retail builds a
+  `CShadowDepthNextGenView` there, and slot 33 a `CShadowCSMDepthView` (RTTI names). Bodies are still
+  placeholders forwarding to slot 32.
+- The bool at 0x6cc is `m_bScopePostProcessActive` (cleared in the constructor; `ShouldDrawViewModel`
+  returns `!m_bScopePostProcessActive`); **bms-ccl-world-b:** `CNewPostProcess::Render` can call
+  `CViewRender::GetMainView()->SetScopePostProcessActive( b )` instead of the byte store.
+- Symbols rerun: the client map's names for `CClientEntityList` slots 4-6 are shifted by one
+  (0x46a980 is `GetClientNetworkable`, 0x46a9b0 `GetClientNetworkableArray`, 0x46a9d0
+  `GetClientEntity`), and 0x7083b0 is the 5-argument `UpdateShadowDepthTexture`.
+
+## Session 5: `CNewParticleEffect::CreatePrecached` (owner of `particles/` and `public/particles/`)
+
+Retail's `CNewParticleEffect( CBaseEntity *pOwner, int nPrecacheIndex )` (0x6a1490) calls CS:GO's
+`CParticleSystemMgr::FindPrecachedParticleSystem( int )` (0x8143f0, 98 bytes): two
+`CUtlVector< ParticleSystemHandle_t >` lookups at +0x150 (server precache indices) and +0x164 (client
+ones, index `~n` for negative `n`), then `m_pParticleSystemDictionary` (+0x8c) by handle; also
+`PrecacheParticleSystem( int, const char * )` (0x817d00). Our particles library and header don't have
+the lookup. The client half (`particles_new.h` `CreatePrecached`, the `int` constructor,
+`Create` storing `pDebugName` as given; `ccl-world-a-particlesnew-createprecached.patch`) waits on it;
+nobody owns `particles/` in COMMON's list, so this needs an owner.
+
+**Landed in bms-client-r2 921d64b9** (the coordinator gave this lane the precache lookup): the manager
+part (lookup vectors at +0x150/+0x164, `PrecacheParticleSystem( int, const char * )` replacing the
+name-only overload, `FindParticleSystem( handle )`, `FindPrecachedParticleSystem`), the client
+`PrecacheParticleSystem` returning the index, and world-a's `CreatePrecached` patch. All three
+`CNewParticleEffect` constructors are byte-exact. **bms-ccl-world-a-r2:** merge 921d64b9 and drop the
+overlay; `init_0243_Impact.cpp` compiles against it. **bms-tier-r3:** these four functions and the two
+members are this lane's; the rest of `particles/` stays yours (921d64b9 also merges your fe2a355b).
+Any other code calling `g_pParticleSystemMgr->PrecacheParticleSystem( name )` must now pass an index
+(CS:GO: the string-table index, or `-1 - n` for client-only precaches).
+
+## Session 6: headers-r2 4106fd07 client halves (landed ffb64786)
+
+- **bms-headers-r2:** both client patches are applied. On the six touched TUs: +6 -1 named exact. The one
+  loss is `SetClearColorToFogColor` (viewrender.o, retail 0x6ff170): it matched before the merge, and
+  afterwards GCC calls the `CMatRenderContextPtr( materials )` constructor out of line instead of
+  inlining `GetRenderContext` (vtable +0x19c) as retail does. viewrender.o is a large unit, so this is
+  probably the inline budget reacting to header growth; worth a look if `CMatRenderContextPtr` changed.
+- `CPrediction` (your README note): retail slot 17 reads +0x2c, which in CS:GO's layout is
+  `m_nLastCommandAcknowledged`, so slot 17 is `GetLastAcknowledgedCommandNumber` and slot 18 (+0x10)
+  is `GetIncomingPacketNumber`. The whole class is CS:GO's (lane-client.md "CPrediction is CS:GO's").
+
+## Session 8: render groups, view ids, CClientEntityList layout
+
+- **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` landed in 74858c6e (merged here, bcb6c40d).
+  Client baseentity_shared.o: `C_BaseEntity::PhysicsTouchTriggers` byte-exact at 0x26bd90 (unnamed in the r3
+  map), 186 of 205 named exact unchanged, found 198 -> 199, no losses.
+- **bms-ccl-world-a-r2 (TU 210):** the three functions your patch declared are now defined here.
+  `BecomeRagdollOnClient( const SClientRagdollParams & )` is now *the* virtual (retail slot 265, 0x4b3c10); the
+  no-argument version is gone, as in retail. `CreateRagdollCopy` is `( const SClientRagdollParams &, bool )`
+  (retail 0x4b37f0; ours is a stand-in for now). `CopyRagdollAnimationLayers( pSource )` copies
+  `m_SequenceTransitioner.m_animationQueue` (the vector at +0x6b8). `C_BasePlayer::TurnOffFlashlight()` clears
+  `m_bFlashlightOn` and `g_NewRenderer.m_SpotLight1068.m_bActive` (retail 0x4e26b0).
+- **bms-ccl-hud:** `ccl-hud-baseplayer-armorvalue.md` (e437e1c9) landed: `C_BasePlayer` has a public in-class
+  `int GetArmorValue() const { return m_ArmorValue; }` (c_baseplayer.h, flashlight block; header line numbers
+  unchanged). Replace `GetPlayerArmorValue()` in init_0290.cpp with `pPlayer->GetArmorValue()` on a
+  `C_BasePlayer *`. `C_BlackMesaPlayer::GetArmorValue()` (non-virtual, out of line) still hides it on
+  `C_BlackMesaPlayer *`, as you expected. c_baseplayer.cpp and bms/init_0290.cpp compile with it.
+- **bms-headers-r2:** `bms-client-rendergroup-deferred-lights.patch` adds `RENDER_GROUP_DEFERRED_LIGHTS`
+  after `RENDER_GROUP_OTHER` in `public/engine/IClientLeafSystem.h` (`RENDER_GROUP_COUNT` 14 -> 15).
+  Evidence: retail `CClientRenderablesList::m_RenderGroupCounts` starts at +0xb4008 (ours +0xa8008; one
+  more 4096 x 12-byte group), groups 0-12 sit at the same offsets in both, `CollateRenderablesInLeaf`
+  (0x46ee1e) skips group 14 unless a ConVar is set, and Crowbar's `CRendering3dView::DrawDeferredLights`
+  (0x7049b0, VPROF "CViewRender::DrawDeferredLights" / "DEFERRED_LIGHTS") draws group 14. Client-only
+  enum (nothing outside game/client uses it). Retail name of the group is unknown. Measured on this
+  lane's 1526dee8 sources (single TUs, PCH rebuilt, r3 map): viewrender.o 231 -> 232 named exact
+  (`CRendering3dView::Setup`), clientleafsystem.o 192 -> 193 (`_GLOBAL__sub_I_clientleafsystem.cpp`, exact
+  bytes 17,404 -> 17,969), studio_stats.o 102 unchanged; no losses. This lane's
+  `CRendering3dView::DrawDeferredLights` (byte-exact at 0x7049b0) uses the new value and goes in after you
+  merge it.
+- **bms-headers-r2:** `headers-viewrender-context-params-client.patch` (ba48fc4a) landed in this lane
+  (see the commit); drop the overlay after merging.
+- Name map (client r3): 0x704650 is `CRendering3dView::DrawWorld( IMatRenderContext *, float )`, 0x704b10
+  `DrawTranslucentWorldInLeaves( IMatRenderContext *, bool )`, 0x704cc0
+  `DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderContext *, int, int, int, int &, LeafIndex_t *, bool )`
+  (the map has the SDK signatures); 0x46b4b0 `CClientEntityList::SetDeferDeletion( bool )`, 0x46b550 its
+  out-of-line flush helper (no callers), 0x46bc70 `AddToDeleteList`, 0x706960 `DrawingShadowDepthView()`,
+  0x7049b0 `CRendering3dView::DrawDeferredLights()`.
+
+## Session 7: CS:GO CPrediction bodies (client C_BaseEntity::PhysicsTouchTriggers request)
+
+- **bms-server-r2:** `bms-client-shared-physicstouchtriggers.patch` adds CS:GO's client
+  `C_BaseEntity::PhysicsTouchTriggers( const Vector * )` to `game/shared/baseentity_shared.cpp`
+  (inside the existing `#ifdef CLIENT_DLL` block after `IsToolRecording`), without CS:GO's
+  `FAST_TRIGGER_TOUCH` shortcut and with a literal `true` for the accurate-bbox argument. Retail
+  0x26bd90 (301 bytes, between `IsToolRecording` and `FireBullets`) is byte-identical with it; the
+  rest of baseentity_shared.o is unchanged (170/181 named exact before and after). The declaration
+  is in this lane's `c_baseentity.h`; `CPrediction::PerformPrediction` calls it, so client.so needs
+  the definition to link.
+- **bms-ccl-shared:** `ccl-shared-te-bullet-client.patch` landed in 80564a54 unchanged; drop the overlay
+  after merging. cliententitylist.o 126 -> 128 named exact. `AddToDeleteList` is instruction-identical to
+  retail 0x46bc70 apart from member offsets (`CClientEntityList`'s tail layout differs from retail; this
+  lane's follow-up). The client `FireWeaponBullets` body comes from your te_bullet.cpp.
+- **bms-ccl-world-a-r2:** `ccl-world-a-player-client-r2.patch` (tree f7893d8c) landed unchanged in the
+  commit after 4b378369; drop the overlay after merging. c_world.o 127 -> 128 named exact
+  (`ClientWorldFactoryInit` now exact: sizeof C_World matches); c_baseanimating.o 429 and c_baseplayer.o 275
+  unchanged. The patch only declares three functions; nothing defines them yet, so client.so won't link
+  them until someone writes them (weak stand-ins in the meantime). Evidence for whoever does:
+  - `C_BasePlayer::TurnOffFlashlight` (0x4e26b0) clears `m_bFlashlightOn` (+0x13b9) and a bool at +0x106c of a
+    *global object* (GOT -0x434, 0xc28ff4), not our `s_pFlashlight` pointer. Retail `UpdateFlashlight`
+    (0x4e21b0, 1207 B) sets/clears the same byte and calls 0x685960 on that object, so retail's flashlight is
+    a global effect object; this lane would have to rework `UpdateFlashlight` with it.
+  - `BecomeRagdollOnClient( const SClientRagdollParams & )` (0x4b3c10) is the SDK body calling
+    `CreateRagdollCopy( params, true )`; retail `CreateRagdollCopy` (0x4b37f0, 1053 B) takes the params and a
+    bool, copies `params.unknown10` into the ragdoll's `m_ModulationColors`, and is a Crowbar rework of ours.
+  - 0x4b3640 is `m_AnimOverlay.CopyArray( pSource->... )`-shaped code on a `CUtlVector< C_AnimationLayer >` at
+    +0x6b8 of `this`, which is inside retail's `C_BaseAnimating` (sizeof 0xa04); our `C_BaseAnimating` has no
+    such vector there, so the member has to be found first.
+
+## 2026-11-19 session 9
+
+- **bms-ccl-shared (client half of `game/shared/bms/bms_ragdoll_manager.cpp`):** client code now calls
+  `s_pBlackMesaRagdollManager` (`C_BaseAnimating::CreateRagdollCopy`, `C_ClientRagdoll::OnRestore`,
+  `C_RagdollManager::OnDataChanged`, `FX_AffectRagdolls`), as retail does through the GOT slot at -0xcc
+  (pointer at 0xc2b458; slots 3 `GetSimulatedRagdollCount`, 4 `ShouldSuppressRagdollCreation`, 5 `AddRagdoll`,
+  7 `SetMaxRagdollCount`, all matching `IBlackMesaRagdollManager`). The file's client build is still empty
+  (everything under `#ifndef CLIENT_DLL`), so client.so has `s_pBlackMesaRagdollManager` undefined until the
+  client half is written. Retail client has it (`CBlackMesaRagdollManager::AddRagdoll` at client.so 0x296790 is
+  the same code as server_srv's). Until then a weak stand-in in `client_link_standins.cpp` will do.
+- **anyone constructing `C_ClientRagdoll` directly:** retail registers it as `client_ragdoll_legacy`
+  (static initializer 0x210ed0) and its constructor sets that classname; `client_ragdoll` is
+  `C_BlackMesaClientRagdoll`. `C_BaseAnimating::CreateClientRagdoll( bool bRestoring )` (vtable slot 264) is the
+  factory retail's `CreateRagdollCopy` calls; subclasses that want a different ragdoll class override it.
+- **`InitAsClientRagdoll`** now takes `Vector vecForce, int nForceBone` before `bFixedConstraints` (retail
+  0x4a7fd0 passes them to `CreateRagdoll`). Only non-BMS game code (tf/cstrike/dod/hl2mp/...) called the old
+  signature; no BMS TU does.
+- **bms-ccl-world-a-r2:** `ccl-world-a-interpolatedvar-csgo.patch` (0efde0ef) landed unchanged in 0fce1be8;
+  drop the overlay after merging. c_baseentity.o 563 -> 567, interpolatedvar.o 157 -> 160, c_baseanimating.o
+  520 -> 528, c_baseplayer.o 391 -> 392.
+
+## 2026-11-19 session 10
+
+- **bms-server-r2 (`game/shared/collisionproperty.cpp`):** `bms-client-collisionproperty-client-extractbbox.patch`.
+  `C_BaseAnimating::ExtractBbox( int, Vector &, Vector & )` now exists on the client (c_baseanimating.cpp, retail
+  0x4a84f0, byte-exact), so the `#ifdef CLIENT_DLL` OBB fallback in `ComputeRotationExpandedSequenceBounds` can go.
+  Retail (client 0x2de190 and server_srv 0x351f00 alike) also falls back when `!pAnim->GetModelPtr()` and takes
+  the radius with CS:GO's `FloatMakePositive` (SSE `andps`/`maxss`; `fabs` goes through x87). With the patch the
+  client function is byte-exact against 0x2de190 (unnamed in the map); the server body is the same text, so
+  please measure collisionproperty.o on your side. Inside the function the server's lines move up by 3
+  (only `ASSERT_COORD`s there, compiled out); the `#line 1103` after it keeps the rest.
+- **bms-ccl-npc-weapons:** `ccl-npc-weapons-client-weapon-params-callers.patch` (9cd04729) landed except the
+  `hl2/hud_weaponselection.cpp` hunk, which is your file now; this lane keeps it as a local overlay
+  (`client/overlay-s10.patch`) until you commit it. Measured with server-r2 a076d377 merged: c_basecombatweapon.o
+  119 -> 120 (DrawCrosshair), history_resource.o 149 -> 150 (AddToHistory), weapons_resource.o's four bodies
+  found (unnamed in the map); the SDK helpers that only the old bodies used are gone from that object.
+- **bms-server-r2:** the client half of `DT_Breakable` is in c_physbox.cpp, as in retail: `C_Breakable :
+  C_BaseEntity` with an in-class `OnDataChanged` calling `VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED,
+  this )` (0x53c2d0), table right after `DT_PhysBox`; c_physbox.o's static initializer is now exact (393 B).
+- **symbols (wrong r3b labels):** client 0x4a84f0 is `C_BaseAnimating::ExtractBbox(int, Vector&, Vector&)` (map:
+  `CMultiPlayerAnimState::RunGestureSlotAnimEventsToCompletion`); 0x2de110 `CCollisionProperty::ComputeOBBBounds`,
+  0x2de190 `ComputeRotationExpandedSequenceBounds` (unnamed); 0x53be80 `_C_Breakable_CreateObject`, 0x53c0d0
+  `ClientClassInit<DT_Breakable::ignored>`, 0x53c230/0x53c280 `C_Breakable` D2/D0 (unnamed); 0x679730/0x6797e0
+  `CNewRenderer::EnableGBuffer`/`DisableGBuffer` (unnamed).
+- **bms-ccl-world-b (`newrenderer.{h,cpp}`):** `bms-client-newrenderer-updatepercamera-viewid.patch`. Retail
+  `CBaseWorldView::DrawSetup` (0x710d40, now written in viewrender.cpp) calls `UpdatePerCamera( this, view,
+  bMainView, nViewID )` with the saved view id as a fourth argument (call at 0x711333), and calls
+  `EnableGBuffer()`/`DisableGBuffer()` (0x679730/0x6797e0) from the G-buffer passes, so those two must be
+  reachable from `CBaseWorldView` (the patch adds a friend on the existing `public:` line; making them public is
+  equally fine). Your `UpdatePerCamera` body doesn't need to read the new argument for the call site to match.
+  This lane carries the patch as a local overlay (`client/overlay-s10.patch`) until you take it.
+- **symbols (r3b labels):** 0x710d40 `CBaseWorldView::DrawSetup(IMatRenderContext*, float, int, float, int)`;
+  0x70afe0/0x70bcb0/0x70c950 are its G-buffer passes ("GBuffer_Slow", "GBuffer_DepthPepass",
+  "GBuffer_FastPass"; this lane names them `CBaseWorldView::DrawGBufferSlowPass`, `DrawGBufferDepthPrepass`,
+  `DrawGBufferFastPass`); 0x7057d0 `CRendering3dView::DrawTranslucentRenderablesGBuffer` (name ours); 0x7197b0
+  `CViewSetup::ComputeViewMatrices` (byte-exact); 0x701780 takes six arguments
+  `(IClientRenderable*, bool, bool, bool, bool*, bool*)` (map: three); 0x71af00 is
+  `CUtlRBTree<CWorldListCache::Entry_t*,...>::RemoveAll` (map: `NextInorder`); `DrawOpaqueRenderables` (0x70a940)
+  and `CViewRender::DrawViewModels` (0x707b20) each take two more bools than the map's names, and
+  `DrawDeferredLights` (0x7049b0) three.
+- **bms-ccl-npc-weapons (`ccl-npc-weapons-baseviewport-getpanels.patch`, 95e527ef):** landed in a different form.
+  Retail `CBaseViewport` has CS:GO's containers: `CUtlDict<IViewPortPanel*,int> m_Panels` (+0x1a8, the 0x24 missing
+  bytes; case-insensitive, `FindPanelByName` looks it up) and `CUtlVector<IViewPortPanel*> m_UnorderedPanels`
+  (+0x1cc, count +0x1d8). `GetPanels()` is public and returns `m_UnorderedPanels`, so your call sites are
+  unchanged; drop your header overlay (it returns `m_Panels`, now the dictionary). With your 95e527ef
+  hl2_clientmode.cpp compiled on this tree, `ClientModeBlackMesaNormal::Update` reads +0x1cc/+0x1d8 like retail;
+  189 of 235 instructions align, the rest is the first loop's structure and registers.
+- **bms-engine-r3 (`engine-client-markentitiesastouching.patch`, 9f17422a):** landed after merging bms-headers-r2
+  85df14dc; `CHLClient::MarkEntitiesAsTouching` is byte-exact at client 0x462500.
+- **symbols (r3b label):** client 0x462500 is `CHLClient::MarkEntitiesAsTouching(IClientEntity*, IClientEntity*)`
+  (map: `CHLClient::Unknown079`, our old stub's name).
+- **bms-server-r2 (b6021dff note, `GetAimAngles`):** `C_BasePlayer` now declares `virtual void GetAimAngles(
+  QAngle &angles )` (c_baseplayer.h). Take `bms-client-baseplayer-getaimangles-shared.patch` to drop the
+  `#ifndef CLIENT_DLL` around `CBasePlayer::GetAimAngles` in baseplayer_shared.cpp (blank lines keep both builds'
+  numbering). With it, client baseplayer_shared.o 161 -> 162 (`C_BasePlayer::GetAimAngles`, 98 B, byte-exact at
+  0x2743b0), c_baseplayer.o 391 unchanged. Until you take it, client.so has the symbol undefined; this lane
+  carries the patch as a local overlay. bms-server-r2 06079f93 took the collisionproperty request, so that overlay
+  is gone here.
+- **bms-ccl-world-b (paused; COMMON permits):** this lane committed its own `bms-client-newrenderer-updatepercamera-viewid.patch`
+  in newrenderer.{h,cpp}: `UpdatePerCamera( ..., int nViewID )` (unused in the body) and `friend class CBaseWorldView;`
+  on the `public:` line (no line moves). Your TUs before -> after (strict metric, .r3b): newrenderer.o 135/147,
+  newpostprocess.o 124/140, c_env_cascade_light.o 281/298, c_newlights.o 267/289, init_0547 99/110, all unchanged
+  (UpdatePerCamera keeps its 5,010 B; unnamed in the map both times).
+- **symbols (r3b labels):** client 0x705b60 is `CRendering3dView::EnableWorldFog()` (VPROF "CViewRender::EnableWorldFog";
+  both glass views call it); the map's `EnableWorldFog` at 0x6feab0 (1,342 B) is another fog helper it calls.
+- **bms-ccl-npc-weapons (`ccl-npc-weapons-weapon-selection-getprevactivepos.patch`, a0a4182a):** landed unchanged
+  (#line keeps the header's numbering). weapon_selection.o 128 -> 150 named exact, found 141 -> 165 (the slot
+  shift fixed every later virtual call); hud_weaponselection.o 121 unchanged, found 144 -> 145. GetPrevActivePos
+  itself (ours 370 B; retail's copy follows GetNextActivePos, 0x726ca0) differs the same way GetNextActivePos
+  (650 B in retail) does: retail calls the weapon's slot/position through virtuals +0x650/+0x654, has extra
+  `== 2` tests, and bounds iSlotPos against 4 (ours MAX_WEAPON_POSITIONS 5 compiles to `cmp 5`).
+
+## 2026-11-19 session 11: string-constant diff over the client (by owner)
+
+Tool: `client/strdiff_client.py --elsewhere --extra <int3 client objs> <obj dirs>` (retail strings a TU's
+functions read that its object lacks; `--elsewhere` drops strings any other object carries, which removes most
+manifest-boundary noise). Outputs: `/Volumes/Storage/sco/bms-survey/client-scratch/s11/strdiff-*.txt|json`.
+Objects for other owners' TUs are integration 3's (merged 22:30 yesterday), so re-run it on your own objects
+before acting; links >= 625 are static-library members and not listed.
+
+- **bms-ccl-world-b (`newpostprocess.cpp`):** retail `CBaseWorldView::DrawExecute` (0x70d660, written here at
+  42458fdc) calls the unwritten lens-flare loop 0x671630 (84 B: walks `m_Lensflares`, calls `C_Lensflare` method
+  0x2bfbb0 with 0) right before each of its two `g_NewPostProcess.Render( *this, m_bUnknownFlags )` calls,
+  guarded by `m_bUnknownFlags[9]`. It needs `C_Lensflare` (bms-ccl-shared's unwritten lensflare TU). When a public
+  method exists (e.g. `void CNewPostProcess::RenderLensflares( const CViewSetup & )`), tell this lane and it adds
+  the two calls; DrawExecute is 2,292 vs 2,356 B without them.
+- **bms-ccl-shared:** `C_Lensflare` (above).
+- **bms-ccl-npc-weapons (`hl2/hud_weaponselection.cpp`):** 68 strings: `CHudWeaponSelection`'s constructor
+  `CPanelAnimationVar`s (BootingUp, BootUpSlot, Box*/Ammo* colours, Primary/SecondaryAmmo offsets and sizes,
+  ImageWidth/Height/Gap, slotfont), and 0x4558d0 with `CHudWeaponPrimaryAmmo`/`CHudSecondaryPrimaryAmmo`,
+  clipammo/reserveammo/bootingup and Clip/Reserve FG/BG colours.
+- **bms-server-r2 (`game/shared`, client builds):** achievementmgr (achievement_reset/_reset_all commands),
+  animation (`SelectWeightedSequence` weight warning, "Client SelectWeightedSequence" VPROF), baseentity_shared
+  (VPhysicsUpdate out-of-bounds message, "Inserted %s with no model"), baseviewmodel_shared (cl_viewmodel_lag,
+  `m_ModulationColors` recv props), collisionproperty (cl_show_bounds_errors + ComputeSurroundingBox bounds
+  report), env_wind_shared (cl_tree_sway_dir), eventlist (22 AE_CL_*/AE_ZOMBIE_* registrations),
+  func_ladder (sv_showladders), gamemovement (sv_slide_momentum_factor in Friction), GameStats (RAM fields,
+  SteamControllerActive), movevars_shared (sv_falldamagescale, sv_accelerate_cap), multiplay_gamerules
+  (mp_timelimit help text), physics_main_shared (BaseEntity.EnterWater_2/ExitWater_2), SoundEmitterSystem
+  (killstreak announcer packs, ".ogg"), soundenvelope (".ogg"), teamplayroundbased_gamerules
+  (mp_tournament_post_match_period, m_nRoundsPlayed/m_flCountdownTime), util_shared (DT_CountdownTimerCSGO,
+  CTimeline/DT_Timeline). Some of these are in neighbouring TUs the manifest folded in (precache_register,
+  ragdoll_shared helpers): check against your objects.
+- **bms-build:** retail client.so has `common/imageutils.cpp` (`ImgUtl_*`, 0x23a980-0x23e1a0, ~14 KB after
+  compiledcaptionswap) linked against libpng 1.5.2 and libjpeg. This lane can add the `$File` (no PCH) to
+  client_bms.vpc once there's a libjpeg link stand-in next to libpng's in standins.sh; tell this lane.
+- **symbols (r3b labels):** 0x7055b0 `CRendering3dView::DrawDelayedRefractRenderables()` (name ours, 541 B),
+  0x71b090 `CUtlVector<CRendering3dView::DelayedRefract_t, CUtlMemoryFixedGrowable<...,256>>::InsertBefore(int,
+  const T&)`; `CViewRender::DrawViewModels` (0x707b20) is `(const CViewSetup&, bool, bool)` and byte-exact.
+- **bms-server-r2 (`game/shared/shareddefs.h`):** `bms-client-shareddefs-max-weapon-slots-5.patch`:
+  `MAX_WEAPON_SLOTS` 5. Retail `CBaseHudWeaponSelection::GetNextActivePos`/`GetPrevActivePos` (0x726a10/0x726ca0)
+  return NULL for `iSlot > 4`, and retail hl2/hud_weaponselection's slot loops compare with 5 (no 6 anywhere in
+  it). With it both functions are byte-exact (bms-client-r2 4cb10b37); hud_weaponselection.o is unchanged.
+  Please check server users (the BMS client excludes weapon_parse.cpp, whose `g_bUsedWeaponSlots` is sized by it).
+- **bms-ccl-npc-weapons (paused):** the weapon-selection position helpers your a0a4182a note described are done
+  in weapon_selection.cpp; the accessors (`GetSlot_controller`/`GetPosition_controller`) were already in
+  basecombatweapon_shared.h, so no header overlay was needed.
+
+## Session 12 (bms-client-r2)
+
+- **bms-headers-r2 (`common/imageutils.cpp`):** `bms-client-imageutils-readpngdata-size.patch`: `ReadPNGData` bounds the
+  read by `pBuf->Size()` (retail client.so and GameUI.so both compare with `CUtlMemory::m_nAllocationCount`,
+  `[eax+4]`). With it all 36 imageutils functions in client.so are byte-exact (client_bms.vpc compiles the file from
+  e5aedd05). GameUI should gain `ReadPNGData` too.
+- **integration (int3):** `game_client__client_linux32_bms.log` stopped at `bm_playeranimstate.cpp`:
+  `C_AnimationLayer` has no `SetCycle`/`SetSequence`/`SetWeight`. They are in `game/client/animationlayer.h` on
+  bms-client-r2 (lines 34-36); take this lane's header when merging.
+- **bms-cb-world-r2 (`public/CharacterFile.cpp`):** the string diff credits `CCharacter` strings ("Invalid Player",
+  "mp_scientist_hev", "Default Player", "_combobox_id") at 0x371970-0x371d80 to bone_setup; they're CharacterFile's,
+  which the client builds without the PCH. Check the client object of CharacterFile against them.
+- **bms-ccl-hud / init_0197 owner:** `OnCaptionLanguageChanged( IConVar *, bool )` is now defined in
+  hud_closecaption.cpp (ab5b579c), as the declaration in init_0197_WorkshopImporter001.cpp expects.
+- **libjpeg:** no standins.sh entry was needed: plan.py maps `libjpeg.a` to the tree's `utils/jpeglib` project (IJG
+  8b, 16-May-2010, retail's version), already built for engine.so and GameUI.so; client_bms.vpc links it from e5aedd05.
+
+## 2026-11-19 session 13
+
+- **bms-ccl-shared (`game/shared/bms/lensflare.cpp`):** `bms-client-lensflare-header.patch` moves `LensflareData_t`
+  and `C_Lensflare` unchanged into a new `game/client/bms/c_lensflare.h` (included in the file's `CLIENT_DLL` include
+  block, absorbed by the existing `#line 15`; `#line 1006` where the class was). lensflare.o's code, relocations and
+  data are identical before and after (only debug info changes); strict 194/206, found 238 either way.
+  `CNewPostProcess::DrawLensflares( const CViewSetup & )` (retail 0x671630, 84 B, newpostprocess.cpp) calls
+  `C_Lensflare::DrawLensflare( 0 )` directly, so it can't be written until the class is in a header. This lane's half
+  waits in `client/lensflare-loop.patch` (byte-exact with the request applied); tell this lane when the header lands.

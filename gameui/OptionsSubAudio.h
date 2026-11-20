@@ -26,7 +26,7 @@ class COptionsSubAudio : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( COptionsSubAudio, vgui::PropertyPage );
 
 public:
-	COptionsSubAudio(vgui::Panel *parent);
+	COptionsSubAudio(vgui::Panel *parent, const char *name);
 	~COptionsSubAudio();
 
 	virtual void OnResetData();
@@ -46,9 +46,11 @@ private:
 
 	vgui::ComboBox				*m_pSpeakerSetupCombo;
 	vgui::ComboBox				*m_pSoundQualityCombo;
+	CCvarSlider					*m_pMasterSlider;
 	CCvarSlider					*m_pSFXSlider;
 	CCvarSlider					*m_pMusicSlider;
 	vgui::ComboBox				*m_pCloseCaptionCombo;
+	vgui::ComboBox				*m_pCloseCaptionLanguageCombo;
 	bool						   m_bRequireRestart;
    
    vgui::ComboBox				*m_pSpokenLanguageCombo;

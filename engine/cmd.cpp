@@ -564,6 +564,8 @@ Cmd_Exec_f
 ===============
 */
 
+bool COM_IsValidPath__allowAbsolute( const char *pszFilename );
+#line 567
 void Cmd_Exec_f( const CCommand &args )
 {
 	LOCK_COMMAND_BUFFER();
@@ -581,11 +583,24 @@ void Cmd_Exec_f( const CCommand &args )
 
 	const char *pPathID = "MOD";
 
-	Q_snprintf( fileName, sizeof( fileName ), "//%s/cfg/%s", pPathID, szFile );
-	Q_DefaultExtension( fileName, ".cfg", sizeof( fileName ) );
+	char szRelativePath[MAX_PATH];
+	Q_snprintf( szRelativePath, sizeof( szRelativePath ), "cfg\\%s", szFile );
+	Q_DefaultExtension( szRelativePath, ".cfg", sizeof( szRelativePath ) );
+
+	char szFullPath[MAX_PATH];
+	if ( g_pFullFileSystem->RelativePathToFullPath( szRelativePath, "game", szFullPath, sizeof( szFullPath ) ) )
+	{
+		V_strcpy( fileName, szFullPath );
+	}
+	else
+	{
+		Q_snprintf( fileName, sizeof( fileName ), "//%s/cfg/%s", pPathID, szFile );
+		Q_DefaultExtension( fileName, ".cfg", sizeof( fileName ) );
+	}
 
 	// check path validity
-	if ( !COM_IsValidPath( fileName ) )
+	if ( !COM_IsValidPath__allowAbsolute( fileName ) )
+#line 589
 	{
 		ConMsg( "exec %s: invalid path.\n", fileName );
 		return;
@@ -813,8 +828,25 @@ CON_COMMAND( cmd, "Forward command to server." )
 
 CON_COMMAND_AUTOCOMPLETEFILE( exec, Cmd_Exec_f, "Execute script file.", "cfg", cfg );
 
+bool COM_IsValidPath__allowAbsolute( const char *pszFilename )
+{
+	if ( !pszFilename )
+	{
+		return false;
+	}
 
+	if ( Q_strlen( pszFilename ) <= 0    ||
+		Q_strstr( pszFilename, "\\\\" ) ||	// to protect network paths
+		Q_strstr( pszFilename, ".." ) ||   // to protect relative paths
+		Q_strstr( pszFilename, "\n" ) ||   // CFileSystem_Stdio::FS_fopen doesn't allow this
+		Q_strstr( pszFilename, "\r" ) )    // CFileSystem_Stdio::FS_fopen doesn't allow this
+	{
+		return false;
+	}
 
+	return true;
+}
+#line 818
 
 void Cmd_Init( void )
 {

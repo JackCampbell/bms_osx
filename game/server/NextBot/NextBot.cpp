@@ -401,6 +401,12 @@ void NextBotCombatCharacter::Event_Killed( const CTakeDamageInfo &info )
 		m_lastAttacker = info.GetAttacker()->MyCombatCharacterPointer();
 	}
 
+	if ( info.GetDamageCustom() == 3 )
+	{
+		m_nDeathFlags |= 2;
+	}
+
+#line 404
 	// propagate event to my components
 	OnKilled( info );
 	

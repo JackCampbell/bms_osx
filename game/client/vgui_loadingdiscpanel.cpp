@@ -157,7 +157,7 @@ public:
 	}
 
 
-	void SetPausedVisible( bool bVisible )
+	void SetPausedVisible( bool bVisible, float flExpireTime )
 	{
 		if ( bVisible && !m_pPauseDiscPanel )
 		{

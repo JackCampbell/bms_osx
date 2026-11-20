@@ -39,4 +39,39 @@ protected:
 
 #endif // !CLIENT_DLL
 
+#ifdef CLIENT_DLL
+
+#include "materialsystem/MaterialSystemUtil.h"
+
+#define CEnvLaserDot C_EnvLaserDot
+
+class C_EnvLaserDot : public C_BaseEntity
+{
+public:
+	DECLARE_CLASS( C_EnvLaserDot, C_BaseEntity );
+	DECLARE_CLIENTCLASS();
+	DECLARE_DATADESC();
+
+	C_EnvLaserDot();
+
+	virtual int ObjectCaps( void ) { return ( BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_DONT_SAVE; }
+
+	virtual bool	ShouldDraw( void );
+	virtual bool	IsTransparent( void );
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+	virtual int		DrawModel( int flags );
+
+	virtual void Update( C_BaseEntity *pTarget, const Vector &vecOrigin, const Vector &vecNormal );
+
+	C_BaseEntity *GetTargetEntity( void ) { return m_hTargetEnt; }
+
+protected:
+	Vector		m_vecNormal;
+	EHANDLE		m_hTargetEnt;
+
+	CMaterialReference	m_hSpriteMaterial;
+};
+
+#endif // CLIENT_DLL
+
 #endif // ENV_LASER_DOT_H

@@ -1,0 +1,47 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.h b/game/shared/bms/bm_mp_gamerules.h
+index f58016a3..15c1b969 100644
+--- a/game/shared/bms/bm_mp_gamerules.h
++++ b/game/shared/bms/bm_mp_gamerules.h
+@@ -132,9 +132,21 @@ public:
+ 	virtual void	GoToIntermission( void );
+ #endif
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 59 is inherited (C_MultiplayRules, returns true); 60 and 61 return false
++	virtual bool	UnknownClientVirtual59( void ) { return true; }
++	virtual bool	UnknownClientVirtual60( void ) { return false; }
++	virtual bool	UnknownClientVirtual61( void ) { return false; }
++#endif
++
+ 	virtual int		GetFragLimit( void ) const;
+ 	virtual bool	GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const;
+ 
++#ifdef CLIENT_DLL
++	// retail client slot 64 (uses GameResources(); GetPlayerPlacements on the server)
++	virtual void	UnknownClientVirtual64( void );
++#endif
++
+ #ifndef CLIENT_DLL
+ 	virtual void	GetPlayerPlacements( PlayerPlacements_t &placements );
+ 	virtual void	Activate( void );
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.h b/game/shared/bms/bm_mp_teamplay_gamerules.h
+index a3dc721d..17d83d41 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.h
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.h
+@@ -80,12 +80,16 @@ public:
+ 
+ 	virtual bool	GetTeamColor( int iTeam, Color &color ) const;
+ 	virtual void	ReadInTeamColors( void );
++#ifdef CLIENT_DLL
++	virtual const char *GetGameDescription( void );
++#else
+ 	virtual bool	ShouldBlockTeamChange( int iOldTeam, int iNewTeam ) const;
+ 	virtual int		GetTeamWithFewestPlayers( void ) const;
+ 	virtual int		GetHighestScoringTeam( void ) const;
+ 	using CBM_MP_GameRules::OnForceWin;
+ 	virtual void	OnForceWin( int iWinningTeam );
+ 	virtual void	CreateTeams( void );
++#endif
+ 
+ 	int				m_iForcedWinningTeam;
+ 	CUtlMap< int, TeamColors_t, unsigned short > m_TeamColors;

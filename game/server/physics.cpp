@@ -717,19 +717,45 @@ bool CCollisionEvent::ShouldFreezeObject( IPhysicsObject *pObject )
 
 bool CCollisionEvent::ShouldFreezeContacts( IPhysicsObject **pObjectList, int objectCount )
 {
-	if ( m_lastTickFrictionError > gpGlobals->tickcount || m_lastTickFrictionError < (gpGlobals->tickcount-1) )
+	extern bool PropIsGib(CBaseEntity *pEntity);
+	if ( !( m_lastTickFrictionError > gpGlobals->tickcount || m_lastTickFrictionError < (gpGlobals->tickcount-1) ) )
 	{
-		DevWarning("Performance Warning: large friction system (%d objects)!!!\n", objectCount );
-#if _DEBUG
-		for ( int i = 0; i < objectCount; i++ )
+		m_lastTickFrictionError = gpGlobals->tickcount;
+		return false;
+	}
+
+	for ( int i = 0; i < objectCount; i++ )
+	{
+		CBaseEntity *pEntity = static_cast<CBaseEntity *>(pObjectList[i]->GetGameData());
+		if ( !IsDebris( pEntity->GetCollisionGroup() ) || !PropIsGib( pEntity ) )
+			continue;
+
+		if ( pEntity->m_takedamage <= DAMAGE_EVENTS_ONLY || !RandomInt( 0, 1 ) )
 		{
-			CBaseEntity *pEntity = static_cast<CBaseEntity *>(pObjectList[i]->GetGameData());
-			pEntity->m_debugOverlays |= OVERLAY_ABSBOX_BIT | OVERLAY_PIVOT_BIT;
+			if ( PhysIsInCallback() )
+			{
+				g_Collisions.AddRemoveObject( pEntity->NetworkProp() );
+			}
+			else
+			{
+				UTIL_Remove( pEntity->NetworkProp() );
+			}
+			continue;
 		}
-#endif
+
+		IPhysicsObject *pOtherObject = NULL;
+		Vector contactPos;
+		Vector force;
+		if ( FindMaxContact( pObjectList[i], pObjectList[i]->GetMass() * 10, &pOtherObject, &contactPos, &force ) )
+		{
+			CBaseEntity *pOther = static_cast<CBaseEntity *>(pOtherObject->GetGameData());
+			CTakeDamageInfo dmgInfo( pOther, pOther, force, contactPos, pEntity->m_iHealth + 1, DMG_CRUSH );
+			PhysCallbackDamage( pEntity, dmgInfo );
+		}
 	}
 	m_lastTickFrictionError = gpGlobals->tickcount;
-	return false;
+	return true;
+#line 733
 }
 
 // NOTE: these are fully edge triggered events 

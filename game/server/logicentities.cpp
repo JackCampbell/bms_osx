@@ -18,6 +18,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+ConVar sv_debug_autosave_alarm( "sv_debug_autosave_alarm", "0" );
+#line 20
+
 
 extern CServerGameDLL g_ServerGameDLL;
 
@@ -122,6 +125,128 @@ void CLogicCompareInteger::InputCompareValues( inputdata_t &inputdata )
 
 	// true! all values equal
 	m_OnEqual.FireOutput( inputdata.pActivator, this );
+}
+
+
+//-----------------------------------------------------------------------------
+// Purpose: Remembers a named entity and fires outputs with it as the activator
+//-----------------------------------------------------------------------------
+class CLogicRegisterActivator : public CLogicalEntity
+{
+public:
+	DECLARE_CLASS( CLogicRegisterActivator, CLogicalEntity );
+	DECLARE_DATADESC();
+
+	// Input handlers
+	void InputEnable( inputdata_t &inputdata );
+	void InputDisable( inputdata_t &inputdata );
+	void InputToggle( inputdata_t &inputdata );
+	void InputFireRegisteredAsActivator1( inputdata_t &inputdata );
+	void InputFireRegisteredAsActivator2( inputdata_t &inputdata );
+	void InputFireRegisteredAsActivator3( inputdata_t &inputdata );
+	void InputFireRegisteredAsActivator4( inputdata_t &inputdata );
+	void InputRegisterEntity( inputdata_t &inputdata );
+
+private:
+	COutputEvent m_OnRegisteredActivate1;
+	COutputEvent m_OnRegisteredActivate2;
+	COutputEvent m_OnRegisteredActivate3;
+	COutputEvent m_OnRegisteredActivate4;
+
+	bool m_bDisabled;
+	EHANDLE m_hRegisteredEntity;
+};
+
+LINK_ENTITY_TO_CLASS( logic_register_activator, CLogicRegisterActivator );
+
+
+BEGIN_DATADESC( CLogicRegisterActivator )
+
+	DEFINE_KEYFIELD( m_bDisabled, FIELD_BOOLEAN, "StartDisabled" ),
+	DEFINE_FIELD( m_hRegisteredEntity, FIELD_EHANDLE ),
+
+	// Inputs
+	DEFINE_INPUTFUNC( FIELD_VOID, "Enable", InputEnable ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Disable", InputDisable ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "Toggle", InputToggle ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "FireRegisteredAsActivator1", InputFireRegisteredAsActivator1 ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "FireRegisteredAsActivator2", InputFireRegisteredAsActivator2 ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "FireRegisteredAsActivator3", InputFireRegisteredAsActivator3 ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "FireRegisteredAsActivator4", InputFireRegisteredAsActivator4 ),
+	DEFINE_INPUTFUNC( FIELD_STRING, "RegisterEntity", InputRegisterEntity ),
+
+	// Outputs
+	DEFINE_OUTPUT( m_OnRegisteredActivate1, "OnRegisteredActivate1" ),
+	DEFINE_OUTPUT( m_OnRegisteredActivate2, "OnRegisteredActivate2" ),
+	DEFINE_OUTPUT( m_OnRegisteredActivate3, "OnRegisteredActivate3" ),
+	DEFINE_OUTPUT( m_OnRegisteredActivate4, "OnRegisteredActivate4" ),
+
+END_DATADESC()
+
+
+void CLogicRegisterActivator::InputEnable( inputdata_t &inputdata )
+{
+	m_bDisabled = false;
+}
+
+void CLogicRegisterActivator::InputDisable( inputdata_t &inputdata )
+{
+	m_bDisabled = true;
+}
+
+void CLogicRegisterActivator::InputToggle( inputdata_t &inputdata )
+{
+	m_bDisabled = !m_bDisabled;
+}
+
+void CLogicRegisterActivator::InputFireRegisteredAsActivator1( inputdata_t &inputdata )
+{
+	if ( m_bDisabled )
+		return;
+
+	if ( m_hRegisteredEntity )
+	{
+		m_OnRegisteredActivate1.FireOutput( m_hRegisteredEntity, this );
+	}
+}
+
+void CLogicRegisterActivator::InputFireRegisteredAsActivator2( inputdata_t &inputdata )
+{
+	if ( m_bDisabled )
+		return;
+
+	if ( m_hRegisteredEntity )
+	{
+		m_OnRegisteredActivate2.FireOutput( m_hRegisteredEntity, this );
+	}
+}
+
+void CLogicRegisterActivator::InputFireRegisteredAsActivator3( inputdata_t &inputdata )
+{
+	if ( m_bDisabled )
+		return;
+
+	if ( m_hRegisteredEntity )
+	{
+		m_OnRegisteredActivate3.FireOutput( m_hRegisteredEntity, this );
+	}
+}
+
+void CLogicRegisterActivator::InputFireRegisteredAsActivator4( inputdata_t &inputdata )
+{
+	if ( m_bDisabled )
+		return;
+
+	if ( m_hRegisteredEntity )
+	{
+		m_OnRegisteredActivate4.FireOutput( m_hRegisteredEntity, this );
+	}
+}
+
+void CLogicRegisterActivator::InputRegisterEntity( inputdata_t &inputdata )
+{
+	m_hRegisteredEntity = gEntList.FindEntityByName( NULL, inputdata.value.String(), this, inputdata.pActivator, inputdata.pCaller );
+#line 125
 }
 
 
@@ -2343,6 +2468,14 @@ class CLogicAutosave : public CLogicalEntity
 {
 	DECLARE_CLASS( CLogicAutosave, CLogicalEntity );
 
+public:
+	virtual void Spawn( void )
+	{
+		BaseClass::Spawn();
+		PrecacheScriptSound( "Player.Dev.Savesound" );
+	}
+
+#line 2346
 protected:
 	// Inputs
 	void InputSave( inputdata_t &inputdata );
@@ -2372,9 +2505,20 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 void CLogicAutosave::InputSave( inputdata_t &inputdata )
 {
+	if ( !g_pGameRules->IsSavingAllowed() )
+		return;
+
+#line 2375
 	if ( m_bForceNewLevelUnit )
 	{
 		engine->ClearSaveDir();
+	}
+
+	CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+	if ( pPlayer && sv_debug_autosave_alarm.GetBool() )
+	{
+		pPlayer->EmitSound( "Player.Dev.Savesound" );
+#line 2378
 	}
 
 	engine->ServerCommand( "autosave\n" );
@@ -2825,4 +2969,100 @@ int CLogicBranchList::DrawDebugTextOverlays( void )
 	}
 
 	return text_offset;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Fires an output for the current skill setting
+//-----------------------------------------------------------------------------
+class CLogicSkill : public CLogicalEntity
+{
+public:
+	DECLARE_CLASS( CLogicSkill, CLogicalEntity );
+	DECLARE_DATADESC();
+
+	void InputGetSkill( inputdata_t &inputdata );
+
+private:
+	COutputEvent m_OnSkill1;
+	COutputEvent m_OnSkill2;
+	COutputEvent m_OnSkill3;
+};
+
+LINK_ENTITY_TO_CLASS( logic_skill, CLogicSkill );
+
+
+BEGIN_DATADESC( CLogicSkill )
+
+	DEFINE_INPUTFUNC( FIELD_INPUT, "GetSkill", InputGetSkill ),
+
+	DEFINE_OUTPUT( m_OnSkill1, "OnSkill1" ),
+	DEFINE_OUTPUT( m_OnSkill2, "OnSkill2" ),
+	DEFINE_OUTPUT( m_OnSkill3, "OnSkill3" ),
+
+END_DATADESC()
+
+
+void CLogicSkill::InputGetSkill( inputdata_t &inputdata )
+{
+	static ConVarRef skill( "skill" );
+	switch ( skill.GetInt() )
+	{
+	case 1:
+		m_OnSkill1.FireOutput( inputdata.pActivator, inputdata.pCaller );
+		break;
+	case 2:
+		m_OnSkill2.FireOutput( inputdata.pActivator, inputdata.pCaller );
+		break;
+	case 3:
+		m_OnSkill3.FireOutput( inputdata.pActivator, inputdata.pCaller );
+		break;
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Fires an output for the current skill_puzzle setting
+//-----------------------------------------------------------------------------
+class CLogicSkillPuzzle : public CLogicalEntity
+{
+public:
+	DECLARE_CLASS( CLogicSkillPuzzle, CLogicalEntity );
+	DECLARE_DATADESC();
+
+	void InputGetSkill( inputdata_t &inputdata );
+
+private:
+	COutputEvent m_OnSkill1;
+	COutputEvent m_OnSkill2;
+	COutputEvent m_OnSkill3;
+};
+
+LINK_ENTITY_TO_CLASS( logic_skill_puzzle, CLogicSkillPuzzle );
+
+
+BEGIN_DATADESC( CLogicSkillPuzzle )
+
+	DEFINE_INPUTFUNC( FIELD_INPUT, "GetSkill", InputGetSkill ),
+
+	DEFINE_OUTPUT( m_OnSkill1, "OnSkill1" ),
+	DEFINE_OUTPUT( m_OnSkill2, "OnSkill2" ),
+	DEFINE_OUTPUT( m_OnSkill3, "OnSkill3" ),
+
+END_DATADESC()
+
+
+void CLogicSkillPuzzle::InputGetSkill( inputdata_t &inputdata )
+{
+	static ConVarRef skill_puzzle( "skill_puzzle" );
+	switch ( skill_puzzle.GetInt() )
+	{
+	case 1:
+		m_OnSkill1.FireOutput( inputdata.pActivator, inputdata.pCaller );
+		break;
+	case 2:
+		m_OnSkill2.FireOutput( inputdata.pActivator, inputdata.pCaller );
+		break;
+	case 3:
+		m_OnSkill3.FireOutput( inputdata.pActivator, inputdata.pCaller );
+		break;
+	}
 }

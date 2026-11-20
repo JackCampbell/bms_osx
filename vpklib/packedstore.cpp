@@ -279,9 +279,13 @@ CPackedStore::CPackedStore( char const *pFileBasename, char *pszFName, IBaseFile
 	if ( pFileBasename )
 	{
 		V_strcpy( m_pszFileBaseName, pFileBasename );
+		bool bLegacy = V_strEndsWith( m_pszFileBaseName, "_legacy.bin" );
 		StripTrailingString( m_pszFileBaseName, ".vpk" );
 		StripTrailingString( m_pszFileBaseName, "_dir" );
-		sprintf( pszFName, "%s_dir.vpk", m_pszFileBaseName );
+		if ( bLegacy )
+			V_strcpy( pszFName, m_pszFileBaseName );
+		else
+			sprintf( pszFName, "%s_dir.vpk", m_pszFileBaseName );
 #ifdef _WIN32
 		Q_strlower( pszFName );
 #endif
@@ -421,7 +425,8 @@ CPackedStore::CPackedStore( char const *pFileBasename, char *pszFName, IBaseFile
 			}
 		}
 		Q_MakeAbsolutePath( m_pszFullPathName, sizeof( m_pszFullPathName ), m_pszFileBaseName );
-		V_strcat_safe( m_pszFullPathName, ".vpk" );
+		if ( !bLegacy )
+			V_strcat_safe( m_pszFullPathName, ".vpk" );
 		//Q_strlower( m_pszFullPathName ); // NO!  this screws up linux.
 		Q_FixSlashes( m_pszFullPathName );
 	}
@@ -433,7 +438,11 @@ void CPackedStore::GetDataFileName( char *pchFileNameOut, int cchFileNameOut, in
 {
 	if ( nFileNumber == VPKFILENUMBER_EMBEDDED_IN_DIR_FILE )
 	{
-		if ( m_bUseDirFile )
+		if ( V_strEndsWith( m_pszFileBaseName, "_legacy.bin" ) )
+		{
+			V_snprintf( pchFileNameOut, cchFileNameOut, "%s", m_pszFileBaseName );
+		}
+		else if ( m_bUseDirFile )
 		{
 			V_snprintf( pchFileNameOut, cchFileNameOut, "%s_dir.vpk", m_pszFileBaseName );
 		}
@@ -444,7 +453,14 @@ void CPackedStore::GetDataFileName( char *pchFileNameOut, int cchFileNameOut, in
 	}
 	else
 	{
-		V_snprintf( pchFileNameOut, cchFileNameOut, "%s_%03d.vpk", m_pszFileBaseName, nFileNumber );
+		if ( V_strEndsWith( m_pszFileBaseName, "_legacy.bin" ) )
+		{
+			V_snprintf( pchFileNameOut, cchFileNameOut, "%s", m_pszFileBaseName );
+		}
+		else
+		{
+			V_snprintf( pchFileNameOut, cchFileNameOut, "%s_%03d.vpk", m_pszFileBaseName, nFileNumber );
+		}
 	}
 
 }

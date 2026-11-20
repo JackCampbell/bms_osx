@@ -32,6 +32,7 @@ public:
 	bool IsSuspended() { return m_flSuspendUntilTime > gpGlobals->curtime; }
 
 	void SetInitialDelay( float delay );
+	void SetAnimDelay( float flDelay ) { m_flAnimDelay = flDelay; }
 
 	bool IsMovingAndShooting( void ) const { return m_bMovingAndShooting; }
 

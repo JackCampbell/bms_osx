@@ -89,6 +89,8 @@ ConVar r_ambientlightingonly(
 	"Set this to 1 to light models with only ambient lighting (and no static lighting)." );
 
 ConVar r_oldlightselection("r_oldlightselection", "0", FCVAR_CHEAT, "Set this to revert to HL2's method of selecting lights"); 
+ConVar r_lightcache_radiusfactor( "r_lightcache_radiusfactor", "1000", FCVAR_CHEAT, "Allow lights to influence lightcaches beyond the lights' radii" );
+#line 92
 
 static void ComputeAmbientFromSphericalSamples( const Vector& start, 
 						Vector* lightBoxColor );
@@ -266,6 +268,12 @@ static ConVar r_minnewsamples		("r_minnewsamples", "3");
 static ConVar r_maxnewsamples		("r_maxnewsamples", "6");
 static ConVar r_maxsampledist		("r_maxsampledist", "128");
 static ConVar r_lightcachecenter	("r_lightcachecenter", "1", FCVAR_CHEAT );
+
+CON_COMMAND_F( r_lightcache_invalidate, "", FCVAR_CHEAT )
+{
+	R_StudioInitLightingCache();
+}
+#line 269
 
 // head and tail sentinels of the LRU
 #define LIGHT_LRU_HEAD_INDEX MAX_CACHE_ENTRY

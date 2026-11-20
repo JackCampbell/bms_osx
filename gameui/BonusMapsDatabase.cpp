@@ -19,7 +19,7 @@
 #include "BasePanel.h"
 #include "GameUI_Interface.h"
 #include "BonusMapsDialog.h"
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 

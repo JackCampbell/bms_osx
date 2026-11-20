@@ -21,6 +21,8 @@ public:
 
 	bool GetTeamColor( Color &clr );
 	int GetArmorValue();
+	// returns C_BlackMesaBaseWeapon in Crowbar's header
+	C_BaseCombatWeapon *GetActiveBlackMesaWeapon() const;
 
 	bool IsSprinting() const { return m_bIsSprinting; }
 	bool IsZooming() const { return m_bZooming; }

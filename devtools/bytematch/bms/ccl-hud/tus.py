@@ -17,7 +17,11 @@ TREE = os.path.abspath(os.path.join(HERE, '..', '..', '..', '..'))
 def lane_links():
     """(link, path) per lane TU; the VPC stub name when the suggested path isn't in the tree."""
     out = []
-    for line in open(LIST):
+    lines = list(open(LIST))
+    extra = os.path.join(HERE, 'extra_tus.txt')
+    if os.path.exists(extra):
+        lines += list(open(extra))
+    for line in lines:
         if '# link' in line:
             path = line.split('\t')[0].strip()
             link = int(line.split('# link ')[1].split(',')[0])

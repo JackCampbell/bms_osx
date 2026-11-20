@@ -26,6 +26,7 @@ void		Key_Shutdown( void );
 void		Key_WriteBindings( CUtlBuffer &buf );
 int			Key_CountBindings( void );
 void		Key_SetBinding( ButtonCode_t code, const char *pBinding );
+ButtonCode_t	Key_ButtonCodeForToggleConsole( void );
 const char	*Key_BindingForKey( ButtonCode_t code );
 const char	*Key_NameForBinding( const char *pBinding );
 const char	*Key_NameForBindingExact( const char *pBinding );

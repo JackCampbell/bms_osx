@@ -157,6 +157,7 @@ public:
 	DECLARE_CLASS( CAttackComponentPsychokinesis, CAttackComponentBase );
 	DECLARE_DATADESC();
 
+	CAttackComponentPsychokinesis() : m_pPhysicsMotionController( NULL ) {}
 	virtual ~CAttackComponentPsychokinesis();
 
 	virtual void Tick( float flFrameTime );

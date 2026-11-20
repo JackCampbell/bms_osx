@@ -111,6 +111,7 @@ public:
 	virtual ~CBlackMesaPlayerAnimState();
 
 	void ClearAnimationState();
+	FORCEINLINE void ClearAnimationStateInline();
 	void DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	Activity CalcMainActivity();
 	void Update( float eyeYaw, float eyePitch );
@@ -190,6 +191,9 @@ protected:
 
 	void				DebugShowAnimStateForPlayer( bool bIsServer );
 	void				DebugShowEyeYaw( void );
+#ifdef CLIENT_DLL
+	void				DebugShowActivity( Activity activity );
+#endif
 
 protected:
 

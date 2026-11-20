@@ -6,6 +6,11 @@
 
 #include "cbase.h"
 #include "bm_basecharger.h"
+#ifdef CLIENT_DLL
+#include "newrenderer.h"
+#include "debugoverlay_shared.h"
+#endif
+#line 9
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -98,5 +103,148 @@ void CItem_HealthCharger::SelectModel( void )
 		SetModelName( AllocPooledString( "models/props_blackmesa/health_charger.mdl" ) );
 	}
 }
+
+#else // !CLIENT_DLL
+
+ConVar cl_hpcharg_light_on( "cl_hpcharg_light_on", "1", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_col_R( "cl_hpcharg_light_col_R", "225", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_col_G( "cl_hpcharg_light_col_G", "0", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_col_B( "cl_hpcharg_light_col_B", "0", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_intensity( "cl_hpcharg_light_intensity", "32", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_range( "cl_hpcharg_light_range", "64", FCVAR_CLIENTDLL, "" );
+ConVar cl_hpcharg_light_debug( "cl_hpcharg_light_debug", "0", 0, "" );
+
+class C_Item_HealthCharger : public C_BaseCharger
+{
+public:
+	DECLARE_CLASS( C_Item_HealthCharger, C_BaseCharger );
+	DECLARE_CLIENTCLASS();
+	DECLARE_DATADESC();
+
+	C_Item_HealthCharger()
+	{
+		m_pLight = NULL;
+	}
+
+	virtual ~C_Item_HealthCharger();
+
+	virtual void	Spawn( void );
+	virtual void	OnRestore( void );
+	virtual void	PostDataUpdate( DataUpdateType_t updateType );
+	virtual void	OnDataChanged( DataUpdateType_t updateType );
+
+	virtual float	GetFullChargeCycle( void ) { return 0.0f; }
+	virtual float	GetEmptyChargeCycle( void ) { return 0.71428573f; }
+
+private:
+	FORCEINLINE void CreateLight( void );
+	FORCEINLINE void UpdateLightPosition( void );
+
+	newCodeLight_Point_t *m_pLight;
+};
+
+FORCEINLINE void C_Item_HealthCharger::CreateLight( void )
+{
+	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+	if ( pLight )
+	{
+		pLight->m_bActive = true;
+		pLight->m_nUnknown34[1] = 2;
+		pLight->m_vecColor.x = GammaToLinearFullRange( cl_hpcharg_light_col_R.GetFloat() / 255.0f );
+		pLight->m_vecColor.y = GammaToLinearFullRange( cl_hpcharg_light_col_G.GetFloat() / 255.0f );
+		pLight->m_vecColor.z = GammaToLinearFullRange( cl_hpcharg_light_col_B.GetFloat() / 255.0f );
+		pLight->m_flMaxDist = cl_hpcharg_light_intensity.GetFloat();
+		pLight->m_flRange = cl_hpcharg_light_range.GetFloat();
+		pLight->m_nLightStyle = 0;
+		pLight->m_nQualityLevel = 2;
+		g_NewRenderer.AddCodeLight( pLight );
+		m_pLight = pLight;
+	}
+
+	if ( cl_hpcharg_light_debug.GetBool() )
+	{
+		Vector vecOrigin = vec3_origin;
+		QAngle angles;
+		GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+		NDebugOverlay::Sphere( vecOrigin, 8.0f, 255, 0, 0, false, 15.0f );
+	}
+}
+
+FORCEINLINE void C_Item_HealthCharger::UpdateLightPosition( void )
+{
+	Vector vecOrigin = vec3_origin;
+	QAngle angles;
+	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+
+	newCodeLight_Point_t *pLight = m_pLight;
+	pLight->m_vecOrigin = vecOrigin;
+	for ( int i = 0; i < 6; i++ )
+	{
+		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
+	}
+}
+
+C_Item_HealthCharger::~C_Item_HealthCharger()
+{
+	if ( m_pLight )
+	{
+		g_NewRenderer.RemoveCodeLight( m_pLight );
+		g_NewRenderer.FreeCodePointLight( m_pLight );
+		m_pLight = NULL;
+	}
+}
+
+void C_Item_HealthCharger::OnDataChanged( DataUpdateType_t updateType )
+{
+	BaseClass::OnDataChanged( updateType );
+
+	if ( m_pLight )
+	{
+		m_pLight->m_bActive = m_bOn;
+		UpdateLightPosition();
+	}
+}
+
+void C_Item_HealthCharger::PostDataUpdate( DataUpdateType_t updateType )
+{
+	BaseClass::PostDataUpdate( updateType );
+
+	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
+	{
+		CreateLight();
+	}
+
+	if ( m_pLight )
+	{
+		UpdateLightPosition();
+	}
+}
+
+void C_Item_HealthCharger::OnRestore( void )
+{
+	BaseClass::OnRestore();
+
+	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
+	{
+		CreateLight();
+	}
+}
+
+void C_Item_HealthCharger::Spawn( void )
+{
+	BaseClass::Spawn();
+
+	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
+	{
+		CreateLight();
+	}
+}
+
+BEGIN_DATADESC( C_Item_HealthCharger )
+END_DATADESC()
+
+IMPLEMENT_CLIENTCLASS( C_Item_HealthCharger, DT_Item_HealthCharger, CItem_HealthCharger )
+BEGIN_RECV_TABLE( C_Item_HealthCharger, DT_Item_HealthCharger )
+END_RECV_TABLE()
 
 #endif // !CLIENT_DLL

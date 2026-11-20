@@ -24,7 +24,7 @@
 
 using namespace vgui;
 
-COptionsSubMouse::COptionsSubMouse(vgui::Panel *parent) : PropertyPage(parent, NULL)
+COptionsSubMouse::COptionsSubMouse(vgui::Panel *parent, const char *name) : PropertyPage(parent, name)
 {
 	m_pReverseMouseCheckBox = new CCvarNegateCheckButton( 
 		this, 
@@ -49,32 +49,7 @@ COptionsSubMouse::COptionsSubMouse(vgui::Panel *parent) : PropertyPage(parent, N
 		"MouseAccelerationCheckbox", 
 		"#GameUI_MouseCustomAccel" );
 
-
-	m_pJoystickCheckBox = new CCvarToggleCheckButton( 
-		this, 
-		"Joystick", 
-		"#GameUI_Joystick", 
-		"joystick" );
-
-	m_pJoystickSouthpawCheckBox = new CCvarToggleCheckButton( 
-		this, 
-		"JoystickSouthpaw", 
-		"#GameUI_JoystickSouthpaw", 
-		"joy_movement_stick" );
-
-	m_pReverseJoystickCheckBox = new CCvarToggleCheckButton( 
-		this, 
-		"ReverseJoystick", 
-		"#GameUI_ReverseJoystick", 
-		"joy_inverty" );
-
-	m_pQuickInfoCheckBox = new CCvarToggleCheckButton(
-		this,
-		"HudQuickInfo",
-		"#GameUI_HudQuickInfo",
-		"hud_quickinfo" );
-
-	m_pMouseSensitivitySlider = new CCvarSlider( this, "Slider", "#GameUI_MouseSensitivity",
+	m_pMouseSensitivitySlider = new CCvarSlider( this, "MouseSensitivitySlider", "#GameUI_MouseSensitivity",
 		0.1f, 6.0f, "sensitivity", true );
 
     m_pMouseSensitivityLabel = new TextEntry(this, "SensitivityLabel");
@@ -86,20 +61,44 @@ COptionsSubMouse::COptionsSubMouse(vgui::Panel *parent) : PropertyPage(parent, N
 	m_pMouseAccelExponentLabel = new TextEntry(this, "MouseAccelerationLabel");
 	m_pMouseAccelExponentLabel->AddActionSignalTarget(this);
 
-	m_pJoyYawSensitivitySlider = new CCvarSlider( this, "JoystickYawSlider", "#GameUI_JoystickYawSensitivity",
-		-0.5f, -7.0f, "joy_yawsensitivity", true );
-	m_pJoyYawSensitivityPreLabel = new Label(this, "JoystickYawSensitivityPreLabel", "#GameUI_JoystickLookSpeedYaw" );
+	m_pJoyYawSensitivityPreLabel = new Label( this, "JoystickYawSensitivityLabel", "#GameUI_JoystickHorizontalSensitivity" );
+	m_pJoyYawSensitivitySlider = new CCvarSlider( this, "JoystickYawSensitivitySlider", "#GameUI_JoystickHorizontalSensitivity",
+		0.0f, 4.0f, "in_joy_look_yaw_sensitivity", true );
+	m_pJoyYawSensitivityLabel = new TextEntry( this, "JoystickYawSensitivityTextEntry" );
+	m_pJoyYawSensitivityLabel->AddActionSignalTarget( this );
 
-	m_pJoyPitchSensitivitySlider = new CCvarSlider( this, "JoystickPitchSlider", "#GameUI_JoystickPitchSensitivity",
-		0.5f, 7.0f, "joy_pitchsensitivity", true );
-	m_pJoyPitchSensitivityPreLabel = new Label(this, "JoystickPitchSensitivityPreLabel", "#GameUI_JoystickLookSpeedPitch" );
+	m_pJoyPitchSensitivityPreLabel = new Label( this, "JoystickPitchSensitivityLabel", "#GameUI_JoystickVerticalSensitivity" );
+	m_pJoyPitchSensitivitySlider = new CCvarSlider( this, "JoystickPitchSensitivitySlider", "#GameUI_JoystickVerticalSensitivity",
+		0.0f, 4.0f, "in_joy_look_pitch_sensitivity", true );
+	m_pJoyPitchSensitivityLabel = new TextEntry( this, "JoystickPitchSensitivityTextEntry" );
+	m_pJoyPitchSensitivityLabel->AddActionSignalTarget( this );
+
+	m_pGyroYawSensitivityPreLabel = new Label( this, "GyroYawSensitivityLabel", "#GameUI_GyroYawSensitivity" );
+	m_pGyroYawSensitivitySlider = new CCvarSlider( this, "GyroLookYawSlider", "#GameUI_GyroYawSensitivity",
+		0.0f, 4.0f, "in_gyro_look_yaw_sensitivity", true );
+	m_pGyroYawSensitivityLabel = new TextEntry( this, "GyroYawSensitivityTextEntry" );
+	m_pGyroYawSensitivityLabel->AddActionSignalTarget( this );
+
+	m_pGyroPitchSensitivityPreLabel = new Label( this, "GyroPitchSensitivityLabel", "#GameUI_GyroPitchSensitivity" );
+	m_pGyroPitchSensitivitySlider = new CCvarSlider( this, "GyroLookPitchSlider", "#GameUI_GyroPitchSensitivity",
+		0.0f, 4.0f, "in_gyro_look_pitch_sensitivity", true );
+	m_pGyroPitchSensitivityLabel = new TextEntry( this, "GyroPitchSensitivityTextEntry" );
+	m_pGyroPitchSensitivityLabel->AddActionSignalTarget( this );
+
+	m_pAutoAimCheckBox = new CCvarToggleCheckButton( 
+		this, 
+		"AutoAimEnabledCheckbox", 
+		"#GameUI_AutoAim", 
+		"sk_autoaim_enabled" );
 
 	LoadControlSettings("Resource\\OptionsSubMouse.res");
 
-	UpdateSensitivityLabel();
 	UpdateAccelerationLabel();
-
-	UpdateJoystickPanels();
+	UpdateSensitivityLabel();
+	UpdateJoystickPitchLabel();
+	UpdateJoystickYawLabel();
+	UpdateGyroYawLabel();
+	UpdateGyroPitchLabel();
 }
 
 //-----------------------------------------------------------------------------
@@ -117,14 +116,12 @@ void COptionsSubMouse::OnResetData()
 	m_pReverseMouseCheckBox->Reset();
 	m_pMouseFilterCheckBox->Reset();
 	m_pMouseRawCheckBox->Reset();
-	m_pJoystickCheckBox->Reset();
-	m_pJoystickSouthpawCheckBox->Reset();
 	m_pMouseSensitivitySlider->Reset();
 	m_pMouseAccelExponentSlider->Reset();
-	m_pQuickInfoCheckBox->Reset();
-	m_pReverseJoystickCheckBox->Reset();
 	m_pJoyYawSensitivitySlider->Reset();
 	m_pJoyPitchSensitivitySlider->Reset();
+	m_pGyroYawSensitivitySlider->Reset();
+	m_pGyroPitchSensitivitySlider->Reset();
 
 	ConVarRef m_customacel("m_customaccel");
 	if ( m_customacel.IsValid() )
@@ -139,16 +136,13 @@ void COptionsSubMouse::OnApplyChanges()
 	m_pReverseMouseCheckBox->ApplyChanges();
 	m_pMouseFilterCheckBox->ApplyChanges();
 	m_pMouseRawCheckBox->ApplyChanges();
-	m_pJoystickCheckBox->ApplyChanges();
-	m_pJoystickSouthpawCheckBox->ApplyChanges();
 	m_pMouseSensitivitySlider->ApplyChanges();
 	m_pMouseAccelExponentSlider->ApplyChanges();
-	m_pQuickInfoCheckBox->ApplyChanges();
-	m_pReverseJoystickCheckBox->ApplyChanges();
+	m_pAutoAimCheckBox->ApplyChanges();
 	m_pJoyYawSensitivitySlider->ApplyChanges();
 	m_pJoyPitchSensitivitySlider->ApplyChanges();
-
-	engine->ClientCmd_Unrestricted( "joyadvancedupdate" );
+	m_pGyroYawSensitivitySlider->ApplyChanges();
+	m_pGyroPitchSensitivitySlider->ApplyChanges();
 
 	ConVarRef m_customacel("m_customaccel");
 	if ( m_customacel.IsValid() )
@@ -181,9 +175,21 @@ void COptionsSubMouse::OnControlModified(Panel *panel)
 	{
 		UpdateAccelerationLabel();
 	}
-	else if (panel == m_pJoystickCheckBox)
+	else if (panel == m_pJoyYawSensitivitySlider && m_pJoyYawSensitivitySlider->HasBeenModified())
 	{
-		UpdateJoystickPanels();
+		UpdateJoystickYawLabel();
+	}
+	else if (panel == m_pJoyPitchSensitivitySlider && m_pJoyPitchSensitivitySlider->HasBeenModified())
+	{
+		UpdateJoystickPitchLabel();
+	}
+	else if (panel == m_pGyroYawSensitivitySlider && m_pGyroYawSensitivitySlider->HasBeenModified())
+	{
+		UpdateGyroYawLabel();
+	}
+	else if (panel == m_pGyroPitchSensitivitySlider && m_pGyroPitchSensitivitySlider->HasBeenModified())
+	{
+		UpdateGyroPitchLabel();
 	}
 	else if (panel == m_pMouseAccelerationCheckBox)
 	{
@@ -209,10 +215,8 @@ void COptionsSubMouse::OnTextChanged(Panel *panel)
             m_pMouseSensitivitySlider->SetSliderValue(fValue);
             PostActionSignal(new KeyValues("ApplyButtonEnable"));
         }
-		return;
     }
-
-	if ( panel == m_pMouseAccelExponentLabel )
+	else if ( panel == m_pMouseAccelExponentLabel )
 	{
 		char buf[64];
 		m_pMouseAccelExponentLabel->GetText(buf, 64);
@@ -224,19 +228,59 @@ void COptionsSubMouse::OnTextChanged(Panel *panel)
 			PostActionSignal(new KeyValues("ApplyButtonEnable"));
 		}
 	}
+	else if ( panel == m_pJoyYawSensitivitySlider )
+	{
+		char buf[64];
+		m_pJoyYawSensitivityLabel->GetText(buf, 64);
+
+		float fValue = (float) atof(buf);
+		if (fValue >= 1.0)
+		{
+			m_pJoyYawSensitivitySlider->SetSliderValue(fValue);
+			PostActionSignal(new KeyValues("ApplyButtonEnable"));
+		}
+	}
+	else if ( panel == m_pJoyPitchSensitivityLabel )
+	{
+		char buf[64];
+		m_pJoyPitchSensitivityLabel->GetText(buf, 64);
+
+		float fValue = (float) atof(buf);
+		if (fValue >= 1.0)
+		{
+			m_pJoyPitchSensitivitySlider->SetSliderValue(fValue);
+			PostActionSignal(new KeyValues("ApplyButtonEnable"));
+		}
+	}
+	else if ( panel == m_pGyroYawSensitivityLabel )
+	{
+		char buf[64];
+		m_pGyroYawSensitivityLabel->GetText(buf, 64);
+
+		float fValue = (float) atof(buf);
+		if (fValue >= 1.0)
+		{
+			m_pGyroYawSensitivitySlider->SetSliderValue(fValue);
+			PostActionSignal(new KeyValues("ApplyButtonEnable"));
+		}
+	}
+	else if ( panel == m_pGyroPitchSensitivityLabel )
+	{
+		char buf[64];
+		m_pGyroPitchSensitivityLabel->GetText(buf, 64);
+
+		float fValue = (float) atof(buf);
+		if (fValue >= 1.0)
+		{
+			m_pGyroPitchSensitivitySlider->SetSliderValue(fValue);
+			PostActionSignal(new KeyValues("ApplyButtonEnable"));
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void COptionsSubMouse::UpdateSensitivityLabel()
-{
-    char buf[64];
-    Q_snprintf(buf, sizeof( buf ), " %.2f", m_pMouseSensitivitySlider->GetSliderValue());
-    m_pMouseSensitivityLabel->SetText(buf);
-}
-
-
 void COptionsSubMouse::UpdateAccelerationLabel()
 {
 	char buf[64];
@@ -244,18 +288,37 @@ void COptionsSubMouse::UpdateAccelerationLabel()
 	m_pMouseAccelExponentLabel->SetText(buf);
 }
 
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void COptionsSubMouse::UpdateJoystickPanels()
+void COptionsSubMouse::UpdateSensitivityLabel()
 {
-	bool bEnabled = m_pJoystickCheckBox->IsSelected();
+    char buf[64];
+    Q_snprintf(buf, sizeof( buf ), "%.2f", m_pMouseSensitivitySlider->GetSliderValue());
+    m_pMouseSensitivityLabel->SetText(buf);
+}
 
-	m_pReverseJoystickCheckBox->SetEnabled( bEnabled );
-	m_pJoystickSouthpawCheckBox->SetEnabled( bEnabled );
-	m_pJoyYawSensitivitySlider->SetEnabled( bEnabled );
-	m_pJoyYawSensitivityPreLabel->SetEnabled( bEnabled );
-	m_pJoyPitchSensitivitySlider->SetEnabled( bEnabled );
-	m_pJoyPitchSensitivityPreLabel->SetEnabled( bEnabled );
+void COptionsSubMouse::UpdateJoystickYawLabel()
+{
+	char buf[64];
+	Q_snprintf(buf, sizeof( buf ), "%.2f", m_pJoyYawSensitivitySlider->GetSliderValue());
+	m_pJoyYawSensitivityLabel->SetText(buf);
+}
+
+void COptionsSubMouse::UpdateJoystickPitchLabel()
+{
+	char buf[64];
+	Q_snprintf(buf, sizeof( buf ), "%.2f", m_pJoyPitchSensitivitySlider->GetSliderValue());
+	m_pJoyPitchSensitivityLabel->SetText(buf);
+}
+
+void COptionsSubMouse::UpdateGyroYawLabel()
+{
+	char buf[64];
+	Q_snprintf(buf, sizeof( buf ), "%.2f", m_pGyroYawSensitivitySlider->GetSliderValue());
+	m_pGyroYawSensitivityLabel->SetText(buf);
+}
+
+void COptionsSubMouse::UpdateGyroPitchLabel()
+{
+	char buf[64];
+	Q_snprintf(buf, sizeof( buf ), "%.2f", m_pGyroPitchSensitivitySlider->GetSliderValue());
+	m_pGyroPitchSensitivityLabel->SetText(buf);
 }

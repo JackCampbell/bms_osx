@@ -3266,12 +3266,16 @@ public:
 	void			Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value );
 	virtual void	UpdateAutoTargets( int toggleState );
 	void			TriggerTrackChange( inputdata_t &inputdata );
+	void			ForceTriggerTrackChange( inputdata_t &inputdata );
+#line 3269
 
 	DECLARE_DATADESC();
 };
 
 BEGIN_DATADESC( CFuncTrackAuto )
 	DEFINE_INPUTFUNC( FIELD_VOID, "Trigger", TriggerTrackChange ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "ForceTrigger", ForceTriggerTrackChange ),
+#line 3275
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( func_trackautochange, CFuncTrackAuto );
@@ -3308,6 +3312,35 @@ void CFuncTrackAuto::UpdateAutoTargets( int toggleState )
 	if ( pNextTarget )
 	{
 		pNextTarget->AddSpawnFlags( SF_PATH_DISABLED );
+	}
+}
+
+void CFuncTrackAuto::ForceTriggerTrackChange( inputdata_t &inputdata )
+{
+	CPathTrack *pTarget;
+
+	if ( !UseEnabled() )
+		return;
+
+	Find();
+
+	if ( m_toggle_state == TS_AT_TOP )
+		pTarget = m_trackTop;
+	else if ( m_toggle_state == TS_AT_BOTTOM )
+		pTarget = m_trackBottom;
+	else
+		pTarget = NULL;
+
+	m_code = EvaluateTrain( pTarget );
+	// Safe to fire?
+	if ( m_code == TRAIN_FOLLOWING && m_toggle_state != m_targetState )
+	{
+		DisableUse();
+		if (m_toggle_state == TS_AT_TOP)
+			GoDown();
+		else
+			GoUp();
+#line 3311
 	}
 }
 

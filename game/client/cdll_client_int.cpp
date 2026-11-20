@@ -191,6 +191,7 @@ IFileSystem *filesystem = NULL;
 IShadowMgr *shadowmgr = NULL;
 IStaticPropMgrClient *staticpropmgr = NULL;
 IEngineSound *enginesound = NULL;
+class IEngineMixerClient *enginemixer = NULL;
 IUniformRandomStream *random = NULL;
 static CGaussianRandomStream s_GaussianRandomStream;
 CGaussianRandomStream *randomgaussian = &s_GaussianRandomStream;
@@ -735,7 +736,7 @@ public:
 	virtual bool IsConnectedUserInfoChangeAllowed( IConVar *pCvar );
 
 	// VClient018 (Black Mesa)
-	virtual void Unknown079( void *p1, void *p2 ) {}
+	virtual void MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 );
 	virtual void Unknown080() {}
 	virtual void DeleteNetworkedEntity( IClientNetworkable *pNetworkable );
 
@@ -933,6 +934,8 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 		return false;
 	if ( (enginesound = (IEngineSound *)appSystemFactory(IENGINESOUND_CLIENT_INTERFACE_VERSION, NULL)) == NULL )
 		return false;
+	if ( (enginemixer = (IEngineMixerClient *)appSystemFactory( "IEngineMixerClient001", NULL )) == NULL )
+		return false;
 	if ( (filesystem = (IFileSystem *)appSystemFactory(FILESYSTEM_INTERFACE_VERSION, NULL)) == NULL )
 		return false;
 	if ( (random = (IUniformRandomStream *)appSystemFactory(VENGINE_CLIENT_RANDOM_INTERFACE_VERSION, NULL)) == NULL )
@@ -1023,6 +1026,8 @@ int CHLClient::Init( CreateInterfaceFn appSystemFactory, CGlobalVarsBase *pGloba
 	
 	// Client Leaf System has to be initialized first, since DetailObjectSystem uses it
 	IGameSystem::Add( GameStringSystem() );
+	IGameSystem::Add( g_pPrecacheRegister );
+#line 1029
 	IGameSystem::Add( SoundEmitterSystem() );
 	IGameSystem::Add( ToolFrameworkClientSystem() );
 	IGameSystem::Add( ClientLeafSystem() );
@@ -1450,7 +1455,6 @@ void CHLClient::ExtraMouseSample( float frametime, bool active )
 
 void CHLClient::IN_SetSampleTime( float frametime )
 {
-	input->Joystick_SetSampleTime( frametime );
 	input->IN_SetSampleTime( frametime );
 
 #ifdef SIXENSE
@@ -2525,6 +2529,25 @@ void CHLClient::ReloadFilesInList( IFileList *pFilesToReload )
 	ReloadParticleEffectsInList( pFilesToReload );
 	ReloadSoundEntriesInList( pFilesToReload );
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *e1 - 
+//			*e2 - 
+//-----------------------------------------------------------------------------
+void CHLClient::MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 )
+{
+	CBaseEntity *entity = e1->GetBaseEntity();
+	CBaseEntity *entityTouched = e2->GetBaseEntity();
+	if ( entity && entityTouched )
+	{
+		trace_t tr;
+		UTIL_ClearTrace( tr );
+		tr.endpos = (entity->GetAbsOrigin() + entityTouched->GetAbsOrigin()) * 0.5;
+		entity->PhysicsMarkEntitiesAsTouching( entityTouched, tr );
+	}
+}
+#line 2530
 
 bool CHLClient::HandleUiToggle()
 {

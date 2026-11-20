@@ -1472,7 +1472,7 @@ void FileOpenDialog::OnSelectFolder()
 		Q_strncpy( pFullPath, pFileName, sizeof(pFullPath) );
 	}
 
-	if ( g_pFullFileSystem->FileExists( pFullPath ) )
+	if ( m_pFileList->GetSelectedItemsCount() == 0 && g_pFullFileSystem->FileExists( pFullPath ) )
 	{
 		// open the file!
 		SaveFileToStartDirContext( pFullPath );
@@ -1480,9 +1480,9 @@ void FileOpenDialog::OnSelectFolder()
 		return;
 	}
 
-	PopulateDriveList();
-	PopulateFileList();
-	InvalidateLayout();
+	OnOpen();
+
+
 }
 
 

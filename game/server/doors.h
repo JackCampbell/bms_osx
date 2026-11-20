@@ -78,6 +78,8 @@ public:
 	// This is ONLY used by the node graph to test movement through a door
 	void InputSetToggleState( inputdata_t &inputdata );
 	virtual void SetToggleState( int state );
+	virtual void UpdateOnRemove( void );
+#line 81
 
 	virtual bool IsRotatingDoor() { return false; }
 	virtual bool ShouldSavePhysics();

@@ -8,8 +8,10 @@
 #include "BaseVSShader.h"
 
 #include "screenspaceeffect_vs20.inc"
+#include "screenspaceeffect_vs30.inc"
 #include "engine_post_ps20.inc"
 #include "engine_post_ps20b.inc"
+#include "engine_post_ps30.inc"
 
 #include "../materialsystem_global.h"
 
@@ -34,6 +36,14 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 		{
 			params[ AAENABLE ]->SetIntValue( 0 );
 		}
+		if( !params[ FXAAINTERNALC ]->IsDefined() )
+		{
+			params[ FXAAINTERNALC ]->SetVecValue( 0, 0, 0, 0 );
+		}
+		if( !params[ FXAAINTERNALQ ]->IsDefined() )
+		{
+			params[ FXAAINTERNALQ ]->SetVecValue( 0, 0, 0, 0 );
+		}
 		if( !params[ AAINTERNAL1 ]->IsDefined() )
 		{
 			params[ AAINTERNAL1 ]->SetVecValue( 0, 0, 0, 0 );
@@ -49,6 +59,10 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 		if( !params[ BLOOMENABLE ]->IsDefined() )
 		{
 			params[ BLOOMENABLE ]->SetIntValue( 1 );
+		}
+		if( !params[ FXAAENABLE ]->IsDefined() )
+		{
+			params[ FXAAENABLE ]->SetIntValue( 0 );
 		}
 		SET_FLAGS2( MATERIAL_VAR2_NEEDS_FULL_FRAME_BUFFER_TEXTURE );
 	}
@@ -122,20 +136,36 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 			int		userDataSize		= 0;
 			pShaderShadow->VertexShaderVertexFormat( format, numTexCoords, pTexCoordDimensions, userDataSize );
 
-			DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
-			SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
-			
-			if( g_pHardwareConfig->SupportsPixelShaders_2_b() || g_pHardwareConfig->ShouldAlwaysUseShaderModel2bShaders() ) // GL always goes the ps2b way for this shader, even on "ps20" parts
+			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
 			{
-				DECLARE_STATIC_PIXEL_SHADER( engine_post_ps20b );
+				DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs30 );
+				SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs30 );
+
+				DECLARE_STATIC_PIXEL_SHADER( engine_post_ps30 );
 				SET_STATIC_PIXEL_SHADER_COMBO( LINEAR_INPUT,  bLinearInput );
 				SET_STATIC_PIXEL_SHADER_COMBO( LINEAR_OUTPUT, bLinearOutput );
-				SET_STATIC_PIXEL_SHADER( engine_post_ps20b );
+				SET_STATIC_PIXEL_SHADER( engine_post_ps30 );
 			}
 			else
 			{
-				DECLARE_STATIC_PIXEL_SHADER( engine_post_ps20 );
-				SET_STATIC_PIXEL_SHADER( engine_post_ps20 );
+				if( g_pHardwareConfig->SupportsPixelShaders_2_b() || g_pHardwareConfig->ShouldAlwaysUseShaderModel2bShaders() ) // GL always goes the ps2b way for this shader, even on "ps20" parts
+				{
+					DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+					SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+
+					DECLARE_STATIC_PIXEL_SHADER( engine_post_ps20b );
+					SET_STATIC_PIXEL_SHADER_COMBO( LINEAR_INPUT,  bLinearInput );
+					SET_STATIC_PIXEL_SHADER_COMBO( LINEAR_OUTPUT, bLinearOutput );
+					SET_STATIC_PIXEL_SHADER( engine_post_ps20b );
+				}
+				else
+				{
+					DECLARE_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+					SET_STATIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+
+					DECLARE_STATIC_PIXEL_SHADER( engine_post_ps20 );
+					SET_STATIC_PIXEL_SHADER( engine_post_ps20 );
+				}
 			}
 		}
 		DYNAMIC_STATE
@@ -189,6 +219,7 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 			int aaReduceOnePixelLineBlur	=    ( params[ AAINTERNAL1      ]->GetVecValue()[1] == 0.0f ) ? 0 : 1;
 			int aaQualityMode				= (int)params[ AAINTERNAL1      ]->GetVecValue()[2];
 //			int aaDebugMode					= (int)params[ AAINTERNAL1      ]->GetVecValue()[3];
+			int fxaaEnabled					=    ( params[ FXAAENABLE       ]->GetIntValue()    == 0    ) ? 0 : 1;
 			int bloomEnabled				=    ( params[ BLOOMENABLE      ]->GetIntValue()    == 0    ) ? 0 : 1;
 			int colCorrectEnabled			=    ccInfo.m_bIsEnabled;
 
@@ -196,11 +227,53 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 			float bloomConstant[4] = { flBloomFactor, flBloomFactor, flBloomFactor, flBloomFactor };
 			pShaderAPI->SetPixelShaderConstant( 5, bloomConstant );
 
+			float flFxaaSubpix = params[ FXAAINTERNALC ]->GetVecValue()[0];
+			float fxaaConsoleRcpFrameOpt[4] = { -flFxaaSubpix * dX, -flFxaaSubpix * dY, flFxaaSubpix * dX, flFxaaSubpix * dY };
+			pShaderAPI->SetPixelShaderConstant( 17, fxaaConsoleRcpFrameOpt );
+			float fxaaConsoleRcpFrameOpt2[4] = { -2.0f * dX, -2.0f * dY, 2.0f * dX, 2.0f * dY };
+			pShaderAPI->SetPixelShaderConstant( 18, fxaaConsoleRcpFrameOpt2 );
+			float fxaaConsole360RcpFrameOpt2[4] = { 8.0f * dX, 8.0f * dY, -4.0f * dX, -4.0f * dY };
+			pShaderAPI->SetPixelShaderConstant( 19, fxaaConsole360RcpFrameOpt2 );
+			float fxaaConsoleParams[4] = { 0.0f, params[ FXAAINTERNALC ]->GetVecValue()[1], params[ FXAAINTERNALC ]->GetVecValue()[2], params[ FXAAINTERNALC ]->GetVecValue()[3] };
+			pShaderAPI->SetPixelShaderConstant( 20, fxaaConsoleParams );
+			float fxaaConsole360ConstDir[4] = { 1.0f, -1.0f, 0.25f, -0.25f };
+			pShaderAPI->SetPixelShaderConstant( 21, fxaaConsole360ConstDir );
+			float fxaaQualityRcpFrame[4] = { dX, dY, 0.5f * dX, 0.5f * dY };
+			pShaderAPI->SetPixelShaderConstant( 22, fxaaQualityRcpFrame );
+			float fxaaConst[4] = { params[ FXAAINTERNALQ ]->GetVecValue()[0], params[ FXAAINTERNALQ ]->GetVecValue()[1], params[ FXAAINTERNALQ ]->GetVecValue()[2], params[ FXAAINTERNALQ ]->GetVecValue()[3] };
+			pShaderAPI->SetPixelShaderConstant( 23, fxaaConst );
+
 			if ( !colCorrectEnabled )
 			{
 				colCorrectNumLookups = 0;
 			}
-			
+
+			if ( fxaaEnabled )
+			{
+				aaEnabled = 1;
+			}
+
+			fxaaConst[0] = -0.5f * dX;
+			fxaaConst[1] = -0.5f * dY;
+			fxaaConst[2] = 0.5f * dX;
+			fxaaConst[3] = 0.5f * dY;
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_1, fxaaConst );
+
+			if ( g_pHardwareConfig->GetDXSupportLevel() >= 95 )
+			{
+				DECLARE_DYNAMIC_PIXEL_SHADER( engine_post_ps30 );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( AA_ENABLE,						aaEnabled );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( AA_QUALITY_MODE,				aaQualityMode );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( AA_REDUCE_ONE_PIXEL_LINE_BLUR,	aaReduceOnePixelLineBlur );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( COL_CORRECT_NUM_LOOKUPS,		colCorrectNumLookups );
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( FXAA_ENABLE,					fxaaEnabled );
+				SET_DYNAMIC_PIXEL_SHADER( engine_post_ps30 );
+
+				DECLARE_DYNAMIC_VERTEX_SHADER( screenspaceeffect_vs30 );
+				SET_DYNAMIC_VERTEX_SHADER( screenspaceeffect_vs30 );
+			}
+			else
+			{
 			if( g_pHardwareConfig->SupportsPixelShaders_2_b() || g_pHardwareConfig->ShouldAlwaysUseShaderModel2bShaders() ) // GL always goes the ps2b way for this shader, even on "ps20" parts
 			{
 				DECLARE_DYNAMIC_PIXEL_SHADER( engine_post_ps20b );
@@ -224,6 +297,7 @@ BEGIN_VS_SHADER_FLAGS( Engine_Post_dx9, "Engine post-processing effects (softwar
 
 			DECLARE_DYNAMIC_VERTEX_SHADER( screenspaceeffect_vs20 );
 			SET_DYNAMIC_VERTEX_SHADER( screenspaceeffect_vs20 );
+			}
 		}
 		Draw();
 	}

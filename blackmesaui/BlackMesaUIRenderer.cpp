@@ -1,0 +1,313 @@
+//========= Copyright Crowbar Collective, All rights reserved. ============//
+//
+// Purpose: Render thread side of the UI instance
+//
+//===========================================================================//
+
+#include "BlackMesaUIRenderer.h"
+#include "BlackMesaUI.h"
+#include "IProxyUIEngineClient.h"
+
+#include <QCoreApplication>
+#include <QThread>
+#include <QDateTime>
+#include <QDebug>
+#include <QVector2D>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
+#include <QOpenGLShaderProgram>
+#include <QOffscreenSurface>
+#include <QQuickWindow>
+#include <QQuickRenderControl>
+#include <math.h>
+
+static const QEvent::Type INITIALIZE = QEvent::Type( QEvent::User + 1 );
+static const QEvent::Type RENDER = QEvent::Type( QEvent::User + 2 );
+static const QEvent::Type CLEANUP = QEvent::Type( QEvent::User + 3 );
+
+static const unsigned int SHAREABLE_TEXTURE_LOCK_UI = 0x21d;
+
+static const GLfloat g_attributeUVArray[] =
+{
+	0.0f, 0.0f,
+	0.0f, 1.0f,
+	1.0f, 0.0f,
+	0.0f, 1.0f,
+	1.0f, 0.0f,
+	1.0f, 1.0f,
+};
+
+static const GLfloat g_attributePositionArray[] =
+{
+	-1.0f, -1.0f,
+	-1.0f, 1.0f,
+	1.0f, -1.0f,
+	-1.0f, 1.0f,
+	1.0f, -1.0f,
+	1.0f, 1.0f,
+};
+
+void BlackMesaUIRenderer::requestInitialization( IProxyUIEngineClient *pEngineClient )
+{
+	m_pEngineClient = pEngineClient;
+	QCoreApplication::postEvent( this, new QEvent( INITIALIZE ) );
+}
+
+void BlackMesaUIRenderer::requestRender()
+{
+	QCoreApplication::postEvent( this, new QEvent( RENDER ) );
+}
+
+void BlackMesaUIRenderer::requestCleanup()
+{
+	QCoreApplication::postEvent( this, new QEvent( CLEANUP ) );
+}
+
+void BlackMesaUIRenderer::initialize()
+{
+	m_context->makeCurrent( m_surface );
+	m_renderControl->initialize( m_context );
+}
+
+void BlackMesaUIRenderer::cleanup()
+{
+	if ( !m_context->makeCurrent( m_surface ) )
+	{
+		qWarning() << "Failed To Make Context Current During Cleanup";
+		return;
+	}
+
+	QOpenGLFunctions *f = m_context->functions();
+
+	m_renderControl->invalidate();
+
+	if ( m_internalFramebuffer )
+	{
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		f->glBindTexture( GL_TEXTURE_2D, 0 );
+		f->glDeleteTextures( 1, &m_internalTexture );
+		f->glDeleteRenderbuffers( 1, &m_internalRenderbuffer );
+		f->glDeleteFramebuffers( 1, &m_internalFramebuffer );
+		m_internalTexture = 0;
+		m_internalRenderbuffer = 0;
+		m_internalFramebuffer = 0;
+	}
+
+	if ( m_externalFramebuffer )
+	{
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		f->glDeleteRenderbuffers( 1, &m_externalRenderbuffer );
+		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
+		m_externalRenderbuffer = 0;
+		m_externalFramebuffer = 0;
+	}
+
+	m_context->doneCurrent();
+	m_context->moveToThread( QCoreApplication::instance()->thread() );
+
+	m_cond.wakeOne();
+}
+
+bool BlackMesaUIRenderer::ensureInternalFramebufferObject()
+{
+	QOpenGLFunctions *f = m_context->functions();
+
+	if ( m_width == m_internalWidth && m_height == m_internalHeight )
+		return true;
+
+	if ( m_internalFramebuffer )
+	{
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		f->glBindTexture( GL_TEXTURE_2D, 0 );
+		f->glDeleteTextures( 1, &m_internalTexture );
+		f->glDeleteRenderbuffers( 1, &m_internalRenderbuffer );
+		f->glDeleteFramebuffers( 1, &m_internalFramebuffer );
+		m_internalTexture = 0;
+		m_internalRenderbuffer = 0;
+		m_internalFramebuffer = 0;
+	}
+
+	f->glGenTextures( 1, &m_internalTexture );
+	f->glGenRenderbuffers( 1, &m_internalRenderbuffer );
+	f->glGenFramebuffers( 1, &m_internalFramebuffer );
+
+	f->glBindTexture( GL_TEXTURE_2D, m_internalTexture );
+	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT );
+	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT );
+	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST );
+	f->glTexParameteri( GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST );
+	f->glTexImage2D( GL_TEXTURE_2D, 0, GL_RGBA8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ), 0, GL_RGBA, GL_UNSIGNED_BYTE, 0 );
+	f->glBindTexture( GL_TEXTURE_2D, 0 );
+
+	f->glBindRenderbuffer( GL_RENDERBUFFER, m_internalRenderbuffer );
+	f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
+	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+
+	f->glBindFramebuffer( GL_FRAMEBUFFER, m_internalFramebuffer );
+	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_internalTexture, 0 );
+	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
+	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_internalRenderbuffer );
+	f->glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT );
+	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+
+	m_quickWindow->setRenderTarget( m_internalFramebuffer, QSize( uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) ) );
+
+	m_internalWidth = m_width;
+	m_internalHeight = m_height;
+	return false;
+}
+
+bool BlackMesaUIRenderer::ensureExternalFramebufferObject()
+{
+	QOpenGLFunctions *f = m_context->functions();
+
+	if ( m_externalTexture == m_lastExternalTexture )
+		return true;
+
+	if ( m_externalFramebuffer )
+	{
+		f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+		f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+		f->glDeleteRenderbuffers( 1, &m_externalRenderbuffer );
+		f->glDeleteFramebuffers( 1, &m_externalFramebuffer );
+		m_externalRenderbuffer = 0;
+		m_externalFramebuffer = 0;
+	}
+
+	f->glGenRenderbuffers( 1, &m_externalRenderbuffer );
+	f->glGenFramebuffers( 1, &m_externalFramebuffer );
+
+	f->glBindRenderbuffer( GL_RENDERBUFFER, m_externalRenderbuffer );
+	f->glRenderbufferStorage( GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, uiRoundUpPowerOfTwo( m_width ), uiRoundUpPowerOfTwo( m_height ) );
+	f->glBindRenderbuffer( GL_RENDERBUFFER, 0 );
+
+	f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
+	f->glFramebufferTexture2D( GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_externalTexture, 0 );
+	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
+	f->glFramebufferRenderbuffer( GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_externalRenderbuffer );
+	f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+
+	m_lastExternalTexture = m_externalTexture;
+	return false;
+}
+
+void BlackMesaUIRenderer::aboutToQuit()
+{
+	QMutexLocker lock( &m_quitMutex );
+	m_quit = true;
+}
+
+void BlackMesaUIRenderer::render( QMutexLocker *lock )
+{
+	QOpenGLFunctions *f = m_context->functions();
+
+	if ( Q_UNLIKELY( m_bNeedsBlitProgram ) )
+	{
+		if ( !m_context->makeCurrent( m_surface ) )
+		{
+			qWarning() << "Failed To Make Context Current On Render Thread";
+			return;
+		}
+
+		m_blitProgram = QSharedPointer<QOpenGLShaderProgram>( new QOpenGLShaderProgram );
+		m_blitProgram->addCacheableShaderFromSourceFile( QOpenGLShader::Vertex, ":/GLSL/BlitFrameBufferVertexShader.glsl" );
+		m_blitProgram->addCacheableShaderFromSourceFile( QOpenGLShader::Fragment, ":/GLSL/BlitFrameBufferFragmentShader.glsl" );
+		m_blitProgram->bindAttributeLocation( "attributePosition", 0 );
+		m_blitProgram->bindAttributeLocation( "attributeUV", 1 );
+		m_blitProgram->link();
+		m_bNeedsBlitProgram = false;
+	}
+
+	ensureInternalFramebufferObject();
+
+	m_renderControl->sync();
+	m_cond.wakeOne();
+
+	m_renderControl->render();
+	f->glFinish();
+
+	qint64 elapsed;
+	do
+	{
+		qint64 startTime = QDateTime::currentMSecsSinceEpoch();
+		if ( m_pEngineClient->CompareExchangeShareableTextureLock( SHAREABLE_TEXTURE_LOCK_UI, 0 ) == 0 )
+		{
+			ensureExternalFramebufferObject();
+
+			QVector2D uvRegion( (int)ceil( (float)m_width / (float)uiRoundUpPowerOfTwo( m_width ) * 256.0 ) / 256.0f,
+				(int)ceil( (float)m_height / (float)uiRoundUpPowerOfTwo( m_height ) * 256.0 ) / 256.0f );
+
+			f->glBindFramebuffer( GL_FRAMEBUFFER, m_externalFramebuffer );
+			f->glViewport( 0, uiRoundUpPowerOfTwo( m_height ) - m_height, m_width, m_height );
+			f->glBindBuffer( GL_ARRAY_BUFFER, 0 );
+			f->glBindBuffer( GL_ELEMENT_ARRAY_BUFFER, 0 );
+			f->glClear( GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT );
+
+			m_blitProgram->bind();
+			m_blitProgram->enableAttributeArray( 0 );
+			m_blitProgram->enableAttributeArray( 1 );
+			m_blitProgram->setAttributeArray( 0, g_attributePositionArray, 2 );
+			m_blitProgram->setAttributeArray( 1, g_attributeUVArray, 2 );
+			f->glBindTexture( GL_TEXTURE_2D, m_internalTexture );
+			m_blitProgram->setUniformValue( "textureSampler2D", 0 );
+			m_blitProgram->setUniformValue( "uvRegion", uvRegion );
+			f->glDrawArrays( GL_TRIANGLES, 0, 6 );
+			f->glBindTexture( GL_TEXTURE_2D, 0 );
+			m_blitProgram->disableAttributeArray( 0 );
+			m_blitProgram->disableAttributeArray( 1 );
+			m_blitProgram->release();
+
+			f->glBindFramebuffer( GL_FRAMEBUFFER, 0 );
+			f->glFinish();
+
+			m_pEngineClient->CompareExchangeShareableTextureLock( 0, SHAREABLE_TEXTURE_LOCK_UI );
+			break;
+		}
+
+		unsigned int spinCount = 0;
+		do
+		{
+			elapsed = QDateTime::currentMSecsSinceEpoch() - startTime;
+			unsigned int yieldInterval = ( 1u << ( 31 - __builtin_clz( 0x10000 - qMin( spinCount, 0xffffu ) ) ) ) >> 1;
+			__builtin_ia32_pause();
+			if ( !yieldInterval )
+				yieldInterval = 1;
+			if ( spinCount % yieldInterval == 0 )
+				QThread::usleep( 0 );
+			++spinCount;
+		}
+		while ( m_pEngineClient->LoadShareableTextureLock() != 0 && elapsed < 200 );
+	}
+	while ( elapsed < 200 );
+
+	if ( lock )
+		lock->unlock();
+
+	QMutexLocker quitLock( &m_quitMutex );
+}
+
+bool BlackMesaUIRenderer::event( QEvent *e )
+{
+	const QEvent::Type type = e->type();
+	switch ( type )
+	{
+	case INITIALIZE:
+	case RENDER:
+	case CLEANUP:
+		{
+			QMutexLocker lock( &m_mutex );
+			if ( type == RENDER )
+				render( &lock );
+			else if ( type == CLEANUP )
+				cleanup();
+			else
+				initialize();
+		}
+		return true;
+	default:
+		return QObject::event( e );
+	}
+}

@@ -88,8 +88,10 @@
 
 static ConVar r_flashlightdrawfrustum( "r_flashlightdrawfrustum", "0" );
 static ConVar r_flashlightmodels( "r_flashlightmodels", "1" );
-static ConVar r_shadowrendertotexture( "r_shadowrendertotexture", "0" );
+static ConVar r_shadowrendertotexture( "r_shadowrendertotexture", "1" );
 static ConVar r_flashlight_version2( "r_flashlight_version2", "0", FCVAR_CHEAT | FCVAR_DEVELOPMENTONLY );
+static ConVar r_eb_allow_legacy_shadows( "r_eb_allow_legacy_shadows", "0", FCVAR_CHEAT );
+#line 93
 
 ConVar r_flashlightdepthtexture( "r_flashlightdepthtexture", "1" );
 
@@ -683,7 +685,9 @@ void CTextureAllocator::GetTextureRect(TextureHandle_t handle, int& x, int& y, i
 
 static ConVar r_shadows( "r_shadows", "1" ); // hook into engine's cvars..
 static ConVar r_shadowmaxrendered("r_shadowmaxrendered", "32");
-static ConVar r_shadows_gamecontrol( "r_shadows_gamecontrol", "-1", FCVAR_CHEAT );	 // hook into engine's cvars..
+static ConVar r_shadows_gamecontrol( "r_shadows_gamecontrol", "0", FCVAR_CHEAT );	 // hook into engine's cvars..
+static ConVar r_shadows_gamecontrol_forceblobs( "r_shadows_gamecontrol_forceblobs", "1", FCVAR_CHEAT );
+#line 687
 
 //-----------------------------------------------------------------------------
 // The class responsible for dealing with shadows on the client side
@@ -4000,6 +4004,13 @@ void CClientShadowMgr::ComputeShadowTextures( const CViewSetup &view, int leafCo
 	if ( !m_RenderToTextureActive || (r_shadows.GetInt() == 0) || r_shadows_gamecontrol.GetInt() == 0 )
 		return;
 
+	if ( !r_eb_allow_legacy_shadows.GetBool() )
+	{
+		Error( "YOU HAVE COMMITTED THE MOST SINFUL SIN OF ENABLING OLD LEGACY SHADOWS IN XEN. YOU MUST BE PUNISHED" );
+		return;
+	}
+	DevMsg( "Legacy Shadows are Enabled ??? \n" );
+#line 4003
 	m_bThreaded = false;//( r_threaded_client_shadow_manager.GetBool() && g_pThreadPool->NumIdleThreads() );
 
 	MDLCACHE_CRITICAL_SECTION();
