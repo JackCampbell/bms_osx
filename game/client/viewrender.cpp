@@ -2277,7 +2277,8 @@ void CViewRender::RenderView( const CViewSetup &view, int nClearFlags, int whatT
 		g_CascadeLightManager.ComputeShadowDepthTextures( view );
 		engine->Sound_ExtraUpdate();
 		g_NewRenderer.UpdatePerFrame( m_CurrentView );
-		g_NewRenderer.RenderShadows();
+		g_NewRenderer.SortShadowUpdateQueue();
+		g_NewRenderer.RenderShadows( view );
 		engine->Sound_ExtraUpdate();
 
 		bool bDrewMonitors = false;
