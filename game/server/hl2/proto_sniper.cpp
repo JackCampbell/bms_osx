@@ -3222,7 +3222,7 @@ void CSniperBullet::BulletThink( void )
 				//Msg("-");
 				vecCursor += m_vecDir * STEP_SIZE;
 
-				if( UTIL_PointContents( vecCursor ) != CONTENTS_SOLID )
+				if( UTIL_PointContents( vecCursor, MASK_SOLID ) != CONTENTS_SOLID )
 				{
 					// Passed out of a solid! 
 					SetAbsOrigin( vecCursor );

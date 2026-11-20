@@ -1269,7 +1269,7 @@ void CFourWheelServerVehicle::NPC_SetDriver( CNPC_VehicleDriver *pDriver )
 void CFourWheelServerVehicle::NPC_DriveVehicle( void )
 {
 
-#ifdef HL2_DLL
+#if 0 // HL2_DLL
 	if ( g_debug_vehicledriver.GetInt() )
 	{
 		if ( m_nNPCButtons )
