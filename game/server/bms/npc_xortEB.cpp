@@ -2106,8 +2106,8 @@ CAI_Hint *CNPC_XortEB::FindHealNode( float flRadius )
 	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
 		CAI_Hint *pNearestHint = NULL;
-		float flBestDistSqr = FLT_MAX;
 		float flNearestDistSqr = FLT_MAX;
+		float flBestDistSqr = FLT_MAX;
 
 		for ( CAI_Hint *pHint : hintList )
 		{
