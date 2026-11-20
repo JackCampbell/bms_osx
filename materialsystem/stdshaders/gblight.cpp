@@ -55,8 +55,8 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			if ( nInsideType == 2 )
 			{
 				nLightType = 0;
-				nShadowType = 0;
 				nTexLight = 0;
+				nShadowType = 0;
 			}
 
 			int pTexCoordDim[1] = { 2 };
@@ -108,13 +108,23 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			SET_STATIC_VERTEX_SHADER_COMBO( INSIDE_TYPE, nInsideType );
 			SET_STATIC_VERTEX_SHADER( gblight_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_STATIC_PIXEL_SHADER( gblight_ps30_togl );
+#else
+			DECLARE_STATIC_PIXEL_SHADER( gblight_ps30 );
+#endif
 			SET_STATIC_PIXEL_SHADER_COMBO( LIGHT_TYPE, nLightType );
 			SET_STATIC_PIXEL_SHADER_COMBO( SHADOW, nShadowType );
 			SET_STATIC_PIXEL_SHADER_COMBO( TEXTLIGHT, nTexLight );
 			SET_STATIC_PIXEL_SHADER_COMBO( INSIDE_TYPE, nInsideType );
+#if defined( DX_TO_GL_ABSTRACTION )
 			int psh_forgot_to_set_static_DX_TO_GL_ABSTRACTION = 0;
+#endif
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_STATIC_PIXEL_SHADER( gblight_ps30_togl );
+#else
+			SET_STATIC_PIXEL_SHADER( gblight_ps30 );
+#endif
 		}
 		DYNAMIC_STATE
 		{
@@ -146,7 +156,11 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			DECLARE_DYNAMIC_VERTEX_SHADER( gblight_vs30 );
 			SET_DYNAMIC_VERTEX_SHADER( gblight_vs30 );
 
+#if defined( DX_TO_GL_ABSTRACTION )
 			DECLARE_DYNAMIC_PIXEL_SHADER( gblight_ps30_togl );
+#else
+			DECLARE_DYNAMIC_PIXEL_SHADER( gblight_ps30 );
+#endif
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTBUFFER_QUALITY, nLightBufferQuality );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( SHADOW_FILTER_QUALITY, tempSHADOW_FILTER_QUALITY );
@@ -154,11 +168,15 @@ BEGIN_VS_SHADER( GBLight, "Help for GBLight" )
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( CLIP_DIR_ENABLED, tempCLIP_DIR_ENABLED );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( DEBUG_NORMALS, tempDEBUG_NORMALS );
 			SET_DYNAMIC_PIXEL_SHADER_COMBO( FORCE_DIFFUSE_ONLY, tempFORCE_DIFFUSE_ONLY );
+#if defined( DX_TO_GL_ABSTRACTION )
 			SET_DYNAMIC_PIXEL_SHADER( gblight_ps30_togl );
+#else
+			SET_DYNAMIC_PIXEL_SHADER( gblight_ps30 );
+#endif
 
 			pShaderAPI->SetVertexShaderConstant( 14, state.m_matWorldToProjection.Base(), 6, true );
 			pShaderAPI->GetWorldSpaceCameraPosition( state.m_vecCameraOrigin.Base() );
-			pShaderAPI->SetPixelShaderConstant( 8, state.m_vecLightOrigin.Base(), 52, true );
+			pShaderAPI->SetPixelShaderConstant( 8, state.m_Light.m_vecLightOrigin.Base(), 52, true );
 
 			BindTexture( SHADER_SAMPLER0, pShaderAPI->GetGBufferTexDepth(), 0 );
 			BindTexture( SHADER_SAMPLER1, pShaderAPI->GetGBufferTexNormal(), 0 );

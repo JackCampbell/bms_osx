@@ -56,7 +56,7 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 			pShaderShadow->VertexShaderVertexFormat( VERTEX_POSITION, 1, pTexCoordDim, 0 );
 
 			int nXogType = GetIntParam( XOG_TYPE, params );
-			if ( nXogType > 2 )
+			if ( nXogType >= 3 )
 			{
 				pShaderShadow->EnableDepthTest( false );
 				pShaderShadow->EnableDepthWrites( false );
@@ -111,7 +111,7 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 			pShaderShadow->EnableTexture( SHADER_SAMPLER4, true );
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER4, true );
 
-			int nMeshType = 0;
+			int nMeshType;
 			switch ( nXogType )
 			{
 			case 2:
@@ -122,6 +122,9 @@ BEGIN_VS_SHADER( GBXog, "Help for GBXog" )
 				break;
 			case 4:
 				nMeshType = 3;
+				break;
+			default:
+				nMeshType = 0;
 				break;
 			}
 
