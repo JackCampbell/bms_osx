@@ -187,7 +187,7 @@ public:
 	void RegisterTrack( const char *pszTrack );
 
 private:
-	int FindActiveTrack( int iTrack )
+	int FindActiveTrack( unsigned short iTrack )
 	{
 		for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
 		{
@@ -347,7 +347,7 @@ void CBlackMesaMusicTrackManager::StopTrack( const char *pszTrack )
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Stopping track %s\n", pszTrack );
 	}
 
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	int iActive = FindActiveTrack( iTrack );
 
 	enginemixer->ReleaseChannel( m_ActiveTracks[iActive].m_pChannel );
@@ -396,7 +396,7 @@ void CBlackMesaMusicTrackManager::RequestPlay( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::RequestFade( const char *pszTrack )
 {
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	if ( !m_Tracks.IsValidIndex( iTrack ) )
 	{
 		Warning( "Invalid track %s received for RequestFade.\n", pszTrack );
@@ -434,7 +434,7 @@ void CBlackMesaMusicTrackManager::RequestNext( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::RequestStopSound( const char *pszTrack )
 {
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	if ( !m_Tracks.IsValidIndex( iTrack ) )
 	{
 		Warning( "Invalid track %s received for RequestStopSound.\n", pszTrack );
@@ -468,7 +468,7 @@ void CBlackMesaMusicTrackManager::PlayTrack( const char *pszTrack )
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Playing music track %s\n", pszTrack );
 	}
 
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	MusicTrack_t &track = m_Tracks[iTrack];
 
 	ActiveMusicTrack_t activeTrack;
@@ -500,7 +500,7 @@ void CBlackMesaMusicTrackManager::PlayTrack( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::RestoreTrack( const char *pszTrack )
 {
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	MusicTrack_t &track = m_Tracks[iTrack];
 
 	IEngineMixerChannel *pChannel = enginemixer->FindChannel( track.m_Params.soundname, 0 );
@@ -560,7 +560,7 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 		ConColorMsg( Color( 255, 255, 255, 255 ), "Fading out track %s\n", pszTrack );
 	}
 
-	int iTrack = m_Tracks.Find( pszTrack );
+	unsigned short iTrack = m_Tracks.Find( pszTrack );
 	int iActive = FindActiveTrack( iTrack );
 	float flFadeTime = m_Tracks[iTrack].m_Params.fadetime;
 
