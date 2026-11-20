@@ -1581,11 +1581,11 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	ShowViewModel( true );
 
 	int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
-	if ( iSequence >= 0 )
-	{
-		pViewModel->SendViewModelMatchingSequence( iSequence );
-		m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
-	}
+	if ( iSequence < 0 )
+		return;
+
+	pViewModel->SendViewModelMatchingSequence( iSequence );
+	m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
 }
 
 //-----------------------------------------------------------------------------
@@ -3041,44 +3041,38 @@ extern ConVar item_ammo_box_lifetime;
 
 void CBlackMesaPlayer::DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo )
 {
-	if ( !ammo.Count() )
-		return;
-
-	if ( !g_pGameRules->IsMultiplayer() )
-		return;
-
-	if ( item_ammo_box_lifetime.GetFloat() <= 0.0f )
+	if ( ammo.Count() == 0 || !g_pGameRules->IsMultiplayer() || item_ammo_box_lifetime.GetFloat() <= 0.0f )
 		return;
 
 	Vector vecOrigin = GetAbsOrigin() + Vector( 0, 0, 48 );
 	CBaseEntity *pAmmoBox = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 27 ), vecOrigin, GetAbsAngles() );
-	if ( !pAmmoBox )
-		return;
-
-	pAmmoBox->AddSpawnFlags( SF_NORESPAWN );
-
-	for ( int i = 0; i < ammo.Count(); i++ )
+	if ( pAmmoBox )
 	{
-		char szAmmoType[32];
-		char szAmount[6];
-		V_snprintf( szAmmoType, sizeof( szAmmoType ), "%i", ammo[i].m_iAmmoType );
-		V_snprintf( szAmount, sizeof( szAmount ), "%i", ammo[i].m_iAmount );
-		pAmmoBox->KeyValue( szAmmoType, szAmount );
+		pAmmoBox->AddSpawnFlags( SF_NORESPAWN );
+
+		for ( int i = 0; i < ammo.Count(); i++ )
+		{
+			char szAmmoType[32];
+			char szAmount[6];
+			V_snprintf( szAmmoType, sizeof( szAmmoType ), "%i", ammo[i].m_iAmmoType );
+			V_snprintf( szAmount, sizeof( szAmount ), "%i", ammo[i].m_iAmount );
+			pAmmoBox->KeyValue( szAmmoType, szAmount );
+		}
+
+		if ( GetActiveBlackMesaWeapon() )
+		{
+			pAmmoBox->KeyValue( GetActiveBlackMesaWeapon()->GetClassname(), "1" );
+		}
+
+		pAmmoBox->Spawn();
+
+		Vector vecVelocity;
+		GetVelocity( &vecVelocity, NULL );
+		pAmmoBox->SetAbsVelocity( vecVelocity );
+		pAmmoBox->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+
+		g_EventQueue.AddEvent( pAmmoBox, "Kill", item_ammo_box_lifetime.GetFloat(), this, this );
 	}
-
-	if ( GetActiveBlackMesaWeapon() )
-	{
-		pAmmoBox->KeyValue( GetActiveBlackMesaWeapon()->GetClassname(), "1" );
-	}
-
-	pAmmoBox->Spawn();
-
-	Vector vecVelocity;
-	GetVelocity( &vecVelocity, NULL );
-	pAmmoBox->SetAbsVelocity( vecVelocity );
-	pAmmoBox->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
-
-	g_EventQueue.AddEvent( pAmmoBox, "Kill", item_ammo_box_lifetime.GetFloat(), this, this );
 }
 
 //-----------------------------------------------------------------------------
