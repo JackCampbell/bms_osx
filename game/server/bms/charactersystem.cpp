@@ -84,10 +84,10 @@ public:
 			IWorkshop *pWorkshop = engine->GetWorkshop();
 			CUtlVector< SteamUGCDetails_t > addons;
 			if ( pWorkshop )
-			{
 				pWorkshop->GetSubscribedAddons( addons );
-				bHasWorkshopAddons = addons.Count() > 0;
-			}
+
+			if ( addons.Count() > 0 )
+				bHasWorkshopAddons = true;
 		}
 
 		if ( m_bHasWorkshopAddons != bHasWorkshopAddons )
