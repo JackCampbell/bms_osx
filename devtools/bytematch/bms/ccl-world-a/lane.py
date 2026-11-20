@@ -11,7 +11,7 @@ usage: lane.py list                        TUs of the lane (link, path, function
 
 metric: every retail function of the lane's TUs (manifest-client) is "covered" when a compiled
 function of the same size passes linux/fnmatch_named.py's strict_exact() at its address (masked
-bytes, call/data targets and literals, retail names from client.lnx.map.r3e). The masked-bytes-only
+bytes, call/data targets and literals, retail names from client.lnx.map.r3f). The masked-bytes-only
 count is printed next to it ("loose"). Reports covered functions/bytes per TU and in total (the
 lane's retail-byte coverage), and how many compiled functions are found anywhere in retail .text.
 """
@@ -24,7 +24,7 @@ import fnmatch_client as fm  # noqa: E402
 _spec = importlib.util.spec_from_file_location('fnmatch_named', os.path.join(BMS, 'linux', 'fnmatch_named.py'))
 fnm = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fnm)
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3e'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
 
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-world-a.txt'
 MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
