@@ -1023,6 +1023,7 @@ void PropertySheet::PerformLayout()
 		{
 			int tabHeight = IsSmallTabs() ? (m_iTabHeightSmall-1) : (m_iTabHeight-1);
 
+			int wide, tall;
             m_PageTabs[i]->GetSize(wide, tall);
 
 			if ( m_bTabFitText )
