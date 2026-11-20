@@ -238,8 +238,11 @@ bool CWeapon_Crossbow::IronSightsEnabled( void ) const
 {
 	if ( !g_pGameRules->IsMultiplayer() )
 	{
-		if ( GetActivity() == GetCrossbowRearmActivity() && !InIronsights() )
-			return false;
+		if ( GetActivity() == GetCrossbowRearmActivity() )
+		{
+			if ( !InIronsights() )
+				return false;
+		}
 	}
 
 	return BaseClass::IronSightsEnabled();
@@ -306,7 +309,9 @@ Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
 		if ( InIronsights() )
 			return ACT_VM_IDLE_TO_IS;
 
-		return m_bNeedsToRearm ? ACT_CROSSBOW_IS_TO_IDLE_UNLOADED : ACT_VM_IS_TO_IDLE;
+		if ( m_bNeedsToRearm )
+			return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
+		return ACT_VM_IS_TO_IDLE;
 	}
 
 	return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
@@ -527,9 +532,12 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		DoMuzzleFlash();
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
+	if ( g_pGameRules->IsMultiplayer() )
 	{
-		ToggleIronSights();
+		if ( InIronsights() && Clip1() > 0 )
+		{
+			ToggleIronSights();
+		}
 	}
 
 #ifndef CLIENT_DLL
@@ -687,9 +695,12 @@ void CWeapon_Crossbow::CheckRearmActivityState( void )
 	if ( !pViewModel )
 		return;
 
-	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() && pViewModel->IsSequenceFinished() )
+	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() )
 	{
-		m_bNeedsToRearm = false;
+		if ( pViewModel->IsSequenceFinished() )
+		{
+			m_bNeedsToRearm = false;
+		}
 	}
 }
 

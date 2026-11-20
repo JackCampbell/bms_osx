@@ -685,7 +685,7 @@ CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBa
 
 void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
 {
-	vec.Init();
+	vec.z = 0.0f; vec.y = 0.0f; vec.x = 0.0f;
 
 	if ( !pKV || !pszKey )
 		return;

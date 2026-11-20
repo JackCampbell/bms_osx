@@ -92,7 +92,7 @@ bool CBM_MP_GameRules::CheckFragLimitReached( CBlackMesaPlayer *pPlayer )
 	if ( !pPlayer )
 		return false;
 
-	return GetFragLimit() <= pPlayer->FragCount();
+	return pPlayer->FragCount() >= GetFragLimit();
 }
 
 void CBM_MP_GameRules::LevelInitPostEntity( void )
@@ -536,7 +536,7 @@ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
 	if ( pNewState )
 	{
 		m_pCurrentState = pNewState;
-		m_nCurrentStateId = newState;
+		m_nCurrentStateId.Set( newState );
 		m_pCurrentState->OnStateEnter();
 		OnStateEnter( (EBM_MP_GameRulesStates)m_nCurrentStateId.Get() );
 	}
@@ -816,8 +816,11 @@ CBM_GameRulesStateBase *CBM_MP_GameRules::GetState( EBM_MP_GameRulesStates state
 
 float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 {
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND && !IsGameUnderTimeLimit() )
-		return -1.0f;
+	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
+	{
+		if ( !IsGameUnderTimeLimit() )
+			return 999.0f;
+	}
 
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
 	if ( !pState )
