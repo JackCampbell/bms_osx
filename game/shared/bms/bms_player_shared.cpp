@@ -445,8 +445,7 @@ void CBlackMesaPlayer::ExitLadder()
 		SetMoveType( MOVETYPE_WALK );
 		SetMoveCollide( MOVECOLLIDE_DEFAULT );
 
-		if ( m_hLadder.Get() )
-			m_hLadder = NULL;
+		m_hLadder.Set( NULL );
 	}
 }
 
@@ -730,7 +729,7 @@ CBaseEntity *CBlackMesaPlayer::GetLadderEntity( void )
 
 void CBlackMesaPlayer::SetLadderEntity( CBaseEntity *pLadder )
 {
-	EHANDLE hLadder = pLadder;	if ( hLadder.Get() != m_hLadder.Get() ) m_hLadder.GetForModify() = hLadder;
+	m_hLadder.Set( pLadder );
 }
 
 void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
@@ -886,7 +885,7 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_bIsSprinting = false;
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
-	m_hLadder = NULL;
+	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
