@@ -52,7 +52,7 @@ def main():
     out = subprocess.run([NM, '--defined-only', '-j'] + objs, capture_output=True, text=True).stdout
     ours = {CLONE.sub('', l.strip()) for l in out.split('\n') if l.strip() and not l.endswith(':')}
     raw = {}
-    for ext in ('.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
+    for ext in ('.lnx.map.r3e', '.lnx.map.r3d', '.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
         mp = os.path.join(MAPS, a.module + ext)
         if os.path.exists(mp):
             break

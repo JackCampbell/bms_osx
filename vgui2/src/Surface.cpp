@@ -2532,10 +2532,18 @@ void CWin32Surface::CreatePopup(VPANEL panel, bool minimised, bool showTaskbarIc
 		// double endTime = system()->GetCurrentTime();
 		// ivgui()->DPrintf2("PlaySound() : %dms\n", (int)((endTime - startTime) * 1000));
 		first = false;
+		if ( !_embeddedPanel )
+		{
+			SetCurrentContextPanel( panel );
+			return;
+		}
 	}
 
 	//!! hack to set a valid current context panel
-	SetCurrentContextPanel(_embeddedPanel);
+	if ( _embeddedPanel )
+	{
+		SetCurrentContextPanel(_embeddedPanel);
+	}
 }
 
 //-----------------------------------------------------------------------------

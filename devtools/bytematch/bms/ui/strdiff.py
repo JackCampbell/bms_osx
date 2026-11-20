@@ -48,7 +48,7 @@ def ours_strings(dirs):
 
 
 def load_map(mod):
-    for ext in ('.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
+    for ext in ('.lnx.map.r3e', '.lnx.map.r3d', '.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
         path = f'{MAPS}/{mod}{ext}'
         if os.path.exists(path):
             break
