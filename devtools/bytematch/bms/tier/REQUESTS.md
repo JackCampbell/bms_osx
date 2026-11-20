@@ -261,3 +261,60 @@ mounted read-only, then `tier/seccmp.py` (every non-debug section, relocations, 
 | `win-r1-bitmap-d3dformat-tables` | `bitmap/imageformat.cpp` | **Landed** (`f2686879`), no `#ifdef` | Code, relocations and symbols identical; strict 8/8 in materialsystem_srv, engine_srv, engine.so (`.r3d`). `.rodata` gains: `ImageFormatToD3DFormat`'s `CSWTCH.66` (200 B) had 12 default entries; patched it equals retail's table in both `_srv` modules and occurs in stripped engine.so/materialsystem.so (the old one doesn't). |
 | `win-r1-ivp-scoped-precision-msvc` | `ivp/ivp_physics/ivp_physics.hxx` | **Landed** (`285ebb10`) | With the next row: all 195 ivp+vphysics TUs identical; ivp 3415/3448, vphysics 1365/1372 unchanged. |
 | `win-r1-ivp-msvc-fixes` | `base_math.h`, `qhull_geom2/io/poly2.cxx`, `ivp_core.cxx`, `ivu_types.hxx` | **Landed** (`d25eb767`) | As above; qhull `.s` identical even in debug info. Rechecked after merging bms-small-r2 `5519e61f` (9 TUs, identical). |
+
+## Windows intake round 2 (2026-11-20, bms-win-r1 8dffd2d59) & Vector::IsValid (bms-engine-r3 e52806f1c)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`), `tier/seccmp.py`, and
+strict `fnmatch_named.py` (with `.r3d` for stripped modules). Drivers and objects:
+`/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/{win2,vecvalid}/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-ivp-win-layouts` | `base_types.h`, `ivp_friction.hxx`, `ivp_core.hxx`, `ivp_real_object.hxx`, `ivu_linear.{cxx,hxx}`, `ivu_types.hxx` | **Landed** (`fc1cefdc4`), as written | All 195 ivp+vphysics TUs: `seccmp` 189/195 identical; **vphysics_srv +7 exact (+6,791 B, 0 losses)**: ivp 3425/3448 -> 3431/3449 (`ivp_car_system` `.part.6`, all 4 remaining misses in `ivp_controller_raycast_car` -> 100% TU, `ivp_friction` `friction_force_local_constraint_2d_wheel`), vphysics 1367/1372 -> 1368/1372 (`physics_airboat` `DoSimulationSteering` -> 100% TU); combined 4782/4810 -> 4789/4811. |
+| `win-r1-ivp-physics-ob2` | `ivp/ivp_physics/ivp_physics.vpc` | **Landed** (`5d8d78371`), as written | `$Compiler [$WINDOWS]` only; `vpc_linux_leak` regenerated `ivp_physics_linux32.mak` and `ivp_physics_linux32_srv.mak` byte-identical before/after and vs worktree. |
+| `win-r1-convar-accessors-win` | `public/tier1/convar.h` | **Landed** (`0ce779f38`), `#ifdef _MSC_VER` + `#line 500` | Tested unguarded across 183 TUs (`tier1_srv` 43, `tier1` 43, `vstdlib_srv` 8, `dedicated_srv` 18, `datacache_srv` 8, `studiorender_srv` 12, `vphysics_srv` 23, `engine_srv` 27, `engine` 9): unguarded `GetVector()` regresses `_ZNK6ConVar9GetVectorEv` (98 B, `y`/`z` order swapped) in `convar.o` (engine_srv 971->970, dedicated_srv 723->722, libvstdlib_srv 659->658, engine.so `.r3d` 1022->1021) and `cl_bounded_cvars.o` (engine.so `.r3d` 642->641), and unguarded `GetFloat()` swaps `xmm1`/`xmm2` in `snd_dma.o` `S_Update`. Guarded with `#ifdef _MSC_VER` + `#line 500` (preserving Assert lines 610/698/704): Windows gets exact `win-r1` code; Linux is 100% byte-identical (`seccmp` 0 diffs on `convar.o` srv/nrm, `cl_bounded_cvars.o`, `snd_dma.o`). |
+| `engine-tier-vector-isvalid-fltmax` | `public/mathlib/vector.h` (+ `vphysics/physics_shadow.cpp` cleanup) | **Landed** (`78f98d256`, `7622f5477`), as written | 89 TUs across 6 modules, 0 losses: `engine_srv` (7 TUs, er3 `bcd415cca`) 433->435/443 (+1,355 B: `Overlay_BuildBasis`, `CreateFragments`; `&&` and component-wise score +0), +`wip-enginetrace-isvalid` `enginetrace.o` 82->84/84 (+2,473 B, `TraceRay`); `engine.so` (`.r3d`, 4 TUs) 383->385/396 (+1,355 B) + `enginetrace.o` 91->92/92 (+2,345 B); `client.so` (`.r3d`, 13 TUs, int4 `0e721ee8c`) 1399->1403/1536 (+17,358 B: `C_BaseAnimating::BuildTransformations`, `C_BasePlayer::InFirstPersonView`, `C_BasePlayer` C1/C2); `server_srv` (18 TUs, int4) 2746->2746/2954 (+0/-0); `mathlib_srv` 24/24 identical; `vphysics_srv` 23/23 identical (and simplified `physics_shadow.cpp` `GetLastImpulse` 1/1 identical, 135/135 exact). |
+
+## Windows intake round 3 (2026-11-20, bms-win-r1 b6ecc09e1)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`), `tier/seccmp.py`,
+`tier/cvorder.py`, and strict `fnmatch_named.py`. Objects:
+`/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win3/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-convar-xorfloat-inplace` | `tier1/convar.cpp` | **Landed** (`c7bc0a24f`): `XorFloat` in-place + `InternalSetVectorValue` compare order unguarded; `InternalSetVectorFromString` switch guarded `#ifdef _MSC_VER` (+ `#line 824`) | Per-hunk test on both `tier1_linux32_srv.mak` and `tier1_linux32.mak`: `XorFloat` in-place (`h1`), `InternalSetVectorValue` compare order (`h3`), and both together (`h13`) are 100% identical to base (`seccmp` 1/1 identical on srv & nrm, strict 127/127 = 23,577/23,577 B vs `engine_srv`/`libvstdlib_srv`/`dedicated_srv`, `cvorder` 0/105 misplaced). Unguarded `InternalSetVectorFromString` switch (`h2`/`full`) regresses Linux `convar.o` 127/127 -> 114/127 (23,577 -> 13,009 B, -13 fns / -10,568 B) and shifts 34 functions in `cvorder`. Final guarded form (`c7bc0a24f`): `seccmp` 1/1 identical on srv & nrm, 127/127, 0/105 misplaced. |
+| `win-r1-convar-cvvalue-zero` | `tier1/convar.cpp` | **Already landed** (`3fbd01e94`, `memset` x3 + `V_memset` at `InternalSetValue`) | Superseded by `3fbd01e94` (already dropped from `bms-win-r1`'s `build.py` `OVERLAYS`): Windows `convar.obj` is function-for-function identical to 4x `memset` while Linux keeps 127/127 and `cvorder` 0/105 misplaced (4x `memset` misplaces 10). |
+
+## Windows intake round 4 (2026-11-20, bms-win-r1 916cfd79e & bms-win-r2 71b41636f)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--rm --cpus 2`),
+`tier/seccmp.py`, and strict `fnmatch_named.py` (with `.r3e` for `launcher.so`). Objects:
+`/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win4/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-ivp-inline-isqrt` | `ivp/ivp_utility/ivu_linear.{cxx,hxx}` | **Landed** (`3ac6ba7d2`), as written | `seccmp` 20/20 identical across `ivp_physics_linux32_srv.mak` & `ivp_physics_linux32.mak` (7/7 each: `ivu_linear`, `ivp_mindist_mcases`, `ivp_friction`, `ivp_mindist_event`, `ivp_mindist_friction`, `ivp_core`, `ivp_car_system`) and `vphysics_linux32_srv.mak` & `vphysics_linux32.mak` (3/3 each: `physics_object`, `physics_constraint`, `physics_shadow`); strict vs `vphysics_srv.so` 831/832 (99.9%, 197,294/197,809 B) unchanged, 0 losses. |
+| `win-r2-tier-keyvalues-appsystem` | `tier1/KeyValues.cpp`, `appframework/AppSystemGroup.cpp` | **Landed** (`86b79645d`): `KeyValues.cpp` as written (`#ifdef _MSC_VER` / `#ifndef _MSC_VER` + `#line`); `AppSystemGroup.cpp` `SortLessFunc` unguarded `return false;` (+ `#line 446`) | `KeyValues.o`: `seccmp` 1/1 identical on `tier1_linux32_srv.mak` and `tier1_linux32.mak`; strict vs `engine_srv.so` 118/121 (97.5%, 39,964/48,651 B) unchanged. `AppSystemGroup.o`: guarded form is `seccmp` 1/1 identical on srv & nrm; unguarded `SortLessFunc` matches retail Linux as well as Windows (**+1 exact, +437 B, 0 losses**): `engine_srv.so` **75/76 -> 76/76 (100.0% FULL TU, 21,041/21,041 B)**, `dedicated_srv.so` **72/76 -> 73/76 (18,643 B)**, `launcher.so` `.r3e` **72/76 -> 73/76 (18,643 B)**. |
+
+## Windows intake round 5 (2026-11-20, bms-win-r1 064c2bd5a)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--rm --cpus 2`),
+`tier/seccmp.py`, and strict `fnmatch_named.py`. Objects:
+`/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win5/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-vstdlib-jobthread` | `vstdlib/jobthread.cpp` | **Landed** (`f08846111`), as written (`#ifdef _MSC_VER` / `#else` / `#endif` + `#line 321`) | `seccmp` 1/1 identical on both `vstdlib_linux32_srv.mak` and `vstdlib_linux32.mak`; strict vs `libvstdlib_srv.so` `jobthread.o` 125/125 (100.0% FULL TU, 31,942/31,942 B) unchanged, 0 losses. |
+| `win-r1-vphysics-win-fixes` | `ivp/ivp_intern/ivp_controller_phantom.cxx`, `ivp/ivp_intern/ivp_friction.cxx`, `ivp/ivp_intern/ivp_mindist_friction.cxx` | **Landed** (`6f0f162b1`), unguarded as written | `seccmp` 6/6 identical (3/3 each on `ivp_physics_linux32_srv.mak` & `ivp_physics_linux32.mak`: `ivp_controller_phantom.o`, `ivp_friction.o`, `ivp_mindist_friction.o`); strict vs `vphysics_srv.so` 148/148 (100.0%, 3/3 FULL TUs, 41,065/41,065 B) unchanged, 0 losses. |
+
+## Windows intake round 6 (2026-11-20, bms-win-r1 3358730e5)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--rm --cpus 2`),
+`tier/seccmp.py`, `tier/cvorder.py`, and strict `fnmatch_named.py` (with `.r3f` for `engine.so`).
+Objects: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win6/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r1-convar-getstring-local` | `public/tier1/convar.h` | **Landed** (`2d8962d1c`), unguarded as written | `seccmp` across 33 `GetString`-calling TUs in 8 makefiles (`tier1_srv` 5, `tier1_nrm` 2, `vstdlib_srv` 1, `vstdlib_nrm` 1, `datacache_srv` 1, `vphysics_srv` 1, `engine_srv` 15, `engine_cli` 7): 32/33 100% identical, `sys_dll2.o` differs only in `.rodata.str1.1` `__TIME__` (0 `.text`/reloc/symbol diffs). `convar.o` `cvorder`: 105/105 named, 0 misplaced; strict 127/127 (100.0% FULL TU, 23,577/23,577 B) vs `engine_srv.so`, `libvstdlib_srv.so`, `dedicated_srv.so`. Strict fnmatch unchanged (0 losses): `tier1_srv` 256/259 (65,518/74,205 B), `vstdlib_srv` `cvar.o` 90/90 (100.0% FULL TU, 12,219/12,219 B), `engine_srv` (15 TUs) 1,122/1,171 (280,709/328,051 B), `engine_cli` (7 TUs, `.r3f`) 709/783 (228,445/321,579 B). |
+| `win-r1-vphysics-win-fixes2` | `ivp/ivp_intern/ivp_controller_phantom.cxx`, `vphysics/physics_object.cpp` | **Landed** (`7f685ff21`): `ivp_controller_phantom.cxx` unguarded as written; `physics_object.cpp` `WrapRestoredAngles` + call guarded `#ifdef _MSC_VER` (+ `#line 1922`) | `ivp_controller_phantom.o` (unguarded): `seccmp` 2/2 identical (`ivp_physics_linux32_srv.mak` & `ivp_physics_linux32.mak`); strict vs `vphysics_srv.so` 47/47 (100.0% FULL TU, 8,989/8,989 B) unchanged, 0 losses. `physics_object.o`: unguarded patch regresses `_Z20RestorePhysicsObjectRK19physrestoreparams_tPP14CPhysicsObject` exact (925 B) -> named_diff (933 B) (-1 fn, -925 B; `fprem`/`mulss` and clamp `cmp` order differ on GCC 4.8), dropping 129/129 (22,375 B) -> 128/129 (21,450 B). Guarded `#ifdef _MSC_VER` (+ `#line 1922`): `seccmp` 2/2 identical (`vphysics_linux32_srv.mak` & `vphysics_linux32.mak`); strict vs `vphysics_srv.so` 129/129 (100.0% FULL TU, 22,375/22,375 B) unchanged, 0 losses. |
