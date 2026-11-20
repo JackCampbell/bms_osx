@@ -3077,6 +3077,10 @@ void CTexture::GenerateShowMipLevelsTextures( IVTFTexture *pTexture )
 	case IMAGE_FORMAT_R32F:
 	case IMAGE_FORMAT_RGB323232F:
 	case IMAGE_FORMAT_RGBA32323232F:
+	case IMAGE_FORMAT_R16F:
+	case IMAGE_FORMAT_G16R16F:
+	case IMAGE_FORMAT_A2B10G10R10:
+	case IMAGE_FORMAT_A2R10G10B10:
 	case IMAGE_FORMAT_UV88:
 		break;
 	default:
