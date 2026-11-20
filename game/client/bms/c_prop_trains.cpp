@@ -65,14 +65,7 @@ void C_OAR_Awesome_Train::UpdateTrain()
 
 	if ( m_hTrain.Get() != pParent )
 	{
-		C_BMS_FuncTrackTrain *pTrain = dynamic_cast< C_BMS_FuncTrackTrain * >( pParent );
-		if ( !pTrain )
-		{
-			m_hTrain = NULL;
-			return;
-		}
-
-		m_hTrain = pTrain->GetRefEHandle();
+		m_hTrain = dynamic_cast< C_BMS_FuncTrackTrain * >( pParent );
 		if ( !m_hTrain )
 			return;
 	}

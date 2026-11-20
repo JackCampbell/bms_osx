@@ -230,7 +230,10 @@ CBmsPlayerAvatar::~CBmsPlayerAvatar()
 bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 {
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID || !steamapicontext->SteamUtils() )
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
+		return false;
+
+	if ( !steamapicontext->SteamUtils() )
 		return false;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
@@ -243,7 +246,7 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 	}
 
 	bool bLarge = size > 96;
-	CAvatarImage *pImage = m_pAvatar;
+	CAvatarImage *pImage;
 	if ( bLarge )
 	{
 		if ( !m_bLargeAvatarSet )
@@ -252,20 +255,22 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 			m_bLargeAvatarSet = true;
 		}
 
-		pImage = m_pLargeAvatar;
-		if ( !pImage->IsValid() )
-			pImage = m_pAvatar;
+		pImage = m_pLargeAvatar->IsValid() ? m_pLargeAvatar : m_pAvatar;
 	}
-
-	if ( !BmsUI_IsFading() )
+	else
 	{
-		if ( pImage != m_pLargeAvatar && bLarge )
-			m_pLargeAvatar->Paint();
-
-		pImage->SetAvatarSize( size, size );
-		pImage->SetPos( x, y );
-		pImage->Paint();
+		pImage = m_pAvatar;
 	}
+
+	if ( BmsUI_IsFading() )
+		return pImage->IsValid();
+
+	if ( pImage != m_pLargeAvatar && bLarge )
+		m_pLargeAvatar->Paint();
+
+	pImage->SetAvatarSize( size, size );
+	pImage->SetPos( x, y );
+	pImage->Paint();
 
 	return pImage->IsValid();
 }
@@ -322,7 +327,10 @@ bool BmsUI_IsDeveloper( int iPlayerIndex )
 		return false;
 
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) )
+		return false;
+
+	if ( !pi.friendsID )
 		return false;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
@@ -516,7 +524,7 @@ wchar_t BmsUI_GetKeyGlyph( const char *pszKey )
 	if ( !pszKey[1] )
 	{
 		char c = toupper( *pszKey );
-		if ( ( c >= 'A' && c <= 'Z' ) || ( c >= '0' && c <= '9' ) )
+		if ( ( c >= '0' && c <= '9' ) || ( c >= 'A' && c <= 'Z' ) )
 			return c + 0xfee0;
 	}
 
