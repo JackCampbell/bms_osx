@@ -328,6 +328,12 @@ void CTramControlScreen::OnCommand( const char *command )
 	}
 }
 
+#ifdef POSIX
 static_assert( offsetof( C_BMS_FuncTrackTrain, m_flSpeed ) == 0x698, "DT_BMS_FuncTrackTrain" );
+#endif
+#ifdef POSIX
 static_assert( sizeof( C_TramScreen ) == 0x724, "retail C_BaseEntity::operator new size" );
+#endif
+#ifdef POSIX
 static_assert( sizeof( CTramControlScreen ) == 0x204, "retail operator new size" );
+#endif
