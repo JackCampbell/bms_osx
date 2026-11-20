@@ -270,16 +270,13 @@ void CNPC_XenTurret::InputIncreaseShield( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
 {
-	int iCondition = COND_NONE;
+	if ( m_flNextAttack > gpGlobals->curtime )
+		return COND_NONE;
 
-	if ( gpGlobals->curtime >= m_flNextAttack )
-	{
-		iCondition = COND_CAN_RANGE_ATTACK1;
-		if ( flDist > m_fRangeInner )
-			iCondition = COND_TOO_FAR_TO_ATTACK;
-	}
+	if ( flDist > m_fRangeInner )
+		return COND_TOO_FAR_TO_ATTACK;
 
-	return iCondition;
+	return COND_CAN_RANGE_ATTACK1;
 }
 
 //-----------------------------------------------------------------------------
@@ -361,10 +358,13 @@ int CNPC_XenTurret::SelectSchedule( void )
 		return SCHED_XENTURRET_IDLE;
 	}
 
-	if ( flDist >= m_fRangeInner || !( gpGlobals->curtime > m_flNextAttack ) )
-		return SCHED_XENTURRET_ALERT;
+	if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
+	{
+		if ( HasCondition( COND_SEE_PLAYER ) )
+			return SCHED_XENTURRET_CHARGE_AND_FIRE;
+	}
 
-	return HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_CHARGE_AND_FIRE : SCHED_XENTURRET_ALERT;
+	return SCHED_XENTURRET_ALERT;
 }
 
 //-----------------------------------------------------------------------------

@@ -8,7 +8,9 @@
 #include "env_beam_team.h"
 #ifdef CLIENT_DLL
 #include "bm_mp_teamplay_gamerules.h"
+#include "c_bms_player.h"
 #endif
+#line 12
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -34,10 +36,10 @@ BEGIN_PREDICTION_DATA( CEnvBeamTeam )
 END_PREDICTION_DATA()
 #endif
 
+#ifndef CLIENT_DLL
 BEGIN_NETWORK_TABLE( CEnvBeamTeam, DT_EnvBeamTeamPredictableId )
 END_NETWORK_TABLE()
 
-#ifndef CLIENT_DLL
 BEGIN_DATADESC( CEnvBeamTeam )
 	DEFINE_FIELD( m_iTeamNum, FIELD_INTEGER ),
 	DEFINE_FIELD( m_iOwnerEntIdx, FIELD_INTEGER ),
@@ -65,7 +67,7 @@ int C_EnvBeamTeam::DrawModel( int flags )
 	{
 		Color clrTeam( clrOld.r, clrOld.g, clrOld.b, clrOld.a );
 
-		C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
+		C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 		if ( pLocalPlayer && m_iOwnerEntIdx != pLocalPlayer->entindex() )
 			BlackMesaMPTeamplayGameRules()->GetTeamColor( GetTeamNumber(), clrTeam );
 

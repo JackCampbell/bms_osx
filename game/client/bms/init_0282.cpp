@@ -942,7 +942,13 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 	if ( BmsUI_GetTextWide( m_hRowFont, szName ) > maxWide )
 		TruncateScoreboardText( m_hRowFont, szName, maxWide );
 
-	const Color &clrName = bTeams ? clrTeam : ( pPlayer->m_bLocalPlayer ? s_clrHighlight : s_clrText );
+	Color clrName;
+	if ( bTeams )
+		clrName = clrTeam;
+	else if ( pPlayer->m_bLocalPlayer )
+		clrName = s_clrHighlight;
+	else
+		clrName = s_clrText;
 	DrawScoreboardText( m_hRowFont, cols.m_iName, textY, Color( clrName.r(), clrName.g(), clrName.b(), clrName.a() * flAlpha ), szName );
 
 	int iconX = cols.m_iName + BmsUI_GetTextWide( m_hRowFont, szName ) + iconGap;

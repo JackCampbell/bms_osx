@@ -1,191 +1,44 @@
 #!/usr/bin/env python3
-"""Relocation-masked function matching of gcc objects against a retail ELF with a .symtab.
+"""The UI lane's function matcher: linux/fnmatch_named.py's strict metric plus the addresses of
+name-independent hits (found_at), which coverage.py, check.sh, gaps.py and unwritten.py read.
 
-usage: fnmatch_named.py [--json out.json] [--quiet] [--retail-map MAP [--min-conf C]]
+usage: fnmatch_named.py [--json out.json] [--quiet] [--retail-map MAP [--min-conf C]] [--no-strict]
                         <retail.so> <obj.o|dir> [...]
 
-Retail names come from its .symtab/.dynsym (the Black Mesa *_srv.so builds keep a full
-.symtab) and, for stripped modules, from --retail-map: symbols/out/<build>/<mod>.lnx.map
-(with confidence; --min-conf 0.9 keeps the high tier) or <mod>.lnx.retail.map. Each STT_FUNC of size > 0 in
-the objects is masked like linux-scratch/fnmatch_elf.py of the HL2 survey (relocated fields,
-2 opcode bytes before GOT32/GOT32X, rel8/rel32 of branches leaving the function) and then:
+Retail names come from its .symtab/.dynsym and, for stripped modules, from --retail-map:
+symbols/out/<build>/<mod>.lnx.map (with confidence; --min-conf 0.9 keeps the high tier) or
+<mod>.lnx.retail.map. A function is exact when strict_exact() holds at a same-named retail address:
+masked bytes equal, every call/jump/GOT target names the same symbol (map names count as targets at the
+high tier only) and every string or constant it reads has retail's bytes. Masked-equal functions that
+fail the target or literal test are wrong_target / wrong_literal misses (still found). --no-strict
+gives the old masked-bytes-only count, for the switch commit.
 
-  named   - a retail function with the same symbol name exists; compare at its address
-  exact   - masked bytes identical at the named address (size equal)
-  found   - masked pattern found somewhere in retail .text (name-independent, as HL2)
+found - masked pattern found somewhere in retail .text (name-independent); found_at lists up to four
+        hit addresses (the exact address when exact).
 
-Misses with a named partner are classified:
-  same_ops   - same instruction count and mnemonic sequence (operand/displacement drift)
-  near       - mnemonic sequences differ by <= 10% (difflib ratio >= 0.9)
-  different  - everything else
+The matcher module is linux/fnmatch_named.py next to this directory once it has strict_exact(), else
+$FNMATCH_LINUX (default: the bms-symbols-r3 347a25f2 copy in ui-r2-scratch/strict/).
 """
-import sys, os, json, re, collections, difflib, argparse
-from elftools.elf.elffile import ELFFile
-from elftools.elf.relocation import RelocationSection
-import capstone
+import os, sys, json, collections, argparse, importlib.util
 
-R_386_GOT32, R_386_GOT32X = 3, 43
-_cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
-_cs.detail = True
-_cs_plain = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_DEFAULT = '/Volumes/Storage/sco/bms-survey/ui-r2-scratch/strict/fnmatch_named.py'
 
 
-def load_map(path, min_conf):
-    """ADDR NAME SIZE [CONFIDENCE METHOD EVIDENCE] rows (symbols/out/<build>/<mod>.lnx[.retail].map)."""
-    out = []
-    for line in open(path):
-        if not line.startswith('0x'):
+def _load_matcher():
+    for path in (os.path.join(_HERE, '..', 'linux', 'fnmatch_named.py'),
+                 os.environ.get('FNMATCH_LINUX', _DEFAULT)):
+        if not os.path.exists(path):
             continue
-        f = line.rstrip('\n').split('\t') if '\t' in line else line.split()
-        if len(f) < 3 or not f[1]:
-            continue
-        if len(f) >= 4 and f[3] and float(f[3]) < min_conf:
-            continue
-        out.append((f[1], int(f[0], 16), int(f[2])))
-    return out
+        spec = importlib.util.spec_from_file_location('fnmatch_strict', path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        if hasattr(m, 'strict_exact'):
+            return m
+    sys.exit('fnmatch_named.py: no matcher with strict_exact() found; set FNMATCH_LINUX')
 
 
-def load_retail(path, retail_map=None, min_conf=0.0):
-    with open(path, 'rb') as f:
-        e = ELFFile(f)
-        segs = []
-        for s in e.iter_sections():
-            if s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 0x4 and s['sh_addr']:
-                segs.append((s['sh_addr'], s.data()))
-        text = e.get_section_by_name('.text')
-        names = collections.defaultdict(list)
-        for tn in ('.symtab', '.dynsym'):
-            t = e.get_section_by_name(tn)
-            if t is None:
-                continue
-            for sym in t.iter_symbols():
-                if sym['st_info']['type'] == 'STT_FUNC' and sym['st_size'] and sym['st_shndx'] != 'SHN_UNDEF':
-                    v = (sym['st_value'], sym['st_size'])
-                    if v not in names[sym.name]:
-                        names[sym.name].append(v)
-        if retail_map:
-            for name, addr, size in load_map(retail_map, min_conf):
-                if size and (addr, size) not in names[name]:
-                    names[name].append((addr, size))
-        return dict(text=text.data(), base=text['sh_addr'], segs=segs, names=names)
-
-
-def retail_bytes(R, addr, size):
-    for a, d in R['segs']:
-        if a <= addr and addr + size <= a + len(d):
-            return d[addr - a:addr - a + size]
-    return None
-
-
-def mask_external_branches(code, mask, start):
-    n = 0
-    for ins in _cs.disasm(code, start):
-        if not (ins.group(capstone.CS_GRP_JUMP) or ins.group(capstone.CS_GRP_CALL)):
-            continue
-        ops = ins.operands
-        if len(ops) != 1 or ops[0].type != capstone.x86.X86_OP_IMM:
-            continue
-        tgt = ops[0].imm
-        if start <= tgt < start + len(code):
-            continue
-        rel = ins.address - start
-        width = 1 if ins.size == 2 else 4
-        for k in range(rel + ins.size - width, rel + ins.size):
-            mask[k] = 0
-        n += 1
-    return n
-
-
-def obj_functions(path):
-    with open(path, 'rb') as f:
-        e = ELFFile(f)
-        secs = {}
-        for i, s in enumerate(e.iter_sections()):
-            if s['sh_type'] == 'SHT_PROGBITS' and s['sh_flags'] & 0x4:
-                secs[i] = (s.name, s.data())
-        relocs = collections.defaultdict(list)
-        for s in e.iter_sections():
-            if isinstance(s, RelocationSection) and s['sh_info'] in secs:
-                for r in s.iter_relocations():
-                    relocs[s['sh_info']].append((r['r_offset'], r['r_info_type']))
-        symtab = e.get_section_by_name('.symtab')
-        out = []
-        for sym in symtab.iter_symbols():
-            if sym['st_info']['type'] != 'STT_FUNC' or sym['st_size'] == 0:
-                continue
-            idx = sym['st_shndx']
-            if not isinstance(idx, int) or idx not in secs:
-                continue
-            start, size = sym['st_value'], sym['st_size']
-            secname, data = secs[idx]
-            code = bytes(data[start:start + size])
-            mask = bytearray(b'\x01' * size)
-            for off, typ in relocs[idx]:
-                if start <= off < start + size:
-                    lo = off - start - (2 if typ in (R_386_GOT32, R_386_GOT32X) else 0)
-                    for k in range(max(lo, 0), min(off - start + 4, size)):
-                        mask[k] = 0
-            mask_external_branches(code, mask, start)
-            out.append(dict(name=sym.name, section=secname, size=size, code=code, mask=bytes(mask),
-                            bind=sym['st_info']['bind']))
-        return out
-
-
-def literal_runs(code, mask):
-    runs, i, n = [], 0, len(code)
-    while i < n:
-        if mask[i]:
-            j = i
-            while j < n and mask[j]:
-                j += 1
-            runs.append((i, j))
-            i = j
-        else:
-            i += 1
-    return runs
-
-
-def masked_eq(seg, code, mask):
-    return len(seg) == len(code) and all(seg[k] == code[k] or not mask[k] for k in range(len(code)))
-
-
-def find_all(text, code, mask, limit=4):
-    runs = literal_runs(code, mask)
-    if not runs:
-        return []
-    a0, a1 = max(runs, key=lambda r: r[1] - r[0])
-    anchor = code[a0:a1]
-    hits, pos = [], text.find(anchor)
-    n = len(code)
-    while pos != -1 and len(hits) < limit:
-        b = pos - a0
-        if b >= 0 and b + n <= len(text) and all(text[b + k] == code[k] for r in runs for k in range(*r)):
-            hits.append(b)
-        pos = text.find(anchor, pos + 1)
-    return hits
-
-
-def mnems(code):
-    return [i.mnemonic for i in _cs_plain.disasm(code, 0)]
-
-
-def classify(a, b):
-    ma, mb = mnems(a), mnems(b)
-    if ma == mb:
-        return 'same_ops'
-    r = difflib.SequenceMatcher(None, ma, mb, autojunk=False).ratio() if len(ma) + len(mb) < 6000 else 0
-    return 'near' if r >= 0.9 else 'different'
-
-
-def iter_objs(args):
-    for a in args:
-        if os.path.isdir(a):
-            for dp, dn, fn in os.walk(a):
-                for f in sorted(fn):
-                    if f.endswith('.o'):
-                        yield os.path.join(dp, f)
-        else:
-            yield a
+M = _load_matcher()
 
 
 def main():
@@ -195,45 +48,75 @@ def main():
     ap.add_argument('--no-search', action='store_true', help='skip name-independent search')
     ap.add_argument('--retail-map', help='name map for a stripped retail module (ADDR NAME SIZE [CONF ...])')
     ap.add_argument('--min-conf', type=float, default=0.0, help='skip map rows below this confidence')
+    ap.add_argument('--high', type=float, default=0.9, help='map confidence a call target needs')
+    ap.add_argument('--no-strict', dest='strict', action='store_false',
+                    help='diagnostics only: masked bytes alone decide exact')
     ap.add_argument('retail')
     ap.add_argument('objs', nargs='+')
     a = ap.parse_args()
-    R = load_retail(a.retail, a.retail_map, a.min_conf)
+    R = M.load_retail(a.retail, [a.retail_map] if a.retail_map else [], a.min_conf, targets=a.strict)
+    fns = [(o, fn) for o in M.iter_objs(a.objs) for fn in M.obj_functions(o, refs=a.strict)]
+    if a.strict:
+        R['T']['min_conf'] = a.high
+        for o, fn in fns:
+            if fn['bind'] != 'STB_LOCAL':
+                R['T']['ours'].setdefault(fn['name'], (fn['code'], fn['mask']))
+
+    def exact_at(fn, addr, size):
+        """(retail bytes or None, masked-equal, strict-exact) at one retail address."""
+        rb = M.retail_bytes(R, addr, size)
+        if rb is None or size != fn['size'] or not M.masked_eq(rb, fn['code'], fn['mask']):
+            return rb, False, False
+        return rb, True, (M.strict_exact(R, fn, addr, rb) if a.strict else True)
+
     seen = {}
     rows = []
-    for o in iter_objs(a.objs):
-        for fn in obj_functions(o):
-            key = fn['name'] if fn['bind'] != 'STB_LOCAL' else (fn['name'], fn['code'], fn['mask'])
-            if key in seen:
-                continue
-            seen[key] = True
-            cands = R['names'].get(fn['name'], [])
-            st, cls, at = 'unnamed', None, None
-            if cands:
-                st = 'named_diff'
-                best = None
-                for addr, size in cands:
-                    rb = retail_bytes(R, addr, size)
-                    if rb is None:
-                        continue
-                    if size == fn['size'] and masked_eq(rb, fn['code'], fn['mask']):
+    for o, fn in fns:
+        key = fn['name'] if fn['bind'] != 'STB_LOCAL' else (fn['name'], fn['code'], fn['mask'])
+        if key in seen:
+            continue
+        seen[key] = True
+        cands = R['names'].get(fn['name'], [])
+        st, cls, at, wrong = 'unnamed', None, None, None
+        if cands:
+            st = 'named_diff'
+            best = None
+            for addr, size in cands:
+                rb, meq, ok = exact_at(fn, addr, size)
+                if rb is None:
+                    continue
+                if ok:
+                    st, at = 'exact', addr
+                    break
+                if meq:
+                    wrong = wrong or addr
+                    continue
+                if best is None or abs(size - fn['size']) < abs(best[1] - fn['size']):
+                    best = (addr, size, rb)
+            if st != 'exact' and wrong is not None and M.norm(fn['name']) != fn['name']:
+                # clone and __tcf numbers are per unit: the same-named retail copy can be another unit's
+                for addr, size in R['T']['fnorm'].get(M.norm(fn['name']), []):
+                    if (addr, size) not in cands and exact_at(fn, addr, size)[2]:
                         st, at = 'exact', addr
                         break
-                    if best is None or abs(size - fn['size']) < abs(best[1] - fn['size']):
-                        best = (addr, size, rb)
-                if st != 'exact' and best is not None:
+            if st != 'exact':
+                if wrong is not None:
+                    at = wrong
+                    bad, _ = M.target_misses(R, fn, wrong, M.retail_bytes(R, wrong, fn['size']))
+                    cls = 'wrong_target' if bad else 'wrong_literal'
+                elif best is not None:
                     at = best[0]
-                    cls = ('sizediff_' if best[1] != fn['size'] else '') + classify(fn['code'], best[2])
-            found, found_at = None, None
-            if st == 'exact':
-                found, found_at = True, [hex(at)]
-            elif not a.no_search:
-                hits = find_all(R['text'], fn['code'], fn['mask'], limit=4)
-                found = bool(hits)
-                found_at = [hex(R['base'] + h) for h in hits] or None
-            rows.append(dict(obj=os.path.basename(o), name=fn['name'], size=fn['size'], section=fn['section'],
-                             status=st, cls=cls, retail=hex(at) if at else None,
-                             found=found, found_at=found_at))
+                    cls = ('sizediff_' if best[1] != fn['size'] else '') + M.classify(fn['code'], best[2])
+        found, found_at = None, None
+        if st == 'exact':
+            found, found_at = True, [hex(at)]
+        elif not a.no_search:
+            hits = M.find_all(R['text'], fn['code'], fn['mask'], limit=4)
+            found = bool(hits)
+            found_at = [hex(R['base'] + h) for h in hits] or None
+        rows.append(dict(obj=os.path.basename(o), name=fn['name'], size=fn['size'], section=fn['section'],
+                         status=st, cls=cls, retail=hex(at) if at else None,
+                         found=found, found_at=found_at))
     if a.json:
         json.dump(rows, open(a.json, 'w'), indent=0)
 
@@ -246,6 +129,9 @@ def main():
     print(f"objects funcs={len(rows)} named_in_retail={len(named)} "
           f"exact={len(ex)} ({pct(len(ex), len(named)):.1f}%) bytes {eb}/{nb} ({pct(eb, nb):.1f}%) | "
           f"found_anywhere={len(anyf)}/{len(rows)} ({pct(len(anyf), len(rows)):.1f}%)")
+    c = collections.Counter(r['cls'] for r in named if r['status'] != 'exact')
+    print(f"strict: {'on' if a.strict else 'off'}; wrong_target={c['wrong_target']} "
+          f"wrong_literal={c['wrong_literal']}")
     retail_funcs = {v for lst in R['names'].values() for v in lst}
     rb = sum(s for _, s in retail_funcs)
     print(f"retail funcs={len(retail_funcs)} bytes={rb}; exact-matched retail bytes={eb} ({pct(eb, rb):.1f}%)")
@@ -255,7 +141,6 @@ def main():
             if sub:
                 e2 = [r for r in sub if r['status'] == 'exact']
                 print(f"  size [{lo},{hi}) named={len(sub)} exact={len(e2)} ({pct(len(e2), len(sub)):.1f}%)")
-        c = collections.Counter(r['cls'] for r in named if r['status'] != 'exact')
         print('  misses by class:', dict(c))
         per = collections.defaultdict(lambda: [0, 0, 0, 0])
         for r in named:

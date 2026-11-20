@@ -7,9 +7,13 @@
 #include "cbase.h"
 #include "bms_weapon_base.h"
 #include "bms_shareddefs.h"
+#include "npcevent.h"
 
 #ifndef CLIENT_DLL
 #include "ai_basenpc.h"
+#include "bms_player.h"
+#include "bms_basedetenator.h"
+#include "soundent.h"
 #else
 #include "c_bms_player.h"
 #include "vgui/ISurface.h"
@@ -21,6 +25,10 @@
 
 #ifdef CLIENT_DLL
 #define CWeapon_MP5 C_Weapon_MP5
+#endif
+
+#ifndef CLIENT_DLL
+extern ConVar sk_detenator_mp5_airspeed;
 #endif
 
 class CWeapon_MP5 : public CBlackMesaBaseWeapon
@@ -89,13 +97,78 @@ public:
 
 	virtual void	SecondaryAttack( void )
 	{
-		BaseClass::SecondaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+#ifndef CLIENT_DLL
+		LaunchGrenade( pPlayer );
+		pPlayer->m_PainSoundTimer.Invalidate();
+#endif
+
+		m_bHoldingAttack2Button = true;
+		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, GetFireRate( WEAPON_ATTACK_SECONDARY ) );
+		WeaponSound( WPN_DOUBLE );
+#ifndef CLIENT_DLL
+		AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
+#endif
 	}
+
+#ifdef CLIENT_DLL
+	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
+	{
+		return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
+	}
+#endif
 
 #ifndef CLIENT_DLL
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
+		if ( pEvent->Event() == EVENT_WEAPON_AR2_ALTFIRE )
+		{
+			LaunchGrenade( pOperator );
+		}
+
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	}
+
+	void			LaunchGrenade( CBaseCombatCharacter *pOwner )
+	{
+		float flSpeed = sk_detenator_mp5_airspeed.GetFloat();
+
+		QAngle angAim;
+		pOwner->GetAimAngles( angAim );
+
+		Vector vecForward, vecUp;
+		AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+		Vector vecVelocity = vecForward * flSpeed;
+		AngularImpulse angImpulse( 750.0f, RandomFloat( -750.0f, 750.0f ), 0.0f );
+
+		if ( pOwner->IsPlayer() )
+		{
+			CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecVelocity, angImpulse, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+			CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_GUNFIRE | SOUND_CONTEXT_PLAYER_VEHICLE | 0x40000000, pOwner->GetAbsOrigin(), flSpeed, 0.0625f, pOwner, SOUNDENT_CHANNEL_WEAPON );
+		}
+		else if ( pOwner->IsNPC() )
+		{
+			if ( pOwner->GetEnemy() )
+			{
+				Vector vecTarget = pOwner->GetEnemy()->GetAbsOrigin();
+				Vector vecMins( -1.0f, -1.0f, -1.0f );
+				Vector vecMaxs( 1.0f, 1.0f, 1.0f );
+
+				Vector vecThrow;
+				vecThrow = VecCheckThrow( this, pOwner->EyePosition(), vecTarget, sk_detenator_mp5_airspeed.GetFloat(), 1.0f, &vecMins, &vecMaxs );
+				if ( vecThrow != vec3_origin )
+				{
+					CBlackMesaBaseDetonator::Create( DETENATOR_MP5_CONTACT, vecThrow, angImpulse, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+				}
+			}
+		}
+
+		pOwner->RemoveAmmo( 1, GetSecondaryAmmoType() );
 	}
 #endif
 };
@@ -157,6 +230,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_MP5, DT_Weapon_MP5 )
 
 BEGIN_NETWORK_TABLE( CWeapon_MP5, DT_Weapon_MP5 )
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_MP5 )
+END_PREDICTION_DATA()
+#endif
 
 BEGIN_DATADESC( CWeapon_MP5 )
 END_DATADESC()

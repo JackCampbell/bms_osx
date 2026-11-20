@@ -640,4 +640,19 @@ SendProp *UTIL_FindSendProp( SendTable *pTable, const char *pszPropName );
 bool UTIL_ToggleSendProp( const char *pszExcludeDTName, SendProp *pProp, bool bEnable );
 bool UTIL_ToggleSendProp( SendTable *pTable, const char *pszExcludeDTName, const char *pszPropName, bool bEnable );
 
+// Classnames the map compiler or engine consume, so they have no entity factory
+inline bool UTIL_IsEngineOnlyEntity( const char *pClassName )
+{
+	bool bEngineOnly = false;
+	if ( !V_stricmp( pClassName, "env_cubemap" ) )
+		bEngineOnly = true;
+	if ( !V_stricmp( pClassName, "func_detail" ) )
+		bEngineOnly = true;
+	if ( !V_stricmp( pClassName, "func_remove" ) )
+		bEngineOnly = true;
+	if ( !V_stricmp( pClassName, "info_overlay" ) )
+		bEngineOnly = true;
+	return bEngineOnly;
+}
+
 #endif // UTIL_H

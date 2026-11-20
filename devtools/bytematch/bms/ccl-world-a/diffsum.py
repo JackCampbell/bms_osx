@@ -3,6 +3,7 @@
 differing disassembly lines (lane.py diff without the listing).
 
 usage: diffsum.py <obj.o> <symbol-regex> <0xaddr> [<symbol-regex> <0xaddr> ...]
+Env: SRV=1 compares against server_srv.so (sizes from its symbol table) instead of client.so.
 """
 import difflib, os, re, subprocess, sys, tempfile
 
@@ -29,8 +30,12 @@ def mindiff(a, b):
 import lane
 from lane import fm
 
-R = fm.load_retail(lane.RETAIL)
-sizes = {f['addr']: f['size'] for t in lane.lane_tus() for f in t['fns']}
+if os.environ.get('SRV'):
+    R = fm.load_retail(lane.SRV_RETAIL)
+    sizes = {ad: s for ad, s in R['conf']}
+else:
+    R = fm.load_retail(lane.RETAIL)
+    sizes = {f['addr']: f['size'] for t in lane.lane_tus() for f in t['fns']}
 fns = fm.obj_functions(sys.argv[1])
 args = sys.argv[2:]
 for sym, a in zip(args[::2], args[1::2]):

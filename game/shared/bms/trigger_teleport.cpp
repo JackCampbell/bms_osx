@@ -8,7 +8,10 @@
 
 #ifndef CLIENT_DLL
 #include "triggers.h"
+#else
+#include "c_triggers.h"
 #endif
+#line 12
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -182,3 +185,136 @@ void CTriggerTeleport::Touch( CBaseEntity *pOther )
 }
 
 #endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+
+extern ConVar cl_predicttriggers;
+
+const int SF_TELEPORT_PRESERVE_ANGLES = 0x20;	// Preserve angles even when a local landmark is not specified
+
+class C_TriggerTeleport : public C_BaseTrigger
+{
+public:
+	DECLARE_CLASS( C_TriggerTeleport, C_BaseTrigger );
+	DECLARE_CLIENTCLASS();
+	DECLARE_PREDICTABLE();
+	DECLARE_DATADESC();
+
+	C_TriggerTeleport();
+
+	virtual void	Spawn( void );
+	virtual bool	PredictionErrorShouldResetLatchedForAllPredictables( void );
+	virtual void	Touch( C_BaseEntity *pOther );
+	virtual bool	ShouldPredict( void );
+	virtual C_BasePlayer *GetPredictionOwner( void );
+	virtual void	UpdatePartitionListEntry( void );
+
+private:
+	CNetworkHandle( C_BaseEntity, m_hTarget );
+	CNetworkVector( m_vecLandmarkOrigin );
+};
+
+IMPLEMENT_CLIENTCLASS( C_TriggerTeleport, DT_TriggerTeleport, CTriggerTeleport )
+
+BEGIN_RECV_TABLE( C_TriggerTeleport, DT_TriggerTeleport )
+	RecvPropEHandle( RECVINFO( m_hTarget ) ),
+	RecvPropVector( RECVINFO( m_vecLandmarkOrigin ) ),
+END_RECV_TABLE()
+
+BEGIN_DATADESC( C_TriggerTeleport )
+END_DATADESC()
+
+BEGIN_PREDICTION_DATA( C_TriggerTeleport )
+END_PREDICTION_DATA()
+
+LINK_ENTITY_TO_CLASS( trigger_teleport, C_TriggerTeleport );
+
+void C_TriggerTeleport::Spawn( void )
+{
+}
+
+bool C_TriggerTeleport::PredictionErrorShouldResetLatchedForAllPredictables( void )
+{
+	return false;
+}
+
+void C_TriggerTeleport::Touch( C_BaseEntity *pOther )
+{
+	if ( !m_hTarget )
+		return;
+
+	if ( !GetPredictable() || !pOther->GetPredictable() || !cl_predicttriggers.GetBool() )
+		return;
+
+	Vector vecLandmarkOffset( 0, 0, 0 );
+	if ( !m_vecLandmarkOrigin.Get().IsZero() )
+	{
+		vecLandmarkOffset = pOther->GetAbsOrigin() - m_vecLandmarkOrigin;
+	}
+
+	pOther->SetGroundEntity( NULL );
+
+	Vector tmp = m_hTarget->GetAbsOrigin();
+
+	if ( m_vecLandmarkOrigin.Get().IsZero() && pOther->IsPlayer() )
+	{
+		tmp.z -= pOther->WorldAlignMins().z;
+	}
+
+	const QAngle *pAngles = NULL;
+	const Vector *pVelocity = NULL;
+
+	if ( m_vecLandmarkOrigin.Get().IsZero() && !HasSpawnFlags( SF_TELEPORT_PRESERVE_ANGLES ) )
+	{
+		pAngles = &m_hTarget->GetAbsAngles();
+		pVelocity = &vec3_origin;
+	}
+
+	tmp += vecLandmarkOffset;
+
+	pOther->Teleport( &tmp, pAngles, pVelocity );
+}
+
+bool C_TriggerTeleport::ShouldPredict( void )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		C_BasePlayer *pOwner = GetPredictionOwner();
+		if ( pOwner && pOwner->IsLocalPlayer() )
+			return true;
+	}
+
+	return BaseClass::ShouldPredict();
+}
+
+C_BasePlayer *C_TriggerTeleport::GetPredictionOwner( void )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+		return C_BasePlayer::GetLocalPlayer();
+
+	return NULL;
+}
+
+void C_TriggerTeleport::UpdatePartitionListEntry( void )
+{
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		partition->RemoveAndInsert( PARTITION_CLIENT_SOLID_EDICTS | PARTITION_CLIENT_RESPONSIVE_EDICTS | PARTITION_CLIENT_NON_STATIC_EDICTS, PARTITION_CLIENT_TRIGGER_ENTITIES, CollisionProp()->GetPartitionHandle() );
+		return;
+	}
+
+	BaseClass::UpdatePartitionListEntry();
+}
+
+C_TriggerTeleport::C_TriggerTeleport()
+{
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		SetPredictionEligible( true );
+	}
+
+	m_hTarget = NULL;
+	m_vecLandmarkOrigin.GetForModify().Zero();
+}
+
+#endif // CLIENT_DLL

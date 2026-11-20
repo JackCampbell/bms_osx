@@ -115,8 +115,12 @@ static ConVar	r_eyes			( "r_eyes", "1" );
 static ConVar	r_skin			( "r_skin", "0", FCVAR_CHEAT );
 static ConVar	r_modelwireframedecal ( "r_modelwireframedecal", "0", FCVAR_CHEAT );
 static ConVar	r_maxmodeldecal ( "r_maxmodeldecal", "50" );
+static ConVar	r_bakedvertexlit( "r_bakedvertexlit", "1", FCVAR_CHEAT );
+#line 118
 
 static StudioRenderConfig_t s_StudioRenderConfig;
+//#define VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK 1
+#define VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( name ) VPROF_( name , 1, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0 )
 
 void UpdateStudioRenderConfig( void )
 {
@@ -299,6 +303,7 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 static void R_SetNonAmbientLightingState( int numLights, dworldlight_t *locallight[MAXLOCALLIGHTS],
 										  int *pNumLightDescs, LightDesc_t *pLightDescs, bool bUpdateStudioRenderLights )
 {
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK("R_SetNonAmbientLightingState");
 	Assert( numLights >= 0 && numLights <= MAXLOCALLIGHTS );
 
 	// convert dworldlight_t's to LightDesc_t's and send 'em down to g_pStudioRender->
@@ -883,11 +888,13 @@ public:
 	{
 		DataCacheHandle_t	m_ColorMeshHandle;
 		CColorMeshData		*m_pColorMeshData;
+		int					m_nStaticPropIndex;
 		int					m_nMeshes;
 		unsigned int		m_nRootLOD;
 		char				m_szFilenameVertex[MAX_PATH];
 		char				m_szFilenameTexel[MAX_PATH];
 	};
+#line 894
 
 
 	void StaticPropColorMeshCallback( void *pContext, const void *pData, int numReadBytes, FSAsyncStatus_t asyncStatus );
@@ -1392,6 +1399,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 	LightCacheHandle_t* pLightcache, bool bVertexLit, bool bNeedsEnvCubemap, bool &bStaticLighting, 
 	DrawModelInfo_t &drawInfo, const ModelRenderInfo_t &pInfo, int drawFlags )
 {
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::StudioSetupLighting");
 	if ( m_bSuppressEngineLighting )
 		return;
 
@@ -1442,6 +1450,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 
 	if ( pLightcache )
 	{
+		VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "StudioSetupLighting (pLightcache)");
 		// static prop case.
 		if ( bStaticLighting )
 		{
@@ -2513,6 +2522,8 @@ int	CModelRender::DrawModelEx( ModelRenderInfo_t &pInfo )
 
 int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 {
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::DrawModelExStaticProp");
+
 #ifndef SWDS
 	bool bShadowDepth = ( pInfo.flags & STUDIO_SHADOWDEPTHTEXTURE ) != 0;
 
@@ -2806,6 +2817,7 @@ ConVar r_staticprop_lod("r_staticprop_lod", "-1");
 int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int count, bool bShadowDepth )
 {
 #ifndef SWDS
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::DrawStaticPropArrayFast");
 	MDLCACHE_CRITICAL_SECTION_( g_pMDLCache );
 	CMatRenderContextPtr pRenderContext( materials );
 	const int MAX_OBJECTS = 1024;
@@ -3639,6 +3651,8 @@ void CModelRender::ValidateStaticPropColorData( ModelInstanceHandle_t handle )
 
 	MEM_ALLOC_CREDIT();
 
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
+	int nStreams = r_bakedvertexlit_streams.GetInt();
 	// fetch the header
 	CUtlBuffer utlBuf;
 	char fileName[MAX_PATH];
@@ -3648,8 +3662,9 @@ void CModelRender::ValidateStaticPropColorData( ModelInstanceHandle_t handle )
 	}
 	else
 	{	
-		Q_snprintf( fileName, sizeof( fileName ), "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
+		Q_snprintf( fileName, sizeof( fileName ), nStreams == 4 ? "sp_rgbe_%d%s.vhv" : "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
 	}
+#line 3661
 
 	if ( IsX360()  )
 	{
@@ -3675,7 +3690,7 @@ void CModelRender::ValidateStaticPropColorData( ModelInstanceHandle_t handle )
 	HardwareVerts::FileHeader_t *pVhvHdr = (HardwareVerts::FileHeader_t *)utlBuf.Base();
 	if ( pVhvHdr->m_nVersion != VHV_VERSION || 
 		pVhvHdr->m_nChecksum != (unsigned int)pStudioHdr->checksum || 
-		pVhvHdr->m_nVertexSize != 4 )
+		pVhvHdr->m_nVertexSize != nStreams * 4 )
 	{
 		// out of sync
 		// mark for debug visualization
@@ -3934,6 +3949,8 @@ bool CModelRender::LoadStaticPropColorData( IHandleEntity *pProp, DataCacheHandl
 	}
 
 	// each static prop has its own compiled color mesh
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
+	int nStreams = r_bakedvertexlit_streams.GetInt();
 	char fileName[MAX_PATH];
 	if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_NONE || g_bBakedPropLightingNoSeparateHDR )
 	{
@@ -3941,8 +3958,9 @@ bool CModelRender::LoadStaticPropColorData( IHandleEntity *pProp, DataCacheHandl
 	}
 	else
 	{
-        Q_snprintf( fileName, sizeof( fileName ), "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
+        Q_snprintf( fileName, sizeof( fileName ), nStreams == 4 ? "sp_rgbe_%d%s.vhv" : "sp_hdr_%d%s.vhv", StaticPropMgr()->GetStaticPropIndex( pProp ), GetPlatformExt() );
 	}
+#line 3954
 
 	// mark as invalid, async callback will set upon completion
 	// prevents rendering during async transfer into locked mesh, otherwise d3drip
@@ -3959,6 +3977,8 @@ bool CModelRender::LoadStaticPropColorData( IHandleEntity *pProp, DataCacheHandl
 	pContextVertex->m_nMeshes = pColorMeshData->m_nMeshes;
 	pContextVertex->m_ColorMeshHandle = colorMeshHandle;
 	pContextVertex->m_pColorMeshData = pColorMeshData;
+	pContextVertex->m_nStaticPropIndex = StaticPropMgr()->GetStaticPropIndex( pProp );
+#line 3970
 	V_strncpy( pContextVertex->m_szFilenameVertex, fileName, sizeof( pContextVertex->m_szFilenameVertex ) );
 
 	if ( IsX360() && g_pQueuedLoader->IsMapLoading() )
@@ -4430,6 +4450,8 @@ LightCacheHandle_t CModelRender::GetStaticLighting( ModelInstanceHandle_t handle
 bool CModelRender::RecomputeStaticLighting( ModelInstanceHandle_t handle )
 {
 #ifndef SWDS
+
+	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "CModelRender::RecomputeStaticLighting");
 	if ( handle == MODEL_INSTANCE_INVALID )
 	{
 		return false;

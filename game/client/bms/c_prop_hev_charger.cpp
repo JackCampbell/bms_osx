@@ -12,52 +12,10 @@
 #include "view.h"
 #include "dt_utlvector_recv.h"
 #include "materialsystem/imaterial.h"
+#include "bms_codelights.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
-
-// Crowbar's deferred light manager (gb_flashlight_*, link slot 546); only what this file uses.
-struct CDeferredLightFace
-{
-	Vector	m_vecOrigin;
-	byte	m_pad[0xac - sizeof( Vector )];
-};
-
-struct CDeferredLight
-{
-	void SetOrigin( const Vector &vecOrigin )
-	{
-		m_vecOrigin = vecOrigin;
-		for ( int i = 0; i < 6; i++ )
-		{
-			m_Faces[i].m_vecOrigin = m_vecOrigin;
-		}
-	}
-
-	int					m_nPad0;
-	bool				m_bDirty;
-	Vector				m_vecOrigin;
-	float				m_flRadius;
-	byte				m_pad1[0x24 - 0x18];
-	Vector				m_vecColor;
-	float				m_flIntensity;
-	float				m_flScale;
-	int					m_nEnabled;
-	byte				m_pad2[0x70 - 0x3c];
-	CDeferredLightFace	m_Faces[6];
-	byte				m_pad3[0x7bc - 0x478];
-	int					m_nType;
-};
-
-class CDeferredLightManager
-{
-public:
-	void FreeLight( CDeferredLight *pLight );
-	void UpdateLight( CDeferredLight *pLight );
-	void RemoveLight( CDeferredLight *pLight );
-};
-
-extern CDeferredLightManager g_DeferredLightManager;
 
 enum
 {
@@ -141,7 +99,7 @@ public:
 	friend void CreateColorCorrection( C_PropChargerBase *pCharger );
 
 private:
-	CDeferredLight		*m_pLight;
+	newCodeLight_Point_t *m_pLight;
 	float				m_flWarmUpTime;
 	float				m_flCoolDownTime;
 	color32				m_WarmLightColor;
@@ -260,8 +218,8 @@ bool C_PropChargerBase::DestroyDynamicLight()
 {
 	if ( m_pLight )
 	{
-		g_DeferredLightManager.RemoveLight( m_pLight );
-		g_DeferredLightManager.FreeLight( m_pLight );
+		g_NewRenderer.RemoveCodeLight( m_pLight );
+		g_NewRenderer.FreeCodePointLight( m_pLight );
 		m_pLight = NULL;
 	}
 
@@ -305,8 +263,7 @@ void C_PropChargerBase::ClientThink()
 			iNextState = CHARGER_STATE_NONE;
 		}
 
-		Vector vecColor;
-		VectorLerp( m_vecStartColor, m_vecEndColor, m_flLerp, vecColor );
+		Vector vecColor = Lerp( m_flLerp, m_vecStartColor, m_vecEndColor );
 		if ( m_pLight )
 		{
 			m_pLight->m_vecColor = vecColor;
@@ -325,11 +282,12 @@ void C_PropChargerBase::ClientThink()
 	{
 		if ( flWeight < 1.0f )
 		{
+			ClientCCHandle_t hCC = m_CCHandle;
 			flWeight = MIN( 1.0f, flWeight + gpGlobals->frametime / m_flCCFadeInTime );
 			m_flCCWeight = flWeight;
-			if ( m_CCHandle )
+			if ( hCC )
 			{
-				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
+				g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
 			}
 		}
 		else
@@ -339,11 +297,12 @@ void C_PropChargerBase::ClientThink()
 	}
 	else if ( flWeight > 0.0f )
 	{
+		ClientCCHandle_t hCC = m_CCHandle;
 		flWeight = MAX( 0.0f, flWeight - gpGlobals->frametime / m_flCCFadeOutTime );
 		m_flCCWeight = flWeight;
-		if ( m_CCHandle )
+		if ( hCC )
 		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
 		}
 	}
 }
@@ -352,16 +311,16 @@ bool C_PropChargerBase::CreateDynamicLight()
 {
 	if ( m_pLight )
 	{
-		m_pLight->m_bDirty = true;
-		m_pLight->m_nType = 5;
+		m_pLight->m_bActive = true;
+		CodeLightStyle( m_pLight ) = 5;
 		ColorToLinear( m_CoolLightColor, m_pLight->m_vecColor );
-		m_pLight->m_flIntensity = m_flLightIntensity;
-		m_pLight->m_flScale = 1.0f;
-		m_pLight->m_flRadius = m_flLightRange;
-		m_pLight->m_nEnabled = 1;
-		g_DeferredLightManager.UpdateLight( m_pLight );
+		m_pLight->m_flMaxDist = m_flLightIntensity;
+		CodeLightUnknown34( m_pLight ) = 1.0f;
+		m_pLight->m_flRange = m_flLightRange;
+		m_pLight->m_nUnknown34[1] = 1;
+		g_NewRenderer.AddCodeLight( m_pLight );
 
-		m_pLight->SetOrigin( GetAbsOrigin() + m_LightPosition );
+		CodeLightSetOrigin( m_pLight, GetAbsOrigin() + m_LightPosition );
 	}
 
 	return m_pLight != NULL;

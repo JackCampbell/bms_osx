@@ -113,6 +113,7 @@ public:
 	// Init, shutdown
 	virtual InitReturnVal_t Init();
 	virtual void Shutdown();
+	virtual const AppSystemInfo_t* GetDependencies();
 	// End of specific interface
 //-----------------------------------------------------------------------------
 
@@ -1125,6 +1126,21 @@ void vgui::vgui_strcpy(char* dst,int dstLen,const char* src)
 
 //-----------------------------------------------------------------------------
 	// HL2/TFC specific stuff
+//-----------------------------------------------------------------------------
+// Get dependencies
+//-----------------------------------------------------------------------------
+static AppSystemInfo_t s_Dependencies[] =
+{
+	{ "localize" DLL_EXT_STRING,	LOCALIZE_INTERFACE_VERSION },
+	{ "vgui2" DLL_EXT_STRING,		VGUI_SURFACE_INTERFACE_VERSION },
+	{ NULL, NULL }
+};
+
+const AppSystemInfo_t* CVGui::GetDependencies()
+{
+	return s_Dependencies;
+}
+
 //-----------------------------------------------------------------------------
 // Here's where the app systems get to learn about each other 
 //-----------------------------------------------------------------------------

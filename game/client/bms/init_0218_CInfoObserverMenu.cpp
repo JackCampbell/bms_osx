@@ -32,7 +32,7 @@ public:
 
 	virtual void Spawn()
 	{
-		MarkMessageReceived();
+		BaseClass::Spawn();
 	}
 };
 
@@ -129,6 +129,14 @@ static void *VTexFileSystemFactory( const char *pName, int *pReturnCode )
 	return NULL;
 }
 
+FORCEINLINE int NextPowerOfTwo( int n )
+{
+	int nPow2 = 1;
+	while ( nPow2 < n )
+		nPow2 *= 2;
+	return nPow2;
+}
+
 void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 {
 	CUtlString strMapName( engine->GetLevelName() );
@@ -146,12 +154,7 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 	CViewSetup viewSetup = *view->GetPlayerViewSetup();
 	CMatRenderContextPtr pRenderContext( materials );
 
-	if ( nAspect == 1 )
-		viewSetup.fov = 115.66f;
-	else if ( nAspect == 2 )
-		viewSetup.fov = 110.1f;
-	else
-		viewSetup.fov = 100.0f;
+	viewSetup.fov = nAspect == 1 ? 115.66f : ( nAspect == 2 ? 110.1f : 100.0f );
 
 	float flAspectRatios[] = { 1.3333f, 1.7777f, 1.6f };
 	viewSetup.angles = m_vAng;
@@ -179,12 +182,8 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 	for ( int i = 0; i < viewSetup.width * viewSetup.height; i++ )
 		pImage[i * 4 + 3] = 255;
 
-	int nPow2Wide = 1;
-	while ( nPow2Wide < viewSetup.width )
-		nPow2Wide *= 2;
-	int nPow2Tall = 1;
-	while ( nPow2Tall < viewSetup.height )
-		nPow2Tall *= 2;
+	int nPow2Wide = NextPowerOfTwo( viewSetup.width );
+	int nPow2Tall = NextPowerOfTwo( viewSetup.height );
 
 	unsigned char *pResized = ResizeImageRGBA( nPow2Wide, nPow2Tall, viewSetup.width, viewSetup.height, pImage );
 

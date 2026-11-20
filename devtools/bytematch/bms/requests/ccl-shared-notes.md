@@ -59,3 +59,71 @@ The client game-rules vtables now match retail without placeholder padding: the 
 slots 60/61 (`Virtual_29a0b0/0c0`) and makes `GetPlayerPlacements` shared (slot 64). Probe: C_BM_MP_Teamplay_GameRules
 has retail's 68 slots, `GetTeamColor` at 65. Please drop `ccl-world-a-mp-gamerules-client-vtable.r2.patch` (its
 `UnknownClientVirtual59` would add a 69th slot on top of these) and apply the Status patch locally until it lands.
+
+## bms-ccl-npc-weapons and bms-ccl-world-a-r2: client TUs that stopped compiling (bms-ccl-shared session 5)
+
+On bms-ccl-shared 52d6dd22 (bms-client-r2 5dbaf649, bms-ccl-world-a-r2 f7893d8c and bms-cb-weapons-r3 7eec0b2c
+merged), `bms_weapon_base.h` no longer brings in `c_bms_player.h`, so `weapon_headcrab.cpp` (line 50) and
+`weapon_hivehand.cpp` (line 85) fail with an incomplete `C_BlackMesaPlayer`; te_bullet had the same problem and now
+includes `c_bms_player.h` in its client block (with `#line` to keep the server's lines). `c_bms_player.cpp` needs
+world-a's own `ccl-world-a-player-client-r2.patch` (m_ModulationColors, BecomeRagdollOnClient( SClientRagdollParams & ))
+until bms-client-r2 takes it.
+
+## bms-server-r2: client long-jump break in AirAccelerate is not needed (bms-ccl-shared session 6)
+
+Retail's client `CGameMovement::AirAccelerate` (client.so 0x2f1300, 277 B) has no long-jump break: it ends after the
+velocity loop, and client.so has no `Player.Break` string or `DoLongJumpBreak`. Our client gamemovement object (tree
+with your bebe5b23 merged) is byte-exact for AirAccelerate with your `#ifndef CLIENT_DLL` guard as it is, so keep it
+server-only; no client request or c_bms_player.h change follows.
+
+## bms-cb-weapons-r3: forms that made the client CTauBeam exact (te_tau_beam, bms-ccl-shared 7a67d7ad)
+
+The client CTauBeam sits in its own `#ifdef CLIENT_DLL` block; the server text is untouched. The same forms may fix
+the server misses (ShouldReflect 848 B, ShouldPenetrate, ProgressBeam.part): ShouldReflect nested as
+`if ( tr.DidHitWorld() || tr.m_pEnt->m_takedamage == DAMAGE_NO ) { float flDot = -DotProduct( tr.plane.normal, vecDir );
+if ( flDot < 0.5f ) { ...; return true; } } return false;`; ShouldPenetrate with a `bool bPenetrated = false` result
+(retail spills it and stores the DidHitWorld() result into it) and `if ( flDepth <= flMaxDepth )`; the split spread
+assigned per component (`vecSpread.x = rand() * ...; .y; .z`; the 3-argument Vector constructor calls rand() right to
+left); water and sky tests as two bools computed before ApplyDamage.
+
+## bms-ccl-world-a-r2: c_bms_player.h edits for the shared TU 30 code (bms-ccl-shared ba3ddd4d)
+
+While you were paused, COMMON.md let bms-ccl-shared make TU 30's sprint/walk code shared, which needed your header:
+0x1775 is `m_bIsWalking` (retail's client touches it only in TU 30's walk code, the ctor and UpdateStepSound), so
+`ClearPlayUseDenySound()` is an empty inline on the client (CHL2GameMovement calls it; hl_gamemovement 21 -> 23/24);
+0x1934/0x1938 are `m_flRecoilSnapTime` / `m_angRecoilSnap` (same bytes as your m_angUnknown1934 / m_flUnknown1940);
+declarations for CanSprint, SetSprinting, StartWalking, StopWalking, CanUseFlashlight, UpdateFlashlightImpulse;
+`bool GetTeamColor( Color & )` (retail returns the game rules' result); GetLadderMove / GetLadderEntity /
+SetLadderEntity out of line (retail defines them in TU 30). c_bms_player.cpp shows the same 14 errors before and after.
+
+## bms-ccl-npc-weapons: client stubs found by the size-ratio check (bms-ccl-shared session 6)
+
+Named client functions much smaller than retail (ours / retail bytes): C_BlackMesaBaseWeapon::FireBullet 5/932,
+Lower 61/218; C_Weapon_Tau ItemPostFrame 35/4200, PrimaryAttack 35/2060, Holster 42/660, Deploy 35/170;
+C_Weapon_Shotgun SecondaryAttack 5/340, ItemPostFrame 35/851, PrimaryAttack 35/339, Reload 35/196; C_Weapon_MP5
+SecondaryAttack 5/161; C_Weapon_Frag ItemPostFrame 35/424, PrimaryAttack 35/182, Deploy 35/82; C_Weapon_RPG
+PrimaryAttack 35/400, ItemPostFrame 35/283, ItemBusyFrame 35/92 (objects from bms-ccl-shared's merged tree, which may
+be older than your branch).
+
+## For bms-ccl-world-b (client link 546, `init_0546_gb_flashlight_Col`): light manager used by the chargers
+
+bms-ccl-shared's C_Item_HealthCharger / C_Item_SuitCharger (links 45, 46) wait on the light manager in link 546.
+Retail calls, on the global manager at 0xce4fe0: 0x67fe40 create( 1 ) -> light *, 0x67ff70 add( light ),
+0x680360 remove( light ), 0x67ff30 delete( light ). Light fields the chargers write: +0x4 bool enabled (m_bOn),
++0x8 origin (the "dlight" attachment), +0x14 range, +0x24/+0x28/+0x2c linear colour (GammaToLinearFullRange( c / 255 )),
++0x30 intensity, +0x38 = 2, +0x4b0 = 2, +0x7bc = 0, and six 0xac-byte entries from +0x70 whose first Vector is
+set to the origin. Once the class and its header exist, bms-ccl-shared writes the charger overrides (Spawn,
+OnRestore, PostDataUpdate, OnDataChanged, dtors; decompiles in ccl-shared-scratch/dec/t45.c, t46.c).
+
+## For bms-ccl-world-a-r2 (c_bms_player.h): client C_BlackMesaPlayer::FireBullets / ItemPostFrame overrides (session 12)
+
+`ccl-shared-world-a-player-firebullets-decl.patch` declares `virtual void FireBullets( const FireBulletsInfo_t &info )`
+and `virtual void ItemPostFrame( void )` in C_BlackMesaPlayer, after UpdateStepSound. Retail C_BlackMesaPlayer
+overrides vtable slot 19 (C_BaseEntity::FireBullets, 0x26bf90) with 0x2906d0 (42 B) and slot 359
+(C_BasePlayer::ItemPostFrame, 0x270440) with 0x290650 (35 B); `.r3c` names both. Each only calls its BaseClass
+version; in TU 30 they sit around UpdateStepSound (SharedSpawn 0x2905b0, ItemPostFrame, UpdateStepSound,
+FireBullets). bms-ccl-shared's definitions (its `ccl-shared/pending-tu30-client-firebullets.patch`; the server's
+FireBullets body stays server-only, server lines unchanged per linesim) wait for these declarations. Measured with
+both applied: both functions byte-exact in TU 30 (FireBullets +1; tumatch already credited 0x290650 to a
+same-shaped TU 58 function), TU 210 c_bms_player.o identical (74/95). Byte-neutral elsewhere: both override
+existing slots, so the vtable size doesn't change.

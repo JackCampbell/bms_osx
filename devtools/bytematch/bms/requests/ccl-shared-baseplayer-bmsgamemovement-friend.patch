@@ -1,0 +1,12 @@
+diff --git a/game/client/c_baseplayer.h b/game/client/c_baseplayer.h
+index 9146c5508..8455913f7 100644
+--- a/game/client/c_baseplayer.h
++++ b/game/client/c_baseplayer.h
+@@ -606,6 +606,7 @@ private:
+ 	friend class CHL1GameMovement;
+ 	friend class CCSGameMovement;
+ 	friend class CHL2GameMovement;
++	friend class CBlackMesaGameMovement;
+ 	friend class CDODGameMovement;
+ 	friend class CPortalGameMovement;
+ 	

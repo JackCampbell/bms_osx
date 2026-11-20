@@ -49,3 +49,5 @@ void CBlackMesaPlayerMove::FinishMove( CBasePlayer *player, CUserCmd *ucmd, CMov
 {
 	BaseClass::FinishMove( player, ucmd, move );
 }
+
+IPredictionSystem *IPredictionSystem::g_pPredictionSystems = NULL;

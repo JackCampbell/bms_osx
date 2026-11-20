@@ -377,9 +377,9 @@ public:
 		g_EngineRenderer->BuildWorldLists( pList, pInfo, iForceFViewLeaf, pVisData, bShadowDepth, pReflectionWaterHeight );
 	}
 
-	void DrawWorldLists( IWorldRenderList *pList, unsigned long flags, float waterZAdjust )
+	void DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pList, unsigned long flags, float waterZAdjust )
 	{
-		g_EngineRenderer->DrawWorldLists( pList, flags, waterZAdjust );
+		g_EngineRenderer->DrawWorldLists( pRenderContext, pList, flags, waterZAdjust );
 	}
 
 	// Optimization for top view
@@ -423,9 +423,9 @@ public:
 		// R_DrawMaskEntities()
 	}
 
-	void DrawTranslucentSurfaces( IWorldRenderList *pList, int sortIndex, unsigned long flags, bool bShadowDepth )
+	void DrawTranslucentSurfaces( IMatRenderContext *pRenderContext, IWorldRenderList *pList, int sortIndex, unsigned long flags, bool bShadowDepth )
 	{
-		Shader_DrawTranslucentSurfaces( pList, sortIndex, flags, bShadowDepth );
+		Shader_DrawTranslucentSurfaces( pRenderContext, pList, sortIndex, flags, bShadowDepth );
 	}
 
 	bool LeafContainsTranslucentSurfaces( IWorldRenderList *pList, int sortIndex, unsigned long flags )
@@ -561,19 +561,19 @@ public:
 	}
 
 	// Push, pop views
-	virtual void Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
+	virtual void Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
 	{
-		g_EngineRenderer->Push3DView( view, nFlags, pRenderTarget, frustumPlanes, NULL );
+		g_EngineRenderer->Push3DView( pRenderContext, view, nFlags, pRenderTarget, frustumPlanes, NULL );
 	}
 
-	virtual void Push2DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
+	virtual void Push2DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes )
 	{
-		g_EngineRenderer->Push2DView( view, nFlags, pRenderTarget, frustumPlanes );
+		g_EngineRenderer->Push2DView( pRenderContext, view, nFlags, pRenderTarget, frustumPlanes );
 	}
 
-	virtual void PopView( Frustum frustumPlanes )
+	virtual void PopView( IMatRenderContext *pRenderContext, Frustum frustumPlanes )
  	{
-		g_EngineRenderer->PopView( frustumPlanes );
+		g_EngineRenderer->PopView( pRenderContext, frustumPlanes );
 	}
 
 	virtual void SetMainView( const Vector &vecOrigin, const QAngle &angles )
@@ -611,14 +611,14 @@ public:
 		g_EngineRenderer->EndUpdateLightmaps();
 	}
 
-	virtual void Push3DView( const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes, ITexture* pDepthTexture )
+	virtual void Push3DView( IMatRenderContext *pRenderContext, const CViewSetup &view, int nFlags, ITexture* pRenderTarget, Frustum frustumPlanes, ITexture* pDepthTexture )
 	{
-		g_EngineRenderer->Push3DView( view, nFlags, pRenderTarget, frustumPlanes, pDepthTexture );
+		g_EngineRenderer->Push3DView( pRenderContext, view, nFlags, pRenderTarget, frustumPlanes, pDepthTexture );
 	}
 
 	void GetMatricesForView( const CViewSetup &view, VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection, VMatrix *pWorldToPixels )
 	{
-		ComputeViewMatrices( pWorldToView, pViewToProjection, pWorldToProjection, view );
+		view.ComputeViewMatrices( pWorldToView, pViewToProjection, pWorldToProjection );
 		ComputeWorldToScreenMatrix( pWorldToPixels, *pWorldToProjection, view );
 	}
 };

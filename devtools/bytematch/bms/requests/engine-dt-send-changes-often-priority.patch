@@ -1,0 +1,10 @@
+--- a/public/dt_send.h	2026-11-19 05:32:13
++++ b/public/dt_send.h	2026-11-19 05:32:13
+@@ -184,6 +184,7 @@
+ #define DATATABLE_PROXY_INDEX_INVALID	254
+ 
+ #define SENDPROP_DEFAULT_PRIORITY ((byte)128)
++#define SENDPROP_CHANGES_OFTEN_PRIORITY ((byte)64)
+ 
+ 
+ // This adds in all the flags that we OR into the var's offset.

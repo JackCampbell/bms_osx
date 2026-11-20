@@ -1,0 +1,13 @@
+diff --git a/common/vgui/vgui_budgetpanelshared.cpp b/common/vgui/vgui_budgetpanelshared.cpp
+index 0cc075a08..41ea07bbe 100644
+--- a/common/vgui/vgui_budgetpanelshared.cpp
++++ b/common/vgui/vgui_budgetpanelshared.cpp
+@@ -35,7 +35,7 @@ ConVar budget_background_alpha( "budget_background_alpha", "128", FCVAR_ARCHIVE,
+ ConVar budget_panel_x( "budget_panel_x", "0", FCVAR_ARCHIVE, "number of pixels from the left side of the game screen to draw the budget panel", BUDGET_CVAR_CALLBACK );
+ ConVar budget_panel_y( "budget_panel_y", "50", FCVAR_ARCHIVE, "number of pixels from the top side of the game screen to draw the budget panel", BUDGET_CVAR_CALLBACK );
+ ConVar budget_panel_width( "budget_panel_width", "512", FCVAR_ARCHIVE, "width in pixels of the budget panel", BUDGET_CVAR_CALLBACK );
+-ConVar budget_panel_height( "budget_panel_height", "384", FCVAR_ARCHIVE, "height in pixels of the budget panel", BUDGET_CVAR_CALLBACK );
++ConVar budget_panel_height( "budget_panel_height", "768", FCVAR_ARCHIVE, "height in pixels of the budget panel", BUDGET_CVAR_CALLBACK );
+ 
+ 
+ static CUtlVector<IVProfExport::CExportedBudgetGroupInfo> g_TempBudgetGroupSpace;

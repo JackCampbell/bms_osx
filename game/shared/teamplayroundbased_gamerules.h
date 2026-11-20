@@ -526,7 +526,6 @@ protected:
 	float						m_flRoundStartTime;		// time the current round started
 	float						m_flNewThrottledAlertTime;		// time that we can play another throttled alert
 
-	int							m_nRoundsPlayed;
 	bool						m_bUseAddScoreAnim;
 
 	gamerules_roundstate_t		m_prevState;
@@ -581,6 +580,8 @@ protected:
 	CNetworkVar( bool,			m_bMultipleTrains ); // two trains in this map?
 	CNetworkArray( bool,		m_bPlayerReady, MAX_PLAYERS );
 	CNetworkVar( bool,			m_bCheatsEnabledDuringLevel );
+	CNetworkVar( int, 			m_nRoundsPlayed );
+	CNetworkVar( float,			m_flCountdownTime );
 
 public:
 	CNetworkArray( float,		m_TeamRespawnWaveTimes, MAX_TEAMS );	// Time between each team's respawn wave
@@ -595,6 +596,7 @@ private:
 	int		m_nAutoBalanceQueuePlayerIndex;
 	int		m_nAutoBalanceQueuePlayerScore;
 
+	int		m_nLastEventFiredTime;
 protected:
 	bool	m_bAllowBetweenRounds;
 

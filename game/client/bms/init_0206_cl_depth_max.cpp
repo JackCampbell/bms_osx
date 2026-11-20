@@ -81,37 +81,8 @@ CLIENTEFFECT_MATERIAL( "dev/xbow_post_flare_modulate" )
 CLIENTEFFECT_MATERIAL( "dev/xbow_post_flare_draw" )
 CLIENTEFFECT_REGISTER_END()
 
-class CBlackMesaViewRender : public CViewRender
-{
-	DECLARE_CLASS( CBlackMesaViewRender, CViewRender );
-
-public:
-	CBlackMesaViewRender();
-
-	virtual void ResetCrossbowScope();
-	virtual void RenderHudPostProcessing( const CViewSetup &view );
-	virtual void UpdateCascadedShadows( const CViewSetup &view );
-	virtual void PerformScreenSpaceEffects( const CViewSetup &view );
-
-	void LevelInit( void *pContext );
-	void LevelShutdown();
-	void InitRenderTargets();
-	void ShutdownRenderTargets();
-	void ClearFirstFrame();
-	void Unused1();
-	void Unused2();
-	void Unused3();
-	void DrawDownsample( CMatRenderContextPtr &pRenderContext, ITexture *pDest, IMaterial *pMaterial, int nSrcWide, int nSrcTall, int nDestWide, int nDestTall );
-	bool IsScopeZoomed();
-	void SetScopeZoomed( bool bZoomed );
-
-private:
-	bool				m_bFirstFrame;
-	bool				m_bRenderTargetsInitialized;
-	int					m_nUnused;
-	CTextureReference	m_ScopeTexture;
-	bool				m_bScopeZoomed;
-};
+#include "bms_viewrender.h"
+#line 115
 
 static CBlackMesaViewRender g_BlackMesaViewRender;
 
@@ -122,22 +93,19 @@ FORCEINLINE void SetMaterialVarFloat( IMaterial *pMaterial, const char *pszVarNa
 		pVar->SetFloatValue( flValue );
 }
 
-FORCEINLINE void UpdateHudElementVisibility()
-{
-	for ( int i = 0; i < gHUD.m_HudList.Count(); i++ )
-	{
-		vgui::Panel *pPanel = dynamic_cast< vgui::Panel * >( gHUD.m_HudList[i] );
-		if ( pPanel && pPanel->IsPopup() )
-			continue;
-
-		bool bVisible = gHUD.m_HudList[i]->ShouldDraw();
-		gHUD.m_HudList[i]->SetActive( bVisible );
-		if ( pPanel )
-			pPanel->SetVisible( bVisible );
+#define UPDATE_HUD_ELEMENT_VISIBILITY() \
+	for ( int i = 0; i < gHUD.m_HudList.Count(); i++ ) \
+	{ \
+		vgui::Panel *pPanel = dynamic_cast< vgui::Panel * >( gHUD.m_HudList[i] ); \
+		if ( pPanel && pPanel->IsPopup() ) \
+			continue; \
+		bool bVisible = gHUD.m_HudList[i]->ShouldDraw(); \
+		gHUD.m_HudList[i]->SetActive( bVisible ); \
+		if ( pPanel ) \
+			pPanel->SetVisible( bVisible ); \
 	}
-}
 
-void CBlackMesaViewRender::ResetCrossbowScope()
+void CBlackMesaViewRender::ResetCrossbowScope( const CViewSetup &view )
 {
 	g_bCrossbowScopeDrawn = false;
 }
@@ -146,7 +114,7 @@ void CBlackMesaViewRender::UpdateCascadedShadows( const CViewSetup &view )
 {
 	static ConVarRef cl_csm_enabled( "cl_csm_enabled" );
 	if ( cl_csm_enabled.GetBool() )
-		UpdateShadowDepthTexture( g_BlackMesaGBufferSystem.m_pCSMRenderTarget, g_BlackMesaGBufferSystem.m_pCSMDepthTexture, view, true, false );
+		UpdateDepthTexture( g_BlackMesaGBufferSystem.m_pCSMRenderTarget, g_BlackMesaGBufferSystem.m_pCSMDepthTexture, view, true, false );
 }
 
 void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
@@ -166,22 +134,21 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 
 	int iRenderGroup = gHUD.LookupRenderGroupIndexByName( "nopostprocess" );
 	gHUD.LockRenderGroup( iRenderGroup );
-	UpdateHudElementVisibility();
+	UPDATE_HUD_ELEMENT_VISIBILITY()
 
+	CMatRenderContextPtr pRenderContext( materials );
+
+	Frustum frustum;
+	render->Push2DView( pRenderContext, view, 0, pHudTexture, frustum );
+	pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
+	pRenderContext->ClearBuffers( true, true );
+	pRenderContext->OverrideAlphaWriteEnable( true, true );
+	pRenderContext->OverrideColorWriteEnable( true, true );
+	if ( GetClientModeNormal()->GetViewport() )
 	{
-		CMatRenderContextPtr pRenderContext( materials );
-
-		Frustum frustum;
-		render->Push2DView( pRenderContext, view, 0, pHudTexture, frustum );
-		pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
-		pRenderContext->ClearBuffers( true, true );
-		pRenderContext->OverrideAlphaWriteEnable( true, true );
-		pRenderContext->OverrideColorWriteEnable( true, true );
-		if ( GetClientModeNormal()->GetViewport() )
-		{
-			*( (bool *)GetClientModeNormal() + 0x824 ) = true;
-			vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
-			*( (bool *)GetClientModeNormal() + 0x824 ) = false;
+		*( (bool *)GetClientModeNormal() + 0x824 ) = true;
+		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
+		*( (bool *)GetClientModeNormal() + 0x824 ) = false;
 	}
 	pRenderContext->OverrideAlphaWriteEnable( false, true );
 	pRenderContext->OverrideColorWriteEnable( false, true );
@@ -244,10 +211,10 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	pRenderContext->DrawScreenSpaceRectangle( pScanlines, 0, 0, view.width, view.height,
 		0, 0, nViewWide - 1, nViewTall - 1,
 		nViewWide, nViewTall );
-	}
+	pRenderContext.SafeRelease();
 
 	gHUD.UnlockRenderGroup( iRenderGroup );
-	UpdateHudElementVisibility();
+	UPDATE_HUD_ELEMENT_VISIBILITY()
 }
 
 void CBlackMesaViewRender::PerformScreenSpaceEffects( const CViewSetup &view )

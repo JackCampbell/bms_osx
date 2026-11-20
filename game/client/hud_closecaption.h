@@ -110,7 +110,8 @@ public:
 	void			ProcessSentenceCaptionStream( char const *tokenstream );
 	void			PlayRandomCaption();
 
-	void				InitCaptionDictionary( char const *dbfile );
+	void				InitCaptionDictionary( char const *dbfile, bool bForce = false );
+	void			CreateFonts( void );
 	void				OnFinishAsyncLoad( int nFileIndex, int nBlockNum, AsyncCaptionData_t *pData );
 
 	void			Flush();
@@ -189,7 +190,6 @@ private:
 
 	vgui::HFont		m_hFonts[CCFONT_MAX];
 
-	void			CreateFonts( void );
 
 	int			m_nLineHeight;
 

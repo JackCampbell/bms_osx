@@ -32,6 +32,7 @@
 #include "mathlib/compressed_light_cube.h"
 #include "datacache/imdlcache.h"
 #include "bitmap/cubemap.h"
+#include "memstack.h"
 
 
 //-----------------------------------------------------------------------------
@@ -290,7 +291,7 @@ struct worldbrushdata_t
 
 	ColorRGBExp32		*lightdata;
 	int					m_nLightingDataSize;
-	int					m_nUnused;
+	CMemoryStack		*m_pLightingDataStack;
 
 	bool		unloadedlightmaps;
 

@@ -13,13 +13,13 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-// Crowbar's hint type for the gargantua's taunt spots
-const int HINT_GARGANTUA_TAUNT = 1200;
+
+
 
 //-----------------------------------------------------------------------------
 bool CAI_TauntBehavior::FValidateHintType( CAI_Hint *pHint )
 {
-	if ( pHint->HintType() == HINT_GARGANTUA_TAUNT )
+	if ( pHint->HintType() == HINT_MINI_BOSS_NODE )
 		return true;
 
 	return BaseClass::FValidateHintType( pHint );
@@ -113,7 +113,7 @@ CAI_Hint *CAI_TauntBehavior::GetNearestHintNode( void )
 
 	CHintCriteria hintCriteria;
 	hintCriteria.SetGroup( GetOuter()->GetHintGroup() );
-	hintCriteria.SetHintType( HINT_GARGANTUA_TAUNT );
+	hintCriteria.SetHintType( HINT_MINI_BOSS_NODE );
 	hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
 
 	return CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );

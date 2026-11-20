@@ -643,7 +643,7 @@ void CProtoSniper::LaserOn( const Vector &vecTarget, const Vector &vecDeviance )
 {
 	if (!m_pBeam)
 	{
-		m_pBeam = CBeam::BeamCreate( "effects/bluelaser1.vmt", 1.0f );
+		m_pBeam = CBeam::BeamCreate( "sprites/redlaserbeam.vmt", 1.0f );
 		m_pBeam->SetColor( 0, 100, 255 );
 	}
 	else
@@ -904,10 +904,10 @@ LINK_ENTITY_TO_CLASS( sniperbullet, CSniperBullet );
 //-----------------------------------------------------------------------------
 void CProtoSniper::Precache( void )
 {
-	PrecacheModel("models/combine_soldier.mdl");
+	PrecacheModel("models/humans/marine.mdl");
 	sHaloSprite = PrecacheModel("sprites/light_glow03.vmt");
 	sFlashSprite = PrecacheModel( "sprites/muzzleflash1.vmt" );
-	PrecacheModel("effects/bluelaser1.vmt");	
+	PrecacheModel("sprites/redlaserbeam.vmt");	
 
 	UTIL_PrecacheOther( "sniperbullet" );
 
@@ -932,7 +932,7 @@ void CProtoSniper::Spawn( void )
 	Precache();
 
 	/// HACK:
-	SetModel( "models/combine_soldier.mdl" );
+	SetModel( "models/humans/marine.mdl" );
 
 	//m_hBullet = (CSniperBullet *)Create( "sniperbullet", GetBulletOrigin(), GetLocalAngles(), NULL );
 
@@ -1342,7 +1342,7 @@ void CProtoSniper::Event_Killed( const CTakeDamageInfo &info )
 
 		CBaseEntity *pGib;
 		bool bShouldIgnite = IsOnFire() || hl2_episodic.GetBool();
-		pGib = CreateRagGib( "models/combine_soldier.mdl", GetLocalOrigin(), GetLocalAngles(), (vecForward * flForce) + Vector(0, 0, 600), flFadeTime, bShouldIgnite );
+		pGib = CreateRagGib( "models/humans/marine.mdl", GetLocalOrigin(), GetLocalAngles(), (vecForward * flForce) + Vector(0, 0, 600), flFadeTime, bShouldIgnite );
 
 	}
 

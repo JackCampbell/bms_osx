@@ -5,6 +5,7 @@
 // $NoKeywords: $
 //=============================================================================//
  
+#include <algorithm>
 #include <stdarg.h>
 #include "dt_send.h"
 #include "dt.h"
@@ -312,30 +313,69 @@ void SendTable_BuildHierarchy(
 	pNode->m_nRecursiveProps = bhs->m_nProps - pNode->m_iFirstRecursiveProp;
 }
 
+#ifndef SENDPROP_CHANGES_OFTEN_PRIORITY
+#define SENDPROP_CHANGES_OFTEN_PRIORITY ((byte)64)
+#endif
+
+static int __cdecl SendProp_SortPriorities( const byte *p1, const byte *p2 )
+{
+	return *p1 > *p2;
+}
+
 void SendTable_SortByPriority(CBuildHierarchyStruct *bhs)
 {
-	int i, start = 0;
+	CUtlVector<byte> priorities;
 
-	while( true )
+	// Build a list of priorities 
+
+	// Default entry for SPROP_CHANGES_OFTEN
+	priorities.AddToTail( SENDPROP_CHANGES_OFTEN_PRIORITY );
+
+	for ( int i = 0; i < bhs->m_nProps; i++ )
 	{
-		for ( i = start; i < bhs->m_nProps; i++ )
+		const SendProp *p = bhs->m_pProps[i];
+
+		if ( priorities.Find( p->GetPriority() ) < 0 )
 		{
-			const SendProp *p = bhs->m_pProps[i];
-			unsigned char c = bhs->m_PropProxyIndices[i];
-
-			if ( p->GetFlags() & SPROP_CHANGES_OFTEN )
-			{
-				bhs->m_pProps[i] = bhs->m_pProps[start];
-				bhs->m_PropProxyIndices[i] = bhs->m_PropProxyIndices[start];
-				bhs->m_pProps[start] = p;
-				bhs->m_PropProxyIndices[start] = c;
-				start++;
-				break;
-			}
+			priorities.AddToTail( p->GetPriority() );
 		}
+	}
 
-		if ( i == bhs->m_nProps )
-			return; 
+	// We're using this one because CUtlVector::Sort utilizes qsort, which has different behavior on Windows than on Linux
+	std::stable_sort( priorities.Base(), priorities.Base() + priorities.Count() );
+
+	int start = 0;
+
+	for ( int priorityIndex = 0; priorityIndex < priorities.Count(); ++priorityIndex )
+	{
+		byte priority = priorities[priorityIndex];
+		int i;
+	
+		while( true )
+		{
+			for ( i = start; i < bhs->m_nProps; i++ )
+			{
+				const SendProp *p = bhs->m_pProps[i];
+				unsigned char c = bhs->m_PropProxyIndices[i];
+
+				if ( p->GetPriority() == priority ||
+					 ( ( p->GetFlags() & SPROP_CHANGES_OFTEN ) && priority == SENDPROP_CHANGES_OFTEN_PRIORITY ) )
+				{
+					if ( i != start )
+					{
+						bhs->m_pProps[i] = bhs->m_pProps[start];
+						bhs->m_PropProxyIndices[i] = bhs->m_PropProxyIndices[start];
+						bhs->m_pProps[start] = p;
+						bhs->m_PropProxyIndices[start] = c;
+					}
+					start++;
+					break;
+				}
+			}
+	
+			if ( i == bhs->m_nProps )
+				break; 
+		}
 	}
 }
 
@@ -457,22 +497,23 @@ bool AreBitArraysEqual(
 	void const *pvBits2,
 	int nBits ) 
 {
-	unsigned int const *pBits1 = (unsigned int const *)pvBits1;
-	unsigned int const *pBits2 = (unsigned int const *)pvBits2;
+	int i, nBytes, bit1, bit2;
 
-	// Compare words.
-	int nWords = nBits >> 5;
-	for ( int i = 0 ; i < nWords; ++i )
+	unsigned char const *pBits1 = (unsigned char*)pvBits1;
+	unsigned char const *pBits2 = (unsigned char*)pvBits2;
+
+	// Compare bytes.
+	nBytes = nBits >> 3;
+	if( memcmp( pBits1, pBits2, nBytes ) != 0 )
+		return false;
+
+	// Compare remaining bits.
+	for(i=nBytes << 3; i < nBits; i++)
 	{
-		if ( pBits1[i] != pBits2[i] )
+		bit1 = pBits1[i >> 3] & (1 << (i & 7));
+		bit2 = pBits2[i >> 3] & (1 << (i & 7));
+		if(bit1 != bit2)
 			return false;
-	}
-
-	if ( nBits & 31 )
-	{
-		// Compare remaining bits.
-		unsigned int mask = (1 << (nBits & 31)) - 1;
-		return ((pBits1[nWords] ^ pBits2[nWords]) & mask) == 0;
 	}
 
 	return true;

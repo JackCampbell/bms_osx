@@ -15,7 +15,7 @@ import capstone
 
 BIN = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin'
 MAPS = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286'
-SHADER_RX = re.compile(r'^[A-Za-z0-9_]+_(vs|ps)[0-9]+[a-z]?$')
+SHADER_RX = re.compile(r'^[A-Za-z0-9_]+_(vs|ps)[0-9]+[a-z]?(_togl)?$')
 
 
 class Image:

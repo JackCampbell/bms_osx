@@ -393,7 +393,11 @@ void CEngineTool::ChangeToMap( const char *mapname )
 
 bool CEngineTool::IsMapValid( const char *mapname )
 {
-	return modelloader->Map_IsValid( mapname );
+	if ( !mapname || !mapname[0] )
+		return false;
+	char szFilename[64] = { 0 };
+	Host_DefaultMapFileName( mapname, szFilename, sizeof( szFilename ) );
+	return modelloader->Map_IsValid( szFilename );
 }
 
 // Allows tools to kick off rendering by having the engine call the client
@@ -1021,7 +1025,7 @@ float CEngineTool::GetMono16Samples( const char *pszName, CUtlVector< short >& s
 void CEngineTool::GetWorldToScreenMatrixForView( const CViewSetup &view, VMatrix *pVMatrix )
 {
 	VMatrix worldToView, viewToProjection;
-	ComputeViewMatrices( &worldToView, &viewToProjection, pVMatrix, view );
+	view.ComputeViewMatrices( &worldToView, &viewToProjection, pVMatrix );
 }
 
 SpatialPartitionHandle_t CEngineTool::CreatePartitionHandle( IHandleEntity *pEntity,

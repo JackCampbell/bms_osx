@@ -7,11 +7,15 @@
 #include "cbase.h"
 #include "bms_weapon_base.h"
 #include "bms_shareddefs.h"
+#include "in_buttons.h"
 
 #ifndef CLIENT_DLL
 #include "bms_player.h"
+#include "soundent.h"
 #endif
+#include "te_tau_beam.h"
 #ifdef CLIENT_DLL
+#include "prediction.h"
 #include "c_bms_player.h"
 #include "bms_viewmodel.h"
 #include "iinput.h"
@@ -56,8 +60,8 @@ public:
 
 	CWeapon_Tau()
 	{
-		m_bChargeComplete = false;
 		m_flChargeStartTime = 0;
+		m_bChargeComplete = false;
 #ifdef CLIENT_DLL
 		m_pChargeEffect = NULL;
 		m_pChargeLoopEffect = NULL;
@@ -78,6 +82,7 @@ public:
 		StopWeaponSound( RELOAD );
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Precache( void )
 	{
 		PrecacheParticleSystem( "tau_fire" );
@@ -91,6 +96,7 @@ public:
 		PrecacheParticleSystem( "tau_wave" );
 		BaseClass::Precache();
 	}
+#endif
 
 	virtual int		GetWeaponID( void ) const;
 
@@ -118,23 +124,362 @@ public:
 		return BaseClass::ShouldPlaySprintAnim();
 	}
 
+	bool	IsCharging( void ) const
+	{
+		return GetActivity() == ACT_GAUSS_SPINCYCLE || GetActivity() == ACT_GAUSS_SPINCYCLE_NOAMMO;
+	}
+
+	void	StopCharge( void )
+	{
+		m_flChargeStartTime = gpGlobals->curtime;
+		m_bChargeComplete = false;
+
+		StopWeaponSound( SPECIAL1 );
+		StopWeaponSound( SPECIAL2 );
+		StopWeaponSound( RELOAD );
+	}
+
+	void	SendEffectMessage( int iEffect )
+	{
+#ifndef CLIENT_DLL
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer && pPlayer->IsPredictingWeapons() )
+			return;
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( iEffect );
+		MessageEnd();
+#else
+		HandleEffect( iEffect );
+#endif
+	}
+
+	void	SendFireEffectMessages( bool bChargedShot )
+	{
+#ifndef CLIENT_DLL
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer && pPlayer->IsPredictingWeapons() )
+			return;
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( 2 );
+		MessageEnd();
+
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( bChargedShot ? 4 : 3 );
+		MessageEnd();
+#else
+		HandleEffect( 2 );
+		if ( bChargedShot )
+			HandleEffect( 4 );
+		else
+			HandleEffect( 3 );
+#endif
+	}
+
+	void	Discharge( CBlackMesaPlayer *pPlayer )
+	{
+		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			SendWeaponAnim( ACT_VM_IDLE );
+#ifndef CLIENT_DLL
+			RadiusDamage( CTakeDamageInfo( this, pPlayer, sk_weapon_tau_overcharge_damage.GetFloat(), DMG_SHOCK | DMG_CRUSH ), GetAbsOrigin(), sk_weapon_tau_overcharge_radius.GetFloat(), CLASS_NONE, NULL );
+#endif
+			SetNextPrimaryAttack( gpGlobals->curtime + 1.0f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 1.0f, false );
+		}
+		else
+		{
+#ifndef CLIENT_DLL
+			CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 500, 0.2f, GetOwner() );
+			RadiusDamage( CTakeDamageInfo( this, pPlayer, sk_weapon_tau_overcharge_damage.GetFloat(), DMG_SHOCK | DMG_CRUSH ), GetAbsOrigin(), sk_weapon_tau_overcharge_radius.GetFloat(), CLASS_NONE, NULL );
+#else
+			StartTauEffect( m_pChargeLoopEffect, "tau_charge_explode" );
+#endif
+			SendWeaponAnimResetAttack( ACT_VM_OVERCHARGE, 0.0f );
+		}
+	}
+
+	void	Overcharge( CBlackMesaPlayer *pPlayer )
+	{
+		WeaponSound( SPECIAL3 );
+		pPlayer->m_nButtons &= ~IN_ATTACK2;
+		SendEffectMessage( 2 );
+		Discharge( pPlayer );
+		StopCharge();
+
+#ifndef CLIENT_DLL
+		IGameEvent *event = gameeventmanager->CreateEvent( "weapon_tau_overcharged" );
+		if ( event )
+		{
+			event->SetInt( "owner", pPlayer->entindex() );
+			gameeventmanager->FireEvent( event );
+		}
+#endif
+	}
+
+	void	StartCharge( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( m_flNextSecondaryAttack > gpGlobals->curtime )
+			return;
+
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
+		{
+			if ( pPlayer->GetWaterLevel() != WL_Eyes )
+			{
+				if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < sk_weapon_tau_full_charge_required_ammo.GetFloat() )
+				{
+					SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
+				}
+				else
+				{
+					SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
+					SendEffectMessage( 1 );
+				}
+
+				WeaponSound( SPECIAL1 );
+				m_flChargeStartTime = gpGlobals->curtime;
+#ifndef CLIENT_DLL
+				pPlayer->m_PainSoundTimer.Invalidate();
+#endif
+				return;
+			}
+
+			StopCharge();
+		}
+
+		WeaponSound( EMPTY );
+		SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+		SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+		pPlayer->m_nButtons &= ~IN_ATTACK2;
+	}
+
+	void	ChargeUp( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !IsCharging() )
+		{
+			StartCharge();
+			return;
+		}
+
+		if ( m_flNextSecondaryAttack > gpGlobals->curtime )
+			return;
+
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+		{
+			m_flChargeStartTime += sk_weapon_tau_full_charge_time.GetFloat() / sk_weapon_tau_full_charge_required_ammo.GetFloat();
+		}
+
+		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			StopCharge();
+			Overcharge( pPlayer );
+			return;
+		}
+
+		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
+		if ( flChargeTime > sk_weapon_tau_full_charge_time.GetFloat() )
+		{
+			if ( !m_bChargeComplete )
+			{
+				m_bChargeComplete = true;
+				WeaponSound( SPECIAL2 );
+				WeaponSound( RELOAD );
+			}
+
+			if ( flChargeTime > sk_weapon_tau_overcharge_time.GetFloat() )
+			{
+				Overcharge( pPlayer );
+				return;
+			}
+		}
+		else if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
+		{
+			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
+		}
+
+		m_flNextSecondaryAttack = gpGlobals->curtime + sk_weapon_tau_full_charge_time.GetFloat() / sk_weapon_tau_full_charge_required_ammo.GetFloat();
+	}
+
+	void	FireChargedBeam( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !IsCharging() )
+		{
+			StopCharge();
+			return;
+		}
+
+		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			StopCharge();
+			SendWeaponAnim( ACT_VM_IDLE );
+			SetNextPrimaryAttack( gpGlobals->curtime + 1.0f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 1.0f, false );
+			return;
+		}
+
+		float flCharge = clamp( ( gpGlobals->curtime - m_flChargeStartTime ) / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
+
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+		WeaponSound( flCharge < 0.2 ? BURST : SINGLE );
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+			SetNextSecondaryAttack( gpGlobals->curtime, false );
+		}
+		else
+		{
+			SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
+		}
+
+		FireBeam( flCharge, true );
+	}
+
 	virtual bool	Deploy( void )
 	{
-		return BaseClass::Deploy();
+		bool bResult = BaseClass::Deploy();
+		if ( bResult )
+		{
+			StopCharge();
+		}
+
+		return bResult;
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{
+		StopCharge();
+		SendEffectMessage( 0 );
 		return BaseClass::Holster( pSwitchingTo );
 	}
 
 	virtual void	PrimaryAttack( void )
 	{
-		BaseClass::PrimaryAttack();
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+		{
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.5f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.5f, false );
+			return;
+		}
+
+		m_flChargeStartTime = gpGlobals->curtime;
+
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < 2 )
+		{
+			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
+			FireBeam( 0.0f, false );
+			WeaponSound( BURST );
+		}
+		else
+		{
+			pPlayer->RemoveAmmo( 2, m_iPrimaryAmmoType );
+			FireBeam( 0.2f, false );
+			WeaponSound( WPN_DOUBLE );
+		}
+
+		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, sk_weapon_tau_primary_attack_delay.GetFloat() );
+	}
+
+	void	FireBeam( const float &flCharge, bool bChargedShot )
+	{
+#ifdef CLIENT_DLL
+		if ( prediction->InPrediction() && !prediction->IsFirstTimePredicted() )
+			return;
+#endif
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		m_flIntialCharge = Max( flCharge, 0.1f );
+
+		SendFireEffectMessages( bChargedShot );
+
+		QAngle angAim;
+		pPlayer->GetAimAngles( angAim );
+		CTauBeam beam( pPlayer->entindex(), pPlayer->Weapon_ShootPosition(), angAim, m_flIntialCharge, this );
+
+		if ( bChargedShot )
+		{
+			Vector vecImpulse( 0.0f, 0.0f, 0.0f );
+			if ( g_pGameRules->IsMultiplayer() )
+			{
+				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
+				float flScale = clamp( flCharge * 1.3333334f, 0.0f, 1.0f );
+				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
+				vecImpulse = -vecForward * ( flScale * flMaxVelocity );
+			}
+			else
+			{
+				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
+				float flScale = flCharge;
+				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
+				vecImpulse = -vecForward * flScale * flMaxVelocity;
+				vecImpulse.z = 0.0f;
+			}
+
+			pPlayer->ApplyAbsVelocityImpulse( vecImpulse );
+#ifndef CLIENT_DLL
+			UTIL_ScreenShake( pPlayer->EyePosition(), flCharge * 30.0f, 25.0f, 0.5f, 128.0f, SHAKE_START );
+#endif
+		}
+
+		AddViewKick( bChargedShot ? WEAPON_ATTACK_SECONDARY : WEAPON_ATTACK_PRIMARY, flCharge * 5.0f );
+
+		StopCharge();
+
+#ifndef CLIENT_DLL
+		pPlayer->OnMyWeaponFired( this );
+
+		if ( GetOwner() )
+		{
+			CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 500, 0.2f, GetOwner() );
+		}
+		else
+		{
+			CSoundEnt::InsertSound( SOUND_COMBAT, pPlayer->GetAbsOrigin(), 500, 0.2f, pPlayer );
+		}
+#endif
 	}
 
 	virtual void	ItemPostFrame( void )
 	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			if ( IsCharging() )
+			{
+				if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime >= sk_weapon_tau_min_charge_time.GetFloat() )
+				{
+					if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime > sk_weapon_tau_min_charge_time.GetFloat() )
+					{
+						FireChargedBeam();
+						return;
+					}
+
+					BaseClass::ItemPostFrame();
+					return;
+				}
+			}
+			else if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) )
+			{
+				BaseClass::ItemPostFrame();
+				return;
+			}
+
+			ChargeUp();
+			return;
+		}
+
 		BaseClass::ItemPostFrame();
 	}
 
@@ -162,7 +507,7 @@ public:
 		if ( iActivity != ACT_GAUSS_SPINCYCLE && iActivity != ACT_GAUSS_SPINCYCLE_NOAMMO )
 		{
 			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
-			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, gpGlobals->frametime * 0.65f * ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) );
+			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * 0.65f * gpGlobals->frametime );
 		}
 		else
 		{
@@ -223,41 +568,48 @@ public:
 			return;
 		}
 
-		switch ( msg.ReadByte() )
+		HandleEffect( msg.ReadByte() );
+	}
+
+	FORCEINLINE void	HandleEffect( int iEffect )
+	{
+		switch ( iEffect )
 		{
+		default:
+			if ( m_pChargeEffect )
+			{
+				StopTauEffect( m_pChargeEffect );
+			}
+
+			if ( m_pChargeLoopEffect )
+			{
+				StopTauEffect( m_pChargeLoopEffect );
+			}
+
+			if ( m_pFireEffect )
+			{
+				StopTauEffect( m_pFireEffect );
+			}
+			break;
+
 		case 1:
 			StartTauEffect( m_pChargeEffect, "tau_charge" );
-			return;
+			break;
 
 		case 2:
 			if ( m_pChargeEffect )
 			{
 				StopTauEffect( m_pChargeEffect );
 			}
-			return;
+			break;
 
 		case 3:
 			StartTauEffect( m_pFireEffect, "tau_fire" );
-			return;
+			break;
 
 		case 4:
 			StartTauEffect( m_pFireEffect, "tau_charge_fire" );
-			return;
-		}
-
-		if ( m_pChargeEffect )
-		{
-			StopTauEffect( m_pChargeEffect );
-		}
-
-		if ( m_pChargeLoopEffect )
-		{
-			StopTauEffect( m_pChargeLoopEffect );
-		}
-
-		if ( m_pFireEffect )
-		{
-			StopTauEffect( m_pFireEffect );
+			break;
 		}
 	}
 
@@ -284,32 +636,26 @@ public:
 
 	void	StartTauEffect( CNewParticleEffect *&pEffect, const char *pszName )
 	{
-		CParticleProperty *pParticleProp;
-		const char *pszAttachment;
 		if ( UseViewModelEffects() )
 		{
 			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-			if ( !pViewModel )
-				return;
-
-			pParticleProp = pViewModel->ParticleProp();
-			if ( pEffect )
+			if ( pViewModel )
 			{
-				pParticleProp->StopEmission( pEffect );
+				if ( pEffect )
+				{
+					pViewModel->ParticleProp()->StopEmission( pEffect );
+				}
+				pEffect = pViewModel->ParticleProp()->Create( pszName, PATTACH_POINT_FOLLOW, "Fire01" );
 			}
-			pszAttachment = "Fire01";
 		}
 		else
 		{
-			pParticleProp = ParticleProp();
 			if ( pEffect )
 			{
-				pParticleProp->StopEmission( pEffect );
+				ParticleProp()->StopEmission( pEffect );
 			}
-			pszAttachment = "muzzle";
+			pEffect = ParticleProp()->Create( pszName, PATTACH_POINT_FOLLOW, "muzzle" );
 		}
-
-		pEffect = pParticleProp->Create( pszName, PATTACH_POINT_FOLLOW, pszAttachment );
 	}
 #endif
 

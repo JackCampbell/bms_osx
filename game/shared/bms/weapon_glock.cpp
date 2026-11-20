@@ -85,7 +85,7 @@ public:
 		const Vector &vecSpread = GetBulletSpread( mode );
 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
-		int iLength = MIN( XRES( 2 ), YRES( 2 ) );
+		int iLength = MIN( XRES( 3 ), YRES( 3 ) );
 		int iCenterX = ScreenWidth() / 2;
 		int iCenterY = ScreenHeight() / 2;
 
@@ -162,6 +162,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( Weapon_Glock, DT_Weapon_Glock )
 BEGIN_NETWORK_TABLE( CWeapon_Glock, DT_Weapon_Glock )
 END_NETWORK_TABLE()
 
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeapon_Glock )
+END_PREDICTION_DATA()
+#endif
+
 BEGIN_DATADESC( CWeapon_Glock )
 END_DATADESC()
 
@@ -182,6 +187,11 @@ IMPLEMENT_NETWORKCLASS_ALIASED( WeaponAssassinGlock, DT_WeaponAssassinGlock )
 
 BEGIN_NETWORK_TABLE( CWeaponAssassinGlock, DT_WeaponAssassinGlock )
 END_NETWORK_TABLE()
+
+#ifdef CLIENT_DLL
+BEGIN_PREDICTION_DATA( CWeaponAssassinGlock )
+END_PREDICTION_DATA()
+#endif
 
 BEGIN_DATADESC( CWeaponAssassinGlock )
 END_DATADESC()

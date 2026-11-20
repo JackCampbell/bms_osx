@@ -10,6 +10,7 @@
 
 #include <string.h>
 #include "BaseVSShader.h"
+#include "commandbuilder.h"
 
 
 //-----------------------------------------------------------------------------
@@ -128,6 +129,49 @@ struct Lightmapped_4WayBlend_DX9_Vars_t
 	int m_nEnvmapparallaxorigin;
 	int m_nEnvmapparallaxboxmin;
 	int m_nEnvmapparallaxboxmax;
+};
+
+class CLightmapped_4WayBlend_DX9_Context : public CBasePerMaterialContextData
+{
+public:
+	uint8 *m_pStaticCmds;
+	CCommandBufferBuilder< CFixedCommandStorageBuffer< 900 > > m_SemiStaticCmdsOut;
+
+	bool m_bVertexShaderFastPath;
+	bool m_bPixelShaderFastPath;
+	bool m_bFullyOpaque;
+	bool m_bFullyOpaqueWithoutAlphaTest;
+
+	// m_bOnePixelTextures is our name; the others come from retail's shader dump strings
+	bool m_bForceMinimal;
+	bool m_bForceSingleBump;
+	bool m_bOnePixelTextures;
+	bool m_bFastnormalHack;
+	bool m_bTexturedPolys;
+
+	void ResetStaticCmds( void )
+	{
+		if ( m_pStaticCmds )
+		{
+			delete[] m_pStaticCmds;
+			m_pStaticCmds = NULL;
+		}
+	}
+
+	CLightmapped_4WayBlend_DX9_Context( void )
+	{
+		m_pStaticCmds = NULL;
+		m_bForceMinimal = false;
+		m_bForceSingleBump = false;
+		m_bOnePixelTextures = false;
+		m_bFastnormalHack = false;
+		m_bTexturedPolys = false;
+	}
+
+	~CLightmapped_4WayBlend_DX9_Context( void )
+	{
+		ResetStaticCmds();
+	}
 };
 
 void InitParamsLightmapped_4WayBlend_DX9( CBaseVSShader *pShader, IMaterialVar** params, const char *pMaterialName, Lightmapped_4WayBlend_DX9_Vars_t &info );

@@ -10,7 +10,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
-#include "c_baseplayer.h"
+#include "c_bms_player.h"
 #include "c_team.h"
 #include "c_recipientfilter.h"
 #include "igameresources.h"
@@ -188,7 +188,7 @@ void CHudMultiplayer::DrawText( const wchar_t *pText, int nLength, HFont font, c
 
 bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	pszOut[0] = 0;
 	nSeconds = 0;

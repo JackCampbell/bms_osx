@@ -40,6 +40,12 @@ class CDTISendTable;
 #define PROPINFOBITS_NUMELEMENTS		10	// For arrays.
 
 
+#define PROP_INDICES_COLLECTION_NUM_INDICES 2
+struct PropIndicesCollection_t
+{
+	unsigned short m_Indices[PROP_INDICES_COLLECTION_NUM_INDICES];
+};
+
 
 class ExcludeProp
 {
@@ -409,7 +415,7 @@ public:
 	int						m_nDataTableProxies;
 	
 	// Map prop offsets to indices for properties that can use it.
-	CUtlMap<unsigned short, unsigned short> m_PropOffsetToIndexMap;
+	CUtlMap< unsigned short, PropIndicesCollection_t > m_PropOffsetToIndexMap;
 };
 
 

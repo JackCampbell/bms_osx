@@ -112,7 +112,7 @@ public:
 #define TIME_TO_UNDUCK		0.2
 #define TIME_TO_UNDUCK_MS	200.0f
 
-#define MAX_WEAPON_SLOTS		6	// hud item selection slots
+#define MAX_WEAPON_SLOTS		5	// hud item selection slots
 #define MAX_WEAPON_POSITIONS	20	// max number of items within a slot
 #define MAX_ITEM_TYPES			6	// hud item selection slots
 #define MAX_WEAPONS				48	// Max number of weapons available
@@ -326,6 +326,9 @@ enum
 	ENTITY_DISSOLVE_ELECTRICAL,
 	ENTITY_DISSOLVE_ELECTRICAL_LIGHT,
 	ENTITY_DISSOLVE_CORE,
+	ENTITY_DISSOLVE_BMS_CORE = 5,	// Black Mesa; names unknown (retail has no strings for them), 4 unused
+	ENTITY_DISSOLVE_GLUON = 6,
+#line 329
 
 	// NOTE: Be sure to up the bits if you make more dissolve types
 	ENTITY_DISSOLVE_BITS = 3

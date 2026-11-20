@@ -104,16 +104,16 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 			SET_STATIC_VERTEX_SHADER_COMBO( TREESWAY, nTreeSwayMode );
 			SET_STATIC_VERTEX_SHADER( depthwrite_vs30 );
 
-			if ( bAlphaClip )
-			{
-				pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
-				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
-				pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
-				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
-			}
-
 			if ( bAlphaClip || g_pHardwareConfig->PlatformRequiresNonNullPixelShaders() || bWriteColor )
 			{
+				if ( bAlphaClip )
+				{
+					pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
+					pShaderShadow->EnableTexture( SHADER_SAMPLER1, true );
+					pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, false );
+				}
+
 				DECLARE_STATIC_PIXEL_SHADER( depthwrite_ps30 );
 				SET_STATIC_PIXEL_SHADER_COMBO( ALPHACLIP, bAlphaClip );
 				SET_STATIC_PIXEL_SHADER_COMBO( WRITECOLOR, bWriteColor );
@@ -198,7 +198,7 @@ BEGIN_VS_SHADER_FLAGS( DepthWrite, "Help for Depth Write", SHADER_NOT_EDITABLE )
 				vParms[0] = -9000.0f;
 			}
 
-			pShaderAPI->SetPixelShaderConstant( 0, vParms, 1 );
+			pShaderAPI->SetPixelShaderConstant( 0, vParms, ARRAYSIZE( vParms ) );
 		}	// DYNAMIC_STATE
 
 		Draw( );

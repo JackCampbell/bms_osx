@@ -122,7 +122,7 @@ void CNPC_Snark::Spawn( void )
 	EmitSound( "npc_snark.Deploy" );
 
 	CollisionProp()->SetSolid( SOLID_BBOX );
-	SetCollisionGroup( HL2COLLISION_GROUP_CROW );
+	SetCollisionGroup( BMSCOLLISION_GROUP_PROJECTILE );
 	CollisionProp()->UseTriggerBounds( true, 120.0f );
 }
 

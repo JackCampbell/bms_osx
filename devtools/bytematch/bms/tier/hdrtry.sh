@@ -37,5 +37,5 @@ done < "$LIST"
 echo "$(wc -l < "$JOB") compiles"
 MNT=(-v "$TREE":/workspace/src:ro -v "$OUT":/out)
 [ -z "$ALT" ] || MNT+=(-v "$ALT":/workspace/src/"$HDR":ro)
-docker run --rm --platform linux/amd64 --name "tier-hdr-$T-$$" "${MNT[@]}" "$IMAGE" \
+docker run --rm --platform linux/amd64 --cpus "${CPUS:-2}" --name "tier-hdr-$T-$$" "${MNT[@]}" "$IMAGE" \
   bash -c "tr '\n' '\0' < /out/jobs.sh | xargs -0 -P ${JOBS:-3} -I{} bash -c '{}'"

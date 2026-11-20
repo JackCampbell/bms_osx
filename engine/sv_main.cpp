@@ -100,6 +100,9 @@ CGameServer	sv;
 CGlobalVars g_ServerGlobalVariables( false );
 
 static int	current_skill;
+static int	current_skill_puzzle;
+extern ConVar skill_puzzle;
+#line 103
 
 static void SV_CheatsChanged_f( IConVar *pConVar, const char *pOldString, float flOldValue )
 {
@@ -216,7 +219,7 @@ static ConVar sv_voicecodec( "sv_voicecodec", "vaudio_celt", 0,
 
 
 ConVar  sv_mincmdrate( "sv_mincmdrate", "10", FCVAR_REPLICATED, "This sets the minimum value for cl_cmdrate. 0 == unlimited." );
-ConVar  sv_maxcmdrate( "sv_maxcmdrate", "66", FCVAR_REPLICATED, "(If sv_mincmdrate is > 0), this sets the maximum value for cl_cmdrate." );
+ConVar  sv_maxcmdrate( "sv_maxcmdrate", "64", FCVAR_REPLICATED, "(If sv_mincmdrate is > 0), this sets the maximum value for cl_cmdrate." );
 ConVar  sv_client_cmdrate_difference( "sv_client_cmdrate_difference", "20", FCVAR_REPLICATED, 
 	"cl_cmdrate is moved to within sv_client_cmdrate_difference units of cl_updaterate before it "
 	"is clamped between sv_mincmdrate and sv_maxcmdrate." );
@@ -2137,7 +2140,7 @@ void SV_InitGameServerSteam()
 	if ( sv.IsMultiplayer() )
 	{
 		Steam3Server().Activate( CSteam3Server::eServerTypeNormal );
-		sv.SetQueryPortFromSteamServer();
+		sv.SetQueryPortFromSteamServer(); sv.UpdateTags();
 		if ( serverGameDLL && g_iServerGameDLLVersion >= 6 )
 		{
 			serverGameDLL->GameServerSteamAPIActivated();
@@ -2429,7 +2432,8 @@ bool CGameServer::SpawnServer( const char *szMapName, const char *szMapFile, con
 	// make cvars consistant
 	//
 	deathmatch.SetValue( IsMultiplayer() ? 1 : 0 );
-	if ( coop.GetInt() )
+	ConVarRef mp_coop( "mp_coop" );
+	if ( mp_coop.GetInt() )
 	{
 		deathmatch.SetValue( 0 );
 	}
@@ -2439,6 +2443,13 @@ bool CGameServer::SpawnServer( const char *szMapName, const char *szMapFile, con
 	current_skill = min( current_skill, 3 );
 
 	skill.SetValue( (float)current_skill );
+
+	current_skill_puzzle = (int)(skill_puzzle.GetFloat() + 0.5);
+	current_skill_puzzle = max( current_skill_puzzle, 0 );
+	current_skill_puzzle = min( current_skill_puzzle, 3 );
+
+	skill_puzzle.SetValue( (float)current_skill_puzzle );
+#line 2442
 
 	COM_TimestampedLog( "StaticPropMgr()->LevelShutdown()" );
 
@@ -2671,9 +2682,10 @@ bool CGameServer::SpawnServer( const char *szMapName, const char *szMapFile, con
 	// Clear the free bit on the world edict (entindex: 0).
 	ED_ClearFreeFlag( &edicts[0] );
 
-	if (coop.GetFloat())
+	if (mp_coop.GetFloat())
 	{
-		g_ServerGlobalVariables.coop = (coop.GetInt() != 0);
+		g_ServerGlobalVariables.coop = (mp_coop.GetInt() != 0);
+		g_ServerGlobalVariables.teamplay = false;
 	}
 	else
 	{

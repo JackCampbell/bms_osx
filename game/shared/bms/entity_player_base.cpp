@@ -8,6 +8,9 @@
 #ifndef CLIENT_DLL
 #include "entity_player_base.h"
 #endif
+#ifdef CLIENT_DLL
+#include "entity_player_base.h"
+#endif
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 #ifndef CLIENT_DLL
@@ -53,3 +56,11 @@ void CEntityPlayerBase::Spawn( void )
 	UpdateLastKnownArea();
 }
 #endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+IMPLEMENT_AUTO_LIST( IPlayerBaseAutoList );
+
+IMPLEMENT_CLIENTCLASS( C_EntityPlayerBase, DT_EntityPlayerBase, CEntityPlayerBase )
+BEGIN_RECV_TABLE( C_EntityPlayerBase, DT_EntityPlayerBase )
+END_RECV_TABLE()
+#endif // CLIENT_DLL

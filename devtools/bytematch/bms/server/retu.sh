@@ -13,7 +13,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 SRC=$(cd "$HERE/../../../.." && pwd)
 BASE=$1; NEW=$2; shift 2
 LOG=${CMDLOG:-$SRC/obj_logs/server_cmds.log}
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 RETAIL=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/server_srv.so
 mkdir -p "$SRC/game/server/obj_$NEW" "$SRC/obj_logs/res"
 cmds=$SRC/obj_logs/retu_$$.cmds

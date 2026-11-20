@@ -11,6 +11,7 @@
 #include "baseclient.h"
 #include "server.h"
 #include "host.h"
+#include "host_state.h"
 #include "networkstringtable.h"
 #include "framesnapshot.h"
 #include "GameEventManager.h"
@@ -308,6 +309,16 @@ bool CBaseClient::SetSignonState(int state, int spawncount)
 	return true;
 }
 
+void CBaseClient::FillSignOnFullServerInfo( NET_SignonState &state )
+{
+	const char *pszNewLevel = HostState_GetNewLevel();
+	if ( pszNewLevel )
+	{
+		state.m_szMapName.AddMultipleToTail( strlen( pszNewLevel ), pszNewLevel );
+	}
+	state.m_szMapName.AddToTail( '\0' );
+}
+
 void CBaseClient::Reconnect( void )
 {
 	ConMsg("Forcing client reconnect (%i)\n", m_nSignonState );
@@ -317,6 +328,7 @@ void CBaseClient::Reconnect( void )
 	m_nSignonState = SIGNONSTATE_CONNECTED;
 	
 	NET_SignonState signon( m_nSignonState, -1 );
+	FillSignOnFullServerInfo( signon );
 	m_NetChannel->SendNetMsg( signon );
 }
 
@@ -340,6 +352,7 @@ void CBaseClient::Inactivate( void )
 		if ( NET_IsMultiplayer() )
 		{
 			NET_SignonState signon( m_nSignonState, m_Server->GetSpawnCount() );
+			FillSignOnFullServerInfo( signon );
 			SendNetMsg( signon );
 
 			// force sending message now

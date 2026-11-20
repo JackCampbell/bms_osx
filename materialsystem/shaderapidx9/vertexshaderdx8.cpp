@@ -79,6 +79,8 @@ typedef int SOCKET;
 
 // NOTE: This has to be the last file included!
 #include "tier0/memdbgon.h"
+// mapping from vcs file basename to shader combo semantics information.
+static CUtlStringMap<const ShaderComboSemantics_t *> s_ShaderComboInfoByName;
 
 
 // It currently includes windows.h and we don't want that.
@@ -135,9 +137,9 @@ static const char *GetLightTypeName( VertexShaderLightTypes_t type )
 	static const char *s_VertexShaderLightTypeNames[] = 
 	{
 		"LIGHT_NONE",
+		"LIGHT_DIRECTIONAL",
 		"LIGHT_SPOT",
 		"LIGHT_POINT",
-		"LIGHT_DIRECTIONAL",
 		"LIGHT_STATIC",
 		"LIGHT_AMBIENTCUBE",
 	};
@@ -719,7 +721,7 @@ private:
 	// DX_TO_GL_ABSTRACTION only, no-op otherwise
 	
 	void					SaveShaderCache( char *cacheName );	// query GLM pair cache for all active shader pairs and write them to disk in named file
-	bool					LoadShaderCache( char *cacheName );	// read named file, establish compiled shader sets for each vertex+static and pixel+static, then link pairs as listed in table
+	bool					LoadShaderCache( char *cacheName, bool bBaseCache );	// read named file, establish compiled shader sets for each vertex+static and pixel+static, then link pairs as listed in table
 																// return true on success, false if file not found
 
 	// old void					WarmShaderCache();
@@ -2139,6 +2141,48 @@ void CShaderManager::DisassembleShader( ShaderLookup_t *pLookup, int dynamicComb
 #endif
 }
 
+// Convert from a static combo/dynamic combo back into the combo values and spew.
+void BitchAboutSkippedCombo( const char *pShaderName, int nStaticComboID, int nDynamicComboID )
+{
+	char path[MAX_PATH];
+	V_strncpy( path, pShaderName, MAX_PATH );
+	V_FileBase( path, path, MAX_PATH );
+	CUtlSymbol symbol;
+	symbol = s_ShaderComboInfoByName.Find( path );
+	if ( symbol == ( CUtlSymbol )UTL_INVAL_SYMBOL )
+	{
+		Warning( "Can't find combo info for skipped combo!  Tell a programmer!!!\n" );
+		return;
+	}
+
+	const ShaderComboSemantics_t *pSemantics = s_ShaderComboInfoByName[symbol];
+
+	Warning( "static combos: " );
+	for ( int i = 0; i < pSemantics->nStaticShaderComboArrayCount; i++ )
+	{
+		int comboSize = pSemantics->pStaticShaderComboArray[i].m_nComboMax - pSemantics->pStaticShaderComboArray[i].m_nComboMin + 1;
+		int comboVal = nStaticComboID % comboSize;
+		const char *pName = pSemantics->pStaticShaderComboArray[i].m_pComboName;
+		Warning( "%s=%d ", pName, comboVal );
+		nStaticComboID /= comboSize;
+	}
+	Warning( "\n" );
+
+	if ( nDynamicComboID != -1 )
+	{
+		Warning( "dynamic combos: " );
+		for ( int i = 0; i < pSemantics->nDynamicShaderComboArrayCount; i++ ) 
+		{
+			int comboSize = pSemantics->pDynamicShaderComboArray[i].m_nComboMax - pSemantics->pDynamicShaderComboArray[i].m_nComboMin + 1;
+			int comboVal = nDynamicComboID % comboSize;
+			const char *pName = pSemantics->pDynamicShaderComboArray[i].m_pComboName;
+			Warning( "%s=%d ", pName, comboVal );
+			nDynamicComboID /= comboSize;
+		}
+		Warning( "\n" );
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Create dynamic combos
 //-----------------------------------------------------------------------------
@@ -2676,7 +2720,11 @@ bool CShaderManager::LoadAndCreateShaders( ShaderLookup_t &lookup, bool bVertexS
 		{
 			g_pFullFileSystem->Close( hFile );
 			lookup.m_Flags |= SHADER_FAILED_LOAD;
-			Warning( "Shader '%s' - Couldn't load combo %d of shader (dyn=%d)\n", m_ShaderSymbolTable.String( pFileCache->m_Filename ), lookup.m_nStaticIndex, pFileCache->m_Header.m_nDynamicCombos );
+			const char *pShaderName = m_ShaderSymbolTable.String( pFileCache->m_Filename );
+			Warning( "*************************************************\n" );
+			Warning( "Shader '%s' - Couldn't load combo %d of shader (dyn=%d)\n", pShaderName, lookup.m_nStaticIndex, pFileCache->m_Header.m_nDynamicCombos );
+			BitchAboutSkippedCombo( pShaderName, lookup.m_nStaticIndex / pFileCache->m_Header.m_nDynamicCombos, -1 );
+			Warning( "*************************************************\n" );
 			return false;
 		}
 
@@ -2924,7 +2972,7 @@ void CShaderManager::WarmShaderCache()
 #ifdef DX_TO_GL_ABSTRACTION
 // if shaders are changed in a way that requires the client-side cache to be invalidated,
 // increment this string - such changes include combo changes (skips, adding combos)
-const char *k_pszShaderCacheRootKey = "glshadercachev002";
+const char *k_pszShaderCacheRootKey = "GLShaderCache-20261112-01";
 #endif
 
 void	CShaderManager::SaveShaderCache( char *cacheName )
@@ -2977,7 +3025,7 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 #endif
 }
 
-bool	CShaderManager::LoadShaderCache( char *cacheName )
+bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 {
 #ifdef DX_TO_GL_ABSTRACTION
 	KeyValues *pProgramCache = new KeyValues( "" );
@@ -2994,6 +3042,13 @@ bool	CShaderManager::LoadShaderCache( char *cacheName )
 			Warning( "Ignoring out-of-date shader cache (%s) with root key %s\n", cacheName, pProgramCache->GetName() );
 	        return false;
 	    }
+
+	ConVarRef mat_autoconfigtriggered( "mat_autoconfigtriggered" );
+	if ( !bBaseCache && mat_autoconfigtriggered.GetBool() )
+	{
+		Warning( "The auto-configuration has been activated, and the shader cache will be disregarded\n" );
+		return false;
+	}
     	
 	int nTotalLinkedShaders = 0;
 	int nTotalKeyValues = 0;
@@ -3375,9 +3430,20 @@ void CShaderManager::SetVertexShader( VertexShader_t shader )
 	Assert( dxshader );
 
 #ifndef DYNAMIC_SHADER_COMPILE
-	if( !dxshader )
+	if ( !dxshader )
 	{
-		Error( "!!!!!Using invalid shader combo!!!!!  Consult a programmer and tell them to build debug materialsystem.dll and stdshader*.dll.  Run with \"mat_bufferprimitives 0\" and look for CMaterial in the call stack and see what m_pDebugName is.  You are likely using a shader combo that has been skipped.\n" );
+		static bool s_bFirst = true;
+
+		Warning( "*************************************************\n" );
+		Warning( "!!!!!Using invalid shader combo!!!!!  Consult a programmer and tell them to build debug materialsystem.dll and stdshader*.dll.  Run with \"mat_bufferprimitives 0\" and look for CMaterial in the call stack and see what m_pDebugName is.  You are likely using a shader combo that has been skipped.\n" );
+		Warning( "Shader: %s static: %d dynamic: %d\n", m_ShaderSymbolTable.String( vshLookup.m_Name ), vshLookup.m_nStaticIndex, m_nVertexShaderIndex );
+		BitchAboutSkippedCombo( m_ShaderSymbolTable.String( vshLookup.m_Name ), vshLookup.m_nStaticIndex, m_nVertexShaderIndex );
+		Warning( "*************************************************\n" );
+		if ( s_bFirst )
+		{
+			s_bFirst = false;
+		}
+		Assert( 0 );
 	}
 #endif
 
@@ -3476,6 +3542,22 @@ void CShaderManager::SetPixelShader( PixelShader_t shader )
 	}
 
 	AssertMsg( dxshader != INVALID_HARDWARE_SHADER, "Failed to set pixel shader." );
+	if ( dxshader == INVALID_HARDWARE_SHADER )
+	{
+		static bool s_bFirst = false;
+
+		Warning( "*************************************************\n" );
+		Warning( "!!!!!Using invalid pixel shader combo!!!!!  Consult a programmer and tell them to build debug materialsystem.dll and stdshader*.dll.  Run with \"mat_bufferprimitives 0\" and look for CMaterial in the call stack and see what m_pDebugName is.  You are likely using a shader combo that has been skipped.\n" );
+		Warning( "Shader: %s static: %d dynamic: %d\n", m_ShaderSymbolTable.String( pshLookup.m_Name ), pshLookup.m_nStaticIndex, m_nPixelShaderIndex );
+		BitchAboutSkippedCombo( m_ShaderSymbolTable.String( pshLookup.m_Name ), pshLookup.m_nStaticIndex, m_nPixelShaderIndex );
+		Warning( "*************************************************\n" );
+		if ( s_bFirst )
+		{
+			s_bFirst = false;
+		}
+		Assert( 0 );
+	}
+
 	SetPixelShaderState( dxshader );
 }
 
@@ -3764,15 +3846,15 @@ void	CShaderManager::DoStartupShaderPreloading()
 
 		// try base file
 #ifdef OSX		
-		if ( !LoadShaderCache("glbaseshaders_osx.cfg") )		// factory cache
+		if ( !LoadShaderCache("glbaseshaders_osx.cfg", true) )		// factory cache
 #else
-		if ( !LoadShaderCache("glbaseshaders.cfg") )		// factory cache
+		if ( !LoadShaderCache("glbaseshaders.cfg", true) )		// factory cache
 #endif
 		{
 			Warning( "Could not find base GL shader cache file\n" );
 		}
 
-		if ( !LoadShaderCache("glshaders.cfg") )			// user mutable cache
+		if ( !LoadShaderCache("glshaders.cfg", false) )			// user mutable cache
 		{
 			Warning( "Could not find user GL shader cache file\n" );
 		}
@@ -3782,8 +3864,6 @@ void	CShaderManager::DoStartupShaderPreloading()
 	}
 }
 #endif
-
-static CUtlStringMap<const ShaderComboSemantics_t *> s_ShaderComboInfoByName;
 
 void CShaderManager::AddShaderComboInformation( const ShaderComboSemantics_t *pSemantics )
 {

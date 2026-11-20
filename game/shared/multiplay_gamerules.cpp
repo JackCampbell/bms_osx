@@ -73,7 +73,7 @@ void MPTimeLimitCallback( IConVar *var, const char *pOldString, float flOldValue
 }
 #endif 
 
-ConVar mp_timelimit( "mp_timelimit", "0", FCVAR_NOTIFY|FCVAR_REPLICATED, "game time per map in minutes"
+ConVar mp_timelimit( "mp_timelimit", "0", FCVAR_NOTIFY|FCVAR_REPLICATED, "game time per map in seconds"
 #ifdef GAME_DLL
 					, MPTimeLimitCallback 
 #endif
@@ -498,7 +498,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
 			return false;
 		}
 
-		if ( pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
+		if ( V_atoi( engine->GetClientConVarValue( pPlayer->entindex(), "cl_weapon_autoswitch" ) ) && pWeapon->GetWeight() > pPlayer->GetActiveWeapon()->GetWeight() )
+#line 491
 		{
 			return true;
 		}

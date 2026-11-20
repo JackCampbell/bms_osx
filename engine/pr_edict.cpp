@@ -74,7 +74,7 @@ void ED_ClearFreeEdictList()
 	g_FreeEdicts.ClearAll();
 }
 
-static void SpewEdicts()
+void SpewEdicts()
 {
 	CUtlMap< const char*, int > mapEnts;
 	mapEnts.SetLessFunc( StringLessThan );
@@ -290,6 +290,16 @@ FIXME: walk all entities and NULL out references to this entity
 */
 void ED_Free (edict_t *ed)
 {
+	if ( !sv.edicts )
+	{
+		ConDMsg( "ED_Free(0x%p) called after sv.edicts == NULL\n", ed );
+		if ( !IsX360() )
+		{
+			DebuggerBreak();
+		}
+		return;
+	}
+#line 293
 	if (ed->IsFree())
 	{
 #ifdef _DEBUG
