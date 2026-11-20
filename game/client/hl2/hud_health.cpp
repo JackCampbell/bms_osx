@@ -32,6 +32,8 @@ static inline bool HudDrawsDigitBackground()
 	return *( (bool *)GetClientModeNormal() + 0x824 );
 }
 
+static inline int CheckHealthNeg( bool b );
+
 class CHudHealth : public CHudElement, public vgui::EditablePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudHealth, vgui::EditablePanel );
@@ -46,19 +48,7 @@ public:
 		usermessages->HookMessage( "EndTouchPool", MsgFunc_EndTouchPool );
 	}
 
-	virtual void Reset()
-	{
-		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-			UpdateTeamColors();
-		else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
-			ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
-
-		if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
-		{
-			C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-			UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
-		}
-	}
+	virtual void Reset();
 
 	static void MsgFunc_StartTouchPool( bf_read &msg )
 	{
@@ -70,7 +60,25 @@ public:
 	{
 		CHudHealth *pHealth = (CHudHealth *)gHUD.FindElement( "CHudHealth" );
 		pHealth->Reset();
-		pHealth->UpdateHealth( pHealth->m_iHealth );
+		vgui::Panel *pPanel = &static_cast<vgui::Panel &>( *pHealth );
+		int nHealth = MAX( pHealth->m_iHealth, 0 );
+		vgui::AnimationController *pController = vgui::GetAnimationController();
+		pController->CancelAnimation( pPanel, "TextFGColor" );
+		pController->CancelAnimation( pPanel, "TextBGColor" );
+		if ( nHealth < pHealth->m_nWarnIfLessThan )
+		{
+			pController->QueueAnimationCommand( pPanel, "TextFGColor", pHealth->m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( pPanel, "TextFGColor", pHealth->m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( pPanel, "TextBGColor", pHealth->m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		}
+		else
+		{
+			pController->QueueAnimationCommand( pPanel, "TextFGColor", pHealth->m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( pPanel, "TextFGColor", pHealth->m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( pPanel, "TextBGColor", pHealth->m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+		}
+		pHealth->m_iHealth = nHealth;
+		if ( !pHealth ) __builtin_unreachable();
 	}
 
 protected:
@@ -234,10 +242,41 @@ private:
 
 DECLARE_HUDELEMENT_DEPTH( CHudHealth, 50 );
 
+void CHudHealth::Reset()
+{
+	if ( CheckHealthNeg( g_pGameRules != NULL ) >= 0 && CheckHealthNeg( g_pGameRules->IsTeamplay() ) >= 0 )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
+
+	if ( g_pGameRules && CheckHealthNeg( !g_pGameRules->IsMultiplayer() ) < 0 )
+		return;
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	int nHealth = CheckHealthNeg( pPlayer != NULL ) >= 0 ? pPlayer->GetHealth() : m_iHealth;
+	nHealth = MAX( nHealth, 0 );
+	vgui::AnimationController *pController = vgui::GetAnimationController();
+	pController->CancelAnimation( this, "TextFGColor" );
+	pController->CancelAnimation( this, "TextBGColor" );
+	if ( nHealth < m_nWarnIfLessThan )
+	{
+		pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+	}
+	else
+	{
+		pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+		pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+	}
+	m_iHealth = nHealth;
+}
+
 void HudHealthBootUp()
 {
 	CHudHealth *pHealth = GET_HUDELEMENT( CHudHealth );
-	if ( !pHealth )
+	if ( CheckHealthNeg( pHealth != NULL ) < 0 )
 		return;
 
 	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP_HEALTH );
@@ -273,3 +312,5 @@ void __MsgFunc_CHudHealth_EndTouchPool( bf_read &msg )
 {
 	CHudHealth::MsgFunc_EndTouchPool( msg );
 }
+
+static inline int CheckHealthNeg( bool b ) { return b ? 0 : -1; }
