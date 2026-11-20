@@ -181,7 +181,10 @@ void CBaseHudWeaponSelection::ProcessInput()
 		if ( IsWeaponSelectable() )
 		{
 #ifndef TF_CLIENT_DLL
-			if ( HUDTYPE_PLUS != iFastSwitch || (gpGlobals->curtime - m_flSelectionTime) <= 0.9f )
+			if ( HUDTYPE_PLUS == iFastSwitch && (gpGlobals->curtime - m_flSelectionTime) > 0.9f )
+			{
+			}
+			else
 #endif
 			{
 				// Swallow the button
