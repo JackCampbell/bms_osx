@@ -152,20 +152,27 @@ void CDirectorScenarioSurvival::Init( void )
 				continue;
 
 			KeyValues *pScene = new KeyValues( "Scene" );
-			if ( pScene->LoadFromFile( g_pFullFileSystem, szFile, "MOD" ) )
+			if ( !pScene->LoadFromFile( g_pFullFileSystem, szFile, "MOD" ) )
 			{
-				KeyValues *pSceneData = pScene->FindKey( "SceneData" );
-				if ( pSceneData && !V_stricmp( pScene->GetString( "SceneId" ), "Elimination" ) )
-				{
-					SceneDef def;
-					def.nSceneID = 1;
-					def.pKeyValues = pSceneData->MakeCopy();
-					m_Scenes.AddToTail( def );
-					continue;
-				}
+				pScene->deleteThis();
+				continue;
 			}
 
-			pScene->deleteThis();
+			KeyValues *pSceneData = pScene->FindKey( "SceneData" );
+			if ( !pSceneData )
+			{
+				pScene->deleteThis();
+				continue;
+			}
+
+			if ( !V_stricmp( pScene->GetString( "SceneId" ), "Elimination" ) )
+			{
+				m_Scenes.AddToTail( { 1, pSceneData->MakeCopy() } );
+			}
+			else
+			{
+				pScene->deleteThis();
+			}
 		}
 	}
 
