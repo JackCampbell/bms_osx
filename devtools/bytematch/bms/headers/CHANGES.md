@@ -1930,6 +1930,18 @@ the function now differs from retail only in where its 0 result is set); BlackMe
 (bms-ui-r2's `bmui_build.sh`) 12 / 14 unchanged, its only change is retail's `testl %eax, %eax`; client
 `init_0275_bms_ui_controllerinfo.o`, `init_0280_ui_menu_blur.o` byte-identical.
 
+### 116. Extended sound channels (intake `engine-soundinfo-ext-channel.patch`)
+
+`public/soundflags.h`: `SND_EXTENDED_CHANNEL = (1<<11)`, `SND_FLAG_BITS_ENCODE` 11 -> 12. `public/soundinfo.h`:
+`SoundInfo_t::WriteDelta` sets the flag for channels in `( CHAN_VOICE_BASE, CHAN_USER_BASE ]` and then writes the
+channel in 8 bits instead of 3; `ReadDelta` reads 8 or 3 bits on the flag. bms-engine-r3 (0e6e729a0). Strict
+(FASTAS + i386 `as`, er3 0e6e729a0 export, `.r3d`): engine_srv `sv_client.o` 129 -> **131 / 131** (whole TU;
+`FillSoundsMessage`, `SoundInfo_t::WriteDelta`), `vengineserver_impl.o` 161 -> **162 / 163**; engine.so
+`sv_client.o` 129 -> **131 / 131**, `vengineserver_impl.o` 161 -> **162 / 163**, `servermsghandler.o` 47 -> **48 / 53**
+(`ProcessSoundsWithProtoVersion`). Byte-identical: `sv_main`, `EngineSoundServer` (both engines),
+engine_srv `servermsghandler`, engine.so `cl_main`, `snd_dma`; client.so (int-4 9ebdc881) `c_baseanimating`,
+`c_baseentity`, `c_baseflex`, `c_func_tracktrain`. +7, 0 losses.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
