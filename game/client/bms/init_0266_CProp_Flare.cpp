@@ -15,18 +15,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static inline void FlareSetLightOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )
-{
-	if ( !pLight )
-		return;
-
-	CodeLightOrigin( pLight ) = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = CodeLightOrigin( pLight );
-	}
-}
-
 class C_Prop_Flare : public C_PhysicsProp
 {
 public:
@@ -150,21 +138,24 @@ void C_Prop_Flare::ClientThink()
 	if ( !m_pLight )
 	{
 		m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
-		if ( !m_pLight )
-			return;
-
-		m_pLight->m_bActive = true;
-		m_pLight->m_nUnknown34[1] = 2;
-		m_pLight->m_flRange = 96.0f;
-		m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
-		m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
-		m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
-		m_pLight->m_flMaxDist = m_flLightIntensity;
-		CodeLightStyle( m_pLight ) = m_nLightStyle;
-		g_NewRenderer.AddCodeLight( m_pLight );
+		if ( m_pLight )
+		{
+			m_pLight->m_bActive = true;
+			m_pLight->m_nUnknown34[1] = 2;
+			m_pLight->m_flRange = 96.0f;
+			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+			m_pLight->m_flMaxDist = m_flLightIntensity;
+			CodeLightStyle( m_pLight ) = m_nLightStyle;
+			g_NewRenderer.AddCodeLight( m_pLight );
+		}
 	}
 
-	FlareSetLightOrigin( m_pLight, vecOrigin );
+	if ( m_pLight )
+	{
+		CodeLightSetOrigin( m_pLight, vecOrigin );
+	}
 }
 
 void C_Prop_Flare::StartBurnSound()
@@ -212,10 +203,9 @@ void C_Prop_Flare::OnDataChanged( DataUpdateType_t updateType )
 
 		StartBurnSound();
 		SetNextClientThink( CLIENT_THINK_ALWAYS );
+		return;
 	}
-	else
-	{
-		StopFlare();
-		SetNextClientThink( CLIENT_THINK_NEVER );
-	}
+
+	StopFlare();
+	SetNextClientThink( CLIENT_THINK_NEVER );
 }
