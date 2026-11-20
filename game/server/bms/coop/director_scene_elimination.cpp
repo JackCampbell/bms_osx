@@ -87,42 +87,39 @@ int CDirectorElimnationScene::Update( float flFrameTime )
 		return DIRECTOR_SCENE_FAILED;
 
 	int nAlive = 0;
-	if ( m_SpawnedObjects.Count() < 1 )
+	for ( int i = 0; i < m_SpawnedObjects.Count(); i++ )
 	{
-		if ( m_nSpawnedCount >= m_nTotalCount )
-			return DIRECTOR_SCENE_COMPLETED;
-	}
-	else
-	{
-		FOR_EACH_VEC( m_SpawnedObjects, i )
-		{
-			if ( m_SpawnedObjects[i] && m_SpawnedObjects[i]->IsAlive() )
-				nAlive++;
-		}
-
-		if ( m_nSpawnedCount >= m_nTotalCount && nAlive == 0 )
-			return DIRECTOR_SCENE_COMPLETED;
+		if ( m_SpawnedObjects[i] && m_SpawnedObjects[i]->IsAlive() )
+			nAlive++;
 	}
 
-	if ( ( m_SpawnTimer.IsElapsed() || !m_SpawnTimer.HasStarted() ) && nAlive < m_nMaxActive )
+	if ( m_nSpawnedCount >= m_nTotalCount )
 	{
-		Vector vecOrigin;
-		QAngle angAngles;
-		if ( g_pDirector->GenerateSpawnLocation( IDirector::SPAWN_LOCATION_PLAYER_BASES, 2048.0f, vecOrigin, angAngles, NULL, 5 ) )
+		if ( nAlive == 0 )
+			return DIRECTOR_SCENE_COMPLETED;
+	}
+	else if ( m_SpawnTimer.IsElapsed() || !m_SpawnTimer.HasStarted() )
+	{
+		if ( nAlive < m_nMaxActive )
 		{
-			DirectorSpawnObjectList_t spawned;
-			if ( m_pSpawner->Spawn( vecOrigin, angAngles, spawned ) )
+			Vector vecOrigin;
+			QAngle angAngles;
+			if ( g_pDirector->GenerateSpawnLocation( IDirector::SPAWN_LOCATION_PLAYER_BASES, 2048.0f, vecOrigin, angAngles, NULL, 5 ) )
 			{
-				m_nSpawnedCount += spawned.Count();
-				FOR_EACH_VEC( spawned, i )
+				DirectorSpawnObjectList_t spawned;
+				if ( m_pSpawner->Spawn( vecOrigin, angAngles, spawned ) )
 				{
-					if ( spawned[i]->IsValid() )
+					m_nSpawnedCount += spawned.Count();
+					FOR_EACH_VEC( spawned, i )
 					{
-						m_SpawnedObjects.AddToTail( spawned[i] );
+						if ( spawned[i]->IsValid() )
+						{
+							m_SpawnedObjects.AddToTail( spawned[i] );
+						}
 					}
-				}
 
-				m_SpawnTimer.Start( m_flSpawnRate );
+					m_SpawnTimer.Start( m_flSpawnRate );
+				}
 			}
 		}
 	}

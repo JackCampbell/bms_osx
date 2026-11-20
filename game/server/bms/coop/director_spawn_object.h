@@ -12,7 +12,7 @@
 
 #include "coop/idirector.h"
 
-class CDirectorSpawnObject : public IDirectorSpawnObject
+class CDirectorSpawnObject final : public IDirectorSpawnObject
 {
 public:
 	CDirectorSpawnObject( CBaseEntity *pEntity );
