@@ -15,19 +15,9 @@
 
 extern IVEngineClient *engineClient;
 
-EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CClientSessionManager, IClientSessionManager, CLIENT_SESSION_MANAGER_INTERFACE_VERSION, (*CClientSessionManager::GetSingleton()) );
-
-CClientSessionManager *CClientSessionManager::GetSingleton()
+static const char *GetSessionDataName( int eType )
 {
-	static CClientSessionManager s_Instance;
-	return &s_Instance;
-}
-
-CClientSessionManager::CClientSessionManager()
-	: m_nDirtyFlags( 0 )
-{
-	m_pRoot = new KeyValues( "ClientSession" );
-	m_pRoot->AddSubKey( new KeyValues( "ModelData" ) );
+	return eType != 0 ? "INVALID" : "ModelData";
 }
 
 CClientSessionManager::~CClientSessionManager()
@@ -38,7 +28,7 @@ CClientSessionManager::~CClientSessionManager()
 
 KeyValues *CClientSessionManager::GetData( int eType )
 {
-	return m_pRoot->FindKey( eType != 0 ? "INVALID" : "ModelData", false );
+	return m_pRoot->FindKey( GetSessionDataName( eType ), false );
 }
 
 void CClientSessionManager::MergeData( KeyValues *pKV, int eType, KeyValues::MergeKeyValuesOp_t eOp )
@@ -47,10 +37,28 @@ void CClientSessionManager::MergeData( KeyValues *pKV, int eType, KeyValues::Mer
 		return;
 
 	m_nDirtyFlags |= 1;
-	KeyValues *pSub = m_pRoot->FindKey( "ModelData", false );
+	KeyValues *pSub = m_pRoot->FindKey( GetSessionDataName( eType ), false );
 	if ( pSub )
 	{
 		pSub->MergeFrom( pKV, eOp );
+	}
+}
+
+CClientSessionManager *CClientSessionManager::GetSingleton()
+{
+	static CClientSessionManager s_Instance;
+	return &s_Instance;
+}
+
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CClientSessionManager, IClientSessionManager, CLIENT_SESSION_MANAGER_INTERFACE_VERSION, (*CClientSessionManager::GetSingleton()) );
+
+CClientSessionManager::CClientSessionManager()
+	: m_nDirtyFlags( 0 )
+{
+	m_pRoot = new KeyValues( "ClientSession" );
+	for ( int i = 0; i < 1; ++i )
+	{
+		m_pRoot->AddSubKey( new KeyValues( GetSessionDataName( i ) ) );
 	}
 }
 
@@ -61,12 +69,15 @@ void CClientSessionManager::SendToServer( bool bForce )
 		if ( engineClient )
 		{
 			KeyValues *pKV = new KeyValues( "ClientSession" );
-			if ( bForce || ( m_nDirtyFlags & 1 ) )
+			for ( int i = 0; i < 1; ++i )
 			{
-				KeyValues *pModelData = m_pRoot->FindKey( "ModelData", false );
-				if ( pModelData )
+				if ( bForce || ( m_nDirtyFlags & ( 1 << i ) ) )
 				{
-					pKV->AddSubKey( pModelData->MakeCopy() );
+					KeyValues *pModelData = m_pRoot->FindKey( GetSessionDataName( i ), false );
+					if ( pModelData )
+					{
+						pKV->AddSubKey( pModelData->MakeCopy() );
+					}
 				}
 			}
 			engineClient->ServerCmdKeyValues( pKV );
