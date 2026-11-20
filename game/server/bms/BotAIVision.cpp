@@ -57,10 +57,10 @@ void CBotAIVision::Update( void )
 {
 	VPROF_BUDGET( "CBotAIVision::Update", "BotAI" );
 
-	if ( m_scanTimer.IsElapsed() && !NextBotBlind.GetBool() )
-	{
-		IVision::Update();
-	}
+	if ( !m_scanTimer.IsElapsed() || NextBotBlind.GetBool() )
+		return;
+
+	IVision::Update();
 }
 
 CBotAIVision::CBotAIVision( const CBotAIVisionParams &params ) : IVision( params.m_pBot ),
