@@ -2176,6 +2176,128 @@ already identical across `bms-headers-r2`, `bms-xengine`, `bms-int-5`, `bms-ccl-
 exact, `engine.so` `steamid.o` **8 / 8** strict exact (`.r3e`), `client.so` `init_0002.o` all named `CSteamID`
 methods exact (`server_srv` does not compile `common/steamid.cpp`).
 
+### 129. `public/bone_setup.cpp`: `anim_3wayblend` `ConVarRef` outside `CLIENT_DLL`/`GAME_DLL` (intake `win-r2-headers-bone-setup-3wayblend.patch`)
+
+From `bms-win-r2` (`f79ea5856`, blob `654b8591a3e2f945007576b8e503eabbd7bf0d6b`): defines `anim_3wayblend` as
+`static ConVar` only when `CLIENT_DLL` or `GAME_DLL` is defined, and as `static ConVarRef` otherwise (with
+`#line 1841` preserving downstream line numbers). Refined with `bIgnoreMissing = true` (`static ConVarRef
+anim_3wayblend( "anim_3wayblend", true );`), matching BOTH retail Linux `GameUI.so` (`_GLOBAL__sub_I_bone_setup.cpp`
+`0x1a65b1`: `movl $0x1, 0x8(%esp)` -> `_ZN9ConVarRefC1EPKcb` `0x2afb40`) and retail Windows `GameUI.dll`
+(`0x100444d0`: `push 1; push "anim_3wayblend"; call ConVarRef::ConVarRef(const char*, bool)` `0x100e0630`).
+
+Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4`):
+- `GameUI.so` `bone_setup.o`: **150 -> 154 / 154 named exact (+4 strict exact, +7,794 B, 100.0% whole TU)**:
+  - `_GLOBAL__sub_I_bone_setup.cpp` (+393 B; without `true`, 385 B vs retail 393 B stayed `named_diff`)
+  - `CalcPoseSingle` (+5,085 B)
+  - `Studio_IKSequenceError` (+1,918 B)
+  - `Studio_FindRandomAttachment` (+398 B)
+- `server_srv.so` `bone_setup.o`: **160 / 160 -> 160 / 160** (**`dis_same sym_same sec_same`**, 102 non-debug sections).
+- `client.so` `bone_setup.o`: **160 / 160 -> 160 / 160** (**`dis_same sym_same sec_same`**, 102 non-debug sections).
+
+0 regressions.
+
+### 130. `public/materialsystem/materialsystem_config.h`: `SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false )` (intake `win-r2-headers-matsys-config-noborder.patch`)
+
+From `bms-win-r2` (`f79ea5856`, blob `20c9a1d955f72ca6db8f222e6a095147feeccd88`): initializes
+`MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER` to `false` in `MaterialSystem_Config_t::MaterialSystem_Config_t()` (right
+after `MATSYS_VIDCFG_FLAGS_VR_MODE`). Fixes `MaterialSystem_Config_t::MaterialSystem_Config_t` on Windows
+(`replay.dll` 1,502/1,502 = 100.0% B) and ALSO improves Linux `replay.so`!
+
+Non-breaking. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `replay.so` `cl_replaymoviemanager.o`: **115 -> 117 / 117 named exact (+2 strict exact, +1,904 B, 100.0% whole TU)**:
+  - `CReplayMovieManager::CReplayMovieManager()` `C1` (+952 B) & `C2` (+952 B).
+- `materialsystem_srv.so`: `cmaterialsystem.o` (790 non-debug sections, `476 / 488`) and `mat_stub.o` (1,681 non-debug
+  sections, `959 / 959`) both **`dis_same sym_same sec_same`**.
+- `engine.so`: `client.o` (114 non-debug sections, `82 / 87`) and `matsys_interface.o` (87 non-debug sections,
+  `63 / 68`) both **`dis_same sym_same sec_same`**.
+- `GameUI.so`: `BasePanel.o` (730 non-debug sections, `271 / 271`), `Options.o` (784 non-debug sections, `133 / 144`),
+  and `OptionsSubVideo.o` (401 non-debug sections, `78 / 82`) all **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+### 131. `public/p4lib/ip4.h`: `IP4` vtable `VP4001` slot order (`SetOpenFileChangeList` slot 46, `SetFileType` slot 47; intake `win-r1-headers-ip4-vtable.patch`)
+
+From `bms-win-r1` (`3358730e5`, blob `0ed29e91e46dcde9322288ee694abd1390909f0a`): moves `SetOpenFileChangeList` from
+slot 21 (`+0x54`) to slot 46 (`+0xb8`, after `GetLastError` at slot 45 / `+0xb4`) and `SetFileType` from slot 45
+(`+0xb4`) to slot 47 (`+0xbc`), matching Black Mesa's `VP4001` interface ABI (Vitaliy's original `VP4001` had
+`SetOpenFileChangeList` appended at the end; SDK 2013 MP's `VP4002` moved it to slot 21 and inserted `SetFileType`
+before `GetFileListUsingClientSpec`).
+
+Confirmed directly against retail Linux `engine.so` `tier2/p4helpers.o` (`0x61ccb0`-`0x61cf10`):
+- `CP4File::Edit()` (`0x61ccb0`, `CP4File` vtable slot 2 at file offset `0xac6770`): calls `IP4` `+0x58` (`OpenFileForEdit`, slot 22; was `+0x5c`).
+- `CP4File::Add()` (`0x61cd00`, `CP4File` vtable slot 3 at file offset `0xac6774`): calls `IP4` `+0x54` (`OpenFileForAdd`, slot 21; was `+0x58`).
+- `CP4File::Revert()` (`0x61cd50`): calls `IP4` `+0x64` (`RevertFile`, slot 25; was `+0x68`).
+- `CP4File::IsFileInPerforce()` (`0x61cda0`): calls `IP4` `+0x7c` (`IsFileInPerforce`, slot 31; was `+0x80`, 75 B -> 72 B).
+- `CP4File::SetFileType(const CUtlString&)` (`0x61cdf0`): calls `IP4` `+0xbc` (`SetFileType`, slot 47; was `+0xb4`).
+- `CP4Factory::SetOpenFileChangeList(const char*)` (`0x61ced0`): calls `IP4` `+0xb8` (`SetOpenFileChangeList`, slot 46; was `+0x54`, 59 B -> 62 B).
+
+Symbols note (`engine.lnx.retail.map.r3f`): `0x61ccb0` (`_ZN7CP4File4EditEv`) and `0x61cd00` (`_ZN7CP4File3AddEv`) are
+swapped in `.r3f` because our old `ip4.h` gave `Add()` `+0x58` (matching retail `Edit()`). Retail's `CP4File` vtable
+at `0xac6768` (`D1=0x61cc40`, `D0=0x61cc70`, `Edit=0x61ccb0`, `Add=0x61cd00`, `Revert=0x61cd50`, `IsFileInPerforce=0x61cda0`,
+`SetFileType=0x61cdf0`) confirms the swap.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `tier2/p4helpers.o` vs retail Linux `engine.so`:
+  - With `.r3f` `Edit`/`Add` swap corrected: **19 -> 25 / 25 named exact (+6 strict exact, +455 B, 100.0% whole TU)**
+    (`CP4File::Edit` 75 B, `CP4File::Add` 75 B, `CP4File::Revert` 75 B, `CP4File::IsFileInPerforce` 72 B,
+    `CP4File::SetFileType` 96 B, `CP4Factory::SetOpenFileChangeList` 62 B).
+  - Raw unfixed `.r3f` map: **20 -> 23 / 25** (+4 exact, -1 false-positive swapped `Add` at `0x61ccb0`).
+  - `tier2_linux32_srv.mak` `p4helpers.o`: identical shift, compiles cleanly.
+- `materialsystem`: `ctexture.o` in both `materialsystem_srv` (`240 / 246`, 333 non-debug sections) and
+  `materialsystem.so` (333 non-debug sections): **`dis_same sym_same sec_same`**.
+- `engine.so`: `cl_texturelistpanel.o` (`173 / 173`, 449 non-debug sections) and `gl_matsysiface.o` (`46 / 48`, 63
+  non-debug sections): **`dis_same sym_same sec_same`** (`engine_srv` does not compile either TU).
+- `launcher.so`: `launcher.o` (`60 / 60`, 133 non-debug sections): **`dis_same sym_same sec_same`**.
+- `matsys_controls`: `mdlpicker.o` (274 non-debug sections): **`dis_same sym_same sec_same`**.
+- `vgui_controls`: `FileOpenStateMachine.o`, `PerforceFileExplorer.o`, `PerforceFileList.o`, `perforcefilelistframe.o`
+  all compile cleanly with updated `IP4` vtable offsets (not linked into any retail Linux `.so`).
+
+0 regressions.
+
+### 132. `public/builddisp.cpp`: duplicate `m_Alphas[i] = tmpAlphas[i];` in `CCoreDispSurface::AdjustSurfPointData` (intake `win-r2-headers-builddisp-adjustsurf.patch`)
+
+From `bms-win-r2` (`45fd50bf8`, blob `4bd11f6d57429f61c44c2c3ecb7b18642b939cac`): adds the duplicate
+`m_Alphas[i] = tmpAlphas[i];` line in `CCoreDispSurface::AdjustSurfPointData` (line 408, inside `#pragma optimize( "g", off )`
+from lines 176-2262). Under MSVC with global optimizations disabled, this emits the second store present in retail
+Windows `engine.dll` (+1,305 B exact). Landed unguarded because GCC 4.8 ignores `#pragma optimize( "g", off )` and
+eliminates the redundant store, producing byte-identical Linux objects.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/er3`):
+- `engine_srv.so` `builddisp.o`: **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `engine.so` `builddisp.o` (`.r3f`): **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `client.so` and `server_srv.so` do not compile `public/builddisp.cpp` (only `engine` builds it on Linux; `hammer_dll`,
+  `vbsp`, and `vrad_dll` also compile it on Windows).
+
+0 regressions.
+
+### 133. `public/saverestoretypes.h`: SDK 2013 MP `CSaveRestoreSegment::_rotr` loop on non-Windows (intake `server-r2-saverestoretypes-rotr.patch`)
+
+From `bms-server-r2` (`6d79347e2`, blob `7227a8123bbb680244e1bbb2d8d82d781f07dd58`): restores the SDK 2013 MP (`0d8dceea`)
+`#ifndef _WIN32` `#undef _rotr` member `CSaveRestoreSegment::_rotr( unsigned val, int shift )` loop in `public/saverestoretypes.h`,
+dropping `<x86intrin.h>`, the Clang fallback `_rotr`, and `COMPILE_TIME_ASSERT( sizeof( unsigned int ) == 4 );` in `HashString`.
+Windows (`_WIN32`) still uses MSVC's `_rotr` intrinsic untouched.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `server_srv.so` `saverestore.o`:
+  - With `bms-server-r2 6d79347e2` `game/shared/saverestore.cpp`: **203 -> 206 / 209 (+3 net strict exact, +6 -3, +799 B,
+    41,973 -> 42,772 / 43,921 B, 95.7% -> 97.4%)**. Gained all 6 prior misses (`CSave::WriteHeader` 336 B, `CRestore::ReadFields`
+    864 B, `CRestore::ReadInterval` 235 B, `CRestore::ReadQuaternion` 227 B, `CRestore::ReadFloat` 179 B, `CRestore::ReadShort` 227 B);
+    3 unit-size inline-budget shifts (`CSaveRestoreBlockSet::WriteSaveHeaders` 791 -> 783 B with out-of-line
+    `CUtlMemory<SaveRestoreBlockHeader_t>::Purge` 75 B, `CRestore::ReadVector` 243 -> 187 B, `CRestore::ReadInt` 235 -> 179 B).
+  - With `snap/int4` `game/shared/saverestore.cpp`: **202 -> 205 / 209 (+3 net strict exact, +6 -3, +799 B, 93.9% -> 95.7%)** (same 6 gained, same 3 unit-size shifts).
+- `client.so` `saverestore.o` (`snap/int4`, `.r3f`): **291 -> 296 / 307 (+5 strict exact, -0, +3,077 B, 35,621 -> 38,698 / 39,787 B,
+  88.8% -> 97.3%)** — bonus win! Gained: `CSave::WriteHeader` (336 B), `CSave::WriteGameField` (789 B), `CRestore::ReadFields`
+  (864 B), `CRestore::ReadString` (176 B), `CRestore::ReadGameField` (912 B).
+- All other `saverestoretypes.h` includers tested across all 4 modules are **`dis_same sym_same sec_same`** (0 regressions):
+  - `engine_srv.so` (`snap/er3`): `host.o` (50 non-debug secs), `sv_main.o` (280 secs) (`engine_srv` does not compile `host_saverestore.cpp`).
+  - `engine.so` (`snap/er3`): `host_saverestore.o` (416 secs), `host.o` (241 secs), `sv_main.o` (292 secs).
+  - `server_srv.so` (`snap/int4`): `saverestore_gamedll.o` (23 secs), `physics_saverestore.o` (337 secs), `triggers.o` (1,358 secs), `gameinterface.o` (608 secs).
+  - `client.so` (`snap/int4`): `cdll_client_int.o` (408 secs), `physics_saverestore.o` (461 secs), `view_effects.o` (295 secs).
+
+0 regressions across non-`saverestore` callers; **+8 net strict exact (+3,876 B)** across `server_srv.so` and `client.so`.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
