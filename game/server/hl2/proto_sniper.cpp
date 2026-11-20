@@ -644,7 +644,7 @@ void CProtoSniper::LaserOn( const Vector &vecTarget, const Vector &vecDeviance )
 	if (!m_pBeam)
 	{
 		m_pBeam = CBeam::BeamCreate( "sprites/redlaserbeam.vmt", 1.0f );
-		m_pBeam->SetColor( 0, 100, 255 );
+		m_pBeam->SetColor( 255, 10, 0 );
 	}
 	else
 	{
@@ -1870,7 +1870,7 @@ void CProtoSniper::ScopeGlint()
 	data.m_vOrigin = GetAbsOrigin();
 	data.m_vNormal = vec3_origin;
 	data.m_vAngles = vec3_angle;
-	data.m_nColor = COMMAND_POINT_BLUE;
+	data.m_nColor = COMMAND_POINT_RED;
 
 	DispatchEffect( "CommandPointer", data );
 }
@@ -3222,7 +3222,7 @@ void CSniperBullet::BulletThink( void )
 				//Msg("-");
 				vecCursor += m_vecDir * STEP_SIZE;
 
-				if( UTIL_PointContents( vecCursor ) != CONTENTS_SOLID )
+				if( UTIL_PointContents( vecCursor, MASK_SOLID ) != CONTENTS_SOLID )
 				{
 					// Passed out of a solid! 
 					SetAbsOrigin( vecCursor );

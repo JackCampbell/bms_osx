@@ -17,6 +17,11 @@ for f in "$@"; do
   c=${c//@OBJ@//workspace/src/$b.o}
   echo "( $c ${EXTRA:-} > /workspace/src/$b.err 2>&1 || echo FAIL $rel )" >> "$script"
 done
-docker run --rm --cpus ${CPUS:-2} --name bms-cbw3-model-$$ --platform linux/amd64 -v "$TREE":/workspace/src "$IMAGE" \
+I386AS=${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}
+FA_ARGS=()
+if [ "${FASTAS:-0}" = "1" ]; then
+  FA_ARGS=(-v "$I386AS:/i386as:ro" -e COMPILER_PATH=/i386as)
+fi
+docker run --rm --cpus ${CPUS:-2} --name bms-cbw3-model-$$ --platform linux/amd64 -v "$TREE":/workspace/src "${FA_ARGS[@]}" "$IMAGE" \
   bash -c "cat /workspace/src/${script#$TREE/} | xargs -d '\n' -P ${JOBS:-2} -I{} bash -c '{}'"
 rm -f "$script"

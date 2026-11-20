@@ -115,7 +115,7 @@ dynpitchvol_t rgdpvpreset[CDPVPRESETMAX] =
 
 BEGIN_DATADESC( CAmbientGeneric )
 
-	DEFINE_KEYFIELD( m_iszSound, FIELD_SOUNDNAME, "message" ),
+	DEFINE_FIELD( m_iszSound, FIELD_SOUNDNAME ),
 	DEFINE_KEYFIELD( m_radius,			FIELD_FLOAT, "radius" ),
 	DEFINE_KEYFIELD( m_sSourceEntName,	FIELD_STRING, "SourceEntityName" ),
 	// recomputed in Activate()
@@ -126,7 +126,7 @@ BEGIN_DATADESC( CAmbientGeneric )
 	DEFINE_FIELD( m_fActive, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_fLooping, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_iSoundLevel, FIELD_INTEGER ),
-
+	DEFINE_FIELD( m_bDontModifyPitchVolOnSpawn, FIELD_BOOLEAN ),
 	// HACKHACK - This is not really in the spirit of the save/restore design, but save this
 	// out as a binary data block.  If the dynpitchvol_t is changed, old saved games will NOT
 	// load these correctly, so bump the save/restore version if you change the size of the struct
@@ -1351,7 +1351,7 @@ void UTIL_RestartAmbientSounds( void )
 	{
 		if ( pAmbient->m_fActive )
 		{
-			if ( V_strstr( pAmbient->m_szSoundFile, "mp3" ) )
+			if ( V_strstr( pAmbient->m_szSoundFile, "ogg" ) )
 			{
 				pAmbient->SendSound( SND_CHANGE_VOL ); // fake a change, so we don't create 2 sounds
 			}

@@ -1898,7 +1898,7 @@ void CBaseCombatCharacter::Weapon_Drop( CBaseCombatWeapon *pWeapon, const Vector
 	{
 		Vector vThrowPos = Weapon_ShootPosition() - Vector(0,0,12);
 
-		if( UTIL_PointContents(vThrowPos) & CONTENTS_SOLID )
+		if( UTIL_PointContents(vThrowPos, CONTENTS_SOLID) & CONTENTS_SOLID )
 		{
 			Msg("Weapon spawning in solid!\n");
 		}
@@ -2054,7 +2054,8 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 	// ----------------------
 	// If default ammo given is greater than clip
 	// size, fill clips and give extra ammo
-	if ( pWeapon->GetMaxClip1() != -1 && pWeapon->GetDefaultClip1() > pWeapon->GetMaxClip1() )
+	if ( pWeapon->GetMaxClip1() != -1 )
+	if ( pWeapon->GetDefaultClip1() > pWeapon->GetMaxClip1() )
 	{
 		pWeapon->m_iClip1 = pWeapon->GetMaxClip1();
 		GiveAmmo( (pWeapon->GetDefaultClip1() - pWeapon->GetMaxClip1()), pWeapon->m_iPrimaryAmmoType, bSuppressSound ); 
@@ -2069,7 +2070,8 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 	// ----------------------
 	//  Give Secondary Ammo
 	// ----------------------
-	if ( pWeapon->GetMaxClip2() != -1 && pWeapon->GetDefaultClip2() > pWeapon->GetMaxClip2() )
+	if ( pWeapon->GetMaxClip2() != -1 )
+	if ( pWeapon->GetDefaultClip2() > pWeapon->GetMaxClip2() )
 	{
 		pWeapon->m_iClip2 = pWeapon->GetMaxClip2();
 		GiveAmmo( (pWeapon->GetDefaultClip2() - pWeapon->GetMaxClip2()), pWeapon->m_iSecondaryAmmoType, bSuppressSound ); 

@@ -252,7 +252,7 @@ public:
 	void ViewDrawFade( byte *color, IMaterial* pMaterial );
 
 	IWorldRenderList * CreateWorldList();
-	void BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, bool bShadowDepth, float *pWaterReflectionHeight );
+	void BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, int nDepthMode, float *pWaterReflectionHeight );
 	void DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pList, unsigned long flags, float waterZAdjust );
 
 	void DrawSceneBegin( void );
@@ -414,6 +414,8 @@ void CRender::FrameEnd( void )
 	}
 
 	g_pStudioRender->EndFrame();
+
+	g_LightmapTransformList.RemoveAll();
 }
 
 
@@ -765,26 +767,12 @@ void CRender::SetMainView( const Vector &vecOrigin, const QAngle &angles )
 CUtlVector<LightmapUpdateInfo_t> g_LightmapUpdateList;
 CUtlVector<LightmapTransformInfo_t> g_LightmapTransformList;
 
-int __cdecl LightmapPageCompareFunc( const void *pElem0, const void *pElem1 )
-{
-	const LightmapUpdateInfo_t *pSurf0 = (const LightmapUpdateInfo_t *)pElem0;
-	const LightmapUpdateInfo_t *pSurf1 = (const LightmapUpdateInfo_t *)pElem1;
-	int page0 = materialSortInfoArray[MSurf_MaterialSortID( (pSurf0->m_SurfHandle) )].lightmapPageID;
-	int page1 = materialSortInfoArray[MSurf_MaterialSortID( (pSurf1->m_SurfHandle) )].lightmapPageID;
-	return page0 - page1;
-}
-
 void CRender::BeginUpdateLightmaps( void )
 {
 	if ( ++m_iLightmapUpdateDepth  == 1)
 	{
 		Assert( g_LightmapUpdateList.Count() == 0 );
 		materials->BeginUpdateLightmaps();
-		// UNDONE: Move this to an init or constructor?
-		g_LightmapTransformList.RemoveAll();
-		int index = g_LightmapTransformList.AddToTail();
-		g_LightmapTransformList[index].pModel = host_state.worldmodel;
-		SetIdentityMatrix( g_LightmapTransformList[index].xform );
 	}
 }
 
@@ -796,7 +784,9 @@ void CRender::UpdateBrushModelLightmap( model_t *model, IClientRenderable *pRend
 		return;
 
 	R_MarkDlightsOnBrushModel( model, pRenderable );
-	if ( model->flags & MODELFLAG_HAS_DLIGHT )
+	bool bLightingChanged = Mod_NeedsLightstyleUpdate( model );
+
+	if ( (model->flags & MODELFLAG_HAS_DLIGHT) || bLightingChanged )
 	{
 		int transformIndex = g_LightmapTransformList.AddToTail();
 		LightmapTransformInfo_t &transform = g_LightmapTransformList[transformIndex];
@@ -808,17 +798,21 @@ void CRender::UpdateBrushModelLightmap( model_t *model, IClientRenderable *pRend
 		{
 			if ( MSurf_Flags(surfID) & (SURFDRAW_HASDLIGHT|SURFDRAW_HASLIGHTSYTLES) )
 			{
-				LightmapUpdateInfo_t tmp;
-				tmp.m_SurfHandle = surfID;
-				tmp.transformIndex = transformIndex;
-				g_LightmapUpdateList.AddToTail( tmp );
-				bLight = true;
+				R_CheckForLightmapUpdates( surfID, transformIndex );
+				if ( MSurf_Flags(surfID) & SURFDRAW_HASDLIGHT )
+				{
+					bLight = true;
+				}
 			}
 		}
 		if ( !bLight )
 		{
 			model->flags &= ~MODELFLAG_HAS_DLIGHT; // don't need to check again unless a dlight hits us
 		}
+	}
+	if ( bLightingChanged )
+	{
+		model->brush.nLightstyleLastComputedFrame = r_framecount;
 	}
 }
 
@@ -830,38 +824,17 @@ void CRender::EndUpdateLightmaps( void )
 		VPROF_BUDGET( "EndUpdateLightmaps", VPROF_BUDGETGROUP_DLIGHT_RENDERING );
 		if ( g_LightmapUpdateList.Count() && r_dynamiclighting.GetBool() && !r_unloadlightmaps.GetBool() )
 		{
-			CMatRenderContextPtr pRenderContext( materials );
-			ICallQueue *pCallQueue = pRenderContext->GetCallQueue();
-			dlight_t *pLights = &cl_dlights[0];
-			// only do the copy when there are valid dlights to process and threading is on
-			if ( g_bActiveDlights && pCallQueue )
-			{
-				// keep a copy of the current dlight state around for the thread to work on 
-				// in parallel.  This way the main thread can continue to modify this state without
-				// generating any bad results
-				static dlight_t threadDlights[MAX_DLIGHTS*2];
-				static int threadFrameCount = 0;
-				pLights = &threadDlights[MAX_DLIGHTS*threadFrameCount];
-				Q_memcpy( pLights, cl_dlights, sizeof(dlight_t) * MAX_DLIGHTS );
-				threadFrameCount = (threadFrameCount+1) & 1;
-			}
-
-			qsort( g_LightmapUpdateList.Base(), g_LightmapUpdateList.Count(), sizeof(g_LightmapUpdateList.Element(0)), LightmapPageCompareFunc );
-			int i;
-			for ( i = g_LightmapUpdateList.Count()-1; i >= 0; --i )
-			{
-				const LightmapUpdateInfo_t &lightmapUpdateInfo = g_LightmapUpdateList.Element(i);
-				// a surface can get queued more than once if it's visible in multiple views (e.g. water reflection can do this)
-				// so check frame to make sure we only recompute once
-				if ( SurfaceLighting(lightmapUpdateInfo.m_SurfHandle)->m_nLastComputedFrame != r_framecount )
-				{
-					R_RenderDynamicLightmaps( pLights, pCallQueue, lightmapUpdateInfo.m_SurfHandle, g_LightmapTransformList[lightmapUpdateInfo.transformIndex].xform );
-				}
-			}
+			VPROF_("R_BuildLightmapUpdateList", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
+			R_BuildLightmapUpdateList();
 		}
-		materials->EndUpdateLightmaps();
-		g_LightmapUpdateList.RemoveAll();
-		g_LightmapTransformList.RemoveAll();
+		{
+			VPROF_("materials_EndUpdateLightmaps", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
+			materials->EndUpdateLightmaps();
+		}
+		{
+			g_LightmapUpdateList.RemoveAll();
+			VPROF_("lightmap_RemoveAll", 1, VPROF_BUDGETGROUP_DLIGHT_RENDERING, false, 0);
+		}
 	}
 }
 	
@@ -1085,26 +1058,6 @@ void CRender::ExtractMatrices( void )
 	m_matrixWorldToScreen = m_ViewStack.Top().m_matrixWorldToScreen;
 }
 
-void ComputeViewMatrix( VMatrix *pViewMatrix, const Vector &origin, const QAngle &angles )
-{
-	static VMatrix baseRotation;
-	static bool bDidInit;
-
-	if ( !bDidInit )
-	{
-		MatrixBuildRotationAboutAxis( baseRotation, Vector( 1, 0, 0 ), -90 );
-		MatrixRotate( baseRotation, Vector( 0, 0, 1 ), 90 );
-		bDidInit = true;
-	}
-
-	*pViewMatrix = baseRotation;
-	MatrixRotate( *pViewMatrix, Vector( 1, 0, 0 ), -angles[2] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 1, 0 ), -angles[0] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 0, 1 ), -angles[1] );
-
-	MatrixTranslate( *pViewMatrix, -origin );
-}
-
 void CRender::SetViewport( int x, int y, int w, int h )
 {
 	int	x2, y2;
@@ -1235,19 +1188,19 @@ IWorldRenderList * CRender::CreateWorldList()
 
 
 // JasonM TODO: optimize in the case of shadow depth mapping (i.e. don't update lightmaps)
-void CRender::BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, bool bShadowDepth, float *pWaterReflectionHeight )
+void CRender::BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceViewLeaf, const VisOverrideData_t* pVisData, int nDepthMode, float *pWaterReflectionHeight )
 {
 	Assert( pList );
 	Assert( m_iLightmapUpdateDepth > 0 || g_LightmapUpdateList.Count() == 0 );
 
-	if ( !bShadowDepth )
+	if ( !nDepthMode )
 	{
 		BeginUpdateLightmaps();
 	}
 
-	R_BuildWorldLists( pList, pInfo, iForceViewLeaf, pVisData, bShadowDepth, pWaterReflectionHeight );
+	R_BuildWorldLists( pList, pInfo, iForceViewLeaf, pVisData, nDepthMode, pWaterReflectionHeight );
 
-	if ( !bShadowDepth )
+	if ( !nDepthMode )
 	{
 		EndUpdateLightmaps();
 	}

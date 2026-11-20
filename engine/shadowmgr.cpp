@@ -3523,11 +3523,11 @@ void CShadowMgr::RenderFlashlights( bool bDoMasking, const VMatrix* pModelToWorl
 		 }
 	}
 
-	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
-	pRenderContext->SetFlashlightMode( false );
-
 	// Turn off stencil masking
 	DisableStencilAndScissorMasking( pRenderContext );
+
+	// Tell the materialsystem that we are finished drawing additive flashlight lighting.
+	pRenderContext->SetFlashlightMode( false );
 #endif
 }
 

@@ -959,6 +959,9 @@ void CPhysExplosion::Explode( CBaseEntity *pActivator, CBaseEntity *pCaller )
 	// UNDONE: Try tracing world-only?
 	while ((pEntity = FindEntity( pEntity, pActivator, pCaller )) != NULL)
 	{
+		if ( pEntity->entindex() == m_iIgnoredEntity )
+			continue;
+#line 962
 		// UNDONE: Ask the object if it should get force if it's not MOVETYPE_VPHYSICS?
 		if ( pEntity->m_takedamage != DAMAGE_NO && (pEntity->GetMoveType() == MOVETYPE_VPHYSICS || (pEntity->VPhysicsGetObject() /*&& !pEntity->IsPlayer()*/)) )
 		{

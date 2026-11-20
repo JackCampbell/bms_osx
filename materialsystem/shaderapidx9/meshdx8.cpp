@@ -2989,7 +2989,7 @@ bool CMeshDX8::IsValidVertexFormat( VertexFormat_t vertexFormat )
 		// the material format should match the vertex usage, unless another format is passed in
 		if ( vertexFormat == VERTEX_FORMAT_INVALID )
 		{
-			vertexFormat = pMaterial->GetVertexUsage() & ~( VERTEX_FORMAT_VERTEX_SHADER | VERTEX_FORMAT_USE_EXACT_FORMAT );
+			vertexFormat = pMaterial->GetVertexUsage() & ~( VERTEX_FORMAT_VERTEX_SHADER | VERTEX_FORMAT_USE_EXACT_FORMAT | VERTEX_FORMAT_PAD_POS_NORM );
 
 			// Blat out unused fields
 			vertexFormat &= ~g_MeshMgr.UnusedVertexFields();
@@ -3004,7 +3004,7 @@ bool CMeshDX8::IsValidVertexFormat( VertexFormat_t vertexFormat )
 		}
 		else
 		{
-			vertexFormat &= ~( VERTEX_FORMAT_VERTEX_SHADER | VERTEX_FORMAT_USE_EXACT_FORMAT );
+			vertexFormat &= ~( VERTEX_FORMAT_VERTEX_SHADER | VERTEX_FORMAT_USE_EXACT_FORMAT | VERTEX_FORMAT_PAD_POS_NORM );
 		}
 
 		bool bIsValid = (( VERTEX_FORMAT_FIELD_MASK & vertexFormat ) & ( VERTEX_FORMAT_FIELD_MASK & ~m_VertexFormat )) == 0;
@@ -3030,6 +3030,7 @@ bool CMeshDX8::IsValidVertexFormat( VertexFormat_t vertexFormat )
 		}
 
 		bIsValid = bIsValid && UserDataSize( m_VertexFormat ) >= UserDataSize( vertexFormat );
+		bIsValid = bIsValid && NumTextureCoordinates( m_VertexFormat ) >= NumTextureCoordinates( vertexFormat );
 
 		for ( int i=0; i < VERTEX_MAX_TEXTURE_COORDINATES; i++ )
 		{
@@ -3096,14 +3097,21 @@ void CMeshDX8::SetVertexIDStreamState()
 			Assert( !g_pShaderAPI->IsHWMorphingEnabled() || !m_pVertexBuffer->IsDynamic() );
 
 			CVertexBuffer *pVertexIDBuffer = g_MeshMgr.GetVertexIDBuffer( );
-			RECORD_COMMAND( DX8_SET_STREAM_SOURCE, 4 );
-			RECORD_INT( pVertexIDBuffer->UID() );
-			RECORD_INT( 3 );
-			RECORD_INT( 0 );
-			RECORD_INT( pVertexIDBuffer->VertexSize() );
+			if ( pVertexIDBuffer )
+			{
+				RECORD_COMMAND( DX8_SET_STREAM_SOURCE, 4 );
+				RECORD_INT( pVertexIDBuffer->UID() );
+				RECORD_INT( 3 );
+				RECORD_INT( 0 );
+				RECORD_INT( pVertexIDBuffer->VertexSize() );
 
-			D3DSetStreamSource( 3, pVertexIDBuffer->GetInterface(), 0, pVertexIDBuffer->VertexSize() );
-			pVertexIDBuffer->HandlePerFrameTextureStats( ShaderAPI()->GetCurrentFrameCounter() );
+				D3DSetStreamSource( 3, pVertexIDBuffer->GetInterface(), 0, pVertexIDBuffer->VertexSize() );
+				pVertexIDBuffer->HandlePerFrameTextureStats( ShaderAPI()->GetCurrentFrameCounter() );
+			}
+			else
+			{
+				bUsingVertexID = false;
+			}
 		}
 		else
 		{
@@ -3566,6 +3574,8 @@ void CDynamicMeshDX8::SetVertexFormat( VertexFormat_t format )
 		Assert( 0 );
 		format &= ~VERTEX_FORMAT_COMPRESSED;
 	}
+
+	format &= ~VERTEX_FORMAT_PAD_POS_NORM;
 
 	if ((format != m_VertexFormat) || m_VertexOverride || m_IndexOverride)
 	{

@@ -1190,11 +1190,11 @@ void CBaseEntity::EmitSoundVol( const char *soundname, float flVolume, float sou
 
 	EmitSound_t params;
 	params.m_pSoundName = soundname;
-	params.m_flVolume = flVolume;
-	params.m_nFlags = SND_CHANGE_VOL;
 	params.m_flSoundTime = soundtime;
 	params.m_pflSoundDuration = duration;
 	params.m_bWarnOnDirectWaveReference = true;
+	params.m_flVolume = flVolume;
+	params.m_nFlags = SND_CHANGE_VOL;
 
 	EmitSound( filter, entindex(), params );
 }
@@ -1566,21 +1566,15 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 
 bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
 {
-	const char *pszFile;
 	switch ( iTeam )
 	{
 	case FIRST_GAME_TEAM:
-		pszFile = bm_marine_announcer.GetString();
-		break;
+		return LoadVoicePack( bm_marine_announcer.GetString() );
 	case FIRST_GAME_TEAM + 1:
-		pszFile = bm_scientist_announcer.GetString();
-		break;
+		return LoadVoicePack( bm_scientist_announcer.GetString() );
 	default:
-		pszFile = bm_killstreaks_voice_pack_file.GetString();
-		break;
+		return LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() );
 	}
-
-	return LoadVoicePack( pszFile );
 }
 #line 1493
 #endif

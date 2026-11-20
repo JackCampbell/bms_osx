@@ -949,7 +949,7 @@ void CPropVehicleDriveable::VPhysicsCollision( int index, gamevcollisionevent_t 
 		Vector damagePos;
 		pEvent->pInternalData->GetContactPoint( damagePos );
 		Vector damageForce = pEvent->postVelocity[index] * pEvent->pObjects[index]->GetMass();
-		CTakeDamageInfo info( this, GetDriver(), damageForce, damagePos, flDamage, (damageType|DMG_VEHICLE) );
+		CTakeDamageInfo info( this, GetDriver(), damageForce, damagePos, flDamage, (damageType|DMG_CRUSH) );
 		GetDriver()->TakeDamage( info );
 	}
 }
@@ -964,6 +964,7 @@ int CPropVehicleDriveable::VPhysicsGetObjectList( IPhysicsObject **pList, int li
 //-----------------------------------------------------------------------------
 void CPropVehicleDriveable::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
+#if 0
 	// If we've just been zapped by the physcannon, try and right ourselves
 	if ( info.GetDamageType() & DMG_PHYSGUN )
 	{
@@ -1005,7 +1006,8 @@ void CPropVehicleDriveable::TraceAttack( const CTakeDamageInfo &info, const Vect
 #endif // HL2_EPISODIC
 
 	}
-
+#endif
+#line 1009
 	BaseClass::TraceAttack( info, vecDir, ptr, pAccumulator );
 }
 
@@ -1269,7 +1271,7 @@ void CFourWheelServerVehicle::NPC_SetDriver( CNPC_VehicleDriver *pDriver )
 void CFourWheelServerVehicle::NPC_DriveVehicle( void )
 {
 
-#ifdef HL2_DLL
+#if 0 // HL2_DLL
 	if ( g_debug_vehicledriver.GetInt() )
 	{
 		if ( m_nNPCButtons )

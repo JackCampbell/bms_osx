@@ -15,8 +15,8 @@
 
 class IMaterial;
 
-// Half size of a marker sprite in world units (8).
-extern float g_flPlayerMarkerSize;
+// Half size of a marker sprite in world units (8); the voice head-label icon size (voice_status.cpp).
+extern float g_flHeadIconSize;
 
 class CDominationMarker : CAutoGameSystem
 {

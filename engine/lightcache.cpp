@@ -1307,10 +1307,11 @@ static void	AddWorldLightToLightCube( dworldlight_t* pWorldLight,
 //-----------------------------------------------------------------------------
 // Adds a world light to the ambient cube
 //-----------------------------------------------------------------------------
-void AddWorldLightToAmbientCube( dworldlight_t* pWorldLight, const Vector &vecLightingOrigin, AmbientCube_t &ambientCube )
+void AddWorldLightToAmbientCube( dworldlight_t* pWorldLight, const Vector &vecLightingOrigin, AmbientCube_t &ambientCube, bool bNoLightCull )
 {
+	int nFlags = bNoLightCull ? ( LIGHT_NO_RADIUS_CHECK | LIGHT_NO_OCCLUSION_CHECK ) : 0;
 	Vector vecDirection;
-	float ratio = LightIntensityAndDirectionAtPoint( pWorldLight, NULL, vecLightingOrigin, 0, NULL, &vecDirection );
+	float ratio = LightIntensityAndDirectionAtPoint( pWorldLight, NULL, vecLightingOrigin, nFlags, NULL, &vecDirection );
 	float angularRatio = Engine_WorldLightAngle( pWorldLight, pWorldLight->normal, vecDirection, vecDirection );
 	AddWorldLightToLightCube( pWorldLight, ambientCube, vecDirection, ratio * angularRatio );
 }
