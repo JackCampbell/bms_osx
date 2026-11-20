@@ -20,11 +20,15 @@ for g in "${groups[@]}"; do
     ded)
       "$B/dedicated/report_dedicated.sh" "$V" | tail -n +1 | grep -E "^objects|^ *component|^ *dedicated|^ *filesystem|^ *valve_crypto|^ *tier0" 
       "$PY" "$B/linux/summarize.py" "$RES/${V}_dedicated.json" | tail -1
+      for m in dedicated_main; do
+        [ -d "$L/$m/obj_$V" ] && echo "$m: $(ls "$L/$m/obj_$V"/*.o | wc -l) objects"
+      done ;;
+    client)
       for m in launcher filesystem_stdio; do
-        echo "-- $m.so (retail-side, symbol-port names)"
-        "$B/dedicated/report_stripped.sh" $m "$V" | grep -E "^ *(component|launcher|filesystem|valve_crypto) "
+        echo "-- $m.so (strict + .r3c map)"
+        "$B/dedicated/report_stripped.sh" $m "$V" | grep -E "^objects|^ *(component|launcher|filesystem|valve_crypto) "
       done
-      for m in dedicated_main launcher_main; do
+      for m in launcher_main; do
         [ -d "$L/$m/obj_$V" ] && echo "$m: $(ls "$L/$m/obj_$V"/*.o | wc -l) objects"
       done ;;
     phys)
