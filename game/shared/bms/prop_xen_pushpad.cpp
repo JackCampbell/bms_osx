@@ -125,17 +125,21 @@ void CPropXenPushPad::Spawn( void )
 	m_hTarget = gEntList.FindEntityByName( NULL, STRING( m_sTarget ), NULL, this );
 
 	CBaseEntity *pTarget = m_hTarget;
-	if ( pTarget && g_pGameRules->IsMultiplayer() )
+	if ( pTarget )
 	{
-		if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
+			if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+			{
+				pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
 
-			const char *pszName = STRING( GetEntityName() );
-			const char *pszTargetName = STRING( pTarget->GetEntityName() );
-			Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+				const char *pszName = STRING( GetEntityName() );
+				const char *pszTargetName = STRING( pTarget->GetEntityName() );
+				Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+			}
 		}
 	}
+#line 139
 
 	m_pPhysExplosion = CBaseEntity::CreateNoSpawn( "env_physexplosion", GetAbsOrigin() + Vector( 0, 0, 24 ), GetAbsAngles(), this );
 	if ( m_pPhysExplosion )
@@ -237,9 +241,9 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 		pPhysics->SetDamping( &flDrag, &flDrag );
 
 		AngularImpulse angVelocity;
-		angVelocity.x = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
-		angVelocity.y = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
-		angVelocity.z = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
+		angVelocity.x = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
+		angVelocity.y = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
+		angVelocity.z = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
 		pPhysics->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
 
 		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( pOther );
