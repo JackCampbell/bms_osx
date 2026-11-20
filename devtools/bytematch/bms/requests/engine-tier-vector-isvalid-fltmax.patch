@@ -1,0 +1,13 @@
+diff --git a/public/mathlib/vector.h b/public/mathlib/vector.h
+index d0594f9a9..dcb48e4f8 100644
+--- a/public/mathlib/vector.h
++++ b/public/mathlib/vector.h
+@@ -634,7 +634,7 @@ inline const Vector2D& Vector::AsVector2D() const
+ 
+ inline bool Vector::IsValid() const
+ {
+-	return IsFinite(x) && IsFinite(y) && IsFinite(z);
++	return ( IsFinite(x) && IsFinite(y) && IsFinite(z) ) & !( *this == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) );
+ }
+ 
+ //-----------------------------------------------------------------------------
