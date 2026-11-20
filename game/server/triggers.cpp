@@ -1248,8 +1248,8 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 			if (m_flLookTimeTotal == -1)
 			{
 				m_flLookTimeLast	= gpGlobals->curtime;
-				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeTotal	= 0;
+				m_flLastTime_OnNotLooking_Triggered = -1;
 			}
 			else
 			{
