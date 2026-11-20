@@ -665,32 +665,33 @@ void CXenHealingPylon::InternalStateCodeThink( void )
 			return;
 		}
 	}
-	else if ( m_iStateCurrent == PYLON_STATE_DYING )
+
+	if ( m_iStateCurrent == PYLON_STATE_DYING )
 	{
-		float flFade = clamp( 1.0f - GetCycle(), 0.0f, 1.0f );
+		float flFade = Max( Min( 1.0f - GetCycle(), 1.0f ), 0.0f );
 		SetRenderMode( kRenderTransColor );
 		SetRenderColorA( flFade * flFade * 255.0f );
 	}
 
-	if ( IsSequenceFinished() )
+	if ( !IsSequenceFinished() )
+		return;
+
+	switch ( m_iStateCurrent )
 	{
-		switch ( m_iStateCurrent )
-		{
-		case PYLON_STATE_OPENING:
-			GotoState( PYLON_STATE_OPENED );
-			break;
+	case PYLON_STATE_CLOSING:
+		GotoState( PYLON_STATE_CLOSED );
+		break;
 
-		case PYLON_STATE_CLOSING:
-			GotoState( PYLON_STATE_CLOSED );
-			break;
+	case PYLON_STATE_DYING:
+		GotoState( PYLON_STATE_DIED );
+		break;
 
-		case PYLON_STATE_DYING:
-			GotoState( PYLON_STATE_DIED );
-			break;
+	case PYLON_STATE_OPENING:
+		GotoState( PYLON_STATE_OPENED );
+		break;
 
-		default:
-			break;
-		}
+	default:
+		break;
 	}
 }
 
