@@ -4020,9 +4020,10 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 
 	if ( GetEnemy() )
 	{
-		Vector vecEnemyOrigin = GetEnemy()->GetAbsOrigin();
+		Vector vecEnemyOrigin;
+		VectorCopy( GetEnemy()->GetAbsOrigin(), vecEnemyOrigin );
 		Vector vecLead = vecEnemyPredicted;
-		Vector vecDir = vecLead + GetEnemy()->BodyTarget( vecPredicted, true ) - vecSrc - vecEnemyOrigin;
+		Vector vecDir = vecLead + GetEnemy()->BodyTarget( vecPredicted, true ) - vecEnemyOrigin - vecSrc;
 		VectorNormalize( vecDir );
 		vecDir += RandomVector( -5.0625f, 5.0625f );
 
