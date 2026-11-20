@@ -359,14 +359,16 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		return;
 	}
 
-	vecPosition = GetDesiredPosition() - GetAbsOrigin();
-	float flDistToDesiredPosition = vecPosition.Length();
+	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
+	float flDistToDesiredPosition = sqrtf( vecPosition.LengthSqr() );
 
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
-		float flCurrentSpeed = GetAbsVelocity().Length();
-		float flMaxSpeed = Min( flCurrentSpeed + GetMaxAngularAccel().Length(), flSpeed );
+		const Vector &vVel = GetAbsVelocity();
+		float flCurrentSpeed = sqrtf( vVel.x * vVel.x + vVel.z * vVel.z + vVel.y * vVel.y );
+		const Vector &vAcc = GetMaxAngularAccel();
+		float flMaxSpeed = Min( flCurrentSpeed + sqrtf( vAcc.x * vAcc.x + vAcc.z * vAcc.z + vAcc.y * vAcc.y ), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
