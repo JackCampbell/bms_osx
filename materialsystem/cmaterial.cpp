@@ -1151,6 +1151,10 @@ bool CMaterial::ParseMaterialFlag( KeyValues* pParseValue, IMaterialVar* pFlagVa
 
 
 ConVar mat_reduceparticles( "mat_reduceparticles",  "0", FCVAR_ALLOWED_IN_COMPETITIVE );
+ConVar mat_forcebumpmap( "mat_forcebumpmap", "1", FCVAR_INTERNAL_USE );
+ConVar mat_lateenvmapvalidation( "mat_lateenvmapvalidation", "0", FCVAR_INTERNAL_USE );
+ConVar mat_forcebumpmap_lightmapped( "mat_forcebumpmap_lightmapped", "0", FCVAR_INTERNAL_USE );
+ConVar mat_forcebumpmap_vertexlit( "mat_forcebumpmap_vertexlit", "1", FCVAR_INTERNAL_USE );
 
 bool CMaterial::ShouldSkipVar( KeyValues *pVar, bool *pWasConditional )
 {
@@ -3514,6 +3518,89 @@ void ExpandPatchFile( KeyValues& keyValues, KeyValues &patchKeyValues, const cha
 		ApplyPatchKeyValues( *pNonPatchKeyValues, patchKeyValues );
 		keyValues = *pNonPatchKeyValues;
 		pNonPatchKeyValues->deleteThis();
+	}
+
+	KeyValues *pEnvMapKey = keyValues.FindKey( "$envmap" );
+	if ( pEnvMapKey )
+	{
+		const char *pEnvMapName = pEnvMapKey->GetString();
+		const char *pFileName = V_GetFileName( pEnvMapName );
+		if ( pFileName != pEnvMapName )
+		{
+			int x, y, z;
+			if ( sscanf( pFileName, "c%d_%d_%d", &x, &y, &z ) == 3 )
+			{
+				Vector vecOrigin( x, y, z );
+				Vector vecMins, vecMaxs;
+				MaterialSystem()->LookupParallaxCubemapVolume( vecOrigin, vecMins, vecMaxs );
+				char szBuf[512];
+				Q_snprintf( szBuf, sizeof( szBuf ), "[%g %g %g]", vecOrigin.x, vecOrigin.y, vecOrigin.z );
+				keyValues.FindKey( "$envmapparallaxorigin", true )->SetStringValue( szBuf );
+				Q_snprintf( szBuf, sizeof( szBuf ), "[%g %g %g]", vecMins.x, vecMins.y, vecMins.z );
+				keyValues.FindKey( "$envmapparallaxboxmin", true )->SetStringValue( szBuf );
+				Q_snprintf( szBuf, sizeof( szBuf ), "[%g %g %g]", vecMaxs.x, vecMaxs.y, vecMaxs.z );
+				keyValues.FindKey( "$envmapparallaxboxmax", true )->SetStringValue( szBuf );
+			}
+		}
+	}
+
+	if ( mat_forcebumpmap.GetBool() )
+	{
+		bool bIsLightmapped = ( V_stricmp( keyValues.GetName(), "LightmappedGeneric" ) == 0 );
+		bool bIsVertexLit = ( V_stricmp( keyValues.GetName(), "VertexLitGeneric" ) == 0 );
+		bool bForce = ( bIsLightmapped && mat_forcebumpmap_lightmapped.GetBool() ) ||
+			( bIsVertexLit && mat_forcebumpmap_vertexlit.GetBool() );
+
+		KeyValues *pDetailBlendMode = keyValues.FindKey( "$detailblendmode" );
+		bool bValidDetail = !pDetailBlendMode || !bIsVertexLit || ( pDetailBlendMode->GetInt() <= 6 );
+		bForce = bForce && bValidDetail;
+
+		KeyValues *pDecal = keyValues.FindKey( "$decal" );
+		bool bIsDecal = pDecal && pDecal->GetBool();
+		KeyValues *pBumpMap = keyValues.FindKey( "$bumpmap" );
+		if ( !bIsDecal && !pBumpMap && bForce )
+		{
+			KeyValues *pBaseAlphaEnvmapMask = keyValues.FindKey( "$basealphaenvmapmask" );
+			KeyValues *pEnvmapMask = keyValues.FindKey( "$envmapmask" );
+			KeyValues *pNormalMapAlphaEnvmapMask = keyValues.FindKey( "$normalmapalphaenvmapmask" );
+			bool bBaseAlphaEnvmapMask = pBaseAlphaEnvmapMask ? pBaseAlphaEnvmapMask->GetBool() : false;
+			if ( pNormalMapAlphaEnvmapMask )
+				pNormalMapAlphaEnvmapMask->GetBool();
+
+			char szBumpMap[512] = "dev/flat_normal";
+			if ( pEnvmapMask )
+			{
+				char szPath[512];
+				V_strncpy( szPath, "materials/", sizeof( szPath ) );
+				V_strncat( szPath, pEnvmapMask->GetString(), sizeof( szPath ) );
+				V_strncat( szPath, "_hotfix_envmapmask_generated.vtf", sizeof( szPath ) );
+				if ( g_pFullFileSystem->FileExists( szPath, "MOD" ) )
+				{
+					V_strncpy( szBumpMap, pEnvmapMask->GetString(), sizeof( szBumpMap ) );
+					V_strncat( szBumpMap, "_hotfix_envmapmask_generated", sizeof( szBumpMap ) );
+					keyValues.FindKey( "$normalmapalphaenvmapmask", true )->SetInt( NULL, 1 );
+				}
+				keyValues.RemoveSubKey( pEnvmapMask );
+				pEnvmapMask->deleteThis();
+			}
+			if ( bBaseAlphaEnvmapMask )
+			{
+				KeyValues *pBaseTexture = keyValues.FindKey( "$basetexture" );
+				char szPath[512];
+				V_strncpy( szPath, "materials/", sizeof( szPath ) );
+				V_strncat( szPath, pBaseTexture->GetString(), sizeof( szPath ) );
+				V_strncat( szPath, "_hotfix_basetexture_generated.vtf", sizeof( szPath ) );
+				if ( g_pFullFileSystem->FileExists( szPath, "MOD" ) )
+				{
+					V_strncpy( szBumpMap, pBaseTexture->GetString(), sizeof( szBumpMap ) );
+					V_strncat( szBumpMap, "_hotfix_basetexture_generated", sizeof( szBumpMap ) );
+					keyValues.FindKey( "$normalmapalphaenvmapmask", true )->SetInt( NULL, 1 );
+				}
+				keyValues.RemoveSubKey( pBaseAlphaEnvmapMask );
+				pBaseAlphaEnvmapMask->deleteThis();
+			}
+			keyValues.FindKey( "$bumpmap", true )->SetStringValue( szBumpMap );
+		}
 	}
 }
 
