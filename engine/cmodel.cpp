@@ -3054,10 +3054,10 @@ bool FASTCALL IsBoxIntersectingRayNoLowest( fltx4 boxMin, fltx4  boxMax,
 	{
 		VectorAligned temp;
 		StoreAlignedSIMD(temp.Base(),vt2);
-		closestExit = ReplicateX4( min( min(temp.x,temp.y), temp.z) );
+		closestExit = ReplicateX4( Min( Min(temp.x,temp.y), temp.z) );
 
 		StoreAlignedSIMD(temp.Base(),vt1);
-		furthestEntry = ReplicateX4( max( max(temp.x,temp.y), temp.z) );
+		furthestEntry = ReplicateX4( Max( Max(temp.x,temp.y), temp.z) );
 	}
 
 
