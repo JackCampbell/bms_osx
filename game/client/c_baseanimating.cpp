@@ -4730,7 +4730,7 @@ void C_BaseAnimating::RagdollMoved( void )
 	SetCollisionBounds( mins, maxs );
 
 	// If the ragdoll moves, its render-to-texture shadow is dirty
-	InvalidatePhysicsRecursive( ANIMATION_CHANGED ); 
+	InvalidatePhysicsRecursive( BOUNDS_CHANGED ); 
 }
 
 
@@ -4743,10 +4743,10 @@ void C_BaseAnimating::VPhysicsUpdate( IPhysicsObject *pPhysics )
 	// is the ragdoll physics object, but I think it's pretty safe not to check
 	if (IsRagdoll())
 	{	 
-		m_pRagdoll->VPhysicsUpdate( pPhysics );
-		
-		RagdollMoved();
-
+		if ( m_pRagdoll->VPhysicsUpdate( pPhysics ) )
+		{
+			RagdollMoved();
+		}
 		return;
 	}
 
@@ -5188,7 +5188,7 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// If there's a significant change, make sure the shadow updates
 	if ( modelchanged || (GetSequence() != m_nPrevSequence))
 	{
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED ); 
+		InvalidatePhysicsRecursive( BOUNDS_CHANGED | SEQUENCE_CHANGED ); 
 		m_nPrevSequence = GetSequence();
 	}
 
