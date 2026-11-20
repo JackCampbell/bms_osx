@@ -834,6 +834,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 						SET_STATIC_PIXEL_SHADER_COMBO( HALFLAMBERT,  bHalfLambert);
 						SET_STATIC_PIXEL_SHADER_COMBO( FLASHLIGHT,  bHasFlashlight );
 						SET_STATIC_PIXEL_SHADER_COMBO( DETAILTEXTURE,  bHasDetailTexture );
+						ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 6 );
 						SET_STATIC_PIXEL_SHADER_COMBO( DETAIL_BLEND_MODE, nDetailBlendMode );
 						SET_STATIC_PIXEL_SHADER_COMBO( BLENDTINTBYBASEALPHA, bBlendTintByBaseAlpha );
 						SET_STATIC_PIXEL_SHADER( vertexlit_and_unlit_generic_bump_ps20 );
@@ -1429,26 +1430,25 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 
 				if ( r_vertexlit_disable_csm_ifnodirlight.GetBool() && !bHasDirectionalLight )
 				{
-					bCSMEnabled = false;
 					nCSMDerred = 0;
+					bCSMEnabled = false;
 				}
-
-				if ( bCSMEnabled )
+				else if ( bCSMEnabled )
 				{
 					ITexture *pDepthTextureAtlas = NULL;
 					const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
 					if ( pDepthTextureAtlas )
 					{
 						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
-						if ( !nCSMDerred )
-						{
-							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
-						}
-						else
+						if ( nCSMDerred )
 						{
 							Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
 							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+						}
+						else
+						{
+							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 						}
 					}
 					else
@@ -1460,7 +1460,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				BOOL bCSMEnabledBool = bCSMEnabled;
 				pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabledBool, 1 );
 
-				if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+				if ( IsTextureSet( info.m_nEnvmap, params ) )
 				{
 					Vector4D vOrigin, vBoxMin, vBoxMax;
 					if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
@@ -1558,26 +1558,25 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 
 				if ( r_vertexlit_disable_csm_ifnodirlight.GetBool() && !bHasDirectionalLight )
 				{
-					bCSMEnabled = false;
 					nCSMDerred = 0;
+					bCSMEnabled = false;
 				}
-
-				if ( bCSMEnabled )
+				else if ( bCSMEnabled )
 				{
 					ITexture *pDepthTextureAtlas = NULL;
 					const CascadedShadowMappingState_t &cascadeState = pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
 					if ( pDepthTextureAtlas )
 					{
 						DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER15, pDepthTextureAtlas, 0 );
-						if ( !nCSMDerred )
-						{
-							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
-						}
-						else
+						if ( nCSMDerred )
 						{
 							Vector4D vCascadeParams( cascadeState.m_flData0, cascadeState.m_flData1, 0.0f, 0.0f );
 							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 2 );
 							DynamicCmdsOut.SetPixelShaderConstant( 66, vCascadeParams.Base(), 1 );
+						}
+						else
+						{
+							DynamicCmdsOut.SetPixelShaderConstant( 64, cascadeState.m_vLightColor.Base(), 33 );
 						}
 					}
 					else
@@ -1589,7 +1588,7 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				BOOL bCSMEnabledBool = bCSMEnabled;
 				pShaderAPI->SetBooleanPixelShaderConstant( 0, &bCSMEnabledBool, 1 );
 
-				if ( ( info.m_nEnvmap != -1 ) && params[info.m_nEnvmap]->IsTexture() )
+				if ( IsTextureSet( info.m_nEnvmap, params ) )
 				{
 					Vector4D vOrigin, vBoxMin, vBoxMax;
 					if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
@@ -1693,7 +1692,11 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 }
 
 
+#ifdef _MSC_VER
+static const bool s_bUsePropShader = false;
+#else
 static bool s_bUsePropShader = false;
+#endif
 
 static void DrawPropShader_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 											   IShaderDynamicAPI *pShaderAPI,
@@ -2480,7 +2483,7 @@ void DrawVertexLitGeneric_DX9( CBaseVSShader *pShader, IMaterialVar** params, IS
 	int nGBufferMode;
 	if ( pShader->IsSnapshotting() )
 	{
-		if ( bUsingGBuffer && bIsTranslucent )
+		if ( bIsTranslucent && bUsingGBuffer )
 			return;
 		nGBufferMode = 2;
 	}

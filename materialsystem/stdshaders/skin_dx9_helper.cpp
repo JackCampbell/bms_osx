@@ -1131,7 +1131,7 @@ void DrawSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamic
 	int nGBufferMode;
 	if ( pShader->IsSnapshotting() )
 	{
-		if ( bUsingGBuffer && bIsTranslucent )
+		if ( bIsTranslucent && bUsingGBuffer )
 			return;
 		nGBufferMode = 2;
 	}

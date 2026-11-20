@@ -42,11 +42,7 @@ BEGIN_VS_SHADER_FLAGS( blurcombine, "Help for blurcombine", SHADER_NOT_EDITABLE 
 
 	SHADER_DRAW
 	{
-		int bTakeAvg = 0;
-		if ( TAKE_AVG != -1 )
-		{
-			bTakeAvg = params[TAKE_AVG]->GetIntValue() > 0;
-		}
+		int bTakeAvg = GetIntParam( TAKE_AVG, params, 0 ) > 0;
 
 		SHADOW_STATE
 		{

@@ -87,9 +87,7 @@ BEGIN_VS_SHADER( bms_flare_modulate, "Help for bms_flare_modulate" )
 				SET_DYNAMIC_PIXEL_SHADER( bms_flare_modulate_ps20 );
 			}
 
-			float vParams[4];
-			memset( vParams, 0, sizeof( vParams ) );
-			vParams[0] = params[MODULATE_INTENSITY]->GetFloatValue();
+			float vParams[4] = { params[MODULATE_INTENSITY]->GetFloatValue(), 0.0f, 0.0f, 0.0f };
 			pShaderAPI->SetPixelShaderConstant( 0, vParams, 1 );
 		}
 		Draw();
