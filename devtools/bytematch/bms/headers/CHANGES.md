@@ -1906,6 +1906,16 @@ CS:GO's `PARTITION_ENGINE_PUSHABLE = (1 << 10)` in `public/ispatialpartition.h`.
 `spatialpartition.o` (er3 0e6e729a0 export) and server_srv `physics_main.o` (int-4 9ebdc881) have identical
 disassembly, relocations, symbols and non-debug sections (FASTAS + i386 `as`).
 
+### 114. `StaticPropLumpV10_t` (intake `engine-gamebspfile-staticprop-v10.patch`)
+
+`public/gamebspfile.h`: the 72-byte `StaticPropLumpV10_t` (V6 plus `m_Flags` and the lightmap resolution, before
+`m_DiffuseModulation`/`m_FlagsEx`), `StaticPropLump_t::operator=( V10 )` chained through V6, and
+`operator=( V4 )` defaulting `m_DiffuseModulation` to 255 before `STATIC_PROP_NO_PER_TEXEL_LIGHTING`. bms-engine-r3
+(0e6e729a0) reads lump versions 7/10 as V10 and 11 as `StaticPropLump_t` in its `wip-staticpropmgr-v10.patch`.
+Strict (FASTAS + i386 `as`, er3 0e6e729a0 export, `.r3d`): with the engine change `staticpropmgr.o` 250 -> **251 / 255**
+in engine_srv and 250 -> **251 / 256** in engine.so (`CStaticPropMgr::UnserializeModels`, 3,220 B); header alone
+250 / 255 and 250 / 256 (no loss); client.so `detailobjectsystem.o` (int-4 9ebdc881) byte-identical.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
