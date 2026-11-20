@@ -1926,6 +1926,7 @@ void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
 		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
 		{
 			face.m_bState[0] = true;
+		stationary_tail:
 			face.m_bState[1] = true;
 			face.m_bState[2] = false;
 			face.m_bState[3] = true;
@@ -1942,10 +1943,7 @@ void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
 		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC )
 		{
 			face.m_bState[0] = false;
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
+			goto stationary_tail;
 		}
 		else
 		{
@@ -2068,36 +2066,35 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		face.m_pPointLight = pLight;
 		if ( !pLight->m_bFaceEnabled[i] )
 			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
-		switch ( face.m_nShadowType )
+		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
 		{
-		case NEWLIGHT_SHADOW_STATIONARY:
 			face.m_bState[0] = true;
+		stationary_tail:
 			face.m_bState[1] = true;
 			face.m_bState[2] = false;
 			face.m_bState[3] = true;
 			face.m_bState[4] = false;
-			break;
-		case NEWLIGHT_SHADOW_DYNAMIC:
+		}
+		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+		{
 			face.m_bState[0] = false;
 			face.m_bState[1] = true;
 			face.m_bState[2] = false;
 			face.m_bState[3] = true;
 			face.m_bState[4] = true;
-			break;
-		case NEWLIGHT_SHADOW_STATIC:
+		}
+		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC )
+		{
 			face.m_bState[0] = false;
-			face.m_bState[1] = true;
-			face.m_bState[2] = false;
-			face.m_bState[3] = true;
-			face.m_bState[4] = false;
-			break;
-		default:
+			goto stationary_tail;
+		}
+		else
+		{
 			face.m_bState[0] = false;
 			face.m_bState[1] = false;
 			face.m_bState[2] = false;
 			face.m_bState[3] = false;
 			face.m_bState[4] = false;
-			break;
 		}
 	}
 
