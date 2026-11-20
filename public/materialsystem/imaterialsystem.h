@@ -1372,7 +1372,7 @@ public:
 
 	virtual void				Flush( bool flushHardware = false ) = 0;
 
-	virtual void				BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin ) = 0;
+	virtual void				BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin = Vector( -32768.0f, -32768.0f, -32768.0f ) ) = 0;
 
 	// pass in an ITexture (that is build with "rendertarget" "1") or
 	// pass in NULL for the regular backbuffer.

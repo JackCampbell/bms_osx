@@ -2030,6 +2030,15 @@ Linux verification (FASTAS + i386 `as`, `same.sh`): `materialsystem_srv` `cmater
 compiles cleanly alongside its local `#define RT_SIZE_*`), and `vguimatsurface.so` `TextureDictionary.o` (81) are
 all 100% byte-identical (`dis_same sym_same sec_same`). 0 regressions.
 
+### 123. `IMatRenderContext::BindLocalCubemap` default origin (`bms-client-r2` `bms-client-notes.md` note)
+
+`public/materialsystem/imaterialsystem.h`: adds default second parameter `= Vector( -32768.0f, -32768.0f, -32768.0f )`
+to `IMatRenderContext::BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin = Vector( -32768.0f, -32768.0f,
+-32768.0f ) ) = 0` (matching retail `basemodelpanel.cpp::Paint`, `modelloader.cpp`, `init_0276`). Non-breaking: all
+existing 2-arg callers are unchanged. Linux verification (FASTAS + i386 `as`, `same.sh`): `engine.so` `l_studio.o`
+(283) and `modelloader.o` (228), `client.so` `basemodelpanel.o` (497) are all 100% byte-identical (`dis_same sym_same
+sec_same`). 0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
