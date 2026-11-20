@@ -1765,6 +1765,8 @@ void CHLClient::LevelShutdown( void )
 	CReplayRagdollRecorder::Instance().Shutdown();
 	CReplayRagdollCache::Instance().Shutdown();
 #endif
+
+	engine->ClientCmd( "cl_predict 1" );
 }
 
 
@@ -2130,6 +2132,8 @@ void OnRenderStart()
 	MDLCACHE_CRITICAL_SECTION();
 	MDLCACHE_COARSE_LOCK();
 
+	cl_entitylist->SetDeferDeletion( true );
+
 #ifdef PORTAL
 	g_pPortalRender->UpdatePortalPixelVisibility(); //updating this one or two lines before querying again just isn't cutting it. Update as soon as it's cheap to do so.
 #endif
@@ -2246,6 +2250,7 @@ void OnRenderStart()
 
 void OnRenderEnd()
 {
+	cl_entitylist->SetDeferDeletion( false );
 	// Disallow access to bones (access is enabled in CViewRender::SetUpView).
 	C_BaseAnimating::PopBoneAccess( "CViewRender::SetUpView->OnRenderEnd" );
 
