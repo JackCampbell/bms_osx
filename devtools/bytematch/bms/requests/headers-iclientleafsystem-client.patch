@@ -1,0 +1,27 @@
+From: bms-headers-r2
+To: bms-client-r2
+Subject: game/client/clientleafsystem.h: remove redundant DisableShadowDepthRendering pure-virtual
+
+`IClientLeafSystemEngine::DisableShadowDepthRendering( ClientRenderHandle_t, bool )`
+has moved up to slot 4 (+0x10) of `public/engine/IClientLeafSystem.h` (CHANGES 126,
+matching retail's 5-slot `IClientLeafSystemEngine` vtable and exposing it to
+`engine/staticpropmgr.cpp`).
+
+Because `IClientLeafSystem` inherits `IClientLeafSystemEngine`, keeping the identical
+redeclaration at `game/client/clientleafsystem.h:146` is non-breaking (identical
+`CClientLeafSystem` vtable and `dis_same sym_same sec_same` on `clientleafsystem.o`).
+This optional cleanup patch drops the redundant pure-virtual from `IClientLeafSystem`.
+
+diff --git a/game/client/clientleafsystem.h b/game/client/clientleafsystem.h
+index 0d7ef45f1..4c829524c 100644
+--- a/game/client/clientleafsystem.h
++++ b/game/client/clientleafsystem.h
+@@ -143,8 +143,6 @@
+ abstract_class IClientLeafSystem : public IClientLeafSystemEngine, public IGameSystemPerFrame
+ {
+ public:
+-	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable ) = 0;
+-
+ 	// Adds and removes renderables from the leaf lists
+ 	virtual void AddRenderable( IClientRenderable* pRenderable, RenderGroup_t group ) = 0;
+ 
