@@ -3638,6 +3638,8 @@ void CNewRenderer::DrawSpotLights( const CViewSetup &view, CMatRenderContextPtr 
 			case 3:
 				pRenderContext->Bind( bShadows ? m_pSpotLightMaterials[3] : m_pSpotLightMaterials[0] );
 				break;
+			default:
+				break;
 			}
 		}
 		else
