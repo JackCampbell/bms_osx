@@ -22,6 +22,8 @@ ConVar hud_image_cache_debug( "hud_image_cache_debug", "0", 0 );
 
 static const int s_nHudImageCount[HUDIMAGE_TYPE_COUNT] = { WEAPON_MAX, AMMO_MAX, ITEM_MAX };
 
+static inline int CheckImgNeg( bool b );
+
 class CCommonHudImageCache : public CAutoGameSystem
 {
 public:
@@ -32,24 +34,54 @@ public:
 	{
 		if ( nType == HUDIMAGE_WEAPON )
 		{
-			if ( nID == WEAPON_HEADCRAB || (unsigned)nID > WEAPON_ASSASSIN_GLOCK )
+			if ( nID == WEAPON_HEADCRAB )
+				return false;
+			if ( nID < 0 || nID >= WEAPON_MAX )
 				return false;
 		}
 		else if ( nType == HUDIMAGE_AMMO )
 		{
-			if ( (unsigned)( nID - 1 ) > 11 )
+			if ( __builtin_expect( (unsigned)( nID - 1 ) > 11, 1 ) )
 				return false;
 		}
 		else if ( nType == HUDIMAGE_ITEM )
 		{
-			if ( nID == 26 || nID == 28 || (unsigned)nID >= ITEM_MAX )
+			if ( nID == 26 || nID == 28 )
+				return false;
+			if ( nID < 0 || nID >= ITEM_MAX )
 				return false;
 		}
 		else
 		{
 			return false;
 		}
+		return true;
+	}
 
+	static bool IsValidIDCache( int nType, int nID )
+	{
+		if ( nType == HUDIMAGE_WEAPON )
+		{
+			if ( nID == WEAPON_HEADCRAB ) return false;
+			if ( nID < 0 ) return false;
+			if ( nID >= WEAPON_MAX ) return false;
+		}
+		else if ( nType == HUDIMAGE_AMMO )
+		{
+			if ( nID < 1 ) return false;
+			if ( nID > 12 ) return false;
+		}
+		else if ( nType == HUDIMAGE_ITEM )
+		{
+			if ( nID == 26 ) return false;
+			if ( nID == 28 ) return false;
+			if ( nID < 0 ) return false;
+			if ( nID >= ITEM_MAX ) return false;
+		}
+		else
+		{
+			return false;
+		}
 		return true;
 	}
 
@@ -71,9 +103,32 @@ public:
 		return m_pTextureID[nType][nID];
 	}
 
+	static bool IsValidIDScale( int nType, int nID )
+	{
+		if ( CheckImgNeg( nType == HUDIMAGE_WEAPON ) >= 0 )
+		{
+			if ( nID == WEAPON_HEADCRAB ) return false;
+			if ( nID < 0 || nID >= WEAPON_MAX ) return false;
+		}
+		else if ( CheckImgNeg( nType == HUDIMAGE_AMMO ) >= 0 )
+		{
+			if ( __builtin_expect( (unsigned)( nID - 1 ) > 11, 1 ) ) return false;
+		}
+		else if ( nType == HUDIMAGE_ITEM )
+		{
+			if ( nID == 26 || nID == 28 ) return false;
+			if ( nID < 0 || nID >= ITEM_MAX ) return false;
+		}
+		else
+		{
+			return false;
+		}
+		return true;
+	}
+
 	void GetScale( int nType, int nID, float *pflHorizontal, float *pflVertical )
 	{
-		if ( IsValidID( nType, nID ) )
+		if ( IsValidIDScale( nType, nID ) )
 		{
 			if ( m_pTextureID[nType][nID] == -1 )
 			{
@@ -95,7 +150,7 @@ public:
 	bool	*m_pExists[HUDIMAGE_TYPE_COUNT];
 };
 
-static CCommonHudImageCache g_HudImageCache;
+CCommonHudImageCache g_HudImageCache;
 
 CON_COMMAND_F( cl_reload_imagecache, "", FCVAR_CHEAT )
 {
@@ -154,7 +209,7 @@ CCommonHudImageCache::CCommonHudImageCache() : CAutoGameSystem( "HudImageCache" 
 
 void CCommonHudImageCache::CacheImage( int nType, int nID )
 {
-	if ( !IsValidID( nType, nID ) )
+	if ( !IsValidIDCache( nType, nID ) )
 		return;
 
 	const char *pszName;
@@ -223,3 +278,5 @@ void CCommonHudImageCache::CacheImage( int nType, int nID )
 
 	m_pExists[nType][nID] = true;
 }
+
+static inline int CheckImgNeg( bool b ) { return b ? 0 : -1; }
