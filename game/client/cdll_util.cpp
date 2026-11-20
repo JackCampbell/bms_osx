@@ -27,7 +27,8 @@
 #include <vgui/ILocalize.h>
 #include "view.h"
 #include "ixboxsystem.h"
-
+#include "inputsystem/iinputsystem.h"
+#line 30
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 																						
@@ -859,7 +860,7 @@ const char * UTIL_SafeName( const char *oldName )
 //			input buffer is assumed, or you can pass the size of the input buffer if
 //			not NULL-terminated.
 //-----------------------------------------------------------------------------
-void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BYTECAP(outbufsizebytes) wchar_t *outbuf, int outbufsizebytes )
+void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BYTECAP(outbufsizebytes) wchar_t *outbuf, int outbufsizebytes, GameActionSet_t actionset )
 {
 	Assert( outbufsizebytes >= sizeof(outbuf[0]) );
 	// copy to a new buf if there are vars
@@ -895,6 +896,18 @@ void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BY
 				char binding[64];
 				g_pVGuiLocalize->ConvertUnicodeToANSI( token, binding, sizeof(binding) );
 
+				// Find a Steam Controller mapping, if an action set was specified.
+				const wchar_t* sc_origin = nullptr;
+				if ( actionset != GAME_ACTION_SET_NONE )
+				{
+					auto origin = g_pInputSystem->GetSteamControllerActionOrigin( *binding == '+' ? binding + 1 : binding, actionset );
+					if ( origin != k_EControllerActionOrigin_None )
+					{
+						sc_origin = g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin );
+					}
+				}
+
+				// Find also the keyboard mapping
 				const char *key = engine->Key_LookupBinding( *binding == '+' ? binding + 1 : binding );
 				if ( !key )
 				{
@@ -922,7 +935,18 @@ void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BY
 				}
 				Q_strupr( friendlyName );
 
-				wchar_t *locName = g_pVGuiLocalize->Find( friendlyName );
+				const wchar_t* locName = nullptr;
+
+				// If we got a Steam Controller key description, use that, otherwise use the (possibly localized) key name
+				if ( sc_origin )
+				{
+					locName = sc_origin;
+				}
+				else
+				{
+					locName = g_pVGuiLocalize->Find( friendlyName );
+				}
+#line 926
 				if ( !locName || wcslen(locName) <= 0)
 				{
 					g_pVGuiLocalize->ConvertANSIToUnicode( friendlyName, token, sizeof(token) );
