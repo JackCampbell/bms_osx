@@ -235,17 +235,14 @@ void Con_ShowConsole_f( void )
 	if ( IsX360() )
 		return;
 
-	if ( !EngineVGui()->IsGameUIVisible() && vgui::input()->GetAppModalSurface() )
+	if ( !EngineVGui()->IsClientGameUI() && vgui::input()->GetAppModalSurface() )
 	{
 		// If a dialog has modal, it probably has grabbed keyboard focus, so showing
 		// the console would be a bad idea.
 		return;
 	}
 
-	if ( !g_ClientDLL->ShouldAllowConsole() )
-		return;
-
-	if ( scr_drawloading )
+	if ( !g_ClientDLL->ShouldAllowConsole() || scr_drawloading )
 		return;
 
 	// make sure we're allowed to see the console
@@ -255,7 +252,7 @@ void Con_ShowConsole_f( void )
 		EngineVGui()->ShowConsole();
 
 		// remove any loading screen
-		if ( !EngineVGui()->IsGameUIVisible() )
+		if ( !EngineVGui()->IsClientGameUI() )
 		{
 			SCR_EndLoadingPlaque();
 		}
