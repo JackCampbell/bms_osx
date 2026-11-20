@@ -587,11 +587,18 @@ void CBlackMesaScoreboardDialog::PaintScrollBar()
 	int thumbY = ( listTall - thumbTall ) * m_iScrollOffset / ( m_iContentTall - listTall );
 	int right = x + barWide;
 
-	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, 25 ) ) );
-	surface()->DrawFilledRect( x, 0, right, listTall );
+	{
+		Color clrBg( 255, 255, 255, 25 );
+		surface()->DrawSetColor( BmsUI_FadeColor( clrBg ) );
+		surface()->DrawFilledRect( x, 0, right, listTall );
+	}
 
-	surface()->DrawSetColor( BmsUI_FadeColor( Color( 255, 255, 255, 110 ) ) );
-	surface()->DrawFilledRect( x, thumbY, right, thumbY + thumbTall );
+	{
+		int thumbBottom = thumbY + thumbTall;
+		Color clrThumb( 255, 255, 255, 110 );
+		surface()->DrawSetColor( BmsUI_FadeColor( clrThumb ) );
+		surface()->DrawFilledRect( x, thumbY, right, thumbBottom );
+	}
 }
 
 int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, int wide, ScoreboardColumns_t &cols )
