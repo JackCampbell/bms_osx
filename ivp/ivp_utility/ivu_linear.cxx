@@ -30,7 +30,7 @@ IVP_DOUBLE get_float(){
 }
 
 
-#if !defined(IVP_PIII) || !defined(__GNUC__)
+#if !defined(IVP_PIII)
 IVP_FLOAT IVP_Inline_Math::isqrt_float(IVP_FLOAT quad){
     return IVP_Fast_Math::isqrt(quad,2);
 
