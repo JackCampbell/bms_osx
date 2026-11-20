@@ -2923,6 +2923,16 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 #define NIHI_ATK_AVAILABLE( atk ) ( gpGlobals->curtime > myParams.arrAtks[atk].fNextTime && ( myParams.arrAtks[atk].listTimes.Count() < myParams.arrAtks[atk].nCount || myParams.arrAtks[atk].nCount == 0 ) )
 
+static inline int NihiCheckBarrierAvailable( const NIHIParams_t &params )
+{
+	if ( gpGlobals->curtime > params.arrAtks[NIHI_WT_BARRIERS].fNextTime &&
+		( params.arrAtks[NIHI_WT_BARRIERS].listTimes.Count() < params.arrAtks[NIHI_WT_BARRIERS].nCount || params.arrAtks[NIHI_WT_BARRIERS].nCount == 0 ) )
+	{
+		return 0;
+	}
+	return -1;
+}
+
 void CNPC_Nihilanth::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
@@ -3897,7 +3907,7 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
 
 	case NIHI_WT_TELEPROPS:
 		{
-			if ( RandomInt( 0, 100 ) < 40 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+			if ( RandomInt( 0, 100 ) < 40 && NihiCheckBarrierAvailable( myParams ) == 0 )
 			{
 				m_OnBarrierRequest.FireOutput( this, this );
 			}

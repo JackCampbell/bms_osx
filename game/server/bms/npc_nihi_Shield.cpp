@@ -323,9 +323,9 @@ void CNihilanth_Shield_Front::Spawn( void )
 
 	color32 color;
 	UTIL_StringToColor32( &color, sk_nihi_vs_col_normal.GetString() );
-	m_tShieldColor = color;
+	m_tShieldColor.Set( color );
 	UTIL_StringToColor32( &color, sk_nihi_vs_col_prep_to_fire.GetString() );
-	m_tShieldColorFire = color;
+	m_tShieldColorFire.Set( color );
 
 	UpdatePosAngles( false );
 }
@@ -523,18 +523,24 @@ CNihilanth_Shield_Front::CNihilanth_Shield_Front()
 	m_nCatchAttachment = -1;
 	m_fColImpactDelta = 0.0f;
 	m_fTimeToPrepToFire = 0.0f;
-	m_tShieldColor.Init( 255, 255, 255, 255 );
-	m_tShieldColorFire.Init( 255, 255, 255, 255 );
+	m_tShieldColor.SetR( 255 );
+	m_tShieldColor.SetG( 255 );
+	m_tShieldColor.SetB( 255 );
+	m_tShieldColor.SetA( 255 );
+	m_tShieldColorFire.SetR( 255 );
+	m_tShieldColorFire.SetG( 255 );
+	m_tShieldColorFire.SetB( 255 );
+	m_tShieldColorFire.SetA( 255 );
 	m_bPrepToFire = false;
 	m_fPrepToFireRadius = 0.0f;
-	for ( int i = 0; i < 4; i++ )
-	{
-		m_fTimeToDie[i] = 0.0f;
-	}
-	memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
-	memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
-	memset( &m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
-	memset( &m_arrImpactDmg, 0, sizeof( m_arrImpactDmg ) );
+	m_fTimeToDie[0] = 0.0f;
+	m_fTimeToDie[1] = 0.0f;
+	m_fTimeToDie[2] = 0.0f;
+	m_fTimeToDie[3] = 0.0f;
+	V_memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
+	V_memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
+	V_memset( &m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
+	V_memset( &m_arrImpactDmg, 0, sizeof( m_arrImpactDmg ) );
 	m_nImpactCount = 0;
 }
 
@@ -612,48 +618,48 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	static ConVarRef sk_nihi_vs_move_speed_x( "sk_nihi_vs_move_speed_x" );
 	static ConVarRef sk_nihi_vs_move_speed_y( "sk_nihi_vs_move_speed_y" );
 
-	if ( !m_pEnemy )
-		return;
-
-	QAngle angCurrent = GetAbsAngles();
-	CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
-
-	Vector vecToEnemy;
-	VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
-	VectorNormalize( vecToEnemy );
-
-	QAngle angFacing;
-	Vector vecFacing = vec3_origin;
-	if ( bMove )
+	if ( m_pEnemy )
 	{
-		Vector vecCurrent = vecFacing;
-		AngleVectors( angCurrent, &vecCurrent );
-		VectorNormalize( vecCurrent );
+		QAngle angCurrent = GetAbsAngles();
+		CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
 
-		vecFacing = vecToEnemy - vecCurrent;
-		float flDist = vecFacing.Length();
-		VectorNormalize( vecFacing );
+		Vector vecToEnemy;
+		VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
+		VectorNormalize( vecToEnemy );
 
-		float flStep = sk_nihi_vs_move_speed_x.GetFloat();
-		if ( flDist <= flStep )
+		QAngle angFacing;
+		Vector vecFacing = vec3_origin;
+		if ( bMove )
 		{
-			flStep = flDist;
+			Vector vecCurrent = vecFacing;
+			AngleVectors( angCurrent, &vecCurrent );
+			VectorNormalize( vecCurrent );
+
+			vecFacing = vecToEnemy - vecCurrent;
+			float flDist = vecFacing.Length();
+			VectorNormalize( vecFacing );
+
+			float flStep = sk_nihi_vs_move_speed_x.GetFloat();
+			if ( flDist <= flStep )
+			{
+				flStep = flDist;
+			}
+
+			vecFacing = vecFacing * flStep + vecCurrent;
+			vecFacing = vecFacing.Normalized();
+			VectorAngles( vecFacing, angFacing );
+		}
+		else
+		{
+			VectorAngles( vecToEnemy, angFacing );
 		}
 
-		vecFacing = vecFacing * flStep + vecCurrent;
-		vecFacing = vecFacing.Normalized();
-		VectorAngles( vecFacing, angFacing );
-	}
-	else
-	{
-		VectorAngles( vecToEnemy, angFacing );
-	}
+		Vector vecOffset = vecFacing * sk_nihi_vs_attach_offset_x.GetFloat();
+		Vector vecNewPos = pCenter->GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
 
-	Vector vecOffset = vecFacing * sk_nihi_vs_attach_offset_x.GetFloat();
-	Vector vecNewPos = pCenter->GetAbsOrigin() + Vector( 0, 0, sk_nihi_vs_attach_offset_z.GetFloat() ) + vecOffset;
-
-	SetAbsOrigin( vecNewPos );
-	SetAbsAngles( angFacing );
+		SetAbsOrigin( vecNewPos );
+		SetAbsAngles( angFacing );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -724,10 +730,10 @@ void CNihilanth_Shield_Front::MahThink( void )
 
 			color32 colNormal;
 			UTIL_StringToColor32( &colNormal, sk_nihi_vs_col_normal.GetString() );
-			m_tShieldColor = colNormal;
+			m_tShieldColor.Set( colNormal );
 			color32 colPrepToFire;
 			UTIL_StringToColor32( &colPrepToFire, sk_nihi_vs_col_prep_to_fire.GetString() );
-			m_tShieldColorFire = colPrepToFire;
+			m_tShieldColorFire.Set( colPrepToFire );
 
 			m_fColImpactDelta = 0.0f;
 			if ( !m_bPrepToFire )
@@ -774,8 +780,8 @@ void CNihilanth_Shield_Front::MahThink( void )
 					float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f, 1.32f ), 0.0f );
 					if ( flFactor > 0.0f )
 					{
-						arrFactors[nNewCount] = flFactor;
 						arrPoints[nNewCount] = m_arrImpactPoints[i];
+						arrFactors[nNewCount] = flFactor;
 						arrDmgTypes[nNewCount] = m_arrImpactDmgType[i];
 						arrDmgs[nNewCount] = m_arrImpactDmg[i];
 						nNewCount++;
@@ -814,7 +820,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 
 			color32 color;
 			UTIL_StringToColor32( &color, sk_nihi_vs_col_prep_to_fire.GetString() );
-			m_tShieldColor = color;
+			m_tShieldColor.Set( color );
 
 			m_fColImpactDelta = 0.0f;
 			if ( !m_bPrepToFire )
