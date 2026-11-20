@@ -241,8 +241,12 @@ BEGIN_VS_SHADER( Cable_DX9,
 					SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
 					SET_DYNAMIC_PIXEL_SHADER( gbcable_gbuffer_ps30 );
 
+#ifdef _MSC_VER
+					int nHalfLambert = pShaderAPI->GetGBufferState().m_bEnabled ? 64 : 0;
+#else
 					const GPU_GBufferState_t &state = pShaderAPI->GetGBufferState();
 					int nHalfLambert = state.m_bEnabled ? 64 : 0;
+#endif
 					float vGBufferParams[4];
 					vGBufferParams[0] = 0.694f;
 					vGBufferParams[1] = 0.0f;
