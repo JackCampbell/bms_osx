@@ -518,54 +518,25 @@ public:
 	bf_write		m_DataOut;
 };
 
-// SVC_VoiceInit
-//   v2 - 2017/02/07
-//     - Can detect v2 packets by nLegacyQuality == 255 and presence of additional nSampleRate field.
-//     - Added nSampleRate field. Previously, nSampleRate was hard-coded per codec type. ::ReadFromBuffer does a
-//       one-time conversion of these old types (which can no longer change)
-//     - Marked quality field as deprecated. This was already being ignored. v2 clients send 255
-//     - Prior to this the sv_use_steam_voice convar was used to switch to steam voice. With this, we properly set
-//       szVoiceCodec to "steam".  See ::ReadFromBuffer for shim to fallback to the convar for old streams.
-//     - We no longer pass "svc_voiceinit NULL" as szVoiceCodec if it is not selected, just the empty string.  Nothing
-//       used this that I could find.
 class SVC_VoiceInit : public CNetMessage
 {
 	DECLARE_SVC_MESSAGE( VoiceInit );
 
 	int	GetGroup() const { return INetChannelInfo::SIGNON; }
 
-	SVC_VoiceInit()
-		: m_nSampleRate( 0 )
+	SVC_VoiceInit() {}
+	SVC_VoiceInit( const char * codec, int quality ) 
 	{
-		V_memset( m_szVoiceCodec, 0, sizeof( m_szVoiceCodec ) );
+		m_szVoiceCodec = codec;
+		m_nQuality = quality;
 	}
 
-	SVC_VoiceInit( const char * codec, int nSampleRate )
-		: m_nSampleRate( nSampleRate )
-	{
-		V_strncpy( m_szVoiceCodec, codec ? codec : "", sizeof( m_szVoiceCodec ) );
-	}
+public:	
+	const char	*m_szVoiceCodec;	// used voice codec .DLL, e.g. "vaudio_celp"
+	int			m_nQuality;			// custom quality setting
 
-
-public:
-	// Used voice codec for voice_init.
-	//
-	// This used to be a DLL name, then became a whitelisted list of codecs.
-	char		m_szVoiceCodec[MAX_OSPATH];
-
-	// DEPRECATED:
-	//
-	// This field used to be a custom quality setting, but it was not honored for a long time: codecs use their own
-	// pre-configured quality settings. We never sent anything besides 5, which was then ignored for some codecs.
-	//
-	// New clients always set 255 here, old clients probably send 5. This could be re-purposed in the future, but beware
-	// that very old demos may have non-5 values. It would take more archaeology to determine how to properly interpret
-	// those packets -- they're probably using settings we simply don't support any longer.
-	//
-	// int m_nQuality;
-
-	// The sample rate we are using
-	int			m_nSampleRate;
+private:
+	char		m_szVoiceCodecBuffer[MAX_OSPATH];	// used voice codec .DLL, e.g. "vaudio_celp"
 };
 
 class SVC_VoiceData : public CNetMessage
