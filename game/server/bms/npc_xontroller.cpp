@@ -828,54 +828,50 @@ void CNPC_Xontroller::ExecuteAvoidanceInDirection( const Vector &vecDirection )
 
 	m_flNextDodgeAvailableTime = gpGlobals->curtime + sk_xontroller_dodge_span_abosolute_minimum.GetFloat();
 
-	Vector vecDir = vecDirection + m_vecLastAvoidanceDirection * 0.5f;
-	VectorNormalize( vecDir );
+	Vector vecDir = ( vecDirection + m_vecLastAvoidanceDirection * 0.5f ).Normalized();
 	m_vecLastAvoidanceDirection = vecDir;
 
-	Vector vecImpulse = vecDir * ( GetMaxSpeed() * 1.5f );
-	ApplyAbsVelocityImpulse( vecImpulse );
+	vecDir *= ( GetMaxSpeed() * 1.5f );
+	ApplyAbsVelocityImpulse( vecDir );
 
-	QAngle angVelocity = GetLocalAngularVelocity() + QAngle( vecImpulse.y, vecImpulse.z, vecImpulse.x );
+	QAngle angVelocity = GetLocalAngularVelocity() + QAngle( vecDir.y, vecDir.z, vecDir.x );
 	Vector2D vecPitchLimit = GetThetaPitchLimit();
 	Vector2D vecRollLimit = GetThetaRollLimit();
-	angVelocity.x = clamp( angVelocity.x, vecPitchLimit.x, vecPitchLimit.y );
-	angVelocity.y = clamp( angVelocity.y, -90.0f, 90.0f );
-	angVelocity.z = clamp( angVelocity.z, vecRollLimit.x, vecRollLimit.y );
+	angVelocity.x = Clamp( angVelocity.x, vecPitchLimit.x, vecPitchLimit.y );
+	angVelocity.y = Clamp( angVelocity.y, -90.0f, 90.0f );
+	angVelocity.z = Clamp( angVelocity.z, vecRollLimit.x, vecRollLimit.y );
 	SetLocalAngularVelocity( angVelocity );
 }
 
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
 {
-	if ( gpGlobals->curtime < m_flNextDodgeCheckTime )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime < m_flNextDodgeCheckTime )
 		return;
 
-	m_flNextDodgeCheckTime = gpGlobals->curtime + RandomFloat( sk_xontroller_dodge_span_randomization_minimum.GetFloat(), sk_xontroller_dodge_span_randomization_maximum.GetFloat() );
+	float flMinSpan = sk_xontroller_dodge_span_randomization_minimum.GetFloat();
+	float flMaxSpan = sk_xontroller_dodge_span_randomization_maximum.GetFloat();
+	m_flNextDodgeCheckTime = flCurTime + RandomFloat( flMinSpan, flMaxSpan );
 
-	if ( RandomFloat( 0.0f, 1.0f ) > sk_xontroller_dodge_chance.GetFloat() )
+	if ( sk_xontroller_dodge_chance.GetFloat() < RandomFloat( 0.0f, 1.0f ) )
 		return;
 
 	CBaseEntity *pEnemy = GetEnemyCombatCharacterPointer();
 	if ( !pEnemy )
-	{
 		pEnemy = UTIL_GetLocalPlayer();
-		if ( !pEnemy )
-			return;
-	}
+	if ( !pEnemy )
+		return;
 
 	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
-	VectorNormalize( vecToMe );
+	vecToMe.NormalizeInPlace();
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
 
 	if ( DotProduct( vecToMe, vecForward ) >= 0.9659258f && pEnemy->FVisible( this, MASK_BLOCKLOS ) )
 	{
-		float flUp = RandomFloat( -1.0f, 1.0f );
-		float flRight = RandomFloat( -2.0f, 2.0f );
-		Vector vecDodge = vecRight * flRight + vecUp * flUp;
-		VectorNormalize( vecDodge );
-		ExecuteAvoidanceInDirection( vecDodge );
+		ExecuteAvoidanceInDirection( ( vecRight * RandomFloat( -2.0f, 2.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized() );
 	}
 }
 

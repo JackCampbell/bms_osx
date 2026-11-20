@@ -589,10 +589,16 @@ int CNPC_Human_Assassin::SelectSchedule()
 		{
 			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 				return SCHED_MELEE_ATTACK1;
-			else if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
+			if ( HasCondition( COND_ASSASSIN_FORCE_FLIP ) )
 				return SCHED_ASSASSIN_FORCE_FLIP;
-			else if ( GetEnemy()->IsPlayer() && HasCondition( COND_SEE_ENEMY ) && HasCondition( COND_ENEMY_FACING_ME ) )
-				return SCHED_TAKE_COVER_FROM_ENEMY;
+			if ( GetEnemy()->IsPlayer() )
+			{
+				if ( HasCondition( COND_SEE_ENEMY ) )
+				{
+					if ( HasCondition( COND_ENEMY_FACING_ME ) )
+						return SCHED_TAKE_COVER_FROM_ENEMY;
+				}
+			}
 		}
 	}
 

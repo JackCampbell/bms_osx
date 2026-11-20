@@ -652,9 +652,7 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 		m_flDamageScale = sk_xort_possessed_dmg_multiplier.GetFloat();
 		m_flAnimRateScale = sk_xort_possessed_anim_multiplier.GetFloat();
 
-		float flCooldown = ( m_fPossesBreakCooldownOVerride > 0.001f ) ? m_fPossesBreakCooldownOVerride : sk_xort_possession_break_attempt_cooldown.GetFloat();
-
-		m_fPossesBreakAttempTime = gpGlobals->curtime + flCooldown + RandomFloat( 0, 1 );
+		m_fPossesBreakAttempTime = gpGlobals->curtime + ( ( m_fPossesBreakCooldownOVerride > 0.001f ) ? m_fPossesBreakCooldownOVerride : sk_xort_possession_break_attempt_cooldown.GetFloat() ) + RandomFloat( 0, 1 );
 		EmitSound( "sfx.scripted.vort_mindcontrol01" );
 	}
 	else if ( eState == XORT_STATE_NEUTRAL )
@@ -781,7 +779,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 
 		int nChance = 50;
 		if ( m_nFearLevel > 1 )
-			nChance = m_nFearLevel * 10 + 40;
+			nChance += ( m_nFearLevel - 1 ) * 10;
 
 		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < nChance )
 			return SCHED_XORT_RUN_TO_HEAL_NODE;
@@ -825,7 +823,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 
 	int nChance = 50;
 	if ( m_nFearLevel > 1 )
-		nChance = m_nFearLevel * 10 + 40;
+		nChance += ( m_nFearLevel - 1 ) * 10;
 
 	if ( m_bHasFearNodes && m_bAfraidOfControllers && RandomInt( 0, 100 ) < nChance )
 		return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
@@ -897,26 +895,28 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 
 		return SCHED_ESTABLISH_LINE_OF_FIRE;
 	}
-
-	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-		return SCHED_MELEE_ATTACK1;
-
-	if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+	else
 	{
-		if ( m_bHasFearNodes )
-			m_failSchedule = SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
-		else
-			m_failSchedule = SCHED_RUN_FROM_ENEMY;
-		return SCHED_XORT_RUN_TO_HEAL_NODE;
-	}
+		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			return SCHED_MELEE_ATTACK1;
 
-	if ( m_bHasFearNodes && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
-	{
-		m_failSchedule = SCHED_XORT_WET_MY_PANTS;
-		return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
-	}
+		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+		{
+			if ( m_bHasFearNodes )
+				m_failSchedule = SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
+			else
+				m_failSchedule = SCHED_RUN_FROM_ENEMY;
+			return SCHED_XORT_RUN_TO_HEAL_NODE;
+		}
 
-	return SCHED_RUN_FROM_ENEMY;
+		if ( m_bHasFearNodes && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+		{
+			m_failSchedule = SCHED_XORT_WET_MY_PANTS;
+			return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
+		}
+
+		return SCHED_RUN_FROM_ENEMY;
+	}
 }
 
 bool CNPC_Xort::TestSideStepDodge( Vector vecStart, Vector vecEnd )
@@ -2490,13 +2490,13 @@ void CNPC_Xort::GatherConditions( void )
 
 	BaseClass::GatherConditions();
 
-	int nHealth = m_iHealth;
-	if ( m_nHealBreakThreshold < nHealth || !m_bHealingEnabled )
+	int nHealth = GetHealth();
+	if ( nHealth > m_nHealBreakThreshold || !m_bHealingEnabled )
 	{
 		SetCondition( COND_XORT_INTERRUPT_HEALING );
 		ClearCondition( COND_XORT_SEARCH_FEAR_NODE );
 
-		if ( !m_bHealingEnabled && m_nHealSearchThreshold > nHealth && !IsCurSchedule( SCHED_XORT_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORT_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
+		if ( !m_bHealingEnabled && nHealth < m_nHealSearchThreshold && !IsCurSchedule( SCHED_XORT_RUN_TO_HEAL_NODE ) && !IsCurSchedule( SCHED_XORT_STAY_FOR_HEAL ) && m_nFearLevel > -2 )
 			SetCondition( COND_XORT_CAN_SEARCH_FOR_HEAL );
 	}
 
@@ -2509,9 +2509,10 @@ void CNPC_Xort::GatherConditions( void )
 		if ( IsCurSchedule( SCHED_XORT_RUN_TO_FEAR_HINT_NODE_SCRIPTED_LOOPED ) || IsCurSchedule( SCHED_XORT_RUN_TO_FEAR_HINT_NODE_LOOPED ) )
 			SetCondition( COND_XORT_INTERRUPT_FEAR_SCRIPTED );
 	}
-	else if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) && GetEnemy() && IRelationType( GetEnemy() ) == D_HT )
+	else if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
 	{
-		SetCondition( COND_XORT_INTERRUPT_FEAR );
+		if ( GetEnemy() && IRelationType( GetEnemy() ) == D_HT )
+			SetCondition( COND_XORT_INTERRUPT_FEAR );
 	}
 
 	if ( GetEnemy() )
@@ -2532,8 +2533,9 @@ void CNPC_Xort::GatherConditions( void )
 			if ( ( m_nXortState == XORT_STATE_POSSESSED && nEnemies >= sk_xort_dispel_possed_forced_num_enemy_threshold.GetInt() ) ||
 				 ( m_nXortState == XORT_STATE_EVIL && nEnemies >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() ) )
 			{
+				int nHalf = nEnemies >> 1;
 				if ( !( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK_NOFACING ) ) ||
-					 ( nEnemies >> 1 ) >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() )
+					 nHalf >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() )
 				{
 					SetCondition( COND_XORT_FORCE_DISPEL );
 				}
