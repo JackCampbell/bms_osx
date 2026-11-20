@@ -7,7 +7,7 @@
 cd "$(dirname "$0")/../../../.."
 T=$1; V=$2; S=$3; F=gbxv_$T
 cp "$V" materialsystem/stdshaders/$F.cpp
-export IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+export FASTAS=${FASTAS:-1}
 out=$(devtools/bytematch/bms/render-gb/one.sh $F "$S")
 rm -f materialsystem/stdshaders/$F.cpp
 M=$(/opt/homebrew/opt/llvm/bin/llvm-nm obj_logs/one/$F.o | awk '{print $NF}' | grep -E "$S" | head -1)

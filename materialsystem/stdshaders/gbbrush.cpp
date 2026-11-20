@@ -109,13 +109,15 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				float flBumpMode = hasSSBump ? 2 : hasBump;
 				staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
 
-				float vSpecularColor[3] = { 0.0f, 0.0f, 0.0f };
-				if ( info.m_nSpecularColor != -1 )
 				{
-					params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+					float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+					if ( info.m_nSpecularColor != -1 )
+					{
+						params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+					}
+					vSpecularColor[3] = GetFloatParam( info.m_nSpecularGloss, params, 0.0f );
+					staticCmdsBuf.SetPixelShaderConstant( 67, vSpecularColor, 1 );
 				}
-				staticCmdsBuf.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
-					GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
 
 				staticCmdsBuf.StoreEyePosInPixelShaderConstant( 10 );
 				staticCmdsBuf.End();
@@ -329,7 +331,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		SET_DYNAMIC_PIXEL_SHADER_COMBO( GBUFFER_QUALITY, nGbufferQuality );
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbbrush_gbuffer_ps30_togl );
 
-		int nPixelFogCombo = pShaderAPI->GetPixelFogCombo();
+		int nPixelFogCombo = pShaderAPI->GetPixelFogCombo(); NOTE_UNUSED( nPixelFogCombo );
 
 		float vGBufferParams[4] = { 0.694f, 0.0f, 0.0f, ( pShaderAPI->GetPixelFogCombo() == 1 ) ? 1.0f : 0.0f };
 		if ( !bIsAlphaTested )
@@ -397,7 +399,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		float fDetailBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 
 		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() &&
-			!g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() && pShaderAPI && pShaderAPI->IsCascadedShadowMapping();
+			!g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() && pShaderAPI && pShaderAPI->IsCascadedShadowMapping(); NOTE_UNUSED( bCSMEnabled );
 
 		if ( pShaderShadow || bNeedRegenStaticCmds )
 		{
@@ -448,7 +450,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			{
 				// Alpha test: FIXME: shouldn't this be handled in Shader_t::SetInitialShadowState
 				pShaderShadow->EnableAlphaTest( bIsAlphaTested );
-				if ( info.m_nAlphaTestReference != -1 && params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
+				if ( info.m_nAlphaTestReference != -1 )
+				if ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f )
 				{
 					pShaderShadow->AlphaFunc( SHADER_ALPHAFUNC_GEQUAL, params[info.m_nAlphaTestReference]->GetFloatValue() );
 				}
@@ -933,7 +936,8 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			Vector4D vOrigin, vBoxMin, vBoxMax;
 			if ( !params[info.m_nEnvmap]->GetLocalParallaxCubemapVolume( vOrigin.AsVector3D(), vBoxMin.AsVector3D(), vBoxMax.AsVector3D() ) )
 			{
-				if ( ( info.m_nEnvmapParallaxOrigin >= 0 ) && params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
+				if ( ( info.m_nEnvmapParallaxOrigin >= 0 ) )
+				if ( params[info.m_nEnvmapParallaxOrigin]->IsDefined() )
 					params[info.m_nEnvmapParallaxOrigin]->GetVecValue( vOrigin.Base(), 3 );
 				if ( ( info.m_nEnvmapParallaxBoxMin >= 0 ) && params[info.m_nEnvmapParallaxBoxMin]->IsDefined() )
 					params[info.m_nEnvmapParallaxBoxMin]->GetVecValue( vBoxMin.Base(), 3 );

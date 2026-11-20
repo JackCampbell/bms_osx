@@ -15,10 +15,18 @@ EXTRA="$*"
 IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
 HERE=$(cd "$(dirname "$0")" && pwd)
 TARGET=${TARGET:-objs}
+FASTAS_ARGS=()
+if [ "${FASTAS:-1}" = 1 ]; then
+  I386AS="${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}"
+  [ -x "$I386AS/as" ] || { echo "FASTAS=1: missing $I386AS/as" >&2; exit 1; }
+  IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+  FASTAS_ARGS=(-v "$I386AS:/i386as:ro" -e COMPILER_PATH=/i386as)
+fi
 docker run --rm --cpus "${CPUS:-2}" --name bms-rgb-$(basename "$PROJ")-$VAR-$$ --platform linux/amd64 \
   -v "$SRC":/workspace/src \
   -v "$HERE/fake_cpuinfo":/proc/cpuinfo:ro \
   -v "$HERE/image_env.sh":/image_env.sh:ro \
+  "${FASTAS_ARGS[@]}" \
   -w /workspace/src/$PROJ \
   "$IMAGE" bash -c "
     set -e
