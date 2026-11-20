@@ -90,16 +90,12 @@ static inline void ClampCoord( float &flValue )
 
 static inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
 {
-	if ( IsReasonableVector( vec ) )
-	{
-		float flLength = vec.Length();
-		if ( flLength > 0.0f )
-		{
-			Vector vecDir = vec;
-			VectorNormalize( vecDir );
-			return vecDir * MIN( flLength, flMaxLength );
-		}
-	}
+	if ( !IsReasonableVector( vec ) )
+		return vec3_origin;
+
+	float flLength = vec.Length();
+	if ( flLength > 0.0f )
+		return vec.Normalized() * MIN( flLength, flMaxLength );
 
 	return vec3_origin;
 }
@@ -269,7 +265,9 @@ LINK_ENTITY_TO_CLASS_CLIENTONLY( client_ragdoll, C_BlackMesaClientRagdoll );
 
 bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector &vecForce, int iDeathFlags )
 {
-	if ( !IsReasonableVector( vecOrigin ) || !m_GibList.Count() )
+	if ( !IsReasonableVector( vecOrigin ) )
+		return false;
+	if ( !m_GibList.Count() )
 		return false;
 
 	int nModelIndex = GetModelIndex();
@@ -287,14 +285,11 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
 
 	if ( iDeathFlags & 2 )
 	{
-		const QAngle &angles = GetAbsAngles();
-		float flHeight = CollisionProp()->OBBSize().z;
-		Vector vecPosition( GetAbsOrigin().x, GetAbsOrigin().y, GetAbsOrigin().z + flHeight );
-		DispatchParticleEffect( "gloun_entburst", vecPosition, angles );
+		DispatchParticleEffect( "gloun_entburst", GetAbsOrigin(), GetAbsOrigin() + Vector( 0, 0, CollisionProp()->OBBSize().z ), GetAbsAngles() );
 
-		for ( int i = 0; i < gibs.Count(); i++ )
+		for ( auto &hGib : gibs )
 		{
-			DissolveRagdoll( gibs[i], 6 );
+			DissolveRagdoll( hGib, 6 );
 		}
 	}
 
@@ -361,68 +356,69 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 	}
 	else
 	{
-		if ( !IsReasonableVector( pTrace->startpos ) || !IsReasonableVector( pTrace->endpos ) )
-			return;
-
-		Vector vecStart = pTrace->startpos;
-		for ( int i = 0; i < 3; i++ )
+		if ( IsReasonableVector( pTrace->startpos ) && IsReasonableVector( pTrace->endpos ) )
 		{
-			ClampCoord( vecStart[i] );
-		}
-
-		Vector vecEnd = pTrace->endpos;
-		for ( int i = 0; i < 3; i++ )
-		{
-			ClampCoord( vecEnd[i] );
-		}
-
-		dir = vecEnd - vecStart;
-
-		if ( iDamageType & DMG_BLAST )
-		{
-			hitpos = vecStart;
-		}
-		else
-		{
-			VectorMA( vecStart, pTrace->fraction, dir, hitpos );
-			ClampCoord( hitpos.x );
-			ClampCoord( hitpos.y );
-			ClampCoord( hitpos.z );
-		}
-
-		float flMinForce = RandomFloat( 1024.0f, 2048.0f );
-		float flForce = ( ( iDamageType & DMG_BLAST ) ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
-		flForce = MAX( flForce, flMinForce );
-
-		VectorNormalize( dir );
-		dir = ClampVectorLength( dir * flForce, 65536.0f );
-
-		pPhysicsObject->ApplyForceOffset( dir, hitpos );
-
-		m_pRagdoll->ResetRagdollSleepAfterTime();
-
-		if ( CanGib() )
-		{
-			SBlackMesaGibCriteria criteria;
-			criteria.m_pEntity = this;
-			criteria.m_flDamage = flDamage;
-			criteria.m_flHealth = m_health - flDamage;
-			criteria.m_bitsDamageType = iDamageType;
-
-			float flHealth = MAX( 0.0f, criteria.m_flHealth );
-			if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+			Vector vecStart = pTrace->startpos;
+			for ( int i = 0; i < 3; i++ )
 			{
-				m_health = flHealth;
+				ClampCoord( vecStart[i] );
 			}
 
-			if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
+			Vector vecEnd = pTrace->endpos;
+			for ( int i = 0; i < 3; i++ )
 			{
-				SUB_Remove();
-				return;
+				ClampCoord( vecEnd[i] );
 			}
-		}
 
-		ResetBloodPoolThink();
+			dir = vecEnd - vecStart;
+
+			bool bBlast = ( iDamageType & DMG_BLAST ) != 0;
+			if ( !bBlast )
+			{
+				VectorMA( vecStart, pTrace->fraction, dir, hitpos );
+				ClampCoord( hitpos.x );
+				ClampCoord( hitpos.y );
+				ClampCoord( hitpos.z );
+			}
+			else
+			{
+				hitpos = vecStart;
+			}
+
+			float flMinForce = RandomFloat( 1024.0f, 2048.0f );
+			float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( ( iDamageType & DMG_BUCKSHOT ) ? 2.0f : 1.0f );
+			flForce = MAX( flForce, flMinForce );
+
+			dir.NormalizeInPlace();
+			dir = ClampVectorLength( dir * flForce, 65536.0f );
+
+			pPhysicsObject->ApplyForceOffset( dir, hitpos );
+
+			m_pRagdoll->ResetRagdollSleepAfterTime();
+
+			if ( CanGib() )
+			{
+				SBlackMesaGibCriteria criteria;
+				criteria.m_pEntity = this;
+				criteria.m_flDamage = flDamage;
+				criteria.m_flHealth = m_health - flDamage;
+				criteria.m_bitsDamageType = iDamageType;
+
+				float flHealth = MAX( 0.0f, criteria.m_flHealth );
+				if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+				{
+					m_health = flHealth;
+				}
+
+				if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
+				{
+					SUB_Remove();
+					return;
+				}
+			}
+
+			ResetBloodPoolThink();
+		}
 	}
 }
 
