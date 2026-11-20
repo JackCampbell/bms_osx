@@ -3,16 +3,23 @@
 # scout container (docker run --rm --cpus 2; no idle containers).
 # usage: cc.sh <file.cpp|basename> [...]     objects go to game/server/obj_$VAR/<basename>.o
 # Env: VAR (default cbw3), JOBS (default 2), NAME (container name prefix, default bms-cbw3),
-#      CPUS (default 2).
+#      CPUS (default 2), FASTAS (1 = amd64 gcc + i386 as via COMPILER_PATH=/i386as, default 0),
+#      I386AS (host path to i386 as bundle, default /Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 VAR=${VAR:-cbw3}
 NAME=${NAME:-bms-cbw3}-$$
 IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+I386AS=${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}
+FA_ARGS=()
+if [ "${FASTAS:-0}" = "1" ]; then
+  FA_ARGS=(-v "$I386AS:/i386as:ro" -e COMPILER_PATH=/i386as)
+fi
 run() {
   docker run --rm --name "$NAME" --cpus "${CPUS:-2}" --platform linux/amd64 \
     -v "$TREE":/workspace/src -v "$TREE/devtools/bytematch/bms/linux/fake_cpuinfo":/proc/cpuinfo:ro \
+    "${FA_ARGS[@]}" \
     -w /workspace/src/game/server "$IMAGE" bash -c \
     "printf 'include \$(MAKEFILE_ARG)\nobjs: \$(OBJS)\n' > /tmp/objs.mak; $1"
 }
