@@ -993,13 +993,19 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 		Lower();
 	}
 
-	if ( CanPlayPickupAnimation() )
+	if ( !CanPlayPickupAnimation() )
 	{
-		float flNextAttack = gpGlobals->curtime + 0.1;
-		m_flNextPrimaryAttack = flNextAttack;
-		m_flNextSecondaryAttack = flNextAttack;
+		m_bFirstDeploy = false;
+		return bRet;
+	}
 
-		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
+	float flNextAttack = gpGlobals->curtime + 0.1;
+	m_flNextPrimaryAttack = flNextAttack;
+	m_flNextSecondaryAttack = flNextAttack;
+
+	CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
+	if ( pOwner )
+	{
 		pOwner->m_flNextAttack = flNextAttack;
 
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
@@ -1011,6 +1017,7 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 
 	m_bFirstDeploy = false;
 	return bRet;
+#line 1014
 #endif
 }
 
@@ -1319,58 +1326,72 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 		case AE_CL_ENABLE_BODYGROUP:
 			{
 				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
-				if ( !pPlayer )
-					return;
-
-				CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
-				if ( !pViewModel )
-					return;
-
-				int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
-				if ( iBodygroup < 0 )
-					return;
-
-				pViewModel->SetBodygroup( iBodygroup, 1 );
+				if ( pPlayer )
+				{
+					CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
+					if ( pViewModel )
+					{
+						int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
+						if ( iBodygroup >= 0 )
+							pViewModel->SetBodygroup( iBodygroup, 1 );
+					}
+				}
 				return;
 			}
 
 		case AE_CL_DISABLE_BODYGROUP:
 			{
 				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
-				if ( !pPlayer )
-					return;
-
-				CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
-				if ( !pViewModel )
-					return;
-
-				int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
-				if ( iBodygroup < 0 )
-					return;
-
-				pViewModel->SetBodygroup( iBodygroup, 0 );
+				if ( pPlayer )
+				{
+					CBlackMesaViewModel *pViewModel = pPlayer->GetBlackMesaViewModel( 0 );
+					if ( pViewModel )
+					{
+						int iBodygroup = pViewModel->FindBodygroupByName( pEvent->options );
+						if ( iBodygroup >= 0 )
+							pViewModel->SetBodygroup( iBodygroup, 0 );
+					}
+				}
 				return;
 			}
+		default:
+			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+			return;
 		}
 	}
 	else if ( pEvent->event == 3110 )
 	{
 		if ( sv_reload_point_enabled.GetBool() )
 		{
-			int iWeaponID = GetWeaponID();
-			if ( iWeaponID == WEAPON_357 || iWeaponID == WEAPON_CROSSBOW || iWeaponID == WEAPON_GLOCK || iWeaponID == WEAPON_MP5 )
+			bool bValid = false;
+			switch ( GetWeaponID() )
+			{
+			case WEAPON_357:
+			case WEAPON_CROSSBOW:
+			case WEAPON_GLOCK:
+			case WEAPON_MP5:
+				bValid = true;
+				break;
+			default:
+				break;
+			}
+
+			if ( bValid )
 			{
 				FinishReload();
 				m_flNextPrimaryAttack = gpGlobals->curtime;
 				m_flNextSecondaryAttack = gpGlobals->curtime;
 				m_bInReload = false;
-				ToBlackMesaPlayer( GetOwner() )->m_flNextAttack = gpGlobals->curtime;
+				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
+				pPlayer->m_flNextAttack = gpGlobals->curtime;
 			}
 		}
-		return;
 	}
-
-	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	else
+	{
+		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+	}
+#line 1375
 }
 #endif
 

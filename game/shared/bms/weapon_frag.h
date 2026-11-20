@@ -247,11 +247,17 @@ public:
 	virtual void	ItemPostFrame( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		bool bThrow = false;
-		if ( pPlayer && gpGlobals->curtime >= m_flPrimeTime )
+		if ( pPlayer && m_flPrimeTime <= gpGlobals->curtime )
 		{
-			bThrow = true;
-			if ( gpGlobals->curtime - m_flPrimeTime >= GetFuseTime() )
+			bool bThrow = true;
+			if ( gpGlobals->curtime - m_flPrimeTime < GetFuseTime() )
+			{
+				if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+				{
+					bThrow = false;
+				}
+			}
+			else
 			{
 #ifndef CLIENT_DLL
 				if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
@@ -268,25 +274,21 @@ public:
 				}
 #endif
 			}
-			else if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+
+			if ( bThrow )
 			{
-				bThrow = false;
+				m_bIsThrowing = false;
+				if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+					SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+				else
+					SendWeaponAnim( ACT_VM_THROW );
+				WeaponSound( SINGLE, 0.0f, true );
+
+				m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+				m_flPrimeTime = FLT_MAX;
+
+				SetNextReload( gpGlobals->curtime + SequenceDuration() );
 			}
-		}
-
-		if ( bThrow )
-		{
-			m_bIsThrowing = false;
-			if ( GetActivity() == ACT_VM_PULLBACK_LOW )
-				SendWeaponAnim( ACT_VM_SECONDARYATTACK );
-			else
-				SendWeaponAnim( ACT_VM_THROW );
-			WeaponSound( SINGLE, 0.0f, true );
-
-			m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
-			m_flPrimeTime = FLT_MAX;
-
-			SetNextReload( gpGlobals->curtime + SequenceDuration() );
 		}
 
 		BaseClass::ItemPostFrame();

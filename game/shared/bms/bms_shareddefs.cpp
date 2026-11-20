@@ -452,7 +452,7 @@ Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, 
 	Vector vecApex = vecSpot1 + ( vecSpot2 - vecSpot1 ) * 0.5f;
 	vecApex.z += 0.5f * flGravity * ( time * time ) * 0.25f;
 
-	UTIL_TraceHull( vecSpot1, vecApex, vecMins, vecMaxs, MASK_NPCSOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
+	UTIL_TraceHull( vecSpot1, vecApex, vecMins, vecMaxs, MASK_SOLID, pEdict, COLLISION_GROUP_NONE, ptr );
 	if ( ptr->fraction != 1.0f )
 	{
 		return vec3_origin;
@@ -464,7 +464,10 @@ Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, 
 			return vec3_origin;
 	}
 
-	return Vector( vecGrenadeVel.x / time, vecGrenadeVel.y / time, vecGrenadeVel.z / time + flGravity * time * 0.5f );
+	vecGrenadeVel = vecGrenadeVel * ( 1.0f / time );
+	vecGrenadeVel.z += flGravity * time * 0.5f;
+	return vecGrenadeVel;
+#line 468
 }
 
 bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAngles, CBaseAnimating *pFollow )

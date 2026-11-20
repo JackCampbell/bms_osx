@@ -328,7 +328,7 @@ public:
 	{
 		if ( !m_hLaserDot )
 			m_hLaserDot = CEnvLaserDot::Create( GetAbsOrigin(), GetOwner() );
-		m_bLaserOn = ( m_hLaserDot != NULL );
+		m_bLaserOn = ( m_hLaserDot.Get() != NULL );
 	}
 
 	void			StopLaser( void )

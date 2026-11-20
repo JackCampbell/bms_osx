@@ -240,23 +240,25 @@ public:
 
 	virtual void Event_Killed( const CTakeDamageInfo &info )
 	{
-		if ( m_takedamage == DAMAGE_NO )
-			return;
+		m_takedamage = DAMAGE_NO;
 
 		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
 
 		for ( int i = 0; i < sk_item_weapon_snark_hive_pickup.GetInt(); i++ )
 		{
-			Vector vecOffset( RandomFloat( -10.0f, 10.0f ), RandomFloat( -10.0f, 10.0f ), 8.0f );
+			Vector vecOffset;
+			vecOffset.x = RandomFloat( -10.0f, 10.0f );
+			vecOffset.y = RandomFloat( -10.0f, 10.0f );
+			vecOffset.z = 10.0f;
 			CBaseEntity *pSnark = CBaseEntity::Create( "npc_snark", GetAbsOrigin() + vecOffset, GetAbsAngles(), this );
 			if ( !pSnark )
 				continue;
 
-			Vector vecVelocity = RandomVector( -1.0f, 1.0f );
+			Vector vecVelocity;
+			vecVelocity.Random( -1.0f, 1.0f );
 			vecVelocity.z = 1.0f;
 			VectorNormalize( vecVelocity );
-			vecVelocity *= 200.0f;
-			pSnark->ApplyLocalVelocityImpulse( vecVelocity );
+			pSnark->ApplyLocalVelocityImpulse( vecVelocity * 250.0f );
 			pSnark->ApplyLocalAngularVelocityImpulse( AngularImpulse( 250.0f, 0.0f, 200.0f ) );
 			pSnark->SetGravity( UTIL_ScaleForGravity( 600.0f ) );
 
@@ -265,7 +267,7 @@ public:
 
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !HasSpawnFlags( SF_NORESPAWN ) )
 		{
-			m_takedamage = DAMAGE_NO;
+			SetTouch( NULL );
 			AddEffects( EF_NODRAW );
 			g_EventQueue.AddEvent( this, "Respawn", m_fRespawnTime, this, this );
 			return;
