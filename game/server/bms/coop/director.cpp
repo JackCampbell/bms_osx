@@ -109,7 +109,8 @@ bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float 
 		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
 		{
 			CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
-			if ( pPlayer && pPlayer->IsAlive() && pPlayer->GetLastKnownArea() )
+			if ( pPlayer && pPlayer->IsAlive() )
+			if ( pPlayer->GetLastKnownArea() )
 			{
 				startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pPlayer->GetLastKnownArea() ) );
 			}

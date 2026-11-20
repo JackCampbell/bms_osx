@@ -332,7 +332,7 @@ void CAI_BaseHelicopter::VPhysicsCollision( int index, gamevcollisionevent_t *pE
 
 void CAI_BaseHelicopter::ComputeRandomOffset()
 {
-	m_vRandomOffset = RandomVector( -25.0f, 25.0f );
+	m_vRandomOffset.Random( -25.0f, 25.0f );
 	m_flRandomOffsetTime = gpGlobals->curtime + 1.0f;
 }
 
@@ -357,7 +357,7 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 		return;
 	}
 
-	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
+	vecPosition = GetDesiredPosition() - GetAbsOrigin();
 	float flDistToDesiredPosition = vecPosition.Length();
 
 	if ( flDistToDesiredPosition > GetSpeed() )
