@@ -277,33 +277,28 @@ void C_PropChargerBase::ClientThink()
 		}
 	}
 
-	float flWeight = m_flCCWeight;
 	if ( m_iState == CHARGER_STATE_CHARGING || m_iState == CHARGER_STATE_WARMING )
 	{
-		if ( flWeight < 1.0f )
+		if ( m_flCCWeight < 1.0f )
 		{
-			ClientCCHandle_t hCC = m_CCHandle;
-			flWeight = MIN( 1.0f, flWeight + gpGlobals->frametime / m_flCCFadeInTime );
-			m_flCCWeight = flWeight;
-			if ( hCC )
-			{
-				g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
-			}
+			m_flCCWeight += gpGlobals->frametime / m_flCCFadeInTime;
+			if ( m_flCCWeight > 1.0f )
+				m_flCCWeight = 1.0f;
+			if ( m_CCHandle )
+				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
 		}
 		else
 		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, flWeight );
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
 		}
 	}
-	else if ( flWeight > 0.0f )
+	else if ( m_flCCWeight > 0.0f )
 	{
-		ClientCCHandle_t hCC = m_CCHandle;
-		flWeight = MAX( 0.0f, flWeight - gpGlobals->frametime / m_flCCFadeOutTime );
-		m_flCCWeight = flWeight;
-		if ( hCC )
-		{
-			g_pColorCorrectionMgr->SetColorCorrectionWeight( hCC, flWeight );
-		}
+		m_flCCWeight -= gpGlobals->frametime / m_flCCFadeOutTime;
+		if ( m_flCCWeight < 0.0f )
+			m_flCCWeight = 0.0f;
+		if ( m_CCHandle )
+			g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
 	}
 }
 
@@ -446,14 +441,18 @@ void C_PropChargerBase::RemoveChargingPlayer( EHANDLE &hPlayer )
 
 void C_PropChargerBase::Initialize()
 {
-	int iAttachment = LookupAttachment( "beam" );
-	if ( iAttachment != -1 )
+	static const char *s_pszAttachments[] = { "beam" };
+	for ( int i = 0; i < ARRAYSIZE( s_pszAttachments ); i++ )
 	{
-		m_Attachments.Insert( 0, iAttachment );
-	}
-	else
-	{
-		Warning( "Could not find attachment %s for charger.\n", "beam" );
+		int iAttachment = LookupAttachment( s_pszAttachments[i] );
+		if ( iAttachment != -1 )
+		{
+			m_Attachments.Insert( i, iAttachment );
+		}
+		else
+		{
+			Warning( "Could not find attachment %s for charger.\n", s_pszAttachments[i] );
+		}
 	}
 
 	CreateDynamicLight();
