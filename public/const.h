@@ -296,7 +296,10 @@ enum
 										// the parent is not in the PVS.
 	EF_ITEM_BLINK			= 0x100,	// blink an item so that the user notices it.
 	EF_PARENT_ANIMATES		= 0x200,	// always assume that the parent entity is animating
-	EF_MAX_BITS = 10
+	EF_MAX_BITS = 10,
+
+	// Client-side / unnetworked entity effects (EF_MAX_BITS remains 10)
+	EF_NOSHADOWDEPTH		= 0x4000	// Don't render into CSM shadow depth pass
 };
 
 #define EF_PARITY_BITS	3
