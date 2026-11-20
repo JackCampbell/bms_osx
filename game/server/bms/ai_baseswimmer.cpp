@@ -129,16 +129,20 @@ void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
 	if ( UTIL_PointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
 	{
 		ValidateGoalPosition( vecGoal );
-		return;
 	}
-
-	if ( !HasCondition( COND_ENEMY_UNREACHABLE ) && GetEnemy() )
+	else
 	{
-		SetEnemy( NULL );
-		SetCondition( COND_ENEMY_UNREACHABLE );
-	}
+		if ( !HasCondition( COND_ENEMY_UNREACHABLE ) )
+		{
+			if ( GetEnemy() )
+			{
+				SetEnemy( NULL );
+				SetCondition( COND_ENEMY_UNREACHABLE );
+			}
+		}
 
-	vecGoal = GetAbsOrigin();
+		vecGoal = GetAbsOrigin();
+	}
 }
 
 void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
@@ -166,7 +170,7 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 
 			VectorNormalize( vecPush );
 			float flDot = DotProduct( -vecPush, tr.plane.normal );
-			float flSpeed = clamp( vecVelocity.Length(), 100.0f, 400.0f );
+			float flSpeed = Clamp( vecVelocity.Length(), 100.0f, 400.0f );
 			vecVelocity += ( tr.plane.normal * -2.0f * flDot - vecPush ) * flSpeed;
 		}
 		else if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
@@ -183,8 +187,8 @@ void CAI_BaseSwimmer::ApplyVelocity( Vector &vecVelocity )
 			GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), GetNavigator()->GetCurWaypointPos(), MASK_NPCSOLID, GetEnemy(), 100, 0, &moveTrace );
 			if ( IsMoveBlocked( moveTrace.fStatus ) && moveTrace.pObstruction != GetEnemy() )
 			{
-				m_flNextAttack = gpGlobals->curtime + 1.0f;
 				TaskFail( FAIL_NO_ROUTE );
+				m_flNextAttack = gpGlobals->curtime + 1.0f;
 				GetNavigator()->ClearGoal();
 			}
 		}
