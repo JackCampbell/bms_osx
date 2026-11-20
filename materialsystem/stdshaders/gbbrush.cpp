@@ -296,7 +296,10 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nBlendModulateTexture, -1 );
 			}
 
-			if ( ( info.m_nSpecMapMode != -1 ) && !hasSelfIllum && ( params[info.m_nSpecMapMode]->GetIntValue() != 0 ) && IsTextureSet( info.m_nSpecMapTexture, params ) )
+			int nSpecMap = 0;
+			if ( info.m_nSpecMapMode != -1 && !hasSelfIllum )
+				nSpecMap = params[info.m_nSpecMapMode]->GetIntValue();
+			if ( nSpecMap && IsTextureSet( info.m_nSpecMapTexture, params ) )
 			{
 				if ( !pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER14, info.m_nSpecMapTexture, -1 );
@@ -360,7 +363,8 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		vGBufferParams.w = ( pShaderAPI->GetPixelFogCombo() == 1 ) ? 1.0f : 0.0f;
 		if ( bIsAlphaTested )
 		{
-			if ( ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
+			if ( ( info.m_nAlphaTestReference != -1 ) )
+			if ( ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 			{
 				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
 			}
