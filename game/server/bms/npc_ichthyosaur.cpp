@@ -73,7 +73,9 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[3696 - sizeof( CAI_BaseSwimmer ) - 1];
+#endif
 	int	m_poseMove[2];	// 0xe70
 	CDopplerEffectHelper	m_SwimSound;	// 0xe78
 	// sizeof 3724 (0xe8c)
