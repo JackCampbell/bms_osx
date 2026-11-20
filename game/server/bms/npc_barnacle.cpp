@@ -823,23 +823,22 @@ inline void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 
 	if ( bAdjustEnemyOrigin )
 	{
-		if ( m_flLastPull > 1.0 )
+		if ( m_flLastPull <= 1.0 )
 		{
-			if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
+			m_StuckTimer.Delay(dt);
+		}
+		else if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
+		{
+			if ( m_StuckTimer.Expired() )
 			{
-				if ( m_StuckTimer.Expired() )
-				{
-					LostPrey( false );
-					return;
-				}
-			}
-			else
-			{
-				m_StuckTimer.Set(3.0);
+				LostPrey( false );
+				return;
 			}
 		}
 		else
-			m_StuckTimer.Delay(dt);
+		{
+			m_StuckTimer.Set(3.0);
+		}
 
 		m_vLastEnemyPos = pEnemy->GetAbsOrigin();
 		m_flLastPull = flPull;
@@ -2368,15 +2367,6 @@ int CBarnacleTongueTip::UpdateTransmitState( void )
 {
 	return SetTransmitState( FL_EDICT_PVSCHECK );
 }
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CBarnacleTongueTip::Precache( void )
-{
-	BaseClass::Precache();
-}
-
 
 //-----------------------------------------------------------------------------
 // Purpose: 

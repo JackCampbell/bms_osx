@@ -208,7 +208,7 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 
 			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
 			{
-				Vector vecSpread = sk_bullsquid_spit_cone.GetVector();
+				const Vector &vecSpread = sk_bullsquid_spit_cone.GetVector();
 				Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
 
 				float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
