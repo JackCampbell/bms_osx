@@ -188,7 +188,7 @@ void CMusicTrack::TrackThink( void )
 
 	switch ( m_nTrackState )
 	{
-	case TRACK_PLAYING:
+	case TRACK_FADING:
 		if ( gpGlobals->curtime >= m_flStateDone )
 		{
 			m_nTrackState = TRACK_STOPPED;
@@ -197,7 +197,7 @@ void CMusicTrack::TrackThink( void )
 		}
 		break;
 
-	case TRACK_FADING:
+	case TRACK_PLAYING:
 		if ( gpGlobals->curtime >= m_flStateDone )
 		{
 			m_nTrackState = TRACK_STOPPED;

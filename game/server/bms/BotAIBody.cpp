@@ -276,20 +276,20 @@ void CBotAIBody::Update( void )
 
 	if ( HasActivityType( ENTINDEX_PLAYBACK_RATE ) )
 	{
-		m_pBot->SetPlaybackRate( ( FastCos( m_pBot->entindex() ) + 1.0f ) * 0.1f + 0.9f );
+		m_pBot->SetPlaybackRate( RemapVal( FastCos( m_pBot->entindex() ), -1.0f, 1.0f, 0.9f, 1.1f ) );
 	}
 
 	float flSpeed = m_pBot->GetAbsVelocity().Length();
 	float flGroundSpeed = m_pBot->m_flGroundSpeed;
 
-	if ( HasActivityType( ENTINDEX_PLAYBACK_RATE ) ||
-		( !HasActivityType( MOTION_CONTROLLED_XY ) && flGroundSpeed < flSpeed && flGroundSpeed > 0.0f && mover->IsOnGround() ) )
+	if ( !HasActivityType( ENTINDEX_PLAYBACK_RATE ) &&
+		( HasActivityType( MOTION_CONTROLLED_XY ) || flGroundSpeed >= flSpeed || flGroundSpeed <= 0.0f || !mover->IsOnGround() ) )
 	{
-		m_pBot->SetPlaybackRate( clamp( flSpeed / flGroundSpeed, -4.0f, 12.0f ) );
+		m_pBot->SetPlaybackRate( 1.0f );
 	}
 	else
 	{
-		m_pBot->SetPlaybackRate( 1.0f );
+		m_pBot->SetPlaybackRate( clamp( flSpeed / flGroundSpeed, -4.0f, 12.0f ) );
 	}
 
 	m_pBot->StudioFrameAdvanceManual( flInterval );
