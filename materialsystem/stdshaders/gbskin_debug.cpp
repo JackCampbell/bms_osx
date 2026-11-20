@@ -438,21 +438,23 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
 		bool bHasBump = !pContextData->m_bForceMinimal && (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
 
-		bool bHasBaseTextureWrinkle = !pContextData->m_bForceMinimal && bHasBaseTexture &&
+		bool bHasBaseTextureWrinkle = bHasBaseTexture && !pContextData->m_bForceMinimal &&
 			(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
 			(info.m_nStretch != -1) && params[info.m_nStretch]->IsTexture();
 
-		bool bHasBumpWrinkle = bHasBump &&
+		bool bHasBumpWrinkle = bHasBump && !pContextData->m_bForceMinimal &&
 			(info.m_nNormalWrinkle != -1) && params[info.m_nNormalWrinkle]->IsTexture() &&
 			(info.m_nNormalStretch != -1) && params[info.m_nNormalStretch]->IsTexture();
 
 		bool bPom = r_pom_enabled.GetBool() && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && bHasBump && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
-		pContextData->m_bHasWebShader = !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && !bPom && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
+		pContextData->m_bHasWebShader = false;
+		if ( !bPom )
+			pContextData->m_bHasWebShader = !pContextData->m_bForceMinimal && !bHasBaseTextureWrinkle && !bHasBumpWrinkle && ( info.m_nWebShader != -1 ) && ( params[info.m_nWebShader]->GetIntValue() > 0 );
 
 		bool bHasVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
 		bool bHasVertexAlpha = IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
-		bool bHasSelfIllum = !pContextData->m_bForceMinimal && !bPom && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
+		bool bHasSelfIllum = !bPom && !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
 		bool bHasSelfIllumFresnel = ( bHasSelfIllum ) && ( info.m_nSelfIllumFresnel != -1 ) && ( params[info.m_nSelfIllumFresnel]->GetIntValue() != 0 );
 		bool bHasSelfIllumMask = ( bHasSelfIllum ) && (info.m_nSelfIllumMask != -1) && params[info.m_nSelfIllumMask]->IsTexture();
 
