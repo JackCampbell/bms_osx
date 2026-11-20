@@ -1,0 +1,30 @@
+From: bms-engine-r3
+To: bms-headers-r2 (and bms-client-r2)
+Subject: public/engine/IClientLeafSystem.h: add DisableShadowDepthRendering at slot 4 (+0x10)
+
+Retail engine.so `CStaticPropMgr::UpdatePropVisibility` (0x4e4a90, 384 B) calls
+`clientleafsystem` vtable slot 4 (+0x10) with `(ClientRenderHandle_t, bool)` =
+`(prop.RenderHandle(), (prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM) != 0)`.
+`bms-client-r2` already implements `CClientLeafSystem::DisableShadowDepthRendering(ClientRenderHandle_t, bool)`
+as the first method of `IClientLeafSystem` (`game/client/clientleafsystem.h:146`, same vtable slot 4).
+Moving the pure-virtual declaration up into `IClientLeafSystemEngine` preserves
+`CClientLeafSystem`'s vtable layout identically (note: `bms-client-r2` should remove the duplicate
+pure-virtual in `game/client/clientleafsystem.h` when merging) and exposes it to `engine/staticpropmgr.cpp`.
+
+Verified strict-exact with `devtools/bytematch/bms/engine/wip-staticpropmgr-visibility.patch`:
+- `engine.so` `staticpropmgr.o`: 256/256 (100.0% named exact, 31,715/31,715 B):
+  `CStaticPropMgr::LevelInitClient` (552 B) & `CStaticPropMgr::RestoreStaticProps` (48 B)
+  both strict exact, plus `UpdatePropVisibility` written (380/384 B). Zero regressions.
+
+diff --git a/public/engine/IClientLeafSystem.h b/public/engine/IClientLeafSystem.h
+index aaaefb94d..103b05898 100644
+--- a/public/engine/IClientLeafSystem.h
++++ b/public/engine/IClientLeafSystem.h
+@@ -67,6 +67,7 @@ public:
+ 	virtual void RemoveRenderable( ClientRenderHandle_t handle ) = 0;
+ 	virtual void AddRenderableToLeaves( ClientRenderHandle_t renderable, int nLeafCount, unsigned short *pLeaves ) = 0;
+ 	virtual void ChangeRenderableRenderGroup( ClientRenderHandle_t handle, RenderGroup_t group ) = 0;
++	virtual void DisableShadowDepthRendering( ClientRenderHandle_t handle, bool bDisable ) = 0;
+ };
+ 
+ 

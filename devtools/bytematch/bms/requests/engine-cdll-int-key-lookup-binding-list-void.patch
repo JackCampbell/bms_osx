@@ -1,0 +1,36 @@
+From: bms-engine-r3
+To: bms-headers-r2
+Subject: public/cdll_int.h: Key_LookupBindingList / Key_LookupBindingListExact return void
+
+Retail engine.so `CEngineClient::Key_LookupBindingList` (0x2d5e20, 49 B) and
+`CEngineClient::Key_LookupBindingListExact` (0x2d5e90, 49 B) are direct void forwarders
+to `::Key_LookupBindingList` (0x416b10, 376 B) and `::Key_LookupBindingListExact`
+(0x416d10, 252 B) in `engine/keys.cpp` (both now 100.0% strict-exact in `keys.o` 28/28).
+Zero callers in the tree use the `int` return value.
+
+Verified strict-exact with `devtools/bytematch/bms/engine/wip-cdll-key-lookup-binding-list.patch`:
+- `engine.so` `cdll_engine_int.o`: 190 -> 192/194 named exact (+2 exact:
+  `CEngineClient::Key_LookupBindingList` 49 B & `Key_LookupBindingListExact` 49 B). Zero regressions.
+
+diff --git a/public/cdll_int.h b/public/cdll_int.h
+index 827412027..eb736747b 100644
+--- a/public/cdll_int.h
++++ b/public/cdll_int.h
+@@ -275,7 +275,7 @@ public:
+ 	//  returns the string name of the key to which this string is bound. Returns NULL if no such binding exists
+ 	virtual	const char			*Key_LookupBinding( const char *pBinding ) = 0;
+ 	// Writes every key bound to the command into pszOut
+-	virtual int					Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen ) = 0;
++	virtual void				Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen ) = 0;
+ 
+ 	// Given the name of the key "mouse1", "e", "tab", etc., return the string it is bound to "+jump", "impulse 50", etc.
+ 	virtual const char			*Key_BindingForKey( ButtonCode_t code ) = 0;
+@@ -557,7 +557,7 @@ public:
+ 	//  returns the string name of the key to which this string is bound. Returns NULL if no such binding exists
+ 	// Unlike Key_LookupBinding, leading '+' characters are not stripped from bindings.
+ 	virtual	const char		*Key_LookupBindingExact( const char *pBinding ) = 0;
+-	virtual	int				Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen ) = 0;
++	virtual	void			Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen ) = 0;
+ 	
+ 	virtual void			AddPhonemeFile( const char *pszPhonemeFile ) = 0;
+ 	virtual float			GetPausedExpireTime( void ) = 0;
