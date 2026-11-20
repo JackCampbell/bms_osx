@@ -5243,8 +5243,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			config.m_flChargeTimeMax = sk_nihi_mortar_time_warning_max.GetFloat();
 			config.m_flDamage = sk_nihi_mortar_dmg_explode.GetFloat();
 			config.m_flDamageRadius = sk_nihi_mortar_dmg_radius.GetFloat();
-			config.m_flAttackRadius = 0;
 			config.m_flSpacing = 0;
+			config.m_flAttackRadius = 0;
 			m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, NULL, false );
 		}
 		break;
@@ -5304,8 +5304,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 			case 2:
 			{
-				Vector vecEnemy = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
-				vecDir = vecEnemy - GetAbsOrigin();
+				vecDir = GetEnemy() ? GetEnemy()->GetAbsOrigin() : GetAbsOrigin();
+				vecDir -= GetAbsOrigin();
 				VectorNormalize( vecDir );
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
@@ -5316,7 +5316,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				Vector vecPredicted = GetAbsOrigin();
 				UTIL_PredictedPosition( GetEnemy(), sk_nihi_mortar_spawn_pos_prediction.GetFloat(), &vecPredicted );
-				vecDir = vecPredicted - GetAbsOrigin();
+				vecDir = vecPredicted;
+				vecDir -= GetAbsOrigin();
 				vecDir = vecDir.Normalized();
 				float flPushDist = sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 				config.m_vecOrigin = GetAbsOrigin() + vecDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
@@ -5330,8 +5331,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			config.m_flChargeTimeMax = sk_nihi_mortar_time_warning_min.GetFloat();
 			config.m_flDamage = sk_nihi_mortar_dmg_explode.GetFloat();
 			config.m_flDamageRadius = sk_nihi_mortar_dmg_radius.GetFloat();
-			config.m_flAttackRadius = 0;
 			config.m_flSpacing = 0;
+			config.m_flAttackRadius = 0;
 
 			DevMsg( "Number of nihi mortars Requested - %d \n", listMortarOffsetsFinal.Count() );
 			m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
@@ -5340,8 +5341,10 @@ void CNPC_Nihilanth::LaunchMortars( void )
 			{
 				Vector vecSide( 1, 1, 0 );
 				VectorNormalize( vecSide );
-				Vector vecLeft = ( vecDir - vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat() + GetAbsOrigin();
-				Vector vecRight = ( vecDir + vecSide ) * sk_nihi_mortar_spawn_pos_push_dist.GetFloat() + GetAbsOrigin();
+				Vector vecLeftDir = vecDir - vecSide;
+				Vector vecLeft = GetAbsOrigin() + vecLeftDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
+				Vector vecRightDir = vecDir + vecSide;
+				Vector vecRight = GetAbsOrigin() + vecRightDir * sk_nihi_mortar_spawn_pos_push_dist.GetFloat();
 
 				config.m_vecOrigin = vecLeft;
 				m_AttackBlastRain.LaunchBlastRainOnPoints( listMortarOffsetsFinal, config, 1, vec3_origin, ( m_tNHState == NH_STATE_PHASE3 || m_tNHState == NH_STATE_PHASE4 ) ? this : NULL, true );
@@ -5356,8 +5359,8 @@ void CNPC_Nihilanth::LaunchMortars( void )
 	float flWarning = sk_nihi_mortar_time_warning_max.GetFloat();
 	myParams.arrAtks[NIHI_WT_MORTAR].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_MORTAR].fCoolDownMin;
 	myParams.arrAtks[NIHI_WT_MORTAR].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_MORTAR].fCoolDown + flSleep + flWarning );
-	m_bCanMortar3 = false;
 	myParams.nextAttackTime = gpGlobals->curtime + 1.0f;
+	m_bCanMortar3 = false;
 }
 void CNPC_Nihilanth::LaunchMortarsInternal( Vector vecCenter, float flRadius, float flInnerVariance, float flOuterVariance, float flDamageRadius, int nType, CUtlVector<Vector> &list )
 {
