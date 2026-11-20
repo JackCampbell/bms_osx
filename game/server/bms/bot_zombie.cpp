@@ -239,7 +239,7 @@ void CBotZombie::OnAnimationEvent( animevent_t *event )
 	{
 		DoClawAttack( nEvent );
 	}
-	else if ( nEvent == AE_ZOMBIE_STARTSWAT || nEvent == AE_ZOMBIE_ATTACK_SCREAM )
+	else if ( nEvent == AE_ZOMBIE_ATTACK_SCREAM || nEvent == AE_ZOMBIE_STARTSWAT )
 	{
 		EmitSound( "npc_zombie.Attack" );
 	}

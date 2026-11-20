@@ -1,0 +1,13 @@
+diff --git a/game/client/newrenderer.h b/game/client/newrenderer.h
+index 2d7a31821..aed3d4fb6 100644
+--- a/game/client/newrenderer.h
++++ b/game/client/newrenderer.h
+@@ -553,7 +553,7 @@ public:	friend class CBaseWorldView;
+ 	void	UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer, const Vector &vecForward, const Vector &vecRight, const Vector &vecUp );
+ 
+ private:
+-	friend class CNewPostProcess;
++	friend class CNewPostProcess; friend class CBlackMesaViewRender;
+ 
+ 	void	SetupRendererCaps();
+ 	void	UpdateDebugLights();

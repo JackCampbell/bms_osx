@@ -30,9 +30,10 @@ ImpactSoundRouteFn g_pImpactSoundRouteFn = NULL;
 //==========================================================================================================================
 // RAGDOLL ENUMERATOR
 //==========================================================================================================================
-CRagdollEnumerator::CRagdollEnumerator( Ray_t& shot, int iDamageType )
+CRagdollEnumerator::CRagdollEnumerator( Ray_t& shot, float flMagnitude, int iDamageType )
 {
 	m_rayShot = shot;
+	m_flMagnitude = flMagnitude;
 	m_iDamageType = iDamageType;
 	m_bHit = false;
 }
@@ -58,7 +59,7 @@ IterationRetval_t CRagdollEnumerator::EnumElement( IHandleEntity *pHandleEntity 
 
 	if ( tr.fraction < 1.0 )
 	{
-		pModel->ImpactTrace( &tr, 0, m_iDamageType, NULL );
+		pModel->ImpactTrace( &tr, m_flMagnitude, m_iDamageType, NULL );
 		m_bHit = true;
 
 		//FIXME: Yes?  No?
@@ -72,7 +73,7 @@ IterationRetval_t CRagdollEnumerator::EnumElement( IHandleEntity *pHandleEntity 
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool FX_AffectRagdolls( Vector vecOrigin, Vector vecStart, int iDamageType )
+bool FX_AffectRagdolls( Vector vecOrigin, Vector vecStart, float flMagnitude, int iDamageType )
 {
 	// don't do this when lots of ragdolls are simulating
 	if ( s_pBlackMesaRagdollManager->GetSimulatedRagdollCount() > 1 )
@@ -80,7 +81,7 @@ bool FX_AffectRagdolls( Vector vecOrigin, Vector vecStart, int iDamageType )
 	Ray_t shotRay;
 	shotRay.Init( vecStart, vecOrigin );
 
-	CRagdollEnumerator ragdollEnum( shotRay, iDamageType );
+	CRagdollEnumerator ragdollEnum( shotRay, flMagnitude, iDamageType );
 	partition->EnumerateElementsAlongRay( PARTITION_CLIENT_RESPONSIVE_EDICTS, shotRay, false, &ragdollEnum );
 
 	return ragdollEnum.Hit();
@@ -92,7 +93,7 @@ bool FX_AffectRagdolls( Vector vecOrigin, Vector vecStart, int iDamageType )
 //-----------------------------------------------------------------------------
 void RagdollImpactCallback( const CEffectData &data )
 {
-	FX_AffectRagdolls( data.m_vOrigin, data.m_vStart, data.m_nDamageType );
+	FX_AffectRagdolls( data.m_vOrigin, data.m_vStart, data.m_flMagnitude, data.m_nDamageType );
 }
 
 DECLARE_CLIENT_EFFECT( "RagdollImpact", RagdollImpactCallback );
@@ -100,7 +101,7 @@ DECLARE_CLIENT_EFFECT( "RagdollImpact", RagdollImpactCallback );
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, int iDamageType, int iHitbox, C_BaseEntity *pEntity, trace_t &tr, int nFlags, int maxLODToDecal )
+bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, float flMagnitude, int iDamageType, int iHitbox, C_BaseEntity *pEntity, trace_t &tr, int nFlags, int maxLODToDecal )
 {
 	VPROF( "Impact" );
 
@@ -122,7 +123,7 @@ bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, int iDamageType
 	
 	if ( !pEntity->IsClientCreated() )
 	{
-		bHitRagdoll = FX_AffectRagdolls( vecOrigin, vecStart, iDamageType );
+		bHitRagdoll = FX_AffectRagdolls( vecOrigin, vecStart, flMagnitude, iDamageType );
 	}
 
 	if ( (nFlags & IMPACT_NODECAL) == 0 )
@@ -431,13 +432,14 @@ void SetImpactSoundRoute( ImpactSoundRouteFn fn )
 //			*iEntIndex - 
 //-----------------------------------------------------------------------------
 C_BaseEntity *ParseImpactData( const CEffectData &data, Vector *vecOrigin, Vector *vecStart, 
-	Vector *vecShotDir, short &nSurfaceProp, int &iMaterial, int &iDamageType, int &iHitbox )
+	Vector *vecShotDir, short &nSurfaceProp, int &iMaterial, float &flMagnitude, int &iDamageType, int &iHitbox )
 {
 	C_BaseEntity *pEntity = data.GetEntity( );
 	*vecOrigin = data.m_vOrigin;
 	*vecStart = data.m_vStart;
 	nSurfaceProp = data.m_nSurfaceProp;
 	iDamageType = data.m_nDamageType;
+	flMagnitude = data.m_flMagnitude;
 	iHitbox = data.m_nHitBox;
 
 	*vecShotDir = (*vecOrigin - *vecStart);

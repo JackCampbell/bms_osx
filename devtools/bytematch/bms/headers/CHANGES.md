@@ -99,7 +99,7 @@ engine.so (map) 9903 / 10977, client.so (map) 6362 / 8125, GameUI 1818 / 2079.
 | ccl-world-b-viewsetup (bms-ccl-world-b, blob ff5e0a72) | applied (53) | engine_srv: no function changes in the 62 TUs that include `view_shared.h`; server_srv doesn't include it |
 | ccl-world-a-animationcontroller-queue (bms-ccl-world-a-r2, blob 48bd88c6) | applied (54) | bodies are bms-ui-r2's (b91edfc6), exact in client.so and GameUI.so |
 | render-headers-xogstate (bms-render-r2, blob 8b509c7a), ccl-world-b-godraystate (bms-ccl-world-b 643c2bb7, blob f029e1fa) | applied with changes (55) | as filed each lost one shaderapiempty_srv getter; Xog four-vectors as `float[4]`, god-ray tail as three `Vector4D` |
-| ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | held (52) | server_srv sample -14 net (+10 -24, 10 of 30 TUs move); needs a whole-client measurement before a `CLIENT_DLL`-only version |
+| ccl-hud-gametrace-tracelistdata-gamedlls (bms-ccl-hud, blob 8fcc59e0) | rejected (52) | server_srv int-4 16-TU strict sample 5,867 -> 5,864 (-3 net, +8 -11) and shifts GCC clone numbers away from retail's exact `.constprop.39`/`.part.1`/`.part.61` (proving retail built server_srv without SDK `CTraceListData`); client int-4 7-TU sample nets 0 with churn (`ParseValue` regresses exact -> named_diff), and ccl-hud's `bms_proxyuimessage` no longer uses `cbase.h`/PCH |
 | cb-world-headers v3 (bms-cb-world-r2 8fa8eebd, blob 2f77ca42: plain `CNetworkVectorBase::DetectChange` passes `&out`) | rejected, superseded by (38) | the evidence is `bms_player` `PostThink`'s `m_angEyeAngles.SetX/Y/Z`; retail sends `m_angEyeAngles` with flag 3, so the member is a `CNetworkQAngleXYZ` (whose `DetectChange` already reports each component). Declared that way in `bms_player.h` it gives the same code without touching plain vectors, whose component offsets the engine doesn't map (flag 0: one offset per vector) |
 
 ### CSoundParameters is 176 bytes
@@ -1850,6 +1850,153 @@ didn't compile before, so existing code is unchanged. Measured with FASTAS + i38
   `c_baseentity`, `c_baseplayer`, `c_baseanimating`, `c_bms_player`, `c_basecombatweapon`,
   `basecombatweapon_shared`, `c_team` (2,554 exact) unchanged; disassembly, relocations, symbol tables
   and every non-debug section byte-identical (only DWARF offsets and local label numbers move).
+
+### 110. `ABSOLUTE_MINIMUM_DXLEVEL` 90 on every platform (intake `win-r1-imaterialsystem-min-dxlevel-90.patch`)
+
+`public/materialsystem/imaterialsystem.h` defines `ABSOLUTE_MINIMUM_DXLEVEL 90` unconditionally (the 2018 leak
+had 80 off POSIX), with `#line 80` keeping the following line numbers. bms-win-r1 (229959a3a): retail Windows
+`shaderapidx9.dll` clamps to 90 in `SetMode`, `OnAdapterSet` and `GetClosestActualDXLevel`. Linux already had 90,
+so Linux objects can't change; measured anyway (FASTAS + i386 `as`, bms-render-r2 d8123adcf export):
+`shaderapidx9` `shaderapidx8`, `shaderdevicebase`, `shaderdevicedx8`, `hardwareconfig` and `materialsystem_srv`
+`cmaterialsystem` (every `ABSOLUTE_MINIMUM_DXLEVEL` user) have identical disassembly, relocations, symbol tables
+and non-debug sections.
+
+### 111. `CPixelWriter::SetPixelMemory` case order (intake `win-r1-pixelwriter-r16f-order.patch`)
+
+`IMAGE_FORMAT_R16F` moves right after `R32F` and `RGBA32323232F` after `G16R16F` (bms-win-r1 229959a3a: retail
+Windows `LockTexture` is exact with it). The case order sets GCC's jump-table block layout in every inlined
+`SetPixelMemory`. Strict (FASTAS + i386 `as`, symbols-r3 `c99eb1367` `.r3d` maps; shaderapidx9 and
+materialsystem from a bms-render-r2 d8123adcf export, the rest from the int-4 9ebdc881 snapshot):
+- `shaderapidx9` `texturedx8.o` 34 -> **35 / 35** (`LockTexture`; whole TU).
+- `materialsystem_srv` `ctexture.o` 240 -> **241 / 246** (`CTexture::SaveToFile`), `morph.o` 114 -> **115 / 115**
+  (`CMorph::RegenerateTextureBits`; whole TU), `texturemanager.o` 239 -> **242 / 244** (`RegenerateTextureBits`
+  of `CSolidTexture`, `CCheckerboardTexture`, `CSignedNormalizationCubemap`).
+- `studiorender_srv` `r_studioflex.o` 20 -> **21 / 21** (`CGlintTextureRegenerator::RegenerateTextureBits`; whole TU).
+- `GameUI` `colorpickerpanel.o` 110 -> **112 / 112** (`CColorZPreview`/`CColorXYPreview::RegenerateTextureBits`).
+- Unchanged: `engine.so` `colorcorrectionpanel.o` 472 / 473, `vguimatsurface` `TextureDictionary.o` 49 / 52,
+  `GameUI` `proceduraltexturepanel.o` 33 / 33; byte-identical: `shaderapidx8`, `cmaterialsystem`,
+  `cmatlightmaps`, `shaderapiempty_srv`, `FontTextureCache`, `bitmap`.
+
+Total +9 strict exact, 0 losses.
+
+### 112. CS:GO index constructor arguments in `DECLARE_*_SHADER` (intake `win-r1-stdshaders-index-ctor-args.md`)
+
+`public/shaderlib/cshader.h`: `DECLARE_STATIC_{PIXEL,VERTEX}_SHADER` construct `shader ## _Static_Index` with
+`( pShaderShadow, params )` and `DECLARE_DYNAMIC_{PIXEL,VERTEX}_SHADER` construct `shader ## _Dynamic_Index` with
+`( pShaderAPI )`, as CS:GO's `cshader.h` and `fxc_prep.pl` do (Kisak-Strike 9cec48ae). bms-win-r1 (229959a3a): in
+retail Windows `stdshader_dx9.dll` every out-of-line `*_Static_Index` constructor ends in `ret 8` and every
+`*_Dynamic_Index` one takes one argument; with argument-less constructors 41 of 58 static and 9 of 14 dynamic
+constructors miss, and every `Draw*` caller misses by the pushes (about 150-200 KB). bms-render-r2 owns the
+generated headers: `requests/headers-render-stdshaders-index-ctor-args.patch` (all 515 `fxctmp9` constructors,
+`gen_inc.py`, `incorder.py`, two direct index objects in `eyes_dx8_dx9_helper.cpp`, CS:GO's
+`SetSpriteCommonShadowState( unsigned int, IMaterialVar **params )` in `sprite_dx9.cpp`). **Both halves must land
+in the same merge.** Linux, every stdshader_dx9 (138) and stdshader_dbg (7) TU on a bms-render-r2 d8123adcf
+export with the patch (FASTAS + i386 `as`, strict, `.r3d`): 143 objects have identical disassembly, relocations,
+symbols and non-debug sections; `sprite_dx9.o` 33/34 -> 33/33 named with `OnDrawElements` exact (8,309 B) and
+35/35 functions found in retail (the 821 B `SetSpriteCommonDynamicState` is now out of line as retail's at
+0xefa60); `spritecard.o` 20/21 unchanged (two stack slots swap in its non-exact function). Symbols: stdshader_dx9
+0xef6b0 is `Sprite_DX9::CShader::SetSpriteCommonShadowState(unsigned int, IMaterialVar**)`, 0xefa60 (821 B)
+`SetSpriteCommonDynamicState(unsigned int)`. `headers/incctor.py` rewrites a directory of headers.
+
+### 113. `PARTITION_ENGINE_PUSHABLE` (intake `server-r2-ispatialpartition-pushable.patch`)
+
+CS:GO's `PARTITION_ENGINE_PUSHABLE = (1 << 10)` in `public/ispatialpartition.h`. bms-server-r2 (38e625101): retail
+`CPhysicsPushedEntities::GenerateBlockingEntityList` / `GenerateBlockingEntityListAddBox` pass 0x400; its
+`physics_main.cpp` passes `(1 << 10)` until it can use the name. An enum addition, so no code changes: engine_srv
+`spatialpartition.o` (er3 0e6e729a0 export) and server_srv `physics_main.o` (int-4 9ebdc881) have identical
+disassembly, relocations, symbols and non-debug sections (FASTAS + i386 `as`).
+
+### 114. `StaticPropLumpV10_t` (intake `engine-gamebspfile-staticprop-v10.patch`)
+
+`public/gamebspfile.h`: the 72-byte `StaticPropLumpV10_t` (V6 plus `m_Flags` and the lightmap resolution, before
+`m_DiffuseModulation`/`m_FlagsEx`), `StaticPropLump_t::operator=( V10 )` chained through V6, and
+`operator=( V4 )` defaulting `m_DiffuseModulation` to 255 before `STATIC_PROP_NO_PER_TEXEL_LIGHTING`. bms-engine-r3
+(0e6e729a0) reads lump versions 7/10 as V10 and 11 as `StaticPropLump_t` in its `wip-staticpropmgr-v10.patch`.
+Strict (FASTAS + i386 `as`, er3 0e6e729a0 export, `.r3d`): with the engine change `staticpropmgr.o` 250 -> **251 / 255**
+in engine_srv and 250 -> **251 / 256** in engine.so (`CStaticPropMgr::UnserializeModels`, 3,220 B); header alone
+250 / 255 and 250 / 256 (no loss); client.so `detailobjectsystem.o` (int-4 9ebdc881) byte-identical.
+
+### 115. `ISurface::CompareExchangeTextureShareableLock` returns `uint32` (intake `ui-isurface-compareexchange-uint32.patch`)
+
+bms-ui-r2 (ec69b516c): retail `CTextureDictionary::CompareExchangeShareableTextureLock` (vguimatsurface.so 0x740a0)
+returns `ITexture`'s `%eax` without `setne`, `BlackMesaUIRenderer::render` (BlackMesaUI.so 0x120e6) tests
+`testl %eax, %eax`, and client.so's forwarders (0x3ff370, 0x415b70) pass the value through, matching `ITexture` /
+`IShaderAPI`'s `uint32`. **Lands together with** `requests/headers-isurface-uint32-ui.patch` (bms-ui-r2:
+`CMatSystemSurface`, `CTextureDictionary`), `requests/headers-isurface-uint32-client.patch` (bms-ccl-hud:
+`ProxyUIRootPanel`, `ProxyUIEngineClient`), and integration dropping int-4 `5880c29e` (`IProxyUIEngineClient`
+back to `unsigned int`, as on bms-ui-r2). Measured with all of it (int-4 9ebdc881, FASTAS + i386 `as`, `.r3d`):
+vguimatsurface `MatSystemSurface.o` byte-identical, `TextureDictionary.o` 49 / 52 unchanged (the `setne` goes;
+the function now differs from retail only in where its 0 result is set); BlackMesaUI `BlackMesaUIRenderer.o`
+(bms-ui-r2's `bmui_build.sh`) 12 / 14 unchanged, its only change is retail's `testl %eax, %eax`; client
+`init_0275_bms_ui_controllerinfo.o`, `init_0280_ui_menu_blur.o` byte-identical.
+
+### 116. Extended sound channels (intake `engine-soundinfo-ext-channel.patch`)
+
+`public/soundflags.h`: `SND_EXTENDED_CHANNEL = (1<<11)`, `SND_FLAG_BITS_ENCODE` 11 -> 12. `public/soundinfo.h`:
+`SoundInfo_t::WriteDelta` sets the flag for channels in `( CHAN_VOICE_BASE, CHAN_USER_BASE ]` and then writes the
+channel in 8 bits instead of 3; `ReadDelta` reads 8 or 3 bits on the flag. bms-engine-r3 (0e6e729a0). Strict
+(FASTAS + i386 `as`, er3 0e6e729a0 export, `.r3d`): engine_srv `sv_client.o` 129 -> **131 / 131** (whole TU;
+`FillSoundsMessage`, `SoundInfo_t::WriteDelta`), `vengineserver_impl.o` 161 -> **162 / 163**; engine.so
+`sv_client.o` 129 -> **131 / 131**, `vengineserver_impl.o` 161 -> **162 / 163**, `servermsghandler.o` 47 -> **48 / 53**
+(`ProcessSoundsWithProtoVersion`). Byte-identical: `sv_main`, `EngineSoundServer` (both engines),
+engine_srv `servermsghandler`, engine.so `cl_main`, `snd_dma`; client.so (int-4 9ebdc881) `c_baseanimating`,
+`c_baseentity`, `c_baseflex`, `c_func_tracktrain`. +7, 0 losses.
+
+### 117. `MATERIAL_VERTEX_FORMAT_MODEL` includes `VERTEX_FORMAT_PAD_POS_NORM` (intake `small-istudiorender-pad-pos-norm.patch`)
+
+`public/istudiorender.h`: bms-small-r2 (5519e61fb) found retail `CStudioRenderContext::CalculateVertexFormat`'s DX8
+non-skinned return 0xa0807 and DX9 loop constant 0xa0803 (ours 0xa0007 / 0xa0003); the skinned format keeps no
+0x800. `studiorendercontext.cpp` is the only user; materialsystem never includes the header. Strict (FASTAS + i386
+`as`, `.r3d`): studiorender_srv `studiorendercontext.o` 157 -> **158 / 161** (`CalculateVertexFormat`, 562 B);
+byte-identical: studiorender_srv `studiorender`, `r_studiodraw`, engine.so `l_studio`, `modelloader` (er3
+0e6e729a0), client.so `c_baseanimating`, `view` (int-4 9ebdc881).
+
+### 118. Empty `CNetworkString` constructor (intake `server-r2-networkstring-no-zero.patch`)
+
+`public/networkvar.h`: the `CNetworkString` member class's constructor no longer stores `'\0'` into the buffer
+(bms-server-r2 a2fc060db; retail's owning constructors don't). Server-only: no client TU declares a
+`CNetworkString`. Strict (int-4 9ebdc881 snapshot, base = this branch's previous `networkvar.h`, FASTAS + i386 `as`):
+server_srv `team.o` 136 -> **139 / 142** (`CTeam` C1/C2, factory `Create`), `colorcorrectionvolume.o` 124 -> **127 / 131**,
+`func_smokevolume.o` 111 -> **114 / 114**, `MaterialModifyControl.o` 122 -> **125 / 125** (constructors and factory
+each), `func_movelinear.o` 131 -> **132 / 137**, `slideshow_display.o` 137 -> **138 / 138** (factories); `player.o`
+606 / 631, `colorcorrection.o` 123 / 125, `env_projectedtexture.o` 98 / 100 unchanged (code changes in functions
+not exact either way); `bms_player.o` byte-identical. +14, 0 losses (bms-server-r2 measured +16 on its newer tree).
+
+### 119. `MINIMUM_TICK_INTERVAL` / `MAXIMUM_TICK_INTERVAL` (intake `engine-const-minmax-tick-interval.patch`)
+
+`public/const.h`: `MINIMUM_TICK_INTERVAL (0.00390625f)` (4/1024 s, `0x3b800000`) and `MAXIMUM_TICK_INTERVAL (0.048828125f)`
+(50/1024 s, `0x3d480000`), from bms-engine-r3 `8061bf90d`. Only `engine/baseclientstate.cpp` and `engine/sv_main.cpp`
+use these macros across the tree. Strict (FASTAS + i386 `as`, er3 `0e6e729a0` export, `.r3d`):
+- `engine_srv.so`: `baseclientstate.o` 118 -> **119 / 120** (`CBaseClientState::ProcessServerInfo`, 1,483 B),
+  `sv_main.o` 153 -> **154 / 156** (`SV_InitGameDLL`, 747 B).
+- `engine.so`: `sv_main.o` 156 -> **157 / 161** (`SV_InitGameDLL`, 1,067 B); `baseclientstate.o` 114 / 121 unchanged
+  (`ProcessServerInfo` has an unrelated client-only size diff on `0e6e729a0`).
+
+Total +3 strict exact (+3,297 B), 0 losses.
+
+### 120. `MAX_MAP_TEXDATA` 2048 -> 4096 (intake `engine-bspfile-max-texdata.patch`)
+
+`public/bspfile.h`: `MAX_MAP_TEXDATA` 2048 -> 4096 (bms-engine-r3 `c54c1c4f2`). Across all rebuilt engine/game modules,
+only `engine/cmodel_bsp.cpp` uses `MAX_MAP_TEXDATA` (the other users are offline `utils/vbsp*` tools). Strict (FASTAS +
+i386 `as`, er3 `0e6e729a0` export, `.r3d`):
+- `engine_srv.so`: `cmodel_bsp.o` 26 -> **27 / 27** named (100% whole TU exact; `CollisionBSPData_LoadTextures`, 909 B).
+- `engine.so`: `cmodel_bsp.o` 26 -> **27 / 27** named (100% whole TU exact; `CollisionBSPData_LoadTextures`, 909 B).
+
+Total +2 strict exact (+1,818 B), 0 losses.
+
+### 52 (rechecked, session 16): `ccl-hud-gametrace-tracelistdata-gamedlls.patch` rejected
+
+Rechecked under the strict matcher (FASTAS + i386 `as`, `.r3d`, int-4 `9ebdc881` snapshot):
+- `server_srv.so` (16 TUs): **5,867 -> 5,864 (-3 net, +8 -11)** (`ai_basenpc_schedule` 67 -> 65/67, `ai_navigator` 211 ->
+  208/213, `baseanimating` 325 -> 323/337, `props` 762 -> 763/780 losing 3 own functions while outlining 3 helpers;
+  `bms_player` +2, `triggers` +1). Crucially, adding `CTraceListData` shifts GCC 4.8's clone counters away from retail's
+  exact symbols (`.constprop.39` -> `.52` in `ai_basenpc_schedule`, `.part.1` -> `.2`, `.part.61` -> `.63` in
+  `ai_navigator`), proving retail `server_srv.so` was compiled without SDK `CTraceListData` in `public/gametrace.h`.
+- `client.so` (7 TUs with PCH): net 0 with churn (`bms_proxyuimessage` `ParseValue` regresses `exact -> named_diff`,
+  `c_baseplayer` swaps `PlayPlayerJingle`/`Interpolate` for `InFirstPersonView`/`_Interpolate`); and on `bms-ccl-hud`,
+  `bms_proxyuimessage.cpp` no longer uses `cbase.h`/PCH, so `gametrace.h` does not reach it.
+
+Decision: **rejected / do not land**. Keep `public/gametrace.h` without SDK `CTraceListData`.
 
 ## Not done
 

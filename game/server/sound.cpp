@@ -162,6 +162,8 @@ CAmbientGeneric::CAmbientGeneric()
 	m_szSoundFile[0] = 0;
 	m_iszSound = NULL_STRING;
 	m_iszPrevSound = NULL_STRING;
+	m_bDontModifyPitchVolOnSpawn = false;
+#line 166
 }
 
 //-----------------------------------------------------------------------------
@@ -473,7 +475,11 @@ void CAmbientGeneric::Activate( void )
 	
 		// Tracker 76119:  8/12/07 ywb: 
 		//  Make sure pitch and volume are set up to the correct value (especially after restoring a .sav file)
-		flags |= ( SND_CHANGE_PITCH | SND_CHANGE_VOL );  
+		if ( !m_bDontModifyPitchVolOnSpawn )
+		{
+			flags |= ( SND_CHANGE_PITCH | SND_CHANGE_VOL );
+		}
+#line 477
 
 		// Don't bother sending over to client if volume is zero, though
 		if ( m_dpv.vol > 0 )
@@ -1351,7 +1357,7 @@ void UTIL_RestartAmbientSounds( void )
 	{
 		if ( pAmbient->m_fActive )
 		{
-			if ( V_strstr( pAmbient->m_szSoundFile, "mp3" ) )
+			if ( V_strstr( pAmbient->m_szSoundFile, "ogg" ) )
 			{
 				pAmbient->SendSound( SND_CHANGE_VOL ); // fake a change, so we don't create 2 sounds
 			}

@@ -1464,12 +1464,23 @@ void CClientState::CheckUpdatingSteamResources()
 		case IServerGameDLL::ePrepareLevelResources_InProgress:
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				// make sure the loading dialog is up
-				EngineVGui()->StartCustomProgress();
-				EngineVGui()->ActivateGameUI();
-				m_bShownSteamResourceUpdateProgress = true;
+				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+				{
+					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+				}
+				else
+				{
+					// make sure the loading dialog is up
+					EngineVGui()->StartCustomProgress();
+					EngineVGui()->ActivateGameUI();
+					m_bShownSteamResourceUpdateProgress = true;
+				}
 			}
-			EngineVGui()->UpdateCustomProgressBar( flPrepareProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			if ( m_bShownSteamResourceUpdateProgress )
+			{
+				EngineVGui()->UpdateCustomProgressBar( flPrepareProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			}
+#line 1473
 			break;
 		default:
 		case IServerGameDLL::ePrepareLevelResources_Prepared:
@@ -1564,14 +1575,25 @@ void CClientState::CheckUpdatingSteamResources()
 		{
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				// make sure the loading dialog is up
-				EngineVGui()->StartCustomProgress();
-				EngineVGui()->ActivateGameUI();
-				m_bShownSteamResourceUpdateProgress = true;
+				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+				{
+					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+				}
+				else
+				{
+					// make sure the loading dialog is up
+					EngineVGui()->StartCustomProgress();
+					EngineVGui()->ActivateGameUI();
+					m_bShownSteamResourceUpdateProgress = true;
+				}
 			}
 
 			// change it to be updating steam resources
-			EngineVGui()->UpdateCustomProgressBar( flProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			if ( m_bShownSteamResourceUpdateProgress )
+			{
+				EngineVGui()->UpdateCustomProgressBar( flProgress, g_pVGuiLocalize->Find("#Valve_UpdatingSteamResources") );
+			}
+#line 1575
 		}
 	}
 

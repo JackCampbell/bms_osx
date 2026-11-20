@@ -26,6 +26,9 @@ IMPLEMENT_CLIENTCLASS_DT_NOBASE(C_PlayerResource, DT_PlayerResource, CPlayerReso
 	RecvPropArray3( RECVINFO_ARRAY(m_iTeam), RecvPropInt( RECVINFO(m_iTeam[0]))),
 	RecvPropArray3( RECVINFO_ARRAY(m_bAlive), RecvPropInt( RECVINFO(m_bAlive[0]))),
 	RecvPropArray3( RECVINFO_ARRAY(m_iHealth), RecvPropInt( RECVINFO(m_iHealth[0]))),
+	RecvPropArray3( RECVINFO_ARRAY(m_iAccountID), RecvPropInt( RECVINFO(m_iAccountID[0]))),
+	RecvPropArray3( RECVINFO_ARRAY(m_bValid), RecvPropInt( RECVINFO(m_bValid[0]))),
+	RecvPropArray3( RECVINFO_ARRAY(m_iFrags), RecvPropInt( RECVINFO(m_iFrags[0]))),
 END_RECV_TABLE()
 
 BEGIN_PREDICTION_DATA( C_PlayerResource )
@@ -38,6 +41,9 @@ BEGIN_PREDICTION_DATA( C_PlayerResource )
 	DEFINE_PRED_ARRAY( m_iTeam, FIELD_INTEGER, MAX_PLAYERS+1, FTYPEDESC_PRIVATE ),
 	DEFINE_PRED_ARRAY( m_bAlive, FIELD_BOOLEAN, MAX_PLAYERS+1, FTYPEDESC_PRIVATE ),
 	DEFINE_PRED_ARRAY( m_iHealth, FIELD_INTEGER, MAX_PLAYERS+1, FTYPEDESC_PRIVATE ),
+	DEFINE_PRED_ARRAY( m_iAccountID, FIELD_INTEGER, MAX_PLAYERS+1, FTYPEDESC_PRIVATE ),
+	DEFINE_PRED_ARRAY( m_bValid, FIELD_BOOLEAN, MAX_PLAYERS+1, FTYPEDESC_PRIVATE ),
+	DEFINE_PRED_ARRAY( m_iFrags, FIELD_INTEGER, MAX_PLAYERS+1, FTYPEDESC_PRIVATE ),
 
 END_PREDICTION_DATA()	
 
@@ -58,7 +64,10 @@ C_PlayerResource::C_PlayerResource()
 	memset( m_iTeam, 0, sizeof( m_iTeam ) );
 	memset( m_bAlive, 0, sizeof( m_bAlive ) );
 	memset( m_iHealth, 0, sizeof( m_iHealth ) );
+	memset( m_iAccountID, 0, sizeof( m_iAccountID ) );
+	memset( m_bValid, 0, sizeof( m_bValid ) );
 	m_szUnconnectedName = 0;
+	memset( m_iFrags, 0, sizeof( m_iFrags ) );
 	
 	for ( int i=0; i<MAX_TEAMS; i++ )
 	{
@@ -70,6 +79,8 @@ C_PlayerResource::C_PlayerResource()
 	m_Colors[TEAM_REBELS] = COLOR_RED;
 	m_Colors[TEAM_UNASSIGNED] = COLOR_YELLOW;
 #endif
+	m_Colors[2] = Color( 0, 255, 0, 255 );
+	m_Colors[3] = Color( 253, 150, 1, 255 );
 
 	g_PR = this;
 }
@@ -108,7 +119,10 @@ void C_PlayerResource::UpdatePlayerName( int slot )
 	}
 	else 
 	{
-		m_szName[slot] = m_szUnconnectedName;
+		if ( !IsValid( slot ) )
+		{
+			m_szName[slot] = m_szUnconnectedName;
+		}
 	}
 }
 
@@ -116,7 +130,7 @@ void C_PlayerResource::ClientThink()
 {
 	BaseClass::ClientThink();
 
-	for ( int i = 1; i <= gpGlobals->maxClients; ++i )
+	for ( int i = 1; i <= MAX_PLAYERS; ++i )
 	{
 		UpdatePlayerName( i );
 	}
@@ -135,7 +149,7 @@ const char *C_PlayerResource::GetPlayerName( int iIndex )
 		return PLAYER_ERROR_NAME;
 	}
 	
-	if ( !IsConnected( iIndex ) )
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
 		return PLAYER_UNCONNECTED_NAME;
 
 	// X360TBD: Network - figure out why the name isn't set
@@ -189,7 +203,15 @@ int C_PlayerResource::GetTeamScore(int index)
 
 int C_PlayerResource::GetFrags(int index )
 {
-	return 666;
+	if ( index < 1 || index > MAX_PLAYERS )
+	{
+		Assert( false );
+		return 0;
+	}
+	else
+	{
+		return m_iFrags[index];
+	}
 }
 
 bool C_PlayerResource::IsLocalPlayer(int index)
@@ -205,7 +227,7 @@ bool C_PlayerResource::IsLocalPlayer(int index)
 
 bool C_PlayerResource::IsHLTV(int index)
 {
-	if ( !IsConnected( index ) )
+	if ( !IsConnected( index ) && !IsValid( index ) )
 		return false;
 
 	player_info_t sPlayerInfo;
@@ -240,7 +262,7 @@ bool C_PlayerResource::IsReplay(int index)
 //-----------------------------------------------------------------------------
 bool C_PlayerResource::IsFakePlayer( int iIndex )
 {
-	if ( !IsConnected( iIndex ) )
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
 		return false;
 
 	// Yuck, make sure it's up to date
@@ -258,7 +280,7 @@ bool C_PlayerResource::IsFakePlayer( int iIndex )
 //-----------------------------------------------------------------------------
 int	C_PlayerResource::GetPing( int iIndex )
 {
-	if ( !IsConnected( iIndex ) )
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
 		return 0;
 
 	return m_iPing[iIndex];
@@ -280,7 +302,7 @@ int	C_PlayerResource::GetPacketloss( int iIndex )
 //-----------------------------------------------------------------------------
 int	C_PlayerResource::GetPlayerScore( int iIndex )
 {
-	if ( !IsConnected( iIndex ) )
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
 		return 0;
 
 	return m_iScore[iIndex];
@@ -291,7 +313,7 @@ int	C_PlayerResource::GetPlayerScore( int iIndex )
 //-----------------------------------------------------------------------------
 int	C_PlayerResource::GetDeaths( int iIndex )
 {
-	if ( !IsConnected( iIndex ) )
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
 		return 0;
 
 	return m_iDeaths[iIndex];
@@ -302,7 +324,7 @@ int	C_PlayerResource::GetDeaths( int iIndex )
 //-----------------------------------------------------------------------------
 int	C_PlayerResource::GetHealth( int iIndex )
 {
-	if ( !IsConnected( iIndex ) )
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
 		return 0;
 
 	return m_iHealth[iIndex];
@@ -331,4 +353,29 @@ bool C_PlayerResource::IsConnected( int iIndex )
 		return false;
 	else
 		return m_bConnected[iIndex];
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+uint32 C_PlayerResource::GetAccountID( int iIndex )
+{
+	if ( ( iIndex < 0 ) || ( iIndex >= ARRAYSIZE( m_iAccountID ) ) )
+		return 0;
+
+	if ( !IsConnected( iIndex ) && !IsValid( iIndex ) )
+		return 0;
+
+	return m_iAccountID[iIndex];
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+bool C_PlayerResource::IsValid( int iIndex )
+{
+	if ( ( iIndex < 0 ) || ( iIndex >= ARRAYSIZE( m_bValid ) ) )
+		return false;
+
+	return m_bValid[iIndex];
 }

@@ -16,6 +16,7 @@
 #include "spectatorgui.h"
 #include "viewport_panel_names.h"
 #include "c_bms_player.h"
+#include "cdll_bounded_cvars.h"
 #include "materialsystem/imaterialsystemhardwareconfig.h"
 #include <vgui/IInput.h>
 #include <vgui_controls/AnimationController.h>
@@ -25,9 +26,6 @@
 #include "tier0/memdbgon.h"
 
 #define SCREEN_FILE		"scripts/vgui_screens.txt"
-
-// TU 210 (bms-ccl-shared)
-extern C_BlackMesaPlayer *GetLocalBlackMesaPlayer();
 
 // TU 282 (scoreboard) and TU 285 (spectator panel): only what this file uses
 class CBlackMesaScoreboardDialog : public vgui::EditablePanel, public IViewPortPanel, public CGameEventListener
@@ -61,10 +59,6 @@ public:
 private:
 	byte	m_Data[0x200 - 0x1b0];
 };
-
-// game rules state reset on level change (owner unknown)
-extern int g_nBmsLevelChangeCount;
-extern bool g_bBmsLevelChangeFlag;
 
 // C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413) is missing from our headers
 FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
@@ -158,7 +152,7 @@ float ClientModeBlackMesaNormal::GetViewModelFOV( void )
 {
 	if ( viewmodel_fov_override.GetFloat() < 0.0f )
 	{
-		C_BlackMesaPlayer *pPlayer = GetLocalBlackMesaPlayer();
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer ? pPlayer->GetActiveBlackMesaWeapon() : NULL;
 		if ( !pWeapon )
 			return 75.0f;
@@ -419,7 +413,7 @@ void ClientModeBlackMesaNormal::Update()
 
 	BaseClass::Update();
 
-	C_BlackMesaPlayer *pLocalPlayer = GetLocalBlackMesaPlayer();
+	C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 
 	// Pick the Steam Controller action set from the visible UI
 	if ( ::input->IsSteamControllerActive() )
@@ -586,11 +580,11 @@ public:
 	{
 		g_pClientMode->LevelInit( newmap );
 
-		if ( g_nBmsLevelChangeCount > 0 )
+		if ( g_nKillCamMode > OBS_MODE_NONE )
 		{
-			g_bBmsLevelChangeFlag = false;
+			g_bForceCLPredictOff = false;
 		}
-		g_nBmsLevelChangeCount = 0;
+		g_nKillCamMode = OBS_MODE_NONE;
 	}
 
 	virtual void	LevelShutdown( void )

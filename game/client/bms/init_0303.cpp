@@ -11,6 +11,7 @@
 #include "hud_macros.h"
 #include "iclientmode.h"
 #include "c_baseplayer.h"
+#include "c_bms_player.h"
 #include "bm_mp_teamplay_gamerules.h"
 #include "vgui_controls/Controls.h"
 #include "vgui_controls/Panel.h"
@@ -88,7 +89,7 @@ public:
 			float flCurTime = gpGlobals->curtime;
 			m_bTriggered = false;
 			m_flStartTime = flCurTime;
-			C_BasePlayer::GetLocalPlayer()->EmitSound( "Player.LongJump.ImpactCompensation" );
+			C_BlackMesaPlayer::GetLocalBlackMesaPlayer()->EmitSound( "Player.LongJump.ImpactCompensation" );
 		}
 
 		return gpGlobals->curtime < m_flStartTime + m_flDuration;
@@ -143,7 +144,7 @@ void CHudLongJump::ApplySchemeSettings( IScheme *pScheme )
 
 void CHudLongJump::BootUp()
 {
-	if ( C_BasePlayer::GetLocalPlayer() )
+	if ( C_BlackMesaPlayer::GetLocalBlackMesaPlayer() )
 	{
 		m_flBootUpTime = gpGlobals->curtime + 0.7f;
 		m_nBootUpStage = 1;
@@ -152,7 +153,7 @@ void CHudLongJump::BootUp()
 
 void CHudLongJump::Paint()
 {
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	if ( !pPlayer )
 		return;
 
@@ -263,7 +264,7 @@ CHudLongJump::CHudLongJump( const char *pElementName ) : CHudElement( pElementNa
 bool CHudLongJump::ShouldDraw()
 {
 	bool bShouldDraw = CHudElement::ShouldDraw();
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	if ( !bShouldDraw || !pPlayer )
 		return false;
 

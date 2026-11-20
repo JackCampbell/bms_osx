@@ -6,7 +6,7 @@ S=/workspace/src
 cd $S/game/client || exit 1
 rm -f "$OBJ/$b.o"
 PCH="-include $S/game/client/cbase.h"
-case "$f" in *nopch*) PCH= ;; esac
+case "$f" in *nopch*|*bms_proxyuimessage*|*loadingscreen_resize*) PCH= ;; esac
 # Retail's build-info strings (bms-headers-r2's proposed per-TU flags, lane-headers-r2.md session 9).
 DATEF=()
 case "$f" in *init_0292_bms_show_build_info*) DATEF=( -Wno-builtin-macro-redefined '-D__DATE__="Nov 16 2026"' '-D__TIME__="20:39:44"' ) ;; esac

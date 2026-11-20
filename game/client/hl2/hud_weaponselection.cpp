@@ -18,6 +18,7 @@
 #include <vgui/IScheme.h>
 #include <vgui/ISurface.h>
 #include <vgui_controls/Panel.h>
+#include <vgui_controls/AnimationController.h>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -873,6 +874,23 @@ private:
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoOffsetY, "SecondaryAmmoOffsetY", "0", "proportional_int" );
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoWidth, "SecondaryAmmoWidth", "0", "proportional_int" );
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoHeight, "SecondaryAmmoHeight", "0", "proportional_int" );
+
+	friend void HudWeaponSelectionBootUp();
 };
 
 DECLARE_HUDELEMENT( CHudWeaponSelection );
+
+void HudWeaponSelectionBootUp()
+{
+	CHudWeaponSelection *pSelection = GET_HUDELEMENT( CHudWeaponSelection );
+	if ( !pSelection )
+		return;
+
+	vgui::AnimationController *pController = vgui::GetAnimationController();
+	if ( !pController )
+		return;
+
+	pSelection->m_bBootingUp = 1.0f;
+	pController->RunAnimationCommand( pSelection, "BootingUp", 0.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+	pController->RunAnimationCommand( pSelection, "BootUpSlot", 6.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+}

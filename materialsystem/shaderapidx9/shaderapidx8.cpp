@@ -433,6 +433,9 @@ struct Texture_t
 		m_pTextureGroupCounterFrame = NULL;
 		m_FinestMipmapLevel = 0;
 		m_LodBias = 0.0f;
+		m_pShareableHandle = NULL;
+		__atomic_store_n( &m_nShareableLock, 0, __ATOMIC_SEQ_CST );
+		m_pShareableQuery = NULL;
 	}
 
 	// FIXME: Compress this info
@@ -5980,12 +5983,16 @@ void CShaderAPIDx8::ApplySRGBReadState( int iTextureStage, bool bSRGBReadEnabled
 void CShaderAPIDx8::UpdatePixelFogColorConstant( void )
 {
 	Assert( HardwareConfig()->SupportsPixelShaders_2_b() );
+	float flDestAlphaDepthScale = GetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE );
 	float fogColor[4];
 
 	switch( GetPixelFogMode() )
 	{
 	case MATERIAL_FOG_NONE:
 		{
+			if ( m_bAutoConstantsEnabled )
+				return;
+
 			for( int i = 0; i != 3; ++i )
 				fogColor[i] = 0.0f;
 		}
@@ -6038,7 +6045,7 @@ void CShaderAPIDx8::UpdatePixelFogColorConstant( void )
 		NO_DEFAULT;
 	};	
 
-	fogColor[3] = 1.0f / GetFloatRenderingParameter( FLOAT_RENDERPARM_DEST_ALPHA_DEPTH_SCALE );
+	fogColor[3] = 1.0f / flDestAlphaDepthScale;
 
 	SetPixelShaderConstant( LINEAR_FOG_COLOR, fogColor );
 }
@@ -10144,6 +10151,18 @@ void CShaderAPIDx8::RenderPass( int nPass, int nPassCount )
 		MeshMgr()->RenderPassWithVertexAndIndexBuffers();
 	}
 	m_nCurrentSnapshot = -1;
+
+	if ( r_release_internal_shareable_texture_locks_strategy.GetBool() )
+	{
+		for ( int i = 0; i < g_pHardwareConfig->ActualCaps().m_NumSamplers; ++i )
+		{
+			ShaderAPITextureHandle_t hTexture = SamplerState( i ).m_BoundTexture;
+			if ( GetShareableTextureHandle( hTexture ) )
+			{
+				GetTexture( hTexture ).m_pShareableQuery->Issue( D3DISSUE_END );
+			}
+		}
+	}
 }
 
 
@@ -13024,6 +13043,7 @@ void CShaderAPIDx8::GetDX9LightState( LightState_t *state ) const
 	state->m_nNumLights = m_DynamicState.m_NumLights;
 	state->m_bStaticLightVertex = m_pRenderMesh->HasColorMesh();
 	state->m_bStaticLightTexel = false; // For now
+	state->m_bStaticLight = state->m_bStaticLightVertex;
 }
 
 MaterialFogMode_t CShaderAPIDx8::GetCurrentFogType( void ) const
@@ -14646,14 +14666,9 @@ ConVar r_blocking_spew_threshold( "r_blocking_spew_threshold", "-1", 0, "Enable 
 
 void *CShaderAPIDx8::GetShareableTextureHandle( ShaderAPITextureHandle_t textureHandle )
 {
-	void *pHandle = NULL;
-	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE )
-	{
-		Texture_t &tex = GetTexture( textureHandle );
-		if ( tex.m_Flags & Texture_t::IS_ALLOCATED )
-			pHandle = tex.m_pShareableHandle;
-	}
-	return pHandle;
+	if ( textureHandle != INVALID_SHADERAPI_TEXTURE_HANDLE && ( GetTexture( textureHandle ).m_Flags & Texture_t::IS_ALLOCATED ) )
+		return GetTexture( textureHandle ).m_pShareableHandle;
+	return NULL;
 }
 
 uint32 CShaderAPIDx8::CompareExchangeShareableTextureLock( ShaderAPITextureHandle_t textureHandle, uint32 nValue, uint32 nComperand )
@@ -14736,6 +14751,12 @@ void CShaderAPIDx8::SetCascadedShadowMappingState( const CascadedShadowMappingSt
 {
 	m_CascadedShadowMappingState = state;
 	m_CascadedShadowMappingStateStatic = state;
+
+	// save some PS instructions by pre-multiplying by (1/lightmapScale)
+	m_CascadedShadowMappingStateStatic.m_vLightColor.x *= m_CascadedShadowMappingStateStatic.m_vLightColor.w;
+	m_CascadedShadowMappingStateStatic.m_vLightColor.y *= m_CascadedShadowMappingStateStatic.m_vLightColor.w;
+	m_CascadedShadowMappingStateStatic.m_vLightColor.z *= m_CascadedShadowMappingStateStatic.m_vLightColor.w;
+
 	m_pCascadedShadowMappingDepthTexture = pDepthTextureAtlas;
 }
 

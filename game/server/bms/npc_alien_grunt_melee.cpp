@@ -829,7 +829,7 @@ int CNPC_AlienGrunt_Melee::RangeAttack1Conditions( float a0, float a1 )
 
 int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDot < 0.8660254f )
+	if ( flDot < 0.5f )
 		return COND_NONE;
 
 	if ( flDist > sk_mgrunt_melee_range.GetFloat() )

@@ -225,7 +225,10 @@ void Templates_ReconnectIOForGroup( CPointTemplate *pGroup )
 				// Entity I/O values are stored as "Targetname,<data>", so we need to see if there's a ',' in the string
 				char *sValue = value;
 				// FIXME: This is very brittle. Any key with a , will not be found.
-				char *s = strchr( value, ',' );
+				char *s = strchr( value, '\x1b' );
+				if ( !s )
+					s = strchr( value, ',' );
+#line 229
 				if ( s )
 				{
 					// Grab just the targetname of the receiver

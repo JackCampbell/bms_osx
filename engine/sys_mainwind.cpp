@@ -1054,10 +1054,20 @@ bool CGame::CreateGameWindow( void )
 		return false;
 	}
 	
-	char localPath[ MAX_PATH ];
-	if ( g_pFileSystem->GetLocalPath( "resource/game-icon.bmp", localPath, sizeof(localPath) ) )
+	char localPath[ MAX_PATH ] = { 0 };
 	{
-		g_pFileSystem->GetLocalCopy( localPath );
+		CUtlBuffer buf;
+		if ( g_pFileSystem->ReadFile( "resource/game-icon.bmp", "MOD", buf ) )
+		{
+			g_pFileSystem->CreateDirHierarchy( "resource", "GAME_WRITE" );
+			if ( g_pFileSystem->WriteFile( "resource/game-icon.bmp", "GAME_WRITE", buf ) )
+			{
+				g_pFileSystem->RelativePathToFullPath( "resource/game-icon.bmp", "GAME_WRITE", localPath, sizeof(localPath) );
+			}
+		}
+	}
+	if ( Q_strlen( localPath ) > 0 )
+	{
 		g_pLauncherMgr->SetApplicationIcon( localPath );
 	}
 

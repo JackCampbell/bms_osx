@@ -14,6 +14,7 @@
 #include "viewrender.h"
 #include "gamerules.h"
 #include "bms_weapon_base.h"
+#include "c_lensflare.h"
 #include "materialsystem/imaterialsystem.h"
 #include "materialsystem/imaterial.h"
 #include "materialsystem/imesh.h"
@@ -130,6 +131,14 @@ void CNewPostProcess::LevelShutdownPostEntity()
 	m_flUnknown338 = 1.0f;
 	m_pXogGlobal = NULL;
 	m_pXogSkyOnly = NULL;
+}
+
+void CNewPostProcess::DrawLensflares( const CViewSetup &view )
+{
+	for ( int i = 0; i < m_Lensflares.Count(); i++ )
+	{
+		m_Lensflares[i]->DrawLensflare( 0 );
+	}
 }
 
 void CNewPostProcess::Shutdown()
