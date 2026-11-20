@@ -364,8 +364,9 @@ bool CModelInfo::UsesStaticLighting( const model_t *model ) const
 {
 	if ( model && model->type == mod_studio && ( model->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP ) )
 	{
+		int nBump = model->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING;
 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
-		return ( r_bakedvertexlit_streams.GetInt() > 1 ) || !( model->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
+		return ( r_bakedvertexlit_streams.GetInt() > 1 ) | ( nBump == 0 );
 	}
 	return false;
 }

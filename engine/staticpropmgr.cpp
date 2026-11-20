@@ -376,8 +376,6 @@ public:
 	virtual void TraceRayAgainstStaticProp( const Ray_t& ray, int staticPropIndex, trace_t& tr );
 	virtual void AddDecalToStaticProp( Vector const& rayStart, Vector const& rayEnd,
 		int staticPropIndex, int decalIndex, bool doTrace, trace_t& tr );
-	virtual void AddColorDecalToStaticProp( Vector const& rayStart, Vector const& rayEnd,
-		int staticPropIndex, int decalIndex, bool doTrace, trace_t& tr, bool bUseColor, Color cColor );
 	virtual void AddShadowToStaticProp( unsigned short shadowHandle, IClientRenderable* pRenderable );
 	virtual void RemoveAllShadowsFromStaticProp( IClientRenderable* pRenderable );
 	virtual void GetStaticPropMaterialColorAndLighting( trace_t* pTrace,
@@ -403,7 +401,9 @@ public:
 
 	// Computes the opacity for a single static prop
 	void ComputePropOpacity( CStaticProp &prop );
-	void DrawStaticProps( IClientRenderable **pProps, int count, bool bShadowDepth, bool drawVCollideWireframe );
+	virtual void DrawStaticProps( IClientRenderable **pProps, int count, bool bShadowDepth, bool drawVCollideWireframe );
+	virtual void AddColorDecalToStaticProp( Vector const& rayStart, Vector const& rayEnd,
+		int staticPropIndex, int decalIndex, bool doTrace, trace_t& tr, bool bUseColor, Color cColor );
 	void DrawStaticProps_Slow( IClientRenderable **pProps, int count, bool bShadowDepth, bool drawVCollideWireframe );
 	void DrawStaticProps_Fast( IClientRenderable **pProps, int count, bool bShadowDepth );
 	void DrawStaticProps_FastPipeline( IClientRenderable **pProps, int count, bool bShadowDepth );
@@ -505,10 +505,10 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	m_Partition = PARTITION_INVALID_HANDLE;
 	m_FadeIndex = INVALID_FADE_INDEX;
 	m_pModel = pModel;
-	m_flDiffuseModulation[0] = lump.m_DiffuseModulation.r / 255.0f;
-	m_flDiffuseModulation[1] = lump.m_DiffuseModulation.g / 255.0f;
-	m_flDiffuseModulation[2] = lump.m_DiffuseModulation.b / 255.0f;
-	m_flDiffuseModulation[3] = lump.m_DiffuseModulation.a / 255.0f;
+	m_flDiffuseModulation[0] = (uint32)lump.m_DiffuseModulation.r / 255.0f;
+	m_flDiffuseModulation[1] = (uint32)lump.m_DiffuseModulation.g / 255.0f;
+	m_flDiffuseModulation[2] = (uint32)lump.m_DiffuseModulation.b / 255.0f;
+	m_flDiffuseModulation[3] = (uint32)lump.m_DiffuseModulation.a / 255.0f;
 
 	MDLCACHE_CRITICAL_SECTION_( g_pMDLCache );
 
@@ -518,7 +518,8 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	{
 		if ( !( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) )
 		{
-			ConColorMsg( Color( 0, 255, 255 ), "Model %s used as a static prop, but not compiled as a static prop!\n", pStudioHdr->pszName() );
+			Color c( 0, 255, 255 );
+			ConColorMsg( c, "Model %s used as a static prop, but not compiled as a static prop!\n", pStudioHdr->pszName() );
 		}
 
 		if ( pStudioHdr->flags & STUDIOHDR_FLAGS_NO_FORCED_FADE )
@@ -549,12 +550,17 @@ bool CStaticProp::Init( int index, StaticPropLump_t &lump, model_t *pModel )
 	m_FlagsEx = lump.m_FlagsEx;
 
 	int nCurrentDXLevel = g_pMaterialSystemHardwareConfig->GetDXSupportLevel();
-	bool bNoDraw = ( m_nMinDXLevel && m_nMinDXLevel > nCurrentDXLevel );
-	bNoDraw = bNoDraw || ( m_nMaxDXLevel && m_nMaxDXLevel < nCurrentDXLevel );
-	if ( bNoDraw )
+	int nMinDXLevel = m_nMinDXLevel;
+	int nMaxDXLevel = m_nMaxDXLevel;
+	if ( nCurrentDXLevel < nMinDXLevel && nMinDXLevel != 0 )
 	{
 		m_Flags |= STATIC_PROP_NO_DRAW;
 	}
+	else if ( nCurrentDXLevel > nMaxDXLevel && nMaxDXLevel != 0 )
+	{
+		m_Flags |= STATIC_PROP_NO_DRAW;
+	}
+#line 558
 
 	// Cache the model to world matrix since it never changes.
 	AngleMatrix( m_Angles, m_Origin, m_ModelToWorld );

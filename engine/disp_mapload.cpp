@@ -719,13 +719,14 @@ bool DispInfo_LoadDisplacements( model_t *pWorld, bool bRestoring )
 		int nVerts = NUM_DISP_POWER_VERTS( pMapDisp->power );
 		ErrorIfNot( nVerts <= MAX_DISPVERTS, ( "DispInfo_LoadDisplacements: invalid vertex count (%d)", nVerts ) );
 		lhDispVerts.LoadLumpData( iCurVert * sizeof(CDispVert), nVerts*sizeof(CDispVert), tempVerts );
-		iCurVert += nVerts;
 
 		if ( pMapDisp->minTess & DISP_INFO_FLAG_HAS_MULTIBLEND )
 		{
 			lhDispMultiBlend.LoadLumpData( iCurMultiBlend * sizeof( CDispMultiBlend ), nVerts * sizeof( CDispMultiBlend ), tempMultiBlends );
 			iCurMultiBlend += nVerts;
 		}
+
+		iCurVert += nVerts;
 
 		// Load the triangle indices from the file.
 		int nTris = NUM_DISP_POWER_TRIS( pMapDisp->power );
