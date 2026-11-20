@@ -314,12 +314,15 @@ class Retail:
                 self.key_at[va].add(k)
                 self.conf_at[va] = max(self.conf_at.get(va, 0), c)
         self.all_starts = dict(self.size)
+        self.crt = set()
         for mp in maps:
             js = re.sub(r"\.win(\.retail)?\.map.*$", ".win.json", mp)
             if js != mp and os.path.exists(js):
                 for e in json.load(open(js)):
                     va = int(e["address"], 16)
                     self.all_starts.setdefault(va, e.get("size") or 0)
+                    if e.get("method") == "objmatch-crt":
+                        self.crt.add(va)
         self.by_size = collections.defaultdict(list)
         for va, sz in self.all_starts.items():
             self.by_size[sz].append(va)
@@ -346,8 +349,13 @@ class Retail:
 # ---------------------------------------------------------------- our side
 
 def _own_module(path):
+    """Objects compiled from this tree: absolute Jenkins paths, or archive members recorded relative
+    to their library's project (Release\\x.obj). Not the static CRT (f:\\binaries\\...), import
+    modules, the export file or linker-generated modules."""
     p = path.lower().replace("/", "\\")
-    return "bms_win32\\src\\" in p or "\\bms-win-r1\\" in p
+    if p.startswith(("f:\\", "import:", "* ")) or p.endswith((".dll", ".exp")):
+        return False
+    return "bms_win32\\src\\" in p or not re.match(r"^[a-z]:\\", p)
 
 
 def pdb_functions(pe_path, namer):
@@ -539,7 +547,7 @@ def run(retail_path, ours_path, maps, args):
             hits = R.by_bare.get(bk, set())
             if len(hits) == 1:
                 cands, how = hits, "bare"
-        r = dict(name=f["name"], tu=f["tu"], size=f["size"], va=f["va"], status="unnamed")
+        r = dict(name=f["name"], uname=f.get("uname"), tu=f["tu"], size=f["size"], va=f["va"], status="unnamed")
         best = None
         for rva in sorted(cands):
             rsz = R.size[rva]
@@ -572,21 +580,22 @@ def run(retail_path, ours_path, maps, args):
             if r["status"] in ("exact", "wrong_target"):
                 r["found"] = True
             else:
-                at = found(mine, R, rtext)
-                r["found"] = at is not None
-                if at is not None:
-                    r["found_at"] = at
-                    if at in R.key_at:
-                        r["found_name"] = sorted(n for n, _ in R.names[at])[0]
+                hits = found(mine, R, rtext)
+                r["found"] = bool(hits)
+                if hits:
+                    r["found_at"] = hits[0]
+                    r["found_unique"] = len(hits) == 1
+                    if hits[0] in R.key_at:
+                        r["found_name"] = sorted(n for n, _ in R.names[hits[0]])[0]
         res.append(r)
     return R, img, res
 
 
-def found(mine, R, rtext):
+def found(mine, R, rtext, limit=2):
+    """Retail addresses (up to LIMIT) where our masked function occurs."""
     b, fl = mine
     if len(b) < 1:
-        return None
-    # longest unmasked run as an anchor
+        return []
     mask = bytearray(b"\1" * len(b))
     for o, n, _, _ in fl:
         mask[o:o + n] = b"\0" * n
@@ -603,25 +612,29 @@ def found(mine, R, rtext):
     a0, alen = best
     alen = min(alen, 32)
     anchor = b[a0:a0 + alen]
+    hits = []
     if alen < 4:
         # too little fixed code for a text search: try every retail function start of a close size
         for sz in range(len(b), len(b) + 16):
             for va in R.by_size.get(sz, ()):
                 if compare(mine, R.fields(va, len(b))) and padded(R, va, len(b), sz):
-                    return va
-        return None
+                    hits.append(va)
+                    if len(hits) >= limit:
+                        return hits
+        return hits
     pos = rtext.find(anchor)
     tries = 0
-    while pos >= 0 and tries < 2000:
+    while pos >= 0 and tries < 4000:
         st = pos - a0
         if st >= 0:
             va = R.img.text_va + st
-            rf = pe_fields(R.img, va, len(b))
-            if compare(mine, rf):
-                return va
+            if compare(mine, pe_fields(R.img, va, len(b))):
+                hits.append(va)
+                if len(hits) >= limit:
+                    return hits
         pos = rtext.find(anchor, pos + 1)
         tries += 1
-    return None
+    return hits
 
 
 def summarize(res):
@@ -663,12 +676,23 @@ def main():
     ap.add_argument("--tu", action="store_true", help="per-object breakdown")
     ap.add_argument("--list", choices=["exact", "miss", "all"])
     ap.add_argument("--no-search", action="store_true")
+    ap.add_argument("--labels", action="store_true",
+                    help="list retail map labels our byte-identical functions contradict (min 16 bytes, found once)")
     a = ap.parse_args()
     maps = a.map or [os.path.join(MAPS, os.path.splitext(os.path.basename(a.retail))[0] + ".win.map")]
     maps = [m if os.path.exists(m) else os.path.join(MAPS, m) for m in maps]
     R, img, res = run(a.retail, a.ours, maps, a)
     tot = summarize(res)
+    hit = set(r.get("retail") for r in res if r["status"] in ("exact", "wrong_target")) | \
+        set(r["found_at"] for r in res if r.get("found_at"))
+    own = dict((va, sz) for va, sz in R.all_starts.items() if va not in R.crt and sz)
+    tot["retail_own_funcs"], tot["retail_own_bytes"] = len(own), sum(own.values())
+    tot["retail_covered_funcs"] = sum(1 for va in own if va in hit)
+    tot["retail_covered_bytes"] = sum(sz for va, sz in own.items() if va in hit)
     print("%s vs %s" % (" ".join(os.path.basename(p) for p in a.ours[:3]), a.retail))
+    print("  retail non-CRT functions covered: %d/%d, %.1f%% of %d bytes" % (
+        tot["retail_covered_funcs"], len(own), 100.0 * tot["retail_covered_bytes"] / max(1, tot["retail_own_bytes"]),
+        tot["retail_own_bytes"]))
     print("  " + fmt(tot))
     print("  status: " + ", ".join("%s %d" % (k[3:], v) for k, v in sorted(tot.items()) if k.startswith("st_")))
     if a.tu:
@@ -686,6 +710,17 @@ def main():
             if a.list == "all" or (a.list == "exact") == ok:
                 print("  %-12s %6d %-24s %s%s" % (r["status"], r["size"], r["tu"][:24], r["name"][:120],
                                                   ("  " + "; ".join(r["targets"])) if r.get("targets") else ""))
+    if a.labels:
+        namer = Namer()
+        print("  label suspects (address: map label -> ours):")
+        for r in res:
+            at = r.get("found_at")
+            if not at or not r.get("found_unique") or r["size"] < 16 or at not in R.key_at:
+                continue
+            ours = r["name"]
+            mine = set(namer.keys([ours])) | {canon(r["uname"])} if r.get("uname") else set(namer.keys([ours]))
+            if not ({bare(k) for k in mine} & {bare(k) for k in R.key_at[at]}):
+                print("    %#x %-60s -> %s" % (at, sorted(n for n, _ in R.names[at])[0][:60], ours[:100]))
     if a.json:
         with open(a.json, "w") as f:
             json.dump(dict(retail=a.retail, ours=a.ours, maps=maps, summary=tot, functions=res), f, indent=0)

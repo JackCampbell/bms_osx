@@ -25,7 +25,12 @@ VPC_FILES = {"vgui2": "vgui2/src/vgui_dll.vpc"}
 # Library projects other projects name in $Lib.
 LIB_PROJECTS = ["tier1", "tier2", "tier3", "mathlib", "bitmap", "vtf", "appframework", "dmxloader",
                 "matsys_controls", "vgui_controls", "bzip2", "replay_common", "choreoobjects", "particles",
-                "vpklib", "shaderlib", "vgui_surfacelib", "lzma", "jpeglib", "togl", "raytrace", "dmxloader"]
+                "vpklib", "shaderlib", "vgui_surfacelib", "lzma", "jpeglib", "togl", "raytrace", "interfaces"]
+
+# The leak's tier1 calls ConnectInterfaces & co., which moved to the interfaces library; the
+# 2018 scripts add it only in source_posix_base.vpc ([!$IS_LIB_PROJECT]). Windows DLLs and EXEs
+# need it the same way.
+EXTRA_LIBS = [{"project": "interfaces", "path": "lib/public/interfaces.lib"}]
 
 DROP_SWITCHES = {"/WX", "/errorReport:prompt", "/ERRORREPORT:PROMPT", "/MP", "/Gm", "/FR", "/Fr",
                  "/Wp64", "/NOLOGO", "/nologo"}
@@ -246,6 +251,8 @@ class Module:
                 out.append({"implib": stem.lower(), "path": rel})
             else:
                 out.append({"prebuilt": rel})
+        if self.ctype() != "lib" and any(l.get("project") == "tier1" for l in out):
+            out += [l for l in EXTRA_LIBS if l not in out]
         return out
 
     def manifest(self):
