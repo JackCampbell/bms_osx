@@ -389,9 +389,9 @@ Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
 		{
 			if ( eNewActivity == ACT_IDLE )
 				return ACT_IDLE_STIMULATED;
-
-			if ( eNewActivity == ACT_WALK )
-				return ACT_WALK_AIM;
+			if ( eNewActivity != ACT_WALK )
+				return BaseClass::NPC_TranslateActivity( eNewActivity );
+			return ACT_WALK_AIM;
 		}
 		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
 		{
@@ -1083,7 +1083,7 @@ void CNPC_AlienSlave::SetAlienControllerOwner( const CBaseEntity *pOwner )
 
 void CNPC_AlienSlave::NotifyAboutAlienControllerOwnerRelease( const CBaseEntity *pOwner )
 {
-	if ( m_bIsInitiallyPassive && m_bIsPossessed && m_hAlienControllerOwner.Get() == pOwner && !const_cast< CBaseEntity * >( pOwner )->IsAlive() )
+	if ( m_bIsInitiallyPassive && m_bIsPossessed && m_hAlienControllerOwner == pOwner && !const_cast< CBaseEntity * >( pOwner )->IsAlive() )
 	{
 		if ( m_hAlienControllerOwner )
 			m_hAlienControllerOwner = NULL;
