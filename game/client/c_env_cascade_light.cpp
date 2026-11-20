@@ -2081,20 +2081,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case CSMQUALITY_LOW:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 1536;
-			m_nUnknown10 = 2048;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 4096;
-		}
-		else
-		{
+		case 0:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
+		case 1:
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+			break;
+		default:
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 1;
 		m_bUnknown993c = true;
@@ -2113,20 +2117,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case CSMQUALITY_MEDIUM:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 1536;
-			m_nUnknown10 = 2048;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 4096;
-		}
-		else
-		{
+		case 0:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
+		case 1:
+			m_nDepthTextureResolution = 1536;
+			m_nUnknown10 = 2048;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+			break;
+		default:
+			m_nDepthTextureResolution = 1024;
+			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 1;
 		m_bUnknown993c = true;
@@ -2146,25 +2154,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case CSMQUALITY_HIGH:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 4096;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 4096;
-			m_nUnknown10 = 4096;
-		}
-		else if ( nMemoryUsage == 0 )
-		{
+		case 0:
 			m_nDepthTextureResolution = 1536;
 			m_nUnknown10 = 2048;
-		}
-		else
-		{
+			break;
+		case 1:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 4096;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 4096;
+			m_nUnknown10 = 4096;
+			break;
+		default:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 4;
 		m_bUnknown993c = true;
@@ -2188,25 +2195,24 @@ bool CCascadeLightManager::InitRenderTargets()
 		break;
 
 	case 4:
-		if ( nMemoryUsage == 1 )
+		switch ( nMemoryUsage )
 		{
-			m_nDepthTextureResolution = 2048;
-			m_nUnknown10 = 0;
-		}
-		else if ( nMemoryUsage == 2 )
-		{
-			m_nDepthTextureResolution = 4096;
-			m_nUnknown10 = 0;
-		}
-		else if ( nMemoryUsage == 0 )
-		{
+		case 0:
 			m_nDepthTextureResolution = 1536;
 			m_nUnknown10 = 0;
-		}
-		else
-		{
+			break;
+		case 1:
+			m_nDepthTextureResolution = 2048;
+			m_nUnknown10 = 0;
+			break;
+		case 2:
+			m_nDepthTextureResolution = 4096;
+			m_nUnknown10 = 0;
+			break;
+		default:
 			m_nDepthTextureResolution = 1024;
 			m_nUnknown10 = 2048;
+			break;
 		}
 		m_nUnknown9938 = 4;
 		m_bUnknown993c = false;
@@ -2283,8 +2289,9 @@ bool CCascadeLightManager::InitRenderTargets()
 
 	int nBackBufferWidth, nBackBufferHeight;
 	materials->GetBackBufferDimensions( nBackBufferWidth, nBackBufferHeight );
-	m_ShadowBufferTexture.Init( materials->CreateNamedRenderTargetTextureEx( "_rt_CSMShadowBuffer", nBackBufferWidth, nBackBufferHeight, RT_SIZE_FULL_FRAME_BUFFER,
-		materials->GetBackBufferFormat(), MATERIAL_RT_DEPTH_SHARED, TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
+	ImageFormat shadowBufferFormat = materials->GetGbuffer_DepthRT_16();
+	m_ShadowBufferTexture.Init( materials->CreateNamedRenderTargetTextureEx2( "_rt_CSMShadowBuffer", nBackBufferWidth, nBackBufferHeight, RT_SIZE_FULL_FRAME_BUFFER,
+		shadowBufferFormat, MATERIAL_RT_DEPTH_SEPARATE, TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 
 	materials->EndRenderTargetAllocation();
 
