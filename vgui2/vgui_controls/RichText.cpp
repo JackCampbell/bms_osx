@@ -137,6 +137,35 @@ private:
 
 DECLARE_BUILD_FACTORY( RichText );
 
+static inline double GetProportionalScale( int nProportionalMode, int rootTall )
+{
+	double flTall = rootTall;
+	double scale = 0.0;
+	if ( nProportionalMode == 0 )
+	{
+		scale = flTall / 480.0;
+	}
+	else if ( nProportionalMode == 1 )
+	{
+		scale = flTall / 1080.0;
+	}
+	return scale;
+}
+
+static inline int ProportionalRound( double flValue )
+{
+	flValue += 6755399441055744.0;
+	return *(int *)&flValue;
+}
+
+static inline int ProportionalScaledValue( int nProportionalMode, int rootTall, int normalizedValue )
+{
+	double flValue = normalizedValue;
+	double scale = GetProportionalScale( nProportionalMode, rootTall );
+	return ProportionalRound( flValue * scale );
+}
+
+#line 140
 //-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
@@ -176,13 +205,13 @@ RichText::RichText(Panel *parent, const char *panelName) : BaseClass(parent, pan
 
 	if ( IsProportional() )
 	{
-		int width, height;
+
 		int sw,sh;
-		surface()->GetProportionalBase( width, height );
+
 		surface()->GetScreenSize(sw, sh);
 		
-		_drawOffsetX = static_cast<int>( static_cast<float>( DRAW_OFFSET_X )*( static_cast<float>( sw )/ static_cast<float>( width )));
-		_drawOffsetY = static_cast<int>( static_cast<float>( DRAW_OFFSET_Y )*( static_cast<float>( sw )/ static_cast<float>( width )));
+		_drawOffsetX = ProportionalScaledValue( GetProportionalMode(), sh, DRAW_OFFSET_X );
+		_drawOffsetY = ProportionalScaledValue( GetProportionalMode(), sh, DRAW_OFFSET_X );
 	}
 	else
 	{
@@ -2236,7 +2265,9 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	
 	if ( startLine >= m_LineBreaks.Count() ) // incase the line breaks got reset and the scroll bar hasn't
 	{
-		startLine = m_LineBreaks.Count() - 1;
+		startLine = m_LineBreaks.Count() > 0 ? m_LineBreaks.Count() - 1 : 0;
+
+
 	}
 
 	lineBreakIndexIndex = startLine;
@@ -2247,6 +2278,7 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	
 	return startIndex;
 }
+#line 2250
 
 //-----------------------------------------------------------------------------
 // Purpose: Get a string from text buffer

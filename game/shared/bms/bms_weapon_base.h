@@ -139,6 +139,7 @@ public:
 	void			UpdateButtons( void );
 	bool			IsActivityAvailable( Activity activity );
 	int				GetMuzzleAttachmentIndex( void ) const;
+	int				GetWorldMuzzleAttachment( void ) const { return m_iMuzzleAttachment; }
 	void			SendWeaponAnimResetAttack( Activity activity, float flRate );
 	void			ResetFidgetTime( void );
 

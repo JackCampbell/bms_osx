@@ -69,6 +69,18 @@ void RecvProxy_TeamplayRoundState( const CRecvProxyData *pData, void *pStruct, v
 	int iRoundState = pData->m_Value.m_Int;
 	pGamerules->SetRoundState( iRoundState );
 }
+
+void RecvProxy_StopWatch( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	*(bool*)(pOut) = ( pData->m_Value.m_Int > 0 );
+
+	IGameEvent *event = gameeventmanager->CreateEvent( "stop_watch_changed" );
+	if ( event )
+	{
+		// Client-side once it's actually happened
+		gameeventmanager->FireEventClientSide( event );
+	}
+}
 #endif 
 
 BEGIN_NETWORK_TABLE_NOBASE( CTeamplayRoundBasedRules, DT_TeamplayRoundBasedRules )
@@ -82,14 +94,15 @@ BEGIN_NETWORK_TABLE_NOBASE( CTeamplayRoundBasedRules, DT_TeamplayRoundBasedRules
 	RecvPropBool( RECVINFO( m_bAwaitingReadyRestart ) ),
 	RecvPropTime( RECVINFO( m_flRestartRoundTime ) ),
 	RecvPropTime( RECVINFO( m_flMapResetTime ) ),
+	RecvPropInt( RECVINFO( m_nRoundsPlayed ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_flNextRespawnWave), RecvPropTime( RECVINFO(m_flNextRespawnWave[0]) ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_TeamRespawnWaveTimes), RecvPropFloat( RECVINFO(m_TeamRespawnWaveTimes[0]) ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_bTeamReady), RecvPropBool( RECVINFO(m_bTeamReady[0]) ) ),
-	RecvPropBool( RECVINFO( m_bStopWatch ) ),
+	RecvPropInt( RECVINFO( m_bStopWatch ), 0, RecvProxy_StopWatch ),
 	RecvPropBool( RECVINFO( m_bMultipleTrains ) ),
 	RecvPropArray3( RECVINFO_ARRAY(m_bPlayerReady), RecvPropBool( RECVINFO(m_bPlayerReady[0]) ) ),
 	RecvPropBool( RECVINFO( m_bCheatsEnabledDuringLevel ) ),
-
+	RecvPropTime( RECVINFO( m_flCountdownTime ) ),
 #else
 	SendPropInt( SENDINFO( m_iRoundState ), 5 ),
 	SendPropBool( SENDINFO( m_bInWaitingForPlayers ) ),
@@ -100,6 +113,7 @@ BEGIN_NETWORK_TABLE_NOBASE( CTeamplayRoundBasedRules, DT_TeamplayRoundBasedRules
 	SendPropBool( SENDINFO( m_bAwaitingReadyRestart ) ),
 	SendPropTime( SENDINFO( m_flRestartRoundTime ) ),
 	SendPropTime( SENDINFO( m_flMapResetTime ) ),
+	SendPropInt( SENDINFO( m_nRoundsPlayed ), 4, SPROP_UNSIGNED ),
 	SendPropArray3( SENDINFO_ARRAY3(m_flNextRespawnWave), SendPropTime( SENDINFO_ARRAY(m_flNextRespawnWave) ) ),
 	SendPropArray3( SENDINFO_ARRAY3(m_TeamRespawnWaveTimes), SendPropFloat( SENDINFO_ARRAY(m_TeamRespawnWaveTimes) ) ),
 	SendPropArray3( SENDINFO_ARRAY3(m_bTeamReady), SendPropBool( SENDINFO_ARRAY(m_bTeamReady) ) ),
@@ -107,6 +121,7 @@ BEGIN_NETWORK_TABLE_NOBASE( CTeamplayRoundBasedRules, DT_TeamplayRoundBasedRules
 	SendPropBool( SENDINFO( m_bMultipleTrains ) ),
 	SendPropArray3( SENDINFO_ARRAY3(m_bPlayerReady), SendPropBool( SENDINFO_ARRAY(m_bPlayerReady) ) ),
 	SendPropBool( SENDINFO( m_bCheatsEnabledDuringLevel ) ),
+	SendPropTime( SENDINFO( m_flCountdownTime ) ),
 #endif
 END_NETWORK_TABLE()
 
@@ -173,6 +188,7 @@ ConVar mp_blockstyle( "mp_blockstyle", "1", FCVAR_REPLICATED | FCVAR_DEVELOPMENT
 ConVar mp_respawnwavetime( "mp_respawnwavetime", "10.0", FCVAR_NOTIFY | FCVAR_REPLICATED, "Time between respawn waves." );
 ConVar mp_capdeteriorate_time( "mp_capdeteriorate_time", "90.0", FCVAR_REPLICATED | FCVAR_DEVELOPMENTONLY, "Time it takes for a full capture point to deteriorate." );
 ConVar mp_tournament( "mp_tournament", "0", FCVAR_REPLICATED | FCVAR_NOTIFY );
+ConVar mp_tournament_post_match_period( "mp_tournament_post_match_period", "90", FCVAR_REPLICATED, "The amount of time (in seconds) before the server resets post-match.", true, 5, true, 300 );
 
 #if defined( TF_CLIENT_DLL ) || defined( TF_DLL )
 ConVar mp_highlander( "mp_highlander", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Allow only 1 of each player class type." );
@@ -194,7 +210,6 @@ ConVar mp_maxrounds( "mp_maxrounds", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "max 
 ConVar mp_winlimit( "mp_winlimit", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Max score one team can reach before server changes maps", true, 0, false, 0 );
 ConVar mp_disable_respawn_times( "mp_disable_respawn_times", "0", FCVAR_NOTIFY | FCVAR_REPLICATED );
 ConVar mp_bonusroundtime( "mp_bonusroundtime", "15", FCVAR_REPLICATED, "Time after round win until round restarts", true, 5, true, 15 );
-ConVar mp_bonusroundtime_final( "mp_bonusroundtime_final", "15", FCVAR_REPLICATED, "Time after final round ends until round restarts", true, 5, true, 300 );
 ConVar mp_stalemate_meleeonly( "mp_stalemate_meleeonly", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Restrict everyone to melee weapons only while in Sudden Death." );
 ConVar mp_forceautoteam( "mp_forceautoteam", "0", FCVAR_REPLICATED | FCVAR_NOTIFY, "Automatically assign players to teams when joining." );
 
@@ -360,18 +375,36 @@ CTeamplayRoundBasedRules::CTeamplayRoundBasedRules( void )
 	{
 		m_flNextRespawnWave.Set( i, 0 );
 		m_TeamRespawnWaveTimes.Set( i, -1.0f );
+		m_bTeamReady.Set( i, false );
 			
 #ifdef GAME_DLL
 		m_flOriginalTeamRespawnWaveTime[i] = -1.0f;
 #endif
 	}
 
-	m_bInOvertime = false;
-	m_bInSetup = false;
-	m_bSwitchedTeamsThisRound = false;
 	m_flStopWatchTotalTime = -1.0f;
-	m_bMultipleTrains = false;
 	m_bAllowBetweenRounds = true;
+
+	m_iRoundState.Set( GR_STATE_INIT );
+	m_bInOvertime.Set( false );
+	m_bInSetup.Set( false );
+	m_bSwitchedTeamsThisRound.Set( false );
+	m_iWinningTeam.Set( TEAM_UNASSIGNED );
+	m_iWinReason.Set( WINREASON_NONE );
+	m_bInWaitingForPlayers.Set( false );
+	m_bAwaitingReadyRestart.Set( false );
+	m_flRestartRoundTime.Set( -1.0f );
+	m_flMapResetTime.Set( 0.0f );
+	m_bStopWatch.Set( false );
+	m_bMultipleTrains.Set( false );
+	m_bCheatsEnabledDuringLevel.Set( false );
+	m_nRoundsPlayed.Set( 0 );
+	m_flCountdownTime.Set( -1.0f );
+
+	for ( int i = 0; i < MAX_PLAYERS; i++ )
+	{
+		m_bPlayerReady.Set( i, false );
+	}
 
 #ifdef GAME_DLL
 	ListenForGameEvent( "server_changelevel_failed" );
@@ -3434,7 +3467,15 @@ bool CTeamplayRoundBasedRules::IsInHighlanderMode( void )
 //-----------------------------------------------------------------------------
 int CTeamplayRoundBasedRules::GetBonusRoundTime( bool bFinal /*= false*/ )
 {
-	return bFinal ? mp_bonusroundtime_final.GetInt() : Max( 5, mp_bonusroundtime.GetInt() );
+	return Max( 5, mp_bonusroundtime.GetInt() );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+int CTeamplayRoundBasedRules::GetPostMatchPeriod()
+{
+	return mp_tournament_post_match_period.GetInt();
 }
 
 //-----------------------------------------------------------------------------
@@ -3630,6 +3671,34 @@ void CTeamplayRoundBasedRules::OnDataChanged( DataUpdateType_t updateType )
 	if ( m_bInOvertime && ( m_bOldInOvertime != m_bInOvertime ) )
 	{
 		HandleOvertimeBegin();
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTeamplayRoundBasedRules::Update( float frametime )
+{
+	int nTime = 0;
+	if ( m_flRestartRoundTime > gpGlobals->curtime )
+	{
+		nTime = (int)ceil( m_flRestartRoundTime - gpGlobals->curtime );
+	}
+	else if ( m_flCountdownTime > gpGlobals->curtime )
+	{
+		nTime = (int)ceil( m_flCountdownTime - gpGlobals->curtime );
+	}
+
+	if ( m_nLastEventFiredTime != nTime )
+	{
+		m_nLastEventFiredTime = nTime;
+
+		IGameEvent *event = gameeventmanager->CreateEvent( "restart_timer_time" );
+		if ( event )
+		{
+			event->SetInt( "time", nTime );
+			gameeventmanager->FireEventClientSide( event );
+		}
 	}
 }
 #endif // CLIENT_DLL

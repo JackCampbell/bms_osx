@@ -40,9 +40,9 @@ extern ConVar sk_detenator_hornet_intial_speed;
 
 bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pHitEntity, CTakeDamageInfo *pInfo, float flDamage );
 
-static int AE_AGRUNT_RANGE_ATTACK1;
-static int AE_AGRUNT_MELEE_ATTACK_HIGH;
-static int AE_AGRUNT_MELEE_ATTACK_LOW;
+int AE_AGRUNT_RANGE_ATTACK1;
+int AE_AGRUNT_MELEE_ATTACK_HIGH;
+int AE_AGRUNT_MELEE_ATTACK_LOW;
 
 enum
 {
@@ -238,10 +238,10 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 
 		if ( HasCondition( COND_HAVE_ENEMY_LOS ) && HasCondition( COND_SEE_ENEMY ) )
 		{
-			if ( !HasCondition( COND_ENEMY_UNREACHABLE ) )
-				return SCHED_CHASE_ENEMY;
+			if ( HasCondition( COND_ENEMY_UNREACHABLE ) )
+				return SCHED_RANGE_ATTACK1;
 
-			return SCHED_RANGE_ATTACK1;
+			return SCHED_CHASE_ENEMY;
 		}
 	}
 
@@ -251,24 +251,23 @@ int CNPC_AlienGrunt::SelectCombatSchedule()
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 		return SCHED_RANGE_ATTACK1;
 
-	if ( HasCondition( COND_ENEMY_OCCLUDED ) && m_Timer1200.IsElapsed() )
+	if ( HasCondition( COND_ENEMY_OCCLUDED ) )
 	{
-		m_Timer1200.Start( 5.0f );
-		return SCHED_RANGE_ATTACK1;
+		if ( m_Timer1200.IsElapsed() )
+		{
+			m_Timer1200.Start( 5.0f );
+			return SCHED_RANGE_ATTACK1;
+		}
 	}
 
 	return SCHED_AGRUNT_ESTABLISH_LINE_OF_FIRE;
 }
-
 int CNPC_AlienGrunt::SelectSchedule()
 {
-	if ( BehaviorSelectSchedule() )
+	if ( BehaviorSelectSchedule() || m_NPCState != NPC_STATE_COMBAT )
 		return BaseClass::SelectSchedule();
 
-	if ( m_NPCState == NPC_STATE_COMBAT )
-		return SelectCombatSchedule();
-
-	return BaseClass::SelectSchedule();
+	return SelectCombatSchedule();
 }
 
 void CNPC_AlienGrunt::StartTask( Task_t const* a0 )
@@ -330,9 +329,25 @@ float CNPC_AlienGrunt::MaxYawSpeed()
 	return sk_alien_grunt_turn_speed.GetFloat();
 }
 
-bool CNPC_AlienGrunt::OverrideMoveFacing( AILocalMoveGoal_t const& a0, float a1 )
+bool CNPC_AlienGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flInterval )
 {
-	return BaseClass::OverrideMoveFacing( a0, a1 );
+	CBaseCombatCharacter *pEnemy = GetEnemyCombatCharacterPointer();
+	if ( pEnemy && pEnemy->FVisible( this ) )
+	{
+		Vector vecEnemyLKP = GetEnemyLKP();
+		Vector vecMoveDir = move.dir;
+		Vector vecEyePosition = EyePosition();
+		Vector vecToEnemy = vecEnemyLKP - vecEyePosition;
+		VectorNormalize( vecToEnemy );
+
+		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+		if ( flDot > -0.38268343f )
+		{
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
+		}
+	}
+
+	return BaseClass::OverrideMoveFacing( move, flInterval );
 }
 
 void CNPC_AlienGrunt::OnUpdateShotRegulator()

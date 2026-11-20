@@ -8,7 +8,7 @@
 #include "env_zoom.h"
 
 #ifdef HL2_DLL
-#include "hl2_player.h"
+#include "bms_player.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -82,7 +82,7 @@ void CEnvZoom::InputZoom( inputdata_t &inputdata )
 #ifdef HL2_DLL
 		if ( pPlayer == pPlayer->GetFOVOwner() )
 		{
-			CHL2_Player *pHLPlayer = static_cast<CHL2_Player*>( pPlayer );
+			CBlackMesaPlayer *pHLPlayer = static_cast<CBlackMesaPlayer*>( pPlayer );
 
 			pHLPlayer->StopZooming();
 		}

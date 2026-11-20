@@ -7,7 +7,7 @@ from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
 
 R = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3'
 GOT = 0xc28ff4
 e = ELFFile(open(R, 'rb'))
 rel = {}

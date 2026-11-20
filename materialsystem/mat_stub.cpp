@@ -260,7 +260,7 @@ public:
 	virtual void DecrementReferenceCount( void ) {}
 
 	virtual void *GetShareableHandle() { return NULL; }
-	virtual bool CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return false; }
+	virtual uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired ) { return 0; }
 	virtual uint32 LoadShareableTextureLock() { return 0; }
 
 	// Used to modify the texture bits (procedural textures only)

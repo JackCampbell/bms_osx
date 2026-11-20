@@ -25,12 +25,25 @@ $Project "Client (BMS)"
 	$Folder	"Source Files"
 	{
 		-$File	"c_env_projectedtexture.cpp"
+		-$File	"c_stickybolt.cpp"
+		-$File	"fx_tracer.cpp"
+		-$File	"hud_crosshair.cpp"
 		-$File	"hl2\hud_filmdemo.cpp"
 		-$File	"hl2\hud_hdrdemo.cpp"
 		-$File	"hud_weapon.cpp"
 		-$File	"in_joystick.cpp"
 		-$File	"$SRCDIR\game\shared\weapon_parse.cpp"
 		$File	"$SRCDIR\public\CharacterFile.cpp"
+		{
+			$Configuration
+			{
+				$Compiler
+				{
+					$Create/UsePrecompiledHeader	"Not Using Precompiled Headers"
+				}
+			}
+		}
+		$File	"$SRCDIR\common\imageutils.cpp"
 		{
 			$Configuration
 			{
@@ -109,12 +122,12 @@ $Project "Client (BMS)"
 			$File	"$SRCDIR\game\shared\bms\hl_gamemovement.cpp"
 			$File	"$SRCDIR\game\shared\bms\info_teleport_destination.cpp"
 			$File	"$SRCDIR\game\shared\bms\lensflare.cpp"
-			$File	"bms\init_0066_params_reload.cpp"
+			$File	"$SRCDIR\game\shared\bms\bm_params_manager.cpp"
 			$File	"$SRCDIR\game\shared\bms\bm_params_player.cpp"
-			$File	"bms\init_0068_WeaponParamDef.cpp"
+			$File	"$SRCDIR\game\shared\bms\bm_params_weapons.cpp"
 			$File	"$SRCDIR\game\shared\bms\prop_xen_healingpool.cpp"
 			$File	"$SRCDIR\game\shared\bms\prop_xen_pushpad.cpp"
-			$File	"bms\init_0071.cpp"
+			$File	"bms\tentacle_spine_solver.cpp"
 			$File	"$SRCDIR\game\shared\bms\te_bullet.cpp"
 			$File	"$SRCDIR\game\shared\bms\te_tau_beam.cpp"
 			$File	"$SRCDIR\game\shared\bms\trigger_gravity.cpp"
@@ -230,6 +243,7 @@ $Project "Client (BMS)"
 			$File	"bms\init_0276_ui_character_preview_exposure.cpp"
 			$File	"bms\init_0277_GameConsole004.cpp"
 			$File	"bms\init_0278_ui_leaveserver.cpp"
+			$File	"bms\bms_proxyuimessage.cpp"
 			$File	"bms\init_0279.cpp"
 			$File	"bms\init_0280_ui_menu_blur.cpp"
 			$File	"bms\te_brassejectmanager.cpp"
@@ -268,6 +282,7 @@ $Project "Client (BMS)"
 			$File	"bms\init_0355.cpp"
 			$File	"c_func_brush.cpp"
 			$File	"c_func_movelinear.cpp"
+			$File	"$SRCDIR\game\shared\func_movelinear_shared.cpp"
 			$File	"c_newlights.cpp"
 			$File	"c_newxog.cpp"
 			$File	"c_triggers.cpp"
@@ -282,5 +297,11 @@ $Project "Client (BMS)"
 			$File	"bms\init_0547_le_config_selected_sphere_size.cpp"
 			$File	"bms\client_link_standins.cpp"
 		}
+	}
+
+	$Folder	"Link Libraries"
+	{
+		$Lib	"$LIBCOMMON/libjpeg"
+		$Lib	libpng
 	}
 }

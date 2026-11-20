@@ -100,6 +100,12 @@ struct MdlDetailFx_t
 	float	scale;
 };
 
+struct MdlDetailFxStart_t
+{
+	short	nType;
+	float	flDuration;	// <= 0 picks cl_mdldetailfx_blood_time or cl_mdldetailfx_slime_time
+};
+
 class C_BaseAnimating : public C_BaseEntity, private IModelLoadCallback
 {
 public:
@@ -465,6 +471,10 @@ public:
 
 	virtual bool					IsViewModel() const;
 	virtual MdlDetailFx_t			*GetMdlDetailFx( void ) { return &m_mdlDetailFx; }
+	bool							StartMdlDetailFx( const MdlDetailFxStart_t &start );
+	bool							SetMdlDetailFxTransform( const Vector &vecTransform );
+	void							CopyMdlDetailFx( C_BaseAnimating *pOther );
+	void							ClearMdlDetailFx( void );
 	virtual void					UpdateOnRemove( void );
 
 protected:

@@ -56,6 +56,7 @@ public:
 	bool					CanUseFlashlight( void ) const;
 	void					UpdateFlashlightImpulse( void );
 	bool					IsZooming( void ) { return m_bZooming; }
+	CBlackMesaJumpData		*GetJumpData() { return &m_JumpData; }
 	BMWeaponID				GetForcedWeaponDeployID( void );
 	void					DoAnimationEvent( PlayerAnimEvent_t event, int nData = 0 );
 	void					IncrementRecoil( const QAngle &angPunch, const QAngle &angSnap, const Vector &vecOffset );
@@ -95,7 +96,7 @@ public:
 	virtual const QAngle	&EyeAngles( void );
 	virtual bool			GetShadowCastDirection( Vector *pDirection, ShadowType_t shadowType ) const;
 	virtual void			BuildTransformations( CStudioHdr *pStudioHdr, Vector *pos, Quaternion q[], const matrix3x4_t &cameraTransform, int boneMask, CBoneBitList &boneComputed );
-	virtual C_BaseAnimating	*BecomeRagdollOnClient( void );
+	virtual C_BaseAnimating	*BecomeRagdollOnClient( const SClientRagdollParams &params );
 	virtual void			UpdateClientSideAnimation( void );
 	virtual void			UnknownVirtual318( void );
 	virtual bool			CreateMove( float flInputSampleTime, CUserCmd *pCmd );

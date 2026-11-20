@@ -228,7 +228,7 @@ void APIENTRY GL_Debug_Output_Callback(GLenum source, GLenum type, GLuint id, GL
 			
 	if ( ( type == GL_DEBUG_TYPE_ERROR_ARB ) && ( g_bDebugOutputBreakpoints ) )
 	{
-		DebuggerBreak();
+		DebuggerBreakIfDebugging();
 	}
 }
 
@@ -237,10 +237,20 @@ void GLMDebugPrintf( const char *pMsg, ... )
 	//$ TODO: Should this call Warning()?
 	//$ TODO: Should replace call these calls with Warning() / Msg() / DevMsg()?
 
+	static char s_szLastMsg[ 256 * 1024 ];
+	static char s_szMsg[ 256 * 1024 ];
+
 	va_list args;
 	va_start( args, pMsg );
-	vprintf( pMsg, args );
+	V_vsnprintf( s_szMsg, sizeof( s_szMsg ), pMsg, args );
 	va_end( args );
+
+	// repeated messages are only printed once
+	if ( strcmp( s_szMsg, s_szLastMsg ) )
+	{
+		Warning( "GLM Debug: %s", s_szMsg );
+		strcpy( s_szLastMsg, s_szMsg );
+	}
 }
 
 //===============================================================================
@@ -2515,11 +2525,10 @@ GLMContext::GLMContext( IDirect3DDevice9 *pDevice, GLMDisplayParams *params )
 		}
 	}
 
-	m_bUseBoneUniformBuffers = true;
-	if (CommandLine()->CheckParm("-disableboneuniformbuffers"))
-	{
-		m_bUseBoneUniformBuffers = false;
-	}
+	m_bUseBoneUniformBuffers = gGL->m_bUseBoneUniformBuffers;
+	m_bForceBoneUniformsEveryDraw = CommandLine()->FindParm( "-gl_force_bone_uniforms_every_draw" ) != 0;
+	m_bForceGenericUniformsEveryDraw = CommandLine()->FindParm( "-gl_force_generic_uniforms_every_draw" ) != 0;
+	m_bForceAllVertexUniformsEveryDraw = CommandLine()->FindParm( "-gl_force_all_vertex_uniforms_every_draw" ) != 0;
 
 	m_nMaxUsedVertexProgramConstantsHint = 256;
 

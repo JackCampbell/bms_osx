@@ -11,7 +11,10 @@
 #include "soundenvelope.h"
 #include "ai_squadslot.h"
 #include "npc_xort.h"
+#else
+#include "colorcorrectionmgr.h"
 #endif
+#line 15
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -259,3 +262,143 @@ void CPropXenHealPool::EndTouch( CBaseEntity *pOther )
 }
 
 #endif // !CLIENT_DLL
+
+#ifdef CLIENT_DLL
+
+class C_PropXenHealPool : public C_BaseAnimating
+{
+public:
+	DECLARE_CLASS( C_PropXenHealPool, C_BaseAnimating );
+	DECLARE_CLIENTCLASS();
+	DECLARE_DATADESC();
+
+	C_PropXenHealPool();
+	virtual ~C_PropXenHealPool();
+
+	virtual void	Precache( void ) {}
+	virtual void	Spawn( void );
+	virtual void	ClientThink( void );
+
+	virtual void	StartTouch( C_BaseEntity *pOther )
+	{
+		if ( pOther && pOther->IsPlayer() )
+		{
+		}
+	}
+
+	virtual void	Touch( C_BaseEntity *pOther )
+	{
+		if ( pOther && pOther->IsPlayer() )
+		{
+		}
+	}
+
+	virtual void	EndTouch( C_BaseEntity *pOther )
+	{
+		if ( pOther && pOther->IsPlayer() )
+		{
+		}
+	}
+
+protected:
+	CNetworkVar( float, m_fHealRate );
+	ClientCCHandle_t	m_CCHandle;
+};
+
+class C_PropXenHealShower : public C_PropXenHealPool
+{
+public:
+	DECLARE_CLASS( C_PropXenHealShower, C_PropXenHealPool );
+	DECLARE_CLIENTCLASS();
+	DECLARE_DATADESC();
+
+	virtual void	Precache( void );
+	virtual void	Spawn( void );
+};
+
+IMPLEMENT_CLIENTCLASS( C_PropXenHealPool, DT_PropXenHealPool, CPropXenHealPool )
+
+BEGIN_RECV_TABLE( C_PropXenHealPool, DT_PropXenHealPool )
+	RecvPropFloat( RECVINFO( m_fHealRate ) ),
+END_RECV_TABLE()
+
+BEGIN_DATADESC( C_PropXenHealPool )
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( env_xen_healpool, C_PropXenHealPool );
+
+IMPLEMENT_CLIENTCLASS( C_PropXenHealShower, DT_PropXenHealShower, CPropXenHealShower )
+
+BEGIN_RECV_TABLE( C_PropXenHealShower, DT_PropXenHealShower )
+END_RECV_TABLE()
+
+BEGIN_DATADESC( C_PropXenHealShower )
+END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( env_xen_healshower, C_PropXenHealShower );
+
+C_PropXenHealPool::~C_PropXenHealPool()
+{
+	g_pColorCorrectionMgr->RemoveColorCorrection( m_CCHandle );
+}
+
+void C_PropXenHealPool::Spawn( void )
+{
+	Precache();
+	SetModel( STRING( GetModelName() ) );
+	SetMoveType( MOVETYPE_NONE );
+	SetSolid( SOLID_VPHYSICS );
+
+	static Vector vecMin( -60, -60, 0 );
+	static Vector vecMax( 60, 60, 60 );
+	SetCollisionBounds( vecMin, vecMax );
+
+	if ( !m_CCHandle )
+	{
+		char szFile[MAX_PATH];
+		V_strncpy( szFile, "materials/colorcorrection/healingpool_cc.raw", sizeof( szFile ) );
+		m_CCHandle = g_pColorCorrectionMgr->AddColorCorrection( szFile );
+		SetNextClientThink( m_CCHandle ? CLIENT_THINK_ALWAYS : CLIENT_THINK_NEVER );
+	}
+}
+
+void C_PropXenHealShower::Precache( void )
+{
+	BaseClass::Precache();
+}
+
+void C_PropXenHealShower::Spawn( void )
+{
+	BaseClass::Spawn();
+}
+
+C_PropXenHealPool::C_PropXenHealPool()
+{
+	m_fHealRate = 1.0f;
+	m_CCHandle = 0;
+}
+
+void C_PropXenHealPool::ClientThink( void )
+{
+	if ( !m_CCHandle )
+		return;
+
+	if ( mat_colcorrection_disableentities.GetInt() )
+	{
+		g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, 0.0f );
+		return;
+	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer )
+		return;
+
+	Vector vecPlayer = pPlayer->GetAbsOrigin();
+	float flDist = ( vecPlayer - GetAbsOrigin() ).Length();
+	float flWeight = Clamp( ( flDist - 10.0f ) / 90.0f, 0.0f, 1.0f );
+	g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, 1.0f - flWeight );
+
+	BaseClass::ClientThink();
+}
+
+#endif // CLIENT_DLL

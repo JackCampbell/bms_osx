@@ -155,7 +155,7 @@ IMPLEMENT_CLIENTCLASS_DT(C_CascadeLight, DT_CascadeLight, CCascadeLight)
 	RecvPropBool(RECVINFO(m_bXenMap) ),
 END_RECV_TABLE()
 
-LINK_ENTITY_TO_CLASS(env_cascade_light, C_CascadeLight); static struct CCascadeLightMapClassname { CCascadeLightMapClassname() { __g_C_CascadeLightClientClass.m_pMapClassname = "env_cascade_light"; } } g_CascadeLightMapClassname; // CS:GO's LINK_ENTITY_TO_CLASS stores the map class name
+LINK_ENTITY_TO_CLASS(env_cascade_light, C_CascadeLight);
 
 C_CascadeLight *C_CascadeLight::m_pCascadeLight;
 

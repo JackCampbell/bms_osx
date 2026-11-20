@@ -8,6 +8,7 @@
 #include "clientmode_bmsnormal.h"
 #include "panelmetaclassmgr.h"
 #include "hud.h"
+#include "hudelement.h"
 #include "hud_macros.h"
 #include "iinput.h"
 #include "ienginevgui.h"
@@ -418,10 +419,64 @@ void ClientModeBlackMesaNormal::Update()
 
 	BaseClass::Update();
 
-	// retail picks the Steam Controller action set here (TF2's ClientModeTFNormal::Update);
-	// our IInput has no action-set virtuals yet
 	C_BlackMesaPlayer *pLocalPlayer = GetLocalBlackMesaPlayer();
-	(void)pLocalPlayer;
+
+	// Pick the Steam Controller action set from the visible UI
+	if ( ::input->IsSteamControllerActive() )
+	{
+		bool bSpectatorActive = false;
+		bool bMenuActive = false;
+		bool bHudActive = false;
+
+		for ( int i = 0; i < m_pViewport->GetPanels().Count(); ++i )
+		{
+			IViewPortPanel *pPanel = m_pViewport->GetPanels()[i];
+			if ( pPanel && pPanel->IsVisible() )
+			{
+				GameActionSet_t actionSet = pPanel->GetPreferredActionSet();
+				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
+					bMenuActive = true;
+				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
+					bHudActive = true;
+				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
+					bSpectatorActive = true;
+			}
+		}
+
+		for ( int i = 0; i < gHUD.m_HudList.Count(); ++i )
+		{
+			CHudElement *pElement = gHUD.m_HudList[i];
+			if ( pElement && pElement->IsActive() )
+			{
+				GameActionSet_t actionSet = pElement->GetPreferredActionSet();
+				if ( actionSet == GAME_ACTION_SET_MENUCONTROLS )
+					bMenuActive = true;
+				else if ( actionSet == GAME_ACTION_SET_IN_GAME_HUD )
+					bHudActive = true;
+				else if ( actionSet == GAME_ACTION_SET_SPECTATOR )
+					bSpectatorActive = true;
+			}
+		}
+
+		if ( !engine->IsInGame() || !engine->IsConnected() || enginevgui->IsGameUIVisible() || bMenuActive )
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_MENUCONTROLS );
+		}
+		else if ( bHudActive )
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_IN_GAME_HUD );
+		}
+		else if ( bSpectatorActive || ( pLocalPlayer && pLocalPlayer->GetTeamNumber() == TEAM_SPECTATOR ) )
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_SPECTATOR );
+		}
+		else
+		{
+			::input->SetPreferredGameActionSet( GAME_ACTION_SET_FPSCONTROLS );
+		}
+
+		::input->SetGameActionSetFlags( GAME_ACTION_SET_FLAGS_NONE );
+	}
 
 	if ( !engine->IsInGame() )
 	{

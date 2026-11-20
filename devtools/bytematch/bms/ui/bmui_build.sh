@@ -20,7 +20,7 @@ CPP=${FILES:-$(ls *.cpp 2>/dev/null | tr '\n' ' ')}
 MOCH=$(grep -l 'Q_OBJECT' *.h | tr '\n' ' ')
 if [ -n "$FILES" ]; then MOCH=; fi
 mkdir -p "obj_$V"
-docker run --rm --platform linux/amd64 -v "$SRC/blackmesaui":/s -v "$QT":/q -w /s "$IMAGE" bash -c "
+docker run --rm --cpus 2 --name ui-r2-bmui-$V-$$ --platform linux/amd64 -v "$SRC/blackmesaui":/s -v "$QT":/q -w /s "$IMAGE" bash -c "
   set -e
   for h in $MOCH; do $B/bin/moc $DEFS $INC \$h -o obj_$V/moc_\${h%.h}.cpp; done
   for f in $CPP; do echo \"---- \$f ----\"; g++-4.8 $FLAGS $DEFS $INC \$f -o obj_$V/\${f%.cpp}.o || true; done

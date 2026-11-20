@@ -41,8 +41,8 @@ static ConVar g_ragdoll_maxcount_generic( "sv_ragdoll_max_generic", "45", FCVAR_
 static ConVar g_ragdoll_maxcount_player( "sv_ragdoll_max_player", "3", FCVAR_CHEAT, "Clients will only show this many player ragdolls" );
 static ConVar g_ragdoll_maxcount_npc( "sv_ragdoll_max_npc", "10", FCVAR_CHEAT, "Clients will only show this many npc ragdolls" );
 static ConVar g_ragdoll_maxcount( "sv_ragdoll_max", "30", FCVAR_CHEAT, "Clients will only show this many ragdolls overall" );
-static ConVar sv_ragdoll_discard_range( "sv_ragdoll_discard_range", "2000", FCVAR_CHEAT, "Discard ragdolls farther away than this" );
-static ConVar sv_ragdoll_discard_interval( "sv_ragdoll_discard_interval", "10", FCVAR_CHEAT, "Discard ragdolls tick rate" );
+ConVar sv_ragdoll_discard_range( "sv_ragdoll_discard_range", "2000", FCVAR_CHEAT, "Discard ragdolls farther away than this" );
+ConVar sv_ragdoll_discard_interval( "sv_ragdoll_discard_interval", "10", FCVAR_CHEAT, "Discard ragdolls tick rate" );
 static ConVar sv_ragdoll_delete_all_server( "sv_ragdoll_delete_all_server", "0", FCVAR_REPLICATED|FCVAR_CHEAT, "sv_ragdoll_delete_all_server" );
 static ConVar sv_ragdoll_delete_all_client( "sv_ragdoll_delete_all_client", "0", FCVAR_REPLICATED|FCVAR_CHEAT, "sv_ragdoll_delete_all_client" );
 

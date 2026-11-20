@@ -736,7 +736,7 @@ public:
 	virtual bool IsConnectedUserInfoChangeAllowed( IConVar *pCvar );
 
 	// VClient018 (Black Mesa)
-	virtual void Unknown079( void *p1, void *p2 ) {}
+	virtual void MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 );
 	virtual void Unknown080() {}
 	virtual void DeleteNetworkedEntity( IClientNetworkable *pNetworkable );
 
@@ -2529,6 +2529,25 @@ void CHLClient::ReloadFilesInList( IFileList *pFilesToReload )
 	ReloadParticleEffectsInList( pFilesToReload );
 	ReloadSoundEntriesInList( pFilesToReload );
 }
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+// Input  : *e1 - 
+//			*e2 - 
+//-----------------------------------------------------------------------------
+void CHLClient::MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 )
+{
+	CBaseEntity *entity = e1->GetBaseEntity();
+	CBaseEntity *entityTouched = e2->GetBaseEntity();
+	if ( entity && entityTouched )
+	{
+		trace_t tr;
+		UTIL_ClearTrace( tr );
+		tr.endpos = (entity->GetAbsOrigin() + entityTouched->GetAbsOrigin()) * 0.5;
+		entity->PhysicsMarkEntitiesAsTouching( entityTouched, tr );
+	}
+}
+#line 2530
 
 bool CHLClient::HandleUiToggle()
 {

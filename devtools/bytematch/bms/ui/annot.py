@@ -11,6 +11,8 @@ usage: annot.py <module> <start> [<end>|+size] [--so PATH]
 import sys, os, re, csv, json, struct, argparse, subprocess, bisect
 from elftools.elf.elffile import ELFFile
 from elftools.elf.relocation import RelocationSection
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import r3names
 
 MAPS = os.environ.get('MAPS', '/Volumes/Storage/sco/bms-survey/symbols/out/26713286')
 BIN = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin'
@@ -43,6 +45,7 @@ class Image:
                 a = int(r['address'], 16)
                 self.names[a] = (r['demangled'] or r['hint_name'] or '', int(r['size'] or 0),
                                  r['confidence'])
+        self.names.update(r3names.load(module))
         for s in self.elf.get_section_by_name('.dynsym').iter_symbols():
             if s['st_value'] and s['st_info']['type'] == 'STT_FUNC':
                 self.names.setdefault(s['st_value'], (s.name, s['st_size'], 'dynsym'))

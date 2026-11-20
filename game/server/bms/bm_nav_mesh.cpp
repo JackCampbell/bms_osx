@@ -173,26 +173,21 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 	{
 		player->EmitSound( "EDIT_DELETE" );
 
-		bool bIncludeIncoming = true;
-		bool bExcludeOutgoing = false;
 		unsigned int requiredAttributes = 0;
 		unsigned int excludedAttributes = 0;
 		float maxRange = -1.0f;
+		int connections = INCLUDE_BLOCKED_AREAS | INCLUDE_INCOMING_CONNECTIONS;
 
-		for ( int i = 1; i < args.ArgC(); )
+		for ( int i = 1; i < args.ArgC(); ++i )
 		{
 			const char *pszArg = args[i];
 			if ( FStrEq( "out", pszArg ) )
 			{
-				bIncludeIncoming = false;
-				bExcludeOutgoing = false;
-				++i;
+				connections = INCLUDE_BLOCKED_AREAS;
 			}
 			else if ( FStrEq( "in", pszArg ) )
 			{
-				bIncludeIncoming = true;
-				bExcludeOutgoing = true;
-				++i;
+				connections = INCLUDE_BLOCKED_AREAS | INCLUDE_INCOMING_CONNECTIONS | EXCLUDE_OUTGOING_CONNECTIONS;
 			}
 			else if ( CBlackMesaNavArea::GetGameAttributeFromString( pszArg ) )
 			{
@@ -204,24 +199,13 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 				{
 					excludedAttributes |= CBlackMesaNavArea::GetGameAttributeFromString( pszArg );
 				}
-				++i;
 			}
 			else if ( FStrEq( "radius", pszArg ) && i + 1 < args.ArgC() )
 			{
 				maxRange = atof( args[i + 1] );
-				i += 2;
-			}
-			else
-			{
 				++i;
 			}
 		}
-
-		int connections = INCLUDE_BLOCKED_AREAS;
-		if ( bIncludeIncoming )
-			connections |= INCLUDE_INCOMING_CONNECTIONS;
-		if ( bExcludeOutgoing )
-			connections |= EXCLUDE_OUTGOING_CONNECTIONS;
 
 		// collect all areas connected to this area
 		FloodSelectCollector collector;
@@ -229,7 +213,6 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 		collector.m_requiredAttributes = requiredAttributes;
 		collector.m_excludedAttributes = excludedAttributes;
 		collector.m_maxRange = maxRange;
-		collector.m_count = 0;
 		SearchSurroundingAreas( start, start->GetCenter(), collector, -1, connections );
 
 		Msg( "Selected %d areas.\n", collector.m_count );

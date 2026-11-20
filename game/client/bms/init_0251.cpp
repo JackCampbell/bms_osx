@@ -25,7 +25,7 @@ static void __MsgFunc_CHudIntroCredits_IntroCredits( bf_read &msg );
 
 class CHudIntroCredits : public CHudElement, public vgui::QueuePanel, public CAutoGameSystem
 {
-	DECLARE_CLASS_SIMPLE( CHudIntroCredits, vgui::QueuePanel );
+	DECLARE_CLASS_SIMPLE( CHudIntroCredits, QueuePanel );
 public:
 	CHudIntroCredits( const char *pElementName ) : CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), "CHudIntroCredits" )
 	{

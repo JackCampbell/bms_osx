@@ -124,7 +124,7 @@ public:
 	virtual void	OnDataChanged( DataUpdateType_t type );
 
 	virtual bool			ShouldDraw() { return m_bEnabled; }
-	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_COUNT; }
+	virtual RenderGroup_t	GetRenderGroup() { return RENDER_GROUP_DEFERRED_LIGHTS; }
 	virtual int				DrawModel( int flags ) { m_bDrawnThisFrame = true; return 0; }
 
 	int					GetXogParams( NewXogParams_t *pParams );

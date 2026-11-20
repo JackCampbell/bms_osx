@@ -40,7 +40,7 @@ void ComputeViewMatrix( VMatrix *pViewMatrix, const Vector &origin, const QAngle
 
 // NOTE: Projection coordinates are -1->1 in both dimensions
 // NOTE: Returns actual aspect ratio used
-float ComputeViewMatrices( VMatrix *pWorldToView, VMatrix *pViewToProjection, VMatrix *pWorldToProjection, const CViewSetup &viewSetup );
+
 
 // NOTE: Screen coordinates go from 0->w, 0->h
 void ComputeWorldToScreenMatrix( VMatrix *pWorldToScreen, const VMatrix &worldToProjection, const CViewSetup &viewSetup );

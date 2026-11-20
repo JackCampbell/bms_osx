@@ -50,31 +50,11 @@ csurface_t *CCollisionBSPData::GetSurfaceAtIndex( unsigned short surfaceIndex )
 	return &map_surfaces[surfaceIndex];
 }
 
-#if TEST_TRACE_POOL
 CTSPool<TraceInfo_t> g_TraceInfoPool;
-#else
-class CTraceInfoPool : public CTSList<TraceInfo_t *>
-{
-public:
-	CTraceInfoPool()
-	{
-	}
-};
-
-CTraceInfoPool g_TraceInfoPool;
-#endif
 
 TraceInfo_t *BeginTrace()
 {
-#if TEST_TRACE_POOL
 	TraceInfo_t *pTraceInfo = g_TraceInfoPool.GetObject();
-#else
-	TraceInfo_t *pTraceInfo;
-	if ( !g_TraceInfoPool.PopItem( &pTraceInfo ) )
-	{
-		pTraceInfo = new TraceInfo_t;
-	}
-#endif
 	if ( pTraceInfo->m_BrushCounters[0].Count() != GetCollisionBSPData()->numbrushes + 1 )
 	{
 		memset( pTraceInfo->m_Count, 0, sizeof( pTraceInfo->m_Count ) );
@@ -91,6 +71,7 @@ TraceInfo_t *BeginTrace()
 	}
 
 	PushTraceVisits( pTraceInfo );
+	pTraceInfo->m_pBSPData = GetCollisionBSPData();
 
 	return pTraceInfo;
 }
@@ -120,11 +101,7 @@ void EndTrace( TraceInfo_t *&pTraceInfo )
 {
 	PopTraceVisits( pTraceInfo );
 	Assert( pTraceInfo->m_nCheckDepth == -1 );
-#if TEST_TRACE_POOL
 	g_TraceInfoPool.PutObject( pTraceInfo );
-#else
-	g_TraceInfoPool.PushItem( pTraceInfo );
-#endif
 	pTraceInfo = NULL;
 }
 
@@ -1056,6 +1033,7 @@ bool IntersectRayWithBoxBrush( TraceInfo_t *pTraceInfo, const cbrush_t *pBrush, 
 					pTrace->fraction = t1;
 					pTrace->plane.normal = vec3_origin;
 					pTrace->surface = *pTraceInfo->m_pBSPData->GetSurfaceAtIndex( pBox->surfaceIndex[faceIndex] );
+					pTrace->worldSurfaceIndex = pBox->surfaceIndex[ faceIndex ];
 					if ( faceIndex >= 3 )
 					{
 						faceIndex -= 3;
@@ -1417,6 +1395,7 @@ void FASTCALL CM_ClipBoxToBrush( TraceInfo_t * RESTRICT pTraceInfo, const cbrush
 			pTraceInfo->m_bDispHit = false;
 			trace->plane = *(leadside->plane);
 			trace->surface = *pTraceInfo->m_pBSPData->GetSurfaceAtIndex( leadside->surfaceIndex );
+			trace->worldSurfaceIndex = leadside->surfaceIndex;
 			trace->contents = brushContents;
 		}
 	}
@@ -2396,8 +2375,6 @@ void CM_BoxTrace( const Ray_t& ray, int headnode, int brushmask, bool computeEnd
 	// fill in a default trace
 	CM_ClearTrace( &pTraceInfo->m_trace );
 
-	pTraceInfo->m_pBSPData = GetCollisionBSPData();
-
 	// check if the map is not loaded
 	if (!pTraceInfo->m_pBSPData->numnodes)	
 	{
@@ -2781,24 +2758,27 @@ int CM_WriteAreaBits ( byte *buffer, int buflen, int area )
 	int		floodnum;
 	int		bytes;
 
+	if ( buflen < 32 )
+	{
+		Sys_Error( "CM_WriteAreaBits with buffer size < 32\n" );
+	}
+
 	// get the current collision bsp -- there is only one!
 	CCollisionBSPData *pBSPData = GetCollisionBSPData();
-
-	bytes = (pBSPData->numareas+7)>>3;
+	Assert( pBSPData );
+	bytes = ( pBSPData->numareas + 7 ) >> 3;
+	Assert( buflen >= bytes );
 
 	if ( map_noareas.GetInt() )
-	{	
-		// for debugging, send everything
-		Q_memset( buffer, 255, 3 );
+	{
+		// for debugging, send everything (or nothing if map_noareas == 2 )
+		byte fill = ( map_noareas.GetInt() == 2 ) ? 0x00 : 0xff;
+
+		Q_memset( buffer, fill, buflen );
 	}
 	else
 	{
-		if ( buflen < 32 )
-		{
-			Sys_Error( "CM_WriteAreaBits with buffer size < 32\n" );
-		}
-
-		Q_memset( buffer, 0, 32 );
+		Q_memset( buffer, 0x00, buflen );
 
 		floodnum = pBSPData->map_areas[area].floodnum;
 		for (i=0 ; i<pBSPData->numareas ; i++)

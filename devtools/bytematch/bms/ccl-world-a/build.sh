@@ -12,4 +12,4 @@ else
 fi
 cd "$TREE"
 OBJ=$OBJ "$HERE/cc.sh" $files
-"$TREE/devtools/bytematch/.venv-bms/bin/python" "$HERE/lane.py" metric --no-search ${METRIC_JSON:+--json $METRIC_JSON}
+"$TREE/devtools/bytematch/.venv-bms/bin/python" "$HERE/lane.py" metric --no-search ${METRIC_JSON:+--json $METRIC_JSON} "$TREE/$OBJ"

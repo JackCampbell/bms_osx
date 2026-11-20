@@ -169,6 +169,8 @@ void CL_ReadPackets ( bool framefinished );        // Read packets from server a
 void CL_FullyConnected( void );
 void CL_Retry( void );
 void CL_HudMessage( const char *pMessage );
+void CL_GetStartupImage( char *pOutBuffer, int nOutBufferSize );
+void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize );
 void CL_CheckClientState( void );
 void CL_TakeSnapshotAndSwap();
 void CL_ReallocateDynamicData( int maxclients );

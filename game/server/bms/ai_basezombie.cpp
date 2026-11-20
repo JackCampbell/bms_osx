@@ -2658,7 +2658,7 @@ Activity CAI_BaseZombie::NPC_TranslateActivity( Activity baseAct )
 Vector CAI_BaseZombie::BodyTarget( const Vector &posSrc, bool bNoisy ) 
 { 
 	
-	if( IsCurSchedule(SCHED_BIG_FLINCH) || m_ActBusyBehavior.IsActive() )
+	if( IsCurSchedule(SCHED_BIG_FLINCH) )
 	{
 		// This zombie is assumed to be standing up. 
 		// Return a position that's centered over the absorigin,
