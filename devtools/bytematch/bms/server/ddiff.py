@@ -107,4 +107,5 @@ def main():
                     print('   ' + l)
 
 
-main()
+if __name__ == '__main__':
+    main()
