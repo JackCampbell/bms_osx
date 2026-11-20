@@ -68,7 +68,9 @@ public:
 
 		int nLLAttachmentIndex = LookupAttachment( "vgui_ll" );
 		int nURAttachmentIndex = LookupAttachment( "vgui_ur" );
-		if ( nURAttachmentIndex <= 0 || nLLAttachmentIndex <= 0 )
+		if ( nLLAttachmentIndex <= 0 )
+			return;
+		if ( nURAttachmentIndex <= 0 )
 			return;
 
 		matrix3x4_t	panelToWorld;
