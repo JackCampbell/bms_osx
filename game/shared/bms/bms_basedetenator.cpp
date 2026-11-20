@@ -240,8 +240,10 @@ void CBlackMesaBaseDetonator::CalculateTrackVelocity( const Vector &vecDir, Vect
 {
 	float flTickScale = IsSimulatingOnAlternateTicks() ? 2.0f : 1.0f;
 
-	Vector vecCurDir = GetAbsVelocity();
+	Vector vecCurDir;
+	VectorCopy( GetAbsVelocity(), vecCurDir );
 	VectorNormalize( vecCurDir );
+#line 245
 
 	float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 320.0f : m_flTrackMaxSpeed;
 
@@ -448,67 +450,19 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 		return NULL;
 
 	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
-	if ( !pDetonator )
-		return NULL;
-
-	pDetonator->SetOwnerEntity( pOwner );
-	pDetonator->m_nDetenatorID = iID;
-	pDetonator->Precache();
-	pDetonator->SelectModel();
-	pDetonator->SetTargetPos( vecTarget );
-
-	Vector vecDir = vecTarget - vecOrigin;
-	bool bValid = vecDir.IsValid();
-	if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( pDetonator )
 	{
-		QAngle angAngles;
-		VectorAngles( vecDir, angAngles );
+		pDetonator->SetOwnerEntity( pOwner );
+		pDetonator->m_nDetenatorID = iID;
+		pDetonator->Precache();
+		pDetonator->SelectModel();
+		pDetonator->SetTargetPos( vecTarget );
 
-		pDetonator->SetAbsOrigin( vecOrigin );
-		pDetonator->SetAbsAngles( angAngles );
-		DispatchSpawn( pDetonator );
-
-		Vector vecForward;
-		AngleVectors( angAngles, &vecForward );
-		pDetonator->Init( vecForward * flSpeed, AngularImpulse( 0, 0, 0 ), pOwner );
-		pDetonator->Activate();
-		return pDetonator;
-	}
-
-	UTIL_RemoveImmediate( pDetonator );
-	return NULL;
-}
-
-CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, const Vector &vecTarget, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher )
-{
-	if ( iID < 0 || iID >= DETENATOR_MAX )
-		return NULL;
-
-	const char *pszClassname = DetenatorIDToClassname( iID );
-	if ( !pszClassname || !pszClassname[0] )
-		return NULL;
-
-	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
-	if ( !pDetonator )
-		return NULL;
-
-	if ( !pLauncher )
-		pLauncher = pOwner;
-
-	pDetonator->SetOwnerEntity( pOwner );
-	pDetonator->m_nDetenatorID = iID;
-	pDetonator->Precache();
-	pDetonator->SelectModel();
-	pDetonator->SetTargetPos( vecTarget );
-
-	Vector vecOrigin;
-	QAngle angAngles;
-	if ( GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
-	{
 		Vector vecDir = vecTarget - vecOrigin;
 		bool bValid = vecDir.IsValid();
 		if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
 		{
+			QAngle angAngles;
 			VectorAngles( vecDir, angAngles );
 
 			pDetonator->SetAbsOrigin( vecOrigin );
@@ -521,10 +475,62 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 			pDetonator->Activate();
 			return pDetonator;
 		}
+
+		UTIL_RemoveImmediate( pDetonator );
 	}
 
-	UTIL_RemoveImmediate( pDetonator );
 	return NULL;
+#line 481
+}
+
+CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, const Vector &vecTarget, float flSpeed, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher )
+{
+	if ( iID < 0 || iID >= DETENATOR_MAX )
+		return NULL;
+
+	const char *pszClassname = DetenatorIDToClassname( iID );
+	if ( !pszClassname || !pszClassname[0] )
+		return NULL;
+
+	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
+	if ( pDetonator )
+	{
+		if ( !pLauncher )
+			pLauncher = pOwner;
+
+		pDetonator->SetOwnerEntity( pOwner );
+		pDetonator->m_nDetenatorID = iID;
+		pDetonator->Precache();
+		pDetonator->SelectModel();
+		pDetonator->SetTargetPos( vecTarget );
+
+		Vector vecOrigin;
+		QAngle angAngles;
+		if ( GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
+		{
+			Vector vecDir = vecTarget - vecOrigin;
+			bool bValid = vecDir.IsValid();
+			if ( vecDir != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+			{
+				VectorAngles( vecDir, angAngles );
+
+				pDetonator->SetAbsOrigin( vecOrigin );
+				pDetonator->SetAbsAngles( angAngles );
+				DispatchSpawn( pDetonator );
+
+				Vector vecForward;
+				AngleVectors( angAngles, &vecForward );
+				pDetonator->Init( vecForward * flSpeed, AngularImpulse( 0, 0, 0 ), pOwner );
+				pDetonator->Activate();
+				return pDetonator;
+			}
+		}
+
+		UTIL_RemoveImmediate( pDetonator );
+	}
+
+	return NULL;
+#line 529
 }
 
 CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, float flSpeed, const Vector &vecAngVelocity, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher )
@@ -537,34 +543,36 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, flo
 		return NULL;
 
 	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
-	if ( !pDetonator )
-		return NULL;
-
-	if ( !pLauncher )
-		pLauncher = pOwner;
-
-	pDetonator->SetOwnerEntity( pOwner );
-	pDetonator->m_nDetenatorID = iID;
-	pDetonator->Precache();
-	pDetonator->SelectModel();
-
-	Vector vecOrigin;
-	QAngle angAngles;
-	if ( !GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
+	if ( pDetonator )
 	{
+		if ( !pLauncher )
+			pLauncher = pOwner;
+
+		pDetonator->SetOwnerEntity( pOwner );
+		pDetonator->m_nDetenatorID = iID;
+		pDetonator->Precache();
+		pDetonator->SelectModel();
+
+		Vector vecForward;
+		QAngle angAngles;
+		Vector vecOrigin;
+		if ( GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
+		{
+			pDetonator->SetAbsOrigin( vecOrigin );
+			pDetonator->SetAbsAngles( angAngles );
+			DispatchSpawn( pDetonator );
+
+			AngleVectors( angAngles, &vecForward );
+			pDetonator->Init( vecForward * flSpeed, vecAngVelocity, pOwner );
+			pDetonator->Activate();
+			return pDetonator;
+		}
+
 		UTIL_RemoveImmediate( pDetonator );
-		return NULL;
 	}
 
-	pDetonator->SetAbsOrigin( vecOrigin );
-	pDetonator->SetAbsAngles( angAngles );
-	DispatchSpawn( pDetonator );
-
-	Vector vecForward;
-	AngleVectors( angAngles, &vecForward );
-	pDetonator->Init( vecForward * flSpeed, vecAngVelocity, pOwner );
-	pDetonator->Activate();
-	return pDetonator;
+	return NULL;
+#line 569
 }
 
 CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pOwner, CBaseAnimating *pLauncher, DETONATOR_THROW_ORIGIN_T eOrigin )
@@ -577,43 +585,45 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 		return NULL;
 
 	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
-	if ( !pDetonator )
-		return NULL;
-
-	if ( !pLauncher )
-		pLauncher = pOwner;
-
-	pDetonator->SetOwnerEntity( pOwner );
-	pDetonator->m_nDetenatorID = iID;
-	pDetonator->Precache();
-	pDetonator->SelectModel();
-
-	Vector vecOrigin;
-	QAngle angAngles;
-	if ( !GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
+	if ( pDetonator )
 	{
+		if ( !pLauncher )
+			pLauncher = pOwner;
+
+		pDetonator->SetOwnerEntity( pOwner );
+		pDetonator->m_nDetenatorID = iID;
+		pDetonator->Precache();
+		pDetonator->SelectModel();
+
+		Vector vecOrigin;
+		QAngle angAngles;
+		if ( GenerateWeaponTracedBoneMergePositionDentenatorVersion( pDetonator, vecOrigin, angAngles, pLauncher ) )
+		{
+			if ( eOrigin == DETONATOR_THROW_ORIGIN_DEFAULT )
+			{
+				pDetonator->SetAbsOrigin( pOwner->EyePosition() );
+			}
+			else if ( eOrigin == DETONATOR_THROW_ORIGIN_EYES )
+			{
+				pDetonator->SetAbsOrigin( ( pOwner->EyePosition() + vecOrigin ) * 0.5f );
+			}
+			else
+			{
+				pDetonator->SetAbsOrigin( vecOrigin );
+			}
+
+			pDetonator->SetAbsAngles( angAngles );
+			DispatchSpawn( pDetonator );
+			pDetonator->Init( vecVelocity, vecAngVelocity, pOwner );
+			pDetonator->Activate();
+			return pDetonator;
+		}
+
 		UTIL_RemoveImmediate( pDetonator );
-		return NULL;
 	}
 
-	if ( eOrigin == DETONATOR_THROW_ORIGIN_DEFAULT )
-	{
-		pDetonator->SetAbsOrigin( pOwner->EyePosition() );
-	}
-	else if ( eOrigin == DETONATOR_THROW_ORIGIN_EYES )
-	{
-		pDetonator->SetAbsOrigin( ( pOwner->EyePosition() + vecOrigin ) * 0.5f );
-	}
-	else
-	{
-		pDetonator->SetAbsOrigin( vecOrigin );
-	}
-
-	pDetonator->SetAbsAngles( angAngles );
-	DispatchSpawn( pDetonator );
-	pDetonator->Init( vecVelocity, vecAngVelocity, pOwner );
-	pDetonator->Activate();
-	return pDetonator;
+	return NULL;
+#line 618
 }
 
 CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, const Vector &vecOrigin, const QAngle &angAngles, const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pOwner )
@@ -626,19 +636,21 @@ CBlackMesaBaseDetonator *CBlackMesaBaseDetonator::Create( BMDetenatorID iID, con
 		return NULL;
 
 	CBlackMesaBaseDetonator *pDetonator = static_cast< CBlackMesaBaseDetonator * >( CreateEntityByName( pszClassname ) );
-	if ( !pDetonator )
-		return NULL;
+	if ( pDetonator )
+	{
+		pDetonator->SetOwnerEntity( pOwner );
+		pDetonator->m_nDetenatorID = iID;
+		pDetonator->SetAbsOrigin( vecOrigin );
+		pDetonator->SetAbsAngles( angAngles );
+		pDetonator->Precache();
+		pDetonator->SelectModel();
+		DispatchSpawn( pDetonator );
+		pDetonator->Init( vecVelocity, vecAngVelocity, pOwner );
+		pDetonator->Activate();
+	}
 
-	pDetonator->SetOwnerEntity( pOwner );
-	pDetonator->m_nDetenatorID = iID;
-	pDetonator->SetAbsOrigin( vecOrigin );
-	pDetonator->SetAbsAngles( angAngles );
-	pDetonator->Precache();
-	pDetonator->SelectModel();
-	DispatchSpawn( pDetonator );
-	pDetonator->Init( vecVelocity, vecAngVelocity, pOwner );
-	pDetonator->Activate();
 	return pDetonator;
+#line 642
 }
 
 void CBlackMesaBaseDetonator::SetDetonateTimer( float flTime )
