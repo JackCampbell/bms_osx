@@ -412,7 +412,8 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 	CBaseEntity *pBestTarget = NULL;
 
 	CUtlVector< EHANDLE > candidates;
-	if ( AutoAimSystem()->GetAutoAimCandidates( candidates ) && candidates.Count() )
+	if ( AutoAimSystem()->GetAutoAimCandidates( candidates ) )
+	if ( candidates.Count() )
 	{
 		CTraceFilterSkipTwoEntities filter( this, pThrower, COLLISION_GROUP_NONE );
 
@@ -426,7 +427,8 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 			if ( pCandidate == this || pCandidate == pThrower )
 				continue;
 
-			if ( g_pGameRules->IsMultiplayer() && GetOwnerEntity() && GetOwnerEntity()->MyCombatCharacterPointer() )
+			if ( g_pGameRules->IsMultiplayer() )
+			if ( GetOwnerEntity() && GetOwnerEntity()->MyCombatCharacterPointer() )
 			{
 				if ( pCandidate->IsPlayer() )
 				{

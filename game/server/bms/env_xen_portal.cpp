@@ -57,7 +57,6 @@ public:
 		BaseClass::Spawn();
 
 		AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
-		DispatchUpdateTransmitState();
 
 		if ( !HasSpawnFlags( SF_XENPORTAL_NO_SOUND ) && m_iszSound != NULL_STRING )
 		{
@@ -100,28 +99,29 @@ public:
 		Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
 		float flRadius = m_flSize + m_flSize;
 		float flDist = vecDir.NormalizeInPlace();
-		if ( flDist < flRadius && flDist >= 0.0f )
+		if ( flDist < 0.0f || flDist >= flRadius )
+			return;
+
+		if ( flDist <= 0.01f )
 		{
-			if ( flDist <= 0.01f )
-			{
-				vecDir.z = 0.0f;
-				vecDir.x = random->RandomFloat( 0.1f, 1.0f );
-				vecDir.y = random->RandomFloat( 0.1f, 1.0f );
-				flDist = vecDir.NormalizeInPlace();
-			}
-
-			float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
-			if ( flForce <= 0.0f )
-				return;
-
-			float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
-			if ( flDot <= 0.0f )
-			{
-				flForce -= flDot;
-			}
-
-			pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+			vecDir.z = 0.0f;
+			vecDir.x = random->RandomFloat( 0.1f, 1.0f );
+			vecDir.y = random->RandomFloat( 0.1f, 1.0f );
+			flDist = vecDir.NormalizeInPlace();
 		}
+
+		float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
+		if ( flForce <= 0.0f )
+			return;
+
+		float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
+		if ( flDot <= 0.0f )
+		{
+			flForce -= flDot;
+		}
+
+		pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+#line 124
 	}
 
 	float			m_flSize;

@@ -62,12 +62,11 @@ CBaseEntity *CGrenade_ApacheRPG::FindPotentialTarget( void ) const
 	CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOwnerEntity() );
 	if ( pOwner )
 	{
-		if ( pOwner->GetTarget() )
-			return pOwner->GetTarget();
-
-		CBaseEntity *pEnemy = pOwner->GetEnemy();
-		if ( pEnemy )
-			return pEnemy;
+		CBaseEntity *pTarget = pOwner->GetTarget();
+		if ( !pTarget )
+			pTarget = pOwner->GetEnemy();
+		if ( pTarget )
+			return pTarget;
 	}
 
 	return UTIL_GetLocalPlayer();
