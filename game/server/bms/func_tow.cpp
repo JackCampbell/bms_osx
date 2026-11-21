@@ -115,10 +115,7 @@ void CFuncTOW::OnStartControlled()
 {
 	EmitSound( "func_tow.Deploy" );
 
-	if ( !HasMissile() )
-		return;
-
-	if ( !m_hDynamicProp )
+	if ( !HasMissile() || !m_hDynamicProp )
 		return;
 
 	if ( !m_hLaserDot )

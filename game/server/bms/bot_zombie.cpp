@@ -195,7 +195,11 @@ void CBotZombie::DoClawAttack( int iEvent )
 {
 	if ( m_hMeleeTarget && m_hMeleeTarget->IsAlive() )
 	{
+#ifdef _MSC_VER
+		if ( INextBot::IsRangeLessThan( m_hMeleeTarget, 35.0f ) )
+#else
 		if ( IsRangeLessThan( m_hMeleeTarget, 35.0f ) )
+#endif
 		{
 			trace_t result;
 			NextBotTraceFilterIgnoreActors filter( this, COLLISION_GROUP_NONE );
@@ -204,10 +208,18 @@ void CBotZombie::DoClawAttack( int iEvent )
 			if ( result.fraction >= 1.0f && !result.startsolid )
 			{
 				Vector forward;
+#ifdef _MSC_VER
+				AngleVectors( CBaseEntity::EyeAngles(), &forward );
+#else
 				AngleVectors( EyeAngles(), &forward );
+#endif
 
 				CTakeDamageInfo info( this, this, iEvent == AE_ZOMBIE_ATTACK_BOTH ? 16.0f : 8.0f, DMG_CLUB );
+#ifdef _MSC_VER
+				CalculateMeleeDamageForce( &info, forward, CBaseCombatCharacter::Weapon_ShootPosition() );
+#else
 				CalculateMeleeDamageForce( &info, forward, Weapon_ShootPosition() );
+#endif
 				m_hMeleeTarget->TakeDamage( info );
 
 				EmitSound( "npc_zombie.AttackHit" );

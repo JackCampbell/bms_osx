@@ -199,12 +199,16 @@ void CCharacter::SetFlexControl( LocalFlexController_t controller, float flValue
 
 void CCharacter::SetDefaults()
 {
+	Color primary( 255, 255, 255, 255 );
+	Color secondary( 255, 255, 255, 255 );
+	Color tertiary( 255, 255, 255, 255 );
+
 	SetName( "Default Player" );
 	SetType( "mp_scientist_hev" );
 	SetSkin( 0 );
-	SetColor( CHARACTER_COLOR_PRIMARY, Color( 255, 255, 255, 255 ) );
-	SetColor( CHARACTER_COLOR_SECONDARY, Color( 255, 255, 255, 255 ) );
-	SetColor( CHARACTER_COLOR_TERTIARY, Color( 255, 255, 255, 255 ) );
+	SetColor( CHARACTER_COLOR_PRIMARY, primary );
+	SetColor( CHARACTER_COLOR_SECONDARY, secondary );
+	SetColor( CHARACTER_COLOR_TERTIARY, tertiary );
 
 	KeyValues *pFace = new KeyValues( "face" );
 	for ( int i = 0; i < MAXSTUDIOFLEXCTRL; i++ )
@@ -223,32 +227,30 @@ void CCharacter::SetDefaults()
 inline CLocalCharacterFile::CLocalCharacterFile()
 {
 	m_pKv = new KeyValues( CHARACTER_FILE );
-}
-
-CCharacterFile *CCharacterFile::LoadCharacterFile()
-{
-	CLocalCharacterFile *pFile = new CLocalCharacterFile();
-	if ( pFile->m_pKv->LoadFromFile( g_pFullFileSystem, CLocalCharacterFile::CHARACTER_FILE ) )
+	if ( m_pKv->LoadFromFile( g_pFullFileSystem, CHARACTER_FILE ) )
 	{
-		pFile->m_nCharacters = 0;
-		for ( KeyValues *pCharacter = pFile->m_pKv->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
+		m_nCharacters = 0;
+		for ( KeyValues *pCharacter = m_pKv->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
 		{
-			pFile->m_nCharacters++;
+			m_nCharacters++;
 		}
 
-		if ( !pFile->m_nCharacters )
+		if ( !m_nCharacters )
 		{
-			pFile->CLocalCharacterFile::CreateNewCharacter();
-			pFile->m_nCharacters = 1;
+			CLocalCharacterFile::CreateNewCharacter();
+			m_nCharacters = 1;
 		}
 	}
 	else
 	{
-		pFile->CLocalCharacterFile::CreateNewCharacter();
-		pFile->m_nCharacters = 1;
+		CLocalCharacterFile::CreateNewCharacter();
+		m_nCharacters = 1;
 	}
+}
 
-	return pFile;
+CCharacterFile *CCharacterFile::LoadCharacterFile()
+{
+	return new CLocalCharacterFile();
 }
 
 CCharacterFile::~CCharacterFile()
