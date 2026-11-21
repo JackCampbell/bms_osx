@@ -174,6 +174,26 @@ ChapterSelection::~ChapterSelection()
 {
 }
 
+#ifdef _MSC_VER
+void LocalizeChapterTitle( const char *pszTitle, wchar_t *wszTitle )
+{
+	const wchar_t *pwszTitle;
+	if ( pszTitle )
+	{
+		if ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL )
+		{
+			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, 512 * sizeof( wchar_t ) );
+			return;
+		}
+	}
+	else
+	{
+		pwszTitle = L"";
+	}
+	wcsncpy( wszTitle, pwszTitle, 512 );
+}
+#endif
+
 //=============================================================================
 void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, int wide, int tall, bool bSelected, bool bLocked, bool bMouseOver )
 {
@@ -191,6 +211,9 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 	{
 		wchar_t wszTitle[512];
 		const char *pszTitle = chapter.m_DisplayName.Get();
+#ifdef _MSC_VER
+		LocalizeChapterTitle( pszTitle, wszTitle );
+#else
 		const wchar_t *pwszTitle = L"";
 		if ( pszTitle && ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL ) )
 		{
@@ -200,6 +223,7 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 		{
 			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
 		}
+#endif
 
 		surface()->DrawSetTextFont( m_hTitleFont );
 		surface()->DrawSetTextPos( x + m_nTitleOffsetX, y + m_nTitleOffsetY );
