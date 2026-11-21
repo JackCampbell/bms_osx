@@ -399,7 +399,11 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 //=============================================================================
 WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 {
+#ifdef _MSC_VER
+	for ( int k = WPRI_COUNT; k -- > 0; )
+#else
 	for ( int k = WPRI_COUNT - 1; k >= 0; --k )
+#endif
 	{
 		WINDOW_TYPE wt = m_ActiveWindow[ k ];
 		if ( wt != WT_NONE )
