@@ -15,7 +15,7 @@
 
 #include <ivp_compact_ledge_solver.hxx>
 #include <ivp_compact_surface.hxx>
-#ifdef HAVOK_MOPP
+#if defined(HAVOK_MOPP) && defined(_MSC_VER)
 #include <hk_mopp/ivp_compact_mopp.hxx>
 #endif // HAVOK_MOPP
 
@@ -121,7 +121,7 @@ void IVP_Compact_Ledge_Solver::get_all_ledges( const IVP_Compact_Surface* surfac
 
 
 
-#ifdef HAVOK_MOPP
+#if defined(HAVOK_MOPP) && defined(_MSC_VER)
 void IVP_Compact_Ledge_Solver::get_all_ledges( const IVP_Compact_Mopp* mopp, IVP_U_BigVector<IVP_Compact_Ledge>* all_ledges_out)
 {
 	char* ledge = (char*)mopp + mopp->offset_ledges + mopp->size_convex_hull;
@@ -195,7 +195,7 @@ void IVP_Compact_Ledge_Solver::calc_radius_to_given_center( const IVP_Compact_Le
     }
 }
 
-#ifdef HAVOK_MOPP
+#if defined(HAVOK_MOPP) && defined(_MSC_VER)
 void IVP_Compact_Ledge_Solver::calc_radius_to_given_center(const IVP_Compact_Mopp* c_mopp_in,
 	const IVP_U_Point* center_in,
 	IVP_DOUBLE* radius_out,
