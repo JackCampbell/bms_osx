@@ -1559,8 +1559,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
 
 	void CMultiplayRules::ChangeLevelToMap( const char *pszMap )
 	{
-		m_flTimeLastMapChangeOrPlayerWasConnected = 0.0f;
 		g_fGameOver = true;
+		m_flTimeLastMapChangeOrPlayerWasConnected = 0.0f;
 		Msg( "CHANGE LEVEL: %s\n", pszMap );
 		engine->ChangeLevel( pszMap, NULL );
 		AnnounceNextlevelToClients();
