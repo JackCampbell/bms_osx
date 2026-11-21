@@ -2386,6 +2386,23 @@ Landed unguarded. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same
 - `raytrace/trace3.o` (21 non-debug sections): compiles cleanly, **`dis_same sym_same sec_same`**.
 - Zero Linux shipping `.so` binaries link `raytrace.a` (Windows tools only: `vrad_dll`, `hammer_dll`, etc.). 0 Linux regressions.
 
+### 138. `public/optimize.h`: add `StripGroupHeader_t::SetVertex( int i, const Vertex_t &vert )` (intake `win-r1-optimize-setvertex.patch`)
+
+From `bms-win-r1` (`10c1b2fed`, blob `e5ad4e55fa6a5a3af5245661325fddf01c045252`): adds inline member
+`StripGroupHeader_t::SetVertex( int i, const Vertex_t &vert )` handling both `STRIPGROUP_USES_INT_VERTEX_ID` (`Vertex_t`)
+and legacy `OriginalVertex_t` layouts (unlocks `studiomdl.exe` `95.8% -> 98.9% B` on `bms-small-r2` / Windows).
+
+Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+strict `fnmatch_named.py`, `snap/int4` & `snap/er3`):
+- `studiorender_srv.so`: `r_studiodraw.o` (199 non-debug sections, `87 / 87`, 100.0%) and `studiorender.o` (53 secs,
+  `32 / 33`) both **`dis_same sym_same sec_same`**.
+- `datacache_srv.so`: `mdlcache.o` (402 secs, `217 / 226`) and `studiobyteswap.o` (58 secs, `170 / 174`) both
+  **`dis_same sym_same sec_same`**.
+- `engine_srv.so`: `l_studio.o` (238 secs, `142 / 143`) and `modelloader.o` (228 secs, `193 / 207`) both
+  **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
