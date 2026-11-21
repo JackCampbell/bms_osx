@@ -768,6 +768,7 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 					for ( int k = 0; k < 3; ++k )
 					{
 						int idx = pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) );
+#ifdef _MSC_VER
 						Vector vecNormal = vertData->Vertex( idx )->m_vecNormal;
 						if ( !bRebuildNormals )
 						{
@@ -781,11 +782,23 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 								bRebuildTangents = true;
 							}
 						}
+#else
+						const Vector &vecNormal = vertData->Vertex( idx )->m_vecNormal;
+						bRebuildNormals |= ( vecNormal.Length() < 0.25f );
+						if ( bHasTangentData )
+						{
+							const Vector &vecTangent = vertData->TangentS( idx )->AsVector3D();
+							bRebuildTangents |= ( vecTangent.Length() < 0.25f );
+							if ( !bRebuildTangents )
+							{
+								bRebuildTangents = fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f;
+							}
+						}
+#endif
 					}
 				}
 			}
 
-			bool bRebuild = bRebuildNormals || bRebuildTangents;
 			if ( bRebuildNormals )
 			{
 				for ( i = 0; i < pStripGroup->numVerts; ++i )
@@ -794,14 +807,15 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 				}
 			}
 
-			if ( bRebuild )
+			if ( bRebuildNormals || bRebuildTangents )
 			{
 				if ( bHasTangentData )
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
 					{
 						Vector4D *pTangent = vertData->TangentS( pStripGroup->GetOrigMeshVertID( i ) );
-						pTangent->Init( vec3_origin.x, vec3_origin.y, vec3_origin.z, 0.0f );
+						pTangent->AsVector3D() = vec3_origin;
+						pTangent->w = 0.0f;
 					}
 				}
 
