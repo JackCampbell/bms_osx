@@ -994,10 +994,10 @@ void CNewPostProcess::ShutdownCustomRenderTargets()
 	{
 		if ( i == 0 )
 		{
-			m_pGRMaskMaterials[0]->DecrementReferenceCount();
-			m_pGRMaskMaterials[0] = NULL;
-			m_pGRBlurMaterials[0]->DecrementReferenceCount();
-			m_pGRBlurMaterials[0] = NULL;
+			m_pGRMaskMaterials[i]->DecrementReferenceCount();
+			m_pGRMaskMaterials[i] = NULL;
+			m_pGRBlurMaterials[i]->DecrementReferenceCount();
+			m_pGRBlurMaterials[i] = NULL;
 		}
 	}
 	for ( int i = 0; i < 4; i++ )
