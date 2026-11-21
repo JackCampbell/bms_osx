@@ -1,0 +1,47 @@
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 7341761dc..1265ed0f2 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -3153,10 +3153,10 @@ bool CBlackMesaPlayer::BumpWeapon( CBaseCombatWeapon *pWeapon )
+ 
+ 	if ( pWeapon->HasSpawnFlags( 1 << 3 ) )
+ 	{
+-		unsigned int iWeaponID = static_cast< CBlackMesaBaseWeapon * >( pWeapon )->GetWeaponID();
+ 		PlayerPersistentData_t &persistentData = m_persistentData;
+ 		persistentData.NetworkStateChanged();
+-		if ( iWeaponID < WEAPON_MAX )
++		unsigned int iWeaponID = static_cast< CBlackMesaBaseWeapon * >( pWeapon )->GetWeaponID();
++		if ( iWeaponID <= WEAPON_MAX - 1 )
+ 		{
+ 			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+ 		}
+@@ -4256,12 +4256,7 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ 	int nLowHealth = GetMaxHealth() * 0.25;
+ 	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
+ 	{
+-		if ( m_hExpressionSceneEnt.Get() != NULL )
+-		{
+-			StopScriptedScene( this, m_hExpressionSceneEnt );
+-		}
+-
+-		m_flNextRandomExpressionTime = gpGlobals->curtime;
++		ClearExpression();
+ 	}
+ 
+ 	return BaseClass::OnTakeDamage_Alive( info );
+diff --git a/game/server/bms/music_track.cpp b/game/server/bms/music_track.cpp
+index 5147ceb7e..e0b2302c3 100644
+--- a/game/server/bms/music_track.cpp
++++ b/game/server/bms/music_track.cpp
+@@ -90,9 +90,8 @@ void CMusicTrack::InputFade( inputdata_t &inputdata )
+ 	GetParametersForSound( STRING( m_TrackScriptSound ), params, NULL );
+ 
+ 	m_nTrackState = TRACK_FADING;
+-	float flTime = gpGlobals->curtime;
+-	m_flStateEntered = flTime;
+-	m_flStateDone = flTime + params.fadetime;
++	m_flStateEntered = gpGlobals->curtime;
++	m_flStateDone = m_flStateEntered + params.fadetime;
+ 
+ 	IGameEvent *event = gameeventmanager->CreateEvent( "music_track_fade" );
+ 	event->SetString( "soundscriptname", STRING( m_TrackScriptSound ) );

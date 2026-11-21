@@ -1,0 +1,13 @@
+diff --git a/game/shared/gamemovement.cpp b/game/shared/gamemovement.cpp
+index 2da4a93e7..0e8b3e244 100644
+--- a/game/shared/gamemovement.cpp
++++ b/game/shared/gamemovement.cpp
+@@ -2006,7 +2006,7 @@ void CGameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
+ 	{
+ 		if ( !player->GetGroundEntity() || !( player->GetGroundEntity()->GetFlags() & FL_CONVEYOR ) )
+ 		{
+-			accelspeed = Min( accelspeed, sv_accelerate_cap.GetFloat() );
++			accelspeed = std::min( accelspeed, sv_accelerate_cap.GetFloat() );
+ 		}
+ 	}
+ #line 1973
