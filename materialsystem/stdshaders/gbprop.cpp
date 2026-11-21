@@ -1116,17 +1116,13 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			{
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nMossTexture, -1 );
 
-				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
-				float flMossScale;
+				float vMossParams[4];
+				params[info.m_nMossRefDirection]->GetVecValue( vMossParams, 3 );
+				vMossParams[3] = GetFloatParam( info.m_nMossScale, params, 1.0f );
 				if ( ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f ) )
 				{
-					flMossScale = params[info.m_nSeamlessScale]->GetFloatValue() * GetFloatParam( info.m_nMossScale, params, 1.0f );
+					vMossParams[3] *= params[info.m_nSeamlessScale]->GetFloatValue();
 				}
-				else
-				{
-					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
-				}
-				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
 
 #ifdef _MSC_VER
