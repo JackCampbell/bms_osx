@@ -65,12 +65,12 @@ public:
 		m_flCoolDownTime = 0.0f;
 		m_flTransitionStart = 0.0f;
 		m_flTransitionEnd = 0.0f;
-		SetDefLessFunc( m_Attachments );
-		SetDefLessFunc( m_ChargeBeams );
 		m_flLerp = 0.0f;
 		m_bChargingPlayers = false;
 		m_bOldChargingPlayers = false;
 		m_iState = CHARGER_STATE_IDLE;
+		SetDefLessFunc( m_Attachments );
+		SetDefLessFunc( m_ChargeBeams );
 		m_pLight = NULL;
 	}
 
