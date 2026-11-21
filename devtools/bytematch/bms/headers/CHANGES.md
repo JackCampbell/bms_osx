@@ -2343,6 +2343,33 @@ Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `a
 
 0 regressions.
 
+### 136. `public/gamebspfile.h`: add `StaticPropLumpV7_t` (intake `small-gamebspfile-staticprop-v7.patch`)
+
+From `bms-small-r2` (`09f732f7c`, blob `6e587363f16ed7092ff1cc7042820c79d9e2c24b`): adds `struct StaticPropLumpV7_t`
+(V6 + `color32 m_DiffuseModulation`, with `DECLARE_BYTESWAP_DATADESC()`) between `StaticPropLumpV6_t` and
+`StaticPropLumpV10_t` in `public/gamebspfile.h`. Matches retail Linux `bin/bsppack.so` `.rodata` (`StaticPropLumpV7_t`
+at `0x8cb73` right after `StaticPropLumpV6_t` at `0x8cb60`), unlocking +3,437 B exact in `bsppack.so` `bsplib.o`
+(`_GLOBAL__sub_I_bsplib.cpp` 3,213 B + `DataMapInit<StaticPropLumpV7_t>` 217 B + `GetBaseMap` 7 B -> `591/593 = 92.8% B`
+on `bms-small-r2` once paired with `BEGIN_BYTESWAP_DATADESC( StaticPropLumpV7_t )` in `utils/common/bsplib.cpp`).
+
+Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+strict `.r3f`, `snap/int4` & `snap/er3`):
+- `bsppack.so`: `bsplib.o` (259 non-debug sections) **`dis_same sym_same sec_same`**.
+- `engine_srv.so`: `staticpropmgr.o` (251 secs, `250 / 255`) and `cmodel.o` (65 secs, `76 / 83`) both
+  **`dis_same sym_same sec_same`**.
+- `engine.so` (`.r3f`): `staticpropmgr.o` (253 secs, `250 / 256`) **`dis_same sym_same sec_same`**.
+- `client.so` (`.r3f`): `detailobjectsystem.o` (492 secs, `314 / 331`) **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+Note on `common/studiobyteswap.cpp` (re-audited vs `datacache_srv.so` `720/724`, `studiobyteswap.o` `170/174`): left
+untouched. Confirmed SDK 2013 MP (`0d8dceea`) `studiobyteswap.cpp` (+ `OriginalVertex_t`) produces identical `170/174`
+(`+0/-0`), every function in the `11,647`-unit starting inline pool (`-fdump-ipa-inline-details`) is genuine retail code,
+and the 4 remaining misses (`ByteswapVVD`, `ByteswapIKRules`, `ProcessMDLFields` net `0` `SrcNative<int>` inlines at the
+`badness == -1` Fibonacci-heap tie-break right at `--param inline-unit-growth=30%`, cascading into `ByteswapMDLFile`'s
+`+0x1c2a` gas `relax_frag` `eb 1f` vs `e9 1c 00 00 00` jump) are irreducible Fibonacci-heap tie-break noise (already
+characterized in CHANGES 75 & 78).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
