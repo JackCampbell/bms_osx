@@ -406,11 +406,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
 
 #ifdef _MSC_VER
 		bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
-		float vParams27[4];
-		vParams27[0] = ( float )( int )bAlphaPhongMask;
-		vParams27[1] = 0.0f;
-		vParams27[2] = 0.0f;
-		vParams27[3] = 0.0f;
+		float vParams27[4] = { ( float )( bAlphaPhongMask ? 1 : 0 ), 0.0f, 0.0f, 0.0f };
 #else
 		float flAlphaPhongMask = 0.0f;
 		if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
