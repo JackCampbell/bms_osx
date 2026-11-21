@@ -489,10 +489,87 @@ dmodel_t *BrushmodelForEntity( entity_t *pEntity )
 	return NULL;
 }
 
+static void AddTexturedWindingToRaytraceEnvironment( winding_t *w, const VMatrix &xform, texinfo_t *tx, int shadowTextureIndex )
+{
+	int width = 32;
+	int height = 32;
+	GetShadowTextureDimensions( shadowTextureIndex, &width, &height );
+
+	Vector2D uvs[64];
+	for ( int i = 0; i < w->numpoints; i++ )
+	{
+		uvs[i].x = ( DotProduct( w->p[i].Base(), tx->textureVecsTexelsPerWorldUnits[0] ) + tx->textureVecsTexelsPerWorldUnits[0][3] ) / (float)width;
+		uvs[i].y = ( DotProduct( w->p[i].Base(), tx->textureVecsTexelsPerWorldUnits[1] ) + tx->textureVecsTexelsPerWorldUnits[1][3] ) / (float)height;
+	}
+
+	Vector v0, v1, v2;
+	for ( int j = 2; j < w->numpoints; j++ )
+	{
+		v0 = xform.VMul4x3( w->p[0] );
+		v1 = xform.VMul4x3( w->p[j - 1] );
+		v2 = xform.VMul4x3( w->p[j] );
+
+		float coverage = ComputeCoverageForShadowTexture( shadowTextureIndex, uvs[0], uvs[j - 1], uvs[j] );
+		int materialIndex = -1;
+		unsigned short flags = 0;
+		Vector color( 0.0f, 0.0f, 1.0f );
+		if ( coverage < 1.0f )
+		{
+			materialIndex = AddShadowTextureMaterialEntry( shadowTextureIndex, uvs[0], uvs[j - 1], uvs[j] );
+			color.x = coverage;
+			flags = FCACHETRI_TRANSPARENT;
+		}
+		g_RtEnv.AddTriangle( TRACE_ID_OPAQUE, v0, v1, v2, color, flags, materialIndex );
+	}
+}
+
 void AddBrushToRaytraceEnvironment( dbrush_t *pBrush, const VMatrix &xform )
 {
-	if ( !( pBrush->contents & MASK_OPAQUE ) )
+	bool bHasTranslucency = false;
+	int sideShadowTex[256];
+
+	if ( !( pBrush->contents & ( MASK_OPAQUE | CONTENTS_WINDOW | CONTENTS_GRATE | CONTENTS_LADDER ) ) )
 		return;
+
+	if ( !g_bTextureShadows )
+	{
+		if ( pBrush->contents & ( CONTENTS_WINDOW | CONTENTS_GRATE ) )
+			return;
+		if ( pBrush->contents & CONTENTS_LADDER )
+			return;
+	}
+	else if ( (unsigned int)pBrush->numsides < ARRAYSIZE( sideShadowTex ) )
+	{
+		for ( int i = 0; i < pBrush->numsides; i++ )
+		{
+			dbrushside_t *side = &dbrushsides[pBrush->firstside + i];
+			texinfo_t *tx = &texinfo[side->texinfo];
+			dtexdata_t *td = &dtexdata[tx->texdata];
+			const char *pName = TexDataStringTable_GetString( td->nameStringTableID );
+			sideShadowTex[i] = FindOrLoadShadowTexture( pName );
+			if ( sideShadowTex[i] >= 0 )
+			{
+				bHasTranslucency = true;
+			}
+		}
+
+		if ( bHasTranslucency && !g_bDisableNoDrawFollowsTranslucency )
+		{
+			for ( int i = 0; i < pBrush->numsides; i++ )
+			{
+				dbrushside_t *side = &dbrushsides[pBrush->firstside + i];
+				texinfo_t *tx = &texinfo[side->texinfo];
+				dtexdata_t *td = &dtexdata[tx->texdata];
+				const char *pName = TexDataStringTable_GetString( td->nameStringTableID );
+				char szName[MAX_PATH];
+				V_FixupPathName( szName, sizeof( szName ), pName );
+				if ( !strcmp( szName, "tools\\toolsnodraw" ) )
+				{
+					sideShadowTex[i] = FindOrLoadShadowTexture( "tools\\toolsinvisible" );
+				}
+			}
+		}
+	}
 
 	Vector v0, v1, v2;
 	for (int i = 0; i < pBrush->numsides; i++ )
@@ -517,14 +594,20 @@ void AddBrushToRaytraceEnvironment( dbrush_t *pBrush, const VMatrix &xform )
 		}
 		if ( w )
 		{
-			for ( int j = 2; j < w->numpoints; j++ )
+			if ( bHasTranslucency && sideShadowTex[i] >= 0 )
 			{
-				v0 = xform.VMul4x3(w->p[0]);
-				v1 = xform.VMul4x3(w->p[j-1]);
-				v2 = xform.VMul4x3(w->p[j]);
-				Vector fullCoverage;
-				fullCoverage.x = 1.0f;
-				g_RtEnv.AddTriangle(TRACE_ID_OPAQUE, v0, v1, v2, fullCoverage);
+				AddTexturedWindingToRaytraceEnvironment( w, xform, tx, sideShadowTex[i] );
+			}
+			else
+			{
+				Vector fullCoverage( 1.0f, 1.0f, 1.0f );
+				for ( int j = 2; j < w->numpoints; j++ )
+				{
+					v0 = xform.VMul4x3(w->p[0]);
+					v1 = xform.VMul4x3(w->p[j-1]);
+					v2 = xform.VMul4x3(w->p[j]);
+					g_RtEnv.AddTriangle(TRACE_ID_OPAQUE, v0, v1, v2, fullCoverage);
+				}
 			}
 			FreeWinding( w );
 		}

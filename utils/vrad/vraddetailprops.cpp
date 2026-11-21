@@ -699,6 +699,7 @@ bool CastRayInLeaf( int iThread, const Vector &start, const Vector &end, int lea
 //-----------------------------------------------------------------------------
 void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vEnd, float tanTheta, Vector color[MAX_LIGHTSTYLES], bool bForceNoSun, bool bNoExtraTransfers )
 {
+	Vector rayDir;
 	Ray_t ray;
 	ray.Init( vStart, vEnd, vec3_origin, vec3_origin );
 
@@ -707,8 +708,6 @@ void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vE
 	CLightSurface surfEnum(iThread);
 	if (!surfEnum.FindIntersection( ray ))
 		return;
-
-	Vector rayDir;
 
 	// compute the approximate radius of a circle centered around the intersection point
 	float dist = ray.m_Delta.Length() * tanTheta * surfEnum.m_HitFrac;
@@ -803,7 +802,7 @@ void ComputeIndirectLightingAtPoint( Vector &position, Vector *normals, Vector *
 		Vector vStart = position;
 		Vector vEnd = vStart + dir * MAX_TRACE_LENGTH;
 
-		if ( DotProduct( normals[0], dir ) > 0.0f )
+		if ( DotProduct( dir, normals[0] ) > 0.0f )
 		{
 			Vector rayColor[MAX_LIGHTSTYLES];
 			rayColor[0].Init();

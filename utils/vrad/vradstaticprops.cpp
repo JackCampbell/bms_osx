@@ -872,6 +872,12 @@ public:
 			}
 		}
 	};
+	void GetTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight )
+	{
+		*pWidth = m_Textures.Element( (unsigned short)shadowTextureIndex ).width;
+		*pHeight = m_Textures.Element( (unsigned short)shadowTextureIndex ).height;
+	}
+
 	struct materialentry_t
 	{
 		int textureIndex;
@@ -885,6 +891,33 @@ public:
 
 // global to keep the shadow-casting texture list and their alpha bits
 CShadowTextureList g_ShadowTextureList;
+
+int FindOrLoadShadowTexture( const char *pMaterialName )
+{
+	int shadowTextureIndex = -1;
+	char materialPath[MAX_PATH];
+	Q_strncpy( materialPath, "materials/", sizeof( materialPath ) );
+	Q_strncat( materialPath, pMaterialName, sizeof( materialPath ), COPY_ALL_CHARACTERS );
+	Q_strncat( materialPath, ".vmt", sizeof( materialPath ), COPY_ALL_CHARACTERS );
+	Q_FixSlashes( materialPath, '\\' );
+	g_ShadowTextureList.FindOrLoadIfValid( materialPath, &shadowTextureIndex );
+	return shadowTextureIndex;
+}
+
+void GetShadowTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight )
+{
+	g_ShadowTextureList.GetTextureDimensions( shadowTextureIndex, pWidth, pHeight );
+}
+
+float ComputeCoverageForShadowTexture( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 )
+{
+	return g_ShadowTextureList.ComputeCoverageForTriangle( shadowTextureIndex, t0, t1, t2 );
+}
+
+int AddShadowTextureMaterialEntry( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 )
+{
+	return g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, t0, t1, t2 );
+}
 
 float ComputeCoverageFromTexture( float b0, float b1, float b2, int32 hitID )
 {
