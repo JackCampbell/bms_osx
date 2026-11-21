@@ -2493,6 +2493,8 @@ int CNPC_Gonarch::SelectSchedule()
 		return SelectScheduleMapACaveRun();
 
 	case GONARCHSTATE_PHASE1_MAPA:
+		return SelectScheduleDefault();
+
 	default:
 		return SelectScheduleDefault();
 	}
