@@ -55,6 +55,8 @@ struct badVertex_t
 struct colorVertex_t
 {
 	Vector	m_Color;
+	Vector	m_ColorBump[3];
+	float	m_flSunAmount[4];
 	Vector	m_Position;
 	bool	m_bValid;
 };
