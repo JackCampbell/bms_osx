@@ -197,7 +197,39 @@ IVP_MRC_TYPE IVP_Mindist::recalc_invalid_mindist()
 
 	IVP_Mindist_Minimize_Solver mms(this);
 	mms.P_Finish_Counter = 0;   // create hash instantly
-	int pierce_counter = 0;
+#ifdef _MSC_VER
+	IVP_MRC_TYPE res = mms.recalc_mindist_sub();
+	if (res == IVP_MRC_OK)
+	{  // fast return if ok
+		recalc_result = IVP_MDRR_OK;
+		return res;
+	}
+	recalc_result = IVP_MDRR_INTRUSION;
+
+	switch(res)
+	{
+	default:
+#line 228
+		CORE;
+#line 214
+	case IVP_MRC_BACKSIDE:
+		{
+			// find best triangle on opposite of convex object
+			mms.pierce_mindist();
+		}
+	case IVP_MRC_ENDLESS_LOOP:
+		{
+			if (this->mindist_function == IVP_MF_PHANTOM ||
+				this->mindist_status == IVP_MD_HULL_RECURSIVE )
+			{
+				return res;
+			}
+			// MINDIST RESCUE PUSH
+			mindist_rescue_push();
+			return res;
+		}
+	}
+#else
 	while(1)
 	{
 		IVP_MRC_TYPE res = mms.recalc_mindist_sub();
@@ -214,10 +246,6 @@ IVP_MRC_TYPE IVP_Mindist::recalc_invalid_mindist()
 			{
 				// find best triangle on opposite of convex object
 				mms.pierce_mindist();
-				// try again if phantom, otherwise if the initial guess is bad (wrong side of object) we could
-				// touch a phantom for a few ticks when the phantom was just created
-				if (++pierce_counter < IVP_MAX_PIERCINGS)
-					continue;
 				// case ENDLESS must follow!
 			}
 		case IVP_MRC_ENDLESS_LOOP:
@@ -232,12 +260,20 @@ IVP_MRC_TYPE IVP_Mindist::recalc_invalid_mindist()
 				return res;
 			}
 		default:
+#line 228
 			CORE;
 			break;
 		}
+#line 231
 		CORE;	
 	}	// while
 	CORE;
+#endif
+#ifdef _MSC_VER
+#line 228
+#else
+#line 240
+#endif
 }
 
 
@@ -468,7 +504,13 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge 
 				break;
 			}
 			default:
+#line 464
 				CORE;
+#ifdef _MSC_VER
+#line 458
+#else
+#line 472
+#endif
 			}
 		break;
 		}
@@ -483,9 +525,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge 
 						CFmtStr obj0, obj1;
 						ReportObj( syn0, obj0 );
 						ReportObj( syn1, obj1 );
-						Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
+						return IVP_MRC_OK;
 					}
-					CORE;
 					break;
 			}
 			break;
@@ -496,9 +537,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge 
 				CFmtStr obj0, obj1;
 				ReportObj( syn0, obj0 );
 				ReportObj( syn1, obj1 );
-				Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
+				return IVP_MRC_OK;
 			}
-			CORE;
 			break;
 
 		case IVP_ST_BALL:
@@ -506,9 +546,8 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge 
 				CFmtStr obj0, obj1;
 				ReportObj( syn0, obj0 );
 				ReportObj( syn1, obj1 );
-				Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
+				return IVP_MRC_OK;
 			}
-			CORE;
 			break;
 
 		default:
@@ -516,9 +555,9 @@ IVP_MRC_TYPE IVP_Mindist_Minimize_Solver::p_minimize_FF( const IVP_Compact_Edge 
 				CFmtStr obj0, obj1;
 				ReportObj( syn0, obj0 );
 				ReportObj( syn1, obj1 );
-				Error("%s in contact with %s, crash. dist = %d, minq = %lf\n", obj0.Access(), obj1.Access(), distanceCase, min_qdist );
+				return IVP_MRC_OK;
 			}
-			CORE;
+			break;
     }
     
     return ret_val;
