@@ -97,8 +97,8 @@ void CRopeAnchor::RemoveThink()
 //-----------------------------------------------------------------------------
 CAI_RappelBehavior::CAI_RappelBehavior()
 {
-	m_hLine = NULL;
 	m_flRopeLength = MAX_TRACE_LENGTH;
+	m_hLine = NULL;
 	m_bWaitingToRappel = false;
 	m_bOnGround = true;
 	m_iOwnerAttachment = -1;

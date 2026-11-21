@@ -324,7 +324,7 @@ void CAI_BaseSentry::Activate()
 
 void CAI_BaseSentry::RemoveIgnoredConditions()
 {
-	if ( IsRetired() || GetActivity() == ACT_SENTRY_CLOSE )
+	if ( m_lifeState != LIFE_ALIVE || !m_bDeployed || GetActivity() == ACT_SENTRY_CLOSE )
 	{
 		ClearCondition( COND_NEW_ENEMY );
 		ClearCondition( COND_SEE_ENEMY );

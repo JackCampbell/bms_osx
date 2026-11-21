@@ -68,8 +68,7 @@ void CAI_BaseLandVehicle::PopulatePoseParameters()
 
 void CAI_BaseLandVehicle::InputKill( inputdata_t &inputdata )
 {
-	CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth(), DMG_BLAST );
-	TakeDamage( info );
+	TakeDamage( CTakeDamageInfo( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth(), DMG_BLAST ) );
 }
 
 Vector CAI_BaseLandVehicle::Weapon_ShootPosition()
@@ -153,7 +152,8 @@ void CAI_BaseLandVehicle::TraceAttack( const CTakeDamageInfo &info, const Vector
 	{
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 
-		Vector vecReflect = vecDir + ptr->plane.normal * ( DotProduct( vecDir, ptr->plane.normal ) * -2.0f );
+		Vector vecReflect;
+		VectorMA( vecDir, -2.0f * DotProduct( vecDir, ptr->plane.normal ), ptr->plane.normal, vecReflect );
 		vecReflect += RandomVector( -0.2f, 0.2f );
 
 		trace_t tr;
