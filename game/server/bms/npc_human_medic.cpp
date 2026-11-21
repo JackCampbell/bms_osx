@@ -37,7 +37,7 @@ public:
 
 	virtual void Event_Killed( const CTakeDamageInfo &info )
 	{
-		if ( gpGlobals->maxClients < 2 )
+		if ( gpGlobals->maxClients <= 1 )
 		{
 			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 			if ( pPlayer && pPlayer->m_iHealth < 50.0f )

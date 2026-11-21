@@ -244,7 +244,9 @@ int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( const CTakeDamageInfo &in
 		m_flAccumulatedDamage = 0;
 	}
 
-	float flScale = !( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) ? 1.0f : 0.703125f;
+	float flScale = 1.0f;
+	if ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) )
+		flScale = 0.703125f;
 	m_flLastTakeDamageTime = flCurTime;
 	m_flAccumulatedDamage += flScale * info.GetDamage();
 
