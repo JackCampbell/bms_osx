@@ -76,7 +76,7 @@ private:
 	int m_nIndices;
 };
 
-void Disp_AddCollisionModels( CUtlVector<CPhysCollide *> & /*collisionList*/, dmodel_t * /*pModel*/, int /*contentsMask*/ )
+void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> & /*collisionList*/, dmodel_t * /*pModel*/, int /*contentsMask*/ )
 {
 }
 

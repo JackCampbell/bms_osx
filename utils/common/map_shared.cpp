@@ -33,7 +33,7 @@ ChunkFileResult_t LoadEntityKeyCallback(const char *szKey, const char *szValue, 
 		{
 			pLoadEntity->nBaseContents = CONTENTS_LADDER;
 		}
-		else if (!stricmp(szValue, "func_water"))
+		else if (!stricmp(szValue, "func_water") || !stricmp(szValue, "func_water_analog"))
 		{
 			pLoadEntity->nBaseContents = CONTENTS_WATER;
 		}
