@@ -144,7 +144,7 @@ void ChapterSelection::OnCommand( const char *command )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
 		int nUnlocked = sv_unlockedchapters.GetInt();
-		if ( m_nCurrentChapter < 0 || nUnlocked < m_nCurrentChapter )
+		if ( m_nCurrentChapter < 0 || m_nCurrentChapter > nUnlocked )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -302,10 +302,10 @@ void ChapterSelection::PaintBackground()
 void ChapterSelection::Slide( int nDelta )
 {
 	int nCount = m_Chapters.Count();
-	if ( nCount <= 0 || m_flSlideStartTime > FLT_EPSILON )
-		return;
-
-	SlideTo( ( nCount + ( m_nCurrentChapter + nDelta ) % nCount ) % nCount, nDelta > 0 );
+	if ( nCount > 0 && m_flSlideStartTime <= FLT_EPSILON )
+	{
+		SlideTo( ( nCount + ( m_nCurrentChapter + nDelta ) % nCount ) % nCount, nDelta > 0 );
+	}
 }
 
 //=============================================================================
