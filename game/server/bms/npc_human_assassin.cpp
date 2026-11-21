@@ -200,9 +200,13 @@ int CAI_AssassinMotor::MoveJumpExecute()
 
 		float flGlideTime = m_flJumpTime - GetOuter()->SequenceDuration( GetOuter()->GetModelPtr(), GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP ) );
 		float flGlideDuration = GetOuter()->SequenceDuration( GetOuter()->GetModelPtr(), GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE ) );
+#ifdef _MSC_VER
+		float flLoops = std::max( floorf( fabsf( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() ), 1.0f );
+#else
 		float flLoops = floorf( fabsf( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() );
 		if ( flLoops <= 1.0f )
 			flLoops = 1.0f;
+#endif
 
 		GetOuter()->SetPlaybackRate( clamp( flLoops * ( flGlideDuration / flGlideTime ), 0.0f, 1.0f ) );
 	}
