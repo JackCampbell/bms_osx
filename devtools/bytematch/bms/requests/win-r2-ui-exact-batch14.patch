@@ -1,0 +1,192 @@
+diff --git a/gameui/AddonDialog.cpp b/gameui/AddonDialog.cpp
+index 3c7b1c9bb..9f6692924 100644
+--- a/gameui/AddonDialog.cpp
++++ b/gameui/AddonDialog.cpp
+@@ -141,7 +141,7 @@ void CAddonDialog::LoadPreviewImage( const char *pszFile )
+ 	if ( nError == CE_SUCCESS )
+ 	{
+ 		surface()->DrawSetTextureRGBAEx( m_nPreviewTextureID, pImage, nWide, nTall, IMAGE_FORMAT_RGBA8888 );
+-		MemAlloc_Free( pImage );
++		free( pImage );
+ 	}
+ }
+ 
+diff --git a/gameui/CharacterPreview.cpp b/gameui/CharacterPreview.cpp
+index e6d877c87..6b7a5a240 100644
+--- a/gameui/CharacterPreview.cpp
++++ b/gameui/CharacterPreview.cpp
+@@ -141,6 +141,11 @@ public:
+ 		m_flStartTime = 0;
+ 	}
+ 
++	bool IsFading()
++	{
++		return Plat_FloatTime() < m_flStartTime + m_flDuration;
++	}
++
+ 	void FadeTo( float flTarget, int nSequence )
+ 	{
+ 		if ( m_flWeight != flTarget )
+@@ -242,35 +247,18 @@ void CCharacterPreview::OnTick()
+ 	BaseClass::OnTick();
+ 
+ 	UpdateCamera();
+-	UpdateLayer();
+-}
+ 
+-void CCharacterPreview::UpdateLayer()
+-{
+ 	CLayerFade *pFade = m_pLayerFade;
+ 
+-	double flNow = Plat_FloatTime();
+-	double flStartTime = pFade->m_flStartTime;
+-	float flDuration = pFade->m_flDuration;
+-	float flTarget = pFade->m_flTarget;
+-
+-	float flWeight;
+-	if ( Plat_FloatTime() < pFade->m_flStartTime + pFade->m_flDuration )
+-	{
+-		float t = ( flNow - flStartTime ) / flDuration;
+-		flWeight = 1.0f - fabsf( flTarget - fabsf( t ) );
+-	}
+-	else
+-	{
+-		flWeight = pFade->m_flTarget;
+-	}
++	float t = ( Plat_FloatTime() - pFade->m_flStartTime ) / pFade->m_flDuration;
++	float flWeight = 1.0f - fabsf( pFade->m_flTarget - fabsf( t ) );
++	pFade->m_flWeight = pFade->IsFading() ? flWeight : pFade->m_flTarget;
+ 
+ 	MDLSquenceLayer_t layer;
++	layer.m_bNoLoop = true;
+ 	layer.m_flCycleBeganAt = pFade->m_flStartTime;
+ 	layer.m_nSequenceIndex = pFade->m_nSequence;
+-	pFade->m_flWeight = flWeight;
+-	layer.m_bNoLoop = true;
+-	layer.m_flWeight = flWeight;
++	layer.m_flWeight = pFade->m_flWeight;
+ 	SetSequenceLayers( &layer, 1 );
+ }
+ 
+diff --git a/gameui/CharacterPreview.h b/gameui/CharacterPreview.h
+index 52d483f5a..e40825470 100644
+--- a/gameui/CharacterPreview.h
++++ b/gameui/CharacterPreview.h
+@@ -54,7 +54,6 @@ private:
+ 	virtual void PrePaint3D( IMatRenderContext *pRenderContext );
+ 
+ 	void UpdateCamera();
+-	void UpdateLayer();
+ 	void UpdateMaterialColors();
+ 
+ 	CCameraTween *m_pCameraTween;
+diff --git a/gameui/CharacterSubModel.cpp b/gameui/CharacterSubModel.cpp
+index 7f8d0ca2a..e1d14878a 100644
+--- a/gameui/CharacterSubModel.cpp
++++ b/gameui/CharacterSubModel.cpp
+@@ -69,7 +69,7 @@ class CCharacterColorPickerButton : public CColorPickerButton
+ 	DECLARE_CLASS_SIMPLE( CCharacterColorPickerButton, CColorPickerButton );
+ 
+ public:
+-	CCharacterColorPickerButton( Panel *parent, const char *pName, int nColor ) : BaseClass( parent, pName ), m_nColor( nColor ) {}
++	CCharacterColorPickerButton( int nColor, Panel *parent, const char *pName, Panel *pActionSignalTarget = NULL ) : BaseClass( parent, pName, pActionSignalTarget ), m_nColor( nColor ) {}
+ 
+ 	virtual void DoClick()
+ 	{
+@@ -121,9 +121,24 @@ private:
+ 	int m_nColor;
+ };
+ 
++//-----------------------------------------------------------------------------
+ //-----------------------------------------------------------------------------
+ // Purpose: 
+ //-----------------------------------------------------------------------------
++void CCharacterModel::FindPreview()
++{
++	if ( !m_pKv )
++		return;
++
++	for ( KeyValues *pSub = m_pKv->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextKey() )
++	{
++		if ( !V_strcmp( pSub->GetName(), "preview" ) )
++		{
++			m_pPreview = pSub;
++		}
++	}
++}
++
+ CCharacterSubModel::~CCharacterSubModel()
+ {
+ }
+@@ -248,7 +263,8 @@ void CCharacterSubModel::CreateModelList()
+ 
+ 	for ( KeyValues *pModel = pManifest->GetFirstSubKey(); pModel; pModel = pModel->GetNextKey() )
+ 	{
+-		int itemID = m_pModelList->AddItem( pModel->GetString( "label", "ERROR STRING" ), pModel );
++		const char *pszLabel = pModel->GetString( "label", "ERROR STRING" );
++		int itemID = m_pModelList->AddItem( pszLabel, pModel );
+ 
+ 		CCharacterModel model( m_pModelList->GetItemUserData( itemID ) );
+ 		if ( model.m_pKv )
+@@ -267,9 +283,9 @@ void CCharacterSubModel::CreateSkinList()
+ 
+ void CCharacterSubModel::CreateColorPickers()
+ {
+-	m_pColorPickers[0] = new CCharacterColorPickerButton( this, "PrimaryPicker", CCharacter::CHARACTER_COLOR_PRIMARY );
+-	m_pColorPickers[1] = new CCharacterColorPickerButton( this, "SecondaryPicker", CCharacter::CHARACTER_COLOR_SECONDARY );
+-	m_pColorPickers[2] = new CCharacterColorPickerButton( this, "TertiaryPicker", CCharacter::CHARACTER_COLOR_TERTIARY );
++	m_pColorPickers[0] = new CCharacterColorPickerButton( CCharacter::CHARACTER_COLOR_PRIMARY, this, "PrimaryPicker" );
++	m_pColorPickers[1] = new CCharacterColorPickerButton( CCharacter::CHARACTER_COLOR_SECONDARY, this, "SecondaryPicker" );
++	m_pColorPickers[2] = new CCharacterColorPickerButton( CCharacter::CHARACTER_COLOR_TERTIARY, this, "TertiaryPicker" );
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -410,7 +426,8 @@ void CCharacterSubModel::SetSkin( CCharacterSkin &skin, bool bSelect )
+ 		UpdateBodygroups( nSkin );
+ 	}
+ 
+-	GetActiveCharacter().SetSkin( nSkin );
++	CCharacter character = GetActiveCharacter();
++	character.SetSkin( nSkin );
+ 
+ 	if ( bSelect )
+ 	{
+diff --git a/gameui/CharacterSubModel.h b/gameui/CharacterSubModel.h
+index fc2e1343b..a80c9f212 100644
+--- a/gameui/CharacterSubModel.h
++++ b/gameui/CharacterSubModel.h
+@@ -29,18 +29,11 @@ class CCharacterModel
+ public:
+ 	CCharacterModel( KeyValues *pKv ) : m_pKv( pKv )
+ 	{
+-		if ( !m_pKv )
+-			return;
+-
+-		for ( KeyValues *pSub = m_pKv->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextKey() )
+-		{
+-			if ( !V_strcmp( pSub->GetName(), "preview" ) )
+-			{
+-				m_pPreview = pSub;
+-			}
+-		}
++		FindPreview();
+ 	}
+ 
++	void FindPreview();
++
+ 	const char *GetName() { return m_pKv ? m_pKv->GetName() : "mp_scientist_hev"; }
+ 	const char *GetModel() { return m_pKv ? m_pKv->GetString( "model", "models/error.mdl" ) : "models/error.mdl"; }
+ 	int GetComboBoxId() { return m_pKv ? m_pKv->GetInt( "_combobox_id" ) : 0; }
+diff --git a/gameui/CharacterSubTab.h b/gameui/CharacterSubTab.h
+index 3dccddd95..dab2458d3 100644
+--- a/gameui/CharacterSubTab.h
++++ b/gameui/CharacterSubTab.h
+@@ -22,7 +22,7 @@ class CCharacterSubTab : public vgui::PropertyPage
+ 	DECLARE_CLASS_SIMPLE( CCharacterSubTab, vgui::PropertyPage );
+ 
+ public:
+-	CCharacterSubTab( vgui::Panel *parent ) : BaseClass( parent, NULL ) {}
++	CCharacterSubTab( vgui::Panel *parent, const char *panelName = NULL ) : BaseClass( parent, panelName ) {}
+ 
+ 	virtual bool HasUserConfigSettings() { return true; }
+ 

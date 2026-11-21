@@ -1,0 +1,38 @@
+diff --git a/game/shared/bms/bms_gamemovement.cpp b/game/shared/bms/bms_gamemovement.cpp
+index a0f67ac8d..e200e6845 100644
+--- a/game/shared/bms/bms_gamemovement.cpp
++++ b/game/shared/bms/bms_gamemovement.cpp
+@@ -493,11 +493,10 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
+ 		return false;
+ 	}
+ 
+-	Vector vecDir;
+-	VectorCopy( mv->m_vecVelocity, vecDir );
++	Vector vecDir = mv->m_vecVelocity;
+ 	if ( dev_I_believe_I_can_FLY.GetBool() )
+ 	{
+-		VectorCopy( m_vecForward, vecDir );
++		vecDir = m_vecForward;
+ 	}
+ 	else
+ 	{
+@@ -516,9 +515,7 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
+ 		}
+ 	}
+ 
+-	float flSpeed = sv_long_jump_horizontal_speed.GetFloat();
+-	VectorNormalize( vecDir );
+-	mv->m_vecVelocity += vecDir * flSpeed;
++	mv->m_vecVelocity += vecDir.Normalized() * sv_long_jump_horizontal_speed.GetFloat();
+ 	mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_long_jump_height.GetFloat() );
+ 
+ 	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+@@ -532,7 +529,7 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
+ 
+ 	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.LongJump" );
+ 
+-	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana -= flManaCost;
++	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana - flManaCost;
+ 	Msg( "JumpMana2 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
+ 
+ 	return true;
