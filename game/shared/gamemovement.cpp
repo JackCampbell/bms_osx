@@ -1796,7 +1796,7 @@ void CGameMovement::Friction( void )
 		drop += control*friction*gpGlobals->frametime;
 	}
 
-	if ( player->m_Local.m_bDucked )
+	if ( player->IsDucked() )
 	{
 		float flCrouchSpeed = sv_speed_run.GetFloat() * sv_speed_crouch_crop.GetFloat();
 		if ( speed > flCrouchSpeed + 1.0f )
@@ -1804,7 +1804,7 @@ void CGameMovement::Friction( void )
 			ConVarRef sv_slide_momentum_factor( "sv_slide_momentum_factor", false );
 			float flMomentumFactor = sv_slide_momentum_factor.GetFloat();
 			float flSlideFactor = RemapVal( speed, flCrouchSpeed, sv_speed_sprint.GetFloat(), 2.0f, flMomentumFactor );
-			flSlideFactor = MAX( flSlideFactor, flMomentumFactor );
+			flSlideFactor = MAX( flMomentumFactor, flSlideFactor );
 			drop *= log2f( flSlideFactor );
 		}
 	}
@@ -2006,7 +2006,7 @@ void CGameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
 	{
 		if ( !player->GetGroundEntity() || !( player->GetGroundEntity()->GetFlags() & FL_CONVEYOR ) )
 		{
-			accelspeed = Min( accelspeed, sv_accelerate_cap.GetFloat() );
+			accelspeed = std::min( accelspeed, sv_accelerate_cap.GetFloat() );
 		}
 	}
 #line 1973
@@ -2130,7 +2130,7 @@ void CGameMovement::WalkMove( void )
 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
 
 	// Additional max speed clamp to keep us from going faster than allowed while turning
-	if ( !player->m_Local.m_bDucked && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+	if ( !player->IsDucked() && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
 	{
 		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
 		mv->m_vecVelocity *= fRatio;
@@ -2529,7 +2529,7 @@ void CGameMovement::FullNoClipMove( float factor, float maxacceleration )
 //-----------------------------------------------------------------------------
 void CGameMovement::PlaySwimSound()
 {
-	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() > WL_Feet )
+	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() >= WL_Waist )
 	{
 		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
 	}
@@ -4652,7 +4652,7 @@ void CGameMovement::Duck( void )
 		// DUCK
 		if ( ( mv->m_nButtons & IN_DUCK ) || bDuckJump )
 		{
-			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag )
+			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag == true )
 			{
 				// Invert time if pressed again before fully unducked
 				float unduckMilliseconds = 1000.0f * TIME_TO_UNDUCK;
@@ -4666,7 +4666,7 @@ void CGameMovement::Duck( void )
 			}
 			player->m_Local.m_bDuckFlag = false;
 			// Have the duck button pressed, but the player currently isn't in the duck position.
-			if ( ( buttonsPressed & IN_DUCK ) && !bDuckJump && !bInDuck && !bDuckJumpTime )
+			if ( ( buttonsPressed & IN_DUCK ) && !bInDuck && !bDuckJump && !bDuckJumpTime )
 			{
 				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
 				player->m_Local.m_bDucking = true;

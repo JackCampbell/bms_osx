@@ -15,6 +15,7 @@
 	#include "enginesprite.h"
 	#include "iclientmode.h"
 	#include "c_baseviewmodel.h"
+	#include "bms_viewrender.h"
 #	ifdef PORTAL
 		#include "c_prop_portal.h"
 #	endif //ifdef PORTAL
@@ -757,6 +758,11 @@ int CSprite::DrawModel( int flags )
 	//See if we should draw
 	if ( !IsVisible() || ( m_bReadyToDraw == false ) )
 		return 0;
+
+#ifdef CLIENT_DLL
+	if ( GetBlackMesaViewRender()->IsScopeZoomed() == true )
+		return 0;
+#endif
 
 #ifdef PORTAL
 	if ( ( !g_pPortalRender->IsRenderingPortal() && !m_bDrawInMainRender ) || 

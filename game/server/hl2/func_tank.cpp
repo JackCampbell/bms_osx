@@ -1831,7 +1831,8 @@ bool CFuncTank::RotateTankToAngles( const QAngle &angles, float *pDistX, float *
 	vecAngVel.x = clamp( vecAngVel.x, -m_pitchRate, m_pitchRate );
 
 	// How exciting! We're done
-	if ( m_yawRange * 0.5f > fabs( flActualYaw ) || m_yawRange * 0.5f > fabs( UTIL_AngleDistance( GetLocalAngles().y, 0 ) ) )
+	float flHalfYawRange = m_yawRange * 0.5f;
+	if ( flHalfYawRange > fabs( flActualYaw ) || flHalfYawRange > fabs( UTIL_AngleDistance( GetLocalAngles().y, 0 ) ) )
 	{
 		SetLocalAngularVelocity( vecAngVel );
 	}

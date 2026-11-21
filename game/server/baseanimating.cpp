@@ -3485,7 +3485,7 @@ void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 		switch ( sv_ignite_light_mode.GetInt() )
 		{
 		case 1:
-			if ( pNPC && bIsNPC && pNPC->Classify() == CLASS_HUMAN_MILITARY )
+			if ( bIsNPC && pNPC && pNPC->Classify() == CLASS_HUMAN_MILITARY )
 			{
 				pFlame->AddEffects( EF_BRIGHTLIGHT );
 			}
@@ -3720,7 +3720,7 @@ void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTar
 	CEffectData data;
 	data.m_nDamageType = pSource->entindex();
 	data.m_nEntIndex = pTarget->entindex();
-	data.m_nMaterial = bClone;
+	data.m_nMaterial = bClone ? 1 : 0;
 	DispatchEffect( "DetailModelFxClone", data );
 
 	pSource->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
@@ -3730,14 +3730,15 @@ void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTar
 
 void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
 {
-	if ( gpGlobals->curtime > pEntity->m_flNextDetailFx )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime > pEntity->m_flNextDetailFx )
 	{
 		pEntity->m_nLastDetailFX = nType;
-		pEntity->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+		pEntity->m_flNextDetailFx = flCurTime + 1.0f;
 
 		CEffectData data;
-		data.m_nEntIndex = pEntity->entindex();
 		data.m_nMaterial = nType;
+		data.m_nEntIndex = pEntity->entindex();
 		DispatchEffect( "DetailModelFx", data );
 	}
 #line 3689

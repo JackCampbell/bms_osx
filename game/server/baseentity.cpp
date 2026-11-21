@@ -764,11 +764,21 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
 		}
 		else if ( FClassnameIs( this, "newlight_point" ) || FClassnameIs( this, "newlight_spot" ) )
 		{
+#ifdef _MSC_VER
+			{
+				Vector vecMins, vecMaxs;
+				CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+				Vector center = 0.5f * (vecMins + vecMaxs);
+				Vector extents = vecMaxs - center;
+				NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+			}
+#else
 			Vector vecMins, vecMaxs;
 			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
 			Vector center = 0.5f * (vecMins + vecMaxs);
 			Vector extents = vecMaxs - center;
 			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+#endif
 
 			Vector vecOrigin = GetAbsOrigin();
 			Vector vecSize;
@@ -1602,6 +1612,10 @@ int CBaseEntity::VPhysicsTakeDamage( const CTakeDamageInfo &info )
 	{
 		Vector force = info.GetDamageForce();
 		Vector offset = info.GetDamagePosition();
+#ifdef _MSC_VER
+		if ( force.IsZero() )
+			return 1;
+#endif
 
 		// If you hit this assert, you've called TakeDamage with a damage type that requires a physics damage
 		// force & position without specifying one or both of them. Decide whether your damage that's causing 

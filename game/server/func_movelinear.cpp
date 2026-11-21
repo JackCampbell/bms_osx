@@ -387,7 +387,7 @@ void CFuncMoveLinear::InputSetSpeed( inputdata_t &inputdata )
 		else
 		{
 			m_flSpeed = 1.0f;
-			LinearMove( GetLocalOrigin(), 1.0f );
+			LinearMove( GetLocalOrigin(), m_flSpeed );
 		}
 	}
 }

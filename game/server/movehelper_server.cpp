@@ -362,7 +362,8 @@ void CMoveHelperServer::Con_NPrintf( int idx, char const* pFormat, ...)
 bool CMoveHelperServer::PlayerFallingDamage( void )
 {
 	extern ConVar sv_falldamagescale;
-	float flFallDamage = g_pGameRules->FlPlayerFallDamage( m_pHostPlayer ) * sv_falldamagescale.GetFloat();
+	float flFallDamage = g_pGameRules->FlPlayerFallDamage( m_pHostPlayer );
+	flFallDamage *= sv_falldamagescale.GetFloat();
 #line 363
 	if ( flFallDamage > 0 )
 	{

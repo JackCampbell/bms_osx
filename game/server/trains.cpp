@@ -941,7 +941,7 @@ void CFuncTrain::Next( void )
 	if ( m_hCurrentTarget && m_hCurrentTarget->m_flSpeed != 0 )
 	{
         m_flSpeed = m_hCurrentTarget->m_flSpeed;
-		DevMsg( 2, "Train %s speed to %4.2f\n", GetDebugName(), m_flSpeed );
+		DevMsg( 2, "Train %s speed to %4.2f\n", GetDebugName(), m_flSpeed.Get() );
 	}
 
 	// Keep track of this since path corners change our target for us
@@ -1584,8 +1584,8 @@ void CFuncTrackTrain::InputTeleportToPathTrack( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CFuncTrackTrain::SetSpeed( float flSpeed, bool bAccel /*= false */  )
 {
- 	m_flUnmodifiedDesiredSpeed = flSpeed;
 	m_bAccelToSpeed = bAccel;
+ 	m_flUnmodifiedDesiredSpeed = flSpeed;
 	float flOldSpeed = m_flSpeed;
 	m_flDesiredSpeed = flSpeed;
 
