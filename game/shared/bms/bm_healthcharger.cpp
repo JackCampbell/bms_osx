@@ -63,7 +63,11 @@ bool CItem_HealthCharger::ChargeEntity( CBaseEntity *pEntity )
 	CBasePlayer *pPlayer = ToBasePlayer( pEntity );
 	if ( pPlayer && pPlayer->GetHealth() < pPlayer->GetMaxHealth() )
 	{
+#ifdef _MSC_VER
+		float flAmount = sk_charger_health_rate.GetFloat() * m_flChargeRate * 0.5f;
+#else
 		float flAmount = m_flChargeRate * 0.5f * sk_charger_health_rate.GetFloat();
+#endif
 		ChargeDecrement( flAmount );
 
 		m_flPartialCharge += flAmount;

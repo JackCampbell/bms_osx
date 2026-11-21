@@ -292,7 +292,9 @@ void CBlackMesaBaseDetonator::Detonate( void )
 
 	if ( m_flShakeAmplitude )
 	{
-		UTIL_ScreenShake( GetAbsOrigin(), m_flShakeAmplitude, 150.0, 1.0, m_flShakeRadius, SHAKE_START );
+		float flRad = m_flShakeRadius;
+		float flAmp = m_flShakeAmplitude;
+		UTIL_ScreenShake( GetAbsOrigin(), flAmp, 150.0f, 1.0f, flRad, SHAKE_START );
 	}
 }
 
