@@ -398,12 +398,9 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 {
 	CBaseCombatCharacter *pThrower = GetThrower();
-	if ( pThrower && pThrower->IsNPC() && pThrower->GetEnemy() )
+	if ( pThrower && pThrower->IsNPC() && pThrower->GetEnemy() && pThrower->FInViewCone( pThrower->GetEnemy() ) && pThrower->FVisible( pThrower->GetEnemy(), MASK_BLOCKLOS ) )
 	{
-		if ( pThrower->FInViewCone( pThrower->GetEnemy() ) && pThrower->FVisible( pThrower->GetEnemy(), MASK_BLOCKLOS ) )
-		{
-			return pThrower->GetEnemy();
-		}
+		return pThrower->GetEnemy();
 	}
 
 	CUtlVector< EHANDLE > candidates;
