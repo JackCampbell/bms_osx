@@ -59,9 +59,9 @@ public:
 
 	void ThinkBurn( void )
 	{
-		float flBurnTime = m_fBurnTime;
 		float flFrameTime = gpGlobals->frametime;
 		m_fBurnTimeToDie -= flFrameTime;
+		float flBurnFactor = 1.0f - m_fBurnTimeToDie / m_fBurnTime;
 		if ( m_fBurnTimeToDie < -0.001f )
 		{
 			m_OnBurningComplete.FireOutput( this, this );
@@ -70,7 +70,6 @@ public:
 			return;
 		}
 
-		float flBurnFactor = 1.0f - m_fBurnTimeToDie / flBurnTime;
 		SetNextThink( gpGlobals->curtime + flFrameTime );
 		m_fBurnFactor = flBurnFactor;
 		SetPlaybackRate( 1.0f );
