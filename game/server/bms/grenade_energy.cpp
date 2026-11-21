@@ -170,6 +170,7 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 		m_flTrackAcceleration = sk_detenator_energy_track_acceleration.GetFloat() * 0.5f;
 		m_flTrackDrag = 0.9375f;
 		m_flTrackMaxSpeed = sk_detenator_energy_max_speed.GetFloat() * 0.25f;
+		m_flTrackMinDistance = sk_detenator_energy_plr_commit_radius.GetFloat();
 	}
 	else
 	{
@@ -178,9 +179,9 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
 		m_flTrackAcceleration = sk_detenator_energy_track_acceleration.GetFloat();
 		m_flTrackDrag = sk_detenator_energy_track_drag.GetFloat();
 		m_flTrackMaxSpeed = sk_detenator_energy_max_speed.GetFloat();
+		m_flTrackMinDistance = sk_detenator_energy_plr_commit_radius.GetFloat();
 	}
 
-	m_flTrackMinDistance = sk_detenator_energy_plr_commit_radius.GetFloat();
 	m_flAIWarnRadius = 0.0f;
 	m_flAIWarnTime = 0.0f;
 	SetTouch( &CGrenade_Energy::EnergyTouch );
@@ -217,6 +218,16 @@ void CGrenade_Energy::OnRestore( void )
 
 inline void CGrenade_Energy::InitAssociatedEffects( void )
 {
+#ifdef _MSC_VER
+	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE || GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+	{
+		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
+	}
+	else
+	{
+		DispatchParticleEffect( "grenade_energy_trail", PATTACH_ABSORIGIN_FOLLOW, this );
+	}
+#else
 	switch ( GetDetenatorID() )
 	{
 	case DETENATOR_ELECTRIC_BALL_LARGE:
@@ -229,6 +240,7 @@ inline void CGrenade_Energy::InitAssociatedEffects( void )
 		DispatchParticleEffect( "grenade_energy_trail", PATTACH_ABSORIGIN_FOLLOW, this );
 		break;
 	}
+#endif
 
 	EmitSound( "npc_sounds_alien_controller.Grenade.Loop" );
 }
