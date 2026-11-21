@@ -1,0 +1,126 @@
+diff --git a/engine/disp_interface.cpp b/engine/disp_interface.cpp
+index f400ea94b..92c03b2eb 100644
+--- a/engine/disp_interface.cpp
++++ b/engine/disp_interface.cpp
+@@ -587,10 +587,17 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
+ 
+ 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
+ 	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
+-	int nLightmapMode = 2;
+-	if ( DepthMode != DEPTH_MODE_NORMAL || nFullbright == 1 )
++	int nLightmapMode;
++	if ( nFullbright == 1 || DepthMode != DEPTH_MODE_NORMAL )
+ 	{
+-		nLightmapMode = ( DepthMode == DEPTH_MODE_NORMAL ) ? 1 : 0;
++		int mode = 1;
++		if ( DepthMode != DEPTH_MODE_NORMAL )
++			mode = 0;
++		nLightmapMode = mode;
++	}
++	else
++	{
++		nLightmapMode = 2;
+ 	}
+ 
+ 	for( int iGroup=0; iGroup < nDispGroupsSize; iGroup++ )
+diff --git a/engine/startupscreen.cpp b/engine/startupscreen.cpp
+index 69bd3a8db..7947eee11 100644
+--- a/engine/startupscreen.cpp
++++ b/engine/startupscreen.cpp
+@@ -68,15 +68,18 @@ static void GetLayerPosition( KeyValues *pLayer, int nScreenWide, int nScreenTal
+ //-----------------------------------------------------------------------------
+ static bool IsFileInGameDirectory( const char *pszFile )
+ {
++	if ( !g_pFullFileSystem->FileExists( pszFile, "GAME" ) )
++		return false;
++
+ 	char szFullPath[MAX_PATH];
+ 	if ( !g_pFullFileSystem->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
+ 		return false;
+ 
+ 	char szGameDir[MAX_PATH];
+ 	V_strncpy( szGameDir, com_gamedir, sizeof( szGameDir ) );
+-	V_FixSlashes( szGameDir, '/' );
++	V_FixSlashes( szGameDir );
+ 	V_StripTrailingSlash( szGameDir );
+-	V_FixSlashes( szFullPath, '/' );
++	V_FixSlashes( szFullPath );
+ 
+ 	int nLen = V_strlen( szGameDir );
+ 	return nLen > 0 && !V_strnicmp( szFullPath, szGameDir, nLen ) && ( szFullPath[nLen] == '\\' || szFullPath[nLen] == '/' );
+@@ -284,14 +287,9 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
+ // Purpose: Was the startup screen or one of its images replaced by loose files?
+ //          Then the classic startup image is used.
+ //-----------------------------------------------------------------------------
+-static bool IsLooseFileInGameDir( const char *pszFile )
+-{
+-	return g_pFullFileSystem->FileExists( pszFile, "GAME" ) && IsFileInGameDirectory( pszFile );
+-}
+-
+ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
+ {
+-	if ( IsLooseFileInGameDir( STARTUP_SCREEN_FILE ) )
++	if ( IsFileInGameDirectory( STARTUP_SCREEN_FILE ) )
+ 		return false;
+ 
+ 	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
+@@ -304,16 +302,16 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
+ 		char szTexture[MAX_PATH];
+ 		V_snprintf( szTexture, sizeof( szTexture ), "materials/%s.vtf", pLayer->GetString( "image", "" ) );
+ 
+-		if ( IsLooseFileInGameDir( szMaterial ) || IsLooseFileInGameDir( szTexture ) )
++		if ( IsFileInGameDirectory( szMaterial ) || IsFileInGameDirectory( szTexture ) )
+ 			return false;
+ 	}
+ 
+-	if ( IsLooseFileInGameDir( "materials/console/startup.vtf" ) )
++	if ( IsFileInGameDirectory( "materials/console/startup.vtf" ) )
++		return true;
++	if ( IsFileInGameDirectory( "materials/console/startup_widescreen.vtf" ) )
+ 		return true;
+-	if ( IsLooseFileInGameDir( "materials/console/startup_widescreen.vtf" ) )
++	if ( IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" ) )
+ 		return true;
+-	if ( g_pFullFileSystem->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) )
+-		return IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" );
+ 	return false;
+ }
+ 
+diff --git a/engine/staticpropmgr.cpp b/engine/staticpropmgr.cpp
+index 1097d7c61..881257a32 100644
+--- a/engine/staticpropmgr.cpp
++++ b/engine/staticpropmgr.cpp
+@@ -1317,24 +1317,24 @@ void CStaticPropMgr::UpdatePropVisibility( int nIndex, int nVisible )
+ 	for ( int i = 0; i < nCount; ++i )
+ 	{
+ 		CStaticProp &prop = m_StaticProps[i];
+-		if ( prop.LeafCount() == 0 )
++		if ( prop.LeafCount() )
+ 		{
+-			prop.CleanUpRenderHandle();
+-		}
+-		else
+-		{
+-			if ( prop.RenderHandle() == INVALID_CLIENT_RENDER_HANDLE )
++			if ( prop.RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+ 			{
+-				clientleafsystem->CreateRenderableHandle( &prop, true );
+-				ClientRenderHandle_t handle = prop.RenderHandle();
+-				clientleafsystem->AddRenderableToLeaves( handle, prop.LeafCount(), (unsigned short*)&m_StaticPropLeaves[prop.FirstLeaf()] );
+ 				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
+ 			}
+ 			else
+ 			{
++				clientleafsystem->CreateRenderableHandle( &prop, true );
++				ClientRenderHandle_t handle = prop.RenderHandle();
++				clientleafsystem->AddRenderableToLeaves( handle, prop.LeafCount(), (unsigned short*)&m_StaticPropLeaves[prop.FirstLeaf()] );
+ 				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
+ 			}
+ 		}
++		else
++		{
++			prop.CleanUpRenderHandle();
++		}
+ 	}
+ #endif
+ }

@@ -1,0 +1,78 @@
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 064be891b..d0ff015ec 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -3905,7 +3905,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
+ 	CUtlVector< SDroppedAmmo > ammo;
+ 	ammo.AddMultipleToTail( AMMO_MAX );
+ 
+-	for ( int i = 1; i < AMMO_MAX; i++ )
++	for ( int i = 1; i <= AMMO_MAX - 1; i++ )
+ 	{
+ 		ammo[i].m_iAmount = GetAmmoCount( i );
+ 		ammo[i].m_iAmmoType = i;
+@@ -3923,7 +3923,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
+ 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip1 > 0 )
+ 			{
+ 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
+-				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
++				ammo[iAmmoType].m_iAmount = min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+ 			}
+ 		}
+ 
+@@ -3933,7 +3933,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
+ 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip2 > 0 )
+ 			{
+ 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
+-				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
++				ammo[iAmmoType].m_iAmount = min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+ 			}
+ 		}
+ 	}
+diff --git a/game/server/bms/func_bm_tracktrain.cpp b/game/server/bms/func_bm_tracktrain.cpp
+index 55aeeb584..da09cf4ff 100644
+--- a/game/server/bms/func_bm_tracktrain.cpp
++++ b/game/server/bms/func_bm_tracktrain.cpp
+@@ -104,10 +104,9 @@ void CBMS_FuncTrackTrain::InputEnableControls( inputdata_t &inputdata )
+ {
+ 	RemoveSpawnFlags( SF_TRACKTRAIN_NOCONTROL );
+ 
+-	CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
+-	if ( pListener )
++	if ( dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() ) )
+ 	{
+-		pListener->OnControlChangeState( true );
++		dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() )->OnControlChangeState( true );
+ 	}
+ }
+ 
+@@ -115,10 +114,9 @@ void CBMS_FuncTrackTrain::InputDisableControls( inputdata_t &inputdata )
+ {
+ 	AddSpawnFlags( SF_TRACKTRAIN_NOCONTROL );
+ 
+-	CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
+-	if ( pListener )
++	if ( dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() ) )
+ 	{
+-		pListener->OnControlChangeState( false );
++		dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() )->OnControlChangeState( false );
+ 	}
+ }
+ 
+diff --git a/game/server/bms/prop_flare.cpp b/game/server/bms/prop_flare.cpp
+index 98f31ce77..159bc9dd0 100644
+--- a/game/server/bms/prop_flare.cpp
++++ b/game/server/bms/prop_flare.cpp
+@@ -92,10 +92,9 @@ public:
+ 
+ 		pAnimating->Ignite( 30.0f, true, 0.0f, false );
+ 
+-		CBaseEntity *pActivator = m_hActivator.Get();
+-		if ( pActivator )
++		if ( m_hActivator.Get() )
+ 		{
+-			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", pActivator->GetClassname() ) );
++			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", m_hActivator->GetClassname() ) );
+ 		}
+ 	}
+ 
