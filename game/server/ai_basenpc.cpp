@@ -6844,7 +6844,7 @@ void CAI_BaseNPC::NPCInit ( void )
 	// Only give weapon of allowed to have one
 	if (CapabilitiesGet() & bits_CAP_USE_WEAPONS)
 	{	// Does this npc spawn with a weapon
-		if ( m_spawnEquipment != NULL_STRING && strcmp(STRING(m_spawnEquipment), "Default") && strcmp(STRING(m_spawnEquipment), "0"))
+		if ( m_spawnEquipment != NULL_STRING && Q_strcmp(STRING(m_spawnEquipment), "Default") && Q_strcmp(STRING(m_spawnEquipment), "0"))
 		{
 			CBaseCombatWeapon *pWeapon = Weapon_Create( STRING(m_spawnEquipment) );
 			if ( pWeapon )
