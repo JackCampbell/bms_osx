@@ -8871,7 +8871,11 @@ void CAI_BaseNPC::DrawDebugGeometryOverlays(void)
 						(eMemory->vLastKnownLocation - npcEnemy->GetAbsOrigin()).Length()<10 )
 					{
 						Vector vEnemyFacing = npcEnemy->BodyDirection2D( );
+#ifdef _MSC_VER
+						Vector eyePos = vEnemyFacing*10.0 + npcEnemy->EyePosition();
+#else
 						Vector eyePos = npcEnemy->EyePosition() + vEnemyFacing*10.0;
+#endif
 						Vector upVec	= Vector(0,0,2);
 						Vector sideVec;
 						CrossProduct( vEnemyFacing, upVec, sideVec);
