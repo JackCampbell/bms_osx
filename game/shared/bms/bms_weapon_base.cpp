@@ -1369,37 +1369,41 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 			return;
 		}
 	}
-	else if ( pEvent->event == 3110 )
-	{
-		if ( sv_reload_point_enabled.GetBool() )
-		{
-			bool bValid = false;
-			switch ( GetWeaponID() )
-			{
-			case WEAPON_357:
-			case WEAPON_CROSSBOW:
-			case WEAPON_GLOCK:
-			case WEAPON_MP5:
-				bValid = true;
-				break;
-			default:
-				break;
-			}
-
-			if ( bValid )
-			{
-				FinishReload();
-				m_flNextPrimaryAttack = gpGlobals->curtime;
-				m_flNextSecondaryAttack = gpGlobals->curtime;
-				m_bInReload = false;
-				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
-				pPlayer->m_flNextAttack = gpGlobals->curtime;
-			}
-		}
-	}
 	else
 	{
-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		switch ( pEvent->event )
+		{
+		default:
+			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+			break;
+		case 3110:
+			if ( sv_reload_point_enabled.GetBool() )
+			{
+				bool bValid = false;
+				switch ( GetWeaponID() )
+				{
+				case WEAPON_357:
+				case WEAPON_CROSSBOW:
+				case WEAPON_GLOCK:
+				case WEAPON_MP5:
+					bValid = true;
+					break;
+				default:
+					break;
+				}
+
+				if ( bValid )
+				{
+					FinishReload();
+					m_flNextPrimaryAttack = gpGlobals->curtime;
+					m_flNextSecondaryAttack = gpGlobals->curtime;
+					m_bInReload = false;
+					CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
+					pPlayer->SetNextAttack( gpGlobals->curtime );
+				}
+			}
+			break;
+		}
 	}
 #line 1375
 }
