@@ -12,7 +12,7 @@
 
 #include "steam/steam_api.h"
 
-inline EUniverse BMS_GetSteamUniverse()
+FORCEINLINE EUniverse BMS_GetSteamUniverse()
 {
 	if ( !steamapicontext || !steamapicontext->SteamUtils() )
 		return k_EUniverseInvalid;

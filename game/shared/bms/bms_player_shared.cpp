@@ -684,6 +684,20 @@ void CBlackMesaPlayer::SimulateSprint( void )
 
 	if ( g_pGameRules->IsMultiplayer() || sv_always_run.GetBool() )
 	{
+#ifdef _MSC_VER
+		if ( m_bIsWalking && !( m_nButtons & IN_SPEED ) )
+		{
+			StopWalking();
+		}
+		else if ( !m_bIsWalking && ( m_nButtons & IN_SPEED ) && !( m_nButtons & IN_DUCK ) )
+		{
+			StartWalking();
+		}
+		else if ( !m_bIsWalking )
+		{
+			SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		}
+#else
 		if ( !m_bIsWalking )
 		{
 			if ( ( m_nButtons & ( IN_SPEED | IN_DUCK ) ) == IN_SPEED )
@@ -695,6 +709,7 @@ void CBlackMesaPlayer::SimulateSprint( void )
 		{
 			StopWalking();
 		}
+#endif
 		return;
 	}
 

@@ -556,7 +556,15 @@ void CBlackMesaMusicTrackManager::LevelShutdownPostEntity()
 		}
 	}
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < m_Operators.Count(); i++ )
+	{
+		delete m_Operators[i];
+	}
+	m_Operators.Purge();
+#else
 	m_Operators.PurgeAndDeleteElements();
+#endif
 	m_ActiveTracks.Purge();
 	m_Tracks.Purge();
 	m_Requests.Purge();

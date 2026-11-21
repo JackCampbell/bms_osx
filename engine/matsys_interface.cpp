@@ -271,7 +271,7 @@ static const char *s_pRegistryConVars[] =
 	#define USE_VIDEOCONFIG_FILE 1
 #else
 	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig.cfg"
-	#define USE_VIDEOCONFIG_FILE 0
+	#define USE_VIDEOCONFIG_FILE 1
 #endif
 
 #if USE_VIDEOCONFIG_FILE

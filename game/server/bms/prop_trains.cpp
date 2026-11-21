@@ -331,8 +331,7 @@ public:
 
 	void InputClearParent( inputdata_t &inputdata )
 	{
-		CBaseEntity *pParent = GetParent();
-		if ( pParent && pParent == m_hTrain )
+		if ( GetParent() && m_hTrain == GetParent() )
 		{
 			CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( CreateEntityByName( "prop_physics" ) );
 			if ( pProp )
