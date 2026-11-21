@@ -4579,7 +4579,7 @@ bool CNPC_Nihilanth::TelePropGatherNodes( void )
 			criteria.SetFlag( 0 );
 
 			CUtlVector<CAI_Hint *> hintList;
-			int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+			int nCount = CAI_HintManager::FindAllHints( this, criteria, &hintList );
 			for ( int i = 0; i < nCount; i++ )
 			{
 				m_TelePropData.listNodes.AddToTail( hintList[i]->GetAbsOrigin() );
@@ -4604,7 +4604,7 @@ bool CNPC_Nihilanth::TelePropGatherNodes( void )
 			criteria.SetFlag( 0 );
 
 			CUtlVector<CAI_Hint *> hintList;
-			int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+			int nCount = CAI_HintManager::FindAllHints( this, criteria, &hintList );
 			for ( int i = 0; i < nCount; i++ )
 			{
 				m_TelePropData.listNodesOnFace.AddToTail( hintList[i]->GetAbsOrigin() );
@@ -4837,7 +4837,7 @@ bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
 	criteria.AddIncludePosition( vecCenter, flRadius );
 
 	CUtlVector<CAI_Hint *> hintList;
-	int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+	int nCount = CAI_HintManager::FindAllHints( this, criteria, &hintList );
 	for ( int i = 0; i < nCount; i++ )
 	{
 		if ( hintList[i]->GetAbsOrigin().z < -450.0f )
@@ -4873,7 +4873,7 @@ bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 	criteria.AddIncludePosition( vecCenter, flRadius );
 
 	CUtlVector<CAI_Hint *> hintList;
-	int nCount = CAI_HintManager::FindAllHints( this, GetAbsOrigin(), criteria, &hintList );
+	int nCount = CAI_HintManager::FindAllHints( this, criteria, &hintList );
 	for ( int i = 0; i < nCount; i++ )
 	{
 		if ( hintList[i]->GetAbsOrigin().z > -300.0f )
