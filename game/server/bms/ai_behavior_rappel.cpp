@@ -321,19 +321,14 @@ int CAI_RappelBehavior::SelectSchedule()
 	if ( HasCondition( COND_BEGIN_RAPPEL ) )
 	{
 		m_bWaitingToRappel = false;
-		return SCHED_RAPPEL;
 	}
 
 	if ( m_bWaitingToRappel )
 	{
 		return SCHED_RAPPEL_WAIT;
 	}
-	else
-	{
-		return SCHED_RAPPEL;
-	}
-	
-	return BaseClass::SelectSchedule();
+
+	return SCHED_RAPPEL;
 }
 
 //-----------------------------------------------------------------------------
