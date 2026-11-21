@@ -3,7 +3,7 @@
 # linux/fnmatch_named.py's strict_exact()), GameUI coverage including the vgui_controls and
 # matsys_controls objects linked into GameUI (taken read-only from bms-ui-r2's last build, REF), and
 # per-TU coverage of the BaseModUI range (gbm_range.py).
-# usage: [MAPVER=r3e|r3d|r3c|r3b|r3|r2] [FNFLAGS=--no-strict] gbm_metric.sh <var>
+# usage: [MAPVER=r3g|r3f|r3e|r3d|r3c|r3b|r3|r2] [FNFLAGS=--no-strict] gbm_metric.sh <var>
 HERE=$(cd "$(dirname "$0")" && pwd)
 L=$(cd "$HERE/../../../.." && pwd)
 V=$1
@@ -11,7 +11,7 @@ PY=$L/devtools/bytematch/.venv-bms/bin/python
 UI=$L/devtools/bytematch/bms/ui
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so
 OUT=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
-MAPVER=${MAPVER:-r3e}
+MAPVER=${MAPVER:-r3g}
 if [ "$MAPVER" = r2 ]; then
   export MAPS=$OUT
 else
@@ -33,7 +33,8 @@ cat "$RES/${V}_GameUI.out"
 "$PY" "$UI/summarize.py" "$RES/${V}_GameUI.json" "$RES/${V}_GameUI_hi.json" | tail -2
 for n in "controls:vgui2/vgui_controls" "matsys_controls:vgui2/matsys_controls"; do
   out=$RES/ref_${n%%:*}_in_GameUI_$TAG.json
-  [ -f "$out" ] || "$PY" "$HERE/gbm_fnmatch.py" --quiet $FNFLAGS --retail-map "$MAP" --json "$out" "$R" "$REF/${n#*:}/obj_ui10" > /dev/null
+  refdir=$(ls -td "$REF/${n#*:}"/obj_ui* 2>/dev/null | head -1)
+  [ -f "$out" ] || [ -z "$refdir" ] || "$PY" "$HERE/gbm_fnmatch.py" --quiet $FNFLAGS --retail-map "$MAP" --json "$out" "$R" "$refdir" > /dev/null
 done
 printf 'GameUI own        '; "$PY" "$UI/coverage.py" GameUI "$RES/${V}_GameUI.json" | sed 's/^GameUI: //'
 printf 'GameUI + controls '; "$PY" "$UI/coverage.py" GameUI "$RES/${V}_GameUI.json" "$RES/ref_controls_in_GameUI_$TAG.json" "$RES/ref_matsys_controls_in_GameUI_$TAG.json" | sed 's/^GameUI: //'

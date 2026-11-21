@@ -4,6 +4,7 @@
 //
 //=============================================================================//
 
+#include "KeyValues.h"
 #include "HybridButton.h"
 #include "FlyoutMenu.h"
 #include "BlackMesaBasePanel.h"
@@ -11,7 +12,6 @@
 #include "vgui/ISurface.h"
 #include "vgui/IVGui.h"
 #include "vgui/IScheme.h"
-#include "KeyValues.h"
 #include "fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -20,28 +20,6 @@
 using namespace vgui;
 
 DECLARE_BUILD_FACTORY_DEFAULT_TEXT( HybridButton, HybridButton );
-
-template< class S >
-static FORCEINLINE void PostMessageToAllSiblingsOfType( vgui::Panel *pPanel, KeyValues *msg, float delaySeconds = 0.0f )
-{
-	Panel *parent = pPanel->GetParent();
-	if ( parent )
-	{
-		int nChildCount = parent->GetChildCount();
-		for ( int i = 0; i < nChildCount; ++i )
-		{
-			Panel *sibling = parent->GetChild( i );
-			if ( sibling == pPanel )
-				continue;
-			if ( dynamic_cast< S * >( sibling ) )
-			{
-				pPanel->PostMessage( sibling->GetVPanel(), msg->MakeCopy(), delaySeconds );
-			}
-		}
-	}
-
-	msg->deleteThis();
-}
 
 //=============================================================================
 void HybridButton::SetClosed()
@@ -124,7 +102,7 @@ void HybridButton::FireActionSignal( void )
 {
 	BaseClass::FireActionSignal();
 
-	::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	PostMessageToAllSiblingsOfType< HybridButton >( new KeyValues( "OnSiblingHybridButtonOpened" ) );
 }
 
 //=============================================================================
@@ -258,7 +236,7 @@ void HybridButton::SetOpen()
 		return;
 
 	m_isOpen = true;
-	::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	PostMessageToAllSiblingsOfType< HybridButton >( new KeyValues( "OnSiblingHybridButtonOpened" ) );
 }
 
 //=============================================================================
