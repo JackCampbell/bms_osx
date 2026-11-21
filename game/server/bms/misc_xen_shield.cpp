@@ -1003,9 +1003,10 @@ int CXenShieldController::OnTakeDamage( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CXenShieldController::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( info.GetAttacker() )
+	CBaseEntity *pAttacker = info.GetAttacker();
+	if ( pAttacker )
 	{
-		info.GetAttacker()->Event_KilledOther( this, info );
+		pAttacker->Event_KilledOther( this, info );
 	}
 
 	m_takedamage = DAMAGE_NO;

@@ -181,20 +181,20 @@ public:
 	{
 		Vector vecTarget;
 		Vector vecStart;
-		if ( IsSpecialMap() )
+		if ( !IsSpecialMap() )
 		{
-			vecTarget = m_vTargetPosition;
-			vecStart = GetAbsOrigin();
-		}
-		else
-		{
-			vecTarget = Vector( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0.0f );
-			vecTarget += m_vTargetPosition;
+			Vector vecRand( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0.0f );
+			VectorAdd( m_vTargetPosition, vecRand, vecTarget );
 
 			Vector vecOffset;
 			vecOffset.Random( -m_flRadius, m_flRadius );
 			vecOffset *= 0.5f;
 			VectorAdd( GetAbsOrigin(), vecOffset, vecStart );
+		}
+		else
+		{
+			vecTarget = m_vTargetPosition;
+			vecStart = GetAbsOrigin();
 		}
 
 		Vector vecVelocity;
@@ -204,7 +204,9 @@ public:
 		VectorAngles( vecVelocity, angAngles );
 
 		Vector vecAngVelocity( 0, 0, 0 );
-		BMDetenatorID iDetonatorID = !strcmp( STRING( m_strMortarEntityName ), "grenade_mortar_large" ) ? DETENATOR_MORTAR_LARGE : DETENATOR_MORTAR_SMALL;
+		BMDetenatorID iDetonatorID = DETENATOR_MORTAR_SMALL;
+		if ( !strcmp( STRING( m_strMortarEntityName ), "grenade_mortar_large" ) )
+			iDetonatorID = DETENATOR_MORTAR_LARGE;
 		CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( iDetonatorID, vecStart, angAngles, vecVelocity, vecAngVelocity, (CBaseCombatCharacter *)this );
 		if ( pGrenade )
 		{

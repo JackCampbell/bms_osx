@@ -374,23 +374,24 @@ void CBM_MP_statistics::StatsRequest( int iPlayer )
 	if ( !sv_ranked.GetBool() )
 		return;
 
-	CBasePlayer *pPlayer = UTIL_PlayerByUserId( iPlayer );
-	unsigned short idx = m_PlayerStatistics.Find( pPlayer->GetSteamIDAsUInt64() );
-	if ( idx == m_PlayerStatistics.InvalidIndex() )
+	PlayerStatistics stats;
+	unsigned short idx = m_PlayerStatistics.Find( UTIL_PlayerByUserId( iPlayer )->GetSteamIDAsUInt64() );
+	if ( idx != m_PlayerStatistics.InvalidIndex() )
+	{
+		stats = m_PlayerStatistics[ idx ];
+		CUtlString message;
+		if ( stats.m_iDeaths == 0 )
+			message.Format( "Kills: %u Deaths: %u", stats.m_iKills, stats.m_iDeaths );
+		else
+			message.Format( "Kills: %u Deaths: %u (KD-ratio: %.1f)", stats.m_iKills, stats.m_iDeaths, (float)stats.m_iKills / (float)stats.m_iDeaths );
+
+		SendMessage( iPlayer, message );
+	}
+	else
 	{
 		CUtlString message( "No stats recorded yet! Go kill someone." );
 		SendMessage( iPlayer, message );
-		return;
 	}
-
-	PlayerStatistics stats = m_PlayerStatistics[ idx ];
-	CUtlString message;
-	if ( stats.m_iDeaths == 0 )
-		message.Format( "Kills: %u Deaths: %u", stats.m_iKills, stats.m_iDeaths );
-	else
-		message.Format( "Kills: %u Deaths: %u (KD-ratio: %.1f)", stats.m_iKills, stats.m_iDeaths, (float)stats.m_iKills / (float)stats.m_iDeaths );
-
-	SendMessage( iPlayer, message );
 }
 
 void CBM_MP_statistics::TopRequest( void )
