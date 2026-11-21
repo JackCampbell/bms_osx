@@ -179,17 +179,16 @@ int CNPC_Zombie_Hev::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( inputInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_zombie_hev_357_dmg_scale.GetFloat() );
-		}
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_zombie_hev_buckshot_dmg_scale.GetFloat() );
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_zombie_hev_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_zombie_hev_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_zombie_hev_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_zombie_hev_357_dmg_scale.GetFloat() );
 		}
 	}
 

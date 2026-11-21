@@ -1055,11 +1055,12 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		if ( m_bShouldSelectPreferredPawnsOnly )
 		{
 			string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
-			if ( std::find_if( m_strPreferredPawnsGroups, pEnd, [&]( string_t strGroup ) { return !V_stricmp( STRING( pPawn->GetEntityName() ), STRING( strGroup ) ); } ) == pEnd )
+			if ( std::find_if( m_strPreferredPawnsGroups, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( pPawn->GetEntityName() ), STRING( strGroup ) ); } ) == pEnd )
 				continue;
 		}
 
-		pawns[nPawns++] = pPawn;
+		pawns[nPawns] = pPawn;
+		nPawns++;
 	}
 
 	if ( !nPawns )
@@ -1075,10 +1076,10 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
 		std::sort( pawns, pawns + nPawns, [=]( CHandle<CNPC_Xort> hFirst, CHandle<CNPC_Xort> hSecond )
 		{
-			int iFirst = std::find_if( pBegin, pEnd, [&]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;
-			int iSecond = std::find_if( pBegin, pEnd, [&]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;
-			if ( iFirst != iSecond )
-				return iFirst < iSecond;
+			string_t *pFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } );
+			string_t *pSecond = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } );
+			if ( pFirst != pSecond )
+				return pFirst < pSecond;
 
 			return ( GetAbsOrigin() - hFirst->GetAbsOrigin() ).LengthSqr() < ( GetAbsOrigin() - hSecond->GetAbsOrigin() ).LengthSqr();
 		} );
@@ -1489,7 +1490,11 @@ void CNPC_Xontroller::Activate( void )
 	m_iPreferredPawnsGroupsCount = std::find( pBegin, pEnd, NULL_STRING ) - pBegin;
 }
 
+#ifdef _MSC_VER
+static const char s_pszTelekinesisThrowScript[] =
+#else
 static const char *s_pszTelekinesisThrowScript =
+#endif
 	"\"Root\"\n{\n\"Sequence\"\n{\n\"Succeeder\"\n{\n\"Sequence\"\n{\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_LIFT_FORCE\"\n\"Data\" \"%f\"\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_THROW_OR_SMASH_IMPULSE\"\n\"Data\" \"%f\"\n}\n"
@@ -1500,7 +1505,11 @@ static const char *s_pszTelekinesisThrowScript =
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE\"\n\"Data\" \"0.0\"\n}\n}\n}\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_RESET_TO_MAIN_BEHAVIOR_TREE\"\n\"Data\" \"0.0\"\n}\n}\n}\n";
 
+#ifdef _MSC_VER
+static const char s_pszTelekinesisSmashScript[] =
+#else
 static const char *s_pszTelekinesisSmashScript =
+#endif
 	"\"Root\"\n{\n\"Sequence\"\n{\n\"Succeeder\"\n{\n\"Sequence\"\n{\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_LIFT_FORCE\"\n\"Data\" \"%f\"\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_THROW_OR_SMASH_IMPULSE\"\n\"Data\" \"%f\"\n}\n"
@@ -1511,7 +1520,11 @@ static const char *s_pszTelekinesisSmashScript =
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE\"\n\"Data\" \"0.0\"\n}\n}\n}\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_RESET_TO_MAIN_BEHAVIOR_TREE\"\n\"Data\" \"0.0\"\n}\n}\n}\n";
 
+#ifdef _MSC_VER
+static const char s_pszMindControlScript[] =
+#else
 static const char *s_pszMindControlScript =
+#endif
 	"\"Root\"\n{\n\"Sequence\"\n{\n\"Succeeder\"\n{\n\"Sequence\"\n{\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_ANNOUNCE_ATTACK\"\n\"Data\" \"0.0\"\n}\n"
 	"\"Selector\"\n{\n\"Interrupter\"\n{\n\"CheckAgainst\"\n\"COND_HEAVY_DAMAGE\"\n\"ClearOnInterrupted\" \"COND_HEAVY_DAMAGE\"\n\"Sequence\"\n{\n"
@@ -1565,10 +1578,10 @@ void CNPC_Xontroller::InputTelekinesisDeferredObjectsThrow( inputdata_t &inputda
 		return;
 
 	m_selectedTelekinesisObjectsList = m_deferredTelekinesisObjectsList;
+	m_deferredTelekinesisObjectsList.RemoveAll();
 
 	char szScript[8192];
 	V_memset( szScript, 0, sizeof( szScript ) );
-	m_deferredTelekinesisObjectsList.RemoveAll();
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisThrowScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
 	KeyValues *pKeyValues = new KeyValues( "InputScript" );
@@ -1584,10 +1597,10 @@ void CNPC_Xontroller::InputTelekinesisDeferredObjectsSmash( inputdata_t &inputda
 		return;
 
 	m_selectedTelekinesisObjectsList = m_deferredTelekinesisObjectsList;
+	m_deferredTelekinesisObjectsList.RemoveAll();
 
 	char szScript[8192];
 	V_memset( szScript, 0, sizeof( szScript ) );
-	m_deferredTelekinesisObjectsList.RemoveAll();
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisSmashScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
 	KeyValues *pKeyValues = new KeyValues( "InputScript" );

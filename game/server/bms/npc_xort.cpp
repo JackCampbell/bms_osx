@@ -526,6 +526,7 @@ bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &
 		{
 			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
 		}
+		return false;
 	}
 	else if ( bSetConditions )
 	{
