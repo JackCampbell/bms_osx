@@ -2064,9 +2064,9 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 	}
 
 	// Give the ammo the weapon carries
-	int iPrimaryAmmo = Max( 0, pWeapon->GetPrimaryAmmoCount() );
+	int iPrimaryAmmo = max( 0, pWeapon->GetPrimaryAmmoCount() );
 	int iPrimaryGiven = GiveAmmo( iPrimaryAmmo, pWeapon->m_iPrimaryAmmoType, bSuppressSound );
-	pWeapon->SetPrimaryAmmoCount( Max( 0, iPrimaryAmmo - iPrimaryGiven ) );
+	pWeapon->SetPrimaryAmmoCount( max( 0, iPrimaryAmmo - iPrimaryGiven ) );
 #line 2092
 
 	// ----------------------
@@ -2079,9 +2079,9 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 		GiveAmmo( (pWeapon->GetDefaultClip2() - pWeapon->GetMaxClip2()), pWeapon->m_iSecondaryAmmoType, bSuppressSound ); 
 	}
 
-	int iSecondaryAmmo = Max( 0, pWeapon->GetSecondaryAmmoCount() );
+	int iSecondaryAmmo = max( 0, pWeapon->GetSecondaryAmmoCount() );
 	int iSecondaryGiven = GiveAmmo( iSecondaryAmmo, pWeapon->m_iSecondaryAmmoType, bSuppressSound );
-	pWeapon->SetSecondaryAmmoCount( Max( 0, iSecondaryAmmo - iSecondaryGiven ) );
+	pWeapon->SetSecondaryAmmoCount( max( 0, iSecondaryAmmo - iSecondaryGiven ) );
 #line 2108
 
 	pWeapon->Equip( this );
