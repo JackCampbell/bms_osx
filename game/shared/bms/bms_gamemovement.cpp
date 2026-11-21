@@ -554,7 +554,7 @@ bool CBlackMesaGameMovement::DidDoubleJump( float flGroundFactor, bool bDucked )
 	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
 	m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = -99.0f;
 	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.DoubleJump" );
-	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana -= flManaCost;
+	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana - flManaCost;
 	Msg( "JumpMana1 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
 	return true;
 #line 570
