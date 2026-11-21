@@ -6169,6 +6169,29 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 		}
 		break;
 
+	case 207:
+		{
+			trace_t tr;
+
+			edict_t		*pWorld = engine->PEntityOfEntIndex( 0 );
+
+			Vector start = EyePosition();
+			Vector forward;
+			EyeVectors( &forward );
+			Vector end = start + forward * 1024;
+			UTIL_TraceLine( start, end, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.m_pEnt )
+				pWorld = tr.m_pEnt->edict();
+
+			const char *pTextureName = tr.surface.name;
+
+			if ( pTextureName )
+				Msg( "Texture: %s\n", pTextureName );
+
+			cl_screenshotname.SetValue( V_GetFileName( pTextureName ) );
+		}
+		break;
+
 	//
 	// Sets the debug NPC to be the NPC under the crosshair.
 	//
@@ -6207,7 +6230,7 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 			Vector forward;
 			EyeVectors( &forward );
 			UTIL_TraceLine ( EyePosition(), 
-				EyePosition() + forward * 128, 
+				forward * 128 + EyePosition(), 
 				MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, & tr);
 
 			if ( tr.fraction != 1.0 )
@@ -6224,29 +6247,6 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 			UTIL_Remove( pEntity );
 //			if ( pEntity->m_takedamage )
 //				pEntity->SetThink(SUB_Remove);
-		}
-		break;
-
-	case 207:
-		{
-			trace_t tr;
-
-			edict_t		*pWorld = engine->PEntityOfEntIndex( 0 );
-
-			Vector start = EyePosition();
-			Vector forward;
-			EyeVectors( &forward );
-			Vector end = start + forward * 1024;
-			UTIL_TraceLine( start, end, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
-			if ( tr.m_pEnt )
-				pWorld = tr.m_pEnt->edict();
-
-			const char *pTextureName = tr.surface.name;
-
-			if ( pTextureName )
-				Msg( "Texture: %s\n", pTextureName );
-
-			cl_screenshotname.SetValue( V_GetFileName( pTextureName ) );
 		}
 		break;
 #line 6237

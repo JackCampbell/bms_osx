@@ -6783,13 +6783,13 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	const char *szResponse = result.GetResponsePtr();
 	switch ( result.GetType() )
 	{
-	case RESPONSE_SPEAK:
-		EmitSound( szResponse );
-		break;
-
 	case RESPONSE_NONE:
 		Warning( "env_speaker %s failed to find response to criteria.\n", STRING( GetEntityName() ) );
 #line 6666
+		break;
+
+	case RESPONSE_SPEAK:
+		EmitSound( szResponse );
 		break;
 
 	case RESPONSE_SENTENCE:

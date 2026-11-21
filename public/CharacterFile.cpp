@@ -131,10 +131,7 @@ float CCharacter::GetFlexControl( LocalFlexController_t controller ) const
 	V_snprintf( szController, sizeof( szController ), "%d", controller );
 
 	KeyValues *pFace = m_pKv->FindKey( "face" );
-	if ( !pFace )
-		return 0.0f;
-
-	return pFace->GetFloat( szController, 0.0f );
+	return pFace ? pFace->GetFloat( szController, 0.0f ) : 0.0f;
 }
 
 void CCharacter::SetName( const char *pszName )

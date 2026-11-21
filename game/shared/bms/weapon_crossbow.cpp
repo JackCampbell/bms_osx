@@ -472,8 +472,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 		CBlackMesaBaseDetonator *pBolt = CBlackMesaBaseDetonator::Create( DETENATOR_BOLT, tr.endpos, flSpeed, pPlayer, NULL );
 		if ( pBolt && g_pGameRules->IsMultiplayer() )
 		{
-			variant_t emptyVariant;
-			pBolt->AcceptInput( "SetToExplode", this, this, emptyVariant, 0 );
+			pBolt->AcceptInput( "SetToExplode", this, this, variant_t(), 0 );
 		}
 		bFired = pBolt != NULL;
 	}

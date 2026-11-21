@@ -223,7 +223,8 @@ void CCharacterSubModel::UpdatePreviewColors()
 
 void CCharacterSubModel::OnColorPicked( int nColor, const Color &color )
 {
-	GetActiveCharacter().SetColor( (CCharacter::ECharacterColor)nColor, color );
+	CCharacter character = GetActiveCharacter();
+	character.SetColor( (CCharacter::ECharacterColor)nColor, color );
 	UpdatePreviewColors();
 
 	PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
@@ -231,7 +232,8 @@ void CCharacterSubModel::OnColorPicked( int nColor, const Color &color )
 
 void CCharacterSubModel::PreviewColor( int nColor, const Color &color )
 {
-	GetActiveCharacter().SetColor( (CCharacter::ECharacterColor)nColor, color );
+	CCharacter character = GetActiveCharacter();
+	character.SetColor( (CCharacter::ECharacterColor)nColor, color );
 	UpdatePreviewColors();
 }
 

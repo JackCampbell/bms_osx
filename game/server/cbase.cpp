@@ -128,7 +128,9 @@ CEventAction::CEventAction( const char *ActionData )
 		return;
 
 	char szToken[256];
-	char sep = strchr( ActionData, '\x1b' ) ? '\x1b' : ',';
+	char sep = '\x1b';
+	if ( !strchr( ActionData, sep ) )
+		sep = ',';
 #line 131
 
 	//

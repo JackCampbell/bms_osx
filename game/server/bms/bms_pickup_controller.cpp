@@ -16,6 +16,7 @@
 #include "physics_prop_ragdoll.h"
 #include "props.h"
 #include "vphysics/friction.h"
+#include "haptics/haptic_utils.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -788,6 +789,9 @@ void CPlayerPickupController::Init( CBasePlayer *pPlayer, CBaseEntity *pObject )
 	Pickup_OnPhysGunPickup( pObject, m_pPlayer, PICKED_UP_BY_PLAYER );
 	
 	m_grabController.AttachEntity( pPlayer, pObject, pPhysics, false, vec3_origin, false );
+#if defined( WIN32 ) && !defined( _X360 )
+	HapticSetConstantForce( m_pPlayer, clamp( m_grabController.GetLoadWeight() * 0.1, 1, 6 ) * Vector( 0, -1, 0 ) );
+#endif
 	
 	m_pPlayer->m_Local.m_iHideHUD |= HIDEHUD_WEAPONSELECTION;
 	m_pPlayer->SetUseEntity( this );
@@ -809,6 +813,10 @@ void CPlayerPickupController::Shutdown( bool bThrown )
 	}
 
 	m_grabController.DetachEntity( bClearVelocity );
+#if defined( WIN32 ) && !defined( _X360 )
+	if ( m_pPlayer )
+		HapticSetConstantForce( m_pPlayer, Vector( 0, 0, 0 ) );
+#endif
 	if ( pObject != NULL )
 	{
 		Pickup_OnPhysGunDrop( pObject, m_pPlayer, bThrown ? THROWN_BY_PLAYER : DROPPED_BY_PLAYER );
