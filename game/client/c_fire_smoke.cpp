@@ -400,18 +400,18 @@ void C_EntityFlame::Simulate( void )
 		if ( !m_pLight )
 		{
 			m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
-			if ( !m_pLight )
-				return;
-
-			m_pLight->m_bActive = true;
-			m_pLight->m_nUnknown34[1] = 2;
-			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
-			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
-			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
-			m_pLight->m_flMaxDist = m_flLightIntensity;
-			CodeLightStyle( m_pLight ) = m_nLightStyle;
-			m_pLight->m_flRange = random->RandomFloat( 110.0f, 160.0f );
-			g_NewRenderer.AddCodeLight( m_pLight );
+			if ( m_pLight )
+			{
+				m_pLight->m_bActive = true;
+				m_pLight->m_nUnknown34[1] = 2;
+				m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+				m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+				m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+				m_pLight->m_flMaxDist = m_flLightIntensity;
+				CodeLightStyle( m_pLight ) = m_nLightStyle;
+				m_pLight->m_flRange = random->RandomFloat( 110.0f, 160.0f );
+				g_NewRenderer.AddCodeLight( m_pLight );
+			}
 		}
 
 		if ( m_pLight )

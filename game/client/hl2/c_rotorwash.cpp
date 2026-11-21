@@ -247,8 +247,8 @@ void C_RotorWashEmitter::ClientThink( void )
 	int		numRingSprites = 32;
 	float	yaw = random->RandomFloat( 0, 2*M_PI ); // Randomly placed on the unit circle
 	float	yawIncr = (2*M_PI) / numRingSprites;
-	Vector	vecForward;
-	Vector	offset;
+	Vector	vecForward( 0, 0, 0 );
+	Vector	offset( 0, 0, 0 );
 	SimpleParticle	*pParticle;
 
 	// Draw the rings
@@ -256,7 +256,6 @@ void C_RotorWashEmitter::ClientThink( void )
 	{
 		// Get our x,y on the unit circle
 		SinCos( yaw, &vecForward.y, &vecForward.x );
-		vecForward.z = 0.0f;
 		
 		// Increment ahead
 		yaw += yawIncr;

@@ -4675,7 +4675,14 @@ void CRendering3dView::DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderCon
 //-----------------------------------------------------------------------------
 // Renders all translucent entities in the render list
 //-----------------------------------------------------------------------------
-static inline void DrawTranslucentRenderable( IClientRenderable *pEnt, bool twoPass, bool bShadowDepth, bool bIgnoreDepth, bool *pbUnknown1, bool *pbUnknown2 )
+#ifdef _MSC_VER
+#define DRAW_TRANSLUCENT_FLAGS_PARAM bool *pbUnknownFlags
+#define DRAW_TRANSLUCENT_FLAGS_ARG m_bUnknownFlags
+#else
+#define DRAW_TRANSLUCENT_FLAGS_PARAM bool *pbUnknown1, bool *pbUnknown2
+#define DRAW_TRANSLUCENT_FLAGS_ARG &m_bUnknownFlags[6], &m_bUnknownFlags[10]
+#endif
+static inline void DrawTranslucentRenderable( IClientRenderable *pEnt, bool twoPass, bool bShadowDepth, bool bIgnoreDepth, DRAW_TRANSLUCENT_FLAGS_PARAM )
 {
 	// Determine blending amount and tell engine
 	float blend = (float)( pEnt->GetFxBlend() / 255.0f );
@@ -4700,7 +4707,11 @@ static inline void DrawTranslucentRenderable( IClientRenderable *pEnt, bool twoP
 
 	if ( bShadowDepth )
 		flags |= STUDIO_SHADOWDEPTHTEXTURE;
+#ifdef _MSC_VER
+	if ( !pbUnknownFlags[6] || !pbUnknownFlags[10] )
+#else
 	if ( !*pbUnknown1 || !*pbUnknown2 )
+#endif
 		flags |= 0x400;
 #line 4220
 	float *pRenderClipPlane = NULL;
@@ -4763,7 +4774,7 @@ void CRendering3dView::DrawTranslucentRenderablesNoWorld( bool bInSkybox )
 			UpdateScreenEffectTexture();
 		}
 
-		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, false, DRAW_TRANSLUCENT_FLAGS_ARG );
 		--iCurTranslucentEntity;
 	}
 
@@ -4800,7 +4811,7 @@ void CRendering3dView::DrawNoZBufferTranslucentRenderables( void )
 			UpdateScreenEffectTexture();
 		}
 
-		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, true, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, true, DRAW_TRANSLUCENT_FLAGS_ARG );
 		--iCurTranslucentEntity;
 	}
 
@@ -4836,7 +4847,7 @@ void CRendering3dView::DrawDelayedRefractRenderables()
 		}
 		pRenderContext.SafeRelease();
 
-		DrawTranslucentRenderable( refract.m_pRenderable, refract.m_bTwoPass, false, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+		DrawTranslucentRenderable( refract.m_pRenderable, refract.m_bTwoPass, false, false, DRAW_TRANSLUCENT_FLAGS_ARG );
 	}
 
 	m_DelayedRefracts.RemoveAll();
@@ -4878,7 +4889,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, DRAW_TRANSLUCENT_FLAGS_ARG );
 				}
 			}
 			else
@@ -4886,7 +4897,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, DRAW_TRANSLUCENT_FLAGS_ARG );
 				}
 			}
 		}
@@ -5082,7 +5093,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox )
 					}
 
 					// Then draw the translucent renderable
-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, DRAW_TRANSLUCENT_FLAGS_ARG );
 				}
 
 				// Draw all remaining props in this leaf
@@ -5139,7 +5150,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox )
 						pRenderContext.SafeRelease();
 					}
 
-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
+					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, DRAW_TRANSLUCENT_FLAGS_ARG );
 				}
 			}
 

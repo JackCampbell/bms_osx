@@ -2937,30 +2937,22 @@ void CClientShadowMgr::PreRender()
 	if ( !r_shadows.GetBool() )
 		return;
 
-	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool();
-	if ( bRenderToTextureActive )
-		bRenderToTextureActive = !r_shadows_gamecontrol_forceblobs.GetBool();
-	if ( m_RenderToTextureActive )
+	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool() && !r_shadows_gamecontrol_forceblobs.GetBool();
+	if ( !m_RenderToTextureActive && bRenderToTextureActive )
 	{
-		if ( !bRenderToTextureActive )
-		{
-			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
-			ShutdownRenderToTextureShadows();
-			materials->FinishRenderTargetAllocation();
-			UpdateAllShadows();
-			return;
-		}
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		InitRenderToTextureShadows();
+		materials->FinishRenderTargetAllocation();
+		UpdateAllShadows();
+		return;
 	}
-	else
+	else if ( m_RenderToTextureActive && !bRenderToTextureActive )
 	{
-		if ( bRenderToTextureActive )
-		{
-			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
-			InitRenderToTextureShadows();
-			materials->FinishRenderTargetAllocation();
-			UpdateAllShadows();
-			return;
-		}
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		ShutdownRenderToTextureShadows();
+		materials->FinishRenderTargetAllocation();
+		UpdateAllShadows();
+		return;
 	}
 
 	m_bUpdatingDirtyShadows = true;
