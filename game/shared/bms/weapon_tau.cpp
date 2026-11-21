@@ -500,15 +500,13 @@ public:
 		case ACT_GAUSS_SPINCYCLE_NOAMMO:
 		{
 			m_flChargeLevel = Approach( 1.0f, m_flChargeLevel, ( 1.0f / sk_weapon_tau_overcharge_time.GetFloat() ) * gpGlobals->frametime );
-			float flAccel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
-			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, flAccel * gpGlobals->frametime );
+			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * gpGlobals->frametime );
 			break;
 		}
 		default:
 		{
 			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
-			float flDecel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
-			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, flDecel * ( 0.65f * gpGlobals->frametime ) );
+			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * 0.65f * gpGlobals->frametime );
 			break;
 		}
 		}

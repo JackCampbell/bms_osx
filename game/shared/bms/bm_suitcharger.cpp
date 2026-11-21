@@ -157,6 +157,9 @@ private:
 
 inline void C_Item_SuitCharger::CreateLight( void )
 {
+	if ( !cl_suitcharg_light_on.GetBool() || m_pLight )
+		return;
+
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 	if ( pLight )
 	{
@@ -185,6 +188,11 @@ inline void C_Item_SuitCharger::CreateLight( void )
 
 inline void C_Item_SuitCharger::UpdateLightPosition( void )
 {
+#ifdef _MSC_VER
+	if ( !m_pLight )
+		return;
+#endif
+
 	Vector vecOrigin = vec3_origin;
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
@@ -217,35 +225,29 @@ void C_Item_SuitCharger::PostDataUpdate( DataUpdateType_t updateType )
 {
 	BaseClass::PostDataUpdate( updateType );
 
-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
-
+	CreateLight();
+#ifdef _MSC_VER
+	UpdateLightPosition();
+#else
 	if ( m_pLight )
 	{
 		UpdateLightPosition();
 	}
+#endif
 }
 
 void C_Item_SuitCharger::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
+	CreateLight();
 }
 
 void C_Item_SuitCharger::Spawn( void )
 {
 	BaseClass::Spawn();
 
-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
+	CreateLight();
 }
 
 BEGIN_DATADESC( C_Item_SuitCharger )
