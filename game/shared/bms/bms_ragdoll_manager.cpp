@@ -589,8 +589,8 @@ public:
 		int iMaxRagdollCount = m_iMaxRagdolls;
 		if ( g_RagdollLVManager.IsLowViolence() )
 		{
-			bKeepActiveRagdolls = false;
 			iMaxRagdollCount = 0;
+			bKeepActiveRagdolls = false;
 		}
 		else if ( iMaxRagdollCount == -1 )
 		{
@@ -607,7 +607,11 @@ public:
 				engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
 			}
 
+#ifdef _MSC_VER
+			iMaxRagdollCount = Max( 1, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
+#else
 			iMaxRagdollCount = Max( RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ), 1 );
+#endif
 		}
 
 		if ( list.Count() <= iMaxRagdollCount )
@@ -616,7 +620,7 @@ public:
 		int i, next;
 
 		// Compress out dead items
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 			if ( !list[i].Get() )
@@ -629,7 +633,7 @@ public:
 		if ( list.Count() <= iMaxRagdollCount )
 			return;
 
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 
@@ -641,7 +645,7 @@ public:
 					m_iSimulatedRagdollCount++;
 			}
 
-			if ( ShouldRemoveThisRagdoll( list[i] ) )
+			if ( ShouldRemoveThisRagdoll( list[i] ) == true )
 			{
 				list[i]->m_iHealth = 0;
 				m_iRagdollCount--;
