@@ -875,8 +875,12 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			}
 
 			// Special morphed decal information
+#ifdef _MSC_VER
+			if ( bIsDecal && bMorphing )
+#else
 			if ( bMorphing )
 			if ( bIsDecal )
+#endif
 			{
 				nTexCoordCount = 3;
 			}
@@ -943,8 +947,13 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 		if ( pShaderAPI && ( bNewContext || pContextData->m_bMaterialVarsChanged ) )
 		{
+#ifdef _MSC_VER
+			pContextData->m_SemiStaticCmdsOut.Reset();
+			pContextData->m_bMaterialVarsChanged = false;
+#else
 			pContextData->m_bMaterialVarsChanged = false;
 			pContextData->m_SemiStaticCmdsOut.Reset();
+#endif
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderFogParams( 21 );
 
 			if ( bHasBaseTexture )

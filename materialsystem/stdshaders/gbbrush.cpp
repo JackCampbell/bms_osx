@@ -475,9 +475,9 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 			(params[info.m_nBlendModulateTexture]->IsTexture() );
 		bool hasNormalMapAlphaEnvmapMask = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_NORMALMAPALPHAENVMAPMASK );
 
-		pContextData->m_bPixelShaderForceFastPathBecauseOutline = false;
 		pContextData->m_bFullyOpaque = bFullyOpaque;
 		pContextData->m_bFullyOpaqueWithoutAlphaTest = bFullyOpaqueWithoutAlphaTest;
+		pContextData->m_bPixelShaderForceFastPathBecauseOutline = false;
 
 		bool hasEnvmapMask = !pContextData->m_bForceMinimal && params[info.m_nEnvmapMask]->IsTexture();
 		bool bHasHeightMap = !pContextData->m_bForceMinimal && ( info.m_nHeightMap != -1 ) && params[info.m_nHeightMap]->IsTexture();
