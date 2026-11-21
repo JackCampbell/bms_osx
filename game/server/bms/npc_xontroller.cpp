@@ -35,7 +35,7 @@ ConVar sk_xontroller_dodge_span_randomization_maximum( "sk_xontroller_dodge_span
 
 #define XONTROLLER_MAX_SELECTED				512
 
-#define XONTROLLER_RANDOM( flMin, flMax )	( ( flMin ) + ( ( flMax ) - ( flMin ) ) * rand() / (float)RAND_MAX )
+#define XONTROLLER_RANDOM( flMin, flMax )	( ( flMin ) + ( ( flMax ) - ( flMin ) ) * ( (float)rand() / 32767.0f ) )
 
 int ACT_XONTROLLER_FLY_Z;
 int ACT_XONTROLLER_ATTACK_HANDS;
@@ -573,15 +573,17 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 		Vector vecPredicted, vecEnemyPredicted;
 		UTIL_PredictedPosition( this, 0.5f, &vecPredicted );
 		UTIL_PredictedPosition( pEnemy, 0.5f, &vecEnemyPredicted );
-		Vector vecOffset = vecEnemyPredicted - pEnemy->GetAbsOrigin();
-		vecTarget = pEnemy->BodyTarget( vecPredicted ) + vecOffset;
+		Vector vecOrigin;
+		vecOrigin = pEnemy->GetAbsOrigin();
+		vecTarget = vecEnemyPredicted;
+		vecTarget += pEnemy->BodyTarget( vecPredicted );
+		vecTarget -= vecOrigin;
 	}
 
-	Vector vecDir = vecTarget - vecSrc;
-	VectorNormalize( vecDir );
-	vecDir.x += XONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecDir.y += XONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecDir.z += XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	float rx = XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	float ry = XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	float rz = XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+	Vector vecDir = ( vecTarget - vecSrc ).Normalized() + Vector( rx, ry, rz );
 
 	QAngle angAngles;
 	VectorAngles( vecDir, angAngles );
@@ -594,12 +596,12 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 	Vector vecVelocity = vecDir * 48.0f;
 
 	CBlackMesaBaseDetonator *pDetonator = CBlackMesaBaseDetonator::Create( iDetenatorID, vecSrc, angAngles, vecVelocity, vecAngVelocity, this );
-	if ( !pDetonator )
-		return;
-
-	variant_t value;
-	value.SetEntity( pEnemy );
-	pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
+	if ( pDetonator )
+	{
+		variant_t value;
+		value.SetEntity( pEnemy );
+		pDetonator->AcceptInput( "SetTarget", this, this, value, 0 );
+	}
 }
 
 //-----------------------------------------------------------------------------
