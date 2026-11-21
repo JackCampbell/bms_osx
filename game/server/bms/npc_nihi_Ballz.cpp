@@ -52,8 +52,8 @@ BEGIN_DATADESC( CNihiBallz )
 	DEFINE_FIELD( m_fCosThetaFreq, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fSinThetaScale, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fCosThetaScale, FIELD_FLOAT ),
-	DEFINE_FUNCTION( MyThinkSleep ),
-	DEFINE_FUNCTION( MyThink ),
+	DEFINE_THINKFUNC( MyThinkSleep ),
+	DEFINE_THINKFUNC( MyThink ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( nihiballz, CNihiBallz );
@@ -286,9 +286,17 @@ CNihiBallz *CNihiBallz::Shoot( CBaseEntity *pOwner, Vector vecOrigin, NihiBallzP
 			pBall->m_fSinThetaScale = RandomFloat( 10.0f, 20.0f );
 			pBall->m_fCosThetaScale = RandomFloat( 10.0f, 20.0f );
 		}
+
+#ifdef _MSC_VER
+		return pBall;
+	}
+
+	return NULL;
+#else
 	}
 
 	return pBall;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -426,37 +434,6 @@ void CNihiBallz::MyThink( void )
 
 	switch ( myParams.ballType )
 	{
-	case 3:
-	case 4:
-		if ( myParams.m_pTarget )
-		{
-			Vector vecTarget = myParams.m_pTarget->GetAbsOrigin() + myParams.m_pTarget->GetViewOffset();
-			if ( myParams.m_fPredictionTime > 0.0001f )
-			{
-				UTIL_PredictedPosition( myParams.m_pTarget, myParams.m_fPredictionTime, &vecTarget );
-			}
-
-			Vector vecDelta = vecTarget - GetAbsOrigin();
-			float flSpeed = vecDelta.Length() / myParams.m_fVelocityTime;
-			if ( flSpeed >= 3200.0f )
-			{
-				flSpeed = 3200.0f;
-			}
-			VectorNormalize( vecDelta );
-			SetAbsVelocity( vecDelta * flSpeed );
-		}
-		else
-		{
-			SetAbsVelocity( myParams.m_vecVelocity );
-		}
-		m_bBallActive = true;
-		// fall through
-
-	default:
-		SetThink( NULL );
-		SetNextThink( TICK_NEVER_THINK );
-		return;
-
 	case 1:
 		if ( gpGlobals->curtime > m_fTimeToExplode )
 		{
@@ -494,8 +471,9 @@ void CNihiBallz::MyThink( void )
 			float flHeight = sk_nihi_shockwave_dmg_rad_height.GetFloat();
 
 			Vector vecOrigin = GetAbsOrigin();
+			Vector vecExtents( flRadius, flRadius, flHeight );
 			CBaseEntity *pList[256];
-			int count = UTIL_EntitiesInBox( pList, 256, vecOrigin - Vector( flRadius, flRadius, flHeight ), vecOrigin + Vector( flRadius, flRadius, flHeight ), FL_CLIENT );
+			int count = UTIL_EntitiesInBox( pList, 256, vecOrigin - vecExtents, vecOrigin + vecExtents, FL_CLIENT );
 			for ( int i = 0; i < count; i++ )
 			{
 				if ( !pList[i] )
@@ -509,13 +487,42 @@ void CNihiBallz::MyThink( void )
 				{
 					DevMsg( "ShockWAVE Damaged Player \n" );
 				}
-				CBaseEntity *pOwner = GetOwnerEntity();
-				pList[i]->TakeDamage( CTakeDamageInfo( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN ) );
+				CBaseEntity *pInflictor = GetOwnerEntity();
+				CTakeDamageInfo info( pInflictor, GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN );
+				pList[i]->TakeDamage( info );
 				VectorNormalize( vecDelta );
 				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta.Normalized() );
 			}
 		}
 		break;
+
+	case 3:
+	case 4:
+		if ( myParams.m_pTarget )
+		{
+			Vector vecTarget = myParams.m_pTarget->GetAbsOrigin() + myParams.m_pTarget->GetViewOffset();
+			if ( myParams.m_fPredictionTime > 0.0001f )
+			{
+				UTIL_PredictedPosition( myParams.m_pTarget, myParams.m_fPredictionTime, &vecTarget );
+			}
+
+			Vector vecDelta = vecTarget - GetAbsOrigin();
+			float flSpeed = vecDelta.Length() / myParams.m_fVelocityTime;
+			if ( flSpeed >= 3200.0f )
+			{
+				flSpeed = 3200.0f;
+			}
+			VectorNormalize( vecDelta );
+			SetAbsVelocity( vecDelta * flSpeed );
+		}
+		else
+		{
+			SetAbsVelocity( myParams.m_vecVelocity );
+		}
+		m_bBallActive = true;
+		SetThink( NULL );
+		SetNextThink( TICK_NEVER_THINK );
+		return;
 
 	case 5:
 		{
@@ -609,18 +616,17 @@ void CNihiBallz::MyThink( void )
 					Explode( NULL, NULL );
 					return;
 				}
-
-				if ( !myParams.m_pTarget )
-					return;
-
-				if ( !GetOwnerEntity()->IsAlive() )
-					return;
-
-				Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
-				Vector vecDelta = GetAbsOrigin() - vecTarget;
-				if ( sqrtf( DotProduct( vecDelta, vecDelta ) ) < myParams.m_fDOTDamageRadius )
+				else
 				{
-					myParams.m_pTarget->TakeDamage( CTakeDamageInfo( this, this, myParams.m_fDOTDamage, DMG_BURN ) );
+					if ( myParams.m_pTarget && GetOwnerEntity()->IsAlive() )
+					{
+						Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
+						Vector vecDelta = GetAbsOrigin() - vecTarget;
+						if ( sqrtf( DotProduct( vecDelta, vecDelta ) ) < myParams.m_fDOTDamageRadius )
+						{
+							myParams.m_pTarget->TakeDamage( CTakeDamageInfo( this, this, myParams.m_fDOTDamage, DMG_BURN ) );
+						}
+					}
 				}
 				return;
 			}
@@ -650,7 +656,7 @@ void CNihiBallz::MyThink( void )
 			angles.y = AngleNormalizePositive( angles.y );
 			SetAbsAngles( angles );
 
-			Vector vecForward, vecRight, vecUp;
+			Vector vecForward, vecUp, vecRight;
 			AngleVectors( angles, &vecForward, &vecRight, &vecUp );
 
 			trace_t tr;
@@ -664,12 +670,12 @@ void CNihiBallz::MyThink( void )
 
 			Vector vecAttach = GetAbsOrigin();
 			QAngle angAttach;
-			if ( !myParams.m_bRightHand )
+			if ( myParams.m_bRightHand )
 			{
 				CBaseAnimating *pOwner = (CBaseAnimating *)GetOwnerEntity();
 				if ( pOwner )
 				{
-					pOwner->GetAttachment( "hand_l", vecAttach, angAttach );
+					pOwner->GetAttachment( "hand_r", vecAttach, angAttach );
 				}
 			}
 			else
@@ -677,7 +683,7 @@ void CNihiBallz::MyThink( void )
 				CBaseAnimating *pOwner = (CBaseAnimating *)GetOwnerEntity();
 				if ( pOwner )
 				{
-					pOwner->GetAttachment( "hand_r", vecAttach, angAttach );
+					pOwner->GetAttachment( "hand_l", vecAttach, angAttach );
 				}
 			}
 
@@ -715,9 +721,10 @@ void CNihiBallz::MyThink( void )
 				{
 					static NihiBallzParams_t tempParams;
 
-					Vector vecDir = myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin();
-					VectorNormalize( vecDir );
-					float flYawOffset = ( m_iShockwavesIndex % 2 == 1 ) ? 0.0f : 8.0f;
+					Vector vecDir = ( myParams.m_pTarget->GetAbsOrigin() - GetAbsOrigin() ).Normalized();
+					float flYawOffset = 8.0f;
+					if ( m_iShockwavesIndex % 2 == 1 )
+						flYawOffset = 0.0f;
 					QAngle angles;
 					VectorAngles( vecDir, angles );
 					float flStartYaw = flYawOffset + angles.y - 90.0f;
@@ -725,13 +732,13 @@ void CNihiBallz::MyThink( void )
 					for ( int i = 0; i < 11; i++ )
 					{
 						float flYaw = (int)( i * 16.0f + flStartYaw );
-						float flSin = sinf( DEG2RAD( flYaw ) );
 						float flCos = cosf( DEG2RAD( flYaw ) );
+						float flSin = sinf( DEG2RAD( flYaw ) );
 
-						Vector vecPos = GetAbsOrigin() + Vector( flCos * 600.0f, flSin * 600.0f, 0 );
+						Vector vecPos = GetAbsOrigin() + Vector( flCos, flSin, 0.0f ) * 600.0f;
 						Vector vecVelocity = vecPos - GetAbsOrigin();
 						vecVelocity.z = 0;
-						VectorNormalize( vecVelocity );
+						vecVelocity.NormalizeInPlace();
 
 						tempParams.m_pTarget = GetEnemy();
 						tempParams.m_fPredictionTime = 0.0f;
@@ -760,15 +767,12 @@ void CNihiBallz::MyThink( void )
 					}
 					DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
 					EmitSound( "npc.nihilanth.shockwave_start" );
-					if ( m_iShockwavesIndex < m_nNumShockwaves )
-						break;
-				}
-				else
-				{
-					break;
 				}
 			}
-			Explode( NULL, NULL );
+			if ( m_iShockwavesIndex >= m_nNumShockwaves )
+			{
+				Explode( NULL, NULL );
+			}
 		}
 		break;
 
@@ -787,6 +791,11 @@ void CNihiBallz::MyThink( void )
 			m_fMyRadius += 0.0028f;
 		}
 		return;
+	default:
+		SetThink( NULL );
+		SetNextThink( TICK_NEVER_THINK );
+		return;
+
 	}
 
 	if ( GetModel() )
@@ -844,94 +853,6 @@ void CNihiBallz::MyThinkSleep( void )
 			SetNextThink( TICK_NEVER_THINK );
 			break;
 
-		case 1:
-			if ( m_Light )
-			{
-				m_Light->SetLightColor( 255, 80, 16, 255 );
-			}
-			m_bBallActive = true;
-			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fExplosionDelay;
-			SetThink( &CNihiBallz::MyThink );
-			SetNextThink( gpGlobals->curtime );
-			break;
-
-		case 2:
-			if ( m_Light )
-			{
-				m_Light->SetLightColor( 255, 255, 255, 255 );
-			}
-			m_bBallActive = true;
-			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fExplosionDelay;
-			SetThink( &CNihiBallz::MyThink );
-			SetNextThink( gpGlobals->curtime );
-			break;
-
-		case 3:
-		case 4:
-			{
-				m_vecMyLocalPos += m_vecMyLocalPosDirection * m_fSuckSpeed * 0.1f;
-				Vector vecPos = m_vecMyLocalPos;
-				float flTime = gpGlobals->curtime;
-				vecPos.y = cosf( flTime * m_fCosThetaFreq ) * m_fCosThetaScale + m_vecMyLocalPos.y;
-				vecPos.z = sinf( flTime * m_fSinThetaFreq ) * m_fSinThetaScale + m_vecMyLocalPos.z;
-				SetLocalOrigin( vecPos );
-				SetNextThink( gpGlobals->curtime + 0.1f );
-
-				if ( m_fTimeToExplode < gpGlobals->curtime && m_fTimeToExplode > 0.0f )
-				{
-					m_fTimeToExplode = -1.0f;
-					if ( m_pParticleSystem && !m_pParticleSystem->IsMarkedForDeletion() )
-					{
-						m_pParticleSystem->StopParticleSystem();
-						m_pParticleSystem = NULL;
-					}
-
-					if ( myParams.ballType == 3 )
-					{
-						DispatchParticleEffect( "nihilanth_vortex_ballz_fire", PATTACH_ABSORIGIN_FOLLOW, this );
-					}
-					else
-					{
-						DispatchParticleEffect( "nihilanth_vortex_ballz_shock", PATTACH_ABSORIGIN_FOLLOW, this );
-					}
-				}
-			}
-			break;
-
-		case 5:
-			if ( myParams.m_pTarget )
-			{
-				Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
-				Vector vecVelocity = vecTarget - GetAbsOrigin();
-				vecVelocity.z = 0.0f;
-				float flDist = vecVelocity.Length() + 100.0f;
-				float flSpeed = flDist / myParams.m_fPredictionTime;
-				if ( flSpeed > 3200.0f )
-				{
-					myParams.m_fPredictionTime = flDist / 3200.0f;
-				}
-
-				vecVelocity = myParams.m_vecVelocity;
-				VectorNormalize( vecVelocity );
-				vecVelocity *= flSpeed;
-				SetAbsVelocity( vecVelocity );
-			}
-			else
-			{
-				SetAbsVelocity( myParams.m_vecVelocity );
-			}
-			m_bBallActive = true;
-			m_nBallzOutState = 1;
-			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fPredictionTime;
-			SetThink( &CNihiBallz::MyThink );
-			SetNextThink( gpGlobals->curtime );
-			break;
-
-		case 6:
-		case 7:
-			Explode( NULL, NULL );
-			break;
-
 		case 8:
 			{
 				if ( m_Light )
@@ -987,6 +908,94 @@ void CNihiBallz::MyThinkSleep( void )
 			}
 			break;
 
+		case 5:
+			if ( myParams.m_pTarget )
+			{
+				Vector vecTarget = myParams.m_pTarget->GetAbsOrigin();
+				Vector vecVelocity = vecTarget - GetAbsOrigin();
+				vecVelocity.z = 0.0f;
+				float flDist = vecVelocity.Length() + 100.0f;
+				float flSpeed = flDist / myParams.m_fPredictionTime;
+				if ( flSpeed > 3200.0f )
+				{
+					myParams.m_fPredictionTime = flDist / 3200.0f;
+				}
+
+				vecVelocity = myParams.m_vecVelocity;
+				VectorNormalize( vecVelocity );
+				vecVelocity *= flSpeed;
+				SetAbsVelocity( vecVelocity );
+			}
+			else
+			{
+				SetAbsVelocity( myParams.m_vecVelocity );
+			}
+			m_bBallActive = true;
+			m_nBallzOutState = 1;
+			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fPredictionTime;
+			SetThink( &CNihiBallz::MyThink );
+			SetNextThink( gpGlobals->curtime );
+			break;
+
+		case 3:
+		case 4:
+			{
+				m_vecMyLocalPos += m_vecMyLocalPosDirection * m_fSuckSpeed * 0.1f;
+				Vector vecPos = m_vecMyLocalPos;
+				float flTime = gpGlobals->curtime;
+				vecPos.y = cosf( flTime * m_fCosThetaFreq ) * m_fCosThetaScale + m_vecMyLocalPos.y;
+				vecPos.z = sinf( flTime * m_fSinThetaFreq ) * m_fSinThetaScale + m_vecMyLocalPos.z;
+				SetLocalOrigin( vecPos );
+				SetNextThink( gpGlobals->curtime + 0.1f );
+
+				if ( m_fTimeToExplode < gpGlobals->curtime && m_fTimeToExplode > 0.0f )
+				{
+					m_fTimeToExplode = -1.0f;
+					if ( m_pParticleSystem && !m_pParticleSystem->IsMarkedForDeletion() )
+					{
+						m_pParticleSystem->StopParticleSystem();
+						m_pParticleSystem = NULL;
+					}
+
+					if ( myParams.ballType == 3 )
+					{
+						DispatchParticleEffect( "nihilanth_vortex_ballz_fire", PATTACH_ABSORIGIN_FOLLOW, this );
+					}
+					else
+					{
+						DispatchParticleEffect( "nihilanth_vortex_ballz_shock", PATTACH_ABSORIGIN_FOLLOW, this );
+					}
+				}
+			}
+			break;
+
+		case 1:
+			if ( m_Light )
+			{
+				m_Light->SetLightColor( 255, 80, 16, 255 );
+			}
+			m_bBallActive = true;
+			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fExplosionDelay;
+			SetThink( &CNihiBallz::MyThink );
+			SetNextThink( gpGlobals->curtime );
+			break;
+
+		case 2:
+			if ( m_Light )
+			{
+				m_Light->SetLightColor( 255, 255, 255, 255 );
+			}
+			m_bBallActive = true;
+			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fExplosionDelay;
+			SetThink( &CNihiBallz::MyThink );
+			SetNextThink( gpGlobals->curtime );
+			break;
+
+		case 6:
+		case 7:
+			Explode( NULL, NULL );
+			break;
+
 		case 9:
 			DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
 			m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
@@ -1035,17 +1044,6 @@ void CNihiBallz::Spawn( void )
 
 	switch ( myParams.ballType )
 	{
-	case 0:
-		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
-		SetSolid( SOLID_BBOX );
-		SetMoveType( MOVETYPE_FLY );
-		SetModel( "models/effects/combineball.mdl" );
-		DispatchParticleEffect( "grenade_ballz3", PATTACH_ABSORIGIN_FOLLOW, this );
-		EmitSound( "npc.nihilanth.fire_orb_attack_main" );
-		m_takedamage = DAMAGE_NO;
-		m_nRenderMode = kRenderEnvironmental;
-		break;
-
 	case 1:
 		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
 		SetSolid( SOLID_NONE );
@@ -1062,6 +1060,49 @@ void CNihiBallz::Spawn( void )
 		m_fTimeToActivate += gpGlobals->curtime;
 		break;
 
+	case 10:
+		{
+			SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
+			SetSolid( SOLID_VPHYSICS );
+			SetMoveType( MOVETYPE_FLY );
+			SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" ) );
+			SetModel( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" );
+			AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
+			SetCollisionBoundsFromModel();
+			m_takedamage = DAMAGE_NO;
+
+			Vector vecDir = myParams.m_vecVelocity;
+			VectorNormalize( vecDir );
+			QAngle angles;
+			VectorAngles( vecDir, angles );
+			SetAbsAngles( angles );
+
+			m_Light = (CNewLightPoint *)CreateEntityByName( "newlight_point" );
+			if ( m_Light )
+			{
+				static ConVarRef sk_nihi_shockwave_light_R( "sk_nihi_shockwave_light_R" );
+				static ConVarRef sk_nihi_shockwave_light_G( "sk_nihi_shockwave_light_G" );
+				static ConVarRef sk_nihi_shockwave_light_B( "sk_nihi_shockwave_light_B" );
+				static ConVarRef sk_nihi_shockwave_light_A( "sk_nihi_shockwave_light_A" );
+				static ConVarRef sk_nihi_shockwave_light_intensity( "sk_nihi_shockwave_light_intensity" );
+				static ConVarRef sk_nihi_shockwave_light_rad( "sk_nihi_shockwave_light_rad" );
+				static ConVarRef sk_nihi_shockwave_light_offset( "sk_nihi_shockwave_light_offset" );
+
+				m_Light->SetParent( this );
+				m_Light->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, sk_nihi_shockwave_light_offset.GetFloat() ) );
+				m_Light->m_tLightType = 2;
+				m_Light->m_tColor.SetR( sk_nihi_shockwave_light_R.GetInt() );
+				m_Light->m_tColor.SetG( sk_nihi_shockwave_light_G.GetInt() );
+				m_Light->m_tColor.SetB( sk_nihi_shockwave_light_B.GetInt() );
+				m_Light->m_tColor.SetA( sk_nihi_shockwave_light_A.GetInt() );
+				m_Light->m_fIntensity = sk_nihi_shockwave_light_intensity.GetFloat();
+				m_Light->m_fRange = sk_nihi_shockwave_light_rad.GetFloat() + 10.0f;
+				m_Light->Precache();
+				DispatchSpawn( m_Light );
+				m_Light->Activate();
+			}
+		}
+		break;
 	case 2:
 		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
 		SetSolid( SOLID_VPHYSICS );
@@ -1070,6 +1111,27 @@ void CNihiBallz::Spawn( void )
 		m_takedamage = DAMAGE_NO;
 		myParams.m_fExplosionRadius = 8.0f;
 		m_fMyRadius = 1.0f;
+		break;
+
+	case 0:
+		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLY );
+		SetModel( "models/effects/combineball.mdl" );
+		DispatchParticleEffect( "grenade_ballz3", PATTACH_ABSORIGIN_FOLLOW, this );
+		EmitSound( "npc.nihilanth.fire_orb_attack_main" );
+		m_takedamage = DAMAGE_NO;
+		m_nRenderMode = kRenderEnvironmental;
+		break;
+
+	case 5:
+		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
+		SetSolid( SOLID_BBOX );
+		SetMoveType( MOVETYPE_FLY );
+		SetModel( "models/dev/nihilanth_mortar_yellow.mdl" );
+		DispatchParticleEffect( "grenade_ballz3", PATTACH_ABSORIGIN_FOLLOW, this );
+		m_takedamage = DAMAGE_NO;
+		m_nRenderMode = kRenderEnvironmental;
 		break;
 
 	case 3:
@@ -1116,16 +1178,6 @@ void CNihiBallz::Spawn( void )
 		m_fTimeToExplode = gpGlobals->curtime + myParams.m_fExplosionDelay;
 		break;
 
-	case 5:
-		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
-		SetSolid( SOLID_BBOX );
-		SetMoveType( MOVETYPE_FLY );
-		SetModel( "models/dev/nihilanth_mortar_yellow.mdl" );
-		DispatchParticleEffect( "grenade_ballz3", PATTACH_ABSORIGIN_FOLLOW, this );
-		m_takedamage = DAMAGE_NO;
-		m_nRenderMode = kRenderEnvironmental;
-		break;
-
 	case 6:
 		SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
 		SetSolid( SOLID_NONE );
@@ -1168,49 +1220,6 @@ void CNihiBallz::Spawn( void )
 		m_iShockwavesIndex = 0;
 		break;
 
-	case 10:
-		{
-			SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
-			SetSolid( SOLID_VPHYSICS );
-			SetMoveType( MOVETYPE_FLY );
-			SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" ) );
-			SetModel( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" );
-			AddSolidFlags( FSOLID_NOT_SOLID | FSOLID_TRIGGER );
-			SetCollisionBoundsFromModel();
-			m_takedamage = DAMAGE_NO;
-
-			Vector vecDir = myParams.m_vecVelocity;
-			VectorNormalize( vecDir );
-			QAngle angles;
-			VectorAngles( vecDir, angles );
-			SetAbsAngles( angles );
-
-			m_Light = (CNewLightPoint *)CreateEntityByName( "newlight_point" );
-			if ( m_Light )
-			{
-				static ConVarRef sk_nihi_shockwave_light_R( "sk_nihi_shockwave_light_R" );
-				static ConVarRef sk_nihi_shockwave_light_G( "sk_nihi_shockwave_light_G" );
-				static ConVarRef sk_nihi_shockwave_light_B( "sk_nihi_shockwave_light_B" );
-				static ConVarRef sk_nihi_shockwave_light_A( "sk_nihi_shockwave_light_A" );
-				static ConVarRef sk_nihi_shockwave_light_intensity( "sk_nihi_shockwave_light_intensity" );
-				static ConVarRef sk_nihi_shockwave_light_rad( "sk_nihi_shockwave_light_rad" );
-				static ConVarRef sk_nihi_shockwave_light_offset( "sk_nihi_shockwave_light_offset" );
-
-				m_Light->SetParent( this );
-				m_Light->SetAbsOrigin( GetAbsOrigin() + Vector( 0, 0, sk_nihi_shockwave_light_offset.GetFloat() ) );
-				m_Light->m_tLightType = 2;
-				m_Light->m_tColor.SetR( sk_nihi_shockwave_light_R.GetInt() );
-				m_Light->m_tColor.SetG( sk_nihi_shockwave_light_G.GetInt() );
-				m_Light->m_tColor.SetB( sk_nihi_shockwave_light_B.GetInt() );
-				m_Light->m_tColor.SetA( sk_nihi_shockwave_light_A.GetInt() );
-				m_Light->m_fIntensity = sk_nihi_shockwave_light_intensity.GetFloat();
-				m_Light->m_fRange = sk_nihi_shockwave_light_rad.GetFloat() + 10.0f;
-				m_Light->Precache();
-				DispatchSpawn( m_Light );
-				m_Light->Activate();
-			}
-		}
-		break;
 	}
 
 	BaseClass::Spawn();

@@ -63,7 +63,7 @@ BEGIN_DATADESC( CPropNihilanthShield )
 	DEFINE_FIELD( m_nImpactCount, FIELD_INTEGER ),
 	DEFINE_FIELD( m_fHPFactorShield, FIELD_FLOAT ),
 	DEFINE_FIELD( m_fHealingBoost, FIELD_FLOAT ),
-	DEFINE_FUNCTION( MahThink ),
+	DEFINE_THINKFUNC( MahThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CPropNihilanthShield, DT_PropNihilanthShield )
@@ -99,7 +99,7 @@ BEGIN_DATADESC( CNihilanth_Shield_Front )
 	DEFINE_ARRAY( m_arrImpactDmgType, FIELD_INTEGER, NIHI_SHIELD_MAX_IMPACTS ),
 	DEFINE_ARRAY( m_arrImpactDmg, FIELD_FLOAT, NIHI_SHIELD_MAX_IMPACTS ),
 	DEFINE_FIELD( m_nImpactCount, FIELD_INTEGER ),
-	DEFINE_FUNCTION( MahThink ),
+	DEFINE_THINKFUNC( MahThink ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( prop_nihi_shield, CPropNihilanthShield );
@@ -318,8 +318,9 @@ void CNihilanth_Shield_Front::Spawn( void )
 	SetThink( &CNihilanth_Shield_Front::MahThink );
 	SetNextThink( gpGlobals->curtime + 0.1f );
 
-	const Vector &vecSize = CollisionProp()->OBBSize();
-	m_fMyRadius = sqrt( vecSize.y * vecSize.y + vecSize.z * vecSize.z );
+	Vector vecSize = CollisionProp()->OBBSize();
+	vecSize.x = 0.0f;
+	m_fMyRadius = vecSize.Length();
 
 	color32 color;
 	UTIL_StringToColor32( &color, sk_nihi_vs_col_normal.GetString() );
@@ -714,8 +715,12 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tShieldColorFire.Set( colPrepToFire );
 
 			m_fColImpactDelta = 0.0f;
+#ifdef _MSC_VER
+			m_bPrepToFire = true;
+#else
 			if ( !m_bPrepToFire )
 				m_bPrepToFire.GetForModify() = true;
+#endif
 			m_fPrepToFireRadius = 0.0f;
 
 			for ( int i = 0; i < m_listBallz.Count(); i++ )
@@ -801,8 +806,12 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tShieldColor.Set( color );
 
 			m_fColImpactDelta = 0.0f;
+#ifdef _MSC_VER
+			m_bPrepToFire = true;
+#else
 			if ( !m_bPrepToFire )
 				m_bPrepToFire.GetForModify() = true;
+#endif
 			m_fPrepToFireRadius = 0.0f;
 		}
 		else
