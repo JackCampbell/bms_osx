@@ -1,0 +1,266 @@
+diff --git a/utils/vbsp/map.cpp b/utils/vbsp/map.cpp
+index 6f129a78c..650efb018 100644
+--- a/utils/vbsp/map.cpp
++++ b/utils/vbsp/map.cpp
+@@ -854,6 +854,138 @@ ChunkFileResult_t LoadDispDistancesKeyCallback(const char *szKey, const char *sz
+ //          vbsp map displacement info data structure
+ // Output : return the index of the map displacement info
+ //-----------------------------------------------------------------------------
++static int g_nMultiBlendColorChannel = 0;
++
++ChunkFileResult_t LoadDispMultiBlendKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
++{
++	if (!strnicmp(szKey, "row", 3))
++	{
++		char szBuf[MAX_KEYVALUE_LEN];
++		strcpy(szBuf, szValue);
++
++		int nCols = (1 << pMapDispInfo->power) + 1;
++		int nRow = atoi(&szKey[3]);
++
++		char *pszNext = strtok(szBuf, " ");
++		int nIndex = nRow * nCols;
++
++		while (pszNext != NULL)
++		{
++			float v0 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v1 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v2 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v3 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++
++			pMapDispInfo->multiblend[nIndex].m_vMultiBlend.Init( v0, v1, v2, v3 );
++			nIndex++;
++		}
++	}
++
++	return(ChunkFile_Ok);
++}
++
++ChunkFileResult_t LoadDispMultiBlendCallback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
++{
++	pMapDispInfo->flags |= DISP_INFO_FLAG_HAS_MULTIBLEND;
++	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendKeyCallback, pMapDispInfo));
++}
++
++ChunkFileResult_t LoadDispAlphaBlendKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
++{
++	if (!strnicmp(szKey, "row", 3))
++	{
++		char szBuf[MAX_KEYVALUE_LEN];
++		strcpy(szBuf, szValue);
++
++		int nCols = (1 << pMapDispInfo->power) + 1;
++		int nRow = atoi(&szKey[3]);
++
++		char *pszNext = strtok(szBuf, " ");
++		int nIndex = nRow * nCols;
++
++		while (pszNext != NULL)
++		{
++			float v0 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v1 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v2 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v3 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++
++			pMapDispInfo->multiblend[nIndex].m_vAlphaBlend.Init( v0, v1, v2, v3 );
++			nIndex++;
++		}
++	}
++
++	return(ChunkFile_Ok);
++}
++
++ChunkFileResult_t LoadDispAlphaBlendCallback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
++{
++	pMapDispInfo->flags |= DISP_INFO_FLAG_HAS_MULTIBLEND;
++	return(pFile->ReadChunk((KeyHandler_t)LoadDispAlphaBlendKeyCallback, pMapDispInfo));
++}
++
++ChunkFileResult_t LoadDispMultiBlendColorKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
++{
++	if (!strnicmp(szKey, "row", 3))
++	{
++		char szBuf[MAX_KEYVALUE_LEN];
++		strcpy(szBuf, szValue);
++
++		int nCols = (1 << pMapDispInfo->power) + 1;
++		int nRow = atoi(&szKey[3]);
++
++		char *pszNext = strtok(szBuf, " ");
++		int nIndex = nRow * nCols;
++
++		while (pszNext != NULL)
++		{
++			float v0 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v1 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++			float v2 = (float)atof(pszNext);
++			pszNext = strtok(NULL, " ");
++
++			pMapDispInfo->multiblend[nIndex].m_vMultiBlendColors[g_nMultiBlendColorChannel].Init( v0, v1, v2 );
++			nIndex++;
++		}
++	}
++
++	return(ChunkFile_Ok);
++}
++
++ChunkFileResult_t LoadDispMultiBlendColor0Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
++{
++	g_nMultiBlendColorChannel = 0;
++	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
++}
++
++ChunkFileResult_t LoadDispMultiBlendColor1Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
++{
++	g_nMultiBlendColorChannel = 1;
++	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
++}
++
++ChunkFileResult_t LoadDispMultiBlendColor2Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
++{
++	g_nMultiBlendColorChannel = 2;
++	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
++}
++
++ChunkFileResult_t LoadDispMultiBlendColor3Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
++{
++	g_nMultiBlendColorChannel = 3;
++	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
++}
++
+ ChunkFileResult_t LoadDispInfoCallback(CChunkFile *pFile, mapdispinfo_t **ppMapDispInfo )
+ {
+     //
+@@ -877,6 +1009,12 @@ ChunkFileResult_t LoadDispInfoCallback(CChunkFile *pFile, mapdispinfo_t **ppMapD
+ 	Handlers.AddHandler("offsets", (ChunkHandler_t)LoadDispOffsetsCallback, pMapDispInfo);
+ 	Handlers.AddHandler("alphas", (ChunkHandler_t)LoadDispAlphasCallback, pMapDispInfo);
+ 	Handlers.AddHandler("triangle_tags", (ChunkHandler_t)LoadDispTriangleTagsCallback, pMapDispInfo);
++	Handlers.AddHandler("multiblend", (ChunkHandler_t)LoadDispMultiBlendCallback, pMapDispInfo);
++	Handlers.AddHandler("alphablend", (ChunkHandler_t)LoadDispAlphaBlendCallback, pMapDispInfo);
++	Handlers.AddHandler("multiblend_color_0", (ChunkHandler_t)LoadDispMultiBlendColor0Callback, pMapDispInfo);
++	Handlers.AddHandler("multiblend_color_1", (ChunkHandler_t)LoadDispMultiBlendColor1Callback, pMapDispInfo);
++	Handlers.AddHandler("multiblend_color_2", (ChunkHandler_t)LoadDispMultiBlendColor2Callback, pMapDispInfo);
++	Handlers.AddHandler("multiblend_color_3", (ChunkHandler_t)LoadDispMultiBlendColor3Callback, pMapDispInfo);
+ 
+ #ifdef VSVMFIO
+ 	Handlers.AddHandler("offset_normals", (ChunkHandler_t)LoadDispOffsetNormalsCallback, pMapDispInfo);
+diff --git a/utils/vbsp/vbsp.cpp b/utils/vbsp/vbsp.cpp
+index 7b8c05936..b2b4db730 100644
+--- a/utils/vbsp/vbsp.cpp
++++ b/utils/vbsp/vbsp.cpp
+@@ -201,6 +201,96 @@ ProcessWorldModel
+ ============
+ */
+ void SplitSubdividedFaces( node_t *headnode ); // garymcthack
++void ProcessLensFlareEntities( void )
++{
++	for ( int i = 0; i < g_MainMap->num_entities; i++ )
++	{
++		entity_t *pEnt = &entities[i];
++		const char *pClassName = ValueForKey( pEnt, "classname" );
++		if ( strcmp( pClassName, "env_lensflare" ) != 0 )
++			continue;
++
++		const char *pFlareFile = ValueForKey( pEnt, "FlareFile" );
++		if ( !pFlareFile || !pFlareFile[0] )
++			continue;
++
++		char szPath[1024];
++		szPath[0] = '\0';
++		V_strcat_safe( szPath, gamedir );
++		V_strcat_safe( szPath, pFlareFile );
++		for ( int k = 0; szPath[k]; k++ )
++		{
++			if ( szPath[k] == '\\' )
++				szPath[k] = '/';
++		}
++
++		if ( !FileExists( szPath ) )
++			continue;
++
++		void *pBuf = NULL;
++		int nLen = LoadFile( szPath, &pBuf );
++		bool bComment = false;
++		char szKey[1024];
++		char szVal[1024];
++		szKey[0] = '\0';
++		szVal[0] = '\0';
++		int nQuote = 0;
++		int nKeyLen = 0;
++		int nValLen = 0;
++		for ( int j = 0; j < nLen; j++ )
++		{
++			char ch = ((char *)pBuf)[j];
++			if ( ch == '\n' )
++			{
++				bComment = false;
++				szKey[0] = '\0';
++				szVal[0] = '\0';
++				nQuote = 0;
++				nKeyLen = 0;
++				nValLen = 0;
++			}
++			else if ( !bComment )
++			{
++				if ( ch == '#' )
++				{
++					bComment = true;
++				}
++				else if ( ch == '"' )
++				{
++					nQuote++;
++					if ( nQuote == 4 )
++					{
++						const char *pExisting = ValueForKey( pEnt, szKey );
++						if ( !pExisting || !pExisting[0] )
++						{
++							SetKeyValue( pEnt, szKey, szVal );
++						}
++					}
++				}
++				else if ( nQuote == 1 )
++				{
++					if ( nKeyLen < 1023 )
++					{
++						char tmp[2] = { ch, '\0' };
++						V_strcat_safe( szKey, tmp );
++						nKeyLen++;
++					}
++				}
++				else if ( nQuote == 3 )
++				{
++					if ( nValLen < 1023 )
++					{
++						char tmp[2] = { ch, '\0' };
++						V_strcat_safe( szVal, tmp );
++						nValLen++;
++					}
++				}
++			}
++		}
++		free( pBuf );
++	}
++}
++
+ void ProcessWorldModel (void)
+ {
+ 	entity_t	*e;
+@@ -355,6 +445,8 @@ void ProcessWorldModel (void)
+ 		PruneNodes (tree->headnode);
+ 	}
+ 
++	ProcessLensFlareEntities();
++
+ //	Msg( "SplitSubdividedFaces...\n" );
+ //	SplitSubdividedFaces( tree->headnode );
+ 
