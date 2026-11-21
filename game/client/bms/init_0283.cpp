@@ -38,7 +38,11 @@ extern IClientMode *GetClientModeNormal();
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaFade_t
 {
+#ifdef _WIN32
+	byte	m_pad[0x424];
+#else
 	byte	m_pad[0x824];
+#endif
 	bool	m_bFading;
 };
 
@@ -318,9 +322,7 @@ bool BmsUI_IsGameUIVisible()
 
 bool BmsUI_IsFading()
 {
-	if ( !GetClientModeNormal() )
-		return false;
-	return ( (ClientModeBlackMesaFade_t *)GetClientModeNormal() )->m_bFading;
+	return GetClientModeNormal() && ( (ClientModeBlackMesaFade_t *)GetClientModeNormal() )->m_bFading;
 }
 
 void BmsUI_RequestDeveloperGroup()

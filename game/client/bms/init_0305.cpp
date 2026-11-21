@@ -535,7 +535,7 @@ void CHudMultiplayer::DrawPlayerScore( int iPlayer, bool bRightAlign, int x, int
 	int tall = BmsUI_YRes( 40 );
 	int pad = BmsUI_YRes( 4 );
 	int size = tall - pad * 2;
-	int xPos = bRightAlign ? x - tall + pad : x + pad;
+	int xPos = ( bRightAlign ? x - tall : x ) + pad;
 	int yPos = y + pad;
 	CBmsPlayerAvatar *pAvatar = bRightAlign ? &m_LocalAvatar : &m_LeaderAvatar;
 

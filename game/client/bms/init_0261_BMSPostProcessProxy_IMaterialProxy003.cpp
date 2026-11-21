@@ -21,7 +21,11 @@ extern ConVar mat_geiger_noise_enable;
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaPostProcess_t
 {
+#ifdef _WIN32
+	byte	m_pad0[0x428];
+#else
 	byte	m_pad0[0x828];
+#endif
 	float	m_flNoiseStrength;
 	byte	m_pad1[0x30];
 	float	m_flNoiseLuminanceWeight;
