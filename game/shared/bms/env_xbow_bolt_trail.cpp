@@ -115,7 +115,7 @@ void C_EnvCrossbowTracerEffect::ClientThink( void )
 	filter.SetIgnorePredictionCull( true );
 
 	int nModelIndex = modelinfo->GetModelIndex( "sprites/bolttrail.vmt" );
-	if ( nModelIndex >= 0 )
+	if ( nModelIndex > -1 )
 	{
 		float flWidth = bm_crossbow_tracer_end_width.GetFloat();
 		float flEndWidth = bm_crossbow_tracer_end_width.GetFloat();
@@ -127,7 +127,7 @@ void C_EnvCrossbowTracerEffect::ClientThink( void )
 		float flElapsed = gpGlobals->curtime - m_flStartTime;
 		Vector vecWind = m_vWindDir.Get() * flElapsed * bm_crossbow_tracer_wind_scalar.GetFloat();
 		Vector vecStart = m_vStart.Get() + vecWind;
-		Vector vecEnd = vecWind + m_vEnd.Get();
+		Vector vecEnd = m_vEnd.Get() + vecWind;
 
 		if ( nAlpha > 0 )
 		{
