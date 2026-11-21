@@ -745,7 +745,7 @@ class COptionsSubKeyboardAdvancedDlg : public vgui::Frame
 {
 	DECLARE_CLASS_SIMPLE( COptionsSubKeyboardAdvancedDlg, vgui::Frame );
 public:
-	COptionsSubKeyboardAdvancedDlg( vgui::Panel *pParent ) : BaseClass( pParent, NULL )
+	COptionsSubKeyboardAdvancedDlg( vgui::Panel *pParent, const char *panelName = NULL, bool showTaskbarIcon = true, bool bPopup = true ) : BaseClass( pParent, panelName, showTaskbarIcon, bPopup )
 	{
 		// parent is ignored, since we want look like we're steal focus from the parent (we'll become modal below)
 
