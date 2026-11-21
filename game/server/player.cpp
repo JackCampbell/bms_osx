@@ -5262,7 +5262,7 @@ void CBasePlayer::OnRestore( void )
 	int nFlags = GetFlags();
 	if ( nFlags & FL_ATCONTROLS )
 	{
-		int nDucking = nFlags & FL_DUCKING;
+		bool bDucking = ( nFlags & FL_DUCKING ) != 0;
 		RemoveFlag( FL_DUCKING );
 		RemoveFlag( FL_ONGROUND );
 		RemoveFlag( FL_ANIMDUCKING );
@@ -5271,7 +5271,7 @@ void CBasePlayer::OnRestore( void )
 		AddFlag( nShiftedFlags );
 		if ( nFlags & FL_ONGROUND )
 			AddFlag( FL_ONGROUND );
-		if ( nDucking )
+		if ( bDucking )
 			AddFlag( FL_DUCKING );
 	}
 
@@ -5696,9 +5696,9 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 
 	if ( pWeapon )
 	{
-		if ( iPrimaryAmmo >= 0 )
+		if ( iPrimaryAmmo > -1 )
 			pWeapon->SetPrimaryAmmoCount( iPrimaryAmmo );
-		if ( iSecondaryAmmo >= 0 )
+		if ( iSecondaryAmmo > -1 )
 			pWeapon->SetSecondaryAmmoCount( iSecondaryAmmo );
 	}
 

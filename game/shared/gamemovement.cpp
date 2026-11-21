@@ -1796,7 +1796,7 @@ void CGameMovement::Friction( void )
 		drop += control*friction*gpGlobals->frametime;
 	}
 
-	if ( player->m_Local.m_bDucked )
+	if ( player->IsDucked() )
 	{
 		float flCrouchSpeed = sv_speed_run.GetFloat() * sv_speed_crouch_crop.GetFloat();
 		if ( speed > flCrouchSpeed + 1.0f )
@@ -1804,7 +1804,7 @@ void CGameMovement::Friction( void )
 			ConVarRef sv_slide_momentum_factor( "sv_slide_momentum_factor", false );
 			float flMomentumFactor = sv_slide_momentum_factor.GetFloat();
 			float flSlideFactor = RemapVal( speed, flCrouchSpeed, sv_speed_sprint.GetFloat(), 2.0f, flMomentumFactor );
-			flSlideFactor = MAX( flSlideFactor, flMomentumFactor );
+			flSlideFactor = MAX( flMomentumFactor, flSlideFactor );
 			drop *= log2f( flSlideFactor );
 		}
 	}
