@@ -1369,8 +1369,15 @@ void CNewLightSpot::OnNewLightSelectedFromPicker()
 	Vector vecDir;
 	QAngle angles( vecColor.x, vecColor.y, vecColor.z );
 	AngleVectors( angles, &vecDir );
+#ifdef _MSC_VER
+	VectorNormalize( vecDir );
+	vecDir.x *= -1.0f;
+	vecDir.y *= -1.0f;
+	vecDir.z *= -1.0f;
+#else
 	vecDir.NormalizeInPlace();
 	vecDir = -vecDir;
+#endif
 	le_light_dir.SetValue( vecDir );
 
 	le_light_innerangle.SetValue( theta );
@@ -1444,7 +1451,7 @@ void CNewLightSpot::ThinkLight()
 			vecDir.y = vals[1];
 			vecDir.z = vals[2];
 			vecDir.NormalizeInPlace();
-			vecDir = -vecDir;
+			vecDir *= -1.0f;
 			VectorAngles( vecDir, angles );
 			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
 		}
@@ -1454,8 +1461,15 @@ void CNewLightSpot::ThinkLight()
 			angles = QAngle( vals[0], vals[1], vals[2] );
 			Vector vecDir;
 			AngleVectors( angles, &vecDir );
+#ifdef _MSC_VER
+			VectorNormalize( vecDir );
+			vecDir.x *= -1.0f;
+			vecDir.y *= -1.0f;
+			vecDir.z *= -1.0f;
+#else
 			vecDir.NormalizeInPlace();
 			vecDir = -vecDir;
+#endif
 			le_light_dir.SetValue( vecDir );
 		}
 		SetAbsAngles( angles );
