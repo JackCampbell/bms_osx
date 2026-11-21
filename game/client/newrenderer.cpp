@@ -3509,13 +3509,15 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	face.m_vecOrigin = vecOrigin;
 	VectorNormalize( vecDir );
 	light.m_vecDirection = vecDir;
-	QAngle angles;
-	VectorAngles( vecDir, angles );
-	face.m_angAngles = angles;
+	{
+		QAngle angles;
+		VectorAngles( vecDir, angles );
+		face.m_angAngles = angles;
+	}
 
-	Vector vecTemp;
 	if ( gb_flashlight_debug_mode.GetInt() > 1 )
 	{
+		Vector vecTemp;
 		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_pos.GetString() );
 		light.m_vecOrigin = vecTemp;
 		face.m_vecOrigin = vecTemp;
@@ -3523,21 +3525,23 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 
 	if ( gb_flashlight_angles_override.GetInt() == 1 )
 	{
+		Vector vecTemp;
 		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_angles.GetString() );
 		VectorNormalize( vecTemp );
 		light.m_vecDirection = vecTemp;
+		QAngle angles;
 		VectorAngles( vecTemp, angles );
 		face.m_angAngles = angles;
 	}
 	else if ( gb_flashlight_angles_override.GetInt() == 2 )
 	{
+		Vector vecTemp;
 		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_angles.GetString() );
 		face.m_angAngles.x = vecTemp.x;
 		face.m_angAngles.y = vecTemp.y;
 		face.m_angAngles.z = vecTemp.z;
-		angles = face.m_angAngles;
 		Vector vecDebugDir;
-		AngleVectors( angles, &vecDebugDir );
+		AngleVectors( QAngle( face.m_angAngles ), &vecDebugDir );
 		vecDebugDir.NormalizeInPlace();
 		light.m_vecDirection = vecDebugDir.Normalized();
 	}

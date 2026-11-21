@@ -516,13 +516,14 @@ void C_NewLightPoint::UpdateVisibility()
 int C_NewLightPoint::DrawModel( int flags )
 {
 	m_Light.m_bDrawnThisFrame = true;
-	newLightShadowFace_t *pFace = m_Light.m_Faces;
-	for ( int i = 0; i < 6; i++, pFace++ )
+	newLightShadowFace_t *pFaces = m_Light.m_Faces;
+	for ( int i = 0; i < 6; i++ )
 	{
-		if ( pFace->m_nShadowType > 0 && ( pFace->m_nShadowType != 1 || !pFace->m_bRendered ) )
+		newLightShadowFace_t &face = pFaces[i];
+		if ( face.m_nShadowType > 0 && ( face.m_nShadowType != 1 || !face.m_bRendered ) )
 		{
-			pFace->m_nUpdateCount++;
-			pFace->m_bNeedsUpdate = true;
+			face.m_nUpdateCount++;
+			face.m_bNeedsUpdate = true;
 		}
 	}
 	return 0;
