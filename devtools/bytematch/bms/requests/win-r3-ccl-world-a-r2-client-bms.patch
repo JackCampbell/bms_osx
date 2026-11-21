@@ -1,0 +1,545 @@
+diff --git a/game/client/bms/c_BotAI.cpp b/game/client/bms/c_BotAI.cpp
+index 329d78537..cad4bbbd8 100644
+--- a/game/client/bms/c_BotAI.cpp
++++ b/game/client/bms/c_BotAI.cpp
+@@ -90,7 +90,8 @@ void C_BotAI::UpdateMovementAnimation()
+ 
+ 			QAngle angDir;
+ 			VectorAngles( vecDir, angDir );
+-			SetPoseParameter( pStudioHdr, iMoveYaw, UTIL_AngleDiff( angDir.y, GetLocalAngles().y ) );
++			QAngle angLocal = GetLocalAngles();
++			SetPoseParameter( pStudioHdr, iMoveYaw, UTIL_AngleDiff( angDir.y, angLocal.y ) );
+ 		}
+ 	}
+ 
+@@ -148,9 +149,9 @@ void C_BotAI::UpdateSequenceAnimation( bool bVisible )
+ 
+ 	if ( bVisible )
+ 	{
++		int nLine = 30;
+ 		if ( pStudioHdr && cl_showanimstate.GetInt() == entindex() )
+ 		{
+-			int nLine = 30;
+ 			for ( int i = 0; i < pStudioHdr->GetNumPoseParameters(); i++ )
+ 			{
+ 				const mstudioposeparamdesc_t &pose = pStudioHdr->pPoseParameter( i );
+@@ -190,20 +191,22 @@ void C_BotAI::UpdateSequenceAnimation( bool bVisible )
+ 
+ 	if ( !m_bSequenceChanged )
+ 	{
+-		if ( !IsSequenceFinished() || SequenceLoops() )
+-			return;
+-
+-		m_bSequenceChanged = true;
+-		m_sequenceStartTime = gpGlobals->curtime;
+-		ResetSequenceInfo();
+-
+-		if ( !m_bSequenceChanged )
+-			return;
++		if ( IsSequenceFinished() && !SequenceLoops() )
++		{
++			m_bSequenceChanged = true;
++			m_sequenceStartTime = gpGlobals->curtime;
++			ResetSequenceInfo();
++		}
+ 	}
+ 
++	if ( !m_bSequenceChanged )
++		return;
++
+ 	m_bSequenceChanged = false;
+ 
+-	float flElapsed = MAX( 0.0f, gpGlobals->curtime - m_sequenceStartTime );
++	float flElapsed = gpGlobals->curtime - m_sequenceStartTime;
++	if ( flElapsed < 0.0f )
++		flElapsed = 0.0f;
+ 	if ( gpGlobals->curtime > m_flLastUnknown80Time + 1.0f && gpGlobals->curtime < m_sequenceStartTime + 1.0f )
+ 	{
+ 		flElapsed = 0.0f;
+diff --git a/game/client/bms/c_bms_player.cpp b/game/client/bms/c_bms_player.cpp
+index 87d919786..e8d4c9a10 100644
+--- a/game/client/bms/c_bms_player.cpp
++++ b/game/client/bms/c_bms_player.cpp
+@@ -1024,7 +1024,7 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
+ 	if ( !m_hAutoAimTarget.Get() || m_fOnTarget )
+ 		return;
+ 
+-	float flMagnetism;
++	float flMagnetism = 0.0f;
+ 	switch ( skill.GetInt() )
+ 	{
+ 	case SKILL_MEDIUM:
+@@ -1036,9 +1036,6 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
+ 	case SKILL_EASY:
+ 		flMagnetism = sk_autoaim_magnetism1.GetFloat();
+ 		break;
+-	default:
+-		flMagnetism = 0.0f;
+-		break;
+ 	}
+ 
+ 	QAngle angTarget;
+@@ -1254,11 +1251,11 @@ inline int GetCharacterFlexIndex( const char *pszFlexName )
+ 		s_bInitialized = true;
+ 	}
+ 
+-	int i = s_FlexIndices.Find( pszFlexName );
+-	if ( i == s_FlexIndices.InvalidIndex() )
+-		return -1;
++	unsigned short i = s_FlexIndices.Find( pszFlexName );
++	if ( i != s_FlexIndices.InvalidIndex() )
++		return s_FlexIndices[i];
+ 
+-	return s_FlexIndices[i];
++	return -1;
+ }
+ 
+ static inline const char *GetCharacterFlexName( int iFlex )
+diff --git a/game/client/bms/c_env_particle_beam.cpp b/game/client/bms/c_env_particle_beam.cpp
+index 77e2250b2..22891e285 100644
+--- a/game/client/bms/c_env_particle_beam.cpp
++++ b/game/client/bms/c_env_particle_beam.cpp
+@@ -80,12 +80,10 @@ void C_EnvParticleBeam::ClientThink()
+ 		}
+ 	}
+ 
+-	m_vCurTarget.x = Lerp( 0.1f, m_vCurTarget.x, m_vTarget.x );
+-	m_vCurTarget.y = Lerp( 0.1f, m_vCurTarget.y, m_vTarget.y );
+-	m_vCurTarget.z = Lerp( 0.1f, m_vCurTarget.z, m_vTarget.z );
++	VectorLerp( m_vCurTarget, m_vTarget, 0.1f, m_vCurTarget );
+ 
+ 	Vector vecDir = m_vCurTarget - GetAbsOrigin();
+-	VectorNormalize( vecDir );
++	vecDir.NormalizeInPlace();
+ 	if ( vecDir.IsZero() )
+ 	{
+ 		AngleVectors( GetAbsAngles(), &vecDir, NULL, NULL );
+@@ -103,7 +101,7 @@ void C_EnvParticleBeam::ClientThink()
+ 	m_pBeam->SetControlPoint( 0, tr.startpos );
+ 	m_pBeam->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+ 
+-	vecForward.Negate();
++	vecForward *= -1.0f;
+ 	VectorVectors( vecForward, vecRight, vecUp );
+ 	m_pBeam->SetControlPoint( 1, tr.endpos );
+ 	m_pBeam->SetControlPointOrientation( 1, vecForward, vecRight, vecUp );
+diff --git a/game/client/bms/c_env_particle_tesla.cpp b/game/client/bms/c_env_particle_tesla.cpp
+index 1c68b5121..c225d66f8 100644
+--- a/game/client/bms/c_env_particle_tesla.cpp
++++ b/game/client/bms/c_env_particle_tesla.cpp
+@@ -50,7 +50,7 @@ END_RECV_TABLE()
+ 
+ void C_Env_ParticleTesla::ClientThink()
+ {
+-	Vector vecForward, vecRight, vecUp;
++	Vector vecRight, vecUp;
+ 
+ 	for ( int i = 0; i <= random->RandomInt( m_iMinCount, m_iMaxCount ); i++ )
+ 	{
+@@ -67,9 +67,10 @@ void C_Env_ParticleTesla::ClientThink()
+ 		vecOffset.z = RandomFloat( m_vMins.z, m_vMaxs.z ) * m_iRange;
+ 
+ 		trace_t tr;
+-		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecOffset, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
++		Vector vecEnd = GetAbsOrigin() + vecOffset;
++		UTIL_TraceLine( GetAbsOrigin(), vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+ 
+-		vecForward = tr.endpos - tr.startpos;
++		Vector vecForward = tr.endpos - tr.startpos;
+ 		vecForward.NormalizeInPlace();
+ 
+ 		VectorVectors( vecForward, vecRight, vecUp );
+diff --git a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+index c9ae56ea1..c071ce0cb 100644
+--- a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
++++ b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+@@ -363,8 +363,10 @@ void CBlackMesaMusicTrackManager::StopTrack( const char *pszTrack )
+ 	m_ActiveTracks[iActive].m_pChannel = NULL;
+ 
+ 	EmitSound_t params;
++	params.m_nChannel = CHAN_AUTO;
+ 	params.m_hSoundScriptHandle = m_ActiveTracks[iActive].m_hSoundScript;
+ 	params.m_flVolume = 0.0f;
++	params.m_SoundLevel = SNDLVL_NONE;
+ 	params.m_nFlags = SND_STOP | SND_CHANGE_VOL;
+ 
+ 	CLocalPlayerFilter filter;
+@@ -591,30 +593,32 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
+ 
+ void CBlackMesaMusicTrackManager::ProcessRequests()
+ {
+-	if ( m_Requests.Count() > 0 && m_Requests.Head().m_flTime <= gpGlobals->curtime )
++	if ( m_Requests.Count() > 0 )
+ 	{
+ 		const MusicTrackRequest_t &request = m_Requests.Head();
+-
+-		switch ( request.m_nType )
++		if ( request.m_flTime <= gpGlobals->curtime )
+ 		{
+-		case MUSIC_TRACK_REQUEST_FADE:
+-			FadeOutTrack( request.m_strTrack.Get() );
+-			m_Requests.RemoveAtHead();
+-			break;
+-
+-		case MUSIC_TRACK_REQUEST_STOP:
+-			StopTrack( request.m_strTrack.Get() );
+-			m_Requests.RemoveAtHead();
+-			break;
+-
+-		case MUSIC_TRACK_REQUEST_PLAY:
+-			PlayTrack( request.m_strTrack.Get() );
+-			m_Requests.RemoveAtHead();
+-			break;
+-
+-		default:
+-			Warning( "Unknown music track request type.\n" );
+-			break;
++			switch ( request.m_nType )
++			{
++			case MUSIC_TRACK_REQUEST_FADE:
++				FadeOutTrack( request.m_strTrack.Get() );
++				m_Requests.RemoveAtHead();
++				break;
++
++			case MUSIC_TRACK_REQUEST_STOP:
++				StopTrack( request.m_strTrack.Get() );
++				m_Requests.RemoveAtHead();
++				break;
++
++			case MUSIC_TRACK_REQUEST_PLAY:
++				PlayTrack( request.m_strTrack.Get() );
++				m_Requests.RemoveAtHead();
++				break;
++
++			default:
++				Warning( "Unknown music track request type.\n" );
++				break;
++			}
+ 		}
+ 	}
+ }
+diff --git a/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp b/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
+index 92474eb7b..275489517 100644
+--- a/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
++++ b/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
+@@ -131,7 +131,7 @@ private:
+ 	bool			m_bActive;
+ 	bool			m_bAllowNewQueries;
+ 	int				m_nLastCleanupFrame;
+-	short			m_nViewType;
++	unsigned short	m_nViewType;
+ 	int				m_nViewId;
+ 	VPlane			m_Plane;
+ 	IMaterial		*m_pMaterial;
+diff --git a/game/client/bms/init_0285.cpp b/game/client/bms/init_0285.cpp
+index fa5864f96..339e94480 100644
+--- a/game/client/bms/init_0285.cpp
++++ b/game/client/bms/init_0285.cpp
+@@ -38,10 +38,10 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
+ 	{
+ 		const SpectatorHint_t &hint = m_Hints[i];
+ 		int keyWide;
+-		if ( !hint.m_wszGlyph[0] )
+-			keyWide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
+-		else
++		if ( hint.m_wszGlyph[0] )
+ 			keyWide = BmsUI_GetTextWide( m_hGlyphFont, hint.m_wszGlyph );
++		else
++			keyWide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
+ 
+ 		wide += keyWide + BmsUI_YRes( 10 ) + BmsUI_GetTextWide( m_hHintFont, hint.m_pwszLabel );
+ 	}
+diff --git a/game/client/bms/init_0289_chooseteam.cpp b/game/client/bms/init_0289_chooseteam.cpp
+index 5cefbae98..05a97c6bf 100644
+--- a/game/client/bms/init_0289_chooseteam.cpp
++++ b/game/client/bms/init_0289_chooseteam.cpp
+@@ -121,7 +121,7 @@ void CBlackMesaTeamMenu::UpdateButtons()
+ 
+ 	if ( !m_bFadeStarted )
+ 	{
+-		m_flStartTime = -gpGlobals->curtime - 1.0f - GetLoadFadeTime();
++		m_flStartTime = -gpGlobals->curtime - GetLoadFadeTime() - 1.0f;
+ 		m_bFadeStarted = true;
+ 	}
+ 
+diff --git a/game/client/bms/init_0294.cpp b/game/client/bms/init_0294.cpp
+index 4a70acb2c..23551432f 100644
+--- a/game/client/bms/init_0294.cpp
++++ b/game/client/bms/init_0294.cpp
+@@ -75,12 +75,26 @@ public:
+ 			m_Quads.InsertOrReplace( index, quad );
+ 		}
+ 
++		void Flash()
++		{
++			for ( int i = 0; i < ipanel()->GetChildCount( GetVParent() ); i++ )
++			{
++				VPANEL child = ipanel()->GetChild( GetVParent(), i );
++				vgui::Panel *pChild = ipanel()->GetPanel( child, GetControlsModuleName() );
++				if ( !stricmp( pChild->GetName(), GetName() ) )
++				{
++					pChild->SetAlpha( 255 );
++					GetClientModeNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
++				}
++			}
++		}
++
+ 	private:
+ 		CUtlMap< int, DamageQuad_t, unsigned short > m_Quads;
+ 		CMaterialReference m_Material;
+ 	};
+ 
+-	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudDamageDirection" )
++	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+ 	{
+ 		HOOK_HUD_MESSAGE( CHudDamageDirection, TakeDamage );
+ 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
+@@ -126,12 +140,12 @@ public:
+ 			{
+ 				if ( bWorld )
+ 				{
+-					Flash( pPanel );
++					pPanel->Flash();
+ 				}
+ 				else
+ 				{
+ 					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
+-					Flash( pPanel );
++					pPanel->Flash();
+ 				}
+ 			}
+ 			else
+@@ -142,18 +156,18 @@ public:
+ 				if ( !bWorld )
+ 				{
+ 					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
+-					Flash( pPanel );
++					pPanel->Flash();
+ 				}
+ 				else
+ 				{
+ 					pPanel->SetDirection( 0, 0.0f );
+-					Flash( pPanel );
++					pPanel->Flash();
+ 					pPanel->SetDirection( -1, M_PI_F * 0.5f );
+-					Flash( pPanel );
++					pPanel->Flash();
+ 					pPanel->SetDirection( -2, M_PI_F );
+-					Flash( pPanel );
++					pPanel->Flash();
+ 					pPanel->SetDirection( -3, M_PI_F * 1.5f );
+-					Flash( pPanel );
++					pPanel->Flash();
+ 				}
+ 			}
+ 
+@@ -162,20 +176,6 @@ public:
+ 	}
+ 
+ private:
+-	// Restarts the fade of every sibling panel with the damage panel's name.
+-	static void Flash( vgui::Panel *pPanel )
+-	{
+-		for ( int i = 0; i < ipanel()->GetChildCount( pPanel->GetVParent() ); i++ )
+-		{
+-			VPANEL child = ipanel()->GetChild( pPanel->GetVParent(), i );
+-			vgui::Panel *pChild = ipanel()->GetPanel( child, GetControlsModuleName() );
+-			if ( !stricmp( pChild->GetName(), pPanel->GetName() ) )
+-			{
+-				pChild->SetAlpha( 255 );
+-				GetClientModeNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+-			}
+-		}
+-	}
+ 
+ 	static double GetDamageAngle( const Vector &vecOrigin )
+ 	{
+diff --git a/game/client/bms/init_0295.cpp b/game/client/bms/init_0295.cpp
+index f29a5c835..110f39d94 100644
+--- a/game/client/bms/init_0295.cpp
++++ b/game/client/bms/init_0295.cpp
+@@ -44,7 +44,7 @@ public:
+ 	{
+ 		DECLARE_CLASS_SIMPLE( AutoCleanupImagePanel, ImagePanel );
+ 	public:
+-		AutoCleanupImagePanel( Panel *parent, const char *name ) : BaseClass( parent, name )
++		AutoCleanupImagePanel( const char *name ) : BaseClass( NULL, name )
+ 		{
+ 		}
+ 
+@@ -64,7 +64,7 @@ public:
+ 		CPanelAnimationVar( float, m_flAlphaMax, "alpha", "255" );
+ 	};
+ 
+-	CHudDamageType( const char *pElementName ) : CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), "CHudDamageType" )
++	CHudDamageType( const char *pElementName ) : CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), pElementName )
+ 	{
+ 		HOOK_HUD_MESSAGE( CHudDamageType, TakeDamage );
+ 		HOOK_HUD_MESSAGE( CHudDamageType, TakeHealth );
+@@ -108,7 +108,7 @@ public:
+ 		if ( IsErrorMaterial( pMaterial ) )
+ 			return;
+ 
+-		pIcon = new AutoCleanupImagePanel( NULL, pszName );
++		pIcon = new AutoCleanupImagePanel( pszName );
+ 		pIcon->SetImage( new StaticImage( pszTexture, true ) );
+ 		pIcon->SetDrawColor( GetIconColor() );
+ 		pIcon->SetShouldScaleImage( true );
+diff --git a/game/client/bms/init_0298.cpp b/game/client/bms/init_0298.cpp
+index 03a969692..13078096a 100644
+--- a/game/client/bms/init_0298.cpp
++++ b/game/client/bms/init_0298.cpp
+@@ -125,7 +125,7 @@ public:
+ 		bool m_bEnding;
+ 	};
+ 
+-	CHudHealPool( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudHealPool" )
++	CHudHealPool( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
+ 	{
+ 		HOOK_HUD_MESSAGE( CHudHealPool, StartTouchPool );
+ 		HOOK_HUD_MESSAGE( CHudHealPool, EndTouchPool );
+diff --git a/game/client/bms/init_0304.cpp b/game/client/bms/init_0304.cpp
+index 3f4b56764..a88354e5d 100644
+--- a/game/client/bms/init_0304.cpp
++++ b/game/client/bms/init_0304.cpp
+@@ -41,8 +41,8 @@ class ScrollTextLabelLJ : public vgui::Label
+ {
+ 	DECLARE_CLASS_SIMPLE( ScrollTextLabelLJ, Label );
+ public:
+-	ScrollTextLabelLJ( vgui::Panel *parent, const wchar_t *pszText, float flScrollStartTime, float flCharPeriod, float flFadeDelay, float flFadeDuration, bool bShowFullText ) :
+-		BaseClass( parent, "", L"" ), m_nCurChar( 0 ), m_bShowFullText( false ), m_bLayoutApplied( false ), m_flScrollStartTime( flScrollStartTime ), m_flCharPeriod( flCharPeriod )
++	ScrollTextLabelLJ( vgui::Panel *parent, const char *pName, const wchar_t *pszText, vgui::HFont hFont, float flScrollStartTime, float flCharPeriod, bool bSelfFade, float flFadeDelay, float flFadeDuration, bool bShowFullText ) :
++		BaseClass( parent, pName, L"" ), m_nCurChar( 0 ), m_bShowFullText( false ), m_bLayoutApplied( false ), m_flScrollStartTime( flScrollStartTime ), m_flCharPeriod( flCharPeriod )
+ 	{
+ 		m_flScrollStartTime = flScrollStartTime;
+ 		if ( wcslen( pszText ) + 1 < ARRAYSIZE( m_szFullText ) )
+@@ -62,7 +62,7 @@ public:
+ 		for ( int i = 0; i < ARRAYSIZE( m_szText ); i++ )
+ 			m_szText[i] = 0;
+ 
+-		SetFont( 0 );
++		SetFont( hFont );
+ 		SetContentAlignment( a_center );
+ 		SetPaintBackgroundEnabled( false );
+ 		SetPaintBackgroundEnabled( false );
+@@ -70,8 +70,12 @@ public:
+ 
+ 		m_flFadeDelay = flFadeDelay;
+ 		m_flFadeDuration = flFadeDuration;
+-		m_bSelfFade = true;
+-		GetAnimationController()->RunAnimationCommand( this, "Alpha", 0.0f, flFadeDelay + flScrollStartTime, flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
++		m_bSelfFade = bSelfFade;
++		if ( m_bSelfFade )
++		{
++			AnimationController *pController = GetAnimationController();
++			pController->RunAnimationCommand( this, "Alpha", 0.0f, flFadeDelay + flScrollStartTime, flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
++		}
+ 		m_bShowFullText = bShowFullText;
+ 	}
+ 
+@@ -119,7 +123,7 @@ class CLJBootUpSequenceActivation : public vgui::SectionedListPanel
+ {
+ 	DECLARE_CLASS_SIMPLE( CLJBootUpSequenceActivation, SectionedListPanel );
+ public:
+-	CLJBootUpSequenceActivation( vgui::Panel *parent, int nPhase ) : BaseClass( parent, "CLongJumpSequenceActivation" )
++	CLJBootUpSequenceActivation( vgui::Panel *parent, const char *pName, int nPhase ) : BaseClass( parent, pName )
+ 	{
+ 		m_nCurRow = 0;
+ 		m_bActive = false;
+@@ -145,7 +149,7 @@ class CLJHudBootUpSequence : public CHudElement, public vgui::EditablePanel
+ 	DECLARE_CLASS_SIMPLE( CLJHudBootUpSequence, EditablePanel );
+ public:
+ 	CLJHudBootUpSequence( const char *pElementName ) :
+-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CLJHudBootUpSequence" ),
++		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName ),
+ 		m_bCompleteSoundPlayed( false ), m_bTextOffSoundPlayed( false )
+ 	{
+ 		UnregisterForRenderGroup( "nopostprocess" );
+@@ -349,19 +353,19 @@ void CLJHudBootUpSequence::CreateActivationPanels()
+ 	if ( !m_pPhase )
+ 		return;
+ 
++	int nPhase = 0;
+ 	HScheme hScheme = scheme()->GetScheme( "ClientScheme" );
+ 	HFont hHeaderFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" )->GetString( "headerfont", "" ) );
+ 	HFont hItemFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" )->GetString( "itemfont", "" ) );
+ 
+ 	AnimationController *pController = GetAnimationController();
+ 
+-	int nPhase = 0;
+ 	for ( m_pPhase = m_pPhase->GetFirstSubKey(); m_pPhase; m_pPhase = m_pPhase->GetNextKey() )
+ 	{
+ 		float flStartTime = m_pPhase->GetFloat( "starttime" );
+ 		float flDuration = m_pPhase->GetFloat( "panelduration", 5.0f );
+ 
+-		CLJBootUpSequenceActivation *pPanel = new CLJBootUpSequenceActivation( this, nPhase );
++		CLJBootUpSequenceActivation *pPanel = new CLJBootUpSequenceActivation( this, "CLongJumpSequenceActivation", nPhase );
+ 		static_cast< vgui::Panel * >( pPanel )->ApplySettings( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" ) );
+ 		pPanel->SetHeaderFont( hHeaderFont );
+ 		pPanel->AddSection( 0, "" );
+@@ -372,22 +376,19 @@ void CLJHudBootUpSequence::CreateActivationPanels()
+ 		pPanel->SetPaintBorderEnabled( false );
+ 
+ 		KeyValues *pSubPhases = m_pPhase->FindKey( "SubPhases" );
+-		if ( pSubPhases )
++		KeyValues *pSub = pSubPhases ? pSubPhases->GetFirstSubKey() : NULL;
++		while ( pSub )
+ 		{
+-			KeyValues *pSub = pSubPhases->GetFirstSubKey();
+-			while ( pSub )
+-			{
+-				KeyValues *pData = new KeyValues( "data" );
+-				pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
+-				pData->SetWString( "status", g_pVGuiLocalize->Find( pSub->GetString( "notreadystring", "NOTREADY" ) ) );
+-				pData->SetInt( "changeready", pSub->GetBool( "changeready", true ) );
+-				pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSub->GetString( "readystring", "READY" ) ) );
+-				int iItem = pPanel->AddItem( 0, pData );
+-				pPanel->SetItemFont( iItem, hItemFont );
+-				pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
+-				pSub = pSub->GetNextKey();
+-				pData->deleteThis();
+-			}
++			KeyValues *pData = new KeyValues( "data" );
++			pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
++			pData->SetWString( "status", g_pVGuiLocalize->Find( pSub->GetString( "notreadystring", "NOTREADY" ) ) );
++			pData->SetInt( "changeready", pSub->GetBool( "changeready", true ) ? 1 : 0 );
++			pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSub->GetString( "readystring", "READY" ) ) );
++			int iItem = pPanel->AddItem( 0, pData );
++			pPanel->SetItemFont( iItem, hItemFont );
++			pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
++			pSub = pSub->GetNextKey();
++			pData->deleteThis();
+ 		}
+ 
+ 		pPanel->SetAlpha( 0 );
+@@ -404,10 +405,10 @@ void CLJHudBootUpSequence::CreateActivationPanels()
+ 
+ void CLJHudBootUpSequence::CreateTextPanels()
+ {
+-	ScrollTextLabelLJ *pTitle = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#TITLE" ), 0.0f, 0.0f, 2.65f, 0.05f, true );
+-	ScrollTextLabelLJ *pStandby = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#STANDBY" ), 0.0f, 0.0f, 2.65f, 0.05f, true );
+-	ScrollTextLabelLJ *pSysCheck = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#SYSCHECK" ), 6.42f, 0.0f, 2.7f, 0.2f, false );
+-	ScrollTextLabelLJ *pSysCheck2 = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#SYSCHECK2" ), 6.42f, 10.0f, 2.7f, 0.2f, true );
++	ScrollTextLabelLJ *pTitle = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#TITLE" ), 0, 0.0f, 0.0f, true, 2.65f, 0.05f, true );
++	ScrollTextLabelLJ *pStandby = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#STANDBY" ), 0, 0.0f, 0.0f, true, 2.65f, 0.05f, true );
++	ScrollTextLabelLJ *pSysCheck = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#SYSCHECK" ), 0, 6.42f, 0.0f, true, 2.7f, 0.2f, false );
++	ScrollTextLabelLJ *pSysCheck2 = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#SYSCHECK2" ), 0, 6.42f, 10.0f, true, 2.7f, 0.2f, true );
+ 
+ 	AnimationController *pController = GetAnimationController();
+ 
+diff --git a/game/client/bms/init_0331_cl_csm_light_radius1.cpp b/game/client/bms/init_0331_cl_csm_light_radius1.cpp
+index 9d9030404..9acab4243 100644
+--- a/game/client/bms/init_0331_cl_csm_light_radius1.cpp
++++ b/game/client/bms/init_0331_cl_csm_light_radius1.cpp
+@@ -1007,9 +1007,8 @@ bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyC
+ 	float flLightRadius[3] = { cl_csm_light_radius1.GetFloat(), cl_csm_light_radius2.GetFloat(), cl_csm_light_radius3.GetFloat() };
+ 	for ( int i = 0; i < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++i )
+ 	{
+-		const CFrustum &frustum = m_lightState.m_CascadeFrustums[i];
+-		m_lightState.m_SunLightShaderParams.m_vecCascadeNearFarRadius[i].Init( frustum.GetCameraNearPlane(), frustum.GetCameraFarPlane(), flLightRadius[i], flLightRadius[i] );
+-		m_lightState.m_SunLightShaderParams.m_matCascadeWorldToView[i] = VMatrix( frustum.GetView() );
++		m_lightState.m_SunLightShaderParams.m_vecCascadeNearFarRadius[i] = Vector4D( m_lightState.m_CascadeFrustums[i].GetCameraNearPlane(), m_lightState.m_CascadeFrustums[i].GetCameraFarPlane(), flLightRadius[i], flLightRadius[i] );
++		m_lightState.m_SunLightShaderParams.m_matCascadeWorldToView[i] = VMatrix( m_lightState.m_CascadeFrustums[i].GetView() );
+ 	}
+ 	
+ 	m_bValid = true;
