@@ -96,7 +96,14 @@ bool CWeapon_Gluon::UpdateAmmoTake( void )
 		int iAmmoBefore = pPlayer->GetAmmoCount( GetPrimaryAmmoType() );
 		pPlayer->RemoveAmmo( sk_weapon_gluon_plr_ammo_per_tick.GetInt(), GetPrimaryAmmoType() );
 		int iAmmoUsed = iAmmoBefore - pPlayer->GetAmmoCount( GetPrimaryAmmoType() );
+#ifdef _MSC_VER
+		if ( iAmmoUsed < 0 )
+			iAmmoUsed = 0;
+		m_iAmmoUsed += iAmmoUsed;
+#else
 		m_iAmmoUsed += MAX( iAmmoUsed, 0 );
+#endif
+#line 100
 		m_flNextAmmoTake = gpGlobals->curtime + sk_weapon_gluon_plr_ammo_tick.GetFloat();
 	}
 
