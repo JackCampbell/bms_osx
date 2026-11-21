@@ -98,42 +98,37 @@ void CAI_FearBehavior::RunTask( const Task_t *pTask )
 
 	case TASK_FEAR_GET_PATH_TO_SAFETY_HINT:
 		{
-			switch( GetOuter()->GetTaskInterrupt() )
+			CAI_BaseNPC *pOuter = GetOuter();
+			if ( pOuter->GetTaskInterrupt() == 0 )// Find the hint node
 			{
-			case 0:// Find the hint node
+				ReleaseAllHints();
+				CAI_Hint *pHint = FindFearWithdrawalDest();
+
+				if( pHint == NULL )
 				{
-					ReleaseAllHints();
-					CAI_Hint *pHint = FindFearWithdrawalDest();
-
-					if( pHint == NULL )
-					{
-						TaskFail( FAIL_NO_HINT_NODE );
-						m_flDeferUntil = gpGlobals->curtime + 3.0f;// Don't bang the hell out of this behavior. If we don't find a node, take a short break and run regular AI.
-					}
-					else
-					{
-						m_hMovingToHint.Set( pHint );
-						GetOuter()->TaskInterrupt();
-					}
+					TaskFail( FAIL_NO_HINT_NODE );
+					m_flDeferUntil = gpGlobals->curtime + 3.0f;// Don't bang the hell out of this behavior. If we don't find a node, take a short break and run regular AI.
 				}
-				break;
-
-			case 1:// Do the pathfinding.
+				else
 				{
-					Assert( m_hMovingToHint != NULL );
-
-					AI_NavGoal_t goal(m_hMovingToHint->GetAbsOrigin());
-					goal.pTarget = NULL;
-					if( GetNavigator()->SetGoal( goal ) )
-					{
-						GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
-					}
-					else
-					{
-						m_hMovingToHint.Set( NULL );
-					}
+					m_hMovingToHint.Set( pHint );
+					pOuter->TaskInterrupt();
 				}
-				break;
+			}
+			else if ( pOuter->GetTaskInterrupt() == 1 )// Do the pathfinding.
+			{
+				Assert( m_hMovingToHint != NULL );
+
+				AI_NavGoal_t goal(m_hMovingToHint->GetAbsOrigin());
+				goal.pTarget = NULL;
+				if( GetNavigator()->SetGoal( goal ) )
+				{
+					GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
+				}
+				else
+				{
+					m_hMovingToHint.Set( NULL );
+				}
 			}
 		}
 		break;
