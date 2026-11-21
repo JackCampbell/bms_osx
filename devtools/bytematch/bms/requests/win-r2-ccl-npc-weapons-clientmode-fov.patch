@@ -1,0 +1,23 @@
+# Owner: bms-ccl-npc-weapons (client.dll ClientModeBlackMesaNormal::GetViewModelFOV +162 B exact, #ifdef _MSC_VER 0 Linux diff)
+diff --git a/game/client/bms/hl2_clientmode.cpp b/game/client/bms/hl2_clientmode.cpp
+index 1f682fec6..27aae24aa 100644
+--- a/game/client/bms/hl2_clientmode.cpp
++++ b/game/client/bms/hl2_clientmode.cpp
+@@ -60,11 +60,16 @@ private:
+ 	byte	m_Data[0x200 - 0x1b0];
+ };
+ 
+-// C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413) is missing from our headers
++// C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413 Linux / 348 Windows) is missing from our headers
+ FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
+ {
++#ifdef _MSC_VER
++	typedef float ( __thiscall *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
++	return ( *(GetWeaponFovFn_t **)pWeapon )[348]( pWeapon );
++#else
+ 	typedef float ( *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+ 	return ( *(GetWeaponFovFn_t **)pWeapon )[413]( pWeapon );
++#endif
+ }
+ 
+ //-----------------------------------------------------------------------------

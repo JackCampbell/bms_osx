@@ -1,0 +1,33 @@
+# Owner: bms-cb-weapons2 (server.dll +565 B exact: CTramScreen::OnTramControls 310 B + CTraceFilterTripMineTick::ShouldHitEntity 255 B)
+diff --git a/game/server/bms/env_tram_screen.cpp b/game/server/bms/env_tram_screen.cpp
+index f4f1b5cfd..66fa930db 100644
+--- a/game/server/bms/env_tram_screen.cpp
++++ b/game/server/bms/env_tram_screen.cpp
+@@ -133,7 +133,10 @@ public:
+ 			Vector vecLight;
+ 			m_hTrainProp->GetAttachment( m_hTrainProp->LookupAttachment( "light" ), vecLight );
+ 
+-			return ( vecLight - pPlayer->GetAbsOrigin() ).Length() < 56.0f;
++			if ( ( vecLight - pPlayer->GetAbsOrigin() ).Length() >= 56.0f )
++				return false;
++
++			return true;
+ 		}
+ 
+ 		return false;
+diff --git a/game/server/bms/grenade_tripmine.cpp b/game/server/bms/grenade_tripmine.cpp
+index a12dff76f..918cf790d 100644
+--- a/game/server/bms/grenade_tripmine.cpp
++++ b/game/server/bms/grenade_tripmine.cpp
+@@ -195,7 +195,10 @@ bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, in
+ 			if ( pEntity->IsPlayer() )
+ 			{
+ 				if ( m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
+-					return m_pThrower->entindex() == pEntity->entindex();
++				{
++					if ( m_pThrower->entindex() != pEntity->entindex() )
++						return false;
++				}
+ 				return true;
+ 			}
+ 		}

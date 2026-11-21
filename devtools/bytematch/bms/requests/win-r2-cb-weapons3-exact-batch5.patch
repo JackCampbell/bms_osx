@@ -1,0 +1,159 @@
+# Owner: bms-cb-weapons3 (server.dll +941 B exact: CProp_Qe_SurgeryBot AnimateThink 246 B + UpdateArcs 462 B + UpdateSparks 203 B + CNavArea::IsInCombat 30 B; depends on CNavArea::IsInCombat declaration in win-r2-server-exact-batch9.patch)
+diff --git a/game/server/bms/bm_nav_area.cpp b/game/server/bms/bm_nav_area.cpp
+index 6904cfa59..db33a27fe 100644
+--- a/game/server/bms/bm_nav_area.cpp
++++ b/game/server/bms/bm_nav_area.cpp
+@@ -216,6 +216,11 @@ float CBlackMesaNavArea::GetCombatIntensity( void ) const
+ 	return actualIntensity;
+ }
+ 
++bool CNavArea::IsInCombat( void ) const
++{
++	return GetCombatIntensity() > 0.01f;
++}
++
+ 
+ //--------------------------------------------------------------------------------------------------------
+ // Invoked when combat happens in/near this area
+diff --git a/game/server/bms/prop_qe_surgerybot.cpp b/game/server/bms/prop_qe_surgerybot.cpp
+index b75e14b82..1f56ce49a 100644
+--- a/game/server/bms/prop_qe_surgerybot.cpp
++++ b/game/server/bms/prop_qe_surgerybot.cpp
+@@ -228,7 +228,10 @@ public:
+ 
+ 		if ( m_bEffectsActive )
+ 		{
+-			UpdateEffects();
++			UpdateSparks();
++			UpdateArcs();
++			UpdateSmoke();
++			UpdateBlood();
+ 		}
+ 
+ 		SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
+@@ -290,9 +293,10 @@ public:
+ 
+ 	void InputStartEffects( inputdata_t &inputdata );
+ 	void InputStopEffects( inputdata_t &inputdata );
+-	inline void UpdateEffects( void );
+-	inline void UpdateSmoke( void );
+-	inline void UpdateBlood( void );
++	void UpdateSparks( void );
++	void UpdateArcs( void );
++	void UpdateSmoke( void );
++	void UpdateBlood( void );
+ 
+ private:
+ 	CBoneFollowerManager	m_BoneFollowerManager;
+@@ -319,68 +323,70 @@ private:
+ 	float					m_flNextBlood;
+ };
+ 
+-inline void CProp_Qe_SurgeryBot::UpdateEffects( void )
++void CProp_Qe_SurgeryBot::UpdateSparks( void )
+ {
+-	if ( gpGlobals->curtime > m_flNextSpark )
+-	{
+-		int iAttachment = m_nAttachSpark[RandomInt( 0, 8 )];
+-		DispatchParticleEffect( "surgerybot_spark", PATTACH_POINT_FOLLOW, this, iAttachment, false );
++	if ( m_flNextSpark >= gpGlobals->curtime )
++		return;
+ 
+-		Vector vecOrigin;
+-		QAngle angAngles;
+-		if ( GetAttachment( iAttachment, vecOrigin, angAngles ) )
+-		{
+-			CPASAttenuationFilter filter( this, "MedicalRobot.Spark" );
+-			EmitSound( filter, entindex(), "MedicalRobot.Spark", &vecOrigin );
+-		}
++	int iAttachment = m_nAttachSpark[RandomInt( 0, 8 )];
++	DispatchParticleEffect( "surgerybot_spark", PATTACH_POINT_FOLLOW, this, iAttachment, false );
+ 
+-		m_flNextSpark = gpGlobals->curtime + RandomFloat( 1.0f, 4.0f );
++	Vector vecOrigin;
++	QAngle angAngles;
++	if ( GetAttachment( iAttachment, vecOrigin, angAngles ) )
++	{
++		CPASAttenuationFilter filter( this, "MedicalRobot.Spark" );
++		EmitSound( filter, entindex(), "MedicalRobot.Spark", &vecOrigin );
+ 	}
+ 
+-	if ( gpGlobals->curtime > m_flNextArc )
++	m_flNextSpark = gpGlobals->curtime + RandomFloat( 1.0f, 4.0f );
++}
++
++void CProp_Qe_SurgeryBot::UpdateArcs( void )
++{
++	if ( m_flNextArc >= gpGlobals->curtime )
++		return;
++
++	int iArc = RandomInt( 0, 2 );
++	int iStart = m_nAttachArcEnd[iArc];
++	int iEnd = m_nAttachArcStart[iArc];
++	if ( iArc < 2 )
+ 	{
+-		int iArc = RandomInt( 0, 2 );
+-		int iStart = m_nAttachArcEnd[iArc];
+-		int iEnd = m_nAttachArcStart[iArc];
+-		if ( iArc < 2 && RandomInt( 0, 2 ) == 0 )
++		if ( RandomInt( 0, 2 ) == 0 )
+ 		{
+ 			iEnd = m_nAttachSpark[RandomInt( 5, 8 )];
+ 		}
++	}
+ 
+-		float flLife = RandomFloat( 1.0f, 4.0f );
++	float flLife = RandomFloat( 1.0f, 4.0f );
+ 
+-		CBeam *pBeam = CBeam::BeamCreate( "sprites/lgtning.vmt", 2.0f );
+-		if ( pBeam )
+-		{
+-			pBeam->EntsInit( this, this );
+-			pBeam->SetStartAttachment( iStart );
+-			pBeam->SetEndAttachment( iEnd );
+-			pBeam->SetNoise( RandomFloat( 4.0f, 6.0f ) );
+-			pBeam->SetThink( &CBaseEntity::SUB_Remove );
+-			pBeam->SetNextThink( gpGlobals->curtime + flLife * 0.5f );
+-			pBeam->SetBrightness( 200 );
+-			pBeam->SetColor( 102, 102, 164 );
+-			pBeam->RelinkBeam();
+-		}
+-
+-		m_flNextArc = gpGlobals->curtime + flLife;
++	CBeam *pBeam = CBeam::BeamCreate( "sprites/lgtning.vmt", 2.0f );
++	if ( pBeam )
++	{
++		pBeam->EntsInit( this, this );
++		pBeam->SetStartAttachment( iStart );
++		pBeam->SetEndAttachment( iEnd );
++		pBeam->SetNoise( RandomFloat( 4.0f, 6.0f ) );
++		pBeam->SetThink( &CBaseEntity::SUB_Remove );
++		pBeam->SetNextThink( gpGlobals->curtime + flLife * 0.5f );
++		pBeam->SetBrightness( 200 );
++		pBeam->SetColor( 102, 102, 164 );
++		pBeam->RelinkBeam();
+ 	}
+ 
+-	UpdateSmoke();
+-	UpdateBlood();
++	m_flNextArc = gpGlobals->curtime + flLife;
+ }
+ 
+-inline void CProp_Qe_SurgeryBot::UpdateSmoke( void )
++void CProp_Qe_SurgeryBot::UpdateSmoke( void )
+ {
+-	if ( !m_bActive && gpGlobals->curtime > m_flNextSmoke )
++	if ( !m_bActive && m_flNextSmoke < gpGlobals->curtime )
+ 	{
+-		int iAttachment = m_nAttachSpark[RandomInt( 2, 8 )];
+-		DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, iAttachment, false );
++		DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, m_nAttachSpark[RandomInt( 2, 8 )], false );
+ 		m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
+ 	}
+ }
+ 
+-inline void CProp_Qe_SurgeryBot::UpdateBlood( void )
++void CProp_Qe_SurgeryBot::UpdateBlood( void )
+ {
+ 	if ( !m_bActive || m_flNextBlood >= gpGlobals->curtime )
+ 		return;

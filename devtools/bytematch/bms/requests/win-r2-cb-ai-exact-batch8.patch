@@ -1,0 +1,117 @@
+# Owner: bms-cb-ai-r3 (server.dll +1,271 B exact: CDefaultBotPathCost::operator() 529 B + CheckWaterSplash 336 B + IRelationType 118 B + ShouldPlayIdleSound 102 B + ShouldHealTarget 93 B + TerminateBehaviorTree 31x3 = 93 B; depends on CNavArea::IsInCombat from win-r2-server-exact-batch9.patch)
+diff --git a/game/server/bms/ai_basecolleague.cpp b/game/server/bms/ai_basecolleague.cpp
+index 33e615dd3..efbf63159 100644
+--- a/game/server/bms/ai_basecolleague.cpp
++++ b/game/server/bms/ai_basecolleague.cpp
+@@ -119,7 +119,8 @@ Disposition_t CAI_BaseColleague::IRelationType( CBaseEntity *pTarget )
+ 			return D_HT;
+ 	}
+ 
+-	if ( pTarget && dynamic_cast< CNPC_AlienSlave * >( pTarget ) && !dynamic_cast< CNPC_AlienSlave * >( pTarget )->IsPossessed() )
++	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
++	if ( pSlave && !pSlave->IsPossessed() )
+ 		return D_LI;
+ 
+ 	return BaseClass::IRelationType( pTarget );
+diff --git a/game/server/bms/ai_baseswimmer.cpp b/game/server/bms/ai_baseswimmer.cpp
+index 246cd0489..13e30bea4 100644
+--- a/game/server/bms/ai_baseswimmer.cpp
++++ b/game/server/bms/ai_baseswimmer.cpp
+@@ -92,6 +92,7 @@ void CAI_BaseSwimmer::CheckWaterSplash()
+ 		float flWaterZ = UTIL_FindWaterSurface( GetAbsOrigin(), GetAbsOrigin().z, GetAbsOrigin().z + NAI_Hull::Maxs( GetHullType() ).z );
+ 
+ 		CEffectData	data;
++		data.m_fFlags = 0;
+ 		data.m_vOrigin = GetAbsOrigin();
+ 		data.m_vOrigin.z = flWaterZ;
+ 		data.m_vNormal = Vector( 0, 0, 1 );
+diff --git a/game/server/bms/ai_behavior_heal.cpp b/game/server/bms/ai_behavior_heal.cpp
+index 0d4afb5dc..08eb9bbb9 100644
+--- a/game/server/bms/ai_behavior_heal.cpp
++++ b/game/server/bms/ai_behavior_heal.cpp
+@@ -234,7 +234,10 @@ bool CAI_BehaviorHeal::ShouldHealTarget( CBaseEntity *pTarget )
+ 	if ( pTarget->GetHealth() <= 0 )
+ 		return false;
+ 
+-	return pTarget->GetHealth() <= m_flHealthThreshold;
++	if ( pTarget->GetHealth() > m_flHealthThreshold )
++		return false;
++
++	return true;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/ai_behaviortreehost.h b/game/server/bms/ai_behaviortreehost.h
+index 64c6fef07..394d39b1b 100644
+--- a/game/server/bms/ai_behaviortreehost.h
++++ b/game/server/bms/ai_behaviortreehost.h
+@@ -81,6 +81,7 @@ public:
+ 	virtual void	Spawn( void );
+ 	virtual void	Event_Killed( const CTakeDamageInfo &info );
+ 	virtual void	RunAI( void );
++	void			TerminateBehaviorTree( void );
+ 	string_t		GetMainBehaviorTreeName() const;
+ 	string_t		GetAssaultBehaviorTreeName() const;
+ 	void			SwitchToSecondaryBehaviorTreeScript( KeyValues *pKeyValues );
+@@ -1105,12 +1106,19 @@ void CAI_BehaviorTreeHost<BASE_NPC>::Spawn( void )
+ 
+ //-----------------------------------------------------------------------------
+ template < class BASE_NPC >
+-void CAI_BehaviorTreeHost<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
++void CAI_BehaviorTreeHost<BASE_NPC>::TerminateBehaviorTree( void )
+ {
+ 	if ( m_bScriptedOverride )
+ 		m_pScriptBehaviorTreeNode->Terminate();
+ 	else
+ 		m_pRootBehaviorTreeNode->Terminate();
++}
++
++//-----------------------------------------------------------------------------
++template < class BASE_NPC >
++void CAI_BehaviorTreeHost<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
++{
++	TerminateBehaviorTree();
+ 
+ 	BaseClass::Event_Killed( info );
+ }
+@@ -1141,10 +1149,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
+ 		case SCHED_SLEEP:
+ 			if ( !m_bScriptedScheduleOverride )
+ 			{
+-				if ( m_bScriptedOverride )
+-					m_pScriptBehaviorTreeNode->Terminate();
+-				else
+-					m_pRootBehaviorTreeNode->Terminate();
++				TerminateBehaviorTree();
+ 			}
+ 			m_bScriptedScheduleOverride = true;
+ 			BaseClass::RunAI();
+diff --git a/game/server/bms/ai_bot_attack.h b/game/server/bms/ai_bot_attack.h
+index c0314c326..8788d62d4 100644
+--- a/game/server/bms/ai_bot_attack.h
++++ b/game/server/bms/ai_bot_attack.h
+@@ -95,7 +95,7 @@ public:
+ 			else if ( m_routeType == SAFEST_ROUTE )
+ 			{
+ 				// avoid combat areas
+-				if ( area->GetCombatIntensity() > 0.01f )
++				if ( area->IsInCombat() )
+ 				{
+ 					const float combatDangerCost = 4.0f;
+ 					dist *= combatDangerCost * area->GetCombatIntensity();
+diff --git a/game/server/bms/npc_alien_slave.cpp b/game/server/bms/npc_alien_slave.cpp
+index 052f097bf..a14f4ba13 100644
+--- a/game/server/bms/npc_alien_slave.cpp
++++ b/game/server/bms/npc_alien_slave.cpp
+@@ -638,7 +638,10 @@ void CNPC_AlienSlave::PainSound( const CTakeDamageInfo &info )
+ 
+ bool CNPC_AlienSlave::ShouldPlayIdleSound()
+ {
+-	if ( HasSpawnFlags( SF_NPC_GAG ) || gpGlobals->curtime < m_flNextIdleSoundTime )
++	if ( m_spawnflags & SF_NPC_GAG )
++		return false;
++
++	if ( gpGlobals->curtime < m_flNextIdleSoundTime )
+ 		return false;
+ 
+ 	m_flNextIdleSoundTime = gpGlobals->curtime + RandomFloat( 3.0f, 6.0f );

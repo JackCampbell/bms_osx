@@ -1,0 +1,14 @@
+# Owner: bms-cb-world-r2 (server.dll CBlackMesaPlayer::HandleAdmireGlovesAnimation +210 B exact)
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 6325aafc6..62bdf28b1 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -1596,7 +1596,7 @@ void CBlackMesaPlayer::HandleAdmireGlovesAnimation(  )
+ 
+ 	if ( m_flAdmireGlovesAnimTime > gpGlobals->curtime )
+ 	{
+-		pViewModel->SetPlaybackRate( 1.0f );
++		pViewModel->m_flPlaybackRate = 1.0f;
+ 		pViewModel->StudioFrameAdvance();
+ 	}
+ 	else if ( m_flAdmireGlovesAnimTime < gpGlobals->curtime )

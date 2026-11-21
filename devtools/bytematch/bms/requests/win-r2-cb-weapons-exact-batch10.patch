@@ -1,0 +1,69 @@
+# Owner: bms-cb-weapons-r3 (server.dll +868 B exact: CWeapon_Satchel::AddSatchel 343 B + CWeapon_Frag::UpdateOnRemove 337 B + CWeapon_RPG::ItemPostFrame 188 B)
+diff --git a/game/shared/bms/weapon_frag.h b/game/shared/bms/weapon_frag.h
+index 526c3b4ef..c559a23f6 100644
+--- a/game/shared/bms/weapon_frag.h
++++ b/game/shared/bms/weapon_frag.h
+@@ -302,7 +302,7 @@ public:
+ 		{
+ 			if ( m_flPrimeTime <= gpGlobals->curtime )
+ 			{
+-				m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
++				m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
+ 				ThrowGrenade( pPlayer, 75.0f, 225.0f );
+ 			}
+ 		}
+diff --git a/game/shared/bms/weapon_rpg.cpp b/game/shared/bms/weapon_rpg.cpp
+index 483d84f88..e7a6edadd 100644
+--- a/game/shared/bms/weapon_rpg.cpp
++++ b/game/shared/bms/weapon_rpg.cpp
+@@ -308,22 +308,20 @@ public:
+ 	{
+ 		UpdateLaser();
+ 
+-		if ( !m_bNeedReload )
++		if ( m_bNeedReload )
+ 		{
+-			BaseClass::ItemPostFrame();
+-			return;
++			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++			if ( pPlayer && m_flNextPrimaryAttack < gpGlobals->curtime &&
++				( !m_hHomingGrenade || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
++			{
++				m_bNeedReload = false;
++				SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
++				pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
++			}
+ 		}
+-
+-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+-		if ( !pPlayer )
+-			return;
+-
+-		if ( m_flNextPrimaryAttack < gpGlobals->curtime &&
+-			( !m_hHomingGrenade || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
++		else
+ 		{
+-			m_bNeedReload = false;
+-			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
++			BaseClass::ItemPostFrame();
+ 		}
+ 	}
+ 
+diff --git a/game/shared/bms/weapon_satchel.cpp b/game/shared/bms/weapon_satchel.cpp
+index 89d3dbba1..671b1e65a 100644
+--- a/game/shared/bms/weapon_satchel.cpp
++++ b/game/shared/bms/weapon_satchel.cpp
+@@ -437,9 +437,10 @@ void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
+ 		int nMaxActive = sk_weapon_satchel_max_active.GetInt();
+ 		while ( m_SatchelList.Count() >= nMaxActive )
+ 		{
+-			if ( m_SatchelList[0] )
++			CBlackMesaBaseDetonator *pOld = m_SatchelList[0];
++			if ( pOld )
+ 			{
+-				m_SatchelList[0]->Detonate();
++				pOld->Detonate();
+ 			}
+ 
+ 			RemoveSatchel( m_SatchelList[0] );
