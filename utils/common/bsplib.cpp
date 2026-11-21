@@ -389,7 +389,6 @@ BEGIN_BYTESWAP_DATADESC( StaticPropLump_t )
 	DEFINE_FIELD( m_FirstLeaf, FIELD_SHORT ),
 	DEFINE_FIELD( m_LeafCount, FIELD_SHORT ),
 	DEFINE_FIELD( m_Solid, FIELD_CHARACTER ),
-	DEFINE_FIELD( m_Flags, FIELD_CHARACTER ),
 	DEFINE_FIELD( m_Skin, FIELD_INTEGER ),
 	DEFINE_FIELD( m_FadeMinDist, FIELD_FLOAT ),
 	DEFINE_FIELD( m_FadeMaxDist, FIELD_FLOAT ),
@@ -397,6 +396,11 @@ BEGIN_BYTESWAP_DATADESC( StaticPropLump_t )
 	DEFINE_FIELD( m_flForcedFadeScale, FIELD_FLOAT ),
 	DEFINE_FIELD( m_nMinDXLevel, FIELD_SHORT ),
 	DEFINE_FIELD( m_nMaxDXLevel, FIELD_SHORT ),
+	DEFINE_FIELD( m_Flags, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nLightmapResolutionX, FIELD_SHORT ),
+	DEFINE_FIELD( m_nLightmapResolutionY, FIELD_SHORT ),
+	DEFINE_FIELD( m_DiffuseModulation, FIELD_COLOR32 ),
+	DEFINE_FIELD( m_FlagsEx, FIELD_INTEGER ),
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( StaticPropLumpV4_t )
@@ -426,6 +430,23 @@ BEGIN_BYTESWAP_DATADESC( StaticPropLumpV5_t )
 	DEFINE_FIELD( m_FadeMaxDist, FIELD_FLOAT ),
 	DEFINE_FIELD( m_LightingOrigin, FIELD_VECTOR ),
 	DEFINE_FIELD( m_flForcedFadeScale, FIELD_FLOAT ),
+END_BYTESWAP_DATADESC()
+
+BEGIN_BYTESWAP_DATADESC( StaticPropLumpV6_t )
+	DEFINE_FIELD( m_Origin, FIELD_VECTOR ),
+	DEFINE_FIELD( m_Angles, FIELD_VECTOR ),	// QAngle
+	DEFINE_FIELD( m_PropType, FIELD_SHORT ),
+	DEFINE_FIELD( m_FirstLeaf, FIELD_SHORT ),
+	DEFINE_FIELD( m_LeafCount, FIELD_SHORT ),
+	DEFINE_FIELD( m_Solid, FIELD_CHARACTER ),
+	DEFINE_FIELD( m_Flags, FIELD_CHARACTER ),
+	DEFINE_FIELD( m_Skin, FIELD_INTEGER ),
+	DEFINE_FIELD( m_FadeMinDist, FIELD_FLOAT ),
+	DEFINE_FIELD( m_FadeMaxDist, FIELD_FLOAT ),
+	DEFINE_FIELD( m_LightingOrigin, FIELD_VECTOR ),
+	DEFINE_FIELD( m_flForcedFadeScale, FIELD_FLOAT ),
+	DEFINE_FIELD( m_nMinDXLevel, FIELD_SHORT ),
+	DEFINE_FIELD( m_nMaxDXLevel, FIELD_SHORT ),
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( StaticPropLeafLump_t )
@@ -3179,6 +3200,10 @@ void UnparseEntities (void)
 				
 		for (ep = entities[i].epairs ; ep ; ep=ep->next)
 		{
+			if ( ep->key[ 0 ] == 0 )
+			{
+				continue;
+			}
 			strcpy (key, ep->key);
 			StripTrailing (key);
 			strcpy (value, ep->value);
