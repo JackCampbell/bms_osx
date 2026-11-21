@@ -1888,7 +1888,7 @@ void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /
 			EmitSound( filter, GetOwner()->entindex(), shootsound, NULL, soundtime ); 
 
 #if !defined( CLIENT_DLL )
-			if( ( sound_type == EMPTY || sound_type == SINGLE ) && !bSkipPrediction )
+			if( !bSkipPrediction && ( sound_type == EMPTY || sound_type == SINGLE ) )
 			{
 				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), SOUNDENT_VOLUME_EMPTY, 0.2, GetOwner() );
 			}

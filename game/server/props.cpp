@@ -1719,17 +1719,19 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 		else if( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
 #line 1696
 		{
+			float flMagnitude = m_explodeDamage * m_explodeRadius / RandomFloat( 1.0f, 4.0f );
 			ExplosionCreate( WorldSpaceCenter(), angles, pAttacker, m_explodeDamage, m_explodeRadius, 
 				SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_SURFACEONLY | SF_ENVEXPLOSION_NOSOUND,
-				m_explodeDamage * m_explodeRadius / RandomFloat( 1.0f, 4.0f ), this );
+				flMagnitude, this );
 			EmitSound("PropaneTank.Burst");
 		}
 		else
 		{
 			float flScale = GetModelScale();
+			float flMagnitude = m_explodeDamage * m_explodeRadius * flScale / RandomFloat( 1.0f, 4.0f );
 			ExplosionCreate( WorldSpaceCenter(), angles, pAttacker, m_explodeDamage * flScale, m_explodeRadius * flScale,
 				SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_SURFACEONLY,
-				m_explodeDamage * m_explodeRadius * flScale / RandomFloat( 1.0f, 4.0f ), this );
+				flMagnitude, this );
 		}
 
 		bExploded = true;
