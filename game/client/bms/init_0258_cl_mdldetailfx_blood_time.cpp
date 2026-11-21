@@ -394,46 +394,40 @@ void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 	m_pDetailBlendFactor->SetFloatValue( 0.0f );
 }
 
-bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+static inline bool FindDetailVar( IMaterial *pMaterial, const char *pszName, IMaterialVar *&pVar )
 {
 	bool bFound = false;
-	m_pDetail = pMaterial->FindVar( "$detail", &bFound, false );
-	if ( !bFound )
+	pVar = pMaterial->FindVar( pszName, &bFound, false );
+	return bFound;
+}
+
+bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+{
+	if ( !FindDetailVar( pMaterial, "$detail", m_pDetail ) )
 		return false;
-
-	bFound = false;
-	m_pDetailScale = pMaterial->FindVar( "$detailscale", &bFound, false );
-	if ( !bFound )
+	if ( !FindDetailVar( pMaterial, "$detailscale", m_pDetailScale ) )
 		return false;
-
-	bFound = false;
-	m_pDetailBlendFactor = pMaterial->FindVar( "$detailblendfactor", &bFound, false );
-	if ( !bFound )
+	if ( !FindDetailVar( pMaterial, "$detailblendfactor", m_pDetailBlendFactor ) )
 		return false;
-
-	bFound = false;
-	m_pDetailBlendMode = pMaterial->FindVar( "$detailblendmode", &bFound, false );
-	if ( !bFound )
+	if ( !FindDetailVar( pMaterial, "$detailblendmode", m_pDetailBlendMode ) )
 		return false;
-
-	bFound = false;
-	m_pDetailTextureTransform = pMaterial->FindVar( "$detailtexturetransform", &bFound, false );
-	if ( !bFound )
-		return false;
-
-	m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
-
-	if ( !m_pDetail->IsDefined() )
+	bool bFound = FindDetailVar( pMaterial, "$detailtexturetransform", m_pDetailTextureTransform );
+	if ( bFound )
 	{
-		ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
-		if ( pTexture && !pTexture->IsError() )
-		{
-			m_pDetail->SetTextureValue( pTexture );
-			m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
-			m_pDetailBlendFactor->SetFloatValue( 0.0f );
-		}
-	}
+		m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
 
-	g_DetailFxProxies.AddToTail( this );
-	return true;
+		if ( !m_pDetail->IsDefined() )
+		{
+			ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
+			if ( pTexture && !pTexture->IsError() )
+			{
+				m_pDetail->SetTextureValue( pTexture );
+				m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
+				m_pDetailBlendFactor->SetFloatValue( 0.0f );
+			}
+		}
+
+		g_DetailFxProxies.AddToTail( this );
+	}
+	return bFound;
 }
