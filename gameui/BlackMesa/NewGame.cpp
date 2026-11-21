@@ -111,13 +111,13 @@ void ChapterSelection::OnMousePressed( vgui::MouseCode code )
 	int wide = 0, tall = 0;
 	GetSize( wide, tall );
 
+	int x = 0;
 	int nTileWide = RoundFloatToInt( wide / 3.0f );
 	int nTileTall = tall;
 
 	if ( my < 0 || my > nTileTall )
 		return;
 
-	int x = 0;
 	for ( int i = 0; i < 3; i++, x += nTileWide )
 	{
 		int nChapter = ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount;

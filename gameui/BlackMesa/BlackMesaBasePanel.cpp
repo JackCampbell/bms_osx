@@ -635,6 +635,52 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	if ( !hFont || !pText )
 		return;
 
+#ifdef _MSC_VER
+	int xOffset = 0, yOffset = 0;
+	int textWide = 0, textTall = 0;
+	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
+
+	if ( nAlignment >= vgui::Label::a_northwest && nAlignment <= vgui::Label::a_southeast )
+	{
+		switch ( nAlignment )
+		{
+		case vgui::Label::a_northwest:
+		case vgui::Label::a_west:
+		case vgui::Label::a_southwest:
+			xOffset = 0;
+			break;
+		case vgui::Label::a_north:
+		case vgui::Label::a_center:
+		case vgui::Label::a_south:
+			xOffset = ( wide - textWide ) / 2;
+			break;
+		case vgui::Label::a_northeast:
+		case vgui::Label::a_east:
+		case vgui::Label::a_southeast:
+			xOffset = wide - textWide;
+			break;
+		}
+
+		switch ( nAlignment )
+		{
+		case vgui::Label::a_northwest:
+		case vgui::Label::a_north:
+		case vgui::Label::a_northeast:
+			yOffset = 0;
+			break;
+		case vgui::Label::a_west:
+		case vgui::Label::a_center:
+		case vgui::Label::a_east:
+			yOffset = ( tall - textTall ) / 2;
+			break;
+		case vgui::Label::a_southwest:
+		case vgui::Label::a_south:
+		case vgui::Label::a_southeast:
+			yOffset = tall - textTall;
+			break;
+		}
+	}
+#else
 	int textWide = 0, textTall = 0;
 	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
 
@@ -667,6 +713,7 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 		yOffset = tall - textTall;
 		break;
 	}
+#endif
 
 	vgui::surface()->DrawSetTextFont( hFont );
 	vgui::surface()->DrawSetTextPos( x + xOffset, y + yOffset );
