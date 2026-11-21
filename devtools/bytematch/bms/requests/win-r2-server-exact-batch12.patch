@@ -1,0 +1,31 @@
+diff --git a/game/server/TemplateEntities.cpp b/game/server/TemplateEntities.cpp
+index 54138d4a1..a5de9ebbd 100644
+--- a/game/server/TemplateEntities.cpp
++++ b/game/server/TemplateEntities.cpp
+@@ -225,9 +225,10 @@ void Templates_ReconnectIOForGroup( CPointTemplate *pGroup )
+ 				// Entity I/O values are stored as "Targetname,<data>", so we need to see if there's a ',' in the string
+ 				char *sValue = value;
+ 				// FIXME: This is very brittle. Any key with a , will not be found.
+-				char *s = strchr( value, '\x1b' );
+-				if ( !s )
+-					s = strchr( value, ',' );
++				char cDelim = '\x1b';
++				if ( !strchr( value, cDelim ) )
++					cDelim = ',';
++				char *s = strchr( value, cDelim );
+ #line 229
+ 				if ( s )
+ 				{
+diff --git a/game/server/physics_prop_ragdoll.cpp b/game/server/physics_prop_ragdoll.cpp
+index dd2043df5..6ac62435f 100644
+--- a/game/server/physics_prop_ragdoll.cpp
++++ b/game/server/physics_prop_ragdoll.cpp
+@@ -1054,7 +1054,7 @@ void CRagdollProp::VPhysicsUpdate( IPhysicsObject *pPhysics )
+ 				RagdollSolveSeparation( m_ragdoll, this );
+ 
+ 				int nAttempts = GetRagdollSeparationConsecutiveAttemptCount();
+-				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
++				if ( nAttempts >= 16 && ( nAttempts % 4 ) == 0 )
+ 				{
+ 					Vector vecStart = GetAbsOrigin();
+ 					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );

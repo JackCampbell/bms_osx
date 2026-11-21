@@ -1,0 +1,63 @@
+diff --git a/gameui/BlackMesa/HybridButton.cpp b/gameui/BlackMesa/HybridButton.cpp
+index 1012e5ce4..9a709c743 100644
+--- a/gameui/BlackMesa/HybridButton.cpp
++++ b/gameui/BlackMesa/HybridButton.cpp
+@@ -319,8 +319,9 @@ static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pNam
+ 
+ static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
+ {
+-	const char *pValue;
+-	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
++	vgui::ISchemeManager *pSchemeMgr = vgui::scheme();
++	const char *pValue = pScheme->GetResourceString( pName );
++	return pSchemeMgr->GetProportionalScaledValue( 0, ( pValue && *pValue ) ? atoi( pValue ) : nDefault );
+ }
+ 
+ static inline const char *GetSchemeResourceString( vgui::IScheme *pScheme, const char *pName, const char *pDefault )
+@@ -433,13 +434,11 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
+ 			pszStateName = "INVALID";
+ 			break;
+ 		}
+-		StateSettings_t &state = m_States[i];
+-
+-		state.m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
+-		state.m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
+-		state.m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
+-		state.m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
+-		state.m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
++		m_States[i].m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
++		m_States[i].m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
++		m_States[i].m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
++		m_States[i].m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
++		m_States[i].m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
+ 	}
+ 
+ 	m_hTextFont = pScheme->GetFont( GetSchemeResourceString( pScheme, CFmtStr( "%sButton.Font", pszStyleName ), "Default" ), true );
+diff --git a/gameui/BlackMesa/NewGame.cpp b/gameui/BlackMesa/NewGame.cpp
+index 2cb7f8f4b..258364774 100644
+--- a/gameui/BlackMesa/NewGame.cpp
++++ b/gameui/BlackMesa/NewGame.cpp
+@@ -144,7 +144,7 @@ void ChapterSelection::OnCommand( const char *command )
+ 	{
+ 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
+ 		int nUnlocked = sv_unlockedchapters.GetInt();
+-		if ( m_nCurrentChapter < 0 || nUnlocked < m_nCurrentChapter )
++		if ( m_nCurrentChapter < 0 || m_nCurrentChapter > nUnlocked )
+ 		{
+ 			surface()->PlaySound( "player/suit_denydevice.wav" );
+ 			return;
+@@ -302,10 +302,10 @@ void ChapterSelection::PaintBackground()
+ void ChapterSelection::Slide( int nDelta )
+ {
+ 	int nCount = m_Chapters.Count();
+-	if ( nCount <= 0 || m_flSlideStartTime > FLT_EPSILON )
+-		return;
+-
+-	SlideTo( ( nCount + ( m_nCurrentChapter + nDelta ) % nCount ) % nCount, nDelta > 0 );
++	if ( nCount > 0 && m_flSlideStartTime <= FLT_EPSILON )
++	{
++		SlideTo( ( nCount + ( m_nCurrentChapter + nDelta ) % nCount ) % nCount, nDelta > 0 );
++	}
+ }
+ 
+ //=============================================================================

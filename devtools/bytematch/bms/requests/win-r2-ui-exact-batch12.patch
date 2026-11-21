@@ -1,0 +1,73 @@
+diff --git a/gameui/CharacterSubFace.cpp b/gameui/CharacterSubFace.cpp
+index 1ec3b2187..b20c04d48 100644
+--- a/gameui/CharacterSubFace.cpp
++++ b/gameui/CharacterSubFace.cpp
+@@ -134,10 +134,10 @@ int GetFaceFlexIndex( const char *pszName )
+ 	}
+ 
+ 	unsigned short idx = s_FlexNames.Find( pszName );
+-	if ( idx == s_FlexNames.InvalidIndex() )
+-		return -1;
++	if ( idx != s_FlexNames.InvalidIndex() )
++		return s_FlexNames[idx];
+ 
+-	return s_FlexNames[idx];
++	return -1;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/gameui/CharacterSubModel.cpp b/gameui/CharacterSubModel.cpp
+index 014b10a28..7f8d0ca2a 100644
+--- a/gameui/CharacterSubModel.cpp
++++ b/gameui/CharacterSubModel.cpp
+@@ -377,8 +377,7 @@ void CCharacterSubModel::SetModel( CCharacterModel &model, bool bSelect )
+ 
+ 	if ( V_strstr( model.GetModel(), "mp_guard.mdl" ) )
+ 	{
+-		int iChest = GetModelPreview()->FindBodygroupByName( "chest" );
+-		GetModelPreview()->SetBodygroup( iChest, 1 );
++		GetModelPreview()->SetBodygroup( GetModelPreview()->FindBodygroupByName( "chest" ), 1 );
+ 	}
+ 
+ 	UpdatePreviewColors();
+diff --git a/gameui/OptionsSubBlackMesa.cpp b/gameui/OptionsSubBlackMesa.cpp
+index bb433c896..bf9df137d 100644
+--- a/gameui/OptionsSubBlackMesa.cpp
++++ b/gameui/OptionsSubBlackMesa.cpp
+@@ -107,7 +107,7 @@ void COptionsSubBlackMesa::OnTextChanged( Panel *panel )
+ 		m_pZoomSensitivityLabel->GetText( buf, 64 );
+ 
+ 		float fValue = V_atof( buf );
+-		fValue = MAX( MIN( fValue, 2.0f ), 0.0f );
++		fValue = Clamp( fValue, 0.0f, 2.0f );
+ 		m_pZoomSensitivitySlider->SetSliderValue( fValue );
+ 		PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
+ 	}
+diff --git a/gameui/OptionsSubVideo.cpp b/gameui/OptionsSubVideo.cpp
+index d10e64e4a..df3fd1911 100644
+--- a/gameui/OptionsSubVideo.cpp
++++ b/gameui/OptionsSubVideo.cpp
+@@ -1091,8 +1091,8 @@ public:
+ 			break;
+ 		}
+ 
+-		int nFXAA = mat_fxaa_enabled.GetInt();
+-		m_pAntialiasingMode->ActivateItem( nFXAA != 0 );
++		int nMode = ( mat_fxaa_enabled.GetInt() != 0 ) ? 1 : 0;
++		m_pAntialiasingMode->ActivateItem( nMode );
+ 		m_pAntialiasingMode->SetEnabled( true );
+ 
+ #ifndef _X360
+diff --git a/gameui/TGAImagePanel.cpp b/gameui/TGAImagePanel.cpp
+index 0ddfd5043..ad24d0c8b 100644
+--- a/gameui/TGAImagePanel.cpp
++++ b/gameui/TGAImagePanel.cpp
+@@ -111,7 +111,7 @@ void CTGAImagePanel::Paint()
+ 	GetSize( wide, tall );
+ 
+ 	// reload when the panel was resized
+-	if ( m_bScaleToPanel && m_bLoadedTexture && ( m_nScaledWide != wide || m_nScaledTall != tall ) )
++	if ( m_bScaleToPanel && m_bLoadedTexture && ( wide != m_nScaledWide || tall != m_nScaledTall ) )
+ 	{
+ 		m_bLoadedTexture = false;
+ 		if ( m_iTextureID != -1 )

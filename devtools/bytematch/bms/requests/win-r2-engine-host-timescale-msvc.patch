@@ -1,0 +1,22 @@
+diff --git a/engine/host.cpp b/engine/host.cpp
+index c57afcc1f..464a6edd9 100644
+--- a/engine/host.cpp
++++ b/engine/host.cpp
+@@ -1855,6 +1855,9 @@ bool Host_CanChangeTimescale()
+ {
+ #if defined( SWDS )
+ 	return false;
++#else
++#ifdef _MSC_VER
++	return sv.IsActive() && Host_IsSinglePlayerGame() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+ #else
+ 	bool bCanChange = false;
+ 	if ( sv.IsActive() && Host_IsSinglePlayerGame() )
+@@ -1863,6 +1866,7 @@ bool Host_CanChangeTimescale()
+ 	}
+ 	return bCanChange;
+ #endif
++#endif
+ }
+ 
+ //-----------------------------------------------------------------------------
