@@ -813,10 +813,15 @@ public:
 		{
 			ConVarRef mat_hdr_level("mat_hdr_level");
 			Assert( mat_hdr_level.IsValid() );
-			if ( m_pHDR->GetActiveItem() == 1 )
+			switch ( m_pHDR->GetActiveItem() )
+			{
+			case 1:
 				mat_hdr_level.SetValue( 3 );
-			else
+				break;
+			default:
 				mat_hdr_level.SetValue( 2 );
+				break;
+			}
 		}
 
 		if ( m_pShadowDetail->GetActiveItem() == 0 )						// Blobby shadows
@@ -881,8 +886,12 @@ public:
 		ApplyChangesToConVar( "cl_csm_enabled", m_pCSMDetail->GetActiveItem() != 0 );
 		if ( cl_csm_enabled.GetBool() )
 		{
+#ifdef _MSC_VER
+			if ( !ConVarRef( "mat_unlock_gfx_highend_unsupported" ).GetBool() && m_pCSMDetail->GetActiveItem() - 1 > 2 )
+#else
 			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
 			if ( !mat_unlock_gfx_highend_unsupported.GetBool() && m_pCSMDetail->GetActiveItem() > 3 )
+#endif
 			{
 				m_pCSMDetail->ActivateItem( 3 );
 			}
@@ -890,6 +899,37 @@ public:
 			ApplyChangesToConVar( "cl_csm_memoryusage", m_pCSMVram->GetActiveItem() );
 		}
 
+#ifdef _MSC_VER
+		if ( !ConVarRef( "mat_unlock_gfx_highend_unsupported" ).GetBool() && m_pDLQDetail->GetActiveItem() > 4 )
+		{
+			m_pDLQDetail->ActivateItem( 4 );
+		}
+		int nLightsQuality = m_pDLQDetail->GetActiveItem();
+		ApplyChangesToConVar( "nr_lights_quality", nLightsQuality );
+
+		ConVarRef r_4way_minimal_mode( "r_4way_minimal_mode" );
+		ConVarRef r_4way_minimal_mode_override( "r_4way_minimal_mode_override" );
+		ConVarRef r_4way_use_fast_normals( "r_4way_use_fast_normals" );
+		ConVarRef r_4way_use_fast_normals_override( "r_4way_use_fast_normals_override" );
+		int nDefaultMinimalMode = ( nLightsQuality < 3 ) ? 2 : 0;
+		int nMinimalModeOverride = r_4way_minimal_mode_override.GetInt();
+		int nMinimalMode = ( nMinimalModeOverride == -1 ) ? nDefaultMinimalMode : nMinimalModeOverride;
+		int nFastNormalsOverride = r_4way_use_fast_normals_override.GetInt();
+		int nFastNormals = ( nFastNormalsOverride == -1 ) ? 1 : nFastNormalsOverride;
+		if ( r_4way_minimal_mode.GetInt() != nMinimalMode )
+		{
+			ApplyChangesToConVar( "r_4way_minimal_mode", nMinimalMode );
+		}
+		if ( r_4way_use_fast_normals.GetInt() != nFastNormals )
+		{
+			ApplyChangesToConVar( "r_4way_use_fast_normals", nFastNormals );
+		}
+
+		if ( !ConVarRef( "mat_unlock_gfx_highend_unsupported" ).GetBool() && m_pDSQDetail->GetActiveItem() > 5 )
+		{
+			m_pDSQDetail->ActivateItem( 5 );
+		}
+#else
 		{
 			ConVarRef mat_unlock_gfx_highend_unsupported( "mat_unlock_gfx_highend_unsupported" );
 			if ( !mat_unlock_gfx_highend_unsupported.GetBool() && m_pDLQDetail->GetActiveItem() > 4 )
@@ -931,6 +971,7 @@ public:
 				m_pDSQDetail->ActivateItem( 5 );
 			}
 		}
+#endif
 		if ( m_pDSQDetail->GetActiveItem() == 0 )
 		{
 			ApplyChangesToConVar( "nr_shadow_active", 0 );

@@ -354,9 +354,6 @@ private:
 
 	CSimpleSimTimer		m_FakeOutMortarTimer;
 
-	// Derived classes should not use the expresser directly
-	virtual CAI_Expresser *GetExpresser()	{ return BaseClass::GetExpresser(); }
-
 protected:
 	//-----------------------------------------------------
 

@@ -101,6 +101,12 @@ struct NIHI_ATTACK_WT_t
 			listTimes.RemoveMultipleFromHead( nExpired );
 		}
 	}
+
+	void DoAttack( float flDelay = 0.0f )
+	{
+		fNextTime = gpGlobals->curtime + fCoolDownMin;
+		listTimes.AddToTail( gpGlobals->curtime + fCoolDown + flDelay );
+	}
 };
 
 struct NIHIParams_t

@@ -214,7 +214,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeDirection( Vector &vecIdeal )
 template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ComputeIdealAcceleration( Vector &vecAccel )
 {
-	float flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
+	float flSpeed = GetSpeed() * std::min( 1.0f, m_flIdealDistance / m_flNearAttackDistance );
 	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
 	vecAccel -= this->GetAbsVelocity();
 }

@@ -1075,19 +1075,19 @@ inline void CNPC_Apache::PoseGunTowardTargetDirection( const Vector &vTargetDir 
 
 	if (angles.x > m_angGun.x)
 	{
-		m_angGun.x = MIN( angles.x, m_angGun.x + 12 );
+		m_angGun.x = std::min( angles.x, m_angGun.x + 12 );
 	}
 	if (angles.x < m_angGun.x)
 	{
-		m_angGun.x = MAX( angles.x, m_angGun.x - 12 );
+		m_angGun.x = std::max( angles.x, m_angGun.x - 12 );
 	}
 	if (angles.y > m_angGun.y)
 	{
-		m_angGun.y = MIN( angles.y, m_angGun.y + 12 );
+		m_angGun.y = std::min( angles.y, m_angGun.y + 12 );
 	}
 	if (angles.y < m_angGun.y)
 	{
-		m_angGun.y = MAX( angles.y, m_angGun.y - 12 );
+		m_angGun.y = std::max( angles.y, m_angGun.y - 12 );
 	}
 
 	SetPoseParameter( "weapon_pitch", -m_angGun.x );

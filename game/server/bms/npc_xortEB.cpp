@@ -201,6 +201,7 @@ public:
 	virtual void	NPCThink( void );
 	inline void	ApplyDodgeImpulse( const Vector &vecImpulse );
 	inline void	ExpireDodgeMainSlots( float flCurTime );
+	inline void	RefineZapAim( const Vector &vecSrc, Vector &vecAim );
 	virtual void	GatherConditions( void );
 	virtual void	PrescheduleThink( void );
 	virtual void	OnScheduleChange( void );
@@ -1422,17 +1423,16 @@ int CNPC_XortEB::TestAndSelectSideStepRandomly( void )
 			return 0;
 	}
 
-	if ( nDirection != 1 )
-		return ACT_VORT_DODGE_LEFT;
-
-	return ACT_VORT_DODGE_RIGHT;
+	return ( nDirection > 0 ) ? ACT_VORT_DODGE_RIGHT : ACT_VORT_DODGE_LEFT;
 }
 
 bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 {
 	AIMoveTrace_t moveTrace;
 	GetMoveProbe()->MoveLimit( NAV_GROUND, vecStart, vecEnd, MASK_NPCSOLID_BRUSHONLY, GetEnemy(), &moveTrace );
-	return !IsMoveBlocked( moveTrace );
+	if ( IsMoveBlocked( moveTrace ) )
+		return false;
+	return true;
 }
 
 int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance )
@@ -1855,15 +1855,7 @@ void CNPC_XortEB::ZapBeam( void )
 	{
 		if ( FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 		{
-			float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
-			Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
-			Vector2D vecShootDir2D = vecShootDir.AsVector2D();
-			Vector2DNormalize( vecShootDir2D );
-			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
-				 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
-			{
-				vecAim = vecShootDir;
-			}
+			RefineZapAim( vecSrc, vecAim );
 		}
 	}
 
@@ -1940,6 +1932,19 @@ void CNPC_XortEB::ZapBeam( void )
 	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
 
 	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
+}
+
+inline void CNPC_XortEB::RefineZapAim( const Vector &vecSrc, Vector &vecAim )
+{
+	float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
+	Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+	Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+	Vector2DNormalize( vecShootDir2D );
+	if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
+		 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
+	{
+		vecAim = vecShootDir;
+	}
 }
 
 void CNPC_XortEB::DispelAttack( void )
@@ -2025,6 +2030,17 @@ void CNPC_XortEB::DispelAttack( void )
 
 			trace_t tr;
 			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), CONTENTS_SOLID | CONTENTS_MOVEABLE, this, COLLISION_GROUP_NONE, &tr );
+#ifdef _MSC_VER
+			if ( !tr.DidHit() )
+			{
+				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
+				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+			}
+			else
+			{
+				info.SetDamage( 0 );
+			}
+#else
 			if ( tr.DidHit() )
 			{
 				info.SetDamage( 0 );
@@ -2034,6 +2050,7 @@ void CNPC_XortEB::DispelAttack( void )
 				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
 				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
 			}
+#endif
 		}
 		else
 		{
@@ -2044,7 +2061,7 @@ void CNPC_XortEB::DispelAttack( void )
 			}
 		}
 
-		if ( !bMachine && pBCC )
+		if ( pBCC && !bMachine )
 		{
 			Vector vecForward;
 			AngleVectors( GetAbsAngles(), &vecForward );
@@ -2066,11 +2083,15 @@ void CNPC_XortEB::DispelAttack( void )
 						VectorAngles( -vecDir, angles );
 
 						float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
+#ifdef _MSC_VER
+						pBCC->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+#else
 						QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
 						angPunch.z = clamp( angPunch.y, -flPunch, flPunch );
 						angPunch.x = -flPunch;
 						angPunch.y = 0;
 						pBCC->ViewPunch( angPunch );
+#endif
 					}
 				}
 

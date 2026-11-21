@@ -646,41 +646,46 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByQuery( in
 	CHandle<CBaseEntity> candidates[512];
 	int nCandidates = 0;
 
-	CEntitySphereQuery sphere( vecOrigin, flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS );
-	for ( CBaseEntity *pEntity; ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		if ( pEntity->GetMoveType() != MOVETYPE_VPHYSICS || pEntity->IsMarkedForDeletion() || pEntity->CollisionProp()->GetSolidFlags() != 0 )
-			continue;
-
-		IPhysicsObject *pPhysicsObject = pEntity->VPhysicsGetObject();
-		if ( !pPhysicsObject || !pPhysicsObject->IsMoveable() || !pPhysicsObject->IsCollisionEnabled() )
-			continue;
-
-		float flMass = pPhysicsObject->GetMass();
-		if ( flMass > flMaxMass || flMass < flMinMass )
-			continue;
-
-		if ( bRequireVisibility && !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
-			continue;
-
-		if ( IsPsychokinesisObjectValid( pEntity ) )
+		CEntitySphereQuery sphere( vecOrigin, flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS );
+		for ( CBaseEntity *pEntity; ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
-			candidates[nCandidates++] = pEntity;
+			if ( pEntity->GetMoveType() != MOVETYPE_VPHYSICS || pEntity->IsMarkedForDeletion() || pEntity->CollisionProp()->GetSolidFlags() != 0 )
+				continue;
+
+			IPhysicsObject *pPhysicsObject = pEntity->VPhysicsGetObject();
+			if ( !pPhysicsObject || !pPhysicsObject->IsMoveable() || !pPhysicsObject->IsCollisionEnabled() )
+				continue;
+
+			float flMass = pPhysicsObject->GetMass();
+			if ( flMass >= flMinMass && flMass <= flMaxMass )
+			{
+				if ( !bRequireVisibility || IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
+				{
+					if ( IsPsychokinesisObjectValid( pEntity ) )
+					{
+						candidates[nCandidates] = pEntity;
+						nCandidates++;
+					}
+				}
+			}
 		}
 	}
 
-	if ( nCandidates == 0 )
-		return false;
-
-	std::random_shuffle( candidates, candidates + nCandidates );
-
-	nCandidates = MIN( nCandidates, nMaxObjects );
-	for ( int i = 0; i < nCandidates; i++ )
+	if ( nCandidates > 0 )
 	{
-		SelectPsychokinesisObject( candidates[i] );
+		std::random_shuffle( candidates, candidates + nCandidates );
+
+		nCandidates = MIN( nCandidates, nMaxObjects );
+		for ( int i = 0; i < nCandidates; i++ )
+		{
+			SelectPsychokinesisObject( candidates[i] );
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( const char *pszName, int nMaxObjects, float flMinMass, float flMaxMass, const Vector &vecOrigin, float flRadius, bool bRequireVisibility )
@@ -689,43 +694,53 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 	int nCandidates = 0;
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszName ) ) != NULL )
+	while ( true )
 	{
-		if ( pEntity->GetMoveType() != MOVETYPE_VPHYSICS || pEntity->IsMarkedForDeletion() || pEntity->CollisionProp()->GetSolidFlags() != 0 )
-			continue;
+		pEntity = gEntList.FindEntityByName( pEntity, pszName );
+		if ( !pEntity )
+			break;
 
-		IPhysicsObject *pPhysicsObject = pEntity->VPhysicsGetObject();
-		if ( !pPhysicsObject || !pPhysicsObject->IsMoveable() || !pPhysicsObject->IsCollisionEnabled() )
-			continue;
-
-		float flMass = pPhysicsObject->GetMass();
-		if ( flMass > flMaxMass || flMass < flMinMass )
-			continue;
-
-		if ( pEntity->GetAbsOrigin().DistTo( vecOrigin ) > flRadius )
-			continue;
-
-		if ( bRequireVisibility && !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
-			continue;
-
-		if ( IsPsychokinesisObjectValid( pEntity ) )
+		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && !pEntity->IsMarkedForDeletion() && pEntity->CollisionProp()->GetSolidFlags() == 0 )
 		{
-			candidates[nCandidates++] = pEntity;
+			IPhysicsObject *pPhysicsObject = pEntity->VPhysicsGetObject();
+			if ( pPhysicsObject && pPhysicsObject->IsMoveable() && pPhysicsObject->IsCollisionEnabled() )
+			{
+				float flMass = pPhysicsObject->GetMass();
+				if ( flMass >= flMinMass && flMass <= flMaxMass )
+				{
+					if ( pEntity->GetAbsOrigin().DistTo( vecOrigin ) <= flRadius )
+					{
+						if ( bRequireVisibility )
+						{
+							if ( !IsMassCenterOfPhysicsObjectVisibleAtOffset( pEntity, Vector( 0, 0, 0 ) ) )
+								continue;
+						}
+
+						if ( IsPsychokinesisObjectValid( pEntity ) )
+						{
+							candidates[nCandidates] = pEntity;
+							nCandidates++;
+						}
+					}
+				}
+			}
 		}
 	}
 
-	if ( nCandidates == 0 )
-		return false;
-
-	std::random_shuffle( candidates, candidates + nCandidates );
-
-	nCandidates = MIN( nCandidates, nMaxObjects );
-	for ( int i = 0; i < nCandidates; i++ )
+	if ( nCandidates > 0 )
 	{
-		SelectPsychokinesisObject( candidates[i] );
+		std::random_shuffle( candidates, candidates + nCandidates );
+
+		nCandidates = MIN( nCandidates, nMaxObjects );
+		for ( int i = 0; i < nCandidates; i++ )
+		{
+			SelectPsychokinesisObject( candidates[i] );
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 void CPsychokinesisObjectController::Terminate()

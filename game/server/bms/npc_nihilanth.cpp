@@ -2043,8 +2043,7 @@ void CNPC_Nihilanth::Zap1Start( void )
 void CNPC_Nihilanth::Zap1End( void )
 {
 	m_nZapType = -1;
-	myParams.arrAtks[NIHI_WT_ZAP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDownMin;
-	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown );
+	myParams.arrAtks[NIHI_WT_ZAP].DoAttack();
 }
 
 void CNPC_Nihilanth::Zap2Start( void )
@@ -2056,8 +2055,7 @@ void CNPC_Nihilanth::Zap2Start( void )
 void CNPC_Nihilanth::Zap2End( void )
 {
 	m_nZapType = -1;
-	myParams.arrAtks[NIHI_WT_ZAP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDownMin;
-	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown );
+	myParams.arrAtks[NIHI_WT_ZAP].DoAttack();
 }
 
 void CNPC_Nihilanth::Zap4Start( void )
@@ -2501,8 +2499,7 @@ void CNPC_Nihilanth::RunTask( const Task_t *pTask )
 		if ( !SummonProcessSpawnQueue() )
 		{
 			TaskComplete();
-			myParams.arrAtks[NIHI_WT_SUMMON].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SUMMON].fCoolDownMin;
-			myParams.arrAtks[NIHI_WT_SUMMON].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SUMMON].fCoolDown );
+			myParams.arrAtks[NIHI_WT_SUMMON].DoAttack();
 			m_fSummonIgnoreCountTime = gpGlobals->curtime + m_fSummonTimeDelayToIgnoreNPCCount;
 		}
 		break;
@@ -2511,8 +2508,7 @@ void CNPC_Nihilanth::RunTask( const Task_t *pTask )
 		if ( !TelePropProcessSpawnQueue( false ) )
 		{
 			TaskComplete();
-			myParams.arrAtks[NIHI_WT_TELEPROPS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEPROPS].fCoolDownMin;
-			myParams.arrAtks[NIHI_WT_TELEPROPS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEPROPS].fCoolDown + 1.0f );
+			myParams.arrAtks[NIHI_WT_TELEPROPS].DoAttack( 1.0f );
 			myParams.NotifyAttackInternal( NIHI_WT_TELEPROPS, false );
 		}
 		break;
@@ -2641,16 +2637,24 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		char token[256];
 		const char *p = pEvent->options;
 
+		float flIntensity = 0.0f, flRange = 0.0f;
+		int r = 0, g = 0, b = 0;
+
 		p = nexttoken( token, p, ' ' );
-		int r = token[0] ? atoi( token ) : 0;
+		if ( token[0] )
+			r = atoi( token );
 		p = nexttoken( token, p, ' ' );
-		int g = token[0] ? atoi( token ) : 0;
+		if ( token[0] )
+			g = atoi( token );
 		p = nexttoken( token, p, ' ' );
-		int b = token[0] ? atoi( token ) : 0;
+		if ( token[0] )
+			b = atoi( token );
 		p = nexttoken( token, p, ' ' );
-		float flRange = token[0] ? atof( token ) : 0;
+		if ( token[0] )
+			flRange = atof( token );
 		p = nexttoken( token, p, ' ' );
-		float flIntensity = token[0] ? atof( token ) : 0;
+		if ( token[0] )
+			flIntensity = atof( token );
 
 		if ( m_pLightL )
 		{
@@ -2683,8 +2687,9 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 				m_pLightR->m_bEnabled.GetForModify() = true;
 #endif
 		}
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_LIGHT_OFF )
+	if ( nEvent == AE_NIHILANTH_LIGHT_OFF )
 	{
 		if ( m_pLightL )
 		{
@@ -2695,52 +2700,64 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		{
 			m_pLightR->m_bEnabled = false;
 		}
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_A )
+	if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_A )
 	{
 		DevMsg( " SHOCK WAVE\n" );
 		LaunchShockwave();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
+	if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_B )
 	{
 		DevMsg( " SHOCK WAVE\n" );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
+	if ( nEvent == AE_NIHILANTH_ATTACK_SHOCKWAVE_C )
 	{
 		DevMsg( " SHOCK WAVE\n" );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_START )
+	if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_START )
 	{
 		Zap1Start();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_END )
+	if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_END )
 	{
 		Zap1End();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P2_START )
+	if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P2_START )
 	{
 		Zap2Start();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P2_END )
+	if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P2_END )
 	{
 		Zap2End();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P3_START )
+	if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P3_START )
 	{
 		Zap4Start();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P3_END )
+	if ( nEvent == AE_NIHILANTH_ATTACK_ZAP_P3_END )
 	{
 		Zap4End();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BEAM_SWIPE_START )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BEAM_SWIPE_START )
 	{
 		LaunchBeamSwipe();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BEAM_SWIPE_END )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BEAM_SWIPE_END )
 	{
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ )
 	{
 		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_LARGE_2 );
 		LaunchEnergyBall( m_arrBeamIndex[1], DETENATOR_ELECTRIC_BALL_LARGE_2 );
@@ -2748,35 +2765,42 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_LARGE_2 );
 		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_LARGE_2 );
 		LaunchEnergyBall( m_arrBeamIndex[0], DETENATOR_ELECTRIC_BALL_LARGE_2 );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_0 )
 	{
 		LaunchEnergyBall( m_arrBeamIndex[3], DETENATOR_ELECTRIC_BALL_LARGE );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_1 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_1 )
 	{
 		LaunchEnergyBall( m_arrBeamIndex[4], DETENATOR_ELECTRIC_BALL_LARGE );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_2 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_2 )
 	{
 		LaunchEnergyBall( m_arrBeamIndex[5], DETENATOR_ELECTRIC_BALL_LARGE );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_3 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_3 )
 	{
 		LaunchEnergyBall( m_arrBeamIndex[6], DETENATOR_ELECTRIC_BALL_LARGE );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_4 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P2_4 )
 	{
 		LaunchEnergyBall( m_arrBeamIndex[7], DETENATOR_ELECTRIC_BALL_LARGE );
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_BARRIER_REQUEST )
+	if ( nEvent == AE_NIHILANTH_BARRIER_REQUEST )
 	{
 		if ( m_tNHState == NH_STATE_PHASE2 )
 		{
 			LaunchBarriers();
 		}
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P3 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P3 )
 	{
 		int iAttachment = LookupAttachment( pEvent->options );
 		LaunchEnergyBallzPhase3( iAttachment, 0 );
@@ -2793,8 +2817,9 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			LaunchEnergyBallzPhase3( iAttachment, 3 );
 			LaunchEnergyBallzPhase3( iAttachment, 4 );
 		}
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P3_LAST )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_P3_LAST )
 	{
 		int iAttachment = LookupAttachment( pEvent->options );
 		LaunchEnergyBallzPhase3( iAttachment, 5 );
@@ -2811,47 +2836,59 @@ void CNPC_Nihilanth::HandleAnimEvent( animevent_t *pEvent )
 			LaunchEnergyBallzPhase3( iAttachment, 3 );
 			LaunchEnergyBallzPhase3( iAttachment, 4 );
 		}
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_OUT )
+	if ( nEvent == AE_NIHILANTH_ATTACK_BALLZ_OUT )
 	{
 		LaunchBallzOut();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
+	if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE )
 	{
 		LaunchMortars();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
+	if ( nEvent == AE_NIHILANTH_ATTACK_MORTAR_SIMPLE_2 )
 	{
 		LaunchMortars();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_SUMMON )
+	if ( nEvent == AE_NIHILANTH_ATTACK_SUMMON )
 	{
 		LaunchSummon();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_VORTEX_SHIELD )
+	if ( nEvent == AE_NIHILANTH_ATTACK_VORTEX_SHIELD )
 	{
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_DRAW_HEALTH )
+	if ( nEvent == AE_NIHILANTH_DRAW_HEALTH )
 	{
 		if ( !HealingEnter() )
 		{
 			SetCondition( COND_NIHILANTH_PYLON_KILLED );
 		}
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_DROP_MOON )
+	if ( nEvent == AE_NIHILANTH_ATTACK_DROP_MOON )
 	{
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN )
+	if ( nEvent == AE_NIHILANTH_ATTACK_TELEKENESIS_BEGIN )
 	{
 		LaunchTelekinesis();
+		return;
 	}
-	else if ( nEvent == AE_NIHILANTH_ATTACK_TELE_PROP || nEvent == AE_NIHILANTH_ATTACK_TELEKENESIS_END )
+	if ( nEvent == AE_NIHILANTH_ATTACK_TELE_PROP )
 	{
+		return;
 	}
-	else
+	if ( nEvent == AE_NIHILANTH_ATTACK_TELEKENESIS_END )
 	{
-		BaseClass::HandleAnimEvent( pEvent );
+		return;
 	}
+
+	BaseClass::HandleAnimEvent( pEvent );
 }
 int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 {
@@ -3541,8 +3578,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
 	if ( IsCurSchedule( SCHED_NIHILANTH_DRAW_HEALTH ) && HasCondition( COND_NIHILANTH_PYLON_KILLED ) )
 	{
 		myParams.bLatScheduleWasRelief = true;
-		myParams.arrAtks[NIHI_WT_HEALING].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_HEALING].fCoolDownMin;
-		myParams.arrAtks[NIHI_WT_HEALING].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_HEALING].fCoolDown );
+		myParams.arrAtks[NIHI_WT_HEALING].DoAttack();
 		ClearCondition( COND_NIHILANTH_PYLON_KILLED );
 		return SCHED_NIHILANTH_DRAW_HEALTH_INTERRUPT;
 	}
@@ -4059,8 +4095,7 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 			*(float *)( (byte *)pBall + 0x4dc ) = 0.4f;	// m_flTrackDrag, protected in CBlackMesaBaseDetonator
 		}
 
-		myParams.arrAtks[NIHI_WT_BALLZ].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDownMin;
-		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown + 3.0f );
+		myParams.arrAtks[NIHI_WT_BALLZ].DoAttack( 3.0f );
 	}
 }
 void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex )
@@ -4142,12 +4177,19 @@ void CNPC_Nihilanth::LaunchEnergyBallzPhase3( int iAttachment, int iIndex )
 
 	if ( iIndex == 5 )
 	{
+#ifdef _MSC_VER
+		tempParams.m_bNotifyNihi = true;
+		tempParams.m_nAttackType = NIHI_WT_BALLZ;
+		myParams.nextAttackTime = 0;
+		myParams.arrAtks[NIHI_WT_BALLZ].DoAttack( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay );
+#else
 		float flDuration = tempParams.m_fActivationDelay + tempParams.m_fVelocityTime;
 		myParams.nextAttackTime = 0;
 		tempParams.m_bNotifyNihi = true;
 		tempParams.m_nAttackType = NIHI_WT_BALLZ;
 		myParams.arrAtks[NIHI_WT_BALLZ].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDownMin;
 		myParams.arrAtks[NIHI_WT_BALLZ].listTimes.AddToTail( flDuration + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_BALLZ].fCoolDown );
+#endif
 	}
 
 	CNihiBallz::Shoot( this, vecSrc, tempParams );
@@ -4209,12 +4251,8 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 		tempParams.m_vecVelocity = vecVelocity;
 		CNihiBallz::Shoot( this, vecPos, tempParams );
 
-		float flAct = tempParams.m_fActivationDelay;
-		float flVel = tempParams.m_fVelocityTime;
-		float flExp = tempParams.m_fExplosionDelay;
 		myParams.nextAttackTime = 0;
-		myParams.arrAtks[NIHI_WT_CAMP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDownMin;
-		myParams.arrAtks[NIHI_WT_CAMP].listTimes.AddToTail( flVel + flAct + flExp + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_CAMP].fCoolDown );
+		myParams.arrAtks[NIHI_WT_CAMP].DoAttack( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay );
 	}
 }
 void CNPC_Nihilanth::DispelAttack( void )
@@ -4484,8 +4522,7 @@ void CNPC_Nihilanth::LaunchFinalFlash( void )
 
 	myParams.nextAttackTime = gpGlobals->curtime + sk_nihi_ff_damagebeam_delay.GetFloat() + sk_nihi_ff_damagebeam_ttl.GetFloat() * 0.5f;
 	float flAttackTime = sk_nihi_ff_damagebeam_delay.GetFloat() + sk_nihi_ff_damagebeam_ttl.GetFloat();
-	myParams.arrAtks[NIHI_WT_ZAP].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDownMin;
-	myParams.arrAtks[NIHI_WT_ZAP].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_ZAP].fCoolDown + flAttackTime );
+	myParams.arrAtks[NIHI_WT_ZAP].DoAttack( flAttackTime );
 	m_bCanMortar2 = false;
 }
 void CNPC_Nihilanth::LaunchShockwave( void )
@@ -4532,9 +4569,13 @@ void CNPC_Nihilanth::LaunchShockwave( void )
 		m_bFirstShockwave = false;
 	}
 
+#ifdef _MSC_VER
+	myParams.arrAtks[NIHI_WT_SHOCKWAVE].DoAttack( tempParams.m_fVelocityTime + tempParams.m_fActivationDelay + tempParams.m_fExplosionDelay );
+#else
 	float flDuration = tempParams.m_fActivationDelay + tempParams.m_fVelocityTime + tempParams.m_fExplosionDelay;
 	myParams.arrAtks[NIHI_WT_SHOCKWAVE].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDownMin;
 	myParams.arrAtks[NIHI_WT_SHOCKWAVE].listTimes.AddToTail( flDuration + gpGlobals->curtime + myParams.arrAtks[NIHI_WT_SHOCKWAVE].fCoolDown );
+#endif
 }
 bool CNPC_Nihilanth::LaunchVortexSheild( void )
 {
@@ -4561,8 +4602,7 @@ bool CNPC_Nihilanth::LaunchVortexSheild( void )
 	DispatchSpawn( pShield );
 	pShield->Activate();
 
-	myParams.arrAtks[NIHI_WT_VORTEXSHIELD].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_VORTEXSHIELD].fCoolDownMin;
-	myParams.arrAtks[NIHI_WT_VORTEXSHIELD].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_VORTEXSHIELD].fCoolDown );
+	myParams.arrAtks[NIHI_WT_VORTEXSHIELD].DoAttack();
 	m_bVortexSpawned = true;
 	return true;
 }
@@ -5370,8 +5410,12 @@ void CNPC_Nihilanth::LaunchMortars( void )
 
 	float flSleep = sk_nihi_mortar_time_sleep_max.GetFloat();
 	float flWarning = sk_nihi_mortar_time_warning_max.GetFloat();
+#ifdef _MSC_VER
+	myParams.arrAtks[NIHI_WT_MORTAR].DoAttack( flSleep + flWarning );
+#else
 	myParams.arrAtks[NIHI_WT_MORTAR].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_MORTAR].fCoolDownMin;
 	myParams.arrAtks[NIHI_WT_MORTAR].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_MORTAR].fCoolDown + flSleep + flWarning );
+#endif
 	myParams.nextAttackTime = gpGlobals->curtime + 1.0f;
 	m_bCanMortar3 = false;
 }
@@ -5448,8 +5492,7 @@ void CNPC_Nihilanth::LaunchTelekinesis( void )
 			config.m_pPossiblePsychokinesisEventListener = this;
 			m_AttackPsychokinesis.FindAndSelectPsychokinesisObjectsByName( "phyxprop", 2, 1.0f, 1048576.0f, GetAbsOrigin(), 1048576.0f, false );
 			m_AttackPsychokinesis.LaunchSelectedObjects( config );
-			myParams.arrAtks[NIHI_WT_TELEKINESIS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDownMin;
-			myParams.arrAtks[NIHI_WT_TELEKINESIS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDown + 4.0f );
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].DoAttack( 4.0f );
 		}
 		break;
 
@@ -5471,8 +5514,7 @@ void CNPC_Nihilanth::LaunchTelekinesis( void )
 			config.m_pPossiblePsychokinesisEventListener = this;
 			m_AttackPsychokinesis.FindAndSelectPsychokinesisObjectsByName( "phyxprop", 4, 1.0f, 1048576.0f, GetAbsOrigin(), 1048576.0f, false );
 			m_AttackPsychokinesis.LaunchSelectedObjects( config );
-			myParams.arrAtks[NIHI_WT_TELEKINESIS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDownMin;
-			myParams.arrAtks[NIHI_WT_TELEKINESIS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDown + 4.0f );
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].DoAttack( 4.0f );
 		}
 		break;
 
@@ -5496,8 +5538,7 @@ void CNPC_Nihilanth::LaunchTelekinesis( void )
 			config.m_pPossiblePsychokinesisEventListener = this;
 			m_AttackPsychokinesis.FindAndSelectPsychokinesisObjectsByName( "phyxprop", 4, 1.0f, 1048576.0f, GetAbsOrigin(), 1048576.0f, false );
 			m_AttackPsychokinesis.LaunchSelectedObjects( config );
-			myParams.arrAtks[NIHI_WT_TELEKINESIS].fNextTime = gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDownMin;
-			myParams.arrAtks[NIHI_WT_TELEKINESIS].listTimes.AddToTail( gpGlobals->curtime + myParams.arrAtks[NIHI_WT_TELEKINESIS].fCoolDown + 2.0f );
+			myParams.arrAtks[NIHI_WT_TELEKINESIS].DoAttack( 2.0f );
 		}
 		break;
 	}

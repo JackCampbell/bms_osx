@@ -1476,15 +1476,12 @@ void CClientState::CheckUpdatingSteamResources()
 		switch ( eResult )
 		{
 		case IServerGameDLL::ePrepareLevelResources_InProgress:
-			if (!m_bShownSteamResourceUpdateProgress)
+			if ( !m_bShownSteamResourceUpdateProgress && ShouldShowSteamResourceProgress() )
 			{
-				if ( ShouldShowSteamResourceProgress() )
-				{
-					// make sure the loading dialog is up
-					EngineVGui()->StartCustomProgress();
-					EngineVGui()->ActivateGameUI();
-					m_bShownSteamResourceUpdateProgress = true;
-				}
+				// make sure the loading dialog is up
+				EngineVGui()->StartCustomProgress();
+				EngineVGui()->ActivateGameUI();
+				m_bShownSteamResourceUpdateProgress = true;
 			}
 			if ( m_bShownSteamResourceUpdateProgress )
 			{
@@ -1583,15 +1580,12 @@ void CClientState::CheckUpdatingSteamResources()
 		}
 		else if (flProgress > 0.0f)
 		{
-			if (!m_bShownSteamResourceUpdateProgress)
+			if ( !m_bShownSteamResourceUpdateProgress && ShouldShowSteamResourceProgress() )
 			{
-				if ( ShouldShowSteamResourceProgress() )
-				{
-					// make sure the loading dialog is up
-					EngineVGui()->StartCustomProgress();
-					EngineVGui()->ActivateGameUI();
-					m_bShownSteamResourceUpdateProgress = true;
-				}
+				// make sure the loading dialog is up
+				EngineVGui()->StartCustomProgress();
+				EngineVGui()->ActivateGameUI();
+				m_bShownSteamResourceUpdateProgress = true;
 			}
 
 			// change it to be updating steam resources
