@@ -2739,14 +2739,16 @@ ImageFormat CTexture::GetImageFormat()	const
 
 int CTexture::GetMappingWidth()	const
 {
-	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
+	bool bIsRTSize = ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE ) != 0;
+	if ( bIsRTSize )
 		return m_nOriginalRTWidth;
 	return m_dimsMapping.m_nWidth;
 }
 
 int CTexture::GetMappingHeight() const
 {
-	if ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE )
+	bool bIsRTSize = ( m_nInternalFlags & TEXTUREFLAGSINTERNAL_MAPPINGISRTSIZE ) != 0;
+	if ( bIsRTSize )
 		return m_nOriginalRTHeight;
 	return m_dimsMapping.m_nHeight;
 }

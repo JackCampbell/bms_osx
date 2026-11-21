@@ -115,7 +115,7 @@ mat_fullbright 1 doesn't work properly on alpha materials in testroom_standards
 #define __ATOMIC_SEQ_CST 5
 static FORCEINLINE void __atomic_store_n( uint32 *p, uint32 v, int o ) { reinterpret_cast< std::atomic< uint32 > * >( p )->store( v, ( std::memory_order )o ); }
 static FORCEINLINE uint32 __atomic_load_n( uint32 *p, int o ) { return reinterpret_cast< std::atomic< uint32 > * >( p )->load( ( std::memory_order )o ); }
-static FORCEINLINE uint32 __atomic_exchange_n( uint32 *p, uint32 v, int o ) { return reinterpret_cast< std::atomic< uint32 > * >( p )->exchange( v, ( std::memory_order )o ); }
+static FORCEINLINE uint32 __atomic_exchange_n( uint32 *p, uint32 v, int ) { return _InterlockedExchange( ( volatile long * )p, v ); }
 static FORCEINLINE bool __atomic_compare_exchange_n( uint32 *p, uint32 *e, uint32 d, bool, int s, int f )
 {
 	return reinterpret_cast< std::atomic< uint32 > * >( p )->compare_exchange_strong( *e, d, ( std::memory_order )s, ( std::memory_order )f );

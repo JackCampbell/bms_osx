@@ -319,7 +319,6 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 								  IShaderDynamicAPI *pShaderAPI, IShaderShadow* pShaderShadow,
 								  Eyes_DX8_DX9_Vars_t &info, VertexCompressionType_t vertexCompression )
 {
-	const bool bDX9 = true;
 	SHADOW_STATE
 	{
 		pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );	// Base
@@ -335,7 +334,6 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 		pShaderShadow->EnableAlphaWrites( true ); //we end up hijacking destination alpha for opaques most of the time.
 		
 #ifdef STDSHADER_DX9_DLL_EXPORT
-		if ( bDX9 )
 		{
 #ifndef _X360
 			if ( !g_pHardwareConfig->HasFastVertexTextures() )
@@ -380,8 +378,7 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER1, true );			// White
 			pShaderShadow->EnableSRGBWrite( true );
 		}
-		else
-#endif
+#else
 		{
 			eyes_Static_Index vshIndex;
 			vshIndex.SetHALF_LAMBERT( IS_FLAG_SET( MATERIAL_VAR_HALFLAMBERT ) );
@@ -389,6 +386,7 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 
 			pShaderShadow->SetPixelShader( "Eyes_Overbright2" );
 		}
+#endif
 
 		pShader->FogToFogColor();
 	}
@@ -406,7 +404,6 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_5, info.m_nGlintV );
 
 #ifdef STDSHADER_DX9_DLL_EXPORT
-		if( bDX9 )
 		{
 			LightState_t lightState;
 			pShaderAPI->GetDX9LightState( &lightState );
@@ -501,8 +498,7 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 				pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, timeVec, 1 );
 			}
 		}
-		else
-#endif
+#else
 		{
 			eyes_Dynamic_Index vshIndex;
 			vshIndex.SetDOWATERFOG( pShaderAPI->GetSceneFogMode() == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
@@ -510,6 +506,7 @@ static void DrawUsingVertexShader( CBaseVSShader *pShader, IMaterialVar** params
 			vshIndex.SetLIGHT_COMBO( pShaderAPI->GetCurrentLightCombo() );
 			pShaderAPI->SetVertexShaderIndex( vshIndex.GetIndex() );
 		}
+#endif
 	}
 	pShader->Draw();
 }
@@ -539,13 +536,17 @@ void DrawEyes_DX8_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDyn
 	bool bForward = g_pConfig->bEditMode || pShader->CanUseEditorMaterials() || bHasFlashlight ||
 		g_pHardwareConfig->GetDXSupportLevel() < 95;
 
-	int nGBufferMode = 2;
+	int nGBufferMode;
 	if ( !pShader->IsSnapshotting() )
 	{
 		int nFixedLighting = pShaderAPI->GetIntRenderingParameter( INT_RENDERPARM_ENABLE_FIXED_LIGHTING );
 		ClampFixedLightingAndWarn( nFixedLighting, 0, 1 );
 		bForward = bForward || nFixedLighting;
 		nGBufferMode = pShaderAPI->GetGBufferMode();
+	}
+	else
+	{
+		nGBufferMode = 2;
 	}
 
 	if ( !bForward )
