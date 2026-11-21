@@ -133,35 +133,37 @@ void CFuncConveyor::GetGroundVelocityToApply( Vector &vecGroundVel )
 
 IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
 {
-	if ( !HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
-		return SIM_NOTHING;
-
-	linear.Init();
-	angular.Init();
-
-	Vector vecTarget;
-	GetGroundVelocityToApply( vecTarget );
-
-	Vector vecVelocity;
-	AngularImpulse angVelocity;
-	pObject->GetVelocity( &vecVelocity, &angVelocity );
-
-	Vector vecDelta;
-	vecDelta.z = 0.0f;
-
-	for ( int i = 0; i < 3; i++ )
+	if ( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
 	{
-		if ( fabs( vecVelocity[i] ) < fabs( vecTarget[i] ) )
-			vecDelta[i] = vecTarget[i] - vecVelocity[i];
-		else if ( i < 2 )
-			vecDelta[i] = -vecVelocity[i] * 0.1f;
+		linear.Init();
+		angular.Init();
+
+		Vector vecTarget;
+		GetGroundVelocityToApply( vecTarget );
+
+		Vector vecVelocity;
+		AngularImpulse angVelocity;
+		pObject->GetVelocity( &vecVelocity, &angVelocity );
+
+		Vector vecDelta;
+		vecDelta.z = 0.0f;
+
+		for ( int i = 0; i < 3; i++ )
+		{
+			if ( fabs( vecVelocity[i] ) < fabs( vecTarget[i] ) )
+				vecDelta[i] = vecTarget[i] - vecVelocity[i];
+			else if ( i < 2 )
+				vecDelta[i] = -vecVelocity[i] * 0.1f;
+		}
+
+		angular = -angVelocity * ( 1.0f / deltaTime );
+
+		pObject->ApplyForceCenter( vecDelta * pObject->GetMass() );
+
+		return SIM_GLOBAL_ACCELERATION;
 	}
 
-	angular = -angVelocity * ( 1.0f / deltaTime );
-
-	pObject->ApplyForceCenter( vecDelta * pObject->GetMass() );
-
-	return SIM_GLOBAL_ACCELERATION;
+	return SIM_NOTHING;
 }
 
 void CFuncConveyor::InputToggle( inputdata_t &inputdata )

@@ -677,7 +677,7 @@ void CBlackMesaPlayer::ClearExpression(  )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::IsReadyToPlay(  )
 {
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() && GetTeamNumber() < FIRST_GAME_TEAM )
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() && GetTeamNumber() <= TEAM_SPECTATOR )
 		return false;
 
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !g_pGameRules->IsTeamplay() && GetTeamNumber() != TEAM_UNASSIGNED )
@@ -4364,7 +4364,7 @@ void CBlackMesaPlayer::EquipSuit( bool bPlayEffects )
 
 	BaseClass::EquipSuit();
 
-	if ( bPlayEffects )
+	if ( bPlayEffects == true )
 	{
 		if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 			StartAdmireGlovesAnimation();
