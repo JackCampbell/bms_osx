@@ -653,7 +653,7 @@ void CNPC_Beneathticle::BeneathicleThink()
 		if ( flLength > m_flTongueLength )
 		{
 			float dt = gpGlobals->curtime - GetLastThink();
-			m_flTongueLength = m_flTongueLength - dt * m_flBeneathiclePullSpeed;
+			ExtendTongue( m_flTongueLength - dt * m_flBeneathiclePullSpeed );
 		}
 
 		Vector vecGrabPos = pTouchEnt->EyePosition();
