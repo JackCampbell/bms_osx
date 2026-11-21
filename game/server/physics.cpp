@@ -665,16 +665,16 @@ bool CCollisionEvent::ShouldFreezeObject( IPhysicsObject *pObject )
 	// that it doesn't falsely block the object when it's simply been temporarily frozen
 	// for performance reasons
 	CBaseEntity *pEntity = static_cast<CBaseEntity *>(pObject->GetGameData());
-	if ( pEntity )
-	{
-		if (pEntity->GetMoveType() == MOVETYPE_PUSH )
-			return false;
-		
-		// don't limit vehicle collisions either, limit can make breaking through a pile of breakable
-		// props very hitchy
-		if (pEntity->GetServerVehicle() && !(pObject->GetCallbackFlags() & CALLBACK_IS_VEHICLE_WHEEL))
-			return false;
-	}
+	if ( !pEntity )
+		return true;
+
+	if (pEntity->GetMoveType() == MOVETYPE_PUSH )
+		return false;
+	
+	// don't limit vehicle collisions either, limit can make breaking through a pile of breakable
+	// props very hitchy
+	if (pEntity->GetServerVehicle() && !(pObject->GetCallbackFlags() & CALLBACK_IS_VEHICLE_WHEEL))
+		return false;
 
 	// if we're freezing a debris object, then it's probably due to some kind of solver issue
 	// usually this is a large object resting on the debris object in question which is not

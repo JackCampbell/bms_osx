@@ -1244,9 +1244,9 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities, 
 
 		// Now call the mod specific parse
 		LevelInit_ParseAllEntities( pMapEntities );
-		PrecacheWeapons();
-#line 1247
 	}
+	PrecacheWeapons();
+#line 1249
 
 	// Check low violence settings for this map
 	g_RagdollLVManager.SetLowViolence( pMapName );

@@ -2130,7 +2130,7 @@ void CGameMovement::WalkMove( void )
 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
 
 	// Additional max speed clamp to keep us from going faster than allowed while turning
-	if ( !player->m_Local.m_bDucked && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+	if ( !player->IsDucked() && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
 	{
 		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
 		mv->m_vecVelocity *= fRatio;
