@@ -405,6 +405,7 @@ void CCoreDispSurface::AdjustSurfPointData( void )
 		Vector2DCopy( tmpTexCoords[(i+m_PointStartIndex)%4], m_TexCoords[i] );
 
 		m_Alphas[i] = tmpAlphas[i];	// is this correct?
+		m_Alphas[i] = tmpAlphas[i];
 		m_MultiBlends[ i ] = tmpMultiBlend[ (i+m_PointStartIndex)%4 ];
 		m_AlphaBlends[ i ] = tmpAlphaBlend[ (i+m_PointStartIndex)%4 ];
 		for( int j = 0; j < MAX_MULTIBLEND_CHANNELS; j++ )

@@ -129,7 +129,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 	if ( !CAI_NetworkManager::NetworksLoaded() )
 		return false;
 
-	MARK_TASK_EXPENSIVE();
+	GetOuter()->Remember( bits_MEMORY_TASK_EXPENSIVE );
 
 	Vector vecMyPos = GetOuter()->GetAbsOrigin();
 
@@ -168,8 +168,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 
 	static int nSearchRandomizer = 0;
 
-	bool bFound = false;
-	while ( !bFound && list.Count() )
+	while ( list.Count() )
 	{
 		int nodeIndex = list.ElementAtHead().nodeIndex;
 		list.RemoveAtHead();
@@ -180,17 +179,17 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		Vector vEyePos = nodeOrigin + GetOuter()->EyeOffset( nCoverActivity );
 		Vector vecDelta = GetOuter()->GetAbsOrigin() - nodeOrigin;
 
-		if ( nodeIndex != iMyNode && !g_pBigAINet->GetNode( nodeIndex )->IsLocked() && g_pBigAINet->GetNode( nodeIndex )->GetType() != NODE_CLIMB )
+		if ( nodeIndex != iMyNode )
+		if ( !g_pBigAINet->GetNode( nodeIndex )->IsLocked() && g_pBigAINet->GetNode( nodeIndex )->GetType() != NODE_CLIMB )
 		{
 			Vector vecToNode = nodeOrigin - vecGrenadePos;
 			float flDist = VectorNormalize( vecToNode );
-			if ( flDist < flMaxDist && flDist > flMinDist && DotProduct( vecToNode, vecGrenadeVel ) <= 0.4f )
+			if ( flDist < flMaxDist && flDist > flMinDist && DotProduct( vecToNode, vecGrenadeVel ) <= 0.4 )
 			{
-				nSearchRandomizer = nodeIndex;
 				g_pBigAINet->GetNode( nodeIndex )->Lock( 1.0 );
+				nSearchRandomizer = nodeIndex;
 				vecCover = g_pBigAINet->GetNode( nodeIndex )->GetPosition( GetHullType() );
-				bFound = true;
-				continue;
+				return true;
 			}
 		}
 
@@ -213,7 +212,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		}
 	}
 
-	return bFound;
+	return false;
 }
 
 //-----------------------------------------------------------------------------

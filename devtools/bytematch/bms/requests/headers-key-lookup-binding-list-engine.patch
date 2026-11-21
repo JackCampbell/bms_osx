@@ -1,0 +1,50 @@
+From: bms-headers-r2
+To: bms-engine-r3 (and integration)
+Subject: engine/cdll_engine_int.cpp: Key_LookupBindingList / Key_LookupBindingListExact return void
+
+Paired engine half of CHANGES 127 (`public/cdll_int.h`, intake
+`engine-cdll-int-key-lookup-binding-list-void.patch`). MUST LAND TOGETHER with
+`public/cdll_int.h` (and `bms-engine-r3 b08fe9ac6`'s `engine/keys.{h,cpp}` which define
+`::Key_LookupBindingList` and `::Key_LookupBindingListExact`); otherwise `CEngineClient`
+fails to compile with a conflicting return type on the overridden virtual methods.
+
+Matches `bms-engine-r3 b08fe9ac6:devtools/bytematch/bms/engine/wip-cdll-key-lookup-binding-list.patch`.
+
+diff --git a/engine/cdll_engine_int.cpp b/engine/cdll_engine_int.cpp
+index d1e7a9238..999ae047c 100644
+--- a/engine/cdll_engine_int.cpp
++++ b/engine/cdll_engine_int.cpp
+@@ -565,8 +565,8 @@ public:
+ 	virtual int		GetInstancesRunningCount( );
+ 
+ 	// VEngineClient015 (Black Mesa); compile-only bodies until the engine lane recovers them
+-	virtual int		Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
+-	virtual int		Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
++	virtual void	Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
++	virtual void	Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
+ 	virtual char const *GetLevelNameShort( void );
+ 	virtual bool	MapHasLightMapAlphaData( void );
+ 	virtual void	SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks );
+@@ -2119,18 +2119,14 @@ int CEngineClient::GetInstancesRunningCount( )
+ 	return CheckOtherInstancesRunning( );
+ }
+ 
+-int CEngineClient::Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )
++void CEngineClient::Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )
+ {
+-	const char *pKey = ::Key_NameForBinding( pBinding );
+-	V_strncpy( pszOut, pKey ? pKey : "", nOutLen );
+-	return pKey ? 1 : 0;
++	::Key_LookupBindingList( pBinding, pszOut, nOutLen );
+ }
+ 
+-int CEngineClient::Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )
++void CEngineClient::Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )
+ {
+-	const char *pKey = ::Key_NameForBindingExact( pBinding );
+-	V_strncpy( pszOut, pKey ? pKey : "", nOutLen );
+-	return pKey ? 1 : 0;
++	::Key_LookupBindingListExact( pBinding, pszOut, nOutLen );
+ }
+ 
+ char const *CEngineClient::GetLevelNameShort( void )

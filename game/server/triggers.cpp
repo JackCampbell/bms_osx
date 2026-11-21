@@ -94,11 +94,6 @@ void Cmd_ShowtriggersToggle_f( const CCommand &args )
 
 static ConCommand showtriggers_toggle( "showtriggers_toggle", Cmd_ShowtriggersToggle_f, "Toggle show triggers", FCVAR_CHEAT );
 
-IMPLEMENT_SERVERCLASS_ST( CBaseTrigger, DT_BaseTrigger )
-	SendPropBool( SENDINFO( m_bClientSidePredicted ) ),
-	SendPropInt( SENDINFO( m_spawnflags ), -1, SPROP_NOSCALE ),
-END_SEND_TABLE()
-
 // Global Savedata for base trigger
 BEGIN_DATADESC( CBaseTrigger )
 
@@ -128,8 +123,12 @@ BEGIN_DATADESC( CBaseTrigger )
 
 END_DATADESC()
 
-
 LINK_ENTITY_TO_CLASS( trigger, CBaseTrigger );
+
+IMPLEMENT_SERVERCLASS_ST( CBaseTrigger, DT_BaseTrigger )
+	SendPropBool( SENDINFO( m_bClientSidePredicted ) ),
+	SendPropInt( SENDINFO( m_spawnflags ), -1, SPROP_NOSCALE ),
+END_SEND_TABLE()
 
 
 CBaseTrigger::CBaseTrigger()
@@ -1248,8 +1247,8 @@ void CTriggerLook::Touch(CBaseEntity *pOther)
 			// Is it the first time I'm looking?
 			if (m_flLookTimeTotal == -1)
 			{
-				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeLast	= gpGlobals->curtime;
+				m_flLastTime_OnNotLooking_Triggered = -1;
 				m_flLookTimeTotal	= 0;
 			}
 			else
@@ -2474,7 +2473,9 @@ void CTriggerPush::DrawDebugGeometryOverlays()
 }
 
 
+#if 0 // not in retail server triggers.o
 LINK_ENTITY_TO_CLASS( info_teleport_destination, CPointEntity );
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -6093,7 +6094,7 @@ IMotionEvent::simresult_e CTriggerVPhysicsMotion::Simulate( IPhysicsMotionContro
 	if ( HasGravityScale() )
 	{
 		// assume object already has 1.0 gravities applied to it, so apply the additional amount
-		linear.z -= (m_gravityScale-1) * GetCurrentGravity();
+		linear.z -= (m_gravityScale-1) * sv_gravity.GetFloat();
 	}
 
 	if ( HasLinearForce() )

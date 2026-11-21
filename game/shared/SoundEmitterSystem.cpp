@@ -1618,14 +1618,14 @@ void CBaseEntity::EmitSentenceByIndex( IRecipientFilter& filter, int iEntIndex, 
 		flVolume, iSoundlevel, iFlags, iPitch, 0, pOrigin, pDirection, &dummy, bUpdatePositions, soundtime );
 
 	const char *pSentenceName = engine->SentenceNameFromIndex( iSentenceIndex );
-	if ( pSentenceName )
-	{
-		int nLength = strlen( pSentenceName ) + 2;
-		char *pName = new char[ nLength ];
-		Q_snprintf( pName, nLength, "!%s", pSentenceName );
-		CEnvMicrophone::OnSoundPlayed( iEntIndex, pName, iSoundlevel, flVolume, iFlags, iPitch, pOrigin, soundtime, dummy );
-		delete pName;
-	}
+	if ( !pSentenceName )
+		return;
+
+	int nLength = strlen( pSentenceName ) + 2;
+	char *pName = new char[ nLength ];
+	Q_snprintf( pName, nLength, "!%s", pSentenceName );
+	CEnvMicrophone::OnSoundPlayed( iEntIndex, pName, iSoundlevel, flVolume, iFlags, iPitch, pOrigin, soundtime, dummy );
+	delete pName;
 }
 #endif
 

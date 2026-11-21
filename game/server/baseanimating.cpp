@@ -1839,7 +1839,6 @@ void CBaseAnimating::BuildMatricesWithBoneMerge(
 
 ConVar sv_pvsskipanimation( "sv_pvsskipanimation", "1", FCVAR_ARCHIVE, "Skips SetupBones when npc's are outside the PVS" );
 ConVar ai_setupbones_debug( "ai_setupbones_debug", "0", 0, "Shows that bones that are setup every think" );
-ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
 #line 1818
 
 
@@ -3451,6 +3450,8 @@ void CBaseAnimating::RefreshCollisionBounds( void )
 	CollisionProp()->RefreshScaledCollisionBounds();
 }
 
+ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
+
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize, bool bCalledByLevelDesigner )
@@ -3758,7 +3759,7 @@ void ForceModelDetailFX( void )
 	}
 }
 
-ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, "", FCVAR_CHEAT );
+ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, 0, FCVAR_CHEAT );
 
 #line 3646
 //-----------------------------------------------------------------------------
