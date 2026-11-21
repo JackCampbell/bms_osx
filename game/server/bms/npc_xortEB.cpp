@@ -2030,6 +2030,17 @@ void CNPC_XortEB::DispelAttack( void )
 
 			trace_t tr;
 			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), CONTENTS_SOLID | CONTENTS_MOVEABLE, this, COLLISION_GROUP_NONE, &tr );
+#ifdef _MSC_VER
+			if ( !tr.DidHit() )
+			{
+				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
+				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+			}
+			else
+			{
+				info.SetDamage( 0 );
+			}
+#else
 			if ( tr.DidHit() )
 			{
 				info.SetDamage( 0 );
@@ -2039,6 +2050,7 @@ void CNPC_XortEB::DispelAttack( void )
 				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
 				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
 			}
+#endif
 		}
 		else
 		{
@@ -2049,7 +2061,7 @@ void CNPC_XortEB::DispelAttack( void )
 			}
 		}
 
-		if ( !bMachine && pBCC )
+		if ( pBCC && !bMachine )
 		{
 			Vector vecForward;
 			AngleVectors( GetAbsAngles(), &vecForward );
@@ -2071,11 +2083,15 @@ void CNPC_XortEB::DispelAttack( void )
 						VectorAngles( -vecDir, angles );
 
 						float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
+#ifdef _MSC_VER
+						pBCC->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+#else
 						QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
 						angPunch.z = clamp( angPunch.y, -flPunch, flPunch );
 						angPunch.x = -flPunch;
 						angPunch.y = 0;
 						pBCC->ViewPunch( angPunch );
+#endif
 					}
 				}
 
