@@ -3523,7 +3523,7 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 		if ( pEnemy )
 		{
 			Vector vecEnemyLKP = GetEnemyLKP();
-			if ( EyePosition().DistTo( vecEnemyLKP ) < 192.0f )
+			if ( ( EyePosition() - vecEnemyLKP ).Length() < 192.0f )
 			{
 				m_vecSuppressionPoint = vecEnemyLKP;
 			}
