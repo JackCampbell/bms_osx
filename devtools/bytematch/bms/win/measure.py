@@ -31,7 +31,13 @@ RETAIL = {"tier0": "bin/tier0.dll", "vstdlib": "bin/vstdlib.dll", "shaderapidx9"
           "pfm2tgas": "bin/pfm2tgas.exe", "dmxconvert": "bin/dmxconvert.exe",
           "dmxedit": "bin/dmxedit.exe", "glview": "bin/glview.exe",
           "soundsystem": "bin/soundsystem.dll", "vaudio_speex": "bin/vaudio_speex.dll",
-          "shadercompile_dll": "bin/shadercompile_dll.dll", "texturecompile_dll": "bin/texturecompile_dll.dll"}
+          "shadercompile_dll": "bin/shadercompile_dll.dll", "texturecompile_dll": "bin/texturecompile_dll.dll",
+          "shadercompile_launcher": "bin/shadercompile.exe", "video_services": "bin/video_services.dll",
+          "AdminServer": "bin/AdminServer.dll", "sourcevr": "bin/sourcevr.dll",
+          "elementviewer": "bin/elementviewer.exe", "hlmv": "bin/hlmv.exe",
+          "filesystemopendialog": "bin/FileSystemOpenDialog.dll", "qc_eyes": "bin/QC_Eyes.exe",
+          "hlfaceposer": "bin/hlfaceposer.exe", "mysql_wrapper": "bin/mysql_wrapper.dll",
+          "hammer_dll": "bin/hammer_dll.dll"}
 # Retail coverage starts at the first object built from this tree (prebuilt code is linked first).
 RETAIL_FROM = {"shaderapidx9": "0x10031400"}
 LIBS = {"tier1", "mathlib", "tier2", "bitmap", "interfaces"}

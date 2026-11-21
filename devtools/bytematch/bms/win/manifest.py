@@ -170,6 +170,9 @@ class Module:
         base = (self.get("linker.baseaddress") or "").strip()
         if base:
             sw.append("/BASE:" + base)
+        entry = (self.get("linker.entrypoint") or "").strip()
+        if entry:
+            sw.append("/ENTRY:" + entry)
         for lib in split_list(self.get("linker.ignorespecificlibrary"), ";"):
             sw.append("/NODEFAULTLIB:" + lib)
         objs, extra = [], []
@@ -258,6 +261,8 @@ class Module:
                 out.append({"prebuilt": rel})
         if self.ctype() != "lib" and any(l.get("project") == "tier1" for l in out):
             out += [l for l in EXTRA_LIBS if l not in out]
+        if self.name.lower() == "elementviewer" and not any(l.get("project") == "bitmap" for l in out):
+            out.append({"project": "bitmap", "path": "lib/public/bitmap.lib"})
         return out
 
     def manifest(self):

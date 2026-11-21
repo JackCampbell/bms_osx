@@ -40,8 +40,9 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-optimize-setvertex.patch",
-    "devtools/bytematch/bms/requests/win-r1-studiomdl-fixes1.patch",
+    "devtools/bytematch/bms/requests/win-r1-headers-r4.patch",
+    "devtools/bytematch/bms/requests/win-r1-studiomdl-fixes2.patch",
+    "devtools/bytematch/bms/requests/win-r1-vrad-fixes2.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
@@ -51,10 +52,13 @@ UNRESOLVED_LIBS = {"lib/public/2013/release/cryptlib.lib"}
 # Valve prebuilt libraries that have a VPC project in this tree: built from source instead.
 PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", "lib/common/hk_base.lib": "hk_base",
                      "lib/common/hk_math.lib": "hk_math", "lib/common/ivp_compactbuilder.lib": "ivp_compactbuilder",
-                     "lib/common/ivp_physics.lib": "ivp_physics", "lib/public/nvtristrip.lib": "nvtristriplib"}
+                     "lib/common/ivp_physics.lib": "ivp_physics", "lib/public/nvtristrip.lib": "nvtristriplib",
+                     "lib/common/mxtoolkitwin32.lib": "mxtoolkitwin32", "lib/public/dme_controls.lib": "dme_controls",
+                     "lib/public/sfmobjects.lib": "sfmobjects", "lib/public/fgdlib.lib": "fgdlib"}
 # Import libraries of third-party DLLs, made from the retail DLL's export table.
 DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
-THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll"}
+THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll",
+                      "openvr_api.lib": "bin/openvr_api.dll"}
 # Valve-private objects we don't have (ftol3.obj: MASM 12.00.21210, rebuilt from retail later).
 SKIP_LINK_OBJECTS = {"lib/public/ftol3.obj"}
 
@@ -273,8 +277,8 @@ class Builder:
         for i, l in enumerate(m["libs"]):
             if l.get("prebuilt") in PREBUILT_PROJECTS:
                 m["libs"][i] = {"project": PREBUILT_PROJECTS[l["prebuilt"]], "path": l["prebuilt"]}
-            elif (l.get("prebuilt") or l.get("implib")) in THIRDPARTY_IMPLIBS:
-                m["libs"][i] = {"thirdparty": l.get("prebuilt") or l.get("implib")}
+            elif (l.get("prebuilt") or l.get("implib") or l.get("external")) in THIRDPARTY_IMPLIBS:
+                m["libs"][i] = {"thirdparty": l.get("prebuilt") or l.get("implib") or l.get("external")}
         proj, out = m["project_dir"], self.outdir(m)
         if self.a.reuse_deps and dep:
             out_lib = os.path.join(out, m["output"] + ".lib")
@@ -361,6 +365,8 @@ class Builder:
             args.append("/DLL")
         if force:
             args.append("/FORCE:UNRESOLVED")
+        if name.lower() == "hlmv":
+            args.append("/FORCE:MULTIPLE")
         if m.get("def_file"):
             args.append("/DEF:" + relto(proj, m["def_file"]))
         args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]
