@@ -393,7 +393,7 @@ extern	textureref_t	textureref[MAX_MAP_TEXTURES];
 int	FindMiptex (const char *name);
 
 int TexinfoForBrushTexture (plane_t *plane, brush_texture_t *bt, const Vector& origin);
-int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName );
+int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName, const char *pPropName );
 
 extern int g_SurfaceProperties[MAX_MAP_TEXDATA];
 void LoadSurfaceProperties( void );

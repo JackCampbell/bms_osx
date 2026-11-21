@@ -20,6 +20,7 @@ class IPhysicsSurfaceProps;
 extern IPhysicsCollision *physcollision;
 extern IPhysicsSurfaceProps *physprops;
 extern int RemapSurfaceProp( CUtlVector<int> &table, int surfaceProp );
+extern int RemapWorldMaterial( int materialIndexIn );
 
 class CTextBuffer
 {

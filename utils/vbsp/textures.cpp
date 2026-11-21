@@ -364,20 +364,20 @@ int GetSurfaceProperties( MaterialSystemMaterial_t matID, const char *pMatName )
 	return surfaceIndex;
 }
 
-int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName )
+int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName, const char *pPropName )
 {
 	const char *pPropString = NULL;
 	int surfaceIndex = -1;
 
 	if ( physprops )
 	{
-		pPropString = GetMaterialVar( matID, "$surfaceprop2" );
+		pPropString = GetMaterialVar( matID, pPropName );
 		if ( pPropString )
 		{
 			surfaceIndex = physprops->GetSurfaceIndex( pPropString );
 			if ( surfaceIndex < 0 )
 			{
-				Msg("Can't find surfacepropblend %s for material %s, using default\n", pPropString, pMatName );
+				Msg("Can't find %s %s for material %s, using default\n", pPropName, pPropString, pMatName );
 				surfaceIndex = physprops->GetSurfaceIndex( "default" );
 			}
 		}

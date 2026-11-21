@@ -116,6 +116,8 @@ struct transfer_t
 };
 
 
+extern bool g_bDirectSunlightIsForAdditiveMode;
+
 struct LightingValue_t
 {
 	Vector m_vecLighting;
@@ -167,9 +169,18 @@ struct LightingValue_t
 		return m_vecLighting.x + m_vecLighting.y + m_vecLighting.z;
 	}
 
-	FORCEINLINE void AddLight( float flAmount, Vector const &vecColor, float flSunAmount = 0.0 )
+	FORCEINLINE void AddLight( float flAmount, Vector const &vecColor, float flSunAmount = 0.0f, float flAmbientScale = 0.0f )
 	{
-		VectorMA( m_vecLighting, flAmount, vecColor, m_vecLighting );
+		if ( g_bDirectSunlightIsForAdditiveMode )
+		{
+			VectorAdd( m_vecLighting, ( vecColor * ( flSunAmount > 0.0f ? 0.0f : 1.0f ) ) * flAmount, m_vecLighting );
+			VectorAdd( m_vecLighting2, ( vecColor * ( flSunAmount > 0.0f ? 1.0f : 0.0f ) ) * flAmount, m_vecLighting2 );
+		}
+		else
+		{
+			VectorMA( m_vecLighting, flAmount, vecColor, m_vecLighting );
+		}
+		VectorAdd( m_vecLighting3, ( vecColor * flAmbientScale ) * flAmount, m_vecLighting3 );
 		m_flDirectSunAmount += flSunAmount;
 		Assert( this->IsValid() );
 	}
@@ -310,6 +321,7 @@ extern float g_transferscale;
 extern float g_satthresh;
 extern float g_satthreshscale;
 extern int g_nStaticPropLighting;
+extern CUtlVector<Vector> g_SphericalSamples;
 extern bool g_bAmbientOcclusion;
 extern int g_nAOSamples;
 extern float g_flAORadius;
@@ -484,9 +496,9 @@ float TraceLeafBrushes( int leafIndex, const Vector &start, const Vector &end, C
 struct SSE_sampleLightOutput_t
 {
 	fltx4 m_flDot[NUM_BUMP_VECTS+1];
-	fltx4 m_flDot2[NUM_BUMP_VECTS+1];
+	fltx4 m_flSunAmount[NUM_BUMP_VECTS+1];
 	fltx4 m_flFalloff;
-	fltx4 m_flSunAmount;
+	FourVectors m_vRealSkyColor[NUM_BUMP_VECTS+1];
 };
 
 #define GATHERLFLAGS_FORCE_FAST 1
