@@ -1104,15 +1104,17 @@ bool CNPC_AlienController::CreateBehaviors()
 
 IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
 {
-	if ( !pObject )
-		return SIM_NOTHING;
+	if ( pObject )
+	{
+		linear.Init();
+		linear.z = sv_gravity.GetFloat();
 
-	linear.Init();
-	linear.z = sv_gravity.GetFloat();
+		angular += RandomAngularImpulse( -300, 300 );
 
-	angular += RandomAngularImpulse( -300, 300 );
+		return SIM_GLOBAL_ACCELERATION;
+	}
 
-	return SIM_GLOBAL_ACCELERATION;
+	return SIM_NOTHING;
 }
 
 void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )
@@ -1135,16 +1137,14 @@ float CNPC_AlienController::GetChosenThrowObjectMass() const
 float CNPC_AlienController::GetChosenThrowObjectLiftDuration() const
 {
 	float flDuration = sk_controller_lift_duration.GetFloat();
-	if ( flDuration <= 1.5f )
+	if ( flDuration < 1.5f )
 		flDuration = 1.5f;
 
-	float flScale = 1.0f;
 	float flMass = GetChosenThrowObjectMass();
-	if ( flMass > 0.0f )
-		flScale = flMass / 120.0f;
+	float flScale = ( flMass > 0.0f ) ? ( flMass / 120.0f ) : 1.0f;
 
 	float flResult = flDuration * flScale;
-	if ( flResult <= 0.75f )
+	if ( flResult < 0.75f )
 		flResult = 0.75f;
 
 	return flResult;

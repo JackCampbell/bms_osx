@@ -201,7 +201,7 @@ bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int con
 		}
 	}
 
-	if ( pEnt->IsPlayer() )
+	if ( pEnt->IsPlayer() == true )
 		return true;
 
 	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
@@ -279,11 +279,11 @@ void CNPC_Apache::Precache()
 
 void CNPC_Apache::Activate()
 {
-	if ( m_iDamageLevel > 0 )
+	if ( m_iDamageLevel >= 1 )
 	{
 		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
 
-		if ( m_iDamageLevel > 1 )
+		if ( m_iDamageLevel >= 2 )
 		{
 			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
 		}
