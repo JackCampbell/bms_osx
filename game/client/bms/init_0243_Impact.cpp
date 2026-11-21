@@ -76,28 +76,28 @@ void GunshotSplashCallback( const CEffectData &data )
 {
 	trace_t tr;
 	UTIL_TraceLine( data.m_vOrigin + data.m_vNormal, data.m_vOrigin - data.m_vNormal, MASK_SHOT | MASK_WATER, NULL, COLLISION_GROUP_NONE, &tr );
-	if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
-		return;
-
-	const char *pszEffect = ( data.m_fFlags & FX_WATER_IN_SLIME ) ? "impact_water_slime" : "impact_water";
-	CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::Create( tr.m_pEnt, pszEffect );
-	if ( pEffect->IsValid() )
+	if ( tr.DidHit() )
 	{
-		Vector vecTint;
-		float flLuminosity;
-		Vector vecColor = engine->GetLightForPoint( data.m_vOrigin, true );
-		UTIL_GetNormalizedColorTintAndLuminosity( vecColor, &vecTint, &flLuminosity );
-		float flBlend = RandomFloat( 0.5f, 0.6f );
-		vecColor = vecTint * flBlend + Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend );
-		flLuminosity = clamp( flLuminosity * 4.0f, 0.25f, 0.25f );
+		const char *pszEffect = ( data.m_fFlags & FX_WATER_IN_SLIME ) ? "impact_water_slime" : "impact_water";
+		CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::Create( tr.m_pEnt, pszEffect );
+		if ( pEffect->IsValid() )
+		{
+			Vector vecTint;
+			float flLuminosity;
+			Vector vecColor = engine->GetLightForPoint( data.m_vOrigin, true );
+			UTIL_GetNormalizedColorTintAndLuminosity( vecColor, &vecTint, &flLuminosity );
+			float flBlend = RandomFloat( 0.5f, 0.6f );
+			vecColor = vecTint * flBlend + Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend );
+			flLuminosity = clamp( flLuminosity * 4.0f, 0.25f, 0.25f );
 
-		SetImpactControlPoint( pEffect.GetObject(), 0, data.m_vOrigin, tr.plane.normal, tr.m_pEnt );
-		SetImpactControlPoint( pEffect.GetObject(), 3, Vector( data.m_flScale, flLuminosity, data.m_flScale / 6.0f ), tr.plane.normal, tr.m_pEnt );
-		if ( pEffect->m_pDef->ReadsControlPoint( 4 ) )
-			pEffect->SetControlPoint( 4, vecColor );
+			SetImpactControlPoint( pEffect.GetObject(), 0, data.m_vOrigin, tr.plane.normal, tr.m_pEnt );
+			SetImpactControlPoint( pEffect.GetObject(), 3, Vector( data.m_flScale, flLuminosity, data.m_flScale / 6.0f ), tr.plane.normal, tr.m_pEnt );
+			if ( pEffect->m_pDef->ReadsControlPoint( 4 ) )
+				pEffect->SetControlPoint( 4, vecColor );
 
-		CLocalPlayerFilter filter;
-		C_BaseEntity::EmitSound( filter, 0, "Water.BulletSplash", &data.m_vOrigin );
+			CLocalPlayerFilter filter;
+			C_BaseEntity::EmitSound( filter, 0, "Water.BulletSplash", &data.m_vOrigin );
+		}
 	}
 }
 
