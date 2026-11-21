@@ -998,6 +998,7 @@ bool CNPC_XortEB::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector
 		{
 			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
 		}
+		return false;
 	}
 	else if ( bSetConditions )
 	{
@@ -1865,7 +1866,8 @@ void CNPC_XortEB::ZapBeam( void )
 		}
 	}
 
-	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+	Vector vecEnd;
+	VectorMA( vecSrc, InnateRange1MaxRange(), vecAim, vecEnd );
 
 	Ray_t ray;
 	ray.Init( vecSrc, vecEnd );
@@ -2431,19 +2433,18 @@ int CNPC_XortEB::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	CTakeDamageInfo info = inputInfo;
 
-	if ( info.GetDamageType() & DMG_BULLET )
+	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( info.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_xorteb_357_dmg_scale.GetFloat() );
-		}
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_xorteb_buckshot_dmg_scale.GetFloat() );
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_xorteb_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_xorteb_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_xorteb_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_xorteb_357_dmg_scale.GetFloat() );
 		}
 	}
 
