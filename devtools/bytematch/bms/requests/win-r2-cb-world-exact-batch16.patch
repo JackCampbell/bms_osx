@@ -1,0 +1,16 @@
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 630033212..83be531de 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -1190,7 +1190,11 @@ void CBlackMesaPlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vect
+ 		if ( pAttacker && pAttacker->IsPlayer() )
+ 		{
+ 			// Prevent team damage here so blood doesn't appear
++#ifdef _MSC_VER
++			if ( info.GetAttacker()->IsPlayer() && !g_pGameRules->FPlayerCanTakeDamage( this, pAttacker, info ) )
++#else
+ 			if ( !g_pGameRules->FPlayerCanTakeDamage( this, pAttacker, info ) )
++#endif
+ 				return;
+ 		}
+ 
