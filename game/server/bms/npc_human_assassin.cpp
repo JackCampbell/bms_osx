@@ -476,7 +476,7 @@ Vector CNPC_Human_Assassin::Weapon_ShootPosition()
 int CNPC_Human_Assassin::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	float flDecloakTime = sk_human_assassin_decloak_damage.GetFloat();
-	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
 	{
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( 1 );
@@ -642,7 +642,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 			BaseClass::StartTask( pTask );
 
 			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetModelPtr(), GetSequence() );
-			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
 			{
 				EntityMessageBegin( this, true );
 					WRITE_BYTE( 0 );
@@ -880,7 +880,7 @@ float CNPC_Human_Assassin::GetJumpGravity() const
 void CNPC_Human_Assassin::OnRangeAttack1()
 {
 	float flDecloakTime = sk_human_assassin_decloak_shoot.GetFloat();
-	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
+	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
 	{
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( 1 );
