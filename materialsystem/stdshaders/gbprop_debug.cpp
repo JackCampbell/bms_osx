@@ -47,7 +47,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		bool bHasAlpha2Map = bVertexLitGeneric && bHasSelfIllum && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 );
 		pContextData->m_bHasAlpha2Map = !pContextData->m_bTexturedPolys && bHasAlpha2Map && IsTextureSet( info.m_nAlphaTest2Texture, params );
 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
-		pContextData->m_bTreesSway = !pContextData->m_bForceMinimal && !r_treesway_force_off.GetBool() && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
+		pContextData->m_bTreesSway = ( pContextData->m_bForceMinimal || !r_treesway_force_off.GetBool() ) ? ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 ) : false;
 		pContextData->m_bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !pContextData->m_bTreesSway && g_pHardwareConfig->HasFastVertexTextures();
 
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
@@ -132,6 +132,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			pShader->SetBlendingShadowState( nBlendType );
 
 			unsigned int flags = VERTEX_POSITION;
+			int userDataSize = 0;
 			if ( pContextData->m_bHasBump )
 			{
 				flags |= VERTEX_NORMAL;
@@ -152,7 +153,6 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 			pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );
 
-			int userDataSize = 0;
 			if ( pContextData->m_bHasBump )
 			{
 				userDataSize = 4;
@@ -166,8 +166,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 			pShaderShadow->EnableSRGBWrite( false );
 
 			// texcoord0 : base texcoord
-			int pTexCoordDim[3] = { 2, 2, 3 };
 			int nTexCoordCount = 1;
+			int pTexCoordDim[3] = { 2, 2, 3 };
 
 			if ( IsBoolSet( info.m_nSeparateDetailUVs, params ) )
 			{
@@ -216,8 +216,8 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 		if ( pShaderAPI && ( bNewContext || pContextData->m_bMaterialVarsChanged ) )
 		{
-			pContextData->m_bMaterialVarsChanged = false;
 			pContextData->m_SemiStaticCmdsOut.Reset();
+			pContextData->m_bMaterialVarsChanged = false;
 
 			if ( !bHasBaseTexture || pContextData->m_bOnePixelTextures )
 			{
@@ -424,10 +424,15 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_gbuffer_ps30 );
 #endif
 
+#ifdef _MSC_VER
+		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+#else
 		{
 			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
 			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
 		}
+#endif
 
 		{
 			Vector4D vGBufferParams;
@@ -513,21 +518,15 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		pContextData->m_bPom = !bHasSelfIllum && !pContextData->m_bHasAlpha2Map && pContextData->m_bHasBump && IsTextureSet( info.m_nHeightMap, params );
 
-		int nMossEnable = 0;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			nMossEnable = GetIntParam( info.m_nMossEnable, params );
-		}
-		bool bHasMoss = !pContextData->m_bPom && !pContextData->m_bHasAlpha2Map && !bHasSelfIllum && bVertexLitGeneric && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
+		int nMossEnable = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
+		bool bHasMoss = !pContextData->m_bPom && !pContextData->m_bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
 
-		int nSpecMode = 0;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
-		}
-		bool bHasSpecMap = !pContextData->m_bHasAlpha2Map && !bHasSelfIllum && bVertexLitGeneric && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+		int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecMapMode, params ) : 0;
+		bool bHasSpecMap = !pContextData->m_bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
 
 		bool bSeamless = !pContextData->m_bForceMinimal && bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
+		if ( bSeamless )
+			nMossEnable = 2;
 
 		bool bHasDiffuseWarp = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nDiffuseWarpTexture, params );
 
@@ -562,6 +561,14 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		}
 		pContextData->m_bFullyOpaque = ( nBlendType != BT_BLENDADD ) && ( nBlendType != BT_BLEND ) && !bIsAlphaTested && !pContextData->m_bHasAlpha2Map; //dest alpha is free for special use
 
+#ifdef _MSC_VER
+		pContextData->m_bHasEnvmap = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nEnvmap, params );
+		bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
+
+		pContextData->m_bTreesSway = ( pContextData->m_bForceMinimal || !r_treesway_force_off.GetBool() ) ? ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 ) : false;
+		int nTreeSwayMode = pContextData->m_bTreesSway ? 0 : GetIntParam( info.m_nTreeSway, params, 0 );
+		nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
+#else
 		pContextData->m_bHasEnvmap = !pContextData->m_bHasAlpha2Map && !pContextData->m_bForceMinimal && IsTextureSet( info.m_nEnvmap, params );
 		bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
@@ -572,6 +579,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			nTreeSwayMode = GetIntParam( info.m_nTreeSway, params, 0 );
 			nTreeSwayMode = clamp( nTreeSwayMode, 0, 2 );
 		}
+#endif
 		pContextData->m_bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !pContextData->m_bTreesSway && g_pHardwareConfig->HasFastVertexTextures();
 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
 
@@ -716,8 +724,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			pShaderShadow->EnableSRGBWrite( bSRGBWrite );
 
 			// texcoord0 : base texcoord
-			int pTexCoordDim[3] = { 2, 2, 3 };
 			int nTexCoordCount = 1;
+			int pTexCoordDim[3] = { 2, 2, 3 };
 
 			if ( IsBoolSet( info.m_nSeparateDetailUVs, params ) )
 			{
@@ -797,8 +805,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		if ( pShaderAPI && ( bNewContext || pContextData->m_bMaterialVarsChanged ) )
 		{
-			pContextData->m_bMaterialVarsChanged = false;
 			pContextData->m_SemiStaticCmdsOut.Reset();
+			pContextData->m_bMaterialVarsChanged = false;
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderFogParams( 21 );
 
 			if ( !bHasBaseTexture || pContextData->m_bOnePixelTextures )
@@ -997,20 +1005,34 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				else
 					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nMossTexture, -1 );
 
+#ifdef _MSC_VER
+				float vMossParams[4];
+				params[info.m_nMossRefDirection]->GetVecValue( vMossParams, 3 );
+				vMossParams[3] = GetFloatParam( info.m_nSeamlessScale, params, 0.0f ) * GetFloatParam( info.m_nMossScale, params, 1.0f );
+				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
+
+				float vMossAngles[4];
+				vMossAngles[0] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
+				vMossAngles[1] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+				if ( info.m_nMossAngleFalloff != -1 )
+					vMossAngles[2] = params[info.m_nMossAngleFalloff]->GetFloatValue();
+				else
+					vMossAngles[2] = 0.0f;
+				if ( info.m_nMossBlendFactor != -1 )
+					vMossAngles[3] = params[info.m_nMossBlendFactor]->GetFloatValue();
+				else
+					vMossAngles[3] = 0.0f;
+#else
 				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
 				float flMossScale = GetFloatParam( info.m_nSeamlessScale, params, 0.0f ) * GetFloatParam( info.m_nMossScale, params, 1.0f );
 				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
 
-#ifdef _MSC_VER
-				float flCosTheta = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
-				float flCosPhi = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
-#else
 				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
 				float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
-#endif
 				float vMossAngles[4] = { flCosTheta, flCosPhi,
 					GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f ), GetFloatParam( info.m_nMossBlendFactor, params, 0.0f ) };
+#endif
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 69, vMossAngles, 1 );
 			}
 
@@ -1028,7 +1050,14 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				{
 					params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
 				}
+#ifdef _MSC_VER
+				if ( info.m_nSpecularGloss != -1 )
+				{
+					vSpecularColor[3] = params[info.m_nSpecularGloss]->GetFloatValue();
+				}
+#else
 				vSpecularColor[3] = GetFloatParam( info.m_nSpecularGloss, params, 0.0f );
+#endif
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 67, vSpecularColor, 1 );
 			}
 
@@ -1058,6 +1087,27 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		MaterialFogMode_t fogType = pShaderAPI->GetSceneFogMode();
 		int numBones = pShaderAPI->GetCurrentNumBones();
 
+#ifdef _MSC_VER
+		bool bWriteDepthToAlpha;
+		bool bWriteWaterFogToAlpha;
+		if ( pContextData->m_bFullyOpaque )
+		{
+			bWriteDepthToAlpha = pShaderAPI->ShouldWriteDepthToDestAlpha();
+			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+		}
+		else
+		{
+			bWriteDepthToAlpha = false;
+			bWriteWaterFogToAlpha = false;
+		}
+
+		int nLightBufferQuality = ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 ) ? pShaderAPI->GetGLightBuffer_qualityLevel() : 0;
+		bool bDisableCSMLookup = false;
+		if ( ( info.m_nDisableCSMLookup != -1 ) && params[info.m_nDisableCSMLookup]->GetIntValue() )
+		{
+			bDisableCSMLookup = true;
+		}
+#else
 		bool bWriteDepthToAlpha = false;
 		bool bWriteWaterFogToAlpha = false;
 		if ( pContextData->m_bFullyOpaque )
@@ -1072,6 +1122,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
 		}
 		bool bDisableCSMLookup = ( info.m_nDisableCSMLookup != -1 ) && ( params[info.m_nDisableCSMLookup]->GetIntValue() != 0 );
+#endif
 		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 &&
 			g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() && !bDisableCSMLookup;
 
@@ -1123,7 +1174,9 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		if ( lightState.m_bStaticLightVertex )
 		{
 			static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams", true );
-			DynamicCmdsOut.SetPixelShaderConstant4( 128, ( r_bakedvertexlit_streams.GetInt() > 1 ) ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f );
+			float vStaticLightParams[4];
+			vStaticLightParams[0] = ( r_bakedvertexlit_streams.GetInt() > 1 ) ? 1.0f : 0.0f;
+			DynamicCmdsOut.SetPixelShaderConstant( 128, vStaticLightParams );
 		}
 
 #if defined( DX_TO_GL_ABSTRACTION )
@@ -1157,10 +1210,15 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 		SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, gbprop_debug_ps30 );
 #endif
 
+#ifdef _MSC_VER
+		bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
+		pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
+#else
 		{
 			bool bUnusedTexCoords[3] = { false, false, !pShaderAPI->IsHWMorphingEnabled() || !bIsDecal };
 			pShaderAPI->MarkUnusedVertexFields( 0, 3, bUnusedTexCoords );
 		}
+#endif
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
 #if defined( DX_TO_GL_ABSTRACTION )
@@ -1171,8 +1229,8 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			Vector4D vScreenParams;
 			vScreenParams.x = 1.0f / viewport.m_nWidth;
 			vScreenParams.y = 1.0f / viewport.m_nHeight;
-			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.z = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vScreenParams.x;
+			vScreenParams.w = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vScreenParams.y;
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams.Base(), 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -1197,36 +1255,23 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			Vector4D vScreenParams;
 			vScreenParams.x = 1.0f / viewport.m_nWidth;
 			vScreenParams.y = 1.0f / viewport.m_nHeight;
-			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.z = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vScreenParams.x;
+			vScreenParams.w = ( r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f ) * vScreenParams.y;
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
 		}
 #else
-		if ( nGBufferMode != 0 )
+		switch ( nGBufferMode )
 		{
-			if ( nGBufferMode != 1 )
-			{
-				ShaderViewport_t viewport;
-				pShaderAPI->GetViewports( &viewport, 1 );
-				Vector4D vScreenParams;
-				vScreenParams.x = 1.0f / viewport.m_nWidth;
-				vScreenParams.y = 1.0f / viewport.m_nHeight;
-				vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-				vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-				DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams.Base(), 1 );
-				DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
-			}
-		}
-		else
+		case 0:
 		{
 			ShaderViewport_t viewport;
 			pShaderAPI->GetViewports( &viewport, 1 );
 			Vector4D vScreenParams;
 			vScreenParams.x = 1.0f / viewport.m_nWidth;
 			vScreenParams.y = 1.0f / viewport.m_nHeight;
-			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
-			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.z = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vScreenParams.x;
+			vScreenParams.w = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vScreenParams.y;
 			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams.Base(), 1 );
 
 			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -1234,7 +1279,10 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			{
 				params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
 			}
-			vSpecularColor[3] = GetFloatParam( info.m_nSpecularGloss, params, 0.0f );
+			if ( info.m_nSpecularGloss != -1 )
+			{
+				vSpecularColor[3] = params[info.m_nSpecularGloss]->GetFloatValue();
+			}
 			DynamicCmdsOut.SetPixelShaderConstant( 67, vSpecularColor, 1 );
 
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg(), 0 );
@@ -1243,6 +1291,23 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER7, pShaderAPI->GetGBufferTexLightSpec(), 0 );
 				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER8, pShaderAPI->GetGBufferTexLightRim(), 0 );
 			}
+			break;
+		}
+		case 1:
+			break;
+		default:
+		{
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vScreenParams.x;
+			vScreenParams.w = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vScreenParams.y;
+			DynamicCmdsOut.SetPixelShaderConstant( 22, vScreenParams.Base(), 1 );
+			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
+			break;
+		}
 		}
 #endif
 
@@ -1266,6 +1331,22 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
 		}
 
+#ifdef _MSC_VER
+		float vEyePos_SpecExponent[4];
+		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
+		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos_SpecExponent );
+
+		int nPixelFogType = pShaderAPI->GetPixelFogCombo() == 1 ? 1 : 0;
+		int nWriteDepthToAlpha = bWriteDepthToAlpha ? 1 : 0;
+		int nWriteWaterFogToDestAlpha = ( pShaderAPI->GetPixelFogCombo() == 1 && bWriteWaterFogToAlpha ) ? 1 : 0;
+		int nVertexAlpha = bHasVertexAlpha ? 1 : 0;
+		float vFogParams[4];
+		vFogParams[0] = ( float )nPixelFogType;
+		vFogParams[1] = ( float )nWriteDepthToAlpha;
+		vFogParams[2] = ( float )nWriteWaterFogToDestAlpha;
+		vFogParams[3] = ( float )nVertexAlpha;
+		DynamicCmdsOut.SetPixelShaderConstant( 12, vFogParams, 1 );
+#else
 		{
 			float vEyePos_SpecExponent[4];
 			pShaderAPI->GetWorldSpaceCameraPosition( vEyePos_SpecExponent );
@@ -1280,6 +1361,7 @@ void DrawGBProp_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			float vFogParams[4] = { fVertexAlpha, fPixelFogType, fWriteDepthToAlpha, fWriteWaterFogToDestAlpha };
 			DynamicCmdsOut.SetPixelShaderConstant( 12, vFogParams, 1 );
 		}
+#endif
 
 		DynamicCmdsOut.End();
 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );
