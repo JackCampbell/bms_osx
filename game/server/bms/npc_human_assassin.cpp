@@ -18,6 +18,7 @@
 #include "te_effect_dispatch.h"
 #include "npcevent.h"
 #include "bms_shareddefs.h"
+#include "ai_behavior_actbusy.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
