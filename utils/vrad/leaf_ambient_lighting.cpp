@@ -167,7 +167,7 @@ void ComputeAmbientFromSphericalSamples( int iThread, const Vector &vStart, Vect
 			if (c > 0)
 			{
 				t += c;
-				lightBoxColor[j] += c * radcolor[i];
+				lightBoxColor[j] += radcolor[i] * c;
 			}
 		}
 		

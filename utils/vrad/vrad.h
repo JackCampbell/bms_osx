@@ -670,5 +670,9 @@ extern DispTested_t s_DispTested[MAX_TOOL_THREADS+1];
 IVradStaticPropMgr* StaticPropMgr();
 
 extern float ComputeCoverageFromTexture( float b0, float b1, float b2, int32 hitID );
+int FindOrLoadShadowTexture( const char *pMaterialName );
+void GetShadowTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight );
+float ComputeCoverageForShadowTexture( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 );
+int AddShadowTextureMaterialEntry( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 );
 
 #endif // VRAD_H
