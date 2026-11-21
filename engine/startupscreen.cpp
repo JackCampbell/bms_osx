@@ -21,7 +21,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#define STARTUP_SCREEN_FILE			"resource/startup_screen.res"
+static const char *STARTUP_SCREEN_FILE = "resource/startup_screen.res";
 #define STARTUP_SCREEN_BASE_TALL	1080.0f
 #define STARTUP_SCREEN_MAX_LINES	64
 
@@ -37,7 +37,7 @@ struct StartupScreenLine_t
 //-----------------------------------------------------------------------------
 // Purpose: Position of a layer from its anchor and its x/y offsets
 //-----------------------------------------------------------------------------
-static void GetLayerPosition( KeyValues *pLayer, int nScreenWide, float flScale, int nScreenTall, int nWide, int nTall, int *pX, int *pY )
+static void GetLayerPosition( KeyValues *pLayer, int nScreenWide, int nScreenTall, float flScale, int nWide, int nTall, int *pX, int *pY )
 {
 	const char *pszAnchor = pLayer->GetString( "anchor", "topleft" );
 
@@ -95,7 +95,7 @@ static Color GetLayerColor( KeyValues *pLayer )
 //-----------------------------------------------------------------------------
 // Purpose: Draws a filled rectangle layer
 //-----------------------------------------------------------------------------
-static void DrawRectLayer( KeyValues *pLayer, float flScale, int nScreenWide, int nScreenTall )
+static void DrawRectLayer( KeyValues *pLayer, int nScreenWide, int nScreenTall, float flScale )
 {
 	int x = 0, y = 0;
 	int nWide = nScreenWide;
@@ -104,7 +104,7 @@ static void DrawRectLayer( KeyValues *pLayer, float flScale, int nScreenWide, in
 	{
 		nWide = RoundFloatToInt( pLayer->GetFloat( "wide" ) * flScale );
 		nTall = RoundFloatToInt( pLayer->GetFloat( "tall" ) * flScale );
-		GetLayerPosition( pLayer, nScreenWide, flScale, nScreenTall, nWide, nTall, &x, &y );
+		GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nWide, nTall, &x, &y );
 	}
 	g_pMatSystemSurface->DrawSetColor( GetLayerColor( pLayer ) );
 	g_pMatSystemSurface->DrawFilledRect( x, y, x + nWide, y + nTall );
@@ -113,7 +113,7 @@ static void DrawRectLayer( KeyValues *pLayer, float flScale, int nScreenWide, in
 //-----------------------------------------------------------------------------
 // Purpose: Draws an image layer
 //-----------------------------------------------------------------------------
-static void DrawImageLayer( KeyValues *pLayer, float flScale, int nScreenWide, int nScreenTall )
+static void DrawImageLayer( KeyValues *pLayer, int nScreenWide, int nScreenTall, float flScale )
 {
 	const char *pszImage = pLayer->GetString( "image", "" );
 
@@ -167,7 +167,7 @@ static void DrawImageLayer( KeyValues *pLayer, float flScale, int nScreenWide, i
 	int nWide = RoundFloatToInt( flWide * flScale );
 	int nTall = RoundFloatToInt( flTall * flScale );
 	int x, y;
-	GetLayerPosition( pLayer, nScreenWide, flScale, nScreenTall, nWide, nTall, &x, &y );
+	GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nWide, nTall, &x, &y );
 	g_pMatSystemSurface->DrawSetColor( GetLayerColor( pLayer ) );
 	g_pMatSystemSurface->DrawSetTexture( nTextureID );
 	g_pMatSystemSurface->DrawTexturedRect( x, y, x + nWide, y + nTall );
@@ -176,7 +176,7 @@ static void DrawImageLayer( KeyValues *pLayer, float flScale, int nScreenWide, i
 //-----------------------------------------------------------------------------
 // Purpose: Draws a word-wrapped text layer
 //-----------------------------------------------------------------------------
-static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, float flScale, int nScreenWide, int nScreenTall )
+static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide, int nScreenTall, float flScale )
 {
 	wchar_t szText[4096];
 	V_UTF8ToUnicode( pLayer->GetString( "text", "" ), szText, sizeof( szText ) );
@@ -257,7 +257,7 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, float flScale, 
 	}
 
 	int x, y;
-	GetLayerPosition( pLayer, nScreenWide, flScale, nScreenTall, nMaxWide, RoundFloatToInt( ( nLines - 1 ) * flLineHeight ) + nFontTall, &x, &y );
+	GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nMaxWide, RoundFloatToInt( ( nLines - 1 ) * flLineHeight ) + nFontTall, &x, &y );
 
 	const char *pszAlign = pLayer->GetString( "align", "left" );
 	float flAlign = 0.5f;
@@ -404,15 +404,15 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 				const char *pszType = pLayer->GetString( "type", "" );
 				if ( !V_stricmp( pszType, "rect" ) )
 				{
-					DrawRectLayer( pLayer, flScale, nWidth, nHeight );
+					DrawRectLayer( pLayer, nWidth, nHeight, flScale );
 				}
 				else if ( !V_stricmp( pszType, "image" ) )
 				{
-					DrawImageLayer( pLayer, flScale, nWidth, nHeight );
+					DrawImageLayer( pLayer, nWidth, nHeight, flScale );
 				}
 				else if ( !V_stricmp( pszType, "text" ) )
 				{
-					DrawTextLayer( pLayer, fonts[nLayer], flScale, nWidth, nHeight );
+					DrawTextLayer( pLayer, fonts[nLayer], nWidth, nHeight, flScale );
 				}
 			}
 

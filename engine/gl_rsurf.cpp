@@ -2108,11 +2108,11 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
 
 	switch ( DepthMode )
 	{
+	case DEPTH_MODE_SHADOW:
+		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
+		break;
 	case DEPTH_MODE_SSA0:
 		pRenderContext->Bind( g_pMaterialSSAODepthWrite[0][1] );
-		break;
-	default:
-		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
 		break;
 	}
 
