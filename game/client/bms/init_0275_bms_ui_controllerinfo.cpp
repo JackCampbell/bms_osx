@@ -1008,8 +1008,12 @@ void ProxyUIEngineClient::ListDirectoryEntries( const char *pWildCard, char *pBu
 		}
 
 		const char *pszName = strrchr( szEntry, '/' );
-		if ( pszName && ( !strcmp( pszName + 1, "." ) || !strcmp( pszName + 1, ".." ) ) )
-			continue;
+		if ( pszName )
+		{
+			pszName++;
+			if ( !strcmp( pszName, "." ) || !strcmp( pszName, ".." ) )
+				continue;
+		}
 
 		V_strncat( pBuffer, szEntry, nBufferSize - V_strlen( pBuffer ) - V_strlen( szEntry ) - 1 );
 		if ( i < entries.Count() - 1 )
@@ -1631,7 +1635,7 @@ void ProxyUIEngineClient::ListWorkshopItems( int *pCount, ProxyUIWorkshopItem *p
 		return;
 	}
 
-	int nCount = Min( addons.Count(), *pCount );
+	int nCount = Min( *pCount, addons.Count() );
 	*pCount = nCount;
 	for ( int i = 0; i < nCount; i++ )
 	{

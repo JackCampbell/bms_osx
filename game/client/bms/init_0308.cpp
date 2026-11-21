@@ -34,8 +34,8 @@ class CHudBaseAmmo : public CHudElement, public vgui::EditablePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudBaseAmmo, vgui::EditablePanel );
 public:
-	CHudBaseAmmo( const char *pElementName, const char *pPanelName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pPanelName )
+	CHudBaseAmmo( const char *pElementName ) :
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -197,7 +197,7 @@ class CHudWeaponPrimaryAmmo : public CHudBaseAmmo
 {
 	DECLARE_CLASS_SIMPLE( CHudWeaponPrimaryAmmo, CHudBaseAmmo );
 public:
-	CHudWeaponPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName, "CHudWeaponPrimaryAmmo" ) {}
+	CHudWeaponPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName ) {}
 
 	virtual bool IsPrimary() { return true; }
 };
@@ -206,7 +206,7 @@ class CHudSecondaryPrimaryAmmo : public CHudBaseAmmo
 {
 	DECLARE_CLASS_SIMPLE( CHudWeaponPrimaryAmmo, CHudBaseAmmo );
 public:
-	CHudSecondaryPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName, "CHudSecondaryPrimaryAmmo" ) {}
+	CHudSecondaryPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName ) {}
 
 	virtual bool IsPrimary() { return false; }
 };

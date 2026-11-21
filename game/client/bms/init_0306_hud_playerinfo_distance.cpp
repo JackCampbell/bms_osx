@@ -33,7 +33,7 @@ class CHudPlayerInformation : public CHudElement, public vgui::Label
 	DECLARE_CLASS_SIMPLE( CHudPlayerInformation, Label );
 public:
 	CHudPlayerInformation( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudPlayerInformation", "" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName, "" )
 	{
 	}
 

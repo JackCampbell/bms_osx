@@ -168,9 +168,7 @@ void ProxyUIRootPanel::Update( float flFrameTime )
 	if ( m_bBackgroundBlur && ui_menu_blur.GetBool() && pEngine->IsInGame() && !pEngine->IsDrawingLoadingImage() && !pEngine->IsLevelMainMenuBackground() )
 	{
 		float flBlur = m_flBackgroundBlur + flFrameTime / 0.15f;
-		if ( flBlur >= 1.0f )
-			flBlur = 1.0f;
-		m_flBackgroundBlur = flBlur;
+		m_flBackgroundBlur = MIN( 1.0f, flBlur );
 	}
 	else
 	{

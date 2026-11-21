@@ -29,7 +29,7 @@ class CHudHitMarker : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudHitMarker, vgui::Panel );
 public:
 	CHudHitMarker( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudHitMarker" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		m_flAlpha = 0.0f;
 		m_flStartTime = 0.0f;

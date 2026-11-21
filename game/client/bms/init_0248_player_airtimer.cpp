@@ -27,7 +27,7 @@ class CHudAir : public CHudElement, public vgui::Label
 	DECLARE_CLASS_SIMPLE( CHudAir, Label );
 public:
 	CHudAir( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), "CHudAir", "" )
+		CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), pElementName, "" )
 	{
 		m_pImage = new StaticImage( "vgui/hud/damage_drown", true );
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );

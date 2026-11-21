@@ -78,7 +78,7 @@ class CBlackMesaScoreboardList : public Panel
 {
 	DECLARE_CLASS_SIMPLE( CBlackMesaScoreboardList, Panel );
 public:
-	CBlackMesaScoreboardList( CBlackMesaScoreboardDialog *pDialog, const char *pName );
+	CBlackMesaScoreboardList( CBlackMesaScoreboardDialog *pDialog );
 
 	virtual void Paint();
 
@@ -166,7 +166,7 @@ private:
 	CUtlMap< CSteamID, CAvatarImage * > m_mapAvatars;
 };
 
-inline CBlackMesaScoreboardList::CBlackMesaScoreboardList( CBlackMesaScoreboardDialog *pDialog, const char *pName ) : Panel( pDialog, pName )
+inline CBlackMesaScoreboardList::CBlackMesaScoreboardList( CBlackMesaScoreboardDialog *pDialog ) : Panel( pDialog, "PlayerList" )
 {
 	m_pDialog = pDialog;
 	SetPaintBackgroundEnabled( false );
@@ -749,7 +749,7 @@ CBlackMesaScoreboardDialog::CBlackMesaScoreboardDialog( IViewPort *pViewPort ) :
 	SetVisible( false );
 	SetScheme( "ClientScheme" );
 
-	m_pPlayerList = new CBlackMesaScoreboardList( this, "PlayerList" );
+	m_pPlayerList = new CBlackMesaScoreboardList( this );
 
 	BmsUI_RequestDeveloperGroup();
 
