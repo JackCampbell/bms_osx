@@ -648,14 +648,14 @@ ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags /* = 0 *
 	Create( pName, pDefaultValue, flags );
 }
 
-ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
-{
-	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
-}
-
 ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, bool bCompMin, float fCompMin, bool bCompMax, float fCompMax, FnChangeCallback_t callback )
 {
 	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, bCompMin, fCompMin, bCompMax, fCompMax, callback );
+}
+
+ConVar::ConVar( const char *pName, const char *pDefaultValue, int flags, const char *pHelpString, bool bMin, float fMin, bool bMax, float fMax, FnChangeCallback_t callback )
+{
+	Create( pName, pDefaultValue, flags, pHelpString, bMin, fMin, bMax, fMax, false, 0.0, false, 0.0, callback );
 }
 
 
@@ -686,6 +686,16 @@ ConVar::~ConVar( void )
 	}
 }
 
+
+static inline bool ShouldQueueMaterialThreadSet( const ConVar *pVar )
+{
+	if ( pVar->IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+	{
+		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
+			return true;
+	}
+	return false;
+}
 
 //-----------------------------------------------------------------------------
 // Values are stored XORed with the address of the ConVar
@@ -959,7 +969,7 @@ void ConVar::InternalSetVectorValue( const Vector &value )
 	ClampValue( vecNewValue.z );
 
 	// Redetermine value
-	CVValue_t oldValue = CVValue_t();
+	CVValue_t oldValue; memset( &oldValue, 0, sizeof( oldValue ) );
 	oldValue.m_vecValue.x = XorFloat( m_Value.m_vecValue.x, this );
 	oldValue.m_vecValue.y = XorFloat( m_Value.m_vecValue.y, this );
 	oldValue.m_vecValue.z = XorFloat( m_Value.m_vecValue.z, this );
@@ -1006,7 +1016,7 @@ void ConVar::InternalSetFloatValue( float fNewValue, bool bForce /*= false */ )
 	ClampValue( fNewValue );
 
 	// Redetermine value
-	CVValue_t oldValue = CVValue_t();
+	CVValue_t oldValue; memset( &oldValue, 0, sizeof( oldValue ) );
 	oldValue.m_fValue = XorFloat( oldValue.m_fValue, this );
 	oldValue.m_nValue = XorInt( ( int )oldValue.m_fValue, this );
 	m_Value.m_fValue = XorFloat( fNewValue, this );
@@ -1051,7 +1061,7 @@ void ConVar::InternalSetIntValue( int nValue )
 	}
 
 	// Redetermine value
-	CVValue_t oldValue = CVValue_t();
+	CVValue_t oldValue; memset( &oldValue, 0, sizeof( oldValue ) );
 	oldValue.m_fValue = XorFloat( oldValue.m_fValue, this );
 	oldValue.m_nValue = XorInt( oldValue.m_nValue, this );
 	m_Value.m_fValue = XorFloat( fValue, this );
@@ -1075,13 +1085,10 @@ void ConVar::InternalSetIntValue( int nValue )
 //-----------------------------------------------------------------------------
 void ConVar::InternalSetValue( const char *value )
 {
-	if ( IsFlagSet( FCVAR_MATERIAL_THREAD_MASK ) )
+	if ( ShouldQueueMaterialThreadSet( this ) )
 	{
-		if ( g_pCVar && !g_pCVar->IsMaterialThreadSetAllowed() )
-		{
-			g_pCVar->QueueMaterialThreadSetValue( this, value );
-			return;
-		}
+		g_pCVar->QueueMaterialThreadSetValue( this, value );
+		return;
 	}
 
 	char  tempVal[ 32 ];
@@ -1089,7 +1096,7 @@ void ConVar::InternalSetValue( const char *value )
 
 	Assert(m_pParent == this); // Only valid for root convars.
 
-	CVValue_t oldValue = CVValue_t();
+	CVValue_t oldValue; V_memset( &oldValue, 0, sizeof( oldValue ) );
 	oldValue.m_fValue = XorFloat( m_Value.m_fValue, this );
 	oldValue.m_nValue = XorInt( m_Value.m_nValue, this );
 

@@ -1,0 +1,30 @@
+# For bms-headers-r2 (land together with bms-ui-r2's vguimatsurface/TextureDictionary.{h,cpp} and
+# vguimatsurface/MatSystemSurface.{h,cpp}, and bms-ccl-hud's bms_proxyui.h / init_0275 / init_0280).
+#
+# Retail evidence (build 26713286):
+# - IShaderAPI::CompareExchangeShareableTextureLock (public/shaderapi/ishaderapi.h:278) and
+#   ITexture::CompareExchangeShareableTextureLock (public/materialsystem/itexture.h:77) return uint32
+#   (the previous lock value from cmpxchg; 0 means unheld / acquired).
+# - Retail vguimatsurface.so 0x740a0 (CTextureDictionary::CompareExchangeShareableTextureLock) calls
+#   ITexture slot 13 and returns %eax directly without `testl %eax, %eax; setne %al`, whereas our
+#   bool version emits `testl %eax, %eax; setne %al`.
+# - Retail BlackMesaUI.so 0x120e3 (BlackMesaUIRenderer::render) calls
+#   IProxyUIEngineClient::CompareExchangeShareableTextureLock(0x21d, 0) and tests `testl %eax, %eax; je ...`
+#   (full 32-bit unsigned int; a bool return emits `testb %al, %al`).
+# - Retail client.so 0x3ff370 / 0x415b70 (ProxyUIEngineClient / ProxyUIRootPanel) forward ISurface's
+#   return value directly with no zero-extension.
+#
+# Therefore ISurface::CompareExchangeTextureShareableLock returns uint32 (not bool), and int-4 commit
+# 5880c29e (changing IProxyUIEngineClient::CompareExchangeShareableTextureLock to bool) should be
+# reverted/replaced once this lands.
+--- a/public/vgui/ISurface.h
++++ b/public/vgui/ISurface.h
+@@ -179,7 +179,7 @@
+ 
+ 	// textures created shareable: ITexture shareable handle and lock of the texture behind an id
+ 	virtual void *GetTextureShareableHandle( int id ) = 0;
+-	virtual bool CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
++	virtual uint32 CompareExchangeTextureShareableLock( int id, uint32 nExpected, uint32 nDesired ) = 0;
+ 	virtual uint32 LoadTextureShareableLock( int id ) = 0;
+ 
+ 	virtual void GetScreenSize(int &wide, int &tall) = 0;

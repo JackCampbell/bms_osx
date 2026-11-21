@@ -49,7 +49,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
-ConVar vgui_cache_res_files( "vgui_cache_res_files", "1" );
+ConVar vgui_cache_res_files( "vgui_cache_res_files", "1", 0, "If set to 1, will VGUI cache resource files instead of loading them from disk." );
 
 using namespace vgui;
 
@@ -885,6 +885,7 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 			int nIndex = m_dictCachedResFiles.Find( controlResourceName );
 			if ( nIndex != m_dictCachedResFiles.InvalidIndex() )
 			{
+				DevMsg( 2, "Found %s in resource file cache.\n", controlResourceName );
 				rDat = m_dictCachedResFiles[nIndex];
 				bUsingPrecachedSourceKeys = true;
 				bDeleteKeys = false;
@@ -912,10 +913,6 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 			if ( !bSuccess )
 			{
 				bSuccess = rDat->LoadFromFile( g_pFullFileSystem, controlResourceName, "vgui" );
-			}
-			if ( !bSuccess )
-			{
-				bSuccess = rDat->LoadFromFile( g_pFullFileSystem, controlResourceName, "BSP" );
 			}
 			// only allow to load loose files when using insecure mode
 			if ( !bSuccess && CommandLine()->FindParm( "-insecure" ) )
@@ -945,8 +942,14 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 					rDat->ProcessResolutionKeys( "_minmode" );
 				}
 			}
+#ifdef _MSC_VER
+			bDeleteKeys = !bUsePrecaching;
+			bShouldCacheKeys = bUsePrecaching;
+#else
 			bDeleteKeys = true;
 			bShouldCacheKeys = true;
+#endif
+#line 947
 		}
 		else
 		{
@@ -998,7 +1001,12 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 		Assert( m_dictCachedResFiles.Find( controlResourceName ) == m_dictCachedResFiles.InvalidIndex() );
 		m_dictCachedResFiles.Insert( controlResourceName, rDat );
 	}
+#ifdef _MSC_VER
+	if ( bDeleteKeys )
+#else
 	else if ( bDeleteKeys )
+#endif
+#line 999
 	{
 		Assert( m_dictCachedResFiles.Find( controlResourceName ) != m_dictCachedResFiles.InvalidIndex() || pConditions || pPreloadedKeyValues );
 		rDat->deleteThis();

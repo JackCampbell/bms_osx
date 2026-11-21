@@ -5,6 +5,7 @@
 //===========================================================================//
 
 
+#include "tier1/KeyValues.h"
 #include "OptionsSubKeyboard.h"
 #include "EngineInterface.h"
 #include "vcontrolslistpanel.h"
@@ -398,20 +399,8 @@ void COptionsSubKeyboard::FillInCurrentBindings( void )
 	ClearBindItems();
 
 	bool bJoystick = false;
-	ConVarRef var( "joystick" );
-	if ( var.IsValid() )
-	{
-		bJoystick = var.GetBool();
-	}
-
-	// NVNT see if we have a falcon connected.
 	bool bFalcon = false;
-	ConVarRef falconVar("hap_HasDevice");
-	if ( var.IsValid() )
-	{
-		bFalcon = var.GetBool();
-	}
-
+#line 415
 	for ( int i = 0; i < BUTTON_CODE_LAST; i++ )
 	{
 		// Look up binding
@@ -756,7 +745,7 @@ class COptionsSubKeyboardAdvancedDlg : public vgui::Frame
 {
 	DECLARE_CLASS_SIMPLE( COptionsSubKeyboardAdvancedDlg, vgui::Frame );
 public:
-	COptionsSubKeyboardAdvancedDlg( vgui::VPANEL hParent ) : BaseClass( NULL, NULL )
+	COptionsSubKeyboardAdvancedDlg( vgui::Panel *pParent ) : BaseClass( pParent, NULL )
 	{
 		// parent is ignored, since we want look like we're steal focus from the parent (we'll become modal below)
 
@@ -796,7 +785,11 @@ public:
 
 		ConVarRef hud_fastswitch( "hud_fastswitch" );
 		hud_fastswitch.SetValue( GetControlInt( "FastSwitchCheck", 0 ) );
+
+		PostMessage( GetParent(), new KeyValues( "PropagateKeyboardAdvancedOptions" ) );
+		GetParent()->PostMessageToAllSiblingsOfType< PropertyPage >( new KeyValues( "PropagateKeyboardAdvancedOptions" ) );
 	}
+#line 800
 
 	virtual void OnCommand( const char *command )
 	{
@@ -833,7 +826,7 @@ void COptionsSubKeyboard::OpenKeyboardAdvancedDialog()
 {
 	if (!m_OptionsSubKeyboardAdvancedDlg.Get())
 	{
-		m_OptionsSubKeyboardAdvancedDlg = new COptionsSubKeyboardAdvancedDlg(GetVParent());
+		m_OptionsSubKeyboardAdvancedDlg = new COptionsSubKeyboardAdvancedDlg(this);
 	}
 	m_OptionsSubKeyboardAdvancedDlg->Activate();
 }

@@ -41,6 +41,27 @@ AnimationController queue declarations are in. Outstanding:
   which was padding, so no layout change). `GetValue`/`SetValue` read and write it through
   `IsVisible`/`SetVisible`. vgui_controls is also linked into client.so, so client lanes see the same.
 
+After bms-headers-r2 34b5eb93 (merged in the eleventh session): the `CMDLPanel` bodygroup helpers, colour-picker
+handlers, `ResetView` and the pottery-wheel members are in. Outstanding:
+
+- `ui-matsys-controls-bms.patch` (rebased): only CS:GO's `CPotteryWheelPanel::OnMouseDoublePressed` (overrides
+  Panel slot 107), `SetGridColor( int, int, int )` and `SetParentMouseNotify( bool )` declarations are left.
+- `ui-animationcontroller-visible.patch` (unchanged).
+- `ui-listviewpanel-bms.patch` (new, `public/vgui_controls/ListViewPanel.h`): Crowbar's single-selection mode.
+  `SetSingleSelectionMode( bool )` / `IsSingleSelectionMode()` are new virtuals right after
+  `SetSingleSelectedItem` (retail GameUI slots 234/235 at 0x395cb0/0x395cd0, so `OnSliderMoved` and
+  `GetItemsPerColumn` move to 236/237; the `OnSliderMoved` message-map entry stores vtable offset 0x3b0 + 1),
+  an `ApplySettings` override reading `"singleSelectionMode"` (0x396100), and `bool m_bSingleSelectionMode` at
+  0x1d8 (retail size 0x1dc, the constructor clears it). Bodies are in bms-ui-r2's `ListViewPanel.cpp`; client.so
+  links the same vgui_controls.
+- `ui-cvarslider-bms.patch` (new, `common/GameUI/cvarslider.cpp`): retail `CCvarSlider::SetupSlider` (GameUI
+  0x1add90, 295 bytes) has no `ConVarRef` min/max clamp; without it `ApplySettings` and both constructors inline
+  `SetupSlider` as retail does. The `use_convar_minmax` animation variable stays (retail has the string).
+
+After bms-headers-r2 3e080a4e (merged in the twelfth session): `ui-matsys-controls-bms`,
+`ui-animationcontroller-visible`, `ui-listviewpanel-bms` and `ui-cvarslider-bms` are in; their patch files are
+removed. No request to bms-headers-r2 is outstanding.
+
 Round 2 requests (details in the lane report, /Volumes/Storage/sco/bms-survey/lane-ui-r2.md):
 
 | Patch | Owner | Why (retail evidence, build 26713286) |
@@ -140,3 +161,31 @@ Two `public/matsys_controls` headers for Black Mesa's character dialog (GameUI):
   `SetupRenderState` and every `CMDLPanel` virtual down one slot, as in retail (`CMDLPanel` 254 slots,
   `CCharacterPreview::PrePaint3D` at 249). The name is ours. Every module that compiles matsys_controls or
   derives from `CMDLPanel` (client.so) gets the new slot.
+
+## ui-ilocalize-version.patch (to bms-headers-r2)
+
+`public/vgui/ILocalize.h`: `VGUI_LOCALIZE_INTERFACE_VERSION` is CS:GO's `"Localize_001"` in Black Mesa. No
+retail module carries `"VGUI_Localize005"`; vgui2.so, GameUI.so, vguimatsurface.so, engine.so, client.so and
+replay.so all carry `"Localize_001"`. vgui2's `LocalizedStringTable.cpp` static initialiser (which exposes
+the table) only became strict-exact with that name; bms-ui-r2 uses `LOCALIZE_INTERFACE_VERSION` in its own
+file meanwhile. Other users in the tree: `replay/replaysystem.cpp`, `utils/hlfaceposer/mdlviewer.cpp`.
+
+Lead (not filed): `public/bone_setup.cpp` `CBoneSetup::AccumulatePose` in retail GameUI.so (0x1cb5f0) warns
+`"%s: Non-finite cycle detected in pose: %f!"`, which our copy lacks (CS:GO-era check). (Landed in bms-headers-r2 c92fc0f90; `ui-ilocalize-version.patch` landed in 3a39b6803.)
+
+## ui-isurface-compareexchange-uint32.patch (to bms-headers-r2, land together with bms-ui-r2 and bms-ccl-hud)
+
+`public/vgui/ISurface.h`: `CompareExchangeTextureShareableLock` returns `uint32` (not `bool`), matching
+`IShaderAPI`/`ITexture::CompareExchangeShareableTextureLock`:
+- Retail `vguimatsurface.so` 0x740a0 (`CTextureDictionary::CompareExchangeShareableTextureLock`) calls
+  `ITexture` slot 13 and returns `%eax` directly with no `testl %eax, %eax; setne %al` (ours emits
+  `setne %al` because of `bool`).
+- Retail `BlackMesaUI.so` 0x120e3 (`BlackMesaUIRenderer::render`) tests the return of
+  `IProxyUIEngineClient::CompareExchangeShareableTextureLock(0x21d, 0)` with `testl %eax, %eax; je ...`
+  (32-bit `unsigned int`, not `bool` `testb %al, %al`).
+- Retail `client.so` 0x3ff370 / 0x415b70 (`ProxyUIEngineClient` / `ProxyUIRootPanel`) forward `ISurface`'s
+  return value directly.
+Int-4 commit `5880c29e` (`IProxyUIEngineClient::CompareExchangeShareableTextureLock` returning `bool`) is
+therefore not taken on `bms-ui-r2`; once `ISurface.h` returns `uint32`, `vguimatsurface` (`MatSystemSurface`
+and `TextureDictionary`), `bms-ccl-hud` (`ProxyUIRootPanel` and `ProxyUIEngineClient`) and `BlackMesaUI`
+all agree on `uint32` / `unsigned int`.

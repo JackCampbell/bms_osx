@@ -263,7 +263,7 @@ double CSystem::GetCurrentTime()
 //-----------------------------------------------------------------------------
 long CSystem::GetTimeMillis()
 {
-	return (long)(Plat_MSTime() );
+	return (long)(GetCurrentTime() * 1000);
 }
 
 //-----------------------------------------------------------------------------

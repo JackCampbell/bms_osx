@@ -102,8 +102,8 @@ public:
 	// Steam Input
 	virtual bool GetRadialMenuStickValues( int nSlot, float &fX, float &fY );
 	virtual bool IsSteamInputAvailable();
-	virtual bool IsSteamControllerActive();
-	virtual bool IsSteamControllerConnected() { return m_bControllersConnected; }
+	virtual bool IsSteamInputActive();
+	virtual bool IsSteamControllerActive() { return m_bControllersConnected; }
 	virtual int GetNumSteamControllersConnected();
 	virtual int RegisterDigitalAction( const char *pszActionName );
 	virtual int RegisterAnalogAction( const char *pszActionName );
@@ -183,7 +183,7 @@ public:
 		InputAnalogActionData_t m_Data[STEAM_INPUT_MAX_COUNT];
 	};
 
-private:
+protected:
 	// Dispatches all joystick button events through the game's window procs
 	void ProcessEvent( UINT uMsg, WPARAM wParam, LPARAM lParam );
 
@@ -244,7 +244,12 @@ private:
 	bool m_bEnabled = false;
 	bool m_bPumpEnabled = false;
 	bool m_bIsPolling = false;
-	HWND m_hAttachedHWnd;
+#ifdef POSIX
+	typedef uintp AttachedHWnd_t;
+#else
+	typedef HWND AttachedHWnd_t;
+#endif
+	AttachedHWnd_t m_hAttachedHWnd;
 
 	// Current button state
 	InputState_t m_InputState[INPUT_STATE_COUNT];
@@ -283,14 +288,6 @@ private:
 
 	IVEngineServer *m_pEngineServer = NULL;
 	double m_flPollingTime = 0.0;
-};
-
-class CInputSystemLinux32 : public CInputSystem
-{
-public:
-	virtual ~CInputSystemLinux32() {}
-	virtual InitReturnVal_t Init() { return CInputSystem::Init(); }
-	virtual void Shutdown() { CInputSystem::Shutdown(); }
 };
 
 #endif // INPUTSYSTEM_H

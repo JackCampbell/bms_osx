@@ -26,9 +26,11 @@ static void initKeymap(void);
 //-----------------------------------------------------------------------------
 // Singleton instance
 //-----------------------------------------------------------------------------
-static CInputSystemLinux32 g_InputSystem;
+#if !defined( LINUX ) && !defined( WIN32 )
+static CInputSystem g_InputSystem;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CInputSystem, IInputSystem, 
 						INPUTSYSTEM_INTERFACE_VERSION, g_InputSystem );
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -370,7 +372,7 @@ void CInputSystem::ClearInputState()
 //-----------------------------------------------------------------------------
 void CInputSystem::AttachToWindow( void* hWnd )
 {
-	if ( m_hAttachedHWnd != hWnd )
+	if ( m_hAttachedHWnd != (AttachedHWnd_t)hWnd )
 	{
 		if ( m_hAttachedHWnd )
 		{
@@ -378,7 +380,7 @@ void CInputSystem::AttachToWindow( void* hWnd )
 			return;
 		}
 
-		m_hAttachedHWnd = (HWND)hWnd;
+		m_hAttachedHWnd = (AttachedHWnd_t)hWnd;
 
 		// New window, clear input state
 		ClearInputState();
@@ -392,6 +394,34 @@ void CInputSystem::AttachToWindow( void* hWnd )
 int CInputSystem::ButtonMaskFromMouseWParam( WPARAM wParam, ButtonCode_t code, bool bDown ) const
 {
 	int nButtonMask = 0;
+
+#if defined( PLATFORM_WINDOWS )
+	if ( wParam & MK_LBUTTON )
+	{
+		nButtonMask |= 1;
+	}
+
+	if ( wParam & MK_RBUTTON )
+	{
+		nButtonMask |= 2;
+	}
+
+	if ( wParam & MK_MBUTTON )
+	{
+		nButtonMask |= 4;
+	}
+
+	if ( wParam & MS_MK_BUTTON4 )
+	{
+		nButtonMask |= 8;
+	}
+
+	if ( wParam & MS_MK_BUTTON5 )
+	{
+		nButtonMask |= 16;
+	}
+#endif
+
 	return nButtonMask;
 }
 
@@ -543,7 +573,12 @@ bool MapCocoaVirtualKeyToButtonCode( int nCocoaVirtualKeyCode, ButtonCode_t *pOu
 	return true;
 }
 
+#elif defined( PLATFORM_WINDOWS_PC )
+void CInputSystem::PollInputState_Platform()
+{
+}
 #endif // USE_SDL
+#line 840
 
 
 //-----------------------------------------------------------------------------
@@ -635,19 +670,19 @@ void CInputSystem::UpdateMousePositionState( InputState_t &state, short x, short
 
 	state.m_pAnalogValue[ MOUSE_X ] = x;
 	state.m_pAnalogValue[ MOUSE_Y ] = y;
+	bool bMoved = false;
 	state.m_pAnalogDelta[ MOUSE_X ] = state.m_pAnalogValue[ MOUSE_X ] - nOldX;
 	state.m_pAnalogDelta[ MOUSE_Y ] = state.m_pAnalogValue[ MOUSE_Y ] - nOldY;
 
-	bool bMoved = false;
 	if ( state.m_pAnalogDelta[ MOUSE_X ] != 0 )
 	{
-		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_X, state.m_pAnalogValue[ MOUSE_X ], state.m_pAnalogDelta[ MOUSE_X ] );
 		bMoved = true;
+		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_X, state.m_pAnalogValue[ MOUSE_X ], state.m_pAnalogDelta[ MOUSE_X ] );
 	}
 	if ( state.m_pAnalogDelta[ MOUSE_Y ] != 0 )
 	{
-		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_Y, state.m_pAnalogValue[ MOUSE_Y ], state.m_pAnalogDelta[ MOUSE_Y ] );
 		bMoved = true;
+		PostEvent( IE_AnalogValueChanged, m_nLastSampleTick, MOUSE_Y, state.m_pAnalogValue[ MOUSE_Y ], state.m_pAnalogDelta[ MOUSE_Y ] );
 	}
 	if ( state.m_pAnalogDelta[ MOUSE_X ] != 0 || state.m_pAnalogDelta[ MOUSE_Y ] != 0 )
 	{
@@ -844,7 +879,7 @@ void CInputSystem::PollInputState_Platform()
 //-----------------------------------------------------------------------------
 void CInputSystem::DrawDebugOverlay()
 {
-	const char *pszInputSource;
+	const char *pszInputSource = "None";
 	switch ( m_nLastInputSource )
 	{
 	case INPUT_SOURCE_KEYBOARD_MOUSE:
@@ -852,9 +887,6 @@ void CInputSystem::DrawDebugOverlay()
 		break;
 	case INPUT_SOURCE_CONTROLLER:
 		pszInputSource = "Controller";
-		break;
-	default:
-		pszInputSource = "None";
 		break;
 	}
 
@@ -870,22 +902,22 @@ void CInputSystem::DrawDebugOverlay()
 	m_pEngineServer->Con_NPrintf( 9, "  Raw Input supported? %s", m_bRawInputSupported ? "yes" : "no" );
 	m_pEngineServer->Con_NPrintf( 10, "  Last input source: %s", pszInputSource );
 
-	if ( !IsSteamControllerActive() )
+	if ( !IsSteamInputActive() )
 		return;
 
 	InputActionSetHandle_t hActionSet = GetCurrentActionSetForController( 0 );
 	if ( !hActionSet )
 		return;
 
-	const char *pszActionSet;
+	const char *pszActionSet = "None";
 	if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_MENUCONTROLS ) )
 		pszActionSet = "MenuControls";
 	else if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_FPSCONTROLS ) )
 		pszActionSet = "FPSControls";
 	else if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_IN_GAME_HUD ) )
 		pszActionSet = "InGameHUD";
-	else
-		pszActionSet = ( hActionSet != GetActionSetHandle( GAME_ACTION_SET_SPECTATOR ) ) ? "None" : "Spectator";
+	else if ( hActionSet == GetActionSetHandle( GAME_ACTION_SET_SPECTATOR ) )
+		pszActionSet = "Spectator";
 
 	m_pEngineServer->Con_NPrintf( 11, "  Current action set: %s", pszActionSet );
 }
@@ -896,9 +928,13 @@ void CInputSystem::DrawDebugOverlay()
 //-----------------------------------------------------------------------------
 CInputSystem::CInputSystem()
 {
+	m_StartupTimeTick = 0;
+	m_nLastSampleTick = 0;
+	m_nLastPollTick = 0;
 	m_bEnabled = true;
 	m_bPumpEnabled = true;
 	m_bIsPolling = false;
+	m_nPollCount = 0;
 	m_hAttachedHWnd = 0;
 
 	memset( m_ControllerHandles, 0, sizeof( m_ControllerHandles ) );

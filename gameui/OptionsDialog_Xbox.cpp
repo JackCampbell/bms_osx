@@ -30,7 +30,7 @@
 #include "filesystem.h"
 
 using namespace vgui;
-
+#include "mathlib/vector4d.h"
 // memdbgon must be the last include file in a .cpp file!!!
 #include <tier0/memdbgon.h>
 
@@ -384,7 +384,7 @@ void COptionsDialogXbox::ApplySchemeSettings( vgui::IScheme *pScheme )
 	{
 		pPanel = pPanelList[ iPanelList ];
 
-		int  iZ, iWide;
+		int  iX, iY, iZ, iWide;
 		bool bVisible;
 		pPanel->GetPos( iX, iY );
 		iZ = ipanel()->GetZPos( pPanel->GetVPanel() );

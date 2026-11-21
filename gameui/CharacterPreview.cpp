@@ -81,46 +81,40 @@ public:
 
 	Vector GetOffset()
 	{
-		if ( Plat_FloatTime() < m_flStartTime + m_flDuration )
-		{
-			float t = 1.0f - ( Plat_FloatTime() - m_flStartTime ) / m_flDuration;
-			t = 1.0f - t * t;
-			return ( m_vecEndOffset - m_vecStartOffset ) * t + m_vecStartOffset;
-		}
+		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
+			return m_vecEndOffset;
 
-		return m_vecEndOffset;
+		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
+		t = 1.0f - t * t;
+		return ( m_vecEndOffset - m_vecStartOffset ) * t + m_vecStartOffset;
 	}
 
 	QAngle GetAngles()
 	{
-		if ( Plat_FloatTime() < m_flStartTime + m_flDuration )
-		{
-			float t = 1.0f - ( Plat_FloatTime() - m_flStartTime ) / m_flDuration;
-			if ( m_angEnd == m_angStart )
-				return m_angStart;
+		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
+			return m_angEnd;
 
-			Quaternion qStart, qEnd, q;
-			AngleQuaternion( m_angStart, qStart );
-			AngleQuaternion( m_angEnd, qEnd );
-			QuaternionSlerp( qStart, qEnd, 1.0f - t * t, q );
+		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
+		if ( m_angStart == m_angEnd )
+			return m_angStart;
 
-			QAngle angles;
-			QuaternionAngles( q, angles );
-			return angles;
-		}
+		Quaternion qStart, qEnd, q;
+		AngleQuaternion( m_angStart, qStart );
+		AngleQuaternion( m_angEnd, qEnd );
+		QuaternionSlerp( qStart, qEnd, 1.0f - t * t, q );
 
-		return m_angEnd;
+		QAngle angles;
+		QuaternionAngles( q, angles );
+		return angles;
 	}
 
 	float GetFOV()
 	{
-		if ( Plat_FloatTime() < m_flStartTime + m_flDuration )
-		{
-			float t = 1.0f - ( Plat_FloatTime() - m_flStartTime ) / m_flDuration;
-			return ( 1.0f - t * t ) * ( m_flEndFOV - m_flStartFOV ) + m_flStartFOV;
-		}
+		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
+			return m_flEndFOV;
 
-		return m_flEndFOV;
+		float t = 1.0f - (float)( ( Plat_FloatTime() - m_flStartTime ) / m_flDuration );
+		return ( 1.0f - t * t ) * ( m_flEndFOV - m_flStartFOV ) + m_flStartFOV;
 	}
 
 	Vector m_vecStartOffset;
@@ -206,15 +200,16 @@ void CCharacterPreview::LookAtBody( float flYaw, bool bAnimate )
 
 void CCharacterPreview::SetCamera( const Vector &vecOffset, const QAngle &angles, float flFOV, bool bAnimate )
 {
-	if ( !bAnimate )
+	if ( bAnimate )
+	{
+		m_pCameraTween->Start( vecOffset, angles, flFOV );
+	}
+	else
 	{
 		SetCameraOffset( vecOffset );
 		SetCameraPositionAndAngles( vec3_origin, angles, true );
 		SetCameraFOV( flFOV );
-		return;
 	}
-
-	m_pCameraTween->Start( vecOffset, angles, flFOV );
 }
 
 void CCharacterPreview::SetMergeModel( const char *pszModel )
@@ -237,12 +232,12 @@ void CCharacterPreview::SetColor( unsigned int nIndex, const Color &color )
 
 void CCharacterPreview::UpdateCamera()
 {
-	if ( m_pCameraTween->IsDone() )
-		return;
-
-	SetCameraOffset( m_pCameraTween->GetOffset() );
-	SetCameraPositionAndAngles( vec3_origin, m_pCameraTween->GetAngles(), true );
-	SetCameraFOV( m_pCameraTween->GetFOV() );
+	if ( !m_pCameraTween->IsDone() )
+	{
+		SetCameraOffset( m_pCameraTween->GetOffset() );
+		SetCameraPositionAndAngles( vec3_origin, m_pCameraTween->GetAngles(), true );
+		SetCameraFOV( m_pCameraTween->GetFOV() );
+	}
 }
 
 void CCharacterPreview::OnTick()
@@ -258,9 +253,9 @@ void CCharacterPreview::UpdateLayer()
 	CLayerFade *pFade = m_pLayerFade;
 
 	double flNow = Plat_FloatTime();
+	double flStartTime = pFade->m_flStartTime;
 	float flDuration = pFade->m_flDuration;
 	float flTarget = pFade->m_flTarget;
-	double flStartTime = pFade->m_flStartTime;
 
 	float flWeight;
 	if ( Plat_FloatTime() < pFade->m_flStartTime + pFade->m_flDuration )
@@ -277,8 +272,8 @@ void CCharacterPreview::UpdateLayer()
 	layer.m_flCycleBeganAt = pFade->m_flStartTime;
 	layer.m_nSequenceIndex = pFade->m_nSequence;
 	pFade->m_flWeight = flWeight;
-	layer.m_flWeight = flWeight;
 	layer.m_bNoLoop = true;
+	layer.m_flWeight = flWeight;
 	SetSequenceLayers( &layer, 1 );
 }
 
@@ -350,11 +345,12 @@ Vector CCharacterPreview::GetEyePosition()
 //-----------------------------------------------------------------------------
 void CCharacterPreview::LookAtFace( bool bAnimate )
 {
+	Vector vecEyes;
 	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
 	if ( !studioHdr.IsValid() )
 		return;
 
-	Vector vecEyes = GetEyePosition();
+	vecEyes = GetEyePosition();
 	m_pCameraTween->Start( Vector( vecEyes.x - 128.0f, vecEyes.y, vecEyes.z ), QAngle( 0, 180, 0 ), 4 );
 	m_pLayerFade->FadeTo( 1.0f, m_nLayerSequence );
 }
@@ -428,12 +424,13 @@ CCharacterPreview::~CCharacterPreview()
 
 void CCharacterPreview::RemoveMergeModel( const char *pszModel )
 {
-	unsigned short i = m_MergeModels.Find( CUtlString( pszModel ) );
-	if ( m_MergeModels.IsValidIndex( i ) )
-	{
-		RemoveMergeMDL( m_MergeModels[i] );
-		m_MergeModels.RemoveAt( i );
-	}
+	CUtlString strModel( pszModel );
+	unsigned short i = m_MergeModels.Find( strModel );
+	if ( !m_MergeModels.IsValidIndex( i ) )
+		return;
+
+	RemoveMergeMDL( m_MergeModels[i] );
+	m_MergeModels.RemoveAt( i );
 }
 
 void CCharacterPreview::AddMergeModel( const char *pszModel )

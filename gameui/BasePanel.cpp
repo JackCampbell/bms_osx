@@ -883,7 +883,11 @@ static const char *g_rgValidCommands[] =
 	"QuitNoConfirm",
 	"ResumeGame",
 	"Disconnect",
+	"OpenCharacterDialog",
+	"OpenWorkshopDialog",
+	"OpenAddonDialog",
 };
+#line 887
 
 static void CC_GameMenuCommand( const CCommand &args )
 {
@@ -1675,9 +1679,9 @@ void CBasePanel::ApplySchemeSettings(IScheme *pScheme)
 			m_pGameMenuButtons[i]->SetFont(pClientScheme->GetFont("ClientTitleFont", true));
 			m_iGameTitlePos.AddToTail( coord() );
 			m_iGameTitlePos[i].x = atoi(pClientScheme->GetResourceString( CFmtStr( "Main.Title%d.X", i+1 ) ) );
-			m_iGameTitlePos[i].x = scheme()->GetProportionalScaledValue( m_iGameTitlePos[i].x );
+			m_iGameTitlePos[i].x = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameTitlePos[i].x );
 			m_iGameTitlePos[i].y = atoi(pClientScheme->GetResourceString( CFmtStr( "Main.Title%d.Y", i+1 ) ) );
-			m_iGameTitlePos[i].y = scheme()->GetProportionalScaledValue( m_iGameTitlePos[i].y );
+			m_iGameTitlePos[i].y = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameTitlePos[i].y );
 
 			if ( GameUI().IsConsoleUI() )
 				m_iGameTitlePos[i].x += MAIN_MENU_INDENT_X360;
@@ -1692,12 +1696,12 @@ void CBasePanel::ApplySchemeSettings(IScheme *pScheme)
 #endif // CS_BETA
 
 		m_iGameMenuPos.x = atoi(pClientScheme->GetResourceString("Main.Menu.X"));
-		m_iGameMenuPos.x = scheme()->GetProportionalScaledValue( m_iGameMenuPos.x );
+		m_iGameMenuPos.x = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameMenuPos.x );
 		m_iGameMenuPos.y = atoi(pClientScheme->GetResourceString("Main.Menu.Y"));
-		m_iGameMenuPos.y = scheme()->GetProportionalScaledValue( m_iGameMenuPos.y );
+		m_iGameMenuPos.y = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameMenuPos.y );
 
 		m_iGameMenuInset = atoi(pClientScheme->GetResourceString("Main.BottomBorder"));
-		m_iGameMenuInset = scheme()->GetProportionalScaledValue( m_iGameMenuInset );
+		m_iGameMenuInset = scheme()->GetProportionalScaledValue( GetProportionalMode(), m_iGameMenuInset );
 	}
 	else
 	{

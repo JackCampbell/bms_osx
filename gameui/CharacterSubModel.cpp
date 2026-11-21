@@ -44,7 +44,7 @@ public:
 
 class CSkinComboBox : public ComboBox
 {
-	DECLARE_CLASS_SIMPLE( CSkinComboBox, ComboBox );
+	DECLARE_CLASS_SIMPLE( CSkinComboBox, vgui::ComboBox );
 
 public:
 	CSkinComboBox( Panel *parent, const char *panelName, int numLines, bool allowEdit ) : BaseClass( parent, panelName, numLines, allowEdit ) {}

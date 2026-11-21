@@ -28,7 +28,7 @@
  *	Note:		To create a polygon, see IVP_Environment::create_polygon(...)
  ********************************************************************************/
 
-class IVP_Polygon: public hk_Entity
+class IVP_Polygon: public IVP_Real_Object
 {
 protected:
     friend class IVP_Environment;

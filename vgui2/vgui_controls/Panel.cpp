@@ -5952,7 +5952,7 @@ const char *Panel::GetEffectiveTooltipText() const
 void Panel::SetProportional(bool state, int nProportionalMode)
 { 
 	// only do something if the state changes
-	if( state != _flags.IsFlagSet( IS_PROPORTIONAL ) || nProportionalMode != m_nProportionalMode )
+	if( state != _flags.IsFlagSet( IS_PROPORTIONAL ) || m_nProportionalMode != nProportionalMode )
 	{
 		_flags.SetFlag( IS_PROPORTIONAL, state );	
 		m_nProportionalMode = nProportionalMode;

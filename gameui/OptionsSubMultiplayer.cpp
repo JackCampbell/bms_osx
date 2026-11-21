@@ -1573,6 +1573,7 @@ void COptionsSubMultiplayer::InitModelList( CLabeledCommandComboBox *cb )
 	KeyValues *pManifest = new KeyValues( "playermodel_manifest.txt" );
 	ConVarRef cl_playermodel( "cl_playermodel", true );
 
+	int initialItem = 0, i = 0;
 	cb->DeleteAllItems();
 
 	if ( !pManifest->LoadFromFile( g_pFullFileSystem, "scripts/playermodel_manifest.txt", "MOD" ) )
@@ -1582,7 +1583,6 @@ void COptionsSubMultiplayer::InitModelList( CLabeledCommandComboBox *cb )
 		return;
 	}
 
-	int i = 0, initialItem = 0;
 	for ( KeyValues *pModel = pManifest->GetFirstSubKey(); pModel; pModel = pModel->GetNextKey() )
 	{
 		const char *pszName = pModel->GetName();

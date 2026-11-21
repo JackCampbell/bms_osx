@@ -275,6 +275,8 @@ public:
 		Flags=0;
 	}
 
+	virtual ~RayTracingEnvironment() {}
+
 
 	// call AddTriangle to set up the world
 	void AddTriangle(int32 id, const Vector &v1, const Vector &v2, const Vector &v3,

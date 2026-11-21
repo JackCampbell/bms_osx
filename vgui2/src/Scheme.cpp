@@ -885,15 +885,20 @@ void CScheme::ReloadFontGlyphs()
 			int scanlines = fontdata->GetInt( "scanlines" );
 			float scalex = fontdata->GetFloat( "scalex", 1.0f );
 			float scaley = fontdata->GetFloat( "scaley", 1.0f );
-
+#ifdef _MSC_VER
+			int bHighResolution = fontdata->GetInt( "highresolution" ) ? 1 : 0;
+#else
+			bool bHighResolution = fontdata->GetInt( "highresolution" ) != 0;
+#endif
+#line 889
 			// only grow this font if it doesn't have a resolution filter specified
 			if ( ( !fontYResMin && !fontYResMax ) && m_FontAliases[i].m_bProportional )
 			{
-				tall = g_Scheme.GetProportionalScaledValueEx( 0, this, tall );
-				blur = g_Scheme.GetProportionalScaledValueEx( 0, this, blur );
-				scanlines = g_Scheme.GetProportionalScaledValueEx( 0, this, scanlines ); 
-				scalex = g_Scheme.GetProportionalScaledValueEx( 0, this, scalex * 10000.0f ) * 0.0001f;
-				scaley = g_Scheme.GetProportionalScaledValueEx( 0, this, scaley * 10000.0f ) * 0.0001f;
+				tall = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, tall );
+				blur = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, blur );
+				scanlines = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scanlines ); 
+				scalex = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scalex * 10000.0f ) * 0.0001f;
+				scaley = g_Scheme.GetProportionalScaledValueEx( bHighResolution, this, scaley * 10000.0f ) * 0.0001f;
 			}
 
 			// clip the font size so that fonts can't be too big
@@ -1121,17 +1126,39 @@ HScheme CSchemeManager::GetScheme(const char *tag)
 //-----------------------------------------------------------------------------
 // Purpose: scale from the proportional base height to the given height
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+static FORCEINLINE double GetProportionalScale( int nProportionalMode, int rootTall )
+{
+	double scale;
+	switch ( nProportionalMode )
+	{
+	case 0:
+		scale = 0.00208333333; break;
+	case 1:
+		scale = 0.00092592592; break;
+	default:
+		scale = 0.0; break;
+	}
+	return scale * rootTall;
+}
+
+static FORCEINLINE int ProportionalRound( double flValue )
+{
+	volatile union { double d; int i[2]; } u;
+	u.d = flValue + 0.5 + 6755399441055744.0;
+	return u.i[0];
+}
+#else
 static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
 	double scale = 0.0;
-	if ( nProportionalMode == 0 )
+	switch ( nProportionalMode )
 	{
-		scale = flTall / 480.0;
-	}
-	else if ( nProportionalMode == 1 )
-	{
-		scale = flTall / 1080.0;
+	case 0:
+		scale = flTall * 0.00208333333; break;
+	case 1:
+		scale = flTall * 0.00092592592; break;
 	}
 	return scale;
 }
@@ -1141,8 +1168,20 @@ static inline int ProportionalRound( double flValue )
 	flValue += 6755399441055744.0;
 	return *(int *)&flValue;
 }
+#endif
 
 #line 1121
+#ifdef _MSC_VER
+FORCEINLINE int CSchemeManager::GetProportionalScaledValue_( int nProportionalMode, int rootWide, int rootTall, int normalizedValue )
+{
+	return ProportionalRound( GetProportionalScale( nProportionalMode, rootTall ) * normalizedValue );
+}
+
+FORCEINLINE int CSchemeManager::GetProportionalNormalizedValue_( int nProportionalMode, int rootWide, int rootTall, int scaledValue )
+{
+	return ProportionalRound( (double)scaledValue / GetProportionalScale( nProportionalMode, rootTall ) );
+}
+#else
 inline int CSchemeManager::GetProportionalScaledValue_( int nProportionalMode, int rootWide, int rootTall, int normalizedValue )
 {
 	double flValue = normalizedValue;
@@ -1156,6 +1195,8 @@ inline int CSchemeManager::GetProportionalNormalizedValue_( int nProportionalMod
 	double scale = GetProportionalScale( nProportionalMode, rootTall );
 	return ProportionalRound( flValue / scale );
 }
+#endif
+#line 1158
 
 //-----------------------------------------------------------------------------
 // Purpose: converts a value into proportional mode
@@ -1179,7 +1220,10 @@ int CSchemeManager::GetProportionalNormalizedValue( int nProportionalMode, int s
 
 // gets the proportional coordinates for doing screen-size independant panel layouts
 // use these for font, image and panel size scaling (they all use the pixel height of the display for scaling)
-inline int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue )
+#ifndef _MSC_VER
+inline
+#endif
+int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, CScheme *pScheme, int normalizedValue )
 {
 	VPANEL sizing = pScheme->GetSizingPanel();
 	if ( !sizing )
@@ -1192,7 +1236,10 @@ inline int CSchemeManager::GetProportionalScaledValueEx( int nProportionalMode, 
 	return GetProportionalScaledValue_( nProportionalMode, w, h, normalizedValue );
 }
 
-inline int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue )
+#ifndef _MSC_VER
+inline
+#endif
+int CSchemeManager::GetProportionalNormalizedValueEx( int nProportionalMode, CScheme *pScheme, int scaledValue )
 {
 	VPANEL sizing = pScheme->GetSizingPanel();
 	if ( !sizing )
@@ -1267,11 +1314,11 @@ IImage *CSchemeManager::GetImage(const char *imageName, bool hardwareFiltered)
 	// filename with 'vgui/' already added.
 	char szFileName[MAX_PATH];
 
-	//if ( Q_IsAbsolutePath(imageName) )
-	//{
-	//	Q_strncpy( szFileName, imageName, sizeof(szFileName) );
-	//}
-	//else
+	if ( Q_IsAbsolutePath(imageName) )
+	{
+		Q_strncpy( szFileName, imageName, sizeof(szFileName) );
+	}
+	else
 	{
 		if ( Q_stristr( imageName, ".pic" ) )
 		{
