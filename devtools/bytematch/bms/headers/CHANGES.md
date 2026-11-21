@@ -2438,6 +2438,16 @@ Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS
 
 0 regressions.
 
+### 141. `public/fgdlib/gdvar.h`: add `ivParticleSystem` (`27`) to `enum GDIV_TYPE` (intake `win-r1-fgdlib-header-particlesystem.patch`)
+
+From `bms-win-r1` (`8e58dcc7e`, blob `f0765e4362816ee9f4b48f12924863a906a2d3dd`): adds `ivParticleSystem` (value `27`,
+between `ivNodeDest` and `ivInstanceFile`) to `enum GDIV_TYPE` in `public/fgdlib/gdvar.h` (unlocks `fgdlib` 100% FULL
+LIB on Windows: `gdvar.obj` 9/9 + `gamedata.obj` 37/37 `RemapKeyValue` 932 B).
+
+Landed unguarded, non-breaking, standalone. Linux verification:
+- Verified zero Linux `.mak` or shipping `.so` consumers (`fgdlib/` and `hammer/` are Windows tools-only; `grep` across
+  `snap/int4` `*.mak` returned 0 hits). 0 Linux regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table

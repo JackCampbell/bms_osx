@@ -162,3 +162,4 @@ d866320a034ba08e3bca0c3e94ff92e3d986ea64 win-r1-raytrace-cullmode.patch applied-
 e5ad4e55fa6a5a3af5245661325fddf01c045252 win-r1-optimize-setvertex.patch applied
 87cc03741fab24f2ae626cbbed99c774bf0882f3 win-r1-headers-r4.patch applied
 9763cbb023faccdf8051e2fc1b302f286cdc67b2 win-r1-bspflags-blocklight.patch applied
+f0765e4362816ee9f4b48f12924863a906a2d3dd win-r1-fgdlib-header-particlesystem.patch applied
