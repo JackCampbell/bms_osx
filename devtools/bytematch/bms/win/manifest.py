@@ -25,7 +25,8 @@ VPC_FILES = {"vgui2": "vgui2/src/vgui_dll.vpc"}
 # Library projects other projects name in $Lib.
 LIB_PROJECTS = ["tier1", "tier2", "tier3", "mathlib", "bitmap", "vtf", "appframework", "dmxloader",
                 "matsys_controls", "vgui_controls", "bzip2", "replay_common", "choreoobjects", "particles",
-                "vpklib", "shaderlib", "vgui_surfacelib", "lzma", "jpeglib", "togl", "raytrace", "interfaces"]
+                "vpklib", "shaderlib", "vgui_surfacelib", "lzma", "jpeglib", "togl", "raytrace", "interfaces",
+                "vmpi"]
 
 # The leak's tier1 calls ConnectInterfaces & co., which moved to the interfaces library; the
 # 2018 scripts add it only in source_posix_base.vpc ([!$IS_LIB_PROJECT]). Windows DLLs and EXEs
@@ -132,7 +133,11 @@ class Module:
 
     def includes(self, f=None):
         out = []
-        for i in split_list(self.get("compiler.additionalincludedirectories", f), ";"):
+        raw = self.get("compiler.additionalincludedirectories", f) or ""
+        for i in re.split(r"[;,]", raw):
+            i = i.strip()
+            if not i or i.startswith("%("):
+                continue
             r = self.tree_rel(i)
             if r is not None:
                 out.append(r)

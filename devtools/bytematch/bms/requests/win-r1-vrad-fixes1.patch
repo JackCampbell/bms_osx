@@ -1,0 +1,135 @@
+diff --git a/utils/vrad/lightmap.cpp b/utils/vrad/lightmap.cpp
+index 49360efc4..2ab2ff53c 100644
+--- a/utils/vrad/lightmap.cpp
++++ b/utils/vrad/lightmap.cpp
+@@ -1646,6 +1646,7 @@ void ExportDirectLightsToWorldLights()
+ 		// FIXME: why does vrad want 0 to 255 and not 0 to 1??
+ 		VectorScale( dl->light.intensity, (1.0 / 255.0), wl->intensity );
+ 		VectorCopy( dl->light.normal, wl->normal );
++		VectorCopy( dl->light.shadow_cast_offset, wl->shadow_cast_offset );
+ 		wl->stopdot	= dl->light.stopdot;
+ 		wl->stopdot2 = dl->light.stopdot2;
+ 		wl->exponent = dl->light.exponent;
+@@ -1653,7 +1654,7 @@ void ExportDirectLightsToWorldLights()
+ 		wl->constant_attn = dl->light.constant_attn;
+ 		wl->linear_attn = dl->light.linear_attn;
+ 		wl->quadratic_attn = dl->light.quadratic_attn;
+-		wl->flags = 0;
++		wl->flags = dl->light.flags;
+ 	}
+ }
+ 
+@@ -2641,7 +2642,7 @@ static void ResampleLightAt4Points( SSE_SampleInfo_t& info, int lightStyleIndex,
+ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits )
+ {
+ 	FourVectors edge, toPt, cross, testCross, p0, p1;
+-	fltx4 invalidMask;
++	fltx4 invalidMask = Four_Zeros;
+ 
+ 	//
+ 	// get the first normal to test
+@@ -2653,7 +2654,10 @@ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits
+ 	edge = p1;
+ 	edge -= p0;
+ 	testCross = edge ^ toPt;
+-	testCross.VectorNormalizeFast();
++	{
++		fltx4 mag_sq = testCross * testCross;
++		testCross *= ReciprocalSqrtEstSIMD( OrSIMD( mag_sq, AndSIMD( CmpEqSIMD( mag_sq, Four_Zeros ), Four_Epsilons ) ) );
++	}
+ 
+ 	for( int ndxPt = 1; ndxPt < w->numpoints; ndxPt++ )
+ 	{
+@@ -2664,7 +2668,10 @@ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits
+ 		edge = p1;
+ 		edge -= p0;
+ 		cross = edge ^ toPt;
+-		cross.VectorNormalizeFast();
++		{
++			fltx4 mag_sq = cross * cross;
++			cross *= ReciprocalSqrtEstSIMD( OrSIMD( mag_sq, AndSIMD( CmpEqSIMD( mag_sq, Four_Zeros ), Four_Epsilons ) ) );
++		}
+ 
+ 		fltx4 dot = cross * testCross;
+ 		invalidMask = OrSIMD( invalidMask, CmpLtSIMD( dot, Four_Zeros ) );
+diff --git a/utils/vrad/vrad_dispcoll.cpp b/utils/vrad/vrad_dispcoll.cpp
+index 2edd1ca9b..4b88e19c0 100644
+--- a/utils/vrad/vrad_dispcoll.cpp
++++ b/utils/vrad/vrad_dispcoll.cpp
+@@ -101,7 +101,7 @@ void CVRADDispColl::CalcSampleRadius2AndBox( dface_t *pFace )
+ 	m_flSampleHeight = flHeight;
+ 
+ 	// Calculate the sample radius squared.
+-	float flSampleRadius = sqrt( ( ( flWidth * flWidth ) + ( flHeight * flHeight ) ) ) * 2.2f;//RADIALDIST2; 
++	float flSampleRadius = sqrt( ( ( flWidth * flWidth ) + ( flHeight * flHeight ) ) );
+ 	if ( flSampleRadius > g_flMaxDispSampleSize )
+ 	{
+ 		flSampleRadius = g_flMaxDispSampleSize;
+@@ -110,11 +110,16 @@ void CVRADDispColl::CalcSampleRadius2AndBox( dface_t *pFace )
+ 
+ 	// Calculate the patch radius - the max sample edge length * the number of luxels per edge "chop."
+ 	float flSampleSize = max( m_flSampleWidth, m_flSampleHeight );
+-	float flPatchSampleRadius = flSampleSize * dispchop * 2.2f;
++	float flPatchSampleRadius = flSampleSize * dispchop;
+ 	if ( flPatchSampleRadius > g_MaxDispPatchRadius )
+ 	{
+ 		flPatchSampleRadius = g_MaxDispPatchRadius;
+-		Warning( "Patch Sample Radius Clamped!\n" );
++		static bool bWarned = false;
++		if ( !bWarned )
++		{
++			bWarned = true;
++			Warning( "Patch Sample Radius Clamped!\n" );
++		}
+ 	}
+ 	m_flPatchSampleRadius2 = flPatchSampleRadius * flPatchSampleRadius;
+ }
+@@ -665,8 +670,8 @@ void CVRADDispColl::CreateChildPatchesSub( int iParentPatch )
+ 	// Split along the longest edge.
+ 	Vector vecEdges[3];
+ 	vecEdges[0] = pParentPatch->winding->p[1] - pParentPatch->winding->p[0];
+-	vecEdges[1] = pParentPatch->winding->p[2] - pParentPatch->winding->p[1];
+-	vecEdges[2] = pParentPatch->winding->p[0] - pParentPatch->winding->p[2];
++	vecEdges[1] = pParentPatch->winding->p[2] - pParentPatch->winding->p[0];
++	vecEdges[2] = pParentPatch->winding->p[2] - pParentPatch->winding->p[1];
+ 
+ 	// Find the longest edge.
+ 	float flEdgeLength = 0.0f;
+diff --git a/utils/vrad/vraddisps.cpp b/utils/vrad/vraddisps.cpp
+index a4420954f..08c1959cc 100644
+--- a/utils/vrad/vraddisps.cpp
++++ b/utils/vrad/vraddisps.cpp
+@@ -418,7 +418,7 @@ void CVRadDispMgr::DispBuilderInit( CCoreDispInfo *pBuilderDisp, dface_t *pFace,
+ 		pDisp->smoothingAngle,
+ 		pVerts,
+ 		pTris,
+-		pDisp->minTess,
++		0,
+ 		NULL );
+ }
+ 
+diff --git a/utils/vrad/vradstaticprops.cpp b/utils/vrad/vradstaticprops.cpp
+index e4d92edd9..44cb93cb6 100644
+--- a/utils/vrad/vradstaticprops.cpp
++++ b/utils/vrad/vradstaticprops.cpp
+@@ -527,7 +527,7 @@ bool LoadVTXFile( char const* pModelName, const studiohdr_t *pStudioHdr, CUtlBuf
+ 
+ 	// construct filename
+ 	Q_StripExtension( pModelName, filename, sizeof( filename ) );
+-	strcat( filename, ".dx80.vtx" );
++	strcat( filename, ".dx90.vtx" );
+ 
+ 	if ( !LoadFile( filename, buf ) )
+ 	{
+@@ -659,10 +659,10 @@ public:
+ 		IVTFTexture *pTex = CreateVTFTexture();
+ 		if (!pTex->Unserialize( buf ))
+ 			return NULL;
+-		Msg("Loaded alpha texture %s\n", szPath );
+ 		unsigned char *pSrcImage = pTex->ImageData( 0, 0, 0, 0, 0, 0 );
+ 		int iWidth = pTex->Width();
+ 		int iHeight = pTex->Height();
++		Msg("Loaded alpha texture: %s [%dx%d]\n", szPath, iWidth, iHeight );
+ 		ImageFormat dstFormat = IMAGE_FORMAT_RGBA8888;
+ 		ImageFormat srcFormat = pTex->Format();
+ 		*pClampU = (pTex->Flags() & TEXTUREFLAGS_CLAMPS) ? true : false;

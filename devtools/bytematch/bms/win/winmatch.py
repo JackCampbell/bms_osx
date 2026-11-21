@@ -210,6 +210,7 @@ class Image:
         self.pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_BASERELOC"],
                                                     pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"]])
         self.base = self.pe.OPTIONAL_HEADER.ImageBase
+        self.image_end = self.base + self.pe.OPTIONAL_HEADER.SizeOfImage
         self.secs = [(s.VirtualAddress, s.Misc_VirtualSize, s.get_data(), s.Name.rstrip(b"\0").decode()) for s in self.pe.sections]
         t = next(s for s in self.pe.sections if s.Name.startswith(b".text"))
         self.text_va = self.base + t.VirtualAddress
@@ -267,6 +268,23 @@ def pe_fields(img, start, size):
                 fo = off + insn.size - n
                 if fo not in covered:
                     fields.append((fo, n, "rel", tgt))
+                    covered.update(range(fo, fo + n))
+        if not img.relocs:
+            # Reloc-less EXEs (/FIXED / /DYNAMICBASE:NO) have no .reloc table; mask 32-bit in-image VAs.
+            if insn.disp_size == 4 and insn.disp_offset:
+                fo = off + insn.disp_offset
+                if fo + 4 <= len(data) and fo not in covered:
+                    va = struct.unpack_from("<I", data, fo)[0]
+                    if img.base + 0x1000 <= va < img.image_end:
+                        fields.append((fo, 4, "abs", va))
+                        covered.update(range(fo, fo + 4))
+            if insn.imm_size == 4 and insn.imm_offset:
+                fo = off + insn.imm_offset
+                if fo + 4 <= len(data) and fo not in covered:
+                    va = struct.unpack_from("<I", data, fo)[0]
+                    if img.base + 0x1000 <= va < img.image_end:
+                        fields.append((fo, 4, "abs", va))
+                        covered.update(range(fo, fo + 4))
         off += insn.size
     for fo, n, _, _ in fields:
         data[fo:fo + n] = b"\0" * n
@@ -694,8 +712,8 @@ def main():
                     help="list retail map labels our byte-identical functions contradict (min 16 bytes, found once)")
     a = ap.parse_args()
     stem = os.path.join(MAPS, os.path.splitext(os.path.basename(a.retail))[0] + ".win.map")
-    default_map = next((stem + s for s in (".w2e", ".w2d", ".w2c", ".w2b", ".w2", "") if os.path.exists(stem + s)), stem)
-    maps = a.map or [default_map]
+    default_map = next((stem + s for s in (".w2e", ".w2d", ".w2c", ".w2b", ".w2", "") if os.path.exists(stem + s)), None)
+    maps = a.map or ([default_map] if default_map else [])
     maps = [m if os.path.exists(m) else os.path.join(MAPS, m) for m in maps]
     R, img, res = run(a.retail, a.ours, maps, a)
     tot = summarize(res)

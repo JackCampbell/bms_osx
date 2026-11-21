@@ -1,0 +1,80 @@
+diff --git a/raytrace/raytrace.cpp b/raytrace/raytrace.cpp
+index 0455bc5c7..f17e50f71 100644
+--- a/raytrace/raytrace.cpp
++++ b/raytrace/raytrace.cpp
+@@ -242,8 +242,8 @@ int CacheOptimizedTriangle::ClassifyAgainstAxisSplit(int split_plane, float spli
+ 	float maxc=minc;
+ 	for(int v=1;v<3;v++)
+ 	{
+-		minc=min(minc,Vertex(v)[split_plane]);
+-		maxc=max(maxc,Vertex(v)[split_plane]);
++		minc=MIN(minc,Vertex(v)[split_plane]);
++		maxc=MAX(maxc,Vertex(v)[split_plane]);
+ 	}
+ 
+ 	if (minc>=split_value)
+@@ -256,7 +256,7 @@ int CacheOptimizedTriangle::ClassifyAgainstAxisSplit(int split_plane, float spli
+ }
+ 
+ #define MAILBOX_HASH_SIZE 256
+-#define MAX_TREE_DEPTH 21
++#define MAX_TREE_DEPTH 48
+ #define MAX_NODE_STACK_LEN (40*MAX_TREE_DEPTH)
+ 
+ struct NodeToVisit {
+@@ -612,8 +612,8 @@ void RayTracingEnvironment::CalculateTriangleListBounds(int32 const *tris,int nt
+ 		for(int v=0; v<3; v++)
+ 			for(int c=0; c<3; c++)
+ 			{
+-				minout[c]=min(minout[c],tri.Vertex(v)[c]);
+-							  maxout[c]=max(maxout[c],tri.Vertex(v)[c]);
++				minout[c]=MIN(minout[c],tri.Vertex(v)[c]);
++							  maxout[c]=MAX(maxout[c],tri.Vertex(v)[c]);
+ 			}
+ 	}
+ }
+@@ -666,12 +666,31 @@ float RayTracingEnvironment::CalculateCostsOfSplit(
+ 	{
+ 		CacheOptimizedTriangle &tri=OptimizedTriangleList[tri_list[t]];
+ 		// determine max and min coordinate values for later optimization
+-		for(int v=0;v<3;v++)
++		float sv = split_value;
++		fltx4 v1 = LoadUnalignedSIMD( &tri.Vertex(1).x );
++		fltx4 v2 = LoadUnalignedSIMD( &tri.Vertex(2).x );
++		fltx4 v0 = LoadUnalignedSIMD( &tri.Vertex(0).x );
++		fltx4 vmin = MinSIMD( v0, MinSIMD( v1, v2 ) );
++		fltx4 vmax = MaxSIMD( v0, MaxSIMD( v1, v2 ) );
++		float minc = SubFloat( vmin, split_plane );
++		float maxc;
++		int nClass;
++		if ( minc >= sv )
+ 		{
+-			min_coord = min( min_coord, tri.Vertex(v)[split_plane] );
+-			max_coord = max( max_coord, tri.Vertex(v)[split_plane] );
++			maxc = SubFloat( vmax, split_plane );
++			nClass = PLANECHECK_POSITIVE;
+ 		}
+-		switch(tri.ClassifyAgainstAxisSplit(split_plane,split_value))
++		else
++		{
++			maxc = SubFloat( vmax, split_plane );
++			if ( maxc <= sv )
++				nClass = PLANECHECK_NEGATIVE;
++			else if ( minc == maxc )
++				nClass = PLANECHECK_POSITIVE;
++			else
++				nClass = PLANECHECK_STRADDLING;
++		}
++		switch( nClass )
+ 		{
+ 			case PLANECHECK_NEGATIVE:
+ 				nleft++;
+@@ -688,6 +707,8 @@ float RayTracingEnvironment::CalculateCostsOfSplit(
+ 				tri.m_Data.m_GeometryData.m_nTmpData0 = PLANECHECK_STRADDLING;
+ 				break;
+ 		}
++		min_coord = MIN( min_coord, minc );
++		max_coord = MAX( max_coord, maxc );
+ 	}
+ 	// now, if the split resulted in one half being empty, "grow" the empty half
+ 	if (nleft && (nboth==0) && (nright==0))

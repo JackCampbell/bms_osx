@@ -18,7 +18,10 @@ RETAIL = {"tier0": "bin/tier0.dll", "vstdlib": "bin/vstdlib.dll", "shaderapidx9"
           "materialsystem": "bin/materialsystem.dll", "studiorender": "bin/studiorender.dll",
           "datacache": "bin/datacache.dll", "vphysics": "bin/vphysics.dll", "engine": "bin/engine.dll",
           "filesystem_stdio": "bin/filesystem_stdio.dll", "inputsystem": "bin/inputsystem.dll",
-          "stdshader_dx9": "bin/stdshader_dx9.dll", "launcher": "bin/launcher.dll"}
+          "stdshader_dx9": "bin/stdshader_dx9.dll", "launcher": "bin/launcher.dll",
+          "vrad_dll": "bin/vrad_dll.dll", "vvis_dll": "bin/vvis_dll.dll", "bsppack": "bin/bsppack.dll",
+          "vtex_dll": "bin/vtex_dll.dll", "mdllib": "bin/mdllib.dll", "vpk": "bin/vpk.exe",
+          "bspzip": "bin/bspzip.exe", "captioncompiler": "bin/captioncompiler.exe", "unicode": "bin/unicode.dll"}
 # Retail coverage starts at the first object built from this tree (prebuilt code is linked first).
 RETAIL_FROM = {"shaderapidx9": "0x10031400"}
 LIBS = {"tier1", "mathlib", "tier2", "bitmap", "interfaces"}
@@ -71,15 +74,16 @@ def main():
             print("| %s (lib, %d retail modules) | %d located of %d | %d (%.1f%%) | | %d (%.1f%%) | |" % (
                 name, len(LIB_HOSTS), c["n"], len(best), c["found"], p(c["foundb"], c["b"]), c["exact"], p(c["exactb"], c["b"])))
             continue
-        dll = os.path.join(rel, m["output"] + ".dll")
+        ext = ".exe" if m["type"] == "exe" else ".dll"
+        dll = os.path.join(rel, m["output"] + ext)
         if not os.path.exists(dll) or name not in RETAIL:
             print("| %s | not built | | | | |" % name)
             continue
         extra = ["--retail-from", RETAIL_FROM[name]] if name in RETAIL_FROM else []
         s = wm(os.path.join(DEPOT, RETAIL[name]), dll, os.path.join(a.out, name + ".json"), extra)["summary"]
         print("| %s | %d (%d B) | %d (%.1f%%) | %d | %d / %d (%.1f%%) | %d/%d (%.1f%%) |" % (
-            name, s["funcs"], s["bytes"], s["found"], p(s["found_bytes"], s["bytes"]), s["named"], s["exact"], s["strict"],
-            p(s["strict_bytes"], s["bytes"]), s["retail_covered_funcs"], s["retail_own_funcs"],
+            name, s["funcs"], s["bytes"], s["found"], p(s["found_bytes"], s["bytes"]), s.get("named", 0), s.get("exact", 0), s.get("strict", 0),
+            p(s.get("strict_bytes", 0), s["bytes"]), s["retail_covered_funcs"], s["retail_own_funcs"],
             p(s["retail_covered_bytes"], s["retail_own_bytes"])))
 
 

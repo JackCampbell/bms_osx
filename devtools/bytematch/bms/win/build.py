@@ -39,7 +39,12 @@ FILE_CL = {}
 SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
-OVERLAYS = []
+OVERLAYS = [
+    "devtools/bytematch/bms/requests/win-r1-tools-threads-256.patch",
+    "devtools/bytematch/bms/requests/win-r1-raytrace-fixes.patch",
+    "devtools/bytematch/bms/requests/win-r1-vrad-fixes1.patch",
+    "devtools/bytematch/bms/requests/win-r1-mdllib-int-vertid.patch",
+]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
 SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
@@ -320,10 +325,18 @@ class Builder:
             p = d.get("_lib") or d.get("_implib")
             if p:
                 libs.append(relto(proj, p))
+        # Retail MSBuild links lzma.lib (with _LZMA_PROB32) before tier1.lib (without _LZMA_PROB32).
+        lz = [x for x in libs if os.path.basename(x.replace("\\", "/")).lower() == "lzma.lib"]
+        if lz:
+            libs = lz + [x for x in libs if x not in lz]
         prebuilt = [l["prebuilt"] for l in m["libs"] if l.get("prebuilt")]
-        for d in deps:   # a static library's own $Lib prebuilts go to whoever links it
+        for d in deps:   # a static library's own $Lib prebuilts and $File .libs go to whoever links it
             if d["type"] == "lib":
                 prebuilt += [l["prebuilt"] for l in d["libs"] if l.get("prebuilt") and l["prebuilt"] not in prebuilt]
+                for f in d.get("file_libs", ()):
+                    p = f["path"]
+                    if os.path.exists(os.path.join(REPO, p)):
+                        libs.append(relto(proj, p))
         force = False
         for pb in prebuilt:
             if pb in SKIP_LIBS:

@@ -1,0 +1,75 @@
+diff --git a/mdllib/mdllib.cpp b/mdllib/mdllib.cpp
+index 332d2a32e..15e9aefe7 100644
+--- a/mdllib/mdllib.cpp
++++ b/mdllib/mdllib.cpp
+@@ -9,8 +9,8 @@
+ //-----------------------------------------------------------------------------
+ // Global instance
+ //-----------------------------------------------------------------------------
+-CMdlLib mdllib;
+-EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CMdlLib, IMdlLib, MDLLIB_INTERFACE_VERSION, mdllib );
++static CMdlLib g_MdlLib;
++EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CMdlLib, IMdlLib, MDLLIB_INTERFACE_VERSION, g_MdlLib );
+ 
+ 
+ 
+diff --git a/mdllib/mdllib_stripinfo.cpp b/mdllib/mdllib_stripinfo.cpp
+index f99f88979..a69caae0e 100644
+--- a/mdllib/mdllib_stripinfo.cpp
++++ b/mdllib/mdllib_stripinfo.cpp
+@@ -495,8 +495,17 @@ bool CMdlStripInfo::StripOptimizedModelBuffer( CUtlBuffer &vtxBuffer )
+ 
+ 						size_t offIndex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, 0 ) );
+ 						size_t offIndexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, vtxStripGroup->numIndices ) );
+-						size_t offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
+-						size_t offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
++						size_t offVertex, offVertexEnd;
++						if ( vtxStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID )
++						{
++							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
++							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
++						}
++						else
++						{
++							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pOriginalVertex, 0 ) );
++							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pOriginalVertex, vtxStripGroup->numVerts ) );
++						}
+ 
+ 						if ( offIndex < vtxOffIndexBuffer )
+ 							vtxOffIndexBuffer = offIndex;
+diff --git a/mdllib/mdllib_stripmodel.cpp b/mdllib/mdllib_stripmodel.cpp
+index e05d8cdb5..25f98902b 100644
+--- a/mdllib/mdllib_stripmodel.cpp
++++ b/mdllib/mdllib_stripmodel.cpp
+@@ -148,9 +148,9 @@ bool CMdlLib::StripModelBuffers( CUtlBuffer &mdlBuffer, CUtlBuffer &vvdBuffer, C
+ 						for ( int i = 0; i < vtxStrip->numIndices; ++ i )
+ 						{
+ 							unsigned short *vtxIdx = CHILD_AT( vtxStripGroup, pIndex, vtxStrip->indexOffset + i );
+-							OptimizedModel::Vertex_t *vtxVertex = CHILD_AT( vtxStripGroup, pVertex, *vtxIdx );
++							OptimizedModel::Vertex_t vtxVertex = vtxStripGroup->GetVertex( *vtxIdx );
+ 							
+-							unsigned short usIdx = vtxVertex->origMeshVertID + mdlMesh->vertexoffset;
++							unsigned short usIdx = vtxVertex.origMeshVertID + mdlMesh->vertexoffset;
+ 							mapVtxIndex.GrowSetBit( usIdx );
+ 						}
+ 
+@@ -341,8 +341,17 @@ bool CMdlLib::StripModelBuffers( CUtlBuffer &mdlBuffer, CUtlBuffer &vvdBuffer, C
+ 
+ 						size_t offIndex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, 0 ) );
+ 						size_t offIndexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, vtxStripGroup->numIndices ) );
+-						size_t offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
+-						size_t offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
++						size_t offVertex, offVertexEnd;
++						if ( vtxStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID )
++						{
++							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
++							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
++						}
++						else
++						{
++							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pOriginalVertex, 0 ) );
++							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pOriginalVertex, vtxStripGroup->numVerts ) );
++						}
+ 
+ 						if ( offIndex < vtxOffIndexBuffer )
+ 							vtxOffIndexBuffer = offIndex;
