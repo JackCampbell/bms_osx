@@ -619,11 +619,8 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	if ( pBehavior == GetRunningBehavior() && !pBehavior->CanSelectSchedule() && !fCanFinishSchedule )
-	{
-		DeferSchedulingToBehavior( NULL );
+	if ( BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule ) )
 		return true;
-	}
 
 	if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
 		return true;

@@ -431,8 +431,7 @@ bool CBlackMesaPlayer::FlashlightTurnOn( bool playSound )
 		EmitSound( filter, entindex(), "HL2Player.FlashlightOn" );
 	}
 
-	variant_t emptyVariant;
-	FirePlayerProxyOutput( "OnFlashlightOn", emptyVariant, this, this );
+	FirePlayerProxyOutput( "OnFlashlightOn", variant_t(), this, this );
 	return true;
 }
 
@@ -772,7 +771,7 @@ bool CBlackMesaPlayer::CanUseFlashlight( void ) const
 #ifdef CLIENT_DLL
 	return m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && m_Local.m_bWearingSuit;
 #else
-	return m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && IsSuitEquipped() && g_pGameRules->FAllowFlashlight();
+	return m_bFlashlightEnabled && m_lifeState == LIFE_ALIVE && m_Local.m_bWearingSuit && g_pGameRules->FAllowFlashlight();
 #endif
 #line 637
 }
