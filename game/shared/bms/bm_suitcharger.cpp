@@ -67,7 +67,11 @@ bool CItem_SuitCharger::ChargeEntity( CBaseEntity *pEntity )
 	CBasePlayer *pPlayer = ToBasePlayer( pEntity );
 	if ( pPlayer && pPlayer->IsSuitEquipped() && pPlayer->ArmorValue() < sk_charger_suit_maxarmor.GetInt() )
 	{
+#ifdef _MSC_VER
+		float flAmount = sk_charger_suit_rate.GetFloat() * m_flChargeRate * 0.5f;
+#else
 		float flAmount = m_flChargeRate * 0.5f * sk_charger_suit_rate.GetFloat();
+#endif
 		ChargeDecrement( flAmount );
 
 		m_flPartialCharge += flAmount;

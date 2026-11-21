@@ -1129,11 +1129,11 @@ void CNPC_Gonarch::Spawn()
 	m_hPhysicsTarget = NULL;
 	m_bUnknown76c0 = false;
 	m_hMortarSpitTarget = NULL;
-	m_vecMortarSpitTargetPos = vec3_origin;
 	m_hBallSpitTarget = NULL;
-	m_vecBallSpitTargetPos = vec3_origin;
 	m_hChaseTarget = NULL;
 	m_bChseTargetClear = false;
+	m_vecMortarSpitTargetPos = vec3_origin;
+	m_vecBallSpitTargetPos = vec3_origin;
 	
 	m_HackedGunPos.x		= 10;
 	m_HackedGunPos.y		= 0;
@@ -1167,19 +1167,19 @@ void CNPC_Gonarch::Spawn()
 
 	switch ( m_tGSState )
 	{
-	case GONARCHSTATE_CUSTOM_AI:
-		m_iHealth = sk_gonarch_health_custom_ai.GetFloat();
-		break;
-	case GONARCHSTATE_FINAL_ARENA:
-	case GONARCHSTATE_NOT_USED:
-		m_iHealth = sk_gonarch_health3.GetFloat();
+	case GONARCHSTATE_PHASE1_MAPA:
+		m_iHealth = sk_gonarch_health.GetFloat();
 		break;
 	case GONARCHSTATE_PHASE2_CHASEMAP:
 	case GONARCHSTATE_MAPB_CLIFF:
 		m_iHealth = sk_gonarch_health2.GetFloat();
 		break;
-	case GONARCHSTATE_PHASE1_MAPA:
-		m_iHealth = sk_gonarch_health.GetFloat();
+	case GONARCHSTATE_FINAL_ARENA:
+	case GONARCHSTATE_NOT_USED:
+		m_iHealth = sk_gonarch_health3.GetFloat();
+		break;
+	case GONARCHSTATE_CUSTOM_AI:
+		m_iHealth = sk_gonarch_health_custom_ai.GetFloat();
 		break;
 	default:
 		m_iHealth = sk_gonarch_health_custom_ai.GetFloat();
@@ -4103,25 +4103,23 @@ int CNPC_Gonarch::SelectScheduleChase()
 		else
 		{
 			GON_ATK_STATE_t &charge = myParams.m_AttackTimers[GON_ATK_CHARGE];
+			bool bFar = false;
 			if ( myParams.m_flEnemyDist > 2000 )
+				bFar = true;
+			bool bCharge = false;
+			if ( HasCondition( COND_GONARCH_CAN_CHARGE ) )
+				bCharge = true;
+			else if ( bFar )
 			{
-				bool bCanCharge = HasCondition( COND_GONARCH_CAN_CHARGE );
-				if ( !bCanCharge )
+				if ( charge.m_flNextAttackTime > gpGlobals->curtime )
 				{
-					if ( charge.m_flNextAttackTime > gpGlobals->curtime )
-					{
-					}
-					else if ( charge.m_nMaxInWindow <= 0 || charge.m_AttackTimes.Count() < charge.m_nMaxInWindow )
-					{
-						bCanCharge = true;
-					}
 				}
-				if ( bCanCharge )
+				else if ( charge.m_nMaxInWindow <= 0 || charge.m_AttackTimes.Count() < charge.m_nMaxInWindow )
 				{
-					iWeights[GON_ATK_CHARGE] += dev_gnwt_Charge.GetInt();
+					bCharge = true;
 				}
 			}
-			else if ( HasCondition( COND_GONARCH_CAN_CHARGE ) )
+			if ( bCharge )
 			{
 				iWeights[GON_ATK_CHARGE] += dev_gnwt_Charge.GetInt();
 			}
@@ -6266,7 +6264,7 @@ int CNPC_Gonarch::MeleeAttack1Conditions( float flDot, float flDist )
 	// Don't attack again too soon
 	if ( GetNextAttack() > gpGlobals->curtime )
 	{
-		if ( m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC && m_tGSState != GONARCHSTATE_CHASE_MAPC )
+		if ( m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP && m_tGSState != GONARCHSTATE_CHASE_MAPC && m_tGSState != GONARCHSTATE_CRYSTALCAVE_MAPC )
 			return 0;
 	}
 
@@ -6274,7 +6272,7 @@ int CNPC_Gonarch::MeleeAttack1Conditions( float flDot, float flDist )
 	if ( IsCurSchedule( SCHED_GONARCH_CHARGE ) )
 		return 0;
 
-	if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP || m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_CHASE_MAPC )
+	if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP || m_tGSState == GONARCHSTATE_CHASE_MAPC || m_tGSState == GONARCHSTATE_FINAL_ARENA )
 	{
 		// Predict where they'll be and see if that's within range
 		Vector vecExtrapolatedPos;
