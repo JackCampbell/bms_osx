@@ -600,10 +600,8 @@ C_NewLightSpot::C_NewLightSpot() :
 	m_fTexCookieScrollSpeedV( 0.0f )
 {
 	m_vecDir.Zero();
-	m_tColor.r = 255;
-	m_tColor.g = 255;
-	m_tColor.b = 255;
-	m_tColor.a = 1;
+	color32 clr = { 255, 255, 255, 1 };
+	m_tColor = clr;
 	m_fNearZ = 10.0f;
 	m_fDepthBias = 0.0002f;
 	m_fSlopeDepthBias = 2.0f;
@@ -720,7 +718,40 @@ void C_NewLightSpot::UpdateLight( void )
 	m_Light.m_flInnerAngle = DEG2RAD( theta );
 	m_Light.m_flUnknown4c = angularFallOff;
 
-	m_Light.ComputeBounds();
+	float flRange = m_Light.m_flRange;
+	float flRadius = flRange;
+	if ( !nr_debug_light_mesh_volumesize_large.GetBool() )
+	{
+		float flHalfAngle = m_Light.m_flOuterAngle * 0.5f;
+		if ( flHalfAngle <= DEG2RAD( 88.0f ) || flHalfAngle >= DEG2RAD( 92.0f ) )
+		{
+			float flAngle = flHalfAngle + DEG2RAD( 1.0f );
+			flRadius = ( flRange / ( fabsf( cosf( flAngle ) ) + FLT_MIN ) ) * fabsf( sinf( flAngle ) ) + 1.0f;
+		}
+	}
+
+	m_Light.m_vecUnknown188 = m_Light.m_vecOrigin;
+	m_Light.m_vecUnknown194 = m_Light.m_vecOrigin;
+
+	Vector vecDir = m_Light.m_vecDirection;
+	vecDir.NormalizeInPlace();
+	Vector vecRight( -vecDir.y, vecDir.x, 0.0f );
+	VectorNormalize( vecRight );
+	VectorNormalize( vecRight );
+	Vector vecUp = CrossProduct( vecDir, vecRight );
+	Vector vecEnd = m_Light.m_vecOrigin + vecDir * flRange;
+
+	AddPointToBounds( vecEnd + m_Light.m_vecOrigin, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	vecRight *= flRadius;
+	vecUp *= flRadius;
+	AddPointToBounds( m_Light.m_vecOrigin + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( m_Light.m_vecOrigin + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( m_Light.m_vecOrigin - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( m_Light.m_vecOrigin - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( vecEnd + vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( vecEnd + vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( vecEnd - vecRight + vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
+	AddPointToBounds( vecEnd - vecRight - vecUp, m_Light.m_vecUnknown188, m_Light.m_vecUnknown194 );
 
 	m_Light.m_Face.m_flParams[5] = m_fRange;
 	m_Light.m_Face.m_flParams[6] = ( m_fShadowFOV > 0.001f ) ? m_fShadowFOV : phi;

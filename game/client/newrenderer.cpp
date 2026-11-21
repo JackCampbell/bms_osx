@@ -2026,7 +2026,7 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		}
 		pLight->m_bHasCookie = false;
 	}
-	else if ( nr_shadow_quality.GetInt() < 3 )
+	else if ( nr_shadow_quality.GetInt() <= 2 )
 	{
 		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
 		for ( int i = 0; i < 6; i++ )
@@ -2052,6 +2052,39 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 		face.m_pPointLight = pLight;
 		if ( !pLight->m_bFaceEnabled[i] )
 			pLight->m_Faces[i].m_nShadowType = NEWLIGHT_SHADOW_NONE;
+#ifdef _MSC_VER
+		switch ( face.m_nShadowType )
+		{
+		case NEWLIGHT_SHADOW_STATIC:
+			face.m_bState[1] = true;
+			face.m_bState[0] = false;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+			break;
+		case NEWLIGHT_SHADOW_STATIONARY:
+			face.m_bState[1] = true;
+			face.m_bState[0] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+			break;
+		case NEWLIGHT_SHADOW_DYNAMIC:
+			face.m_bState[1] = true;
+			face.m_bState[0] = false;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = true;
+			break;
+		default:
+			face.m_bState[1] = false;
+			face.m_bState[0] = false;
+			face.m_bState[2] = false;
+			face.m_bState[3] = false;
+			face.m_bState[4] = false;
+			break;
+		}
+#else
 		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
 		{
 			face.m_bState[0] = true;
@@ -2082,6 +2115,7 @@ void CNewRenderer::AddCodeLight( newCodeLight_Point_t *pLight )
 			face.m_bState[3] = false;
 			face.m_bState[4] = false;
 		}
+#endif
 	}
 
 	int nShadowedFaces = 0;
@@ -3418,9 +3452,10 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	}
 	float flAxesFrac = flAxesDelta / m_FlashlightAxesUpdate.m_flInterval;
 	flAxesFrac -= floor( flAxesFrac );
-	Vector vecFwd = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward );
-	Vector vecRt = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight );
-	Vector vecUpAxis = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp );
+	Vector vecFwd, vecRt, vecUpAxis;
+	VectorLerp( m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward, flAxesFrac, vecFwd );
+	VectorLerp( m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight, flAxesFrac, vecRt );
+	VectorLerp( m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp, flAxesFrac, vecUpAxis );
 
 	float flSpeedDelta = flCurTime - m_FlashlightSpeedUpdate.m_flLastTime;
 	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval )

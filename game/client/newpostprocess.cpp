@@ -121,6 +121,9 @@ void CNewPostProcess::LevelShutdownPostEntity()
 		m_pMeshes49c[2] = NULL;
 		m_pMeshes49c[3] = NULL;
 		m_pMesh6d8 = NULL;
+		m_bUnknown32e = false;
+		m_bUnknown331 = false;
+		m_bUnknown32c = false;
 	}
 	m_bUnknown32c = false;
 	m_bUnknown32d = false;
@@ -994,10 +997,10 @@ void CNewPostProcess::ShutdownCustomRenderTargets()
 	{
 		if ( i == 0 )
 		{
-			m_pGRMaskMaterials[0]->DecrementReferenceCount();
-			m_pGRMaskMaterials[0] = NULL;
-			m_pGRBlurMaterials[0]->DecrementReferenceCount();
-			m_pGRBlurMaterials[0] = NULL;
+			m_pGRMaskMaterials[i]->DecrementReferenceCount();
+			m_pGRMaskMaterials[i] = NULL;
+			m_pGRBlurMaterials[i]->DecrementReferenceCount();
+			m_pGRBlurMaterials[i] = NULL;
 		}
 	}
 	for ( int i = 0; i < 4; i++ )
@@ -1182,6 +1185,21 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 
 // pFlags is the caller's per-view block: [0] main view gbuffer, [4] main view, [8] height clip off,
 // [9] crossbow scope allowed, [11] directional god rays, [12] point god rays.
+static FORCEINLINE bool ShouldRenderScopePostProcess()
+{
+	C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
+			!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 {
 	VPROF_BUDGET( "CNewPostProcess::Render", "NEW_POSTPROCESS" );
@@ -1195,17 +1213,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 	if ( !m_bUnknown330 || np_quality.GetInt() <= 0 )
 	{
-		bool bScope = false;
-		C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
-		if ( pPlayer )
-		{
-			C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-			if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
-				!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
-			{
-				bScope = true;
-			}
-		}
+		bool bScope = ShouldRenderScopePostProcess();
 		if ( pView )
 			pView->SetScopePostProcessActive( bScope );
 		return;
@@ -1546,17 +1554,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 	if ( pFlags[4] && pFlags[9] )
 	{
-		bool bScope = false;
-		C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
-		if ( pPlayer )
-		{
-			C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-			if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
-				!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
-			{
-				bScope = true;
-			}
-		}
+		bool bScope = ShouldRenderScopePostProcess();
 
 		if ( bScope )
 		{
