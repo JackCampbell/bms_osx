@@ -1100,7 +1100,11 @@ void SetupCurrentView( const Vector &vecOrigin, const QAngle &angles, view_id_t 
 		pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
 	}
 #else
+#ifdef _MSC_VER
+	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_BMS_9) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
+#else
 	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY) || (viewID == VIEW_BMS_9)) ? 1 : 0 );
+#endif
 #endif
 }
 
@@ -3717,12 +3721,11 @@ void CRendering3dView::SetupRenderablesList( int viewID )
 		{
 			setupInfo.m_bDrawTranslucentObjects = (viewID != VIEW_SHADOW_DEPTH_TEXTURE);
 		}
+		setupInfo.m_vecRenderOrigin = origin;
+		setupInfo.m_vecRenderForward = CurrentViewForward();
 		setupInfo.m_bCSMView = m_bCSMView;
 		setupInfo.m_pCSMVolumeCuller = m_pCSMVolumeCuller;
 #line 3695
-
-		setupInfo.m_vecRenderOrigin = origin;
-		setupInfo.m_vecRenderForward = CurrentViewForward();
 
 		float fMaxDist = cl_maxrenderable_dist.GetFloat();
 
@@ -7895,7 +7898,7 @@ void CReflectiveGlassView::Draw()
 	// Disable occlusion visualization in reflection
 	bool bVisOcclusion = r_visocclusion.GetInt();
 	r_visocclusion.SetValue( 0 );
-	int nSaveViewID = g_CurrentViewID;	s_bReflectiveGlassClip = true;	g_CurrentViewID = VIEW_REFLECTION;
+	int nSaveViewID = g_CurrentViewID;	g_CurrentViewID = VIEW_REFLECTION;	s_bReflectiveGlassClip = true;
 	g_CascadeLightManager.BeginReflectionView();
 	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );	SetupCurrentView( origin, angles, VIEW_REFLECTION );	EnableWorldFog();
 	DrawExecute( -16384.0f, VIEW_REFLECTION, 0.0f );	g_CascadeLightManager.EndReflectionView();
