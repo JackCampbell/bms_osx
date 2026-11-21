@@ -103,7 +103,7 @@ void CNPC_Ichthyosaur::Spawn()
 
 	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
 
-	SetNextAttack( gpGlobals->curtime );
+	m_flNextAttack = gpGlobals->curtime;
 
 	NPCInit();
 

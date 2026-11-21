@@ -2090,15 +2090,15 @@ bool CNPC_Nihilanth::IsThereAPylonWithOkCrystals( void )
 
 bool CNPC_Nihilanth::HealingEnd( void )
 {
+	bool bClosed = false;
 	m_bHealing = false;
 
-	bool bClosed = false;
 	for ( int i = 0; i < m_listPylons.Count(); i++ )
 	{
 		if ( m_listPylons[i] )
 		{
-			m_listPylons[i]->CloseCrystal();
 			bClosed = true;
+			m_listPylons[i]->CloseCrystal();
 		}
 	}
 
@@ -2304,8 +2304,8 @@ bool CNPC_Nihilanth::HealingEnter( void )
 	{
 		if ( m_listPylons[i] )
 		{
-			m_listPylons[i]->OpenCrystal();
 			bOpened = true;
+			m_listPylons[i]->OpenCrystal();
 		}
 	}
 
@@ -4566,10 +4566,14 @@ void CNPC_Nihilanth::LaunchShockwave( void )
 	float flBaseZ = vecPos.z;
 	vecPos.z = GetAbsOrigin().z;
 	tempParams.numShockwaves = sk_nihi_shockwave_wave_count.GetInt();
-	float flOffset = ( m_tNHState == NH_STATE_PHASE4 ) ? sk_nihi_shockwave_offset_p4.GetFloat() : sk_nihi_shockwave_offset.GetFloat();
+	float flOffset;
+	if ( m_tNHState == NH_STATE_PHASE4 )
+		flOffset = sk_nihi_shockwave_offset_p4.GetFloat();
+	else
+		flOffset = sk_nihi_shockwave_offset.GetFloat();
+	vecPos.z = flOffset + flBaseZ;
 	tempParams.m_bNotifyNihi = true;
 	tempParams.m_nAttackType = NIHI_WT_SHOCKWAVE;
-	vecPos.z = flOffset + flBaseZ;
 	CNihiBallz::Shoot( this, vecPos, tempParams );
 
 	if ( m_tNHState == NH_STATE_PHASE3 && m_bFirstShockwave )

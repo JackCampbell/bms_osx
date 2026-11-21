@@ -106,13 +106,12 @@ void CNPC_Snark::Spawn( void )
 	SetBloodColor( BLOOD_COLOR_GREEN );
 	SetHealth( 1 );
 
-	float flLifeTime = m_fLifeTime;
-	if ( flLifeTime <= 0.1 )
+	if ( m_fLifeTime <= 0.1 )
 	{
-		flLifeTime = sk_weapon_snark_lifetime.GetFloat();
-		m_fLifeTime = flLifeTime;
+		m_fLifeTime = sk_weapon_snark_lifetime.GetFloat();
 	}
 
+	float flLifeTime = m_fLifeTime;
 	SetContextThink( &CNPC_Snark::SnarkPreExplode, gpGlobals->curtime + flLifeTime, "SnarkPreExplode" );
 	SetContextThink( &CNPC_Snark::SnarkExplode, gpGlobals->curtime + flLifeTime + 0.5f, "SnarkExplode" );
 
@@ -123,7 +122,10 @@ void CNPC_Snark::Spawn( void )
 
 	CollisionProp()->SetSolid( SOLID_BBOX );
 	SetCollisionGroup( BMSCOLLISION_GROUP_PROJECTILE );
-	CollisionProp()->UseTriggerBounds( true, 120.0f );
+	if ( CollisionProp() )
+	{
+		CollisionProp()->UseTriggerBounds( true, 120.0f );
+	}
 }
 
 //-----------------------------------------------------------------------------

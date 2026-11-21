@@ -530,7 +530,11 @@ void CAI_BaseMarine::SetCondition( int iCondition )
 	if ( m_flNextCareAboutIncomingDangerTime > gpGlobals->curtime && iCondition == COND_HEAR_DANGER )
 		return;
 
+#ifdef _MSC_VER
+	if ( ( iCondition == COND_LIGHT_DAMAGE || iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
+#else
 	if ( ( iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 || iCondition == COND_LIGHT_DAMAGE ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
+#endif
 	{
 		if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS ) ||
 			 IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS ) ||

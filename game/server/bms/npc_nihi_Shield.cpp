@@ -512,10 +512,7 @@ CNihilanth_Shield_Front::CNihilanth_Shield_Front()
 	m_tShieldColorFire.SetA( 255 );
 	m_bPrepToFire = false;
 	m_fPrepToFireRadius = 0.0f;
-	m_fTimeToDie[0] = 0.0f;
-	m_fTimeToDie[1] = 0.0f;
-	m_fTimeToDie[2] = 0.0f;
-	m_fTimeToDie[3] = 0.0f;
+	V_memset( m_fTimeToDie, 0, sizeof( m_fTimeToDie ) );
 	V_memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
 	V_memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
 	V_memset( &m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
@@ -591,7 +588,7 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	if ( m_pEnemy )
 	{
 		QAngle angCurrent = GetAbsAngles();
-		CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
+		CBaseEntity *pCenter = ( m_pGaurdedEntity == NULL ) ? this : (CBaseEntity *)m_pGaurdedEntity;
 
 		Vector vecToEnemy;
 		VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
@@ -609,14 +606,10 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 			float flDist = vecFacing.Length();
 			VectorNormalize( vecFacing );
 
-			float flStep = sk_nihi_vs_move_speed_x.GetFloat();
-			if ( flDist <= flStep )
-			{
-				flStep = flDist;
-			}
+			float flStep = std::min( flDist, sk_nihi_vs_move_speed_x.GetFloat() );
 
 			vecFacing = vecFacing * flStep + vecCurrent;
-			vecFacing = vecFacing.Normalized();
+			VectorNormalize( vecFacing );
 			VectorAngles( vecFacing, angFacing );
 		}
 		else

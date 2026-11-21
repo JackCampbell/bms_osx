@@ -36,7 +36,11 @@ void CAI_ForceLeapBehavior::BuildScheduleTestBits( void )
 //-----------------------------------------------------------------------------
 bool CAI_ForceLeapBehavior::IsInterruptable( void )
 {
+#ifdef _MSC_VER
+	if ( GetOuter()->GetRunningBehavior() == this )
+#else
 	if ( this == GetOuter()->GetRunningBehavior() )
+#endif
 		return false;
 
 	return BaseClass::IsInterruptable();

@@ -253,12 +253,12 @@ void CAI_EatBehavior::CheckForCorpses( void )
 //-----------------------------------------------------------------------------
 bool CAI_EatBehavior::CanSelectSchedule( void )
 {
-	if ( GetOuter()->IsInterruptable() )
-	{
-		CheckForCorpses();
-		if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
-			return true;
-	}
+	if ( !GetOuter()->IsInterruptable() )
+		return false;
+
+	CheckForCorpses();
+	if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
+		return true;
 
 	return false;
 }
