@@ -285,8 +285,11 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
 		PrecacheScriptSound( "xen.cactus_explode" );
 
-		enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER );
-		const char *pszSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) ? "xen.cactus_explode" : "EnvExplosionEffect.Sound";
+		bool bInWater = ( enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER ) & CONTENTS_WATER ) != 0;
+		bool bXenSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND );
+		const char *pszSound = bInWater
+			? ( bXenSound ? "xen.cactus_explode" : "EnvExplosionEffect.Sound" )
+			: ( bXenSound ? "xen.cactus_explode" : "EnvExplosionEffect.Sound" );
 		CPASFilter filter( vecExplodeOrigin );
 		EmitSound( filter, entindex(), pszSound, &vecExplodeOrigin );
 	}
@@ -321,7 +324,7 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 		nFlags |= TE_EXPLFLAG_NOFIREBALLSMOKE;
 	}
 
-	if ( HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) )
+	if ( m_spawnflags & SF_ENVEXPLOSION_XEN_SOUND )
 	{
 		nFlags |= TE_EXPLFLAG_XEN;
 	}
@@ -367,9 +370,9 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
 		}
 
 		CBaseEntity *pEntityIgnore = m_hEntityIgnore.Get();
-		if ( !pEntityIgnore )
+		if ( !pEntityIgnore && m_strEntityNameToIgnore != NULL_STRING )
 		{
-			pEntityIgnore = ( m_strEntityNameToIgnore != NULL_STRING ) ? gEntList.FindEntityByName( NULL, m_strEntityNameToIgnore, this ) : NULL;
+			pEntityIgnore = gEntList.FindEntityByName( NULL, m_strEntityNameToIgnore, this );
 		}
 
 		RadiusDamage( info, GetAbsOrigin(), iRadius, m_iClassIgnore, pEntityIgnore );

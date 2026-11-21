@@ -1710,11 +1710,13 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	int			nDamageType	= pAmmoDef->DamageType(info.m_iAmmoType);
 	int			nAmmoFlags	= pAmmoDef->Flags(info.m_iAmmoType);
 	
+	bool bDoServerEffects = true;
 #if defined( GAME_DLL )
 	char szWeaponName[64] = "";
-	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
-#else
-	bool bDoServerEffects = true;
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		bDoServerEffects = false;
+	}
 #endif
 
 #if defined( GAME_DLL )
@@ -1803,7 +1805,8 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	}
 #endif
 
-#if defined( HL2MP ) && defined( GAME_DLL )
+#if defined( GAME_DLL )
+	float flDamage = info.m_flDamage;
 	int iEffectSeed = iSeed;
 #endif
 	//-----------------------------------------------------
@@ -1824,7 +1827,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 		// Prediction is only usable on players
 		if ( IsPlayer() )
 		{
-			RandomSeed( iSeed + iShot );	// init random system with this seed
+			RandomSeed( iSeed );	// init random system with this seed
 		}
 
 		// If we're firing multiple shots, and the first shot has to be bang on target, ignore spread
@@ -2134,12 +2137,13 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 		}
 #endif
 
+		iSeed++;
 	}
 
 #if defined( GAME_DLL )
 	if ( g_pGameRules->IsMultiplayer() && bDoServerEffects == false )
 	{
-		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iSeed, info.m_iShots, info.m_vecSpread.x, info.m_flDamage, bDoTracers, bDoImpacts );
+		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iEffectSeed, info.m_iShots, info.m_vecSpread.x, flDamage, bDoTracers, bDoImpacts );
 	}
 #endif
 
