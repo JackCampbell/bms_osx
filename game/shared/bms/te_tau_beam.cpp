@@ -404,7 +404,9 @@ void CTauBeam::ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge )
 	if ( !tr.m_pEnt )
 		return;
 
-	int iDamageType = ( flCharge < 0.45f ) ? ( DMG_ENERGYBEAM | DMG_SHOCK | DMG_NEVERGIB ) : ( DMG_ENERGYBEAM | DMG_SHOCK );
+	int iDamageType = DMG_ENERGYBEAM | DMG_SHOCK;
+	if ( flCharge < 0.45f )
+		iDamageType |= DMG_NEVERGIB;
 
 	float flDamage;
 	if ( flCharge < 0.2f )
