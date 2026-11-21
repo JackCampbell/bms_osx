@@ -1181,38 +1181,41 @@ void CBlackMesaPlayer::TraceArmorEffect( int iArmor, const CTakeDamageInfo &info
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator )
 {
-	if ( ( !g_pGameRules->IsMultiplayer() || m_PainSoundTimer.IsElapsed() || ( inputInfo.GetDamageCustom() & 2 ) ) && m_takedamage == DAMAGE_YES )
+	if ( g_pGameRules->IsMultiplayer() && !m_PainSoundTimer.IsElapsed() && !( inputInfo.GetDamageCustom() & 2 ) )
+		return;
+
+	if ( m_takedamage != DAMAGE_YES )
+		return;
+
+	CTakeDamageInfo info = inputInfo;
+	info.ScaleDamage( GetHitgroupDamageScale( ptr->hitgroup, info ) );
+
+	CBaseEntity *pAttacker = info.GetAttacker();
+	if ( pAttacker && pAttacker->IsPlayer() )
 	{
-		CTakeDamageInfo info = inputInfo;
-		info.ScaleDamage( GetHitgroupDamageScale( ptr->hitgroup, info ) );
-
-		CBaseEntity *pAttacker = info.GetAttacker();
-		if ( pAttacker && pAttacker->IsPlayer() )
-		{
-			// Prevent team damage here so blood doesn't appear
-			if ( !g_pGameRules->FPlayerCanTakeDamage( this, pAttacker, info ) )
-				return;
-		}
-
-		m_nForceBone = ptr->physicsbone;
-		SetLastHitGroup( ptr->hitgroup );
-
-		CDisablePredictionFiltering disabler;
-
-		if ( inputInfo.GetDamage() > 0 )
-		{
-			if ( g_pGameRules->IsMultiplayer() && ArmorValue() )
-			{
-				TraceArmorEffect( ArmorValue(), info, vecDir, ptr );
-			}
-			else
-			{
-				TraceBloodEffect( info.GetDamage(), info, vecDir, ptr );
-			}
-		}
-
-		AddMultiDamage( info, this );
+		// Prevent team damage here so blood doesn't appear
+		if ( info.GetAttacker()->IsPlayer() && !g_pGameRules->FPlayerCanTakeDamage( this, pAttacker, info ) )
+			return;
 	}
+
+	m_nForceBone = ptr->physicsbone;
+	SetLastHitGroup( ptr->hitgroup );
+
+	CDisablePredictionFiltering disabler;
+
+	if ( inputInfo.GetDamage() > 0 )
+	{
+		if ( g_pGameRules->IsMultiplayer() && ArmorValue() )
+		{
+			TraceArmorEffect( ArmorValue(), info, vecDir, ptr );
+		}
+		else
+		{
+			TraceBloodEffect( info.GetDamage(), info, vecDir, ptr );
+		}
+	}
+
+	AddMultiDamage( info, this );
 }
 
 //-----------------------------------------------------------------------------
@@ -2229,12 +2232,12 @@ void CBlackMesaPlayer::CreateRagdollEntity( int nDeathFlags )
 		pRagdoll->m_bInterpOrigin = true;
 		pRagdoll->m_takedamage = DAMAGE_NO;
 		pRagdoll->m_nDeathFlags = nDeathFlags;
-		pRagdoll->SetSolid( SOLID_BBOX );
+		pRagdoll->CollisionProp()->SetSolid( SOLID_BBOX );
 		pRagdoll->SetMoveType( MOVETYPE_STEP );
 		pRagdoll->SetFriction( 1.0f );
 		pRagdoll->SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
 		pRagdoll->SetCollisionGroup( COLLISION_GROUP_DEBRIS );
-		pRagdoll->AddSolidFlags( FSOLID_NOT_SOLID );
+		pRagdoll->CollisionProp()->AddSolidFlags( FSOLID_NOT_SOLID );
 		pRagdoll->ChangeTeam( GetTeamNumber() );
 
 		for ( int i = 0; i < pRagdoll->m_ModulationColors.Count(); i++ )
@@ -3598,7 +3601,8 @@ void CBlackMesaPlayer::PreThink(  )
 		}
 
 		// Drop the target if the player picked it up
-		if ( m_hAutoAimTarget && ( IsPlayerHoldingItem( m_hAutoAimTarget ) || GetHeldObject() == m_hAutoAimTarget ) )
+		CBaseEntity *pTarget = m_hAutoAimTarget.Get();
+		if ( pTarget && ( IsPlayerHoldingItem( pTarget ) || GetHeldObject() == pTarget ) )
 		{
 			m_hAutoAimTarget.Set( NULL );
 			m_bAutoAimTarget = false;
