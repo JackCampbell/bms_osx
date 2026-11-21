@@ -370,7 +370,7 @@ static void DebugRenderConvexPolyhedron( const Vector4D *pPlanes, uint nNumPlane
 #if defined(_X360)
 			_swap( pSrcVerts, pDstVerts );
 #else
-			std::swap( pSrcVerts, pDstVerts );
+			std::swap( pDstVerts, pSrcVerts );
 #endif
 			if ( nVerts < 3 )
 				break;

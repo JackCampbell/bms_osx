@@ -204,7 +204,8 @@ void CHudFreezePanel::FireGameEvent( IGameEvent *event )
 	}
 	else if ( !Q_strcmp( "show_freezepanel", pszType ) )
 	{
-		C_BaseEntity *pKiller = ClientEntityList().GetBaseEntity( event->GetInt( "killer" ) );
+		int iKiller = event->GetInt( "killer" );
+		C_BaseEntity *pKiller = ClientEntityList().GetBaseEntity( iKiller );
 		if ( pKiller && pKiller->IsPlayer() )
 		{
 			C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( ToBasePlayer( pKiller ) );

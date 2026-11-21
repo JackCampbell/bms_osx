@@ -852,20 +852,21 @@ void CBlackMesaScoreboardDialog::DrawAvatar( int iPlayerIndex, int x, int y, int
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
 
 	CAvatarImage *pImage;
-	int idx = m_mapAvatars.Find( steamID );
-	if ( idx == m_mapAvatars.InvalidIndex() )
+	unsigned short idx = m_mapAvatars.Find( steamID );
+	if ( idx != m_mapAvatars.InvalidIndex() )
+	{
+		pImage = m_mapAvatars[idx];
+	}
+	else
 	{
 		pImage = new CAvatarImage();
 		pImage->SetDrawFriend( false );
 		pImage->SetAvatarSteamID( steamID, size > 40 ? k_EAvatarSize64x64 : k_EAvatarSize32x32 );
 		m_mapAvatars.Insert( steamID, pImage );
 	}
-	else
-	{
-		pImage = m_mapAvatars[idx];
-		if ( !pImage )
-			return;
-	}
+
+	if ( !pImage )
+		return;
 
 	if ( BmsUI_IsFading() )
 		return;
@@ -1060,7 +1061,7 @@ void CBlackMesaScoreboardDialog::UpdateLayout()
 	m_iContentTall = PaintRows( false, wide );
 
 	int listTall = MAX( BmsUI_YRes( 32 ) * 3, ScreenHeight() - y - BmsUI_YRes( 130 ) - headerTall - footerTall );
-	listTall = MIN( listTall, m_iContentTall );
+	listTall = MIN( m_iContentTall, listTall );
 
 	SetBounds( ( ScreenWidth() - wide ) / 2, y, wide, headerTall + listTall + footerTall );
 	m_pPlayerList->SetBounds( 0, headerTall, wide, listTall );

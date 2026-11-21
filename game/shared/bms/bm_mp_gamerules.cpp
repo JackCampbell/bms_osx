@@ -1258,7 +1258,7 @@ END_RECV_TABLE()
 
 void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
 {
-	char *pQuote = strchr( pBuf, '"' );
+	char *pQuote = V_strstr( pBuf, "\"" );
 	if ( !pQuote )
 		return;
 
@@ -1266,13 +1266,14 @@ void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
 	int nRemoved = 0;
 	for ( int i = 0; i < nLength; i++ )
 	{
-		if ( pQuote[i] == ';' )
+		if ( pQuote[i] != ';' )
+		{
+			pQuote[i - nRemoved] = pQuote[i];
+		}
+		else
 		{
 			nRemoved++;
-			continue;
 		}
-
-		pQuote[i - nRemoved] = pQuote[i];
 	}
 
 	pBuf[nLength - nRemoved] = '\0';

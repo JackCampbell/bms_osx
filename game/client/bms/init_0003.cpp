@@ -79,15 +79,14 @@ void CDominationMarker::Draw()
 
 	for ( int i = 0; i < MAX_PLAYERS; i++ )
 	{
-		IClientEntity *pClientEntity = cl_entitylist->GetClientEntity( i + 1 );
-		if ( !pClientEntity || pClientEntity->IsDormant() )
+		IClientNetworkable *pClient = cl_entitylist->GetClientEntity( i + 1 );
+		if ( !pClient || pClient->IsDormant() )
 			continue;
 
-		C_BaseEntity *pEntity = static_cast< C_BaseEntity * >( pClientEntity );
-		if ( !pEntity->IsPlayer() || pEntity == pLocalPlayer )
+		C_BasePlayer *pPlayer = ToBasePlayer( static_cast< C_BaseEntity * >( pClient ) );
+		if ( !pPlayer || pPlayer == pLocalPlayer )
 			continue;
 
-		C_BasePlayer *pPlayer = static_cast< C_BasePlayer * >( pEntity );
 		if ( pPlayer->IsPlayerDead() )
 			continue;
 
@@ -100,52 +99,42 @@ void CDominationMarker::Draw()
 		if ( !pMaterial )
 			continue;
 
-		Vector vecOrigin = pPlayer->WorldSpaceCenter();
-		Vector vecViewRight = CurrentViewRight();
-		if ( fabs( vecViewRight.z ) > 0.95 )
+		Vector vOrigin = pPlayer->WorldSpaceCenter();
+		vOrigin.z += 42.0f;
+
+		Vector vUp( 0, 0, 1 );
+		Vector vRight = CurrentViewRight();
+		if ( fabs( vRight.z ) > 0.95 )
 			continue;
 
-		Vector vecRight( vecViewRight.x, vecViewRight.y, 0.0f );
-		VectorNormalize( vecRight );
+		vRight.z = 0;
+		VectorNormalize( vRight );
 
-		color32 color = GetDominationMarkerColor();
 		float flSize = g_flHeadIconSize;
-		Vector vecUp( 0.0f, 0.0f, 1.0f );
 
 		pRenderContext->Bind( pMaterial );
 		IMesh *pMesh = pRenderContext->GetDynamicMesh();
-
 		CMeshBuilder meshBuilder;
-		Vector vecPoint;
 		meshBuilder.Begin( pMesh, MATERIAL_QUADS, 1 );
-		vecOrigin.z += 42.0f;
 
-		meshBuilder.Color4ub( color.r, color.g, color.b, color.a );
-		meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
-		VectorMA( vecOrigin, flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, -flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
+		meshBuilder.Color3f( 1.0, 0.0, 0.0 );
+		meshBuilder.TexCoord2f( 0, 0, 0 );
+		meshBuilder.Position3fv( ( vOrigin + ( vRight * -flSize ) + ( vUp * flSize ) ).Base() );
 		meshBuilder.AdvanceVertex();
 
-		meshBuilder.Color4ub( color.r, color.g, color.b, color.a );
-		meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
-		VectorMA( vecOrigin, flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
+		meshBuilder.Color3f( 1.0, 0.0, 0.0 );
+		meshBuilder.TexCoord2f( 0, 1, 0 );
+		meshBuilder.Position3fv( ( vOrigin + ( vRight * flSize ) + ( vUp * flSize ) ).Base() );
 		meshBuilder.AdvanceVertex();
 
-		meshBuilder.Color4ub( color.r, color.g, color.b, color.a );
-		meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
-		VectorMA( vecOrigin, -flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
+		meshBuilder.Color3f( 1.0, 0.0, 0.0 );
+		meshBuilder.TexCoord2f( 0, 1, 1 );
+		meshBuilder.Position3fv( ( vOrigin + ( vRight * flSize ) + ( vUp * -flSize ) ).Base() );
 		meshBuilder.AdvanceVertex();
 
-		meshBuilder.Color4ub( color.r, color.g, color.b, color.a );
-		meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
-		VectorMA( vecOrigin, -flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, -flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
+		meshBuilder.Color3f( 1.0, 0.0, 0.0 );
+		meshBuilder.TexCoord2f( 0, 0, 1 );
+		meshBuilder.Position3fv( ( vOrigin + ( vRight * -flSize ) + ( vUp * -flSize ) ).Base() );
 		meshBuilder.AdvanceVertex();
 
 		meshBuilder.End();

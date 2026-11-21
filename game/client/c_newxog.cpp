@@ -44,20 +44,11 @@ END_RECV_TABLE()
 
 C_NewXogGlobal::C_NewXogGlobal() : m_bEnabled( true ), m_iXogType( XOG_TYPE_GLOBAL )
 {
-	m_skyColorTop.r = 255;
-	m_skyColorTop.g = 255;
-	m_skyColorTop.b = 255;
-	m_skyColorTop.a = 1;
+	{ color32 c = { 255, 255, 255, 1 }; m_skyColorTop = c; }
 	m_skyBlendFactor = 0.0f;
 	m_iColorMode = XOG_COLOR_TOP_BOTTOM;
-	m_colorTop.r = 255;
-	m_colorTop.g = 255;
-	m_colorTop.b = 255;
-	m_colorTop.a = 1;
-	m_colorBottom.r = 255;
-	m_colorBottom.g = 255;
-	m_colorBottom.b = 255;
-	m_colorBottom.a = 1;
+	{ color32 c = { 255, 255, 255, 1 }; m_colorTop = c; }
+	{ color32 c = { 255, 255, 255, 1 }; m_colorBottom = c; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -227,14 +218,8 @@ END_RECV_TABLE()
 C_NewXogVolume::C_NewXogVolume() : m_bEnabled( true ), m_iXogType( 0 )
 {
 	m_iColorMode = XOG_COLOR_TOP_BOTTOM;
-	m_colorTop.r = 255;
-	m_colorTop.g = 255;
-	m_colorTop.b = 255;
-	m_colorTop.a = 1;
-	m_colorBottom.r = 255;
-	m_colorBottom.g = 255;
-	m_colorBottom.b = 255;
-	m_colorBottom.a = 1;
+	{ color32 c = { 255, 255, 255, 1 }; m_colorTop = c; }
+	{ color32 c = { 255, 255, 255, 1 }; m_colorBottom = c; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -307,7 +292,7 @@ int C_NewXogVolume::GetXogParams( NewXogParams_t *pParams )
 	Vector vecExtents = CollisionProp()->OBBSize() * 0.5f;
 	pParams->m_vecExtents = vecExtents;
 	pParams->m_vVolumeCenter.AsVector3D() = pParams->m_vecCenter;
-	pParams->m_vVolumeExtents.AsVector3D() = vecExtents;
+	pParams->m_vVolumeExtents.AsVector3D() = pParams->m_vecExtents;
 
 	QAngle angles = GetAbsAngles();
 
@@ -320,7 +305,7 @@ int C_NewXogVolume::GetXogParams( NewXogParams_t *pParams )
 	matVolume = matVolume.Scale( pParams->m_vecExtents * 2.0f );
 	matVolume.SetTranslation( pParams->m_vecCenter );
 	pParams->m_matVolume = matVolume;
-	if ( !MatrixInverseGeneral( pParams->m_matVolume, pParams->m_matVolumeInv ) )
+	if ( !pParams->m_matVolume.InverseGeneral( pParams->m_matVolumeInv ) )
 	{
 		MatrixSetIdentity( pParams->m_matVolumeInv );
 	}

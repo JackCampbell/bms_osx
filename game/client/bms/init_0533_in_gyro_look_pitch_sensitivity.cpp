@@ -171,12 +171,12 @@ static bool GetCombinedDigitalActionData( int nAction, InputDigitalActionData_t 
 		if ( !inputsystem->GetDigitalActionData( i, nAction, &controllerData ) )
 			continue;
 
+		bGotData = true;
 		if ( controllerData.bActive )
 		{
 			data.bActive = true;
 			data.bState = data.bState || controllerData.bState;
 		}
-		bGotData = true;
 	}
 
 	return bGotData;

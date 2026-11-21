@@ -2170,24 +2170,29 @@ void CNewRenderer::RemoveCodeLight( newCodeLight_Point_t *pLight )
 
 void CNewRenderer::AddSpotLight( newLightSpot_t *pLight )
 {
-	newLightShadowFace_t &face = pLight->m_Face;
-	face.m_nIndex = -1;
+	pLight->m_Face.m_nIndex = -1;
 
 	if ( nr_shadow_quality.GetInt() == 0 )
 	{
-		face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+#ifdef _MSC_VER
 		pLight->m_bHasCookie = false;
+		pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+#else
+		pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		pLight->m_bHasCookie = false;
+#endif
 	}
-	else if ( nr_shadow_quality.GetInt() < 3 )
+	else if ( nr_shadow_quality.GetInt() <= 2 )
 	{
 		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
-		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
-			face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
-		if ( nr_shadow_quality.GetInt() < 3 && face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
-			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		if ( pLight->m_Face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+			pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
+		if ( nr_shadow_quality.GetInt() < 3 && pLight->m_Face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+			pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
 	}
 
-	face.m_pSpotLight = pLight;
+	pLight->m_Face.m_pSpotLight = pLight;
+	newLightShadowFace_t &face = pLight->m_Face;
 	switch ( face.m_nShadowType )
 	{
 	case NEWLIGHT_SHADOW_STATIONARY:
@@ -2225,7 +2230,7 @@ void CNewRenderer::AddSpotLight( newLightSpot_t *pLight )
 		pLight->m_bShadowSlotsAssigned = AllocSpotShadowSlot( &face );
 		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
 		{
-			Msg( "NR::AddSpot:- ShadowAssign:%i - %d \n", pLight->m_bShadowSlotsAssigned, face.m_nIndex );
+			Msg( "NR::AddSpot:- ShadowAssign:%i - %d \n", pLight->m_bShadowSlotsAssigned, pLight->m_Face.m_nIndex );
 		}
 	}
 
@@ -2279,24 +2284,24 @@ void CNewRenderer::AddCodeSpotLight( newCodeLight_Spot_t *pLight )
 	if ( !m_bProceduralLights || pLight->m_nQualityLevel > m_nProceduralLightQuality )
 		return;
 
-	newLightShadowFace_t &face = pLight->m_Face;
-	face.m_nIndex = -1;
+	pLight->m_Face.m_nIndex = -1;
 
 	if ( nr_shadow_quality.GetInt() == 0 )
 	{
-		face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
 		pLight->m_bHasCookie = false;
 	}
-	else if ( nr_shadow_quality.GetInt() < 3 )
+	else if ( nr_shadow_quality.GetInt() <= 2 )
 	{
 		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
-		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
-			face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
-		if ( nr_shadow_quality.GetInt() < 3 && face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
-			face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
+		if ( pLight->m_Face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+			pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_STATIC;
+		if ( nr_shadow_quality.GetInt() < 3 && pLight->m_Face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
+			pLight->m_Face.m_nShadowType = NEWLIGHT_SHADOW_NONE;
 	}
 
-	face.m_pSpotLight = pLight;
+	pLight->m_Face.m_pSpotLight = pLight;
+	newLightShadowFace_t &face = pLight->m_Face;
 	switch ( face.m_nShadowType )
 	{
 	case NEWLIGHT_SHADOW_STATIONARY:
@@ -2334,7 +2339,7 @@ void CNewRenderer::AddCodeSpotLight( newCodeLight_Spot_t *pLight )
 		pLight->m_bShadowSlotsAssigned = AllocSpotShadowSlot( &face );
 		if ( nr_debug_shadow_print_indices_assignment.GetBool() )
 		{
-			Msg( "NR::AddCodeSpot:- ShadowAssign:%i - %d \n", pLight->m_bShadowSlotsAssigned, face.m_nIndex );
+			Msg( "NR::AddCodeSpot:- ShadowAssign:%i - %d \n", pLight->m_bShadowSlotsAssigned, pLight->m_Face.m_nIndex );
 		}
 	}
 
@@ -3259,10 +3264,9 @@ void CNewRenderer::GetLightPreset( const char *pszName, color32 *pColor, float *
 					else if ( !stricmp( "FAST STROBE", pszStyle ) )
 						*pStyle = 4;
 					else if ( !stricmp( "GENTLE PULSE", pszStyle ) )
-					{
 						*pStyle = 5;
-						return;
-					}
+					else if ( !stricmp( "FLICKER", pszStyle ) )
+						*pStyle = 6;
 					else if ( !stricmp( "CANDLE 2", pszStyle ) )
 						*pStyle = 7;
 					else if ( !stricmp( "CANDLE 3", pszStyle ) )
@@ -3315,14 +3319,15 @@ void CNewRenderer::RenderFlashlightShadowMap()
 
 	CMatRenderContextPtr pRenderContext( materials );
 
-	CViewSetup shadowView;
 	Vector4D vecRect = face.m_vecUnknown4c;
 	float flSize = vecRect.z - vecRect.x;
+	CViewSetup shadowView;
 	shadowView.x = vecRect.x * 1024.0f;
 	shadowView.y = vecRect.y * 1024.0f;
 	shadowView.width = flSize * 1024.0f;
 	shadowView.height = flSize * 1024.0f;
 	shadowView.m_flAspectRatio = 1.0f;
+	shadowView.m_bRenderToSubrectOfLargerScreen = false;
 	shadowView.origin = face.m_vecOrigin;
 	shadowView.angles = face.m_angAngles;
 	shadowView.fov = face.m_flParams[6];
@@ -3346,19 +3351,21 @@ void CNewRenderer::RenderFlashlightShadowMap()
 void CNewRenderer::UpdateDebugLights()
 {
 	static ConVarRef nr_debug_force_lightstyle( "nr_debug_force_lightstyle" );
+	static float s_flSqrt2 = sqrtf( 2.0f );
+	(void)s_flSqrt2;
 	newLightSpot_t &light = m_SpotLight1068;
 	newLightShadowFace_t &face = light.m_Face;
-	Vector vec;
+	float vec[3];
 
 	light.m_flRange = gb_flashlight_Range.GetFloat();
-	UTIL_StringToFloatArray( vec.Base(), 3, gb_flashlight_Col.GetString() );
-	light.m_vecColor.x = GammaToLinearFullRange( vec.x / 255.0f );
-	light.m_vecColor.y = GammaToLinearFullRange( vec.y / 255.0f );
-	light.m_vecColor.z = GammaToLinearFullRange( vec.z / 255.0f );
-	UTIL_StringToFloatArray( vec.Base(), 3, gb_flashlight_ColAmbient.GetString() );
-	light.m_vecUnknown18.x = GammaToLinearFullRange( vec.x / 255.0f );
-	light.m_vecUnknown18.y = GammaToLinearFullRange( vec.y / 255.0f );
-	light.m_vecUnknown18.z = GammaToLinearFullRange( vec.z / 255.0f );
+	UTIL_StringToFloatArray( vec, 3, gb_flashlight_Col.GetString() );
+	light.m_vecColor.x = GammaToLinearFullRange( vec[0] / 255.0f );
+	light.m_vecColor.y = GammaToLinearFullRange( vec[1] / 255.0f );
+	light.m_vecColor.z = GammaToLinearFullRange( vec[2] / 255.0f );
+	UTIL_StringToFloatArray( vec, 3, gb_flashlight_ColAmbient.GetString() );
+	light.m_vecUnknown18.x = GammaToLinearFullRange( vec[0] / 255.0f );
+	light.m_vecUnknown18.y = GammaToLinearFullRange( vec[1] / 255.0f );
+	light.m_vecUnknown18.z = GammaToLinearFullRange( vec[2] / 255.0f );
 	light.m_flMaxDist = gb_flashlight_Intensity.GetFloat();
 	if ( nr_debug_force_lightstyle.GetInt() > 0 )
 	{

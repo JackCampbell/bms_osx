@@ -239,9 +239,14 @@ void ScrollTextLabelLJ::OnThink()
 		}
 		else
 		{
+#ifdef _MSC_VER
+			m_szText[m_nCurChar] = *m_pCurChar++;
+			m_nCurChar++;
+#else
 			m_szText[m_nCurChar] = *m_pCurChar;
 			m_nCurChar++;
 			m_pCurChar++;
+#endif
 			SetText( m_szText );
 		}
 	}

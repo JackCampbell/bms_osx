@@ -49,6 +49,8 @@ private:
 	float			m_flMaskOffsetX;
 	float			m_flMaskOffsetY;
 	int				m_nMaskDirection;
+
+	void			ClearSheen();
 };
 
 EXPOSE_INTERFACE( CProxyAnimatedWeaponSheen, IMaterialProxy, "AnimatedWeaponSheen" IMATERIAL_PROXY_INTERFACE_VERSION );
@@ -65,10 +67,9 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 
 	IClientRenderable *pRenderable = (IClientRenderable *)pC_BaseEntity;
 	C_BaseEntity *pEntity = pRenderable->GetIClientUnknown()->GetBaseEntity();
-	if ( !pEntity || !dynamic_cast< C_BasePickup * >( pEntity ) || gpGlobals->curtime < m_flSheenStartTime )
+	if ( !dynamic_cast< C_BasePickup * >( pEntity ) || gpGlobals->curtime < m_flSheenStartTime )
 	{
-		m_pSheenTintVar->SetVecValue( 0, 0, 0 );
-		m_AnimatedTextureFrameNumVar->SetIntValue( 0 );
+		ClearSheen();
 		return;
 	}
 
@@ -77,20 +78,20 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 		Vector mins, maxs;
 		pRenderable->GetRenderBounds( mins, maxs );
 		float flSizeX = maxs.x - mins.x;
-		float flSizeY = maxs.y - mins.y;
 		float flSizeZ = maxs.z - mins.z;
+		float flSizeY = maxs.y - mins.y;
 
-		m_flMaskScaleX = flSizeX;
 		m_flMaskOffsetX = mins.x;
-		m_flMaskScaleY = flSizeZ;
+		m_flMaskScaleX = flSizeX;
 		m_flMaskOffsetY = mins.z;
 		m_nMaskDirection = 0;
+		m_flMaskScaleY = flSizeZ;
 		if ( flSizeY > m_flMaskScaleX )
 		{
 			m_flMaskScaleX = flSizeY;
 			m_flMaskOffsetX = mins.y;
-			m_flMaskOffsetY = mins.x;
 			m_flMaskScaleY = flSizeX;
+			m_flMaskOffsetY = mins.x;
 			m_nMaskDirection = 1;
 		}
 		if ( flSizeZ > m_flMaskScaleX )
@@ -136,6 +137,15 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 	m_pMaskOffsetYVar->SetFloatValue( m_flMaskOffsetY );
 	m_pMaskDirectionVar->SetIntValue( m_nMaskDirection );
 	m_pSheenIndexVar->SetIntValue( 0 );
+}
+
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void CProxyAnimatedWeaponSheen::ClearSheen()
+{
+	m_pSheenTintVar->SetVecValue( 0, 0, 0 );
+	m_AnimatedTextureFrameNumVar->SetIntValue( 0 );
 }
 
 bool CProxyAnimatedWeaponSheen::Init( IMaterial *pMaterial, KeyValues *pKeyValues )

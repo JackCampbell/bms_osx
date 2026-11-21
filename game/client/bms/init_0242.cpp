@@ -72,7 +72,7 @@ public:
 		TrailPoint_t pt;
 		pt.m_flDist = tr.plane.dist;
 		pt.m_vecNormal = tr.plane.normal;
-		pt.m_vecPos = tr.endpos + tr.plane.normal * 2.0f;
+		pt.m_vecPos = tr.endpos + pt.m_vecNormal * 2.0f;
 		FormatViewModelAttachment( pt.m_vecPos, false );
 
 		if ( m_Points.Count() > 0 )
@@ -80,17 +80,16 @@ public:
 			int iLast = m_Points.Count() - 1;
 			if ( m_Points.IsValidIndex( iLast ) )
 			{
-				TrailPoint_t &last = m_Points[iLast];
-				pt.m_vecPos = last.m_vecPos + pt.m_vecPos;
+				VectorAdd( m_Points[iLast].m_vecPos, pt.m_vecPos, pt.m_vecPos );
 				pt.m_vecPos *= 0.5f;
-				Vector vecDelta = last.m_vecPos - pt.m_vecPos;
+				Vector vecDelta = m_Points[iLast].m_vecPos - pt.m_vecPos;
 				CrossProduct( vecDelta, -pt.m_vecNormal, pt.m_vecSide );
 				VectorNormalize( pt.m_vecSide );
-				CrossProduct( -last.m_vecNormal, pt.m_vecSide, pt.m_vecUp );
+				CrossProduct( -m_Points[iLast].m_vecNormal, pt.m_vecSide, pt.m_vecUp );
 				VectorNormalize( pt.m_vecUp );
 				m_flTexCoord += VectorNormalize( vecDelta ) * m_Params.m_flTexTile;
 
-				last.m_vecSide += pt.m_vecSide;
+				m_Points[iLast].m_vecSide += pt.m_vecSide;
 				m_Points[iLast].m_vecSide *= 0.5f;
 				VectorNormalize( m_Points[iLast].m_vecSide );
 			}
