@@ -169,7 +169,7 @@ void C_AmmoBox::CreateLightEffects( void )
 class C_AmmoCanister : public C_AmmoBox
 {
 public:
-	DECLARE_CLASS( C_AmmoCanister, C_AmmoBox );
+	DECLARE_CLASS( C_AmmoCanister, C_BasePickup );
 	DECLARE_CLIENTCLASS();
 };
 
