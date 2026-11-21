@@ -57,22 +57,19 @@ public:
 
 	bool IsDone()
 	{
-		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
-		{
-			if ( m_bDone )
-				return true;
+		if ( m_bDone )
+			return true;
 
-			Vector vecPos;
-			QAngle angles;
-			m_pPanel->GetCameraPositionAndAngles( vecPos, angles );
-			if ( angles.LengthSqr() == m_angEnd.LengthSqr() )
+		Vector vecPos;
+		QAngle angles;
+		m_pPanel->GetCameraPositionAndAngles( vecPos, angles );
+		if ( angles.LengthSqr() == m_angEnd.LengthSqr() )
+		{
+			m_pPanel->GetCameraOffset( vecPos );
+			if ( vecPos == m_vecEndOffset && m_pPanel->GetCameraFOV() == m_flEndFOV )
 			{
-				m_pPanel->GetCameraOffset( vecPos );
-				if ( vecPos == m_vecEndOffset && m_pPanel->GetCameraFOV() == m_flEndFOV )
-				{
-					m_bDone = true;
-					return true;
-				}
+				m_bDone = true;
+				return true;
 			}
 		}
 

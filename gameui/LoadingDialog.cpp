@@ -703,11 +703,19 @@ const char *CLoadingDialog::GetRandomKeyName( KeyValues *pKeyValues )
 	return names[ RandomInt( 0, names.Count() - 1 ) ];
 }
 
-static float GetScreenAspectRatio()
+const char *GetScreenAspectRatioSuffix()
 {
 	int screenWide, screenTall;
 	vgui::surface()->GetScreenSize( screenWide, screenTall );
-	return (float)screenWide / (float)screenTall;
+	float flAspect = (float)screenWide / (float)screenTall;
+
+	if ( flAspect > 1.77 && flAspect < 1.78 )
+		return "_widescreen";
+
+	if ( flAspect == 1.6f )
+		return "_widescreen_16_10";
+
+	return "";
 }
 
 //-----------------------------------------------------------------------------
@@ -753,19 +761,7 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
 				const char *pszImage = pImage->GetString();
 				if ( pszImage )
 				{
-					float flAspect = GetScreenAspectRatio();
-
-					const char *pszSuffix;
-					if ( flAspect > 1.77 && flAspect < 1.78 )
-					{
-						pszSuffix = "_widescreen";
-					}
-					else
-					{
-						pszSuffix = ( flAspect == 1.6f ) ? "_widescreen_16_10" : "";
-					}
-
-					CUtlString strImage = CUtlString( "" ) + pszImage + pszSuffix;
+					CUtlString strImage = CUtlString( "" ) + pszImage + GetScreenAspectRatioSuffix();
 					m_pMapImage->SetImage( strImage.Get() );
 					m_pMapImage->SetVisible( true );
 
@@ -775,20 +771,21 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
 					}
 				}
 			}
-		}
 
-		KeyValues *pDescriptions = pMapData->FindKey( "Descriptions" );
-		if ( pDescriptions )
-		{
-			KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
-			if ( pDescription )
+			KeyValues *pDescriptions = pMapData->FindKey( "Descriptions" );
+			if ( pDescriptions )
 			{
-				const char *pszDescription = pDescription->GetString();
-				if ( pszDescription )
+				const char *pszDescKey = GetRandomKeyName( pDescriptions );
+				KeyValues *pDescription = pDescriptions->FindKey( pszDescKey );
+				if ( pDescription )
 				{
-					m_pMapDescriptionLabel->SetText( pszDescription );
-					m_pMapDescriptionLabel->SetWrap( true );
-					m_pMapDescriptionLabel->SetVisible( true );
+					const char *pszDescription = pDescription->GetString();
+					if ( pszDescription )
+					{
+						m_pMapDescriptionLabel->SetText( pszDescription );
+						m_pMapDescriptionLabel->SetWrap( true );
+						m_pMapDescriptionLabel->SetVisible( true );
+					}
 				}
 			}
 		}
