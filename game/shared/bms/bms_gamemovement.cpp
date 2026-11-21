@@ -401,25 +401,26 @@ bool CBlackMesaGameMovement::DidWaterJump( void )
 		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
 		return true;
 	}
-
-	if ( m_pBlackMesaPlayer->GetWaterLevel() < WL_Waist )
-		return false;
-
-	SetGroundEntity( NULL );
-
-	if ( player->GetWaterType() == CONTENTS_WATER )
-		mv->m_vecVelocity[2] = 100;
-	else if ( player->GetWaterType() == CONTENTS_SLIME )
-		mv->m_vecVelocity[2] = 80;
-
-	if ( m_pBlackMesaPlayer->m_flSwimSoundTime <= 0 )
+	else if ( m_pBlackMesaPlayer->GetWaterLevel() >= WL_Waist )
 	{
-		m_pBlackMesaPlayer->m_flSwimSoundTime = 1000;
-		PlaySwimSound();
+		SetGroundEntity( NULL );
+
+		if ( player->GetWaterType() == CONTENTS_WATER )
+			mv->m_vecVelocity[2] = 100;
+		else if ( player->GetWaterType() == CONTENTS_SLIME )
+			mv->m_vecVelocity[2] = 80;
+
+		if ( m_pBlackMesaPlayer->m_flSwimSoundTime <= 0 )
+		{
+			m_pBlackMesaPlayer->m_flSwimSoundTime = 1000;
+			PlaySwimSound();
+		}
+
+		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+		return true;
 	}
 
-	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
-	return true;
+	return false;
 #line 422
 }
 
