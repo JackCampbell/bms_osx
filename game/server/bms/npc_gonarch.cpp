@@ -5682,13 +5682,10 @@ bool CNPC_Gonarch::CalculateBallWaveLocation( int iAttachment, CBaseEntity *pTar
 bool CNPC_Gonarch::CalculateBallWaveLocation2( int iAttachment, CBaseEntity *pTarget, Vector &vecSpitStart, Vector &vecSpitTarget, Vector &vecSpitVelocity )
 {
 	Vector vecStart = GetAbsOrigin();
+	vecStart.z += 180.0f;
 	Vector vecAttachment;
 	QAngle angAttachment;
-	if ( !GetAttachment( iAttachment, vecAttachment, angAttachment ) )
-	{
-		vecStart.z += 180.0f;
-	}
-	else
+	if ( GetAttachment( iAttachment, vecAttachment, angAttachment ) )
 	{
 		vecStart = vecAttachment;
 	}
@@ -5702,8 +5699,7 @@ bool CNPC_Gonarch::CalculateBallWaveLocation2( int iAttachment, CBaseEntity *pTa
 		float flPredictionTime = sk_gonarch_ballspit_prediction_time.GetFloat();
 		float flTime = sk_gonarch_ballspit_prediction_time.GetFloat();
 		const Vector &vecVelocity = pTarget->GetAbsVelocity();
-		vecTarget.x += vecVelocity.x * flTime;
-		vecTarget.y += vecVelocity.y * flTime;
+		vecTarget = Vector( vecVelocity.x, vecVelocity.y, vecVelocity.z * 0.0f ) * flTime + vecTarget;
 	}
 
 	vecSpitStart = vecStart;
