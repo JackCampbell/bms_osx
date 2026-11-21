@@ -217,7 +217,10 @@ void CNPC_Apache::Spawn()
 	SetDistLook( 8000 );
 	SetFarthestPathDist( 8000 );
 
-	m_iHealth = HasSpawnFlags( 1 << 20 ) ? sk_apache_boss_stage_0_health.GetFloat() : sk_apache_health.GetFloat();
+	if ( HasSpawnFlags( 1 << 20 ) )
+		m_iHealth = sk_apache_boss_stage_0_health.GetFloat();
+	else
+		m_iHealth = sk_apache_health.GetFloat();
 
 	InitPathingData( 128, 128, 800 );
 	NPCInit();
@@ -225,7 +228,7 @@ void CNPC_Apache::Spawn()
 	m_MuzzleParticle.AttachTo( this, "muzzle" );
 	GetShotRegulator()->SetBurstInterval( 0.025f, 0.035f );
 
-	if ( !HasSpawnFlags( 1 << 19 ) && gpGlobals->eLoadType == MapLoad_Transition && m_iDamageLevel < m_sDamageTransition )
+	if ( !HasSpawnFlags( 1 << 19 ) && gpGlobals->eLoadType == MapLoad_Transition && m_sDamageTransition > m_iDamageLevel )
 	{
 		m_iDamageLevel = m_sDamageTransition;
 	}
