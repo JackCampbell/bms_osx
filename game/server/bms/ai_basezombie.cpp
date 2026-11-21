@@ -1218,7 +1218,11 @@ void CAI_BaseZombie::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 	}
 
 	// Set the zombie up to burn to death in about ten seconds.
+#ifdef _MSC_VER
+	SetHealth( min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
+#else
 	SetHealth( Min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
+#endif
 
 	// FIXME: use overlays when they come online
 	//AddOverlay( ACT_ZOM_WALK_ON_FIRE, false );
