@@ -154,7 +154,7 @@ void CCharacterDialog::UpdateSubTabs( int nUpdate )
 		m_pSubModel->UpdateFromCharacter();
 	}
 
-	m_StudioHdr.Init( g_pMDLCache->GetStudioHdr( m_pModelPreview->GetMDLHandle() ) );
+	m_StudioHdr.Init( g_pMDLCache->GetStudioHdr( m_pModelPreview->m_RootMDL.m_MDL.GetMDL() ) );
 
 	if ( nUpdate != UPDATE_MODEL )
 	{
