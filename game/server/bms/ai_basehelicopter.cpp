@@ -45,7 +45,9 @@ public:
 	}
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[872 - sizeof( CPointEntity )];
+#endif
 	COutputEvent	m_OnCrashed;	// 0x368
 	// sizeof 896 (0x380)
 };
@@ -396,27 +398,25 @@ int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( iOldHealth != m_iHealth )
 	{
+		auto checkThreshold = [&]( float flSteps ) -> bool
+		{
+			return (int)( (float)iOldHealth / GetMaxHealth() * flSteps ) != (int)( (float)m_iHealth / GetMaxHealth() * flSteps );
+		};
+
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 5.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 5.0f ) )
-			{
+			if ( checkThreshold( 5.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			}
+			return nResult;
 		}
-		else if ( info.GetAmmoType() == 13 )
+		if ( info.GetAmmoType() == 13 )
 		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 3.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 3.0f ) )
-			{
+			if ( checkThreshold( 3.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			}
+			return nResult;
 		}
-		else
-		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 15.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 15.0f ) )
-			{
-				CreateExplosion( true, info.GetDamagePosition() );
-			}
-		}
+		if ( checkThreshold( 15.0f ) )
+			CreateExplosion( true, info.GetDamagePosition() );
 	}
 
 	return nResult;
@@ -458,11 +458,12 @@ void CAI_BaseHelicopter::TraceAttack( const CTakeDamageInfo &info, const Vector 
 {
 	CTakeDamageInfo newInfo = info;
 
-	if ( info.GetAmmoType() != 13 && ( ( info.GetDamageType() & DMG_BULLET ) || ( info.GetDamageType() & ( DMG_CLUB | DMG_BUCKSHOT ) ) ) )
+	if ( newInfo.GetAmmoType() != 13 && ( ( newInfo.GetDamageType() & DMG_BULLET ) || ( newInfo.GetDamageType() & DMG_CLUB ) || ( newInfo.GetDamageType() & DMG_BUCKSHOT ) ) )
 	{
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 
-		Vector vecReflect = vecDir + ptr->plane.normal * ( DotProduct( ptr->plane.normal, vecDir ) * -2.0f ) + RandomVector( -0.2f, 0.2f );
+		Vector vecReflect = vecDir + ptr->plane.normal * ( DotProduct( vecDir, ptr->plane.normal ) * -2.0f );
+		vecReflect += RandomVector( -0.2f, 0.2f );
 
 		trace_t tr;
 		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192.0f, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );

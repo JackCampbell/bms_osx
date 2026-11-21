@@ -296,18 +296,21 @@ void CAI_BaseColleague::DoCustomSpeechAI()
 		SpeakIfAllowed( "TLK_NEW_ENEMY", UTIL_VarArgs( "enemy:%s", GetEnemy()->GetClassname() ) );
 	}
 
-	if ( gpGlobals->maxClients < 2 )
+	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	if ( pPlayer )
 	{
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-		if ( pPlayer && !HasMemory( bits_MEMORY_PROVOKED ) )
+		if ( !HasMemory( bits_MEMORY_PROVOKED ) )
 		{
 			CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
-			if ( pWeapon && pWeapon->UsesClipsForAmmo1() &&
-				pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
-				pWeapon->GetActivity() != ACT_RELOAD &&
-				pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
+			if ( pWeapon )
 			{
-				SpeakIfAllowed( TLK_PLRELOAD );
+				if ( pWeapon->UsesClipsForAmmo1() &&
+					pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
+					pWeapon->GetActivity() != ACT_RELOAD &&
+					pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
+				{
+					SpeakIfAllowed( TLK_PLRELOAD );
+				}
 			}
 		}
 	}
@@ -520,7 +523,7 @@ void CAI_BaseColleague::BecomeProvoked( CBaseEntity *pEnemy, float flDuration )
 	}
 
 	SetEnemy( pEnemy );
-	if ( pEnemy == GetEnemy() )
+	if ( GetEnemy() == pEnemy )
 	{
 		UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin(), GetEnemy() );
 
@@ -815,7 +818,7 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 		for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 		{
 			CAI_BaseColleague *pColleague = dynamic_cast< CAI_BaseColleague * >( g_AI_Manager.AccessAIs()[i] );
-			if ( pColleague == this || !pColleague )
+			if ( !pColleague || pColleague == this )
 				continue;
 
 			if ( !pColleague->IsAlive() || !pColleague->FVisible( this, MASK_BLOCKLOS ) || pColleague->IsScripting() )
@@ -824,7 +827,7 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 			if ( pColleague->GetEnemy() && pColleague->GetEnemy() != info.GetAttacker() && !GetEnemies()->HasEludedMe( pColleague->GetEnemy() ) )
 				continue;
 
-			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500 ) )
+			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500.0 ) )
 				continue;
 
 			if ( ( pColleague->GetActiveWeapon() || FClassnameIs( pColleague, "npc_human_security" ) ) && !pColleague->IsGameEndAlly() )
@@ -874,7 +877,7 @@ AI_BEGIN_CUSTOM_NPC( npc_cai_basecolleague, CAI_BaseColleague )
 AI_END_CUSTOM_NPC()
 
 BEGIN_DATADESC( CAI_BaseColleague )
-	DEFINE_FUNCTION( Use ),
+	DEFINE_USEFUNC( Use ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),

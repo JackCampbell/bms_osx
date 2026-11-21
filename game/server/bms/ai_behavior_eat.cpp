@@ -28,7 +28,11 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 		if ( GetOuter()->GetHealth() < GetOuter()->GetMaxHealth() )
 		{
 			int iHealth = GetOuter()->GetHealth() - GetOuter()->GetMaxHealth();
+#ifdef _MSC_VER
+			GetOuter()->TakeHealth( max( -10, iHealth ), DMG_GENERIC );
+#else
 			GetOuter()->TakeHealth( iHealth > -10 ? iHealth : -10, DMG_GENERIC );
+#endif
 		}
 
 		if ( m_hCorpse )
@@ -39,7 +43,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 				vecMouth = GetOuter()->GetAbsOrigin();
 			}
 
-			int iCorpseHealth = m_hCorpse->GetHealth();
+			bool bKillCorpse = ( m_hCorpse->GetHealth() - 10 ) <= 0;
 
 			Vector vecDir = m_hCorpse->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
 			VectorNormalize( vecDir );
@@ -50,7 +54,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 			info.SetDamageForce( vecForce );
 			m_hCorpse->TakeDamage( info );
 
-			if ( iCorpseHealth <= 10 && m_hCorpse )
+			if ( bKillCorpse && m_hCorpse )
 			{
 				UTIL_Remove( m_hCorpse );
 			}

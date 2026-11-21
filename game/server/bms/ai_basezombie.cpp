@@ -282,8 +282,13 @@ void CAI_BaseZombie::IdleSound( void )
 		return;
 	}
 
-	if ( !m_ActBusyBehavior.IsInsideActBusy() || m_ActBusyBehavior.IsStopBusying() )
-		EmitSound( "npc_zombie.Idle" );
+	if ( IsSlumped() )
+	{
+		// Sleeping zombies are quiet.
+		return;
+	}
+
+	EmitSound( "npc_zombie.Idle" );
 }
 
 
@@ -1213,7 +1218,11 @@ void CAI_BaseZombie::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 	}
 
 	// Set the zombie up to burn to death in about ten seconds.
+#ifdef _MSC_VER
+	SetHealth( min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
+#else
 	SetHealth( Min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
+#endif
 
 	// FIXME: use overlays when they come online
 	//AddOverlay( ACT_ZOM_WALK_ON_FIRE, false );
@@ -1291,7 +1300,7 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	// Trace out a cubic section of our hull and see what we hit.
 	//
 	Vector vecMins = GetHullMins();
-	Vector vecMaxs; vecMaxs = GetHullMaxs();
+	Vector vecMaxs = GetHullMaxs();
 	vecMins.z = vecMins.x;
 	vecMaxs.z = vecMaxs.x;
 
@@ -1313,10 +1322,7 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		pHurt = m_hPhysicsEnt;
 
-		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter(); 
-		VectorNormalize( vForce );
-
-		vForce *= 5 * 24;
+		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
 
 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
 		pHurt->TakeDamage( info );
@@ -1345,20 +1351,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 			{
 			case ZOMBIE_BLOOD_LEFT_HAND:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_RIGHT_HAND:
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_BITE:
@@ -2391,7 +2397,11 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 		{
 			FixupBurningServerRagdoll( pGib );
 			PhysSetEntityGameFlags( pGib, FVPHYSICS_NO_SELF_COLLISIONS );
-			float flHealth = MAX( fabs( info.GetDamage() ), 10.0f );
+#ifdef _MSC_VER
+			float flHealth = max( 10.0f, fabs( info.GetDamage() ) );
+#else
+			float flHealth = MAX( 10.0f, fabs( info.GetDamage() ) );
+#endif
 			pGib->SetHealth( flHealth );
 
 			CBaseAnimating *pAnimatingGib = dynamic_cast<CBaseAnimating*>(pGib);

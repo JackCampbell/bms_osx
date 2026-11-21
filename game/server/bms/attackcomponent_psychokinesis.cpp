@@ -203,18 +203,22 @@ IMotionEvent::simresult_e CAttackComponentPsychokinesis::Simulate( IPhysicsMotio
 	int iController = m_PsychokinesisObjectControllersList.FindPredicate( [pObject]( const CPsychokinesisObjectController &controller ) -> bool
 	{
 		CBaseEntity *pEntity = controller.GetPsychokinesisObject();
-		return pEntity && !pEntity->IsMarkedForDeletion() && pEntity->VPhysicsGetObject() == pObject;
+		if ( !pEntity || pEntity->IsMarkedForDeletion() )
+			return false;
+		return pEntity->VPhysicsGetObject() == pObject;
 	} );
 
-	if ( iController == -1 )
-		return SIM_GLOBAL_ACCELERATION;
+	if ( iController != -1 )
+	{
+		CPsychokinesisObjectController &controller = m_PsychokinesisObjectControllersList[iController];
+		float flMass = pObject->GetMass();
+		Vector vecForce = controller.ComputeForceVector();
+		Vector vecImpulse = vecForce * 1.125f * flMass;
 
-	float flMass = pObject->GetMass();
-	Vector vecImpulse = m_PsychokinesisObjectControllersList[iController].ComputeForceVector() * 1.125f * flMass;
-
-	Vector vecMassCenter;
-	pObject->LocalToWorld( &vecMassCenter, pObject->GetMassCenterLocalSpace() );
-	pObject->CalculateVelocityOffset( vecImpulse, vecMassCenter, &linear, &angular );
+		Vector vecMassCenter;
+		pObject->LocalToWorld( &vecMassCenter, pObject->GetMassCenterLocalSpace() );
+		pObject->CalculateVelocityOffset( vecImpulse, vecMassCenter, &linear, &angular );
+	}
 
 	return SIM_GLOBAL_ACCELERATION;
 }
@@ -299,7 +303,9 @@ void CAttackComponentPsychokinesis::EnsurePhysicsMotionControllerReady()
 bool CAttackComponentPsychokinesis::IsMassCenterOfPhysicsObjectVisibleAtOffset( const CBaseEntity *pObject, Vector vecOffset ) const
 {
 	const CBaseCombatCharacter *pParent = GetParentCombatCharacter();
-	if ( !pParent || !pObject )
+	if ( !pParent )
+		return false;
+	if ( !pObject )
 		return false;
 
 	IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
@@ -316,12 +322,16 @@ bool CAttackComponentPsychokinesis::IsMassCenterOfPhysicsObjectVisibleAtOffset( 
 
 	trace_t tr;
 	UTIL_TraceLine( vecEyePosition, vecEyePosition + vecDirection * 65536.0f, MASK_VISIBLE_AND_NPCS, pParent, COLLISION_GROUP_NONE, &tr );
-	if ( tr.m_pEnt != pObject )
-		return false;
+	if ( tr.m_pEnt == pObject )
+	{
+		tr.endpos += vecOffset;
+		trace_t trBack;
+		UTIL_TraceLine( tr.endpos, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
+		if ( trBack.m_pEnt == pParent )
+			return true;
+	}
 
-	trace_t trBack;
-	UTIL_TraceLine( tr.endpos + vecOffset, tr.startpos, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &trBack );
-	return trBack.m_pEnt == pParent;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -336,9 +346,9 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 	if ( summonConfigurations.Count() > 0 )
 	{
 		float flTotalWeight = 0.0f;
-		for ( PsychokinesisSummonConfiguration &summon : summonConfigurations )
+		for ( int i = 0; i < summonConfigurations.Count(); i++ )
 		{
-			flTotalWeight += summon.m_flWeight;
+			flTotalWeight += summonConfigurations[i].m_flWeight;
 		}
 
 		float flCumulativeWeight = 0.0f;
@@ -350,18 +360,17 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 		}
 	}
 
-	string_t strModelName;
-
 	FOR_EACH_VEC_BACK( config.m_TeleportDestinations, i )
 	{
+		const PsychokinesisSummonPosition &dest = config.m_TeleportDestinations[i];
 		PsychokinesisObjectControllerConfiguration controllerConfig;
-		controllerConfig.m_flDelayTime = MAX( config.m_flDelayTime + config.m_flDelayTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLiftTime = MAX( config.m_flLiftTime, 0.0625f );
+		controllerConfig.m_flDelayTime = std::max( 0.0625f, config.m_flDelayTime + config.m_flDelayTimeIncrement * i );
+		controllerConfig.m_flLiftTime = std::max( 0.0625f, config.m_flLiftTime );
 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
-		controllerConfig.m_flHoldTime = MAX( config.m_flHoldTime + config.m_flHoldTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLaunchTime = MAX( config.m_flLaunchTime, 0.0625f );
+		controllerConfig.m_flHoldTime = std::max( 0.0625f, config.m_flHoldTime + config.m_flHoldTimeIncrement * i );
+		controllerConfig.m_flLaunchTime = std::max( 0.0625f, config.m_flLaunchTime );
 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
 		controllerConfig.m_pPsychokinesisObject = NULL;
@@ -373,15 +382,14 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 		{
 			if ( flRandom >= summonConfigurations[j].m_flWeight )
 			{
-				strModelName = summonConfigurations[j].m_strModelName;
+				controllerConfig.m_strSummonedObjectModelName = summonConfigurations[j].m_strModelName;
 				break;
 			}
 		}
 
 		controllerConfig.m_bShouldSummonObject = true;
-		controllerConfig.m_strSummonedObjectModelName = strModelName;
-		controllerConfig.m_vecSummonedObjectPosition = config.m_TeleportDestinations[i].m_vecPosition;
-		controllerConfig.m_angSummonedObjectRotation = config.m_TeleportDestinations[i].m_angRotation;
+		controllerConfig.m_vecSummonedObjectPosition = dest.m_vecPosition;
+		controllerConfig.m_angSummonedObjectRotation = dest.m_angRotation;
 		controllerConfig.m_pPossiblePsychokinesisEventListener = config.m_pPossiblePsychokinesisEventListener;
 
 		CPsychokinesisObjectController controller;
@@ -398,19 +406,21 @@ void CAttackComponentPsychokinesis::LaunchSelectedObjects( const PsychokinesisAt
 	FOR_EACH_VEC_BACK( m_SelectedPsychokinesisObjectsList, i )
 	{
 		CBaseEntity *pObject = m_SelectedPsychokinesisObjectsList[i];
-		m_SelectedPsychokinesisObjectsList.Remove( i );
-		m_LaunchedPsychokinesisObjectsList.AddToTail( pObject );
 
 		PsychokinesisObjectControllerConfiguration controllerConfig;
-		controllerConfig.m_flDelayTime = MAX( config.m_flDelayTime + config.m_flDelayTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLiftTime = MAX( config.m_flLiftTime, 0.0625f );
+		controllerConfig.m_flDelayTime = std::max( 0.0625f, config.m_flDelayTime + config.m_flDelayTimeIncrement * i );
+		controllerConfig.m_flLiftTime = std::max( 0.0625f, config.m_flLiftTime );
 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
-		controllerConfig.m_flHoldTime = MAX( config.m_flHoldTime + config.m_flHoldTimeIncrement * i, 0.0625f );
-		controllerConfig.m_flLaunchTime = MAX( config.m_flLaunchTime, 0.0625f );
+		controllerConfig.m_flHoldTime = std::max( 0.0625f, config.m_flHoldTime + config.m_flHoldTimeIncrement * i );
+		controllerConfig.m_flLaunchTime = std::max( 0.0625f, config.m_flLaunchTime );
 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
+
+		m_SelectedPsychokinesisObjectsList.Remove( i );
+		m_LaunchedPsychokinesisObjectsList.AddToTail( pObject );
+
 		controllerConfig.m_pPsychokinesisObject = pObject;
 		controllerConfig.m_pLaunchTargetEntity = config.m_pLaunchTargetEntity;
 		controllerConfig.m_pParentCombatCharacter = GetParentCombatCharacter();
@@ -636,9 +646,9 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByQuery( in
 	CHandle<CBaseEntity> candidates[512];
 	int nCandidates = 0;
 
-	for ( CEntitySphereQuery sphere( vecOrigin, flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS ); sphere.GetCurrentEntity() != NULL; sphere.NextEntity() )
+	CEntitySphereQuery sphere( vecOrigin, flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS );
+	for ( CBaseEntity *pEntity; ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CBaseEntity *pEntity = sphere.GetCurrentEntity();
 		if ( pEntity->GetMoveType() != MOVETYPE_VPHYSICS || pEntity->IsMarkedForDeletion() || pEntity->CollisionProp()->GetSolidFlags() != 0 )
 			continue;
 

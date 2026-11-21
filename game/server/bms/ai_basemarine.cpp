@@ -754,17 +754,12 @@ void CAI_BaseMarine::ChooseWeapon()
 	if ( IsCommander() || IsMedic() )
 		m_iszWeaponChoice = AllocPooledString( "weapon_mp5" );
 
-	if ( m_spawnEquipment != NULL_STRING )
-	{
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
-			m_iszWeaponChoice = m_spawnEquipment;
-
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
-			m_iszWeaponChoice = m_spawnEquipment;
-
-		if ( !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
-			m_iszWeaponChoice = m_spawnEquipment;
-	}
+	if ( !strcmp( STRING( m_spawnEquipment ), "weapon_mp5" ) )
+		m_iszWeaponChoice = m_spawnEquipment;
+	if ( !strcmp( STRING( m_spawnEquipment ), "weapon_shotgun" ) && !IsCommander() && !IsMedic() )
+		m_iszWeaponChoice = m_spawnEquipment;
+	if ( !strcmp( STRING( m_spawnEquipment ), "weapon_rpg" ) && IsGrenadier() && !IsCommander() && !IsMedic() )
+		m_iszWeaponChoice = m_spawnEquipment;
 
 	m_spawnEquipment = m_iszWeaponChoice;
 }
@@ -1188,11 +1183,11 @@ void CAI_BaseMarine::Spawn( void )
 
 	m_iTacticalVariant = TACTICAL_VARIANT_PRESSURE_ENEMY_UNTIL_CLOSE;
 
+	m_vecSuppressionPoint = vec3_invalid;
 	m_flNextSuppressionPointUpdate = 0;
 	m_iSuppressionLastResortFailedExecutionsCount = 0;
 	m_flNextCowardiceActTime = 0;
 	m_flNextCareAboutIncomingDangerTime = 0;
-	m_vecSuppressionPoint = vec3_invalid;
 	m_flStopAttackingTime = 0;
 
 	if ( m_iNumGrenades < 0 )
@@ -1240,12 +1235,17 @@ void CAI_BaseMarine::TaskFail( const char *pszGeneralFailText )
 //-----------------------------------------------------------------------------
 int CAI_BaseMarine::MeleeAttack1Conditions ( float flDot, float flDist )
 {
-	if ( flDist > 56 || flDot < 0.7933533f )
+	if ( flDist > 56 )
+	{
 		return COND_NONE;
+	}
+	else if ( flDot < 0.7933533f )
+	{
+		return COND_NONE;
+	}
 
 	// Check Z
-	if ( GetEnemy() )
-	if ( fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
+	if ( GetEnemy() && fabs(GetEnemy()->GetAbsOrigin().z - GetAbsOrigin().z) > 64 )
 		return COND_NONE;
 
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_UNKNOWN_22 )
@@ -1653,10 +1653,7 @@ int CAI_BaseMarine::SelectScheduleAttack()
 		CBaseEntity *pBlocker = GetEnemyOccluder();
 		if ( pBlocker && pBlocker->GetHealth() > 0 && OccupyStrategySlot( SQUAD_SLOT_ATTACK_OCCLUDER ) )
 		{
-			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
-				return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS;
-
-			return SCHED_SHOOT_ENEMY_COVER;
+			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS : SCHED_SHOOT_ENEMY_COVER;
 		}
 	}
 
@@ -1932,49 +1929,53 @@ bool CAI_BaseMarine::CanThrowGrenade( const Vector &vecTarget )
 
 bool CAI_BaseMarine::CheckCanAltFireTarget( const Vector &vecTarget )
 {
-	if ( IsValidPoint( vecTarget ) )
+	if ( !IsValidPoint( vecTarget ) )
 	{
-		float flDist = ( EyePosition() - vecTarget ).Length();
-		if ( flDist >= 256 && flDist <= 2048 )
-		{
-			if ( m_pSquad && m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
-			{
-				// Don't check again for a while.
-				m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-
-				// Tell my squad members to clear out so I can get a grenade in
-				CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
-				return false;
-			}
-
-			Vector vecSrc = EyePosition();
-			if ( GetActiveWeapon() )
-			{
-				GetActiveWeapon()->GetAttachment( "muzzle", vecSrc );
-			}
-
-			ConVarRef sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity" );
-			float flSpeed = npc_marines_detenator_mp5_airspeed.GetFloat();
-			float flGravity = UTIL_ScaleForGravity( sk_detenator_mp5_gravity.GetFloat() );
-			Vector vecMins = -Vector( 16, 16, 16 );
-			Vector vecMaxs = Vector( 16, 16, 16 );
-
-			Vector vecThrow = VecCheckThrow( this, vecSrc, vecTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
-			if ( vecThrow.IsZero() )
-			{
-				m_vecAlternativeFireTarget = vec3_invalid;
-				m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-				return false;
-			}
-
-			m_vecAlternativeFireTarget = vecTarget;
-			m_flNextGrenadeCheck = gpGlobals->curtime + 0.25f;
-			return true;
-		}
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
 	}
 
-	m_flNextGrenadeCheck = gpGlobals->curtime + 1;
-	return false;
+	float flDist = ( EyePosition() - vecTarget ).Length();
+	if ( flDist > 2048 || flDist < 256 )
+	{
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
+	}
+
+	if ( m_pSquad )
+	if ( m_pSquad->SquadMemberInRange( vecTarget, 320 ) )
+	{
+		// Don't check again for a while.
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+
+		// Tell my squad members to clear out so I can get a grenade in
+		CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_COMBINE_ONLY, vecTarget, 320, 0.125 );
+		return false;
+	}
+
+	Vector vecSrc = EyePosition();
+	if ( GetActiveWeapon() )
+	{
+		GetActiveWeapon()->GetAttachment( "muzzle", vecSrc );
+	}
+
+	ConVarRef sk_detenator_mp5_gravity( "sk_detenator_mp5_gravity" );
+	float flSpeed = npc_marines_detenator_mp5_airspeed.GetFloat();
+	float flGravity = UTIL_ScaleForGravity( sk_detenator_mp5_gravity.GetFloat() );
+	Vector vecMins = -Vector( 16, 16, 16 );
+	Vector vecMaxs = Vector( 16, 16, 16 );
+
+	Vector vecThrow = VecCheckThrow( this, vecSrc, vecTarget, flSpeed, flGravity, &vecMins, &vecMaxs );
+	if ( vecThrow.IsZero() )
+	{
+		m_vecAlternativeFireTarget = vec3_invalid;
+		m_flNextGrenadeCheck = gpGlobals->curtime + 1;
+		return false;
+	}
+
+	m_vecAlternativeFireTarget = vecTarget;
+	m_flNextGrenadeCheck = gpGlobals->curtime + 0.25f;
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -2351,8 +2352,8 @@ int CAI_BaseMarine::SelectSchedule( void )
 			{
 				if ( FVisible( m_hForcedGrenadeTarget ) )
 				{
-					m_hForcedGrenadeTarget = NULL;
 					m_vecAlternativeFireTarget = vecTarget;
+					m_hForcedGrenadeTarget = NULL;
 					return SCHED_MARINE_AR2_ALTFIRE;
 				}
 			}
@@ -2417,7 +2418,7 @@ int CAI_BaseMarine::SelectSchedule( void )
 				Assert( pSound != NULL );
 				if ( pSound)
 				{
-					if ( ( pSound->m_iType & ( SOUND_DANGER | SOUND_CONTEXT_EXCLUDE_COMBINE ) ) == SOUND_DANGER )
+					if ( ( pSound->m_iType & SOUND_DANGER ) && !( pSound->m_iType & SOUND_CONTEXT_EXCLUDE_COMBINE ) )
 					{
 						// I hear something dangerous, probably need to take cover.
 						// dangerous sound nearby!, call it out
@@ -2462,58 +2463,58 @@ int CAI_BaseMarine::SelectSchedule( void )
 		{
 			return BaseClass::SelectSchedule();
 		}
+	}
 
-		switch	( m_NPCState )
+	switch	( m_NPCState )
+	{
+	case NPC_STATE_IDLE:
 		{
-		case NPC_STATE_IDLE:
+			if ( m_bShouldPatrol )
+				return SCHED_MARINE_PATROL;
+		}
+		// NOTE: Fall through!
+
+	case NPC_STATE_ALERT:
+		{
+			if( HasCondition(COND_LIGHT_DAMAGE) || HasCondition(COND_HEAVY_DAMAGE) )
 			{
-				if ( m_bShouldPatrol )
+				AI_EnemyInfo_t *pDanger = GetEnemies()->GetDangerMemory();
+				if( pDanger && FInViewCone(pDanger->vLastKnownLocation) && !BaseClass::FVisible(pDanger->vLastKnownLocation) )
+				{
+					// I've been hurt, I'm facing the danger, but I don't see it, so move from this position.
+					return SCHED_TAKE_COVER_FROM_ORIGIN;
+				}
+			}
+
+			if( HasCondition( COND_HEAR_COMBAT ) )
+			{
+				CSound *pSound = GetBestSound();
+
+				if( pSound && pSound->IsSoundType( SOUND_COMBAT ) )
+				{
+					if( m_pSquad && m_pSquad->GetSquadMemberNearestTo( pSound->GetSoundReactOrigin() ) == this && OccupyStrategySlot( SQUAD_SLOT_INVESTIGATE_SOUND ) )
+					{
+						return SCHED_INVESTIGATE_SOUND;
+					}
+				}
+			}
+
+			// Don't patrol if I'm in the middle of an assault, because I'll never return to the assault. 
+			if ( !m_AssaultBehavior.HasAssaultCue() )
+			{
+				if( m_bShouldPatrol || HasCondition( COND_MARINE_SHOULD_PATROL ) )
 					return SCHED_MARINE_PATROL;
 			}
-			// NOTE: Fall through!
-
-		case NPC_STATE_ALERT:
-			{
-				if( HasCondition(COND_LIGHT_DAMAGE) || HasCondition(COND_HEAVY_DAMAGE) )
-				{
-					AI_EnemyInfo_t *pDanger = GetEnemies()->GetDangerMemory();
-					if( pDanger && FInViewCone(pDanger->vLastKnownLocation) && !BaseClass::FVisible(pDanger->vLastKnownLocation) )
-					{
-						// I've been hurt, I'm facing the danger, but I don't see it, so move from this position.
-						return SCHED_TAKE_COVER_FROM_ORIGIN;
-					}
-				}
-
-				if( HasCondition( COND_HEAR_COMBAT ) )
-				{
-					CSound *pSound = GetBestSound();
-
-					if( pSound && pSound->IsSoundType( SOUND_COMBAT ) )
-					{
-						if( m_pSquad && m_pSquad->GetSquadMemberNearestTo( pSound->GetSoundReactOrigin() ) == this && OccupyStrategySlot( SQUAD_SLOT_INVESTIGATE_SOUND ) )
-						{
-							return SCHED_INVESTIGATE_SOUND;
-						}
-					}
-				}
-
-				// Don't patrol if I'm in the middle of an assault, because I'll never return to the assault. 
-				if ( !m_AssaultBehavior.HasAssaultCue() )
-				{
-					if( m_bShouldPatrol || HasCondition( COND_MARINE_SHOULD_PATROL ) )
-						return SCHED_MARINE_PATROL;
-				}
-			}
-			break;
-
-		case NPC_STATE_COMBAT:
-			{
-				int nSched = SelectCombatSchedule();
-				if ( nSched != SCHED_NONE )
-					return nSched;
-			}
-			break;
 		}
+		break;
+
+	case NPC_STATE_COMBAT:
+		{
+			int nSched = SelectCombatSchedule();
+			if ( nSched != SCHED_NONE )
+				return nSched;
+		}
+		break;
 	}
 
 	// no special cases here, call the base class
@@ -3492,6 +3493,10 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 		}
 		break;
 
+	case TASK_FIND_COVER_FROM_ENEMY:
+		BaseClass::RunTask( pTask );
+		break;
+
 	case TASK_MOVE_AWAY_PATH:
 		CAI_BaseHumanoid::RunTask( pTask );
 		break;
@@ -3524,41 +3529,40 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 			}
 
 			float flRadius = RandomFloat( 192.0f, 320.0f );
-			Vector vecCenter = ( pEnemy->EyePosition() + pEnemy->GetAbsOrigin() ) * 0.5f;
+			Vector vecCenter = ( pEnemy->GetAbsOrigin() + pEnemy->EyePosition() ) * 0.5f;
 
+			CAI_Node **ppNodes = g_pBigAINet->AccessNodes();
 			CNodeListFilterSimple filter( vecCenter );
-
-
 
 			AI_NearNode_t nodes[16];
 			CNodeList list( nodes, ARRAYSIZE( nodes ) );
 			g_pBigAINet->ListNodesInBox( list, ARRAYSIZE( nodes ), vecCenter - Vector( flRadius, flRadius, 96.0f ), vecCenter + Vector( flRadius, flRadius, 96.0f ), &filter );
 
-			CUtlVector<Vector> candidates( 0, ARRAYSIZE( nodes ) );
-			while ( list.Count() )
+			CUtlVector<Vector> candidates;
+			candidates.EnsureCapacity( ARRAYSIZE( nodes ) );
+			for ( ; list.Count(); list.RemoveAtHead() )
 			{
-				Vector vecNode = g_pBigAINet->GetNode( list.ElementAtHead().nodeIndex )->GetPosition( GetHullType() );
+				Vector vecNode = ppNodes[ list.ElementAtHead().nodeIndex ]->GetPosition( GetHullType() );
 
 				trace_t tr;
 				AI_TraceLine( EyePosition(), vecNode, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
-				if ( tr.fraction == 1.0f )
-				{
-					AI_TraceLine( vecCenter, vecNode, MASK_SHOT, pEnemy, COLLISION_GROUP_NONE, &tr );
-					if ( tr.fraction == 1.0f )
-					{
-						candidates.AddToTail( vecNode );
-					}
-				}
+				if ( tr.fraction != 1.0f )
+					continue;
 
-				list.RemoveAtHead();
+				AI_TraceLine( vecCenter, vecNode, MASK_SHOT, pEnemy, COLLISION_GROUP_NONE, &tr );
+				if ( tr.fraction != 1.0f )
+					continue;
+
+				candidates.AddToTail( vecNode );
 			}
 
 			if ( candidates.Count() )
 			{
-				int iCandidate = (int)floorf( sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
+				float flIdx = sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f;
+				int iCandidate = (int)floorf( flIdx );
 				Vector vecCandidate = candidates[iCandidate];
 
-				float flFraction = Clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
+				float flFraction = Clamp( vecCenter.DistTo( EyePosition() ) / flRadius * 0.5f, 0.0f, 1.0f );
 				m_vecSuppressionPoint = vecCenter + ( vecCandidate - vecCenter ) * flFraction;
 			}
 		}
@@ -3644,12 +3648,8 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
-		if ( pEnemy && ( EyePosition() - pEnemy->EyePosition() ).LengthSqr() < Square( 256.0f ) )
-		{
-			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2;
-		}
-
-		return ( Activity )ACT_COMBINE_THROW_GRENADE;
+		bool bClose = pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < 256.0f * 256.0f;
+		return bClose ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{

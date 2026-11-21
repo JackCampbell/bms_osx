@@ -11,15 +11,11 @@
 #endif
 
 #include "isaverestore.h"
-#include "tier1/utlmap.h"
+#include "tier1/utldict.h"
 
 class CBehaviorTreeNodeSafePointerSaveRestoreOperations : public CDefSaveRestoreOps
 {
 public:
-	CBehaviorTreeNodeSafePointerSaveRestoreOperations()
-	{
-		m_Factories.SetLessFunc( CaselessStringLessThan );
-	}
 	~CBehaviorTreeNodeSafePointerSaveRestoreOperations();
 
 	virtual void Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave );
@@ -32,7 +28,7 @@ public:
 	void InstallFactory( const BehaviorTreeNodeFactory_t &factory, const char *pszName );
 
 private:
-	CUtlMap< const char *, BehaviorTreeNodeFactory_t, unsigned short > m_Factories;
+	CUtlDict< BehaviorTreeNodeFactory_t, unsigned short > m_Factories;
 };
 
 CBehaviorTreeNodeSafePointerSaveRestoreOperations *BehaviorTreeNodeSafePointerSaveRestoreOperations();
