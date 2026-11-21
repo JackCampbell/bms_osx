@@ -29,17 +29,10 @@ class CCharacterModel
 public:
 	CCharacterModel( KeyValues *pKv ) : m_pKv( pKv )
 	{
-		if ( !m_pKv )
-			return;
-
-		for ( KeyValues *pSub = m_pKv->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextKey() )
-		{
-			if ( !V_strcmp( pSub->GetName(), "preview" ) )
-			{
-				m_pPreview = pSub;
-			}
-		}
+		FindPreview();
 	}
+
+	void FindPreview();
 
 	const char *GetName() { return m_pKv ? m_pKv->GetName() : "mp_scientist_hev"; }
 	const char *GetModel() { return m_pKv ? m_pKv->GetString( "model", "models/error.mdl" ) : "models/error.mdl"; }

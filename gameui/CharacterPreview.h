@@ -54,7 +54,9 @@ private:
 	virtual void PrePaint3D( IMatRenderContext *pRenderContext );
 
 	void UpdateCamera();
+#ifndef _MSC_VER
 	void UpdateLayer();
+#endif
 	void UpdateMaterialColors();
 
 	CCameraTween *m_pCameraTween;

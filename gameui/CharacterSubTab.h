@@ -22,7 +22,7 @@ class CCharacterSubTab : public vgui::PropertyPage
 	DECLARE_CLASS_SIMPLE( CCharacterSubTab, vgui::PropertyPage );
 
 public:
-	CCharacterSubTab( vgui::Panel *parent ) : BaseClass( parent, NULL ) {}
+	CCharacterSubTab( vgui::Panel *parent, const char *panelName = NULL ) : BaseClass( parent, panelName ) {}
 
 	virtual bool HasUserConfigSettings() { return true; }
 
