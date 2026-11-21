@@ -131,7 +131,9 @@ public:
 	void InputPush( inputdata_t &inputdata );
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[1172 - sizeof( CBaseTrigger )];
+#endif
 	EHANDLE	m_hGargantua;	// 0x494
 	float	m_flPushTime;	// 0x498 (unsaved)
 	// sizeof 1180 (0x49c)
@@ -260,16 +262,21 @@ float CNPC_Gargantua::GetIdealSpeed() const
 
 void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->Event() == AE_GARG_PUSH_TRIGGER )
+	int nEvent = pEvent->Event();
+
+	if ( nEvent == AE_GARG_PUSH_TRIGGER )
 	{
-		if ( m_hTriggerPush && pEvent->options && pEvent->options[0] )
+		if ( m_hTriggerPush )
 		{
-			variant_t value;
-			value.SetFloat( atof( pEvent->options ) );
-			m_hTriggerPush->AcceptInput( "Push", this, this, value, 0 );
+			if ( pEvent->options && pEvent->options[0] )
+			{
+				variant_t value;
+				value.SetFloat( atof( pEvent->options ) );
+				m_hTriggerPush->AcceptInput( "Push", this, this, value, 0 );
+			}
 		}
 	}
-	else if ( pEvent->Event() == AE_SCREEN_SHAKE )
+	else if ( nEvent == AE_SCREEN_SHAKE )
 	{
 		char token[256];
 		const char *p = pEvent->options;
@@ -296,7 +303,7 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 
 		UTIL_ScreenShake( GetAbsOrigin(), flAmplitude, flFrequency, flDuration, flRadius, SHAKE_START );
 	}
-	else if ( pEvent->Event() == AE_GARG_FLAME_LEFT )
+	else if ( nEvent == AE_GARG_FLAME_LEFT )
 	{
 		if ( !m_hFlameLeft )
 			m_hFlameLeft = CreateFlameEntity( "fireL" );
@@ -306,7 +313,7 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 		if ( m_hFlameLeft )
 			m_hFlameLeft->AcceptInput( "SetLife", this, this, value, 0 );
 	}
-	else if ( pEvent->Event() == AE_GARG_FLAME_RIGHT )
+	else if ( nEvent == AE_GARG_FLAME_RIGHT )
 	{
 		if ( !m_hFlameRight )
 			m_hFlameRight = CreateFlameEntity( "fireR" );
@@ -316,35 +323,35 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 		if ( m_hFlameRight )
 			m_hFlameRight->AcceptInput( "SetLife", this, this, value, 0 );
 	}
-	else if ( pEvent->Event() == AE_MELEE_ATTACK_LEFT )
+	else if ( nEvent == AE_MELEE_ATTACK_LEFT )
 	{
 		m_flNextAttack = gpGlobals->curtime + 0.5f;
 		MeleeAttack( false );
 	}
-	else if ( pEvent->Event() == AE_MELEE_ATTACK_RIGHT )
+	else if ( nEvent == AE_MELEE_ATTACK_RIGHT )
 	{
 		m_flNextAttack = gpGlobals->curtime + 0.5f;
 		MeleeAttack( true );
 	}
-	else if ( pEvent->Event() == GARG_AE_LEFT_FOOT )
+	else if ( nEvent == GARG_AE_LEFT_FOOT )
 	{
 		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
 
 		if ( m_NPCState == NPC_STATE_COMBAT )
 			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
 	}
-	else if ( pEvent->Event() == GARG_AE_RIGHT_FOOT )
+	else if ( nEvent == GARG_AE_RIGHT_FOOT )
 	{
 		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
 
 		if ( m_NPCState == NPC_STATE_COMBAT )
 			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
 	}
-	else if ( pEvent->Event() == AE_GARG_SCREENSHAKE )
+	else if ( nEvent == AE_GARG_SCREENSHAKE )
 	{
 		UTIL_ScreenShake( WorldSpaceCenter(), 4.0f, 4.0f, 1.0f, 5000.0f, SHAKE_START );
 	}
-	else if ( pEvent->Event() == AE_GARG_REMOVE )
+	else if ( nEvent == AE_GARG_REMOVE )
 	{
 		CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth() + 1337, DMG_BLAST | DMG_ALWAYSGIB );
 

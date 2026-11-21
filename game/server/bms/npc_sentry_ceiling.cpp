@@ -219,22 +219,6 @@ void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_DIE:
-	case TASK_WAIT_INDEFINITE:
-	case TASK_SENTRY_RETRACT:
-		if ( m_hLight )
-		{
-			inputdata_t inputdata;
-			m_hLight->InputTurnOff( inputdata );
-		}
-		if ( m_hBeamGlow )
-			m_hBeamGlow->SetBrightness( 0, 0.2f );
-		if ( m_hBeam )
-			m_hBeam->SetBrightness( 0 );
-		if ( m_hBeamEnd )
-			m_hBeamEnd->SetBrightness( 0 );
-		break;
-
 	case TASK_SENTRY_DEPLOY:
 		if ( m_hLight )
 		{
@@ -251,6 +235,22 @@ void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
 			m_hBeam->SetBrightness( 255 );
 		if ( m_hBeamEnd )
 			m_hBeamEnd->SetBrightness( 255 );
+		break;
+
+	case TASK_DIE:
+	case TASK_WAIT_INDEFINITE:
+	case TASK_SENTRY_RETRACT:
+		if ( m_hLight )
+		{
+			inputdata_t inputdata;
+			m_hLight->InputTurnOff( inputdata );
+		}
+		if ( m_hBeamGlow )
+			m_hBeamGlow->SetBrightness( 0, 0.2f );
+		if ( m_hBeam )
+			m_hBeam->SetBrightness( 0 );
+		if ( m_hBeamEnd )
+			m_hBeamEnd->SetBrightness( 0 );
 		break;
 	}
 

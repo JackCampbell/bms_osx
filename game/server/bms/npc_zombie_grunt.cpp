@@ -96,17 +96,16 @@ int CNPC_Zombie_Grunt::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( inputInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_zombie_grunt_357_dmg_scale.GetFloat() );
-		}
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_zombie_grunt_buckshot_dmg_scale.GetFloat() );
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_zombie_grunt_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_zombie_grunt_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_zombie_grunt_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_zombie_grunt_357_dmg_scale.GetFloat() );
 		}
 	}
 

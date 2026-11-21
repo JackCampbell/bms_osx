@@ -526,6 +526,7 @@ bool CNPC_Xort::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector &
 		{
 			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
 		}
+		return false;
 	}
 	else if ( bSetConditions )
 	{
@@ -2636,6 +2637,9 @@ int CNPC_Xort::SelectCombatSchedule( void )
 
 	switch ( m_nXortState )
 	{
+	case XORT_STATE_POSSESSED:
+		return SelectCombatScheduleEvilPossessed();
+
 	case XORT_STATE_EVIL:
 		if ( m_nFearLevel < 0 )
 			return SelectCombatScheduleEvil_Brave();
@@ -2644,9 +2648,6 @@ int CNPC_Xort::SelectCombatSchedule( void )
 			return SelectCombatScheduleEvil_Afraid();
 
 		return SelectCombatScheduleEvil();
-
-	case XORT_STATE_POSSESSED:
-		return SelectCombatScheduleEvilPossessed();
 	}
 
 	return SelectCombatScheduleNeutral();

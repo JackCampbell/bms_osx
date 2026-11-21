@@ -453,50 +453,52 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 {
 	VPROF_BUDGET( "CNPCXenTree::RunTask", VPROF_BUDGETGROUP_NPCS );
 
-	bool bTaskComplete = false;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_HACKTREE_PLAY_IDLE:
-	case TASK_HACKTREE_PLAY_ATTACK:
-	case TASK_HACKTREE_PLAY_FLINCH:
-	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
-	case TASK_HACKTREE_PLAY_RETRACT:
-	case TASK_HACKTREE_PLAY_ANNOYED:
 		if ( IsActivityFinished() )
-		{
-			bTaskComplete = true;
-		}
-		break;
-
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_ATTACK:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_FLINCH:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
 	case TASK_HACKTREE_PLAY_IDLE_TO_RETRACT:
 		if ( IsActivityFinished() )
 		{
 			m_iRetractState = HACKTREE_STATE_RETRACTED;
-			bTaskComplete = true;
+			TaskComplete();
 		}
-		break;
-
+		return;
+	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_RETRACT:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_ANNOYED:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
 	case TASK_HACKTREE_WAIT_RETRACT:
 		if ( gpGlobals->curtime > m_flWakeTime )
 		{
 			m_iRetractState = HACKTREE_STATE_COMING_OUT;
-			bTaskComplete = true;
+			TaskComplete();
 		}
-		break;
-
+		return;
 	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
-		bTaskComplete = true;
-		break;
-
+		TaskComplete();
+		return;
 	default:
 		BaseClass::RunTask( pTask );
 		break;
-	}
-
-	if ( bTaskComplete )
-	{
-		TaskComplete();
 	}
 }
 

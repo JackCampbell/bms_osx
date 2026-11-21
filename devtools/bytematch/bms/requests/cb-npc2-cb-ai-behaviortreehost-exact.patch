@@ -1,0 +1,342 @@
+--- a/game/server/bms/ai_behaviortreehost.h
++++ b/game/server/bms/ai_behaviortreehost.h
+@@ -84,6 +84,15 @@
+ 	string_t		GetMainBehaviorTreeName() const;
+ 	string_t		GetAssaultBehaviorTreeName() const;
+ 	void			SwitchToSecondaryBehaviorTreeScript( KeyValues *pKeyValues );
++	void			SwitchToSecondaryBehaviorTreeScript( const char *pszFile )
++	{
++		KeyValues *pKeyValues = new KeyValues( pszFile );
++		if ( pKeyValues->LoadFromFile( filesystem, pszFile, "GAME" ) )
++		{
++			SwitchToSecondaryBehaviorTreeScript( pKeyValues );
++		}
++		pKeyValues->deleteThis();
++	}
+ 	static int		GetTaskID( const char *pszTaskName );
+ 	virtual void	StartTask( const Task_t *pTask );
+ 
+@@ -91,10 +100,7 @@
+ 
+ 	virtual const Task_t *GetTask( void )
+ 	{
+-		if ( !m_bScriptedScheduleOverride )
+-			return &m_savedWrappedTask;
+-
+-		return BaseClass::GetTask();
++		return m_bScriptedScheduleOverride ? BaseClass::GetTask() : &m_savedWrappedTask;
+ 	}
+ 
+ 	virtual void	TaskFail( AI_TaskFailureCode_t code )
+@@ -168,8 +174,8 @@
+ 	{
+ 		Task_t task = { iTaskId, flTaskData };
+ 		m_iSavedTaskStatus = BEHAVIOR_RUNNING;
++		m_flTimeTaskStarted = gpGlobals->curtime;
+ 		m_savedWrappedTask = task;
+-		m_flTimeTaskStarted = gpGlobals->curtime;
+ 		ClearCondition( COND_TASK_FAILED );
+ 		this->SetTaskStatus( TASKSTATUS_RUN_MOVE_AND_TASK );
+ 
+@@ -284,109 +290,154 @@
+ template < class BASE_NPC >
+ void CAI_BehaviorTreeHost<BASE_NPC>::StartTask( const Task_t *pTask )
+ {
+-	bool bResult = false;
+-
+ 	switch ( pTask->iTask )
+ 	{
+ 	case TASK_CHECK_HAS_CONDITION:
+-		bResult = HasCondition( (int)pTask->flTaskData, true ) || HasCondition( (int)pTask->flTaskData, false );
++		{
++			int iCondition = (int)pTask->flTaskData;
++			if ( HasCondition( iCondition, true ) || HasCondition( iCondition, false ) )
++				TaskComplete();
++			else
++				TaskFail( NO_TASK_FAILURE );
++		}
+ 		break;
+ 
+ 	case TASK_SET_CONDITION:
+ 		SetCondition( (int)pTask->flTaskData );
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_CLEAR_CONDITION:
+ 		ClearCondition( (int)pTask->flTaskData );
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_CHECK_HAS_MEMORY:
+-		bResult = this->HasMemory( (int)pTask->flTaskData );
++		if ( this->HasMemory( (int)pTask->flTaskData ) )
++			TaskComplete();
++		else
++			TaskFail( NO_TASK_FAILURE );
+ 		break;
+ 
+ 	case TASK_CHECK_HAS_SECONDARY_MEMORY:
+-		bResult = ( m_iSecondaryMemory & ( 1 << (int)pTask->flTaskData ) ) != 0;
++		{
++			int iMask = 1 << (int)pTask->flTaskData;
++			if ( ( m_iSecondaryMemory & iMask ) != 0 )
++				TaskComplete();
++			else
++				TaskFail( NO_TASK_FAILURE );
++		}
+ 		break;
+ 
+ 	case TASK_REMEMBER_SECONDARY:
+ 		m_iSecondaryMemory |= ( 1 << (int)pTask->flTaskData );
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_FORGET_SECONDARY:
+ 		m_iSecondaryMemory &= ~( 1 << (int)pTask->flTaskData );
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_RANDOM_CHANCE:
+-		bResult = RandomFloat( 0.0f, 1.0f ) <= pTask->flTaskData;
++		if ( RandomFloat( 0.0f, 1.0f ) <= pTask->flTaskData )
++			TaskComplete();
++		else
++			TaskFail( NO_TASK_FAILURE );
+ 		break;
+ 
+ 	case TASK_RESET_TO_MAIN_BEHAVIOR_TREE:
+ 		m_bScriptedOverride = false;
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_CHECK_IS_ASSAULTING:
+-		bResult = m_hRallyPoint || m_hAssaultPoint;
++		if ( m_hRallyPoint || m_hAssaultPoint )
++			TaskComplete();
++		else
++			TaskFail( NO_TASK_FAILURE );
+ 		break;
+ 
+ 	case TASK_GET_PATH_TO_RALLY_POINT:
+-		bResult = GetPathToCustomGoalEntity( m_hRallyPoint );
++		if ( GetPathToCustomGoalEntity( m_hRallyPoint ) )
++			TaskComplete();
++		else
++			TaskFail( NO_TASK_FAILURE );
+ 		break;
+ 
+ 	case TASK_HIT_RALLY_POINT:
+ 		if ( m_hRallyPoint )
+ 		{
+-			this->SpeakSentence( ASSAULT_SENTENCE_HIT_RALLY_POINT );
++			// Retail passes 1000 / 1001 (stock SENTENCE_BASE_BEHAVIOR_INDEX before standoff's 1300 offset)
++			this->SpeakSentence( 1000 );
+ 			m_hRallyPoint->m_OnArrival.FireOutput( this, m_hRallyPoint );
+ 			TaskComplete();
+-			return;
++		}
++		else
++		{
++			TaskFail( NO_TASK_FAILURE );
+ 		}
+ 		break;
+ 
+ 	case TASK_WAIT_FOR_RALLY_POINT_DELAY:
+ 		if ( m_hRallyPoint )
+ 		{
+-			Task_t task = { TASK_WAIT, m_hRallyPoint->m_flAssaultDelay };
++			Task_t task;
++			task.iTask = TASK_WAIT;
++			task.flTaskData = m_hRallyPoint->m_flAssaultDelay;
+ 			StartTask( &task );
+-			return;
++		}
++		else
++		{
++			TaskFail( NO_TASK_FAILURE );
+ 		}
+ 		break;
+ 
+ 	case TASK_TRAVERSE_RALLY_POINT:
+ 		if ( m_hRallyPoint )
+ 		{
+-			CBaseEntity *pAssaultEnt = gEntList.FindEntityByName( NULL, m_hRallyPoint->m_AssaultPointName );
++			CBaseEntity *pAssaultEnt = gEntList.FindEntityByName( NULL, STRING( m_hRallyPoint->m_AssaultPointName ) );
+ 			m_hAssaultPoint = dynamic_cast<CAssaultPoint *>( pAssaultEnt );
+ 			m_hRallyPoint = NULL;
+ 			TaskComplete();
+-			return;
++		}
++		else
++		{
++			TaskFail( NO_TASK_FAILURE );
+ 		}
+ 		break;
+ 
+ 	case TASK_GET_PATH_TO_ASSAULT_POINT:
+-		bResult = GetPathToCustomGoalEntity( m_hAssaultPoint );
++		if ( GetPathToCustomGoalEntity( m_hAssaultPoint ) )
++			TaskComplete();
++		else
++			TaskFail( NO_TASK_FAILURE );
+ 		break;
+ 
+ 	case TASK_HIT_ASSAULT_POINT:
+ 		if ( m_hAssaultPoint )
+ 		{
+-			this->SpeakSentence( ASSAULT_SENTENCE_HIT_ASSAULT_POINT );
++			this->SpeakSentence( 1001 );
+ 			m_hAssaultPoint->m_OnArrival.FireOutput( this, m_hAssaultPoint );
+ 			TaskComplete();
+-			return;
++		}
++		else
++		{
++			TaskFail( NO_TASK_FAILURE );
+ 		}
+ 		break;
+ 
+ 	case TASK_WAIT_FOR_ASSAULT_POINT_TIMEOUT:
+ 		if ( m_hAssaultPoint )
+ 		{
+-			Task_t task = { TASK_WAIT, m_hAssaultPoint->m_flAssaultTimeout };
++			Task_t task;
++			task.iTask = TASK_WAIT;
++			task.flTaskData = m_hAssaultPoint->m_flAssaultTimeout;
+ 			StartTask( &task );
+-			return;
++		}
++		else
++		{
++			TaskFail( NO_TASK_FAILURE );
+ 		}
+ 		break;
+ 
+@@ -395,11 +446,14 @@
+ 		{
+ 			if ( !m_hAssaultPoint->m_bNeverTimeout )
+ 			{
+-				CBaseEntity *pNextEnt = gEntList.FindEntityByName( NULL, m_hAssaultPoint->m_NextAssaultPointName );
++				CBaseEntity *pNextEnt = gEntList.FindEntityByName( NULL, STRING( m_hAssaultPoint->m_NextAssaultPointName ) );
+ 				m_hAssaultPoint = dynamic_cast<CAssaultPoint *>( pNextEnt );
+ 			}
+ 			TaskComplete();
+-			return;
++		}
++		else
++		{
++			TaskFail( NO_TASK_FAILURE );
+ 		}
+ 		break;
+ 
+@@ -409,37 +463,39 @@
+ 			CBaseEntity *pControlPoint = m_controlPointsList[ RandomInt( 0, m_controlPointsList.Count() - 1 ) ];
+ 			if ( pControlPoint )
+ 			{
+-				bResult = GetPathToCustomGoalEntity( pControlPoint );
++				if ( GetPathToCustomGoalEntity( pControlPoint ) )
++					TaskComplete();
++				else
++					TaskFail( NO_TASK_FAILURE );
++				break;
+ 			}
+ 		}
++		TaskFail( NO_TASK_FAILURE );
+ 		break;
+ 
+ 	case TASK_CAPABILITIES_ADD:
+ 		this->CapabilitiesAdd( (int)pTask->flTaskData );
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_CAPABILITIES_REMOVE:
+ 		this->CapabilitiesRemove( (int)pTask->flTaskData );
+ 		TaskComplete();
+-		return;
++		break;
+ 
+ 	case TASK_CAPABILITIES_CHECK_HAVE:
+-		bResult = ( this->CapabilitiesGet() & (int)pTask->flTaskData ) != 0;
++		{
++			int iCap = (int)pTask->flTaskData;
++			if ( this->CapabilitiesGet() & iCap )
++				TaskComplete();
++			else
++				TaskFail( NO_TASK_FAILURE );
++		}
+ 		break;
+ 
+ 	default:
+ 		BaseClass::StartTask( pTask );
+-		return;
+-	}
+-
+-	if ( bResult )
+-	{
+-		TaskComplete();
+-	}
+-	else
+-	{
+-		TaskFail( NO_TASK_FAILURE );
++		break;
+ 	}
+ }
+ 
+@@ -908,7 +964,7 @@
+ 		return;
+ 
+ 	CBaseEntity *pControlPoint = NULL;
+-	while ( ( pControlPoint = gEntList.FindEntityByName( pControlPoint, STRING( inputdata.value.StringID() ), this, inputdata.pActivator, inputdata.pCaller ) ) != NULL )
++	while ( ( pControlPoint = gEntList.FindEntityByName( pControlPoint, inputdata.value.StringID(), this, inputdata.pActivator, inputdata.pCaller ) ) != NULL )
+ 	{
+ 		m_controlPointsList.AddToTail( pControlPoint );
+ 	}
+@@ -1008,37 +1064,20 @@
+ 	if ( !m_bScheduledFollowPath && !m_bScheduledMoveToGoalEntity )
+ 		return;
+ 
+-	KeyValues *pKeyValues;
+-	const char *pszFile;
+-
+ 	switch ( interrupt )
+ 	{
+ 	case GENERAL_INTERRUPTABILITY:
+-		pszFile = "ai/shared/scripted_walk_general.txt";
+-		pKeyValues = new KeyValues( pszFile );
++		SwitchToSecondaryBehaviorTreeScript( "ai/shared/scripted_walk_general.txt" );
+ 		break;
+ 
+ 	case DAMAGEORDEATH_INTERRUPTABILITY:
+-		pszFile = "ai/shared/scripted_walk_damage.txt";
+-		pKeyValues = new KeyValues( pszFile );
++		SwitchToSecondaryBehaviorTreeScript( "ai/shared/scripted_walk_damage.txt" );
+ 		break;
+ 
+ 	case DEATH_INTERRUPTABILITY:
+-		pszFile = "ai/shared/scripted_walk_death.txt";
+-		pKeyValues = new KeyValues( pszFile );
+-		break;
+-
+-	default:
+-		m_bScheduledFollowPath = false;
+-		m_bScheduledMoveToGoalEntity = false;
+-		return;
+-	}
+-
+-	if ( pKeyValues->LoadFromFile( filesystem, pszFile, "GAME" ) )
+-	{
+-		SwitchToSecondaryBehaviorTreeScript( pKeyValues );
+-	}
+-	pKeyValues->deleteThis();
++		SwitchToSecondaryBehaviorTreeScript( "ai/shared/scripted_walk_death.txt" );
++		break;
++	}
+ 
+ 	m_bScheduledFollowPath = false;
+ 	m_bScheduledMoveToGoalEntity = false;

@@ -12,11 +12,13 @@
 #include "ai_behavior_standoff.h"
 #include "SpriteTrail.h"
 #include "ai_route.h"
+#include "ai_senses.h"
 #include "ai_tacticalservices.h"
 #include "ai_hint.h"
 #include "te_effect_dispatch.h"
 #include "npcevent.h"
 #include "bms_shareddefs.h"
+#include "ai_behavior_actbusy.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -196,9 +198,9 @@ int CAI_AssassinMotor::MoveJumpExecute()
 	{
 		SetActivity( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE );
 
-		float flGlideTime = m_flJumpTime - GetOuter()->SequenceDuration( GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP ) );
-		float flGlideDuration = GetOuter()->SequenceDuration( GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE ) );
-		float flLoops = rint( fabs( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() );
+		float flGlideTime = m_flJumpTime - GetOuter()->SequenceDuration( GetOuter()->GetModelPtr(), GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP ) );
+		float flGlideDuration = GetOuter()->SequenceDuration( GetOuter()->GetModelPtr(), GetOuter()->SelectWeightedSequence( (Activity)ACT_ASSASSIN_FLIP_PISTOL_GLIDE ) );
+		float flLoops = floorf( fabsf( flGlideTime * m_vecJumpVelocity.z ) / sk_human_assassin_flip_hratio.GetFloat() );
 		if ( flLoops <= 1.0f )
 			flLoops = 1.0f;
 
@@ -270,7 +272,7 @@ void CNPC_Human_Assassin::Spawn()
 
 	NPCInit();
 
-	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 )
+	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 )
 	{
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( 0 );
@@ -639,7 +641,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 		{
 			BaseClass::StartTask( pTask );
 
-			float flDecloakTime = SequenceDuration( GetSequence() ) * sk_human_assassin_decloak_melee.GetFloat();
+			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetModelPtr(), GetSequence() );
 			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
 			{
 				EntityMessageBegin( this, true );

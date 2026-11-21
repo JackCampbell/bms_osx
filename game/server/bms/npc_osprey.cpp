@@ -49,6 +49,8 @@ class CGruntList
 public:
 	DECLARE_SIMPLE_DATADESC();
 
+	CGruntList() : sTemplateData( NULL_STRING ), sTemplateName( NULL_STRING ) {}
+
 	CHandle<CAI_BaseNPC>	Entity;
 	string_t	sTemplateData;
 	string_t	sTemplateName;
@@ -486,8 +488,8 @@ void CNPC_Osprey::SetPoses( const float &flInterval )
 	float flRoll = SimpleSplineRemapVal( GetLocalAngularVelocity().z, -25, 25, 10, -10 );
 	float flClimb = SimpleSplineRemapVal( GetAbsVelocity().z, -50, 50, 15, -15 );
 
-	float flWingFlapR = RemapVal( flRoll + flClimb + 25.0f + OspreySinWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
-	float flWingFlapL = RemapVal( flClimb + 25.0f - flRoll + OspreyCosWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
+	float flWingFlapR = RemapVal( flRoll + flClimb + OspreySinWave( 4.0f, 1.5f ), -25, 25, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
+	float flWingFlapL = RemapVal( flClimb - flRoll + OspreyCosWave( 4.0f, 1.5f ), -25, 25, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
 	SetPoseParameter( m_poseWingFlapR, flWingFlapR );
 	SetPoseParameter( m_poseWingFlapL, flWingFlapL );
 
