@@ -271,7 +271,7 @@ void CNPC_Human_Assassin::Spawn()
 
 	NPCInit();
 
-	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 )
+	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 )
 	{
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( 0 );
