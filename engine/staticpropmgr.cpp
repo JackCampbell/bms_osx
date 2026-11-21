@@ -1349,6 +1349,7 @@ void UnserializeLump( StaticPropLump_t* _output, CUtlBuffer& buf )
 	buf.Get( &srcLump, sizeof(SerializedLumpType) );
 
 	(*_output) = srcLump;
+	_output->m_DiffuseModulation.r = _output->m_DiffuseModulation.g = _output->m_DiffuseModulation.b = _output->m_DiffuseModulation.a = 255;
 }
 
 // Specialization for current version.
