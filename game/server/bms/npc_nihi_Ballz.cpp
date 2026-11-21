@@ -434,6 +434,16 @@ void CNihiBallz::MyThink( void )
 
 	switch ( myParams.ballType )
 	{
+	case 1:
+		if ( gpGlobals->curtime > m_fTimeToExplode )
+		{
+			Explode( NULL, NULL );
+			return;
+		}
+		RadiusDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fDOTDamage * 0.1f, DMG_SHOCK ),
+			GetAbsOrigin(), myParams.m_fDOTDamageRadius, CLASS_ALIEN_MONSTER, GetOwnerEntity() );
+		break;
+
 	case 2:
 		if ( gpGlobals->curtime > m_fTimeToExplode )
 		{
@@ -476,22 +486,13 @@ void CNihiBallz::MyThink( void )
 				{
 					DevMsg( "ShockWAVE Damaged Player \n" );
 				}
-				CTakeDamageInfo info( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN );
+				CBaseEntity *pInflictor = GetOwnerEntity();
+				CTakeDamageInfo info( pInflictor, GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_BURN );
 				pList[i]->TakeDamage( info );
 				VectorNormalize( vecDelta );
 				pList[i]->ApplyAbsVelocityImpulse( sk_nihi_shockwave_wave_force.GetFloat() * vecDelta.Normalized() );
 			}
 		}
-		break;
-
-	case 1:
-		if ( gpGlobals->curtime > m_fTimeToExplode )
-		{
-			Explode( NULL, NULL );
-			return;
-		}
-		RadiusDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fDOTDamage * 0.1f, DMG_SHOCK ),
-			GetAbsOrigin(), myParams.m_fDOTDamageRadius, CLASS_ALIEN_MONSTER, GetOwnerEntity() );
 		break;
 
 	case 3:
@@ -736,7 +737,7 @@ void CNihiBallz::MyThink( void )
 						Vector vecPos = GetAbsOrigin() + Vector( flCos, flSin, 0.0f ) * 600.0f;
 						Vector vecVelocity = vecPos - GetAbsOrigin();
 						vecVelocity.z = 0;
-						VectorNormalize( vecVelocity );
+						vecVelocity.NormalizeInPlace();
 
 						tempParams.m_pTarget = GetEnemy();
 						tempParams.m_fPredictionTime = 0.0f;
@@ -762,9 +763,9 @@ void CNihiBallz::MyThink( void )
 					if ( m_iShockwavesIndex < m_nNumShockwaves )
 					{
 						m_fTimeToExplode = gpGlobals->curtime + myParams.m_fVelocityTime;
-						DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
-						EmitSound( "npc.nihilanth.shockwave_start" );
 					}
+					DispatchParticleEffect( "nihilanth_attack_shockwave_pre", GetAbsOrigin(), vec3_angle );
+					EmitSound( "npc.nihilanth.shockwave_start" );
 				}
 			}
 			if ( m_iShockwavesIndex >= m_nNumShockwaves )

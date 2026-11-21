@@ -133,7 +133,7 @@ void CAI_RappelBehavior::SetDescentSpeed()
 	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
 
 	trace_t tr;
-	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
+	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor + Vector( 0, 0, -m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	float flDist = fabs( GetOuter()->GetAbsOrigin().z - tr.endpos.z );
 
@@ -321,19 +321,14 @@ int CAI_RappelBehavior::SelectSchedule()
 	if ( HasCondition( COND_BEGIN_RAPPEL ) )
 	{
 		m_bWaitingToRappel = false;
-		return SCHED_RAPPEL;
 	}
 
 	if ( m_bWaitingToRappel )
 	{
 		return SCHED_RAPPEL_WAIT;
 	}
-	else
-	{
-		return SCHED_RAPPEL;
-	}
-	
-	return BaseClass::SelectSchedule();
+
+	return SCHED_RAPPEL;
 }
 
 //-----------------------------------------------------------------------------
@@ -407,10 +402,11 @@ void CAI_RappelBehavior::CreateZipline()
 			pBeam->SetEndWidth( 0.3 );
 
 			CAI_BaseNPC *pNPC = GetOuter();
-			CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( pNPC->GetOwnerEntity() );
+			CBaseEntity *pOwnerEntity = pNPC->GetOwnerEntity();
+			CAI_BaseNPC *pOwner = pOwnerEntity ? dynamic_cast< CAI_BaseNPC * >( pOwnerEntity ) : NULL;
 			if ( pOwner && m_iOwnerAttachment >= 0 )
 			{
-				pBeam->EntsInit( pOwner, pNPC );
+				pBeam->EntsInit( pOwnerEntity, pNPC );
 				pBeam->SetStartAttachment( m_iOwnerAttachment );
 				pOwner->GetAttachment( m_iOwnerAttachment, m_vecRopeAnchor );
 			}

@@ -32,24 +32,29 @@ public:
 	{
 		if ( nType == HUDIMAGE_WEAPON )
 		{
-			if ( nID == WEAPON_HEADCRAB || (unsigned)nID > WEAPON_ASSASSIN_GLOCK )
+			if ( nID == WEAPON_HEADCRAB )
+				return false;
+			if ( nID < 0 || nID >= WEAPON_MAX )
 				return false;
 		}
 		else if ( nType == HUDIMAGE_AMMO )
 		{
-			if ( (unsigned)( nID - 1 ) > 11 )
+			if ( nID > 12 )
+				return false;
+			if ( nID < 1 )
 				return false;
 		}
 		else if ( nType == HUDIMAGE_ITEM )
 		{
-			if ( nID == 26 || nID == 28 || (unsigned)nID >= ITEM_MAX )
+			if ( nID == 26 || nID == 28 )
+				return false;
+			if ( nID < 0 || nID >= ITEM_MAX )
 				return false;
 		}
 		else
 		{
 			return false;
 		}
-
 		return true;
 	}
 
@@ -95,7 +100,7 @@ public:
 	bool	*m_pExists[HUDIMAGE_TYPE_COUNT];
 };
 
-static CCommonHudImageCache g_HudImageCache;
+CCommonHudImageCache g_HudImageCache;
 
 CON_COMMAND_F( cl_reload_imagecache, "", FCVAR_CHEAT )
 {

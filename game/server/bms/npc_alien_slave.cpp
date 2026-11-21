@@ -888,8 +888,7 @@ void CNPC_AlienSlave::ZapBeam()
 	GetVectors( &vecForward, NULL, NULL );
 
 	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
-	Vector vecAim;
-	vecAim = m_vShotDirection;
+	Vector vecAim = m_vShotDirection;
 
 	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 	{
@@ -931,8 +930,7 @@ void CNPC_AlienSlave::ZapBeam()
 				color32 green = { 0, 128, 0, 64 };
 				UTIL_ScreenFade( pEntity, green, 0.35f, 0.1f, FFADE_IN );
 
-				float flPunch = RandomInt( 5, 10 );
-				pEntity->ViewPunch( QAngle( vecAim.y * flPunch, vecAim.z * flPunch, vecAim.x * flPunch ) );
+				pEntity->ViewPunch( QAngle( vecAim.y, vecAim.z, vecAim.x ) * RandomInt( 5, 10 ) );
 			}
 			else if ( !pEntity->IsWorld() )
 			{
