@@ -2370,6 +2370,22 @@ and the 4 remaining misses (`ByteswapVVD`, `ByteswapIKRules`, `ProcessMDLFields`
 `+0x1c2a` gas `relax_frag` `eb 1f` vs `e9 1c 00 00 00` jump) are irreducible Fibonacci-heap tie-break noise (already
 characterized in CHANGES 75 & 78).
 
+### 137. `public/raytrace.h`: `Trace4RaysInternal<int nCullMode>` and `int nCullMode = 0` on both `Trace4Rays` overloads (intake `win-r1-raytrace-cullmode.patch`, header hunk only)
+
+From `bms-win-r1` (`21ead7659`, blob `d866320a034ba08e3bca0c3e94ff92e3d986ea64`): applies ONLY the `public/raytrace.h`
+hunk (adds `template <int nCullMode> void Trace4RaysInternal(...)` and `int nCullMode = 0` default parameter on both
+`RayTracingEnvironment::Trace4Rays` overloads; `raytrace/raytrace.cpp` hunk — including `MAX_NODE_STACK_LEN` — stays
+with `bms-small-r2`). Unlocks +7.9 KB `Trace4Rays` 3-way cull on Windows `vrad_dll.dll` (`89.7% B`).
+
+**PAIRED MERGE** with `bms-small-r2`'s `raytrace/raytrace.cpp` half from `win-r1-raytrace-cullmode.patch` (because both
+`Trace4Rays` definitions in `raytrace/raytrace.cpp` must carry the new `int nCullMode` parameter).
+
+Landed unguarded. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, `snap/int4`):
+- `raytrace/trace2.o` (30 non-debug sections): compiles cleanly with GCC 4.8, passing the new default `nCullMode = 0`
+  argument (`movl $0x0, 0x14(%esp)`) to `RayTracingEnvironment::Trace4Rays`.
+- `raytrace/trace3.o` (21 non-debug sections): compiles cleanly, **`dis_same sym_same sec_same`**.
+- Zero Linux shipping `.so` binaries link `raytrace.a` (Windows tools only: `vrad_dll`, `hammer_dll`, etc.). 0 Linux regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
