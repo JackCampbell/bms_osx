@@ -259,11 +259,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 
 #ifdef _MSC_VER
 			bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
-			float vParams27[4];
-			vParams27[0] = ( float )( int )bAlphaPhongMask;
-			vParams27[1] = 0.0f;
-			vParams27[2] = 0.0f;
-			vParams27[3] = 0.0f;
+			float vParams27[4] = { ( float )( bAlphaPhongMask ? 1 : 0 ), 0.0f, 0.0f, 0.0f };
 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
 #else
 			{
@@ -1108,6 +1104,19 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
 		}
 
+#ifdef _MSC_VER
+		int nLightBufferQuality;
+		if ( nGBufferMode == 2 )
+			nLightBufferQuality = 0;
+		else
+			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
+
+		bool bCSMEnabled = false;
+		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
+		{
+			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
+		}
+#else
 		int nLightBufferQuality = 0;
 		bool bCSMEnabled = false;
 		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
@@ -1115,6 +1124,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
 			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
 		}
+#endif
 
 		pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, SHADER_VERTEXTEXTURE_SAMPLER0, bIsDecal );
 
