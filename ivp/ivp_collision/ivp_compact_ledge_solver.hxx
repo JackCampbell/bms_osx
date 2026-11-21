@@ -188,7 +188,7 @@ public:
      ********************************************************************************/
     IVP_STATIC void get_all_ledges(const class IVP_Compact_Ledgetree_Node *node, IVP_U_BigVector <IVP_Compact_Ledge> *ledges_out);
     IVP_STATIC void get_all_ledges(const class IVP_Compact_Surface* surface, IVP_U_BigVector <IVP_Compact_Ledge>* ledges_out);
-#ifdef HAVOK_MOPP
+#if defined(HAVOK_MOPP) && defined(_MSC_VER)
     IVP_STATIC void get_all_ledges(const class IVP_Compact_Mopp* mopp, IVP_U_BigVector <IVP_Compact_Ledge>* ledges_out);
 #endif // HAVOK_MOPP
     
@@ -203,7 +203,7 @@ public:
 
     IVP_STATIC void calc_radius_to_given_center( const IVP_Compact_Surface *c_surface_in, const IVP_U_Point *center_in,
 						 IVP_DOUBLE *radius_out ,IVP_DOUBLE *radius_dev_out=0);
-#ifdef HAVOK_MOPP
+#if defined(HAVOK_MOPP) && defined(_MSC_VER)
     IVP_STATIC void calc_radius_to_given_center( const class IVP_Compact_Mopp* c_mopp_in, const IVP_U_Point *center_in,
 						 IVP_DOUBLE *radius_out ,IVP_DOUBLE *radius_dev_out=0);
 #endif // HAVOK_MOPP
