@@ -76,14 +76,10 @@ public:
 
 	virtual void Cache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList, bool bIgnoreConditionals )
 	{
-		bool bCache = bIgnoreConditionals;
+		bool bCache = false;
 		if ( bPrecache )
 		{
-			if ( NextForceCache.GetBool() )
-				bCache = true;
-			else if ( g_pGameRules )
-				bCache |= g_pGameRules->IsCoOp();
-
+			bCache = NextForceCache.GetBool() || ( g_pGameRules && g_pGameRules->IsCoOp() );
 			m_bPrecached = true;
 		}
 		else
@@ -91,15 +87,15 @@ public:
 			bPrecache = m_bPrecached;
 		}
 
-		if ( !bCache )
-			return;
-
-		for ( IBotAIRegister *pRegister = IBotAIRegister::GetHead(); pRegister; pRegister = pRegister->m_pNext )
+		if ( bCache || bIgnoreConditionals )
 		{
-			pRegister->Precache( pPrecacheHandler, bPrecache, hResourceList );
-		}
+			for ( IBotAIRegister *pRegister = IBotAIRegister::GetHead(); pRegister; pRegister = pRegister->m_pNext )
+			{
+				pRegister->Precache( pPrecacheHandler, bPrecache, hResourceList );
+			}
 
-		pPrecacheHandler->CacheResource( ENTITY, "entity_player_base", bPrecache, hResourceList, NULL );
+			pPrecacheHandler->CacheResource( ENTITY, "entity_player_base", bPrecache, hResourceList, NULL );
+		}
 	}
 
 private:
