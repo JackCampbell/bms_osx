@@ -1,0 +1,40 @@
+diff --git a/game/server/bms/bms_mp_statistics.cpp b/game/server/bms/bms_mp_statistics.cpp
+index 70cbb52d4..c541a2fe7 100644
+--- a/game/server/bms/bms_mp_statistics.cpp
++++ b/game/server/bms/bms_mp_statistics.cpp
+@@ -309,8 +309,8 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
+ 				{
+ 					PlayerStatistics stats;
+ 					stats.m_steamID = steamID;
+-					stats.m_iKills = 1;
+ 					stats.m_iDeaths = 0;
++					stats.m_iKills = 1;
+ 					m_PlayerStatistics.Insert( steamID, stats );
+ 
+ 					SteamIDSortedByKills sorted;
+diff --git a/game/server/bms/grenade_nuke.cpp b/game/server/bms/grenade_nuke.cpp
+index d2b377aa5..f5fc65261 100644
+--- a/game/server/bms/grenade_nuke.cpp
++++ b/game/server/bms/grenade_nuke.cpp
+@@ -96,7 +96,7 @@ void CGrenade_Nuke::NukeDetonateThink( void )
+ 		m_bIsNukingGrowing = true;
+ 	}
+ 
+-	float flFactor = ( 1.0f - cos( flProgress * 2.0 * M_PI ) ) * 0.5f;
++	float flFactor = ( 1.0f - cos( flProgress * M_PI * 2.0 ) ) * 0.5f;
+ 	float flRadius = flFactor * m_flDamageRadius;
+ 
+ 	Vector vecReported = GetThrower() ? GetThrower()->GetAbsOrigin() : GetAbsOrigin();
+diff --git a/game/server/bms/npc_gonarch.cpp b/game/server/bms/npc_gonarch.cpp
+index e54b7711e..8457b1e4a 100644
+--- a/game/server/bms/npc_gonarch.cpp
++++ b/game/server/bms/npc_gonarch.cpp
+@@ -7855,7 +7855,7 @@ void CNPC_Gonarch::SummonCrabsInternalDrop( int nCount )
+ 
+ 	for ( int i = 0; i < nCount; i++ )
+ 	{
+-		Vector vecSpawn = GetAbsOrigin() - Vector( 0, 0, dev_gon_bebcrab_drop_offset.GetFloat() );
++		Vector vecSpawn = GetAbsOrigin() + Vector( 0, 0, -dev_gon_bebcrab_drop_offset.GetFloat() );
+ 		iSpawnPoint++;
+ 		if ( iSpawnPoint >= ARRAYSIZE(sCrabSpawnPositions) )
+ 			iSpawnPoint = 0;

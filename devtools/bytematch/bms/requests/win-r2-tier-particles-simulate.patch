@@ -1,0 +1,20 @@
+diff --git a/particles/particles.cpp b/particles/particles.cpp
+index f526444a5..fccc6b515 100644
+--- a/particles/particles.cpp
++++ b/particles/particles.cpp
+@@ -1978,7 +1978,6 @@ void CParticleCollection::Simulate( float dt, bool updateBboxOnly )
+ 			flMaxDT = m_pDef->m_flMaximumTimeStep;
+ 
+ 		float flMinTime = 0;
+-		bool bSaveOldValuesForInterpolation = false;
+ 
+ 		// Limit timestep if needed (prevents short lived particles from being created and destroyed before being rendered.
+ 		//if ( m_pDef->m_flMaximumSimTime != 0.0 && !m_bHasDrawnOnce )
+@@ -1997,6 +1996,7 @@ void CParticleCollection::Simulate( float dt, bool updateBboxOnly )
+ 
+ 		m_flTargetDrawTime += flRemainingDt;
+ 
++		bool bSaveOldValuesForInterpolation = false;
+ 		while( flRemainingDt > 0.0 )
+ 		{
+ 			float flDT_ThisStep = flRemainingDt;

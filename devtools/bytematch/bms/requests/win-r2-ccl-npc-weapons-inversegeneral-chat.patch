@@ -1,0 +1,61 @@
+diff --git a/game/client/bms/c_item_battery.cpp b/game/client/bms/c_item_battery.cpp
+index b4d1eec1a..3d4ac1007 100644
+--- a/game/client/bms/c_item_battery.cpp
++++ b/game/client/bms/c_item_battery.cpp
+@@ -93,7 +93,7 @@ void C_Item_Battery::CreateLightEffects( void )
+ 	{
+ 		CodeLightSetOrigin( m_pLight, GetAbsOrigin() );
+ 		VMatrix matLight = SetupMatrixOrgAngles( GetAbsOrigin(), GetAbsAngles() );
+-		MatrixInverseTR( matLight, m_pLight->m_matCookie );
++		matLight.InverseGeneral( m_pLight->m_matCookie );
+ 	}
+ 
+ 	SetNextClientThink( CLIENT_THINK_ALWAYS );
+diff --git a/game/client/bms/c_prop_xen_grunt_pod.cpp b/game/client/bms/c_prop_xen_grunt_pod.cpp
+index 37540222d..955b9b0b6 100644
+--- a/game/client/bms/c_prop_xen_grunt_pod.cpp
++++ b/game/client/bms/c_prop_xen_grunt_pod.cpp
+@@ -262,7 +262,7 @@ void className::ClientThink( void )												\
+ 		Vector vecOrigin = GetAbsOrigin() + vecUp * 64.0f;						\
+ 		CodeLightSetOrigin( m_pLight, vecOrigin );								\
+ 		VMatrix matLight = SetupMatrixOrgAngles( vecOrigin, GetAbsAngles() );	\
+-		MatrixInverseTR( matLight, m_pLight->m_matCookie );						\
++		matLight.InverseGeneral( m_pLight->m_matCookie );						\
+ 	}																			\
+ }
+ 
+diff --git a/game/client/bms/c_prop_xen_int_barrel.cpp b/game/client/bms/c_prop_xen_int_barrel.cpp
+index 4d1fd8d91..179cfc651 100644
+--- a/game/client/bms/c_prop_xen_int_barrel.cpp
++++ b/game/client/bms/c_prop_xen_int_barrel.cpp
+@@ -180,6 +180,6 @@ void C_XenIntBarrel::ClientThink( void )
+ 		Vector vecOrigin = GetAbsOrigin() + vecUp * 64.0f;
+ 		CodeLightSetOrigin( m_pLight, vecOrigin );
+ 		VMatrix matLight = SetupMatrixOrgAngles( vecOrigin, GetAbsAngles() );
+-		MatrixInverseTR( matLight, m_pLight->m_matCookie );
++		matLight.InverseGeneral( m_pLight->m_matCookie );
+ 	}
+ }
+diff --git a/game/client/bms/hud_chat.cpp b/game/client/bms/hud_chat.cpp
+index 6c8580aac..43ef34dc5 100644
+--- a/game/client/bms/hud_chat.cpp
++++ b/game/client/bms/hud_chat.cpp
+@@ -645,8 +645,8 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
+ 			Msg( "%s\n", RemoveColorMarkup( ansiString ) );
+ 		}
+ 
+-		bool bDeveloper = false;
+-		if ( BmsUI_IsDeveloper( client ) && m_hBmsChatFont )
++		bool bDeveloper = BmsUI_IsDeveloper( client ) && m_hBmsChatFont;
++		if ( bDeveloper )
+ 		{
+ 			// leave room for the developer icon after the name
+ 			int nSpaceWide = MAX( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
+@@ -661,7 +661,6 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
+ 
+ 			g_pVGuiLocalize->ConstructString( szBuf[5], sizeof( szBuf[5] ), msg_text, 4, wszName, szBuf[2], szBuf[3], szBuf[4] );
+ 			g_pVGuiLocalize->ConvertUnicodeToANSI( ConvertCRtoNL( szBuf[5] ), ansiString, sizeof( ansiString ) );
+-			bDeveloper = true;
+ 		}
+ 
+ 		PrintChatLine( client, bDeveloper, szBuf[1], ansiString );

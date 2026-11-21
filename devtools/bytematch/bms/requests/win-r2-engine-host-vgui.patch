@@ -1,0 +1,28 @@
+diff --git a/engine/host.cpp b/engine/host.cpp
+index f5963c3b8..2ccb0f13a 100644
+--- a/engine/host.cpp
++++ b/engine/host.cpp
+@@ -1856,7 +1856,7 @@ bool Host_CanChangeTimescale()
+ #if defined( SWDS )
+ 	return false;
+ #else
+-	return sv.IsActive() && !sv.IsMultiplayer() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
++	return sv.IsActive() && Host_IsSinglePlayerGame() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+ #endif
+ }
+ 
+diff --git a/engine/vgui_baseui_interface.cpp b/engine/vgui_baseui_interface.cpp
+index 4ba947e37..449b18f5c 100644
+--- a/engine/vgui_baseui_interface.cpp
++++ b/engine/vgui_baseui_interface.cpp
+@@ -1632,7 +1632,9 @@ bool CEngineVGui::Key_Event( const InputEvent_t &event )
+ 		// FIXME: Do a lookup of the key bound to toggleconsole
+ 		// want to cache it off so the lookup happens only when keys are bound?
+ 
+-		return code != Key_ButtonCodeForToggleConsole();
++		if ( code == Key_ButtonCodeForToggleConsole() )
++			return false;
++		return true;
+ 
+ 	}
+ 	return false;

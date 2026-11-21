@@ -1,0 +1,95 @@
+diff --git a/game/shared/bms/bms_gamemovement.cpp b/game/shared/bms/bms_gamemovement.cpp
+index 491e1a29d..6c376a299 100644
+--- a/game/shared/bms/bms_gamemovement.cpp
++++ b/game/shared/bms/bms_gamemovement.cpp
+@@ -277,7 +277,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
+ 		if ( player->m_Local.m_flDuckJumpTime > 0.0f )
+ 			return false;
+ 
+-		bool bOnGround = player->GetGroundEntity() != NULL;
++		bool bInAir = player->GetGroundEntity() == NULL;
+ 		bool bDucked = player->m_Local.m_bDucking || ( player->GetFlags() & FL_DUCKING );
+ 
+ 		float flGroundFactor = 1.0f;
+@@ -287,7 +287,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
+ 		}
+ 
+ 		float startz = mv->m_vecVelocity[2];
+-		if ( !bOnGround )
++		if ( bInAir )
+ 		{
+ 			if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
+ 			{
+@@ -431,7 +431,7 @@ void CBlackMesaGameMovement::WaterTransitionSound( bool bEnter )
+ 
+ 	float flDepth = ( tr.endpos - tr.startpos ).Length();
+ 	float flEyeHeight = ( player->GetAbsOrigin() - player->EyePosition() ).Length();
+-	float flLevel = floor( clamp( flDepth * 3.0f / flEyeHeight, 1.0f, 3.0f ) + 0.5f );
++	float flLevel = floor( clamp( ( flDepth / flEyeHeight ) * 3.0f, 1.0f, 3.0f ) + 0.5f );
+ 
+ 	char szSound[32];
+ 	V_snprintf( szSound, sizeof( szSound ), "BaseEntity.%sWater_%i", bEnter ? "Enter" : "Exit", (int)flLevel );
+@@ -566,7 +566,7 @@ CBlackMesaGameMovement::CBlackMesaGameMovement()
+ 
+ float CBlackMesaGameMovement::CalcJumpSpeed( float flGroundFactor, float flHeight )
+ {
+-	return flGroundFactor * sqrt( 2 * flHeight * sv_gravity.GetFloat() );
++	return flGroundFactor * sqrt( 2 * sv_gravity.GetFloat() * flHeight );
+ }
+ 
+ void CBlackMesaGameMovement::PlayJumpSound( bool bLanding, float flVolume )
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 0b5112eb7..309cb9c34 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -1007,10 +1007,10 @@ bool CBlackMesaBaseWeapon::Deploy( void )
+ 		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
+ 		pOwner->m_flNextAttack = flNextAttack;
+ 
+-		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+ 		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+ 		persistentData.NetworkStateChanged();
+-		if ( iWeaponID < WEAPON_MAX )
++		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
++		if ( iWeaponID >= 0 && iWeaponID <= WEAPON_MAX - 1 )
+ 			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+ 	}
+ 
+diff --git a/game/shared/bms/weapon_gluon_shared.cpp b/game/shared/bms/weapon_gluon_shared.cpp
+index 2bd1e4404..74f594254 100644
+--- a/game/shared/bms/weapon_gluon_shared.cpp
++++ b/game/shared/bms/weapon_gluon_shared.cpp
+@@ -150,15 +150,15 @@ void CWeapon_Gluon::PrimaryAttack( void )
+ 		break;
+ 
+ 	case GLUON_FIRE_CHARGING:
+-		if ( FireGluonBeam() )
++		if ( !FireGluonBeam() )
+ 		{
+-#ifndef CLIENT_DLL
+-			pPlayer->OnMyWeaponFired( this );
+-#endif
++			CancelPrimaryAttack();
+ 		}
+ 		else
+ 		{
+-			CancelPrimaryAttack();
++#ifndef CLIENT_DLL
++			pPlayer->OnMyWeaponFired( this );
++#endif
+ 		}
+ 		TakeGluonAmmo();
+ 		break;
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index 87abf923a..4ad61634a 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -377,7 +377,7 @@ public:
+ 
+ 		m_flChargeStartTime = gpGlobals->curtime;
+ 
+-		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < 2 )
++		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 1 )
+ 		{
+ 			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
+ 			FireBeam( 0.0f, false );

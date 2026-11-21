@@ -1,0 +1,65 @@
+diff --git a/game/client/c_soundscape.cpp b/game/client/c_soundscape.cpp
+index 7dcf357f8..1e98187a1 100644
+--- a/game/client/c_soundscape.cpp
++++ b/game/client/c_soundscape.cpp
+@@ -742,7 +742,7 @@ void C_SoundscapeSystem::StartSubSoundscape( KeyValues *pSoundscape, subsoundsca
+ 		}
+ 		else if ( !Q_strcasecmp( pKey->GetName(), "fadetime" ) )
+ 		{
+-			if ( params.recurseLevel <= 0 )
++			if ( params.recurseLevel < 1 )
+ 			{
+ 				ProcessSoundscapeFadetime( pKey, params );
+ 			}
+diff --git a/game/client/hud_closecaption.cpp b/game/client/hud_closecaption.cpp
+index 095bfa44c..a2d7d1f8f 100644
+--- a/game/client/hud_closecaption.cpp
++++ b/game/client/hud_closecaption.cpp
+@@ -1879,8 +1879,8 @@ void CHudCloseCaption::ReverseRightAlignedLines( CCloseCaptionItem *item )
+ 	extern void ReorderArabic( const wchar_t *pText, CUtlVector< wchar_t > &out );
+ 
+ 	CUtlVector< wchar_t > vecReordered;
+-	int c = item->GetNumWorkUnits();
+ 	int i = 0;
++	int c = item->GetNumWorkUnits();
+ 	while ( i < c )
+ 	{
+ 		CCloseCaptionWorkUnit *wu0 = item->GetWorkUnit( i );
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index b10a3d5f3..63e1ddbbe 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -1100,7 +1100,7 @@ void SetupCurrentView( const Vector &vecOrigin, const QAngle &angles, view_id_t
+ 		pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
+ 	}
+ #else
+-	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_3DSKY) || (viewID == VIEW_BMS_9)) ? 1 : 0 );
++	pRenderContext->SetIntRenderingParameter( INT_RENDERPARM_WRITE_DEPTH_TO_DESTALPHA, ((viewID == VIEW_MAIN) || (viewID == VIEW_BMS_9) || (viewID == VIEW_3DSKY)) ? 1 : 0 );
+ #endif
+ }
+ 
+@@ -3717,13 +3717,12 @@ void CRendering3dView::SetupRenderablesList( int viewID )
+ 		{
+ 			setupInfo.m_bDrawTranslucentObjects = (viewID != VIEW_SHADOW_DEPTH_TEXTURE);
+ 		}
++		setupInfo.m_vecRenderOrigin = origin;
++		setupInfo.m_vecRenderForward = CurrentViewForward();
+ 		setupInfo.m_bCSMView = m_bCSMView;
+ 		setupInfo.m_pCSMVolumeCuller = m_pCSMVolumeCuller;
+ #line 3695
+ 
+-		setupInfo.m_vecRenderOrigin = origin;
+-		setupInfo.m_vecRenderForward = CurrentViewForward();
+-
+ 		float fMaxDist = cl_maxrenderable_dist.GetFloat();
+ 
+ 		// Shadowing light typically has a smaller farz than cl_maxrenderable_dist
+@@ -7895,7 +7894,7 @@ void CReflectiveGlassView::Draw()
+ 	// Disable occlusion visualization in reflection
+ 	bool bVisOcclusion = r_visocclusion.GetInt();
+ 	r_visocclusion.SetValue( 0 );
+-	int nSaveViewID = g_CurrentViewID;	s_bReflectiveGlassClip = true;	g_CurrentViewID = VIEW_REFLECTION;
++	int nSaveViewID = g_CurrentViewID;	g_CurrentViewID = VIEW_REFLECTION;	s_bReflectiveGlassClip = true;
+ 	g_CascadeLightManager.BeginReflectionView();
+ 	DrawSetup( pRenderContext, -16384.0f, m_DrawFlags, 0.0f );	SetupCurrentView( origin, angles, VIEW_REFLECTION );	EnableWorldFog();
+ 	DrawExecute( -16384.0f, VIEW_REFLECTION, 0.0f );	g_CascadeLightManager.EndReflectionView();

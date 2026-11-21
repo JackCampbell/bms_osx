@@ -1,0 +1,89 @@
+diff --git a/game/server/bms/BotAI.cpp b/game/server/bms/BotAI.cpp
+index a6779f63e..05acf5d80 100644
+--- a/game/server/bms/BotAI.cpp
++++ b/game/server/bms/BotAI.cpp
+@@ -365,7 +365,7 @@ CBotAI::CBotAI() :
+ 	m_clientAnimatedOverlay.SetCount( 6 );
+ 	SetNumAnimOverlays( 6 );
+ 
+-	for ( int i = 0; i < 6; i++ )
++	for ( unsigned int i = 0; i < 6; i++ )
+ 	{
+ 		m_clientAnimatedOverlay[i].Bind( this, i );
+ 	}
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 6099aa27e..265ca823d 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -881,11 +881,7 @@ bool CBlackMesaPlayer::HandleInteraction( int interactionType, void *data, CBase
+ //-----------------------------------------------------------------------------
+ void CBlackMesaPlayer::GiveDefaultItems(  )
+ {
+-	bool bGiveLoadout = true;
+-	if ( g_pGameRules->IsMultiplayer() )
+-	{
+-		bGiveLoadout = !UsesSpawnpointWeapons();
+-	}
++	bool bGiveLoadout = g_pGameRules->IsMultiplayer() ? !UsesSpawnpointWeapons() : true;
+ 
+ 	if ( g_pGameRules->IsMultiplayer() )
+ 	{
+diff --git a/game/server/bms/env_particle_tesla.cpp b/game/server/bms/env_particle_tesla.cpp
+index ac23d7910..2c2e73e70 100644
+--- a/game/server/bms/env_particle_tesla.cpp
++++ b/game/server/bms/env_particle_tesla.cpp
+@@ -31,7 +31,7 @@ public:
+ 		Precache();
+ 		BaseClass::Spawn();
+ 
+-		if ( HasSpawnFlags( SF_PARTICLETESLA_NORMALIZE ) )
++		if ( m_spawnflags & SF_PARTICLETESLA_NORMALIZE )
+ 		{
+ 			m_vMins.NormalizeInPlace();
+ 			m_vMaxs.NormalizeInPlace();
+diff --git a/game/server/bms/func_50cal.cpp b/game/server/bms/func_50cal.cpp
+index 897237f90..d94c4e36b 100644
+--- a/game/server/bms/func_50cal.cpp
++++ b/game/server/bms/func_50cal.cpp
+@@ -177,8 +177,8 @@ void CFunc50Cal::Precache()
+ void CFunc50Cal::Spawn()
+ {
+ 	m_hDynamicProp = dynamic_cast< CDynamicProp * >( GetParent() );
+-	m_angStartAngles = GetLocalAngles();
+ 	m_bReturning = false;
++	m_angStartAngles = GetLocalAngles();
+ 
+ 	if ( m_hDynamicProp )
+ 	{
+diff --git a/game/server/newxog.cpp b/game/server/newxog.cpp
+index 6fba10d2f..2f4e3377c 100644
+--- a/game/server/newxog.cpp
++++ b/game/server/newxog.cpp
+@@ -219,12 +219,11 @@ CNewXogGlobal::CNewXogGlobal()
+ 	, m_iXogType( 0 )
+ {
+ 	m_bLEditorSelected = false;
+-	color32 col = { 255, 255, 255, 1 };
+-	m_skyColorTop = col;
++	{ color32 col = { 255, 255, 255, 1 }; m_skyColorTop = col; }
+ 	m_skyBlendFactor = 0;
+ 	m_iColorMode = 0;
+-	m_colorTop = col;
+-	m_colorBottom = col;
++	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
++	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
+ 	m_distStart = 10.0f;
+ 	m_distEnd = 0.0002f;
+ 	m_distDensity = 2.0f;
+@@ -741,9 +740,8 @@ CNewXogVolume::CNewXogVolume()
+ {
+ 	m_bLEditorSelected = false;
+ 	m_iColorMode = 0;
+-	color32 col = { 255, 255, 255, 1 };
+-	m_colorTop = col;
+-	m_colorBottom = col;
++	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
++	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
+ 	m_distStart = 10.0f;
+ 	m_distEnd = 0.0002f;
+ 	m_distDensity = 2.0f;
