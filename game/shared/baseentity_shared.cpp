@@ -317,6 +317,9 @@ void CBaseEntity::ParseMapData( CEntityMapData *mapData )
 		} 
 		while ( mapData->GetNextKey(keyName, value) );
 	}
+#ifndef CLIENT_DLL
+	OnParseMapDataFinished();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1319,12 +1322,28 @@ IPhysicsObject *CBaseEntity::VPhysicsInitStatic( void )
 //-----------------------------------------------------------------------------
 void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 {
-	if ( m_pPhysicsObject && pPhysics )
+	bool bNew = false;
+	if ( m_pPhysicsObject )
 	{
-		Warning( "Overwriting physics object for %s\n", GetClassname() );
+		if ( pPhysics )
+		{
+			Warning( "Overwriting physics object for %s\n", GetClassname() );
+		}
+	}
+	else
+	{
+		if ( pPhysics )
+		{
+			bNew = true;
+		}
 	}
 	m_pPhysicsObject = pPhysics;
-	if ( pPhysics && !m_pPhysicsObject )
+	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
+	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
+	{
+		AddSolidFlags( FSOLID_NOT_MOVEABLE );
+	}
+	if ( bNew )
 	{
 		CollisionRulesChanged();
 	}
@@ -1440,6 +1459,7 @@ IPhysicsObject *CBaseEntity::VPhysicsInitShadow( bool allowPhysicsMovement, bool
 	// UNDONE: Tune these speeds!!!
 	pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
 	pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
+	CollisionRulesChanged();
 	return pPhysicsObject;
 }
 
@@ -1539,11 +1559,20 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 		nChangeFlags |= POSITION_CHANGED | VELOCITY_CHANGED;
 	}
 
+	if ( nChangeFlags & SEQUENCE_CHANGED )
+	{
+		if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+		}
+		nChangeFlags &= ~SEQUENCE_CHANGED;
+	}
+
 	AddEFlags( nDirtyFlags );
 
 	// Set flags for children
 	bool bOnlyDueToAttachment = false;
-	if ( nChangeFlags & ANIMATION_CHANGED )
+	if ( nChangeFlags & (ANIMATION_CHANGED | BOUNDS_CHANGED) )
 	{
 #ifdef CLIENT_DLL
 		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
@@ -2370,7 +2399,11 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 	if (flDamage == 0)
 		return;
 
+#ifdef CLIENT_DLL
 	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB | DMG_AIRBOAT)))
+#else
+	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB)))
+#endif
 		return;
 
 	// make blood decal on the wall!
@@ -2412,7 +2445,11 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 		cCount = 4;
 	}
 
+#ifdef CLIENT_DLL
 	float flTraceDist = (bitsDamageType & DMG_AIRBOAT) ? 384 : 172;
+#else
+	float flTraceDist = 172;
+#endif
 	for ( i = 0 ; i < cCount ; i++ )
 	{
 		vecTraceDir = vecDir * -1;// trace in the opposite direction the shot came from (the direction the shot is going)
@@ -2539,7 +2576,12 @@ void CBaseEntity::ApplyAbsVelocityImpulse( const Vector &inVecImpulse )
 
 		if ( GetMoveType() == MOVETYPE_VPHYSICS )
 		{
-			VPhysicsGetObject()->AddVelocity( &vecImpulse, NULL );
+			IPhysicsObject *pList[VPHYSICS_MAX_OBJECT_LIST_COUNT];
+			int count = VPhysicsGetObjectList( pList, ARRAYSIZE( pList ) );
+			for ( int i = 0; i < count; i++ )
+			{
+				pList[i]->AddVelocity( &vecImpulse, NULL );
+			}
 		}
 		else
 		{
@@ -2691,20 +2733,12 @@ void CBaseEntity::PhysicsTouchTriggers( const Vector *pPrevAbsOrigin )
 		SetCheckUntouch( true );
 		if ( isSolidCheckTriggers )
 		{
-#if defined( CLIENT_DLL )
 			engine->SolidMoved( pEntity, CollisionProp(), pPrevAbsOrigin, true );
-#else
-			engine->SolidMoved( pEntity, CollisionProp(), pPrevAbsOrigin, sm_bAccurateTriggerBboxChecks );
-#endif
 #line 2649
 		}
 		if ( isTriggerCheckSolids )
 		{
-#if defined( CLIENT_DLL )
 			engine->TriggerMoved( pEntity, true );
-#else
-			engine->TriggerMoved( pEntity, sm_bAccurateTriggerBboxChecks );
-#endif
 #line 2653
 		}
 	}

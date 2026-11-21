@@ -141,10 +141,10 @@ REGISTER_SEND_PROXY_NON_MODIFIED_POINTER( SendProxy_SendPredictableId );
 #endif
 #endif
 
-LINK_ENTITY_TO_CLASS( beam, CBeam );
-
 // This table encodes the CBeam data.
 IMPLEMENT_NETWORKCLASS_ALIASED( Beam, DT_Beam )
+
+LINK_ENTITY_TO_CLASS( beam, CBeam );
 
 #if !defined( NO_ENTITY_PREDICTION )
 BEGIN_NETWORK_TABLE_NOBASE( CBeam, DT_BeamPredictableId )
@@ -977,7 +977,7 @@ int CBeam::DrawModel( int flags )
 	if ( IsMarkedForDeletion() )
 		return 0;
 
-	if ( CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE )
+	if ( CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE || CurrentViewID() == VIEW_GBUFFER || CurrentViewID() == VIEW_SSAO )
 		return 0;
 
 #ifdef PORTAL

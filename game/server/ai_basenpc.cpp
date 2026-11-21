@@ -2666,9 +2666,10 @@ void CAI_BaseNPC::AimGun( float flInterval )
 {
 	if (GetEnemy())
 	{
-		Vector vecShootOrigin;
-
-		vecShootOrigin = Weapon_ShootPosition();
+		Vector vecPos = GetAbsOrigin();
+		Vector vecShootOrigin = Weapon_ShootPosition();
+		vecShootOrigin.x = vecPos.x;
+		vecShootOrigin.y = vecPos.y;
 		Vector vecShootDir = GetShootEnemyDir( vecShootOrigin, false );
 
 		SetAim( vecShootDir );
@@ -6843,7 +6844,7 @@ void CAI_BaseNPC::NPCInit ( void )
 	// Only give weapon of allowed to have one
 	if (CapabilitiesGet() & bits_CAP_USE_WEAPONS)
 	{	// Does this npc spawn with a weapon
-		if ( m_spawnEquipment != NULL_STRING && strcmp(STRING(m_spawnEquipment), "Default") && strcmp(STRING(m_spawnEquipment), "0"))
+		if ( m_spawnEquipment != NULL_STRING && Q_strcmp(STRING(m_spawnEquipment), "Default") && Q_strcmp(STRING(m_spawnEquipment), "0"))
 		{
 			CBaseCombatWeapon *pWeapon = Weapon_Create( STRING(m_spawnEquipment) );
 			if ( pWeapon )
@@ -8870,7 +8871,7 @@ void CAI_BaseNPC::DrawDebugGeometryOverlays(void)
 						(eMemory->vLastKnownLocation - npcEnemy->GetAbsOrigin()).Length()<10 )
 					{
 						Vector vEnemyFacing = npcEnemy->BodyDirection2D( );
-						Vector eyePos = npcEnemy->EyePosition() + vEnemyFacing*10.0;
+						Vector eyePos = vEnemyFacing*10.0 + npcEnemy->EyePosition();
 						Vector upVec	= Vector(0,0,2);
 						Vector sideVec;
 						CrossProduct( vEnemyFacing, upVec, sideVec);
@@ -11546,6 +11547,16 @@ void CAI_BaseNPC::InputSetEnemyFilter( inputdata_t &inputdata )
 void CAI_BaseNPC::InputSetHealth( inputdata_t &inputdata )
 {
 	int iNewHealth = inputdata.value.Int();
+	if ( iNewHealth > m_iMaxHealth )
+	{
+		SetHealth( iNewHealth );
+		if ( iNewHealth > m_iMaxHealth )
+		{
+			m_iMaxHealth = iNewHealth;
+		}
+		return;
+	}
+
 	int iDelta = abs(GetHealth() - iNewHealth);
 	if ( iNewHealth > GetHealth() )
 	{

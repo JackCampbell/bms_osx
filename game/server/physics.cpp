@@ -222,6 +222,7 @@ void CPhysicsHook::LevelInitPreEntity()
 	physenv = physics->CreateEnvironment();
 	physics_performanceparams_t params;
 	params.Defaults();
+	params.maxVelocity = sv_maxvelocity.GetFloat();
 	params.maxCollisionsPerObjectPerTimestep = 10;
 	physenv->SetPerformanceSettings( &params );
 
@@ -243,7 +244,8 @@ void CPhysicsHook::LevelInitPreEntity()
 
 	physenv->SetObjectEventHandler( &g_Collisions );
 	
-	physenv->SetSimulationTimestep( DEFAULT_TICK_INTERVAL ); // 15 ms per tick
+	float flTimestep = gpGlobals->interval_per_tick / ( floorf( gpGlobals->interval_per_tick * 63.0f ) + 1.0f );
+	physenv->SetSimulationTimestep( flTimestep ); // 15 ms per tick
 	// HL Game gravity, not real-world gravity
 	physenv->SetGravity( Vector( 0, 0, -GetCurrentGravity() ) );
 	g_PhysAverageSimTime = 0;
@@ -663,16 +665,16 @@ bool CCollisionEvent::ShouldFreezeObject( IPhysicsObject *pObject )
 	// that it doesn't falsely block the object when it's simply been temporarily frozen
 	// for performance reasons
 	CBaseEntity *pEntity = static_cast<CBaseEntity *>(pObject->GetGameData());
-	if ( pEntity )
-	{
-		if (pEntity->GetMoveType() == MOVETYPE_PUSH )
-			return false;
-		
-		// don't limit vehicle collisions either, limit can make breaking through a pile of breakable
-		// props very hitchy
-		if (pEntity->GetServerVehicle() && !(pObject->GetCallbackFlags() & CALLBACK_IS_VEHICLE_WHEEL))
-			return false;
-	}
+	if ( !pEntity )
+		return true;
+
+	if (pEntity->GetMoveType() == MOVETYPE_PUSH )
+		return false;
+	
+	// don't limit vehicle collisions either, limit can make breaking through a pile of breakable
+	// props very hitchy
+	if (pEntity->GetServerVehicle() && !(pObject->GetCallbackFlags() & CALLBACK_IS_VEHICLE_WHEEL))
+		return false;
 
 	// if we're freezing a debris object, then it's probably due to some kind of solver issue
 	// usually this is a large object resting on the debris object in question which is not
@@ -1932,7 +1934,7 @@ void CCollisionEvent::PostCollision( vcollisionevent_t *pEvent )
 
 	for ( i = 0; i < 2; i++ )
 	{
-		if ( pEvent->isCollision )
+		if ( pEvent->isCollision && m_gameEvent.pEntities[i] )
 		{
 			m_gameEvent.pEntities[i]->VPhysicsCollision( i, &m_gameEvent );
 		}

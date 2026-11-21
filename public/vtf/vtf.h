@@ -73,6 +73,8 @@ enum CompiledVtfFlags
 	TEXTUREFLAGS_SSBUMP                        = 0x08000000,
 					
 		TEXTUREFLAGS_UNUSED_10000000           = 0x10000000,
+	TEXTUREFLAGS_SHAREABLE                 = 0x10000000,
+#line 76
 
 	// Clamp to border color on all texture coordinates
 	TEXTUREFLAGS_BORDER						   = 0x20000000,

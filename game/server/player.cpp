@@ -990,7 +990,7 @@ void CBasePlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector &v
 		if ( bShouldBleed )
 #endif
 		{
-			SpawnBlood(ptr->endpos, vecDir, BloodColor(), info.GetDamage());// a little surface blood.
+			UTIL_BloodDrips( ptr->endpos, vecDir, BloodColor(), info.GetDamage(), this );// a little surface blood.
 			TraceBleed( info.GetDamage(), vecDir, ptr, info.GetDamageType() );
 		}
 
@@ -2651,9 +2651,6 @@ bool CBasePlayer::SetObserverTarget(CBaseEntity *target)
 	// set new target
 	m_hObserverTarget = target;
 
-	// reset fov to default
-	SetFOV( this, 0 );	
-	
 	if ( m_iObserverMode == OBS_MODE_ROAMING )
 	{
 		JumptoPosition( target->GetAbsOrigin(), target->EyeAngles() );
@@ -4426,6 +4423,7 @@ void CBasePlayer::UpdatePlayerSound ( void )
 		pSound->SetSoundOrigin( GetAbsOrigin() );
 		pSound->m_iType = SOUND_PLAYER;
 		pSound->m_iVolume = iVolume;
+		pSound->m_hOwner = this;
 	}
 
 	// Below are a couple of useful little bits that make it easier to visualize just how much noise the 
@@ -5264,7 +5262,7 @@ void CBasePlayer::OnRestore( void )
 	int nFlags = GetFlags();
 	if ( nFlags & FL_ATCONTROLS )
 	{
-		int nDucking = nFlags & FL_DUCKING;
+		bool bDucking = ( nFlags & FL_DUCKING ) != 0;
 		RemoveFlag( FL_DUCKING );
 		RemoveFlag( FL_ONGROUND );
 		RemoveFlag( FL_ANIMDUCKING );
@@ -5273,7 +5271,7 @@ void CBasePlayer::OnRestore( void )
 		AddFlag( nShiftedFlags );
 		if ( nFlags & FL_ONGROUND )
 			AddFlag( FL_ONGROUND );
-		if ( nDucking )
+		if ( bDucking )
 			AddFlag( FL_DUCKING );
 	}
 
@@ -5698,9 +5696,9 @@ CBaseEntity	*CBasePlayer::GiveNamedItem( const char *pszName, int iSubType, int 
 
 	if ( pWeapon )
 	{
-		if ( iPrimaryAmmo >= 0 )
+		if ( iPrimaryAmmo > -1 )
 			pWeapon->SetPrimaryAmmoCount( iPrimaryAmmo );
-		if ( iSecondaryAmmo >= 0 )
+		if ( iSecondaryAmmo > -1 )
 			pWeapon->SetSecondaryAmmoCount( iSecondaryAmmo );
 	}
 
@@ -6840,8 +6838,8 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 
 	if ( ( ShouldAutoaim() == false ) || ( params.m_fScale == AUTOAIM_SCALE_DIRECT_ONLY ) )
 	{
-		Vector	forward;
 		QAngle	aimAngles;
+		Vector	forward;
 		GetAimAngles( aimAngles );
 		AngleVectors( aimAngles, &forward );
 
@@ -6893,7 +6891,8 @@ void CBasePlayer::GetAutoaimVector( autoaim_params_t &params )
 		m_vecAutoAim = angles * 0.9f;
 		QAngle aimAngles;
 		GetAimAngles( aimAngles );
-		AngleVectors( aimAngles + m_vecAutoAim, &forward );
+		aimAngles += m_vecAutoAim;
+		AngleVectors( aimAngles, &forward );
 	}
 
 	params.m_vecAutoAimDir = forward;

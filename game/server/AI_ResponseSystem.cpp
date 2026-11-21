@@ -2678,7 +2678,7 @@ void CResponseSystem::CopyCriteriaFrom( Rule *pSrcRule, Rule *pDstRule, CRespons
 			{
 				int iSrcSubIndex = pSrcCriteria->subcriteria[iSubCriteria];
 				Criteria *pSrcSubCriteria = &m_Criteria[iSrcSubIndex];
-				if ( pSrcCriteria )
+				if ( pSrcSubCriteria )
 				{
 					int iSubIndex = pCustomSystem->m_Criteria.Find( pSrcSubCriteria->value );
 					if ( iSubIndex != pCustomSystem->m_Criteria.InvalidIndex() )
@@ -3043,7 +3043,7 @@ CON_COMMAND( rr_reloadresponsesystems, "Reload all response system scripts." )
 
 	defaultresponsesytem.ReloadAllResponseSystems();
 
-#if defined( TF_DLL )
+#if defined( TF_DLL ) || defined( HL2_DLL )
 	// This is kind of hacky, but I need to get it in for now!
 	if( g_pGameRules->IsMultiplayer() )
 	{

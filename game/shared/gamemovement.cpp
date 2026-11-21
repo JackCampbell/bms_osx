@@ -1796,7 +1796,7 @@ void CGameMovement::Friction( void )
 		drop += control*friction*gpGlobals->frametime;
 	}
 
-	if ( player->m_Local.m_bDucked )
+	if ( player->IsDucked() )
 	{
 		float flCrouchSpeed = sv_speed_run.GetFloat() * sv_speed_crouch_crop.GetFloat();
 		if ( speed > flCrouchSpeed + 1.0f )
@@ -1804,7 +1804,7 @@ void CGameMovement::Friction( void )
 			ConVarRef sv_slide_momentum_factor( "sv_slide_momentum_factor", false );
 			float flMomentumFactor = sv_slide_momentum_factor.GetFloat();
 			float flSlideFactor = RemapVal( speed, flCrouchSpeed, sv_speed_sprint.GetFloat(), 2.0f, flMomentumFactor );
-			flSlideFactor = MAX( flSlideFactor, flMomentumFactor );
+			flSlideFactor = MAX( flMomentumFactor, flSlideFactor );
 			drop *= log2f( flSlideFactor );
 		}
 	}
@@ -2130,7 +2130,7 @@ void CGameMovement::WalkMove( void )
 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
 
 	// Additional max speed clamp to keep us from going faster than allowed while turning
-	if ( !player->m_Local.m_bDucked && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+	if ( !player->IsDucked() && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
 	{
 		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
 		mv->m_vecVelocity *= fRatio;
@@ -2529,7 +2529,7 @@ void CGameMovement::FullNoClipMove( float factor, float maxacceleration )
 //-----------------------------------------------------------------------------
 void CGameMovement::PlaySwimSound()
 {
-	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() > WL_Feet )
+	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() >= WL_Waist )
 	{
 		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
 	}
@@ -3072,7 +3072,7 @@ bool CGameMovement::LadderMove( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
+		wishdir = player->m_vecLadderNormal;
 	}
 	else
 	{
@@ -3097,7 +3097,39 @@ bool CGameMovement::LadderMove( void )
 
 	// no ladder in that direction, return
 	if ( pm.fraction == 1.0f || !OnLadder( pm ) )
-		return false;
+	{
+		if ( !player->m_bHasWalkMovedSinceLastJump )
+			return false;
+
+		if ( player->GetMoveType() == MOVETYPE_LADDER )
+			return false;
+
+		if ( player->GetGroundEntity() != NULL )
+			return false;
+
+		if ( mv->m_vecVelocity.z > 0.0f || mv->m_vecVelocity.z <= -50.0f )
+			return false;
+
+		if ( fabsf( mv->m_vecVelocity.x ) <= 0.0f || fabsf( mv->m_vecVelocity.y ) <= 0.0f )
+			return false;
+
+		Vector vecStart = mv->GetAbsOrigin();
+		vecStart.z -= 6.0f;
+		Vector vecEnd = mv->GetAbsOrigin() - ( mv->m_vecVelocity.Normalized() * 24.0f );
+
+		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask() & ~CONTENTS_PLAYERCLIP, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+
+		if ( pm.fraction == 1.0f || !OnLadder( pm ) || pm.plane.normal.z == 1.0f )
+			return false;
+
+		player->SetMoveType( MOVETYPE_LADDER );
+		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+		player->m_vecLadderNormal = pm.plane.normal;
+		mv->m_vecVelocity.Init();
+
+		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+		mv->SetAbsOrigin( pm.endpos );
+	}
 
 	player->SetMoveType( MOVETYPE_LADDER );
 	player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
@@ -4620,7 +4652,7 @@ void CGameMovement::Duck( void )
 		// DUCK
 		if ( ( mv->m_nButtons & IN_DUCK ) || bDuckJump )
 		{
-			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag )
+			if ( bUnducking && !bDuckJump && player->m_Local.m_bDuckFlag == true )
 			{
 				// Invert time if pressed again before fully unducked
 				float unduckMilliseconds = 1000.0f * TIME_TO_UNDUCK;
@@ -4634,7 +4666,7 @@ void CGameMovement::Duck( void )
 			}
 			player->m_Local.m_bDuckFlag = false;
 			// Have the duck button pressed, but the player currently isn't in the duck position.
-			if ( ( buttonsPressed & IN_DUCK ) && !bDuckJump && !bInDuck && !bDuckJumpTime )
+			if ( ( buttonsPressed & IN_DUCK ) && !bInDuck && !bDuckJump && !bDuckJumpTime )
 			{
 				player->m_Local.m_flDucktime = GAMEMOVEMENT_DUCK_TIME;
 				player->m_Local.m_bDucking = true;

@@ -10,6 +10,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#if 0 // Black Mesa uses CNewLightPoint / bms projected textures instead of SDK CEnvProjectedTexture
 #define ENV_PROJECTEDTEXTURE_STARTON			(1<<0)
 
 //-----------------------------------------------------------------------------
@@ -268,3 +269,4 @@ void CC_CreateFlashlight( const CCommand &args )
 
 }
 static ConCommand create_flashlight("create_flashlight", CC_CreateFlashlight, 0, FCVAR_CHEAT);
+#endif

@@ -221,7 +221,7 @@ const char *GetLanguageVGUILocalization( ELanguage eLang )
 	return s_LanguageNames[0].m_pchVGUILocalizationName;
 }
 
-static const ELanguage s_BMSLanguages[] =
+static const ELanguage EBMS_SupportedLangauges_All[] =
 {
 	k_Lang_English,
 	k_Lang_German,
@@ -261,7 +261,7 @@ static const ELanguage s_BMSLanguages[] =
 //-----------------------------------------------------------------------------
 ELanguage GetBMSLanguageForVGUILocalizationName( const char *pchName )
 {
-	for ( const ELanguage &eLang : s_BMSLanguages )
+	for ( const ELanguage &eLang : EBMS_SupportedLangauges_All )
 	{
 		if ( !Q_stricmp( pchName, GetLanguageShortName( eLang ) ) )
 			return eLang;
@@ -275,7 +275,7 @@ ELanguage GetBMSLanguageForVGUILocalizationName( const char *pchName )
 //-----------------------------------------------------------------------------
 bool IsLanguageSupportedBMS( const char *pchName )
 {
-	for ( const ELanguage &eLang : s_BMSLanguages )
+	for ( const ELanguage &eLang : EBMS_SupportedLangauges_All )
 	{
 		if ( !Q_stricmp( pchName, GetLanguageShortName( eLang ) ) )
 			return true;
