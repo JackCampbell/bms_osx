@@ -2295,12 +2295,13 @@ void MIX_PaintChannels( int endtime, bool bIsUnderwater )
 
 	// attenuate master dsp volume by 2,4 or 5 ch settings
 	if ( g_AudioDevice->IsSurround() )
-	{	
-		g_dsp_volume *= ( g_AudioDevice->IsSurroundCenter() ? dsp_vol_5ch.GetFloat() : dsp_vol_4ch.GetFloat() );
+	{
+		g_dsp_volume = ( g_AudioDevice->IsSurroundCenter() ? dsp_vol_5ch.GetFloat() : dsp_vol_4ch.GetFloat() ) * g_dsp_volume;
 	}
 	else
 	{
-		g_dsp_volume *= dsp_vol_2ch.GetFloat();
+		float flVol = dsp_vol_2ch.GetFloat();
+		g_dsp_volume = g_dsp_volume * flVol;
 	}
 
 	if ( !g_bDspOff )
