@@ -6390,18 +6390,19 @@ public:
 
 	void BreakablePropTouch_PlayerTouch( CBaseEntity *pOther )
 	{
-		if ( !pOther->IsPlayer() )
+		if ( pOther->IsPlayer() )
+		{
+			m_takedamage = DAMAGE_YES;
+			OnTakeDamage( CTakeDamageInfo( pOther, pOther, FLT_MAX, DMG_CRUSH ) );
+
+			CTakeDamageInfo info( pOther, pOther, m_FDamageToPlayerOnTouch, DMG_SLASH );
+			CalculateMeleeDamageForce( &info, pOther->GetAbsOrigin() - GetAbsOrigin(), GetAbsOrigin(), 1.0f );
+			pOther->TakeDamage( info );
+		}
+		else
 		{
 			BreakablePropTouch( pOther );
-			return;
 		}
-
-		m_takedamage = DAMAGE_YES;
-		OnTakeDamage( CTakeDamageInfo( pOther, pOther, FLT_MAX, DMG_CRUSH ) );
-
-		CTakeDamageInfo info( pOther, pOther, m_FDamageToPlayerOnTouch, DMG_SLASH );
-		CalculateMeleeDamageForce( &info, pOther->GetAbsOrigin() - GetAbsOrigin(), GetAbsOrigin(), 1.0f );
-		pOther->TakeDamage( info );
 	}
 
 	void InputChangePlayerTouchDamge( inputdata_t &inputdata )
