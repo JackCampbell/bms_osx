@@ -2,7 +2,10 @@
 # Re-run one TU's compile command from the last tu.sh log with extra gcc flags (dumps, --param probes),
 # writing the object and dump files to obj_logs/cc1/<tu>/ instead of obj_<variant>.
 # usage: cc1.sh <togl|shaderapidx9|dbg|dx9|shaderlib> <tu basename> [extra gcc flags...]
-cd "$(dirname "$0")/../../../.."
+HERE=$(cd "$(dirname "$0")" && pwd)
+cd "$HERE/../../../.."
+export PATH="$HERE/bin:$PATH"
+export FASTAS=${FASTAS:-1}
 m=$1; t=$2; shift 2
 case $m in
   togl) P=togl ;; shaderapidx9) P=materialsystem/shaderapidx9 ;; dbg|dx9) P=materialsystem/stdshaders ;;

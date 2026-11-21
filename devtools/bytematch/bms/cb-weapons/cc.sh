@@ -9,9 +9,17 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 VAR=${VAR:-cbw}
 NAME=${NAME:-bms-cbw}-$$
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+FASTAS=${FASTAS:-1}
+FA=()
+if [ "$FASTAS" = 1 ]; then
+  IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+  FA=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+else
+  IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+fi
 run() {
   docker run --rm --name "$NAME" --cpus "${CPUS:-2}" --platform linux/amd64 \
+    "${FA[@]}" \
     -v "$TREE":/workspace/src -v "$TREE/devtools/bytematch/bms/linux/fake_cpuinfo":/proc/cpuinfo:ro \
     -w /workspace/src/game/server "$IMAGE" \
     bash -c "printf 'include \$(MAKEFILE_ARG)\nobjs: \$(OBJS)\n' > /tmp/objs.mak; $1"

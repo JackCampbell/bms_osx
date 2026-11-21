@@ -118,6 +118,7 @@ public:
 	// Sets the method by which the surrounding collision bounds is set
 	// You must pass in values for mins + maxs if you select the USE_SPECIFIED_BOUNDS type. 
 	void			SetSurroundingBoundsType( SurroundingBoundsType_t type, const Vector *pMins = NULL, const Vector *pMaxs = NULL );
+	SurroundingBoundsType_t GetSurroundingBoundsType() const { return (SurroundingBoundsType_t)m_nSurroundType.Get(); }
 
 	// Sets the solid type (which type of collision representation)
 	void			SetSolid( SolidType_t val );
@@ -498,6 +499,7 @@ inline bool CCollisionProperty::DoesRotationInvalidateSurroundingBox( ) const
 		return true;
 
 	case USE_ROTATION_EXPANDED_BOUNDS:
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
 	case USE_SPECIFIED_BOUNDS:
 		return false;
 

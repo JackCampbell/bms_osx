@@ -36,7 +36,7 @@ extern IFileSystem *filesystem;
 	static ConVar dispcoll_drawplane( "dispcoll_drawplane", "0" );
 #endif
 
-ConVar sv_airspeedcap( "sv_airspeedcap", "30", FCVAR_REPLICATED | FCVAR_CHEAT );
+ConVar sv_airspeedcap( "sv_airspeedcap", "30", FCVAR_REPLICATED | FCVAR_CHEAT, "" );
 ConVar sv_slide_momentum_factor( "sv_slide_momentum_factor", "1.04", FCVAR_REPLICATED | FCVAR_CHEAT, "logarithmic factor to control how much momentum is maintained during a slide.\nMost meaningful values are between 1 and 1.1", true, 1.0f, true, 2.0f );
 
 extern ConVar sv_speed_sprint;
@@ -86,6 +86,9 @@ bool g_bMovementOptimizations = true;
 
 #define CHECK_LADDER_INTERVAL			0.2f
 #define CHECK_LADDER_TICK_INTERVAL		( (int)( CHECK_LADDER_INTERVAL / TICK_INTERVAL ) )
+
+#define CHECK_LADDER_WEDGE_INTERVAL			0.5f
+#define CHECK_LADDER_WEDGE_TICK_INTERVAL	( (int)( CHECK_LADDER_WEDGE_INTERVAL / TICK_INTERVAL ) )
 
 #define	NUM_CROUCH_HINTS	3
 
@@ -724,9 +727,13 @@ int CGameMovement::GetCheckInterval( IntervalType_t type )
 	case LADDER:
 		tickInterval = CHECK_LADDER_TICK_INTERVAL;
 		break;
+	case LADDER_WEDGE:
+		tickInterval = CHECK_LADDER_WEDGE_TICK_INTERVAL;
+		break;
 	}
 	return tickInterval;
 }
+#line 721
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -828,9 +835,12 @@ inline void CGameMovement::TracePlayerBBox( const Vector& start, const Vector& e
 
 CBaseHandle CGameMovement::TestPlayerPosition( const Vector& pos, int collisionGroup, trace_t& pm )
 {
+	++m_nTraceCount;
 	Ray_t ray;
 	ray.Init( pos, pos, GetPlayerMins(), GetPlayerMaxs() );
-	UTIL_TraceRay( ray, PlayerSolidMask(), mv->m_nPlayerHandle.Get(), collisionGroup, &pm );
+	ITraceFilter *filter = LockTraceFilter( collisionGroup );
+	UTIL_TraceRay( ray, PlayerSolidMask(), filter, &pm );
+	UnlockTraceFilter( filter );
 	if ( (pm.contents & PlayerSolidMask()) && pm.m_pEnt )
 	{
 		return pm.m_pEnt->GetRefEHandle();
@@ -840,6 +850,7 @@ CBaseHandle CGameMovement::TestPlayerPosition( const Vector& pos, int collisionG
 		return INVALID_EHANDLE_INDEX;
 	}
 }
+#line 842
 
 
 /*
@@ -1368,7 +1379,7 @@ void CGameMovement::StartGravity( void )
 
 	// Add gravity so they'll be in the correct position during movement
 	// yes, this 0.5 looks wrong, but it's not.  
-	mv->m_vecVelocity[2] -= (ent_gravity * sv_gravity.GetFloat() * 0.5 * gpGlobals->frametime );
+	mv->m_vecVelocity[2] -= (ent_gravity * GetCurrentGravity() * 0.5 * gpGlobals->frametime );
 	mv->m_vecVelocity[2] += player->GetBaseVelocity()[2] * gpGlobals->frametime;
 
 	Vector temp = player->GetBaseVelocity();
@@ -1790,7 +1801,7 @@ void CGameMovement::Friction( void )
 		float flCrouchSpeed = sv_speed_run.GetFloat() * sv_speed_crouch_crop.GetFloat();
 		if ( speed > flCrouchSpeed + 1.0f )
 		{
-			ConVarRef sv_slide_momentum_factor( "sv_slide_momentum_factor" );
+			ConVarRef sv_slide_momentum_factor( "sv_slide_momentum_factor", false );
 			float flMomentumFactor = sv_slide_momentum_factor.GetFloat();
 			float flSlideFactor = RemapVal( speed, flCrouchSpeed, sv_speed_sprint.GetFloat(), 2.0f, flMomentumFactor );
 			flSlideFactor = MAX( flSlideFactor, flMomentumFactor );
@@ -1984,14 +1995,21 @@ void CGameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
 	if (addspeed <= 0)
 		return;
 
-	const float kAccelerationScale = MAX(250.0f, wishspeed);
-
 	// Determine amount of acceleration.
-	accelspeed = accel * gpGlobals->frametime * kAccelerationScale * player->m_surfaceFriction;
+	accelspeed = accel * gpGlobals->frametime * wishspeed * player->m_surfaceFriction;
 
 	// Cap at addspeed
 	if (accelspeed > addspeed)
 		accelspeed = addspeed;
+
+	if ( player->GetMoveType() != MOVETYPE_NOCLIP )
+	{
+		if ( !player->GetGroundEntity() || !( player->GetGroundEntity()->GetFlags() & FL_CONVEYOR ) )
+		{
+			accelspeed = Min( accelspeed, sv_accelerate_cap.GetFloat() );
+		}
+	}
+#line 1973
 	
 	// Adjust velocity.
 	for (i=0 ; i<3 ; i++)
@@ -2108,15 +2126,15 @@ void CGameMovement::WalkMove( void )
 	Accelerate( wishdir, wishspeed, sv_accelerate.GetFloat() );
 	mv->m_vecVelocity[2] = 0;
 
+	// Add in any base velocity to the current velocity.
+	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
+
 	// Additional max speed clamp to keep us from going faster than allowed while turning
-	if ( mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+	if ( !player->m_Local.m_bDucked && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
 	{
 		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
 		mv->m_vecVelocity *= fRatio;
 	}
-
-	// Add in any base velocity to the current velocity.
-	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
 
 	spd = VectorLength( mv->m_vecVelocity );
 
@@ -2237,12 +2255,18 @@ void CGameMovement::FullWalkMove( )
 		// Was jump button pressed?
 		if (mv->m_nButtons & IN_JUMP)
 		{
+			if ( mv->m_flJumpPressedTime == 0.0f )
+			{
+				mv->m_flJumpPressedTime = gpGlobals->curtime;
+			}
  			CheckJumpButton();
 		}
 		else
 		{
+			mv->m_flJumpPressedTime = 0.0f;
 			mv->m_nOldButtons &= ~IN_JUMP;
 		}
+#line 2236
 
 		// Fricion is handled before we add in any base velocity. That way, if we are on a conveyor, 
 		//  we don't slow when standing still, relative to the conveyor.
@@ -2505,8 +2529,12 @@ void CGameMovement::FullNoClipMove( float factor, float maxacceleration )
 //-----------------------------------------------------------------------------
 void CGameMovement::PlaySwimSound()
 {
-	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
+	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() > WL_Feet )
+	{
+		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
+	}
 }
+#line 2486
 
 
 //-----------------------------------------------------------------------------
@@ -2551,6 +2579,8 @@ bool CGameMovement::CheckJumpButton( void )
 
 		return false;
 	}
+
+	player->m_bHasWalkMovedSinceLastJump = false;
 
 	// No more effect
  	if (player->GetGroundEntity() == NULL)
@@ -3042,7 +3072,7 @@ bool CGameMovement::LadderMove( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
+		wishdir = player->m_vecLadderNormal;
 	}
 	else
 	{
@@ -3067,7 +3097,39 @@ bool CGameMovement::LadderMove( void )
 
 	// no ladder in that direction, return
 	if ( pm.fraction == 1.0f || !OnLadder( pm ) )
-		return false;
+	{
+		if ( !player->m_bHasWalkMovedSinceLastJump )
+			return false;
+
+		if ( player->GetMoveType() == MOVETYPE_LADDER )
+			return false;
+
+		if ( player->GetGroundEntity() != NULL )
+			return false;
+
+		if ( mv->m_vecVelocity.z > 0.0f || mv->m_vecVelocity.z <= -50.0f )
+			return false;
+
+		if ( fabsf( mv->m_vecVelocity.x ) <= 0.0f || fabsf( mv->m_vecVelocity.y ) <= 0.0f )
+			return false;
+
+		Vector vecStart = mv->GetAbsOrigin();
+		vecStart.z -= 6.0f;
+		Vector vecEnd = mv->GetAbsOrigin() - ( mv->m_vecVelocity.Normalized() * 24.0f );
+
+		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask() & ~CONTENTS_PLAYERCLIP, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+
+		if ( pm.fraction == 1.0f || !OnLadder( pm ) || pm.plane.normal.z == 1.0f )
+			return false;
+
+		player->SetMoveType( MOVETYPE_LADDER );
+		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+		player->m_vecLadderNormal = pm.plane.normal;
+		mv->m_vecVelocity.Init();
+
+		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+		mv->SetAbsOrigin( pm.endpos );
+	}
 
 	player->SetMoveType( MOVETYPE_LADDER );
 	player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
@@ -3276,7 +3338,7 @@ void CGameMovement::AddGravity( void )
 		ent_gravity = 1.0;
 
 	// Add gravity incorrectly
-	mv->m_vecVelocity[2] -= (ent_gravity * sv_gravity.GetFloat() * gpGlobals->frametime);
+	mv->m_vecVelocity[2] -= (ent_gravity * GetCurrentGravity() * gpGlobals->frametime);
 	mv->m_vecVelocity[2] += player->GetBaseVelocity()[2] * gpGlobals->frametime;
 	Vector temp = player->GetBaseVelocity();
 	temp[2] = 0;
@@ -3623,7 +3685,7 @@ int CGameMovement::CheckStuck( void )
 	// Only an issue on the client.
 	idx = player->IsServer() ? 0 : 1;
 
-	fTime = Plat_FloatTime();
+	fTime = engine->Time();
 	// Too soon?
 	if ( m_flStuckCheckTime[ player->entindex() ][ idx ] >=  fTime - CHECKSTUCK_MINTIME )
 	{
@@ -3982,7 +4044,7 @@ void CGameMovement::CategorizePosition( void )
 	// Shooting up really fast.  Definitely not on ground.
 	// On ladder moving up, so not on ground either
 	// NOTE: 145 is a jump.
-#define NON_JUMP_VELOCITY 140.0f
+#define NON_JUMP_VELOCITY 320.0f
 
 	float zvel = mv->m_vecVelocity[2];
 	bool bMovingUp = zvel > 0.0f;
@@ -4196,7 +4258,7 @@ void CGameMovement::PlayerRoughLandingEffects( float fvol )
 		player->m_flStepSoundTime = 400;
 
 		// Play step sound for current texture.
-		player->PlayStepSound( (Vector &)mv->GetAbsOrigin(), player->m_pSurfaceData, fvol, true );
+		player->PlayStepSound( (Vector &)mv->GetAbsOrigin(), player->m_pSurfaceData, MAX( 0.1f, fvol ), false );
 
 		//
 		// Knock the screen around a little bit, temporary effect.
@@ -4792,10 +4854,11 @@ void CGameMovement::PlayerMove( void )
 	AngleVectors (mv->m_vecViewAngles, &m_vecForward, &m_vecRight, &m_vecUp );  // Determine movement angles
 
 	// Always try and unstick us unless we are using a couple of the movement modes
-	if ( player->GetMoveType() != MOVETYPE_NOCLIP && 
-		 player->GetMoveType() != MOVETYPE_NONE && 		 
-		 player->GetMoveType() != MOVETYPE_ISOMETRIC && 
-		 player->GetMoveType() != MOVETYPE_OBSERVER && 
+	MoveType_t moveType = player->GetMoveType();
+	if ( moveType != MOVETYPE_NOCLIP && 
+		 moveType != MOVETYPE_NONE && 		 
+		 moveType != MOVETYPE_ISOMETRIC && 
+		 moveType != MOVETYPE_OBSERVER && 
 		 !player->pl.deadflag )
 	{
 		if ( CheckInterval( STUCK ) )

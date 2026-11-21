@@ -282,8 +282,13 @@ void CAI_BaseZombie::IdleSound( void )
 		return;
 	}
 
-	if ( !m_ActBusyBehavior.IsInsideActBusy() || m_ActBusyBehavior.IsStopBusying() )
-		EmitSound( "npc_zombie.Idle" );
+	if ( IsSlumped() )
+	{
+		// Sleeping zombies are quiet.
+		return;
+	}
+
+	EmitSound( "npc_zombie.Idle" );
 }
 
 
@@ -1313,10 +1318,7 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		pHurt = m_hPhysicsEnt;
 
-		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter(); 
-		VectorNormalize( vForce );
-
-		vForce *= 5 * 24;
+		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
 
 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
 		pHurt->TakeDamage( info );
@@ -1345,20 +1347,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 			{
 			case ZOMBIE_BLOOD_LEFT_HAND:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_RIGHT_HAND:
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), MIN( iDamage, 30 ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
 				break;
 
 			case ZOMBIE_BLOOD_BITE:
@@ -2391,7 +2393,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 		{
 			FixupBurningServerRagdoll( pGib );
 			PhysSetEntityGameFlags( pGib, FVPHYSICS_NO_SELF_COLLISIONS );
-			float flHealth = MAX( fabs( info.GetDamage() ), 10.0f );
+			float flHealth = MAX( 10.0f, fabs( info.GetDamage() ) );
 			pGib->SetHealth( flHealth );
 
 			CBaseAnimating *pAnimatingGib = dynamic_cast<CBaseAnimating*>(pGib);

@@ -10,7 +10,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
-#include "clientmode_shared.h"
+#include "clientmode_bmsnormal.h"
 #include "view.h"
 #include "utlmap.h"
 #include "materialsystem/imesh.h"
@@ -25,13 +25,6 @@
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
-
-// ClientModeBlackMesaNormal (TU 200, bms-ccl-hud): only the damage reaction this file calls.
-class ClientModeBlackMesaNormal : public ClientModeShared
-{
-public:
-	void OnLocalPlayerDamaged();
-};
 
 static void __MsgFunc_CHudDamageDirection_TakeDamage( bf_read &msg );
 
@@ -171,7 +164,7 @@ public:
 			}
 		}
 
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnLocalPlayerDamaged();
+		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
 	}
 
 private:

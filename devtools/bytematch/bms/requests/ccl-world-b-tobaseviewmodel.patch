@@ -1,0 +1,17 @@
+diff --git a/game/shared/baseviewmodel_shared.h b/game/shared/baseviewmodel_shared.h
+index 78356b3b1..2fb85fb78 100644
+--- a/game/shared/baseviewmodel_shared.h
++++ b/game/shared/baseviewmodel_shared.h
+@@ -209,9 +209,9 @@ private:
+ 
+ inline CBaseViewModel *ToBaseViewModel( CBaseAnimating *pAnim )
+ {
+-	if ( pAnim && pAnim->IsViewModel() )
+-		return assert_cast<CBaseViewModel *>(pAnim);
+-	return NULL;
++	if ( !pAnim || !pAnim->IsViewModel() )
++		return NULL;
++	return assert_cast<CBaseViewModel *>(pAnim);
+ }
+ 
+ inline CBaseViewModel *ToBaseViewModel( CBaseEntity *pEntity )

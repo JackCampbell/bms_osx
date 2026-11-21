@@ -1496,12 +1496,12 @@ CSMShaderMode_t CHardwareConfig::GetCSMShaderMode( CSMQualityMode_t nQualityLeve
 	if ( !SupportsBilinearPCFSampling() )
 		return CSMSHADERMODE_LOW_OR_VERY_LOW;
 
-	// Crowbar's fifth quality level (4) has its own shader mode 4; neither is in the public enums yet
+	// Crowbar's fifth quality level (4) maps to CSMSHADERMODE_VERY_HIGH (4)
 	switch ( (int)nQualityLevel )
 	{
 	case CSMQUALITY_MEDIUM: return CSMSHADERMODE_MEDIUM;
 	case CSMQUALITY_HIGH: return CSMSHADERMODE_HIGH;
-	case 4: return (CSMShaderMode_t)4;
+	case 4: return CSMSHADERMODE_VERY_HIGH;
 	}
 	return CSMSHADERMODE_LOW_OR_VERY_LOW;
 }

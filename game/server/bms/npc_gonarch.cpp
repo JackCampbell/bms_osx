@@ -3401,7 +3401,7 @@ float CNPC_Gonarch::MaxYawSpeed()
 
 float CNPC_Gonarch::StepHeight() const
 {
-	return BaseClass::StepHeight();
+	return 50.0f;
 }
 
 bool CNPC_Gonarch::OverrideMove( float a0 )

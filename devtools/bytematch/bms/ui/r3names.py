@@ -9,8 +9,11 @@ CXXFILT = '/opt/homebrew/opt/binutils/bin/c++filt'
 
 
 def load(module):
-    p = os.path.join(MAPS, module + '.lnx.map.r3')
-    if not os.path.exists(p):
+    for ext in ('.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3'):
+        p = os.path.join(MAPS, module + ext)
+        if os.path.exists(p):
+            break
+    else:
         return {}
     rows = []
     for l in open(p):

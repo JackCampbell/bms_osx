@@ -371,7 +371,7 @@ public:
 #ifndef DEDICATED
 		for ( int i = 0; i < m_TouchedEntities.Count(); ++i )
 		{
-			g_ClientDLL->Unknown079( m_TouchedEntities[i], m_pEnt );
+			g_ClientDLL->MarkEntitiesAsTouching( m_TouchedEntities[i], m_pEnt );
 		}
 #endif
 	}
@@ -466,7 +466,7 @@ public:
 #ifndef DEDICATED
 		for ( int i = 0; i < m_TouchedEntities.Count(); ++i )
 		{
-			g_ClientDLL->Unknown079( m_TouchedEntities[i], m_pTriggerEntity );
+			g_ClientDLL->MarkEntitiesAsTouching( m_TouchedEntities[i], m_pTriggerEntity );
 		}
 #endif
 	}

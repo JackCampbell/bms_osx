@@ -16,7 +16,9 @@ public:
 	virtual void EnableGoal( CAI_BaseNPC* a0 );
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[924 - sizeof( CAI_GoalEntity )];
+#endif
 	string_t	m_PropName;	// 0x39c
 	// sizeof 928 (0x3a0)
 };

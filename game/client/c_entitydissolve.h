@@ -56,6 +56,7 @@ public:
 	int		m_nMagnitude;
 
 	bool	m_bCoreExplode;
+	bool	m_bZapStarted;
 
 protected:
 

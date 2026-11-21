@@ -140,7 +140,7 @@ void ResetParticleEntities()
 	}
 }
 
-ConCommand cc_ResetParticleEntities( "ResetParticleEntities", ResetParticleEntities, "", FCVAR_CHEAT );
+ConCommand cc_ResetParticleEntities( "ResetParticleEntities", ResetParticleEntities, 0, FCVAR_CHEAT );
 #line 130
 
 //-----------------------------------------------------------------------------

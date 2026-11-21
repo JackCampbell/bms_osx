@@ -217,7 +217,8 @@ void CNPC_Crow::StopLoopingSounds( void )
 //-----------------------------------------------------------------------------
 void CNPC_Crow::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event == AE_CROW_TAKEOFF )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_CROW_TAKEOFF )
 	{
 		if ( GetNavigator()->GetPath()->GetCurWaypoint() )
 		{
@@ -226,7 +227,7 @@ void CNPC_Crow::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if( pEvent->event == AE_CROW_HOP )
+	if( nEvent == AE_CROW_HOP )
 	{
 		SetGroundEntity( NULL );
 
@@ -282,7 +283,7 @@ void CNPC_Crow::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if( pEvent->event == AE_CROW_FLY )
+	if( nEvent == AE_CROW_FLY )
 	{
 		//
 		// Start flying.
@@ -742,6 +743,7 @@ void CNPC_Crow::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, 
 {
 	CTakeDamageInfo	newInfo = info;
 
+#if 0
 	if ( info.GetDamageType() & DMG_PHYSGUN )
 	{
 		Vector	puntDir = ( info.GetDamageForce() * 5000.0f );
@@ -751,6 +753,8 @@ void CNPC_Crow::TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, 
 		PainSound( newInfo );
 		newInfo.SetDamageForce( puntDir );
 	}
+#endif
+#line 754
 
 	BaseClass::TraceAttack( newInfo, vecDir, ptr, pAccumulator );
 }

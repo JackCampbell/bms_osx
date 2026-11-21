@@ -27,6 +27,7 @@
 #ifndef CLIENT_DLL
 #include "envmicrophone.h"
 #include "sceneentity.h"
+#include "steam/isteamugc.h"
 #else
 #include <vgui_controls/Controls.h>
 #include <vgui/IVGui.h>
@@ -129,6 +130,14 @@ void Hack_FixEscapeChars( char *str )
 	*o = 0;
 	Q_strncpy( str, osave, len );
 }
+
+#ifndef CLIENT_DLL
+class IWorkshop
+{
+public:
+	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
+};
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -263,6 +272,26 @@ public:
 	// Precache all wave files referenced in wave or rndwave keys
 	virtual void LevelInitPreEntity()
 	{
+#if !defined( CLIENT_DLL )
+		bool bHasWorkshopAddons = false;
+		if ( engine )
+		{
+			IWorkshop *pWorkshop = engine->GetWorkshop();
+			CUtlVector< SteamUGCDetails_t > addons;
+			if ( pWorkshop )
+			{
+				pWorkshop->GetSubscribedAddons( addons );
+			}
+			bHasWorkshopAddons = addons.Count() > 0;
+		}
+
+		if ( m_bUnused != bHasWorkshopAddons )
+		{
+			m_bUnused = bHasWorkshopAddons;
+			Flush();
+		}
+#endif
+
 		char mapname[ 256 ];
 #if !defined( CLIENT_DLL )
 		StartLog();
@@ -1190,11 +1219,11 @@ void CBaseEntity::EmitSoundVol( const char *soundname, float flVolume, float sou
 
 	EmitSound_t params;
 	params.m_pSoundName = soundname;
-	params.m_flVolume = flVolume;
-	params.m_nFlags = SND_CHANGE_VOL;
 	params.m_flSoundTime = soundtime;
 	params.m_pflSoundDuration = duration;
 	params.m_bWarnOnDirectWaveReference = true;
+	params.m_flVolume = flVolume;
+	params.m_nFlags = SND_CHANGE_VOL;
 
 	EmitSound( filter, entindex(), params );
 }
@@ -1589,14 +1618,14 @@ void CBaseEntity::EmitSentenceByIndex( IRecipientFilter& filter, int iEntIndex, 
 		flVolume, iSoundlevel, iFlags, iPitch, 0, pOrigin, pDirection, &dummy, bUpdatePositions, soundtime );
 
 	const char *pSentenceName = engine->SentenceNameFromIndex( iSentenceIndex );
-	if ( pSentenceName )
-	{
-		int nLength = strlen( pSentenceName ) + 2;
-		char *pName = new char[ nLength ];
-		Q_snprintf( pName, nLength, "!%s", pSentenceName );
-		CEnvMicrophone::OnSoundPlayed( iEntIndex, pName, iSoundlevel, flVolume, iFlags, iPitch, pOrigin, soundtime, dummy );
-		delete pName;
-	}
+	if ( !pSentenceName )
+		return;
+
+	int nLength = strlen( pSentenceName ) + 2;
+	char *pName = new char[ nLength ];
+	Q_snprintf( pName, nLength, "!%s", pSentenceName );
+	CEnvMicrophone::OnSoundPlayed( iEntIndex, pName, iSoundlevel, flVolume, iFlags, iPitch, pOrigin, soundtime, dummy );
+	delete pName;
 }
 #endif
 

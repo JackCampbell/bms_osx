@@ -952,12 +952,13 @@ Activity CAI_ActBusyBehavior::NPC_TranslateActivity( Activity nActivity )
 //-----------------------------------------------------------------------------
 void CAI_ActBusyBehavior::HandleAnimEvent( animevent_t *pEvent )
 {
-	if( pEvent->event == AE_ACTBUSY_WEAPON_FIRE_ON )
+	int nEvent = pEvent->Event();
+	if( AE_ACTBUSY_WEAPON_FIRE_ON == nEvent )
 	{
 		m_bAutoFireWeapon = true;
 		return;
 	}
-	else if( pEvent->event == AE_ACTBUSY_WEAPON_FIRE_OFF )
+	else if( AE_ACTBUSY_WEAPON_FIRE_OFF == nEvent )
 	{
 		m_bAutoFireWeapon = false;
 		return;

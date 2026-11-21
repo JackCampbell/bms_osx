@@ -124,12 +124,7 @@ void CAI_SquadManager::OnSquadsInitialized( void )
 
 	while ( pSquad )
 	{
-		for ( int i = 0; i < pSquad->m_SquadMembers.Count(); i++ )
-		{
-			CAI_BaseNPC *pMember = pSquad->m_SquadMembers[i];
-			if ( pMember )
-				pMember->OnSquadInitialized();
-		}
+		pSquad->OnInitialized();
 		pSquad = pSquad->m_pNextSquad;
 	}
 }

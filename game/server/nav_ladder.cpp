@@ -286,7 +286,10 @@ void CNavLadder::DrawLadder( void ) const
 
 	Vector dir;
 	const Vector &eye = player->EyePosition();
-	AngleVectors( player->EyeAngles() + player->GetPunchAngle(), &dir );
+	QAngle angles;
+	player->GetAimAngles( angles );
+	AngleVectors( angles, &dir );
+#line 290
 
 	float dx = eye.x - m_bottom.x;
 	float dy = eye.y - m_bottom.y;

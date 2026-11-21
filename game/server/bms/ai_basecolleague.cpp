@@ -296,18 +296,21 @@ void CAI_BaseColleague::DoCustomSpeechAI()
 		SpeakIfAllowed( "TLK_NEW_ENEMY", UTIL_VarArgs( "enemy:%s", GetEnemy()->GetClassname() ) );
 	}
 
-	if ( gpGlobals->maxClients < 2 )
+	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	if ( pPlayer )
 	{
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-		if ( pPlayer && !HasMemory( bits_MEMORY_PROVOKED ) )
+		if ( !HasMemory( bits_MEMORY_PROVOKED ) )
 		{
 			CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
-			if ( pWeapon && pWeapon->UsesClipsForAmmo1() &&
-				pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
-				pWeapon->GetActivity() != ACT_RELOAD &&
-				pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
+			if ( pWeapon )
 			{
-				SpeakIfAllowed( TLK_PLRELOAD );
+				if ( pWeapon->UsesClipsForAmmo1() &&
+					pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
+					pWeapon->GetActivity() != ACT_RELOAD &&
+					pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
+				{
+					SpeakIfAllowed( TLK_PLRELOAD );
+				}
 			}
 		}
 	}
@@ -874,7 +877,7 @@ AI_BEGIN_CUSTOM_NPC( npc_cai_basecolleague, CAI_BaseColleague )
 AI_END_CUSTOM_NPC()
 
 BEGIN_DATADESC( CAI_BaseColleague )
-	DEFINE_FUNCTION( Use ),
+	DEFINE_USEFUNC( Use ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),

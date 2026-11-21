@@ -587,8 +587,20 @@ public:
 		}
 		else if ( !strcmpi( pKey, "debris" ) )
 		{
-			pModel->collisionGroup = atoi(pValue) > 0 ? COLLISION_GROUP_DEBRIS : COLLISION_GROUP_INTERACTIVE;
+			switch ( atoi( pValue ) )
+			{
+			case 0:
+				pModel->collisionGroup = COLLISION_GROUP_INTERACTIVE;
+				break;
+			case 2:
+				pModel->collisionGroup = COLLISION_GROUP_NPC;
+				break;
+			default:
+				pModel->collisionGroup = COLLISION_GROUP_DEBRIS;
+				break;
+			}
 			m_wroteCollisionGroup = true;
+#line 592
 		}
 		else if ( !strcmpi( pKey, "burst" ) )
 		{
@@ -658,14 +670,14 @@ public:
 		pModel->placementIsBone = false;
 		pModel->mpBreakMode = MULTIPLAYER_BREAK_DEFAULT;
 		pModel->velocity = vec3_origin;
+		m_wroteCollisionGroup = false;
 		pModel->bEffectOnly = false;
 		pModel->szParticleName[0] = 0;
 		pModel->szSoundName[0] = 0;
 		pModel->nOdds = 100;
 		pModel->bRandomVelocity = false;
-		pModel->flRandomVelocityMin = 0.0f;
 		pModel->flRandomVelocityMax = 0.0f;
-		m_wroteCollisionGroup = false;
+		pModel->flRandomVelocityMin = 0.0f;
 	}
 
 private:
@@ -779,7 +791,7 @@ const char *GetMassEquivalent(float flMass)
 extern const char *GetMassEquivalent(float flMass);
 #endif
 
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 //=========================================================
 //=========================================================
 class CGameGibManager : public CBaseEntity
@@ -1142,7 +1154,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 			CBaseEntity *pBreakable = NULL;
 			
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 			if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 			{
@@ -1151,7 +1163,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 			if ( pBreakable )
 			{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() )
 				{
 					GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );
@@ -1205,8 +1217,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 				pBreakablePhysics->AddVelocity( &list[i].velocity, NULL );
 				if ( list[i].bRandomVelocity )
 				{
-					Vector vecRandomVelocity;
-					vecRandomVelocity.Random( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
+					Vector vecRandomVelocity = RandomVector( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
 					pBreakablePhysics->AddVelocity( &vecRandomVelocity, NULL );
 #line 1162
 				}
@@ -1259,7 +1270,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 				CBaseEntity *pBreakable = NULL;
 
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 				{
@@ -1272,7 +1283,7 @@ void PropBreakableCreateAll( int modelindex, IPhysicsObject *pPhysics, const bre
 
 				if ( pBreakable )
 				{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 					if ( GetGibManager() )
 					{
 						GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );
@@ -1600,7 +1611,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 			CBaseEntity *pBreakable = NULL;
 			
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 			if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 			{
@@ -1609,7 +1620,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 			if ( pBreakable )
 			{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() )
 				{
 					GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );
@@ -1682,8 +1693,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 					pBreakablePhysics->AddVelocity( &list[i].velocity, NULL );
 					if ( list[i].bRandomVelocity )
 					{
-						Vector vecRandomVelocity;
-						vecRandomVelocity.Random( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
+						Vector vecRandomVelocity = RandomVector( list[i].flRandomVelocityMin, list[i].flRandomVelocityMax );
 						pBreakablePhysics->AddVelocity( &vecRandomVelocity, NULL );
 					}
 				}
@@ -1741,7 +1751,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 				CBaseEntity *pBreakable = NULL;
 
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 				if ( GetGibManager() == NULL || GetGibManager()->AllowedToSpawnGib() )
 #endif
 				{
@@ -1750,7 +1760,7 @@ CBaseEntity *CreateGibsFromList( CUtlVector<breakmodel_t> &list, int modelindex,
 
 				if( pBreakable )
 				{
-#ifdef GAME_DLL
+#if defined( GAME_DLL ) && defined( HL2_EPISODIC )
 					if ( GetGibManager() )
 					{
 						GetGibManager()->AddGibToLRU( pBreakable->GetBaseAnimating() );

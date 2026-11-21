@@ -31,6 +31,17 @@ TPL=$(grep -m1 -E "^echo \"-P-- .*g\+\+-4\.8 .* -c /workspace/src/game/client/[^
 PCHLINE=$(grep -m1 -E '^echo "---- cbase\.h \[PCH\] ----"' "$LOG" | sed -E 's/^echo "[^"]*"; //')
 TMP=$(mktemp -d "$SRC/game/client/tucheck.XXXXXX")
 SCRIPT="$TMP/run.sh"
+# FAST=1: cc1plus from the amd64 scout image (Rosetta instead of qemu, ~3x faster) with its own PCH in
+# obj_<variant>a64_client_bms, then the i386 image's `as` (retail's jump relaxation) assembles the .s files.
+FAST=${FAST:-0}
+if [ "$FAST" = 1 ]; then
+  A64OBJ="obj_${VAR}a64_client_bms"
+  mkdir -p "$SRC/game/client/$A64OBJ"
+  cp "$SRC/game/client/$OBJ/cbase.h" "$SRC/game/client/$A64OBJ/cbase.h"
+  [ -s "$SRC/game/client/$A64OBJ/cbase.h.gch" ] || PCH=1
+  PCHLINE=${PCHLINE//$OBJ/$A64OBJ}
+  TPL=${TPL//$OBJ\/cbase.h/$A64OBJ/cbase.h}
+fi
 {
   echo "cd /workspace/src/game/client; rc=0"
   [ $PCH = 1 ] && echo "$PCHLINE || exit 1"
@@ -38,7 +49,7 @@ SCRIPT="$TMP/run.sh"
     b=$(basename "$f" .cpp)
     echo "$TPL" | sed -E \
       -e "s# -MMD -MP -MF [^ ]+ -MT [^ ]+ # #" \
-      -e "s# -o [^ ]+\.o # -o $(basename "$TMP")/$b.o #" \
+      -e "s# -o [^ ]+\.o # -o $(basename "$TMP")/$b.$([ "$FAST" = 1 ] && echo 's -S' || echo o) #" \
       -e "s# -c /workspace/src/game/client/[^ ]+\.cpp # -c /workspace/src/game/client/$f #" \
       -e "$([ "${NOPCH:-0}" = 1 ] && echo 's# -include [^ ]+/cbase\.h##' || echo 's#^##')" \
       -e "s#\$# ${XFLAGS:-} || rc=1#"
@@ -46,8 +57,16 @@ SCRIPT="$TMP/run.sh"
   echo 'exit $rc'
 } > "$SCRIPT"
 rc=0
+if [ "$FAST" = 1 ]; then
+  docker run --rm --cpus "${CPUS:-2}" --name "${NAME:-bms-client-tucheck-$$}" --platform linux/amd64 \
+    -v "$SRC":/workspace/src registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0 \
+    bash "/workspace/src/game/client/$(basename "$TMP")/run.sh" || rc=$?
+  docker run --rm --cpus "${CPUS:-2}" --name "${NAME:-bms-client-tucheck-$$}-as" --platform linux/amd64 \
+    -v "$TMP":/out -w /out "$IMAGE" bash -c 'for s in *.s; do [ -e "$s" ] && as --32 -o "${s%.s}.o" "$s"; done; rm -f *.s' || rc=$?
+else
 docker run --rm --cpus "${CPUS:-2}" --name "${NAME:-bms-client-tucheck-$$}" --platform linux/amd64 \
   -v "$SRC":/workspace/src "$IMAGE" bash "/workspace/src/game/client/$(basename "$TMP")/run.sh" || rc=$?
+fi
 ls -l "$TMP"/*.o 2>/dev/null | awk '{print $5, $NF}'
 if [ $KEEP = 1 ]; then echo "objects in $TMP"; else rm -rf "$TMP"; fi
 exit $rc

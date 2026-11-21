@@ -74,9 +74,9 @@ void cc_cl_interp_all_changed( IConVar *pConVar, const char *pOldString, float f
 
 
 static ConVar  cl_extrapolate( "cl_extrapolate", "1", FCVAR_CHEAT, "Enable/disable extrapolation if interpolation history runs out." );
-static ConVar  cl_interp_npcs( "cl_interp_npcs", "0.0", FCVAR_USERINFO, "Interpolate NPC positions starting this many seconds in past (or cl_interp, if greater)" );  
+static ConVar  cl_interp_npcs( "cl_interp_npcs", "0", FCVAR_USERINFO, "Interpolate NPC positions starting this many seconds in past (or cl_interp, if greater)" );  
 static ConVar  cl_interp_all( "cl_interp_all", "0", 0, "Disable interpolation list optimizations.", 0, 0, 0, 0, cc_cl_interp_all_changed );
-ConVar  r_drawmodeldecals( "r_drawmodeldecals", "1" );
+ConVar  r_drawmodeldecals( "r_drawmodeldecals", "1", FCVAR_ALLOWED_IN_COMPETITIVE );
 extern ConVar	cl_showerror;
 int C_BaseEntity::m_nPredictionRandomSeed = -1;
 C_BasePlayer *C_BaseEntity::m_pPredictionPlayer = NULL;
@@ -1412,14 +1412,14 @@ void* C_BaseEntity::GetDataTableBasePtr()
 //-----------------------------------------------------------------------------
 ShadowType_t C_BaseEntity::ShadowCastType()
 {
+	static ConVarRef r_shadows_gamecontrol( "r_shadows_gamecontrol" );
+	if ( r_shadows_gamecontrol.GetInt() == 0 )
+		return SHADOWS_NONE;
 	if (IsEffectActive(EF_NODRAW | EF_NOSHADOW))
 		return SHADOWS_NONE;
-
 	int modelType = modelinfo->GetModelType( model );
 	return (modelType == mod_studio) ? SHADOWS_RENDER_TO_TEXTURE : SHADOWS_NONE;
 }
-
-
 //-----------------------------------------------------------------------------
 // Per-entity shadow cast distance + direction
 //-----------------------------------------------------------------------------
@@ -3128,7 +3128,7 @@ void C_BaseEntity::TextureAnimationWrapped()
 {
 }
 
-
+static ConVar cl_simulationtimefix( "cl_simulationtimefix", "1", FCVAR_DEVELOPMENTONLY );
 void C_BaseEntity::ClientThink()
 {
 }
@@ -3137,7 +3137,7 @@ void C_BaseEntity::Simulate()
 {
 	AddEntity();	// Legacy support. Once-per-frame stuff should go in Simulate().
 }
-
+static ConVar hermite( "hermite_fix", "1", FCVAR_DEVELOPMENTONLY, "Don't interpolate previous hermite sample when fixing up times." );
 // Defined in engine
 static ConVar cl_interpolate( "cl_interpolate", "1.0f", FCVAR_USERINFO | FCVAR_DEVELOPMENTONLY );
 
@@ -6668,6 +6668,17 @@ void C_BaseEntity::UnknownVirtual148( void )
 }
 
 
-void C_BaseEntity::UnknownVirtual215( void )
+void C_BaseEntity::Teleport( const Vector *newPosition, const QAngle *newAngles, const Vector *newVelocity )
 {
+	if ( newPosition )
+		m_vecNetworkOrigin = *newPosition;
+
+	if ( newAngles )
+		m_angNetworkAngles = *newAngles;
+
+	if ( newVelocity )
+		SetLocalVelocity( *newVelocity );
+
+	if ( newPosition || newAngles || newVelocity )
+		m_ubInterpolationFrame = ( m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
 }

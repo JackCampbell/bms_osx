@@ -372,9 +372,9 @@ public:
 		return g_EngineRenderer->CreateWorldList();
 	}
 
-	void BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceFViewLeaf, const VisOverrideData_t* pVisData, bool bShadowDepth, float *pReflectionWaterHeight )
+	void BuildWorldLists( IWorldRenderList *pList, WorldListInfo_t* pInfo, int iForceFViewLeaf, const VisOverrideData_t* pVisData, int nDepthMode, float *pReflectionWaterHeight )
 	{
-		g_EngineRenderer->BuildWorldLists( pList, pInfo, iForceFViewLeaf, pVisData, bShadowDepth, pReflectionWaterHeight );
+		g_EngineRenderer->BuildWorldLists( pList, pInfo, iForceFViewLeaf, pVisData, nDepthMode, pReflectionWaterHeight );
 	}
 
 	void DrawWorldLists( IMatRenderContext *pRenderContext, IWorldRenderList *pList, unsigned long flags, float waterZAdjust )

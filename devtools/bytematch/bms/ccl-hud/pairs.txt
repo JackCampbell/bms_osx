@@ -129,3 +129,9 @@ CHudFreezePanel::GetWeaponClassname(char const*) 0x43d6e0
 CHudFreezePanel::GetWeaponIconTexture(char const*) 0x43d850
 CHudFreezePanel::IsWorldDeath(char const*) 0x43dbb0
 Create_CHudFreezePanel() 0x43d4c0
+# link 296 hud_deathnotice.cpp (Crowbar rewrite)
+_ZN25CHudDominationNoticeLabelC1EPN4vgui5PanelEbPKcS4_S4_ 0x439af0
+CHudDominationNoticeLabel::ApplySchemeSettings(vgui::IScheme*) 0x438e60
+CHudDeathNoticeLabel::ApplySchemeSettings(vgui::IScheme*) 0x43a740
+CHudDeathNotice::FireGameEvent(IGameEvent*) 0x43a1c0
+HudAmmoBootUp() 0x4558d0

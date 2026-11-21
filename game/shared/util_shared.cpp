@@ -1154,9 +1154,9 @@ void UTIL_StringToVector( float *pVector, const char *pString )
 
 QAngle UTIL_QAngleFromConVar( ConVar &conVar )
 {
-	QAngle angle;
-	UTIL_StringToFloatArray( angle.Base(), 3, conVar.GetString() );
-	return angle;
+	float fl[3];
+	UTIL_StringToFloatArray( fl, 3, conVar.GetString() );
+	return QAngle( fl[0], fl[1], fl[2] );
 }
 
 void UTIL_StringToIntArray( int *pVector, int count, const char *pString )

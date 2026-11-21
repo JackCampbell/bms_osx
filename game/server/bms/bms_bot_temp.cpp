@@ -338,10 +338,9 @@ void Bot_HandleRespawn( CBlackMesaBot *pBot, CUserCmd &cmd )
 CON_COMMAND_F( bot_kill, "Kills the bot with the specified userid or kills all of them if no id is given.", FCVAR_CHEAT )
 {
 	CUtlVector< int > botIds;
-
 	if ( args.ArgC() == 2 )
 	{
-		CBlackMesaBot *pBot = dynamic_cast< CBlackMesaBot * >( UTIL_PlayerByIndex( atoi( args[1] ) ) );
+		CBlackMesaBot *pBot = dynamic_cast< CBlackMesaBot * >( UTIL_PlayerByIndex( V_atoi( args[1] ) ) );
 		if ( pBot && pBot->IsBot() )
 		{
 			pBot->CommitSuicide( true, true );
@@ -350,6 +349,7 @@ CON_COMMAND_F( bot_kill, "Kills the bot with the specified userid or kills all o
 		{
 			Msg( "Player with user id of %s is not valid.\n", args.Arg( 1 ) );
 		}
+		return;
 	}
 	else
 	{
@@ -427,10 +427,13 @@ void Bot_Think( CBlackMesaBot *pBot )
 	// Make sure we stay being a bot
 	pBot->AddFlag( FL_FAKECLIENT );
 
+	CUserCmd cmd;
+	Q_memset( &cmd, 0, sizeof( cmd ) );
+
 	if ( bot_freeze.GetInt() )
 		pBot->AddEFlags( EFL_BOT_FROZEN );
-
-	CUserCmd cmd;
+	else
+		pBot->RemoveEFlags( EFL_BOT_FROZEN );
 
 	// Finally, override all this stuff if the bot is being forced to mimic a player.
 	if ( !Bot_RunMimicCommand( cmd ) )
@@ -469,9 +472,6 @@ void Bot_Think( CBlackMesaBot *pBot )
 
 	float frametime = gpGlobals->frametime;
 	RunPlayerMove( pBot, cmd, frametime );
-
-	if ( !bot_freeze.GetInt() )
-		pBot->RemoveEFlags( EFL_BOT_FROZEN );
 }
 
 //-----------------------------------------------------------------------------

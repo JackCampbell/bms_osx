@@ -61,6 +61,7 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 {
 	Vector vecDir = GetEnemy()->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
 	float flDist = VectorNormalize( vecDir );
+	float flDistSqr = flDist * flDist;
 
 	if ( GetOuter()->GetSquad() )
 	{
@@ -70,13 +71,12 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 			if ( pSquadMember->IsAlive() == false || pSquadMember == GetOuter() )
 				continue;
 
-			if ( ( pSquadMember->GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).LengthSqr() < flDist * flDist )
+			if ( pSquadMember->GetAbsOrigin().DistToSqr( GetEnemy()->GetAbsOrigin() ) < flDistSqr )
 				return false;
 		}
 	}
 
-	float flWidth = GetOuter()->WorldAlignSize().x * 0.5;
-	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * flWidth );
+	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * GetOuter()->WorldAlignSize().x * 0.5f );
 
 	AIMoveTrace_t moveTrace;
 	GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecTargetPos, MASK_SOLID, GetEnemy(), &moveTrace );
@@ -99,14 +99,13 @@ bool CAI_ChargeBehavior::IsValidPath( void )
 	if ( moveTrace.pObstruction->m_takedamage != DAMAGE_NO )
 		return true;
 
-	IPhysicsObject *pPhysics = moveTrace.pObstruction->VPhysicsGetObject();
-	if ( pPhysics )
+	if ( moveTrace.pObstruction->VPhysicsGetObject() )
 	{
-		if ( pPhysics->GetMass() >= 750.0f )
+		if ( moveTrace.pObstruction->VPhysicsGetObject()->GetMass() >= 750.0f )
 			return false;
 
 		if ( moveTrace.pObstruction->GetMoveType() == MOVETYPE_VPHYSICS )
-			return pPhysics->IsMoveable();
+			return moveTrace.pObstruction->VPhysicsGetObject()->IsMoveable();
 	}
 
 	if ( GetOuter()->IRelationType( moveTrace.pObstruction ) == D_HT )
@@ -170,25 +169,25 @@ bool CAI_ChargeBehavior::CanSelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CAI_ChargeBehavior::IdealYawChargeUpdate( const Vector &vecDir )
 {
-	Vector vecForward, vecRight;
+	QAngle angles;
+	Vector vecForward, vecRight, vecSteer;
 	GetOuter()->GetVectors( &vecForward, &vecRight, NULL );
 
-	Vector vecSteer = vecForward;
+	VectorCopy( vecForward, vecSteer );
 	float flYaw = UTIL_VecToYaw( vecForward );
 
-	QAngle angles;
 	VectorAngles( vecForward, angles );
 
 	trace_t tr;
 
 	angles.y += 45;
 	AngleVectors( angles, &vecForward );
-	UTIL_TraceHull( GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
 	vecSteer += vecRight * 0.5f * ( 1.0f - tr.fraction );
 
 	angles.y -= 90;
 	AngleVectors( angles, &vecForward );
-	UTIL_TraceHull( GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecForward * GetOuter()->m_flGroundSpeed * 0.15f, GetOuter()->GetHullMins() + Vector( 0, 0, GetOuter()->StepHeight() * 2 ), GetOuter()->GetHullMaxs(), MASK_SOLID_BRUSHONLY, GetOuter(), COLLISION_GROUP_NONE, &tr );
 	vecSteer -= vecRight * 0.5f * ( 1.0f - tr.fraction );
 
 	GetMotor()->SetIdealYawAndUpdate( GetOuter()->CalcIdealYaw( GetEnemy()->GetAbsOrigin() ) + AngleDiff( UTIL_VecToYaw( vecSteer ), flYaw ), 5.0f );
@@ -197,97 +196,101 @@ void CAI_ChargeBehavior::IdealYawChargeUpdate( const Vector &vecDir )
 //-----------------------------------------------------------------------------
 void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 {
-	switch ( pTask->iTask )
+	if ( pTask->iTask == TASK_CHARGE )
 	{
-	case TASK_CHARGE:
+		if ( GetEnemy() )
 		{
-			if ( GetEnemy() )
+			if ( GetOuter()->GetActivity() != ACT_CHARGE_CRASH )
 			{
-				if ( GetOuter()->GetActivity() == ACT_CHARGE_CRASH )
-				{
-					ChainRunTask( TASK_CHARGE_CRASH );
-					return;
-				}
-
-				Vector vecDir = GetEnemy()->WorldSpaceCenter() - GetOuter()->WorldSpaceCenter();
+				Vector vecOrigin;
+				vecOrigin = GetOuter()->WorldSpaceCenter();
+				Vector vecDir = GetEnemy()->WorldSpaceCenter() - vecOrigin;
 				VectorNormalize( vecDir );
 				IdealYawChargeUpdate( vecDir );
 
 				AIMoveTrace_t moveTrace;
 				if ( GetOuter()->AutoMovement( GetEnemy(), &moveTrace ) )
 				{
-					if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) >= 0.25f )
-						return;
+					if ( DotProduct( GetOuter()->BodyDirection2D(), vecDir ) < 0.25f )
+						TaskComplete();
+					return;
 				}
-				else if ( moveTrace.pObstruction && gpGlobals->maxClients < 2 && UTIL_GetLocalPlayer() )
+				else
 				{
-					if ( moveTrace.pObstruction->IsWorld() )
-					{
-						UTIL_ScreenShake( GetOuter()->GetAbsOrigin(), 5.0f, 4.0f, 1.0f, 600.0f, SHAKE_START );
-						ChainStartTask( TASK_CHARGE_CRASH );
-						return;
-					}
-
 					CBaseEntity *pTarget = moveTrace.pObstruction;
-					if ( BreakOrDropPlayerHeldItem( GetOuter(), pTarget, NULL, pTarget->GetHealth() ) )
+					if ( pTarget )
+					if ( AI_GetSinglePlayer() )
 					{
-						pTarget = NULL;
-						if ( gpGlobals->maxClients < 2 )
-							pTarget = UTIL_GetLocalPlayer();
-					}
-
-					Vector vecHitDir = pTarget->WorldSpaceCenter() - GetOuter()->WorldSpaceCenter();
-					VectorNormalize( vecHitDir );
-
-					if ( GetOuter()->IRelationType( pTarget ) == D_HT )
-					{
-						if ( !GetOuter()->IsPlayingGesture( ACT_GESTURE_CHARGE_ATTACK ) )
+						if ( pTarget->IsWorld() )
 						{
-							GetOuter()->RestartGesture( ACT_GESTURE_CHARGE_ATTACK, true, true );
+							UTIL_ScreenShake( GetAbsOrigin(), 5.0f, 4.0f, 1.0f, 600.0f, SHAKE_START );
+							ChainStartTask( TASK_CHARGE_CRASH );
+							return;
 						}
 
-						if ( pTarget->IsPlayer() || pTarget->IsNPC() || pTarget->m_takedamage == DAMAGE_YES )
+						if ( BreakOrDropPlayerHeldItem( GetOuter(), pTarget, NULL, pTarget->GetHealth() ) )
 						{
-							if ( pTarget->IsPlayer() )
+							pTarget = AI_GetSinglePlayer();
+						}
+
+						Vector vecMyOrigin;
+						vecMyOrigin = GetOuter()->WorldSpaceCenter();
+						Vector vecHitDir = pTarget->WorldSpaceCenter() - vecMyOrigin;
+						VectorNormalize( vecHitDir );
+
+						if ( GetOuter()->IRelationType( pTarget ) == D_HT )
+						{
+							if ( !GetOuter()->IsPlayingGesture( ACT_GESTURE_CHARGE_ATTACK ) )
 							{
-								static color32 red = { 128, 0, 0, 128 };
-								UTIL_ScreenFade( pTarget, red, 1.0f, 0.1f, FFADE_IN );
-
-								CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pTarget );
-								pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );
-
-								Vector vecForward = GetOuter()->BodyDirection2D();
-								pTarget->ApplyAbsVelocityImpulse( ( vecForward + Vector( 0, 0, 0.75f ) ) * 400.0f );
-
-								CBaseEntity *pHeld = GetPlayerHeldEntity( pPlayer );
-								if ( pHeld )
-								{
-									BreakOrDropPlayerHeldItem( GetOuter(), pHeld, NULL, pHeld->GetHealth() );
-								}
+								GetOuter()->RestartGesture( ACT_GESTURE_CHARGE_ATTACK, true, true );
 							}
 
-							float flDamage = pTarget->IsPlayer() ? 30.0f : pTarget->GetHealth();
+							if ( pTarget->IsPlayer() || pTarget->IsNPC() || pTarget->m_takedamage == DAMAGE_YES )
+							{
+								CBasePlayer *pPlayer = ToBasePlayer( pTarget );
+								if ( pPlayer )
+								{
+									static color32 red = { 128, 0, 0, 128 };
+									UTIL_ScreenFade( pPlayer, red, 1.0f, 0.1f, FFADE_IN );
 
-							const Vector &vecCenter = pTarget->WorldSpaceCenter();
-							Vector vecDamagePos;
-							vecDamagePos.Random( -32.0f, 32.0f );
-							vecDamagePos += vecCenter;
+									pPlayer->ViewPunch( QAngle( 20, 20, -30 ) );
 
-							CTakeDamageInfo info( GetOuter(), GetOuter(), vecHitDir * ImpulseScale( 75, 700 ), vecDamagePos, flDamage, DMG_CLUB );
-							pTarget->TakeDamage( info );
+									pPlayer->ApplyAbsVelocityImpulse( ( GetOuter()->BodyDirection2D() + Vector( 0, 0, 0.75f ) ) * 400.0f );
+
+									CBaseEntity *pHeld = GetPlayerHeldEntity( pPlayer );
+									if ( pHeld )
+									{
+										BreakOrDropPlayerHeldItem( GetOuter(), pHeld, NULL, pHeld->GetHealth() );
+									}
+								}
+
+								float flDamage = pTarget->IsPlayer() ? 30.0f : pTarget->GetHealth();
+
+								const Vector &vecCenter = pTarget->WorldSpaceCenter();
+								Vector vecRand;
+								vecRand.Random( -32.0f, 32.0f );
+
+								CTakeDamageInfo info( GetOuter(), GetOuter(), vecHitDir * ImpulseScale( 75, 700 ), vecCenter + vecRand, flDamage, DMG_CLUB );
+								pTarget->TakeDamage( info );
+							}
 						}
 					}
 				}
 			}
+			else
+			{
+				ChainRunTask( TASK_CHARGE_CRASH );
+				return;
+			}
 		}
-		break;
-
-	case TASK_CHARGE_CRASH:
+	}
+	else if ( pTask->iTask == TASK_CHARGE_CRASH )
+	{
 		if ( !GetOuter()->IsActivityFinished() )
 			return;
-		break;
-
-	default:
+	}
+	else
+	{
 		BaseClass::RunTask( pTask );
 		return;
 	}
