@@ -471,8 +471,9 @@ void CNihiBallz::MyThink( void )
 			float flHeight = sk_nihi_shockwave_dmg_rad_height.GetFloat();
 
 			Vector vecOrigin = GetAbsOrigin();
+			Vector vecExtents( flRadius, flRadius, flHeight );
 			CBaseEntity *pList[256];
-			int count = UTIL_EntitiesInBox( pList, 256, vecOrigin - Vector( flRadius, flRadius, flHeight ), vecOrigin + Vector( flRadius, flRadius, flHeight ), FL_CLIENT );
+			int count = UTIL_EntitiesInBox( pList, 256, vecOrigin - vecExtents, vecOrigin + vecExtents, FL_CLIENT );
 			for ( int i = 0; i < count; i++ )
 			{
 				if ( !pList[i] )
