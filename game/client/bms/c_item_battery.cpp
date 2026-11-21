@@ -93,7 +93,7 @@ void C_Item_Battery::CreateLightEffects( void )
 	{
 		CodeLightSetOrigin( m_pLight, GetAbsOrigin() );
 		VMatrix matLight = SetupMatrixOrgAngles( GetAbsOrigin(), GetAbsAngles() );
-		MatrixInverseTR( matLight, m_pLight->m_matCookie );
+		matLight.InverseGeneral( m_pLight->m_matCookie );
 	}
 
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
