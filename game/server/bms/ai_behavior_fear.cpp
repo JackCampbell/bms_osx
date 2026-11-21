@@ -124,27 +124,13 @@ void CAI_FearBehavior::RunTask( const Task_t *pTask )
 
 					AI_NavGoal_t goal(m_hMovingToHint->GetAbsOrigin());
 					goal.pTarget = NULL;
-					if( GetNavigator()->SetGoal( goal ) == false )
+					if( GetNavigator()->SetGoal( goal ) )
 					{
-						m_hMovingToHint.Set( NULL );
-						// Do whatever we'd want to do if we can't find a path
-						/*
-						Msg("Can't path to the Fear Hint!\n");
-
-						AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, m_hRallyPoint->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256 );
-						if ( GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
-						{
-						//FIXME: HACK! The internal pathfinding is setting this without our consent, so override it!
-						ClearCondition( COND_TASK_FAILED );
-						GetNavigator()->SetArrivalDirection( m_hRallyPoint->GetAbsAngles() );
-						TaskComplete();
-						return;
-						}
-						*/
+						GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
 					}
 					else
 					{
-						GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
+						m_hMovingToHint.Set( NULL );
 					}
 				}
 				break;
@@ -290,7 +276,10 @@ void CAI_FearBehavior::GatherConditions()
 		}
 	}
 
-	if( GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON || GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
+	if( GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON )
+		return;
+
+	if( GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
 		return;
 
 	ClearCondition(COND_FEAR_SEPARATED_FROM_PLAYER);
@@ -319,14 +308,12 @@ void CAI_FearBehavior::GatherConditions()
 		}
 	}
 
-	if( HasCondition(COND_FEAR_SEPARATED_FROM_PLAYER) )
-	{
-		//Msg("I am separated from player\n");
+	if( !HasCondition(COND_FEAR_SEPARATED_FROM_PLAYER) )
+		return;
 
-		if( IsInASafePlace() )
-		{
-			SpoilSafePlace();
-		}
+	if( IsInASafePlace() )
+	{
+		SpoilSafePlace();
 	}
 }
 
