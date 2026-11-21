@@ -1332,7 +1332,10 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 	}
 	else
 	{
-		bNew = ( pPhysics != NULL );
+		if ( pPhysics )
+		{
+			bNew = true;
+		}
 	}
 	m_pPhysicsObject = pPhysics;
 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
@@ -1449,14 +1452,14 @@ IPhysicsObject *CBaseEntity::VPhysicsInitShadow( bool allowPhysicsMovement, bool
 	{
 		pPhysicsObject = PhysModelCreate( this, GetModelIndex(), origin, angles, pSolid );
 	}
-	if ( pPhysicsObject )
-	{
-		VPhysicsSetObject( pPhysicsObject );
-		// UNDONE: Tune these speeds!!!
-		pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
-		pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
-		CollisionRulesChanged();
-	}
+	if ( !pPhysicsObject )
+		return NULL;
+
+	VPhysicsSetObject( pPhysicsObject );
+	// UNDONE: Tune these speeds!!!
+	pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
+	pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
+	CollisionRulesChanged();
 	return pPhysicsObject;
 }
 
