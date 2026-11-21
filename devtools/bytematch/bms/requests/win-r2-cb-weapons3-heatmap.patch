@@ -1,0 +1,78 @@
+diff --git a/game/server/bms/bm_heatmap.cpp b/game/server/bms/bm_heatmap.cpp
+index caf5f72f4..e958b922b 100644
+--- a/game/server/bms/bm_heatmap.cpp
++++ b/game/server/bms/bm_heatmap.cpp
+@@ -141,14 +141,12 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
+ 		V_sprintf_safe( szSearch, "heatmaps/%s*hm", pszMapName );
+ 
+ 		FileFindHandle_t findHandle;
+-		const char *pszLatest = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
+-		if ( pszLatest )
++		const char *pszLatest = NULL;
++		const char *pszFound = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
++		while ( pszFound )
+ 		{
+-			const char *pszFound;
+-			while ( ( pszFound = filesystem->FindNext( findHandle ) ) != NULL )
+-			{
+-				pszLatest = pszFound;
+-			}
++			pszLatest = pszFound;
++			pszFound = filesystem->FindNext( findHandle );
+ 		}
+ 		filesystem->FindClose( findHandle );
+ 
+@@ -166,31 +164,32 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
+ 	}
+ 
+ 	CUtlBuffer buf( 0, 0, 0 );
+-	if ( !filesystem->ReadFile( szFileName, "GAME", buf ) )
+-	{
+-		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
+-		return;
+-	}
+-
+-	while ( buf.IsValid() )
++	if ( filesystem->ReadFile( szFileName, "GAME", buf ) )
+ 	{
+-		char szLine[1024];
+-		buf.GetLine( szLine, sizeof( szLine ) );
+-		Msg( "Line: %s\n", szLine );
+-
+-		float x, y, z;
+-		if ( sscanf( szLine, "%f;%f;%f;", &x, &y, &z ) == 3 )
+-		{
+-			PlayerDeathInfo_t info;
+-			info.vecPos.Init( x, y, z );
+-			m_DeathInfo.AddToTail( info );
+-			Msg( "Stored off death info!\n" );
+-		}
+-		else
++		while ( buf.IsValid() )
+ 		{
+-			Warning( "Malformed heatmap data found in %s\n", szFileName );
++			char szLine[1024];
++			buf.GetLine( szLine, sizeof( szLine ) );
++			Msg( "Line: %s\n", szLine );
++
++			float x, y, z;
++			if ( sscanf( szLine, "%f;%f;%f;", &x, &y, &z ) == 3 )
++			{
++				PlayerDeathInfo_t info;
++				info.vecPos.Init( x, y, z );
++				m_DeathInfo.AddToTail( info );
++				Msg( "Stored off death info!\n" );
++			}
++			else
++			{
++				Warning( "Malformed heatmap data found in %s\n", szFileName );
++			}
+ 		}
+ 	}
++	else
++	{
++		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
++	}
+ }
+ 
+ void CBlackMesaHeatMap::LogDeath( IGameEvent *event )

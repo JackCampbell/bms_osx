@@ -1,0 +1,102 @@
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 9ee91d208..837eb8a96 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -1297,12 +1297,13 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
+ 
+ 					Vector vecForward, vecRight, vecUp;
+ 					AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
+-					vecOrigin -= vecForward * 4.0f + vecRight * 8.0f + vecUp * 16.0f;
++					vecOrigin -= vecForward * 4.0f + vecUp * 16.0f + vecRight * 8.0f;
+ 				}
+ 			}
+ 
+ 			EjectShell( vecOrigin, angAngles, atoi( options ) );
+ 		}
++		return true;
+ 	}
+ 	else if ( event == 46 )
+ 	{
+@@ -1316,13 +1317,10 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
+ 				EjectBrass( vecOrigin, angAngles, options );
+ 			}
+ 		}
+-	}
+-	else
+-	{
+-		return false;
++		return true;
+ 	}
+ 
+-	return true;
++	return false;
+ }
+ #endif
+ 
+diff --git a/game/shared/bms/weapon_satchel.cpp b/game/shared/bms/weapon_satchel.cpp
+index 671b1e65a..c843e0ed4 100644
+--- a/game/shared/bms/weapon_satchel.cpp
++++ b/game/shared/bms/weapon_satchel.cpp
+@@ -454,42 +454,37 @@ void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
+ 
+ void CWeapon_Satchel::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
+ {
+-	if ( !pEvent || !pOperator )
++	if ( pEvent && pOperator )
+ 	{
+-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+-		return;
+-	}
+-
+-	switch ( pEvent->Event() )
+-	{
+-	case EVENT_WEAPON_THROW:
++		switch ( pEvent->Event() )
+ 		{
+-			float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
++		case EVENT_WEAPON_THROW:
++			{
++				float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
+ 
+-			QAngle angAim;
+-			pOperator->GetAimAngles( angAim );
++				QAngle angAim;
++				pOperator->GetAimAngles( angAim );
+ 
+-			Vector vecForward, vecUp;
+-			AngleVectors( angAim, &vecForward, NULL, &vecUp );
++				Vector vecForward, vecUp;
++				AngleVectors( angAim, &vecForward, NULL, &vecUp );
+ 
+-			Vector vecVelocity = vecForward * flSpeed;
+-			Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
++				Vector vecVelocity = vecForward * flSpeed;
++				Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
+ 
+-			CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
++				CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
+ 
+-			CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
++				CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
+ 
+-			WeaponSound( SINGLE, 0.0f, true );
++				WeaponSound( SINGLE, 0.0f, true );
+ 
+-			AddSatchel( pSatchel );
++				AddSatchel( pSatchel );
+ 
+-			pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
++				pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
++			}
++			return;
+ 		}
+-		break;
+-
+-	default:
+-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+-		break;
+ 	}
++
++	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+ }
+ #endif
