@@ -971,7 +971,15 @@ void CBlackMesaPlayer::PlayerUse(  )
 	{
 		// Slow airborne players down
 		float flDampen = sv_speed_usedampen.GetFloat();
+#ifdef _MSC_VER
 		SetAbsVelocity( Vector( GetLocalVelocity().x * flDampen, GetLocalVelocity().y * flDampen, GetLocalVelocity().z ) );
+#else
+		Vector vecVelocity;
+		vecVelocity.x = GetLocalVelocity().x * flDampen;
+		vecVelocity.y = GetLocalVelocity().y * flDampen;
+		vecVelocity.z = GetLocalVelocity().z;
+		SetAbsVelocity( vecVelocity );
+#endif
 	}
 	else
 	{
