@@ -231,7 +231,11 @@ bool CPhysicsPushedEntities::SpeculativelyCheckPush( PhysicsPushedInfo_t &info, 
 	UnlinkPusherList( pPusherHandles );
 	CTraceFilterPushMove pushFilter(pBlocker, pBlocker->GetCollisionGroup() );
 
+#ifdef _MSC_VER
+	Vector pushDestPosition = vecAbsPush + pBlocker->GetAbsOrigin();
+#else
 	Vector pushDestPosition = pBlocker->GetAbsOrigin() + vecAbsPush;
+#endif
 	UTIL_TraceEntity( pBlocker, pBlocker->GetAbsOrigin(), pushDestPosition, 
 		pBlocker->PhysicsSolidMaskForEntity(), &pushFilter, &info.m_Trace );
 
