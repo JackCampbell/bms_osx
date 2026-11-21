@@ -121,13 +121,13 @@ void CAI_FearBehavior::RunTask( const Task_t *pTask )
 
 				AI_NavGoal_t goal(m_hMovingToHint->GetAbsOrigin());
 				goal.pTarget = NULL;
-				if( GetNavigator()->SetGoal( goal ) )
+				if( !GetNavigator()->SetGoal( goal ) )
 				{
-					GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
+					m_hMovingToHint.Set( NULL );
 				}
 				else
 				{
-					m_hMovingToHint.Set( NULL );
+					GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
 				}
 			}
 		}

@@ -189,7 +189,7 @@ void CAI_BaseSentry::AimGun( float flInterval )
 
 	float flPitch = GetPoseParameter( m_iPitch );
 	float flYaw = GetPoseParameter( m_iYaw );
-	float flSpeed = GetMotorSpeed();
+	float flSpeed = GetMotorSpeed() * flInterval;
 
 	m_angDelta.x = AngleDistance( clamp( m_angLocalTarget.x, m_flMinPitch, m_flMaxPitch ), flPitch );
 	m_angDelta.y = AngleDistance( clamp( m_angLocalTarget.y, m_flMinYaw, m_flMaxYaw ), flYaw );
@@ -199,7 +199,6 @@ void CAI_BaseSentry::AimGun( float flInterval )
 	{
 		SetAimingGun( true );
 
-		flSpeed *= flInterval;
 		SetPoseParameter( m_iPitch, flPitch + clamp( m_angDelta.x, -flSpeed, flSpeed ) );
 		SetPoseParameter( m_iYaw, flYaw + clamp( m_angDelta.y, -flSpeed, flSpeed ) );
 
