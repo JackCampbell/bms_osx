@@ -158,3 +158,4 @@ d4b9a9854fb28aeb5efd1ac09ee626b887bf1127 engine-cdll-int-key-lookup-binding-list
 105c796c079edb711007b8fe9e5f01c98308d331 win-r1-headers-matsys-config-noborder-order.patch applied
 2177572865ed8b6828f229244a022f358d8d743a win-r2-headers-raytrace-panel.patch applied
 6e587363f16ed7092ff1cc7042820c79d9e2c24b small-gamebspfile-staticprop-v7.patch applied
+d866320a034ba08e3bca0c3e94ff92e3d986ea64 win-r1-raytrace-cullmode.patch applied-header-only
