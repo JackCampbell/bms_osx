@@ -71,7 +71,7 @@ void CCrossbowCameraMaterialProxy::OnBind( void *pC_BaseEntity )
 		}
 		else
 		{
-			flZoom = 1.0f - RemapValClamped( pWeapon->GetIronsightTransitionRemainingTime(), 0.0f, pWeapon->GetIronsightTransitionDuration(), 0.0f, 1.0f );
+			flZoom = RemapValClamped( pWeapon->GetIronsightTransitionRemainingTime(), 0.0f, pWeapon->GetIronsightTransitionDuration(), 1.0f, 0.0f );
 		}
 	}
 
