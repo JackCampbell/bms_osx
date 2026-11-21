@@ -732,10 +732,10 @@ void CNewRenderer::PrintInfo()
 	}
 
 	Warning( "\n\n ************ ************ Quality Settings ************* ************* \n\n" );
-	Warning( "Light Active: %d - %d \n", m_bUnknown40c, nr_lights_active.GetInt() );
+	Warning( "Light Active: %d - %d \n", m_bUnknown40c != 0, nr_lights_active.GetInt() );
 	Warning( "Light Quality Settings: %d - %d %d %d \n", nr_lights_quality.GetInt(), m_nGBufferQuality, m_nUnknown41c, m_nUnknown420 );
 	Warning( "Light Quality Settings Secondary: %d - %d %d %d \n", nr_gbuffer_for_secondary_cams_quality.GetInt(), m_nSecondaryGBufferQuality, m_nUnknown42c, m_nUnknown430 );
-	Warning( "Shadows Active: %d - %d \n", m_bShadowsEnabled, nr_shadow_active.GetInt() );
+	Warning( "Shadows Active: %d - %d \n", m_bShadowsEnabled != 0, nr_shadow_active.GetInt() );
 	Warning( "Shadows Quality Settings: %d %d %d \n", nr_shadow_quality.GetInt(), nr_shadow_res.GetInt(), nr_shadow_filter_quality.GetInt() );
 	Warning( "\n ************ *************************************** ************* \n" );
 }
@@ -3842,13 +3842,13 @@ void CNewRenderer::RenderLightBuffer( CViewSetup &view, bool bMainView, int nPas
 	{
 		s_Stats.End();
 		if ( nr_fps_spam.GetInt() > 0 )
-			DevMsg( " %s - ms : %g  Avg: %g \n", s_Stats.m_szName, s_Stats.m_flLast, s_Stats.m_flAvg );
+			s_Stats.Print();
 	}
 	else
 	{
 		s_StatsSecondary.End();
 		if ( nr_fps_spam.GetInt() > 0 )
-			DevMsg( " %s - ms : %g  Avg: %g \n", s_StatsSecondary.m_szName, s_StatsSecondary.m_flLast, s_StatsSecondary.m_flAvg );
+			s_StatsSecondary.Print();
 	}
 }
 

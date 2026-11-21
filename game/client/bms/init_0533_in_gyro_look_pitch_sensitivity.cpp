@@ -318,8 +318,8 @@ void CInput::SteamControllerGyroLook( float frametime, QAngle &viewangles, CUser
 			engine->Con_NPrintf( m_nInputDebugLine++, "Gyro input: %f, %f", gyroData.x, gyroData.y );
 		}
 
-		float yaw = in_gyro_look_yaw_sensitivity.GetFloat() * TICK_INTERVAL * gyroData.x;
-		float pitch = in_gyro_look_pitch_sensitivity.GetFloat() * TICK_INTERVAL * gyroData.y;
+		float yaw = gyroData.x * in_gyro_look_yaw_sensitivity.GetFloat() * TICK_INTERVAL;
+		float pitch = in_gyro_look_pitch_sensitivity.GetFloat() * gyroData.y * TICK_INTERVAL;
 
 		viewangles[YAW] -= yaw;
 		viewangles[PITCH] += pitch;
@@ -417,12 +417,18 @@ void CInput::SteamControllerMove( float frametime, CUserCmd *cmd )
 		m_bSteamControllerGameActionsInitialized = InitializeSteamControllerGameActionSets();
 		if ( !m_bSteamControllerGameActionsInitialized )
 			return;
+#ifndef _MSC_VER
 		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
 	}
 	else
 	{
 		inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+#endif
 	}
+
+#ifdef _MSC_VER
+	inputsystem->ActivateSteamControllerActionSet( m_PreferredGameActionSet );
+#endif
 
 	QAngle	viewangles;
 	engine->GetViewAngles( viewangles );

@@ -71,6 +71,11 @@ struct NRPerfStats_t
 		}
 	}
 
+	void Print()
+	{
+		DevMsg( " %s - ms : %g  Avg: %g \n", m_szName, m_flLast, m_flAvg );
+	}
+
 	double	m_flLast;
 	double	m_flAvg;
 	double	m_flAccum;
