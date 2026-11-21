@@ -1,0 +1,87 @@
+diff --git a/game/client/bms/c_bms_player.cpp b/game/client/bms/c_bms_player.cpp
+index 2018c6556..14884b91b 100644
+--- a/game/client/bms/c_bms_player.cpp
++++ b/game/client/bms/c_bms_player.cpp
+@@ -466,7 +466,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
+ {
+ 	if ( C_BasePlayer::GetLocalPlayer() != this )
+ 	{
+-		if ( this != GetLocalOrObservedPlayer() )
++		if ( GetLocalOrObservedPlayer() != this )
+ 		{
+ 			if ( IsEffectActive( EF_DIMLIGHT ) && r_flashlight_3rd_draw.GetBool() )
+ 			{
+@@ -529,11 +529,13 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
+ 			{
+ 				TurnOffFlashlight();
+ 				ReleaseFlashlight();
++				return;
+ 			}
+ 		}
+ 		else
+ 		{
+ 			ReleaseFlashlight();
++			return;
+ 		}
+ 	}
+ 	else
+@@ -545,9 +547,8 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
+ 			if ( !pWeapon || !pViewModel || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() )
+ 			{
+ 				ReleaseFlashlight();
+-				return;
+ 			}
+-			if ( pViewModel->GetMuzzleAttachment() <= 0 )
++			else if ( pViewModel->GetMuzzleAttachment() <= 0 )
+ 			{
+ 				ReleaseFlashlight();
+ 			}
+diff --git a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+index c071ce0cb..2d078f944 100644
+--- a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
++++ b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+@@ -189,12 +189,16 @@ public:
+ private:
+ 	int FindActiveTrack( unsigned short iTrack )
+ 	{
++		int iFound = -1;
+ 		for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
+ 		{
+ 			if ( m_ActiveTracks[i].m_nTrack == iTrack )
+-				return i;
++			{
++				iFound = i;
++				break;
++			}
+ 		}
+-		return -1;
++		return iFound;
+ 	}
+ 
+ 	CUtlMap< CUtlString, MusicTrack_t, unsigned short > m_Tracks;
+@@ -241,9 +245,9 @@ CBlackMesaMusicTrackManager *GetMusicTrackManager()
+ 
+ CMusicTrackOperator::CMusicTrackOperator( MusicTrack_t *pTrack, ActiveMusicTrack_t *pActiveTrack, float flDuration )
+ {
+-	m_flDuration = flDuration;
+ 	m_pTrack = pTrack;
+ 	m_pActiveTrack = pActiveTrack;
++	m_flDuration = flDuration;
+ 	m_flStartTime = gpGlobals->curtime;
+ }
+ 
+diff --git a/game/client/bms/init_0241_cl_hitsounds.cpp b/game/client/bms/init_0241_cl_hitsounds.cpp
+index 9e2662b21..d387cc76d 100644
+--- a/game/client/bms/init_0241_cl_hitsounds.cpp
++++ b/game/client/bms/init_0241_cl_hitsounds.cpp
+@@ -75,7 +75,9 @@ void CBlackMesaHitSounds::FireGameEvent( IGameEvent *event )
+ 	if ( !pAttacker )
+ 		return;
+ 
+-	if ( !( ( pLocalPlayer->GetObserverMode() != OBS_MODE_NONE && pAttacker == pLocalPlayer->GetObserverTarget() ) || pLocalPlayer == pAttacker ) )
++	bool bIsAttacker = ( pLocalPlayer == pAttacker );
++	bool bIsSpectating = ( pLocalPlayer->GetObserverMode() != OBS_MODE_NONE && pLocalPlayer->GetObserverTarget() == pAttacker );
++	if ( !bIsAttacker && !bIsSpectating )
+ 		return;
+ 
+ 	bool bAlly = pRules->IsTeamplay() && pVictim->InSameTeam( pAttacker );
