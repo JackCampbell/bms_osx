@@ -341,7 +341,7 @@ Vector CNPC_Xort::BodyTarget( const Vector &posSrc, bool bNoisy )
 
 bool CNPC_Xort::ShouldPlayIdleSound( void )
 {
-	if ( HasSpawnFlags( SF_NPC_GAG ) )
+	if ( m_spawnflags & SF_NPC_GAG )
 		return false;
 
 	if ( gpGlobals->curtime < m_flNextIdleSoundTime )
@@ -1271,7 +1271,7 @@ CAI_Hint *CNPC_Xort::FindFearNode( float flRadius )
 	hintCriteria.SetFlag( 0 );
 	hintCriteria.AddIncludePosition( GetAbsOrigin(), flRadius );
 
-	if ( m_szFearNodeGrpName != NULL_STRING && strlen( STRING( m_szFearNodeGrpName ) ) > 1 )
+	if ( strlen( STRING( m_szFearNodeGrpName ) ) > 1 )
 	{
 		hintCriteria.SetGroup( m_szFearNodeGrpName );
 	}
@@ -2336,8 +2336,9 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
 			if ( pHurt->IsPlayer() )
 				pHurt->ViewPunch( UTIL_QAngleFromConVar( ( nEvent == AE_VORTIGAUNT_CLAW_LEFT ) ? sk_alien_slave_viewpunch_claw_left : sk_alien_slave_viewpunch_claw_right ) );
 		}
+		return;
 	}
-	else if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
+	if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
 	{
 		m_flPlaybackRate = 1.0f;
 
@@ -2355,21 +2356,25 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
 			CPASAttenuationFilter filter( this );
 			EmitSound( filter, entindex(), ep );
 		}
+		return;
 	}
-	else if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
+	if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
 	{
 		StopLoopingSounds();
 		ZapBeam();
+		return;
 	}
-	else if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
+	if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
 	{
 		StopLoopingSounds();
+		return;
 	}
-	else if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
+	if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
 	{
 		EmitSound( "NPC_Vortigaunt.Swing" );
+		return;
 	}
-	else if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
+	if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
 	{
 		CSoundParameters params;
 		if ( GetParametersForSound( "NPC_Vortigaunt.StartShootLoop", params, NULL ) )
@@ -2380,16 +2385,19 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
 			CPASAttenuationFilter filter( this );
 			EmitSound( filter, entindex(), ep );
 		}
+		return;
 	}
-	else if ( nEvent == AE_NPC_LEFTFOOT )
+	if ( nEvent == AE_NPC_LEFTFOOT )
 	{
 		EmitSound( "NPC_Vortigaunt.FootstepLeft", pEvent->eventtime );
+		return;
 	}
-	else if ( nEvent == AE_NPC_RIGHTFOOT )
+	if ( nEvent == AE_NPC_RIGHTFOOT )
 	{
 		EmitSound( "NPC_Vortigaunt.FootstepRight", pEvent->eventtime );
+		return;
 	}
-	else if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
+	if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
 	{
 		CSoundParameters params;
 		if ( GetParametersForSound( "NPC_Vortigaunt.DispelImpact", params, NULL ) )
@@ -2399,6 +2407,7 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
 			ep.m_nChannel = CHAN_BODY;
 			EmitSound( filter, entindex(), ep );
 		}
+		return;
 	}
 	else if ( nEvent == AE_VORTIGAUNT_ACCEL_DISPEL || nEvent == AE_VORTIGAUNT_START_HEAL_GLOW )
 	{
