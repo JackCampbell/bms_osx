@@ -341,7 +341,7 @@ void C_PropChargerBase::UpdateChargingPlayers()
 	for ( unsigned short i = m_ChargeBeams.FirstInorder(); i != m_ChargeBeams.LastInorder(); i = m_ChargeBeams.NextInorder( i ) )
 	{
 		EHANDLE hPlayer = m_ChargeBeams.Key( i );
-		if ( m_hChargingPlayers.HasElement( hPlayer ) )
+		if ( m_hChargingPlayers.Find( hPlayer ) != -1 )
 			continue;
 		RemoveChargingPlayer( hPlayer );
 	}
