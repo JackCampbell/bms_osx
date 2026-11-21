@@ -722,11 +722,15 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	const char *pszStyleName = "Standard";
 	for ( int i = 0; i < BORDER_STYLE_COUNT; i++ )
 	{
-		if ( i == BORDER_INNER )
-			pszStyleName = "Inner";
+		const char *pszStyleName;
+		switch ( i )
+		{
+		case BORDER_STANDARD: pszStyleName = "Standard"; break;
+		case BORDER_INNER: pszStyleName = "Inner"; break;
+		default: pszStyleName = "INVALID"; break;
+		}
 		m_BorderStyles[i].m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleName ), 0 );
