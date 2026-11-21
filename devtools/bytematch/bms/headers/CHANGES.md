@@ -2254,6 +2254,122 @@ Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, str
 
 0 regressions.
 
+### 132. `public/builddisp.cpp`: duplicate `m_Alphas[i] = tmpAlphas[i];` in `CCoreDispSurface::AdjustSurfPointData` (intake `win-r2-headers-builddisp-adjustsurf.patch`)
+
+From `bms-win-r2` (`45fd50bf8`, blob `4bd11f6d57429f61c44c2c3ecb7b18642b939cac`): adds the duplicate
+`m_Alphas[i] = tmpAlphas[i];` line in `CCoreDispSurface::AdjustSurfPointData` (line 408, inside `#pragma optimize( "g", off )`
+from lines 176-2262). Under MSVC with global optimizations disabled, this emits the second store present in retail
+Windows `engine.dll` (+1,305 B exact). Landed unguarded because GCC 4.8 ignores `#pragma optimize( "g", off )` and
+eliminates the redundant store, producing byte-identical Linux objects.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `same.sh`, strict `.r3f`, `snap/er3`):
+- `engine_srv.so` `builddisp.o`: **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `engine.so` `builddisp.o` (`.r3f`): **`dis_same sym_same sec_same`** (40 non-debug sections), **82 / 82** strict exact
+  (**46,577 / 46,577 B**, 100.0% whole TU).
+- `client.so` and `server_srv.so` do not compile `public/builddisp.cpp` (only `engine` builds it on Linux; `hammer_dll`,
+  `vbsp`, and `vrad_dll` also compile it on Windows).
+
+0 regressions.
+
+### 133. `public/saverestoretypes.h`: SDK 2013 MP `CSaveRestoreSegment::_rotr` loop on non-Windows (intake `server-r2-saverestoretypes-rotr.patch`)
+
+From `bms-server-r2` (`6d79347e2`, blob `7227a8123bbb680244e1bbb2d8d82d781f07dd58`): restores the SDK 2013 MP (`0d8dceea`)
+`#ifndef _WIN32` `#undef _rotr` member `CSaveRestoreSegment::_rotr( unsigned val, int shift )` loop in `public/saverestoretypes.h`,
+dropping `<x86intrin.h>`, the Clang fallback `_rotr`, and `COMPILE_TIME_ASSERT( sizeof( unsigned int ) == 4 );` in `HashString`.
+Windows (`_WIN32`) still uses MSVC's `_rotr` intrinsic untouched.
+
+Non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `server_srv.so` `saverestore.o`:
+  - With `bms-server-r2 6d79347e2` `game/shared/saverestore.cpp`: **203 -> 206 / 209 (+3 net strict exact, +6 -3, +799 B,
+    41,973 -> 42,772 / 43,921 B, 95.7% -> 97.4%)**. Gained all 6 prior misses (`CSave::WriteHeader` 336 B, `CRestore::ReadFields`
+    864 B, `CRestore::ReadInterval` 235 B, `CRestore::ReadQuaternion` 227 B, `CRestore::ReadFloat` 179 B, `CRestore::ReadShort` 227 B);
+    3 unit-size inline-budget shifts (`CSaveRestoreBlockSet::WriteSaveHeaders` 791 -> 783 B with out-of-line
+    `CUtlMemory<SaveRestoreBlockHeader_t>::Purge` 75 B, `CRestore::ReadVector` 243 -> 187 B, `CRestore::ReadInt` 235 -> 179 B).
+  - With `snap/int4` `game/shared/saverestore.cpp`: **202 -> 205 / 209 (+3 net strict exact, +6 -3, +799 B, 93.9% -> 95.7%)** (same 6 gained, same 3 unit-size shifts).
+- `client.so` `saverestore.o` (`snap/int4`, `.r3f`): **291 -> 296 / 307 (+5 strict exact, -0, +3,077 B, 35,621 -> 38,698 / 39,787 B,
+  88.8% -> 97.3%)** — bonus win! Gained: `CSave::WriteHeader` (336 B), `CSave::WriteGameField` (789 B), `CRestore::ReadFields`
+  (864 B), `CRestore::ReadString` (176 B), `CRestore::ReadGameField` (912 B).
+- All other `saverestoretypes.h` includers tested across all 4 modules are **`dis_same sym_same sec_same`** (0 regressions):
+  - `engine_srv.so` (`snap/er3`): `host.o` (50 non-debug secs), `sv_main.o` (280 secs) (`engine_srv` does not compile `host_saverestore.cpp`).
+  - `engine.so` (`snap/er3`): `host_saverestore.o` (416 secs), `host.o` (241 secs), `sv_main.o` (292 secs).
+  - `server_srv.so` (`snap/int4`): `saverestore_gamedll.o` (23 secs), `physics_saverestore.o` (337 secs), `triggers.o` (1,358 secs), `gameinterface.o` (608 secs).
+  - `client.so` (`snap/int4`): `cdll_client_int.o` (408 secs), `physics_saverestore.o` (461 secs), `view_effects.o` (295 secs).
+
+0 regressions across non-`saverestore` callers; **+8 net strict exact (+3,876 B)** across `server_srv.so` and `client.so`.
+
+### 134. `public/materialsystem/materialsystem_config.h`: move `SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false )` after `RESIZING` (intake `win-r1-headers-matsys-config-noborder-order.patch`)
+
+From `bms-win-r1` (`f9090270f`, blob `105c796c079edb711007b8fe9e5f01c98308d331`): moves
+`SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );` in `MaterialSystem_Config_t::MaterialSystem_Config_t()` from
+after `MATSYS_VIDCFG_FLAGS_VR_MODE` to immediately after `MATSYS_VIDCFG_FLAGS_RESIZING` (matching retail's flag
+initialization order; fixes `g_config` dyninit 40 B exact -> `mat_stub.obj` FULL TU on Windows `materialsystem.dll`).
+
+Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `engine.so` `client.o`: **82 -> 83 / 87 (+1 strict exact, -0, +1,863 B, 18,995 -> 20,858 / 23,640 B, 80.4% -> 88.2%)** —
+  bonus Linux win! Deterministically verified across repeated compiles (`base == base2`, `new == new2`): shifting the
+  `SetFlag` order aligns GCC 4.8's stack spill-slot assignment (`-0x2cc`/`-0x2c4`/`-0x2c8`) in
+  `CClientState::ConsistencyCheck(bool)` (+1,863 B) with retail `engine.so` byte-for-byte.
+- `materialsystem_srv.so`: `cmaterialsystem.o` (790 non-debug sections, `476 / 488`) and `mat_stub.o` (1,681 non-debug
+  sections, `959 / 959`, 100.0% whole TU) both **`dis_same sym_same sec_same`**.
+- `replay.so`: `cl_replaymoviemanager.o` (189 non-debug sections, `117 / 117`, 100.0% whole TU) **`dis_same sym_same sec_same`**.
+- `engine.so`: `matsys_interface.o` (87 non-debug sections, `63 / 68`) **`dis_same sym_same sec_same`**.
+- `GameUI.so`: `BasePanel.o` (730 non-debug sections, `271 / 271`, 100.0% whole TU), `Options.o` (784 non-debug sections,
+  `133 / 144`), and `OptionsSubVideo.o` (401 non-debug sections, `78 / 82`) all **`dis_same sym_same sec_same`**.
+
+0 regressions; **+1 strict exact (+1,863 B)** on Linux `engine.so` `client.o`.
+
+### 135. `public/raytrace.h` & `public/vgui_controls/Panel.h`: `virtual ~RayTracingEnvironment() {}` and `#ifdef KEYVALUES_H` for `PostMessageToAllSiblingsOfType` (intake `win-r2-headers-raytrace-panel.patch`)
+
+From `bms-win-r2` (`4d1199daa`, blob `2177572865ed8b6828f229244a022f358d8d743a`):
+1. `public/raytrace.h`: adds `virtual ~RayTracingEnvironment() {}` (Windows `vrad_dll.dll` / tool layout & vtable match;
+   zero Linux shipping `.so` modules link `raytrace.a`).
+2. `public/vgui_controls/Panel.h`: changes `#if 0` -> `#ifdef KEYVALUES_H` around the inline template definition of
+   `Panel::PostMessageToAllSiblingsOfType<S>( KeyValues *, float )` so callers that include `KeyValues.h` before
+   `Panel.h` (e.g. `bms-ui-r2` / `GameUI` `OptionsSubKeyboard` / `win-r2-ui-gameui-sectionedlist.patch`) can instantiate it.
+
+Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, strict `.r3f`, `snap/int4` & `snap/er3`):
+- `raytrace`: `trace2.o` (30 non-debug sections; `.LFB4736 -> .LFB4740` confirms new destructor parsed) and `trace3.o`
+  (21 non-debug sections) both **`dis_same sym_same sec_same`** (`raytrace.cpp` has a pre-existing unrelated
+  `BoxSurfaceArea` redefinition vs `mathlib.h:1007` in both base and new; `raytrace.a` is not linked into any Linux
+  retail `.so`).
+- `vgui_controls` (vs retail `GameUI.so` `.r3f`): `Panel.o` (690 non-debug sections, `569 / 573`; `.LFB6591 -> .LFB6592`
+  confirms `#ifdef KEYVALUES_H` template body parsed), `PropertyPage.o` (128 secs, `27 / 27`, 100.0%),
+  `SectionedListPanel.o` (290 secs, `148 / 149`), and `AnimationController.o` (184 secs, `103 / 105`) all
+  **`dis_same sym_same sec_same`**.
+- `GameUI.so` (`.r3f`): `BasePanel.o` (730 secs, `271 / 271`, 100.0%), `OptionsSubKeyboard.o` (233 secs, `61 / 62`),
+  and `Options.o` (784 secs, `133 / 144`) all **`dis_same sym_same sec_same`**.
+- `engine.so` (`.r3f`): `vgui_basepanel.o` (62 secs, `18 / 18`, 100.0%) **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+### 136. `public/gamebspfile.h`: add `StaticPropLumpV7_t` (intake `small-gamebspfile-staticprop-v7.patch`)
+
+From `bms-small-r2` (`09f732f7c`, blob `6e587363f16ed7092ff1cc7042820c79d9e2c24b`): adds `struct StaticPropLumpV7_t`
+(V6 + `color32 m_DiffuseModulation`, with `DECLARE_BYTESWAP_DATADESC()`) between `StaticPropLumpV6_t` and
+`StaticPropLumpV10_t` in `public/gamebspfile.h`. Matches retail Linux `bin/bsppack.so` `.rodata` (`StaticPropLumpV7_t`
+at `0x8cb73` right after `StaticPropLumpV6_t` at `0x8cb60`), unlocking +3,437 B exact in `bsppack.so` `bsplib.o`
+(`_GLOBAL__sub_I_bsplib.cpp` 3,213 B + `DataMapInit<StaticPropLumpV7_t>` 217 B + `GetBaseMap` 7 B -> `591/593 = 92.8% B`
+on `bms-small-r2` once paired with `BEGIN_BYTESWAP_DATADESC( StaticPropLumpV7_t )` in `utils/common/bsplib.cpp`).
+
+Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+strict `.r3f`, `snap/int4` & `snap/er3`):
+- `bsppack.so`: `bsplib.o` (259 non-debug sections) **`dis_same sym_same sec_same`**.
+- `engine_srv.so`: `staticpropmgr.o` (251 secs, `250 / 255`) and `cmodel.o` (65 secs, `76 / 83`) both
+  **`dis_same sym_same sec_same`**.
+- `engine.so` (`.r3f`): `staticpropmgr.o` (253 secs, `250 / 256`) **`dis_same sym_same sec_same`**.
+- `client.so` (`.r3f`): `detailobjectsystem.o` (492 secs, `314 / 331`) **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+Note on `common/studiobyteswap.cpp` (re-audited vs `datacache_srv.so` `720/724`, `studiobyteswap.o` `170/174`): left
+untouched. Confirmed SDK 2013 MP (`0d8dceea`) `studiobyteswap.cpp` (+ `OriginalVertex_t`) produces identical `170/174`
+(`+0/-0`), every function in the `11,647`-unit starting inline pool (`-fdump-ipa-inline-details`) is genuine retail code,
+and the 4 remaining misses (`ByteswapVVD`, `ByteswapIKRules`, `ProcessMDLFields` net `0` `SrcNative<int>` inlines at the
+`badness == -1` Fibonacci-heap tie-break right at `--param inline-unit-growth=30%`, cascading into `ByteswapMDLFile`'s
+`+0x1c2a` gas `relax_frag` `eb 1f` vs `e9 1c 00 00 00` jump) are irreducible Fibonacci-heap tie-break noise (already
+characterized in CHANGES 75 & 78).
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
