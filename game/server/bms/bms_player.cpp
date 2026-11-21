@@ -1651,7 +1651,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	float flMaxSpeed;
 	if ( pEntity->IsPlayer() )
 	{
-		flMaxSpeed = static_cast< const CBasePlayer * >( pEntity )->MaxSpeed();
+		flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed();
 	}
 	else
 	{
@@ -4271,16 +4271,7 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	int nLowHealth = GetMaxHealth() * 0.25;
 	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
 	{
-#ifdef _MSC_VER
 		ClearExpression();
-#else
-		if ( m_hExpressionSceneEnt.Get() != NULL )
-		{
-			StopScriptedScene( this, m_hExpressionSceneEnt );
-		}
-
-		m_flNextRandomExpressionTime = gpGlobals->curtime;
-#endif
 	}
 
 	return BaseClass::OnTakeDamage_Alive( info );
