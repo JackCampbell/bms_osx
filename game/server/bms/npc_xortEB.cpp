@@ -953,7 +953,7 @@ void CNPC_XortEB::RunTask( const Task_t *pTask )
 
 bool CNPC_XortEB::ShouldPlayIdleSound( void )
 {
-	if ( HasSpawnFlags( SF_NPC_GAG ) )
+	if ( m_spawnflags & SF_NPC_GAG )
 		return false;
 
 	if ( gpGlobals->curtime < m_flNextIdleSoundTime )
@@ -2142,13 +2142,13 @@ void CNPC_XortEB::Activate( void )
 {
 	BaseClass::Activate();
 
-	if ( m_bCanFindFearNodes )
+	if ( !m_bCanFindFearNodes )
 	{
-		m_bHasFearNodes = ( FindFearNode( XORT_NODE_SEARCH_RADIUS ) != NULL );
+		m_bHasFearNodes = false;
 	}
 	else
 	{
-		m_bHasFearNodes = false;
+		m_bHasFearNodes = ( FindFearNode( XORT_NODE_SEARCH_RADIUS ) != NULL );
 	}
 
 	if ( m_bCanFindHealingNodes )
