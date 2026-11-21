@@ -381,13 +381,21 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 		if ( pFrame )
 		{
 			int nPriority = pFrame->GetWindowPriority();
-			if ( ( nPriority != WPRI_LOADINGPLAQUE || ( ePolicy & CLOSE_POLICY_EVEN_LOADING ) ) &&
-				 ( nPriority != WPRI_MESSAGE || ( ePolicy & CLOSE_POLICY_EVEN_MSGS ) ) )
+			switch ( nPriority )
 			{
-				pFrame->Close();
-				m_Frames[i] = NULL;
-				m_ActiveWindow[ nPriority ] = WT_NONE;
+			case WPRI_LOADINGPLAQUE:
+				if ( !( ePolicy & CLOSE_POLICY_EVEN_LOADING ) )
+					continue;
+				break;
+			case WPRI_MESSAGE:
+				if ( !( ePolicy & CLOSE_POLICY_EVEN_MSGS ) )
+					continue;
+				break;
 			}
+
+			pFrame->Close();
+			m_Frames[i] = NULL;
+			m_ActiveWindow[ nPriority ] = WT_NONE;
 		}
 	}
 }
