@@ -2425,6 +2425,19 @@ strict `fnmatch_named.py` / `.r3f`, `snap/int4` & `snap/er3`):
 
 0 regressions.
 
+### 140. `public/bspflags.h`: `#define CONTENTS_BLOCKLIGHT 0x400` (intake `win-r1-bspflags-blocklight.patch`)
+
+From `bms-win-r1` (`306d85cee`, blob `9763cbb023faccdf8051e2fc1b302f286cdc67b2`): adds `#define CONTENTS_BLOCKLIGHT 0x400`
+alongside `CONTENTS_UNUSED6` in `public/bspflags.h` (unlocks `vbsp.exe` `96.7% B` on `bms-small-r2` / Windows; 0 macro
+collisions).
+
+Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+`snap/er3`):
+- `engine_srv.so`: `cmodel.o` (65 non-debug sections) and `cmodel_bsp.o` (33 non-debug sections) both
+  **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
