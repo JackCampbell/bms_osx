@@ -646,9 +646,9 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByQuery( in
 	CHandle<CBaseEntity> candidates[512];
 	int nCandidates = 0;
 
-	for ( CEntitySphereQuery sphere( vecOrigin, flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS ); sphere.GetCurrentEntity() != NULL; sphere.NextEntity() )
+	CEntitySphereQuery sphere( vecOrigin, flRadius, 0, PARTITION_ENGINE_SOLID_EDICTS );
+	for ( CBaseEntity *pEntity; ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
-		CBaseEntity *pEntity = sphere.GetCurrentEntity();
 		if ( pEntity->GetMoveType() != MOVETYPE_VPHYSICS || pEntity->IsMarkedForDeletion() || pEntity->CollisionProp()->GetSolidFlags() != 0 )
 			continue;
 
