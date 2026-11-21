@@ -1469,11 +1469,15 @@ void CNPC_Xort::DispelAttack( void )
 						VectorAngles( -vecDir, angPunch );
 
 						float flPunch = sk_xort_dispel_punch_angle.GetFloat() * flFalloff;
+#ifdef _MSC_VER
+						pBCC->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+#else
 						QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 						angLocal.z = clamp( angLocal.y, -flPunch, flPunch );
 						angLocal.x = -flPunch;
 						angLocal.y = 0;
 						pBCC->ViewPunch( angLocal );
+#endif
 					}
 				}
 
