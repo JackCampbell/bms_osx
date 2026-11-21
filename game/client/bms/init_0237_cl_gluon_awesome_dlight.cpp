@@ -85,9 +85,18 @@ void C_Weapon_Gluon::DrawCrosshair( void )
 
 	WeaponAttackMode_t mode = GetCurrentAttackMode();
 	const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+	float flSpreadX = vecSpread.x;
+	int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+	float flSpreadY = vecSpread.y;
+	int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+	int iRadius = MIN( iSpreadX, iSpreadY );
+	vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 16 );
+#else
 	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 16 );
+#endif
 }
 
 C_GluonBeamFx::~C_GluonBeamFx()
@@ -157,11 +166,11 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 		m_bFiringStateChanged = true;
 	}
 
-	C_BaseAnimating *pEntity = this;
+	C_BaseAnimating *pEntity;
 	if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() && GetBlackMesaViewModel( 0 ) )
-	{
 		pEntity = GetBlackMesaViewModel( 0 );
-	}
+	else
+		pEntity = this;
 
 	CParticleProperty *pParticleProp = pEntity->ParticleProp();
 	if ( m_bIsChargedByRadiation && !m_hSuperchargeArc1 )
@@ -360,7 +369,8 @@ void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment )
 CNewParticleEffect *C_Weapon_Gluon::CreateGluonEffect( CParticleProperty *pParticleProp, const char *pszName, ParticleAttachment_t iAttachType )
 {
 	CUtlString strName = IsLocalPlayerEntity( ToBasePlayer( GetOwner() ) ) ? CUtlString( pszName ) + ( m_bSuperchargeEffects ? "_supercharge" : "" ) : CUtlString( pszName ) + "_thirdperson";
-	return pParticleProp->Create( strName.Get(), iAttachType, 0 );
+	const char *pszFullName = strName.Get();
+	return pParticleProp->Create( pszFullName, iAttachType, 0 );
 }
 
 void C_Weapon_Gluon::StopGluonEffect( CParticleProperty *pParticleProp, const char *pszName )

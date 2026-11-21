@@ -205,13 +205,14 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
 
 				Vector vecStart;
 				QAngle vecAngles;
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
-				Vector vecForward = vecEndPos - vecStart;
+				Vector vecForward;
+				vecForward = vecEndPos - vecStart;
 				vecForward.NormalizeInPlace();
 
 				Vector vecRight, vecUp;

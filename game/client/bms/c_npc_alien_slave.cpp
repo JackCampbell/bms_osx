@@ -97,14 +97,15 @@ void C_NPC_AlienSlave::ClientThink( void )
 	{
 		int iEyes = LookupAttachment( "eyes" );
 		int iBrain = m_hAlienControllerOwner->LookupAttachment( "brain" );
-		if ( iBrain == -1 || iEyes == -1 )
+		if ( iEyes == -1 || iBrain == -1 )
 			return;
 
 		Vector vecEyes, vecBrain;
 		GetAttachment( iEyes, vecEyes );
 		m_hAlienControllerOwner->GetAttachment( iBrain, vecBrain );
 
-		Vector vecForward = vecEyes - vecBrain;
+		Vector vecForward;
+		vecForward = vecEyes - vecBrain;
 		VectorNormalize( vecForward );
 
 		Vector vecRight, vecUp;
@@ -151,35 +152,26 @@ inline void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment;
-				float flSide;
-				if ( i == 0 )
-				{
-					nAttachment = m_iRightHandAttachment;
-					flSide = 1.0f;
-				}
-				else
-				{
-					nAttachment = m_iLeftHandAttachment;
-					flSide = -1.0f;
-				}
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
+				int nSide = ( i == 0 ) ? 1 : -1;
 
 				Vector forward, right, up;
 				AngleVectors( GetAbsAngles(), &forward, &right, &up );
-				Vector vecSrc = GetAbsOrigin() + up * 36 + right * flSide * 16 + forward * 32;
+				Vector vecSrc = GetAbsOrigin() + ( up * 36 + right * nSide * 16 + forward * 32 );
 
 				trace_t *pBestTrace = NULL;
 				float flDist = 1.0f;
 				trace_t tr;
 				for ( int j = 0; j < 4; j++ )
 				{
-					Vector vecAim = forward * random->RandomFloat( -1, 1 ) + right * flSide * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, -0.25 );
+					Vector vecAim;
+					vecAim = forward * random->RandomFloat( -1, 1 ) + right * nSide * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, -0.25 );
 					UTIL_TraceLine( vecSrc, vecSrc + vecAim * 256, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 					if ( tr.DidHit() && !( tr.surface.flags & SURF_SKY ) && tr.fraction <= flDist )
 					{
-						flDist = tr.fraction;
 						pBestTrace = &tr;
+						flDist = tr.fraction;
 					}
 				}
 
@@ -211,13 +203,14 @@ inline void C_NPC_AlienSlave::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
 
 				Vector vecStart;
 				QAngle vecAngles;
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
-				Vector vecForward = vecEndPos - vecStart;
+				Vector vecForward;
+				vecForward = vecEndPos - vecStart;
 				VectorNormalize( vecForward );
 
 				Vector vecRight, vecUp;

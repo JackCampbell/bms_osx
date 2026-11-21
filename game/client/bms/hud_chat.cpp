@@ -551,7 +551,7 @@ CHudChat::~CHudChat()
 
 CAvatarImage *CHudChat::GetAvatarImage( uint32 nAccountID )
 {
-	int i = m_mapAvatars.Find( nAccountID );
+	unsigned short i = m_mapAvatars.Find( nAccountID );
 	if ( i != m_mapAvatars.InvalidIndex() )
 		return m_mapAvatars[i];
 
@@ -745,8 +745,7 @@ void CHudChat::PaintBackground( void )
 	if ( BmsUI_IsFading() )
 		return;
 
-	Color clrBg = GetBgColor();
-	float flAlpha = clamp( clrBg.a() / 127.0f, 0.0f, 1.0f );
+	float flAlpha = clamp( GetBgColor().a() / 127.0f, 0.0f, 1.0f );
 	if ( flAlpha <= 0.0f )
 	{
 		PaintAvatars();

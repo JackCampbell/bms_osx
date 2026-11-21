@@ -176,14 +176,14 @@ void C_XenGruntPod::CreateLightEffects( void )
 
 	m_pLight->m_flRange = cl_agruntpod_dlights_range.GetFloat();
 
-	int nShadowSetting = NewRendererUnknownd7f48();
+	int nHigh = NewRendererUnknownd7f48() > 20 ? 1 : 0;
 	if ( m_bEnableShadows && cl_agruntpod_dlights_mode.GetInt() > 2 )
 	{
 		CodeLightEnableShadows( m_pLight );
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_agruntpod_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nShadowSetting > 20;
+			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nHigh;
 		}
 	}
 
@@ -220,14 +220,14 @@ void C_DynamicXenGruntPod::CreateLightEffects( void )
 
 	m_pLight->m_flRange = cl_agruntpod_dlights_range.GetFloat();
 
-	int nShadowSetting = NewRendererUnknownd7f48();
+	int nHigh = NewRendererUnknownd7f48() > 20 ? 1 : 0;
 	if ( m_bEnableShadows && cl_agruntpod_dlights_mode.GetInt() > 2 )
 	{
 		CodeLightEnableShadows( m_pLight );
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_agruntpod_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nShadowSetting > 20;
+			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nHigh;
 		}
 	}
 
