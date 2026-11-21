@@ -3800,25 +3800,46 @@ void CBlackMesaPlayer::OnClientSettingsChanged(  )
 		const char *pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor0" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[0].r, &colors[0].g, &colors[0].b, &colors[0].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[0].r = m_CharacterColors[0].r;
+			colors[0].g = m_CharacterColors[0].g;
+			colors[0].b = m_CharacterColors[0].b;
+			colors[0].a = m_CharacterColors[0].a;
+#else
 			colors[0] = m_CharacterColors[0];
+#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor1" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[1].r, &colors[1].g, &colors[1].b, &colors[1].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[1].r = m_CharacterColors[1].r;
+			colors[1].g = m_CharacterColors[1].g;
+			colors[1].b = m_CharacterColors[1].b;
+			colors[1].a = m_CharacterColors[1].a;
+#else
 			colors[1] = m_CharacterColors[1];
+#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor2" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[2].r, &colors[2].g, &colors[2].b, &colors[2].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[2].r = m_CharacterColors[2].r;
+			colors[2].g = m_CharacterColors[2].g;
+			colors[2].b = m_CharacterColors[2].b;
+			colors[2].a = m_CharacterColors[2].a;
+#else
 			colors[2] = m_CharacterColors[2];
+#endif
 		}
 
 		SetCharacterColors( colors );
 	}
 
-	m_bClientSettingsReceived = true;
+	m_bClientSettingsReceived |= true;
 }
 
 //-----------------------------------------------------------------------------
