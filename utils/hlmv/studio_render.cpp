@@ -1140,6 +1140,9 @@ void StudioModel::UpdateStudioRenderConfig( bool bWireframe, bool bZBufferWirefr
 //-----------------------------------------------------------------------------
 // Draws the skeleton
 //-----------------------------------------------------------------------------
+extern Vector g_vOrbitOrigin;
+extern QAngle g_vOrbitAngles;
+
 void StudioModel::DrawBones( )
 {
 	// draw bones
@@ -1155,8 +1158,6 @@ void StudioModel::DrawBones( )
 	IMesh* pMesh = pRenderContext->GetDynamicMesh( );
 	CMeshBuilder meshBuilder;
 
-	bool drawRed = (g_viewerSettings.highlightBone >= 0);
-
 	for (int i = 0; i < pStudioHdr->numbones(); i++)
 	{
 		if ( !(pStudioHdr->pBone( i )->flags & BoneMask()))
@@ -1167,33 +1168,45 @@ void StudioModel::DrawBones( )
 			int j = pbones[i].parent;
 			if ( (g_viewerSettings.highlightBone < 0 ) || (j == g_viewerSettings.highlightBone) )
 			{
-				meshBuilder.Begin( pMesh, MATERIAL_LINES, 1 );
-
-				if (drawRed)
-					meshBuilder.Color3ub( 255, 255, 0 );
-				else
-					meshBuilder.Color3ub( 0, 255, 255 );
-				meshBuilder.Position3f( m_pBoneToWorld[j][0][3], m_pBoneToWorld[j][1][3], m_pBoneToWorld[j][2][3]);
-				meshBuilder.AdvanceVertex();
-
-				if (drawRed)
-					meshBuilder.Color3ub( 255, 255, 0 );
-				else
-					meshBuilder.Color3ub( 0, 255, 255 );
-				meshBuilder.Position3f( m_pBoneToWorld[i][0][3], m_pBoneToWorld[i][1][3], m_pBoneToWorld[i][2][3]);
-				meshBuilder.AdvanceVertex();
-
-				meshBuilder.End();
-				pMesh->Draw();
+				drawTransform( m_pBoneToWorld[i], g_viewerSettings.originAxisLength * 0.1f );
 			}
+
+			meshBuilder.Begin( pMesh, MATERIAL_LINES, 1 );
+
+			if ( g_viewerSettings.highlightBone < 0 )
+				meshBuilder.Color3ub( 0, 255, 255 );
+			else if ( j == g_viewerSettings.highlightBone )
+				meshBuilder.Color3ub( 255, 255, 0 );
+			else
+				meshBuilder.Color3ub( 100, 100, 100 );
+			meshBuilder.Position3f( m_pBoneToWorld[j][0][3], m_pBoneToWorld[j][1][3], m_pBoneToWorld[j][2][3]);
+			meshBuilder.AdvanceVertex();
+
+			if ( g_viewerSettings.highlightBone < 0 )
+				meshBuilder.Color3ub( 0, 255, 255 );
+			else if ( j == g_viewerSettings.highlightBone )
+				meshBuilder.Color3ub( 255, 255, 0 );
+			else
+				meshBuilder.Color3ub( 100, 100, 100 );
+			meshBuilder.Position3f( m_pBoneToWorld[i][0][3], m_pBoneToWorld[i][1][3], m_pBoneToWorld[i][2][3]);
+			meshBuilder.AdvanceVertex();
+
+			meshBuilder.End();
+			pMesh->Draw();
 		}
 
 		if (g_viewerSettings.highlightBone >= 0)
 		{
 			if (i != g_viewerSettings.highlightBone)
 				continue;
-		}
 
+			VMatrix mat( g_viewtransform );
+			VMatrix invMat = mat.InverseTR();
+			matrix3x4_t boneMat;
+			ConcatTransforms( invMat.As3x4(), m_pBoneToWorld[i], boneMat );
+			MatrixAngles( boneMat, g_vOrbitAngles );
+			MatrixGetColumn( boneMat, 3, g_vOrbitOrigin );
+		}
 		drawTransform( m_pBoneToWorld[i] );
 	}
 
