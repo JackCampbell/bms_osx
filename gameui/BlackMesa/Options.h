@@ -1315,13 +1315,14 @@ private:
 			m_pAspectRatio->SetCurrentItem( nAspect );
 		}
 
-		bool bAspectChanged = ( nAspect != m_pAspectRatio->GetCurrentItem() );
-		if ( bAspectChanged )
+		bool bRebuild = ( nResolutions < 1 );
+		if ( nAspect != m_pAspectRatio->GetCurrentItem() )
 		{
 			m_pAspectRatio->SetCurrentItem( nAspect );
+			bRebuild = true;
 		}
 
-		if ( bAspectChanged || nResolutions < 1 )
+		if ( bRebuild )
 		{
 			vmode_t *plist = NULL;
 			int count = 0;
@@ -1330,28 +1331,29 @@ private:
 			m_pResolution->RemoveAllItems();
 
 			int nSelectedItem = 0;
-			bool bFoundExact = false;
 			int iBestMode = 0;
+			bool bFoundExact = false;
 			for ( int i = 0; i < count; i++ )
 			{
-				if ( GetScreenAspectMode( plist[i].width, plist[i].height ) != nAspect )
-					continue;
-
-				CFmtStr szResolution( "%i x %i", plist[i].width, plist[i].height );
-				m_pResolution->AddItem( szResolution, szResolution );
-
-				if ( !bFoundExact )
+				if ( GetScreenAspectMode( plist[i].width, plist[i].height ) == nAspect )
 				{
-					int nItem = m_pResolution->GetItemCount() - 1;
-					if ( plist[i].width == nWidth && plist[i].height == nHeight )
+					CFmtStr szResolution( "%i x %i", plist[i].width, plist[i].height );
+					m_pResolution->AddItem( szResolution, szResolution );
+
+					int nItemCount = m_pResolution->GetItemCount();
+					if ( !bFoundExact )
 					{
-						bFoundExact = true;
-						iBestMode = i;
-						nSelectedItem = nItem;
-					}
-					else if ( plist[iBestMode].height <= nHeight && !( plist[iBestMode].height == nHeight && plist[iBestMode].width > nWidth ) )
-					{
-						nSelectedItem = ( nItem < 2 ) ? 0 : nItem - 1;
+						int nItem = nItemCount - 1;
+						if ( plist[i].width == nWidth && plist[i].height == nHeight )
+						{
+							iBestMode = i;
+							bFoundExact = true;
+							nSelectedItem = nItem;
+						}
+						else if ( plist[iBestMode].height <= nHeight && !( plist[iBestMode].height == nHeight && plist[iBestMode].width > nWidth ) )
+						{
+							nSelectedItem = ( nItem < 2 ) ? 0 : ( nItemCount - 2 );
+						}
 					}
 				}
 			}
