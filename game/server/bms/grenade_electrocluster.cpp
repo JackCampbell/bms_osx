@@ -282,11 +282,9 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileTouch( CBaseEnti
 	Vector vecNormal = pTrace->plane.normal;
 	Vector vecSpawnOrigin = GetAbsOrigin() + vecNormal * flOffset;
 
-	VectorNormalize( vecVelocity );
-	Vector vecReflect = vecVelocity - 2.0f * DotProduct( vecVelocity, vecNormal ) * vecNormal;
-	Vector vecDir;
-	VectorLerp( vecNormal, vecReflect, m_flClusterImpactReflectedDirectionFactor, vecDir );
-	VectorNormalize( vecDir );
+	vecVelocity.NormalizeInPlace();
+	Vector vecReflect = vecVelocity - vecNormal * ( 2.0f * DotProduct( vecVelocity, vecNormal ) );
+	Vector vecDir = VectorLerp( vecNormal, vecReflect, m_flClusterImpactReflectedDirectionFactor ).Normalized();
 
 	if ( pThrower )
 	{

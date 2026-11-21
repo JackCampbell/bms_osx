@@ -152,10 +152,10 @@ public:
 	DECLARE_CLASS( CNPCMakerHack, CNPCMaker );
 
 	string_t GetPortalChildName( void ) { return m_iszNPCClassname; }
-	CBaseEntity *GetPortalDestination( void ) { return NULL; }
+	CBaseEntity *GetPortalDestination( void ) { return this; }
 	float GetPortalRadius( void ) { return 666.0f; }
 
-	void MakePortalNPC( inputdata_t &inputdata, bool bUseSpawnPos, Vector vecSpawnPos )
+	void MakePortalNPC( CBaseEntity *pDestination, bool bUseSpawnPos, Vector vecSpawnPos )
 	{
 		CNPCMaker::MakeNPC();
 	}
@@ -167,21 +167,11 @@ public:
 	DECLARE_CLASS( CNPCTemplateMakerHack, CTemplateNPCMaker );
 
 	string_t GetPortalChildName( void ) { return m_iszTemplateName; }
-	CBaseEntity *GetPortalDestination( void ) { return FindSpawnDestination(); }
+	CBaseEntity *GetPortalDestination( void ) { CBaseEntity *pDest = FindSpawnDestination(); return pDest ? pDest : this; }
 	float GetPortalRadius( void ) { return m_flRadius; }
 
-	void MakePortalNPC( inputdata_t &inputdata, bool bUseSpawnPos, Vector vecSpawnPos )
+	void MakePortalNPC( CBaseEntity *pDestination, bool bUseSpawnPos, Vector vecSpawnPos )
 	{
-		CBaseEntity *pDestination = this;
-		if ( inputdata.pCaller )
-		{
-			pDestination = inputdata.pCaller;
-			if ( inputdata.pCaller->GetOwnerEntity() )
-			{
-				pDestination = inputdata.pCaller->GetOwnerEntity();
-			}
-		}
-
 		CBaseEntity *pEntity = NULL;
 		MapEntity_ParseEntity( pEntity, STRING( m_iszTemplateData ), NULL );
 
@@ -409,12 +399,7 @@ public:
 
 	void InputInternalStartPortal( inputdata_t &inputdata )
 	{
-		CBaseEntity *pDestination = this;
-		CBaseEntity *pDest = this->GetPortalDestination();
-		if ( pDest )
-		{
-			pDestination = pDest;
-		}
+		CBaseEntity *pDestination = this->GetPortalDestination();
 
 		m_vecSpawnPos = pDestination->GetAbsOrigin();
 		QAngle angles = pDestination->GetAbsAngles();
@@ -451,11 +436,29 @@ public:
 	{
 		if ( this->HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && this->HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
 		{
-			this->MakePortalNPC( inputdata, true, m_vecSpawnPos );
+			CBaseEntity *pDestination = this;
+			if ( inputdata.pCaller )
+			{
+				pDestination = inputdata.pCaller;
+				if ( inputdata.pCaller->GetOwnerEntity() )
+				{
+					pDestination = inputdata.pCaller->GetOwnerEntity();
+				}
+			}
+			this->MakePortalNPC( pDestination, true, m_vecSpawnPos );
 		}
 		else
 		{
-			this->MakePortalNPC( inputdata, false, vec3_origin );
+			CBaseEntity *pDestination = this;
+			if ( inputdata.pCaller )
+			{
+				pDestination = inputdata.pCaller;
+				if ( inputdata.pCaller->GetOwnerEntity() )
+				{
+					pDestination = inputdata.pCaller->GetOwnerEntity();
+				}
+			}
+			this->MakePortalNPC( pDestination, false, vec3_origin );
 		}
 
 		m_nPendingChildren--;

@@ -180,6 +180,7 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 	Vector vecDir = GetAbsVelocity();
 	float flSpeed = VectorNormalize( vecDir );
 
+	bool bExplode = false;
 	if ( pOther->m_takedamage != DAMAGE_NO )
 	{
 		if ( !m_bExplodingBolt )
@@ -204,6 +205,10 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 			CalculateMeleeDamageForce( &info, GetAbsVelocity(), GetAbsOrigin(), 0.25f );
 			pOther->TakeDamage( info );
 		}
+		else
+		{
+			bExplode = true;
+		}
 	}
 	else if ( pOther->IsWorld() || pOther->GetMoveType() == MOVETYPE_NONE )
 	{
@@ -214,38 +219,43 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 
 		UTIL_ImpactTrace( &tr, 0, DMG_BULLET );
 
-		if ( !m_bExplodingBolt )
+		float flDot = DotProduct( tr.plane.normal, vecDir );
+		if ( flDot > sk_detenator_bolt_dot_bounce.GetFloat() && flSpeed > 100 && !m_bExplodingBolt )
 		{
-			float flDot = DotProduct( vecDir, tr.plane.normal );
-			if ( flDot > sk_detenator_bolt_dot_bounce.GetFloat() && flSpeed > 100 )
-			{
-				Vector vReflection = tr.plane.normal * ( -2.0f * flDot ) + vecDir;
+			Vector vReflection = tr.plane.normal * ( -2.0f * flDot ) + vecDir;
 
-				QAngle reflectAngles;
-				VectorAngles( vReflection, reflectAngles );
-				SetAbsAngles( reflectAngles );
+			QAngle reflectAngles;
+			VectorAngles( vReflection, reflectAngles );
+			SetAbsAngles( reflectAngles );
 
-				SetAbsOrigin( GetAbsOrigin() + tr.plane.normal * 4.0f );
-				SetAbsVelocity( vReflection * 0.75f * flSpeed );
-				SetGravity( 1.0f );
+			SetAbsOrigin( GetAbsOrigin() + tr.plane.normal * 4.0f );
+			SetAbsVelocity( vReflection * 0.75f * flSpeed );
+			SetGravity( 1.0f );
 
-				EmitSound( "Weapon_Crossbow.BoltHitWorld" );
-				return;
-			}
-			else
-			{
-				CEffectData data;
-				data.m_vOrigin = tr.endpos;
-				data.m_vNormal = vecDir;
-				DispatchEffect( "BoltStaticImpact", data );
+			EmitSound( "Weapon_Crossbow.BoltHitWorld" );
+			return;
+		}
+		else if ( !m_bExplodingBolt )
+		{
+			CEffectData data;
+			data.m_vOrigin = tr.endpos;
+			data.m_vNormal = vecDir;
+			DispatchEffect( "BoltStaticImpact", data );
 
-				RemoveBolt();
-				return;
-			}
+			RemoveBolt();
+			return;
+		}
+		else
+		{
+			bExplode = true;
 		}
 	}
+	else
+	{
+		bExplode = m_bExplodingBolt;
+	}
 
-	if ( m_bExplodingBolt )
+	if ( bExplode )
 	{
 		if ( pOther->m_takedamage != DAMAGE_NO )
 		{
@@ -256,9 +266,9 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 		return;
 	}
 
-	CBaseAnimating *pAnimOther = pOther->GetBaseAnimating();
-	if ( pAnimOther && ( pOther->m_takedamage == DAMAGE_NO || pOther->IsAlive() ) )
+	if ( pOther->GetBaseAnimating() && ( pOther->m_takedamage == DAMAGE_NO || pOther->IsAlive() ) )
 	{
+		CBaseAnimating *pAnimOther = pOther->GetBaseAnimating();
 		CStudioHdr *pStudioHdr = pAnimOther ? pAnimOther->GetModelPtr() : NULL;
 		if ( pStudioHdr && pStudioHdr->numbones() > 0 )
 		{
@@ -269,10 +279,11 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 				// Trace forward to see if we struck a hitbox.
 				CTraceFilterCollisionGrenades filter( this, GetOwnerEntity() );
 				trace_t trHit;
-				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + GetAbsVelocity() * gpGlobals->frametime, CONTENTS_HITBOX|CONTENTS_MONSTER|CONTENTS_SOLID, &filter, &trHit );
+				Vector vecStart = GetAbsOrigin();
+				UTIL_TraceLine( vecStart, GetAbsOrigin() + GetAbsVelocity() * gpGlobals->frametime, CONTENTS_HITBOX|CONTENTS_MONSTER|CONTENTS_SOLID, &filter, &trHit );
 
 				mstudiobbox_t *pBox = NULL;
-				if ( trHit.hitgroup != 0 )
+				if ( trHit.m_pEnt )
 				{
 					pBox = set->pHitbox( trHit.hitbox );
 				}
@@ -338,15 +349,15 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 						MatrixInvert( boneToWorld, worldToBone );
 						ConcatTransforms( worldToBone, boltWorldSpace, localMatrix );
 
-						QAngle boneAngles;
 						Vector bonePosition;
+						QAngle boneAngles;
 						MatrixAngles( localMatrix, boneAngles, bonePosition );
 
 						CEffectData data;
 						data.m_vOrigin = bonePosition;
 						data.m_vAngles = boneAngles;
-						data.m_nMaterial = pOther->entindex();
 						data.m_nHitBox = iBone;
+						data.m_nMaterial = pOther->entindex();
 						DispatchEffect( "BoltDynamicImpact", data );
 					}
 				}

@@ -136,16 +136,19 @@ void CGrenade_Thunderball::Discharge( void )
 			}
 		}
 
-		if ( !bFoundTarget && UTIL_GetLocalPlayer() )
+		if ( !bFoundTarget )
 		{
-			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-			vecDir = ( pPlayer->GetAbsOrigin() + pPlayer->GetViewOffset() ) - GetAbsOrigin();
-			float flDist = VectorNormalize( vecDir );
-			if ( flDist <= flRadius )
+			if ( UTIL_GetLocalPlayer() )
 			{
-				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
-				if ( tr.m_pEnt == pPlayer )
-					bFoundTarget = true;
+				CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+				vecDir = ( pPlayer->GetAbsOrigin() + pPlayer->GetViewOffset() ) - GetAbsOrigin();
+				float flDist = VectorNormalize( vecDir );
+				if ( flDist <= flRadius )
+				{
+					UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+					if ( tr.m_pEnt == pPlayer )
+						bFoundTarget = true;
+				}
 			}
 		}
 	}
@@ -175,7 +178,8 @@ void CGrenade_Thunderball::Discharge( void )
 	DispatchParticleEffect( "gloun_zap", tr.endpos, GetAbsAngles(), this );
 	EmitSound( "weapon_tau.UnderCharge" );
 
-	if ( tr.m_pEnt )
+	CBaseEntity *pEnt = tr.m_pEnt;
+	if ( pEnt )
 	{
 		float flDamage = sk_thunderball_lighting_damage.GetFloat();
 
@@ -184,13 +188,13 @@ void CGrenade_Thunderball::Discharge( void )
 		info.SetDamagePosition( tr.endpos );
 		info.SetDamageForce( vecDir * sqrt( flDamage ) );
 
-		IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
+		IPhysicsObject *pPhysics = pEnt->VPhysicsGetObject();
 		if ( pPhysics )
 		{
 			pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
 		}
 
-		tr.m_pEnt->DispatchTraceAttack( info, vecDir, &tr );
+		pEnt->DispatchTraceAttack( info, vecDir, &tr );
 		ApplyMultiDamage();
 	}
 }
