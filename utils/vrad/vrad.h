@@ -305,6 +305,10 @@ extern bool g_bStaticPropPolys;
 extern bool g_bTextureShadows;
 extern bool g_bChopTexLights;
 extern bool g_bFiniteFalloff;
+extern bool g_bExtraTransfers;
+extern float g_transferscale;
+extern float g_satthresh;
+extern float g_satthreshscale;
 extern bool g_bShowStaticPropNormals;
 extern bool g_bDisablePropSelfShadowing;
 

@@ -146,6 +146,7 @@ struct mapdispinfo_t
     Vector			vAxis;
 	Vector			startPosition;
 	float			alphaValues[MAX_DISPVERTS];
+	CDispMultiBlend	multiblend[MAX_DISPVERTS];
     float			maxDispDist;
     float			dispDists[MAX_DISPVERTS];
     Vector			vectorDisps[MAX_DISPVERTS];

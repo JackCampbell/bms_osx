@@ -56,5 +56,6 @@ enum LoadMaterialKeyValuesFlags_t
 
 KeyValues *LoadMaterialKeyValues( const char *pMaterialName, unsigned int nFlags );
 void WriteMaterialKeyValuesToPak( const char *pMaterialName, KeyValues *kv );
+void AddNewTranslation( const char *pOriginalMaterialName, const char *pNewMaterialName );
 
 #endif // MATERIALPATCH_H

@@ -250,8 +250,8 @@ void DispMapToCoreDispInfo( mapdispinfo_t *pMapDisp, CCoreDispInfo *pCoreDispInf
 	// Setup the displacement vectors and offsets.
 	int size = ( ( ( 1 << pMapDisp->power ) + 1 ) * ( ( 1 << pMapDisp->power ) + 1 ) );
 
-	Vector vectorDisps[2048];
-	float dispDists[2048];
+	Vector vectorDisps[4096];
+	float dispDists[4096];
 	Assert( size < sizeof(vectorDisps)/sizeof(vectorDisps[0]) );
 
 	for( int j = 0; j < size; j++ )
@@ -272,7 +272,7 @@ void DispMapToCoreDispInfo( mapdispinfo_t *pMapDisp, CCoreDispInfo *pCoreDispInf
 
 	// Use CCoreDispInfo to setup the actual vertex positions.
 	pCoreDispInfo->InitDispInfo( pMapDisp->power, pMapDisp->minTess, pMapDisp->smoothingAngle,
-						 pMapDisp->alphaValues, vectorDisps, dispDists );
+						 pMapDisp->alphaValues, vectorDisps, dispDists, pMapDisp->flags, pMapDisp->multiblend );
 	pCoreDispInfo->Create();
 }
 
@@ -289,10 +289,15 @@ void EmitInitialDispInfos( void )
 	// Calculate the total number of verts.
 	int nTotalVerts = 0;
 	int nTotalTris = 0;
+	int nTotalMultiBlendVerts = 0;
 	for ( i=0; i < nummapdispinfo; i++ )
 	{
 		nTotalVerts += NUM_DISP_POWER_VERTS( mapdispinfo[i].power );
 		nTotalTris += NUM_DISP_POWER_TRIS( mapdispinfo[i].power );
+		if ( mapdispinfo[i].flags & DISP_INFO_FLAG_HAS_MULTIBLEND )
+		{
+			nTotalMultiBlendVerts += NUM_DISP_POWER_VERTS( mapdispinfo[i].power );
+		}
 	}
 
 	// Clear the output arrays..
@@ -300,9 +305,11 @@ void EmitInitialDispInfos( void )
 	g_dispinfo.SetSize( nummapdispinfo );
 	g_DispVerts.SetSize( nTotalVerts );
 	g_DispTris.SetSize( nTotalTris );
+	g_DispMultiBlend.SetSize( nTotalMultiBlendVerts );
 
 	int iCurVert = 0;
 	int iCurTri = 0;
+	int iCurMultiBlendVert = 0;
 	for( i = 0; i < nummapdispinfo; i++ )
 	{
 		pDisp = &g_dispinfo[i];
@@ -349,6 +356,12 @@ void EmitInitialDispInfos( void )
 			pOutVerts[j].m_flDist = dist;
 
 			pOutVerts[j].m_flAlpha = pMapDisp->alphaValues[j];
+
+			if ( pMapDisp->flags & DISP_INFO_FLAG_HAS_MULTIBLEND )
+			{
+				g_DispMultiBlend[iCurMultiBlendVert] = pMapDisp->multiblend[j];
+				iCurMultiBlendVert++;
+			}
 		}
 
 		int nTriCount = ( (1 << (pDisp->power)) * (1 << (pDisp->power)) * 2 );
