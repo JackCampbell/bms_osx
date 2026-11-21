@@ -277,19 +277,14 @@ void CBlackMesaBasePanel::OnLevelLoadingFinished()
 	m_bLevelLoading = false;
 	m_bLoadingFromBackgroundMap = false;
 
-	if ( m_iFadeImageID == -1 )
+	if ( m_iFadeImageID != -1 && IsMenuBackgroundMap() )
+	{
+		m_flFadeStartTime = Plat_FloatTime();
+	}
+	else
 	{
 		StartFade( -1, 0.0f, 0.0f );
-		return;
 	}
-
-	if ( !GameUI().IsInBackgroundLevel() )
-	{
-		StartFade( -1, 0.0f, 0.0f );
-		return;
-	}
-
-	m_flFadeStartTime = Plat_FloatTime();
 }
 
 //=============================================================================
@@ -841,10 +836,7 @@ void CBlackMesaBasePanel::UpdateBackgroundMusic()
 //=============================================================================
 void CBlackMesaBasePanel::PaintBackground()
 {
-	if ( m_bLevelLoading )
-		return;
-
-	if ( !GameUI().IsInLevel() || GameUI().IsInBackgroundLevel() )
+	if ( !m_bLevelLoading && !IsInGameLevel() )
 	{
 		int wide, tall;
 		GetSize( wide, tall );
@@ -853,23 +845,24 @@ void CBlackMesaBasePanel::PaintBackground()
 		{
 			vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
 			vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
-			return;
 		}
-
-		if ( !IsMenuBackgroundMap() )
+		else
 		{
-			UpdateBackgroundMusic();
+			if ( !IsMenuBackgroundMap() )
+			{
+				UpdateBackgroundMusic();
+
+				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+				vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
+				vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+			}
+
+			DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
 
 			vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-			vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
-			vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+			vgui::surface()->DrawSetTexture( m_iLogoImageID );
+			vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 		}
-
-		DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
-
-		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-		vgui::surface()->DrawSetTexture( m_iLogoImageID );
-		vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 	}
 }
 
