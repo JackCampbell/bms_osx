@@ -134,10 +134,11 @@ float CMiscMarionettist::GetInterpolatedOuterPullSpeed( float flTime ) const
 void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTime, float *pflValue ) const
 {
 	char szToken[1024];
+	float flTime = 0.0f;
+	float flValue = 0.0f;
 
 	pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
 
-	float flTime = 0.0f;
 	if ( !V_stricmp( "Time", szToken ) )
 	{
 		pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
@@ -148,7 +149,6 @@ void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTim
 
 	pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
 
-	float flValue = 0.0f;
 	if ( !V_stricmp( "Value", szToken ) )
 	{
 		pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
