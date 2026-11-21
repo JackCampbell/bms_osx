@@ -234,7 +234,10 @@ bool CAI_BehaviorHeal::ShouldHealTarget( CBaseEntity *pTarget )
 	if ( pTarget->GetHealth() <= 0 )
 		return false;
 
-	return pTarget->GetHealth() <= m_flHealthThreshold;
+	if ( pTarget->GetHealth() > m_flHealthThreshold )
+		return false;
+
+	return true;
 }
 
 //-----------------------------------------------------------------------------

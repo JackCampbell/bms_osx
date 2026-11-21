@@ -95,7 +95,11 @@ public:
 			else if ( m_routeType == SAFEST_ROUTE )
 			{
 				// avoid combat areas
+#ifdef _MSC_VER
+				if ( area->IsInCombat() )
+#else
 				if ( area->GetCombatIntensity() > 0.01f )
+#endif
 				{
 					const float combatDangerCost = 4.0f;
 					dist *= combatDangerCost * area->GetCombatIntensity();

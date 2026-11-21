@@ -119,8 +119,14 @@ Disposition_t CAI_BaseColleague::IRelationType( CBaseEntity *pTarget )
 			return D_HT;
 	}
 
+#ifdef _MSC_VER
+	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
+	if ( pSlave && !pSlave->IsPossessed() )
+		return D_LI;
+#else
 	if ( pTarget && dynamic_cast< CNPC_AlienSlave * >( pTarget ) && !dynamic_cast< CNPC_AlienSlave * >( pTarget )->IsPossessed() )
 		return D_LI;
+#endif
 
 	return BaseClass::IRelationType( pTarget );
 }
