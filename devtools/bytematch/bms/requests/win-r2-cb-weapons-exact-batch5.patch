@@ -1,0 +1,72 @@
+diff --git a/game/server/bms/item_basepickup.cpp b/game/server/bms/item_basepickup.cpp
+index 440106d2e..e47d8cbb2 100644
+--- a/game/server/bms/item_basepickup.cpp
++++ b/game/server/bms/item_basepickup.cpp
+@@ -77,14 +77,17 @@ void CBasePickup::Spawn( void )
+ 	else
+ 	{
+ 		IPhysicsObject *pPhysics = VPhysicsInitNormal( SOLID_VPHYSICS, GetSolidFlags(), HasSpawnFlags( SF_PICKUP_START_ASLEEP ) );
+-		if ( !pPhysics )
++		if ( pPhysics )
+ 		{
+-			SetSolid( SOLID_BBOX );
+-			SetMoveType( MOVETYPE_FLYGRAVITY );
++			if ( HasSpawnFlags( SF_PICKUP_MOTION_DISABLED ) )
++			{
++				pPhysics->EnableMotion( false );
++			}
+ 		}
+-		else if ( HasSpawnFlags( SF_PICKUP_MOTION_DISABLED ) )
++		else
+ 		{
+-			pPhysics->EnableMotion( false );
++			SetSolid( SOLID_BBOX );
++			SetMoveType( MOVETYPE_FLYGRAVITY );
+ 		}
+ 
+ 		m_takedamage = DAMAGE_EVENTS_ONLY;
+diff --git a/game/shared/bms/bms_gamemovement.cpp b/game/shared/bms/bms_gamemovement.cpp
+index 50073d682..0be98bae6 100644
+--- a/game/shared/bms/bms_gamemovement.cpp
++++ b/game/shared/bms/bms_gamemovement.cpp
+@@ -401,25 +401,26 @@ bool CBlackMesaGameMovement::DidWaterJump( void )
+ 		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+ 		return true;
+ 	}
++	else if ( m_pBlackMesaPlayer->GetWaterLevel() >= WL_Waist )
++	{
++		SetGroundEntity( NULL );
+ 
+-	if ( m_pBlackMesaPlayer->GetWaterLevel() < WL_Waist )
+-		return false;
+-
+-	SetGroundEntity( NULL );
++		if ( player->GetWaterType() == CONTENTS_WATER )
++			mv->m_vecVelocity[2] = 100;
++		else if ( player->GetWaterType() == CONTENTS_SLIME )
++			mv->m_vecVelocity[2] = 80;
+ 
+-	if ( player->GetWaterType() == CONTENTS_WATER )
+-		mv->m_vecVelocity[2] = 100;
+-	else if ( player->GetWaterType() == CONTENTS_SLIME )
+-		mv->m_vecVelocity[2] = 80;
++		if ( m_pBlackMesaPlayer->m_flSwimSoundTime <= 0 )
++		{
++			m_pBlackMesaPlayer->m_flSwimSoundTime = 1000;
++			PlaySwimSound();
++		}
+ 
+-	if ( m_pBlackMesaPlayer->m_flSwimSoundTime <= 0 )
+-	{
+-		m_pBlackMesaPlayer->m_flSwimSoundTime = 1000;
+-		PlaySwimSound();
++		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
++		return true;
+ 	}
+ 
+-	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+-	return true;
++	return false;
+ #line 422
+ }
+ 

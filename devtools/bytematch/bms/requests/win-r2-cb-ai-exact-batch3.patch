@@ -1,0 +1,42 @@
+diff --git a/game/server/bms/ai_basemarine.cpp b/game/server/bms/ai_basemarine.cpp
+index f80ce6743..3e303d6ec 100644
+--- a/game/server/bms/ai_basemarine.cpp
++++ b/game/server/bms/ai_basemarine.cpp
+@@ -3523,7 +3523,7 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
+ 		if ( pEnemy )
+ 		{
+ 			Vector vecEnemyLKP = GetEnemyLKP();
+-			if ( EyePosition().DistTo( vecEnemyLKP ) < 192.0f )
++			if ( ( EyePosition() - vecEnemyLKP ).Length() < 192.0f )
+ 			{
+ 				m_vecSuppressionPoint = vecEnemyLKP;
+ 			}
+diff --git a/game/server/bms/ai_basesentry.cpp b/game/server/bms/ai_basesentry.cpp
+index 809afa656..e6c1c6a99 100644
+--- a/game/server/bms/ai_basesentry.cpp
++++ b/game/server/bms/ai_basesentry.cpp
+@@ -426,7 +426,7 @@ void CAI_BaseSentry::StartTask( const Task_t *pTask )
+ 	switch ( pTask->iTask )
+ 	{
+ 	case TASK_SENTRY_RETRACT:
+-		if ( ACT_SENTRY_CLOSED_IDLE != GetActivity() )
++		if ( GetActivity() != ACT_SENTRY_CLOSED_IDLE )
+ 		{
+ 			m_OnRetire.FireOutput( this, this );
+ 			SetState( NPC_STATE_IDLE );
+diff --git a/game/server/bms/ai_basezombie.cpp b/game/server/bms/ai_basezombie.cpp
+index 171b7d731..ee67acb6a 100644
+--- a/game/server/bms/ai_basezombie.cpp
++++ b/game/server/bms/ai_basezombie.cpp
+@@ -1218,7 +1218,11 @@ void CAI_BaseZombie::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
+ 	}
+ 
+ 	// Set the zombie up to burn to death in about ten seconds.
++#ifdef _MSC_VER
++	SetHealth( min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
++#else
+ 	SetHealth( Min( (float)m_iHealth, FLAME_DIRECT_DAMAGE_PER_SEC * (ZOMBIE_BURN_TIME + random->RandomFloat( -ZOMBIE_BURN_TIME_NOISE, ZOMBIE_BURN_TIME_NOISE)) ) );
++#endif
+ 
+ 	// FIXME: use overlays when they come online
+ 	//AddOverlay( ACT_ZOM_WALK_ON_FIRE, false );
