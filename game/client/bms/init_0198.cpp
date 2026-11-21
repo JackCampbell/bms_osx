@@ -137,11 +137,23 @@ bool ContainsArabic( const wchar_t *pText )
 	return false;
 }
 
-static inline wchar_t FindLamAlefLigature( wchar_t alef, bool bPrevJoins )
+static int FindNextNonDiacritic( const wchar_t *pText, int iStart )
 {
+	for ( int i = iStart; pText[i]; i++ )
+	{
+		if ( !IsArabicDiacritic( pText[i] ) )
+			return i;
+	}
+	return -1;
+}
+
+static wchar_t FindLamAlefLigature( const ArabicLetter_t *pLetter, const ArabicLetter_t *pNext, bool bPrevJoins )
+{
+	if ( !pLetter || !pNext || pLetter->letter != 0x0644 )
+		return 0;
 	for ( int j = 0; j < ARRAYSIZE( s_LamAlef ); j++ )
 	{
-		if ( s_LamAlef[j].alef == alef )
+		if ( s_LamAlef[j].alef == pNext->letter )
 			return bPrevJoins ? s_LamAlef[j].final : s_LamAlef[j].isolated;
 	}
 	return 0;
@@ -180,17 +192,10 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 			continue;
 		}
 
-		int iNext = i + 1;
-		while ( pText[iNext] )
-		{
-			if ( !IsArabicDiacritic( pText[iNext] ) )
-				break;
-			iNext++;
-		}
+		int iNext = FindNextNonDiacritic( pText, i + 1 );
+		const ArabicLetter_t *pNext = ( iNext >= 0 ) ? FindArabicLetter( pText[iNext] ) : NULL;
 
-		const ArabicLetter_t *pNext = pText[iNext] ? FindArabicLetter( pText[iNext] ) : NULL;
-
-		wchar_t ligature = ( pNext && pLetter->letter == 0x0644 ) ? FindLamAlefLigature( pNext->letter, bPrevJoins ) : 0;
+		wchar_t ligature = FindLamAlefLigature( pLetter, pNext, bPrevJoins );
 		if ( ligature )
 		{
 			out.AddToTail( ligature );
@@ -204,9 +209,7 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 			continue;
 		}
 
-		bool bNextJoins = false;
-		if ( pNext )
-			bNextJoins = pNext->joining != ARABIC_JOIN_NONE;
+		bool bNextJoins = ( pNext && pNext->joining != ARABIC_JOIN_NONE );
 
 		wchar_t form = pLetter->isolated;
 		switch ( pLetter->joining )
@@ -216,17 +219,12 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 				form = pLetter->final;
 			break;
 		case ARABIC_JOIN_DUAL:
-			if ( bNextJoins )
-			{
-				if ( !bPrevJoins )
-					form = pLetter->initial;
-				else
-					form = pLetter->medial;
-			}
+			if ( bPrevJoins && bNextJoins )
+				form = pLetter->medial;
 			else if ( bPrevJoins )
-			{
 				form = pLetter->final;
-			}
+			else if ( bNextJoins )
+				form = pLetter->initial;
 			break;
 		}
 

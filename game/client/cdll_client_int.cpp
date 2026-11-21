@@ -747,7 +747,7 @@ public:
 
 	// VClient018 (Black Mesa)
 	virtual void MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 );
-	virtual void Unknown080() {}
+	virtual void Unknown080() { ParseParticleEffects( true, true ); }
 	virtual void DeleteNetworkedEntity( IClientNetworkable *pNetworkable );
 
 private:
@@ -2530,10 +2530,18 @@ bool CHLClient::CanRecordDemo( char *errorMsg, int length ) const
 
 void CHLClient::OnDemoRecordStart( char const* pDemoBaseName )
 {
+	if ( GetClientModeNormal() )
+	{
+		GetClientModeNormal()->OnDemoRecordStart( pDemoBaseName );
+	}
 }
 
 void CHLClient::OnDemoRecordStop()
 {
+	if ( GetClientModeNormal() )
+	{
+		GetClientModeNormal()->OnDemoRecordStop();
+	}
 }
 
 void CHLClient::OnDemoPlaybackStart( char const* pDemoBaseName )

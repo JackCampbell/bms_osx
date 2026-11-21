@@ -73,16 +73,16 @@ public:
 		int iCenterX = ScreenWidth() / 2;
 		int iCenterY = ScreenHeight() / 2;
 
-		for ( int iAngle = 45; iAngle < 405; iAngle += 90 )
+		for ( int iAngle = 45; iAngle < 360; iAngle += 90 )
 		{
 			float flRadians = DEG2RAD( iAngle );
-			float flSin = sinf( flRadians );
-			float flCos = cosf( flRadians );
+			float flCos = cos( flRadians );
+			float flSin = sin( flRadians );
 
-			int x1 = std::floor( flCos * 14.0f + ( iCenterX + 0.5f ) );
-			int y1 = std::floor( flSin * 14.0f + ( iCenterY + 0.5f ) );
-			int x2 = std::floor( flCos * 22.0f + ( iCenterX + 0.5f ) );
-			int y2 = std::floor( flSin * 22.0f + ( iCenterY + 0.5f ) );
+			int x1 = std::floor( flCos * 14.0f + iCenterX + 0.5f );
+			int y1 = std::floor( flSin * 14.0f + iCenterY + 0.5f );
+			int x2 = std::floor( flCos * 22.0f + iCenterX + 0.5f );
+			int y2 = std::floor( flSin * 22.0f + iCenterY + 0.5f );
 			vgui::surface()->DrawLine( x1, y1, x2, y2 );
 		}
 	}
@@ -234,10 +234,7 @@ public:
 		if ( !pPlayer )
 			return;
 
-		if ( mode != WEAPON_ATTACK_PRIMARY )
-			m_bHoldingAttack2Button = true;
-		else
-			m_bHoldingAttack1Button = true;
+		SetHoldingAttackButton( mode );
 
 		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
 		SendWeaponAnim( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK );
@@ -265,8 +262,8 @@ public:
 		{
 			int nPhases = sk_weapon_hivehand_plr_secondary_phase.GetInt();
 			float flPhase = clamp( (float)m_iPhase / (float)nPhases, 0.0f, 1.0f );
-			float flSin = sin( 2.0 * M_PI * flPhase );
-			float flCos = cos( 2.0 * M_PI * flPhase );
+			float flSin, flCos;
+			SinCos( 2.0 * M_PI * flPhase, &flSin, &flCos );
 
 			QAngle angForward;
 			VectorAngles( vecForward, angForward );

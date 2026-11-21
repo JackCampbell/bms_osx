@@ -36,7 +36,7 @@ static KeyValues *s_pCharacterManifest = NULL;
 
 void ProxyUICharacterPreview::PostPaint3D( IMatRenderContext *pRenderContext )
 {
-	pRenderContext->ClearColor4ub( 0, 0, 0, (int)( m_flOpacity * 255.0f + 0.5f ) );
+	pRenderContext->ClearColor4ub( 0, 0, 0, (unsigned char)( m_flOpacity * 255.0f + 0.5f ) );
 	pRenderContext->ClearBuffersObeyStencilEx( false, true, false );
 	pRenderContext->SetCascadedShadowMapping( m_bSavedCascadedShadowMapping );
 	pRenderContext->SetToneMappingScaleLinear( Vector( 1.0f, 1.0f, 1.0f ) );
@@ -61,7 +61,9 @@ void ProxyUICharacterPreview::Paint()
 	pRenderContext->SetToneMappingScaleLinear( Vector( 1.0f, 1.0f, 1.0f ) );
 
 	bool bModelChanged = m_bModelChanged;
-	MaterialLock_t hLock = bModelChanged ? materials->Lock() : NULL;
+	MaterialLock_t hLock = NULL;
+	if ( bModelChanged )
+		hLock = materials->Lock();
 
 	BaseClass::Paint();
 

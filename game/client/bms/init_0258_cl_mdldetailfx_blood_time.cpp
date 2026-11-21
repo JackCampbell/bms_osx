@@ -57,15 +57,6 @@ static const char *const g_pszDetailFxTextures[] =
 	"decals/slime_splat_02.vtf",
 };
 
-static inline float WrapDetailFxCoord( float f )
-{
-	if ( f < 0.0f )
-	{
-		f += 1.0f + -(int)f;
-	}
-	return f - (int)f;
-}
-
 static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
 {
 	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
@@ -73,8 +64,14 @@ static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
 	{
 		Vector vecTransform;
 		vecTransform.z = RandomFloat( g_DetailFxTypes[pFx->nType].flScaleMin, g_DetailFxTypes[pFx->nType].flScaleMax );
-		vecTransform.x = WrapDetailFxCoord( gpGlobals->curtime * cos( M_PI ) * 0.5 );
-		vecTransform.y = WrapDetailFxCoord( gpGlobals->curtime * sin( M_PI ) * 0.5 );
+		vecTransform.x = gpGlobals->curtime * cos( M_PI ) * 0.5;
+		vecTransform.y = gpGlobals->curtime * sin( M_PI ) * 0.5;
+		if ( vecTransform.x < 0.0f )
+			vecTransform.x = vecTransform.x + 1.0f + -(int)vecTransform.x;
+		if ( vecTransform.y < 0.0f )
+			vecTransform.y = vecTransform.y + 1.0f + -(int)vecTransform.y;
+		vecTransform.x -= (int)vecTransform.x;
+		vecTransform.y -= (int)vecTransform.y;
 		pAnimating->SetMdlDetailFxTransform( vecTransform );
 	}
 	else
@@ -320,7 +317,7 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 
 	if ( cl_mdldetailfx_enable.GetBool() )
 	{
-		if ( !cl_mdldetailfx_enable_hands.GetBool() && IsViewModelHands() )
+		if ( !cl_mdldetailfx_enable_hands.GetBool() && m_bViewModelHands && m_pViewModelHands && m_pViewModelHands->GetIntValue() )
 			return false;
 
 		int nType = pFx->nType;
@@ -379,12 +376,14 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 
 void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 {
-	if ( IsViewModelHands() )
-	if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+	if ( m_bViewModelHands && m_pViewModelHands && m_pViewModelHands->GetIntValue() )
 	{
-		C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
-		if ( pWeapon && ApplyDetailFx( pWeapon ) )
-			return;
+		if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+		{
+			C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
+			if ( pWeapon && ApplyDetailFx( pWeapon ) )
+				return;
+		}
 	}
 
 	C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
@@ -394,46 +393,40 @@ void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 	m_pDetailBlendFactor->SetFloatValue( 0.0f );
 }
 
-bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+static inline bool FindDetailVar( IMaterial *pMaterial, const char *pszName, IMaterialVar *&pVar )
 {
 	bool bFound = false;
-	m_pDetail = pMaterial->FindVar( "$detail", &bFound, false );
-	if ( !bFound )
+	pVar = pMaterial->FindVar( pszName, &bFound, false );
+	return bFound;
+}
+
+bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+{
+	if ( !FindDetailVar( pMaterial, "$detail", m_pDetail ) )
 		return false;
-
-	bFound = false;
-	m_pDetailScale = pMaterial->FindVar( "$detailscale", &bFound, false );
-	if ( !bFound )
+	if ( !FindDetailVar( pMaterial, "$detailscale", m_pDetailScale ) )
 		return false;
-
-	bFound = false;
-	m_pDetailBlendFactor = pMaterial->FindVar( "$detailblendfactor", &bFound, false );
-	if ( !bFound )
+	if ( !FindDetailVar( pMaterial, "$detailblendfactor", m_pDetailBlendFactor ) )
 		return false;
-
-	bFound = false;
-	m_pDetailBlendMode = pMaterial->FindVar( "$detailblendmode", &bFound, false );
-	if ( !bFound )
+	if ( !FindDetailVar( pMaterial, "$detailblendmode", m_pDetailBlendMode ) )
 		return false;
-
-	bFound = false;
-	m_pDetailTextureTransform = pMaterial->FindVar( "$detailtexturetransform", &bFound, false );
-	if ( !bFound )
-		return false;
-
-	m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
-
-	if ( !m_pDetail->IsDefined() )
+	bool bFound = FindDetailVar( pMaterial, "$detailtexturetransform", m_pDetailTextureTransform );
+	if ( bFound )
 	{
-		ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
-		if ( pTexture && !pTexture->IsError() )
-		{
-			m_pDetail->SetTextureValue( pTexture );
-			m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
-			m_pDetailBlendFactor->SetFloatValue( 0.0f );
-		}
-	}
+		m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
 
-	g_DetailFxProxies.AddToTail( this );
-	return true;
+		if ( !m_pDetail->IsDefined() )
+		{
+			ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
+			if ( pTexture && !pTexture->IsError() )
+			{
+				m_pDetail->SetTextureValue( pTexture );
+				m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
+				m_pDetailBlendFactor->SetFloatValue( 0.0f );
+			}
+		}
+
+		g_DetailFxProxies.AddToTail( this );
+	}
+	return bFound;
 }

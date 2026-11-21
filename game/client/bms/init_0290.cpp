@@ -37,7 +37,7 @@ class CHudArmor : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudArmor, vgui::EditablePanel );
 public:
 	CHudArmor( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudArmor" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP );
 		m_iArmor = 0;

@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'client'))
 from fnmatch_client import load_retail, load_map, obj_functions, retail_bytes, masked_eq, find_all, classify  # noqa: E402
 
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3g'
 RTTI = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
 

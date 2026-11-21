@@ -43,8 +43,8 @@ class ScrollTextLabel : public vgui::Label
 {
 	DECLARE_CLASS_SIMPLE( ScrollTextLabel, Label );
 public:
-	ScrollTextLabel( vgui::Panel *parent, const wchar_t *pszText, vgui::HFont hFont, float flScrollStartDelay, float flFadeDelay, float flFadeDuration, bool bSelfFade ) :
-		BaseClass( parent, "", L"" ), m_nCurChar( 0 ), m_flScrollStartTime( flScrollStartDelay ), m_flCharPeriod( 0.02f )
+	ScrollTextLabel( vgui::Panel *parent, const char *pName, const wchar_t *pszText, vgui::HFont hFont, float flScrollStartDelay, float flCharPeriod, bool bSelfFade, float flFadeDelay, float flFadeDuration ) :
+		BaseClass( parent, pName, L"" ), m_nCurChar( 0 ), m_flScrollStartTime( flScrollStartDelay ), m_flCharPeriod( flCharPeriod )
 	{
 		if ( wcslen( pszText ) + 1 < ARRAYSIZE( m_szFullText ) )
 		{
@@ -97,7 +97,10 @@ public:
 		m_flFadeDuration = flDuration;
 		m_bSelfFade = bSelfFade;
 		if ( m_bSelfFade )
-			GetAnimationController()->RunAnimationCommand( this, "Alpha", 0.0f, m_flFadeDelay, m_flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
+		{
+			AnimationController *pController = GetAnimationController();
+			pController->RunAnimationCommand( this, "Alpha", 0.0f, flDelay, flDuration, AnimationController::INTERPOLATOR_DEACCEL );
+		}
 	}
 
 private:
@@ -120,7 +123,7 @@ class CBootUpSequenceFiles : public vgui::QueuePanel
 {
 	DECLARE_CLASS_SIMPLE( CBootUpSequenceFiles, QueuePanel );
 public:
-	CBootUpSequenceFiles( vgui::Panel *parent ) : BaseClass( parent, "CBootUpSequenceFiles" )
+	CBootUpSequenceFiles( vgui::Panel *parent, const char *pName ) : BaseClass( parent, pName )
 	{
 		m_flNextAddTime = -1.0f;
 	}
@@ -142,11 +145,7 @@ public:
 	virtual void OnThink();
 	virtual void AddPanel( vgui::Panel *pPanel );
 
-	void Start()
-	{
-		m_flCurrentAddDelay = m_flAddDelay;
-		m_flNextAddTime = gpGlobals->curtime + m_flDelayStart;
-	}
+	void Start();
 
 	int GetFilesToShow() const { return m_iFilesToShow; }
 
@@ -166,7 +165,7 @@ class CBootUpSequenceActivation : public vgui::SectionedListPanel
 {
 	DECLARE_CLASS_SIMPLE( CBootUpSequenceActivation, SectionedListPanel );
 public:
-	CBootUpSequenceActivation( vgui::Panel *parent, int nPhase ) : BaseClass( parent, "CBootUpSequenceActivation" )
+	CBootUpSequenceActivation( vgui::Panel *parent, const char *pName, int nPhase ) : BaseClass( parent, pName )
 	{
 		m_flLastChange = -1.0f;
 		m_nPhase = nPhase;
@@ -231,7 +230,7 @@ class CHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudBootUpSequence, EditablePanel );
 public:
 	CHudBootUpSequence( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudBootUpSequence" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		UnregisterForRenderGroup( "nopostprocess" );
 		m_pPhase = NULL;
@@ -364,18 +363,18 @@ void CHudBootUpSequence::CreateActivationPanels()
 	if ( !m_pPhase )
 		return;
 
+	int nPhase = 0;
 	HScheme hScheme = scheme()->GetScheme( "ClientScheme" );
 	HFont hHeaderFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceActivation" )->GetString( "headerfont", "" ) );
 	HFont hItemFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceActivation" )->GetString( "itemfont", "" ) );
 	AnimationController *pController = GetAnimationController();
 
-	int nPhase = 0;
 	for ( m_pPhase = m_pPhase->GetFirstSubKey(); m_pPhase; m_pPhase = m_pPhase->GetNextKey() )
 	{
 		float flStartTime = m_pPhase->GetFloat( "starttime" );
 		float flDuration = m_pPhase->GetFloat( "panelduration", 5.0f );
 
-		CBootUpSequenceActivation *pPanel = new CBootUpSequenceActivation( this, nPhase );
+		CBootUpSequenceActivation *pPanel = new CBootUpSequenceActivation( this, "CBootUpSequenceActivation", nPhase );
 		pPanel->ApplySettings( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceActivation" ) );
 		pPanel->SetHeaderFont( hHeaderFont );
 		pPanel->AddSection( 0, "" );
@@ -388,21 +387,18 @@ void CHudBootUpSequence::CreateActivationPanels()
 		pPanel->SetPaintBorderEnabled( false );
 
 		KeyValues *pSubPhases = m_pPhase->FindKey( "SubPhases" );
-		if ( pSubPhases )
+		KeyValues *pSubPhase = pSubPhases ? pSubPhases->GetFirstSubKey() : NULL;
+		while ( pSubPhase )
 		{
-			KeyValues *pSubPhase = pSubPhases->GetFirstSubKey();
-			while ( pSubPhase )
-			{
-				KeyValues *pData = new KeyValues( "data" );
-				pData->SetWString( "title", g_pVGuiLocalize->Find( pSubPhase->GetName() ) );
-				pData->SetWString( "status", g_pVGuiLocalize->Find( pSubPhase->GetString( "notreadystring", "NOTREADY" ) ) );
-				pData->SetInt( "changeready", pSubPhase->GetBool( "changeready", true ) );
-				pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSubPhase->GetString( "readystring", "READY" ) ) );
-				int nItem = pPanel->AddItem( 0, pData );
-				pPanel->SetItemFont( nItem, hItemFont );
-				pSubPhase = pSubPhase->GetNextKey();
-				pData->deleteThis();
-			}
+			KeyValues *pData = new KeyValues( "data" );
+			pData->SetWString( "title", g_pVGuiLocalize->Find( pSubPhase->GetName() ) );
+			pData->SetWString( "status", g_pVGuiLocalize->Find( pSubPhase->GetString( "notreadystring", "NOTREADY" ) ) );
+			pData->SetInt( "changeready", pSubPhase->GetBool( "changeready", true ) ? 1 : 0 );
+			pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSubPhase->GetString( "readystring", "READY" ) ) );
+			int nItem = pPanel->AddItem( 0, pData );
+			pPanel->SetItemFont( nItem, hItemFont );
+			pSubPhase = pSubPhase->GetNextKey();
+			pData->deleteThis();
 		}
 
 		pPanel->SetAlpha( 0 );
@@ -413,23 +409,34 @@ void CHudBootUpSequence::CreateActivationPanels()
 	}
 }
 
-FORCEINLINE void AddFilePanels( CBootUpSequenceFiles *pFiles )
+#ifndef _MSC_VER
+inline
+#endif
+void CBootUpSequenceFiles::Start()
 {
-	for ( int i = 0; i < pFiles->GetFilesToShow(); i++ )
+	g_pVGuiLocalize->AddFile( "resource/bootup_%language%.txt", "GAME", true );
+
+	if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) );
+
+	m_flCurrentAddDelay = m_flAddDelay;
+	m_flNextAddTime = gpGlobals->curtime + m_flDelayStart;
+
+	for ( int i = 0; i < m_iFilesToShow; i++ )
 	{
 		char szPath[8];
 		V_snprintf( szPath, sizeof( szPath ), "#PATH%1i", i );
 		if ( g_pVGuiLocalize->Find( szPath ) )
-			pFiles->AddPanel( new ScrollTextLabel( NULL, g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 10.0f, 1.0f, false ) );
+			AddPanel( new ScrollTextLabel( NULL, "", g_pVGuiLocalize->Find( szPath ), 0, 0.0f, 0.02f, false, 10.0f, 1.0f ) );
 	}
 }
 
 void CHudBootUpSequence::CreateTextPanels()
 {
-	ScrollTextLabel *pTitle = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#TITLE" ), 0, 0.0f, 12.0f, 1.0f, true );
-	ScrollTextLabel *pVersion = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#VERSION" ), 0, 0.0f, 12.0f, 1.0f, true );
-	ScrollTextLabel *pStandby = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#STANDBY" ), 0, 0.0f, 12.0f, 1.0f, true );
-	CBootUpSequenceFiles *pFiles = new CBootUpSequenceFiles( this );
+	ScrollTextLabel *pTitle = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#TITLE" ), 0, 0.0f, 0.02f, true, 12.0f, 1.0f );
+	ScrollTextLabel *pVersion = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#VERSION" ), 0, 0.0f, 0.02f, true, 12.0f, 1.0f );
+	ScrollTextLabel *pStandby = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#STANDBY" ), 0, 0.0f, 0.02f, true, 12.0f, 1.0f );
+	CBootUpSequenceFiles *pFiles = new CBootUpSequenceFiles( this, "CBootUpSequenceFiles" );
 
 	AnimationController *pController = GetAnimationController();
 	if ( gHUD.m_pHudLayout )
@@ -456,13 +463,7 @@ void CHudBootUpSequence::CreateTextPanels()
 	pController->QueueAnimationCommand( this, "SuitColor", m_cNormalBrightTextFGColor, 15.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
 	pController->QueueAnimationCommand( this, "SuitColor", Color( 0, 0, 0, 0 ), 45.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 
-	g_pVGuiLocalize->AddFile( "resource/bootup_%language%.txt", "GAME", true );
-
-	if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) )
-		pFiles->ApplySettings( gHUD.m_pHudLayout->FindKey( "CBootUpSequenceFiles" ) );
 	pFiles->Start();
-
-	AddFilePanels( pFiles );
 }
 
 void CHudBootUpSequence::Start()
@@ -486,12 +487,12 @@ inline void CHudBootUpSequence::CreateSmallTextPanels()
 {
 	HScheme hScheme = scheme()->GetScheme( "ClientScheme" );
 	HFont hFont = scheme()->GetIScheme( hScheme )->GetFont( "SuitBootUpTextSmall" );
-	ScrollTextLabel *pCalib = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#SUITCALIB" ), hFont, 15.0f, 35.0f, 1.0f, true );
-	ScrollTextLabel *pDone = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#DONE" ), hFont, 20.0f, 35.0f, 1.0f, true );
-	ScrollTextLabel *pUser = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#SUITUSER" ), hFont, 20.0f, 38.0f, 1.0f, true );
-	ScrollTextLabel *pHeight = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#SUITHEIGHT" ), hFont, 20.0f, 38.0f, 1.0f, true );
-	ScrollTextLabel *pWeight = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#SUITWEIGHT" ), hFont, 20.0f, 38.0f, 1.0f, true );
-	ScrollTextLabel *pSafeDay = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#SAFEDAY" ), hFont, 40.0f, 45.0f, 1.0f, true );
+	ScrollTextLabel *pCalib = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#SUITCALIB" ), hFont, 15.0f, 0.02f, true, 35.0f, 1.0f );
+	ScrollTextLabel *pDone = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#DONE" ), hFont, 20.0f, 0.02f, true, 35.0f, 1.0f );
+	ScrollTextLabel *pUser = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#SUITUSER" ), hFont, 20.0f, 0.02f, true, 38.0f, 1.0f );
+	ScrollTextLabel *pHeight = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#SUITHEIGHT" ), hFont, 20.0f, 0.02f, true, 38.0f, 1.0f );
+	ScrollTextLabel *pWeight = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#SUITWEIGHT" ), hFont, 20.0f, 0.02f, true, 38.0f, 1.0f );
+	ScrollTextLabel *pSafeDay = new ScrollTextLabel( this, "", g_pVGuiLocalize->Find( "#SAFEDAY" ), hFont, 40.0f, 0.02f, true, 45.0f, 1.0f );
 
 	pCalib->SetPos( m_nSuitX + m_nSuitWide / 2 - pCalib->GetWide() / 2, m_nSuitY + m_nSuitTall + pCalib->GetTall() * 3 );
 	pDone->SetPos( m_nSuitX + m_nSuitWide / 2 - pDone->GetWide() / 2, m_nSuitY + m_nSuitTall + pDone->GetTall() * 4 );

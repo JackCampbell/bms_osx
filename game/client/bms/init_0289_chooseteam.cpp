@@ -121,7 +121,7 @@ void CBlackMesaTeamMenu::UpdateButtons()
 
 	if ( !m_bFadeStarted )
 	{
-		m_flStartTime = -gpGlobals->curtime - 1.0f - GetLoadFadeTime();
+		m_flStartTime = -gpGlobals->curtime - GetLoadFadeTime() - 1.0f;
 		m_bFadeStarted = true;
 	}
 

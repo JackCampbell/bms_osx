@@ -361,6 +361,19 @@ void CHudVoiceStatus::Paint()
 
 		float flIconRight = voice_icon_xpos + voice_icon_wide;
 		float flItemWide = item_wide;
+#ifdef _MSC_VER
+		int iTextSpace = flItemWide - ( item_spacing + flIconRight + avatar_wide );
+		int iTextX = ( item_spacing * 2 ) + flIconRight + avatar_wide;
+		if ( show_avatar && m_SpeakingList[i].pAvatar )
+		{
+			iTextSpace = flItemWide - iTextX - avatar_wide;
+			surface()->DrawSetTextPos( iTextX, ypos + ( item_tall / 2 ) - ( iFontHeight / 2 ) );
+		}
+		else
+		{
+			surface()->DrawSetTextPos( iTextX - ( avatar_wide + item_spacing ), ypos + ( item_tall / 2 ) - ( iFontHeight / 2 ) );
+		}
+#else
 		int iTextX = flIconRight + ( item_spacing + item_spacing ) + avatar_wide;
 		int iTextSpace;
 		if ( show_avatar && m_SpeakingList[i].pAvatar )
@@ -373,6 +386,7 @@ void CHudVoiceStatus::Paint()
 			iTextSpace = flItemWide - ( avatar_wide + item_spacing ) - flIconRight;
 			surface()->DrawSetTextPos( iTextX - ( avatar_wide + item_spacing ), ypos + ( item_tall / 2 ) - ( iFontHeight / 2 ) );
 		}
+#endif
 
 		// write as much of the name as will fit, truncate the rest and add ellipses
 		int iNameLength = wcslen(szconverted);

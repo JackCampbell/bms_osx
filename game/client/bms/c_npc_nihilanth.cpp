@@ -83,14 +83,19 @@ inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
 
 				Vector vecStart;
 				QAngle vecAngles;
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
-				Vector vecForward = vecEndPos - vecStart;
+				Vector vecForward;
+				vecForward = vecEndPos - vecStart;
+#ifdef _MSC_VER
+				VectorNormalize( vecForward );
+#else
 				vecForward.NormalizeInPlace();
+#endif
 
 				Vector vecRight, vecUp;
 				VectorVectors( vecForward, vecRight, vecUp );
@@ -120,8 +125,13 @@ inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 			QAngle vecAngles;
 			GetAttachment( m_iHealBeamAttachment, vecStart, vecAngles );
 
-			Vector vecForward = vecEndPos - vecStart;
+			Vector vecForward;
+			vecForward = vecEndPos - vecStart;
+#ifdef _MSC_VER
+			VectorNormalize( vecForward );
+#else
 			vecForward.NormalizeInPlace();
+#endif
 
 			Vector vecRight, vecUp;
 			VectorVectors( vecForward, vecRight, vecUp );
@@ -155,8 +165,13 @@ inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 				QAngle vecAngles;
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
-				Vector vecForward = vecEndPos - vecStart;
+				Vector vecForward;
+				vecForward = vecEndPos - vecStart;
+#ifdef _MSC_VER
+				VectorNormalize( vecForward );
+#else
 				vecForward.NormalizeInPlace();
+#endif
 
 				Vector vecRight, vecUp;
 				VectorVectors( vecForward, vecRight, vecUp );

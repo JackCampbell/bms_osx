@@ -346,7 +346,7 @@ class CHudDeathNotice : public CHudElement, public vgui::QueuePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudDeathNotice, Panel );
 public:
-	CHudDeathNotice( const char *pElementName ) : CHudElement( pElementName ), QueuePanel( g_pClientMode->GetViewport(), "CHudDeathNotice" )
+	CHudDeathNotice( const char *pElementName ) : CHudElement( pElementName ), QueuePanel( g_pClientMode->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_MISCSTATUS );
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -387,22 +387,7 @@ public:
 	}
 
 private:
-	void OnPlayerDeath( IGameEvent *event )
-	{
-		int iUserID = event->GetInt( "userid" );
-		int iAttacker = event->GetInt( "attacker" );
-		const char *pszVictim = GetPlayerNameForUserID( iUserID );
-		if ( !pszVictim || !g_PR )
-			return;
-
-		const char *pszAttacker = GetPlayerNameForUserID( iAttacker );
-		const char *pszWeapon = event->GetString( "weapon", "" );
-		bool bSelf = IsLocalPlayer( iUserID ) || IsLocalPlayer( iAttacker );
-		Color clrAttacker = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iAttacker ) ) );
-		Color clrVictim = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iUserID ) ) );
-
-		AddDeathNotice( bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
-	}
+	void OnPlayerDeath( IGameEvent *event );
 
 	static bool IsLocalPlayer( int iUserID )
 	{
@@ -444,12 +429,6 @@ private:
 		return NULL;
 	}
 
-	void AddDeathNotice( bool bSelf, const char *pszWeapon, const char *pszAttacker, const char *pszVictim, Color clrAttacker, Color clrVictim )
-	{
-		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
-		AddLabel( pLabel, "CHudDeathNoticeLabel" );
-	}
-
 	void AddLabel( Panel *pLabel, const char *pszLayoutName )
 	{
 		if ( gHUD.m_pHudLayout )
@@ -463,6 +442,24 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudDeathNotice );
+
+void CHudDeathNotice::OnPlayerDeath( IGameEvent *event )
+{
+	int iUserID = event->GetInt( "userid" );
+	int iAttacker = event->GetInt( "attacker" );
+	const char *pszVictim = GetPlayerNameForUserID( iUserID );
+	if ( !pszVictim || !g_PR )
+		return;
+
+	const char *pszAttacker = GetPlayerNameForUserID( iAttacker );
+	const char *pszWeapon = event->GetString( "weapon", "" );
+	bool bSelf = IsLocalPlayer( iUserID ) || IsLocalPlayer( iAttacker );
+	Color clrAttacker = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iAttacker ) ) );
+	Color clrVictim = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iUserID ) ) );
+
+	CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+	AddLabel( pLabel, "CHudDeathNoticeLabel" );
+}
 
 #ifdef POSIX
 static_assert( sizeof( CBaseDeathNoticeLabel ) == 0x198, "retail layout" );

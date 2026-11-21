@@ -38,7 +38,7 @@ class CHudItemPickup : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudItemPickup, vgui::EditablePanel );
 
 public:
-	CHudItemPickup( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudItemPickup" )
+	CHudItemPickup( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		m_nContentTall = 0;
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
@@ -47,10 +47,15 @@ public:
 		m_iBucketXGap = 0;
 		m_iBucketYGap = 0;
 		m_iWeaponImageHeight = 0;
+#ifndef _MSC_VER
 		m_iWeaponImageWidth = 0;
+#endif
 		m_iAmmoImageHeight = 0;
 		m_iAmmoImageWidth = 0;
 		m_iItemImageHeight = 0;
+#ifdef _MSC_VER
+		m_iWeaponImageWidth = 0;
+#endif
 		m_hFont = 0;
 	}
 
@@ -242,10 +247,10 @@ private:
 			break;
 		}
 
-		item.m_wszText[0] = 0;
 		item.m_iWide = RoundFloatToInt( item.m_iWide * flScaleX );
 		item.m_iTall = RoundFloatToInt( item.m_iTall * flScaleY );
 		m_nContentTall = m_nContentTall + item.m_iTall + m_iBucketYGap;
+		item.m_wszText[0] = 0;
 
 		if ( item.m_iType == PICKUP_AMMO )
 		{
@@ -285,7 +290,7 @@ private:
 
 		while ( m_nContentTall > GetTall() && m_Items.Count() > 0 )
 		{
-			m_nContentTall = MAX( m_nContentTall - m_Items[0].m_iTall, 0 );
+			m_nContentTall = MAX( 0, m_nContentTall - m_Items[0].m_iTall );
 			m_Items.Remove( 0 );
 		}
 	}

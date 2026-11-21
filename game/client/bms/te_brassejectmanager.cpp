@@ -62,12 +62,11 @@ bool CTE_BrassEjectManager::ParseEjectFile( const char *pszWeapon, const char *p
 	ConColorMsg( 1, Color( 153, 255, 153, 255 ), "\tParsing ejection information for %s.\n", pszWeapon );
 
 	KeyValues *pKV = new KeyValues( pszFile );
-	bool bLoaded = pKV->LoadFromFile( g_pFullFileSystem, pszFile );
-	if ( !bLoaded )
+	if ( !pKV->LoadFromFile( g_pFullFileSystem, pszFile ) )
 	{
 		Warning( "\tCould not read effect data file %s\n", pszFile );
 		pKV->deleteThis();
-		return bLoaded;
+		return false;
 	}
 
 	BrassEjectEffectMap_t *pEffects = new BrassEjectEffectMap_t;
@@ -86,13 +85,14 @@ bool CTE_BrassEjectManager::ParseEjectFile( const char *pszWeapon, const char *p
 		data.lifetime = pEffect->GetFloat( "lifetime", 1.0f );
 		data.skin = pEffect->GetInt( "skin", 0 );
 		data.gravity = pEffect->GetFloat( "gravity", 1.0f );
-		V_strncpy( data.fps_eject_model, pEffect->GetString( "fps_eject_model", "" ), sizeof( data.fps_eject_model ) );
+		const char *pszModel = pEffect->GetString( "fps_eject_model", "" );
+		V_strncpy( data.fps_eject_model, pszModel, sizeof( data.fps_eject_model ) );
 
 		pEffects->Insert( pEffect->GetName(), data );
 	}
 
 	m_WeaponEjects.Insert( pszWeapon, pEffects );
-	return bLoaded;
+	return true;
 }
 
 bool CTE_BrassEjectManager::LoadEjectFiles()

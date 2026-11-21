@@ -37,7 +37,7 @@ class CHudHealth : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudHealth, vgui::EditablePanel );
 public:
 	CHudHealth( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudHealth" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP_HEALTH );
 		m_iHealth = 0;

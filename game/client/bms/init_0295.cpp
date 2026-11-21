@@ -44,7 +44,7 @@ public:
 	{
 		DECLARE_CLASS_SIMPLE( AutoCleanupImagePanel, ImagePanel );
 	public:
-		AutoCleanupImagePanel( Panel *parent, const char *name ) : BaseClass( parent, name )
+		AutoCleanupImagePanel( const char *name ) : BaseClass( NULL, name )
 		{
 		}
 
@@ -64,7 +64,7 @@ public:
 		CPanelAnimationVar( float, m_flAlphaMax, "alpha", "255" );
 	};
 
-	CHudDamageType( const char *pElementName ) : CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), "CHudDamageType" )
+	CHudDamageType( const char *pElementName ) : CHudElement( pElementName ), BaseClass( g_pClientMode->GetViewport(), pElementName )
 	{
 		HOOK_HUD_MESSAGE( CHudDamageType, TakeDamage );
 		HOOK_HUD_MESSAGE( CHudDamageType, TakeHealth );
@@ -108,7 +108,7 @@ public:
 		if ( IsErrorMaterial( pMaterial ) )
 			return;
 
-		pIcon = new AutoCleanupImagePanel( NULL, pszName );
+		pIcon = new AutoCleanupImagePanel( pszName );
 		pIcon->SetImage( new StaticImage( pszTexture, true ) );
 		pIcon->SetDrawColor( GetIconColor() );
 		pIcon->SetShouldScaleImage( true );

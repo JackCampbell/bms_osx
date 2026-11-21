@@ -248,11 +248,8 @@ bool CNewPostProcess::InitEverything()
 	Msg( "CNewPostProcess::InitEVerything\n" );
 
 	CMatRenderContextPtr pRenderContext( materials );
-	if ( m_bActive )
+	if ( m_bActive && pRenderContext )
 	{
-		if ( !pRenderContext )
-			return false;
-
 		if ( !m_pMeshes49c[0] )
 		{
 			CMeshBuilder meshBuilder;
@@ -558,9 +555,10 @@ bool CNewPostProcess::InitEverything()
 				meshBuilder.End();
 			}
 		}
+		return true;
 	}
 
-	return m_bActive;
+	return false;
 }
 
 void CNewPostProcess::RemoveGodRaysDir( newGodRaysDir_t *pRays )
@@ -829,6 +827,8 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 		return;
 	}
 
+	bool bFailed = false;
+
 	for ( int i = 0; i < 4; i++ )
 	{
 		if ( i == 0 )
@@ -876,12 +876,11 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 			if ( i == 0 )
 				m_pMaterials6b0[0][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXog[j], TEXTURE_GROUP_OTHER, pKeyValues );
 			else
-				m_pMaterials6b0[1][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXogBlend[j], TEXTURE_GROUP_OTHER, pKeyValues );
+				m_pMaterials6b0[i][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXogBlend[j], TEXTURE_GROUP_OTHER, pKeyValues );
 			m_pMaterials6b0[i][j]->IncrementReferenceCount();
 		}
 	}
 
-	bool bFailed = false;
 	m_Texture490.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsMask", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture490.IsValid() )

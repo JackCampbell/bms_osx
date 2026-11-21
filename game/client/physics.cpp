@@ -1351,7 +1351,11 @@ void VPhysicsShadowUpdateHierarchical( C_BaseEntity *pEntity, IPhysicsObject *pP
 		}
 	}
 
+#ifdef _MSC_VER
+	ALIGN16 matrix3x4_t m0, m1, m2;
+#else
 	matrix3x4_t m0, m1, m2;
+#endif
 	if ( children.Count() )
 	{
 		AngleMatrix( angles, origin, m0 );
@@ -1372,6 +1376,16 @@ void VPhysicsShadowUpdateHierarchical( C_BaseEntity *pEntity, IPhysicsObject *pP
 	C_BaseEntity *pParent = pEntity->GetMoveParent();
 	if ( pParent )
 	{
+#ifdef _MSC_VER
+		AngleMatrix( angles, m1 );
+		MatrixSetColumn( origin, 3, m1 );
+		MatrixCopy( pParent->EntityToWorldTransform(), m0 );
+		if ( !pParent->GetMoveParent() )
+		{
+			MatrixSetColumn( pParent->GetNetworkOrigin(), 3, m0 );
+		}
+		ConcatTransforms( m0, m1, m2 );
+#else
 		AngleMatrix( angles, m0 );
 		MatrixSetColumn( origin, 3, m0 );
 		MatrixCopy( pParent->EntityToWorldTransform(), m1 );
@@ -1380,6 +1394,7 @@ void VPhysicsShadowUpdateHierarchical( C_BaseEntity *pEntity, IPhysicsObject *pP
 			MatrixSetColumn( pParent->GetNetworkOrigin(), 3, m1 );
 		}
 		ConcatTransforms( m1, m0, m2 );
+#endif
 		Vector worldPos;
 		QAngle worldAngles;
 		MatrixAngles( m2, worldAngles );

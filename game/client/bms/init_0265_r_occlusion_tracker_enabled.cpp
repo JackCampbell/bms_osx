@@ -131,7 +131,7 @@ private:
 	bool			m_bActive;
 	bool			m_bAllowNewQueries;
 	int				m_nLastCleanupFrame;
-	short			m_nViewType;
+	unsigned short	m_nViewType;
 	int				m_nViewId;
 	VPlane			m_Plane;
 	IMaterial		*m_pMaterial;
@@ -188,7 +188,9 @@ void *COcclusionTracker::QueryInterface( const char *pInterfaceName )
 
 void COcclusionTracker::BeginView( short nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries )
 {
-	if ( !m_bEnabled || !r_occlusion_tracker_enabled.GetBool() )
+	if ( !m_bEnabled )
+		return;
+	if ( !r_occlusion_tracker_enabled.GetBool() )
 		return;
 
 	m_bActive = true;

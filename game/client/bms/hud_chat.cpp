@@ -356,14 +356,19 @@ void CHudChat::LayoutChat( void )
 		vgui::surface()->GetTextSize( m_pFiltersButton->GetFont(), wszText, nTextWide, nTextTall );
 
 		int nTextInset = BmsUI_YRes( 10 );
+#ifdef _MSC_VER
+		int nArrow = BmsUI_YRes( 4 ) * 2;
+		int nButtonWide = BmsUI_YRes( 6 ) + nArrow + nTextInset * 2 + nTextWide;
+#else
 		int nArrow = BmsUI_YRes( 4 );
 		int nButtonWide = BmsUI_YRes( 6 ) + nArrow * 2 + nTextWide + nTextInset * 2;
+#endif
 		int nButtonTall = nTextTall + BmsUI_YRes( 4 ) * 2;
 		int nButtonY = BmsUI_YRes( 6 );
 
 		int ix, iy;
 		m_pFiltersButton->GetTextInset( &ix, &iy );
-		if ( nTextInset != ix )
+		if ( ix != nTextInset )
 		{
 			m_pFiltersButton->SetContentAlignment( vgui::Label::a_west );
 			m_pFiltersButton->SetTextInset( nTextInset, 0 );
@@ -546,7 +551,7 @@ CHudChat::~CHudChat()
 
 CAvatarImage *CHudChat::GetAvatarImage( uint32 nAccountID )
 {
-	int i = m_mapAvatars.Find( nAccountID );
+	unsigned short i = m_mapAvatars.Find( nAccountID );
 	if ( i != m_mapAvatars.InvalidIndex() )
 		return m_mapAvatars[i];
 
@@ -740,8 +745,7 @@ void CHudChat::PaintBackground( void )
 	if ( BmsUI_IsFading() )
 		return;
 
-	Color clrBg = GetBgColor();
-	float flAlpha = clamp( clrBg.a() / 127.0f, 0.0f, 1.0f );
+	float flAlpha = clamp( GetBgColor().a() / 127.0f, 0.0f, 1.0f );
 	if ( flAlpha <= 0.0f )
 	{
 		PaintAvatars();

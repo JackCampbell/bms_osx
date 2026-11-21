@@ -87,23 +87,32 @@ public:
 
 		WeaponAttackMode_t mode = GetCurrentAttackMode();
 		const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+		float flSpreadX = vecSpread.x;
+		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		float flSpreadY = vecSpread.y;
+		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iRadius = MIN( iSpreadX, iSpreadY );
+		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 32 );
+#else
 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 32 );
+#endif
 	}
 #endif
 
-	virtual void	PrimaryAttack( void )
+	void			Attack( WeaponAttackMode_t mode )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
-			int nShells = MIN( m_iClip1, 1 );
+			int nShells = MIN( m_iClip1, ( mode == WEAPON_ATTACK_PRIMARY ) ? 1 : 2 );
 
 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
 			QAngle angAim;
 			pPlayer->GetAimAngles( angAim );
-			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 
 #ifndef CLIENT_DLL
 			if ( GetOwner() )
@@ -116,47 +125,24 @@ public:
 			if ( m_iClip1 > 0 )
 				m_nButtons |= IN_WEAPON1;
 
-			AddViewKick( WEAPON_ATTACK_PRIMARY, 1.0f );
+			AddViewKick( mode, 1.0f );
 #ifndef CLIENT_DLL
 			pPlayer->OnMyWeaponFired( this );
 #endif
 		}
 
-		WeaponSound( SINGLE );
-		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
+		WeaponSound( ( mode == WEAPON_ATTACK_PRIMARY ) ? SINGLE : WPN_DOUBLE );
+		SendWeaponAnimResetAttack( ( mode == WEAPON_ATTACK_PRIMARY ) ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK, 0.0f );
+	}
+
+	virtual void	PrimaryAttack( void )
+	{
+		Attack( WEAPON_ATTACK_PRIMARY );
 	}
 
 	virtual void	SecondaryAttack( void )
 	{
-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer )
-		{
-			int nShells = MIN( m_iClip1, 2 );
-
-			Vector vecSrc = pPlayer->Weapon_ShootPosition();
-			QAngle angAim;
-			pPlayer->GetAimAngles( angAim );
-			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_SECONDARY, CBaseEntity::GetPredictionRandomSeed( true ) );
-
-#ifndef CLIENT_DLL
-			if ( GetOwner() )
-				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 512, 0.1f, GetOwner() );
-#endif
-
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
-
-			m_iClip1 -= nShells;
-			if ( m_iClip1 > 0 )
-				m_nButtons |= IN_WEAPON1;
-
-			AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
-#ifndef CLIENT_DLL
-			pPlayer->OnMyWeaponFired( this );
-#endif
-		}
-
-		WeaponSound( WPN_DOUBLE );
-		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
+		Attack( WEAPON_ATTACK_SECONDARY );
 	}
 
 	void			StartReload( void )

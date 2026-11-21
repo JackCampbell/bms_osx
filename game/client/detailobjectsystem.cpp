@@ -643,7 +643,8 @@ ClientShadowHandle_t CDetailModel::GetShadowHandle() const
 ClientRenderHandle_t& CDetailModel::RenderHandle()
 {
 	AssertMsg( 0, "CDetailModel has no render handle" );
-	return *((ClientRenderHandle_t*)NULL);
+	static ClientRenderHandle_t invalid = INVALID_CLIENT_RENDER_HANDLE;
+	return invalid;
 }	
 
 

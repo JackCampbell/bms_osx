@@ -712,13 +712,6 @@ void C_ClientRagdoll::SetupWeights( const matrix3x4_t *pBoneToWorld, int nFlexWe
 	if ( !hdr )
 		return;
 
-	int nFlexDescCount = hdr->numflexdesc();
-	if ( nFlexDescCount )
-	{
-		Assert( !pFlexDelayedWeights );
-		memset( pFlexWeights, 0, nFlexWeightCount * sizeof(float) );
-	}
-
 	if ( m_iEyeAttachment > 0 )
 	{
 		matrix3x4_t attToWorld;
@@ -809,12 +802,10 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 		{
 			switch ( m_mdlDetailFx.nType )
 			{
-			case 1:
-				flDuration = cl_mdldetailfx_blood_time.GetFloat();
-				break;
 			case 2:
 				flDuration = cl_mdldetailfx_slime_time.GetFloat();
 				break;
+			case 1:
 			default:
 				flDuration = cl_mdldetailfx_blood_time.GetFloat();
 				break;
@@ -2058,13 +2049,16 @@ void C_BaseAnimating::MaintainSequenceTransitions( IBoneSetup &boneSetup, float 
 		C_AnimationLayer *blend = &m_SequenceTransitioner.m_animationQueue[i];
 
 		float dt = (gpGlobals->curtime - blend->m_flLayerAnimtime);
-		flCycle = blend->m_flCycle + dt * blend->m_flPlaybackRate * GetSequenceCycleRate( boneSetup.GetStudioHdr(), blend->m_nSequence );
+		float flLayerCycle = blend->m_flCycle;
+		float flLayerPlaybackRate = blend->m_flPlaybackRate;
+		flCycle = flLayerCycle + dt * flLayerPlaybackRate * GetSequenceCycleRate( boneSetup.GetStudioHdr(), blend->m_nSequence );
 		flCycle = ClampCycle( flCycle, IsSequenceLooping( boneSetup.GetStudioHdr(), blend->m_nSequence ) );
 
 #if 1 // _DEBUG
 		if (/*Q_stristr( hdr->pszName(), r_sequence_debug.GetString()) != NULL || */ r_sequence_debug.GetInt() == entindex())
 		{
-			DevMsgRT( "%8.4f : %30s : %5.3f : %4.2f  +\n", gpGlobals->curtime, boneSetup.GetStudioHdr()->pSeqdesc( blend->m_nSequence ).pszLabel(), flCycle, (float)blend->m_flWeight );
+			float flWeight = blend->m_flWeight;
+			DevMsgRT( "%8.4f : %30s : %5.3f : %4.2f  +\n", gpGlobals->curtime, boneSetup.GetStudioHdr()->pSeqdesc( blend->m_nSequence ).pszLabel(), flCycle, flWeight );
 		}
 #endif
 
@@ -5220,7 +5214,11 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// build a ragdoll if necessary
 	if ( m_nRenderFX == kRenderFxRagdoll && !m_builtRagdoll )
 	{
+#ifdef _MSC_VER
+		SClientRagdollParams params( IsBaseCombatCharacter() ? 1 : 0, IsBaseCombatCharacter() ? 1 : 0, GetMaxHealth(), m_nDeathFlags );
+#else
 		SClientRagdollParams params( IsBaseCombatCharacter(), IsBaseCombatCharacter(), GetMaxHealth(), m_nDeathFlags );
+#endif
 		BecomeRagdollOnClient( params );
 	}
 #line 4872

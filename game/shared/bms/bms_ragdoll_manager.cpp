@@ -46,7 +46,7 @@ ConVar sv_ragdoll_discard_interval( "sv_ragdoll_discard_interval", "10", FCVAR_C
 ConVar sv_ragdoll_delete_all_server( "sv_ragdoll_delete_all_server", "0", FCVAR_REPLICATED|FCVAR_CHEAT, "sv_ragdoll_delete_all_server" );
 ConVar sv_ragdoll_delete_all_client( "sv_ragdoll_delete_all_client", "0", FCVAR_REPLICATED|FCVAR_CHEAT, "sv_ragdoll_delete_all_client" );
 
-static ConVar *g_pRagdolMaxByType[] =
+ConVar *g_pRagdolMaxByType[] =
 {
 	&g_ragdoll_maxcount_generic,
 	&g_ragdoll_maxcount_npc,
@@ -213,10 +213,10 @@ public:
 		}
 		else if ( iMaxRagdollCount == -1 )
 		{
-			if ( bUseGlobalMax )
-				iMaxRagdollCount = g_ragdoll_maxcount.GetInt();
-			else
+			if ( !bUseGlobalMax )
 				iMaxRagdollCount = g_pRagdolMaxByType[iType]->GetInt();
+			else
+				iMaxRagdollCount = g_ragdoll_maxcount.GetInt();
 		}
 
 		if ( list.Count() <= iMaxRagdollCount )
@@ -251,29 +251,27 @@ public:
 
 			if ( ShouldRemoveThisRagdoll( list[i] ) )
 			{
-				RetireRagdoll( list, i );
+				list[i]->SetHealth( 0 );
+				m_iRagdollCount--;
+				m_iRemovedThisFrame++;
+				UTIL_Remove( list[i] );
+				list.Remove( i );
 			}
 
-			if ( list.Count() <= iMaxRagdollCount )
-				return;
-
-			if ( m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
+			if ( list.Count() <= iMaxRagdollCount || m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
 				return;
 		}
 
 		CUtlVector< CBasePlayer * > players;
-		if ( !engine->IsDedicatedServer() )
+		CBasePlayer *pPlayer = ( !engine->IsDedicatedServer() ) ? UTIL_GetListenServerHost() : NULL;
+		if ( pPlayer )
 		{
-			CBasePlayer *pHost = UTIL_GetListenServerHost();
-			if ( pHost )
-			{
-				players.AddToTail( pHost );
-			}
+			players.AddToTail( pPlayer );
 		}
 
-		for ( i = list.Head(); i != list.InvalidIndex() && list.Count() > iMaxRagdollCount; i = next )
+		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
 		{
-			if ( m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
+			if ( list.Count() <= iMaxRagdollCount || m_iRemovedThisFrame >= g_ragdoll_max_remove_per_frame.GetInt() )
 				break;
 
 			next = list.Next( i );
@@ -281,17 +279,14 @@ public:
 			CBaseAnimating *pRagdoll = list[i].Get();
 			IPhysicsObject *pObject = pRagdoll->VPhysicsGetObject();
 
-			if ( bKeepActiveRagdolls )
+			if ( !bKeepActiveRagdolls || ( !pRagdoll->GetEffectEntity() && ( !pObject || pObject->IsAsleep() ) ) )
 			{
-				//Just ignore it until we're done burning/dissolving.
-				if ( pRagdoll->GetEffectEntity() )
-					continue;
-
-				if ( pObject && !pObject->IsAsleep() )
-					continue;
+				list[i]->SetHealth( 0 );
+				m_iRagdollCount--;
+				m_iRemovedThisFrame++;
+				UTIL_Remove( list[i] );
+				list.Remove( i );
 			}
-
-			RetireRagdoll( list, i );
 		}
 	}
 
@@ -594,8 +589,8 @@ public:
 		int iMaxRagdollCount = m_iMaxRagdolls;
 		if ( g_RagdollLVManager.IsLowViolence() )
 		{
-			bKeepActiveRagdolls = false;
 			iMaxRagdollCount = 0;
+			bKeepActiveRagdolls = false;
 		}
 		else if ( iMaxRagdollCount == -1 )
 		{
@@ -612,7 +607,11 @@ public:
 				engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
 			}
 
+#ifdef _MSC_VER
+			iMaxRagdollCount = Max( 1, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
+#else
 			iMaxRagdollCount = Max( RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ), 1 );
+#endif
 		}
 
 		if ( list.Count() <= iMaxRagdollCount )
@@ -621,7 +620,7 @@ public:
 		int i, next;
 
 		// Compress out dead items
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 			if ( !list[i].Get() )
@@ -634,7 +633,7 @@ public:
 		if ( list.Count() <= iMaxRagdollCount )
 			return;
 
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 
@@ -646,7 +645,7 @@ public:
 					m_iSimulatedRagdollCount++;
 			}
 
-			if ( ShouldRemoveThisRagdoll( list[i] ) )
+			if ( ShouldRemoveThisRagdoll( list[i] ) == true )
 			{
 				list[i]->m_iHealth = 0;
 				m_iRagdollCount--;
