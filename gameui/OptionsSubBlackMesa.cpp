@@ -107,7 +107,7 @@ void COptionsSubBlackMesa::OnTextChanged( Panel *panel )
 		m_pZoomSensitivityLabel->GetText( buf, 64 );
 
 		float fValue = V_atof( buf );
-		fValue = MAX( MIN( fValue, 2.0f ), 0.0f );
+		fValue = Clamp( fValue, 0.0f, 2.0f );
 		m_pZoomSensitivitySlider->SetSliderValue( fValue );
 		PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
 	}

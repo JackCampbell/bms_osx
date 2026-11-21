@@ -377,8 +377,7 @@ void CCharacterSubModel::SetModel( CCharacterModel &model, bool bSelect )
 
 	if ( V_strstr( model.GetModel(), "mp_guard.mdl" ) )
 	{
-		int iChest = GetModelPreview()->FindBodygroupByName( "chest" );
-		GetModelPreview()->SetBodygroup( iChest, 1 );
+		GetModelPreview()->SetBodygroup( GetModelPreview()->FindBodygroupByName( "chest" ), 1 );
 	}
 
 	UpdatePreviewColors();

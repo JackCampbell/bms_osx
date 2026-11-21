@@ -111,7 +111,7 @@ void CTGAImagePanel::Paint()
 	GetSize( wide, tall );
 
 	// reload when the panel was resized
-	if ( m_bScaleToPanel && m_bLoadedTexture && ( m_nScaledWide != wide || m_nScaledTall != tall ) )
+	if ( m_bScaleToPanel && m_bLoadedTexture && ( wide != m_nScaledWide || tall != m_nScaledTall ) )
 	{
 		m_bLoadedTexture = false;
 		if ( m_iTextureID != -1 )
