@@ -33,7 +33,8 @@ cat "$RES/${V}_GameUI.out"
 "$PY" "$UI/summarize.py" "$RES/${V}_GameUI.json" "$RES/${V}_GameUI_hi.json" | tail -2
 for n in "controls:vgui2/vgui_controls" "matsys_controls:vgui2/matsys_controls"; do
   out=$RES/ref_${n%%:*}_in_GameUI_$TAG.json
-  [ -f "$out" ] || "$PY" "$HERE/gbm_fnmatch.py" --quiet $FNFLAGS --retail-map "$MAP" --json "$out" "$R" "$REF/${n#*:}/obj_ui10" > /dev/null
+  refdir=$(ls -td "$REF/${n#*:}"/obj_ui* 2>/dev/null | head -1)
+  [ -f "$out" ] || [ -z "$refdir" ] || "$PY" "$HERE/gbm_fnmatch.py" --quiet $FNFLAGS --retail-map "$MAP" --json "$out" "$R" "$refdir" > /dev/null
 done
 printf 'GameUI own        '; "$PY" "$UI/coverage.py" GameUI "$RES/${V}_GameUI.json" | sed 's/^GameUI: //'
 printf 'GameUI + controls '; "$PY" "$UI/coverage.py" GameUI "$RES/${V}_GameUI.json" "$RES/ref_controls_in_GameUI_$TAG.json" "$RES/ref_matsys_controls_in_GameUI_$TAG.json" | sed 's/^GameUI: //'

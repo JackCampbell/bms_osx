@@ -141,7 +141,8 @@ void ChapterSelection::OnCommand( const char *command )
 	else if ( !V_stricmp( command, "PlayGame" ) )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
-		if ( sv_unlockedchapters.GetInt() < m_nCurrentChapter || m_nCurrentChapter < 0 )
+		int nUnlocked = sv_unlockedchapters.GetInt();
+		if ( m_nCurrentChapter < 0 || nUnlocked < m_nCurrentChapter )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
