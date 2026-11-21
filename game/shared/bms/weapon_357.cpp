@@ -52,20 +52,36 @@ public:
 
 		WeaponAttackMode_t mode = GetCurrentAttackMode();
 		const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+		float flSpreadX = vecSpread.x;
+		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		float flSpreadY = vecSpread.y;
+		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+#else
 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+#endif
 		int iLength = MIN( XRES( 2 ), YRES( 2 ) );
 		int iCenterX = ScreenWidth() / 2;
 		int iCenterY = ScreenHeight() / 2;
 
 		for ( int i = 0; i < 360; i += 90 )
 		{
+#ifdef _MSC_VER
+			float flCos = cos( DEG2RAD( i ) );
+			float flSin = sin( DEG2RAD( i ) );
+			int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
+			int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
+			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
+			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
+#else
 			float flSin = sin( DEG2RAD( i ) );
 			float flCos = cos( DEG2RAD( i ) );
 			int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
 			int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
 			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
 			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
+#endif
 			vgui::surface()->DrawLine( x0, y0, x1, y1 );
 		}
 	}
