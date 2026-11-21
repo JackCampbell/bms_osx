@@ -2533,7 +2533,7 @@ bool CBlackMesaPlayer::SetObserverMode( int mode )
 
 	m_iObserverMode = mode;
 
-	switch ( mode )
+	switch ( m_iObserverMode )
 	{
 	case OBS_MODE_NONE:
 	case OBS_MODE_FIXED:
