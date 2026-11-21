@@ -213,7 +213,7 @@ void CPropBreakableRagdoll::InputAllowBloodPool( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 int CPropBreakableRagdoll::HitGroupFromPhysicsBone( int iPhysicsBone )
 {
-	unsigned short i = m_HitGroupMap.Find( iPhysicsBone );
+	int i = m_HitGroupMap.Find( iPhysicsBone );
 	if ( i != m_HitGroupMap.InvalidIndex() )
 		return m_HitGroupMap[i];
 
