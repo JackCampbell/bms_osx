@@ -33,14 +33,15 @@ import build2 as B2
 REPO = M.REPO
 
 # Verified win-r3 request patches applied for the duration of a build.py run and reverted afterwards.
+# (All 7 Wave-1 patches landed upstream and were merged cleanly into bms-win-r3.)
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r3-client-r2-view-and-base.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-client-bms.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-world-b-renderer-csm-input.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-hud-panels.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-npcs-hud.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-shared-effects.patch",
-    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-client-weapons.patch",
+    "devtools/bytematch/bms/requests/win-r3-client-r2-wave2.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave2.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave2.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-wave2.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-hud-wave2.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave2.patch",
+    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave2.patch",
 ]
 
 
@@ -66,7 +67,10 @@ def _win3_run_in(projdir, toolname, args, log):
         os.makedirs(SSD_PDB_DIR, exist_ok=True)
         new_args = []
         moved = None
+        has_0205 = any("init_0205.obj" in a.lower() for a in args)
         for a in args:
+            if has_0205 and "vgui_rootpanel_hl2.obj" in a.lower():
+                continue
             if a.upper().startswith("/PDB:") and "_tmp_" in a:
                 bn = os.path.basename(a[5:].replace("\\", "/"))
                 ssd_p = os.path.join(SSD_PDB_DIR, bn)
