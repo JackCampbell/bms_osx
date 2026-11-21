@@ -694,10 +694,7 @@ bool CNPC_Apache::IsValidEnemy( CBaseEntity *pEnemy )
 {
 	if ( !GetEnemy() || GetEnemy() != pEnemy )
 	{
-		if ( m_bBlindfire )
-			return false;
-
-		if ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f )
+		if ( m_bBlindfire || ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f ) )
 			return false;
 	}
 

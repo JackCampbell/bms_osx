@@ -374,8 +374,14 @@ int CNPC_AlienGruntElite::MeleeAttack1Conditions( float flDot, float flDist )
 
 	if ( GetEnemy() )
 	{
+#ifdef _MSC_VER
+		CBaseEntity *pEnemy = GetEnemy();
+		const Vector &vecMine = WorldSpaceCenter();
+		const Vector &vecEnemy = pEnemy->WorldSpaceCenter();
+#else
 		const Vector &vecMine = WorldSpaceCenter();
 		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
+#endif
 		if ( fabs( vecEnemy.z - vecMine.z ) > 80.0f )
 			return COND_NONE;
 	}
@@ -513,8 +519,7 @@ void CNPC_AlienGruntElite::ThrowSnark()
 		return;
 
 	vecToss = GetEnemy()->GetAbsOrigin() + Vector( 0, 0, 75 ) - GetAbsOrigin();
-	VectorNormalize( vecToss );
-	vecToss *= 2000.0f;
+	vecToss = vecToss.Normalized() * 2000.0f;
 
 	CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "item_snark_grenade", this );
 	if ( pSnark )

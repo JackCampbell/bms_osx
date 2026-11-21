@@ -1027,7 +1027,8 @@ void CNPC_AlienController::UpdateMovementGestureWeights()
 		return;
 	}
 
-	Vector vecVelocity = GetAbsVelocity();
+	Vector vecVelocity;
+	VectorCopy( GetAbsVelocity(), vecVelocity );
 	VectorNormalize( vecVelocity );
 
 	Vector vecForward, vecRight, vecUp;
@@ -1060,14 +1061,24 @@ void CNPC_AlienController::SetPoses( const float &flInterval )
 	if ( m_poseMove[0] != -1 )
 	{
 		float flCurrent = GetPoseParameter( m_poseMove[0] );
+#ifdef _MSC_VER
+		float flPitch = UTIL_VecToPitch( -vecVelocity );
+		float flDiff = AngleNormalize( AngleDiff( flPitch, flCurrent - 180.0f ) );
+#else
 		float flDiff = AngleNormalize( AngleDiff( UTIL_VecToPitch( -vecVelocity ), flCurrent - 180.0f ) );
+#endif
 		SetPoseParameter( m_poseMove[0], clamp( Approach( flCurrent + flDiff, flCurrent, 16.0f ), -180.0f, 180.0f ) );
 	}
 
 	if ( m_poseMove[1] != -1 )
 	{
 		float flCurrent = GetPoseParameter( m_poseMove[1] );
+#ifdef _MSC_VER
+		float flYaw = UTIL_VecToYaw( vecVelocity );
+		float flDiff = AngleNormalize( AngleDiff( flYaw, UTIL_VecToYaw( BodyDirection3D() ) + flCurrent ) );
+#else
 		float flDiff = AngleNormalize( AngleDiff( UTIL_VecToYaw( vecVelocity ), UTIL_VecToYaw( BodyDirection3D() ) + flCurrent ) );
+#endif
 		SetPoseParameter( m_poseMove[1], clamp( Approach( flCurrent + flDiff, flCurrent, 16.0f ), -180.0f, 180.0f ) );
 	}
 }
