@@ -442,10 +442,16 @@ void MDLViewer::LoadModelFile( const char *pszFile, int slot )
 	char filename[1024];
 	strcpy( filename, pszFile );
 
+	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
+
 	LoadModelResult_t eLoaded = d_cpl->loadModel( filename, slot );
 
 	if ( eLoaded != LoadModel_Success )
 	{
+		if ( bValidateMesh )
+		{
+			Plat_ExitProcess( 0 );
+		}
 		switch (eLoaded)
 		{
 			case LoadModel_LoadFail:

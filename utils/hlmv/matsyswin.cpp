@@ -392,7 +392,7 @@ MatSysWindow::handleEvent (mxEvent *event)
 
 		float d = sqrt( ( float )( (event->x - w()/2) * (event->x - w()/2) + (event->y - h()/2) * (event->y - h()/2) ) );
 
-		if (d < r)
+		if (d < r || !g_viewerSettings.enableOrbitYaw)
 			g_viewerSettings.rotating = false;
 		else
 			g_viewerSettings.rotating = true;
@@ -434,6 +434,9 @@ MatSysWindow::handleEvent (mxEvent *event)
 			}
 			else
 			{
+				extern Vector g_vOrbitOrigin;
+				Vector vOrbit = g_vOrbitOrigin;
+				Vector oldPos;
 				if ( !g_viewerSettings.rotating )
 				{
 					float ry = (float)( event->y - oldy );
@@ -446,6 +449,7 @@ MatSysWindow::handleEvent (mxEvent *event)
 
 					movement = QAngle( 0, rx, 0 );
 					AngleMatrix( g_pStudioModel->m_angles, tmp1 );
+					VectorTransform( vOrbit, tmp1, oldPos );
 					AngleMatrix( movement, tmp2 );
 					ConcatTransforms( tmp1, tmp2, tmp3 );
 					MatrixAngles( tmp3, g_pStudioModel->m_angles );
@@ -455,6 +459,12 @@ MatSysWindow::handleEvent (mxEvent *event)
 					AngleMatrix( movement, tmp2 );
 					ConcatTransforms( tmp2, tmp1, tmp3 );
 					MatrixAngles( tmp3, g_pStudioModel->m_angles );
+
+					AngleMatrix( g_pStudioModel->m_angles, tmp1 );
+					Vector newPos;
+					VectorTransform( vOrbit, tmp1, newPos );
+					oldPos -= newPos;
+					g_pStudioModel->m_origin -= oldPos;
 				}
 				else
 				{
@@ -467,9 +477,16 @@ MatSysWindow::handleEvent (mxEvent *event)
 
 					matrix3x4_t tmp1, tmp2, tmp3;
 					AngleMatrix( g_pStudioModel->m_angles, tmp1 );
+					VectorTransform( vOrbit, tmp1, oldPos );
 					AngleMatrix( movement, tmp2 );
 					ConcatTransforms( tmp2, tmp1, tmp3 );
 					MatrixAngles( tmp3, g_pStudioModel->m_angles );
+
+					AngleMatrix( g_pStudioModel->m_angles, tmp1 );
+					Vector newPos;
+					VectorTransform( vOrbit, tmp1, newPos );
+					oldPos -= newPos;
+					g_pStudioModel->m_origin -= oldPos;
 				}
 			}
 		}
