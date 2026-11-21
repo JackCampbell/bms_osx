@@ -323,33 +323,13 @@ void CHudMultiplayer::DrawDigits( int x, int y, int tall, const wchar_t *pText, 
 		int cx = x - GetDigitStringWide( pText ) / 2;
 		for ( const wchar_t *p = pText; *p; p++ )
 		{
-			wchar_t ch = *p;
-			bool bDigit = iswdigit( ch ) != 0;
-			int offset = 0;
-			int advance;
-			if ( !bDigit || i == 1 )
-			{
-				int charWide = surface()->GetCharacterWidth( m_hTimerFont, ch );
-				if ( bDigit )
-				{
-					offset = ( digitWide - charWide ) / 2;
-					advance = digitWide;
-				}
-				else
-				{
-					advance = charWide;
-				}
-			}
-			else
-			{
-				ch = L'0';
-				int charWide = surface()->GetCharacterWidth( m_hTimerFont, ch );
-				offset = ( digitWide - charWide ) / 2;
-				advance = digitWide;
-			}
-			surface()->DrawSetTextPos( cx + offset, textY );
+			bool bDigit = iswdigit( *p ) != 0;
+			wchar_t ch = ( !i && bDigit ) ? L'0' : *p;
+			int charWide = surface()->GetCharacterWidth( m_hTimerFont, ch );
+			int cellWide = bDigit ? digitWide : charWide;
+			surface()->DrawSetTextPos( cx + ( cellWide - charWide ) / 2, textY );
 			surface()->DrawUnicodeChar( ch );
-			cx += advance;
+			cx += cellWide;
 		}
 	}
 }
@@ -494,29 +474,19 @@ void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int 
 	int barBottom = barTop + BmsUI_YRes( 4 );
 	int fillWide = boxWide * flBar + 0.5f;
 
-	int fillLeft, fillRight, restLeft, restRight;
-	if ( bRightAlign )
-	{
-		fillLeft = boxRight - fillWide;
-		fillRight = boxRight;
-		restLeft = boxLeft;
-		restRight = fillLeft;
-	}
-	else
-	{
-		fillLeft = boxLeft;
-		fillRight = boxLeft + fillWide;
-		restLeft = fillRight;
-		restRight = boxRight;
-	}
+	int fillLeft = bRightAlign ? ( boxRight - fillWide ) : boxLeft;
+	int fillRight = fillLeft + fillWide;
+	int restLeft = bRightAlign ? boxLeft : fillRight;
+	int restRight = bRightAlign ? fillLeft : boxRight;
 
 	if ( fillWide > 0 )
 	{
-		surface()->DrawSetColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), ( bFading ? 30.0f : 160.0f ) * flAlpha ) );
+		unsigned char alpha = bFading ? 30 : 160;
+		surface()->DrawSetColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), alpha * flAlpha ) );
 		surface()->DrawFilledRect( fillLeft, barTop, fillRight, barBottom );
 	}
 
-	if ( restLeft < restRight && bFading )
+	if ( bFading && restRight > restLeft )
 	{
 		surface()->DrawSetColor( clrBg );
 		surface()->DrawFilledRect( restLeft, barTop, restRight, barBottom );
