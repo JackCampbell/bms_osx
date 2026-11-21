@@ -967,6 +967,9 @@ void CConPanel::AddToNotify( const Color& clr, char const *msg )
 		return;
 
 	// Protect against background modifications to m_NotifyText.
+#ifdef _MSC_VER
+#line 967
+#endif
 	AUTO_LOCK( g_AsyncNotifyTextMutex );
 
 	CNotifyText *current = NULL;

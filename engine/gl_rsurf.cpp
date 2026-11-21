@@ -4999,7 +4999,7 @@ void R_Surface_LevelShutdown()
 }
 
 //-----------------------------------------------------------------------------
-static void R_DrawBrushModel_Override( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model )
+static void R_DrawBrushModel_Override( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model, const Vector &origin )
 {
 	VPROF( "R_DrawOpaqueBrushModel_Override" );
 	SurfaceHandle_t surfID = SurfaceHandleFromIndex( model->brush.firstmodelsurface, model->brush.pShared );
@@ -5167,7 +5167,7 @@ void R_DrawBrushModel( IClientEntity *baseentity, model_t *model,
 
 	if ( s_pBrushRenderOverride )
 	{
-		R_DrawBrushModel_Override( pRenderContext, baseentity, model );
+		R_DrawBrushModel_Override( pRenderContext, baseentity, model, origin );
 	}
 	else
 	{

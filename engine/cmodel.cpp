@@ -1182,7 +1182,7 @@ bool IntersectRayWithBox( const Ray_t &ray, const VectorAligned &inInvDelta, con
 				else if ( t2 > pTrace->fractionleftsolid )
 				{
 					pTrace->fractionleftsolid = t2;
-					pTrace->startpos += ray.m_Delta * pTrace->fractionleftsolid;
+					pTrace->startpos += ray.m_Delta * t2;
 				}
 				return true;
 			}

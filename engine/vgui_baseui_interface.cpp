@@ -1632,7 +1632,9 @@ bool CEngineVGui::Key_Event( const InputEvent_t &event )
 		// FIXME: Do a lookup of the key bound to toggleconsole
 		// want to cache it off so the lookup happens only when keys are bound?
 
-		return code != Key_ButtonCodeForToggleConsole();
+		if ( code == Key_ButtonCodeForToggleConsole() )
+			return false;
+		return true;
 
 	}
 	return false;

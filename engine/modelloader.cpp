@@ -1050,7 +1050,8 @@ void Map_CheckFeatureFlags()
 		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
 		if ( g_bBakedPropLightingStreams3 )
 		{
-			if ( ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+			bool bHasRGBE = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) != 0;
+			if ( bHasRGBE && r_bakedvertexlit_rgbe.GetBool() )
 			{
 				r_bakedvertexlit_streams.SetValue( 4 );
 			}
@@ -1737,7 +1738,6 @@ static void CalcSurfaceExtents ( CMapLoadHelper& lh, SurfaceHandle_t surfID )
 			Sys_Error ("Bad surface extents on texture %s", tex->material->GetName() );
 		}
 	}
-	CheckSurfaceLighting( surfID, pBrushData );
 }
 
 //-----------------------------------------------------------------------------
@@ -2124,6 +2124,7 @@ void Mod_LoadFaces( void )
 		out2->m_nFirstOverlayFragment = OVERLAY_FRAGMENT_INVALID;
 
 		CalcSurfaceExtents( lh, surfID );
+		CheckSurfaceLighting( surfID, pBrushData );
 	}
 }
 
@@ -2527,6 +2528,10 @@ void Mod_LoadCubemapSamples( void )
 
 	// We have separate HDR versions of the textures.  In order to deal with this,
 	// we have blahenvmap.hdr.vtf and blahenvmap.vtf.
+#ifdef _MSC_VER
+	int nCreateFlags = bHDR ? 0 : TEXTUREFLAGS_SRGB;
+	const char *pHDRExtension = bHDR ? ".hdr" : "";
+#else
 	char *pHDRExtension = "";
 	int nCreateFlags = TEXTUREFLAGS_SRGB;
 	if( bHDR )
@@ -2534,6 +2539,7 @@ void Mod_LoadCubemapSamples( void )
 		pHDRExtension = ".hdr";
 		nCreateFlags = 0;
 	}
+#endif
 
 	for ( i=0 ; i<count ; i++, in++, out++)
 	{
@@ -4845,7 +4851,7 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 		CUtlBuffer skyAmbientBuf;
 		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_worldBrushData.m_SkyAmbientCube ) ) )
 		{
-			memcpy( m_worldBrushData.m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_worldBrushData.m_SkyAmbientCube ) );
+			Q_memcpy( m_worldBrushData.m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_worldBrushData.m_SkyAmbientCube ) );
 		}
 	}
 #line 4776
