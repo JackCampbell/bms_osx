@@ -1,0 +1,14 @@
+# Owner: bms-cb-world-r2 (server.dll CBlackMesaPlayer::SetObserverMode +388 B exact)
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index e7ee77de9..6325aafc6 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -2533,7 +2533,7 @@ bool CBlackMesaPlayer::SetObserverMode( int mode )
+ 
+ 	m_iObserverMode = mode;
+ 
+-	switch ( mode )
++	switch ( m_iObserverMode )
+ 	{
+ 	case OBS_MODE_NONE:
+ 	case OBS_MODE_FIXED:

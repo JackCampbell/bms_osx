@@ -1,0 +1,14 @@
+# Owner: bms-engine-r3 (engine.dll +3,157 B, +11 found / +4 strict / 0 lost: USE_VIDEOCONFIG_FILE 1 on Windows, 0 Linux diff)
+diff --git a/engine/matsys_interface.cpp b/engine/matsys_interface.cpp
+index abe9a549a..f23209161 100644
+--- a/engine/matsys_interface.cpp
++++ b/engine/matsys_interface.cpp
+@@ -271,7 +271,7 @@ static const char *s_pRegistryConVars[] =
+ 	#define USE_VIDEOCONFIG_FILE 1
+ #else
+ 	#define MOD_VIDEO_CONFIG_SETTINGS "videoconfig.cfg"
+-	#define USE_VIDEOCONFIG_FILE 0
++	#define USE_VIDEOCONFIG_FILE 1
+ #endif
+ 
+ #if USE_VIDEOCONFIG_FILE

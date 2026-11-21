@@ -1,0 +1,14 @@
+# Owner: bms-ui-r2 (GameUI.dll +396 B: CBasePanel::OnOpenWorkshopDialog 189 B + CAddonDialog::ViewInWorkshop 207 B exact)
+diff --git a/gameui/bms_steamoverlay.h b/gameui/bms_steamoverlay.h
+index 6b0105a20..14d3f92fe 100644
+--- a/gameui/bms_steamoverlay.h
++++ b/gameui/bms_steamoverlay.h
+@@ -12,7 +12,7 @@
+ 
+ #include "steam/steam_api.h"
+ 
+-inline EUniverse BMS_GetSteamUniverse()
++FORCEINLINE EUniverse BMS_GetSteamUniverse()
+ {
+ 	if ( !steamapicontext || !steamapicontext->SteamUtils() )
+ 		return k_EUniverseInvalid;

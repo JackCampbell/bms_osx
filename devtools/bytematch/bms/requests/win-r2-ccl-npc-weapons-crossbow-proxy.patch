@@ -1,0 +1,14 @@
+# Owner: bms-ccl-npc-weapons (client.dll CCrossbowCameraMaterialProxy::OnBind +408 B exact)
+diff --git a/game/client/bms/init_0257_CrossbowCameraProxy_IMaterialProxy003.cpp b/game/client/bms/init_0257_CrossbowCameraProxy_IMaterialProxy003.cpp
+index 822b080ae..22e3b0048 100644
+--- a/game/client/bms/init_0257_CrossbowCameraProxy_IMaterialProxy003.cpp
++++ b/game/client/bms/init_0257_CrossbowCameraProxy_IMaterialProxy003.cpp
+@@ -71,7 +71,7 @@ void CCrossbowCameraMaterialProxy::OnBind( void *pC_BaseEntity )
+ 		}
+ 		else
+ 		{
+-			flZoom = 1.0f - RemapValClamped( pWeapon->GetIronsightTransitionRemainingTime(), 0.0f, pWeapon->GetIronsightTransitionDuration(), 0.0f, 1.0f );
++			flZoom = RemapValClamped( pWeapon->GetIronsightTransitionRemainingTime(), 0.0f, pWeapon->GetIronsightTransitionDuration(), 1.0f, 0.0f );
+ 		}
+ 	}
+ 

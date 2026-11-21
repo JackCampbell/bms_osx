@@ -1,0 +1,18 @@
+# Owner: bms-ccl-world-a-r2 (client.dll CBlackMesaMusicTrackManager::LevelShutdownPostEntity +318 B exact)
+diff --git a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+index f8162c816..62c7b8c11 100644
+--- a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
++++ b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+@@ -556,7 +556,11 @@ void CBlackMesaMusicTrackManager::LevelShutdownPostEntity()
+ 		}
+ 	}
+ 
+-	m_Operators.PurgeAndDeleteElements();
++	for ( int i = 0; i < m_Operators.Count(); i++ )
++	{
++		delete m_Operators[i];
++	}
++	m_Operators.Purge();
+ 	m_ActiveTracks.Purge();
+ 	m_Tracks.Purge();
+ 	m_Requests.Purge();

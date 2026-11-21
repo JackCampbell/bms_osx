@@ -1,0 +1,62 @@
+# Owner: bms-server-r2 (client.dll +3,093 B exact, 0 server diff: ReadUsercmd 1,846 B + WindThink 517 B + UpdateTreeSway 283 B + C_Sprite::DrawModel 447 B)
+diff --git a/game/shared/Sprite.cpp b/game/shared/Sprite.cpp
+index f6db79efc..860fe5624 100644
+--- a/game/shared/Sprite.cpp
++++ b/game/shared/Sprite.cpp
+@@ -15,6 +15,7 @@
+ 	#include "enginesprite.h"
+ 	#include "iclientmode.h"
+ 	#include "c_baseviewmodel.h"
++	#include "bms_viewrender.h"
+ #	ifdef PORTAL
+ 		#include "c_prop_portal.h"
+ #	endif //ifdef PORTAL
+@@ -758,6 +759,11 @@ int CSprite::DrawModel( int flags )
+ 	if ( !IsVisible() || ( m_bReadyToDraw == false ) )
+ 		return 0;
+ 
++#ifdef CLIENT_DLL
++	if ( GetBlackMesaViewRender()->IsScopeZoomed() == true )
++		return 0;
++#endif
++
+ #ifdef PORTAL
+ 	if ( ( !g_pPortalRender->IsRenderingPortal() && !m_bDrawInMainRender ) || 
+ 		( g_pPortalRender->IsRenderingPortal() && !m_bDrawInPortalRender ) )
+diff --git a/game/shared/env_wind_shared.cpp b/game/shared/env_wind_shared.cpp
+index 6b418b494..74360405d 100644
+--- a/game/shared/env_wind_shared.cpp
++++ b/game/shared/env_wind_shared.cpp
+@@ -174,6 +174,19 @@ void CEnvWindShared::UpdateWindSound( float flTotalWindSpeed )
+ 
+ void CEnvWindShared::UpdateTreeSway( float flTime )
+ {
++#ifdef CLIENT_DLL
++	while ( flTime >= m_flSwayTime )
++	{
++		m_PrevSwayVector = m_CurrentSwayVector;
++		m_CurrentSwayVector = m_currentWindVector;
++		m_flSwayTime += TREE_SWAY_UPDATE_TIME;
++	}
++
++	float flLerp = 1.0f - ( m_flSwayTime - flTime ) / TREE_SWAY_UPDATE_TIME;
++	CMatRenderContextPtr pRenderContext( materials );
++	Vector vecWind = Lerp( flLerp, m_PrevSwayVector, m_CurrentSwayVector ) * 0.5f;
++	pRenderContext->SetVectorRenderingParameter( 10, vecWind );
++#endif
+ }
+ 
+ 
+diff --git a/game/shared/usercmd.cpp b/game/shared/usercmd.cpp
+index 84ffa2431..1b34c3801 100644
+--- a/game/shared/usercmd.cpp
++++ b/game/shared/usercmd.cpp
+@@ -289,7 +289,7 @@ void ReadUsercmd( bf_read *buf, CUserCmd *move, CUserCmd *from )
+ 		move->mousedy = buf->ReadShort();
+ 	}
+ 
+-#if defined( HL2_DLL )
++#if defined( HL2_DLL ) || defined( HL2_CLIENT_DLL )
+ 	if ( buf->ReadOneBit() )
+ 	{
+ 		move->entitygroundcontact.SetCount( buf->ReadShort() );
