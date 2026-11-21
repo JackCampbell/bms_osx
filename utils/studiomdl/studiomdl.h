@@ -695,6 +695,11 @@ struct s_autolayer_t
 };
 
 
+struct s_activitymodifier_t
+{
+	char name[MAXSTUDIONAME];
+};
+
 class s_sequence_t
 {
 public:
@@ -707,6 +712,9 @@ public:
 
 	int				activity;
 	int				actweight;
+
+	int				numactivitymodifiers;
+	s_activitymodifier_t activitymodifier[64];
 
 	int				numevents;
 	s_event_t		event[MAXSTUDIOEVENTS];

@@ -313,11 +313,11 @@ CFtpDirListRetriever::CFtpDirListRetriever( const char *pHostname, const char *p
 size_t CFtpDirListRetriever::WriteCallback( void *pData, size_t nSize, size_t nMemb, void *pUserData )
 {
 	CFtpDirListRetriever *pRetriever = (CFtpDirListRetriever *)pUserData;
-	const size_t nBytes = nSize * nMemb;
+	const int nBytes = nSize * nMemb;
 
 	pRetriever->m_Buffer.EnsureCapacity( pRetriever->m_nSize + nBytes + 1 );
 
-	char *pDest = pRetriever->m_Buffer.Base() + pRetriever->m_nSize;
+	char *pDest = &pRetriever->m_Buffer[ pRetriever->m_nSize ];
 	V_memcpy( pDest, pData, nBytes );
 	pDest[ nBytes ] = '\0';
 
