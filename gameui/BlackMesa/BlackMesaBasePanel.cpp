@@ -1022,7 +1022,8 @@ void CBlackMesaBasePanel::RunFrame()
 
 	if ( m_DelayActivation > 0 )
 	{
-		if ( --m_DelayActivation == 0 && !m_bLevelLoading )
+		--m_DelayActivation;
+		if ( !IsLevelLoading() && !m_DelayActivation )
 		{
 			OnGameUIActivated();
 		}
