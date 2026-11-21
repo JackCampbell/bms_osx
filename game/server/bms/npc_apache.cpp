@@ -465,27 +465,25 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 				int nMaxStage = clamp( sk_apache_boss_max_stages.GetInt() - 1, 0, 3 );
 				m_nBossStage = clamp( m_nBossStage + 1, 0, nMaxStage );
 
-				float flHealth;
 				switch ( m_nBossStage )
 				{
+				case 0:
+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+					m_iHealth = sk_apache_boss_stage_0_health.GetFloat();
+					break;
 				case 1:
 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_1_health.GetFloat();
+					m_iHealth = sk_apache_boss_stage_1_health.GetFloat();
 					break;
 				case 2:
 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_2_health.GetFloat();
+					m_iHealth = sk_apache_boss_stage_2_health.GetFloat();
 					break;
 				case 3:
 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_3_health.GetFloat();
-					break;
-				default:
-					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_0_health.GetFloat();
+					m_iHealth = sk_apache_boss_stage_3_health.GetFloat();
 					break;
 				}
-				m_iHealth = flHealth;
 
 				if ( m_nBossStage == nMaxStage )
 				{
