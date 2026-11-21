@@ -834,14 +834,15 @@ void CXenHealingPylon::RequestHealingForEntity( CBaseEntity *pEntity, int iAttac
 //-----------------------------------------------------------------------------
 void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 {
-	if ( inputdata.value.StringID() == NULL_STRING )
+	string_t iszInput = inputdata.value.StringID();
+	if ( iszInput == NULL_STRING )
 		return;
 
 	char szToken[1024];
 	char szEntityName[1024] = "";
 	char szAttachmentName[1024] = "";
 
-	const char *pszInput = engine->ParseFile( STRING( inputdata.value.StringID() ), szToken, sizeof( szToken ) );
+	const char *pszInput = engine->ParseFile( STRING( iszInput ), szToken, sizeof( szToken ) );
 	V_strncpy( szEntityName, szToken, sizeof( szEntityName ) );
 
 	pszInput = engine->ParseFile( pszInput, szToken, sizeof( szToken ) );
