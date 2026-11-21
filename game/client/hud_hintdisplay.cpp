@@ -630,17 +630,9 @@ bool CHudHintKeyDisplay::SetHintText( const char *text )
 						pszAction = SteamInput_GetAnalogActionForCommand( binding );
 						bAnalog = ( pszAction != NULL );
 					}
-					EInputActionOrigin origin = k_EInputActionOrigin_None;
-					if ( pszAction )
-					{
-						origin = g_pInputSystem->GetSteamInputActionOrigin( g_pInputSystem->GetLastActiveController(), pszAction, bAnalog );
-					}
+					EInputActionOrigin origin = pszAction ? g_pInputSystem->GetSteamInputActionOrigin( g_pInputSystem->GetLastActiveController(), pszAction, bAnalog ) : k_EInputActionOrigin_None;
 					wchar_t wszGlyph[2] = { BmsUI_GetControllerGlyph( origin ), 0 };
-					const wchar_t *pwszDesc = NULL;
-					if ( origin != k_EInputActionOrigin_None )
-					{
-						pwszDesc = g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin );
-					}
+					const wchar_t *pwszDesc = ( origin != k_EInputActionOrigin_None ) ? g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin ) : NULL;
 					if ( wszGlyph[0] != 0 )
 					{
 						label->SetFont( m_hGlyphFont );
