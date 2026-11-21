@@ -112,16 +112,18 @@ void ChapterSelection::OnMousePressed( vgui::MouseCode code )
 	GetSize( wide, tall );
 
 	int nTileWide = RoundFloatToInt( wide / 3.0f );
+	int nTileTall = tall;
 
-	if ( my < 0 || my > tall )
+	if ( my < 0 || my > nTileTall )
 		return;
 
-	for ( int i = 0; i < 3; i++ )
+	int x = 0;
+	for ( int i = 0; i < 3; i++, x += nTileWide )
 	{
-		int x = i * nTileWide;
+		int nChapter = ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount;
 		if ( mx >= x && mx <= x + nTileWide )
 		{
-			SlideTo( ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount, true );
+			SlideTo( nChapter, true );
 			return;
 		}
 	}
@@ -247,25 +249,25 @@ void ChapterSelection::PaintBackground()
 		if ( flFraction >= 1.0f )
 		{
 			m_nCurrentChapter = ( nCount + ( m_nCurrentChapter + ( m_bSlideRight ? 1 : -1 ) ) % nCount ) % nCount;
-			if ( m_nCurrentChapter == m_nTargetChapter )
-			{
-				m_flSlideStartTime = 0;
-			}
-			else
+			if ( m_nCurrentChapter != m_nTargetChapter )
 			{
 				m_flSlideStartTime = Plat_FloatTime();
 				flFraction = 0.0f;
+			}
+			else
+			{
+				m_flSlideStartTime = 0;
+				flFraction = 1.0f;
 			}
 		}
 	}
 
 	bool bSliding = m_flSlideStartTime > FLT_EPSILON;
-
-	bool bSlideLeft = bSliding && !m_bSlideRight;
 	bool bSlideRight = bSliding && m_bSlideRight;
-	int nOffset = bSlideLeft ? -1 : 0;
+	bool bSlideLeft = bSliding && !m_bSlideRight;
 
 	int nTileWide = RoundFloatToInt( wide / 3.0f );
+	int nTileTall = tall;
 
 	int mx, my;
 	vgui::input()->GetCursorPos( mx, my );
@@ -274,29 +276,25 @@ void ChapterSelection::PaintBackground()
 	ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
 	int nUnlocked = sv_unlockedchapters.GetInt();
 
-	int nNumTiles = bSliding ? 4 : 3;
-	for ( int i = 0; i < nNumTiles; i++ )
+	int nStart = bSlideLeft ? -1 : 0;
+	int nEnd = ( bSliding ? 4 : 3 ) + nStart;
+	int nBaseX = 0;
+	for ( int i = nStart; i < nEnd; i++ )
 	{
-		int nChapter = ( nCount + ( m_nCurrentChapter + nOffset + i ) % nCount ) % nCount;
-
-		int x = i * nTileWide;
+		int nChapter = ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount;
+		int x = nBaseX;
 		if ( bSliding )
 		{
-			float flX = x - nTileWide;
-			if ( bSlideLeft )
-			{
-				flX += nTileWide * flFraction;
-			}
-			if ( bSlideRight )
-			{
-				flX += nTileWide * ( 1.0f - flFraction );
-			}
-			x = RoundFloatToInt( flX );
+			int nFrom = bSlideRight ? x : ( x - nTileWide );
+			int nTo = bSlideLeft ? x : ( x - nTileWide );
+			x = RoundFloatToInt( nFrom + ( nTo - nFrom ) * flFraction );
 		}
 
-		bool bMouseOver = my >= 0 && my <= tall && mx >= x && mx <= x + nTileWide;
+		bool bLocked = nUnlocked < nChapter;
+		bool bMouseOver = my >= 0 && my <= nTileTall && mx >= x && mx <= x + nTileWide;
 
-		DrawChapter( m_Chapters[nChapter], x, 0, nTileWide, tall, i == 0, nUnlocked < nChapter, bMouseOver );
+		DrawChapter( m_Chapters[nChapter], x, 0, nTileWide, nTileTall, i == nStart, bLocked, bMouseOver );
+		nBaseX += nTileWide;
 	}
 }
 
