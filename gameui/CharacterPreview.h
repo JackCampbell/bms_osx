@@ -48,6 +48,8 @@ public:
 	int FindSequence( const char *pszName );
 
 	MDLHandle_t GetMDLHandle() const { return m_RootMDL.m_MDL.GetMDL(); }
+	friend class CCharacterDialog;
+	friend class CCharacterSubTab;
 	void SetFlexControl( int nIndex, float flValue ) { m_RootMDL.m_MDL.m_pFlexControls[nIndex] = flValue; }
 
 private:
