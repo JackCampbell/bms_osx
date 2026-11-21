@@ -303,14 +303,19 @@ public:
 	// lowest level intersection routine - fire 4 rays through the scene. all 4 rays must pass the
 	// Check() function, and t extents must be initialized. skipid can be set to exclude a
 	// particular id (such as the origin surface). This function finds the closest intersection.
+	template <int nCullMode>
+	void Trace4RaysInternal(const FourRays &rays, fltx4 TMin, fltx4 TMax, int DirectionSignMask,
+							RayTracingResult *rslt_out,
+							int32 skip_id, ITransparentTriangleCallback *pCallback);
+
 	void Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 TMax,int DirectionSignMask,
 					RayTracingResult *rslt_out,
-					int32 skip_id=-1, ITransparentTriangleCallback *pCallback = NULL);
+					int32 skip_id=-1, ITransparentTriangleCallback *pCallback = NULL, int nCullMode = 0);
 
 	// higher level intersection routine that handles computing the mask and handling rays which do not match in direciton sign
 	void Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 TMax,
 					RayTracingResult *rslt_out,
-					int32 skip_id=-1, ITransparentTriangleCallback *pCallback = NULL);
+					int32 skip_id=-1, ITransparentTriangleCallback *pCallback = NULL, int nCullMode = 0);
 
 	// compute virtual light sources to model inter-reflection
 	void ComputeVirtualLightSources(void);
