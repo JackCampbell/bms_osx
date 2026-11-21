@@ -195,7 +195,10 @@ bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, in
 			if ( pEntity->IsPlayer() )
 			{
 				if ( m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
-					return m_pThrower->entindex() == pEntity->entindex();
+				{
+					if ( m_pThrower->entindex() != pEntity->entindex() )
+						return false;
+				}
 				return true;
 			}
 		}

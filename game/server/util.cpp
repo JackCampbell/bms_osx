@@ -2771,7 +2771,8 @@ CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance )
 		if ( !player->IsAlive() )
 			continue;
 
-		float distSq = ( player->WorldSpaceCenter() - pos ).LengthSqr();
+		Vector vecCenter = player->WorldSpaceCenter();
+		float distSq = ( vecCenter - pos ).LengthSqr();
 		if ( distSq < closeDistSq )
 		{
 			closeDistSq = distSq;

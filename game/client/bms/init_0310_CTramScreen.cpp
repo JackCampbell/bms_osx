@@ -131,7 +131,7 @@ public:
 	}
 
 private:
-	void OnLevelCommand( const char *command );
+	void OnLevelCommand( int nLevel );
 	void UpdateButtons()
 	{
 		for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
@@ -313,7 +313,7 @@ void CTramControlScreen::OnCommand( const char *command )
 	}
 	else if ( !Q_strncmp( command, "Level ", 6 ) )
 	{
-		OnLevelCommand( command );
+		OnLevelCommand( atoi( command + 5 ) );
 	}
 	else
 	{
@@ -321,9 +321,8 @@ void CTramControlScreen::OnCommand( const char *command )
 	}
 }
 
-inline void CTramControlScreen::OnLevelCommand( const char *command )
+inline void CTramControlScreen::OnLevelCommand( int nLevel )
 {
-	int nLevel = atoi( command + 5 );
 	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
 	if ( pTrain )
 	{

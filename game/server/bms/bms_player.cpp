@@ -1596,7 +1596,7 @@ void CBlackMesaPlayer::HandleAdmireGlovesAnimation(  )
 
 	if ( m_flAdmireGlovesAnimTime > gpGlobals->curtime )
 	{
-		pViewModel->SetPlaybackRate( 1.0f );
+		pViewModel->m_flPlaybackRate = 1.0f;
 		pViewModel->StudioFrameAdvance();
 	}
 	else if ( m_flAdmireGlovesAnimTime < gpGlobals->curtime )

@@ -81,6 +81,7 @@ public:
 	virtual void	Spawn( void );
 	virtual void	Event_Killed( const CTakeDamageInfo &info );
 	virtual void	RunAI( void );
+	void			TerminateBehaviorTree( void );
 	string_t		GetMainBehaviorTreeName() const;
 	string_t		GetAssaultBehaviorTreeName() const;
 	void			SwitchToSecondaryBehaviorTreeScript( KeyValues *pKeyValues );
@@ -1105,12 +1106,19 @@ void CAI_BehaviorTreeHost<BASE_NPC>::Spawn( void )
 
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
-void CAI_BehaviorTreeHost<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
+void CAI_BehaviorTreeHost<BASE_NPC>::TerminateBehaviorTree( void )
 {
 	if ( m_bScriptedOverride )
 		m_pScriptBehaviorTreeNode->Terminate();
 	else
 		m_pRootBehaviorTreeNode->Terminate();
+}
+
+//-----------------------------------------------------------------------------
+template < class BASE_NPC >
+void CAI_BehaviorTreeHost<BASE_NPC>::Event_Killed( const CTakeDamageInfo &info )
+{
+	TerminateBehaviorTree();
 
 	BaseClass::Event_Killed( info );
 }
@@ -1141,10 +1149,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunAI( void )
 		case SCHED_SLEEP:
 			if ( !m_bScriptedScheduleOverride )
 			{
-				if ( m_bScriptedOverride )
-					m_pScriptBehaviorTreeNode->Terminate();
-				else
-					m_pRootBehaviorTreeNode->Terminate();
+				TerminateBehaviorTree();
 			}
 			m_bScriptedScheduleOverride = true;
 			BaseClass::RunAI();

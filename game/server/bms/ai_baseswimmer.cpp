@@ -92,6 +92,7 @@ void CAI_BaseSwimmer::CheckWaterSplash()
 		float flWaterZ = UTIL_FindWaterSurface( GetAbsOrigin(), GetAbsOrigin().z, GetAbsOrigin().z + NAI_Hull::Maxs( GetHullType() ).z );
 
 		CEffectData	data;
+		data.m_fFlags = 0;
 		data.m_vOrigin = GetAbsOrigin();
 		data.m_vOrigin.z = flWaterZ;
 		data.m_vNormal = Vector( 0, 0, 1 );

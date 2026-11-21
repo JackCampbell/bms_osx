@@ -638,7 +638,10 @@ void CNPC_AlienSlave::PainSound( const CTakeDamageInfo &info )
 
 bool CNPC_AlienSlave::ShouldPlayIdleSound()
 {
-	if ( HasSpawnFlags( SF_NPC_GAG ) || gpGlobals->curtime < m_flNextIdleSoundTime )
+	if ( m_spawnflags & SF_NPC_GAG )
+		return false;
+
+	if ( gpGlobals->curtime < m_flNextIdleSoundTime )
 		return false;
 
 	m_flNextIdleSoundTime = gpGlobals->curtime + RandomFloat( 3.0f, 6.0f );
