@@ -130,23 +130,35 @@ public:
 		}
 	}
 
+	HybridButton *FindButtonForCommand( const char *command )
+	{
+		for ( int i = 0; i < GetChildCount(); i++ )
+		{
+			HybridButton *pButton = dynamic_cast< HybridButton * >( GetChild( i ) );
+			if ( pButton && pButton->GetCommand() && !V_strcmp( pButton->GetCommand()->GetString( "command", "" ), command ) )
+			{
+				return pButton;
+			}
+		}
+
+		return NULL;
+	}
+
 	virtual void OnCommand( const char *command )
 	{
 		FlyoutMenu *pFlyout = dynamic_cast< FlyoutMenu * >( FindChildByName( command ) );
 		if ( pFlyout )
 		{
-			for ( int i = 0; i < GetChildCount(); i++ )
+			HybridButton *pButton = FindButtonForCommand( command );
+			if ( pButton )
 			{
-				HybridButton *pButton = dynamic_cast< HybridButton * >( GetChild( i ) );
-				if ( pButton && pButton->GetCommand() && !V_strcmp( pButton->GetCommand()->GetString( "command", "" ), command ) )
-				{
-					pButton->NavigateFrom();
-					pFlyout->OpenMenu( pButton );
-					return;
-				}
+				pButton->NavigateFrom();
+				pFlyout->OpenMenu( pButton );
 			}
-
-			BaseClass::OnCommand( command );
+			else
+			{
+				BaseClass::OnCommand( command );
+			}
 		}
 		else
 		{
