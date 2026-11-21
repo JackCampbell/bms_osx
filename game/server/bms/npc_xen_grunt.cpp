@@ -462,7 +462,7 @@ int CNPC_XenGrunt::RangeAttack1Conditions( float flDot, float flDist )
 	if ( flDot < flConeAngle )
 		return COND_NOT_FACING_ATTACK;
 
-	if ( GetShotRegulator()->IsInRestInterval() )
+	if ( GetShotRegulator() && GetShotRegulator()->IsInRestInterval() )
 		return COND_NONE;
 
 	return COND_CAN_RANGE_ATTACK1;

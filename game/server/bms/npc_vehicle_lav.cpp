@@ -325,7 +325,7 @@ bool CNPC_Lav::IsValidEnemy( CBaseEntity *pEnemy )
 	if ( pEnemy->IsAlive() && FClassnameIs( pEnemy, "grenade_rpg" ) )
 		return true;
 
-	if ( GetEnemy() && pEnemy != GetEnemy() && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
+	if ( GetEnemy() && GetEnemy() != pEnemy && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
 		return false;
 
 	return BaseClass::IsValidEnemy( pEnemy );

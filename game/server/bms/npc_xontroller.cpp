@@ -742,7 +742,11 @@ void CNPC_Xontroller::TelekinesisDelayTerminate( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
+#ifdef _MSC_VER
+	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+#else
 	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
+#endif
 
 	if ( IsValidLayer( iLayer ) )
 	{

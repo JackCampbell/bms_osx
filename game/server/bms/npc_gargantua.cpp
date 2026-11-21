@@ -504,27 +504,25 @@ int CNPC_Gargantua::SelectSchedule()
 
 int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
 {
-	if ( a2 != FAIL_NO_ROUTE )
+	if ( a2 == FAIL_NO_ROUTE )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( a0 == SCHED_CHASE_ENEMY )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
 	{
-		if ( a0 == SCHED_CHASE_ENEMY )
-			return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-		if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
+		CBaseEntity *pEnemy = GetEnemy();
+		if ( pEnemy )
 		{
-			CBaseEntity *pEnemy = GetEnemy();
-			if ( pEnemy )
-			{
-				RememberUnreachable( pEnemy );
-			}
-
-			if ( BehaviorSelectSchedule() )
-				return BaseClass::SelectSchedule();
+			RememberUnreachable( pEnemy );
 		}
 
-		return BaseClass::SelectFailSchedule( a0, a1, a2 );
+		if ( BehaviorSelectSchedule() )
+			return BaseClass::SelectSchedule();
 	}
 
-	return SCHED_ESTABLISH_LINE_OF_FIRE;
+	return BaseClass::SelectFailSchedule( a0, a1, a2 );
 }
 
 int CNPC_Gargantua::TranslateSchedule( int a0 )
