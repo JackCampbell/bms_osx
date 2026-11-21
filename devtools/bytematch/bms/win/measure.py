@@ -27,7 +27,11 @@ RETAIL = {"tier0": "bin/tier0.dll", "vstdlib": "bin/vstdlib.dll", "shaderapidx9"
           "height2ssbump": "bin/height2ssbump.exe", "normal2ssbump": "bin/normal2ssbump.exe",
           "mksheet": "bin/mksheet.exe", "splitskybox": "bin/splitskybox.exe",
           "motionmapper": "bin/motionmapper.exe", "vrad_launcher": "bin/vrad.exe",
-          "vvis_launcher": "bin/vvis.exe", "vtex_launcher": "bin/vtex.exe"}
+          "vvis_launcher": "bin/vvis.exe", "vtex_launcher": "bin/vtex.exe",
+          "pfm2tgas": "bin/pfm2tgas.exe", "dmxconvert": "bin/dmxconvert.exe",
+          "dmxedit": "bin/dmxedit.exe", "glview": "bin/glview.exe",
+          "soundsystem": "bin/soundsystem.dll", "vaudio_speex": "bin/vaudio_speex.dll",
+          "shadercompile_dll": "bin/shadercompile_dll.dll", "texturecompile_dll": "bin/texturecompile_dll.dll"}
 # Retail coverage starts at the first object built from this tree (prebuilt code is linked first).
 RETAIL_FROM = {"shaderapidx9": "0x10031400"}
 LIBS = {"tier1", "mathlib", "tier2", "bitmap", "interfaces"}
