@@ -893,8 +893,10 @@ void CNPC_AlienSlave::ZapBeam()
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
 
-	Vector vecSrc = GetAbsOrigin() + GetViewOffset();
-	Vector vecAim = m_vShotDirection;
+	Vector vecSrc;
+	VectorAdd( GetAbsOrigin(), GetViewOffset(), vecSrc );
+	Vector vecAim;
+	vecAim = m_vShotDirection;
 
 	if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 	{
@@ -907,7 +909,8 @@ void CNPC_AlienSlave::ZapBeam()
 		}
 	}
 
-	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+	Vector vecEnd;
+	VectorMA( vecSrc, InnateRange1MaxRange(), vecAim, vecEnd );
 
 	Ray_t ray;
 	ray.Init( vecSrc, vecEnd );
@@ -927,7 +930,7 @@ void CNPC_AlienSlave::ZapBeam()
 	{
 		CTakeDamageInfo dmgInfo( this, this, sk_alien_slave_dmg_zap.GetFloat(), DMG_SHOCK );
 		dmgInfo.SetDamagePosition( tr.endpos );
-		dmgInfo.SetDamageForce( 10 * 100 * 12 * vecAim );
+		dmgInfo.SetDamageForce( vecAim * ( 10 * 100 * 12 ) );
 
 		if ( !BreakOrDropPlayerHeldItem( this, pEntity, &dmgInfo, 0 ) )
 		{

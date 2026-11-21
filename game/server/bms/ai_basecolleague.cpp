@@ -523,7 +523,7 @@ void CAI_BaseColleague::BecomeProvoked( CBaseEntity *pEnemy, float flDuration )
 	}
 
 	SetEnemy( pEnemy );
-	if ( pEnemy == GetEnemy() )
+	if ( GetEnemy() == pEnemy )
 	{
 		UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin(), GetEnemy() );
 
@@ -818,7 +818,7 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 		for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 		{
 			CAI_BaseColleague *pColleague = dynamic_cast< CAI_BaseColleague * >( g_AI_Manager.AccessAIs()[i] );
-			if ( pColleague == this || !pColleague )
+			if ( !pColleague || pColleague == this )
 				continue;
 
 			if ( !pColleague->IsAlive() || !pColleague->FVisible( this, MASK_BLOCKLOS ) || pColleague->IsScripting() )
@@ -827,7 +827,7 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 			if ( pColleague->GetEnemy() && pColleague->GetEnemy() != info.GetAttacker() && !GetEnemies()->HasEludedMe( pColleague->GetEnemy() ) )
 				continue;
 
-			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500 ) )
+			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500.0 ) )
 				continue;
 
 			if ( ( pColleague->GetActiveWeapon() || FClassnameIs( pColleague, "npc_human_security" ) ) && !pColleague->IsGameEndAlly() )
