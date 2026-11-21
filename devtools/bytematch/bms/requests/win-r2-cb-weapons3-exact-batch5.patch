@@ -1,0 +1,259 @@
+diff --git a/game/server/bms/npc_nihi_animbeam.cpp b/game/server/bms/npc_nihi_animbeam.cpp
+index 0c7909cd7..92c7e3450 100644
+--- a/game/server/bms/npc_nihi_animbeam.cpp
++++ b/game/server/bms/npc_nihi_animbeam.cpp
+@@ -346,17 +346,10 @@ void CNihiAnimeBeam::Spawn( void )
+ 
+ 	if ( m_pTarget )
+ 	{
+-#ifdef _MSC_VER
+ 		Vector vecTarget = m_pTarget->GetAbsOrigin();
+-		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
+-		QAngle angles;
+-#else
++		Vector vecDir = GetAbsOrigin() - vecTarget;
+ 		QAngle angles;
+-		Vector vecTarget = m_pTarget->GetAbsOrigin();
+-		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
+-#endif
+-
+-		VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
++		VectorAngles( vecDir.Normalized(), Vector( 0, 0, 1 ), angles );
+ 		SetAbsAngles( angles );
+ 	}
+ 
+@@ -451,8 +444,8 @@ void CNihiAnimeBeam::Spawn( void )
+ 		m_LightStart.m_fIntensity = 99999.0f;
+ 		m_LightStart.m_bEnabled = true;
+ 		m_LightCharge.m_fIntensity = 9999999.0f;
+-		m_LightCharge.m_bEnabled = true;
+ 		m_LightDamage.m_fIntensity = 9999999.0f;
++		m_LightCharge.m_bEnabled = true;
+ 		m_LightStart.Change( m_pLight, &m_LightStart, 1.0f );
+ 
+ 		m_GodRaysStart.SetUpFromLight( m_pLight );
+diff --git a/game/server/bms/npc_xortEB.cpp b/game/server/bms/npc_xortEB.cpp
+index 1d0cd715d..d08e2c302 100644
+--- a/game/server/bms/npc_xortEB.cpp
++++ b/game/server/bms/npc_xortEB.cpp
+@@ -2025,14 +2025,14 @@ void CNPC_XortEB::DispelAttack( void )
+ 
+ 			trace_t tr;
+ 			UTIL_TraceLine( GetAbsOrigin(), pEntity->GetAbsOrigin(), CONTENTS_SOLID | CONTENTS_MOVEABLE, this, COLLISION_GROUP_NONE, &tr );
+-			if ( tr.DidHit() )
++			if ( !tr.DidHit() )
+ 			{
+-				info.SetDamage( 0 );
++				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
++				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
+ 			}
+ 			else
+ 			{
+-				info.SetDamage( sk_xorteb_dispel_damage.GetFloat() * m_flDispelDamageScale );
+-				CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
++				info.SetDamage( 0 );
+ 			}
+ 		}
+ 		else
+@@ -2044,7 +2044,7 @@ void CNPC_XortEB::DispelAttack( void )
+ 			}
+ 		}
+ 
+-		if ( !bMachine && pBCC )
++		if ( pBCC && !bMachine )
+ 		{
+ 			Vector vecForward;
+ 			AngleVectors( GetAbsAngles(), &vecForward );
+@@ -2066,11 +2066,7 @@ void CNPC_XortEB::DispelAttack( void )
+ 						VectorAngles( -vecDir, angles );
+ 
+ 						float flPunch = sk_xorteb_dispel_punch_angle.GetFloat() * flFalloff;
+-						QAngle angPunch = TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() );
+-						angPunch.z = clamp( angPunch.y, -flPunch, flPunch );
+-						angPunch.x = -flPunch;
+-						angPunch.y = 0;
+-						pBCC->ViewPunch( angPunch );
++						pBCC->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angles, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+ 					}
+ 				}
+ 
+diff --git a/game/server/bms/prop_xen_barrel.cpp b/game/server/bms/prop_xen_barrel.cpp
+index 60374e824..70985d343 100644
+--- a/game/server/bms/prop_xen_barrel.cpp
++++ b/game/server/bms/prop_xen_barrel.cpp
+@@ -35,6 +35,26 @@ ConVar sk_xen_barrel_light_style_interloper( "sk_xen_barrel_light_style_interlop
+ #define XEN_BARREL_EXPLOSION_FLAGS	( SF_ENVEXPLOSION_NOFIREBALL | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_NODECAL | SF_ENVEXPLOSION_NOSPARKS | \
+ 									  SF_ENVEXPLOSION_NOFIREBALLSMOKE | SF_ENVEXPLOSION_NOPARTICLES | SF_ENVEXPLOSION_NODLIGHTS | 0x00008000 )
+ 
++static const char *s_pszXenBarrelModels[] =
++{
++	"models/props_xen/foliage/xen_barrel_cactus.mdl",
++	"models/props_xen/foliage/xen_barrel_cactus_semilarge.mdl",
++	"models/props_xen/foliage/xen_barrel_cactus_adolescent.mdl",
++	"models/props_xen/foliage/xen_barrel_cactus_infant.mdl",
++	"models/props_xen/foliage/xen_barrel_cactus_exploder.mdl",
++	"models/props_xen/foliage/xen_barrel_cactus_exploder.mdl",
++	"models/props_xen/interloper/int_cyst_large.mdl",
++	"models/props_xen/interloper/int_cyst_small.mdl",
++};
++
++static const char *s_pszXenBarrelParticles[] =
++{
++	"xen_barrel_cactus_explosion",
++	"xen_barrel_cactus_explosion_small",
++	"xen_barrel_cactus_explosion_underwater",
++	"int_cyst_explosion",
++};
++
+ enum XenBarrelVariant_t
+ {
+ 	XEN_BARREL_CACTUS = 0,
+@@ -70,7 +90,7 @@ public:
+ 	{
+ 		SetModelScale( 1.0f );
+ 
+-		const char *szModel = STRING( GetModelName() );
++		const char *szModel = STRING( CBaseEntity::GetModelName() );
+ 
+ 		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR )
+ 		{
+@@ -82,33 +102,35 @@ public:
+ 			switch ( m_nVariantType )
+ 			{
+ 			default:
+-				szModel = "models/props_xen/foliage/xen_barrel_cactus.mdl";
++				szModel = s_pszXenBarrelModels[0];
+ 				break;
+ 			case XEN_BARREL_CACTUS_SEMILARGE:
+-				szModel = "models/props_xen/foliage/xen_barrel_cactus_semilarge.mdl";
++				szModel = s_pszXenBarrelModels[1];
+ 				break;
+ 			case XEN_BARREL_CACTUS_ADOLESCENT:
+-				szModel = "models/props_xen/foliage/xen_barrel_cactus_adolescent.mdl";
++				szModel = s_pszXenBarrelModels[2];
+ 				break;
+ 			case XEN_BARREL_CACTUS_INFANT:
+-				szModel = "models/props_xen/foliage/xen_barrel_cactus_infant.mdl";
++				szModel = s_pszXenBarrelModels[3];
+ 				break;
+ 			case XEN_BARREL_CACTUS_EXPLODER:
++				szModel = s_pszXenBarrelModels[4];
++				break;
+ 			case XEN_BARREL_CACTUS_REGENERATOR:
+-				szModel = "models/props_xen/foliage/xen_barrel_cactus_exploder.mdl";
++				szModel = s_pszXenBarrelModels[5];
+ 				break;
+ 			case XEN_BARREL_INTERLOPER:
+-				szModel = "models/props_xen/interloper/int_cyst_large.mdl";
++				szModel = s_pszXenBarrelModels[6];
+ 				break;
+ 			case XEN_BARREL_INTERLOPER_SMALL:
+-				szModel = "models/props_xen/interloper/int_cyst_small.mdl";
++				szModel = s_pszXenBarrelModels[7];
+ 				break;
+ 			}
+ 		}
+ 
+-		if ( !szModel[0] )
++		if ( !szModel || !szModel[0] )
+ 		{
+-			szModel = "models/props_xen/foliage/xen_barrel_cactus.mdl";
++			szModel = s_pszXenBarrelModels[0];
+ 			Warning( "CNPCBarrelCactus at %.0f %.0f %0.f missing modelname Using default Model % s\n", GetAbsOrigin().x, GetAbsOrigin().y, GetAbsOrigin().z, szModel );
+ 		}
+ 
+@@ -116,7 +138,7 @@ public:
+ 		PropBreakablePrecacheAll( MAKE_STRING( szModel ) );
+ 		CXenBarrel::Precache();
+ 
+-		SetModel( szModel );
++		CBaseAnimating::SetModel( szModel );
+ 		SetSolid( SOLID_VPHYSICS );
+ 
+ 		m_bAnimateEveryFrame = true;
+@@ -195,7 +217,7 @@ public:
+ 
+ 		CXenBarrel::PopulatePoseParameters();
+ 
+-		GoToIdle();
++		SetState( XEN_BARREL_STATE_IDLE );
+ 
+ 		m_takedamage = DAMAGE_YES;
+ 
+@@ -205,10 +227,10 @@ public:
+ 
+ 	virtual void Precache()
+ 	{
+-		PrecacheParticleSystem( "xen_barrel_cactus_explosion" );
+-		PrecacheParticleSystem( "xen_barrel_cactus_explosion_small" );
+-		PrecacheParticleSystem( "xen_barrel_cactus_explosion_underwater" );
+-		PrecacheParticleSystem( "int_cyst_explosion" );
++		PrecacheParticleSystem( s_pszXenBarrelParticles[0] );
++		PrecacheParticleSystem( s_pszXenBarrelParticles[1] );
++		PrecacheParticleSystem( s_pszXenBarrelParticles[2] );
++		PrecacheParticleSystem( s_pszXenBarrelParticles[3] );
+ 
+ 		BaseClass::Precache();
+ 	}
+@@ -297,7 +319,8 @@ public:
+ 		{
+ 			if ( m_tMyState != XEN_BARREL_STATE_IDLE )
+ 			{
+-				GoToIdle();
++				PropSetSequence( SelectIdleSequence() );
++				m_tMyState = XEN_BARREL_STATE_IDLE;
+ 			}
+ 			return;
+ 		}
+@@ -326,7 +349,8 @@ public:
+ 
+ 		if ( m_tMyState != XEN_BARREL_STATE_IDLE )
+ 		{
+-			GoToIdle();
++			PropSetSequence( SelectIdleSequence() );
++			m_tMyState = XEN_BARREL_STATE_IDLE;
+ 		}
+ 	}
+ 
+@@ -398,7 +422,7 @@ public:
+ 		{
+ 			m_nIamDead = 0;
+ 			m_iHealth = sk_xen_barrel_hp.GetFloat();
+-			GoToIdle();
++			SetState( XEN_BARREL_STATE_IDLE );
+ 		}
+ 	}
+ 
+@@ -429,6 +453,32 @@ public:
+ 		}
+ 	}
+ 
++	void SetState( int nState )
++	{
++		switch ( nState )
++		{
++		case XEN_BARREL_STATE_IDLE:
++			PropSetSequence( SelectIdleSequence() );
++			m_tMyState = XEN_BARREL_STATE_IDLE;
++			break;
++		case XEN_BARREL_STATE_FLINCH:
++			PropSetSequence( m_nSeqFlinch );
++			m_tMyState = XEN_BARREL_STATE_FLINCH;
++			break;
++		case XEN_BARREL_STATE_REGENERATE:
++			m_flRegenAccum = 0;
++			UpdateSwellPose();
++			m_tMyState = XEN_BARREL_STATE_REGENERATE;
++			break;
++		case XEN_BARREL_STATE_EXPLODE:
++			PropSetSequence( m_nSeqExplode );
++			SetCycle( 0 );
++			ResetSequenceInfo();
++			m_tMyState = XEN_BARREL_STATE_EXPLODE;
++			break;
++		}
++	}
++
+ 	void GoToIdle()
+ 	{
+ 		PropSetSequence( SelectIdleSequence() );

@@ -1,0 +1,47 @@
+diff --git a/public/sentence.cpp b/public/sentence.cpp
+index 251ca25a5..6e831f06f 100644
+--- a/public/sentence.cpp
++++ b/public/sentence.cpp
+@@ -469,7 +469,6 @@ void CSentence::ParseWords( CUtlBuffer& buf )
+ {
+ 	char token[ 4096 ];
+ 	char word[ 256 ];
+-	float start, end;
+ 
+ 	while ( 1 )
+ 	{
+@@ -484,9 +483,9 @@ void CSentence::ParseWords( CUtlBuffer& buf )
+ 		Q_strncpy( word, token, sizeof( word ) );
+ 
+ 		buf.GetString( token );
+-		start = atof( token );
++		float start = atof( token );
+ 		buf.GetString( token );
+-		end = atof( token );
++		float end = atof( token );
+ 
+ 		CWordTag *wt = new CWordTag( word );
+ 		assert( wt );
+@@ -515,9 +514,9 @@ void CSentence::ParseWords( CUtlBuffer& buf )
+ 			buf.GetString( token );
+ 			Q_strncpy( phonemename, token, sizeof( phonemename ) );
+ 			buf.GetString( token );
+-			start = atof( token );
++			float pstart = atof( token );
+ 			buf.GetString( token );
+-			end = atof( token );
++			float pend = atof( token );
+ 			buf.GetString( token );
+ 			volume = atof( token );
+ 
+@@ -525,8 +524,8 @@ void CSentence::ParseWords( CUtlBuffer& buf )
+ 			assert( pt );
+ 			pt->SetPhonemeCode( code );
+ 			pt->SetTag( phonemename );
+-			pt->SetStartTime( start );
+-			pt->SetEndTime( end );
++			pt->SetStartTime( pstart );
++			pt->SetEndTime( pend );
+ 
+ 			AddPhonemeTag( wt, pt );
+ 		}
