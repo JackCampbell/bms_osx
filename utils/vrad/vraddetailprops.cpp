@@ -21,6 +21,10 @@
 #include "mathlib/halton.h"
 #include "messbuf.h"
 #include "byteswap.h"
+#include "KeyValues.h"
+#include "vtf/vtf.h"
+#include "bitmap/imageformat.h"
+#include "filesystem.h"
 
 bool LoadStudioModel( char const* pModelName, CUtlBuffer& buf );
 
@@ -101,7 +105,7 @@ void VRadDetailProps_SetHDRMode( bool bHDR )
 //-----------------------------------------------------------------------------
 // Finds ambient sky lights
 //-----------------------------------------------------------------------------
-static directlight_t* FindAmbientSkyLight()
+directlight_t* FindAmbientSkyLight()
 {
 	static directlight_t *s_pCachedSkylight = NULL;
 
@@ -312,13 +316,202 @@ Vector BilinearSampleFace( const Vector *pPixels, int w, int h, Vector2D uv )
 	return top + ( bot - top ) * uv.y;
 }
 
+static bool LoadSkyFaceVTF( const char *pFileName, int *pOutWidth, int *pOutHeight, Vector **ppOutPixels, bool bCompressedHDR )
+{
+	*pOutWidth = 0;
+	*pOutHeight = 0;
+	*ppOutPixels = NULL;
+
+	CUtlBuffer buf;
+	if ( !g_pFullFileSystem->ReadFile( pFileName, "GAME", buf ) )
+		return false;
+
+	IVTFTexture *pVTF = CreateVTFTexture();
+	if ( !pVTF )
+		return false;
+
+	if ( !pVTF->Unserialize( buf ) )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+
+	int w = pVTF->Width();
+	int h = pVTF->Height();
+	if ( w <= 0 || h <= 0 )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+
+	ImageFormat fmt = pVTF->Format();
+	bool bIsSRGB = ( pVTF->Flags() & TEXTUREFLAGS_SRGB ) != 0;
+	bool bIsHDR = ( fmt == IMAGE_FORMAT_RGBA16161616 || fmt == IMAGE_FORMAT_RGBA16161616F ||
+					fmt == IMAGE_FORMAT_RGB323232F || fmt == IMAGE_FORMAT_RGBA32323232F );
+	ImageFormat targetFmt = bIsHDR ? IMAGE_FORMAT_RGB323232F : IMAGE_FORMAT_RGBA8888;
+	pVTF->ConvertImageFormat( targetFmt, false );
+	if ( pVTF->Format() != targetFmt )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+
+	int outH = ( w == h * 2 ) ? ( h * 2 ) : h;
+	Vector *pOut = new Vector[w * outH];
+	if ( !pOut )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+	memset( pOut, 0, w * outH * sizeof( Vector ) );
+
+	unsigned char *pData = pVTF->ImageData();
+	size_t nPixels = (size_t)w * (size_t)h;
+	if ( bIsHDR )
+	{
+		memcpy( pOut, pData, nPixels * sizeof( Vector ) );
+	}
+	else
+	{
+		bool bLinearize = !bCompressedHDR && bIsSRGB;
+		for ( size_t i = 0; i < nPixels; i++ )
+		{
+			float flScale = bCompressedHDR ? ( pData[3] * ( 8.0f / 255.0f ) ) : 1.0f;
+			for ( int c = 0; c < 3; c++ )
+			{
+				float v = pData[c] * ( 1.0f / 255.0f );
+				if ( bLinearize )
+					v = SrgbGammaToLinear( v );
+				pOut[i][c] = v * flScale;
+			}
+			pData += 4;
+		}
+	}
+
+	*pOutWidth = w;
+	*pOutHeight = outH;
+	*ppOutPixels = pOut;
+	DestroyVTFTexture( pVTF );
+	return true;
+}
+
+static bool LoadSkyFaceVMT( const char *pVmtPath, int *pOutWidth, int *pOutHeight, Vector **ppOutPixels )
+{
+	*pOutWidth = 0;
+	*pOutHeight = 0;
+	*ppOutPixels = NULL;
+
+	KeyValues::AutoDelete pKV( "VMT" );
+	if ( !pKV->LoadFromFile( g_pFullFileSystem, pVmtPath, "GAME" ) )
+		return false;
+
+	struct SkyKey_t
+	{
+		const char *pKey;
+		const char *pLabel;
+		bool bCompressedHDR;
+	};
+	static const SkyKey_t s_Keys[3] =
+	{
+		{ "$hdrbasetexture", "HDR Base Texture", false },
+		{ "$hdrcompressedtexture", "HDR Compressed Texture", true },
+		{ "$basetexture", "Base Texture", false },
+	};
+	for ( int i = 0; i < ARRAYSIZE( s_Keys ); i++ )
+	{
+		const SkyKey_t &entry = s_Keys[i];
+		const char *pTex = pKV->GetString( entry.pKey, "" );
+		if ( pTex && pTex[0] )
+		{
+			char szRaw[512];
+			Q_snprintf( szRaw, sizeof( szRaw ), "materials/%s.vtf", pTex );
+			char szFixed[512];
+			V_FixupPathName( szFixed, sizeof( szFixed ), szRaw );
+			if ( LoadSkyFaceVTF( szFixed, pOutWidth, pOutHeight, ppOutPixels, entry.bCompressedHDR ) )
+			{
+				if ( *ppOutPixels )
+				{
+					Msg( "[Skybox] Loading VTF [%s]: %s\n", entry.pLabel, szFixed );
+				}
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool LoadRealSkyLight( const char *pSkyName )
+{
+	int w = g_nRealSkyWidth;
+	int h = g_nRealSkyHeight;
+	float flScale = g_flRealSkyLightScale;
+	bool bSuccess = true;
+	g_RealSkyLightPixels.EnsureCount( w * h * 6 );
+
+	for ( int face = 0; face < 6; face++ )
+	{
+		char szVmt[512];
+		Q_strncpy( szVmt, "materials/skybox/", sizeof( szVmt ) );
+		Q_strncat( szVmt, pSkyName, sizeof( szVmt ), COPY_ALL_CHARACTERS );
+		switch ( face )
+		{
+		case 0: Q_strncat( szVmt, "rt.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 1: Q_strncat( szVmt, "lf.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 2: Q_strncat( szVmt, "bk.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 3: Q_strncat( szVmt, "ft.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 4: Q_strncat( szVmt, "up.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 5: Q_strncat( szVmt, "dn.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		}
+
+		int srcW, srcH;
+		Vector *pSrcPixels = NULL;
+		if ( !LoadSkyFaceVMT( szVmt, &srcW, &srcH, &pSrcPixels ) )
+		{
+			g_RealSkyLightPixels.RemoveAll();
+			bSuccess = false;
+			break;
+		}
+
+		Vector *pDst = &g_RealSkyLightPixels[face * w * h];
+		int ssX = Ceil2Int( (float)srcW / (float)w );
+		int ssY = Ceil2Int( (float)srcH / (float)h );
+		float invSsX = 1.0f / (float)ssX;
+		float invSsY = 1.0f / (float)ssY;
+		float invTotal = 1.0f / (float)( ssX * ssY );
+
+		for ( int y = 0; y < h; y++ )
+		{
+			for ( int x = 0; x < w; x++ )
+			{
+				Vector &dst = pDst[y * w + x];
+				dst.Init();
+				for ( int sy = 0; sy < ssY; sy++ )
+				{
+					float v = ( (float)y + ( (float)sy + 0.5f ) * invSsY ) / (float)h;
+					for ( int sx = 0; sx < ssX; sx++ )
+					{
+						float u = ( (float)x + ( (float)sx + 0.5f ) * invSsX ) / (float)w;
+						dst += BilinearSampleFace( pSrcPixels, srcW, srcH, Vector2D( u, v ) );
+					}
+				}
+				dst *= invTotal * flScale;
+			}
+		}
+
+		delete[] pSrcPixels;
+	}
+
+	Msg( "\nSkybox Cubemap Compute: %s!\n\n", bSuccess ? "SUCCESS" : "FAILED" );
+	return bSuccess;
+}
+
 Vector SampleRealSkyLight( const Vector &dir )
 {
 	int w = g_nRealSkyWidth;
 	int h = g_nRealSkyHeight;
 	int face;
 	Vector2D uv = CubeDirToFaceUV( dir, &face );
-	const Vector *pFace = &g_pRealSkyData[face * w * h];
+	const Vector *pFace = &g_RealSkyLightPixels[face * w * h];
 	return BilinearSampleFace( pFace, w, h, uv );
 }
 
