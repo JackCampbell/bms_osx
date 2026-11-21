@@ -327,13 +327,7 @@ void FillStaticBuffer(
 			Vector4D	vMultiBlend, vAlphaBlend;
 			Vector		vMultiBlendColor[ MAX_MULTIBLEND_CHANNELS ];
 
-			CoreDispVert_t *pDispVert = ( ( CCoreDispInfo * )pCoreDisp )->GetDispVert( i );
-			vMultiBlend = pDispVert->m_MultiBlend;
-			vAlphaBlend = pDispVert->m_AlphaBlend;
-			vMultiBlendColor[ 0 ] = pDispVert->m_vBlendColors[ 0 ];
-			vMultiBlendColor[ 1 ] = pDispVert->m_vBlendColors[ 1 ];
-			vMultiBlendColor[ 2 ] = pDispVert->m_vBlendColors[ 2 ];
-			vMultiBlendColor[ 3 ] = pDispVert->m_vBlendColors[ 3 ];
+			pCoreDisp->GetMultiBlend( i, vMultiBlend, vAlphaBlend, vMultiBlendColor[ 0 ], vMultiBlendColor[ 1 ], vMultiBlendColor[ 2 ], vMultiBlendColor[ 3 ] );
 
 			builder.TexCoord4fv( DISP_MULTIBLEND_STAGE, vAlphaBlend.Base() );
 

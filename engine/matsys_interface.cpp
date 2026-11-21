@@ -1089,22 +1089,6 @@ static ITexture *CreateBuildCubemaps16BitTexture( void )
 		MATERIAL_RT_DEPTH_SHARED );
 }
 
-static ITexture *CreateQuarterSizedFBTexture( int n, unsigned int iRenderTargetFlags )
-{
-	char nbuf[20];
-	sprintf(nbuf,"_rt_SmallFB%d",n);
-
-	ImageFormat fmt=materials->GetBackBufferFormat();
-	if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
-		fmt = IMAGE_FORMAT_RGBA16161616F;
-
-	return materials->CreateNamedRenderTargetTextureEx2(
-		nbuf, 0, 0, RT_SIZE_HDR,
-		fmt, MATERIAL_RT_DEPTH_SHARED, 
-		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, 
-		iRenderTargetFlags );
-}
-
 // Black Mesa's render-target size modes past RT_SIZE_LITERAL_PICMIP (frame buffer / 2, / 8, / 16, / 32;
 // 14 is used for the extra quarter-size targets)
 #define RT_SIZE_HALF_FRAME_BUFFER			((RenderTargetSizeMode_t)10)
@@ -1113,12 +1097,23 @@ static ITexture *CreateQuarterSizedFBTexture( int n, unsigned int iRenderTargetF
 #define RT_SIZE_THIRTYSECOND_FRAME_BUFFER	((RenderTargetSizeMode_t)13)
 #define RT_SIZE_QUARTER_FRAME_BUFFER		((RenderTargetSizeMode_t)14)
 
-static ITexture *CreateSmallFBTexture( const char *pFormat, int n, RenderTargetSizeMode_t sizeMode )
+static ITexture *CreateQuarterSizedFBTexture( int n, unsigned int iRenderTargetFlags, RenderTargetSizeMode_t sizeMode = RT_SIZE_HDR )
 {
 	char nbuf[20];
-	sprintf( nbuf, pFormat, n );
+	if ( sizeMode == RT_SIZE_HALF_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small2FB%d", n );
+	else if ( sizeMode == RT_SIZE_HDR )
+		sprintf( nbuf, "_rt_SmallFB%d", n );
+	else if ( sizeMode == RT_SIZE_EIGHTH_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small8FB%d", n );
+	else if ( sizeMode == RT_SIZE_SIXTEENTH_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small16FB%d", n );
+	else if ( sizeMode == RT_SIZE_THIRTYSECOND_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small32FB%d", n );
+	else
+		return NULL;
 
-	ImageFormat fmt = IMAGE_FORMAT_RGBA16161616F;
+	ImageFormat fmt = materials->GetBackBufferFormat();
 	if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
 		fmt = IMAGE_FORMAT_RGBA16161616F;
 
@@ -1126,7 +1121,34 @@ static ITexture *CreateSmallFBTexture( const char *pFormat, int n, RenderTargetS
 		nbuf, 0, 0, sizeMode,
 		fmt, MATERIAL_RT_DEPTH_SHARED, 
 		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, 
-		0 );
+		iRenderTargetFlags );
+}
+
+static ITexture *CreateQuarterSizedFBTexture( int n, unsigned int iRenderTargetFlags, RenderTargetSizeMode_t sizeMode, ImageFormat format )
+{
+	char nbuf[20];
+	if ( sizeMode == RT_SIZE_HALF_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small2FB%d", n );
+	else if ( sizeMode == RT_SIZE_QUARTER_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_SmallFB%d", n );
+	else if ( sizeMode == RT_SIZE_EIGHTH_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small8FB%d", n );
+	else if ( sizeMode == RT_SIZE_SIXTEENTH_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small16FB%d", n );
+	else if ( sizeMode == RT_SIZE_THIRTYSECOND_FRAME_BUFFER )
+		sprintf( nbuf, "_rt_Small32FB%d", n );
+	else
+		return NULL;
+
+	ImageFormat fmt = format;
+	if ( g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_FLOAT )
+		fmt = IMAGE_FORMAT_RGBA16161616F;
+
+	return materials->CreateNamedRenderTargetTextureEx2(
+		nbuf, 0, 0, sizeMode,
+		fmt, MATERIAL_RT_DEPTH_SHARED, 
+		TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, 
+		iRenderTargetFlags );
 }
 
 static ITexture *CreateTeenyFBTexture( int n )
@@ -1250,19 +1272,19 @@ void InitWellKnownRenderTargets( void )
 		}
 
 		// Used in Bloom effects
-		g_QuarterSizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0 ) );
-		g_HalfSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small2FB%d", 0, RT_SIZE_HALF_FRAME_BUFFER ) );
-		g_QuarterSizedFBTexture2.Init( CreateSmallFBTexture( "_rt_SmallFB%d", 2, RT_SIZE_QUARTER_FRAME_BUFFER ) );
-		g_EighthSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small8FB%d", 0, RT_SIZE_EIGHTH_FRAME_BUFFER ) );
-		g_SixteenthSizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small16FB%d", 0, RT_SIZE_SIXTEENTH_FRAME_BUFFER ) );
-		g_32SizedFBTexture0.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 0, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
+		g_QuarterSizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0, RT_SIZE_HDR ) );
+		g_HalfSizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0, RT_SIZE_HALF_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_QuarterSizedFBTexture2.Init( CreateQuarterSizedFBTexture( 2, 0, RT_SIZE_QUARTER_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_EighthSizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0, RT_SIZE_EIGHTH_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_SixteenthSizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0, RT_SIZE_SIXTEENTH_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_32SizedFBTexture0.Init( CreateQuarterSizedFBTexture( 0, 0, RT_SIZE_THIRTYSECOND_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
 
-		g_QuarterSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0 ) );
-		g_HalfSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small2FB%d", 1, RT_SIZE_HALF_FRAME_BUFFER ) );
-		g_QuarterSizedFBTexture3.Init( CreateSmallFBTexture( "_rt_SmallFB%d", 3, RT_SIZE_QUARTER_FRAME_BUFFER ) );
-		g_EighthSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small8FB%d", 1, RT_SIZE_EIGHTH_FRAME_BUFFER ) );
-		g_SixteenthSizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small16FB%d", 1, RT_SIZE_SIXTEENTH_FRAME_BUFFER ) );
-		g_32SizedFBTexture1.Init( CreateSmallFBTexture( "_rt_Small32FB%d", 1, RT_SIZE_THIRTYSECOND_FRAME_BUFFER ) );
+		g_QuarterSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0, RT_SIZE_HDR ) );
+		g_HalfSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0, RT_SIZE_HALF_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_QuarterSizedFBTexture3.Init( CreateQuarterSizedFBTexture( 3, 0, RT_SIZE_QUARTER_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_EighthSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0, RT_SIZE_EIGHTH_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_SixteenthSizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0, RT_SIZE_SIXTEENTH_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
+		g_32SizedFBTexture1.Init( CreateQuarterSizedFBTexture( 1, 0, RT_SIZE_THIRTYSECOND_FRAME_BUFFER, IMAGE_FORMAT_RGBA16161616F ) );
 	}
 
 	if ( IsPC() )
