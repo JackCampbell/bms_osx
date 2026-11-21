@@ -861,14 +861,13 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 
 void CBlackMesaScoreboardDialog::DrawAvatar( int iPlayerIndex, int x, int y, int size, float flAlpha )
 {
-	if ( !steamapicontext || !steamapicontext->SteamUtils() )
+	if ( !steamapicontext )
+		return;
+	if ( !steamapicontext->SteamUtils() )
 		return;
 
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) )
-		return;
-
-	if ( !pi.friendsID )
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
 		return;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
@@ -923,7 +922,8 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 	int right = wide - BmsUI_YRes( 16 );
 	if ( pPlayer->m_bLocalPlayer )
 	{
-		surface()->DrawSetColor( BmsUI_FadeColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 45 ) ) );
+		Color clrRow( clrTeam.r(), clrTeam.g(), clrTeam.b(), 45 );
+		surface()->DrawSetColor( BmsUI_FadeColor( clrRow ) );
 		surface()->DrawFilledRect( left, y, right, y + rowTall );
 	}
 	else if ( iRow % 2 == 1 && !BmsUI_IsFading() )
@@ -951,25 +951,33 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 	}
 
 	int avatarSize = BmsUI_YRes( 24 );
-	DrawAvatar( pPlayer->m_iIndex, cols.m_iAvatar + ( BmsUI_YRes( 38 ) - avatarSize ) / 2, y + ( rowTall - avatarSize ) / 2, avatarSize, flAlpha );
+	int avatarX = cols.m_iAvatar + ( BmsUI_YRes( 38 ) - avatarSize ) / 2;
+	int avatarY = y + ( rowTall - avatarSize ) / 2;
+	DrawAvatar( pPlayer->m_iIndex, avatarX, avatarY, avatarSize, flAlpha );
 
 	int iconSize = BmsUI_YRes( 20 );
 	int iconGap = BmsUI_YRes( 6 );
 	int iconStride = iconSize + iconGap;
 	int nIcons = pPlayer->m_bDeveloper + ( pPlayer->m_iStatusIcon != -1 );
+	int iconSpace = nIcons * iconStride;
 
 	wchar_t szName[36];
 	V_wcsncpy( szName, pPlayer->m_wszName, sizeof( szName ) );
-	int maxWide = cols.m_iNameEnd - cols.m_iName - nIcons * iconStride;
+	int maxWide = cols.m_iNameEnd - cols.m_iName - iconSpace;
 	TruncateScoreboardText( m_hRowFont, szName, ARRAYSIZE( szName ), maxWide );
 
 	Color clrName;
-	if ( bTeams )
-		clrName = clrTeam;
-	else if ( pPlayer->m_bLocalPlayer )
-		clrName = s_clrHighlight;
+	if ( !bTeams )
+	{
+		if ( !pPlayer->m_bLocalPlayer )
+			clrName = s_clrText;
+		else
+			clrName = s_clrHighlight;
+	}
 	else
-		clrName = s_clrText;
+	{
+		clrName = clrTeam;
+	}
 	DrawScoreboardText( m_hRowFont, cols.m_iName, textY, Color( clrName.r(), clrName.g(), clrName.b(), clrName.a() * flAlpha ), szName );
 
 	int iconX = cols.m_iName + BmsUI_GetTextWide( m_hRowFont, szName ) + iconGap;

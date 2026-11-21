@@ -39,10 +39,9 @@ public:
 		}
 		else if ( nType == HUDIMAGE_AMMO )
 		{
-			if ( nID > 12 )
-				return false;
-			if ( nID < 1 )
-				return false;
+			if ( nID >= 1 && nID <= 12 )
+				return true;
+			return false;
 		}
 		else if ( nType == HUDIMAGE_ITEM )
 		{
@@ -162,7 +161,7 @@ void CCommonHudImageCache::CacheImage( int nType, int nID )
 	if ( !IsValidID( nType, nID ) )
 		return;
 
-	const char *pszName;
+	const char *pszName = NULL;
 	switch ( nType )
 	{
 	case HUDIMAGE_WEAPON:
@@ -171,9 +170,11 @@ void CCommonHudImageCache::CacheImage( int nType, int nID )
 	case HUDIMAGE_AMMO:
 		pszName = AmmoIDToAmmoName( nID );
 		break;
-	default:
+	case HUDIMAGE_ITEM:
 		pszName = ItemIDToClassname( nID );
 		break;
+	default:
+		return;
 	}
 
 	if ( !pszName || !pszName[0] )
