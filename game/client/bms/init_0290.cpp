@@ -9,6 +9,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
+#include "bms/clientmode_bmsnormal.h"
 #include "clientmode_shared.h"
 #include "vgui_controls/Controls.h"
 #include "vgui_controls/EditablePanel.h"
@@ -29,7 +30,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return *( (bool *)GetClientModeNormal() + 0x824 );
+	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
 }
 
 class CHudArmor : public CHudElement, public vgui::EditablePanel
@@ -206,8 +207,14 @@ void CHudArmor::OnThink()
 
 void CHudArmor::Paint()
 {
+#ifdef _MSC_VER
+	int nLog = (int)( log10( (double)m_iArmor ) + 1 );
+	int nDigits = MAX( nLog, 1 );
+	nDigits = MAX( m_nDigits, nDigits );
+#else
 	int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
 	int nDigits = MAX( (int)( log10( (double)m_iArmor ) + 1 ), nMinDigits );
+#endif
 	int nCharWide = surface()->GetCharacterWidth( m_hFont, '0' );
 	int nTotalWide = nDigits * nCharWide;
 	surface()->DrawSetTextFont( m_hFont );
@@ -216,8 +223,8 @@ void CHudArmor::Paint()
 	{
 		surface()->DrawSetTextColor( m_cTextBGColor );
 		int nFontTall = surface()->GetFontTall( m_hFont );
-		int y = ( GetTall() - nFontTall ) / 2;
 		int xDigit = 0;
+		int y = ( GetTall() - nFontTall ) / 2;
 		for ( int i = 0; i < nDigits; i++ )
 		{
 			surface()->DrawSetTextPos( xDigit, y );
@@ -229,7 +236,11 @@ void CHudArmor::Paint()
 	surface()->DrawSetTextColor( GetFgColor() );
 	wchar_t wszValue[16];
 	_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iArmor );
+#ifdef _MSC_VER
+	int nTall, nWide;
+#else
 	int nWide, nTall;
+#endif
 	surface()->GetTextSize( m_hFont, wszValue, nWide, nTall );
 	int xText = nTotalWide - nWide;
 	int yText = ( GetTall() - nTall ) / 2;
@@ -237,10 +248,9 @@ void CHudArmor::Paint()
 	surface()->DrawSetTextPos( xText, yText );
 	surface()->DrawUnicodeString( wszValue );
 
-	int xSuit = m_iXGap + nTotalWide;
-	if ( m_nSuitTextureID >= 0 )
+	int x = nTotalWide + m_iXGap;
+	if ( m_nSuitTextureID > -1 )
 	{
-		int x = xSuit;
 		int y = ( GetTall() - m_iSuitSize ) / 2;
 		surface()->DrawSetTexture( m_nSuitTextureID );
 		surface()->DrawSetColor( m_cTextBGColor );
