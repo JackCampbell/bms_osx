@@ -895,12 +895,12 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		switch( release )
 		{
 		case RELEASE_IMMEDIATE:
-			ReleaseHeadcrab( info, EyePosition(), vec3_origin, true, true );
+			ReleaseHeadcrab( inputInfo, EyePosition(), vec3_origin, true, true );
 			break;
 
 		case RELEASE_RAGDOLL:
 			// Go a little easy on headcrab ragdoll force. They're light!
-			ReleaseHeadcrab( info, EyePosition(), inputInfo.GetDamageForce() * 0.25, true, false, true );
+			ReleaseHeadcrab( inputInfo, EyePosition(), inputInfo.GetDamageForce(), true, false, true );
 			break;
 
 		case RELEASE_RAGDOLL_SLICED_OFF:
@@ -908,7 +908,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 				EmitSound( "E3_Phystown.Slicer" );
 				Vector vecForce = inputInfo.GetDamageForce() * 0.1;
 				vecForce += Vector( 0, 0, 2000.0 );
-				ReleaseHeadcrab( info, EyePosition(), vecForce, true, false, true );
+				ReleaseHeadcrab( inputInfo, EyePosition(), vecForce, true, false, true );
 			}
 			break;
 

@@ -388,23 +388,22 @@ void CAI_BaseColleague::GatherConditions()
 	float flNumEnemies = 0;
 	for ( AI_EnemyInfo_t *pEMemory = GetEnemies()->GetFirst( &iter ); pEMemory != NULL; pEMemory = GetEnemies()->GetNext( &iter ) )
 	{
-		if ( IRelationType( pEMemory->hEnemy ) != D_NU && IRelationType( pEMemory->hEnemy ) != D_LI )
+		if ( IRelationType( pEMemory->hEnemy ) != D_NU && IRelationType( pEMemory->hEnemy ) != D_LI &&
+			pEMemory->hEnemy->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) <= Square( 128 ) )
 		{
-			if ( pEMemory->hEnemy->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) <= Square( 128 ) &&
-				pEMemory->hEnemy && pEMemory->hEnemy->IsAlive() &&
-				gpGlobals->curtime - pEMemory->timeLastSeen <= 0.5 )
+			if ( pEMemory->hEnemy && pEMemory->hEnemy->IsAlive() &&
+				gpGlobals->curtime - pEMemory->timeLastSeen <= 0.5f &&
+				pEMemory->hEnemy->Classify() != CLASS_BULLSEYE )
 			{
-				if ( pEMemory->hEnemy->Classify() != CLASS_BULLSEYE )
-				{
-					flNumEnemies += 1;
-				}
+				flNumEnemies += 1;
 			}
 		}
 	}
 
-	if ( !( flNumEnemies > 2 ) )
-		return;
-	SpeakIfAllowed( TLK_HELP_ME );
+	if ( flNumEnemies > 2 )
+	{
+		SpeakIfAllowed( TLK_HELP_ME );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -861,7 +860,8 @@ void CAI_BaseColleague::SpeakSentence( int sentenceType )
 {
 	if ( sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE || sentenceType == COLLEAGUE_SENTENCE_GRENADE_FRIEND )
 	{
-		SpeakIfAllowed( TLK_DANGER, CFmtStr( "grenadeowner:%s", sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE ? "foe" : "friend" ) );
+		CFmtStrN<128> modifiers( "grenadeowner:%s", sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE ? "foe" : "friend" );
+		SpeakIfAllowed( TLK_DANGER, modifiers );
 	}
 }
 
