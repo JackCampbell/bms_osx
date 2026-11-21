@@ -257,7 +257,7 @@ int CacheOptimizedTriangle::ClassifyAgainstAxisSplit(int split_plane, float spli
 
 #define MAILBOX_HASH_SIZE 256
 #define MAX_TREE_DEPTH 48
-#define MAX_NODE_STACK_LEN (40*MAX_TREE_DEPTH)
+#define MAX_NODE_STACK_LEN (128*MAX_TREE_DEPTH)
 
 struct NodeToVisit {
 	CacheOptimizedKDNode const *node;
@@ -272,11 +272,11 @@ static fltx4 FourNegativeEpsilons={-1.0e-10,-1.0e-10,-1.0e-10,-1.0e-10};
 
 void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 TMax,
 									   RayTracingResult *rslt_out,
-									   int32 skip_id, ITransparentTriangleCallback *pCallback)
+									   int32 skip_id, ITransparentTriangleCallback *pCallback, int nCullMode)
 {
 	int msk=rays.CalculateDirectionSignMask();
 	if (msk!=-1)
-		Trace4Rays(rays,TMin,TMax,msk,rslt_out,skip_id, pCallback);
+		Trace4Rays(rays,TMin,TMax,msk,rslt_out,skip_id, pCallback, nCullMode);
 	else
 	{
 		// sucky case - can't trace 4 rays at once. in the worst case, need to trace all 4
@@ -319,7 +319,7 @@ void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 T
 				RayTracingResult tmpresults;
 				msk=tmprays.CalculateDirectionSignMask();
 				assert(msk!=-1);
-				Trace4Rays(tmprays,TMin,TMax,msk,&tmpresults,skip_id, pCallback);
+				Trace4Rays(tmprays,TMin,TMax,msk,&tmpresults,skip_id, pCallback, nCullMode);
 				// now, move results to proper place
 				for(int i=0;i<4;i++)
 					if (need_trace[i]==2)
@@ -338,7 +338,8 @@ void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 T
 }
 
 
-void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 TMax,
+template <int nCullMode>
+void RayTracingEnvironment::Trace4RaysInternal(const FourRays &rays, fltx4 TMin, fltx4 TMax,
 									   int DirectionSignMask, RayTracingResult *rslt_out,
 									   int32 skip_id, ITransparentTriangleCallback *pCallback)
 {
@@ -470,7 +471,6 @@ void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 T
 				TriIntersectData_t const *tri = &( OptimizedTriangleList[tnum].m_Data.m_IntersectData );
 				if ( ( mailboxids[mbox_slot] != tnum ) && ( tri->m_nTriangleID != skip_id ) )
 				{
-					n_intersection_calculations++;
 					mailboxids[mbox_slot] = tnum;
 					// compute plane intersection
 
@@ -484,6 +484,14 @@ void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 T
 					// mask off zero or near zero (ray parallel to surface)
 					fltx4 did_hit = OrSIMD( CmpGtSIMD( DDotN,FourEpsilons ),
 											CmpLtSIMD( DDotN, FourNegativeEpsilons ) );
+					if ( nCullMode == 1 )
+					{
+						did_hit = AndSIMD( did_hit, CmpGtSIMD( DDotN, Four_Zeros ) );
+					}
+					else if ( nCullMode == 2 )
+					{
+						did_hit = AndSIMD( did_hit, CmpLtSIMD( DDotN, Four_Zeros ) );
+					}
 
 					fltx4 numerator=SubSIMD( ReplicateX4( tri->m_flD ), rays.origin * N );
 
@@ -588,6 +596,23 @@ void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 T
 	}
 }
 
+void RayTracingEnvironment::Trace4Rays(const FourRays &rays, fltx4 TMin, fltx4 TMax,
+									   int DirectionSignMask, RayTracingResult *rslt_out,
+									   int32 skip_id, ITransparentTriangleCallback *pCallback, int nCullMode)
+{
+	switch ( nCullMode )
+	{
+	case 1:
+		Trace4RaysInternal<1>( rays, TMin, TMax, DirectionSignMask, rslt_out, skip_id, pCallback );
+		break;
+	case 2:
+		Trace4RaysInternal<2>( rays, TMin, TMax, DirectionSignMask, rslt_out, skip_id, pCallback );
+		break;
+	default:
+		Trace4RaysInternal<0>( rays, TMin, TMax, DirectionSignMask, rslt_out, skip_id, pCallback );
+		break;
+	}
+}
 
 int RayTracingEnvironment::MakeLeafNode(int first_tri, int last_tri)
 {
