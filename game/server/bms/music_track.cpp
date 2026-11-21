@@ -154,13 +154,13 @@ void CMusicTrack::InputPlay( inputdata_t &inputdata )
 	m_nTrackState = TRACK_PLAYING;
 	m_flStateEntered = gpGlobals->curtime;
 
-	if ( m_hNextTrack.IsValid() )
+	if ( !m_hNextTrack.IsValid() )
 	{
-		m_flStateDone = FLT_MAX;
+		m_flStateDone = gpGlobals->curtime + m_flTrackDuration;
 	}
 	else
 	{
-		m_flStateDone = gpGlobals->curtime + m_flTrackDuration;
+		m_flStateDone = FLT_MAX;
 	}
 }
 
