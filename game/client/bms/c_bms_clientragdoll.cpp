@@ -211,18 +211,29 @@ void C_BlackMesaClientRagdoll::BloodPoolThink( void )
 	if ( GetAbsVelocity().LengthSqr() >= 1.0f )
 		return;
 
+#ifdef _MSC_VER
+	if ( !UTIL_IsGroundLevel( 32.0f, C_BaseEntity::GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
+#else
 	if ( !UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
+#endif
 	{
 		m_fNextBloodThink = -1.0f;
 		return;
 	}
 
 	trace_t tr;
+#ifdef _MSC_VER
+	QAngle angles;
+	UTIL_TraceLine( C_BaseEntity::GetAbsOrigin(), C_BaseEntity::GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
+#else
 	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
+#endif
 
 	if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )
 	{
+#ifndef _MSC_VER
 		QAngle angles;
+#endif
 		VectorAngles( tr.plane.normal, angles );
 		Vector vecPosition = tr.endpos;
 
@@ -283,7 +294,11 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
 	int nModelIndex = GetModelIndex();
 	Vector vecVelocity = ClampVectorLength( vecForce, RandomFloat( 768.0f, 1536.0f ) );
 
+#ifdef _MSC_VER
+	breakablepropparams_t params( vecOrigin, C_BaseAnimating::GetRenderAngles(), vecVelocity, RandomAngularImpulse( -22.5f, 22.5f ) );
+#else
 	breakablepropparams_t params( vecOrigin, GetRenderAngles(), vecVelocity, RandomAngularImpulse( -22.5f, 22.5f ) );
+#endif
 	params.impactEnergyScale = 1.0f;
 	params.defBurstScale = cl_gib_force_scale.GetFloat();
 	params.defCollisionGroup = COLLISION_GROUP_NONE;
@@ -295,7 +310,11 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
 
 	if ( iDeathFlags & 2 )
 	{
+#ifdef _MSC_VER
+		DispatchParticleEffect( "gloun_entburst", C_BaseEntity::GetAbsOrigin(), C_BaseEntity::GetAbsOrigin() + Vector( 0, 0, CollisionProp()->OBBSize().z ), C_BaseEntity::GetAbsAngles() );
+#else
 		DispatchParticleEffect( "gloun_entburst", GetAbsOrigin(), GetAbsOrigin() + Vector( 0, 0, CollisionProp()->OBBSize().z ), GetAbsAngles() );
+#endif
 
 		for ( auto &hGib : gibs )
 		{

@@ -82,6 +82,16 @@ void C_NihiPortalsTeleProp::Spawn( void )
 
 int C_NihiPortalsTeleProp::DrawModel( int flags )
 {
+#ifdef _MSC_VER
+	if ( m_bHoldingTeleprop )
+		return BaseClass::DrawModel( flags );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->OverrideDepthEnable( true, true );
+	int nResult = DrawPortal( flags );
+	pRenderContext->OverrideDepthEnable( false, true );
+	return nResult;
+#else
 	if ( !m_bHoldingTeleprop )
 	{
 		CMatRenderContextPtr pRenderContext( materials );
@@ -92,6 +102,7 @@ int C_NihiPortalsTeleProp::DrawModel( int flags )
 	}
 
 	return BaseClass::DrawModel( flags );
+#endif
 }
 
 int C_NihiPortalsTeleProp::DrawPortal( int flags )
