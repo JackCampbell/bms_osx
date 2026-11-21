@@ -2529,7 +2529,7 @@ void CGameMovement::FullNoClipMove( float factor, float maxacceleration )
 //-----------------------------------------------------------------------------
 void CGameMovement::PlaySwimSound()
 {
-	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() > WL_Feet )
+	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() >= WL_Waist )
 	{
 		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
 	}
