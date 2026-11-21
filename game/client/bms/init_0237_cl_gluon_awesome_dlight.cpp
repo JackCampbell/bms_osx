@@ -422,13 +422,12 @@ void C_Weapon_Gluon::ClientThink( void )
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
+	float flNoiseX = m_MiddleNoiseX.Sample();
+	float flNoiseY = m_MiddleNoiseY.Sample();
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
 	AngleVectors( angAim, NULL, &vecRight, &vecUp );
-	float flFrameTime = gpGlobals->frametime;
-	float flNoiseX = m_MiddleNoiseX.Sample( flFrameTime );
-	float flNoiseY = m_MiddleNoiseY.Sample( flFrameTime );
 	vecControl += vecRight * ( flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat() );
 	vecControl += vecUp * ( flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat() );
 
@@ -465,8 +464,8 @@ void C_Weapon_Gluon::ClientThink( void )
 				pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
 				pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
 				pLight->m_flMaxDist = m_flLightIntensity;
-				pLight->m_flRange = 256.0f;
 				CodeLightStyle( pLight ) = m_nLightStyle;
+				pLight->m_flRange = 256.0f;
 				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
 				g_NewRenderer.AddCodeLight( pLight );
 			}

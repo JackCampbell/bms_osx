@@ -70,6 +70,13 @@ public:
 		return flValue;
 	}
 
+	float Sample( void )
+	{
+		float flValue = GluonNoise( m_nTime + m_nSeed ) * m_flAmplitude;
+		m_nTime += RoundFloatToInt( gpGlobals->frametime * m_flFrequency * 65536.0f );
+		return flValue;
+	}
+
 	float m_flFrequency;
 	float m_flAmplitude;
 	int m_nTime;

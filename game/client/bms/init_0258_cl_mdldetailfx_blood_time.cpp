@@ -57,15 +57,6 @@ static const char *const g_pszDetailFxTextures[] =
 	"decals/slime_splat_02.vtf",
 };
 
-static inline float WrapDetailFxCoord( float f )
-{
-	if ( f < 0.0f )
-	{
-		f += 1.0f + -(int)f;
-	}
-	return f - (int)f;
-}
-
 static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
 {
 	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
@@ -73,8 +64,14 @@ static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
 	{
 		Vector vecTransform;
 		vecTransform.z = RandomFloat( g_DetailFxTypes[pFx->nType].flScaleMin, g_DetailFxTypes[pFx->nType].flScaleMax );
-		vecTransform.x = WrapDetailFxCoord( gpGlobals->curtime * cos( M_PI ) * 0.5 );
-		vecTransform.y = WrapDetailFxCoord( gpGlobals->curtime * sin( M_PI ) * 0.5 );
+		vecTransform.x = gpGlobals->curtime * cos( M_PI ) * 0.5;
+		vecTransform.y = gpGlobals->curtime * sin( M_PI ) * 0.5;
+		if ( vecTransform.x < 0.0f )
+			vecTransform.x = vecTransform.x + 1.0f + -(int)vecTransform.x;
+		if ( vecTransform.y < 0.0f )
+			vecTransform.y = vecTransform.y + 1.0f + -(int)vecTransform.y;
+		vecTransform.x -= (int)vecTransform.x;
+		vecTransform.y -= (int)vecTransform.y;
 		pAnimating->SetMdlDetailFxTransform( vecTransform );
 	}
 	else
@@ -320,7 +317,7 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 
 	if ( cl_mdldetailfx_enable.GetBool() )
 	{
-		if ( !cl_mdldetailfx_enable_hands.GetBool() && IsViewModelHands() )
+		if ( !cl_mdldetailfx_enable_hands.GetBool() && m_bViewModelHands && m_pViewModelHands && m_pViewModelHands->GetIntValue() )
 			return false;
 
 		int nType = pFx->nType;
@@ -379,12 +376,14 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 
 void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 {
-	if ( IsViewModelHands() )
-	if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+	if ( m_bViewModelHands && m_pViewModelHands && m_pViewModelHands->GetIntValue() )
 	{
-		C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
-		if ( pWeapon && ApplyDetailFx( pWeapon ) )
-			return;
+		if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
+		{
+			C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
+			if ( pWeapon && ApplyDetailFx( pWeapon ) )
+				return;
+		}
 	}
 
 	C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
