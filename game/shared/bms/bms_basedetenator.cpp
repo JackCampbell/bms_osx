@@ -223,7 +223,7 @@ void CBlackMesaBaseDetonator::DetonateThink( void )
 		if ( GetWaterType() > 0 )
 		{
 			Vector vecVelocity = GetAbsVelocity();
-			SetAbsVelocity( vecVelocity - ( gpGlobals->frametime * 4.0f ) * vecVelocity );
+			SetAbsVelocity( vecVelocity - vecVelocity * gpGlobals->frametime * 4.0f );
 		}
 	}
 
