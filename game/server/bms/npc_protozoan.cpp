@@ -129,7 +129,8 @@ void CNPCXenProtozoan::Spawn( void )
 
 	NPCInit();
 
-	m_flNextIdleSound = gpGlobals->curtime + RandomFloat( 1.5f, 3.0f );
+	float flCurTime = gpGlobals->curtime;
+	m_flNextIdleSound = flCurTime + RandomFloat( 1.5f, 3.0f );
 	m_flSineOffsetForSpeed = RandomFloat( 0, M_PI_F * 2.0f );
 }
 
