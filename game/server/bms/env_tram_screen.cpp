@@ -133,7 +133,10 @@ public:
 			Vector vecLight;
 			m_hTrainProp->GetAttachment( m_hTrainProp->LookupAttachment( "light" ), vecLight );
 
-			return ( vecLight - pPlayer->GetAbsOrigin() ).Length() < 56.0f;
+			if ( ( vecLight - pPlayer->GetAbsOrigin() ).Length() >= 56.0f )
+				return false;
+
+			return true;
 		}
 
 		return false;
