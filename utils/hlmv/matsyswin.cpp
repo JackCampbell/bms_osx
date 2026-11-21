@@ -572,7 +572,7 @@ void DrawBackground()
 
 void DrawHelpers()
 {
-	if (g_viewerSettings.mousedown)
+	if (g_viewerSettings.mousedown && g_viewerSettings.showOrbitCircle)
 	{
 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
 		pRenderContext->Bind( g_materialBones );
