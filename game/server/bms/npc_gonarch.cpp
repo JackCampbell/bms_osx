@@ -1920,7 +1920,7 @@ void CNPC_Gonarch::GatherConditions()
 		}
 
 		float flShockWaveRange = sk_gonarch_shockwave_range.GetFloat();
-		if ( m_tGSState == GONARCHSTATE_FINAL_ARENA_3 || m_tGSState == GONARCHSTATE_FINAL_ARENA )
+		if ( m_tGSState == GONARCHSTATE_FINAL_ARENA || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
 		{
 			flShockWaveRange = sk_gonarch_shockwave_range_fa.GetFloat();
 		}
@@ -2115,9 +2115,12 @@ void CNPC_Gonarch::GatherConditions()
 			GetVectors( &vecForward, NULL, NULL );
 			VectorNormalize( vecForward );
 
-			if ( DotProduct( vecForward, vecDelta ) > 0.70710678f && flDist < dev_gn_mapA_force_attack_dist_max.GetFloat() )
+			if ( DotProduct( vecForward, vecDelta ) > 0.70710678f )
 			{
-				bAttack = true;
+				if ( flDist < dev_gn_mapA_force_attack_dist_max.GetFloat() )
+				{
+					bAttack = true;
+				}
 			}
 		}
 
