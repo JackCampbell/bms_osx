@@ -1536,7 +1536,8 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
 {
 	CTakeDamageInfo info = inputInfo;
 
-	if ( ptr->hitgroup & 0x1000 )
+	bool bSpecial = ( ptr->hitgroup & 0x1000 ) != 0;
+	if ( bSpecial )
 	{
 		if ( info.GetDamageType() & ( DMG_BULLET | DMG_CLUB | DMG_BUCKSHOT ) )
 		{
@@ -1549,15 +1550,15 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
 
 	if ( m_tNHState == NH_STATE_PHASE4 )
 	{
-		if ( ptr->hitgroup == 10 )
+		if ( ptr->hitgroup != 10 )
+		{
+			info = CTakeDamageInfo( this, this, 0, 0 );
+		}
+		else
 		{
 			info = inputInfo;
 			ptr->hitgroup = HITGROUP_GENERIC;
 			DispatchParticleEffect( "nihilanth_headcrystal_hurt", info.GetDamagePosition(), vec3_angle );
-		}
-		else
-		{
-			info = CTakeDamageInfo( this, this, 0, 0 );
 		}
 	}
 

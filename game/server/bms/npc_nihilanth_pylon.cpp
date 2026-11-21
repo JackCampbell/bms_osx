@@ -134,7 +134,8 @@ void CNPC_NihilanthPylon::TraceAttack( const CTakeDamageInfo &inputInfo, const V
 {
 	CTakeDamageInfo info = inputInfo;
 
-	if ( ptr->hitgroup & 0x1000 )
+	bool bSpecial = ( ptr->hitgroup & 0x1000 ) != 0;
+	if ( bSpecial )
 	{
 		info = CTakeDamageInfo( this, this, 0, DMG_GENERIC );
 	}
