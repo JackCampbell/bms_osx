@@ -308,22 +308,23 @@ public:
 	{
 		UpdateLaser();
 
-		if ( !m_bNeedReload )
+		if ( m_bNeedReload )
+		{
+			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+			if ( pPlayer )
+			{
+				if ( m_flNextPrimaryAttack < gpGlobals->curtime &&
+					( !m_hHomingGrenade || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
+				{
+					m_bNeedReload = false;
+					SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+					pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+				}
+			}
+		}
+		else
 		{
 			BaseClass::ItemPostFrame();
-			return;
-		}
-
-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( !pPlayer )
-			return;
-
-		if ( m_flNextPrimaryAttack < gpGlobals->curtime &&
-			( !m_hHomingGrenade || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
-		{
-			m_bNeedReload = false;
-			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
 		}
 	}
 

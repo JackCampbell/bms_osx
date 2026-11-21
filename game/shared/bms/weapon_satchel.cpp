@@ -437,9 +437,10 @@ void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
 		int nMaxActive = sk_weapon_satchel_max_active.GetInt();
 		while ( m_SatchelList.Count() >= nMaxActive )
 		{
-			if ( m_SatchelList[0] )
+			CBlackMesaBaseDetonator *pOld = m_SatchelList[0];
+			if ( pOld )
 			{
-				m_SatchelList[0]->Detonate();
+				pOld->Detonate();
 			}
 
 			RemoveSatchel( m_SatchelList[0] );
