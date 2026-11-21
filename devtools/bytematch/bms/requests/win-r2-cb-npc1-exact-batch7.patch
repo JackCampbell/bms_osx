@@ -1,0 +1,14 @@
+# Owner: bms-cb-npc1-r2 (server.dll CNPC_Beneathticle::BeneathicleThink 971 B + ExtendTongue 94 B = +1,065 B exact)
+diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
+index 7e6b77031..312879b7f 100644
+--- a/game/server/bms/npc_beneathticle.cpp
++++ b/game/server/bms/npc_beneathticle.cpp
+@@ -653,7 +653,7 @@ void CNPC_Beneathticle::BeneathicleThink()
+ 		if ( flLength > m_flTongueLength )
+ 		{
+ 			float dt = gpGlobals->curtime - GetLastThink();
+-			m_flTongueLength = m_flTongueLength - dt * m_flBeneathiclePullSpeed;
++			ExtendTongue( m_flTongueLength - dt * m_flBeneathiclePullSpeed );
+ 		}
+ 
+ 		Vector vecGrabPos = pTouchEnt->EyePosition();

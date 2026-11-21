@@ -1,0 +1,17 @@
+# Owner: bms-server-r2 (client.dll C_BaseCombatWeapon::ItemPostFrame +909 B exact, server untouched)
+diff --git a/game/shared/basecombatweapon_shared.cpp b/game/shared/basecombatweapon_shared.cpp
+index 2692b9cfa..f79be523d 100644
+--- a/game/shared/basecombatweapon_shared.cpp
++++ b/game/shared/basecombatweapon_shared.cpp
+@@ -1709,10 +1709,10 @@ void CBaseCombatWeapon::ItemPostFrame( void )
+ 			// zoom button. (sjb) Orange Box 7/25/2007
+ #if !defined(CLIENT_DLL)
+ 			if( !IsX360() || !ClassMatches("weapon_crossbow") )
+-#endif
+ 			{
+ 				bFired = ShouldBlockPrimaryFire();
+ 			}
++#endif
+ 
+ 			SecondaryAttack();
+ 

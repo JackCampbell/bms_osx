@@ -1,0 +1,45 @@
+# Owner: bms-ccl-npc-weapons (client.dll C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent 357 B + StartMuzzleFlash 155 B = +512 B exact)
+diff --git a/game/client/bms/c_npc_sentry_ground.cpp b/game/client/bms/c_npc_sentry_ground.cpp
+index 8ce170d64..64e41ed89 100644
+--- a/game/client/bms/c_npc_sentry_ground.cpp
++++ b/game/client/bms/c_npc_sentry_ground.cpp
+@@ -31,6 +31,7 @@ public:
+ 	virtual void ClientThink( void );
+ 
+ private:
++	void StartMuzzleFlash( void );
+ 	void StopMuzzleFlash( void )
+ 	{
+ 		if ( m_pMuzzleFlash )
+@@ -80,20 +81,24 @@ void C_NPC_Sentry_Ground::Spawn( void )
+ 	SetNextClientThink( CLIENT_THINK_ALWAYS );
+ }
+ 
+-void C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent( void )
++void C_NPC_Sentry_Ground::StartMuzzleFlash( void )
+ {
+-	Vector vecOrigin;
+-	if ( m_iMuzzleAttachment == -1 )
+-		return;
+-
+-	StopMuzzleFlash();
+-
+ 	m_flMuzzleFlashEndTime = gpGlobals->curtime + sk_npc_sentry_gun_muzzle_flash_time.GetFloat();
+ 	m_pMuzzleFlash = ParticleProp()->Create( "npc_sentry_ground_muzzleflash", PATTACH_POINT_FOLLOW, m_iMuzzleAttachment );
+ 	if ( m_pMuzzleFlash )
+ 	{
+ 		m_pMuzzleFlash->SetControlPointEntity( 0, this );
+ 	}
++}
++
++void C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent( void )
++{
++	Vector vecOrigin;
++	if ( m_iMuzzleAttachment == -1 )
++		return;
++
++	StopMuzzleFlash();
++	StartMuzzleFlash();
+ 
+ 	if ( muzzleflash_light.GetBool() )
+ 	{

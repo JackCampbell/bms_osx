@@ -1,0 +1,39 @@
+# Owner: bms-cb-npc2-r2 (server.dll CBMortar::Animate 984 B + CNPC_Lav::HandleAnimEvent 965 B = +1,949 B exact)
+diff --git a/game/server/bms/npc_gonarcMortar.cpp b/game/server/bms/npc_gonarcMortar.cpp
+index ea3433a3f..c281c73ee 100644
+--- a/game/server/bms/npc_gonarcMortar.cpp
++++ b/game/server/bms/npc_gonarcMortar.cpp
+@@ -579,8 +579,7 @@ void CBMortar::Animate()
+ 	case MORTAR_TYPE_ACID:
+ 		if ( !m_bTouched )
+ 		{
+-			Vector vecDir = GetAbsVelocity();
+-			VectorNormalize( vecDir );
++			Vector vecDir = GetAbsVelocity().Normalized();
+ 
+ 			QAngle angles;
+ 			VectorAngles( vecDir, angles );
+diff --git a/game/server/bms/npc_vehicle_lav.cpp b/game/server/bms/npc_vehicle_lav.cpp
+index 19242da02..6736f6196 100644
+--- a/game/server/bms/npc_vehicle_lav.cpp
++++ b/game/server/bms/npc_vehicle_lav.cpp
+@@ -248,7 +248,7 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
+ 			return;
+ 
+ 		CShotManipulator manipulator( vecForward );
+-		const Vector &vecDir = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
++		manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
+ 
+ 		FireBulletsInfo_t info;
+ 		info.m_vecSrc = vecMuzzle;
+@@ -257,9 +257,9 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
+ 		info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
+ 		info.m_iTracerFreq = 1;
+ 		info.m_iShots = random->RandomInt( 1, 3 );
+-		info.m_vecDirShooting = vecDir;
+ 		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
+ 		info.m_pAttacker = this;
++		info.m_vecDirShooting = manipulator.GetResult();
+ 		info.m_flDamage = sk_lav_cal_base_damage.GetFloat();
+ 		FireBullets( info );
+ 

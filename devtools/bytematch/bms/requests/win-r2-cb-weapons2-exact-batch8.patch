@@ -1,0 +1,77 @@
+# Owner: bms-cb-weapons2 (server.dll CGrenade_Energy::Init 1,111 B + OnRestore 89 B + ToBlackMesaBaseDetonator 37 B = +1,237 B exact; note: land before win-r2-cb-ai-exact-batch7.patch; if Linux GCC 4.8 prefers switch in InitAssociatedEffects from e02d5f937, guard InitAssociatedEffects with #ifdef _MSC_VER)
+diff --git a/game/server/bms/grenade_energy.cpp b/game/server/bms/grenade_energy.cpp
+index 2a3b336a7..529eed255 100644
+--- a/game/server/bms/grenade_energy.cpp
++++ b/game/server/bms/grenade_energy.cpp
+@@ -170,6 +170,7 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
+ 		m_flTrackAcceleration = sk_detenator_energy_track_acceleration.GetFloat() * 0.5f;
+ 		m_flTrackDrag = 0.9375f;
+ 		m_flTrackMaxSpeed = sk_detenator_energy_max_speed.GetFloat() * 0.25f;
++		m_flTrackMinDistance = sk_detenator_energy_plr_commit_radius.GetFloat();
+ 	}
+ 	else
+ 	{
+@@ -178,9 +179,9 @@ void CGrenade_Energy::Init( const Vector &vecVelocity, const Vector &vecAngVeloc
+ 		m_flTrackAcceleration = sk_detenator_energy_track_acceleration.GetFloat();
+ 		m_flTrackDrag = sk_detenator_energy_track_drag.GetFloat();
+ 		m_flTrackMaxSpeed = sk_detenator_energy_max_speed.GetFloat();
++		m_flTrackMinDistance = sk_detenator_energy_plr_commit_radius.GetFloat();
+ 	}
+ 
+-	m_flTrackMinDistance = sk_detenator_energy_plr_commit_radius.GetFloat();
+ 	m_flAIWarnRadius = 0.0f;
+ 	m_flAIWarnTime = 0.0f;
+ 	SetTouch( &CGrenade_Energy::EnergyTouch );
+@@ -217,17 +218,13 @@ void CGrenade_Energy::OnRestore( void )
+ 
+ inline void CGrenade_Energy::InitAssociatedEffects( void )
+ {
+-	switch ( GetDetenatorID() )
++	if ( GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE || GetDetenatorID() == DETENATOR_ELECTRIC_BALL_LARGE_2 )
+ 	{
+-	case DETENATOR_ELECTRIC_BALL_LARGE:
+-		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
+-		break;
+-	case DETENATOR_ELECTRIC_BALL_LARGE_2:
+ 		DispatchParticleEffect( "grenade_energy_trail_large", PATTACH_ABSORIGIN_FOLLOW, this );
+-		break;
+-	default:
++	}
++	else
++	{
+ 		DispatchParticleEffect( "grenade_energy_trail", PATTACH_ABSORIGIN_FOLLOW, this );
+-		break;
+ 	}
+ 
+ 	EmitSound( "npc_sounds_alien_controller.Grenade.Loop" );
+diff --git a/game/shared/bms/bms_basedetenator.cpp b/game/shared/bms/bms_basedetenator.cpp
+index 64616959e..0d345bf38 100644
+--- a/game/shared/bms/bms_basedetenator.cpp
++++ b/game/shared/bms/bms_basedetenator.cpp
+@@ -914,6 +914,13 @@ void CBlackMesaBaseDetonator::SetDamage( float flDamage )
+ 	m_flDamage = flDamage;
+ }
+ 
++CBlackMesaBaseDetonator *ToBlackMesaBaseDetonator( CBaseEntity *pEntity )
++{
++	if ( !pEntity || !pEntity->IsDetonator() )
++		return NULL;
++	return static_cast< CBlackMesaBaseDetonator * >( pEntity );
++}
++
+ float CBlackMesaBaseDetonator::GetDamage( void )
+ {
+ 	return m_flDamage;
+diff --git a/game/shared/bms/bms_basedetenator.h b/game/shared/bms/bms_basedetenator.h
+index adf95bc09..64c7357b5 100644
+--- a/game/shared/bms/bms_basedetenator.h
++++ b/game/shared/bms/bms_basedetenator.h
+@@ -198,6 +198,8 @@ protected:
+ 	CNetworkVector( m_vInitialVelocity );
+ };
+ 
++CBlackMesaBaseDetonator *ToBlackMesaBaseDetonator( CBaseEntity *pEntity );
++
+ #endif // CLIENT_DLL
+ 
+ #endif // BMS_BASEDETENATOR_H
