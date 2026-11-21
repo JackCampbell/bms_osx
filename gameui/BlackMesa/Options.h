@@ -478,10 +478,8 @@ public:
 		{
 			m_nInitial = 0;
 			SetCurrentItem( 0 );
-			return;
 		}
-
-		if ( m_Cvar1.IsValid() )
+		else if ( m_Cvar1.IsValid() )
 		{
 			int nValue1, nValue2, nValue3;
 			sscanf( pszCommand, "cvar_%i %i", &nValue1, &nValue2, &nValue3 );
