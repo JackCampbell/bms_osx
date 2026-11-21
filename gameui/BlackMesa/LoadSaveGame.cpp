@@ -839,13 +839,13 @@ LoadSaveGame::LoadSaveGame( vgui::Panel *parent, const char *panelName, WINDOW_T
 	m_bUnknown22e = true;
 	SetDeleteSelfOnClose( true );
 
-	if ( !m_bIsSaveGameDialog )
-	{
-		SetTitle( "#GameUI_Load", false );
-	}
-	else
+	if ( m_bIsSaveGameDialog )
 	{
 		SetTitle( "#GameUI_SaveAndQuit", false );
+	}
+	else if ( !m_bIsSaveGameDialog )
+	{
+		SetTitle( "#GameUI_Load", false );
 	}
 
 	m_pBtnLoad = NULL;
