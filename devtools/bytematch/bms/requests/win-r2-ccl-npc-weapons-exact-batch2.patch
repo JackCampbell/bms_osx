@@ -1,0 +1,35 @@
+diff --git a/game/client/bms/c_npc_gonarch.cpp b/game/client/bms/c_npc_gonarch.cpp
+index 6cb01a4bb..50e65c8ef 100644
+--- a/game/client/bms/c_npc_gonarch.cpp
++++ b/game/client/bms/c_npc_gonarch.cpp
+@@ -38,8 +38,8 @@ private:
+ 	bool m_bCavernBreed;
+ 	bool m_bInCavern;
+ 	newCodeLight_Point_t *m_pLight;
+-	char m_iBleedingLevel;
+-	char m_iLastBleedingLevel;
++	unsigned char m_iBleedingLevel;
++	unsigned char m_iLastBleedingLevel;
+ 	CNewParticleEffect *m_pBleedEffect;
+ };
+ 
+diff --git a/game/client/bms/c_prop_xen_int_barrel.cpp b/game/client/bms/c_prop_xen_int_barrel.cpp
+index 179cfc651..840016a00 100644
+--- a/game/client/bms/c_prop_xen_int_barrel.cpp
++++ b/game/client/bms/c_prop_xen_int_barrel.cpp
+@@ -144,13 +144,14 @@ void C_XenIntBarrel::CreateLightEffects( void )
+ 
+ 	m_pLight->m_flRange = cl_intbarrel_dlights_range.GetFloat();
+ 
++	int nShadowType = ( NewRendererUnknownd7f48() > 20 ) ? 1 : 0;
+ 	if ( m_bEnableShadows && cl_intbarrel_dlights_mode.GetInt() > 2 )
+ 	{
+ 		CodeLightEnableShadows( m_pLight );
+ 		for ( int i = 0; i < 6; i++ )
+ 		{
+ 			m_pLight->m_Faces[i].m_flParams[4] = cl_intbarrel_dlights_nearZ.GetFloat();
+-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = NewRendererUnknownd7f48() > 20;
++			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nShadowType;
+ 		}
+ 	}
+ 

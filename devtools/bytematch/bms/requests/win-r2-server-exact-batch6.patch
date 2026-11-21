@@ -1,0 +1,43 @@
+diff --git a/game/server/func_movelinear.cpp b/game/server/func_movelinear.cpp
+index f3e0c234f..0683da2c1 100644
+--- a/game/server/func_movelinear.cpp
++++ b/game/server/func_movelinear.cpp
+@@ -387,7 +387,7 @@ void CFuncMoveLinear::InputSetSpeed( inputdata_t &inputdata )
+ 		else
+ 		{
+ 			m_flSpeed = 1.0f;
+-			LinearMove( GetLocalOrigin(), 1.0f );
++			LinearMove( GetLocalOrigin(), m_flSpeed );
+ 		}
+ 	}
+ }
+diff --git a/game/server/props.cpp b/game/server/props.cpp
+index 69d34d1ef..81900a551 100644
+--- a/game/server/props.cpp
++++ b/game/server/props.cpp
+@@ -449,7 +449,11 @@ void CBreakableProp::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
+ 	}
+ 
+ 	// Frighten AIs, just in case this is an exploding thing.
++#ifdef _MSC_VER
++	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
++#else
+ 	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
++#endif
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/shared/multiplay_gamerules.cpp b/game/shared/multiplay_gamerules.cpp
+index 7d65e5242..77bf2bd34 100644
+--- a/game/shared/multiplay_gamerules.cpp
++++ b/game/shared/multiplay_gamerules.cpp
+@@ -1559,8 +1559,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
+ 
+ 	void CMultiplayRules::ChangeLevelToMap( const char *pszMap )
+ 	{
+-		m_flTimeLastMapChangeOrPlayerWasConnected = 0.0f;
+ 		g_fGameOver = true;
++		m_flTimeLastMapChangeOrPlayerWasConnected = 0.0f;
+ 		Msg( "CHANGE LEVEL: %s\n", pszMap );
+ 		engine->ChangeLevel( pszMap, NULL );
+ 		AnnounceNextlevelToClients();

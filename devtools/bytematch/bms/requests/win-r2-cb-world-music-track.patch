@@ -1,0 +1,21 @@
+diff --git a/game/server/bms/music_track.cpp b/game/server/bms/music_track.cpp
+index eebde9fe7..5147ceb7e 100644
+--- a/game/server/bms/music_track.cpp
++++ b/game/server/bms/music_track.cpp
+@@ -154,13 +154,13 @@ void CMusicTrack::InputPlay( inputdata_t &inputdata )
+ 	m_nTrackState = TRACK_PLAYING;
+ 	m_flStateEntered = gpGlobals->curtime;
+ 
+-	if ( m_hNextTrack.IsValid() )
++	if ( !m_hNextTrack.IsValid() )
+ 	{
+-		m_flStateDone = FLT_MAX;
++		m_flStateDone = gpGlobals->curtime + m_flTrackDuration;
+ 	}
+ 	else
+ 	{
+-		m_flStateDone = gpGlobals->curtime + m_flTrackDuration;
++		m_flStateDone = FLT_MAX;
+ 	}
+ }
+ 

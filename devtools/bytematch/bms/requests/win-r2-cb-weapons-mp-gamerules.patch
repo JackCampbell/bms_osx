@@ -1,0 +1,31 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index 6deee1806..77e12b796 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -882,11 +882,11 @@ void CBM_MP_GameRules::TriggerEndOfTheRoundAnnouncements( void )
+ 	for ( int i = 0; i < placements.Count(); i++ )
+ 	{
+ 		const playerPlacementScore_t &score = placements[i];
+-		if ( score.m_iPlacement >= 3 )
++		if ( score.m_iPlacement > 2 )
+ 		{
+ 			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_LOSE );
+ 		}
+-		else if ( score.m_bTied )
++		else if ( score.m_bTied == true )
+ 		{
+ 			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_DRAW );
+ 		}
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.cpp b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+index c6ce136a5..e78710bd2 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.cpp
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+@@ -111,7 +111,7 @@ const char *CBM_MP_Teamplay_GameRules::GetChatFormat( bool bTeamOnly, CBasePlaye
+ 
+ 	const char *pszFormat = NULL;
+ 
+-	if ( bTeamOnly )
++	if ( bTeamOnly == true )
+ 	{
+ 		if ( pPlayer->GetTeamNumber() == TEAM_MARINES )
+ 		{

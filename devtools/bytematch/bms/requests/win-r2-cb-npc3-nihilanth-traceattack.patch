@@ -1,0 +1,49 @@
+diff --git a/game/server/bms/npc_nihilanth.cpp b/game/server/bms/npc_nihilanth.cpp
+index 201321f31..200cded1d 100644
+--- a/game/server/bms/npc_nihilanth.cpp
++++ b/game/server/bms/npc_nihilanth.cpp
+@@ -1536,7 +1536,8 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
+ {
+ 	CTakeDamageInfo info = inputInfo;
+ 
+-	if ( ptr->hitgroup & 0x1000 )
++	bool bSpecial = ( ptr->hitgroup & 0x1000 ) != 0;
++	if ( bSpecial )
+ 	{
+ 		if ( info.GetDamageType() & ( DMG_BULLET | DMG_CLUB | DMG_BUCKSHOT ) )
+ 		{
+@@ -1549,15 +1550,15 @@ void CNPC_Nihilanth::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
+ 
+ 	if ( m_tNHState == NH_STATE_PHASE4 )
+ 	{
+-		if ( ptr->hitgroup == 10 )
++		if ( ptr->hitgroup != 10 )
+ 		{
+-			info = inputInfo;
+-			ptr->hitgroup = HITGROUP_GENERIC;
+-			DispatchParticleEffect( "nihilanth_headcrystal_hurt", info.GetDamagePosition(), vec3_angle );
++			info = CTakeDamageInfo( this, this, 0, 0 );
+ 		}
+ 		else
+ 		{
+-			info = CTakeDamageInfo( this, this, 0, 0 );
++			info = inputInfo;
++			ptr->hitgroup = HITGROUP_GENERIC;
++			DispatchParticleEffect( "nihilanth_headcrystal_hurt", info.GetDamagePosition(), vec3_angle );
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/npc_nihilanth_pylon.cpp b/game/server/bms/npc_nihilanth_pylon.cpp
+index ef3af95c9..5ff6b4c5f 100644
+--- a/game/server/bms/npc_nihilanth_pylon.cpp
++++ b/game/server/bms/npc_nihilanth_pylon.cpp
+@@ -134,7 +134,8 @@ void CNPC_NihilanthPylon::TraceAttack( const CTakeDamageInfo &inputInfo, const V
+ {
+ 	CTakeDamageInfo info = inputInfo;
+ 
+-	if ( ptr->hitgroup & 0x1000 )
++	bool bSpecial = ( ptr->hitgroup & 0x1000 ) != 0;
++	if ( bSpecial )
+ 	{
+ 		info = CTakeDamageInfo( this, this, 0, DMG_GENERIC );
+ 	}

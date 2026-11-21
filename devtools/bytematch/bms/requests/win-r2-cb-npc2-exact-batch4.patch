@@ -1,0 +1,143 @@
+diff --git a/game/server/bms/npc_human_assassin.cpp b/game/server/bms/npc_human_assassin.cpp
+index 12f4ca3ec..a1862a1d6 100644
+--- a/game/server/bms/npc_human_assassin.cpp
++++ b/game/server/bms/npc_human_assassin.cpp
+@@ -476,7 +476,7 @@ Vector CNPC_Human_Assassin::Weapon_ShootPosition()
+ int CNPC_Human_Assassin::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ {
+ 	float flDecloakTime = sk_human_assassin_decloak_damage.GetFloat();
+-	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
++	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
+ 	{
+ 		EntityMessageBegin( this, true );
+ 			WRITE_BYTE( 1 );
+@@ -642,7 +642,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
+ 			BaseClass::StartTask( pTask );
+ 
+ 			float flDecloakTime = sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration( GetModelPtr(), GetSequence() );
+-			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
++			if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
+ 			{
+ 				EntityMessageBegin( this, true );
+ 					WRITE_BYTE( 0 );
+@@ -880,7 +880,7 @@ float CNPC_Human_Assassin::GetJumpGravity() const
+ void CNPC_Human_Assassin::OnRangeAttack1()
+ {
+ 	float flDecloakTime = sk_human_assassin_decloak_shoot.GetFloat();
+-	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
++	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
+ 	{
+ 		EntityMessageBegin( this, true );
+ 			WRITE_BYTE( 1 );
+diff --git a/game/server/bms/npc_nihi_portals.cpp b/game/server/bms/npc_nihi_portals.cpp
+index 8355e2a36..7c7c20323 100644
+--- a/game/server/bms/npc_nihi_portals.cpp
++++ b/game/server/bms/npc_nihi_portals.cpp
+@@ -107,15 +107,16 @@ Class_T CNihiPortalsBase::Classify( void )
+ //-----------------------------------------------------------------------------
+ void CNihiPortalsBase::MyThinkSleep( void )
+ {
+-	if ( gpGlobals->curtime <= m_fTimeToActivate )
++	if ( gpGlobals->curtime > m_fTimeToActivate )
++	{
++		m_fTimeToDie = gpGlobals->curtime + m_fTimeToDie;
++		SetThink( &CNihiPortalsBase::MyThink );
++		SetNextThink( gpGlobals->curtime );
++	}
++	else
+ 	{
+ 		SetNextThink( gpGlobals->curtime + 0.1f );
+-		return;
+ 	}
+-
+-	m_fTimeToDie = gpGlobals->curtime + m_fTimeToDie;
+-	SetThink( &CNihiPortalsBase::MyThink );
+-	SetNextThink( gpGlobals->curtime );
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_xort.cpp b/game/server/bms/npc_xort.cpp
+index bcf1b90ad..caf2adc89 100644
+--- a/game/server/bms/npc_xort.cpp
++++ b/game/server/bms/npc_xort.cpp
+@@ -1271,7 +1271,7 @@ CAI_Hint *CNPC_Xort::FindFearNode( float flRadius )
+ 	hintCriteria.SetFlag( 0 );
+ 	hintCriteria.AddIncludePosition( GetAbsOrigin(), flRadius );
+ 
+-	if ( m_szFearNodeGrpName != NULL_STRING && strlen( STRING( m_szFearNodeGrpName ) ) > 1 )
++	if ( strlen( STRING( m_szFearNodeGrpName ) ) > 1 )
+ 	{
+ 		hintCriteria.SetGroup( m_szFearNodeGrpName );
+ 	}
+@@ -2336,8 +2336,9 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
+ 			if ( pHurt->IsPlayer() )
+ 				pHurt->ViewPunch( UTIL_QAngleFromConVar( ( nEvent == AE_VORTIGAUNT_CLAW_LEFT ) ? sk_alien_slave_viewpunch_claw_left : sk_alien_slave_viewpunch_claw_right ) );
+ 		}
++		return;
+ 	}
+-	else if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
++	if ( nEvent == AE_VORTIGAUNT_ZAP_POWERUP )
+ 	{
+ 		m_flPlaybackRate = 1.0f;
+ 
+@@ -2355,21 +2356,25 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
+ 			CPASAttenuationFilter filter( this );
+ 			EmitSound( filter, entindex(), ep );
+ 		}
++		return;
+ 	}
+-	else if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
++	if ( nEvent == AE_VORTIGAUNT_ZAP_SHOOT )
+ 	{
+ 		StopLoopingSounds();
+ 		ZapBeam();
++		return;
+ 	}
+-	else if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
++	if ( nEvent == AE_VORTIGAUNT_ZAP_DONE )
+ 	{
+ 		StopLoopingSounds();
++		return;
+ 	}
+-	else if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
++	if ( nEvent == AE_VORTIGAUNT_SWING_SOUND )
+ 	{
+ 		EmitSound( "NPC_Vortigaunt.Swing" );
++		return;
+ 	}
+-	else if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
++	if ( nEvent == AE_VORTIGAUNT_SHOOT_SOUNDSTART )
+ 	{
+ 		CSoundParameters params;
+ 		if ( GetParametersForSound( "NPC_Vortigaunt.StartShootLoop", params, NULL ) )
+@@ -2380,16 +2385,19 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
+ 			CPASAttenuationFilter filter( this );
+ 			EmitSound( filter, entindex(), ep );
+ 		}
++		return;
+ 	}
+-	else if ( nEvent == AE_NPC_LEFTFOOT )
++	if ( nEvent == AE_NPC_LEFTFOOT )
+ 	{
+ 		EmitSound( "NPC_Vortigaunt.FootstepLeft", pEvent->eventtime );
++		return;
+ 	}
+-	else if ( nEvent == AE_NPC_RIGHTFOOT )
++	if ( nEvent == AE_NPC_RIGHTFOOT )
+ 	{
+ 		EmitSound( "NPC_Vortigaunt.FootstepRight", pEvent->eventtime );
++		return;
+ 	}
+-	else if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
++	if ( nEvent == AE_VORTIGAUNT_START_DISPEL )
+ 	{
+ 		CSoundParameters params;
+ 		if ( GetParametersForSound( "NPC_Vortigaunt.DispelImpact", params, NULL ) )
+@@ -2399,6 +2407,7 @@ void CNPC_Xort::HandleAnimEvent( animevent_t *pEvent )
+ 			ep.m_nChannel = CHAN_BODY;
+ 			EmitSound( filter, entindex(), ep );
+ 		}
++		return;
+ 	}
+ 	else if ( nEvent == AE_VORTIGAUNT_ACCEL_DISPEL || nEvent == AE_VORTIGAUNT_START_HEAL_GLOW )
+ 	{

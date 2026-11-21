@@ -1,0 +1,76 @@
+diff --git a/game/server/bms/npc_alien_controller.cpp b/game/server/bms/npc_alien_controller.cpp
+index 09aaf6209..1c2b12e83 100644
+--- a/game/server/bms/npc_alien_controller.cpp
++++ b/game/server/bms/npc_alien_controller.cpp
+@@ -1104,15 +1104,17 @@ bool CNPC_AlienController::CreateBehaviors()
+ 
+ IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
+ {
+-	if ( !pObject )
+-		return SIM_NOTHING;
++	if ( pObject )
++	{
++		linear.Init();
++		linear.z = sv_gravity.GetFloat();
+ 
+-	linear.Init();
+-	linear.z = sv_gravity.GetFloat();
++		angular += RandomAngularImpulse( -300, 300 );
+ 
+-	angular += RandomAngularImpulse( -300, 300 );
++		return SIM_GLOBAL_ACCELERATION;
++	}
+ 
+-	return SIM_GLOBAL_ACCELERATION;
++	return SIM_NOTHING;
+ }
+ 
+ void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )
+diff --git a/game/server/bms/npc_apache.cpp b/game/server/bms/npc_apache.cpp
+index 8bbf7d5f3..ba48e6525 100644
+--- a/game/server/bms/npc_apache.cpp
++++ b/game/server/bms/npc_apache.cpp
+@@ -201,7 +201,7 @@ bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int con
+ 		}
+ 	}
+ 
+-	if ( pEnt->IsPlayer() )
++	if ( pEnt->IsPlayer() == true )
+ 		return true;
+ 
+ 	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
+diff --git a/game/server/bms/npc_bullsquid.cpp b/game/server/bms/npc_bullsquid.cpp
+index 41174b01a..9b2f78cda 100644
+--- a/game/server/bms/npc_bullsquid.cpp
++++ b/game/server/bms/npc_bullsquid.cpp
+@@ -438,19 +438,21 @@ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
+ 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
+ 		return COND_NONE;
+ 
+-	if ( RandomInt( 0, 2 ) != 0 )
+-		return COND_NONE;
+-
+-	if ( a1 > sk_bullsquid_whip_range.GetFloat() * 0.5f )
++	if ( RandomInt( 0, 2 ) == 0 )
+ 	{
+-		if ( a1 > sk_bullsquid_whip_range.GetFloat() )
+-			return COND_NONE;
++		if ( a1 > sk_bullsquid_whip_range.GetFloat() * 0.5f )
++		{
++			if ( a1 > sk_bullsquid_whip_range.GetFloat() )
++				return COND_NONE;
+ 
+-		if ( a0 < 0.7 )
+-			return COND_NONE;
++			if ( a0 < 0.7 )
++				return COND_NONE;
++		}
++
++		return COND_CAN_MELEE_ATTACK1;
+ 	}
+ 
+-	return COND_CAN_MELEE_ATTACK1;
++	return COND_NONE;
+ }
+ 
+ int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )

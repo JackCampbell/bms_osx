@@ -1,0 +1,49 @@
+diff --git a/game/shared/bms/bm_healthcharger.cpp b/game/shared/bms/bm_healthcharger.cpp
+index 8fd04e2ce..41167df79 100644
+--- a/game/shared/bms/bm_healthcharger.cpp
++++ b/game/shared/bms/bm_healthcharger.cpp
+@@ -63,7 +63,7 @@ bool CItem_HealthCharger::ChargeEntity( CBaseEntity *pEntity )
+ 	CBasePlayer *pPlayer = ToBasePlayer( pEntity );
+ 	if ( pPlayer && pPlayer->GetHealth() < pPlayer->GetMaxHealth() )
+ 	{
+-		float flAmount = m_flChargeRate * 0.5f * sk_charger_health_rate.GetFloat();
++		float flAmount = sk_charger_health_rate.GetFloat() * m_flChargeRate * 0.5f;
+ 		ChargeDecrement( flAmount );
+ 
+ 		m_flPartialCharge += flAmount;
+diff --git a/game/shared/bms/bms_basedetenator.cpp b/game/shared/bms/bms_basedetenator.cpp
+index fe258cc77..0592c7aca 100644
+--- a/game/shared/bms/bms_basedetenator.cpp
++++ b/game/shared/bms/bms_basedetenator.cpp
+@@ -292,7 +292,9 @@ void CBlackMesaBaseDetonator::Detonate( void )
+ 
+ 	if ( m_flShakeAmplitude )
+ 	{
+-		UTIL_ScreenShake( GetAbsOrigin(), m_flShakeAmplitude, 150.0, 1.0, m_flShakeRadius, SHAKE_START );
++		float flRad = m_flShakeRadius;
++		float flAmp = m_flShakeAmplitude;
++		UTIL_ScreenShake( GetAbsOrigin(), flAmp, 150.0f, 1.0f, flRad, SHAKE_START );
+ 	}
+ }
+ 
+diff --git a/game/shared/bms/prop_xen_pushpad.cpp b/game/shared/bms/prop_xen_pushpad.cpp
+index 3c6c59f40..bb3dc74f5 100644
+--- a/game/shared/bms/prop_xen_pushpad.cpp
++++ b/game/shared/bms/prop_xen_pushpad.cpp
+@@ -129,13 +129,13 @@ void CPropXenPushPad::Spawn( void )
+ 	{
+ 		if ( g_pGameRules->IsMultiplayer() )
+ 		{
+-			if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
++			if ( FClassnameIs( pTarget, "info_target" ) && !( pTarget->GetEFlags() & EFL_FORCE_CHECK_TRANSMIT ) )
+ 			{
+ 				pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
+ 
+ 				const char *pszName = STRING( GetEntityName() );
+-				const char *pszTargetName = STRING( pTarget->GetEntityName() );
+-				Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
++				const char *pszTargetName = pTarget->GetEntityName().ToCStr();
++				Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", ( pszName && pszName[0] ) ? pszName : GetClassname(), ( pszTargetName && pszTargetName[0] ) ? pszTargetName : "unknown" );
+ 			}
+ 		}
+ 	}
