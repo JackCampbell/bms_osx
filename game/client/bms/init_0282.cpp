@@ -260,8 +260,6 @@ void CBlackMesaScoreboardDialog::OnThink()
 	}
 }
 
-static inline int CheckScoreboardVisibleNeg( bool bVis );
-
 void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 {
 	if ( !m_hRowFont )
@@ -269,7 +267,7 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 
 	if ( bShow )
 	{
-		if ( CheckScoreboardVisibleNeg( BaseClass::IsVisible() ) < 0 )
+		if ( BaseClass::IsVisible() )
 			return;
 
 		Reset();
@@ -290,11 +288,6 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 	}
 }
 
-static inline int CheckScoreboardVisibleNeg( bool bVis )
-{
-	return bVis ? -1 : 0;
-}
-
 void CBlackMesaScoreboardDialog::ScrollToLocalPlayer()
 {
 	int listTall = m_pPlayerList->GetTall();
@@ -305,26 +298,14 @@ void CBlackMesaScoreboardDialog::ScrollToLocalPlayer()
 	m_iScrollOffset = clamp( m_iLocalPlayerY - ( listTall - BmsUI_YRes( 32 ) ) / 2, 0, m_iContentTall - listTall );
 }
 
-static inline int CheckWheelScrollNeg( bool bCanScroll );
-
 bool CBlackMesaScoreboardDialog::OnMouseWheel( int delta )
 {
-	int contentTall = m_iContentTall;
-	int listTall = m_pPlayerList->GetTall();
-	if ( !IsVisible() )
-		return false;
-
-	int maxScroll = contentTall - listTall;
-	if ( CheckWheelScrollNeg( maxScroll > 0 ) < 0 )
+	int maxScroll = m_iContentTall - m_pPlayerList->GetTall();
+	if ( !IsVisible() || maxScroll <= 0 )
 		return false;
 
 	m_iScrollOffset = clamp( m_iScrollOffset - BmsUI_YRes( 32 ) * delta * 3, 0, maxScroll );
 	return true;
-}
-
-static inline int CheckWheelScrollNeg( bool bCanScroll )
-{
-	return bCanScroll ? 0 : -1;
 }
 
 void CBlackMesaScoreboardDialog::GetColumns( int wide, ScoreboardColumns_t &cols )
@@ -598,12 +579,10 @@ void CBlackMesaScoreboardDialog::PaintScrollBar()
 	}
 }
 
-static inline int CheckPthNeg( bool b );
-
 int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, int wide, ScoreboardColumns_t &cols )
 {
 	int headerTall = BmsUI_YRes( 54 );
-	if ( !bPaint || CheckPthNeg( y + headerTall >= 0 ) < 0 || y > m_pPlayerList->GetTall() )
+	if ( !bPaint || y + headerTall < 0 || y > m_pPlayerList->GetTall() )
 		return headerTall;
 
 	IGameResources *gr = GameResources();
@@ -1015,8 +994,6 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 
 	return rowTall;
 }
-
-static inline int CheckPthNeg( bool b ) { return b ? 0 : -1; }
 
 int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )
 {
