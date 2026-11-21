@@ -1,0 +1,117 @@
+diff --git a/game/server/bms/npc_gargantua.cpp b/game/server/bms/npc_gargantua.cpp
+index f023d1e4f..1891c45c6 100644
+--- a/game/server/bms/npc_gargantua.cpp
++++ b/game/server/bms/npc_gargantua.cpp
+@@ -504,27 +504,25 @@ int CNPC_Gargantua::SelectSchedule()
+ 
+ int CNPC_Gargantua::SelectFailSchedule( int a0, int a1, int a2 )
+ {
+-	if ( a2 != FAIL_NO_ROUTE )
+-	{
+-		if ( a0 == SCHED_CHASE_ENEMY )
+-			return SCHED_ESTABLISH_LINE_OF_FIRE;
++	if ( a2 == FAIL_NO_ROUTE )
++		return SCHED_ESTABLISH_LINE_OF_FIRE;
+ 
+-		if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
+-		{
+-			CBaseEntity *pEnemy = GetEnemy();
+-			if ( pEnemy )
+-			{
+-				RememberUnreachable( pEnemy );
+-			}
++	if ( a0 == SCHED_CHASE_ENEMY )
++		return SCHED_ESTABLISH_LINE_OF_FIRE;
+ 
+-			if ( BehaviorSelectSchedule() )
+-				return BaseClass::SelectSchedule();
++	if ( a0 == SCHED_ESTABLISH_LINE_OF_FIRE )
++	{
++		CBaseEntity *pEnemy = GetEnemy();
++		if ( pEnemy )
++		{
++			RememberUnreachable( pEnemy );
+ 		}
+ 
+-		return BaseClass::SelectFailSchedule( a0, a1, a2 );
++		if ( BehaviorSelectSchedule() )
++			return BaseClass::SelectSchedule();
+ 	}
+ 
+-	return SCHED_ESTABLISH_LINE_OF_FIRE;
++	return BaseClass::SelectFailSchedule( a0, a1, a2 );
+ }
+ 
+ int CNPC_Gargantua::TranslateSchedule( int a0 )
+diff --git a/game/server/bms/npc_snark.cpp b/game/server/bms/npc_snark.cpp
+index 6e8a9e288..006578d51 100644
+--- a/game/server/bms/npc_snark.cpp
++++ b/game/server/bms/npc_snark.cpp
+@@ -106,13 +106,12 @@ void CNPC_Snark::Spawn( void )
+ 	SetBloodColor( BLOOD_COLOR_GREEN );
+ 	SetHealth( 1 );
+ 
+-	float flLifeTime = m_fLifeTime;
+-	if ( flLifeTime <= 0.1 )
++	if ( m_fLifeTime <= 0.1 )
+ 	{
+-		flLifeTime = sk_weapon_snark_lifetime.GetFloat();
+-		m_fLifeTime = flLifeTime;
++		m_fLifeTime = sk_weapon_snark_lifetime.GetFloat();
+ 	}
+ 
++	float flLifeTime = m_fLifeTime;
+ 	SetContextThink( &CNPC_Snark::SnarkPreExplode, gpGlobals->curtime + flLifeTime, "SnarkPreExplode" );
+ 	SetContextThink( &CNPC_Snark::SnarkExplode, gpGlobals->curtime + flLifeTime + 0.5f, "SnarkExplode" );
+ 
+@@ -123,7 +122,10 @@ void CNPC_Snark::Spawn( void )
+ 
+ 	CollisionProp()->SetSolid( SOLID_BBOX );
+ 	SetCollisionGroup( BMSCOLLISION_GROUP_PROJECTILE );
+-	CollisionProp()->UseTriggerBounds( true, 120.0f );
++	if ( CollisionProp() )
++	{
++		CollisionProp()->UseTriggerBounds( true, 120.0f );
++	}
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_vehicle_lav.cpp b/game/server/bms/npc_vehicle_lav.cpp
+index 6736f6196..0e3fa75fd 100644
+--- a/game/server/bms/npc_vehicle_lav.cpp
++++ b/game/server/bms/npc_vehicle_lav.cpp
+@@ -325,7 +325,7 @@ bool CNPC_Lav::IsValidEnemy( CBaseEntity *pEnemy )
+ 	if ( pEnemy->IsAlive() && FClassnameIs( pEnemy, "grenade_rpg" ) )
+ 		return true;
+ 
+-	if ( GetEnemy() && pEnemy != GetEnemy() && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
++	if ( GetEnemy() && GetEnemy() != pEnemy && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
+ 		return false;
+ 
+ 	return BaseClass::IsValidEnemy( pEnemy );
+diff --git a/game/server/bms/npc_xen_grunt.cpp b/game/server/bms/npc_xen_grunt.cpp
+index c9ab06616..b378ba372 100644
+--- a/game/server/bms/npc_xen_grunt.cpp
++++ b/game/server/bms/npc_xen_grunt.cpp
+@@ -454,7 +454,7 @@ int CNPC_XenGrunt::RangeAttack1Conditions( float flDot, float flDist )
+ 	if ( flDot < flConeAngle )
+ 		return COND_NOT_FACING_ATTACK;
+ 
+-	if ( GetShotRegulator()->IsInRestInterval() )
++	if ( GetShotRegulator() && GetShotRegulator()->IsInRestInterval() )
+ 		return COND_NONE;
+ 
+ 	return COND_CAN_RANGE_ATTACK1;
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index 1a5af9ec5..7ddace3d0 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -742,7 +742,7 @@ void CNPC_Xontroller::TelekinesisDelayTerminate( void )
+ 
+ 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+ 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
+-	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
++	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+ 
+ 	if ( IsValidLayer( iLayer ) )
+ 	{

@@ -1,0 +1,91 @@
+diff --git a/game/server/bms/npc_nihi_Shield.cpp b/game/server/bms/npc_nihi_Shield.cpp
+index 748268df0..a6d757510 100644
+--- a/game/server/bms/npc_nihi_Shield.cpp
++++ b/game/server/bms/npc_nihi_Shield.cpp
+@@ -512,10 +512,7 @@ CNihilanth_Shield_Front::CNihilanth_Shield_Front()
+ 	m_tShieldColorFire.SetA( 255 );
+ 	m_bPrepToFire = false;
+ 	m_fPrepToFireRadius = 0.0f;
+-	m_fTimeToDie[0] = 0.0f;
+-	m_fTimeToDie[1] = 0.0f;
+-	m_fTimeToDie[2] = 0.0f;
+-	m_fTimeToDie[3] = 0.0f;
++	V_memset( m_fTimeToDie, 0, sizeof( m_fTimeToDie ) );
+ 	V_memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
+ 	V_memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
+ 	V_memset( &m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
+@@ -591,7 +588,7 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
+ 	if ( m_pEnemy )
+ 	{
+ 		QAngle angCurrent = GetAbsAngles();
+-		CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
++		CBaseEntity *pCenter = ( m_pGaurdedEntity == NULL ) ? this : (CBaseEntity *)m_pGaurdedEntity;
+ 
+ 		Vector vecToEnemy;
+ 		VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
+@@ -609,14 +606,10 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
+ 			float flDist = vecFacing.Length();
+ 			VectorNormalize( vecFacing );
+ 
+-			float flStep = sk_nihi_vs_move_speed_x.GetFloat();
+-			if ( flDist <= flStep )
+-			{
+-				flStep = flDist;
+-			}
++			float flStep = std::min( flDist, sk_nihi_vs_move_speed_x.GetFloat() );
+ 
+ 			vecFacing = vecFacing * flStep + vecCurrent;
+-			vecFacing = vecFacing.Normalized();
++			VectorNormalize( vecFacing );
+ 			VectorAngles( vecFacing, angFacing );
+ 		}
+ 		else
+diff --git a/game/server/bms/npc_nihilanth.cpp b/game/server/bms/npc_nihilanth.cpp
+index b1dde8ec1..0a6c8b78a 100644
+--- a/game/server/bms/npc_nihilanth.cpp
++++ b/game/server/bms/npc_nihilanth.cpp
+@@ -2078,15 +2078,15 @@ bool CNPC_Nihilanth::IsThereAPylonWithOkCrystals( void )
+ 
+ bool CNPC_Nihilanth::HealingEnd( void )
+ {
++	bool bClosed = false;
+ 	m_bHealing = false;
+ 
+-	bool bClosed = false;
+ 	for ( int i = 0; i < m_listPylons.Count(); i++ )
+ 	{
+ 		if ( m_listPylons[i] )
+ 		{
+-			m_listPylons[i]->CloseCrystal();
+ 			bClosed = true;
++			m_listPylons[i]->CloseCrystal();
+ 		}
+ 	}
+ 
+@@ -2292,8 +2292,8 @@ bool CNPC_Nihilanth::HealingEnter( void )
+ 	{
+ 		if ( m_listPylons[i] )
+ 		{
+-			m_listPylons[i]->OpenCrystal();
+ 			bOpened = true;
++			m_listPylons[i]->OpenCrystal();
+ 		}
+ 	}
+ 
+@@ -4557,10 +4557,14 @@ void CNPC_Nihilanth::LaunchShockwave( void )
+ 	float flBaseZ = vecPos.z;
+ 	vecPos.z = GetAbsOrigin().z;
+ 	tempParams.numShockwaves = sk_nihi_shockwave_wave_count.GetInt();
+-	float flOffset = ( m_tNHState == NH_STATE_PHASE4 ) ? sk_nihi_shockwave_offset_p4.GetFloat() : sk_nihi_shockwave_offset.GetFloat();
++	float flOffset;
++	if ( m_tNHState == NH_STATE_PHASE4 )
++		flOffset = sk_nihi_shockwave_offset_p4.GetFloat();
++	else
++		flOffset = sk_nihi_shockwave_offset.GetFloat();
++	vecPos.z = flOffset + flBaseZ;
+ 	tempParams.m_bNotifyNihi = true;
+ 	tempParams.m_nAttackType = NIHI_WT_SHOCKWAVE;
+-	vecPos.z = flOffset + flBaseZ;
+ 	CNihiBallz::Shoot( this, vecPos, tempParams );
+ 
+ 	if ( m_tNHState == NH_STATE_PHASE3 && m_bFirstShockwave )

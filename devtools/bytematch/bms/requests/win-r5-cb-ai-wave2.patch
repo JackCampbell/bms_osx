@@ -1,0 +1,160 @@
+diff --git a/game/server/bms/ai_basemarine.cpp b/game/server/bms/ai_basemarine.cpp
+index d4d868d78..7c373c726 100644
+--- a/game/server/bms/ai_basemarine.cpp
++++ b/game/server/bms/ai_basemarine.cpp
+@@ -530,7 +530,7 @@ void CAI_BaseMarine::SetCondition( int iCondition )
+ 	if ( m_flNextCareAboutIncomingDangerTime > gpGlobals->curtime && iCondition == COND_HEAR_DANGER )
+ 		return;
+ 
+-	if ( ( iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 || iCondition == COND_LIGHT_DAMAGE ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
++	if ( ( iCondition == COND_LIGHT_DAMAGE || iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
+ 	{
+ 		if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS ) ||
+ 			 IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS ) ||
+diff --git a/game/server/bms/ai_behavior_eat.cpp b/game/server/bms/ai_behavior_eat.cpp
+index 842e8b89b..2411dd224 100644
+--- a/game/server/bms/ai_behavior_eat.cpp
++++ b/game/server/bms/ai_behavior_eat.cpp
+@@ -253,12 +253,12 @@ void CAI_EatBehavior::CheckForCorpses( void )
+ //-----------------------------------------------------------------------------
+ bool CAI_EatBehavior::CanSelectSchedule( void )
+ {
+-	if ( GetOuter()->IsInterruptable() )
+-	{
+-		CheckForCorpses();
+-		if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
+-			return true;
+-	}
++	if ( !GetOuter()->IsInterruptable() )
++		return false;
++
++	CheckForCorpses();
++	if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
++		return true;
+ 
+ 	return false;
+ }
+diff --git a/game/server/bms/ai_behavior_force_leap.cpp b/game/server/bms/ai_behavior_force_leap.cpp
+index c2cbea350..bd748f046 100644
+--- a/game/server/bms/ai_behavior_force_leap.cpp
++++ b/game/server/bms/ai_behavior_force_leap.cpp
+@@ -36,7 +36,7 @@ void CAI_ForceLeapBehavior::BuildScheduleTestBits( void )
+ //-----------------------------------------------------------------------------
+ bool CAI_ForceLeapBehavior::IsInterruptable( void )
+ {
+-	if ( this == GetOuter()->GetRunningBehavior() )
++	if ( GetOuter()->GetRunningBehavior() == this )
+ 		return false;
+ 
+ 	return BaseClass::IsInterruptable();
+diff --git a/game/server/bms/ai_behaviortreehost.h b/game/server/bms/ai_behaviortreehost.h
+index 835363f0c..43fadc914 100644
+--- a/game/server/bms/ai_behaviortreehost.h
++++ b/game/server/bms/ai_behaviortreehost.h
+@@ -1036,8 +1036,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyVal
+ 		m_pScriptBehaviorTreeNode = NULL;
+ 	}
+ 
+-	CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = new CBehaviorTreeNodeNPCRootBase<ThisClass>;
+-	pRoot->SetOuter( this );
++	CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = new CBehaviorTreeNodeNPCRootBase<ThisClass>( this );
+ 	m_pScriptBehaviorTreeNode = pRoot;
+ 	pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+ 
+@@ -1048,9 +1047,8 @@ void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyVal
+ 	if ( pSchedule )
+ 	{
+ 		CAI_ClassScheduleIdSpace *pIdSpace = this->GetClassScheduleIdSpace();
+-		int iSchedule = pSchedule->GetId();
+-		if ( !AI_IdIsLocal( iSchedule ) )
+-			iSchedule = pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iSchedule ) : AI_RemapFromGlobal( iSchedule );
++		int iGlobal = pSchedule->GetId();
++		int iSchedule = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ScheduleGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
+ 
+ 		if ( iSchedule != SCHED_IDLE_WALK )
+ 			this->SetSchedule( SCHED_IDLE_STAND );
+diff --git a/game/server/bms/ai_bot_attack.cpp b/game/server/bms/ai_bot_attack.cpp
+index fea0ed4ca..276bdd905 100644
+--- a/game/server/bms/ai_bot_attack.cpp
++++ b/game/server/bms/ai_bot_attack.cpp
+@@ -21,14 +21,17 @@ ActionResult< CBotAI > CBotAttack::OnStart( CBotAI *me, Action< CBotAI > *priorA
+ //-----------------------------------------------------------------------------
+ bool CBotAttack::IsPossible( CBotAI *me )
+ {
+-	if ( me->IsMeleeAttacking() )
+-		return false;
+-
+-	const CKnownEntity *threat = me->GetVisionInterface()->GetPrimaryKnownThreat();
+-	if ( threat == NULL || threat->IsObsolete() || !me->GetIntentionInterface()->ShouldAttack( me, threat ) )
+-		return false;
++	if ( !me->IsMeleeAttacking() )
++	{
++		const CKnownEntity *threat = me->GetVisionInterface()->GetPrimaryKnownThreat();
++		if ( threat != NULL && !threat->IsObsolete() && me->GetIntentionInterface()->ShouldAttack( me, threat ) )
++		{
++			if ( me->IsRangeLessThan( threat->GetEntity()->GetAbsOrigin(), me->GetDesiredEngageRange() ) )
++				return true;
++		}
++	}
+ 
+-	return me->IsRangeLessThan( threat->GetEntity()->GetAbsOrigin(), me->GetDesiredEngageRange() );
++	return false;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_alien_slave.cpp b/game/server/bms/npc_alien_slave.cpp
+index 5e3121f04..b771034ee 100644
+--- a/game/server/bms/npc_alien_slave.cpp
++++ b/game/server/bms/npc_alien_slave.cpp
+@@ -213,34 +213,30 @@ bool CNPC_AlienSlave::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandle
+ 	if ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY )
+ 		return false;
+ 
+-	if ( pEntity->m_takedamage != DAMAGE_YES )
+-		return true;
+-
+-	if ( pEntity->IsPlayer() )
+-		return true;
+-
+-	if ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE )
++	if ( pEntity->m_takedamage == DAMAGE_YES && !pEntity->IsPlayer() )
+ 	{
+-		if ( !FClassnameIs( pEntity, "func_breakable_surf" ) )
+-			return true;
+-	}
++		if ( ( pEntity->IsNPC() && pEntity->Classify() == CLASS_BULLSEYE ) || FClassnameIs( pEntity, "func_breakable_surf" ) )
++		{
++			if ( m_bDamageGlass )
++			{
++				trace_t tr;
++				UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
+ 
+-	if ( m_bDamageGlass )
+-	{
+-		trace_t tr;
+-		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
++				if ( !tr.DidHit() )
++					return false;
+ 
+-		if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+-			return false;
++				if ( tr.m_pEnt != pEntity )
++					return false;
+ 
+-		if ( tr.m_pEnt != pEntity )
+-			return false;
++				CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
++				RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
++			}
+ 
+-		CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
+-		RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
++			return false;
++		}
+ 	}
+ 
+-	return false;
++	return true;
+ }
+ 
+ void CNPC_AlienSlave::StopLoopingSounds()

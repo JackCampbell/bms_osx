@@ -1,0 +1,26 @@
+diff --git a/game/server/bms/npc_alien_grunt.cpp b/game/server/bms/npc_alien_grunt.cpp
+index 4393f1457..ea111970c 100644
+--- a/game/server/bms/npc_alien_grunt.cpp
++++ b/game/server/bms/npc_alien_grunt.cpp
+@@ -390,7 +390,7 @@ int CNPC_AlienGrunt::RangeAttack1Conditions( float flDot, float flDist )
+ 	if ( flDot < 0.8660254f )
+ 		return COND_NOT_FACING_ATTACK;
+ 
+-	if ( GetShotRegulator()->IsInRestInterval() )
++	if ( GetShotRegulator() && GetShotRegulator()->IsInRestInterval() )
+ 		return COND_NONE;
+ 
+ 	return COND_CAN_RANGE_ATTACK1;
+diff --git a/game/server/bms/npc_ichthyosaur.cpp b/game/server/bms/npc_ichthyosaur.cpp
+index d2acd07cd..b2731cae3 100644
+--- a/game/server/bms/npc_ichthyosaur.cpp
++++ b/game/server/bms/npc_ichthyosaur.cpp
+@@ -103,7 +103,7 @@ void CNPC_Ichthyosaur::Spawn()
+ 
+ 	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
+ 
+-	SetNextAttack( gpGlobals->curtime );
++	m_flNextAttack = gpGlobals->curtime;
+ 
+ 	NPCInit();
+ 
