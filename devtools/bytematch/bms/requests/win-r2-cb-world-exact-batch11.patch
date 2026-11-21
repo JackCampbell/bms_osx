@@ -1,0 +1,84 @@
+# Owner: bms-cb-world-r2 (server.dll +6,453 B strict exact: CNewLightSpot::ThinkLight 2,637 B + OnNewLightSelectedFromPicker 810 B + CBlackMesaPlayer::Spawn 1,601 B + CBotAIBody::Update 1,405 B)
+diff --git a/game/server/bms/BotAIBody.cpp b/game/server/bms/BotAIBody.cpp
+index 25b724843..b0de5e292 100644
+--- a/game/server/bms/BotAIBody.cpp
++++ b/game/server/bms/BotAIBody.cpp
+@@ -220,7 +220,8 @@ void CBotAIBody::Update( void )
+ 		QAngle angAngles;
+ 		if ( m_pBot->GetIntervalMovement( flInterval, bFinished, vecPos, angAngles ) )
+ 		{
+-			Vector vecVelocity = ( vecPos - m_pBot->GetAbsOrigin() ) / flInterval;
++			Vector vecOrigin = m_pBot->GetAbsOrigin();
++			Vector vecVelocity = ( vecPos - vecOrigin ) / flInterval;
+ 
+ 			if ( !HasActivityType( MOTION_CONTROLLED_XY ) )
+ 			{
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 62bdf28b1..92a8a882c 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -4069,9 +4069,10 @@ void CBlackMesaPlayer::Spawn(  )
+ 	RemoveAllScenesInvolvingActor( this );
+ 	ClearExpression();
+ 
+-	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
++	if ( !IsObserver() )
+ 	{
+-		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * GetModelScale() * GetModelScale() );
++		float flScale = GetModelScale();
++		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * flScale * flScale );
+ 	}
+ 
+ 	if ( g_pGameRules->IsMultiplayer() )
+@@ -4092,7 +4093,11 @@ void CBlackMesaPlayer::Spawn(  )
+ 	if ( GetTeamNumber() != TEAM_SPECTATOR )
+ 	{
+ 		RemoveEffects( EF_NODRAW );
+-		DestroyRagdoll();
++		CBaseEntity *pRagdoll = m_hRagdoll.Get();
++		if ( pRagdoll )
++		{
++			UTIL_Remove( pRagdoll );
++		}
+ 	}
+ 
+ 	if ( g_pGameRules->IsMultiplayer() )
+diff --git a/game/server/newlights.cpp b/game/server/newlights.cpp
+index 37caf3ce4..8bdabfc97 100644
+--- a/game/server/newlights.cpp
++++ b/game/server/newlights.cpp
+@@ -1369,8 +1369,10 @@ void CNewLightSpot::OnNewLightSelectedFromPicker()
+ 	Vector vecDir;
+ 	QAngle angles( vecColor.x, vecColor.y, vecColor.z );
+ 	AngleVectors( angles, &vecDir );
+-	vecDir.NormalizeInPlace();
+-	vecDir = -vecDir;
++	VectorNormalize( vecDir );
++	vecDir.x *= -1.0f;
++	vecDir.y *= -1.0f;
++	vecDir.z *= -1.0f;
+ 	le_light_dir.SetValue( vecDir );
+ 
+ 	le_light_innerangle.SetValue( theta );
+@@ -1444,7 +1446,7 @@ void CNewLightSpot::ThinkLight()
+ 			vecDir.y = vals[1];
+ 			vecDir.z = vals[2];
+ 			vecDir.NormalizeInPlace();
+-			vecDir = -vecDir;
++			vecDir *= -1.0f;
+ 			VectorAngles( vecDir, angles );
+ 			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
+ 		}
+@@ -1454,8 +1456,10 @@ void CNewLightSpot::ThinkLight()
+ 			angles = QAngle( vals[0], vals[1], vals[2] );
+ 			Vector vecDir;
+ 			AngleVectors( angles, &vecDir );
+-			vecDir.NormalizeInPlace();
+-			vecDir = -vecDir;
++			VectorNormalize( vecDir );
++			vecDir.x *= -1.0f;
++			vecDir.y *= -1.0f;
++			vecDir.z *= -1.0f;
+ 			le_light_dir.SetValue( vecDir );
+ 		}
+ 		SetAbsAngles( angles );

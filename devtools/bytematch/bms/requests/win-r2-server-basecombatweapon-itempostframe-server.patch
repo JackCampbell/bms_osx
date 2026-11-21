@@ -1,0 +1,23 @@
+# Owner: bms-server-r2 (server.dll CBaseCombatWeapon::ItemPostFrame +1,246 B strict exact, client 909 B preserved exact; note: if Linux server_srv.so needs ShouldBlockPrimaryFire(), guard with #if !defined(CLIENT_DLL) && !defined(_MSC_VER))
+diff --git a/game/shared/basecombatweapon_shared.cpp b/game/shared/basecombatweapon_shared.cpp
+index f79be523d..509eab854 100644
+--- a/game/shared/basecombatweapon_shared.cpp
++++ b/game/shared/basecombatweapon_shared.cpp
+@@ -1703,17 +1703,6 @@ void CBaseCombatWeapon::ItemPostFrame( void )
+ 		}
+ 		else
+ 		{
+-			// FIXME: This isn't necessarily true if the weapon doesn't have a secondary fire!
+-			// For instance, the crossbow doesn't have a 'real' secondary fire, but it still 
+-			// stops the crossbow from firing on the 360 if the player chooses to hold down their
+-			// zoom button. (sjb) Orange Box 7/25/2007
+-#if !defined(CLIENT_DLL)
+-			if( !IsX360() || !ClassMatches("weapon_crossbow") )
+-			{
+-				bFired = ShouldBlockPrimaryFire();
+-			}
+-#endif
+-
+ 			SecondaryAttack();
+ 
+ 			// Secondary ammo doesn't have a reload animation
