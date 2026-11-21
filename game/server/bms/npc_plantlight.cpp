@@ -232,7 +232,24 @@ void CNPCPlantLight::Spawn( void )
 
 	BaseClass::Spawn();
 
+#ifdef _MSC_VER
+	const char *pszModel;
+	switch ( m_iPlantType )
+	{
+	case 0:
+		pszModel = PLANTLIGHT_MODEL;
+		break;
+	case PLANTLIGHT_TYPE_STALKER:
+		pszModel = PLANTLIGHT_STALKER_MODEL;
+		break;
+	default:
+		pszModel = PLANTLIGHT_MODEL;
+		break;
+	}
+	SetModel( pszModel );
+#else
 	SetModel( m_iPlantType != PLANTLIGHT_TYPE_STALKER ? PLANTLIGHT_MODEL : PLANTLIGHT_STALKER_MODEL );
+#endif
 
 	CapabilitiesClear();
 	ClearAllSchedules();

@@ -610,7 +610,14 @@ bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
 	if ( pPawn )
 	{
 		if ( pPawn->IsAlive() && pPawn->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+#ifdef _MSC_VER
+		{
+			if ( m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns )
+				return true;
+		}
+#else
 			return m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns;
+#endif
 	}
 
 	return false;
