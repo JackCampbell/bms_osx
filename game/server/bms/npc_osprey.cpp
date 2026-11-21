@@ -49,6 +49,8 @@ class CGruntList
 public:
 	DECLARE_SIMPLE_DATADESC();
 
+	CGruntList() : sTemplateData( NULL_STRING ), sTemplateName( NULL_STRING ) {}
+
 	CHandle<CAI_BaseNPC>	Entity;
 	string_t	sTemplateData;
 	string_t	sTemplateName;
