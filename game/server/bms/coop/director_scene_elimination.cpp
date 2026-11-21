@@ -48,11 +48,11 @@ void CDirectorElimnationScene::Init( KeyValues *pKeyValues )
 
 		if ( !V_stricmp( pszName, "TotalCount" ) )
 		{
-			m_nTotalCount = pSubKey->GetInt() > 0 ? pSubKey->GetInt() : 1;
+			m_nTotalCount = pSubKey->GetInt() < 1 ? 1 : pSubKey->GetInt();
 		}
 		else if ( !V_stricmp( pszName, "MaxActive" ) )
 		{
-			m_nMaxActive = pSubKey->GetInt() > 0 ? pSubKey->GetInt() : 1;
+			m_nMaxActive = pSubKey->GetInt() < 1 ? 1 : pSubKey->GetInt();
 		}
 		else if ( !V_stricmp( pszName, "SpawnRate" ) )
 		{

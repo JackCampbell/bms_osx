@@ -89,7 +89,7 @@ void CAI_BaseFlyer::StartTask( const Task_t *pTask )
 		if ( GetFlags() & FL_SWIM )
 		{
 			BaseClass::StartTask( pTask );
-			break;
+			return;
 		}
 
 		Forget( bits_MEMORY_INCOVER );

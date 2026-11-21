@@ -165,6 +165,16 @@ void CDirectorScenarioSurvival::Init( void )
 				continue;
 			}
 
+#ifdef _MSC_VER
+			const char *pszSceneId = pScene->GetString( "SceneId" );
+			if ( V_stricmp( pszSceneId, "Elimination" ) != 0 )
+			{
+				pScene->deleteThis();
+				continue;
+			}
+
+			m_Scenes.AddToTail( { 1, pSceneData->MakeCopy() } );
+#else
 			if ( !V_stricmp( pScene->GetString( "SceneId" ), "Elimination" ) )
 			{
 				m_Scenes.AddToTail( { 1, pSceneData->MakeCopy() } );
@@ -173,6 +183,7 @@ void CDirectorScenarioSurvival::Init( void )
 			{
 				pScene->deleteThis();
 			}
+#endif
 		}
 	}
 
