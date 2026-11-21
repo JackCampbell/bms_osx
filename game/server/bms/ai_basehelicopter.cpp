@@ -520,12 +520,12 @@ void CAI_BaseHelicopter::StartUp()
 
 void CAI_BaseHelicopter::CreateRandomExplosion( int nCount )
 {
-	if ( !GetModelPtr() )
-		return;
-
-	for ( int i = 0; i < Min( nCount, GetModelPtr()->numbones() ); i++ )
+	if ( GetModelPtr() )
 	{
-		CreateExplosion( false, Vector( 0, 0, 0 ) );
+		for ( int i = 0; i < std::min( GetModelPtr()->numbones(), nCount ); i++ )
+		{
+			CreateExplosion( false, Vector( 0, 0, 0 ) );
+		}
 	}
 }
 
