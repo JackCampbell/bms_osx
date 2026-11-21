@@ -96,7 +96,7 @@ void CGrenade_Nuke::NukeDetonateThink( void )
 		m_bIsNukingGrowing = true;
 	}
 
-	float flFactor = ( 1.0f - cos( flProgress * 2.0 * M_PI ) ) * 0.5f;
+	float flFactor = ( 1.0f - cos( flProgress * M_PI * 2.0 ) ) * 0.5f;
 	float flRadius = flFactor * m_flDamageRadius;
 
 	Vector vecReported = GetThrower() ? GetThrower()->GetAbsOrigin() : GetAbsOrigin();
