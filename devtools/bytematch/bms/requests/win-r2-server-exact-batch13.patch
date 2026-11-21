@@ -1,0 +1,124 @@
+diff --git a/game/server/ai_basenpc.cpp b/game/server/ai_basenpc.cpp
+index ce8c4cc02..9d3c3cb41 100644
+--- a/game/server/ai_basenpc.cpp
++++ b/game/server/ai_basenpc.cpp
+@@ -8871,7 +8871,11 @@ void CAI_BaseNPC::DrawDebugGeometryOverlays(void)
+ 						(eMemory->vLastKnownLocation - npcEnemy->GetAbsOrigin()).Length()<10 )
+ 					{
+ 						Vector vEnemyFacing = npcEnemy->BodyDirection2D( );
++#ifdef _MSC_VER
++						Vector eyePos = vEnemyFacing*10.0 + npcEnemy->EyePosition();
++#else
+ 						Vector eyePos = npcEnemy->EyePosition() + vEnemyFacing*10.0;
++#endif
+ 						Vector upVec	= Vector(0,0,2);
+ 						Vector sideVec;
+ 						CrossProduct( vEnemyFacing, upVec, sideVec);
+diff --git a/game/server/explode.cpp b/game/server/explode.cpp
+index b4e5a590d..636495a24 100644
+--- a/game/server/explode.cpp
++++ b/game/server/explode.cpp
+@@ -285,8 +285,11 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
+ 		PrecacheScriptSound( "EnvExplosionEffect.Sound" );
+ 		PrecacheScriptSound( "xen.cactus_explode" );
+ 
+-		enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER );
+-		const char *pszSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) ? "xen.cactus_explode" : "EnvExplosionEffect.Sound";
++		bool bInWater = ( enginetrace->GetPointContents( vecExplodeOrigin, CONTENTS_WATER ) & CONTENTS_WATER ) != 0;
++		bool bXenSound = HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND );
++		const char *pszSound = bInWater
++			? ( bXenSound ? "xen.cactus_explode" : "EnvExplosionEffect.Sound" )
++			: ( bXenSound ? "xen.cactus_explode" : "EnvExplosionEffect.Sound" );
+ 		CPASFilter filter( vecExplodeOrigin );
+ 		EmitSound( filter, entindex(), pszSound, &vecExplodeOrigin );
+ 	}
+@@ -321,7 +324,7 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
+ 		nFlags |= TE_EXPLFLAG_NOFIREBALLSMOKE;
+ 	}
+ 
+-	if ( HasSpawnFlags( SF_ENVEXPLOSION_XEN_SOUND ) )
++	if ( m_spawnflags & SF_ENVEXPLOSION_XEN_SOUND )
+ 	{
+ 		nFlags |= TE_EXPLFLAG_XEN;
+ 	}
+@@ -367,9 +370,9 @@ void CEnvExplosion::InputExplode( inputdata_t &inputdata )
+ 		}
+ 
+ 		CBaseEntity *pEntityIgnore = m_hEntityIgnore.Get();
+-		if ( !pEntityIgnore )
++		if ( !pEntityIgnore && m_strEntityNameToIgnore != NULL_STRING )
+ 		{
+-			pEntityIgnore = ( m_strEntityNameToIgnore != NULL_STRING ) ? gEntList.FindEntityByName( NULL, m_strEntityNameToIgnore, this ) : NULL;
++			pEntityIgnore = gEntList.FindEntityByName( NULL, m_strEntityNameToIgnore, this );
+ 		}
+ 
+ 		RadiusDamage( info, GetAbsOrigin(), iRadius, m_iClassIgnore, pEntityIgnore );
+diff --git a/game/shared/baseentity_shared.cpp b/game/shared/baseentity_shared.cpp
+index cc9138372..0f4fe75d7 100644
+--- a/game/shared/baseentity_shared.cpp
++++ b/game/shared/baseentity_shared.cpp
+@@ -1710,11 +1710,13 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
+ 	int			nDamageType	= pAmmoDef->DamageType(info.m_iAmmoType);
+ 	int			nAmmoFlags	= pAmmoDef->Flags(info.m_iAmmoType);
+ 	
++	bool bDoServerEffects = true;
+ #if defined( GAME_DLL )
+ 	char szWeaponName[64] = "";
+-	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
+-#else
+-	bool bDoServerEffects = true;
++	if ( g_pGameRules->IsMultiplayer() )
++	{
++		bDoServerEffects = false;
++	}
+ #endif
+ 
+ #if defined( GAME_DLL )
+@@ -1803,7 +1805,8 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
+ 	}
+ #endif
+ 
+-#if defined( HL2MP ) && defined( GAME_DLL )
++#if defined( GAME_DLL )
++	float flDamage = info.m_flDamage;
+ 	int iEffectSeed = iSeed;
+ #endif
+ 	//-----------------------------------------------------
+@@ -1824,7 +1827,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
+ 		// Prediction is only usable on players
+ 		if ( IsPlayer() )
+ 		{
+-			RandomSeed( iSeed + iShot );	// init random system with this seed
++			RandomSeed( iSeed );	// init random system with this seed
+ 		}
+ 
+ 		// If we're firing multiple shots, and the first shot has to be bang on target, ignore spread
+@@ -2134,12 +2137,13 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
+ 		}
+ #endif
+ 
++		iSeed++;
+ 	}
+ 
+ #if defined( GAME_DLL )
+ 	if ( g_pGameRules->IsMultiplayer() && bDoServerEffects == false )
+ 	{
+-		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iSeed, info.m_iShots, info.m_vecSpread.x, info.m_flDamage, bDoTracers, bDoImpacts );
++		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iEffectSeed, info.m_iShots, info.m_vecSpread.x, flDamage, bDoTracers, bDoImpacts );
+ 	}
+ #endif
+ 
+diff --git a/game/shared/takedamageinfo.h b/game/shared/takedamageinfo.h
+index 3102307bb..711805954 100644
+--- a/game/shared/takedamageinfo.h
++++ b/game/shared/takedamageinfo.h
+@@ -326,8 +326,7 @@ inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
+ 
+ inline void	CTakeDamageInfo::ScaleDamageForce( float flScaleAmount )
+ {
+-	m_vecDamageForce *= flScaleAmount;
+-	SetDamageForce( m_vecDamageForce );
++	SetDamageForce( m_vecDamageForce * flScaleAmount );
+ }
+ 
+ inline float CTakeDamageInfo::GetDamageForForceCalc() const

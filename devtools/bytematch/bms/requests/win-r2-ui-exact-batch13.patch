@@ -1,0 +1,118 @@
+diff --git a/gameui/CharacterPreview.cpp b/gameui/CharacterPreview.cpp
+index e1c72f1af..e6d877c87 100644
+--- a/gameui/CharacterPreview.cpp
++++ b/gameui/CharacterPreview.cpp
+@@ -57,22 +57,19 @@ public:
+ 
+ 	bool IsDone()
+ 	{
+-		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
+-		{
+-			if ( m_bDone )
+-				return true;
++		if ( m_bDone )
++			return true;
+ 
+-			Vector vecPos;
+-			QAngle angles;
+-			m_pPanel->GetCameraPositionAndAngles( vecPos, angles );
+-			if ( angles.LengthSqr() == m_angEnd.LengthSqr() )
++		Vector vecPos;
++		QAngle angles;
++		m_pPanel->GetCameraPositionAndAngles( vecPos, angles );
++		if ( angles.LengthSqr() == m_angEnd.LengthSqr() )
++		{
++			m_pPanel->GetCameraOffset( vecPos );
++			if ( vecPos == m_vecEndOffset && m_pPanel->GetCameraFOV() == m_flEndFOV )
+ 			{
+-				m_pPanel->GetCameraOffset( vecPos );
+-				if ( vecPos == m_vecEndOffset && m_pPanel->GetCameraFOV() == m_flEndFOV )
+-				{
+-					m_bDone = true;
+-					return true;
+-				}
++				m_bDone = true;
++				return true;
+ 			}
+ 		}
+ 
+diff --git a/gameui/LoadingDialog.cpp b/gameui/LoadingDialog.cpp
+index 353f9dcfe..038d5e9d4 100644
+--- a/gameui/LoadingDialog.cpp
++++ b/gameui/LoadingDialog.cpp
+@@ -703,11 +703,19 @@ const char *CLoadingDialog::GetRandomKeyName( KeyValues *pKeyValues )
+ 	return names[ RandomInt( 0, names.Count() - 1 ) ];
+ }
+ 
+-static float GetScreenAspectRatio()
++const char *GetScreenAspectRatioSuffix()
+ {
+ 	int screenWide, screenTall;
+ 	vgui::surface()->GetScreenSize( screenWide, screenTall );
+-	return (float)screenWide / (float)screenTall;
++	float flAspect = (float)screenWide / (float)screenTall;
++
++	if ( flAspect > 1.77 && flAspect < 1.78 )
++		return "_widescreen";
++
++	if ( flAspect == 1.6f )
++		return "_widescreen_16_10";
++
++	return "";
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -753,19 +761,7 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
+ 				const char *pszImage = pImage->GetString();
+ 				if ( pszImage )
+ 				{
+-					float flAspect = GetScreenAspectRatio();
+-
+-					const char *pszSuffix;
+-					if ( flAspect > 1.77 && flAspect < 1.78 )
+-					{
+-						pszSuffix = "_widescreen";
+-					}
+-					else
+-					{
+-						pszSuffix = ( flAspect == 1.6f ) ? "_widescreen_16_10" : "";
+-					}
+-
+-					CUtlString strImage = CUtlString( "" ) + pszImage + pszSuffix;
++					CUtlString strImage = CUtlString( "" ) + pszImage + GetScreenAspectRatioSuffix();
+ 					m_pMapImage->SetImage( strImage.Get() );
+ 					m_pMapImage->SetVisible( true );
+ 
+@@ -775,20 +771,21 @@ void CLoadingDialog::SetLevelName( const char *pszLevelName )
+ 					}
+ 				}
+ 			}
+-		}
+ 
+-		KeyValues *pDescriptions = pMapData->FindKey( "Descriptions" );
+-		if ( pDescriptions )
+-		{
+-			KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
+-			if ( pDescription )
++			KeyValues *pDescriptions = pMapData->FindKey( "Descriptions" );
++			if ( pDescriptions )
+ 			{
+-				const char *pszDescription = pDescription->GetString();
+-				if ( pszDescription )
++				const char *pszDescKey = GetRandomKeyName( pDescriptions );
++				KeyValues *pDescription = pDescriptions->FindKey( pszDescKey );
++				if ( pDescription )
+ 				{
+-					m_pMapDescriptionLabel->SetText( pszDescription );
+-					m_pMapDescriptionLabel->SetWrap( true );
+-					m_pMapDescriptionLabel->SetVisible( true );
++					const char *pszDescription = pDescription->GetString();
++					if ( pszDescription )
++					{
++						m_pMapDescriptionLabel->SetText( pszDescription );
++						m_pMapDescriptionLabel->SetWrap( true );
++						m_pMapDescriptionLabel->SetVisible( true );
++					}
+ 				}
+ 			}
+ 		}
