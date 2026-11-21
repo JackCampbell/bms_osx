@@ -75,12 +75,26 @@ public:
 			m_Quads.InsertOrReplace( index, quad );
 		}
 
+		void Flash()
+		{
+			for ( int i = 0; i < ipanel()->GetChildCount( GetVParent() ); i++ )
+			{
+				VPANEL child = ipanel()->GetChild( GetVParent(), i );
+				vgui::Panel *pChild = ipanel()->GetPanel( child, GetControlsModuleName() );
+				if ( !stricmp( pChild->GetName(), GetName() ) )
+				{
+					pChild->SetAlpha( 255 );
+					GetClientModeNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+				}
+			}
+		}
+
 	private:
 		CUtlMap< int, DamageQuad_t, unsigned short > m_Quads;
 		CMaterialReference m_Material;
 	};
 
-	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudDamageDirection" )
+	CHudDamageDirection( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		HOOK_HUD_MESSAGE( CHudDamageDirection, TakeDamage );
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
@@ -126,12 +140,12 @@ public:
 			{
 				if ( bWorld )
 				{
-					Flash( pPanel );
+					pPanel->Flash();
 				}
 				else
 				{
 					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-					Flash( pPanel );
+					pPanel->Flash();
 				}
 			}
 			else
@@ -142,18 +156,18 @@ public:
 				if ( !bWorld )
 				{
 					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-					Flash( pPanel );
+					pPanel->Flash();
 				}
 				else
 				{
 					pPanel->SetDirection( 0, 0.0f );
-					Flash( pPanel );
+					pPanel->Flash();
 					pPanel->SetDirection( -1, M_PI_F * 0.5f );
-					Flash( pPanel );
+					pPanel->Flash();
 					pPanel->SetDirection( -2, M_PI_F );
-					Flash( pPanel );
+					pPanel->Flash();
 					pPanel->SetDirection( -3, M_PI_F * 1.5f );
-					Flash( pPanel );
+					pPanel->Flash();
 				}
 			}
 
@@ -162,20 +176,6 @@ public:
 	}
 
 private:
-	// Restarts the fade of every sibling panel with the damage panel's name.
-	static void Flash( vgui::Panel *pPanel )
-	{
-		for ( int i = 0; i < ipanel()->GetChildCount( pPanel->GetVParent() ); i++ )
-		{
-			VPANEL child = ipanel()->GetChild( pPanel->GetVParent(), i );
-			vgui::Panel *pChild = ipanel()->GetPanel( child, GetControlsModuleName() );
-			if ( !stricmp( pChild->GetName(), pPanel->GetName() ) )
-			{
-				pChild->SetAlpha( 255 );
-				GetClientModeNormal()->GetViewportAnimationController()->RunAnimationCommand( pChild, "alpha", 0.0f, 0.75f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
-			}
-		}
-	}
 
 	static double GetDamageAngle( const Vector &vecOrigin )
 	{

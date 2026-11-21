@@ -103,15 +103,22 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 		}
 	}
 
-	float flTime = MAX( gpGlobals->curtime, 0.0f );
-	float flPrevTime = MAX( gpGlobals->curtime - gpGlobals->frametime, 0.0f );
-	float flFrame = flTime * bm_sheen_framerate.GetInt();
-	float flPrevFrame = flPrevTime * bm_sheen_framerate.GetInt();
-	int frame = (int)flFrame % numFrames;
-	int prevFrame = (int)flPrevFrame % numFrames;
-	if ( frame < prevFrame )
+	float deltaTime = gpGlobals->curtime;
+	float prevTime = deltaTime - gpGlobals->frametime;
+
+	if ( deltaTime < 0.0f )
+		deltaTime = 0.0f;
+	if ( prevTime < 0.0f )
+		prevTime = 0.0f;
+
+	float frame = bm_sheen_framerate.GetInt() * deltaTime;
+	float prevFrame = bm_sheen_framerate.GetInt() * prevTime;
+
+	int intFrame = ( (int)frame ) % numFrames;
+	int intPrevFrame = ( (int)prevFrame ) % numFrames;
+	if ( intPrevFrame > intFrame )
 	{
-		frame = 0;
+		intFrame = 0;
 		m_flSheenStartTime = gpGlobals->curtime;
 	}
 
@@ -122,7 +129,7 @@ void CProxyAnimatedWeaponSheen::OnBind( void *pC_BaseEntity )
 
 	float flTint[4] = { (float)( clrTeam.r() / 255 ), (float)( clrTeam.g() / 255 ), (float)( clrTeam.b() / 255 ), 1.0f };
 	m_pSheenTintVar->SetVecValue( flTint, 4 );
-	m_AnimatedTextureFrameNumVar->SetIntValue( frame );
+	m_AnimatedTextureFrameNumVar->SetIntValue( intFrame );
 	m_pMaskScaleXVar->SetFloatValue( m_flMaskScaleX );
 	m_pMaskScaleYVar->SetFloatValue( m_flMaskScaleY );
 	m_pMaskOffsetXVar->SetFloatValue( m_flMaskOffsetX );

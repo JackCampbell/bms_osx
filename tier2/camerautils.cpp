@@ -50,7 +50,7 @@ void ComputeViewMatrix( VMatrix *pWorldToCamera, const Camera_t &camera )
 	transform = matRotate.As3x4();
 
 	MatrixInvert( transform, invTransform );
-	*pWorldToCamera = invTransform;
+	pWorldToCamera->Init( invTransform );
 }
 
 void ComputeProjectionMatrix( VMatrix *pCameraToProjection, const Camera_t &camera, int width, int height )

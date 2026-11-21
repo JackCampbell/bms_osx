@@ -78,19 +78,22 @@ public:
 		if ( m_Points.Count() > 0 )
 		{
 			int iLast = m_Points.Count() - 1;
-			TrailPoint_t &last = m_Points[iLast];
-			pt.m_vecPos = last.m_vecPos + pt.m_vecPos;
-			pt.m_vecPos *= 0.5f;
-			Vector vecDelta = last.m_vecPos - pt.m_vecPos;
-			CrossProduct( vecDelta, -pt.m_vecNormal, pt.m_vecSide );
-			VectorNormalize( pt.m_vecSide );
-			CrossProduct( -last.m_vecNormal, pt.m_vecSide, pt.m_vecUp );
-			VectorNormalize( pt.m_vecUp );
-			m_flTexCoord += VectorNormalize( vecDelta ) * m_Params.m_flTexTile;
+			if ( m_Points.IsValidIndex( iLast ) )
+			{
+				TrailPoint_t &last = m_Points[iLast];
+				pt.m_vecPos = last.m_vecPos + pt.m_vecPos;
+				pt.m_vecPos *= 0.5f;
+				Vector vecDelta = last.m_vecPos - pt.m_vecPos;
+				CrossProduct( vecDelta, -pt.m_vecNormal, pt.m_vecSide );
+				VectorNormalize( pt.m_vecSide );
+				CrossProduct( -last.m_vecNormal, pt.m_vecSide, pt.m_vecUp );
+				VectorNormalize( pt.m_vecUp );
+				m_flTexCoord += VectorNormalize( vecDelta ) * m_Params.m_flTexTile;
 
-			last.m_vecSide += pt.m_vecSide;
-			m_Points[iLast].m_vecSide *= 0.5f;
-			VectorNormalize( m_Points[iLast].m_vecSide );
+				last.m_vecSide += pt.m_vecSide;
+				m_Points[iLast].m_vecSide *= 0.5f;
+				VectorNormalize( m_Points[iLast].m_vecSide );
+			}
 		}
 
 		pt.m_flDieTime = gpGlobals->curtime + m_Params.m_flLife;
@@ -274,7 +277,12 @@ inline void CDecalTrail::UpdateTrail( trace_t &tr )
 
 		if ( !( trSurface.surface.flags & SURF_SKY ) && IsStaticSurface( trSurface ) )
 		{
-			if ( plane.DistTo( trSurface.startpos ) < -0.01f || !pTrail )
+			bool bBehind = plane.DistTo( trSurface.startpos ) < -0.01f;
+			if ( pTrail && !bBehind )
+			{
+				pTrail->AddPoint( trSurface );
+			}
+			else
 			{
 				pTrail = CreateTrail( trSurface );
 				if ( pTrail && pTrail->m_Points.Count() > 0 )
@@ -282,10 +290,6 @@ inline void CDecalTrail::UpdateTrail( trace_t &tr )
 					const TrailPoint_t &newLast = pTrail->m_Points[ pTrail->m_Points.Count() - 1 ];
 					plane.Init( newLast.m_vecNormal, newLast.m_flDist );
 				}
-			}
-			else
-			{
-				pTrail->AddPoint( trSurface );
 			}
 		}
 		else

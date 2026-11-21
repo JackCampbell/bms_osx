@@ -91,7 +91,8 @@ void TE_TauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAng
 
 void CTauBeam::ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir, float flCharge )
 {
-	int iDamageType = ( flCharge < 0.45f ) ? ( DMG_ENERGYBEAM | DMG_SHOCK | DMG_NEVERGIB ) : ( DMG_ENERGYBEAM | DMG_SHOCK );
+	int iDamageType = DMG_ENERGYBEAM | DMG_SHOCK;
+	if ( flCharge < 0.45f ) iDamageType |= DMG_NEVERGIB;
 
 	float flDamage;
 	if ( flCharge < 0.2f )
@@ -104,8 +105,7 @@ void CTauBeam::ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir,
 	info.SetAttacker( m_pPlayer );
 	info.SetInflictor( m_pWeapon );
 	info.SetDamageType( iDamageType );
-	Vector vecForce = vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) );
-	info.SetDamageForce( vecForce );
+	info.SetDamageForce( vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) ) );
 	info.SetDamagePosition( vecOrigin );
 
 	RadiusDamage( info, vecOrigin, sk_weapon_tau_beam_dmg_radius.GetFloat(), CLASS_NONE, m_pPlayer );
@@ -116,7 +116,8 @@ void CTauBeam::ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge )
 	if ( !tr.m_pEnt )
 		return;
 
-	int iDamageType = ( flCharge < 0.45f ) ? ( DMG_ENERGYBEAM | DMG_SHOCK | DMG_NEVERGIB ) : ( DMG_ENERGYBEAM | DMG_SHOCK );
+	int iDamageType = DMG_ENERGYBEAM | DMG_SHOCK;
+	if ( flCharge < 0.45f ) iDamageType |= DMG_NEVERGIB;
 
 	float flDamage;
 	if ( flCharge < 0.2f )
@@ -129,8 +130,7 @@ void CTauBeam::ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge )
 	info.SetAttacker( m_pPlayer );
 	info.SetInflictor( m_pWeapon );
 	info.SetDamageType( iDamageType );
-	Vector vecForce = vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) );
-	info.SetDamageForce( vecForce );
+	info.SetDamageForce( vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) ) );
 	info.SetDamagePosition( tr.endpos );
 
 	UTIL_ImpactTrace( &tr, flCharge, iDamageType );
@@ -439,7 +439,7 @@ void CTauBeam::DrawBeam( const trace_t &tr, const Vector &vecDir, float flCharge
 
 			pEffect->SetControlPoint( 0, vecOrigin );
 			pEffect->SetControlPoint( 1, vecEnd );
-			pEffect->SetControlPoint( 2, Vector( 0.1f, flCharge, flCharge ) );
+			pEffect->SetControlPoint( 2, Vector( RemapValClamped( flCharge, 0.2f, 1.0f, 0.1f, 0.1f ), flCharge, flCharge ) );
 			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
 		}
 	}
@@ -450,17 +450,12 @@ void CTauBeam::DrawBeam( const trace_t &tr, const Vector &vecDir, float flCharge
 		if ( pEffect )
 		{
 			vecForward = vecEnd - vecStart;
-			float sqrlen = vecForward.y * vecForward.y + vecForward.z * vecForward.z + 1.0e-10f + vecForward.x * vecForward.x;
-			float invlen;
-			_SSE_RSqrtInline( sqrlen, &invlen );
-			vecForward.x *= invlen;
-			vecForward.y *= invlen;
-			vecForward.z *= invlen;
+			VectorNormalize( vecForward );
 			VectorVectors( vecForward, vecRight, vecUp );
 
 			pEffect->SetControlPoint( 0, vecStart );
 			pEffect->SetControlPoint( 1, vecEnd );
-			pEffect->SetControlPoint( 2, Vector( 0.1f, flCharge, flCharge ) );
+			pEffect->SetControlPoint( 2, Vector( RemapValClamped( flCharge, 0.2f, 1.0f, 0.1f, 0.1f ), flCharge, flCharge ) );
 			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
 		}
 	}
@@ -535,12 +530,12 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 		for ( int i = 0; i <= iBeams; i++ )
 		{
 			Vector vecSpread;
-			vecSpread.x = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
-			vecSpread.y = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
-			vecSpread.z = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
-			VectorNormalize( vecSpread );
+			vecSpread.x = ( (float)rand() / VALVE_RAND_MAX ) * ( flSpreadMax - flSpreadMin ) + flSpreadMin;
+			vecSpread.y = ( (float)rand() / VALVE_RAND_MAX ) * ( flSpreadMax - flSpreadMin ) + flSpreadMin;
+			vecSpread.z = ( (float)rand() / VALVE_RAND_MAX ) * ( flSpreadMax - flSpreadMin ) + flSpreadMin;
 
-			Vector vecSplitDir = manipulator.ApplySpread( vecSpread );
+			Vector vecNormSpread = vecSpread.Normalized();
+			Vector vecSplitDir = manipulator.ApplySpread( vecNormSpread );
 			Vector vecStart = tr.endpos + vecSplitDir * 20.0f;
 			Vector vecEnd = vecStart + vecSplitDir * 128.0f;
 
@@ -550,7 +545,7 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 
 			ApplyDamage( trSplit, vecSplitDir, flCharge );
 
-			if ( developer.GetInt() > 1 )
+			if ( developer.GetInt() >= 2 )
 			{
 				QAngle angSplit;
 				VectorAngles( vecSplitDir, angSplit );
@@ -640,7 +635,7 @@ bool CTauBeam::ShouldReflect( const trace_t &tr, const Vector &vecDir, float flC
 
 bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float flCharge, bool bUnused )
 {
-	if ( developer.GetInt() > 1 )
+	if ( developer.GetInt() >= 2 )
 	{
 		debugoverlay->AddTextOverlay( tr.startpos, 5.0f, "Trace #1.." );
 		debugoverlay->AddLineOverlay( tr.startpos, tr.endpos, 0, 255, 0, true, 5.0f );
@@ -651,24 +646,29 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 		if ( tr.DidHitWorld() )
 		{
 			Vector vecStart = tr.endpos + vecDir * 2.0f;
+			Vector vecEnd = vecStart + vecDir * MAX_TRACE_LENGTH;
 
 			trace_t trExit;
-			UTIL_TraceLine( vecStart, vecStart + vecDir * MAX_TRACE_LENGTH, TAU_BEAM_MASK, NULL, &trExit );
+			UTIL_TraceLine( vecStart, vecEnd, TAU_BEAM_MASK, NULL, &trExit );
 
-			if ( developer.GetInt() > 1 )
+			if ( developer.GetInt() >= 2 )
 			{
 				debugoverlay->AddTextOverlay( trExit.startpos, 5.0f, "Trace #2.." );
 				debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
 			}
 
 			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
+#ifdef _MSC_VER
+			float flDepth = floor( ( tr.endpos - trExit.startpos ).Length() );
+#else
 			float flDepth = floor( tr.endpos.DistTo( trExit.startpos ) );
+#endif
 			if ( flDepth <= flMaxDepth )
 			{
 				DrawImpact( trExit.startpos, trExit.plane.normal, flCharge );
 
 				trace_t trSplit;
-				V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
+				memcpy( &trSplit, &tr, sizeof( trace_t ) );
 				ProgressBeam( trSplit, vecDir, flCharge, false, true );
 				return true;
 			}

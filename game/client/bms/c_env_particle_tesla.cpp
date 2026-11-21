@@ -50,7 +50,11 @@ END_RECV_TABLE()
 
 void C_Env_ParticleTesla::ClientThink()
 {
+#ifdef _MSC_VER
+	Vector vecRight, vecUp;
+#else
 	Vector vecForward, vecRight, vecUp;
+#endif
 
 	for ( int i = 0; i <= random->RandomInt( m_iMinCount, m_iMaxCount ); i++ )
 	{
@@ -67,9 +71,16 @@ void C_Env_ParticleTesla::ClientThink()
 		vecOffset.z = RandomFloat( m_vMins.z, m_vMaxs.z ) * m_iRange;
 
 		trace_t tr;
+#ifdef _MSC_VER
+		Vector vecEnd = GetAbsOrigin() + vecOffset;
+		UTIL_TraceLine( GetAbsOrigin(), vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+
+		Vector vecForward = tr.endpos - tr.startpos;
+#else
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecOffset, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 
 		vecForward = tr.endpos - tr.startpos;
+#endif
 		vecForward.NormalizeInPlace();
 
 		VectorVectors( vecForward, vecRight, vecUp );

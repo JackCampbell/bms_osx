@@ -1007,9 +1007,8 @@ bool CCSMParallelSplit::Update( const SunLightViewState_t &viewState, int nOnlyC
 	float flLightRadius[3] = { cl_csm_light_radius1.GetFloat(), cl_csm_light_radius2.GetFloat(), cl_csm_light_radius3.GetFloat() };
 	for ( int i = 0; i < MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE; ++i )
 	{
-		const CFrustum &frustum = m_lightState.m_CascadeFrustums[i];
-		m_lightState.m_SunLightShaderParams.m_vecCascadeNearFarRadius[i].Init( frustum.GetCameraNearPlane(), frustum.GetCameraFarPlane(), flLightRadius[i], flLightRadius[i] );
-		m_lightState.m_SunLightShaderParams.m_matCascadeWorldToView[i] = VMatrix( frustum.GetView() );
+		m_lightState.m_SunLightShaderParams.m_vecCascadeNearFarRadius[i] = Vector4D( m_lightState.m_CascadeFrustums[i].GetCameraNearPlane(), m_lightState.m_CascadeFrustums[i].GetCameraFarPlane(), flLightRadius[i], flLightRadius[i] );
+		m_lightState.m_SunLightShaderParams.m_matCascadeWorldToView[i] = VMatrix( m_lightState.m_CascadeFrustums[i].GetView() );
 	}
 	
 	m_bValid = true;

@@ -125,7 +125,7 @@ public:
 		bool m_bEnding;
 	};
 
-	CHudHealPool( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudHealPool" )
+	CHudHealPool( const char *pElementName ) : CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		HOOK_HUD_MESSAGE( CHudHealPool, StartTouchPool );
 		HOOK_HUD_MESSAGE( CHudHealPool, EndTouchPool );

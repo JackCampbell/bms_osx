@@ -731,23 +731,29 @@ void CXenHealingPylon::HealingPylonThink( void )
 	{
 		XenPylonHealingRequestData &request = m_HealingRequestsList[i];
 		CBaseEntity *pRequester = request.hHealingRequester;
-		if ( !pRequester || pRequester->IsMarkedForDeletion() || !pRequester->IsAlive() || request.flTimeToStop < flCurTime )
+		bool bValid = pRequester && !pRequester->IsMarkedForDeletion() && pRequester->IsAlive();
+		if ( request.flTimeToStop < flCurTime || !bValid )
 		{
 			m_HealingRequestsList.Remove( i );
 			continue;
 		}
 
 		Vector vecTarget = pRequester->GetAbsOrigin();
-		if ( request.iHealingRequesterAttachmentID == -1 )
+		bool bGotAttachment = false;
+		if ( request.iHealingRequesterAttachmentID != -1 )
+		{
+			CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pRequester );
+			if ( pAnimating )
+			{
+				bGotAttachment = pAnimating->GetAttachment( request.iHealingRequesterAttachmentID, vecTarget, angBeamOrigin );
+			}
+		}
+		if ( !bGotAttachment )
 		{
 			Vector vecSpread;
 			RandomVectorInUnitSphere( &vecSpread );
 			vecSpread *= m_flHealingBeamSpreadRadius;
 			vecTarget = pRequester->GetAbsOrigin() + vecSpread;
-		}
-		else
-		{
-			dynamic_cast< CBaseAnimating * >( pRequester )->GetAttachment( request.iHealingRequesterAttachmentID, vecTarget, angBeamOrigin );
 		}
 
 		trace_t tr;
@@ -763,40 +769,39 @@ void CXenHealingPylon::HealingPylonThink( void )
 			UTIL_TraceLine( vecBeamOrigin, vecTarget, MASK_SHOT | MASK_WATER, &traceFilter, &tr );
 		}
 
-		if ( !tr.m_pEnt )
-			continue;
-
-		CXenShieldPanel *pPanel = dynamic_cast< CXenShieldPanel * >( tr.m_pEnt );
-		if ( ( !pPanel || pPanel->GetShieldController() != pRequester ) && tr.m_pEnt != pRequester )
-			continue;
-
-		Vector vecBeamEnd = tr.endpos;
-
-		CBeam *pBeam = CBeam::BeamCreate( STRING( m_iszHealingBeamSpriteModel ), m_flHealingBeamStartingWidth );
-		if ( pBeam )
+		if ( tr.m_pEnt )
 		{
-			pBeam->PointsInit( vecBeamOrigin, vecBeamEnd );
-			if ( m_iHealingBeamOriginAttachment != -1 )
+			CXenShieldPanel *pPanel = dynamic_cast< CXenShieldPanel * >( tr.m_pEnt );
+			if ( ( pPanel && pPanel->GetShieldController() == pRequester ) || tr.m_pEnt == pRequester )
 			{
-				pBeam->SetType( BEAM_ENTS );
-				pBeam->SetStartEntity( this );
-				pBeam->SetStartAttachment( m_iHealingBeamOriginAttachment );
+				Vector vecBeamEnd = tr.endpos;
+
+				CBeam *pBeam = CBeam::BeamCreate( STRING( m_iszHealingBeamSpriteModel ), m_flHealingBeamStartingWidth );
+				if ( pBeam )
+				{
+					pBeam->PointsInit( vecBeamOrigin, vecBeamEnd );
+					if ( m_iHealingBeamOriginAttachment != -1 )
+					{
+						pBeam->SetType( BEAM_ENTS );
+						pBeam->SetStartEntity( this );
+						pBeam->SetStartAttachment( m_iHealingBeamOriginAttachment );
+					}
+
+					pBeam->SetNoise( m_flHealingBeamNoiseAmplitude );
+					pBeam->LiveForTime( m_flHealingRequestTickDelta );
+					pBeam->SetWidth( m_flHealingBeamStartingWidth );
+					pBeam->SetEndWidth( m_flHealingBeamEndingWidth );
+					pBeam->SetBrightness( m_HealingBeamColor.a );
+					pBeam->SetColor( m_HealingBeamColor.r, m_HealingBeamColor.g, m_HealingBeamColor.b );
+					pBeam->RelinkBeam();
+
+					DispatchParticleEffect( STRING( m_iszHealingBeamStartingParticle ), vecBeamOrigin, vec3_angle, this );
+					DispatchParticleEffect( STRING( m_iszHealingBeamEndingParticle ), vecBeamEnd, vec3_angle, this );
+				}
+
+				pRequester->SetHealth( Min( pRequester->GetHealth() + m_iHealingRequestPointsPerTick, pRequester->GetMaxHealth() ) );
 			}
-
-			pBeam->SetNoise( m_flHealingBeamNoiseAmplitude );
-			pBeam->SetThink( &CBaseEntity::SUB_Remove );
-			pBeam->SetNextThink( gpGlobals->curtime + m_flHealingRequestTickDelta );
-			pBeam->SetWidth( m_flHealingBeamStartingWidth );
-			pBeam->SetEndWidth( m_flHealingBeamEndingWidth );
-			pBeam->SetBrightness( m_HealingBeamColor.a );
-			pBeam->SetColor( m_HealingBeamColor.r, m_HealingBeamColor.g, m_HealingBeamColor.b );
-			pBeam->RelinkBeam();
-
-			DispatchParticleEffect( STRING( m_iszHealingBeamStartingParticle ), vecBeamOrigin, vec3_angle, this );
-			DispatchParticleEffect( STRING( m_iszHealingBeamEndingParticle ), vecBeamEnd, vec3_angle, this );
 		}
-
-		pRequester->SetHealth( Min( pRequester->GetHealth() + m_iHealingRequestPointsPerTick, pRequester->GetMaxHealth() ) );
 	}
 
 	SetNextThink( flCurTime + m_flHealingRequestTickDelta );

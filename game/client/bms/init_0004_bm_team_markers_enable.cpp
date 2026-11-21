@@ -84,59 +84,55 @@ void CTeamMarker::Draw()
 		if ( !pPlayer || pPlayer == pLocalPlayer )
 			continue;
 
-		if ( pPlayer->IsPlayerDead() || pPlayer->GetTeamNumber() != iTeam )
+		if ( pPlayer->IsPlayerDead() )
 			continue;
 
-		color32 color = { (byte)clrTeam.r(), (byte)clrTeam.g(), (byte)clrTeam.b(), 255 };
+		if ( pPlayer->GetTeamNumber() == iTeam )
+		{
+			byte r = clrTeam.r();
+			byte g = clrTeam.g();
+			byte b = clrTeam.b();
 
-		Vector vecOrigin = pPlayer->WorldSpaceCenter();
-		Vector vecViewRight = CurrentViewRight();
-		if ( fabs( vecViewRight.z ) > 0.95 )
-			continue;
+			Vector vOrigin = pPlayer->WorldSpaceCenter();
+			vOrigin.z += 42.0f;
 
-		Vector vecRight( vecViewRight.x, vecViewRight.y, 0.0f );
-		VectorNormalize( vecRight );
+			Vector vUp( 0, 0, 1 );
+			Vector vRight = CurrentViewRight();
+			if ( fabs( vRight.z ) > 0.95 )
+				continue;
 
-		float flSize = g_flHeadIconSize;
-		Vector vecUp( 0.0f, 0.0f, 1.0f );
+			vRight.z = 0;
+			VectorNormalize( vRight );
 
-		pRenderContext->Bind( m_pMaterial );
-		IMesh *pMesh = pRenderContext->GetDynamicMesh();
+			float flSize = g_flHeadIconSize;
 
-		CMeshBuilder meshBuilder;
-		Vector vecPoint;
-		meshBuilder.Begin( pMesh, MATERIAL_QUADS, 1 );
-		vecOrigin.z += 42.0f;
+			pRenderContext->Bind( m_pMaterial );
+			IMesh *pMesh = pRenderContext->GetDynamicMesh();
+			CMeshBuilder meshBuilder;
+			meshBuilder.Begin( pMesh, MATERIAL_QUADS, 1 );
 
-		meshBuilder.Color4f( color.r / 255.0, color.g / 255.0, color.b / 255.0, color.a / 255.0 );
-		meshBuilder.TexCoord2f( 0, 0.0f, 0.0f );
-		VectorMA( vecOrigin, flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, -flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
-		meshBuilder.AdvanceVertex();
+			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.TexCoord2f( 0, 0, 0 );
+			meshBuilder.Position3fv( ( vOrigin + ( vRight * -flSize ) + ( vUp * flSize ) ).Base() );
+			meshBuilder.AdvanceVertex();
 
-		meshBuilder.Color4f( color.r / 255.0, color.g / 255.0, color.b / 255.0, color.a / 255.0 );
-		meshBuilder.TexCoord2f( 0, 1.0f, 0.0f );
-		VectorMA( vecOrigin, flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
-		meshBuilder.AdvanceVertex();
+			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.TexCoord2f( 0, 1, 0 );
+			meshBuilder.Position3fv( ( vOrigin + ( vRight * flSize ) + ( vUp * flSize ) ).Base() );
+			meshBuilder.AdvanceVertex();
 
-		meshBuilder.Color4f( color.r / 255.0, color.g / 255.0, color.b / 255.0, color.a / 255.0 );
-		meshBuilder.TexCoord2f( 0, 1.0f, 1.0f );
-		VectorMA( vecOrigin, -flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
-		meshBuilder.AdvanceVertex();
+			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.TexCoord2f( 0, 1, 1 );
+			meshBuilder.Position3fv( ( vOrigin + ( vRight * flSize ) + ( vUp * -flSize ) ).Base() );
+			meshBuilder.AdvanceVertex();
 
-		meshBuilder.Color4f( color.r / 255.0, color.g / 255.0, color.b / 255.0, color.a / 255.0 );
-		meshBuilder.TexCoord2f( 0, 0.0f, 1.0f );
-		VectorMA( vecOrigin, -flSize, vecUp, vecPoint );
-		VectorMA( vecPoint, -flSize, vecRight, vecPoint );
-		meshBuilder.Position3fv( vecPoint.Base() );
-		meshBuilder.AdvanceVertex();
+			meshBuilder.Color3f( r / 255.0, g / 255.0, b / 255.0 );
+			meshBuilder.TexCoord2f( 0, 0, 1 );
+			meshBuilder.Position3fv( ( vOrigin + ( vRight * -flSize ) + ( vUp * -flSize ) ).Base() );
+			meshBuilder.AdvanceVertex();
 
-		meshBuilder.End();
-		pMesh->Draw();
+			meshBuilder.End();
+			pMesh->Draw();
+		}
 	}
 }

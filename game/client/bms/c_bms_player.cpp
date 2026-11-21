@@ -464,93 +464,99 @@ void C_BlackMesaPlayer::ReleaseFlashlight( void )
 
 void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 {
-	if ( C_BasePlayer::GetLocalPlayer() == this )
+	if ( C_BasePlayer::GetLocalPlayer() != this )
 	{
-		if ( !IsEffectActive( EF_DIMLIGHT ) )
+		if ( this != GetLocalOrObservedPlayer() )
 		{
-			if ( m_hLocalFlashlightEffect )
+			if ( IsEffectActive( EF_DIMLIGHT ) && r_flashlight_3rd_draw.GetBool() )
 			{
-				ParticleProp()->StopEmissionAndDestroyImmediately( m_hLocalFlashlightEffect );
-				m_hLocalFlashlightEffect = NULL;
-			}
-			return;
-		}
+				TurnOffFlashlight();
+				C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
+				if ( !pWeapon )
+				{
+					ReleaseFlashlight();
+					return;
+				}
+				int iAttachment = pWeapon->GetWorldMuzzleAttachment();
+				if ( iAttachment <= 0 )
+				{
+					ReleaseFlashlight();
+					return;
+				}
 
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
-		if ( !pViewModel || !pWeapon || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() || pViewModel->GetMuzzleAttachment() <= 0 )
-		{
-			ReleaseFlashlight();
-		}
-		return;
-	}
-	else if ( this != GetLocalOrObservedPlayer() )
-	{
-		if ( !IsEffectActive( EF_DIMLIGHT ) || !r_flashlight_3rd_draw.GetBool() )
-		{
-			TurnOffFlashlight();
-			ReleaseFlashlight();
+				Vector vecOrigin;
+				QAngle angles;
+				pWeapon->GetAttachment( iAttachment, vecOrigin, angles );
+
+				Vector vecForward, vecRight, vecUp;
+				AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+
+				trace_t tr;
+				UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT & ~CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
+
+				if ( !m_hFlashlightEffect )
+				{
+					m_hFlashlightEffect = ParticleProp()->Create( "flashlight_thirdperson", PATTACH_POINT_FOLLOW, iAttachment );
+					ParticleProp()->AddControlPoint( m_hFlashlightEffect, 1, this, PATTACH_CUSTOMORIGIN );
+					ParticleProp()->AddControlPoint( m_hFlashlightEffect, 2, this, PATTACH_CUSTOMORIGIN );
+					ParticleProp()->AddControlPoint( m_hFlashlightEffect, 3, C_BasePlayer::GetLocalPlayer(), PATTACH_EYES_FOLLOW );
+				}
+
+				if ( m_hFlashlightEffect )
+				{
+					m_hFlashlightEffect->SetControlPoint( 1, vecOrigin );
+					m_hFlashlightEffect->SetControlPoint( 2, tr.endpos );
+					m_hFlashlightEffect->SetControlPointForwardVector( 1, vecUp );
+				}
+
+				newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 0 );
+				if ( pLight )
+				{
+					pLight->m_bActive = true;
+					pLight->m_nQualityLevel = 0;
+					pLight->m_nUnknown34[1] = 0;
+					CodeLightSetOrigin( pLight, tr.endpos );
+					pLight->m_flRange = 100.0f;
+					pLight->m_vecColor.x = GammaToLinearFullRange( 200.0f / 255.0f );
+					pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
+					pLight->m_vecColor.z = GammaToLinearFullRange( 200.0f / 255.0f );
+					pLight->m_flMaxDist = 256.0f;
+					CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
+					g_NewRenderer.AddCodeLight( pLight );
+				}
+			}
+			else
+			{
+				TurnOffFlashlight();
+				ReleaseFlashlight();
+			}
 		}
 		else
 		{
-			TurnOffFlashlight();
-
-			C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
-			if ( pWeapon )
-			{
-				int iAttachment = pWeapon->GetWorldMuzzleAttachment();
-				if ( iAttachment > 0 )
-				{
-					Vector vecOrigin;
-					QAngle angles;
-					pWeapon->GetAttachment( iAttachment, vecOrigin, angles );
-
-					Vector vecForward, vecRight, vecUp;
-					AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-
-					trace_t tr;
-					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT & ~CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
-
-					if ( !m_hFlashlightEffect )
-					{
-						m_hFlashlightEffect = ParticleProp()->Create( "flashlight_thirdperson", PATTACH_POINT_FOLLOW, iAttachment );
-						ParticleProp()->AddControlPoint( m_hFlashlightEffect, 1, this, PATTACH_CUSTOMORIGIN );
-						ParticleProp()->AddControlPoint( m_hFlashlightEffect, 2, this, PATTACH_CUSTOMORIGIN );
-						ParticleProp()->AddControlPoint( m_hFlashlightEffect, 3, C_BasePlayer::GetLocalPlayer(), PATTACH_EYES_FOLLOW );
-					}
-
-					if ( m_hFlashlightEffect )
-					{
-						m_hFlashlightEffect->SetControlPoint( 1, vecOrigin );
-						m_hFlashlightEffect->SetControlPoint( 2, tr.endpos );
-						m_hFlashlightEffect->SetControlPointForwardVector( 1, vecUp );
-					}
-
-					newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 0 );
-					if ( pLight )
-					{
-						pLight->m_bActive = true;
-						pLight->m_nQualityLevel = 0;
-						pLight->m_nUnknown34[1] = 0;
-						CodeLightSetOrigin( pLight, tr.endpos );
-						pLight->m_flRange = 100.0f;
-						pLight->m_vecColor.x = GammaToLinearFullRange( 200.0f / 255.0f );
-						pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
-						pLight->m_vecColor.z = GammaToLinearFullRange( 200.0f / 255.0f );
-						pLight->m_flMaxDist = 256.0f;
-						CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
-						g_NewRenderer.AddCodeLight( pLight );
-					}
-					return;
-				}
-			}
-
 			ReleaseFlashlight();
 		}
 	}
 	else
 	{
-		ReleaseFlashlight();
+		if ( IsEffectActive( EF_DIMLIGHT ) )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
+			if ( !pWeapon || !pViewModel || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() )
+			{
+				ReleaseFlashlight();
+				return;
+			}
+			if ( pViewModel->GetMuzzleAttachment() <= 0 )
+			{
+				ReleaseFlashlight();
+			}
+		}
+		else if ( m_hLocalFlashlightEffect )
+		{
+			ParticleProp()->StopEmissionAndDestroyImmediately( m_hLocalFlashlightEffect );
+			m_hLocalFlashlightEffect = NULL;
+		}
 	}
 }
 
@@ -1024,7 +1030,7 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 	if ( !m_hAutoAimTarget.Get() || m_fOnTarget )
 		return;
 
-	float flMagnetism;
+	float flMagnetism = 0.0f;
 	switch ( skill.GetInt() )
 	{
 	case SKILL_MEDIUM:
@@ -1035,9 +1041,6 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 		break;
 	case SKILL_EASY:
 		flMagnetism = sk_autoaim_magnetism1.GetFloat();
-		break;
-	default:
-		flMagnetism = 0.0f;
 		break;
 	}
 
@@ -1254,11 +1257,11 @@ inline int GetCharacterFlexIndex( const char *pszFlexName )
 		s_bInitialized = true;
 	}
 
-	int i = s_FlexIndices.Find( pszFlexName );
-	if ( i == s_FlexIndices.InvalidIndex() )
-		return -1;
+	unsigned short i = s_FlexIndices.Find( pszFlexName );
+	if ( i != s_FlexIndices.InvalidIndex() )
+		return s_FlexIndices[i];
 
-	return s_FlexIndices[i];
+	return -1;
 }
 
 static inline const char *GetCharacterFlexName( int iFlex )

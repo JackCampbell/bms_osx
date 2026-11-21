@@ -17,6 +17,7 @@ class CEngineSprite;
 
 struct LensflareData_t
 {
+	LensflareData_t();
 	LensflareData_t( const char *pszTexture, const Vector &vecIntensity, const Vector &vecSizes, const char *pszParams, const color32 &color )
 	{
 		m_pszTexture = pszTexture;

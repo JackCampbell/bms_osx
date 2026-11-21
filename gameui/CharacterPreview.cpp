@@ -323,8 +323,9 @@ Vector CCharacterPreview::GetEyePosition()
 {
 	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() ), NULL );
 
-	float flMinZ = studioHdr.hull_min().z;
-	float flMaxZ = studioHdr.hull_max().z;
+	Vector vecMin = studioHdr.hull_min();
+	Vector vecMax = studioHdr.hull_max();
+	float flDefaultZ = ( vecMax.z - vecMin.z ) * 0.9 + studioHdr.hull_min().z;
 
 	for ( int i = 0; i < studioHdr.GetNumAttachments(); i++ )
 	{
@@ -341,12 +342,13 @@ Vector CCharacterPreview::GetEyePosition()
 
 				Vector vecEyes;
 				VectorITransform( vec3_origin, matAttachment, vecEyes );
-				return Vector( 0, 0, studioHdr.hull_min().z - vecEyes.z );
+				flDefaultZ = studioHdr.hull_min().z - vecEyes.z;
+				break;
 			}
 		}
 	}
 
-	return Vector( 0, 0, ( flMaxZ - flMinZ ) * 0.9f + flMinZ );
+	return Vector( 0, 0, flDefaultZ );
 }
 
 //-----------------------------------------------------------------------------
