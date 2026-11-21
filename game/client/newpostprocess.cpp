@@ -1182,6 +1182,21 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 
 // pFlags is the caller's per-view block: [0] main view gbuffer, [4] main view, [8] height clip off,
 // [9] crossbow scope allowed, [11] directional god rays, [12] point god rays.
+static FORCEINLINE bool ShouldRenderScopePostProcess()
+{
+	C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
+	if ( pPlayer )
+	{
+		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
+			!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 {
 	VPROF_BUDGET( "CNewPostProcess::Render", "NEW_POSTPROCESS" );
@@ -1195,17 +1210,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 	if ( !m_bUnknown330 || np_quality.GetInt() <= 0 )
 	{
-		bool bScope = false;
-		C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
-		if ( pPlayer )
-		{
-			C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-			if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
-				!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
-			{
-				bScope = true;
-			}
-		}
+		bool bScope = ShouldRenderScopePostProcess();
 		if ( pView )
 			pView->SetScopePostProcessActive( bScope );
 		return;
@@ -1546,17 +1551,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 
 	if ( pFlags[4] && pFlags[9] )
 	{
-		bool bScope = false;
-		C_BlackMesaPlayer *pPlayer = static_cast< C_BlackMesaPlayer * >( GetLocalOrObservedPlayer() );
-		if ( pPlayer )
-		{
-			C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-			if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
-				!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
-			{
-				bScope = true;
-			}
-		}
+		bool bScope = ShouldRenderScopePostProcess();
 
 		if ( bScope )
 		{
