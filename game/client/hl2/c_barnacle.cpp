@@ -31,6 +31,7 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NPC_Barnacle( void );
+	~C_NPC_Barnacle( void );
 
 	virtual void GetRenderBounds( Vector &theMins, Vector &theMaxs )
 	{
@@ -115,6 +116,17 @@ END_RECV_TABLE()
 C_NPC_Barnacle::C_NPC_Barnacle( void )
 {
 	m_PhysicsDelegate.m_pBarnacle = this;
+}
+
+C_NPC_Barnacle::~C_NPC_Barnacle( void )
+{
+	if ( m_pSlimeEffect )
+	{
+		m_pSlimeEffect->StopEmission( false, false, false );
+		m_pSlimeEffect->SetControlPointEntity( 0, NULL );
+		m_pSlimeEffect->SetControlPointEntity( 1, NULL );
+		m_pSlimeEffect = NULL;
+	}
 }
 
 
@@ -303,7 +315,7 @@ void C_NPC_Barnacle::StandardBlendingRules( CStudioHdr *hdr, Vector pos[], Quate
 //===============================================================================================================================
 // BARNACLE TONGUE PHYSICS
 //===============================================================================================================================
-#define TONGUE_GRAVITY			0, 0, -1000
+#define TONGUE_GRAVITY			0, 0, -100
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
