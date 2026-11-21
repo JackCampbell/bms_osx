@@ -1031,21 +1031,15 @@ bool CAI_BaseMarine::PickTacticalLookTarget( AILookTargetArgs_t *pArgs )
 {
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecSuppressionPoint = GetSuppressionPoint();
-	bool bEnemyIsValidHeadTarget = false;
+	bool bEnemyIsValidHeadTarget = ( pEnemy && ValidHeadTarget( pEnemy->EyePosition() ) );
 
-	if ( pEnemy )
-	if ( ValidHeadTarget( pEnemy->EyePosition() ) )
+	if ( bEnemyIsValidHeadTarget && FVisible( pEnemy ) )
 	{
-		if ( FVisible( pEnemy ) )
-		{
-			pArgs->hTarget = pEnemy;
-			pArgs->vTarget = vec3_invalid;
-			pArgs->flInfluence = random->RandomFloat( 0.75, 1.0 );
-			pArgs->flRamp = 0;
-			return true;
-		}
-
-		bEnemyIsValidHeadTarget = true;
+		pArgs->hTarget = pEnemy;
+		pArgs->vTarget = vec3_invalid;
+		pArgs->flInfluence = random->RandomFloat( 0.75, 1.0 );
+		pArgs->flRamp = 0;
+		return true;
 	}
 
 	if ( IsValidPoint( vecSuppressionPoint ) )
