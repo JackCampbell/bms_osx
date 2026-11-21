@@ -74,8 +74,7 @@ void CAI_BaseFlyer::StartTask( const Task_t *pTask )
 				Vector vecGoal = GetNavigator()->GetCurWaypointPos();
 				ValidateGoalPosition( vecGoal );
 
-				AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoal, ACT_FLY );
-				if ( GetNavigator()->SetGoal( goal ) )
+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ) ) )
 				{
 					TaskComplete();
 					return;

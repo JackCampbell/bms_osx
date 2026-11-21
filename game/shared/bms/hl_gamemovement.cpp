@@ -1111,12 +1111,10 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
-#if 0
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
-		GetHL2Player()->DisplayLadderHudHint();
+		// GetHL2Player()->DisplayLadderHudHint();
 	}
-#endif
 
 	int buttonsChanged	= ( mv->m_nOldButtons ^ mv->m_nButtons );	// These buttons have changed this frame
 	int buttonsPressed = buttonsChanged & mv->m_nButtons;

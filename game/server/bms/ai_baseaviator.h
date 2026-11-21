@@ -172,28 +172,25 @@ inline void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
 {
 	if ( this->GetNavigator() && this->GetNavigator()->IsGoalActive() )
 	{
-		float flTolerance = ( this->GetNavigator()->GetGoalTolerance() == 0.0f ) ? NAI_Hull::Width( this->GetHullType() ) : this->GetNavigator()->GetGoalTolerance();
+		float flTolerance = ( this->GetNavigator()->GetGoalTolerance() != 0.0f ) ? this->GetNavigator()->GetGoalTolerance() : NAI_Hull::Width( this->GetHullType() );
 
 		AI_ProgressFlyPathParams_t params( ( this->GetFlags() & FL_SWIM ) ? MASK_NPCSOLID : ( MASK_NPCSOLID | CONTENTS_WATER ), flTolerance );
 		params.SetCurrent( GetCurrentTarget(), false );
 
-		switch ( this->GetNavigator()->ProgressFlyPath( params ) )
+		int result = this->GetNavigator()->ProgressFlyPath( params );
+		if ( result == AINPP_NO_CHANGE || result == AINPP_ADVANCED )
 		{
-		case AINPP_NO_CHANGE:
-		case AINPP_ADVANCED:
 			vecIdeal = this->GetNavigator()->GetCurWaypointPos();
 			if ( this->GetNavigator()->GetGoalType() == GOALTYPE_LOCATION || this->GetNavigator()->GetGoalType() == GOALTYPE_LOCATION_NEAREST_NODE )
 				return;
 
 			ValidateGoalPosition( vecIdeal );
 			return;
-
-		case AINPP_COMPLETE:
+		}
+		else if ( result == AINPP_COMPLETE )
+		{
 			this->TaskMovementComplete();
 			return;
-
-		default:
-			break;
 		}
 	}
 
@@ -360,20 +357,26 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	float flPitch, flYaw, flRoll;
 	GetAngleLimits( flPitch, flYaw, flRoll );
 
+	Vector vecJerk;
+	float flDelta = AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) );
 	float flTime = flInterval + 0.5f;
-	float flAccel = 2.0f * ( AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) ) - flTime * this->GetLocalAngularVelocity().x ) / ( flTime * flTime );
+	float flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().x );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().x, GetMaxAngularAccel().x );
-	m_vecUnknown18.x += clamp( ( flAccel - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+	vecJerk.x = clamp( ( flAccel - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f );
 
+	flDelta = AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) );
 	flTime = flInterval + 0.5f;
-	flAccel = 2.0f * ( AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) ) - flTime * this->GetLocalAngularVelocity().y ) / ( flTime * flTime );
+	flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().y );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().y, GetMaxAngularAccel().y );
-	m_vecUnknown18.y += clamp( ( flAccel - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+	vecJerk.y = clamp( ( flAccel - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f );
 
+	flDelta = AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) );
 	flTime = flInterval + 0.5f;
-	flAccel = 2.0f * ( AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) ) - flTime * this->GetLocalAngularVelocity().z ) / ( flTime * flTime );
+	flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().z );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().z, GetMaxAngularAccel().z );
-	m_vecUnknown18.z += clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f ) * flInterval;
+	vecJerk.z = clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f );
+
+	m_vecUnknown18 += vecJerk * flInterval;
 
 	QAngle angVelocity;
 	angVelocity.x = m_vecUnknown18.x * flInterval + this->GetLocalAngularVelocity().x;
@@ -418,10 +421,10 @@ float CAI_BaseAviator<BASE_NPC>::GetMaxSpeedRatio( void )
 template < class BASE_NPC >
 CBaseEntity *CAI_BaseAviator<BASE_NPC>::GetCurrentTarget( void )
 {
-	if ( m_hCurTarget.ToInt() == INVALID_EHANDLE_INDEX )
-		return this->GetEnemy();
+	if ( m_hCurTarget.IsValid() )
+		return m_hCurTarget.Get();
 
-	return m_hCurTarget.Get();
+	return this->GetEnemy();
 }
 
 #endif // AI_BASEAVIATOR_H
