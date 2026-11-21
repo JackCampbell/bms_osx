@@ -1744,7 +1744,7 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	dot = MaxSIMD( dot, Four_Zeros );
 	if ( !g_bLegacyLighting )
 	{
-		fltx4 d = MaxSIMD( Four_Zeros, dot );
+		fltx4 d = MaxSIMD( dot, Four_Zeros );
 		dot = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
 	}
 
@@ -1807,13 +1807,15 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 		{
 			out.m_flDot[i] = NegSIMD( pNormals[i] * dl->light.normal );
 			out.m_flDot[i] = MaxSIMD( out.m_flDot[i], Four_Zeros );
+			fltx4 d = out.m_flDot[i];
 			if ( !g_bLegacyLighting )
 			{
-				fltx4 d = MaxSIMD( Four_Zeros, out.m_flDot[i] );
-				out.m_flDot[i] = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+				fltx4 d2 = MaxSIMD( d, Four_Zeros );
+				d = MulSIMD( AddSIMD( MulSIMD( d2, d2 ), d2 ), Four_PointFives );
 			}
-			out.m_flDot[i] = MulSIMD( out.m_flDot[i], seeAmount );
-			out.m_flSunAmount[i] = MulSIMD( out.m_flFalloff, out.m_flDot[i] );
+			d = MulSIMD( d, seeAmount );
+			out.m_flDot[i] = d;
+			out.m_flSunAmount[i] = MulSIMD( out.m_flFalloff, d );
 		}
 	}
 }
@@ -1837,24 +1839,43 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 	{
 		ambient_intensity[i] = Four_Zeros;
 		possibleHitCount[i] = Four_Zeros;
+		out.m_vRealSkyColor[i].x = Four_Zeros;
+		out.m_vRealSkyColor[i].y = Four_Zeros;
+		out.m_vRealSkyColor[i].z = Four_Zeros;
 	}
 
-	DirectionalSampler_t sampler;
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 5460 )
+		nCopy = 5460;
+	Vector samples[5460];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
+
 	int nsky_samples = NUMVERTEXNORMALS;
 	if (do_fast || force_fast )
 		nsky_samples /= 4;
 	else
-		nsky_samples *= g_flSkySampleScale;
+	{
+		nsky_samples = (int)( nsky_samples * g_flSkySampleScale );
+		if ( nsky_samples > 5460 )
+			nsky_samples = 5460;
+	}
 
 	for (int j = 0; j < nsky_samples; j++)
 	{
 		FourVectors anorm;
-		anorm.DuplicateVector( sampler.NextValue() );
+		anorm.DuplicateVector( samples[j] );
 
 		if ( bIgnoreNormals )
 			dots[0] = ReplicateX4( CONSTANT_DOT );
 		else
 			dots[0] = NegSIMD( pNormals[0] * anorm );
+
+		if ( !g_bLegacyLighting )
+		{
+			fltx4 d = MaxSIMD( dots[0], Four_Zeros );
+			dots[0] = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+		}
 
 		fltx4 validity = CmpGtSIMD( dots[0], ReplicateX4( EQUAL_EPSILON ) );
 
@@ -1872,6 +1893,11 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 				dots[i] = ReplicateX4( CONSTANT_DOT );
 			else
 				dots[i] = NegSIMD( pNormals[i] * anorm );
+			if ( !g_bLegacyLighting )
+			{
+				fltx4 d = MaxSIMD( dots[i], Four_Zeros );
+				dots[i] = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+			}
 			fltx4 validity2 = CmpGtSIMD( dots[i], ReplicateX4 ( EQUAL_EPSILON ) );
 			dots[i] = AndSIMD( validity2, dots[i] );
 			possibleHitCount[i] = AddSIMD( AndSIMD( AndSIMD( validity, validity2 ), Four_Ones ), possibleHitCount[i] );
@@ -1888,10 +1914,21 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 
 		fltx4 fractionVisible = Four_Ones;
 		TestLine_DoesHitSky( surfacePos, delta, &fractionVisible, true, static_prop_index_to_ignore );
+		FourVectors negAnorm;
+		negAnorm.x = NegSIMD( anorm.x );
+		negAnorm.y = NegSIMD( anorm.y );
+		negAnorm.z = NegSIMD( anorm.z );
 		for ( int i = 0; i < normalCount; i++ )
 		{
 			fltx4 addedAmount = MulSIMD( fractionVisible, dots[i] );
 			ambient_intensity[i] = AddSIMD( ambient_intensity[i], addedAmount );
+			if ( g_bRealSkyLight )
+			{
+				FourVectors skyColor = SampleRealSkyLightSSE( negAnorm );
+				out.m_vRealSkyColor[i].x = AddSIMD( out.m_vRealSkyColor[i].x, MulSIMD( skyColor.x, addedAmount ) );
+				out.m_vRealSkyColor[i].y = AddSIMD( out.m_vRealSkyColor[i].y, MulSIMD( skyColor.y, addedAmount ) );
+				out.m_vRealSkyColor[i].z = AddSIMD( out.m_vRealSkyColor[i].z, MulSIMD( skyColor.z, addedAmount ) );
+			}
 		}
 
 	}
@@ -1902,9 +1939,16 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 		// now scale out the missing parts of the hemisphere of this bump basis vector
 		fltx4 factor = ReciprocalSIMD( possibleHitCount[0] );
 		factor = MulSIMD( factor, possibleHitCount[i] );
-		out.m_flDot[i] = MulSIMD( factor, sumdot );
-		out.m_flDot[i] = ReciprocalSIMD( out.m_flDot[i] );
-		out.m_flDot[i] = MulSIMD( ambient_intensity[i], out.m_flDot[i] );
+		fltx4 denom = MulSIMD( factor, sumdot );
+		out.m_flDot[i] = MulSIMD( ambient_intensity[i], ReciprocalSIMD( denom ) );
+		out.m_flSunAmount[i] = Four_Zeros;
+		if ( g_bRealSkyLight )
+		{
+			fltx4 invDenom = ReciprocalSIMD( denom );
+			out.m_vRealSkyColor[i].x = MulSIMD( out.m_vRealSkyColor[i].x, invDenom );
+			out.m_vRealSkyColor[i].y = MulSIMD( out.m_vRealSkyColor[i].y, invDenom );
+			out.m_vRealSkyColor[i].z = MulSIMD( out.m_vRealSkyColor[i].z, invDenom );
+		}
 	}
 
 }
@@ -2109,7 +2153,7 @@ static fltx4 ComputeAmbientOcclusionSSE( const FourVectors &pos, const FourVecto
 	int nSamples = g_nAOSamples;
 	if ( nSamples > 256 )
 		nSamples = 256;
-	if ( nSamples < 16 )
+	else if ( nSamples < 16 )
 		nSamples = 16;
 	if ( do_fast )
 		nSamples /= 2;
@@ -2128,18 +2172,15 @@ static fltx4 ComputeAmbientOcclusionSSE( const FourVectors &pos, const FourVecto
 		fltx4 dot = normal * dir;
 		fltx4 absDot = AbsSIMD( dot );
 
-		FourVectors nDot = normal;
-		nDot *= dot;
-		FourVectors nAbsDot = normal;
-		nAbsDot *= absDot;
-
-		dir -= nDot;
-		dir += nAbsDot;
-		dir *= ReplicateX4( g_flAORadius );
-		dir += start;
+		FourVectors end;
+		end.x = AddSIMD( SubSIMD( dir.x, MulSIMD( normal.x, dot ) ), MulSIMD( normal.x, absDot ) );
+		end.y = AddSIMD( SubSIMD( dir.y, MulSIMD( normal.y, dot ) ), MulSIMD( normal.y, absDot ) );
+		end.z = AddSIMD( SubSIMD( dir.z, MulSIMD( normal.z, dot ) ), MulSIMD( normal.z, absDot ) );
+		end *= ReplicateX4( g_flAORadius );
+		end += start;
 
 		fltx4 fracVis = Four_Ones;
-		TestLine( start, dir, &fracVis, static_prop_index_to_ignore );
+		TestLine( start, end, &fracVis, static_prop_index_to_ignore );
 
 		totalVis = AddSIMD( totalVis, MulSIMD( fracVis, absDot ) );
 		totalWeight = AddSIMD( totalWeight, absDot );

@@ -1430,8 +1430,8 @@ void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int pr
 						{
 							if (numbounce >= 1)
 								ComputeIndirectLightingAtPoint( 
-									samplePosition, sampleNormal, 
-									indirectColor, iThread, true,
+									samplePosition, &sampleNormal,
+									&indirectColor, 1, iThread, true,
 									( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS) != 0 );
 						}
 						
@@ -1501,8 +1501,8 @@ void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int pr
 					ComputeDirectLightingAtPoint( bestPosition, badVerts[nBadVertex].m_Normal, directColor, iThread );
 
 					Vector indirectColor;
-					ComputeIndirectLightingAtPoint( bestPosition, badVerts[nBadVertex].m_Normal,
-													indirectColor, iThread, true );
+					ComputeIndirectLightingAtPoint( bestPosition, &badVerts[nBadVertex].m_Normal,
+													&indirectColor, 1, iThread, true, false );
 
 					// save results, not changing valid status
 					// to ensure this offset position is not considered as a viable candidate
@@ -2465,7 +2465,7 @@ static void GenerateLightmapSamplesForMesh( const matrix3x4_t& _matPos, const ma
 				ComputeDirectLightingAtPoint( colorTexels[linearPos].m_WorldPosition, colorTexels[linearPos].m_WorldNormal, directColor, _iThread, _skipProp, _flags);
 
 				if (numbounce >= 1) {
-					ComputeIndirectLightingAtPoint( colorTexels[linearPos].m_WorldPosition, colorTexels[linearPos].m_WorldNormal, indirectColor, _iThread, true, (_flags & GATHERLFLAGS_IGNORE_NORMALS) != 0 );
+					ComputeIndirectLightingAtPoint( colorTexels[linearPos].m_WorldPosition, &colorTexels[linearPos].m_WorldNormal, &indirectColor, 1, _iThread, true, (_flags & GATHERLFLAGS_IGNORE_NORMALS) != 0 );
 				}
 
 				VectorAdd(directColor, indirectColor, colorTexels[linearPos].m_Color);

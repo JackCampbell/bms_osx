@@ -144,7 +144,7 @@ void ComputeAmbientFromSphericalSamples( int iThread, const Vector &vStart, Vect
 
 	for ( int i = 0; i < NUMVERTEXNORMALS; i++ )
 	{
-		Vector vEnd = vStart + g_anorms[i] * (COORD_EXTENT * 1.74);
+		Vector vEnd = vStart + g_anorms[i] * ( sqrtf( 3.0f ) * COORD_EXTENT );
 
 		// Now that we've got a ray, see what surface we've hit
 		Vector lightStyleColors[MAX_LIGHTSTYLES];
@@ -155,7 +155,7 @@ void ComputeAmbientFromSphericalSamples( int iThread, const Vector &vStart, Vect
 	}
 
 	// accumulate samples into radiant box
-	for ( int j = 6; --j >= 0; )
+	for ( int j = 0; j < 6; j++ )
 	{
 		float t = 0;
 
@@ -167,7 +167,7 @@ void ComputeAmbientFromSphericalSamples( int iThread, const Vector &vStart, Vect
 			if (c > 0)
 			{
 				t += c;
-				lightBoxColor[j] += radcolor[i] * c;
+				lightBoxColor[j] += c * radcolor[i];
 			}
 		}
 		

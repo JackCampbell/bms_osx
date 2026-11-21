@@ -333,6 +333,13 @@ extern float g_flXAOHardness;
 extern bool g_bCascadeShadows;
 extern bool g_bRealSkyLight;
 extern float g_flRealSkyLightScale;
+extern int g_nRealSkyWidth;
+extern int g_nRealSkyHeight;
+extern Vector *g_pRealSkyData;
+Vector2D CubeDirToFaceUV( const Vector &dir, int *pFace );
+Vector BilinearSampleFace( const Vector *pPixels, int w, int h, Vector2D uv );
+Vector SampleRealSkyLight( const Vector &dir );
+FourVectors SampleRealSkyLightSSE( const FourVectors &dirs );
 extern bool g_bDirectSunlightIsForAdditiveMode;
 extern bool g_bDisablePropIgnoreNormals;
 extern bool g_bDisablePropNoShadow;
@@ -633,8 +640,8 @@ extern int patchSamplesAdded;
 //-----------------------------------------------------------------------------
 
 void ComputeDetailPropLighting( int iThread );
-void ComputeIndirectLightingAtPoint( Vector &position, Vector &normal, Vector &outColor, 
-									 int iThread, bool force_fast = false, bool bIgnoreNormals = false );
+void ComputeIndirectLightingAtPoint( Vector &position, Vector *normals, Vector *outColors, int numNormals,
+									 int iThread, bool force_fast, bool bIgnoreNormals );
 
 //-----------------------------------------------------------------------------
 // VRad static props
