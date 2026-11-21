@@ -255,9 +255,8 @@ void CNPC_Beneathticle::InputGoToNextHeight( inputdata_t &inputdata )
 	m_flInterpStartLength = m_flTongueLength;
 	m_flTongueLength = atof( pszHeight );
 	m_flInterpDuration = atof( pszTime );
-	float flCurTime = gpGlobals->curtime;
+	m_flInterpStartTime = gpGlobals->curtime;
 	m_bInterpTongueLen = true;
-	m_flInterpStartTime = flCurTime;
 }
 
 void CNPC_Beneathticle::LostPrey()
@@ -333,7 +332,7 @@ void CNPC_Beneathticle::BitePrey()
 
 	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
 
-	int iDamageType = DMG_SLASH | DMG_REMOVENORAGDOLL;
+	int iDamageType = DMG_SLASH;
 	int nDamage;
 	if ( !pVictim->IsPlayer() )
 	{
@@ -346,7 +345,7 @@ void CNPC_Beneathticle::BitePrey()
 	}
 
 	pVictim->m_bForceServerRagdoll = false;
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
 
 	if ( !pVictim->IsPlayer() || pVictim->m_iHealth > 0 )
 	{
