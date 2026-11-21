@@ -2006,7 +2006,7 @@ void CGameMovement::Accelerate( Vector& wishdir, float wishspeed, float accel )
 	{
 		if ( !player->GetGroundEntity() || !( player->GetGroundEntity()->GetFlags() & FL_CONVEYOR ) )
 		{
-			accelspeed = Min( accelspeed, sv_accelerate_cap.GetFloat() );
+			accelspeed = std::min( accelspeed, sv_accelerate_cap.GetFloat() );
 		}
 	}
 #line 1973
