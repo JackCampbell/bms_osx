@@ -121,6 +121,7 @@ public:
 	void InputBlindfireOff( inputdata_t &inputdata );
 	void CreateWarningLight( int iLight, const char *pszAttachment );
 	void UpdateWarningLights( int iLevel );
+	inline CAI_Hint *FindRocketHint();
 	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
 	inline void PoseGunTowardTargetDirection( const Vector &vTargetDir );
 	inline bool DoGunCharging();
@@ -540,38 +541,7 @@ void CNPC_Apache::RunAI()
 		CBaseEntity *pTarget = m_hForcedRocketTarget;
 		if ( !pTarget )
 		{
-			CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
-			CBaseEntity *pEnemy;
-			if ( !pHint || pHint->IsDisabled() )
-			{
-				pEnemy = GetEnemy();
-				if ( pEnemy && pEnemy->IsPlayer() )
-				{
-					CHintCriteria hintCriteria;
-					hintCriteria.SetGroup( GetHintGroup() );
-					hintCriteria.SetHintType( 1200 );
-					hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
-					hintCriteria.AddIncludePosition( GetEnemy()->GetAbsOrigin(), 512 );
-					pHint = CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
-				}
-				else
-				{
-					pHint = NULL;
-				}
-			}
-			else
-			{
-				pEnemy = GetEnemy();
-			}
-
-			if ( pHint && pEnemy )
-			{
-				Vector vecToEnemy = pEnemy->GetAbsOrigin() - pHint->GetAbsOrigin();
-				if ( fabs( vecToEnemy.x ) + fabs( vecToEnemy.y ) > 512 )
-					pHint = NULL;
-			}
-
-			pTarget = pHint;
+			pTarget = FindRocketHint();
 			if ( !pTarget && GetEnemy() )
 				pTarget = GetEnemy();
 		}
@@ -771,19 +741,15 @@ bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 	return BaseClass::FValidateHintType( pHint ) | bValid;
 }
 
-Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
+inline CAI_Hint *CNPC_Apache::FindRocketHint()
 {
-	if ( !GetEnemy() || ( HasCondition( COND_SEE_ENEMY ) && !HasCondition( COND_ENEMY_OCCLUDED ) && FVisible( GetEnemy() ) ) )
-		return BaseClass::GetActualShootPosition( shootOrigin );
-
-	if ( !GetTarget() || !GetTarget()->IsPlayer() )
-		return GetEnemyLKP();
-
 	CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
-	CBaseEntity *pEnemy;
-	if ( !pHint || pHint->IsDisabled() )
+	if ( pHint && pHint->IsDisabled() )
+		pHint = NULL;
+
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pHint )
 	{
-		pEnemy = GetEnemy();
 		if ( pEnemy && pEnemy->IsPlayer() )
 		{
 			CHintCriteria hintCriteria;
@@ -793,25 +759,35 @@ Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
 			hintCriteria.AddIncludePosition( GetEnemy()->GetAbsOrigin(), 512 );
 			pHint = CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
 		}
-		else
+	}
+
+	if ( pHint )
+	{
+		if ( pEnemy )
 		{
-			pHint = NULL;
+			if ( UTIL_DistApprox2D( pEnemy->GetAbsOrigin(), pHint->GetAbsOrigin() ) > 512 )
+				pHint = NULL;
 		}
 	}
-	else
+
+	return pHint;
+}
+
+Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
+{
+	if ( GetEnemy() && ( !HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_ENEMY_OCCLUDED ) || !FVisible( GetEnemy() ) ) )
 	{
-		pEnemy = GetEnemy();
+		if ( GetTarget() && GetTarget()->IsPlayer() )
+		{
+			FindRocketHint();
+			if ( !GetTarget()->IsPlayer() )
+				return GetTarget()->GetAbsOrigin();
+		}
+
+		return GetEnemyLKP();
 	}
 
-	if ( pHint && pEnemy )
-	{
-		Vector vecToEnemy = pEnemy->GetAbsOrigin() - pHint->GetAbsOrigin();
-	}
-
-	if ( !GetTarget()->IsPlayer() )
-		return GetTarget()->GetAbsOrigin();
-
-	return GetEnemyLKP();
+	return BaseClass::GetActualShootPosition( shootOrigin );
 }
 
 CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
