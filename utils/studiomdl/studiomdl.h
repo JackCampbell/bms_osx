@@ -697,7 +697,8 @@ struct s_autolayer_t
 
 struct s_activitymodifier_t
 {
-	char name[MAXSTUDIONAME];
+	int index;
+	char name[64];
 };
 
 class s_sequence_t
@@ -712,9 +713,6 @@ public:
 
 	int				activity;
 	int				actweight;
-
-	int				numactivitymodifiers;
-	s_activitymodifier_t activitymodifier[64];
 
 	int				numevents;
 	s_event_t		event[MAXSTUDIOEVENTS];
@@ -764,6 +762,9 @@ public:
 	int				cycleposeindex;
 
 	CUtlVector< char > KeyValue;
+
+	int				numactivitymodifiers;
+	s_activitymodifier_t activitymodifier[128];
 };
 EXTERN	CUtlVector< s_sequence_t > g_sequence;
 //EXTERN	int g_numseq;

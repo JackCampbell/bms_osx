@@ -9967,6 +9967,12 @@ int CStudioMDLApp::Main()
 		g_p4factory->SetDummyMode( true );
 	}
 
+	ConVarRef mat_forcebumpmap( "mat_forcebumpmap" );
+	if ( mat_forcebumpmap.IsValid() )
+	{
+		mat_forcebumpmap.SetValue( true );
+	}
+
 	// Set the named changelist
 	g_p4factory->SetOpenFileChangeList( "StudioMDL Auto Checkout" );
 

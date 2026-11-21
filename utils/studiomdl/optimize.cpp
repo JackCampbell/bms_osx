@@ -983,7 +983,7 @@ bool COptimizedModel::IsVertexFlexed( mstudiomesh_t *pStudioMesh, int vertID ) c
 void COptimizedModel::ComputeStripGroupFlags( StripGroup_t *pStripGroup,
 											  bool isHWSkinned, bool isFlexed )
 {
-	pStripGroup->flags = 0;
+	pStripGroup->flags = STRIPGROUP_USES_INT_VERTEX_ID;
 	if( isFlexed )
 	{
 		pStripGroup->flags |= STRIPGROUP_IS_FLEXED;
@@ -2193,7 +2193,8 @@ void COptimizedModel::MapGlobalBonesToHardwareBoneIDsAndSortBones( studiohdr_t *
 							int vertID;
 							for( vertID = 0; vertID < pStrip->numVerts; vertID++ )
 							{
-								Vertex_t *vert = pStripGroup->pVertex( vertID + pStrip->vertOffset );
+								Vertex_t v = pStripGroup->GetVertex( vertID + pStrip->vertOffset );
+								Vertex_t *vert = &v;
 								int boneID;
 								for( boneID = 0; boneID < header->maxBonesPerVert; boneID++ )
 								{
@@ -2219,6 +2220,8 @@ void COptimizedModel::MapGlobalBonesToHardwareBoneIDsAndSortBones( studiohdr_t *
 										pStudioMesh, globalToHardwareBoneIndex, hardwareToGlobalBoneIndex, 
 										m_MaxBonesPerTri, m_MaxBonesPerVert );
 								}
+
+								pStripGroup->SetVertex( vertID + pStrip->vertOffset, v );
 							}
 						}
 					}
@@ -2419,10 +2422,19 @@ void COptimizedModel::ZeroNumBones( void )
 					for( stripGroupID = 0; stripGroupID < pMesh->numStripGroups; stripGroupID++ )
 					{
 						StripGroupHeader_t *pStripGroup = pMesh->pStripGroup( stripGroupID );
+						bool bUseIntVertID = ( pStripGroup->flags & STRIPGROUP_USES_INT_VERTEX_ID ) ? true : false;
 						for( vertID = 0; vertID < pStripGroup->numVerts; vertID++ )
 						{
-							Vertex_t *pVert = pStripGroup->pVertex( vertID );
-							pVert->numBones = 0;
+							if ( bUseIntVertID )
+							{
+								Vertex_t *pVert = pStripGroup->pVertex( vertID );
+								pVert->numBones = 0;
+							}
+							else
+							{
+								OriginalVertex_t *pVert = pStripGroup->pOriginalVertex( vertID );
+								pVert->numBones = 0;
+							}
 						}
 						for( stripID = 0; stripID < pStripGroup->numStrips; stripID++ )
 						{
@@ -2526,7 +2538,8 @@ void COptimizedModel::SanityCheckVertexBoneLODFlags( studiohdr_t *pStudioHdr, Fi
 						int vertID;
 						for( vertID = 0; vertID < pStripGroup->numVerts; vertID++ )
 						{
-							Vertex_t *pVertex = pStripGroup->pVertex( vertID );
+							Vertex_t v = pStripGroup->GetVertex( vertID );
+							Vertex_t *pVertex = &v;
 							Vector pos = GetOrigVertPosition( pModel, pMesh, pVertex );
 							const mstudioboneweight_t &boneWeight = GetOrigVertBoneWeight( pModel, pMesh, pVertex );
 							int i;
@@ -3341,7 +3354,7 @@ void COptimizedModel::WriteGLViewFile( studiohdr_t *phdr, const char *pFileName,
 							for( int indexID = 0; indexID < pStrip->numIndices; indexID++ )
 							{
 								int id = *pStripGroup->pIndex( indexID + pStrip->indexOffset );
-								Vertex_t& vert = *pStripGroup->pVertex( id );
+								Vertex_t vert = pStripGroup->GetVertex( id );
 								
 								if( flags & WRITEGLVIEW_SHOWVERTNUMBONES )
 								{
