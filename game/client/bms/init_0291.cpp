@@ -294,9 +294,14 @@ void ScrollTextLabel::OnThink()
 	if ( m_nCurChar < m_nLength && gpGlobals->curtime > m_flStartTime && gpGlobals->curtime > m_flNextCharTime )
 	{
 		m_flNextCharTime = gpGlobals->curtime + m_flCharPeriod;
+#ifdef _MSC_VER
+		m_szText[m_nCurChar] = *m_pCurChar++;
+		m_nCurChar++;
+#else
 		m_szText[m_nCurChar] = *m_pCurChar;
 		m_nCurChar++;
 		m_pCurChar++;
+#endif
 		SetText( m_szText );
 	}
 }

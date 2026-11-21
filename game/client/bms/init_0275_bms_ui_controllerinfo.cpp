@@ -1108,7 +1108,9 @@ void ProxyUIEngineClient::LoadVTFImage( const char *pFileName, int *pWidth, int 
 	if ( !bHeaderOnly )
 	{
 		pTexture->ConvertImageFormat( IMAGE_FORMAT_RGBA8888, false );
-		memcpy( pData, pTexture->ImageData(), pTexture->Width() * pTexture->Height() * 4 );
+		int nSize = pTexture->Width() * pTexture->Height() * 4;
+		unsigned char *pSrc = pTexture->ImageData();
+		memcpy( pData, pSrc, nSize );
 	}
 	DestroyVTFTexture( pTexture );
 }

@@ -30,6 +30,25 @@ public:
 
 	static bool IsValidID( int nType, int nID )
 	{
+#ifdef _MSC_VER
+		if ( nType == HUDIMAGE_WEAPON )
+		{
+			if ( nID == WEAPON_HEADCRAB )
+				return false;
+			return nID >= 0 && nID <= WEAPON_MAX - 1;
+		}
+		else if ( nType == HUDIMAGE_AMMO )
+		{
+			return nID >= 1 && nID <= 12;
+		}
+		else if ( nType == HUDIMAGE_ITEM )
+		{
+			if ( nID == 26 || nID == 28 )
+				return false;
+			return nID >= 0 && nID <= ITEM_MAX - 1;
+		}
+		return false;
+#else
 		if ( nType == HUDIMAGE_WEAPON )
 		{
 			if ( nID == WEAPON_HEADCRAB )
@@ -55,6 +74,7 @@ public:
 			return false;
 		}
 		return true;
+#endif
 	}
 
 	void CacheImage( int nType, int nID );
