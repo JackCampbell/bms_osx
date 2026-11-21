@@ -341,18 +341,16 @@ struct physplane_t
 CPhysConvex *CPhysConvexList::ConvexFromBrush( int brushIndex, float shrinkSize, CPhysCollide *pCollide, float minThickness )
 {
 	CUtlVector<physplane_t> planes( 0, 32 );
-	dbrush_t *pBrush = &dbrushes[brushIndex];
-	for ( int i = 0; i < pBrush->numsides; i++ )
+	for ( int i = 0; i < dbrushes[brushIndex].numsides; i++ )
 	{
-		dbrushside_t *pSide = &dbrushsides[pBrush->firstside + i];
+		dbrushside_t *pSide = &dbrushsides[dbrushes[brushIndex].firstside + i];
 		if ( pSide->bevel )
 			continue;
 
 		dplane_t *pPlane = &dplanes[pSide->planenum];
 		float shrink = shrinkSize;
 
-		mapbrush_t *pMapBrush = &g_MainMap->mapbrushes[brushIndex];
-		if ( i < pMapBrush->numsides && !pMapBrush->original_sides[i].visible )
+		if ( i < g_MainMap->mapbrushes[brushIndex].numsides && !g_MainMap->mapbrushes[brushIndex].original_sides[i].visible )
 		{
 			shrink = 0.0f;
 		}
@@ -361,7 +359,9 @@ CPhysConvex *CPhysConvexList::ConvexFromBrush( int brushIndex, float shrinkSize,
 		{
 			Vector ext1 = physcollision->CollideGetExtent( pCollide, vec3_origin, vec3_angle, pPlane->normal );
 			Vector ext2 = physcollision->CollideGetExtent( pCollide, vec3_origin, vec3_angle, -pPlane->normal );
-			float thickness = fabsf( DotProduct( pPlane->normal, ext2 - ext1 ) );
+			Vector delta;
+			VectorSubtract( ext2, ext1, delta );
+			float thickness = fabsf( DotProduct( delta, pPlane->normal ) );
 			if ( thickness < minThickness )
 			{
 				shrink = 0.0f;
@@ -838,11 +838,12 @@ int RemapSurfaceProp( CUtlVector<int> &table, int surfaceProp )
 		if ( table[i] == surfaceProp )
 			return i + 1;
 	}
-	if ( table.Count() >= 126 )
-		return 0;
+	if ( table.Count() < 126 )
+	{
+		return table.AddToTail( surfaceProp ) + 1;
+	}
 
-	table.AddToTail( surfaceProp );
-	return table.Count();
+	return 0;
 }
 
 int RemapWorldMaterial( int materialIndexIn )
