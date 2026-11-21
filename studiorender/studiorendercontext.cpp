@@ -522,6 +522,18 @@ void CStudioRenderContext::DetermineHWMorphing( mstudiomodel_t *pModel, Optimize
 //-----------------------------------------------------------------------------
 // Adds a vertex to the meshbuilder.  Returns false if boneweights did not sum to 1.0
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+static FORCEINLINE void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
+#else
+static inline void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
+#endif
+{
+	float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
+	float a = -1.0f / ( flSign + vecNormal.z );
+	float b = vecNormal.x * vecNormal.y * a;
+	vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+}
+
 template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMesh( const char *pModelName, bool bNeedsTangentSpace, CMeshBuilder& meshBuilder, 
 	OptimizedModel::Vertex_t* pVertex, mstudiomesh_t* pMesh, const mstudio_meshvertexdata_t *vertData, bool hwSkin )
 {
@@ -579,13 +591,6 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 		if ( bValidate )
 		{
 			Vector &vecTangent = vecTangentS.AsVector3D();
-			auto rebuildTangent = [&]()
-			{
-				float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
-				float a = -1.0f / ( flSign + vecNormal.z );
-				float b = vecNormal.x * vecNormal.y * a;
-				vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
-			};
 			float flLength = vecTangent.Length();
 			if ( flLength > 0.0625f )
 			{
@@ -595,12 +600,12 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 				}
 				if ( fabsf( DotProduct( vecTangent, vecNormal ) ) > 0.9375f )
 				{
-					rebuildTangent();
+					BuildOrthogonalTangent( vecNormal, vecTangent );
 				}
 			}
 			else
 			{
-				rebuildTangent();
+				BuildOrthogonalTangent( vecNormal, vecTangent );
 			}
 		}
 
