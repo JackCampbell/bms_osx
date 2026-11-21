@@ -435,6 +435,8 @@ public:
 	void initLODs();
 
 	void centerView ();
+	void OrbitSelectedBone();
+	void UpdateOrbitLabel();
 	void UpdateMaterialList ();
 	void viewmodelView();
 
