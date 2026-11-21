@@ -93,10 +93,10 @@ void CAI_EatBehavior::StartTask( const Task_t *pTask )
 			}
 
 			AIMoveTrace_t moveTrace;
-			GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0, 0, &moveTrace );
+			GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0.0f, &moveTrace );
 			if ( GetOuter()->GetMoveProbe()->CheckStandPosition( moveTrace.vEndPosition, MASK_SOLID_BRUSHONLY ) )
 			{
-				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, moveTrace.vEndPosition ) ) )
+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( moveTrace.vEndPosition ) ) )
 				{
 					GetNavigator()->SetArrivalDirection( m_hCorpse );
 					TaskComplete();

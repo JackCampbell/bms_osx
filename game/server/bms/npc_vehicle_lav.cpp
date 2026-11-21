@@ -248,7 +248,7 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
 			return;
 
 		CShotManipulator manipulator( vecForward );
-		const Vector &vecDir = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
+		manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
 
 		FireBulletsInfo_t info;
 		info.m_vecSrc = vecMuzzle;
@@ -257,9 +257,9 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
 		info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
 		info.m_iTracerFreq = 1;
 		info.m_iShots = random->RandomInt( 1, 3 );
-		info.m_vecDirShooting = vecDir;
 		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
 		info.m_pAttacker = this;
+		info.m_vecDirShooting = manipulator.GetResult();
 		info.m_flDamage = sk_lav_cal_base_damage.GetFloat();
 		FireBullets( info );
 

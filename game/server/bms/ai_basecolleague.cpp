@@ -594,8 +594,13 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 	else if ( pInflictor && pInflictor->IsDetonator() && !IsGameEndAlly() && ( subInfo.GetDamageType() & DMG_BLAST ) )
 	{
+#ifdef _MSC_VER
+		CBlackMesaBaseDetonator *pDet = ToBlackMesaBaseDetonator( pInflictor );
+		if ( pDet && pDet->GetDetenatorID() == DETENATOR_TRIPMINE )
+#else
 		if ( pInflictor->IsDetonator() )
 		if ( static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
+#endif
 		{
 			subInfo.SetDamage( MAX( m_iHealth, subInfo.GetDamage() ) );
 		}

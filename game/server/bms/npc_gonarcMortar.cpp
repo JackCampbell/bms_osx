@@ -579,8 +579,7 @@ void CBMortar::Animate()
 	case MORTAR_TYPE_ACID:
 		if ( !m_bTouched )
 		{
-			Vector vecDir = GetAbsVelocity();
-			VectorNormalize( vecDir );
+			Vector vecDir = GetAbsVelocity().Normalized();
 
 			QAngle angles;
 			VectorAngles( vecDir, angles );

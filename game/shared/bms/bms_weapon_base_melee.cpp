@@ -147,14 +147,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 	}
 #endif
 
-	if ( mode == WEAPON_ATTACK_PRIMARY )
-	{
-		m_bHoldingAttack1Button = true;
-	}
-	else
-	{
-		m_bHoldingAttack2Button = true;
-	}
+	SetHoldingAttackButton( mode );
 
 	m_bMeleeHit = false;
 
@@ -198,7 +191,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 			CTakeDamageInfo info( this, pPlayer, this, flDamage, DMG_CLUB );
 			if ( fabs( flDamage ) >= 1.0f )
 			{
-				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) / flDamage );
+				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) * ( 1.0f / flDamage ) );
 			}
 			else
 			{

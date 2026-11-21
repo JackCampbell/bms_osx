@@ -56,8 +56,9 @@ float g_lateralBob;
 
 ConVar sv_tracereffects_limit_general( "sv_tracereffects_limit_general", "15", FCVAR_REPLICATED, "Limits the number of visible tracers per frame" );
 
-static float s_flEffectsFrameTime = 0.0f;
-static int s_numEffectsThisFrame = 0;
+static ConVar *s_pTracerLimitConVars[1] = { &sv_tracereffects_limit_general };
+static float s_flEffectsFrameTime[1] = { 0.0f };
+static int s_numEffectsThisFrame[1] = { 0 };
 
 BEGIN_DATADESC( CBlackMesaBaseWeapon )
 #ifndef CLIENT_DLL
@@ -1121,37 +1122,14 @@ void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 	UpdateButtons();
 }
 
-FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
+static bool TracerEffectsUnderLimit( int iType )
 {
-#ifdef CLIENT_DLL
-	int nNew;
-	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime[iType] ) > 0.07 )
 	{
-		flLastTime = gpGlobals->curtime;
-		nNew = 1;
+		s_flEffectsFrameTime[iType] = gpGlobals->curtime;
+		s_numEffectsThisFrame[iType] = 0;
 	}
-	else
-	{
-		nNew = nCount + 1;
-	}
-	nCount = nNew;
-	return limit.GetInt() >= nNew;
-#line 1125
-#else
-	int nNew;
-	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
-	{
-		flLastTime = gpGlobals->curtime;
-		nNew = 1;
-	}
-	else
-	{
-		nNew = nCount + 1;
-	}
-	nCount = nNew;
-	return nNew <= limit.GetInt();
-#line 1143
-#endif
+	return ++s_numEffectsThisFrame[iType] <= s_pTracerLimitConVars[iType]->GetInt();
 }
 
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
@@ -1170,7 +1148,7 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 		return;
 	}
 
-	if ( !TracerEffectsUnderLimit( s_flEffectsFrameTime, s_numEffectsThisFrame, sv_tracereffects_limit_general ) )
+	if ( !TracerEffectsUnderLimit( 0 ) )
 		return;
 
 #ifdef CLIENT_DLL
@@ -1194,8 +1172,12 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 #line 1161
 #else
 	Vector vecStart = vecTracerSrc;
+#ifdef _MSC_VER
+	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, entindex(), m_iMuzzleAttachment, true );
+#else
 	int iEntIndex = entindex();
 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, m_iMuzzleAttachment, true );
+#endif
 #endif
 }
 
@@ -1236,10 +1218,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	if ( !pPlayer )
 		return;
 
-	if ( mode == WEAPON_ATTACK_PRIMARY )
-		m_bHoldingAttack1Button = true;
-	else
-		m_bHoldingAttack2Button = true;
+	SetHoldingAttackButton( mode );
 
 	pPlayer->DoMuzzleFlash();
 	SendWeaponAnim( GetPrimaryAttackActivity() );
@@ -1250,14 +1229,13 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );
 
-	int nShots;
 	float flFireRate = GetFireRate( mode );
+	int nShots = 0;
 	if ( flFireRate > 0.0f )
 	{
 		if ( gpGlobals->curtime - m_flNextPrimaryAttack > gpGlobals->frametime )
 			m_flNextPrimaryAttack = gpGlobals->curtime - gpGlobals->frametime;
 
-		nShots = 0;
 		while ( m_flNextPrimaryAttack <= gpGlobals->curtime )
 		{
 			WeaponSound( SINGLE, m_flNextPrimaryAttack );
@@ -1268,8 +1246,8 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	}
 	else
 	{
-		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 		nShots = 1;
+		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 	}
 
 	if ( UsesClipsForAmmo1() )
