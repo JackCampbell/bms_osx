@@ -237,7 +237,7 @@ void CBlackMesaGameMovement::CheckFalling( void )
 	if ( player->GetGroundEntity() != NULL && !IsDead() &&
 		 player->m_Local.m_flFallVelocity > 0 && player->m_Local.m_flFallVelocity < PLAYER_FALL_PUNCH_THRESHOLD )
 	{
-		PlayJumpSound( true, MIN( player->m_Local.m_flFallVelocity / PLAYER_FALL_PUNCH_THRESHOLD, 1.0f ) );
+		PlayJumpSound( true, MIN( 1.0f, player->m_Local.m_flFallVelocity / PLAYER_FALL_PUNCH_THRESHOLD ) );
 	}
 
 	BaseClass::CheckFalling();

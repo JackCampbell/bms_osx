@@ -270,13 +270,18 @@ void CPhysicsProp_Teleprop::Spawn( void )
 	{
 		SetMoveType( MOVETYPE_NONE );
 
-		CNihiPortalsTeleProp *pPortal = dynamic_cast<CNihiPortalsTeleProp *>( gEntList.FindEntityByName( NULL, STRING( m_szOwnnerPortalName ) ) );
+		CBaseEntity *pPortalEnt = gEntList.FindEntityByName( NULL, STRING( m_szOwnnerPortalName ) );
+		CNihiPortalsTeleProp *pPortal = dynamic_cast<CNihiPortalsTeleProp *>( pPortalEnt );
 		if ( pPortal )
 		{
 			m_hMyPortalHandle = pPortal;
 			m_nTeleState = 1;
+#ifdef _MSC_VER
+			pPortal->m_bHoldingTeleprop = true;
+#else
 			if ( !pPortal->m_bHoldingTeleprop )
 				pPortal->m_bHoldingTeleprop = true;
+#endif
 		}
 	}
 

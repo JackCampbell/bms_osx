@@ -48,7 +48,12 @@ public:
 	{
 		WeaponSound( SPECIAL2 );
 		SendWeaponAnim( RandomInt( 0, (int)( 6.0f - clamp( gpGlobals->curtime - m_flPickupTime, 0.0f, 6.0f ) ) ) == 0 ? ACT_VM_HOLSTER : ACT_VM_PRIMARYATTACK );
+#ifdef _MSC_VER
+		SetNextPrimaryAttack( SequenceDuration() + gpGlobals->curtime + 0.15f, false );
+#else
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.15f + SequenceDuration(), false );
+#endif
+#line 52
 	}
 
 #ifndef CLIENT_DLL

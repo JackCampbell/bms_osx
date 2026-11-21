@@ -392,13 +392,15 @@ int CNPC_Abrams::SelectSchedule()
 		return SCHED_FALL_TO_GROUND;
 	}
 
-	if ( m_NPCState == NPC_STATE_SCRIPT )
-		return BaseClass::SelectSchedule();
+	if ( m_NPCState != NPC_STATE_SCRIPT )
+	{
+		if ( GetEnemy() )
+			return SCHED_ABRAMS_SUPRESS;
 
-	if ( GetEnemy() )
-		return SCHED_ABRAMS_SUPRESS;
+		return SCHED_ABRAMS_IDLE;
+	}
 
-	return SCHED_ABRAMS_IDLE;
+	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------

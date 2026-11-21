@@ -288,7 +288,11 @@ public:
 		if ( this->m_nMaxLiveChildren > 0 && m_nPendingChildren + this->m_nLiveChildren >= this->m_nMaxLiveChildren )
 			return;
 
-		if ( !this->CanMakeNPC( this->GetPortalChildName() == NULL_STRING ) )
+		bool bIgnore = false;
+		if ( this->GetPortalChildName() == NULL_STRING )
+			bIgnore = true;
+
+		if ( !this->CanMakeNPC( bIgnore ) )
 			return;
 
 		m_nPendingChildren++;

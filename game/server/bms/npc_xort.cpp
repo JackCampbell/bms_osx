@@ -341,7 +341,7 @@ Vector CNPC_Xort::BodyTarget( const Vector &posSrc, bool bNoisy )
 
 bool CNPC_Xort::ShouldPlayIdleSound( void )
 {
-	if ( HasSpawnFlags( SF_NPC_GAG ) )
+	if ( m_spawnflags & SF_NPC_GAG )
 		return false;
 
 	if ( gpGlobals->curtime < m_flNextIdleSoundTime )

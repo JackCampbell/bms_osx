@@ -604,15 +604,7 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 	if ( !GetOwner() )
 		return;
 
-	bool bDynamicLight = false;
-	if ( muzzleflash_light.GetBool() )
-	{
-		bDynamicLight = true;
-		if ( GetOwner()->IsNPC() )
-		{
-			bDynamicLight = !GetOwner()->HasSpawnFlags( 0x80000 );
-		}
-	}
+	bool bDynamicLight = muzzleflash_light.GetBool() && ( !GetOwner()->IsNPC() || !GetOwner()->HasSpawnFlags( 0x80000 ) );
 
 	if ( GetOwner() != GetLocalOrObservedOrChasedPlayer() || C_BasePlayer::ShouldDrawLocalPlayer() )
 	{
