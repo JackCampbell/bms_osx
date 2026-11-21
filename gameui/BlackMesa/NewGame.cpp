@@ -190,13 +190,13 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 		wchar_t wszTitle[512];
 		const char *pszTitle = chapter.m_DisplayName.Get();
 		const wchar_t *pwszTitle = L"";
-		if ( !pszTitle || ( pszTitle[0] == '#' && ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) != NULL ) )
+		if ( pszTitle && ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL ) )
 		{
-			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
+			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, sizeof( wszTitle ) );
 		}
 		else
 		{
-			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, sizeof( wszTitle ) );
+			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
 		}
 
 		surface()->DrawSetTextFont( m_hTitleFont );

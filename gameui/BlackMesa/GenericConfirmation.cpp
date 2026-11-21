@@ -122,9 +122,10 @@ void GenericConfirmation::LoadLayout()
 		pCancelButton->SetVisible( m_data.bCancelButtonEnabled );
 	}
 
-	if ( m_data.bCancelButtonEnabled )
+	if ( m_data.bCancelButtonEnabled || m_data.bOkButtonEnabled )
 	{
-		if ( m_data.bOkButtonEnabled )
+		bool bBoth = m_data.bCancelButtonEnabled && m_data.bOkButtonEnabled;
+		if ( bBoth )
 		{
 			pCancelButton->GetSize( buttonWide, buttonTall );
 
@@ -144,14 +145,10 @@ void GenericConfirmation::LoadLayout()
 		}
 		else
 		{
-			pCancelButton->GetSize( buttonWide, buttonTall );
-			pCancelButton->SetPos( ( wide - buttonWide ) / 2, tall - nBorder - buttonTall );
+			vgui::Button *pButton = m_data.bCancelButtonEnabled ? pCancelButton : pOkButton;
+			pButton->GetSize( buttonWide, buttonTall );
+			pButton->SetPos( ( wide - buttonWide ) / 2, tall - nBorder - buttonTall );
 		}
-	}
-	else if ( m_data.bOkButtonEnabled )
-	{
-		pOkButton->GetSize( buttonWide, buttonTall );
-		pOkButton->SetPos( ( wide - buttonWide ) / 2, tall - nBorder - buttonTall );
 	}
 }
 
