@@ -1480,6 +1480,8 @@ ChunkFileResult_t LoadEntityCallback(CChunkFile *pFile, int nParam)
 //			ulParam - 
 // Output : ChunkFileResult_t
 //-----------------------------------------------------------------------------
+bool g_bInInstance = false;
+
 ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 {
 	if (num_entities == MAX_MAP_ENTITIES)
@@ -1546,7 +1548,7 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 			{
 				max = g_nDXLevel;
 			}
-			if( ( g_nDXLevel != 0 ) && ( g_nDXLevel < min || g_nDXLevel > max ) )
+			if( !g_bInInstance && ( g_nDXLevel != 0 ) && ( g_nDXLevel < min || g_nDXLevel > max ) )
 			{
 				mapent->numbrushes = 0;
 				mapent->epairs = NULL;
@@ -1585,7 +1587,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 			mapent->numbrushes = 0;
 			
 			// clear out this entity
-			mapent->epairs = NULL;
+			if ( !g_bInInstance )
+			{
+				mapent->epairs = NULL;
+			}
 			return(ChunkFile_Ok);
 		}
 
@@ -2026,12 +2031,14 @@ void CMapFile::CheckForInstances( const char *pszFileName )
 
 				if ( DeterminePath( pszFileName, pInstanceFile, InstancePath ) )
 				{
+					g_bInInstance = true;
 					if ( LoadMapFile( InstancePath ) )
 					{
 						MergeInstance( &entities[ i ], g_LoadingMap );
 						delete g_LoadingMap;
 						bLoaded = true;
 					}
+					g_bInInstance = false;
 				}
 
 				if ( bLoaded == false )
