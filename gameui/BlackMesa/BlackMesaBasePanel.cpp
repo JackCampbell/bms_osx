@@ -220,12 +220,13 @@ int CBlackMesaBasePanel::MapNameToChapter( const char *pMapName )
 
 	for ( int i = 0; ; i++ )
 	{
-		if ( !g_ChapterContextNames[i].m_pMapName )
+		const ChapterContext_t &ctx = g_ChapterContextNames[i];
+		if ( !ctx.m_pMapName )
 			break;
 
-		if ( !V_stricmp( g_ChapterContextNames[i].m_pMapName, baseMapName ) )
+		if ( !V_stricmp( ctx.m_pMapName, baseMapName ) )
 		{
-			return g_ChapterContextNames[i].m_nChapterNum;
+			return ctx.m_nChapterNum;
 		}
 	}
 
