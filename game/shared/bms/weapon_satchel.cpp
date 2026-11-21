@@ -454,42 +454,37 @@ void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
 
 void CWeapon_Satchel::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
-	if ( !pEvent || !pOperator )
+	if ( pEvent && pOperator )
 	{
-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
-		return;
-	}
-
-	switch ( pEvent->Event() )
-	{
-	case EVENT_WEAPON_THROW:
+		switch ( pEvent->Event() )
 		{
-			float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
+		case EVENT_WEAPON_THROW:
+			{
+				float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
 
-			QAngle angAim;
-			pOperator->GetAimAngles( angAim );
+				QAngle angAim;
+				pOperator->GetAimAngles( angAim );
 
-			Vector vecForward, vecUp;
-			AngleVectors( angAim, &vecForward, NULL, &vecUp );
+				Vector vecForward, vecUp;
+				AngleVectors( angAim, &vecForward, NULL, &vecUp );
 
-			Vector vecVelocity = vecForward * flSpeed;
-			Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
+				Vector vecVelocity = vecForward * flSpeed;
+				Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
 
-			CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
+				CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
 
-			CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
+				CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
 
-			WeaponSound( SINGLE, 0.0f, true );
+				WeaponSound( SINGLE, 0.0f, true );
 
-			AddSatchel( pSatchel );
+				AddSatchel( pSatchel );
 
-			pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+				pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			}
+			return;
 		}
-		break;
-
-	default:
-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
-		break;
 	}
+
+	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
 }
 #endif
