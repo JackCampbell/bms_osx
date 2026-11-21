@@ -234,18 +234,15 @@ void CNewLightDir::Spawn()
 	AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
 	SetSolid( SOLID_NONE );
 
-	if ( m_pLightEnvProxy == NULL )
-	{
-		if ( m_bLightEnv )
-		{
-			m_pLightEnvProxy = this;
-			if ( m_bEnvLightDataValid )
-				UpdateLightEnv();
-		}
-	}
-	else
+	if ( m_pLightEnvProxy != NULL )
 	{
 		Error( "More than 1 CSM / light_env proxy not allowed. \n" );
+	}
+	else if ( m_bLightEnv )
+	{
+		m_pLightEnvProxy = this;
+		if ( m_bEnvLightDataValid )
+			UpdateLightEnv();
 	}
 
 	CWorld *pWorld = dynamic_cast< CWorld * >( CBaseEntity::Instance( INDEXENT( 0 ) ) );
