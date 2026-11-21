@@ -248,7 +248,7 @@ public:
 			{
 				if ( gpGlobals->curtime - m_flLastDamageTime > 2.0f )
 				{
-					m_flRegenAccum += ( flCurTime - flLastUpdateTime ) * sk_xen_barrel_hp_regenrate.GetFloat();
+					m_flRegenAccum += sk_xen_barrel_hp_regenrate.GetFloat() * ( flCurTime - flLastUpdateTime );
 				}
 
 				if ( m_flRegenAccum > 1.0f )
@@ -313,7 +313,7 @@ public:
 			return;
 		}
 
-		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR && m_iHealth != m_iMaxHealth )
+		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR && m_iMaxHealth != m_iHealth )
 		{
 			if ( m_tMyState != XEN_BARREL_STATE_REGENERATE )
 			{
