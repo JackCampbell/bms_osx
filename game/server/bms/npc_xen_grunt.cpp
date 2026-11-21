@@ -613,9 +613,10 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 	static ConVarRef sk_detenator_hornet_intial_speed( "sk_detenator_hornet_intial_speed" );
 	Vector vecVelocity = vecShootDir * sk_detenator_hornet_intial_speed.GetFloat();
 
-	float flRadius = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_offset_radius.GetFloat() : 0.0f;
-	float flStep = bSwarm ? ( 2.0f * M_PI_F ) / sk_xen_grunt_hornet_swarm_projectiles_amount.GetFloat() : 2.0f * M_PI_F;
-	float flRadiusScale = bSwarm ? sk_xen_grunt_hornet_swarm_radius_scale.GetFloat() : 1.0f;
+	const float flRadius = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_offset_radius.GetFloat() : 0.0f;
+	const float flAmount = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_amount.GetFloat() : 1.0f;
+	const float flRadiusScale = bSwarm ? sk_xen_grunt_hornet_swarm_radius_scale.GetFloat() : 1.0f;
+	const float flStep = ( 2.0f * M_PI_F ) / flAmount;
 
 	for ( float flAngle = 0.0f; flAngle < 2.0f * M_PI_F; flAngle += flStep )
 	{
