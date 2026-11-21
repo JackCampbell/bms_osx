@@ -38,8 +38,8 @@ private:
 	bool m_bCavernBreed;
 	bool m_bInCavern;
 	newCodeLight_Point_t *m_pLight;
-	char m_iBleedingLevel;
-	char m_iLastBleedingLevel;
+	unsigned char m_iBleedingLevel;
+	unsigned char m_iLastBleedingLevel;
 	CNewParticleEffect *m_pBleedEffect;
 };
 

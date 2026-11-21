@@ -144,13 +144,14 @@ void C_XenIntBarrel::CreateLightEffects( void )
 
 	m_pLight->m_flRange = cl_intbarrel_dlights_range.GetFloat();
 
+	int nShadowType = ( NewRendererUnknownd7f48() > 20 ) ? 1 : 0;
 	if ( m_bEnableShadows && cl_intbarrel_dlights_mode.GetInt() > 2 )
 	{
 		CodeLightEnableShadows( m_pLight );
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_intbarrel_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = NewRendererUnknownd7f48() > 20;
+			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nShadowType;
 		}
 	}
 
@@ -180,6 +181,6 @@ void C_XenIntBarrel::ClientThink( void )
 		Vector vecOrigin = GetAbsOrigin() + vecUp * 64.0f;
 		CodeLightSetOrigin( m_pLight, vecOrigin );
 		VMatrix matLight = SetupMatrixOrgAngles( vecOrigin, GetAbsAngles() );
-		MatrixInverseTR( matLight, m_pLight->m_matCookie );
+		matLight.InverseGeneral( m_pLight->m_matCookie );
 	}
 }

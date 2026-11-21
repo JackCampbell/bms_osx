@@ -31,6 +31,7 @@ public:
 	virtual void ClientThink( void );
 
 private:
+	void StartMuzzleFlash( void );
 	void StopMuzzleFlash( void )
 	{
 		if ( m_pMuzzleFlash )
@@ -80,6 +81,16 @@ void C_NPC_Sentry_Ground::Spawn( void )
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
 
+void C_NPC_Sentry_Ground::StartMuzzleFlash( void )
+{
+	m_flMuzzleFlashEndTime = gpGlobals->curtime + sk_npc_sentry_gun_muzzle_flash_time.GetFloat();
+	m_pMuzzleFlash = ParticleProp()->Create( "npc_sentry_ground_muzzleflash", PATTACH_POINT_FOLLOW, m_iMuzzleAttachment );
+	if ( m_pMuzzleFlash )
+	{
+		m_pMuzzleFlash->SetControlPointEntity( 0, this );
+	}
+}
+
 void C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent( void )
 {
 	Vector vecOrigin;
@@ -87,13 +98,7 @@ void C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent( void )
 		return;
 
 	StopMuzzleFlash();
-
-	m_flMuzzleFlashEndTime = gpGlobals->curtime + sk_npc_sentry_gun_muzzle_flash_time.GetFloat();
-	m_pMuzzleFlash = ParticleProp()->Create( "npc_sentry_ground_muzzleflash", PATTACH_POINT_FOLLOW, m_iMuzzleAttachment );
-	if ( m_pMuzzleFlash )
-	{
-		m_pMuzzleFlash->SetControlPointEntity( 0, this );
-	}
+	StartMuzzleFlash();
 
 	if ( muzzleflash_light.GetBool() )
 	{

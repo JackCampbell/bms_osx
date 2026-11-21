@@ -356,14 +356,19 @@ void CHudChat::LayoutChat( void )
 		vgui::surface()->GetTextSize( m_pFiltersButton->GetFont(), wszText, nTextWide, nTextTall );
 
 		int nTextInset = BmsUI_YRes( 10 );
+#ifdef _MSC_VER
+		int nArrow = BmsUI_YRes( 4 ) * 2;
+		int nButtonWide = BmsUI_YRes( 6 ) + nArrow + nTextInset * 2 + nTextWide;
+#else
 		int nArrow = BmsUI_YRes( 4 );
 		int nButtonWide = BmsUI_YRes( 6 ) + nArrow * 2 + nTextWide + nTextInset * 2;
+#endif
 		int nButtonTall = nTextTall + BmsUI_YRes( 4 ) * 2;
 		int nButtonY = BmsUI_YRes( 6 );
 
 		int ix, iy;
 		m_pFiltersButton->GetTextInset( &ix, &iy );
-		if ( nTextInset != ix )
+		if ( ix != nTextInset )
 		{
 			m_pFiltersButton->SetContentAlignment( vgui::Label::a_west );
 			m_pFiltersButton->SetTextInset( nTextInset, 0 );
@@ -645,8 +650,8 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 			Msg( "%s\n", RemoveColorMarkup( ansiString ) );
 		}
 
-		bool bDeveloper = false;
-		if ( BmsUI_IsDeveloper( client ) && m_hBmsChatFont )
+		bool bDeveloper = BmsUI_IsDeveloper( client ) && m_hBmsChatFont;
+		if ( bDeveloper )
 		{
 			// leave room for the developer icon after the name
 			int nSpaceWide = MAX( 1, vgui::surface()->GetCharacterWidth( m_hBmsChatFont, ' ' ) );
@@ -661,7 +666,6 @@ void CHudChat::MsgFunc_SayText2( bf_read &msg )
 
 			g_pVGuiLocalize->ConstructString( szBuf[5], sizeof( szBuf[5] ), msg_text, 4, wszName, szBuf[2], szBuf[3], szBuf[4] );
 			g_pVGuiLocalize->ConvertUnicodeToANSI( ConvertCRtoNL( szBuf[5] ), ansiString, sizeof( ansiString ) );
-			bDeveloper = true;
 		}
 
 		PrintChatLine( client, bDeveloper, szBuf[1], ansiString );

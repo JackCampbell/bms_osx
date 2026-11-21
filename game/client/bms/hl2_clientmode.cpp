@@ -60,11 +60,16 @@ private:
 	byte	m_Data[0x200 - 0x1b0];
 };
 
-// C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413) is missing from our headers
+// C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413 Linux / 348 Windows) is missing from our headers
 FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
 {
+#ifdef _MSC_VER
+	typedef float ( __thiscall *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+	return ( *(GetWeaponFovFn_t **)pWeapon )[348]( pWeapon );
+#else
 	typedef float ( *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
 	return ( *(GetWeaponFovFn_t **)pWeapon )[413]( pWeapon );
+#endif
 }
 
 //-----------------------------------------------------------------------------
