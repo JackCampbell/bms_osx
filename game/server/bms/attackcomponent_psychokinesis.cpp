@@ -21,6 +21,9 @@
 
 CUtlVector<CBaseEntity *> CAttackComponentPsychokinesis::s_SharedQueuedPsychokinesisObjectsList;
 
+static const char *s_pszMindLiftSound = "npc.nihilanth.mind_lift";
+static const char *s_pszMindThrowSound = "npc.nihilanth.mind_throw";
+
 BEGIN_DATADESC_NO_BASE( CPsychokinesisObjectController )
 	DEFINE_ARRAY( m_ArrayStateTimeTargets, FIELD_TIME, CPsychokinesisObjectController::STATE_COUNT ),
 	DEFINE_FIELD( m_hPsychokinesisObject, FIELD_EHANDLE ),
@@ -118,7 +121,7 @@ void CPsychokinesisObjectController::OnRestore()
 		if ( m_StateCurrent == STATE_LIFT )
 		{
 			DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, pObject );
-			pObject->EmitSound( "npc.nihilanth.mind_lift" );
+			pObject->EmitSound( s_pszMindLiftSound );
 		}
 
 		if ( m_StateCurrent != STATE_DELAY )
@@ -274,8 +277,10 @@ bool CAttackComponentPsychokinesis::IsPsychokinesisObjectValid( const CBaseEntit
 {
 	if ( !pObject || const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() )
 		return false;
+	if ( !pObject->VPhysicsGetObject() )
+		return false;
 
-	return pObject->VPhysicsGetObject() != NULL;
+	return true;
 }
 
 bool CAttackComponentPsychokinesis::ContainsSharedPsychokinesisObject( const CBaseEntity *pObject )
@@ -292,8 +297,8 @@ void CAttackComponentPsychokinesis::EnsurePhysicsMotionControllerReady()
 
 	if ( GetWorldEntity() )
 	{
-		CBaseEntity::PrecacheScriptSound( "npc.nihilanth.mind_lift" );
-		CBaseEntity::PrecacheScriptSound( "npc.nihilanth.mind_throw" );
+		CBaseEntity::PrecacheScriptSound( s_pszMindLiftSound );
+		CBaseEntity::PrecacheScriptSound( s_pszMindThrowSound );
 	}
 
 	PrecacheParticleSystem( "controller_obj_lift" );
@@ -473,8 +478,8 @@ inline void CPsychokinesisObjectController::BeginLaunch()
 
 	StopParticleEffects( pObject );
 	DispatchParticleEffect( "controller_obj_lift_throw_warning", PATTACH_ABSORIGIN_FOLLOW, pObject );
-	pObject->StopSound( "npc.nihilanth.mind_lift" );
-	pObject->EmitSound( "npc.nihilanth.mind_throw" );
+	pObject->StopSound( s_pszMindLiftSound );
+	pObject->EmitSound( s_pszMindThrowSound );
 
 	Vector vecVelocity( 0, 0, 0 );
 	AngularImpulse angVelocity( 135.0f, 11.25f, 1.40625f );
@@ -609,7 +614,7 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 				m_pPhysicsMotionController->AttachObject( pPhysicsObject, true );
 
 				DispatchParticleEffect( "controller_obj_lift", PATTACH_ABSORIGIN_FOLLOW, pObject );
-				pObject->EmitSound( "npc.nihilanth.mind_lift" );
+				pObject->EmitSound( s_pszMindLiftSound );
 
 				IPsychokinesisEventListener *pListener;
 				if ( ValidateAndUnpackPsychokinesisEventListener( &pListener ) )
