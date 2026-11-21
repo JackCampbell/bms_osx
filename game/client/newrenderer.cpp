@@ -2464,7 +2464,7 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
 
 static inline bool IsPointLightOutside( Vector vecOrigin, float flRadius, Vector vecEye, float flZNear, float flThreshold )
 {
-	return nr_debug_lights_mesh.GetBool() || ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold <= ( vecOrigin - vecEye ).LengthSqr() && !nr_debug_lights_mesh_fullscreen.GetBool() );
+	return nr_debug_lights_mesh.GetBool() || ( ( vecOrigin - vecEye ).LengthSqr() >= ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold && !nr_debug_lights_mesh_fullscreen.GetBool() );
 }
 
 void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID )
@@ -3478,9 +3478,9 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 
 	Vector vecOffset;
 	if ( pPlayer->IsDucked() )
-		vecOffset = vecFwd * gb_flashlight_PosZ_Crouch.GetFloat() + vecRt * gb_flashlight_PosX_Crouch.GetFloat() + vecUpAxis * gb_flashlight_PosY_Crouch.GetFloat();
+		vecOffset = vecUpAxis * gb_flashlight_PosY_Crouch.GetFloat() + vecRt * gb_flashlight_PosX_Crouch.GetFloat() + vecFwd * gb_flashlight_PosZ_Crouch.GetFloat();
 	else
-		vecOffset = vecFwd * gb_flashlight_PosZ.GetFloat() + vecRt * gb_flashlight_PosX.GetFloat() + vecUpAxis * gb_flashlight_PosY.GetFloat();
+		vecOffset = vecUpAxis * gb_flashlight_PosY.GetFloat() + vecRt * gb_flashlight_PosX.GetFloat() + vecFwd * gb_flashlight_PosZ.GetFloat();
 
 	CTraceFilterSkipPlayerAndViewModelNew traceFilter( pPlayer, true );
 	Vector vecOrigin = vecPos;
@@ -4158,7 +4158,7 @@ static void gb_point_spawn1002( const CCommand &args )
 
 	VMatrix mat = SetupMatrixAngles( angles );
 	Vector vecForward = mat.GetForward().Normalized();
-	Vector vecLeft = mat.GetLeft().Normalized();
+	Vector vecRight = -mat.GetLeft().Normalized();
 
 	int nIdx = 0;
 	for ( int i = 0; i < 10; i++ )
@@ -4171,7 +4171,7 @@ static void gb_point_spawn1002( const CCommand &args )
 				continue;
 
 			s_pSpawnedLights2[nIdx]->m_bActive = true;
-			s_pSpawnedLights2[nIdx]->m_vecOrigin = vecOrigin + vecForward * 100.0f * i + -vecLeft * 100.0f * j;
+			s_pSpawnedLights2[nIdx]->m_vecOrigin = vecOrigin + vecForward * 100.0f * i + vecRight * 100.0f * j;
 			s_pSpawnedLights2[nIdx]->m_flRange = random->RandomFloat( 400.0f, 800.0f );
 			s_pSpawnedLights2[nIdx]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
 			s_pSpawnedLights2[nIdx]->m_flMaxDist = random->RandomFloat( 200.0f, 8000.0f );
