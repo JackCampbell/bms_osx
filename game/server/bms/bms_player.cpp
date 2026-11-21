@@ -881,11 +881,7 @@ bool CBlackMesaPlayer::HandleInteraction( int interactionType, void *data, CBase
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::GiveDefaultItems(  )
 {
-	bool bGiveLoadout = true;
-	if ( g_pGameRules->IsMultiplayer() )
-	{
-		bGiveLoadout = !UsesSpawnpointWeapons();
-	}
+	bool bGiveLoadout = g_pGameRules->IsMultiplayer() ? !UsesSpawnpointWeapons() : true;
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
