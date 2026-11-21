@@ -656,7 +656,7 @@ int FindBoneIndex( CStudioHdr *pHdr, const char *pszName )
 	return -1;
 }
 
-static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &velocity, const breakablepropparams_t &params )
+static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &position, const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, const breakablepropparams_t &params )
 {
 	if ( !pModel->modelName )
 		return NULL;
@@ -742,7 +742,7 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 		return NULL;
 
 	if ( pModel->isRagdoll )
-		return BreakModelCreateRagdoll( pOwnerAnim, pModel, velocity, params );
+		return BreakModelCreateRagdoll( pOwnerAnim, pModel, position, angles, velocity, angVelocity, params );
 
 	C_PhysPropClientside *pEntity = C_PhysPropClientside::CreateNew();
 
