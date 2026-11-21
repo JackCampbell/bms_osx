@@ -3856,24 +3856,27 @@ void CNewRenderer::RenderShadowFace( newLightShadowFace_t *pFace, bool bStatic, 
 	Vector4D vecRect, vecOffset;
 	switch ( pFace->m_nShadowRes )
 	{
-	case NEWLIGHT_SHADOWRES_LOW:
-		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
-		vecOffset = m_vecShadowTexelOffset[0];
+	case NEWLIGHT_SHADOWRES_HIGH:
+		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[2];
 		break;
 	case NEWLIGHT_SHADOWRES_MEDIUM:
 		vecRect = m_ShadowSlotRects[1][pFace->m_nIndex];
 		vecOffset = m_vecShadowTexelOffset[1];
 		break;
-	case NEWLIGHT_SHADOWRES_HIGH:
-		vecRect = m_ShadowSlotRects[0][pFace->m_nIndex];
-		vecOffset = m_vecShadowTexelOffset[2];
+	case NEWLIGHT_SHADOWRES_LOW:
+		vecRect = m_ShadowSlotRects[2][pFace->m_nIndex];
+		vecOffset = m_vecShadowTexelOffset[0];
 		break;
 	default:
 		vecRect.Init();
 		vecOffset.Init();
 		break;
 	}
-	pFace->m_vecUnknown4c = vecRect + vecOffset;
+	pFace->m_vecUnknown4c.x = vecRect.x + vecOffset.x;
+	pFace->m_vecUnknown4c.y = vecRect.y + vecOffset.y;
+	pFace->m_vecUnknown4c.z = vecRect.z + vecOffset.z;
+	pFace->m_vecUnknown4c.w = vecRect.w + vecOffset.w;
 
 	CViewSetup shadowView;
 	shadowView.x = vecRect.x * m_nShadowAtlasWidth;
