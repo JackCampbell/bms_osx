@@ -2578,7 +2578,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		}
 
 		height += additionalHeight;
-		height = MIN( height, 20.0f );
+		height = MIN( 20.0f, height );
 
 		// NOTE: This equation here is from vf^2 = vi^2 + 2*a*d
 		float speed = sqrt( 2 * gravity * height );

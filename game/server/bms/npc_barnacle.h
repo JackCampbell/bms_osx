@@ -48,7 +48,6 @@ public:
 	DECLARE_DATADESC();
 
 	virtual void Spawn( void );
-	virtual void Precache( void );
 	virtual void UpdateOnRemove( );
 	virtual void VPhysicsUpdate( IPhysicsObject *pPhysics );
 
@@ -109,7 +108,6 @@ private:
 
 	// Spit out the prey; add physics force!
 	void SpitPrey();
-	inline void SpitPreyInline();
 
 
 	// What type of enemy do we have?

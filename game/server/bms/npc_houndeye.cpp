@@ -270,17 +270,16 @@ int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 
 	if ( a0.GetDamageType() & DMG_BULLET )
 	{
-		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( a0.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
-		}
-		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
+			if ( a0.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_houndeye_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_houndeye_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
 		}
 	}
 
@@ -570,7 +569,11 @@ void CNPC_Houndeye::Explode()
 	EmitSound( "npc_houndeye.Blast" );
 
 	trace_t tr;
+#ifdef _MSC_VER
+	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsOrigin() - Vector( 0, 0, 64 ), MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
+#else
 	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsOrigin() + Vector( 0, 0, 64 ), MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
+#endif
 
 	CTakeDamageInfo info( this, this, sk_houndeye_suicide_dmg.GetFloat(), DMG_BLAST | DMG_SHOCK | DMG_SONIC | DMG_ALWAYSGIB );
 	g_pGameRules->RadiusDamage( info, tr.endpos + Vector( 0, 0, 16 ), sk_houndeye_suicide_radius.GetFloat(), CLASS_NONE, NULL );

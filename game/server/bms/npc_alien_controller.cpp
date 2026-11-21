@@ -1157,10 +1157,7 @@ void CNPC_AlienController::PlanNewAttackAltitude()
 
 bool CNPC_AlienController::CanTakeOwnershipOverSelectedSlave()
 {
-	if ( m_hSelectedSlave && m_hSelectedSlave->IsAlive() && m_hSelectedSlave->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
-		return m_controlledAlienSlavesList.Count() < sk_controller_maximum_controlled_slaves_count.GetInt();
-
-	return false;
+	return ( m_hSelectedSlave && m_hSelectedSlave->IsAlive() && m_hSelectedSlave->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED && m_controlledAlienSlavesList.Count() < sk_controller_maximum_controlled_slaves_count.GetInt() );
 }
 void CNPC_AlienController::TakeOwnershipOverSelectedSlave()
 {

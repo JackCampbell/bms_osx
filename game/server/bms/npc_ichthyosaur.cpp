@@ -73,7 +73,9 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[3696 - sizeof( CAI_BaseSwimmer ) - 1];
+#endif
 	int	m_poseMove[2];	// 0xe70
 	CDopplerEffectHelper	m_SwimSound;	// 0xe78
 	// sizeof 3724 (0xe8c)
@@ -310,14 +312,14 @@ void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
 
-	float flFactor = clamp( vecForward.x * m_vecIdealDirection.x + vecForward.y * m_vecIdealDirection.y + 0.2f, 0.4f, 1.0f );
+	float flFactor = clamp( DotProduct2D( m_vecIdealDirection.AsVector2D(), vecForward.AsVector2D() ) + 0.2f, 0.4f, 1.0f );
 
 	float flSpeed = VectorNormalize( vecVelocity );
-	vecVelocity *= flFactor * flSpeed;
+	VectorScale( vecVelocity, flFactor * flSpeed, vecVelocity );
 
 	Vector vecCurrent = GetAbsVelocity();
 	float flCurrentSpeed = VectorNormalize( vecCurrent );
-	vecVelocity += vecCurrent * ( ( 1.0f - flFactor ) * flCurrentSpeed );
+	VectorMA( vecVelocity, ( 1.0f - flFactor ) * flCurrentSpeed, vecCurrent, vecVelocity );
 
 	BaseClass::ApplyVelocity( vecVelocity );
 }

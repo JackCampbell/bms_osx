@@ -102,21 +102,12 @@ public:
 		static Vector mins( -1, -1, -1 );
 		static Vector maxs( 1, 1, 1 );
 
-		float flGravity = UTIL_ScaleForGravity( sk_detenator_spit_gravity.GetFloat() );
-		float flSpeed = sk_bullsquid_spit_speed.GetFloat();
-
-		Vector vecSpitPos = GetMouthPos();
-
+		Vector vecToss = VecCheckThrow( this, GetMouthPos(), vecTarget, sk_bullsquid_spit_speed.GetFloat(), UTIL_ScaleForGravity( sk_detenator_spit_gravity.GetFloat() ), &mins, &maxs );
 		if ( pvecToss )
 		{
-			*pvecToss = VecCheckThrow( this, vecSpitPos, vecTarget, flSpeed, flGravity, &mins, &maxs );
-			return !pvecToss->IsZero();
+			*pvecToss = vecToss;
 		}
-		else
-		{
-			Vector vecToss = VecCheckThrow( this, vecSpitPos, vecTarget, flSpeed, flGravity, &mins, &maxs );
-			return !vecToss.IsZero();
-		}
+		return !vecToss.IsZero();
 	}
 
 	DEFINE_CUSTOM_AI;
@@ -209,29 +200,26 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 	int nEvent = pEvent->Event();
 	if ( nEvent == AE_SQUID_RANGE_ATTACK1 )
 	{
-		if ( GetEnemy() )
+		Vector vecToss;
+		if ( GetEnemy() && CanSpit( GetEnemy()->EyePosition(), &vecToss ) )
 		{
-			Vector vecToss;
-			if ( CanSpit( GetEnemy()->EyePosition(), &vecToss ) )
+			float flVelocity = VectorNormalize( vecToss );
+			CShotManipulator manipulator( vecToss );
+
+			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
 			{
-				float flVelocity = VectorNormalize( vecToss );
-				CShotManipulator manipulator( vecToss );
+				const Vector &vecSpread = sk_bullsquid_spit_cone.GetVector();
+				Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
 
-				for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
-				{
-					Vector vecSpread = sk_bullsquid_spit_cone.GetVector();
-					Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
+				float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
 
-					float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
+				Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
 
-					Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
+				QAngle angAngles = RandomAngle( 0, 360 );
+				AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
 
-					QAngle angAngles = RandomAngle( 0, 360 );
-					AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
-
-					CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
-					GetShotRegulator()->OnFiredWeapon();
-				}
+				CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
+				GetShotRegulator()->OnFiredWeapon();
 			}
 		}
 	}
@@ -267,10 +255,11 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 		Vector vecMouth;
 		if ( GetAttachment( "mouth", vecMouth ) )
 		{
+			Vector vecEnd;
 			Vector vecForward;
 			GetVectors( &vecForward, NULL, NULL );
 
-			Vector vecEnd = vecMouth + vecForward * sk_bullsquid_bite_range.GetFloat();
+			VectorMA( vecMouth, sk_bullsquid_bite_range.GetFloat(), vecForward, vecEnd );
 			CBaseEntity *pHurt = CheckTraceHullAttack( vecMouth, vecEnd, Vector( -20, -20, -20 ), Vector( 20, 20, 20 ), sk_bullsquid_bite_dmg.GetFloat(), DMG_SLASH | DMG_CLUB, 1.0f, true );
 			if ( pHurt )
 			{
@@ -295,17 +284,16 @@ int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 
 	if ( a0.GetDamageType() & DMG_BULLET )
 	{
-		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( a0.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_bullsquid_357_dmg_scale.GetFloat() );
-		}
-		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_bullsquid_buckshot_dmg_scale.GetFloat() );
+			if ( a0.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_bullsquid_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_bullsquid_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_bullsquid_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_bullsquid_357_dmg_scale.GetFloat() );
 		}
 	}
 
@@ -430,22 +418,19 @@ bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIM
 
 int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 {
-	CBaseEntity *pEnemy = GetEnemy();
-	if ( pEnemy && pEnemy->Classify() == CLASS_ALIEN_PREY )
-		return COND_NONE;
-
-	if ( a0 < 0.45 )
-		return COND_NOT_FACING_ATTACK;
-
-	if ( a1 >= InnateRange1MinRange() )
+	int iCond = COND_NONE;
+	if ( !GetEnemy() || GetEnemy()->Classify() != CLASS_ALIEN_PREY )
 	{
-		if ( a1 > InnateRange1MaxRange() )
-			return COND_TOO_FAR_TO_ATTACK;
+		if ( a0 < 0.45 )
+			return COND_NOT_FACING_ATTACK;
 
-		return COND_CAN_RANGE_ATTACK1;
+		if ( a1 < InnateRange1MinRange() )
+			return COND_NONE;
+
+		iCond = ( a1 > InnateRange1MaxRange() ) ? COND_TOO_FAR_TO_ATTACK : COND_CAN_RANGE_ATTACK1;
 	}
 
-	return COND_NONE;
+	return iCond;
 }
 
 int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )

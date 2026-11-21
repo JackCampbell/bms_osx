@@ -23,9 +23,11 @@
 #include "bone_setup.h"
 #include "iservervehicle.h"
 #include "collisionutils.h"
-#include "combine_mine.h"
 #include "explode.h"
 #include "modelentities.h"
+#include "bms_player.h"
+#include "props.h"
+#include "ai_behavior_follow.h"
 #include "particle_parse.h"
 #include "ammodef.h"
 #include "movevars_shared.h"
@@ -279,7 +281,7 @@ void CNPC_Barnacle::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_BARNACLE_SPIT )
 	{
-		SpitPreyInline();
+		SpitPrey();
 	}
 	else
 	{
@@ -401,12 +403,17 @@ int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	CTakeDamageInfo info = inputInfo;
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( inputInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-			info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+		{
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
+		}
 		else
-			info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
+		{
+			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
+		}
 	}
 
 	if ( inputInfo.GetDamageType() & DMG_CLUB )
@@ -714,7 +721,7 @@ inline bool CNPC_Barnacle::WaitForRagdollToSettle( float flBiteZOffset )
 		{
 			// A man-sized target has been pulled up to my mouth, but 
 			// is not aligned for biting. Drop it.
-			SpitPreyInline();
+			SpitPrey();
 		}
 
 		return false;
@@ -821,23 +828,22 @@ inline void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 
 	if ( bAdjustEnemyOrigin )
 	{
-		if ( m_flLastPull > 1.0 )
+		if ( m_flLastPull <= 1.0 )
 		{
-			if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
+			m_StuckTimer.Delay(dt);
+		}
+		else if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
+		{
+			if ( m_StuckTimer.Expired() )
 			{
-				if ( m_StuckTimer.Expired() )
-				{
-					LostPrey( false );
-					return;
-				}
-			}
-			else
-			{
-				m_StuckTimer.Set(3.0);
+				LostPrey( false );
+				return;
 			}
 		}
 		else
-			m_StuckTimer.Delay(dt);
+		{
+			m_StuckTimer.Set(3.0);
+		}
 
 		m_vLastEnemyPos = pEnemy->GetAbsOrigin();
 		m_flLastPull = flPull;
@@ -1261,18 +1267,17 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
 	//m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bip01 L Foot" );
 	if ( m_iGrabbedBoneIndex == -1 )
 	{
-		for ( int i = 0; i < ARRAYSIZE( m_sbzBoneList ); i++ )
+		for ( int i = 0; i < (int)ARRAYSIZE( m_sbzBoneList ); i++ )
 		{
 			m_iGrabbedBoneIndex = pAnimating->LookupBone( m_sbzBoneList[i] );
 			if ( m_iGrabbedBoneIndex != -1 )
 				break;
 		}
-	}
-
-	if ( m_iGrabbedBoneIndex == -1 )
-	{
-		// Just use the first bone
-		m_iGrabbedBoneIndex = 0;
+		if ( m_iGrabbedBoneIndex == -1 )
+		{
+			// Just use the first bone
+			m_iGrabbedBoneIndex = 0;
+		}
 	}
 
 	// Move the tip to the bone
@@ -1486,7 +1491,11 @@ You can use this stanza to try to counterplace the constraint on the player's he
 	// barnacle might let go if ragdoll is separated - so increase the separation checking a bit
 	constraint_groupparams_t params;
 	pRagdoll->pGroup->GetErrorParams( &params );
+#ifdef _MSC_VER
+	params.minErrorTicks = min( params.minErrorTicks, 5 );
+#else
 	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
+#endif
 	pRagdoll->pGroup->SetErrorParams( params );
 
 	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
@@ -1507,12 +1516,7 @@ You can use this stanza to try to counterplace the constraint on the player's he
 //-----------------------------------------------------------------------------
 // Spit out the prey; add physics force!
 //-----------------------------------------------------------------------------
-void CNPC_Barnacle::SpitPrey()
-{
-	SpitPreyInline();
-}
-
-inline void CNPC_Barnacle::SpitPreyInline()
+inline void CNPC_Barnacle::SpitPrey()
 {
 	if ( GetEnemy() )
 	{
@@ -1555,15 +1559,15 @@ void CNPC_Barnacle::BitePrey( void )
 
 	// Kill the victim instantly
 	int iDamageType = DMG_SLASH;
-	float flDamage; 
+	int iDamage;
 	if ( !pVictim->IsPlayer() )
 	{
 		iDamageType |= DMG_ALWAYSGIB;
-		flDamage = pVictim->m_iHealth; 
+		iDamage = pVictim->m_iHealth;
 	}
 	else
 	{
-		flDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
+		iDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER;
 	}
 
 	if ( m_hRagdoll )
@@ -1576,7 +1580,7 @@ void CNPC_Barnacle::BitePrey( void )
 	pVictim->m_bForceServerRagdoll = false;
 
 	// DMG_CRUSH because we don't wan't to impart physics forces
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, flDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, iDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
 
 	m_cGibs = 3;
 
@@ -2371,15 +2375,6 @@ int CBarnacleTongueTip::UpdateTransmitState( void )
 {
 	return SetTransmitState( FL_EDICT_PVSCHECK );
 }
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void CBarnacleTongueTip::Precache( void )
-{
-	BaseClass::Precache();
-}
-
 
 //-----------------------------------------------------------------------------
 // Purpose: 
