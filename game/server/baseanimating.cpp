@@ -3730,14 +3730,15 @@ void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTar
 
 void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
 {
-	if ( gpGlobals->curtime > pEntity->m_flNextDetailFx )
+	float flCurTime = gpGlobals->curtime;
+	if ( flCurTime > pEntity->m_flNextDetailFx )
 	{
 		pEntity->m_nLastDetailFX = nType;
-		pEntity->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+		pEntity->m_flNextDetailFx = flCurTime + 1.0f;
 
 		CEffectData data;
-		data.m_nEntIndex = pEntity->entindex();
 		data.m_nMaterial = nType;
+		data.m_nEntIndex = pEntity->entindex();
 		DispatchEffect( "DetailModelFx", data );
 	}
 #line 3689
