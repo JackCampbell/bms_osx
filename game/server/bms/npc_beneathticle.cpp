@@ -590,13 +590,13 @@ void CNPC_Beneathticle::PullPrey()
 
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecTip = GetAbsOrigin();
-	vecTip.z += m_flTongueLength;
+	float flTipZ = vecTip.z + m_flTongueLength;
+	UTIL_SetOrigin( pEnemy, Vector( 0, 0, 0 ) );
 
-	Vector vecStrike( 0, 0, 0 );
-	UTIL_SetOrigin( pEnemy, vecStrike );
+	Vector vecStrike;
 	GetAttachment( m_nStrikeAttachment, vecStrike );
 
-	if ( fabs( vecStrike.z - vecTip.z - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
+	if ( fabs( vecStrike.z - flTipZ - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
 	{
 		m_bPullingPrey = false;
 		SetActivity( (Activity)ACT_BENEATHICLE_BITE_PLAYER );

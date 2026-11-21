@@ -3622,7 +3622,10 @@ bool CAI_BaseMarine::IsCurTaskContinuousMove()
 //-----------------------------------------------------------------------------
 Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 {
-	if ( eNewActivity == ACT_ARM || eNewActivity == ACT_DISARM )
+	if ( eNewActivity == ACT_ARM )
+		return TranslateActivity( ACT_GESTURE_RELOAD );
+
+	if ( eNewActivity == ACT_DISARM )
 		return TranslateActivity( ACT_GESTURE_RELOAD );
 
 	//Slaming this back to ACT_COMBINE_BUGBAIT since we don't want ANYTHING to change our activity while we burn.
@@ -3642,8 +3645,22 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
+#ifdef _MSC_VER
+		if ( pEnemy )
+		{
+			Vector vecEnemyEye = pEnemy->EyePosition();
+			if ( EyePosition().DistToSqr( vecEnemyEye ) < 256.0f * 256.0f )
+			{
+				if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
+					return ACT_SPECIAL_ATTACK1;
+				return ACT_SPECIAL_ATTACK2;
+			}
+		}
+		return ( Activity )ACT_COMBINE_THROW_GRENADE;
+#else
 		bool bClose = pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < 256.0f * 256.0f;
 		return bClose ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
+#endif
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{

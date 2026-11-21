@@ -242,7 +242,7 @@ public:
 	int		SelectCombatScheduleEvil_Brave( void );
 	int		SelectCombatScheduleEvil_Afraid( void );
 	int		TestAndSelectSideStepRandomly( void );
-	bool	TestAndSelectSideStepRandomly_Gesture( void );
+	int	TestAndSelectSideStepRandomly_Gesture( void );
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	int		UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance );
 	CAI_Hint *FindFearNode( float flRadius );
@@ -1334,10 +1334,10 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
-bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
+int CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 {
 	if ( !sk_xorteb_dodge_gesture_enabled.GetBool() )
-		return false;
+		return 0;
 
 	int nDirection = ( RandomInt( 0, 100 ) < 50 ) ? 1 : -1;
 	if ( m_DodgeGes_nLastRight == ACT_VORT_DODGE_RIGHT_GESTURE )
@@ -1360,41 +1360,39 @@ bool CNPC_XortEB::TestAndSelectSideStepRandomly_Gesture( void )
 	int nActivity = -1;
 	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
 	{
-		nActivity = ACT_VORT_DODGE_RIGHT_GESTURE;
-		if ( nDirection != 1 )
-			nActivity = ACT_VORT_DODGE_LEFT_GESTURE;
+		nActivity = ( nDirection > 0 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
 	}
 
 	vecEnd = vecOrigin - vecRight * nDirection * flDist;
 	if ( TestSideStepDodge( vecOrigin, vecEnd ) )
 	{
-		nActivity = ACT_VORT_DODGE_RIGHT_GESTURE;
-		if ( nDirection != 1 )
-			nActivity = ACT_VORT_DODGE_LEFT_GESTURE;
+		nActivity = ( nDirection > 0 ) ? ACT_VORT_DODGE_RIGHT_GESTURE : ACT_VORT_DODGE_LEFT_GESTURE;
 	}
 
 	m_DodgeGes_nLastRight = 0;
 
-	if ( nActivity <= 0 )
-		return false;
-
-	if ( nActivity == ACT_VORT_DODGE_LEFT_GESTURE )
+	if ( nActivity > 0 )
 	{
-		m_DodgeGes_nLastRight = -1;
-	}
-	else if ( nActivity == ACT_VORT_DODGE_RIGHT_GESTURE )
-	{
-		m_DodgeGes_nLastRight = 1;
+		if ( nActivity == ACT_VORT_DODGE_LEFT_GESTURE )
+		{
+			m_DodgeGes_nLastRight = -1;
+		}
+		else if ( nActivity == ACT_VORT_DODGE_RIGHT_GESTURE )
+		{
+			m_DodgeGes_nLastRight = 1;
+		}
+
+		AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
+		if ( g_pGameRules->IsSkillLevel( SKILL_HARD ) )
+			m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
+		else
+			m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() );
+		m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
+		m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
+		return true;
 	}
 
-	AddGesture( (Activity)nActivity, sk_xorteb_dodge_gesture_time.GetFloat(), true );
-	if ( !g_pGameRules->IsSkillLevel( SKILL_HARD ) )
-		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd.GetFloat() );
-	else
-		m_DodgeGes_Slots.AddToTail( gpGlobals->curtime + sk_xorteb_dodge_gesture_cd_hard.GetFloat() );
-	m_DodgeGes_PlayTime = gpGlobals->curtime + sk_xorteb_dodge_gesture_time.GetFloat();
-	m_DodgeGes_TimeMovement = sk_xorteb_dodge_gesture_time_movement.GetFloat();
-	return true;
+	return false;
 }
 
 int CNPC_XortEB::TestAndSelectSideStepRandomly( void )
@@ -1855,7 +1853,19 @@ void CNPC_XortEB::ZapBeam( void )
 	{
 		if ( FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 		{
+#ifdef _MSC_VER
+			float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
+			Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+			Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+			Vector2DNormalize( vecShootDir2D );
+			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
+				 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
+			{
+				vecAim = vecShootDir;
+			}
+#else
 			RefineZapAim( vecSrc, vecAim );
+#endif
 		}
 	}
 

@@ -669,219 +669,223 @@ BehaviorTreeNodeFactory_t CBehaviorTreeNodeNPCTaskBase< HOST >::GetFactory()
 template < class HOST >
 CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNode( KeyValues *pKeyValues )
 {
-	if ( !pKeyValues )
-		return NULL;
-
-	const char *pszNodeType = pKeyValues->GetName();
-
-	if ( !V_stricmp( pszNodeType, "Tree" ) )
+	if ( pKeyValues )
 	{
-		const char *pszPath = pKeyValues->GetString( "Path" );
+		const char *pszNodeType = pKeyValues->GetName();
 
-		CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot( m_pOuter );
-		pRoot->BuildFromFile( pszPath );
-
-		return pRoot;
-	}
-
-	if ( !V_stricmp( pszNodeType, "Sequence" ) )
-	{
-		CBehaviorTreeNodeSequence *pSequence = new CBehaviorTreeNodeSequence();
-		for ( KeyValues *pSub = pKeyValues->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextTrueSubKey() )
+		if ( !V_stricmp( pszNodeType, "Tree" ) )
 		{
-			pSequence->AppendChildNode( TraverseKeyValuesNode( pSub ) );
-		}
-		return pSequence;
-	}
+			const char *pszPath = pKeyValues->GetString( "Path" );
 
-	if ( !V_stricmp( pszNodeType, "Selector" ) )
-	{
-		CBehaviorTreeNodeSelector *pSelector = new CBehaviorTreeNodeSelector();
-		for ( KeyValues *pSub = pKeyValues->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextTrueSubKey() )
-		{
-			pSelector->AppendChildNode( TraverseKeyValuesNode( pSub ) );
-		}
-		return pSelector;
-	}
+			CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot( m_pOuter );
+			pRoot->BuildFromFile( pszPath );
 
-	if ( !V_stricmp( pszNodeType, "Interrupter" ) )
-	{
-		const char *pszCheckAgainst = pKeyValues->GetString( "CheckAgainst" );
-		const char *pszClearOnInterrupted = pKeyValues->GetString( "ClearOnInterrupted" );
-		CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
-
-		CBehaviorTreeNodeNPCInterrupter *pInterrupter = new CBehaviorTreeNodeNPCInterrupter( m_pOuter );
-
-		char token[1024];
-		pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
-		while ( token[0] )
-		{
-			int iCondition = CAI_BaseNPC::GetConditionID( token );
-			if ( iCondition >= GLOBAL_IDS_BASE )
-				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
-			if ( iCondition == -1 )
-				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Check Against, Condition Not Found): %s\n", token );
-
-			pInterrupter->AppendConditionToCheck( iCondition );
-			pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
+			return pRoot;
 		}
 
-		pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
-		while ( token[0] )
+		if ( !V_stricmp( pszNodeType, "Sequence" ) )
 		{
-			int iCondition = CAI_BaseNPC::GetConditionID( token );
-			if ( iCondition >= GLOBAL_IDS_BASE )
-				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
-			if ( iCondition == -1 )
-				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Clear On Interrupted, Condition Not Found): %s\n", token );
-
-			pInterrupter->AppendConditionToClear( iCondition );
-			pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
-		}
-
-		pInterrupter->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
-		return pInterrupter;
-	}
-
-	CBehaviorTreeNodeDecoratorBase *pDecorator;
-
-	if ( !V_stricmp( pszNodeType, "Cooldown" ) )
-	{
-		pDecorator = new CBehaviorTreeNodeCooldown( pKeyValues->GetFloat( "TimeValue" ) );
-	}
-	else if ( !V_stricmp( pszNodeType, "Succeeder" ) )
-	{
-		pDecorator = new CBehaviorTreeNodeSucceeder;
-	}
-	else if ( !V_stricmp( pszNodeType, "Inverter" ) )
-	{
-		pDecorator = new CBehaviorTreeNodeInverter;
-	}
-	else if ( !V_stricmp( pszNodeType, "Repeater" ) )
-	{
-		pDecorator = new CBehaviorTreeNodeRepeater( pKeyValues->GetInt( "RepeatValue" ) );
-	}
-	else if ( !V_stricmp( pszNodeType, "RepeatUntilFail" ) )
-	{
-		pDecorator = new CBehaviorTreeNodeRepeatUntilFail;
-	}
-	else if ( !V_stricmp( pszNodeType, "TimeLimit" ) )
-	{
-		pDecorator = new CBehaviorTreeNodeTimeLimit( pKeyValues->GetFloat( "TimeValue" ) );
-	}
-	else if ( !V_stricmp( pszNodeType, "Task" ) )
-	{
-		const char *pszTaskName = pKeyValues->GetString( "ID" );
-		const char *pszTaskData = pKeyValues->GetString( "Data" );
-		CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
-
-		int iTaskId = HOST::GetTaskID( pszTaskName );
-		if ( !AI_IdIsLocal( iTaskId ) )
-			iTaskId = pIdSpace ? pIdSpace->TaskGlobalToLocal( iTaskId ) : AI_RemapFromGlobal( iTaskId );
-		if ( iTaskId == -1 )
-			DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Task (Not Found): %s\n", pszTaskName );
-
-		float flTaskData;
-		string_t strTaskData = NULL_STRING;
-
-		char token[1024];
-		pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-		if ( !V_stricmp( "Activity", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			int iActivity = CAI_BaseNPC::GetActivityID( token );
-			if ( iActivity == ACT_INVALID )
-				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Activity (Not Found): %s\n", token );
-			flTaskData = iActivity;
-		}
-		else if ( !V_stricmp( "Memory", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			flTaskData = g_AI_SchedulesManager.GetMemoryID( token );
-		}
-		else if ( !V_stricmp( "Secondary", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			flTaskData = atof( token );
-		}
-		else if ( !V_stricmp( "Path", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			flTaskData = g_AI_SchedulesManager.GetPathID( token );
-		}
-		else if ( !V_stricmp( "Goal", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			flTaskData = g_AI_SchedulesManager.GetGoalID( token );
-		}
-		else if ( !V_stricmp( "HintFlags", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			flTaskData = CAI_HintManager::GetFlags( token );
-		}
-		else if ( !V_stricmp( "Condition", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			int iCondition = CAI_BaseNPC::GetConditionID( token );
-			if ( iCondition >= GLOBAL_IDS_BASE )
-				iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : iCondition - GLOBAL_IDS_BASE;
-			flTaskData = iCondition;
-		}
-		else if ( !V_stricmp( "Capability", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-
-			static const BehaviorTreeParserCapabilityEntry *entryBegin = std::begin( g_BehaviorTreeParserCapabilityEntries );
-			static const BehaviorTreeParserCapabilityEntry *entryEnd = std::end( g_BehaviorTreeParserCapabilityEntries );
-			auto entry = std::find_if( entryBegin, entryEnd, [&]( const BehaviorTreeParserCapabilityEntry &e ) { return !V_stricmp( e.pszName, token ); } );
-			if ( entry == entryEnd )
+			CBehaviorTreeNodeSequence *pSequence = new CBehaviorTreeNodeSequence();
+			for ( KeyValues *pSub = pKeyValues->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextTrueSubKey() )
 			{
-				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Capability (Not Found): %s\n", token );
+				pSequence->AppendChildNode( TraverseKeyValuesNode( pSub ) );
+			}
+			return pSequence;
+		}
+
+		if ( !V_stricmp( pszNodeType, "Selector" ) )
+		{
+			CBehaviorTreeNodeSelector *pSelector = new CBehaviorTreeNodeSelector();
+			for ( KeyValues *pSub = pKeyValues->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextTrueSubKey() )
+			{
+				pSelector->AppendChildNode( TraverseKeyValuesNode( pSub ) );
+			}
+			return pSelector;
+		}
+
+		if ( !V_stricmp( pszNodeType, "Interrupter" ) )
+		{
+			const char *pszCheckAgainst = pKeyValues->GetString( "CheckAgainst" );
+			const char *pszClearOnInterrupted = pKeyValues->GetString( "ClearOnInterrupted" );
+			CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
+
+			CBehaviorTreeNodeNPCInterrupter *pInterrupter = new CBehaviorTreeNodeNPCInterrupter( m_pOuter );
+
+			char token[1024];
+			pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
+			while ( token[0] )
+			{
+				int iGlobal = CAI_BaseNPC::GetConditionID( token );
+				int iCondition = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ConditionGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
+				if ( iCondition == -1 )
+					DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Check Against, Condition Not Found): %s\n", token );
+
+				pInterrupter->AppendConditionToCheck( iCondition );
+				pszCheckAgainst = engine->ParseFile( pszCheckAgainst, token, sizeof( token ) );
+			}
+
+			pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
+			while ( token[0] )
+			{
+				int iGlobal = CAI_BaseNPC::GetConditionID( token );
+				int iCondition = AI_IdIsLocal( iGlobal ) ? iGlobal : ( pIdSpace ? pIdSpace->ConditionGlobalToLocal( iGlobal ) : AI_RemapFromGlobal( iGlobal ) );
+				if ( iCondition == -1 )
+					DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Interrupter (Clear On Interrupted, Condition Not Found): %s\n", token );
+
+				pInterrupter->AppendConditionToClear( iCondition );
+				pszClearOnInterrupted = engine->ParseFile( pszClearOnInterrupted, token, sizeof( token ) );
+			}
+
+			pInterrupter->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pInterrupter;
+		}
+		else if ( !V_stricmp( pszNodeType, "Cooldown" ) )
+		{
+			float flTimeValue = pKeyValues->GetFloat( "TimeValue" );
+			CBehaviorTreeNodeCooldown *pCooldown = new CBehaviorTreeNodeCooldown( flTimeValue );
+			pCooldown->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pCooldown;
+		}
+		else if ( !V_stricmp( pszNodeType, "Succeeder" ) )
+		{
+			CBehaviorTreeNodeSucceeder *pSucceeder = new CBehaviorTreeNodeSucceeder;
+			pSucceeder->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pSucceeder;
+		}
+		else if ( !V_stricmp( pszNodeType, "Inverter" ) )
+		{
+			CBehaviorTreeNodeInverter *pInverter = new CBehaviorTreeNodeInverter;
+			pInverter->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pInverter;
+		}
+		else if ( !V_stricmp( pszNodeType, "Repeater" ) )
+		{
+			int iRepeatValue = pKeyValues->GetInt( "RepeatValue" );
+			CBehaviorTreeNodeRepeater *pRepeater = new CBehaviorTreeNodeRepeater( iRepeatValue );
+			pRepeater->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pRepeater;
+		}
+		else if ( !V_stricmp( pszNodeType, "RepeatUntilFail" ) )
+		{
+			CBehaviorTreeNodeRepeatUntilFail *pRepeatUntilFail = new CBehaviorTreeNodeRepeatUntilFail;
+			pRepeatUntilFail->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pRepeatUntilFail;
+		}
+		else if ( !V_stricmp( pszNodeType, "TimeLimit" ) )
+		{
+			float flTimeValue = pKeyValues->GetFloat( "TimeValue" );
+			CBehaviorTreeNodeTimeLimit *pTimeLimit = new CBehaviorTreeNodeTimeLimit( flTimeValue );
+			pTimeLimit->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			return pTimeLimit;
+		}
+		else if ( !V_stricmp( pszNodeType, "Task" ) )
+		{
+			const char *pszTaskName = pKeyValues->GetString( "ID" );
+			const char *pszTaskData = pKeyValues->GetString( "Data" );
+			CAI_ClassScheduleIdSpace *pIdSpace = m_pOuter->GetClassScheduleIdSpace();
+
+			int iTaskId = HOST::GetTaskID( pszTaskName );
+			if ( !AI_IdIsLocal( iTaskId ) )
+				iTaskId = pIdSpace ? pIdSpace->TaskGlobalToLocal( iTaskId ) : AI_RemapFromGlobal( iTaskId );
+			if ( iTaskId == -1 )
+				DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Task (Not Found): %s\n", pszTaskName );
+
+			float flTaskData = -1.0f;
+			string_t strTaskData = NULL_STRING;
+
+			char token[1024];
+			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+			if ( !V_stricmp( "Activity", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				int iActivity = CAI_BaseNPC::GetActivityID( token );
+				if ( iActivity == ACT_INVALID )
+					DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Activity (Not Found): %s\n", token );
+				flTaskData = iActivity;
+			}
+			else if ( !V_stricmp( "Memory", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				flTaskData = g_AI_SchedulesManager.GetMemoryID( token );
+			}
+			else if ( !V_stricmp( "Secondary", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				flTaskData = atof( token );
+			}
+			else if ( !V_stricmp( "Path", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				flTaskData = g_AI_SchedulesManager.GetPathID( token );
+			}
+			else if ( !V_stricmp( "Goal", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				flTaskData = g_AI_SchedulesManager.GetGoalID( token );
+			}
+			else if ( !V_stricmp( "HintFlags", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				flTaskData = CAI_HintManager::GetFlags( token );
+			}
+			else if ( !V_stricmp( "Condition", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				int iCondition = CAI_BaseNPC::GetConditionID( token );
+				if ( !AI_IdIsLocal( iCondition ) )
+					iCondition = pIdSpace ? pIdSpace->ConditionGlobalToLocal( iCondition ) : AI_RemapFromGlobal( iCondition );
+				flTaskData = iCondition;
+			}
+			else if ( !V_stricmp( "Capability", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+
+				static const BehaviorTreeParserCapabilityEntry *entryBegin = std::begin( g_BehaviorTreeParserCapabilityEntries );
+				static const BehaviorTreeParserCapabilityEntry *entryEnd = std::end( g_BehaviorTreeParserCapabilityEntries );
+				auto entry = std::find_if( entryBegin, entryEnd, [&]( const BehaviorTreeParserCapabilityEntry &e ) { return !V_stricmp( e.pszName, token ); } );
 				flTaskData = 0.0f;
+				if ( entry != entryEnd )
+				{
+					flTaskData = entry->capability;
+				}
+				else
+				{
+					DevMsg( "CBehaviorTreeNodeNPCRoot::TraverseKeyValuesNode - Capability (Not Found): %s\n", token );
+				}
+			}
+			else if ( !V_stricmp( "String", token ) )
+			{
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				V_stricmp( token, ":" );
+				pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
+				strTaskData = AllocPooledString( token );
 			}
 			else
 			{
-				flTaskData = entry->capability;
+				flTaskData = atof( token );
 			}
-		}
-		else if ( !V_stricmp( "String", token ) )
-		{
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			V_stricmp( token, ":" );
-			pszTaskData = engine->ParseFile( pszTaskData, token, sizeof( token ) );
-			strTaskData = AllocPooledString( token );
-			flTaskData = -1.0f;
-		}
-		else
-		{
-			flTaskData = atof( token );
-		}
 
-		return new CBehaviorTreeNodeNPCTaskBase< HOST >( m_pOuter, iTaskId, flTaskData, strTaskData );
-	}
-	else
-	{
-		return NULL;
+			return new CBehaviorTreeNodeNPCTaskBase< HOST >( m_pOuter, iTaskId, flTaskData, strTaskData );
+		}
 	}
 
-	pDecorator->SetChildNode( TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
-	return pDecorator;
+	return NULL;
 }
 
 //-----------------------------------------------------------------------------

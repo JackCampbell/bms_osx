@@ -83,7 +83,11 @@ public:
 private:
 	void			CalculateHornetVelocity( const Vector &vecDir, float flDist, Vector &vecVelocity )
 	{
-		float flTickScale = IsSimulatingOnAlternateTicks() ? 2.0f : 1.0f;
+		float flTickScale = 2.0f;
+		if ( !IsSimulatingOnAlternateTicks() )
+		{
+			flTickScale = 1.0f;
+		}
 		float flDrag = m_flTrackDrag;
 
 		float flDot = -1.0f;
@@ -94,13 +98,13 @@ private:
 			flDot = DotProduct( vecCurDir, vecDir );
 		}
 
-		if ( flDot < sk_detenator_hornet_track_lock_dot.GetFloat() || flDist > sk_detenator_hornet_track_lock_distance.GetFloat() )
+		if ( flDot >= sk_detenator_hornet_track_lock_dot.GetFloat() && flDist <= sk_detenator_hornet_track_lock_distance.GetFloat() )
 		{
-			vecVelocity = vecDir * ( flDrag * m_flTrackAcceleration ) * flTickScale + GetAbsVelocity() * ( 1.0f - flDrag );
+			vecVelocity = vecDir * m_flTrackAcceleration * flTickScale;
 		}
 		else
 		{
-			vecVelocity = vecDir * m_flTrackAcceleration * flTickScale;
+			vecVelocity = vecDir * ( flDrag * m_flTrackAcceleration ) * flTickScale + GetAbsVelocity() * ( 1.0f - flDrag );
 		}
 
 		float flSpeed = vecVelocity.Length();
@@ -256,30 +260,33 @@ void CGrenade_Hornet::HornetSeekThink( void )
 		return;
 	}
 
-	float flCurTime = gpGlobals->curtime;
-
-	if ( m_flDetonateTimer >= 0.0f && m_flDetonateTimer - flCurTime <= 0.0f )
+	if ( m_flDetonateTimer >= 0.0f && m_flDetonateTimer - gpGlobals->curtime <= 0.0f )
 	{
 		Detonate();
 		return;
 	}
 
+	float flCurTime = gpGlobals->curtime;
+
 	if ( m_bIsSwarming )
 	{
-		float flPhase = ( flCurTime - m_flCreationTime ) * M_PI_F * sk_hornet_swarm_alive_period_trigonometrical_scale.GetFloat();
+		float flScale = sk_hornet_swarm_alive_period_trigonometrical_scale.GetFloat();
+		float flPhase = ( flCurTime - m_flCreationTime ) * M_PI_F * flScale;
 		float flDragFactor = sk_hornet_swarm_forward_speed_dragging_factor.GetFloat();
-		float flAngle = m_flSwarmingStartingAngle + flPhase;
-		float flForwardSpeed = ( cos( flAngle ) * flDragFactor + 1.0f ) * sk_hornet_swarm_forward_speed.GetFloat();
+		float flBaseForwardSpeed = sk_hornet_swarm_forward_speed.GetFloat();
+		float flForwardSpeed = ( cos( m_flSwarmingStartingAngle + flPhase ) * flDragFactor + 1.0f ) * flBaseForwardSpeed;
 		float flSideSpeed = sk_hornet_swarm_side_speed.GetFloat() * m_flSwarmingRadiusScale;
 
-		float flSin = sin( flAngle );
-		float flCos = cos( flAngle );
-		Vector vecSwirl = ( m_vecInitialDirectionUp * flSin + m_vecInitialDirectionRight * flCos ) * flSideSpeed + m_vecInitialDirectionForward * flForwardSpeed;
+		Vector vecForwardVel = m_vecInitialDirectionForward * flForwardSpeed;
+		float flAngle = m_flSwarmingStartingAngle + flPhase;
+		float flSin = sinf( flAngle );
+		float flCos = cosf( flAngle );
+		Vector vecSwirl = ( m_vecInitialDirectionUp * flSin + m_vecInitialDirectionRight * flCos ) * flSideSpeed + vecForwardVel;
 
-		float flNoise = clamp( m_flSwarmingNoiseFactor, 0.0f, 1.0f );
-		float flNoiseSin = sin( cos( (double)flAngle ) * M_PI );
-		float flNoiseCos = cos( M_PI * sin( (double)flAngle ) ) + 0.3125f;
-		Vector vecNoise = ( m_vecInitialDirectionUp * 2.0f * flNoiseCos + m_vecInitialDirectionRight * 2.0f * flNoiseSin ) * flSideSpeed + m_vecInitialDirectionForward * flForwardSpeed * 0.75f;
+		float flNoise = MAX( 0.0f, MIN( 1.0f, m_flSwarmingNoiseFactor ) );
+		float flNoiseSin = sin( cos( flAngle ) * M_PI_F );
+		float flNoiseCos = cos( sin( flAngle ) * M_PI_F ) + 0.3125f;
+		Vector vecNoise = ( m_vecInitialDirectionUp * 2.0f * flNoiseCos + m_vecInitialDirectionRight * 2.0f * flNoiseSin ) * flSideSpeed + vecForwardVel * 0.75f;
 
 		Vector vecVelocity;
 		VectorLerp( vecSwirl, vecNoise, flNoise, vecVelocity );
@@ -290,57 +297,67 @@ void CGrenade_Hornet::HornetSeekThink( void )
 		{
 			UTIL_BubbleTrail( GetAbsOrigin() - GetAbsVelocity() * 0.125f, GetAbsOrigin(), 4 );
 		}
-		return;
-	}
-
-	if ( m_bShouldSeekTarget && !m_hHomingTarget.Get() && flCurTime >= m_flNextDrunkTime )
-	{
-		m_hHomingTarget = FindPotentialTarget();
-	}
-
-	Vector vecVelocity;
-	if ( m_hHomingTarget.Get() )
-	{
-		Vector vecTarget;
-		CalculateTrackTargetPosition( vecTarget );
-
-		Vector vecDir = vecTarget - GetAbsOrigin();
-		float flDist = VectorNormalize( vecDir );
-		CalculateHornetVelocity( vecDir, flDist, vecVelocity );
 	}
 	else
 	{
-		if ( flCurTime >= m_flNextDrunkTime )
+		QAngle angAngles;
+		Vector vecTarget;
+		Vector vecVelocity;
+		if ( m_bShouldSeekTarget )
 		{
-			float flDegrees = sk_detenator_hornet_drunk_degrees.GetFloat();
-			m_vDrunkAngles.x = fmod( m_vDrunkAngles.x + RandomFloat( -flDegrees, flDegrees ), 360.0f );
-			m_vDrunkAngles.y = fmod( m_vDrunkAngles.y + RandomFloat( -flDegrees, flDegrees ), 360.0f );
-			m_vDrunkAngles.z = fmod( m_vDrunkAngles.z + RandomFloat( -flDegrees, flDegrees ), 360.0f );
-			m_flNextDrunkTime = flCurTime + sk_detenator_hornet_drunk_frequency.GetFloat();
+			if ( !m_hHomingTarget.Get() )
+			{
+				if ( flCurTime >= m_flNextDrunkTime )
+				{
+					m_hHomingTarget = FindPotentialTarget();
+				}
+			}
 		}
 
-		float flTurnRate = ( flCurTime - GetLastThink() ) * 360.0f;
-		QAngle angAngles = GetAbsAngles();
-		angAngles.x = ApproachAngle( m_vDrunkAngles.x, angAngles.x, flTurnRate );
-		angAngles.y = ApproachAngle( m_vDrunkAngles.y, angAngles.y, flTurnRate );
-		angAngles.z = ApproachAngle( m_vDrunkAngles.z, angAngles.z, flTurnRate );
+		if ( m_hHomingTarget.Get() )
+		{
+			CalculateTrackTargetPosition( vecTarget );
 
-		Vector vecForward;
-		AngleVectors( angAngles, &vecForward );
-		CalculateHornetVelocity( vecForward, 0.0f, vecVelocity );
+			Vector vecDir = vecTarget - GetAbsOrigin();
+			float flDist = VectorNormalize( vecDir );
+			CalculateHornetVelocity( vecDir, flDist, vecVelocity );
+		}
+		else
+		{
+			if ( flCurTime >= m_flNextDrunkTime )
+			{
+				float flDegrees = sk_detenator_hornet_drunk_degrees.GetFloat();
+				m_vDrunkAngles.x = fmodf( m_vDrunkAngles.x + RandomFloat( -flDegrees, flDegrees ), 360.0f );
+				m_vDrunkAngles.y = fmodf( m_vDrunkAngles.y + RandomFloat( -flDegrees, flDegrees ), 360.0f );
+				m_vDrunkAngles.z = fmodf( m_vDrunkAngles.z + RandomFloat( -flDegrees, flDegrees ), 360.0f );
+				m_flNextDrunkTime = flCurTime + sk_detenator_hornet_drunk_frequency.GetFloat();
+			}
+
+			float flDeltaTime = flCurTime - GetLastThink();
+			angAngles = GetAbsAngles();
+			float flTurnRate = flDeltaTime * 360.0f;
+			angAngles.x = ApproachAngle( m_vDrunkAngles.x, angAngles.x, flTurnRate );
+			angAngles.y = ApproachAngle( m_vDrunkAngles.y, angAngles.y, flTurnRate );
+			angAngles.z = ApproachAngle( m_vDrunkAngles.z, angAngles.z, flTurnRate );
+
+			AngleVectors( angAngles, &vecTarget );
+			CalculateHornetVelocity( vecTarget, 0.0f, vecVelocity );
+		}
+
+		{
+			QAngle angVelocity;
+			VectorAngles( vecVelocity, angVelocity );
+			SetAbsAngles( angVelocity );
+		}
+		SetAbsVelocity( vecVelocity );
+
+		if ( GetWaterLevel() == 3 )
+		{
+			UTIL_BubbleTrail( GetAbsOrigin() - GetAbsVelocity() * 0.1f, GetAbsOrigin(), 4 );
+		}
+
+		SetNextThink( flCurTime + 0.0625f );
 	}
-
-	QAngle angVelocity;
-	VectorAngles( vecVelocity, angVelocity );
-	SetAbsAngles( angVelocity );
-	SetAbsVelocity( vecVelocity );
-
-	if ( GetWaterLevel() == 3 )
-	{
-		UTIL_BubbleTrail( GetAbsOrigin() - GetAbsVelocity() * 0.1f, GetAbsOrigin(), 4 );
-	}
-
-	SetNextThink( flCurTime + 0.0625f );
 }
 
 void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
@@ -374,7 +391,8 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 			float flSpeed = VectorNormalize( vecVelocity );
 
 			Vector vecNormal = pTrace->plane.normal;
-			float flBounce = -DotProduct( vecVelocity, vecNormal ) * ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f );
+			float flDot = DotProduct( vecVelocity, vecNormal );
+			float flBounce = ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f ) * -flDot;
 			Vector vecDir = vecNormal * flBounce + vecVelocity;
 
 			Vector vecRandom;

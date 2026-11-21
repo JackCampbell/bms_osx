@@ -251,6 +251,26 @@ struct NIHI_TELEPROP_SPAWN_t
 
 struct NIHI_TELEPROP_DATA_t
 {
+#ifdef _MSC_VER
+	void		Reset( void );
+#else
+	inline void	Reset( void )
+	{
+		bNodesGathered = false;
+		fRadius = FLT_MAX;
+		nMin = 0;
+		nMax = 0;
+		fTimeBetweenSpawns = 0;
+		fTimeToActivate = 0;
+		listVariants.RemoveAll();
+		listNodesOnFace.RemoveAll();
+		listNodes.RemoveAll();
+		listSpawnQueue.RemoveAll();
+		fNextSpawnTime = 0;
+		fCountOnFaceRatio = 0;
+	}
+#endif
+
 	bool		bNodesGathered;
 	float		fRadius;
 	int			nMin;

@@ -984,16 +984,18 @@ bool CNPC_AlienController::ShouldAvoidPosition( const Vector &vecPos )
 
 	Vector vecTarget = GetCurrentTarget()->GetAbsOrigin();
 	Vector vecOrigin = GetAbsOrigin();
-	Vector vecGoal = vecPos;
+	Vector vecGoal( vecPos.x, vecPos.y, 0.0f );
+	vecTarget.z = 0;
+	vecOrigin.z = 0;
 
-	float flDist = ( vecGoal - vecTarget ).Length2D();
+	float flDist = ( vecGoal - vecTarget ).Length();
 	if ( flDist < sk_controller_enemy_avoidance_distance.GetFloat() )
 	{
 		DevMsg( 3, "Failed with distance: %f\n", flDist );
 		return true;
 	}
 
-	return ( vecOrigin - vecTarget ).Length2D() < ( vecOrigin - vecGoal ).Length2D();
+	return ( vecOrigin - vecGoal ).Length() > ( vecOrigin - vecTarget ).Length();
 }
 
 void CNPC_AlienController::UpdateMovementGesture( Activity activity, float flWeight )

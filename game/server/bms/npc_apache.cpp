@@ -121,11 +121,9 @@ public:
 	void InputBlindfireOff( inputdata_t &inputdata );
 	void CreateWarningLight( int iLight, const char *pszAttachment );
 	void UpdateWarningLights( int iLevel );
+	inline void IncrementDamageLevel();
+	inline CAI_Hint *FindRocketHint();
 	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
-	inline void PoseGunTowardTargetDirection( const Vector &vTargetDir );
-	inline bool DoGunCharging();
-	inline void DoGunFiring( const Vector &vTipPos, const Vector &vGunDir );
-	inline void DoGunIdle( const Vector &vGunDir, const Vector &vTargetDir );
 	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
 	void AttemptToFire9mm();
 
@@ -428,64 +426,32 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		if ( bKilled )
 		if ( !( dmgInfo.GetDamageType() & DMG_PHYSGUN ) )
 		{
-			m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
+			IncrementDamageLevel();
 
-			if ( !HasSpawnFlags( 0x80000 ) )
-			{
-				m_sDamageTransition = m_iDamageLevel;
-			}
-
-			if ( m_iDamageLevel > 0 )
-			{
-				DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
-
-				if ( m_iDamageLevel > 1 )
-				{
-					DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
-				}
-			}
-
-			if ( !HasSpawnFlags( 1 << 20 ) )
-			{
-				m_iHealth = sk_apache_health.GetFloat();
-
-				if ( !m_pDangerCrashSound )
-				{
-					CPASAttenuationFilter filter( this, 0.8f );
-					CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
-					m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
-					controller.Play( m_pDangerCrashSound, 1.0f, 100 );
-				}
-
-				m_nRemainingBursts = 0;
-				m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
-			}
-			else
+			if ( HasSpawnFlags( 1 << 20 ) )
 			{
 				int nMaxStage = clamp( sk_apache_boss_max_stages.GetInt() - 1, 0, 3 );
 				m_nBossStage = clamp( m_nBossStage + 1, 0, nMaxStage );
 
-				float flHealth;
 				switch ( m_nBossStage )
 				{
+				case 0:
+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+					m_iHealth = sk_apache_boss_stage_0_health.GetFloat();
+					break;
 				case 1:
 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_1_health.GetFloat();
+					m_iHealth = sk_apache_boss_stage_1_health.GetFloat();
 					break;
 				case 2:
 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_2_health.GetFloat();
+					m_iHealth = sk_apache_boss_stage_2_health.GetFloat();
 					break;
 				case 3:
 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_3_health.GetFloat();
-					break;
-				default:
-					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-					flHealth = sk_apache_boss_stage_0_health.GetFloat();
+					m_iHealth = sk_apache_boss_stage_3_health.GetFloat();
 					break;
 				}
-				m_iHealth = flHealth;
 
 				if ( m_nBossStage == nMaxStage )
 				{
@@ -499,6 +465,21 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 					m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
 				}
+			}
+			else
+			{
+				m_iHealth = sk_apache_health.GetFloat();
+
+				if ( !m_pDangerCrashSound )
+				{
+					CPASAttenuationFilter filter( this, 0.8f );
+					CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+					m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+					controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+				}
+
+				m_nRemainingBursts = 0;
+				m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
 			}
 
 			dmgInfo.SetDamage( 0 );
@@ -542,38 +523,7 @@ void CNPC_Apache::RunAI()
 		CBaseEntity *pTarget = m_hForcedRocketTarget;
 		if ( !pTarget )
 		{
-			CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
-			CBaseEntity *pEnemy;
-			if ( !pHint || pHint->IsDisabled() )
-			{
-				pEnemy = GetEnemy();
-				if ( pEnemy && pEnemy->IsPlayer() )
-				{
-					CHintCriteria hintCriteria;
-					hintCriteria.SetGroup( GetHintGroup() );
-					hintCriteria.SetHintType( 1200 );
-					hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
-					hintCriteria.AddIncludePosition( GetEnemy()->GetAbsOrigin(), 512 );
-					pHint = CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
-				}
-				else
-				{
-					pHint = NULL;
-				}
-			}
-			else
-			{
-				pEnemy = GetEnemy();
-			}
-
-			if ( pHint && pEnemy )
-			{
-				Vector vecToEnemy = pEnemy->GetAbsOrigin() - pHint->GetAbsOrigin();
-				if ( fabs( vecToEnemy.x ) + fabs( vecToEnemy.y ) > 512 )
-					pHint = NULL;
-			}
-
-			pTarget = pHint;
+			pTarget = FindRocketHint();
 			if ( !pTarget && GetEnemy() )
 				pTarget = GetEnemy();
 		}
@@ -773,19 +723,15 @@ bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 	return BaseClass::FValidateHintType( pHint ) | bValid;
 }
 
-Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
+inline CAI_Hint *CNPC_Apache::FindRocketHint()
 {
-	if ( !GetEnemy() || ( HasCondition( COND_SEE_ENEMY ) && !HasCondition( COND_ENEMY_OCCLUDED ) && FVisible( GetEnemy() ) ) )
-		return BaseClass::GetActualShootPosition( shootOrigin );
-
-	if ( !GetTarget() || !GetTarget()->IsPlayer() )
-		return GetEnemyLKP();
-
 	CAI_Hint *pHint = dynamic_cast< CAI_Hint * >( GetTarget() );
-	CBaseEntity *pEnemy;
-	if ( !pHint || pHint->IsDisabled() )
+	if ( pHint && pHint->IsDisabled() )
+		pHint = NULL;
+
+	CBaseEntity *pEnemy = GetEnemy();
+	if ( !pHint )
 	{
-		pEnemy = GetEnemy();
 		if ( pEnemy && pEnemy->IsPlayer() )
 		{
 			CHintCriteria hintCriteria;
@@ -795,25 +741,35 @@ Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
 			hintCriteria.AddIncludePosition( GetEnemy()->GetAbsOrigin(), 512 );
 			pHint = CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
 		}
-		else
+	}
+
+	if ( pHint )
+	{
+		if ( pEnemy )
 		{
-			pHint = NULL;
+			if ( UTIL_DistApprox2D( pEnemy->GetAbsOrigin(), pHint->GetAbsOrigin() ) > 512 )
+				pHint = NULL;
 		}
 	}
-	else
+
+	return pHint;
+}
+
+Vector CNPC_Apache::GetActualShootPosition( const Vector &shootOrigin )
+{
+	if ( GetEnemy() && ( !HasCondition( COND_SEE_ENEMY ) || HasCondition( COND_ENEMY_OCCLUDED ) || !FVisible( GetEnemy() ) ) )
 	{
-		pEnemy = GetEnemy();
+		if ( GetTarget() && GetTarget()->IsPlayer() )
+		{
+			FindRocketHint();
+			if ( !GetTarget()->IsPlayer() )
+				return GetTarget()->GetAbsOrigin();
+		}
+
+		return GetEnemyLKP();
 	}
 
-	if ( pHint && pEnemy )
-	{
-		Vector vecToEnemy = pEnemy->GetAbsOrigin() - pHint->GetAbsOrigin();
-	}
-
-	if ( !GetTarget()->IsPlayer() )
-		return GetTarget()->GetAbsOrigin();
-
-	return GetEnemyLKP();
+	return BaseClass::GetActualShootPosition( shootOrigin );
 }
 
 CBaseEntity *CNPC_Apache::FindTrackBlocker( const Vector &vecViewPoint, const Vector &vecTargetPos )
@@ -1044,147 +1000,6 @@ void CNPC_Apache::ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir )
 	}
 }
 
-inline void CNPC_Apache::PoseGunTowardTargetDirection( const Vector &vTargetDir )
-{
-	// Makes the model of the gun point to where we're aiming.
-	Vector vecOut;
-	VectorIRotate( vTargetDir, EntityToWorldTransform(), vecOut );
-
-	QAngle angles;
-	VectorAngles(vecOut, angles);
-
-	if (angles.y > 180)
-	{
-		angles.y = angles.y - 360;
-	}
-	else if (angles.y < -180)
-	{
-		angles.y = angles.y + 360;
-	}
-	if (angles.x > 180)
-	{
-		angles.x = angles.x - 360;
-	}
-	else if (angles.x < -180)
-	{
-		angles.x = angles.x + 360;
-	}
-
-	angles.x = clamp( angles.x, -10.0f, 10.0f );
-	angles.y = clamp( angles.y, -10.0f, 10.0f );
-
-	if (angles.x > m_angGun.x)
-	{
-		m_angGun.x = std::min( angles.x, m_angGun.x + 12 );
-	}
-	if (angles.x < m_angGun.x)
-	{
-		m_angGun.x = std::max( angles.x, m_angGun.x - 12 );
-	}
-	if (angles.y > m_angGun.y)
-	{
-		m_angGun.y = std::min( angles.y, m_angGun.y + 12 );
-	}
-	if (angles.y < m_angGun.y)
-	{
-		m_angGun.y = std::max( angles.y, m_angGun.y - 12 );
-	}
-
-	SetPoseParameter( "weapon_pitch", -m_angGun.x );
-	SetPoseParameter( "weapon_yaw", m_angGun.y );
-}
-
-inline bool CNPC_Apache::DoGunCharging()
-{
-	if ( m_flChargeTime > gpGlobals->curtime )
-		return false;
-
-	m_nGunState = GUN_STATE_FIRING;
-	m_nRemainingBursts = random->RandomInt( sk_apache_burst_count_min.GetInt(), sk_apache_burst_count_max.GetInt() );
-	m_nMaxBurstHits = random->RandomInt( sk_apache_burst_hit_min.GetInt(), sk_apache_burst_hit_max.GetInt() );
-	m_nBurstHits = 0;
-	m_MuzzleParticle.TurnOn();
-	SetPauseState( PAUSE_AT_NEXT_LOS_POSITION );
-	return true;
-}
-
-inline void CNPC_Apache::DoGunFiring( const Vector &vTipPos, const Vector &vGunDir )
-{
-	if ( m_pGunFiringSound && CSoundEnvelopeController::GetController().SoundGetVolume( m_pGunFiringSound ) != 1.0f )
-	{
-		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 1.0f, 0.01f );
-	}
-
-	if ( GetEnemy() && GetEnemy()->IsPlayer() )
-	{
-		ShootAtPlayer( vTipPos, vGunDir );
-	}
-	else
-	{
-		float flConeDegrees = m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat();
-		int nShots = sk_apache_burst_interval.GetInt();
-		float flSinConeDegrees = sinf( flConeDegrees * 0.5f * (3.14f / 180.0f) );
-		Vector vecSpread( flSinConeDegrees, flSinConeDegrees, flSinConeDegrees );
-
-		if ( GetEnemy() )
-		{
-			CSoundEnt::InsertSound( SOUND_DANGER, GetEnemy()->WorldSpaceCenter(), 180, 0.5f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
-		}
-
-		FireBulletsInfo_t info( nShots, vTipPos, vGunDir, vecSpread, 8192, GetAmmoDef()->Index( "9mm" ) );
-		info.m_iTracerFreq = 1;
-		FireBullets( info );
-	}
-
-	if ( --m_nRemainingBursts > 0 )
-		return;
-
-	if ( m_pGunFiringSound )
-	{
-		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 0.0f, 0.01f );
-	}
-
-	float flRestTime = sk_apache_resttime.GetFloat();
-	float flVariance = flRestTime * 0.1f;
-	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( flRestTime - flVariance, flRestTime + flVariance );
-	m_nGunState = GUN_STATE_IDLE;
-	SetPauseState( PAUSE_NO_PAUSE );
-	m_MuzzleParticle.TurnOff( 0 );
-}
-
-inline void CNPC_Apache::DoGunIdle( const Vector &vGunDir, const Vector &vTargetDir )
-{
-	// Can't continually fire....
-	if (m_flNextAttack > gpGlobals->curtime)
-		return;
-
-	// Don't fire if we're too far away, or if the enemy isn't in front of us
-	if (!GetEnemy())
-		return;
-
-	float flDistSqr = ( WorldSpaceCenter() - GetEnemy()->WorldSpaceCenter() ).LengthSqr();
-	if (flDistSqr > 16000.0f * 16000.0f)
-		return;
-
-	// If he's mostly within the cone, shoot away!
-	float flChargeCone = ( m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat() ) * 0.5f;
-	if ( flChargeCone < 15.0f )
-	{
-		flChargeCone = 15.0f;	
-	}
-
-	float flCosConeDegrees = cosf( flChargeCone * (3.14f / 180.0f) );
-	float fDotPr = DotProduct( vGunDir, vTargetDir );
-	if (fDotPr < flCosConeDegrees)
-		return;
-
-	EmitSound( "NPC_Apache.ChargeGun" );
-	float flChargeTime = sk_apache_chargetime.GetFloat();
-	float flVariance = flChargeTime * 0.1f;
-	m_flChargeTime = gpGlobals->curtime + random->RandomFloat(flChargeTime - flVariance, flChargeTime + flVariance);
-	m_nGunState = GUN_STATE_CHARGING;
-}
-
 void CNPC_Apache::AttemptToFire9mm()
 {
 	if ( !IsAlive() || !m_bAllowMiniGun )
@@ -1222,28 +1037,149 @@ void CNPC_Apache::AttemptToFire9mm()
 	Vector vTargetDir = m_vecTargetPosition - vBasePos;
 	VectorNormalize( vTargetDir );
 
-	PoseGunTowardTargetDirection( vTargetDir );
+	// Makes the model of the gun point to where we're aiming.
+	{
+		Vector vecOut;
+		VectorIRotate( vTargetDir, EntityToWorldTransform(), vecOut );
+
+		QAngle angles;
+		VectorAngles( vecOut, angles );
+
+		if ( angles.y > 180 )
+		{
+			angles.y = angles.y - 360;
+		}
+		else if ( angles.y < -180 )
+		{
+			angles.y = angles.y + 360;
+		}
+		if ( angles.x > 180 )
+		{
+			angles.x = angles.x - 360;
+		}
+		else if ( angles.x < -180 )
+		{
+			angles.x = angles.x + 360;
+		}
+
+		angles.x = clamp( angles.x, -10.0f, 10.0f );
+		angles.y = clamp( angles.y, -10.0f, 10.0f );
+
+		if ( angles.x > m_angGun.x )
+		{
+			m_angGun.x = std::min( angles.x, m_angGun.x + 12 );
+		}
+		if ( angles.x < m_angGun.x )
+		{
+			m_angGun.x = std::max( angles.x, m_angGun.x - 12 );
+		}
+		if ( angles.y > m_angGun.y )
+		{
+			m_angGun.y = std::min( angles.y, m_angGun.y + 12 );
+		}
+		if ( angles.y < m_angGun.y )
+		{
+			m_angGun.y = std::max( angles.y, m_angGun.y - 12 );
+		}
+
+		SetPoseParameter( "weapon_pitch", -m_angGun.x );
+		SetPoseParameter( "weapon_yaw", m_angGun.y );
+	}
 
 	// Are we charging?
 	if ( m_nGunState == GUN_STATE_CHARGING )
 	{
-		if ( !DoGunCharging() )
+		if ( m_flChargeTime > gpGlobals->curtime )
 			return;
+
+		m_nGunState = GUN_STATE_FIRING;
+		m_nRemainingBursts = random->RandomInt( sk_apache_burst_count_min.GetInt(), sk_apache_burst_count_max.GetInt() );
+		m_nMaxBurstHits = random->RandomInt( sk_apache_burst_hit_min.GetInt(), sk_apache_burst_hit_max.GetInt() );
+		m_nBurstHits = 0;
+		m_MuzzleParticle.TurnOn();
+		SetPauseState( PAUSE_AT_NEXT_LOS_POSITION );
 	}
 
 	Vector vTipPos;
 	GetAttachment( m_iAttachmentMuzzle, vTipPos );
 
 	Vector vGunDir = vTipPos - vBasePos;
-	vGunDir.NormalizeInPlace();
+	VectorNormalize( vGunDir );
 
 	if ( m_nGunState == GUN_STATE_FIRING )
 	{
-		DoGunFiring( vTipPos, vGunDir );
+		if ( m_pGunFiringSound && CSoundEnvelopeController::GetController().SoundGetVolume( m_pGunFiringSound ) != 1.0f )
+		{
+			CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 1.0f, 0.01f );
+		}
+
+		if ( GetEnemy() && GetEnemy()->IsPlayer() )
+		{
+			ShootAtPlayer( vTipPos, vGunDir );
+		}
+		else
+		{
+			float flConeDegrees = !m_bNerfedFireCone ? sk_apache_fire_cone.GetFloat() : sk_apache_fire_cone_nerfed.GetFloat();
+			int nShots = sk_apache_burst_interval.GetInt();
+			float flSinConeDegrees = sinf( flConeDegrees * 0.5f * (3.14f / 180.0f) );
+			Vector vecSpread( flSinConeDegrees, flSinConeDegrees, flSinConeDegrees );
+
+			if ( GetEnemy() )
+			{
+				CSoundEnt::InsertSound( SOUND_DANGER, GetEnemy()->WorldSpaceCenter(), 180, 0.5f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+			}
+
+			FireBulletsInfo_t info( nShots, vTipPos, vGunDir, vecSpread, 8192, GetAmmoDef()->Index( "9mm" ) );
+			info.m_iTracerFreq = 1;
+			FireBullets( info );
+		}
+
+		if ( --m_nRemainingBursts > 0 )
+			return;
+
+		if ( m_pGunFiringSound )
+		{
+			CSoundEnvelopeController::GetController().SoundChangeVolume( m_pGunFiringSound, 0.0f, 0.01f );
+		}
+
+		float flRestTime = sk_apache_resttime.GetFloat();
+		float flVariance = flRestTime * 0.1f;
+		m_flNextAttack = gpGlobals->curtime + random->RandomFloat( flRestTime - flVariance, flRestTime + flVariance );
+		m_nGunState = GUN_STATE_IDLE;
+		SetPauseState( PAUSE_NO_PAUSE );
+		m_MuzzleParticle.TurnOff( 0 );
 		return;
 	}
 
-	DoGunIdle( vGunDir, vTargetDir );
+	// Can't continually fire....
+	if ( m_flNextAttack > gpGlobals->curtime )
+		return;
+
+	// Don't fire if we're too far away, or if the enemy isn't in front of us
+	if ( !GetEnemy() )
+		return;
+
+	float flDistSqr = WorldSpaceCenter().DistToSqr( GetEnemy()->WorldSpaceCenter() );
+	if ( flDistSqr > 16000.0f * 16000.0f )
+		return;
+
+	// If he's mostly within the cone, shoot away!
+	float flChargeCone = ( m_bNerfedFireCone ? sk_apache_fire_cone_nerfed.GetFloat() : sk_apache_fire_cone.GetFloat() ) * 0.5f;
+	if ( flChargeCone < 15.0f )
+	{
+		flChargeCone = 15.0f;
+	}
+
+	float flCosConeDegrees = cosf( flChargeCone * (3.14f / 180.0f) );
+	float fDotPr = DotProduct( vGunDir, vTargetDir );
+	if ( fDotPr < flCosConeDegrees )
+		return;
+
+	EmitSound( "NPC_Apache.ChargeGun" );
+	float flChargeTime = sk_apache_chargetime.GetFloat();
+	float flVariance = flChargeTime * 0.1f;
+	m_flChargeTime = gpGlobals->curtime + random->RandomFloat( flChargeTime - flVariance, flChargeTime + flVariance );
+	m_nGunState = GUN_STATE_CHARGING;
 }
 
 void CNPC_Apache::InputSetRocketTarget( inputdata_t &inputdata )
@@ -1435,5 +1371,25 @@ inline int CNPC_Apache::BuildMissTargetList( int nCount, CBaseEntity **ppMissCan
 	}
 
 	return numMissCandidates;
+}
+
+inline void CNPC_Apache::IncrementDamageLevel()
+{
+	m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
+
+	if ( !HasSpawnFlags( 0x80000 ) )
+	{
+		m_sDamageTransition = m_iDamageLevel;
+	}
+
+	if ( m_iDamageLevel > 0 )
+	{
+		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
+
+		if ( m_iDamageLevel > 1 )
+		{
+			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
+		}
+	}
 }
 

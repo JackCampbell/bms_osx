@@ -401,18 +401,16 @@ void CAI_RappelBehavior::CreateZipline()
 			pBeam->SetWidth( 0.3 );
 			pBeam->SetEndWidth( 0.3 );
 
-			CAI_BaseNPC *pNPC = GetOuter();
-			CBaseEntity *pOwnerEntity = pNPC->GetOwnerEntity();
-			CAI_BaseNPC *pOwner = pOwnerEntity ? dynamic_cast< CAI_BaseNPC * >( pOwnerEntity ) : NULL;
-			if ( pOwner && m_iOwnerAttachment >= 0 )
+			CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOuter()->GetOwnerEntity() );
+			if ( pOwner && m_iOwnerAttachment > -1 )
 			{
-				pBeam->EntsInit( pOwnerEntity, pNPC );
+				pBeam->EntsInit( GetOuter()->GetOwnerEntity(), GetOuter() );
 				pBeam->SetStartAttachment( m_iOwnerAttachment );
 				pOwner->GetAttachment( m_iOwnerAttachment, m_vecRopeAnchor );
 			}
 			else
 			{
-				pBeam->PointEntInit( pNPC->GetAbsOrigin() + Vector( 0, 0, 80 ), pNPC );
+				pBeam->PointEntInit( GetOuter()->GetAbsOrigin() + Vector( 0, 0, 80 ), GetOuter() );
 			}
 
 			pBeam->SetEndAttachment( attachment );

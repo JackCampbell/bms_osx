@@ -2416,21 +2416,21 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 
 int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	float flDamage = info.GetDamage();
-	if ( ( info.GetDamageType() & DMG_CRUSH ) && info.GetInflictor() )
+	CTakeDamageInfo subinfo = info;
+	if ( subinfo.GetDamageType() & DMG_CRUSH )
 	{
-		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( info.GetInflictor() );
+		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( subinfo.GetInflictor() );
 		if ( pProp )
 		{
-			flDamage *= pProp->m_flPhysicsDamageScale;
+			subinfo.ScaleDamage( pProp->m_flPhysicsDamageScale );
 			if ( pProp->m_flPhysicsDamageLimit > 0 )
 			{
-				flDamage = MIN( flDamage, pProp->m_flPhysicsDamageLimit );
+				subinfo.SetDamage( MIN( subinfo.GetDamage(), pProp->m_flPhysicsDamageLimit ) );
 			}
 		}
 	}
 
-	if ( info.GetDamageType() & DMG_ACID )
+	if ( subinfo.GetDamageType() & DMG_ACID )
 	{
 		ProcessDetailModelFx( this, 2 );
 	}
@@ -2438,9 +2438,9 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 #line 2446
 	// grab the vector of the incoming attack. ( pretend that the inflictor is a little lower than it really is, so the body will tend to fly upward a bit).
 	Vector vecDir = vec3_origin;
-	if (info.GetInflictor())
+	if (subinfo.GetInflictor())
 	{
-		vecDir = info.GetInflictor()->WorldSpaceCenter() - Vector ( 0, 0, 10 ) - WorldSpaceCenter();
+		vecDir = subinfo.GetInflictor()->WorldSpaceCenter() - Vector ( 0, 0, 10 ) - WorldSpaceCenter();
 		VectorNormalize(vecDir);
 	}
 	g_vecAttackDir = vecDir;
@@ -2450,8 +2450,8 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	if ( m_takedamage != DAMAGE_EVENTS_ONLY )
 	{
 		// Separate the fractional amount of damage from the whole
-		float flFractionalDamage = flDamage - floor( flDamage );
-		float flIntegerDamage = flDamage - flFractionalDamage;
+		float flFractionalDamage = subinfo.GetDamage() - floor( subinfo.GetDamage() );
+		float flIntegerDamage = subinfo.GetDamage() - flFractionalDamage;
 
 		// Add fractional damage to the accumulator
 		m_flDamageAccumulator += flFractionalDamage;

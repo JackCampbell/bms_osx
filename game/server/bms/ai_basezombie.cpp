@@ -327,7 +327,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 		return false;
 	}
 
-	float flNearestDist = MIN( dist, ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5 );
+	float flNearestDist = std::min( dist, (float)( ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5f ) );
 	Vector vecDelta( flNearestDist, flNearestDist, GetHullHeight() * 2.0 );
 
 	class CZombieSwatEntitiesEnum : public CFlaggedEntitiesEnum
@@ -433,14 +433,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 
 	m_hPhysicsEnt = pNearest;
 
-	if( m_hPhysicsEnt == NULL )
-	{
-		return false;
-	}
-	else
-	{
-		return true;
-	}
+	return m_hPhysicsEnt.IsValid();
 }
 
 //-----------------------------------------------------------------------------

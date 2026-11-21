@@ -576,7 +576,9 @@ Vector g_tempVectorRef = vec3_origin;
 
 //-----------------------------------------------------------------------------
 CNPC_Nihilanth::CNPC_Nihilanth() :
+#ifndef _MSC_VER
 	m_nSummonQueued( 0 ),
+#endif
 	m_pPhysicsMotionController( NULL ),
 	m_bTelekinesisActive( false ),
 	m_fTelekinesisMinMass( 256.0f ),
@@ -599,6 +601,9 @@ CNPC_Nihilanth::CNPC_Nihilanth() :
 	m_fDamageThreshold = 0.0f;
 	m_bGodMode = false;
 
+#ifdef _MSC_VER
+	myParams.distToEnemy = -1.0f;
+#endif
 	myParams.zone = 0;
 	myParams.lastsched = 0;
 	myParams.hpLostTracker = 0.0f;
@@ -1942,18 +1947,7 @@ void CNPC_Nihilanth::SetupStateData( void )
 		break;
 	}
 
-	m_TelePropData.bNodesGathered = false;
-	m_TelePropData.fRadius = FLT_MAX;
-	m_TelePropData.nMin = 0;
-	m_TelePropData.nMax = 0;
-	m_TelePropData.fTimeBetweenSpawns = 0;
-	m_TelePropData.fTimeToActivate = 0;
-	m_TelePropData.listVariants.RemoveAll();
-	m_TelePropData.listNodesOnFace.RemoveAll();
-	m_TelePropData.listNodes.RemoveAll();
-	m_TelePropData.listSpawnQueue.RemoveAll();
-	m_TelePropData.fNextSpawnTime = 0;
-	m_TelePropData.fCountOnFaceRatio = 0;
+	m_TelePropData.Reset();
 
 	switch ( m_tNHState )
 	{
@@ -2003,6 +1997,24 @@ void CNPC_Nihilanth::OnRestore( void )
 	SetupStateData();
 	BaseClass::OnRestore();
 }
+
+#ifdef _MSC_VER
+void NIHI_TELEPROP_DATA_t::Reset( void )
+{
+	bNodesGathered = false;
+	fRadius = FLT_MAX;
+	nMin = 0;
+	nMax = 0;
+	fTimeBetweenSpawns = 0;
+	fTimeToActivate = 0;
+	listVariants.RemoveAll();
+	listNodesOnFace.RemoveAll();
+	listNodes.RemoveAll();
+	listSpawnQueue.RemoveAll();
+	fNextSpawnTime = 0;
+	fCountOnFaceRatio = 0;
+}
+#endif
 
 inline bool CNPC_Nihilanth::FValidateHintType( CAI_Hint *pHint )
 {
@@ -4216,7 +4228,9 @@ void CNPC_Nihilanth::LaunchBallzOut( void )
 		float flRad = DEG2RAD( (int)( i * 15.0f + flYaw ) );
 		float flCos = cosf( flRad );
 		float flSin = sinf( flRad );
-		Vector vecPos = GetAbsOrigin() + Vector( flCos, flSin, 0.0f ) * 600.0f;
+		Vector vecPos( flCos, flSin, 0.0f );
+		vecPos *= 600.0f;
+		vecPos += GetAbsOrigin();
 		if ( myParams.bPlayerInHealingPool )
 			vecPos.z -= sk_nihi_ballzout_z_offset_healingpool.GetFloat();
 		else
@@ -4350,35 +4364,30 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 
 	static NihiBallzParams_t tempParams;
 
+	bool bReduced = false;
 	if ( m_tNHState == NH_STATE_PHASE1 || m_tNHState == NH_STATE_PHASE2 )
 	{
-		bool bReduced = false;
 		for ( int i = 1; i >= 0; i-- )
 		{
 			Vector vecOrigin = GetAbsOrigin();
 			QAngle angAttachment;
-			GetAttachment( i ? m_arrBeamIndex[0] : m_arrBeamIndex[1], vecOrigin, angAttachment );
+			GetAttachment( i == 0 ? m_arrBeamIndex[1] : m_arrBeamIndex[0], vecOrigin, angAttachment );
 
 			Vector vecDir = ( GetEnemy()->GetAbsOrigin() + Vector( 0, 0, 10 ) ) - vecOrigin;
 			VectorNormalize( vecDir );
 			QAngle angDir;
 			VectorAngles( vecDir, Vector( 0, 1, 0 ), angDir );
 
-			float flSign = i ? -1.0f : 1.0f;
-			float flScale;
-			if ( !bReduced && ( RandomInt( 0, 100 ) < 50 || !i ) )
+			int nSign = ( i == 0 ) ? 1.0f : -1.0f;
+			float flScale = nSign;
+			if ( !bReduced && ( RandomInt( 0, 100 ) < 50 || i == 0 ) )
 			{
 				bReduced = true;
-				flScale = flSign * 0.3f;
-			}
-			else
-			{
-				flScale = flSign;
+				flScale = nSign * 0.3f;
 			}
 
-			float flRand = RandomFloat( 0.25f, 1.0f );
-			float flPitchOffset = sk_nihi_bs_move_offset_pitch.GetFloat() * flRand * flScale;
-			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * flSign;
+			float flPitchOffset = sk_nihi_bs_move_offset_pitch.GetFloat() * RandomFloat( 0.25f, 1.0f ) * flScale;
+			float flYawOffset = nSign * sk_nihi_bs_move_offset_yaw.GetFloat();
 
 			QAngle angBeam = angDir;
 			angBeam.x -= flPitchOffset;
@@ -4400,50 +4409,45 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			tempParams.m_pTarget = GetEnemy();
 			tempParams.m_fPredictionTime = 0;
 			tempParams.m_fVelocityTime = 0;
-			tempParams.m_vecVelocity.x = ( flPitchOffset * 2 ) / tempParams.m_fExplosionDelay;
-			tempParams.m_vecVelocity.y = ( flYawOffset * 2 ) / tempParams.m_fExplosionDelay;
-			tempParams.m_vecVelocity.z = 0;
+			tempParams.m_vecVelocity = Vector( ( flPitchOffset * 2 ) / tempParams.m_fExplosionDelay, ( flYawOffset * 2 ) / tempParams.m_fExplosionDelay, 0 );
 
 			if ( i == 0 )
 			{
 				tempParams.m_bNotifyNihi = true;
 				tempParams.m_nAttackType = NIHI_WT_BEAMSWIPE;
 			}
+			if ( i == 0 || i == 1 )
+			{
+				tempParams.m_bBeamSounds = true;
+			}
 
-			tempParams.m_bBeamSounds = true;
 			CNihiBallz *pBall = CNihiBallz::Shoot( this, vecOrigin, tempParams );
 			pBall->SetAbsAngles( angBeam );
 		}
 	}
 	else
 	{
-		bool bReduced = false;
 		for ( int i = 1; i >= 0; i-- )
 		{
 			Vector vecOrigin = GetAbsOrigin();
 			QAngle angAttachment;
-			GetAttachment( i ? m_arrBeamIndex[0] : m_arrBeamIndex[1], vecOrigin, angAttachment );
+			GetAttachment( i == 0 ? m_arrBeamIndex[1] : m_arrBeamIndex[0], vecOrigin, angAttachment );
 
 			Vector vecDir = ( GetEnemy()->GetAbsOrigin() + Vector( 0, 0, 10 ) ) - vecOrigin;
 			VectorNormalize( vecDir );
 			QAngle angDir;
 			VectorAngles( vecDir, Vector( 0, 1, 0 ), angDir );
 
-			float flSign = i ? -1.0f : 1.0f;
-			float flHalf = i ? -0.5f : 0.5f;
-			float flScale;
-			if ( !bReduced && ( RandomInt( 0, 100 ) < 50 || !i ) )
+			int nSign = ( i == 0 ) ? 1.0f : -1.0f;
+			float flScale = nSign;
+			if ( !bReduced && ( RandomInt( 0, 100 ) < 50 || i == 0 ) )
 			{
 				bReduced = true;
-				flScale = 0;
-			}
-			else
-			{
-				flScale = flHalf * flSign;
+				flScale = 0.0f;
 			}
 
-			float flPitchOffset = sk_nihi_bs_move_offset_pitch_p3.GetFloat() * flScale;
-			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * flSign;
+			float flPitchOffset = ( nSign * 0.5f ) * sk_nihi_bs_move_offset_pitch_p3.GetFloat() * flScale;
+			float flYawOffset = sk_nihi_bs_move_offset_yaw.GetFloat() * nSign;
 
 			QAngle angBeam = angDir;
 			angBeam.x -= flPitchOffset;
@@ -4472,8 +4476,11 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 				tempParams.m_bNotifyNihi = true;
 				tempParams.m_nAttackType = NIHI_WT_BEAMSWIPE;
 			}
+			if ( i == 0 || i == 1 )
+			{
+				tempParams.m_bBeamSounds = true;
+			}
 
-			tempParams.m_bBeamSounds = true;
 			CNihiBallz *pBall = CNihiBallz::Shoot( this, vecOrigin, tempParams );
 			if ( pBall )
 			{
@@ -4482,7 +4489,8 @@ void CNPC_Nihilanth::LaunchBeamSwipe( void )
 			tempParams.m_bBeamSounds = false;
 
 			int nCount = sk_nihi_bs_move_beam_count.GetInt();
-			int nBottom = Min( sk_nihi_bs_move_beam_count_max_bottom.GetInt(), nCount / 2 );
+			int nHalf = (int)ceil( (double)( nCount / 2 ) );
+			int nBottom = std::min( sk_nihi_bs_move_beam_count_max_bottom.GetInt(), nHalf );
 			int nTop = nCount - nBottom;
 
 			QAngle angUp = angBeam;
@@ -4517,7 +4525,8 @@ void CNPC_Nihilanth::LaunchFinalFlash( void )
 {
 	Vector vecUp, vecForward, vecRight;
 	GetVectors( &vecForward, &vecRight, &vecUp );
-	Vector vecSrc = GetAbsOrigin() + vecForward * 500.0f;
+	Vector vecOffset = vecForward * 500.0f;
+	Vector vecSrc = vecOffset + GetAbsOrigin();
 	CNihiAnimeBeam::Shoot( this, vecSrc, GetEnemy() );
 
 	myParams.nextAttackTime = gpGlobals->curtime + sk_nihi_ff_damagebeam_delay.GetFloat() + sk_nihi_ff_damagebeam_ttl.GetFloat() * 0.5f;

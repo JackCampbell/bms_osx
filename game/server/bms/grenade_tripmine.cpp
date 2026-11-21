@@ -85,11 +85,8 @@ private:
 		if ( g_pGameRules->IsMultiplayer() )
 		{
 			CBaseEntity *pThrower = GetThrower();
-			if ( pThrower )
-			{
-				iTeam = pThrower->GetTeamNumber();
-				iOwner = pThrower->entindex();
-			}
+			iTeam = pThrower ? pThrower->GetTeamNumber() : 0;
+			iOwner = pThrower ? pThrower->entindex() : 0;
 		}
 
 		m_hBeam = CEnvBeamTeam::BeamCreate( iTeam, iOwner, TRIPMINE_BEAM, 0.75f );
@@ -110,11 +107,8 @@ private:
 		if ( g_pGameRules->IsMultiplayer() )
 		{
 			CBaseEntity *pThrower = GetThrower();
-			if ( pThrower )
-			{
-				iTeam = pThrower->GetTeamNumber();
-				iOwner = pThrower->entindex();
-			}
+			iTeam = pThrower ? pThrower->GetTeamNumber() : 0;
+			iOwner = pThrower ? pThrower->entindex() : 0;
 		}
 
 		m_hLight = CSpriteTeam::SpriteCreate( iTeam, iOwner, TRIPMINE_GLOW, vec3_origin, false );
