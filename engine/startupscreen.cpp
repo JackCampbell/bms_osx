@@ -68,15 +68,20 @@ static void GetLayerPosition( KeyValues *pLayer, int nScreenWide, int nScreenTal
 //-----------------------------------------------------------------------------
 static bool IsFileInGameDirectory( const char *pszFile )
 {
+#ifdef _MSC_VER
+	if ( !g_pFullFileSystem->FileExists( pszFile, "GAME" ) )
+		return false;
+#endif
+
 	char szFullPath[MAX_PATH];
 	if ( !g_pFullFileSystem->RelativePathToFullPath( pszFile, "GAME", szFullPath, sizeof( szFullPath ) ) )
 		return false;
 
 	char szGameDir[MAX_PATH];
 	V_strncpy( szGameDir, com_gamedir, sizeof( szGameDir ) );
-	V_FixSlashes( szGameDir, '/' );
+	V_FixSlashes( szGameDir );
 	V_StripTrailingSlash( szGameDir );
-	V_FixSlashes( szFullPath, '/' );
+	V_FixSlashes( szFullPath );
 
 	int nLen = V_strlen( szGameDir );
 	return nLen > 0 && !V_strnicmp( szFullPath, szGameDir, nLen ) && ( szFullPath[nLen] == '\\' || szFullPath[nLen] == '/' );
@@ -284,15 +289,22 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 // Purpose: Was the startup screen or one of its images replaced by loose files?
 //          Then the classic startup image is used.
 //-----------------------------------------------------------------------------
+#ifndef _MSC_VER
 static bool IsLooseFileInGameDir( const char *pszFile )
 {
 	return g_pFullFileSystem->FileExists( pszFile, "GAME" ) && IsFileInGameDirectory( pszFile );
 }
+#endif
 
 static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 {
+#ifdef _MSC_VER
+	if ( IsFileInGameDirectory( STARTUP_SCREEN_FILE ) )
+		return false;
+#else
 	if ( IsLooseFileInGameDir( STARTUP_SCREEN_FILE ) )
 		return false;
+#endif
 
 	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
 	{
@@ -304,16 +316,30 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 		char szTexture[MAX_PATH];
 		V_snprintf( szTexture, sizeof( szTexture ), "materials/%s.vtf", pLayer->GetString( "image", "" ) );
 
+#ifdef _MSC_VER
+		if ( IsFileInGameDirectory( szMaterial ) || IsFileInGameDirectory( szTexture ) )
+			return false;
+#else
 		if ( IsLooseFileInGameDir( szMaterial ) || IsLooseFileInGameDir( szTexture ) )
 			return false;
+#endif
 	}
 
+#ifdef _MSC_VER
+	if ( IsFileInGameDirectory( "materials/console/startup.vtf" ) )
+		return true;
+	if ( IsFileInGameDirectory( "materials/console/startup_widescreen.vtf" ) )
+		return true;
+	if ( IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" ) )
+		return true;
+#else
 	if ( IsLooseFileInGameDir( "materials/console/startup.vtf" ) )
 		return true;
 	if ( IsLooseFileInGameDir( "materials/console/startup_widescreen.vtf" ) )
 		return true;
 	if ( g_pFullFileSystem->FileExists( "materials/console/startup_widescreen_16_10.vtf", "GAME" ) )
 		return IsFileInGameDirectory( "materials/console/startup_widescreen_16_10.vtf" );
+#endif
 	return false;
 }
 
