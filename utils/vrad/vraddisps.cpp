@@ -418,7 +418,7 @@ void CVRadDispMgr::DispBuilderInit( CCoreDispInfo *pBuilderDisp, dface_t *pFace,
 		pDisp->smoothingAngle,
 		pVerts,
 		pTris,
-		pDisp->minTess,
+		0,
 		NULL );
 }
 

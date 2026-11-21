@@ -101,7 +101,7 @@ void CVRADDispColl::CalcSampleRadius2AndBox( dface_t *pFace )
 	m_flSampleHeight = flHeight;
 
 	// Calculate the sample radius squared.
-	float flSampleRadius = sqrt( ( ( flWidth * flWidth ) + ( flHeight * flHeight ) ) ) * 2.2f;//RADIALDIST2; 
+	float flSampleRadius = sqrt( ( ( flWidth * flWidth ) + ( flHeight * flHeight ) ) );
 	if ( flSampleRadius > g_flMaxDispSampleSize )
 	{
 		flSampleRadius = g_flMaxDispSampleSize;
@@ -110,11 +110,16 @@ void CVRADDispColl::CalcSampleRadius2AndBox( dface_t *pFace )
 
 	// Calculate the patch radius - the max sample edge length * the number of luxels per edge "chop."
 	float flSampleSize = max( m_flSampleWidth, m_flSampleHeight );
-	float flPatchSampleRadius = flSampleSize * dispchop * 2.2f;
+	float flPatchSampleRadius = flSampleSize * dispchop;
 	if ( flPatchSampleRadius > g_MaxDispPatchRadius )
 	{
 		flPatchSampleRadius = g_MaxDispPatchRadius;
-		Warning( "Patch Sample Radius Clamped!\n" );
+		static bool bWarned = false;
+		if ( !bWarned )
+		{
+			bWarned = true;
+			Warning( "Patch Sample Radius Clamped!\n" );
+		}
 	}
 	m_flPatchSampleRadius2 = flPatchSampleRadius * flPatchSampleRadius;
 }
@@ -665,8 +670,8 @@ void CVRADDispColl::CreateChildPatchesSub( int iParentPatch )
 	// Split along the longest edge.
 	Vector vecEdges[3];
 	vecEdges[0] = pParentPatch->winding->p[1] - pParentPatch->winding->p[0];
-	vecEdges[1] = pParentPatch->winding->p[2] - pParentPatch->winding->p[1];
-	vecEdges[2] = pParentPatch->winding->p[0] - pParentPatch->winding->p[2];
+	vecEdges[1] = pParentPatch->winding->p[2] - pParentPatch->winding->p[0];
+	vecEdges[2] = pParentPatch->winding->p[2] - pParentPatch->winding->p[1];
 
 	// Find the longest edge.
 	float flEdgeLength = 0.0f;
