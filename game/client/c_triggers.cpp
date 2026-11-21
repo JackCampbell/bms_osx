@@ -29,7 +29,7 @@ bool C_BaseTrigger::PassesTriggerFilters( C_BaseEntity *pOther )
 	if ( HasSpawnFlags(SF_TRIGGER_ALLOW_ALL) ||
 		(HasSpawnFlags(SF_TRIGGER_ALLOW_CLIENTS) && (pOther->GetFlags() & FL_CLIENT)) ||
 		(HasSpawnFlags(SF_TRIGGER_ALLOW_NPCS) && (pOther->GetFlags() & FL_NPC)) ||
-		(HasSpawnFlags(SF_TRIGGER_ALLOW_PUSHABLES) && NamesMatch("func_pushable", pOther->GetClassname())) ||
+		(HasSpawnFlags(SF_TRIGGER_ALLOW_PUSHABLES) && FClassnameIs(pOther, "func_pushable")) ||
 		(HasSpawnFlags(SF_TRIGGER_ALLOW_PHYSICS) && pOther->GetMoveType() == MOVETYPE_VPHYSICS) )
 	{
 		bool bOtherIsPlayer = pOther->IsPlayer();

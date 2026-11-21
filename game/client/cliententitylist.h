@@ -189,6 +189,7 @@ public:
 
 	void NotifyCreateEntity( C_BaseEntity *pEnt );
 	void NotifyRemoveEntity( C_BaseEntity *pEnt );
+	void SetDormant( int entityIndex, bool bDormant );
 
 private:
 

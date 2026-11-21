@@ -10,7 +10,8 @@
 #include "dlight.h"
 #include "iefx.h"
 #include "iviewrender.h"
-
+#include "bms/bms_codelights.h"
+#line 13
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
@@ -54,9 +55,9 @@ public:
 	float	m_SpotRadius;
 
 private:
-	dlight_t*	m_pDynamicLight;
-	dlight_t*	m_pSpotlightEnd;
-
+	newCodeLight_Point_t*	m_pDynamicLight;
+	newCodeLight_Spot_t*	m_pDynamicSpotLight;
+	newCodeLight_Point_t*	m_pSpotlightEnd;
 
 	inline bool ShouldBeElight() { return (m_Flags & DLIGHT_NO_WORLD_ILLUMINATION); }
 };
@@ -75,7 +76,7 @@ END_RECV_TABLE()
 //------------------------------------------------------------------------------
 // Purpose :
 //------------------------------------------------------------------------------
-C_DynamicLight::C_DynamicLight(void) : m_pSpotlightEnd(0), m_pDynamicLight(0)
+C_DynamicLight::C_DynamicLight(void) : m_pDynamicLight(0), m_pDynamicSpotLight(0), m_pSpotlightEnd(0)
 {
 }
 
@@ -109,19 +110,35 @@ void C_DynamicLight::Release()
 {
 	if (m_pDynamicLight)
 	{
-		m_pDynamicLight->die = gpGlobals->curtime;
+		g_NewRenderer.RemoveCodeLight( m_pDynamicLight );
+		g_NewRenderer.FreeCodePointLight( m_pDynamicLight );
 		m_pDynamicLight = 0;
 	}
-	
+
+	if (m_pDynamicSpotLight)
+	{
+		g_NewRenderer.RemoveCodeSpotLight( m_pDynamicSpotLight );
+		g_NewRenderer.FreeCodeSpotLight( m_pDynamicSpotLight );
+		m_pDynamicSpotLight = 0;
+	}
+
 	if (m_pSpotlightEnd)
 	{
-		m_pSpotlightEnd->die = gpGlobals->curtime;
+		g_NewRenderer.RemoveCodeLight( m_pSpotlightEnd );
+		g_NewRenderer.FreeCodePointLight( m_pSpotlightEnd );
 		m_pSpotlightEnd = 0;
 	}
 
 	BaseClass::Release();
 }
 
+
+inline QAngle CodeLightForwardToAngles( Vector vecForward )
+{
+	QAngle angles;
+	VectorAngles( vecForward, angles );
+	return angles;
+}
 
 //------------------------------------------------------------------------------
 // Purpose :
@@ -134,41 +151,86 @@ void C_DynamicLight::ClientThink(void)
 	if ( (m_Flags & DLIGHT_NO_MODEL_ILLUMINATION) == 0 )
 	{
 		// Deal with the model light
- 		if ( !m_pDynamicLight || (m_pDynamicLight->key != index) )
+ 		if ( !m_pDynamicLight && !m_pDynamicSpotLight )
 		{
-#if DLIGHT_NO_WORLD_USES_ELIGHT
-			m_pDynamicLight = ShouldBeElight() != 0
-				? effects->CL_AllocElight( index )
-				: effects->CL_AllocDlight( index );
-#else
-			m_pDynamicLight = effects->CL_AllocDlight( index );
-#endif
-			Assert (m_pDynamicLight);
-			m_pDynamicLight->minlight = 0;
+			if ( m_OuterAngle <= 0.0f )
+			{
+				m_pDynamicLight = g_NewRenderer.CreateCodePointLight( 1 );
+			}
+			else
+			{
+				m_pDynamicSpotLight = g_NewRenderer.CreateCodeSpotLight( 1 );
+			}
+
+			if ( m_pDynamicLight )
+			{
+				g_NewRenderer.AddCodeLight( m_pDynamicLight );
+			}
+			if ( m_pDynamicSpotLight )
+			{
+				g_NewRenderer.AddCodeSpotLight( m_pDynamicSpotLight );
+			}
 		}
 
-		m_pDynamicLight->style = m_LightStyle;
-		m_pDynamicLight->radius = m_Radius;
-		m_pDynamicLight->flags = m_Flags;
-		if ( m_OuterAngle > 0 )
-			m_pDynamicLight->flags |= DLIGHT_NO_WORLD_ILLUMINATION;
-		m_pDynamicLight->color.r = m_clrRender->r;
-		m_pDynamicLight->color.g = m_clrRender->g;
-		m_pDynamicLight->color.b = m_clrRender->b;
-		m_pDynamicLight->color.exponent	= m_Exponent;	// this makes it match the world
-		m_pDynamicLight->origin		= GetAbsOrigin();
-		m_pDynamicLight->m_InnerAngle = m_InnerAngle;
-		m_pDynamicLight->m_OuterAngle = m_OuterAngle;
-		m_pDynamicLight->die = gpGlobals->curtime + 1e6;
-		m_pDynamicLight->m_Direction = forward;
+		if ( m_pDynamicLight )
+		{
+			m_pDynamicLight->m_bActive = true;
+			m_pDynamicLight->m_nUnknown34[1] = 2;
+			CodeLightStyle( m_pDynamicLight ) = m_LightStyle;
+			m_pDynamicLight->m_flRange = m_Radius;
+#ifdef _MSC_VER
+			float flR = GammaToLinearFullRange( m_clrRender->r / 255.0f );
+			m_pDynamicLight->m_vecColor.x = flR;
+			float flG = GammaToLinearFullRange( m_clrRender->g / 255.0f );
+			m_pDynamicLight->m_vecColor.y = flG;
+			float flB = GammaToLinearFullRange( m_clrRender->b / 255.0f );
+			m_pDynamicLight->m_vecColor.z = flB;
+#else
+			m_pDynamicLight->m_vecColor.x = GammaToLinearFullRange( (uint32)m_clrRender->r / 255.0f );
+			m_pDynamicLight->m_vecColor.y = GammaToLinearFullRange( (uint32)m_clrRender->g / 255.0f );
+			m_pDynamicLight->m_vecColor.z = GammaToLinearFullRange( (uint32)m_clrRender->b / 255.0f );
+#endif
+			m_pDynamicLight->m_flMaxDist = powf( 2.0f, m_Exponent + 2.0f );
+			CodeLightSetOrigin( m_pDynamicLight, GetAbsOrigin() );
+		}
+
+		if ( m_pDynamicSpotLight )
+		{
+			CodeSpotLightActive( m_pDynamicSpotLight ) = true;
+			CodeSpotLightUnknown60( m_pDynamicSpotLight ) = 2;
+			CodeSpotLightStyle( m_pDynamicSpotLight ) = m_LightStyle;
+			CodeSpotLightRange( m_pDynamicSpotLight ) = m_Radius;
+#ifdef _MSC_VER
+			float flR = GammaToLinearFullRange( m_clrRender->r / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).x = flR;
+			float flG = GammaToLinearFullRange( m_clrRender->g / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).y = flG;
+			float flB = GammaToLinearFullRange( m_clrRender->b / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).z = flB;
+#else
+			CodeSpotLightColor( m_pDynamicSpotLight ).x = GammaToLinearFullRange( (uint32)m_clrRender->r / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).y = GammaToLinearFullRange( (uint32)m_clrRender->g / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).z = GammaToLinearFullRange( (uint32)m_clrRender->b / 255.0f );
+#endif
+			CodeSpotLightIntensity( m_pDynamicSpotLight ) = powf( 2.0f, m_Exponent + 2.0f );
+			CodeSpotLightSetOriginAngles( m_pDynamicSpotLight, GetAbsOrigin(), CodeLightForwardToAngles( forward ) );
+			CodeSpotLightUnknown4c( m_pDynamicSpotLight ) = m_OuterAngle;
+		}
 	}
 	else
 	{
 		// In this case, the m_Flags could have changed; which is how we turn the light off
 		if (m_pDynamicLight)
 		{
-			m_pDynamicLight->die = gpGlobals->curtime;
+			g_NewRenderer.RemoveCodeLight( m_pDynamicLight );
+			g_NewRenderer.FreeCodePointLight( m_pDynamicLight );
 			m_pDynamicLight = 0;
+		}
+		if (m_pDynamicSpotLight)
+		{
+			g_NewRenderer.RemoveCodeSpotLight( m_pDynamicSpotLight );
+			g_NewRenderer.FreeCodeSpotLight( m_pDynamicSpotLight );
+			m_pDynamicSpotLight = 0;
 		}
 	}
 	
@@ -180,46 +242,53 @@ void C_DynamicLight::ClientThink(void)
 	{
 		// Raycast to where the endpoint goes
 		// Deal with the environment light
-		if ( !m_pSpotlightEnd || (m_pSpotlightEnd->key != -index) )
+		if ( !m_pSpotlightEnd )
 		{
-			m_pSpotlightEnd = effects->CL_AllocDlight( -index );
-			Assert (m_pSpotlightEnd);
+			m_pSpotlightEnd = g_NewRenderer.CreateCodePointLight( 0 );
+			if ( m_pSpotlightEnd )
+			{
+				g_NewRenderer.AddCodeLight( m_pSpotlightEnd );
+			}
 		}
-				  
-		// Trace a line outward, don't use hitboxes (too slow)
-		Vector end;
-		VectorMA( GetAbsOrigin(), m_Radius, forward, end );
 
-		trace_t		pm;
-		C_BaseEntity::PushEnableAbsRecomputations( false );	 // HACK don't recompute positions while doing RayTrace
-		UTIL_TraceLine( GetAbsOrigin(), end, MASK_NPCWORLDSTATIC, NULL, COLLISION_GROUP_NONE, &pm );
-		C_BaseEntity::PopEnableAbsRecomputations();
-		VectorCopy( pm.endpos, m_pSpotlightEnd->origin );
-		
-		if (pm.fraction == 1.0f)
+		if ( m_pSpotlightEnd )
 		{
-			m_pSpotlightEnd->die = gpGlobals->curtime;
-			m_pSpotlightEnd = 0;
-		}
-		else
-		{
-			float falloff = 1.0 - pm.fraction;
-			falloff *= falloff;
+			// Trace a line outward, don't use hitboxes (too slow)
+			Vector end;
+			VectorMA( GetAbsOrigin(), m_Radius, forward, end );
 
-			m_pSpotlightEnd->style = m_LightStyle;
-			m_pSpotlightEnd->flags = DLIGHT_NO_MODEL_ILLUMINATION | (m_Flags & DLIGHT_DISPLACEMENT_MASK);
-			m_pSpotlightEnd->radius		= m_SpotRadius; // * falloff;
-			m_pSpotlightEnd->die		= gpGlobals->curtime + 1e6;
-			m_pSpotlightEnd->color.r	= m_clrRender->r * falloff;
-			m_pSpotlightEnd->color.g	= m_clrRender->g * falloff;
-			m_pSpotlightEnd->color.b	= m_clrRender->b * falloff;
-			m_pSpotlightEnd->color.exponent	= m_Exponent;
+			trace_t		pm;
+			C_BaseEntity::PushEnableAbsRecomputations( false );	 // HACK don't recompute positions while doing RayTrace
+			UTIL_TraceLine( GetAbsOrigin(), end, MASK_NPCWORLDSTATIC, NULL, COLLISION_GROUP_NONE, &pm );
+			C_BaseEntity::PopEnableAbsRecomputations();
+			VectorCopy( pm.endpos, m_pSpotlightEnd->m_vecOrigin );
+			
+			if (pm.fraction == 1.0f)
+			{
+				g_NewRenderer.RemoveCodeLight( m_pSpotlightEnd );
+				g_NewRenderer.FreeCodePointLight( m_pSpotlightEnd );
+				m_pSpotlightEnd = 0;
+			}
+			else
+			{
+				float falloff = 1.0f - pm.fraction;
+				falloff *= falloff;
 
-			// For bumped lighting
-			m_pSpotlightEnd->m_Direction = forward;
-
-			// Update list of surfaces we influence
-			render->TouchLight( m_pSpotlightEnd );
+				m_pSpotlightEnd->m_bActive = true;
+				m_pSpotlightEnd->m_nUnknown34[1] = 2;
+				CodeLightStyle( m_pSpotlightEnd ) = m_LightStyle;
+				m_pSpotlightEnd->m_flRange = m_SpotRadius;
+#ifdef _MSC_VER
+				m_pSpotlightEnd->m_vecColor.x = GammaToLinearFullRange( ( m_clrRender->r * falloff ) / 255.0f );
+				m_pSpotlightEnd->m_vecColor.y = GammaToLinearFullRange( ( m_clrRender->g * falloff ) / 255.0f );
+				m_pSpotlightEnd->m_vecColor.z = GammaToLinearFullRange( ( m_clrRender->b * falloff ) / 255.0f );
+#else
+				m_pSpotlightEnd->m_vecColor.x = GammaToLinearFullRange( ( (uint32)m_clrRender->r / 255.0f ) * falloff );
+				m_pSpotlightEnd->m_vecColor.y = GammaToLinearFullRange( ( (uint32)m_clrRender->g / 255.0f ) * falloff );
+				m_pSpotlightEnd->m_vecColor.z = GammaToLinearFullRange( ( (uint32)m_clrRender->b / 255.0f ) * falloff );
+#endif
+				m_pSpotlightEnd->m_flMaxDist = powf( 2.0f, m_Exponent + 2.0f );
+			}
 		}
 	}
 	else
@@ -227,7 +296,8 @@ void C_DynamicLight::ClientThink(void)
 		// In this case, the m_Flags could have changed; which is how we turn the light off
 		if (m_pSpotlightEnd)
 		{
-			m_pSpotlightEnd->die = gpGlobals->curtime;
+			g_NewRenderer.RemoveCodeLight( m_pSpotlightEnd );
+			g_NewRenderer.FreeCodePointLight( m_pSpotlightEnd );
 			m_pSpotlightEnd = 0;
 		}
 	}

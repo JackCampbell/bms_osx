@@ -47,7 +47,7 @@ public:
 	virtual void DampenEyePosition( Vector &vecVehicleEyePos, QAngle &vecVehicleEyeAngles );
 	virtual void GetVehicleClipPlanes( float &flZNear, float &flZFar ) const;
 
-#ifdef HL2_CLIENT_DLL
+#if 0 // def HL2_CLIENT_DLL
 	virtual int GetPrimaryAmmoType() const { return -1; }
 	virtual int GetPrimaryAmmoCount() const { return -1; }
 	virtual int GetPrimaryAmmoClip() const  { return -1; }

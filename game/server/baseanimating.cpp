@@ -1059,7 +1059,7 @@ bool CBaseAnimating::HasAnimEvent( int nSequence, int nEvent )
 	int index = 0;
 	while ( ( index = GetAnimationEvent( pstudiohdr, nSequence, &event, 0.0f, 1.0f, index ) ) != 0 )
 	{
-		if ( event.event == nEvent )
+		if ( event.Event() == nEvent )
 		{
 			return true;
 		}
@@ -1839,7 +1839,6 @@ void CBaseAnimating::BuildMatricesWithBoneMerge(
 
 ConVar sv_pvsskipanimation( "sv_pvsskipanimation", "1", FCVAR_ARCHIVE, "Skips SetupBones when npc's are outside the PVS" );
 ConVar ai_setupbones_debug( "ai_setupbones_debug", "0", 0, "Shows that bones that are setup every think" );
-ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
 #line 1818
 
 
@@ -3451,6 +3450,8 @@ void CBaseAnimating::RefreshCollisionBounds( void )
 	CollisionProp()->RefreshScaledCollisionBounds();
 }
 
+ConVar sv_ignite_light_mode( "sv_ignite_light_mode", "2", 0, "0:OFF 1:OnlyMarines 2:AllNpcs 3:Everything" );
+
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize, bool bCalledByLevelDesigner )
@@ -3729,17 +3730,16 @@ void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTar
 
 void CBaseAnimating::ProcessDetailModelFx( CBaseAnimating *pEntity, int nType )
 {
-	float flCurTime = gpGlobals->curtime;
-	if ( flCurTime <= pEntity->m_flNextDetailFx )
-		return;
+	if ( gpGlobals->curtime > pEntity->m_flNextDetailFx )
+	{
+		pEntity->m_nLastDetailFX = nType;
+		pEntity->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
 
-	pEntity->m_nLastDetailFX = nType;
-	pEntity->m_flNextDetailFx = flCurTime + 1.0f;
-
-	CEffectData data;
-	data.m_nEntIndex = pEntity->entindex();
-	data.m_nMaterial = nType;
-	DispatchEffect( "DetailModelFx", data );
+		CEffectData data;
+		data.m_nEntIndex = pEntity->entindex();
+		data.m_nMaterial = nType;
+		DispatchEffect( "DetailModelFx", data );
+	}
 #line 3689
 }
 
@@ -3759,7 +3759,7 @@ void ForceModelDetailFX( void )
 	}
 }
 
-ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, "", FCVAR_CHEAT );
+ConCommand cc_ForceModelDetailFX( "ForceModelDetailFX", ForceModelDetailFX, 0, FCVAR_CHEAT );
 
 #line 3646
 //-----------------------------------------------------------------------------

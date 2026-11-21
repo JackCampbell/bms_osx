@@ -254,6 +254,14 @@ static void __MsgFunc_VGUIMenu( bf_read &msg )
 		{
 			gHUD.SetScreenShotTime( gpGlobals->curtime + 1.0 ); // take a screenshot in 1 second
 		}
+
+		IGameEvent *event = gameeventmanager->CreateEvent( "ds_screenshot" );
+		if ( event )
+		{
+			event->SetFloat( "delay", 0.5f );
+			gameeventmanager->FireEventClientSide( event );
+		}
+#line 257
 	}
 
 	// is the server trying to show an MOTD panel? Check that it's allowed right now.
@@ -295,7 +303,7 @@ ClientModeShared::ClientModeShared()
 //-----------------------------------------------------------------------------
 ClientModeShared::~ClientModeShared()
 {
-	delete m_pViewport; 
+	// delete m_pViewport; 
 }
 
 void ClientModeShared::ReloadScheme( bool flushLowLevel )
@@ -306,8 +314,10 @@ void ClientModeShared::ReloadScheme( bool flushLowLevel )
 		KeyValuesSystem()->InvalidateCache();
 	}
 
+	BuildGroup::ClearResFileCache();
+
 	m_pViewport->ReloadScheme( "resource/ClientScheme.res" );
-	ClearKeyValuesCache();
+#line 311
 }
 
 
@@ -963,6 +973,7 @@ bool PlayerNameNotSetYet( const char *pszName )
 
 void ClientModeShared::FireGameEvent( IGameEvent *event )
 {
+#if 0
 	CBaseHudChat *hudChat = (CBaseHudChat *)GET_HUDELEMENT( CHudChat );
 
 	const char *eventname = event->GetName();
@@ -1394,6 +1405,8 @@ void ClientModeShared::FireGameEvent( IGameEvent *event )
 	{
 		DevMsg( 2, "Unhandled GameEvent in ClientModeShared::FireGameEvent - %s\n", event->GetName()  );
 	}
+#endif
+#line 1397
 }
 
 void ClientModeShared::UpdateReplayMessages()

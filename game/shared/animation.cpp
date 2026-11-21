@@ -57,15 +57,41 @@ int ExtractBbox( CStudioHdr *pstudiohdr, int sequence, Vector& mins, Vector& max
 extern int g_nActivityListVersion;
 extern int g_nEventListVersion;
 
+static FORCEINLINE unsigned short &StudioEventNewSystemWord( mstudioevent_t &ev )
+{
+#ifdef CLIENT_DLL
+	return reinterpret_cast< unsigned short * >( &ev.event )[0];
+#else
+	return reinterpret_cast< unsigned short * >( &ev.event )[1];
+#endif
+}
+
+static FORCEINLINE int StudioEventGet( const mstudioevent_t &ev )
+{
+	if ( ev.type & AE_TYPE_NEWEVENTSYSTEM )
+	{
+#ifdef CLIENT_DLL
+		return reinterpret_cast< const unsigned short * >( &ev.event )[0];
+#else
+		return reinterpret_cast< const unsigned short * >( &ev.event )[1];
+#endif
+	}
+	return ev.event;
+}
+
 void SetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 {
 	if ( &seqdesc == NULL )
 		 return;
 
-	seqdesc.flags |= STUDIO_EVENT;
-
 	if ( seqdesc.numevents == 0 )
 		 return;
+
+#ifndef CLIENT_DLL
+	seqdesc.flags |= STUDIO_EVENT;
+#else
+	seqdesc.flags |= (1<<14); // STUDIO_EVENT_CLIENT
+#endif
 
 	for ( int index = 0; index < (int)seqdesc.numevents; index++ )
 	{
@@ -82,11 +108,11 @@ void SetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 				
 			if ( iEventIndex == -1 )
 			{
-				pevent->event = EventList_RegisterPrivateEvent( pEventName );
+				StudioEventNewSystemWord( *pevent ) = EventList_RegisterPrivateEvent( pEventName );
 			}
 			else
 			{
-				pevent->event = iEventIndex;
+				StudioEventNewSystemWord( *pevent ) = iEventIndex;
 				pevent->type |= EventList_GetEventType( iEventIndex );
 			}
 		}
@@ -95,13 +121,18 @@ void SetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 
 mstudioevent_t *GetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 {
-	if (!(seqdesc.flags & STUDIO_EVENT))
+#ifndef CLIENT_DLL
+	if ( !(seqdesc.flags & STUDIO_EVENT) )
+#else
+	if ( !(seqdesc.flags & (1<<14)) )
+#endif
 	{
 		SetEventIndexForSequence( seqdesc );
 	}
 
 	return seqdesc.pEvent( 0 );
 }
+#line 106
 
 
 void BuildAllAnimationEventIndexes( CStudioHdr *pstudiohdr )
@@ -176,6 +207,12 @@ void SetActivityForSequence( CStudioHdr *pstudiohdr, int i )
 
 void IndexModelSequences( CStudioHdr *pstudiohdr )
 {
+#ifdef CLIENT_DLL
+	VPROF_2( "IndexModelSequences", VPROF_BUDGETGROUP_CLIENT_ANIMATION, false, BUDGETFLAG_ALL );
+#else
+	VPROF_2( "IndexModelSequences", VPROF_BUDGETGROUP_SERVER_ANIM, false, BUDGETFLAG_ALL );
+#endif
+#line 179
 	int i;
 
 	if (! pstudiohdr)
@@ -419,41 +456,63 @@ int CStudioHdr::CActivityToSequenceMapping::SelectWeightedSequenceFromModifiers(
 	}
 	const HashValueType * __restrict actData = &m_ActToSeqHash[handle];
 
-	// go through each sequence and give it a score
+	// go through each sequence and give actmod matches preference. LACK of an actmod is a detriment
 	int top_score = -1;
 	CUtlVector<int> topScoring( actData->count, actData->count );	
 	for ( int i = 0; i < actData->count; i++ )
 	{
 		SequenceTuple * __restrict sequenceInfo = m_pSequenceTuples + actData->startingIdx + i;
 		int score = 0;
-		// count matching activity modifiers
-		for ( int m = 0; m < iModifierCount; m++ )
+
+		int num_seq_modifiers = sequenceInfo->iNumActivityModifiers;
+		for ( int k = 0; k < num_seq_modifiers; k++ )
 		{
-			int num_modifiers = sequenceInfo->iNumActivityModifiers;
-			for ( int k = 0; k < num_modifiers; k++ )
+			bool bFoundMod = false;
+
+			for ( int m = 0; m < iModifierCount; m++ )
 			{
 				if ( sequenceInfo->pActivityModifiers[ k ] == pActivityModifiers[ m ] )
 				{
-					score++;
-					break;
+					bFoundMod = true;
 				}
 			}
+
+			if ( bFoundMod )
+			{
+				score += 2;
+			}
+			else
+			{
+				score--;
+			}
 		}
-		if ( score > top_score )
+
+		if ( score >= top_score )
 		{
-			topScoring.RemoveAll();
-			topScoring.AddToTail( sequenceInfo->seqnum );
+			if ( score > top_score )
+			{
+				topScoring.RemoveAll();
+			}
+
+			for ( int n=0; n<sequenceInfo->weight; n++ )
+			{
+				topScoring.AddToTail( sequenceInfo->seqnum );
+			}
+
 			top_score = score;
 		}
 	}
 
-	// randomly pick between the highest scoring sequences ( NOTE: this method of selecting a sequence ignores activity weights )
-	if ( IsInPrediction() )
+	// randomly pick between the highest scoring sequences
+	if ( topScoring.Count() )
 	{
-		return topScoring[ SharedRandomInt( "SelectWeightedSequence", 0, topScoring.Count() - 1 ) ];
+		return topScoring[ RandomInt( 0, topScoring.Count() - 1 ) ];
 	}
-	
-	return topScoring[ RandomInt( 0, topScoring.Count() - 1 ) ];
+	else
+	{
+		return -1;
+	}
+#line 494
 }
 
 
@@ -659,7 +718,7 @@ bool HasAnimationEventOfType( CStudioHdr *pstudiohdr, int sequence, int type )
 	int index;
 	for ( index = 0; index < (int)seqdesc.numevents; index++ )
 	{
-		if ( pevent[ index ].event == type )
+		if ( StudioEventGet( pevent[ index ] ) == type )
 		{
 			return true;
 		}
@@ -714,9 +773,9 @@ int GetAnimationEvent( CStudioHdr *pstudiohdr, int sequence, animevent_t *pNPCEv
 #else
 			pNPCEvent->eventtime = 0.0f;
 #endif
-			pNPCEvent->event = pevent[index].event;
-			pNPCEvent->options = pevent[index].pszOptions();
 			pNPCEvent->type	= pevent[index].type;
+			pNPCEvent->Event( StudioEventGet( pevent[index] ) );
+			pNPCEvent->options = pevent[index].pszOptions();
 			return index + 1;
 		}
 	}
@@ -916,7 +975,7 @@ void SetBodygroup( CStudioHdr *pstudiohdr, int& body, int iGroup, int iValue )
 	if (! pstudiohdr)
 		return;
 
-	if (iGroup >= pstudiohdr->numbodyparts())
+	if (iGroup < 0 || iGroup >= pstudiohdr->numbodyparts())
 		return;
 
 	mstudiobodyparts_t *pbodypart = pstudiohdr->pBodypart( iGroup );

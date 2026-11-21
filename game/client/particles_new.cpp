@@ -177,6 +177,22 @@ void CNewParticleEffect::NotifyRemove()
 	}
 }
 
+void CNewParticleEffect::RemoveParticleEffect( int nPrecacheIndex )
+{
+	CParticleSystemDefinition *pDef = g_pParticleSystemMgr->FindPrecachedParticleSystem( nPrecacheIndex );
+	if ( pDef == NULL )
+		return;
+
+	for ( CParticleCollection *pSystem = pDef->FirstCollection(); pSystem; pSystem = pSystem->GetNextCollectionUsingSameDef() )
+	{
+		CNewParticleEffect *pEffectCheck = static_cast< CNewParticleEffect * >( pSystem );
+		if ( pEffectCheck )
+		{
+			pEffectCheck->SetRemoveFlag();
+		}
+	}
+}
+#line 180
 int CNewParticleEffect::IsReleased()
 {
 	return m_RefCount == 0;
@@ -527,7 +543,7 @@ void CNewParticleEffect::DebugDrawBbox ( bool bCulled )
 		}
 	}
 		 
-	if ( bDraw )
+	if ( bDraw && debugoverlay )
 	{
 		debugoverlay->AddBoxOverlay( center, mins, maxs, QAngle( 0, 0, 0 ), r, g, b, 16, 0 );
 		debugoverlay->AddTextOverlayRGB( center, 0, 0, r, g, b, 64, "%s:(%d)", GetEffectName(), m_nActiveParticles );
@@ -547,7 +563,7 @@ int CNewParticleEffect::DrawModel( int flags )
 	if ( !g_pClientMode->ShouldDrawParticles() || !ParticleMgr()->ShouldRenderParticleSystems() )
 		return 0;
 	
-	if ( ( flags & ( STUDIO_SHADOWDEPTHTEXTURE | STUDIO_SSAODEPTHTEXTURE ) ) != 0 )
+	if ( ( flags & ( STUDIO_SHADOWDEPTHTEXTURE | STUDIO_SSAODEPTHTEXTURE | 0x06000000 ) ) != 0 )
 	{
 		return 0;
 	}

@@ -334,37 +334,6 @@ void CHudHistoryResource::Paint( void )
 
 			switch ( m_PickupHistory[i].type )
 			{
-			case HISTSLOT_AMMO:
-				{
-					// Get the weapon we belong to
-#ifndef HL2MP
-					const FileWeaponInfo_t *pWpnInfo = gWR.GetWeaponFromAmmo( m_PickupHistory[i].iId );
-					if ( pWpnInfo && ( pWpnInfo->iMaxClip1 >= 0 || pWpnInfo->iMaxClip2 >= 0 ) )
-					{
-						// The weapon will be the main icon, and the ammo the smaller
-						itemIcon = pWpnInfo->iconSmall;
-						itemAmmoIcon = gWR.GetAmmoIconFromWeapon( m_PickupHistory[i].iId );
-					}
-					else
-#endif // HL2MP
-					{
-						itemIcon = gWR.GetAmmoIconFromWeapon( m_PickupHistory[i].iId );
-						itemAmmoIcon = NULL;
-					}
-
-#ifdef CSTRIKE_DLL
-					// show grenades as the weapon icon
-					if ( pWpnInfo && pWpnInfo->iFlags & ITEM_FLAG_EXHAUSTIBLE )	
-					{
-						itemIcon = pWpnInfo->iconActive;
-						itemAmmoIcon = NULL;
-						bHalfHeight = false;
-					}
-#endif
-
-					iAmount = m_PickupHistory[i].iCount;
-				}
-				break;
 			case HISTSLOT_AMMODENIED:
 				{
 					itemIcon = gWR.GetAmmoIconFromWeapon( m_PickupHistory[i].iId );

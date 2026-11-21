@@ -33,6 +33,9 @@
 
 // sub dialogs
 #include "clientscoreboarddialog.h"
+#include "bms/bms_teammenu.h"
+extern bool ProxyUI_IsOldGameUI();
+#line 36
 #include "spectatorgui.h"
 #include "teammenu.h"
 #include "vguitextwindow.h"
@@ -239,11 +242,17 @@ void CBaseViewport::CreateDefaultPanels( void )
 	AddNewPanel( CreatePanelByName( PANEL_SCOREBOARD ), "PANEL_SCOREBOARD" );
 	AddNewPanel( CreatePanelByName( PANEL_INFO ), "PANEL_INFO" );
 	AddNewPanel( CreatePanelByName( PANEL_SPECGUI ), "PANEL_SPECGUI" );
+	if ( ProxyUI_IsOldGameUI() )
+	{
+		AddNewPanel( CreatePanelByName( PANEL_TEAM ), "PANEL_TEAM" );
+		AddNewPanel( CreatePanelByName( "deathmatch" ), "PANEL_DEATHMATCH" );
+	}
 #if !defined( TF_CLIENT_DLL )
 	AddNewPanel( CreatePanelByName( PANEL_SPECMENU ), "PANEL_SPECMENU" );
 	AddNewPanel( CreatePanelByName( PANEL_NAV_PROGRESS ), "PANEL_NAV_PROGRESS" );
 #endif // !TF_CLIENT_DLL
 #endif // !_XBOX
+#line 247
 }
 
 void CBaseViewport::UpdateAllPanels( void )
@@ -259,6 +268,29 @@ void CBaseViewport::UpdateAllPanels( void )
 			p->Update();
 		}
 	}
+}
+
+// Check if we have any visible panel (that's not the MainMenuOverride or the Scoreboard)
+bool CBaseViewport::IsAnyPanelVisibleExceptScores()
+{
+	int count = m_UnorderedPanels.Count();
+	for ( int i = 0; i < count; i++ )
+	{
+		IViewPortPanel *p = m_UnorderedPanels[i];
+
+		if ( p->IsVisible() && Q_strcmp("MainMenuOverride", p->GetName()) && Q_strcmp("scores", p->GetName()) )
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool CBaseViewport::IsPanelVisible( const char* panel )
+{
+	IViewPortPanel *p = FindPanelByName( panel );
+	return p && p->IsVisible();
 }
 
 IViewPortPanel* CBaseViewport::CreatePanelByName(const char *szPanelName)
@@ -281,8 +313,13 @@ IViewPortPanel* CBaseViewport::CreatePanelByName(const char *szPanelName)
 	*/
 	else if ( Q_strcmp(PANEL_TEAM, szPanelName) == 0 )
 	{
-		newpanel = new CTeamMenu( this );
+		newpanel = new CBlackMesaTeamMenu( this );
 	}
+	else if ( Q_strcmp("deathmatch", szPanelName) == 0 )
+	{
+		newpanel = new CBlackMesaDeathmatchMenu( this );
+	}
+#line 286
 	else if ( Q_strcmp(PANEL_SPECMENU, szPanelName) == 0 )
 	{
 		newpanel = new CSpectatorMenu( this );

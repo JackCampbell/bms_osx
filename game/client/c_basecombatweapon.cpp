@@ -150,7 +150,10 @@ void C_BaseCombatWeapon::OnDataChanged( DataUpdateType_t updateType )
 					pHudSelection->OnWeaponPickup( this );
 				}
 
-				pPlayer->EmitSound( "Player.PickupWeapon" );
+				if ( !HasSpawnFlags( SF_WEAPON_NO_PICKUP_SOUND ) )
+				{
+					pPlayer->EmitSound( "Player.PickupWeapon" );
+				}
 			}
 		}
 	}
@@ -389,6 +392,9 @@ bool C_BaseCombatWeapon::ShouldDraw( void )
 bool C_BaseCombatWeapon::ShouldDrawPickup( void )
 {
 	if ( GetWeaponFlags() & ITEM_FLAG_NOITEMPICKUP )
+		return false;
+
+	if ( HasSpawnFlags( SF_WEAPON_NO_PICKUP_SOUND ) )
 		return false;
 
 	if ( m_bJustRestored )

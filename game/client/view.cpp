@@ -83,7 +83,7 @@ extern bool g_bRenderingScreenshot;
 extern ConVar sensitivity;
 #endif
 
-ConVar zoom_sensitivity_ratio( "zoom_sensitivity_ratio", "1.0", 0, "Additional mouse sensitivity scale factor applied when FOV is zoomed in." );
+ConVar zoom_sensitivity_ratio( "zoom_sensitivity_ratio", "1.4", FCVAR_ARCHIVE, "Additional mouse sensitivity scale factor applied when FOV is zoomed in." );
 
 CViewRender g_DefaultViewRender;
 IViewRender *view = NULL;	// set in cldll_client_init.cpp if no mod creates their own
@@ -104,16 +104,21 @@ static VMatrix g_matCamInverse;
 
 extern ConVar cl_forwardspeed;
 
+struct DeferredScreenshot_t
+{
+	bool bPending;
+	char szFilename[MAX_PATH];
+	int nWidth;
+	int nHeight;
+	bool bCreatePowerOf2Padded;
+	bool bWriteVTF;
+};
+static DeferredScreenshot_t s_DeferredScreenshot;
+static bool s_bTakingDeferredScreenshot = false;
+
 static ConVar v_centermove( "v_centermove", "0.15");
 static ConVar v_centerspeed( "v_centerspeed","500" );
 
-#ifdef TF_CLIENT_DLL
-// 54 degrees approximates a 35mm camera - we determined that this makes the viewmodels
-// and motions look the most natural.
-ConVar v_viewmodel_fov( "viewmodel_fov", "54", FCVAR_ARCHIVE, "Sets the field-of-view for the viewmodel.", true, 0.1, true, 179.9 );
-#else
-ConVar v_viewmodel_fov( "viewmodel_fov", "54", FCVAR_CHEAT, "Sets the field-of-view for the viewmodel.", true, 0.1, true, 179.9 );
-#endif
 ConVar mat_viewportscale( "mat_viewportscale", "1.0", FCVAR_ARCHIVE, "Scale down the main viewport (to reduce GPU impact on CPU profiling)", true, (1.0f / 640.0f), true, 1.0f );
 ConVar mat_viewportupscale( "mat_viewportupscale", "1", FCVAR_ARCHIVE, "Scale the viewport back up" );
 ConVar cl_leveloverview( "cl_leveloverview", "0", FCVAR_CHEAT );
@@ -128,6 +133,8 @@ ConVar	gl_clear_randomcolor( "gl_clear_randomcolor", "0", FCVAR_CHEAT, "Clear th
 static ConVar r_farz( "r_farz", "-1", FCVAR_CHEAT, "Override the far clipping plane. -1 means to use the value in env_fog_controller." );
 static ConVar cl_demoviewoverride( "cl_demoviewoverride", "0", 0, "Override view during demo playback" );
 
+
+static FrustumCache_t s_FrustumCache;
 
 void SoftwareCursorChangedCB( IConVar *pVar, const char *pOldValue, float fOldValue )
 {
@@ -352,6 +359,7 @@ void CViewRender::LevelInit( void )
 void CViewRender::LevelShutdown( void )
 {
 	g_pScreenSpaceEffects->ShutdownScreenSpaceEffects( );
+	s_DeferredScreenshot.bPending = false;
 }
 
 //-----------------------------------------------------------------------------
@@ -508,8 +516,6 @@ StereoEye_t		CViewRender::GetLastEye() const
 // simulation so entities can access attachment points on view models during simulation.
 void CViewRender::OnRenderStart()
 {
-	VPROF_("CViewRender::OnRenderStart", 2, VPROF_BUDGETGROUP_OTHER_UNACCOUNTED, false, 0);
-
     SetUpViews();
 
 	// Adjust mouse sensitivity based upon the current FOV
@@ -536,7 +542,7 @@ void CViewRender::OnRenderStart()
 #endif
 		{
 			// No override, don't use huge sensitivity
-			if ( localFOV == iDefaultFOV )
+			if ( player->UnknownVirtual390() || localFOV == iDefaultFOV )
 			{
 #ifndef _XBOX
 				// reset to saved sensitivity
@@ -561,6 +567,9 @@ void CViewRender::OnRenderStart()
 			}
 		}
 	}
+
+	FrustumCache()->Add( &m_View, 0 );
+	FrustumCache()->SetUpdated();
 }
 
 
@@ -632,6 +641,8 @@ float CViewRender::GetZFar()
 }
 
 
+static ConVar background_fov( "background_fov", "75", FCVAR_CHEAT );
+
 //-----------------------------------------------------------------------------
 // Sets up the view parameters
 //-----------------------------------------------------------------------------
@@ -671,7 +682,7 @@ void CViewRender::SetUpViews()
 	{
 		HLTVCamera()->CalcView( view.origin, view.angles, view.fov );
 	}
-#if defined( REPLAY_ENABLED )
+#if 0 && defined( REPLAY_ENABLED )
 	else if ( g_pEngineClientReplay->IsPlayingReplayDemo() )
 	{
 		ReplayCamera()->CalcView( view.origin, view.angles, view.fov );
@@ -709,6 +720,11 @@ void CViewRender::SetUpViews()
 			view.angles.Init();
 		}
 
+		if ( engine->IsLevelMainMenuBackground() )
+		{
+			m_View.fov = background_fov.GetFloat();
+		}
+
 		// Even if the engine is paused need to override the view
 		// for keeping the camera control during pause.
 		g_pClientMode->OverrideView( &view );
@@ -737,6 +753,21 @@ void CViewRender::SetUpViews()
 
 	//Adjust the viewmodel's FOV to move with any FOV offsets on the viewer's end
 	view.fovViewmodel = g_pClientMode->GetViewModelFOV() - flFOVOffset;
+	if ( view.fovViewmodel < 1.0f )
+		view.fovViewmodel = 1.0f;
+
+	static ConVarRef sv_restrict_aspect_ratio_fov( "sv_restrict_aspect_ratio_fov" );
+	float aspectRatio = engine->GetScreenAspectRatio() * 0.75f; // / (4/3)
+	float limitedAspectRatio = aspectRatio;
+	if ( ( sv_restrict_aspect_ratio_fov.GetInt() > 0 && engine->IsWindowedMode() && gpGlobals->maxClients > 1 ) ||
+		sv_restrict_aspect_ratio_fov.GetInt() == 2 )
+	{
+		limitedAspectRatio = MIN( aspectRatio, 1.85f * 0.75f ); // cap out the FOV advantage at a 1.85:1 ratio (about the widest any legit user should be)
+	}
+
+	view.fov = ScaleFOVByWidthRatio( view.fov, limitedAspectRatio );
+	view.fovViewmodel = ScaleFOVByWidthRatio( view.fovViewmodel, aspectRatio );
+	view.m_bUnknown325 = true;
 
 	if ( UseVR() )
 	{
@@ -780,10 +811,6 @@ void CViewRender::SetUpViews()
 	// Disable spatial partition access
 	partition->SuppressLists( PARTITION_ALL_CLIENT_EDICTS, true );
 
-	// Enable access to all model bones
-	C_BaseAnimating::PopBoneAccess( "OnRenderStart->CViewRender::SetUpView" ); // pops the (true, false) bone access set in OnRenderStart
-	C_BaseAnimating::PushAllowBoneAccess( true, true, "CViewRender::SetUpView->OnRenderEnd" ); // pop is in OnRenderEnd()
-
 	// Compute the world->main camera transform
     // This is only done for the main "middle-eye" view, not for the various other views.
 	ComputeCameraVariables( view.origin, view.angles, 
@@ -823,37 +850,76 @@ void CViewRender::WriteSaveGameScreenshotOfSize( const char *pFilename, int widt
 												 bool bWriteVTF/*=false*/ )
 {
 #ifndef _X360
+	if ( !s_bTakingDeferredScreenshot )
+	{
+		V_strncpy( s_DeferredScreenshot.szFilename, pFilename, sizeof( s_DeferredScreenshot.szFilename ) );
+		s_DeferredScreenshot.nWidth = width;
+		s_DeferredScreenshot.nHeight = height;
+		s_DeferredScreenshot.bCreatePowerOf2Padded = bCreatePowerOf2Padded;
+		s_DeferredScreenshot.bWriteVTF = bWriteVTF;
+		s_DeferredScreenshot.bPending = true;
+		return;
+	}
+
 	CMatRenderContextPtr pRenderContext( materials );
-	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
-	pRenderContext->PushMatrix();
-	
-	pRenderContext->MatrixMode( MATERIAL_VIEW );
-	pRenderContext->PushMatrix();
 
 	g_bRenderingScreenshot = true;
-
-	// Push back buffer on the stack with small viewport
-	pRenderContext->PushRenderTargetAndViewport( NULL, 0, 0, width, height );
-
-	// render out to the backbuffer
-    CViewSetup viewSetup = GetView ( STEREO_EYE_MONO );
-	viewSetup.x = 0;
-	viewSetup.y = 0;
-	viewSetup.width = width;
-	viewSetup.height = height;
-	viewSetup.fov = ScaleFOVByWidthRatio( viewSetup.fov, ( (float)width / (float)height ) / ( 4.0f / 3.0f ) );
-	viewSetup.m_bRenderToSubrectOfLargerScreen = true;
-
-	// draw out the scene
-	// Don't draw the HUD or the viewmodel
-	RenderView( viewSetup, VIEW_CLEAR_DEPTH | VIEW_CLEAR_COLOR, 0 );
 
 	// get the data from the backbuffer and save to disk
 	// bitmap bits
 	unsigned char *pImage = ( unsigned char * )malloc( width * height * 3 );
 
-	// Get Bits from the material system
-	pRenderContext->ReadPixels( 0, 0, width, height, pImage, IMAGE_FORMAT_RGB888 );
+	int vx = 0, vy = 0, vw = 0, vh = 0;
+	pRenderContext->GetViewport( vx, vy, vw, vh );
+
+	unsigned char *pFullImage = NULL;
+	if ( vx != 0 || vy != 0 || vw < 1 || vh < 1 )
+	{
+		vx = 0;
+		vy = 0;
+		vw = 1;
+		vh = 1;
+		pFullImage = ( unsigned char * )malloc( 3 );
+		pFullImage[0] = 255;
+		pFullImage[1] = 0;
+		pFullImage[2] = 255;
+	}
+	else
+	{
+		pFullImage = ( unsigned char * )malloc( vw * vh * 3 );
+		pRenderContext->ReadPixels( 0, 0, vw, vh, pFullImage, IMAGE_FORMAT_RGB888 );
+	}
+
+	for ( int x = 0; x < width; x++ )
+	{
+		for ( int y = 0; y < height; y++ )
+		{
+			int sx0 = ( x * vw ) / width;
+			int sy0 = ( y * vh ) / height;
+			int sx1 = ( ( x + 1 ) * vw ) / width;
+			int sy1 = ( ( y + 1 ) * vh ) / height;
+			if ( sx1 >= vw )
+				sx1 = vw - 1;
+			if ( sy1 >= vh )
+				sy1 = vh - 1;
+			int r = 0, g = 0, b = 0, count = 0;
+			for ( int sx = sx0; sx <= sx1; sx++ )
+			{
+				for ( int sy = sy0; sy <= sy1; sy++ )
+				{
+					unsigned char *p = &pFullImage[ ( sy * vw + sx ) * 3 ];
+					r += p[0];
+					g += p[1];
+					b += p[2];
+					count++;
+				}
+			}
+			unsigned char *pOut = &pImage[ ( y * width + x ) * 3 ];
+			pOut[0] = r / count;
+			pOut[1] = g / count;
+			pOut[2] = b / count;
+		}
+	}
 
 	// Some stuff to be setup dependent on padded vs. not padded
 	int nSrcWidth, nSrcHeight;
@@ -944,21 +1010,13 @@ void CViewRender::WriteSaveGameScreenshotOfSize( const char *pFilename, int widt
 	
 	free( pImage );
 	free( pPaddedImage );
+	free( pFullImage );
 
 	// async write to disk (this will take ownership of the memory)
 	char szPathedFileName[_MAX_PATH];
 	Q_snprintf( szPathedFileName, sizeof(szPathedFileName), "//MOD/%s", pFilename );
 
 	filesystem->AsyncWrite( szPathedFileName, buffer.Base(), buffer.TellPut(), true );
-
-	// restore our previous state
-	pRenderContext->PopRenderTargetAndViewport();
-	
-	pRenderContext->MatrixMode( MATERIAL_PROJECTION );
-	pRenderContext->PopMatrix();
-	
-	pRenderContext->MatrixMode( MATERIAL_VIEW );
-	pRenderContext->PopMatrix();
 
 	g_bRenderingScreenshot = false;
 #endif
@@ -993,10 +1051,16 @@ void CViewRender::UpdateReplayScreenshotCache()
 //-----------------------------------------------------------------------------
 void CViewRender::WriteSaveGameScreenshot( const char *pFilename )
 {
-	WriteSaveGameScreenshotOfSize( pFilename, SAVEGAME_SCREENSHOT_WIDTH, SAVEGAME_SCREENSHOT_HEIGHT );
+	int nWidth = 640;
+	int nHeight = 360;
+	if ( ScreenWidth() > 0 && ScreenHeight() > 0 )
+	{
+		nWidth = RoundFloatToInt( (float)ScreenWidth() * 360.0f / (float)ScreenHeight() );
+		nWidth = clamp( nWidth, 360, 1440 );
+	}
+	WriteSaveGameScreenshotOfSize( pFilename, nWidth, nHeight );
 }
 
-static FrustumCache_t s_FrustumCache;
 FrustumCache_t *FrustumCache( void )
 {
 	return &s_FrustumCache;
@@ -1012,7 +1076,7 @@ void FrustumCache_t::Add( const CViewSetup *pView, int iSlot )
 		return;
 
 	// Create the perspective frustum.
-	GeneratePerspectiveFrustum( pView->origin, pView->angles, pView->zNear, pView->zFar, pView->fov, pView->m_flAspectRatio, m_Frustums[iSlot] );
+	GeneratePerspectiveFrustum( pView->origin, pView->angles, pView->zNear, pView->zFar, pView->fov, pView->m_flAspectRatio, m_Frustums[0] );
 }
 #line 999
 
@@ -1141,18 +1205,6 @@ void CViewRender::Render( vrect_t *rect )
 				}
 			}
 		#endif
-
-	    static ConVarRef sv_restrict_aspect_ratio_fov( "sv_restrict_aspect_ratio_fov" );
-	    float aspectRatio = engine->GetScreenAspectRatio() * 0.75f;	 // / (4/3)
-	    float limitedAspectRatio = aspectRatio;
-	    if ( ( sv_restrict_aspect_ratio_fov.GetInt() > 0 && engine->IsWindowedMode() && gpGlobals->maxClients > 1 ) ||
-		    sv_restrict_aspect_ratio_fov.GetInt() == 2 )
-	    {
-		    limitedAspectRatio = MIN( aspectRatio, 1.85f * 0.75f ); // cap out the FOV advantage at a 1.85:1 ratio (about the widest any legit user should be)
-	    }
-
-	    view.fov = ScaleFOVByWidthRatio( view.fov, limitedAspectRatio );
-	    view.fovViewmodel = ScaleFOVByWidthRatio( view.fovViewmodel, aspectRatio );
 
 	    // Let the client mode hook stuff.
 	    g_pClientMode->PreRender(&view);
@@ -1307,6 +1359,18 @@ void CViewRender::Render( vrect_t *rect )
 	// Stop stubbing the material system so we can see the budget panel
 	matStub.End();
 #endif
+
+	if ( s_DeferredScreenshot.bPending )
+	{
+		s_DeferredScreenshot.bPending = false;
+		CMatRenderContextPtr pRenderContext( materials );
+		pRenderContext->Viewport( rect->x, rect->y, rect->width, rect->height );
+		s_bTakingDeferredScreenshot = true;
+		WriteSaveGameScreenshotOfSize( s_DeferredScreenshot.szFilename,
+			s_DeferredScreenshot.nWidth, s_DeferredScreenshot.nHeight,
+			s_DeferredScreenshot.bCreatePowerOf2Padded, s_DeferredScreenshot.bWriteVTF );
+		s_bTakingDeferredScreenshot = false;
+	}
 
 
 	// Draw all of the UI stuff "fullscreen"

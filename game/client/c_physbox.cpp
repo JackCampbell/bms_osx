@@ -14,19 +14,6 @@ IMPLEMENT_CLIENTCLASS_DT(C_PhysBox, DT_PhysBox, CPhysBox)
 	RecvPropFloat(RECVINFO(m_mass), 0), // Test..
 END_RECV_TABLE()
 
-class C_Breakable : public C_BaseEntity
-{
-public:
-	DECLARE_CLASS( C_Breakable, C_BaseEntity );
-	DECLARE_CLIENTCLASS();
-
-	virtual void OnDataChanged( DataUpdateType_t type )
-	{
-		BaseClass::OnDataChanged( type );
-		VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
-	}
-};
-
 IMPLEMENT_CLIENTCLASS_DT( C_Breakable, DT_Breakable, CBreakable )
 END_RECV_TABLE()
 
