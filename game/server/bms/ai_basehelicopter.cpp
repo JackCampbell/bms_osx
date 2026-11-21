@@ -559,43 +559,44 @@ void CAI_BaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
 
 	IPhysicsObject *pPhysicsObject = physenv->CreateSphereObject( flRadius, 0, WorldSpaceCenter(), GetAbsAngles(), &params, false );
-	if ( !pPhysicsObject )
+	if ( pPhysicsObject )
+	{
+		VPhysicsDestroyObject();
+		VPhysicsSetObject( pPhysicsObject );
+
+		SetAirSpeed( GetMaxSpeed() );
+		SetHomingLinearPrecision( 0.25f );
+		SetHomingAngularPrecision( 0.01f );
+
+		FindNearestCrashPoint();
+
+		AngularImpulse angImpulse( 0, 0, 100 );
+		pPhysicsObject->Wake();
+		pPhysicsObject->SetVelocity( &GetAbsVelocity(), &angImpulse );
+
+		if ( GetMotionTarget() )
+		{
+			pPhysicsObject->EnableGravity( false );
+			pPhysicsObject->EnableDrag( false );
+
+			m_pCrashingController = physenv->CreateMotionController( this );
+			m_pCrashingController->AttachObject( pPhysicsObject, false );
+		}
+
+		SetMoveType( MOVETYPE_VPHYSICS );
+		SetSolid( SOLID_BBOX );
+		SetSolidFlags( FSOLID_NOT_STANDABLE );
+
+		m_BoneFollowerManager.DestroyBoneFollowers();
+
+		m_takedamage = DAMAGE_NO;
+		m_lifeState = LIFE_DYING;
+	}
+	else
 	{
 		Warning( "Helicopter could not initialize vphysics, attempting to gib instead\n" );
 		Event_Gibbed( info );
-		return;
 	}
-
-	VPhysicsDestroyObject();
-	VPhysicsSetObject( pPhysicsObject );
-
-	SetAirSpeed( GetMaxSpeed() );
-	SetHomingLinearPrecision( 0.25f );
-	SetHomingAngularPrecision( 0.01f );
-
-	FindNearestCrashPoint();
-
-	AngularImpulse angImpulse( 0, 0, 100 );
-	pPhysicsObject->Wake();
-	pPhysicsObject->SetVelocity( &GetAbsVelocity(), &angImpulse );
-
-	if ( GetMotionTarget() )
-	{
-		pPhysicsObject->EnableGravity( false );
-		pPhysicsObject->EnableDrag( false );
-
-		m_pCrashingController = physenv->CreateMotionController( this );
-		m_pCrashingController->AttachObject( pPhysicsObject, false );
-	}
-
-	SetMoveType( MOVETYPE_VPHYSICS );
-	SetSolid( SOLID_BBOX );
-	SetSolidFlags( FSOLID_NOT_STANDABLE );
-
-	m_BoneFollowerManager.DestroyBoneFollowers();
-
-	m_takedamage = DAMAGE_NO;
-	m_lifeState = LIFE_DYING;
 }
 
 //-----------------------------------------------------------------------------

@@ -94,6 +94,17 @@ public:
 		}
 		pKeyValues->deleteThis();
 	}
+	void			LoadMainBehaviorTreeScript( const char *pszFile )
+	{
+		KeyValues *pKeyValues = new KeyValues( pszFile );
+		if ( pKeyValues->LoadFromFile( filesystem, pszFile, "GAME" ) )
+		{
+			CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = static_cast< CBehaviorTreeNodeNPCRootBase<ThisClass> * >( (CBehaviorTreeNodeBase *)m_pRootBehaviorTreeNode );
+			pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
+			this->SetSchedule( SCHED_IDLE_STAND );
+		}
+		pKeyValues->deleteThis();
+	}
 	static int		GetTaskID( const char *pszTaskName );
 	virtual void	StartTask( const Task_t *pTask );
 
@@ -190,15 +201,16 @@ public:
 
 	virtual BehaviorResult_e BehaviorTreeNodeUpdate( int iTaskId, float flTaskData, const string_t &strTaskData )
 	{
+		BehaviorResult_e eResult = (BehaviorResult_e)m_iSavedTaskStatus;
+		if ( eResult != BEHAVIOR_RUNNING )
+			return eResult;
+
+		Task_t task = { iTaskId, flTaskData };
+		RunTask( &task );
+
 		if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
 		{
-			Task_t task = { iTaskId, flTaskData };
-			RunTask( &task );
-
-			if ( m_iSavedTaskStatus == BEHAVIOR_RUNNING )
-			{
-				this->RunTaskOverlay();
-			}
+			this->RunTaskOverlay();
 		}
 
 		return (BehaviorResult_e)m_iSavedTaskStatus;
@@ -267,24 +279,26 @@ void CAI_BehaviorTreeHost<BASE_NPC>::RunTask( const Task_t *pTask )
 template < class BASE_NPC >
 bool CAI_BehaviorTreeHost<BASE_NPC>::GetPathToCustomGoalEntity( CBaseEntity *pGoalEntity )
 {
-	if ( !pGoalEntity )
-		return false;
-
-	AI_NavGoal_t goal( pGoalEntity->GetAbsOrigin() );
-	goal.pTarget = pGoalEntity;
-	bool bResult = this->GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE );
-	if ( !bResult )
+	if ( pGoalEntity )
 	{
-		AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pGoalEntity->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256 );
-		bResult = this->GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE );
-		if ( !bResult )
-			return false;
+		AI_NavGoal_t goal( pGoalEntity->GetAbsOrigin() );
+		goal.pTarget = pGoalEntity;
+		if ( !this->GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
+		{
+			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pGoalEntity->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256 );
+			if ( !this->GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+				return false;
 
-		ClearCondition( COND_TASK_FAILED );
+			ClearCondition( COND_TASK_FAILED );
+			this->GetNavigator()->SetArrivalDirection( pGoalEntity->GetAbsAngles() );
+			return true;
+		}
+
+		this->GetNavigator()->SetArrivalDirection( pGoalEntity->GetAbsAngles() );
+		return true;
 	}
 
-	this->GetNavigator()->SetArrivalDirection( pGoalEntity->GetAbsAngles() );
-	return bResult;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -293,6 +307,26 @@ void CAI_BehaviorTreeHost<BASE_NPC>::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_CAPABILITIES_ADD:
+		this->CapabilitiesAdd( (int)pTask->flTaskData );
+		TaskComplete();
+		break;
+
+	case TASK_CAPABILITIES_REMOVE:
+		this->CapabilitiesRemove( (int)pTask->flTaskData );
+		TaskComplete();
+		break;
+
+	case TASK_CAPABILITIES_CHECK_HAVE:
+		{
+			int iCap = (int)pTask->flTaskData;
+			if ( this->CapabilitiesGet() & iCap )
+				TaskComplete();
+			else
+				TaskFail( NO_TASK_FAILURE );
+		}
+		break;
+
 	case TASK_CHECK_HAS_CONDITION:
 		{
 			int iCondition = (int)pTask->flTaskData;
@@ -459,35 +493,20 @@ void CAI_BehaviorTreeHost<BASE_NPC>::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_GET_PATH_TO_CONTROL_POINT:
-		if ( m_controlPointsList.Count() )
+		if ( !m_controlPointsList.Count() )
+		{
+			TaskFail( NO_TASK_FAILURE );
+			break;
+		}
+		else
 		{
 			CBaseEntity *pControlPoint = m_controlPointsList[ RandomInt( 0, m_controlPointsList.Count() - 1 ) ];
-			if ( pControlPoint )
+			if ( !pControlPoint )
 			{
-				if ( GetPathToCustomGoalEntity( pControlPoint ) )
-					TaskComplete();
-				else
-					TaskFail( NO_TASK_FAILURE );
+				TaskFail( NO_TASK_FAILURE );
 				break;
 			}
-		}
-		TaskFail( NO_TASK_FAILURE );
-		break;
-
-	case TASK_CAPABILITIES_ADD:
-		this->CapabilitiesAdd( (int)pTask->flTaskData );
-		TaskComplete();
-		break;
-
-	case TASK_CAPABILITIES_REMOVE:
-		this->CapabilitiesRemove( (int)pTask->flTaskData );
-		TaskComplete();
-		break;
-
-	case TASK_CAPABILITIES_CHECK_HAVE:
-		{
-			int iCap = (int)pTask->flTaskData;
-			if ( this->CapabilitiesGet() & iCap )
+			if ( GetPathToCustomGoalEntity( pControlPoint ) )
 				TaskComplete();
 			else
 				TaskFail( NO_TASK_FAILURE );
@@ -557,10 +576,20 @@ public:
 	DECLARE_DATADESC();
 	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCRoot );
 
-	CBehaviorTreeNodeNPCRootBase() = default;
+	CBehaviorTreeNodeNPCRootBase() : m_pOuter( NULL ) {}
 	explicit CBehaviorTreeNodeNPCRootBase( HOST *pOuter ) : m_pOuter( pOuter ) {}
 
 	void			SetOuter( HOST *pOuter )	{ m_pOuter = pOuter; }
+
+	void			BuildFromFile( const char *pszPath )
+	{
+		KeyValues *pTreeKeyValues = new KeyValues( pszPath );
+		if ( pTreeKeyValues->LoadFromFile( filesystem, pszPath, "GAME" ) )
+		{
+			SetChildNode( TraverseKeyValuesNode( pTreeKeyValues->GetFirstTrueSubKey() ) );
+		}
+		pTreeKeyValues->deleteThis();
+	}
 
 	CBehaviorTreeNodeBase *TraverseKeyValuesNode( KeyValues *pKeyValues );
 
@@ -589,7 +618,7 @@ public:
 	DECLARE_BEHAVIORTREENODE( CBehaviorTreeNodeNPCTask );
 
 	CBehaviorTreeNodeNPCTaskBase() = default;
-	CBehaviorTreeNodeNPCTaskBase( HOST *pOuter, int iTaskId, float flTaskData, string_t strTaskData )
+	CBehaviorTreeNodeNPCTaskBase( HOST *pOuter, int iTaskId, float flTaskData, const string_t &strTaskData )
 		: m_pOuter( pOuter ), m_iTaskId( iTaskId ), m_flTaskData( flTaskData ), m_strTaskData( strTaskData ) {}
 
 protected:
@@ -650,13 +679,7 @@ CBehaviorTreeNodeBase *CBehaviorTreeNodeNPCRootBase< HOST >::TraverseKeyValuesNo
 		const char *pszPath = pKeyValues->GetString( "Path" );
 
 		CBehaviorTreeNodeNPCRoot *pRoot = new CBehaviorTreeNodeNPCRoot( m_pOuter );
-
-		KeyValues *pTreeKeyValues = new KeyValues( pszPath );
-		if ( pTreeKeyValues->LoadFromFile( filesystem, pszPath, "GAME" ) )
-		{
-			pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pTreeKeyValues->GetFirstTrueSubKey() ) );
-		}
-		pTreeKeyValues->deleteThis();
+		pRoot->BuildFromFile( pszPath );
 
 		return pRoot;
 	}
@@ -931,28 +954,24 @@ CAI_BehaviorTreeHost<BASE_NPC>::CAI_BehaviorTreeHost()
 template < class BASE_NPC >
 string_t CAI_BehaviorTreeHost<BASE_NPC>::GetAssaultBehaviorTreeName() const
 {
-	if ( m_behaviorTreeNameAssault == NULL_STRING )
-	{
-		char szName[1024];
-		V_snprintf( szName, sizeof( szName ), "ai/%s_assault.txt", STRING( this->m_iClassname ) );
-		return AllocPooledString( szName );
-	}
+	if ( m_behaviorTreeNameAssault != NULL_STRING )
+		return m_behaviorTreeNameAssault;
 
-	return m_behaviorTreeNameAssault;
+	char szName[1024];
+	V_snprintf( szName, sizeof( szName ), "ai/%s_assault.txt", STRING( this->m_iClassname ) );
+	return AllocPooledString( szName );
 }
 
 //-----------------------------------------------------------------------------
 template < class BASE_NPC >
 string_t CAI_BehaviorTreeHost<BASE_NPC>::GetMainBehaviorTreeName() const
 {
-	if ( m_behaviorTreeNameMain == NULL_STRING )
-	{
-		char szName[1024];
-		V_snprintf( szName, sizeof( szName ), "ai/%s.txt", STRING( this->m_iClassname ) );
-		return AllocPooledString( szName );
-	}
+	if ( m_behaviorTreeNameMain != NULL_STRING )
+		return m_behaviorTreeNameMain;
 
-	return m_behaviorTreeNameMain;
+	char szName[1024];
+	V_snprintf( szName, sizeof( szName ), "ai/%s.txt", STRING( this->m_iClassname ) );
+	return AllocPooledString( szName );
 }
 
 //-----------------------------------------------------------------------------
@@ -961,13 +980,13 @@ void CAI_BehaviorTreeHost<BASE_NPC>::InputControlPointSet( inputdata_t &inputdat
 {
 	m_controlPointsList.RemoveAll();
 
-	if ( inputdata.value.StringID() == NULL_STRING )
-		return;
-
-	CBaseEntity *pControlPoint = NULL;
-	while ( ( pControlPoint = gEntList.FindEntityByName( pControlPoint, inputdata.value.StringID(), this, inputdata.pActivator, inputdata.pCaller ) ) != NULL )
+	if ( inputdata.value.StringID() != NULL_STRING )
 	{
-		m_controlPointsList.AddToTail( pControlPoint );
+		CBaseEntity *pControlPoint = NULL;
+		while ( ( pControlPoint = gEntList.FindEntityByName( pControlPoint, inputdata.value.StringID(), this, inputdata.pActivator, inputdata.pCaller ) ) != NULL )
+		{
+			m_controlPointsList.AddToTail( pControlPoint );
+		}
 	}
 
 	if ( m_controlPointsList.Count() )
@@ -1046,8 +1065,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::SwitchToSecondaryBehaviorTreeScript( KeyVal
 template < class BASE_NPC >
 void CAI_BehaviorTreeHost<BASE_NPC>::InputAssault( inputdata_t &inputdata )
 {
-	CBaseEntity *pRallyEnt = gEntList.FindEntityByName( NULL, inputdata.value.String() );
-	m_hRallyPoint = dynamic_cast<CRallyPoint *>( pRallyEnt );
+	m_hRallyPoint = dynamic_cast<CRallyPoint *>( gEntList.FindEntityByName( NULL, inputdata.value.String() ) );
 
 	const char *pszTreeName = STRING( GetAssaultBehaviorTreeName() );
 	KeyValues *pKeyValues = new KeyValues( pszTreeName );
@@ -1091,15 +1109,7 @@ void CAI_BehaviorTreeHost<BASE_NPC>::Spawn( void )
 	this->SetState( NPC_STATE_IDLE );
 	BaseClass::Spawn();
 
-	const char *pszTreeName = STRING( GetMainBehaviorTreeName() );
-	KeyValues *pKeyValues = new KeyValues( pszTreeName );
-	if ( pKeyValues->LoadFromFile( filesystem, pszTreeName, "GAME" ) )
-	{
-		CBehaviorTreeNodeNPCRootBase<ThisClass> *pRoot = static_cast< CBehaviorTreeNodeNPCRootBase<ThisClass> * >( (CBehaviorTreeNodeBase *)m_pRootBehaviorTreeNode );
-		pRoot->SetChildNode( pRoot->TraverseKeyValuesNode( pKeyValues->GetFirstTrueSubKey() ) );
-		this->SetSchedule( SCHED_IDLE_STAND );
-	}
-	pKeyValues->deleteThis();
+	LoadMainBehaviorTreeScript( STRING( GetMainBehaviorTreeName() ) );
 
 	this->Remember( 0x00040000 );
 }
