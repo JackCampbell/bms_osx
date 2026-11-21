@@ -94,7 +94,9 @@ public:
 	Vector GetMouthPos()
 	{
 		Vector vecMouth;
-		return GetAttachment( "mouth", vecMouth ) ? vecMouth : EyePosition();
+		if ( GetAttachment( "mouth", vecMouth ) )
+			return vecMouth;
+		return EyePosition();
 	}
 
 	bool CanSpit( const Vector &vecTarget, Vector *pvecToss = NULL )

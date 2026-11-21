@@ -199,17 +199,17 @@ public:
 
 		CAI_ShotRegulator *pRegulator = GetShotRegulator();
 
-		float flMin = sk_human_security_burst_interval_min.GetFloat();
-		float flMax = sk_human_security_burst_interval_max.GetFloat();
-		pRegulator->SetBurstInterval( flMin, flMax );
+		float flBurstMin = sk_human_security_burst_interval_min.GetFloat();
+		float flBurstMax = sk_human_security_burst_interval_max.GetFloat();
+		pRegulator->SetBurstInterval( flBurstMin, flBurstMax );
 
-		flMin = sk_human_security_burst_shot_count_min.GetFloat();
-		flMax = sk_human_security_burst_shot_count_max.GetFloat();
-		pRegulator->SetBurstShotCountRange( flMin, flMax );
+		float flShotsMin = sk_human_security_burst_shot_count_min.GetFloat();
+		float flShotsMax = sk_human_security_burst_shot_count_max.GetFloat();
+		pRegulator->SetBurstShotCountRange( flShotsMin, flShotsMax );
 
-		flMin = sk_human_security_shot_rest_interval_min.GetFloat();
-		flMax = sk_human_security_shot_rest_interval_max.GetFloat();
-		pRegulator->SetRestInterval( flMin, flMax );
+		float flRestMin = sk_human_security_shot_rest_interval_min.GetFloat();
+		float flRestMax = sk_human_security_shot_rest_interval_max.GetFloat();
+		pRegulator->SetRestInterval( flRestMin, flRestMax );
 	}
 	virtual void BuildScheduleTestBitsNotActive()
 	{

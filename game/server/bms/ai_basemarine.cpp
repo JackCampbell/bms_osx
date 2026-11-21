@@ -606,7 +606,7 @@ void CAI_BaseMarine::Precache()
 	UTIL_PrecacheOther( "weapon_rpg" );
 	UTIL_PrecacheOther( "weapon_frag" );
 
-	for ( int i = 0; i < ARRAYSIZE( MarineExpressions ); i++ )
+	for ( int i = 0; i < (int)ARRAYSIZE( MarineExpressions ); i++ )
 	{
 		PrecacheInstancedScene( MarineExpressions[i] );
 	}

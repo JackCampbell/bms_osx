@@ -236,13 +236,15 @@ void CAI_FragEvadeBehavior::StartTask( const Task_t *pTask )
 				return;
 			}
 
-			if ( !GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
+			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
+			{
+				TaskComplete();
+			}
+			else
 			{
 				TaskFail( FAIL_NO_ROUTE );
-				return;
 			}
-
-			TaskComplete();
+			return;
 		}
 		break;
 

@@ -201,11 +201,7 @@ float CNPC_Xort::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 	{
 	case ACT_RANGE_ATTACK1:
 		if ( sk_xort_charge_time.GetFloat() > 0.0f )
-		{
-			float flBase = BaseClass::SequenceDuration( pStudioHdr, iSequence );
-			float flCharge = sk_xort_charge_time.GetFloat();
-			return ( flBase * m_flAnimRateScale ) * flCharge;
-		}
+			return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * ( sk_xort_charge_time.GetFloat() * m_flAnimRateScale );
 		break;
 	}
 
@@ -479,11 +475,11 @@ void CNPC_Xort::NPCThink( void )
 {
 	if ( m_bHealingEnabled )
 	{
-		m_flHealthRegenAccum += sk_xort_health_regen_rate.GetFloat() * gpGlobals->frametime;
-		int nRegen = (int)m_flHealthRegenAccum;
-		m_flHealthRegenAccum -= nRegen;
-		int nNewHealth = nRegen + m_iHealth;
-		m_iHealth = MIN( nNewHealth, GetMaxHealth() );
+		float flRegen = sk_xort_health_regen_rate.GetFloat() * gpGlobals->frametime + m_flHealthRegenAccum;
+		int nRegen = (int)flRegen;
+		m_flHealthRegenAccum = flRegen - nRegen;
+		nRegen += m_iHealth;
+		m_iHealth = MIN( nRegen, GetMaxHealth() );
 	}
 
 	BaseClass::NPCThink();
@@ -1531,15 +1527,14 @@ CAI_Hint *CNPC_Xort::FindHealNode( float flRadius )
 		hintCriteria.SetGroup( m_szHealNodeGrpName );
 	}
 
+	CUtlVector< CAI_Hint * > hintList;
+	float flNearestDistSqr = FLT_MAX;
+	float flBestDistSqr = FLT_MAX;
+	CAI_Hint *pNearestHint = NULL;
 	CAI_Hint *pBestHint = NULL;
 
-	CUtlVector< CAI_Hint * > hintList;
 	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
-		CAI_Hint *pNearestHint = NULL;
-		float flNearestDistSqr = FLT_MAX;
-		float flBestDistSqr = FLT_MAX;
-
 		for ( CAI_Hint *pHint : hintList )
 		{
 			if ( IsUnreachable( pHint ) )
@@ -1548,22 +1543,24 @@ CAI_Hint *CNPC_Xort::FindHealNode( float flRadius )
 			float flDistSqr = ( pHint->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
 			if ( flDistSqr < flNearestDistSqr )
 			{
-				pNearestHint = pHint;
 				flNearestDistSqr = flDistSqr;
+				pNearestHint = pHint;
 			}
 
 			if ( !pHint->IsLocked() && flDistSqr < flBestDistSqr )
 			{
-				pBestHint = pHint;
 				flBestDistSqr = flDistSqr;
+				pBestHint = pHint;
 			}
 		}
-
-		if ( !pBestHint )
-			return pNearestHint;
 	}
 
-	return pBestHint;
+	if ( pBestHint )
+		return pBestHint;
+	if ( pNearestHint )
+		return pNearestHint;
+
+	return NULL;
 }
 
 void CNPC_Xort::StartTask( const Task_t *pTask )
