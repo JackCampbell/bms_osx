@@ -131,7 +131,10 @@ struct StripGroupHeader_t
 	inline Vertex_t GetVertex( int i ) const
 	{
 		if ( flags & STRIPGROUP_USES_INT_VERTEX_ID )
-			return *pVertex( i );
+		{
+			Vertex_t *pVert = pVertex( i );
+			return *pVert;
+		}
 		const OriginalVertex_t *pOrig = pOriginalVertex( i );
 		Vertex_t vert;
 		for ( int j = 0; j < MAX_NUM_BONES_PER_VERT; ++j )
