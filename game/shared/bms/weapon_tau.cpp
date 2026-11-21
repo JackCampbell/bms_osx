@@ -377,7 +377,7 @@ public:
 
 		m_flChargeStartTime = gpGlobals->curtime;
 
-		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < 2 )
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 1 )
 		{
 			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 			FireBeam( 0.0f, false );

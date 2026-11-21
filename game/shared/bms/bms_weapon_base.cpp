@@ -1007,11 +1007,27 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
 		pOwner->m_flNextAttack = flNextAttack;
 
+#ifdef _MSC_VER
+#ifdef _MSC_VER
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
+		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+		if ( iWeaponID >= 0 && iWeaponID <= WEAPON_MAX - 1 )
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#else
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
 		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
 		persistentData.NetworkStateChanged();
 		if ( iWeaponID < WEAPON_MAX )
 			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#endif
+#else
+		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
+		if ( iWeaponID < WEAPON_MAX )
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#endif
 	}
 
 	m_bFirstDeploy = false;
