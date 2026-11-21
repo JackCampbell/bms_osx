@@ -281,8 +281,9 @@ public:
 			if ( pWorkshop )
 			{
 				pWorkshop->GetSubscribedAddons( addons );
+				if ( addons.Count() > 0 )
+					bHasWorkshopAddons = true;
 			}
-			bHasWorkshopAddons = addons.Count() > 0;
 		}
 
 		if ( m_bUnused != bHasWorkshopAddons )
