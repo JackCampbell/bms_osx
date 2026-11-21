@@ -685,6 +685,17 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		break;
 
+	case XOG_TYPE_SKYONLY:
+		if ( pFlags[13] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
+			m_pMesh6d8->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
 	case XOG_TYPE_GLOBAL_HEIGHT:
 		if ( pFlags[14] )
 		{
@@ -699,17 +710,6 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
 			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
 			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL_HEIGHT] );
-			m_pMesh6d8->Draw();
-			pRenderContext->PopRenderTargetAndViewport();
-		}
-		break;
-
-	case XOG_TYPE_SKYONLY:
-		if ( pFlags[13] )
-		{
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
 			m_pMesh6d8->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 		}
@@ -738,7 +738,7 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		else
 		{
-			if ( pParams->m_nType <= XOG_TYPE_SKYONLY )
+			if ( pParams->m_nType < XOG_TYPE_VOLUME )
 			{
 				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
 				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
@@ -1190,8 +1190,13 @@ static FORCEINLINE bool ShouldRenderScopePostProcess()
 	if ( pPlayer )
 	{
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+#ifdef _MSC_VER
+		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !pPlayer->IsUsingClassicZoom() &&
+			pWeapon->InIronsightsScopePostprocess() )
+#else
 		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
 			!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
+#endif
 		{
 			return true;
 		}
