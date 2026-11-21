@@ -1,0 +1,117 @@
+diff --git a/game/server/bms/npc_barnacle.cpp b/game/server/bms/npc_barnacle.cpp
+index e555a2043..79da1b484 100644
+--- a/game/server/bms/npc_barnacle.cpp
++++ b/game/server/bms/npc_barnacle.cpp
+@@ -403,12 +403,17 @@ int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+ 	CTakeDamageInfo info = inputInfo;
+ 	if ( inputInfo.GetDamageType() & DMG_BULLET )
+ 	{
+-		if ( inputInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+-			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
+-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+-			info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
++		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
++		{
++			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
++				info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
++			else
++				info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
++		}
+ 		else
+-			info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
++		{
++			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
++		}
+ 	}
+ 
+ 	if ( inputInfo.GetDamageType() & DMG_CLUB )
+@@ -1262,18 +1267,17 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
+ 	//m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bip01 L Foot" );
+ 	if ( m_iGrabbedBoneIndex == -1 )
+ 	{
+-		for ( int i = 0; i < ARRAYSIZE( m_sbzBoneList ); i++ )
++		for ( int i = 0; i < (int)ARRAYSIZE( m_sbzBoneList ); i++ )
+ 		{
+ 			m_iGrabbedBoneIndex = pAnimating->LookupBone( m_sbzBoneList[i] );
+ 			if ( m_iGrabbedBoneIndex != -1 )
+ 				break;
+ 		}
+-	}
+-
+-	if ( m_iGrabbedBoneIndex == -1 )
+-	{
+-		// Just use the first bone
+-		m_iGrabbedBoneIndex = 0;
++		if ( m_iGrabbedBoneIndex == -1 )
++		{
++			// Just use the first bone
++			m_iGrabbedBoneIndex = 0;
++		}
+ 	}
+ 
+ 	// Move the tip to the bone
+diff --git a/game/server/bms/npc_bullsquid.cpp b/game/server/bms/npc_bullsquid.cpp
+index 0d156859d..41174b01a 100644
+--- a/game/server/bms/npc_bullsquid.cpp
++++ b/game/server/bms/npc_bullsquid.cpp
+@@ -284,17 +284,16 @@ int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+ 
+ 	if ( a0.GetDamageType() & DMG_BULLET )
+ 	{
+-		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
++		if ( a0.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+ 		{
+-			info.ScaleDamage( sk_bullsquid_357_dmg_scale.GetFloat() );
+-		}
+-		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
+-		{
+-			info.ScaleDamage( sk_bullsquid_buckshot_dmg_scale.GetFloat() );
++			if ( a0.GetDamageType() & DMG_BUCKSHOT )
++				info.ScaleDamage( sk_bullsquid_buckshot_dmg_scale.GetFloat() );
++			else
++				info.ScaleDamage( sk_bullsquid_bullet_dmg_scale.GetFloat() );
+ 		}
+ 		else
+ 		{
+-			info.ScaleDamage( sk_bullsquid_bullet_dmg_scale.GetFloat() );
++			info.ScaleDamage( sk_bullsquid_357_dmg_scale.GetFloat() );
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/npc_houndeye.cpp b/game/server/bms/npc_houndeye.cpp
+index 5b555268a..c62f060d8 100644
+--- a/game/server/bms/npc_houndeye.cpp
++++ b/game/server/bms/npc_houndeye.cpp
+@@ -270,17 +270,16 @@ int CNPC_Houndeye::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+ 
+ 	if ( a0.GetDamageType() & DMG_BULLET )
+ 	{
+-		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
++		if ( a0.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+ 		{
+-			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
+-		}
+-		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
+-		{
+-			info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
++			if ( a0.GetDamageType() & DMG_BUCKSHOT )
++				info.ScaleDamage( sk_houndeye_buckshot_dmg_scale.GetFloat() );
++			else
++				info.ScaleDamage( sk_houndeye_bullet_dmg_scale.GetFloat() );
+ 		}
+ 		else
+ 		{
+-			info.ScaleDamage( sk_houndeye_bullet_dmg_scale.GetFloat() );
++			info.ScaleDamage( sk_houndeye_357_dmg_scale.GetFloat() );
+ 		}
+ 	}
+ 
+@@ -570,7 +569,7 @@ void CNPC_Houndeye::Explode()
+ 	EmitSound( "npc_houndeye.Blast" );
+ 
+ 	trace_t tr;
+-	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsOrigin() + Vector( 0, 0, 64 ), MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
++	UTIL_TraceLine( GetAbsOrigin() + Vector( 0, 0, 48 ), GetAbsOrigin() - Vector( 0, 0, 64 ), MASK_VISIBLE_AND_NPCS, this, COLLISION_GROUP_NONE, &tr );
+ 
+ 	CTakeDamageInfo info( this, this, sk_houndeye_suicide_dmg.GetFloat(), DMG_BLAST | DMG_SHOCK | DMG_SONIC | DMG_ALWAYSGIB );
+ 	g_pGameRules->RadiusDamage( info, tr.endpos + Vector( 0, 0, 16 ), sk_houndeye_suicide_radius.GetFloat(), CLASS_NONE, NULL );

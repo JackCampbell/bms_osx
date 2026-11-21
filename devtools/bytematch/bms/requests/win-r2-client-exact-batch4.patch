@@ -1,0 +1,237 @@
+diff --git a/game/client/c_fire_smoke.cpp b/game/client/c_fire_smoke.cpp
+index 95240d9c0..5790c85c4 100644
+--- a/game/client/c_fire_smoke.cpp
++++ b/game/client/c_fire_smoke.cpp
+@@ -400,18 +400,18 @@ void C_EntityFlame::Simulate( void )
+ 		if ( !m_pLight )
+ 		{
+ 			m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
+-			if ( !m_pLight )
+-				return;
+-
+-			m_pLight->m_bActive = true;
+-			m_pLight->m_nUnknown34[1] = 2;
+-			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+-			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+-			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+-			m_pLight->m_flMaxDist = m_flLightIntensity;
+-			CodeLightStyle( m_pLight ) = m_nLightStyle;
+-			m_pLight->m_flRange = random->RandomFloat( 110.0f, 160.0f );
+-			g_NewRenderer.AddCodeLight( m_pLight );
++			if ( m_pLight )
++			{
++				m_pLight->m_bActive = true;
++				m_pLight->m_nUnknown34[1] = 2;
++				m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
++				m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
++				m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
++				m_pLight->m_flMaxDist = m_flLightIntensity;
++				CodeLightStyle( m_pLight ) = m_nLightStyle;
++				m_pLight->m_flRange = random->RandomFloat( 110.0f, 160.0f );
++				g_NewRenderer.AddCodeLight( m_pLight );
++			}
+ 		}
+ 
+ 		if ( m_pLight )
+diff --git a/game/client/clientshadowmgr.cpp b/game/client/clientshadowmgr.cpp
+index df6e06071..502dce349 100644
+--- a/game/client/clientshadowmgr.cpp
++++ b/game/client/clientshadowmgr.cpp
+@@ -2937,30 +2937,22 @@ void CClientShadowMgr::PreRender()
+ 	if ( !r_shadows.GetBool() )
+ 		return;
+ 
+-	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool();
+-	if ( bRenderToTextureActive )
+-		bRenderToTextureActive = !r_shadows_gamecontrol_forceblobs.GetBool();
+-	if ( m_RenderToTextureActive )
++	bool bRenderToTextureActive = r_shadowrendertotexture.GetBool() && !r_shadows_gamecontrol_forceblobs.GetBool();
++	if ( !m_RenderToTextureActive && bRenderToTextureActive )
+ 	{
+-		if ( !bRenderToTextureActive )
+-		{
+-			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+-			ShutdownRenderToTextureShadows();
+-			materials->FinishRenderTargetAllocation();
+-			UpdateAllShadows();
+-			return;
+-		}
++		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
++		InitRenderToTextureShadows();
++		materials->FinishRenderTargetAllocation();
++		UpdateAllShadows();
++		return;
+ 	}
+-	else
++	else if ( m_RenderToTextureActive && !bRenderToTextureActive )
+ 	{
+-		if ( bRenderToTextureActive )
+-		{
+-			materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+-			InitRenderToTextureShadows();
+-			materials->FinishRenderTargetAllocation();
+-			UpdateAllShadows();
+-			return;
+-		}
++		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
++		ShutdownRenderToTextureShadows();
++		materials->FinishRenderTargetAllocation();
++		UpdateAllShadows();
++		return;
+ 	}
+ 
+ 	m_bUpdatingDirtyShadows = true;
+diff --git a/game/client/hl2/c_rotorwash.cpp b/game/client/hl2/c_rotorwash.cpp
+index 032e2dbfe..f2c714c18 100644
+--- a/game/client/hl2/c_rotorwash.cpp
++++ b/game/client/hl2/c_rotorwash.cpp
+@@ -247,8 +247,8 @@ void C_RotorWashEmitter::ClientThink( void )
+ 	int		numRingSprites = 32;
+ 	float	yaw = random->RandomFloat( 0, 2*M_PI ); // Randomly placed on the unit circle
+ 	float	yawIncr = (2*M_PI) / numRingSprites;
+-	Vector	vecForward;
+-	Vector	offset;
++	Vector	vecForward( 0, 0, 0 );
++	Vector	offset( 0, 0, 0 );
+ 	SimpleParticle	*pParticle;
+ 
+ 	// Draw the rings
+@@ -256,7 +256,6 @@ void C_RotorWashEmitter::ClientThink( void )
+ 	{
+ 		// Get our x,y on the unit circle
+ 		SinCos( yaw, &vecForward.y, &vecForward.x );
+-		vecForward.z = 0.0f;
+ 		
+ 		// Increment ahead
+ 		yaw += yawIncr;
+diff --git a/game/client/physics.cpp b/game/client/physics.cpp
+index 6eaa6986f..93c15e65a 100644
+--- a/game/client/physics.cpp
++++ b/game/client/physics.cpp
+@@ -980,15 +980,16 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
+ 	return vecReasonable;
+ }
+ 
+-static inline QAngle GetReasonableAngles( const QAngle &angles )
++static inline QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nMaxThreshold = 960 )
+ {
+ 	QAngle angReasonable = angles;
++	float flThreshold = nMaxThreshold * 360.0;
+ 	for ( int i = 0; i < 3; ++i )
+ 	{
+ 		if ( !IsFinite( angReasonable[i] ) )
+ 			angReasonable[i] = 0.0f;
+-		else if ( fabs( angReasonable[i] ) > 345600.0f )
+-			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
++		else if ( fabs( angReasonable[i] ) > flThreshold )
++			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+ 	}
+ 	return angReasonable;
+ }
+diff --git a/game/client/physpropclientside.cpp b/game/client/physpropclientside.cpp
+index 7061e4a4d..7044b2bd2 100644
+--- a/game/client/physpropclientside.cpp
++++ b/game/client/physpropclientside.cpp
+@@ -656,7 +656,7 @@ int FindBoneIndex( CStudioHdr *pHdr, const char *pszName )
+ 	return -1;
+ }
+ 
+-static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &velocity, const breakablepropparams_t &params )
++static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &position, const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, const breakablepropparams_t &params )
+ {
+ 	if ( !pModel->modelName )
+ 		return NULL;
+@@ -742,7 +742,7 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel,
+ 		return NULL;
+ 
+ 	if ( pModel->isRagdoll )
+-		return BreakModelCreateRagdoll( pOwnerAnim, pModel, velocity, params );
++		return BreakModelCreateRagdoll( pOwnerAnim, pModel, position, angles, velocity, angVelocity, params );
+ 
+ 	C_PhysPropClientside *pEntity = C_PhysPropClientside::CreateNew();
+ 
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index fc03ec6ac..7001e8a33 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -4675,7 +4675,7 @@ void CRendering3dView::DrawTranslucentWorldAndDetailPropsInLeaves( IMatRenderCon
+ //-----------------------------------------------------------------------------
+ // Renders all translucent entities in the render list
+ //-----------------------------------------------------------------------------
+-static inline void DrawTranslucentRenderable( IClientRenderable *pEnt, bool twoPass, bool bShadowDepth, bool bIgnoreDepth, bool *pbUnknown1, bool *pbUnknown2 )
++static inline void DrawTranslucentRenderable( IClientRenderable *pEnt, bool twoPass, bool bShadowDepth, bool bIgnoreDepth, bool *pbUnknownFlags )
+ {
+ 	// Determine blending amount and tell engine
+ 	float blend = (float)( pEnt->GetFxBlend() / 255.0f );
+@@ -4700,7 +4700,7 @@ static inline void DrawTranslucentRenderable( IClientRenderable *pEnt, bool twoP
+ 
+ 	if ( bShadowDepth )
+ 		flags |= STUDIO_SHADOWDEPTHTEXTURE;
+-	if ( !*pbUnknown1 || !*pbUnknown2 )
++	if ( !pbUnknownFlags[6] || !pbUnknownFlags[10] )
+ 		flags |= 0x400;
+ #line 4220
+ 	float *pRenderClipPlane = NULL;
+@@ -4763,7 +4763,7 @@ void CRendering3dView::DrawTranslucentRenderablesNoWorld( bool bInSkybox )
+ 			UpdateScreenEffectTexture();
+ 		}
+ 
+-		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, false, m_bUnknownFlags );
+ 		--iCurTranslucentEntity;
+ 	}
+ 
+@@ -4800,7 +4800,7 @@ void CRendering3dView::DrawNoZBufferTranslucentRenderables( void )
+ 			UpdateScreenEffectTexture();
+ 		}
+ 
+-		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, true, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++		DrawTranslucentRenderable( pRenderable, pEntities[iCurTranslucentEntity].m_TwoPass != 0, bShadowDepth, true, m_bUnknownFlags );
+ 		--iCurTranslucentEntity;
+ 	}
+ 
+@@ -4836,7 +4836,7 @@ void CRendering3dView::DrawDelayedRefractRenderables()
+ 		}
+ 		pRenderContext.SafeRelease();
+ 
+-		DrawTranslucentRenderable( refract.m_pRenderable, refract.m_bTwoPass, false, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++		DrawTranslucentRenderable( refract.m_pRenderable, refract.m_bTwoPass, false, false, m_bUnknownFlags );
+ 	}
+ 
+ 	m_DelayedRefracts.RemoveAll();
+@@ -4878,7 +4878,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
+ 				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+ 				{
+ 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
+-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, m_bUnknownFlags );
+ 				}
+ 			}
+ 			else
+@@ -4886,7 +4886,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
+ 				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+ 				{
+ 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
+-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, m_bUnknownFlags );
+ 				}
+ 			}
+ 		}
+@@ -5082,7 +5082,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox )
+ 					}
+ 
+ 					// Then draw the translucent renderable
+-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, m_bUnknownFlags );
+ 				}
+ 
+ 				// Draw all remaining props in this leaf
+@@ -5139,7 +5139,7 @@ void CRendering3dView::DrawTranslucentRenderables( bool bInSkybox )
+ 						pRenderContext.SafeRelease();
+ 					}
+ 
+-					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, &m_bUnknownFlags[6], &m_bUnknownFlags[10] );
++					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), false, false, m_bUnknownFlags );
+ 				}
+ 			}
+ 

@@ -1,0 +1,226 @@
+diff --git a/game/server/baseanimating.cpp b/game/server/baseanimating.cpp
+index 6fa29063a..9af6c0261 100644
+--- a/game/server/baseanimating.cpp
++++ b/game/server/baseanimating.cpp
+@@ -3485,7 +3485,7 @@ void CBaseAnimating::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
+ 		switch ( sv_ignite_light_mode.GetInt() )
+ 		{
+ 		case 1:
+-			if ( pNPC && bIsNPC && pNPC->Classify() == CLASS_HUMAN_MILITARY )
++			if ( bIsNPC && pNPC && pNPC->Classify() == CLASS_HUMAN_MILITARY )
+ 			{
+ 				pFlame->AddEffects( EF_BRIGHTLIGHT );
+ 			}
+@@ -3720,7 +3720,7 @@ void CBaseAnimating::CloneModelFx( CBaseAnimating *pSource, CBaseAnimating *pTar
+ 	CEffectData data;
+ 	data.m_nDamageType = pSource->entindex();
+ 	data.m_nEntIndex = pTarget->entindex();
+-	data.m_nMaterial = bClone;
++	data.m_nMaterial = bClone ? 1 : 0;
+ 	DispatchEffect( "DetailModelFxClone", data );
+ 
+ 	pSource->m_flNextDetailFx = gpGlobals->curtime + 1.0f;
+diff --git a/game/server/baseentity.cpp b/game/server/baseentity.cpp
+index b9fd27aeb..29afd2e0b 100644
+--- a/game/server/baseentity.cpp
++++ b/game/server/baseentity.cpp
+@@ -764,11 +764,13 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
+ 		}
+ 		else if ( FClassnameIs( this, "newlight_point" ) || FClassnameIs( this, "newlight_spot" ) )
+ 		{
+-			Vector vecMins, vecMaxs;
+-			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+-			Vector center = 0.5f * (vecMins + vecMaxs);
+-			Vector extents = vecMaxs - center;
+-			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
++			{
++				Vector vecMins, vecMaxs;
++				CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
++				Vector center = 0.5f * (vecMins + vecMaxs);
++				Vector extents = vecMaxs - center;
++				NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
++			}
+ 
+ 			Vector vecOrigin = GetAbsOrigin();
+ 			Vector vecSize;
+diff --git a/game/server/gameinterface.cpp b/game/server/gameinterface.cpp
+index 8a3ac2105..04d4d64e2 100644
+--- a/game/server/gameinterface.cpp
++++ b/game/server/gameinterface.cpp
+@@ -1244,9 +1244,9 @@ bool CServerGameDLL::LevelInit( const char *pMapName, char const *pMapEntities,
+ 
+ 		// Now call the mod specific parse
+ 		LevelInit_ParseAllEntities( pMapEntities );
+-		PrecacheWeapons();
+-#line 1247
+ 	}
++	PrecacheWeapons();
++#line 1249
+ 
+ 	// Check low violence settings for this map
+ 	g_RagdollLVManager.SetLowViolence( pMapName );
+diff --git a/game/server/nav_area.cpp b/game/server/nav_area.cpp
+index faef43abc..acb5ecca7 100644
+--- a/game/server/nav_area.cpp
++++ b/game/server/nav_area.cpp
+@@ -2982,10 +2982,10 @@ void CNavArea::Draw( void ) const
+ 		float northZ = ( GetCorner( NORTH_WEST ).z + GetCorner( NORTH_EAST ).z ) / 2.0f;
+ 		float southZ = ( GetCorner( SOUTH_WEST ).z + GetCorner( SOUTH_EAST ).z ) / 2.0f;
+ 		float westZ = ( GetCorner( NORTH_WEST ).z + GetCorner( SOUTH_WEST ).z ) / 2.0f;
+-		float eastZ = ( GetCorner( NORTH_EAST ).z + GetCorner( SOUTH_EAST ).z ) / 2.0f;
++		float eastZ = ( GetCorner( SOUTH_EAST ).z + GetCorner( NORTH_EAST ).z ) / 2.0f;
+ 
+-		float deltaEastWest = fabs( westZ - eastZ );
+ 		float deltaNorthSouth = fabs( northZ - southZ );
++		float deltaEastWest = fabs( westZ - eastZ );
+ 
+ 		float stepSize = StepHeight / 2.0f;
+ 		float t;
+diff --git a/game/server/physics.cpp b/game/server/physics.cpp
+index 2fe887143..96d6957bf 100644
+--- a/game/server/physics.cpp
++++ b/game/server/physics.cpp
+@@ -665,16 +665,16 @@ bool CCollisionEvent::ShouldFreezeObject( IPhysicsObject *pObject )
+ 	// that it doesn't falsely block the object when it's simply been temporarily frozen
+ 	// for performance reasons
+ 	CBaseEntity *pEntity = static_cast<CBaseEntity *>(pObject->GetGameData());
+-	if ( pEntity )
+-	{
+-		if (pEntity->GetMoveType() == MOVETYPE_PUSH )
+-			return false;
+-		
+-		// don't limit vehicle collisions either, limit can make breaking through a pile of breakable
+-		// props very hitchy
+-		if (pEntity->GetServerVehicle() && !(pObject->GetCallbackFlags() & CALLBACK_IS_VEHICLE_WHEEL))
+-			return false;
+-	}
++	if ( !pEntity )
++		return true;
++
++	if (pEntity->GetMoveType() == MOVETYPE_PUSH )
++		return false;
++	
++	// don't limit vehicle collisions either, limit can make breaking through a pile of breakable
++	// props very hitchy
++	if (pEntity->GetServerVehicle() && !(pObject->GetCallbackFlags() & CALLBACK_IS_VEHICLE_WHEEL))
++		return false;
+ 
+ 	// if we're freezing a debris object, then it's probably due to some kind of solver issue
+ 	// usually this is a large object resting on the debris object in question which is not
+diff --git a/game/shared/baseentity_shared.cpp b/game/shared/baseentity_shared.cpp
+index f0dc16fbc..cc9138372 100644
+--- a/game/shared/baseentity_shared.cpp
++++ b/game/shared/baseentity_shared.cpp
+@@ -1332,7 +1332,10 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
+ 	}
+ 	else
+ 	{
+-		bNew = ( pPhysics != NULL );
++		if ( pPhysics )
++		{
++			bNew = true;
++		}
+ 	}
+ 	m_pPhysicsObject = pPhysics;
+ 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
+@@ -1449,14 +1452,14 @@ IPhysicsObject *CBaseEntity::VPhysicsInitShadow( bool allowPhysicsMovement, bool
+ 	{
+ 		pPhysicsObject = PhysModelCreate( this, GetModelIndex(), origin, angles, pSolid );
+ 	}
+-	if ( pPhysicsObject )
+-	{
+-		VPhysicsSetObject( pPhysicsObject );
+-		// UNDONE: Tune these speeds!!!
+-		pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
+-		pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
+-		CollisionRulesChanged();
+-	}
++	if ( !pPhysicsObject )
++		return NULL;
++
++	VPhysicsSetObject( pPhysicsObject );
++	// UNDONE: Tune these speeds!!!
++	pPhysicsObject->SetShadow( 1e4, 1e4, allowPhysicsMovement, allowPhysicsRotation );
++	pPhysicsObject->UpdateShadow( origin, angles, false, 0 );
++	CollisionRulesChanged();
+ 	return pPhysicsObject;
+ }
+ 
+diff --git a/game/shared/gamemovement.cpp b/game/shared/gamemovement.cpp
+index 1caa21837..18a5dc986 100644
+--- a/game/shared/gamemovement.cpp
++++ b/game/shared/gamemovement.cpp
+@@ -2130,7 +2130,7 @@ void CGameMovement::WalkMove( void )
+ 	VectorAdd (mv->m_vecVelocity, player->GetBaseVelocity(), mv->m_vecVelocity );
+ 
+ 	// Additional max speed clamp to keep us from going faster than allowed while turning
+-	if ( !player->m_Local.m_bDucked && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
++	if ( !player->IsDucked() && mv->m_vecVelocity.LengthSqr() > mv->m_flMaxSpeed * mv->m_flMaxSpeed )
+ 	{
+ 		float fRatio = mv->m_flMaxSpeed / mv->m_vecVelocity.Length();
+ 		mv->m_vecVelocity *= fRatio;
+diff --git a/game/shared/gamerules.cpp b/game/shared/gamerules.cpp
+index 731b2ed15..ae8799b37 100644
+--- a/game/shared/gamerules.cpp
++++ b/game/shared/gamerules.cpp
+@@ -348,10 +348,7 @@ void CGameRules::RadiusDamage( const CTakeDamageInfo &info, const Vector &vecSrc
+ 
+ 	Vector vecSrc = vecSrcIn;
+ 
+-	if ( flRadius )
+-		falloff = info.GetDamage() / flRadius;
+-	else
+-		falloff = 1.0;
++	falloff = flRadius ? info.GetDamage() / flRadius : 1.0f;
+ 
+ 	int bInWater = (UTIL_PointContents ( vecSrc, MASK_WATER ) & MASK_WATER) ? true : false;
+ 
+@@ -509,6 +506,7 @@ void CGameRules::RadiusDamage( const CTakeDamageInfo &info, const Vector &vecSrc
+ 		}
+ 		
+ 		CTakeDamageInfo adjustedInfo = info;
++		adjustedInfo.SetDamageForForceCalc( flRadius );
+ 		//Msg("%s: Blocked damage: %f percent (in:%f  out:%f)\n", pEntity->GetClassname(), flBlockedDamagePercent * 100, flAdjustedDamage, flAdjustedDamage - (flAdjustedDamage * flBlockedDamagePercent) );
+ 		adjustedInfo.SetDamage( flAdjustedDamage - (flAdjustedDamage * flBlockedDamagePercent) );
+ 
+diff --git a/game/shared/takedamageinfo.cpp b/game/shared/takedamageinfo.cpp
+index 1bdaa8c4a..33e5ee7c9 100644
+--- a/game/shared/takedamageinfo.cpp
++++ b/game/shared/takedamageinfo.cpp
+@@ -253,6 +253,7 @@ void AddMultiDamage( const CTakeDamageInfo &info, CBaseEntity *pEntity )
+ 	{
+ 		g_MultiDamage.SetPlayerPenetrationCount( info.GetPlayerPenetrationCount() );
+ 	}
++	g_MultiDamage.SetDamageForForceCalc( info.GetDamageForForceCalc() );
+ 
+ 	bool bHasPhysicsForceDamage = !g_pGameRules->Damage_NoPhysicsForce( info.GetDamageType() );
+ 	if ( bHasPhysicsForceDamage && g_MultiDamage.GetDamageType() != DMG_GENERIC )
+diff --git a/game/shared/takedamageinfo.h b/game/shared/takedamageinfo.h
+index bcd80bf8e..e2591a5f3 100644
+--- a/game/shared/takedamageinfo.h
++++ b/game/shared/takedamageinfo.h
+@@ -298,18 +298,14 @@ inline Vector CTakeDamageInfo::GetDamageForce() const
+ 	return m_vecDamageForce;
+ }
+ 
++inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
++{
++	return ( vec.IsValid() && vec.Length() > 0.0f ) ? ( vec.Normalized() * MIN( vec.Length(), flMaxLength ) ) : vec3_origin;
++}
++
+ inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
+ {
+-	Vector vecForce = damageForce;
+-	if ( vecForce.IsValid() && vecForce.Length() > 0.0f )
+-	{
+-		vecForce = vecForce.Normalized() * MIN( vecForce.Length(), 65536.0f );
+-	}
+-	else
+-	{
+-		vecForce = vec3_origin;
+-	}
+-	m_vecDamageForce = vecForce;
++	m_vecDamageForce = ClampVectorLength( damageForce, 65536.0f );
+ }
+ 
+ inline void	CTakeDamageInfo::ScaleDamageForce( float flScaleAmount )

@@ -1,0 +1,65 @@
+diff --git a/game/server/bms/item_healthkit.cpp b/game/server/bms/item_healthkit.cpp
+index 261e2e84d..a449511b4 100644
+--- a/game/server/bms/item_healthkit.cpp
++++ b/game/server/bms/item_healthkit.cpp
+@@ -101,7 +101,7 @@ public:
+ 		{
+ 			m_hRagdollMimic->SetOwnerEntity( this );
+ 			m_hRagdollMimic->SetModelName( GetModelName() );
+-			m_hRagdollMimic->AddEffects( GetEffects() & EF_NOSHADOW );
++			m_hRagdollMimic->AddEffects( IsEffectActive( EF_NOSHADOW ) ? EF_NOSHADOW : 0 );
+ 			DispatchSpawn( m_hRagdollMimic );
+ 
+ 			IPhysicsObject *pPhysicsObject = m_hRagdollMimic->VPhysicsGetObject();
+diff --git a/game/shared/bms/bms_gamemovement.cpp b/game/shared/bms/bms_gamemovement.cpp
+index 6c376a299..50073d682 100644
+--- a/game/shared/bms/bms_gamemovement.cpp
++++ b/game/shared/bms/bms_gamemovement.cpp
+@@ -554,7 +554,7 @@ bool CBlackMesaGameMovement::DidDoubleJump( float flGroundFactor, bool bDucked )
+ 	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+ 	m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = -99.0f;
+ 	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.DoubleJump" );
+-	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana -= flManaCost;
++	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana - flManaCost;
+ 	Msg( "JumpMana1 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
+ 	return true;
+ #line 570
+diff --git a/game/shared/bms/bms_weapon_base_melee.cpp b/game/shared/bms/bms_weapon_base_melee.cpp
+index a9646d305..7fbae50ca 100644
+--- a/game/shared/bms/bms_weapon_base_melee.cpp
++++ b/game/shared/bms/bms_weapon_base_melee.cpp
+@@ -147,13 +147,13 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
+ 	}
+ #endif
+ 
+-	if ( mode != WEAPON_ATTACK_PRIMARY )
++	if ( mode == WEAPON_ATTACK_PRIMARY )
+ 	{
+-		m_bHoldingAttack2Button = true;
++		m_bHoldingAttack1Button = true;
+ 	}
+ 	else
+ 	{
+-		m_bHoldingAttack1Button = true;
++		m_bHoldingAttack2Button = true;
+ 	}
+ 
+ 	m_bMeleeHit = false;
+diff --git a/game/shared/bms/hl_gamemovement.h b/game/shared/bms/hl_gamemovement.h
+index 164282146..0808e8ab5 100644
+--- a/game/shared/bms/hl_gamemovement.h
++++ b/game/shared/bms/hl_gamemovement.h
+@@ -98,12 +98,7 @@ protected:
+ //-----------------------------------------------------------------------------
+ inline LadderMove_t *CHL2GameMovement::GetLadderMove()
+ {
+-	CBlackMesaPlayer *p = m_pBlackMesaPlayer;
+-	if ( !p )
+-	{
+-		return NULL;
+-	}
+-	return p->GetLadderMove();
++	return m_pBlackMesaPlayer ? m_pBlackMesaPlayer->GetLadderMove() : NULL;
+ }
+ 
+ //-----------------------------------------------------------------------------

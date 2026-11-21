@@ -1,0 +1,43 @@
+diff --git a/game/server/bms/info_observer_menu.cpp b/game/server/bms/info_observer_menu.cpp
+index 177789a4b..06923648d 100644
+--- a/game/server/bms/info_observer_menu.cpp
++++ b/game/server/bms/info_observer_menu.cpp
+@@ -80,7 +80,8 @@ public:
+ 			}
+ 
+ 			CInfoObserverMenu *pMenu = dynamic_cast< CInfoObserverMenu * >( m_hCurrentMenu.Get() );
+-			m_nID = pMenu->m_iObserverId;
++			int nObserverId = pMenu->m_iObserverId;
++			m_nID = nObserverId;
+ 			m_vPos.Set( pMenu->GetAbsOrigin() );
+ 			m_vAng.Set( pMenu->GetAbsAngles() );
+ 
+diff --git a/game/server/newlights.cpp b/game/server/newlights.cpp
+index 1e6d5bac1..37caf3ce4 100644
+--- a/game/server/newlights.cpp
++++ b/game/server/newlights.cpp
+@@ -234,18 +234,15 @@ void CNewLightDir::Spawn()
+ 	AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
+ 	SetSolid( SOLID_NONE );
+ 
+-	if ( m_pLightEnvProxy == NULL )
++	if ( m_pLightEnvProxy != NULL )
+ 	{
+-		if ( m_bLightEnv )
+-		{
+-			m_pLightEnvProxy = this;
+-			if ( m_bEnvLightDataValid )
+-				UpdateLightEnv();
+-		}
++		Error( "More than 1 CSM / light_env proxy not allowed. \n" );
+ 	}
+-	else
++	else if ( m_bLightEnv )
+ 	{
+-		Error( "More than 1 CSM / light_env proxy not allowed. \n" );
++		m_pLightEnvProxy = this;
++		if ( m_bEnvLightDataValid )
++			UpdateLightEnv();
+ 	}
+ 
+ 	CWorld *pWorld = dynamic_cast< CWorld * >( CBaseEntity::Instance( INDEXENT( 0 ) ) );
