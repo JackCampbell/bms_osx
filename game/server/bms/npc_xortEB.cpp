@@ -201,6 +201,7 @@ public:
 	virtual void	NPCThink( void );
 	inline void	ApplyDodgeImpulse( const Vector &vecImpulse );
 	inline void	ExpireDodgeMainSlots( float flCurTime );
+	inline void	RefineZapAim( const Vector &vecSrc, Vector &vecAim );
 	virtual void	GatherConditions( void );
 	virtual void	PrescheduleThink( void );
 	virtual void	OnScheduleChange( void );
@@ -1422,17 +1423,16 @@ int CNPC_XortEB::TestAndSelectSideStepRandomly( void )
 			return 0;
 	}
 
-	if ( nDirection != 1 )
-		return ACT_VORT_DODGE_LEFT;
-
-	return ACT_VORT_DODGE_RIGHT;
+	return ( nDirection > 0 ) ? ACT_VORT_DODGE_RIGHT : ACT_VORT_DODGE_LEFT;
 }
 
 bool CNPC_XortEB::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 {
 	AIMoveTrace_t moveTrace;
 	GetMoveProbe()->MoveLimit( NAV_GROUND, vecStart, vecEnd, MASK_NPCSOLID_BRUSHONLY, GetEnemy(), &moveTrace );
-	return !IsMoveBlocked( moveTrace );
+	if ( IsMoveBlocked( moveTrace ) )
+		return false;
+	return true;
 }
 
 int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance )
@@ -1855,15 +1855,7 @@ void CNPC_XortEB::ZapBeam( void )
 	{
 		if ( FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
 		{
-			float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
-			Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
-			Vector2D vecShootDir2D = vecShootDir.AsVector2D();
-			Vector2DNormalize( vecShootDir2D );
-			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
-				 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
-			{
-				vecAim = vecShootDir;
-			}
+			RefineZapAim( vecSrc, vecAim );
 		}
 	}
 
@@ -1940,6 +1932,19 @@ void CNPC_XortEB::ZapBeam( void )
 	te->GaussExplosion( filter2, 0.0f, tr.endpos, tr.plane.normal, 0 );
 
 	m_flNextAttack = gpGlobals->curtime + random->RandomFloat( 2.0f, 3.0f );
+}
+
+inline void CNPC_XortEB::RefineZapAim( const Vector &vecSrc, Vector &vecAim )
+{
+	float flCone = sk_xorteb_zap_cone_2ndTest.GetFloat();
+	Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+	Vector2D vecShootDir2D = vecShootDir.AsVector2D();
+	Vector2DNormalize( vecShootDir2D );
+	if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= flCone &&
+		 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= flCone )
+	{
+		vecAim = vecShootDir;
+	}
 }
 
 void CNPC_XortEB::DispelAttack( void )
