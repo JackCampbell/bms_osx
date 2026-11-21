@@ -115,9 +115,15 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	pRenderContext->OverrideColorWriteEnable( true, true );
 	if ( GetClientModeNormal()->GetViewport() )
 	{
+#ifdef _MSC_VER
+		*( (bool *)GetClientModeNormal() + 0x424 ) = true;
+		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
+		*( (bool *)GetClientModeNormal() + 0x424 ) = false;
+#else
 		*( (bool *)GetClientModeNormal() + 0x824 ) = true;
 		vgui::surface()->PaintTraverseEx( GetClientModeNormal()->GetViewport()->GetVPanel() );
 		*( (bool *)GetClientModeNormal() + 0x824 ) = false;
+#endif
 	}
 	pRenderContext->OverrideAlphaWriteEnable( false, true );
 	pRenderContext->OverrideColorWriteEnable( false, true );
@@ -132,14 +138,14 @@ void CBlackMesaViewRender::RenderHudPostProcessing( const CViewSetup &view )
 	int nX, nY, nW, nH;
 	pRenderContext->GetViewport( nX, nY, nW, nH );
 
-	if ( nWide != pSmallFB0->GetActualWidth() || nTall != pSmallFB0->GetActualHeight() )
+	if ( pSmallFB0->GetActualWidth() != nWide || pSmallFB0->GetActualHeight() != nTall )
 	{
 		pRenderContext->SetRenderTarget( pSmallFB0 );
 		pRenderContext->Viewport( 0, 0, pSmallFB0->GetActualWidth(), pSmallFB0->GetActualHeight() );
 		pRenderContext->ClearColor4ub( 0, 0, 0, 0 );
 		pRenderContext->ClearBuffers( true, false );
 	}
-	if ( nWide != pSmallFB1->GetActualWidth() || nTall != pSmallFB1->GetActualHeight() )
+	if ( pSmallFB1->GetActualWidth() != nWide || pSmallFB1->GetActualHeight() != nTall )
 	{
 		pRenderContext->SetRenderTarget( pSmallFB1 );
 		pRenderContext->Viewport( 0, 0, pSmallFB1->GetActualWidth(), pSmallFB1->GetActualHeight() );
