@@ -1709,10 +1709,10 @@ void CBaseCombatWeapon::ItemPostFrame( void )
 			// zoom button. (sjb) Orange Box 7/25/2007
 #if !defined(CLIENT_DLL)
 			if( !IsX360() || !ClassMatches("weapon_crossbow") )
-#endif
 			{
 				bFired = ShouldBlockPrimaryFire();
 			}
+#endif
 
 			SecondaryAttack();
 
