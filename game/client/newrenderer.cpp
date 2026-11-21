@@ -1984,7 +1984,8 @@ newCodeLight_Point_t *CNewRenderer::CreateCodePointLight( int nQualityLevel )
 		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
 		return NULL;
 	}
-	if ( nQualityLevel > m_nProceduralLightQuality )
+	auto checkQuality = [this]( int nQuality ) { return nQuality > m_nProceduralLightQuality; };
+	if ( checkQuality( nQualityLevel ) )
 	{
 		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
 		return NULL;
@@ -2249,7 +2250,8 @@ newCodeLight_Spot_t *CNewRenderer::CreateCodeSpotLight( int nQualityLevel )
 		DevMsg( "CodeSpotLight - Procedural Lights ARE OFF \n" );
 		return NULL;
 	}
-	if ( nQualityLevel > m_nProceduralLightQuality )
+	auto checkQuality = [this]( int nQuality ) { return nQuality > m_nProceduralLightQuality; };
+	if ( checkQuality( nQualityLevel ) )
 	{
 		DevMsg( 2, "CodeSpotLight - Procedural Lights Quality LEvel TOO LOW \n" );
 		return NULL;
@@ -3494,46 +3496,45 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	}
 
 	float flSpeedScale = Min( flSpeed * ( 1.0f / 320.0f ), 1.0f );
-	float flSpeedScaleSq = flSpeedScale * flSpeedScale;
+	double flSpeedScaleSq = (double)flSpeedScale * (double)flSpeedScale;
 	float flBobScale = FastSqrt( flSpeedScale * 0.31640625f );
-	float flBobRight = Lerp( flSpeedScaleSq, sin( flCurTime * 0.25f ), sin( flCurTime * 8.75f ) ) * flBobScale + 0.5f;
-	float flBobUp = sin( flCurTime * 2.0f ) * 0.09375f + 2.0f + Lerp( flSpeedScaleSq, abs( cos( flCurTime * 0.25f ) ) - 0.5f, abs( cos( flCurTime * 8.75f ) ) - 0.5f ) * flBobScale;
+	float flBreath = sin( flCurTime * 2.0f ) * 0.09375f;
+	float flBobUp = ( flBreath + 2.0f ) + Lerp( (float)flSpeedScaleSq, (float)abs( cos( flCurTime * 0.25f ) ) - 0.5f, (float)abs( cos( flCurTime * 8.75f ) ) - 0.5f ) * flBobScale;
+	float flBobRight = (float)( Lerp( flSpeedScaleSq, sin( flCurTime * 0.25f ), sin( flCurTime * 8.75f ) ) * flBobScale ) + 0.5f;
 
 	newLightSpot_t &light = m_SpotLight1068;
 	newLightShadowFace_t &face = light.m_Face;
+	Vector vecDir = vecFwd * 8.0f + vecRt * flBobRight + vecUpAxis * flBobUp;
 	light.m_vecOrigin = vecOrigin;
 	face.m_vecOrigin = vecOrigin;
-
-	Vector vecDir = vecRt * flBobRight + vecFwd * 8.0f + vecUpAxis * flBobUp;
 	VectorNormalize( vecDir );
 	light.m_vecDirection = vecDir;
 	QAngle angles;
 	VectorAngles( vecDir, angles );
 	face.m_angAngles = angles;
 
+	Vector vecTemp;
 	if ( gb_flashlight_debug_mode.GetInt() > 1 )
 	{
-		Vector vecDebugPos;
-		UTIL_StringToFloatArray( vecDebugPos.Base(), 3, gb_flashlight_pos.GetString() );
-		light.m_vecOrigin = vecDebugPos;
-		face.m_vecOrigin = vecDebugPos;
+		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_pos.GetString() );
+		light.m_vecOrigin = vecTemp;
+		face.m_vecOrigin = vecTemp;
 	}
 
-	Vector vecAngles;
 	if ( gb_flashlight_angles_override.GetInt() == 1 )
 	{
-		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
-		VectorNormalize( vecAngles );
-		light.m_vecDirection = vecAngles;
-		VectorAngles( vecAngles, angles );
+		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_angles.GetString() );
+		VectorNormalize( vecTemp );
+		light.m_vecDirection = vecTemp;
+		VectorAngles( vecTemp, angles );
 		face.m_angAngles = angles;
 	}
 	else if ( gb_flashlight_angles_override.GetInt() == 2 )
 	{
-		UTIL_StringToFloatArray( vecAngles.Base(), 3, gb_flashlight_angles.GetString() );
-		face.m_angAngles.x = vecAngles.x;
-		face.m_angAngles.y = vecAngles.y;
-		face.m_angAngles.z = vecAngles.z;
+		UTIL_StringToFloatArray( vecTemp.Base(), 3, gb_flashlight_angles.GetString() );
+		face.m_angAngles.x = vecTemp.x;
+		face.m_angAngles.y = vecTemp.y;
+		face.m_angAngles.z = vecTemp.z;
 		angles = face.m_angAngles;
 		Vector vecDebugDir;
 		AngleVectors( angles, &vecDebugDir );
