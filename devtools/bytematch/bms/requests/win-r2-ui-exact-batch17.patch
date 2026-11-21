@@ -1,0 +1,126 @@
+diff --git a/gameui/AddonDialog.cpp b/gameui/AddonDialog.cpp
+index 9f6692924..0f936b4a9 100644
+--- a/gameui/AddonDialog.cpp
++++ b/gameui/AddonDialog.cpp
+@@ -201,7 +201,8 @@ void CAddonDialog::OnCommand( const char *command )
+ 		int nItemID = m_pFileList->GetSelectedItem( 0 );
+ 		if ( nItemID != -1 )
+ 		{
+-			PublishedFileId_t nFileID = m_pFileList->GetItem( nItemID )->GetUint64( "fileid" );
++			KeyValues *kv = m_pFileList->GetItem( nItemID );
++			PublishedFileId_t nFileID = kv->GetUint64( "fileid" );
+ 			if ( nFileID )
+ 			{
+ 				ViewInWorkshop( nFileID );
+diff --git a/gameui/BlackMesa/HybridButton.cpp b/gameui/BlackMesa/HybridButton.cpp
+index 65f2e137a..3e4e81d4f 100644
+--- a/gameui/BlackMesa/HybridButton.cpp
++++ b/gameui/BlackMesa/HybridButton.cpp
+@@ -242,13 +242,16 @@ void HybridButton::SetOpen()
+ //=============================================================================
+ HybridButton::State HybridButton::GetCurrentState()
+ {
+-	if ( m_isOpen )
+-		return Enabled;
++	if ( !m_isOpen )
++	{
++		if ( HasFocus() || IsArmed() || m_isNavigateTo )
++			return IsEnabled() ? Focus : FocusDisabled;
+ 
+-	if ( HasFocus() || IsArmed() || m_isNavigateTo )
+-		return IsEnabled() ? Focus : FocusDisabled;
++		if ( !IsEnabled() )
++			return Disabled;
++	}
+ 
+-	return IsEnabled() ? Enabled : Disabled;
++	return Enabled;
+ }
+ 
+ //=============================================================================
+diff --git a/gameui/BlackMesa/NewGame.cpp b/gameui/BlackMesa/NewGame.cpp
+index 2f3b1e7eb..ad1fbc506 100644
+--- a/gameui/BlackMesa/NewGame.cpp
++++ b/gameui/BlackMesa/NewGame.cpp
+@@ -338,21 +338,18 @@ void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
+ 	if ( m_nCurrentChapter != nChapter )
+ 	{
+ 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
+-		if ( sv_unlockedchapters.GetInt() < nChapter )
++		int nUnlocked = sv_unlockedchapters.GetInt();
++		if ( nChapter < 0 || nChapter > nUnlocked )
+ 		{
+ 			surface()->PlaySound( "player/suit_denydevice.wav" );
+ 		}
+-		else if ( nChapter >= 0 )
+-		{
+-			surface()->PlaySound( "UI/buttonclick.wav" );
+-		}
+ 		else
+ 		{
+-			surface()->PlaySound( "player/suit_denydevice.wav" );
++			surface()->PlaySound( "UI/buttonclick.wav" );
+ 		}
+ 
+-		m_nTargetChapter = nChapter;
+ 		m_bSlideRight = bSlideRight;
++		m_nTargetChapter = nChapter;
+ 		m_flSlideStartTime = Plat_FloatTime();
+ 	}
+ }
+diff --git a/gameui/CharacterSubModel.cpp b/gameui/CharacterSubModel.cpp
+index e1d14878a..ff9b4cec2 100644
+--- a/gameui/CharacterSubModel.cpp
++++ b/gameui/CharacterSubModel.cpp
+@@ -223,7 +223,8 @@ void CCharacterSubModel::UpdatePreviewColors()
+ 
+ void CCharacterSubModel::OnColorPicked( int nColor, const Color &color )
+ {
+-	GetActiveCharacter().SetColor( (CCharacter::ECharacterColor)nColor, color );
++	CCharacter character = GetActiveCharacter();
++	character.SetColor( (CCharacter::ECharacterColor)nColor, color );
+ 	UpdatePreviewColors();
+ 
+ 	PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
+@@ -231,7 +232,8 @@ void CCharacterSubModel::OnColorPicked( int nColor, const Color &color )
+ 
+ void CCharacterSubModel::PreviewColor( int nColor, const Color &color )
+ {
+-	GetActiveCharacter().SetColor( (CCharacter::ECharacterColor)nColor, color );
++	CCharacter character = GetActiveCharacter();
++	character.SetColor( (CCharacter::ECharacterColor)nColor, color );
+ 	UpdatePreviewColors();
+ }
+ 
+diff --git a/gameui/PlayerListDialog.cpp b/gameui/PlayerListDialog.cpp
+index d453df72e..117233023 100644
+--- a/gameui/PlayerListDialog.cpp
++++ b/gameui/PlayerListDialog.cpp
+@@ -377,10 +377,7 @@ bool CReportPlayerDialog::IsSelectedPlayerReportable()
+ 		KeyValues *data = m_pPlayerList->GetItem(m_pPlayerList->GetSelectedItem(0));
+ 
+ 		player_info_t pi;
+-		if ( engine->GetPlayerInfo( data->GetInt("index"), &pi ) && !pi.fakeplayer )
+-		{
+-			bReportable = data->GetInt("index") != engine->GetLocalPlayer();
+-		}
++		bReportable = engine->GetPlayerInfo( data->GetInt("index"), &pi ) && !pi.fakeplayer && ( data->GetInt("index") != engine->GetLocalPlayer() );
+ 	}
+ 	return bReportable;
+ }
+diff --git a/public/CharacterFile.cpp b/public/CharacterFile.cpp
+index 7d00c86dc..e9b26c73d 100644
+--- a/public/CharacterFile.cpp
++++ b/public/CharacterFile.cpp
+@@ -131,10 +131,7 @@ float CCharacter::GetFlexControl( LocalFlexController_t controller ) const
+ 	V_snprintf( szController, sizeof( szController ), "%d", controller );
+ 
+ 	KeyValues *pFace = m_pKv->FindKey( "face" );
+-	if ( !pFace )
+-		return 0.0f;
+-
+-	return pFace->GetFloat( szController, 0.0f );
++	return pFace ? pFace->GetFloat( szController, 0.0f ) : 0.0f;
+ }
+ 
+ void CCharacter::SetName( const char *pszName )

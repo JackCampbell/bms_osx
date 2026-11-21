@@ -1,0 +1,42 @@
+diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
+index 54d03ed99..e637b0cf5 100644
+--- a/game/shared/bms/weapon_crossbow.cpp
++++ b/game/shared/bms/weapon_crossbow.cpp
+@@ -472,8 +472,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
+ 		CBlackMesaBaseDetonator *pBolt = CBlackMesaBaseDetonator::Create( DETENATOR_BOLT, tr.endpos, flSpeed, pPlayer, NULL );
+ 		if ( pBolt && g_pGameRules->IsMultiplayer() )
+ 		{
+-			variant_t emptyVariant;
+-			pBolt->AcceptInput( "SetToExplode", this, this, emptyVariant, 0 );
++			pBolt->AcceptInput( "SetToExplode", this, this, variant_t(), 0 );
+ 		}
+ 		bFired = pBolt != NULL;
+ 	}
+diff --git a/game/shared/bms/weapon_hivehand.cpp b/game/shared/bms/weapon_hivehand.cpp
+index 473d01bc5..061aef864 100644
+--- a/game/shared/bms/weapon_hivehand.cpp
++++ b/game/shared/bms/weapon_hivehand.cpp
+@@ -289,18 +289,14 @@ public:
+ 		{
+ 			if ( bSecondary )
+ 			{
+-				float flStartAngle = RandomFloat( -M_PI, M_PI );
+-				float flNoiseFactor = RandomFloat( 0.0f, 0.4375f );
+-
+-				variant_t emptyVariant;
+-				pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
+-
+ 				variant_t angleVariant;
+-				angleVariant.SetFloat( flStartAngle );
+-				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
++				angleVariant.SetFloat( RandomFloat( -M_PI, M_PI ) );
+ 
+ 				variant_t noiseVariant;
+-				noiseVariant.SetFloat( flNoiseFactor );
++				noiseVariant.SetFloat( RandomFloat( 0.0f, 0.4375f ) );
++
++				pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
++				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
+ 				pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseVariant, 0 );
+ 			}
+ 
