@@ -365,7 +365,7 @@ CBotAI::CBotAI() :
 	m_clientAnimatedOverlay.SetCount( 6 );
 	SetNumAnimOverlays( 6 );
 
-	for ( int i = 0; i < 6; i++ )
+	for ( unsigned int i = 0; i < 6; i++ )
 	{
 		m_clientAnimatedOverlay[i].Bind( this, i );
 	}

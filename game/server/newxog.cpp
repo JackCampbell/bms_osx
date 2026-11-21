@@ -219,12 +219,11 @@ CNewXogGlobal::CNewXogGlobal()
 	, m_iXogType( 0 )
 {
 	m_bLEditorSelected = false;
-	color32 col = { 255, 255, 255, 1 };
-	m_skyColorTop = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_skyColorTop = col; }
 	m_skyBlendFactor = 0;
 	m_iColorMode = 0;
-	m_colorTop = col;
-	m_colorBottom = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
+	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -741,9 +740,8 @@ CNewXogVolume::CNewXogVolume()
 {
 	m_bLEditorSelected = false;
 	m_iColorMode = 0;
-	color32 col = { 255, 255, 255, 1 };
-	m_colorTop = col;
-	m_colorBottom = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
+	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;

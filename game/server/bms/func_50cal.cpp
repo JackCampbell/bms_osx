@@ -177,8 +177,8 @@ void CFunc50Cal::Precache()
 void CFunc50Cal::Spawn()
 {
 	m_hDynamicProp = dynamic_cast< CDynamicProp * >( GetParent() );
-	m_angStartAngles = GetLocalAngles();
 	m_bReturning = false;
+	m_angStartAngles = GetLocalAngles();
 
 	if ( m_hDynamicProp )
 	{
