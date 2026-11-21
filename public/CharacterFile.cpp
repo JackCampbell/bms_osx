@@ -199,12 +199,16 @@ void CCharacter::SetFlexControl( LocalFlexController_t controller, float flValue
 
 void CCharacter::SetDefaults()
 {
+	Color primary( 255, 255, 255, 255 );
+	Color secondary( 255, 255, 255, 255 );
+	Color tertiary( 255, 255, 255, 255 );
+
 	SetName( "Default Player" );
 	SetType( "mp_scientist_hev" );
 	SetSkin( 0 );
-	SetColor( CHARACTER_COLOR_PRIMARY, Color( 255, 255, 255, 255 ) );
-	SetColor( CHARACTER_COLOR_SECONDARY, Color( 255, 255, 255, 255 ) );
-	SetColor( CHARACTER_COLOR_TERTIARY, Color( 255, 255, 255, 255 ) );
+	SetColor( CHARACTER_COLOR_PRIMARY, primary );
+	SetColor( CHARACTER_COLOR_SECONDARY, secondary );
+	SetColor( CHARACTER_COLOR_TERTIARY, tertiary );
 
 	KeyValues *pFace = new KeyValues( "face" );
 	for ( int i = 0; i < MAXSTUDIOFLEXCTRL; i++ )
