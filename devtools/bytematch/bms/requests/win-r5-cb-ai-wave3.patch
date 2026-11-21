@@ -1,0 +1,57 @@
+diff --git a/game/server/bms/ai_basehelicopter.cpp b/game/server/bms/ai_basehelicopter.cpp
+index 8178dcec7..b2cf437fd 100644
+--- a/game/server/bms/ai_basehelicopter.cpp
++++ b/game/server/bms/ai_basehelicopter.cpp
+@@ -520,12 +520,12 @@ void CAI_BaseHelicopter::StartUp()
+ 
+ void CAI_BaseHelicopter::CreateRandomExplosion( int nCount )
+ {
+-	if ( !GetModelPtr() )
+-		return;
+-
+-	for ( int i = 0; i < Min( nCount, GetModelPtr()->numbones() ); i++ )
++	if ( GetModelPtr() )
+ 	{
+-		CreateExplosion( false, Vector( 0, 0, 0 ) );
++		for ( int i = 0; i < std::min( GetModelPtr()->numbones(), nCount ); i++ )
++		{
++			CreateExplosion( false, Vector( 0, 0, 0 ) );
++		}
+ 	}
+ }
+ 
+diff --git a/game/server/bms/ai_basemarine.cpp b/game/server/bms/ai_basemarine.cpp
+index d6c2a89d1..6fea8c5db 100644
+--- a/game/server/bms/ai_basemarine.cpp
++++ b/game/server/bms/ai_basemarine.cpp
+@@ -606,7 +606,7 @@ void CAI_BaseMarine::Precache()
+ 	UTIL_PrecacheOther( "weapon_rpg" );
+ 	UTIL_PrecacheOther( "weapon_frag" );
+ 
+-	for ( int i = 0; i < ARRAYSIZE( MarineExpressions ); i++ )
++	for ( int i = 0; i < (int)ARRAYSIZE( MarineExpressions ); i++ )
+ 	{
+ 		PrecacheInstancedScene( MarineExpressions[i] );
+ 	}
+diff --git a/game/server/bms/ai_behavior_fragevade.cpp b/game/server/bms/ai_behavior_fragevade.cpp
+index b120e715b..6db906f68 100644
+--- a/game/server/bms/ai_behavior_fragevade.cpp
++++ b/game/server/bms/ai_behavior_fragevade.cpp
+@@ -232,11 +232,15 @@ void CAI_FragEvadeBehavior::StartTask( const Task_t *pTask )
+ 					return;
+ 				}
+ 
+-				if ( !GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
++				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
++				{
++					TaskComplete();
++				}
++				else
+ 				{
+ 					TaskFail( FAIL_NO_ROUTE );
+-					return;
+ 				}
++				return;
+ 			}
+ 
+ 			TaskComplete();
