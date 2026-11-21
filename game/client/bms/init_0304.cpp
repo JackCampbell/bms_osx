@@ -349,13 +349,13 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 	if ( !m_pPhase )
 		return;
 
+	int nPhase = 0;
 	HScheme hScheme = scheme()->GetScheme( "ClientScheme" );
 	HFont hHeaderFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" )->GetString( "headerfont", "" ) );
 	HFont hItemFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" )->GetString( "itemfont", "" ) );
 
 	AnimationController *pController = GetAnimationController();
 
-	int nPhase = 0;
 	for ( m_pPhase = m_pPhase->GetFirstSubKey(); m_pPhase; m_pPhase = m_pPhase->GetNextKey() )
 	{
 		float flStartTime = m_pPhase->GetFloat( "starttime" );
@@ -372,22 +372,19 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 		pPanel->SetPaintBorderEnabled( false );
 
 		KeyValues *pSubPhases = m_pPhase->FindKey( "SubPhases" );
-		if ( pSubPhases )
+		KeyValues *pSub = pSubPhases ? pSubPhases->GetFirstSubKey() : NULL;
+		while ( pSub )
 		{
-			KeyValues *pSub = pSubPhases->GetFirstSubKey();
-			while ( pSub )
-			{
-				KeyValues *pData = new KeyValues( "data" );
-				pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
-				pData->SetWString( "status", g_pVGuiLocalize->Find( pSub->GetString( "notreadystring", "NOTREADY" ) ) );
-				pData->SetInt( "changeready", pSub->GetBool( "changeready", true ) );
-				pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSub->GetString( "readystring", "READY" ) ) );
-				int iItem = pPanel->AddItem( 0, pData );
-				pPanel->SetItemFont( iItem, hItemFont );
-				pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
-				pSub = pSub->GetNextKey();
-				pData->deleteThis();
-			}
+			KeyValues *pData = new KeyValues( "data" );
+			pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
+			pData->SetWString( "status", g_pVGuiLocalize->Find( pSub->GetString( "notreadystring", "NOTREADY" ) ) );
+			pData->SetInt( "changeready", pSub->GetBool( "changeready", true ) );
+			pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSub->GetString( "readystring", "READY" ) ) );
+			int iItem = pPanel->AddItem( 0, pData );
+			pPanel->SetItemFont( iItem, hItemFont );
+			pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
+			pSub = pSub->GetNextKey();
+			pData->deleteThis();
 		}
 
 		pPanel->SetAlpha( 0 );
