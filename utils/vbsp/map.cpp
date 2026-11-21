@@ -1766,8 +1766,6 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 				Cubemap_InsertSample( mapent->origin, size );
 				Cubemap_SaveBrushSides( pSideListStr );
 			}
-			// clear out this entity
-			mapent->epairs = NULL;
 			return(ChunkFile_Ok);
 		}
 
@@ -1784,7 +1782,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 			if ( iAccessorID < 0 )
 			{
 				// Clear out this entity.
-				mapent->epairs = NULL;
+				if ( !g_bInInstance )
+				{
+					mapent->epairs = NULL;
+				}
 			}
 			else
 			{
@@ -1803,7 +1804,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 		if ( !strcmp( "info_overlay_transition", pClassName ) )
 		{
 			// Clear out this entity.
-			mapent->epairs = NULL;
+			if ( !g_bInInstance )
+			{
+				mapent->epairs = NULL;
+			}
 			return ( ChunkFile_Ok );
 		}
 
@@ -1815,7 +1819,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 		if ( Q_stricmp( pClassName, "func_instance_parms" ) == 0 )
 		{
 			// Clear out this entity.
-			mapent->epairs = NULL;
+			if ( !g_bInInstance )
+			{
+				mapent->epairs = NULL;
+			}
 			return ( ChunkFile_Ok );
 		}
 
