@@ -198,7 +198,9 @@ void CBaseCombatWeapon::Spawn( void )
 	// Assume 
 	m_nViewModelIndex = 0;
 
+#ifndef CLIENT_DLL
 	GiveDefaultAmmo();
+#endif
 
 	if ( GetWorldModel() )
 	{
