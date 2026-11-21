@@ -1490,7 +1490,11 @@ void CNPC_Xontroller::Activate( void )
 	m_iPreferredPawnsGroupsCount = std::find( pBegin, pEnd, NULL_STRING ) - pBegin;
 }
 
+#ifdef _MSC_VER
+static const char s_pszTelekinesisThrowScript[] =
+#else
 static const char *s_pszTelekinesisThrowScript =
+#endif
 	"\"Root\"\n{\n\"Sequence\"\n{\n\"Succeeder\"\n{\n\"Sequence\"\n{\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_LIFT_FORCE\"\n\"Data\" \"%f\"\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_THROW_OR_SMASH_IMPULSE\"\n\"Data\" \"%f\"\n}\n"
@@ -1501,7 +1505,11 @@ static const char *s_pszTelekinesisThrowScript =
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE\"\n\"Data\" \"0.0\"\n}\n}\n}\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_RESET_TO_MAIN_BEHAVIOR_TREE\"\n\"Data\" \"0.0\"\n}\n}\n}\n";
 
+#ifdef _MSC_VER
+static const char s_pszTelekinesisSmashScript[] =
+#else
 static const char *s_pszTelekinesisSmashScript =
+#endif
 	"\"Root\"\n{\n\"Sequence\"\n{\n\"Succeeder\"\n{\n\"Sequence\"\n{\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_LIFT_FORCE\"\n\"Data\" \"%f\"\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_TELEKINESIS_SET_THROW_OR_SMASH_IMPULSE\"\n\"Data\" \"%f\"\n}\n"
@@ -1512,7 +1520,11 @@ static const char *s_pszTelekinesisSmashScript =
 	"\"Task\"\n{\n\"ID\"\n\"TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE\"\n\"Data\" \"0.0\"\n}\n}\n}\n}\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_RESET_TO_MAIN_BEHAVIOR_TREE\"\n\"Data\" \"0.0\"\n}\n}\n}\n";
 
+#ifdef _MSC_VER
+static const char s_pszMindControlScript[] =
+#else
 static const char *s_pszMindControlScript =
+#endif
 	"\"Root\"\n{\n\"Sequence\"\n{\n\"Succeeder\"\n{\n\"Sequence\"\n{\n"
 	"\"Task\"\n{\n\"ID\"\n\"TASK_ANNOUNCE_ATTACK\"\n\"Data\" \"0.0\"\n}\n"
 	"\"Selector\"\n{\n\"Interrupter\"\n{\n\"CheckAgainst\"\n\"COND_HEAVY_DAMAGE\"\n\"ClearOnInterrupted\" \"COND_HEAVY_DAMAGE\"\n\"Sequence\"\n{\n"
@@ -1566,10 +1578,10 @@ void CNPC_Xontroller::InputTelekinesisDeferredObjectsThrow( inputdata_t &inputda
 		return;
 
 	m_selectedTelekinesisObjectsList = m_deferredTelekinesisObjectsList;
+	m_deferredTelekinesisObjectsList.RemoveAll();
 
 	char szScript[8192];
 	V_memset( szScript, 0, sizeof( szScript ) );
-	m_deferredTelekinesisObjectsList.RemoveAll();
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisThrowScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
 	KeyValues *pKeyValues = new KeyValues( "InputScript" );
@@ -1585,10 +1597,10 @@ void CNPC_Xontroller::InputTelekinesisDeferredObjectsSmash( inputdata_t &inputda
 		return;
 
 	m_selectedTelekinesisObjectsList = m_deferredTelekinesisObjectsList;
+	m_deferredTelekinesisObjectsList.RemoveAll();
 
 	char szScript[8192];
 	V_memset( szScript, 0, sizeof( szScript ) );
-	m_deferredTelekinesisObjectsList.RemoveAll();
 	V_snprintf( szScript, sizeof( szScript ), s_pszTelekinesisSmashScript, m_flPreparedLiftForce, m_flPreparedThrowOrSmashImpulse, m_flPreparedDelayDuration );
 
 	KeyValues *pKeyValues = new KeyValues( "InputScript" );
