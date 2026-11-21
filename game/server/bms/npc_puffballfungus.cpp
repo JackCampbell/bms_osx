@@ -75,6 +75,17 @@ public:
 	virtual bool	QueryHearSound( CSound *pSound );
 
 private:
+	inline void		DamagePlayersInRadius( void )
+	{
+		CBaseEntity *pList[33] = { NULL };
+		int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
+		for ( int i = 0; i < nCount; i++ )
+		{
+			CTakeDamageInfo info( this, this, pList[i]->GetHealth() - 1, DMG_POISON );
+			pList[i]->TakeDamage( info );
+		}
+	}
+
 	int				m_iUnknown;
 	float			m_fOuterRadius;
 	float			m_fInnerRadius;
@@ -223,46 +234,36 @@ void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
 
-	if ( m_NPCState != NPC_STATE_DEAD )
+	if ( m_NPCState == NPC_STATE_DEAD )
 	{
-		if ( nEvent == AE_PUFFBALL_FLINCH_OVER )
-			return;
-
-		if ( nEvent == AE_PUFFBALL_EXPLODE )
-		{
-			CBaseEntity *pList[33] = { NULL };
-			int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
-			for ( int i = 0; i < nCount; i++ )
-			{
-				CTakeDamageInfo info( this, this, pList[i]->GetHealth() - 1, DMG_POISON );
-				pList[i]->TakeDamage( info );
-			}
-
-			m_iPuffState = PUFFBALL_STATE_EXPLODED;
-
-			CTakeDamageInfo killInfo;
-			killInfo.SetDamage( 1000 );
-			killInfo.SetAttacker( UTIL_GetLocalPlayer() );
-			TakeDamage( killInfo );
-			return;
-		}
-
-		if ( nEvent == AE_PUFFBALL_ATTACK )
-		{
-			m_flNextAttack = gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat();
-
-			CBaseEntity *pList[33] = { NULL };
-			int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
-			for ( int i = 0; i < nCount; i++ )
-			{
-				CTakeDamageInfo info( this, this, pList[i]->GetHealth() - 1, DMG_POISON );
-				pList[i]->TakeDamage( info );
-			}
-			return;
-		}
+		BaseClass::HandleAnimEvent( pEvent );
+		return;
 	}
 
-	BaseClass::HandleAnimEvent( pEvent );
+	if ( nEvent == AE_PUFFBALL_FLINCH_OVER )
+	{
+		return;
+	}
+	else if ( nEvent == AE_PUFFBALL_EXPLODE )
+	{
+		DamagePlayersInRadius();
+
+		m_iPuffState = PUFFBALL_STATE_EXPLODED;
+
+		CTakeDamageInfo killInfo;
+		killInfo.SetDamage( 1000 );
+		killInfo.SetAttacker( UTIL_GetLocalPlayer() );
+		TakeDamage( killInfo );
+	}
+	else if ( nEvent == AE_PUFFBALL_ATTACK )
+	{
+		m_flNextAttack = gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat();
+		DamagePlayersInRadius();
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 //-----------------------------------------------------------------------------
