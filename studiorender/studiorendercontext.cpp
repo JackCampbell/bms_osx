@@ -579,6 +579,13 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 		if ( bValidate )
 		{
 			Vector &vecTangent = vecTangentS.AsVector3D();
+			auto rebuildTangent = [&]()
+			{
+				float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
+				float a = -1.0f / ( flSign + vecNormal.z );
+				float b = vecNormal.x * vecNormal.y * a;
+				vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+			};
 			float flLength = vecTangent.Length();
 			if ( flLength > 0.0625f )
 			{
@@ -588,18 +595,12 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 				}
 				if ( fabsf( DotProduct( vecTangent, vecNormal ) ) > 0.9375f )
 				{
-					float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
-					float a = -1.0f / ( flSign + vecNormal.z );
-					float b = vecNormal.x * vecNormal.y * a;
-					vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+					rebuildTangent();
 				}
 			}
 			else
 			{
-				float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
-				float a = -1.0f / ( flSign + vecNormal.z );
-				float b = vecNormal.x * vecNormal.y * a;
-				vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+				rebuildTangent();
 			}
 		}
 
@@ -712,7 +713,7 @@ inline const mstudio_meshvertexdata_t * GetFatVertexData( mstudiomesh_t * pMesh,
 
 FORCEINLINE bool IsInvalidTriangleVector( const Vector &vec )
 {
-	return !( vec.IsValid() & ( vec != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) ) ) || vec.Length() < FLT_EPSILON * 0.5f;
+	return !vec.IsValid() || vec.Length() < FLT_EPSILON * 0.5f;
 }
 
 //-----------------------------------------------------------------------------
