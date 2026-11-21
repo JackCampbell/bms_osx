@@ -716,8 +716,6 @@ struct FireBulletsInfo_t
 		m_pAdditionalIgnoreEnt = NULL;
 		m_flDamageForceScale = 1.0f;
 		m_bPrimaryAttack = bPrimaryAttack;
-		m_flUnknown50 = 200.0f;
-		m_flImpactSoundVolume = 64.0f;
 	}
 
 	int m_iShots;

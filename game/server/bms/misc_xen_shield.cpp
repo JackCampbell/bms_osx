@@ -896,29 +896,6 @@ void CXenHealingPylon::InputDisableImmuneMode( inputdata_t &inputdata )
 //=============================================================================
 
 //-----------------------------------------------------------------------------
-// Interpolates between the first iValuesUsed values for a fraction in [0..1]
-//-----------------------------------------------------------------------------
-template< class T >
-FORCEINLINE T InterpolateShieldValues( const T *pValues, int iValuesUsed, float flFraction )
-{
-	float flSegments = 1.0f;
-	float flSegmentSize = 1.0f;
-	if ( iValuesUsed >= 2 )
-	{
-		flSegments = (float)( MIN( iValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
-		flSegmentSize = 1.0f / flSegments;
-	}
-
-	unsigned int iNext = (unsigned int)ceil( flSegments * flFraction );
-	if ( iNext == 0 )
-		iNext = 1;
-	unsigned int iPrev = iNext - 1;
-
-	float flLerp = Max( Min( ( flFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
-	return Lerp( flLerp, pValues[iPrev], pValues[iNext] );
-}
-
-//-----------------------------------------------------------------------------
 void CXenShieldController::Precache( void )
 {
 	char szModelName[1024] = "";
@@ -1071,7 +1048,9 @@ Vector CXenShieldController::ComputePanelColor( float flHealthFraction ) const
 	}
 
 	float flLerp = Max( Min( ( flHealthFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
-	return Lerp( flLerp, m_ArrayHealthColors[iPrev], m_ArrayHealthColors[iNext] );
+	Vector vecEnd = m_ArrayHealthColors[iNext];
+	Vector vecStart = m_ArrayHealthColors[iPrev];
+	return Lerp( flLerp, vecStart, vecEnd );
 }
 
 //-----------------------------------------------------------------------------
@@ -1191,7 +1170,27 @@ void CXenShieldController::ShieldControllerThink( void )
 	const bool bSupressImpactEffects = ShouldSupressImpactEffects();
 	const float flHealthFraction = (float)GetHealth() / GetMaxHealth();
 
-	QAngle angAngularVelocity = InterpolateShieldValues( m_ArrayAngularVelocityValues, m_iAngularVelocityValuesUsed, flHealthFraction );
+	float flSegments = 1.0f;
+	float flSegmentSize = 1.0f;
+	if ( m_iAngularVelocityValuesUsed >= 2 )
+	{
+		flSegments = (float)( MIN( m_iAngularVelocityValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
+		flSegmentSize = 1.0f / flSegments;
+	}
+
+	unsigned int iNext = (unsigned int)ceil( flSegments * flHealthFraction );
+	unsigned int iPrev = iNext;
+	if ( iNext == 0 )
+	{
+		iNext = 1;
+	}
+	else
+	{
+		iPrev = iNext - 1;
+	}
+
+	float flLerp = Max( Min( ( flHealthFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
+	QAngle angAngularVelocity = Lerp( flLerp, m_ArrayAngularVelocityValues[iPrev], m_ArrayAngularVelocityValues[iNext] );
 	SetLocalAngularVelocity( angAngularVelocity * sk_nihi_newshield_rotation_nerf.GetFloat() );
 
 	Vector vecOrigin = GetAbsOrigin();
@@ -1213,11 +1212,9 @@ void CXenShieldController::ShieldControllerThink( void )
 		pPanel->SetAbsAngles( angAngles );
 
 		const float flPanelHealthFraction = (float)pPanel->GetHealth() / pPanel->GetMaxHealth();
-		Vector vecPanelColor = vecColor;
-		if ( m_bShouldUsePerPanelColorScheme && !bSupressImpactEffects )
-		{
-			vecPanelColor = ComputePanelColor( flPanelHealthFraction );
-		}
+		Vector vecPanelColor = ( m_bShouldUsePerPanelColorScheme && !bSupressImpactEffects )
+			? ComputePanelColor( flPanelHealthFraction )
+			: vecColor;
 
 		pPanel->SetPanelColor( vecPanelColor );
 	}

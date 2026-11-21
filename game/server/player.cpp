@@ -770,7 +770,7 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 600.0 ) ) * sv_maxunlag.GetFloat();
+	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 300.0 ) ) * sv_maxunlag.GetFloat();
 #line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.

@@ -134,10 +134,10 @@ int GetFaceFlexIndex( const char *pszName )
 	}
 
 	unsigned short idx = s_FlexNames.Find( pszName );
-	if ( idx == s_FlexNames.InvalidIndex() )
-		return -1;
+	if ( idx != s_FlexNames.InvalidIndex() )
+		return s_FlexNames[idx];
 
-	return s_FlexNames[idx];
+	return -1;
 }
 
 //-----------------------------------------------------------------------------

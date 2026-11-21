@@ -1091,8 +1091,8 @@ public:
 			break;
 		}
 
-		int nFXAA = mat_fxaa_enabled.GetInt();
-		m_pAntialiasingMode->ActivateItem( nFXAA != 0 );
+		int nMode = ( mat_fxaa_enabled.GetInt() != 0 ) ? 1 : 0;
+		m_pAntialiasingMode->ActivateItem( nMode );
 		m_pAntialiasingMode->SetEnabled( true );
 
 #ifndef _X360

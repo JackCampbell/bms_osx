@@ -319,8 +319,14 @@ static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pNam
 
 static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
 {
+#ifdef _MSC_VER
+	vgui::ISchemeManager *pSchemeMgr = vgui::scheme();
+	const char *pValue = pScheme->GetResourceString( pName );
+	return pSchemeMgr->GetProportionalScaledValue( 0, ( pValue && *pValue ) ? atoi( pValue ) : nDefault );
+#else
 	const char *pValue;
 	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
+#endif
 }
 
 static inline const char *GetSchemeResourceString( vgui::IScheme *pScheme, const char *pName, const char *pDefault )
@@ -433,13 +439,11 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
 			pszStateName = "INVALID";
 			break;
 		}
-		StateSettings_t &state = m_States[i];
-
-		state.m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
-		state.m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
-		state.m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
-		state.m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
-		state.m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
+		m_States[i].m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
+		m_States[i].m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
+		m_States[i].m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
+		m_States[i].m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
+		m_States[i].m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
 	}
 
 	m_hTextFont = pScheme->GetFont( GetSchemeResourceString( pScheme, CFmtStr( "%sButton.Font", pszStyleName ), "Default" ), true );

@@ -1054,7 +1054,7 @@ void CRagdollProp::VPhysicsUpdate( IPhysicsObject *pPhysics )
 				RagdollSolveSeparation( m_ragdoll, this );
 
 				int nAttempts = GetRagdollSeparationConsecutiveAttemptCount();
-				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
+				if ( nAttempts >= 16 && ( nAttempts % 4 ) == 0 )
 				{
 					Vector vecStart = GetAbsOrigin();
 					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );
