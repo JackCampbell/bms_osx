@@ -1297,12 +1297,13 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
 
 					Vector vecForward, vecRight, vecUp;
 					AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
-					vecOrigin -= vecForward * 4.0f + vecRight * 8.0f + vecUp * 16.0f;
+					vecOrigin -= vecForward * 4.0f + vecUp * 16.0f + vecRight * 8.0f;
 				}
 			}
 
 			EjectShell( vecOrigin, angAngles, atoi( options ) );
 		}
+		return true;
 	}
 	else if ( event == 46 )
 	{
@@ -1316,13 +1317,10 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
 				EjectBrass( vecOrigin, angAngles, options );
 			}
 		}
-	}
-	else
-	{
-		return false;
+		return true;
 	}
 
-	return true;
+	return false;
 }
 #endif
 
