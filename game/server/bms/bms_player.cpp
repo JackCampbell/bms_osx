@@ -4069,9 +4069,10 @@ void CBlackMesaPlayer::Spawn(  )
 	RemoveAllScenesInvolvingActor( this );
 	ClearExpression();
 
-	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
+	if ( !IsObserver() )
 	{
-		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * GetModelScale() * GetModelScale() );
+		float flScale = GetModelScale();
+		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * flScale * flScale );
 	}
 
 	if ( g_pGameRules->IsMultiplayer() )
@@ -4092,7 +4093,15 @@ void CBlackMesaPlayer::Spawn(  )
 	if ( GetTeamNumber() != TEAM_SPECTATOR )
 	{
 		RemoveEffects( EF_NODRAW );
+#ifdef _MSC_VER
+		CBaseEntity *pRagdoll = m_hRagdoll.Get();
+		if ( pRagdoll )
+		{
+			UTIL_Remove( pRagdoll );
+		}
+#else
 		DestroyRagdoll();
+#endif
 	}
 
 	if ( g_pGameRules->IsMultiplayer() )
