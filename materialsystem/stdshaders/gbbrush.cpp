@@ -112,16 +112,9 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, 12 );
 
 				int nNoDetail = ( nDetailBlendMode == DETAIL_BLEND_MODE_NONE );
-#ifdef _MSC_VER
 				int nBaseAlphaEnvmapMask = ( !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) ? 1 : 0;
 				int nBumpMode = hasSSBump ? 2 : hasBump;
 				staticCmdsBuf.SetPixelShaderConstant4( 11, nNoDetail, nBaseAlphaEnvmapMask, nBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
-#else
-				float flNoDetail = nNoDetail;
-				float flBaseAlphaEnvmapMask = ( !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK ) ) ? 1.0f : 0.0f;
-				float flBumpMode = hasSSBump ? 2 : hasBump;
-				staticCmdsBuf.SetPixelShaderConstant4( 11, flNoDetail, flBaseAlphaEnvmapMask, flBumpMode, ( int )( bHasBlendModulateTexture && hasBaseTexture2 ) );
-#endif
 
 				{
 					float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
@@ -236,7 +229,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
 				( int )bSeamlessMapping, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, nVertexColor );
 #else
-			float flSeamlessMapping = bSeamlessMapping ? 1.0f : 0.0f;
+			float flSeamlessMapping = ( float )( int )bSeamlessMapping;
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nBaseTextureTransform );
 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBumpTransform );
 
@@ -282,7 +275,6 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 				pContextData->m_bPixelShaderFastPath = false;
 			}
 
-#ifdef _MSC_VER
 			if ( hasBaseTexture )
 			{
 				if ( pContextData->m_bOnePixelTextures )
@@ -302,27 +294,6 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 			}
 
 			if ( ( !hasBump && !hasNormalMapAlphaEnvmapMask ) || g_pConfig->m_bFastNoBump || pContextData->m_bOnePixelTextures )
-#else
-			if ( hasBaseTexture )
-			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBaseTexture, info.m_nBaseTextureFrame );
-				else
-					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER0, TEXTURE_WHITE );
-			}
-
-			if ( !hasDetailTexture )
-			{
-				pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, 0.0f, 0.0f, 0.0f, 0.0f );
-				pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3, 0.0f, 0.0f, 0.0f, 0.0f );
-			}
-			else
-			{
-				pContextData->m_SemiStaticCmdsOut.SetVertexShaderTextureScaledTransform( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nBaseTextureTransform, info.m_nDetailScale );
-			}
-
-			if ( ( !hasNormalMapAlphaEnvmapMask && !hasBump ) || g_pConfig->m_bFastNoBump || pContextData->m_bOnePixelTextures )
-#endif
 			{
 				pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER2, TEXTURE_NORMALMAP_FLAT );
 			}
@@ -444,11 +415,7 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
 		vGBufferParams.x = 0.694f;
 		vGBufferParams.y = 0.0f;
 		vGBufferParams.z = 0.0f;
-#ifdef _MSC_VER
 		vGBufferParams.w = ( float )( pShaderAPI->GetPixelFogCombo() == 1 );
-#else
-		vGBufferParams.w = ( pShaderAPI->GetPixelFogCombo() == 1 ) ? 1.0f : 0.0f;
-#endif
 		if ( bIsAlphaTested )
 		{
 			if ( ( info.m_nAlphaTestReference != -1 ) )
