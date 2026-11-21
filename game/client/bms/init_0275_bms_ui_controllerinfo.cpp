@@ -829,10 +829,8 @@ void ProxyUI_UpdateServerHistory()
 			uint16 usQueryPort;
 			uint32 unFlags;
 			uint32 rTime32LastPlayedOnServer;
-			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) )
-				continue;
-
-			if ( !IsServerForThisApp( nAppID ) )
+			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) ||
+				!IsServerForThisApp( nAppID ) )
 				continue;
 
 			message.BeginObject( NULL );
@@ -1463,8 +1461,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			data.GetShort();
 			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
 			{
-				ProxyUISaveEntry save;
-				memset( &save, 0, sizeof( save ) );
+				ProxyUISaveEntry save = {};
 				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
 				save.dateCreated = pFileSystem->GetFileTime( szFileName, "MOD" );
 				save.fileSize = pFileSystem->Size( hFile );
@@ -1957,12 +1954,11 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
 	if ( !BMSGameUI()->GetFileSystem()->RelativePathToFullPath( pFileName, pPathID, szFullPath, sizeof( szFullPath ), FILTER_NONE, NULL ) )
 		return 0;
 
-	V_FixSlashes( szFullPath, '/' );
+	V_FixSlashes( szFullPath );
 
 	CUtlVector< PublishedFileId_t > items;
-	uint32 nItems = pSteamUGC->GetNumSubscribedItems();
-	items.SetCount( nItems );
-	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), nItems ) );
+	items.SetCount( pSteamUGC->GetNumSubscribedItems() );
+	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), items.Count() ) );
 	for ( int i = 0; i < items.Count(); i++ )
 	{
 		uint64 nSizeOnDisk = 0;
@@ -1971,7 +1967,7 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
 		if ( !pSteamUGC->GetItemInstallInfo( items[i], &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
 			continue;
 
-		V_FixSlashes( szFolder, '/' );
+		V_FixSlashes( szFolder );
 		V_AppendSlash( szFolder, sizeof( szFolder ) );
 		if ( !V_strnicmp( szFullPath, szFolder, V_strlen( szFolder ) ) )
 			return items[i];

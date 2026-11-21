@@ -228,9 +228,7 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 				const char *pszImage = pImage->GetString();
 				if ( pszImage )
 				{
-					const char *pszSuffix = GetAspectSuffix();
-
-					CUtlString strImage = CUtlString( "" ) + pszImage + pszSuffix;
+					CUtlString strImage = CUtlString( "" ) + pszImage + GetAspectSuffix();
 					m_pMapImage->SetImage( strImage.Get() );
 					m_pMapImage->SetVisible( true );
 				}
@@ -239,7 +237,8 @@ void CBlackMesaLoadFadePanel::LoadMapInfo( const char *pszMapName )
 			KeyValues *pDescriptions = pKV->FindKey( "Descriptions" );
 			if ( pDescriptions )
 			{
-				KeyValues *pDescription = pDescriptions->FindKey( GetRandomKeyName( pDescriptions ) );
+				const char *pszKey = GetRandomKeyName( pDescriptions );
+				KeyValues *pDescription = pDescriptions->FindKey( pszKey );
 				if ( pDescription )
 				{
 					const char *pszDescription = pDescription->GetString();

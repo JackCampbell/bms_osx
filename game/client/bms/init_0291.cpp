@@ -53,14 +53,14 @@ public:
 		else
 		{
 			Msg( "Failed to fill Scroll Text: String too long." );
-			for ( int i = 0; i < ARRAYSIZE( m_szFullText ); i++ )
-				m_szFullText[i] = 0;
+		for ( int i = 0; i < 1024; i++ )
+			m_szFullText[i] = 0;
 		}
 		m_pCurChar = m_szFullText;
 		m_nLength = wcslen( pszText );
 		m_flStartTime = gpGlobals->curtime + flScrollStartDelay;
 		m_flNextCharTime = gpGlobals->curtime + 1.0f;
-		for ( int i = 0; i < ARRAYSIZE( m_szText ); i++ )
+		for ( int i = 0; i < 1024; i++ )
 			m_szText[i] = 0;
 
 		SetFont( hFont );
@@ -71,7 +71,18 @@ public:
 		SetFade( flFadeDelay, flFadeDuration, bSelfFade );
 	}
 
-	virtual void ApplySettings( KeyValues *inResourceData );
+	virtual void ApplySettings( KeyValues *inResourceData )
+	{
+		BaseClass::ApplySettings( inResourceData );
+
+		SizeToContents();
+		m_flStartTime = m_flScrollStartTime + gpGlobals->curtime;
+		if ( m_bSelfFade )
+		{
+			AnimationController *pController = GetAnimationController();
+			pController->RunAnimationCommand( this, "Alpha", 0.0f, m_flFadeDelay, m_flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
+		}
+	}
 	virtual void OnThink();
 	virtual void SizeToContents()
 	{
@@ -163,7 +174,48 @@ public:
 		m_bActivated = false;
 	}
 
-	virtual void OnThink();
+	virtual void OnThink()
+	{
+		BaseClass::OnThink();
+
+		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+		if ( pPlayer && m_flLastChange + 1.0 < gpGlobals->curtime && GetAlpha() > 128 && m_nCurRow < GetItemCount() )
+		{
+			KeyValues *pData = GetItemData( GetItemIDFromRow( m_nCurRow ) );
+			if ( pData->GetBool( "changeready", true ) )
+			{
+				pData->SetWString( "status", pData->GetWString( "readystring", L"" ) );
+				pPlayer->EmitSound( "Player.WeaponSelectionMoveSlot" );
+				InvalidateItem( GetItemIDFromRow( m_nCurRow ) );
+				m_flLastChange = gpGlobals->curtime;
+			}
+
+			if ( !m_bActivated )
+			{
+				m_bActivated = true;
+				switch ( m_nPhase )
+				{
+				case 0:
+					HudArmorBootUp();
+					break;
+				case 1:
+					HudDamageTypeBootUp();
+					break;
+				case 2:
+					HudHealthBootUp();
+					break;
+				case 3:
+					HudWeaponSelectionBootUp();
+					break;
+				case 4:
+					HudAmmoBootUp();
+					break;
+				}
+			}
+
+			m_nCurRow++;
+		}
+	}
 
 	using BaseClass::ApplySettings;
 
@@ -213,6 +265,8 @@ private:
 	void Start();
 	void CreateTextPanels();
 	void CreateActivationPanels();
+	inline void CreateSmallTextPanels();
+	inline void LoadActivationPhases();
 
 	CPanelAnimationVar( Color, m_cSuitColor, "SuitColor", "0 0 0 0" );
 	CPanelAnimationVar( Color, m_cNormalTextFGColor, "NormalTextFGColor", "Orange" );
@@ -299,62 +353,6 @@ void CHudBootUpSequence::Init()
 	surface()->DrawSetTextureFile( m_nTextureId, "vgui/hud/hud_widget01", true, false );
 }
 
-void ScrollTextLabel::ApplySettings( KeyValues *inResourceData )
-{
-	BaseClass::ApplySettings( inResourceData );
-
-	SizeToContents();
-	m_flStartTime = m_flScrollStartTime + gpGlobals->curtime;
-	if ( m_bSelfFade )
-	{
-		AnimationController *pController = GetAnimationController();
-		pController->RunAnimationCommand( this, "Alpha", 0.0f, m_flFadeDelay, m_flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
-	}
-}
-
-void CBootUpSequenceActivation::OnThink()
-{
-	BaseClass::OnThink();
-
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( pPlayer && m_flLastChange + 1.0 < gpGlobals->curtime && GetAlpha() > 128 && m_nCurRow < GetItemCount() )
-	{
-		KeyValues *pData = GetItemData( GetItemIDFromRow( m_nCurRow ) );
-		if ( pData->GetBool( "changeready", true ) )
-		{
-			pData->SetWString( "status", pData->GetWString( "readystring", L"" ) );
-			pPlayer->EmitSound( "Player.WeaponSelectionMoveSlot" );
-			InvalidateItem( GetItemIDFromRow( m_nCurRow ) );
-			m_flLastChange = gpGlobals->curtime;
-		}
-
-		if ( !m_bActivated )
-		{
-			m_bActivated = true;
-			switch ( m_nPhase )
-			{
-			case 0:
-				HudArmorBootUp();
-				break;
-			case 1:
-				HudDamageTypeBootUp();
-				break;
-			case 2:
-				HudHealthBootUp();
-				break;
-			case 3:
-				HudWeaponSelectionBootUp();
-				break;
-			case 4:
-				HudAmmoBootUp();
-				break;
-			}
-		}
-
-		m_nCurRow++;
-	}
-}
-
 void CBootUpSequenceFiles::AddPanel( vgui::Panel *pPanel )
 {
 	pPanel->SetEnabled( false );
@@ -400,7 +398,8 @@ void CHudBootUpSequence::CreateActivationPanels()
 				pData->SetWString( "status", g_pVGuiLocalize->Find( pSubPhase->GetString( "notreadystring", "NOTREADY" ) ) );
 				pData->SetInt( "changeready", pSubPhase->GetBool( "changeready", true ) );
 				pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSubPhase->GetString( "readystring", "READY" ) ) );
-				pPanel->SetItemFont( pPanel->AddItem( 0, pData ), hItemFont );
+				int nItem = pPanel->AddItem( 0, pData );
+				pPanel->SetItemFont( nItem, hItemFont );
 				pSubPhase = pSubPhase->GetNextKey();
 				pData->deleteThis();
 			}
@@ -476,6 +475,15 @@ void CHudBootUpSequence::Start()
 
 	CreateTextPanels();
 
+	CreateSmallTextPanels();
+
+	engine->ServerCmd( "playbootupsound\n" );
+
+	LoadActivationPhases();
+}
+
+inline void CHudBootUpSequence::CreateSmallTextPanels()
+{
 	HScheme hScheme = scheme()->GetScheme( "ClientScheme" );
 	HFont hFont = scheme()->GetIScheme( hScheme )->GetFont( "SuitBootUpTextSmall" );
 	ScrollTextLabel *pCalib = new ScrollTextLabel( this, g_pVGuiLocalize->Find( "#SUITCALIB" ), hFont, 15.0f, 35.0f, 1.0f, true );
@@ -498,9 +506,10 @@ void CHudBootUpSequence::Start()
 	m_Panels.AddToTail( pHeight );
 	m_Panels.AddToTail( pWeight );
 	m_Panels.AddToTail( pSafeDay );
+}
 
-	engine->ServerCmd( "playbootupsound\n" );
-
+inline void CHudBootUpSequence::LoadActivationPhases()
+{
 	KeyValues *pKV = new KeyValues( "BootupSeqDataFile" );
 	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
 	{

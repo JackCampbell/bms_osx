@@ -168,12 +168,10 @@ void ProxyUICharacterPreview::SetupLights( IMatRenderContext *pRenderContext )
 	MatrixGetColumn( cameraToWorld, 2, vecUp );
 
 	LightDesc_t lights[ ARRAYSIZE( s_PreviewLights ) ];
-	for ( int i = 0; i < ARRAYSIZE( s_PreviewLights ); ++i )
+	for ( int i = 0; i < 3; i++ )
 	{
 		const Vector &dir = s_PreviewLights[i].m_vecDirection;
-		Vector vecDirection = vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z;
-		VectorNormalize( vecDirection );
-		lights[i].InitDirectional( vecDirection, s_PreviewLights[i].m_vecColor );
+		lights[i].InitDirectional( ( vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z ).Normalized(), s_PreviewLights[i].m_vecColor );
 		pRenderContext->SetLight( i, lights[i] );
 	}
 
@@ -307,29 +305,22 @@ void ProxyUICharacterPreview::SetModel( const char *pName, int nSkin )
 		return;
 
 	studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
-	int nMaxSkin = 0;
-	if ( pStudioHdr )
-	{
-		nMaxSkin = pStudioHdr->numskinfamilies - 1;
-		if ( nMaxSkin < 0 )
-			nMaxSkin = 0;
-	}
+	int nMaxSkin = pStudioHdr ? pStudioHdr->numskinfamilies - 1 : 0;
+	if ( nMaxSkin < 0 )
+		nMaxSkin = 0;
 	int nUseSkin = clamp( nSkin, 0, nMaxSkin );
 	SetSkin( nUseSkin );
 	ResetBodygroups();
 
 	KeyValues *pOverrides = pCharacter->FindKey( "bodygroup_overrides" );
-	if ( pOverrides )
+	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nUseSkin ) ) : NULL;
+	if ( pSkinOverrides )
 	{
-		KeyValues *pSkinOverrides = pOverrides->FindKey( CFmtStr( "%d", nUseSkin ) );
-		if ( pSkinOverrides )
+		for ( KeyValues *pGroup = pSkinOverrides->GetFirstSubKey(); pGroup; pGroup = pGroup->GetNextKey() )
 		{
-			for ( KeyValues *pGroup = pSkinOverrides->GetFirstSubKey(); pGroup; pGroup = pGroup->GetNextKey() )
-			{
-				int iGroup = FindBodygroupByName( pGroup->GetName() );
-				if ( iGroup >= 0 )
-					SetBodygroup( iGroup, pGroup->GetInt() );
-			}
+			int iGroup = FindBodygroupByName( pGroup->GetName() );
+			if ( iGroup >= 0 )
+				SetBodygroup( iGroup, pGroup->GetInt() );
 		}
 	}
 

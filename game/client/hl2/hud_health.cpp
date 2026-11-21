@@ -46,19 +46,7 @@ public:
 		usermessages->HookMessage( "EndTouchPool", MsgFunc_EndTouchPool );
 	}
 
-	virtual void Reset()
-	{
-		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-			UpdateTeamColors();
-		else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
-			ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
-
-		if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
-		{
-			C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-			UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
-		}
-	}
+	virtual void Reset();
 
 	static void MsgFunc_StartTouchPool( bf_read &msg )
 	{
@@ -233,6 +221,23 @@ private:
 };
 
 DECLARE_HUDELEMENT_DEPTH( CHudHealth, 50 );
+
+void CHudHealth::Reset()
+{
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
+
+	if ( g_pGameRules )
+	{
+		if ( g_pGameRules->IsMultiplayer() )
+			return;
+	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
+}
 
 void HudHealthBootUp()
 {

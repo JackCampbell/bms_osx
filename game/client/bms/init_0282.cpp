@@ -260,8 +260,6 @@ void CBlackMesaScoreboardDialog::OnThink()
 	}
 }
 
-static inline int CheckScoreboardVisibleNeg( bool bVis );
-
 void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 {
 	if ( !m_hRowFont )
@@ -269,7 +267,7 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 
 	if ( bShow )
 	{
-		if ( CheckScoreboardVisibleNeg( BaseClass::IsVisible() ) < 0 )
+		if ( BaseClass::IsVisible() )
 			return;
 
 		Reset();
@@ -290,11 +288,6 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 	}
 }
 
-static inline int CheckScoreboardVisibleNeg( bool bVis )
-{
-	return bVis ? -1 : 0;
-}
-
 void CBlackMesaScoreboardDialog::ScrollToLocalPlayer()
 {
 	int listTall = m_pPlayerList->GetTall();
@@ -305,26 +298,14 @@ void CBlackMesaScoreboardDialog::ScrollToLocalPlayer()
 	m_iScrollOffset = clamp( m_iLocalPlayerY - ( listTall - BmsUI_YRes( 32 ) ) / 2, 0, m_iContentTall - listTall );
 }
 
-static inline int CheckWheelScrollNeg( bool bCanScroll );
-
 bool CBlackMesaScoreboardDialog::OnMouseWheel( int delta )
 {
-	int contentTall = m_iContentTall;
-	int listTall = m_pPlayerList->GetTall();
-	if ( !IsVisible() )
-		return false;
-
-	int maxScroll = contentTall - listTall;
-	if ( CheckWheelScrollNeg( maxScroll > 0 ) < 0 )
+	int maxScroll = m_iContentTall - m_pPlayerList->GetTall();
+	if ( !IsVisible() || maxScroll <= 0 )
 		return false;
 
 	m_iScrollOffset = clamp( m_iScrollOffset - BmsUI_YRes( 32 ) * delta * 3, 0, maxScroll );
 	return true;
-}
-
-static inline int CheckWheelScrollNeg( bool bCanScroll )
-{
-	return bCanScroll ? 0 : -1;
 }
 
 void CBlackMesaScoreboardDialog::GetColumns( int wide, ScoreboardColumns_t &cols )
@@ -598,12 +579,10 @@ void CBlackMesaScoreboardDialog::PaintScrollBar()
 	}
 }
 
-static inline int CheckPthNeg( bool b );
-
 int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, int wide, ScoreboardColumns_t &cols )
 {
 	int headerTall = BmsUI_YRes( 54 );
-	if ( !bPaint || CheckPthNeg( y + headerTall >= 0 ) < 0 || y > m_pPlayerList->GetTall() )
+	if ( !bPaint || y + headerTall < 0 || y > m_pPlayerList->GetTall() )
 		return headerTall;
 
 	IGameResources *gr = GameResources();
@@ -779,6 +758,14 @@ CBlackMesaScoreboardDialog::CBlackMesaScoreboardDialog( IViewPort *pViewPort ) :
 	ListenForGameEvent( "nextlevel" );
 }
 
+static inline void AssignPlayerRanks( CUtlVector< ScoreboardPlayer_t > &players )
+{
+	for ( int i = 0; i < players.Count(); i++ )
+	{
+		players[i].m_iRank = ( i > 0 && players[i].m_iScore == players[i - 1].m_iScore ) ? players[i - 1].m_iRank : ( i + 1 );
+	}
+}
+
 void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 {
 	m_Players.RemoveAll();
@@ -836,47 +823,30 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		g_pVGuiLocalize->ConvertANSIToUnicode( szName, player.m_wszName, sizeof( player.m_wszName ) );
 	}
 
-	if ( m_Players.Count() > 1 )
-		m_Players.Sort( ScoreboardPlayerSortFunc );
-
-	for ( int i = 0; i < m_Players.Count(); i++ )
-	{
-		if ( i > 0 && m_Players[i].m_iScore == m_Players[i - 1].m_iScore )
-			m_Players[i].m_iRank = m_Players[i - 1].m_iRank;
-		else
-			m_Players[i].m_iRank = i + 1;
-	}
+	m_Players.Sort( ScoreboardPlayerSortFunc );
+	AssignPlayerRanks( m_Players );
 
 	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 	{
 		int iLocalTeam = pLocalPlayer ? pLocalPlayer->GetTeamNumber() : 0;
 		int iHEVScore = gr->GetTeamScore( TEAM_HEV );
 		int iHECUScore = gr->GetTeamScore( TEAM_HECU );
-		bool bHECUFirst = iHEVScore < iHECUScore || ( iLocalTeam == TEAM_HECU && iHEVScore == iHECUScore );
-		if ( bHECUFirst )
-		{
-			m_iTeamOrder[0] = TEAM_HECU;
-			m_iTeamOrder[1] = TEAM_HEV;
-		}
-		else
-		{
-			m_iTeamOrder[0] = TEAM_HEV;
-			m_iTeamOrder[1] = TEAM_HECU;
-		}
+		bool bHECUFirst = ( iHEVScore < iHECUScore ) || ( iHEVScore == iHECUScore && iLocalTeam == TEAM_HECU );
+		m_iTeamOrder[0] = bHECUFirst ? TEAM_HECU : TEAM_HEV;
+		m_iTeamOrder[1] = bHECUFirst ? TEAM_HEV : TEAM_HECU;
 		m_iNumTeamSections = 2;
 	}
 }
 
 void CBlackMesaScoreboardDialog::DrawAvatar( int iPlayerIndex, int x, int y, int size, float flAlpha )
 {
-	if ( !steamapicontext || !steamapicontext->SteamUtils() )
+	if ( !steamapicontext )
+		return;
+	if ( !steamapicontext->SteamUtils() )
 		return;
 
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) )
-		return;
-
-	if ( !pi.friendsID )
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
 		return;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
@@ -931,7 +901,8 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 	int right = wide - BmsUI_YRes( 16 );
 	if ( pPlayer->m_bLocalPlayer )
 	{
-		surface()->DrawSetColor( BmsUI_FadeColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 45 ) ) );
+		Color clrRow( clrTeam.r(), clrTeam.g(), clrTeam.b(), 45 );
+		surface()->DrawSetColor( BmsUI_FadeColor( clrRow ) );
 		surface()->DrawFilledRect( left, y, right, y + rowTall );
 	}
 	else if ( iRow % 2 == 1 && !BmsUI_IsFading() )
@@ -959,25 +930,33 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 	}
 
 	int avatarSize = BmsUI_YRes( 24 );
-	DrawAvatar( pPlayer->m_iIndex, cols.m_iAvatar + ( BmsUI_YRes( 38 ) - avatarSize ) / 2, y + ( rowTall - avatarSize ) / 2, avatarSize, flAlpha );
+	int avatarX = cols.m_iAvatar + ( BmsUI_YRes( 38 ) - avatarSize ) / 2;
+	int avatarY = y + ( rowTall - avatarSize ) / 2;
+	DrawAvatar( pPlayer->m_iIndex, avatarX, avatarY, avatarSize, flAlpha );
 
 	int iconSize = BmsUI_YRes( 20 );
 	int iconGap = BmsUI_YRes( 6 );
 	int iconStride = iconSize + iconGap;
 	int nIcons = pPlayer->m_bDeveloper + ( pPlayer->m_iStatusIcon != -1 );
+	int iconSpace = nIcons * iconStride;
 
 	wchar_t szName[36];
 	V_wcsncpy( szName, pPlayer->m_wszName, sizeof( szName ) );
-	int maxWide = cols.m_iNameEnd - cols.m_iName - nIcons * iconStride;
+	int maxWide = cols.m_iNameEnd - cols.m_iName - iconSpace;
 	TruncateScoreboardText( m_hRowFont, szName, ARRAYSIZE( szName ), maxWide );
 
 	Color clrName;
-	if ( bTeams )
-		clrName = clrTeam;
-	else if ( pPlayer->m_bLocalPlayer )
-		clrName = s_clrHighlight;
+	if ( !bTeams )
+	{
+		if ( !pPlayer->m_bLocalPlayer )
+			clrName = s_clrText;
+		else
+			clrName = s_clrHighlight;
+	}
 	else
-		clrName = s_clrText;
+	{
+		clrName = clrTeam;
+	}
 	DrawScoreboardText( m_hRowFont, cols.m_iName, textY, Color( clrName.r(), clrName.g(), clrName.b(), clrName.a() * flAlpha ), szName );
 
 	int iconX = cols.m_iName + BmsUI_GetTextWide( m_hRowFont, szName ) + iconGap;
@@ -1015,8 +994,6 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 
 	return rowTall;
 }
-
-static inline int CheckPthNeg( bool b ) { return b ? 0 : -1; }
 
 int CBlackMesaScoreboardDialog::PaintRows( bool bPaint, int wide )
 {
