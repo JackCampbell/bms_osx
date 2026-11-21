@@ -1646,6 +1646,7 @@ void ExportDirectLightsToWorldLights()
 		// FIXME: why does vrad want 0 to 255 and not 0 to 1??
 		VectorScale( dl->light.intensity, (1.0 / 255.0), wl->intensity );
 		VectorCopy( dl->light.normal, wl->normal );
+		VectorCopy( dl->light.shadow_cast_offset, wl->shadow_cast_offset );
 		wl->stopdot	= dl->light.stopdot;
 		wl->stopdot2 = dl->light.stopdot2;
 		wl->exponent = dl->light.exponent;
@@ -1653,7 +1654,7 @@ void ExportDirectLightsToWorldLights()
 		wl->constant_attn = dl->light.constant_attn;
 		wl->linear_attn = dl->light.linear_attn;
 		wl->quadratic_attn = dl->light.quadratic_attn;
-		wl->flags = 0;
+		wl->flags = dl->light.flags;
 	}
 }
 
@@ -2641,7 +2642,7 @@ static void ResampleLightAt4Points( SSE_SampleInfo_t& info, int lightStyleIndex,
 bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits )
 {
 	FourVectors edge, toPt, cross, testCross, p0, p1;
-	fltx4 invalidMask;
+	fltx4 invalidMask = Four_Zeros;
 
 	//
 	// get the first normal to test
@@ -2653,7 +2654,10 @@ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits
 	edge = p1;
 	edge -= p0;
 	testCross = edge ^ toPt;
-	testCross.VectorNormalizeFast();
+	{
+		fltx4 mag_sq = testCross * testCross;
+		testCross *= ReciprocalSqrtEstSIMD( OrSIMD( mag_sq, AndSIMD( CmpEqSIMD( mag_sq, Four_Zeros ), Four_Epsilons ) ) );
+	}
 
 	for( int ndxPt = 1; ndxPt < w->numpoints; ndxPt++ )
 	{
@@ -2664,7 +2668,10 @@ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits
 		edge = p1;
 		edge -= p0;
 		cross = edge ^ toPt;
-		cross.VectorNormalizeFast();
+		{
+			fltx4 mag_sq = cross * cross;
+			cross *= ReciprocalSqrtEstSIMD( OrSIMD( mag_sq, AndSIMD( CmpEqSIMD( mag_sq, Four_Zeros ), Four_Epsilons ) ) );
+		}
 
 		fltx4 dot = cross * testCross;
 		invalidMask = OrSIMD( invalidMask, CmpLtSIMD( dot, Four_Zeros ) );

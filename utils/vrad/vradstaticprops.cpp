@@ -527,7 +527,7 @@ bool LoadVTXFile( char const* pModelName, const studiohdr_t *pStudioHdr, CUtlBuf
 
 	// construct filename
 	Q_StripExtension( pModelName, filename, sizeof( filename ) );
-	strcat( filename, ".dx80.vtx" );
+	strcat( filename, ".dx90.vtx" );
 
 	if ( !LoadFile( filename, buf ) )
 	{
@@ -659,10 +659,10 @@ public:
 		IVTFTexture *pTex = CreateVTFTexture();
 		if (!pTex->Unserialize( buf ))
 			return NULL;
-		Msg("Loaded alpha texture %s\n", szPath );
 		unsigned char *pSrcImage = pTex->ImageData( 0, 0, 0, 0, 0, 0 );
 		int iWidth = pTex->Width();
 		int iHeight = pTex->Height();
+		Msg("Loaded alpha texture: %s [%dx%d]\n", szPath, iWidth, iHeight );
 		ImageFormat dstFormat = IMAGE_FORMAT_RGBA8888;
 		ImageFormat srcFormat = pTex->Format();
 		*pClampU = (pTex->Flags() & TEXTUREFLAGS_CLAMPS) ? true : false;
