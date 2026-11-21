@@ -1402,6 +1402,9 @@ void RichText::RecalculateLineBreaks()
 			hasWord = false;
 		}
 
+#ifdef _WIN32
+		flLineWidthSoFar += surface()->GetCharacterWidth( font, ch );
+#else
 		float w = 0;
 		wchar_t wchBefore = 0;
 		wchar_t wchAfter = 0;
@@ -1414,6 +1417,8 @@ void RichText::RecalculateLineBreaks()
 		float flabcA;
 		surface()->GetKernedCharWidth( font, ch, wchBefore, wchAfter, w, flabcA );
 		flLineWidthSoFar += w;
+#endif
+#line 1417
 	
 		// See if we've exceeded the width we have available, with 
 		if ( floor(flLineWidthSoFar + 0.6) + x > wide )
@@ -2296,10 +2301,11 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	{
 #ifdef _MSC_VER
 		startLine = m_LineBreaks.Count() - 1;
+		lineBreakIndexIndex = startLine;
 		if ( startLine < 0 )
 		{
 			lineBreakIndexIndex = 0;
-			return startIndex;
+			goto done_start_index;
 		}
 #else
 		startLine = m_LineBreaks.Count() > 0 ? m_LineBreaks.Count() - 1 : 0;
@@ -2312,6 +2318,9 @@ int RichText::GetStartDrawIndex(int &lineBreakIndexIndex)
 	{
 		startIndex = m_LineBreaks[startLine - 1];
 	}
+#ifdef _MSC_VER
+done_start_index:
+#endif
 	
 	return startIndex;
 }

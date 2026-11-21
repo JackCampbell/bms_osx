@@ -87,6 +87,13 @@ private:
 
 public:
 	ITexture *GetTextureValue( void );
+#ifdef _MSC_VER
+	void *GetShareableHandle();
+#else
+	unsigned int GetShareableHandle();
+#endif
+	uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
+	uint32 LoadShareableTextureLock();
 
 private:
 	enum
@@ -122,7 +129,11 @@ public:
 	// Create, destroy textures
 	int	CreateTexture( bool procedural = false, bool bShareable = false );
 	int CreateTextureByTexture( ITexture *pTexture, bool procedural = true, bool bShareable = false ) OVERRIDE;
+#ifdef _MSC_VER
 	void *GetShareableHandle( int id );
+#else
+	unsigned int GetShareableHandle( int id );
+#endif
 	uint32 CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired );
 	uint32 LoadShareableTextureLock( int id );
 	void DestroyTexture( int id );
@@ -798,16 +809,49 @@ int CTextureDictionary::CreateTextureByTexture( ITexture *pTexture, bool procedu
 	return idx;
 }
 
+#ifdef _MSC_VER
+void *CMatSystemTexture::GetShareableHandle()
+{
+	void *pHandle = NULL;
+	ITexture *pTexture = GetTextureValue();
+	if ( pTexture )
+	{
+		pHandle = pTexture->GetShareableHandle();
+	}
+	return pHandle;
+}
+
+uint32 CMatSystemTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+{
+	uint32 nResult = 0;
+	ITexture *pTexture = GetTextureValue();
+	if ( pTexture )
+	{
+		nResult = pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired );
+	}
+	return nResult;
+}
+
+uint32 CMatSystemTexture::LoadShareableTextureLock()
+{
+	uint32 nResult = 0;
+	ITexture *pTexture = GetTextureValue();
+	if ( pTexture )
+	{
+		nResult = pTexture->LoadShareableTextureLock();
+	}
+	return nResult;
+}
+
 void *CTextureDictionary::GetShareableHandle( int id )
 {
 	void *pHandle = NULL;
-	if ( m_Textures.Count() > 1 && id != INVALID_TEXTURE_ID )
+	if ( m_Textures.Count() <= 1 )
+		return NULL;
+
+	if ( id != INVALID_TEXTURE_ID )
 	{
-		ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
-		if ( pTexture )
-		{
-			pHandle = pTexture->GetShareableHandle();
-		}
+		pHandle = m_Textures[ (unsigned short)id ].GetShareableHandle();
 	}
 	return pHandle;
 }
@@ -815,13 +859,12 @@ void *CTextureDictionary::GetShareableHandle( int id )
 uint32 CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
 {
 	uint32 nResult = 0;
-	if ( m_Textures.Count() > 1 && id != INVALID_TEXTURE_ID )
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
 	{
-		ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
-		if ( pTexture )
-		{
-			nResult = pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired );
-		}
+		nResult = m_Textures[ (unsigned short)id ].CompareExchangeShareableTextureLock( nExpected, nDesired );
 	}
 	return nResult;
 }
@@ -829,16 +872,73 @@ uint32 CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 n
 uint32 CTextureDictionary::LoadShareableTextureLock( int id )
 {
 	uint32 nResult = 0;
-	if ( m_Textures.Count() > 1 && id != INVALID_TEXTURE_ID )
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
 	{
-		ITexture *pTexture = m_Textures[ (unsigned short)id ].GetTextureValue();
-		if ( pTexture )
-		{
-			nResult = pTexture->LoadShareableTextureLock();
-		}
+		nResult = m_Textures[ (unsigned short)id ].LoadShareableTextureLock();
 	}
 	return nResult;
 }
+#else
+unsigned int CMatSystemTexture::GetShareableHandle()
+{
+	ITexture *pTexture = GetTextureValue();
+	if ( !pTexture )
+		return 0;
+	return (unsigned int)pTexture->GetShareableHandle();
+}
+
+uint32 CMatSystemTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
+{
+	ITexture *pTexture = GetTextureValue();
+	if ( !pTexture )
+		return 0;
+	return pTexture->CompareExchangeShareableTextureLock( nExpected, nDesired );
+}
+
+uint32 CMatSystemTexture::LoadShareableTextureLock()
+{
+	ITexture *pTexture = GetTextureValue();
+	if ( !pTexture )
+		return 0;
+	return pTexture->LoadShareableTextureLock();
+}
+
+unsigned int CTextureDictionary::GetShareableHandle( int id )
+{
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
+		return m_Textures[ (unsigned short)id ].GetShareableHandle();
+
+	return 0;
+}
+
+uint32 CTextureDictionary::CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired )
+{
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
+		return m_Textures[ (unsigned short)id ].CompareExchangeShareableTextureLock( nExpected, nDesired );
+
+	return 0;
+}
+
+uint32 CTextureDictionary::LoadShareableTextureLock( int id )
+{
+	if ( m_Textures.Count() <= 1 )
+		return 0;
+
+	if ( id != INVALID_TEXTURE_ID )
+		return m_Textures[ (unsigned short)id ].LoadShareableTextureLock();
+
+	return 0;
+}
+#endif
 
 void CTextureDictionary::DestroyTexture( int id )
 {
