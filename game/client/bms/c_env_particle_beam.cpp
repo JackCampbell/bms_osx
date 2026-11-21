@@ -80,12 +80,10 @@ void C_EnvParticleBeam::ClientThink()
 		}
 	}
 
-	m_vCurTarget.x = Lerp( 0.1f, m_vCurTarget.x, m_vTarget.x );
-	m_vCurTarget.y = Lerp( 0.1f, m_vCurTarget.y, m_vTarget.y );
-	m_vCurTarget.z = Lerp( 0.1f, m_vCurTarget.z, m_vTarget.z );
+	VectorLerp( m_vCurTarget, m_vTarget, 0.1f, m_vCurTarget );
 
 	Vector vecDir = m_vCurTarget - GetAbsOrigin();
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 	if ( vecDir.IsZero() )
 	{
 		AngleVectors( GetAbsAngles(), &vecDir, NULL, NULL );
@@ -103,7 +101,7 @@ void C_EnvParticleBeam::ClientThink()
 	m_pBeam->SetControlPoint( 0, tr.startpos );
 	m_pBeam->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
 
-	vecForward.Negate();
+	vecForward *= -1.0f;
 	VectorVectors( vecForward, vecRight, vecUp );
 	m_pBeam->SetControlPoint( 1, tr.endpos );
 	m_pBeam->SetControlPointOrientation( 1, vecForward, vecRight, vecUp );

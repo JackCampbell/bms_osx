@@ -46,10 +46,11 @@ MOVED = [
     # CDominationMarker::Init and Shutdown follow TU 2's CSteamID COMDATs: TU 3 constructs that
     # game system (bms-ccl-hud's boundaries.txt agrees).
     (2, 0x23fbb0, 0x23fcf0, 3),
-    # PrecacheHUDPostProcessingEffects::Cache and its neighbours are TU 206's (its static init
-    # registers that client effect, bms-ccl-hud); TU 204's own code ends with the render-targets
-    # constructor.
-    (204, 0x3a9e90, 0x3aa640, None),
+    # C_BlackMesaRootPanel and the dual VGUI root panel accessors (0x3a9e90..0x3aa530) belong to
+    # TU 205 (init_0205.cpp, replacing hl2/vgui_rootpanel_hl2.cpp); PrecacheHUDPostProcessingEffects
+    # and CBlackMesaViewRender::ResetCrossbowScope (0x3aa530..0x3aa640) belong to TU 206 (bms-ccl-hud).
+    (204, 0x3a9e90, 0x3aa530, 205),
+    (204, 0x3aa530, 0x3aa640, None),
     # CMusicTrackOperator::IsDone, the pitch-up operator's empty OnDone and the music manager's
     # Name() precede its Init: they open TU 240, not C_MusicTrack's TU.
     (239, 0x3d8a50, 0x3d8ab0, 240),

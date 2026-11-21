@@ -90,7 +90,8 @@ void C_BotAI::UpdateMovementAnimation()
 
 			QAngle angDir;
 			VectorAngles( vecDir, angDir );
-			SetPoseParameter( pStudioHdr, iMoveYaw, UTIL_AngleDiff( angDir.y, GetLocalAngles().y ) );
+			QAngle angLocal = GetLocalAngles();
+			SetPoseParameter( pStudioHdr, iMoveYaw, UTIL_AngleDiff( angDir.y, angLocal.y ) );
 		}
 	}
 
@@ -148,9 +149,9 @@ void C_BotAI::UpdateSequenceAnimation( bool bVisible )
 
 	if ( bVisible )
 	{
+		int nLine = 30;
 		if ( pStudioHdr && cl_showanimstate.GetInt() == entindex() )
 		{
-			int nLine = 30;
 			for ( int i = 0; i < pStudioHdr->GetNumPoseParameters(); i++ )
 			{
 				const mstudioposeparamdesc_t &pose = pStudioHdr->pPoseParameter( i );
@@ -190,20 +191,22 @@ void C_BotAI::UpdateSequenceAnimation( bool bVisible )
 
 	if ( !m_bSequenceChanged )
 	{
-		if ( !IsSequenceFinished() || SequenceLoops() )
-			return;
-
-		m_bSequenceChanged = true;
-		m_sequenceStartTime = gpGlobals->curtime;
-		ResetSequenceInfo();
-
-		if ( !m_bSequenceChanged )
-			return;
+		if ( IsSequenceFinished() && !SequenceLoops() )
+		{
+			m_bSequenceChanged = true;
+			m_sequenceStartTime = gpGlobals->curtime;
+			ResetSequenceInfo();
+		}
 	}
+
+	if ( !m_bSequenceChanged )
+		return;
 
 	m_bSequenceChanged = false;
 
-	float flElapsed = MAX( 0.0f, gpGlobals->curtime - m_sequenceStartTime );
+	float flElapsed = gpGlobals->curtime - m_sequenceStartTime;
+	if ( flElapsed < 0.0f )
+		flElapsed = 0.0f;
 	if ( gpGlobals->curtime > m_flLastUnknown80Time + 1.0f && gpGlobals->curtime < m_sequenceStartTime + 1.0f )
 	{
 		flElapsed = 0.0f;

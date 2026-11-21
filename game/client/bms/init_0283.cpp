@@ -540,92 +540,108 @@ wchar_t BmsUI_GetKeyGlyph( const char *pszKey )
 	return 0;
 }
 
+static const char *GetOriginButtonName( EInputActionOrigin origin )
+{
+	switch ( origin )
+	{
+	case k_EInputActionOrigin_Switch_A: return "A_BUTTON";
+	case k_EInputActionOrigin_Switch_B: return "B_BUTTON";
+	case k_EInputActionOrigin_Switch_X: return "X_BUTTON";
+	case k_EInputActionOrigin_Switch_Y: return "Y_BUTTON";
+	default: break;
+	}
+
+	EInputActionOrigin xboxOrigin = origin;
+	if ( origin < k_EInputActionOrigin_XBoxOne_A || origin > k_EInputActionOrigin_XBoxOne_Reserved10 )
+	{
+		ISteamInput *pSteamInput = SteamInput();
+		xboxOrigin = pSteamInput ? pSteamInput->TranslateActionOrigin( k_ESteamInputType_XBoxOneController, origin ) : k_EInputActionOrigin_None;
+	}
+
+	switch ( xboxOrigin )
+	{
+	case k_EInputActionOrigin_XBoxOne_A:					return "A_BUTTON";
+	case k_EInputActionOrigin_XBoxOne_B:					return "B_BUTTON";
+	case k_EInputActionOrigin_XBoxOne_X:					return "X_BUTTON";
+	case k_EInputActionOrigin_XBoxOne_Y:					return "Y_BUTTON";
+	case k_EInputActionOrigin_XBoxOne_LeftBumper:			return "L_SHOULDER";
+	case k_EInputActionOrigin_XBoxOne_RightBumper:			return "R_SHOULDER";
+	case k_EInputActionOrigin_XBoxOne_Menu:					return "START";
+	case k_EInputActionOrigin_XBoxOne_View:					return "BACK";
+	case k_EInputActionOrigin_XBoxOne_LeftTrigger_Pull:
+	case k_EInputActionOrigin_XBoxOne_LeftTrigger_Click:	return "L_TRIGGER";
+	case k_EInputActionOrigin_XBoxOne_RightTrigger_Pull:
+	case k_EInputActionOrigin_XBoxOne_RightTrigger_Click:	return "R_TRIGGER";
+	case k_EInputActionOrigin_XBoxOne_LeftStick_Move:		return "LSTICK";
+	case k_EInputActionOrigin_XBoxOne_LeftStick_Click:		return "STICK1";
+	case k_EInputActionOrigin_XBoxOne_LeftStick_DPadNorth:	return "S1_UP";
+	case k_EInputActionOrigin_XBoxOne_LeftStick_DPadSouth:	return "S1_DOWN";
+	case k_EInputActionOrigin_XBoxOne_LeftStick_DPadWest:	return "S1_LEFT";
+	case k_EInputActionOrigin_XBoxOne_LeftStick_DPadEast:	return "S1_RIGHT";
+	case k_EInputActionOrigin_XBoxOne_RightStick_Move:		return "RSTICK";
+	case k_EInputActionOrigin_XBoxOne_RightStick_Click:		return "STICK2";
+	case k_EInputActionOrigin_XBoxOne_RightStick_DPadNorth:	return "S2_UP";
+	case k_EInputActionOrigin_XBoxOne_RightStick_DPadSouth:	return "S2_DOWN";
+	case k_EInputActionOrigin_XBoxOne_RightStick_DPadWest:	return "S2_LEFT";
+	case k_EInputActionOrigin_XBoxOne_RightStick_DPadEast:	return "S2_RIGHT";
+	case k_EInputActionOrigin_XBoxOne_DPad_North:			return "POV_UP";
+	case k_EInputActionOrigin_XBoxOne_DPad_South:			return "POV_DOWN";
+	case k_EInputActionOrigin_XBoxOne_DPad_West:			return "POV_LEFT";
+	case k_EInputActionOrigin_XBoxOne_DPad_East:			return "POV_RIGHT";
+	case k_EInputActionOrigin_XBoxOne_DPad_Move:			return "DPAD";
+	default:
+		return NULL;
+	}
+}
+
+static int GetControllerFamily( EInputActionOrigin origin )
+{
+	if ( origin >= BMS_INPUT_ORIGIN_STEAMDECK_FIRST )
+		return 4;
+	if ( origin >= k_EInputActionOrigin_PS5_X )
+		return 2;
+	if ( origin >= k_EInputActionOrigin_Switch_A )
+		return 3;
+	if ( origin >= k_EInputActionOrigin_PS4_X && origin < k_EInputActionOrigin_XBoxOne_A )
+		return 1;
+	return 0;
+}
+
+static wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
+{
+	wchar_t nGlyph = 0;
+	switch ( nFamily )
+	{
+	case 1:
+		nGlyph = FindGlyph( s_PSGlyphs, pszName );
+		break;
+	case 2:
+		nGlyph = FindGlyph( s_PS5Glyphs, pszName );
+		if ( !nGlyph )
+			nGlyph = FindGlyph( s_PSGlyphs, pszName );
+		break;
+	case 3:
+		nGlyph = FindGlyph( s_SwitchGlyphs, pszName );
+		break;
+	case 4:
+		nGlyph = FindGlyph( s_SteamDeckGlyphs, pszName );
+		break;
+	default:
+		break;
+	}
+	if ( !nGlyph )
+		nGlyph = FindGlyph( s_XboxGlyphs, pszName );
+	return nGlyph;
+}
+
 wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin )
 {
 	if ( origin == k_EInputActionOrigin_None )
 		return 0;
 
-	const char *pszName;
-	switch ( origin )
-	{
-	case k_EInputActionOrigin_Switch_A:
-		pszName = "A_BUTTON";
-		break;
-	case k_EInputActionOrigin_Switch_B:
-		pszName = "B_BUTTON";
-		break;
-	case k_EInputActionOrigin_Switch_X:
-		pszName = "X_BUTTON";
-		break;
-	case k_EInputActionOrigin_Switch_Y:
-		pszName = "Y_BUTTON";
-		break;
-	default:
-		{
-			EInputActionOrigin xboxOrigin = origin;
-			if ( origin < k_EInputActionOrigin_XBoxOne_A || origin > k_EInputActionOrigin_XBoxOne_Reserved10 )
-			{
-				ISteamInput *pSteamInput = SteamInput();
-				if ( !pSteamInput )
-					return 0;
-				xboxOrigin = pSteamInput->TranslateActionOrigin( k_ESteamInputType_XBoxOneController, origin );
-			}
+	const char *pszName = GetOriginButtonName( origin );
+	if ( !pszName )
+		return 0;
 
-			switch ( xboxOrigin )
-			{
-			case k_EInputActionOrigin_XBoxOne_A:				pszName = "A_BUTTON"; break;
-			case k_EInputActionOrigin_XBoxOne_B:				pszName = "B_BUTTON"; break;
-			case k_EInputActionOrigin_XBoxOne_X:				pszName = "X_BUTTON"; break;
-			case k_EInputActionOrigin_XBoxOne_Y:				pszName = "Y_BUTTON"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftBumper:		pszName = "L_SHOULDER"; break;
-			case k_EInputActionOrigin_XBoxOne_RightBumper:		pszName = "R_SHOULDER"; break;
-			case k_EInputActionOrigin_XBoxOne_Menu:				pszName = "START"; break;
-			case k_EInputActionOrigin_XBoxOne_View:				pszName = "BACK"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftTrigger_Pull:
-			case k_EInputActionOrigin_XBoxOne_LeftTrigger_Click:	pszName = "L_TRIGGER"; break;
-			case k_EInputActionOrigin_XBoxOne_RightTrigger_Pull:
-			case k_EInputActionOrigin_XBoxOne_RightTrigger_Click:	pszName = "R_TRIGGER"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftStick_Move:	pszName = "LSTICK"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftStick_Click:	pszName = "STICK1"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftStick_DPadNorth:	pszName = "S1_UP"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftStick_DPadSouth:	pszName = "S1_DOWN"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftStick_DPadWest:	pszName = "S1_LEFT"; break;
-			case k_EInputActionOrigin_XBoxOne_LeftStick_DPadEast:	pszName = "S1_RIGHT"; break;
-			case k_EInputActionOrigin_XBoxOne_RightStick_Move:	pszName = "RSTICK"; break;
-			case k_EInputActionOrigin_XBoxOne_RightStick_Click:	pszName = "STICK2"; break;
-			case k_EInputActionOrigin_XBoxOne_RightStick_DPadNorth:	pszName = "S2_UP"; break;
-			case k_EInputActionOrigin_XBoxOne_RightStick_DPadSouth:	pszName = "S2_DOWN"; break;
-			case k_EInputActionOrigin_XBoxOne_RightStick_DPadWest:	pszName = "S2_LEFT"; break;
-			case k_EInputActionOrigin_XBoxOne_RightStick_DPadEast:	pszName = "S2_RIGHT"; break;
-			case k_EInputActionOrigin_XBoxOne_DPad_North:		pszName = "POV_UP"; break;
-			case k_EInputActionOrigin_XBoxOne_DPad_South:		pszName = "POV_DOWN"; break;
-			case k_EInputActionOrigin_XBoxOne_DPad_West:		pszName = "POV_LEFT"; break;
-			case k_EInputActionOrigin_XBoxOne_DPad_East:		pszName = "POV_RIGHT"; break;
-			case k_EInputActionOrigin_XBoxOne_DPad_Move:		pszName = "DPAD"; break;
-			default:
-				return 0;
-			}
-		}
-		break;
-	}
-
-	wchar_t nGlyph = 0;
-	if ( origin >= BMS_INPUT_ORIGIN_STEAMDECK_FIRST )
-		nGlyph = FindGlyph( s_SteamDeckGlyphs, pszName );
-	else if ( origin >= k_EInputActionOrigin_PS5_X )
-	{
-		nGlyph = FindGlyph( s_PS5Glyphs, pszName );
-		if ( nGlyph )
-			return nGlyph;
-		nGlyph = FindGlyph( s_PSGlyphs, pszName );
-	}
-	else if ( origin >= k_EInputActionOrigin_Switch_A )
-		nGlyph = FindGlyph( s_SwitchGlyphs, pszName );
-	else if ( origin >= k_EInputActionOrigin_PS4_X && origin < k_EInputActionOrigin_XBoxOne_A )
-		nGlyph = FindGlyph( s_PSGlyphs, pszName );
-
-	if ( !nGlyph )
-		nGlyph = FindGlyph( s_XboxGlyphs, pszName );
-
-	return nGlyph;
+	return FindGlyphForFamily( GetControllerFamily( origin ), pszName );
 }
