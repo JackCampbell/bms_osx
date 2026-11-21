@@ -153,13 +153,13 @@ void C_DynamicLight::ClientThink(void)
 		// Deal with the model light
  		if ( !m_pDynamicLight && !m_pDynamicSpotLight )
 		{
-			if ( m_OuterAngle > 0 )
+			if ( m_OuterAngle <= 0.0f )
 			{
-				m_pDynamicSpotLight = g_NewRenderer.CreateCodeSpotLight( 1 );
+				m_pDynamicLight = g_NewRenderer.CreateCodePointLight( 1 );
 			}
 			else
 			{
-				m_pDynamicLight = g_NewRenderer.CreateCodePointLight( 1 );
+				m_pDynamicSpotLight = g_NewRenderer.CreateCodeSpotLight( 1 );
 			}
 
 			if ( m_pDynamicLight )
@@ -178,9 +178,18 @@ void C_DynamicLight::ClientThink(void)
 			m_pDynamicLight->m_nUnknown34[1] = 2;
 			CodeLightStyle( m_pDynamicLight ) = m_LightStyle;
 			m_pDynamicLight->m_flRange = m_Radius;
+#ifdef _MSC_VER
+			float flR = GammaToLinearFullRange( m_clrRender->r / 255.0f );
+			m_pDynamicLight->m_vecColor.x = flR;
+			float flG = GammaToLinearFullRange( m_clrRender->g / 255.0f );
+			m_pDynamicLight->m_vecColor.y = flG;
+			float flB = GammaToLinearFullRange( m_clrRender->b / 255.0f );
+			m_pDynamicLight->m_vecColor.z = flB;
+#else
 			m_pDynamicLight->m_vecColor.x = GammaToLinearFullRange( (uint32)m_clrRender->r / 255.0f );
 			m_pDynamicLight->m_vecColor.y = GammaToLinearFullRange( (uint32)m_clrRender->g / 255.0f );
 			m_pDynamicLight->m_vecColor.z = GammaToLinearFullRange( (uint32)m_clrRender->b / 255.0f );
+#endif
 			m_pDynamicLight->m_flMaxDist = powf( 2.0f, m_Exponent + 2.0f );
 			CodeLightSetOrigin( m_pDynamicLight, GetAbsOrigin() );
 		}
@@ -191,9 +200,18 @@ void C_DynamicLight::ClientThink(void)
 			CodeSpotLightUnknown60( m_pDynamicSpotLight ) = 2;
 			CodeSpotLightStyle( m_pDynamicSpotLight ) = m_LightStyle;
 			CodeSpotLightRange( m_pDynamicSpotLight ) = m_Radius;
+#ifdef _MSC_VER
+			float flR = GammaToLinearFullRange( m_clrRender->r / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).x = flR;
+			float flG = GammaToLinearFullRange( m_clrRender->g / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).y = flG;
+			float flB = GammaToLinearFullRange( m_clrRender->b / 255.0f );
+			CodeSpotLightColor( m_pDynamicSpotLight ).z = flB;
+#else
 			CodeSpotLightColor( m_pDynamicSpotLight ).x = GammaToLinearFullRange( (uint32)m_clrRender->r / 255.0f );
 			CodeSpotLightColor( m_pDynamicSpotLight ).y = GammaToLinearFullRange( (uint32)m_clrRender->g / 255.0f );
 			CodeSpotLightColor( m_pDynamicSpotLight ).z = GammaToLinearFullRange( (uint32)m_clrRender->b / 255.0f );
+#endif
 			CodeSpotLightIntensity( m_pDynamicSpotLight ) = powf( 2.0f, m_Exponent + 2.0f );
 			CodeSpotLightSetOriginAngles( m_pDynamicSpotLight, GetAbsOrigin(), CodeLightForwardToAngles( forward ) );
 			CodeSpotLightUnknown4c( m_pDynamicSpotLight ) = m_OuterAngle;
@@ -260,9 +278,15 @@ void C_DynamicLight::ClientThink(void)
 				m_pSpotlightEnd->m_nUnknown34[1] = 2;
 				CodeLightStyle( m_pSpotlightEnd ) = m_LightStyle;
 				m_pSpotlightEnd->m_flRange = m_SpotRadius;
+#ifdef _MSC_VER
+				m_pSpotlightEnd->m_vecColor.x = GammaToLinearFullRange( ( m_clrRender->r * falloff ) / 255.0f );
+				m_pSpotlightEnd->m_vecColor.y = GammaToLinearFullRange( ( m_clrRender->g * falloff ) / 255.0f );
+				m_pSpotlightEnd->m_vecColor.z = GammaToLinearFullRange( ( m_clrRender->b * falloff ) / 255.0f );
+#else
 				m_pSpotlightEnd->m_vecColor.x = GammaToLinearFullRange( ( (uint32)m_clrRender->r / 255.0f ) * falloff );
 				m_pSpotlightEnd->m_vecColor.y = GammaToLinearFullRange( ( (uint32)m_clrRender->g / 255.0f ) * falloff );
 				m_pSpotlightEnd->m_vecColor.z = GammaToLinearFullRange( ( (uint32)m_clrRender->b / 255.0f ) * falloff );
+#endif
 				m_pSpotlightEnd->m_flMaxDist = powf( 2.0f, m_Exponent + 2.0f );
 			}
 		}

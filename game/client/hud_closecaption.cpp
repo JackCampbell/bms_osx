@@ -1879,8 +1879,8 @@ void CHudCloseCaption::ReverseRightAlignedLines( CCloseCaptionItem *item )
 	extern void ReorderArabic( const wchar_t *pText, CUtlVector< wchar_t > &out );
 
 	CUtlVector< wchar_t > vecReordered;
-	int c = item->GetNumWorkUnits();
 	int i = 0;
+	int c = item->GetNumWorkUnits();
 	while ( i < c )
 	{
 		CCloseCaptionWorkUnit *wu0 = item->GetWorkUnit( i );

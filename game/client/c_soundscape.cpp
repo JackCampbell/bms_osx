@@ -742,7 +742,7 @@ void C_SoundscapeSystem::StartSubSoundscape( KeyValues *pSoundscape, subsoundsca
 		}
 		else if ( !Q_strcasecmp( pKey->GetName(), "fadetime" ) )
 		{
-			if ( params.recurseLevel <= 0 )
+			if ( params.recurseLevel < 1 )
 			{
 				ProcessSoundscapeFadetime( pKey, params );
 			}

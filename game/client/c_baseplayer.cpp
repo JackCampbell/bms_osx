@@ -1259,14 +1259,14 @@ void C_BasePlayer::UpdateFlashlight()
 	{
 		if ( !m_bFlashlightOn )
 		{
-			m_bFlashlightOn = true;
 			g_NewRenderer.m_SpotLight1068.m_bActive = true;
+			m_bFlashlightOn = true;
 		}
 	}
 	else if ( m_bFlashlightOn )
 	{
-		m_bFlashlightOn = false;
 		g_NewRenderer.m_SpotLight1068.m_bActive = false;
+		m_bFlashlightOn = false;
 	}
 
 	if ( pFlashlightPlayer && m_bFlashlightOn )

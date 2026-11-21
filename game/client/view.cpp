@@ -722,7 +722,7 @@ void CViewRender::SetUpViews()
 
 		if ( engine->IsLevelMainMenuBackground() )
 		{
-			view.fov = background_fov.GetFloat();
+			m_View.fov = background_fov.GetFloat();
 		}
 
 		// Even if the engine is paused need to override the view
@@ -853,11 +853,11 @@ void CViewRender::WriteSaveGameScreenshotOfSize( const char *pFilename, int widt
 	if ( !s_bTakingDeferredScreenshot )
 	{
 		V_strncpy( s_DeferredScreenshot.szFilename, pFilename, sizeof( s_DeferredScreenshot.szFilename ) );
-		s_DeferredScreenshot.bPending = true;
 		s_DeferredScreenshot.nWidth = width;
 		s_DeferredScreenshot.nHeight = height;
 		s_DeferredScreenshot.bCreatePowerOf2Padded = bCreatePowerOf2Padded;
 		s_DeferredScreenshot.bWriteVTF = bWriteVTF;
+		s_DeferredScreenshot.bPending = true;
 		return;
 	}
 
@@ -873,7 +873,7 @@ void CViewRender::WriteSaveGameScreenshotOfSize( const char *pFilename, int widt
 	pRenderContext->GetViewport( vx, vy, vw, vh );
 
 	unsigned char *pFullImage = NULL;
-	if ( vx != 0 || vy != 0 || vw <= 0 || vh <= 0 )
+	if ( vx != 0 || vy != 0 || vw < 1 || vh < 1 )
 	{
 		vx = 0;
 		vy = 0;
