@@ -141,7 +141,8 @@ void ChapterSelection::OnCommand( const char *command )
 	else if ( !V_stricmp( command, "PlayGame" ) )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
-		if ( sv_unlockedchapters.GetInt() < m_nCurrentChapter || m_nCurrentChapter < 0 )
+		int nUnlocked = sv_unlockedchapters.GetInt();
+		if ( m_nCurrentChapter < 0 || nUnlocked < m_nCurrentChapter )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -189,13 +190,13 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 		wchar_t wszTitle[512];
 		const char *pszTitle = chapter.m_DisplayName.Get();
 		const wchar_t *pwszTitle = L"";
-		if ( !pszTitle || ( pszTitle[0] == '#' && ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) != NULL ) )
+		if ( pszTitle && ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL ) )
 		{
-			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
+			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, sizeof( wszTitle ) );
 		}
 		else
 		{
-			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, sizeof( wszTitle ) );
+			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
 		}
 
 		surface()->DrawSetTextFont( m_hTitleFont );

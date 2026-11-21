@@ -65,7 +65,7 @@ struct ChapterContext_t
 	int m_nChapterNum;
 };
 
-static ChapterContext_t g_ChapterContextNames[] =
+ChapterContext_t g_ChapterContextNames[] =
 {
 	{ "bm_c0a0a", 1 },
 	{ "bm_c0a0b", 1 },
@@ -323,7 +323,15 @@ CBlackMesaBaseFrame *CBlackMesaBasePanel::CreateWindow( WINDOW_TYPE wt )
 {
 	if ( !m_Frames[wt].Get() )
 	{
-		WINDOW_PRIORITY ePriority = ( wt == WT_GENERICCONFIRMATION ) ? WPRI_MESSAGE : WPRI_NORMAL;
+		WINDOW_PRIORITY ePriority = WPRI_NORMAL;
+		switch ( wt )
+		{
+		case WT_GENERICCONFIRMATION:
+			ePriority = WPRI_MESSAGE;
+			break;
+		default:
+			break;
+		}
 
 		switch ( wt )
 		{
@@ -339,12 +347,12 @@ CBlackMesaBaseFrame *CBlackMesaBasePanel::CreateWindow( WINDOW_TYPE wt )
 			m_Frames[wt] = new NewGame( this, "NewGame", wt, ePriority );
 			break;
 
-		case WT_LOADGAME:
-			m_Frames[wt] = new LoadSaveGame( this, "LoadGame", wt, ePriority );
-			break;
-
 		case WT_SAVEGAME:
 			m_Frames[wt] = new LoadSaveGame( this, "SaveGame", wt, ePriority );
+			break;
+
+		case WT_LOADGAME:
+			m_Frames[wt] = new LoadSaveGame( this, "LoadGame", wt, ePriority );
 			break;
 
 		case WT_GAMEOPTIONS:
@@ -367,19 +375,24 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 {
 	CAutoPushPop< bool > auto_m_bClosingAllWindows( m_bClosingAllWindows, true );
 
-	for (int i = 0; i < WT_WINDOW_COUNT; ++i)
+	for ( int i = 0; i < WT_WINDOW_COUNT; ++i )
 	{
 		CBlackMesaBaseFrame *pFrame = m_Frames[i].Get();
-		if ( !pFrame )
-			continue;
-
-		int nPriority = pFrame->GetWindowPriority();
-
-		if ( nPriority == WPRI_LOADINGPLAQUE && !(ePolicy & CLOSE_POLICY_EVEN_LOADING) )
-			continue;
-
-		if ( nPriority != WPRI_MESSAGE || (ePolicy & CLOSE_POLICY_EVEN_MSGS) )
+		if ( pFrame )
 		{
+			int nPriority = pFrame->GetWindowPriority();
+			switch ( nPriority )
+			{
+			case WPRI_LOADINGPLAQUE:
+				if ( !( ePolicy & CLOSE_POLICY_EVEN_LOADING ) )
+					continue;
+				break;
+			case WPRI_MESSAGE:
+				if ( !( ePolicy & CLOSE_POLICY_EVEN_MSGS ) )
+					continue;
+				break;
+			}
+
 			pFrame->Close();
 			m_Frames[i] = NULL;
 			m_ActiveWindow[ nPriority ] = WT_NONE;
@@ -430,14 +443,14 @@ void CBlackMesaBasePanel::SetActiveWindow( CBlackMesaBaseFrame * frame )
 	
 	m_ActiveWindow[ frame->GetWindowPriority() ] = frame->GetWindowType();
 
-	if ( GetActiveWindowPriority() > frame->GetWindowPriority() )
+	if ( GetActiveWindowPriority() <= frame->GetWindowPriority() )
 	{
-		CBlackMesaBaseFrame *pOther = m_Frames[ GetActiveWindowType() ].Get();
-		NOTE_UNUSED( pOther );
+		frame->OnOpen();
 	}
 	else
 	{
-		frame->OnOpen();
+		CBlackMesaBaseFrame *pOther = m_Frames[ GetActiveWindowType() ].Get();
+		NOTE_UNUSED( pOther );
 	}
 }
 
@@ -707,9 +720,11 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
+	const char *pszStyleName = "Standard";
 	for ( int i = 0; i < BORDER_STYLE_COUNT; i++ )
 	{
-		const char *pszStyleName = ( i == BORDER_INNER ) ? "Inner" : "Standard";
+		if ( i == BORDER_INNER )
+			pszStyleName = "Inner";
 		m_BorderStyles[i].m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleName ), 0 );
@@ -776,38 +791,45 @@ bool CBlackMesaBasePanel::StartBackgroundMusic()
 	if ( IsBackgroundMusicPlaying() )
 		return true;
 
-	if ( m_MenuMusicName.IsEmpty() )
-		return false;
+	if ( !m_MenuMusicName.IsEmpty() )
+	{
+		if ( m_nMenuMusicGuid )
+		{
+			enginesound->StopSoundByGuid( m_nMenuMusicGuid );
+			m_nMenuMusicGuid = 0;
+		}
 
-	ReleaseBackgroundMusic();
+		m_nMenuMusicGuid = enginesound->EmitAmbientSound( CFmtStr( "*#%s", m_MenuMusicName.Get() ), 0.0f, 100, 0, 0.0f );
+		if ( m_nMenuMusicGuid )
+			return true;
 
-	m_nMenuMusicGuid = enginesound->EmitAmbientSound( CFmtStr( "*#%s", m_MenuMusicName.Get() ), 0.0f, 100, 0, 0.0f );
-	if ( m_nMenuMusicGuid )
-		return true;
+		m_MenuMusicName = "";
+	}
 
-	m_MenuMusicName = "";
 	return false;
 }
 
 //=============================================================================
 void CBlackMesaBasePanel::UpdateBackgroundMusic()
 {
-	if ( !IsBackgroundMusicPlaying() )
+	if ( IsBackgroundMusicPlaying() )
 	{
-		if ( StartBackgroundMusic() )
+		if ( m_flMenuMusicFadeTime == 0.0f )
+			return;
+
+		float flFrac = RemapValClamped( Plat_FloatTime(), m_flMenuMusicFadeTime, m_flMenuMusicFadeTime + BACKGROUND_MUSIC_DUCK, 0.0f, 1.0f );
+		UpdateBackgroundMusicVolume( flFrac );
+
+		if ( flFrac >= 1.0f )
 		{
-			m_flMenuMusicFadeTime = Plat_FloatTime() + BACKGROUND_MUSIC_DUCK;
+			m_flMenuMusicFadeTime = 0.0f;
 		}
-		return;
 	}
-
-	if ( m_flMenuMusicFadeTime == 0.0f )
-		return;
-
-	float flFrac = RemapValClamped( Plat_FloatTime(), m_flMenuMusicFadeTime, m_flMenuMusicFadeTime + BACKGROUND_MUSIC_DUCK, 0.0f, 1.0f );
-	UpdateBackgroundMusicVolume( flFrac );
-
-	if ( flFrac >= 1.0f )
+	else if ( StartBackgroundMusic() )
+	{
+		m_flMenuMusicFadeTime = Plat_FloatTime() + BACKGROUND_MUSIC_DUCK;
+	}
+	else
 	{
 		m_flMenuMusicFadeTime = 0.0f;
 	}
@@ -1004,8 +1026,7 @@ void CBlackMesaBasePanel::RunFrame()
 
 	if ( m_DelayActivation > 0 )
 	{
-		m_DelayActivation--;
-		if ( !m_bLevelLoading && !m_DelayActivation )
+		if ( --m_DelayActivation == 0 && !m_bLevelLoading )
 		{
 			OnGameUIActivated();
 		}
