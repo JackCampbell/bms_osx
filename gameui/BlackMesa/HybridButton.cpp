@@ -254,10 +254,13 @@ HybridButton::State HybridButton::GetCurrentState()
 //=============================================================================
 void HybridButton::Paint()
 {
+	State curState = GetCurrentState();
+	if ( curState == -1 )
+		return;
+
 	bool bPulse = false;
 	bool bDrawBlur = false;
-	bool bDrawText = true;
-	State curState = GetCurrentState();
+	bool bDrawText = false;
 	switch ( curState )
 	{
 	case Focus:
@@ -267,11 +270,11 @@ void HybridButton::Paint()
 		break;
 	case Disabled:
 	case FocusDisabled:
-		bPulse = false;
 		bDrawBlur = true;
 		bDrawText = ( m_hTextBlurFont == 0 );
 		break;
 	default:
+		bDrawText = true;
 		break;
 	}
 
@@ -296,12 +299,8 @@ void HybridButton::Paint()
 		Color blurColor = state.m_TextColor;
 		if ( bDrawText )
 		{
-			unsigned char alpha = 30;
-			if ( bPulse )
-			{
-				alpha = 60 + sin( Plat_FloatTime() * 4.0 ) * 30.0;
-			}
-			blurColor[3] = alpha;
+			double flAlpha = bPulse ? ( sin( Plat_FloatTime() * 4.0 ) * 30.0 + 60.0 ) : 30.0;
+			blurColor[3] = (unsigned char)flAlpha;
 		}
 
 		CBlackMesaBasePanel::DrawAlignedText( state.m_nTextAlignment, state.m_nTextInsetX, state.m_nTextInsetY, wide, tall, m_hTextBlurFont, blurColor, szText );
