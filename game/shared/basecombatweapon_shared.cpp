@@ -198,7 +198,9 @@ void CBaseCombatWeapon::Spawn( void )
 	// Assume 
 	m_nViewModelIndex = 0;
 
+#ifndef CLIENT_DLL
 	GiveDefaultAmmo();
+#endif
 
 	if ( GetWorldModel() )
 	{
@@ -1707,10 +1709,10 @@ void CBaseCombatWeapon::ItemPostFrame( void )
 			// zoom button. (sjb) Orange Box 7/25/2007
 #if !defined(CLIENT_DLL)
 			if( !IsX360() || !ClassMatches("weapon_crossbow") )
-#endif
 			{
 				bFired = ShouldBlockPrimaryFire();
 			}
+#endif
 
 			SecondaryAttack();
 
@@ -1888,7 +1890,7 @@ void CBaseCombatWeapon::WeaponSound( WeaponSound_t sound_type, float soundtime /
 			EmitSound( filter, GetOwner()->entindex(), shootsound, NULL, soundtime ); 
 
 #if !defined( CLIENT_DLL )
-			if( ( sound_type == EMPTY || sound_type == SINGLE ) && !bSkipPrediction )
+			if( !bSkipPrediction && ( sound_type == EMPTY || sound_type == SINGLE ) )
 			{
 				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), SOUNDENT_VOLUME_EMPTY, 0.2, GetOwner() );
 			}

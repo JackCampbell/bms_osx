@@ -764,11 +764,21 @@ void CBaseEntity::DrawBBoxOverlay( float flDuration )
 		}
 		else if ( FClassnameIs( this, "newlight_point" ) || FClassnameIs( this, "newlight_spot" ) )
 		{
+#ifdef _MSC_VER
+			{
+				Vector vecMins, vecMaxs;
+				CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+				Vector center = 0.5f * (vecMins + vecMaxs);
+				Vector extents = vecMaxs - center;
+				NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+			}
+#else
 			Vector vecMins, vecMaxs;
 			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
 			Vector center = 0.5f * (vecMins + vecMaxs);
 			Vector extents = vecMaxs - center;
 			NDebugOverlay::Box(center, -extents, extents, 0, 255, 255, 0, flDuration );
+#endif
 
 			Vector vecOrigin = GetAbsOrigin();
 			Vector vecSize;

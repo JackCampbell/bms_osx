@@ -538,6 +538,7 @@ public:
 	virtual void RemovePotentiallyVisibleActor( CBaseCombatCharacter *who ) { }
 	virtual void OnCombat( void ) { }
 	virtual float GetCombatIntensity( void ) const { return 0.0f; }
+	bool IsInCombat( void ) const;
 
 	//-------------------------------------------------------------------------------------
 	/**

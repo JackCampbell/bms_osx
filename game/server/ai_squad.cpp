@@ -205,10 +205,7 @@ void CAI_Squad::Init(string_t newName)
 #endif
 
 	m_pSquadLeaderOverride = NULL;
-	for ( int i = 0; i < MAX_SQUAD_DATA_SLOTS; i++ )
-	{
-		m_SquadData[i] = 0;
-	}
+	V_memset( m_SquadData, 0, sizeof(m_SquadData) );
 #line 212
 }
 

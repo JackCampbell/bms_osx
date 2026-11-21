@@ -1013,7 +1013,9 @@ bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vecto
 	trace_t trace;
 	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pFilter, &trace );
 
-	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
+	if ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) )
+		return true;
+	return false;
 }
 
 Vector UTIL_DropToGround( CBaseEntity *pMainEnt, const Vector &vPos, const Vector &vMins, const Vector &vMaxs )
