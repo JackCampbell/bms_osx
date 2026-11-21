@@ -131,8 +131,7 @@ void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )
 	trace_t tr;
 	UTIL_TraceLine( vecGoal, vecGoal - Vector( 0, 0, 512 ), MASK_WATER, NULL, COLLISION_GROUP_NONE, &tr );
 
-	float flHeight = NAI_Hull::Maxs( GetHullType() ).z - NAI_Hull::Mins( GetHullType() ).z;
-	vecGoal = tr.endpos - Vector( 0, 0, flHeight );
+	vecGoal = tr.endpos - Vector( 0, 0, GetHullMaxs().z - GetHullMins().z );
 
 	if ( UTIL_PointContents( vecGoal, CONTENTS_WATER ) & CONTENTS_WATER )
 	{

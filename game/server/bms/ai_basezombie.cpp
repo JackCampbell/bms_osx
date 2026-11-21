@@ -872,7 +872,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	// flDamageThreshold is what percentage of the creature's max health
 	// this amount of damage represents. (clips at 1.0)
-	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
+	float flDamageThreshold = std::min<float>( 1.0f, info.GetDamage() / m_iMaxHealth );
 	
 	// Being chopped up by a sharp physics object is a pretty special case
 	// so we handle it with some special code. Mainly for 
@@ -1021,25 +1021,12 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 //-----------------------------------------------------------------------------
 bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 {
-	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
+	float flDamageThreshold = std::min<float>( 1.0f, info.GetDamage() / m_iMaxHealth );
 
-	if ( m_iHealth > 0 )
+	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 || !( info.GetDamageType() & DMG_SLASH ) || !( info.GetDamageType() & DMG_CRUSH ) )
 		return false;
 
-	if ( flDamageThreshold <= 0.5 )
-		return false;
-
-	if ( !( info.GetDamageType() & DMG_SLASH) )
-		return false;
-
-	if ( !( info.GetDamageType() & DMG_CRUSH) )
-		return false;
-
-	if ( info.GetDamageType() & DMG_REMOVENORAGDOLL )
-		return false;
-
-	// If you take crush and slash damage, you're hit by a sharp physics item.
-	return true;
+	return !( info.GetDamageType() & DMG_REMOVENORAGDOLL );
 }
 
 
