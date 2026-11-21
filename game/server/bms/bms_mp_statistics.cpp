@@ -309,8 +309,8 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 				{
 					PlayerStatistics stats;
 					stats.m_steamID = steamID;
-					stats.m_iKills = 1;
 					stats.m_iDeaths = 0;
+					stats.m_iKills = 1;
 					m_PlayerStatistics.Insert( steamID, stats );
 
 					SteamIDSortedByKills sorted;

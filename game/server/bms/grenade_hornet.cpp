@@ -365,8 +365,7 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 	{
 		Detonate();
 	}
-
-	if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
+	else if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
 	{
 		Disposition_t nRelation = GetThrower()->IRelationType( pOther );
 		if ( nRelation == D_FR || nRelation == D_LI || nRelation == D_NU )
@@ -407,12 +406,11 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 		}
 	}
 
-	CBaseEntity *pBestTarget = NULL;
-
 	CUtlVector< EHANDLE > candidates;
 	if ( AutoAimSystem()->GetAutoAimCandidates( candidates ) )
 	if ( candidates.Count() )
 	{
+		CBaseEntity *pBestTarget = NULL;
 		CTraceFilterSkipTwoEntities filter( this, pThrower, COLLISION_GROUP_NONE );
 
 		Vector vecForward;
@@ -469,10 +467,10 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 				continue;
 
 			Vector vecNearest = UTIL_PointOnLineNearestPoint( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, vecTarget );
-			float flDistSqr = ( vecTarget - vecNearest ).LengthSqr();
+			Vector vecDelta = vecTarget - vecNearest;
 			float flRadius = pCandidate->GetAutoAimRadius();
-			float flScale = sk_detenator_hornet_autoaim_scale.GetFloat();
-			float flMaxDistSqr = flScale * flRadius * flScale * flRadius;
+			float flDistSqr = vecDelta.LengthSqr();
+			float flMaxDistSqr = Square( flRadius * sk_detenator_hornet_autoaim_scale.GetFloat() );
 			float flScore = ( flDistSqr > flMaxDistSqr ) ? 0.0f : 1.0f - flDistSqr / flMaxDistSqr;
 			if ( flScore <= flBestScore )
 				continue;
@@ -485,9 +483,11 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 			flBestScore = flScore;
 			pBestTarget = pCandidate;
 		}
+
+		return pBestTarget;
 	}
 
-	return pBestTarget;
+	return NULL;
 }
 
 void CGrenade_Hornet::Precache( void )
