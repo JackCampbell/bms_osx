@@ -107,16 +107,13 @@ private:
 	}
 	bool IsOutOfAmmo()
 	{
-		if ( !m_bHackedByPlayer )
-			return false;
-
-		return GetAmmoCount( m_iAmmoType ) <= 0;
+		return m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0;
 	}
 	bool IsUpright()
 	{
 		Vector vecUp;
 		GetVectors( NULL, NULL, &vecUp );
-		return vecUp.z >= 0.5f;
+		return !( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f );
 	}
 	int GetDesiredSkin()
 	{
@@ -374,7 +371,11 @@ void CNPC_Sentry_Ground::GatherConditions()
 
 	Vector vecUp;
 	GetVectors( NULL, NULL, &vecUp );
+#ifdef _MSC_VER
+	if ( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f )
+#else
 	if ( vecUp.z < 0.5f )
+#endif
 	{
 		SetCondition( COND_SENTRY_KNOCKED_OVER );
 	}
@@ -383,7 +384,11 @@ void CNPC_Sentry_Ground::GatherConditions()
 		SetCondition( COND_SENTRY_UPRIGHT );
 	}
 
+#ifdef _MSC_VER
+	if ( m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0 )
+#else
 	if ( IsOutOfAmmo() )
+#endif
 	{
 		SetCondition( COND_SENTRY_OUT_OF_AMMO );
 	}

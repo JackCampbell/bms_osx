@@ -485,10 +485,7 @@ bool CNPC_XenGrunt::IsJumpLegal( const Vector &startPos, const Vector &apex, con
 bool CNPC_XenGrunt::ValidHeadTarget( const Vector &lookTargetPos )
 {
 	Vector vFacing = HeadDirection3D();
-	Vector vecToTarget = lookTargetPos - EyePosition();
-	vecToTarget.NormalizeInPlace();
-
-	return DotProduct( vFacing, vecToTarget ) > 0.5f;
+	return DotProduct( vFacing, ( lookTargetPos - EyePosition() ).Normalized() ) > 0.5f;
 }
 
 //-----------------------------------------------------------------------------

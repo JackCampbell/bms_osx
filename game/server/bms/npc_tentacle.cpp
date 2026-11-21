@@ -143,18 +143,14 @@ bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
 	if ( pSound->SoundContext() & 0x40000000 )
 		return false;
 
-	if ( pSound->SoundType() & ( SOUND_COMBAT | SOUND_DANGER ) )
+	if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) )
 	{
 		if ( IRelationType( pSound->m_hOwner ) == D_FR )
 			return false;
 	}
 
-	if ( pSound->SoundType() & SOUND_PLAYER )
-	{
-		CBaseEntity *pOwner = pSound->m_hOwner;
-		if ( pOwner && ( pOwner->GetFlags() & FL_DUCKING ) )
-			return false;
-	}
+	if ( pSound->IsSoundType( SOUND_PLAYER ) && pSound->m_hOwner && ( pSound->m_hOwner->GetFlags() & FL_DUCKING ) )
+		return false;
 
 	if ( pSound->m_hOwner && pSound->m_hOwner->ClassMatches( m_iClassname ) )
 		return false;
