@@ -1104,15 +1104,17 @@ bool CNPC_AlienController::CreateBehaviors()
 
 IMotionEvent::simresult_e CNPC_AlienController::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
 {
-	if ( !pObject )
-		return SIM_NOTHING;
+	if ( pObject )
+	{
+		linear.Init();
+		linear.z = sv_gravity.GetFloat();
 
-	linear.Init();
-	linear.z = sv_gravity.GetFloat();
+		angular += RandomAngularImpulse( -300, 300 );
 
-	angular += RandomAngularImpulse( -300, 300 );
+		return SIM_GLOBAL_ACCELERATION;
+	}
 
-	return SIM_GLOBAL_ACCELERATION;
+	return SIM_NOTHING;
 }
 
 void CNPC_AlienController::InputThrowObject( inputdata_t &inputdata )

@@ -438,19 +438,21 @@ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
 	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
 		return COND_NONE;
 
-	if ( RandomInt( 0, 2 ) != 0 )
-		return COND_NONE;
-
-	if ( a1 > sk_bullsquid_whip_range.GetFloat() * 0.5f )
+	if ( RandomInt( 0, 2 ) == 0 )
 	{
-		if ( a1 > sk_bullsquid_whip_range.GetFloat() )
-			return COND_NONE;
+		if ( a1 > sk_bullsquid_whip_range.GetFloat() * 0.5f )
+		{
+			if ( a1 > sk_bullsquid_whip_range.GetFloat() )
+				return COND_NONE;
 
-		if ( a0 < 0.7 )
-			return COND_NONE;
+			if ( a0 < 0.7 )
+				return COND_NONE;
+		}
+
+		return COND_CAN_MELEE_ATTACK1;
 	}
 
-	return COND_CAN_MELEE_ATTACK1;
+	return COND_NONE;
 }
 
 int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
