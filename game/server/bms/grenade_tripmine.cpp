@@ -55,7 +55,10 @@ public:
 	{
 		m_vAttachedOrigin.Init();
 		m_qAttachedAngles.Init();
+		m_hAttachedTo = NULL;
 		m_flOriginalBeamLengthSqr = 0.0f;
+		m_hBeam = NULL;
+		m_hLight = NULL;
 		m_bPlacedByLevelDesigner = false;
 	}
 
