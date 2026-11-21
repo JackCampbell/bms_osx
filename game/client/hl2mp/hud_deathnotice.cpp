@@ -137,7 +137,17 @@ public:
 		int x = GetWide() - wide - m_iPadding;
 		m_pLabel->SetPos( x, ( GetTall() - tall ) / 2 );
 
+#ifdef _MSC_VER
+		int x0 = GetWide() - m_iPadding * 2 - wide;
+		int x1 = GetWide();
+		int y1 = GetTall();
+		m_iBackgroundX0 = x0;
+		m_iBackgroundX1 = x1;
+		m_iBackgroundY0 = 0;
+		m_iBackgroundY1 = y1;
+#else
 		SetBackgroundLeft( GetWide() - wide );
+#endif
 	}
 
 	virtual void Paint()
@@ -155,13 +165,15 @@ class CHudDeathNoticeLabel : public CBaseDeathNoticeLabel
 {
 	DECLARE_CLASS_SIMPLE( CHudDeathNoticeLabel, CBaseDeathNoticeLabel );
 public:
-	CHudDeathNoticeLabel( Panel *parent, bool bSelf, const char *pszWeapon, const char *pszAttacker, const char *pszVictim, Color clrAttacker, Color clrVictim ) :
-		BaseClass( parent, "CHudDeathNoticeLabel", bSelf ), m_cAttacker( clrAttacker ), m_cVictim( clrVictim ),
+	CHudDeathNoticeLabel( Panel *parent, bool bSelf, const char *pszAttacker, const char *pszWeapon, const char *pszVictim, Color clrAttacker, Color clrVictim ) :
+		BaseClass( parent, "CHudDeathNoticeLabel", bSelf ),
 		m_pAttackerLabel( NULL ), m_pVictimLabel( NULL ), m_bHasIcon( false ), m_iIconTexture( -1 )
 	{
 		m_szWeapon[0] = 0;
 		m_szAttacker[0] = 0;
 		m_szVictim[0] = 0;
+		m_cAttacker = clrAttacker;
+		m_cVictim = clrVictim;
 
 		if ( pszWeapon )
 			strcpy( m_szWeapon, pszWeapon );
@@ -446,7 +458,7 @@ private:
 
 	void AddDeathNotice( bool bSelf, const char *pszWeapon, const char *pszAttacker, const char *pszVictim, Color clrAttacker, Color clrVictim )
 	{
-		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszAttacker, pszWeapon, pszVictim, clrAttacker, clrVictim );
 		AddLabel( pLabel, "CHudDeathNoticeLabel" );
 	}
 
