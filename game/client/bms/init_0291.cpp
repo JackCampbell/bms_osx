@@ -398,7 +398,8 @@ void CHudBootUpSequence::CreateActivationPanels()
 				pData->SetWString( "status", g_pVGuiLocalize->Find( pSubPhase->GetString( "notreadystring", "NOTREADY" ) ) );
 				pData->SetInt( "changeready", pSubPhase->GetBool( "changeready", true ) );
 				pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSubPhase->GetString( "readystring", "READY" ) ) );
-				pPanel->SetItemFont( pPanel->AddItem( 0, pData ), hItemFont );
+				int nItem = pPanel->AddItem( 0, pData );
+				pPanel->SetItemFont( nItem, hItemFont );
 				pSubPhase = pSubPhase->GetNextKey();
 				pData->deleteThis();
 			}
