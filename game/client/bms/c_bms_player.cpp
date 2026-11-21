@@ -434,9 +434,12 @@ const Vector &C_BlackMesaPlayer::GetRenderOrigin( void )
 {
 	if ( m_nRenderFX == kRenderFxRagdoll )
 	{
-		C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
-		if ( pRagdoll && pRagdoll->m_bCreatedClientRagdoll )
-			return pRagdoll->GetRenderOrigin();
+		if ( m_hRagdoll )
+		{
+			C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
+			if ( pRagdoll->m_bCreatedClientRagdoll )
+				return pRagdoll->GetRenderOrigin();
+		}
 	}
 
 	return BaseClass::GetRenderOrigin();

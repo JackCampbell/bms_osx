@@ -59,8 +59,8 @@ int C_Env_Pinch::DrawModel( int flags )
 	float sin2 = sinf( gpGlobals->curtime );
 	float scale = m_Scale.Interp( gpGlobals->curtime );
 
-	float scaleY = ( sin1 * sin2 ) * ( m_flEndSize * 1.1f );
-	float scaleX = ( sin2 * sin2 ) * ( m_flEndSize * 1.1f );
+	float scaleY = ( sin1 * sin2 ) * m_flEndSize * 1.1f;
+	float scaleX = ( sin2 * sin2 ) * m_flEndSize * 1.1f;
 
 	static color32 white = { 255, 255, 255, 255 };
 	DrawSpriteTangentSpace( GetAbsOrigin(), scale + scaleX, scale + scaleY, white );

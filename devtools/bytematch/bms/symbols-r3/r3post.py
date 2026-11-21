@@ -124,8 +124,18 @@ def set_name(r, name, conf, method, ev):
 
 def post(mod):
     rows = json.load(open(os.path.join(STAGE, f'{mod}.lnx.json')))
-    by = {int(r['address'], 16): r for r in rows}
+    data, base = text_of(bmscfg.lnx(mod))
+    pad15 = b'\xeb\x0d' + b'\x90' * 13
     st = collections.Counter()
+    kept = []
+    for r in rows:
+        a = int(r['address'], 16)
+        if r['size'] == 15 and data[a - base:a - base + 15] == pad15:
+            st['align-pad-dropped'] += 1
+            continue
+        kept.append(r)
+    rows = kept
+    by = {int(r['address'], 16): r for r in rows}
     conflicts = []
     # 1. corrections
     for a, n, src in corrections(mod):
@@ -161,7 +171,6 @@ def post(mod):
                 st['corr-moved-away'] += 1
         set_name(r, n, 0.99, 'lane-fix:' + src.split(':')[0], [f'name from {src}'])
     # 2. thunks
-    data, base = text_of(bmscfg.lnx(mod))
     for a in sorted(by):
         r = by[a]
         if r.get('method', '').startswith('lane-fix'):

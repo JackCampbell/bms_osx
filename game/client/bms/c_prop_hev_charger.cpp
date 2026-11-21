@@ -65,12 +65,12 @@ public:
 		m_flCoolDownTime = 0.0f;
 		m_flTransitionStart = 0.0f;
 		m_flTransitionEnd = 0.0f;
-		SetDefLessFunc( m_Attachments );
-		SetDefLessFunc( m_ChargeBeams );
 		m_flLerp = 0.0f;
 		m_bChargingPlayers = false;
 		m_bOldChargingPlayers = false;
 		m_iState = CHARGER_STATE_IDLE;
+		SetDefLessFunc( m_Attachments );
+		SetDefLessFunc( m_ChargeBeams );
 		m_pLight = NULL;
 	}
 
@@ -341,7 +341,7 @@ void C_PropChargerBase::UpdateChargingPlayers()
 	for ( unsigned short i = m_ChargeBeams.FirstInorder(); i != m_ChargeBeams.LastInorder(); i = m_ChargeBeams.NextInorder( i ) )
 	{
 		EHANDLE hPlayer = m_ChargeBeams.Key( i );
-		if ( m_hChargingPlayers.HasElement( hPlayer ) )
+		if ( m_hChargingPlayers.Find( hPlayer ) != -1 )
 			continue;
 		RemoveChargingPlayer( hPlayer );
 	}
