@@ -201,7 +201,7 @@ bool CTraceFilterChopper::ShouldHitEntity( IHandleEntity *pServerEntity, int con
 		}
 	}
 
-	if ( pEnt->IsPlayer() )
+	if ( pEnt->IsPlayer() == true )
 		return true;
 
 	return BaseClass::ShouldHitEntity( pServerEntity, contentsMask );
