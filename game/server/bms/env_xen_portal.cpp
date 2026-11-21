@@ -152,7 +152,7 @@ public:
 	DECLARE_CLASS( CNPCMakerHack, CNPCMaker );
 
 	string_t GetPortalChildName( void ) { return m_iszNPCClassname; }
-	CBaseEntity *GetPortalDestination( void ) { return NULL; }
+	CBaseEntity *GetPortalDestination( void ) { return this; }
 	float GetPortalRadius( void ) { return 666.0f; }
 
 	void MakePortalNPC( CBaseEntity *pDestination, bool bUseSpawnPos, Vector vecSpawnPos )
@@ -167,7 +167,7 @@ public:
 	DECLARE_CLASS( CNPCTemplateMakerHack, CTemplateNPCMaker );
 
 	string_t GetPortalChildName( void ) { return m_iszTemplateName; }
-	CBaseEntity *GetPortalDestination( void ) { return FindSpawnDestination(); }
+	CBaseEntity *GetPortalDestination( void ) { CBaseEntity *pDest = FindSpawnDestination(); return pDest ? pDest : this; }
 	float GetPortalRadius( void ) { return m_flRadius; }
 
 	void MakePortalNPC( CBaseEntity *pDestination, bool bUseSpawnPos, Vector vecSpawnPos )
@@ -399,12 +399,7 @@ public:
 
 	void InputInternalStartPortal( inputdata_t &inputdata )
 	{
-		CBaseEntity *pDestination = this;
-		CBaseEntity *pDest = this->GetPortalDestination();
-		if ( pDest )
-		{
-			pDestination = pDest;
-		}
+		CBaseEntity *pDestination = this->GetPortalDestination();
 
 		m_vecSpawnPos = pDestination->GetAbsOrigin();
 		QAngle angles = pDestination->GetAbsAngles();
