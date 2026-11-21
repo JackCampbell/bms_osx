@@ -804,7 +804,7 @@ class CAchievementAntiMatterOverMind : public CBaseAchievement
 
 	virtual void Event_EntityKilled( CBaseEntity *pVictim, CBaseEntity *pAttacker, CBaseEntity *pInflictor, IGameEvent *event )
 	{
-		if ( pInflictor && pVictim )
+		if ( pInflictor )
 		{
 			CNPC_Xontroller *pXontroller = dynamic_cast< CNPC_Xontroller * >( pVictim );
 			if ( pXontroller )

@@ -362,7 +362,10 @@ bool CAutoAimGameSystem::ShouldAddEntity( CBaseEntity *pEntity ) const
 	if ( !pEntity->edict() )
 		return false;
 
-	return !pEntity->IsMarkedForDeletion();
+	if ( pEntity->IsMarkedForDeletion() )
+		return false;
+
+	return true;
 }
 
 //-----------------------------------------------------------------------------

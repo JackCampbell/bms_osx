@@ -202,6 +202,6 @@ void CTracerBullet::Stop( void )
 	if( m_pBolt )
 	{
 		m_pBolt->SetThink( &CBaseEntity::SUB_Remove );
-		m_pBolt->SetNextThink( gpGlobals->curtime + 30.0 );
+		m_pBolt->SetNextThink( gpGlobals->curtime + 30.0f );
 	}
 }

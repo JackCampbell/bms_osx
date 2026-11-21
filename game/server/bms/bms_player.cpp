@@ -444,10 +444,11 @@ void CBlackMesaPlayer::PerformForcedWeaponDeployByID( BMWeaponID iWeaponID )
 {
 	m_iForcedWeaponDeployID = -1;
 
-	if ( iWeaponID >= WEAPON_MAX )
+	if ( iWeaponID > WEAPON_MAX - 1 )
 		return;
 
-	CBaseCombatWeapon *pWeapon = Weapon_OwnsThisType( WeaponIDToClassname( iWeaponID ) );
+	const char *pszClassname = WeaponIDToClassname( iWeaponID );
+	CBaseCombatWeapon *pWeapon = Weapon_OwnsThisType( pszClassname );
 	if ( !pWeapon )
 		return;
 
@@ -676,7 +677,7 @@ void CBlackMesaPlayer::ClearExpression(  )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::IsReadyToPlay(  )
 {
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() && GetTeamNumber() < FIRST_GAME_TEAM )
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() && GetTeamNumber() <= TEAM_SPECTATOR )
 		return false;
 
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !g_pGameRules->IsTeamplay() && GetTeamNumber() != TEAM_UNASSIGNED )
@@ -940,7 +941,7 @@ void CBlackMesaPlayer::GiveAllItems(  )
 
 	EquipSuit();
 
-	for ( int i = 0; i < WEAPON_MAX; i++ )
+	for ( int i = 0; i <= WEAPON_MAX - 1; i++ )
 	{
 		if ( i == WEAPON_HEADCRAB )
 			continue;
@@ -951,7 +952,7 @@ void CBlackMesaPlayer::GiveAllItems(  )
 		}
 	}
 
-	for ( int i = 1; i < AMMO_MAX; i++ )
+	for ( int i = 1; i <= AMMO_MAX - 1; i++ )
 	{
 		GiveAmmo( 999, AmmoIDToAmmoName( i ) );
 	}
@@ -2027,7 +2028,7 @@ void CBlackMesaPlayer::OnAutoRunChanged( bool bAutoRun )
 	if ( g_pGameRules->IsMultiplayer() || m_bIsWalking )
 		return;
 
-	if ( m_nButtons & ( IN_DUCK | IN_SPEED ) )
+	if ( ( m_nButtons & IN_DUCK ) || ( m_nButtons & IN_SPEED ) )
 		return;
 
 	if ( !bAutoRun )
@@ -2287,36 +2288,38 @@ void CBlackMesaPlayer::DeathCamEntity(  )
 
 bool CBlackMesaPlayer::BecomeRagdollOnClient( const Vector &force )
 {
-	if ( !CanBecomeRagdoll() )
-		return false;
-
-	// Become server-side ragdoll if we're flagged to do it
-	VPhysicsDestroyObject();
-	AddSolidFlags( FSOLID_NOT_SOLID );
-	m_nRenderFX = kRenderFxRagdoll;
-
-	// Have to do this dance because m_vecForce is a network vector
-	// and can't be sent to ClampRagdollForce as a Vector *
-	Vector vecClampedForce;
-	ClampRagdollForce( force, &vecClampedForce );
-	m_vecForce = vecClampedForce;
-
-	SetParent( NULL );
-
-	AddFlag( FL_TRANSRAGDOLL );
-
-	SetMoveType( MOVETYPE_NONE );
-
-	SetThink( NULL );
-
-	CEntityFlame *pFlame = dynamic_cast< CEntityFlame * >( GetEffectEntity() );
-	if ( pFlame )
+	if ( CanBecomeRagdoll() )
 	{
-		pFlame->SetThink( &CBaseEntity::SUB_Remove );
-		pFlame->SetNextThink( gpGlobals->curtime + 0.1f );
+		// Become server-side ragdoll if we're flagged to do it
+		VPhysicsDestroyObject();
+		AddSolidFlags( FSOLID_NOT_SOLID );
+		m_nRenderFX = kRenderFxRagdoll;
+
+		// Have to do this dance because m_vecForce is a network vector
+		// and can't be sent to ClampRagdollForce as a Vector *
+		Vector vecClampedForce;
+		ClampRagdollForce( force, &vecClampedForce );
+		m_vecForce = vecClampedForce;
+
+		SetParent( NULL );
+
+		AddFlag( FL_TRANSRAGDOLL );
+
+		SetMoveType( MOVETYPE_NONE );
+
+		SetThink( NULL );
+
+		CEntityFlame *pFlame = dynamic_cast< CEntityFlame * >( GetEffectEntity() );
+		if ( pFlame )
+		{
+			pFlame->SetThink( &CBaseEntity::SUB_Remove );
+			pFlame->SetNextThink( gpGlobals->curtime + 0.1f );
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -4361,7 +4364,7 @@ void CBlackMesaPlayer::EquipSuit( bool bPlayEffects )
 
 	BaseClass::EquipSuit();
 
-	if ( bPlayEffects )
+	if ( bPlayEffects == true )
 	{
 		if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 			StartAdmireGlovesAnimation();

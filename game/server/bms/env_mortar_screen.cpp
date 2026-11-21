@@ -88,7 +88,7 @@ public:
 		VectorTransform( ur, worldToPanel, urlocal );
 
 		m_hVgui = CreateVGuiScreen( "vgui_screen", "mortar_control_screen", this, this, nLLAttachmentIndex );
-		if ( !m_hVgui )
+		if ( m_hVgui.Get() == NULL )
 			return;
 
 		m_hVgui->SetActualSize( urlocal.x, urlocal.y );
