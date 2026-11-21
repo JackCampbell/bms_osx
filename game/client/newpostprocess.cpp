@@ -121,6 +121,9 @@ void CNewPostProcess::LevelShutdownPostEntity()
 		m_pMeshes49c[2] = NULL;
 		m_pMeshes49c[3] = NULL;
 		m_pMesh6d8 = NULL;
+		m_bUnknown32e = false;
+		m_bUnknown331 = false;
+		m_bUnknown32c = false;
 	}
 	m_bUnknown32c = false;
 	m_bUnknown32d = false;

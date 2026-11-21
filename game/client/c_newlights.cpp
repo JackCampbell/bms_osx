@@ -600,10 +600,8 @@ C_NewLightSpot::C_NewLightSpot() :
 	m_fTexCookieScrollSpeedV( 0.0f )
 {
 	m_vecDir.Zero();
-	m_tColor.r = 255;
-	m_tColor.g = 255;
-	m_tColor.b = 255;
-	m_tColor.a = 1;
+	color32 clr = { 255, 255, 255, 1 };
+	m_tColor = clr;
 	m_fNearZ = 10.0f;
 	m_fDepthBias = 0.0002f;
 	m_fSlopeDepthBias = 2.0f;

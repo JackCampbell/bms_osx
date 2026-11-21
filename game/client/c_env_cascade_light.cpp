@@ -730,7 +730,14 @@ CCascadeLightManager::CCascadeLightManager() :
 	m_curViewModelState.m_CSMParallelSplit.Init( 2, MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE, false );
 	m_staticState.m_CSMParallelSplit.Init( 2, 1, true );
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < ARRAYSIZE( m_pMaterials ); i++ )
+	{
+		m_pMaterials[i] = NULL;
+	}
+#else
 	V_memset( m_pMaterials, 0, sizeof( m_pMaterials ) );
+#endif
 	m_bUnknown992e = false;
 	m_nFramesSinceLevelInit = 0;
 	m_bStaticCacheDirty = false;
