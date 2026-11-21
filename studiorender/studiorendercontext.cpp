@@ -522,11 +522,7 @@ void CStudioRenderContext::DetermineHWMorphing( mstudiomodel_t *pModel, Optimize
 //-----------------------------------------------------------------------------
 // Adds a vertex to the meshbuilder.  Returns false if boneweights did not sum to 1.0
 //-----------------------------------------------------------------------------
-#ifdef _MSC_VER
-static FORCEINLINE void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
-#else
 static inline void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
-#endif
 {
 	float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
 	float a = -1.0f / ( flSign + vecNormal.z );
@@ -775,17 +771,11 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 						int idx = pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) );
 #ifdef _MSC_VER
 						Vector vecNormal = vertData->Vertex( idx )->m_vecNormal;
-						if ( !bRebuildNormals )
-						{
-							bRebuildNormals = ( vecNormal.Length() < 0.25f );
-						}
+						bRebuildNormals = bRebuildNormals || ( vecNormal.Length() < 0.25f );
 						if ( bHasTangentData )
 						{
 							Vector vecTangent = vertData->TangentS( idx )->AsVector3D();
-							if ( !bRebuildTangents )
-							{
-								bRebuildTangents = ( vecTangent.Length() < 0.25f || fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f );
-							}
+							bRebuildTangents = bRebuildTangents || ( vecTangent.Length() < 0.25f || fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f );
 						}
 #else
 						const Vector &vecNormal = vertData->Vertex( idx )->m_vecNormal;
