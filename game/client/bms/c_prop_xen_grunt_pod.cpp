@@ -262,7 +262,7 @@ void className::ClientThink( void )												\
 		Vector vecOrigin = GetAbsOrigin() + vecUp * 64.0f;						\
 		CodeLightSetOrigin( m_pLight, vecOrigin );								\
 		VMatrix matLight = SetupMatrixOrgAngles( vecOrigin, GetAbsAngles() );	\
-		MatrixInverseTR( matLight, m_pLight->m_matCookie );						\
+		matLight.InverseGeneral( m_pLight->m_matCookie );						\
 	}																			\
 }
 
