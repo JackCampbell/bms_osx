@@ -405,14 +405,19 @@ Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
 int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	CTakeDamageInfo newInfo = info;
-	if ( newInfo.GetDamageType() & DMG_BULLET )
+	if ( info.GetDamageType() & DMG_BULLET )
 	{
-		if ( newInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			newInfo.ScaleDamage( sk_alien_slave_357_dmg_scale.GetFloat() );
-		else if ( info.GetDamageType() & DMG_BUCKSHOT )
-			newInfo.ScaleDamage( sk_alien_slave_buckshot_dmg_scale.GetFloat() );
+		if ( info.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+		{
+			if ( info.GetDamageType() & DMG_BUCKSHOT )
+				newInfo.ScaleDamage( sk_alien_slave_buckshot_dmg_scale.GetFloat() );
+			else
+				newInfo.ScaleDamage( sk_alien_slave_bullet_dmg_scale.GetFloat() );
+		}
 		else
-			newInfo.ScaleDamage( sk_alien_slave_bullet_dmg_scale.GetFloat() );
+		{
+			newInfo.ScaleDamage( sk_alien_slave_357_dmg_scale.GetFloat() );
+		}
 	}
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
@@ -720,6 +725,7 @@ bool CNPC_AlienSlave::InnateWeaponLOSCondition( const Vector &ownerPos, const Ve
 		{
 			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
 		}
+		return false;
 	}
 	else if ( bSetConditions )
 	{
