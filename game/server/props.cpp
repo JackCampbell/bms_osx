@@ -449,7 +449,11 @@ void CBreakableProp::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 	}
 
 	// Frighten AIs, just in case this is an exploding thing.
+#ifdef _MSC_VER
+	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#else
 	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#endif
 }
 
 //-----------------------------------------------------------------------------
