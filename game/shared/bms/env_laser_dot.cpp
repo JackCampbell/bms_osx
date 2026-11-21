@@ -53,15 +53,15 @@ CEnvLaserDot *CEnvLaserDot::Create( const Vector &origin, CBaseEntity *pOwner )
 {
 	CEnvLaserDot *pLaserDot = (CEnvLaserDot *)CBaseEntity::Create( "env_laser_dot", origin, vec3_angle );
 
-	if ( pLaserDot == NULL )
-		return NULL;
-
-	pLaserDot->SetMoveType( MOVETYPE_NONE );
-	pLaserDot->AddSolidFlags( FSOLID_NOT_SOLID );
-	pLaserDot->AddEffects( EF_NOSHADOW );
-	pLaserDot->SetOwnerEntity( pOwner );
-	pLaserDot->AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
-	UTIL_SetSize( pLaserDot, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ) );
+	if ( pLaserDot != NULL )
+	{
+		pLaserDot->SetMoveType( MOVETYPE_NONE );
+		pLaserDot->AddSolidFlags( FSOLID_NOT_SOLID );
+		pLaserDot->AddEffects( EF_NOSHADOW );
+		pLaserDot->SetOwnerEntity( pOwner );
+		pLaserDot->AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
+		UTIL_SetSize( pLaserDot, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ) );
+	}
 
 	return pLaserDot;
 }

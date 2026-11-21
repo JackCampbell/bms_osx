@@ -101,7 +101,7 @@ public:
 	}
 
 #ifndef CLIENT_DLL
-	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flUpSpeed, float flForwardSpeed )
+	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flForwardSpeed, float flUpSpeed )
 	{
 		Vector vecVelocity( 0, 0, 0 );
 		AngularImpulse angImpulse( 0, 0, 0 );
@@ -114,7 +114,7 @@ public:
 			Vector vecForward, vecUp;
 			AngleVectors( angAim, &vecForward, NULL, &vecUp );
 
-			vecVelocity = vecUp * flUpSpeed + vecForward * flForwardSpeed;
+			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
 			vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
 			angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
 
@@ -144,11 +144,11 @@ public:
 		switch ( pEvent->Event() )
 		{
 		case EVENT_WEAPON_THROW:
-			ThrowSnark( pOperator, sk_weapon_snark_throw_uspeed.GetFloat(), sk_weapon_snark_throw_fspeed.GetFloat() );
+			ThrowSnark( pOperator, sk_weapon_snark_throw_fspeed.GetFloat(), sk_weapon_snark_throw_uspeed.GetFloat() );
 			break;
 
 		case EVENT_WEAPON_THROW2:
-			ThrowSnark( pOperator, sk_weapon_snark_lob_uspeed.GetFloat(), sk_weapon_snark_lob_fspeed.GetFloat() );
+			ThrowSnark( pOperator, sk_weapon_snark_lob_fspeed.GetFloat(), sk_weapon_snark_lob_uspeed.GetFloat() );
 			break;
 
 		default:

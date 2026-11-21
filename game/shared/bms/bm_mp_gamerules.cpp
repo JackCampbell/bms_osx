@@ -280,8 +280,8 @@ const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 
 		if ( iTeam == TEAM_UNASSIGNED )
 		{
-			iTeam = TEAM_SPECTATOR;
 			engine->ClientCommand( pPlayer->edict(), "spawnchooseteam" );
+			iTeam = TEAM_SPECTATOR;
 		}
 	}
 

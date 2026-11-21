@@ -309,8 +309,7 @@ public:
 
 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
 
-		int iClip = m_iClip1 - 1;
-		m_iClip1.GetForModify() = iClip;
+		m_iClip1 -= 1;
 	}
 #endif
 
