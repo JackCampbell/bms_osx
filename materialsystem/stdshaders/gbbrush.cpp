@@ -485,9 +485,9 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 		float fDetailBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
 
 #ifdef _MSC_VER
-		bool bCanCSM = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() &&
+		int nCanCSM = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() &&
 			!g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
-		bool bCSMCheck = pShaderAPI && bCanCSM && pShaderAPI->IsCascadedShadowMapping(); NOTE_UNUSED( bCSMCheck );
+		bool bCSMCheck = pShaderAPI && nCanCSM && pShaderAPI->IsCascadedShadowMapping(); NOTE_UNUSED( bCSMCheck );
 #else
 		bool bCSMEnabled = !pContextData->m_bTexturedPolys && nGBufferMode != 2 && g_pHardwareConfig->SupportsCascadedShadowMapping() &&
 			!g_pConfig->bEditMode && !pShader->CanUseEditorMaterials() && pShaderAPI && pShaderAPI->IsCascadedShadowMapping(); NOTE_UNUSED( bCSMEnabled );
@@ -669,7 +669,7 @@ void DrawGBBrush_DX9( CBaseVSShader *pShader, IMaterialVar** params, bool hasFla
 				pShaderShadow->EnableTexture( SHADER_SAMPLER15, true );
 				pShaderShadow->EnableSRGBRead( SHADER_SAMPLER15, false );
 
-				if( hasBaseTexture2 || hasVertexColor || hasBump2 )
+				if( hasVertexColor || hasBaseTexture2 || hasBump2 )
 				{
 					flags |= VERTEX_COLOR;
 				}
