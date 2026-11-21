@@ -2542,67 +2542,72 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TAsk_GONARCH_CHARGE:
-		{
-			// HACK: Because the guard stops running his normal blended movement 
-			//		 here, he also needs to remove his blended movement layers!
-			GetMotor()->MoveStop();
-
-			SetActivity( (Activity) ACT_GONARCH_CHARGE_START );
-			m_bDecidedNotToStop = false;
-		}
+	case TAsk_GONARCH_ENTER_GOD_MODE:
+		m_bGodMode = true;
+		TaskComplete();
 		break;
 
-	case TAsk_GONARCH_CHARGE_QUICK:
-		{
-			GetMotor()->MoveStop();
-
-			SetActivity( (Activity) ACT_GONARCH_CHARGE_START_QUICK );
-			m_bDecidedNotToStop = false;
-		}
+	case TAsk_GONARCH_LEAVE_GOD_MODE:
+		m_bGodMode = false;
+		TaskComplete();
 		break;
 
-	case TAsk_GONARCH_GET_PATH_TO_PHYSOBJECT:
+	case TAsk_GONARCH_GESTURE_ADD:
+		AddGesture( (Activity)(int)pTask->flTaskData, true );
+		TaskComplete();
+		break;
+
+	case TAsk_GONARCH_GESTURE_ADD_WAIT:
 		{
-			if ( ( m_hPhysicsTarget == NULL ) || ( GetEnemy() == NULL ) )
+			int iLayer = AddGesture( (Activity)(int)pTask->flTaskData, true );
+			if ( iLayer > 0 )
 			{
-				TaskFail( "Tried to find a path to NULL physics target!\n" );
-				break;
-			}
-			
-			Vector vecGoalPos = m_vecPhysicsHitPosition; 
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoalPos, ACT_RUN );
-
-			if ( GetNavigator()->SetGoal( goal ) )
-			{
-				if ( g_debug_gonarch.GetInt() == 1 )
-				{
-					NDebugOverlay::Cross3D( vecGoalPos, Vector(8,8,8), -Vector(8,8,8), 0, 255, 0, true, 2.0f );
-					NDebugOverlay::Line( vecGoalPos, m_hPhysicsTarget->WorldSpaceCenter(), 0, 255, 0, true, 2.0f );
-					NDebugOverlay::Line( m_hPhysicsTarget->WorldSpaceCenter(), GetEnemy()->WorldSpaceCenter(), 0, 255, 0, true, 2.0f );
-				}
-
-				// Face the enemy
-				GetNavigator()->SetArrivalDirection( GetEnemy() );
-				TaskComplete();
+				SetWait( GetLayerDuration( iLayer ) );
 			}
 			else
 			{
-				if ( g_debug_gonarch.GetInt() == 1 )
+				TaskFail( "npc_gonarch->Unable to allocate gesture \n" );
+			}
+			TaskComplete();
+		}
+		break;
+
+	case TAsk_GONARCH_SIDESTEP_BALLSPIT:
+		{
+			bool bRight = random->RandomInt( 1, 100 ) > 50;
+			for ( int i = 0; i < 2; i++ )
+			{
+				VMatrix matrix;
+				MatrixFromAngles( GetAbsAngles(), matrix );
+				Vector vecSide = matrix.GetLeft() * 1500.0f * ( bRight ? 1.0f : -1.0f );
+				Vector vecTarget = GetAbsOrigin() + vecSide;
+				CanMoveToPoint( Vector( 1, 0, 0 ), 1500, vecTarget );
+
+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecTarget, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
 				{
-					NDebugOverlay::Cross3D( vecGoalPos, Vector(8,8,8), -Vector(8,8,8), 255, 0, 0, true, 2.0f );
-					NDebugOverlay::Line( vecGoalPos, m_hPhysicsTarget->WorldSpaceCenter(), 255, 0, 0, true, 2.0f );
-					NDebugOverlay::Line( m_hPhysicsTarget->WorldSpaceCenter(), GetEnemy()->WorldSpaceCenter(), 255, 0, 0, true, 2.0f );
+					GetNavigator()->SetMovementActivity( ACT_RUN );
+					TaskComplete();
+					break;
 				}
 
-				RememberFailedPhysicsTarget( m_hPhysicsTarget );
-				m_hPhysicsTarget = NULL;
-				TaskFail( "Unable to navigate to physics attack target!\n" );
-				break;
+				bRight = !bRight;
+				TaskFail( FAIL_NO_ROUTE );
 			}
-
-			m_flWaitFinished = gpGlobals->curtime + 10.0f;
 		}
+		break;
+
+	case TAsk_GONARCH_SET_FLINCH_ACTIVITY:
+		SetIdealActivity( (Activity) m_nFlinchActivity );
+		break;
+
+	case TAsk_GONARCH_SET_FLINCH_ACTIVITY_QUICK:
+		SetIdealActivity( (Activity) m_nFlinchActivityQuick );
+		break;
+
+	case TAsk_GONARCH_SUMMON:
+		SummonCrabs( false );
+		m_OnSummon.FireOutput( this, this, 0 );
+		TaskComplete();
 		break;
 
 	case TAsk_GONARCH_SHOVE_PHYSOBJECT:
@@ -2650,103 +2655,6 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	case TAsk_GONARCH_SUMMON:
-		SummonCrabs( false );
-		m_OnSummon.FireOutput( this, this, 0 );
-		TaskComplete();
-		break;
-
-	case TAsk_GONARCH_SET_FLINCH_ACTIVITY:
-		SetIdealActivity( (Activity) m_nFlinchActivity );
-		break;
-
-	case TAsk_GONARCH_SET_FLINCH_ACTIVITY_QUICK:
-		SetIdealActivity( (Activity) m_nFlinchActivityQuick );
-		break;
-
-	case TAsk_GONARCH_GET_PATH_TO_CHARGE_POSITION:
-		{
-			if ( !m_hChargeTargetPosition )
-			{
-				TaskFail( "Tried to find a charge position without one specified.\n" );
-				break;
-			}
-
-			// Move to the charge position
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_hChargeTargetPosition->GetAbsOrigin(), ACT_RUN );
-			if ( GetNavigator()->SetGoal( goal ) )
-			{
-				// We want to face towards the charge target
-				Vector vecDir = m_hChargeTarget->GetAbsOrigin() - m_hChargeTargetPosition->GetAbsOrigin();
-				VectorNormalize( vecDir );
-				vecDir.z = 0;
-				GetNavigator()->SetArrivalDirection( vecDir );
-				TaskComplete();
-			}
-			else
-			{
-				m_hChargeTarget = NULL;
-				m_hChargeTargetPosition = NULL;
-				TaskFail( FAIL_NO_ROUTE );
-			}
-		}
-		break;
-
-	case TAsk_GONARCH_GET_PATH_TO_NEAREST_NODE:
-		{
-			if ( !GetEnemy() )
-			{
-				TaskFail( FAIL_NO_ENEMY );
-				break;
-			}
-
-			// Find the nearest node to the enemy
-			int node = GetNavigator()->GetNetwork()->NearestNodeToPoint( this, GetEnemy()->GetAbsOrigin(), false );
-			CAI_Node *pNode = GetNavigator()->GetNetwork()->GetNode( node );
-			if( pNode == NULL )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				break;
-			}
-
-			Vector vecNodePos = pNode->GetPosition( GetHullType() );
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecNodePos, ACT_RUN );
-			if ( GetNavigator()->SetGoal( goal ) )
-			{
-				GetNavigator()->SetArrivalDirection( GetEnemy() );
-				TaskComplete();
-				break;
-			}
-
-
-			TaskFail( FAIL_NO_ROUTE );
-			break;
-		}
-		break;
-
-	case TAsk_GONARCH_GET_CHASE_PATH_ENEMY_TOLERANCE:
-		{
-			// Chase the enemy, but allow local navigation to succeed if it gets within the goal tolerance
-			GetNavigator()->SetLocalSucceedOnWithinTolerance( true );
-
-			if ( GetNavigator()->SetGoal( GOALTYPE_ENEMY ) )
-			{
-				TaskComplete();
-			}
-			else
-			{
-				RememberUnreachable(GetEnemy());
-				TaskFail(FAIL_NO_ROUTE);
-			}
-
-			GetNavigator()->SetLocalSucceedOnWithinTolerance( false );
-		}
-		break;
-
-	case TAsk_GONARCH_OPPORTUNITY_THROW:
-		TaskFail( "TAsk_GONARCH_OPPORTUNITY_THROW FAILED \n" );
-		break;
-
 	case TAsk_GONARCH_FIND_PHYSOBJECT:
 		{
 			// Force the gonarch to find a physobject
@@ -2763,57 +2671,69 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	case TAsk_GONARCH_SIDESTEP_BALLSPIT:
+	case TAsk_GONARCH_GET_PATH_TO_PHYSOBJECT:
 		{
-			bool bRight = random->RandomInt( 1, 100 ) > 50;
-			for ( int i = 0; i < 2; i++ )
+			if ( ( m_hPhysicsTarget == NULL ) || ( GetEnemy() == NULL ) )
 			{
-				VMatrix matrix;
-				MatrixFromAngles( GetAbsAngles(), matrix );
-				Vector vecSide = matrix.GetLeft() * 1500.0f * ( bRight ? 1.0f : -1.0f );
-				Vector vecTarget = GetAbsOrigin() + vecSide;
-				CanMoveToPoint( Vector( 1, 0, 0 ), 1500, vecTarget );
+				TaskFail( "Tried to find a path to NULL physics target!\n" );
+				break;
+			}
+			
+			Vector vecGoalPos = m_vecPhysicsHitPosition; 
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoalPos, ACT_RUN );
 
-				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecTarget, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				if ( g_debug_gonarch.GetInt() == 1 )
 				{
-					GetNavigator()->SetMovementActivity( ACT_RUN );
-					TaskComplete();
-					break;
+					NDebugOverlay::Cross3D( vecGoalPos, Vector(8,8,8), -Vector(8,8,8), 0, 255, 0, true, 2.0f );
+					NDebugOverlay::Line( vecGoalPos, m_hPhysicsTarget->WorldSpaceCenter(), 0, 255, 0, true, 2.0f );
+					NDebugOverlay::Line( m_hPhysicsTarget->WorldSpaceCenter(), GetEnemy()->WorldSpaceCenter(), 0, 255, 0, true, 2.0f );
 				}
 
-				bRight = !bRight;
-				TaskFail( FAIL_NO_ROUTE );
-			}
-		}
-		break;
-
-	case TAsk_GONARCH_ENTER_GOD_MODE:
-		m_bGodMode = true;
-		TaskComplete();
-		break;
-
-	case TAsk_GONARCH_LEAVE_GOD_MODE:
-		m_bGodMode = false;
-		TaskComplete();
-		break;
-
-	case TAsk_GONARCH_GESTURE_ADD:
-		AddGesture( (Activity)(int)pTask->flTaskData, true );
-		TaskComplete();
-		break;
-
-	case TAsk_GONARCH_GESTURE_ADD_WAIT:
-		{
-			int iLayer = AddGesture( (Activity)(int)pTask->flTaskData, true );
-			if ( iLayer > 0 )
-			{
-				SetWait( GetLayerDuration( iLayer ) );
+				// Face the enemy
+				GetNavigator()->SetArrivalDirection( GetEnemy() );
+				TaskComplete();
 			}
 			else
 			{
-				TaskFail( "npc_gonarch->Unable to allocate gesture \n" );
+				if ( g_debug_gonarch.GetInt() == 1 )
+				{
+					NDebugOverlay::Cross3D( vecGoalPos, Vector(8,8,8), -Vector(8,8,8), 255, 0, 0, true, 2.0f );
+					NDebugOverlay::Line( vecGoalPos, m_hPhysicsTarget->WorldSpaceCenter(), 255, 0, 0, true, 2.0f );
+					NDebugOverlay::Line( m_hPhysicsTarget->WorldSpaceCenter(), GetEnemy()->WorldSpaceCenter(), 255, 0, 0, true, 2.0f );
+				}
+
+				RememberFailedPhysicsTarget( m_hPhysicsTarget );
+				m_hPhysicsTarget = NULL;
+				TaskFail( "Unable to navigate to physics attack target!\n" );
+				break;
 			}
-			TaskComplete();
+
+			m_flWaitFinished = gpGlobals->curtime + 10.0f;
+		}
+		break;
+
+	case TAsk_GONARCH_FIND_COVER_HINT_NODE:
+		{
+			if ( m_CoverPositionsHI.Count() <= 0 )
+			{
+				BaseClass::StartTask( pTask );
+				break;
+			}
+
+			Vector vecGoalPos;
+			vecGoalPos = m_CoverPositionsHI[0];
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoalPos, ACT_RUN );
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				GetNavigator()->SetArrivalDirection( GetEnemy() );
+				TaskComplete();
+			}
+			else
+			{
+				TaskFail( "Unable to navigate to COVER Target target!\n" );
+			}
 		}
 		break;
 
@@ -2990,29 +2910,6 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 		TaskComplete();
 		break;
 
-	case TAsk_GONARCH_FIND_COVER_HINT_NODE:
-		{
-			if ( m_CoverPositionsHI.Count() <= 0 )
-			{
-				BaseClass::StartTask( pTask );
-				break;
-			}
-
-			Vector vecGoalPos;
-			vecGoalPos = m_CoverPositionsHI[0];
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecGoalPos, ACT_RUN );
-			if ( GetNavigator()->SetGoal( goal ) )
-			{
-				GetNavigator()->SetArrivalDirection( GetEnemy() );
-				TaskComplete();
-			}
-			else
-			{
-				TaskFail( "Unable to navigate to COVER Target target!\n" );
-			}
-		}
-		break;
-
 	case TAsk_GONARCH_START_TIMED_COVER:
 		m_fHidingTime = dev_gn_healing_forced_cove_time.GetFloat() + gpGlobals->curtime;
 		TaskComplete();
@@ -3085,6 +2982,108 @@ void CNPC_Gonarch::StartTask( const Task_t *pTask )
 		}
 		break;
 
+	case TAsk_GONARCH_CHARGE:
+		{
+			// HACK: Because the guard stops running his normal blended movement 
+			//		 here, he also needs to remove his blended movement layers!
+			GetMotor()->MoveStop();
+
+			SetActivity( (Activity) ACT_GONARCH_CHARGE_START );
+			m_bDecidedNotToStop = false;
+		}
+		break;
+
+	case TAsk_GONARCH_CHARGE_QUICK:
+		{
+			GetMotor()->MoveStop();
+
+			SetActivity( (Activity) ACT_GONARCH_CHARGE_START_QUICK );
+			m_bDecidedNotToStop = false;
+		}
+		break;
+
+	case TAsk_GONARCH_GET_PATH_TO_CHARGE_POSITION:
+		{
+			if ( !m_hChargeTargetPosition )
+			{
+				TaskFail( "Tried to find a charge position without one specified.\n" );
+				break;
+			}
+
+			// Move to the charge position
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_hChargeTargetPosition->GetAbsOrigin(), ACT_RUN );
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				// We want to face towards the charge target
+				Vector vecDir = m_hChargeTarget->GetAbsOrigin() - m_hChargeTargetPosition->GetAbsOrigin();
+				VectorNormalize( vecDir );
+				vecDir.z = 0;
+				GetNavigator()->SetArrivalDirection( vecDir );
+				TaskComplete();
+			}
+			else
+			{
+				m_hChargeTarget = NULL;
+				m_hChargeTargetPosition = NULL;
+				TaskFail( FAIL_NO_ROUTE );
+			}
+		}
+		break;
+
+	case TAsk_GONARCH_GET_CHASE_PATH_ENEMY_TOLERANCE:
+		{
+			// Chase the enemy, but allow local navigation to succeed if it gets within the goal tolerance
+			GetNavigator()->SetLocalSucceedOnWithinTolerance( true );
+
+			if ( GetNavigator()->SetGoal( GOALTYPE_ENEMY ) )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				RememberUnreachable(GetEnemy());
+				TaskFail(FAIL_NO_ROUTE);
+			}
+
+			GetNavigator()->SetLocalSucceedOnWithinTolerance( false );
+		}
+		break;
+
+	case TAsk_GONARCH_OPPORTUNITY_THROW:
+		TaskFail( "TAsk_GONARCH_OPPORTUNITY_THROW FAILED \n" );
+		break;
+
+	case TAsk_GONARCH_GET_PATH_TO_NEAREST_NODE:
+		{
+			if ( !GetEnemy() )
+			{
+				TaskFail( FAIL_NO_ENEMY );
+				break;
+			}
+
+			// Find the nearest node to the enemy
+			int node = GetNavigator()->GetNetwork()->NearestNodeToPoint( this, GetEnemy()->GetAbsOrigin(), false );
+			CAI_Node *pNode = GetNavigator()->GetNetwork()->GetNode( node );
+			if( pNode == NULL )
+			{
+				TaskFail( FAIL_NO_ROUTE );
+				break;
+			}
+
+			Vector vecNodePos = pNode->GetPosition( GetHullType() );
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, vecNodePos, ACT_RUN );
+			if ( GetNavigator()->SetGoal( goal ) )
+			{
+				GetNavigator()->SetArrivalDirection( GetEnemy() );
+				TaskComplete();
+				break;
+			}
+
+
+			TaskFail( FAIL_NO_ROUTE );
+			break;
+		}
+		break;
 	default:
 		BaseClass::StartTask( pTask );
 		break;
@@ -4320,8 +4319,9 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 					iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_fa_PhysAttackOcc.GetInt() * 2;
 
 				pTarget = pOccluder;
+				bHasAttack = true;
 			}
-			else if ( !bHasAttack )
+			if ( !bHasAttack )
 			{
 				// Fire that we're unable to reach our target!
 				if ( GetEnemy() && GetEnemy()->IsPlayer() )
@@ -4341,18 +4341,15 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			if ( HasCondition( COND_GONARCH_CAN_SUMMON ) )
 			{
 				int nWeight = 0;
-				if ( myParams.m_iZone != 0 )
+				if ( myParams.m_iZone == 0 )
+					nWeight = 0;
+				else if ( myParams.m_iZone == 1 )
+					nWeight = dev_gnwt_fa_Summon.GetInt() * 0.5f;
+				else
 				{
-					if ( myParams.m_iZone == 1 )
-					{
-						nWeight = dev_gnwt_fa_Summon.GetInt() * 0.5f;
-					}
-					else
-					{
-						nWeight = dev_gnwt_fa_Summon.GetInt() * 1.0f;
-						if ( myParams.m_iZone > 1 && m_iNumLiveCrabs < 2 )
-							nWeight += ( myParams.m_iZone - 1 ) * dev_gnwt_fa_Summon.GetInt();
-					}
+					nWeight = dev_gnwt_fa_Summon.GetInt() * 1.0f;
+					if ( myParams.m_iZone > 1 && m_iNumLiveCrabs < 2 )
+						nWeight += dev_gnwt_fa_Summon.GetInt() * ( myParams.m_iZone - 1 );
 				}
 				iWeights[GON_ATK_SUMMON] += nWeight;
 			}
@@ -4360,18 +4357,15 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			if ( HasCondition( COND_GONARCH_BALLSPIT ) && tempNCurrAtk_Ranged < 1 )
 			{
 				int nWeight = 0;
-				if ( myParams.m_iZone != 0 )
+				if ( myParams.m_iZone == 0 )
+					nWeight = 0;
+				else if ( myParams.m_iZone < 2 )
+					nWeight = dev_gnwt_fa_Ballspit.GetInt() * 0.75f;
+				else
 				{
-					if ( myParams.m_iZone < 2 )
-					{
-						nWeight = dev_gnwt_fa_Ballspit.GetInt() * 0.75f;
-					}
-					else
-					{
-						nWeight = dev_gnwt_fa_Ballspit.GetInt();
-						if ( myParams.m_iZone > 2 )
-							nWeight += dev_gnwt_fa_Ballspit.GetInt();
-					}
+					nWeight = dev_gnwt_fa_Ballspit.GetInt();
+					if ( myParams.m_iZone > 2 )
+						nWeight += dev_gnwt_fa_Ballspit.GetInt();
 				}
 				iWeights[GON_ATK_BALLSPIT] += nWeight;
 			}
@@ -4379,13 +4373,12 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			if ( HasCondition( COND_GONARCH_SPIT ) && tempNCurrAtk_Ranged < 1 )
 			{
 				int nWeight = 0;
-				if ( myParams.m_iZone != 0 )
-				{
-					if ( myParams.m_iZone == 1 )
-						nWeight = dev_gnwt_fa_Spit.GetInt() * 0.75f;
-					else
-						nWeight = dev_gnwt_fa_Spit.GetInt();
-				}
+				if ( myParams.m_iZone == 0 )
+					nWeight = 0;
+				else if ( myParams.m_iZone == 1 )
+					nWeight = dev_gnwt_fa_Spit.GetInt() * 0.75f;
+				else
+					nWeight = dev_gnwt_fa_Spit.GetInt();
 				iWeights[GON_ATK_SPIT] += nWeight;
 			}
 
@@ -4393,7 +4386,7 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			{
 				int nWeight = 0;
 				if ( myParams.m_iZone > 2 )
-					nWeight = dev_gnwt_fa_BallspitWave.GetInt() + ( myParams.m_iZone - 3 ) * dev_gnwt_fa_BallspitWave.GetInt();
+					nWeight = dev_gnwt_fa_BallspitWave.GetInt() + dev_gnwt_fa_BallspitWave.GetInt() * ( myParams.m_iZone - 3 );
 				iWeights[GON_ATK_BALLSPITWAVE] += nWeight;
 			}
 
@@ -4405,23 +4398,18 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 			if ( HasCondition( COND_GONARCH_CAN_CHARGE ) && !IsCurSchedule( SCHED_GONARCH_CHARGE_CANCEL ) )
 			{
 				int nWeight = 0;
-				if ( myParams.m_iZone != 0 )
+				if ( myParams.m_iZone == 0 )
+					nWeight = 0;
+				else if ( myParams.m_iZone == 1 )
+					nWeight = dev_gnwt_fa_Charge.GetInt() * 0.5f;
+				else if ( myParams.m_iZone > 2 )
 				{
-					if ( myParams.m_iZone == 1 )
-					{
-						nWeight = dev_gnwt_fa_Charge.GetInt() * 0.5f;
-					}
-					else if ( myParams.m_iZone < 3 )
-					{
-						nWeight = dev_gnwt_fa_Charge.GetInt();
-					}
-					else
-					{
-						nWeight = dev_gnwt_fa_Charge.GetInt();
-						if ( myParams.m_flEnemyDist > 2200 )
-							nWeight *= 2.0f;
-					}
+					nWeight = dev_gnwt_fa_Charge.GetInt();
+					if ( myParams.m_flEnemyDist > 2200 )
+						nWeight *= 2.0f;
 				}
+				else
+					nWeight = dev_gnwt_fa_Charge.GetInt();
 				iWeights[GON_ATK_CHARGE] += nWeight;
 			}
 
@@ -4522,6 +4510,11 @@ int CNPC_Gonarch::SelectScheduleFinalArena()
 	case GON_ATK_BALLSPITWAVE:
 		tempNCurrAtk_Ranged++;
 		return SCHED_GONARCH_SPIT_BALLSACK_WAVE;
+
+	case GON_ATK_3:
+	case GON_ATK_4:
+	case GON_ATK_8:
+		break;
 	}
 
 	myParams.m_AttackTimers[GON_ATK_CHASE].DoAttack( 0 );
@@ -4876,14 +4869,17 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 	if ( nTotal > 0 )
 	{
 		int nRandom = RandomInt( 0, nTotal );
-		int i;
-		for ( i = 0; i < GON_ATK_COUNT; i++ )
+		int nAttack = -1;
+		for ( int i = 0; i < GON_ATK_COUNT; i++ )
 		{
 			if ( nRandom < iCumulative[i] )
+			{
+				nAttack = i;
 				break;
+			}
 		}
 
-		switch ( i )
+		switch ( nAttack )
 		{
 		case GON_ATK_SPIT:
 			{
@@ -4906,6 +4902,9 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 		case GON_ATK_6:
 			myParams.m_AttackTimers[GON_ATK_6].DoAttack( RandomFloat( 10, 40 ) );
 			return SCHED_GONARCH_ROAR;
+
+		case GON_ATK_7:
+			return SCHED_GONARCH_PATROL_RUN;
 
 		case GON_ATK_BALLSPIT:
 			return SCHED_GONARCH_SPIT_BALLSACK;
@@ -7794,13 +7793,7 @@ void CNPC_Gonarch::SummonCrabs( bool bQueue )
 
 	int nMaxCrabs = myParams.m_iMaxLiveCrabs;
 	int nCrabs;
-	if ( m_tGSState == GONARCHSTATE_PHASE2_CHASEMAP )
-	{
-		nCrabs = random->RandomInt( 2, MIN( nMaxCrabs - m_iNumLiveCrabs, 6 ) );
-		if ( nCrabs >= 8u )
-			nCrabs = 8;
-	}
-	else
+	if ( m_tGSState != GONARCHSTATE_PHASE2_CHASEMAP )
 	{
 		int nMin, nMax;
 		switch ( myParams.m_iZone )
@@ -7832,6 +7825,12 @@ void CNPC_Gonarch::SummonCrabs( bool bQueue )
 		nCrabs = random->RandomInt( nMin, nMax );
 		myParams.m_AttackTimers[GON_ATK_SUMMON].DoAttack( 0 );
 	}
+	else
+	{
+		nCrabs = random->RandomInt( 2, MIN( nMaxCrabs - m_iNumLiveCrabs, 6 ) );
+		if ( nCrabs >= 8u )
+			nCrabs = 8;
+	}
 
 	myParams.m_AttackTimers[GON_ATK_SUMMON].DoAttack( RandomFloat( 0, 1 ) * myParams.m_AttackTimers[GON_ATK_SUMMON].m_flInterval );
 
@@ -7855,7 +7854,7 @@ void CNPC_Gonarch::SummonCrabsInternalDrop( int nCount )
 
 	for ( int i = 0; i < nCount; i++ )
 	{
-		Vector vecSpawn = GetAbsOrigin() - Vector( 0, 0, dev_gon_bebcrab_drop_offset.GetFloat() );
+		Vector vecSpawn = GetAbsOrigin() + Vector( 0, 0, -dev_gon_bebcrab_drop_offset.GetFloat() );
 		iSpawnPoint++;
 		if ( iSpawnPoint >= ARRAYSIZE(sCrabSpawnPositions) )
 			iSpawnPoint = 0;
