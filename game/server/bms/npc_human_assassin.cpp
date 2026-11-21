@@ -18,6 +18,7 @@
 #include "te_effect_dispatch.h"
 #include "npcevent.h"
 #include "bms_shareddefs.h"
+#include "ai_behavior_actbusy.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -271,7 +272,7 @@ void CNPC_Human_Assassin::Spawn()
 
 	NPCInit();
 
-	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 )
+	if ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 )
 	{
 		EntityMessageBegin( this, true );
 			WRITE_BYTE( 0 );
