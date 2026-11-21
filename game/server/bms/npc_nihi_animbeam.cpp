@@ -60,9 +60,9 @@ CNihiAnimeBeam::CNihiAnimeBeam()
 	m_fRadiusMdlY = 1.0f;
 	m_fRadiusMdlZ = 1.0f;
 	m_pLight = NULL;
-	memset( &m_GodRaysStart, 0, sizeof( m_GodRaysStart ) );
-	memset( &m_GodRaysCharge, 0, sizeof( m_GodRaysCharge ) );
-	memset( &m_GodRaysDamage, 0, sizeof( m_GodRaysDamage ) );
+	V_memset( &m_GodRaysStart, 0, sizeof( m_GodRaysStart ) );
+	V_memset( &m_GodRaysCharge, 0, sizeof( m_GodRaysCharge ) );
+	V_memset( &m_GodRaysDamage, 0, sizeof( m_GodRaysDamage ) );
 	m_pDamageBeam = NULL;
 	m_pParticle = NULL;
 }
@@ -346,9 +346,15 @@ void CNihiAnimeBeam::Spawn( void )
 
 	if ( m_pTarget )
 	{
+#ifdef _MSC_VER
 		Vector vecTarget = m_pTarget->GetAbsOrigin();
 		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
 		QAngle angles;
+#else
+		QAngle angles;
+		Vector vecTarget = m_pTarget->GetAbsOrigin();
+		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
+#endif
 
 		VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
 		SetAbsAngles( angles );

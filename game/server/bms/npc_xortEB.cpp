@@ -200,6 +200,7 @@ public:
 	virtual Vector	GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual void	NPCThink( void );
 	inline void	ApplyDodgeImpulse( const Vector &vecImpulse );
+	inline void	ExpireDodgeMainSlots( float flCurTime );
 	virtual void	GatherConditions( void );
 	virtual void	PrescheduleThink( void );
 	virtual void	OnScheduleChange( void );
@@ -998,6 +999,7 @@ bool CNPC_XortEB::InnateWeaponLOSCondition( const Vector &ownerPos, const Vector
 		{
 			SetCondition( COND_WEAPON_BLOCKED_BY_FRIEND );
 		}
+		return false;
 	}
 	else if ( bSetConditions )
 	{
@@ -1865,7 +1867,8 @@ void CNPC_XortEB::ZapBeam( void )
 		}
 	}
 
-	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+	Vector vecEnd;
+	VectorMA( vecSrc, InnateRange1MaxRange(), vecAim, vecEnd );
 
 	Ray_t ray;
 	ray.Init( vecSrc, vecEnd );
@@ -2202,40 +2205,44 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 	case TASK_XORTEB_FIND_FEAR_NODE:
 		{
 			m_pFoundHint = FindFearNode( sk_xorteb_fear_node_search_rad.GetFloat() );
-			if ( !m_pFoundHint )
+			if ( m_pFoundHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+				if ( GetNavigator()->SetGoal( goal ) )
+				{
+					TaskComplete();
+				}
+				else
+				{
+					TaskFail( FAIL_NO_ROUTE );
+				}
+			}
+			else
 			{
 				TaskFail( FAIL_NO_HINT_NODE );
-				return;
 			}
-
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
-			if ( !GetNavigator()->SetGoal( goal ) )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
-			}
-
-			TaskComplete();
 		}
 		break;
 
 	case TASK_XORTEB_FIND_HEAL_NODE:
 		{
 			m_pFoundHint = FindHealNode( sk_xorteb_fear_node_search_rad.GetFloat() );
-			if ( !m_pFoundHint )
+			if ( m_pFoundHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+				if ( GetNavigator()->SetGoal( goal ) )
+				{
+					TaskComplete();
+				}
+				else
+				{
+					TaskFail( FAIL_NO_ROUTE );
+				}
+			}
+			else
 			{
 				TaskFail( FAIL_NO_HINT_NODE );
-				return;
 			}
-
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
-			if ( !GetNavigator()->SetGoal( goal ) )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
-			}
-
-			TaskComplete();
 		}
 		break;
 
@@ -2256,11 +2263,10 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 		ResetActivity();
 		break;
 
-	case TASK_XORTEB_DISABLE_DODGE_MAIN:
-		ResetDodges_Main();
-		m_DodgeMain_bCanDo = false;
+	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
+		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
 		TaskComplete();
-		break;
+		return;
 
 	case TASK_XORTEB_ENABLE_DODGE_MAIN:
 		ResetDodges_Main();
@@ -2272,10 +2278,11 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 		TaskComplete();
 		break;
 
-	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
-		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
+	case TASK_XORTEB_DISABLE_DODGE_MAIN:
+		ResetDodges_Main();
+		m_DodgeMain_bCanDo = false;
 		TaskComplete();
-		return;
+		break;
 
 	case TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS:
 		m_fNoInterruptTimer = -1.0f;
@@ -2431,19 +2438,18 @@ int CNPC_XortEB::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	CTakeDamageInfo info = inputInfo;
 
-	if ( info.GetDamageType() & DMG_BULLET )
+	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( info.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_xorteb_357_dmg_scale.GetFloat() );
-		}
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_xorteb_buckshot_dmg_scale.GetFloat() );
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_xorteb_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_xorteb_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_xorteb_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_xorteb_357_dmg_scale.GetFloat() );
 		}
 	}
 
@@ -2658,17 +2664,7 @@ void CNPC_XortEB::GatherConditions( void )
 			if ( GetEnemy()->IsPlayer() || sk_xorteb_dodge_main_enabled_npc.GetBool() )
 			{
 				float flCurTime = gpGlobals->curtime;
-
-				int i = 0;
-				for ( ; i < m_DodgeMain_Slots.Count(); i++ )
-				{
-					if ( m_DodgeMain_Slots[i] > flCurTime )
-						break;
-				}
-				if ( i > 0 )
-				{
-					m_DodgeMain_Slots.RemoveMultipleFromHead( i );
-				}
+				ExpireDodgeMainSlots( flCurTime );
 
 				if ( m_DodgeMain_nMaxSlots > m_DodgeMain_Slots.Count() && flCurTime > m_DodgeMain_CheckTime )
 				{
@@ -2724,6 +2720,20 @@ void CNPC_XortEB::GatherConditions( void )
 		ClearCondition( COND_CAN_RANGE_ATTACK1 );
 		ClearCondition( COND_CAN_RANGE_ATTACK2 );
 		ClearCondition( COND_CAN_MELEE_ATTACK2 );
+	}
+}
+
+inline void CNPC_XortEB::ExpireDodgeMainSlots( float flCurTime )
+{
+	int i = 0;
+	for ( ; i < m_DodgeMain_Slots.Count(); i++ )
+	{
+		if ( m_DodgeMain_Slots[i] > flCurTime )
+			break;
+	}
+	if ( i > 0 )
+	{
+		m_DodgeMain_Slots.RemoveMultipleFromHead( i );
 	}
 }
 
