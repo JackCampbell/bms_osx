@@ -67,7 +67,7 @@ RETAIL = {
 
 
 def find_map(map_stem):
-    for ext, tag in ((".win.map.w2d", ".w2d"), (".win.map.w2c", ".w2c"), (".win.map.w2b", ".w2b"), (".win.map.w2", ".w2"), (".win.map", ".win")):
+    for ext, tag in ((".win.map.w2e", ".w2e"), (".win.map.w2d", ".w2d"), (".win.map.w2c", ".w2c"), (".win.map.w2b", ".w2b"), (".win.map.w2", ".w2"), (".win.map", ".win")):
         p = os.path.join(MAPS, map_stem + ext)
         if os.path.exists(p):
             return p, tag
