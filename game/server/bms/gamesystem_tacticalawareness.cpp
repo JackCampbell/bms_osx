@@ -221,12 +221,13 @@ void CGameSystemTacticalAwareness::CancelPendingUpdates()
 {
 	for ( int i = 0; i < TACTICAL_AWARENESS_MAX_JOBS; i++ )
 	{
-		if ( !m_pJobs[i] )
-			continue;
-
-		m_pJobs[i]->Abort();
-		m_pJobs[i]->Release();
-		m_pJobs[i] = NULL;
+		if ( m_pJobs[i] )
+		{
+			if ( !m_pJobs[i]->IsFinished() )
+				m_pJobs[i]->Abort();
+			m_pJobs[i]->Release();
+			m_pJobs[i] = NULL;
+		}
 	}
 }
 

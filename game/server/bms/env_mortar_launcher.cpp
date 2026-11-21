@@ -48,11 +48,10 @@ public:
 
 	void InputLaunch( inputdata_t &inputdata )
 	{
-		int nShells = inputdata.value.Int();
-		if ( nShells <= 0 )
+		if ( inputdata.value.Int() <= 0 )
 			return;
 
-		float flRateOfFire = m_flRateOfFire;
+		float flDuration = inputdata.value.Int() / m_flRateOfFire;
 
 		CBaseEntity *pTarget = GetNextTarget();
 		if ( pTarget )
@@ -60,7 +59,6 @@ public:
 			m_vTargetPosition = pTarget->GetAbsOrigin();
 		}
 
-		float flDuration = nShells / flRateOfFire;
 		for ( int i = inputdata.value.Int(); i > 0; i-- )
 		{
 			variant_t emptyVariant;
@@ -74,6 +72,13 @@ public:
 	{
 		inputdata.value.SetInt( m_iDefaultFireShells );
 		InputLaunch( inputdata );
+	}
+
+	bool IsSpecialMap() const
+	{
+		return FStrEq( STRING( gpGlobals->mapname ), "test_mortar_field" ) ||
+			   FStrEq( STRING( gpGlobals->mapname ), "test_mortar_bounce_v2" ) ||
+			   FStrEq( STRING( gpGlobals->mapname ), "bm_c2a5i" );
 	}
 
 	void ComputeVelocity( Vector &vecStart, Vector &vecEnd, Vector &vecVelocity )
@@ -97,19 +102,18 @@ public:
 			}
 
 			trace_t tr;
-			if ( FStrEq( STRING( gpGlobals->mapname ), "test_mortar_field" ) ||
-				 FStrEq( STRING( gpGlobals->mapname ), "test_mortar_bounce_v2" ) ||
-				 FStrEq( STRING( gpGlobals->mapname ), "bm_c2a5i" ) )
+			if ( IsSpecialMap() )
 			{
 				Vector vecTraceStart = vecMidpoint;
-				while ( true )
+				do
 				{
 					UTIL_TraceLine( vecTraceStart, vecTraceStart + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
-					if ( tr.surface.flags & SURF_SKY )
-						break;
-
-					vecTraceStart.z += 256.0f;
+					if ( !( tr.surface.flags & SURF_SKY ) )
+					{
+						vecTraceStart.z += 256.0f;
+					}
 				}
+				while ( !( tr.surface.flags & SURF_SKY ) );
 			}
 			else
 			{
@@ -124,18 +128,17 @@ public:
 				NDebugOverlay::Text( tr.endpos, "Trace #1 end position", false, 10.0f );
 			}
 
-			float flApexHeight = vecMidpoint.z + fabs( tr.startpos.z - tr.endpos.z ) * m_flApexHeightRatio;
+			float flMaxHeight = tr.endpos.z;
+			float flApexHeight = vecMidpoint.z + fabs( tr.startpos.z - flMaxHeight ) * m_flApexHeightRatio;
 
-			Vector vecApex;
+			Vector vecApex = vecMidpoint;
 			float flApexLerp = 0.0f;
 			for ( int i = 0; i < 5; i++ )
 			{
-				vecApex = Vector( vecMidpoint.x, vecMidpoint.y, Lerp( clamp( flApexLerp, 0.0f, 1.0f ), flApexHeight, tr.endpos.z ) );
+				vecApex.z = Lerp( clamp( flApexLerp, 0.0f, 1.0f ), flApexHeight, flMaxHeight );
 
-				trace_t trUp;
+				trace_t trUp, trDown;
 				UTIL_TraceLine( vecStart, vecApex, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trUp );
-
-				trace_t trDown;
 				UTIL_TraceLine( vecApex, vecEnd, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trDown );
 
 				if ( trUp.fraction >= 1.0f - FLT_EPSILON && trDown.fraction >= 1.0f - FLT_EPSILON )
@@ -144,13 +147,14 @@ public:
 				flApexLerp += 0.25f;
 			}
 
+			float flHeightUp = fabs( vecApex.z - vecStart.z );
+			float flHeightDown = fabs( vecApex.z - vecEnd.z );
 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
-			float flTimeUp = sqrt( fabs( vecApex.z - vecStart.z ) / ( 0.5 * flGravity ) );
-			float flTimeDown = sqrt( fabs( vecApex.z - vecEnd.z ) / ( 0.5 * flGravity ) );
+			float flTimeUp = sqrt( flHeightUp / ( 0.5 * flGravity ) );
+			float flTimeDown = sqrt( flHeightDown / ( 0.5 * flGravity ) );
 			float flTime = flTimeUp + flTimeDown;
 
-			vecVelocity.x = ( vecEnd.x - vecStart.x ) / flTime;
-			vecVelocity.y = ( vecEnd.y - vecStart.y ) / flTime;
+			vecVelocity = ( vecEnd - vecStart ) / flTime;
 			vecVelocity.z = flGravity * flTimeUp;
 			break;
 		}
@@ -165,9 +169,9 @@ public:
 		}
 		default:
 		{
-			Vector vecDir = vecEnd - vecStart;
-			VectorNormalize( vecDir );
-			vecVelocity = vecDir * 4000.0f;
+			vecVelocity = vecEnd - vecStart;
+			vecVelocity.NormalizeInPlace();
+			vecVelocity *= 4000.0f;
 			break;
 		}
 		}
@@ -177,22 +181,20 @@ public:
 	{
 		Vector vecTarget;
 		Vector vecStart;
-		if ( FStrEq( STRING( gpGlobals->mapname ), "test_mortar_field" ) ||
-			 FStrEq( STRING( gpGlobals->mapname ), "test_mortar_bounce_v2" ) ||
-			 FStrEq( STRING( gpGlobals->mapname ), "bm_c2a5i" ) )
+		if ( IsSpecialMap() )
 		{
 			vecTarget = m_vTargetPosition;
 			vecStart = GetAbsOrigin();
 		}
 		else
 		{
-			vecTarget = m_vTargetPosition + Vector( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0 );
+			vecTarget = Vector( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0.0f );
+			vecTarget += m_vTargetPosition;
 
 			Vector vecOffset;
-			vecOffset.x = rand() * ( m_flRadius * 2.0f / VALVE_RAND_MAX ) - m_flRadius;
-			vecOffset.y = rand() * ( m_flRadius * 2.0f / VALVE_RAND_MAX ) - m_flRadius;
-			vecOffset.z = rand() * ( m_flRadius * 2.0f / VALVE_RAND_MAX ) - m_flRadius;
-			vecStart = GetAbsOrigin() + vecOffset * 0.5f;
+			vecOffset.Random( -m_flRadius, m_flRadius );
+			vecOffset *= 0.5f;
+			VectorAdd( GetAbsOrigin(), vecOffset, vecStart );
 		}
 
 		Vector vecVelocity;

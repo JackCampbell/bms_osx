@@ -881,11 +881,7 @@ bool CBlackMesaPlayer::HandleInteraction( int interactionType, void *data, CBase
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::GiveDefaultItems(  )
 {
-	bool bGiveLoadout = true;
-	if ( g_pGameRules->IsMultiplayer() )
-	{
-		bGiveLoadout = !UsesSpawnpointWeapons();
-	}
+	bool bGiveLoadout = g_pGameRules->IsMultiplayer() ? !UsesSpawnpointWeapons() : true;
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
@@ -970,14 +966,11 @@ void CBlackMesaPlayer::PlayerUse(  )
 	if ( ! ((m_nButtons | m_afButtonPressed | m_afButtonReleased) & IN_USE) )
 		return;
 
-	if ( !( GetFlags() & ( FL_ONGROUND | FL_INWATER ) ) && sv_speed_usedampen_allow.GetBool() )
+	if ( !( GetFlags() & FL_ONGROUND ) && !( GetFlags() & FL_INWATER ) && sv_speed_usedampen_allow.GetBool() )
 	{
 		// Slow airborne players down
 		float flDampen = sv_speed_usedampen.GetFloat();
-		Vector vecVelocity = GetLocalVelocity();
-		vecVelocity.x *= flDampen;
-		vecVelocity.y *= flDampen;
-		SetAbsVelocity( vecVelocity );
+		SetAbsVelocity( Vector( GetLocalVelocity().x * flDampen, GetLocalVelocity().y * flDampen, GetLocalVelocity().z ) );
 	}
 	else
 	{
@@ -1094,8 +1087,10 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 	{
 		switch ( iHitGroup )
 		{
+#ifndef _MSC_VER
 		case HITGROUP_GENERIC:
 			return 1.0f;
+#endif
 
 		case HITGROUP_HEAD:
 			return sk_player_head.GetFloat();
@@ -1571,20 +1566,17 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	MDLCACHE_CRITICAL_SECTION();
 
 	CBaseViewModel *pViewModel = GetViewModel( 0 );
-	if ( !pViewModel )
-		return;
-	if ( GetActiveWeapon() )
-		return;
-#line 1568
-
-	pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
-	ShowViewModel( true );
-
-	int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
-	if ( iSequence >= 0 )
+	if ( pViewModel && !GetActiveWeapon() )
 	{
-		pViewModel->SendViewModelMatchingSequence( iSequence );
-		m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+		pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
+		ShowViewModel( true );
+
+		int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
+		if ( iSequence >= 0 )
+		{
+			pViewModel->SendViewModelMatchingSequence( iSequence );
+			m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+		}
 	}
 }
 
@@ -3041,44 +3033,38 @@ extern ConVar item_ammo_box_lifetime;
 
 void CBlackMesaPlayer::DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo )
 {
-	if ( !ammo.Count() )
-		return;
-
-	if ( !g_pGameRules->IsMultiplayer() )
-		return;
-
-	if ( item_ammo_box_lifetime.GetFloat() <= 0.0f )
+	if ( ammo.Count() == 0 || !g_pGameRules->IsMultiplayer() || item_ammo_box_lifetime.GetFloat() <= 0.0f )
 		return;
 
 	Vector vecOrigin = GetAbsOrigin() + Vector( 0, 0, 48 );
 	CBaseEntity *pAmmoBox = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 27 ), vecOrigin, GetAbsAngles() );
-	if ( !pAmmoBox )
-		return;
-
-	pAmmoBox->AddSpawnFlags( SF_NORESPAWN );
-
-	for ( int i = 0; i < ammo.Count(); i++ )
+	if ( pAmmoBox )
 	{
-		char szAmmoType[32];
-		char szAmount[6];
-		V_snprintf( szAmmoType, sizeof( szAmmoType ), "%i", ammo[i].m_iAmmoType );
-		V_snprintf( szAmount, sizeof( szAmount ), "%i", ammo[i].m_iAmount );
-		pAmmoBox->KeyValue( szAmmoType, szAmount );
+		pAmmoBox->AddSpawnFlags( SF_NORESPAWN );
+
+		for ( int i = 0; i < ammo.Count(); i++ )
+		{
+			char szAmmoType[32];
+			char szAmount[6];
+			V_snprintf( szAmmoType, sizeof( szAmmoType ), "%i", ammo[i].m_iAmmoType );
+			V_snprintf( szAmount, sizeof( szAmount ), "%i", ammo[i].m_iAmount );
+			pAmmoBox->KeyValue( szAmmoType, szAmount );
+		}
+
+		if ( GetActiveBlackMesaWeapon() )
+		{
+			pAmmoBox->KeyValue( GetActiveBlackMesaWeapon()->GetClassname(), "1" );
+		}
+
+		pAmmoBox->Spawn();
+
+		Vector vecVelocity;
+		GetVelocity( &vecVelocity, NULL );
+		pAmmoBox->SetAbsVelocity( vecVelocity );
+		pAmmoBox->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+
+		g_EventQueue.AddEvent( pAmmoBox, "Kill", item_ammo_box_lifetime.GetFloat(), this, this );
 	}
-
-	if ( GetActiveBlackMesaWeapon() )
-	{
-		pAmmoBox->KeyValue( GetActiveBlackMesaWeapon()->GetClassname(), "1" );
-	}
-
-	pAmmoBox->Spawn();
-
-	Vector vecVelocity;
-	GetVelocity( &vecVelocity, NULL );
-	pAmmoBox->SetAbsVelocity( vecVelocity );
-	pAmmoBox->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
-
-	g_EventQueue.AddEvent( pAmmoBox, "Kill", item_ammo_box_lifetime.GetFloat(), this, this );
 }
 
 //-----------------------------------------------------------------------------
@@ -3813,25 +3799,46 @@ void CBlackMesaPlayer::OnClientSettingsChanged(  )
 		const char *pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor0" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[0].r, &colors[0].g, &colors[0].b, &colors[0].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[0].r = m_CharacterColors[0].r;
+			colors[0].g = m_CharacterColors[0].g;
+			colors[0].b = m_CharacterColors[0].b;
+			colors[0].a = m_CharacterColors[0].a;
+#else
 			colors[0] = m_CharacterColors[0];
+#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor1" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[1].r, &colors[1].g, &colors[1].b, &colors[1].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[1].r = m_CharacterColors[1].r;
+			colors[1].g = m_CharacterColors[1].g;
+			colors[1].b = m_CharacterColors[1].b;
+			colors[1].a = m_CharacterColors[1].a;
+#else
 			colors[1] = m_CharacterColors[1];
+#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor2" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[2].r, &colors[2].g, &colors[2].b, &colors[2].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[2].r = m_CharacterColors[2].r;
+			colors[2].g = m_CharacterColors[2].g;
+			colors[2].b = m_CharacterColors[2].b;
+			colors[2].a = m_CharacterColors[2].a;
+#else
 			colors[2] = m_CharacterColors[2];
+#endif
 		}
 
 		SetCharacterColors( colors );
 	}
 
-	m_bClientSettingsReceived = true;
+	m_bClientSettingsReceived |= true;
 }
 
 //-----------------------------------------------------------------------------
@@ -4326,7 +4333,8 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 		CreateRagdollEntity( nDeathFlags );
 	}
 
-	m_iHealth = 0;
+	if ( m_iHealth != 0 )
+		m_iHealth = 0;
 
 	if ( GetPlayerProxy() )
 	{
@@ -4509,23 +4517,17 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 		return;
 
 	CBlackMesaPlayer *pVictimPlayer = ToBlackMesaPlayer( pVictim );
+	if ( !pVictimPlayer )
+		return;
 
 	bool bWasDominating = IsDominating( pVictimPlayer );
 	bool bWasDominated = pVictimPlayer->IsDominating( this );
 	UpdateDomination( pVictim );
 	bool bIsDominating = IsDominating( pVictimPlayer );
+	bool bIsDominated = pVictimPlayer->IsDominating( this );
 
-	bool bRevenge = false;
-	if ( !g_pGameRules || g_pGameRules->IsMultiplayer() )
-	{
-		if ( entindex() != pVictimPlayer->entindex() )
-		{
-			bRevenge = pVictimPlayer->m_iKillsAgainstPlayer[entindex()] < bm_domination_streak.GetInt();
-		}
-	}
-
-	const char *pszDomination;
-	if ( bRevenge && bWasDominated )
+	const char *pszDomination = "domination:none";
+	if ( !bIsDominated && bWasDominated )
 	{
 		pszDomination = "domination:revenge";
 	}
@@ -4533,26 +4535,19 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 	{
 		pszDomination = "domination:dominated";
 	}
-	else
-	{
-		pszDomination = "domination:none";
-	}
 
 	const char *pszVictimClass = "default";
 	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
 	for ( int i = 0; i < models.Count(); i++ )
 	{
-		if ( models[i].m_iszModel == GetModelName() )
+		if ( models[i].m_iszModel == pVictimPlayer->GetModelName() )
 		{
-			if ( models[i].m_iszCriteria != NULL_STRING )
-			{
-				pszVictimClass = STRING( models[i].m_iszCriteria );
-			}
+			pszVictimClass = models[i].m_iszCriteria.ToCStr();
 			break;
 		}
 	}
 
-	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStr( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
+	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
 }
 
 //-----------------------------------------------------------------------------

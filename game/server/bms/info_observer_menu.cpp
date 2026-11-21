@@ -80,7 +80,8 @@ public:
 			}
 
 			CInfoObserverMenu *pMenu = dynamic_cast< CInfoObserverMenu * >( m_hCurrentMenu.Get() );
-			m_nID = pMenu->m_iObserverId;
+			int nObserverId = pMenu->m_iObserverId;
+			m_nID = nObserverId;
 			m_vPos.Set( pMenu->GetAbsOrigin() );
 			m_vAng.Set( pMenu->GetAbsAngles() );
 

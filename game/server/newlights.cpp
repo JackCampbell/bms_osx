@@ -199,10 +199,9 @@ CNewLightDir::CNewLightDir()
 	m_fDistFactor = 1.0f;
 	m_fDiskRadius = 0.02f;
 	m_fDiskInnerSizePercent = 0.8f;
-	color32 white = { 255, 255, 255, 255 };
-	m_tColorInner = white;
-	m_tColorOuter = white;
-	m_tColorRays = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorInner = c; }
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorOuter = c; }
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorRays = c; }
 	m_bUseToneMapRays = true;
 	m_bBoundsReady = false;
 	m_vecBounds_Min = Vector( 0, 0, 0 );
@@ -235,18 +234,15 @@ void CNewLightDir::Spawn()
 	AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
 	SetSolid( SOLID_NONE );
 
-	if ( m_pLightEnvProxy == NULL )
-	{
-		if ( m_bLightEnv )
-		{
-			m_pLightEnvProxy = this;
-			if ( m_bEnvLightDataValid )
-				UpdateLightEnv();
-		}
-	}
-	else
+	if ( m_pLightEnvProxy != NULL )
 	{
 		Error( "More than 1 CSM / light_env proxy not allowed. \n" );
+	}
+	else if ( m_bLightEnv )
+	{
+		m_pLightEnvProxy = this;
+		if ( m_bEnvLightDataValid )
+			UpdateLightEnv();
 	}
 
 	CWorld *pWorld = dynamic_cast< CWorld * >( CBaseEntity::Instance( INDEXENT( 0 ) ) );
@@ -257,8 +253,12 @@ void CNewLightDir::Spawn()
 		Msg( "<<----WORLDBOUNDS---->> %g %g %g -- %g %g %g \n", vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 		m_vecBounds_Min = vecMins;
 		m_vecBounds_Max = vecMaxs;
+#ifdef _MSC_VER
+		m_bBoundsReady = true;
+#else
 		if ( !m_bBoundsReady )
 			m_bBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	lightName = GetEntityName();
@@ -266,8 +266,12 @@ void CNewLightDir::Spawn()
 
 void CNewLightDir::TurnOnGodRays()
 {
+#ifdef _MSC_VER
+	m_bEnableGodRays = true;
+#else
 	if ( !m_bEnableGodRays )
 		m_bEnableGodRays.GetForModify() = true;
+#endif
 }
 
 void CNewLightDir::TurnOffGodRays()
@@ -381,7 +385,12 @@ void chLightsSettings_t::SetUpFromLight( CNewLightSpot *pLight )
 
 void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
@@ -402,7 +411,12 @@ void chLightsSettings_t::Change( CNewLightPoint *pLight, chLightsSettings_t *pTa
 
 void chLightsSettings_t::Change( CNewLightSpot *pLight, chLightsSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pLight->m_bEnabled != pTarget->m_bEnabled )
@@ -454,7 +468,12 @@ void GodRaysSettings_t::SetUpFromLight( CNewLightPoint *pLight )
 
 void GodRaysSettings_t::ChangeDir( CNewLightDir *pLight, GodRaysSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 		pLight->m_bEnableGodRays = pTarget->m_bEnableGodRays;
 
@@ -478,7 +497,12 @@ void GodRaysSettings_t::ChangeDir( CNewLightDir *pLight, GodRaysSettings_t *pTar
 
 void GodRaysSettings_t::ChangePoint( CNewLightPoint *pLight, GodRaysSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pLight->m_bEnableGodRays != pTarget->m_bEnableGodRays )
@@ -674,13 +698,12 @@ CNewLightPoint::CNewLightPoint()
 	m_fDecay = 1.0f;
 	m_fExposure = 2.5f;
 	m_fDistFactor = 1.0f;
-	color32 white = { 255, 255, 255, 255 };
-	m_tColorInner = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorInner = c; }
 	m_fDiskRadius = 0.02f;
-	m_tColorRays = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorRays = c; }
 	m_nGodRaysType = 0;
 	m_fDiskInnerSizePercent = 1.0f;
-	m_tColorOuter = white;
+	{ color32 c = { 255, 255, 255, 255 }; m_tColorOuter = c; }
 	m_fEll_FR_ConstA = 1.0f;
 	m_fEll_FR_ConstB = 0;
 	m_fEll_SR_ConstA = 1.0f;
@@ -836,8 +859,12 @@ void CNewLightPoint::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightPoint::OnNewLightSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
@@ -904,15 +931,15 @@ void CNewLightPoint::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
@@ -920,18 +947,18 @@ void CNewLightPoint::ThinkLight()
 	{
 		m_flGodRaysTransitionFraction = ( gpGlobals->curtime - m_flGodRaysTransitionStart ) / m_pGodRaysTargetSettings->m_fTimeToChangeInSec;
 		m_GodRaysStartSettings.ChangePoint( this, &m_pGodRaysTargetSettings->mySettings, m_flGodRaysTransitionFraction );
-		if ( m_flGodRaysTransitionFraction <= 1.0f )
+		if ( m_flGodRaysTransitionFraction > 1.0f )
+		{
+			m_pGodRaysTargetSettings = NULL;
+			m_flGodRaysTransitionStart = 0;
+		}
+		else
 		{
 			if ( !m_bThinking )
 			{
 				SetNextThink( gpGlobals->curtime + 0.016f );
 				m_bThinking = true;
 			}
-		}
-		else
-		{
-			m_pGodRaysTargetSettings = NULL;
-			m_flGodRaysTransitionStart = 0;
 		}
 	}
 
@@ -1312,8 +1339,12 @@ void CNewLightSpot::InputSetColor( inputdata_t &inputdata )
 
 void CNewLightSpot::OnNewLightSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewLight = this;
 
 	le_light_Pos.SetValue( GetAbsOrigin() );
@@ -1365,15 +1396,15 @@ void CNewLightSpot::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, nr_light_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 

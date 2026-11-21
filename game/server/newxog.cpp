@@ -219,12 +219,11 @@ CNewXogGlobal::CNewXogGlobal()
 	, m_iXogType( 0 )
 {
 	m_bLEditorSelected = false;
-	color32 col = { 255, 255, 255, 1 };
-	m_skyColorTop = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_skyColorTop = col; }
 	m_skyBlendFactor = 0;
 	m_iColorMode = 0;
-	m_colorTop = col;
-	m_colorBottom = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
+	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -273,8 +272,12 @@ void CNewXogGlobal::Spawn()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -289,8 +292,12 @@ void CNewXogGlobal::OnRestore()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -345,8 +352,12 @@ void CNewXogGlobal::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogGlobal::OnNewXogSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
@@ -398,15 +409,15 @@ void CNewXogGlobal::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
@@ -419,7 +430,7 @@ void CNewXogGlobal::ThinkLight()
 	{
 		if ( xe_force_enable.GetBool() )
 		{
-			if ( !m_bEnabled )
+			if ( m_bEnabled != true )
 				m_bEnabled.GetForModify() = true;
 		}
 
@@ -500,7 +511,12 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogGlobal *pXog )
 
 void chXOGSettings_t::Change( CNewXogGlobal *pXog, chXOGSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
@@ -558,7 +574,12 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogVolume *pXog )
 
 void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
 	{
 		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
@@ -719,9 +740,8 @@ CNewXogVolume::CNewXogVolume()
 {
 	m_bLEditorSelected = false;
 	m_iColorMode = 0;
-	color32 col = { 255, 255, 255, 1 };
-	m_colorTop = col;
-	m_colorBottom = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
+	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -775,8 +795,12 @@ void CNewXogVolume::Spawn()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -792,8 +816,12 @@ void CNewXogVolume::OnRestore()
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
 		m_vecSceneBounds_Min.GetForModify() = vecMins;
 		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
+		m_bSceneBoundsReady = true;
+#else
 		if ( !m_bSceneBoundsReady )
 			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -848,8 +876,12 @@ void CNewXogVolume::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogVolume::OnNewXogSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
@@ -895,15 +927,15 @@ void CNewXogVolume::ThinkLight()
 		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
 		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
@@ -916,7 +948,7 @@ void CNewXogVolume::ThinkLight()
 	{
 		if ( xe_force_enable.GetBool() )
 		{
-			if ( !m_bEnabled )
+			if ( m_bEnabled != true )
 				m_bEnabled.GetForModify() = true;
 		}
 
