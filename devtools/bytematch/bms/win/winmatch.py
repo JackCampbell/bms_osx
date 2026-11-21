@@ -255,7 +255,8 @@ def pe_fields(img, start, size):
             covered.update(range(off, off + 4))
     off = 0
     end = start + len(data)
-    while off < len(data):
+    jtab = len(data)
+    while off < jtab:
         insn = next(_cs.disasm(bytes(data[off:off + 16]), start + off, 1), None)
         if insn is None:
             off += 1
@@ -278,6 +279,9 @@ def pe_fields(img, start, size):
                     if img.base + 0x1000 <= va < img.image_end:
                         fields.append((fo, 4, "abs", va))
                         covered.update(range(fo, fo + 4))
+                        # Inline switch jump table placed at the tail of this function in .text:
+                        if insn.group(capstone.CS_GRP_JUMP) and start + off < va < end:
+                            jtab = min(jtab, va - start)
             if insn.imm_size == 4 and insn.imm_offset:
                 fo = off + insn.imm_offset
                 if fo + 4 <= len(data) and fo not in covered:
@@ -286,6 +290,13 @@ def pe_fields(img, start, size):
                         fields.append((fo, 4, "abs", va))
                         covered.update(range(fo, fo + 4))
         off += insn.size
+    if not img.relocs and jtab < len(data):
+        for fo in range(jtab, len(data) - 3, 4):
+            if fo not in covered:
+                va = struct.unpack_from("<I", data, fo)[0]
+                if start <= va < end:
+                    fields.append((fo, 4, "abs", va))
+                    covered.update(range(fo, fo + 4))
     for fo, n, _, _ in fields:
         data[fo:fo + n] = b"\0" * n
     fields.sort()

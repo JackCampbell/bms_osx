@@ -21,7 +21,13 @@ RETAIL = {"tier0": "bin/tier0.dll", "vstdlib": "bin/vstdlib.dll", "shaderapidx9"
           "stdshader_dx9": "bin/stdshader_dx9.dll", "launcher": "bin/launcher.dll",
           "vrad_dll": "bin/vrad_dll.dll", "vvis_dll": "bin/vvis_dll.dll", "bsppack": "bin/bsppack.dll",
           "vtex_dll": "bin/vtex_dll.dll", "mdllib": "bin/mdllib.dll", "vpk": "bin/vpk.exe",
-          "bspzip": "bin/bspzip.exe", "captioncompiler": "bin/captioncompiler.exe", "unicode": "bin/unicode.dll"}
+          "bspzip": "bin/bspzip.exe", "captioncompiler": "bin/captioncompiler.exe", "unicode": "bin/unicode.dll",
+          "vbsp": "bin/vbsp.exe", "studiomdl": "bin/studiomdl.exe", "vbspinfo": "bin/vbspinfo.exe",
+          "vtf2tga": "bin/vtf2tga.exe", "height2normal": "bin/height2normal.exe",
+          "height2ssbump": "bin/height2ssbump.exe", "normal2ssbump": "bin/normal2ssbump.exe",
+          "mksheet": "bin/mksheet.exe", "splitskybox": "bin/splitskybox.exe",
+          "motionmapper": "bin/motionmapper.exe", "vrad_launcher": "bin/vrad.exe",
+          "vvis_launcher": "bin/vvis.exe", "vtex_launcher": "bin/vtex.exe"}
 # Retail coverage starts at the first object built from this tree (prebuilt code is linked first).
 RETAIL_FROM = {"shaderapidx9": "0x10031400"}
 LIBS = {"tier1", "mathlib", "tier2", "bitmap", "interfaces"}

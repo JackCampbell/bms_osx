@@ -40,10 +40,8 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-tools-threads-256.patch",
-    "devtools/bytematch/bms/requests/win-r1-raytrace-fixes.patch",
-    "devtools/bytematch/bms/requests/win-r1-vrad-fixes1.patch",
-    "devtools/bytematch/bms/requests/win-r1-mdllib-int-vertid.patch",
+    "devtools/bytematch/bms/requests/win-r1-raytrace-cullmode.patch",
+    "devtools/bytematch/bms/requests/win-r1-vrad-launcher-no-both.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
@@ -53,7 +51,7 @@ UNRESOLVED_LIBS = {"lib/public/2013/release/cryptlib.lib"}
 # Valve prebuilt libraries that have a VPC project in this tree: built from source instead.
 PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", "lib/common/hk_base.lib": "hk_base",
                      "lib/common/hk_math.lib": "hk_math", "lib/common/ivp_compactbuilder.lib": "ivp_compactbuilder",
-                     "lib/common/ivp_physics.lib": "ivp_physics"}
+                     "lib/common/ivp_physics.lib": "ivp_physics", "lib/public/nvtristrip.lib": "nvtristriplib"}
 # Import libraries of third-party DLLs, made from the retail DLL's export table.
 DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
 THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll"}
@@ -251,7 +249,7 @@ class Builder:
                 args += ["/D" + d for d in defs if d]
                 args += ["/I" + (relto(proj, inc) or ".") for inc in incs]
                 if pch:
-                    hdr = pch_hdr or m.get("pch_header")
+                    hdr = pch_hdr or m.get("pch_header") or "stdafx.h"
                     pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
                     args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
                     os.makedirs(os.path.dirname(os.path.normpath(os.path.join(REPO, proj, pf.replace("\\", "/")))), exist_ok=True)
@@ -366,7 +364,13 @@ class Builder:
         if m.get("def_file"):
             args.append("/DEF:" + relto(proj, m["def_file"]))
         args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]
-        args += objs + res + libs + m["system_libs"]
+        syslibs = list(m["system_libs"])
+        for d in deps:
+            if d["type"] == "lib":
+                for sl in d.get("system_libs", ()):
+                    if sl not in syslibs:
+                        syslibs.append(sl)
+        args += objs + res + libs + syslibs
         rc, dt = run_in(proj, "link", args, log)
         wineserver_kill()  # link /DEBUG leaves mspdbsrv running
         print("  link %s rc=%d %.0fs" % (outname, rc, dt))
