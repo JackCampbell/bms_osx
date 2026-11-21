@@ -496,17 +496,20 @@ public:
 	int GetCurrentItem() { return m_nCurrent; }
 	int GetItemCount() { return m_Items.Count(); }
 
-	const char *GetCurrentItemCommand()
+	const char *GetCurrentItemCommand( const char *pszDefault = NULL )
 	{
-		if ( m_nCurrent >= 0 && m_nCurrent < m_Items.Count() )
+		if ( m_nCurrent >= 0 )
 		{
-			KeyValues *pCommand = m_Items[m_nCurrent]->GetCommand();
-			if ( pCommand )
+			if ( m_nCurrent < m_Items.Count() )
 			{
-				return pCommand->GetString( "command", NULL );
+				KeyValues *pCommand = m_Items[m_nCurrent]->GetCommand();
+				if ( pCommand )
+				{
+					return pCommand->GetString( "command", pszDefault );
+				}
 			}
 		}
-		return NULL;
+		return pszDefault;
 	}
 
 	void RemoveAllItems()
@@ -1256,13 +1259,12 @@ public:
 			if ( nWindowed == 2 )
 			{
 				bBorderless = true;
-				nWindowed = 1;
 			}
 			else
 			{
 				bBorderless = false;
-				nWindowed = clamp( nWindowed, 0, 1 );
 			}
+			nWindowed = clamp( nWindowed, 0, 1 );
 		}
 
 		if ( config.m_VideoMode.m_Width != nWidth || config.m_VideoMode.m_Height != nHeight || config.Windowed() != nWindowed || config.NoWindowBorder() != bBorderless )
