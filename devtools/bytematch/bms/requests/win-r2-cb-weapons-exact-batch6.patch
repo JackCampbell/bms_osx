@@ -1,0 +1,129 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index 77e12b796..ae84b89dc 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -280,8 +280,8 @@ const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
+ 
+ 		if ( iTeam == TEAM_UNASSIGNED )
+ 		{
+-			iTeam = TEAM_SPECTATOR;
+ 			engine->ClientCommand( pPlayer->edict(), "spawnchooseteam" );
++			iTeam = TEAM_SPECTATOR;
+ 		}
+ 	}
+ 
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 2b232859c..233dddc54 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -471,8 +471,7 @@ void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
+ 
+ 	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
+ 
+-	int iClip = m_iClip1 - 1;
+-	m_iClip1.GetForModify() = iClip;
++	m_iClip1 -= 1;
+ #endif
+ }
+ #endif
+diff --git a/game/shared/bms/entity_player_base.cpp b/game/shared/bms/entity_player_base.cpp
+index 2f52bd0d7..a34cefb83 100644
+--- a/game/shared/bms/entity_player_base.cpp
++++ b/game/shared/bms/entity_player_base.cpp
+@@ -41,7 +41,7 @@ int CEntityPlayerBase::UpdateTransmitState( void )
+ void CEntityPlayerBase::Spawn( void )
+ {
+ 	PrecacheModel( ENTITY_PLAYER_BASE_MODEL );
+-	SetModel( ENTITY_PLAYER_BASE_MODEL );
++	BaseClass::SetModel( ENTITY_PLAYER_BASE_MODEL );
+ 	SetModelScale( 0.5f );
+ 
+ 	SetSolid( SOLID_BBOX );
+@@ -53,7 +53,7 @@ void CEntityPlayerBase::Spawn( void )
+ 	BaseClass::Spawn();
+ 
+ 	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
+-	UpdateLastKnownArea();
++	BaseClass::UpdateLastKnownArea();
+ }
+ #endif // !CLIENT_DLL
+ 
+diff --git a/game/shared/bms/env_laser_dot.cpp b/game/shared/bms/env_laser_dot.cpp
+index ad33f90d9..96382b769 100644
+--- a/game/shared/bms/env_laser_dot.cpp
++++ b/game/shared/bms/env_laser_dot.cpp
+@@ -53,15 +53,15 @@ CEnvLaserDot *CEnvLaserDot::Create( const Vector &origin, CBaseEntity *pOwner )
+ {
+ 	CEnvLaserDot *pLaserDot = (CEnvLaserDot *)CBaseEntity::Create( "env_laser_dot", origin, vec3_angle );
+ 
+-	if ( pLaserDot == NULL )
+-		return NULL;
+-
+-	pLaserDot->SetMoveType( MOVETYPE_NONE );
+-	pLaserDot->AddSolidFlags( FSOLID_NOT_SOLID );
+-	pLaserDot->AddEffects( EF_NOSHADOW );
+-	pLaserDot->SetOwnerEntity( pOwner );
+-	pLaserDot->AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
+-	UTIL_SetSize( pLaserDot, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ) );
++	if ( pLaserDot != NULL )
++	{
++		pLaserDot->SetMoveType( MOVETYPE_NONE );
++		pLaserDot->AddSolidFlags( FSOLID_NOT_SOLID );
++		pLaserDot->AddEffects( EF_NOSHADOW );
++		pLaserDot->SetOwnerEntity( pOwner );
++		pLaserDot->AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
++		UTIL_SetSize( pLaserDot, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ) );
++	}
+ 
+ 	return pLaserDot;
+ }
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index 824e5f530..320fa5c4d 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -309,8 +309,7 @@ public:
+ 
+ 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
+ 
+-		int iClip = m_iClip1 - 1;
+-		m_iClip1.GetForModify() = iClip;
++		m_iClip1 -= 1;
+ 	}
+ #endif
+ 
+diff --git a/game/shared/bms/weapon_snark.cpp b/game/shared/bms/weapon_snark.cpp
+index 9683e41d6..93b139100 100644
+--- a/game/shared/bms/weapon_snark.cpp
++++ b/game/shared/bms/weapon_snark.cpp
+@@ -101,7 +101,7 @@ public:
+ 	}
+ 
+ #ifndef CLIENT_DLL
+-	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flUpSpeed, float flForwardSpeed )
++	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flForwardSpeed, float flUpSpeed )
+ 	{
+ 		Vector vecVelocity( 0, 0, 0 );
+ 		AngularImpulse angImpulse( 0, 0, 0 );
+@@ -114,7 +114,7 @@ public:
+ 			Vector vecForward, vecUp;
+ 			AngleVectors( angAim, &vecForward, NULL, &vecUp );
+ 
+-			vecVelocity = vecUp * flUpSpeed + vecForward * flForwardSpeed;
++			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+ 			vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
+ 			angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
+ 
+@@ -144,11 +144,11 @@ public:
+ 		switch ( pEvent->Event() )
+ 		{
+ 		case EVENT_WEAPON_THROW:
+-			ThrowSnark( pOperator, sk_weapon_snark_throw_uspeed.GetFloat(), sk_weapon_snark_throw_fspeed.GetFloat() );
++			ThrowSnark( pOperator, sk_weapon_snark_throw_fspeed.GetFloat(), sk_weapon_snark_throw_uspeed.GetFloat() );
+ 			break;
+ 
+ 		case EVENT_WEAPON_THROW2:
+-			ThrowSnark( pOperator, sk_weapon_snark_lob_uspeed.GetFloat(), sk_weapon_snark_lob_fspeed.GetFloat() );
++			ThrowSnark( pOperator, sk_weapon_snark_lob_fspeed.GetFloat(), sk_weapon_snark_lob_uspeed.GetFloat() );
+ 			break;
+ 
+ 		default:

@@ -1,0 +1,139 @@
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 1e7939507..560f263f6 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -444,10 +444,11 @@ void CBlackMesaPlayer::PerformForcedWeaponDeployByID( BMWeaponID iWeaponID )
+ {
+ 	m_iForcedWeaponDeployID = -1;
+ 
+-	if ( iWeaponID >= WEAPON_MAX )
++	if ( iWeaponID > WEAPON_MAX - 1 )
+ 		return;
+ 
+-	CBaseCombatWeapon *pWeapon = Weapon_OwnsThisType( WeaponIDToClassname( iWeaponID ) );
++	const char *pszClassname = WeaponIDToClassname( iWeaponID );
++	CBaseCombatWeapon *pWeapon = Weapon_OwnsThisType( pszClassname );
+ 	if ( !pWeapon )
+ 		return;
+ 
+@@ -940,7 +941,7 @@ void CBlackMesaPlayer::GiveAllItems(  )
+ 
+ 	EquipSuit();
+ 
+-	for ( int i = 0; i < WEAPON_MAX; i++ )
++	for ( int i = 0; i <= WEAPON_MAX - 1; i++ )
+ 	{
+ 		if ( i == WEAPON_HEADCRAB )
+ 			continue;
+@@ -951,7 +952,7 @@ void CBlackMesaPlayer::GiveAllItems(  )
+ 		}
+ 	}
+ 
+-	for ( int i = 1; i < AMMO_MAX; i++ )
++	for ( int i = 1; i <= AMMO_MAX - 1; i++ )
+ 	{
+ 		GiveAmmo( 999, AmmoIDToAmmoName( i ) );
+ 	}
+@@ -2027,7 +2028,7 @@ void CBlackMesaPlayer::OnAutoRunChanged( bool bAutoRun )
+ 	if ( g_pGameRules->IsMultiplayer() || m_bIsWalking )
+ 		return;
+ 
+-	if ( m_nButtons & ( IN_DUCK | IN_SPEED ) )
++	if ( ( m_nButtons & IN_DUCK ) || ( m_nButtons & IN_SPEED ) )
+ 		return;
+ 
+ 	if ( !bAutoRun )
+@@ -2287,36 +2288,38 @@ void CBlackMesaPlayer::DeathCamEntity(  )
+ 
+ bool CBlackMesaPlayer::BecomeRagdollOnClient( const Vector &force )
+ {
+-	if ( !CanBecomeRagdoll() )
+-		return false;
++	if ( CanBecomeRagdoll() )
++	{
++		// Become server-side ragdoll if we're flagged to do it
++		VPhysicsDestroyObject();
++		AddSolidFlags( FSOLID_NOT_SOLID );
++		m_nRenderFX = kRenderFxRagdoll;
+ 
+-	// Become server-side ragdoll if we're flagged to do it
+-	VPhysicsDestroyObject();
+-	AddSolidFlags( FSOLID_NOT_SOLID );
+-	m_nRenderFX = kRenderFxRagdoll;
++		// Have to do this dance because m_vecForce is a network vector
++		// and can't be sent to ClampRagdollForce as a Vector *
++		Vector vecClampedForce;
++		ClampRagdollForce( force, &vecClampedForce );
++		m_vecForce = vecClampedForce;
+ 
+-	// Have to do this dance because m_vecForce is a network vector
+-	// and can't be sent to ClampRagdollForce as a Vector *
+-	Vector vecClampedForce;
+-	ClampRagdollForce( force, &vecClampedForce );
+-	m_vecForce = vecClampedForce;
++		SetParent( NULL );
+ 
+-	SetParent( NULL );
++		AddFlag( FL_TRANSRAGDOLL );
+ 
+-	AddFlag( FL_TRANSRAGDOLL );
++		SetMoveType( MOVETYPE_NONE );
+ 
+-	SetMoveType( MOVETYPE_NONE );
++		SetThink( NULL );
+ 
+-	SetThink( NULL );
++		CEntityFlame *pFlame = dynamic_cast< CEntityFlame * >( GetEffectEntity() );
++		if ( pFlame )
++		{
++			pFlame->SetThink( &CBaseEntity::SUB_Remove );
++			pFlame->SetNextThink( gpGlobals->curtime + 0.1f );
++		}
+ 
+-	CEntityFlame *pFlame = dynamic_cast< CEntityFlame * >( GetEffectEntity() );
+-	if ( pFlame )
+-	{
+-		pFlame->SetThink( &CBaseEntity::SUB_Remove );
+-		pFlame->SetNextThink( gpGlobals->curtime + 0.1f );
++		return true;
+ 	}
+ 
+-	return true;
++	return false;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/env_mortar_screen.cpp b/game/server/bms/env_mortar_screen.cpp
+index 9f8b9d586..3c1150f6d 100644
+--- a/game/server/bms/env_mortar_screen.cpp
++++ b/game/server/bms/env_mortar_screen.cpp
+@@ -88,7 +88,7 @@ public:
+ 		VectorTransform( ur, worldToPanel, urlocal );
+ 
+ 		m_hVgui = CreateVGuiScreen( "vgui_screen", "mortar_control_screen", this, this, nLLAttachmentIndex );
+-		if ( !m_hVgui )
++		if ( m_hVgui.Get() == NULL )
+ 			return;
+ 
+ 		m_hVgui->SetActualSize( urlocal.x, urlocal.y );
+diff --git a/game/server/bms/func_50cal.cpp b/game/server/bms/func_50cal.cpp
+index d94c4e36b..7d51d7a67 100644
+--- a/game/server/bms/func_50cal.cpp
++++ b/game/server/bms/func_50cal.cpp
+@@ -211,13 +211,13 @@ void CFunc50Cal::Think()
+ 		float flFraction = clamp( ( gpGlobals->curtime - m_flReturnStartTime ) * FUNC50CAL_RETURN_SPEED, 0.0f, 1.0f );
+ 		SetLocalAngles( Lerp( flFraction, GetLocalAngles(), m_angStartAngles ) );
+ 
+-		if ( flFraction != 1.0f )
++		if ( flFraction == 1.0f )
+ 		{
+-			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
++			m_bReturning = false;
+ 		}
+ 		else
+ 		{
+-			m_bReturning = false;
++			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
+ 		}
+ 	}
+ }

@@ -1,0 +1,64 @@
+diff --git a/game/server/bms/npc_grunt_snark_grenade.cpp b/game/server/bms/npc_grunt_snark_grenade.cpp
+index 14889aa53..af3bc9094 100644
+--- a/game/server/bms/npc_grunt_snark_grenade.cpp
++++ b/game/server/bms/npc_grunt_snark_grenade.cpp
+@@ -55,20 +55,14 @@ public:
+ 	virtual void Event_Killed( const CTakeDamageInfo &info )
+ 	{
+ 		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles() );
+-		if ( !m_bReleasedSnarks )
+-		{
+-			ReleaseSnarks();
+-		}
++		ReleaseSnarks();
+ 		BaseClass::Event_Killed( info );
+ 	}
+ 
+ 	virtual void VPhysicsCollision( int index, gamevcollisionevent_t *pEvent )
+ 	{
+ 		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles() );
+-		if ( !m_bReleasedSnarks )
+-		{
+-			ReleaseSnarks();
+-		}
++		ReleaseSnarks();
+ 		Remove();
+ 	}
+ 
+@@ -77,6 +71,8 @@ public:
+ private:
+ 	void ReleaseSnarks()
+ 	{
++		if ( m_bReleasedSnarks )
++			return;
+ 		m_bReleasedSnarks = true;
+ 
+ 		for ( int i = 0; i < SNARK_NEST_SNARK_COUNT; i++ )
+diff --git a/game/server/bms/npc_hecu_marine.cpp b/game/server/bms/npc_hecu_marine.cpp
+index 6959796c6..ba71e75d6 100644
+--- a/game/server/bms/npc_hecu_marine.cpp
++++ b/game/server/bms/npc_hecu_marine.cpp
+@@ -244,7 +244,9 @@ int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( const CTakeDamageInfo &in
+ 		m_flAccumulatedDamage = 0;
+ 	}
+ 
+-	float flScale = !( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) ? 1.0f : 0.703125f;
++	float flScale = 1.0f;
++	if ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) )
++		flScale = 0.703125f;
+ 	m_flLastTakeDamageTime = flCurTime;
+ 	m_flAccumulatedDamage += flScale * info.GetDamage();
+ 
+diff --git a/game/server/bms/npc_human_medic.cpp b/game/server/bms/npc_human_medic.cpp
+index 8fcfeecc0..e34534392 100644
+--- a/game/server/bms/npc_human_medic.cpp
++++ b/game/server/bms/npc_human_medic.cpp
+@@ -37,7 +37,7 @@ public:
+ 
+ 	virtual void Event_Killed( const CTakeDamageInfo &info )
+ 	{
+-		if ( gpGlobals->maxClients < 2 )
++		if ( gpGlobals->maxClients <= 1 )
+ 		{
+ 			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+ 			if ( pPlayer && pPlayer->m_iHealth < 50.0f )
