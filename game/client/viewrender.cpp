@@ -3910,6 +3910,13 @@ static inline void UpdateBrushModelLightmap( IClientRenderable *pEnt )
 void CRendering3dView::BuildRenderableRenderLists( int viewID )
 {
 	MDLCACHE_CRITICAL_SECTION();
+#ifdef _MSC_VER
+	bool bUpdateLightmaps = ( viewID != VIEW_SHADOW_DEPTH_TEXTURE && viewID != VIEW_GBUFFER && viewID != VIEW_SSAO );
+	if ( bUpdateLightmaps )
+	{
+		render->BeginUpdateLightmaps();
+	}
+#else
 	bool bUpdateLightmaps = false;
 	if ( viewID != VIEW_SHADOW_DEPTH_TEXTURE && viewID != VIEW_SSAO )
 	{
@@ -3919,6 +3926,7 @@ void CRendering3dView::BuildRenderableRenderLists( int viewID )
 			bUpdateLightmaps = true;
 		}
 	}
+#endif
 
 	m_pMainView->IncRenderablesListsNumber();
 
@@ -4909,6 +4917,11 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 
 	VPROF_BUDGET( "CViewRender::DrawTranslucentRenderables", "DrawTranslucentRenderables" );
 
+#ifdef _MSC_VER
+	LeafIndex_t *pDetailLeafList = (LeafIndex_t*)stackalloc( info.m_LeafCount * sizeof(LeafIndex_t) );
+	(void)pDetailLeafList;
+#endif
+
 	DetailObjectSystem()->BeginTranslucentDetailRendering();
 
 	if ( m_pMainView->ShouldDrawEntities() && r_drawtranslucentrenderables.GetBool() )
@@ -4926,7 +4939,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 			bool bDrawDetailProps = ClientLeafSystem()->ShouldDrawDetailObjectsInLeaf( nLeaf, m_pMainView->BuildWorldListsNumber() );
 			if ( bDrawDetailProps )
 			{
-				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+				for( ; pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf == iThisLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
 					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, DRAW_TRANSLUCENT_FLAGS_ARG );
@@ -4934,7 +4947,7 @@ void CRendering3dView::DrawTranslucentRenderablesGBuffer()
 			}
 			else
 			{
-				for( ; iThisLeaf == pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
+				for( ; pEntities[iCurTranslucentEntity].m_iWorldListInfoLeaf == iThisLeaf && iCurTranslucentEntity >= 0; --iCurTranslucentEntity )
 				{
 					IClientRenderable *pRenderable = pEntities[iCurTranslucentEntity].m_pRenderable;
 					DrawTranslucentRenderable( pRenderable, (pEntities[iCurTranslucentEntity].m_TwoPass != 0), true, false, DRAW_TRANSLUCENT_FLAGS_ARG );
@@ -5746,7 +5759,11 @@ void CShadowCSMDepthView::Draw()
 	MDLCACHE_CRITICAL_SECTION();
 
 	unsigned int nViewKey = ( ( (unsigned int)x >> 6 ) & 0xff ) | ( ( ( (unsigned int)y >> 6 ) & 0xff ) << 8 ) | ( ( ( (unsigned int)width >> 6 ) & 0xff ) << 16 ) | ( ( (unsigned int)height >> 6 ) << 24 );
+#ifdef _MSC_VER
+	OcclusionTrackerBeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
+#else
 	OcclusionTracker()->BeginView( 3, nViewKey, GetFrustum()[FRUSTUM_NEARZ], true );
+#endif
 
 	bool bRenderWorld = m_bRenderWorld && cl_csm_world_shadows.GetBool() && cl_csm_shadows.GetBool();
 

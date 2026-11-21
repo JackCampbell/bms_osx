@@ -2107,7 +2107,8 @@ void ProcessOnDataChangedEvents()
 	FOR_EACH_LL( g_DataChangedEvents, i )
 	{
 		IClientNetworkable *pNetworkable = g_DataChangedEvents[i].m_pEntity;
-		pNetworkable->GetIClientUnknown()->GetBaseEntity()->CheckInitPredictable( "ProcessOnDataChangedEvents()" );
+		C_BaseEntity *pEnt = pNetworkable->GetIClientUnknown()->GetBaseEntity();
+		pEnt->CheckInitPredictable( "ProcessOnDataChangedEvents()" );
 	}
 
 	g_DataChangedEvents.Purge();
