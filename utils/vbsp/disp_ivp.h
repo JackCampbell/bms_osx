@@ -15,6 +15,7 @@
 
 class CPhysPolysoup;
 class CPhysCollide;
+class CPhysCollisionEntry;
 class IPhysicsCollision;
 struct dmodel_t;
 struct mapdispinfo_t;
@@ -38,7 +39,7 @@ public:
 	CUtlVector<unsigned short> *m_pIndices;
 };
 
-extern void Disp_AddCollisionModels( CUtlVector<CPhysCollide *> &collisionList, dmodel_t *pModel, int contentsMask );
+extern void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, dmodel_t *pModel, int contentsMask );
 extern void Disp_BuildVirtualMesh( int contentsMask );
 extern bool Disp_HasPower4Displacements( void );
 
