@@ -96,15 +96,16 @@ void CNihiPortalsTeleProp::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNihiPortalsTeleProp::MyThinkSleep( void )
 {
-	if ( gpGlobals->curtime <= m_fTimeToActivate )
+	if ( gpGlobals->curtime > m_fTimeToActivate )
+	{
+		m_fTimeToDie = gpGlobals->curtime + m_fTimeToDie;
+		SetThink( &CNihiPortalsTeleProp::MyThink );
+		SetNextThink( gpGlobals->curtime );
+	}
+	else
 	{
 		SetNextThink( gpGlobals->curtime + 0.1f );
-		return;
 	}
-
-	m_fTimeToDie = gpGlobals->curtime + m_fTimeToDie;
-	SetThink( &CNihiPortalsTeleProp::MyThink );
-	SetNextThink( gpGlobals->curtime );
 }
 
 //-----------------------------------------------------------------------------
