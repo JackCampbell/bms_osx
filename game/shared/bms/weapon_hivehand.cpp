@@ -234,10 +234,7 @@ public:
 		if ( !pPlayer )
 			return;
 
-		if ( mode != WEAPON_ATTACK_PRIMARY )
-			m_bHoldingAttack2Button = true;
-		else
-			m_bHoldingAttack1Button = true;
+		SetHoldingAttackButton( mode );
 
 		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
 		SendWeaponAnim( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK );
@@ -265,8 +262,8 @@ public:
 		{
 			int nPhases = sk_weapon_hivehand_plr_secondary_phase.GetInt();
 			float flPhase = clamp( (float)m_iPhase / (float)nPhases, 0.0f, 1.0f );
-			float flSin = sin( 2.0 * M_PI * flPhase );
-			float flCos = cos( 2.0 * M_PI * flPhase );
+			float flSin, flCos;
+			SinCos( 2.0 * M_PI * flPhase, &flSin, &flCos );
 
 			QAngle angForward;
 			VectorAngles( vecForward, angForward );
