@@ -1456,7 +1456,7 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	{
 		if ( m_tGSState == GONARCHSTATE_FINAL_ARENA )
 		{
-			dInfo.ScaleDamage( 0.85f );
+			dInfo.SetDamage( dInfo.GetDamage() * 0.85 );
 		}
 		else
 		{
@@ -1586,15 +1586,18 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		}
 	}
 
-	if ( myParams.m_bHeavyDmgInterruptDisable && myParams.m_bUnknown35 )
+	if ( myParams.m_bHeavyDmgInterruptDisable )
 	{
-		ClearCondition( COND_HEAVY_DAMAGE );
-		ClearCondition( COND_GONARCH_FLINCH );
-		myParams.m_flHPLost = 0;
-	}
-	else if ( myParams.m_bHeavyDmgInterruptDisable )
-	{
-		myParams.m_bHeavyDmgInterruptDisable = false;
+		if ( myParams.m_bUnknown35 )
+		{
+			ClearCondition( COND_HEAVY_DAMAGE );
+			ClearCondition( COND_GONARCH_FLINCH );
+			myParams.m_flHPLost = 0;
+		}
+		else
+		{
+			myParams.m_bHeavyDmgInterruptDisable = false;
+		}
 	}
 
 	bool bHurt = GetHealth() < GetMaxHealth() * 0.6f || g_pGameRules->IsSkillLevel( SKILL_HARD );
@@ -1746,10 +1749,7 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) || ( myParams.m_iZone < 3 && bHeavy && m_tGSState == GONARCHSTATE_PHASE1_MAPA ) )
 			{
 				int nMinZone = ( GetHealth() >= GetMaxHealth() * 0.7f ) ? 1 : 0;
-				bool bAllow = ( nRandom > 50 && nMinZone < myParams.m_iZone );
-				if ( bInterrupted && bHeavy )
-					bAllow = false;
-				if ( bAllow )
+				if ( ( !bInterrupted || !bHeavy ) && nRandom > 50 && nMinZone < myParams.m_iZone )
 				{
 					ClearCondition( COND_HEAVY_DAMAGE );
 					ClearCondition( COND_GONARCH_FLINCH );

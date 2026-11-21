@@ -374,7 +374,8 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 			float flSpeed = VectorNormalize( vecVelocity );
 
 			Vector vecNormal = pTrace->plane.normal;
-			float flBounce = -DotProduct( vecVelocity, vecNormal ) * ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f );
+			float flDot = DotProduct( vecVelocity, vecNormal );
+			float flBounce = ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f ) * -flDot;
 			Vector vecDir = vecNormal * flBounce + vecVelocity;
 
 			Vector vecRandom;

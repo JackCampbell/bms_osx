@@ -320,19 +320,20 @@ void CMiscMarionettist::MarionettistThink( void )
 
 	for ( int i = nCount - 1; i >= 0; i-- )
 	{
-		CBaseEntity *pPuppet = m_dataPayloadPerPuppet.Key( i );
-		if ( !pPuppet )
+		EHANDLE hPuppet = m_dataPayloadPerPuppet.Key( i );
+		if ( !hPuppet )
 		{
 			m_dataPayloadPerPuppet.RemoveAt( i );
 			continue;
 		}
 
+		CBaseEntity *pPuppet = hPuppet;
 		MarionettistPuppetData &data = m_dataPayloadPerPuppet[i];
 		CBaseEntity *pDestination = m_destinationsList[data.destinationIndex];
 
 		Vector vecPuppet = pPuppet->GetAbsOrigin();
-		const Vector &vecDestination = pDestination->GetAbsOrigin();
-		float flDist = ( vecPuppet - vecDestination ).Length();
+		Vector vecDestination = pDestination->GetAbsOrigin();
+		float flDist = vecPuppet.DistTo( vecDestination );
 		if ( flDist < flInnerRadius )
 		{
 			data.destinationIndex++;
@@ -345,7 +346,7 @@ void CMiscMarionettist::MarionettistThink( void )
 					IPhysicsObject *pPhysics = pPuppet->VPhysicsGetObject();
 					if ( pPhysics )
 					{
-						pPhysics->SetPosition( vecPuppet, pPuppet->GetAbsAngles(), true );
+						pPhysics->SetPosition( pPuppet->GetAbsOrigin(), pPuppet->GetAbsAngles(), true );
 						pPhysics->Wake();
 					}
 				}
