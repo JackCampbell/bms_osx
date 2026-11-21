@@ -1,0 +1,301 @@
+diff --git a/utils/vbsp/disp_ivp.cpp b/utils/vbsp/disp_ivp.cpp
+index 3db4439e6..5a65299ef 100644
+--- a/utils/vbsp/disp_ivp.cpp
++++ b/utils/vbsp/disp_ivp.cpp
+@@ -8,6 +8,7 @@
+ #include "disp_vbsp.h"
+ #include "disp_ivp.h"
+ #include "ivp.h"
++#include "materialpatch.h"
+ #include "builddisp.h"
+ #include "vphysics_interface.h"
+ #include "vphysics/virtualmesh.h"
+@@ -76,8 +77,180 @@ private:
+ 	int m_nIndices;
+ };
+ 
+-void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> & /*collisionList*/, dmodel_t * /*pModel*/, int /*contentsMask*/ )
++struct dispCollisionGroup_t
+ {
++	int					hash;
++	CUtlVector<int>		dispIndices;
++};
++
++static CUtlVector<dispCollisionGroup_t> g_DispCollisionGroups;
++
++void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, dmodel_t *pModel, int contentsMask )
++{
++	for ( int i = 0; i < g_CoreDispInfos.Count(); i++ )
++	{
++		mapdispinfo_t *pMapDisp = &mapdispinfo[i];
++		if ( !( pMapDisp->contents & contentsMask ) )
++			continue;
++
++		CCoreDispInfo *pDisp = g_CoreDispInfos[i];
++		Vector mins, maxs;
++		pDisp->GetNode( 0 )->GetBoundingBox( mins, maxs );
++		Vector center = ( mins + maxs ) * 0.5f;
++		int gx = (int)( ( center.x + 16384.0f ) / 4096.0f ) & 0xff;
++		int gy = (int)( ( center.y + 16384.0f ) / 4096.0f ) & 0xff;
++		int gz = (int)( ( center.z + 16384.0f ) / 8192.0f ) & 0xff;
++		int hash = ( gz << 16 ) | ( gy << 8 ) | gx;
++
++		int groupIndex;
++		for ( groupIndex = g_DispCollisionGroups.Count() - 1; groupIndex >= 0; groupIndex-- )
++		{
++			if ( g_DispCollisionGroups[groupIndex].hash == hash )
++				break;
++		}
++		dispCollisionGroup_t *pGroup;
++		if ( groupIndex >= 0 )
++		{
++			pGroup = &g_DispCollisionGroups[groupIndex];
++		}
++		else
++		{
++			groupIndex = g_DispCollisionGroups.AddToTail();
++			pGroup = &g_DispCollisionGroups[groupIndex];
++			pGroup->hash = hash;
++		}
++		pGroup->dispIndices.AddToTail( i );
++	}
++
++	for ( int g = 0; g < g_DispCollisionGroups.Count(); g++ )
++	{
++		CPhysPolysoup *pSoup = physcollision->PolysoupCreate();
++		int totalTris = 0;
++
++		for ( int k = 0; k < g_DispCollisionGroups[g].dispIndices.Count(); k++ )
++		{
++			int dispIndex = g_DispCollisionGroups[g].dispIndices[k];
++			CCoreDispInfo *pDisp = g_CoreDispInfos[dispIndex];
++			mapdispinfo_t *pMapDisp = &mapdispinfo[dispIndex];
++
++			MaterialSystemMaterial_t matID = FindOriginalMaterial(
++				TexDataStringTable_GetString( GetTexData( texinfo[pMapDisp->face.texinfo].texdata )->nameStringTableID ),
++				NULL, true );
++
++			CUtlVector<unsigned short> indices;
++			CVBSPTesselateHelper helper;
++			helper.m_pIndices = &indices;
++			helper.m_pActiveVerts = pDisp->GetAllowedVerts().Base();
++			helper.m_pPowerInfo = pDisp->GetPowerInfo();
++			::TesselateDisplacement( &helper );
++
++			int triCount = indices.Count() / 3;
++			totalTris += triCount;
++			if ( totalTris >= 65536 )
++			{
++				CPhysCollide *pCollide = physcollision->ConvertPolysoupToCollide( pSoup, false );
++				if ( pCollide )
++				{
++					collisionList.AddToTail( new CPhysCollisionEntryStaticMesh( pCollide, NULL ) );
++				}
++				physcollision->PolysoupDestroy( pSoup );
++				pSoup = physcollision->PolysoupCreate();
++				totalTris = triCount;
++			}
++
++			for ( int t = 0; t < triCount; t++ )
++			{
++				Vector v0, v1, v2;
++				float flBlend1 = 0.0f, flBlend2 = 0.0f, flBlend3 = 0.0f;
++
++				pDisp->GetVert( indices[t * 3 + 0], v0 );
++				if ( pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND )
++				{
++					Vector4D mb;
++					pDisp->GetMultiBlend( indices[t * 3 + 0], mb );
++					flBlend1 = mb.y;
++					flBlend2 = mb.z;
++					flBlend3 = mb.w;
++				}
++				else
++				{
++					flBlend1 = pDisp->GetAlpha( indices[t * 3 + 0] );
++				}
++
++				pDisp->GetVert( indices[t * 3 + 1], v1 );
++				if ( pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND )
++				{
++					Vector4D mb;
++					pDisp->GetMultiBlend( indices[t * 3 + 1], mb );
++					flBlend1 += mb.y;
++					flBlend2 += mb.z;
++					flBlend3 += mb.w;
++				}
++				else
++				{
++					flBlend1 += pDisp->GetAlpha( indices[t * 3 + 1] );
++				}
++
++				pDisp->GetVert( indices[t * 3 + 2], v2 );
++				int hasMultiBlend = pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND;
++				if ( hasMultiBlend )
++				{
++					Vector4D mb;
++					pDisp->GetMultiBlend( indices[t * 3 + 2], mb );
++					flBlend1 += mb.y;
++					flBlend2 += mb.z;
++					flBlend3 += mb.w;
++				}
++				else
++				{
++					flBlend1 += pDisp->GetAlpha( indices[t * 3 + 2] );
++				}
++
++				int texdata = texinfo[pMapDisp->face.texinfo].texdata;
++				int mat = g_SurfaceProperties[texdata];
++				if ( hasMultiBlend )
++				{
++					if ( flBlend3 > DISP_MULTIBLEND_PROP_THRESHOLD && flBlend3 >= flBlend2 && flBlend3 >= flBlend1 )
++					{
++						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop4" );
++						if ( prop != -1 )
++							mat = prop;
++						Msg( "Picked prop4\n" );
++					}
++					else if ( flBlend2 > DISP_MULTIBLEND_PROP_THRESHOLD && flBlend2 >= flBlend1 )
++					{
++						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop3" );
++						if ( prop != -1 )
++							mat = prop;
++						Msg( "Picked prop3\n" );
++					}
++					else if ( flBlend1 > DISP_MULTIBLEND_PROP_THRESHOLD )
++					{
++						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop2" );
++						if ( prop != -1 )
++							mat = prop;
++						Msg( "Picked prop2\n" );
++					}
++				}
++				else if ( flBlend1 > 382.5f )
++				{
++					int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop2" );
++					if ( prop != -1 )
++						mat = prop;
++				}
++
++				int propIndex = RemapWorldMaterial( mat );
++				physcollision->PolysoupAddTriangle( pSoup, v0, v1, v2, propIndex );
++			}
++		}
++
++		CPhysCollide *pCollide = physcollision->ConvertPolysoupToCollide( pSoup, false );
++		if ( pCollide )
++		{
++			collisionList.AddToTail( new CPhysCollisionEntryStaticMesh( pCollide, NULL ) );
++		}
++		physcollision->PolysoupDestroy( pSoup );
++	}
+ }
+ 
+ void Disp_BuildVirtualMesh( int contentsMask )
+diff --git a/utils/vbsp/ivp.cpp b/utils/vbsp/ivp.cpp
+index 3b13f7de4..f61f3558d 100644
+--- a/utils/vbsp/ivp.cpp
++++ b/utils/vbsp/ivp.cpp
+@@ -341,18 +341,16 @@ struct physplane_t
+ CPhysConvex *CPhysConvexList::ConvexFromBrush( int brushIndex, float shrinkSize, CPhysCollide *pCollide, float minThickness )
+ {
+ 	CUtlVector<physplane_t> planes( 0, 32 );
+-	dbrush_t *pBrush = &dbrushes[brushIndex];
+-	for ( int i = 0; i < pBrush->numsides; i++ )
++	for ( int i = 0; i < dbrushes[brushIndex].numsides; i++ )
+ 	{
+-		dbrushside_t *pSide = &dbrushsides[pBrush->firstside + i];
++		dbrushside_t *pSide = &dbrushsides[dbrushes[brushIndex].firstside + i];
+ 		if ( pSide->bevel )
+ 			continue;
+ 
+ 		dplane_t *pPlane = &dplanes[pSide->planenum];
+ 		float shrink = shrinkSize;
+ 
+-		mapbrush_t *pMapBrush = &g_MainMap->mapbrushes[brushIndex];
+-		if ( i < pMapBrush->numsides && !pMapBrush->original_sides[i].visible )
++		if ( i < g_MainMap->mapbrushes[brushIndex].numsides && !g_MainMap->mapbrushes[brushIndex].original_sides[i].visible )
+ 		{
+ 			shrink = 0.0f;
+ 		}
+@@ -361,7 +359,9 @@ CPhysConvex *CPhysConvexList::ConvexFromBrush( int brushIndex, float shrinkSize,
+ 		{
+ 			Vector ext1 = physcollision->CollideGetExtent( pCollide, vec3_origin, vec3_angle, pPlane->normal );
+ 			Vector ext2 = physcollision->CollideGetExtent( pCollide, vec3_origin, vec3_angle, -pPlane->normal );
+-			float thickness = fabsf( DotProduct( pPlane->normal, ext2 - ext1 ) );
++			Vector delta;
++			VectorSubtract( ext2, ext1, delta );
++			float thickness = fabsf( DotProduct( delta, pPlane->normal ) );
+ 			if ( thickness < minThickness )
+ 			{
+ 				shrink = 0.0f;
+@@ -838,11 +838,12 @@ int RemapSurfaceProp( CUtlVector<int> &table, int surfaceProp )
+ 		if ( table[i] == surfaceProp )
+ 			return i + 1;
+ 	}
+-	if ( table.Count() >= 126 )
+-		return 0;
++	if ( table.Count() < 126 )
++	{
++		return table.AddToTail( surfaceProp ) + 1;
++	}
+ 
+-	table.AddToTail( surfaceProp );
+-	return table.Count();
++	return 0;
+ }
+ 
+ int RemapWorldMaterial( int materialIndexIn )
+diff --git a/utils/vbsp/ivp.h b/utils/vbsp/ivp.h
+index 59757ee65..849a0c7cb 100644
+--- a/utils/vbsp/ivp.h
++++ b/utils/vbsp/ivp.h
+@@ -20,6 +20,7 @@ class IPhysicsSurfaceProps;
+ extern IPhysicsCollision *physcollision;
+ extern IPhysicsSurfaceProps *physprops;
+ extern int RemapSurfaceProp( CUtlVector<int> &table, int surfaceProp );
++extern int RemapWorldMaterial( int materialIndexIn );
+ 
+ class CTextBuffer
+ {
+diff --git a/utils/vbsp/textures.cpp b/utils/vbsp/textures.cpp
+index 4f49c5d47..0132a238e 100644
+--- a/utils/vbsp/textures.cpp
++++ b/utils/vbsp/textures.cpp
+@@ -364,20 +364,20 @@ int GetSurfaceProperties( MaterialSystemMaterial_t matID, const char *pMatName )
+ 	return surfaceIndex;
+ }
+ 
+-int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName )
++int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName, const char *pPropName )
+ {
+ 	const char *pPropString = NULL;
+ 	int surfaceIndex = -1;
+ 
+ 	if ( physprops )
+ 	{
+-		pPropString = GetMaterialVar( matID, "$surfaceprop2" );
++		pPropString = GetMaterialVar( matID, pPropName );
+ 		if ( pPropString )
+ 		{
+ 			surfaceIndex = physprops->GetSurfaceIndex( pPropString );
+ 			if ( surfaceIndex < 0 )
+ 			{
+-				Msg("Can't find surfacepropblend %s for material %s, using default\n", pPropString, pMatName );
++				Msg("Can't find %s %s for material %s, using default\n", pPropName, pPropString, pMatName );
+ 				surfaceIndex = physprops->GetSurfaceIndex( "default" );
+ 			}
+ 		}
+diff --git a/utils/vbsp/vbsp.h b/utils/vbsp/vbsp.h
+index ad8b43ff0..06c73ba08 100644
+--- a/utils/vbsp/vbsp.h
++++ b/utils/vbsp/vbsp.h
+@@ -393,7 +393,7 @@ extern	textureref_t	textureref[MAX_MAP_TEXTURES];
+ int	FindMiptex (const char *name);
+ 
+ int TexinfoForBrushTexture (plane_t *plane, brush_texture_t *bt, const Vector& origin);
+-int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName );
++int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName, const char *pPropName );
+ 
+ extern int g_SurfaceProperties[MAX_MAP_TEXDATA];
+ void LoadSurfaceProperties( void );
