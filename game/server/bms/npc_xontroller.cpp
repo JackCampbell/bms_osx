@@ -788,7 +788,11 @@ Vector CNPC_Xontroller::GetTelekinesisTargetPosition( void )
 	}
 	else if ( pEnemy )
 	{
+#ifdef _MSC_VER
+		vecTarget = pEnemy->GetViewOffset() + pEnemy->GetAbsOrigin();
+#else
 		vecTarget = pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset();
+#endif
 	}
 	else
 	{

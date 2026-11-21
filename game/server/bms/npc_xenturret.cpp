@@ -20,9 +20,17 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef _MSC_VER
+const char *XENTURRET_MODEL				= "models/props_xen/xen_turret.mdl";
+const char *XENTURRET_DESTROYED_MODEL	= "models/gibs/props_xen/xen_turret_destroyed.mdl";
+const char *XENTURRET_BEAM_SPRITE		= "materials/sprites/crystal_beam1.vmt";
+const char *XENTURRET_EXPLODE_PARTICLE	= "turret_explode";
+#else
 #define XENTURRET_MODEL				"models/props_xen/xen_turret.mdl"
 #define XENTURRET_DESTROYED_MODEL	"models/gibs/props_xen/xen_turret_destroyed.mdl"
 #define XENTURRET_BEAM_SPRITE		"materials/sprites/crystal_beam1.vmt"
+#define XENTURRET_EXPLODE_PARTICLE	"turret_explode"
+#endif
 
 ConVar sk_xenturret_health( "sk_xenturret_health", "75", FCVAR_CHEAT );
 ConVar sk_xenturret_damage( "sk_xenturret_damage", "1", FCVAR_CHEAT );
@@ -149,7 +157,7 @@ void CNPC_XenTurret::Precache( void )
 	PrecacheScriptSound( "sfx.xen.turret_chargeup" );
 	PrecacheModel( XENTURRET_MODEL );
 	PrecacheModel( XENTURRET_DESTROYED_MODEL );
-	PrecacheParticleSystem( "turret_explode" );
+	PrecacheParticleSystem( XENTURRET_EXPLODE_PARTICLE );
 
 	BaseClass::Precache();
 }
@@ -293,7 +301,7 @@ void CNPC_XenTurret::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_hBeam->TurnOn();
 
-	DispatchParticleEffect( "turret_explode", GetAbsOrigin(), GetAbsAngles() );
+	DispatchParticleEffect( XENTURRET_EXPLODE_PARTICLE, GetAbsOrigin(), GetAbsAngles() );
 	Break( this );
 
 	CSoundEnvelopeController::GetController().SoundDestroy( m_sndFire );

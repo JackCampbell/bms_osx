@@ -452,7 +452,8 @@ void CNPC_Osprey::InputRappelToTarget( inputdata_t &inputdata )
 		if ( m_hCurrentGrunts[i] && m_hCurrentGrunts[i]->IsAlive() )
 		{
 			Vector vecAttachment;
-			GetAttachment( LookupAttachment( i == 0 ? "left" : "right" ), vecAttachment );
+			int iAttachment = LookupAttachment( i == 0 ? "left" : "right" );
+			GetAttachment( iAttachment, vecAttachment );
 
 			variant_t value;
 			value.SetFloat( fabs( vecAttachment.z - m_hRappelTarget->GetAbsOrigin().z ) );

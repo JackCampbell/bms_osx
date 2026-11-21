@@ -389,11 +389,11 @@ CBMortar *CBMortar::Shoot( CBaseEntity *pOwner, Vector vecStart, Vector vecVeloc
 
 	CBMortar *pMortar = CREATE_ENTITY( CBMortar, "bmortar" );
 	pMortar->m_nType = params.m_nType;
-	pMortar->m_flExplodeDelay = params.m_flExplodeDelay;
 	pMortar->m_flMagnitude = params.m_flDamage;
 	pMortar->m_flDamage = params.m_flDamage;
 	pMortar->m_flRadius = params.m_flRadius;
 	pMortar->m_flBaseRadius = params.m_flRadius;
+	pMortar->m_flExplodeDelay = params.m_flExplodeDelay;
 	pMortar->m_flDmgTime = params.m_flDmgTime;
 	pMortar->Precache();
 	DispatchSpawn( pMortar );
