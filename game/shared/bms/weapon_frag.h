@@ -302,7 +302,7 @@ public:
 		{
 			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
-				m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+				m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
 				ThrowGrenade( pPlayer, 75.0f, 225.0f );
 			}
 		}

@@ -150,15 +150,15 @@ void CWeapon_Gluon::PrimaryAttack( void )
 		break;
 
 	case GLUON_FIRE_CHARGING:
-		if ( FireGluonBeam() )
+		if ( !FireGluonBeam() )
+		{
+			CancelPrimaryAttack();
+		}
+		else
 		{
 #ifndef CLIENT_DLL
 			pPlayer->OnMyWeaponFired( this );
 #endif
-		}
-		else
-		{
-			CancelPrimaryAttack();
 		}
 		TakeGluonAmmo();
 		break;

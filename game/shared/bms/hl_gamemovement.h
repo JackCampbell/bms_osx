@@ -98,12 +98,7 @@ protected:
 //-----------------------------------------------------------------------------
 inline LadderMove_t *CHL2GameMovement::GetLadderMove()
 {
-	CBlackMesaPlayer *p = m_pBlackMesaPlayer;
-	if ( !p )
-	{
-		return NULL;
-	}
-	return p->GetLadderMove();
+	return m_pBlackMesaPlayer ? m_pBlackMesaPlayer->GetLadderMove() : NULL;
 }
 
 //-----------------------------------------------------------------------------

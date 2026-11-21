@@ -41,7 +41,12 @@ int CEntityPlayerBase::UpdateTransmitState( void )
 void CEntityPlayerBase::Spawn( void )
 {
 	PrecacheModel( ENTITY_PLAYER_BASE_MODEL );
+#ifdef _MSC_VER
+	BaseClass::SetModel( ENTITY_PLAYER_BASE_MODEL );
+#else
 	SetModel( ENTITY_PLAYER_BASE_MODEL );
+#endif
+#line 45
 	SetModelScale( 0.5f );
 
 	SetSolid( SOLID_BBOX );
@@ -53,7 +58,12 @@ void CEntityPlayerBase::Spawn( void )
 	BaseClass::Spawn();
 
 	CollisionProp()->SetSurroundingBoundsType( USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS );
+#ifdef _MSC_VER
+	BaseClass::UpdateLastKnownArea();
+#else
 	UpdateLastKnownArea();
+#endif
+#line 57
 }
 #endif // !CLIENT_DLL
 

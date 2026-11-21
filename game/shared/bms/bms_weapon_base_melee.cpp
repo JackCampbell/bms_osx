@@ -147,14 +147,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 	}
 #endif
 
-	if ( mode == WEAPON_ATTACK_PRIMARY )
-	{
-		m_bHoldingAttack1Button = true;
-	}
-	else
-	{
-		m_bHoldingAttack2Button = true;
-	}
+	SetHoldingAttackButton( mode );
 
 	m_bMeleeHit = false;
 
@@ -193,23 +186,23 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 		float flDamage = GetMeleeDamage( mode );
 
 #ifndef CLIENT_DLL
-		CBaseEntity *pEntity = tr.m_pEnt;
-		if ( pEntity->m_takedamage != DAMAGE_NO )
+		if ( tr.m_pEnt->m_takedamage != DAMAGE_NO )
 		{
 			CTakeDamageInfo info( this, pPlayer, this, flDamage, DMG_CLUB );
-			if ( fabs( flDamage ) < 1.0f )
+			if ( fabs( flDamage ) >= 1.0f )
 			{
-				info.SetDamageForce( vec3_origin );
+				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) * ( 1.0f / flDamage ) );
 			}
 			else
 			{
-				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) / flDamage );
+				info.SetDamageForce( vec3_origin );
 			}
 
-			pEntity->DispatchTraceAttack( info, vecForward, &tr );
+			tr.m_pEnt->DispatchTraceAttack( info, vecForward, &tr );
 			ApplyMultiDamage();
 			TraceAttackToTriggers( info, vecSrc, vecEnd, vecForward );
 		}
+#line 210
 
 		if ( tr.DidHit() )
 		{

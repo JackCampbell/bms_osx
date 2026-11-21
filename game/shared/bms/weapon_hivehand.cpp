@@ -216,13 +216,12 @@ public:
 		if ( mode == WEAPON_ATTACK_PRIMARY )
 		{
 			m_bHoldingAttack1Button = true;
-			SendWeaponAnim( ACT_VM_PRIMARYATTACK );
 		}
 		else
 		{
 			m_bHoldingAttack2Button = true;
-			SendWeaponAnim( ACT_VM_SECONDARYATTACK );
 		}
+		SendWeaponAnim( ( mode == WEAPON_ATTACK_SECONDARY ) ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK );
 
 		float flFireRate = GetFireRate( mode );
 		SetNextPrimaryAttack( gpGlobals->curtime + flFireRate, false );

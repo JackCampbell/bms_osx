@@ -101,40 +101,40 @@ public:
 	}
 
 #ifndef CLIENT_DLL
-	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flUpSpeed, float flForwardSpeed )
+	void			ThrowSnark( CBaseCombatCharacter *pOperator, float flForwardSpeed, float flUpSpeed )
 	{
 		Vector vecVelocity( 0, 0, 0 );
 		AngularImpulse angImpulse( 0, 0, 0 );
 
-		if ( !pOperator )
-			return;
-
-		QAngle angAim;
-		pOperator->GetAimAngles( angAim );
-
-		Vector vecForward, vecUp;
-		AngleVectors( angAim, &vecForward, NULL, &vecUp );
-
-		vecVelocity = vecUp * flUpSpeed + vecForward * flForwardSpeed;
-		vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
-		angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
-
-		pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
-
-		CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "npc_snark", GetOwner() );
-		if ( !pSnark )
-			return;
-
-		pSnark->ApplyLocalVelocityImpulse( vecVelocity );
-		pSnark->ApplyLocalAngularVelocityImpulse( angImpulse );
-
-		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+		if ( pOperator )
 		{
-			CAI_BaseNPC *pNPC = dynamic_cast< CAI_BaseNPC * >( pSnark );
-			if ( pNPC && g_pGameRules->IsTeamplay() )
+			QAngle angAim;
+			pOperator->GetAimAngles( angAim );
+
+			Vector vecForward, vecUp;
+			AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+			vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
+			angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
+
+			pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+
+			CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "npc_snark", GetOwner() );
+			if ( pSnark )
 			{
-				pNPC->ChangeTeam( pOperator->GetTeamNumber() );
-				pNPC->AddEntityRelationship( pOperator, D_HT, 99 );
+				pSnark->ApplyLocalVelocityImpulse( vecVelocity );
+				pSnark->ApplyLocalAngularVelocityImpulse( angImpulse );
+
+				if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+				{
+					CAI_BaseNPC *pNPC = dynamic_cast< CAI_BaseNPC * >( pSnark );
+					if ( pNPC && g_pGameRules->IsTeamplay() )
+					{
+						pNPC->ChangeTeam( pOperator->GetTeamNumber() );
+						pNPC->AddEntityRelationship( pOperator, D_HT, 99 );
+					}
+				}
 			}
 		}
 	}
@@ -144,11 +144,11 @@ public:
 		switch ( pEvent->Event() )
 		{
 		case EVENT_WEAPON_THROW:
-			ThrowSnark( pOperator, sk_weapon_snark_throw_uspeed.GetFloat(), sk_weapon_snark_throw_fspeed.GetFloat() );
+			ThrowSnark( pOperator, sk_weapon_snark_throw_fspeed.GetFloat(), sk_weapon_snark_throw_uspeed.GetFloat() );
 			break;
 
 		case EVENT_WEAPON_THROW2:
-			ThrowSnark( pOperator, sk_weapon_snark_lob_uspeed.GetFloat(), sk_weapon_snark_lob_fspeed.GetFloat() );
+			ThrowSnark( pOperator, sk_weapon_snark_lob_fspeed.GetFloat(), sk_weapon_snark_lob_uspeed.GetFloat() );
 			break;
 
 		default:

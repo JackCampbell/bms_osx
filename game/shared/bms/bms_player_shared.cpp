@@ -583,7 +583,8 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
 		return false;
 
-	bool bMoving = ( m_nButtons & IN_FORWARD ) != 0;
+	bool bMoving = false;
+	if ( m_nButtons & IN_FORWARD ) bMoving = true;
 	if ( m_nButtons & IN_MOVELEFT ) bMoving = true;
 	if ( m_nButtons & IN_MOVERIGHT ) bMoving = true;
 	if ( m_nButtons & IN_BACK ) bMoving = true;
@@ -592,13 +593,16 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 
 	if ( !sv_always_run.GetBool() && !( m_nButtons & IN_SPEED ) && !( m_afButtonPressed & IN_SPEED ) )
 		return false;
-	if ( GetWaterLevel() >= WL_Waist )
+	if ( GetWaterLevel() > WL_Feet )
 		return false;
 #ifdef CLIENT_DLL
-	return const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
+	if ( !const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() )
+		return false;
 #else
-	return GetGroundEntity() != NULL;
+	if ( !GetGroundEntity() )
+		return false;
 #endif
+	return true;
 }
 #line 502
 
@@ -680,6 +684,20 @@ void CBlackMesaPlayer::SimulateSprint( void )
 
 	if ( g_pGameRules->IsMultiplayer() || sv_always_run.GetBool() )
 	{
+#ifdef _MSC_VER
+		if ( m_bIsWalking && !( m_nButtons & IN_SPEED ) )
+		{
+			StopWalking();
+		}
+		else if ( !m_bIsWalking && ( m_nButtons & IN_SPEED ) && !( m_nButtons & IN_DUCK ) )
+		{
+			StartWalking();
+		}
+		else if ( !m_bIsWalking )
+		{
+			SetMaxSpeed( sv_speed_sprint.GetFloat() );
+		}
+#else
 		if ( !m_bIsWalking )
 		{
 			if ( ( m_nButtons & ( IN_SPEED | IN_DUCK ) ) == IN_SPEED )
@@ -691,6 +709,7 @@ void CBlackMesaPlayer::SimulateSprint( void )
 		{
 			StopWalking();
 		}
+#endif
 		return;
 	}
 
@@ -888,12 +907,21 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_flAutoAimLockTime( -1.0f )
 {
 	m_bIsSprinting = false;
+#ifdef _MSC_VER
+	m_bSprintEnabled = true;
+#else
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
+#endif
 	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
+#ifdef _MSC_VER
+	m_bFlashlightEnabled = true;
+#else
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
+#endif
+#line 895
 	m_hDeathCamera = NULL;
 	m_nPlayerState = STATE_CONNECTING;
 
@@ -931,7 +959,7 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 
 	SetContextThink( &CBlackMesaPlayer::PlayerThink, gpGlobals->curtime, "PlayerThink" );
 
-	for ( int i = 0; i <= MAX_PLAYERS; i++ )
+	for ( int i = 0; i < MAX_PLAYERS + 1; i++ )
 	{
 		m_bPlayerDominated.GetForModify( i ) = false;
 		m_bPlayerDominatingMe.GetForModify( i ) = false;
@@ -1198,12 +1226,21 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
 	m_bIsSprinting = false;
+#ifdef _MSC_VER
+	m_bSprintEnabled = true;
+#else
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
+#endif
 	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
+#ifdef _MSC_VER
+	m_bFlashlightEnabled = true;
+#else
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
+#endif
+#line 1207
 	m_hDeathCamera = NULL;
 	m_nPlayerState = 4;
 

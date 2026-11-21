@@ -314,7 +314,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 			}
 #line 312
 #else
-			else if ( !bSticky && ( pPlayer->m_afButtonReleased & IN_ATTACK2 ) && InIronsights() )
+			if ( !bSticky && ( pPlayer->m_afButtonReleased & IN_ATTACK2 ) && InIronsights() )
 			{
 				ToggleIronSights();
 			}
@@ -322,7 +322,7 @@ void CBlackMesaBaseWeaponIronSights::ItemPostFrame( void )
 		}
 
 #ifndef CLIENT_DLL
-		if ( GetWeaponID() == WEAPON_CROSSBOW && !pPlayer->m_bIronSightsClassicZoom && InIronsightTransition() && !( g_pGameRules && g_pGameRules->IsMultiplayer() ) )
+		if ( GetWeaponID() == WEAPON_CROSSBOW && !pPlayer->m_bIronSightsClassicZoom && InIronsightTransition() && g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		{
 			float flRemaining = GetIronsightTransitionRemainingTime();
 			if ( m_bIronSights && flRemaining < GetBlackMesaWpnData().m_flFovZoomSpeed * 0.5 && !m_bIronSightsScopePostprocess )

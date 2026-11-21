@@ -101,7 +101,7 @@ public:
 		{
 			m_hRagdollMimic->SetOwnerEntity( this );
 			m_hRagdollMimic->SetModelName( GetModelName() );
-			m_hRagdollMimic->AddEffects( GetEffects() & EF_NOSHADOW );
+			m_hRagdollMimic->AddEffects( IsEffectActive( EF_NOSHADOW ) ? EF_NOSHADOW : 0 );
 			DispatchSpawn( m_hRagdollMimic );
 
 			IPhysicsObject *pPhysicsObject = m_hRagdollMimic->VPhysicsGetObject();

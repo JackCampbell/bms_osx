@@ -542,13 +542,13 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 			pOwner->GetVectors( &vecForward, &vecRight, &vecUp );
 
 			Vector vecDelta = vecOrigin - pOwner->EyePosition();
-			float flForward = DotProduct( vecDelta, vecForward ) * 2.0f;
-			float flRight = DotProduct( vecDelta, vecRight ) * 2.0f;
-			float flUp = DotProduct( vecDelta, vecUp ) * 2.0f;
-			Vector vecEnd = pOwner->EyePosition() + vecForward * flForward + vecRight * flRight + vecUp * flUp;
+			vecDelta = vecForward * ( DotProduct( vecDelta, vecForward ) * 2.0f )
+				+ vecUp * ( DotProduct( vecDelta, vecUp ) * 2.0f )
+				+ vecRight * ( DotProduct( vecDelta, vecRight ) * 2.0f )
+				+ pOwner->EyePosition();
 
 			trace_t tr;
-			UTIL_TraceEntity( pEntity, pOwner->EyePosition(), vecEnd, pEntity->PhysicsSolidMaskForEntity(), &tr );
+			UTIL_TraceEntity( pEntity, pOwner->EyePosition(), vecDelta, pEntity->PhysicsSolidMaskForEntity(), &tr );
 			vecOrigin = tr.endpos;
 			if ( tr.startsolid || tr.allsolid )
 				vecOrigin.Invalidate();
@@ -564,27 +564,28 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 			if ( !GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pWeapon ) )
 			{
 				vecOrigin.Invalidate();
-				return false;
 			}
 		}
 	}
 	else
 	{
-		if ( !GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pOwner ) )
+		if ( GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pOwner ) )
+		{
+			for ( CBaseEntity *pFollower = gEntList.FindEntityByClassname( NULL, "phys_bone_follower" ); pFollower;
+				pFollower = gEntList.FindEntityByClassname( pFollower, "phys_bone_follower" ) )
+			{
+				if ( pFollower->GetOwnerEntity() == pOwner )
+					PhysDisableEntityCollisions( pFollower, pEntity );
+			}
+		}
+		else
 		{
 			vecOrigin.Invalidate();
-			return false;
-		}
-
-		for ( CBaseEntity *pFollower = gEntList.FindEntityByClassname( NULL, "phys_bone_follower" ); pFollower;
-			pFollower = gEntList.FindEntityByClassname( pFollower, "phys_bone_follower" ) )
-		{
-			if ( pFollower->GetOwnerEntity() == pOwner )
-				PhysDisableEntityCollisions( pFollower, pEntity );
 		}
 	}
 
 	return vecOrigin.IsValid();
+#line 588
 }
 
 bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )

@@ -111,7 +111,7 @@ const char *CBM_MP_Teamplay_GameRules::GetChatFormat( bool bTeamOnly, CBasePlaye
 
 	const char *pszFormat = NULL;
 
-	if ( bTeamOnly )
+	if ( bTeamOnly == true )
 	{
 		if ( pPlayer->GetTeamNumber() == TEAM_MARINES )
 		{

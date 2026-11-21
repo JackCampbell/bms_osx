@@ -56,8 +56,9 @@ float g_lateralBob;
 
 ConVar sv_tracereffects_limit_general( "sv_tracereffects_limit_general", "15", FCVAR_REPLICATED, "Limits the number of visible tracers per frame" );
 
-static float s_flEffectsFrameTime = 0.0f;
-static int s_numEffectsThisFrame = 0;
+static ConVar *s_pTracerLimitConVars[1] = { &sv_tracereffects_limit_general };
+static float s_flEffectsFrameTime[1] = { 0.0f };
+static int s_numEffectsThisFrame[1] = { 0 };
 
 BEGIN_DATADESC( CBlackMesaBaseWeapon )
 #ifndef CLIENT_DLL
@@ -471,8 +472,7 @@ void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 
 	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
 
-	int iClip = m_iClip1 - 1;
-	m_iClip1.GetForModify() = iClip;
+	m_iClip1 -= 1;
 #endif
 }
 #endif
@@ -605,15 +605,7 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 	if ( !GetOwner() )
 		return;
 
-	bool bDynamicLight = false;
-	if ( muzzleflash_light.GetBool() )
-	{
-		bDynamicLight = true;
-		if ( GetOwner()->IsNPC() )
-		{
-			bDynamicLight = !GetOwner()->HasSpawnFlags( 0x80000 );
-		}
-	}
+	bool bDynamicLight = muzzleflash_light.GetBool() && ( !GetOwner()->IsNPC() || !GetOwner()->HasSpawnFlags( 0x80000 ) );
 
 	if ( GetOwner() != GetLocalOrObservedOrChasedPlayer() || C_BasePlayer::ShouldDrawLocalPlayer() )
 	{
@@ -1007,11 +999,27 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
 		pOwner->m_flNextAttack = flNextAttack;
 
+#ifdef _MSC_VER
+#ifdef _MSC_VER
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
+		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+		if ( iWeaponID >= 0 && iWeaponID <= WEAPON_MAX - 1 )
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#else
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
 		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
 		persistentData.NetworkStateChanged();
 		if ( iWeaponID < WEAPON_MAX )
 			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#endif
+#else
+		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
+		if ( iWeaponID < WEAPON_MAX )
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#endif
 	}
 
 	m_bFirstDeploy = false;
@@ -1114,32 +1122,14 @@ void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 	UpdateButtons();
 }
 
-FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
+static bool TracerEffectsUnderLimit( int iType )
 {
-#ifdef CLIENT_DLL
-	int nNew;
-	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	if ( fabs( gpGlobals->curtime - s_flEffectsFrameTime[iType] ) > 0.07 )
 	{
-		flLastTime = gpGlobals->curtime;
-		nNew = 1;
+		s_flEffectsFrameTime[iType] = gpGlobals->curtime;
+		s_numEffectsThisFrame[iType] = 0;
 	}
-	else
-	{
-		nNew = nCount + 1;
-	}
-	nCount = nNew;
-	return limit.GetInt() >= nNew;
-#line 1125
-#else
-	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
-	{
-		flLastTime = gpGlobals->curtime;
-		nCount = 0;
-	}
-
-	nCount++;
-	return nCount <= limit.GetInt();
-#endif
+	return ++s_numEffectsThisFrame[iType] <= s_pTracerLimitConVars[iType]->GetInt();
 }
 
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
@@ -1158,7 +1148,7 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 		return;
 	}
 
-	if ( !TracerEffectsUnderLimit( s_flEffectsFrameTime, s_numEffectsThisFrame, sv_tracereffects_limit_general ) )
+	if ( !TracerEffectsUnderLimit( 0 ) )
 		return;
 
 #ifdef CLIENT_DLL
@@ -1182,8 +1172,12 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 #line 1161
 #else
 	Vector vecStart = vecTracerSrc;
+#ifdef _MSC_VER
+	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, entindex(), m_iMuzzleAttachment, true );
+#else
 	int iEntIndex = entindex();
 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, m_iMuzzleAttachment, true );
+#endif
 #endif
 }
 
@@ -1224,10 +1218,7 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	if ( !pPlayer )
 		return;
 
-	if ( mode == WEAPON_ATTACK_PRIMARY )
-		m_bHoldingAttack1Button = true;
-	else
-		m_bHoldingAttack2Button = true;
+	SetHoldingAttackButton( mode );
 
 	pPlayer->DoMuzzleFlash();
 	SendWeaponAnim( GetPrimaryAttackActivity() );
@@ -1238,14 +1229,13 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );
 
-	int nShots;
 	float flFireRate = GetFireRate( mode );
+	int nShots = 0;
 	if ( flFireRate > 0.0f )
 	{
 		if ( gpGlobals->curtime - m_flNextPrimaryAttack > gpGlobals->frametime )
 			m_flNextPrimaryAttack = gpGlobals->curtime - gpGlobals->frametime;
 
-		nShots = 0;
 		while ( m_flNextPrimaryAttack <= gpGlobals->curtime )
 		{
 			WeaponSound( SINGLE, m_flNextPrimaryAttack );
@@ -1256,8 +1246,8 @@ void CBlackMesaBaseWeapon::FireBullet( WeaponAttackMode_t mode )
 	}
 	else
 	{
-		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 		nShots = 1;
+		FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 	}
 
 	if ( UsesClipsForAmmo1() )
@@ -1307,12 +1297,13 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
 
 					Vector vecForward, vecRight, vecUp;
 					AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
-					vecOrigin -= vecForward * 4.0f + vecRight * 8.0f + vecUp * 16.0f;
+					vecOrigin -= vecForward * 4.0f + vecUp * 16.0f + vecRight * 8.0f;
 				}
 			}
 
 			EjectShell( vecOrigin, angAngles, atoi( options ) );
 		}
+		return true;
 	}
 	else if ( event == 46 )
 	{
@@ -1326,13 +1317,10 @@ bool C_BlackMesaBaseWeapon::OnFireEvent( C_BaseViewModel *pViewModel, const Vect
 				EjectBrass( vecOrigin, angAngles, options );
 			}
 		}
-	}
-	else
-	{
-		return false;
+		return true;
 	}
 
-	return true;
+	return false;
 }
 #endif
 

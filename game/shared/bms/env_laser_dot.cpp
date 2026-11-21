@@ -53,15 +53,15 @@ CEnvLaserDot *CEnvLaserDot::Create( const Vector &origin, CBaseEntity *pOwner )
 {
 	CEnvLaserDot *pLaserDot = (CEnvLaserDot *)CBaseEntity::Create( "env_laser_dot", origin, vec3_angle );
 
-	if ( pLaserDot == NULL )
-		return NULL;
-
-	pLaserDot->SetMoveType( MOVETYPE_NONE );
-	pLaserDot->AddSolidFlags( FSOLID_NOT_SOLID );
-	pLaserDot->AddEffects( EF_NOSHADOW );
-	pLaserDot->SetOwnerEntity( pOwner );
-	pLaserDot->AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
-	UTIL_SetSize( pLaserDot, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ) );
+	if ( pLaserDot != NULL )
+	{
+		pLaserDot->SetMoveType( MOVETYPE_NONE );
+		pLaserDot->AddSolidFlags( FSOLID_NOT_SOLID );
+		pLaserDot->AddEffects( EF_NOSHADOW );
+		pLaserDot->SetOwnerEntity( pOwner );
+		pLaserDot->AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
+		UTIL_SetSize( pLaserDot, -Vector( 4, 4, 4 ), Vector( 4, 4, 4 ) );
+	}
 
 	return pLaserDot;
 }
@@ -135,7 +135,7 @@ int C_EnvLaserDot::DrawModel( int flags )
 	Vector vecAttachment;
 	QAngle angles;
 	Vector vecDir, vecEndPos;
-	float flScale;
+	float flScale = 8.0f;
 
 	if ( !pOwner->IsDormant() )
 	{
@@ -164,15 +164,12 @@ int C_EnvLaserDot::DrawModel( int flags )
 		VectorMA( tr.endpos, -4.0f, vecDir, vecEndPos );
 
 		if ( pPlayer && pOwner->IsPlayer() )
-			flScale = ( vecEndPos - vecAttachment ).Length() / 32.0f + 8.0f;
-		else
-			flScale = 8.0f;
+			flScale = RemapVal( ( vecEndPos - vecAttachment ).Length(), 0.0f, 256.0f, 8.0f, 16.0f );
 	}
 	else
 	{
 		vecAttachment = GetAbsOrigin();
 		vecEndPos = GetAbsOrigin();
-		flScale = 8.0f;
 	}
 
 	CMatRenderContextPtr pRenderContext( materials );

@@ -416,7 +416,7 @@ void CWeapon_Crossbow::ClientThink( void )
 	UpdateBoltAdvanceTarget();
 	if ( m_iClip1 > 0 )
 	{
-		m_bBoltAdvancing = m_flBoltAdvanceTarget != m_flBoltAdvanceCurrent;
+		m_bBoltAdvancing = m_flBoltAdvanceCurrent != m_flBoltAdvanceTarget;
 	}
 
 	if ( ShouldMuzzleFlash() )
@@ -479,8 +479,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 	}
 #endif
 
-	int iClip = m_iClip1 - 1;
-	m_iClip1.GetForModify() = iClip;
+	m_iClip1 -= 1;
 
 	return bFired;
 }
