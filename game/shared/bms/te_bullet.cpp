@@ -378,7 +378,7 @@ public:
 	}
 
 public:
-	CNetworkHandle( CBaseCombatCharacter, shooter );
+	CNetworkVar( EHANDLE, shooter );
 	CNetworkVector( origin );
 	CNetworkQAngleXYZ( angles );
 	CNetworkVar( int, weaponId );
@@ -407,9 +407,9 @@ void TE_FireWeaponBullets( CBaseCombatCharacter *pShooter, const Vector &vOrigin
 	CPASFilter filter( vOrigin );
 	filter.UsePredictionRules();
 
-	g_TEWeaponBullets.shooter = CHandle< CBaseCombatCharacter >( pShooter );
+	g_TEWeaponBullets.shooter = pShooter;
 	g_TEWeaponBullets.origin = vOrigin;
-	g_TEWeaponBullets.angles.Init( vAngles.x, vAngles.y, vAngles.z );
+	g_TEWeaponBullets.angles = vAngles;
 	g_TEWeaponBullets.weaponId = iWeaponID;
 	g_TEWeaponBullets.seed = iSeed;
 	g_TEWeaponBullets.attackMode = iMode;
@@ -852,7 +852,7 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 							while ( true )
 							{
 								trExit.startpos += vecStep;
-								if ( !( enginetrace->GetPointContents( trExit.startpos ) & MASK_SOLID ) )
+								if ( !( enginetrace->GetPointContents_WorldOnly( trExit.startpos, MASK_ALL ) & MASK_SOLID ) )
 									break;
 								if ( --nSteps == 0 )
 									goto stop;

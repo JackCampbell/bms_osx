@@ -445,8 +445,7 @@ void CBlackMesaPlayer::ExitLadder()
 		SetMoveType( MOVETYPE_WALK );
 		SetMoveCollide( MOVECOLLIDE_DEFAULT );
 
-		if ( m_hLadder.Get() )
-			m_hLadder = NULL;
+		m_hLadder.Set( NULL );
 	}
 }
 
@@ -584,11 +583,11 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
 		return false;
 
-	bool bForward = ( m_nButtons & IN_FORWARD ) != 0;
-	bool bBack = ( m_nButtons & IN_BACK ) != 0;
-	bool bLeft = ( m_nButtons & IN_MOVELEFT ) != 0;
-	bool bRight = ( m_nButtons & IN_MOVERIGHT ) != 0;
-	if ( !( bLeft || bRight || bBack || bForward ) )
+	bool bMoving = ( m_nButtons & IN_FORWARD ) != 0;
+	if ( m_nButtons & IN_MOVELEFT ) bMoving = true;
+	if ( m_nButtons & IN_MOVERIGHT ) bMoving = true;
+	if ( m_nButtons & IN_BACK ) bMoving = true;
+	if ( !bMoving )
 		return false;
 
 	if ( !sv_always_run.GetBool() && !( m_nButtons & IN_SPEED ) && !( m_afButtonPressed & IN_SPEED ) )
@@ -730,7 +729,7 @@ CBaseEntity *CBlackMesaPlayer::GetLadderEntity( void )
 
 void CBlackMesaPlayer::SetLadderEntity( CBaseEntity *pLadder )
 {
-	EHANDLE hLadder = pLadder;	if ( hLadder.Get() != m_hLadder.Get() ) m_hLadder.GetForModify() = hLadder;
+	m_hLadder.Set( pLadder );
 }
 
 void CBlackMesaPlayer::DoAnimationEvent( PlayerAnimEvent_t event, int nData )
@@ -889,12 +888,21 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 	m_flAutoAimLockTime( -1.0f )
 {
 	m_bIsSprinting = false;
+#ifdef _MSC_VER
+	m_bSprintEnabled = true;
+#else
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
-	m_hLadder = NULL;
+#endif
+	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
+#ifdef _MSC_VER
+	m_bFlashlightEnabled = true;
+#else
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
+#endif
+#line 895
 	m_hDeathCamera = NULL;
 	m_nPlayerState = STATE_CONNECTING;
 
@@ -932,7 +940,7 @@ CBlackMesaPlayer::CBlackMesaPlayer() : BaseClass(),
 
 	SetContextThink( &CBlackMesaPlayer::PlayerThink, gpGlobals->curtime, "PlayerThink" );
 
-	for ( int i = 0; i <= MAX_PLAYERS; i++ )
+	for ( int i = 0; i < MAX_PLAYERS + 1; i++ )
 	{
 		m_bPlayerDominated.GetForModify( i ) = false;
 		m_bPlayerDominatingMe.GetForModify( i ) = false;
@@ -1199,12 +1207,21 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_iv_recoilPositionOffset( "CBlackMesaPlayer::m_iv_recoilPositionOffset" )
 {
 	m_bIsSprinting = false;
+#ifdef _MSC_VER
+	m_bSprintEnabled = true;
+#else
 	if ( !m_bSprintEnabled )
 		m_bSprintEnabled.GetForModify() = true;
-	m_hLadder = NULL;
+#endif
+	m_hLadder.Set( NULL );
 	m_iSpawnCounter = 0;
+#ifdef _MSC_VER
+	m_bFlashlightEnabled = true;
+#else
 	if ( !m_bFlashlightEnabled )
 		m_bFlashlightEnabled.GetForModify() = true;
+#endif
+#line 1207
 	m_hDeathCamera = NULL;
 	m_nPlayerState = 4;
 
@@ -1212,11 +1229,7 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	UseClientSideAnimation();
 
 	m_angEyeAngles.Init();
-	m_recoilPunchAngles.Init();
-	m_recoilPositionOffset.Init();
-	m_recoilStartTime = 0.0f;
-	m_flRecoilSnapTime = 0.0f;
-	m_angRecoilSnap.Init();
+	ClearRecoil( false );
 	m_flSpawnTime = 0;
 	m_flLastTimeHitEnemyPlayer = 0.0f;
 	m_pUnderwaterEffect = NULL;

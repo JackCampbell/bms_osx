@@ -941,8 +941,8 @@ void C_NewLightSpawner::ClientThink( void )
 	int nToCreate = MIN( m_nNumLights - m_nLightsCreated, 100 );
 	Vector vecForward;
 	vecForward = m_vecSpawnDir_Forward.Normalized();
-	Vector vecRight;
-	vecRight = m_vecSpawnDir_Right.Normalized();
+	Vector vecRight = m_vecSpawnDir_Right;
+	vecRight.NormalizeInPlace();
 	Vector vecOrigin;
 	vecOrigin = GetAbsOrigin();
 

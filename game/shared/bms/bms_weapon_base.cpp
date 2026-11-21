@@ -698,13 +698,15 @@ bool CBlackMesaBaseWeapon::IsActivityAvailable( Activity activity )
 int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
 {
 #ifdef CLIENT_DLL
-	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer && IsLocalOrObservedPlayer( pPlayer ) )
+	if ( C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer() )
 	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( pViewModel )
-			return pViewModel->GetMuzzleAttachment();
+		if ( IsLocalOrObservedPlayer( pPlayer ) )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			return pViewModel ? pViewModel->GetMuzzleAttachment() : m_iMuzzleAttachment;
+		}
 	}
+#line 708
 #endif
 	return m_iMuzzleAttachment;
 }
@@ -988,31 +990,44 @@ bool CBlackMesaBaseWeapon::Deploy( void )
 	m_bIsLowered = false;
 
 	bool bRet = BaseClass::Deploy();
-	if ( bRet && pPlayer->IsWeaponLowered() )
+	if ( bRet )
 	{
-		Lower();
+		if ( pPlayer->IsWeaponLowered() )
+		{
+			Lower();
+		}
 	}
 
-	if ( !CanPlayPickupAnimation() )
+	if ( CanPlayPickupAnimation() )
 	{
-		m_bFirstDeploy = false;
-		return bRet;
-	}
+		float flNextAttack = gpGlobals->curtime + 0.1;
+		SetNextPrimaryAttack( flNextAttack, false );
+		SetNextSecondaryAttack( flNextAttack, false );
 
-	float flNextAttack = gpGlobals->curtime + 0.1;
-	m_flNextPrimaryAttack = flNextAttack;
-	m_flNextSecondaryAttack = flNextAttack;
-
-	CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
-	if ( pOwner )
-	{
+		CBlackMesaPlayer *pOwner = ToBlackMesaPlayer( GetOwner() );
 		pOwner->m_flNextAttack = flNextAttack;
 
+#ifdef _MSC_VER
+#ifdef _MSC_VER
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
+		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+		if ( iWeaponID >= 0 && iWeaponID <= WEAPON_MAX - 1 )
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#else
 		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
 		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
 		persistentData.NetworkStateChanged();
 		if ( iWeaponID < WEAPON_MAX )
 			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#endif
+#else
+		BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
+		PlayerPersistentData_t &persistentData = pOwner->m_persistentData;
+		persistentData.NetworkStateChanged();
+		if ( iWeaponID < WEAPON_MAX )
+			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
+#endif
 	}
 
 	m_bFirstDeploy = false;
@@ -1070,8 +1085,8 @@ void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float f
 	if ( flRate <= 0.0f )
 		flRate = SequenceDuration();
 
-	m_flNextPrimaryAttack = gpGlobals->curtime + flRate;
-	m_flNextSecondaryAttack = gpGlobals->curtime + flRate;
+	SetNextPrimaryAttack( gpGlobals->curtime + flRate, false );
+	SetNextSecondaryAttack( gpGlobals->curtime + flRate, false );
 	SetWeaponIdleTime( m_flNextPrimaryAttack );
 	ResetFidgetTime();
 }
@@ -1117,14 +1132,35 @@ void CBlackMesaBaseWeapon::ItemBusyFrame( void )
 
 FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
 {
+#ifdef CLIENT_DLL
+	int nNew;
 	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
 	{
 		flLastTime = gpGlobals->curtime;
-		nCount = 0;
+		nNew = 1;
 	}
-
-	nCount++;
-	return nCount <= limit.GetInt();
+	else
+	{
+		nNew = nCount + 1;
+	}
+	nCount = nNew;
+	return limit.GetInt() >= nNew;
+#line 1125
+#else
+	int nNew;
+	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	{
+		flLastTime = gpGlobals->curtime;
+		nNew = 1;
+	}
+	else
+	{
+		nNew = nCount + 1;
+	}
+	nCount = nNew;
+	return nNew <= limit.GetInt();
+#line 1143
+#endif
 }
 
 void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int iTracerType )
@@ -1150,16 +1186,21 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
 	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
-	if ( pOwner && IsLocalOrObservedPlayer( pOwner ) )
+	if ( pOwner )
 	{
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		if ( pViewModel )
+		if ( IsLocalOrObservedPlayer( pOwner ) )
 		{
-			iEntIndex = pViewModel->entindex();
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( pViewModel )
+			{
+				iEntIndex = pViewModel->entindex();
+			}
 		}
 	}
 
-	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, GetMuzzleAttachmentIndex(), true );
+	int iAttachment = GetMuzzleAttachmentIndex();
+	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, iAttachment, true );
+#line 1161
 #else
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();

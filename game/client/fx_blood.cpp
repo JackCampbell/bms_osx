@@ -500,6 +500,27 @@ void BloodSprayCallback( const CEffectData &data )
 
 DECLARE_CLIENT_EFFECT( "bloodspray", BloodSprayCallback );
 
+void ArmorEnergyImpactCallback( const CEffectData &data )
+{
+	FX_AddQuad(
+		data.m_vOrigin,
+		data.m_vNormal,
+		random->RandomFloat( 64.0f, 72.0f ),
+		0.0f,
+		0.75f,
+		1.0f,
+		0.0f,
+		0.4f,
+		random->RandomInt( 0, 360 ),
+		0.0f,
+		Vector( 1.0f, 1.0f, 1.0f ),
+		0.25f,
+		"effects/armorimpact2_nocull",
+		FXQUAD_BIAS_SCALE | FXQUAD_BIAS_ALPHA );
+}
+
+DECLARE_CLIENT_EFFECT( "ArmorEnergyImpact", ArmorEnergyImpactCallback );
+
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void BloodImpactCallback( const CEffectData & data )
@@ -537,19 +558,16 @@ void BloodImpactCallback( const CEffectData & data )
 		if ( data.m_nColor != BLOOD_COLOR_MECH )
 		{
 			C_BaseEntity *pEntity = data.GetEntity();
-			if ( pEntity )
+			if ( !pEntity || !pEntity->IsPlayer() )
 			{
-				if ( pEntity->IsPlayer() )
-					return;
-
-				Vector vEyePos, vForward;
+				Vector vEyePos, vForward, vDir;
 				pPlayer->EyePositionAndVectors( &vEyePos, &vForward, NULL, NULL );
-				Vector vDir = data.m_vOrigin - vEyePos;
-				float flDist = vDir.NormalizeInPlace();
+				VectorSubtract( data.m_vOrigin, vEyePos, vDir );
+				float flDist = VectorNormalize( vDir );
 				if ( flDist > 96.0f )
 					return;
 
-				if ( DotProduct( vDir, vForward ) >= 0.25f )
+				if ( DotProduct( vForward, vDir ) >= 0.25f )
 				{
 					if ( pPlayer->GetViewModel() )
 					{
@@ -621,24 +639,3 @@ void HunterDamageCallback( const CEffectData &data )
 }
 
 DECLARE_CLIENT_EFFECT( "HunterDamage", HunterDamageCallback );
-
-void ArmorEnergyImpactCallback( const CEffectData &data )
-{
-	FX_AddQuad(
-		data.m_vOrigin,
-		data.m_vNormal,
-		random->RandomFloat( 64.0f, 72.0f ),
-		0.0f,
-		0.75f,
-		1.0f,
-		0.0f,
-		0.4f,
-		random->RandomInt( 0, 360 ),
-		0.0f,
-		Vector( 1.0f, 1.0f, 1.0f ),
-		0.25f,
-		"effects/armorimpact2_nocull",
-		FXQUAD_BIAS_SCALE | FXQUAD_BIAS_ALPHA );
-}
-
-DECLARE_CLIENT_EFFECT( "ArmorEnergyImpact", ArmorEnergyImpactCallback );

@@ -132,7 +132,7 @@ void CParamsManager::InitInstances( const char *pszPath, bool bReload )
 
 		char szFullPath[MAX_PATH];
 		V_snprintf( szFullPath, sizeof( szFullPath ), "%s/%s", pszPath, pszFile );
-		V_FixSlashes( szFullPath, '/' );
+		V_FixSlashes( szFullPath );
 
 		CUtlBuffer buf( 0, 0, CUtlBuffer::TEXT_BUFFER );
 		if ( !g_pFullFileSystem->ReadFile( szFullPath, "GAME", buf ) )

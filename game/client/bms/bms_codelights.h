@@ -42,33 +42,19 @@ inline int &CodeLightStyle( newCodeLight_Point_t *pLight )
 	return pLight->m_nLightStyle;
 }
 
+#ifdef _MSC_VER
+FORCEINLINE void CodeLightSetOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )
+#else
 inline void CodeLightSetOrigin( newLightPoint_t *pLight, Vector vecOrigin )
+#endif
 {
-	CodeLightOrigin( pLight ) = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = CodeLightOrigin( pLight );
-	}
+	pLight->SetOrigin( vecOrigin );
 }
 
 // Six shadow faces around the light: 10 unit near plane, light range as far plane, 90 degree FOV.
-inline void CodeLightEnableShadows( newLightPoint_t *pLight )
+FORCEINLINE void CodeLightEnableShadows( newLightPoint_t *pLight )
 {
-	for ( int i = 0; i < 6; i++ )
-	{
-		pLight->m_bFaceEnabled[i] = true;
-	}
-
-	for ( int i = 0; i < 6; i++ )
-	{
-		newLightShadowFace_t &face = pLight->m_Faces[i];
-		*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( pLight ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = CodeLightOrigin( pLight );
-		face.m_nShadowType = pLight->m_bFaceEnabled[i] ? pLight->m_nUnknown34[1] + 1 : 0;
-		face.m_flParams[4] = 10.0f;
-		face.m_flParams[5] = pLight->m_flRange;
-		face.m_flParams[6] = 90.0f;
-		pLight->m_bFaceEnabled[i] = pLight->m_Faces[i].m_nShadowType > 0;
-	}
+	pLight->EnableShadows();
 }
 
 // CNewRenderer +0xd7f48, compared against 20 when enabling code light shadows
@@ -129,14 +115,9 @@ inline float &CodeSpotLightUnknown34( newLightSpot_t *pLight )
 }
 
 // Shadow face of a spot light: 1 unit near plane, light range as far plane, 90 degree FOV.
-inline void CodeSpotLightEnableShadow( newLightSpot_t *pLight )
+FORCEINLINE void CodeSpotLightEnableShadow( newLightSpot_t *pLight )
 {
-	newLightShadowFace_t &face = pLight->m_Face;
-	face.m_flParams[4] = 1.0f;
-	face.m_vecOrigin = pLight->m_vecOrigin;
-	face.m_nShadowType = pLight->m_nUnknown60 + 1;
-	face.m_flParams[6] = 90.0f;
-	face.m_flParams[5] = pLight->m_flRange;
+	pLight->EnableShadow();
 }
 
 inline int &CodeSpotLightUnknown60( newLightSpot_t *pLight )
@@ -167,6 +148,12 @@ inline Vector CodeLightAnglesToForward( QAngle angles )
 	return vecForward;
 }
 
+#ifdef _MSC_VER
+FORCEINLINE void CodeSpotLightSetOriginAngles( newLightSpot_t *pLight, const Vector &vecOrigin, const QAngle &angles )
+{
+	pLight->SetOriginAngles( vecOrigin, angles );
+}
+#else
 inline void CodeSpotLightSetOriginAngles( newLightSpot_t *pLight, Vector vecOrigin, QAngle angles )
 {
 	CodeSpotLightOrigin( pLight ) = vecOrigin;
@@ -174,6 +161,7 @@ inline void CodeSpotLightSetOriginAngles( newLightSpot_t *pLight, Vector vecOrig
 	CodeSpotLightFaceOrigin( pLight ) = CodeSpotLightOrigin( pLight );
 	CodeSpotLightAngles( pLight ) = angles;
 }
+#endif
 
 inline void SetCodeLightOrigin( newLightPoint_t *pLight, const Vector &vecOrigin )
 {

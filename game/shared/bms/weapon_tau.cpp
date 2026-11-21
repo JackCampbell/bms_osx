@@ -154,7 +154,11 @@ public:
 #endif
 	}
 
+#ifdef CLIENT_DLL
+	FORCEINLINE void	SendFireEffectMessages( bool bChargedShot )
+#else
 	void	SendFireEffectMessages( bool bChargedShot )
+#endif
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -373,7 +377,7 @@ public:
 
 		m_flChargeStartTime = gpGlobals->curtime;
 
-		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < 2 )
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 1 )
 		{
 			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 			FireBeam( 0.0f, false );
@@ -483,25 +487,30 @@ public:
 
 	virtual void	ClientThink( void )
 	{
-		if ( !GetBlackMesaViewModel( 0 ) || !gpGlobals->frametime )
-			return;
-
-		if ( !IsLocalPlayerEntity( GetBlackMesaPlayer() ) )
+		if ( !GetBlackMesaViewModel( 0 ) || !gpGlobals->frametime || !IsLocalPlayerEntity( GetBlackMesaPlayer() ) )
 			return;
 
 		if ( IsCarriedByLocalPlayer() && !IsActiveByLocalPlayer() )
 			return;
 
 		int iActivity = GetBlackMesaViewModel( 0 )->GetSequenceActivity( GetBlackMesaViewModel( 0 )->GetSequence() );
-		if ( iActivity != ACT_GAUSS_SPINCYCLE && iActivity != ACT_GAUSS_SPINCYCLE_NOAMMO )
+		switch ( iActivity )
 		{
-			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
-			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * 0.65f * gpGlobals->frametime );
-		}
-		else
+		case ACT_GAUSS_SPINCYCLE:
+		case ACT_GAUSS_SPINCYCLE_NOAMMO:
 		{
 			m_flChargeLevel = Approach( 1.0f, m_flChargeLevel, ( 1.0f / sk_weapon_tau_overcharge_time.GetFloat() ) * gpGlobals->frametime );
-			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * gpGlobals->frametime );
+			float flAccel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
+			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, flAccel * gpGlobals->frametime );
+			break;
+		}
+		default:
+		{
+			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
+			float flDecel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
+			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, flDecel * ( 0.65f * gpGlobals->frametime ) );
+			break;
+		}
 		}
 
 		m_flCoilPosition = AngleNormalize( m_flCoilVelocity * gpGlobals->frametime + m_flCoilPosition );

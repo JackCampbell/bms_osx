@@ -833,7 +833,7 @@ CChoreoScene *C_SceneEntity::LoadScene( const char *filename )
 			CUtlBuffer buf( pBuffer, bufsize, CUtlBuffer::READ_ONLY );
 			if ( !pScene->RestoreFromBinaryBuffer( buf, loadfile, &g_ChoreoStringPool ) )
 			{
-				Warning( "Unable to restore binary scene '%s'\n", loadfile );
+				Warning( "Unable to restore scene '%s'\n", loadfile );
 				delete pScene;
 				pScene = NULL;
 			}

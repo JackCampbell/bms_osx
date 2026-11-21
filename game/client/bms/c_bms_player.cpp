@@ -124,13 +124,7 @@ public:
 		{
 			C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
-			SClientRagdollParams params;
-			params.deathFlags = m_nDeathFlags;
-			params.health = pPlayer->GetMaxHealth();
-			params.ragdollType = 2;
-			params.gibType = 2;
-			memcpy( params.unknown10, m_ModulationColors, sizeof( params.unknown10 ) );
-
+			SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
 			m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
 			CopyRagdollAnimationLayers( pAnimating );
 		}
@@ -241,11 +235,8 @@ C_BaseEntity *GetLocalPlayerIfObserved( C_BaseEntity *pEntity )
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer && ( pPlayer->GetObserverMode() == OBS_MODE_IN_EYE || pPlayer->GetObserverMode() == OBS_MODE_CHASE ) )
 	{
-		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
-		if ( !pTarget || !pTarget->IsPlayer() )
-			pTarget = NULL;
-
-		return ( pEntity != pTarget ) ? pEntity : pPlayer;
+		if ( pEntity == ToBasePlayer( pPlayer->GetObserverTarget() ) )
+			return pPlayer;
 	}
 
 	return pEntity;
@@ -401,9 +392,10 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 		if ( m_ArmorValue > 0 )
 		{
 			CEffectData data;
-			data.m_vNormal = ptr->startpos - ptr->endpos;
-			VectorNormalize( data.m_vNormal );
-			VectorMA( ptr->endpos, 5.0f, data.m_vNormal, data.m_vOrigin );
+			Vector vecNormal = ptr->startpos - ptr->endpos;
+			VectorNormalize( vecNormal );
+			VectorMA( ptr->endpos, 5.0f, vecNormal, data.m_vOrigin );
+			data.m_vNormal = vecNormal;
 
 			CPASFilter filter( data.m_vOrigin );
 			te->DispatchEffect( filter, 0.0, data.m_vOrigin, "ArmorEnergyImpact", data );
@@ -427,12 +419,11 @@ IRagdoll *C_BlackMesaPlayer::GetRepresentativeRagdoll( void ) const
 {
 	if ( m_nRenderFX == kRenderFxRagdoll )
 	{
-		C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
-		if ( pRagdoll )
+		if ( m_hRagdoll.Get() )
 		{
-			C_BaseAnimating *pClientRagdoll = pRagdoll->m_hClientRagdoll.Get();
-			if ( pClientRagdoll )
-				return pClientRagdoll->m_pRagdoll;
+			C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
+			if ( pRagdoll->m_hClientRagdoll.Get() )
+				return pRagdoll->m_hClientRagdoll.Get()->m_pRagdoll;
 		}
 	}
 
@@ -484,14 +475,18 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 
 		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
 		C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
-		if ( pViewModel && pWeapon && pViewModel->ShouldDraw() && pWeapon->IsWeaponVisible() && pViewModel->GetMuzzleAttachment() > 0 )
-			return;
+		if ( !pViewModel || !pWeapon || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() || pViewModel->GetMuzzleAttachment() <= 0 )
+		{
+			ReleaseFlashlight();
+		}
+		return;
 	}
 	else if ( this != GetLocalOrObservedPlayer() )
 	{
 		if ( !IsEffectActive( EF_DIMLIGHT ) || !r_flashlight_3rd_draw.GetBool() )
 		{
 			TurnOffFlashlight();
+			ReleaseFlashlight();
 		}
 		else
 		{
@@ -546,10 +541,14 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 					return;
 				}
 			}
+
+			ReleaseFlashlight();
 		}
 	}
-
-	ReleaseFlashlight();
+	else
+	{
+		ReleaseFlashlight();
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1043,8 +1042,7 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 	QAngle angView;
 	QAngle angEyes = EyeAngles();
 
-	Vector vecDir = m_vecAutoAimPoint - EyePosition();
-	vecDir.NormalizeInPlace();
+	Vector vecDir = ( m_vecAutoAimPoint - EyePosition() ).Normalized();
 
 	VectorAngles( vecDir, angTarget );
 

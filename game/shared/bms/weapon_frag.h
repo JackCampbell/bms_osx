@@ -247,61 +247,64 @@ public:
 	virtual void	ItemPostFrame( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && m_flPrimeTime <= gpGlobals->curtime )
+		if ( pPlayer )
 		{
-			bool bThrow = true;
-			if ( gpGlobals->curtime - m_flPrimeTime < GetFuseTime() )
+			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
-				if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+				do
 				{
-					bThrow = false;
-				}
-			}
-			else
-			{
-#ifndef CLIENT_DLL
-				if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
-				{
-					IAchievementMgr *pAchievementMgr = engine->GetAchievementMgr();
-					if ( pAchievementMgr )
+					if ( gpGlobals->curtime - m_flPrimeTime < GetFuseTime() )
 					{
-						CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( pAchievementMgr );
-						if ( pMgr )
-						{
-							pMgr->OnAchievementEvent( 51, 1 );
-						}
+						if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+							break;
 					}
-				}
+					else
+					{
+#ifndef CLIENT_DLL
+						if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+						{
+							IAchievementMgr *pAchievementMgr = engine->GetAchievementMgr();
+							if ( pAchievementMgr )
+							{
+								CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( pAchievementMgr );
+								if ( pMgr )
+								{
+									pMgr->OnAchievementEvent( 51, 1 );
+								}
+							}
+						}
 #endif
-			}
+					}
+					m_bIsThrowing = false;
+					if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+						SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+					else
+						SendWeaponAnim( ACT_VM_THROW );
+					WeaponSound( SINGLE, 0.0f, true );
 
-			if ( bThrow )
-			{
-				m_bIsThrowing = false;
-				if ( GetActivity() == ACT_VM_PULLBACK_LOW )
-					SendWeaponAnim( ACT_VM_SECONDARYATTACK );
-				else
-					SendWeaponAnim( ACT_VM_THROW );
-				WeaponSound( SINGLE, 0.0f, true );
+					m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+					m_flPrimeTime = FLT_MAX;
 
-				m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
-				m_flPrimeTime = FLT_MAX;
-
-				SetNextReload( gpGlobals->curtime + SequenceDuration() );
+					SetNextReload( gpGlobals->curtime + SequenceDuration() );
+				} while ( 0 );
 			}
 		}
 
 		BaseClass::ItemPostFrame();
+#line 295
 	}
 
 	virtual void	UpdateOnRemove( void )
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && m_flPrimeTime <= gpGlobals->curtime )
+		if ( pPlayer )
 		{
-			m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
-			ThrowGrenade( pPlayer, 75.0f, 225.0f );
+			if ( m_flPrimeTime <= gpGlobals->curtime )
+			{
+				m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+				ThrowGrenade( pPlayer, 75.0f, 225.0f );
+			}
 		}
 #endif
 
@@ -309,6 +312,7 @@ public:
 		m_flPrimeTime = FLT_MAX;
 
 		BaseClass::UpdateOnRemove();
+#line 312
 	}
 #endif
 

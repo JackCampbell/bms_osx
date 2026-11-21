@@ -589,6 +589,33 @@ before acting; links >= 625 are static-library members and not listed.
   - Landed `bms-win-r2 f79ea5856` `win-r2-client-iclientmode-slot48.patch` (`game/client/iclientmode.h` `#ifdef _MSC_VER LayoutForce(bool)`) and `bms-ccl-shared 9e18ec646` `ccl-shared-client-baseplayer-laddernormal-netvar.patch` (`game/client/c_baseplayer.h` `CNetworkVector(m_vecLadderNormal)`) in `080e05687` (0 Linux regressions on `c_baseplayer.o` and `clientmode_shared.o`).
   - Landed `bms-ccl-npc-weapons 02eb03323` `ccl-npc-weapons-baseanimating-iv-poseparam-protected.patch` (`game/client/c_baseanimating.h` `protected: m_iv_flPoseParameter`) in `302bc1821` (0 regressions on `c_baseanimating.o`).
 
+## Session 25 (client `.r3f` map labels & cross-lane notes)
+
+- **symbols (client `.r3f` map, verified against retail `CViewRender::RenderView` `0x714870` 7,669 B exact in `s9m`):**
+  - `0x507280` (4,907 B): `_ZN20CCascadeLightManager26ComputeShadowDepthTexturesERK10CViewSetup` (1-arg signature without `bool bSetup`; `.r3f` has 2-arg `...ERK10CViewSetupb`; retail `RenderView` `0x714cf4..0x714d01` pushes only `(this, &view)`, and `0x507280` never reads `[ebp+0x10]`).
+  - `0x68ca80` (2,497 B): `_ZN12CNewRenderer13RenderShadowsERK10CViewSetup` (1-arg signature taking unused `const CViewSetup &`; `.r3f` has 0-arg `...Ev`; retail `RenderView` `0x714d44..0x714d4b` pushes `(this, &view)`).
+  - `0x689e80` (1,415 B): `_ZN12CNewRenderer14UpdatePerFrameERK10CViewSetup` (`.r3f` mislabels `_ZN11CViewRender25PerformScreenSpaceEffectsEiiii`; called at `0x714d37` with `(&g_NewRenderer, &m_CurrentView)`).
+- **bms-ccl-world-b (`game/client/newrenderer.{h,cpp}`, `game/client/c_env_cascade_light.{h,cpp}`):** filed verified request patch `devtools/bytematch/bms/requests/bms-client-ccl-world-b-renderview-shadows.patch` (`friend class CViewRender;` for `SortShadowUpdateQueue()`, 1-arg `CNewRenderer::RenderShadows(const CViewSetup &view)`, 1-arg `CCascadeLightManager::ComputeShadowDepthTextures(const CViewSetup &viewSetup)` — unlocks **+7,669 B** 100.0% byte-exact `CViewRender::RenderView`!).
+- **Coordinator steer items landed (2026-11-20):**
+  - Merged `bms-server-r2 890a246e8` and `bms-server-r2 6d79347e2` (all `ccl.sh`-verified; client `beam_shared.o` 238/248 97.9% B, `props_shared.o` 150/161).
+  - Merged `bms-headers-r2 a406f0d2a` (`saverestoretypes.h` `_rotr`, CHANGES 129-133; verified `saverestore.o` **296/307**, 38,698/39,787 = **97.3% B**, +3,077 B).
+  - Landed `bms-win-r2 45fd50bf8` `win-r2-client-in-main-steaminput.patch` unguarded in `f27dd42ef` (`in_main.cpp` `IsSteamInputActive()` -> **+2,253 B** on Linux too, restoring `in_main.o` to 100% own-fn exact `218/227`, `39,287 B = 99.8% B`).
+
+## Session 26 (client `.r3f` map labels & cross-lane notes)
+
+- **symbols (client `.r3f` map, verified in this lane's objects from 2026-11-20):**
+  - `0x2d2870` (267 B): `_Z15ClientClassInitIN18DT_Weapon_HiveHand7ignoredEEiPT_` (`.r3f` mislabels `_Z15ClientClassInitIN21DT_TEHL2MPFireBullets7ignoredEEiPT_`; retail `0x2d28ab` references `"DT_Weapon_HiveHand"`, and retail `client.so` has `DT_BlackMesaFireBullets`, not `DT_TEHL2MPFireBullets`).
+  - `0x308f10` (114 B): `_ZN17CParticleProperty15CreatePrecachedEi20ParticleAttachment_ti6VectorP11matrix3x4_t` (unnamed in `.r3f`, right after `0x308e80` `Create(const char*, ...)`; verified 100% strict byte-exact as `unnamed+F` in `s26ps1/particle_property.o`; called at `0x53b458` inside `ParticleEffectCallback`).
+  - `0x308bf0` (656 B): `_ZN17CParticleProperty6CreateEP25CParticleSystemDefinition20ParticleAttachment_ti6VectorP11matrix3x4_t` (unnamed in `.r3f`, tail-called by both `0x308e80` and `0x308f10`).
+  - `0x6b4530` (1,081 B): `_Z22BreakModelCreateSingleP12C_BaseEntityP12breakmodel_tRK6VectorRK6QAngleS5_S5_iRK21breakablepropparams_tb` (9-arg signature with unused trailing `bool bNoGibManager = false`; retail `props_shared.o` pushes `movl $0x0, 0x20(%esp)` at `0x32743a`/`0x329c17`, while both Linux `0x6b4530` and Windows `0x101ad6f0` call `ShouldSuppressGib` unconditionally without reading `[ebp+0x28]`).
+- **bms-server-r2 (`game/shared/particle_property.{h,cpp}`):** filed verified request patch `devtools/bytematch/bms/requests/bms-client-server-r2-particleproperty-createprecached.patch` (CS:GO `CParticleProperty::Create(CParticleSystemDefinition*, ...)` + `CreatePrecached(int, ...)` -> `particle_property.o` 125 -> 127/142 named, 136 -> 139 found, +564 B strict exact: `Create(const char*,...,const char*)` 318 B, `Create(const char*,...,int,...)` 132 B, `CreatePrecached(int,...)` 114 B `unnamed+F`; also unblocks `c_particle_system.cpp` `ParticleEffectCallback` 1,266 B -> FULL TU).
+- **Coordinator steer items landed / triaged (2026-11-20):**
+  - Merged `bms-ccl-world-b 374c4f45d` (incl. `cc3ce03bf` `renderview-shadows` patch, 0 conflicts) and landed `SortShadowUpdateQueue()` + `RenderShadows(view)` in `09a74d7c7` -> **`CViewRender::RenderView` (7,669 B) 100.0% strict exact!**
+  - Landed `bms-win-r2 a2967efc9` `win-r2-client-cbase-vprof.patch` (`#ifdef _WIN32 #include <tier0/vprof.h> #endif` in `game/client/cbase.h`, `a5ca14630`; verified 0 diff on Linux after PCH rebuild).
+  - Triaged `bms-win-r2 a2967efc9` `win-r2-client-props-weaponselection.patch`:
+    - Hunk 1 (`game/client/hl2/hud_weaponselection.cpp`) is owned by `bms-ccl-npc-weapons` (per `COMMON.md`), not `bms-client-r2` — please route to `bms-ccl-npc-weapons`.
+    - Hunk 2 (`game/client/physpropclientside.cpp`): verified against BOTH retail binaries (`client.so` `0x6b4530` & `client.dll` `0x101ad6f0`) that `BreakModelCreateSingle` takes 9 args (`bool bNoGibManager = false`) **UNUSED in the client body** (unconditional `ShouldSuppressGib` — adding `!bNoGibManager &&` breaks both Linux 1,081 B and Windows 788 B!). Holding the 9th-arg signature update in `physpropclientside.cpp` until `bms-server-r2` lands the matching 9-arg `extern` in `game/shared/props_shared.cpp` so the Linux `client.so` link stays unbroken.
+
 
 
 

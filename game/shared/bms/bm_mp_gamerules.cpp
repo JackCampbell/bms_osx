@@ -429,14 +429,20 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
+	bool bHandled = false;
 	if ( BaseClass::ClientCommand( pEdict, args ) )
-		return true;
+	{
+		bHandled = true;
+	}
+	else
+	{
+		CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
+		if ( pPlayer && pPlayer->ClientCommand( args ) )
+			bHandled = true;
+	}
 
-	CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
-	if ( pPlayer && pPlayer->ClientCommand( args ) )
-		return true;
-
-	return false;
+	return bHandled;
+#line 440
 }
 
 void CBM_MP_GameRules::GoToIntermission( void )
@@ -543,7 +549,9 @@ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
 
 void CBM_MP_GameRules::OnFragLimitChanged( void )
 {
-	m_nFragLimit = Max( 0, fraglimit.GetInt() );
+	int n = fraglimit.GetInt();
+	m_nFragLimit = ( n > 0 ) ? n : 0;
+#line 548
 }
 
 void CBM_MP_GameRules::SetTeamSwapOnNewRound( bool bSwap )
@@ -556,46 +564,48 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 	int iTeam = pPlayer->GetTeamNumber();
 	int iFallbackTeam = GetFallbackSpawnpointTeam( ToBlackMesaPlayer( pPlayer ) );
 
-	SSpawnPointProperties *pProperties;
-	if ( m_SpawnPoints[iTeam].Count() )
+	SSpawnPointProperties *pProperties = NULL;
+	if ( m_SpawnPoints[iTeam].Count() > 0 )
 	{
 		pProperties = FindSpawnSpot( m_SpawnPoints[iTeam], pPlayer );
 	}
-	else
+	else if ( iFallbackTeam >= 0 )
 	{
-		if ( iFallbackTeam < 0 )
-			return NULL;
-
-		if ( !m_SpawnPoints[iFallbackTeam].Count() )
+		if ( m_SpawnPoints[iFallbackTeam].Count() > 0 )
+		{
+			pProperties = FindSpawnSpot( m_SpawnPoints[iFallbackTeam], pPlayer );
+		}
+		else
 		{
 			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
-			return NULL;
 		}
-
-		pProperties = FindSpawnSpot( m_SpawnPoints[iFallbackTeam], pPlayer );
 	}
 
-	if ( !pProperties )
-		return NULL;
+	CBaseEntity *pSpawnSpot = NULL;
+	if ( pProperties )
+	{
+		pSpawnSpot = pProperties->m_pSpawnPoint;
+		if ( pSpawnSpot )
+		{
+			CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
+			if ( pSpawn )
+			{
+				pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
+				pPlayer->SetAbsVelocity( vec3_origin );
+				pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
+				pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
+				pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
+				pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
 
-	CBaseEntity *pSpawnSpot = pProperties->m_pSpawnPoint;
-	if ( !pSpawnSpot )
-		return NULL;
+				pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
+			}
+		}
 
-	CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
-	if ( !pSpawn )
-		return pSpawnSpot;
+		pSpawnSpot = pProperties->m_pSpawnPoint;
+	}
 
-	pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
-	pPlayer->SetAbsVelocity( vec3_origin );
-	pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
-	pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
-	pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
-	pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
-
-	pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
-
-	return pProperties->m_pSpawnPoint;
+	return pSpawnSpot;
+#line 601
 }
 
 void *SendProxy_BM_MP_GameRules( const SendProp *pProp, const void *pStructBase, const void *pData, CSendProxyRecipients *pRecipients, int objectID )
@@ -652,19 +662,20 @@ bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 			continue;
 
 		CBasePlayer *pPlayer = ToBasePlayer( pEnt );
-		if ( !pPlayer )
-			continue;
+		if ( pPlayer )
+		{
+			QAngle angEye = pPlayer->EyeAngles();
+			Vector vecForward;
+			AngleVectors( angEye, &vecForward );
 
-		QAngle angEye = pPlayer->EyeAngles();
-		Vector vecForward;
-		AngleVectors( angEye, &vecForward );
+			Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
+			VectorNormalize( vecToSpot );
+			VectorNormalize( vecForward );
 
-		Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
-		VectorNormalize( vecToSpot );
-		VectorNormalize( vecForward );
-
-		if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
-			return true;
+			if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+				return true;
+		}
+#line 678
 	}
 
 	return false;
@@ -1008,10 +1019,16 @@ void CBM_MP_GameRules::CreateDefaultTeams( void )
 
 void CBM_MP_GameRules::SetupPreservedEntList( void )
 {
-	for ( int i = 0; i < ARRAYSIZE( s_szPreserveEnts ) && s_szPreserveEnts[i][0]; i++ )
+	int i = 0;
+	do
 	{
+		if ( !s_szPreserveEnts[i][0] )
+			break;
+
 		m_PreservedEntities.Insert( CUtlConstString( s_szPreserveEnts[i] ) );
-	}
+		i++;
+	} while ( i < ARRAYSIZE( s_szPreserveEnts ) );
+#line 1026
 }
 
 CBM_MP_GameRules::CBM_MP_GameRules()
@@ -1079,13 +1096,8 @@ void CBM_MP_GameRules::BuildSpawnPointList( void )
 
 SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &spawnPoints, CBasePlayer *pPlayer )
 {
-	if ( !spawnPoints.Count() )
-	{
-		m_pSpawningPlayer = NULL;
-		return NULL;
-	}
-
 	SSpawnPointProperties *pBest = NULL;
+	if ( spawnPoints.Count() > 0 )
 	{
 		CUtlPriorityQueue< SSpawnPointProperties * > validSpawnPoints( 0, 0, SpawnPointSortFunc );
 
@@ -1117,9 +1129,11 @@ SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &
 	if ( pBest )
 	{
 		pBest->m_flLastUseTime = gpGlobals->curtime;
+		return pBest;
 	}
 
-	return pBest;
+	return NULL;
+#line 1128
 }
 
 void CBM_MP_GameRules::InitHUD( CBasePlayer *pPlayer )

@@ -453,17 +453,32 @@ vgui::ScrollBar *CHudChat::GetScrollBar( void )
 	return dynamic_cast< vgui::ScrollBar * >( pHistory->FindChildByName( "ScrollBar" ) );
 }
 
+static void DrawChatArrow( int cx, int cy, int nHalfWidth, bool bUp )
+{
+	int nHeight = nHalfWidth + 1;
+	int y = cy - nHeight / 2;
+	for ( int j = 0; j < nHeight; j++ )
+	{
+		int hw = bUp ? j : ( nHalfWidth - j );
+		vgui::surface()->DrawFilledRect( cx - hw, y + j, cx + hw + 1, y + j + 1 );
+	}
+}
+
 void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 {
 	vgui::ScrollBar *pScrollBar = GetScrollBar();
 	if ( !pScrollBar || !pScrollBar->IsVisible() )
 		return;
 
+	vgui::ISurface *pSurface = vgui::surface();
+
 	int hx, hy;
 	GetChatHistory()->GetPos( hx, hy );
 	int sx, sy;
 	pScrollBar->GetPos( sx, sy );
-	int cx = pScrollBar->GetWide() / 2 + hx + sx;
+	int nScrollX = hx + sx;
+	int nScrollY = hy + sy;
+	int cx = nScrollX + pScrollBar->GetWide() / 2;
 
 	for ( int i = 0; i < 2; i++ )
 	{
@@ -473,37 +488,18 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 
 		int bx, by, bw, bt;
 		pButton->GetBounds( bx, by, bw, bt );
-		bx += hx + sx;
-		by += hy + sy;
+		bx += nScrollX;
+		by += nScrollY;
 
-		if ( pButton->IsEnabled() && ( pButton->IsArmed() || pButton->IsDepressed() ) )
+		bool bHover = pButton->IsEnabled() && ( pButton->IsArmed() || pButton->IsDepressed() );
+		if ( bHover )
 		{
-			vgui::surface()->DrawSetColor( ScaleAlpha( s_clrChatButtonBg, flAlpha ) );
-			vgui::surface()->DrawFilledRect( bx, by, bx + bw, by + bt );
-			vgui::surface()->DrawSetColor( ScaleAlpha( clrHighlight, flAlpha ) );
-		}
-		else
-		{
-			vgui::surface()->DrawSetColor( ScaleAlpha( s_clrChatText, flAlpha ) );
+			pSurface->DrawSetColor( ScaleAlpha( s_clrChatButtonBg, flAlpha ) );
+			pSurface->DrawFilledRect( bx, by, bx + bw, by + bt );
 		}
 
-		int nSize = BmsUI_YRes( 4 ) + 1;
-		int y = by + bt / 2 - nSize / 2;
-		if ( i == 0 )
-		{
-			for ( int j = 0; j < nSize; j++ )
-			{
-				vgui::surface()->DrawFilledRect( cx - j, y + j, cx + j + 1, y + j + 1 );
-			}
-		}
-		else
-		{
-			for ( int j = 0; j < nSize; j++ )
-			{
-				int w = nSize - 1 - j;
-				vgui::surface()->DrawFilledRect( cx - w, y + j, cx + w + 1, y + j + 1 );
-			}
-		}
+		pSurface->DrawSetColor( ScaleAlpha( bHover ? clrHighlight : s_clrChatText, flAlpha ) );
+		DrawChatArrow( cx, by + bt / 2, BmsUI_YRes( 4 ), i == 0 );
 	}
 
 	vgui::ScrollBarSlider *pSlider = pScrollBar->GetSlider();
@@ -511,12 +507,12 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 	{
 		int px, py;
 		pSlider->GetPos( px, py );
-		int y = hy + sy + py;
+		int y = nScrollY + py;
 
 		int nTrackWide = BmsUI_YRes( 2 );
-		vgui::surface()->DrawSetColor( ScaleAlpha( s_clrChatScrollTrack, flAlpha ) );
+		pSurface->DrawSetColor( ScaleAlpha( s_clrChatScrollTrack, flAlpha ) );
 		int x = cx - nTrackWide / 2;
-		vgui::surface()->DrawFilledRect( x, y, x + BmsUI_YRes( 2 ), y + pSlider->GetTall() );
+		pSurface->DrawFilledRect( x, y, x + BmsUI_YRes( 2 ), y + pSlider->GetTall() );
 
 		if ( pSlider->IsSliderVisible() )
 		{
@@ -524,8 +520,8 @@ void CHudChat::PaintScrollBar( float flAlpha, const Color &clrHighlight )
 			pSlider->GetNobPos( nMin, nMax );
 			int nNobWide = BmsUI_YRes( 4 );
 			x = cx - nNobWide / 2;
-			vgui::surface()->DrawSetColor( ScaleAlpha( clrHighlight, flAlpha ) );
-			vgui::surface()->DrawFilledRect( x, y + nMin, x + nNobWide, y + nMax );
+			pSurface->DrawSetColor( ScaleAlpha( clrHighlight, flAlpha ) );
+			pSurface->DrawFilledRect( x, y + nMin, x + nNobWide, y + nMax );
 		}
 	}
 }
@@ -746,59 +742,46 @@ void CHudChat::PaintBackground( void )
 		return;
 
 	Color clrBg = GetBgColor();
-	float flAlpha = clamp( clrBg.a() * ( 1.0f / 127.0f ), 0.0f, 1.0f );
-	if ( flAlpha > 0.0f )
+	float flAlpha = clamp( clrBg.a() / 127.0f, 0.0f, 1.0f );
+	if ( flAlpha <= 0.0f )
 	{
-		Color clrTeam = GetLocalTeamColor();
+		PaintAvatars();
+		return;
+	}
 
-		vgui::surface()->DrawSetColor( ScaleAlpha( g_clrBmsUIBackground, flAlpha ) );
-		vgui::surface()->DrawFilledRect( 0, 0, GetWide(), GetTall() );
+	vgui::ISurface *pSurface = vgui::surface();
+	Color clrTeam = GetLocalTeamColor();
 
-		if ( m_pChatInput->IsVisible() )
-		{
-			int nMargin = BmsUI_YRes( 5 );
-			int x, y, w, t;
-			m_pChatInput->GetBounds( x, y, w, t );
-			int x0 = x - nMargin;
-			int x1 = x + w + nMargin;
-			int y1 = y + t + nMargin;
+	pSurface->DrawSetColor( ScaleAlpha( g_clrBmsUIBackground, flAlpha ) );
+	pSurface->DrawFilledRect( 0, 0, GetWide(), GetTall() );
 
-			vgui::surface()->DrawSetColor( ScaleAlpha( s_clrChatButtonBg, flAlpha ) );
-			vgui::surface()->DrawFilledRect( x0, y - nMargin, x1, y1 );
-			vgui::surface()->DrawSetColor( ScaleAlpha( clrTeam, flAlpha ) );
-			vgui::surface()->DrawFilledRect( x0, y1 - BmsUI_YRes( 2 ), x1, y1 );
-		}
+	if ( m_pChatInput->IsVisible() )
+	{
+		int nMargin = BmsUI_YRes( 5 );
+		int x, y, w, t;
+		m_pChatInput->GetBounds( x, y, w, t );
+		int x0 = x - nMargin;
+		int x1 = x + w + nMargin;
+		int y1 = y + t + nMargin;
 
-		PaintScrollBar( flAlpha, clrTeam );
+		pSurface->DrawSetColor( ScaleAlpha( s_clrChatButtonBg, flAlpha ) );
+		pSurface->DrawFilledRect( x0, y - nMargin, x1, y1 );
+		pSurface->DrawSetColor( ScaleAlpha( clrTeam, flAlpha ) );
+		pSurface->DrawFilledRect( x0, y1 - BmsUI_YRes( 2 ), x1, y1 );
+	}
 
-		if ( m_pFiltersButton && m_pFiltersButton->IsVisible() )
-		{
-			int x, y, w, t;
-			m_pFiltersButton->GetBounds( x, y, w, t );
+	PaintScrollBar( flAlpha, clrTeam );
 
-			bool bOpen = GetChatFilterPanel() && GetChatFilterPanel()->IsVisible();
-			const Color &clrArrow = ( bOpen || m_pFiltersButton->IsArmed() || m_pFiltersButton->IsDepressed() ) ? clrTeam : s_clrChatText;
-			int nSize = BmsUI_YRes( 4 );
-			vgui::surface()->DrawSetColor( ScaleAlpha( clrArrow, flAlpha ) );
+	if ( m_pFiltersButton && m_pFiltersButton->IsVisible() )
+	{
+		int x, y, w, t;
+		m_pFiltersButton->GetBounds( x, y, w, t );
 
-			int cx = x + w - BmsUI_YRes( 10 ) - nSize;
-			int cy = y + t / 2 - ( nSize + 1 ) / 2;
-			if ( bOpen )
-			{
-				for ( int j = 0; j <= nSize; j++ )
-				{
-					vgui::surface()->DrawFilledRect( cx - j, cy + j, cx + j + 1, cy + j + 1 );
-				}
-			}
-			else
-			{
-				for ( int j = 0; j <= nSize; j++ )
-				{
-					int hw = nSize - j;
-					vgui::surface()->DrawFilledRect( cx - hw, cy + j, cx + hw + 1, cy + j + 1 );
-				}
-			}
-		}
+		bool bOpen = GetChatFilterPanel() && GetChatFilterPanel()->IsVisible();
+		bool bHover = bOpen || m_pFiltersButton->IsArmed() || m_pFiltersButton->IsDepressed();
+		int nSize = BmsUI_YRes( 4 );
+		pSurface->DrawSetColor( ScaleAlpha( bHover ? clrTeam : s_clrChatText, flAlpha ) );
+		DrawChatArrow( x + w - BmsUI_YRes( 10 ) - nSize, y + t / 2, nSize, bOpen );
 	}
 
 	PaintAvatars();

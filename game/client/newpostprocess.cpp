@@ -1235,8 +1235,8 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 		for ( int i = 0; i < m_GodRaysDir.Count(); i++ )
 		{
 			newGodRaysDir_t *pRays = m_GodRaysDir[i];
-			if ( !pRays->m_bActive )
-				continue;
+			if ( pRays->m_bActive )
+			{
 
 			float flColor[4];
 			UTIL_StringToFloatArray( flColor, 3, np_gr_angles.GetString() );
@@ -1245,7 +1245,9 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			Vector vecPos;
 			if ( np_gr_override_angles.GetInt() )
 			{
-				QAngle angRays( -flColor[0], flColor[1], 0.0f );
+				QAngle angRays( flColor[0], flColor[1], flColor[2] );
+				angRays.x = -angRays.x;
+				angRays.z = 0.0f;
 				Vector vecForward;
 				AngleVectors( angRays, &vecForward );
 				vecPos = vecForward * -np_gr_pushbackdistance.GetFloat();
@@ -1360,6 +1362,7 @@ void CNewPostProcess::Render( const CViewSetup &view, const bool *pFlags )
 			m_pMeshes49c[0]->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 			break;
+			}
 		}
 	}
 

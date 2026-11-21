@@ -298,14 +298,18 @@ void CHudCredits::DrawOutroCreditsName( void )
 		vgui::HFont m_hTFont = vgui::scheme()->GetIScheme(scheme)->GetFont( pCredit->szFontName, true );
 
 		const char *pszName = pCredit->szCreditName;
-		if ( pszName[0] == '!' || pszName[0] == '?' )
+		if ( pszName[0] == '?' || pszName[0] == '!' )
 			pszName++;
 
 		wchar_t unicode[256];
 
 		if ( pszName[0] == '#' )
 		{
-			g_pVGuiLocalize->ConstructString( unicode, sizeof(unicode), g_pVGuiLocalize->Find(pszName), 0 );
+			wchar_t *pLocalized = g_pVGuiLocalize->Find( pszName );
+			if ( pLocalized )
+				g_pVGuiLocalize->ConstructString( unicode, sizeof(unicode), pLocalized, 0 );
+			else
+				g_pVGuiLocalize->ConstructString( unicode, sizeof(unicode), pszName, (KeyValues *)NULL );
 		}
 		else
 		{
@@ -379,22 +383,28 @@ void CHudCredits::DrawOutroCreditsName( void )
 		surface()->DrawSetTextFont( m_hTFont );
 		surface()->DrawSetTextColor( cColor[0], cColor[1], cColor[2], cColor[3]  );
 
-		int iStringWidth = GetStringPixelWidth( unicode, m_hTFont );
+		float flStringWidth = GetStringPixelWidth( unicode, m_hTFont );
+		float flHalfWidth = iWidth / 2;
 
-		float flY = ( ( pCredit->iFlags & 4 ) && pPrevCredit ) ? pPrevCredit->flYPos : pCredit->flYPos;
+		if ( ( pCredit->iFlags & 4 ) && pPrevCredit )
+		{
+			pCredit->flYPos = pPrevCredit->flYPos;
+		}
+
 		if ( pCredit->iFlags & 1 )
 		{
-			surface()->DrawSetTextPos( ( iWidth / 2 ) - iStringWidth - ( iWidth / 60 ), flY );
+			surface()->DrawSetTextPos( flHalfWidth - flStringWidth - ( iWidth / 60 ), pCredit->flYPos );
 		}
 		else if ( pCredit->iFlags & 2 )
 		{
-			surface()->DrawSetTextPos( ( iWidth / 2 ) + ( iWidth / 60 ), flY );
+			surface()->DrawSetTextPos( flHalfWidth + ( iWidth / 60 ), pCredit->flYPos );
 		}
 		else
 		{
-			surface()->DrawSetTextPos( ( iWidth / 2 ) - ( iStringWidth / 2 ), flY );
+			surface()->DrawSetTextPos( flHalfWidth - ( flStringWidth * 0.5f ), pCredit->flYPos );
 		}
 		surface()->DrawUnicodeString( unicode );
+		GetStringPixelWidth( unicode, m_hTFont );
 		pPrevCredit = pCredit;
 	}
 #line 362

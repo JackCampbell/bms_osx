@@ -1213,9 +1213,9 @@ void CInput::CreateMove ( int sequence_number, float input_sample_frametime, boo
 
 	// Using joystick?
 #ifdef SIXENSE
-	if ( g_pInputSystem->IsSteamControllerActive() || g_pSixenseInput->IsEnabled() )
+	if ( g_pInputSystem->IsSteamInputActive() || g_pSixenseInput->IsEnabled() )
 #else
-	if ( g_pInputSystem->IsSteamControllerActive() )
+	if ( g_pInputSystem->IsSteamInputActive() )
 #endif
 	{
 		if ( cmd->forwardmove > 0 )

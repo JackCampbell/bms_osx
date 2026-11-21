@@ -88,15 +88,11 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		bool bRet = BaseClass::Deploy();
-		if ( bRet )
-		{
-			if ( m_bLaserOn )
-			{
-				StartLaser();
-			}
-		}
-		return bRet;
+		if ( !BaseClass::Deploy() )
+			return false;
+		if ( m_bLaserOn )
+			StartLaser();
+		return true;
 #line 100
 	}
 
@@ -136,8 +132,9 @@ public:
 			}
 
 			CBlackMesaBaseDetonator *pRocket = CBlackMesaBaseDetonator::Create( DETENATOR_RPG, vecTarget, sk_detenator_rpg_intial_speed.GetFloat(), pNPC, NULL );
-			if ( m_hHomingGrenade )
-				static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() )->SetDetonateTimer( 0.0f );
+			CBlackMesaBaseDetonator *pOld = static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() );
+			if ( pOld )
+				pOld->SetDetonateTimer( 0.0f );
 			m_hHomingGrenade = pRocket;
 
 			Vector vecMuzzle = EyePosition();
@@ -244,12 +241,23 @@ public:
 		}
 
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack &&
-			( !m_hHomingGrenade.Get() || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
+		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack )
 		{
-			m_bNeedReload = false;
-			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			if ( m_hHomingGrenade.Get() )
+			{
+				if ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) )
+				{
+					m_bNeedReload = false;
+					SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+					pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+				}
+			}
+			else
+			{
+				m_bNeedReload = false;
+				SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+				pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			}
 		}
 	}
 
@@ -258,6 +266,7 @@ public:
 		CheckLaserToggle();
 		BaseClass::ItemBusyFrame();
 	}
+#line 261
 #else
 	virtual void	PrimaryAttack( void )
 	{
@@ -353,19 +362,16 @@ public:
 			StopLaser();
 			m_bLaserOn = bLaserOn;
 		}
-		else if ( GetActivity() != ACT_VM_RELOAD )
+		else if ( GetActivity() != ACT_VM_RELOAD && m_bLaserOn && !m_hLaserDot )
 		{
-			if ( m_bLaserOn && !m_hLaserDot )
-			{
+			StartLaser();
+		}
+		else if ( ( pPlayer->m_afButtonPressed & IN_ATTACK2 ) && GetActivity() != ACT_VM_RELOAD )
+		{
+			if ( m_hLaserDot )
+				StopLaser();
+			else
 				StartLaser();
-			}
-			else if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
-			{
-				if ( m_hLaserDot )
-					StopLaser();
-				else
-					StartLaser();
-			}
 		}
 
 		if ( m_hLaserDot )

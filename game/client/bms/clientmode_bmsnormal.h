@@ -88,6 +88,18 @@ private:
 
 		float	m_flValue;
 		CUtlMap< int, float > m_Values;
+		void SetValue( int nKey, float flVal )
+		{
+			int i = m_Values.Find( nKey );
+			if ( m_Values.IsValidIndex( i ) )
+			{
+				m_Values[i] = flVal;
+			}
+			else
+			{
+				m_Values.Insert( nKey, flVal );
+			}
+		}
 		CUtlVector< PostProcessFade_t > m_Fades;
 	};
 

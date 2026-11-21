@@ -18,6 +18,9 @@ struct studiohdr_t;
 
 #include <tier0/platform.h>
 #include <tier0/dbg.h>
+#ifdef _WIN32
+#include <tier0/vprof.h>
+#endif
 
 #include <tier1/strtools.h>
 #include <vstdlib/random.h>

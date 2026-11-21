@@ -25,6 +25,10 @@ C_NihiPortalsBase::C_NihiPortalsBase()
 	m_fTimeToDie = 0.0f;
 }
 
+C_NihiPortalsBase::~C_NihiPortalsBase()
+{
+}
+
 void C_NihiPortalsBase::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );

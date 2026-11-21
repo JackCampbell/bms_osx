@@ -106,7 +106,9 @@ static inline bool IsArabicPunctuation( wchar_t c )
 
 static inline bool IsSentencePunctuation( wchar_t c )
 {
-	return IsArabicPunctuation( c ) || c == L'?' || c == L'!' || c == L',' || c == L'.';
+	if ( IsArabicPunctuation( c ) )
+		return true;
+	return c == L'?' || c == L'!' || c == L',' || c == L'.';
 }
 
 static inline const ArabicLetter_t *FindArabicLetter( wchar_t c )
@@ -135,6 +137,16 @@ bool ContainsArabic( const wchar_t *pText )
 	return false;
 }
 
+static inline wchar_t FindLamAlefLigature( wchar_t alef, bool bPrevJoins )
+{
+	for ( int j = 0; j < ARRAYSIZE( s_LamAlef ); j++ )
+	{
+		if ( s_LamAlef[j].alef == alef )
+			return bPrevJoins ? s_LamAlef[j].final : s_LamAlef[j].isolated;
+	}
+	return 0;
+}
+
 void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 {
 	out.RemoveAll();
@@ -149,15 +161,13 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 
 	bool bInWord = false;
 	bool bPrevJoins = false;
-	int i = 0;
-	while ( pText[i] )
+	for ( int i = 0; pText[i]; i++ )
 	{
 		wchar_t c = pText[i];
 
 		if ( bInWord && IsArabicDiacritic( c ) )
 		{
 			out.AddToTail( c );
-			i++;
 			continue;
 		}
 
@@ -167,68 +177,60 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 			out.AddToTail( c );
 			bInWord = false;
 			bPrevJoins = false;
-			i++;
 			continue;
 		}
 
-		i++;
-
-		int iNext = i;
-		while ( pText[iNext] && IsArabicDiacritic( pText[iNext] ) )
+		int iNext = i + 1;
+		while ( pText[iNext] )
 		{
+			if ( !IsArabicDiacritic( pText[iNext] ) )
+				break;
 			iNext++;
 		}
 
-		const ArabicLetter_t *pNext = FindArabicLetter( pText[iNext] );
+		const ArabicLetter_t *pNext = pText[iNext] ? FindArabicLetter( pText[iNext] ) : NULL;
 
-		wchar_t ligature = 0;
-		if ( pNext && pLetter->letter == 0x0644 )
+		wchar_t ligature = ( pNext && pLetter->letter == 0x0644 ) ? FindLamAlefLigature( pNext->letter, bPrevJoins ) : 0;
+		if ( ligature )
 		{
-			int iLigature;
-			for ( iLigature = 0; iLigature < ARRAYSIZE( s_LamAlef ); iLigature++ )
+			out.AddToTail( ligature );
+			for ( int k = i + 1; k < iNext; k++ )
 			{
-				if ( s_LamAlef[iLigature].alef == pNext->letter )
-					break;
+				out.AddToTail( pText[k] );
 			}
-
-			if ( iLigature < ARRAYSIZE( s_LamAlef ) )
-			{
-				ligature = bPrevJoins ? s_LamAlef[iLigature].final : s_LamAlef[iLigature].isolated;
-				if ( ligature )
-				{
-					out.AddToTail( ligature );
-					for ( ; i < iNext; i++ )
-					{
-						out.AddToTail( pText[i] );
-					}
-					i = iNext + 1;
-					bInWord = true;
-					bPrevJoins = false;
-					continue;
-				}
-			}
+			i = iNext;
+			bInWord = true;
+			bPrevJoins = false;
+			continue;
 		}
 
-		bool bNextJoins = pNext && pNext->joining != ARABIC_JOIN_NONE;
+		bool bNextJoins = false;
+		if ( pNext )
+			bNextJoins = pNext->joining != ARABIC_JOIN_NONE;
 
 		wchar_t form = pLetter->isolated;
-		if ( pLetter->joining == ARABIC_JOIN_RIGHT )
+		switch ( pLetter->joining )
 		{
+		case ARABIC_JOIN_RIGHT:
 			if ( bPrevJoins )
 				form = pLetter->final;
-		}
-		else if ( pLetter->joining == ARABIC_JOIN_DUAL )
-		{
+			break;
+		case ARABIC_JOIN_DUAL:
 			if ( bNextJoins )
-				form = bPrevJoins ? pLetter->medial : pLetter->initial;
+			{
+				if ( !bPrevJoins )
+					form = pLetter->initial;
+				else
+					form = pLetter->medial;
+			}
 			else if ( bPrevJoins )
+			{
 				form = pLetter->final;
+			}
+			break;
 		}
 
-		if ( !form )
-			form = pLetter->letter;
-
-		out.AddToTail( form );
+		out.AddToTail( form ? form : pLetter->letter );
 		bInWord = true;
 		bPrevJoins = pLetter->joining == ARABIC_JOIN_DUAL && bNextJoins;
 	}
