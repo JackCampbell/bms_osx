@@ -302,6 +302,15 @@ JOB_INTERFACE void DestroyThreadPool( IThreadPool *pPool )
 class CGlobalThreadPool : public CThreadPool
 {
 public:
+#ifdef _MSC_VER
+	virtual bool Start( const ThreadPoolStartParams_t &startParamsIn, const char *pszNameOverride )
+	{
+		int nThreads = CommandLine()->ParmValue( "-threads", -1 );
+		ThreadPoolStartParams_t startParams = startParamsIn;
+		startParams.nThreads = ( nThreads > 0 ) ? nThreads : -1;
+		return CThreadPool::Start( startParams, "Glob" );
+	}
+#else
 	virtual bool Start( const ThreadPoolStartParams_t &startParamsIn )
 	{
 		int nThreads = ( CommandLine()->ParmValue( "-threads", -1 ) - 1 );
@@ -318,6 +327,8 @@ public:
 		}
 		return CThreadPool::Start( startParams, "Glob" );
 	}
+#endif
+#line 321
 
 	virtual bool OnFinalRelease()
 	{

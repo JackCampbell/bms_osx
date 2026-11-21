@@ -7,7 +7,7 @@ index 7fd49cfa0..d3a49d9c4 100755
          return retail, [], '.symtab'
      if m['map'] not in ('', '-'):
 -        for ext in ('.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence
-+        for ext in ('.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3 = round 3
++        for ext in ('.lnx.map.r3g', '.lnx.map.r3f', '.lnx.map.r3e', '.lnx.map.r3d', '.lnx.map.r3c', '.lnx.map.r3b', '.lnx.map.r3', '.lnx.map', '.lnx.retail.map'):   # .lnx.map carries confidence; .r3g = round 3g
              mp = os.path.join(MAPS, m['map'] + ext)
              if os.path.exists(mp):
                  return retail, [mp], 'map'

@@ -314,11 +314,27 @@ void IVP_U_Quat::set_interpolate_smoothly(const IVP_U_Quat * from,const IVP_U_Qu
 			    // "from" and "to" quaternions are very close 
 			    //  ... so we can do a linear interpolation
 	  // calculate final values
+#ifdef _MSC_VER
+	  IVP_DOUBLE x = from->x + t * (sign * to->x - from->x);
+	  IVP_DOUBLE y = from->y + t * (sign * to->y - from->y);
+	  IVP_DOUBLE z = from->z + t * (sign * to->z - from->z);
+	  IVP_DOUBLE w = from->w + t * (sign * to->w - from->w);
+	  IVP_DOUBLE square = ( x * x + y * y + z * z + w * w ) * 0.5f;
+	  IVP_DOUBLE factor = 1.5f - square;
+	  factor += 0.5f - ( factor * factor * square );
+	  factor += 0.5f - ( factor * factor * square );
+	  res->x = factor * x;
+	  res->y = factor * y;
+	  res->z = factor * z;
+	  res->w = factor * w;
+#else
 	  res->x = from->x + t * (sign * to->x - from->x);
 	  res->y = from->y + t * (sign * to->y - from->y);
 	  res->z = from->z + t * (sign * to->z - from->z);
 	  res->w = from->w + t * (sign * to->w - from->w);
 	  res->normize_correct_step(3);
+#endif
+#line 322
         }
 }
 

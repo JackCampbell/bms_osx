@@ -491,7 +491,7 @@ void IVP_Contact_Point::recalc_friction_s_vals(){
 
 	//vector of v[0]*s[0] + v[1]*s[1] is real world force vector of force that has to be done on first obj (is pointing to second obj)
 	this->span_friction_s[0] -= delta_velocity_ws.dot_product(&info->span_friction_v[0]) * dt;
-	this->span_friction_s[1] -= delta_velocity_ws.dot_product(&info->span_friction_v[1]) * dt;
+	this->span_friction_s[1] -= info->span_friction_v[1].dot_product(&delta_velocity_ws) * dt;
     this->last_contact_point_ws.set( &info->contact_point_ws );
     this->last_contact_normal_ws_x = info->surf_normal.k[0];
     this->last_contact_normal_ws_y = info->surf_normal.k[1];
