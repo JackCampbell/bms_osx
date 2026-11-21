@@ -1584,8 +1584,8 @@ void CFuncTrackTrain::InputTeleportToPathTrack( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CFuncTrackTrain::SetSpeed( float flSpeed, bool bAccel /*= false */  )
 {
- 	m_flUnmodifiedDesiredSpeed = flSpeed;
 	m_bAccelToSpeed = bAccel;
+ 	m_flUnmodifiedDesiredSpeed = flSpeed;
 	float flOldSpeed = m_flSpeed;
 	m_flDesiredSpeed = flSpeed;
 
