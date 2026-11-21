@@ -1,0 +1,42 @@
+diff --git a/game/server/bms/npc_plantlight.cpp b/game/server/bms/npc_plantlight.cpp
+index b8a05e04f..b4527d02e 100644
+--- a/game/server/bms/npc_plantlight.cpp
++++ b/game/server/bms/npc_plantlight.cpp
+@@ -232,7 +232,20 @@ void CNPCPlantLight::Spawn( void )
+ 
+ 	BaseClass::Spawn();
+ 
+-	SetModel( m_iPlantType != PLANTLIGHT_TYPE_STALKER ? PLANTLIGHT_MODEL : PLANTLIGHT_STALKER_MODEL );
++	const char *pszModel;
++	switch ( m_iPlantType )
++	{
++	case 0:
++		pszModel = PLANTLIGHT_MODEL;
++		break;
++	case PLANTLIGHT_TYPE_STALKER:
++		pszModel = PLANTLIGHT_STALKER_MODEL;
++		break;
++	default:
++		pszModel = PLANTLIGHT_MODEL;
++		break;
++	}
++	SetModel( pszModel );
+ 
+ 	CapabilitiesClear();
+ 	ClearAllSchedules();
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index 4c15a1d81..950140e60 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -610,7 +610,10 @@ bool CNPC_Xontroller::CanTakeOwnershipOverSelectedPawn( CNPC_Xort *pPawn ) const
+ 	if ( pPawn )
+ 	{
+ 		if ( pPawn->IsAlive() && pPawn->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED )
+-			return m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns;
++		{
++			if ( m_controlledPawnsList.Count() < m_iMindControlMaximumControlledPawns )
++				return true;
++		}
+ 	}
+ 
+ 	return false;

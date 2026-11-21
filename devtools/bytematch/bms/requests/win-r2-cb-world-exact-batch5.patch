@@ -1,0 +1,45 @@
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 54ccdb87e..95b83877b 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -966,14 +966,11 @@ void CBlackMesaPlayer::PlayerUse(  )
+ 	if ( ! ((m_nButtons | m_afButtonPressed | m_afButtonReleased) & IN_USE) )
+ 		return;
+ 
+-	if ( !( GetFlags() & ( FL_ONGROUND | FL_INWATER ) ) && sv_speed_usedampen_allow.GetBool() )
++	if ( !( GetFlags() & FL_ONGROUND ) && !( GetFlags() & FL_INWATER ) && sv_speed_usedampen_allow.GetBool() )
+ 	{
+ 		// Slow airborne players down
+ 		float flDampen = sv_speed_usedampen.GetFloat();
+-		Vector vecVelocity = GetLocalVelocity();
+-		vecVelocity.x *= flDampen;
+-		vecVelocity.y *= flDampen;
+-		SetAbsVelocity( vecVelocity );
++		SetAbsVelocity( Vector( GetLocalVelocity().x * flDampen, GetLocalVelocity().y * flDampen, GetLocalVelocity().z ) );
+ 	}
+ 	else
+ 	{
+@@ -1090,9 +1087,6 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
+ 	{
+ 		switch ( iHitGroup )
+ 		{
+-		case HITGROUP_GENERIC:
+-			return 1.0f;
+-
+ 		case HITGROUP_HEAD:
+ 			return sk_player_head.GetFloat();
+ 
+diff --git a/game/server/bms/misc_xen_shield.cpp b/game/server/bms/misc_xen_shield.cpp
+index a797ee733..400f4e3de 100644
+--- a/game/server/bms/misc_xen_shield.cpp
++++ b/game/server/bms/misc_xen_shield.cpp
+@@ -529,7 +529,8 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
+ {
+ 	CTakeDamageInfo newInfo = info;
+ 
+-	if ( ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) || m_bIsImmune )
++	bool bSpecial = ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) != 0;
++	if ( bSpecial || m_bIsImmune )
+ 	{
+ 		newInfo = CTakeDamageInfo( this, this, 0.0f, DMG_GENERIC );
+ 	}
