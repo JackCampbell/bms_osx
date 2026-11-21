@@ -1856,7 +1856,7 @@ void CNPC_Gonarch::GatherConditions()
 		}
 	}
 
-	if ( m_bPlayerInHealingPool || m_tGSState == GONARCHSTATE_FINAL_ARENA_3 )
+	if ( m_tGSState == GONARCHSTATE_FINAL_ARENA_3 || m_bPlayerInHealingPool )
 	{
 		SetEnemy( UTIL_GetLocalPlayer() );
 		pEnemy = UTIL_GetLocalPlayer();
@@ -1948,9 +1948,7 @@ void CNPC_Gonarch::GatherConditions()
 			bool bSpit;
 			if ( m_tGSState == GONARCHSTATE_MAPB_CLIFF )
 			{
-				Vector vecDir = pEnemy->GetAbsOrigin() - GetAbsOrigin();
-				VectorNormalize( vecDir );
-				bSpit = CalculateSpitLocationOffset( idMortar, pEnemy->GetAbsOrigin(), vecDir * -200.0f, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
+				bSpit = CalculateSpitLocationOffset( idMortar, pEnemy->GetAbsOrigin(), ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Normalized() * -200.0f, m_vecUnknown75a4[0], m_vecUnknown75ec[0], m_vSpitVelocity[0] );
 			}
 			else
 			{
@@ -1974,14 +1972,14 @@ void CNPC_Gonarch::GatherConditions()
 
 		if ( myParams.m_AttackTimers[GON_ATK_BALLSPIT].CanAttack() && myParams.m_flEnemyDist > flBallSpitRangeMin && myParams.m_flEnemyDist < sk_gonarch_ballspit_range_max.GetFloat() )
 		{
-			if ( CalculateBallSpitLocation( idBallSpit, pEnemy, m_vecUnknown7610[0], m_vecUnknown7610[2], m_vecUnknown7610[1] ) )
-			{
-				SetCondition( COND_GONARCH_BALLSPIT );
-			}
-			else
+			if ( !CalculateBallSpitLocation( idBallSpit, pEnemy, m_vecUnknown7610[0], m_vecUnknown7610[2], m_vecUnknown7610[1] ) )
 			{
 				ClearCondition( COND_GONARCH_BALLSPIT );
 				SetCondition( COND_GONARCH_BALLSPIT_INVALID_DIRECTION );
+			}
+			else
+			{
+				SetCondition( COND_GONARCH_BALLSPIT );
 			}
 		}
 		else if ( myParams.m_flEnemyDist < flBallSpitRangeMin )
@@ -1992,14 +1990,14 @@ void CNPC_Gonarch::GatherConditions()
 		if ( m_tGSState == GONARCHSTATE_BALL_WAVE ||
 			 ( myParams.m_AttackTimers[GON_ATK_BALLSPITWAVE].CanAttack() && myParams.m_flEnemyDist > flBallSpitWaveRangeMin && myParams.m_flEnemyDist < sk_gonarch_ballspitwave_range_max.GetFloat() ) )
 		{
-			if ( CalculateBallWaveLocation2( idBallSpitWave, pEnemy, m_vecUnknown7634[0], m_vecUnknown7634[2], m_vecUnknown7634[1] ) )
-			{
-				SetCondition( COND_GONARCH_BALLSPIT_WAVE );
-			}
-			else
+			if ( !CalculateBallWaveLocation2( idBallSpitWave, pEnemy, m_vecUnknown7634[0], m_vecUnknown7634[2], m_vecUnknown7634[1] ) )
 			{
 				ClearCondition( COND_GONARCH_BALLSPIT_WAVE );
 				SetCondition( COND_GONARCH_BALLSPIT_WAVE_INVALID_DIRECTION );
+			}
+			else
+			{
+				SetCondition( COND_GONARCH_BALLSPIT_WAVE );
 			}
 		}
 		else if ( myParams.m_flEnemyDist < flBallSpitWaveRangeMin )
@@ -2064,11 +2062,14 @@ void CNPC_Gonarch::GatherConditions()
 		ClearCondition( COND_GONARCH_CAN_SUMMON );
 	}
 
-	if ( IsCurSchedule( SCHED_GONARCH_PHYSICS_ATTACK ) && gpGlobals->curtime > m_flWaitFinished )
+	if ( IsCurSchedule( SCHED_GONARCH_PHYSICS_ATTACK ) )
 	{
-		ClearCondition( COND_GONARCH_PHYSICS_TARGET );
-		SetCondition( COND_GONARCH_PHYSICS_TARGET_INVALID );
-		m_hPhysicsTarget = NULL;
+		if ( gpGlobals->curtime > m_flWaitFinished )
+		{
+			ClearCondition( COND_GONARCH_PHYSICS_TARGET );
+			SetCondition( COND_GONARCH_PHYSICS_TARGET_INVALID );
+			m_hPhysicsTarget = NULL;
+		}
 	}
 
 	ClearCondition( COND_GONARCH_CAN_ATTACK );
