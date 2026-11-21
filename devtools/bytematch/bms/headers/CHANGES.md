@@ -2403,6 +2403,28 @@ strict `fnmatch_named.py`, `snap/int4` & `snap/er3`):
 
 0 regressions.
 
+### 139. `public/bspfile.h`, `public/gamebspfile.h`, `public/optimize.h`: `DWL_FLAGS_CASTENTITYSHADOWS`, `GAMELUMP_STATIC_PROPS_VERSION = 11`, `GetVertex` local `pVert` (intake `win-r1-headers-r4.patch`)
+
+From `bms-win-r1` (`3258adb97`, blob `87cc03741fab24f2ae626cbbed99c774bf0882f3`):
+1. `public/bspfile.h`: `#define DWL_FLAGS_CASTENTITYSHADOWS 0x0002` (already referenced in `dworldlight_t::shadow_cast_offset` comment).
+2. `public/gamebspfile.h`: `GAMELUMP_STATIC_PROPS_VERSION` `10 -> 11` (referenced only by Windows tools `utils/vbsp/staticprop.cpp`
+   and `utils/vrad/vradstaticprops.cpp`; engine `staticpropmgr.cpp` checks explicit lump version cases).
+3. `public/optimize.h`: bind `Vertex_t *pVert = pVertex( i ); return *pVert;` in `StripGroupHeader_t::GetVertex`
+   (unlocks `studiomdl.exe` `99.0% B` and `vrad_dll.dll` `91.5% B` on `bms-small-r2` / Windows).
+
+Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+strict `fnmatch_named.py` / `.r3f`, `snap/int4` & `snap/er3`):
+- `engine_srv.so`: `staticpropmgr.o` (251 secs, `250 / 255`), `l_studio.o` (238 secs, `142 / 143`), `modelloader.o`
+  (228 secs, `193 / 207`) all **`dis_same sym_same sec_same`**.
+- `engine.so` (`.r3f`): `lightcache.o` (126 secs, `64 / 65`) **`dis_same sym_same sec_same`**.
+- `studiorender_srv.so`: `r_studiodraw.o` (199 secs, `87 / 87`, 100.0%) and `r_studiogettriangles.o` (45 secs, `9 / 9`,
+  100.0%) both **`dis_same sym_same sec_same`**.
+- `datacache_srv.so`: `mdlcache.o` (402 secs, `217 / 226`) and `studiobyteswap.o` (58 secs, `170 / 174`) both
+  **`dis_same sym_same sec_same`**.
+- `bsppack.so`: `bsplib.o` (259 secs) **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table

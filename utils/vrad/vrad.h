@@ -81,6 +81,9 @@ struct directlight_t
 	float	soffset;
 	float	toffset;
 
+	bool	m_bDirectional;
+	float	m_flSunSpreadAngle;
+
 	int		dorecalc; // position, vector, spot angle, etc.
 	IncrementalLightID	m_IncrementalID;
 
@@ -300,6 +303,8 @@ extern float g_flSkySampleScale;								// extra sampling factor for indirect li
 extern bool g_bLargeDispSampleRadius;
 extern bool g_bStaticPropPolys;
 extern bool g_bTextureShadows;
+extern bool g_bChopTexLights;
+extern bool g_bFiniteFalloff;
 extern bool g_bShowStaticPropNormals;
 extern bool g_bDisablePropSelfShadowing;
 
@@ -458,12 +463,14 @@ float TraceLeafBrushes( int leafIndex, const Vector &start, const Vector &end, C
 struct SSE_sampleLightOutput_t
 {
 	fltx4 m_flDot[NUM_BUMP_VECTS+1];
+	fltx4 m_flDot2[NUM_BUMP_VECTS+1];
 	fltx4 m_flFalloff;
 	fltx4 m_flSunAmount;
 };
 
 #define GATHERLFLAGS_FORCE_FAST 1
 #define GATHERLFLAGS_IGNORE_NORMALS 2
+#define GATHERLFLAGS_NO_SHADOWS 4
 
 // SSE Gather light stuff
 void GatherSampleLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
@@ -530,6 +537,7 @@ public:
 
 	// utility
 	virtual	void GetDispSurfNormal( int ndxFace, Vector &pt, Vector &ptNormal, bool bInside ) = 0;
+	virtual void GetDispSurfNormalFromUV( int ndxFace, Vector &pt, Vector &ptNormal, Vector2D &uv, bool bInside ) = 0;
 	virtual void GetDispSurf( int ndxFace, CVRADDispColl **ppDispTree ) = 0;
 
 	// bsp tree functions

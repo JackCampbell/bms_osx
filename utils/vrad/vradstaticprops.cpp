@@ -296,6 +296,7 @@ private:
 		CUtlVector<Vector>	m_VertexColors;
 		CUtlMemory<byte>	m_TexelsEncoded;
 		int					m_nLod;
+		int					m_nVertexes;
 	};
 
 	// A static prop instance
@@ -997,7 +998,7 @@ void CVradStaticPropMgr::CreateCollisionModel( char const* pModelName )
 
 	if ( g_bTextureShadows )
 	{
-		if ( (pHdr->flags & STUDIOHDR_FLAGS_CAST_TEXTURE_SHADOWS) || IsModelTextureShadowsForced(pModelName) )
+		if ( (pHdr->flags & (STUDIOHDR_FLAGS_CAST_TEXTURE_SHADOWS | STUDIOHDR_FLAGS_STATIC_PROP)) || IsModelTextureShadowsForced(pModelName) )
 		{
 			m_StaticPropDict[i].m_textureShadowIndex.RemoveAll();
 			m_StaticPropDict[i].m_triangleMaterialIndex.RemoveAll();

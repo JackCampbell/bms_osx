@@ -119,6 +119,11 @@ bool		g_bStaticPropLighting = false;
 bool        g_bStaticPropPolys = false;
 bool        g_bTextureShadows = false;
 bool        g_bDisablePropSelfShadowing = false;
+bool        g_bChopTexLights = false;
+bool        g_bFiniteFalloff = false;
+bool        g_bCascadeShadows = false;
+bool        g_bDirectSunlightIsForAdditiveMode = false;
+int         g_nStaticPropLighting = 0;
 
 
 CUtlVector<byte> g_FacesVisibleToLights;
@@ -177,7 +182,7 @@ typedef struct
 	char	*filename;
 } texlight_t;
 
-#define	MAX_TEXLIGHTS	128
+#define	MAX_TEXLIGHTS	255
 
 texlight_t	texlights[MAX_TEXLIGHTS];
 int			num_texlights;
@@ -756,7 +761,7 @@ bool PreventSubdivision( CPatch *patch )
 		return true;
 
 	if (tx->flags & SURF_NOLIGHT && !(tx->flags & SURF_LIGHT))
-		return true;
+		return !g_bChopTexLights;
 
 	return false;
 }
@@ -2200,10 +2205,24 @@ void VRAD_LoadBSP( char const *pFilename )
 
 	// now, set whether or not static prop lighting is present
 	if (g_bStaticPropLighting)
+	{
 		g_LevelFlags |= g_bHDR? LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR : LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_NONHDR;
+		if ( g_nStaticPropLighting == 3 )
+		{
+			g_LevelFlags |= LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3 | LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS | LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE;
+		}
+	}
 	else
 	{
 		g_LevelFlags &= ~( LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR | LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_NONHDR );
+	}
+	if ( g_bCascadeShadows )
+	{
+		g_LevelFlags |= LVLFLAGS_LIGHTMAP_ALPHA | LVLFLAGS_LIGHTMAP_ALPHA_3 | LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT;
+	}
+	if ( g_bDirectSunlightIsForAdditiveMode )
+	{
+		g_LevelFlags |= LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE;
 	}
 
 	// now, we need to set our face ptr depending upon hdr, and if hdr, init it

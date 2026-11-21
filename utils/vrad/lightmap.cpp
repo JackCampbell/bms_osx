@@ -1128,6 +1128,16 @@ static void ParseLightGeneric( entity_t *e, directlight_t *dl )
 	Vector	        dest;
 
 	dl->light.style = (int)FloatForKey (e, "style");
+
+	dl->m_bDirectional = false;
+	if ( (int)FloatForKeyWithDefault( e, "_castentityshadow", 1.0f ) )
+		dl->light.flags |= DWL_FLAGS_CASTENTITYSHADOWS;
+	else
+		dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+
+	Vector vecShadowOffset( 0, 0, 0 );
+	GetVectorForKey( e, "_shadoworiginoffset", vecShadowOffset );
+	dl->light.shadow_cast_offset = vecShadowOffset;
 	
 	// get intenfsity
 	if( g_bHDR && LightForKey( e, "_lightHDR", dl->light.intensity ) ) 
@@ -1170,10 +1180,18 @@ static void ParseLightGeneric( entity_t *e, directlight_t *dl )
 
 static void SetLightFalloffParams( entity_t * e, directlight_t * dl )
 {
-	float d50=FloatForKey( e, "_fifty_percent_distance" );
 	dl->m_flStartFadeDistance = 0;
 	dl->m_flEndFadeDistance = - 1;
 	dl->m_flCapDist = 1.0e22;
+	if ( g_bFiniteFalloff )
+	{
+		float d0 = FloatForKey( e, "_zero_percent_distance" );
+		dl->light.constant_attn = 1.0f;
+		dl->light.linear_attn = 0.0f;
+		dl->light.quadratic_attn = -1.0f / ( d0 * d0 );
+		return;
+	}
+	float d50=FloatForKey( e, "_fifty_percent_distance" );
 	if ( d50 )
 	{
 		float d0 = FloatForKey( e, "_zero_percent_distance" );
@@ -1341,7 +1359,7 @@ bool CanLeafTraceToSky( int iLeaf )
 	return false;
 }
 
-void BuildVisForLightEnvironment( void )
+void BuildVisForLightEnvironment( int nNumLights, directlight_t **ppLights )
 {
 	// Create the vis.
 	for ( int iLeaf = 0; iLeaf < numleafs; ++iLeaf )
@@ -1363,8 +1381,10 @@ void BuildVisForLightEnvironment( void )
 				{
 					dleafs[iLeaf].flags |= LEAF_FLAGS_SKY;
 				}
-				MergeDLightVis( gSkyLight, dleafs[iLeaf].cluster );
-				MergeDLightVis( gAmbient, dleafs[iLeaf].cluster );
+				for ( int i = 0; i < nNumLights; ++i )
+				{
+					MergeDLightVis( ppLights[i], dleafs[iLeaf].cluster );
+				}
 				break;
 			}
 		}
@@ -1511,12 +1531,34 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 						 gAmbient->light.intensity );
 		}
 		
-		BuildVisForLightEnvironment();
+		directlight_t *pLights[2] = { gSkyLight, gAmbient };
+		BuildVisForLightEnvironment( 2, pLights );
  
 		// Add sky and sky ambient lights to the list.
 		AddDLightToActiveList( gSkyLight );
 		AddDLightToActiveList( gAmbient );
 	}
+}
+
+static void ParseLightDirectional( entity_t *e, directlight_t *dl )
+{
+	Vector dest;
+	GetVectorForKey( e, "origin", dest );
+	dl = AllocDLight( dest, true );
+
+	ParseLightGeneric( e, dl );
+
+	char *angle_str = ValueForKeyWithDefault( e, "SunSpreadAngle" );
+	if ( angle_str )
+	{
+		dl->m_flSunSpreadAngle = sin( (M_PI / 180.0) * atof( angle_str ) );
+	}
+
+	dl->light.type = emit_skylight;
+	dl->m_bDirectional = true;
+	dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+
+	BuildVisForLightEnvironment( 1, &dl );
 }
 
 static void ParseLightPoint( entity_t* e, directlight_t* dl )
@@ -1571,6 +1613,7 @@ void CreateDirectLights (void)
 			dl = AllocDLight( p->origin, true );
 
 			dl->light.type = emit_surface;
+			dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
 			VectorCopy (p->normal, dl->light.normal);
 			Assert( VectorLength( p->normal ) > 1.0e-20 );
 			// scale intensity by number of texture instances
@@ -1602,6 +1645,10 @@ void CreateDirectLights (void)
 		else if (!strcmp(name, "light_environment")) 
 		{
 			ParseLightEnvironment( e, dl );
+		}
+		else if (!strcmp(name, "light_directional"))
+		{
+			ParseLightDirectional( e, dl );
 		}
 		else if (!strcmp(name, "light")) 
 		{
@@ -1834,6 +1881,8 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 }
 
 // Helper function - gathers light from area lights, spot lights, and point lights
+static bool g_bLegacyLighting = false;
+
 void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
 								  FourVectors const& pos, FourVectors *pNormals, int normalCount, int iThread,
 								  int nLFlags, int static_prop_index_to_ignore,
@@ -1863,6 +1912,11 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 	if ( !bIgnoreNormals )
 		dot = delta * pNormals[0];
 	dot = MaxSIMD( Four_Zeros, dot );
+	if ( !g_bLegacyLighting )
+	{
+		fltx4 d = MaxSIMD( Four_Zeros, dot );
+		dot = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+	}
 
 	// Affix dot to zero if past fade distz
 	bool bHasHardFalloff = ( dl->m_flEndFadeDistance > dl->m_flStartFadeDistance );
@@ -1892,7 +1946,14 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 		out.m_flFalloff = MulSIMD( out.m_flFalloff, quadratic );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, MulSIMD( linear, falloffEvalDist ) );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, constant );
-		out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		if ( g_bFiniteFalloff )
+		{
+			out.m_flFalloff = MaxSIMD( Four_Zeros, out.m_flFalloff );
+		}
+		else
+		{
+			out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		}
 		break;
 
 	case emit_surface:
@@ -1931,7 +1992,14 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 		out.m_flFalloff = MulSIMD( out.m_flFalloff, quadratic );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, MulSIMD( linear, falloffEvalDist ) );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, constant );
-		out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		if ( g_bFiniteFalloff )
+		{
+			out.m_flFalloff = MaxSIMD( Four_Zeros, out.m_flFalloff );
+		}
+		else
+		{
+			out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		}
 		out.m_flFalloff = MulSIMD( out.m_flFalloff, dot2 );
 
 		// outside the inner cone
@@ -1978,9 +2046,12 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 	}
 
 	// Raytrace for visibility function
-	fltx4 fractionVisible = Four_Ones;
-	TestLine( pos, src, &fractionVisible, static_prop_index_to_ignore);
-	dot = MulSIMD( fractionVisible, dot );
+	if ( !( nLFlags & GATHERLFLAGS_NO_SHADOWS ) )
+	{
+		fltx4 fractionVisible = Four_Ones;
+		TestLine( pos, src, &fractionVisible, static_prop_index_to_ignore );
+		dot = MulSIMD( fractionVisible, dot );
+	}
 	out.m_flDot[0] = dot;
 
 	for ( int i = 1; i < normalCount; i++ )
@@ -1992,6 +2063,7 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 			out.m_flDot[i] = pNormals[i] * delta;
 			out.m_flDot[i] = MaxSIMD( Four_Zeros, out.m_flDot[i] );
 		}
+		out.m_flDot2[i] = Four_Zeros;
 	}
 }
 
@@ -2109,6 +2181,7 @@ void AddSampleToPatch (sample_t *s, LightingValue_t& light, int facenum)
 		// add the sample to the patch
 		patch->samplearea += s->area;
 		VectorMA( patch->samplelight, s->area, light.m_vecLighting, patch->samplelight );
+		VectorMA( patch->samplelight, s->area, light.m_vecLighting2, patch->samplelight );
 
  nextpatch:;
 	}
@@ -3397,17 +3470,12 @@ void PrecompLightmapOffsets()
             continue;
 
         // Reserve room for the avg light color data
-		lightdatasize += lightstyles * 4;
+		int nLuxels = (f->m_LightmapTextureSizeInLuxels[0]+1) * (f->m_LightmapTextureSizeInLuxels[1]+1);
+		lightdatasize += nLuxels * 4 + MAXLIGHTMAPS * 4;
 
         f->lightofs = lightdatasize;
 
-		bool needsBumpmap = false;
-		if( texinfo[f->texinfo].flags & SURF_BUMPLIGHT )
-		{
-			needsBumpmap = true;
-		}
-
-		int nLuxels = (f->m_LightmapTextureSizeInLuxels[0]+1) * (f->m_LightmapTextureSizeInLuxels[1]+1);
+		bool needsBumpmap = ( texinfo[f->texinfo].flags & SURF_BUMPLIGHT ) != 0;
 		if( needsBumpmap )
 		{
 			lightdatasize += nLuxels * 4 * lightstyles * ( NUM_BUMP_VECTS + 1 );
@@ -3423,7 +3491,9 @@ void PrecompLightmapOffsets()
 	if( g_pIncremental && pdlightdata->Count() )
 		return;
 
-	pdlightdata->SetSize( lightdatasize );
+	int nSize = (int)ceil( lightdatasize / 4096.0f ) * 4096;
+	pdlightdata->SetSize( nSize );
+	memset( pdlightdata->Base(), 0, nSize );
 }
 
 // Clamp the three values for bumped lighting such that we trade off directionality for brightness.
