@@ -471,8 +471,7 @@ void CBlackMesaBaseWeapon::PrimaryAttackNPC( void )
 
 	CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
 
-	int iClip = m_iClip1 - 1;
-	m_iClip1.GetForModify() = iClip;
+	m_iClip1 -= 1;
 #endif
 }
 #endif
@@ -605,15 +604,7 @@ void C_BlackMesaBaseWeapon::ProcessMuzzleFlashEvent( void )
 	if ( !GetOwner() )
 		return;
 
-	bool bDynamicLight = false;
-	if ( muzzleflash_light.GetBool() )
-	{
-		bDynamicLight = true;
-		if ( GetOwner()->IsNPC() )
-		{
-			bDynamicLight = !GetOwner()->HasSpawnFlags( 0x80000 );
-		}
-	}
+	bool bDynamicLight = muzzleflash_light.GetBool() && ( !GetOwner()->IsNPC() || !GetOwner()->HasSpawnFlags( 0x80000 ) );
 
 	if ( GetOwner() != GetLocalOrObservedOrChasedPlayer() || C_BasePlayer::ShouldDrawLocalPlayer() )
 	{

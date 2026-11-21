@@ -583,7 +583,8 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 	if ( m_Local.m_flFallVelocity >= g_pGameRules->CalcMaxSafeFallSpeed() )
 		return false;
 
-	bool bMoving = ( m_nButtons & IN_FORWARD ) != 0;
+	bool bMoving = false;
+	if ( m_nButtons & IN_FORWARD ) bMoving = true;
 	if ( m_nButtons & IN_MOVELEFT ) bMoving = true;
 	if ( m_nButtons & IN_MOVERIGHT ) bMoving = true;
 	if ( m_nButtons & IN_BACK ) bMoving = true;
@@ -592,13 +593,16 @@ bool CBlackMesaPlayer::CanSprint( void ) const
 
 	if ( !sv_always_run.GetBool() && !( m_nButtons & IN_SPEED ) && !( m_afButtonPressed & IN_SPEED ) )
 		return false;
-	if ( GetWaterLevel() >= WL_Waist )
+	if ( GetWaterLevel() > WL_Feet )
 		return false;
 #ifdef CLIENT_DLL
-	return const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() != NULL;
+	if ( !const_cast< CBlackMesaPlayer * >( this )->GetGroundEntity() )
+		return false;
 #else
-	return GetGroundEntity() != NULL;
+	if ( !GetGroundEntity() )
+		return false;
 #endif
+	return true;
 }
 #line 502
 

@@ -479,8 +479,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 	}
 #endif
 
-	int iClip = m_iClip1 - 1;
-	m_iClip1.GetForModify() = iClip;
+	m_iClip1 -= 1;
 
 	return bFired;
 }

@@ -280,8 +280,8 @@ const char *CBM_MP_GameRules::SetDefaultPlayerTeam( CBasePlayer *pPlayer )
 
 		if ( iTeam == TEAM_UNASSIGNED )
 		{
-			iTeam = TEAM_SPECTATOR;
 			engine->ClientCommand( pPlayer->edict(), "spawnchooseteam" );
+			iTeam = TEAM_SPECTATOR;
 		}
 	}
 
@@ -494,7 +494,7 @@ bool CBM_MP_GameRules::IsSpawnPointValid( CBaseEntity *pSpot, CBasePlayer *pPlay
 	if ( tr.DidHitNonWorldEntity() )
 		return false;
 
-	return tr.fraction == 1.0f && !tr.allsolid && !tr.startsolid;
+	return tr.fraction == 1.0f && tr.allsolid != true && tr.startsolid != true;
 }
 
 void CBM_MP_GameRules::OverrideFragLimit( int nFragLimit )
@@ -882,11 +882,11 @@ void CBM_MP_GameRules::TriggerEndOfTheRoundAnnouncements( void )
 	for ( int i = 0; i < placements.Count(); i++ )
 	{
 		const playerPlacementScore_t &score = placements[i];
-		if ( score.m_iPlacement >= 3 )
+		if ( score.m_iPlacement > 2 )
 		{
 			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_LOSE );
 		}
-		else if ( score.m_bTied )
+		else if ( score.m_bTied == true )
 		{
 			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_DRAW );
 		}
