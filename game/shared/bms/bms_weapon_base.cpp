@@ -242,7 +242,8 @@ void C_BlackMesaBaseWeapon::AddViewmodelBob( C_BaseViewModel *viewmodel, Vector 
 
 void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, const char *pszEffect )
 {
-	BrassEjectData_t *pData = BrassEjectManager()->GetEjectData( GetClassname(), pszEffect );
+	const char *pszClassname = GetClassname();
+	BrassEjectData_t *pData = BrassEjectManager()->GetEjectData( pszClassname, pszEffect );
 	if ( !pData || !pData->fps_eject_model[0] )
 		return;
 
@@ -264,10 +265,11 @@ void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecAbsVel = GetAbsVelocity(), vecUpVel = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max );
-		Vector vecRightVel = vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max );
-		Vector vecFwdVel = vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
-		Vector vecVelocity = vecUpVel + vecRightVel - vecAbsVel + vecFwdVel;
+		Vector vecAbsVel = GetAbsVelocity();
+		Vector vecVelocity = ( vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max ) ) +
+			( vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max ) ) +
+			( vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max ) ) -
+			vecAbsVel;
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, pData->lifetime,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );

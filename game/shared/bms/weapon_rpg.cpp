@@ -168,12 +168,12 @@ public:
 
 		for ( int i = 0; i < 360; i += 90 )
 		{
-			float flSin = sin( DEG2RAD( i ) );
 			float flCos = cos( DEG2RAD( i ) );
-			int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
-			int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
-			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
-			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
+			float flSin = sin( DEG2RAD( i ) );
+			int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
+			int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
+			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
+			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
 			vgui::surface()->DrawLine( x0, y0, x1, y1 );
 		}
 
@@ -188,20 +188,20 @@ public:
 
 			for ( float flAngle = 0.0f; flAngle < 2.0 * M_PI; flAngle += M_PI / 2 )
 			{
-				float flSin = sin( flTime + flAngle );
 				float flCos = cos( flTime + flAngle );
+				float flSin = sin( flTime + flAngle );
 
 				int x[3], y[3];
 
 				float flX = flRadius * flCos + iCenterX;
 				x[0] = std::floor( flX - flSize * flSin + 0.5f );
 				x[1] = std::floor( flX + flSize * flSin + 0.5f );
-				x[2] = std::floor( ( flRadius - flSize ) * flCos + ( iCenterX + 0.5f ) );
+				x[2] = std::floor( ( flRadius - flSize ) * flCos + iCenterX + 0.5f );
 
 				float flY = flRadius * flSin + iCenterY;
 				y[0] = std::floor( flY + flSize * flCos + 0.5f );
 				y[1] = std::floor( flY - flSize * flCos + 0.5f );
-				y[2] = std::floor( ( flRadius - flSize ) * flSin + ( iCenterY + 0.5f ) );
+				y[2] = std::floor( ( flRadius - flSize ) * flSin + iCenterY + 0.5f );
 				vgui::surface()->DrawPolyLine( x, y, 3 );
 			}
 		}

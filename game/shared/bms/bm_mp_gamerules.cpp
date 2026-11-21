@@ -693,19 +693,16 @@ bool CBM_MP_GameRules::ShouldIgnoreEntityOnCleanup( CBaseEntity *pEnt ) const
 
 bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 {
-	if ( !g_fGameOver )
-	{
-		CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-		if ( pState && !pState->IsInIntermission() )
-		{
-			if ( pPlayer->GetTeamNumber() != TEAM_INVALID && pPlayer->GetTeamNumber() != TEAM_SPECTATOR )
-			{
-				return BaseClass::FPlayerCanRespawn( pPlayer );
-			}
-		}
-	}
+	if ( g_fGameOver )
+		return false;
 
-	return false;
+	if ( IsInIntermission() )
+		return false;
+
+	if ( pPlayer->GetTeamNumber() == TEAM_INVALID || pPlayer->GetTeamNumber() == TEAM_SPECTATOR )
+		return false;
+
+	return BaseClass::FPlayerCanRespawn( pPlayer );
 }
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
@@ -722,18 +719,7 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	if ( !m_pCurrentState )
 		return;
 
-	if ( m_nCurrentStateId == BM_MP_STATE_ROUND )
-	{
-		if ( !IsGameUnderTimeLimit() )
-			return;
-	}
-
-	int nTimeLeft = 0;
-	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( pState )
-	{
-		nTimeLeft = (int)pState->GetRemainingTime();
-	}
+	int nTimeLeft = (int)GetTimeRemainingForCurrentState();
 
 	if ( m_nLastTimeAnnouncement == nTimeLeft )
 		return;
@@ -741,38 +727,38 @@ void CBM_MP_GameRules::UpdateTimeAnnouncements( void )
 	CBlackMesaKillStreaks::StreakSounds sound;
 	switch ( nTimeLeft )
 	{
-	case 1:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
-		break;
-	case 2:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_2SECONDS;
-		break;
-	case 3:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
-		break;
-	case 4:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
-		break;
-	case 5:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
-		break;
-	case 10:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
-		break;
-	case 30:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
-		break;
-	case 60:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
-		break;
-	case 300:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
+	case 900:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
 		break;
 	case 600:
 		sound = CBlackMesaKillStreaks::STREAK_TIME_10MINUTES;
 		break;
-	case 900:
-		sound = CBlackMesaKillStreaks::STREAK_TIME_15MINUTES;
+	case 300:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5MINUTES;
+		break;
+	case 60:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1MINUTE;
+		break;
+	case 30:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_30SECONDS;
+		break;
+	case 10:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_10SECONDS;
+		break;
+	case 5:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_5SECONDS;
+		break;
+	case 4:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_4SECONDS;
+		break;
+	case 3:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_3SECONDS;
+		break;
+	case 2:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_2SECONDS;
+		break;
+	case 1:
+		sound = CBlackMesaKillStreaks::STREAK_TIME_1SECOND;
 		break;
 	default:
 		return;
@@ -1272,7 +1258,7 @@ END_RECV_TABLE()
 
 void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
 {
-	char *pQuote = strchr( pBuf, '"' );
+	char *pQuote = V_strstr( pBuf, "\"" );
 	if ( !pQuote )
 		return;
 
@@ -1280,13 +1266,14 @@ void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
 	int nRemoved = 0;
 	for ( int i = 0; i < nLength; i++ )
 	{
-		if ( pQuote[i] == ';' )
+		if ( pQuote[i] != ';' )
+		{
+			pQuote[i - nRemoved] = pQuote[i];
+		}
+		else
 		{
 			nRemoved++;
-			continue;
 		}
-
-		pQuote[i - nRemoved] = pQuote[i];
 	}
 
 	pBuf[nLength - nRemoved] = '\0';
