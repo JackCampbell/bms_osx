@@ -3161,10 +3161,17 @@ bool CBlackMesaPlayer::BumpWeapon( CBaseCombatWeapon *pWeapon )
 
 	if ( pWeapon->HasSpawnFlags( 1 << 3 ) )
 	{
+#ifdef _MSC_VER
+		PlayerPersistentData_t &persistentData = m_persistentData;
+		persistentData.NetworkStateChanged();
+		unsigned int iWeaponID = static_cast< CBlackMesaBaseWeapon * >( pWeapon )->GetWeaponID();
+		if ( iWeaponID <= WEAPON_MAX - 1 )
+#else
 		unsigned int iWeaponID = static_cast< CBlackMesaBaseWeapon * >( pWeapon )->GetWeaponID();
 		PlayerPersistentData_t &persistentData = m_persistentData;
 		persistentData.NetworkStateChanged();
 		if ( iWeaponID < WEAPON_MAX )
+#endif
 		{
 			persistentData.m_bPlayedWeaponPickup[iWeaponID] = true;
 		}
@@ -4264,12 +4271,16 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	int nLowHealth = GetMaxHealth() * 0.25;
 	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
 	{
+#ifdef _MSC_VER
+		ClearExpression();
+#else
 		if ( m_hExpressionSceneEnt.Get() != NULL )
 		{
 			StopScriptedScene( this, m_hExpressionSceneEnt );
 		}
 
 		m_flNextRandomExpressionTime = gpGlobals->curtime;
+#endif
 	}
 
 	return BaseClass::OnTakeDamage_Alive( info );
