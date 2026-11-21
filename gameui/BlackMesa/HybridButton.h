@@ -82,7 +82,7 @@ private:
 		Color	m_TextColor;
 		int		m_nTextInsetX;
 		int		m_nTextInsetY;
-		int		m_nTextAlignment;
+		vgui::Label::Alignment	m_nTextAlignment;
 	};
 	StateSettings_t	m_States[NUMSTATES];
 };
