@@ -3418,9 +3418,10 @@ void CNewRenderer::UpdateFlashlight( const Vector &vecPos, C_BasePlayer *pPlayer
 	}
 	float flAxesFrac = flAxesDelta / m_FlashlightAxesUpdate.m_flInterval;
 	flAxesFrac -= floor( flAxesFrac );
-	Vector vecFwd = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward );
-	Vector vecRt = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight );
-	Vector vecUpAxis = Lerp( flAxesFrac, m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp );
+	Vector vecFwd, vecRt, vecUpAxis;
+	VectorLerp( m_FlashlightAxesPrev.m_vecForward, m_FlashlightAxesTarget.m_vecForward, flAxesFrac, vecFwd );
+	VectorLerp( m_FlashlightAxesPrev.m_vecRight, m_FlashlightAxesTarget.m_vecRight, flAxesFrac, vecRt );
+	VectorLerp( m_FlashlightAxesPrev.m_vecUp, m_FlashlightAxesTarget.m_vecUp, flAxesFrac, vecUpAxis );
 
 	float flSpeedDelta = flCurTime - m_FlashlightSpeedUpdate.m_flLastTime;
 	if ( flSpeedDelta >= m_FlashlightSpeedUpdate.m_flInterval )
