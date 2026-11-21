@@ -729,7 +729,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 			UTIL_StringToColor32( &colImpact, sk_nihi_vs_col_impact.GetString() );
 
 			m_fColImpactDelta -= sk_nihi_vs_col_shift_speed.GetFloat() * 0.1f;
-			float flDelta = Max( Min( (float)m_fColImpactDelta, 1.0f ), 0.0f );
+			float flDelta = Clamp( (float)m_fColImpactDelta, 0.0f, 1.0f );
 
 			m_tShieldColor.SetR( ( colImpact.r - colNormal.r ) * flDelta + colNormal.r );
 			m_tShieldColor.SetG( ( colImpact.g - colNormal.g ) * flDelta + colNormal.g );
@@ -751,7 +751,9 @@ void CNihilanth_Shield_Front::MahThink( void )
 				int nNewCount = 0;
 				for ( int i = 0; i < nCount; i++ )
 				{
-					float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f, 1.32f ), 0.0f );
+					float flFactor = m_arrImpactFactor[i];
+					flFactor -= sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f;
+					flFactor = Clamp( flFactor, 0.0f, 1.32f );
 					if ( flFactor > 0.0f )
 					{
 						arrPoints[nNewCount] = m_arrImpactPoints[i];
@@ -790,7 +792,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tMyState = 2;
 			m_fTimeToFire = m_fTimeToDie[2];
 			m_nBallzPerSec = (int)ceilf( ceil( m_listBallz.Count() / m_fTimeToFire ) * 0.1f );
-			m_fTimeToDie[2] = m_fTimeToFire + gpGlobals->curtime;
+			m_fTimeToDie[2] += gpGlobals->curtime;
 
 			color32 color;
 			UTIL_StringToColor32( &color, sk_nihi_vs_col_prep_to_fire.GetString() );
@@ -808,7 +810,11 @@ void CNihilanth_Shield_Front::MahThink( void )
 		else
 		{
 			float flTimeLeft = m_fTimeToDie[1] - gpGlobals->curtime;
+#ifdef _MSC_VER
+			float flDelta = Clamp( 1.0f - flTimeLeft / m_fTimeToPrepToFire, 0.0f, 1.0f );
+#else
 			float flDelta = Max( Min( 1.0f - flTimeLeft / m_fTimeToPrepToFire, 1.0f ), 0.0f );
+#endif
 			m_fPrepToFireRadius = m_fMyRadius * flDelta * 0.25f;
 			DevMsg( "VS Prep To Fire Delta - %f Rad - %f \n", flDelta, m_fPrepToFireRadius.Get() );
 		}
