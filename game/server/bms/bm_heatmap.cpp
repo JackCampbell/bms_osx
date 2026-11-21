@@ -141,14 +141,12 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
 		V_sprintf_safe( szSearch, "heatmaps/%s*hm", pszMapName );
 
 		FileFindHandle_t findHandle;
-		const char *pszLatest = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
-		if ( pszLatest )
+		const char *pszLatest = NULL;
+		const char *pszFound = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
+		while ( pszFound )
 		{
-			const char *pszFound;
-			while ( ( pszFound = filesystem->FindNext( findHandle ) ) != NULL )
-			{
-				pszLatest = pszFound;
-			}
+			pszLatest = pszFound;
+			pszFound = filesystem->FindNext( findHandle );
 		}
 		filesystem->FindClose( findHandle );
 
@@ -166,12 +164,16 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
 	}
 
 	CUtlBuffer buf( 0, 0, 0 );
+#ifdef _MSC_VER
+	if ( filesystem->ReadFile( szFileName, "GAME", buf ) )
+	{
+#else
 	if ( !filesystem->ReadFile( szFileName, "GAME", buf ) )
 	{
 		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
 		return;
 	}
-
+#endif
 	while ( buf.IsValid() )
 	{
 		char szLine[1024];
@@ -191,6 +193,13 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
 			Warning( "Malformed heatmap data found in %s\n", szFileName );
 		}
 	}
+#ifdef _MSC_VER
+	}
+	else
+	{
+		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
+	}
+#endif
 }
 
 void CBlackMesaHeatMap::LogDeath( IGameEvent *event )
