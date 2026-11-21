@@ -495,8 +495,17 @@ bool CMdlStripInfo::StripOptimizedModelBuffer( CUtlBuffer &vtxBuffer )
 
 						size_t offIndex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, 0 ) );
 						size_t offIndexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pIndex, vtxStripGroup->numIndices ) );
-						size_t offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
-						size_t offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
+						size_t offVertex, offVertexEnd;
+						if ( vtxStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID )
+						{
+							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, 0 ) );
+							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pVertex, vtxStripGroup->numVerts ) );
+						}
+						else
+						{
+							offVertex = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pOriginalVertex, 0 ) );
+							offVertexEnd = BYTE_DIFF_PTR( vtxHdr, CHILD_AT( vtxStripGroup, pOriginalVertex, vtxStripGroup->numVerts ) );
+						}
 
 						if ( offIndex < vtxOffIndexBuffer )
 							vtxOffIndexBuffer = offIndex;

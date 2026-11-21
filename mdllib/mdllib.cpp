@@ -9,8 +9,8 @@
 //-----------------------------------------------------------------------------
 // Global instance
 //-----------------------------------------------------------------------------
-CMdlLib mdllib;
-EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CMdlLib, IMdlLib, MDLLIB_INTERFACE_VERSION, mdllib );
+static CMdlLib g_MdlLib;
+EXPOSE_SINGLE_INTERFACE_GLOBALVAR( CMdlLib, IMdlLib, MDLLIB_INTERFACE_VERSION, g_MdlLib );
 
 
 
