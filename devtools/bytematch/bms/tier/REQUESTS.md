@@ -370,3 +370,13 @@ Objects: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win11/`.
 | Patch | Files | Decision | Linux evidence |
 |---|---|---|---|
 | `win-r1-vphysics-friction-dot` | `ivp/ivp_intern/ivp_friction.cxx` | **Landed** (`2e144a6cb`), unguarded as written | `seccmp` **2/2 100% identical (0 diffs)** across `ivp_physics_linux32_srv.mak` and `ivp_physics_linux32.mak`; strict vs `vphysics_srv.so` `ivp_friction.o` **90/90 exact (100.0% FULL TU, 25,176/25,176 B)** unchanged, 0 losses. |
+
+## Windows intake round 12 (2026-11-20, bms-win-r2 35a81ad96)
+
+Measured with the FASTAS flow (`tier/cvvar.sh`: amd64 `cc1plus`, i386 `as`, `--rm --cpus 2`),
+`tier/seccmp.py`, and strict `fnmatch_named.py` vs `server_srv.so` and `client.so` (`client.lnx.retail.map`).
+Objects: `/Volumes/Expansion/mac-ports/blackmesa-work/tier-r3/win12/`.
+
+| Patch | Files | Decision | Linux evidence |
+|---|---|---|---|
+| `win-r2-tier-particles-simulate` | `particles/particles.cpp` | **Landed** (`2bb9746dc`), unguarded as written | Moves `bool bSaveOldValuesForInterpolation = false;` directly above `while( flRemainingDt > 0.0 )` in `CParticleCollection::Simulate` (same line count). `seccmp` **2/2 100% identical (0 diffs)** across `particles_linux32_srv.mak` and `particles_linux32.mak` (`srv == nrm` 1/1 identical); strict `particles.o` unchanged, 0 losses: `server_srv.so` **241/243 exact (65,082/65,546 B)**, `client.so` (`client.lnx.retail.map`) **213/223 exact (51,993/58,419 B)**. |

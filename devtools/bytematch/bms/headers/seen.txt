@@ -156,3 +156,4 @@ d4b9a9854fb28aeb5efd1ac09ee626b887bf1127 engine-cdll-int-key-lookup-binding-list
 4bd11f6d57429f61c44c2c3ecb7b18642b939cac win-r2-headers-builddisp-adjustsurf.patch applied
 7227a8123bbb680244e1bbb2d8d82d781f07dd58 server-r2-saverestoretypes-rotr.patch applied
 105c796c079edb711007b8fe9e5f01c98308d331 win-r1-headers-matsys-config-noborder-order.patch applied
+2177572865ed8b6828f229244a022f358d8d743a win-r2-headers-raytrace-panel.patch applied
