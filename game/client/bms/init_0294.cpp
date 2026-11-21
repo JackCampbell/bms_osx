@@ -202,7 +202,7 @@ void CHudDamageDirection::CDamagePanel::Paint()
 
 	BaseClass::Paint();
 
-	int nAlpha = GetAlpha() * 0.5f * ( fabs( sinf( gpGlobals->curtime * ( M_PI * 3.0 ) ) ) + 1.0f );
+	int nAlpha = GetAlpha() * 0.5f * ( fabs( sinf( gpGlobals->curtime * M_PI * 3.0 ) ) + 1.0f );
 	for ( unsigned int i = 0; i < m_Quads.Count(); i++ )
 	{
 		CMeshBuilder meshBuilder;
