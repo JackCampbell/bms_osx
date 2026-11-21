@@ -90,6 +90,7 @@ public:
 		m_nDamageState = 0;
 		m_pTurretSP = NULL;
 		m_pEngineSP = NULL;
+		m_hPlayersMissile = NULL;
 		m_bEnableMiniguns = true;
 		m_bEnableBodyRotation = true;
 	}
