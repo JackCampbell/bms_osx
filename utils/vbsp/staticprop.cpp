@@ -48,6 +48,7 @@ struct StaticPropBuild_t
 	int		m_Solid;
 	int		m_Skin;
 	int		m_Flags;
+	unsigned int m_FlagsEx;
 	float	m_FadeMinDist;
 	float	m_FadeMaxDist;
 	bool	m_FadesOut;
@@ -56,6 +57,7 @@ struct StaticPropBuild_t
 	unsigned short	m_nMaxDXLevel;
 	int		m_LightmapResolutionX;
 	int		m_LightmapResolutionY;
+	color32	m_DiffuseModulation;
 };
  
 
@@ -500,6 +502,7 @@ static void AddStaticPropToLump( StaticPropBuild_t const& build )
 	propLump.m_Solid = build.m_Solid;
 	propLump.m_Skin = build.m_Skin;
 	propLump.m_Flags = build.m_Flags;
+	propLump.m_FlagsEx = build.m_FlagsEx;
 	if (build.m_FadesOut)
 	{
 		propLump.m_Flags |= STATIC_PROP_FLAG_FADES;
@@ -509,6 +512,7 @@ static void AddStaticPropToLump( StaticPropBuild_t const& build )
 	propLump.m_flForcedFadeScale = build.m_flForcedFadeScale;
 	propLump.m_nMinDXLevel = build.m_nMinDXLevel;
 	propLump.m_nMaxDXLevel = build.m_nMaxDXLevel;
+	propLump.m_DiffuseModulation = build.m_DiffuseModulation;
 	
 	if (build.m_pLightingOrigin && *build.m_pLightingOrigin)
 	{
@@ -603,39 +607,32 @@ void EmitStaticProps()
 			build.m_Skin = IntForKey( &entities[i], "skin" );
 			build.m_FadeMaxDist = FloatForKey( &entities[i], "fademaxdist" );
 			build.m_Flags = 0;//IntForKey( &entities[i], "spawnflags" ) & STATIC_PROP_WC_MASK;
-			if (IntForKey( &entities[i], "ignorenormals" ) == 1)
+			build.m_FlagsEx = 0;
+			if (IntForKey( &entities[i], "ignorenormals" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_IGNORE_NORMALS;
 			}
-			if (IntForKey( &entities[i], "disableshadows" ) == 1)
+			if (IntForKey( &entities[i], "disableshadows" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_NO_SHADOW;
 			}
-			if (IntForKey( &entities[i], "disablevertexlighting" ) == 1)
+			if (IntForKey( &entities[i], "disablevertexlighting" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_NO_PER_VERTEX_LIGHTING;
 			}
-			if (IntForKey( &entities[i], "disableselfshadowing" ) == 1)
+			if (IntForKey( &entities[i], "disableselfshadowing" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_NO_SELF_SHADOWING;
 			}
 
-			if (IntForKey( &entities[i], "screenspacefade" ) == 1)
+			if (IntForKey( &entities[i], "screenspacefade" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_SCREEN_SPACE_FADE;
 			}
 
-			if (IntForKey( &entities[i], "generatelightmaps") == 0)
-			{
-				build.m_Flags |= STATIC_PROP_NO_PER_TEXEL_LIGHTING;			
-				build.m_LightmapResolutionX = 0;
-				build.m_LightmapResolutionY = 0;
-			}
-			else
-			{
-				build.m_LightmapResolutionX = IntForKey( &entities[i], "lightmapresolutionx" );
-				build.m_LightmapResolutionY = IntForKey( &entities[i], "lightmapresolutiony" );
-			}
+			build.m_Flags |= STATIC_PROP_NO_PER_TEXEL_LIGHTING;
+			build.m_LightmapResolutionX = 0;
+			build.m_LightmapResolutionY = 0;
 
 			const char *pKey = ValueForKey( &entities[i], "fadescale" );
 			if ( pKey && pKey[0] )
@@ -662,6 +659,28 @@ void EmitStaticProps()
 			}
 			build.m_nMinDXLevel = (unsigned short)IntForKey( &entities[i], "mindxlevel" );
 			build.m_nMaxDXLevel = (unsigned short)IntForKey( &entities[i], "maxdxlevel" );
+			const char *pRenderColor = ValueForKey( &entities[i], "rendercolor" );
+			if ( pRenderColor[0] )
+			{
+				color32 c;
+				V_StringToColor32( &c, pRenderColor );
+				build.m_DiffuseModulation.r = c.r;
+				build.m_DiffuseModulation.g = c.g;
+				build.m_DiffuseModulation.b = c.b;
+			}
+			else
+			{
+				build.m_DiffuseModulation.r = build.m_DiffuseModulation.g = build.m_DiffuseModulation.b = 255;
+			}
+			const char *pRenderAmt = ValueForKey( &entities[i], "renderamt" );
+			if ( pRenderAmt[0] )
+			{
+				build.m_DiffuseModulation.a = (byte)V_atoi( pRenderAmt );
+			}
+			else
+			{
+				build.m_DiffuseModulation.a = 255;
+			}
 			AddStaticPropToLump( build );
 
 			// strip this ent from the .bsp file
