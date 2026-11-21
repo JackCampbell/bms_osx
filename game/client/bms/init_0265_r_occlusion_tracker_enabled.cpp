@@ -131,7 +131,7 @@ private:
 	bool			m_bActive;
 	bool			m_bAllowNewQueries;
 	int				m_nLastCleanupFrame;
-	short			m_nViewType;
+	unsigned short	m_nViewType;
 	int				m_nViewId;
 	VPlane			m_Plane;
 	IMaterial		*m_pMaterial;

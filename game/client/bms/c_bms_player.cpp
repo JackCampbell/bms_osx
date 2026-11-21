@@ -1030,7 +1030,7 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 	if ( !m_hAutoAimTarget.Get() || m_fOnTarget )
 		return;
 
-	float flMagnetism;
+	float flMagnetism = 0.0f;
 	switch ( skill.GetInt() )
 	{
 	case SKILL_MEDIUM:
@@ -1041,9 +1041,6 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 		break;
 	case SKILL_EASY:
 		flMagnetism = sk_autoaim_magnetism1.GetFloat();
-		break;
-	default:
-		flMagnetism = 0.0f;
 		break;
 	}
 
@@ -1260,11 +1257,11 @@ inline int GetCharacterFlexIndex( const char *pszFlexName )
 		s_bInitialized = true;
 	}
 
-	int i = s_FlexIndices.Find( pszFlexName );
-	if ( i == s_FlexIndices.InvalidIndex() )
-		return -1;
+	unsigned short i = s_FlexIndices.Find( pszFlexName );
+	if ( i != s_FlexIndices.InvalidIndex() )
+		return s_FlexIndices[i];
 
-	return s_FlexIndices[i];
+	return -1;
 }
 
 static inline const char *GetCharacterFlexName( int iFlex )

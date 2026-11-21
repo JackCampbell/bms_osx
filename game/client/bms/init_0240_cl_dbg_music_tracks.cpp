@@ -363,8 +363,10 @@ void CBlackMesaMusicTrackManager::StopTrack( const char *pszTrack )
 	m_ActiveTracks[iActive].m_pChannel = NULL;
 
 	EmitSound_t params;
+	params.m_nChannel = CHAN_AUTO;
 	params.m_hSoundScriptHandle = m_ActiveTracks[iActive].m_hSoundScript;
 	params.m_flVolume = 0.0f;
+	params.m_SoundLevel = SNDLVL_NONE;
 	params.m_nFlags = SND_STOP | SND_CHANGE_VOL;
 
 	CLocalPlayerFilter filter;
@@ -591,30 +593,32 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::ProcessRequests()
 {
-	if ( m_Requests.Count() > 0 && m_Requests.Head().m_flTime <= gpGlobals->curtime )
+	if ( m_Requests.Count() > 0 )
 	{
 		const MusicTrackRequest_t &request = m_Requests.Head();
-
-		switch ( request.m_nType )
+		if ( request.m_flTime <= gpGlobals->curtime )
 		{
-		case MUSIC_TRACK_REQUEST_FADE:
-			FadeOutTrack( request.m_strTrack.Get() );
-			m_Requests.RemoveAtHead();
-			break;
+			switch ( request.m_nType )
+			{
+			case MUSIC_TRACK_REQUEST_FADE:
+				FadeOutTrack( request.m_strTrack.Get() );
+				m_Requests.RemoveAtHead();
+				break;
 
-		case MUSIC_TRACK_REQUEST_STOP:
-			StopTrack( request.m_strTrack.Get() );
-			m_Requests.RemoveAtHead();
-			break;
+			case MUSIC_TRACK_REQUEST_STOP:
+				StopTrack( request.m_strTrack.Get() );
+				m_Requests.RemoveAtHead();
+				break;
 
-		case MUSIC_TRACK_REQUEST_PLAY:
-			PlayTrack( request.m_strTrack.Get() );
-			m_Requests.RemoveAtHead();
-			break;
+			case MUSIC_TRACK_REQUEST_PLAY:
+				PlayTrack( request.m_strTrack.Get() );
+				m_Requests.RemoveAtHead();
+				break;
 
-		default:
-			Warning( "Unknown music track request type.\n" );
-			break;
+			default:
+				Warning( "Unknown music track request type.\n" );
+				break;
+			}
 		}
 	}
 }

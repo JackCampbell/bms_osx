@@ -38,10 +38,17 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 	{
 		const SpectatorHint_t &hint = m_Hints[i];
 		int keyWide;
+#ifdef _MSC_VER
+		if ( hint.m_wszGlyph[0] )
+			keyWide = BmsUI_GetTextWide( m_hGlyphFont, hint.m_wszGlyph );
+		else
+			keyWide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
+#else
 		if ( !hint.m_wszGlyph[0] )
 			keyWide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
 		else
 			keyWide = BmsUI_GetTextWide( m_hGlyphFont, hint.m_wszGlyph );
+#endif
 
 		wide += keyWide + BmsUI_YRes( 10 ) + BmsUI_GetTextWide( m_hHintFont, hint.m_pwszLabel );
 	}
