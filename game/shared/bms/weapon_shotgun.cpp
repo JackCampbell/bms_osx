@@ -87,9 +87,18 @@ public:
 
 		WeaponAttackMode_t mode = GetCurrentAttackMode();
 		const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+		float flSpreadX = vecSpread.x;
+		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		float flSpreadY = vecSpread.y;
+		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iRadius = MIN( iSpreadX, iSpreadY );
+		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 32 );
+#else
 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 32 );
+#endif
 	}
 #endif
 
