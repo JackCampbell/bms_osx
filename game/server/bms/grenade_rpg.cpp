@@ -66,13 +66,13 @@ bool CGrenade_RPG::UseInitialTarget( void )
 CBaseEntity *CGrenade_RPG::FindPotentialTarget( void ) const
 {
 	float flBestDist = sk_detenator_rpg_track_max_distance.GetFloat();
+	CBaseEntity *pBestTarget = NULL;
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 
 	CTraceFilterSkipTwoEntities filter( this, GetOwnerEntity(), COLLISION_GROUP_NONE );
 
-	CBaseEntity *pBestTarget = NULL;
 	for ( int i = 0; i < iRocketTargetAutoList::AutoList().Count(); i++ )
 	{
 		CEnvLaserDot *pDot = static_cast< CEnvLaserDot * >( iRocketTargetAutoList::AutoList()[i] );
