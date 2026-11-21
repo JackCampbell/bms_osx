@@ -3682,9 +3682,10 @@ void CBlackMesaPlayer::SetPlayerModel(  )
 
 	SetModel( pszModel );
 
-	SetCharacterSkin( m_nSkin );
+	int nSkin = ValidatePlayerSkin( m_nSkin );
+	m_nSkin = nSkin;
 
-	ApplyCharacterBodyGroupOverrides( m_nSkin, pData );
+	ApplyCharacterBodyGroupOverrides( nSkin, pData );
 
 	if ( !g_pGameRules->IsMultiplayer() )
 		return;
