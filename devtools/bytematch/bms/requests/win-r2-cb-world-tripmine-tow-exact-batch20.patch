@@ -1,0 +1,111 @@
+diff --git a/game/server/bms/func_tow.cpp b/game/server/bms/func_tow.cpp
+index a96a5dae8..438a976aa 100644
+--- a/game/server/bms/func_tow.cpp
++++ b/game/server/bms/func_tow.cpp
+@@ -71,18 +71,20 @@ private:
+ 	{
+ 		if ( m_hDynamicProp && m_hLaserDot )
+ 		{
+-			int iAttachment = m_hDynamicProp->LookupAttachment( "laser" );
+-
+ 			Vector vecOrigin, vecForward;
+-			if ( m_hDynamicProp->GetAttachment( iAttachment, vecOrigin, &vecForward, NULL, NULL ) )
++			if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
+ 			{
+ 				trace_t tr;
+ 				CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
+ 				UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
+ 
+ 				CBaseEntity *pTarget = NULL;
+-				if ( tr.DidHitNonWorldEntity() && tr.m_pEnt && tr.m_pEnt->m_takedamage != DAMAGE_NO )
++				if ( tr.DidHitNonWorldEntity() )
++				{
+ 					pTarget = tr.m_pEnt;
++					if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
++						pTarget = NULL;
++				}
+ 
+ 				m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
+ 			}
+diff --git a/game/server/bms/grenade_tripmine.cpp b/game/server/bms/grenade_tripmine.cpp
+index 170708310..345a71ecd 100644
+--- a/game/server/bms/grenade_tripmine.cpp
++++ b/game/server/bms/grenade_tripmine.cpp
+@@ -76,6 +76,7 @@ public:
+ 
+ 	void			InputTripmineActivate( inputdata_t &inputdata );
+ 	void			InputDetonate( inputdata_t &inputdata );
++	void			TraceBeam( trace_t &tr, ITraceFilter *pFilter, float flDist );
+ 
+ private:
+ 	inline void CreateBeam( const Vector &vecEnd )
+@@ -275,18 +276,8 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
+ 	}
+ }
+ 
+-void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
++void CGrenade_Tripmine::TraceBeam( trace_t &tr, ITraceFilter *pFilter, float flDist )
+ {
+-	if ( !pThrower || !pThrower->IsPlayer() )
+-	{
+-		ChangeTeam( 0 );
+-		return;
+-	}
+-
+-	m_bPlacedByLevelDesigner = false;
+-
+-	CTraceFilterSkipTwoEntities filter( this, GetThrower(), COLLISION_GROUP_NONE );
+-
+ 	Vector vecOrigin, vecForward, vecRight, vecUp;
+ 	matrix3x4_t matAttachment;
+ 	int iAttachment = LookupAttachment( "beam" );
+@@ -302,8 +293,23 @@ void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVel
+ 		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+ 	}
+ 
++	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * flDist, MASK_SOLID, pFilter, &tr );
++}
++
++void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
++{
++	if ( !pThrower || !pThrower->IsPlayer() )
++	{
++		ChangeTeam( 0 );
++		return;
++	}
++
++	m_bPlacedByLevelDesigner = false;
++
++	CTraceFilterSkipTwoEntities filter( this, GetThrower(), COLLISION_GROUP_NONE );
++
+ 	trace_t tr;
+-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * -8, MASK_SOLID, &filter, &tr );
++	TraceBeam( tr, &filter, -8.0f );
+ 
+ 	if ( !tr.DidHit() )
+ 	{
+@@ -346,23 +352,8 @@ void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
+ 
+ 	CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
+ 
+-	Vector vecOrigin, vecForward, vecRight, vecUp;
+-	matrix3x4_t matAttachment;
+-	int iAttachment = LookupAttachment( "beam" );
+-	if ( iAttachment >= 0 && GetAttachment( iAttachment, matAttachment ) )
+-	{
+-		MatrixGetColumn( matAttachment, 3, vecOrigin );
+-		MatrixVectors( matAttachment, &vecForward, &vecRight, &vecUp );
+-	}
+-	else
+-	{
+-		Msg( "Warning: Missing beam attachment on grenade_tripmine. Removing!!!!\n" );
+-		vecOrigin = GetAbsOrigin();
+-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+-	}
+-
+ 	trace_t tr;
+-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
++	TraceBeam( tr, &filter, MAX_TRACE_LENGTH );
+ 
+ 	m_flOriginalBeamLengthSqr = ( tr.endpos - tr.startpos ).LengthSqr();
+ 	if ( m_flOriginalBeamLengthSqr < 1.0f )
