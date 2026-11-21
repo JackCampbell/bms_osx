@@ -882,11 +882,11 @@ void CBM_MP_GameRules::TriggerEndOfTheRoundAnnouncements( void )
 	for ( int i = 0; i < placements.Count(); i++ )
 	{
 		const playerPlacementScore_t &score = placements[i];
-		if ( score.m_iPlacement >= 3 )
+		if ( score.m_iPlacement > 2 )
 		{
 			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_LOSE );
 		}
-		else if ( score.m_bTied )
+		else if ( score.m_bTied == true )
 		{
 			BlackMesaKillStreaksSystem()->FireSoundForSinglePlayer( score.m_iPlayerIndex, CBlackMesaKillStreaks::STREAK_GAME_DRAW );
 		}
