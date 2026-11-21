@@ -95,61 +95,62 @@ bool CAI_PhysicsBashBehavior::FoundBlockingOject( void )
 	m_hPhysicsObj = NULL;
 
 	Vector vecDir = GetEnemy()->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
-	vecDir.NormalizeInPlace();
+	VectorNormalize( vecDir );
 
 	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * GetOuter()->WorldAlignSize().x * 0.5f );
 
 	AIMoveTrace_t moveTrace;
 	GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecTargetPos, MASK_SOLID, GetEnemy(), &moveTrace );
 
-	if ( IsMoveBlocked( moveTrace ) && moveTrace.pObstruction )
+	if ( !IsMoveBlocked( moveTrace ) )
+		return false;
+
+	if ( !moveTrace.pObstruction )
+		return false;
+	else
 	{
-		CBaseEntity *pObstruction = moveTrace.pObstruction;
-
-		if ( pObstruction == GetContainingEntity( INDEXENT( 0 ) ) )
+		if ( moveTrace.pObstruction == GetContainingEntity( INDEXENT( 0 ) ) ||
+			 moveTrace.pObstruction->IsNPC() ||
+			 moveTrace.pObstruction->IsPlayer() )
 			return false;
 
-		if ( pObstruction->IsNPC() || pObstruction->IsPlayer() )
+		if ( moveTrace.pObstruction->GetCollisionGroup() == COLLISION_GROUP_DEBRIS || moveTrace.pObstruction->GetCollisionGroup() == COLLISION_GROUP_DEBRIS_TRIGGER )
 			return false;
 
-		if ( pObstruction->GetCollisionGroup() == COLLISION_GROUP_DEBRIS || pObstruction->GetCollisionGroup() == COLLISION_GROUP_DEBRIS_TRIGGER )
+		if ( moveTrace.pObstruction->m_takedamage == DAMAGE_NO )
 			return false;
 
-		if ( pObstruction->m_takedamage == DAMAGE_NO )
-			return false;
-
-		if ( pObstruction->GetMoveType() == MOVETYPE_VPHYSICS )
+		if ( moveTrace.pObstruction->GetMoveType() == MOVETYPE_VPHYSICS )
 		{
-			IPhysicsObject *pPhysObj = pObstruction->VPhysicsGetObject();
-			if ( !pPhysObj || !pPhysObj->IsMoveable() )
+			if ( !moveTrace.pObstruction->VPhysicsGetObject() || !moveTrace.pObstruction->VPhysicsGetObject()->IsMoveable() )
 				return false;
 
-			if ( pObstruction->VPhysicsGetObject()->GetMass() > 185.0f )
+			if ( moveTrace.pObstruction->VPhysicsGetObject()->GetMass() > 185.0f )
 				return false;
 		}
 
-		if ( pObstruction->ClassMatches( "physics_prop_ragdoll" ) || pObstruction->ClassMatches( "prop_ragdoll" ) )
+		if ( moveTrace.pObstruction->ClassMatches( "physics_prop_ragdoll" ) || moveTrace.pObstruction->ClassMatches( "prop_ragdoll" ) )
 			return false;
 
 		Vector vecSwatPos;
 		GetOuter()->CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.25f ), &vecSwatPos );
-		if ( vecSwatPos.z <= pObstruction->WorldSpaceCenter().z + pObstruction->CollisionProp()->BoundingRadius() )
-		{
-			float flObjectZ = pObstruction->WorldSpaceCenter().z;
-			if ( flObjectZ <= GetOuter()->EyePosition().z )
-			{
-				Vector vecMins, vecMaxs;
-				physcollision->CollideGetAABB( &vecMins, &vecMaxs, modelinfo->GetVCollide( pObstruction->GetModelIndex() )->solids[0], pObstruction->GetAbsOrigin(), pObstruction->GetAbsAngles() );
-				if ( vecSwatPos.z <= vecMaxs.z )
-				{
-					m_hPhysicsObj = pObstruction;
-					return m_hPhysicsObj != NULL;
-				}
-			}
-		}
-	}
 
-	return false;
+		if ( ( moveTrace.pObstruction->WorldSpaceCenter().z + moveTrace.pObstruction->BoundingRadius() ) < vecSwatPos.z )
+			return false;
+
+		if ( moveTrace.pObstruction->WorldSpaceCenter().z > GetOuter()->EyePosition().z )
+			return false;
+
+		vcollide_t *pCollide = modelinfo->GetVCollide( moveTrace.pObstruction->GetModelIndex() );
+		Vector vecMins, vecMaxs;
+		physcollision->CollideGetAABB( &vecMins, &vecMaxs, pCollide->solids[0], moveTrace.pObstruction->GetAbsOrigin(), moveTrace.pObstruction->GetAbsAngles() );
+
+		if ( vecMaxs.z < vecSwatPos.z )
+			return false;
+
+		m_hPhysicsObj = moveTrace.pObstruction;
+		return m_hPhysicsObj != NULL;
+	}
 }
 
 //-----------------------------------------------------------------------------
