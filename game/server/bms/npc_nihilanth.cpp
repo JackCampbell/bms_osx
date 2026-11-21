@@ -5018,9 +5018,6 @@ void CNPC_Nihilanth::LaunchSummon( void )
 	m_SummonData.m_nSummonSpawnSteps = 0;
 	m_SummonData.m_listSummonSpawnQueue.RemoveAll();
 
-	int arrCount[5];
-	int arrNodes[5];
-	float flMaxRad = 500.0f;
 	float flSteps;
 	float flTimeBetweenSpawns;
 
@@ -5029,6 +5026,9 @@ void CNPC_Nihilanth::LaunchSummon( void )
 	case NH_STATE_PHASE1:
 	case NH_STATE_SUMMON:
 		{
+			int arrCount[5];
+			int arrNodes[5];
+			float flMaxRad = 500.0f;
 			int nTotalNodes = 5;
 			int nTypes = m_SummonData.m_listSummonTypes.Count();
 			for ( int i = 0; i < nTypes; i++ )
@@ -5043,8 +5043,7 @@ void CNPC_Nihilanth::LaunchSummon( void )
 					arrCount[i] = nCount;
 				}
 
-				if ( flMaxRad <= type.fRadMax )
-					flMaxRad = type.fRadMax;
+				flMaxRad = Max( flMaxRad, type.fRadMax );
 
 				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
 				nTotalNodes += arrNodes[i];
@@ -5072,14 +5071,16 @@ void CNPC_Nihilanth::LaunchSummon( void )
 	case NH_STATE_SUMMON_2:
 	case NH_STATE_SUMMON_3:
 		{
+			int arrCount[5];
+			int arrNodes[5];
+			float flMaxRad = 500.0f;
 			int nTotalNodes = 5;
 			for ( int i = 0; i < m_SummonData.m_listSummonTypes.Count(); i++ )
 			{
 				const NIHI_SUMMON_NPC_TYPE_t &type = m_SummonData.m_listSummonTypes[i];
 				arrCount[i] = RandomInt( type.nMin, type.nMax );
 
-				if ( flMaxRad <= type.fRadMax )
-					flMaxRad = type.fRadMax;
+				flMaxRad = Max( flMaxRad, type.fRadMax );
 
 				arrNodes[i] = ceil( (float)arrCount[i] / (float)type.nPerNode );
 				nTotalNodes += arrNodes[i];
