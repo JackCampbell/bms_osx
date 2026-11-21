@@ -128,6 +128,7 @@ float       g_satthreshscale = 3.0f;
 bool        g_bCascadeShadows = false;
 bool        g_bDirectSunlightIsForAdditiveMode = false;
 int         g_nStaticPropLighting = 0;
+CUtlVector<Vector> g_SphericalSamples;
 bool        g_bAmbientOcclusion = false;
 int         g_nAOSamples = 32;
 float       g_flAORadius = 40.0f;

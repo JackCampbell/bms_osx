@@ -1717,6 +1717,8 @@ void ExportDirectLightsToWorldLights()
 #define NSAMPLES_SUN_AREA_LIGHT 30							// number of samples to take for an
                                                             // non-point sun light
 
+static bool g_bLegacyLighting = false;
+
 // Helper function - gathers light from sun (emit_skylight)
 void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
 							 FourVectors const& pos, FourVectors *pNormals, int normalCount, int iThread,
@@ -1726,6 +1728,12 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	bool bIgnoreNormals = ( nLFlags & GATHERLFLAGS_IGNORE_NORMALS ) != 0;
 	bool force_fast = ( nLFlags & GATHERLFLAGS_FORCE_FAST ) != 0;
 
+	float flSunAngularExtent = g_SunAngularExtent;
+	if ( dl->m_bDirectional )
+	{
+		flSunAngularExtent = dl->m_flSunSpreadAngle;
+	}
+
 	fltx4 dot;
 
 	if ( bIgnoreNormals )
@@ -1734,12 +1742,18 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 		dot = NegSIMD( pNormals[0] * dl->light.normal );
 
 	dot = MaxSIMD( dot, Four_Zeros );
+	if ( !g_bLegacyLighting )
+	{
+		fltx4 d = MaxSIMD( Four_Zeros, dot );
+		dot = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+	}
+
 	int zeroMask = TestSignSIMD ( CmpEqSIMD( dot, Four_Zeros ) );
 	if (zeroMask == 0xF)
 		return;
 
 	int nsamples = 1;
-	if ( g_SunAngularExtent > 0.0f )
+	if ( flSunAngularExtent > 0.0f )
 	{
 		nsamples = NSAMPLES_SUN_AREA_LIGHT;
 		if ( do_fast || force_fast )
@@ -1749,7 +1763,12 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	fltx4 totalFractionVisible = Four_Zeros;
 	fltx4 fractionVisible = Four_Zeros;
 
-	DirectionalSampler_t sampler;
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 320 )
+		nCopy = 320;
+	Vector samples[320];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
 
 	for ( int d = 0; d < nsamples; d++ )
 	{
@@ -1760,8 +1779,8 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 		if ( d )
 		{
 			// jitter light source location
-			Vector ofs = sampler.NextValue();
-			ofs *= MAX_TRACE_LENGTH * g_SunAngularExtent;
+			Vector ofs = samples[d];
+			ofs *= MAX_TRACE_LENGTH * flSunAngularExtent;
 			delta += ofs;
 		}
 		FourVectors delta4;
@@ -1774,17 +1793,27 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	}
 
 	fltx4 seeAmount = MulSIMD ( totalFractionVisible, ReplicateX4 ( 1.0f / nsamples ) );
-	out.m_flDot[0] = MulSIMD ( dot, seeAmount );
+	out.m_flDot[0] = MulSIMD ( seeAmount, dot );
 	out.m_flFalloff = Four_Ones;
-	out.m_flSunAmount = MulSIMD ( seeAmount, ReplicateX4( 10000.0f ) );
+	out.m_flSunAmount[0] = MulSIMD ( out.m_flFalloff, out.m_flDot[0] );
 	for ( int i = 1; i < normalCount; i++ )
 	{
 		if ( bIgnoreNormals )
+		{
 			out.m_flDot[i] = ReplicateX4 ( CONSTANT_DOT );
+			out.m_flSunAmount[i] = Four_Zeros;
+		}
 		else
 		{
 			out.m_flDot[i] = NegSIMD( pNormals[i] * dl->light.normal );
+			out.m_flDot[i] = MaxSIMD( out.m_flDot[i], Four_Zeros );
+			if ( !g_bLegacyLighting )
+			{
+				fltx4 d = MaxSIMD( Four_Zeros, out.m_flDot[i] );
+				out.m_flDot[i] = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+			}
 			out.m_flDot[i] = MulSIMD( out.m_flDot[i], seeAmount );
+			out.m_flSunAmount[i] = MulSIMD( out.m_flFalloff, out.m_flDot[i] );
 		}
 	}
 }
@@ -1881,8 +1910,6 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 }
 
 // Helper function - gathers light from area lights, spot lights, and point lights
-static bool g_bLegacyLighting = false;
-
 void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
 								  FourVectors const& pos, FourVectors *pNormals, int normalCount, int iThread,
 								  int nLFlags, int static_prop_index_to_ignore,
@@ -2063,8 +2090,63 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 			out.m_flDot[i] = pNormals[i] * delta;
 			out.m_flDot[i] = MaxSIMD( Four_Zeros, out.m_flDot[i] );
 		}
-		out.m_flDot2[i] = Four_Zeros;
+		out.m_flSunAmount[i] = Four_Zeros;
 	}
+}
+
+static fltx4 ComputeAmbientOcclusionSSE( const FourVectors &pos, const FourVectors &normal, int static_prop_index_to_ignore )
+{
+	if ( !g_bAmbientOcclusion )
+		return Four_Ones;
+
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 256 )
+		nCopy = 256;
+	Vector samples[256];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
+
+	int nSamples = g_nAOSamples;
+	if ( nSamples > 256 )
+		nSamples = 256;
+	if ( nSamples < 16 )
+		nSamples = 16;
+	if ( do_fast )
+		nSamples /= 2;
+
+	fltx4 totalVis = Four_Zeros;
+	fltx4 totalWeight = Four_Zeros;
+
+	for ( int i = 0; i < nSamples; i++ )
+	{
+		FourVectors dir;
+		dir.DuplicateVector( samples[i] );
+
+		FourVectors start = pos;
+		start += normal;
+
+		fltx4 dot = normal * dir;
+		fltx4 absDot = AbsSIMD( dot );
+
+		FourVectors nDot = normal;
+		nDot *= dot;
+		FourVectors nAbsDot = normal;
+		nAbsDot *= absDot;
+
+		dir -= nDot;
+		dir += nAbsDot;
+		dir *= ReplicateX4( g_flAORadius );
+		dir += start;
+
+		fltx4 fracVis = Four_Ones;
+		TestLine( start, dir, &fracVis, static_prop_index_to_ignore );
+
+		totalVis = AddSIMD( totalVis, MulSIMD( fracVis, absDot ) );
+		totalWeight = AddSIMD( totalWeight, absDot );
+	}
+
+	fltx4 ao = DivSIMD( totalVis, totalWeight );
+	return PowSIMD( ao, g_flAOPower );
 }
 
 // returns dot product with normal and delta
@@ -2080,9 +2162,11 @@ void GatherSampleLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int 
 					   float flEpsilon )
 {
 	for ( int b = 0; b < normalCount; b++ )
+	{
 		out.m_flDot[b] = Four_Zeros;
+		out.m_flSunAmount[b] = Four_Zeros;
+	}
 	out.m_flFalloff = Four_Zeros;
-	out.m_flSunAmount = Four_Zeros;
 	Assert( normalCount <= (NUM_BUMP_VECTS+1) );
 
 	// skylights work fundamentally differently than normal lights
@@ -2107,16 +2191,28 @@ void GatherSampleLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int 
 		return;
 	}
 
+	fltx4 aoFactor = Four_Ones;
+	bool bIgnoreNormals = ( nLFlags & GATHERLFLAGS_IGNORE_NORMALS ) != 0;
+	if ( !bIgnoreNormals )
+	{
+		aoFactor = ComputeAmbientOcclusionSSE( pos, pNormals[0], static_prop_index_to_ignore );
+		aoFactor = SplatXSIMD( aoFactor );
+	}
+
 	// NOTE: Notice here that if the light is on the back side of the face
 	// (tested by checking the dot product of the face normal and the light position)
 	// we don't want it to contribute to *any* of the bumped lightmaps. It glows
 	// in disturbing ways if we don't do this.
 	out.m_flDot[0] = MaxSIMD ( out.m_flDot[0], Four_Zeros );
 	fltx4 notZero = CmpGtSIMD( out.m_flDot[0], Four_Zeros );
+	out.m_flDot[0] = MulSIMD( out.m_flDot[0], aoFactor );
+	out.m_flSunAmount[0] = MulSIMD( out.m_flSunAmount[0], aoFactor );
 	for ( int n = 1; n < normalCount; n++ )
 	{
 		out.m_flDot[n] = MaxSIMD( out.m_flDot[n], Four_Zeros );
 		out.m_flDot[n] = AndSIMD( out.m_flDot[n], notZero );
+		out.m_flDot[n] = MulSIMD( out.m_flDot[n], aoFactor );
+		out.m_flSunAmount[n] = MulSIMD( out.m_flSunAmount[n], aoFactor );
 	}
 
 }
@@ -2632,7 +2728,16 @@ static void GatherSampleLightAt4Points( SSE_SampleInfo_t& info, int sampleIdx, i
 		{
 			for ( int i = 0; i < numSamples; i++ )
 			{
-				pLightmaps[n][sampleIdx + i].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount, i ) );
+				if ( dl->light.type == emit_skyambient && g_bRealSkyLight )
+				{
+					float lum = dl->light.intensity.x * 0.2125f + dl->light.intensity.y * 0.7154f + dl->light.intensity.z * 0.0721f;
+					Vector skyColor = out.m_vRealSkyColor[n].Vec( i ) * lum;
+					pLightmaps[n][sampleIdx + i].AddLight( 1.0f, skyColor, SubFloat( out.m_flSunAmount[n], i ), 1.0f );
+				}
+				else
+				{
+					pLightmaps[n][sampleIdx + i].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount[n], i ) );
+				}
 			}
 		}
 	}
@@ -2706,7 +2811,16 @@ static void ResampleLightAt4Points( SSE_SampleInfo_t& info, int lightStyleIndex,
 		{
 			for( int n = 0; n < info.m_NormalCount; ++n )
 			{
-				pLightmap[i][n].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount, i ) );
+				if ( dl->light.type == emit_skyambient && g_bRealSkyLight )
+				{
+					float lum = dl->light.intensity.x * 0.2125f + dl->light.intensity.y * 0.7154f + dl->light.intensity.z * 0.0721f;
+					Vector skyColor = out.m_vRealSkyColor[n].Vec( i ) * lum;
+					pLightmap[i][n].AddLight( 1.0f, skyColor, SubFloat( out.m_flSunAmount[n], i ), 1.0f );
+				}
+				else
+				{
+					pLightmap[i][n].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount[n], i ) );
+				}
 			}
 		}
 	}
