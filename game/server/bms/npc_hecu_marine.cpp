@@ -639,7 +639,11 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack1Conditions( float flDot, fl
 	float flMinDist = sk_hecu_marine_melee1_distance_minimum.GetFloat();
 	float flMaxDist = sk_hecu_marine_melee1_distance_maximum.GetFloat();
 	float flConeAngle = sk_hecu_marine_melee1_cone_angle.GetFloat();
-	if ( flDist < flMinDist || flDist > flMaxDist || flDot < flConeAngle )
+	if ( flMinDist > flDist )
+		return COND_NONE;
+	if ( flDist > flMaxDist )
+		return COND_NONE;
+	if ( flConeAngle > flDot )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK1;
@@ -658,7 +662,11 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float flDot, fl
 	float flMinDist = sk_hecu_marine_melee2_distance_minimum.GetFloat();
 	float flMaxDist = sk_hecu_marine_melee2_distance_maximum.GetFloat();
 	float flConeAngle = sk_hecu_marine_melee2_cone_angle.GetFloat();
-	if ( flDist < flMinDist || flDist > flMaxDist || flDot < flConeAngle )
+	if ( flMinDist > flDist )
+		return COND_NONE;
+	if ( flDist > flMaxDist )
+		return COND_NONE;
+	if ( flConeAngle > flDot )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK2;

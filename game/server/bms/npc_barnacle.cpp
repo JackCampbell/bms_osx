@@ -2013,11 +2013,19 @@ void CNPC_Barnacle::WaitTillDead ( void )
 		float dt = gpGlobals->curtime - GetLastThink();
 		if ( m_flAltitude >= goalAltitude )
 		{
+#ifdef _MSC_VER
+			flNewAltitude = std::max( goalAltitude, m_flAltitude - m_flBarnaclePullSpeed * dt );
+#else
 			flNewAltitude = MAX( goalAltitude, m_flAltitude - m_flBarnaclePullSpeed * dt );
+#endif
 		}
 		else
 		{
+#ifdef _MSC_VER
+			flNewAltitude = std::min( goalAltitude, m_flAltitude + m_flBarnaclePullSpeed * dt );
+#else
 			flNewAltitude = MIN( goalAltitude, m_flAltitude + m_flBarnaclePullSpeed * dt );
+#endif
 		}
 		SetAltitude( flNewAltitude );
 	}
@@ -2029,7 +2037,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 		Vector vecVelocity;
 		AngularImpulse angVel;
 		pTipObject->GetVelocity( &vecVelocity, &angVel );
-		if ( DotProduct( vecVelocity, vecVelocity ) < 1.0f )
+		if ( vecVelocity.y * vecVelocity.y + vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z < 1.0f )
 		{
 			// We may need to have a heavier spring constant until we settle
 			// to avoid strange looking rest conditions (when the tongue is really bent from
@@ -2040,7 +2048,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 				float flSign = ( flDist > goalAltitude ) ? -1.0f : 1.0f;
 				SetAltitude( m_flAltitude + flSign );
 			}
-			else if ( vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z + vecVelocity.y * vecVelocity.y < 0.01f )
+			else if ( vecVelocity.y * vecVelocity.y + vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z < 0.01f )
 			{
 				bTongueInPosition = ( fabs(flDist - goalAltitude) <= 1.0f );
 			}
@@ -2240,7 +2248,11 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 	
 	length = fabs( GetAbsOrigin().z - tr.endpos.z );
 	// Pull it up a tad
+#ifdef _MSC_VER
+	length = std::max( 8.0f, length - m_flRestUnitsAboveGround );
+#else
 	length = MAX(8, length - m_flRestUnitsAboveGround);
+#endif
 	if ( pflLength )
 	{
 		*pflLength = length;
@@ -2307,7 +2319,11 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 				// Allow the barnacles to grab stuff while their tongue is lowering
 				length = fabs( GetAbsOrigin().z - pTest->WorldSpaceCenter().z );
 				// Pull it up a tad
+#ifdef _MSC_VER
+				length = std::max( 8.0f, length - m_flRestUnitsAboveGround );
+#else
 				length = MAX(8, length - m_flRestUnitsAboveGround);
+#endif
 				if ( pflLength )
 				{
 					*pflLength = length;
@@ -2336,7 +2352,11 @@ CBaseEntity *CNPC_Barnacle::TongueTouchEnt ( float *pflLength )
 			// Allow the barnacles to grab stuff while their tongue is lowering
 			length = fabs( GetAbsOrigin().z - pTest->WorldSpaceCenter().z );
 			// Pull it up a tad
+#ifdef _MSC_VER
+			length = std::max( 8.0f, length - m_flRestUnitsAboveGround );
+#else
 			length = MAX(8, length - m_flRestUnitsAboveGround);
+#endif
 			if ( pflLength )
 			{
 				*pflLength = length;
