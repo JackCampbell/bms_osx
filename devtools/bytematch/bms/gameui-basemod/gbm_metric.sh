@@ -3,7 +3,7 @@
 # linux/fnmatch_named.py's strict_exact()), GameUI coverage including the vgui_controls and
 # matsys_controls objects linked into GameUI (taken read-only from bms-ui-r2's last build, REF), and
 # per-TU coverage of the BaseModUI range (gbm_range.py).
-# usage: [MAPVER=r3f|r3e|r3d|r3c|r3b|r3|r2] [FNFLAGS=--no-strict] gbm_metric.sh <var>
+# usage: [MAPVER=r3g|r3f|r3e|r3d|r3c|r3b|r3|r2] [FNFLAGS=--no-strict] gbm_metric.sh <var>
 HERE=$(cd "$(dirname "$0")" && pwd)
 L=$(cd "$HERE/../../../.." && pwd)
 V=$1
@@ -11,7 +11,7 @@ PY=$L/devtools/bytematch/.venv-bms/bin/python
 UI=$L/devtools/bytematch/bms/ui
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so
 OUT=/Volumes/Storage/sco/bms-survey/symbols/out/26713286
-MAPVER=${MAPVER:-r3f}
+MAPVER=${MAPVER:-r3g}
 if [ "$MAPVER" = r2 ]; then
   export MAPS=$OUT
 else

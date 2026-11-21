@@ -5,7 +5,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=$HERE/../../.venv-bms/bin/python
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so
-M=/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.map.r3f
+M=/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.map.r3g
 J=$(mktemp)
 "$PY" "$HERE/gbm_fnmatch.py" --quiet ${FNFLAGS:-} --retail-map "$M" --json "$J" "$R" "$1" | head -2
 "$PY" - "${2:-}" "$J" <<'EOF'
