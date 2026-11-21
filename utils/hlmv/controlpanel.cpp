@@ -276,6 +276,7 @@ private:
 	void OnSurfacePropApplyToChildren_R( int bone, CUtlSymbol prop );
 
 	// Selects the bone
+	mxLabel* m_lBoneCount;
 	mxChoice* m_cBone;
 
 	mxChoice*	m_cHitboxSet;
@@ -368,6 +369,7 @@ void CBoneControlWindow::Init( )
 	m_cBone->add ("None");
 	m_cBone->select (0);
 	mxToolTip::add (m_cBone, "Select a bone to modify");
+	m_lBoneCount = new mxLabel (this, left + 110, top + 4, 160, 15, "");
 
 	// Show bone checkbox
 	m_cBoneHighlight = new mxCheckBox (this, left, top + 45, 140, 20, "Highlight Bone", IDC_BONE_HIGHLIGHT_BONE);
@@ -1277,7 +1279,8 @@ void ControlPanel::SetupRenderWindow( mxTab* pTab )
 	cRenderMode->add ("BoneWeights");
 	cRenderMode->add ("BadVertexData");
 	cRenderMode->add ("UV Chart");
-	cRenderMode->select (2);
+	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
+	cRenderMode->select ( bValidateMesh ? RM_SHOWBADVERTEXDATA : RM_TEXTURED );
 	mxToolTip::add (cRenderMode, "Select Render Mode");
 	cbGround = new mxCheckBox (wRender, 125, 5, 150, 20, "Ground (Ctrl-G)", IDC_GROUND);
 	cbGround->setEnabled( true );

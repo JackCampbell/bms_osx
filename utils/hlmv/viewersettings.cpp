@@ -24,6 +24,7 @@
 //
 #include "ViewerSettings.h"
 #include "studiomodel.h"
+#include "tier0/icommandline.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -47,6 +48,8 @@ void InitViewerSettings ( const char *subkey )
 	// Some values should survive.  This is a crappy way to do settings in general.  Sigh.
 	{
 		g_viewerSettings.faceposerToolsDriveMouth = save.faceposerToolsDriveMouth;
+		g_viewerSettings.showOrbitCircle = false;
+		g_viewerSettings.enableOrbitYaw = false;
 	}
 
 	strcpy( g_viewerSettings.registrysubkey, subkey );
@@ -54,7 +57,8 @@ void InitViewerSettings ( const char *subkey )
 	g_pStudioModel->m_angles.Init( -90.0f, 0.0f, 0.0f );
 	g_pStudioModel->m_origin.Init( 0.0f, 0.0f, 50.0f );
 
-	g_viewerSettings.renderMode = RM_TEXTURED;
+	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
+	g_viewerSettings.renderMode = bValidateMesh ? RM_SHOWBADVERTEXDATA : RM_TEXTURED;
 	g_viewerSettings.fov = 65.0f;
 	g_viewerSettings.enableNormalMapping = true;
 	g_viewerSettings.enableParallaxMapping = false;
@@ -98,6 +102,7 @@ void InitViewerSettings ( const char *subkey )
 
 	g_viewerSettings.speechapiindex = 0;
 	g_viewerSettings.cclanguageid = 0;
+	g_viewerSettings.orbitSelectedBone = false;
 
 	// default hlmv settings
 	g_viewerSettings.xpos = 20;

@@ -6,6 +6,7 @@
 //
 //===========================================================================//
 #include "istudiorender.h"
+#include "tier0/icommandline.h"
 #include "materialsystem/imesh.h"
 #include "mathlib/mathlib.h"
 #include "matsyswin.h"
@@ -308,6 +309,8 @@ int DebugDrawModelBadVerts( IStudioRender *pStudioRender, DrawModelInfo_t& info,
 
 	CMeshBuilder meshBuilder;
 
+	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
+
 	int batchID;
 	for( batchID = 0; batchID < tris.m_MaterialBatches.Count(); batchID++ )
 	{
@@ -374,6 +377,11 @@ int DebugDrawModelBadVerts( IStudioRender *pStudioRender, DrawModelInfo_t& info,
 			meshBuilder.Color3fv( color.Base() );
 
 			meshBuilder.AdvanceVertex();
+
+			if ( color.Length() > 0.0f && bValidateMesh )
+			{
+				Plat_ExitProcessWithError( 0xbad, 0 );
+			}
 		}
 
 		int i;
@@ -388,6 +396,11 @@ int DebugDrawModelBadVerts( IStudioRender *pStudioRender, DrawModelInfo_t& info,
 	}
 	pRenderContext->MatrixMode( MATERIAL_MODEL );
 	pRenderContext->PopMatrix();
+
+	if ( bValidateMesh )
+	{
+		Plat_ExitProcess( 0 );
+	}
 
 	return 0;
 }

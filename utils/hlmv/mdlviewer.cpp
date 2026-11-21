@@ -39,6 +39,7 @@
 #include "filesystem.h"
 #include "ifilesystemopendialog.h"
 #include "appframework/appframework.h"
+#include "appframework/tier2app.h"
 #include "istudiorender.h"
 #include "materialsystem/imaterialsystem.h"
 #include "vphysics_interface.h"
@@ -49,6 +50,7 @@
 #include "SoundEmitterSystem/isoundemittersystembase.h"
 #include "soundsystem/isoundsystem.h"
 #include "tier1/tier1.h"
+#include "tier2/tier2.h"
 #include "valve_ipc_win32.h"
 #include "threadtools.h"
 #include "vstdlib/IKeyValuesSystem.h"
@@ -65,17 +67,11 @@ bool g_bInError = false;
 //-----------------------------------------------------------------------------
 // Singleton interfaces
 //-----------------------------------------------------------------------------
-IStudioRender *g_pStudioRender;
-IMDLCache *g_pMDLCache;
 IPhysicsSurfaceProps *physprop;
 IPhysicsCollision *physcollision;
 IFileSystem *g_pFileSystem;
-IMaterialSystem *g_pMaterialSystem;
-IMaterialSystemHardwareConfig *g_pMaterialSystemHardwareConfig;
 IStudioDataCache *g_pStudioDataCache;
-IDataCache *g_pDataCache;
 ISoundEmitterSystemBase *g_pSoundEmitterBase;
-ISoundSystem *g_pSoundSystem;
 CreateInterfaceFn g_Factory;
 
 // Filesystem dialog module wrappers.
@@ -1334,8 +1330,9 @@ SpewRetval_t HLMVSpewFunc( SpewType_t spewType, char const *pMsg )
 //-----------------------------------------------------------------------------
 // The application object
 //-----------------------------------------------------------------------------
-class CHLModelViewerApp : public CSteamAppSystemGroup
+class CHLModelViewerApp : public CTier2SteamApp
 {
+	typedef CTier2SteamApp BaseClass;
 public:
 	// Methods of IApplication
 	virtual bool Create();
@@ -1374,20 +1371,16 @@ bool CHLModelViewerApp::Create()
 		return false;
 
 	g_pFileSystem = (IFileSystem*)FindSystem( FILESYSTEM_INTERFACE_VERSION );
-	g_pMaterialSystem = (IMaterialSystem*)FindSystem( MATERIAL_SYSTEM_INTERFACE_VERSION );
-	g_pMaterialSystemHardwareConfig = (IMaterialSystemHardwareConfig*)FindSystem( MATERIALSYSTEM_HARDWARECONFIG_INTERFACE_VERSION );
-	g_pStudioRender = (IStudioRender*)FindSystem( STUDIO_RENDER_INTERFACE_VERSION );
-	g_pDataCache = (IDataCache*)FindSystem( DATACACHE_INTERFACE_VERSION );
-	g_pMDLCache = (IMDLCache*)FindSystem( MDLCACHE_INTERFACE_VERSION );
 	g_pStudioDataCache = (IStudioDataCache*)FindSystem( STUDIO_DATA_CACHE_INTERFACE_VERSION ); 
 	physcollision = (IPhysicsCollision *)FindSystem( VPHYSICS_COLLISION_INTERFACE_VERSION );
 	physprop = (IPhysicsSurfaceProps *)FindSystem( VPHYSICS_SURFACEPROPS_INTERFACE_VERSION );
 	g_pSoundEmitterBase = (ISoundEmitterSystemBase *)FindSystem( SOUNDEMITTERSYSTEM_INTERFACE_VERSION );
 	g_pSoundSystem = (ISoundSystem *)FindSystem( SOUNDSYSTEM_INTERFACE_VERSION );
 
-	if ( !g_pFileSystem || !physprop || !physcollision || !g_pMaterialSystem || !g_pStudioRender || !g_pMDLCache || !g_pDataCache )
+	IMaterialSystem *pMaterialSystem = (IMaterialSystem *)FindSystem( MATERIAL_SYSTEM_INTERFACE_VERSION );
+	if ( !pMaterialSystem )
 	{
-		Error("Unable to load required library interface!\n");
+		Error("Unable to connect to necessary interface!\n");
 	}
 
 	const char *pShaderDLL = CommandLine()->ParmValue("-shaderdll");
@@ -1402,7 +1395,7 @@ bool CHLModelViewerApp::Create()
 		pShaderDLL = "shaderapidx9.dll";
 	}
 
-	g_pMaterialSystem->SetShaderAPI( pShaderDLL );
+	pMaterialSystem->SetShaderAPI( pShaderDLL );
 
 	g_Factory = GetFactory();
 
@@ -1413,11 +1406,6 @@ bool CHLModelViewerApp::Create()
 void CHLModelViewerApp::Destroy()
 {
 	g_pFileSystem = NULL;
-	g_pMaterialSystem = NULL;
-	g_pMaterialSystemHardwareConfig = NULL;
-	g_pStudioRender = NULL;
-	g_pDataCache = NULL;
-	g_pMDLCache = NULL;
 	g_pStudioDataCache = NULL;
 	physcollision = NULL;
 	physprop = NULL;
@@ -1429,9 +1417,13 @@ void CHLModelViewerApp::Destroy()
 //-----------------------------------------------------------------------------
 bool CHLModelViewerApp::PreInit( )
 {
-	CreateInterfaceFn factory = GetFactory();
-	ConnectTier1Libraries( &factory, 1 );
-	ConVar_Register( 0 );
+	if ( !BaseClass::PreInit() )
+		return false;
+
+	if ( !g_pFileSystem || !physprop || !physcollision || !g_pMaterialSystem || !g_pStudioRender || !g_pMDLCache || !g_pDataCache )
+	{
+		Error("Unable to load required library interface!\n");
+	}
 
 	MathLib_Init( 2.2f, 2.2f, 0.0f, 2.0f, false, false, false, false );
 
@@ -1467,7 +1459,7 @@ bool CHLModelViewerApp::PreInit( )
 void CHLModelViewerApp::PostShutdown()
 {
 	UnloadFileSystemDialogModule();
-	DisconnectTier1Libraries();
+	BaseClass::PostShutdown();
 }
 
 
