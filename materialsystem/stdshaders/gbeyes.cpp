@@ -216,21 +216,23 @@ void DrawGBEyes( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			pShaderAPI->BindStandardTexture( SHADER_SAMPLER3, TEXTURE_BLACK );
 		}
 #else
-		ShaderViewport_t viewport;
-		pShaderAPI->GetViewports( &viewport, 1 );
-		float vLightBufferParams[4];
-		vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
-		vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
-		vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
-		vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
-		pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
-		if ( nGBufferMode != 0 )
 		{
-			pShaderAPI->BindStandardTexture( SHADER_SAMPLER3, TEXTURE_BLACK );
-		}
-		else
-		{
-			pShader->BindTexture( SHADER_SAMPLER3, pShaderAPI->GetGBufferTexLightDiffNeg() );
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			float vLightBufferParams[4];
+			vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+			vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+			vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
+			vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
+			pShaderAPI->SetPixelShaderConstant( 22, vLightBufferParams, 1 );
+			if ( nGBufferMode != 0 )
+			{
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER3, TEXTURE_BLACK );
+			}
+			else
+			{
+				pShader->BindTexture( SHADER_SAMPLER3, pShaderAPI->GetGBufferTexLightDiffNeg() );
+			}
 		}
 #endif
 	}
@@ -364,6 +366,17 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 	}
 	DYNAMIC_STATE
 	{
+		bHasFlashlight = false;
+		VMatrix worldToTexture;
+		ITexture *pFlashlightDepthTexture = NULL;
+		FlashlightState_t flashlightState;
+		bool bFlashlightShadows = false;
+		if ( bHasFlashlight == true )
+		{
+			flashlightState = pShaderAPI->GetFlashlightStateEx( worldToTexture, &pFlashlightDepthTexture );
+			bFlashlightShadows = flashlightState.m_bEnableShadows && ( pFlashlightDepthTexture != NULL );
+		}
+
 		pShader->BindTexture( SHADER_SAMPLER0, info.m_nCorneaTexture );				// Cornea normal
 		pShader->BindTexture( SHADER_SAMPLER1, info.m_nIris, info.m_nIrisFrame );
 		pShader->BindTexture( SHADER_SAMPLER2, info.m_nEnvmap );
@@ -381,11 +394,17 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 			}
 		}
 
+		if ( bHasFlashlight == true )
+			pShader->BindTexture( SHADER_SAMPLER5, flashlightState.m_pSpotlightTexture, flashlightState.m_nSpotlightTextureFrame );
+
 		pShader->SetAmbientCubeDynamicStateVertexShader();
 
 		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_0, info.m_nEyeOrigin );
 		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_2, info.m_nIrisU );
 		pShader->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_3, info.m_nIrisV );
+
+		if ( bHasFlashlight == true )
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4, flashlightState.m_vecLightOrigin.Base(), 1 );
 
 		LightState_t lightState = { 0, false, false };
 		pShaderAPI->GetDX9LightState( &lightState );
@@ -434,6 +453,48 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 		float vShaderControls[4] = { fPixelFogType, 0, 0, 0 };
 		pShaderAPI->SetPixelShaderConstant( 10, vShaderControls, 1 );
 
+		if ( bHasFlashlight == true )
+		{
+			SetFlashLightColorFromState( flashlightState, pShaderAPI );
+
+			if ( pFlashlightDepthTexture && g_pConfig->ShadowDepthTexture() && flashlightState.m_bEnableShadows )
+			{
+				pShader->BindTexture( SHADER_SAMPLER6, pFlashlightDepthTexture, 0 );
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER7, TEXTURE_SHADOW_NOISE_2D );
+			}
+		}
+
+#ifdef _MSC_VER
+		int nLightBufferQuality;
+		bool bCSMEnabled;
+		if ( nGBufferMode == 2 )
+		{
+			nLightBufferQuality = 0;
+			bCSMEnabled = false;
+		}
+		else
+		{
+			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
+			if ( g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
+			{
+				bCSMEnabled = true;
+				ITexture *pDepthTextureAtlas = NULL;
+				pShaderAPI->GetCascadedShadowMappingState( &pDepthTextureAtlas, false );
+				if ( pDepthTextureAtlas )
+				{
+					pShader->BindTexture( SHADER_SAMPLER15, pDepthTextureAtlas, -1 );
+				}
+				else
+				{
+					bCSMEnabled = false;
+				}
+			}
+			else
+			{
+				bCSMEnabled = false;
+			}
+		}
+#else
 		int nLightBufferQuality = 0;
 		bool bCSMEnabled = false;
 		if ( nGBufferMode != 2 )
@@ -450,14 +511,19 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 				bCSMEnabled = true;
 			}
 		}
+#endif
 
 		{
 			Vector4D vDirLights( 0.0f, 0.0f, 0.0f, 0.0f );
 			int nDirLights = 0;
 			for ( int i = 0; i < pShaderAPI->GetMaxLights(); i++ )
 			{
-				if ( pShaderAPI->GetLight( i ).m_Type == MATERIAL_LIGHT_DIRECTIONAL )
+				switch ( pShaderAPI->GetLight( i ).m_Type )
+				{
+				case MATERIAL_LIGHT_DIRECTIONAL:
 					nDirLights++;
+					break;
+				}
 			}
 			for ( int i = 0; i < nDirLights; i++ )
 			{
@@ -473,6 +539,7 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 		SET_DYNAMIC_PIXEL_SHADER( gbeye_refract_ps30 );
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+#if defined( DX_TO_GL_ABSTRACTION )
 		float vLightBufferParams[4];
 		if ( nGBufferMode == 0 )
 		{
@@ -496,9 +563,53 @@ void DrawGBEyesRefract( CBaseVSShader *pShader, IMaterialVar** params, IShaderDy
 			pShaderAPI->SetPixelShaderConstant( 67, vLightBufferParams, 1 );
 			pShaderAPI->BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
 		}
+#else
+		ShaderViewport_t viewport;
+		pShaderAPI->GetViewports( &viewport, 1 );
+		{
+			float vLightBufferParams[4];
+			vLightBufferParams[0] = 1.0f / viewport.m_nWidth;
+			vLightBufferParams[1] = 1.0f / viewport.m_nHeight;
+			vLightBufferParams[2] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[0];
+			vLightBufferParams[3] = r_nr_deferred_AA_fix_multiplier.GetFloat() * 0.5f * vLightBufferParams[1];
+			pShaderAPI->SetPixelShaderConstant( 67, vLightBufferParams, 1 );
+			if ( nGBufferMode != 0 )
+			{
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER6, TEXTURE_BLACK );
+			}
+			else
+			{
+				pShader->BindTexture( SHADER_SAMPLER6, pShaderAPI->GetGBufferTexLightDiffNeg() );
+			}
+		}
+#endif
 
 		pShaderAPI->SetPixelShaderFogParams( 12 );
-		pShaderAPI->CommitPixelShaderLighting( 20 );
+		if ( bHasFlashlight == true )
+		{
+			float atten[4], pos[4], tweaks[4];
+			atten[0] = flashlightState.m_fConstantAtten;
+			atten[1] = flashlightState.m_fLinearAtten;
+			atten[2] = flashlightState.m_fQuadraticAtten;
+			atten[3] = flashlightState.m_FarZ;
+			pShaderAPI->SetPixelShaderConstant( 7, atten, 1 );
+			pos[0] = flashlightState.m_vecLightOrigin[0];
+			pos[1] = flashlightState.m_vecLightOrigin[1];
+			pos[2] = flashlightState.m_vecLightOrigin[2];
+			pShaderAPI->SetPixelShaderConstant( 8, pos, 1 );
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, worldToTexture[0], 1 );
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_7, worldToTexture[1], 1 );
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_8, worldToTexture[2], 1 );
+			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_9, worldToTexture[3], 1 );
+			tweaks[0] = flashlightState.m_flShadowFilterSize / flashlightState.m_flShadowMapResolution;
+			tweaks[1] = ShadowAttenFromState( flashlightState );
+			pShader->HashShadow2DJitter( flashlightState.m_flShadowJitterSeed, &tweaks[2], &tweaks[3] );
+			pShaderAPI->SetPixelShaderConstant( 9, tweaks, 1 );
+		}
+		else
+		{
+			pShaderAPI->CommitPixelShaderLighting( 20 );
+		}
 
 		if ( bIntro )
 		{

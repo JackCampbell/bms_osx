@@ -44,11 +44,7 @@ void DrawGB4Way_GBuffer( CBaseVSShader *pShader, IMaterialVar** params, IShaderD
 			pContextData->m_bOnePixelTextures = ( mat_perf_test_shader.GetInt() == 2 || mat_perf_test_shader.GetInt() == 3 );
 		}
 
-		int nSpecMode = 0;
-		if ( !pContextData->m_bForceMinimal )
-		{
-			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-		}
+		int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecmapMode, params ) : 0;
 		bool bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
 		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
 		bool hasBump = params[info.m_nBumpmap]->IsTexture() && bShouldUseBump;
@@ -345,14 +341,15 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		{
 			nDetailBlendMode = DETAIL_BLEND_MODE_NONE;
 		}
-		int nSpecMode = 0;
-		if ( !pContextData->m_bForceMinimal )
-			nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-		bool bHasSpecMap = nSpecMode && ( info.m_nSpecmapTexture != -1 ) && params[info.m_nSpecmapTexture]->IsTexture();
-		int nMossEnable = 0;
-		if ( !pContextData->m_bForceMinimal )
-			nMossEnable = GetIntParam( info.m_nMossEnable, params );
-		bool bHasMoss = nMossEnable && ( info.m_nMossTexture != -1 ) && params[info.m_nMossTexture]->IsTexture();
+#ifdef _MSC_VER
+		int nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
+		bool bHasSpecMap = !pContextData->m_bForceMinimal && nSpecMode && IsTextureSet( info.m_nSpecmapTexture, params );
+		int nMossMode = GetIntParam( info.m_nMossEnable, params );
+		bool bHasMoss = !pContextData->m_bForceMinimal && nMossMode && IsTextureSet( info.m_nMossTexture, params );
+#else
+		bool bHasSpecMap = !pContextData->m_bForceMinimal && GetIntParam( info.m_nSpecmapMode, params ) && IsTextureSet( info.m_nSpecmapTexture, params );
+		bool bHasMoss = !pContextData->m_bForceMinimal && GetIntParam( info.m_nMossEnable, params ) && IsTextureSet( info.m_nMossTexture, params );
+#endif
 
 		bool bShouldUseBump = ( !pContextData->m_bForceMinimal && g_pConfig->UseBumpmapping() ) || ( params[info.m_nForceBumpEnable]->GetIntValue() != 0 );
 		bool hasBump = !g_pConfig->m_bFastNoBump && params[info.m_nBumpmap]->IsTexture() && bShouldUseBump;
@@ -364,7 +361,19 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		bool hasEnvmap = !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() && !g_pConfig->bEditMode && !pShader->CanUseEditorMaterials();
 		int bumpCount = 0;
 		if ( hasBump && !pContextData->m_bFastnormalHack )
-			bumpCount = 1 + hasBump2 + hasBump3 + hasBump4;
+		{
+			bumpCount = 1;
+			if ( hasBump2 )
+			{
+				bumpCount = 2;
+				if ( hasBump3 )
+				{
+					bumpCount = 3;
+					if ( hasBump4 )
+						bumpCount = 4;
+				}
+			}
+		}
 
 		pContextData->m_bFullyOpaque = true;
 		pContextData->m_bFullyOpaqueWithoutAlphaTest = true;
@@ -405,11 +414,15 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 					if ( hasBump )
 						pShaderShadow->EnableTexture( SHADER_SAMPLER5, true );
 					if ( bumpCount > 1 )
+					{
 						pShaderShadow->EnableTexture( SHADER_SAMPLER6, true );
-					if ( bumpCount > 2 )
-						pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );
-					if ( bumpCount > 3 )
-						pShaderShadow->EnableTexture( SHADER_SAMPLER8, true );
+						if ( bumpCount > 2 )
+						{
+							pShaderShadow->EnableTexture( SHADER_SAMPLER7, true );
+							if ( bumpCount > 3 )
+								pShaderShadow->EnableTexture( SHADER_SAMPLER8, true );
+						}
+					}
 					if ( hasEnvmap )
 					{
 						pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );
@@ -470,6 +483,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			{
 				pShader->DisableAlphaBlending();
 
+#ifndef _MSC_VER
 				int nTexture3BlendMode = 0;
 				int nTexture4BlendMode = 0;
 				if ( !pContextData->m_bTexturedPolys )
@@ -479,6 +493,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 					if ( info.m_nTexture4BlendMode != -1 && params[info.m_nTexture4BlendMode]->GetIntValue() != 0 )
 						nTexture4BlendMode = 1;
 				}
+#endif
 
 				unsigned int flags = VERTEX_POSITION | VERTEX_NORMAL | VERTEX_SPECULAR | VERTEX_TANGENT_S | VERTEX_TANGENT_T;
 				if ( hasVertexColor )
@@ -496,6 +511,18 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				}
 				pShaderShadow->VertexShaderVertexFormat( flags, numTexCoords, 0, 0 );
 
+#ifdef _MSC_VER
+				int nTexture3BlendMode = 0;
+				int nTexture4BlendMode = 0;
+				if ( !pContextData->m_bTexturedPolys )
+				{
+					if ( info.m_nTexture3BlendMode != -1 && params[info.m_nTexture3BlendMode]->GetIntValue() != 0 )
+						nTexture3BlendMode = 1;
+					if ( info.m_nTexture4BlendMode != -1 && params[info.m_nTexture4BlendMode]->GetIntValue() != 0 )
+						nTexture4BlendMode = 1;
+				}
+#endif
+
 				bool hasBaseAlphaEnvmapMask = !pContextData->m_bTexturedPolys && IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK );
 				int bumpmap_variant = ( hasSSBump ) ? 2 : hasBump;
 
@@ -507,8 +534,18 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 
 #if defined( DX_TO_GL_ABSTRACTION )
 				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
+#ifdef _MSC_VER
+				NOTE_UNUSED( nMossMode );
+				NOTE_UNUSED( nSpecMode );
+#endif
 #else
 				DECLARE_STATIC_PIXEL_SHADER( gb4way_ps30 );
+#ifndef _MSC_VER
+				int nMossMode = GetIntParam( info.m_nMossEnable, params );
+				int nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
+#endif
+				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
+				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 #endif
 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP, bumpmap_variant );
 				SET_STATIC_PIXEL_SHADER_COMBO( BUMPMAP_COUNT, bumpCount );
@@ -525,10 +562,6 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				int psh_forgot_to_set_static_NEW_SPECMAP = 0;
 				SET_STATIC_PIXEL_SHADER( gb4way_ps30_togl );
 #else
-				int nMossMode = GetIntParam( info.m_nMossEnable, params );
-				int nSpecMode = GetIntParam( info.m_nSpecmapMode, params );
-				SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
-				SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 				SET_STATIC_PIXEL_SHADER( gb4way_ps30 );
 #endif
 
@@ -588,8 +621,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			vBlendParams[ 22 ] = clamp( GetFloatParam( info.m_nTexture3BlendStart, params, 0.0f ), 0.0f, 1.0f );
 			vBlendParams[ 23 ] = clamp( GetFloatParam( info.m_nTexture3BlendEnd, params, 1.0f ), 0.0f, 1.0f );
 
-			if ( g_pConfig->bShowSpecular )
-			if ( my_mat_fullbright.GetInt() != 2 )
+			if ( g_pConfig->bShowSpecular && my_mat_fullbright.GetInt() != 2 )
 			{
 				params[ info.m_nEnvmapTint ]->GetVecValue( &vBlendParams[ 24 ], 4 );
 			}
@@ -604,9 +636,9 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 				{
 					params[ info.m_nDetailTint ]->GetVecValue( &vBlendParams[ 25 ], 3 );
 				}
-				vBlendParams[ 29 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0f ), 0.0f, 1.0f );
-				vBlendParams[ 30 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
-				vBlendParams[ 31 ] = Clamp( GetFloatParam( info.m_nDetailTextureBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 29 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 30 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor2, params, 1.0f ), 0.0f, 1.0f );
+				vBlendParams[ 31 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor3, params, 1.0f ), 0.0f, 1.0f );
 				vBlendParams[ 32 ] = clamp( GetFloatParam( info.m_nDetailTextureBlendFactor4, params, 1.0f ), 0.0f, 1.0f );
 			}
 
@@ -633,28 +665,28 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			// texture binds
 			if ( hasBaseTexture )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-				{
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBaseTexture, info.m_nBaseTextureFrame );
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nBaseTexture2, info.m_nBaseTexture2Frame );
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER2, info.m_nBaseTexture3, info.m_nBaseTexture3Frame );
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER3, info.m_nBaseTexture4, info.m_nBaseTexture4Frame );
-				}
-				else
+				if ( pContextData->m_bOnePixelTextures )
 				{
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER0, TEXTURE_WHITE );
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER1, TEXTURE_WHITE );
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER2, TEXTURE_WHITE );
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER3, TEXTURE_WHITE );
 				}
+				else
+				{
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER0, info.m_nBaseTexture, info.m_nBaseTextureFrame );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER1, info.m_nBaseTexture2, info.m_nBaseTexture2Frame );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER2, info.m_nBaseTexture3, info.m_nBaseTexture3Frame );
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER3, info.m_nBaseTexture4, info.m_nBaseTexture4Frame );
+				}
 			}
 
 			if ( hasDetailTexture )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nDetail, info.m_nDetailFrame );
-				else
+				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER12, TEXTURE_WHITE );
+				else
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nDetail, info.m_nDetailFrame );
 			}
 
 			if ( !pContextData->m_bFastnormalHack && hasBump )
@@ -692,18 +724,18 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 
 			if ( bHasSpecMap )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER13, info.m_nSpecmapTexture, -1 );
-				else
+				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER13, TEXTURE_WHITE );
+				else
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER13, info.m_nSpecmapTexture, -1 );
 			}
 
 			if ( bHasMoss )
 			{
-				if ( !pContextData->m_bOnePixelTextures )
-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER14, info.m_nMossTexture, -1 );
-				else
+				if ( pContextData->m_bOnePixelTextures )
 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER14, TEXTURE_WHITE );
+				else
+					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER14, info.m_nMossTexture, -1 );
 
 				params[ info.m_nMossRefDirection ]->GetVecValue( &vBlendParams[ 45 ], 3 );
 				float flSeamlessScale = params[ info.m_nSeamlessMappingScale ]->GetFloatValue();
@@ -713,8 +745,13 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 					flSeamlessScale = 1.0f;
 				}
 				vBlendParams[ 48 ] = flMossScale / flSeamlessScale;
+#ifdef _MSC_VER
+				vBlendParams[ 49 ] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
+				vBlendParams[ 50 ] = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+#else
 				vBlendParams[ 49 ] = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[ info.m_nMossAngleTheta ]->GetFloatValue() * 0.5f ) ) : 1.0f;
 				vBlendParams[ 50 ] = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[ info.m_nMossAnglePhi ]->GetFloatValue() * 0.5f ) ) : 1.0f;
+#endif
 				vBlendParams[ 51 ] = GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f );
 				vBlendParams[ 52 ] = GetFloatParam( info.m_nMossBlendFactor, params, 0.0f );
 			}
@@ -741,8 +778,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		DynamicCmdsOut.Call( pContextData->m_pStaticCmds );
 		DynamicCmdsOut.Call( pContextData->m_SemiStaticCmdsOut.Base() );
 
-		if ( !pContextData->m_bForceMinimal )
-		if ( params[info.m_nEnvmap]->IsTexture() )
+		if ( !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture() )
 		{
 			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER9, info.m_nEnvmap, info.m_nEnvmapFrame );
 		}
@@ -772,7 +808,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		}
 
 		bool bCSMEnabled = false;
-		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 &&
+		if ( nGBufferMode != 2 && !pContextData->m_bTexturedPolys &&
 			 g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping() )
 		{
 			ITexture *pDepthTextureAtlas = NULL;
@@ -792,8 +828,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			{
 				if ( ( info.m_nEnvmapparallaxorigin >= 0 ) && params[info.m_nEnvmapparallaxorigin]->IsDefined() )
 					params[info.m_nEnvmapparallaxorigin]->GetVecValue( vOrigin.Base(), 3 );
-				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) )
-				if ( params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
+				if ( ( info.m_nEnvmapparallaxboxmin >= 0 ) && params[info.m_nEnvmapparallaxboxmin]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmin]->GetVecValue( vBoxMin.Base(), 3 );
 				if ( ( info.m_nEnvmapparallaxboxmax >= 0 ) && params[info.m_nEnvmapparallaxboxmax]->IsDefined() )
 					params[info.m_nEnvmapparallaxboxmax]->GetVecValue( vBoxMax.Base(), 3 );
@@ -830,6 +865,7 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 		}
 
 		static ConVarRef r_nr_deferred_AA_fix_multiplier( "r_nr_deferred_AA_fix_multiplier" );
+#if defined( DX_TO_GL_ABSTRACTION )
 		if ( nGBufferMode == 0 )
 		{
 			ShaderViewport_t viewport;
@@ -858,6 +894,39 @@ void DrawGB4Way( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynamicAP
 			DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams.Base(), 1 );
 			DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_BLACK );
 		}
+#else
+		if ( nGBufferMode != 0 )
+		{
+			if ( nGBufferMode != 1 )
+			{
+				ShaderViewport_t viewport;
+				pShaderAPI->GetViewports( &viewport, 1 );
+				Vector4D vScreenParams;
+				vScreenParams.x = 1.0f / viewport.m_nWidth;
+				vScreenParams.y = 1.0f / viewport.m_nHeight;
+				vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+				vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+				DynamicCmdsOut.SetPixelShaderConstant( 6, vScreenParams.Base(), 1 );
+				DynamicCmdsOut.BindStandardTexture( SHADER_SAMPLER10, TEXTURE_BLACK );
+			}
+		}
+		else
+		{
+			ShaderViewport_t viewport;
+			pShaderAPI->GetViewports( &viewport, 1 );
+			Vector4D vScreenParams;
+			vScreenParams.x = 1.0f / viewport.m_nWidth;
+			vScreenParams.y = 1.0f / viewport.m_nHeight;
+			vScreenParams.z = vScreenParams.x * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			vScreenParams.w = vScreenParams.y * 0.5f * r_nr_deferred_AA_fix_multiplier.GetFloat();
+			DynamicCmdsOut.SetPixelShaderConstant( 18, vScreenParams.Base(), 1 );
+			DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER10, pShaderAPI->GetGBufferTexLightDiff(), 0 );
+			if ( nLightBufferQuality )
+			{
+				DynamicCmdsOut.BindTexture( pShader, SHADER_SAMPLER11, pShaderAPI->GetGBufferTexLightSpec(), 0 );
+			}
+		}
+#endif
 
 		DynamicCmdsOut.End();
 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );
