@@ -129,13 +129,13 @@ void CPropXenPushPad::Spawn( void )
 	{
 		if ( g_pGameRules->IsMultiplayer() )
 		{
-			if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+			if ( FClassnameIs( pTarget, "info_target" ) && !( pTarget->GetEFlags() & EFL_FORCE_CHECK_TRANSMIT ) )
 			{
 				pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
 
 				const char *pszName = STRING( GetEntityName() );
-				const char *pszTargetName = STRING( pTarget->GetEntityName() );
-				Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+				const char *pszTargetName = pTarget->GetEntityName().ToCStr();
+				Warning( "\"%s\" has info_target \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", ( pszName && pszName[0] ) ? pszName : GetClassname(), ( pszTargetName && pszTargetName[0] ) ? pszTargetName : "unknown" );
 			}
 		}
 	}

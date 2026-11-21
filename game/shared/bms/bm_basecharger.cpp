@@ -119,7 +119,7 @@ bool CBaseCharger::HasCharge( void ) const
 
 void CBaseCharger::ChargeDecrement( float flAmount )
 {
-	m_flCharge = clamp( m_flCharge - flAmount * 0.01f, 0.0f, 1.0f );
+	m_flCharge = clamp( m_flCharge - flAmount / 100.0f, 0.0f, 1.0f );
 }
 
 void CBaseCharger::StartCharging( void )

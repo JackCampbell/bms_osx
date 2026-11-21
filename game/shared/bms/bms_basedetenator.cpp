@@ -292,7 +292,9 @@ void CBlackMesaBaseDetonator::Detonate( void )
 
 	if ( m_flShakeAmplitude )
 	{
-		UTIL_ScreenShake( GetAbsOrigin(), m_flShakeAmplitude, 150.0, 1.0, m_flShakeRadius, SHAKE_START );
+		float flRad = m_flShakeRadius;
+		float flAmp = m_flShakeAmplitude;
+		UTIL_ScreenShake( GetAbsOrigin(), flAmp, 150.0f, 1.0f, flRad, SHAKE_START );
 	}
 }
 
@@ -870,9 +872,9 @@ void CBlackMesaBaseDetonator::OnRestore( void )
 	if ( m_flTrackInitialSpeed == 0.0f && m_pfnThink == static_cast< BASEPTR >( &CBlackMesaBaseDetonator::DetonateTrackThink ) )
 	{
 		float flSpeed = GetAbsVelocity().Length();
-		float flElapsed = MAX( gpGlobals->curtime - m_flCreationTime, 0.0f );
+		float flElapsed = MAX( 0.0f, gpGlobals->curtime - m_flCreationTime );
 		flSpeed -= flElapsed * m_flTrackAcceleration;
-		m_flTrackInitialSpeed = MAX( flSpeed, 0.0f );
+		m_flTrackInitialSpeed = MAX( 0.0f, flSpeed );
 	}
 }
 

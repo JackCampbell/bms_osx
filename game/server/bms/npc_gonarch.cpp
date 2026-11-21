@@ -525,25 +525,8 @@ struct GON_ATK_STATE_t
 		}
 	}
 
-	void Update()
-	{
-		float flCurTime = gpGlobals->curtime;
-		int i;
-		for ( i = 0; i < m_AttackTimes.Count(); i++ )
-		{
-			if ( m_AttackTimes[i] > flCurTime )
-				break;
-		}
-		if ( i > 0 )
-		{
-			m_AttackTimes.RemoveMultipleFromHead( i );
-		}
-	}
-
-	bool CanAttack() const
-	{
-		return gpGlobals->curtime > m_flNextAttackTime && ( m_AttackTimes.Count() < m_nMaxInWindow || m_nMaxInWindow == 0 );
-	}
+	void Update( float flCurTime = gpGlobals->curtime );
+	bool CanAttack( float flCurTime = gpGlobals->curtime ) const;
 
 	float	m_flNextAttackTime;
 	CUtlVectorFixed< float, 500 >	m_AttackTimes;
@@ -551,6 +534,25 @@ struct GON_ATK_STATE_t
 	float	m_flWindow;
 	int		m_nMaxInWindow;
 };
+
+void GON_ATK_STATE_t::Update( float flCurTime )
+{
+	int i;
+	for ( i = 0; i < m_AttackTimes.Count(); i++ )
+	{
+		if ( m_AttackTimes[i] > flCurTime )
+			break;
+	}
+	if ( i > 0 )
+	{
+		m_AttackTimes.RemoveMultipleFromHead( i );
+	}
+}
+
+bool GON_ATK_STATE_t::CanAttack( float flCurTime ) const
+{
+	return flCurTime > m_flNextAttackTime && ( m_AttackTimes.Count() < m_nMaxInWindow || m_nMaxInWindow == 0 );
+}
 
 struct GonarchParams_t
 {
@@ -1302,7 +1304,8 @@ void CNPC_Gonarch::Touch( CBaseEntity* a0 )
 {
 	if ( m_bTouchKillActive && a0->IsPlayer() && a0->IsAlive() )
 	{
-		a0->TakeDamage( CTakeDamageInfo( this, this, FLT_MAX, DMG_CRUSH ) );
+		CTakeDamageInfo info( this, this, FLT_MAX, DMG_CRUSH );
+		a0->TakeDamage( info );
 		return;
 	}
 
@@ -1613,9 +1616,9 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	{
 		flInterruptChance = sk_gonarch_hp_tracker_interrupt_chance_fa.GetInt();
 	}
-	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA && bHurt )
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
 	{
-		flInterruptChance *= 0.7f;
+		flInterruptChance *= ( !bHurt ? 1.0f : 0.7f );
 	}
 
 	bool bReact = bHeavy;
@@ -1743,13 +1746,13 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) || ( myParams.m_iZone < 3 && bHeavy && m_tGSState == GONARCHSTATE_PHASE1_MAPA ) )
 			{
 				int nMinZone = ( GetHealth() >= GetMaxHealth() * 0.7f ) ? 1 : 0;
-				if ( !bInterrupted || !bHeavy )
+				bool bAllow = ( nRandom > 50 && nMinZone < myParams.m_iZone );
+				if ( bInterrupted && bHeavy )
+					bAllow = false;
+				if ( bAllow )
 				{
-					if ( nRandom > 50 && nMinZone < myParams.m_iZone )
-					{
-						ClearCondition( COND_HEAVY_DAMAGE );
-						ClearCondition( COND_GONARCH_FLINCH );
-					}
+					ClearCondition( COND_HEAVY_DAMAGE );
+					ClearCondition( COND_GONARCH_FLINCH );
 				}
 			}
 			else
@@ -6611,30 +6614,30 @@ void CNPC_Gonarch::HandleAnimEvent( animevent_t *pEvent )
 	{
 		char token[256];
 		const char *p = pEvent->options;
+		float flAmplitude = 0.0f;
+		float flFrequency = 0.0f;
+		float flDuration = 0.0f;
+		float flRadius = 0.0f;
 
 		p = nexttoken( token, p, ' ' );
-		float flAmplitude = 0.0f;
 		if ( token[0] )
 		{
 			flAmplitude = atof( token );
 		}
 
 		p = nexttoken( token, p, ' ' );
-		float flFrequency = 0.0f;
 		if ( token[0] )
 		{
 			flFrequency = atof( token );
 		}
 
 		p = nexttoken( token, p, ' ' );
-		float flDuration = 0.0f;
 		if ( token[0] )
 		{
 			flDuration = atof( token );
 		}
 
 		p = nexttoken( token, p, ' ' );
-		float flRadius = 0.0f;
 		if ( token[0] )
 		{
 			flRadius = atof( token );
