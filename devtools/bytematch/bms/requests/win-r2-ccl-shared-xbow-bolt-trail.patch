@@ -1,0 +1,23 @@
+# Owner: bms-ccl-shared (client.dll +765 B strict exact: C_EnvCrossbowTracerEffect::ClientThink 765 B)
+diff --git a/game/shared/bms/env_xbow_bolt_trail.cpp b/game/shared/bms/env_xbow_bolt_trail.cpp
+index 3f37cd198..285dd0281 100644
+--- a/game/shared/bms/env_xbow_bolt_trail.cpp
++++ b/game/shared/bms/env_xbow_bolt_trail.cpp
+@@ -115,7 +115,7 @@ void C_EnvCrossbowTracerEffect::ClientThink( void )
+ 	filter.SetIgnorePredictionCull( true );
+ 
+ 	int nModelIndex = modelinfo->GetModelIndex( "sprites/bolttrail.vmt" );
+-	if ( nModelIndex >= 0 )
++	if ( nModelIndex > -1 )
+ 	{
+ 		float flWidth = bm_crossbow_tracer_end_width.GetFloat();
+ 		float flEndWidth = bm_crossbow_tracer_end_width.GetFloat();
+@@ -127,7 +127,7 @@ void C_EnvCrossbowTracerEffect::ClientThink( void )
+ 		float flElapsed = gpGlobals->curtime - m_flStartTime;
+ 		Vector vecWind = m_vWindDir.Get() * flElapsed * bm_crossbow_tracer_wind_scalar.GetFloat();
+ 		Vector vecStart = m_vStart.Get() + vecWind;
+-		Vector vecEnd = vecWind + m_vEnd.Get();
++		Vector vecEnd = m_vEnd.Get() + vecWind;
+ 
+ 		if ( nAlpha > 0 )
+ 		{
