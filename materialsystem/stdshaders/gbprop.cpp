@@ -624,7 +624,9 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	bool bHasMoss = !bPom && !bHasAlpha2Map && !bHasSelfIllum && bVertexLitGeneric && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
 
 	int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
-	bool bHasSpecMap = hasDiffuseLighting && !bHasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+	bool bHasSpecMap = false;
+	if ( hasDiffuseLighting && !bHasSelfIllum && nSpecMode )
+		bHasSpecMap = IsTextureSet( info.m_nSpecMapTexture, params );
 
 	bool bSeamless = bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 
@@ -662,7 +664,9 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	}
 	bool bFullyOpaque = ( nBlendType != BT_BLENDADD ) && ( nBlendType != BT_BLEND ) && !bIsAlphaTested && !bHasAlpha2Map && !bHasFlashlight; //dest alpha is free for special use
 
-	bool bHasEnvmap = !bHasFlashlight && IsTextureSet( info.m_nEnvmap, params );
+	bool bHasEnvmap = false;
+	if ( !bHasFlashlight && IsTextureSet( info.m_nEnvmap, params ) )
+		bHasEnvmap = true;
 	bool bHasVertexAlpha = bVertexLitGeneric ? false : IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
 
 	bool bTreeSway = !r_treesway_force_off.GetBool() && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
@@ -673,11 +677,11 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 	if ( pShader->IsSnapshotting() || bNewContext || pContextData->m_bMaterialVarsChanged )
 	{
 		bool bHasEnvmapMask = !bHasBump && !bHasFlashlight && IsTextureSet( info.m_nEnvmapMask, params );
+		bool bHasSelfIllumFresnel = bHasSelfIllum && bHasBump && !IsTextureSet( info.m_nDetail, params ) && ( info.m_nSelfIllumFresnel != -1 ) && ( params[info.m_nSelfIllumFresnel]->GetIntValue() != 0 );
 		bool bHasSelfIllumMask = !bHasBump && bHasSelfIllum && IsTextureSet( info.m_nSelfIllumMask, params );
 		bool hasSelfIllumInEnvMapMask = !bHasBump &&
 			( info.m_nSelfIllumEnvMapMask_Alpha != -1 ) &&
 			( params[info.m_nSelfIllumEnvMapMask_Alpha]->GetFloatValue() != 0.0 ) ;
-		bool bHasSelfIllumFresnel = bHasSelfIllum && bHasBump && !IsTextureSet( info.m_nDetail, params ) && ( info.m_nSelfIllumFresnel != -1 ) && ( params[info.m_nSelfIllumFresnel]->GetIntValue() != 0 );
 
 		if ( pShader->IsSnapshotting() )
 		{
@@ -793,9 +797,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				flags |= VERTEX_COLOR;
 			}
 
-			if ( bHasDiffuseWarp )
-			if ( !bHasFlashlight )
-			if ( !bHasSelfIllumFresnel )
+			if ( bHasDiffuseWarp && !bHasFlashlight && !bHasSelfIllumFresnel )
 			{
 				pShaderShadow->EnableTexture( SHADER_SAMPLER9, true );	// Diffuse warp texture
 			}
@@ -1043,7 +1045,9 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 11, vConstScaleBiasExp );
 			}
 
-			if( bHasDiffuseWarp && !bHasFlashlight && !bHasSelfIllumFresnel )
+			if( bHasDiffuseWarp )
+			if( !bHasFlashlight )
+			if( !bHasSelfIllumFresnel )
 			{
 				if ( r_lightwarpidentity.GetBool() )
 				{
@@ -1112,21 +1116,22 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			{
 				pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nMossTexture, -1 );
 
-				const float *vMossRefDirection = params[info.m_nMossRefDirection]->GetVecValue();
-				float flMossScale;
+				float vMossParams[4];
+				params[info.m_nMossRefDirection]->GetVecValue( vMossParams, 3 );
+				vMossParams[3] = GetFloatParam( info.m_nMossScale, params, 1.0f );
 				if ( ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f ) )
 				{
-					flMossScale = params[info.m_nSeamlessScale]->GetFloatValue() * GetFloatParam( info.m_nMossScale, params, 1.0f );
+					vMossParams[3] *= params[info.m_nSeamlessScale]->GetFloatValue();
 				}
-				else
-				{
-					flMossScale = GetFloatParam( info.m_nMossScale, params, 1.0f );
-				}
-				float vMossParams[4] = { vMossRefDirection[0], vMossRefDirection[1], vMossRefDirection[2], flMossScale };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 68, vMossParams, 1 );
 
+#ifdef _MSC_VER
+				float flCosTheta = cosf( DEG2RAD( GetFloatParam( info.m_nMossAngleTheta, params, 0.0f ) * 0.5f ) );
+				float flCosPhi = cosf( DEG2RAD( GetFloatParam( info.m_nMossAnglePhi, params, 0.0f ) * 0.5f ) );
+#else
 				float flCosTheta = ( info.m_nMossAngleTheta != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAngleTheta]->GetFloatValue() * 0.5f ) ) : 1.0f;
 				float flCosPhi = ( info.m_nMossAnglePhi != -1 ) ? cosf( DEG2RAD( params[info.m_nMossAnglePhi]->GetFloatValue() * 0.5f ) ) : 1.0f;
+#endif
 				float vMossAngles[4] = { flCosTheta, flCosPhi,
 					GetFloatParam( info.m_nMossAngleFalloff, params, 0.0f ), GetFloatParam( info.m_nMossBlendFactor, params, 0.0f ) };
 				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 69, vMossAngles, 1 );
@@ -1272,12 +1277,28 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		if ( lightState.m_bStaticLightVertex )
 		{
 			Vector4D vStaticLightParams;
+#ifdef _MSC_VER
 			vStaticLightParams.x = 0.0f;
 			if ( r_bakedvertexlit_streams.GetInt() > 1 )
 			{
-				vStaticLightParams.x = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 2.0f : 1.0f;
+				if ( r_bakedvertexlit_version.GetInt() == 1 )
+					vStaticLightParams.x = 2.0f;
+				else
+					vStaticLightParams.x = 1.0f;
 			}
-			vStaticLightParams.y = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 1.0f : 1.7320508f;
+			if ( r_bakedvertexlit_version.GetInt() == 1 )
+				vStaticLightParams.y = 1.0f;
+			else
+				vStaticLightParams.y = sqrtf( 3.0f );
+#else
+			float flMode = 0.0f;
+			if ( r_bakedvertexlit_streams.GetInt() > 1 )
+			{
+				flMode = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 2.0f : 1.0f;
+			}
+			vStaticLightParams.x = flMode;
+			vStaticLightParams.y = ( r_bakedvertexlit_version.GetInt() == 1 ) ? 1.0f : sqrtf( 3.0f );
+#endif
 			DynamicCmdsOut.SetPixelShaderConstant( 128, vStaticLightParams.Base(), 1 );
 		}
 
@@ -1364,7 +1385,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 		}
 		case 1:
 		{
-			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, bIsRenderingViewModels ? 64.0f : 0.0f );
+			Vector4D vGBufferParams( 0.694f, 0.0f, 0.0f, bIsRenderingViewModels ? 64 : 0 );
 			if ( ( bIsAlphaTested || bHasAlpha2Map ) && ( info.m_nAlphaTestReference != -1 ) && ( params[info.m_nAlphaTestReference]->GetFloatValue() > 0.0f ) )
 			{
 				vGBufferParams.x = params[info.m_nAlphaTestReference]->GetFloatValue() - 0.006f;
