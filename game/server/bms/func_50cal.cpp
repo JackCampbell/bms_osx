@@ -211,6 +211,16 @@ void CFunc50Cal::Think()
 		float flFraction = clamp( ( gpGlobals->curtime - m_flReturnStartTime ) * FUNC50CAL_RETURN_SPEED, 0.0f, 1.0f );
 		SetLocalAngles( Lerp( flFraction, GetLocalAngles(), m_angStartAngles ) );
 
+#ifdef _MSC_VER
+		if ( flFraction == 1.0f )
+		{
+			m_bReturning = false;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
+		}
+#else
 		if ( flFraction != 1.0f )
 		{
 			SetNextThink( gpGlobals->curtime + gpGlobals->frametime );
@@ -219,5 +229,6 @@ void CFunc50Cal::Think()
 		{
 			m_bReturning = false;
 		}
+#endif
 	}
 }
