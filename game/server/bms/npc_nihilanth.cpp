@@ -4621,8 +4621,7 @@ bool CNPC_Nihilanth::LaunchVortexSheild( void )
 }
 bool CNPC_Nihilanth::TelePropGatherNodes( void )
 {
-	bool bGathered = m_TelePropData.bNodesGathered;
-	if ( !bGathered )
+	if ( !m_TelePropData.bNodesGathered )
 	{
 		m_TelePropData.listNodes.RemoveAll();
 		m_TelePropData.listNodesOnFace.RemoveAll();
@@ -4678,11 +4677,12 @@ bool CNPC_Nihilanth::TelePropGatherNodes( void )
 		if ( m_TelePropData.listNodes.Count() > 0 )
 		{
 			m_TelePropData.bNodesGathered = true;
-			bGathered = true;
+			return true;
 		}
+		return false;
 	}
 
-	return bGathered;
+	return true;
 }
 
 bool CNPC_Nihilanth::TelePropGetNodesForCurrentAttack( Vector vecTarget, float flRadius, int nCount, CUtlVector<Vector> &list )
@@ -4896,7 +4896,7 @@ bool CNPC_Nihilanth::SummonGatherNodes( int nMin, float flRadius )
 	{
 		if ( hintList[i]->GetAbsOrigin().z < -450.0f )
 		{
-			const Vector &vecPos = hintList[i]->GetAbsOrigin();
+			Vector vecPos = hintList[i]->GetAbsOrigin();
 			DevMsg( "Nihi::SummonGatherNodes GatherNode (%d) - %f %f %f \n", i, vecPos.x, vecPos.y, vecPos.z );
 			m_SummonData.m_listSummonNodes.AddToTail( hintList[i]->GetAbsOrigin() );
 		}
@@ -4932,7 +4932,7 @@ bool CNPC_Nihilanth::SummonGatherNodesAir( int nMin, float flRadius )
 	{
 		if ( hintList[i]->GetAbsOrigin().z > -300.0f )
 		{
-			const Vector &vecPos = hintList[i]->GetAbsOrigin();
+			Vector vecPos = hintList[i]->GetAbsOrigin();
 			DevMsg( "Nihi::SummonGatherNodesAir GatherNode (%d) - %f %f %f \n", i, vecPos.x, vecPos.y, vecPos.z );
 			m_SummonData.m_listSummonNodesAir.AddToTail( hintList[i]->GetAbsOrigin() );
 		}
