@@ -590,32 +590,19 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 	if ( !pMaterial )
 		return;
 
-	float verts[4][4];
-	verts[0][0] = x;
-	verts[0][1] = y;
-	verts[0][2] = 0.0f;
-	verts[0][3] = 0.0f;
-	verts[1][0] = x + wide;
-	verts[1][1] = y;
-	verts[1][2] = wide * 0.25f;
-	verts[1][3] = 0.0f;
-	verts[2][0] = x + wide;
-	verts[2][1] = y + tall;
-	verts[2][2] = wide * 0.25f;
-	verts[2][3] = tall * 0.25f;
-	verts[3][0] = x;
-	verts[3][1] = y + tall;
-	verts[3][2] = 0.0f;
-	verts[3][3] = tall * 0.25f;
+	vgui::Vertex_t verts[4];
+	verts[0].Init( Vector2D( x, y ), Vector2D( 0.0f, 0.0f ) );
+	verts[1].Init( Vector2D( x + wide, y ), Vector2D( wide * 0.25f, 0.0f ) );
+	verts[2].Init( Vector2D( x + wide, y + tall ), Vector2D( wide * 0.25f, tall * 0.25f ) );
+	verts[3].Init( Vector2D( x, y + tall ), Vector2D( 0.0f, tall * 0.25f ) );
 
-	unsigned char nStartAlpha2 = ( nStartAlpha / 255.0f ) * (unsigned int)color[3];
-	unsigned char nEndAlpha2 = ( nEndAlpha / 255.0f ) * (unsigned int)color[3];
-	unsigned char colors[4][4] =
+	unsigned int nAlpha = color.a();
+	Color colors[4] =
 	{
-		{ color[0], color[1], color[2], nStartAlpha2 },
-		{ color[0], color[1], color[2], nEndAlpha2 },
-		{ color[0], color[1], color[2], nEndAlpha2 },
-		{ color[0], color[1], color[2], nStartAlpha2 },
+		Color( color.r(), color.g(), color.b(), ( nStartAlpha / 255.0f ) * nAlpha ),
+		Color( color.r(), color.g(), color.b(), ( nEndAlpha / 255.0f ) * nAlpha ),
+		Color( color.r(), color.g(), color.b(), ( nEndAlpha / 255.0f ) * nAlpha ),
+		Color( color.r(), color.g(), color.b(), ( nStartAlpha / 255.0f ) * nAlpha ),
 	};
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -626,9 +613,9 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 
 	for ( int i = 0; i < 4; i++ )
 	{
-		meshBuilder.Position3f( verts[i][0], verts[i][1], z );
-		meshBuilder.Color4ubv( colors[i] );
-		meshBuilder.TexCoord2f( 0, verts[i][2], verts[i][3] );
+		meshBuilder.Position3f( verts[i].m_Position.x, verts[i].m_Position.y, z );
+		meshBuilder.Color4ubv( &colors[i][0] );
+		meshBuilder.TexCoord2fv( 0, verts[i].m_TexCoord.Base() );
 		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 	}
 
