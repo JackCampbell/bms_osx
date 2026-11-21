@@ -132,14 +132,15 @@ public:
 			}
 
 			CBlackMesaBaseDetonator *pRocket = CBlackMesaBaseDetonator::Create( DETENATOR_RPG, vecTarget, sk_detenator_rpg_intial_speed.GetFloat(), pNPC, NULL );
-			if ( m_hHomingGrenade )
-				static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() )->SetDetonateTimer( 0.0f );
+			CBlackMesaBaseDetonator *pOld = static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() );
+			if ( pOld )
+				pOld->SetDetonateTimer( 0.0f );
 			m_hHomingGrenade = pRocket;
 
 			Vector vecMuzzle = EyePosition();
 			GetAttachment( "muzzle", vecMuzzle );
-			UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
 			pRocket->SetAbsOrigin( vecMuzzle );
+			UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
 		}
 	}
 #endif
@@ -361,19 +362,16 @@ public:
 			StopLaser();
 			m_bLaserOn = bLaserOn;
 		}
-		else if ( GetActivity() != ACT_VM_RELOAD )
+		else if ( GetActivity() != ACT_VM_RELOAD && m_bLaserOn && !m_hLaserDot )
 		{
-			if ( m_bLaserOn && !m_hLaserDot )
-			{
+			StartLaser();
+		}
+		else if ( ( pPlayer->m_afButtonPressed & IN_ATTACK2 ) && GetActivity() != ACT_VM_RELOAD )
+		{
+			if ( m_hLaserDot )
+				StopLaser();
+			else
 				StartLaser();
-			}
-			else if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
-			{
-				if ( !m_hLaserDot )
-					StartLaser();
-				else
-					StopLaser();
-			}
 		}
 
 		if ( m_hLaserDot )
