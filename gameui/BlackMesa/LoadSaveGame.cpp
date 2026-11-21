@@ -678,16 +678,10 @@ void SaveGameItem::FormatFileTimeString( time_t nFileTime, wchar_t *pOutputBuffe
 	}
 
 	const wchar_t *pWeekdayString = g_pVGuiLocalize->Find( CFmtStr( "#GameUI_%s", s_weekdays[pTimeInfo->tm_wday] ) );
-	if ( !pWeekdayString )
-	{
-		pWeekdayString = L"";
-	}
+	pWeekdayString = pWeekdayString ? pWeekdayString : L"";
 
 	const wchar_t *pMonthString = g_pVGuiLocalize->Find( CFmtStr( "#GameUI_%s", s_months[pTimeInfo->tm_mon] ) );
-	if ( !pMonthString )
-	{
-		pMonthString = L"";
-	}
+	pMonthString = pMonthString ? pMonthString : L"";
 
 	const wchar_t *pCurrent = pDateTimeFormatString;
 	wchar_t *pOutputString = pOutputBuffer;
