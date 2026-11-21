@@ -326,6 +326,13 @@ MDLViewer::MDLViewer ()
 	menuView->addSeparator ();
 	menuView->add ("Show Activities", IDC_VIEW_ACTIVITIES);
 	menuView->add ("Show hidden", IDC_VIEW_HIDDEN );
+	menuView->addSeparator ();
+	menuView->add ("Show orbit circle", IDC_VIEW_SHOW_ORBIT_CIRCLE );
+	menuView->setChecked( IDC_VIEW_SHOW_ORBIT_CIRCLE, false );
+	menuView->add ("Enable orbit yaw", IDC_VIEW_ENABLE_ORBIT_YAW );
+	menuView->setChecked( IDC_VIEW_ENABLE_ORBIT_YAW, false );
+	menuView->add ("Orbit selected bone", IDC_VIEW_ORBIT_SELECTED_BONE );
+	menuView->setChecked( IDC_VIEW_ORBIT_SELECTED_BONE, false );
 
 #ifdef WIN32
 	menuHelp->add ("Goto Homepage...", IDC_HELP_GOTOHOMEPAGE);
@@ -912,6 +919,22 @@ MDLViewer::handleEvent (mxEvent *event)
 			d_cpl->resetControlPanel();
 			break;
 
+		case IDC_VIEW_SHOW_ORBIT_CIRCLE:
+			g_viewerSettings.showOrbitCircle = !g_viewerSettings.showOrbitCircle;
+			menuView->setChecked( event->action, g_viewerSettings.showOrbitCircle );
+			break;
+
+		case IDC_VIEW_ENABLE_ORBIT_YAW:
+			g_viewerSettings.enableOrbitYaw = !g_viewerSettings.enableOrbitYaw;
+			menuView->setChecked( event->action, g_viewerSettings.enableOrbitYaw );
+			break;
+
+		case IDC_VIEW_ORBIT_SELECTED_BONE:
+			g_viewerSettings.orbitSelectedBone = !g_viewerSettings.orbitSelectedBone;
+			menuView->setChecked( event->action, g_viewerSettings.orbitSelectedBone );
+			d_cpl->OrbitSelectedBone();
+			break;
+
 #ifdef WIN32
 		case IDC_HELP_GOTOHOMEPAGE:
 			ShellExecute (0, "open", "http://www.swissquake.ch/chumbalum-soft/index.html", 0, 0, SW_SHOW);
@@ -1080,6 +1103,8 @@ MDLViewer::handleEvent (mxEvent *event)
 				setTimer( 500 );
 			}
 		}
+
+		g_ControlPanel->UpdateOrbitLabel();
 	}
 	break;
 	} // event->event

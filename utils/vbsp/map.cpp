@@ -854,6 +854,138 @@ ChunkFileResult_t LoadDispDistancesKeyCallback(const char *szKey, const char *sz
 //          vbsp map displacement info data structure
 // Output : return the index of the map displacement info
 //-----------------------------------------------------------------------------
+static int g_nMultiBlendColorChannel = 0;
+
+ChunkFileResult_t LoadDispMultiBlendKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
+{
+	if (!strnicmp(szKey, "row", 3))
+	{
+		char szBuf[MAX_KEYVALUE_LEN];
+		strcpy(szBuf, szValue);
+
+		int nCols = (1 << pMapDispInfo->power) + 1;
+		int nRow = atoi(&szKey[3]);
+
+		char *pszNext = strtok(szBuf, " ");
+		int nIndex = nRow * nCols;
+
+		while (pszNext != NULL)
+		{
+			float v0 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v1 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v2 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v3 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+
+			pMapDispInfo->multiblend[nIndex].m_vMultiBlend.Init( v0, v1, v2, v3 );
+			nIndex++;
+		}
+	}
+
+	return(ChunkFile_Ok);
+}
+
+ChunkFileResult_t LoadDispMultiBlendCallback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	pMapDispInfo->flags |= DISP_INFO_FLAG_HAS_MULTIBLEND;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispAlphaBlendKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
+{
+	if (!strnicmp(szKey, "row", 3))
+	{
+		char szBuf[MAX_KEYVALUE_LEN];
+		strcpy(szBuf, szValue);
+
+		int nCols = (1 << pMapDispInfo->power) + 1;
+		int nRow = atoi(&szKey[3]);
+
+		char *pszNext = strtok(szBuf, " ");
+		int nIndex = nRow * nCols;
+
+		while (pszNext != NULL)
+		{
+			float v0 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v1 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v2 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v3 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+
+			pMapDispInfo->multiblend[nIndex].m_vAlphaBlend.Init( v0, v1, v2, v3 );
+			nIndex++;
+		}
+	}
+
+	return(ChunkFile_Ok);
+}
+
+ChunkFileResult_t LoadDispAlphaBlendCallback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	pMapDispInfo->flags |= DISP_INFO_FLAG_HAS_MULTIBLEND;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispAlphaBlendKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColorKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
+{
+	if (!strnicmp(szKey, "row", 3))
+	{
+		char szBuf[MAX_KEYVALUE_LEN];
+		strcpy(szBuf, szValue);
+
+		int nCols = (1 << pMapDispInfo->power) + 1;
+		int nRow = atoi(&szKey[3]);
+
+		char *pszNext = strtok(szBuf, " ");
+		int nIndex = nRow * nCols;
+
+		while (pszNext != NULL)
+		{
+			float v0 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v1 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v2 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+
+			pMapDispInfo->multiblend[nIndex].m_vMultiBlendColors[g_nMultiBlendColorChannel].Init( v0, v1, v2 );
+			nIndex++;
+		}
+	}
+
+	return(ChunkFile_Ok);
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor0Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 0;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor1Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 1;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor2Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 2;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor3Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 3;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
 ChunkFileResult_t LoadDispInfoCallback(CChunkFile *pFile, mapdispinfo_t **ppMapDispInfo )
 {
     //
@@ -877,6 +1009,12 @@ ChunkFileResult_t LoadDispInfoCallback(CChunkFile *pFile, mapdispinfo_t **ppMapD
 	Handlers.AddHandler("offsets", (ChunkHandler_t)LoadDispOffsetsCallback, pMapDispInfo);
 	Handlers.AddHandler("alphas", (ChunkHandler_t)LoadDispAlphasCallback, pMapDispInfo);
 	Handlers.AddHandler("triangle_tags", (ChunkHandler_t)LoadDispTriangleTagsCallback, pMapDispInfo);
+	Handlers.AddHandler("multiblend", (ChunkHandler_t)LoadDispMultiBlendCallback, pMapDispInfo);
+	Handlers.AddHandler("alphablend", (ChunkHandler_t)LoadDispAlphaBlendCallback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_0", (ChunkHandler_t)LoadDispMultiBlendColor0Callback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_1", (ChunkHandler_t)LoadDispMultiBlendColor1Callback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_2", (ChunkHandler_t)LoadDispMultiBlendColor2Callback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_3", (ChunkHandler_t)LoadDispMultiBlendColor3Callback, pMapDispInfo);
 
 #ifdef VSVMFIO
 	Handlers.AddHandler("offset_normals", (ChunkHandler_t)LoadDispOffsetNormalsCallback, pMapDispInfo);
