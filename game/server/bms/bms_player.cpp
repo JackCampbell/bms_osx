@@ -966,14 +966,11 @@ void CBlackMesaPlayer::PlayerUse(  )
 	if ( ! ((m_nButtons | m_afButtonPressed | m_afButtonReleased) & IN_USE) )
 		return;
 
-	if ( !( GetFlags() & ( FL_ONGROUND | FL_INWATER ) ) && sv_speed_usedampen_allow.GetBool() )
+	if ( !( GetFlags() & FL_ONGROUND ) && !( GetFlags() & FL_INWATER ) && sv_speed_usedampen_allow.GetBool() )
 	{
 		// Slow airborne players down
 		float flDampen = sv_speed_usedampen.GetFloat();
-		Vector vecVelocity = GetLocalVelocity();
-		vecVelocity.x *= flDampen;
-		vecVelocity.y *= flDampen;
-		SetAbsVelocity( vecVelocity );
+		SetAbsVelocity( Vector( GetLocalVelocity().x * flDampen, GetLocalVelocity().y * flDampen, GetLocalVelocity().z ) );
 	}
 	else
 	{
@@ -1090,8 +1087,10 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 	{
 		switch ( iHitGroup )
 		{
+#ifndef _MSC_VER
 		case HITGROUP_GENERIC:
 			return 1.0f;
+#endif
 
 		case HITGROUP_HEAD:
 			return sk_player_head.GetFloat();

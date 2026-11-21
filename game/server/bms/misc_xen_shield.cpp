@@ -529,7 +529,8 @@ void CXenHealingPylon::TraceAttack( const CTakeDamageInfo &info, const Vector &v
 {
 	CTakeDamageInfo newInfo = info;
 
-	if ( ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) || m_bIsImmune )
+	bool bSpecial = ( ptr->hitgroup & HITGROUP_SPECIAL_FLAG ) != 0;
+	if ( bSpecial || m_bIsImmune )
 	{
 		newInfo = CTakeDamageInfo( this, this, 0.0f, DMG_GENERIC );
 	}
