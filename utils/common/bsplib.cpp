@@ -29,8 +29,6 @@
 #include "lzma/lzma.h"
 #include "tier1/lzmaDecoder.h"
 
-#include "tier0/memdbgon.h"
-
 //=============================================================================
 
 // Boundary each lump should be aligned to
@@ -2190,6 +2188,61 @@ void LoadLeafAmbientLighting( int numLeafs )
 	}
 }
 
+int LoadWorldLights( int lumpnum, dworldlight_t *pWorldlights )
+{
+	Assert( lumpnum == LUMP_WORLDLIGHTS || lumpnum == LUMP_WORLDLIGHTS_HDR );
+	if ( lumpnum != LUMP_WORLDLIGHTS && lumpnum != LUMP_WORLDLIGHTS_HDR )
+	{
+		Error( "Unexpected worldlight lumpnum %d\n", lumpnum );
+	}
+	if ( !HasLump( lumpnum ) )
+	{
+		return 0;
+	}
+
+	int count = 0;
+	int version = LumpVersion( lumpnum );
+	if ( version == 0 )
+	{
+		// old version
+		dworldlight_version0_t *pOldWorldlights = (dworldlight_version0_t *)malloc( g_pBSPHeader->lumps[lumpnum].filelen );
+		count = CopyLump( lumpnum, pOldWorldlights );
+
+		for ( int i = 0; i < count; i++ )
+		{
+			pWorldlights[i].origin = pOldWorldlights[i].origin;
+			pWorldlights[i].intensity = pOldWorldlights[i].intensity;
+			pWorldlights[i].normal = pOldWorldlights[i].normal;
+			pWorldlights[i].shadow_cast_offset.Init( 0.0f, 0.0f, 0.0f );
+			pWorldlights[i].cluster = pOldWorldlights[i].cluster;
+			pWorldlights[i].type = pOldWorldlights[i].type;
+			pWorldlights[i].style = pOldWorldlights[i].style;
+			pWorldlights[i].stopdot = pOldWorldlights[i].stopdot;
+			pWorldlights[i].stopdot2 = pOldWorldlights[i].stopdot2;
+			pWorldlights[i].exponent = pOldWorldlights[i].exponent;
+			pWorldlights[i].radius = pOldWorldlights[i].radius;
+			pWorldlights[i].constant_attn = pOldWorldlights[i].constant_attn;
+			pWorldlights[i].linear_attn = pOldWorldlights[i].linear_attn;
+			pWorldlights[i].quadratic_attn = pOldWorldlights[i].quadratic_attn;
+			pWorldlights[i].flags = pOldWorldlights[i].flags;
+			pWorldlights[i].texinfo = pOldWorldlights[i].texinfo;
+			pWorldlights[i].owner = pOldWorldlights[i].owner;
+		}
+
+		free( pOldWorldlights );
+	}
+	else if ( version == LUMP_WORLDLIGHTS_VERSION )
+	{
+		count = CopyLump( lumpnum, pWorldlights );
+	}
+	else
+	{
+		Error( "Unexpected worldlights lump version %d\n", version );
+	}
+
+	return count;
+}
+
 void ValidateHeader( const char *filename, const dheader_t *pHeader )
 {
 	if ( pHeader->ident != IDBSPHEADER )
@@ -2236,55 +2289,6 @@ void CloseBSPFile( void )
 //-----------------------------------------------------------------------------
 //	LoadBSPFile
 //-----------------------------------------------------------------------------
-static int LoadWorldLightsLump( int lumpnum, dworldlight_t *pLights )
-{
-	if ( lumpnum != LUMP_WORLDLIGHTS && lumpnum != LUMP_WORLDLIGHTS_HDR )
-	{
-		Error( "Unexpected worldlight lumpnum %d\n", lumpnum );
-	}
-
-	if ( g_pBSPHeader->lumps[lumpnum].filelen <= 0 )
-		return 0;
-
-	int numLights = 0;
-	int nVersion = g_pBSPHeader->lumps[lumpnum].version;
-	if ( nVersion == 0 )
-	{
-		dworldlight_version0_t *pOldLights = (dworldlight_version0_t *)malloc( g_pBSPHeader->lumps[lumpnum].filelen );
-		numLights = CopyLump( lumpnum, pOldLights );
-		for ( int i = 0; i < numLights; ++i )
-		{
-			pLights[i].origin = pOldLights[i].origin;
-			pLights[i].intensity = pOldLights[i].intensity;
-			pLights[i].normal = pOldLights[i].normal;
-			pLights[i].shadow_cast_offset.Init();
-			pLights[i].cluster = pOldLights[i].cluster;
-			pLights[i].type = pOldLights[i].type;
-			pLights[i].style = pOldLights[i].style;
-			pLights[i].stopdot = pOldLights[i].stopdot;
-			pLights[i].stopdot2 = pOldLights[i].stopdot2;
-			pLights[i].exponent = pOldLights[i].exponent;
-			pLights[i].radius = pOldLights[i].radius;
-			pLights[i].constant_attn = pOldLights[i].constant_attn;
-			pLights[i].linear_attn = pOldLights[i].linear_attn;
-			pLights[i].quadratic_attn = pOldLights[i].quadratic_attn;
-			pLights[i].flags = pOldLights[i].flags;
-			pLights[i].texinfo = pOldLights[i].texinfo;
-			pLights[i].owner = pOldLights[i].owner;
-		}
-		free( pOldLights );
-	}
-	else if ( nVersion == 1 )
-	{
-		numLights = CopyLump( lumpnum, pLights );
-	}
-	else
-	{
-		Error( "Unexpected worldlights lump version %d\n", nVersion );
-	}
-	return numLights;
-}
-
 void LoadBSPFile( const char *filename )
 {
 	OpenBSPFile( filename );
@@ -2332,8 +2336,8 @@ void LoadBSPFile( const char *filename )
 	LoadLeafAmbientLighting( numleafs );
 
 	CopyLump( FIELD_CHARACTER, LUMP_ENTITIES, dentdata );
-	numworldlightsLDR = LoadWorldLightsLump( LUMP_WORLDLIGHTS, dworldlightsLDR );
-	numworldlightsHDR = LoadWorldLightsLump( LUMP_WORLDLIGHTS_HDR, dworldlightsHDR );
+	numworldlightsLDR = LoadWorldLights( LUMP_WORLDLIGHTS, dworldlightsLDR );
+	numworldlightsHDR = LoadWorldLights( LUMP_WORLDLIGHTS_HDR, dworldlightsHDR );
 	
 	numleafwaterdata = CopyLump( LUMP_LEAFWATERDATA, dleafwaterdata );
 	g_PhysCollideSize = CopyVariableLump<byte>( FIELD_CHARACTER, LUMP_PHYSCOLLIDE, (void**)&g_pPhysCollide );
@@ -2964,6 +2968,7 @@ void PrintBSPFileSizes (void)
 	totalmemory += ArrayUsage( "dispinfos",     g_dispinfo.Count(),			0,			sizeof( ddispinfo_t ) );
     totalmemory += ArrayUsage( "disp_verts",	g_DispVerts.Count(),		0,			sizeof( g_DispVerts[0] ) );
     totalmemory += ArrayUsage( "disp_tris",		g_DispTris.Count(),			0,			sizeof( g_DispTris[0] ) );
+	totalmemory += ArrayUsage( "disp_multiblend",	g_DispMultiBlend.Count(),	0,			sizeof( g_DispMultiBlend[0] ) );
     totalmemory += ArrayUsage( "disp_lmsamples",g_DispLightmapSamplePositions.Count(),0,sizeof( g_DispLightmapSamplePositions[0] ) );
 	
 	totalmemory += ArrayUsage( "faces",			numfaces,		ENTRIES(dfaces),		ENTRYSIZE(dfaces) );
