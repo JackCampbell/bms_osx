@@ -109,39 +109,42 @@ CUtlString CHudBuildInfo::GetBuildString()
 
 void CHudBuildInfo::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
-	if ( steamapicontext->SteamUser() && steamapicontext->SteamFriends() )
-	{
-		vgui::HScheme hScheme = vgui::scheme()->GetScheme( "ClientScheme" );
-		vgui::HFont hFont = vgui::scheme()->GetIScheme( hScheme )->GetFont( "Default" );
+	if ( !steamapicontext->SteamUser() || !steamapicontext->SteamFriends() )
+		return;
 
-		CSteamID steamID = steamapicontext->SteamUser()->GetSteamID();
-		const char *pszName = steamapicontext->SteamFriends()->GetFriendPersonaName( steamID );
-		const char *pszSteamID = steamID.Render();
+	vgui::HScheme hScheme = vgui::scheme()->GetScheme( "ClientScheme" );
+	vgui::HFont hFont = vgui::scheme()->GetIScheme( hScheme )->GetFont( "Default" );
 
-		CUtlString strBuild = GetBuildString();
+	CSteamID steamID = steamapicontext->SteamUser()->GetSteamID();
+	const char *pszName = steamapicontext->SteamFriends()->GetFriendPersonaName( steamID );
+	const char *pszSteamID = steamID.Render();
 
-		int nTall = ScreenHeight();
+	CUtlString strBuild = GetBuildString();
 
-		m_pBuildTypeLabel = new vgui::Label( this, "BuildTypeLabel", strBuild.Get() );
-		m_pBuildTypeLabel->SetContentAlignment( vgui::Label::a_center );
-		m_pBuildTypeLabel->SetSize( ScreenWidth(), 12 );
-		m_pBuildTypeLabel->SetPos( 0, nTall - 48 );
-		m_pBuildTypeLabel->SetFont( hFont );
+	int nTall = ScreenHeight();
+	int y1 = nTall - 48;
 
-		m_pUsernameLabel = new vgui::Label( this, "UsernameLabel", pszName );
-		m_pUsernameLabel->SetContentAlignment( vgui::Label::a_center );
-		m_pUsernameLabel->SetSize( ScreenWidth(), 12 );
-		m_pUsernameLabel->SetPos( 0, nTall - 36 );
-		m_pUsernameLabel->SetFont( hFont );
+	m_pBuildTypeLabel = new vgui::Label( this, "BuildTypeLabel", strBuild.Get() );
+	m_pBuildTypeLabel->SetContentAlignment( vgui::Label::a_center );
+	m_pBuildTypeLabel->SetSize( ScreenWidth(), 12 );
+	m_pBuildTypeLabel->SetPos( 0, y1 );
+	m_pBuildTypeLabel->SetFont( hFont );
 
-		m_pSteamIdLabel = new vgui::Label( this, "SteamIdLabel", pszSteamID );
-		m_pSteamIdLabel->SetContentAlignment( vgui::Label::a_center );
-		m_pSteamIdLabel->SetSize( ScreenWidth(), 12 );
-		m_pSteamIdLabel->SetPos( 0, nTall - 24 );
-		m_pSteamIdLabel->SetFont( hFont );
+	int y2 = nTall - 36;
+	m_pUsernameLabel = new vgui::Label( this, "UsernameLabel", pszName );
+	m_pUsernameLabel->SetContentAlignment( vgui::Label::a_center );
+	m_pUsernameLabel->SetSize( ScreenWidth(), 12 );
+	m_pUsernameLabel->SetPos( 0, y2 );
+	m_pUsernameLabel->SetFont( hFont );
 
-		vgui::Panel::ApplySchemeSettings( pScheme );
+	int y3 = nTall - 24;
+	m_pSteamIdLabel = new vgui::Label( this, "SteamIdLabel", pszSteamID );
+	m_pSteamIdLabel->SetContentAlignment( vgui::Label::a_center );
+	m_pSteamIdLabel->SetSize( ScreenWidth(), 12 );
+	m_pSteamIdLabel->SetPos( 0, y3 );
+	m_pSteamIdLabel->SetFont( hFont );
 
-		SetSize( ScreenWidth(), ScreenHeight() );
-	}
+	vgui::Panel::ApplySchemeSettings( pScheme );
+
+	SetSize( ScreenWidth(), ScreenHeight() );
 }

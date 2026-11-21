@@ -30,8 +30,17 @@
 #include "tier1/smartptr.h"
 #include "filesystem.h"
 #include "KeyValues.h"
+#include "steam/steam_api.h"
 
+#ifdef WIN32
+#include "winlite.h"
+#ifdef CreateWindow
+#undef CreateWindow
+#endif
+#else
+#line 35
 #include <sys/time.h>
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -43,7 +52,7 @@ CUtlVector< IBaseModFrameListener * > CBlackMesaBasePanel::m_FrameListeners;
 
 static bool s_bShuttingDown = false;
 
-ConVar ui_debug( "ui_debug", "0", 0 );
+ConVar ui_debug( "ui_debug", "1", 0 );
 
 bool UI_IsDebug()
 {
@@ -56,7 +65,7 @@ struct ChapterContext_t
 	int m_nChapterNum;
 };
 
-static ChapterContext_t g_ChapterContextNames[] =
+ChapterContext_t g_ChapterContextNames[] =
 {
 	{ "bm_c0a0a", 1 },
 	{ "bm_c0a0b", 1 },
@@ -146,38 +155,26 @@ void CBlackMesaBasePanel::PostChildPaint()
 	int wide, tall;
 	GetSize( wide, tall );
 
-	if ( m_iFadeImageID == -1 )
-		return;
-
-	float flHoldEnd = m_flFadeStartTime + m_flFadeHoldTime;
-	float flFadeEnd = flHoldEnd + m_flFadeOutTime;
-	float flTime = Plat_FloatTime();
-
-	int nAlpha;
-	if ( flHoldEnd == flFadeEnd )
+	if ( m_iFadeImageID != -1 )
 	{
-		if ( flTime >= flHoldEnd )
-			goto done;
-		nAlpha = 255;
-	}
-	else
-	{
-		float flFrac = clamp( ( flTime - flHoldEnd ) / ( flFadeEnd - flHoldEnd ), 0.0f, 1.0f );
-		if ( 1.0f - flFrac <= FLT_EPSILON )
-			goto done;
-		nAlpha = ( 1.0f - flFrac ) * 255.0f;
-	}
+		float flHoldEnd = m_flFadeStartTime + m_flFadeOutTime;
+		float flFadeEnd = flHoldEnd + m_flFadeHoldTime;
+		float flAlpha = RemapValClamped( Plat_FloatTime(), flHoldEnd, flFadeEnd, 1.0f, 0.0f );
 
-	vgui::surface()->DrawSetColor( 255, 255, 255, nAlpha );
-	vgui::surface()->DrawSetTexture( m_iFadeImageID );
-	vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
-	return;
-
-done:
-	m_iFadeImageID = -1;
-	m_flFadeStartTime = Plat_FloatTime();
-	m_flFadeHoldTime = 0.0f;
-	m_flFadeOutTime = 0.0f;
+		if ( flAlpha > FLT_EPSILON )
+		{
+			vgui::surface()->DrawSetColor( 255, 255, 255, flAlpha * 255.0f );
+			vgui::surface()->DrawSetTexture( m_iFadeImageID );
+			vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+		}
+		else
+		{
+			m_iFadeImageID = -1;
+			m_flFadeStartTime = Plat_FloatTime();
+			m_flFadeHoldTime = 0.0f;
+			m_flFadeOutTime = 0.0f;
+		}
+	}
 }
 
 //=============================================================================
@@ -223,12 +220,13 @@ int CBlackMesaBasePanel::MapNameToChapter( const char *pMapName )
 
 	for ( int i = 0; ; i++ )
 	{
-		if ( !g_ChapterContextNames[i].m_pMapName )
+		const ChapterContext_t &ctx = g_ChapterContextNames[i];
+		if ( !ctx.m_pMapName )
 			break;
 
-		if ( !V_stricmp( g_ChapterContextNames[i].m_pMapName, baseMapName ) )
+		if ( !V_stricmp( ctx.m_pMapName, baseMapName ) )
 		{
-			return g_ChapterContextNames[i].m_nChapterNum;
+			return ctx.m_nChapterNum;
 		}
 	}
 
@@ -279,16 +277,14 @@ void CBlackMesaBasePanel::OnLevelLoadingFinished()
 	m_bLevelLoading = false;
 	m_bLoadingFromBackgroundMap = false;
 
-	if ( m_iFadeImageID != -1 && GameUI().IsInBackgroundLevel() )
+	if ( m_iFadeImageID != -1 && IsMenuBackgroundMap() )
 	{
 		m_flFadeStartTime = Plat_FloatTime();
-		return;
 	}
-
-	m_iFadeImageID = -1;
-	m_flFadeStartTime = Plat_FloatTime();
-	m_flFadeHoldTime = 0.0f;
-	m_flFadeOutTime = 0.0f;
+	else
+	{
+		StartFade( -1, 0.0f, 0.0f );
+	}
 }
 
 //=============================================================================
@@ -323,7 +319,15 @@ CBlackMesaBaseFrame *CBlackMesaBasePanel::CreateWindow( WINDOW_TYPE wt )
 {
 	if ( !m_Frames[wt].Get() )
 	{
-		WINDOW_PRIORITY ePriority = ( wt == WT_GENERICCONFIRMATION ) ? WPRI_MESSAGE : WPRI_NORMAL;
+		WINDOW_PRIORITY ePriority = WPRI_NORMAL;
+		switch ( wt )
+		{
+		case WT_GENERICCONFIRMATION:
+			ePriority = WPRI_MESSAGE;
+			break;
+		default:
+			break;
+		}
 
 		switch ( wt )
 		{
@@ -339,12 +343,12 @@ CBlackMesaBaseFrame *CBlackMesaBasePanel::CreateWindow( WINDOW_TYPE wt )
 			m_Frames[wt] = new NewGame( this, "NewGame", wt, ePriority );
 			break;
 
-		case WT_LOADGAME:
-			m_Frames[wt] = new LoadSaveGame( this, "LoadGame", wt, ePriority );
-			break;
-
 		case WT_SAVEGAME:
 			m_Frames[wt] = new LoadSaveGame( this, "SaveGame", wt, ePriority );
+			break;
+
+		case WT_LOADGAME:
+			m_Frames[wt] = new LoadSaveGame( this, "LoadGame", wt, ePriority );
 			break;
 
 		case WT_GAMEOPTIONS:
@@ -367,39 +371,45 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 {
 	CAutoPushPop< bool > auto_m_bClosingAllWindows( m_bClosingAllWindows, true );
 
-	for (int i = 0; i < WT_WINDOW_COUNT; ++i)
+	for ( int i = 0; i < WT_WINDOW_COUNT; ++i )
 	{
 		CBlackMesaBaseFrame *pFrame = m_Frames[i].Get();
-		if ( !pFrame )
-			continue;
+		if ( pFrame )
+		{
+			int nPriority = pFrame->GetWindowPriority();
+			switch ( nPriority )
+			{
+			case WPRI_LOADINGPLAQUE:
+				if ( !( ePolicy & CLOSE_POLICY_EVEN_LOADING ) )
+					continue;
+				break;
+			case WPRI_MESSAGE:
+				if ( !( ePolicy & CLOSE_POLICY_EVEN_MSGS ) )
+					continue;
+				break;
+			}
 
-		int nPriority = pFrame->GetWindowPriority();
-
-		if ( nPriority == WPRI_LOADINGPLAQUE && !(ePolicy & CLOSE_POLICY_EVEN_LOADING) )
-			continue;
-
-		if ( nPriority == WPRI_MESSAGE && !(ePolicy & CLOSE_POLICY_EVEN_MSGS) )
-			continue;
-
-		pFrame->Close();
-		m_Frames[i] = NULL;
-		m_ActiveWindow[ nPriority ] = WT_NONE;
+			pFrame->Close();
+			m_Frames[i] = NULL;
+			m_ActiveWindow[ nPriority ] = WT_NONE;
+		}
 	}
 }
 
 //=============================================================================
 WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 {
-	for ( int k = WPRI_COUNT; k -- > 0; )
+	for ( int k = WPRI_COUNT - 1; k >= 0; --k )
 	{
 		WINDOW_TYPE wt = m_ActiveWindow[ k ];
 		if ( wt != WT_NONE )
 		{
 			CBlackMesaBaseFrame *pFrame = m_Frames[ wt ].Get();
-			if ( !pFrame || !pFrame->IsVisible() )
-				continue;
-			
-			return wt;
+			if ( pFrame )
+			{
+				if ( pFrame->IsVisible() )
+					return wt;
+			}
 		}
 	}
 	return WT_NONE;
@@ -408,15 +418,16 @@ WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 //=============================================================================
 WINDOW_PRIORITY CBlackMesaBasePanel::GetActiveWindowPriority()
 {
-	for ( int k = WPRI_COUNT; k -- > 0; )
+	for ( int k = WPRI_COUNT - 1; k >= 0; --k )
 	{
 		if ( m_ActiveWindow[ k ] != WT_NONE )
 		{
 			CBlackMesaBaseFrame *pFrame = m_Frames[ m_ActiveWindow[k] ].Get();
-			if ( !pFrame || !pFrame->IsVisible() )
-				continue;
-
-			return WINDOW_PRIORITY(k);
+			if ( pFrame )
+			{
+				if ( pFrame->IsVisible() )
+					return WINDOW_PRIORITY(k);
+			}
 		}
 	}
 	return WPRI_NONE;
@@ -432,7 +443,7 @@ void CBlackMesaBasePanel::SetActiveWindow( CBlackMesaBaseFrame * frame )
 
 	if ( GetActiveWindowPriority() > frame->GetWindowPriority() )
 	{
-		CBlackMesaBaseFrame *pOther = m_Frames[ GetActiveWindowType() ].Get();
+		CBlackMesaBaseFrame *pOther = GetWindow( GetActiveWindowType() );
 		NOTE_UNUSED( pOther );
 	}
 	else
@@ -539,11 +550,8 @@ void CBlackMesaBasePanel::DrawBorderedRect( int nStyle, int x, int y, int wide, 
 {
 	BorderStyle_t &style = GetSingleton().m_BorderStyles[nStyle];
 
-	int x1 = x + wide;
-	int y1 = y + tall;
-
 	vgui::surface()->DrawSetColor( style.m_BgColor );
-	vgui::surface()->DrawFilledRect( x, y, x1, y1 );
+	vgui::surface()->DrawFilledRect( x, y, x + wide, y + tall );
 
 	if ( style.m_nBorderFlags > 0 && style.m_nBorderSize > 0 )
 	{
@@ -551,19 +559,19 @@ void CBlackMesaBasePanel::DrawBorderedRect( int nStyle, int x, int y, int wide, 
 
 		if ( style.m_nBorderFlags & 1 )
 		{
-			vgui::surface()->DrawFilledRect( x, y, x1, y + style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x, y, x + wide, y + style.m_nBorderSize );
 		}
 		if ( style.m_nBorderFlags & 2 )
 		{
-			vgui::surface()->DrawFilledRect( x, y1 - style.m_nBorderSize, x1, y1 );
+			vgui::surface()->DrawFilledRect( x, y + tall - style.m_nBorderSize, x + wide, y + tall );
 		}
 		if ( style.m_nBorderFlags & 4 )
 		{
-			vgui::surface()->DrawFilledRect( x, y + style.m_nBorderSize, x + style.m_nBorderSize, y1 - style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x, y + style.m_nBorderSize, x + style.m_nBorderSize, y + tall - style.m_nBorderSize );
 		}
 		if ( style.m_nBorderFlags & 8 )
 		{
-			vgui::surface()->DrawFilledRect( x1 - style.m_nBorderSize, y + style.m_nBorderSize, x1, y1 - style.m_nBorderSize );
+			vgui::surface()->DrawFilledRect( x + wide - style.m_nBorderSize, y + style.m_nBorderSize, x + wide, y + tall - style.m_nBorderSize );
 		}
 	}
 }
@@ -633,10 +641,7 @@ void CBlackMesaBasePanel::DrawGradientRect( int x, int y, int wide, int tall, in
 //=============================================================================
 void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wide, int tall, vgui::HFont hFont, const Color &color, const wchar_t *pText, int *pRight, int *pBottom )
 {
-	if ( !hFont )
-		return;
-
-	if ( !pText )
+	if ( !hFont || !pText )
 		return;
 
 	int textWide = 0, textTall = 0;
@@ -645,19 +650,19 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	int xOffset = 0;
 	switch ( nAlignment )
 	{
-	case vgui::Label::a_northeast:
-	case vgui::Label::a_east:
-	case vgui::Label::a_southeast:
-		xOffset = wide - textWide;
-		break;
 	case vgui::Label::a_north:
 	case vgui::Label::a_center:
 	case vgui::Label::a_south:
 		xOffset = ( wide - textWide ) / 2;
 		break;
+	case vgui::Label::a_northeast:
+	case vgui::Label::a_east:
+	case vgui::Label::a_southeast:
+		xOffset = wide - textWide;
+		break;
 	}
 
-	int yOffset;
+	int yOffset = 0;
 	switch ( nAlignment )
 	{
 	case vgui::Label::a_west:
@@ -669,9 +674,6 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	case vgui::Label::a_south:
 	case vgui::Label::a_southeast:
 		yOffset = tall - textTall;
-		break;
-	default:
-		yOffset = 0;
 		break;
 	}
 
@@ -694,12 +696,16 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
-	if ( pValue && *pValue )
-		return atoi( pValue );
-	return nDefault;
+	return ( pValue && *pValue ) ? atoi( pValue ) : nDefault;
 }
 
-static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *pName, Color defaultColor )
+static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
+{
+	const char *pValue;
+	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
+}
+
+static inline Color GetSchemeResourceColor( vgui::IScheme *pScheme, const char *pName, const Color &defaultColor )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
 	if ( pValue && *pValue )
@@ -712,25 +718,27 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
+	const char *pszStyleName = "Standard";
 	for ( int i = 0; i < BORDER_STYLE_COUNT; i++ )
 	{
-		const char *pszStyleName = ( i == BORDER_INNER ) ? "Inner" : "Standard";
+		if ( i == BORDER_INNER )
+			pszStyleName = "Inner";
 		m_BorderStyles[i].m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleName ), 0 );
-		m_BorderStyles[i].m_nBorderSize = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderSize", pszStyleName ), 0 ) );
+		m_BorderStyles[i].m_nBorderSize = GetSchemeResourceScaledInt( pScheme, CFmtStr( "BasePanel.%s.BorderSize", pszStyleName ), 0 );
 	}
 
-	m_nScanlineHeight = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.ScanlineHeight", m_nScanlineHeight ) );
-	m_nScanlineWidth = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.ScanlineWidth", m_nScanlineWidth ) );
+	m_nScanlineHeight = GetSchemeResourceScaledInt( pScheme, "BasePanel.ScanlineHeight", m_nScanlineHeight );
+	m_nScanlineWidth = GetSchemeResourceScaledInt( pScheme, "BasePanel.ScanlineWidth", m_nScanlineWidth );
 	m_nScanlineStartAlpha = GetSchemeResourceInt( pScheme, "BasePanel.ScanlineStartAlpha", m_nScanlineStartAlpha );
 	m_nScanlineEndAlpha = GetSchemeResourceInt( pScheme, "BasePanel.ScanlineEndAlpha", m_nScanlineEndAlpha );
 	m_ScanlineColor = GetSchemeResourceColor( pScheme, "BasePanel.ScanlineColor", m_ScanlineColor );
 
-	m_nLogoX = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoX", m_nLogoX ) );
-	m_nLogoY = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoY", m_nLogoY ) );
-	m_nLogoWide = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoWide", m_nLogoWide ) );
-	m_nLogoTall = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, "BasePanel.LogoTall", m_nLogoTall ) );
+	m_nLogoX = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoX", m_nLogoX );
+	m_nLogoY = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoY", m_nLogoY );
+	m_nLogoWide = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoWide", m_nLogoWide );
+	m_nLogoTall = GetSchemeResourceScaledInt( pScheme, "BasePanel.LogoTall", m_nLogoTall );
 
 	SetPostChildPaintEnabled( true );
 	SetBgColor( pScheme->GetColor( "Blank", Color( 0, 0, 0, 0 ) ) );
@@ -781,38 +789,45 @@ bool CBlackMesaBasePanel::StartBackgroundMusic()
 	if ( IsBackgroundMusicPlaying() )
 		return true;
 
-	if ( m_MenuMusicName.IsEmpty() )
-		return false;
+	if ( !m_MenuMusicName.IsEmpty() )
+	{
+		if ( m_nMenuMusicGuid )
+		{
+			enginesound->StopSoundByGuid( m_nMenuMusicGuid );
+			m_nMenuMusicGuid = 0;
+		}
 
-	ReleaseBackgroundMusic();
+		m_nMenuMusicGuid = enginesound->EmitAmbientSound( CFmtStr( "*#%s", m_MenuMusicName.Get() ), 0.0f, 100, 0, 0.0f );
+		if ( m_nMenuMusicGuid )
+			return true;
 
-	m_nMenuMusicGuid = enginesound->EmitAmbientSound( CFmtStr( "*#%s", m_MenuMusicName.Get() ), 0.0f, 100, 0, 0.0f );
-	if ( m_nMenuMusicGuid )
-		return true;
+		m_MenuMusicName = "";
+	}
 
-	m_MenuMusicName = "";
 	return false;
 }
 
 //=============================================================================
 void CBlackMesaBasePanel::UpdateBackgroundMusic()
 {
-	if ( !IsBackgroundMusicPlaying() )
+	if ( IsBackgroundMusicPlaying() )
 	{
-		if ( StartBackgroundMusic() )
+		if ( m_flMenuMusicFadeTime == 0.0f )
+			return;
+
+		float flFrac = RemapValClamped( Plat_FloatTime(), m_flMenuMusicFadeTime, m_flMenuMusicFadeTime + BACKGROUND_MUSIC_DUCK, 0.0f, 1.0f );
+		UpdateBackgroundMusicVolume( flFrac );
+
+		if ( flFrac >= 1.0f )
 		{
-			m_flMenuMusicFadeTime = Plat_FloatTime() + BACKGROUND_MUSIC_DUCK;
+			m_flMenuMusicFadeTime = 0.0f;
 		}
-		return;
 	}
-
-	if ( m_flMenuMusicFadeTime == 0.0f )
-		return;
-
-	float flFrac = RemapValClamped( Plat_FloatTime(), m_flMenuMusicFadeTime, m_flMenuMusicFadeTime + BACKGROUND_MUSIC_DUCK, 0.0f, 1.0f );
-	UpdateBackgroundMusicVolume( flFrac );
-
-	if ( flFrac >= 1.0f )
+	else if ( StartBackgroundMusic() )
+	{
+		m_flMenuMusicFadeTime = Plat_FloatTime() + BACKGROUND_MUSIC_DUCK;
+	}
+	else
 	{
 		m_flMenuMusicFadeTime = 0.0f;
 	}
@@ -821,36 +836,34 @@ void CBlackMesaBasePanel::UpdateBackgroundMusic()
 //=============================================================================
 void CBlackMesaBasePanel::PaintBackground()
 {
-	if ( m_bLevelLoading )
-		return;
-
-	if ( GameUI().IsInLevel() && !GameUI().IsInBackgroundLevel() )
-		return;
-
-	int wide, tall;
-	GetSize( wide, tall );
-
-	if ( engine->IsDrawingLoadingImage() )
+	if ( !m_bLevelLoading && !IsInGameLevel() )
 	{
-		vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
-		vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
-		return;
+		int wide, tall;
+		GetSize( wide, tall );
+
+		if ( engine->IsTransitioningToLoad() )
+		{
+			vgui::surface()->DrawSetColor( Color( 0, 0, 0, 255 ) );
+			vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
+		}
+		else
+		{
+			if ( !IsMenuBackgroundMap() )
+			{
+				UpdateBackgroundMusic();
+
+				vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+				vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
+				vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
+			}
+
+			DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
+
+			vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
+			vgui::surface()->DrawSetTexture( m_iLogoImageID );
+			vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
+		}
 	}
-
-	if ( !m_bLoadingFromBackgroundMap && !GameUI().IsInBackgroundLevel() )
-	{
-		UpdateBackgroundMusic();
-
-		vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-		vgui::surface()->DrawSetTexture( m_iBackgroundImageID2 );
-		vgui::surface()->DrawTexturedRect( 0, 0, wide, tall );
-	}
-
-	DrawGradientRect( 0, 0, m_nScanlineWidth, tall, m_nSingleScanLine, m_ScanlineColor, m_nScanlineStartAlpha, m_nScanlineEndAlpha );
-
-	vgui::surface()->DrawSetColor( 255, 255, 255, 255 );
-	vgui::surface()->DrawSetTexture( m_iLogoImageID );
-	vgui::surface()->DrawTexturedRect( m_nLogoX, m_nLogoY, m_nLogoX + m_nLogoWide, m_nLogoY + m_nLogoTall );
 }
 
 //=============================================================================
@@ -897,9 +910,17 @@ void CBlackMesaBasePanel::PlayGameStartupSound()
 	// did we find any?
 	if ( fileNames.Count() > 0 )
 	{
+#ifdef WIN32
+		SYSTEMTIME tm;
+		GetSystemTime( &tm );
+		int index = tm.wMilliseconds % fileNames.Count();
+#else
+#line 886
 		struct timeval tm;
 		gettimeofday( &tm, NULL );
 		int index = (tm.tv_usec/1000) % fileNames.Count();
+#endif
+#line 889
 
 		if ( fileNames.IsValidIndex( index ) && fileNames[index] )
 		{
@@ -926,36 +947,39 @@ void CBlackMesaBasePanel::SetupBackgroundPresentation()
 CBlackMesaBaseFrame *CBlackMesaBasePanel::OpenWindow( WINDOW_TYPE wt, CBlackMesaBaseFrame *caller, bool hidePrevious, KeyValues *pParameters )
 {
 	CBlackMesaBaseFrame *newNav = CreateWindow( wt );
-	if ( !newNav )
-		return NULL;
-
-	m_ActiveWindow[ newNav->GetWindowPriority() ] = wt;
-
-	newNav->SetVisible( false );
-	newNav->AddActionSignalTarget( this );
-	newNav->m_CanBeActiveWindowType = true;
-	newNav->SetNavBack( caller );
-	newNav->SetDataSettings( pParameters );
-
-	if ( UI_IsDebug() && pParameters )
+	if ( newNav )
 	{
-		KeyValuesDumpAsDevMsg( pParameters, 1 );
-	}
+		m_ActiveWindow[ newNav->GetWindowPriority() ] = wt;
 
-	if ( caller && hidePrevious )
-	{
-		caller->SetVisible( false );
-	}
+		newNav->SetVisible( false );
+		newNav->AddActionSignalTarget( this );
+		newNav->m_CanBeActiveWindowType = true;
+		newNav->SetNavBack( caller );
+		newNav->SetDataSettings( pParameters );
 
-	if ( GetActiveWindowPriority() <= newNav->GetWindowPriority() )
-	{
-		newNav->InvalidateLayout( false, false );
-		newNav->OnOpen();
-	}
+		if ( UI_IsDebug() )
+		{
+			KeyValuesDumpAsDevMsg( pParameters, 1 );
+		}
 
-	if ( newNav->GetWindowType() == WT_MAINMENU && GetWindow( WT_MAINMENU ) )
-	{
-		PlayGameStartupSound();
+		if ( caller )
+		{
+			if ( hidePrevious )
+			{
+				caller->SetVisible( false );
+			}
+		}
+
+		if ( newNav->GetWindowPriority() >= GetActiveWindowPriority() )
+		{
+			newNav->InvalidateLayout( false, false );
+			newNav->OnOpen();
+		}
+
+		if ( newNav->GetWindowType() == WT_MAINMENU )
+		{
+			SetupBackgroundPresentation();
+		}
 	}
 
 	return newNav;
@@ -998,8 +1022,8 @@ void CBlackMesaBasePanel::RunFrame()
 
 	if ( m_DelayActivation > 0 )
 	{
-		m_DelayActivation--;
-		if ( !m_bLevelLoading && !m_DelayActivation )
+		--m_DelayActivation;
+		if ( !IsLevelLoading() && !m_DelayActivation )
 		{
 			OnGameUIActivated();
 		}
@@ -1030,6 +1054,11 @@ CBlackMesaBasePanel::CBlackMesaBasePanel() :
 	m_nMenuMusicGuid( 0 )
 {
 	m_CFactoryBasePanel = this;
+
+	if ( steamapicontext && steamapicontext->SteamUtils() )
+	{
+		steamapicontext->SteamUtils()->SetOverlayNotificationPosition( k_EPositionTopRight );
+	}
 
 	MakePopup( false, false );
 

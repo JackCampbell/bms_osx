@@ -1,0 +1,20 @@
+For bms-cb-ai-r3: value-initialize BASE_NPC() in CAI_BehaviorTreeHost<BASE_NPC>::CAI_BehaviorTreeHost().
+
+In retail, both CEntityFactory<CNPC_XenGrunt>::Create (1127 B, rep stosd 0x418 dwords of
+CAI_XenGruntBase) and CEntityFactory<CNPC_Xontroller>::Create (1357 B, 0xe8c stack zero-init +
+rep movsd 0x399 dwords + movsb of CAI_XontrollerBase) value-initialize the BASE_NPC base class
+before calling CAI_BaseNPC(). Adding BASE_NPC() to the initializer list reproduces this and
+makes both Create functions byte-exact (also benefits cb-npc1-r2's HECU).
+
+--- a/game/server/bms/ai_behaviortreehost.h
++++ b/game/server/bms/ai_behaviortreehost.h
+@@ -807,7 +807,8 @@ void CAI_BehaviorTreeHost<BASE_NPC>::InputControlPointClear( inputdata_t &inputd
+ //-----------------------------------------------------------------------------
+ template < class BASE_NPC >
+ CAI_BehaviorTreeHost<BASE_NPC>::CAI_BehaviorTreeHost()
+-	: m_iSavedTaskStatus( 0 ),
++	: BASE_NPC(),
++	m_iSavedTaskStatus( 0 ),
+ 	m_flTimeTaskStarted( 0 ),
+ 	m_bScriptedOverride( false ),
+ 	m_bScheduledFollowPath( false ),

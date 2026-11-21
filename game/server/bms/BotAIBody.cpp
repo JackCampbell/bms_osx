@@ -147,7 +147,7 @@ bool CBotAIBody::StartActivity( Activity act, unsigned int flags )
 	}
 
 	m_pBot->SetPlaybackRate( 1.0f );
-	m_pBot->ResetSequence( m_iSequence );
+	m_pBot->SetSequence( m_iSequence );
 	m_pBot->SetCycle( 0.0f );
 	m_pBot->ResetSequenceInfo();
 
@@ -220,7 +220,7 @@ void CBotAIBody::Update( void )
 		QAngle angAngles;
 		if ( m_pBot->GetIntervalMovement( flInterval, bFinished, vecPos, angAngles ) )
 		{
-			Vector vecVelocity = ( vecPos - m_pBot->GetAbsOrigin() ) * ( 1.0f / flInterval );
+			Vector vecVelocity = ( vecPos - m_pBot->GetAbsOrigin() ) / flInterval;
 
 			if ( !HasActivityType( MOTION_CONTROLLED_XY ) )
 			{
@@ -234,7 +234,10 @@ void CBotAIBody::Update( void )
 			}
 
 			m_pBot->SetAbsVelocity( vecVelocity );
-			m_pBot->SetLocalAngles( QAngle( m_pBot->GetLocalAngles().x, angAngles.y, m_pBot->GetLocalAngles().z ) );
+
+			QAngle newAngles = m_pBot->GetLocalAngles();
+			newAngles.y = angAngles.y;
+			m_pBot->SetLocalAngles( newAngles );
 
 			ILocomotion *loco = GetBot()->GetLocomotionInterface();
 			if ( loco && !vecVelocity.IsZero() )
@@ -246,7 +249,7 @@ void CBotAIBody::Update( void )
 
 	if ( !mover->IsOnGround() && !mover->IsUsingLadder() && m_pBot->GetAbsVelocity().z < -5.0f )
 	{
-		StartActivity( ACT_GLIDE );
+		CBotAIBody::StartActivity( ACT_GLIDE );
 	}
 
 	if ( m_pBot->IsSequenceFinished() && !m_pBot->SequenceLoops() )
@@ -256,7 +259,7 @@ void CBotAIBody::Update( void )
 		{
 			m_currentActivity = ACT_INVALID;
 			m_activityFlags = 0;
-			StartActivity( m_desiredActivity, m_desiredActivityFlags );
+			CBotAIBody::StartActivity( m_desiredActivity, m_desiredActivityFlags );
 		}
 		else
 		{
@@ -273,20 +276,20 @@ void CBotAIBody::Update( void )
 
 	if ( HasActivityType( ENTINDEX_PLAYBACK_RATE ) )
 	{
-		m_pBot->SetPlaybackRate( ( FastCos( m_pBot->entindex() ) + 1.0f ) * 0.1f + 0.9f );
+		m_pBot->SetPlaybackRate( RemapVal( FastCos( m_pBot->entindex() ), -1.0f, 1.0f, 0.9f, 1.1f ) );
 	}
 
 	float flSpeed = m_pBot->GetAbsVelocity().Length();
 	float flGroundSpeed = m_pBot->m_flGroundSpeed;
 
-	if ( HasActivityType( ENTINDEX_PLAYBACK_RATE ) ||
-		( !HasActivityType( MOTION_CONTROLLED_XY ) && flGroundSpeed < flSpeed && flGroundSpeed > 0.0f && mover->IsOnGround() ) )
+	if ( !HasActivityType( ENTINDEX_PLAYBACK_RATE ) &&
+		( HasActivityType( MOTION_CONTROLLED_XY ) || flGroundSpeed >= flSpeed || flGroundSpeed <= 0.0f || !mover->IsOnGround() ) )
 	{
-		m_pBot->SetPlaybackRate( clamp( flSpeed / flGroundSpeed, -4.0f, 12.0f ) );
+		m_pBot->SetPlaybackRate( 1.0f );
 	}
 	else
 	{
-		m_pBot->SetPlaybackRate( 1.0f );
+		m_pBot->SetPlaybackRate( clamp( flSpeed / flGroundSpeed, -4.0f, 12.0f ) );
 	}
 
 	m_pBot->StudioFrameAdvanceManual( flInterval );

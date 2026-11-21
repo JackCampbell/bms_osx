@@ -363,7 +363,7 @@ void ProxyUIRootPanel::CancelKeyCapture()
 	BMSGameUI()->GetInput()->SetMouseCapture( GetVPanel() );
 }
 
-bool ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+unsigned int ProxyUIRootPanel::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
 	return BMSGameUI()->GetSurface()->CompareExchangeTextureShareableLock( m_nTextureID, nExchange, nComparand );
 }
@@ -406,5 +406,9 @@ void ProxyUIRootPanel::Reload()
 	m_pExternalUI->reload();
 }
 
+#ifdef POSIX
 static_assert( sizeof( ProxyUIRootPanel ) == 0x184, "retail operator new size" );
+#endif
+#ifdef POSIX
 static_assert( sizeof( ProxyUICharacterPreview ) == 0xcbc, "retail operator new size" );
+#endif

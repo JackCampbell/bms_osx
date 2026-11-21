@@ -9,7 +9,7 @@ import difflib, re, subprocess, sys
 
 OBJDUMP = '/opt/homebrew/opt/llvm/bin/llvm-objdump'
 SO = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/GameUI.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.retail.map.r3'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/GameUI.lnx.retail.map.r3g'
 obj, sym, addr = sys.argv[1], sys.argv[2], int(sys.argv[3], 16)
 show_all = '--all' in sys.argv
 

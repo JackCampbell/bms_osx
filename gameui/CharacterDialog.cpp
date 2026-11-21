@@ -71,7 +71,7 @@ class CNewCharacterButton : public Button
 	DECLARE_CLASS_SIMPLE( CNewCharacterButton, Button );
 
 public:
-	CNewCharacterButton( Panel *parent, const char *panelName, const char *text ) : BaseClass( parent, panelName, text ) {}
+	CNewCharacterButton( Panel *parent, const char *panelName, const char *text, Panel *pActionSignalTarget = NULL, const char *pCmd = NULL ) : BaseClass( parent, panelName, text, pActionSignalTarget, pCmd ) {}
 
 	virtual void DoClick()
 	{
@@ -90,7 +90,7 @@ class CDeleteCharacterButton : public Button
 	DECLARE_CLASS_SIMPLE( CDeleteCharacterButton, Button );
 
 public:
-	CDeleteCharacterButton( Panel *parent, const char *panelName, const char *text ) : BaseClass( parent, panelName, text ) {}
+	CDeleteCharacterButton( Panel *parent, const char *panelName, const char *text, Panel *pActionSignalTarget = NULL, const char *pCmd = NULL ) : BaseClass( parent, panelName, text, pActionSignalTarget, pCmd ) {}
 
 	virtual void DoClick()
 	{

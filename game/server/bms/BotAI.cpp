@@ -8,6 +8,7 @@
 #include "BotAI.h"
 #include "ai_bot_attack_melee.h"
 #include "NextBotUtil.h"
+#include "NextBot/Path/NextBotPath.h"
 #include "tier2/resourceprecacher.h"
 #include "datacache/imdlcache.h"
 #include "dt_utlvector_send.h"
@@ -223,9 +224,12 @@ void CBotAI::Update( void )
 			CStudioHdr *pStudioHdr = GetModelPtr();
 			if ( pStudioHdr && NextDebugAnims.GetInt() == entindex() )
 			{
+				int iLine = 10;
 				for ( int i = 0; i < pStudioHdr->GetNumPoseParameters(); i++ )
 				{
-					engine->Con_NPrintf( i + 10, "%s: %f", pStudioHdr->pPoseParameter( i ).pszName(), GetPoseParameter( i ) );
+					const char *pszName = pStudioHdr->pPoseParameter( i ).pszName();
+					float flVal = GetPoseParameter( i );
+					engine->Con_NPrintf( iLine++, "%s: %f", pszName, flVal );
 				}
 			}
 		}
@@ -361,7 +365,7 @@ CBotAI::CBotAI() :
 	m_clientAnimatedOverlay.SetCount( 6 );
 	SetNumAnimOverlays( 6 );
 
-	for ( int i = 0; i < 6; i++ )
+	for ( unsigned int i = 0; i < 6; i++ )
 	{
 		m_clientAnimatedOverlay[i].Bind( this, i );
 	}

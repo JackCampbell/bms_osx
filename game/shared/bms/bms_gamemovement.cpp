@@ -237,7 +237,7 @@ void CBlackMesaGameMovement::CheckFalling( void )
 	if ( player->GetGroundEntity() != NULL && !IsDead() &&
 		 player->m_Local.m_flFallVelocity > 0 && player->m_Local.m_flFallVelocity < PLAYER_FALL_PUNCH_THRESHOLD )
 	{
-		PlayJumpSound( true, MIN( player->m_Local.m_flFallVelocity / PLAYER_FALL_PUNCH_THRESHOLD, 1.0f ) );
+		PlayJumpSound( true, MIN( 1.0f, player->m_Local.m_flFallVelocity / PLAYER_FALL_PUNCH_THRESHOLD ) );
 	}
 
 	BaseClass::CheckFalling();
@@ -269,62 +269,64 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 	if ( player->m_Local.m_bSlowMovement )
 		return false;
 
-	bool bHeldLongEnough = sv_long_jump_hold.GetFloat() > 0 && ( gpGlobals->curtime - mv->m_flJumpPressedTime ) > sv_long_jump_hold.GetFloat();
-	if ( !bHeldLongEnough && ( mv->m_nOldButtons & IN_JUMP ) )
-		return false;
-
-	if ( player->m_Local.m_bDucking && ( player->GetFlags() & FL_DUCKING ) )
-		return false;
-
-	if ( player->m_Local.m_flDuckJumpTime > 0.0f )
-		return false;
-
-	bool bOnGround = player->GetGroundEntity() != NULL;
-	bool bDucked = player->m_Local.m_bDucking || ( player->GetFlags() & FL_DUCKING );
-
-	float flGroundFactor = 1.0f;
-	if ( player->m_pSurfaceData )
+	if ( ( sv_long_jump_hold.GetFloat() > 0 && ( gpGlobals->curtime - mv->m_flJumpPressedTime ) > sv_long_jump_hold.GetFloat() ) || !( mv->m_nOldButtons & IN_JUMP ) )
 	{
-		flGroundFactor = player->m_pSurfaceData->game.jumpFactor;
-	}
-
-	float startz = mv->m_vecVelocity[2];
-	if ( !bOnGround )
-	{
-		if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
-		{
-			mv->m_nOldButtons |= IN_JUMP;
+		if ( player->m_Local.m_bDucking && ( player->GetFlags() & FL_DUCKING ) )
 			return false;
+
+		if ( player->m_Local.m_flDuckJumpTime > 0.0f )
+			return false;
+
+		bool bInAir = player->GetGroundEntity() == NULL;
+		bool bDucked = player->m_Local.m_bDucking || ( player->GetFlags() & FL_DUCKING );
+
+		float flGroundFactor = 1.0f;
+		if ( player->m_pSurfaceData )
+		{
+			flGroundFactor = player->m_pSurfaceData->game.jumpFactor;
 		}
 
-		if ( !DidLongJump( flGroundFactor, bDucked ) )
-			mv->m_flJumpPressedTime = 0;
+		float startz = mv->m_vecVelocity[2];
+		if ( bInAir )
+		{
+			if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
+			{
+				mv->m_nOldButtons |= IN_JUMP;
+				return false;
+			}
+
+			if ( !DidLongJump( flGroundFactor, bDucked ) )
+				mv->m_flJumpPressedTime = 0;
+		}
+		else
+		{
+			PlayJumpSound( false, 1.0f );
+			player->SetGroundEntity( NULL );
+			DidNormalJump( flGroundFactor, bDucked );
+		}
+
+		m_pBlackMesaPlayer->DoAnimationEvent( (PlayerAnimEvent_t)BM_PLAYERANIMEVENT_JUMP );
+		MoveHelper()->PlayerSetAnimation( PLAYER_JUMP );
+
+		FinishGravity();
+
+		mv->m_outJumpVel.z += mv->m_vecVelocity[2] - startz;
+		mv->m_outStepHeight += 0.15f;
+
+		OnJump( mv->m_outJumpVel.z );
+
+		if ( m_pBlackMesaPlayer->m_bAutoCrouchJump )
+		{
+			player->m_Local.m_flJumpTime = GAMEMOVEMENT_JUMP_TIME;
+			player->m_Local.m_bInDuckJump = true;
+		}
+
+		mv->m_nOldButtons |= IN_JUMP;
+		return true;
 	}
-	else
-	{
-		PlayJumpSound( false, 1.0f );
-		player->SetGroundEntity( NULL );
-		DidNormalJump( flGroundFactor, bDucked );
-	}
 
-	m_pBlackMesaPlayer->DoAnimationEvent( (PlayerAnimEvent_t)BM_PLAYERANIMEVENT_JUMP );
-	MoveHelper()->PlayerSetAnimation( PLAYER_JUMP );
-
-	FinishGravity();
-
-	mv->m_outJumpVel.z += mv->m_vecVelocity[2] - startz;
-	mv->m_outStepHeight += 0.15f;
-
-	OnJump( mv->m_outJumpVel.z );
-
-	if ( m_pBlackMesaPlayer->m_bAutoCrouchJump )
-	{
-		player->m_Local.m_flJumpTime = GAMEMOVEMENT_JUMP_TIME;
-		player->m_Local.m_bInDuckJump = true;
-	}
-
-	mv->m_nOldButtons |= IN_JUMP;
-	return true;
+	return false;
+#line 328
 }
 
 void CBlackMesaGameMovement::DecayPunchAngle( void )
@@ -395,12 +397,12 @@ bool CBlackMesaGameMovement::DidWaterJump( void )
 		player->m_flWaterJumpTime -= gpGlobals->frametime;
 		if ( player->m_flWaterJumpTime < 0 )
 			player->m_flWaterJumpTime = 0;
-	}
-	else
-	{
-		if ( m_pBlackMesaPlayer->GetWaterLevel() < WL_Waist )
-			return false;
 
+		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+		return true;
+	}
+	else if ( m_pBlackMesaPlayer->GetWaterLevel() >= WL_Waist )
+	{
 		SetGroundEntity( NULL );
 
 		if ( player->GetWaterType() == CONTENTS_WATER )
@@ -413,10 +415,13 @@ bool CBlackMesaGameMovement::DidWaterJump( void )
 			m_pBlackMesaPlayer->m_flSwimSoundTime = 1000;
 			PlaySwimSound();
 		}
+
+		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+		return true;
 	}
 
-	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
-	return true;
+	return false;
+#line 422
 }
 
 void CBlackMesaGameMovement::WaterTransitionSound( bool bEnter )
@@ -427,7 +432,7 @@ void CBlackMesaGameMovement::WaterTransitionSound( bool bEnter )
 
 	float flDepth = ( tr.endpos - tr.startpos ).Length();
 	float flEyeHeight = ( player->GetAbsOrigin() - player->EyePosition() ).Length();
-	float flLevel = floor( clamp( flDepth * 3.0f / flEyeHeight, 1.0f, 3.0f ) + 0.5f );
+	float flLevel = floor( clamp( ( flDepth / flEyeHeight ) * 3.0f, 1.0f, 3.0f ) + 0.5f );
 
 	char szSound[32];
 	V_snprintf( szSound, sizeof( szSound ), "BaseEntity.%sWater_%i", bEnter ? "Enter" : "Exit", (int)flLevel );
@@ -445,24 +450,25 @@ bool CBlackMesaGameMovement::DidNormalJump( float flGroundFactor, bool bDucked )
 bool CBlackMesaGameMovement::DidAirBoostJump( float flGroundFactor, bool bDucked )
 {
 	bool bCanAirBoost = m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost;
-	if ( !bCanAirBoost )
-		return false;
-
-	if ( bDucked && m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump <= 0 )
+	if ( bCanAirBoost )
 	{
-		float flForwardSpeed = sv_airboost_jump_forward_speed.GetFloat();
-		Vector vecForward = m_vecForward;
-		mv->m_vecVelocity = mv->m_vecVelocity * sv_airboost_jump_original_speed_mod.GetFloat() + vecForward * flForwardSpeed;
-		mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_airboost_height.GetFloat() );
+		if ( !bDucked ) { bCanAirBoost = false; }
+		else if ( m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump > 0 ) { bCanAirBoost = false; }
+		else
+		{
+			float flForwardSpeed = sv_airboost_jump_forward_speed.GetFloat();
+			Vector vecForward = m_vecForward;
+			mv->m_vecVelocity = mv->m_vecVelocity * sv_airboost_jump_original_speed_mod.GetFloat() + vecForward * flForwardSpeed;
+			mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_airboost_height.GetFloat() );
 
-		m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost = false;
-		m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+			m_pBlackMesaPlayer->m_JumpData.m_bCanAirBoost = false;
+			m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
 
-		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.AirBoostJump" );
-		return bCanAirBoost;
+			MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.AirBoostJump" );
+		}
 	}
 
-	return false;
+	return bCanAirBoost;
 }
 
 bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
@@ -474,9 +480,7 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 		Msg( " LongJUMP FAILED - Convar Disabled \n" );
 		return false;
 	}
-
-	bool bHasJumpModule = m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule;
-	if ( !bHasJumpModule )
+	if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
 	{
 		Msg( " LongJUMP FAILED - YOU DONT HAVE JUMP MODULE \n" );
 		return false;
@@ -489,10 +493,11 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 		return false;
 	}
 
-	Vector vecDir = mv->m_vecVelocity;
+	Vector vecDir;
+	VectorCopy( mv->m_vecVelocity, vecDir );
 	if ( dev_I_believe_I_can_FLY.GetBool() )
 	{
-		vecDir = m_vecForward;
+		VectorCopy( m_vecForward, vecDir );
 	}
 	else
 	{
@@ -518,10 +523,10 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 
 	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
 
-	if ( !dev_I_believe_I_can_FLY.GetBool() )
-		m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = -99.0f;
-	else
+	if ( dev_I_believe_I_can_FLY.GetBool() )
 		m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump += 1000.0f;
+	else
+		m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = -99.0f;
 
 	m_pBlackMesaPlayer->m_JumpData.m_bIsPerformingLongJump = true;
 
@@ -530,35 +535,30 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana -= flManaCost;
 	Msg( "JumpMana2 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
 
-	return bHasJumpModule;
+	return true;
+#line 535
 }
 
 bool CBlackMesaGameMovement::DidDoubleJump( float flGroundFactor, bool bDucked )
 {
-	bool bCanDoubleJump = false;
-	if ( sv_jump_double_enabled.GetBool() && ( bCanDoubleJump = m_pBlackMesaPlayer->m_JumpData.m_bCanDoubleJump ) )
-	{
-		float flManaCost = sv_double_jump_manacost.GetFloat();
-		if ( ( !dev_I_believe_I_can_FLY.GetBool() && m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana < flManaCost ) || m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump > 0 )
-		{
-			bCanDoubleJump = false;
-		}
-		else
-		{
-			mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_jump_height_double.GetFloat() );
-
-			m_pBlackMesaPlayer->m_JumpData.m_bCanDoubleJump = false;
-			m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
-			m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = -99.0f;
-
-			MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.DoubleJump" );
-
-			m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana -= flManaCost;
-			Msg( "JumpMana1 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
-		}
-	}
-
-	return bCanDoubleJump;
+	if ( !sv_jump_double_enabled.GetBool() )
+		return false;
+	if ( !m_pBlackMesaPlayer->m_JumpData.m_bCanDoubleJump )
+		return false;
+	float flManaCost = sv_double_jump_manacost.GetFloat();
+	if ( !dev_I_believe_I_can_FLY.GetBool() && m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana < flManaCost )
+		return false;
+	if ( m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump > 0 )
+		return false;
+	mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_jump_height_double.GetFloat() );
+	m_pBlackMesaPlayer->m_JumpData.m_bCanDoubleJump = false;
+	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
+	m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump = -99.0f;
+	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.DoubleJump" );
+	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana - flManaCost;
+	Msg( "JumpMana1 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
+	return true;
+#line 570
 }
 
 CBlackMesaGameMovement::CBlackMesaGameMovement()
@@ -567,7 +567,7 @@ CBlackMesaGameMovement::CBlackMesaGameMovement()
 
 float CBlackMesaGameMovement::CalcJumpSpeed( float flGroundFactor, float flHeight )
 {
-	return flGroundFactor * sqrt( 2 * flHeight * sv_gravity.GetFloat() );
+	return flGroundFactor * sqrt( 2 * sv_gravity.GetFloat() * flHeight );
 }
 
 void CBlackMesaGameMovement::PlayJumpSound( bool bLanding, float flVolume )

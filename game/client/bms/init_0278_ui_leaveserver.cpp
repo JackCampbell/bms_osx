@@ -6,6 +6,10 @@
 //=============================================================================//
 
 #include "cbase.h"
+#ifdef WIN32
+#undef _snprintf
+extern "C" int __cdecl _snprintf( char *, size_t, const char *, ... );
+#endif
 #include "bms_proxyui.h"
 #include "tier0/icommandline.h"
 #include "tier2/tier2.h"

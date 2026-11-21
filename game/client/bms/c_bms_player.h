@@ -117,7 +117,7 @@ public:
 	virtual surfacedata_t	*GetLadderSurface( const Vector &origin );
 	virtual const QAngle	&GetAnimEyeAngles( void );
 	virtual Activity		TranslateActivity( Activity baseAct, bool *pRequired = NULL );
-	virtual bool			FlashlightIsOn( void );
+	virtual int				FlashlightIsOn( void );
 	virtual bool			FlashlightTurnOn( bool bPlaySound = false );
 	virtual void			FlashlightTurnOff( bool bPlaySound = false );
 	virtual Vector			GetRagdollEyePosition( void );
@@ -160,7 +160,7 @@ public:
 	float					m_flSpawnTime;				// 0x1764
 	CNetworkVar( float, m_flLastTimeHitEnemyPlayer );	// 0x1768
 	CNetworkVar( bool, m_bIsSprinting );				// 0x176c
-	CNetworkHandle( C_BaseEntity, m_hLadder );			// 0x1770
+	CNetworkVar( EHANDLE, m_hLadder );					// 0x1770
 	CNetworkVar( bool, m_bSprintEnabled );				// 0x1774
 	bool					m_bIsWalking;				// 0x1775
 	LadderMove_t			m_LadderMove;				// 0x1778

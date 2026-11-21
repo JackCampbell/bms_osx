@@ -4,6 +4,7 @@
 //
 //=============================================================================//
 
+#include "KeyValues.h"
 #include "HybridButton.h"
 #include "FlyoutMenu.h"
 #include "BlackMesaBasePanel.h"
@@ -11,7 +12,6 @@
 #include "vgui/ISurface.h"
 #include "vgui/IVGui.h"
 #include "vgui/IScheme.h"
-#include "KeyValues.h"
 #include "fmtstr.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -20,28 +20,6 @@
 using namespace vgui;
 
 DECLARE_BUILD_FACTORY_DEFAULT_TEXT( HybridButton, HybridButton );
-
-template< class S >
-static FORCEINLINE void PostMessageToAllSiblingsOfType( vgui::Panel *pPanel, KeyValues *msg, float delaySeconds = 0.0f )
-{
-	Panel *parent = pPanel->GetParent();
-	if ( parent )
-	{
-		int nChildCount = parent->GetChildCount();
-		for ( int i = 0; i < nChildCount; ++i )
-		{
-			Panel *sibling = parent->GetChild( i );
-			if ( sibling == pPanel )
-				continue;
-			if ( dynamic_cast< S * >( sibling ) )
-			{
-				pPanel->PostMessage( sibling->GetVPanel(), msg->MakeCopy(), delaySeconds );
-			}
-		}
-	}
-
-	msg->deleteThis();
-}
 
 //=============================================================================
 void HybridButton::SetClosed()
@@ -96,13 +74,7 @@ void HybridButton::OnKeyCodePressed( KeyCode code )
 
 	if ( ( localCode == KEY_XBUTTON_A ) )
 	{
-		bool bEnabled = true;
 		if ( !IsEnabled() )
-		{
-			bEnabled = false;
-		}
-
-		if ( !bEnabled )
 		{
 			vgui::surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -130,7 +102,7 @@ void HybridButton::FireActionSignal( void )
 {
 	BaseClass::FireActionSignal();
 
-	::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	PostMessageToAllSiblingsOfType< HybridButton >( new KeyValues( "OnSiblingHybridButtonOpened" ) );
 }
 
 //=============================================================================
@@ -262,9 +234,9 @@ void HybridButton::SetOpen()
 {
 	if ( m_isOpen )
 		return;
-	m_isOpen = true;
 
-	::PostMessageToAllSiblingsOfType< HybridButton >( this, new KeyValues( "OnSiblingHybridButtonOpened" ) );
+	m_isOpen = true;
+	PostMessageToAllSiblingsOfType< HybridButton >( new KeyValues( "OnSiblingHybridButtonOpened" ) );
 }
 
 //=============================================================================
@@ -282,19 +254,20 @@ HybridButton::State HybridButton::GetCurrentState()
 //=============================================================================
 void HybridButton::Paint()
 {
-	bool bDrawText = true;
-	bool bDrawBlur = false;
 	bool bPulse = false;
-
+	bool bDrawBlur = false;
+	bool bDrawText = true;
 	State curState = GetCurrentState();
 	switch ( curState )
 	{
 	case Focus:
-		bDrawBlur = true;
 		bPulse = true;
+		bDrawBlur = true;
+		bDrawText = true;
 		break;
 	case Disabled:
 	case FocusDisabled:
+		bPulse = false;
 		bDrawBlur = true;
 		bDrawText = ( m_hTextBlurFont == 0 );
 		break;
@@ -302,15 +275,15 @@ void HybridButton::Paint()
 		break;
 	}
 
+	StateSettings_t &state = m_States[curState];
+
 	int wide = 0, tall = 0;
 	GetSize( wide, tall );
-
-	StateSettings_t &state = m_States[curState];
 
 	vgui::surface()->DrawSetColor( state.m_BgColor );
 	vgui::surface()->DrawFilledRect( 0, 0, wide, tall );
 
-	wchar_t szText[1024];
+	wchar_t szText[512];
 	GetText( szText, sizeof( szText ) );
 
 	if ( bDrawText )
@@ -323,7 +296,7 @@ void HybridButton::Paint()
 		Color blurColor = state.m_TextColor;
 		if ( bDrawText )
 		{
-			int alpha = 30;
+			unsigned char alpha = 30;
 			if ( bPulse )
 			{
 				alpha = 60 + sin( Plat_FloatTime() * 4.0 ) * 30.0;
@@ -341,60 +314,45 @@ void HybridButton::Paint()
 static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
-	if ( pValue && *pValue )
-		return atoi( pValue );
-	return nDefault;
+	return ( pValue && *pValue ) ? atoi( pValue ) : nDefault;
+}
+
+static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
+{
+	const char *pValue;
+	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
 }
 
 static inline const char *GetSchemeResourceString( vgui::IScheme *pScheme, const char *pName, const char *pDefault )
 {
 	const char *pValue = pScheme->GetResourceString( pName );
-	if ( pValue && *pValue )
-		return pValue;
-	return pDefault;
+	return ( pValue && *pValue ) ? pValue : pDefault;
 }
 
 static inline int GetAlignmentFromString( const char *pAlignment, int nDefault )
 {
 	if ( pAlignment && *pAlignment )
 	{
-		if ( !V_stricmp( pAlignment, "northwest" ) )
+		if ( !V_stricmp( "northwest", pAlignment ) )
 			return Label::a_northwest;
-		if ( !V_stricmp( pAlignment, "north" ) )
+		if ( !V_stricmp( "north", pAlignment ) )
 			return Label::a_north;
-		if ( !V_stricmp( pAlignment, "northeast" ) )
+		if ( !V_stricmp( "northeast", pAlignment ) )
 			return Label::a_northeast;
-		if ( !V_stricmp( pAlignment, "west" ) )
+		if ( !V_stricmp( "west", pAlignment ) )
 			return Label::a_west;
-		if ( !V_stricmp( pAlignment, "center" ) )
+		if ( !V_stricmp( "center", pAlignment ) )
 			return Label::a_center;
-		if ( !V_stricmp( pAlignment, "east" ) )
+		if ( !V_stricmp( "east", pAlignment ) )
 			return Label::a_east;
-		if ( !V_stricmp( pAlignment, "southwest" ) )
+		if ( !V_stricmp( "southwest", pAlignment ) )
 			return Label::a_southwest;
-		if ( !V_stricmp( pAlignment, "south" ) )
+		if ( !V_stricmp( "south", pAlignment ) )
 			return Label::a_south;
-		if ( !V_stricmp( pAlignment, "southeast" ) )
+		if ( !V_stricmp( "southeast", pAlignment ) )
 			return Label::a_southeast;
 	}
 	return nDefault;
-}
-
-static inline const char *GetStateName( int nState )
-{
-	switch ( nState )
-	{
-	case HybridButton::Disabled:
-		return "Disabled";
-	case HybridButton::Focus:
-		return "Focus";
-	case HybridButton::FocusDisabled:
-		return "FocusDisabled";
-	case HybridButton::Open:
-		return "Open";
-	default:
-		return "Enabled";
-	}
 }
 
 //=============================================================================
@@ -406,29 +364,29 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
 	if ( !pScheme )
 		return;
 
-	const char *pszStyleName;
+	const char *pszStyleName = "MainMenu";
 	const char *pStyle = pInResourceData->GetString( "Style", "" );
 	if ( !pStyle || !*pStyle )
 	{
 		m_nStyle = BUTTON_MAINMENU;
 		pszStyleName = "MainMenu";
 	}
-	else if ( !V_stricmp( pStyle, "Simple" ) )
+	else if ( !V_stricmp( "Simple", pStyle ) )
 	{
 		m_nStyle = BUTTON_SIMPLE;
 		pszStyleName = "Simple";
 	}
-	else if ( !V_stricmp( pStyle, "MainMenu" ) )
+	else if ( !V_stricmp( "MainMenu", pStyle ) )
 	{
 		m_nStyle = BUTTON_MAINMENU;
 		pszStyleName = "MainMenu";
 	}
-	else if ( !V_stricmp( pStyle, "Tab" ) )
+	else if ( !V_stricmp( "Tab", pStyle ) )
 	{
 		m_nStyle = BUTTON_TAB;
 		pszStyleName = "Tab";
 	}
-	else if ( !V_stricmp( pStyle, "DropDown" ) )
+	else if ( !V_stricmp( "DropDown", pStyle ) )
 	{
 		m_nStyle = BUTTON_DROPDOWN;
 		pszStyleName = "DropDown";
@@ -445,13 +403,28 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
 
 	for ( int i = 0; i < NUMSTATES; i++ )
 	{
-		const char *pszStateName = GetStateName( i );
+		const char *pszStateName = "Enabled";
+		switch ( i )
+		{
+		case Disabled:
+			pszStateName = "Disabled";
+			break;
+		case Focus:
+			pszStateName = "Focus";
+			break;
+		case FocusDisabled:
+			pszStateName = "FocusDisabled";
+			break;
+		case Open:
+			pszStateName = "Open";
+			break;
+		}
 		StateSettings_t &state = m_States[i];
 
 		state.m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
 		state.m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
-		state.m_nTextInsetX = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX ) );
-		state.m_nTextInsetY = vgui::scheme()->GetProportionalScaledValue( 0, GetSchemeResourceInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY ) );
+		state.m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
+		state.m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
 		state.m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
 	}
 
@@ -462,11 +435,11 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
 	const char *pActivationType = pInResourceData->GetString( "ActivationType", "" );
 	if ( pActivationType && *pActivationType )
 	{
-		if ( !V_stricmp( pActivationType, "PressAndRelease" ) )
+		if ( !V_stricmp( "PressAndRelease", pActivationType ) )
 			activationType = ACTIVATE_ONPRESSEDANDRELEASED;
-		else if ( !V_stricmp( pActivationType, "Press" ) )
+		else if ( !V_stricmp( "Press", pActivationType ) )
 			activationType = ACTIVATE_ONPRESSED;
-		else if ( !V_stricmp( pActivationType, "Release" ) )
+		else if ( !V_stricmp( "Release", pActivationType ) )
 			activationType = ACTIVATE_ONRELEASED;
 	}
 	SetButtonActivationType( activationType );

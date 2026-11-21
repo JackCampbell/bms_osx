@@ -56,7 +56,7 @@ const float HEADCRAB_UNBURROWED_FOV = 0.5f;
 
 #define HEADCRAB_IGNORE_WORLD_COLLISION_TIME 0.5
 
-const int HEADCRAB_MIN_JUMP_DIST = 48;
+const int HEADCRAB_MIN_JUMP_DIST = 28;
 const int HEADCRAB_MAX_JUMP_DIST = 256;
 
 #define HEADCRAB_BURROW_POINT_SEARCH_RADIUS 256.0
@@ -602,7 +602,8 @@ void CBaseHeadcrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bTh
 //-----------------------------------------------------------------------------
 void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event == AE_HEADCRAB_JUMPATTACK )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_HEADCRAB_JUMPATTACK )
 	{
 		// Ignore if we're in mid air
 		if ( m_bMidJump )
@@ -634,7 +635,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 	
-	if ( pEvent->event == AE_HEADCRAB_CEILING_DETACH )
+	if ( nEvent == AE_HEADCRAB_CEILING_DETACH )
 	{
 		SetMoveType( MOVETYPE_STEP );
 		RemoveFlag( FL_ONGROUND );
@@ -643,7 +644,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		SetAbsVelocity( Vector ( 0, 0, -128 ) );
 		return;
 	}
-	if ( pEvent->event == AE_HEADCRAB_JUMP_TELEGRAPH )
+	if ( nEvent == AE_HEADCRAB_JUMP_TELEGRAPH )
 	{
 		TelegraphSound();
 
@@ -660,7 +661,7 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_BURROW_IN )
+	if ( nEvent == AE_HEADCRAB_BURROW_IN )
 	{
 		EmitSound( "NPC_Headcrab.BurrowIn" );
 		CreateDust();
@@ -668,13 +669,13 @@ void CBaseHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_BURROW_IN_FINISH )
+	if ( nEvent == AE_HEADCRAB_BURROW_IN_FINISH )
 	{
 		SetBurrowed( true );
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_BURROW_OUT )
+	if ( nEvent == AE_HEADCRAB_BURROW_OUT )
 	{
 		Assert( m_bBurrowed );
 		if ( m_bBurrowed )
@@ -796,7 +797,18 @@ void CBaseHeadcrab::RunTask( const Task_t *pTask )
 					// delay attacking for a while so we don't just repeatedly leap
 					// at the enemy from a bad location.
 					m_bAttackFailed = false;
-					m_flNextAttack = gpGlobals->curtime + 1.2f;
+					if ( Classify() == CLASS_BABYCRAB )
+					{
+						m_flNextAttack = gpGlobals->curtime + 1.0f;
+					}
+					else
+					{
+						m_flNextAttack = gpGlobals->curtime + 1.2f;
+					}
+				}
+				else if ( Classify() == CLASS_BABYCRAB )
+				{
+					m_flNextAttack = gpGlobals->curtime + 2.5f;
 				}
 			}
 			break;
@@ -1912,7 +1924,7 @@ int CBaseHeadcrab::SelectSchedule( void )
 		return SCHED_HEADCRAB_BURROW_WAIT;
 	}
 
-	if( HasCondition( COND_HEADCRAB_IN_WATER ) )
+	if( HasCondition( COND_HEADCRAB_IN_WATER ) && Classify() != CLASS_BABYCRAB )
 	{
 		// No matter what, drown in water
 		return SCHED_HEADCRAB_DROWN;
@@ -2109,7 +2121,7 @@ void CBaseHeadcrab::ClearBurrowPoint( const Vector &origin )
 	UTIL_ScreenShake( origin, 1.0f, 80.0f, 1.0f, 256.0f, SHAKE_START );
 
 	//Iterate on all entities in the vicinity.
-	for ( CEntitySphereQuery sphere( origin, 128 ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	for ( CEntitySphereQuery sphere( origin, 128, 0, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		if ( pEntity->m_takedamage != DAMAGE_NO && pEntity->Classify() != CLASS_PLAYER && pEntity->VPhysicsGetObject() )
 		{
@@ -2349,7 +2361,7 @@ void CHeadcrab::Precache( void )
 void CHeadcrab::Spawn( void )
 {
 	Precache();
-	SetModel( "models/headcrabclassic.mdl" );
+	SetModel( "models/xenians/headcrab.mdl" );
 
 	BaseClass::Spawn();
 
@@ -2566,6 +2578,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		}
 
 		height += additionalHeight;
+		height = MIN( 20.0f, height );
 
 		// NOTE: This equation here is from vf^2 = vi^2 + 2*a*d
 		float speed = sqrt( 2 * gravity * height );
@@ -2597,7 +2610,7 @@ void CBabyCrab::JumpAttack( bool bRandomJump, const Vector &vecPos, bool bThrown
 		//
 		Vector forward, up;
 		AngleVectors( GetLocalAngles(), &forward, NULL, &up );
-		vecJumpVel = Vector( forward.x, forward.y, up.z ) * 350;
+		vecJumpVel = Vector( forward.x, forward.y, up.z * 0.25f ) * 350;
 	}
 
 	AttackSound();
@@ -2785,6 +2798,58 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_HEADCRAB_HOP_OFF_NPC:
+		{
+			CBaseEntity *ground = GetGroundEntity();
+			if( ground )
+			{
+				// If jumping off of a physics object that the player is holding, create a 
+				// solver to prevent the headcrab from colliding with that object for a 
+				// short time.
+				if( ground && ground->VPhysicsGetObject() )
+				{
+					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
+					{
+						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
+					}
+				}
+
+
+				Vector vecJumpDir; 
+
+				// Jump in some random direction. This way if the person I'm standing on is
+				// against a wall, I'll eventually get away.
+				
+				vecJumpDir.z = 0;
+				vecJumpDir.x = 0;
+				vecJumpDir.y = 0;
+				
+				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
+				{
+					vecJumpDir.x = random->RandomInt( -1, 1 ); 
+					vecJumpDir.y = random->RandomInt( -1, 1 );
+				}
+
+				vecJumpDir.NormalizeInPlace();
+
+				SetGroundEntity( NULL );
+				
+				if( HasHeadroom() )
+				{
+					// Bump up
+					MoveOrigin( Vector( 0, 0, 1 ) );
+				}
+				
+				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
+			}
+			else
+			{
+				// *shrug* I guess they're gone now. Or dead.
+				TaskComplete();
+			}
+		}
+		break;
+
 	case TASK_HEADCRAB_HOP_ASIDE:
 		{
 			Vector vecDir, vecForward, vecRight;
@@ -2875,58 +2940,6 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 		}
 		break;
 
-	case TASK_HEADCRAB_HOP_OFF_NPC:
-		{
-			CBaseEntity *ground = GetGroundEntity();
-			if( ground )
-			{
-				// If jumping off of a physics object that the player is holding, create a 
-				// solver to prevent the headcrab from colliding with that object for a 
-				// short time.
-				if( ground && ground->VPhysicsGetObject() )
-				{
-					if( ground->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD )
-					{
-						NPCPhysics_CreateSolver( this, ground, true, 0.5 );
-					}
-				}
-
-
-				Vector vecJumpDir; 
-
-				// Jump in some random direction. This way if the person I'm standing on is
-				// against a wall, I'll eventually get away.
-				
-				vecJumpDir.z = 0;
-				vecJumpDir.x = 0;
-				vecJumpDir.y = 0;
-				
-				while( vecJumpDir.x == 0 && vecJumpDir.y == 0 )
-				{
-					vecJumpDir.x = random->RandomInt( -1, 1 ); 
-					vecJumpDir.y = random->RandomInt( -1, 1 );
-				}
-
-				vecJumpDir.NormalizeInPlace();
-
-				SetGroundEntity( NULL );
-				
-				if( HasHeadroom() )
-				{
-					// Bump up
-					MoveOrigin( Vector( 0, 0, 1 ) );
-				}
-				
-				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
-			}
-			else
-			{
-				// *shrug* I guess they're gone now. Or dead.
-				TaskComplete();
-			}
-		}
-		break;
-
 	default:
 		{
 			BaseClass::StartTask( pTask );
@@ -3010,7 +3023,7 @@ int CBabyCrab::SelectSchedule( void )
 		return SCHED_HEADCRAB_BURROW_WAIT;
 	}
 
-	if( HasCondition( COND_HEADCRAB_IN_WATER ) )
+	if( HasCondition( COND_HEADCRAB_IN_WATER ) && Classify() != CLASS_BABYCRAB )
 	{
 		// No matter what, drown in water
 		return SCHED_HEADCRAB_DROWN;
@@ -3080,7 +3093,7 @@ int CBabyCrab::SelectSchedule( void )
 		}
 	}
 
-	int nSchedule = BaseClass::SelectSchedule();
+	int nSchedule = CAI_BaseNPC::SelectSchedule();
 	if ( nSchedule == SCHED_SMALL_FLINCH )
 	{
 		 m_flNextFlinchTime = gpGlobals->curtime + random->RandomFloat( 1, 3 );
@@ -3989,7 +4002,8 @@ void CBlackHeadcrab::JumpFlinch( const Vector *pvecDir )
 //-----------------------------------------------------------------------------
 void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 {
-	if ( pEvent->event == AE_POISONHEADCRAB_FOOTSTEP )
+	int nEvent = pEvent->Event();
+	if ( nEvent == AE_POISONHEADCRAB_FOOTSTEP )
 	{
 		bool walk = ( GetActivity() == ACT_WALK );   // ? 1.0 : 0.6; !!cgreen! old code had bug
 
@@ -4005,7 +4019,7 @@ void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_HEADCRAB_JUMP_TELEGRAPH )
+	if ( nEvent == AE_HEADCRAB_JUMP_TELEGRAPH )
 	{
 		EmitSound( "NPC_BlackHeadcrab.Telegraph" );
 
@@ -4022,7 +4036,7 @@ void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_POISONHEADCRAB_THREAT_SOUND )
+	if ( nEvent == AE_POISONHEADCRAB_THREAT_SOUND )
 	{
 		EmitSound( "NPC_BlackHeadcrab.Threat" );
 		EmitSound( "NPC_BlackHeadcrab.Alert" );
@@ -4030,7 +4044,7 @@ void CBlackHeadcrab::HandleAnimEvent( animevent_t *pEvent )
 		return;
 	}
 
-	if ( pEvent->event == AE_POISONHEADCRAB_FLINCH_HOP )
+	if ( nEvent == AE_POISONHEADCRAB_FLINCH_HOP )
 	{
 		//
 		// Hop in a random direction, then run and hide. If we're already running
@@ -4552,14 +4566,14 @@ AI_BEGIN_CUSTOM_NPC( npc_headcrab_poison, CBlackHeadcrab )
 AI_END_CUSTOM_NPC()
 
 
-AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
-AI_END_CUSTOM_NPC()
-
 AI_BEGIN_CUSTOM_NPC( npc_headcrab_fast, CFastHeadcrab )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE1 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE2 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE3 )
 	DECLARE_SQUADSLOT( SQUAD_SLOT_ENGAGE4 )
+AI_END_CUSTOM_NPC()
+
+AI_BEGIN_CUSTOM_NPC( npc_headcrab_baby, CBabyCrab )
 AI_END_CUSTOM_NPC()
 
 FORCEINLINE void CBaseHeadcrab::HeadcrabInitInline()

@@ -89,17 +89,21 @@ void CTriggerTeleport::Spawn( void )
 	m_hTarget = gEntList.FindEntityByName( NULL, m_target );
 
 	CBaseEntity *pTarget = m_hTarget;
-	if ( pTarget && g_pGameRules->IsMultiplayer() )
+	if ( pTarget )
 	{
-		if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
+			if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+			{
+				pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
 
-			const char *pszName = STRING( GetEntityName() );
-			const char *pszTargetName = STRING( pTarget->GetEntityName() );
-			Warning( "\"%s\" has trigger_teleport \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+				const char *pszName = STRING( GetEntityName() );
+				const char *pszTargetName = STRING( pTarget->GetEntityName() );
+				Warning( "\"%s\" has trigger_teleport \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+			}
 		}
 	}
+#line 103
 
 	if ( m_iLandmark != NULL_STRING )
 	{

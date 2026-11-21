@@ -3010,10 +3010,10 @@ CSaveRestoreData *SaveInit( int size )
 
 #if ( defined( CLIENT_DLL ) || defined( DISABLE_DEBUG_HISTORY ) )
 	if ( size <= 0 )
-		size = 2*1024*1024;		// Reserve 2048K for now, UNDONE: Shrink this after compressing strings
+		size = 8*1024*1024;		// Reserve 8192K for now, UNDONE: Shrink this after compressing strings
 #else
 	if ( size <= 0 )
-		size = 3*1024*1024;		// Reserve 3096K for now, UNDONE: Shrink this after compressing strings
+		size = 12*1024*1024;		// Reserve 12288K for now, UNDONE: Shrink this after compressing strings
 #endif
 
 	int numentities;

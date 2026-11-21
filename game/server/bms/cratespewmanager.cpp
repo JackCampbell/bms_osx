@@ -36,7 +36,7 @@ public:
 
 				for ( KeyValues *pProp = pCrate->GetFirstSubKey(); pProp; pProp = pProp->GetNextKey() )
 				{
-					const char *pszModel = pProp->GetString( NULL, "" );
+					const char *pszModel = pProp->GetString();
 					if ( pszModel && pszModel[0] )
 					{
 						V_strncpy( spew.m_szProps[spew.m_nNumProps], pszModel, MAX_PATH );

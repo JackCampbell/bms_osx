@@ -9,7 +9,9 @@
 #include "soundscape_system.h"
 #include "soundscape.h"
 #include "KeyValues.h"
+#include "vstdlib/IKeyValuesSystem.h"
 #include "filesystem.h"
+#line 13
 #include "game.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -60,6 +62,8 @@ extern ConVar soundscape_debug;
 void CSoundscapeSystem::AddSoundscapeFile( const char *filename )
 {
 	MEM_ALLOC_CREDIT();
+	KeyValuesSystem()->InvalidateCacheForFile( filename, "GAME" );
+#line 63
 	// Open the soundscape data file, and abort if we can't
 	KeyValues *pKeyValuesData = new KeyValues( filename );
 	if ( filesystem->LoadKeyValues( *pKeyValuesData, IFileSystem::TYPE_SOUNDSCAPE, filename, "GAME" ) )

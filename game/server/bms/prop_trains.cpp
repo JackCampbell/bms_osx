@@ -240,8 +240,12 @@ public:
 			m_pPointL->m_tColor.SetR( color.r() );
 			m_pPointL->m_tColor.SetG( color.g() );
 			m_pPointL->m_tColor.SetB( color.b() );
+#ifdef _MSC_VER
+			m_pPointL->m_bEnabled = true;
+#else
 			if ( !m_pPointL->m_bEnabled )
 				m_pPointL->m_bEnabled.GetForModify() = true;
+#endif
 		}
 	}
 
@@ -300,8 +304,12 @@ public:
 				m_pPointL->m_tColor.SetR( color.r() );
 				m_pPointL->m_tColor.SetG( color.g() );
 				m_pPointL->m_tColor.SetB( color.b() );
+#ifdef _MSC_VER
+				m_pPointL->m_bEnabled = true;
+#else
 				if ( !m_pPointL->m_bEnabled )
 					m_pPointL->m_bEnabled.GetForModify() = true;
+#endif
 			}
 		}
 		else if ( !g_pGameRules->IsMultiplayer() )
@@ -437,7 +445,7 @@ BEGIN_DATADESC( CBasePropTrain )
 	DEFINE_KEYFIELD( m_bTrainDisabled, FIELD_BOOLEAN, "bTrainDisabled" ),
 	DEFINE_FIELD( m_hNotificationLight, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_pPointL, FIELD_CLASSPTR ),
-	DEFINE_FUNCTION( TrainThink ),
+	DEFINE_THINKFUNC( TrainThink ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "ClearParent", InputClearParent ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainOFF", InputMesaTrainOFF ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputMesaTrainON", InputMesaTrainON ),

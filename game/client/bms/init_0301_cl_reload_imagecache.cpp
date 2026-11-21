@@ -32,24 +32,28 @@ public:
 	{
 		if ( nType == HUDIMAGE_WEAPON )
 		{
-			if ( nID == WEAPON_HEADCRAB || (unsigned)nID > WEAPON_ASSASSIN_GLOCK )
+			if ( nID == WEAPON_HEADCRAB )
+				return false;
+			if ( nID < 0 || nID >= WEAPON_MAX )
 				return false;
 		}
 		else if ( nType == HUDIMAGE_AMMO )
 		{
-			if ( (unsigned)( nID - 1 ) > 11 )
-				return false;
+			if ( nID >= 1 && nID <= 12 )
+				return true;
+			return false;
 		}
 		else if ( nType == HUDIMAGE_ITEM )
 		{
-			if ( nID == 26 || nID == 28 || (unsigned)nID >= ITEM_MAX )
+			if ( nID == 26 || nID == 28 )
+				return false;
+			if ( nID < 0 || nID >= ITEM_MAX )
 				return false;
 		}
 		else
 		{
 			return false;
 		}
-
 		return true;
 	}
 
@@ -95,15 +99,18 @@ public:
 	bool	*m_pExists[HUDIMAGE_TYPE_COUNT];
 };
 
-static CCommonHudImageCache g_HudImageCache;
+CCommonHudImageCache g_HudImageCache;
 
 CON_COMMAND_F( cl_reload_imagecache, "", FCVAR_CHEAT )
 {
 	for ( int i = 0; i < HUDIMAGE_TYPE_COUNT; i++ )
 	{
-		for ( int j = 0; j < s_nHudImageCount[i]; j++ )
+		int nCount = s_nHudImageCount[i];
+		int j = 0;
+		while ( j < nCount )
 		{
 			g_HudImageCache.CacheImage( i, j );
+			j++;
 		}
 	}
 }
@@ -154,7 +161,7 @@ void CCommonHudImageCache::CacheImage( int nType, int nID )
 	if ( !IsValidID( nType, nID ) )
 		return;
 
-	const char *pszName;
+	const char *pszName = NULL;
 	switch ( nType )
 	{
 	case HUDIMAGE_WEAPON:
@@ -163,9 +170,11 @@ void CCommonHudImageCache::CacheImage( int nType, int nID )
 	case HUDIMAGE_AMMO:
 		pszName = AmmoIDToAmmoName( nID );
 		break;
-	default:
+	case HUDIMAGE_ITEM:
 		pszName = ItemIDToClassname( nID );
 		break;
+	default:
+		return;
 	}
 
 	if ( !pszName || !pszName[0] )

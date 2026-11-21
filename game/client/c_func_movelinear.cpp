@@ -100,15 +100,12 @@ C_FuncMoveLinear *GetWaterAnalogEntity( C_BaseEntity *pEntity )
 {
 	IHandleEntity *pHandleEntity = NULL;
 	Vector vecEyePosition = pEntity->EyePosition();
-	if ( enginetrace->GetPointContents( vecEyePosition, CONTENTS_WATER, &pHandleEntity ) & CONTENTS_WATER )
+	if ( ( enginetrace->GetPointContents( vecEyePosition, CONTENTS_WATER, &pHandleEntity ) & CONTENTS_WATER ) && pHandleEntity )
 	{
-		if ( pHandleEntity )
+		C_BaseEntity *pWater = static_cast<IClientUnknown *>( pHandleEntity )->GetBaseEntity();
+		if ( V_strcmp( pWater->GetClassname(), "func_water_analog" ) )
 		{
-			C_BaseEntity *pWater = static_cast<IClientUnknown *>( pHandleEntity )->GetBaseEntity();
-			if ( V_strcmp( pWater->GetClassname(), "func_water_analog" ) )
-			{
-				return dynamic_cast<C_FuncMoveLinear *>( pWater );
-			}
+			return dynamic_cast<C_FuncMoveLinear *>( pWater );
 		}
 	}
 

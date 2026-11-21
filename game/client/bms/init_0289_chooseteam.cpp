@@ -26,8 +26,6 @@ enum
 
 extern IGameUIFuncs *gameuifuncs;
 
-bool ProxyUI_UseOldGameUI();
-
 void CBlackMesaTeamMenu::OnCommand( const char *command )
 {
 	bool bCancel = !V_stricmp( command, "vguicancel" );
@@ -77,7 +75,7 @@ static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
 
 static void ShowTeamMenu( bool bShowLoading )
 {
-	if ( !ProxyUI_UseOldGameUI() )
+	if ( !ProxyUI_IsOldGameUI() )
 	{
 		ProxyUI_RequestTeamSelection();
 		return;

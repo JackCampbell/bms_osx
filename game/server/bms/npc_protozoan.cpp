@@ -46,10 +46,10 @@ class CNPCXenProtozoan : public CAI_BaseFlyer
 
 public:
 	CNPCXenProtozoan()
+		: m_flSineOffsetForSpeed( 0 ),
+		  m_flNextIdleSound( 0 ),
+		  m_flNextCheckForSomethingInteresting( 0 )
 	{
-		m_flSineOffsetForSpeed = 0;
-		m_flNextIdleSound = 0;
-		m_flNextCheckForSomethingInteresting = 0;
 		m_hSomethingInteresting = NULL;
 	}
 
@@ -129,7 +129,8 @@ void CNPCXenProtozoan::Spawn( void )
 
 	NPCInit();
 
-	m_flNextIdleSound = gpGlobals->curtime + RandomFloat( 1.5f, 3.0f );
+	float flCurTime = gpGlobals->curtime;
+	m_flNextIdleSound = flCurTime + RandomFloat( 1.5f, 3.0f );
 	m_flSineOffsetForSpeed = RandomFloat( 0, M_PI_F * 2.0f );
 }
 
@@ -256,21 +257,23 @@ void CNPCXenProtozoan::GatherConditions( void )
 		for ( CEntitySphereQuery sphere( GetAbsOrigin(), 512.0f, 0, PARTITION_ENGINE_NON_STATIC_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
 			CBaseCombatCharacter *pCharacter = dynamic_cast<CBaseCombatCharacter *>( pEntity );
-			if ( !pCharacter )
-				continue;
-
-			hCharacters[nCharacters++] = pCharacter;
-			if ( pCharacter->IsPlayer() )
+			if ( pCharacter )
 			{
-				hPlayers[nPlayers++] = pCharacter;
+				hCharacters[nCharacters] = pCharacter;
+				nCharacters++;
+				if ( pCharacter->IsPlayer() )
+				{
+					hPlayers[nPlayers] = pCharacter;
+					nPlayers++;
+				}
 			}
 		}
 
-		if ( nPlayers && RandomFloat( 0, 1 ) < 0.75f )
+		if ( nPlayers > 0 && RandomFloat( 0, 1 ) < 0.75f )
 		{
 			m_hSomethingInteresting = hPlayers[RandomInt( 0, nPlayers - 1 )];
 		}
-		else if ( nCharacters )
+		else if ( nCharacters > 0 )
 		{
 			m_hSomethingInteresting = hCharacters[RandomInt( 0, nCharacters - 1 )];
 		}
@@ -294,24 +297,28 @@ void CNPCXenProtozoan::StartTask( const Task_t *pTask )
 		if ( !pInteresting )
 		{
 			TaskFail( FAIL_NO_GOAL );
-			return;
+			break;
 		}
-
-		AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
-		if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
+		else
 		{
-			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f, AIN_DEF_FLAGS, pInteresting );
-			if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+			AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
+			if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
 			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
+				AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
+				if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					break;
+				}
+				else
+				{
+					ClearCondition( COND_TASK_FAILED );
+				}
 			}
 
-			ClearCondition( COND_TASK_FAILED );
+			GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
+			TaskComplete();
 		}
-
-		GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
-		TaskComplete();
 	}
 	break;
 

@@ -1235,15 +1235,15 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 {
 	const char *pszParams = pFlare->m_pszParams;
 
-	int nLength = 0;
-	while ( pszParams[nLength] )
+	unsigned int nLength = 0;
+	while ( pszParams[nLength] != '\0' )
 	{
 		nLength++;
 		if ( nLength == 64 )
-			return false;
+			break;
 	}
 
-	if ( nLength == 0 )
+	if ( nLength == 0 || nLength == 64 )
 		return false;
 
 	char szTokens[5][16];
@@ -1251,7 +1251,7 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 	int nChar = 0;
 	bool bInToken = false;
 
-	for ( int i = 0; i < nLength; i++ )
+	for ( unsigned int i = 0; i < nLength; i++ )
 	{
 		char c = pszParams[i];
 		if ( c == ' ' )
@@ -1264,19 +1264,12 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		}
 		else
 		{
-			if ( bInToken )
-			{
-				if ( nTokens > 4 )
-					return false;
-				if ( nChar > 14 )
-					return false;
-			}
-			else
-			{
-				if ( nTokens > 4 )
-					return false;
+			if ( !bInToken )
 				nChar = 0;
-			}
+			if ( nTokens > 4 )
+				return false;
+			if ( nChar > 14 )
+				return false;
 
 			szTokens[nTokens][nChar] = c;
 			szTokens[nTokens][nChar + 1] = '\0';
@@ -1287,13 +1280,14 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 
 	if ( bInToken )
 		nTokens++;
-	else if ( nTokens == 0 )
+
+	if ( nTokens == 0 )
 		return false;
 
 	for ( int i = nTokens; i < 5; i++ )
 		szTokens[i][0] = '\0';
 
-	if ( !strcmp( szTokens[0], "CLA" ) || !strcmp( szTokens[0], "DISK" ) )
+	if ( !strcmp( "CLA", szTokens[0] ) || !strcmp( "DISK", szTokens[0] ) )
 	{
 		pFlare->m_nShape = LENSFLARE_SHAPE_CLA;
 		if ( nTokens != 4 && nTokens != 5 )
@@ -1303,11 +1297,36 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		pFlare->m_flParams[1] = atof( szTokens[2] );
 		pFlare->m_flParams[2] = atof( szTokens[3] );
 		pFlare->m_bRotate = false;
-		if ( nTokens == 5 && !strcmp( szTokens[4], "1" ) )
+		if ( nTokens == 5 && szTokens[4][0] == '1' && szTokens[4][1] == '\0' )
 			pFlare->m_bRotate = true;
 		return true;
 	}
-	else if ( !strcmp( szTokens[0], "DISKH" ) )
+	else if ( strcmp( "DISKH", szTokens[0] ) != 0 )
+	{
+		if ( !strcmp( "BOW", szTokens[0] ) )
+		{
+			if ( nTokens != 2 )
+				return false;
+
+			pFlare->m_nShape = LENSFLARE_SHAPE_BOW;
+			pFlare->m_flParams[0] = atof( szTokens[1] );
+			return true;
+		}
+		else if ( !strcmp( "RAY", szTokens[0] ) )
+		{
+			pFlare->m_nShape = LENSFLARE_SHAPE_RAY;
+			if ( nTokens != 3 )
+				return false;
+
+			pFlare->m_flParams[0] = atof( szTokens[1] );
+			pFlare->m_flParams[1] = atof( szTokens[2] );
+			return true;
+		}
+
+		pFlare->m_nShape = LENSFLARE_SHAPE_NONE;
+		return false;
+	}
+	else
 	{
 		pFlare->m_nShape = LENSFLARE_SHAPE_DISKH;
 		if ( nTokens != 5 )
@@ -1319,28 +1338,6 @@ bool C_Lensflare::ParseFlareParams( LensflareData_t *pFlare )
 		pFlare->m_flParam3 = atof( szTokens[4] );
 		return true;
 	}
-	else if ( !strcmp( szTokens[0], "BOW" ) )
-	{
-		if ( nTokens != 2 )
-			return false;
-
-		pFlare->m_nShape = LENSFLARE_SHAPE_BOW;
-		pFlare->m_flParams[0] = atof( szTokens[1] );
-		return true;
-	}
-	else if ( !strcmp( szTokens[0], "RAY" ) )
-	{
-		pFlare->m_nShape = LENSFLARE_SHAPE_RAY;
-		if ( nTokens != 3 )
-			return false;
-
-		pFlare->m_flParams[0] = atof( szTokens[1] );
-		pFlare->m_flParams[1] = atof( szTokens[2] );
-		return true;
-	}
-
-	pFlare->m_nShape = LENSFLARE_SHAPE_NONE;
-	return false;
 }
 
 void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, Vector2D &vecOut )
@@ -1352,17 +1349,27 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 	pRenderContext->GetMatrix( MATERIAL_PROJECTION, &matProj );
 	MatrixMultiply( matProj, matView, matViewProj );
 
-	Vector4D vecIn( vecWorld.x, vecWorld.y, vecWorld.z, 1.0f );
+	Vector4D vecIn;
+	vecIn.x = vecWorld.x;
+	vecIn.y = vecWorld.y;
+	vecIn.z = vecWorld.z;
+	vecIn.w = 1.0f;
 	Vector4D vecClip;
 	Vector4DMultiply( matViewProj, vecIn, vecClip );
 
-	vecOut.Init( vecScreen.x * 0.5f * ( vecClip.x / vecClip.w + 1.0f ), vecScreen.y - vecScreen.y * 0.5f * ( vecClip.y / vecClip.w + 1.0f ) );
+	float x = vecClip.x / vecClip.w;
+	float y = vecClip.y / vecClip.w;
+	vecOut = Vector2D( vecScreen.x * 0.5f * ( x + 1.0f ), vecScreen.y - vecScreen.y * 0.5f * ( y + 1.0f ) );
 }
 
 void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vector2D &vecPoint, Vector2D &vecOut )
 {
 	float s, c;
+#ifdef WIN32
+	SinCos( flAngle, &s, &c );
+#else
 	sincosf( flAngle, &s, &c );
+#endif
 
 	float dx = vecPoint.x - flCenterX;
 	float dy = vecPoint.y - flCenterY;
@@ -1387,27 +1394,32 @@ void C_Lensflare::DrawFlareQuad( IMaterial *pMaterial, int x, int y, int w, int 
 	pRenderContext->LoadIdentity();
 
 	pRenderContext->Bind( pMaterial );
-	IMesh *pMesh = pRenderContext->GetDynamicMesh( true );
-
 	CMeshBuilder meshBuilder;
+	IMesh *pMesh = pRenderContext->GetDynamicMesh( true );
 	meshBuilder.Begin( pMesh, MATERIAL_QUADS, 1 );
 
+	float flLeft = x - 0.5f;
 	float flRight = ( x + w ) - 0.5f;
+	float flTop = y - 0.5f;
+	float flBottom = ( y + h ) - 0.5f;
 
 	int vx, vy, vw, vh;
 	pRenderContext->GetViewport( vx, vy, vw, vh );
 
 	flRight = 2.0f * flRight / vw - 1.0f;
-	float flLeft = 2.0f * ( x - 0.5f ) / vw - 1.0f;
-	float flBottom = -2.0f * ( ( y + h ) - 0.5f ) / vh + 1.0f;
-	float flTop = -2.0f * ( y - 0.5f ) / vh + 1.0f;
-
-	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5f;
-	float flHeight = flTop - flBottom;
+	flLeft = 2.0f * flLeft / vw - 1.0f;
+	float flCenterX = flLeft + ( flRight - flLeft ) * 0.5;
+	flBottom = -2.0f * flBottom / vh + 1.0f;
+	flTop = -2.0f * flTop / vh + 1.0f;
 
 	for ( int i = 0; i < 4; i++ )
 	{
-		Vector2D vecPoint( ( i == 0 || i == 3 ) ? flLeft : flRight, ( i & 2 ) ? flBottom : flTop );
+		Vector2D vecPoint;
+		vecPoint.x = ( i == 0 || i == 3 ) ? flLeft : flRight;
+		if ( !( i & 2 ) )
+			vecPoint.y = flTop;
+		else
+			vecPoint.y = flBottom;
 		Vector2D vecRotated;
 		LensflareRotatePoint( flCenterX, flBottom, flAngle, vecPoint, vecRotated );
 
@@ -1450,11 +1462,13 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	float flHalfWidth = vecScreen.x * 0.5f;
 	float dy = flHalfHeight - vecFlare.y;
 	float dx = flHalfWidth - vecFlare.x;
-	float flQuarter = vecScreen.y * 0.25f;
+	float flX = flPos * dx + vecFlare.x;
+	float flPosDy = flPos * dy;
 	float flDist = sqrt( dx * dx + dy * dy );
+	float flQuarter = vecScreen.y * 0.25f;
 
-	float flIntensity = pFlare->m_vecIntensity.z;
-	float flSize = pFlare->m_vecSizes.z;
+	float flIntensity;
+	float flSize;
 	if ( flDist < flQuarter )
 	{
 		flIntensity = ( ( pFlare->m_vecIntensity.y - pFlare->m_vecIntensity.x ) / flQuarter ) * flDist + pFlare->m_vecIntensity.x;
@@ -1467,6 +1481,11 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 		flSlope = ( pFlare->m_vecSizes.z - pFlare->m_vecSizes.y ) / flQuarter;
 		flSize = ( pFlare->m_vecSizes.y - flQuarter * flSlope ) + flSlope * flDist;
 	}
+	else
+	{
+		flIntensity = pFlare->m_vecIntensity.z;
+		flSize = pFlare->m_vecSizes.z;
+	}
 
 	if ( flIntensity <= 0.0f )
 		flIntensity = 0.0f;
@@ -1474,12 +1493,12 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	unsigned char drawColor[4];
 	drawColor[3] = 255;
 
-	float flY = ( vecScreen.y - vecFlare.y ) - flPos * dy;
+	float flY = ( vecScreen.y - vecFlare.y ) - flPosDy;
 
 	flIntensity *= flBrightness;
-	float r = color.r * flIntensity;
-	float g = color.g * flIntensity;
-	float b = color.b * flIntensity;
+	float r = (float)(unsigned int)color.r * flIntensity;
+	float g = (float)(unsigned int)color.g * flIntensity;
+	float b = (float)(unsigned int)color.b * flIntensity;
 	if ( r >= 255.0f )
 		r = 255.0f;
 	if ( g >= 255.0f )
@@ -1490,56 +1509,58 @@ void C_Lensflare::DrawFlare( float flBrightness, Vector vecOrigin, LensflareData
 	drawColor[1] = (int)g;
 	drawColor[2] = (int)b;
 
-	float flAngle = 0.0f;
-	float flWidth, flHeight;
-	float y;
-
-	switch ( pFlare->m_nShape )
+	if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA || pFlare->m_nShape == LENSFLARE_SHAPE_RAY || pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
 	{
-	case LENSFLARE_SHAPE_CLA:
-		flWidth = pFlare->m_flParams[1] * vecScreen.y * 0.01f * flSize;
-		flHeight = pFlare->m_flParams[2] * vecScreen.y * 0.01f * flSize;
-		if ( pFlare->m_bRotate )
+		float flWidth = 0.0f;
+		float flHeight = 0.0f;
+		float flAngle = 0.0f;
+		float y;
+
+		if ( pFlare->m_nShape == LENSFLARE_SHAPE_CLA )
 		{
-			flAngle = atan2f( vecFlare.y - flHalfHeight, vecFlare.x - flHalfWidth );
-			if ( pFlare->m_flParams[0] < 0.0f )
-				flAngle += 1.5708f;
+			flWidth = pFlare->m_flParams[1] * vecScreen.y * 0.01f * flSize;
+			flHeight = pFlare->m_flParams[2] * vecScreen.y * 0.01f * flSize;
+			if ( pFlare->m_bRotate )
+			{
+				flAngle = atan2f( vecFlare.y - flHalfHeight, vecFlare.x - flHalfWidth );
+				if ( pFlare->m_flParams[0] < 0.0f )
+					flAngle += 1.5708f;
+				else
+					flAngle -= 1.5708f;
+				y = ( vecScreen.y - flY ) - flHeight;
+			}
 			else
-				flAngle -= 1.5708f;
-			y = ( vecScreen.y - flY ) - flHeight;
+			{
+				y = ( vecScreen.y - flY ) - flHeight * 0.5f;
+			}
+		}
+		else if ( pFlare->m_nShape == LENSFLARE_SHAPE_RAY )
+		{
+			flSize = vecScreen.y * 0.01f * flSize;
+			flWidth = pFlare->m_flParams[0] * flSize;
+			flHeight = pFlare->m_flParams[1] * flSize;
+			y = ( vecScreen.y - flY ) - flHeight * 0.5f;
+		}
+		else if ( pFlare->m_nShape == LENSFLARE_SHAPE_DISKH )
+		{
+			flSize = vecScreen.y * 0.01f * flSize;
+			flWidth = pFlare->m_flParams[1] * flSize;
+			flHeight = pFlare->m_flParams[2] * flSize;
+			y = vecFlare.y - vecScreen.y * pFlare->m_flParam3 * 0.01f;
 		}
 		else
 		{
 			y = ( vecScreen.y - flY ) - flHeight * 0.5f;
 		}
-		break;
 
-	case LENSFLARE_SHAPE_BOW:
-		flWidth = flDist * pFlare->m_flParams[0];
-		flHeight = flWidth;
-		flAngle = atan2f( vecFlare.y - flHalfHeight, vecFlare.x - flHalfWidth ) - 1.5708f;
-		y = ( vecScreen.y - flY ) - flWidth;
-		break;
-
-	case LENSFLARE_SHAPE_RAY:
-		flSize = vecScreen.y * 0.01f * flSize;
-		flWidth = pFlare->m_flParams[0] * flSize;
-		flHeight = flSize * pFlare->m_flParams[1];
-		y = ( vecScreen.y - flY ) - flHeight * 0.5f;
-		break;
-
-	case LENSFLARE_SHAPE_DISKH:
-		flSize = vecScreen.y * 0.01f * flSize;
-		flWidth = pFlare->m_flParams[1] * flSize;
-		flHeight = flSize * pFlare->m_flParams[2];
-		y = vecFlare.y - vecScreen.y * pFlare->m_flParam3 * 0.01f;
-		break;
-
-	default:
-		return;
+		DrawFlareQuad( pFlare->m_Material, (int)( flX - flWidth * 0.5f ), (int)y, (int)flWidth, (int)flHeight, drawColor, -flAngle );
 	}
-
-	DrawFlareQuad( pFlare->m_Material, (int)( ( flPos * dx + vecFlare.x ) - flWidth * 0.5f ), (int)y, (int)flWidth, (int)flHeight, drawColor, -flAngle );
+	else if ( pFlare->m_nShape == LENSFLARE_SHAPE_BOW )
+	{
+		float flWidth = flDist * pFlare->m_flParams[0];
+		float flAngle = atan2f( vecFlare.y - flHalfHeight, vecFlare.x - flHalfWidth ) - 1.5708f;
+		DrawFlareQuad( pFlare->m_Material, (int)( flX - flWidth * 0.5f ), (int)( ( vecScreen.y - flY ) - flWidth ), (int)flWidth, (int)flWidth, drawColor, -flAngle );
+	}
 }
 
 float C_Lensflare::GetFlareVisibility( CEngineSprite *pSprite, const Vector &vecOrigin )
@@ -1549,82 +1570,15 @@ float C_Lensflare::GetFlareVisibility( CEngineSprite *pSprite, const Vector &vec
 	return PixelVisibility_FractionVisible( params, &m_queryHandle );
 }
 
-FORCEINLINE void C_Lensflare::DrawLensflareSprite( IMatRenderContext *pRenderContext, const model_t *model, const Vector &origin, const Vector &vecCamera, C_BaseEntity *attachedto, int attachmentindex )
-{
-	CEngineSprite *psprite = ( CEngineSprite * )modelinfo->GetModelExtraData( model );
-	if ( !psprite )
-		return;
-
-	Vector effect_origin;
-	VectorCopy( origin, effect_origin );
-
-	// Use attachment point
-	if ( attachedto )
-	{
-		C_BaseEntity *ent = attachedto->GetBaseEntity();
-		if ( ent )
-		{
-			// don't draw viewmodel effects in reflections
-			if ( CurrentViewID() == VIEW_REFLECTION )
-			{
-				int group = ent->GetRenderGroup();
-				if ( group == RENDER_GROUP_VIEW_MODEL_TRANSLUCENT || group == RENDER_GROUP_VIEW_MODEL_OPAQUE )
-					return;
-			}
-			QAngle temp;
-			ent->GetAttachment( attachmentindex, effect_origin, temp );
-		}
-	}
-
-	float blend = render->GetBlend();
-	float flVisibility = GetFlareVisibility( psprite, effect_origin );
-	blend *= flVisibility;
-	render->SetBlend( blend );
-	if ( blend <= 0.0f )
-		return;
-
-	float flStyle = CNewRenderer::GetLightStyleValue( m_iFlareStyle );
-
-	int nUnusedWidth, nUnusedHeight;
-	pRenderContext->GetRenderTargetDimensions( nUnusedWidth, nUnusedHeight );
-
-	float flAttenuation;
-	if ( m_flFlareAttenuation <= 0.0001f )
-	{
-		flAttenuation = 1.0f;
-	}
-	else
-	{
-		flAttenuation = 1.0f - origin.DistTo( vecCamera ) / m_flFlareAttenuation;
-		if ( flAttenuation < 0.0f )
-			return;
-	}
-
-	int nWidth, nHeight;
-	pRenderContext->GetRenderTargetDimensions( nWidth, nHeight );
-	Vector2D vecScreen( nWidth, nHeight );
-
-	MaterialHeightClipMode_t nClipMode = pRenderContext->GetHeightClipMode();
-	pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
-
-	for ( int i = 0; i < m_Flares.Count(); i++ )
-	{
-		if ( m_Flares[i].m_bEnabled )
-			DrawFlare( flStyle * flVisibility * flAttenuation, origin, &m_Flares[i], vecScreen );
-	}
-
-	pRenderContext->SetHeightClipMode( nClipMode );
-}
-
 int C_Lensflare::DrawLensflare( int flags )
 {
 	VPROF_BUDGET( "CLensflare::DrawModel", VPROF_BUDGETGROUP_PARTICLE_RENDERING );
 
 	//See if we should draw
-	if ( !IsVisible() || ( m_bReadyToDraw == false ) )
+	if ( !IsVisible() || !m_bReadyToDraw || GetBlackMesaViewRender()->IsScopeZoomed() )
 		return 0;
 
-	if ( GetBlackMesaViewRender()->IsScopeZoomed() || !bms_lf_enabled.GetInt() )
+	if ( !bms_lf_enabled.GetBool() )
 		return 0;
 
 	if ( g_bRenderingScreenshot || !r_drawviewmodel.GetBool() )
@@ -1637,7 +1591,10 @@ int C_Lensflare::DrawLensflare( int flags )
 	}
 
 	//Must be a sprite
-	if ( modelinfo->GetModelType( GetModel() ) != mod_sprite || !m_bInitialized )
+	if ( modelinfo->GetModelType( GetModel() ) != mod_sprite )
+		return 0;
+
+	if ( !m_bInitialized )
 		return 0;
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -1654,6 +1611,7 @@ int C_Lensflare::DrawLensflare( int flags )
 	{
 		QAngle angles = GetAbsAngles();
 		angles.x = -angles.x;
+		angles.y = angles.z;
 		angles.z = 0;
 
 		Vector vecForward;
@@ -1668,7 +1626,75 @@ int C_Lensflare::DrawLensflare( int flags )
 		return 0;
 	}
 
-	DrawLensflareSprite( pRenderContext, GetModel(), vecOrigin, vecCamera, m_hAttachedToEntity, m_nAttachment );
+	float flVisibility;
+	{
+		const model_t *pModel = GetModel();
+		C_BaseEntity *pAttach = m_hAttachedToEntity.Get();
+		int nAttachment = m_nAttachment;
+		CEngineSprite *psprite = ( CEngineSprite * )modelinfo->GetModelExtraData( pModel );
+		if ( !psprite )
+			return 0;
+
+		Vector effect_origin;
+		VectorCopy( vecOrigin, effect_origin );
+
+		// Use attachment point
+		if ( pAttach )
+		{
+			C_BaseEntity *ent = pAttach->GetBaseEntity();
+			if ( ent )
+			{
+				// don't draw viewmodel effects in reflections
+				if ( CurrentViewID() == VIEW_REFLECTION )
+				{
+					int group = ent->GetRenderGroup();
+					if ( group == RENDER_GROUP_VIEW_MODEL_TRANSLUCENT || group == RENDER_GROUP_VIEW_MODEL_OPAQUE )
+						return 0;
+				}
+				QAngle temp;
+				ent->GetAttachment( nAttachment, effect_origin, temp );
+			}
+		}
+
+		float blend = render->GetBlend();
+		flVisibility = GetFlareVisibility( psprite, effect_origin );
+		blend *= flVisibility;
+		render->SetBlend( blend );
+		if ( blend <= 0.0f )
+			return 0;
+	}
+
+	float flStyle = CNewRenderer::GetLightStyleValue( m_iFlareStyle );
+
+	int nUnusedWidth, nUnusedHeight;
+	pRenderContext->GetRenderTargetDimensions( nUnusedWidth, nUnusedHeight );
+
+	float flDist = sqrt( vecOrigin.DistToSqr( vecCamera ) );
+
+	float flAttenuation = ( m_flFlareAttenuation > 0.0001f ) ? ( ( -1.0f / m_flFlareAttenuation ) * flDist + 1.0f ) : 1.0f;
+	if ( flAttenuation < 0.0f )
+	{
+		return 0;
+	}
+	else
+	{
+		int nWidth, nHeight;
+		pRenderContext->GetRenderTargetDimensions( nWidth, nHeight );
+		Vector2D vecScreen;
+		vecScreen.x = nWidth;
+		vecScreen.y = nHeight;
+
+		MaterialHeightClipMode_t nClipMode = pRenderContext->GetHeightClipMode();
+		pRenderContext->SetHeightClipMode( MATERIAL_HEIGHTCLIPMODE_DISABLE );
+
+		for ( int i = 0; i < m_Flares.Count(); i++ )
+		{
+			if ( m_Flares[i].m_bEnabled )
+				DrawFlare( flStyle * flVisibility * flAttenuation, vecOrigin, &m_Flares[i], vecScreen );
+		}
+
+		pRenderContext->SetHeightClipMode( nClipMode );
+	}
 
 	return 0;
 }

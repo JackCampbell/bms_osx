@@ -48,18 +48,16 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< CBaseAnimating > hGib, int 
 	if ( !UTIL_FindClientInPVS( hGib->edict() ) )
 		return true;
 
-	if ( g_pGameRules->IsMultiplayer() )
-		return false;
+	if ( !g_pGameRules->IsMultiplayer() )
+	{
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( pPlayer && !pPlayer->FInViewCone( hGib ) )
+			return !pPlayer->FInViewCone( hGib );
+	}
 
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if ( !pPlayer )
-		return true;
-
-	if ( pPlayer->FInViewCone( hGib ) )
-		return false;
-
-	return !pPlayer->FInViewCone( hGib );
+	return false;
 }
+#line 63
 
 void CBlackMesaGibManager::RemoveGib( CBaseAnimating *pGib, int iGibType )
 {

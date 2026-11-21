@@ -23,9 +23,11 @@
 #include "bone_setup.h"
 #include "iservervehicle.h"
 #include "collisionutils.h"
-#include "combine_mine.h"
 #include "explode.h"
 #include "modelentities.h"
+#include "bms_player.h"
+#include "props.h"
+#include "ai_behavior_follow.h"
 #include "particle_parse.h"
 #include "ammodef.h"
 #include "movevars_shared.h"
@@ -318,18 +320,7 @@ void CNPC_Barnacle::Spawn()
 		pPhys->SetMass(500);
 	}
 	InitBoneControllers();
-
-	float flLength;
-	TongueTouchEnt( &flLength );
-	SetAltitude( flLength );
-
-	Vector origin;
-	GetAttachment( "TongueEnd", origin );
-
-	float flTongueAdj = origin.z - GetAbsOrigin().z;
-	m_vecRoot = origin - Vector(0,0,flTongueAdj);
-	m_vecTip.Set( m_vecRoot.Get() - Vector(0,0,(float)m_flAltitude) );
-	CollisionProp()->MarkSurroundingBoundsDirty();
+	InitTonguePosition();
 
 	// set eye position
 	SetDefaultEyeOffset();
@@ -412,12 +403,17 @@ int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	CTakeDamageInfo info = inputInfo;
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( inputInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-			info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+		{
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
+		}
 		else
-			info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
+		{
+			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
+		}
 	}
 
 	if ( inputInfo.GetDamageType() & DMG_CLUB )
@@ -443,6 +439,27 @@ void CNPC_Barnacle::PlayerHasIlluminatedNPC( CBasePlayer *pPlayer, float flDot )
 	{
  		CSoundEnt::InsertSound( SOUND_MOVE_AWAY | SOUND_CONTEXT_ALLIES_ONLY, m_vecTip, 60.0f, FLASHLIGHT_NPC_CHECK_INTERVAL );
 	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Initialize tongue position when first spawned
+//-----------------------------------------------------------------------------
+inline void CNPC_Barnacle::InitTonguePosition( void )
+{
+	CBaseEntity *pTouchEnt;
+	float flLength;
+
+	pTouchEnt = TongueTouchEnt( &flLength );
+	SetAltitude( flLength );
+
+	Vector origin;
+
+	GetAttachment( "TongueEnd", origin );
+
+	float flTongueAdj = origin.z - GetAbsOrigin().z;
+	m_vecRoot = origin - Vector(0,0,flTongueAdj);
+	m_vecTip.Set( m_vecRoot.Get() - Vector(0,0,(float)m_flAltitude) );
+	CollisionProp()->MarkSurroundingBoundsDirty();
 }
 
 //-----------------------------------------------------------------------------
@@ -811,23 +828,22 @@ inline void CNPC_Barnacle::PullEnemyTorwardsMouth( bool bAdjustEnemyOrigin )
 
 	if ( bAdjustEnemyOrigin )
 	{
-		if ( m_flLastPull > 1.0 )
+		if ( m_flLastPull <= 1.0 )
 		{
-			if ( (pEnemy->GetAbsOrigin() - m_vLastEnemyPos).LengthSqr() < Square( m_flLastPull - 1.0 ) )
+			m_StuckTimer.Delay(dt);
+		}
+		else if ( pEnemy->GetAbsOrigin().DistToSqr( m_vLastEnemyPos ) < Square( m_flLastPull - 1.0 ) )
+		{
+			if ( m_StuckTimer.Expired() )
 			{
-				if ( m_StuckTimer.Expired() )
-				{
-					LostPrey( false );
-					return;
-				}
-			}
-			else
-			{
-				m_StuckTimer.Set(3.0);
+				LostPrey( false );
+				return;
 			}
 		}
 		else
-			m_StuckTimer.Delay(dt);
+		{
+			m_StuckTimer.Set(3.0);
+		}
 
 		m_vLastEnemyPos = pEnemy->GetAbsOrigin();
 		m_flLastPull = flPull;
@@ -1129,15 +1145,8 @@ inline void CNPC_Barnacle::LiftPhysicsObject( float flBiteZOffset )
 		// If we got a physics prop, wait until the thing has settled down
 		m_bLiftingPrey = false;
 
-		if ( hl2_episodic.GetBool() )
-		{
-			SetActivity( (Activity)ACT_BARNACLE_BITE_SMALL_THINGS );
-		}
-		else
-		{
-			// Start the bite animation. The anim event in it will finish the job.
-			SetActivity( (Activity)ACT_BARNACLE_TASTE_SPIT );
-		}
+		// Start the bite animation. The anim event in it will finish the job.
+		SetActivity( (Activity)ACT_BARNACLE_TASTE_SPIT );
 		
 		// if the object is a combatclass, send it a chomp interaction in case it wants to respond to that
 		// in some nonstandard way.
@@ -1258,18 +1267,17 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
 	//m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bip01 L Foot" );
 	if ( m_iGrabbedBoneIndex == -1 )
 	{
-		for ( int i = 0; i < ARRAYSIZE( m_sbzBoneList ); i++ )
+		for ( int i = 0; i < (int)ARRAYSIZE( m_sbzBoneList ); i++ )
 		{
 			m_iGrabbedBoneIndex = pAnimating->LookupBone( m_sbzBoneList[i] );
 			if ( m_iGrabbedBoneIndex != -1 )
 				break;
 		}
-	}
-
-	if ( m_iGrabbedBoneIndex == -1 )
-	{
-		// Just use the first bone
-		m_iGrabbedBoneIndex = 0;
+		if ( m_iGrabbedBoneIndex == -1 )
+		{
+			// Just use the first bone
+			m_iGrabbedBoneIndex = 0;
+		}
 	}
 
 	// Move the tip to the bone
@@ -1483,7 +1491,11 @@ You can use this stanza to try to counterplace the constraint on the player's he
 	// barnacle might let go if ragdoll is separated - so increase the separation checking a bit
 	constraint_groupparams_t params;
 	pRagdoll->pGroup->GetErrorParams( &params );
+#ifdef _MSC_VER
+	params.minErrorTicks = min( params.minErrorTicks, 5 );
+#else
 	params.minErrorTicks = MIN( params.minErrorTicks, 5 );
+#endif
 	pRagdoll->pGroup->SetErrorParams( params );
 
 	m_hRagdoll->SetOverlaySequence( ACT_GESTURE_BARNACLE_STRANGLE );
@@ -1547,15 +1559,15 @@ void CNPC_Barnacle::BitePrey( void )
 
 	// Kill the victim instantly
 	int iDamageType = DMG_SLASH;
-	float flDamage; 
+	int iDamage;
 	if ( !pVictim->IsPlayer() )
 	{
 		iDamageType |= DMG_ALWAYSGIB;
-		flDamage = pVictim->m_iHealth; 
+		iDamage = pVictim->m_iHealth;
 	}
 	else
 	{
-		flDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER; 
+		iDamage = BARNACLE_BITE_DAMAGE_TO_PLAYER;
 	}
 
 	if ( m_hRagdoll )
@@ -1568,7 +1580,7 @@ void CNPC_Barnacle::BitePrey( void )
 	pVictim->m_bForceServerRagdoll = false;
 
 	// DMG_CRUSH because we don't wan't to impart physics forces
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, flDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, iDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
 
 	m_cGibs = 3;
 
@@ -1822,20 +1834,20 @@ void CNPC_Barnacle::InputTongueTipUpdated( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 inline void CNPC_Barnacle::UpdateTongue( void )
 {
-	if ( m_hTongueTip == NULL )
-		return;
+	if ( m_hTongueTip != NULL )
+	{
+		// Set the spring's length to that of the tongue's extension
 
-	// Set the spring's length to that of the tongue's extension
+		// Compute the rest length of the tongue based on the spring. 
+		// This occurs when mg == kx or x = mg/k
+		float flRestStretch = (BARNACLE_TONGUE_TIP_MASS * sv_gravity.GetFloat()) / BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
 
-	// Compute the rest length of the tongue based on the spring. 
-	// This occurs when mg == kx or x = mg/k
-	float flRestStretch = (BARNACLE_TONGUE_TIP_MASS * sv_gravity.GetFloat()) / BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
+		// FIXME: HACK!!!! The code above doesn't quite make the tip end up in the right place.
+		// but it should. So, we're gonna hack it the rest of the way.
+		flRestStretch += 4;
 
-	// FIXME: HACK!!!! The code above doesn't quite make the tip end up in the right place.
-	// but it should. So, we're gonna hack it the rest of the way.
-	flRestStretch += 4;
-
-	m_hTongueTip->m_pSpring->SetSpringLength( m_flAltitude - flRestStretch );
+		m_hTongueTip->m_pSpring->SetSpringLength( m_flAltitude - flRestStretch );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -2017,7 +2029,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 		Vector vecVelocity;
 		AngularImpulse angVel;
 		pTipObject->GetVelocity( &vecVelocity, &angVel );
-		if ( vecVelocity.LengthSqr() < 1.0f )
+		if ( DotProduct( vecVelocity, vecVelocity ) < 1.0f )
 		{
 			// We may need to have a heavier spring constant until we settle
 			// to avoid strange looking rest conditions (when the tongue is really bent from
@@ -2028,7 +2040,7 @@ void CNPC_Barnacle::WaitTillDead ( void )
 				float flSign = ( flDist > goalAltitude ) ? -1.0f : 1.0f;
 				SetAltitude( m_flAltitude + flSign );
 			}
-			else if ( vecVelocity.LengthSqr() < 0.01f )
+			else if ( vecVelocity.x * vecVelocity.x + vecVelocity.z * vecVelocity.z + vecVelocity.y * vecVelocity.y < 0.01f )
 			{
 				bTongueInPosition = ( fabs(flDist - goalAltitude) <= 1.0f );
 			}
@@ -2367,15 +2379,6 @@ int CBarnacleTongueTip::UpdateTransmitState( void )
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
-void CBarnacleTongueTip::Precache( void )
-{
-	BaseClass::Precache();
-}
-
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
 void CBarnacleTongueTip::UpdateOnRemove( )
 {
 	if ( m_pSpring )
@@ -2421,7 +2424,7 @@ inline bool CBarnacleTongueTip::CreateSpring( CBaseAnimating *pTongueRoot )
 	springparams_t spring;
 	spring.constant = BARNACLE_TONGUE_SPRING_CONSTANT_HANGING;
 	spring.damping = BARNACLE_TONGUE_SPRING_DAMPING;
-	spring.naturalLength = (GetAbsOrigin() - pTongueRoot->GetAbsOrigin()).Length();
+	spring.naturalLength = GetAbsOrigin().DistTo( pTongueRoot->GetAbsOrigin() );
 	spring.relativeDamping = 10;
 	spring.startPosition = GetAbsOrigin();
 	spring.endPosition = pTongueRoot->GetAbsOrigin();

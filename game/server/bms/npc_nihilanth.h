@@ -224,7 +224,8 @@ struct NIHIParams_t
 // One kind of prop the Nihilanth teleports in
 struct NIHI_TELEPROP_PROP_VARIANT_t
 {
-	~NIHI_TELEPROP_PROP_VARIANT_t() {}
+	NIHI_TELEPROP_PROP_VARIANT_t() {}
+	NIHI_TELEPROP_PROP_VARIANT_t( const NIHI_TELEPROP_PROP_VARIANT_t &src ) { fWeight = src.fWeight; iszModel = src.iszModel; iszPortalModel = src.iszPortalModel; fPortalScale = src.fPortalScale; }
 
 	float		fWeight;
 	string_t	iszModel;
@@ -234,6 +235,9 @@ struct NIHI_TELEPROP_PROP_VARIANT_t
 
 struct NIHI_TELEPROP_SPAWN_t
 {
+	NIHI_TELEPROP_SPAWN_t() {}
+	NIHI_TELEPROP_SPAWN_t( const NIHI_TELEPROP_SPAWN_t &src ) { vecPos = src.vecPos; variant = src.variant; fForceScale = src.fForceScale; }
+
 	Vector		vecPos;
 	float		fForceScale;
 	NIHI_TELEPROP_PROP_VARIANT_t variant;
@@ -514,14 +518,25 @@ public:
 
 public:
 	NIHI_TELEPROP_DATA_t m_TelePropData;
-	CUtlVectorFixed<NIHI_SUMMON_NPC_TYPE_t, 5> m_listSummonTypes;
-	CUtlVectorFixed<Vector, 1024> m_listSummonNodes;
-	CUtlVectorFixed<Vector, 1024> m_listSummonNodesAir;
-	float	m_fSummonNextSpawnTime;
-	float	m_fSummonTimeBetweenSpawns;
-	int		m_nSummonPerSpawn;
-	int		m_nSummonSpawnSteps;
-	CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
+	struct NIHI_SUMMON_DATA_t
+	{
+		CUtlVectorFixed<NIHI_SUMMON_NPC_TYPE_t, 5> m_listSummonTypes;
+		CUtlVectorFixed<Vector, 1024> m_listSummonNodes;
+		CUtlVectorFixed<Vector, 1024> m_listSummonNodesAir;
+		float	m_fSummonNextSpawnTime;
+		float	m_fSummonTimeBetweenSpawns;
+		int		m_nSummonPerSpawn;
+		int		m_nSummonSpawnSteps;
+		CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
+
+		NIHI_SUMMON_DATA_t()
+		{
+			m_fSummonNextSpawnTime = 0.0f;
+			m_fSummonTimeBetweenSpawns = 0.0f;
+			m_nSummonPerSpawn = 0;
+			m_nSummonSpawnSteps = 0;
+		}
+	} m_SummonData;
 	int		m_nSummonQueued;
 	int		m_nSummonMaxBeforeNextAttack;
 	float	m_fSummonTimeDelayToIgnoreNPCCount;

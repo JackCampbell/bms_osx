@@ -21,7 +21,10 @@ public:
 		if ( pOther->GetFlags() & FL_GRENADE )
 			return true;
 
-		return FClassnameIs( pOther, "physics_prop_ragdoll" ) || FClassnameIs( pOther, "prop_ragdoll" );
+		if ( FClassnameIs( pOther, "physics_prop_ragdoll" ) || FClassnameIs( pOther, "prop_ragdoll" ) )
+			return true;
+
+		return false;
 	}
 };
 

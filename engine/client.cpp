@@ -50,6 +50,8 @@
 
 #include "tier0/platform.h"
 #include "tier0/systeminformation.h"
+#include "cl_sessionmanager.h"
+#line 54
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -214,6 +216,7 @@ void CClientState::SendClientInfo( void )
 #endif // defined( REPLAY_ENABLED )
 #endif // defined( _DEBUG ) || defined( STAGING_ONLY )
 	m_NetChannel->SendNetMsg( info );
+	CClientSessionManager::GetSingleton()->SendToServer( true );
 }
 
 void CClientState::SendServerCmdKeyValues( KeyValues *pKeyValues )
@@ -1436,6 +1439,17 @@ void CClientState::StartUpdatingSteamResources()
 //-----------------------------------------------------------------------------
 // Purpose: checks to see if we're done updating files
 //-----------------------------------------------------------------------------
+static bool ShouldShowSteamResourceProgress()
+{
+	if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
+	{
+		DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
+		return false;
+	}
+	return true;
+}
+
+#line 1442
 void CClientState::CheckUpdatingSteamResources()
 {
 	if ( IsX360() )
@@ -1464,11 +1478,7 @@ void CClientState::CheckUpdatingSteamResources()
 		case IServerGameDLL::ePrepareLevelResources_InProgress:
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
-				{
-					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
-				}
-				else
+				if ( ShouldShowSteamResourceProgress() )
 				{
 					// make sure the loading dialog is up
 					EngineVGui()->StartCustomProgress();
@@ -1575,11 +1585,7 @@ void CClientState::CheckUpdatingSteamResources()
 		{
 			if (!m_bShownSteamResourceUpdateProgress)
 			{
-				if ( sv.IsActive() && !EngineVGui()->IsGameUIVisible() )
-				{
-					DevMsg( "Waiting for level resources: keeping the loading plaque\n" );
-				}
-				else
+				if ( ShouldShowSteamResourceProgress() )
 				{
 					// make sure the loading dialog is up
 					EngineVGui()->StartCustomProgress();
@@ -1842,14 +1848,10 @@ void CClientState::FinishSignonState_New()
 	//
 	// This is pretty janky, but doesn't really have any cost (and even makes our one-frozen-frame load screen slightly
 	// less likely to trigger OS "not responding" warnings)
-	extern void V_RenderVGuiOnly();
-	V_RenderVGuiOnly();
-
 	// Before we do anything with the whitelist, make sure we have the proper map pack mounted
 	// this will load the .bsp by setting the world model the string list at the hardcoded index 1.
 	cl.SetModel( 1 );
-
-	V_RenderVGuiOnly();
+#line 1853
 
 	// Check for a new whitelist. It's good to do it early in the connection process here because if we wait until later,
 	// the client may have loaded some files w/o the proper whitelist restrictions and we'd have to reload them.

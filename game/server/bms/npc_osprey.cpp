@@ -49,6 +49,8 @@ class CGruntList
 public:
 	DECLARE_SIMPLE_DATADESC();
 
+	CGruntList() : sTemplateData( NULL_STRING ), sTemplateName( NULL_STRING ) {}
+
 	CHandle<CAI_BaseNPC>	Entity;
 	string_t	sTemplateData;
 	string_t	sTemplateName;
@@ -277,11 +279,14 @@ void CNPC_Osprey::Precache()
 
 	PropBreakablePrecacheAll( MAKE_STRING( OSPREY_MODEL ) );
 
-	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
+	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
 	{
-		if ( m_GruntRoster[i].sTemplateName != NULL_STRING && m_GruntRoster[i].sTemplateData == NULL_STRING )
+		if ( m_GruntRoster[i].sTemplateName != NULL_STRING )
 		{
-			m_GruntRoster[i].sTemplateData = Templates_FindByTargetName( STRING( m_GruntRoster[i].sTemplateName ) );
+			if ( m_GruntRoster[i].sTemplateData == NULL_STRING )
+			{
+				m_GruntRoster[i].sTemplateData = Templates_FindByTargetName( STRING( m_GruntRoster[i].sTemplateName ) );
+			}
 		}
 	}
 
@@ -373,7 +378,7 @@ void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
 		}
 	}
 
-	m_GruntRoster.RemoveAll();
+	m_GruntRoster.Purge();
 }
 
 //-----------------------------------------------------------------------------
@@ -403,7 +408,8 @@ void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
 		return;
 	}
 
-	vecAccel = ( vecIdeal - GetAbsVelocity() ) * 2.0f;
+	VectorSubtract( vecIdeal, GetAbsVelocity(), vecAccel );
+	vecAccel *= 2.0f;
 }
 
 //-----------------------------------------------------------------------------
@@ -482,8 +488,8 @@ void CNPC_Osprey::SetPoses( const float &flInterval )
 	float flRoll = SimpleSplineRemapVal( GetLocalAngularVelocity().z, -25, 25, 10, -10 );
 	float flClimb = SimpleSplineRemapVal( GetAbsVelocity().z, -50, 50, 15, -15 );
 
-	float flWingFlapR = RemapVal( flRoll + flClimb + 25.0f + OspreySinWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
-	float flWingFlapL = RemapVal( flClimb + 25.0f - flRoll + OspreyCosWave( 4.0f, 1.5f ), 0, 50, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
+	float flWingFlapR = RemapVal( flRoll + flClimb + OspreySinWave( 4.0f, 1.5f ), -25, 25, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapR ) * 0.4f;
+	float flWingFlapL = RemapVal( flClimb - flRoll + OspreyCosWave( 4.0f, 1.5f ), -25, 25, -15, 15 ) * 0.6f + GetPoseParameter( m_poseWingFlapL ) * 0.4f;
 	SetPoseParameter( m_poseWingFlapR, flWingFlapR );
 	SetPoseParameter( m_poseWingFlapL, flWingFlapL );
 
@@ -546,7 +552,7 @@ void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vect
 
 	if ( GetCurrentTarget() )
 	{
-		vecYawDir = GetCurrentTarget()->GetAbsOrigin() - GetAbsOrigin();
+		VectorSubtract( GetCurrentTarget()->GetAbsOrigin(), GetAbsOrigin(), vecYawDir );
 	}
 	else
 	{
@@ -659,7 +665,7 @@ void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
 	TaskFail( "Dead" );
 	m_iOspreyState = OSPREY_STATE_DEAD;
 
-	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
+	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
 	{
 		if ( m_GruntRoster[i].Entity && m_GruntRoster[i].Entity->IsAlive() && !( m_GruntRoster[i].Entity->GetFlags() & FL_ONGROUND ) )
 		{

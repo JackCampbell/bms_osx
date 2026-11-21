@@ -31,10 +31,10 @@ public:
 		Precache();
 		BaseClass::Spawn();
 
-		if ( HasSpawnFlags( SF_PARTICLETESLA_NORMALIZE ) )
+		if ( m_spawnflags & SF_PARTICLETESLA_NORMALIZE )
 		{
-			VectorNormalize( m_vMins );
-			VectorNormalize( m_vMaxs );
+			m_vMins.NormalizeInPlace();
+			m_vMaxs.NormalizeInPlace();
 		}
 	}
 

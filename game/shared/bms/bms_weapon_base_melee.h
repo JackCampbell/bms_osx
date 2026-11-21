@@ -21,7 +21,10 @@ class CBlackMesaBaseWeaponMelee : public CBlackMesaBaseWeapon
 public:
 	DECLARE_CLASS( CBlackMesaBaseWeaponMelee, CBlackMesaBaseWeapon );
 	DECLARE_NETWORKCLASS();
+#ifndef CLIENT_DLL
 	DECLARE_PREDICTABLE();
+#endif
+#line 25
 
 	CBlackMesaBaseWeaponMelee();
 

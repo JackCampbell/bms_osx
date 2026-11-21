@@ -10,6 +10,7 @@
 #include "baseclientrendertargets.h"						// header	
 #include "materialsystem/imaterialsystemhardwareconfig.h"	// Hardware config checks
 #include "tier0/icommandline.h"
+#include "c_env_cascade_light.h"
 
 ITexture* CBaseClientRenderTargets::CreateWaterReflectionTexture( IMaterialSystem* pMaterialSystem, int iSize )
 {
@@ -38,11 +39,22 @@ ITexture* CBaseClientRenderTargets::CreateCameraTexture( IMaterialSystem* pMater
 {
 	return pMaterialSystem->CreateNamedRenderTargetTextureEx2(
 		"_rt_Camera",
-		iSize, iSize, RT_SIZE_DEFAULT,
+		iSize, iSize, RT_SIZE_PICMIP,
 		pMaterialSystem->GetBackBufferFormat(),
 		MATERIAL_RT_DEPTH_SHARED, 
 		0,
-		CREATERENDERTARGETFLAGS_HDR );
+		CREATERENDERTARGETFLAGS_HDR | CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE );
+}
+
+ITexture* CBaseClientRenderTargets::CreateCameraPointCamTexture( IMaterialSystem* pMaterialSystem, int iSize )
+{
+	return pMaterialSystem->CreateNamedRenderTargetTextureEx2(
+		"_rt_CameraPointCam",
+		iSize, iSize, RT_SIZE_PICMIP,
+		pMaterialSystem->GetBackBufferFormat(),
+		MATERIAL_RT_DEPTH_SHARED, 
+		0,
+		CREATERENDERTARGETFLAGS_HDR | CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE );
 }
 
 //-----------------------------------------------------------------------------
@@ -54,12 +66,22 @@ ITexture* CBaseClientRenderTargets::CreateCameraTexture( IMaterialSystem* pMater
 //-----------------------------------------------------------------------------
 void CBaseClientRenderTargets::InitClientRenderTargets( IMaterialSystem* pMaterialSystem, IMaterialSystemHardwareConfig* pHardwareConfig, int iWaterTextureSize, int iCameraTextureSize )
 {
+	IMaterialSystem *pOldMaterials = materials;
+	materials = pMaterialSystem;
+	g_pMaterialSystem = pMaterialSystem;
+	g_pMaterialSystemHardwareConfig = pHardwareConfig;
+
 	// Water effects
 	m_WaterReflectionTexture.Init( CreateWaterReflectionTexture( pMaterialSystem, iWaterTextureSize ) );
 	m_WaterRefractionTexture.Init( CreateWaterRefractionTexture( pMaterialSystem, iWaterTextureSize ) );
 
 	// Monitors
 	m_CameraTexture.Init( CreateCameraTexture( pMaterialSystem, iCameraTextureSize ) );
+	m_UITexture.Init( CreateCameraPointCamTexture( pMaterialSystem, iCameraTextureSize ) );
+
+	g_CascadeLightManager.InitRenderTargets();
+
+	materials = pOldMaterials;
 }
 
 //-----------------------------------------------------------------------------
@@ -75,4 +97,6 @@ void CBaseClientRenderTargets::ShutdownClientRenderTargets()
 
 	// Monitors
 	m_CameraTexture.Shutdown();
+
+	g_CascadeLightManager.ShutdownRenderTargets();
 }

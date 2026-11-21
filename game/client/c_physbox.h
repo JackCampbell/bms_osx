@@ -18,10 +18,23 @@
 #include "c_baseentity.h"
 
 
-class C_PhysBox : public C_BaseEntity
+class C_Breakable : public C_BaseEntity
 {
 public:
-	DECLARE_CLASS( C_PhysBox, C_BaseEntity );
+	DECLARE_CLASS( C_Breakable, C_BaseEntity );
+	DECLARE_CLIENTCLASS();
+
+	virtual void OnDataChanged( DataUpdateType_t type )
+	{
+		BaseClass::OnDataChanged( type );
+		VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
+	}
+};
+
+class C_PhysBox : public C_Breakable
+{
+public:
+	DECLARE_CLASS( C_PhysBox, C_Breakable );
 	DECLARE_CLIENTCLASS();
 
 					C_PhysBox();

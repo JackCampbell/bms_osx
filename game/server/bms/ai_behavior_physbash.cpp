@@ -53,7 +53,8 @@ void CAI_PhysicsBashBehavior::HandleAnimEvent( animevent_t *pEvent )
 			{
 				PhysicsImpactSound( pEnemy, pPhysObj, CHAN_BODY, pPhysObj->GetMaterialIndex(), physprops->GetSurfaceIndex( "flesh" ), 0.5, 800 );
 
-				Vector vecDir = pEnemy->WorldSpaceCenter() - m_hPhysicsObj->WorldSpaceCenter();
+				Vector vecObjPos = m_hPhysicsObj->WorldSpaceCenter();
+				Vector vecDir = pEnemy->WorldSpaceCenter() - vecObjPos;
 				VectorNormalize( vecDir );
 
 				Vector vecForce = vecDir * 250000.0f + Vector( 0, 0, 20000 );
@@ -94,10 +95,9 @@ bool CAI_PhysicsBashBehavior::FoundBlockingOject( void )
 	m_hPhysicsObj = NULL;
 
 	Vector vecDir = GetEnemy()->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
-	float flWidth = GetOuter()->WorldAlignSize().x * 0.5;
-	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * flWidth );
+	Vector vecTargetPos = GetEnemy()->GetAbsOrigin() - ( vecDir * GetOuter()->WorldAlignSize().x * 0.5f );
 
 	AIMoveTrace_t moveTrace;
 	GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecTargetPos, MASK_SOLID, GetEnemy(), &moveTrace );
@@ -179,24 +179,26 @@ Activity CAI_PhysicsBashBehavior::GetSwatActivity( void )
 	AngleVectors( GetOuter()->GetLocalAngles(), NULL, &vecRight, NULL );
 
 	Vector vecDir = m_hPhysicsObj->GetLocalOrigin() - GetOuter()->GetLocalOrigin();
-	vecRight.z = 0;
 	VectorNormalize( vecDir );
+	vecRight.z = 0;
 
 	float flDot = DotProduct( vecDir, vecRight );
 	float flHeight = GetOuter()->WorldSpaceCenter().z - m_hPhysicsObj->WorldSpaceCenter().z;
 
-	if ( flDot < 0 )
+	if ( flDot >= 0.0f )
 	{
-		if ( flHeight >= 0 )
-			return ACT_SWATLEFTLOW;
+		if ( flHeight < 0.0f )
+			return ACT_SWATRIGHTMID;
 
-		return ACT_SWATLEFTMID;
-	}
-
-	if ( flHeight >= 0 )
 		return ACT_SWATRIGHTLOW;
+	}
+	else
+	{
+		if ( flHeight < 0.0f )
+			return ACT_SWATLEFTMID;
 
-	return ACT_SWATRIGHTMID;
+		return ACT_SWATLEFTLOW;
+	}
 }
 
 //-----------------------------------------------------------------------------

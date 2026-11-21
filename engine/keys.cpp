@@ -383,6 +383,63 @@ const char *Key_NameForBinding( const char *pBinding )
 	return NULL;
 }
 
+void Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )
+{
+	if ( !pszOut || nOutLen <= 0 )
+		return;
+
+	pszOut[0] = '\0';
+	if ( !pBinding || !pBinding[0] )
+		return;
+
+	const char *pBind = pBinding;
+	if ( pBinding[0] == '+' )
+	{
+		++pBind;
+	}
+
+	for ( int i = 0; i < BUTTON_CODE_LAST; i++ )
+	{
+		const char *pKeyBind = s_pKeyInfo[i].m_pKeyBinding;
+		if ( pKeyBind )
+		{
+			char c = pKeyBind[0];
+			if ( c )
+			{
+				if ( c == '+' )
+				{
+					++pKeyBind;
+				}
+				if ( Q_strcasecmp( pKeyBind, pBind ) )
+				{
+					const char *pKeyName = g_pInputSystem->ButtonCodeToString( (ButtonCode_t)i );
+					if ( pKeyName && pKeyName[0] )
+					{
+						if ( pszOut[0] )
+						{
+							Q_strncat( pszOut, " ", nOutLen, COPY_ALL_CHARACTERS );
+						}
+						Q_strncat( pszOut, pKeyName, nOutLen, COPY_ALL_CHARACTERS );
+					}
+				}
+			}
+		}
+	}
+
+	if ( !pszOut[0] )
+	{
+		if ( !Q_stricmp( pBind, "duck" ) )
+		{
+			Key_LookupBindingList( "toggle_duck", pszOut, nOutLen );
+		}
+		else if ( !Q_stricmp( pBind, "zoom" ) )
+		{
+			Key_LookupBindingList( "toggle_zoom", pszOut, nOutLen );
+		}
+	}
+}
+#line 386
+
 /*
 ============
 Key_NameForBinding
@@ -411,6 +468,36 @@ const char *Key_NameForBindingExact( const char *pBinding )
 
 	return NULL;
 }
+
+void Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )
+{
+	if ( !pszOut || nOutLen <= 0 )
+		return;
+
+	pszOut[0] = '\0';
+	if ( !pBinding || !pBinding[0] )
+		return;
+
+	for ( int i = 0; i < BUTTON_CODE_LAST; i++ )
+	{
+		if ( s_pKeyInfo[i].m_pKeyBinding && *s_pKeyInfo[i].m_pKeyBinding )
+		{
+			if ( Q_strcasecmp( s_pKeyInfo[i].m_pKeyBinding, pBinding ) )
+			{
+				const char *pKeyName = g_pInputSystem->ButtonCodeToString( (ButtonCode_t)i );
+				if ( pKeyName && pKeyName[0] )
+				{
+					if ( pszOut[0] )
+					{
+						Q_strncat( pszOut, " ", nOutLen, COPY_ALL_CHARACTERS );
+					}
+					Q_strncat( pszOut, pKeyName, nOutLen, COPY_ALL_CHARACTERS );
+				}
+			}
+		}
+	}
+}
+#line 415
 
 const char *Key_BindingForKey( ButtonCode_t code )
 {
@@ -692,7 +779,8 @@ static bool FilterKey( const InputEvent_t &event, KeyUpTarget_t target, FilterKe
 		if ( bFiltered )
 		{
 			Assert( s_pKeyInfo[code].m_nKeyUpTarget == KEY_UP_ANYTARGET );
-			s_pKeyInfo[code].m_nKeyUpTarget = target;
+			if ( code != s_toggleConsoleKeyCode )
+				s_pKeyInfo[code].m_nKeyUpTarget = target;
 		}
 	}
 	else // Up case

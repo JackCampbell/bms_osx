@@ -738,7 +738,7 @@ void CBaseClientState::Disconnect( const char *pszReason, bool bShowMainMenu )
 	CL_NotifyRPTOfDisconnect( );
 #endif
 
-	m_nSignonState = SIGNONSTATE_NONE;
+	SetSignonState( SIGNONSTATE_NONE, -1, NULL );
 
 	netadr_t adr;
 	if ( m_NetChannel )
@@ -1209,6 +1209,7 @@ bool CBaseClientState::ProcessServerInfo( SVC_ServerInfo *msg )
 
 #if !defined(SWDS)
 	audiosourcecache->LevelInit( m_szLevelBaseName );
+	EngineVGui()->OnLevelLoadingStarted( m_szLevelBaseName, false, sv.IsActive() );
 #endif
 
 	ConVarRef skyname( "sv_skyname" );

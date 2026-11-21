@@ -364,8 +364,9 @@ bool CModelInfo::UsesStaticLighting( const model_t *model ) const
 {
 	if ( model && model->type == mod_studio && ( model->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP ) )
 	{
+		int nBump = model->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING;
 		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
-		return ( r_bakedvertexlit_streams.GetInt() > 1 ) || !( model->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
+		return ( r_bakedvertexlit_streams.GetInt() > 1 ) | ( nBump == 0 );
 	}
 	return false;
 }
@@ -1298,7 +1299,7 @@ void CModelInfoClient::GetModelMaterialColorAndLighting( const model_t *model, c
 			// Get the lighting at the point
 			LightingState_t lightingState;
 			LightcacheGetDynamic_Stats stats;
-			LightcacheGetDynamic( pTrace->endpos, lightingState, NULL, stats, LIGHTCACHEFLAGS_STATIC|LIGHTCACHEFLAGS_DYNAMIC|LIGHTCACHEFLAGS_LIGHTSTYLE|LIGHTCACHEFLAGS_ALLOWFAST );
+			LightcacheGetDynamic( pTrace->endpos, lightingState, NULL, stats, 0, true );
 			// Convert the light parameters into something studiorender can digest
 			LightDesc_t desc[MAXLOCALLIGHTS];
 			int count = 0;

@@ -151,6 +151,7 @@ void CGroundBotAILocomotion::Update( void )
 
 	if ( !body->HasActivityType( IBody::MOTION_CONTROLLED_Z ) )
 	{
+		float flSavedAccelZ = m_acceleration.z;
 		// fall if in the air
 		if ( !IsOnGround() )
 		{
@@ -162,6 +163,11 @@ void CGroundBotAILocomotion::Update( void )
 		{
 			// keep us on the ground
 			UpdateGroundConstraint();
+
+			if ( IsOnGround() )
+			{
+				m_acceleration.z = flSavedAccelZ;
+			}
 		}
 	}
 
@@ -174,32 +180,23 @@ void CGroundBotAILocomotion::Update( void )
 
 	if ( IsOnGround() ) // || m_isClimbingUpToLedge )
 	{
-		if ( IsAttemptingToMove() )
+		float forwardSpeed = DotProduct( m_velocity, m_moveVector );
+		Vector forwardVelocity = forwardSpeed * m_moveVector;
+		Vector sideVelocity = DotProduct( m_velocity, right ) * right;
+
+		Vector frictionAccel = vec3_origin;
+
+		// only apply friction along forward direction if we are sliding backwards
+		if ( forwardSpeed < 0.0f )
 		{
-			float forwardSpeed = DotProduct( m_velocity, m_moveVector );
-			Vector forwardVelocity = forwardSpeed * m_moveVector;
-			Vector sideVelocity = DotProduct( m_velocity, right ) * right;
-
-			Vector frictionAccel = vec3_origin;
-
-			// only apply friction along forward direction if we are sliding backwards
-			if ( forwardSpeed < 0.0f )
-			{
-				frictionAccel = -NextBotFrictionForward.GetFloat() * forwardVelocity;
-			}
-
-			// always apply lateral friction to counteract sideslip		
-			frictionAccel += -NextBotFrictionSideways.GetFloat() * sideVelocity;
-
-			m_acceleration.x += frictionAccel.x;
-			m_acceleration.y += frictionAccel.y;
+			frictionAccel = -NextBotFrictionForward.GetFloat() * forwardVelocity;
 		}
-		else
-		{
-			// come to a stop if we haven't been told to move
-			m_acceleration = vec3_origin;
-			m_velocity = vec3_origin;
-		}
+
+		// always apply lateral friction to counteract sideslip		
+		frictionAccel += -NextBotFrictionSideways.GetFloat() * sideVelocity;
+
+		m_acceleration.x += frictionAccel.x;
+		m_acceleration.y += frictionAccel.y;
 	}
 
 	// compute new position, taking into account MOTION_CONTROLLED animations in progress
@@ -288,12 +285,11 @@ void CGroundBotAILocomotion::Update( void )
 	m_nextBot->SetAbsVelocity( m_velocity );
 
 
-#ifdef LEANING
 	// lean sideways proportional to lateral acceleration
 	QAngle lean = GetDesiredLean();
 	
 	float sideAccel = DotProduct( right, m_acceleration );
-	float slide = sideAccel / GetGroundAcceleration();
+	float slide = sideAccel / NextBotAcceleration.GetFloat();
 
 	// max lean depends on how fast we're actually moving
 	float maxLeanAngle = NextBotLeanMaxAngle.GetFloat() * m_actualSpeed / GetRunSpeed();
@@ -304,7 +300,6 @@ void CGroundBotAILocomotion::Update( void )
 	lean.y += ( desiredSideLean - lean.y ) * NextBotLeanRate.GetFloat() * deltaT;
 
 	SetDesiredLean( lean );
-#endif // _DEBUG
 
 
 	// reset acceleration accumulation
@@ -446,7 +441,12 @@ void CGroundBotAILocomotion::ApplyAccumulatedApproach( void )
 			float governor = 1.0f - ( ratio * ratio * ratio * ratio );
 			
 			// accelerate towards goal
-			m_acceleration += governor * GetGroundAcceleration() * m_moveVector;
+			float flAccel = governor * GetGroundAcceleration();
+			if ( forwardSpeed + deltaT * flAccel > maxSpeed )
+			{
+				flAccel = ( maxSpeed - forwardSpeed ) / deltaT;
+			}
+			m_acceleration += flAccel * m_moveVector;
 		}
 	}
 }
@@ -495,7 +495,7 @@ bool CGroundBotAILocomotion::DetectCollision( trace_t *pTrace, int &recursionLim
 	{
 		CBaseEntity *other = pTrace->m_pEnt;
 
-		if ( !other->MyCombatCharacterPointer() && IsEntityTraversable( other, IMMEDIATELY ) /*&& IsFlimsy( other )*/ )
+		if ( !other->MyCombatCharacterPointer() && IsEntityTraversable( other, IMMEDIATELY ) && IsFlimsy( other ) )
 		{
 			if ( recursionLimit <= 0 ) 
 				return true;
@@ -559,7 +559,7 @@ Vector CGroundBotAILocomotion::ResolveCollision( const Vector &from, const Vecto
 	bool bPerformCrouchTest = false;
 	Vector mins;
 	Vector maxs;
-	if ( m_isUsingFullFeetTrace )
+	if ( m_isUsingFullFeetTrace || ( m_ladder != NULL && !m_isGoingUpLadder && body->HasActivityType( IBody::MOTION_CONTROLLED_Z ) ) )
 	{
 		mins = body->GetHullMins();
 	}
@@ -879,7 +879,7 @@ void CGroundBotAILocomotion::UpdateGroundConstraint( void )
 	const float stickToGroundTolerance = GetStepHeight() + 0.01f;
 
 	trace_t ground;
-	NextBotTraceFilterIgnoreActors filter( m_nextBot, body->GetCollisionGroup() );
+	NextBotTraceFilterIgnoreActors filter( m_nextBot, COLLISION_GROUP_NONE );
 
 	TraceHull( m_nextBot->GetPosition() + Vector( 0, 0, GetStepHeight() + 0.001f ),
 					m_nextBot->GetPosition() + Vector( 0, 0, -stickToGroundTolerance ), 
@@ -941,13 +941,20 @@ void CGroundBotAILocomotion::UpdateGroundConstraint( void )
 		// inform other components of collision if we didn't land on the 'world'
 		if ( ground.m_pEnt && !ground.m_pEnt->IsWorld() )
 		{
+			CBotAI *pBot = dynamic_cast< CBotAI * >( ground.m_pEnt );
+			if ( pBot )
+			{
+				CTakeDamageInfo info( m_nextBot, m_nextBot, 1000.0f, DMG_CRUSH );
+				pBot->GetEntity()->OnTakeDamage( info );
+				return;
+			}
 			GetBot()->OnContact( ground.m_pEnt, &ground );
 		}
 
 		// snap us to the ground 
 		m_nextBot->SetPosition( ground.endpos );
 
-		if ( !IsOnGround() )
+		if ( !IsOnGround() || m_nextBot->GetGroundEntity() != ground.m_pEnt )
 		{
 			// just landed
 			m_nextBot->SetGroundEntity( ground.m_pEnt );
@@ -1019,12 +1026,14 @@ void CGroundBotAILocomotion::JumpAcrossGap( const Vector &landingGoal, const Vec
 	}
 
 	IBody *body = GetBot()->GetBodyInterface();
-	if ( body && !body->StartActivity( ACT_JUMP ) )
+	if ( body )
 	{
-		// body can't jump right now
-		return;
+		if ( !body->StartActivity( ACT_JUMP ) )
+		{
+			// body can't jump right now
+			return;
+		}
 	}
-	
 
 	// scale impulse to land on target
 	Vector toGoal = landingGoal - GetFeet();
@@ -1405,7 +1414,7 @@ Vector CGroundBotAILocomotion::ResolveBotAICollisions( const Vector &pos )
 				// move out of contact
 				float penetration = hullWidth - range;
 
-				float weight = 1.0f + penetration * ( 2.0f * ( 1.0f / hullWidth ) );
+				float weight = 1.0f + 2.0f * ( penetration / hullWidth );
 				avoid += -weight * toThem;
 				avoidWeight += weight;
 			}

@@ -8,7 +8,7 @@ manifest gives the retail functions (address, size) at that link slot. Every fun
 object (game/client/<obj dir>/<basename>.o) is compared with the retail functions of the same size
 inside the TU by linux/fnmatch_named.py's strict_exact() (relocation-masked bytes, plus every call,
 jump and GOT reference naming retail's target and every string/constant equal; COMMON 06:55), with
-the .r3b client map; --masked compares masked bytes only. Each retail function is claimed once:
+the .r3f client map; --masked compares masked bytes only. Each retail function is claimed once:
 
   found     our function is strict-exact at a retail function of the TU
   strict-only miss  masked-exact at a retail function of the TU but a target or literal differs
@@ -35,7 +35,7 @@ from fnmatch_named import (load_retail, obj_functions, retail_bytes, masked_eq, 
                            target_misses, literal_misses, classify, find_all)
 
 RETAIL = '/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bms/bin/client.so'
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3b'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
 MANIFEST = os.path.join(HERE, '..', 'manifest-client', 'client.manifest.json')
 FILES = os.path.join(HERE, 'files.tsv')
 # Manifest boundary corrections: (retail address, size, from link, to link or None to drop).

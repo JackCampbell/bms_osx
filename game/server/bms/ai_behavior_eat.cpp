@@ -28,7 +28,11 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 		if ( GetOuter()->GetHealth() < GetOuter()->GetMaxHealth() )
 		{
 			int iHealth = GetOuter()->GetHealth() - GetOuter()->GetMaxHealth();
+#ifdef _MSC_VER
+			GetOuter()->TakeHealth( max( -10, iHealth ), DMG_GENERIC );
+#else
 			GetOuter()->TakeHealth( iHealth > -10 ? iHealth : -10, DMG_GENERIC );
+#endif
 		}
 
 		if ( m_hCorpse )
@@ -39,7 +43,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 				vecMouth = GetOuter()->GetAbsOrigin();
 			}
 
-			int iCorpseHealth = m_hCorpse->GetHealth();
+			bool bKillCorpse = ( m_hCorpse->GetHealth() - 10 ) <= 0;
 
 			Vector vecDir = m_hCorpse->GetAbsOrigin() - GetOuter()->GetAbsOrigin();
 			VectorNormalize( vecDir );
@@ -50,7 +54,7 @@ void CAI_EatBehavior::HandleAnimEvent( animevent_t *pEvent )
 			info.SetDamageForce( vecForce );
 			m_hCorpse->TakeDamage( info );
 
-			if ( iCorpseHealth <= 10 && m_hCorpse )
+			if ( bKillCorpse && m_hCorpse )
 			{
 				UTIL_Remove( m_hCorpse );
 			}
@@ -68,53 +72,53 @@ void CAI_EatBehavior::StartTask( const Task_t *pTask )
 	{
 	case TASK_GET_PATH_TO_CORPSE:
 		{
-			if ( m_hCorpse && !GetOuter()->IsUnreachable( m_hCorpse ) )
+			if ( !m_hCorpse || GetOuter()->IsUnreachable( m_hCorpse ) )
 			{
-				Vector vecGoal = m_hCorpse->GetAbsOrigin();
-
-				Vector vecMouth;
-				if ( GetOuter()->GetAttachment( "mouth", vecMouth ) )
-				{
-					Vector vecDir = GetOuter()->GetAbsOrigin() - m_hCorpse->GetAbsOrigin();
-					vecDir.z = 0;
-					VectorNormalize( vecDir );
-
-					Vector vecMouthDir = vecMouth - GetOuter()->GetAbsOrigin();
-					float flDist = VectorNormalize( vecMouthDir );
-					vecGoal += vecDir * flDist;
-				}
-
-				AIMoveTrace_t moveTrace;
-				GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetOuter()->GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0, 0, &moveTrace );
-				if ( GetOuter()->GetMoveProbe()->CheckStandPosition( moveTrace.vEndPosition, MASK_SOLID_BRUSHONLY ) )
-				{
-					if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, moveTrace.vEndPosition ) ) )
-					{
-						GetNavigator()->SetArrivalDirection( m_hCorpse );
-						TaskComplete();
-						return;
-					}
-				}
-
-				DevWarning( 2, "m_hCorpse origin failed!!\n" );
-				GetOuter()->RememberUnreachable( m_hCorpse );
 				TaskFail( FAIL_NO_ROUTE );
 				return;
 			}
 
+			Vector vecGoal = m_hCorpse->GetAbsOrigin();
+
+			Vector vecMouth;
+			if ( GetOuter()->GetAttachment( "mouth", vecMouth ) )
+			{
+				Vector vecDir = GetAbsOrigin() - m_hCorpse->GetAbsOrigin();
+				vecDir.z = 0;
+				VectorNormalize( vecDir );
+
+				Vector vecMouthDir = vecMouth - GetAbsOrigin();
+				float flDist = VectorNormalize( vecMouthDir );
+				vecGoal += vecDir * flDist;
+			}
+
+			AIMoveTrace_t moveTrace;
+			GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0, 0, &moveTrace );
+			if ( GetOuter()->GetMoveProbe()->CheckStandPosition( moveTrace.vEndPosition, MASK_SOLID_BRUSHONLY ) )
+			{
+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, moveTrace.vEndPosition ) ) )
+				{
+					GetNavigator()->SetArrivalDirection( m_hCorpse );
+					TaskComplete();
+					return;
+				}
+			}
+
+			DevWarning( 2, "m_hCorpse origin failed!!\n" );
+			GetOuter()->RememberUnreachable( m_hCorpse );
 			TaskFail( FAIL_NO_ROUTE );
 		}
 		break;
 
 	case TASK_EAT_CORPSE:
 		{
-			if ( m_hCorpse && !GetOuter()->IsUnreachable( m_hCorpse ) )
+			if ( !m_hCorpse || GetOuter()->IsUnreachable( m_hCorpse ) )
 			{
-				GetOuter()->SetActivity( ACT_EAT );
+				TaskFail( FAIL_NO_ROUTE );
 				return;
 			}
 
-			TaskFail( FAIL_NO_ROUTE );
+			GetOuter()->SetActivity( ACT_EAT );
 		}
 		break;
 
@@ -249,12 +253,14 @@ void CAI_EatBehavior::CheckForCorpses( void )
 //-----------------------------------------------------------------------------
 bool CAI_EatBehavior::CanSelectSchedule( void )
 {
-	if ( !GetOuter()->IsInterruptable() )
-		return false;
+	if ( GetOuter()->IsInterruptable() )
+	{
+		CheckForCorpses();
+		if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
+			return true;
+	}
 
-	CheckForCorpses();
-
-	return HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD );
+	return false;
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_EatBehavior )

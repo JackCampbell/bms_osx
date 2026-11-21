@@ -111,7 +111,7 @@ const char *CBM_MP_Teamplay_GameRules::GetChatFormat( bool bTeamOnly, CBasePlaye
 
 	const char *pszFormat = NULL;
 
-	if ( bTeamOnly )
+	if ( bTeamOnly == true )
 	{
 		if ( pPlayer->GetTeamNumber() == TEAM_MARINES )
 		{
@@ -259,29 +259,28 @@ bool CBM_MP_Teamplay_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 	CBaseEntity *pEnt = NULL;
 	while ( ( pEnt = UTIL_EntitiesInPVS( pSpot, pEnt ) ) != NULL )
 	{
-		if ( !pEnt->IsPlayer() )
-			continue;
+		if ( pEnt->IsPlayer() )
+		{
+			CBasePlayer *pPlayer = ToBasePlayer( pEnt );
+			if ( pPlayer && pPlayer->GetTeamNumber() != m_pSpawningPlayer->GetTeamNumber() )
+			{
+				QAngle angEye = pPlayer->EyeAngles();
+				Vector vecForward;
+				AngleVectors( angEye, &vecForward );
 
-		CBasePlayer *pPlayer = ToBasePlayer( pEnt );
-		if ( !pPlayer )
-			continue;
+				Vector vecToSpot;
+				VectorSubtract( pSpot->GetAbsOrigin(), pPlayer->GetAbsOrigin(), vecToSpot );
+				VectorNormalize( vecToSpot );
+				VectorNormalize( vecForward );
 
-		if ( pPlayer->GetTeamNumber() == m_pSpawningPlayer->GetTeamNumber() )
-			continue;
-
-		QAngle angEye = pPlayer->EyeAngles();
-		Vector vecForward;
-		AngleVectors( angEye, &vecForward );
-
-		Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
-		VectorNormalize( vecToSpot );
-		VectorNormalize( vecForward );
-
-		if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
-			return true;
+				if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+					return true;
+			}
+		}
 	}
 
 	return false;
+#line 286
 }
 
 CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()

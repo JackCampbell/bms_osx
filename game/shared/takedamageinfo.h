@@ -298,34 +298,36 @@ inline Vector CTakeDamageInfo::GetDamageForce() const
 	return m_vecDamageForce;
 }
 
+#ifdef _MSC_VER
+inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
+{
+	return ( vec.IsValid() && vec.Length() > 0.0f ) ? ( vec.Normalized() * MIN( vec.Length(), flMaxLength ) ) : vec3_origin;
+}
+
 inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 {
-	bool bValid = damageForce.IsValid();
-	Vector vecForce;
-	if ( ( damageForce.x == FLT_MAX && damageForce.y == FLT_MAX && damageForce.z == FLT_MAX ) || !bValid )
+	m_vecDamageForce = ClampVectorLength( damageForce, 65536.0f );
+}
+#else
+inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
+{
+	Vector vecForce = damageForce;
+	if ( vecForce.IsValid() && vecForce.Length() > 0.0f )
 	{
-		vecForce = vec3_origin;
+		vecForce = vecForce.Normalized() * MIN( vecForce.Length(), 65536.0f );
 	}
 	else
 	{
-		float flLength = damageForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecForce = vec3_origin;
-		}
-		else
-		{
-			vecForce = damageForce;
-			VectorNormalize( vecForce );
-			vecForce *= MIN( flLength, 65536.0f );
-		}
+		vecForce = vec3_origin;
 	}
 	m_vecDamageForce = vecForce;
 }
+#endif
 
 inline void	CTakeDamageInfo::ScaleDamageForce( float flScaleAmount )
 {
 	m_vecDamageForce *= flScaleAmount;
+	SetDamageForce( m_vecDamageForce );
 }
 
 inline float CTakeDamageInfo::GetDamageForForceCalc() const

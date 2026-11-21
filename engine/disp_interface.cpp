@@ -20,7 +20,7 @@
 #include "cl_main.h"
 #include "r_decal.h"
 #include "materialsystem/materialsystem_config.h"
-
+#include "client.h"
 #include "tier0/vprof.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -587,12 +587,8 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 
 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
 	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
-	int nLightmapMode;
-	if ( nFullbright != 1 && DepthMode == DEPTH_MODE_NORMAL )
-	{
-		nLightmapMode = 2;
-	}
-	else
+	int nLightmapMode = 2;
+	if ( DepthMode != DEPTH_MODE_NORMAL || nFullbright == 1 )
 	{
 		nLightmapMode = ( DepthMode == DEPTH_MODE_NORMAL ) ? 1 : 0;
 	}
@@ -733,6 +729,81 @@ void DecalDispSurfacesInit( void )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Returns true if a dynamic decal's time has come (once per frame).
+//-----------------------------------------------------------------------------
+bool DispInfo_ShouldRetireDecal( decal_t *pDecal )
+{
+#ifndef SWDS
+	if ( pDecal->flags & FDECAL_PERMANENT )
+		return false;
+	if ( !( pDecal->flags & FDECAL_DYNAMIC ) )
+		return false;
+	if ( pDecal->flags & FDECAL_HASUPDATED )
+		return false;
+	pDecal->flags |= FDECAL_HASUPDATED;
+	if ( pDecal->fadeDuration > 0 )
+		return ( cl.GetTime() >= pDecal->fadeStartTime + pDecal->fadeDuration );
+	return false;
+#else
+	return true;
+#endif
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: The decal's colour, with dynamic decals faded in or out.
+//-----------------------------------------------------------------------------
+void DispInfo_FadeDecal( decal_t *pDecal, unsigned char *color )
+{
+#ifndef SWDS
+	VPROF( "DispInfo_FadeDecal" );
+
+	if ( !pDecal )
+		return;
+
+	color[0] = pDecal->color.r;
+	color[1] = pDecal->color.g;
+	color[2] = pDecal->color.b;
+	color[3] = pDecal->color.a;
+
+	if ( pDecal->flags & FDECAL_DYNAMIC )
+	{
+		float fadeval;
+
+		// Negative fadeDuration value means to fade in
+		if ( pDecal->fadeDuration < 0 )
+		{
+			fadeval = - ( cl.GetTime() - pDecal->fadeStartTime ) / pDecal->fadeDuration;
+		}
+		else
+		{
+			fadeval = 1.0 - ( cl.GetTime() - pDecal->fadeStartTime ) / pDecal->fadeDuration;
+		}
+
+		fadeval = clamp( fadeval, 0.0f, 1.0f );
+		color[3] = (byte)( color[3] * fadeval );
+	}
+#endif
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Clear the once-per-frame update flag on the visible displacements' decals.
+//-----------------------------------------------------------------------------
+void DispInfo_ClearDecalFlags( CDispInfo **pVisibleDisps, int nVisibleDisps )
+{
+	for ( int iDisp = 0; iDisp < nVisibleDisps; ++iDisp )
+	{
+		CDispInfo *pDisp = pVisibleDisps[iDisp];
+		DispDecalHandle_t hDecal = pDisp->m_FirstDecal;
+		while ( hDecal != DISP_DECAL_HANDLE_INVALID )
+		{
+			CDispDecal &decal = s_DispDecals[hDecal];
+			decal.m_pDecal->flags &= ~FDECAL_HASUPDATED;
+			hDecal = s_DispDecals.Next( hDecal );
+		}
+	}
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Batch up visible displacement decals and build them if necessary.
 //-----------------------------------------------------------------------------
 void DispInfo_BatchDecals( CDispInfo **pVisibleDisps, int nVisibleDisps )
@@ -748,6 +819,8 @@ void DispInfo_BatchDecals( CDispInfo **pVisibleDisps, int nVisibleDisps )
 	// Do we have any visible displacements?
 	if( !nVisibleDisps )
 		return;
+
+	DispInfo_ClearDecalFlags( pVisibleDisps, nVisibleDisps );
 
 	for( int iDisp = 0; iDisp < nVisibleDisps; ++iDisp )
 	{
@@ -860,10 +933,10 @@ inline void DispInfo_DrawDecalMeshList( IMatRenderContext *pRenderContext, Decal
 void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, int iTreeType )
 {
 #ifndef SWDS
-	VPROF( __FUNCTION__ );
-
 	DecalMeshList_t		meshList;
 	CMeshBuilder		meshBuilder;
+
+	VPROF( __FUNCTION__ );
 
 	int nVertCount = 0;
 	int nIndexCount = 0;
@@ -895,6 +968,13 @@ void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, in
 			Assert( pDecalHead->material );
 			if ( !pDecalHead->material )
 				continue;
+
+			// Retire the decal if its time has come.
+			if ( DispInfo_ShouldRetireDecal( pDecalHead ) )
+			{
+				R_DecalAddToDestroyList( pDecalHead );
+				continue;
+			}
 
 			// Vertex format.
 			VertexFormat_t vertexFormat = pDecalHead->material->GetVertexFormat();
@@ -996,6 +1076,8 @@ void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, in
 					Assert ( pBatch );
 	
 					// Setup verts.
+					unsigned char color[4];
+					DispInfo_FadeDecal( fragment.m_pDecal, color );
 					float flOffset = fragment.m_pDecal->lightmapOffset;
 					for ( int iVert = 0; iVert < fragment.m_nVerts; ++iVert )
 					{
@@ -1005,7 +1087,7 @@ void DispInfo_DrawDecalsGroup( IMatRenderContext *pRenderContext, int iGroup, in
 						// FIXME!!  Really want the normal from the displacement, not from the base surface.
 						Vector &normal = MSurf_Plane( fragment.m_pDecal->surfID ).normal;
 						meshBuilder.Normal3fv( normal.Base() );
-						meshBuilder.Color4ub( fragment.m_pDecal->color.r, fragment.m_pDecal->color.g, fragment.m_pDecal->color.b, fragment.m_pDecal->color.a );
+						meshBuilder.Color4ub( color[0], color[1], color[2], color[3] );
 						meshBuilder.TexCoord2f( 0, vert.m_ctCoords.x, vert.m_ctCoords.y );
 						meshBuilder.TexCoord2f( 1, vert.m_cLMCoords.x, vert.m_cLMCoords.y );
 						meshBuilder.TexCoord1f( 2, flOffset );
@@ -1056,6 +1138,7 @@ void DispInfo_DrawDecals( IMatRenderContext *pRenderContext, CDispInfo **visible
 #endif
 }
 
+#if 0 // Removed in Black Mesa (not present in retail engine.so or engine_srv.so)
 void DispInfo_DrawDecals_Old( CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVisibleDisps )
 {
 #ifndef SWDS
@@ -1195,6 +1278,7 @@ void DispInfo_DrawDecals_Old( CDispInfo *visibleDisps[MAX_MAP_DISPINFO], int nVi
 	}
 #endif
 }
+#endif // 0
 
 // ----------------------------------------------------------------------------- //
 // Adds shadow rendering data to a particular mesh builder
@@ -1455,6 +1539,8 @@ void DispInfo_RenderList( IMatRenderContext *pRenderContext, int nSortGroup, Sur
 #ifndef SWDS
 	if( !r_DrawDisp.GetInt() || !listCount )
 		return;
+
+	VPROF_BUDGET( "DispInfo_RenderList", VPROF_BUDGETGROUP_DISPLACEMENT_RENDERING );
 
 	g_bDispOrthoRender = bOrtho;
 

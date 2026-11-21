@@ -55,6 +55,7 @@ struct HudTextureFileRef
 	HKeySymbol m_fileKeySymbol;
 };
 
+#if 0
 void LoadHudTextures( CUtlDict< CHudTexture *, int >& list, const char *szFilenameWithoutExtension, const unsigned char *pICEKey )
 {
 	KeyValues *pTemp, *pTextureSection;
@@ -139,6 +140,8 @@ void LoadHudTextures( CUtlDict< CHudTexture *, int >& list, const char *szFilena
 	// Failed for some reason. Delete the Key data and abort.
 	pKeyValuesData->deleteThis();
 }
+
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -244,6 +247,7 @@ CHudElement::CHudElement( const char *pElementName )
 #if defined( TF_CLIENT_DLL ) || defined( DOD_DLL )
 	RegisterForRenderGroup( "global" );
 #endif
+	RegisterForRenderGroup( "nopostprocess" );
 }
 
 //-----------------------------------------------------------------------------
@@ -457,8 +461,8 @@ void CHud::Init( void )
 	CUtlDict< CHudTexture *, int >	textureList;
 
 	// check to see if we have sprites for this res; if not, step down
-	LoadHudTextures( textureList, "scripts/hud_textures", NULL );
-	LoadHudTextures( textureList, "scripts/mod_textures", NULL );
+	//LoadHudTextures( textureList, "scripts/hud_textures", NULL );
+	//LoadHudTextures( textureList, "scripts/mod_textures", NULL );
 
 	int c = textureList.Count();
 	for ( int index = 0; index < c; index++ )
@@ -548,6 +552,11 @@ void CHud::LevelShutdown( void )
 //-----------------------------------------------------------------------------
 CHud::~CHud()
 {
+	if ( m_pHudLayout )
+	{
+		m_pHudLayout->deleteThis();
+	}
+
 	int c = m_Icons.Count();
 	for ( int i = c - 1; i >= 0; i-- )
 	{
@@ -808,8 +817,8 @@ void CHud::RefreshHudTextures()
 	CUtlDict< CHudTexture *, int >	textureList;
 
 	// check to see if we have sprites for this res; if not, step down
-	LoadHudTextures( textureList, "scripts/hud_textures", NULL );
-	LoadHudTextures( textureList, "scripts/mod_textures", NULL );
+	//LoadHudTextures( textureList, "scripts/hud_textures", NULL );
+	//LoadHudTextures( textureList, "scripts/mod_textures", NULL );
 
 	// fix up all the texture icons first
 	int c = textureList.Count();

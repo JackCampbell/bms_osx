@@ -1,0 +1,12 @@
+diff --git a/game/shared/bms/bm_params_manager.cpp b/game/shared/bms/bm_params_manager.cpp
+--- a/game/shared/bms/bm_params_manager.cpp
++++ b/game/shared/bms/bm_params_manager.cpp
+@@ -184,7 +184,7 @@ void CParamsManager::LevelInitPreEntity( void )
+ 		{
+ 			pWorkshop->GetSubscribedAddons( addons );
+ 		}
+-		bHasWorkshopAddons = addons.Count() > 0;
++		if ( addons.Count() > 0 ) bHasWorkshopAddons = true;
+ 	}
+ 
+ 	if ( m_bHasWorkshopAddons != bHasWorkshopAddons )

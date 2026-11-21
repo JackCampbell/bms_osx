@@ -364,8 +364,6 @@ private:
 public: // HACKHACK
 	worldbrushdata_t	m_worldBrushData;
 
-	Vector				m_SkyAmbientCube[6];
-
 private:
 	// local name of current loading model
 	char				m_szLoadName[64];
@@ -396,7 +394,9 @@ private:
 	// Dynamic model load queue
 	CUtlVector< model_t* > m_DynamicModelLoadQueue;
 	bool m_bDynamicLoadQueueHeadActive;
+	CMemoryStack m_WorldLightingDataStack;
 };
+#line 399
 
 // Expose interface
 static CModelLoader g_ModelLoader;
@@ -1048,9 +1048,13 @@ void Map_CheckFeatureFlags()
 		r_bakedvertexlit_streams.SetValue( g_bBakedPropLightingStreams3 ? 3 : 1 );
 
 		g_bBakedStaticPropLightingWithStableOrthonormalBasis = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS ) != 0;
-		if ( g_bBakedPropLightingStreams3 && ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) && r_bakedvertexlit_rgbe.GetBool() )
+		if ( g_bBakedPropLightingStreams3 )
 		{
-			r_bakedvertexlit_streams.SetValue( 4 );
+			bool bHasRGBE = ( flags_lump.m_LevelFlags & LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE ) != 0;
+			if ( bHasRGBE && r_bakedvertexlit_rgbe.GetBool() )
+			{
+				r_bakedvertexlit_streams.SetValue( 4 );
+			}
 		}
 
 		r_bakedvertexlit_version.SetValue( 0 );
@@ -1188,7 +1192,11 @@ void Mod_LoadLighting( CMapLoadHelper &lh )
 	Assert ( lh.LumpVersion() != 0 );
 
 	AllocateLightingData( lh.GetMap(), lh.LumpSize() );
-	memcpy( lh.GetMap()->lightdata, lh.LumpBase(), lh.LumpSize());
+	if ( lh.GetMap()->lightdata )
+	{
+		memcpy( lh.GetMap()->lightdata, lh.LumpBase(), lh.LumpSize());
+	}
+#line 1190
 
 	if ( IsX360() )
 	{
@@ -1660,6 +1668,7 @@ static void CheckSurfaceLighting( SurfaceHandle_t surfID, worldbrushdata_t *pBru
 				ColorRGBExp32 *pLightmapOverwrite = pLighting->m_pSamples + (i * offset);
 				memcpy( pLightmapOverwrite, pLightmapOverwrite+offset, offset * sizeof(*pLightmapOverwrite) );
 				pLighting->m_nStyles[i] = pLighting->m_nStyles[i+1];
+				pLighting->m_pSamples[-(i+1)] = pLighting->m_pSamples[-(i+2)];
 			}
 			// mark end lightstyle as removed, decrement max index
 			pLighting->m_nStyles[maxLightmapIndex] = 255;
@@ -1729,7 +1738,6 @@ static void CalcSurfaceExtents ( CMapLoadHelper& lh, SurfaceHandle_t surfID )
 			Sys_Error ("Bad surface extents on texture %s", tex->material->GetName() );
 		}
 	}
-	CheckSurfaceLighting( surfID, pBrushData );
 }
 
 //-----------------------------------------------------------------------------
@@ -1762,7 +1770,10 @@ void Mod_LoadVertNormals( void )
 		{
 			Vector &vecNormal = out[i];
 			float flCurl = 0.125f / ( vecNormal.Length() + ( 1.0f / 16384.0f ) );
-			vecNormal += Vector( flCurl, flCurl, flCurl );
+			for ( int j = 0; j < 3; j++ )
+			{
+				vecNormal[j] += flCurl;
+			}
 			VectorNormalize( vecNormal );
 			for ( int j = 0; j < 3; j++ )
 			{
@@ -2113,6 +2124,7 @@ void Mod_LoadFaces( void )
 		out2->m_nFirstOverlayFragment = OVERLAY_FRAGMENT_INVALID;
 
 		CalcSurfaceExtents( lh, surfID );
+		CheckSurfaceLighting( surfID, pBrushData );
 	}
 }
 
@@ -2513,15 +2525,21 @@ void Mod_LoadCubemapSamples( void )
 	lh.GetMap()->m_nCubemapSamples = count;
 
 	bool bHDR = g_pMaterialSystemHardwareConfig->GetHDRType() != HDR_TYPE_NONE;
-	int nCreateFlags = bHDR ? 0 : TEXTUREFLAGS_SRGB;
 
 	// We have separate HDR versions of the textures.  In order to deal with this,
 	// we have blahenvmap.hdr.vtf and blahenvmap.vtf.
+#ifdef _MSC_VER
+	int nCreateFlags = bHDR ? 0 : TEXTUREFLAGS_SRGB;
+	const char *pHDRExtension = bHDR ? ".hdr" : "";
+#else
 	char *pHDRExtension = "";
+	int nCreateFlags = TEXTUREFLAGS_SRGB;
 	if( bHDR )
 	{
 		pHDRExtension = ".hdr";
+		nCreateFlags = 0;
 	}
+#endif
 
 	for ( i=0 ; i<count ; i++, in++, out++)
 	{
@@ -2576,7 +2594,7 @@ void Mod_LoadCubemapSamples( void )
 			pTexture = materials->FindTexture( "engine/defaultcubemap", TEXTURE_GROUP_CUBE_MAP, true, nCreateFlags );
 		}
 		pTexture->IncrementReferenceCount();
-		pRenderContext->BindLocalCubemap( pTexture, vec3_origin );
+		pRenderContext->BindLocalCubemap( pTexture, Vector( -32768.0f, -32768.0f, -32768.0f ) );
 	}
 }
 
@@ -2671,7 +2689,7 @@ void Mod_LoadMarksurfaces( void )
 		int numMark = 0;
 		bool foundDetail = false;
 		int numMarkNode = 0;
-		for ( j = 0; j < pLeaf[i].nummarksurfaces; j++ )
+		for ( int j = 0; j < pLeaf[i].nummarksurfaces; j++ )
 		{
 			// write a new copy of the mark surfaces for this leaf, strip out the nodraw & terrain
 			SurfaceHandle_t surfID = tempDiskData[pLeaf[i].firstmarksurface+j];
@@ -3036,7 +3054,9 @@ void CMDLCacheNotify::ComputeModelFlags( model_t* pModel, MDLHandle_t handle )
 	// Clear out those flags we set...
 	pModel->flags &= ~(MODELFLAG_TRANSLUCENT_TWOPASS | MODELFLAG_VERTEXLIT | 
 		MODELFLAG_TRANSLUCENT | MODELFLAG_MATERIALPROXY | MODELFLAG_FRAMEBUFFER_TEXTURE |
-		MODELFLAG_STUDIOHDR_USES_FB_TEXTURE | MODELFLAG_STUDIOHDR_USES_BUMPMAPPING | MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP );
+		MODELFLAG_STUDIOHDR_USES_FB_TEXTURE | MODELFLAG_STUDIOHDR_USES_BUMPMAPPING | MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP |
+		MODELFLAG_STUDIOHDR_IS_STATIC_PROP );
+#line 3039
 
 	bool bForceOpaque = (pStudioHdr->flags & STUDIOHDR_FLAGS_FORCE_OPAQUE) != 0;
 
@@ -3064,6 +3084,11 @@ void CMDLCacheNotify::ComputeModelFlags( model_t* pModel, MDLHandle_t handle )
 	{
 		pModel->flags |= MODELFLAG_STUDIOHDR_DO_NOT_CAST_SHADOWS;
 	}
+	if ( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP )
+	{
+		pModel->flags |= MODELFLAG_STUDIOHDR_IS_STATIC_PROP;
+	}
+#line 3066
 
 	IMaterial *pMaterials[ 128 ];
 	int materialCount = Mod_GetModelMaterials( pModel, ARRAYSIZE( pMaterials ), pMaterials );
@@ -3445,6 +3470,8 @@ void CModelLoader::Init( void )
 	m_Models.RemoveAll();
 	m_InlineModels.Purge();
 
+	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
+#line 3447
 	m_pWorldModel = NULL;
 	m_bMapRenderInfoLoaded = false;
 	m_bMapHasHDRLighting = false;
@@ -4065,6 +4092,11 @@ static void Mod_ComputeBrushModelFlags( model_t *mod )
 	int scount = mod->brush.nummodelsurfaces;
 	bool bHasOpaqueSurfaces = false;
 	bool bHasTranslucentSurfaces = false;
+	mod->brush.nLightstyleIndex = 0;
+	mod->brush.nLightstyleCount = 0;
+
+	CUtlVector<byte> lightStyles;
+
 	for ( i = 0; i < scount; ++i )
 	{
 		SurfaceHandle_t surfID = SurfaceHandleFromIndex( mod->brush.firstmodelsurface + i, pBrushData );
@@ -4112,11 +4144,27 @@ static void Mod_ComputeBrushModelFlags( model_t *mod )
 		{
 			MSurf_Flags( surfID ) |= SURFDRAW_ALPHATEST;
 		}
+
+		msurfacelighting_t *pLighting = SurfaceLighting( surfID, pBrushData );
+
+		for ( int maps = 0; maps < MAXLIGHTMAPS && pLighting->m_nStyles[maps] != 255; ++maps )
+		{
+			byte nStyle = pLighting->m_nStyles[maps];
+			if ( lightStyles.Find( nStyle ) == -1 )
+			{
+				lightStyles.AddToTail( nStyle );
+			}
+		}
 	}
 
 	if ( bHasOpaqueSurfaces && bHasTranslucentSurfaces )
 	{
 		mod->flags |= MODELFLAG_TRANSLUCENT_TWOPASS;
+	}
+	if ( lightStyles.Count() )
+	{
+		mod->brush.nLightstyleLastComputedFrame = 0;
+		g_ModelLoader.AllocateLightstyles( mod, lightStyles.Base(), lightStyles.Count() );
 	}
 }
 
@@ -4184,9 +4232,6 @@ void Mod_RecomputeTranslucency( model_t* mod, int nSkin, int nBody, void /*IClie
 			{
 				if ( pMaterials[i] != NULL )
 				{
-					// Bind material first so all material proxies execute
-					CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
-					pRenderContext->Bind( pMaterials[i], pClientRenderable );
 					bool bIsTranslucent = pMaterials[i]->IsTranslucent();
 
 					if ( bIsTranslucent )
@@ -4234,11 +4279,14 @@ int Mod_GetMaterialCount( model_t* mod )
 
 	case mod_studio:
 		{
-			// FIXME: This should return the list of all materials
-			// across all LODs if we every decide to implement this
-			Assert(0);
+			if ( mod->ppMaterials )
+				return ((intptr_t *)(mod->ppMaterials))[-1];
+			studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( mod->studio );
+			if ( pStudioHdr )
+				return pStudioHdr->numtextures;
 		}
 		break;
+#line 4259
 
 	default:
 		// unimplemented
@@ -4786,7 +4834,7 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 	{
 		for ( int i = 0; i < 6; i++ )
 		{
-			m_SkyAmbientCube[i].Init();
+			m_worldBrushData.m_SkyAmbientCube[i].Init();
 		}
 		for ( int i = 0; i < m_worldBrushData.numworldlights; i++ )
 		{
@@ -4795,15 +4843,15 @@ void CModelLoader::Map_LoadModel( model_t *mod )
 			{
 				for ( int j = 0; j < 6; j++ )
 				{
-					m_SkyAmbientCube[j] = pLight->intensity;
+					m_worldBrushData.m_SkyAmbientCube[j] = pLight->intensity;
 				}
 				break;
 			}
 		}
 		CUtlBuffer skyAmbientBuf;
-		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_SkyAmbientCube ) ) )
+		if ( g_pFileSystem->ReadFile( "world.saf", "GAME", skyAmbientBuf, sizeof( m_worldBrushData.m_SkyAmbientCube ) ) )
 		{
-			memcpy( m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_SkyAmbientCube ) );
+			Q_memcpy( m_worldBrushData.m_SkyAmbientCube, skyAmbientBuf.Base(), sizeof( m_worldBrushData.m_SkyAmbientCube ) );
 		}
 	}
 #line 4776
@@ -5126,9 +5174,9 @@ void CModelLoader::DumpVCollideStats()
 {
 	int i;
 	CUtlSortVector< modelsize_t, CModelsize_Less > list;
-	for ( i = 0; (m_Models).IsUtlMap && i < (m_Models).MaxElement(); ++i ) if ( !(m_Models).IsValidIndex( i ) ) continue; else
+	for ( int idx = 0; idx < m_Models.MaxElement(); ++idx ) if ( !m_Models.IsValidIndex( idx ) ) continue; else
 	{
-		model_t *pModel = m_Models[ i ].modelpointer;
+		model_t *pModel = m_Models[ idx ].modelpointer;
 		if ( pModel && pModel->type == mod_studio )
 		{
 			int size = 0;
@@ -5385,9 +5433,11 @@ void CModelLoader::SetWorldModel( model_t *mod )
 void CModelLoader::ClearWorldModel( void )
 {
 	m_pWorldModel = NULL;
-	memset( &m_worldBrushData, 0, sizeof(m_worldBrushData) );
 	m_InlineModels.Purge();
+	memset( &m_worldBrushData, 0, sizeof(m_worldBrushData) );
+	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
 }
+#line 5408
 
 //-----------------------------------------------------------------------------
 // Purpose: 

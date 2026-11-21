@@ -1401,7 +1401,7 @@ void C_SporeTrail::GetAimEntOrigin( IClientEntity *pAttachedTo, Vector *pAbsOrig
 
 	AngleMatrix( *pAbsAngles, *pAbsOrigin, matrix );
 
-	m_mAttachmentMatrix = matrix;
+	m_mAttachmentMatrix.Init( matrix );
 }
 
 //==================================================

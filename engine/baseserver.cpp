@@ -1856,8 +1856,8 @@ void CBaseServer::UpdateMasterServer()
 
 	m_flLastMasterServerUpdateTime = flCurTime;
 
+	UpdateTags();
 
-	
 	CheckMasterServerRequestRestart();
 	
 
@@ -2301,8 +2301,6 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
 	msg.m_DataOut.StartWriting( data, sizeof(data) );
 	bf_write &buffer = msg.m_DataOut; // shortcut
 	
-	CEventInfo *pLastEvent = NULL;
-
 	bool bDebug = sv_debugtempentities.GetBool();
 
 	// Container which calls ReleaseReference on all snapshots in list on exit of function scope
@@ -2311,7 +2309,7 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
 	framesnapshotmanager->BuildSnapshotList( pCurrentSnapshot, pLastSnapshot, snapshotlist );
 
 	// limit max entities to field bit length
-	ev_max = min( ev_max, ((1<<CEventInfo::EVENT_INDEX_BITS)-1) );
+	ev_max = MIN( ev_max, ((1<<CEventInfo::EVENT_INDEX_BITS)-1) );
 
 	CUtlRBTree< CEventInfo * >	sorted( 0, ev_max, CEventInfo_LessFunc );
 
@@ -2338,6 +2336,8 @@ void CBaseServer::WriteTempEntities( CBaseClient *client, CFrameSnapshot *pCurre
 
 	if ( sorted.Count() <= 0 )
 		return;
+
+	CEventInfo *pLastEvent = NULL;
 
 	for ( int i = sorted.FirstInorder(); 
 		i != sorted.InvalidIndex(); 
@@ -2637,7 +2637,7 @@ void CBaseServer::AddTagString( char const *pchString )
 
 	char *chDelim = ",";
 
-	if ( strchr( pchString, *chDelim ) )
+	if ( V_strstr( pchString, chDelim ) )
 	{
 		CUtlVector< CUtlString > list;
 		BuildTokenList( pchString, *chDelim, list );

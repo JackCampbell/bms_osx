@@ -976,8 +976,12 @@ void CEngineVGui::Shutdown()
 	vgui::ivgui()->Stop();
 	
 	// unload the dll
-	Sys_UnloadModule(m_hStaticGameUIModule);
-	m_hStaticGameUIModule = NULL;
+	if ( m_hStaticGameUIModule )
+	{
+		Sys_UnloadModule(m_hStaticGameUIModule);
+		m_hStaticGameUIModule = NULL;
+	}
+#line 986
 	m_GameUIFactory = NULL;
 	m_pInputInternal = NULL;
 }
@@ -1151,7 +1155,9 @@ void CEngineVGui::ShowConsole()
 	if ( IsX360() )
 		return;
 
-	ActivateGameUI();
+	if ( !staticGameUIPanel->IsVisible() )
+		ActivateGameUI();
+#line 1155
 
 	if ( staticGameConsole )
 	{
@@ -1513,7 +1519,7 @@ void CEngineVGui::StartCustomProgress()
 		return;
 
 	// we've starting loading a level/connecting to a server
-	staticGameUIFuncs->OnLevelLoadingStarted( "", sv.IsActive(), true );
+	staticGameUIFuncs->OnLevelLoadingStarted( NULL, false, true );
 	m_bSaveProgress = staticGameUIFuncs->SetShowProgressText( true );
 }
 
@@ -1626,7 +1632,9 @@ bool CEngineVGui::Key_Event( const InputEvent_t &event )
 		// FIXME: Do a lookup of the key bound to toggleconsole
 		// want to cache it off so the lookup happens only when keys are bound?
 
-		return code != Key_ButtonCodeForToggleConsole();
+		if ( code == Key_ButtonCodeForToggleConsole() )
+			return false;
+		return true;
 
 	}
 	return false;

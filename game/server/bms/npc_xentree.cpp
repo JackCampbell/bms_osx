@@ -325,8 +325,16 @@ int CNPCXenTree::MeleeAttack1Conditions( float flDot, float flDist )
 
 	if ( m_iRetractState == HACKTREE_STATE_IDLE && gpGlobals->curtime > m_flNextAttack )
 	{
-		if ( flDist <= sk_xen_tree_attack_rad.GetFloat() && flDot >= 0.1f )
+		if ( flDist > sk_xen_tree_attack_rad.GetFloat() )
+		{
+		}
+		else if ( flDot < 0.1f )
+		{
+		}
+		else
+		{
 			iCondition = COND_CAN_MELEE_ATTACK1;
+		}
 	}
 
 	return iCondition;
@@ -364,6 +372,7 @@ int CNPCXenTree::SelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CNPCXenTree::StartTask( const Task_t *pTask )
 {
+	Vector vecToEnemy;
 	VPROF_BUDGET( "CNPCXenTree::StartTask", VPROF_BUDGETGROUP_NPCS );
 
 	switch ( pTask->iTask )
@@ -372,7 +381,7 @@ void CNPCXenTree::StartTask( const Task_t *pTask )
 		m_flAttackYaw = 0;
 		ResetActivity();
 		SetIdealActivity( GetIDLEActivity() );
-		break;
+		return;
 
 	case TASK_HACKTREE_PLAY_ATTACK:
 		ResetActivity();
@@ -380,7 +389,7 @@ void CNPCXenTree::StartTask( const Task_t *pTask )
 		m_flAttackYaw = 0;
 		if ( GetEnemy() )
 		{
-			Vector vecToEnemy = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
+			vecToEnemy = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
 			vecToEnemy.z = 0;
 			VectorNormalize( vecToEnemy );
 
@@ -394,48 +403,48 @@ void CNPCXenTree::StartTask( const Task_t *pTask )
 			GetVectors( &vecForward, &vecRight, &vecUp );
 			m_flAttackYaw *= ( DotProduct( vecToEnemy, vecRight ) > 0 ) ? -1.0f : 1.0f;
 		}
-		break;
+		return;
 
 	case TASK_HACKTREE_PLAY_FLINCH:
 		ResetActivity();
 		SetIdealActivity( GetFLINCHActivity() );
-		break;
+		return;
 
 	case TASK_HACKTREE_PLAY_IDLE_TO_RETRACT:
 		m_flAttackYaw = 0;
 		ResetActivity();
 		SetIdealActivity( GetIDLE_TO_RETRACTActivity() );
-		break;
+		return;
 
 	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
 		m_flAttackYaw = 0;
 		ResetActivity();
 		SetIdealActivity( GetRETRACT_TO_IDLEActivity() );
-		break;
+		return;
 
 	case TASK_HACKTREE_PLAY_RETRACT:
 		m_flAttackYaw = 0;
 		ResetActivity();
 		SetIdealActivity( GetRETRACT_IDLEActivity() );
-		break;
+		return;
 
 	case TASK_HACKTREE_PLAY_ANNOYED:
 		ResetActivity();
 		SetIdealActivity( GetANNOYEDActivity() );
-		break;
+		return;
 
 	case TASK_HACKTREE_WAIT_RETRACT:
 		m_flWakeTime = gpGlobals->curtime + sk_xen_tree_sleep_time.GetFloat();
-		break;
+		return;
 
 	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
 		ClearCondition( COND_HACKTREE_RETRACT_STATE );
 		m_iRetractState = HACKTREE_STATE_IDLE;
-		break;
+		return;
 
 	default:
 		BaseClass::StartTask( pTask );
-		return;
+		break;
 	}
 }
 
@@ -444,50 +453,52 @@ void CNPCXenTree::RunTask( const Task_t *pTask )
 {
 	VPROF_BUDGET( "CNPCXenTree::RunTask", VPROF_BUDGETGROUP_NPCS );
 
-	bool bTaskComplete = false;
-
 	switch ( pTask->iTask )
 	{
 	case TASK_HACKTREE_PLAY_IDLE:
-	case TASK_HACKTREE_PLAY_ATTACK:
-	case TASK_HACKTREE_PLAY_FLINCH:
-	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
-	case TASK_HACKTREE_PLAY_RETRACT:
-	case TASK_HACKTREE_PLAY_ANNOYED:
 		if ( IsActivityFinished() )
-		{
-			bTaskComplete = true;
-		}
-		break;
-
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_ATTACK:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_FLINCH:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
 	case TASK_HACKTREE_PLAY_IDLE_TO_RETRACT:
 		if ( IsActivityFinished() )
 		{
 			m_iRetractState = HACKTREE_STATE_RETRACTED;
-			bTaskComplete = true;
+			TaskComplete();
 		}
-		break;
-
+		return;
+	case TASK_HACKTREE_PLAY_RETRACT_TO_IDLE:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_RETRACT:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
+	case TASK_HACKTREE_PLAY_ANNOYED:
+		if ( IsActivityFinished() )
+			TaskComplete();
+		return;
 	case TASK_HACKTREE_WAIT_RETRACT:
 		if ( gpGlobals->curtime > m_flWakeTime )
 		{
 			m_iRetractState = HACKTREE_STATE_COMING_OUT;
-			bTaskComplete = true;
+			TaskComplete();
 		}
-		break;
-
+		return;
 	case TASK_HACKTREE_COME_OUT_OF_RETRACT:
-		bTaskComplete = true;
-		break;
-
+		TaskComplete();
+		return;
 	default:
 		BaseClass::RunTask( pTask );
 		break;
-	}
-
-	if ( bTaskComplete )
-	{
-		TaskComplete();
 	}
 }
 
@@ -533,8 +544,11 @@ int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( info.GetDamageType() == DMG_BLAST ||
-		( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 ) )
+	if ( info.GetDamageType() == DMG_BLAST )
+	{
+		Break( this );
+	}
+	else if ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 )
 	{
 		Break( this );
 	}

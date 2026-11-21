@@ -91,7 +91,9 @@ public:
 	float		m_flUnknown334;
 	float		m_flUnknown338;
 	CNewGodRayState m_GodRayState;			// 0x33c
-	IMaterial	*m_pGRMaterials[6];			// 0x464 [0] grmask, [1] grblur, [2..5] grfinal with $LightType 0..3
+	IMaterial	*m_pGRMaskMaterials[1];		// 0x464 grmask
+	IMaterial	*m_pGRBlurMaterials[1];		// 0x468 grblur
+	IMaterial	*m_pGRFinalMaterials[4];	// 0x46c grfinal with $LightType 0..3
 	IMaterial	*m_pGRDiskMaterial;			// 0x47c __grDisk0
 	IMaterial	*m_pMaterial480;
 	IMaterial	*m_pMaterial484;

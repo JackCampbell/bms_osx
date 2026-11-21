@@ -14,15 +14,6 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-BEGIN_DATADESC( CAI_RappelBehavior )
-	DEFINE_FIELD( m_bWaitingToRappel, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_bOnGround, FIELD_BOOLEAN ),
-	DEFINE_FIELD( m_hLine, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_vecRopeAnchor, FIELD_POSITION_VECTOR ),
-	DEFINE_FIELD( m_flRopeLength, FIELD_FLOAT ),
-	DEFINE_FIELD( m_iOwnerAttachment, FIELD_INTEGER ),
-END_DATADESC();
-
 //=========================================================
 //=========================================================
 class CRopeAnchor : public CPointEntity
@@ -106,8 +97,8 @@ void CRopeAnchor::RemoveThink()
 //-----------------------------------------------------------------------------
 CAI_RappelBehavior::CAI_RappelBehavior()
 {
-	m_hLine = NULL;
 	m_flRopeLength = MAX_TRACE_LENGTH;
+	m_hLine = NULL;
 	m_bWaitingToRappel = false;
 	m_bOnGround = true;
 	m_iOwnerAttachment = -1;
@@ -139,27 +130,21 @@ void CAI_RappelBehavior::Precache()
 #define RAPPEL_DECEL_DIST	(20.0f * 12.0f)	// Start slowing down when you're this close to the ground.
 void CAI_RappelBehavior::SetDescentSpeed()
 {
-	// Trace to the floor and see how close we're getting. Slow down if we're close.
-	// STOP if there's an NPC under us.
 	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
 
 	trace_t tr;
-	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
+	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor + Vector( 0, 0, -m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	float flDist = fabs( GetOuter()->GetAbsOrigin().z - tr.endpos.z );
 
-	float speed = RAPPEL_MAX_SPEED;
-
-	if( flDist <= RAPPEL_DECEL_DIST )
+	float speed = -RAPPEL_MAX_SPEED;
+	if ( flDist <= RAPPEL_DECEL_DIST )
 	{
-		float factor;
-		factor = flDist / RAPPEL_DECEL_DIST;
-
-		float flMinSpeed = RAPPEL_MIN_SPEED;
-		if ( flDist < RAPPEL_MIN_SPEED && m_flRopeLength < 16384.0f )
-			flMinSpeed = flDist;
-
-		speed = MAX( flMinSpeed, speed * factor );
+		float flNewSpeed = RAPPEL_MAX_SPEED * ( flDist / RAPPEL_DECEL_DIST );
+		if ( flDist >= RAPPEL_MIN_SPEED || m_flRopeLength >= 16384.0f )
+			speed = -Max( flNewSpeed, (float)RAPPEL_MIN_SPEED );
+		else
+			speed = -Max( flNewSpeed, flDist );
 	}
 
 	Vector vecNewVelocity( 0, 0, 0 );
@@ -170,14 +155,13 @@ void CAI_RappelBehavior::SetDescentSpeed()
 		if ( pOwner )
 		{
 			pOwner->GetAttachment( m_iOwnerAttachment, vecNewVelocity );
-			vecNewVelocity -= GetOuter()->GetAbsOrigin();
-			VectorNormalize( vecNewVelocity );
-			vecNewVelocity.x = vecNewVelocity.x * 48.0f + GetOuter()->GetAbsVelocity().x * 0.85f;
-			vecNewVelocity.y = vecNewVelocity.y * 48.0f + GetOuter()->GetAbsVelocity().y * 0.85f;
+			vecNewVelocity = ( vecNewVelocity - GetOuter()->GetAbsOrigin() ).Normalized();
+			vecNewVelocity.x = GetOuter()->GetAbsVelocity().x * 0.85f + vecNewVelocity.x * 48.0f;
+			vecNewVelocity.y = GetOuter()->GetAbsVelocity().y * 0.85f + vecNewVelocity.y * 48.0f;
 		}
 	}
 
-	vecNewVelocity.z = -speed;
+	vecNewVelocity.z = speed;
 	GetOuter()->SetAbsVelocity( vecNewVelocity );
 }
 
@@ -337,19 +321,14 @@ int CAI_RappelBehavior::SelectSchedule()
 	if ( HasCondition( COND_BEGIN_RAPPEL ) )
 	{
 		m_bWaitingToRappel = false;
-		return SCHED_RAPPEL;
 	}
 
 	if ( m_bWaitingToRappel )
 	{
 		return SCHED_RAPPEL_WAIT;
 	}
-	else
-	{
-		return SCHED_RAPPEL;
-	}
-	
-	return BaseClass::SelectSchedule();
+
+	return SCHED_RAPPEL;
 }
 
 //-----------------------------------------------------------------------------
@@ -423,10 +402,11 @@ void CAI_RappelBehavior::CreateZipline()
 			pBeam->SetEndWidth( 0.3 );
 
 			CAI_BaseNPC *pNPC = GetOuter();
-			CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( pNPC->GetOwnerEntity() );
+			CBaseEntity *pOwnerEntity = pNPC->GetOwnerEntity();
+			CAI_BaseNPC *pOwner = pOwnerEntity ? dynamic_cast< CAI_BaseNPC * >( pOwnerEntity ) : NULL;
 			if ( pOwner && m_iOwnerAttachment >= 0 )
 			{
-				pBeam->EntsInit( pOwner, pNPC );
+				pBeam->EntsInit( pOwnerEntity, pNPC );
 				pBeam->SetStartAttachment( m_iOwnerAttachment );
 				pOwner->GetAttachment( m_iOwnerAttachment, m_vecRopeAnchor );
 			}
@@ -498,3 +478,12 @@ AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_RappelBehavior )
 	);
 
 AI_END_CUSTOM_SCHEDULE_PROVIDER()
+
+BEGIN_DATADESC( CAI_RappelBehavior )
+	DEFINE_FIELD( m_bWaitingToRappel, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_bOnGround, FIELD_BOOLEAN ),
+	DEFINE_FIELD( m_hLine, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_vecRopeAnchor, FIELD_POSITION_VECTOR ),
+	DEFINE_FIELD( m_flRopeLength, FIELD_FLOAT ),
+	DEFINE_FIELD( m_iOwnerAttachment, FIELD_INTEGER ),
+END_DATADESC();

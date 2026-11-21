@@ -21,7 +21,7 @@ BEGIN_DATADESC( CNihiPortalsTeleProp )
 	DEFINE_FIELD( m_fTimePropHover, FIELD_FLOAT ),
 	DEFINE_FIELD( m_pMyTeleProp, FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_bHoldingTeleprop, FIELD_BOOLEAN ),
-	DEFINE_FUNCTION( MyThink ),
+	DEFINE_THINKFUNC( MyThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CNihiPortalsTeleProp, DT_NihiPortalsTeleProp )
@@ -166,17 +166,22 @@ void CNihiPortalsTeleProp::SpawnTheProp( void )
 void CNihiPortalsTeleProp::OnPsychokinesisObjectLifted( CBaseEntity *pObject, bool bSummoned )
 {
 	CPhysicsProp_Teleprop *pTeleProp = dynamic_cast<CPhysicsProp_Teleprop *>( pObject );
-	if ( !pTeleProp )
+	if ( pTeleProp )
+	{
+		m_pMyTeleProp = pTeleProp;
+#ifdef _MSC_VER
+		m_bHoldingTeleprop = true;
+#else
+		if ( !m_bHoldingTeleprop )
+			m_bHoldingTeleprop.GetForModify() = true;
+#endif
+		pTeleProp->m_hMyPortalHandle = this;
+		pTeleProp->m_nTeleState = 1;
+	}
+	else
 	{
 		Warning( "NihiTelePropPORTALS: NULL Phys Prop ??" );
-		return;
 	}
-
-	m_pMyTeleProp = pTeleProp;
-	if ( !m_bHoldingTeleprop )
-		m_bHoldingTeleprop.GetForModify() = true;
-	pTeleProp->m_hMyPortalHandle = this;
-	pTeleProp->m_nTeleState = 1;
 }
 
 //-----------------------------------------------------------------------------
@@ -265,13 +270,18 @@ void CPhysicsProp_Teleprop::Spawn( void )
 	{
 		SetMoveType( MOVETYPE_NONE );
 
-		CNihiPortalsTeleProp *pPortal = dynamic_cast<CNihiPortalsTeleProp *>( gEntList.FindEntityByName( NULL, STRING( m_szOwnnerPortalName ) ) );
+		CBaseEntity *pPortalEnt = gEntList.FindEntityByName( NULL, STRING( m_szOwnnerPortalName ) );
+		CNihiPortalsTeleProp *pPortal = dynamic_cast<CNihiPortalsTeleProp *>( pPortalEnt );
 		if ( pPortal )
 		{
 			m_hMyPortalHandle = pPortal;
 			m_nTeleState = 1;
+#ifdef _MSC_VER
+			pPortal->m_bHoldingTeleprop = true;
+#else
 			if ( !pPortal->m_bHoldingTeleprop )
 				pPortal->m_bHoldingTeleprop = true;
+#endif
 		}
 	}
 

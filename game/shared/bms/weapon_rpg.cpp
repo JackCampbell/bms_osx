@@ -88,15 +88,12 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		bool bRet = BaseClass::Deploy();
-		if ( !bRet )
-			return bRet;
-
-		if ( !m_bLaserOn )
-			return bRet;
-
-		StartLaser();
-		return bRet;
+		if ( !BaseClass::Deploy() )
+			return false;
+		if ( m_bLaserOn )
+			StartLaser();
+		return true;
+#line 100
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
@@ -115,36 +112,36 @@ public:
 	virtual void	PrimaryAttackNPC( void )
 	{
 		CAI_BaseNPC *pNPC = GetOwner()->MyNPCPointer();
-		if ( !pNPC )
-			return;
-
-		pNPC->RemoveAmmo( 1, GetPrimaryAmmoType() );
-		WeaponSound( SINGLE );
-
-		Vector vecTarget;
-		if ( pNPC->GetEnemy() )
+		if ( pNPC )
 		{
-			vecTarget = pNPC->GetEnemy()->BodyTarget( pNPC->GetAbsOrigin(), true );
+			pNPC->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			WeaponSound( SINGLE );
+
+			Vector vecTarget;
+			if ( pNPC->GetEnemy() )
+			{
+				vecTarget = pNPC->GetEnemy()->BodyTarget( pNPC->GetAbsOrigin(), true );
+			}
+			else
+			{
+				trace_t tr;
+				CTraceFilterSkipTwoEntities filter( pNPC, this, COLLISION_GROUP_NONE );
+				UTIL_TraceHull( pNPC->EyePosition(), pNPC->EyePosition() + pNPC->EyeDirection3D() * MAX_TRACE_LENGTH,
+					Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
+				vecTarget = tr.endpos;
+			}
+
+			CBlackMesaBaseDetonator *pRocket = CBlackMesaBaseDetonator::Create( DETENATOR_RPG, vecTarget, sk_detenator_rpg_intial_speed.GetFloat(), pNPC, NULL );
+			CBlackMesaBaseDetonator *pOld = static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() );
+			if ( pOld )
+				pOld->SetDetonateTimer( 0.0f );
+			m_hHomingGrenade = pRocket;
+
+			Vector vecMuzzle = EyePosition();
+			GetAttachment( "muzzle", vecMuzzle );
+			pRocket->SetAbsOrigin( vecMuzzle );
+			UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
 		}
-		else
-		{
-			trace_t tr;
-			CTraceFilterSkipTwoEntities filter( pNPC, this, COLLISION_GROUP_NONE );
-			UTIL_TraceHull( pNPC->EyePosition(), pNPC->EyePosition() + pNPC->EyeDirection3D() * MAX_TRACE_LENGTH,
-				Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SHOT & ~CONTENTS_WINDOW, &filter, &tr );
-			vecTarget = tr.endpos;
-		}
-
-		CBlackMesaBaseDetonator *pRocket = CBlackMesaBaseDetonator::Create( DETENATOR_RPG, vecTarget, sk_detenator_rpg_intial_speed.GetFloat(), pNPC, NULL );
-		if ( m_hHomingGrenade )
-			static_cast< CBlackMesaBaseDetonator * >( m_hHomingGrenade.Get() )->SetDetonateTimer( 0.0f );
-		m_hHomingGrenade = pRocket;
-
-		Vector vecMuzzle = EyePosition();
-		GetAttachment( "muzzle", vecMuzzle );
-		pRocket->SetAbsOrigin( vecMuzzle );
-
-		UTIL_ScreenShake( pNPC->GetAbsOrigin(), 45.0f, 60.0f, 0.75f, 128.0f, SHAKE_START );
 	}
 #endif
 
@@ -182,24 +179,24 @@ public:
 			float flRadius = XRES( 6 );
 			float flSize = XRES( 1 );
 			float flTime = gpGlobals->curtime;
-			float flAngle = 0.0f;
-			for ( int i = 0; i < 4; i++ )
+
+			for ( float flAngle = 0.0f; flAngle < 2.0 * M_PI; flAngle += M_PI / 2 )
 			{
 				float flSin = sin( flTime + flAngle );
 				float flCos = cos( flTime + flAngle );
-				float flX = flRadius * flCos + iCenterX;
-				float flY = flRadius * flSin + iCenterY;
 
 				int x[3], y[3];
+
+				float flX = flRadius * flCos + iCenterX;
 				x[0] = std::floor( flX - flSize * flSin + 0.5f );
 				x[1] = std::floor( flX + flSize * flSin + 0.5f );
 				x[2] = std::floor( ( flRadius - flSize ) * flCos + ( iCenterX + 0.5f ) );
+
+				float flY = flRadius * flSin + iCenterY;
 				y[0] = std::floor( flY + flSize * flCos + 0.5f );
 				y[1] = std::floor( flY - flSize * flCos + 0.5f );
 				y[2] = std::floor( ( flRadius - flSize ) * flSin + ( iCenterY + 0.5f ) );
 				vgui::surface()->DrawPolyLine( x, y, 3 );
-
-				flAngle += M_PI / 2;
 			}
 		}
 	}
@@ -244,12 +241,23 @@ public:
 		}
 
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack &&
-			( !m_hHomingGrenade.Get() || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
+		if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack )
 		{
-			m_bNeedReload = false;
-			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			if ( m_hHomingGrenade.Get() )
+			{
+				if ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) )
+				{
+					m_bNeedReload = false;
+					SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+					pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+				}
+			}
+			else
+			{
+				m_bNeedReload = false;
+				SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+				pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			}
 		}
 	}
 
@@ -258,6 +266,7 @@ public:
 		CheckLaserToggle();
 		BaseClass::ItemBusyFrame();
 	}
+#line 261
 #else
 	virtual void	PrimaryAttack( void )
 	{
@@ -353,19 +362,16 @@ public:
 			StopLaser();
 			m_bLaserOn = bLaserOn;
 		}
-		else if ( GetActivity() != ACT_VM_RELOAD )
+		else if ( GetActivity() != ACT_VM_RELOAD && m_bLaserOn && !m_hLaserDot )
 		{
-			if ( m_bLaserOn && !m_hLaserDot )
-			{
+			StartLaser();
+		}
+		else if ( ( pPlayer->m_afButtonPressed & IN_ATTACK2 ) && GetActivity() != ACT_VM_RELOAD )
+		{
+			if ( m_hLaserDot )
+				StopLaser();
+			else
 				StartLaser();
-			}
-			else if ( pPlayer->m_afButtonPressed & IN_ATTACK2 )
-			{
-				if ( m_hLaserDot )
-					StopLaser();
-				else
-					StartLaser();
-			}
 		}
 
 		if ( m_hLaserDot )

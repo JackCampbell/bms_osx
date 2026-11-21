@@ -125,6 +125,8 @@ channel_t   channels[MAX_CHANNELS];
 
 int	total_channels;
 CActiveChannels g_ActiveChannels;
+static int nShowDynamicChannelMax = 0;
+static int nShowStaticChannelMax = 0;
 static double g_LastSoundFrame = 0.0f;		// last full frame of sound
 static double g_LastMixTime = 0.0f;			// last time we did mixing
 static float g_EstFrameTime = 0.1f;			// estimated frame time running average
@@ -606,7 +608,7 @@ void S_SoundInfo_f(void)
     Msg( "  Samples:      %d\n", g_AudioDevice->DeviceSampleCount() );
     Msg( "  Bits/Sample:  %d\n", g_AudioDevice->DeviceSampleBits() );
     Msg( "  Rate:         %d\n", g_AudioDevice->DeviceDmaSpeed() );
-	Msg( "total_channels: %d\n", total_channels);
+	Msg( "total_channels:  %d\n", total_channels);
 
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
@@ -619,7 +621,7 @@ void S_SoundInfo_f(void)
 		if ( !pChannel->sfx )
 			continue;
 
-		Msg( " %s %d %s\n", nChannel < MAX_DYNAMIC_CHANNELS ? "dynamic" : "static", nChannel, pChannel->sfx->GetFileName() );
+		Msg( "  %s %d %s\n", nChannel < MAX_DYNAMIC_CHANNELS ? "dynamic" : "static", nChannel, pChannel->sfx->GetFileName() );
 	}
 }
 
@@ -1531,10 +1533,13 @@ channel_t *S_FindChannelForSong( const char *pSongName )
 		channel_t *pChannel = list.GetChannel( i );
 		if ( !S_IsMusic( pChannel ) )
 			continue;
-		if ( pChannel->flags.bdry && pChannel->sfx && !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+		if ( pChannel->flags.bdry && pChannel->sfx )
 		{
-			DevMsg( 2, "Found existing channel with song %s\n", pSongName );
-			return pChannel;
+			if ( !Q_strcmp( pChannel->sfx->getname(), pSongName ) )
+			{
+				DevMsg( 2, "Found existing channel with song %s\n", pSongName );
+				return pChannel;
+			}
 		}
 	}
 	DevMsg( 2, "Did not find channel matching existing song %s\n", pSongName );
@@ -2067,12 +2072,12 @@ float SND_GetGain( channel_t *ch, bool fplayersound, bool fmusicsound, bool floo
 	}
 	else
 	{
-		float gain = snd_gain.GetFloat();
+		float gain = 1.0f;
 
 		if ( fmusicsound )
 		{
-			gain = gain * snd_musicvolume.GetFloat();
-			gain = gain * g_DashboardMusicMixValue;
+			float flMusicVol = snd_musicvolume.GetFloat();
+			gain = g_DashboardMusicMixValue * flMusicVol;
 		}
 
 		if ( ch->dist_mult )
@@ -2361,6 +2366,7 @@ float SND_GetGainObscured( channel_t *ch, bool fplayersound, bool flooping, bool
 		{
 			// UNDONE: some endpoints are in walls - in this case, trace from the wall hit location
 
+			Ray_t ray;
 			ray.Init( MainViewOrigin(), endpoints[i] );
 			g_pEngineTraceClient->TraceRay( ray, MASK_BLOCK_AUDIO, &filter, &tr );
 			
@@ -3431,8 +3437,8 @@ void DAS_SetTraceHeight( das_room_t *proom, trace_t *ptrU, trace_t *ptrD )
 	// NOTE: when tracing down through player's box, endpos and startpos are reversed and 
 	// startsolid and allsolid are true.
 
-	int zup = abs(ptrU->endpos.z - ptrU->startpos.z);		// height above player's head
-	int zdown = abs(ptrD->endpos.z - ptrD->startpos.z);		// distance to floor from player's head
+	int zup = fabsf(ptrU->endpos.z - ptrU->startpos.z);		// height above player's head
+	int zdown = fabsf(ptrD->endpos.z - ptrD->startpos.z);		// distance to floor from player's head
 	int h;
 	h = zup + zdown;
 	
@@ -3518,7 +3524,7 @@ bool DAS_StartTraceChecks( das_room_t *proom )
 
 	// if player jumping or in air, don't continue
 
-	if (trD.DidHit() && abs(trD.endpos.z - trD.startpos.z) > 72)
+	if (trD.DidHit() && fabsf(trD.endpos.z - trD.startpos.z) > 72)
 		return false;
 
 	v_dir = g_das_vec3[IVEC_UP];			// up - find ceiling
@@ -4606,6 +4612,11 @@ void SND_Spatialize(channel_t *ch)
 	scale = VOX_GetChanVol(ch);
 
 	gain *= scale;
+
+	if ( !fmusicsound )
+	{
+		gain *= snd_fxvolume.GetFloat();
+	}
 
 	// save spatialized volume and mixgroupid for display later
 
@@ -5952,6 +5963,8 @@ void S_StopAllSounds( bool bClear )
 		return;
 
 	total_channels = MAX_DYNAMIC_CHANNELS;	// no statics
+	nShowDynamicChannelMax = 0;
+	nShowStaticChannelMax = 0;
 
 	CChannelList list;
 	g_ActiveChannels.GetActiveChannels( list );
@@ -6249,7 +6262,7 @@ void S_Update( const AudioState_t *pAudioState )
 
 	// set new target for voice ducking
 	float frametime = g_pSoundServices->GetHostFrametime();
-	S_UpdateVoiceDuck( voiceChannelCount, voiceChannelMaxVolume, frametime );
+	// S_UpdateVoiceDuck( voiceChannelCount, voiceChannelMaxVolume, frametime );
 
 	// update x360 music volume
 	g_DashboardMusicMixValue = Approach( g_DashboardMusicMixTarget, g_DashboardMusicMixValue, g_DashboardMusicFadeRate * frametime );
@@ -6404,9 +6417,6 @@ CON_COMMAND( snd_dumpclientsounds, "Dump sounds to VXConsole" )
 {
 	S_DumpClientSounds();
 }
-
-static int nShowDynamicChannelMax = 0;
-static int nShowStaticChannelMax = 0;
 
 void DEBUG_ShowChannelCount( void )
 {

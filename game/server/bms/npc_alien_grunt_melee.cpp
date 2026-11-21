@@ -380,64 +380,64 @@ float CNPC_AlienGrunt_Melee::GetIdealAccel() const
 void CNPC_AlienGrunt_Melee::HandleAnimEvent( animevent_t* pEvent )
 {
 	int nEvent = pEvent->Event();
-	if ( m_NPCState != NPC_STATE_DEAD )
+	if ( m_NPCState == NPC_STATE_DEAD )
 	{
-		if ( nEvent == AE_MGRUNT_CHARGE_EARLYOUT )
-			return;
-
-		if ( nEvent == AE_MGRUNT_CHARGE_HIT )
-		{
-			UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 4.0f, 1.0f, 512, SHAKE_START );
-			EmitSound( "NPC_Gonarch.HitHard" );
-
-			Vector	startPos = GetAbsOrigin();
-			float	checkSize = ( CollisionProp()->BoundingRadius() + 8.0f );
-			Vector	endPos = startPos + ( BodyDirection3D() * checkSize );
-
-			CTraceFilterCharge traceFilter( this, COLLISION_GROUP_NONE, this );
-
-			Ray_t ray;
-			ray.Init( startPos, endPos, GetHullMins(), GetHullMaxs() );
-
-			trace_t tr;
-			enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
-
-			if ( g_debug_mgrunt_charge.GetInt() == 1 )
-			{
-				Vector hullMaxs = GetHullMaxs();
-				hullMaxs.x += checkSize;
-
-				NDebugOverlay::BoxDirection( startPos, GetHullMins(), hullMaxs, BodyDirection2D(), 100, 255, 255, 20, 1.0f );
-			}
-
-			if ( m_hChargeTarget && m_hChargeTarget->IsAlive() == false )
-			{
-				m_hChargeTarget = NULL;
-				m_hChargeTargetPosition = NULL;
-			}
-
-			// Cause a shock wave from this point which will distrupt nearby physics objects
-			ImpactShock( tr.endpos, 200, 500 );
-			return;
-		}
-
-		if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
-			return;
-
-		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
-		{
-			MeleeAttack( false );
-			return;
-		}
-
-		if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
-		{
-			MeleeAttack( true );
-			return;
-		}
+		BaseClass::HandleAnimEvent( pEvent );
+		return;
 	}
 
-	BaseClass::HandleAnimEvent( pEvent );
+	if ( nEvent == AE_MGRUNT_CHARGE_EARLYOUT )
+	{
+	}
+	else if ( nEvent == AE_MGRUNT_CHARGE_HIT )
+	{
+		UTIL_ScreenShake( GetAbsOrigin(), 32.0f, 4.0f, 1.0f, 512, SHAKE_START );
+		EmitSound( "NPC_Gonarch.HitHard" );
+
+		Vector	startPos = GetAbsOrigin();
+		float	checkSize = ( CollisionProp()->BoundingRadius() + 8.0f );
+		Vector	endPos = startPos + ( BodyDirection3D() * checkSize );
+
+		CTraceFilterCharge traceFilter( this, COLLISION_GROUP_NONE, this );
+
+		Ray_t ray;
+		ray.Init( startPos, endPos, GetHullMins(), GetHullMaxs() );
+
+		trace_t tr;
+		enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
+
+		if ( g_debug_mgrunt_charge.GetInt() == 1 )
+		{
+			Vector hullMaxs = GetHullMaxs();
+			hullMaxs.x += checkSize;
+
+			NDebugOverlay::BoxDirection( startPos, GetHullMins(), hullMaxs, BodyDirection2D(), 100, 255, 255, 20, 1.0f );
+		}
+
+		if ( m_hChargeTarget && m_hChargeTarget->IsAlive() == false )
+		{
+			m_hChargeTarget = NULL;
+			m_hChargeTargetPosition = NULL;
+		}
+
+		// Cause a shock wave from this point which will distrupt nearby physics objects
+		ImpactShock( tr.endpos, 200, 500 );
+	}
+	else if ( nEvent == AE_AGRUNT_RANGE_ATTACK1 )
+	{
+	}
+	else if ( nEvent == AE_AGRUNT_MELEE_ATTACK_HIGH )
+	{
+		MeleeAttack( false );
+	}
+	else if ( nEvent == AE_AGRUNT_MELEE_ATTACK_LOW )
+	{
+		MeleeAttack( true );
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 Vector CNPC_AlienGrunt_Melee::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )
@@ -467,13 +467,10 @@ int CNPC_AlienGrunt_Melee::SelectCombatSchedule()
 	if ( !GetEnemy() )
 		return SCHED_MGRUNT_PATROL;
 
-	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) )
+	if ( HasCondition( COND_MGRUNT_CAN_CHARGE ) && random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
 	{
-		if ( random->RandomInt( 0, 100 ) < sk_mgrunt_charge_chance.GetFloat() )
-		{
-			Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
-			return SCHED_MGRUNT_CHARGE;
-		}
+		Msg( "MGrunt->(%s): %s - HP - %d \n", "MGRUNT SelectCombatSchedule", "SCHED_MGRUNT_CHARGE", m_iHealth.Get() );
+		return SCHED_MGRUNT_CHARGE;
 	}
 
 	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) || HasCondition( COND_CAN_MELEE_ATTACK2 ) )
@@ -545,22 +542,28 @@ int CNPC_AlienGrunt_Melee::SelectSchedule()
 		m_flChargeCooldownTime = gpGlobals->curtime + sk_mgrunt_charge_cooldown.GetFloat();
 	}
 
-	if ( BehaviorSelectSchedule() )
-		return BaseClass::SelectSchedule();
-
-	if ( m_NPCState == NPC_STATE_COMBAT )
-		return SelectCombatSchedule();
+	if ( !BehaviorSelectSchedule() )
+	{
+		switch ( m_NPCState )
+		{
+		case NPC_STATE_COMBAT:
+			return SelectCombatSchedule();
+		}
+	}
 
 	return BaseClass::SelectSchedule();
 }
 
 void CNPC_AlienGrunt_Melee::StartTask( Task_t const* pTask )
 {
-	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) && pTask->iTask == TASK_MOVE_AWAY_PATH )
+	if ( IsCurSchedule( SCHED_MOVE_AWAY_FROM_ENEMY ) )
 	{
-		Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
-		BaseClass::StartTask( &task );
-		return;
+		if ( pTask->iTask == TASK_MOVE_AWAY_PATH )
+		{
+			Task_t task = { TASK_MOVE_AWAY_PATH, 128.0f };
+			BaseClass::StartTask( &task );
+			return;
+		}
 	}
 
 	switch ( pTask->iTask )
@@ -829,7 +832,7 @@ int CNPC_AlienGrunt_Melee::RangeAttack1Conditions( float a0, float a1 )
 
 int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDot < 0.8660254f )
+	if ( flDot < 0.5f )
 		return COND_NONE;
 
 	if ( flDist > sk_mgrunt_melee_range.GetFloat() )
@@ -1185,54 +1188,54 @@ void CNPC_AlienGrunt_Melee::RangeAttack()
 void CNPC_AlienGrunt_Melee::MeleeAttack( bool bLow )
 {
 	Vector vecAttachment;
-	if ( !GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
-		return;
-
-	Vector vecForward, vecRight;
-	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
-
-	vecRight *= bLow ? 100.0f : -100.0f;
-	vecForward *= 600.0f;
-
-	static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
-	static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
-
-	CBaseEntity *pHurt = CheckTraceHullAttack( sk_mgrunt_melee_range.GetFloat(), vMins, vMaxs, sk_mgrunt_melee_dmg.GetFloat(), DMG_CLUB );
-	if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
+	if ( GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
 	{
-		if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
-		{
-			SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_mgrunt_melee_dmg.GetFloat() );
-		}
+		Vector vecForward, vecRight;
+		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
 
-		if ( pHurt->IsPlayer() )
+		vecRight *= bLow ? 100.0f : -100.0f;
+		vecForward *= 600.0f;
+
+		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
+		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+
+		CBaseEntity *pHurt = CheckTraceHullAttack( sk_mgrunt_melee_range.GetFloat(), vMins, vMaxs, sk_mgrunt_melee_dmg.GetFloat(), DMG_CLUB );
+		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
 		{
-			CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
-			pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
-			pPlayer->VelocityPunch( vecForward + vecRight + Vector( 0, 0, 650 ) );
-			UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
-		}
-		else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
-		{
-			if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
+			if ( UTIL_ShouldShowBlood( pHurt->BloodColor() ) )
 			{
-				CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-				if ( pProp )
+				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_mgrunt_melee_dmg.GetFloat() );
+			}
+
+			CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+			if ( pPlayer )
+			{
+				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
+				pPlayer->VelocityPunch( vecForward + vecRight );
+				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
+			}
+			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() )
+			{
+				if ( !BreakOrDropPlayerHeldItem( this, pHurt, NULL, pHurt->GetHealth() ) )
 				{
-					CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
-					pProp->Break( this, info );
+					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+					if ( pProp )
+					{
+						CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
+						pProp->Break( this, info );
+					}
 				}
 			}
-		}
 
-		if ( pHurt->IsPlayer() )
-		{
-			ShoveHitEntitySound();
-		}
+			if ( pHurt->IsPlayer() )
+			{
+				ShoveHitEntitySound();
+			}
 
-		if ( pHurt->IsWorld() )
-		{
-			ShoveHitWorldSound();
+			if ( pHurt->IsWorld() )
+			{
+				ShoveHitWorldSound();
+			}
 		}
 	}
 }
@@ -1459,6 +1462,9 @@ float CNPC_AlienGrunt_Melee::ChargeSteer( void )
 	//Offset by step height
 	Vector testHullMins = GetHullMins();
 	testHullMins.z += (StepHeight() * 2);
+	Vector testHullMaxs = GetHullMaxs();
+	if ( testHullMaxs.z < testHullMins.z )
+		testHullMins.z = 1.0f;
 
 	//Probe
 	TraceHull_SkipPhysics( GetAbsOrigin(), testPos, testHullMins, GetHullMaxs(), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr, VPhysicsGetObject()->GetMass() * 0.5f );

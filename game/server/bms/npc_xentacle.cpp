@@ -221,12 +221,6 @@ int CNPC_Xentacle::OnTakeDamage( const CTakeDamageInfo &info )
 	return BaseClass::OnTakeDamage( newInfo );
 }
 
-static inline bool IsXentaclePositionValid( const Vector &vecPos )
-{
-	bool bValid = vecPos.IsValid();
-	return ( vecPos != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid );
-}
-
 void CNPC_Xentacle::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
@@ -364,12 +358,11 @@ Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 {
 	Vector vecResult( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
 
-	if ( IsXentaclePositionValid( vecNoise ) )
+	if ( vecNoise.IsValid() )
 	{
 		CTraceFilterWorldAndPropsOnly filter;
-
 		Vector vecStart = vecNoise;
-		Vector vecDelta = vecNoise - m_vecInitialOrigin;
+		Vector vecDelta = vecStart - m_vecInitialOrigin;
 		vecDelta.z = 0.0f;
 		float flDist = vecDelta.Length();
 
@@ -403,6 +396,7 @@ Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 			{
 				vecResult.Invalidate();
 			}
+			return vecResult;
 		}
 	}
 
@@ -416,7 +410,7 @@ void CNPC_Xentacle::InputScriptedAttack( inputdata_t &inputdata )
 	if ( pTarget )
 	{
 		Vector vecPosition = EvaluateNoisePosition( pTarget->GetAbsOrigin() );
-		if ( IsXentaclePositionValid( vecPosition ) )
+		if ( vecPosition.IsValid() )
 		{
 			m_vSavePosition = vecPosition;
 			SetCondition( COND_WANT_SCRIPTED_ATTACK );
@@ -432,7 +426,7 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 	case TASK_XENTACLE_STRIKE_TARGET:
 	case TASK_XENTACLE_TAP_TARGET:
 		{
-			if ( IsXentaclePositionValid( m_vSavePosition ) )
+			if ( m_vSavePosition.IsValid() )
 			{
 				int iLevel = GetLevelFromDeltaZ( m_vSavePosition.z - m_vecInitialOrigin.z );
 				const char *pszType = ( pTask->iTask == TASK_XENTACLE_STRIKE_TARGET ) ? "STRIKE" : ( ( pTask->iTask == TASK_XENTACLE_TAP_TARGET ) ? "TAP" : "STATIC" );
@@ -470,46 +464,45 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 	case TASK_XENTACLE_EVALUATE_NOISE_POSITION:
 		{
 			m_vSavePosition.Invalidate();
-
 			CSound *pSound = GetBestSound();
-			if ( pSound )
+			if ( !pSound )
 			{
-				if ( pSound->SoundType() & ( SOUND_COMBAT | SOUND_PLAYER ) )
+				TaskFail( FAIL_BAD_POSITION );
+				return;
+			}
+				if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_PLAYER ) )
 				{
 					m_vSavePosition = EvaluateNoisePosition( pSound->GetSoundReactOrigin() );
 				}
 				else
 				{
-					Vector vecClosest;
-					vecClosest.Invalidate();
+					Vector vecClosest( VEC_T_NAN, VEC_T_NAN, VEC_T_NAN );
 					float flClosest = FLT_MAX;
-
 					for ( int i = 0; i < m_targetsList.Count(); i++ )
 					{
 						CBaseEntity *pTarget = m_targetsList[i];
-						if ( !pTarget )
-							continue;
-
-						Vector vecTarget = pTarget->GetAbsOrigin();
-						float flDist = ( pSound->GetSoundReactOrigin() - vecTarget ).Length();
-						if ( flDist < flClosest )
+						if ( pTarget )
 						{
-							flClosest = flDist;
-							vecClosest = vecTarget;
+							Vector vecTarget = pTarget->GetAbsOrigin();
+							float flDist = ( pSound->GetSoundReactOrigin() - vecTarget ).Length();
+							if ( flDist < flClosest )
+							{
+								flClosest = flDist;
+								vecClosest = vecTarget;
+							}
 						}
 					}
-
 					m_vSavePosition = EvaluateNoisePosition( vecClosest );
 				}
 
-				if ( IsXentaclePositionValid( m_vSavePosition ) )
+				if ( m_vSavePosition.IsValid() )
 				{
 					TaskComplete();
-					return;
 				}
-			}
-
-			TaskFail( FAIL_BAD_POSITION );
+				else
+				{
+					TaskFail( FAIL_BAD_POSITION );
+				}
 		}
 		break;
 
@@ -534,22 +527,30 @@ void CNPC_Xentacle::StartTask( const Task_t *pTask )
 	case TASK_XENTACLE_SELECT_RANDOM_TARGET:
 		{
 			m_vSavePosition.Invalidate();
-
 			if ( m_targetsList.Count() )
 			{
 				CBaseEntity *pTarget = m_targetsList[ RandomInt( 0, m_targetsList.Count() - 1 ) ];
 				if ( pTarget )
 				{
 					m_vSavePosition = EvaluateNoisePosition( pTarget->GetAbsOrigin() );
-					if ( IsXentaclePositionValid( m_vSavePosition ) )
+					if ( m_vSavePosition.IsValid() )
 					{
 						TaskComplete();
-						return;
+					}
+					else
+					{
+						TaskFail( FAIL_BAD_POSITION );
 					}
 				}
+				else
+				{
+					TaskFail( FAIL_BAD_POSITION );
+				}
 			}
-
-			TaskFail( FAIL_BAD_POSITION );
+			else
+			{
+				TaskFail( FAIL_BAD_POSITION );
+			}
 		}
 		break;
 
@@ -703,8 +704,12 @@ void CNPC_Xentacle::Activate( void )
 			continue;
 
 		CBaseEntity *pTarget = NULL;
-		while ( ( pTarget = gEntList.FindEntityByName( pTarget, m_iszTargetNames[i] ) ) != NULL )
+		while ( true )
 		{
+			pTarget = gEntList.FindEntityByName( pTarget, m_iszTargetNames[i] );
+			if ( !pTarget )
+				break;
+
 			m_targetsList.AddToTail( pTarget );
 		}
 	}

@@ -173,21 +173,30 @@ void CNPC_Lav::RunAI()
 {
 	if ( m_pEngineSP )
 	{
-		float flVolume = GetAbsVelocity().LengthSqr() / ( GetIdealSpeed() * GetIdealSpeed() );
-		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVolume, 0.5f ), 0 );
+		const Vector &vecVel = GetAbsVelocity();
+		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
+		float flS1 = GetIdealSpeed();
+		float flS2 = GetIdealSpeed();
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVelSqr / ( flS1 * flS2 ), 0.5f ), 0 );
 	}
 
-	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
+	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
 	{
-		SetTargetPosition( GetEnemyLKP() );
-
-		if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && m_angAimDelta.Length() <= 0.25f )
+		if ( gpGlobals->curtime - GetEnemyLastTimeSeen() > 4.0f )
 		{
-			if ( FInViewCone( GetEnemyLKP() ) )
+		}
+		else
+		{
+			SetTargetPosition( GetEnemyLKP() );
+
+			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && Vector( m_angAimDelta.x, m_angAimDelta.y, m_angAimDelta.z ).Length() <= 0.25f )
 			{
-				m_flLastAttackTime = gpGlobals->curtime;
-				AddGesture( ACT_GESTURE_RANGE_ATTACK1 );
-				GetShotRegulator()->OnFiredWeapon();
+				if ( FInViewCone( GetEnemyLKP() ) )
+				{
+					m_flLastAttackTime = gpGlobals->curtime;
+					AddGesture( ACT_GESTURE_RANGE_ATTACK1 );
+					GetShotRegulator()->OnFiredWeapon();
+				}
 			}
 		}
 	}
@@ -363,13 +372,14 @@ AIMotorMoveResult_t CAI_MotorTires::MoveGroundExecute( const AILocalMoveGoal_t &
 		iLayer = GetOuter()->AddGesture( (Activity)ACT_DRIVE, false );
 		GetOuter()->SetLayerDuration( iLayer, FLT_MAX );
 		GetOuter()->SetLayerLooping( iLayer, true );
-		if ( iLayer == -1 )
-			return result;
 	}
 
-	float flPlaybackRate = GetCurVel().Length() / sk_lav_ground_speed.GetFloat();
-	GetOuter()->SetLayerPriority( iLayer, 100 );
-	GetOuter()->SetLayerPlaybackRate( iLayer, flPlaybackRate );
+	if ( iLayer != -1 )
+	{
+		float flPlaybackRate = VectorLength( GetCurVel() ) / sk_lav_ground_speed.GetFloat();
+		GetOuter()->SetLayerPriority( iLayer, 100 );
+		GetOuter()->SetLayerPlaybackRate( iLayer, flPlaybackRate );
+	}
 
 	return result;
 }

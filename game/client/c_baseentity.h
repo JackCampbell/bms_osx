@@ -219,7 +219,7 @@ public:
 	virtual bool					KeyValue( const char *szKeyName, float flValue );
 	virtual bool					KeyValue( const char *szKeyName, const Vector &vecValue );
 	virtual bool					GetKeyValue( const char *szKeyName, char *szValue, int iMaxLen );
-	virtual bool					UnknownVirtual42( void );
+	virtual bool					UnknownVirtual42( VarMapEntry_t *pEntry = NULL );
 
 		// Entities block Line-Of-Sight for NPCs by default.
 	// Set this to false if you want to change this behavior.
@@ -341,6 +341,7 @@ public:
 	virtual void					PreDataUpdate( DataUpdateType_t updateType );
 	virtual void					PostDataUpdate( DataUpdateType_t updateType );
 	virtual void					OnDataUnchangedInPVS();
+	void							OnSimulationTimeChanging( float flPreviousSimulationTime, float flNextSimulationTime );
 
 	virtual void					ValidateModelIndex( void );
 
@@ -818,7 +819,7 @@ public:
 	void							*GetOriginalNetworkDataObject( void );
 	bool							IsIntermediateDataAllocated( void ) const;
 
-	virtual void					InitPredictable( void );
+	virtual void					InitPredictable( C_BasePlayer *pOwner = NULL );
 	void							ShutdownPredictable( void );
 	void							CheckShutdownPredictable( const char *context );
 
@@ -875,6 +876,7 @@ public:
 public:
 	void							SetSize( const Vector &vecMin, const Vector &vecMax ); // UTIL_SetSize( pev, mins, maxs );
 	char const						*GetClassname( void );
+	inline bool						ClassMatches( const char *pszClassOrWildcard );
 	char const						*GetDebugName( void );
 	static int						PrecacheModel( const char *name ); 
 	static bool						PrecacheSound( const char *name );
@@ -1757,7 +1759,7 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 		return (!pszQuery || *pszQuery == 0 || *pszQuery == '*');
 
 	// If the pointers are identical, we're identical
-	if ( pszNameToMatch == pszQuery )
+	if ( pszQuery == pszNameToMatch )
 		return true;
 
 	while ( *pszNameToMatch && *pszQuery )
@@ -1787,13 +1789,15 @@ FORCEINLINE bool NamesMatch( const char *pszQuery, const char *pszNameToMatch )
 	return false;
 }
 
-inline bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
+inline bool C_BaseEntity::ClassMatches( const char *pszClassOrWildcard )
+{
+	return NamesMatch( pszClassOrWildcard, GetClassname() );
+}
+
+FORCEINLINE bool FClassnameIs( C_BaseEntity *pEntity, const char *szClassname )
 { 
 	Assert( pEntity );
-	if ( pEntity == NULL )
-		return false;
-
-	return NamesMatch( szClassname, pEntity->GetClassname() );
+	return pEntity->ClassMatches( szClassname );
 }
 
 #define SetThink( a ) ThinkSet( static_cast <void (CBaseEntity::*)(void)> (a), 0, NULL )
@@ -2294,7 +2298,7 @@ C_BaseEntity *CreateEntityByName( const char *className );
 
 #if !defined( NO_ENTITY_PREDICTION )
 
-#include "utlsortvector.h"
+#include "UtlSortVector.h"
 
 class CEntIndexLessFunc
 {

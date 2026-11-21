@@ -71,7 +71,8 @@ void CHudHitMarker::Paint()
 
 	vgui::surface()->DrawSetColor( Color( 200, 200, 200, (int)m_flAlpha ) );
 
-	float flLength = (int)MIN( XRES( 3 ), YRES( 3 ) ) + 8;
+	int nLength = (int)MIN( XRES( 3 ), YRES( 3 ) ) + 8;
+	float flLength = nLength;
 
 	for ( int i = 45; i < 405; i += 90 )
 	{
@@ -96,10 +97,17 @@ bool CHudHitMarker::ShouldDraw()
 	if ( !hud_hitmarker_enable.GetBool() )
 		return false;
 
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	if ( !g_pGameRules )
 		return false;
 
-	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
+	if ( !g_pGameRules->IsMultiplayer() )
+		return false;
+
+	C_BasePlayer *pBase = C_BasePlayer::GetLocalPlayer();
+	if ( !pBase )
+		return false;
+
+	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pBase );
 	if ( !pPlayer )
 		return false;
 

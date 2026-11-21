@@ -12,7 +12,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar prop_soda_health( "prop_soda_health", "1", FCVAR_CHEAT );
+ConVar prop_soda_health( "prop_soda_health", "1", FCVAR_CHEAT );
 
 class CProp_Soda : public CBasePickup
 {

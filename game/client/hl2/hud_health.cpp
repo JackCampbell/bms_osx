@@ -46,19 +46,7 @@ public:
 		usermessages->HookMessage( "EndTouchPool", MsgFunc_EndTouchPool );
 	}
 
-	virtual void Reset()
-	{
-		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-			UpdateTeamColors();
-		else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
-			ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
-
-		if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
-		{
-			C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-			UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
-		}
-	}
+	virtual void Reset();
 
 	static void MsgFunc_StartTouchPool( bf_read &msg )
 	{
@@ -82,17 +70,17 @@ protected:
 		vgui::AnimationController *pController = vgui::GetAnimationController();
 		pController->CancelAnimation( this, "TextFGColor" );
 		pController->CancelAnimation( this, "TextBGColor" );
-		if ( nHealth >= m_nWarnIfLessThan )
-		{
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-		}
-		else
+		if ( nHealth < m_nWarnIfLessThan )
 		{
 			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
 			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
 			pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+		}
+		else
+		{
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
+			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
 		}
 		m_iHealth = nHealth;
 
@@ -233,6 +221,23 @@ private:
 };
 
 DECLARE_HUDELEMENT_DEPTH( CHudHealth, 50 );
+
+void CHudHealth::Reset()
+{
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+		UpdateTeamColors();
+	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
+		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
+
+	if ( g_pGameRules )
+	{
+		if ( g_pGameRules->IsMultiplayer() )
+			return;
+	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
+}
 
 void HudHealthBootUp()
 {

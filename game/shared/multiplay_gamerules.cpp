@@ -183,10 +183,9 @@ int CMultiplayRules::Damage_GetShowOnHud( void )
 //-----------------------------------------------------------------------------
 int	CMultiplayRules::Damage_GetNoPhysicsForce( void )
 {
-	int iTimeBasedDamage = Damage_GetTimeBased();
-	int iDamage = ( DMG_FALL | DMG_BURN | DMG_PLASMA | DMG_DROWN | iTimeBasedDamage | DMG_CRUSH | DMG_PHYSGUN | DMG_PREVENT_PHYSICS_FORCE );
-	return iDamage;
+	return 0;
 }
+#line 190
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -237,10 +236,9 @@ bool CMultiplayRules::Damage_ShowOnHUD( int iDmgType )
 //-----------------------------------------------------------------------------
 bool CMultiplayRules::Damage_NoPhysicsForce( int iDmgType )
 {
-	// Damage types that don't have to supply a physics force & position.
-	int iTimeBasedDamage = Damage_GetTimeBased();
-	return ( ( iDmgType & ( DMG_FALL | DMG_BURN | DMG_PLASMA | DMG_DROWN | iTimeBasedDamage | DMG_CRUSH | DMG_PHYSGUN | DMG_PREVENT_PHYSICS_FORCE ) ) != 0 );
+	return false;
 }
+#line 244
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -269,8 +267,6 @@ CMultiplayRules::CMultiplayRules()
 {
 #ifndef CLIENT_DLL
 	m_flTimeLastMapChangeOrPlayerWasConnected = 0.0f;
-
-	RefreshSkillData( true );
 
 	// 11/8/98
 	// Modified by YWB:  Server .cfg file is now a cvar, so that 
@@ -326,6 +322,7 @@ bool CMultiplayRules::Init()
 
 	// Initialize the custom response rule dictionaries.
 	InitCustomResponseRulesDicts();
+	RefreshSkillData( true );
 
 #endif
 
@@ -602,6 +599,7 @@ ConVarRef suitcharger( "sk_suitcharger" );
 
 	void CMultiplayRules::InitHUD( CBasePlayer *pl )
 	{
+		AnnounceNextlevelToClients();
 	} 
 
 	//=========================================================
@@ -635,8 +633,8 @@ ConVarRef suitcharger( "sk_suitcharger" );
 		switch ( iFallDamage )
 		{
 		case 1://progressive
-			pPlayer->m_Local.m_flFallVelocity -= PLAYER_MAX_SAFE_FALL_SPEED;
-			return pPlayer->m_Local.m_flFallVelocity * DAMAGE_FOR_FALL_SPEED;
+			pPlayer->m_Local.m_flFallVelocity -= g_pGameRules->CalcMaxSafeFallSpeed();
+			return pPlayer->m_Local.m_flFallVelocity * 100.0f / ( PLAYER_FATAL_FALL_SPEED - g_pGameRules->CalcMaxSafeFallSpeed() );
 			break;
 		default:
 		case 0:// fixed
@@ -1379,7 +1377,14 @@ ConVarRef suitcharger( "sk_suitcharger" );
 	void CMultiplayRules::AnnounceNextlevelToClients( void )
 	{
 		char szNextMap[MAX_MAP_NAME];
-		GetNextLevelName( szNextMap, sizeof( szNextMap ) );
+		if ( nextlevel.GetString() && *nextlevel.GetString() )
+		{
+			Q_strncpy( szNextMap, nextlevel.GetString(), sizeof( szNextMap ) );
+		}
+		else
+		{
+			GetNextLevelName( szNextMap, sizeof( szNextMap ) );
+		}
 
 		IGameEvent *event = gameeventmanager->CreateEvent( "nextlevel" );
 		if ( event )
@@ -1558,6 +1563,7 @@ ConVarRef suitcharger( "sk_suitcharger" );
 		m_flTimeLastMapChangeOrPlayerWasConnected = 0.0f;
 		Msg( "CHANGE LEVEL: %s\n", pszMap );
 		engine->ChangeLevel( pszMap, NULL );
+		AnnounceNextlevelToClients();
 	}
 
 

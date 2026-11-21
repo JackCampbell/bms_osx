@@ -135,6 +135,7 @@ public:
 	{
 		m_pszSounds = NULL;
 		m_pszEffects = NULL;
+		m_hPlayers.Purge();
 		m_flChargerRange = 0;
 		m_flChargerRate = 0;
 		m_flChargerAmt = 0;
@@ -284,7 +285,7 @@ public:
 
 	virtual void OnStartCharging( CBlackMesaPlayer *pPlayer )
 	{
-		if ( !m_hChargingPlayers.HasElement( pPlayer ) )
+		if ( m_hChargingPlayers.Find( pPlayer ) == -1 )
 		{
 			m_hChargingPlayers.AddToHead( pPlayer );
 			NetworkStateChanged();
@@ -296,7 +297,7 @@ public:
 
 	virtual void OnStopCharging( CBlackMesaPlayer *pPlayer )
 	{
-		if ( m_hChargingPlayers.HasElement( pPlayer ) )
+		if ( m_hChargingPlayers.Find( pPlayer ) != -1 )
 		{
 			m_hChargingPlayers.FindAndFastRemove( pPlayer );
 			NetworkStateChanged();
@@ -395,13 +396,11 @@ public:
 		bool bShouldApply = pPlayer->GetAmmoCount( AMMO_URANIUM ) < GetAmmoDef()->MaxCarry( AMMO_URANIUM );
 
 		CBlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
-		if ( pWeapon && pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM )
-		{
-			if ( pPlayer->m_nButtons & IN_ATTACK )
-			{
-				bShouldApply = true;
-			}
-		}
+		if ( !pWeapon )
+			return bShouldApply;
+
+		if ( pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM && ( pPlayer->m_nButtons & IN_ATTACK ) )
+			return true;
 
 		return bShouldApply;
 	}
@@ -467,7 +466,7 @@ BEGIN_DATADESC( CPropChargerBase )
 	DEFINE_OUTPUT( m_OnStartCharging, "OnStartCharging" ),
 	DEFINE_OUTPUT( m_OnStopCharging, "OnStopCharging" ),
 	DEFINE_OUTPUT( m_OnFinishedCharging, "OnFinishedCharging" ),
-	DEFINE_FUNCTION( ChargerThink ),
+	DEFINE_THINKFUNC( ChargerThink ),
 END_DATADESC()
 
 IMPLEMENT_SERVERCLASS_ST( CPropChargerBase, DT_PropChargerBase )

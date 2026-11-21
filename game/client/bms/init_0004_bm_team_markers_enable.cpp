@@ -90,14 +90,14 @@ void CTeamMarker::Draw()
 		color32 color = { (byte)clrTeam.r(), (byte)clrTeam.g(), (byte)clrTeam.b(), 255 };
 
 		Vector vecOrigin = pPlayer->WorldSpaceCenter();
-		const Vector &vecViewRight = CurrentViewRight();
+		Vector vecViewRight = CurrentViewRight();
 		if ( fabs( vecViewRight.z ) > 0.95 )
 			continue;
 
 		Vector vecRight( vecViewRight.x, vecViewRight.y, 0.0f );
 		VectorNormalize( vecRight );
 
-		float flSize = g_flPlayerMarkerSize;
+		float flSize = g_flHeadIconSize;
 		Vector vecUp( 0.0f, 0.0f, 1.0f );
 
 		pRenderContext->Bind( m_pMaterial );

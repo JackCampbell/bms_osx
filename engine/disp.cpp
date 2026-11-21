@@ -346,14 +346,7 @@ void CDispInfo::SpecifyDynamicMesh()
 			CDispRenderVert *pVert = &m_Verts[iVert];
 
 			builder.Position3fv( pVert->m_vPos.Base() );
-
-			builder.TexCoord2fv( 0, pVert->m_vTexCoord.Base() );
-			builder.TexCoord2fv( 1, pVert->m_LMCoords.Base() );
-			builder.TexCoord2f( 2, m_BumpSTexCoordOffset, 0 );
-			
 			builder.Normal3fv( pVert->m_vNormal.Base() );
-			builder.TangentS3fv( pVert->m_vSVector.Base() );
-			builder.TangentT3fv( pVert->m_vTVector.Base() );
 			
 			builder.AdvanceVertex();
 		}

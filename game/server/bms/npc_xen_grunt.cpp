@@ -115,6 +115,18 @@ class CNPC_XenGrunt : public CNPC_XenGrunt_BehaviorTreeHost
 	DECLARE_CLASS( CNPC_XenGrunt, CNPC_XenGrunt_BehaviorTreeHost );
 	DECLARE_DATADESC();
 public:
+	CNPC_XenGrunt()
+		: m_bIsSwarmingEnabled( false ),
+		  m_flNextObstacleCheckTime( 0 ),
+		  m_flNextJumpAvailableTime( 0 ),
+		  m_flLastTakeDamageTime( 0 ),
+		  m_flTakeDamageAccumulationDuration( 0.109375f ),
+		  m_flAccumulatedDamage( 0 ),
+		  m_flNextDodgeAvailableTime( 0 ),
+		  m_flNextDodgeCheckTime( 0 )
+	{
+	}
+
 	virtual void		Spawn();
 	virtual void		Precache();
 	virtual Class_T		Classify();
@@ -324,8 +336,11 @@ int CNPC_XenGrunt::OnTakeDamage( const CTakeDamageInfo &info )
 		m_flAccumulatedDamage = 0;
 	}
 
+	float flScale = 1.0f;
+	if ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) )
+		flScale = 0.703125f;
 	m_flLastTakeDamageTime = flCurTime;
-	m_flAccumulatedDamage += info.GetDamage() * ( ( info.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM ) ) ? 0.703125f : 1.0f );
+	m_flAccumulatedDamage += flScale * info.GetDamage();
 
 	return BaseClass::OnTakeDamage( info );
 }
@@ -401,13 +416,23 @@ void CNPC_XenGrunt::OnUpdateShotRegulator()
 {
 	BaseClass::OnUpdateShotRegulator();
 
+	CAI_ShotRegulator *pRegulator = GetShotRegulator();
+
 	float flIntervalScale = sk_xen_grunt_hornet_swarm_burst_interval_scale.GetFloat();
 	float flShotCountScale = sk_xen_grunt_hornet_swarm_burst_shot_count_scale.GetFloat();
 	float flRestIntervalScale = sk_xen_grunt_hornet_swarm_shot_rest_interval_scale.GetFloat();
 
-	GetShotRegulator()->SetBurstInterval( sk_xen_grunt_burst_interval_min.GetFloat() * ( m_bIsSwarmingEnabled ? flIntervalScale : 1.0f ), ( m_bIsSwarmingEnabled ? flIntervalScale : 1.0f ) * sk_xen_grunt_burst_interval_max.GetFloat() );
-	GetShotRegulator()->SetBurstShotCountRange( sk_xen_grunt_burst_shot_count_min.GetFloat() * ( m_bIsSwarmingEnabled ? flShotCountScale : 1.0f ), ( m_bIsSwarmingEnabled ? flShotCountScale : 1.0f ) * sk_xen_grunt_burst_shot_count_max.GetFloat() );
-	GetShotRegulator()->SetRestInterval( sk_xen_grunt_shot_rest_interval_min.GetFloat() * ( m_bIsSwarmingEnabled ? flRestIntervalScale : 1.0f ), ( m_bIsSwarmingEnabled ? flRestIntervalScale : 1.0f ) * sk_xen_grunt_shot_rest_interval_max.GetFloat() );
+	float flIntervalMin = sk_xen_grunt_burst_interval_min.GetFloat() * ( m_bIsSwarmingEnabled ? flIntervalScale : 1.0f );
+	float flIntervalMax = sk_xen_grunt_burst_interval_max.GetFloat() * ( m_bIsSwarmingEnabled ? flIntervalScale : 1.0f );
+	pRegulator->SetBurstInterval( flIntervalMin, flIntervalMax );
+
+	float flShotCountMin = sk_xen_grunt_burst_shot_count_min.GetFloat() * ( m_bIsSwarmingEnabled ? flShotCountScale : 1.0f );
+	float flShotCountMax = sk_xen_grunt_burst_shot_count_max.GetFloat() * ( m_bIsSwarmingEnabled ? flShotCountScale : 1.0f );
+	pRegulator->SetBurstShotCountRange( flShotCountMin, flShotCountMax );
+
+	float flRestMin = sk_xen_grunt_shot_rest_interval_min.GetFloat() * ( m_bIsSwarmingEnabled ? flRestIntervalScale : 1.0f );
+	float flRestMax = sk_xen_grunt_shot_rest_interval_max.GetFloat() * ( m_bIsSwarmingEnabled ? flRestIntervalScale : 1.0f );
+	pRegulator->SetRestInterval( flRestMin, flRestMax );
 }
 
 //-----------------------------------------------------------------------------
@@ -464,13 +489,14 @@ void CNPC_XenGrunt::StartTouch( CBaseEntity *pOther )
 	CBaseCombatCharacter *pBCC = pOther ? dynamic_cast<CBaseCombatCharacter *>( pOther ) : NULL;
 	if ( pBCC )
 	{
-		float flSpeed = GetAbsVelocity().Length() + pOther->GetAbsVelocity().Length();
+		Vector vecMyVel = GetAbsVelocity();
+		Vector vecOtherVel = pOther->GetAbsVelocity();
+		float flSpeed = VectorLength( vecMyVel ) + VectorLength( vecOtherVel );
 
-		Vector vecDir = pOther->EyePosition() - EyePosition();
-		vecDir.NormalizeInPlace();
+		Vector vecDir = ( pOther->EyePosition() - EyePosition() ).Normalized();
 
 		Vector vecForce = vecDir * flSpeed;
-		float flDamage = MIN( vecForce.Length() * 0.02f, 50.0f );
+		float flDamage = MIN( VectorLength( vecForce ) * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
 			CTakeDamageInfo info( this, this, vecForce, EyePosition(), flDamage, DMG_CRUSH );
@@ -565,7 +591,8 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 		Vector vecEnemyPredictedPos;
 		UTIL_PredictedPosition( pEnemy, 0.625f, &vecEnemyPredictedPos );
 
-		Vector vecOffset = vecEnemyPredictedPos - pEnemy->GetAbsOrigin();
+		Vector vecOffset;
+		VectorSubtract( vecEnemyPredictedPos, pEnemy->GetAbsOrigin(), vecOffset );
 		vecTarget = pEnemy->BodyTarget( vecPredictedPos ) + vecOffset;
 	}
 	else
@@ -573,8 +600,7 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 		vecTarget = vecMuzzle + vecBodyDir * 65536.0f;
 	}
 
-	Vector vecToTarget = vecTarget - vecMuzzle;
-	vecToTarget.NormalizeInPlace();
+	Vector vecToTarget = ( vecTarget - vecMuzzle ).Normalized();
 
 	Vector vecShootDir = ( DotProduct( vecToTarget, vecHeadDir ) > 0.70710677f ) ? vecToTarget : vecBodyDir;
 
@@ -589,9 +615,10 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 	static ConVarRef sk_detenator_hornet_intial_speed( "sk_detenator_hornet_intial_speed" );
 	Vector vecVelocity = vecShootDir * sk_detenator_hornet_intial_speed.GetFloat();
 
-	float flRadius = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_offset_radius.GetFloat() : 0.0f;
-	float flStep = bSwarm ? ( 2.0f * M_PI_F ) / sk_xen_grunt_hornet_swarm_projectiles_amount.GetFloat() : 2.0f * M_PI_F;
-	float flRadiusScale = bSwarm ? sk_xen_grunt_hornet_swarm_radius_scale.GetFloat() : 1.0f;
+	const float flRadius = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_offset_radius.GetFloat() : 0.0f;
+	const float flAmount = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_amount.GetFloat() : 1.0f;
+	const float flRadiusScale = bSwarm ? sk_xen_grunt_hornet_swarm_radius_scale.GetFloat() : 1.0f;
+	const float flStep = ( 2.0f * M_PI_F ) / flAmount;
 
 	for ( float flAngle = 0.0f; flAngle < 2.0f * M_PI_F; flAngle += flStep )
 	{
@@ -838,12 +865,12 @@ void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
 void CNPC_XenGrunt::AddJumpCooldown( bool bForce )
 {
 	float flCurTime = gpGlobals->curtime;
-	if ( !bForce && m_flNextJumpAvailableTime >= flCurTime )
-		return;
-
-	float flMinCooldown = sk_xen_grunt_jump_cooldown_minimum.GetFloat();
-	float flMaxCooldown = sk_xen_grunt_jump_cooldown_maximum.GetFloat();
-	m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	if ( bForce || flCurTime > m_flNextJumpAvailableTime )
+	{
+		float flMinCooldown = sk_xen_grunt_jump_cooldown_minimum.GetFloat();
+		float flMaxCooldown = sk_xen_grunt_jump_cooldown_maximum.GetFloat();
+		m_flNextJumpAvailableTime = flCurTime + RandomFloat( flMinCooldown, flMaxCooldown );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -890,22 +917,26 @@ void CNPC_XenGrunt::StartTask( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE:
-		if ( m_bIsSwarmingEnabled )
+		if ( !m_bIsSwarmingEnabled )
 		{
-			m_bIsSwarmingEnabled = false;
-			OnUpdateShotRegulator();
-			GetShotRegulator()->Reset( true );
+			TaskComplete();
+			return;
 		}
+		m_bIsSwarmingEnabled = false;
+		OnUpdateShotRegulator();
+		GetShotRegulator()->Reset( true );
 		TaskComplete();
 		break;
 
 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE:
-		if ( !m_bIsSwarmingEnabled )
+		if ( m_bIsSwarmingEnabled )
 		{
-			m_bIsSwarmingEnabled = true;
-			OnUpdateShotRegulator();
-			GetShotRegulator()->Reset( true );
+			TaskComplete();
+			return;
 		}
+		m_bIsSwarmingEnabled = true;
+		OnUpdateShotRegulator();
+		GetShotRegulator()->Reset( true );
 		TaskComplete();
 		break;
 

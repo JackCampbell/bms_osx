@@ -276,10 +276,11 @@ void CMiscMarionettist::Spawn( void )
 		if ( *pName == NULL_STRING )
 			continue;
 
-		CBaseEntity *pDestination = NULL;
-		while ( ( pDestination = gEntList.FindEntityByName( pDestination, STRING( *pName ) ) ) != NULL )
+		CBaseEntity *pLast = NULL;
+		while ( CBaseEntity *pDestination = gEntList.FindEntityByName( pLast, STRING( *pName ) ) )
 		{
 			m_destinationsList.AddToTail( pDestination );
+			pLast = pDestination;
 		}
 	}
 
@@ -330,7 +331,7 @@ void CMiscMarionettist::MarionettistThink( void )
 		CBaseEntity *pDestination = m_destinationsList[data.destinationIndex];
 
 		Vector vecPuppet = pPuppet->GetAbsOrigin();
-		Vector vecDestination = pDestination->GetAbsOrigin();
+		const Vector &vecDestination = pDestination->GetAbsOrigin();
 		float flDist = ( vecPuppet - vecDestination ).Length();
 		if ( flDist < flInnerRadius )
 		{
@@ -344,7 +345,7 @@ void CMiscMarionettist::MarionettistThink( void )
 					IPhysicsObject *pPhysics = pPuppet->VPhysicsGetObject();
 					if ( pPhysics )
 					{
-						pPhysics->SetPosition( pPuppet->GetAbsOrigin(), pPuppet->GetAbsAngles(), true );
+						pPhysics->SetPosition( vecPuppet, pPuppet->GetAbsAngles(), true );
 						pPhysics->Wake();
 					}
 				}
@@ -390,12 +391,13 @@ void CMiscMarionettist::InputManipulate( inputdata_t &inputdata )
 	if ( !pPuppet )
 		return;
 
+	float flCurTime = gpGlobals->curtime;
+
 	MarionettistPuppetData data;
 	data.destinationIndex = 0;
 	data.originalMoveType = pPuppet->GetMoveType();
 	data.originalMoveCollide = pPuppet->GetMoveCollide();
 
-	float flCurTime = gpGlobals->curtime;
 	m_dataPayloadPerPuppet.Insert( pPuppet, data );
 
 	if ( m_bIgnoreCollisions )

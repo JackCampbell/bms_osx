@@ -8,6 +8,7 @@
 #include "bm_basecharger.h"
 #ifdef CLIENT_DLL
 #include "newrenderer.h"
+#include "bms_codelights.h"
 #include "debugoverlay_shared.h"
 #endif
 #line 9
@@ -59,26 +60,28 @@ void CItem_HealthCharger::Precache( void )
 
 bool CItem_HealthCharger::ChargeEntity( CBaseEntity *pEntity )
 {
-	if ( !pEntity || !pEntity->IsPlayer() )
-		return false;
-
-	if ( pEntity->GetHealth() >= pEntity->GetMaxHealth() )
-		return false;
-
-	float flAmount = m_flChargeRate * 0.5f * sk_charger_health_rate.GetFloat();
-	ChargeDecrement( flAmount );
-
-	flAmount += m_flPartialCharge;
-	if ( flAmount > 0.9999f )
+	CBasePlayer *pPlayer = ToBasePlayer( pEntity );
+	if ( pPlayer && pPlayer->GetHealth() < pPlayer->GetMaxHealth() )
 	{
-		int nHealth = (int)flAmount;
-		m_flPartialCharge = flAmount - nHealth;
-		pEntity->TakeHealth( nHealth, DMG_GENERIC );
+#ifdef _MSC_VER
+		float flAmount = sk_charger_health_rate.GetFloat() * m_flChargeRate * 0.5f;
+#else
+		float flAmount = m_flChargeRate * 0.5f * sk_charger_health_rate.GetFloat();
+#endif
+		ChargeDecrement( flAmount );
+
+		m_flPartialCharge += flAmount;
+		if ( m_flPartialCharge > 0.9999f )
+		{
+			int nHealth = (int)m_flPartialCharge;
+			m_flPartialCharge -= nHealth;
+			pPlayer->TakeHealth( nHealth, DMG_GENERIC );
+		}
+
 		return true;
 	}
 
-	m_flPartialCharge = flAmount;
-	return true;
+	return false;
 }
 
 void CItem_HealthCharger::ChargeSound( void )
@@ -137,13 +140,13 @@ public:
 	virtual float	GetEmptyChargeCycle( void ) { return 0.71428573f; }
 
 private:
-	FORCEINLINE void CreateLight( void );
-	FORCEINLINE void UpdateLightPosition( void );
+	inline void CreateLight( void );
+	inline void UpdateLightPosition( void );
 
 	newCodeLight_Point_t *m_pLight;
 };
 
-FORCEINLINE void C_Item_HealthCharger::CreateLight( void )
+inline void C_Item_HealthCharger::CreateLight( void )
 {
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 	if ( pLight )
@@ -170,18 +173,13 @@ FORCEINLINE void C_Item_HealthCharger::CreateLight( void )
 	}
 }
 
-FORCEINLINE void C_Item_HealthCharger::UpdateLightPosition( void )
+inline void C_Item_HealthCharger::UpdateLightPosition( void )
 {
 	Vector vecOrigin = vec3_origin;
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
 
-	newCodeLight_Point_t *pLight = m_pLight;
-	pLight->m_vecOrigin = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-	}
+	CodeLightSetOrigin( m_pLight, vecOrigin );
 }
 
 C_Item_HealthCharger::~C_Item_HealthCharger()

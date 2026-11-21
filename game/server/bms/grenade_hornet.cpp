@@ -234,9 +234,7 @@ void CGrenade_Hornet::CalculateTrackTargetPosition( Vector &vecTarget )
 		return;
 	}
 
-	const Vector &vecVelocity = GetAbsVelocity();
-	bool bValid = vecVelocity.IsValid();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( GetAbsVelocity().IsValid() )
 	{
 		vecTarget = GetAbsOrigin() + GetAbsVelocity() * 2.0f;
 		VectorAngles( GetAbsVelocity(), m_vDrunkAngles );
@@ -367,8 +365,7 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 	{
 		Detonate();
 	}
-
-	if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
+	else if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
 	{
 		Disposition_t nRelation = GetThrower()->IRelationType( pOther );
 		if ( nRelation == D_FR || nRelation == D_LI || nRelation == D_NU )
@@ -401,19 +398,16 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
 CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 {
 	CBaseCombatCharacter *pThrower = GetThrower();
-	if ( pThrower && pThrower->IsNPC() && pThrower->GetEnemy() )
+	if ( pThrower && pThrower->IsNPC() && pThrower->GetEnemy() && pThrower->FInViewCone( pThrower->GetEnemy() ) && pThrower->FVisible( pThrower->GetEnemy(), MASK_BLOCKLOS ) )
 	{
-		if ( pThrower->FInViewCone( pThrower->GetEnemy() ) && pThrower->FVisible( pThrower->GetEnemy(), MASK_BLOCKLOS ) )
-		{
-			return pThrower->GetEnemy();
-		}
+		return pThrower->GetEnemy();
 	}
 
-	CBaseEntity *pBestTarget = NULL;
-
 	CUtlVector< EHANDLE > candidates;
-	if ( AutoAimSystem()->GetAutoAimCandidates( candidates ) && candidates.Count() )
+	if ( AutoAimSystem()->GetAutoAimCandidates( candidates ) )
+	if ( candidates.Count() )
 	{
+		CBaseEntity *pBestTarget = NULL;
 		CTraceFilterSkipTwoEntities filter( this, pThrower, COLLISION_GROUP_NONE );
 
 		Vector vecForward;
@@ -426,7 +420,8 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 			if ( pCandidate == this || pCandidate == pThrower )
 				continue;
 
-			if ( g_pGameRules->IsMultiplayer() && GetOwnerEntity() && GetOwnerEntity()->MyCombatCharacterPointer() )
+			if ( g_pGameRules->IsMultiplayer() )
+			if ( GetOwnerEntity() && GetOwnerEntity()->MyCombatCharacterPointer() )
 			{
 				if ( pCandidate->IsPlayer() )
 				{
@@ -469,10 +464,10 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 				continue;
 
 			Vector vecNearest = UTIL_PointOnLineNearestPoint( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, vecTarget );
-			float flDistSqr = ( vecTarget - vecNearest ).LengthSqr();
+			Vector vecDelta = vecTarget - vecNearest;
 			float flRadius = pCandidate->GetAutoAimRadius();
-			float flScale = sk_detenator_hornet_autoaim_scale.GetFloat();
-			float flMaxDistSqr = flScale * flRadius * flScale * flRadius;
+			float flDistSqr = vecDelta.LengthSqr();
+			float flMaxDistSqr = Square( flRadius * sk_detenator_hornet_autoaim_scale.GetFloat() );
 			float flScore = ( flDistSqr > flMaxDistSqr ) ? 0.0f : 1.0f - flDistSqr / flMaxDistSqr;
 			if ( flScore <= flBestScore )
 				continue;
@@ -485,9 +480,11 @@ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
 			flBestScore = flScore;
 			pBestTarget = pCandidate;
 		}
+
+		return pBestTarget;
 	}
 
-	return pBestTarget;
+	return NULL;
 }
 
 void CGrenade_Hornet::Precache( void )

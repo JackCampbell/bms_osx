@@ -444,10 +444,11 @@ void CBlackMesaPlayer::PerformForcedWeaponDeployByID( BMWeaponID iWeaponID )
 {
 	m_iForcedWeaponDeployID = -1;
 
-	if ( iWeaponID >= WEAPON_MAX )
+	if ( iWeaponID > WEAPON_MAX - 1 )
 		return;
 
-	CBaseCombatWeapon *pWeapon = Weapon_OwnsThisType( WeaponIDToClassname( iWeaponID ) );
+	const char *pszClassname = WeaponIDToClassname( iWeaponID );
+	CBaseCombatWeapon *pWeapon = Weapon_OwnsThisType( pszClassname );
 	if ( !pWeapon )
 		return;
 
@@ -676,7 +677,7 @@ void CBlackMesaPlayer::ClearExpression(  )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::IsReadyToPlay(  )
 {
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() && GetTeamNumber() < FIRST_GAME_TEAM )
+	if ( g_pGameRules && g_pGameRules->IsTeamplay() && GetTeamNumber() <= TEAM_SPECTATOR )
 		return false;
 
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !g_pGameRules->IsTeamplay() && GetTeamNumber() != TEAM_UNASSIGNED )
@@ -881,11 +882,7 @@ bool CBlackMesaPlayer::HandleInteraction( int interactionType, void *data, CBase
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::GiveDefaultItems(  )
 {
-	bool bGiveLoadout = true;
-	if ( g_pGameRules->IsMultiplayer() )
-	{
-		bGiveLoadout = !UsesSpawnpointWeapons();
-	}
+	bool bGiveLoadout = g_pGameRules->IsMultiplayer() ? !UsesSpawnpointWeapons() : true;
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
@@ -944,7 +941,7 @@ void CBlackMesaPlayer::GiveAllItems(  )
 
 	EquipSuit();
 
-	for ( int i = 0; i < WEAPON_MAX; i++ )
+	for ( int i = 0; i <= WEAPON_MAX - 1; i++ )
 	{
 		if ( i == WEAPON_HEADCRAB )
 			continue;
@@ -955,7 +952,7 @@ void CBlackMesaPlayer::GiveAllItems(  )
 		}
 	}
 
-	for ( int i = 1; i < AMMO_MAX; i++ )
+	for ( int i = 1; i <= AMMO_MAX - 1; i++ )
 	{
 		GiveAmmo( 999, AmmoIDToAmmoName( i ) );
 	}
@@ -970,111 +967,111 @@ void CBlackMesaPlayer::PlayerUse(  )
 	if ( ! ((m_nButtons | m_afButtonPressed | m_afButtonReleased) & IN_USE) )
 		return;
 
-	if ( !( GetFlags() & ( FL_ONGROUND | FL_INWATER ) ) && sv_speed_usedampen_allow.GetBool() )
+	if ( !( GetFlags() & FL_ONGROUND ) && !( GetFlags() & FL_INWATER ) && sv_speed_usedampen_allow.GetBool() )
 	{
 		// Slow airborne players down
 		float flDampen = sv_speed_usedampen.GetFloat();
-		const Vector &vecVelocity = GetLocalVelocity();
-		SetAbsVelocity( Vector( vecVelocity.x * flDampen, vecVelocity.y * flDampen, vecVelocity.z ) );
-		return;
+		SetAbsVelocity( Vector( GetLocalVelocity().x * flDampen, GetLocalVelocity().y * flDampen, GetLocalVelocity().z ) );
 	}
-
-	if ( m_afButtonPressed & IN_USE )
+	else
 	{
-		// Currently using a latched entity?
-		if ( ClearUseEntity() )
+		if ( m_afButtonPressed & IN_USE )
 		{
-			return;
-		}
-		else
-		{
-			if ( m_afPhysicsFlags & PFLAG_DIROVERRIDE )
+			// Currently using a latched entity?
+			if ( ClearUseEntity() )
 			{
-				m_afPhysicsFlags &= ~PFLAG_DIROVERRIDE;
-				m_iTrain = TRAIN_NEW|TRAIN_OFF;
 				return;
 			}
 			else
-			{	// Start controlling the train!
-				CBaseEntity *pTrain = GetGroundEntity();
-				if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+			{
+				if ( m_afPhysicsFlags & PFLAG_DIROVERRIDE )
 				{
-					pTrain = pTrain->GetParent();
-					if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
-						pTrain = NULL;
-				}
-
-				if ( pTrain && !(m_nButtons & IN_JUMP) && (GetFlags() & FL_ONGROUND) && pTrain->OnControls(this) )
-				{
-					m_afPhysicsFlags |= PFLAG_DIROVERRIDE;
-					m_iTrain = TrainSpeed(pTrain->m_flSpeed, ((CFuncTrackTrain*)pTrain)->GetMaxSpeed());
-					m_iTrain |= TRAIN_NEW;
-					EmitSound( "HL2Player.TrainUse" );
+					m_afPhysicsFlags &= ~PFLAG_DIROVERRIDE;
+					m_iTrain = TRAIN_NEW|TRAIN_OFF;
 					return;
 				}
+				else
+				{	// Start controlling the train!
+					CBaseEntity *pTrain = GetGroundEntity();
+					if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+					{
+						pTrain = pTrain->GetParent();
+						if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+							pTrain = NULL;
+					}
+
+					if ( pTrain && !(m_nButtons & IN_JUMP) && (GetFlags() & FL_ONGROUND) && pTrain->OnControls(this) )
+					{
+						m_afPhysicsFlags |= PFLAG_DIROVERRIDE;
+						m_iTrain = TrainSpeed(pTrain->m_flSpeed, ((CFuncTrackTrain*)pTrain)->GetMaxSpeed());
+						m_iTrain |= TRAIN_NEW;
+						EmitSound( "HL2Player.TrainUse" );
+						return;
+					}
+				}
 			}
-		}
 
-		// Tracker 3926:  We can't +USE something if we're climbing a ladder
-		if ( GetMoveType() == MOVETYPE_LADDER )
-		{
-			return;
-		}
-	}
-
-	if( m_flTimeUseSuspended > gpGlobals->curtime )
-	{
-		// Something has temporarily stopped us being able to USE things.
-		// Obviously, this should be used very carefully.(sjb)
-		return;
-	}
-
-	CBaseEntity *pUseEntity = FindUseEntity();
-
-	// Found an object
-	if ( pUseEntity )
-	{
-		//!!!UNDONE: traceline here to prevent +USEing buttons through walls			
-		int caps = pUseEntity->ObjectCaps();
-		variant_t emptyVariant;
-
-		if ( m_afButtonPressed & IN_USE )
-		{
-			// Robin: Don't play sounds for NPCs, because NPCs will allow respond with speech.
-			if ( !pUseEntity->MyNPCPointer() )
+			// Tracker 3926:  We can't +USE something if we're climbing a ladder
+			if ( GetMoveType() == MOVETYPE_LADDER )
 			{
-				EmitSound( "HL2Player.Use" );
+				return;
 			}
 		}
 
-		if ( ( (m_nButtons & IN_USE) && (caps & FCAP_CONTINUOUS_USE) ) ||
-			 ( (m_afButtonPressed & IN_USE) && (caps & (FCAP_IMPULSE_USE|FCAP_ONOFF_USE)) ) )
+		if( m_flTimeUseSuspended > gpGlobals->curtime )
 		{
-			if ( caps & FCAP_CONTINUOUS_USE )
-				m_afPhysicsFlags |= PFLAG_USING;
-
-			pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
-		}
-		// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
-		else if ( (m_afButtonReleased & IN_USE) && (pUseEntity->ObjectCaps() & FCAP_ONOFF_USE) )	// BUGBUG This is an "off" use
-		{
-			pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
-		}
-		else
-		{
+			// Something has temporarily stopped us being able to USE things.
+			// Obviously, this should be used very carefully.(sjb)
 			return;
 		}
 
-		// Debounce the use key
-		m_Local.m_nOldButtons |= IN_USE;
-		m_afButtonPressed &= ~IN_USE;
-	}
-	else if ( m_afButtonPressed & IN_USE )
-	{
-		// Signal that we want to play the deny sound, unless the user is +USEing on a ladder!
-		// The sound is emitted in ItemPostFrame, since that occurs after GameMovement::ProcessMove which
-		// lets the ladder code unset this flag.
-		m_bPlayUseDenySound = true;
+		CBaseEntity *pUseEntity = FindUseEntity();
+
+		// Found an object
+		if ( pUseEntity )
+		{
+			//!!!UNDONE: traceline here to prevent +USEing buttons through walls			
+			int caps = pUseEntity->ObjectCaps();
+			variant_t emptyVariant;
+
+			if ( m_afButtonPressed & IN_USE )
+			{
+				// Robin: Don't play sounds for NPCs, because NPCs will allow respond with speech.
+				if ( !pUseEntity->MyNPCPointer() )
+				{
+					EmitSound( "HL2Player.Use" );
+				}
+			}
+
+			if ( ( (m_nButtons & IN_USE) && (caps & FCAP_CONTINUOUS_USE) ) ||
+				 ( (m_afButtonPressed & IN_USE) && (caps & (FCAP_IMPULSE_USE|FCAP_ONOFF_USE)) ) )
+			{
+				if ( caps & FCAP_CONTINUOUS_USE )
+					m_afPhysicsFlags |= PFLAG_USING;
+
+				pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
+			}
+			// UNDONE: Send different USE codes for ON/OFF.  Cache last ONOFF_USE object to send 'off' if you turn away
+			else if ( (m_afButtonReleased & IN_USE) && (pUseEntity->ObjectCaps() & FCAP_ONOFF_USE) )	// BUGBUG This is an "off" use
+			{
+				pUseEntity->AcceptInput( "Use", this, this, emptyVariant, USE_TOGGLE );
+			}
+			else
+			{
+				return;
+			}
+
+			// Debounce the use key
+			m_Local.m_nOldButtons |= IN_USE;
+			m_afButtonPressed &= ~IN_USE;
+		}
+		else if ( m_afButtonPressed & IN_USE )
+		{
+			// Signal that we want to play the deny sound, unless the user is +USEing on a ladder!
+			// The sound is emitted in ItemPostFrame, since that occurs after GameMovement::ProcessMove which
+			// lets the ladder code unset this flag.
+			m_bPlayUseDenySound = true;
+		}
 	}
 }
 
@@ -1091,6 +1088,11 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 	{
 		switch ( iHitGroup )
 		{
+#ifndef _MSC_VER
+		case HITGROUP_GENERIC:
+			return 1.0f;
+#endif
+
 		case HITGROUP_HEAD:
 			return sk_player_head.GetFloat();
 
@@ -1107,6 +1109,9 @@ float CBlackMesaPlayer::GetHitgroupDamageScale( int iHitGroup, const CTakeDamage
 		case HITGROUP_LEFTLEG:
 		case HITGROUP_RIGHTLEG:
 			return sk_player_leg.GetFloat();
+
+		default:
+			return 1.0f;
 		}
 	}
 
@@ -1148,18 +1153,17 @@ void CBlackMesaPlayer::TraceArmorEffect( int iArmor, const CTakeDamageInfo &info
 
 	const Vector &vecVelocity = GetAbsVelocity();
 
+	Vector vecInvDir = vecDir * -1;
 	QAngle angles;
-	VectorAngles( vecDir * -1, angles );
+	VectorAngles( vecInvDir, angles );
 
-	int iLevel = (int)( ( (float)iArmor / (float)GetMaxBattery() ) * 4.0f );
-	if ( iLevel > 3 )
-		iLevel = 3;
-	if ( iLevel < 0 )
-		iLevel = 0;
+	int iLevel = clamp( (int)( ( (float)iArmor / (float)GetMaxBattery() ) * 4.0f ), 0, 3 );
 
-	CReliableBroadcastRecipientFilter filter;
-	filter.AddRecipientsByPAS( GetAbsOrigin() );
-	EmitSound( filter, entindex(), soundEffects[iLevel] );
+	{
+		CReliableBroadcastRecipientFilter filter;
+		filter.AddRecipientsByPAS( GetAbsOrigin() );
+		EmitSound( filter, entindex(), soundEffects[iLevel] );
+	}
 
 	UTIL_ArmorImpactEffect( ptr->endpos, -ptr->plane.normal, ArmorValue(), this );
 	DispatchParticleEffect( hevEffects[iLevel], ptr->endpos, vecVelocity, angles );
@@ -1563,18 +1567,18 @@ void CBlackMesaPlayer::StartAdmireGlovesAnimation(  )
 	MDLCACHE_CRITICAL_SECTION();
 
 	CBaseViewModel *pViewModel = GetViewModel( 0 );
-	if ( !pViewModel || GetActiveWeapon() )
-		return;
+	if ( pViewModel && !GetActiveWeapon() )
+	{
+		pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
+		ShowViewModel( true );
 
-	pViewModel->SetWeaponModel( "models/weapons/v_hands.mdl", NULL );
-	ShowViewModel( true );
-
-	int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
-	if ( iSequence < 0 )
-		return;
-
-	pViewModel->SendViewModelMatchingSequence( iSequence );
-	m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+		int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
+		if ( iSequence >= 0 )
+		{
+			pViewModel->SendViewModelMatchingSequence( iSequence );
+			m_flAdmireGlovesAnimTime = gpGlobals->curtime + pViewModel->SequenceDuration( iSequence );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -1622,7 +1626,9 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 {
 	// No need to lag compensate at all if we're not attacking in this command and
 	// we haven't attacked recently.
-	if ( !( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) && ( pCmd->command_number - m_iLastWeaponFireUsercmd > bm_lagcompensation_max_usercmds.GetInt() ) )
+	bool bAttacking = ( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) != 0;
+	bool bTooOld = ( pCmd->command_number - m_iLastWeaponFireUsercmd ) > bm_lagcompensation_max_usercmds.GetInt();
+	if ( !bAttacking && bTooOld )
 		return false;
 
 	// If this entity hasn't been transmitted to us and acked, then don't bother lag compensating it.
@@ -1637,7 +1643,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	float flMaxSpeed;
 	if ( pEntity->IsPlayer() )
 	{
-		flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed();
+		flMaxSpeed = static_cast< const CBasePlayer * >( pEntity )->MaxSpeed();
 	}
 	else
 	{
@@ -1665,7 +1671,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	AngleVectors( pCmd->viewangles, &vForward );
 
 	Vector vDiff = vHisOrigin - vMyOrigin;
-	VectorNormalize( vDiff );
+	vDiff.NormalizeInPlace();
 
 	float flCosAngle = 0.707107f;	// 45 degree angle
 	if ( vForward.Dot( vDiff ) < flCosAngle )
@@ -2019,25 +2025,22 @@ extern ConVar sv_speed_sprint;
 
 void CBlackMesaPlayer::OnAutoRunChanged( bool bAutoRun )
 {
-	if ( g_pGameRules->IsMultiplayer() )
+	if ( g_pGameRules->IsMultiplayer() || m_bIsWalking )
 		return;
 
-	if ( m_bIsWalking )
+	if ( ( m_nButtons & IN_DUCK ) || ( m_nButtons & IN_SPEED ) )
 		return;
 
-	if ( m_nButtons & ( IN_DUCK | IN_SPEED ) )
-		return;
-
-	if ( bAutoRun )
+	if ( !bAutoRun )
+	{
+		SetMaxSpeed( sv_speed_run.GetFloat() );
+	}
+	else
 	{
 		if ( !IsSuitEquipped() )
 			return;
 
 		SetMaxSpeed( sv_speed_sprint.GetFloat() );
-	}
-	else
-	{
-		SetMaxSpeed( sv_speed_run.GetFloat() );
 	}
 }
 
@@ -2285,36 +2288,38 @@ void CBlackMesaPlayer::DeathCamEntity(  )
 
 bool CBlackMesaPlayer::BecomeRagdollOnClient( const Vector &force )
 {
-	if ( !CanBecomeRagdoll() )
-		return false;
-
-	// Become server-side ragdoll if we're flagged to do it
-	VPhysicsDestroyObject();
-	AddSolidFlags( FSOLID_NOT_SOLID );
-	m_nRenderFX = kRenderFxRagdoll;
-
-	// Have to do this dance because m_vecForce is a network vector
-	// and can't be sent to ClampRagdollForce as a Vector *
-	Vector vecClampedForce;
-	ClampRagdollForce( force, &vecClampedForce );
-	m_vecForce = vecClampedForce;
-
-	SetParent( NULL );
-
-	AddFlag( FL_TRANSRAGDOLL );
-
-	SetMoveType( MOVETYPE_NONE );
-
-	SetThink( NULL );
-
-	CEntityFlame *pFlame = dynamic_cast< CEntityFlame * >( GetEffectEntity() );
-	if ( pFlame )
+	if ( CanBecomeRagdoll() )
 	{
-		pFlame->SetThink( &CBaseEntity::SUB_Remove );
-		pFlame->SetNextThink( gpGlobals->curtime + 0.1f );
+		// Become server-side ragdoll if we're flagged to do it
+		VPhysicsDestroyObject();
+		AddSolidFlags( FSOLID_NOT_SOLID );
+		m_nRenderFX = kRenderFxRagdoll;
+
+		// Have to do this dance because m_vecForce is a network vector
+		// and can't be sent to ClampRagdollForce as a Vector *
+		Vector vecClampedForce;
+		ClampRagdollForce( force, &vecClampedForce );
+		m_vecForce = vecClampedForce;
+
+		SetParent( NULL );
+
+		AddFlag( FL_TRANSRAGDOLL );
+
+		SetMoveType( MOVETYPE_NONE );
+
+		SetThink( NULL );
+
+		CEntityFlame *pFlame = dynamic_cast< CEntityFlame * >( GetEffectEntity() );
+		if ( pFlame )
+		{
+			pFlame->SetThink( &CBaseEntity::SUB_Remove );
+			pFlame->SetNextThink( gpGlobals->curtime + 0.1f );
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -2906,7 +2911,7 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
 	if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
 		return;
 
-	if ( pVictim && pVictim->IsPlayer() && entindex() != pVictim->entindex() )
+	if ( pVictim && pVictim->IsPlayer() && pVictim->entindex() != entindex() )
 	{
 		if ( gpGlobals->teamplay && pVictim->GetTeamNumber() == GetTeamNumber() )
 			return;
@@ -3031,44 +3036,38 @@ extern ConVar item_ammo_box_lifetime;
 
 void CBlackMesaPlayer::DropAmmoBox( const CUtlVector< SDroppedAmmo > &ammo )
 {
-	if ( !ammo.Count() )
-		return;
-
-	if ( !g_pGameRules->IsMultiplayer() )
-		return;
-
-	if ( item_ammo_box_lifetime.GetFloat() <= 0.0f )
+	if ( ammo.Count() == 0 || !g_pGameRules->IsMultiplayer() || item_ammo_box_lifetime.GetFloat() <= 0.0f )
 		return;
 
 	Vector vecOrigin = GetAbsOrigin() + Vector( 0, 0, 48 );
 	CBaseEntity *pAmmoBox = CBaseEntity::CreateNoSpawn( ItemIDToClassname( 27 ), vecOrigin, GetAbsAngles() );
-	if ( !pAmmoBox )
-		return;
-
-	pAmmoBox->AddSpawnFlags( SF_NORESPAWN );
-
-	for ( int i = 0; i < ammo.Count(); i++ )
+	if ( pAmmoBox )
 	{
-		char szAmmoType[32];
-		char szAmount[6];
-		V_snprintf( szAmmoType, sizeof( szAmmoType ), "%i", ammo[i].m_iAmmoType );
-		V_snprintf( szAmount, sizeof( szAmount ), "%i", ammo[i].m_iAmount );
-		pAmmoBox->KeyValue( szAmmoType, szAmount );
+		pAmmoBox->AddSpawnFlags( SF_NORESPAWN );
+
+		for ( int i = 0; i < ammo.Count(); i++ )
+		{
+			char szAmmoType[32];
+			char szAmount[6];
+			V_snprintf( szAmmoType, sizeof( szAmmoType ), "%i", ammo[i].m_iAmmoType );
+			V_snprintf( szAmount, sizeof( szAmount ), "%i", ammo[i].m_iAmount );
+			pAmmoBox->KeyValue( szAmmoType, szAmount );
+		}
+
+		if ( GetActiveBlackMesaWeapon() )
+		{
+			pAmmoBox->KeyValue( GetActiveBlackMesaWeapon()->GetClassname(), "1" );
+		}
+
+		pAmmoBox->Spawn();
+
+		Vector vecVelocity;
+		GetVelocity( &vecVelocity, NULL );
+		pAmmoBox->SetAbsVelocity( vecVelocity );
+		pAmmoBox->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
+
+		g_EventQueue.AddEvent( pAmmoBox, "Kill", item_ammo_box_lifetime.GetFloat(), this, this );
 	}
-
-	if ( GetActiveBlackMesaWeapon() )
-	{
-		pAmmoBox->KeyValue( GetActiveBlackMesaWeapon()->GetClassname(), "1" );
-	}
-
-	pAmmoBox->Spawn();
-
-	Vector vecVelocity;
-	GetVelocity( &vecVelocity, NULL );
-	pAmmoBox->SetAbsVelocity( vecVelocity );
-	pAmmoBox->SetMoveType( MOVETYPE_FLYGRAVITY, MOVECOLLIDE_FLY_BOUNCE );
-
-	g_EventQueue.AddEvent( pAmmoBox, "Kill", item_ammo_box_lifetime.GetFloat(), this, this );
 }
 
 //-----------------------------------------------------------------------------
@@ -3635,9 +3634,9 @@ void CBlackMesaPlayer::ApplyCharacterBodyGroupOverrides( int nSkin, const SPlaye
 		}
 	}
 
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules() )
+	if ( BlackMesaMPGameRules() )
 	{
-		CCopyableUtlVector< SBodygroupOverride > teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
+		const CCopyableUtlVector< SBodygroupOverride > &teamOverrides = BlackMesaMPGameRules()->GetOverrideBodyGroups( STRING( pData->m_iszName ), GetTeamNumber() );
 		for ( int i = 0; i < teamOverrides.Count(); i++ )
 		{
 			int iBodygroup = FindBodygroupByName( STRING( teamOverrides[i].m_iszBodygroup ) );
@@ -3803,25 +3802,46 @@ void CBlackMesaPlayer::OnClientSettingsChanged(  )
 		const char *pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor0" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[0].r, &colors[0].g, &colors[0].b, &colors[0].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[0].r = m_CharacterColors[0].r;
+			colors[0].g = m_CharacterColors[0].g;
+			colors[0].b = m_CharacterColors[0].b;
+			colors[0].a = m_CharacterColors[0].a;
+#else
 			colors[0] = m_CharacterColors[0];
+#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor1" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[1].r, &colors[1].g, &colors[1].b, &colors[1].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[1].r = m_CharacterColors[1].r;
+			colors[1].g = m_CharacterColors[1].g;
+			colors[1].b = m_CharacterColors[1].b;
+			colors[1].a = m_CharacterColors[1].a;
+#else
 			colors[1] = m_CharacterColors[1];
+#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor2" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[2].r, &colors[2].g, &colors[2].b, &colors[2].a ) != 4 )
 		{
+#ifdef _MSC_VER
+			colors[2].r = m_CharacterColors[2].r;
+			colors[2].g = m_CharacterColors[2].g;
+			colors[2].b = m_CharacterColors[2].b;
+			colors[2].a = m_CharacterColors[2].a;
+#else
 			colors[2] = m_CharacterColors[2];
+#endif
 		}
 
 		SetCharacterColors( colors );
 	}
 
-	m_bClientSettingsReceived = true;
+	m_bClientSettingsReceived |= true;
 }
 
 //-----------------------------------------------------------------------------
@@ -4009,16 +4029,19 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 
 	case STATE_ACTIVE:
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_player.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnplayer.pick" );
+			if ( sv_mp_spawneffect_player.GetBool() )
+			{
+				EmitSound( "item_spawnplayer.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			data.m_fFlags = -99;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				data.m_fFlags = -99;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		m_RateLimitLastCommandTimes.RemoveAll();
@@ -4029,7 +4052,7 @@ void CBlackMesaPlayer::Spawn(  )
 		break;
 	}
 
-	m_iSpawnCounter = m_iSpawnCounter ^ 1;
+	m_iSpawnCounter = !m_iSpawnCounter;
 	m_bAllowInstantSpawn = false;
 
 	ClearZoomOwner();
@@ -4048,7 +4071,7 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( !( m_afPhysicsFlags & PFLAG_OBSERVER ) )
 	{
-		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * ( GetModelScale() * GetModelScale() ) );
+		SetViewOffset( g_pGameRules->GetViewVectors()->m_vView * GetModelScale() * GetModelScale() );
 	}
 
 	if ( g_pGameRules->IsMultiplayer() )
@@ -4074,13 +4097,12 @@ void CBlackMesaPlayer::Spawn(  )
 
 	if ( g_pGameRules->IsMultiplayer() )
 	{
+		// Spawn protection
+		float flProtectionTime = player_respawn_protection_time.GetFloat();
+		m_PainSoundTimer.Start( flProtectionTime );
+		SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
+		SetRenderMode( kRenderTransColor );
 	}
-
-	// Spawn protection
-	float flProtectionTime = player_respawn_protection_time.GetFloat();
-	m_PainSoundTimer.Start( flProtectionTime );
-	SetRenderColorA( clamp( player_respawn_alpha.GetInt(), 0, 255 ) );
-	SetRenderMode( kRenderTransColor );
 }
 
 //-----------------------------------------------------------------------------
@@ -4205,10 +4227,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		EmitSound( GetBurnPainSound() );
 	}
 
-	if ( ( info.GetDamageType() & DMG_SLASH ) && ( m_afPhysicsFlags & PFLAG_USING ) )
-	{
-		SuspendUse( 0.5f );
-	}
+	if ( info.GetDamageType() & DMG_SLASH )
+		if ( m_afPhysicsFlags & PFLAG_USING )
+			SuspendUse( 0.5f );
+#line 4215
 
 	// Let the client know about damage
 	CSingleUserRecipientFilter user( this );
@@ -4222,10 +4244,10 @@ int CBlackMesaPlayer::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	PainSound( info );
 
 	// Drop the current expression when the player gets hurt badly
-	int nLowHealth = GetMaxHealth() * 0.25f;
+	int nLowHealth = GetMaxHealth() * 0.25;
 	if ( m_iHealth <= nLowHealth && m_iHealthBeforeDamage > nLowHealth )
 	{
-		if ( m_hExpressionSceneEnt )
+		if ( m_hExpressionSceneEnt.Get() != NULL )
 		{
 			StopScriptedScene( this, m_hExpressionSceneEnt );
 		}
@@ -4314,7 +4336,8 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 		CreateRagdollEntity( nDeathFlags );
 	}
 
-	m_iHealth = 0;
+	if ( m_iHealth != 0 )
+		m_iHealth = 0;
 
 	if ( GetPlayerProxy() )
 	{
@@ -4341,9 +4364,10 @@ void CBlackMesaPlayer::EquipSuit( bool bPlayEffects )
 
 	BaseClass::EquipSuit();
 
-	if ( bPlayEffects && g_pGameRules && !g_pGameRules->IsMultiplayer() )
+	if ( bPlayEffects == true )
 	{
-		StartAdmireGlovesAnimation();
+		if ( g_pGameRules && !g_pGameRules->IsMultiplayer() )
+			StartAdmireGlovesAnimation();
 	}
 
 	OnAutoRunChanged( sv_always_run.GetBool() );
@@ -4496,23 +4520,17 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 		return;
 
 	CBlackMesaPlayer *pVictimPlayer = ToBlackMesaPlayer( pVictim );
+	if ( !pVictimPlayer )
+		return;
 
 	bool bWasDominating = IsDominating( pVictimPlayer );
 	bool bWasDominated = pVictimPlayer->IsDominating( this );
 	UpdateDomination( pVictim );
 	bool bIsDominating = IsDominating( pVictimPlayer );
+	bool bIsDominated = pVictimPlayer->IsDominating( this );
 
-	bool bRevenge = false;
-	if ( !g_pGameRules || g_pGameRules->IsMultiplayer() )
-	{
-		if ( entindex() != pVictimPlayer->entindex() )
-		{
-			bRevenge = pVictimPlayer->m_iKillsAgainstPlayer[entindex()] < bm_domination_streak.GetInt();
-		}
-	}
-
-	const char *pszDomination;
-	if ( bRevenge && bWasDominated )
+	const char *pszDomination = "domination:none";
+	if ( !bIsDominated && bWasDominated )
 	{
 		pszDomination = "domination:revenge";
 	}
@@ -4520,26 +4538,19 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 	{
 		pszDomination = "domination:dominated";
 	}
-	else
-	{
-		pszDomination = "domination:none";
-	}
 
 	const char *pszVictimClass = "default";
 	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
 	for ( int i = 0; i < models.Count(); i++ )
 	{
-		if ( models[i].m_iszModel == GetModelName() )
+		if ( models[i].m_iszModel == pVictimPlayer->GetModelName() )
 		{
-			if ( models[i].m_iszCriteria != NULL_STRING )
-			{
-				pszVictimClass = STRING( models[i].m_iszCriteria );
-			}
+			pszVictimClass = models[i].m_iszCriteria.ToCStr();
 			break;
 		}
 	}
 
-	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStr( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
+	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -4565,12 +4576,19 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 	{
 		if ( iTeamNum >= FIRST_GAME_TEAM && iTeamNum <= FIRST_GAME_TEAM + 1 && iTeamNum != TEAM_SPECTATOR )
 		{
-			if ( !IsDead() && iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
+			if ( !IsDead() )
 			{
-				CommitSuicide( false, true );
-				IncrementFragCount( 1 );
+				if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
+				{
+					CommitSuicide( false, true );
+					IncrementFragCount( 1 );
+				}
+				else if ( m_nPlayerState != STATE_ACTIVE )
+				{
+					StateTransition( STATE_INTRO );
+				}
 			}
-			else if ( ( !IsDead() || iOldTeam == TEAM_SPECTATOR ) && m_nPlayerState != STATE_ACTIVE )
+			else if ( iOldTeam == TEAM_SPECTATOR && m_nPlayerState != STATE_ACTIVE )
 			{
 				StateTransition( STATE_INTRO );
 			}
@@ -4597,11 +4615,11 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 	CTeam *pTeam = GetTeam();
 	for ( int i = 0; i < pTeam->GetNumPlayers(); i++ )
 	{
-		CBasePlayer *pPlayer = pTeam->GetPlayer( i );
-		if ( pPlayer && pPlayer->IsPlayer() )
+		CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pTeam->GetPlayer( i ) );
+		if ( pPlayer )
 		{
-			RemoveDominationIndex( ToBlackMesaPlayer( pPlayer ) );
-			ToBlackMesaPlayer( pPlayer )->RemoveDominationIndex( this );
+			RemoveDominationIndex( pPlayer );
+			pPlayer->RemoveDominationIndex( this );
 		}
 	}
 }

@@ -17,6 +17,7 @@
 #include "tier1/convar.h"
 #include "tier1/fmtstr.h"
 #include "mathlib/mathlib.h"
+#include "mathlib/vector4d.h"
 #include "KeyValues.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -140,7 +141,8 @@ void ChapterSelection::OnCommand( const char *command )
 	else if ( !V_stricmp( command, "PlayGame" ) )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
-		if ( sv_unlockedchapters.GetInt() < m_nCurrentChapter || m_nCurrentChapter < 0 )
+		int nUnlocked = sv_unlockedchapters.GetInt();
+		if ( m_nCurrentChapter < 0 || nUnlocked < m_nCurrentChapter )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -188,13 +190,13 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 		wchar_t wszTitle[512];
 		const char *pszTitle = chapter.m_DisplayName.Get();
 		const wchar_t *pwszTitle = L"";
-		if ( !pszTitle || ( pszTitle[0] == '#' && ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) != NULL ) )
+		if ( pszTitle && ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL ) )
 		{
-			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
+			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, sizeof( wszTitle ) );
 		}
 		else
 		{
-			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, sizeof( wszTitle ) );
+			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
 		}
 
 		surface()->DrawSetTextFont( m_hTitleFont );
@@ -311,22 +313,26 @@ void ChapterSelection::Slide( int nDelta )
 //=============================================================================
 void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
 {
-	if ( m_nCurrentChapter == nChapter )
-		return;
-
-	ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
-	if ( sv_unlockedchapters.GetInt() < nChapter || nChapter < 0 )
+	if ( m_nCurrentChapter != nChapter )
 	{
-		surface()->PlaySound( "player/suit_denydevice.wav" );
-	}
-	else
-	{
-		surface()->PlaySound( "UI/buttonclick.wav" );
-	}
+		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
+		if ( sv_unlockedchapters.GetInt() < nChapter )
+		{
+			surface()->PlaySound( "player/suit_denydevice.wav" );
+		}
+		else if ( nChapter >= 0 )
+		{
+			surface()->PlaySound( "UI/buttonclick.wav" );
+		}
+		else
+		{
+			surface()->PlaySound( "player/suit_denydevice.wav" );
+		}
 
-	m_nTargetChapter = nChapter;
-	m_bSlideRight = bSlideRight;
-	m_flSlideStartTime = Plat_FloatTime();
+		m_nTargetChapter = nChapter;
+		m_bSlideRight = bSlideRight;
+		m_flSlideStartTime = Plat_FloatTime();
+	}
 }
 
 //=============================================================================
@@ -372,42 +378,45 @@ void ChapterSelection::LoadChapters()
 	if ( !pCampaigns )
 		return;
 
+	KeyValues *pMode = NULL;
 	for ( KeyValues *pCampaign = pCampaigns->GetFirstTrueSubKey(); pCampaign; pCampaign = pCampaign->GetNextTrueSubKey() )
 	{
 		if ( !pCampaign->GetInt( "BuiltIn", 0 ) )
 			continue;
 
-		KeyValues *pMode = pCampaign->FindKey( CFmtStr( "Modes/%s", "singleplayer" ) );
-		if ( !pMode )
-			continue;
-
-		for ( KeyValues *pChapter = pMode->GetFirstTrueSubKey(); pChapter; pChapter = pChapter->GetNextTrueSubKey() )
-		{
-			ChapterInfo_t info;
-			info.m_Map = pChapter->GetString( "map", "" );
-			info.m_nChapter = pChapter->GetInt( "chapter", 0 );
-
-			const char *pszImage = pChapter->GetString( "image", "" );
-			int nImage = surface()->DrawGetTextureId( pszImage );
-			if ( nImage == -1 )
-			{
-				nImage = surface()->CreateNewTextureID();
-				surface()->DrawSetTextureFile( nImage, pszImage, true, false );
-			}
-			info.m_nImage = nImage;
-
-			info.m_DisplayName = pChapter->GetString( "DisplayName", "" );
-
-			m_Chapters.AddToTail( info );
-		}
-
-		qsort( m_Chapters.Base(), m_Chapters.Count(), sizeof( ChapterInfo_t ), ChapterSortFunc );
-
-		m_nCurrentChapter = 0;
-		m_nTargetChapter = 0;
-		m_flSlideStartTime = 0;
-		break;
+		pMode = pCampaign->FindKey( CFmtStr( "Modes/%s", "singleplayer" ) );
+		if ( pMode )
+			break;
 	}
+
+	if ( !pMode )
+		return;
+
+	for ( KeyValues *pChapter = pMode->GetFirstTrueSubKey(); pChapter; pChapter = pChapter->GetNextTrueSubKey() )
+	{
+		ChapterInfo_t info;
+		info.m_Map = pChapter->GetString( "map", "" );
+		info.m_nChapter = pChapter->GetInt( "chapter", 0 );
+
+		const char *pszImage = pChapter->GetString( "image", "" );
+		int nImage = surface()->DrawGetTextureId( pszImage );
+		if ( nImage == -1 )
+		{
+			nImage = surface()->CreateNewTextureID();
+			surface()->DrawSetTextureFile( nImage, pszImage, true, false );
+		}
+		info.m_nImage = nImage;
+
+		info.m_DisplayName = pChapter->GetString( "DisplayName", "" );
+
+		m_Chapters.AddToTail( info );
+	}
+
+	qsort( m_Chapters.Base(), m_Chapters.Count(), sizeof( ChapterInfo_t ), ChapterSortFunc );
+
+	m_nCurrentChapter = 0;
+	m_nTargetChapter = 0;
+	m_flSlideStartTime = 0;
 }
 
 //=============================================================================

@@ -34,6 +34,10 @@ extern	dlight_t		cl_dlights[MAX_DLIGHTS];
 extern	dlight_t		cl_elights[MAX_ELIGHTS];
 extern bool g_bActiveDlights;
 extern bool g_bActiveElights;
+extern int g_ActiveDLightIndex[MAX_DLIGHTS];
+extern int g_ActiveELightIndex[MAX_ELIGHTS];
+extern int g_nNumActiveDLights;
+extern int g_nNumActiveELights;
 
 // These can be used for fast access to the leaf indices of each light.
 extern CFastPointLeafNum g_DLightLeafAccessors[MAX_DLIGHTS];
@@ -125,6 +129,7 @@ bool CL_IsRecordingMovie();
 void CL_EndMovie();
 
 void CL_DecayLights (void);
+void CL_UpdateDAndELights( bool bUpdateDecay );
 void CL_AddSound( const SoundInfo_t &sound );
 void CL_DispatchSounds( void );
 void CL_DispatchSound( const SoundInfo_t &sound );

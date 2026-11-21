@@ -36,6 +36,8 @@ public:
 	CNPC_Ichthyosaur() :
 		m_SwimSound( "NPC_Ichthyosaur.SwimLoop", 1.0f, 100.0f, 8016.0f )
 	{
+		m_flNearAttackDistance = 128.0f;
+		m_flFarAttackDistance = 128.0f;
 	}
 
 	DECLARE_CLASS( CNPC_Ichthyosaur, CAI_BaseSwimmer );
@@ -71,7 +73,9 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[3696 - sizeof( CAI_BaseSwimmer ) - 1];
+#endif
 	int	m_poseMove[2];	// 0xe70
 	CDopplerEffectHelper	m_SwimSound;	// 0xe78
 	// sizeof 3724 (0xe8c)
@@ -210,7 +214,13 @@ int CNPC_Ichthyosaur::SelectFailSchedule( int failedSchedule, int failedTask, in
 
 int CNPC_Ichthyosaur::TranslateSchedule( int scheduleType )
 {
-	return ( gpGlobals->curtime < GetNextAttack() && scheduleType == SCHED_ICH_MELEE_ATTACK1 ) ? SCHED_ICH_CIRCLE_ENEMY : BaseClass::TranslateSchedule( scheduleType );
+	if ( GetNextAttack() > gpGlobals->curtime )
+	{
+		if ( scheduleType == SCHED_ICH_MELEE_ATTACK1 )
+			return SCHED_ICH_CIRCLE_ENEMY;
+	}
+
+	return BaseClass::TranslateSchedule( scheduleType );
 }
 
 void CNPC_Ichthyosaur::DeathSound( const CTakeDamageInfo &info )
@@ -277,7 +287,7 @@ int CNPC_Ichthyosaur::MeleeAttack1Conditions( float flDot, float flDist )
 
 float CNPC_Ichthyosaur::GetGroundDistance()
 {
-	return BaseClass::GetGroundDistance();
+	return 32.0f;
 }
 
 void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )
@@ -302,14 +312,14 @@ void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
 
-	float flFactor = clamp( vecForward.x * m_vecIdealDirection.x + vecForward.y * m_vecIdealDirection.y + 0.2f, 0.4f, 1.0f );
+	float flFactor = clamp( DotProduct2D( m_vecIdealDirection.AsVector2D(), vecForward.AsVector2D() ) + 0.2f, 0.4f, 1.0f );
 
 	float flSpeed = VectorNormalize( vecVelocity );
-	vecVelocity *= flFactor * flSpeed;
+	VectorScale( vecVelocity, flFactor * flSpeed, vecVelocity );
 
 	Vector vecCurrent = GetAbsVelocity();
 	float flCurrentSpeed = VectorNormalize( vecCurrent );
-	vecVelocity += vecCurrent * ( ( 1.0f - flFactor ) * flCurrentSpeed );
+	VectorMA( vecVelocity, ( 1.0f - flFactor ) * flCurrentSpeed, vecCurrent, vecVelocity );
 
 	BaseClass::ApplyVelocity( vecVelocity );
 }
@@ -326,8 +336,7 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	Vector vecForward, vecUp, vecRight;
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
-	bool bValid = vecVelocity.IsValid();
-	if ( vecVelocity != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) && bValid )
+	if ( vecVelocity.IsValid() )
 	{
 		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
 		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
@@ -339,11 +348,11 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 	if ( GetIdealActivity() == ACT_RUN )
 	{
 		float flMin = Max( GetMaxSpeedRatio(), 0.05f );
-		m_flPlaybackRate = clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f );
+		SetPlaybackRate( clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f ) );
 	}
 	else
 	{
-		m_flPlaybackRate = 1.0f;
+		SetPlaybackRate( 1.0f );
 	}
 }
 

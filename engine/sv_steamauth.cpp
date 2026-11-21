@@ -85,16 +85,6 @@ static void MsgAndLog( const char *fmt, ... )
 
 
 //-----------------------------------------------------------------------------
-// Purpose: singleton accessor
-//-----------------------------------------------------------------------------
-static CSteam3Server s_Steam3Server;
-CSteam3Server  &Steam3Server()
-{
-	return s_Steam3Server;
-}
-
-
-//-----------------------------------------------------------------------------
 // Purpose: Constructor
 //-----------------------------------------------------------------------------
 CSteam3Server::CSteam3Server() 
@@ -296,8 +286,14 @@ bool CSteam3Server::InitializeUGC()
 	if ( SteamGameServerUGC() )
 	{
 		AppId_t nAppID = GetSteamInfIDVersionInfo().AppID;
+#ifdef _MSC_VER
+		static const char *pszWorkshopDir = "addons\\workshop";
+		g_pFullFileSystem->RelativePathToFullPath( pszWorkshopDir, "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
+#else
 		g_pFullFileSystem->RelativePathToFullPath( "addons/workshop", "MOD", szWorkshopPath, sizeof( szWorkshopPath ) );
-		if ( SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath ) )
+#endif
+		bool bRes = SteamGameServerUGC()->BInitWorkshopForGameServer( nAppID, szWorkshopPath );
+		if ( bRes )
 		{
 			MsgAndLog( "    Workshop initialized successfully.\n" );
 			m_bWorkshopInitialized = true;
@@ -318,10 +314,11 @@ bool CSteam3Server::InitializeUGC()
 //-----------------------------------------------------------------------------
 bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
 {
+	char szFolder[MAX_PATH] = { 0 };
 	uint64 nSizeOnDisk = 0;
 	uint32 nTimeStamp = 0;
-	char szFolder[MAX_PATH] = { 0 };
-	if ( SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
+	bool bRes = SteamGameServerUGC()->GetItemInstallInfo( nFileID, &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp );
+	if ( bRes )
 	{
 		if ( g_pFullFileSystem->IsDirectory( szFolder ) )
 		{
@@ -468,18 +465,15 @@ void CSteam3Server::OnLogonSuccess( SteamServersConnected_t *pLogonSuccess )
 	if ( !BIsActive() )
 		return;
 
-	if ( !m_bLogOnResult )
-	{
-		m_bLogOnResult = true;
-	}
+	m_bLogOnResult = true;
+#line 475
 
 	if ( !BLanOnly() )
 	{
 		MsgAndLog( "Connection to Steam servers successful.\n" );
 		if ( SteamGameServer() )
 		{
-			SteamIPAddress_t addr = SteamGameServer()->GetPublicIP();
-			uint32 ip = addr.m_unIPv4;
+			uint32 ip = SteamGameServer()->GetPublicIP().m_unIPv4;
 			MsgAndLog( "    Public IP is %d.%d.%d.%d.\n", (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255 );
 		}
 	}
@@ -865,9 +859,6 @@ bool CSteam3Server::NotifyClientConnect( CBaseClient *client, uint32 unUserID, n
 	case k_EBeginAuthSessionResultExpiredTicket:
 		WarningAndLog("S3: Client connected with expired ticket: UserID: %x\n", unUserID );
 		return false;
-	default:
-		WarningAndLog("S3: Client failed auth session for unknown reason. UserID: %x\n", unUserID );
-		return false;
 	}
 
 	// first checks ok, we know now the SteamID
@@ -904,29 +895,13 @@ void CSteam3Server::NotifyClientDisconnect( CBaseClient *client )
 	if ( !client || !BIsActive() || !client->IsConnected() || !client->m_SteamID.IsValid() )
 		return;
 
-	// Check if the client has a local (anonymous) steam account.  This is the
-	// case for bots.  Currently it's also the case for people who connect
-	// directly to the SourceTV port.
+	SteamGameServer()->EndAuthSession( client->m_SteamID );
 	if ( client->m_SteamID.GetEAccountType() == k_EAccountTypeAnonGameServer )
 	{
-		SteamGameServer()->SendUserDisconnect_DEPRECATED( client->m_SteamID );
-
 		// Clear the steam ID, as it was a dummy one that should not be used again
 		client->m_SteamID = CSteamID();
 	}
-	else
-	{
-
-		// All bots should have an anonymous account ID
-		Assert( !client->IsFakeClient() );
-
-		USERID_t id = client->GetNetworkID();
-		if ( id.idtype != IDTYPE_STEAM )
-			return;
-	
-		// Msg("S3: Sending client disconnect for %x\n", steamIDClient.ConvertToUint64( ) );
-		SteamGameServer()->EndAuthSession( client->m_SteamID );
-	}
+#line 930
 }
 
 
@@ -1085,6 +1060,17 @@ void CSteam3Server::SendUpdatedServerDetails()
 	}
 	sGameData.Append( rgchTag );
 
+	if ( m_vecSubscribedFileIDs.Count() > 0 )
+	{
+		V_sprintf_safe( rgchTag, "workshop" );
+		if ( !sGameData.IsEmpty() )
+		{
+			sGameData.Append( "," );
+		}
+		sGameData.Append( rgchTag );
+	}
+#line 1087
+
 	SteamGameServer()->SetGameData( sGameData );
 
 //	Msg( "CSteam3Server::SendUpdatedServerDetails: nNumClients=%d, nMaxClients=%d, nFakeClients=%d:\n", nNumClients, nMaxClients, nFakeClients );
@@ -1140,12 +1126,20 @@ static void sv_setsteamaccount_f( const CCommand &args )
 	Steam3Server().SetAccount( args[1] );
 }
 
-static ConCommand sv_setsteamaccount( "sv_setsteamaccount", sv_setsteamaccount_f, "token\nSet game server account token to use for logging in to a persistent game server account", 0 );
-
-
 static void sv_setsteamgroup_f( IConVar *pConVar, const char *pOldString, float flOldValue );
 
 ConVar			sv_steamgroup( "sv_steamgroup", "", FCVAR_NOTIFY, "The ID of the steam group that this server belongs to. You can find your group's ID on the admin profile page in the steam community.", sv_setsteamgroup_f );
+
+static ConCommand sv_setsteamaccount( "sv_setsteamaccount", sv_setsteamaccount_f, "token\nSet game server account token to use for logging in to a persistent game server account", 0 );
+
+//-----------------------------------------------------------------------------
+// Purpose: singleton accessor
+//-----------------------------------------------------------------------------
+static CSteam3Server s_Steam3Server;
+CSteam3Server  &Steam3Server()
+{
+	return s_Steam3Server;
+}
 
 
 void CSteam3Server::UpdateGroupSteamID( bool bForce )
@@ -1166,7 +1160,7 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 	if ( !BLoggedOn() || !SteamGameServerUGC() || !m_bWorkshopInitialized )
 		return false;
 
-	const char *pszFileName = "subscribed_file_ids.txt";
+	static const char *pszFileName = "subscribed_file_ids.txt";
 	FileHandle_t hFile = g_pFullFileSystem->Open( pszFileName, "r", "MOD" );
 	if ( !hFile )
 	{
@@ -1202,24 +1196,24 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 	MsgAndLog( "%d workshop addons requested.\n", m_vecSubscribedFileIDs.Count() );
 
 	bool bResult = true;
-	for ( PublishedFileId_t nFileID : m_vecSubscribedFileIDs )
+	for ( const PublishedFileId_t &nFileID : m_vecSubscribedFileIDs )
 	{
 		uint32 nItemState = SteamGameServerUGC()->GetItemState( nFileID );
-		if ( ( nItemState & ( k_EItemStateInstalled | k_EItemStateNeedsUpdate ) ) == k_EItemStateInstalled )
+		if ( !( nItemState & k_EItemStateInstalled ) || ( nItemState & k_EItemStateNeedsUpdate ) )
 		{
-			if ( ( nItemState & k_EItemStateInstalled ) && !AddUGCToSearchPath( nFileID ) )
+			if ( SteamGameServerUGC()->DownloadItem( nFileID, false ) )
 			{
+				MsgAndLog( "Downloading workshop item %llu..\n", nFileID );
+			}
+			else
+			{
+				WarningAndLog( "Failed to download workshop item %llu!\n", nFileID );
 				bResult = false;
 			}
 		}
-		else if ( SteamGameServerUGC()->DownloadItem( nFileID, false ) )
+		else if ( ( nItemState & k_EItemStateInstalled ) != 0 )
 		{
-			MsgAndLog( "Downloading workshop item %llu..\n", nFileID );
-		}
-		else
-		{
-			WarningAndLog( "Failed to download workshop item %llu!\n", nFileID );
-			bResult = false;
+			bResult &= AddUGCToSearchPath( nFileID );
 		}
 	}
 

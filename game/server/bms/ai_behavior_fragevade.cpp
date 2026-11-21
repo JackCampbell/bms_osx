@@ -47,10 +47,12 @@ int CAI_FragEvadeBehavior::TranslateSchedule( int scheduleType )
 //-----------------------------------------------------------------------------
 void CAI_FragEvadeBehavior::BuildScheduleTestBitsNotActive( void )
 {
-	if ( GetOuter()->IsInterruptable() && HasCondition( COND_HEAR_DANGER ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_GRENADE ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_BEST_SOUND ) )
+	if ( GetOuter()->IsInterruptable() )
+	if ( HasCondition( COND_HEAR_DANGER ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_GRENADE ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_BEST_SOUND ) )
 	{
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
-		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) && pSound->m_hOwner )
+		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
+		if ( pSound->m_hOwner )
 		{
 			if ( dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() ) )
 			{
@@ -68,7 +70,8 @@ int CAI_FragEvadeBehavior::SelectSchedule( void )
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
 		if ( pSound )
 		{
-			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) && pSound->m_hOwner )
+			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
+			if ( pSound->m_hOwner )
 			{
 				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() );
 				if ( pGrenade )
@@ -126,7 +129,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 	if ( !CAI_NetworkManager::NetworksLoaded() )
 		return false;
 
-	MARK_TASK_EXPENSIVE();
+	GetOuter()->Remember( bits_MEMORY_TASK_EXPENSIVE );
 
 	Vector vecMyPos = GetOuter()->GetAbsOrigin();
 
@@ -165,8 +168,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 
 	static int nSearchRandomizer = 0;
 
-	bool bFound = false;
-	while ( !bFound && list.Count() )
+	while ( list.Count() )
 	{
 		int nodeIndex = list.ElementAtHead().nodeIndex;
 		list.RemoveAtHead();
@@ -177,17 +179,17 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		Vector vEyePos = nodeOrigin + GetOuter()->EyeOffset( nCoverActivity );
 		Vector vecDelta = GetOuter()->GetAbsOrigin() - nodeOrigin;
 
-		if ( nodeIndex != iMyNode && !g_pBigAINet->GetNode( nodeIndex )->IsLocked() && g_pBigAINet->GetNode( nodeIndex )->GetType() != NODE_CLIMB )
+		if ( nodeIndex != iMyNode )
+		if ( !g_pBigAINet->GetNode( nodeIndex )->IsLocked() && g_pBigAINet->GetNode( nodeIndex )->GetType() != NODE_CLIMB )
 		{
 			Vector vecToNode = nodeOrigin - vecGrenadePos;
 			float flDist = VectorNormalize( vecToNode );
-			if ( flDist < flMaxDist && flDist > flMinDist && DotProduct( vecToNode, vecGrenadeVel ) <= 0.4f )
+			if ( flDist < flMaxDist && flDist > flMinDist && DotProduct( vecToNode, vecGrenadeVel ) <= 0.4 )
 			{
-				nSearchRandomizer = nodeIndex;
 				g_pBigAINet->GetNode( nodeIndex )->Lock( 1.0 );
+				nSearchRandomizer = nodeIndex;
 				vecCover = g_pBigAINet->GetNode( nodeIndex )->GetPosition( GetHullType() );
-				bFound = true;
-				continue;
+				return true;
 			}
 		}
 
@@ -210,7 +212,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 		}
 	}
 
-	return bFound;
+	return false;
 }
 
 //-----------------------------------------------------------------------------

@@ -38,6 +38,7 @@ class CNPC_Beneathticle : public CAI_BaseNPC
 {
 public:
 	CNPC_Beneathticle();
+	~CNPC_Beneathticle();
 	DECLARE_CLASS( CNPC_Beneathticle, CAI_BaseNPC );
 	DECLARE_SERVERCLASS();
 	DECLARE_DATADESC();
@@ -83,8 +84,12 @@ public:
 		SetThink( &CNPC_Beneathticle::BeneathicleThink );
 		SetNextThink( gpGlobals->curtime + 0.125f );
 
+#ifdef _MSC_VER
+		m_bIsGlowing = true;
+#else
 		if ( !m_bIsGlowing )
 			m_bIsGlowing.GetForModify() = true;
+#endif
 	}
 
 	virtual void Precache()
@@ -221,6 +226,10 @@ Class_T CNPC_Beneathticle::Classify()
 	return CLASS_BARNACLE;
 }
 
+CNPC_Beneathticle::~CNPC_Beneathticle()
+{
+}
+
 Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
 {
 	Vector vecDir = GetAbsOrigin() - posSrc;
@@ -246,9 +255,8 @@ void CNPC_Beneathticle::InputGoToNextHeight( inputdata_t &inputdata )
 	m_flInterpStartLength = m_flTongueLength;
 	m_flTongueLength = atof( pszHeight );
 	m_flInterpDuration = atof( pszTime );
-	float flCurTime = gpGlobals->curtime;
+	m_flInterpStartTime = gpGlobals->curtime;
 	m_bInterpTongueLen = true;
-	m_flInterpStartTime = flCurTime;
 }
 
 void CNPC_Beneathticle::LostPrey()
@@ -276,51 +284,6 @@ void CNPC_Beneathticle::LostPrey()
 	m_bPullingPrey = false;
 	SetEnemy( NULL );
 	m_hPrey.Set( NULL );
-}
-
-void CNPC_Beneathticle::BitePrey()
-{
-	CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
-	if ( !pVictim )
-		return;
-
-	EmitSound( "NPC_Barnacle.FinalBite" );
-
-	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
-
-	int iDamageType = DMG_SLASH | DMG_REMOVENORAGDOLL;
-	int nDamage;
-	if ( !pVictim->IsPlayer() )
-	{
-		iDamageType |= DMG_ALWAYSGIB;
-		nDamage = pVictim->m_iHealth;
-	}
-	else
-	{
-		nDamage = sk_beneathicle_bite_dmg_to_player.GetFloat();
-	}
-
-	pVictim->m_bForceServerRagdoll = false;
-	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH ) );
-
-	if ( pVictim->IsPlayer() && pVictim->m_iHealth <= 0 )
-	{
-		LostPrey();
-		return;
-	}
-
-	m_flNextBloodTime = 0.0f;
-	m_nBloodColor = pVictim->BloodColor();
-	CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &m_vecBloodPos );
-
-	if ( m_nBloodColor == BLOOD_COLOR_RED )
-	{
-		DispatchParticleEffect( "barnacle_bite_red", PATTACH_POINT_FOLLOW, this, "innards" );
-	}
-	else if ( m_nBloodColor == BLOOD_COLOR_YELLOW || m_nBloodColor == BLOOD_COLOR_GREEN )
-	{
-		DispatchParticleEffect( "barnacle_bite_yellow", PATTACH_POINT_FOLLOW, this, "innards" );
-	}
 }
 
 void CNPC_Beneathticle::Event_Killed( const CTakeDamageInfo &info )
@@ -357,6 +320,52 @@ void CNPC_Beneathticle::Event_Killed( const CTakeDamageInfo &info )
 	SetThink ( &CNPC_Beneathticle::WaitTillDead );
 
 	m_bIsGlowing = false;
+}
+
+void CNPC_Beneathticle::BitePrey()
+{
+	CBaseCombatCharacter *pVictim = GetEnemyCombatCharacterPointer();
+	if ( !pVictim )
+		return;
+
+	EmitSound( "NPC_Barnacle.FinalBite" );
+
+	m_flVictimHeight = GetEnemy()->WorldAlignSize().z;
+
+	int iDamageType = DMG_SLASH;
+	int nDamage;
+	if ( !pVictim->IsPlayer() )
+	{
+		iDamageType |= DMG_ALWAYSGIB;
+		nDamage = pVictim->m_iHealth;
+	}
+	else
+	{
+		nDamage = sk_beneathicle_bite_dmg_to_player.GetFloat();
+	}
+
+	pVictim->m_bForceServerRagdoll = false;
+	pVictim->TakeDamage( CTakeDamageInfo( this, this, nDamage, iDamageType | DMG_CRUSH | DMG_REMOVENORAGDOLL ) );
+
+	if ( !pVictim->IsPlayer() || pVictim->m_iHealth > 0 )
+	{
+		m_flNextBloodTime = 0.0f;
+		m_nBloodColor = pVictim->BloodColor();
+		CollisionProp()->NormalizedToWorldSpace( Vector( 0.5f, 0.5f, 0.0f ), &m_vecBloodPos );
+
+		if ( m_nBloodColor == BLOOD_COLOR_RED )
+		{
+			DispatchParticleEffect( "barnacle_bite_red", PATTACH_POINT_FOLLOW, this, "innards" );
+		}
+		else if ( m_nBloodColor == BLOOD_COLOR_YELLOW || m_nBloodColor == BLOOD_COLOR_GREEN )
+		{
+			DispatchParticleEffect( "barnacle_bite_yellow", PATTACH_POINT_FOLLOW, this, "innards" );
+		}
+	}
+	else
+	{
+		LostPrey();
+	}
 }
 
 bool CNPC_Beneathticle::CanPickup( CBaseCombatCharacter *pBCC )
@@ -442,19 +451,20 @@ CBaseEntity *CNPC_Beneathticle::TongueTouchEnt( float &flLength )
 
 void CNPC_Beneathticle::UpdateTongue()
 {
-	if ( !m_bInterpTongueLen )
+	if ( m_bInterpTongueLen )
+	{
+		float flLength = Lerp( ( gpGlobals->curtime - m_flInterpStartTime ) / m_flInterpDuration, m_flInterpStartLength, (float)m_flTongueLength );
+		SetPoseParameter( m_poseTongueHeight, flLength );
+		m_vWaterSurface.GetForModify().z = GetAbsOrigin().z + flLength;
+
+		if ( gpGlobals->curtime >= m_flInterpStartTime + m_flInterpDuration )
+		{
+			m_bInterpTongueLen = false;
+		}
+	}
+	else
 	{
 		SetPoseParameter( m_poseTongueHeight, m_flTongueLength );
-		return;
-	}
-
-	float flLength = Lerp( ( gpGlobals->curtime - m_flInterpStartTime ) / m_flInterpDuration, m_flInterpStartLength, (float)m_flTongueLength );
-	SetPoseParameter( m_poseTongueHeight, flLength );
-	m_vWaterSurface.GetForModify().z = GetAbsOrigin().z + flLength;
-
-	if ( gpGlobals->curtime >= m_flInterpStartTime + m_flInterpDuration )
-	{
-		m_bInterpTongueLen = false;
 	}
 }
 
@@ -484,7 +494,7 @@ void CNPC_Beneathticle::WaitTillDead()
 
 	if ( tr.fraction < 1.0 )
 	{
-		float distToSurface = vecOrigin.DistTo( m_vWaterSurface );
+		float distToSurface = VectorLength( vecOrigin - m_vWaterSurface );
 		float clearance = distToSurface - goalAltitude;
 
 		if ( clearance < 80 )
@@ -500,7 +510,7 @@ void CNPC_Beneathticle::WaitTillDead()
 		}
 	}
 
-	float flDist = GetAbsOrigin().DistTo( vecTip );
+	float flDist = ( GetAbsOrigin() - vecTip ).Length();
 	float flDelta = fabs( flDist - goalAltitude );
 	if ( flDelta > 20.0f )
 	{
@@ -574,16 +584,19 @@ void CNPC_Beneathticle::PullPrey()
 {
 	float dt = gpGlobals->curtime - GetLastThink();
 	m_flLocalTimer += dt;
-	m_flTongueLength -= fabsf( sinf( m_flLocalTimer * 5.0f ) ) * dt * m_flBeneathiclePullSpeed;
+	float flPull = fabsf( sinf( m_flLocalTimer * 5.0f ) );
+	flPull *= m_flBeneathiclePullSpeed * dt;
+	m_flTongueLength -= flPull;
 
 	CBaseEntity *pEnemy = GetEnemy();
-	float flTongueTip = GetAbsOrigin().z + m_flTongueLength;
+	Vector vecTip = GetAbsOrigin();
+	vecTip.z += m_flTongueLength;
 
 	Vector vecStrike( 0, 0, 0 );
 	UTIL_SetOrigin( pEnemy, vecStrike );
 	GetAttachment( m_nStrikeAttachment, vecStrike );
 
-	if ( fabs( vecStrike.z - 8.0f - flTongueTip ) < sk_beneathicle_strike_distance.GetFloat() )
+	if ( fabs( vecStrike.z - vecTip.z - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
 	{
 		m_bPullingPrey = false;
 		SetActivity( (Activity)ACT_BENEATHICLE_BITE_PLAYER );
@@ -592,6 +605,7 @@ void CNPC_Beneathticle::PullPrey()
 
 void CNPC_Beneathticle::BeneathicleThink()
 {
+	float flLength;
 	SetNextThink( gpGlobals->curtime + TICK_INTERVAL );
 
 	StudioFrameAdvance();
@@ -601,19 +615,17 @@ void CNPC_Beneathticle::BeneathicleThink()
 
 	if ( GetEnemy() )
 	{
-		if ( GetEnemy()->IsAlive() )
-		{
-			if ( m_bPullingPrey )
-			{
-				PullPrey();
-			}
-		}
-		else
+		if ( !GetEnemy()->IsAlive() )
 		{
 			m_bPullingPrey = false;
 			SetEnemy( NULL );
 			m_hPrey.Set( NULL );
 			return;
+		}
+
+		if ( m_bPullingPrey )
+		{
+			PullPrey();
 		}
 	}
 	else
@@ -632,7 +644,6 @@ void CNPC_Beneathticle::BeneathicleThink()
 			SetPlaybackRate( random->RandomFloat( 0.8f, 1.2f ) );
 		}
 
-		float flLength;
 		CBaseEntity *pTouchEnt = TongueTouchEnt( flLength );
 		if ( !pTouchEnt )
 			return;
@@ -683,6 +694,8 @@ IMPLEMENT_SERVERCLASS_ST( CNPC_Beneathticle, DT_Beneathticle )
 	SendPropEHandle( SENDINFO( m_hPrey ) ),	// +0xe78
 END_SEND_TABLE()
 
+LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
+
 BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_flTongueLength, FIELD_FLOAT ),	// +0xe4c
 	DEFINE_FIELD( m_vWaterSurface, FIELD_POSITION_VECTOR ),	// +0xe54
@@ -695,13 +708,11 @@ BEGIN_DATADESC( CNPC_Beneathticle )	// base CAI_BaseNPC
 	DEFINE_FIELD( m_bInterpTongueLen, FIELD_BOOLEAN ),	// +0xe94
 	DEFINE_FIELD( m_hPrey, FIELD_EHANDLE ),	// +0xe78
 	DEFINE_FIELD( m_bIsGlowing, FIELD_BOOLEAN ),	// +0xe48
-	DEFINE_FUNCTION( BeneathicleThink ),
+	DEFINE_THINKFUNC( BeneathicleThink ),
 	DEFINE_KEYFIELD( m_flBeneathiclePullSpeed, FIELD_FLOAT, "TonguePullSpeed" ),	// +0xe50
 	DEFINE_KEYFIELD( m_flTongueLengthOverride, FIELD_FLOAT, "TongueLength" ),	// +0xe60
 	DEFINE_INPUTFUNC( FIELD_STRING, "GoToNextHeight", InputGoToNextHeight ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( npc_beneathticle, CNPC_Beneathticle );	// sizeof 3748
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_beneathticle, CNPC_Beneathticle )
 
@@ -728,9 +739,15 @@ AI_END_CUSTOM_NPC()
 
 CNPC_Beneathticle::CNPC_Beneathticle()
 {
+#ifdef POSIX
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_nStrikeAttachment ) == 0xe38 );
+#endif
+#ifdef POSIX
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_bIsGlowing ) == 0xe48 );
+#endif
+#ifdef POSIX
 	COMPILE_TIME_ASSERT( offsetof( CNPC_Beneathticle, m_flInterpDuration ) == 0xea0 );
+#endif
 
 	m_nStrikeAttachment = -1;
 	m_poseTongueHeight = -1;

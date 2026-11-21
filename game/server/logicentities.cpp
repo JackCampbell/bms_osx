@@ -18,7 +18,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar sv_debug_autosave_alarm( "sv_debug_autosave_alarm", "0" );
+ConVar sv_debug_autosave_alarm( "sv_debug_autosave_alarm", "0", 0, "" );
 #line 20
 
 
@@ -2331,7 +2331,7 @@ void CLogicBranch::UpdateOnRemove()
 		CBaseEntity *pEntity = m_Listeners.Element( i ).Get();
 		if ( pEntity )
 		{
-			g_EventQueue.AddEvent( this, "_OnLogicBranchRemoved", 0, this, this );
+			g_EventQueue.AddEvent( pEntity, "_OnLogicBranchRemoved", 0, this, this );
 		}
 	}
 	
@@ -2530,6 +2530,17 @@ void CLogicAutosave::InputSave( inputdata_t &inputdata )
 void CLogicAutosave::InputSaveDangerous( inputdata_t &inputdata )
 {
 	CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+	if ( !pPlayer )
+		return;
+
+	if ( sv_debug_autosave_alarm.GetBool() )
+	{
+		pPlayer->EmitSound( "Player.Dev.Savesound" );
+	}
+
+	if ( !g_pGameRules->IsSavingAllowed() )
+		return;
+#line 2534
 
 	if ( g_ServerGameDLL.m_fAutoSaveDangerousTime != 0.0f && g_ServerGameDLL.m_fAutoSaveDangerousTime >= gpGlobals->curtime )
 	{

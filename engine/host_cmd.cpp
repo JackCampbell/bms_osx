@@ -333,7 +333,7 @@ CON_COMMAND( changegame, "Switch to another installed game." )
 
 	char szGameDir[MAX_PATH];
 	V_strncpy( szGameDir, pszGameDir, sizeof( szGameDir ) );
-	V_FixSlashes( szGameDir, '/' );
+	V_FixSlashes( szGameDir );
 	V_FixDoubleSlashes( szGameDir );
 
 	if ( !g_pFullFileSystem )

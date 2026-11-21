@@ -90,8 +90,7 @@ void CGameConsoleDialog::OnClosedByHittingTilde()
 {
 	if ( !LoadingDialog() )
 	{
-		ConVarRef con_allowhidegameui( "con_allowhidegameui" );
-		if ( con_allowhidegameui.GetBool() )
+		if ( ConVarRef( "con_allowhidegameui" ).GetBool() )
 		{
 			GameUI().HideGameUI();
 		}

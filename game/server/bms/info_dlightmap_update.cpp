@@ -31,10 +31,12 @@ public:
 
 		if ( m_bEnabled )
 		{
+			m_bEnabled = true;
 			SetDynamicLightmaps( true );
 		}
 		else
 		{
+			m_bEnabled = false;
 			SetDynamicLightmaps( false );
 		}
 	}

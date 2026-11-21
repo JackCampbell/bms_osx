@@ -45,7 +45,9 @@ public:
 	}
 
 private:
+#ifdef POSIX
 	char	m_pad_lead[872 - sizeof( CPointEntity )];
+#endif
 	COutputEvent	m_OnCrashed;	// 0x368
 	// sizeof 896 (0x380)
 };
@@ -175,7 +177,9 @@ void CAI_BaseHelicopter::InputMoveSpecifiedSpeed( inputdata_t &inputdata )
 	}
 	else
 	{
-		vecVelocity = m_vecIdealDirection * inputdata.value.Float();
+		float flSpeed = inputdata.value.Float();
+		vecVelocity = m_vecIdealDirection;
+		vecVelocity *= flSpeed;
 	}
 
 	SetAbsVelocity( vecVelocity );
@@ -216,7 +220,7 @@ void CAI_BaseHelicopter::InputSelfDestruct( inputdata_t &inputdata )
 	}
 }
 
-CBaseEntity *CAI_BaseHelicopter::FindNearestCrashPoint()
+void CAI_BaseHelicopter::FindNearestCrashPoint()
 {
 	float flNearestDistSqr = MAX_TRACE_LENGTH * MAX_TRACE_LENGTH;
 
@@ -235,8 +239,6 @@ CBaseEntity *CAI_BaseHelicopter::FindNearestCrashPoint()
 			}
 		}
 	}
-
-	return NULL;
 }
 
 void CAI_BaseHelicopter::StartNPC()
@@ -254,10 +256,10 @@ bool CAI_BaseHelicopter::ShouldGib( const CTakeDamageInfo &info )
 	if ( GetMotionTarget() )
 		return false;
 
-	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll )
+	if ( IsEFlagSet( EFL_IS_BEING_LIFTED_BY_BARNACLE ) || ( GetFlags() & FL_TRANSRAGDOLL ) || m_nRenderFX == kRenderFxRagdoll || IsEFlagSet( EFL_KILLME ) )
 		return false;
 
-	return !IsMarkedForDeletion();
+	return true;
 }
 
 void CAI_BaseHelicopter::SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways )
@@ -334,7 +336,7 @@ void CAI_BaseHelicopter::VPhysicsCollision( int index, gamevcollisionevent_t *pE
 
 void CAI_BaseHelicopter::ComputeRandomOffset()
 {
-	m_vRandomOffset = RandomVector( -25.0f, 25.0f );
+	m_vRandomOffset.Random( -25.0f, 25.0f );
 	m_flRandomOffsetTime = gpGlobals->curtime + 1.0f;
 }
 
@@ -360,13 +362,15 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 	}
 
 	VectorSubtract( GetDesiredPosition(), GetAbsOrigin(), vecPosition );
-	float flDistToDesiredPosition = vecPosition.Length();
+	float flDistToDesiredPosition = sqrtf( vecPosition.LengthSqr() );
 
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
-		float flCurrentSpeed = GetAbsVelocity().Length();
-		float flMaxSpeed = Min( flCurrentSpeed + GetMaxAngularAccel().Length(), flSpeed );
+		const Vector &vVel = GetAbsVelocity();
+		float flCurrentSpeed = sqrtf( vVel.x * vVel.x + vVel.z * vVel.z + vVel.y * vVel.y );
+		const Vector &vAcc = GetMaxAngularAccel();
+		float flMaxSpeed = Min( flCurrentSpeed + sqrtf( vAcc.x * vAcc.x + vAcc.z * vAcc.z + vAcc.y * vAcc.y ), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
@@ -394,27 +398,25 @@ int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	if ( iOldHealth != m_iHealth )
 	{
+		auto checkThreshold = [&]( float flSteps ) -> bool
+		{
+			return (int)( (float)iOldHealth / GetMaxHealth() * flSteps ) != (int)( (float)m_iHealth / GetMaxHealth() * flSteps );
+		};
+
 		if ( info.GetDamageType() & DMG_ENERGYBEAM )
 		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 5.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 5.0f ) )
-			{
+			if ( checkThreshold( 5.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			}
+			return nResult;
 		}
-		else if ( info.GetAmmoType() == 13 )
+		if ( info.GetAmmoType() == 13 )
 		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 3.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 3.0f ) )
-			{
+			if ( checkThreshold( 3.0f ) )
 				CreateExplosion( true, Vector( 0, 0, 0 ) );
-			}
+			return nResult;
 		}
-		else
-		{
-			if ( (int)( (float)iOldHealth / GetMaxHealth() * 15.0f ) != (int)( (float)m_iHealth / GetMaxHealth() * 15.0f ) )
-			{
-				CreateExplosion( true, info.GetDamagePosition() );
-			}
-		}
+		if ( checkThreshold( 15.0f ) )
+			CreateExplosion( true, info.GetDamagePosition() );
 	}
 
 	return nResult;
@@ -439,6 +441,7 @@ void CAI_BaseHelicopter::Spawn()
 	CapabilitiesAdd( bits_CAP_SQUAD );
 
 	BaseClass::Spawn();
+	SetBoneCacheFlags( BCF_NO_ANIMATION_SKIP );
 }
 
 void CAI_BaseHelicopter::InputEnableRotorWash( inputdata_t &inputdata )
@@ -455,11 +458,13 @@ void CAI_BaseHelicopter::TraceAttack( const CTakeDamageInfo &info, const Vector 
 {
 	CTakeDamageInfo newInfo = info;
 
-	if ( info.GetAmmoType() != 13 && ( ( info.GetDamageType() & DMG_BULLET ) || ( info.GetDamageType() & ( DMG_CLUB | DMG_BUCKSHOT ) ) ) )
+	if ( newInfo.GetAmmoType() != 13 && ( ( newInfo.GetDamageType() & DMG_BULLET ) || ( newInfo.GetDamageType() & DMG_CLUB ) || ( newInfo.GetDamageType() & DMG_BUCKSHOT ) ) )
 	{
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 
-		Vector vecReflect = vecDir + ptr->plane.normal * ( DotProduct( ptr->plane.normal, vecDir ) * -2.0f ) + RandomVector( -0.2f, 0.2f );
+		Vector vecReflect;
+		VectorMA( vecDir, -2.0f * DotProduct( vecDir, ptr->plane.normal ), ptr->plane.normal, vecReflect );
+		vecReflect += RandomVector( -0.2f, 0.2f );
 
 		trace_t tr;
 		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192.0f, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
@@ -479,13 +484,14 @@ void CAI_BaseHelicopter::InputMoveTopSpeed( inputdata_t &inputdata )
 	if ( m_flIdealDistance < 1e-3 )
 	{
 		GetVectors( &vecVelocity, NULL, NULL );
+		vecVelocity *= flSpeed;
 	}
 	else
 	{
 		vecVelocity = m_vecIdealDirection;
+		vecVelocity *= flSpeed;
 	}
 
-	vecVelocity *= flSpeed;
 	SetAbsVelocity( vecVelocity );
 }
 
@@ -546,11 +552,11 @@ void CAI_BaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 
 	CreateRandomExplosion( 4 );
 
-	float flRadius = CollisionProp()->BoundingRadius();
-	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
-
 	objectparams_t params = g_PhysDefaultObjectParams;
 	params.pGameData = static_cast<void *>( this );
+
+	float flRadius = CollisionProp()->BoundingRadius();
+	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
 
 	IPhysicsObject *pPhysicsObject = physenv->CreateSphereObject( flRadius, 0, WorldSpaceCenter(), GetAbsAngles(), &params, false );
 	if ( !pPhysicsObject )
@@ -662,7 +668,8 @@ void Chopper_CreateChunk( CBaseEntity *pChopper, const Vector &vecChunkPos, cons
 
 void CAI_BaseHelicopter::CreateExplosion( bool bChunks, Vector vecPosition )
 {
-	if ( vecPosition.IsZero() && GetModelPtr() )
+	if ( vecPosition.IsZero() )
+	if ( GetModelPtr() )
 	{
 		matrix3x4_t matBone;
 		GetBoneTransform( random->RandomInt( 0, GetModelPtr()->numbones() ), matBone );
@@ -742,10 +749,10 @@ BEGIN_DATADESC( CAI_BaseHelicopter )	// base CAI_TrackPather
 	DEFINE_FIELD( m_hCurTarget, FIELD_EHANDLE ),	// +0xf00
 END_DATADESC()
 
+LINK_ENTITY_TO_CLASS( info_target_helicoptercrash, CTargetHelicopterCrash );	// sizeof 896
+
 BEGIN_DATADESC( CTargetHelicopterCrash )	// base CBaseEntity
 	DEFINE_INPUTFUNC( FIELD_VOID, "FireCrashOutput", InputFireCrashOutput ),
 	DEFINE_OUTPUT( m_OnCrashed, "OnCrashed" ),	// +0x368
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( info_target_helicoptercrash, CTargetHelicopterCrash );	// sizeof 896
 

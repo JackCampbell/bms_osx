@@ -263,9 +263,22 @@ void CAI_StandoffBehavior::SetParameters( const AI_StandoffParams_t &params, CAI
 	m_vecStandoffGoalPosition = GOAL_POSITION_INVALID;
 	if ( GetOuter() && GetOuter()->GetShotRegulator() )
 	{
+		if ( CBaseCombatWeapon *pWeapon = GetOuter()->GetActiveWeapon() )
+		{
+			int minShots = pWeapon->GetMinBurst();
+			int maxShots = pWeapon->GetMaxBurst();
+			float minTimeShots = pWeapon->GetMinRestTime();
+			float maxTimeShots = pWeapon->GetMaxRestTime();
+
+			m_params.minTimeShots = minTimeShots;
+			m_params.minShots = minShots;
+			m_params.maxShots = maxShots;
+			m_params.maxTimeShots = maxTimeShots;
+		}
 		GetOuter()->GetShotRegulator()->SetBurstShotCountRange( m_params.minShots, m_params.maxShots );
 		GetOuter()->GetShotRegulator()->SetRestInterval( m_params.minTimeShots, m_params.maxTimeShots );
 	}
+#line 269
 }
 
 //-------------------------------------

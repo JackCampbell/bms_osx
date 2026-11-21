@@ -38,23 +38,25 @@ bool CInfoMultiplayerSpawn::IsSpawnEnabled()
 
 void CInfoMultiplayerSpawn::OnPlayerSpawned( CBlackMesaPlayer *pPlayer )
 {
-	if ( m_szItemsToGive != NULL_STRING && Q_strlen( STRING( m_szItemsToGive ) ) > 0 )
+	if ( m_szItemsToGive != NULL_STRING )
 	{
-		CUtlVector< char * > items;
-		V_SplitString( STRING( m_szItemsToGive ), ",", items );
-
-		for ( int i = 0; i < items.Count(); i++ )
+		if ( Q_strlen( STRING( m_szItemsToGive ) ) > 0 )
 		{
-			if ( !items[i] || !items[i][0] )
-				continue;
+			CUtlVector< char * > items;
+			V_SplitString( STRING( m_szItemsToGive ), ",", items );
 
-			pPlayer->GiveNamedItem( items[i] );
+			for ( int i = 0; i < items.Count(); i++ )
+			{
+				char *pszItem = items[i];
+				if ( !pszItem || !pszItem[0] )
+					continue;
+				pPlayer->GiveNamedItem( pszItem );
+			}
+
+			pPlayer->SetUsesSpawnpointWeapons( items.Count() > 0 );
+			return;
 		}
+	}
 
-		pPlayer->SetUsesSpawnpointWeapons( items.Count() > 0 );
-	}
-	else
-	{
-		pPlayer->SetUsesSpawnpointWeapons( false );
-	}
+	pPlayer->SetUsesSpawnpointWeapons( false );
 }

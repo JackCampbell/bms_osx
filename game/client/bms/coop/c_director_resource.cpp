@@ -39,6 +39,8 @@ C_DirectorResource::C_DirectorResource()
 {
 	AssertFatal( g_pDirectorResource == nullptr );
 
+	g_pDirectorResource = this;
+
 	m_nActiveScenarioID = 0;
 	m_nActiveSceneID = 0;
 	m_nStage = 0;
@@ -47,8 +49,6 @@ C_DirectorResource::C_DirectorResource()
 	m_nSurivalWaveIndex = 0;
 	m_nSurivalWaveMaxCount = 0;
 	m_nSurivalRemainingBotCount = 0;
-
-	g_pDirectorResource = this;
 }
 
 //-----------------------------------------------------------------------------

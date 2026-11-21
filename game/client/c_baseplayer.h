@@ -553,7 +553,7 @@ private:
 	float			m_flSwimSoundTime;
 	bool			m_bHasWalkMovedSinceLastJump;
 	int				m_ladderSurfaceProps;
-	Vector			m_vecLadderNormal;
+	CNetworkVector( m_vecLadderNormal );
 	
 	QAngle			m_vecOldViewAngles;
 
@@ -599,7 +599,7 @@ private:
 
 	bool							m_bPlayerUnderwater;
 
-	friend class CPrediction;
+	friend class CPrediction; friend class CFlashlightEffect;
 
 	// HACK FOR TF2 Prediction
 	friend class CTFGameMovementRecon;

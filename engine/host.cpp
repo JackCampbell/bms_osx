@@ -275,16 +275,13 @@ void Snd_Restart_f()
 #ifndef SWDS
 	extern bool snd_firsttime;
 
-	char szVoiceCodec[_MAX_PATH] = { 0 };
-	int nVoiceSampleRate = Voice_ConfiguredSampleRate();
+	extern char g_szVoiceCodec[_MAX_PATH];
 
+	char szVoiceCodec[_MAX_PATH];
+	szVoiceCodec[0] = 0;
+	if ( g_szVoiceCodec[0] )
 	{
-		// This is not valid after voice shuts down
-		const char *pPreviousCodec = Voice_ConfiguredCodec();
-		if ( pPreviousCodec && *pPreviousCodec )
-		{
-			V_strncpy( szVoiceCodec, pPreviousCodec, sizeof( szVoiceCodec ) );
-		}
+		V_strncpy( szVoiceCodec, g_szVoiceCodec, sizeof( szVoiceCodec ) );
 	}
 
 	S_Shutdown();
@@ -294,7 +291,7 @@ void Snd_Restart_f()
 
 	// Restart voice if it was running
 	if ( szVoiceCodec[0] )
-		Voice_Init( szVoiceCodec, nVoiceSampleRate );
+		Voice_Init( szVoiceCodec );
 
 	// Do this or else it won't have anything in the cache.
 	if ( audiosourcecache && sv.GetMapName()[0] )
@@ -1082,6 +1079,7 @@ void SetupNewBindings()
 			if ( !::Key_BindingForKey( bcCurButton ) )
 			{
 				// Yes - use it.
+				char szBindCmd[ 256 ];
 				V_snprintf( szBindCmd, sizeof( szBindCmd ), "bind \"%s\" \"%s\"", g_pInputSystem->ButtonCodeToString( bcCurButton ), pBinding );
 				Cbuf_AddText( szBindCmd );
 				bFound = true;
@@ -1858,7 +1856,7 @@ bool Host_CanChangeTimescale()
 #if defined( SWDS )
 	return false;
 #else
-	return sv.IsActive() && !sv.IsMultiplayer() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+	return sv.IsActive() && Host_IsSinglePlayerGame() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
 #endif
 }
 
@@ -3926,7 +3924,7 @@ void Host_PostInit()
 
 #if defined( LINUX )
 	const char en_US[] = "en_US.UTF-8";
-	const char *CurrentLocale = setlocale( LC_ALL, NULL );
+	const char *CurrentLocale = setlocale( LC_ALL, en_US );
 	if ( !CurrentLocale )
 		CurrentLocale = "c";
 	if ( Q_stricmp( CurrentLocale, en_US ) )

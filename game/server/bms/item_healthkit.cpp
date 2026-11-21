@@ -101,7 +101,7 @@ public:
 		{
 			m_hRagdollMimic->SetOwnerEntity( this );
 			m_hRagdollMimic->SetModelName( GetModelName() );
-			m_hRagdollMimic->AddEffects( GetEffects() & EF_NOSHADOW );
+			m_hRagdollMimic->AddEffects( IsEffectActive( EF_NOSHADOW ) ? EF_NOSHADOW : 0 );
 			DispatchSpawn( m_hRagdollMimic );
 
 			IPhysicsObject *pPhysicsObject = m_hRagdollMimic->VPhysicsGetObject();
@@ -166,7 +166,7 @@ public:
 		if ( !pPlayer )
 			return false;
 
-		if ( pPlayer->TakeHealth( MAX( GetHealthValue(), 0.0f ), DMG_GENERIC ) > 0 )
+		if ( pPlayer->TakeHealth( MAX( FClassnameIs( this, "item_healthvial" ) ? sk_item_healthvial_value.GetFloat() : sk_item_healthkit_value.GetFloat(), 0.0f ), DMG_GENERIC ) > 0 )
 		{
 			if ( !HasSpawnFlags( SF_PICKUP_SILENT ) )
 			{

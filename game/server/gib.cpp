@@ -597,7 +597,7 @@ void CGib::ExplodeGibTouch( CBaseEntity *pOther )
 		float volume;
 		float vel = fabs( GetAbsVelocity().Length() );
 
-		volume = 0.8f * MIN( 1.0, ((float)vel) / 450.0f );
+		volume = 0.8f * MIN( 1.0f, ((float)vel) / 450.0f );
 
 		CBreakable::MaterialSoundRandom( entindex(), (Materials)m_material, volume );
 	}
@@ -620,8 +620,8 @@ void CGib::DoGibEffects( void )
 {
 	if ( m_flExplodeDamage > 0 && m_flExplodeRadius > 0 )
 	{
-		CTakeDamageInfo info( this, this, m_flExplodeDamage, DMG_GENERIC );
-		RadiusDamage( info, WorldSpaceCenter(), m_flExplodeRadius, CLASS_NONE, this );
+		RadiusDamage( CTakeDamageInfo( this, this, m_flExplodeDamage, DMG_GENERIC ), WorldSpaceCenter(), m_flExplodeRadius, CLASS_NONE, this );
+#line 625
 	}
 
 	if ( m_pszExplodeSound )

@@ -86,6 +86,14 @@ C_EnvTonemapController::C_EnvTonemapController( void )
 	m_flCustomAutoExposureMax = 0;
 	m_flCustomBloomScale = 0.0f;
 	m_flCustomBloomScaleMinimum = 0.0f;
+	m_bUseNextGenBloom = false;
+	m_bUseCustomBloomNextGen_Threshold = false;
+	m_fCustomBloomNextGen_Threshold = 0.0001f;
+	m_bUseCustomBloomNextGen_tintExponent = false;
+	m_fCustomBloomNextGen_r = 1.0f;
+	m_fCustomBloomNextGen_g = 1.0f;
+	m_fCustomBloomNextGen_b = 1.0f;
+	m_fCustomBloomNextGen_exponent = 0.1f;
 }
 
 //-----------------------------------------------------------------------------

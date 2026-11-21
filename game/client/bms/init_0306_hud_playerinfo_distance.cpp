@@ -116,7 +116,7 @@ void CHudPlayerInformation::OnThink()
 	trace_t tr;
 	UTIL_TraceHull( vecStart, vecEnd, Vector( -1, -1, -1 ), Vector( 1, 1, 1 ), MASK_SOLID, (IHandleEntity *)this, COLLISION_GROUP_NONE, &tr );
 
-	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
+	if ( tr.DidHit() && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
 	{
 		C_BasePlayer *pTarget = static_cast< C_BasePlayer * >( tr.m_pEnt );
 

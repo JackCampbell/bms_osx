@@ -32,8 +32,8 @@ class CAI_NetworkManager;
 
 //-----------------------------------------------------------------------------
 
-#define	AI_MAX_NODE_LINKS 30
-#define MAX_NODES 1500
+#define	AI_MAX_NODE_LINKS 32
+#define MAX_NODES 2048
 
 //-----------------------------------------------------------------------------
 // 

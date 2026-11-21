@@ -54,6 +54,8 @@ extern float scr_demo_override_fov;
 extern colorVec R_LightPoint (Vector& p);
 
 CEngineStats g_EngineStats;
+CUtlVector<LightmapUpdateInfo_t> g_LightmapUpdateList;
+CUtlVector<LightmapTransformInfo_t> g_LightmapTransformList;
 
 //-----------------------------------------------------------------------------
 // view origin
@@ -764,9 +766,6 @@ void CRender::SetMainView( const Vector &vecOrigin, const QAngle &angles )
 	AngleVectors( angles, &g_MainViewForward, &g_MainViewRight, &g_MainViewUp );
 }
 
-CUtlVector<LightmapUpdateInfo_t> g_LightmapUpdateList;
-CUtlVector<LightmapTransformInfo_t> g_LightmapTransformList;
-
 void CRender::BeginUpdateLightmaps( void )
 {
 	if ( ++m_iLightmapUpdateDepth  == 1)
@@ -1056,26 +1055,6 @@ void CRender::ExtractMatrices( void )
 	m_matrixView = m_ViewStack.Top().m_matrixView;
 	m_matrixProjection = m_ViewStack.Top().m_matrixProjection;
 	m_matrixWorldToScreen = m_ViewStack.Top().m_matrixWorldToScreen;
-}
-
-void ComputeViewMatrix( VMatrix *pViewMatrix, const Vector &origin, const QAngle &angles )
-{
-	static VMatrix baseRotation;
-	static bool bDidInit;
-
-	if ( !bDidInit )
-	{
-		MatrixBuildRotationAboutAxis( baseRotation, Vector( 1, 0, 0 ), -90 );
-		MatrixRotate( baseRotation, Vector( 0, 0, 1 ), 90 );
-		bDidInit = true;
-	}
-
-	*pViewMatrix = baseRotation;
-	MatrixRotate( *pViewMatrix, Vector( 1, 0, 0 ), -angles[2] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 1, 0 ), -angles[0] );
-	MatrixRotate( *pViewMatrix, Vector( 0, 0, 1 ), -angles[1] );
-
-	MatrixTranslate( *pViewMatrix, -origin );
 }
 
 void CRender::SetViewport( int x, int y, int w, int h )

@@ -50,12 +50,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_EntityDissolve, DT_EntityDissolve, CEntityDissolve )
 	RecvPropVector( RECVINFO( m_vDissolverOrigin) ),
 	RecvPropInt( RECVINFO( m_nMagnitude ) ),
 END_RECV_TABLE()
-
-enum
-{
-	ENTITY_DISSOLVE_BMS_CORE = 5,
-	ENTITY_DISSOLVE_GLUON = 6,
-};
+#line 54
 
 extern PMaterialHandle g_Material_Spark;
 static PMaterialHandle g_Material_AR2Glow = NULL;
@@ -526,7 +521,7 @@ void C_EntityDissolve::ClientThink( void )
 #ifdef TF_CLIENT_DLL
 	bIsRagdoll = true;
 #else
-	C_BaseAnimating *pAnimating = pEnt->GetBaseAnimating();
+	C_BaseAnimating *pAnimating = GetMoveParent() ? GetMoveParent()->GetBaseAnimating() : NULL;
 	if (!pAnimating)
 		return;
 	bIsRagdoll = pAnimating->IsRagdoll();
@@ -669,11 +664,11 @@ int C_EntityDissolve::DrawModel( int flags )
 	PMaterialHandle hGlowMaterial = g_Material_AR2Glow;
 	if ( m_nDissolveType == ENTITY_DISSOLVE_GLUON )
 	{
-		hGlowMaterial = g_Material_GluonGlowTrail;
-		if ( hGlowMaterial == NULL )
+		if ( g_Material_GluonGlowTrail == NULL )
 		{
-			hGlowMaterial = g_Material_GluonGlowTrail = ParticleMgr()->GetPMaterial( "effects/gluon_glow_trail" );
+			g_Material_GluonGlowTrail = ParticleMgr()->GetPMaterial( "effects/gluon_glow_trail" );
 		}
+		hGlowMaterial = g_Material_GluonGlowTrail;
 	}
 #line 648
 

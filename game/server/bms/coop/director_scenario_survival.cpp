@@ -33,7 +33,7 @@ void CDirectorScenarioSurvival::CreateScene( KeyValues *pKeyValues )
 	m_pScene = std::move( pScene );
 	m_pScene->Init( pKeyValues );
 
-	g_pDirectorResource->m_nActiveSceneID = m_pScene->GetSceneID();
+	g_pDirectorResource->SetActiveSceneID( m_pScene->GetSceneID() );
 }
 
 //-----------------------------------------------------------------------------
@@ -66,7 +66,8 @@ void CDirectorScenarioSurvival::DebugDraw( float flX, float flY, int &nLine )
 
 	if ( m_pScene )
 	{
-		m_pScene->DebugDraw( flX, flY, ++nLine );
+		nLine++;
+		m_pScene->DebugDraw( flX, flY, nLine );
 	}
 }
 
@@ -99,7 +100,7 @@ void CDirectorScenarioSurvival::OnSceneStarted( void )
 	m_NextWaveTimer.Invalidate();
 
 	g_pDirectorResource->m_flCountdownTime = 0.0f;
-	g_pDirectorResource->m_nStage = DIRECTOR_STAGE_ACTIVE;
+	g_pDirectorResource->SetStage( DIRECTOR_STAGE_ACTIVE );
 }
 
 //-----------------------------------------------------------------------------
@@ -115,8 +116,7 @@ void CDirectorScenarioSurvival::SpawnPlayerBase( void )
 		CBlackMesaNavArea *pArea = areas[ RandomInt( 0, areas.Count() - 1 ) ];
 		if ( pArea )
 		{
-			vecOrigin = pArea->GetCenter();
-			vecOrigin.z -= 5.0f;
+			vecOrigin = pArea->GetCenter() - Vector( 0, 0, 5.0f );
 		}
 	}
 
@@ -152,20 +152,27 @@ void CDirectorScenarioSurvival::Init( void )
 				continue;
 
 			KeyValues *pScene = new KeyValues( "Scene" );
-			if ( pScene->LoadFromFile( g_pFullFileSystem, szFile, "MOD" ) )
+			if ( !pScene->LoadFromFile( g_pFullFileSystem, szFile, "MOD" ) )
 			{
-				KeyValues *pSceneData = pScene->FindKey( "SceneData" );
-				if ( pSceneData && !V_stricmp( pScene->GetString( "SceneId" ), "Elimination" ) )
-				{
-					SceneDef def;
-					def.nSceneID = 1;
-					def.pKeyValues = pSceneData->MakeCopy();
-					m_Scenes.AddToTail( def );
-					continue;
-				}
+				pScene->deleteThis();
+				continue;
 			}
 
-			pScene->deleteThis();
+			KeyValues *pSceneData = pScene->FindKey( "SceneData" );
+			if ( !pSceneData )
+			{
+				pScene->deleteThis();
+				continue;
+			}
+
+			if ( !V_stricmp( pScene->GetString( "SceneId" ), "Elimination" ) )
+			{
+				m_Scenes.AddToTail( { 1, pSceneData->MakeCopy() } );
+			}
+			else
+			{
+				pScene->deleteThis();
+			}
 		}
 	}
 
@@ -204,18 +211,16 @@ void CDirectorScenarioSurvival::OnScenarioBegin( void )
 
 	m_iCurrentScene = LoadScene( -1 );
 
-	g_pDirectorResource->m_nStage = DIRECTOR_STAGE_ACTIVE;
+	g_pDirectorResource->SetStage( DIRECTOR_STAGE_ACTIVE );
 }
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 {
-	float flDelay;
 	if ( !bSuccess )
 	{
-		g_pDirectorResource->m_nStageRestartReason = DIRECTOR_RESTART_WAVE_FAILED;
-		flDelay = survival_nextwavetime.GetFloat();
+		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_FAILED );
 	}
 	else
 	{
@@ -227,15 +232,14 @@ void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 		}
 
 		g_pDirectorResource->m_nSurivalWaveIndex = m_nWave + 1;
-		g_pDirectorResource->m_nStageRestartReason = DIRECTOR_RESTART_WAVE_CLEARED;
+		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_CLEARED );
 		m_iCurrentScene = -1;
-		flDelay = survival_nextwavetime.GetFloat();
 	}
 
-	m_NextWaveTimer.Start( flDelay );
+	m_NextWaveTimer.Start( survival_nextwavetime.GetFloat() );
 
-	g_pDirectorResource->m_flCountdownTime = gpGlobals->curtime + survival_nextwavetime.GetFloat();
-	g_pDirectorResource->m_nStage = DIRECTOR_STAGE_COUNTDOWN;
+	g_pDirectorResource->m_flCountdownTime = survival_nextwavetime.GetFloat() + gpGlobals->curtime;
+	g_pDirectorResource->SetStage( DIRECTOR_STAGE_COUNTDOWN );
 
 	ShutdownScene();
 	m_iCurrentScene = LoadScene( m_iCurrentScene );

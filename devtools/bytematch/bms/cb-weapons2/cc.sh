@@ -2,15 +2,22 @@
 # Compile single server TUs with game/server/server_linux32_bms.mak (recipe r3) in a one-shot
 # scout container (docker run --rm, 2 CPUs).
 # usage: cc.sh <file.cpp|basename> [...]     objects go to game/server/obj_$VAR/<basename>.o
-# Env: VAR (default cbw2), JOBS (default 2), CPUS (default 2), EXTRA (extra compiler flags).
+# Env: VAR (default cbw2), JOBS (default 2), CPUS (default 2), EXTRA (extra compiler flags),
+#      FASTAS (default 1: amd64 gcc + i386 as via COMPILER_PATH; 0 = full i386 image).
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TREE=$(cd "$HERE/../../../.." && pwd)
 VAR=${VAR:-cbw2}
-IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0}
+IMAGE=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+FASTMOUNTS=()
+if [ "${FASTAS:-1}" = 1 ]; then
+  IMAGE=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+  FASTMOUNTS=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+fi
 run() {
   docker run --rm --name "bms-cbw2-cc-$$-$RANDOM" --cpus "${CPUS:-2}" --platform linux/amd64 \
     -v "$TREE":/workspace/src -v "$TREE/devtools/bytematch/bms/linux/fake_cpuinfo":/proc/cpuinfo:ro \
+    ${FASTMOUNTS[@]+"${FASTMOUNTS[@]}"} \
     -w /workspace/src/game/server "$IMAGE" bash -c "printf 'include \$(MAKEFILE_ARG)\nobjs: \$(OBJS)\n' > /tmp/objs.mak; $1"
 }
 if [ -n "${PROBE:-}" ]; then

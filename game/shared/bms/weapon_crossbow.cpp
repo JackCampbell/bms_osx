@@ -33,7 +33,7 @@
 class CTracerBullet : public CBaseEntity
 {
 public:
-	void Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
+	bool Start( const Vector &vecStart, const Vector &vecEnd, CBaseEntity *pOwner, float flSpeed, float flDamage );
 };
 #endif
 
@@ -238,8 +238,11 @@ bool CWeapon_Crossbow::IronSightsEnabled( void ) const
 {
 	if ( !g_pGameRules->IsMultiplayer() )
 	{
-		if ( GetActivity() == GetCrossbowRearmActivity() && !InIronsights() )
-			return false;
+		if ( GetActivity() == GetCrossbowRearmActivity() )
+		{
+			if ( !InIronsights() )
+				return false;
+		}
 	}
 
 	return BaseClass::IronSightsEnabled();
@@ -285,18 +288,22 @@ Activity CWeapon_Crossbow::GetPrimaryAttackActivity( void )
 
 Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 {
-	if ( g_pGameRules->IsMultiplayer() || m_iClip1 <= 0 )
+	if ( g_pGameRules->IsMultiplayer() )
+		return ACT_VM_IDLE;
+
+	if ( m_iClip1 <= 0 )
 		return ACT_VM_IDLE;
 
 #ifdef CLIENT_DLL
 	if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
 		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
 #else
-	if ( InIronsights() )
-		return GetBlackMesaPlayer()->m_bIronSightsClassicZoom ? ACT_CROSSBOW_BOLT_BACK : ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+	if ( InIronsights() && !GetBlackMesaPlayer()->m_bIronSightsClassicZoom )
+		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
 #endif
 
 	return ACT_CROSSBOW_BOLT_BACK;
+#line 304
 }
 
 Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
@@ -306,7 +313,9 @@ Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
 		if ( InIronsights() )
 			return ACT_VM_IDLE_TO_IS;
 
-		return m_bNeedsToRearm ? ACT_CROSSBOW_IS_TO_IDLE_UNLOADED : ACT_VM_IS_TO_IDLE;
+		if ( m_bNeedsToRearm )
+			return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
+		return ACT_VM_IS_TO_IDLE;
 	}
 
 	return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
@@ -470,8 +479,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 	}
 #endif
 
-	int iClip = m_iClip1 - 1;
-	m_iClip1.GetForModify() = iClip;
+	m_iClip1 -= 1;
 
 	return bFired;
 }
@@ -527,9 +535,12 @@ void CWeapon_Crossbow::PrimaryAttack( void )
 		DoMuzzleFlash();
 	}
 
-	if ( g_pGameRules->IsMultiplayer() && InIronsights() && Clip1() > 0 )
+	if ( g_pGameRules->IsMultiplayer() )
 	{
-		ToggleIronSights();
+		if ( InIronsights() && Clip1() > 0 )
+		{
+			ToggleIronSights();
+		}
 	}
 
 #ifndef CLIENT_DLL
@@ -543,19 +554,28 @@ bool CWeapon_Crossbow::Deploy( void )
 	bool bRet = BaseClass::Deploy();
 
 	CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-	if ( m_nBoltAdvancePoseParam == -1 && pViewModel )
+	if ( m_nBoltAdvancePoseParam == -1 )
 	{
-		m_nBoltAdvancePoseParam = LookupPoseParameter( "bolt_advance" );
+		if ( pViewModel )
+		{
+			m_nBoltAdvancePoseParam = LookupPoseParameter( "bolt_advance" );
+		}
 	}
 
-	if ( m_nDartLiveBodyGroup == -1 && GetBlackMesaViewModel( 0 ) )
+	if ( m_nDartLiveBodyGroup == -1 )
 	{
-		m_nDartLiveBodyGroup = FindBodygroupByName( "dart_live" );
+		if ( GetBlackMesaViewModel( 0 ) )
+		{
+			m_nDartLiveBodyGroup = FindBodygroupByName( "dart_live" );
+		}
 	}
 
-	pViewModel->m_nSkin = g_pGameRules->IsMultiplayer();
+	bool bMP = g_pGameRules->IsMultiplayer();
+	if ( pViewModel->m_nSkin != (int)bMP )
+		pViewModel->m_nSkin = (int)bMP;
 
 	return bRet;
+#line 575
 }
 #endif
 
@@ -564,7 +584,7 @@ void CWeapon_Crossbow::WeaponIdle( void )
 	if ( !HasWeaponIdleTimeElapsed() )
 		return;
 
-	CheckRearmActivityStateInline();
+	CheckRearmActivityState();
 
 	if ( IsLowered() )
 	{
@@ -626,9 +646,9 @@ void CWeapon_Crossbow::ItemPostFrame( void )
 	if ( !pPlayer )
 		return;
 
-	if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) && m_bNeedsToRearm )
+	if ( pPlayer->m_nButtons & IN_ATTACK2 )
 	{
-		CheckRearmActivityStateInline();
+		CheckRearmActivityState();
 
 		if ( m_bNeedsToRearm )
 		{
@@ -687,9 +707,12 @@ void CWeapon_Crossbow::CheckRearmActivityState( void )
 	if ( !pViewModel )
 		return;
 
-	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() && pViewModel->IsSequenceFinished() )
+	if ( pViewModel->GetSequenceActivity( pViewModel->GetSequence() ) == GetCrossbowRearmActivity() )
 	{
-		m_bNeedsToRearm = false;
+		if ( pViewModel->IsSequenceFinished() )
+		{
+			m_bNeedsToRearm = false;
+		}
 	}
 }
 
@@ -705,27 +728,27 @@ void CWeapon_Crossbow::UpdateBoltAdvancePoseParam( void )
 		return;
 
 	float flCurrent = Studio_GetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, pViewModel->GetPoseParameter( m_nBoltAdvancePoseParam ) );
-	if ( !m_bBoltAdvanceSnap )
+	bool bSnap = m_bBoltAdvanceSnap;
+	if ( !bSnap && fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
 	{
-		if ( fabs( flCurrent - m_flBoltAdvanceTarget ) > 1.0f )
+		m_bBoltAdvanceSnap = true;
+		bSnap = true;
+	}
+	if ( bSnap )
+	{
+		pViewModel->SetPoseParameter( m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
+		m_bBoltAdvanceSnap = false;
+		m_bBoltAdvancing = false;
+	}
+	else
+	{
+		float flValue = Approach( m_flBoltAdvanceTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
+		m_flBoltAdvanceCurrent = pViewModel->SetPoseParameter( m_nBoltAdvancePoseParam, flValue );
+		if ( m_flBoltAdvanceCurrent >= m_flBoltAdvanceTarget )
 		{
-			m_bBoltAdvanceSnap = true;
-		}
-		else
-		{
-			float flValue = Approach( m_flBoltAdvanceTarget, flCurrent, sk_weapon_crossbow_bolt_advance_speed.GetFloat() * gpGlobals->frametime );
-			m_flBoltAdvanceCurrent = pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, flValue );
-			if ( m_flBoltAdvanceCurrent >= m_flBoltAdvanceTarget )
-			{
-				m_bBoltAdvancing = false;
-			}
-			return;
+			m_bBoltAdvancing = false;
 		}
 	}
-
-	pViewModel->SetPoseParameter( pViewModel->GetModelPtr(), m_nBoltAdvancePoseParam, m_flBoltAdvanceTarget );
-	m_bBoltAdvanceSnap = false;
-	m_bBoltAdvancing = false;
 }
 
 void CWeapon_Crossbow::UpdateBoltAdvanceTarget( void )

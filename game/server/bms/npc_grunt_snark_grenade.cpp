@@ -55,20 +55,14 @@ public:
 	virtual void Event_Killed( const CTakeDamageInfo &info )
 	{
 		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles() );
-		if ( !m_bReleasedSnarks )
-		{
-			ReleaseSnarks();
-		}
+		ReleaseSnarks();
 		BaseClass::Event_Killed( info );
 	}
 
 	virtual void VPhysicsCollision( int index, gamevcollisionevent_t *pEvent )
 	{
 		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles() );
-		if ( !m_bReleasedSnarks )
-		{
-			ReleaseSnarks();
-		}
+		ReleaseSnarks();
 		Remove();
 	}
 
@@ -77,6 +71,8 @@ public:
 private:
 	void ReleaseSnarks()
 	{
+		if ( m_bReleasedSnarks )
+			return;
 		m_bReleasedSnarks = true;
 
 		for ( int i = 0; i < SNARK_NEST_SNARK_COUNT; i++ )

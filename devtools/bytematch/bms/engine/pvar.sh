@@ -18,9 +18,15 @@ for v in "$@"; do
   r=$(cd "$(dirname "$v")" && pwd)/$(basename "$v"); r=${r#$L/}
   S="$S $CMD -o /workspace/src/${r%.cpp}.o -c /workspace/src/$r & "
 done
+IMG=${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}
+FA=()
+if [ "${FASTAS:-0}" = 1 ]; then   # amd64 cc1plus + i386 as (fbuild.sh); a PCH must come from the same image
+  IMG=registry.gitlab.steamos.cloud/steamrt/scout/sdk:0.20221019.0
+  FA=(-v "${I386AS:-/Volumes/Expansion/mac-ports/blackmesa-work/int4/i386as}":/i386as:ro -e COMPILER_PATH=/i386as)
+fi
 docker run --rm --cpus "${CPUS:-2}" --name "engine-r3-pvar-$$" --platform linux/amd64 -v "$L":/workspace/src \
-  -v "$L/devtools/bytematch/bms/linux/image_env.sh":/image_env.sh:ro \
-  "${IMAGE:-registry.gitlab.steamos.cloud/steamrt/scout/sdk/i386:0.20221019.0}" \
+  -v "$L/devtools/bytematch/bms/linux/image_env.sh":/image_env.sh:ro "${FA[@]+"${FA[@]}"}" \
+  "$IMG" \
   bash -c ". /image_env.sh; cd /workspace/src/engine; $S wait" 2>&1 | grep -E 'error' | head -20 || true
 R=/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362892/26713286/bin/engine${RETAIL_SUFFIX-_srv}.so
 for v in "$@"; do

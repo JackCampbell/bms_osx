@@ -20,7 +20,7 @@
 #include "vgui_controls/Panel.h"
 #include "vgui_controls/ImagePanel.h"
 #include "vgui_controls/AnimationController.h"
-#include "vgui_queuepanel.h"
+#include "vgui_controls/QueuePanel.h"
 #include "hud_staticimage.h"
 
 // memdbgon must be the last include file in a .cpp file!!!

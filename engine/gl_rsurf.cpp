@@ -43,6 +43,8 @@
 #include "cmodel_engine.h"
 #include "r_decal.h"
 #include "materialsystem/materialsystem_config.h"
+#include "mathlib/volumeculler.h"
+#line 46
 #include "materialsystem/imaterialproxy.h"
 #include "materialsystem/imaterialvar.h"
 #include "coordsize.h"
@@ -722,21 +724,20 @@ IMaterial *Shader_SetChainTextureState( IMatRenderContext *pRenderContext, Surfa
 		int nNoCull = (int) pSurfaceMaterial->IsTwoSided();
 
 		IMaterial *pDepthWriteMaterial;
-		if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+		switch ( DepthMode )
 		{
-			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
-		}
-		else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
-		{
-			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
-		}
-		else if ( DepthMode == DEPTH_MODE_SSA0 )
-		{
+		case DEPTH_MODE_SSA0:
 			pDepthWriteMaterial = g_pMaterialSSAODepthWrite[ nAlphaTest ][ nNoCull ];
-		}
-		else
-		{
+			break;
+		case DEPTH_MODE_GBUFFER_FAST:
+			pDepthWriteMaterial = g_pMaterialGBufferFast[ nAlphaTest ][ nNoCull ];
+			break;
+		case DEPTH_MODE_GBUFFER_FAST2:
+			pDepthWriteMaterial = g_pMaterialGBufferFast2[ nAlphaTest ][ nNoCull ];
+			break;
+		default:
 			pDepthWriteMaterial = g_pMaterialDepthWrite[ nAlphaTest ][ nNoCull ];
+			break;
 		}
 
 		if ( nAlphaTest == 1 )
@@ -1028,12 +1029,11 @@ void Shader_DrawChainsStatic( IMatRenderContext *pRenderContext, const CMSurface
 		skipBind = true;
 	}
 	bool bDepthOverride = DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2;
+	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 	const CUtlVector<surfacesortgroup_t *> &groupList = sortList.GetSortList(nSortGroup);
 	int count = groupList.Count();
 	
 	int i, listIndex = 0;
-
-	bool bBindLightmap = DepthMode == DEPTH_MODE_NORMAL || skipBind;
 
 	//PIXEVENT( pRenderContext, "Shader_DrawChainsStatic" );
 
@@ -1917,6 +1917,8 @@ void ResetWorldRenderList( CWorldRenderList *pRenderList )
 //-----------------------------------------------------------------------------
 void Shader_WorldBegin( CWorldRenderList *pRenderList )
 {
+	CMatRenderContextPtr pRenderContext( materials );
+
 	// Cache the convars so we don't keep accessing them...
 	s_ShaderConvars.m_bDrawWorld = r_drawworld.GetBool();
 	s_ShaderConvars.m_nDrawLeaf = r_drawleaf.GetInt();
@@ -1941,6 +1943,7 @@ void Shader_WorldBegin( CWorldRenderList *pRenderList )
 //-----------------------------------------------------------------------------
 static void Shader_WorldZFillSurfChain( const CMSurfaceSortList &sortList, const surfacesortgroup_t &group, CMeshBuilder &meshBuilder, int &nStartVertIn, unsigned int includeFlags )
 {
+	CMatRenderContextPtr pRenderContext( materials );
 	int nStartVert = nStartVertIn;
 	mvertex_t *pWorldVerts = host_state.worldbrush->vertexes;
 
@@ -2103,13 +2106,14 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
  
 
 
-	if ( DepthMode == DEPTH_MODE_SHADOW )
+	switch ( DepthMode )
 	{
-		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
-	}
-	else
-	{
+	case DEPTH_MODE_SSA0:
 		pRenderContext->Bind( g_pMaterialSSAODepthWrite[0][1] );
+		break;
+	default:
+		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
+		break;
 	}
 
 	IMesh *pMesh = pRenderContext->GetDynamicMesh( false );
@@ -2187,7 +2191,7 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
 	// Now draw the alpha-tested groups we stored away earlier
 	for ( int i = 0; i < alphatestedGroups.Count(); i++ )
 	{
-		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DEPTH_MODE_SHADOW );
+		Shader_DrawDynamicChain( pRenderContext, sortList, *alphatestedGroups[i], DepthMode );
 	}
 }
 
@@ -2435,9 +2439,7 @@ static void Shader_WorldZFill( IMatRenderContext *pRenderContext, CWorldRenderLi
 	int g;
 	const CMSurfaceSortList &sortList = pRenderList->m_SortList;
 
-#ifdef _X360
 	bool bFastZRejectDisplacements = s_bFastZRejectDisplacements || ( r_fastzrejectdisp.GetInt() != 0 );
-#endif
 
 	for ( g = 0; g < MAX_MAT_SORT_GROUPS; ++g )
 	{
@@ -2458,15 +2460,13 @@ static void Shader_WorldZFill( IMatRenderContext *pRenderContext, CWorldRenderLi
 		}
 		MSL_FOREACH_GROUP_END()
 
-#ifdef _X360
 		// Draws opaque displacement surfaces along with shadows, overlays, flashlights, etc.
 		// NOTE: This only makes sense on the 360, since the extra batches aren't
 		// worth it on the PC (I think!)
 		if ( bFastZRejectDisplacements )
 		{
-			Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, true );
+			Shader_DrawDispChain( pRenderContext, nSortGroup, pRenderList->m_DispSortList, flags, DEPTH_MODE_SSA0 );
 		}
-#endif
 	}
 
 	if ( nVertexCount == 0 )
@@ -2654,6 +2654,7 @@ static void Shader_WorldEnd( IMatRenderContext *pRenderContext, CWorldRenderList
 
 			// Draw the flashlight lighting for the decals.
 			g_pShadowMgr->DrawFlashlightDecals( pRenderContext, nSortGroup, bFlashlightMask );
+			R_DecalFlushDestroyList();
 
 			// Draw RTT shadows
 			g_pShadowMgr->RenderShadows( pRenderContext );
@@ -3355,6 +3356,10 @@ void R_SetFogVolumeState( int fogVolume, bool useHeightFog )
 
 static inline bool R_CullNodeTopView( mnode_t *pNode )
 {
+	if ( s_pTopViewVolumeCuller )
+	{
+		return !s_pTopViewVolumeCuller->CheckBoxCenterHalfDiagonal( pNode->m_vecCenter, pNode->m_vecHalfDiagonal );
+	}
 	Vector2D delta, size;
 	Vector2DSubtract( pNode->m_vecCenter.AsVector2D(), s_OrthographicCenter, delta );
 	Vector2DAdd( pNode->m_vecHalfDiagonal.AsVector2D(), s_OrthographicHalfDiagonal, size );
@@ -3404,10 +3409,13 @@ static void R_DrawTopViewLeaf( CWorldRenderList *pRenderList, mleaf_t *pleaf )
 		Assert( !(MSurf_Flags( surfID ) & SURFDRAW_NODRAW) );
 
 		// Back face cull; only func_detail are drawn here
-		if ( (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
+		if ( !r_bTopViewNoBackfaceCulling )
 		{
-			if (MSurf_Plane( surfID ).normal.z <= 0.0f)
-				continue;
+			if ( (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
+			{
+				if (MSurf_Plane( surfID ).normal.z <= 0.0f)
+					continue;
+			}
 		}
 
 		// FIXME: For now, blow off translucent world polygons.
@@ -3435,7 +3443,7 @@ void R_RenderWorldTopView( CWorldRenderList *pRenderList, mnode_t *node )
 			return;		// solid
 
 		// Check PVS signature
-		if (node->visframe != r_visframecount)
+		if ( !r_bTopViewNoVisCheck && node->visframe != r_visframecount )
 			return;
 
 		// Cull against the screen frustum or the appropriate area's frustum.
@@ -3474,7 +3482,7 @@ void R_RenderWorldTopView( CWorldRenderList *pRenderList, mnode_t *node )
 
 				Assert( !(MSurf_Flags( surfID ) & SURFDRAW_NODRAW) );
 				// Back face cull
-				if ( (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
+				if ( !r_bTopViewNoBackfaceCulling && (MSurf_Flags( surfID ) & SURFDRAW_NOCULL) == 0 )
 				{
 					if (MSurf_Plane( surfID ).normal.z <= 0.0f)
 						continue;
@@ -3545,17 +3553,17 @@ void R_BuildWorldLists( IWorldRenderList *pRenderListIn, WorldListInfo_t* pInfo,
 	{
 		R_SetupAreaBits( iForceViewLeaf, pVisData, pWaterReflectionHeight );
 
-		if ( nDepthMode == DEPTH_MODE_SHADOW )
+		switch ( nDepthMode )
 		{
+		case DEPTH_MODE_SHADOW:
 			R_RecursiveWorldNodeNoCull( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
-		}
-		else if ( nDepthMode == DEPTH_MODE_SSA0 )
-		{
+			break;
+		case DEPTH_MODE_SSA0:
 			R_RecursiveWorldNodeNoCullSky( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
-		}
-		else
-		{
+			break;
+		default:
 			R_RecursiveWorldNode( pRenderList, host_state.worldbrush->nodes, r_frustumcullworld.GetBool() ? FRUSTUM_CLIP_ALL : FRUSTUM_SUPPRESS_CLIPPING );
+			break;
 		}
 	}
 	else
@@ -4521,9 +4529,9 @@ public:
 
 	void LevelInit();
 	brushrender_t *FindOrCreateRenderBatch( model_t *pModel );
-	void DrawOpaqueBrushModel( IClientEntity *baseentity, model_t *model, const Vector& origin, ERenderDepthMode DepthMode );
-	void DrawTranslucentBrushModel( IClientEntity *baseentity, model_t *model, const Vector& origin, bool bShadowDepth, bool bDrawOpaque, bool bDrawTranslucent );
-	void DrawBrushModelShadow( model_t *model, IClientRenderable *pRenderable );
+	void DrawOpaqueBrushModel( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model, const Vector& origin, ERenderDepthMode DepthMode );
+	void DrawTranslucentBrushModel( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model, const Vector& origin, bool bShadowDepth, bool bDrawOpaque, bool bDrawTranslucent );
+	void DrawBrushModelShadow( IMatRenderContext *pRenderContext, model_t *model, IClientRenderable *pRenderable );
 
 private:
 	void ClearRenderHandles();
@@ -4702,7 +4710,7 @@ CBrushBatchRender::brushrender_t *CBrushBatchRender::FindOrCreateRenderBatch( mo
 //-----------------------------------------------------------------------------
 // Draws an opaque (parts of a) brush model
 //-----------------------------------------------------------------------------
-void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t *model, const Vector& origin, ERenderDepthMode DepthMode )
+void CBrushBatchRender::DrawOpaqueBrushModel( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model, const Vector& origin, ERenderDepthMode DepthMode )
 {
 	VPROF( "R_DrawOpaqueBrushModel" );
 	SurfaceHandle_t firstSurfID = SurfaceHandleFromIndex( model->brush.firstmodelsurface, model->brush.pShared );
@@ -4713,28 +4721,33 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t
 		return;
 
 	bool skipLight = false;
-	CMatRenderContextPtr pRenderContext( materials );
-
 	PIXEVENT( pRenderContext, "DrawOpaqueBrushModel" );
 
-	if ( (g_pMaterialSystemConfig->nFullbright == 1) || DepthMode == DEPTH_MODE_SHADOW )
+	if ( (g_pMaterialSystemConfig->nFullbright == 1) || DepthMode != DEPTH_MODE_NORMAL )
 	{
 		pRenderContext->BindLightmapPage( MATERIAL_SYSTEM_LIGHTMAP_PAGE_WHITE_BUMP );
 		skipLight = true;
 	}
 
-	void *pProxyData = baseentity ? baseentity->GetClientRenderable() : NULL;
-	bool backface[1024];
-	Assert( pRender->planeCount < 1024 );
-
-	// NOTE: Backface culling is almost no perf gain.  Can be removed from brush model rendering.
-	// Check the shared planes once
-	for ( i = 0; i < pRender->planeCount; i++ )
+	bool bDepthOverride = false;
+	if ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 )
 	{
-		float dot = DotProduct( modelorg, pRender->pPlanes[i]->normal) - pRender->pPlanes[i]->dist;
-		backface[i] = ( DepthMode == DEPTH_MODE_NORMAL && ( dot < BACKFACE_EPSILON ) ) ? true : false; // don't backface cull when rendering to shadow map
+		bDepthOverride = true;
+	}
+	else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST )
+	{
+		bDepthOverride = true;
+	}
+	else if ( DepthMode == DEPTH_MODE_GBUFFER_FAST2 )
+	{
+		bDepthOverride = true;
+	}
+	if ( !skipLight )
+	{
+		skipLight = ( DepthMode != DEPTH_MODE_NORMAL );
 	}
 
+	void *pProxyData = baseentity ? baseentity->GetClientRenderable() : NULL;
 	float pOldColor[4];
 
 	for ( i = 0; i < pRender->meshCount; i++ )
@@ -4744,34 +4757,29 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t
 		{
 			brushrenderbatch_t &batch = pRender->pBatches[mesh.firstBatch + j];
 
-			int k;
-			for ( k = 0; k < batch.surfaceCount; k++ )
-			{
-				brushrendersurface_t &surface = pRender->pSurfaces[batch.firstSurface + k];
-				if ( !backface[surface.planeIndex] )
-					break;
-			}
-
-			if ( k == batch.surfaceCount )
-				continue;
-
 			CMeshBuilder meshBuilder;
 			IMaterial *pMaterial = NULL;
 
-			if ( DepthMode != DEPTH_MODE_NORMAL )
+			if ( bDepthOverride )
 			{
 				// Select proper override material
 				int nAlphaTest = (int) batch.pMaterial->IsAlphaTested();
 				int nNoCull = (int) batch.pMaterial->IsTwoSided();
 				IMaterial *pDepthWriteMaterial;
-				
-				if ( DepthMode == DEPTH_MODE_SSA0 )
+				switch ( DepthMode )
 				{
+				case DEPTH_MODE_SSA0:
 					pDepthWriteMaterial = g_pMaterialSSAODepthWrite[nAlphaTest][nNoCull];
-				}
-				else
-				{
+					break;
+				case DEPTH_MODE_GBUFFER_FAST:
+					pDepthWriteMaterial = g_pMaterialGBufferFast[nAlphaTest][nNoCull];
+					break;
+				case DEPTH_MODE_GBUFFER_FAST2:
+					pDepthWriteMaterial = g_pMaterialGBufferFast2[nAlphaTest][nNoCull];
+					break;
+				default:
 					pDepthWriteMaterial = g_pMaterialDepthWrite[nAlphaTest][nNoCull];
+					break;
 				}
 
 				if ( nAlphaTest == 1 )
@@ -4830,11 +4838,9 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t
 			meshBuilder.Begin( pBuildMesh, MATERIAL_TRIANGLES, 0, batch.indexCount );
 #endif
 
-			for ( ; k < batch.surfaceCount; k++ )
+			for ( int k = 0; k < batch.surfaceCount; k++ )
 			{
 				brushrendersurface_t &surface = pRender->pSurfaces[batch.firstSurface + k];
-				if ( backface[surface.planeIndex] )
-					continue;
 				SurfaceHandle_t surfID = firstSurfID + surface.surfaceIndex;
 
 				Assert( !(MSurf_Flags( surfID ) & SURFDRAW_NODRAW) );
@@ -4898,8 +4904,6 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t
 				for ( int k = 0; k < batch.surfaceCount; k++ )
 				{
 					brushrendersurface_t &surface = pRender->pSurfaces[batch.firstSurface + k];
-					if ( backface[surface.planeIndex] )
-						continue;
 					SurfaceHandle_t surfID = firstSurfID + surface.surfaceIndex;
 					brushList.AddToTail(surfID);
 				}
@@ -4913,11 +4917,11 @@ void CBrushBatchRender::DrawOpaqueBrushModel( IClientEntity *baseentity, model_t
 //-----------------------------------------------------------------------------
 // Draws an translucent (sorted) brush model
 //-----------------------------------------------------------------------------
-void CBrushBatchRender::DrawTranslucentBrushModel( IClientEntity *baseentity, model_t *model, const Vector& origin, bool bShadowDepth, bool bDrawOpaque, bool bDrawTranslucent )
+void CBrushBatchRender::DrawTranslucentBrushModel( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model, const Vector& origin, bool bShadowDepth, bool bDrawOpaque, bool bDrawTranslucent )
 {
 	if ( bDrawOpaque )
 	{
-		DrawOpaqueBrushModel( baseentity, model, origin, bShadowDepth ? DEPTH_MODE_SHADOW : DEPTH_MODE_NORMAL );
+		DrawOpaqueBrushModel( pRenderContext, baseentity, model, origin, bShadowDepth ? DEPTH_MODE_SHADOW : DEPTH_MODE_NORMAL );
 	}
 
 	if ( !bShadowDepth && bDrawTranslucent )
@@ -4935,13 +4939,11 @@ void CBrushBatchRender::DrawTranslucentBrushModel( IClientEntity *baseentity, mo
 // When a new brush is encountered, fill it in to the current block or the 
 // next one (first fit allocator).  Then this routine could simply draw
 // a static mesh with a single index buffer build, draw call (no dynamic vb).
-void CBrushBatchRender::DrawBrushModelShadow( model_t *model, IClientRenderable *pRenderable )
+void CBrushBatchRender::DrawBrushModelShadow( IMatRenderContext *pRenderContext, model_t *model, IClientRenderable *pRenderable )
 {
 	brushrender_t *pRender = FindOrCreateRenderBatch( (model_t *)model );
 	if ( !pRender )
 		return;
-
-	CMatRenderContextPtr pRenderContext( materials );
 
 	pRenderContext->Bind( g_pMaterialShadowBuild, pRenderable );
 
@@ -4997,7 +4999,7 @@ void R_Surface_LevelShutdown()
 }
 
 //-----------------------------------------------------------------------------
-static void R_DrawBrushModel_Override( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model )
+static void R_DrawBrushModel_Override( IMatRenderContext *pRenderContext, IClientEntity *baseentity, model_t *model, const Vector &origin )
 {
 	VPROF( "R_DrawOpaqueBrushModel_Override" );
 	SurfaceHandle_t surfID = SurfaceHandleFromIndex( model->brush.firstmodelsurface, model->brush.pShared );
@@ -5160,12 +5162,12 @@ void R_DrawBrushModel( IClientEntity *baseentity, model_t *model,
 	if ( model->flags & MODELFLAG_FRAMEBUFFER_TEXTURE )
 	{
 		CMatRenderContextPtr pRenderContextMat( materials );
-		pRenderContext->CopyRenderTargetToTexture( pRenderContextMat->GetFrameBufferCopyTexture( 0 ) );
+		pRenderContextMat->CopyRenderTargetToTexture( pRenderContextMat->GetFrameBufferCopyTexture( 0 ) );
 	}
 
 	if ( s_pBrushRenderOverride )
 	{
-		R_DrawBrushModel_Override( pRenderContext, baseentity, model );
+		R_DrawBrushModel_Override( pRenderContext, baseentity, model, origin );
 	}
 	else
 	{
@@ -5173,12 +5175,12 @@ void R_DrawBrushModel( IClientEntity *baseentity, model_t *model,
 		{
 			if ( DepthMode == DEPTH_MODE_NORMAL )
 			{
-				g_BrushBatchRenderer.DrawTranslucentBrushModel( baseentity, model, origin, false, bDrawOpaque, bDrawTranslucent );
+				g_BrushBatchRenderer.DrawTranslucentBrushModel( pRenderContext, baseentity, model, origin, false, bDrawOpaque, bDrawTranslucent );
 			}
 		}
 		else if ( bDrawOpaque )
 		{
-			g_BrushBatchRenderer.DrawOpaqueBrushModel( baseentity, model, origin, DepthMode );
+			g_BrushBatchRenderer.DrawOpaqueBrushModel( pRenderContext, baseentity, model, origin, DepthMode );
 		}
 	}
 
@@ -5210,7 +5212,7 @@ void R_DrawBrushModelShadow( IClientRenderable *pRenderable )
 
 	CMatRenderContextPtr pRenderContext( materials );
 	CBrushModelTransform brushTransform( origin, angles, pRenderContext );
-	g_BrushBatchRenderer.DrawBrushModelShadow( model, pRenderable );
+	g_BrushBatchRenderer.DrawBrushModelShadow( pRenderContext, model, pRenderable );
 }
 
 

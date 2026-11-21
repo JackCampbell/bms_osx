@@ -1,0 +1,17 @@
+For bms-cb-ai-r3: initialize CAI_ChaseBehavior::m_bIsActive( false ) in a default constructor.
+
+Retail CEntityFactory<CNPC_Gargantua>::Create (1138 B) zeros m_bIsActive at offset 0x1081
+(m_ChaseBehavior + 0x11) immediately after CAI_ChaseBehavior::CScheduleLoader(). With this
+constructor and m_bForceServerGibs = true in CNPC_Gargantua(), Create goes 100% byte-exact.
+
+--- a/game/server/bms/ai_behavior_chase.h
++++ b/game/server/bms/ai_behavior_chase.h
+@@ -18,6 +18,8 @@ class CAI_ChaseBehavior : public CAI_SimpleBehavior
+ 	DECLARE_DATADESC();
+ 
+ public:
++	CAI_ChaseBehavior() : m_bIsActive( false ) {}
++
+ 	virtual const char *GetName() { return "Chase"; }
+ 
+ 	virtual int SelectSchedule( void );

@@ -253,6 +253,7 @@ void AddMultiDamage( const CTakeDamageInfo &info, CBaseEntity *pEntity )
 	{
 		g_MultiDamage.SetPlayerPenetrationCount( info.GetPlayerPenetrationCount() );
 	}
+	g_MultiDamage.SetDamageForForceCalc( info.GetDamageForForceCalc() );
 
 	bool bHasPhysicsForceDamage = !g_pGameRules->Damage_NoPhysicsForce( info.GetDamageType() );
 	if ( bHasPhysicsForceDamage && g_MultiDamage.GetDamageType() != DMG_GENERIC )

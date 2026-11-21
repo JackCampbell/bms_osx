@@ -36,10 +36,10 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 class CHudCrosshair : public CHudElement, public vgui::Panel
 {
-	DECLARE_CLASS_SIMPLE( CHudCrosshair, vgui::Panel );
+	DECLARE_CLASS_SIMPLE( CHudCrosshair, Panel );
 public:
 	CHudCrosshair( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "HudCrosshair" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_PLAYERDEAD | HIDEHUD_CROSSHAIR | HIDEHUD_NEEDSUIT );
 	}
@@ -67,6 +67,7 @@ private:
 	}
 
 	CPanelAnimationVar( Color, m_cCrosshairColor, "CrosshairColor", "Orange" );
+	bool			ShouldDrawForPlayer();
 	bool			m_bAimingAtEnemy;
 };
 
@@ -105,23 +106,19 @@ void CHudCrosshair::ApplySchemeSettings( IScheme *scheme )
 //-----------------------------------------------------------------------------
 bool CHudCrosshair::ShouldDraw( void )
 {
-	if ( !GetClientModeNormal()->ShouldDrawCrosshair() )
+	if ( !GetClientModeNormal()->ShouldDrawCrosshair() ||
+		engine->IsDrawingLoadingImage() ||
+		engine->IsPaused() ||
+		!hud_crosshair_enable.GetInt() )
 		return false;
 
-	if ( engine->IsDrawingLoadingImage() )
-		return false;
+	return ShouldDrawForPlayer();
+}
 
-	if ( engine->IsPaused() )
-		return false;
-
-	if ( !hud_crosshair_enable.GetInt() )
-		return false;
-
+inline bool CHudCrosshair::ShouldDrawForPlayer()
+{
 	C_BasePlayer* pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer )
-		return false;
-
-	if ( !pPlayer->IsAlive() )
+	if ( !pPlayer || !pPlayer->IsAlive() )
 		return false;
 
 	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
@@ -157,7 +154,7 @@ void CHudCrosshair::OnThink()
 	trace_t tr;
 	UTIL_TraceLine( vecStart, vecEnd, MASK_SOLID, (IHandleEntity *)this, COLLISION_GROUP_NONE, &tr );
 
-	if ( ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid ) && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
+	if ( tr.DidHit() && tr.m_pEnt && tr.m_pEnt->IsPlayer() && tr.m_pEnt != pPlayer )
 	{
 		if ( g_pGameRules->IsTeamplay() )
 		{

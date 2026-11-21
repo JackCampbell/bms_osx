@@ -449,7 +449,11 @@ void CBreakableProp::Ignite( float flFlameLifetime, bool bNPCOnly, float flSize,
 	}
 
 	// Frighten AIs, just in case this is an exploding thing.
+#ifdef _MSC_VER
+	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#else
 	CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0f, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1719,17 +1723,19 @@ void CBreakableProp::Break( CBaseEntity *pBreaker, const CTakeDamageInfo &info )
 		else if( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
 #line 1696
 		{
+			float flMagnitude = m_explodeDamage * m_explodeRadius / RandomFloat( 1.0f, 4.0f );
 			ExplosionCreate( WorldSpaceCenter(), angles, pAttacker, m_explodeDamage, m_explodeRadius, 
 				SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_SURFACEONLY | SF_ENVEXPLOSION_NOSOUND,
-				m_explodeDamage * m_explodeRadius / RandomFloat( 1.0f, 4.0f ), this );
+				flMagnitude, this );
 			EmitSound("PropaneTank.Burst");
 		}
 		else
 		{
 			float flScale = GetModelScale();
+			float flMagnitude = m_explodeDamage * m_explodeRadius * flScale / RandomFloat( 1.0f, 4.0f );
 			ExplosionCreate( WorldSpaceCenter(), angles, pAttacker, m_explodeDamage * flScale, m_explodeRadius * flScale,
 				SF_ENVEXPLOSION_NOSPARKS | SF_ENVEXPLOSION_NODLIGHTS | SF_ENVEXPLOSION_NOSMOKE | SF_ENVEXPLOSION_SURFACEONLY,
-				m_explodeDamage * m_explodeRadius * flScale / RandomFloat( 1.0f, 4.0f ), this );
+				flMagnitude, this );
 		}
 
 		bExploded = true;
@@ -6388,18 +6394,19 @@ public:
 
 	void BreakablePropTouch_PlayerTouch( CBaseEntity *pOther )
 	{
-		if ( !pOther->IsPlayer() )
+		if ( pOther->IsPlayer() )
+		{
+			m_takedamage = DAMAGE_YES;
+			OnTakeDamage( CTakeDamageInfo( pOther, pOther, FLT_MAX, DMG_CRUSH ) );
+
+			CTakeDamageInfo info( pOther, pOther, m_FDamageToPlayerOnTouch, DMG_SLASH );
+			CalculateMeleeDamageForce( &info, pOther->GetAbsOrigin() - GetAbsOrigin(), GetAbsOrigin(), 1.0f );
+			pOther->TakeDamage( info );
+		}
+		else
 		{
 			BreakablePropTouch( pOther );
-			return;
 		}
-
-		m_takedamage = DAMAGE_YES;
-		OnTakeDamage( CTakeDamageInfo( pOther, pOther, FLT_MAX, DMG_CRUSH ) );
-
-		CTakeDamageInfo info( pOther, pOther, m_FDamageToPlayerOnTouch, DMG_SLASH );
-		CalculateMeleeDamageForce( &info, pOther->GetAbsOrigin() - GetAbsOrigin(), GetAbsOrigin(), 1.0f );
-		pOther->TakeDamage( info );
 	}
 
 	void InputChangePlayerTouchDamge( inputdata_t &inputdata )
@@ -6414,18 +6421,17 @@ public:
 	float m_fGluonDmgMultiplier;
 };
 
+// This is a dummy. The entity is entirely clientside.
+LINK_ENTITY_TO_CLASS( func_proprrespawnzone, CBaseEntity );
+
+LINK_ENTITY_TO_CLASS( prop_dynamic_playertouch, CDynamicProp_PlayerTouch );
+
 BEGIN_DATADESC( CDynamicProp_PlayerTouch )
 	DEFINE_KEYFIELD( m_FDamageToPlayerOnTouch, FIELD_FLOAT, "m_FDamageToPlayerOnTouch" ),
 	DEFINE_KEYFIELD( m_szParticlesOnBreak, FIELD_STRING, "m_szParticlesOnBreak" ),
 	DEFINE_KEYFIELD( m_szSoundOnBreak, FIELD_STRING, "m_szSoundOnBreak" ),
 	DEFINE_KEYFIELD( m_fGluonDmgMultiplier, FIELD_FLOAT, "fGluonDmgMultiplier" ),
 	DEFINE_FIELD( m_fHealthWTF, FIELD_INTEGER ),
-	DEFINE_FUNCTION( BreakablePropTouch_PlayerTouch ),
+	DEFINE_ENTITYFUNC( BreakablePropTouch_PlayerTouch ),
 	DEFINE_INPUTFUNC( FIELD_FLOAT, "InputChangePlayerTouchDamge", InputChangePlayerTouchDamge ),
 END_DATADESC()
-
-#line 6176
-// This is a dummy. The entity is entirely clientside.
-LINK_ENTITY_TO_CLASS( func_proprrespawnzone, CBaseEntity );
-
-LINK_ENTITY_TO_CLASS( prop_dynamic_playertouch, CDynamicProp_PlayerTouch );

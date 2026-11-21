@@ -10,7 +10,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
-#include "clientmode_shared.h"
+#include "clientmode_bmsnormal.h"
 #include "view.h"
 #include "utlmap.h"
 #include "materialsystem/imesh.h"
@@ -25,13 +25,6 @@
 #include "tier0/memdbgon.h"
 
 using namespace vgui;
-
-// ClientModeBlackMesaNormal (TU 200, bms-ccl-hud): only the damage reaction this file calls.
-class ClientModeBlackMesaNormal : public ClientModeShared
-{
-public:
-	void OnLocalPlayerDamaged();
-};
 
 static void __MsgFunc_CHudDamageDirection_TakeDamage( bf_read &msg );
 
@@ -71,19 +64,18 @@ public:
 			float flY = GetTall() - ( flHalfHeight + flHalfHeight );
 
 			DamageQuad_t quad;
-			quad.verts[3] = Rotate( flX - flOuterHalfWidth, flY - flHalfHeight, flCenterX, flCenterY, c, s );
-			quad.verts[2] = Rotate( flX - flInnerHalfWidth, flY + flHalfHeight, flCenterX, flCenterY, c, s );
-			quad.verts[1] = Rotate( flX + flInnerHalfWidth, flY + flHalfHeight, flCenterX, flCenterY, c, s );
-			quad.verts[0] = Rotate( flX + flOuterHalfWidth, flY - flHalfHeight, flCenterX, flCenterY, c, s );
+			quad.verts[3] = Vector( flCenterX - ( flY - flHalfHeight - flCenterY ) * s + ( flX - flOuterHalfWidth - flCenterX ) * c,
+				flCenterY + ( flX - flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c, 0.0f );
+			quad.verts[2] = Vector( flCenterX - ( flY + flHalfHeight - flCenterY ) * s + ( flX - flInnerHalfWidth - flCenterX ) * c,
+				flCenterY + ( flX - flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c, 0.0f );
+			quad.verts[1] = Vector( flCenterX - ( flY + flHalfHeight - flCenterY ) * s + ( flX + flInnerHalfWidth - flCenterX ) * c,
+				flCenterY + ( flX + flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c, 0.0f );
+			quad.verts[0] = Vector( flCenterX - ( flY - flHalfHeight - flCenterY ) * s + ( flX + flOuterHalfWidth - flCenterX ) * c,
+				flCenterY + ( flX + flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c, 0.0f );
 			m_Quads.InsertOrReplace( index, quad );
 		}
 
 	private:
-		static Vector Rotate( float x, float y, float flCenterX, float flCenterY, float c, float s )
-		{
-			return Vector( flCenterX + ( x - flCenterX ) * c - ( y - flCenterY ) * s, flCenterY + ( x - flCenterX ) * s + ( y - flCenterY ) * c, 0.0f );
-		}
-
 		CUtlMap< int, DamageQuad_t, unsigned short > m_Quads;
 		CMaterialReference m_Material;
 	};
@@ -112,66 +104,61 @@ public:
 
 	void MsgFunc_TakeDamage( bf_read &msg )
 	{
-		if ( !IsActive() )
-			return;
-
-		msg.ReadLong();
-		short index = msg.ReadWord();
-		Vector vecOrigin;
-		msg.ReadBitVec3Coord( vecOrigin );
-
-		C_BaseEntity *pEntity = cl_entitylist->GetBaseEntityFromHandle( cl_entitylist->EntIndexToHandle( index ) );
-
-		bool bWorld;
-		const char *pszName;
-		if ( !pEntity || pEntity->IsBSPModel() || pEntity->IsBrushModel() )
+		if ( IsActive() )
 		{
-			pszName = "World";
-			bWorld = true;
-		}
-		else
-		{
-			pszName = VarArgs( "%i", index );
-			bWorld = false;
-		}
+			msg.ReadLong();
+			short index = msg.ReadWord();
+			Vector vecOrigin;
+			msg.ReadBitVec3Coord( vecOrigin );
 
-		CDamagePanel *pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
-		if ( pPanel )
-		{
-			if ( !bWorld )
+			C_BaseEntity *pEntity = cl_entitylist->GetBaseEntityFromHandle( cl_entitylist->EntIndexToHandle( index ) );
+
+			const char *pszName = "World";
+			bool bWorld = true;
+			if ( pEntity && !pEntity->IsBSPModel() && !pEntity->IsBrushModel() )
 			{
-				pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-				Flash( pPanel );
+				pszName = VarArgs( "%i", index );
+				bWorld = false;
+			}
+
+			CDamagePanel *pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
+			if ( pPanel )
+			{
+				if ( bWorld )
+				{
+					Flash( pPanel );
+				}
+				else
+				{
+					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
+					Flash( pPanel );
+				}
 			}
 			else
 			{
-				Flash( pPanel );
+				pPanel = new CDamagePanel( this, pszName );
+				pPanel->SetSize( GetWide(), GetTall() );
+				pPanel->SetFgColor( GetFgColor() );
+				if ( !bWorld )
+				{
+					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
+					Flash( pPanel );
+				}
+				else
+				{
+					pPanel->SetDirection( 0, 0.0f );
+					Flash( pPanel );
+					pPanel->SetDirection( -1, M_PI_F * 0.5f );
+					Flash( pPanel );
+					pPanel->SetDirection( -2, M_PI_F );
+					Flash( pPanel );
+					pPanel->SetDirection( -3, M_PI_F * 1.5f );
+					Flash( pPanel );
+				}
 			}
-		}
-		else
-		{
-			pPanel = new CDamagePanel( this, pszName );
-			pPanel->SetSize( GetWide(), GetTall() );
-			pPanel->SetFgColor( GetFgColor() );
-			if ( !bWorld )
-			{
-				pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-				Flash( pPanel );
-			}
-			else
-			{
-				pPanel->SetDirection( 0, 0.0f );
-				Flash( pPanel );
-				pPanel->SetDirection( -1, M_PI_F * 0.5f );
-				Flash( pPanel );
-				pPanel->SetDirection( -2, M_PI_F );
-				Flash( pPanel );
-				pPanel->SetDirection( -3, M_PI_F * 1.5f );
-				Flash( pPanel );
-			}
-		}
 
-		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnLocalPlayerDamaged();
+			static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+		}
 	}
 
 private:
@@ -192,11 +179,10 @@ private:
 
 	static double GetDamageAngle( const Vector &vecOrigin )
 	{
-		Vector vecDir = vecOrigin - MainViewOrigin();
+		Vector vecDir;
+		VectorSubtract( vecOrigin, MainViewOrigin(), vecDir );
 		VectorNormalizeFast( vecDir );
-		float flForward = DotProduct( vecDir, MainViewForward() );
-		float flRight = DotProduct( vecDir, MainViewRight() );
-		return atan2( flRight, flForward ) + M_PI;
+		return atan2( DotProduct( vecDir, MainViewRight() ), DotProduct( vecDir, MainViewForward() ) ) + M_PI;
 	}
 };
 
@@ -216,7 +202,7 @@ void CHudDamageDirection::CDamagePanel::Paint()
 
 	BaseClass::Paint();
 
-	int nAlpha = GetAlpha() * 0.5f * ( fabs( sinf( gpGlobals->curtime * ( M_PI * 3.0 ) ) ) + 1.0f );
+	int nAlpha = GetAlpha() * 0.5f * ( fabs( sinf( gpGlobals->curtime * M_PI * 3.0 ) ) + 1.0f );
 	for ( unsigned int i = 0; i < m_Quads.Count(); i++ )
 	{
 		CMeshBuilder meshBuilder;

@@ -31,9 +31,9 @@ void PropBoneMergeRemoveAll( CBaseAnimating *pParent );
 class CAI_CharacterSystem : public CAutoGameSystem, public IEntityListener
 {
 public:
-	CAI_CharacterSystem() : CAutoGameSystem( "CAI_CharacterSystem" )
+	CAI_CharacterSystem() : CAutoGameSystem( "CAI_CharacterSystem" ), m_pCharacterManifest( NULL )
 	{
-		m_pCharacterManifest = NULL;
+		// keep line numbers aligned with retail DevMsg __LINE__s
 		SetDefLessFunc( m_TemplateCharacters );
 		m_bHasWorkshopAddons = false;
 	}
@@ -84,10 +84,10 @@ public:
 			IWorkshop *pWorkshop = engine->GetWorkshop();
 			CUtlVector< SteamUGCDetails_t > addons;
 			if ( pWorkshop )
-			{
 				pWorkshop->GetSubscribedAddons( addons );
-				bHasWorkshopAddons = addons.Count() > 0;
-			}
+
+			if ( addons.Count() > 0 )
+				bHasWorkshopAddons = true;
 		}
 
 		if ( m_bHasWorkshopAddons != bHasWorkshopAddons )
@@ -133,14 +133,16 @@ public:
 
 	virtual void OnEntityPreSpawned( CBaseEntity *pEntity )
 	{
-		CBaseAnimating *pAnimating = pEntity ? dynamic_cast< CBaseAnimating * >( pEntity ) : NULL;
-		if ( !pAnimating || ( !pAnimating->IsNPC() && !pAnimating->IsRagdoll() ) )
+		if ( !pEntity )
 			return;
-
+		CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pEntity );
+		if ( !pAnimating )
+			return;
+		if ( !pAnimating->IsNPC() && !pAnimating->IsRagdoll() )
+			return;
 		CAI_BaseHumanoid *pHumanoid = dynamic_cast< CAI_BaseHumanoid * >( pEntity );
 		if ( !pHumanoid && !pAnimating->IsRagdoll() )
 			return;
-
 		const char *pszClassname = pAnimating->GetClassname();
 		if ( pAnimating->IsRagdoll() )
 		{
@@ -148,12 +150,10 @@ public:
 			if ( pRagdoll && pRagdoll->GetMimicName() != NULL_STRING )
 				pszClassname = STRING( pRagdoll->GetMimicName() );
 		}
-
 		const char *pszName = STRING( pAnimating->GetEntityName() );
 		KeyValues *pCharacter = m_pCharacterManifest->FindKey( pszName );
 		if ( !pCharacter || pCharacter == m_pCharacterManifest )
 			pCharacter = ChooseCharacter( pAnimating, pszName, pszClassname );
-
 		m_pCurrentCharacter = pCharacter;
 		if ( !m_pCurrentCharacter )
 			return;
@@ -186,9 +186,9 @@ public:
 			if ( !m_pCurrentCharacter )
 				return;
 
-			for ( int i = 0; i < pAnimating->GetNumFlexControllers(); i++ )
+			for ( LocalFlexController_t i = LocalFlexController_t(0); i < pAnimating->GetNumFlexControllers(); ++i )
 			{
-				pHumanoid->SetFlexWeight( (LocalFlexController_t)i, 0.0f );
+				pHumanoid->SetFlexWeight( i, 0.0f );
 			}
 		}
 		else if ( !pAnimating->IsRagdoll() || !m_pCurrentCharacter )
@@ -221,23 +221,23 @@ public:
 					int iGroup = pAnimating->FindBodygroupByName( pGroup->GetName() );
 					if ( iGroup != -1 )
 					{
-						int nValue = 0;
-						char *pszValues = (char *)pGroup->GetString();
-						if ( pszValues )
-						{
-							CUtlVector< int > values;
-							for ( char *pszToken = strtok( pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
+						int nValue = [&]() -> int {
+							const char *pszValues = pGroup->GetString();
+							if ( pszValues )
 							{
-								values.AddToTail( atoi( pszToken ) );
+								CUtlVector< int > values;
+								for ( char *pszToken = strtok( (char *)pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
+									values.AddToTail( atoi( pszToken ) );
+								if ( values.Count() > 0 )
+									return values[ RandomInt( 0, values.Count() - 1 ) ];
 							}
+							return 0;
+						}();
 
-							if ( values.Count() > 0 )
-								nValue = values[ RandomInt( 0, values.Count() - 1 ) ];
-						}
+						mstudiobodyparts_t *pBodypart = pAnimating->GetModelPtr()->pBodypart( iGroup );
 
-						int nCount = pAnimating->GetModelPtr()->pBodypart( iGroup )->nummodels;
-						if ( nValue < 0 || nValue >= nCount )
-							DevMsg( "### %s: %d - bodygroup_data: %s has invalid value (minimum: 0, maximum: %d, value: %d) (%s)\n", __FUNCTION__, __LINE__, pGroup->GetName(), nCount, nValue, pHumanoid->GetDebugName() );
+						if ( nValue < 0 || nValue >= pBodypart->nummodels )
+							DevMsg( "### %s: %d - bodygroup_data: %s has invalid value (minimum: 0, maximum: %d, value: %d) (%s)\n", __FUNCTION__, __LINE__, pGroup->GetName(), pBodypart->nummodels, nValue, pHumanoid->GetDebugName() );
 						else
 							pAnimating->SetBodygroup( iGroup, nValue );
 					}
@@ -252,25 +252,23 @@ public:
 			}
 			else if ( !stricmp( pKey->GetName(), "skin" ) )
 			{
-				int nSkin = 0;
-				char *pszValues = (char *)pKey->GetString();
-				if ( pszValues )
-				{
-					CUtlVector< int > values;
-					for ( char *pszToken = strtok( pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
+				int nSkin = [&]() -> int {
+					const char *pszValues = pKey->GetString();
+					if ( pszValues )
 					{
-						values.AddToTail( atoi( pszToken ) );
+						CUtlVector< int > values;
+						for ( char *pszToken = strtok( (char *)pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
+							values.AddToTail( atoi( pszToken ) );
+						if ( values.Count() > 0 )
+							return values[ RandomInt( 0, values.Count() - 1 ) ];
 					}
-
-					if ( values.Count() > 0 )
-						nSkin = values[ RandomInt( 0, values.Count() - 1 ) ];
-				}
-
-				int nCount = pAnimating->GetModelPtr()->numskinfamilies();
-				if ( nSkin < 0 || nSkin >= nCount )
-					DevMsg( "### %s: %d - skin: has invalid value (minimum: 0, maximum: %d, value: %d) (%s)\n", __FUNCTION__, __LINE__, nCount, nSkin, pHumanoid->GetDebugName() );
-				else
+					return 0;
+				}();
+				CStudioHdr *pStudioHdr = pAnimating->GetModelPtr();
+				if ( nSkin >= 0 && nSkin < pStudioHdr->numskinfamilies() )
 					pAnimating->m_nSkin = nSkin;
+				else
+					DevMsg( "### %s: %d - skin: has invalid value (minimum: 0, maximum: %d, value: %d) (%s)\n", __FUNCTION__, __LINE__, pStudioHdr->numskinfamilies(), nSkin, pHumanoid->GetDebugName() );
 			}
 			else if ( pHumanoid )
 			{
@@ -280,6 +278,8 @@ public:
 
 		m_pCurrentCharacter = NULL;
 	}
+
+
 
 	virtual void PostInit()
 	{
@@ -305,46 +305,49 @@ private:
 	{
 		unsigned short iTemplate = m_TemplateCharacters.Find( pszName );
 		if ( iTemplate != m_TemplateCharacters.InvalidIndex() )
+		{
 			return m_TemplateCharacters[ iTemplate ];
-
-		CUtlVector< KeyValues * > candidates;
-		CUtlVector< float > weights;
-		float flTotalWeight = 0.0f;
-		for ( KeyValues *pCharacter = m_pCharacterManifest->GetFirstSubKey(); pCharacter; pCharacter = pCharacter->GetNextKey() )
+		}
+		else
 		{
-			if ( !stricmp( pCharacter->GetName(), pszClassname ) )
+			CUtlVector< KeyValues * > candidates;
+			CUtlVector< float > weights;
+			float flTotalWeight = 0.0f;
+			for ( KeyValues *pCharacter = m_pCharacterManifest->GetFirstSubKey(); pCharacter; pCharacter = pCharacter->GetNextKey() )
 			{
-				float flWeight = pCharacter->GetFloat( "weight", 1.0f );
-				flTotalWeight += flWeight;
-				weights.AddToTail( flWeight );
-				candidates.AddToTail( pCharacter );
+				if ( !stricmp( pCharacter->GetName(), pszClassname ) )
+				{
+					float flWeight = pCharacter->GetFloat( "weight", 1.0f );
+					flTotalWeight += flWeight;
+					weights.AddToTail( flWeight );
+					candidates.AddToTail( pCharacter );
+				}
+			}
+
+			if ( candidates.Count() > 0 )
+			{
+				float flTarget = RandomFloat( 0.0f, 1.0f ) * flTotalWeight;
+				int iSelected;
+				float flSum = 0.0f;
+				for ( iSelected = 0; iSelected < weights.Count(); iSelected++ )
+				{
+					flSum += weights[ iSelected ];
+					if ( flTarget <= flSum )
+						break;
+				}
+
+				if ( iSelected >= weights.Count() )
+					iSelected = RandomInt( 0, weights.Count() - 1 );
+
+				KeyValues *pCharacter = candidates[ iSelected ];
+				if ( pAnimating->IsTemplate() && pCharacter )
+					m_TemplateCharacters.Insert( pszName, pCharacter->MakeCopy() );
+
+				return pCharacter;
 			}
 		}
 
-		if ( candidates.Count() == 0 )
-			return NULL;
-
-		float flRandom = RandomFloat( 0.0f, 1.0f );
-		int iSelected = -1;
-		float flSum = 0.0f;
-		for ( int i = 0; i < weights.Count(); i++ )
-		{
-			flSum += weights[i];
-			if ( flRandom * flTotalWeight <= flSum )
-			{
-				iSelected = i;
-				break;
-			}
-		}
-
-		if ( iSelected == -1 )
-			iSelected = RandomInt( 0, weights.Count() - 1 );
-
-		KeyValues *pCharacter = candidates[ iSelected ];
-		if ( pAnimating->IsTemplate() && pCharacter )
-			m_TemplateCharacters.Insert( pszName, pCharacter->MakeCopy() );
-
-		return pCharacter;
+		return NULL;
 	}
 
 	void PurgeTemplateCharacters()

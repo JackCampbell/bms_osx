@@ -48,7 +48,6 @@ public:
 	DECLARE_DATADESC();
 
 	virtual void Spawn( void );
-	virtual void Precache( void );
 	virtual void UpdateOnRemove( );
 	virtual void VPhysicsUpdate( IPhysicsObject *pPhysics );
 
@@ -143,6 +142,7 @@ private:
 	void InputDropTongue( inputdata_t &inputdata );
 	void InputSetDropTongueSpeed( inputdata_t &inputdata );
 	void DropTongue( void );
+	void InitTonguePosition( void );
 
 
 

@@ -17,8 +17,8 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-static ConVar sk_prop_surgerybot_force( "sk_prop_surgerybot_force", "500", 0 );
-static ConVar sk_prop_plr_damage( "sk_prop_plr_damage", "10", 0 );
+ConVar sk_prop_surgerybot_force( "sk_prop_surgerybot_force", "500", 0 );
+ConVar sk_prop_plr_damage( "sk_prop_plr_damage", "10", 0 );
 
 static const char *pFollowerBoneNames[] =
 {
@@ -153,29 +153,29 @@ public:
 
 	virtual void PopulatePoseParameters( void )
 	{
-		m_nAttachments[0] = LookupAttachment( "Q1_knife_blade" );
-		m_nAttachments[1] = LookupAttachment( "Q2_knife_blade" );
-		m_nAttachments[2] = LookupAttachment( "Q3_knife_blade" );
-		m_nAttachments[3] = LookupAttachment( "Q4_knife_blade" );
-		m_nAttachments[4] = LookupAttachment( "Q1_saw_blade" );
-		m_nAttachments[5] = LookupAttachment( "Q2_saw_blade" );
-		m_nAttachments[6] = LookupAttachment( "Q3_saw_blade" );
-		m_nAttachments[7] = LookupAttachment( "Q4_saw_blade" );
-		m_nAttachments[8] = LookupAttachment( "Arc1_e" );
-		m_nAttachments[9] = LookupAttachment( "Arc2_e" );
-		m_nAttachments[10] = LookupAttachment( "Arc3_e" );
-		m_nAttachments[11] = LookupAttachment( "Arc1_s" );
-		m_nAttachments[12] = LookupAttachment( "Arc2_s" );
-		m_nAttachments[13] = LookupAttachment( "Arc3_s" );
-		m_nAttachments[14] = LookupAttachment( "Spark2" );
-		m_nAttachments[15] = LookupAttachment( "Spark3" );
-		m_nAttachments[16] = LookupAttachment( "Smoke1" );
-		m_nAttachments[17] = LookupAttachment( "Smoke2" );
-		m_nAttachments[18] = LookupAttachment( "Smoke3" );
-		m_nAttachments[19] = LookupAttachment( "Q1_arm_end" );
-		m_nAttachments[20] = LookupAttachment( "Q2_arm_end" );
-		m_nAttachments[21] = LookupAttachment( "Q3_arm_end" );
-		m_nAttachments[22] = LookupAttachment( "Q4_arm_end" );
+		m_nAttachKnife[0] = LookupAttachment( "Q1_knife_blade" );
+		m_nAttachKnife[1] = LookupAttachment( "Q2_knife_blade" );
+		m_nAttachKnife[2] = LookupAttachment( "Q3_knife_blade" );
+		m_nAttachKnife[3] = LookupAttachment( "Q4_knife_blade" );
+		m_nAttachSaw[0] = LookupAttachment( "Q1_saw_blade" );
+		m_nAttachSaw[1] = LookupAttachment( "Q2_saw_blade" );
+		m_nAttachSaw[2] = LookupAttachment( "Q3_saw_blade" );
+		m_nAttachSaw[3] = LookupAttachment( "Q4_saw_blade" );
+		m_nAttachArcEnd[0] = LookupAttachment( "Arc1_e" );
+		m_nAttachArcEnd[1] = LookupAttachment( "Arc2_e" );
+		m_nAttachArcEnd[2] = LookupAttachment( "Arc3_e" );
+		m_nAttachArcStart[0] = LookupAttachment( "Arc1_s" );
+		m_nAttachArcStart[1] = LookupAttachment( "Arc2_s" );
+		m_nAttachArcStart[2] = LookupAttachment( "Arc3_s" );
+		m_nAttachSpark[0] = LookupAttachment( "Spark2" );
+		m_nAttachSpark[1] = LookupAttachment( "Spark3" );
+		m_nAttachSpark[2] = LookupAttachment( "Smoke1" );
+		m_nAttachSpark[3] = LookupAttachment( "Smoke2" );
+		m_nAttachSpark[4] = LookupAttachment( "Smoke3" );
+		m_nAttachSpark[5] = LookupAttachment( "Q1_arm_end" );
+		m_nAttachSpark[6] = LookupAttachment( "Q2_arm_end" );
+		m_nAttachSpark[7] = LookupAttachment( "Q3_arm_end" );
+		m_nAttachSpark[8] = LookupAttachment( "Q4_arm_end" );
 
 		BaseClass::PopulatePoseParameters();
 	}
@@ -228,73 +228,7 @@ public:
 
 		if ( m_bEffectsActive )
 		{
-			if ( gpGlobals->curtime > m_flNextSpark )
-			{
-				int iAttachment = m_nAttachments[SURGERYBOT_ATTACH_SPARK + RandomInt( 0, 8 )];
-				DispatchParticleEffect( "surgerybot_spark", PATTACH_POINT_FOLLOW, this, iAttachment, false );
-
-				Vector vecOrigin;
-				QAngle angAngles;
-				if ( GetAttachment( iAttachment, vecOrigin, angAngles ) )
-				{
-					CPASAttenuationFilter filter( this, "MedicalRobot.Spark" );
-					EmitSound( filter, entindex(), "MedicalRobot.Spark", &vecOrigin );
-				}
-
-				m_flNextSpark = gpGlobals->curtime + RandomFloat( 1.0f, 4.0f );
-			}
-
-			if ( gpGlobals->curtime > m_flNextArc )
-			{
-				int iArc = RandomInt( 0, 2 );
-				int iStart = m_nAttachments[SURGERYBOT_ATTACH_ARC_END + iArc];
-				int iEnd = m_nAttachments[SURGERYBOT_ATTACH_ARC_START + iArc];
-				if ( iArc < 2 && RandomInt( 0, 2 ) == 0 )
-				{
-					iEnd = m_nAttachments[SURGERYBOT_ATTACH_SPARK + RandomInt( 5, 8 )];
-				}
-
-				float flLife = RandomFloat( 1.0f, 4.0f );
-
-				CBeam *pBeam = CBeam::BeamCreate( "sprites/lgtning.vmt", 2.0f );
-				if ( pBeam )
-				{
-					pBeam->EntsInit( this, this );
-					pBeam->SetStartAttachment( iStart );
-					pBeam->SetEndAttachment( iEnd );
-					pBeam->SetNoise( RandomFloat( 4.0f, 6.0f ) );
-					pBeam->SetThink( &CBaseEntity::SUB_Remove );
-					pBeam->SetNextThink( gpGlobals->curtime + flLife * 0.5f );
-					pBeam->SetBrightness( 200 );
-					pBeam->SetColor( 102, 102, 164 );
-					pBeam->RelinkBeam();
-				}
-
-				m_flNextArc = gpGlobals->curtime + flLife;
-			}
-
-			if ( !m_bActive && gpGlobals->curtime > m_flNextSmoke )
-			{
-				int iAttachment = m_nAttachments[SURGERYBOT_ATTACH_SPARK + RandomInt( 2, 8 )];
-				DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, iAttachment, false );
-				m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
-			}
-
-			if ( m_bActive && m_flNextBlood < gpGlobals->curtime )
-			{
-				int iArm = RandomInt( 0, 3 );
-				int iType = RandomInt( 0, 1 );
-				if ( iType == 1 )
-				{
-					DispatchParticleEffect( "surgerybot_blood_knife", PATTACH_POINT_FOLLOW, this, m_nAttachments[SURGERYBOT_ATTACH_KNIFE + iArm], false );
-				}
-				else if ( iType == 2 )
-				{
-					DispatchParticleEffect( "surgerybot_blood_saw", PATTACH_POINT_FOLLOW, this, m_nAttachments[SURGERYBOT_ATTACH_SAW + iArm], false );
-				}
-
-				m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
-			}
+			UpdateEffects();
 		}
 
 		SetNextThink( gpGlobals->curtime + gpGlobals->interval_per_tick );
@@ -344,18 +278,21 @@ public:
 
 	void InputToggle( inputdata_t &inputdata )
 	{
-		if ( !m_bActive )
-		{
-			InputTurnOn( inputdata );
-		}
-		else
+		if ( m_bActive )
 		{
 			InputTurnOff( inputdata );
+		}
+		else if ( !m_bActive )
+		{
+			InputTurnOn( inputdata );
 		}
 	}
 
 	void InputStartEffects( inputdata_t &inputdata );
 	void InputStopEffects( inputdata_t &inputdata );
+	inline void UpdateEffects( void );
+	inline void UpdateSmoke( void );
+	inline void UpdateBlood( void );
 
 private:
 	CBoneFollowerManager	m_BoneFollowerManager;
@@ -371,12 +308,97 @@ private:
 	int						m_nWireSequenceIdle;
 	int						m_nWireSequenceShutdown;
 	CSoundPatch				*m_sndLoop;
-	int						m_nAttachments[SURGERYBOT_ATTACH_COUNT];
+	int						m_nAttachKnife[4];
+	int						m_nAttachSaw[4];
+	int						m_nAttachArcEnd[3];
+	int						m_nAttachArcStart[3];
+	int						m_nAttachSpark[9];
 	float					m_flNextSpark;
 	float					m_flNextSmoke;
 	float					m_flNextArc;
 	float					m_flNextBlood;
 };
+
+inline void CProp_Qe_SurgeryBot::UpdateEffects( void )
+{
+	if ( gpGlobals->curtime > m_flNextSpark )
+	{
+		int iAttachment = m_nAttachSpark[RandomInt( 0, 8 )];
+		DispatchParticleEffect( "surgerybot_spark", PATTACH_POINT_FOLLOW, this, iAttachment, false );
+
+		Vector vecOrigin;
+		QAngle angAngles;
+		if ( GetAttachment( iAttachment, vecOrigin, angAngles ) )
+		{
+			CPASAttenuationFilter filter( this, "MedicalRobot.Spark" );
+			EmitSound( filter, entindex(), "MedicalRobot.Spark", &vecOrigin );
+		}
+
+		m_flNextSpark = gpGlobals->curtime + RandomFloat( 1.0f, 4.0f );
+	}
+
+	if ( gpGlobals->curtime > m_flNextArc )
+	{
+		int iArc = RandomInt( 0, 2 );
+		int iStart = m_nAttachArcEnd[iArc];
+		int iEnd = m_nAttachArcStart[iArc];
+		if ( iArc < 2 && RandomInt( 0, 2 ) == 0 )
+		{
+			iEnd = m_nAttachSpark[RandomInt( 5, 8 )];
+		}
+
+		float flLife = RandomFloat( 1.0f, 4.0f );
+
+		CBeam *pBeam = CBeam::BeamCreate( "sprites/lgtning.vmt", 2.0f );
+		if ( pBeam )
+		{
+			pBeam->EntsInit( this, this );
+			pBeam->SetStartAttachment( iStart );
+			pBeam->SetEndAttachment( iEnd );
+			pBeam->SetNoise( RandomFloat( 4.0f, 6.0f ) );
+			pBeam->SetThink( &CBaseEntity::SUB_Remove );
+			pBeam->SetNextThink( gpGlobals->curtime + flLife * 0.5f );
+			pBeam->SetBrightness( 200 );
+			pBeam->SetColor( 102, 102, 164 );
+			pBeam->RelinkBeam();
+		}
+
+		m_flNextArc = gpGlobals->curtime + flLife;
+	}
+
+	UpdateSmoke();
+	UpdateBlood();
+}
+
+inline void CProp_Qe_SurgeryBot::UpdateSmoke( void )
+{
+	if ( !m_bActive && gpGlobals->curtime > m_flNextSmoke )
+	{
+		int iAttachment = m_nAttachSpark[RandomInt( 2, 8 )];
+		DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, iAttachment, false );
+		m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
+	}
+}
+
+inline void CProp_Qe_SurgeryBot::UpdateBlood( void )
+{
+	if ( !m_bActive || m_flNextBlood >= gpGlobals->curtime )
+		return;
+
+	int iArm = RandomInt( 0, 3 );
+	int iType = RandomInt( 0, 1 );
+	switch ( iType )
+	{
+	case 1:
+		DispatchParticleEffect( "surgerybot_blood_knife", PATTACH_POINT_FOLLOW, this, m_nAttachKnife[iArm], false );
+		break;
+	case 2:
+		DispatchParticleEffect( "surgerybot_blood_saw", PATTACH_POINT_FOLLOW, this, m_nAttachSaw[iArm], false );
+		break;
+	}
+
+	m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
+}
 
 BEGIN_DATADESC( CProp_Qe_SurgeryBot )
 	DEFINE_SOUNDPATCH( m_sndLoop ),

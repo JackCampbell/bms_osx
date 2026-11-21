@@ -106,35 +106,35 @@ public:
 		Vector vecVelocity( 0, 0, 0 );
 		AngularImpulse angImpulse( 0, 0, 0 );
 
-		if ( !pOperator )
-			return;
-
-		QAngle angAim;
-		pOperator->GetAimAngles( angAim );
-
-		Vector vecForward, vecUp;
-		AngleVectors( angAim, &vecForward, NULL, &vecUp );
-
-		vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
-		vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
-		angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
-
-		pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
-
-		CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "npc_snark", GetOwner() );
-		if ( !pSnark )
-			return;
-
-		pSnark->ApplyLocalVelocityImpulse( vecVelocity );
-		pSnark->ApplyLocalAngularVelocityImpulse( angImpulse );
-
-		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+		if ( pOperator )
 		{
-			CAI_BaseNPC *pNPC = dynamic_cast< CAI_BaseNPC * >( pSnark );
-			if ( pNPC && g_pGameRules->IsTeamplay() )
+			QAngle angAim;
+			pOperator->GetAimAngles( angAim );
+
+			Vector vecForward, vecUp;
+			AngleVectors( angAim, &vecForward, NULL, &vecUp );
+
+			vecVelocity = vecForward * flForwardSpeed + vecUp * flUpSpeed;
+			vecVelocity += pOperator->GetAbsVelocity() * 1.2f;
+			angImpulse = AngularImpulse( 750, RandomFloat( -750, 750 ), 0 );
+
+			pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+
+			CBaseAnimating *pSnark = CreateWeaponTracedBoneMergeEntity( "npc_snark", GetOwner() );
+			if ( pSnark )
 			{
-				pNPC->ChangeTeam( pOperator->GetTeamNumber() );
-				pNPC->AddEntityRelationship( pOperator, D_HT, 99 );
+				pSnark->ApplyLocalVelocityImpulse( vecVelocity );
+				pSnark->ApplyLocalAngularVelocityImpulse( angImpulse );
+
+				if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+				{
+					CAI_BaseNPC *pNPC = dynamic_cast< CAI_BaseNPC * >( pSnark );
+					if ( pNPC && g_pGameRules->IsTeamplay() )
+					{
+						pNPC->ChangeTeam( pOperator->GetTeamNumber() );
+						pNPC->AddEntityRelationship( pOperator, D_HT, 99 );
+					}
+				}
 			}
 		}
 	}

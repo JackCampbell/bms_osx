@@ -14,18 +14,14 @@
 #include "datacache/imdlcache.h"
 #include "view.h"
 #include "tier0/vprof.h"
+#include "bms_gib_manager_client.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
 #define FADEOUT_TIME	1.0f
 
-ConVar	cl_phys_props_max( "cl_phys_props_max", "300", 0, "Maximum clientside physic props" );
 ConVar	r_propsmaxdist( "r_propsmaxdist", "1200", 0, "Maximum visible distance" );
-
-ConVar	cl_phys_props_enable( "cl_phys_props_enable", "1", 0, "Disable clientside physics props (must be set before loading a level)." );
-ConVar	cl_phys_props_respawndist( "cl_phys_props_respawndist", "1500", 0, "Minimum distance from the player that a clientside prop must be before it's allowed to respawn." );
-ConVar	cl_phys_props_respawnrate( "cl_phys_props_respawnrate", "60", 0, "Time, in seconds, between clientside prop respawns." );
 
 //////////////////////////////////////////////////////////////////////
 // Construction/Destruction
@@ -39,17 +35,8 @@ static int PropBreakablePrecacheAll( int modelIndex )
 	return list.Count();
 }
 
-static CUtlVector<C_PhysPropClientside*> s_PhysPropList;
-static CUtlVector<C_FuncPhysicsRespawnZone*> s_RespawnZoneList;
-
 C_PhysPropClientside *C_PhysPropClientside::CreateNew( bool bForce )
 {
-	if ( (s_PhysPropList.Count() >= cl_phys_props_max.GetInt()) && !bForce )
-	{
-		DevMsg("Warning! Client physic props overflow *max %i).\n", cl_phys_props_max.GetInt() );
-		return NULL;
-	}
-
 	return new C_PhysPropClientside();
 }
 
@@ -60,21 +47,16 @@ C_PhysPropClientside::C_PhysPropClientside()
 	m_iHealth = 0;
 	m_iPhysicsMode = PHYSICS_MULTIPLAYER_AUTODETECT;
 	m_flTouchDelta = 0;
-	m_pRespawnZone = NULL;
+}
 
-	s_PhysPropList.AddToTail( this );
+void C_PhysPropClientside::DestroyAll()
+{
 }
 
 C_PhysPropClientside::~C_PhysPropClientside()
 {
-	if ( m_pRespawnZone )
-	{
-		m_pRespawnZone->PropDestroyed( this );
-	}
-
 	PhysCleanupFrictionSounds( this );
 	VPhysicsDestroyObject();
-	s_PhysPropList.FindAndRemove( this );
 }
 
 void C_PhysPropClientside::SetPhysicsMode(int iMode)
@@ -177,31 +159,7 @@ void C_PhysPropClientside::HitSurface( C_BaseEntity *pOther )
 
 void C_PhysPropClientside::RecreateAll()
 {
-	DestroyAll();
-	if ( cl_phys_props_enable.GetInt() )
-	{
-		ParseAllEntities( engine->GetMapEntitiesString() );
-		InitializePropRespawnZones();
-	}
-}
-
-void C_PhysPropClientside::DestroyAll()
-{
-	while (s_PhysPropList.Count() > 0 )
-	{
-		C_PhysPropClientside *p = s_PhysPropList[0];
-		p->Release();
-	}
-	while (s_RespawnZoneList.Count() > 0)
-	{
-		C_FuncPhysicsRespawnZone *p = s_RespawnZoneList[0];
-		p->Release();
-	}
-}
-
-void C_PhysPropClientside::SetRespawnZone( C_FuncPhysicsRespawnZone *pZone ) 
-{ 
-	m_pRespawnZone = pZone; 
+	ParseAllEntities( engine->GetMapEntitiesString() );
 }
 
 //-----------------------------------------------------------------------------
@@ -411,7 +369,7 @@ void C_PhysPropClientside::ClientThink( void )
 
 	if ( m_fDeathTime <= gpGlobals->curtime )
 	{
-		Release(); // Die
+		ClientEntityList().AddToDeleteList( this ); // Die
 		return;
 	}
 
@@ -476,7 +434,7 @@ void C_PhysPropClientside::Break()
 	// spwan break chunks
 	PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, false );
 
-	Release(); // destroy object
+	ClientEntityList().AddToDeleteList( this ); // destroy object
 }
 
 void C_PhysPropClientside::Clone( Vector &velocity )
@@ -503,7 +461,7 @@ void C_PhysPropClientside::Clone( Vector &velocity )
 
 	if ( !pEntity->Initialize() )
 	{
-		pEntity->Release();
+		ClientEntityList().AddToDeleteList( pEntity );
 		return;
 	}
 
@@ -530,7 +488,7 @@ void C_PhysPropClientside::Clone( Vector &velocity )
 	else
 	{
 		// failed to create a physics object
-		pEntity->Release();
+		ClientEntityList().AddToDeleteList( pEntity );
 	}
 }
 
@@ -622,24 +580,8 @@ const char *C_PhysPropClientside::ParseEntity( const char *pEntData )
 			pEntity->ParseMapData(&entData);
 			
 			if ( !pEntity->Initialize() )
-				pEntity->Release();
+				ClientEntityList().AddToDeleteList( pEntity );
 		
-			return entData.CurrentBufferPosition();
-		}
-	}
-
-	if ( !Q_strcmp( className, "func_proprrespawnzone" ) )
-	{
-		C_FuncPhysicsRespawnZone *pEntity = new C_FuncPhysicsRespawnZone();
-
-		if ( pEntity )
-		{	
-			// Set up keyvalues.
-			pEntity->ParseMapData(&entData);
-
-			if ( !pEntity->Initialize() )
-				pEntity->Release();
-
 			return entData.CurrentBufferPosition();
 		}
 	}
@@ -704,16 +646,111 @@ void C_PhysPropClientside::ParseAllEntities(const char *pMapData)
 	}
 }
 
-CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, 
-	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params )
+int FindBoneIndex( CStudioHdr *pHdr, const char *pszName )
 {
+	for ( int i = 0; i < pHdr->numbones(); i++ )
+	{
+		if ( FStrEq( pszName, pHdr->pBone( i )->pszName() ) )
+			return i;
+	}
+	return -1;
+}
+
+static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &position, const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, const breakablepropparams_t &params )
+{
+	if ( !pModel->modelName )
+		return NULL;
+
+	int nModelIndex = modelinfo->GetModelIndex( pModel->modelName );
+	if ( nModelIndex == -1 )
+		return NULL;
+
+	SClientRagdollParams ragdollParams( 4, params.nGibType, pModel->health );
+
+	C_BaseAnimating *pRagdoll = pOwner->CreateRagdollCopy( ragdollParams, true );
+	if ( !pRagdoll )
+		return NULL;
+
+	matrix3x4_t deltaBones0[MAXSTUDIOBONES];
+	matrix3x4_t deltaBones1[MAXSTUDIOBONES];
+	matrix3x4_t currentBones[MAXSTUDIOBONES];
+
+	pOwner->GetRagdollInitBoneArrays( deltaBones0, deltaBones1, currentBones, 0.1f );
+
+	pRagdoll->SetModelName( AllocPooledString( pModel->modelName ) );
+	pRagdoll->SetModelByIndex( nModelIndex );
+
+	CStudioHdr *pRagdollHdr = pRagdoll->GetModelPtr();
+	CStudioHdr *pOwnerHdr = pOwner->GetModelPtr();
+
+	int nRagdollBones = pRagdollHdr->numbones();
+
+	matrix3x4_t ragdollDeltaBones0[MAXSTUDIOBONES];
+	matrix3x4_t ragdollDeltaBones1[MAXSTUDIOBONES];
+	matrix3x4_t ragdollCurrentBones[MAXSTUDIOBONES];
+	memset( ragdollDeltaBones0, 0, sizeof( ragdollDeltaBones0 ) );
+	memset( ragdollDeltaBones1, 0, sizeof( ragdollDeltaBones1 ) );
+	memset( ragdollCurrentBones, 0, sizeof( ragdollCurrentBones ) );
+
+	for ( int i = 0; i < nRagdollBones; i++ )
+	{
+		const char *pszBoneName = pRagdollHdr->pBone( i )->pszName();
+		int iOwnerBone = FindBoneIndex( pOwnerHdr, pszBoneName );
+		if ( iOwnerBone >= 0 )
+		{
+			ragdollDeltaBones0[i] = deltaBones0[iOwnerBone];
+			ragdollDeltaBones1[i] = deltaBones1[iOwnerBone];
+			ragdollCurrentBones[i] = currentBones[iOwnerBone];
+		}
+	}
+
+	Vector vecVel = velocity;
+	float flBurst = params.defBurstScale * pModel->burstScale;
+	if ( flBurst > 0.0f )
+	{
+		if ( vecVel.IsZero( 0.01f ) )
+		{
+			vecVel.Random( -666.0f, 666.0f );
+		}
+
+		float flLen = vecVel.NormalizeInPlace();
+
+		Vector pos;
+		MatrixGetColumn( ragdollDeltaBones0[0], 3, pos );
+		Vector vecOffset = vecVel * flBurst * flLen;
+		pos -= vecOffset;
+		MatrixSetColumn( pos, 3, ragdollDeltaBones0[0] );
+
+		MatrixGetColumn( ragdollDeltaBones0[1], 3, pos );
+		pos -= vecOffset * 0.5f;
+		MatrixSetColumn( pos, 3, ragdollDeltaBones0[1] );
+	}
+
+	pRagdoll->InitAsClientRagdoll( ragdollDeltaBones0, ragdollDeltaBones1, ragdollCurrentBones, 0.1f, vecVel, 0 );
+	pRagdoll->SetMoveType( MOVETYPE_VPHYSICS );
+	return pRagdoll;
+}
+
+CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, 
+	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager = false )
+{
+	C_BaseAnimating *pOwnerAnim = pOwner ? pOwner->GetBaseAnimating() : NULL;
+	if ( !pOwnerAnim )
+		return NULL;
+
+	if ( BlackMesaGibManager()->ShouldSuppressGib( pOwnerAnim, params.nGibType ) )
+		return NULL;
+
+	if ( pModel->isRagdoll )
+		return BreakModelCreateRagdoll( pOwnerAnim, pModel, position, angles, velocity, angVelocity, params );
+
 	C_PhysPropClientside *pEntity = C_PhysPropClientside::CreateNew();
 
 	if ( !pEntity )
 		return NULL;
 
 	// UNDONE: Allow .qc to override spawnflags for child pieces
-	C_PhysPropClientside *pBreakableOwner = dynamic_cast<C_PhysPropClientside *>(pOwner);
+	C_PhysPropClientside *pBreakableOwner = dynamic_cast<C_PhysPropClientside *>(pOwnerAnim);
 
 	// Inherit the base object's damage modifiers
 	if ( pBreakableOwner )
@@ -737,12 +774,12 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 	pEntity->SetModelName( AllocPooledString( pModel->modelName ) );
 	pEntity->SetLocalOrigin( position );
 	pEntity->SetLocalAngles( angles );
-	pEntity->SetOwnerEntity( pOwner );
+	pEntity->SetOwnerEntity( pOwnerAnim );
 	pEntity->SetPhysicsMode( PHYSICS_MULTIPLAYER_CLIENTSIDE );
 
 	if ( !pEntity->Initialize() )
 	{
-		pEntity->Release();
+		ClientEntityList().AddToDeleteList( pEntity );
 		return NULL;
 	}
 
@@ -783,6 +820,7 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 		DevMsg( "BreakModelCreateSingle: clientside doesn't support ragdoll breakmodels.\n" );
 	}
 
+	BlackMesaGibManager()->AddGib( pEntity, params.nGibType );
 
 	IPhysicsObject *pPhysicsObject = pEntity->VPhysicsGetObject();
 
@@ -797,235 +835,9 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 	else
 	{
 		// failed to create a physics object
-		pEntity->Release();
+		ClientEntityList().AddToDeleteList( pEntity );
 		return NULL;
 	}
 
 	return pEntity;
-}
-
-
-
-//======================================================================================================================
-// PROP RESPAWN ZONES
-//======================================================================================================================
-C_FuncPhysicsRespawnZone::C_FuncPhysicsRespawnZone( void )
-{
-	s_RespawnZoneList.AddToTail( this );
-}
-
-C_FuncPhysicsRespawnZone::~C_FuncPhysicsRespawnZone( void )
-{
-	s_RespawnZoneList.FindAndRemove( this );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-bool C_FuncPhysicsRespawnZone::KeyValue( const char *szKeyName, const char *szValue )
-{
-	if (FStrEq(szKeyName, "model"))
-	{
-		SetModelName( AllocPooledString( szValue ) );
-	}
-	else
-	{
-		if ( !BaseClass::KeyValue( szKeyName, szValue ) )
-		{
-			// key hasn't been handled
-			return false;
-		}
-	}
-
-	return true;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-bool C_FuncPhysicsRespawnZone::Initialize( void )
-{
-	if ( InitializeAsClientEntity( STRING(GetModelName()), RENDER_GROUP_OPAQUE_ENTITY ) == false )
-		return false;
-
-	SetSolid( SOLID_BSP );	
-	AddSolidFlags( FSOLID_NOT_SOLID );
-	AddSolidFlags( FSOLID_TRIGGER );	
-	SetMoveType( MOVETYPE_NONE );
-
-	const model_t *mod = GetModel();
-	if ( mod )
-	{
-		Vector mins, maxs;
-		modelinfo->GetModelBounds( mod, mins, maxs );
-		SetCollisionBounds( mins, maxs );
-	}
-
-	Spawn();
-
-	AddEffects( EF_NODRAW );
-
-	UpdatePartitionListEntry();
-
-	CollisionProp()->UpdatePartition();
-
-	UpdateVisibility();
-
-	SetNextClientThink( gpGlobals->curtime + (cl_phys_props_respawnrate.GetFloat() * RandomFloat(1.0,1.1)) );
-
-	return true;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Iterate over all prop respawn zones and find the props inside them
-//-----------------------------------------------------------------------------
-void C_PhysPropClientside::InitializePropRespawnZones(void)
-{
-	for ( int i = 0; i < s_RespawnZoneList.Count(); i++ )
-	{
-		C_FuncPhysicsRespawnZone *pZone = s_RespawnZoneList[i];
-		pZone->InitializePropsWithin();
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void C_FuncPhysicsRespawnZone::InitializePropsWithin( void )
-{
-	// Find the props inside this zone
-	for ( int i = 0; i < s_PhysPropList.Count(); i++ )
-	{
-		C_PhysPropClientside *pProp = s_PhysPropList[i];
-		if ( CollisionProp()->IsPointInBounds( pProp->WorldSpaceCenter() ) )
-		{
-			pProp->SetRespawnZone( this );
-
-			// This is a crappy way to do this
-			int index = m_PropList.AddToTail();
-			m_PropList[index].iszModelName = pProp->GetModelName();
-			m_PropList[index].vecOrigin = pProp->GetAbsOrigin();
-			m_PropList[index].vecAngles = pProp->GetAbsAngles();
-			m_PropList[index].iSkin = pProp->m_nSkin;
-			m_PropList[index].iHealth = pProp->m_iHealth;
-			m_PropList[index].iSpawnFlags = pProp->m_spawnflags;
-			m_PropList[index].hClientEntity = pProp->GetClientHandle();
-		}
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void C_FuncPhysicsRespawnZone::PropDestroyed( C_PhysPropClientside *pProp )
-{
-	for ( int i = 0; i < m_PropList.Count(); i++ )
-	{
-		if ( pProp->GetClientHandle() == m_PropList[i].hClientEntity )
-		{
-			m_PropList[i].hClientEntity = INVALID_CLIENTENTITY_HANDLE;
-			return;
-		}
-	}
-
-	// We've got a clientside prop that thinks it belongs to a zone that doesn't recognise it. Shouldn't happen.
-	Assert(0);
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-bool C_FuncPhysicsRespawnZone::CanMovePropAt( Vector vecOrigin, const Vector &vecMins, const Vector &vecMaxs )
-{
-	float flDist = cl_phys_props_respawndist.GetFloat();
-
-	// Do a distance check first. We don't want to move props when the player is near 'em.
-	if ( (MainViewOrigin() - vecOrigin).LengthSqr() < (flDist*flDist) )
-		return false;
-
-	// Now make sure it's not in view
-	if( engine->IsBoxInViewCluster( vecMins + vecOrigin, vecMaxs + vecOrigin) )
-		return false;
-
-	if( !engine->CullBox( vecMins + vecOrigin, vecMaxs + vecOrigin ) )
-		return false;
-
-	return true;
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void C_FuncPhysicsRespawnZone::RespawnProps( void )
-{
-	for ( int i = 0; i < m_PropList.Count(); i++ )
-	{
-		if ( m_PropList[i].hClientEntity == INVALID_CLIENTENTITY_HANDLE )
-		{
-			if ( !CanMovePropAt( m_PropList[i].vecOrigin, -Vector(32,32,32), Vector(32,32,32) ) )
-				continue;
-
-			// This is a crappy way to do this
-			C_PhysPropClientside *pEntity = C_PhysPropClientside::CreateNew();
-			if ( pEntity )
-			{
-				pEntity->m_spawnflags = m_PropList[i].iSpawnFlags;
-				pEntity->SetModelName( m_PropList[i].iszModelName );
-				pEntity->SetAbsOrigin( m_PropList[i].vecOrigin );
-				pEntity->SetAbsAngles( m_PropList[i].vecAngles );
-				pEntity->SetPhysicsMode( PHYSICS_MULTIPLAYER_CLIENTSIDE );
-				pEntity->m_nSkin = m_PropList[i].iSkin;
-				pEntity->m_iHealth = m_PropList[i].iHealth;
-				if ( pEntity->m_iHealth == 0 )
-				{
-					pEntity->m_takedamage = DAMAGE_NO;
-				}
-
-				if ( !pEntity->Initialize() )
-				{
-					pEntity->Release();
-				}
-				else
-				{
-					pEntity->SetRespawnZone( this );
-					m_PropList[i].hClientEntity = pEntity->GetClientHandle();
-				}
-			}
-		}
-		else
-		{
-			// If the prop has moved, bring it back
-			C_BaseEntity *pEntity = ClientEntityList().GetBaseEntityFromHandle( m_PropList[i].hClientEntity );
-			if ( pEntity )
-			{
-				if ( !CollisionProp()->IsPointInBounds( pEntity->WorldSpaceCenter() ) )
-				{
-					Vector vecMins, vecMaxs;
-					pEntity->CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
-					if ( !CanMovePropAt( m_PropList[i].vecOrigin, vecMins, vecMaxs ) || 
-						 !CanMovePropAt( pEntity->GetAbsOrigin(), vecMins, vecMaxs ) )
-						continue;
-
-					pEntity->SetAbsOrigin( m_PropList[i].vecOrigin );
-					pEntity->SetAbsAngles( m_PropList[i].vecAngles );
-
-					IPhysicsObject *pPhys = pEntity->VPhysicsGetObject();
-					if ( pPhys )
-					{
-						pPhys->SetPosition( pEntity->GetAbsOrigin(), pEntity->GetAbsAngles(), true );
-					}
-				}
-			}
-		}
-	}
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: 
-//-----------------------------------------------------------------------------
-void C_FuncPhysicsRespawnZone::ClientThink( void )
-{
-	RespawnProps();
-
-	SetNextClientThink( gpGlobals->curtime + (cl_phys_props_respawnrate.GetFloat() * RandomFloat(1.0,1.1)) );
 }

@@ -117,40 +117,41 @@ bool CDecalTrail::Init( const char *pszMaterial, const char *pszDecal )
 	m_bValid = false;
 
 	IMaterial *pMaterial = materials->FindMaterial( pszMaterial, TEXTURE_GROUP_CLIENT_EFFECTS, true, NULL );
-	if ( !pMaterial || pMaterial->IsErrorMaterial() )
-		return false;
-
-	m_bValid = true;
-	m_Params.m_pszMaterial = pszMaterial;
-	m_Params.m_pszDecal = pszDecal;
-
-	bool bFound;
-	IMaterialVar *pVar = pMaterial->FindVar( "$dtrail_life", &bFound, false );
-	m_Params.m_flLife = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.75f;
-
-	pVar = pMaterial->FindVar( "$dtrail_width", &bFound, false );
-	m_Params.m_flWidth = ( bFound && pVar ) ? pVar->GetFloatValue() : 16.0f;
-
-	pVar = pMaterial->FindVar( "$dtrail_textile", &bFound, false );
-	m_Params.m_flTexTile = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.01f;
-
-	pVar = pMaterial->FindVar( "$dtrail_fade", &bFound, false );
-	m_Params.m_bFade = ( bFound && pVar ) ? pVar->GetIntValue() != 0 : true;
-
-	pVar = pMaterial->FindVar( "$dtrail_shrink", &bFound, false );
-	m_Params.m_bShrink = ( bFound && pVar ) ? pVar->GetIntValue() != 0 : true;
-
-	pVar = pMaterial->FindVar( "$dtrail_color", &bFound, false );
-	if ( bFound && pVar )
+	if ( pMaterial && !pMaterial->IsErrorMaterial() )
 	{
-		pVar->GetVecValue( m_Params.m_vecColor.Base(), 3 );
-	}
-	else
-	{
-		m_Params.m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+		m_bValid = true;
+		m_Params.m_pszMaterial = pszMaterial;
+		m_Params.m_pszDecal = pszDecal;
+
+		bool bFound;
+		IMaterialVar *pVar = pMaterial->FindVar( "$dtrail_life", &bFound, false );
+		m_Params.m_flLife = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.75f;
+
+		pVar = pMaterial->FindVar( "$dtrail_width", &bFound, false );
+		m_Params.m_flWidth = ( bFound && pVar ) ? pVar->GetFloatValue() : 16.0f;
+
+		pVar = pMaterial->FindVar( "$dtrail_textile", &bFound, false );
+		m_Params.m_flTexTile = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.01f;
+
+		pVar = pMaterial->FindVar( "$dtrail_fade", &bFound, false );
+		m_Params.m_bFade = ( bFound && pVar ) ? pVar->GetIntValue() != 0 : true;
+
+		pVar = pMaterial->FindVar( "$dtrail_shrink", &bFound, false );
+		m_Params.m_bShrink = ( bFound && pVar ) ? pVar->GetIntValue() != 0 : true;
+
+		pVar = pMaterial->FindVar( "$dtrail_color", &bFound, false );
+		if ( bFound && pVar )
+		{
+			pVar->GetVecValue( m_Params.m_vecColor.Base(), 3 );
+		}
+		else
+		{
+			m_Params.m_vecColor.Init( 1.0f, 1.0f, 1.0f );
+		}
+		return true;
 	}
 
-	return true;
+	return false;
 }
 
 void CDecalTrail::Break()

@@ -32,6 +32,9 @@
 // tier 0
 #include "tier0/dbg.h"
 #include "tier0/platform.h"
+#ifdef _WIN32
+#include "tier0/vprof.h"
+#endif
 #include "basetypes.h"
 
 // tier 1

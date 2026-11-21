@@ -565,8 +565,8 @@ public:
 	virtual int		GetInstancesRunningCount( );
 
 	// VEngineClient015 (Black Mesa); compile-only bodies until the engine lane recovers them
-	virtual int		Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
-	virtual int		Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
+	virtual void	Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen );
+	virtual void	Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen );
 	virtual char const *GetLevelNameShort( void );
 	virtual bool	MapHasLightMapAlphaData( void );
 	virtual void	SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks );
@@ -1059,7 +1059,7 @@ void CEngineClient::ComputeDynamicLighting( Vector const& pt, Vector const* pNor
 // If the normal isn't specified, then it'll return the maximum lighting
 void CEngineClient::ComputeLighting( const Vector& pt, const Vector* pNormal, bool bClamp, Vector& color, Vector *pBoxColors )
 {
-	::ComputeLighting( pt, pNormal, bClamp, color, pBoxColors );
+	::ComputeLighting( pt, pNormal, bClamp, false, color, pBoxColors );
 }
 
 // Returns the color of the ambient light
@@ -1864,7 +1864,6 @@ void ClientDLL_Init( void )
 	{
 		COM_TimestampedLog( "g_ClientDLL->Init" );
 
-		ClientDLL_Connect();
 		if ( !g_ClientDLL->Init(g_AppSystemFactory, &g_ClientGlobalVariables ) )
 		{
 			Sys_Error("Client.dll Init() in library client failed.");
@@ -2120,18 +2119,14 @@ int CEngineClient::GetInstancesRunningCount( )
 	return CheckOtherInstancesRunning( );
 }
 
-int CEngineClient::Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )
+void CEngineClient::Key_LookupBindingList( const char *pBinding, char *pszOut, int nOutLen )
 {
-	const char *pKey = ::Key_NameForBinding( pBinding );
-	V_strncpy( pszOut, pKey ? pKey : "", nOutLen );
-	return pKey ? 1 : 0;
+	::Key_LookupBindingList( pBinding, pszOut, nOutLen );
 }
 
-int CEngineClient::Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )
+void CEngineClient::Key_LookupBindingListExact( const char *pBinding, char *pszOut, int nOutLen )
 {
-	const char *pKey = ::Key_NameForBindingExact( pBinding );
-	V_strncpy( pszOut, pKey ? pKey : "", nOutLen );
-	return pKey ? 1 : 0;
+	::Key_LookupBindingListExact( pBinding, pszOut, nOutLen );
 }
 
 char const *CEngineClient::GetLevelNameShort( void )
@@ -2150,7 +2145,7 @@ char const *CEngineClient::GetLevelNameShort( void )
 
 bool CEngineClient::MapHasLightMapAlphaData( void )
 {
-	return false;
+	return modelloader->LastLoadedMapHasLightmapAlphaData();
 }
 
 void CEngineClient::SolidMoved( IClientEntity *pSolidEnt, ICollideable *pSolidCollide, const Vector *pPrevAbsOrigin, bool accurateBboxTriggerChecks )
@@ -2170,7 +2165,7 @@ bool CEngineClient::IsConnectedToVACSecureServer()
 
 void CEngineClient::DecayLights()
 {
-	CL_DecayLights();
+	CL_UpdateDAndELights( false );
 }
 
 bool CEngineClient::IsTransitioningToLoad()

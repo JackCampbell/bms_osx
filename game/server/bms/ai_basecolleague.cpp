@@ -78,17 +78,6 @@ static inline int StudioEventIndex( const mstudioevent_t *pEvent )
 	return pEvent->event;
 }
 
-BEGIN_DATADESC( CAI_BaseColleague )
-	DEFINE_FUNCTION( Use ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),
-	DEFINE_OUTPUT( m_OnPlayerUse, "OnPlayerUse" ),
-	DEFINE_KEYFIELD( m_ExpressionType, FIELD_INTEGER, "expressiontype" ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "EnableGeneralIdles", InputEnableGeneralIdles ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "DisableGeneralIdles", InputDisableGeneralIdles ),
-END_DATADESC()
-
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 int CAI_BaseColleague::GetSoundInterests()
@@ -307,18 +296,21 @@ void CAI_BaseColleague::DoCustomSpeechAI()
 		SpeakIfAllowed( "TLK_NEW_ENEMY", UTIL_VarArgs( "enemy:%s", GetEnemy()->GetClassname() ) );
 	}
 
-	if ( gpGlobals->maxClients < 2 )
+	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	if ( pPlayer )
 	{
-		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-		if ( pPlayer && !HasMemory( bits_MEMORY_PROVOKED ) )
+		if ( !HasMemory( bits_MEMORY_PROVOKED ) )
 		{
 			CBaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
-			if ( pWeapon && pWeapon->UsesClipsForAmmo1() &&
-				pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
-				pWeapon->GetActivity() != ACT_VM_RELOAD &&
-				pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
+			if ( pWeapon )
 			{
-				SpeakIfAllowed( TLK_PLRELOAD );
+				if ( pWeapon->UsesClipsForAmmo1() &&
+					pWeapon->Clip1() < ( pWeapon->GetMaxClip1() * .75 ) &&
+					pWeapon->GetActivity() != ACT_RELOAD &&
+					pPlayer->GetAmmoCount( pWeapon->GetPrimaryAmmoType() ) )
+				{
+					SpeakIfAllowed( TLK_PLRELOAD );
+				}
 			}
 		}
 	}
@@ -404,10 +396,9 @@ void CAI_BaseColleague::GatherConditions()
 		}
 	}
 
-	if ( flNumEnemies > 2 )
-	{
-		SpeakIfAllowed( TLK_HELP_ME );
-	}
+	if ( !( flNumEnemies > 2 ) )
+		return;
+	SpeakIfAllowed( TLK_HELP_ME );
 }
 
 //-----------------------------------------------------------------------------
@@ -477,7 +468,10 @@ bool CAI_BaseColleague::ShouldRegenerateHealth()
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::IgnorePlayerPushing()
 {
-	if ( IsScripting() || IsPredisaster() || !m_FollowBehavior.GetFollowTarget() )
+	if ( IsScripting() || IsPredisaster() )
+		return true;
+
+	if ( !m_FollowBehavior.GetFollowTarget() )
 		return true;
 
 	return BaseClass::IgnorePlayerPushing();
@@ -529,7 +523,7 @@ void CAI_BaseColleague::BecomeProvoked( CBaseEntity *pEnemy, float flDuration )
 	}
 
 	SetEnemy( pEnemy );
-	if ( pEnemy == GetEnemy() )
+	if ( GetEnemy() == pEnemy )
 	{
 		UpdateEnemyMemory( GetEnemy(), GetEnemy()->GetAbsOrigin(), GetEnemy() );
 
@@ -572,21 +566,22 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			PlayerInfractionAnyalizer( subInfo );
 
 			// Find the nearest colleague who saw it and can complain
-			float flNearestDistSqr = Square( 500 );
 			CAI_BaseColleague *pNearest = NULL;
+			float flNearestDistSqr = Square( 500 );
 			for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 			{
 				CAI_BaseColleague *pColleague = dynamic_cast< CAI_BaseColleague * >( g_AI_Manager.AccessAIs()[i] );
-				if ( pColleague == this || !pColleague )
+				if ( !pColleague || pColleague == this )
 					continue;
 
 				if ( pColleague->IsAlive() && pColleague->FVisible( this, MASK_BLOCKLOS ) && !pColleague->IsScripting() && pColleague->IsOkToSpeak( SPEECH_IMPORTANT ) )
 				{
-					float flDistSqr = ( subInfo.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr();
+					Vector vDiff = subInfo.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin();
+					float flDistSqr = DotProduct( vDiff, vDiff );
 					if ( flDistSqr < flNearestDistSqr )
 					{
-						pNearest = pColleague;
 						flNearestDistSqr = flDistSqr;
+						pNearest = pColleague;
 					}
 				}
 			}
@@ -599,7 +594,8 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 	else if ( pInflictor && pInflictor->IsDetonator() && !IsGameEndAlly() && ( subInfo.GetDamageType() & DMG_BLAST ) )
 	{
-		if ( pInflictor->IsDetonator() && static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
+		if ( pInflictor->IsDetonator() )
+		if ( static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
 		{
 			subInfo.SetDamage( MAX( m_iHealth, subInfo.GetDamage() ) );
 		}
@@ -649,13 +645,11 @@ void CAI_BaseColleague::InputEnableGeneralIdles( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 {
-	if ( IsScripting() )
+	if ( IsScripting() || !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 		return;
 
-	if ( !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
-		return;
-
-	if ( GetEnemy() && !GetEnemy()->IsPlayer() )
+	if ( GetEnemy() )
+	if ( !GetEnemy()->IsPlayer() )
 		return;
 
 	if ( IsOkToSpeak( SPEECH_PRIORITY ) )
@@ -665,7 +659,8 @@ void CAI_BaseColleague::PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 		GetExpresser()->SpokeConcept( TLK_WOUND );
 	}
 
-	if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() && !( info.GetDamageType() & DMG_BLAST ) )
+	if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() )
+	if ( !( info.GetDamageType() & DMG_BLAST ) )
 	{
 		BecomeProvoked( info.GetAttacker(), 6.0 );
 	}
@@ -823,7 +818,7 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 		for ( int i = 0; i < g_AI_Manager.NumAIs(); i++ )
 		{
 			CAI_BaseColleague *pColleague = dynamic_cast< CAI_BaseColleague * >( g_AI_Manager.AccessAIs()[i] );
-			if ( pColleague == this || !pColleague )
+			if ( !pColleague || pColleague == this )
 				continue;
 
 			if ( !pColleague->IsAlive() || !pColleague->FVisible( this, MASK_BLOCKLOS ) || pColleague->IsScripting() )
@@ -832,7 +827,7 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 			if ( pColleague->GetEnemy() && pColleague->GetEnemy() != info.GetAttacker() && !GetEnemies()->HasEludedMe( pColleague->GetEnemy() ) )
 				continue;
 
-			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500 ) )
+			if ( ( info.GetAttacker()->GetAbsOrigin() - pColleague->GetAbsOrigin() ).LengthSqr() > Square( 500.0 ) )
 				continue;
 
 			if ( ( pColleague->GetActiveWeapon() || FClassnameIs( pColleague, "npc_human_security" ) ) && !pColleague->IsGameEndAlly() )
@@ -880,3 +875,14 @@ AI_BEGIN_CUSTOM_NPC( npc_cai_basecolleague, CAI_BaseColleague )
 	DECLARE_ANIMEVENT( AE_NPC_ITEM_REMOVE )
 
 AI_END_CUSTOM_NPC()
+
+BEGIN_DATADESC( CAI_BaseColleague )
+	DEFINE_USEFUNC( Use ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableFollow", InputEnableFollow ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableFollow", InputDisableFollow ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "CeaseFollowing", InputCeaseFollowing ),
+	DEFINE_OUTPUT( m_OnPlayerUse, "OnPlayerUse" ),
+	DEFINE_KEYFIELD( m_ExpressionType, FIELD_INTEGER, "expressiontype" ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "EnableGeneralIdles", InputEnableGeneralIdles ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "DisableGeneralIdles", InputDisableGeneralIdles ),
+END_DATADESC()

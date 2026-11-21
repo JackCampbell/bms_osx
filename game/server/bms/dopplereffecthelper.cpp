@@ -57,41 +57,42 @@ void CDopplerEffectHelper::AttachTo( CBaseEntity *pParent )
 {
 	CreateEntityIfRequired();
 
-	if ( !m_hEntity )
-		return;
-
-	m_hEntity->SetParent( pParent );
-	m_hEntity->SetLocalOrigin( vec3_origin );
+	if ( m_hEntity )
+	{
+		m_hEntity->SetParent( pParent );
+		m_hEntity->SetLocalOrigin( vec3_origin );
+	}
 }
 
 void CDopplerEffectHelper::AttachTo( CBaseAnimating *pParent, const char *pszAttachment )
 {
 	CreateEntityIfRequired();
 
-	if ( !m_hEntity )
-		return;
-
-	m_hEntity->SetParent( pParent, pszAttachment ? pParent->LookupAttachment( pszAttachment ) : -1 );
-	m_hEntity->SetLocalOrigin( vec3_origin );
+	if ( m_hEntity )
+	{
+		m_hEntity->SetParent( pParent, pParent->LookupAttachment( pszAttachment ) );
+		m_hEntity->SetLocalOrigin( vec3_origin );
+	}
 }
 
 void CDopplerEffectHelper::CreateEntityIfRequired()
 {
-	if ( m_hEntity )
-		return;
-
-	m_hEntity = CBaseEntity::CreateNoSpawn( "env_doppler_emitter", vec3_origin, vec3_angle );
 	if ( !m_hEntity )
 	{
-		Warning( "Unable to create env_doppler_emitter\n" );
-		return;
+		m_hEntity = CBaseEntity::CreateNoSpawn( "env_doppler_emitter", vec3_origin, vec3_angle );
+		if ( m_hEntity )
+		{
+			m_hEntity->KeyValue( "volume", UTIL_VarArgs( "%f", m_flVolume ) );
+			m_hEntity->KeyValue( "pitch", UTIL_VarArgs( "%f", m_flPitch ) );
+			m_hEntity->KeyValue( "distance", UTIL_VarArgs( "%f", m_flDistance ) );
+			m_hEntity->KeyValue( "soundname", m_pszSoundName );
+			m_hEntity->Spawn();
+
+			TurnOff( 0 );
+		}
+		else
+		{
+			Warning( "Unable to create env_doppler_emitter\n" );
+		}
 	}
-
-	m_hEntity->KeyValue( "volume", UTIL_VarArgs( "%f", m_flVolume ) );
-	m_hEntity->KeyValue( "pitch", UTIL_VarArgs( "%f", m_flPitch ) );
-	m_hEntity->KeyValue( "distance", UTIL_VarArgs( "%f", m_flDistance ) );
-	m_hEntity->KeyValue( "soundname", m_pszSoundName );
-	m_hEntity->Spawn();
-
-	TurnOff( 0 );
 }

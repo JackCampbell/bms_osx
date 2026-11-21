@@ -154,7 +154,11 @@ public:
 #endif
 	}
 
+#ifdef CLIENT_DLL
+	FORCEINLINE void	SendFireEffectMessages( bool bChargedShot )
+#else
 	void	SendFireEffectMessages( bool bChargedShot )
+#endif
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -228,14 +232,14 @@ public:
 		{
 			if ( pPlayer->GetWaterLevel() != WL_Eyes )
 			{
-				if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < sk_weapon_tau_full_charge_required_ammo.GetFloat() )
-				{
-					SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
-				}
-				else
+				if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
 				{
 					SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
 					SendEffectMessage( 1 );
+				}
+				else
+				{
+					SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
 				}
 
 				WeaponSound( SPECIAL1 );
@@ -272,6 +276,7 @@ public:
 			m_flChargeStartTime += sk_weapon_tau_full_charge_time.GetFloat() / sk_weapon_tau_full_charge_required_ammo.GetFloat();
 		}
 
+		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			StopCharge();
@@ -279,7 +284,6 @@ public:
 			return;
 		}
 
-		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
 		if ( flChargeTime > sk_weapon_tau_full_charge_time.GetFloat() )
 		{
 			if ( !m_bChargeComplete )
@@ -326,14 +330,14 @@ public:
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
 		WeaponSound( flCharge < 0.2 ? BURST : SINGLE );
 
-		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
 		{
-			SendWeaponAnim( ACT_VM_SECONDARYATTACK );
-			SetNextSecondaryAttack( gpGlobals->curtime, false );
+			SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
 		}
 		else
 		{
-			SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
+			SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+			SetNextSecondaryAttack( gpGlobals->curtime, false );
 		}
 
 		FireBeam( flCharge, true );
@@ -373,7 +377,7 @@ public:
 
 		m_flChargeStartTime = gpGlobals->curtime;
 
-		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) < 2 )
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 1 )
 		{
 			pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
 			FireBeam( 0.0f, false );
@@ -456,28 +460,17 @@ public:
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
-			if ( IsCharging() )
+			bool bCharging = IsCharging();
+			if ( bCharging ? ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || gpGlobals->curtime - m_flChargeStartTime < sk_weapon_tau_min_charge_time.GetFloat() ) : ( ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0 ) )
 			{
-				if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime >= sk_weapon_tau_min_charge_time.GetFloat() )
-				{
-					if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime > sk_weapon_tau_min_charge_time.GetFloat() )
-					{
-						FireChargedBeam();
-						return;
-					}
-
-					BaseClass::ItemPostFrame();
-					return;
-				}
-			}
-			else if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) )
-			{
-				BaseClass::ItemPostFrame();
+				ChargeUp();
 				return;
 			}
-
-			ChargeUp();
-			return;
+			else if ( bCharging && !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime > sk_weapon_tau_min_charge_time.GetFloat() )
+			{
+				FireChargedBeam();
+				return;
+			}
 		}
 
 		BaseClass::ItemPostFrame();
@@ -494,25 +487,30 @@ public:
 
 	virtual void	ClientThink( void )
 	{
-		if ( !GetBlackMesaViewModel( 0 ) || !gpGlobals->frametime )
-			return;
-
-		if ( !IsLocalPlayerEntity( GetBlackMesaPlayer() ) )
+		if ( !GetBlackMesaViewModel( 0 ) || !gpGlobals->frametime || !IsLocalPlayerEntity( GetBlackMesaPlayer() ) )
 			return;
 
 		if ( IsCarriedByLocalPlayer() && !IsActiveByLocalPlayer() )
 			return;
 
 		int iActivity = GetBlackMesaViewModel( 0 )->GetSequenceActivity( GetBlackMesaViewModel( 0 )->GetSequence() );
-		if ( iActivity != ACT_GAUSS_SPINCYCLE && iActivity != ACT_GAUSS_SPINCYCLE_NOAMMO )
+		switch ( iActivity )
 		{
-			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
-			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * 0.65f * gpGlobals->frametime );
-		}
-		else
+		case ACT_GAUSS_SPINCYCLE:
+		case ACT_GAUSS_SPINCYCLE_NOAMMO:
 		{
 			m_flChargeLevel = Approach( 1.0f, m_flChargeLevel, ( 1.0f / sk_weapon_tau_overcharge_time.GetFloat() ) * gpGlobals->frametime );
-			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * gpGlobals->frametime );
+			float flAccel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
+			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, flAccel * gpGlobals->frametime );
+			break;
+		}
+		default:
+		{
+			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
+			float flDecel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
+			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, flDecel * ( 0.65f * gpGlobals->frametime ) );
+			break;
+		}
 		}
 
 		m_flCoilPosition = AngleNormalize( m_flCoilVelocity * gpGlobals->frametime + m_flCoilPosition );
@@ -540,23 +538,29 @@ public:
 		return BaseClass::OnFireEvent( pViewModel, origin, angles, event, options );
 	}
 
+	void	StopTauEffectIfActive( CNewParticleEffect *&pEffect )
+	{
+		if ( !pEffect )
+			return;
+		if ( UseViewModelEffects() )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			if ( pViewModel )
+			{
+				pViewModel->ParticleProp()->StopEmission( pEffect );
+			}
+		}
+		else
+		{
+			ParticleProp()->StopEmission( pEffect );
+		}
+	}
+
 	virtual void	Release( void )
 	{
-		if ( m_pChargeEffect )
-		{
-			StopTauEffect( m_pChargeEffect );
-		}
-
-		if ( m_pChargeLoopEffect )
-		{
-			StopTauEffect( m_pChargeLoopEffect );
-		}
-
-		if ( m_pFireEffect )
-		{
-			StopTauEffect( m_pFireEffect );
-		}
-
+		StopTauEffectIfActive( m_pChargeEffect );
+		StopTauEffectIfActive( m_pChargeLoopEffect );
+		StopTauEffectIfActive( m_pFireEffect );
 		BaseClass::Release();
 	}
 
@@ -658,6 +662,7 @@ public:
 		}
 	}
 #endif
+#line 661
 
 private:
 	CNetworkVar( float, m_flChargeStartTime );

@@ -65,50 +65,41 @@ void CDlightManager::PreRender()
 
 void CDlightManager::Update( float frametime )
 {
-	if ( !cl_dlight_manager_enable.GetBool() )
+	if ( !cl_dlight_manager_enable.GetBool() || bm_generating_menu_images.GetBool() || !C_BlackMesaPlayer::GetLocalBlackMesaPlayer() )
 		return;
 
-	if ( bm_generating_menu_images.GetBool() )
-		return;
-
-	if ( !C_BlackMesaPlayer::GetLocalBlackMesaPlayer() )
-		return;
-
-	if ( cl_dlight_manager_max_fps.GetFloat() > cl_dlight_manager_min_fps.GetFloat() )
+	if ( cl_dlight_manager_min_fps.GetFloat() >= cl_dlight_manager_max_fps.GetFloat() )
 	{
-		float flTime = gpGlobals->realtime;
-		float flDelta = flTime - m_flLastUpdateTime;
-		m_flFPS = ( flDelta > 0.0f ) ? 1.0f / flDelta : cl_dlight_manager_max_fps.GetFloat();
-		m_flLastUpdateTime = flTime;
+		m_flMultiplier = 0.0f;
+		return;
+	}
 
-		float flGoal = 1.0f;
-		float flFPS = clamp( m_flFPS, cl_dlight_manager_min_fps.GetFloat(), cl_dlight_manager_max_fps.GetFloat() );
-		if ( flFPS == cl_dlight_manager_max_fps.GetFloat() )
-		{
-			m_flGoal = 1.0f;
-		}
-		else
-		{
-			flGoal = ( cl_dlight_manager_max_fps.GetFloat() - flFPS ) / ( cl_dlight_manager_min_fps.GetFloat() - cl_dlight_manager_max_fps.GetFloat() ) + 1.0f;
-			m_flGoal = flGoal;
-		}
+	float flTime = gpGlobals->realtime;
+	float flDelta = flTime - m_flLastUpdateTime;
+	m_flFPS = ( flDelta <= 0.0f ) ? cl_dlight_manager_max_fps.GetFloat() : 1.0f / flDelta;
+	m_flLastUpdateTime = flTime;
 
-		if ( m_flMultiplier != flGoal )
-		{
-			m_flMultiplier = Lerp( flDelta * 2.0f, m_flMultiplier, flGoal );
-			if ( fabs( m_flMultiplier - flGoal ) < 0.01 )
-			{
-				m_flMultiplier = flGoal;
-			}
-		}
-
-		if ( cl_dlight_manager_debug.GetBool() )
-		{
-			engine->Con_NPrintf( cl_dlight_manager_debug.GetInt(), "Multiplier: %f, Goal: %f", m_flMultiplier, m_flGoal );
-		}
+	float flFPS = clamp( m_flFPS, cl_dlight_manager_min_fps.GetFloat(), cl_dlight_manager_max_fps.GetFloat() );
+	if ( flFPS == cl_dlight_manager_max_fps.GetFloat() )
+	{
+		m_flGoal = 1.0f;
 	}
 	else
 	{
-		m_flMultiplier = 0.0f;
+		m_flGoal = ( cl_dlight_manager_max_fps.GetFloat() - flFPS ) / ( cl_dlight_manager_min_fps.GetFloat() - cl_dlight_manager_max_fps.GetFloat() ) + 1.0f;
+	}
+
+	if ( m_flMultiplier != m_flGoal )
+	{
+		m_flMultiplier = Lerp( flDelta * 2.0f, m_flMultiplier, m_flGoal );
+		if ( fabs( m_flMultiplier - m_flGoal ) < 0.01 )
+		{
+			m_flMultiplier = m_flGoal;
+		}
+	}
+
+	if ( cl_dlight_manager_debug.GetBool() )
+	{
+		engine->Con_NPrintf( cl_dlight_manager_debug.GetInt(), "Multiplier: %f, Goal: %f", m_flMultiplier, m_flGoal );
 	}
 }

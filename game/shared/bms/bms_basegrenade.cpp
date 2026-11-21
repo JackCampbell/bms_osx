@@ -58,41 +58,40 @@ void CBlackMesaBaseGrenade::VPhysicsUpdate( IPhysicsObject *pPhysics )
 
 	if ( tr.startsolid )
 	{
-		if ( !bHitDamageable )
-		{
-			if ( !m_bInSolid )
-			{
-				// UNDONE: Do a better contact solution that uses relative velocity?
-				vel *= -m_flCoefficientOfRestitution; // bounce backwards
-				pPhysics->SetVelocity( &vel, NULL );
-			}
-		}
-		else
+		if ( bHitDamageable )
 		{
 			Touch( tr.m_pEnt );
 		}
+		else if ( !m_bInSolid )
+		{
+			// UNDONE: Do a better contact solution that uses relative velocity?
+			vel *= -m_flCoefficientOfRestitution; // bounce backwards
+			pPhysics->SetVelocity( &vel, NULL );
+		}
+#line 74
 		m_bInSolid = true;
 		return;
 	}
 
 	m_bInSolid = false;
 
-	if ( !tr.DidHit() )
-		return;
-
-	Touch( tr.m_pEnt );
-
-	// reflect velocity around normal
-	vel = -2.0f * tr.plane.normal * DotProduct( vel, tr.plane.normal ) + vel;
-	vel *= GetElasticity();
-
-	if ( bHitDamageable )
+	if ( tr.DidHit() )
 	{
-		vel *= 0.5f;
-	}
+		Touch( tr.m_pEnt );
 
-	angVel *= -0.5f;
-	pPhysics->SetVelocity( &vel, &angVel );
+		// reflect velocity around normal
+		vel = -2.0f * tr.plane.normal * DotProduct( vel, tr.plane.normal ) + vel;
+		vel *= GetElasticity();
+
+		if ( bHitDamageable )
+		{
+			vel *= 0.5f;
+		}
+
+		angVel *= -0.5f;
+		pPhysics->SetVelocity( &vel, &angVel );
+	}
+#line 97
 }
 
 int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
@@ -103,7 +102,7 @@ int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
 		newInfo.SetDamageForce( newInfo.GetDamageForce() * 0.05f );
 	}
 
-	return BaseClass::OnTakeDamage( newInfo );
+	return CBaseEntity::OnTakeDamage( newInfo );
 }
 
 #else

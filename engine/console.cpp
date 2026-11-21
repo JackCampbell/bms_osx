@@ -235,14 +235,14 @@ void Con_ShowConsole_f( void )
 	if ( IsX360() )
 		return;
 
-	if ( vgui::input()->GetAppModalSurface() )
+	if ( !EngineVGui()->IsClientGameUI() && vgui::input()->GetAppModalSurface() )
 	{
 		// If a dialog has modal, it probably has grabbed keyboard focus, so showing
 		// the console would be a bad idea.
 		return;
 	}
 
-	if ( !g_ClientDLL->ShouldAllowConsole() )
+	if ( !g_ClientDLL->ShouldAllowConsole() || scr_drawloading )
 		return;
 
 	// make sure we're allowed to see the console
@@ -252,9 +252,13 @@ void Con_ShowConsole_f( void )
 		EngineVGui()->ShowConsole();
 
 		// remove any loading screen
-		SCR_EndLoadingPlaque();
+		if ( !EngineVGui()->IsClientGameUI() )
+		{
+			SCR_EndLoadingPlaque();
+		}
 	}
 }
+#line 259
 
 //-----------------------------------------------------------------------------
 // Purpose: toggles the console
@@ -264,18 +268,25 @@ void Con_ToggleConsole_f( void )
 	if ( IsX360() )
 		return;
 
+	if ( scr_drawloading )
+		return;
+
 	if (EngineVGui()->IsConsoleVisible())
 	{
 		Con_HideConsole_f();
 
 		// If we hide the console, we also hide the game UI
-		EngineVGui()->HideGameUI();
+		if ( con_allowhidegameui.GetBool() )
+		{
+			EngineVGui()->HideGameUI();
+		}
 	}
 	else
 	{
 		Con_ShowConsole_f();
 	}
 }
+#line 279
 
 //-----------------------------------------------------------------------------
 // Purpose: Clears the console
@@ -541,6 +552,11 @@ void Con_ColorPrint( const Color& clr, char const *msg )
 			g_bInColorPrint = false;
 			return;		// no graphics mode
 		}
+
+#ifdef POSIX
+		fputs( msg, stdout );
+		fflush( stdout );
+#endif
 
 		bool convisible = Con_IsVisible();
 		bool indeveloper = ( developer.GetInt() > 0 );
@@ -951,6 +967,9 @@ void CConPanel::AddToNotify( const Color& clr, char const *msg )
 		return;
 
 	// Protect against background modifications to m_NotifyText.
+#ifdef _MSC_VER
+#line 967
+#endif
 	AUTO_LOCK( g_AsyncNotifyTextMutex );
 
 	CNotifyText *current = NULL;
@@ -1221,7 +1240,7 @@ int CConPanel::ProcessNotifyLines( int &left, int &top, int &right, int &bottom,
 				return count;
 
 			count++;
-			y = 20 + 10 * i;
+			int y = 20 + 10 * i;
 
 			if ( bDraw )
 			{
@@ -1241,8 +1260,6 @@ int CConPanel::ProcessNotifyLines( int &left, int &top, int &right, int &bottom,
 				right = max( right, x+len );
 				bottom = max( bottom, y+fontTall );
 			}
-
-			y += fontTall;
 		}
 	}
 

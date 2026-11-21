@@ -31,7 +31,10 @@ bool CDominationMarker::Init()
 		m_pNemesisMaterial->IncrementReferenceCount();
 	}
 
-	return !IsErrorMaterial( m_pDominatedMaterial ) && !IsErrorMaterial( m_pNemesisMaterial );
+	if ( IsErrorMaterial( m_pDominatedMaterial ) || IsErrorMaterial( m_pNemesisMaterial ) )
+		return false;
+
+	return true;
 }
 
 void CDominationMarker::Shutdown()
@@ -98,7 +101,7 @@ void CDominationMarker::Draw()
 			continue;
 
 		Vector vecOrigin = pPlayer->WorldSpaceCenter();
-		const Vector &vecViewRight = CurrentViewRight();
+		Vector vecViewRight = CurrentViewRight();
 		if ( fabs( vecViewRight.z ) > 0.95 )
 			continue;
 
@@ -106,7 +109,7 @@ void CDominationMarker::Draw()
 		VectorNormalize( vecRight );
 
 		color32 color = GetDominationMarkerColor();
-		float flSize = g_flPlayerMarkerSize;
+		float flSize = g_flHeadIconSize;
 		Vector vecUp( 0.0f, 0.0f, 1.0f );
 
 		pRenderContext->Bind( pMaterial );

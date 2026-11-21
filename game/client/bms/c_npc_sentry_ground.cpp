@@ -82,6 +82,7 @@ void C_NPC_Sentry_Ground::Spawn( void )
 
 void C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent( void )
 {
+	Vector vecOrigin;
 	if ( m_iMuzzleAttachment == -1 )
 		return;
 
@@ -96,7 +97,6 @@ void C_NPC_Sentry_Ground::ProcessMuzzleFlashEvent( void )
 
 	if ( muzzleflash_light.GetBool() )
 	{
-		Vector vecOrigin;
 		QAngle angAngles;
 		GetAttachment( m_iMuzzleAttachment, vecOrigin, angAngles );
 

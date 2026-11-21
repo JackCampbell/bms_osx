@@ -788,7 +788,7 @@ void CVideoMode_Common::SetupStartupGraphic()
     COM_TimestampedLog( "CVideoMode_Common::Init  SetupStartupGraphic" );
 
     // get the image to load
-    char material[_MAX_PATH];
+    char material[MAX_PATH];
     CUtlBuffer buf;
 
     ComputeStartupGraphicName( material, sizeof(material) );
@@ -892,23 +892,20 @@ void CVideoMode_Common::DrawStartupGraphic()
     int lw = m_pLoadingTexture->Width();
     int lh = m_pLoadingTexture->Height();
 
-	float flTexWide, flTexTall;
 	float flAspectRatio = GetScreenAspect();
+	float flTexWide = 1600.0f;
+	float flTexTall = 1200.0f;
 	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
 	{
 		flTexWide = 1920.0f;
 		flTexTall = 1080.0f;
 	}
-	else if ( flAspectRatio != 1.6f )
-	{
-		flTexWide = 1600.0f;
-		flTexTall = 1200.0f;
-	}
-	else
+	else if ( flAspectRatio == 1.6f )
 	{
 		flTexWide = 1920.0f;
 		flTexTall = 1200.0f;
 	}
+#line 912
 
 	if (debugstartup)
 	{
@@ -1385,7 +1382,7 @@ void CVideoMode_Common::AdjustWindow( int nWidth, int nHeight, int nBPP, bool bW
 	{
 		// Give it a frame (pretty much WS_OVERLAPPEDWINDOW except for we do not modify the
 		// flags corresponding to resizing-frame and maximize-box)
-		if( !CommandLine()->FindParm( "-noborder" ) && !m_bVROverride )
+		if( !CommandLine()->FindParm( "-noborder" ) && !m_bVROverride && !bNoWindowBorder )
 		{
 			style |= WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
 		}

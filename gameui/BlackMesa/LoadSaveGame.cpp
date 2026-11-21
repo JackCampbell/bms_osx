@@ -20,6 +20,7 @@
 #include "tier1/fmtstr.h"
 #include "tier1/utlbuffer.h"
 #include "mathlib/mathlib.h"
+#include "mathlib/vector4d.h"
 #include "KeyValues.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
@@ -177,31 +178,19 @@ protected:
 		BaseClass::ApplySettings( pInResourceData );
 
 		vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
-		if ( !pScheme )
-			return;
-
-		for ( int i = 0; i < 3; i++ )
+		if ( pScheme )
 		{
-			const char *pState;
-			switch ( i )
+			for ( int i = 0; i < 3; i++ )
 			{
-			case 1:
-				pState = "Selected";
-				break;
-			case 2:
-				pState = "Focus";
-				break;
-			default:
-				pState = "Default";
-				break;
+				const char *pState = ( i == 1 ) ? "Selected" : ( ( i == 2 ) ? "Focus" : "Default" );
+
+				m_ChapterColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Chapter.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
+				m_DateColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Date.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
 			}
 
-			m_ChapterColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Chapter.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
-			m_DateColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Date.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
+			m_hChapterFont = pScheme->GetFont( pInResourceData->GetString( "Chapter.Font", "" ), true );
+			m_hDateFont = pScheme->GetFont( pInResourceData->GetString( "Date.Font", "" ), true );
 		}
-
-		m_hChapterFont = pScheme->GetFont( pInResourceData->GetString( "Chapter.Font", "" ), true );
-		m_hDateFont = pScheme->GetFont( pInResourceData->GetString( "Date.Font", "" ), true );
 	}
 
 private:
@@ -689,16 +678,10 @@ void SaveGameItem::FormatFileTimeString( time_t nFileTime, wchar_t *pOutputBuffe
 	}
 
 	const wchar_t *pWeekdayString = g_pVGuiLocalize->Find( CFmtStr( "#GameUI_%s", s_weekdays[pTimeInfo->tm_wday] ) );
-	if ( !pWeekdayString )
-	{
-		pWeekdayString = L"";
-	}
+	pWeekdayString = pWeekdayString ? pWeekdayString : L"";
 
 	const wchar_t *pMonthString = g_pVGuiLocalize->Find( CFmtStr( "#GameUI_%s", s_months[pTimeInfo->tm_mon] ) );
-	if ( !pMonthString )
-	{
-		pMonthString = L"";
-	}
+	pMonthString = pMonthString ? pMonthString : L"";
 
 	const wchar_t *pCurrent = pDateTimeFormatString;
 	wchar_t *pOutputString = pOutputBuffer;
@@ -856,13 +839,13 @@ LoadSaveGame::LoadSaveGame( vgui::Panel *parent, const char *panelName, WINDOW_T
 	m_bUnknown22e = true;
 	SetDeleteSelfOnClose( true );
 
-	if ( !m_bIsSaveGameDialog )
-	{
-		SetTitle( "#GameUI_Load", false );
-	}
-	else
+	if ( m_bIsSaveGameDialog )
 	{
 		SetTitle( "#GameUI_SaveAndQuit", false );
+	}
+	else if ( !m_bIsSaveGameDialog )
+	{
+		SetTitle( "#GameUI_Load", false );
 	}
 
 	m_pBtnLoad = NULL;

@@ -3471,6 +3471,14 @@ int CTeamplayRoundBasedRules::GetBonusRoundTime( bool bFinal /*= false*/ )
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+int CTeamplayRoundBasedRules::GetPostMatchPeriod()
+{
+	return mp_tournament_post_match_period.GetInt();
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: returns true if we should even bother to do balancing stuff
 //-----------------------------------------------------------------------------
 bool CTeamplayRoundBasedRules::ShouldBalanceTeams( void )
@@ -3663,6 +3671,34 @@ void CTeamplayRoundBasedRules::OnDataChanged( DataUpdateType_t updateType )
 	if ( m_bInOvertime && ( m_bOldInOvertime != m_bInOvertime ) )
 	{
 		HandleOvertimeBegin();
+	}
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: 
+//-----------------------------------------------------------------------------
+void CTeamplayRoundBasedRules::Update( float frametime )
+{
+	int nTime = 0;
+	if ( m_flRestartRoundTime > gpGlobals->curtime )
+	{
+		nTime = (int)ceil( m_flRestartRoundTime - gpGlobals->curtime );
+	}
+	else if ( m_flCountdownTime > gpGlobals->curtime )
+	{
+		nTime = (int)ceil( m_flCountdownTime - gpGlobals->curtime );
+	}
+
+	if ( m_nLastEventFiredTime != nTime )
+	{
+		m_nLastEventFiredTime = nTime;
+
+		IGameEvent *event = gameeventmanager->CreateEvent( "restart_timer_time" );
+		if ( event )
+		{
+			event->SetInt( "time", nTime );
+			gameeventmanager->FireEventClientSide( event );
+		}
 	}
 }
 #endif // CLIENT_DLL

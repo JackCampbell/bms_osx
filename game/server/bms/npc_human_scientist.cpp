@@ -5,6 +5,8 @@
 #include "ai_behavior_fear.h"
 #include "ai_basecolleague.h"
 #include "props.h"
+#include "npc_talker.h"
+#include "hl2_player.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -170,6 +172,22 @@ protected:
 	// sizeof 5544 (0x15a8)
 };
 
+class CNPC_Eli : public CNPC_Human_Scientist
+{
+public:
+	DECLARE_CLASS( CNPC_Eli, CNPC_Human_Scientist );
+
+	virtual bool CreateBehaviors()
+	{
+		return CAI_BaseColleague::CreateBehaviors();
+	}
+
+	virtual void SelectModel()
+	{
+		SetModelName( AllocPooledString( "models/humans/scientist_eli.mdl" ) );
+	}
+};
+
 class CNPC_Human_Scientist_Female : public CNPC_Human_Scientist
 {
 public:
@@ -193,22 +211,6 @@ public:
 	virtual void SelectModel()
 	{
 		SetModelName( AllocPooledString( "models/humans/scientist_female.mdl" ) );
-	}
-};
-
-class CNPC_Eli : public CNPC_Human_Scientist
-{
-public:
-	DECLARE_CLASS( CNPC_Eli, CNPC_Human_Scientist );
-
-	virtual bool CreateBehaviors()
-	{
-		return CAI_BaseColleague::CreateBehaviors();
-	}
-
-	virtual void SelectModel()
-	{
-		SetModelName( AllocPooledString( "models/humans/scientist_eli.mdl" ) );
 	}
 };
 

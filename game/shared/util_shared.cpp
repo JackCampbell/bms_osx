@@ -1013,7 +1013,9 @@ bool UTIL_CanEntityFit( CBaseEntity *pEntity, const Vector &vOrigin, const Vecto
 	trace_t trace;
 	UTIL_TraceHull( vOrigin, vOrigin, vMins, vMaxs, mask, pFilter, &trace );
 
-	return ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) );
+	if ( trace.fraction == 1 && trace.allsolid != 1 && (trace.startsolid != 1) )
+		return true;
+	return false;
 }
 
 Vector UTIL_DropToGround( CBaseEntity *pMainEnt, const Vector &vPos, const Vector &vMins, const Vector &vMaxs )
@@ -1154,9 +1156,9 @@ void UTIL_StringToVector( float *pVector, const char *pString )
 
 QAngle UTIL_QAngleFromConVar( ConVar &conVar )
 {
-	QAngle angle;
-	UTIL_StringToFloatArray( angle.Base(), 3, conVar.GetString() );
-	return angle;
+	float fl[3];
+	UTIL_StringToFloatArray( fl, 3, conVar.GetString() );
+	return QAngle( fl[0], fl[1], fl[2] );
 }
 
 void UTIL_StringToIntArray( int *pVector, int count, const char *pString )

@@ -14,6 +14,8 @@
 
 #include "c_baseplayer.h"
 
+class C_BlackMesaBaseWeapon;
+
 class C_BlackMesaPlayer : public C_BasePlayer
 {
 public:
@@ -22,7 +24,7 @@ public:
 	bool GetTeamColor( Color &clr );
 	int GetArmorValue();
 	// returns C_BlackMesaBaseWeapon in Crowbar's header
-	C_BaseCombatWeapon *GetActiveBlackMesaWeapon() const;
+	C_BlackMesaBaseWeapon *GetActiveBlackMesaWeapon() const;
 
 	bool IsSprinting() const { return m_bIsSprinting; }
 	bool IsZooming() const { return m_bZooming; }
@@ -87,14 +89,16 @@ public:
 	bool					m_bPlayerDominated[MAX_PLAYERS + 1];		// 0x19a4
 	bool					m_bPlayerDominatingMe[MAX_PLAYERS + 1];	// 0x19c6
 
-	bool IsPlayerDominated( int iPlayerIndex ) { return iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS && m_bPlayerDominated[iPlayerIndex]; }
-	bool IsPlayerDominatingMe( int iPlayerIndex ) { return iPlayerIndex >= 1 && iPlayerIndex <= MAX_PLAYERS && m_bPlayerDominatingMe[iPlayerIndex]; }
+	bool IsPlayerDominated( int iPlayerIndex ) { if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS ) return false; return m_bPlayerDominated[iPlayerIndex]; }
+	bool IsPlayerDominatingMe( int iPlayerIndex ) { if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS ) return false; return m_bPlayerDominatingMe[iPlayerIndex]; }
 };
 
+#ifdef POSIX
 static_assert( sizeof( C_BasePlayer ) == 0x16cc, "C_BasePlayer is 5836 bytes in retail" );
 static_assert( offsetof( C_BlackMesaPlayer, m_flLastTimeHitEnemyPlayer ) == 0x1768, "retail offset" );
 static_assert( offsetof( C_BlackMesaPlayer, m_ArmorValueBMS ) == 0x17a4, "retail offset" );
 static_assert( offsetof( C_BlackMesaPlayer, m_bAutoCrouchJump ) == 0x17e6, "retail offset" );
+#endif
 
 inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BasePlayer *pPlayer )
 {

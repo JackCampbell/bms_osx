@@ -298,7 +298,7 @@ static void AddSingleDynamicLightToBumpLighting( dlight_t& dl, SurfaceHandle_t s
 				float lDotN = DotProduct( lightDirection, MSurf_Plane( surfID ).normal );
 				if (lDotN < 1e-3)
 					lDotN = 1e-3;
-				scale /= lDotN;
+				scale *= lDotN;
 
 				int i;
 				for( i = 1; i < NUM_BUMP_VECTS + 1; i++ )
@@ -1116,7 +1116,7 @@ static void ComputeLightmapFromLightstyle( msurfacelighting_t *pLighting, bool c
 
 	ColorRGBExp32 *pLightmap = pLighting->m_pSamples;
 
-	int nLightmaps;
+	unsigned int nLightmaps;
 	for ( nLightmaps = 0; nLightmaps < MAXLIGHTMAPS; ++nLightmaps )
 	{
 		if ( pLighting->m_nStyles[nLightmaps] == 255 )

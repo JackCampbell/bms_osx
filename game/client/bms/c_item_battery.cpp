@@ -67,10 +67,7 @@ END_RECV_TABLE()
 
 void C_Item_Battery::CreateLightEffects( void )
 {
-	if ( !cl_battery_dlights.GetBool() )
-		return;
-
-	if ( g_pGameRules->IsMultiplayer() )
+	if ( !cl_battery_dlights.GetBool() || g_pGameRules->IsMultiplayer() )
 		return;
 
 	if ( !m_pLight )
@@ -96,7 +93,7 @@ void C_Item_Battery::CreateLightEffects( void )
 	{
 		CodeLightSetOrigin( m_pLight, GetAbsOrigin() );
 		VMatrix matLight = SetupMatrixOrgAngles( GetAbsOrigin(), GetAbsAngles() );
-		MatrixInverseTR( matLight, m_pLight->m_matCookie );
+		matLight.InverseGeneral( m_pLight->m_matCookie );
 	}
 
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
@@ -172,7 +169,7 @@ void C_AmmoBox::CreateLightEffects( void )
 class C_AmmoCanister : public C_AmmoBox
 {
 public:
-	DECLARE_CLASS( C_AmmoCanister, C_AmmoBox );
+	DECLARE_CLASS( C_AmmoCanister, C_BasePickup );
 	DECLARE_CLIENTCLASS();
 };
 

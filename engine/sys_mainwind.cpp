@@ -952,10 +952,20 @@ bool CGame::CreateGameWindow( void )
 	// find the icon file in the filesystem
 	if ( IsPC() )
 	{
-		char localPath[ MAX_PATH ];
-		if ( g_pFileSystem->GetLocalPath( "resource/game.ico", localPath, sizeof(localPath) ) )
+		char localPath[ MAX_PATH ] = { 0 };
 		{
-			g_pFileSystem->GetLocalCopy( localPath );
+			CUtlBuffer buf;
+			if ( g_pFileSystem->ReadFile( "resource/game.ico", "MOD", buf ) )
+			{
+				g_pFileSystem->CreateDirHierarchy( "resource", "GAME_WRITE" );
+				if ( g_pFileSystem->WriteFile( "resource/game.ico", "GAME_WRITE", buf ) )
+				{
+					g_pFileSystem->RelativePathToFullPath( "resource/game.ico", "GAME_WRITE", localPath, sizeof(localPath) );
+				}
+			}
+		}
+		if ( Q_strlen( localPath ) > 0 )
+		{
 			wc.hIcon = (HICON)::LoadImage(NULL, localPath, IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
 		}
 		else
@@ -963,6 +973,7 @@ bool CGame::CreateGameWindow( void )
 			wc.hIcon = (HICON)LoadIcon( GetModuleHandle( 0 ), MAKEINTRESOURCE( DEFAULT_EXE_ICON ) );
 		}
 	}
+#line 966
 	
 
 #ifndef SWDS
@@ -1054,10 +1065,20 @@ bool CGame::CreateGameWindow( void )
 		return false;
 	}
 	
-	char localPath[ MAX_PATH ];
-	if ( g_pFileSystem->GetLocalPath( "resource/game-icon.bmp", localPath, sizeof(localPath) ) )
+	char localPath[ MAX_PATH ] = { 0 };
 	{
-		g_pFileSystem->GetLocalCopy( localPath );
+		CUtlBuffer buf;
+		if ( g_pFileSystem->ReadFile( "resource/game-icon.bmp", "MOD", buf ) )
+		{
+			g_pFileSystem->CreateDirHierarchy( "resource", "GAME_WRITE" );
+			if ( g_pFileSystem->WriteFile( "resource/game-icon.bmp", "GAME_WRITE", buf ) )
+			{
+				g_pFileSystem->RelativePathToFullPath( "resource/game-icon.bmp", "GAME_WRITE", localPath, sizeof(localPath) );
+			}
+		}
+	}
+	if ( Q_strlen( localPath ) > 0 )
+	{
 		g_pLauncherMgr->SetApplicationIcon( localPath );
 	}
 

@@ -16,9 +16,9 @@
 // We don't currently support smooth cascade transitioning on Gameconsoles. This convar must be adjusted if we ever do.
 ConVar cl_csm_shadow_split_lerp_factor_range( "cl_csm_shadow_split_lerp_factor_range", IsGameConsole() ? "0" : ".2", FCVAR_CHEAT );
 ConVar cl_csm_shadow_split_radial_dist_lerp_factor_multiplier( "cl_csm_shadow_split_radial_dist_lerp_factor_multiplier", IsGameConsole() ? ".75" : ".85", FCVAR_CHEAT );
-ConVar cl_csm_light_radius1( "cl_csm_light_radius1", "0.001", FCVAR_CHEAT );
-ConVar cl_csm_light_radius2( "cl_csm_light_radius2", "0.001", FCVAR_CHEAT );
-ConVar cl_csm_light_radius3( "cl_csm_light_radius3", "0.001", FCVAR_CHEAT );
+ConVar cl_csm_light_radius1( "cl_csm_light_radius1", "0.001", FCVAR_CHEAT, "" );
+ConVar cl_csm_light_radius2( "cl_csm_light_radius2", "0.001", FCVAR_CHEAT, "" );
+ConVar cl_csm_light_radius3( "cl_csm_light_radius3", "0.001", FCVAR_CHEAT, "" );
 
 namespace CCSMFrustumDefinition
 {
@@ -211,7 +211,7 @@ uint CCSMParallelSplit::ComputeCullingVolumePlanes( VPlane *pOutPlanes, Vector v
 	for ( uint i = 0; i < CCSMFrustumDefinition::NUM_FRUSTUM_VERTS; ++i )
 	{
 		sceneProjToWorld.V3Mul( Vector( CCSMFrustumDefinition::g_vProjFrustumVerts[i].x, CCSMFrustumDefinition::g_vProjFrustumVerts[i].y, CCSMFrustumDefinition::g_vProjFrustumVerts[i].z ), vWorldFrustumVerts[i] );
-		if ( !vWorldFrustumVerts[i].IsValid() || vWorldFrustumVerts[i] == Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+		if ( !vWorldFrustumVerts[i].IsValid() )
 		{
 			// If this assert fires, something is probably wrong with the frustum's matrices.
 			// this log triggers all the time with the particle editor up

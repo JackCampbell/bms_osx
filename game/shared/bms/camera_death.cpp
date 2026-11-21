@@ -38,7 +38,7 @@ public:
 		}
 		else
 		{
-			SetCollisionBounds( Vector( -12, -12, -12 ), Vector( 12, 12, 12 ) );
+			Vector mins, maxs; maxs.z = 12; maxs.y = 12; maxs.x = 12; mins.x = -12; mins.y = -12; mins.z = -12; SetCollisionBounds( mins, maxs );
 			SetSolid( SOLID_BBOX );
 			SetMoveType( MOVETYPE_FLYGRAVITY );
 		}

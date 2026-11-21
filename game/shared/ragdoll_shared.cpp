@@ -695,7 +695,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 
 		bool bHit = tr.fraction < 1.0f;
 		Vector vecNormal = bHit ? tr.plane.normal : vec3_origin;
-		if ( !vecNormal.IsZero( 1.0f / 128.0f ) && vecNormal.IsValid() && vecNormal != Vector( FLT_MAX, FLT_MAX, FLT_MAX ) )
+		if ( !vecNormal.IsZero( 1.0f / 128.0f ) && vecNormal.IsValid() )
 		{
 			VectorNormalize( vecNormal );
 		}
@@ -1165,7 +1165,7 @@ C_EntityDissolve *DissolveEffect( C_BaseEntity *pTarget, float flTime )
 
 	if ( pDissolve->InitializeAsClientEntity( "sprites/blueglow1.vmt", RENDER_GROUP_TRANSLUCENT_ENTITY ) == false )
 	{
-		pDissolve->Release();
+		cl_entitylist->AddToDeleteList( pDissolve );
 		return NULL;
 	}
 
@@ -1202,7 +1202,7 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 
 	if ( pFire->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) == false )
 	{
-		pFire->Release();
+		cl_entitylist->AddToDeleteList( pFire );
 		return NULL;
 	}
 
@@ -1217,7 +1217,6 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 		pFire->OnDataChanged( DATA_UPDATE_CREATED );
 		pFire->SetAbsOrigin( pTarget->GetAbsOrigin() );
 
-#ifdef HL2_EPISODIC
 		if ( pServerFire )
 		{
 			if ( pServerFire->IsEffectActive(EF_DIMLIGHT) )
@@ -1229,7 +1228,6 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 				pFire->AddEffects( EF_BRIGHTLIGHT );
 			}
 		}
-#endif
 
 		//Play a sound
 		CPASAttenuationFilter filter( pTarget );
@@ -1327,7 +1325,7 @@ void CBaseAnimating::TransferDissolveFrom( CBaseAnimating *pAnim )
 			pDissolve->SetDissolverOrigin( pDissolveFrom->GetDissolverOrigin() );
 			pDissolve->SetDissolveType( pDissolveFrom->GetDissolveType() );
 
-			if ( pDissolveFrom->GetDissolveType() == ENTITY_DISSOLVE_CORE )
+			if ( pDissolveFrom->GetDissolveType() == ENTITY_DISSOLVE_BMS_CORE )
 			{
 				pDissolve->SetMagnitude( pDissolveFrom->GetMagnitude() );
 				pDissolve->m_flFadeOutStart = CORE_DISSOLVE_FADE_START;

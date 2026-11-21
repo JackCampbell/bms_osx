@@ -59,6 +59,12 @@
 
 // #define VISUALIZE_TIME_AVERAGE 1
 
+// Black Mesa's G-buffer passes (ModelRenderInfo_t::flags); names provisional until model_types.h has them
+#ifndef STUDIO_GBUFFERTEXTURE
+#define STUDIO_GBUFFERTEXTURE			0x02000000
+#define STUDIO_GBUFFERTEXTURE2			0x04000000
+#endif
+
 extern ConVar r_flashlight_version2;
 
 //-----------------------------------------------------------------------------
@@ -179,41 +185,52 @@ void R_InitStudio( void )
 
 bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 {
-	// BAD
-	light.m_Attenuation0 = 0.0f;
-	light.m_Attenuation1 = 0.0f;
-	light.m_Attenuation2 = 0.0f;
+	int nType = pWorldLight->type;
 
-	switch(pWorldLight->type)
+	if ( nType == emit_surface )
+	{
+		// A 180 degree spotlight
+		light.m_Type = MATERIAL_LIGHT_SPOT;
+		light.m_Color = pWorldLight->intensity;
+		light.m_Position = pWorldLight->origin;
+		light.m_Direction = pWorldLight->normal;
+		light.m_Range = pWorldLight->radius;
+		light.m_Falloff = 1.0f;
+		light.m_Attenuation0 = 0.0f;
+		light.m_Attenuation1 = 0.0f;
+		light.m_Attenuation2 = 1.0f;
+		light.m_Theta = M_PI * 0.5f;
+		light.m_Phi = M_PI * 0.5f;
+		light.m_ThetaDot = 0.0f;
+		light.m_PhiDot = 0.0f;
+		light.m_OneOverThetaDotMinusPhiDot = 1.0f;
+		light.m_Flags = LIGHTTYPE_OPTIMIZATIONFLAGS_DERIVED_VALUES_CALCED | LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2;
+		return true;
+	}
+	float flAttenuation0 = 0.0f;
+	float flAttenuation1 = 0.0f;
+	float flAttenuation2 = 0.0f;
+	light.m_OneOverThetaDotMinusPhiDot = 1.0f;
+	switch(nType)
 	{
 	case emit_spotlight:
 		light.m_Type = MATERIAL_LIGHT_SPOT;
-		light.m_Attenuation0 = pWorldLight->constant_attn;
-		light.m_Attenuation1 = pWorldLight->linear_attn;
-		light.m_Attenuation2 = pWorldLight->quadratic_attn;
-		light.m_Theta = 2.0 * acos( pWorldLight->stopdot );
-		light.m_Phi = 2.0 * acos( pWorldLight->stopdot2 );
+		flAttenuation0 = pWorldLight->constant_attn;
+		flAttenuation1 = pWorldLight->linear_attn;
+		flAttenuation2 = pWorldLight->quadratic_attn;
+		light.m_Theta = 2.0f * acos( pWorldLight->stopdot );
+		light.m_Phi = 2.0f * acos( pWorldLight->stopdot2 );
 		light.m_ThetaDot = pWorldLight->stopdot;
 		light.m_PhiDot = pWorldLight->stopdot2;
 		light.m_Falloff = pWorldLight->exponent ? pWorldLight->exponent : 1.0f;
-		break;
-
-	case emit_surface:
-		// A 180 degree spotlight
-		light.m_Type = MATERIAL_LIGHT_SPOT;
-		light.m_Attenuation2 = 1.0;
-		light.m_Theta = M_PI;
-		light.m_Phi = M_PI;
-		light.m_ThetaDot = 0.0f;
-		light.m_PhiDot = 0.0f;
-		light.m_Falloff = 1.0f;
+		light.RecalculateOneOverThetaDotMinusPhiDot();
 		break;
 
 	case emit_point:
 		light.m_Type = MATERIAL_LIGHT_POINT;
-		light.m_Attenuation0 = pWorldLight->constant_attn;
-		light.m_Attenuation1 = pWorldLight->linear_attn;
-		light.m_Attenuation2 = pWorldLight->quadratic_attn;
+		flAttenuation0 = pWorldLight->constant_attn;
+		flAttenuation1 = pWorldLight->linear_attn;
+		flAttenuation2 = pWorldLight->quadratic_attn;
 		break;
 
 	case emit_skylight:
@@ -228,70 +245,72 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 	}
 
 	// No attenuation case..
-	if ((light.m_Attenuation0 == 0.0f) && (light.m_Attenuation1 == 0.0f) &&
-		(light.m_Attenuation2 == 0.0f))
+	if ((flAttenuation0 == 0.0f) && (flAttenuation1 == 0.0f) && (flAttenuation2 == 0.0f))
 	{
-		light.m_Attenuation0 = 1.0f;
+		flAttenuation0 = 1.0f;
 	}
 
 	// renormalize light intensity...
-	memcpy( &light.m_Position, &pWorldLight->origin, 3 * sizeof(float) );
-	memcpy( &light.m_Direction, &pWorldLight->normal, 3 * sizeof(float) );
-	light.m_Color[0] = pWorldLight->intensity[0];
-	light.m_Color[1] = pWorldLight->intensity[1];
-	light.m_Color[2] = pWorldLight->intensity[2];
-
-	// Make it stop when the lighting gets to min%...
-	float intensity = sqrtf( DotProduct( light.m_Color, light.m_Color ) );
+	light.m_Color = pWorldLight->intensity;
+	light.m_Position = pWorldLight->origin;
+	light.m_Direction = pWorldLight->normal;
 
 	// Compute the light range based on attenuation factors
-	if (pWorldLight->radius != 0)
+	float flRange = pWorldLight->radius;
+	if (flRange == 0.0f)
 	{
-		light.m_Range = pWorldLight->radius;
-	}
-	else
-	{
+		// Make it stop when the lighting gets to min%...
+		float intensity = sqrtf( DotProduct( light.m_Color, light.m_Color ) );
 		// FALLBACK: older lights use this
-		if (light.m_Attenuation2 == 0.0f)
+		if (flAttenuation2 == 0.0f)
 		{
-			if (light.m_Attenuation1 == 0.0f)
+			if (flAttenuation1 == 0.0f)
 			{
-				light.m_Range = sqrtf(FLT_MAX);
+				flRange = sqrtf(FLT_MAX);
 			}
 			else
 			{
-				light.m_Range = (intensity / MIN_LIGHT_VALUE - light.m_Attenuation0) / light.m_Attenuation1;
+				flRange = (intensity / MIN_LIGHT_VALUE - flAttenuation0) / flAttenuation1;
 			}
 		}
 		else
 		{
-			float a = light.m_Attenuation2;
-			float b = light.m_Attenuation1;
-			float c = light.m_Attenuation0 - intensity / MIN_LIGHT_VALUE;
+			float a = flAttenuation2;
+			float b = flAttenuation1;
+			float c = flAttenuation0 - intensity / MIN_LIGHT_VALUE;
 			float discrim = b * b - 4 * a * c;
 			if (discrim < 0.0f)
-				light.m_Range = sqrtf(FLT_MAX);
+			{
+				flRange = sqrtf(FLT_MAX);
+			}
 			else
 			{
-				light.m_Range = (-b + sqrtf(discrim)) / (2.0f * a);
-				if (light.m_Range < 0)
-					light.m_Range = 0;
+				flRange = (-b + sqrtf(discrim)) / (2.0f * a);
+				if (flRange < 0)
+				{
+					flRange = 0;
+				}
 			}
 		}
 	}
-	light.m_Flags = LIGHTTYPE_OPTIMIZATIONFLAGS_DERIVED_VALUES_CALCED;
-	if( light.m_Attenuation0 != 0.0f )
+	uint nFlags = LIGHTTYPE_OPTIMIZATIONFLAGS_DERIVED_VALUES_CALCED;
+	if( flAttenuation0 != 0.0f )
 	{
-		light.m_Flags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION0;
+		nFlags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION0;
 	}
-	if( light.m_Attenuation1 != 0.0f )
+	if( flAttenuation1 != 0.0f )
 	{
-		light.m_Flags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION1;
+		nFlags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION1;
 	}
-	if( light.m_Attenuation2 != 0.0f )
+	if( flAttenuation2 != 0.0f )
 	{
-		light.m_Flags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2;
+		nFlags |= LIGHTTYPE_OPTIMIZATIONFLAGS_HAS_ATTENUATION2;
 	}
+	light.m_Attenuation0 = flAttenuation0;
+	light.m_Attenuation1 = flAttenuation1;
+	light.m_Attenuation2 = flAttenuation2;
+	light.m_Range = flRange;
+	light.m_Flags = nFlags;
 	return true;
 }
 
@@ -303,7 +322,7 @@ bool WorldLightToMaterialLight( dworldlight_t* pWorldLight, LightDesc_t& light )
 static void R_SetNonAmbientLightingState( int numLights, dworldlight_t *locallight[MAXLOCALLIGHTS],
 										  int *pNumLightDescs, LightDesc_t *pLightDescs, bool bUpdateStudioRenderLights )
 {
-	VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK("R_SetNonAmbientLightingState");
+	VPROF("R_SetNonAmbientLightingState");
 	Assert( numLights >= 0 && numLights <= MAXLOCALLIGHTS );
 
 	// convert dworldlight_t's to LightDesc_t's and send 'em down to g_pStudioRender->
@@ -715,6 +734,9 @@ public:
 	{
 		CColorMeshData *data = new CColorMeshData;
 
+		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+		int numLightingComponents = r_bakedvertexlit_streams.GetInt();
+
 		data->m_bHasInvalidVB = false;
 		data->m_bColorMeshValid = false;
 		data->m_bColorTextureValid = false;
@@ -724,7 +746,7 @@ public:
 		data->m_hAsyncControlTexel = NULL;
 		data->m_fnHandle = params.m_fnHandle;
 		
-		data->m_nTotalSize = params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4;
+		data->m_nTotalSize = params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4 * numLightingComponents;
 		data->m_nMeshes = params.m_nMeshes;
 		data->m_pMeshInfos = new ColorMeshInfo_t[params.m_nMeshes];
 		Q_memset( data->m_pMeshInfos, 0, params.m_nMeshes*sizeof( ColorMeshInfo_t ) );
@@ -736,6 +758,18 @@ public:
 		for ( int i=0; i<params.m_nMeshes; i++ )
 		{
 			VertexFormat_t vertexFormat = VERTEX_SPECULAR;
+			switch ( numLightingComponents )
+			{
+			case 1:
+				vertexFormat = VERTEX_SPECULAR;
+				break;
+			case 3:
+				vertexFormat = VERTEX_NORMAL;
+				break;
+			case 4:
+				vertexFormat = VERTEX_TEXCOORD_SIZE( 0, 4 );
+				break;
+			}
 
 			data->m_pMeshInfos[i].m_pMesh				= NULL;
 			data->m_pMeshInfos[i].m_pPooledVBAllocator	= params.m_pPooledVBAllocator;
@@ -788,8 +822,10 @@ public:
 
 	static unsigned int EstimatedSize( const colormeshparams_t &params )
 	{
+		static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+		int numLightingComponents = r_bakedvertexlit_streams.GetInt();
 		// each vertex is a 4 byte color
-		return params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4;
+		return params.m_nMeshes * sizeof( IMesh* ) + params.m_nTotalVertexes * 4 * numLightingComponents;
 	}
 
 	int					m_nMeshes;
@@ -1415,7 +1451,7 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 	// Cache off lighting data for rendering decals - only on dx8/dx9.
 	LightingState_t lightingDecalState;
 
-	drawInfo.m_bStaticLighting = bStaticLighting && g_pMaterialSystemHardwareConfig->SupportsStaticPlusDynamicLighting();
+	drawInfo.m_bStaticLighting = bStaticLighting && g_pMaterialSystemHardwareConfig->SupportsStaticPlusDynamicLighting() && r_bakedvertexlit.GetBool();
 	drawInfo.m_nLocalLightCount = 0;
 
 	// Compute lighting origin from input
@@ -1501,13 +1537,14 @@ void CModelRender::StudioSetupLighting( const DrawModelState_t &state, const Vec
 			}
 
 			lightingDecalState.CopyLocalLights( pModelInst->m_AmbientLightingState );
-			lightingDecalState.AddAllLocalLights( lightingState );
+			lightingDecalState.AddAllLocalLights( lightingState, vLightingOrigin );
 
 			Assert( lightingDecalState.numlights >= 0 && lightingDecalState.numlights <= MAXLOCALLIGHTS );
 		}
 	}
 	else	// !pLightcache
 	{
+		VPROF_TEMPORARY_OVERRIDE_BECAUSE_SPECIFYING_LEVEL_2_FROM_THE_COMMANDLINE_DOESNT_WORK( "StudioSetupLighting (!pLightcache)");
 		vecDebugLightingOrigin = vLightingOrigin;
 		pDebugLightingOrigin = &vecDebugLightingOrigin;
 
@@ -2101,6 +2138,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 #ifndef SWDS
 	bool bShadowDepth = (pInfo.flags & STUDIO_SHADOWDEPTHTEXTURE) != 0;
 	bool bSSAODepth = ( pInfo.flags & STUDIO_SSAODEPTHTEXTURE ) != 0;
+	bool bGBuffer = ( pInfo.flags & ( STUDIO_GBUFFERTEXTURE | STUDIO_GBUFFERTEXTURE2 ) ) != 0;
 
 	// Bail if we're rendering into shadow depth map and this model doesn't cast shadows
 	if ( bShadowDepth && ( ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_DO_NOT_CAST_SHADOWS ) != 0 ) )
@@ -2126,20 +2164,24 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		g_pStudioRender->UnlockFlexWeights();
 	}
 
-	// OPTIMIZE: Try to precompute part of this mess once a frame at the very least.
-	bool bUsesBumpmapping = ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 80 ) && ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
-
 	bool bStaticLighting = ( state.m_drawFlags & STUDIORENDER_DRAW_STATIC_LIGHTING ) &&
 								( state.m_pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) && 
-								( !bUsesBumpmapping ) && 
 								( pInfo.instance != MODEL_INSTANCE_INVALID ) &&
-								g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream();
+								g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream() &&
+								r_bakedvertexlit.GetBool();
+
+	if ( pInfo.instance != MODEL_INSTANCE_INVALID )
+	{
+		ModelInstance_t inst = m_ModelInstances[pInfo.instance];
+		IHandleEntity *pProp = inst.m_pRenderable->GetIClientUnknown();
+		bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
+	}
 
 	bool bVertexLit = ( pInfo.pModel->flags & MODELFLAG_VERTEXLIT ) != 0;
 
 	bool bNeedsEnvCubemap = r_showenvcubemap.GetInt() || ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP );
 	
-	if ( r_drawmodellightorigin.GetBool() && !bShadowDepth && !bSSAODepth )
+	if ( r_drawmodellightorigin.GetBool() && !bShadowDepth && !bSSAODepth && !bGBuffer )
 	{
 		DebugDrawLightingOrigin( state, pInfo );
 	}
@@ -2223,7 +2265,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 	info.m_pColorMeshes = pColorMeshes;
 
 	// Don't do decals if shadow depth mapping...
-	info.m_Decals = ( bShadowDepth || bSSAODepth ) ? STUDIORENDER_DECAL_INVALID : state.m_decals;
+	info.m_Decals = ( bShadowDepth || bSSAODepth || bGBuffer ) ? STUDIORENDER_DECAL_INVALID : state.m_decals;
 
 	// Get perf stats if we are going to use them.
 	int overlayVal = r_drawmodelstatsoverlay.GetInt();
@@ -2235,10 +2277,16 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		drawFlags |= STUDIORENDER_SHADOWDEPTHTEXTURE;
 	}
 
-	if ( bSSAODepth == true )
+	if ( bSSAODepth )
 	{
 		drawFlags |= STUDIORENDER_DRAW_OPAQUE_ONLY;
 		drawFlags |= STUDIORENDER_SSAODEPTHTEXTURE;
+	}
+
+	if ( bGBuffer )
+	{
+		drawFlags |= STUDIORENDER_DRAW_OPAQUE_ONLY;
+		drawFlags |= STUDIORENDER_GBUFFERTEXTURE;
 	}
 
 	if ( overlayVal && !bShadowDepth && !bSSAODepth )
@@ -2256,7 +2304,7 @@ void CModelRender::DrawModelExecute( const DrawModelState_t &state, const ModelR
 		pFlexDelayedWeights, pInfo.origin, drawFlags );
 	info.m_Lod = results.m_nLODUsed;
 
-	if ( overlayVal && !bShadowDepth && !bSSAODepth )
+	if ( overlayVal && !bShadowDepth && !bSSAODepth && !bGBuffer )
 	{
 		if ( overlayVal != 2 )
 		{
@@ -2488,6 +2536,11 @@ bool CModelRender::DrawModelSetup( ModelRenderInfo_t &pInfo, DrawModelState_t *p
 		state.m_drawFlags |= STUDIORENDER_SHADOWDEPTHTEXTURE;
 	}
 
+	if ( ( pInfo.flags & STUDIO_GBUFFERTEXTURE ) || ( pInfo.flags & STUDIO_GBUFFERTEXTURE2 ) )
+	{
+		state.m_drawFlags |= STUDIORENDER_GBUFFERTEXTURE;
+	}
+
 	return true;
 }
 
@@ -2561,13 +2614,9 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	if ( !(pInfo.flags & STUDIO_RENDER) )
 		return 0;
 
-	// Convert the instance to a decal handle.
-	StudioDecalHandle_t decalHandle = STUDIORENDER_DECAL_INVALID;
-	if ( (pInfo.instance != MODEL_INSTANCE_INVALID) && !(pInfo.flags & STUDIO_SHADOWDEPTHTEXTURE) )
-	{
-		decalHandle = m_ModelInstances[pInfo.instance].m_DecalHandle;
-	}
-
+#ifdef _MSC_VER
+	ModelInstanceHandle_t instance = pInfo.instance;
+#endif
 	int drawFlags = STUDIORENDER_DRAW_ENTIRE_MODEL;
 	if ( pInfo.flags & STUDIO_TWOPASS )
 	{
@@ -2597,29 +2646,37 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	}
 
 	// Shadow state...
+#ifdef _MSC_VER
+	g_pShadowMgr->SetModelShadowState( instance );
+#else
 	g_pShadowMgr->SetModelShadowState( pInfo.instance );
-
-	// OPTIMIZE: Try to precompute part of this mess once a frame at the very least.
-	bool bUsesBumpmapping = ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() >= 80 ) && ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING );
+#endif
 
 	bool bStaticLighting = (( drawFlags & STUDIORENDER_DRAW_STATIC_LIGHTING ) &&
 		( state.m_pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) && 
-		( !bUsesBumpmapping ) && 
 		( pInfo.instance != MODEL_INSTANCE_INVALID ) &&
-		g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream() );
+		g_pMaterialSystemHardwareConfig->SupportsColorOnSecondStream() &&
+		r_bakedvertexlit.GetBool() );
+
+	if ( pInfo.instance != MODEL_INSTANCE_INVALID )
+	{
+		ModelInstance_t inst = m_ModelInstances[pInfo.instance];
+		IHandleEntity *pProp = inst.m_pRenderable->GetIClientUnknown();
+		bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
+	}
 
 	bool bVertexLit = ( pInfo.pModel->flags & MODELFLAG_VERTEXLIT ) != 0;
 	bool bNeedsEnvCubemap = r_showenvcubemap.GetInt() || ( pInfo.pModel->flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP );
 
 	if ( r_drawmodellightorigin.GetBool() )
 	{
-		DebugDrawLightingOrigin( state, pInfo );
 	}
 
 	ColorMeshInfo_t *pColorMeshes = NULL;
 	DataCacheHandle_t hColorMeshData = DC_INVALID_HANDLE;
 	if ( bStaticLighting )
 	{
+		VPROF( "DrawModelExStaticProp (StaticLighting)" );
 		// have static lighting, get from cache
 		hColorMeshData = m_ModelInstances[pInfo.instance].m_ColorMeshHandle;
 		CColorMeshData *pColorMeshData = CacheGet( hColorMeshData );
@@ -2660,6 +2717,7 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	// Don't bother if we're rendering to shadow depth texture
 	if ( ( bVertexLit || bNeedsEnvCubemap ) && !bShadowDepth )
 	{
+		VPROF( "DrawModelExStaticProp (DynamicLighting)" );
 		// See if we're using static lighting
 		LightCacheHandle_t* pLightCache = NULL;
 		if ( pInfo.instance != MODEL_INSTANCE_INVALID )
@@ -2684,7 +2742,7 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 	Assert( modelloader->IsLoaded( pInfo.pModel ) );
 	info.m_pStudioHdr = state.m_pStudioHdr;
 	info.m_pHardwareData = state.m_pStudioHWData;
-	info.m_Decals = decalHandle;
+	info.m_Decals = STUDIORENDER_DECAL_INVALID;
 	info.m_Skin = pInfo.skin;
 	info.m_Body = pInfo.body;
 	info.m_HitboxSet = pInfo.hitboxset;
@@ -2697,11 +2755,28 @@ int	CModelRender::DrawModelExStaticProp( ModelRenderInfo_t &pInfo )
 		drawFlags |= STUDIORENDER_SHADOWDEPTHTEXTURE;
 	}
 
+	if ( pInfo.flags & STUDIO_SSAODEPTHTEXTURE )
+	{
+		drawFlags |= STUDIORENDER_SSAODEPTHTEXTURE;
+	}
+	else
+	{
+		drawFlags |= STUDIORENDER_GBUFFERTEXTURE;
+	}
+
 #ifdef _DEBUG
 	Vector tmp;
 	MatrixGetColumn( *pInfo.pModelToWorld, 3, &tmp );
 	Assert( VectorsAreEqual( pInfo.origin, tmp, 1e-3 ) );
 #endif
+
+	Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
+	if ( pInfo.pRenderable )
+	{
+		pInfo.pRenderable->GetColorModulation( flColor.Base() );
+		flColor[3] = pInfo.pRenderable->GetColorModulationAlpha();
+	}
+	g_pStudioRender->SetColorModulation( flColor.Base() );
 
 	g_pStudioRender->DrawModelStaticProp( info, *pInfo.pModelToWorld, drawFlags );
 
@@ -2876,8 +2951,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 		modelList[i].maxArea = 1.0f;
 		modelList[i].lodStart = lodStart;
 		modelList[i].lodCount = modelList[i].pStudioHWData ? modelList[i].pStudioHWData->m_NumLODs : 0;
-		bool bBumpMapped = (flags & MODELFLAG_STUDIOHDR_USES_BUMPMAPPING) != 0;
-		modelList[i].bStaticLighting = (( modelList[i].pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) != 0) && !bBumpMapped;
+		modelList[i].bStaticLighting = (( modelList[i].pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP ) != 0) && r_bakedvertexlit.GetBool();
 		modelList[i].bVertexLit = ( flags & MODELFLAG_VERTEXLIT ) != 0;
 		modelList[i].bNeedsCubemap = ( flags & MODELFLAG_STUDIOHDR_USES_ENV_CUBEMAP ) != 0;
 
@@ -2887,6 +2961,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	// -1 is automatic lod
 	if ( forcedLodSetting < 0 )
 	{
+		VPROF( "DrawStaticPropArrayFast (Compute LOD)" );
 		// compute the lod of each object
 		for ( int i = 0; i < objectList.Count(); i++ )
 		{
@@ -2922,14 +2997,21 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	// now build out the lighting states
 	if ( !bShadowDepth )
 	{
+		VPROF( "DrawStaticPropArrayFast (Build Lighting States)" );
 		for ( int i = 0; i < objectList.Count(); i++ )
 		{
 			robject_t &obj = objectList[i];
 			rmodel_t &model = modelList[obj.modelIndex];
-			bool bStaticLighting = (model.bStaticLighting && obj.instance != MODEL_INSTANCE_INVALID);
+			bool bStaticLighting = (model.bStaticLighting && obj.instance != MODEL_INSTANCE_INVALID && r_bakedvertexlit.GetBool());
 			bool bVertexLit = model.bVertexLit;
 			bool bNeedsEnvCubemap = bForceCubemap || model.bNeedsCubemap;
 			bool bHasDecals = ( m_ModelInstances[obj.instance].m_DecalHandle != STUDIORENDER_DECAL_INVALID ) ? true : false;
+			if ( obj.instance != MODEL_INSTANCE_INVALID )
+			{
+				ModelInstance_t inst = m_ModelInstances[obj.instance];
+				IHandleEntity *pProp = inst.m_pRenderable->GetIClientUnknown();
+				bStaticLighting = bStaticLighting && !StaticPropMgr()->PropHasBakedLightingDisabled( pProp );
+			}
 			LightingState_t *pDecalLightState = NULL;
 			if ( bHasDecals )
 			{
@@ -3030,7 +3112,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 							pDecalLightState->r_boxcolor[iCube] = m_ModelInstances[obj.instance].m_AmbientLightingState.r_boxcolor[iCube] + pState->r_boxcolor[iCube];
 						}
 						pDecalLightState->CopyLocalLights( m_ModelInstances[obj.instance].m_AmbientLightingState );
-						pDecalLightState->AddAllLocalLights( *pState );
+						pDecalLightState->AddAllLocalLights( *pState, *obj.pLightingOrigin );
 					}
 				}
 				else	// !pLightcache
@@ -3097,24 +3179,39 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	info.m_Decals = STUDIORENDER_DECAL_INVALID;
 	info.m_Body = 0;
 	info.m_HitboxSet = 0;
-	for ( int i = 0; i < objectList.Count(); i++ )
 	{
-		robject_t &obj = objectList[i];
-		if ( obj.lightIndex >= 0 )
-			continue;
-		rmodel_t &model = modelList[obj.modelIndex];
-		if ( obj.pEnvCubeMap )
+		VPROF( "DrawStaticPropArrayFast (Draw Nonlit)" );
+		for ( int i = 0; i < objectList.Count(); i++ )
 		{
-			pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
-		}
+			robject_t &obj = objectList[i];
+			if ( obj.lightIndex >= 0 )
+				continue;
+			rmodel_t &model = modelList[obj.modelIndex];
+			if ( obj.pEnvCubeMap )
+			{
+				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
+			}
 
-		info.m_pStudioHdr = model.pStudioHdr;
-		info.m_pHardwareData = model.pStudioHWData;
-		info.m_Skin = obj.skin;
-		info.m_pClientEntity = static_cast<void*>(obj.pRenderable);
-		info.m_Lod = obj.lod;
-		info.m_pColorMeshes = obj.pColorMeshes;
-		g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+			info.m_pStudioHdr = model.pStudioHdr;
+			info.m_pHardwareData = model.pStudioHWData;
+			info.m_Skin = obj.skin;
+			info.m_pClientEntity = static_cast<void*>(obj.pRenderable);
+			info.m_Lod = obj.lod;
+			info.m_pColorMeshes = obj.pColorMeshes;
+
+			Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
+			if ( obj.pRenderable )
+			{
+				obj.pRenderable->GetColorModulation( flColor.Base() );
+				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
+			}
+			g_pStudioRender->SetColorModulation( flColor.Base() );
+
+			{
+				VPROF( "DrawStaticPropArrayFast (Call DrawModelStaticProp)" );
+				g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+			}
+		}
 	}
 
 	// now render the vertex lit props
@@ -3125,25 +3222,45 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 	{
 		for ( int i = 0; i < lightObjects.Count(); i++ )
 		{
+			VPROF( "DrawStaticPropArrayFast (Render VertexLit Prop)" );
 			robject_t &obj = objectList[lightObjects[i]];
 			rmodel_t &model = modelList[obj.modelIndex];
 
 			if ( obj.pEnvCubeMap )
 			{
+				VPROF( "DrawStaticPropArrayFast (BindLocalCubemap)" );
 				pRenderContext->BindLocalCubemap( obj.pEnvCubeMap, obj.vecEnvCubemapOrigin );
 			}
 
 			LightingState_t *pState = &lightStates[obj.lightIndex];
-			g_pStudioRender->SetAmbientLightColors( pState->r_boxcolor );
-			pRenderContext->SetLightingOrigin( *obj.pLightingOrigin );
-			R_SetNonAmbientLightingState( pState->numlights, pState->locallight, &nLocalLightCount, localLightDescs, true );
+			{
+				VPROF( "DrawStaticPropArrayFast (SetAmbientLightColors / Origin)" );
+				g_pStudioRender->SetAmbientLightColors( pState->r_boxcolor );
+				pRenderContext->SetLightingOrigin( *obj.pLightingOrigin );
+			}
+			{
+				VPROF( "DrawStaticPropArrayFast (R_SetNonAmbientLightingState)" );
+				R_SetNonAmbientLightingState( pState->numlights, pState->locallight, &nLocalLightCount, localLightDescs, true );
+			}
 			info.m_pStudioHdr = model.pStudioHdr;
 			info.m_pHardwareData = model.pStudioHWData;
 			info.m_Skin = obj.skin;
 			info.m_pClientEntity = static_cast<void*>(obj.pRenderable);
 			info.m_Lod = obj.lod;
 			info.m_pColorMeshes = obj.pColorMeshes;
-			g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+
+			Vector4D flColor( 1.0f, 1.0f, 1.0f, 1.0f );
+			if ( obj.pRenderable )
+			{
+				obj.pRenderable->GetColorModulation( flColor.Base() );
+				flColor[3] = obj.pRenderable->GetColorModulationAlpha();
+			}
+			g_pStudioRender->SetColorModulation( flColor.Base() );
+
+			{
+				VPROF( "DrawStaticPropArrayFast (DrawModelStaticProp)" );
+				g_pStudioRender->DrawModelStaticProp( info, *obj.pMatrix, drawFlags );
+			}
 		}
 	}
 
@@ -3152,6 +3269,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 		drawFlags = STUDIORENDER_DRAW_ENTIRE_MODEL;
 		for ( int i = 0; i < shadowObjects.Count(); i++ )
 		{
+			VPROF( "DrawStaticPropArrayFast (Render Shadow Objects)" );
 			// draw just the shadows!
 			robject_t &obj = objectList[shadowObjects[i]];
 			rmodel_t &model = modelList[obj.modelIndex];
@@ -3170,6 +3288,7 @@ int CModelRender::DrawStaticPropArrayFast( StaticPropRenderInfo_t *pProps, int c
 
 	for ( int i = 0; i < decalObjects.Count(); i++ )
 	{
+		VPROF( "DrawStaticPropArrayFast (Render Decals)" );
 		// draw just the decals!
 		robject_t &obj = objectList[decalObjects[i].objectIndex];
 		rmodel_t &model = modelList[obj.modelIndex];
@@ -3563,9 +3682,9 @@ void CModelRender::ComputeModelVertexLighting( IHandleEntity *pProp,
 				unsigned short nIndex3 = *pStripGroup->pIndex( i + 2 );
 
 				int v[3];
-				v[0] = pStripGroup->pVertex( nIndex1 )->origMeshVertID + pMesh->vertexoffset;
-				v[1] = pStripGroup->pVertex( nIndex2 )->origMeshVertID + pMesh->vertexoffset;
-				v[2] = pStripGroup->pVertex( nIndex3 )->origMeshVertID + pMesh->vertexoffset;
+				v[0] = pStripGroup->GetOrigMeshVertID( nIndex1 ) + pMesh->vertexoffset;
+				v[1] = pStripGroup->GetOrigMeshVertID( nIndex2 ) + pMesh->vertexoffset;
+				v[2] = pStripGroup->GetOrigMeshVertID( nIndex3 ) + pMesh->vertexoffset;
 
 				Assert( v[0] < pModel->numvertices );
 				Assert( v[1] < pModel->numvertices );
@@ -3715,7 +3834,8 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 
 	HardwareVerts::FileHeader_t *pVhvHdr;
 	byte *pOriginalData = NULL;
-	int numLightingComponents = 1;
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+	int numLightingComponents = r_bakedvertexlit_streams.GetInt();
 
 	if ( asyncStatus != FSASYNC_OK )
 	{
@@ -3758,6 +3878,9 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 		}
 	}
 
+	int nCSMNonZero;
+	nCSMNonZero = 0;
+
 	int meshID;
 	for ( meshID = startMesh; meshID<pVhvHdr->m_nMeshes; meshID++ )
 	{
@@ -3775,13 +3898,17 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 			
 		CMeshBuilder meshBuilder;
 		meshBuilder.Begin( pStaticPropContext->m_pColorMeshData->m_pMeshInfos[ nID ].m_pMesh, MATERIAL_HETEROGENOUS, numVertexes, 0 );
-		if ( numLightingComponents > 1 )
+		switch ( numLightingComponents )
 		{
+		case 3:
 			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.Normal() ) );
-		}
-		else
-		{
+			break;
+		case 4:
+			pOut = reinterpret_cast< unsigned char * >( const_cast< float * >( meshBuilder.TexCoord( 0 ) ) );
+			break;
+		case 1:
 			pOut = meshBuilder.Specular();
+			break;
 		}
 
 #ifdef DX_TO_GL_ABSTRACTION
@@ -3796,10 +3923,50 @@ void CModelRender::StaticPropColorMeshCallback( void *pContext, const void *pDat
 			*pOut++ = red;
 			*pOut++ = *pIn++; // Alpha goes straight across
 		}
+		pIn -= ( numVertexes * 4 ) * numLightingComponents;
 #else
 		V_memcpy( pOut, pIn, numVertexes * 4 * numLightingComponents );
 #endif
+		if ( numLightingComponents == 1 || numLightingComponents == 3 )
+		{
+			if ( g_pMaterialSystemHardwareConfig->GetCSMAccurateBlending() )
+			{
+				for ( int i = 0; i < numVertexes; i++ )
+				{
+					int nAvg = 0;
+					for ( int c = 0; c < numLightingComponents; c++ )
+					{
+						nAvg += pIn[( c << 2 ) + 3];
+					}
+					nCSMNonZero += nAvg / numLightingComponents;
+					pIn += numLightingComponents << 2;
+				}
+			}
+			else
+			{
+				for ( int i = 0; i < ( numVertexes * numLightingComponents ); i++ )
+				{
+					nCSMNonZero += ( 255 - pIn[( i << 2 ) + 3] );
+				}
+			}
+		}
+		else if ( numLightingComponents == 4 )
+		{
+			for ( int i = 0; i < numVertexes; i++ )
+			{
+				if ( *(unsigned int *)( pIn + i * 16 + 12 ) != 0x80000000 )
+				{
+					nCSMNonZero++;
+				}
+			}
+		}
+
 		meshBuilder.End();
+	}
+
+	if ( nCSMNonZero == 0 )
+	{
+		StaticPropMgr()->DisableCSMRenderingForStaticProp( pStaticPropContext->m_nStaticPropIndex );
 	}
 cleanUp:
 	if ( IsX360() )
@@ -4154,6 +4321,13 @@ bool CModelRender::UpdateStaticPropColorData( IHandleEntity *pProp, ModelInstanc
 		}
 	}
 
+	static ConVarRef r_bakedvertexlit_streams( "r_bakedvertexlit_streams" );
+	if ( r_bakedvertexlit_streams.GetInt() > 1 )
+	{
+		pColorMeshData->m_bNeedsRetry = false;
+		return false;
+	}
+
 	inst.m_nFlags |= MODEL_INSTANCE_HAS_COLOR_DATA;
 
 	// calculate lighting, set for access to verts
@@ -4466,27 +4640,19 @@ bool CModelRender::RecomputeStaticLighting( ModelInstanceHandle_t handle )
 	ModelInstance_t& instance = m_ModelInstances[handle];
 	Assert( modelloader->IsLoaded( instance.m_pModel ) && ( instance.m_pModel->type == mod_studio ) );
 
-	// get data, possibly delayed due to async
-	studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( instance.m_pModel->studio );
-	if ( !pStudioHdr )
+	if ( instance.m_pModel->flags & MODELFLAG_STUDIOHDR_IS_STATIC_PROP )
 	{
-		// data not available
-		return false;
-	}
+		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
+		{
+			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
+		}
 
-	if ( pStudioHdr->flags & STUDIOHDR_FLAGS_STATIC_PROP )
-	{
 		// get data, possibly delayed due to async
 		studiohwdata_t *pStudioHWData = g_pMDLCache->GetHardwareData( instance.m_pModel->studio );
 		if ( !pStudioHWData )
 		{
 			// data not available
 			return false;
-		}
-
-		if ( r_decalstaticprops.GetBool() && instance.m_LightCacheHandle )
-		{
-			instance.m_AmbientLightingState = *(LightcacheGetStatic( instance.m_LightCacheHandle, NULL, NULL, LIGHTCACHEFLAGS_STATIC ));
 		}
 
 		return UpdateStaticPropColorData( instance.m_pRenderable->GetIClientUnknown(), handle );

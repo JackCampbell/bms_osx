@@ -39,6 +39,8 @@
 #include "LoadScreenUpdate.h"
 #include "client.h"
 #include "sourcevr/isourcevirtualreality.h"
+#include "staticpropmgr.h"
+#line 42
 #if defined( _X360 )
 #include "xbox/xbox_launch.h"
 #endif
@@ -680,6 +682,8 @@ static void OverrideMaterialSystemConfigFromCommandLine( MaterialSystem_Config_t
 	if ( CommandLine()->FindParm( "-safe" ) )
 	{
 		config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
+#line 683
 		config.m_VideoMode.m_Width = 640;
 		config.m_VideoMode.m_Height = 480;
 		config.m_VideoMode.m_RefreshRate = 0;
@@ -726,7 +730,9 @@ void OverrideMaterialSystemConfig( MaterialSystem_Config_t &config )
 	{
 		WriteVideoConfigInt( "ScreenWindowed", 1 );
 		config.SetFlag( MATSYS_VIDCFG_FLAGS_WINDOWED, true );
+		config.SetFlag( MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER, false );
 	}
+#line 730
 }	
 
 
@@ -742,7 +748,7 @@ void HandleServerAllowColorCorrection()
 }
 
 // auto config version to store in the registry so we can force reconfigs if needed
-#define AUTOCONFIG_VERSION 1 
+#define AUTOCONFIG_VERSION 13
 
 //-----------------------------------------------------------------------------
 // Purpose: Initializes configuration
@@ -787,8 +793,8 @@ void InitMaterialSystemConfig( bool bInEditMode )
 		// Update the autoconfig version.
 		WriteVideoConfigInt( "AutoConfigVersion", AUTOCONFIG_VERSION );
 	}
-	
-	if ( driverInfo.m_VendorID == currentVendorID && 
+	if ( autoConfigVersion == AUTOCONFIG_VERSION &&
+		 driverInfo.m_VendorID == currentVendorID && 
 		 driverInfo.m_DeviceID == currentDeviceID &&
 		 !CommandLine()->FindParm( "-autoconfig" ) &&
 		 !CommandLine()->FindParm( "-dxlevel" ))
@@ -882,6 +888,7 @@ void GetMaterialSystemConfigForBenchmarkUpload(KeyValues *dataToUpload)
 	dataToUpload->SetInt( "ShadowDepthTexture", g_pMaterialSystemConfig->ShadowDepthTexture() );
 	dataToUpload->SetInt( "MotionBlur", g_pMaterialSystemConfig->MotionBlur() );
 	dataToUpload->SetInt( "Windowed", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_WINDOWED) ? 1 : 0 );
+	dataToUpload->SetInt( "WindowedNoBorder", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_NO_WINDOW_BORDER) ? 1 : 0 );
 	dataToUpload->SetInt( "Trilinear", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_FORCE_TRILINEAR) ? 1 : 0 );
 	dataToUpload->SetInt( "ForceHWSync", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_FORCE_HWSYNC) ? 1 : 0 );
 	dataToUpload->SetInt( "NoWaitForVSync", (g_pMaterialSystemConfig->m_Flags & MATSYS_VIDCFG_FLAGS_NO_WAIT_FOR_VSYNC) ? 1 : 0 );
@@ -1813,6 +1820,7 @@ void RestoreMaterialSystemObjects( int nChangeFlags )
 		// Need to re-figure out the env_cubemaps, so blow away the lightcache.
 		R_StudioInitLightingCache();
 		modelrender->RestoreAllStaticPropColorData();
+		StaticPropMgr()->RestoreStaticProps();
 #endif
 	}
 

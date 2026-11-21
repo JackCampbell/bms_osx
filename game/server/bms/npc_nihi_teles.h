@@ -70,7 +70,7 @@ public:
 	string_t		m_szOwnnerPortalName;
 	CNetworkVar( int, m_nTeleState );
 	CNetworkVar( bool, m_bLightNeeded );
-	CNetworkHandle( CBaseEntity, m_hMyPortalHandle );
+	CNetworkHandle( CNihiPortalsTeleProp, m_hMyPortalHandle );
 };
 
 #endif // NPC_NIHI_TELES_H

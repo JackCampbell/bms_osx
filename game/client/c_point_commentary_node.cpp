@@ -23,6 +23,9 @@
 #include "tier0/memdbgon.h"
 
 #define MAX_SPEAKER_NAME	256
+#undef COMMENTARY_BUTTONS
+#define COMMENTARY_BUTTONS	(IN_ATTACK | IN_ATTACK2 | IN_USE)
+#line 26
 #define MAX_COUNT_STRING	64
 
 extern ConVar english;

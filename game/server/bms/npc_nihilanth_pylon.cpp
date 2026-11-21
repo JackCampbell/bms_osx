@@ -32,7 +32,7 @@ BEGIN_DATADESC( CNPC_NihilanthPylon )
 	DEFINE_OUTPUT( m_Crystal_Open, "OnCrystal_Open" ),
 	DEFINE_OUTPUT( m_Crystal_Closed, "OnCrystal_Closed" ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "DangerWarning", InputDangerWarning ),
-	DEFINE_FUNCTION( AnimThink ),
+	DEFINE_THINKFUNC( AnimThink ),
 END_DATADESC()
 
 //-----------------------------------------------------------------------------
@@ -134,7 +134,8 @@ void CNPC_NihilanthPylon::TraceAttack( const CTakeDamageInfo &inputInfo, const V
 {
 	CTakeDamageInfo info = inputInfo;
 
-	if ( ptr->hitgroup & 0x1000 )
+	bool bSpecial = ( ptr->hitgroup & 0x1000 ) != 0;
+	if ( bSpecial )
 	{
 		info = CTakeDamageInfo( this, this, 0, DMG_GENERIC );
 	}

@@ -156,7 +156,7 @@ bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
 			return false;
 	}
 
-	if ( pSound->m_hOwner && FClassnameIs( pSound->m_hOwner, GetClassname() ) )
+	if ( pSound->m_hOwner && pSound->m_hOwner->ClassMatches( m_iClassname ) )
 		return false;
 
 	return BaseClass::QueryHearSound( pSound );
@@ -183,13 +183,14 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 		vecDir.z = 0;
 		VectorNormalize( vecDir );
 
-		Vector vecPos = vecTip + vecDir * 32.0f;
-		vecPos.z += 16.0f;
+		Vector vecPos;
+		vecPos.z = vecTip.z + 16.0f;
+		vecPos.x = vecTip.x + vecDir.x * 32.0f;
+		vecPos.y = vecTip.y + vecDir.y * 32.0f;
 
 		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
 
-		CTakeDamageInfo info( this, this, 100.0f, DMG_CRUSH | DMG_ALWAYSGIB );
-		RadiusDamage( info, vecPos, 90.0f, CLASS_NONE, this );
+		RadiusDamage( CTakeDamageInfo( this, this, 100.0f, DMG_CRUSH | DMG_ALWAYSGIB ), vecPos, 90.0f, CLASS_NONE, this );
 
 		if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
 		{
@@ -280,17 +281,25 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_STORE_BESTSOUND_IN_SAVEPOSITION:
+		m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 10.0f, 15.0f );
+		m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
+	default:
+		BaseClass::StartTask( pTask );
+		break;
+
 	case TASK_TENTACLE_IDLE:
 		{
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
-			if ( activity == ACT_INVALID )
+			if ( activity != ACT_INVALID )
+			{
+				ResetActivity();
+				SetIdealActivity( activity );
+			}
+			else
 			{
 				TaskFail( FAIL_BAD_ACTIVITY );
-				return;
 			}
-
-			ResetActivity();
-			SetIdealActivity( activity );
 		}
 		break;
 
@@ -329,27 +338,19 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			int iLevel = GetLevelFromDeltaZ( flDeltaZ );
 
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_STRIKE%i", iLevel ) );
-			if ( activity == ACT_INVALID )
+			if ( activity != ACT_INVALID )
+			{
+				ResetActivity();
+				SetIdealActivity( activity );
+
+				GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
+				m_iLevel = iLevel;
+			}
+			else
 			{
 				TaskFail( FAIL_BAD_ACTIVITY );
-				return;
 			}
-
-			ResetActivity();
-			SetIdealActivity( activity );
-
-			GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
-			m_iLevel = iLevel;
 		}
-		break;
-
-	case TASK_STORE_BESTSOUND_IN_SAVEPOSITION:
-		m_flNextLevelChange = gpGlobals->curtime + RandomFloat( 10.0f, 15.0f );
-		m_flNextGrenadeInteruptCheck = gpGlobals->curtime + 2.0f;
-		// fall through
-
-	default:
-		BaseClass::StartTask( pTask );
 		break;
 	}
 }
@@ -377,13 +378,14 @@ void CNPC_Tentacle::DrawDebugGeometryOverlays( void )
 	if ( m_debugOverlays & OVERLAY_NPC_SELECTED_BIT )
 	{
 		Vector vecForward = UTIL_YawToVector( m_flInitialYaw );
-		Vector vecLimit;
+		Vector vecLeft;
+		Vector vecRight;
 
-		VectorYawRotate( vecForward, m_flMaxYaw, vecLimit );
-		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLimit * 512.0f, 0, 255, 0, true, 0 );
+		VectorYawRotate( vecForward, m_flMaxYaw, vecLeft );
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLeft * 512.0f, 0, 255, 0, true, 0 );
 
-		VectorYawRotate( vecForward, -m_flMaxYaw, vecLimit );
-		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecLimit * 512.0f, 0, 255, 0, true, 0 );
+		VectorYawRotate( vecForward, -m_flMaxYaw, vecRight );
+		NDebugOverlay::Line( GetAbsOrigin(), GetAbsOrigin() + vecRight * 512.0f, 0, 255, 0, true, 0 );
 	}
 
 	BaseClass::DrawDebugGeometryOverlays();

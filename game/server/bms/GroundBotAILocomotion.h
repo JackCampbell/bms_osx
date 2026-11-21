@@ -29,7 +29,21 @@ public:
 		m_me = me;
 	}
 
-	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask );
+	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
+	{
+		if ( CTraceFilterSimple::ShouldHitEntity( pServerEntity, contentsMask ) )
+		{
+			CBaseEntity *entity = EntityFromEntityHandle( pServerEntity );
+
+			// don't collide with ourself or with the actors we can block movement of
+			if ( entity && m_me->IsSelf( entity ) )
+				return false;
+
+			return m_me->GetLocomotionInterface()->ShouldCollideWith( entity );
+		}
+
+		return false;
+	}
 
 	INextBot *m_me;
 };

@@ -354,20 +354,18 @@ cmodel_t *CM_LoadMap( const char *name, bool allowReusePrevious, unsigned *check
 //-----------------------------------------------------------------------------
 vcollide_t* CM_VCollideForModel( int modelindex, const model_t* pModel )
 {
-	if ( pModel )
+	switch( pModel->type )
 	{
-		switch( pModel->type )
-		{
-		case mod_brush:
-			return CM_GetVCollide( modelindex-1 );
-		case mod_studio:
-			Assert( modelloader->IsLoaded( pModel ) );
-			return g_pMDLCache->GetVCollide( pModel->studio );
-		}
+	case mod_brush:
+		return CM_GetVCollide( modelindex-1 );
+	case mod_studio:
+		Assert( modelloader->IsLoaded( pModel ) );
+		return g_pMDLCache->GetVCollide( pModel->studio );
 	}
 
 	return 0;
 }
+#line 371
 
 
 
@@ -892,8 +890,8 @@ BOX TRACING
 // Custom SIMD implementation for box brushes
 
 const fltx4 Four_DistEpsilons={DIST_EPSILON,DIST_EPSILON,DIST_EPSILON,DIST_EPSILON};
-const int32 ALIGN16 g_CubeFaceIndex0[4] ALIGN16_POST = {0,1,2,-1};
-const int32 ALIGN16 g_CubeFaceIndex1[4] ALIGN16_POST = {3,4,5,-1};
+const int32 ALIGN16 g_CubeFaceIndex0[4] = {0,1,2,-1};
+const int32 ALIGN16 g_CubeFaceIndex1[4] = {3,4,5,-1};
 bool IntersectRayWithBoxBrush( TraceInfo_t *pTraceInfo, const cbrush_t *pBrush, cboxbrush_t *pBox )
 {
 	// Suppress floating-point exceptions in this function because invDelta's
@@ -1184,7 +1182,7 @@ bool IntersectRayWithBox( const Ray_t &ray, const VectorAligned &inInvDelta, con
 				else if ( t2 > pTrace->fractionleftsolid )
 				{
 					pTrace->fractionleftsolid = t2;
-					pTrace->startpos += ray.m_Delta * pTrace->fractionleftsolid;
+					pTrace->startpos += ray.m_Delta * t2;
 				}
 				return true;
 			}
@@ -2879,15 +2877,11 @@ int	CM_BoxVisible( const Vector& mins, const Vector& maxs, const byte *visbits, 
 		int cluster = CM_LeafCluster( leafList[i] );
 		int offset = cluster>>3;
 
-		if ( offset == -1 )
-		{
-			return false;
-		}
-
-		if ( offset > vissize || offset < 0 )
+		if ( offset > vissize )
 		{
 			Sys_Error( "CM_BoxVisible:  cluster %i, offset %i out of bounds %i\n", cluster, offset, vissize );
 		}
+#line 2891
 
 		if (visbits[cluster>>3] & (1<<(cluster&7)))
 		{
@@ -3060,10 +3054,10 @@ bool FASTCALL IsBoxIntersectingRayNoLowest( fltx4 boxMin, fltx4  boxMax,
 	{
 		VectorAligned temp;
 		StoreAlignedSIMD(temp.Base(),vt2);
-		closestExit = ReplicateX4( min( min(temp.x,temp.y), temp.z) );
+		closestExit = ReplicateX4( Min( Min(temp.x,temp.y), temp.z) );
 
 		StoreAlignedSIMD(temp.Base(),vt1);
-		furthestEntry = ReplicateX4( max( max(temp.x,temp.y), temp.z) );
+		furthestEntry = ReplicateX4( Max( Max(temp.x,temp.y), temp.z) );
 	}
 
 

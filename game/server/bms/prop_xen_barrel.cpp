@@ -151,11 +151,15 @@ public:
 				m_pLight->m_tColor.SetB( flColor[2] );
 				m_pLight->m_tColor.SetA( flColor[3] );
 				m_pLight->m_fIntensity = sk_xen_barrel_light_intensity.GetFloat();
-				m_pLight->m_fRange = m_fLightRadius;
+				m_pLight->m_fRange.Set( m_fLightRadius );
 				m_pLight->m_iStyle = sk_xen_barrel_light_style.GetInt();
 				m_pLight->m_tLightType = 2;
 				m_pLight->m_bHasShadow = false;
+#ifdef _MSC_VER
+				m_pLight->bTexLight = true;
+#else
 				if ( !m_pLight->bTexLight ) m_pLight->bTexLight.GetForModify() = true;
+#endif
 				m_pLight->texName = MAKE_STRING( "lights/lightcookie_xen_barrel_cactus.vtf" );
 				}
 				break;
@@ -174,11 +178,15 @@ public:
 				m_pLight->m_tColor.SetB( flColor[2] );
 				m_pLight->m_tColor.SetA( flColor[3] );
 				m_pLight->m_fIntensity = sk_xen_barrel_light_intensity_interloper.GetFloat();
-				m_pLight->m_fRange = m_fLightRadius;
+				m_pLight->m_fRange.Set( m_fLightRadius );
 				m_pLight->m_iStyle = sk_xen_barrel_light_style_interloper.GetInt();
 				m_pLight->m_tLightType = 2;
 				m_pLight->m_bHasShadow = false;
+#ifdef _MSC_VER
+				m_pLight->bTexLight = true;
+#else
 				if ( !m_pLight->bTexLight ) m_pLight->bTexLight.GetForModify() = true;
+#endif
 				m_pLight->texName = MAKE_STRING( "lights/lightcookie_int_cyst.vtf" );
 				}
 				break;
@@ -240,7 +248,7 @@ public:
 			{
 				if ( gpGlobals->curtime - m_flLastDamageTime > 2.0f )
 				{
-					m_flRegenAccum += ( flCurTime - flLastUpdateTime ) * sk_xen_barrel_hp_regenrate.GetFloat();
+					m_flRegenAccum += sk_xen_barrel_hp_regenrate.GetFloat() * ( flCurTime - flLastUpdateTime );
 				}
 
 				if ( m_flRegenAccum > 1.0f )
@@ -305,7 +313,7 @@ public:
 			return;
 		}
 
-		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR && m_iHealth != m_iMaxHealth )
+		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR && m_iMaxHealth != m_iHealth )
 		{
 			if ( m_tMyState != XEN_BARREL_STATE_REGENERATE )
 			{
@@ -345,7 +353,7 @@ public:
 			if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
 			{
 				PropSetSequence( m_nSeqExplode );
-				SetCycle( 0 );
+				if ( GetCycle() != 0.0f ) SetCycle( 0.0f );
 				ResetSequenceInfo();
 				m_tMyState = XEN_BARREL_STATE_EXPLODE;
 			}

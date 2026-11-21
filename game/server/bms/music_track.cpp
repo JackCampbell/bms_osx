@@ -154,13 +154,13 @@ void CMusicTrack::InputPlay( inputdata_t &inputdata )
 	m_nTrackState = TRACK_PLAYING;
 	m_flStateEntered = gpGlobals->curtime;
 
-	if ( m_hNextTrack.IsValid() )
+	if ( !m_hNextTrack.IsValid() )
 	{
-		m_flStateDone = FLT_MAX;
+		m_flStateDone = gpGlobals->curtime + m_flTrackDuration;
 	}
 	else
 	{
-		m_flStateDone = gpGlobals->curtime + m_flTrackDuration;
+		m_flStateDone = FLT_MAX;
 	}
 }
 
@@ -173,13 +173,14 @@ void CMusicTrack::TrackThink( void )
 		gameeventmanager->FireEventClientSide( event );
 
 		inputdata_t inputdata;
-		if ( m_nTrackState == TRACK_PLAYING )
+		switch ( m_nTrackState )
 		{
+		case TRACK_PLAYING:
 			InputPlay( inputdata );
-		}
-		else if ( m_nTrackState == TRACK_FADING )
-		{
+			break;
+		case TRACK_FADING:
 			InputFade( inputdata );
+			break;
 		}
 
 		m_bRegistered = true;
@@ -187,7 +188,7 @@ void CMusicTrack::TrackThink( void )
 
 	switch ( m_nTrackState )
 	{
-	case TRACK_PLAYING:
+	case TRACK_FADING:
 		if ( gpGlobals->curtime >= m_flStateDone )
 		{
 			m_nTrackState = TRACK_STOPPED;
@@ -196,7 +197,7 @@ void CMusicTrack::TrackThink( void )
 		}
 		break;
 
-	case TRACK_FADING:
+	case TRACK_PLAYING:
 		if ( gpGlobals->curtime >= m_flStateDone )
 		{
 			m_nTrackState = TRACK_STOPPED;
@@ -213,11 +214,7 @@ void CMusicTrack::InputNext( inputdata_t &inputdata )
 {
 	inputdata_t data;
 
-	if ( !m_hNextTrack.IsValid() )
-	{
-		Warning( "Next() called on music track %s which has no next entity defined.\n", GetEntityName() );
-	}
-	else
+	if ( m_hNextTrack.IsValid() )
 	{
 		if ( sv_dbg_music_tracks.GetBool() )
 		{
@@ -225,6 +222,10 @@ void CMusicTrack::InputNext( inputdata_t &inputdata )
 		}
 
 		static_cast< CMusicTrack * >( m_hNextTrack.Get() )->InputPlay( data );
+	}
+	else
+	{
+		Warning( "Next() called on music track %s which has no next entity defined.\n", GetEntityName() );
 	}
 
 	InputFade( data );

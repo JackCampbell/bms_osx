@@ -11,6 +11,11 @@
 #include "tier0/memdbgon.h"
 
 //-----------------------------------------------------------------------------
+CBehaviorTreeNodeSafePointerSaveRestoreOperations::~CBehaviorTreeNodeSafePointerSaveRestoreOperations()
+{
+}
+
+//-----------------------------------------------------------------------------
 void CBehaviorTreeNodeSafePointerSaveRestoreOperations::Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave )
 {
 	CBehaviorTreeNodeBase *pNode = *(CBehaviorTreeNodeSafePointer *)fieldInfo.pField;
@@ -69,12 +74,9 @@ CBehaviorTreeNodeSafePointerSaveRestoreOperations *BehaviorTreeNodeSafePointerSa
 //-----------------------------------------------------------------------------
 BehaviorTreeNodeFactory_t CBehaviorTreeNodeSafePointerSaveRestoreOperations::FindFactory( const char *pszName )
 {
-	if ( pszName )
-	{
-		unsigned short i = m_Factories.Find( pszName );
-		if ( i != m_Factories.InvalidIndex() )
-			return m_Factories[i];
-	}
+	unsigned short i = m_Factories.Find( pszName );
+	if ( i != m_Factories.InvalidIndex() )
+		return m_Factories[i];
 
 	return NULL;
 }
@@ -85,7 +87,7 @@ const char *CBehaviorTreeNodeSafePointerSaveRestoreOperations::FindFactoryName( 
 	for ( unsigned short i = 0; i < m_Factories.Count(); i++ )
 	{
 		if ( m_Factories[i] == factory )
-			return m_Factories.Key( i );
+			return m_Factories.GetElementName( i );
 	}
 
 	return NULL;
@@ -94,5 +96,5 @@ const char *CBehaviorTreeNodeSafePointerSaveRestoreOperations::FindFactoryName( 
 //-----------------------------------------------------------------------------
 void CBehaviorTreeNodeSafePointerSaveRestoreOperations::InstallFactory( const BehaviorTreeNodeFactory_t &factory, const char *pszName )
 {
-	m_Factories.Insert( strdup( pszName ), factory );
+	m_Factories.Insert( pszName, factory );
 }

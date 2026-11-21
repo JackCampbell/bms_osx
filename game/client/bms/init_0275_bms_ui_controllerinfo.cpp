@@ -26,6 +26,11 @@
 #include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
+#ifdef WIN32
+#undef time
+#include <time.h>
+#define time(x) ((uint32)_time64(x))
+#endif
 #include "tier0/memdbgon.h"
 
 class ProxyUIEngineClient : public IProxyUIEngineClient
@@ -39,7 +44,7 @@ public:
 	virtual bool IsInGame();
 	virtual bool IsInMultiplayerMode();
 	virtual bool IsLevelMainMenuBackground();
-	virtual bool CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
+	virtual unsigned int CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand );
 	virtual unsigned int LoadShareableTextureLock();
 	virtual void WriteHostMultiplayerSettings();
 	virtual void GetAvailableMultiplayerModels( int *pCount, ProxyUIMultiplayerModel *pModels );
@@ -548,7 +553,7 @@ void ProxyUIEngineClient::HideCharacterPreview()
 	GetProxyUIRootPanel()->HideCharacterPreview();
 }
 
-bool ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
+unsigned int ProxyUIEngineClient::CompareExchangeShareableTextureLock( unsigned int nExchange, unsigned int nComparand )
 {
 	return GetProxyUIRootPanel()->CompareExchangeShareableTextureLock( nExchange, nComparand );
 }
@@ -664,10 +669,11 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 	s_CurrentServer.m_unIP = DWordSwap( unIP );
 	s_CurrentServer.m_usConnectionPort = nConnectionPort;
 	s_CurrentServer.m_usQueryPort = nQueryPort;
-	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	if ( steamapicontext )
 	{
-		steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
-			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
+		if ( steamapicontext->SteamMatchmaking() )
+			steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
+				s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
 	}
 	s_bServerHistoryChanged = true;
 }
@@ -734,7 +740,7 @@ void ProxyUI_UpdateControllerBindings()
 	ISteamInput *pSteamInput = SteamInput();
 	InputHandle_t hController = 0;
 	bool bControllerConnected = false;
-	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamControllerActive() )
+	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamInputActive() )
 	{
 		hController = pInputSystem->GetSteamControllerHandle( pInputSystem->GetLastActiveController() );
 		bControllerConnected = hController != 0;
@@ -770,7 +776,11 @@ void ProxyUI_UpdateControllerBindings()
 		wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
 		char szGlyph[8] = {};
 		if ( wszGlyph[0] )
+			#ifdef WIN32
+			Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+#else
 			Q_UTF32ToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );
+#endif
 		const char *pszDescription = pSteamInput->GetStringForActionOrigin( origin );
 
 		message.BeginObject( pszCommand );
@@ -819,10 +829,8 @@ void ProxyUI_UpdateServerHistory()
 			uint16 usQueryPort;
 			uint32 unFlags;
 			uint32 rTime32LastPlayedOnServer;
-			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) )
-				continue;
-
-			if ( !IsServerForThisApp( nAppID ) )
+			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) ||
+				!IsServerForThisApp( nAppID ) )
 				continue;
 
 			message.BeginObject( NULL );
@@ -1306,7 +1314,7 @@ const char *ProxyUIEngineClient::GetControllerType()
 
 	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
 	ISteamInput *pSteamInput = SteamInput();
-	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamControllerActive() )
+	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamInputActive() )
 	{
 		int nController = pInputSystem->GetLastActiveController();
 		InputHandle_t hController = pInputSystem->GetSteamControllerHandle( nController );
@@ -1360,7 +1368,7 @@ CON_COMMAND( bms_ui_controllerinfo, "Print the Steam Input state the UI picks bu
 	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
 	ISteamInput *pSteamInput = SteamInput();
 	Msg( "steam deck: %d\n", pSteamUtils ? pSteamUtils->IsSteamRunningOnSteamDeck() : false );
-	Msg( "steam input active: %d\n", pInputSystem ? pInputSystem->IsSteamControllerActive() : false );
+	Msg( "steam input active: %d\n", pInputSystem ? pInputSystem->IsSteamInputActive() : false );
 	if ( pInputSystem && pSteamInput )
 	{
 		int nControllers = pInputSystem->GetNumSteamControllersConnected();
@@ -1453,8 +1461,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			data.GetShort();
 			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
 			{
-				ProxyUISaveEntry save;
-				memset( &save, 0, sizeof( save ) );
+				ProxyUISaveEntry save = {};
 				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
 				save.dateCreated = pFileSystem->GetFileTime( szFileName, "MOD" );
 				save.fileSize = pFileSystem->Size( hFile );
@@ -1684,6 +1691,8 @@ static void JoinTeam( int nTeam )
 		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
 }
 
+static void HandleOnScreenKeyboardRequested( KeyValues *pMessageKV );
+
 void ProxyUIEngineClient::SendMessage( const char *pMessage )
 {
 	KeyValues *pMessageKV = ProxyUI_ParseMessage( pMessage );
@@ -1755,23 +1764,7 @@ void ProxyUIEngineClient::SendMessage( const char *pMessage )
 	}
 	else if ( !strcmp( pszId, "onScreenKeyboardRequested" ) )
 	{
-		ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
-		if ( pSteamUtils && ( pSteamUtils->IsSteamRunningOnSteamDeck() ||
-			( pSteamUtils->IsSteamInBigPictureMode() && pMessageKV->GetBool( "isControllerUsed" ) ) ) )
-		{
-			const char *pszMode = pMessageKV->GetString( "mode", "" );
-			EFloatingGamepadTextInputMode eMode = k_EFloatingGamepadTextInputModeModeSingleLine;
-			if ( !strcmp( pszMode, "multipleLines" ) )
-				eMode = k_EFloatingGamepadTextInputModeModeMultipleLines;
-			else if ( !strcmp( pszMode, "email" ) )
-				eMode = k_EFloatingGamepadTextInputModeModeEmail;
-			else if ( !strcmp( pszMode, "numeric" ) )
-				eMode = k_EFloatingGamepadTextInputModeModeNumeric;
-			if ( pSteamUtils->ShowFloatingGamepadTextInput( eMode, pMessageKV->GetInt( "x" ), pMessageKV->GetInt( "y" ), pMessageKV->GetInt( "width" ), pMessageKV->GetInt( "height" ) ) )
-				BMSGameUI()->ReleaseHeldKeys();
-			else
-				DevMsg( "Steam's on-screen keyboard did not open.\n" );
-		}
+		HandleOnScreenKeyboardRequested( pMessageKV );
 	}
 	else if ( !strcmp( pszId, "setBackgroundBlur" ) )
 	{
@@ -1786,6 +1779,29 @@ void ProxyUIEngineClient::SendMessage( const char *pMessage )
 		DevMsg( 2, "Unknown UI message \"%s\"\n", pszId );
 	}
 	pMessageKV->deleteThis();
+}
+
+static void HandleOnScreenKeyboardRequested( KeyValues *pMessageKV )
+{
+	ISteamUtils *pSteamUtils = BMSGameUI()->GetSteamUtils();
+	if ( pSteamUtils && ( pSteamUtils->IsSteamRunningOnSteamDeck() ||
+		( pSteamUtils->IsSteamInBigPictureMode() && pMessageKV->GetBool( "isControllerUsed" ) ) ) )
+	{
+		const char *pszMode = pMessageKV->GetString( "mode", "" );
+		EFloatingGamepadTextInputMode eMode = k_EFloatingGamepadTextInputModeModeSingleLine;
+		if ( !strcmp( pszMode, "multipleLines" ) )
+			eMode = k_EFloatingGamepadTextInputModeModeMultipleLines;
+		else if ( !strcmp( pszMode, "email" ) )
+			eMode = k_EFloatingGamepadTextInputModeModeEmail;
+		else if ( !strcmp( pszMode, "numeric" ) )
+			eMode = k_EFloatingGamepadTextInputModeModeNumeric;
+		if ( !pSteamUtils->ShowFloatingGamepadTextInput( eMode, pMessageKV->GetInt( "x" ), pMessageKV->GetInt( "y" ), pMessageKV->GetInt( "width" ), pMessageKV->GetInt( "height" ) ) )
+		{
+			DevMsg( "Steam's on-screen keyboard did not open.\n" );
+			return;
+		}
+		BMSGameUI()->ReleaseHeldKeys();
+	}
 }
 
 void ProxyUIEngineClient::WriteHostMultiplayerSettings()
@@ -1938,12 +1954,11 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
 	if ( !BMSGameUI()->GetFileSystem()->RelativePathToFullPath( pFileName, pPathID, szFullPath, sizeof( szFullPath ), FILTER_NONE, NULL ) )
 		return 0;
 
-	V_FixSlashes( szFullPath, '/' );
+	V_FixSlashes( szFullPath );
 
 	CUtlVector< PublishedFileId_t > items;
-	uint32 nItems = pSteamUGC->GetNumSubscribedItems();
-	items.SetCount( nItems );
-	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), nItems ) );
+	items.SetCount( pSteamUGC->GetNumSubscribedItems() );
+	items.SetCountNonDestructively( pSteamUGC->GetSubscribedItems( items.Base(), items.Count() ) );
 	for ( int i = 0; i < items.Count(); i++ )
 	{
 		uint64 nSizeOnDisk = 0;
@@ -1952,7 +1967,7 @@ ProxyUIUInt64 ProxyUIEngineClient::GetWorkshopItemIdForFile( const char *pFileNa
 		if ( !pSteamUGC->GetItemInstallInfo( items[i], &nSizeOnDisk, szFolder, sizeof( szFolder ), &nTimeStamp ) )
 			continue;
 
-		V_FixSlashes( szFolder, '/' );
+		V_FixSlashes( szFolder );
 		V_AppendSlash( szFolder, sizeof( szFolder ) );
 		if ( !V_strnicmp( szFullPath, szFolder, V_strlen( szFolder ) ) )
 			return items[i];

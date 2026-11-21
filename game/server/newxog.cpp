@@ -26,21 +26,22 @@ void CC_NewXog_Picker_selection_clear()
 
 void CC_NewXog_Picker_print_Selection()
 {
-	if ( !selectedNewXogEntity )
+	if ( selectedNewXogEntity )
+	{
+		const char *pszType = "NULL";
+		if ( selectedNewXogEntity->ClassMatches( "newxog_global" ) )
+			pszType = "New Xog Global";
+		if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
+			pszType = "New Xog Volume";
+
+		const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
+		Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
+			vecOrigin.x, vecOrigin.y, vecOrigin.z );
+	}
+	else
 	{
 		Msg( "XogEditor>> Selected Xog - NONE" );
-		return;
 	}
-
-	const char *pszType = "NULL";
-	if ( selectedNewXogEntity->ClassMatches( "newxog_global" ) )
-		pszType = "New Xog Global";
-	if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
-		pszType = "New Xog Volume";
-
-	const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
-	Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
-		vecOrigin.x, vecOrigin.y, vecOrigin.z );
 }
 
 void CC_NewXog_Picker_selection_Lock_Global()
@@ -214,16 +215,15 @@ BEGIN_DATADESC( CNewXogGlobal )	// base CBaseEntity
 END_DATADESC()
 
 CNewXogGlobal::CNewXogGlobal()
+	: m_bEnabled( true )
+	, m_iXogType( 0 )
 {
-	m_bEnabled = true;
-	m_iXogType = 0;
 	m_bLEditorSelected = false;
-	color32 col = { 255, 255, 255, 1 };
-	m_skyColorTop = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_skyColorTop = col; }
 	m_skyBlendFactor = 0;
 	m_iColorMode = 0;
-	m_colorTop = col;
-	m_colorBottom = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
+	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -270,9 +270,14 @@ void CNewXogGlobal::Spawn()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
 		m_bSceneBoundsReady = true;
+#else
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -285,9 +290,14 @@ void CNewXogGlobal::OnRestore()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
 		m_bSceneBoundsReady = true;
+#else
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -342,8 +352,12 @@ void CNewXogGlobal::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogGlobal::OnNewXogSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
@@ -392,71 +406,79 @@ void CNewXogGlobal::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
 	if ( selectedNewXogEntity != this )
 	{
 		m_bLEditorSelected = false;
-		return;
 	}
 
-	if ( !m_bLEditorSelected )
-		return;
-
-	if ( xe_force_enable.GetBool() )
-		m_bEnabled = true;
-
-	float vals[3];
-	UTIL_StringToFloatArray( vals, 3, xe_sky_col.GetString() );
-	m_skyColorTop.SetR( vals[0] );
-	m_skyColorTop.SetG( vals[1] );
-	m_skyColorTop.SetB( vals[2] );
-	m_skyBlendFactor = xe_sky_col_blend_factor.GetFloat();
-	m_iColorMode = xe_col_grad_type.GetInt();
-	UTIL_StringToFloatArray( vals, 3, xe_col_top.GetString() );
-	m_colorTop.SetR( vals[0] );
-	m_colorTop.SetG( vals[1] );
-	m_colorTop.SetB( vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_col_bottom.GetString() );
-	m_colorBottom.SetR( vals[0] );
-	m_colorBottom.SetG( vals[1] );
-	m_colorBottom.SetB( vals[2] );
-	m_distStart = xe_dist_start.GetFloat();
-	m_distEnd = xe_dist_end.GetFloat();
-	m_distDensity = xe_dist_density.GetFloat();
-	m_opacityOffsetTop = xe_opacity_offset_top.GetFloat();
-	m_opacityOffsetBottom = xe_opacity_offset_bottom.GetFloat();
-	m_htZStart = xe_height_z_start.GetFloat();
-	m_htZEnd = xe_height_z_end.GetFloat();
-	m_htZColStart = xe_height_col_start.GetFloat();
-	m_htZColEnd = xe_height_col_end.GetFloat();
-	UTIL_StringToFloatArray( vals, 3, xe_noise1_speed.GetString() );
-	m_noise1ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_noise1_tiling.GetString() );
-	m_noise1Tiling = Vector( vals[0], vals[1], vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_noise2_speed.GetString() );
-	m_noise2ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_noise2_tiling.GetString() );
-	m_noise2Tiling = Vector( vals[0], vals[1], vals[2] );
-	m_noiseContrast = xe_noise_contrast.GetFloat();
-	m_noiseMultiplier = xe_noise_multiplier.GetFloat();
-
-	if ( !m_bThinking )
+	if ( m_bLEditorSelected )
 	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		m_bThinking = true;
+		if ( xe_force_enable.GetBool() )
+		{
+			if ( m_bEnabled != true )
+				m_bEnabled.GetForModify() = true;
+		}
+
+		float vals[4];
+		UTIL_StringToFloatArray( vals, 3, xe_sky_col.GetString() );
+		m_skyColorTop.SetR( vals[0] );
+		m_skyColorTop.SetG( vals[1] );
+		m_skyColorTop.SetB( vals[2] );
+		m_skyBlendFactor = xe_sky_col_blend_factor.GetFloat();
+		m_iColorMode = xe_col_grad_type.GetInt();
+		UTIL_StringToFloatArray( vals, 3, xe_col_top.GetString() );
+		m_colorTop.SetR( vals[0] );
+		m_colorTop.SetG( vals[1] );
+		m_colorTop.SetB( vals[2] );
+		UTIL_StringToFloatArray( vals, 3, xe_col_bottom.GetString() );
+		m_colorBottom.SetR( vals[0] );
+		m_colorBottom.SetG( vals[1] );
+		m_colorBottom.SetB( vals[2] );
+		m_distStart = xe_dist_start.GetFloat();
+		m_distEnd = xe_dist_end.GetFloat();
+		m_distDensity = xe_dist_density.GetFloat();
+		m_opacityOffsetTop = xe_opacity_offset_top.GetFloat();
+		m_opacityOffsetBottom = xe_opacity_offset_bottom.GetFloat();
+		m_htZStart = xe_height_z_start.GetFloat();
+		m_htZEnd = xe_height_z_end.GetFloat();
+		m_htZColStart = xe_height_col_start.GetFloat();
+		m_htZColEnd = xe_height_col_end.GetFloat();
+		Vector vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise1_speed.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1ScrollSpeed = vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise1_tiling.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1Tiling = vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise2_speed.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2ScrollSpeed = vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise2_tiling.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2Tiling = vec;
+		m_noiseContrast = xe_noise_contrast.GetFloat();
+		m_noiseMultiplier = xe_noise_multiplier.GetFloat();
+
+		if ( !m_bThinking )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
+		}
 	}
 }
 
@@ -489,9 +511,17 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogGlobal *pXog )
 
 void chXOGSettings_t::Change( CNewXogGlobal *pXog, chXOGSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
-		pXog->m_bEnabled = pTarget->m_bEnabled;
+	{
+		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
+			pXog->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
+	}
 
 	pXog->m_skyColorTop.SetR( Lerp( flFraction, (float)m_skyColorTop.r, (float)pTarget->m_skyColorTop.r ) );
 	pXog->m_skyColorTop.SetG( Lerp( flFraction, (float)m_skyColorTop.g, (float)pTarget->m_skyColorTop.g ) );
@@ -544,9 +574,17 @@ void chXOGSettings_t::SetUpFromXogEntity( CNewXogVolume *pXog )
 
 void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, float flFraction )
 {
+#ifdef _MSC_VER
+	if ( flFraction > 1.0f )
+		flFraction = 1.0f;
+#else
 	flFraction = MIN( flFraction, 1.0f );
+#endif
 	if ( flFraction > 0.999f )
-		pXog->m_bEnabled = pTarget->m_bEnabled;
+	{
+		if ( pXog->m_bEnabled != pTarget->m_bEnabled )
+			pXog->m_bEnabled.GetForModify() = pTarget->m_bEnabled;
+	}
 
 	pXog->m_colorTop.SetR( Lerp( flFraction, (float)m_colorTop.r, (float)pTarget->m_colorTop.r ) );
 	pXog->m_colorTop.SetG( Lerp( flFraction, (float)m_colorTop.g, (float)pTarget->m_colorTop.g ) );
@@ -574,6 +612,8 @@ void chXOGSettings_t::Change( CNewXogVolume *pXog, chXOGSettings_t *pTarget, flo
 //-----------------------------------------------------------------------------
 // CNewXogSettings
 //-----------------------------------------------------------------------------
+LINK_ENTITY_TO_CLASS( newxog_settings, CNewXogSettings );	// sizeof 1000
+
 BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( m_szNameTarget, FIELD_STRING, "TargetNewLightEntity" ),	// +0x370
 	DEFINE_KEYFIELD( m_fTimeToChangeInSec, FIELD_FLOAT, "TransitionTime" ),	// +0x374
@@ -599,8 +639,6 @@ BEGIN_DATADESC( CNewXogSettings )	// base CBaseEntity
 	DEFINE_KEYFIELD( mySettings.m_noiseMultiplier, FIELD_FLOAT, "noiseMultiplier" ),	// +0x3e4
 	DEFINE_INPUTFUNC( FIELD_VOID, "InputApplySettings", InputApplySettings ),
 END_DATADESC()
-
-LINK_ENTITY_TO_CLASS( newxog_settings, CNewXogSettings );	// sizeof 1000
 
 CNewXogSettings::CNewXogSettings()
 {
@@ -697,14 +735,13 @@ BEGIN_DATADESC( CNewXogVolume )	// base CBaseTrigger
 END_DATADESC()
 
 CNewXogVolume::CNewXogVolume()
+	: m_bEnabled( true )
+	, m_iXogType( 0 )
 {
-	m_bEnabled = true;
-	m_iXogType = 0;
 	m_bLEditorSelected = false;
 	m_iColorMode = 0;
-	color32 col = { 255, 255, 255, 1 };
-	m_colorTop = col;
-	m_colorBottom = col;
+	{ color32 col = { 255, 255, 255, 1 }; m_colorTop = col; }
+	{ color32 col = { 255, 255, 255, 1 }; m_colorBottom = col; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -756,9 +793,14 @@ void CNewXogVolume::Spawn()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
 		m_bSceneBoundsReady = true;
+#else
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -772,9 +814,14 @@ void CNewXogVolume::OnRestore()
 	{
 		Vector vecMins, vecMaxs;
 		pWorld->GetWorldBounds( vecMins, vecMaxs );
-		m_vecSceneBounds_Min = vecMins;
-		m_vecSceneBounds_Max = vecMaxs;
+		m_vecSceneBounds_Min.GetForModify() = vecMins;
+		m_vecSceneBounds_Max.GetForModify() = vecMaxs;
+#ifdef _MSC_VER
 		m_bSceneBoundsReady = true;
+#else
+		if ( !m_bSceneBoundsReady )
+			m_bSceneBoundsReady.GetForModify() = true;
+#endif
 	}
 
 	xogName = GetEntityName();
@@ -829,8 +876,12 @@ void CNewXogVolume::ChangeSettings( CNewXogSettings *pSettings )
 
 void CNewXogVolume::OnNewXogSelectedFromPicker()
 {
+#ifdef _MSC_VER
+	m_bLEditorSelected = true;
+#else
 	if ( !m_bLEditorSelected )
 		m_bLEditorSelected.GetForModify() = true;
+#endif
 	selectedNewXogEntity = this;
 	CC_NewXog_Picker_print_Selection();
 
@@ -873,65 +924,73 @@ void CNewXogVolume::ThinkLight()
 
 	if ( m_pTargetSettings )
 	{
-		m_flTransitionFraction = powf( ( gpGlobals->curtime - m_flTransitionStart ) / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
+		float flElapsed = gpGlobals->curtime - m_flTransitionStart;
+		m_flTransitionFraction = powf( flElapsed / m_pTargetSettings->m_fTimeToChangeInSec, xe_settings_transition_exp.GetFloat() );
 		m_StartSettings.Change( this, &m_pTargetSettings->mySettings, m_flTransitionFraction );
-		if ( m_flTransitionFraction <= 1.0f )
-		{
-			SetNextThink( gpGlobals->curtime + 0.016f );
-			m_bThinking = true;
-		}
-		else
+		if ( m_flTransitionFraction > 1.0f )
 		{
 			m_pTargetSettings = NULL;
 			m_flTransitionStart = 0;
+		}
+		else
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
 		}
 	}
 
 	if ( selectedNewXogEntity != this )
 	{
 		m_bLEditorSelected = false;
-		return;
 	}
 
-	if ( !m_bLEditorSelected )
-		return;
-
-	if ( xe_force_enable.GetBool() )
-		m_bEnabled = true;
-
-	float vals[3];
-	m_iColorMode = xe_col_grad_type.GetInt();
-	UTIL_StringToFloatArray( vals, 3, xe_col_top.GetString() );
-	m_colorTop.SetR( vals[0] );
-	m_colorTop.SetG( vals[1] );
-	m_colorTop.SetB( vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_col_bottom.GetString() );
-	m_colorBottom.SetR( vals[0] );
-	m_colorBottom.SetG( vals[1] );
-	m_colorBottom.SetB( vals[2] );
-	m_distStart = xe_dist_start.GetFloat();
-	m_distEnd = xe_dist_end.GetFloat();
-	m_distDensity = xe_dist_density.GetFloat();
-	m_opacityOffsetTop = xe_opacity_offset_top.GetFloat();
-	m_opacityOffsetBottom = xe_opacity_offset_bottom.GetFloat();
-	m_htZStart = xe_height_z_start.GetFloat();
-	m_htZEnd = xe_height_z_end.GetFloat();
-	m_htZColStart = xe_height_col_start.GetFloat();
-	m_htZColEnd = xe_height_col_end.GetFloat();
-	UTIL_StringToFloatArray( vals, 3, xe_noise1_speed.GetString() );
-	m_noise1ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_noise1_tiling.GetString() );
-	m_noise1Tiling = Vector( vals[0], vals[1], vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_noise2_speed.GetString() );
-	m_noise2ScrollSpeed = Vector( vals[0], vals[1], vals[2] );
-	UTIL_StringToFloatArray( vals, 3, xe_noise2_tiling.GetString() );
-	m_noise2Tiling = Vector( vals[0], vals[1], vals[2] );
-	m_noiseContrast = xe_noise_contrast.GetFloat();
-	m_noiseMultiplier = xe_noise_multiplier.GetFloat();
-
-	if ( !m_bThinking )
+	if ( m_bLEditorSelected )
 	{
-		SetNextThink( gpGlobals->curtime + 0.016f );
-		m_bThinking = true;
+		if ( xe_force_enable.GetBool() )
+		{
+			if ( m_bEnabled != true )
+				m_bEnabled.GetForModify() = true;
+		}
+
+		float vals[4];
+		m_iColorMode = xe_col_grad_type.GetInt();
+		UTIL_StringToFloatArray( vals, 3, xe_col_top.GetString() );
+		m_colorTop.SetR( vals[0] );
+		m_colorTop.SetG( vals[1] );
+		m_colorTop.SetB( vals[2] );
+		UTIL_StringToFloatArray( vals, 3, xe_col_bottom.GetString() );
+		m_colorBottom.SetR( vals[0] );
+		m_colorBottom.SetG( vals[1] );
+		m_colorBottom.SetB( vals[2] );
+		m_distStart = xe_dist_start.GetFloat();
+		m_distEnd = xe_dist_end.GetFloat();
+		m_distDensity = xe_dist_density.GetFloat();
+		m_opacityOffsetTop = xe_opacity_offset_top.GetFloat();
+		m_opacityOffsetBottom = xe_opacity_offset_bottom.GetFloat();
+		m_htZStart = xe_height_z_start.GetFloat();
+		m_htZEnd = xe_height_z_end.GetFloat();
+		m_htZColStart = xe_height_col_start.GetFloat();
+		m_htZColEnd = xe_height_col_end.GetFloat();
+		Vector vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise1_speed.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1ScrollSpeed = vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise1_tiling.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise1Tiling = vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise2_speed.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2ScrollSpeed = vec;
+		UTIL_StringToFloatArray( vals, 3, xe_noise2_tiling.GetString() );
+		vec.x = vals[0]; vec.y = vals[1]; vec.z = vals[2];
+		m_noise2Tiling = vec;
+		m_noiseContrast = xe_noise_contrast.GetFloat();
+		m_noiseMultiplier = xe_noise_multiplier.GetFloat();
+
+		if ( !m_bThinking )
+		{
+			SetNextThink( gpGlobals->curtime + 0.016f );
+			m_bThinking = true;
+		}
 	}
 }

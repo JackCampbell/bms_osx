@@ -219,22 +219,6 @@ void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
-	case TASK_DIE:
-	case TASK_WAIT_INDEFINITE:
-	case TASK_SENTRY_RETRACT:
-		if ( m_hLight )
-		{
-			inputdata_t inputdata;
-			m_hLight->InputTurnOff( inputdata );
-		}
-		if ( m_hBeamGlow )
-			m_hBeamGlow->SetBrightness( 0, 0.2f );
-		if ( m_hBeam )
-			m_hBeam->SetBrightness( 0 );
-		if ( m_hBeamEnd )
-			m_hBeamEnd->SetBrightness( 0 );
-		break;
-
 	case TASK_SENTRY_DEPLOY:
 		if ( m_hLight )
 		{
@@ -251,6 +235,22 @@ void CNPC_Sentry_Ceiling::StartTask( const Task_t *pTask )
 			m_hBeam->SetBrightness( 255 );
 		if ( m_hBeamEnd )
 			m_hBeamEnd->SetBrightness( 255 );
+		break;
+
+	case TASK_DIE:
+	case TASK_WAIT_INDEFINITE:
+	case TASK_SENTRY_RETRACT:
+		if ( m_hLight )
+		{
+			inputdata_t inputdata;
+			m_hLight->InputTurnOff( inputdata );
+		}
+		if ( m_hBeamGlow )
+			m_hBeamGlow->SetBrightness( 0, 0.2f );
+		if ( m_hBeam )
+			m_hBeam->SetBrightness( 0 );
+		if ( m_hBeamEnd )
+			m_hBeamEnd->SetBrightness( 0 );
 		break;
 	}
 
@@ -331,26 +331,26 @@ void CNPC_Sentry_Ceiling::Spawn()
 	m_MuzzleParticle.AttachTo( this, "muzzle" );
 
 	m_hLight = (CNewLightSpot *)CreateEntityByName( "newlight_spot" );
-	if ( !m_hLight )
-		return;
+	if ( m_hLight )
+	{
+		m_hLight->SetParent( this, LookupAttachment( "alarm" ) );
+		m_hLight->SetLocalOrigin( vec3_origin );
+		m_hLight->SetLocalAngles( QAngle( 180, 0, 0 ) );
+		DispatchSpawn( m_hLight );
 
-	m_hLight->SetParent( this, LookupAttachment( "alarm" ) );
-	m_hLight->SetLocalOrigin( vec3_origin );
-	m_hLight->SetLocalAngles( QAngle( 180, 0, 0 ) );
-	DispatchSpawn( m_hLight );
+		float flColor[4];
+		UTIL_StringToFloatArray( flColor, 4, sk_sentry_light_color.GetString() );
+		m_hLight->m_tColor.SetR( flColor[0] );
+		m_hLight->m_tColor.SetG( flColor[1] );
+		m_hLight->m_tColor.SetB( flColor[2] );
+		m_hLight->m_tColor.SetA( flColor[3] );
 
-	float flColor[4];
-	UTIL_StringToFloatArray( flColor, 4, sk_sentry_light_color.GetString() );
-	m_hLight->m_tColor.SetR( flColor[0] );
-	m_hLight->m_tColor.SetG( flColor[1] );
-	m_hLight->m_tColor.SetB( flColor[2] );
-	m_hLight->m_tColor.SetA( flColor[3] );
-
-	m_hLight->m_fIntensity = sk_sentry_light_intensity.GetFloat();
-	m_hLight->m_fRange = sk_sentry_light_rad.GetFloat();
-	m_hLight->m_iStyle = sk_sentry_light_style.GetInt();
-	m_hLight->m_tLightType = 2;
-	m_hLight->m_bHasShadow = false;
-	m_hLight->phi = DEG2RAD( sk_sentry_light_outer_angle.GetFloat() );
-	m_hLight->theta = DEG2RAD( sk_sentry_light_inner_angle.GetFloat() );
+		m_hLight->m_fIntensity = sk_sentry_light_intensity.GetFloat();
+		m_hLight->m_fRange = sk_sentry_light_rad.GetFloat();
+		m_hLight->m_iStyle = sk_sentry_light_style.GetInt();
+		m_hLight->m_tLightType = 2;
+		m_hLight->m_bHasShadow = false;
+		m_hLight->phi = DEG2RAD( sk_sentry_light_outer_angle.GetFloat() );
+		m_hLight->theta = DEG2RAD( sk_sentry_light_inner_angle.GetFloat() );
+	}
 }

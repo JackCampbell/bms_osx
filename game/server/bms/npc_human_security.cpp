@@ -160,7 +160,8 @@ public:
 
 	virtual int SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFailureCode_t taskFailCode )
 	{
-		if ( failedSchedule == SCHED_MOVE_AWAY && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+		if ( failedSchedule == SCHED_MOVE_AWAY )
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 			return SCHED_RANGE_ATTACK1;
 
 		return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
@@ -170,16 +171,16 @@ public:
 	{
 		switch ( scheduleType )
 		{
-		case SCHED_RANGE_ATTACK1:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
-				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
-			return SCHED_RANGE_ATTACK1;
-
 		case SCHED_HIDE_AND_RELOAD:
 		case SCHED_RELOAD:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && VectorLength( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ) <= 128.0f )
+			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
 				return SCHED_BACK_AWAY_AND_RELOAD;
 			break;
+
+		case SCHED_RANGE_ATTACK1:
+			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f )
+				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
+			return SCHED_RANGE_ATTACK1;
 		}
 
 		return BaseClass::TranslateSchedule( scheduleType );
@@ -229,14 +230,11 @@ public:
 
 	virtual void PlayerInfractionAnyalizer( const CTakeDamageInfo &info )
 	{
-		if ( IsScripting() )
+		if ( IsScripting() || !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 			return;
 
-		CBaseEntity *pAttacker = info.GetAttacker();
-		if ( !pAttacker || !pAttacker->IsPlayer() )
-			return;
-
-		if ( GetEnemy() && !GetEnemy()->IsPlayer() )
+		if ( GetEnemy() )
+		if ( !GetEnemy()->IsPlayer() )
 			return;
 
 		if ( IsProvokedForever() )
@@ -248,28 +246,32 @@ public:
 			Speak( "TLK_NOSHOOT" );
 		}
 
-		if ( IsGameEndAlly() || m_FollowBehavior.GetFollowTarget() || ( info.GetDamageType() & DMG_BLAST ) )
-			return;
+		if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() )
+		if ( !( info.GetDamageType() & DMG_BLAST ) )
+		{
+			m_flTotalDamage += info.GetDamage();
+			if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
+			{
+				m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
+			}
+			else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
+			{
+				if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+				{
+					m_flContinuousDamage = info.GetDamage();
+					m_flLastInfractionTime = gpGlobals->curtime;
+					return;
+				}
+			}
 
-		m_flTotalDamage += info.GetDamage();
-		if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
-		{
-			m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
-		}
-		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() && info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
-		{
-			m_flContinuousDamage = info.GetDamage();
+			if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
+			{
+				BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
+			}
+
+			m_flContinuousDamage += info.GetDamage();
 			m_flLastInfractionTime = gpGlobals->curtime;
-			return;
 		}
-
-		if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
-		{
-			BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
-		}
-
-		m_flContinuousDamage += info.GetDamage();
-		m_flLastInfractionTime = gpGlobals->curtime;
 	}
 
 	enum
@@ -293,7 +295,7 @@ private:
 // Items are in retail construction order.
 
 BEGIN_DATADESC( CNPC_Human_Security )	// base CAI_BaseColleague
-	DEFINE_FUNCTION( Use ),
+	DEFINE_USEFUNC( Use ),
 END_DATADESC()
 
 AI_BEGIN_CUSTOM_NPC( npc_cnpc_human_security, CNPC_Human_Security )
