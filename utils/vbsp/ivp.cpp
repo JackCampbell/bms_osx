@@ -26,7 +26,6 @@ struct watercontrol_t
 	float		surfaceDist;
 	int			material;
 	bool		hasSurface;
-	int			waterSurfaceMaterial;
 	Vector		mins;
 	Vector		maxs;
 	int			firstLeafIndex;
@@ -567,20 +566,21 @@ static void CreateModelCollision( CUtlVector<CPhysCollisionEntry *> &collisionLi
 	VisitLeaves_r( &solid, dmodels[modelIndex].headnode );
 	solid.BuildConvex();
 
-	Vector size = dmodels[modelIndex].maxs - dmodels[modelIndex].mins;
 	convertconvexparams_t params;
 	params.Defaults();
 	params.buildOuterConvexHull = ( solid.m_convexList.Count() > 1 );
 	params.buildDragAxisAreas = true;
 
-	float area0 = size.z * size.y;
-	float area1 = size.z * size.x;
-	float area2 = size.y * size.x;
-	float minArea = area0;
-	if ( minArea < 0.0f || area1 < minArea )
-		minArea = area1;
-	if ( minArea < 0.0f || area2 < minArea )
-		minArea = area2;
+	Vector size = dmodels[modelIndex].maxs - dmodels[modelIndex].mins;
+	float minArea = -1.0f;
+	for ( int i = 0; i < 3; i++ )
+	{
+		int j = ( i + 1 ) % 3;
+		int k = ( i + 2 ) % 3;
+		float area = size[k] * size[j];
+		if ( minArea < 0.0f || area < minArea )
+			minArea = area;
+	}
 
 	params.dragAreaEpsilon = clamp<float>( minArea * 0.01f, 1.0f, 1024.0f );
 

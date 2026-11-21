@@ -2241,12 +2241,13 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 	entity_t *pProxyEntity = NULL;
 	for ( int i = 0; i < Instance->num_entities; i++ )
 	{
-		entity_t *pEnt = &entities[num_entities - Instance->num_entities + i];
-		if ( !stricmp( ValueForKey( pEnt, "classname" ), "func_instance_io_proxy" ) )
+		pProxyEntity = &entities[num_entities - Instance->num_entities + i];
+		const char *pszClassName = ValueForKey( pProxyEntity, "classname" );
+		if ( !stricmp( pszClassName, "func_instance_io_proxy" ) )
 		{
-			pProxyEntity = pEnt;
 			break;
 		}
+		pProxyEntity = NULL;
 	}
 	if ( !pProxyEntity )
 		return;
@@ -2260,9 +2261,9 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 		if ( !stricmp( ep->key, "OnProxyRelay" ) )
 		{
 			char szNewKey[1024];
-			nRelayCount++;
-			sprintf( szNewKey, "%s%d", ep->key, nRelayCount );
 			char *pOld = ep->key;
+			nRelayCount++;
+			sprintf( szNewKey, "%s%d", pOld, nRelayCount );
 			ep->key = new char[strlen( szNewKey ) + 1];
 			strcpy( ep->key, szNewKey );
 			delete pOld;
@@ -2282,7 +2283,7 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 		char *pField2 = pSep1 + 1;
 		if ( !strchr( pField2, '\x1b' ) )
 			continue;
-		if ( Q_strnicmp( pField2, "instance:", 9 ) )
+		if ( _strnicmp( pField2, "instance:", 9 ) )
 			continue;
 
 		char szTargetInput[1024];
@@ -2298,13 +2299,12 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 
 		for ( epair_t *ep = pProxyEntity->epairs; ep; ep = ep->next )
 		{
-			if ( !Q_strnicmp( ep->key, "OnProxyRelay", 12 ) && !Q_strnicmp( ep->value, szRemapped, strlen( szRemapped ) ) )
+			if ( !_strnicmp( ep->key, "OnProxyRelay", 12 ) && !_strnicmp( ep->value, szRemapped, strlen( szRemapped ) ) )
 			{
-				char szNewVal[1024];
-				int nLen = sprintf( szNewVal, "%s%c%s%c%s", pszProxyName, '\x1b', ep->key, '\x1b', pSepRest + 1 );
+				int nLen = sprintf( szRemapped, "%s%c%s%c%s", pszProxyName, '\x1b', ep->key, '\x1b', pSepRest + 1 );
 				char *pOld = Connection->m_Pair->value;
 				Connection->m_Pair->value = new char[nLen + 1];
-				strcpy( Connection->m_Pair->value, szNewVal );
+				strcpy( Connection->m_Pair->value, szRemapped );
 				delete pOld;
 				break;
 			}
@@ -2319,7 +2319,7 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 		{
 			if ( ep != Connection->m_Pair )
 				continue;
-			if ( Q_strnicmp( ep->key, "instance:", 9 ) )
+			if ( _strnicmp( ep->key, "instance:", 9 ) )
 				continue;
 
 			char szSrc[1024];
@@ -2334,38 +2334,34 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 			sprintf( szRelayKey, "%s%d", "OnProxyRelay", nRelayCount );
 			SetKeyValue( pProxyEntity, szRelayKey, ep->value, false );
 
-			entity_t *pFoundEnt = NULL;
 			for ( int i = 0; i < Instance->num_entities; i++ )
 			{
 				entity_t *pEnt = &entities[num_entities - Instance->num_entities + i];
-				if ( !stricmp( ValueForKey( pEnt, "targetname" ), szEntName ) )
+				const char *pszTargetName = ValueForKey( pEnt, "targetname" );
+				if ( !stricmp( pszTargetName, szEntName ) )
 				{
-					pFoundEnt = pEnt;
-					break;
-				}
-			}
-			if ( pFoundEnt )
-			{
-				char *pOutName = pSemi + 1;
-				for ( epair_t *ep2 = pFoundEnt->epairs; ep2; ep2 = ep2->next )
-				{
-					if ( !stricmp( ep2->key, pOutName ) )
+					char *pOutName = pSemi + 1;
+					for ( epair_t *ep2 = pEnt->epairs; ep2; ep2 = ep2->next )
 					{
-						char szVal[1024];
-						strcpy( szVal, ep2->value );
-						char *p1 = strchr( szVal, '\x1b' );
-						if ( !p1 ) continue;
-						*p1 = '\0';
-						char *p2 = strchr( p1 + 1, '\x1b' );
-						if ( !p2 ) continue;
+						if ( !stricmp( ep2->key, pOutName ) )
+						{
+							char szVal[1024];
+							strcpy( szVal, ep2->value );
+							char *p1 = strchr( szVal, '\x1b' );
+							if ( !p1 ) continue;
+							*p1 = '\0';
+							char *p2 = strchr( p1 + 1, '\x1b' );
+							if ( !p2 ) continue;
 
-						char szTmpKey[1024], szTmpVal[1024];
-						sprintf( szTmpKey, "%s_NEW", pOutName );
-						sprintf( szTmpVal, "%s%c%s%s", szVal, '\x1b', szRelayKey, p2 );
-						epair_t *pAdded = SetKeyValue( pFoundEnt, szTmpKey, szTmpVal, true );
-						newPairs.AddToHead( pAdded );
-						oldPairs.AddToHead( ep2 );
+							char szTmpKey[1024], szTmpVal[1024];
+							sprintf( szTmpKey, "%s_NEW", pOutName );
+							sprintf( szTmpVal, "%s%c%s%s", szVal, '\x1b', szRelayKey, p2 );
+							epair_t *pAdded = SetKeyValue( pEnt, szTmpKey, szTmpVal, true );
+							newPairs.AddToHead( pAdded );
+							oldPairs.AddToHead( ep2 );
+						}
 					}
+					break;
 				}
 			}
 		}
@@ -2773,11 +2769,11 @@ void CMapFile::MergeEntities( entity_t *pInstanceEntity, CMapFile *Instance, Vec
 
 		oldValue = Connection->m_Pair->value;
 		strcpy( origValue, oldValue );
-		char *pos = strchr( origValue, ',' );
+		char *pos = strchr( origValue, '\x1b' );
 		if ( pos )
 		{	// null terminate the first field
 			*pos = NULL;
-			extraLen = strlen( pos + 1) + 1;	// for the comma we just null'd
+			extraLen = strlen( pos + 1) + 1;	// for the separator we just null'd
 		}
 
 		if ( GD.RemapNameField( origValue, temp, FixupStyle ) )
@@ -2786,18 +2782,69 @@ void CMapFile::MergeEntities( entity_t *pInstanceEntity, CMapFile *Instance, Vec
 			strcpy( newValue, temp );
 			if ( pos )
 			{
-				strcat( newValue, "," );
-				strcat( newValue, pos + 1 );
+				int len = strlen( newValue );
+				newValue[ len ] = '\x1b';
+				strcpy( &newValue[ len + 1 ], pos + 1 );
 			}
 
 			Connection->m_Pair->value = newValue;
 			delete oldValue;
 		}
+
+		oldValue = Connection->m_Pair->value;
+		strcpy( origValue, oldValue );
+		char *pSep1 = strchr( origValue, '\x1b' );
+		if ( pSep1 )
+		{
+			pSep1++;
+			char *pSep2 = strchr( pSep1, '\x1b' );
+			if ( pSep2 && !_strnicmp( pSep1, "setparent", pSep2 - pSep1 ) )
+			{
+				pSep2++;
+				char *pSep3 = strchr( pSep2, '\x1b' );
+				if ( pSep3 )
+				{
+					char paramBuf[ 4096 ];
+					int paramLen = pSep3 - pSep2;
+					strncpy( paramBuf, pSep2, paramLen );
+					paramBuf[ paramLen ] = '\0';
+					if ( GD.RemapNameField( paramBuf, temp, FixupStyle ) )
+					{
+						strcpy( paramBuf, origValue );
+						strcpy( paramBuf + ( pSep2 - origValue ), temp );
+						strcat( paramBuf, pSep3 );
+						newValue = new char[ strlen( paramBuf ) + 1 ];
+						strcpy( newValue, paramBuf );
+						Connection->m_Pair->value = newValue;
+						delete oldValue;
+					}
+				}
+			}
+		}
 	}
 
 	num_entities += Instance->num_entities;
 
+	CConnectionPairs *pLast = m_ConnectionPairs;
+	while ( pLast )
+	{
+		if ( pLast->m_Next == NULL )
+		{
+			pLast->m_Next = Instance->m_ConnectionPairs;
+			break;
+		}
+		pLast = pLast->m_Next;
+	}
+	if ( !pLast )
+	{
+		m_ConnectionPairs = Instance->m_ConnectionPairs;
+	}
+
 	MoveBrushesToWorldGeneral( WorldspawnEnt );
+	if ( IntForKey( pInstanceEntity, "toplevel" ) == 1 )
+	{
+		entities[ 0 ].epairs = WorldspawnEnt->epairs;
+	}
 	WorldspawnEnt->numbrushes = 0;
 	WorldspawnEnt->epairs = NULL;
 }
