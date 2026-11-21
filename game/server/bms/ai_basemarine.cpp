@@ -3493,6 +3493,10 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 		}
 		break;
 
+	case TASK_FIND_COVER_FROM_ENEMY:
+		BaseClass::RunTask( pTask );
+		break;
+
 	case TASK_MOVE_AWAY_PATH:
 		CAI_BaseHumanoid::RunTask( pTask );
 		break;
@@ -3519,47 +3523,46 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 		if ( pEnemy )
 		{
 			Vector vecEnemyLKP = GetEnemyLKP();
-			if ( ( EyePosition() - vecEnemyLKP ).Length() < 192.0f )
+			if ( EyePosition().DistTo( vecEnemyLKP ) < 192.0f )
 			{
 				m_vecSuppressionPoint = vecEnemyLKP;
 			}
 
 			float flRadius = RandomFloat( 192.0f, 320.0f );
-			Vector vecCenter = ( pEnemy->EyePosition() + pEnemy->GetAbsOrigin() ) * 0.5f;
+			Vector vecCenter = ( pEnemy->GetAbsOrigin() + pEnemy->EyePosition() ) * 0.5f;
 
+			CAI_Node **ppNodes = g_pBigAINet->AccessNodes();
 			CNodeListFilterSimple filter( vecCenter );
-
-
 
 			AI_NearNode_t nodes[16];
 			CNodeList list( nodes, ARRAYSIZE( nodes ) );
 			g_pBigAINet->ListNodesInBox( list, ARRAYSIZE( nodes ), vecCenter - Vector( flRadius, flRadius, 96.0f ), vecCenter + Vector( flRadius, flRadius, 96.0f ), &filter );
 
-			CUtlVector<Vector> candidates( 0, ARRAYSIZE( nodes ) );
-			while ( list.Count() )
+			CUtlVector<Vector> candidates;
+			candidates.EnsureCapacity( ARRAYSIZE( nodes ) );
+			for ( ; list.Count(); list.RemoveAtHead() )
 			{
-				Vector vecNode = g_pBigAINet->GetNode( list.ElementAtHead().nodeIndex )->GetPosition( GetHullType() );
+				Vector vecNode = ppNodes[ list.ElementAtHead().nodeIndex ]->GetPosition( GetHullType() );
 
 				trace_t tr;
 				AI_TraceLine( EyePosition(), vecNode, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
-				if ( tr.fraction == 1.0f )
-				{
-					AI_TraceLine( vecCenter, vecNode, MASK_SHOT, pEnemy, COLLISION_GROUP_NONE, &tr );
-					if ( tr.fraction == 1.0f )
-					{
-						candidates.AddToTail( vecNode );
-					}
-				}
+				if ( tr.fraction != 1.0f )
+					continue;
 
-				list.RemoveAtHead();
+				AI_TraceLine( vecCenter, vecNode, MASK_SHOT, pEnemy, COLLISION_GROUP_NONE, &tr );
+				if ( tr.fraction != 1.0f )
+					continue;
+
+				candidates.AddToTail( vecNode );
 			}
 
 			if ( candidates.Count() )
 			{
-				int iCandidate = (int)floorf( sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
+				float flIdx = sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f;
+				int iCandidate = (int)floorf( flIdx );
 				Vector vecCandidate = candidates[iCandidate];
 
-				float flFraction = Clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
+				float flFraction = Clamp( vecCenter.DistTo( EyePosition() ) / flRadius * 0.5f, 0.0f, 1.0f );
 				m_vecSuppressionPoint = vecCenter + ( vecCandidate - vecCenter ) * flFraction;
 			}
 		}
@@ -3645,7 +3648,8 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
-		return ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 256.0f ) ) ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
+		bool bClose = pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < 256.0f * 256.0f;
+		return bClose ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{
