@@ -198,6 +198,8 @@ protected:
 	CNetworkVector( m_vInitialVelocity );
 };
 
+CBlackMesaBaseDetonator *ToBlackMesaBaseDetonator( CBaseEntity *pEntity );
+
 #endif // CLIENT_DLL
 
 #endif // BMS_BASEDETENATOR_H

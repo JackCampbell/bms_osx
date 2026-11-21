@@ -59,26 +59,28 @@ void CItem_HealthCharger::Precache( void )
 
 bool CItem_HealthCharger::ChargeEntity( CBaseEntity *pEntity )
 {
-	if ( !pEntity || !pEntity->IsPlayer() )
-		return false;
-
-	if ( pEntity->GetHealth() >= pEntity->GetMaxHealth() )
-		return false;
-
-	float flAmount = m_flChargeRate * 0.5f * sk_charger_health_rate.GetFloat();
-	ChargeDecrement( flAmount );
-
-	flAmount += m_flPartialCharge;
-	if ( flAmount > 0.9999f )
+	CBasePlayer *pPlayer = ToBasePlayer( pEntity );
+	if ( pPlayer && pPlayer->GetHealth() < pPlayer->GetMaxHealth() )
 	{
-		int nHealth = (int)flAmount;
-		m_flPartialCharge = flAmount - nHealth;
-		pEntity->TakeHealth( nHealth, DMG_GENERIC );
+#ifdef _MSC_VER
+		float flAmount = sk_charger_health_rate.GetFloat() * m_flChargeRate * 0.5f;
+#else
+		float flAmount = m_flChargeRate * 0.5f * sk_charger_health_rate.GetFloat();
+#endif
+		ChargeDecrement( flAmount );
+
+		m_flPartialCharge += flAmount;
+		if ( m_flPartialCharge > 0.9999f )
+		{
+			int nHealth = (int)m_flPartialCharge;
+			m_flPartialCharge -= nHealth;
+			pPlayer->TakeHealth( nHealth, DMG_GENERIC );
+		}
+
 		return true;
 	}
 
-	m_flPartialCharge = flAmount;
-	return true;
+	return false;
 }
 
 void CItem_HealthCharger::ChargeSound( void )

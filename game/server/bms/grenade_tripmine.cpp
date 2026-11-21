@@ -55,7 +55,10 @@ public:
 	{
 		m_vAttachedOrigin.Init();
 		m_qAttachedAngles.Init();
+		m_hAttachedTo = NULL;
 		m_flOriginalBeamLengthSqr = 0.0f;
+		m_hBeam = NULL;
+		m_hLight = NULL;
 		m_bPlacedByLevelDesigner = false;
 	}
 
@@ -75,12 +78,62 @@ public:
 	void			InputDetonate( inputdata_t &inputdata );
 
 private:
-	bool IsStillAttached( void )
+	inline void CreateBeam( const Vector &vecEnd )
 	{
-		if ( m_hAttachedTo && m_hAttachedTo->GetAbsOrigin().DistToSqr( m_vAttachedOrigin ) < 4.0f && ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() < 4.0f )
+		int iTeam = 0;
+		int iOwner = 0;
+		if ( g_pGameRules->IsMultiplayer() )
+		{
+			CBaseEntity *pThrower = GetThrower();
+			if ( pThrower )
+			{
+				iTeam = pThrower->GetTeamNumber();
+				iOwner = pThrower->entindex();
+			}
+		}
+
+		m_hBeam = CEnvBeamTeam::BeamCreate( iTeam, iOwner, TRIPMINE_BEAM, 0.75f );
+		if ( m_hBeam )
+		{
+			m_hBeam->PointEntInit( vecEnd, this );
+			m_hBeam->SetEndAttachment( LookupAttachment( "beam" ) );
+			m_hBeam->SetColor( 0, 216, 200 );
+			m_hBeam->SetScrollRate( 25 );
+			m_hBeam->SetBrightness( 64 );
+		}
+	}
+
+	inline void CreateLight( void )
+	{
+		int iTeam = 0;
+		int iOwner = 0;
+		if ( g_pGameRules->IsMultiplayer() )
+		{
+			CBaseEntity *pThrower = GetThrower();
+			if ( pThrower )
+			{
+				iTeam = pThrower->GetTeamNumber();
+				iOwner = pThrower->entindex();
+			}
+		}
+
+		m_hLight = CSpriteTeam::SpriteCreate( iTeam, iOwner, TRIPMINE_GLOW, vec3_origin, false );
+		if ( m_hLight )
+		{
+			m_hLight->SetAttachment( this, LookupAttachment( "beam" ) );
+			m_hLight->SetScale( 0.25f );
+			m_hLight->SetTransparency( kRenderWorldGlow, 0, 216, 200, 255, kRenderFxNoDissipation );
+		}
+	}
+	bool HasDetached( void )
+	{
+		if ( !m_hAttachedTo )
 			return true;
 
-		return false;
+		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
+			return true;
+
+		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
 	}
 
 	Vector					m_vAttachedOrigin;
@@ -132,19 +185,26 @@ bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, in
 	if ( pHandleEntity == m_pPassEnt )
 		return false;
 
-	if ( !pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
-		return false;
-
-	if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
-		return false;
-
-	if ( g_pGameRules->IsTeamplay() && BlackMesaMPTeamplayGameRules() )
+	if ( pEntity->ShouldCollide( m_collisionGroup, contentsMask ) )
 	{
-		if ( pEntity->IsPlayer() && m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
-			return m_pThrower->entindex() == pEntity->entindex();
+		if ( !g_pGameRules->ShouldCollide( m_collisionGroup, pEntity->GetCollisionGroup() ) )
+			return false;
+
+		if ( g_pGameRules->IsTeamplay() && BlackMesaMPTeamplayGameRules() )
+		{
+			if ( pEntity->IsPlayer() )
+			{
+				if ( m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
+					return m_pThrower->entindex() == pEntity->entindex();
+				return true;
+			}
+		}
+
+		return true;
 	}
 
-	return true;
+	return false;
+#line 148
 }
 
 void CGrenade_Tripmine::TripmineDormantThink( void )
@@ -158,13 +218,15 @@ void CGrenade_Tripmine::TripmineDormantThink( void )
 
 	if ( IsSolidFlagSet( FSOLID_NOT_SOLID ) )
 	{
-		if ( IsStillAttached() )
+		if ( HasDetached() )
+		{
+			StopSound( "grenade_tripmine.WarmUp" );
+		}
+		else
 		{
 			SetNextThink( gpGlobals->curtime + 0.1f );
 			return;
 		}
-
-		StopSound( "grenade_tripmine.WarmUp" );
 	}
 
 	Detonate();
@@ -195,13 +257,25 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
 	trace_t tr;
 	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
 
-	if ( !tr.DidHitNonWorldEntity() || ( !tr.m_pEnt->IsNPC() && !tr.m_pEnt->IsPlayer() ) )
+	if ( tr.DidHitNonWorldEntity() )
 	{
-		if ( IsStillAttached() && fabs( m_flOriginalBeamLengthSqr - ( tr.endpos - tr.startpos ).LengthSqr() ) <= 4.0f )
+		if ( tr.m_pEnt->IsNPC() || tr.m_pEnt->IsPlayer() )
+		{
+			Detonate();
 			return;
+		}
 	}
 
-	Detonate();
+	if ( HasDetached() )
+	{
+		Detonate();
+		return;
+	}
+
+	if ( fabs( m_flOriginalBeamLengthSqr - ( tr.endpos - tr.startpos ).LengthSqr() ) > 4.0f )
+	{
+		Detonate();
+	}
 }
 
 void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
@@ -234,7 +308,7 @@ void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVel
 	trace_t tr;
 	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * -8, MASK_SOLID, &filter, &tr );
 
-	if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+	if ( !tr.DidHit() )
 	{
 		Detonate();
 		return;
@@ -305,40 +379,8 @@ void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
 	RemoveSolidFlags( FSOLID_NOT_SOLID );
 	SetCollisionGroup( COLLISION_GROUP_NONE );
 
-	int iTeam = 0;
-	int iOwner = 0;
-	CBaseEntity *pThrower;
-	if ( g_pGameRules->IsMultiplayer() && ( pThrower = GetThrower() ) != NULL )
-	{
-		iTeam = pThrower->GetTeamNumber();
-		iOwner = pThrower->entindex();
-	}
-
-	m_hBeam = CEnvBeamTeam::BeamCreate( iTeam, iOwner, TRIPMINE_BEAM, 0.75f );
-	if ( m_hBeam )
-	{
-		m_hBeam->PointEntInit( tr.endpos, this );
-		m_hBeam->SetEndAttachment( LookupAttachment( "beam" ) );
-		m_hBeam->SetColor( 0, 216, 200 );
-		m_hBeam->SetScrollRate( 25 );
-		m_hBeam->SetBrightness( 64 );
-	}
-
-	iTeam = 0;
-	iOwner = 0;
-	if ( g_pGameRules->IsMultiplayer() && ( pThrower = GetThrower() ) != NULL )
-	{
-		iTeam = pThrower->GetTeamNumber();
-		iOwner = pThrower->entindex();
-	}
-
-	m_hLight = CSpriteTeam::SpriteCreate( iTeam, iOwner, TRIPMINE_GLOW, vec3_origin, false );
-	if ( m_hLight )
-	{
-		m_hLight->SetAttachment( this, LookupAttachment( "beam" ) );
-		m_hLight->SetScale( 0.25f );
-		m_hLight->SetTransparency( kRenderWorldGlow, 0, 216, 200, 255, kRenderFxNoDissipation );
-	}
+	CreateBeam( tr.endpos );
+	CreateLight();
 
 	int iHealth = clamp( sk_detenator_tripmine_health.GetInt(), 0, 100 );
 	if ( iHealth > 0 )
@@ -415,9 +457,9 @@ int CGrenade_Tripmine::OnTakeDamage( const CTakeDamageInfo &info )
 			}
 		}
 
-		if ( pAttacker && pThrower && pAttacker->GetTeamNumber() == pThrower->GetTeamNumber() )
+		if ( pAttacker && pThrower )
 		{
-			if ( pAttacker->entindex() != pThrower->entindex() )
+			if ( pAttacker->GetTeamNumber() == pThrower->GetTeamNumber() && pAttacker->entindex() != pThrower->entindex() )
 				return 0;
 		}
 	}

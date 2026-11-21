@@ -66,45 +66,45 @@ bool CGrenade_RPG::UseInitialTarget( void )
 CBaseEntity *CGrenade_RPG::FindPotentialTarget( void ) const
 {
 	float flBestDist = sk_detenator_rpg_track_max_distance.GetFloat();
+	CBaseEntity *pBestTarget = NULL;
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 
 	CTraceFilterSkipTwoEntities filter( this, GetOwnerEntity(), COLLISION_GROUP_NONE );
 
-	CBaseEntity *pBestTarget = NULL;
 	for ( int i = 0; i < iRocketTargetAutoList::AutoList().Count(); i++ )
 	{
 		CEnvLaserDot *pDot = static_cast< CEnvLaserDot * >( iRocketTargetAutoList::AutoList()[i] );
 		if ( !pDot || !pDot->edict() )
 			continue;
 
-		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-		{
-			if ( pDot->GetOwnerEntity() != GetOwnerEntity() )
-				continue;
-		}
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && pDot->GetOwnerEntity() != GetOwnerEntity() )
+			continue;
 
 		Vector vecTarget = pDot->BodyTarget( GetAbsOrigin() );
 
 		trace_t tr;
 		UTIL_TraceLine( GetAbsOrigin(), vecTarget, CONTENTS_SOLID|CONTENTS_MOVEABLE|CONTENTS_MONSTER|CONTENTS_DEBRIS|CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
 
-		if ( ( !tr.m_pEnt || !tr.m_pEnt->MyCombatCharacterPointer() ) && tr.fraction < 0.9375f )
-			continue;
+		if ( !tr.m_pEnt || !tr.m_pEnt->MyCombatCharacterPointer() )
+		{
+			if ( tr.fraction < 0.9375f )
+				continue;
+		}
 
 		Vector vecToTarget = vecTarget - GetAbsOrigin();
 		float flDist = VectorNormalize( vecToTarget );
 		float flDot = DotProduct( vecToTarget, vecForward );
 
-		if ( flDot > sk_detenator_rpg_track_min_dot.GetFloat() )
+		if ( flDot <= sk_detenator_rpg_track_min_dot.GetFloat() )
+			continue;
+
+		float flWeightedDist = flDist * ( 1.0f - ( flDot + 1.0f ) * 0.5f );
+		if ( flWeightedDist <= flBestDist )
 		{
-			float flWeightedDist = flDist * ( 1.0f - ( flDot + 1.0f ) * 0.5f );
-			if ( flWeightedDist <= flBestDist )
-			{
-				flBestDist = flWeightedDist;
-				pBestTarget = pDot;
-			}
+			flBestDist = flWeightedDist;
+			pBestTarget = pDot;
 		}
 	}
 
@@ -120,8 +120,7 @@ void CGrenade_RPG::IgniteThink( void )
 	Vector vecTarget;
 	CalculateTrackTargetPosition( vecTarget );
 
-	Vector vecDir = vecTarget - GetAbsOrigin();
-	VectorNormalize( vecDir );
+	Vector vecDir = ( vecTarget - GetAbsOrigin() ).Normalized();
 	SetAbsVelocity( vecDir * GetAbsVelocity().Length() );
 
 	CDisablePredictionFiltering disabler;

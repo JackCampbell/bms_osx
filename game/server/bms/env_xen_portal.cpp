@@ -57,7 +57,6 @@ public:
 		BaseClass::Spawn();
 
 		AddEFlags( EFL_FORCE_CHECK_TRANSMIT );
-		DispatchUpdateTransmitState();
 
 		if ( !HasSpawnFlags( SF_XENPORTAL_NO_SOUND ) && m_iszSound != NULL_STRING )
 		{
@@ -94,14 +93,14 @@ public:
 	void InputPushPlayerAway( inputdata_t &inputdata )
 	{
 		CBasePlayer *pPlayer = AI_GetSinglePlayer();
-		if ( !pPlayer )
-			return;
-
-		Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
-		float flRadius = m_flSize + m_flSize;
-		float flDist = vecDir.NormalizeInPlace();
-		if ( flDist < flRadius && flDist >= 0.0f )
+		if ( pPlayer )
 		{
+			Vector vecDir = pPlayer->GetAbsOrigin() - GetAbsOrigin();
+			float flRadius = m_flSize + m_flSize;
+			float flDist = vecDir.NormalizeInPlace();
+			if ( flDist < 0.0f || flDist >= flRadius )
+				return;
+
 			if ( flDist <= 0.01f )
 			{
 				vecDir.z = 0.0f;
@@ -111,17 +110,18 @@ public:
 			}
 
 			float flForce = RemapValClamped( flDist, flRadius, 0.0f, 0.0f, 2048.0f );
-			if ( flForce <= 0.0f )
-				return;
-
-			float flDot = DotProduct( pPlayer->GetAbsVelocity(), vecDir );
-			if ( flDot <= 0.0f )
+			if ( flForce > 0.0f )
 			{
-				flForce -= flDot;
-			}
+				float flDot = -DotProduct( pPlayer->GetAbsVelocity(), vecDir );
+				if ( flDot >= 0.0f )
+				{
+					flForce += flDot;
+				}
 
-			pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+				pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
+			}
 		}
+#line 124
 	}
 
 	float			m_flSize;
@@ -288,7 +288,11 @@ public:
 		if ( this->m_nMaxLiveChildren > 0 && m_nPendingChildren + this->m_nLiveChildren >= this->m_nMaxLiveChildren )
 			return;
 
-		if ( !this->CanMakeNPC( this->GetPortalChildName() == NULL_STRING ) )
+		bool bIgnore = false;
+		if ( this->GetPortalChildName() == NULL_STRING )
+			bIgnore = true;
+
+		if ( !this->CanMakeNPC( bIgnore ) )
 			return;
 
 		m_nPendingChildren++;
@@ -319,12 +323,10 @@ public:
 		pChild->GetEnemies()->SetFreeKnowledgeDuration( 1.0f );
 		pChild->GetSenses()->Look( 1024 );
 
-		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) )
+		if ( AI_GetSinglePlayer() && AI_GetSinglePlayer()->IsAlive() && pChild->FVisible( AI_GetSinglePlayer() ) &&
+			 pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
 		{
-			if ( pChild->EnemyDistance( AI_GetSinglePlayer() ) < pChild->GetSenses()->GetDistLook() )
-			{
-				pChild->SetEnemy( AI_GetSinglePlayer() );
-			}
+			pChild->SetEnemy( AI_GetSinglePlayer() );
 		}
 
 		if ( !pChild->GetEnemy() )
@@ -367,8 +369,7 @@ public:
 			{
 				Vector vecForward;
 				AngleVectors( pChild->GetAbsAngles(), &vecForward );
-				const Vector &vecOrigin = this->GetAbsOrigin();
-				vecTarget = vecOrigin + vecForward * m_flJumpDistance;
+				VectorMA( this->GetAbsOrigin(), m_flJumpDistance, vecForward, vecTarget );
 			}
 
 			Vector vecVelocity( 0, 0, 0 );
@@ -386,12 +387,33 @@ public:
 		}
 	}
 
+	Vector FindRadiusSpawnPos( float flRadius, Vector vecStart )
+	{
+		QAngle angDir;
+		angDir.x = 0;
+		angDir.z = 0;
+		angDir.y = RandomFloat( 0, 1 ) * 360.0f;
+		Vector vecDir;
+		AngleVectors( angDir, &vecDir );
+
+		trace_t tr;
+		UTIL_TraceLine( vecStart, vecStart + vecDir * flRadius, MASK_SHOT, NULL, COLLISION_GROUP_NONE, &tr );
+		if ( tr.fraction == 1.0f )
+		{
+			return tr.endpos;
+		}
+
+		DevMsg( "Radius spawn failed! LD: Lower the radius!\n" );
+		return vecStart;
+	}
+
 	void InputInternalStartPortal( inputdata_t &inputdata )
 	{
-		CBaseEntity *pDestination = this->GetPortalDestination();
-		if ( !pDestination )
+		CBaseEntity *pDestination = this;
+		CBaseEntity *pDest = this->GetPortalDestination();
+		if ( pDest )
 		{
-			pDestination = this;
+			pDestination = pDest;
 		}
 
 		m_vecSpawnPos = pDestination->GetAbsOrigin();
@@ -399,50 +421,30 @@ public:
 
 		if ( ( this->m_spawnflags & ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) ) == ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) )
 		{
-			float flRadius = this->GetPortalRadius();
-			Vector vecStart = m_vecSpawnPos;
-
-			QAngle angDir;
-			angDir.x = 0;
-			angDir.z = 0;
-			angDir.y = RandomFloat( 0, 1 ) * 360.0f;
-			Vector vecDir;
-			AngleVectors( angDir, &vecDir );
-
-			trace_t tr;
-			UTIL_TraceLine( vecStart, vecStart + vecDir * flRadius, MASK_SHOT, NULL, COLLISION_GROUP_NONE, &tr );
-			if ( tr.fraction == 1.0f )
-			{
-				vecStart = tr.endpos;
-			}
-			else
-			{
-				DevMsg( "Radius spawn failed! LD: Lower the radius!\n" );
-			}
-
-			m_vecSpawnPos = vecStart;
+			m_vecSpawnPos = FindRadiusSpawnPos( this->GetPortalRadius(), m_vecSpawnPos );
 		}
 
 		CBaseEntity *pEffect = CBaseEntity::CreateNoSpawn( "env_xen_portal_effect", m_vecSpawnPos, angles, pDestination );
-		if ( !pEffect )
+		if ( pEffect )
+		{
+			pEffect->KeyValue( "size", m_flSize );
+			pEffect->KeyValue( "sound", STRING( m_iszSound ) );
+
+			variant_t value;
+			value.SetString( MAKE_STRING( UTIL_VarArgs( "OnBurst %s,InternalFinishPortal,,0,1", STRING( this->GetEntityName() ) ) ) );
+			pEffect->AcceptInput( "AddOutput", this, this, value, 0 );
+
+			pEffect->AddSpawnFlags( SF_XENPORTAL_REMOVE_AFTER_BURST | this->m_spawnflags );
+			pEffect->Spawn();
+			pEffect->Activate();
+
+			m_OnStartPortal.FireOutput( this, this );
+		}
+		else
 		{
 			m_nPendingChildren--;
 			Warning( "Failed to create env_xen_portal_effect!\n" );
-			return;
 		}
-
-		pEffect->KeyValue( "size", m_flSize );
-		pEffect->KeyValue( "sound", STRING( m_iszSound ) );
-
-		variant_t value;
-		value.SetString( MAKE_STRING( UTIL_VarArgs( "OnBurst %s,InternalFinishPortal,,0,1", STRING( this->GetEntityName() ) ) ) );
-		pEffect->AcceptInput( "AddOutput", this, this, value, 0 );
-
-		pEffect->AddSpawnFlags( SF_XENPORTAL_REMOVE_AFTER_BURST | this->m_spawnflags );
-		pEffect->Spawn();
-		pEffect->Activate();
-
-		m_OnStartPortal.FireOutput( this, this );
 	}
 
 	void InputInternalFinishPortal( inputdata_t &inputdata )
@@ -522,6 +524,12 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( env_xen_portal_template, CEnv_XenPortalTemplate );
 
+#ifdef POSIX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalEffect ) == 904 );
+#endif
+#ifdef POSIX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalMaker ) == 1116 );
+#endif
+#ifdef POSIX
 COMPILE_TIME_ASSERT( sizeof( CEnv_XenPortalTemplate ) == 1124 );
+#endif

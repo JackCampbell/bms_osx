@@ -60,13 +60,13 @@ private:
 	bool			m_bExplodingBolt;
 };
 
-LINK_ENTITY_TO_CLASS( grenade_bolt, CGrenade_Bolt );
-
 BEGIN_DATADESC( CGrenade_Bolt )
 	DEFINE_FIELD( m_bExplodingBolt, FIELD_BOOLEAN ),
 	DEFINE_INPUTFUNC( FIELD_VOID, "SetToExplode", InputSetToExplodeg ),
 	DEFINE_FUNCTION( BoltTouch ),
 END_DATADESC()
+
+LINK_ENTITY_TO_CLASS( grenade_bolt, CGrenade_Bolt );
 
 void CGrenade_Bolt::SelectModel( void )
 {
@@ -214,11 +214,10 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 
 		UTIL_ImpactTrace( &tr, 0, DMG_BULLET );
 
-		float flDot = DotProduct( vecDir, tr.plane.normal );
-
-		if ( flDot > sk_detenator_bolt_dot_bounce.GetFloat() && flSpeed > 100 )
+		if ( !m_bExplodingBolt )
 		{
-			if ( !m_bExplodingBolt )
+			float flDot = DotProduct( vecDir, tr.plane.normal );
+			if ( flDot > sk_detenator_bolt_dot_bounce.GetFloat() && flSpeed > 100 )
 			{
 				Vector vReflection = tr.plane.normal * ( -2.0f * flDot ) + vecDir;
 
@@ -233,16 +232,16 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 				EmitSound( "Weapon_Crossbow.BoltHitWorld" );
 				return;
 			}
-		}
-		else if ( !m_bExplodingBolt )
-		{
-			CEffectData data;
-			data.m_vOrigin = tr.endpos;
-			data.m_vNormal = vecDir;
-			DispatchEffect( "BoltStaticImpact", data );
+			else
+			{
+				CEffectData data;
+				data.m_vOrigin = tr.endpos;
+				data.m_vNormal = vecDir;
+				DispatchEffect( "BoltStaticImpact", data );
 
-			RemoveBolt();
-			return;
+				RemoveBolt();
+				return;
+			}
 		}
 	}
 
@@ -257,9 +256,9 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 		return;
 	}
 
-	if ( pOther->GetBaseAnimating() && ( pOther->m_takedamage == DAMAGE_NO || pOther->IsAlive() ) )
+	CBaseAnimating *pAnimOther = pOther->GetBaseAnimating();
+	if ( pAnimOther && ( pOther->m_takedamage == DAMAGE_NO || pOther->IsAlive() ) )
 	{
-		CBaseAnimating *pAnimOther = pOther->GetBaseAnimating();
 		CStudioHdr *pStudioHdr = pAnimOther ? pAnimOther->GetModelPtr() : NULL;
 		if ( pStudioHdr && pStudioHdr->numbones() > 0 )
 		{
@@ -277,8 +276,7 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 				{
 					pBox = set->pHitbox( trHit.hitbox );
 				}
-
-				if ( !pBox )
+				else
 				{
 					// Locate the hitbox closest to our point of impact on the collision box.
 					Vector position, start, forward;

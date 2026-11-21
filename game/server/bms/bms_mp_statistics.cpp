@@ -268,49 +268,59 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 	CBasePlayer *pAttacker = UTIL_PlayerByUserId( iAttacker );
 	CBasePlayer *pVictim = UTIL_PlayerByUserId( iVictim );
 
-	if ( pVictim && !pVictim->IsBot() )
+	if ( pVictim )
 	{
-		uint64 steamID = pVictim->GetSteamIDAsUInt64();
-		unsigned short idx = m_PlayerStatistics.Find( steamID );
-		if ( idx != m_PlayerStatistics.InvalidIndex() )
+		if ( !pVictim->IsBot() )
 		{
-			m_PlayerStatistics[ idx ].m_iDeaths++;
-		}
-		else
-		{
-			PlayerStatistics stats;
-			stats.m_steamID = steamID;
-			stats.m_iKills = 0;
-			stats.m_iDeaths = 1;
-			m_PlayerStatistics.Insert( steamID, stats );
+			uint64 steamID = pVictim->GetSteamIDAsUInt64();
+			unsigned short idx = m_PlayerStatistics.Find( steamID );
+			if ( idx != m_PlayerStatistics.InvalidIndex() )
+			{
+				m_PlayerStatistics[ idx ].m_iDeaths++;
+			}
+			else
+			{
+				PlayerStatistics stats;
+				stats.m_steamID = steamID;
+				stats.m_iKills = 0;
+				stats.m_iDeaths = 1;
+				m_PlayerStatistics.Insert( steamID, stats );
 
-			SteamIDSortedByKills sorted;
-			sorted.m_steamID = steamID;
-			m_SortedByKills.Insert( sorted );
+				SteamIDSortedByKills sorted;
+				sorted.m_steamID = steamID;
+				m_SortedByKills.Insert( sorted );
+			}
 		}
 	}
 
-	if ( pAttacker && pAttacker != pVictim && !pAttacker->IsBot() )
+	if ( pAttacker )
 	{
-		uint64 steamID = pAttacker->GetSteamIDAsUInt64();
-		unsigned short idx = m_PlayerStatistics.Find( steamID );
-		if ( idx != m_PlayerStatistics.InvalidIndex() )
+		if ( pAttacker != pVictim )
 		{
-			m_PlayerStatistics[ idx ].m_iKills++;
-		}
-		else
-		{
-			PlayerStatistics stats;
-			stats.m_steamID = steamID;
-			stats.m_iKills = 1;
-			stats.m_iDeaths = 0;
-			m_PlayerStatistics.Insert( steamID, stats );
+			if ( !pAttacker->IsBot() )
+			{
+				uint64 steamID = pAttacker->GetSteamIDAsUInt64();
+				unsigned short idx = m_PlayerStatistics.Find( steamID );
+				if ( idx != m_PlayerStatistics.InvalidIndex() )
+				{
+					m_PlayerStatistics[ idx ].m_iKills++;
+				}
+				else
+				{
+					PlayerStatistics stats;
+					stats.m_steamID = steamID;
+					stats.m_iDeaths = 0;
+					stats.m_iKills = 1;
+					m_PlayerStatistics.Insert( steamID, stats );
 
-			SteamIDSortedByKills sorted;
-			sorted.m_steamID = steamID;
-			m_SortedByKills.Insert( sorted );
+					SteamIDSortedByKills sorted;
+					sorted.m_steamID = steamID;
+					m_SortedByKills.Insert( sorted );
+				}
+			}
 		}
 	}
+#line 314
 }
 
 void CBM_MP_statistics::HandleNameChange( IGameEvent *event )
@@ -405,13 +415,13 @@ void CBM_MP_statistics::TopRequest( void )
 
 	for ( int i = 0; i < MIN( m_SortedByKills.Count(), 10 ); i++ )
 	{
-		PlayerStatistics *pStats = GetPlayerStatisticsForSteamID( m_SortedByKills[ i ].m_steamID );
-		if ( pStats->m_steamID != m_SortedByKills[ i ].m_steamID )
+		PlayerStatistics stats = *GetPlayerStatisticsForSteamID( m_SortedByKills[ i ].m_steamID );
+		if ( stats.m_steamID != m_SortedByKills[ i ].m_steamID )
 			continue;
 
-		CUtlString name = GetNameForSteamID( pStats->m_steamID );
+		CUtlString name = GetNameForSteamID( stats.m_steamID );
 		CUtlString message;
-		message.Format( "# %i %s with %u kills", i + 1, name.Get(), pStats->m_iKills );
+		message.Format( "# %i %s with %u kills", i + 1, name.Get(), stats.m_iKills );
 		SendMessageToAll( message );
 	}
 }
