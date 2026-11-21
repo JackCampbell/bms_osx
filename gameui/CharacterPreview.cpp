@@ -141,6 +141,13 @@ public:
 		m_flStartTime = 0;
 	}
 
+#ifdef _MSC_VER
+	bool IsFading()
+	{
+		return Plat_FloatTime() < m_flStartTime + m_flDuration;
+	}
+#endif
+
 	void FadeTo( float flTarget, int nSequence )
 	{
 		if ( m_flWeight != flTarget )
@@ -242,6 +249,21 @@ void CCharacterPreview::OnTick()
 	BaseClass::OnTick();
 
 	UpdateCamera();
+#ifdef _MSC_VER
+	CLayerFade *pFade = m_pLayerFade;
+
+	float t = ( Plat_FloatTime() - pFade->m_flStartTime ) / pFade->m_flDuration;
+	float flWeight = 1.0f - fabsf( pFade->m_flTarget - fabsf( t ) );
+	pFade->m_flWeight = pFade->IsFading() ? flWeight : pFade->m_flTarget;
+
+	MDLSquenceLayer_t layer;
+	layer.m_bNoLoop = true;
+	layer.m_flCycleBeganAt = pFade->m_flStartTime;
+	layer.m_nSequenceIndex = pFade->m_nSequence;
+	layer.m_flWeight = pFade->m_flWeight;
+	SetSequenceLayers( &layer, 1 );
+}
+#else
 	UpdateLayer();
 }
 
@@ -273,6 +295,7 @@ void CCharacterPreview::UpdateLayer()
 	layer.m_flWeight = flWeight;
 	SetSequenceLayers( &layer, 1 );
 }
+#endif
 
 void CCharacterPreview::UpdateMaterialColors()
 {

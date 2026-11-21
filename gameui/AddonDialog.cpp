@@ -141,7 +141,7 @@ void CAddonDialog::LoadPreviewImage( const char *pszFile )
 	if ( nError == CE_SUCCESS )
 	{
 		surface()->DrawSetTextureRGBAEx( m_nPreviewTextureID, pImage, nWide, nTall, IMAGE_FORMAT_RGBA8888 );
-		MemAlloc_Free( pImage );
+		free( pImage );
 	}
 }
 
