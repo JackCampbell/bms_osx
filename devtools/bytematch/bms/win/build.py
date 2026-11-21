@@ -40,9 +40,8 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-bspflags-blocklight.patch",
-    "devtools/bytematch/bms/requests/win-r1-vrad-fixes3.patch",
-    "devtools/bytematch/bms/requests/win-r1-vbsp-bringup.patch",
+    "devtools/bytematch/bms/requests/win-r1-hlmv-fixes1.patch",
+    "devtools/bytematch/bms/requests/win-r1-vbsp-fixes2.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
@@ -365,8 +364,6 @@ class Builder:
             args.append("/DLL")
         if force:
             args.append("/FORCE:UNRESOLVED")
-        if name.lower() == "hlmv":
-            args.append("/FORCE:MULTIPLE")
         if m.get("def_file"):
             args.append("/DEF:" + relto(proj, m["def_file"]))
         args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]

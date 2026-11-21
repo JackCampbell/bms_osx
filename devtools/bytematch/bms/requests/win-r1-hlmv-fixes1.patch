@@ -1,0 +1,268 @@
+diff --git a/utils/hlmv/controlpanel.cpp b/utils/hlmv/controlpanel.cpp
+index e4c5da518..7342b4096 100644
+--- a/utils/hlmv/controlpanel.cpp
++++ b/utils/hlmv/controlpanel.cpp
+@@ -276,6 +276,7 @@ private:
+ 	void OnSurfacePropApplyToChildren_R( int bone, CUtlSymbol prop );
+ 
+ 	// Selects the bone
++	mxLabel* m_lBoneCount;
+ 	mxChoice* m_cBone;
+ 
+ 	mxChoice*	m_cHitboxSet;
+@@ -368,6 +369,7 @@ void CBoneControlWindow::Init( )
+ 	m_cBone->add ("None");
+ 	m_cBone->select (0);
+ 	mxToolTip::add (m_cBone, "Select a bone to modify");
++	m_lBoneCount = new mxLabel (this, left + 110, top + 4, 160, 15, "");
+ 
+ 	// Show bone checkbox
+ 	m_cBoneHighlight = new mxCheckBox (this, left, top + 45, 140, 20, "Highlight Bone", IDC_BONE_HIGHLIGHT_BONE);
+@@ -1277,7 +1279,8 @@ void ControlPanel::SetupRenderWindow( mxTab* pTab )
+ 	cRenderMode->add ("BoneWeights");
+ 	cRenderMode->add ("BadVertexData");
+ 	cRenderMode->add ("UV Chart");
+-	cRenderMode->select (2);
++	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
++	cRenderMode->select ( bValidateMesh ? RM_SHOWBADVERTEXDATA : RM_TEXTURED );
+ 	mxToolTip::add (cRenderMode, "Select Render Mode");
+ 	cbGround = new mxCheckBox (wRender, 125, 5, 150, 20, "Ground (Ctrl-G)", IDC_GROUND);
+ 	cbGround->setEnabled( true );
+diff --git a/utils/hlmv/debugdrawmodel.cpp b/utils/hlmv/debugdrawmodel.cpp
+index bb3083653..e0ce53106 100644
+--- a/utils/hlmv/debugdrawmodel.cpp
++++ b/utils/hlmv/debugdrawmodel.cpp
+@@ -6,6 +6,7 @@
+ //
+ //===========================================================================//
+ #include "istudiorender.h"
++#include "tier0/icommandline.h"
+ #include "materialsystem/imesh.h"
+ #include "mathlib/mathlib.h"
+ #include "matsyswin.h"
+@@ -308,6 +309,8 @@ int DebugDrawModelBadVerts( IStudioRender *pStudioRender, DrawModelInfo_t& info,
+ 
+ 	CMeshBuilder meshBuilder;
+ 
++	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
++
+ 	int batchID;
+ 	for( batchID = 0; batchID < tris.m_MaterialBatches.Count(); batchID++ )
+ 	{
+@@ -374,6 +377,11 @@ int DebugDrawModelBadVerts( IStudioRender *pStudioRender, DrawModelInfo_t& info,
+ 			meshBuilder.Color3fv( color.Base() );
+ 
+ 			meshBuilder.AdvanceVertex();
++
++			if ( color.Length() > 0.0f && bValidateMesh )
++			{
++				Plat_ExitProcessWithError( 0xbad, 0 );
++			}
+ 		}
+ 
+ 		int i;
+@@ -389,6 +397,11 @@ int DebugDrawModelBadVerts( IStudioRender *pStudioRender, DrawModelInfo_t& info,
+ 	pRenderContext->MatrixMode( MATERIAL_MODEL );
+ 	pRenderContext->PopMatrix();
+ 
++	if ( bValidateMesh )
++	{
++		Plat_ExitProcess( 0 );
++	}
++
+ 	return 0;
+ }
+ 
+diff --git a/utils/hlmv/matsyswin.cpp b/utils/hlmv/matsyswin.cpp
+index 0eb32f1ca..5fcda34cc 100644
+--- a/utils/hlmv/matsyswin.cpp
++++ b/utils/hlmv/matsyswin.cpp
+@@ -572,7 +572,7 @@ void DrawBackground()
+ 
+ void DrawHelpers()
+ {
+-	if (g_viewerSettings.mousedown)
++	if (g_viewerSettings.mousedown && g_viewerSettings.showOrbitCircle)
+ 	{
+ 		CMatRenderContextPtr pRenderContext( g_pMaterialSystem );
+ 		pRenderContext->Bind( g_materialBones );
+diff --git a/utils/hlmv/mdlviewer.cpp b/utils/hlmv/mdlviewer.cpp
+index aae97d6be..725f69bc7 100644
+--- a/utils/hlmv/mdlviewer.cpp
++++ b/utils/hlmv/mdlviewer.cpp
+@@ -39,6 +39,7 @@
+ #include "filesystem.h"
+ #include "ifilesystemopendialog.h"
+ #include "appframework/appframework.h"
++#include "appframework/tier2app.h"
+ #include "istudiorender.h"
+ #include "materialsystem/imaterialsystem.h"
+ #include "vphysics_interface.h"
+@@ -49,6 +50,7 @@
+ #include "SoundEmitterSystem/isoundemittersystembase.h"
+ #include "soundsystem/isoundsystem.h"
+ #include "tier1/tier1.h"
++#include "tier2/tier2.h"
+ #include "valve_ipc_win32.h"
+ #include "threadtools.h"
+ #include "vstdlib/IKeyValuesSystem.h"
+@@ -65,17 +67,11 @@ bool g_bInError = false;
+ //-----------------------------------------------------------------------------
+ // Singleton interfaces
+ //-----------------------------------------------------------------------------
+-IStudioRender *g_pStudioRender;
+-IMDLCache *g_pMDLCache;
+ IPhysicsSurfaceProps *physprop;
+ IPhysicsCollision *physcollision;
+ IFileSystem *g_pFileSystem;
+-IMaterialSystem *g_pMaterialSystem;
+-IMaterialSystemHardwareConfig *g_pMaterialSystemHardwareConfig;
+ IStudioDataCache *g_pStudioDataCache;
+-IDataCache *g_pDataCache;
+ ISoundEmitterSystemBase *g_pSoundEmitterBase;
+-ISoundSystem *g_pSoundSystem;
+ CreateInterfaceFn g_Factory;
+ 
+ // Filesystem dialog module wrappers.
+@@ -1334,8 +1330,9 @@ SpewRetval_t HLMVSpewFunc( SpewType_t spewType, char const *pMsg )
+ //-----------------------------------------------------------------------------
+ // The application object
+ //-----------------------------------------------------------------------------
+-class CHLModelViewerApp : public CSteamAppSystemGroup
++class CHLModelViewerApp : public CTier2SteamApp
+ {
++	typedef CTier2SteamApp BaseClass;
+ public:
+ 	// Methods of IApplication
+ 	virtual bool Create();
+@@ -1374,20 +1371,16 @@ bool CHLModelViewerApp::Create()
+ 		return false;
+ 
+ 	g_pFileSystem = (IFileSystem*)FindSystem( FILESYSTEM_INTERFACE_VERSION );
+-	g_pMaterialSystem = (IMaterialSystem*)FindSystem( MATERIAL_SYSTEM_INTERFACE_VERSION );
+-	g_pMaterialSystemHardwareConfig = (IMaterialSystemHardwareConfig*)FindSystem( MATERIALSYSTEM_HARDWARECONFIG_INTERFACE_VERSION );
+-	g_pStudioRender = (IStudioRender*)FindSystem( STUDIO_RENDER_INTERFACE_VERSION );
+-	g_pDataCache = (IDataCache*)FindSystem( DATACACHE_INTERFACE_VERSION );
+-	g_pMDLCache = (IMDLCache*)FindSystem( MDLCACHE_INTERFACE_VERSION );
+ 	g_pStudioDataCache = (IStudioDataCache*)FindSystem( STUDIO_DATA_CACHE_INTERFACE_VERSION ); 
+ 	physcollision = (IPhysicsCollision *)FindSystem( VPHYSICS_COLLISION_INTERFACE_VERSION );
+ 	physprop = (IPhysicsSurfaceProps *)FindSystem( VPHYSICS_SURFACEPROPS_INTERFACE_VERSION );
+ 	g_pSoundEmitterBase = (ISoundEmitterSystemBase *)FindSystem( SOUNDEMITTERSYSTEM_INTERFACE_VERSION );
+ 	g_pSoundSystem = (ISoundSystem *)FindSystem( SOUNDSYSTEM_INTERFACE_VERSION );
+ 
+-	if ( !g_pFileSystem || !physprop || !physcollision || !g_pMaterialSystem || !g_pStudioRender || !g_pMDLCache || !g_pDataCache )
++	IMaterialSystem *pMaterialSystem = (IMaterialSystem *)FindSystem( MATERIAL_SYSTEM_INTERFACE_VERSION );
++	if ( !pMaterialSystem )
+ 	{
+-		Error("Unable to load required library interface!\n");
++		Error("Unable to connect to necessary interface!\n");
+ 	}
+ 
+ 	const char *pShaderDLL = CommandLine()->ParmValue("-shaderdll");
+@@ -1402,7 +1395,7 @@ bool CHLModelViewerApp::Create()
+ 		pShaderDLL = "shaderapidx9.dll";
+ 	}
+ 
+-	g_pMaterialSystem->SetShaderAPI( pShaderDLL );
++	pMaterialSystem->SetShaderAPI( pShaderDLL );
+ 
+ 	g_Factory = GetFactory();
+ 
+@@ -1413,11 +1406,6 @@ bool CHLModelViewerApp::Create()
+ void CHLModelViewerApp::Destroy()
+ {
+ 	g_pFileSystem = NULL;
+-	g_pMaterialSystem = NULL;
+-	g_pMaterialSystemHardwareConfig = NULL;
+-	g_pStudioRender = NULL;
+-	g_pDataCache = NULL;
+-	g_pMDLCache = NULL;
+ 	g_pStudioDataCache = NULL;
+ 	physcollision = NULL;
+ 	physprop = NULL;
+@@ -1429,9 +1417,13 @@ void CHLModelViewerApp::Destroy()
+ //-----------------------------------------------------------------------------
+ bool CHLModelViewerApp::PreInit( )
+ {
+-	CreateInterfaceFn factory = GetFactory();
+-	ConnectTier1Libraries( &factory, 1 );
+-	ConVar_Register( 0 );
++	if ( !BaseClass::PreInit() )
++		return false;
++
++	if ( !g_pFileSystem || !physprop || !physcollision || !g_pMaterialSystem || !g_pStudioRender || !g_pMDLCache || !g_pDataCache )
++	{
++		Error("Unable to load required library interface!\n");
++	}
+ 
+ 	MathLib_Init( 2.2f, 2.2f, 0.0f, 2.0f, false, false, false, false );
+ 
+@@ -1467,7 +1459,7 @@ bool CHLModelViewerApp::PreInit( )
+ void CHLModelViewerApp::PostShutdown()
+ {
+ 	UnloadFileSystemDialogModule();
+-	DisconnectTier1Libraries();
++	BaseClass::PostShutdown();
+ }
+ 
+ 
+diff --git a/utils/hlmv/viewersettings.cpp b/utils/hlmv/viewersettings.cpp
+index acb5913a9..8af7d4672 100644
+--- a/utils/hlmv/viewersettings.cpp
++++ b/utils/hlmv/viewersettings.cpp
+@@ -24,6 +24,7 @@
+ //
+ #include "ViewerSettings.h"
+ #include "studiomodel.h"
++#include "tier0/icommandline.h"
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+@@ -47,6 +48,8 @@ void InitViewerSettings ( const char *subkey )
+ 	// Some values should survive.  This is a crappy way to do settings in general.  Sigh.
+ 	{
+ 		g_viewerSettings.faceposerToolsDriveMouth = save.faceposerToolsDriveMouth;
++		g_viewerSettings.showOrbitCircle = false;
++		g_viewerSettings.enableOrbitYaw = false;
+ 	}
+ 
+ 	strcpy( g_viewerSettings.registrysubkey, subkey );
+@@ -54,7 +57,8 @@ void InitViewerSettings ( const char *subkey )
+ 	g_pStudioModel->m_angles.Init( -90.0f, 0.0f, 0.0f );
+ 	g_pStudioModel->m_origin.Init( 0.0f, 0.0f, 50.0f );
+ 
+-	g_viewerSettings.renderMode = RM_TEXTURED;
++	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
++	g_viewerSettings.renderMode = bValidateMesh ? RM_SHOWBADVERTEXDATA : RM_TEXTURED;
+ 	g_viewerSettings.fov = 65.0f;
+ 	g_viewerSettings.enableNormalMapping = true;
+ 	g_viewerSettings.enableParallaxMapping = false;
+@@ -98,6 +102,7 @@ void InitViewerSettings ( const char *subkey )
+ 
+ 	g_viewerSettings.speechapiindex = 0;
+ 	g_viewerSettings.cclanguageid = 0;
++	g_viewerSettings.orbitSelectedBone = false;
+ 
+ 	// default hlmv settings
+ 	g_viewerSettings.xpos = 20;
+diff --git a/utils/hlmv/viewersettings.h b/utils/hlmv/viewersettings.h
+index 9fd8a34dd..e4513dd02 100644
+--- a/utils/hlmv/viewersettings.h
++++ b/utils/hlmv/viewersettings.h
+@@ -84,6 +84,8 @@ struct ViewerSettings
+ 	bool showTexture;
+ 	bool showMovement;
+ 	bool showShadow;
++	bool showOrbitCircle;
++	bool enableOrbitYaw;
+ 	int texture;
+ 	int skin;
+ 	int materialIndex;
+@@ -131,6 +133,7 @@ struct ViewerSettings
+ 
+ 	bool showHidden;
+ 	bool showActivities;
++	bool orbitSelectedBone;
+ 
+ 	bool faceposerToolsDriveMouth;
+ 
