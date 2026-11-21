@@ -188,7 +188,9 @@ void *COcclusionTracker::QueryInterface( const char *pInterfaceName )
 
 void COcclusionTracker::BeginView( short nViewType, int nViewId, const VPlane &plane, bool bAllowNewQueries )
 {
-	if ( !m_bEnabled || !r_occlusion_tracker_enabled.GetBool() )
+	if ( !m_bEnabled )
+		return;
+	if ( !r_occlusion_tracker_enabled.GetBool() )
 		return;
 
 	m_bActive = true;
