@@ -47,7 +47,7 @@ public:
     static  IVP_RETURN_TYPE calc_mass_center_and_rotation_inertia(    const class IVP_Compact_Surface *c_surface_in,
 							      IVP_U_Point *mass_center_out,     IVP_U_Point *rotation_inertia_out);
 
-#ifdef HAVOK_MOPP
+#if defined(HAVOK_MOPP) && defined(_MSC_VER)
     static  IVP_RETURN_TYPE calc_mass_center_and_rotation_inertia(    const class IVP_Compact_Mopp* c_mopp_in,
 							      IVP_U_Point *mass_center_out,     IVP_U_Point *rotation_inertia_out);
 #endif // HAVOK_MOPP
