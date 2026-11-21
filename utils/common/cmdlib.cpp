@@ -42,8 +42,6 @@
 #include "xbox/xbox_win32stubs.h"
 #endif
 
-#include "tier0/memdbgon.h"
-
 // set these before calling CheckParm
 int myargc;
 char **myargv;
