@@ -123,14 +123,12 @@ void CBlastRainSingleAttackController::Terminate( bool bRemove )
 {
 	if ( m_StateCurrent == STATE_CHARGE )
 	{
-		m_StateCurrent = STATE_EXPLODE;
-		Explode();
+		GotoState( STATE_EXPLODE );
 	}
 
 	if ( bRemove )
 	{
-		m_StateCurrent = STATE_FINISHED;
-		RemoveWarningEffect();
+		GotoState( STATE_FINISHED );
 	}
 }
 
@@ -153,7 +151,7 @@ void CBlastRainSingleAttackController::OnBeginState( const State &state )
 {
 	float flCurTime = gpGlobals->curtime;
 
-	switch ( m_StateCurrent )
+	switch ( (unsigned int)m_StateCurrent )
 	{
 	case STATE_CHARGE:
 		{
@@ -212,7 +210,7 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 	switch ( (unsigned int)m_StateCurrent )
 	{
 	case STATE_INIT:
-		m_StateCurrent = STATE_DELAY;
+		GotoState( STATE_DELAY );
 		break;
 
 	case STATE_DELAY:
@@ -221,9 +219,12 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 		break;
 
 	case STATE_CHARGE:
+		if ( bTimeUp )
+			GotoState( STATE_EXPLODE );
+
 	case STATE_EXPLODE:
 		if ( bTimeUp )
-			Terminate( true );
+			GotoState( STATE_FINISHED );
 		break;
 
 	default:
@@ -237,8 +238,9 @@ void CAttackComponentBlastRain::Tick( float flFrameTime )
 {
 	FOR_EACH_VEC_BACK( m_BlastRainSingleAttackControllersList, i )
 	{
-		m_BlastRainSingleAttackControllersList[i].Tick( flFrameTime );
-		if ( m_BlastRainSingleAttackControllersList[i].IsFinished() )
+		CBlastRainSingleAttackController &controller = m_BlastRainSingleAttackControllersList[i];
+		controller.Tick( flFrameTime );
+		if ( controller.IsFinished() )
 		{
 			m_BlastRainSingleAttackControllersList.Remove( i );
 		}
