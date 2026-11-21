@@ -93,17 +93,17 @@ public:
 	}
 #endif
 
-	virtual void	PrimaryAttack( void )
+	void			Attack( WeaponAttackMode_t mode )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
-			int nShells = MIN( m_iClip1, 1 );
+			int nShells = MIN( m_iClip1, ( mode == WEAPON_ATTACK_PRIMARY ) ? 1 : 2 );
 
 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
 			QAngle angAim;
 			pPlayer->GetAimAngles( angAim );
-			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 
 #ifndef CLIENT_DLL
 			if ( GetOwner() )
@@ -116,47 +116,24 @@ public:
 			if ( m_iClip1 > 0 )
 				m_nButtons |= IN_WEAPON1;
 
-			AddViewKick( WEAPON_ATTACK_PRIMARY, 1.0f );
+			AddViewKick( mode, 1.0f );
 #ifndef CLIENT_DLL
 			pPlayer->OnMyWeaponFired( this );
 #endif
 		}
 
-		WeaponSound( SINGLE );
-		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
+		WeaponSound( ( mode == WEAPON_ATTACK_PRIMARY ) ? SINGLE : WPN_DOUBLE );
+		SendWeaponAnimResetAttack( ( mode == WEAPON_ATTACK_PRIMARY ) ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK, 0.0f );
+	}
+
+	virtual void	PrimaryAttack( void )
+	{
+		Attack( WEAPON_ATTACK_PRIMARY );
 	}
 
 	virtual void	SecondaryAttack( void )
 	{
-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer )
-		{
-			int nShells = MIN( m_iClip1, 2 );
-
-			Vector vecSrc = pPlayer->Weapon_ShootPosition();
-			QAngle angAim;
-			pPlayer->GetAimAngles( angAim );
-			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_SECONDARY, CBaseEntity::GetPredictionRandomSeed( true ) );
-
-#ifndef CLIENT_DLL
-			if ( GetOwner() )
-				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 512, 0.1f, GetOwner() );
-#endif
-
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
-
-			m_iClip1 -= nShells;
-			if ( m_iClip1 > 0 )
-				m_nButtons |= IN_WEAPON1;
-
-			AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
-#ifndef CLIENT_DLL
-			pPlayer->OnMyWeaponFired( this );
-#endif
-		}
-
-		WeaponSound( WPN_DOUBLE );
-		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
+		Attack( WEAPON_ATTACK_SECONDARY );
 	}
 
 	void			StartReload( void )
