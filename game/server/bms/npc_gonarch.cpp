@@ -1613,9 +1613,9 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	{
 		flInterruptChance = sk_gonarch_hp_tracker_interrupt_chance_fa.GetInt();
 	}
-	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA && bHurt )
+	if ( m_tGSState != GONARCHSTATE_PHASE1_MAPA )
 	{
-		flInterruptChance *= 0.7f;
+		flInterruptChance *= ( !bHurt ? 1.0f : 0.7f );
 	}
 
 	bool bReact = bHeavy;
@@ -1743,13 +1743,13 @@ int CNPC_Gonarch::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			if ( g_pGameRules->IsSkillLevel( SKILL_EASY ) || ( myParams.m_iZone < 3 && bHeavy && m_tGSState == GONARCHSTATE_PHASE1_MAPA ) )
 			{
 				int nMinZone = ( GetHealth() >= GetMaxHealth() * 0.7f ) ? 1 : 0;
-				if ( !bInterrupted || !bHeavy )
+				bool bAllow = ( nRandom > 50 && nMinZone < myParams.m_iZone );
+				if ( bInterrupted && bHeavy )
+					bAllow = false;
+				if ( bAllow )
 				{
-					if ( nRandom > 50 && nMinZone < myParams.m_iZone )
-					{
-						ClearCondition( COND_HEAVY_DAMAGE );
-						ClearCondition( COND_GONARCH_FLINCH );
-					}
+					ClearCondition( COND_HEAVY_DAMAGE );
+					ClearCondition( COND_GONARCH_FLINCH );
 				}
 			}
 			else
@@ -6611,30 +6611,30 @@ void CNPC_Gonarch::HandleAnimEvent( animevent_t *pEvent )
 	{
 		char token[256];
 		const char *p = pEvent->options;
+		float flAmplitude = 0.0f;
+		float flFrequency = 0.0f;
+		float flDuration = 0.0f;
+		float flRadius = 0.0f;
 
 		p = nexttoken( token, p, ' ' );
-		float flAmplitude = 0.0f;
 		if ( token[0] )
 		{
 			flAmplitude = atof( token );
 		}
 
 		p = nexttoken( token, p, ' ' );
-		float flFrequency = 0.0f;
 		if ( token[0] )
 		{
 			flFrequency = atof( token );
 		}
 
 		p = nexttoken( token, p, ' ' );
-		float flDuration = 0.0f;
 		if ( token[0] )
 		{
 			flDuration = atof( token );
 		}
 
 		p = nexttoken( token, p, ' ' );
-		float flRadius = 0.0f;
 		if ( token[0] )
 		{
 			flRadius = atof( token );
