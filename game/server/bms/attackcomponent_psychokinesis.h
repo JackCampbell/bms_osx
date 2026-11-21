@@ -125,9 +125,6 @@ public:
 	bool ValidateAndUnpackPsychokinesisEventListener( IPsychokinesisEventListener **ppListener );
 
 private:
-	void BeginLaunch();
-	void Release();
-
 	float							m_ArrayStateTimeTargets[STATE_COUNT];	// 0x4
 	CHandle<CBaseEntity>			m_hPsychokinesisObject;					// 0x1c
 	CHandle<CBaseEntity>			m_hLaunchTargetEntity;					// 0x20
