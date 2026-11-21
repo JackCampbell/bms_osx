@@ -1,0 +1,22 @@
+diff --git a/game/client/c_env_cascade_light.cpp b/game/client/c_env_cascade_light.cpp
+index b782d8737..6d9dc4df8 100644
+--- a/game/client/c_env_cascade_light.cpp
++++ b/game/client/c_env_cascade_light.cpp
+@@ -1943,7 +1943,7 @@ void CCascadeLightManager::BeginReflectionView()
+ {
+ 	if ( !IsEnabledAndActive() || !m_bStateIsValid )
+ 		return;
+-	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_reflections.GetBool() )
++	if ( ( GetCSMQualityMode() >= CSMQUALITY_MEDIUM ) && !cl_csm_force_no_csm_in_reflections.GetBool() )
+ 		return;
+ 
+ 	DisableCSM( false );
+@@ -1963,7 +1963,7 @@ void CCascadeLightManager::BeginRefractionView()
+ {
+ 	if ( !IsEnabledAndActive() || !m_bStateIsValid )
+ 		return;
+-	if ( ( GetCSMQualityMode() > CSMQUALITY_LOW ) && !cl_csm_force_no_csm_in_refractions.GetBool() )
++	if ( ( GetCSMQualityMode() >= CSMQUALITY_MEDIUM ) && !cl_csm_force_no_csm_in_refractions.GetBool() )
+ 		return;
+ 
+ 	DisableCSM( false );

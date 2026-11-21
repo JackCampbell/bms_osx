@@ -1,0 +1,13 @@
+diff --git a/game/shared/gamemovement.cpp b/game/shared/gamemovement.cpp
+index 18a5dc986..2da4a93e7 100644
+--- a/game/shared/gamemovement.cpp
++++ b/game/shared/gamemovement.cpp
+@@ -2529,7 +2529,7 @@ void CGameMovement::FullNoClipMove( float factor, float maxacceleration )
+ //-----------------------------------------------------------------------------
+ void CGameMovement::PlaySwimSound()
+ {
+-	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() > WL_Feet )
++	if ( ( player->GetFlags() & FL_INWATER ) && player->IsAlive() && player->GetWaterLevel() >= WL_Waist )
+ 	{
+ 		MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.Swim" );
+ 	}

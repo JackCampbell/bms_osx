@@ -1,0 +1,38 @@
+diff --git a/game/server/bms/npc_vehicle_abrams.cpp b/game/server/bms/npc_vehicle_abrams.cpp
+index 8c1565562..be8930668 100644
+--- a/game/server/bms/npc_vehicle_abrams.cpp
++++ b/game/server/bms/npc_vehicle_abrams.cpp
+@@ -392,13 +392,15 @@ int CNPC_Abrams::SelectSchedule()
+ 		return SCHED_FALL_TO_GROUND;
+ 	}
+ 
+-	if ( m_NPCState == NPC_STATE_SCRIPT )
+-		return BaseClass::SelectSchedule();
++	if ( m_NPCState != NPC_STATE_SCRIPT )
++	{
++		if ( GetEnemy() )
++			return SCHED_ABRAMS_SUPRESS;
+ 
+-	if ( GetEnemy() )
+-		return SCHED_ABRAMS_SUPRESS;
++		return SCHED_ABRAMS_IDLE;
++	}
+ 
+-	return SCHED_ABRAMS_IDLE;
++	return BaseClass::SelectSchedule();
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_xort.cpp b/game/server/bms/npc_xort.cpp
+index caf2adc89..0d46313cf 100644
+--- a/game/server/bms/npc_xort.cpp
++++ b/game/server/bms/npc_xort.cpp
+@@ -341,7 +341,7 @@ Vector CNPC_Xort::BodyTarget( const Vector &posSrc, bool bNoisy )
+ 
+ bool CNPC_Xort::ShouldPlayIdleSound( void )
+ {
+-	if ( HasSpawnFlags( SF_NPC_GAG ) )
++	if ( m_spawnflags & SF_NPC_GAG )
+ 		return false;
+ 
+ 	if ( gpGlobals->curtime < m_flNextIdleSoundTime )
