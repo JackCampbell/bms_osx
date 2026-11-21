@@ -346,7 +346,7 @@ class CHudDeathNotice : public CHudElement, public vgui::QueuePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudDeathNotice, Panel );
 public:
-	CHudDeathNotice( const char *pElementName ) : CHudElement( pElementName ), QueuePanel( g_pClientMode->GetViewport(), "CHudDeathNotice" )
+	CHudDeathNotice( const char *pElementName ) : CHudElement( pElementName ), QueuePanel( g_pClientMode->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_MISCSTATUS );
 		UnregisterForRenderGroup( "nopostprocess" );

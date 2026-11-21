@@ -2049,13 +2049,16 @@ void C_BaseAnimating::MaintainSequenceTransitions( IBoneSetup &boneSetup, float 
 		C_AnimationLayer *blend = &m_SequenceTransitioner.m_animationQueue[i];
 
 		float dt = (gpGlobals->curtime - blend->m_flLayerAnimtime);
-		flCycle = blend->m_flCycle + dt * blend->m_flPlaybackRate * GetSequenceCycleRate( boneSetup.GetStudioHdr(), blend->m_nSequence );
+		float flLayerCycle = blend->m_flCycle;
+		float flLayerPlaybackRate = blend->m_flPlaybackRate;
+		flCycle = flLayerCycle + dt * flLayerPlaybackRate * GetSequenceCycleRate( boneSetup.GetStudioHdr(), blend->m_nSequence );
 		flCycle = ClampCycle( flCycle, IsSequenceLooping( boneSetup.GetStudioHdr(), blend->m_nSequence ) );
 
 #if 1 // _DEBUG
 		if (/*Q_stristr( hdr->pszName(), r_sequence_debug.GetString()) != NULL || */ r_sequence_debug.GetInt() == entindex())
 		{
-			DevMsgRT( "%8.4f : %30s : %5.3f : %4.2f  +\n", gpGlobals->curtime, boneSetup.GetStudioHdr()->pSeqdesc( blend->m_nSequence ).pszLabel(), flCycle, (float)blend->m_flWeight );
+			float flWeight = blend->m_flWeight;
+			DevMsgRT( "%8.4f : %30s : %5.3f : %4.2f  +\n", gpGlobals->curtime, boneSetup.GetStudioHdr()->pSeqdesc( blend->m_nSequence ).pszLabel(), flCycle, flWeight );
 		}
 #endif
 
@@ -5211,7 +5214,11 @@ void C_BaseAnimating::OnDataChanged( DataUpdateType_t updateType )
 	// build a ragdoll if necessary
 	if ( m_nRenderFX == kRenderFxRagdoll && !m_builtRagdoll )
 	{
+#ifdef _MSC_VER
+		SClientRagdollParams params( IsBaseCombatCharacter() ? 1 : 0, IsBaseCombatCharacter() ? 1 : 0, GetMaxHealth(), m_nDeathFlags );
+#else
 		SClientRagdollParams params( IsBaseCombatCharacter(), IsBaseCombatCharacter(), GetMaxHealth(), m_nDeathFlags );
+#endif
 		BecomeRagdollOnClient( params );
 	}
 #line 4872
