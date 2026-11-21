@@ -908,6 +908,14 @@ private:
 		}
 	}
 
+	void ClearBindItems()
+	{
+		for ( int i = m_KeyBindings.Count() - 1; i >= 0; i-- )
+		{
+			m_KeyBindings[i]->ClearKeyName();
+		}
+	}
+
 	void FillInCurrentBindings()
 	{
 		// reset the unbind list
@@ -915,10 +923,7 @@ private:
 		m_KeysToUnbind.RemoveAll();
 
 		// Clear any current settings
-		for ( int i = m_KeyBindings.Count() - 1; i >= 0; i-- )
-		{
-			m_KeyBindings[i]->ClearKeyName();
-		}
+		ClearBindItems();
 
 		for ( int i = 0; i < BUTTON_CODE_LAST; i++ )
 		{
