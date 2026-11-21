@@ -284,17 +284,16 @@ int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
 
 	if ( a0.GetDamageType() & DMG_BULLET )
 	{
-		if ( a0.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
+		if ( a0.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			info.ScaleDamage( sk_bullsquid_357_dmg_scale.GetFloat() );
-		}
-		else if ( a0.GetDamageType() & DMG_BUCKSHOT )
-		{
-			info.ScaleDamage( sk_bullsquid_buckshot_dmg_scale.GetFloat() );
+			if ( a0.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_bullsquid_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_bullsquid_bullet_dmg_scale.GetFloat() );
 		}
 		else
 		{
-			info.ScaleDamage( sk_bullsquid_bullet_dmg_scale.GetFloat() );
+			info.ScaleDamage( sk_bullsquid_357_dmg_scale.GetFloat() );
 		}
 	}
 

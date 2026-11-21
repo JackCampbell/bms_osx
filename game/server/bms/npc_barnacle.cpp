@@ -403,12 +403,17 @@ int	CNPC_Barnacle::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 	CTakeDamageInfo info = inputInfo;
 	if ( inputInfo.GetDamageType() & DMG_BULLET )
 	{
-		if ( inputInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
-		else if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
-			info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
+		if ( inputInfo.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+		{
+			if ( inputInfo.GetDamageType() & DMG_BUCKSHOT )
+				info.ScaleDamage( sk_barnacle_buckshot_dmg_scale.GetFloat() );
+			else
+				info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
+		}
 		else
-			info.ScaleDamage( sk_barnacle_bullet_dmg_scale.GetFloat() );
+		{
+			info.ScaleDamage( sk_barnacle_357_dmg_scale.GetFloat() );
+		}
 	}
 
 	if ( inputInfo.GetDamageType() & DMG_CLUB )
@@ -1262,18 +1267,17 @@ inline CRagdollProp *CNPC_Barnacle::AttachRagdollToTongue( CBaseAnimating *pAnim
 	//m_iGrabbedBoneIndex = pAnimating->LookupBone( "Bip01 L Foot" );
 	if ( m_iGrabbedBoneIndex == -1 )
 	{
-		for ( int i = 0; i < ARRAYSIZE( m_sbzBoneList ); i++ )
+		for ( int i = 0; i < (int)ARRAYSIZE( m_sbzBoneList ); i++ )
 		{
 			m_iGrabbedBoneIndex = pAnimating->LookupBone( m_sbzBoneList[i] );
 			if ( m_iGrabbedBoneIndex != -1 )
 				break;
 		}
-	}
-
-	if ( m_iGrabbedBoneIndex == -1 )
-	{
-		// Just use the first bone
-		m_iGrabbedBoneIndex = 0;
+		if ( m_iGrabbedBoneIndex == -1 )
+		{
+			// Just use the first bone
+			m_iGrabbedBoneIndex = 0;
+		}
 	}
 
 	// Move the tip to the bone
