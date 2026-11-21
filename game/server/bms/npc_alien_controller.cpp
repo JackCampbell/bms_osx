@@ -286,7 +286,7 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_CONTROLLER_THROW_OBJ )
 	{
-		if ( !m_hChosenThrowObj )
+		if ( !m_hChosenThrowObj.Get() )
 			return;
 
 		StopParticleEffects( m_hChosenThrowObj );
@@ -295,9 +295,9 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 		if ( !pEnemy )
 			return;
 
-		Vector vecDir = pEnemy->EyePosition() - m_hChosenThrowObj->CollisionProp()->WorldSpaceCenter();
-		VectorNormalize( vecDir );
-		Vector vecVelocity = vecDir * 2500.0f;
+		Vector vecVelocity = pEnemy->EyePosition() - m_hChosenThrowObj->CollisionProp()->WorldSpaceCenter();
+		VectorNormalize( vecVelocity );
+		vecVelocity *= 2500.0f;
 
 		ThrowSound();
 		SetNextAttack( 1.0f );
