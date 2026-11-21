@@ -1,0 +1,129 @@
+diff --git a/game/server/bms/bms_mp_statistics.cpp b/game/server/bms/bms_mp_statistics.cpp
+index c541a2fe7..2452c298b 100644
+--- a/game/server/bms/bms_mp_statistics.cpp
++++ b/game/server/bms/bms_mp_statistics.cpp
+@@ -384,23 +384,24 @@ void CBM_MP_statistics::StatsRequest( int iPlayer )
+ 	if ( !sv_ranked.GetBool() )
+ 		return;
+ 
+-	CBasePlayer *pPlayer = UTIL_PlayerByUserId( iPlayer );
+-	unsigned short idx = m_PlayerStatistics.Find( pPlayer->GetSteamIDAsUInt64() );
+-	if ( idx == m_PlayerStatistics.InvalidIndex() )
++	PlayerStatistics stats;
++	unsigned short idx = m_PlayerStatistics.Find( UTIL_PlayerByUserId( iPlayer )->GetSteamIDAsUInt64() );
++	if ( idx != m_PlayerStatistics.InvalidIndex() )
+ 	{
+-		CUtlString message( "No stats recorded yet! Go kill someone." );
++		stats = m_PlayerStatistics[ idx ];
++		CUtlString message;
++		if ( stats.m_iDeaths == 0 )
++			message.Format( "Kills: %u Deaths: %u", stats.m_iKills, stats.m_iDeaths );
++		else
++			message.Format( "Kills: %u Deaths: %u (KD-ratio: %.1f)", stats.m_iKills, stats.m_iDeaths, (float)stats.m_iKills / (float)stats.m_iDeaths );
++
+ 		SendMessage( iPlayer, message );
+-		return;
+ 	}
+-
+-	PlayerStatistics stats = m_PlayerStatistics[ idx ];
+-	CUtlString message;
+-	if ( stats.m_iDeaths == 0 )
+-		message.Format( "Kills: %u Deaths: %u", stats.m_iKills, stats.m_iDeaths );
+ 	else
+-		message.Format( "Kills: %u Deaths: %u (KD-ratio: %.1f)", stats.m_iKills, stats.m_iDeaths, (float)stats.m_iKills / (float)stats.m_iDeaths );
+-
+-	SendMessage( iPlayer, message );
++	{
++		CUtlString message( "No stats recorded yet! Go kill someone." );
++		SendMessage( iPlayer, message );
++	}
+ }
+ 
+ void CBM_MP_statistics::TopRequest( void )
+diff --git a/game/server/bms/env_mortar_launcher.cpp b/game/server/bms/env_mortar_launcher.cpp
+index e3c11959c..938ac3eb3 100644
+--- a/game/server/bms/env_mortar_launcher.cpp
++++ b/game/server/bms/env_mortar_launcher.cpp
+@@ -181,21 +181,21 @@ public:
+ 	{
+ 		Vector vecTarget;
+ 		Vector vecStart;
+-		if ( IsSpecialMap() )
++		if ( !IsSpecialMap() )
+ 		{
+-			vecTarget = m_vTargetPosition;
+-			vecStart = GetAbsOrigin();
+-		}
+-		else
+-		{
+-			vecTarget = Vector( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0.0f );
+-			vecTarget += m_vTargetPosition;
++			Vector vecRand( RandomFloat( -m_flRadius, m_flRadius ), RandomFloat( -m_flRadius, m_flRadius ), 0.0f );
++			VectorAdd( m_vTargetPosition, vecRand, vecTarget );
+ 
+ 			Vector vecOffset;
+ 			vecOffset.Random( -m_flRadius, m_flRadius );
+ 			vecOffset *= 0.5f;
+ 			VectorAdd( GetAbsOrigin(), vecOffset, vecStart );
+ 		}
++		else
++		{
++			vecTarget = m_vTargetPosition;
++			vecStart = GetAbsOrigin();
++		}
+ 
+ 		Vector vecVelocity;
+ 		ComputeVelocity( vecStart, vecTarget, vecVelocity );
+@@ -204,7 +204,9 @@ public:
+ 		VectorAngles( vecVelocity, angAngles );
+ 
+ 		Vector vecAngVelocity( 0, 0, 0 );
+-		BMDetenatorID iDetonatorID = !strcmp( STRING( m_strMortarEntityName ), "grenade_mortar_large" ) ? DETENATOR_MORTAR_LARGE : DETENATOR_MORTAR_SMALL;
++		BMDetenatorID iDetonatorID = DETENATOR_MORTAR_SMALL;
++		if ( !strcmp( STRING( m_strMortarEntityName ), "grenade_mortar_large" ) )
++			iDetonatorID = DETENATOR_MORTAR_LARGE;
+ 		CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( iDetonatorID, vecStart, angAngles, vecVelocity, vecAngVelocity, (CBaseCombatCharacter *)this );
+ 		if ( pGrenade )
+ 		{
+diff --git a/game/server/bms/misc_marionettist.cpp b/game/server/bms/misc_marionettist.cpp
+index 2371388da..5ebe1af43 100644
+--- a/game/server/bms/misc_marionettist.cpp
++++ b/game/server/bms/misc_marionettist.cpp
+@@ -134,10 +134,11 @@ float CMiscMarionettist::GetInterpolatedOuterPullSpeed( float flTime ) const
+ void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTime, float *pflValue ) const
+ {
+ 	char szToken[1024];
++	float flTime = 0.0f;
++	float flValue = 0.0f;
+ 
+ 	pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
+ 
+-	float flTime = 0.0f;
+ 	if ( !V_stricmp( "Time", szToken ) )
+ 	{
+ 		pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
+@@ -148,7 +149,6 @@ void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTim
+ 
+ 	pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
+ 
+-	float flValue = 0.0f;
+ 	if ( !V_stricmp( "Value", szToken ) )
+ 	{
+ 		pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
+diff --git a/game/server/bms/misc_xen_shield.cpp b/game/server/bms/misc_xen_shield.cpp
+index 02d670469..0fb0ce33a 100644
+--- a/game/server/bms/misc_xen_shield.cpp
++++ b/game/server/bms/misc_xen_shield.cpp
+@@ -1003,9 +1003,10 @@ int CXenShieldController::OnTakeDamage( const CTakeDamageInfo &info )
+ //-----------------------------------------------------------------------------
+ void CXenShieldController::Event_Killed( const CTakeDamageInfo &info )
+ {
+-	if ( info.GetAttacker() )
++	CBaseEntity *pAttacker = info.GetAttacker();
++	if ( pAttacker )
+ 	{
+-		info.GetAttacker()->Event_KilledOther( this, info );
++		pAttacker->Event_KilledOther( this, info );
+ 	}
+ 
+ 	m_takedamage = DAMAGE_NO;

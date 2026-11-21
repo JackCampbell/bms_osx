@@ -1,0 +1,97 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index dbae4a0c2..58f25a132 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -337,7 +337,7 @@ SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPoi
+ 		}
+ 	}
+ 
+-	if ( !bSecondSeen && bFirstSeen )
++	if ( bFirstSeen && !bSecondSeen )
+ 		return pSecond;
+ 
+ 	if ( !bFirstSeen && bSecondSeen )
+@@ -569,7 +569,7 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
+ 	{
+ 		pProperties = FindSpawnSpot( m_SpawnPoints[iTeam], pPlayer );
+ 	}
+-	else if ( iFallbackTeam >= 0 )
++	else if ( iFallbackTeam > -1 )
+ 	{
+ 		if ( m_SpawnPoints[iFallbackTeam].Count() > 0 )
+ 		{
+@@ -578,33 +578,33 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
+ 		else
+ 		{
+ 			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
++			return NULL;
+ 		}
+ 	}
++	else
++	{
++		return NULL;
++	}
+ 
+-	CBaseEntity *pSpawnSpot = NULL;
+ 	if ( pProperties )
+ 	{
+-		pSpawnSpot = pProperties->m_pSpawnPoint;
+-		if ( pSpawnSpot )
++		CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pProperties->m_pSpawnPoint );
++		if ( pSpawn )
+ 		{
+-			CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
+-			if ( pSpawn )
+-			{
+-				pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
+-				pPlayer->SetAbsVelocity( vec3_origin );
+-				pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
+-				pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
+-				pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
+-				pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
+-
+-				pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
+-			}
++			pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
++			pPlayer->SetAbsVelocity( vec3_origin );
++			pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
++			pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
++			pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
++			pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
++
++			pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
+ 		}
+ 
+-		pSpawnSpot = pProperties->m_pSpawnPoint;
++		return pProperties->m_pSpawnPoint;
+ 	}
+ 
+-	return pSpawnSpot;
++	return NULL;
+ #line 601
+ }
+ 
+diff --git a/game/shared/bms/bm_playeranimstate.cpp b/game/shared/bms/bm_playeranimstate.cpp
+index d1f076517..f64d600bb 100644
+--- a/game/shared/bms/bm_playeranimstate.cpp
++++ b/game/shared/bms/bm_playeranimstate.cpp
+@@ -2064,13 +2064,17 @@ void CBlackMesaPlayerAnimState::DebugGestureInfo( void )
+ 		{
+ 			if( pGesture->m_bActive )
+ 			{
++				float flPlaybackRate = pGesture->m_pAnimLayer->m_flPlaybackRate;
++				float flCycle = pGesture->m_pAnimLayer->m_flCycle;
++				int nSequence = pGesture->m_pAnimLayer->m_nSequence;
++
+ 				Anim_StatePrintf( iLine++, "Gesture Slot %d(%s): %s %s(A:%s, C:%f P:%f)\n", 
+ 					iGesture, 
+ 					s_aGestureSlotNames[iGesture],
+ 					ActivityList_NameForIndex( pGesture->m_iActivity ),
+-					GetSequenceName( pPlayer->GetModelPtr(), pGesture->m_pAnimLayer->m_nSequence ),
++					GetSequenceName( pPlayer->GetModelPtr(), nSequence ),
+ 					( pGesture->m_bAutoKill ? "true" : "false" ),
+-					(float)pGesture->m_pAnimLayer->m_flCycle, (float)pGesture->m_pAnimLayer->m_flPlaybackRate );
++					flCycle, flPlaybackRate );
+ 			}
+ 			else
+ 			{
