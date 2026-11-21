@@ -338,6 +338,20 @@ void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
 	if ( m_nCurrentChapter != nChapter )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
+#ifdef _MSC_VER
+		int nUnlocked = sv_unlockedchapters.GetInt();
+		if ( nChapter < 0 || nChapter > nUnlocked )
+		{
+			surface()->PlaySound( "player/suit_denydevice.wav" );
+		}
+		else
+		{
+			surface()->PlaySound( "UI/buttonclick.wav" );
+		}
+
+		m_bSlideRight = bSlideRight;
+		m_nTargetChapter = nChapter;
+#else
 		if ( sv_unlockedchapters.GetInt() < nChapter )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
@@ -353,6 +367,7 @@ void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
 
 		m_nTargetChapter = nChapter;
 		m_bSlideRight = bSlideRight;
+#endif
 		m_flSlideStartTime = Plat_FloatTime();
 	}
 }

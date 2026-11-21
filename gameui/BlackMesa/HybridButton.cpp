@@ -242,13 +242,16 @@ void HybridButton::SetOpen()
 //=============================================================================
 HybridButton::State HybridButton::GetCurrentState()
 {
-	if ( m_isOpen )
-		return Enabled;
+	if ( !m_isOpen )
+	{
+		if ( HasFocus() || IsArmed() || m_isNavigateTo )
+			return IsEnabled() ? Focus : FocusDisabled;
 
-	if ( HasFocus() || IsArmed() || m_isNavigateTo )
-		return IsEnabled() ? Focus : FocusDisabled;
+		if ( !IsEnabled() )
+			return Disabled;
+	}
 
-	return IsEnabled() ? Enabled : Disabled;
+	return Enabled;
 }
 
 //=============================================================================
