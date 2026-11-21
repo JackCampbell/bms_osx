@@ -466,7 +466,7 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 {
 	if ( C_BasePlayer::GetLocalPlayer() != this )
 	{
-		if ( this != GetLocalOrObservedPlayer() )
+		if ( GetLocalOrObservedPlayer() != this )
 		{
 			if ( IsEffectActive( EF_DIMLIGHT ) && r_flashlight_3rd_draw.GetBool() )
 			{
@@ -529,11 +529,13 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 			{
 				TurnOffFlashlight();
 				ReleaseFlashlight();
+				return;
 			}
 		}
 		else
 		{
 			ReleaseFlashlight();
+			return;
 		}
 	}
 	else
@@ -545,9 +547,8 @@ void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 			if ( !pWeapon || !pViewModel || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() )
 			{
 				ReleaseFlashlight();
-				return;
 			}
-			if ( pViewModel->GetMuzzleAttachment() <= 0 )
+			else if ( pViewModel->GetMuzzleAttachment() <= 0 )
 			{
 				ReleaseFlashlight();
 			}
