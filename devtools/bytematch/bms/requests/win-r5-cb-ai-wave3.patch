@@ -33,25 +33,3 @@ index d6c2a89d1..6fea8c5db 100644
  	{
  		PrecacheInstancedScene( MarineExpressions[i] );
  	}
-diff --git a/game/server/bms/ai_behavior_fragevade.cpp b/game/server/bms/ai_behavior_fragevade.cpp
-index b120e715b..6db906f68 100644
---- a/game/server/bms/ai_behavior_fragevade.cpp
-+++ b/game/server/bms/ai_behavior_fragevade.cpp
-@@ -232,11 +232,15 @@ void CAI_FragEvadeBehavior::StartTask( const Task_t *pTask )
- 					return;
- 				}
- 
--				if ( !GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
-+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
-+				{
-+					TaskComplete();
-+				}
-+				else
- 				{
- 					TaskFail( FAIL_NO_ROUTE );
--					return;
- 				}
-+				return;
- 			}
- 
- 			TaskComplete();
