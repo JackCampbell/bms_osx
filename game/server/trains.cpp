@@ -941,7 +941,7 @@ void CFuncTrain::Next( void )
 	if ( m_hCurrentTarget && m_hCurrentTarget->m_flSpeed != 0 )
 	{
         m_flSpeed = m_hCurrentTarget->m_flSpeed;
-		DevMsg( 2, "Train %s speed to %4.2f\n", GetDebugName(), m_flSpeed );
+		DevMsg( 2, "Train %s speed to %4.2f\n", GetDebugName(), m_flSpeed.Get() );
 	}
 
 	// Keep track of this since path corners change our target for us

@@ -988,14 +988,15 @@ void CXenShieldController::Spawn( void )
 			continue;
 
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, m_ArrayHealingPylonsNames[i] ) ) != NULL )
+		do
 		{
+			pEntity = gEntList.FindEntityByName( pEntity, m_ArrayHealingPylonsNames[i] );
 			CXenHealingPylon *pPylon = dynamic_cast< CXenHealingPylon * >( pEntity );
 			if ( pPylon )
 			{
 				m_HealingPylonsList.AddToTail( pPylon );
 			}
-		}
+		} while ( pEntity );
 	}
 }
 

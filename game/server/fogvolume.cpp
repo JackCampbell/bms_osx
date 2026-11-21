@@ -61,7 +61,11 @@ void CFogVolume::InputDisable( inputdata_t &data )
 //--------------------------------------------------------------------------------------------------------
 CFogVolume *CFogVolume::FindFogVolumeForPosition_AndUpdateCC( const Vector &position )
 {
-	CBasePlayer *pPlayer = AI_GetSinglePlayer();
+	CBasePlayer *pPlayer = NULL;
+	if ( gpGlobals->maxClients <= 1 )
+	{
+		pPlayer = UTIL_GetLocalPlayer();
+	}
 
 	CFogVolume *fogVolume = NULL;
 	for ( int i=0; i<TheFogVolumes.Count(); ++i )
@@ -75,8 +79,6 @@ CFogVolume *CFogVolume::FindFogVolumeForPosition_AndUpdateCC( const Vector &posi
 			pVolume->CollisionProp()->WorldToCollisionSpace( position, &vecRelativeCenter );
 			if ( IsBoxIntersectingSphere( pVolume->CollisionProp()->OBBMins(), pVolume->CollisionProp()->OBBMaxs(), vecRelativeCenter, 1.0f ) )
 			{
-				fogVolume = pVolume;
-
 				if ( pColorCorrection && !pColorCorrection->IsEnabled() && pPlayer )
 				{
 					inputdata_t data;
@@ -85,10 +87,12 @@ CFogVolume *CFogVolume::FindFogVolumeForPosition_AndUpdateCC( const Vector &posi
 					data.nOutputID = 0;
 					pColorCorrection->InputEnable( data );
 				}
+
+				fogVolume = pVolume;
 			}
 		}
 
-		if ( pColorCorrection && pVolume != fogVolume && pColorCorrection->IsEnabled() && pPlayer )
+		if ( fogVolume != pVolume && pColorCorrection && pColorCorrection->IsEnabled() && pPlayer )
 		{
 			inputdata_t data;
 			data.pActivator = NULL;
