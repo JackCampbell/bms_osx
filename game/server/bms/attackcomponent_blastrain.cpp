@@ -282,7 +282,7 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 			Vector vecGround = config.m_vecOrigin;
 
 			trace_t tr;
-			UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			UTIL_TraceLine( config.m_vecOrigin + Vector( 0, 0, 96 ), config.m_vecOrigin - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 			if ( tr.DidHit() )
 			{
 				vecGround = tr.endpos;
@@ -300,7 +300,7 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 			Vector vecGround = config.m_vecOrigin;
 
 			trace_t tr;
-			UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			UTIL_TraceLine( config.m_vecOrigin + Vector( 0, 0, 96 ), config.m_vecOrigin - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 			if ( tr.DidHit() )
 			{
 				vecGround = tr.endpos;
@@ -323,17 +323,19 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 	{
 		Vector &vecPoint = attackPoints[i];
 
+		float flHeightDiff = 0.0f;
 		trace_t tr;
 		UTIL_TraceLine( vecPoint + Vector( 0, 0, 96 ), vecPoint - Vector( 0, 0, 4096 ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 		if ( tr.DidHit() )
 		{
-			float flHeightDiff = tr.endpos.z - vecPoint.z;
+			flHeightDiff = abs( tr.endpos.z - vecPoint.z );
 			vecPoint.z = tr.endpos.z;
-			if ( abs( flHeightDiff ) > 64.0f && !bKeepAllPoints )
-			{
-				nRemoved++;
-				attackPoints.Remove( i );
-			}
+		}
+
+		if ( !bKeepAllPoints && flHeightDiff > 64.0f )
+		{
+			nRemoved++;
+			attackPoints.Remove( i );
 		}
 	}
 
@@ -341,11 +343,11 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 
 	for ( int i = attackPoints.Count() - 1; i >= 0; i-- )
 	{
-		float flDelay = RandomFloat( config.m_flDelayMin, config.m_flDelayMax );
+		float flDelay = RandomFloat( config.m_flDelayMin, config.m_flDelayMax ) * ( i / 4 );
 		float flChargeTime = RandomFloat( config.m_flChargeTimeMin, config.m_flChargeTimeMax );
 
 		CBlastRainSingleAttackController controller;
-		controller.ConfigureSingleAttackController( GetParentCombatCharacter(), attackPoints[i], flDelay * ( i / 4 ), flChargeTime, config.m_flDamage, config.m_flDamageRadius, pNihilanth );
+		controller.ConfigureSingleAttackController( GetParentCombatCharacter(), attackPoints[i], flDelay, flChargeTime, config.m_flDamage, config.m_flDamageRadius, pNihilanth );
 		m_BlastRainSingleAttackControllersList.AddToTail( controller );
 	}
 
