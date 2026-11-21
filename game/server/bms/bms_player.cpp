@@ -1834,7 +1834,7 @@ void CBlackMesaPlayer::SetupBones( matrix3x4_t *pBoneToWorld, int boneMask )
 	CStudioHdr *pStudioHdr = GetModelPtr();
 
 	Vector pos[MAXSTUDIOBONES];
-	Quaternion q[MAXSTUDIOBONES];
+	QuaternionAligned q[MAXSTUDIOBONES];
 
 	// Adjust hit boxes based on IK driven offset.
 	Vector adjOrigin = GetAbsOrigin() + Vector( 0, 0, m_flEstIkOffset );
@@ -2696,12 +2696,12 @@ void CBlackMesaPlayer::StateThink_DYING(  )
 
 	float flFreezeTravelTime = spec_freeze_traveltime.GetFloat();
 	float flFreezeTime = spec_freeze_time.GetFloat();
-	float flFreezeEnd = ( m_flDeathTime + BMS_DEATH_ANIMATION_TIME ) + flFreezeTravelTime + flFreezeTime;
+	float flFreezeEnd = ( flFreezeTravelTime + flFreezeTime ) + ( m_flDeathTime + BMS_DEATH_ANIMATION_TIME );
 
 	if ( !m_bPlayedFreezeCamSound && GetObserverTarget() && GetObserverTarget() != this )
 	{
 		// Start the sound so that it ends at the freezecam lock on time
-		float flFreezeSoundTime = m_flDeathTime + ( BMS_DEATH_ANIMATION_TIME - 0.3f ) + spec_freeze_traveltime.GetFloat();
+		float flFreezeSoundTime = m_flDeathTime + BMS_DEATH_ANIMATION_TIME + spec_freeze_traveltime.GetFloat() - 0.3f;
 		if ( gpGlobals->curtime >= flFreezeSoundTime )
 		{
 			m_bPlayedFreezeCamSound = true;
@@ -2741,23 +2741,23 @@ void CBlackMesaPlayer::StateThink_DYING(  )
 
 		// Don't allow anyone to respawn until freeze time is over, even if they're not
 		// in freezecam. This prevents players skipping freezecam to spawn faster.
-		if ( gpGlobals->curtime < flFreezeEnd )
-			return;
-
-		if ( GetTeamNumber() == TEAM_SPECTATOR )
+		if ( gpGlobals->curtime >= flFreezeEnd )
 		{
-			m_lifeState = LIFE_RESPAWNABLE;
+			if ( GetTeamNumber() != TEAM_SPECTATOR )
+			{
+				TryToPutPlayerInGame();
+			}
+			else
+			{
+				m_lifeState = LIFE_RESPAWNABLE;
 
-			StopAnimation();
+				StopAnimation();
 
-			if ( GetMoveType() != MOVETYPE_NONE && ( GetFlags() & FL_ONGROUND ) )
-				SetMoveType( MOVETYPE_NONE );
+				if ( GetMoveType() != MOVETYPE_NONE && ( GetFlags() & FL_ONGROUND ) )
+					SetMoveType( MOVETYPE_NONE );
 
-			StateTransition( STATE_OBSERVER );
-		}
-		else
-		{
-			TryToPutPlayerInGame();
+				StateTransition( STATE_OBSERVER );
+			}
 		}
 	}
 }

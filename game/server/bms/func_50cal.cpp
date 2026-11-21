@@ -151,8 +151,7 @@ void CFunc50Cal::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 
 	g_EventQueue.CancelEventOn( this, "StopFiring" );
 
-	variant_t emptyVariant;
-	g_EventQueue.AddEvent( this, "StopFiring", emptyVariant, 1.0f / m_fireRate, this, this );
+	g_EventQueue.AddEvent( this, "StopFiring", variant_t(), 1.0f / m_fireRate, this, this );
 }
 
 void CFunc50Cal::StopControl()
