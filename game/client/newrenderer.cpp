@@ -2464,9 +2464,9 @@ void CNewRenderer::ClearSecondaryGBufferTargets()
 	pRenderContext->PopRenderTargetAndViewport();
 }
 
-static inline bool IsPointLightOutside( Vector vecOrigin, float flRadius, Vector vecEye, float flZNear, float flThreshold )
+static inline bool IsPointLightInside( Vector vecOrigin, float flRadius, Vector vecEye, float flZNear, float flThreshold )
 {
-	return nr_debug_lights_mesh.GetBool() || ( ( vecOrigin - vecEye ).LengthSqr() >= ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold && !nr_debug_lights_mesh_fullscreen.GetBool() );
+	return !nr_debug_lights_mesh.GetBool() && ( ( flRadius + flZNear ) * ( flRadius + flZNear ) * 4.0f + flThreshold > ( vecOrigin - vecEye ).LengthSqr() || nr_debug_lights_mesh_fullscreen.GetBool() );
 }
 
 void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, bool bMainView, int nViewID )
@@ -2514,47 +2514,48 @@ void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, 
 		if ( nr_debug_cull_deferred_lights.GetBool() && !m_PointLights[i]->m_bDrawnThisFrame )
 			continue;
 
-		if ( IsPointLightOutside( m_PointLights[i]->m_vecOrigin, m_PointLights[i]->m_flRange, vecEye, flZNear, flThreshold ) )
-			m_VisiblePointLights0[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
-		else
+		if ( IsPointLightInside( m_PointLights[i]->m_vecOrigin, m_PointLights[i]->m_flRange, vecEye, flZNear, flThreshold ) )
 			m_VisiblePointLights1[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
+		else
+			m_VisiblePointLights0[m_PointLights[i]->m_bShadowSlotsAssigned + m_PointLights[i]->m_bHasCookie * 2].AddToTail( m_PointLights[i] );
 	}
 
 	for ( int i = 0; i < m_PointLightList0.Count(); i++ )
 	{
-		if ( !m_PointLightList0[i]->m_bActive )
-			continue;
-
-		if ( nr_debug_cull_deferred_lights.GetBool() )
+		if ( m_PointLightList0[i]->m_bActive )
 		{
-			const Vector &vecMins = m_PointLightList0[i]->m_vecUnknown498;
-			const Vector &vecMaxs = m_PointLightList0[i]->m_vecUnknown4a4;
-			static ConVarRef nr_debug_cull_deferred_code_lights_via_bsp( "nr_debug_cull_deferred_code_lights_via_bsp" );
-			if ( R_CullBox( vecMins, vecMaxs, frustum ) || ( nr_debug_cull_deferred_code_lights_via_bsp.GetBool() && engine->IsOccluded( vecMins, vecMaxs ) ) )
-				continue;
-		}
-
-		for ( int j = 0; j < 6; j++ )
-		{
-			newCodeLight_Point_t *pLight = m_PointLightList0[i];
-			pLight->m_bDrawnThisFrame = true;
-			for ( int k = 0; k < 6; k++ )
+			if ( nr_debug_cull_deferred_lights.GetBool() )
 			{
-				newLightShadowFace_t &face = pLight->m_Faces[k];
-				if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE )
+				static ConVarRef nr_debug_cull_deferred_code_lights_via_bsp( "nr_debug_cull_deferred_code_lights_via_bsp" );
+				const Vector &vecMins = m_PointLightList0[i]->m_vecUnknown498;
+				const Vector &vecMaxs = m_PointLightList0[i]->m_vecUnknown4a4;
+				if ( R_CullBox( vecMins, vecMaxs, frustum ) || ( nr_debug_cull_deferred_code_lights_via_bsp.GetBool() && engine->IsOccluded( vecMins, vecMaxs ) ) )
+					continue;
+			}
+
+			for ( int j = 0; j < 6; j++ )
+			{
+				newCodeLight_Point_t *pLight = m_PointLightList0[i];
+				pLight->m_bDrawnThisFrame = true;
+				newLightShadowFace_t *pFaces = pLight->m_Faces;
+				for ( int k = 0; k < 6; k++ )
 				{
-					if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
-						continue;
-					face.m_nUpdateCount++;
-					face.m_bNeedsUpdate = true;
+					newLightShadowFace_t &face = pFaces[k];
+					if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE )
+					{
+						if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC && face.m_bRendered )
+							continue;
+						face.m_nUpdateCount++;
+						face.m_bNeedsUpdate = true;
+					}
 				}
 			}
-		}
 
-		if ( IsPointLightOutside( m_PointLightList0[i]->m_vecOrigin, m_PointLightList0[i]->m_flRange, vecEye, flZNear, flThreshold ) )
-			m_VisiblePointLights0[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
-		else
-			m_VisiblePointLights1[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
+			if ( IsPointLightInside( m_PointLightList0[i]->m_vecOrigin, m_PointLightList0[i]->m_flRange, vecEye, flZNear, flThreshold ) )
+				m_VisiblePointLights1[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
+			else
+				m_VisiblePointLights0[m_PointLightList0[i]->m_bShadowSlotsAssigned + m_PointLightList0[i]->m_bHasCookie * 2].AddToTail( m_PointLightList0[i] );
+		}
 	}
 
 	for ( int i = 0; i < 4; i++ )
@@ -2580,32 +2581,32 @@ void CNewRenderer::UpdatePerCamera( CBase3dView *pView, const CViewSetup &view, 
 
 	for ( int i = 0; i < m_SpotLightList0.Count(); i++ )
 	{
-		if ( !m_SpotLightList0[i]->m_bActive )
-			continue;
-
-		if ( nr_debug_cull_deferred_lights.GetBool() )
+		if ( m_SpotLightList0[i]->m_bActive )
 		{
-			const Vector &vecMins = m_SpotLightList0[i]->m_vecUnknown188;
-			const Vector &vecMaxs = m_SpotLightList0[i]->m_vecUnknown194;
-			static ConVarRef nr_debug_cull_deferred_code_lights_via_bsp( "nr_debug_cull_deferred_code_lights_via_bsp" );
-			if ( R_CullBox( vecMins, vecMaxs, frustum ) || ( nr_debug_cull_deferred_code_lights_via_bsp.GetBool() && engine->IsOccluded( vecMins, vecMaxs ) ) )
-				continue;
-		}
+			if ( nr_debug_cull_deferred_lights.GetBool() )
+			{
+				static ConVarRef nr_debug_cull_deferred_code_lights_via_bsp( "nr_debug_cull_deferred_code_lights_via_bsp" );
+				const Vector &vecMins = m_SpotLightList0[i]->m_vecUnknown188;
+				const Vector &vecMaxs = m_SpotLightList0[i]->m_vecUnknown194;
+				if ( R_CullBox( vecMins, vecMaxs, frustum ) || ( nr_debug_cull_deferred_code_lights_via_bsp.GetBool() && engine->IsOccluded( vecMins, vecMaxs ) ) )
+					continue;
+			}
 
-		m_SpotLightList0[i]->m_bDrawnThisFrame = true;
-		newLightShadowFace_t &face = m_SpotLightList0[i]->m_Face;
-		if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE && ( face.m_nShadowType != NEWLIGHT_SHADOW_STATIC || !face.m_bRendered ) )
-		{
-			face.m_nUpdateCount++;
-			face.m_bNeedsUpdate = true;
-		}
+			m_SpotLightList0[i]->m_bDrawnThisFrame = true;
+			newLightShadowFace_t &face = m_SpotLightList0[i]->m_Face;
+			if ( face.m_nShadowType > NEWLIGHT_SHADOW_NONE && ( face.m_nShadowType != NEWLIGHT_SHADOW_STATIC || !face.m_bRendered ) )
+			{
+				face.m_nUpdateCount++;
+				face.m_bNeedsUpdate = true;
+			}
 
-		Vector vecMins = m_SpotLightList0[i]->m_vecUnknown188 - Vector( flBloat, flBloat, flBloat );
-		Vector vecMaxs = m_SpotLightList0[i]->m_vecUnknown194 + Vector( flBloat, flBloat, flBloat );
-		if ( !nr_debug_lights_mesh.GetBool() && ( IsPointInBounds( vecEye, vecMins, vecMaxs ) || nr_debug_lights_mesh_fullscreen.GetBool() ) )
-			m_VisibleSpotLights1[m_SpotLightList0[i]->m_bShadowSlotsAssigned + m_SpotLightList0[i]->m_bHasCookie * 2].AddToTail( m_SpotLightList0[i] );
-		else
-			m_VisibleSpotLights0[m_SpotLightList0[i]->m_bShadowSlotsAssigned + m_SpotLightList0[i]->m_bHasCookie * 2].AddToTail( m_SpotLightList0[i] );
+			Vector vecMins = m_SpotLightList0[i]->m_vecUnknown188 - Vector( flBloat, flBloat, flBloat );
+			Vector vecMaxs = m_SpotLightList0[i]->m_vecUnknown194 + Vector( flBloat, flBloat, flBloat );
+			if ( !nr_debug_lights_mesh.GetBool() && ( IsPointInBounds( vecEye, vecMins, vecMaxs ) || nr_debug_lights_mesh_fullscreen.GetBool() ) )
+				m_VisibleSpotLights1[m_SpotLightList0[i]->m_bShadowSlotsAssigned + m_SpotLightList0[i]->m_bHasCookie * 2].AddToTail( m_SpotLightList0[i] );
+			else
+				m_VisibleSpotLights0[m_SpotLightList0[i]->m_bShadowSlotsAssigned + m_SpotLightList0[i]->m_bHasCookie * 2].AddToTail( m_SpotLightList0[i] );
+		}
 	}
 
 	if ( bMainView )
