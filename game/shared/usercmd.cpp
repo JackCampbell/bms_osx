@@ -289,7 +289,7 @@ void ReadUsercmd( bf_read *buf, CUserCmd *move, CUserCmd *from )
 		move->mousedy = buf->ReadShort();
 	}
 
-#if defined( HL2_DLL )
+#if defined( HL2_DLL ) || defined( HL2_CLIENT_DLL )
 	if ( buf->ReadOneBit() )
 	{
 		move->entitygroundcontact.SetCount( buf->ReadShort() );
