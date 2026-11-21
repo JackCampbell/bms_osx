@@ -101,16 +101,20 @@ public:
 			}
 		}
 
-		if ( iAmmoID > 0 && GetAmmoCount() > 0 )
+		if ( iAmmoID > 0 )
 		{
-			m_nAmmoGiven = pPlayer->GiveAmmo( GetAmmoCount(), iAmmoID, HasSpawnFlags( SF_PICKUP_SILENT ) );
-			if ( m_nAmmoGiven > 0 )
+			if ( GetAmmoCount() > 0 )
 			{
-				m_bGaveAmmo = true;
-				OnPlayerPickup( pPlayer );
-				return true;
+				m_nAmmoGiven = pPlayer->GiveAmmo( GetAmmoCount(), iAmmoID, HasSpawnFlags( SF_PICKUP_SILENT ) );
+				if ( m_nAmmoGiven > 0 )
+				{
+					m_bGaveAmmo = true;
+					OnPlayerPickup( pPlayer );
+					return true;
+				}
 			}
 		}
+#line 114
 
 		OnPlayerDenied( pPlayer );
 		return false;

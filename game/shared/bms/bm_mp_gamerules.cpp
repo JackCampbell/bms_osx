@@ -571,13 +571,13 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 	}
 	else if ( iFallbackTeam >= 0 )
 	{
-		if ( !m_SpawnPoints[iFallbackTeam].Count() )
+		if ( m_SpawnPoints[iFallbackTeam].Count() > 0 )
 		{
-			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
+			pProperties = FindSpawnSpot( m_SpawnPoints[iFallbackTeam], pPlayer );
 		}
 		else
 		{
-			pProperties = FindSpawnSpot( m_SpawnPoints[iFallbackTeam], pPlayer );
+			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
 		}
 	}
 
@@ -662,19 +662,20 @@ bool CBM_MP_GameRules::ArePlayersInSpawnPointPVS( CBaseEntity *pSpot )
 			continue;
 
 		CBasePlayer *pPlayer = ToBasePlayer( pEnt );
-		if ( !pPlayer )
-			continue;
+		if ( pPlayer )
+		{
+			QAngle angEye = pPlayer->EyeAngles();
+			Vector vecForward;
+			AngleVectors( angEye, &vecForward );
 
-		QAngle angEye = pPlayer->EyeAngles();
-		Vector vecForward;
-		AngleVectors( angEye, &vecForward );
+			Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
+			VectorNormalize( vecToSpot );
+			VectorNormalize( vecForward );
 
-		Vector vecToSpot = pSpot->GetAbsOrigin() - pPlayer->GetAbsOrigin();
-		VectorNormalize( vecToSpot );
-		VectorNormalize( vecForward );
-
-		if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
-			return true;
+			if ( DotProduct( vecToSpot, vecForward ) <= 0.0f )
+				return true;
+		}
+#line 678
 	}
 
 	return false;
@@ -1018,10 +1019,16 @@ void CBM_MP_GameRules::CreateDefaultTeams( void )
 
 void CBM_MP_GameRules::SetupPreservedEntList( void )
 {
-	for ( int i = 0; i < ARRAYSIZE( s_szPreserveEnts ) && s_szPreserveEnts[i][0]; i++ )
+	int i = 0;
+	do
 	{
+		if ( !s_szPreserveEnts[i][0] )
+			break;
+
 		m_PreservedEntities.Insert( CUtlConstString( s_szPreserveEnts[i] ) );
-	}
+		i++;
+	} while ( i < ARRAYSIZE( s_szPreserveEnts ) );
+#line 1026
 }
 
 CBM_MP_GameRules::CBM_MP_GameRules()

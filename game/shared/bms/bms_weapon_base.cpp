@@ -1131,14 +1131,19 @@ FORCEINLINE bool TracerEffectsUnderLimit( float &flLastTime, int &nCount, const 
 	return limit.GetInt() >= nNew;
 #line 1125
 #else
+	int nNew;
 	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
 	{
 		flLastTime = gpGlobals->curtime;
-		nCount = 0;
+		nNew = 1;
 	}
-
-	nCount++;
-	return nCount <= limit.GetInt();
+	else
+	{
+		nNew = nCount + 1;
+	}
+	nCount = nNew;
+	return nNew <= limit.GetInt();
+#line 1143
 #endif
 }
 
