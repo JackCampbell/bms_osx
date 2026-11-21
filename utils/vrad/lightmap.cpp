@@ -3338,7 +3338,20 @@ void BuildPatchLights( int facenum )
 			{ 
 				float scale;
 				Vector v;
-				scale = 1.0 / patch->samplearea;
+				if ( g_bExtraTransfers )
+				{
+					scale = g_transferscale / patch->samplearea;
+					Vector hsv;
+					RGBtoHSV( patch->reflectivity, hsv );
+					if ( hsv.y >= g_satthresh )
+					{
+						scale *= g_satthreshscale;
+					}
+				}
+				else
+				{
+					scale = 1.0f / patch->samplearea;
+				}
 
 				VectorScale( patch->samplelight, scale, v );
 				VectorAdd( patch->totallight.light[0], v, patch->totallight.light[0] );
