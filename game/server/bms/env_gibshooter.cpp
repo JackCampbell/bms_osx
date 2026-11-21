@@ -131,7 +131,7 @@ void CEnv_GibShooter::SpawnGib()
 			vecShootDir += vRight * random->RandomFloat( -1, 1 ) * m_flVariance;
 			vecShootDir += vForward * random->RandomFloat( -1, 1 ) * m_flVariance;
 			vecShootDir += vUp * random->RandomFloat( -1, 1 ) * m_flVariance;
-			VectorNormalize( vecShootDir );
+			vecShootDir.NormalizeInPlace();
 
 			vecShootDir *= m_flGibVelocity;
 			pPhysics->AddVelocity( &vecShootDir, NULL );

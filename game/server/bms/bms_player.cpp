@@ -790,13 +790,14 @@ void CBlackMesaPlayer::GetCharacterModelData( const char *pszCharacter, const ch
 	for ( iIndex = 0; iIndex < models.Count(); iIndex++ )
 	{
 		if ( !strcmp( STRING( models[iIndex].m_iszName ), pszCharacter ) )
+		{
+			*ppData = &models[iIndex];
 			break;
+		}
 	}
 
 	if ( !models.IsValidIndex( iIndex ) )
 		return;
-
-	*ppData = &models[iIndex];
 
 	if ( models.IsValidIndex( iIndex ) )
 	{
@@ -1189,7 +1190,7 @@ void CBlackMesaPlayer::TraceAttack( const CTakeDamageInfo &inputInfo, const Vect
 		if ( pAttacker && pAttacker->IsPlayer() )
 		{
 			// Prevent team damage here so blood doesn't appear
-			if ( info.GetAttacker()->IsPlayer() && !g_pGameRules->FPlayerCanTakeDamage( this, pAttacker, info ) )
+			if ( !g_pGameRules->FPlayerCanTakeDamage( this, pAttacker, info ) )
 				return;
 		}
 
@@ -3601,10 +3602,10 @@ void CBlackMesaPlayer::PreThink(  )
 		{
 			m_hAutoAimTarget.Set( NULL );
 			m_bAutoAimTarget = false;
-			m_vecAutoAimPoint = vec3_origin;
+			m_vecAutoAimPoint.GetForModify().Init();
 		}
 
-		if ( gpGlobals->curtime - m_flAutoAimLockTime > -0.001f )
+		if ( gpGlobals->curtime - m_flAutoAimLockTime > -0.001 )
 		{
 			// Call the autoaim code to update the local player data, which allows the client to update.
 			autoaim_params_t params;
@@ -3817,40 +3818,28 @@ void CBlackMesaPlayer::OnClientSettingsChanged(  )
 		const char *pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor0" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[0].r, &colors[0].g, &colors[0].b, &colors[0].a ) != 4 )
 		{
-#ifdef _MSC_VER
 			colors[0].r = m_CharacterColors[0].r;
 			colors[0].g = m_CharacterColors[0].g;
 			colors[0].b = m_CharacterColors[0].b;
 			colors[0].a = m_CharacterColors[0].a;
-#else
-			colors[0] = m_CharacterColors[0];
-#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor1" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[1].r, &colors[1].g, &colors[1].b, &colors[1].a ) != 4 )
 		{
-#ifdef _MSC_VER
 			colors[1].r = m_CharacterColors[1].r;
 			colors[1].g = m_CharacterColors[1].g;
 			colors[1].b = m_CharacterColors[1].b;
 			colors[1].a = m_CharacterColors[1].a;
-#else
-			colors[1] = m_CharacterColors[1];
-#endif
 		}
 
 		pszColor = engine->GetClientConVarValue( entindex(), "cl_charactercolor2" );
 		if ( !pszColor || !pszColor[0] || sscanf( pszColor, "%hhu %hhu %hhu %hhu", &colors[2].r, &colors[2].g, &colors[2].b, &colors[2].a ) != 4 )
 		{
-#ifdef _MSC_VER
 			colors[2].r = m_CharacterColors[2].r;
 			colors[2].g = m_CharacterColors[2].g;
 			colors[2].b = m_CharacterColors[2].b;
 			colors[2].a = m_CharacterColors[2].a;
-#else
-			colors[2] = m_CharacterColors[2];
-#endif
 		}
 
 		SetCharacterColors( colors );
@@ -4558,18 +4547,18 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 		pszDomination = "domination:dominated";
 	}
 
-	const char *pszVictimClass = "default";
+	string_t iszVictimClass = NULL_STRING;
 	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
 	for ( int i = 0; i < models.Count(); i++ )
 	{
-		if ( models[i].m_iszModel == pVictimPlayer->GetModelName() )
+		if ( models[i].m_iszModel == GetModelName() )
 		{
-			pszVictimClass = models[i].m_iszCriteria.ToCStr();
+			iszVictimClass = models[i].m_iszCriteria;
 			break;
 		}
 	}
 
-	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, pszVictimClass ) );
+	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, ( iszVictimClass != NULL_STRING ) ? STRING( iszVictimClass ) : "default" ) );
 }
 
 //-----------------------------------------------------------------------------
@@ -4591,31 +4580,33 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 
 	int iOldTeam = GetTeamNumber();
 
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && BlackMesaMPGameRules()->IsTeamplay() )
+	if ( BlackMesaMPGameRules() && BlackMesaMPGameRules()->IsTeamplay() )
 	{
-		if ( iTeamNum >= FIRST_GAME_TEAM && iTeamNum <= FIRST_GAME_TEAM + 1 && iTeamNum != TEAM_SPECTATOR )
+		if ( iTeamNum < FIRST_GAME_TEAM || iTeamNum > FIRST_GAME_TEAM + 1 )
 		{
-			if ( !IsDead() )
+			iTeamNum = TEAM_SPECTATOR;
+		}
+
+		if ( iTeamNum == TEAM_SPECTATOR )
+		{
+			StateTransition( STATE_OBSERVER );
+			iTeamNum = TEAM_SPECTATOR;
+		}
+		else if ( !IsDead() )
+		{
+			if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
 			{
-				if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
-				{
-					CommitSuicide( false, true );
-					IncrementFragCount( 1 );
-				}
-				else if ( m_nPlayerState != STATE_ACTIVE )
-				{
-					StateTransition( STATE_INTRO );
-				}
+				CommitSuicide( false, true );
+				IncrementFragCount( 1 );
 			}
-			else if ( iOldTeam == TEAM_SPECTATOR && m_nPlayerState != STATE_ACTIVE )
+			else if ( m_nPlayerState != STATE_ACTIVE )
 			{
 				StateTransition( STATE_INTRO );
 			}
 		}
-		else
+		else if ( iOldTeam == TEAM_SPECTATOR && m_nPlayerState != STATE_ACTIVE )
 		{
-			StateTransition( STATE_OBSERVER );
-			iTeamNum = TEAM_SPECTATOR;
+			StateTransition( STATE_INTRO );
 		}
 	}
 	else if ( iTeamNum == TEAM_SPECTATOR )
