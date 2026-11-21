@@ -216,6 +216,11 @@ float CBlackMesaNavArea::GetCombatIntensity( void ) const
 	return actualIntensity;
 }
 
+bool CNavArea::IsInCombat( void ) const
+{
+	return GetCombatIntensity() > 0.01f;
+}
+
 
 //--------------------------------------------------------------------------------------------------------
 // Invoked when combat happens in/near this area
