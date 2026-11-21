@@ -128,6 +128,21 @@ float       g_satthreshscale = 3.0f;
 bool        g_bCascadeShadows = false;
 bool        g_bDirectSunlightIsForAdditiveMode = false;
 int         g_nStaticPropLighting = 0;
+bool        g_bAmbientOcclusion = false;
+int         g_nAOSamples = 32;
+float       g_flAORadius = 40.0f;
+float       g_flAOPower = 2.0f;
+bool        g_bXAO = false;
+int         g_nXAORayCount = 96;
+float       g_flXAORayLength = 64.0f;
+float       g_flXAOHardness = 1.5f;
+bool        g_bRealSkyLight = false;
+float       g_flRealSkyLightScale = 1.0f;
+bool        g_bDisablePropIgnoreNormals = false;
+bool        g_bDisablePropNoShadow = false;
+bool        g_bDisablePropNoSelfShadowing = false;
+bool        g_bDisableNoDrawFollowsTranslucency = false;
+float       smoothing_angle = 30.0625f;
 
 
 CUtlVector<byte> g_FacesVisibleToLights;
@@ -2390,14 +2405,20 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
 
 	int mapArg = -1;
 
-	// default to LDR
-	SetHDRMode( false );
+	// default to HDR
+	SetHDRMode( true );
 	int i;
 	for( i=1 ; i<argc ; i++ )
 	{
 		if ( !Q_stricmp( argv[i], "-StaticPropLighting" ) )
 		{
 			g_bStaticPropLighting = true;
+			g_nStaticPropLighting = 1;
+		}
+		else if ( !Q_stricmp( argv[i], "-StaticPropLighting3" ) )
+		{
+			g_bStaticPropLighting = true;
+			g_nStaticPropLighting = 3;
 		}
 		else if ( !stricmp( argv[i], "-StaticPropNormals" ) )
 		{
@@ -2522,6 +2543,146 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
 		{
 			g_flSkySampleScale = 16.0;
 		}
+		else if (!Q_stricmp(argv[i],"-finitefalloff"))
+		{
+			g_bFiniteFalloff = true;
+		}
+		else if (!Q_stricmp(argv[i],"-ambientocclusion"))
+		{
+			g_bAmbientOcclusion = true;
+			g_bXAO = false;
+		}
+		else if (!Q_stricmp(argv[i],"-ambientocclusionsamples"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				int nSamples = atoi( argv[i] );
+				if ( nSamples > 256 )
+					nSamples = 256;
+				if ( nSamples < 16 )
+					g_nAOSamples = 16;
+				else
+					g_nAOSamples = nSamples;
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-ambientocclusionsamples'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-ambientocclusionradius"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				double flRadius = atof( argv[i] );
+				g_flAORadius = (float)( ( flRadius < 16.0 ) ? 16.0 : flRadius );
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-ambientocclusionradius'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-ambientocclusionpower"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				double flPower = atof( argv[i] );
+				g_flAOPower = (float)( ( flPower < 0.125 ) ? 0.125 : flPower );
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-ambientocclusionpower'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-xao"))
+		{
+			g_bAmbientOcclusion = false;
+			g_bXAO = true;
+		}
+		else if (!Q_stricmp(argv[i],"-xaoraycount"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				int nRays = atoi( argv[i] );
+				if ( nRays < 16 )
+					g_nXAORayCount = 16;
+				else if ( nRays > 512 )
+					g_nXAORayCount = 512;
+				else
+					g_nXAORayCount = nRays;
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-xaoraycount'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-xaoraylength"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				g_flXAORayLength = clamp<float>( (float)atof( argv[i] ), 16.0f, 512.0f );
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-xaoraylength'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-xaohardness"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				g_flXAOHardness = clamp<float>( (float)atof( argv[i] ), 0.25f, 8.0f );
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-xaohardness'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-cascadeshadows"))
+		{
+			g_bCascadeShadows = true;
+		}
+		else if (!Q_stricmp(argv[i],"-realskylight"))
+		{
+			g_bRealSkyLight = true;
+		}
+		else if (!Q_stricmp(argv[i],"-realskylightscale"))
+		{
+			if ( ++i < argc && *argv[i] )
+			{
+				g_flRealSkyLightScale = (float)atof( argv[i] );
+			}
+			else
+			{
+				Warning( "Error: expected a scale factor after '-realskylightscale'\n" );
+				return -1;
+			}
+		}
+		else if (!Q_stricmp(argv[i],"-directsunlightisforadditivemode"))
+		{
+			g_bDirectSunlightIsForAdditiveMode = true;
+		}
+		else if (!Q_stricmp(argv[i],"-disablepropignorenormals"))
+		{
+			g_bDisablePropIgnoreNormals = true;
+		}
+		else if (!Q_stricmp(argv[i],"-disablepropnoshadow"))
+		{
+			g_bDisablePropNoShadow = true;
+		}
+		else if (!Q_stricmp(argv[i],"-disablepropnoselfshadowing"))
+		{
+			g_bDisablePropNoSelfShadowing = true;
+		}
+		else if (!Q_stricmp(argv[i],"-disablenodrawfollowstranslucency"))
+		{
+			g_bDisableNoDrawFollowsTranslucency = true;
+		}
 		else if (!Q_stricmp(argv[i],"-extrasky"))
 		{
 			if ( ++i < argc && *argv[i] )
@@ -2542,7 +2703,9 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
 		{
 			if ( ++i < argc )
 			{
-				smoothing_threshold = (float)cos(atof(argv[i])*(M_PI/180.0));
+				smoothing_angle = (float)(atof(argv[i]) + 0.0625);
+				smoothing_angle = clamp<float>( smoothing_angle, 0.0f, 90.0f );
+				smoothing_threshold = cosf( DEG2RAD( smoothing_angle ) );
 			}
 			else
 			{
@@ -2630,11 +2793,15 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
 		}
 		else if ( !Q_stricmp( argv[i], "-hdr" ) )
 		{
-			SetHDRMode( true );
+			Warning( "Warning: using deprecated '-hdr' option, '-hdr' is now set by default.\n" );
 		}
 		else if ( !Q_stricmp( argv[i], "-ldr" ) )
 		{
-			SetHDRMode( false );
+			Warning( "Warning: using deprecated '-ldr' option, '-hdr' is now set by default.\n" );
+		}
+		else if ( !Q_stricmp( argv[i], "-both" ) )
+		{
+			Warning( "Warning: using deprecated '-both' option, '-hdr' is now set by default.\n" );
 		}
 		else if (!Q_stricmp(argv[i],"-maxchop"))
 		{
@@ -2703,6 +2870,65 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
 			{
 				Warning( "Error: expected a value after '-disppatchradius'\n" );
 				return -1;
+			}
+		}
+		else if ( !Q_stricmp( argv[i], "-choptexlights" ) )
+		{
+			g_bChopTexLights = true;
+		}
+		else if ( !Q_stricmp( argv[i], "-extratransfers" ) )
+		{
+			g_bExtraTransfers = true;
+		}
+		else if ( !Q_stricmp( argv[i], "-transferscale" ) )
+		{
+			if ( ++i < argc )
+			{
+				g_transferscale = (float)atof( argv[i] );
+				if ( g_transferscale < 0.0f )
+				{
+					Warning( "Error: g_transferscale < 0\n" );
+					return 1;
+				}
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-transferscale'\n" );
+				return 1;
+			}
+		}
+		else if ( !Q_stricmp( argv[i], "-satthresh" ) )
+		{
+			if ( ++i < argc )
+			{
+				g_satthresh = (float)atof( argv[i] );
+				if ( g_satthresh > 1.0f || g_satthresh < 0.0f )
+				{
+					Warning( "Error: Saturation Threshold must be between 0 and 1 \n" );
+					return 1;
+				}
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-satthresh'\n" );
+				return 1;
+			}
+		}
+		else if ( !Q_stricmp( argv[i], "-satthreshscale" ) )
+		{
+			if ( ++i < argc )
+			{
+				g_satthreshscale = (float)atof( argv[i] );
+				if ( g_satthreshscale < 0.0f )
+				{
+					Warning( "Error: -satthreshscale < 0\n" );
+					return 1;
+				}
+			}
+			else
+			{
+				Warning( "Error: expected a value after '-satthreshscale'\n" );
+				return 1;
 			}
 		}
 

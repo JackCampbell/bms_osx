@@ -295,7 +295,7 @@ private:
 
 	struct MeshData_t
 	{
-		CUtlVector<Vector>	m_VertexColors;
+		CUtlVector<Vector4D>	m_VertexColors;
 		CUtlMemory<byte>	m_TexelsEncoded;
 		int					m_nLod;
 		int					m_nVertexes;
@@ -341,7 +341,7 @@ private:
 	void ComputeLighting( CStaticProp &prop, int iThread, int prop_index, CComputeStaticPropLightingResults *pResults );
 	void ApplyLightingToStaticProp( int iStaticProp, CStaticProp &prop, const CComputeStaticPropLightingResults *pResults );
 
-	void SerializeLighting();
+	void SerializeLighting( bool bRGBE );
 	void AddPolysForRayTrace();
 	void BuildTriList( CStaticProp &prop );
 };
@@ -1223,6 +1223,7 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
 
 	int iCurColorVertsArray = 0;
 	int iCurColorTexelsArray = 0;
+	int nNumColors = g_nStaticPropLighting;
 
 	for ( int bodyID = 0; bodyID < pStudioHdr->numbodyparts; ++bodyID )
 	{
@@ -1253,15 +1254,28 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
 
 						if (colorVerts)
 						{
-							prop.m_MeshData[nMeshIdx].m_VertexColors.AddMultipleToTail( pStripGroup->numVerts );
+							prop.m_MeshData[nMeshIdx].m_VertexColors.AddMultipleToTail( pStripGroup->numVerts * nNumColors );
 							prop.m_MeshData[nMeshIdx].m_nLod = nLod;
+							prop.m_MeshData[nMeshIdx].m_nVertexes = pStripGroup->numVerts;
 
 							for ( int nVertex = 0; nVertex < pStripGroup->numVerts; ++nVertex )
 							{
-								int nIndex = pMesh->vertexoffset + pStripGroup->pVertex( nVertex )->origMeshVertID;
+								int nIndex = pMesh->vertexoffset + pStripGroup->GetOrigMeshVertID( nVertex );
 
 								Assert( nIndex < pStudioModel->numvertices );
-								prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex] = (*colorVerts)[nIndex].m_Color;
+								if ( nNumColors <= 1 )
+								{
+									VectorCopy( (*colorVerts)[nIndex].m_Color, prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex].AsVector3D() );
+									prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex].w = (*colorVerts)[nIndex].m_flSunAmount[0];
+								}
+								else
+								{
+									for ( int nColor = 0; nColor < nNumColors; ++nColor )
+									{
+										VectorCopy( (*colorVerts)[nIndex].m_ColorBump[nColor], prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex * nNumColors + nColor].AsVector3D() );
+										prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex * nNumColors + nColor].w = (*colorVerts)[nIndex].m_flSunAmount[nColor + 1];
+									}
+								}
 							}
 						}
 
@@ -1506,7 +1520,7 @@ void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int pr
 //-----------------------------------------------------------------------------
 // Write the lighitng to bsp pak lump
 //-----------------------------------------------------------------------------
-void CVradStaticPropMgr::SerializeLighting()
+void CVradStaticPropMgr::SerializeLighting( bool bRGBE )
 {
 	char		filename[MAX_PATH];
 	CUtlBuffer	utlBuf;
@@ -1530,25 +1544,27 @@ void CVradStaticPropMgr::SerializeLighting()
 		if ( m_StaticProps[i].m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING )
 			continue;
 
-		if (g_bHDR)
+		if ( bRGBE )
 		{
-			sprintf( filename, "sp_hdr_%d.vhv", i );
+			sprintf( filename, "sp_rgbe_%d.vhv", i );
 		}
 		else
 		{
-			sprintf( filename, "sp_%d.vhv", i );
+			sprintf( filename, g_bHDR ? "sp_hdr_%d.vhv" : "sp_%d.vhv", i );
 		}
 
 		int totalVertexes = 0;
 		for ( int j=0; j<m_StaticProps[i].m_MeshData.Count(); j++ )
 		{
-			totalVertexes += m_StaticProps[i].m_MeshData[j].m_VertexColors.Count();
+			totalVertexes += m_StaticProps[i].m_MeshData[j].m_nVertexes;
 		}
+
+		int nStreams = bRGBE ? 4 : g_nStaticPropLighting;
 
 		// allocate a buffer with enough padding for alignment
 		size = sizeof( HardwareVerts::FileHeader_t ) + 
 				m_StaticProps[i].m_MeshData.Count()*sizeof(HardwareVerts::MeshHeader_t) +
-				totalVertexes*4 + 2*512;
+				totalVertexes * 4 * nStreams + 2*512;
 		utlBuf.EnsureCapacity( size );
 		Q_memset( utlBuf.Base(), 0, size );
 
@@ -1561,8 +1577,8 @@ void CVradStaticPropMgr::SerializeLighting()
 		// construct header
 		pVhvHdr->m_nVersion     = VHV_VERSION;
 		pVhvHdr->m_nChecksum    = m_StaticPropDict[m_StaticProps[i].m_ModelIdx].m_pStudioHdr->checksum;
-		pVhvHdr->m_nVertexFlags = VERTEX_COLOR;
-		pVhvHdr->m_nVertexSize  = 4;
+		pVhvHdr->m_nVertexFlags = bRGBE ? VERTEX_TEXCOORD_SIZE( 0, 4 ) : ( ( nStreams <= 1 ) ? VERTEX_COLOR : VERTEX_NORMAL );
+		pVhvHdr->m_nVertexSize  = 4 * nStreams;
 		pVhvHdr->m_nVertexes    = totalVertexes;
 		pVhvHdr->m_nMeshes      = m_StaticProps[i].m_MeshData.Count();
 
@@ -1571,24 +1587,50 @@ void CVradStaticPropMgr::SerializeLighting()
 			// construct mesh dictionary
 			HardwareVerts::MeshHeader_t *pMesh = pVhvHdr->pMesh( n );
 			pMesh->m_nLod      = m_StaticProps[i].m_MeshData[n].m_nLod;
-			pMesh->m_nVertexes = m_StaticProps[i].m_MeshData[n].m_VertexColors.Count();
+			pMesh->m_nVertexes = m_StaticProps[i].m_MeshData[n].m_nVertexes;
 			pMesh->m_nOffset   = (unsigned int)pVertexData - (unsigned int)pVhvHdr; 
 
 			// construct vertexes
-			for (int k=0; k<pMesh->m_nVertexes; k++)
+			for (int k=0; k<m_StaticProps[i].m_MeshData[n].m_VertexColors.Count(); k++)
 			{
-				Vector &vertexColor = m_StaticProps[i].m_MeshData[n].m_VertexColors[k];
+				Vector4D &vertexColor = m_StaticProps[i].m_MeshData[n].m_VertexColors[k];
 
 				ColorRGBExp32 rgbColor;
-				VectorToColorRGBExp32( vertexColor, rgbColor );
-				unsigned char dstColor[4];
-				ConvertRGBExp32ToRGBA8888( &rgbColor, dstColor );
+				VectorToColorRGBExp32( vertexColor.AsVector3D(), rgbColor );
+				if ( bRGBE )
+				{
+					pVertexData[0] = rgbColor.b;
+					pVertexData[1] = rgbColor.g;
+					pVertexData[2] = rgbColor.r;
+					pVertexData[3] = (unsigned char)( rgbColor.exponent + 128 );
+					if ( ( k % 3 ) == 2 )
+					{
+						pVertexData += 4;
+						Vector4D *pColors = m_StaticProps[i].m_MeshData[n].m_VertexColors.Base();
+						Vector sunVec = Vector(
+							max( 0.0f, pColors[k - 2].w ),
+							max( 0.0f, pColors[k - 1].w ),
+							max( 0.0f, pColors[k].w )
+						) * 255.0f;
+						ColorRGBExp32 sunRGBE;
+						VectorToColorRGBExp32( sunVec, sunRGBE );
+						pVertexData[0] = sunRGBE.b;
+						pVertexData[1] = sunRGBE.g;
+						pVertexData[2] = sunRGBE.r;
+						pVertexData[3] = (unsigned char)( sunRGBE.exponent + 128 );
+					}
+				}
+				else
+				{
+					unsigned char dstColor[4];
+					ConvertRGBExp32ToRGBA8888( &rgbColor, dstColor );
 
-				// b,g,r,a order
-				pVertexData[0] = dstColor[2];
-				pVertexData[1] = dstColor[1];
-				pVertexData[2] = dstColor[0];
-				pVertexData[3] = dstColor[3];
+					// b,g,r,a order
+					pVertexData[0] = dstColor[2];
+					pVertexData[1] = dstColor[1];
+					pVertexData[2] = dstColor[0];
+					pVertexData[3] = RoundFloatToByte( clamp<float>( m_StaticProps[i].m_MeshData[n].m_VertexColors[k].w * 255.0f + 0.5f, 0.0f, 255.0f ) );
+				}
 				pVertexData += 4;
 			}
 		}
@@ -1803,7 +1845,11 @@ void CVradStaticPropMgr::ComputeLighting( int iThread )
 	m_bIgnoreStaticPropTrace = false;
 
 	// save data to bsp
-	SerializeLighting();
+	SerializeLighting( false );
+	if ( g_nStaticPropLighting > 1 )
+	{
+		SerializeLighting( true );
+	}
 
 	EndPacifier( true );
 }
@@ -1829,7 +1875,7 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 		CStaticProp &prop = m_StaticProps[nProp];
 		StaticPropDict_t &dict = m_StaticPropDict[prop.m_ModelIdx];
 
-		if ( prop.m_Flags & STATIC_PROP_NO_SHADOW )
+		if ( !g_bDisablePropNoShadow && ( prop.m_Flags & STATIC_PROP_NO_SHADOW ) )
 			continue;
 
 		// If not using static prop polys, use AABB
@@ -1868,7 +1914,8 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 		if ( !pStudioHdr || !pVtxHdr )
 		{
 			// must have model and its verts for decoding triangles
-			return;
+			printf( "Can't get studio header (%p) and vertex data (%p) for %s\n", pStudioHdr, pVtxHdr, pStudioHdr ? pStudioHdr->pszName() : "***unknown***" );
+			continue;
 		}
 		// only init the triangle table the first time
 		bool bInitTriangles = dict.m_triangleMaterialIndex.Count() ? false : true;
@@ -1931,77 +1978,62 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 						{
 							OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
 
-							if ( pStrip->flags & OptimizedModel::STRIP_IS_TRILIST )
+							for ( int i = 0; i < pStrip->numIndices; i += 3 )
 							{
-								for ( int i = 0; i < pStrip->numIndices; i += 3 )
+								int idx = pStrip->indexOffset + i;
+
+								unsigned short i1 = *pStripGroup->pIndex( idx );
+								unsigned short i2 = *pStripGroup->pIndex( idx + 1 );
+								unsigned short i3 = *pStripGroup->pIndex( idx + 2 );
+
+								int vertex1 = pStripGroup->GetOrigMeshVertID( i1 );
+								int vertex2 = pStripGroup->GetOrigMeshVertID( i2 );
+								int vertex3 = pStripGroup->GetOrigMeshVertID( i3 );
+
+								// transform position into world coordinate system
+								matrix3x4_t	matrix;
+								AngleMatrix( prop.m_Angles, prop.m_Origin, matrix );
+
+								Vector position1;
+								Vector position2;
+								Vector position3;
+								VectorTransform( *vertData->Position( vertex1 ), matrix, position1 );
+								VectorTransform( *vertData->Position( vertex2 ), matrix, position2 );
+								VectorTransform( *vertData->Position( vertex3 ), matrix, position3 );
+								unsigned short flags = 0;
+								int materialIndex = -1;
+								Vector color = vec3_origin;
+								if ( shadowTextureIndex >= 0 )
 								{
-									int idx = pStrip->indexOffset + i;
-
-									unsigned short i1 = *pStripGroup->pIndex( idx );
-									unsigned short i2 = *pStripGroup->pIndex( idx + 1 );
-									unsigned short i3 = *pStripGroup->pIndex( idx + 2 );
-
-									int vertex1 = pStripGroup->pVertex( i1 )->origMeshVertID;
-									int vertex2 = pStripGroup->pVertex( i2 )->origMeshVertID;
-									int vertex3 = pStripGroup->pVertex( i3 )->origMeshVertID;
-
-									// transform position into world coordinate system
-									matrix3x4_t	matrix;
-									AngleMatrix( prop.m_Angles, prop.m_Origin, matrix );
-
-									Vector position1;
-									Vector position2;
-									Vector position3;
-									VectorTransform( *vertData->Position( vertex1 ), matrix, position1 );
-									VectorTransform( *vertData->Position( vertex2 ), matrix, position2 );
-									VectorTransform( *vertData->Position( vertex3 ), matrix, position3 );
-									unsigned short flags = 0;
-									int materialIndex = -1;
-									Vector color = vec3_origin;
-									if ( shadowTextureIndex >= 0 )
+									if ( bInitTriangles )
 									{
-										if ( bInitTriangles )
+										// add texture space and texture index to material database
+										// now
+										float coverage = g_ShadowTextureList.ComputeCoverageForTriangle(shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
+										if ( coverage < 1.0f )
 										{
-											// add texture space and texture index to material database
-											// now
-											float coverage = g_ShadowTextureList.ComputeCoverageForTriangle(shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
-											if ( coverage < 1.0f )
-											{
-												materialIndex = g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
-												color.x = coverage;
-											}
-											else
-											{
-												materialIndex = -1;
-											}
-											dict.m_triangleMaterialIndex.AddToTail(materialIndex);
+											materialIndex = g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
+											color.x = coverage;
 										}
 										else
 										{
-											materialIndex = dict.m_triangleMaterialIndex[triangleIndex];
-											triangleIndex++;
+											materialIndex = -1;
 										}
-										if ( materialIndex >= 0 )
-										{
-											flags = FCACHETRI_TRANSPARENT;
-										}
+										dict.m_triangleMaterialIndex.AddToTail(materialIndex);
 									}
-// 		printf( "\ngl 3\n" );
-// 		printf( "gl %6.3f %6.3f %6.3f 1 0 0\n", XYZ(position1));
-// 		printf( "gl %6.3f %6.3f %6.3f 0 1 0\n", XYZ(position2));
-// 		printf( "gl %6.3f %6.3f %6.3f 0 0 1\n", XYZ(position3));
-									g_RtEnv.AddTriangle( TRACE_ID_STATICPROP | nProp,
-														 position1, position2, position3,
-														 color, flags, materialIndex);
+									else
+									{
+										materialIndex = dict.m_triangleMaterialIndex[triangleIndex];
+										triangleIndex++;
+									}
+									if ( materialIndex >= 0 )
+									{
+										flags = FCACHETRI_TRANSPARENT;
+									}
 								}
-							}
-							else
-							{
-								// all tris expected to be discrete tri lists
-								// must fixme if stripping ever occurs
-								printf( "unexpected strips found\n" );
-								Assert( 0 );
-								return;
+								g_RtEnv.AddTriangle( TRACE_ID_STATICPROP | nProp,
+													 position1, position2, position3,
+													 color, flags, materialIndex);
 							}
 						}
 					}
