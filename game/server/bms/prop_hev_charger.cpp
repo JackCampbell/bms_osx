@@ -135,6 +135,7 @@ public:
 	{
 		m_pszSounds = NULL;
 		m_pszEffects = NULL;
+		m_hTouchTrigger = NULL;
 		m_hPlayers.Purge();
 		m_flChargerRange = 0;
 		m_flChargerRate = 0;
