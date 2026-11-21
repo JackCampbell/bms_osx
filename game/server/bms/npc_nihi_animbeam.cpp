@@ -60,9 +60,9 @@ CNihiAnimeBeam::CNihiAnimeBeam()
 	m_fRadiusMdlY = 1.0f;
 	m_fRadiusMdlZ = 1.0f;
 	m_pLight = NULL;
-	memset( &m_GodRaysStart, 0, sizeof( m_GodRaysStart ) );
-	memset( &m_GodRaysCharge, 0, sizeof( m_GodRaysCharge ) );
-	memset( &m_GodRaysDamage, 0, sizeof( m_GodRaysDamage ) );
+	V_memset( &m_GodRaysStart, 0, sizeof( m_GodRaysStart ) );
+	V_memset( &m_GodRaysCharge, 0, sizeof( m_GodRaysCharge ) );
+	V_memset( &m_GodRaysDamage, 0, sizeof( m_GodRaysDamage ) );
 	m_pDamageBeam = NULL;
 	m_pParticle = NULL;
 }
@@ -194,13 +194,19 @@ void CNihiAnimeBeam::MyThink( void )
 
 			if ( m_pLight )
 			{
+#ifdef _MSC_VER
+				m_pLight->m_bEnabled = true;
+#else
 				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
+#endif
 				DispatchParticleEffect( "nihilanth_attack_final_flash", GetAbsOrigin(), GetAbsAngles(), NULL );
 			}
 		}
+		SetNextThink( gpGlobals->curtime + 0.01f );
 		break;
 
 	case 1:
+	{
 		if ( gpGlobals->curtime < m_fTTLTracking )
 		{
 			UpdateDirectionFromTarget( m_pTarget, false );
@@ -214,10 +220,11 @@ void CNihiAnimeBeam::MyThink( void )
 		}
 
 		m_fChargeUpFactor = ( gpGlobals->curtime - m_fTimeToSpawnDmgBeam ) / m_fTTLChargeUp + 1.0f;
+		float flFactor = m_fChargeUpFactor;
 
-		if ( m_fChargeUpFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
+		if ( flFactor < sk_nihi_ff_chargeup_delay_2.GetFloat() )
 		{
-			float flFraction = m_fChargeUpFactor * sk_nihi_ff_chargeup_delay_2.GetFloat();
+			float flFraction = flFactor * sk_nihi_ff_chargeup_delay_2.GetFloat();
 			if ( m_pLight )
 			{
 				m_GodRaysStart.ChangePoint( m_pLight, &m_GodRaysCharge, flFraction );
@@ -243,9 +250,15 @@ void CNihiAnimeBeam::MyThink( void )
 			{
 				m_GodRaysDamage.ChangePoint( m_pLight, &m_GodRaysDamage, 1.0f );
 				m_LightDamage.Change( m_pLight, &m_LightDamage, 1.0f );
+#ifdef _MSC_VER
 				m_pLight->m_bEnabled = true;
+#else
+				if ( !m_pLight->m_bEnabled ) m_pLight->m_bEnabled.GetForModify() = true;
+#endif
 			}
 		}
+		SetNextThink( gpGlobals->curtime + 0.01f );
+	}
 		break;
 
 	case 2:
@@ -307,13 +320,11 @@ void CNihiAnimeBeam::MyThink( void )
 
 			SetNextThink( gpGlobals->curtime + 0.01f );
 		}
-		return;
+		break;
 
 	default:
-		return;
+		break;
 	}
-
-	SetNextThink( gpGlobals->curtime + 0.01f );
 }
 
 //-----------------------------------------------------------------------------
@@ -335,10 +346,15 @@ void CNihiAnimeBeam::Spawn( void )
 
 	if ( m_pTarget )
 	{
+#ifdef _MSC_VER
+		Vector vecTarget = m_pTarget->GetAbsOrigin();
+		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
+		QAngle angles;
+#else
 		QAngle angles;
 		Vector vecTarget = m_pTarget->GetAbsOrigin();
-		Vector vecDir = GetAbsOrigin() - vecTarget;
-		VectorNormalize( vecDir );
+		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
+#endif
 
 		VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
 		SetAbsAngles( angles );
@@ -374,7 +390,11 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fRange = 99999.0f;
 	m_pLight->m_fIntensity = 99999.0f;
 	m_pLight->m_tLightType = 2;
+#ifdef _MSC_VER
+	m_pLight->m_bHasShadow = true;
+#else
 	if ( !m_pLight->m_bHasShadow ) m_pLight->m_bHasShadow.GetForModify() = true;
+#endif
 	m_pLight->m_tShadowLod = 2;
 	m_pLight->m_fShadowRadius = -1.0f;
 	m_pLight->m_fNearZ = 1.0f;
@@ -382,7 +402,11 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fSlopeDepthBias = 2.0f;
 	m_pLight->m_fNormalBias = 1.0f;
 	m_pLight->m_bLightnGodRayMode = 2;
+#ifdef _MSC_VER
+	m_pLight->m_bEnableGodRays = true;
+#else
 	if ( !m_pLight->m_bEnableGodRays ) m_pLight->m_bEnableGodRays.GetForModify() = true;
+#endif
 	m_pLight->m_fDensity = 1.0f;
 	m_pLight->m_fWeight = 1.0f;
 	m_pLight->m_fDecay = 1.0f;
@@ -411,7 +435,11 @@ void CNihiAnimeBeam::Spawn( void )
 	m_pLight->m_fEll_RRF_ConstB = 0.03f;
 	m_pLight->m_fRotSpeed = 3.14f;
 	m_pLight->m_fRotPatternFreq = 100.0f;
+#ifdef _MSC_VER
+	m_pLight->m_bEnableWorldSpace = true;
+#else
 	if ( !m_pLight->m_bEnableWorldSpace ) m_pLight->m_bEnableWorldSpace.GetForModify() = true;
+#endif
 
 	if ( m_pLight )
 	{

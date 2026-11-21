@@ -285,7 +285,7 @@ public:
 
 	virtual void OnStartCharging( CBlackMesaPlayer *pPlayer )
 	{
-		if ( !m_hChargingPlayers.HasElement( pPlayer ) )
+		if ( m_hChargingPlayers.Find( pPlayer ) == -1 )
 		{
 			m_hChargingPlayers.AddToHead( pPlayer );
 			NetworkStateChanged();
@@ -297,7 +297,7 @@ public:
 
 	virtual void OnStopCharging( CBlackMesaPlayer *pPlayer )
 	{
-		if ( m_hChargingPlayers.HasElement( pPlayer ) )
+		if ( m_hChargingPlayers.Find( pPlayer ) != -1 )
 		{
 			m_hChargingPlayers.FindAndFastRemove( pPlayer );
 			NetworkStateChanged();

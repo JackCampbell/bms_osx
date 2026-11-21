@@ -291,6 +291,8 @@ public:
 	void InputStartEffects( inputdata_t &inputdata );
 	void InputStopEffects( inputdata_t &inputdata );
 	inline void UpdateEffects( void );
+	inline void UpdateSmoke( void );
+	inline void UpdateBlood( void );
 
 private:
 	CBoneFollowerManager	m_BoneFollowerManager;
@@ -364,29 +366,38 @@ inline void CProp_Qe_SurgeryBot::UpdateEffects( void )
 		m_flNextArc = gpGlobals->curtime + flLife;
 	}
 
+	UpdateSmoke();
+	UpdateBlood();
+}
+
+inline void CProp_Qe_SurgeryBot::UpdateSmoke( void )
+{
 	if ( !m_bActive && gpGlobals->curtime > m_flNextSmoke )
 	{
 		int iAttachment = m_nAttachSpark[RandomInt( 2, 8 )];
 		DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, iAttachment, false );
 		m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
 	}
+}
 
-	if ( m_bActive && m_flNextBlood < gpGlobals->curtime )
+inline void CProp_Qe_SurgeryBot::UpdateBlood( void )
+{
+	if ( !m_bActive || m_flNextBlood >= gpGlobals->curtime )
+		return;
+
+	int iArm = RandomInt( 0, 3 );
+	int iType = RandomInt( 0, 1 );
+	switch ( iType )
 	{
-		int iArm = RandomInt( 0, 3 );
-		int iType = RandomInt( 0, 1 );
-		switch ( iType )
-		{
-		case 1:
-			DispatchParticleEffect( "surgerybot_blood_knife", PATTACH_POINT_FOLLOW, this, m_nAttachKnife[iArm], false );
-			break;
-		case 2:
-			DispatchParticleEffect( "surgerybot_blood_saw", PATTACH_POINT_FOLLOW, this, m_nAttachSaw[iArm], false );
-			break;
-		}
-
-		m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
+	case 1:
+		DispatchParticleEffect( "surgerybot_blood_knife", PATTACH_POINT_FOLLOW, this, m_nAttachKnife[iArm], false );
+		break;
+	case 2:
+		DispatchParticleEffect( "surgerybot_blood_saw", PATTACH_POINT_FOLLOW, this, m_nAttachSaw[iArm], false );
+		break;
 	}
+
+	m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
 }
 
 BEGIN_DATADESC( CProp_Qe_SurgeryBot )
