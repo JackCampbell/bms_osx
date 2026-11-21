@@ -3332,20 +3332,21 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 
 			GetMotor()->AddFacingTarget( vecTarget, 1.0f, 0.25f );
 
-			if ( gpGlobals->curtime < m_flNextAttack )
-				break;
-
-			Vector los = vecTarget - GetAbsOrigin();
-			los.z = 0;
-			VectorNormalize( los );
-			if ( DotProduct( los, BodyDirection2D() ) <= 0.9659258f )
-				break;
-
-			if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
+			if ( gpGlobals->curtime >= m_flNextAttack )
 			{
-				ResetIdealActivity( ACT_RANGE_ATTACK1 );
-				m_flNextAttack = gpGlobals->curtime + m_flShotDelay;
-				m_flLastAttackTime = gpGlobals->curtime;
+				Vector los = vecTarget - GetAbsOrigin();
+				los.z = 0;
+				VectorNormalize( los );
+				Vector vecBodyDir = BodyDirection2D();
+				if ( DotProduct( los, vecBodyDir ) > 0.9659258f )
+				{
+					if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
+					{
+						ResetIdealActivity( ACT_RANGE_ATTACK1 );
+						m_flNextAttack = gpGlobals->curtime + m_flShotDelay;
+						m_flLastAttackTime = gpGlobals->curtime;
+					}
+				}
 			}
 		}
 		break;
@@ -3357,7 +3358,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 			Vector vecSuppressionPoint = GetSuppressionPoint();
 
 			bool bVisible = false;
-			if ( pEnemy && FVisible( pEnemy ) )
+			if ( pEnemy && pEnemy->FVisible( this ) )
 			{
 				bVisible = true;
 				m_flLastTimeVisibleByEnemyWhileHiding = gpGlobals->curtime;
@@ -3421,20 +3422,20 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 					{
 						if ( !GetNavigator()->SetRandomGoal( 384.0f ) )
 						{
-							QAngle angles( GetLocalAngles().x, GetMotor()->GetIdealYaw() + 271.0f, GetLocalAngles().z );
 							Vector vecDir;
+							QAngle angles( GetLocalAngles().x, GetMotor()->GetIdealYaw() + 271.0f, GetLocalAngles().z );
 							AngleVectors( angles, &vecDir );
 							if ( !GetNavigator()->SetVectorGoal( vecDir, 256, 64, true ) )
 							{
 								float flYaw = (float)( ( (int)( GetMotor()->GetIdealYaw() + 180.0f ) % 360 + 360 ) % 360 );
-								if ( flYaw < 45.0f || flYaw >= 315.0f )
-									angles.y = 0.0f;
-								else if ( flYaw < 135.0f )
+								if ( flYaw >= 45.0f && flYaw < 135.0f )
 									angles.y = 90.0f;
-								else if ( flYaw < 225.0f )
+								else if ( flYaw >= 135.0f && flYaw < 225.0f )
 									angles.y = 180.0f;
-								else
+								else if ( flYaw >= 225.0f && flYaw < 315.0f )
 									angles.y = 270.0f;
+								else
+									angles.y = 0.0f;
 
 								AngleVectors( angles, &vecDir );
 								GetNavigator()->SetVectorGoal( vecDir, 128, 16, false );

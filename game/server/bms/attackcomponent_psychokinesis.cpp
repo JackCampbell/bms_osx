@@ -750,8 +750,7 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 
 void CPsychokinesisObjectController::Terminate()
 {
-	m_StateCurrent = STATE_FINISHED;
-	Release();
+	GotoState( STATE_FINISHED );
 }
 
 CAttackComponentPsychokinesis::~CAttackComponentPsychokinesis()
@@ -839,10 +838,11 @@ void CAttackComponentPsychokinesis::Tick( float flFrameTime )
 {
 	FOR_EACH_VEC_BACK( m_PsychokinesisObjectControllersList, i )
 	{
-		m_PsychokinesisObjectControllersList[i].Tick( flFrameTime );
-		if ( m_PsychokinesisObjectControllersList[i].IsFinished() )
+		CPsychokinesisObjectController &controller = m_PsychokinesisObjectControllersList[i];
+		controller.Tick( flFrameTime );
+		if ( controller.IsFinished() )
 		{
-			CBaseEntity *pObject = m_PsychokinesisObjectControllersList[i].GetPsychokinesisObject();
+			CBaseEntity *pObject = controller.GetPsychokinesisObject();
 			m_LaunchedPsychokinesisObjectsList.FindAndRemove( pObject );
 			ForgetSharedPsychokinesisObject( pObject );
 			m_PsychokinesisObjectControllersList.Remove( i );
