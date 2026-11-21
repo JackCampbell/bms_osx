@@ -43,6 +43,7 @@ OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r1-fgdlib-header-particlesystem.patch",
     "devtools/bytematch/bms/requests/win-r1-fgdlib-particlesystem.patch",
     "devtools/bytematch/bms/requests/win-r1-vbsp-detailobjects-round14.patch",
+    "devtools/bytematch/bms/requests/win-r1-vbsp-vrad-round15.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
