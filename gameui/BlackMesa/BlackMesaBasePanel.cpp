@@ -403,16 +403,17 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 //=============================================================================
 WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 {
-	for ( int k = WPRI_COUNT; k -- > 0; )
+	for ( int k = WPRI_COUNT - 1; k >= 0; --k )
 	{
 		WINDOW_TYPE wt = m_ActiveWindow[ k ];
 		if ( wt != WT_NONE )
 		{
 			CBlackMesaBaseFrame *pFrame = m_Frames[ wt ].Get();
-			if ( !pFrame || !pFrame->IsVisible() )
-				continue;
-			
-			return wt;
+			if ( pFrame )
+			{
+				if ( pFrame->IsVisible() )
+					return wt;
+			}
 		}
 	}
 	return WT_NONE;
@@ -421,15 +422,16 @@ WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 //=============================================================================
 WINDOW_PRIORITY CBlackMesaBasePanel::GetActiveWindowPriority()
 {
-	for ( int k = WPRI_COUNT; k -- > 0; )
+	for ( int k = WPRI_COUNT - 1; k >= 0; --k )
 	{
 		if ( m_ActiveWindow[ k ] != WT_NONE )
 		{
 			CBlackMesaBaseFrame *pFrame = m_Frames[ m_ActiveWindow[k] ].Get();
-			if ( !pFrame || !pFrame->IsVisible() )
-				continue;
-
-			return WINDOW_PRIORITY(k);
+			if ( pFrame )
+			{
+				if ( pFrame->IsVisible() )
+					return WINDOW_PRIORITY(k);
+			}
 		}
 	}
 	return WPRI_NONE;
@@ -443,14 +445,14 @@ void CBlackMesaBasePanel::SetActiveWindow( CBlackMesaBaseFrame * frame )
 	
 	m_ActiveWindow[ frame->GetWindowPriority() ] = frame->GetWindowType();
 
-	if ( GetActiveWindowPriority() <= frame->GetWindowPriority() )
+	if ( GetActiveWindowPriority() > frame->GetWindowPriority() )
 	{
-		frame->OnOpen();
+		CBlackMesaBaseFrame *pOther = GetWindow( GetActiveWindowType() );
+		NOTE_UNUSED( pOther );
 	}
 	else
 	{
-		CBlackMesaBaseFrame *pOther = m_Frames[ GetActiveWindowType() ].Get();
-		NOTE_UNUSED( pOther );
+		frame->OnOpen();
 	}
 }
 
