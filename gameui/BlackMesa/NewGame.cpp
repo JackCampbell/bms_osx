@@ -482,6 +482,9 @@ void ChapterSelection::ApplySettings( KeyValues *inResourceData )
 		const char *pszState;
 		switch ( i )
 		{
+		case CHAPTER_STATE_ENABLED:
+			pszState = "Enabled";
+			break;
 		case CHAPTER_STATE_DISABLED:
 			pszState = "Disabled";
 			break;
@@ -495,7 +498,7 @@ void ChapterSelection::ApplySettings( KeyValues *inResourceData )
 			pszState = "Selected";
 			break;
 		default:
-			pszState = "Enabled";
+			pszState = "INVALID";
 			break;
 		}
 
