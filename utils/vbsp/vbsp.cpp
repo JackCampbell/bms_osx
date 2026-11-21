@@ -201,6 +201,96 @@ ProcessWorldModel
 ============
 */
 void SplitSubdividedFaces( node_t *headnode ); // garymcthack
+void ProcessLensFlareEntities( void )
+{
+	for ( int i = 0; i < g_MainMap->num_entities; i++ )
+	{
+		entity_t *pEnt = &entities[i];
+		const char *pClassName = ValueForKey( pEnt, "classname" );
+		if ( strcmp( pClassName, "env_lensflare" ) != 0 )
+			continue;
+
+		const char *pFlareFile = ValueForKey( pEnt, "FlareFile" );
+		if ( !pFlareFile || !pFlareFile[0] )
+			continue;
+
+		char szPath[1024];
+		szPath[0] = '\0';
+		V_strcat_safe( szPath, gamedir );
+		V_strcat_safe( szPath, pFlareFile );
+		for ( int k = 0; szPath[k]; k++ )
+		{
+			if ( szPath[k] == '\\' )
+				szPath[k] = '/';
+		}
+
+		if ( !FileExists( szPath ) )
+			continue;
+
+		void *pBuf = NULL;
+		int nLen = LoadFile( szPath, &pBuf );
+		bool bComment = false;
+		char szKey[1024];
+		char szVal[1024];
+		szKey[0] = '\0';
+		szVal[0] = '\0';
+		int nQuote = 0;
+		int nKeyLen = 0;
+		int nValLen = 0;
+		for ( int j = 0; j < nLen; j++ )
+		{
+			char ch = ((char *)pBuf)[j];
+			if ( ch == '\n' )
+			{
+				bComment = false;
+				szKey[0] = '\0';
+				szVal[0] = '\0';
+				nQuote = 0;
+				nKeyLen = 0;
+				nValLen = 0;
+			}
+			else if ( !bComment )
+			{
+				if ( ch == '#' )
+				{
+					bComment = true;
+				}
+				else if ( ch == '"' )
+				{
+					nQuote++;
+					if ( nQuote == 4 )
+					{
+						const char *pExisting = ValueForKey( pEnt, szKey );
+						if ( !pExisting || !pExisting[0] )
+						{
+							SetKeyValue( pEnt, szKey, szVal );
+						}
+					}
+				}
+				else if ( nQuote == 1 )
+				{
+					if ( nKeyLen < 1023 )
+					{
+						char tmp[2] = { ch, '\0' };
+						V_strcat_safe( szKey, tmp );
+						nKeyLen++;
+					}
+				}
+				else if ( nQuote == 3 )
+				{
+					if ( nValLen < 1023 )
+					{
+						char tmp[2] = { ch, '\0' };
+						V_strcat_safe( szVal, tmp );
+						nValLen++;
+					}
+				}
+			}
+		}
+		free( pBuf );
+	}
+}
+
 void ProcessWorldModel (void)
 {
 	entity_t	*e;
@@ -354,6 +444,8 @@ void ProcessWorldModel (void)
 		Msg("PruneNodes...\n");
 		PruneNodes (tree->headnode);
 	}
+
+	ProcessLensFlareEntities();
 
 //	Msg( "SplitSubdividedFaces...\n" );
 //	SplitSubdividedFaces( tree->headnode );
