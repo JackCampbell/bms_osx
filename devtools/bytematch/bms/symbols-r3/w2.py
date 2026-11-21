@@ -349,7 +349,7 @@ def resolve(R, funcs):
             m = [x for x in h if x - f['va'] in ds]
             if len(m) == 1:
                 acc[i] = (m[0], 'order')
-    # slot: between two consecutive anchors, as many of our functions as retail function starts
+    # prefix/suffix exact-delta walk + slot between consecutive anchors
     starts = sorted(R.all_starts)
     pa = sorted((funcs[i]['va'], va) for i, (va, _) in acc.items() if funcs[i]['src'] == 'pe')
     pva = [funcs[i]['va'] for i in pe]
@@ -357,14 +357,46 @@ def resolve(R, funcs):
         if not rsz or not osz:
             return True
         return max(osz, rsz) <= max(min(osz, rsz) * mult, min(osz, rsz) + pad)
+    def _exact_at(f, va):
+        nb = f['size']
+        st = va - R.img.text_va
+        if st < 0 or st + nb > len(R.img.text) or not bounded(R, va, nb):
+            return False
+        return wm.compare(f['norm'], wm.pe_fields(R.img, va, nb))
     for (a1, r1), (a2, r2) in zip(pa, pa[1:]):
         if r2 <= r1:
             continue
         ours = [pe[j] for j in range(bisect.bisect_right(pva, a1), bisect.bisect_left(pva, a2))]
         theirs = starts[bisect.bisect_right(starts, r1):bisect.bisect_left(starts, r2)]
-        if not ours or len(ours) != len(theirs) or any(i in acc for i in ours):
+        if not ours or not theirs or any(i in acc for i in ours):
             continue
-        how = 'slot' if r1 - a1 == r2 - a2 else 'slot-shift'
+        tset = set(theirs)
+        d1, d2 = r1 - a1, r2 - a2
+        lo_k, hi_k = 0, len(ours)
+        used = set()
+        while lo_k < hi_k:
+            i = ours[lo_k]
+            va = funcs[i]['va'] + d1
+            if va in tset and va not in used and _exact_at(funcs[i], va):
+                acc[i] = (va, 'order')
+                used.add(va)
+                lo_k += 1
+            else:
+                break
+        while hi_k > lo_k:
+            i = ours[hi_k - 1]
+            va = funcs[i]['va'] + d2
+            if va in tset and va not in used and _exact_at(funcs[i], va):
+                acc[i] = (va, 'order')
+                used.add(va)
+                hi_k -= 1
+            else:
+                break
+        ours = ours[lo_k:hi_k]
+        theirs = [va for va in theirs if va not in used]
+        if not ours or len(ours) != len(theirs):
+            continue
+        how = 'slot' if d1 == d2 else 'slot-shift'
         if len(ours) == 1:
             acc[ours[0]] = (theirs[0], how)
             continue
