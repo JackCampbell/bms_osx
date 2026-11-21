@@ -1856,7 +1856,12 @@ bool Host_CanChangeTimescale()
 #if defined( SWDS )
 	return false;
 #else
-	return sv.IsActive() && Host_IsSinglePlayerGame() && V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+	bool bCanChange = false;
+	if ( sv.IsActive() && Host_IsSinglePlayerGame() )
+	{
+		bCanChange = V_stristr( sv.m_szMapname, "bm_c4a4a" ) != NULL;
+	}
+	return bCanChange;
 #endif
 }
 
