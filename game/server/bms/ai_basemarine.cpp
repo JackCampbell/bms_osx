@@ -1183,11 +1183,11 @@ void CAI_BaseMarine::Spawn( void )
 
 	m_iTacticalVariant = TACTICAL_VARIANT_PRESSURE_ENEMY_UNTIL_CLOSE;
 
+	m_vecSuppressionPoint = vec3_invalid;
 	m_flNextSuppressionPointUpdate = 0;
 	m_iSuppressionLastResortFailedExecutionsCount = 0;
 	m_flNextCowardiceActTime = 0;
 	m_flNextCareAboutIncomingDangerTime = 0;
-	m_vecSuppressionPoint = vec3_invalid;
 	m_flStopAttackingTime = 0;
 
 	if ( m_iNumGrenades < 0 )
@@ -1653,10 +1653,7 @@ int CAI_BaseMarine::SelectScheduleAttack()
 		CBaseEntity *pBlocker = GetEnemyOccluder();
 		if ( pBlocker && pBlocker->GetHealth() > 0 && OccupyStrategySlot( SQUAD_SLOT_ATTACK_OCCLUDER ) )
 		{
-			if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
-				return SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS;
-
-			return SCHED_SHOOT_ENEMY_COVER;
+			return ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? SCHED_MARINE_SUPPRESSION_PROTOCOL_ELOF_FLANK_ARC_TO_ENEMY_LOS : SCHED_SHOOT_ENEMY_COVER;
 		}
 	}
 
@@ -2355,8 +2352,8 @@ int CAI_BaseMarine::SelectSchedule( void )
 			{
 				if ( FVisible( m_hForcedGrenadeTarget ) )
 				{
-					m_hForcedGrenadeTarget = NULL;
 					m_vecAlternativeFireTarget = vecTarget;
+					m_hForcedGrenadeTarget = NULL;
 					return SCHED_MARINE_AR2_ALTFIRE;
 				}
 			}
@@ -2421,7 +2418,7 @@ int CAI_BaseMarine::SelectSchedule( void )
 				Assert( pSound != NULL );
 				if ( pSound)
 				{
-					if ( ( pSound->m_iType & ( SOUND_DANGER | SOUND_CONTEXT_EXCLUDE_COMBINE ) ) == SOUND_DANGER )
+					if ( ( pSound->m_iType & SOUND_DANGER ) && !( pSound->m_iType & SOUND_CONTEXT_EXCLUDE_COMBINE ) )
 					{
 						// I hear something dangerous, probably need to take cover.
 						// dangerous sound nearby!, call it out
@@ -3496,6 +3493,10 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 		}
 		break;
 
+	case TASK_FIND_COVER_FROM_ENEMY:
+		BaseClass::RunTask( pTask );
+		break;
+
 	case TASK_MOVE_AWAY_PATH:
 		CAI_BaseHumanoid::RunTask( pTask );
 		break;
@@ -3522,47 +3523,46 @@ Vector CAI_BaseMarine::GetSuppressionPoint()
 		if ( pEnemy )
 		{
 			Vector vecEnemyLKP = GetEnemyLKP();
-			if ( ( EyePosition() - vecEnemyLKP ).Length() < 192.0f )
+			if ( EyePosition().DistTo( vecEnemyLKP ) < 192.0f )
 			{
 				m_vecSuppressionPoint = vecEnemyLKP;
 			}
 
 			float flRadius = RandomFloat( 192.0f, 320.0f );
-			Vector vecCenter = ( pEnemy->EyePosition() + pEnemy->GetAbsOrigin() ) * 0.5f;
+			Vector vecCenter = ( pEnemy->GetAbsOrigin() + pEnemy->EyePosition() ) * 0.5f;
 
+			CAI_Node **ppNodes = g_pBigAINet->AccessNodes();
 			CNodeListFilterSimple filter( vecCenter );
-
-
 
 			AI_NearNode_t nodes[16];
 			CNodeList list( nodes, ARRAYSIZE( nodes ) );
 			g_pBigAINet->ListNodesInBox( list, ARRAYSIZE( nodes ), vecCenter - Vector( flRadius, flRadius, 96.0f ), vecCenter + Vector( flRadius, flRadius, 96.0f ), &filter );
 
-			CUtlVector<Vector> candidates( 0, ARRAYSIZE( nodes ) );
-			while ( list.Count() )
+			CUtlVector<Vector> candidates;
+			candidates.EnsureCapacity( ARRAYSIZE( nodes ) );
+			for ( ; list.Count(); list.RemoveAtHead() )
 			{
-				Vector vecNode = g_pBigAINet->GetNode( list.ElementAtHead().nodeIndex )->GetPosition( GetHullType() );
+				Vector vecNode = ppNodes[ list.ElementAtHead().nodeIndex ]->GetPosition( GetHullType() );
 
 				trace_t tr;
 				AI_TraceLine( EyePosition(), vecNode, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
-				if ( tr.fraction == 1.0f )
-				{
-					AI_TraceLine( vecCenter, vecNode, MASK_SHOT, pEnemy, COLLISION_GROUP_NONE, &tr );
-					if ( tr.fraction == 1.0f )
-					{
-						candidates.AddToTail( vecNode );
-					}
-				}
+				if ( tr.fraction != 1.0f )
+					continue;
 
-				list.RemoveAtHead();
+				AI_TraceLine( vecCenter, vecNode, MASK_SHOT, pEnemy, COLLISION_GROUP_NONE, &tr );
+				if ( tr.fraction != 1.0f )
+					continue;
+
+				candidates.AddToTail( vecNode );
 			}
 
 			if ( candidates.Count() )
 			{
-				int iCandidate = (int)floorf( sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f );
+				float flIdx = sqrtf( RandomFloat( 0.0f, candidates.Count() - 1 ) ) + 0.5f;
+				int iCandidate = (int)floorf( flIdx );
 				Vector vecCandidate = candidates[iCandidate];
 
-				float flFraction = Clamp( ( vecCenter - EyePosition() ).Length() / flRadius * 0.5f, 0.0f, 1.0f );
+				float flFraction = Clamp( vecCenter.DistTo( EyePosition() ) / flRadius * 0.5f, 0.0f, 1.0f );
 				m_vecSuppressionPoint = vecCenter + ( vecCandidate - vecCenter ) * flFraction;
 			}
 		}
@@ -3648,7 +3648,8 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
-		return ( pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < Square( 256.0f ) ) ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
+		bool bClose = pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < 256.0f * 256.0f;
+		return bClose ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{
