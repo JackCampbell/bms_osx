@@ -1055,11 +1055,12 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		if ( m_bShouldSelectPreferredPawnsOnly )
 		{
 			string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
-			if ( std::find_if( m_strPreferredPawnsGroups, pEnd, [&]( string_t strGroup ) { return !V_stricmp( STRING( pPawn->GetEntityName() ), STRING( strGroup ) ); } ) == pEnd )
+			if ( std::find_if( m_strPreferredPawnsGroups, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( pPawn->GetEntityName() ), STRING( strGroup ) ); } ) == pEnd )
 				continue;
 		}
 
-		pawns[nPawns++] = pPawn;
+		pawns[nPawns] = pPawn;
+		nPawns++;
 	}
 
 	if ( !nPawns )
@@ -1075,10 +1076,10 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
 		std::sort( pawns, pawns + nPawns, [=]( CHandle<CNPC_Xort> hFirst, CHandle<CNPC_Xort> hSecond )
 		{
-			int iFirst = std::find_if( pBegin, pEnd, [&]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;
-			int iSecond = std::find_if( pBegin, pEnd, [&]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;
-			if ( iFirst != iSecond )
-				return iFirst < iSecond;
+			string_t *pFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } );
+			string_t *pSecond = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } );
+			if ( pFirst != pSecond )
+				return pFirst < pSecond;
 
 			return ( GetAbsOrigin() - hFirst->GetAbsOrigin() ).LengthSqr() < ( GetAbsOrigin() - hSecond->GetAbsOrigin() ).LengthSqr();
 		} );
