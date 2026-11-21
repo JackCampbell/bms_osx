@@ -712,13 +712,6 @@ void C_ClientRagdoll::SetupWeights( const matrix3x4_t *pBoneToWorld, int nFlexWe
 	if ( !hdr )
 		return;
 
-	int nFlexDescCount = hdr->numflexdesc();
-	if ( nFlexDescCount )
-	{
-		Assert( !pFlexDelayedWeights );
-		memset( pFlexWeights, 0, nFlexWeightCount * sizeof(float) );
-	}
-
 	if ( m_iEyeAttachment > 0 )
 	{
 		matrix3x4_t attToWorld;
@@ -809,12 +802,10 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 		{
 			switch ( m_mdlDetailFx.nType )
 			{
-			case 1:
-				flDuration = cl_mdldetailfx_blood_time.GetFloat();
-				break;
 			case 2:
 				flDuration = cl_mdldetailfx_slime_time.GetFloat();
 				break;
+			case 1:
 			default:
 				flDuration = cl_mdldetailfx_blood_time.GetFloat();
 				break;
