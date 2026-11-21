@@ -829,10 +829,8 @@ void ProxyUI_UpdateServerHistory()
 			uint16 usQueryPort;
 			uint32 unFlags;
 			uint32 rTime32LastPlayedOnServer;
-			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) )
-				continue;
-
-			if ( !IsServerForThisApp( nAppID ) )
+			if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &unIP, &usConnectionPort, &usQueryPort, &unFlags, &rTime32LastPlayedOnServer ) ||
+				!IsServerForThisApp( nAppID ) )
 				continue;
 
 			message.BeginObject( NULL );
@@ -1463,8 +1461,7 @@ void ProxyUIEngineClient::ListSaveEntries( int *pCount, ProxyUISaveEntry *pEntri
 			data.GetShort();
 			if ( !V_stricmp( tokens[data.GetShort()], "GameHeader" ) )
 			{
-				ProxyUISaveEntry save;
-				memset( &save, 0, sizeof( save ) );
+				ProxyUISaveEntry save = {};
 				V_strncpy( save.fileName, pFileName, sizeof( save.fileName ) );
 				save.dateCreated = pFileSystem->GetFileTime( szFileName, "MOD" );
 				save.fileSize = pFileSystem->Size( hFile );

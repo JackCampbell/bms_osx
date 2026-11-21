@@ -229,11 +229,14 @@ void CHudHealth::Reset()
 	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
 		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
 
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	if ( g_pGameRules )
 	{
-		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-		UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
+		if ( g_pGameRules->IsMultiplayer() )
+			return;
 	}
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
 }
 
 void HudHealthBootUp()

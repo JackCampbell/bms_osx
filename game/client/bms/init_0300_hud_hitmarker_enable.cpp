@@ -97,10 +97,17 @@ bool CHudHitMarker::ShouldDraw()
 	if ( !hud_hitmarker_enable.GetBool() )
 		return false;
 
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+	if ( !g_pGameRules )
 		return false;
 
-	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( C_BasePlayer::GetLocalPlayer() );
+	if ( !g_pGameRules->IsMultiplayer() )
+		return false;
+
+	C_BasePlayer *pBase = C_BasePlayer::GetLocalPlayer();
+	if ( !pBase )
+		return false;
+
+	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pBase );
 	if ( !pPlayer )
 		return false;
 
