@@ -277,7 +277,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 		if ( player->m_Local.m_flDuckJumpTime > 0.0f )
 			return false;
 
-		bool bOnGround = player->GetGroundEntity() != NULL;
+		bool bInAir = player->GetGroundEntity() == NULL;
 		bool bDucked = player->m_Local.m_bDucking || ( player->GetFlags() & FL_DUCKING );
 
 		float flGroundFactor = 1.0f;
@@ -287,7 +287,7 @@ bool CBlackMesaGameMovement::CheckJumpButton( void )
 		}
 
 		float startz = mv->m_vecVelocity[2];
-		if ( !bOnGround )
+		if ( bInAir )
 		{
 			if ( !m_pBlackMesaPlayer->m_JumpData.m_bHasJumpModule )
 			{
@@ -431,7 +431,7 @@ void CBlackMesaGameMovement::WaterTransitionSound( bool bEnter )
 
 	float flDepth = ( tr.endpos - tr.startpos ).Length();
 	float flEyeHeight = ( player->GetAbsOrigin() - player->EyePosition() ).Length();
-	float flLevel = floor( clamp( flDepth * 3.0f / flEyeHeight, 1.0f, 3.0f ) + 0.5f );
+	float flLevel = floor( clamp( ( flDepth / flEyeHeight ) * 3.0f, 1.0f, 3.0f ) + 0.5f );
 
 	char szSound[32];
 	V_snprintf( szSound, sizeof( szSound ), "BaseEntity.%sWater_%i", bEnter ? "Enter" : "Exit", (int)flLevel );
@@ -566,7 +566,7 @@ CBlackMesaGameMovement::CBlackMesaGameMovement()
 
 float CBlackMesaGameMovement::CalcJumpSpeed( float flGroundFactor, float flHeight )
 {
-	return flGroundFactor * sqrt( 2 * flHeight * sv_gravity.GetFloat() );
+	return flGroundFactor * sqrt( 2 * sv_gravity.GetFloat() * flHeight );
 }
 
 void CBlackMesaGameMovement::PlayJumpSound( bool bLanding, float flVolume )
