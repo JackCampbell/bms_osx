@@ -59,13 +59,12 @@ void C_BasePropTrain::ClientThink()
 
 void C_OAR_Awesome_Train::UpdateTrain()
 {
-	C_BaseEntity *pParent = GetMoveParent();
-	if ( !pParent )
+	if ( !GetMoveParent() )
 		return;
 
-	if ( m_hTrain.Get() != pParent )
+	if ( m_hTrain.Get() != GetMoveParent() )
 	{
-		m_hTrain = dynamic_cast< C_BMS_FuncTrackTrain * >( pParent );
+		m_hTrain = dynamic_cast< C_BMS_FuncTrackTrain * >( GetMoveParent() );
 		if ( !m_hTrain )
 			return;
 	}
@@ -75,24 +74,16 @@ void C_OAR_Awesome_Train::UpdateTrain()
 
 	int iSequence;
 	if ( fabs( flSpeed ) >= 0.01 )
-	{
 		iSequence = LookupSequence( "drive" );
-	}
 	else
-	{
 		iSequence = LookupSequence( "idle" );
-	}
 
 	if ( iSequence != GetSequence() )
 	{
 		SetSequence( iSequence );
 	}
 
-	float flLeverScale = 1.0f;
-	if ( flSpeed <= 0.0f )
-	{
-		flLeverScale = 0.33f;
-	}
-	SetPoseParameter( LookupPoseParameter( "turn_speed" ), ( 100.0f / flMaxSpeed ) * flSpeed );
-	SetPoseParameter( LookupPoseParameter( "turn_lever" ), ( 100.0f * flSpeed ) / ( flLeverScale * flMaxSpeed ) );
+	float flLeverScale = flSpeed > 0.0f ? 1.0f : 0.33f;
+	SetPoseParameter( LookupPoseParameter( "turn_speed" ), ( 1.0f / flMaxSpeed ) * flSpeed * 100.0f );
+	SetPoseParameter( LookupPoseParameter( "turn_lever" ), ( 1.0f / ( flLeverScale * flMaxSpeed ) ) * flSpeed * 100.0f );
 }
