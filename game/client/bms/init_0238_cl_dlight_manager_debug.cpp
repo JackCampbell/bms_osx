@@ -86,7 +86,7 @@ void CDlightManager::Update( float frametime )
 	}
 	else
 	{
-		m_flGoal = ( cl_dlight_manager_max_fps.GetFloat() - flFPS ) / ( cl_dlight_manager_min_fps.GetFloat() - cl_dlight_manager_max_fps.GetFloat() ) + 1.0f;
+		m_flGoal = 1.0f - ( cl_dlight_manager_max_fps.GetFloat() - flFPS ) / ( cl_dlight_manager_max_fps.GetFloat() - cl_dlight_manager_min_fps.GetFloat() );
 	}
 
 	if ( m_flMultiplier != m_flGoal )

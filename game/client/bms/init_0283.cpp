@@ -28,7 +28,7 @@ Color g_clrBmsUIOrange( 255, 176, 0, 255 );
 Color g_clrBmsUIWhite( 255, 255, 255, 255 );
 Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 
-#define BMS_DEVELOPER_GROUP		CSteamID( 13916, k_EUniversePublic, k_EAccountTypeClan )
+#define BMS_DEVELOPER_GROUP		CSteamID( (uint64)0x017000000000365cULL )
 
 // Steam SDK 1.53's k_EInputActionOrigin_SteamDeck_A; our isteaminput.h ends at the PS5 origins
 #define BMS_INPUT_ORIGIN_STEAMDECK_FIRST	( (EInputActionOrigin)333 )
@@ -38,7 +38,11 @@ extern IClientMode *GetClientModeNormal();
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaFade_t
 {
+#ifdef _WIN32
+	byte	m_pad[0x424];
+#else
 	byte	m_pad[0x824];
+#endif
 	bool	m_bFading;
 };
 
@@ -227,7 +231,11 @@ CBmsPlayerAvatar::~CBmsPlayerAvatar()
 	delete m_pLargeAvatar;
 }
 
+#ifdef _MSC_VER
+static bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
+#else
 static inline bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
+#endif
 {
 	player_info_t pi;
 	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
@@ -254,6 +262,7 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 	}
 
 	bool bLarge = size > 96;
+
 	CAvatarImage *pImage;
 	if ( bLarge )
 	{
@@ -283,8 +292,26 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 	return pImage->IsValid();
 }
 
+static int BmsUI_GetAvatarSize()
+{
+	return BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2;
+}
+
 void BmsUI_RequestAvatar( int iPlayerIndex )
 {
+#ifdef _MSC_VER
+	CSteamID steamID;
+	ISteamFriends *pFriends = steamapicontext->SteamFriends();
+	if ( !pFriends || !GetPlayerSteamID( iPlayerIndex, steamID ) )
+		return;
+
+	if ( !pFriends->RequestUserInformation( steamID, false ) )
+	{
+		pFriends->GetMediumFriendAvatar( steamID );
+		if ( BmsUI_GetAvatarSize() > 96 )
+			pFriends->GetLargeFriendAvatar( steamID );
+	}
+#else
 	ISteamFriends *pFriends = steamapicontext->SteamFriends();
 	if ( !pFriends )
 		return;
@@ -296,19 +323,16 @@ void BmsUI_RequestAvatar( int iPlayerIndex )
 		if ( !pFriends->RequestUserInformation( steamID, false ) )
 		{
 			pFriends->GetMediumFriendAvatar( steamID );
-			if ( BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2 > 96 )
+			if ( BmsUI_GetAvatarSize() > 96 )
 				pFriends->GetLargeFriendAvatar( steamID );
 		}
 	}
+#endif
 }
 
 int BmsUI_YRes( int value )
 {
-	float flValue = (float)( ScreenHeight() * value ) / 1080.0f;
-	int iValue = (int)flValue;
-	if ( flValue > iValue )
-		iValue++;
-	return iValue;
+	return (int)ceil( (float)( ScreenHeight() * value ) / 1080.0f );
 }
 
 bool BmsUI_IsGameUIVisible()
@@ -318,9 +342,7 @@ bool BmsUI_IsGameUIVisible()
 
 bool BmsUI_IsFading()
 {
-	if ( !GetClientModeNormal() )
-		return false;
-	return ( (ClientModeBlackMesaFade_t *)GetClientModeNormal() )->m_bFading;
+	return GetClientModeNormal() && ( (ClientModeBlackMesaFade_t *)GetClientModeNormal() )->m_bFading;
 }
 
 void BmsUI_RequestDeveloperGroup()
@@ -335,10 +357,7 @@ bool BmsUI_IsDeveloper( int iPlayerIndex )
 		return false;
 
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) )
-		return false;
-
-	if ( !pi.friendsID )
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
 		return false;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
@@ -360,6 +379,33 @@ Color BmsUI_FadeColor( const Color &clr )
 	return clr;
 }
 
+#ifdef _MSC_VER
+static bool BmsUI_TryGetTeamColor( int iTeam, Color &clr )
+{
+	CBM_MP_Teamplay_GameRules *pRules = ( g_pGameRules && g_pGameRules->IsTeamplay() ) ? BlackMesaMPTeamplayGameRules() : NULL;
+	if ( pRules && pRules->GetTeamColor( iTeam, clr ) )
+		return true;
+	return false;
+}
+
+Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
+{
+	Color clrTeam;
+	if ( !BmsUI_TryGetTeamColor( iTeam, clrTeam ) )
+		return clrDefault;
+
+	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 255 );
+}
+
+Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
+{
+	Color clrTeam;
+	if ( !BmsUI_TryGetTeamColor( iTeam, clrTeam ) )
+		return clrDefault;
+
+	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
+}
+#else
 Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
 {
 	Color clrTeam;
@@ -387,6 +433,7 @@ Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
 
 	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
 }
+#endif
 
 const wchar_t *BmsUI_Localize( const char *pszToken )
 {
@@ -399,7 +446,8 @@ void BmsUI_DrawText( HFont font, int x, int y, const Color &clr, const wchar_t *
 	surface()->DrawSetTextFont( font );
 	surface()->DrawSetTextColor( clr );
 	surface()->DrawSetTextPos( x, y );
-	surface()->DrawPrintText( pText, wcslen( pText ) );
+	ISurface *pSurface = surface();
+	pSurface->DrawPrintText( pText, wcslen( pText ) );
 }
 
 int BmsUI_GetTextWide( HFont font, const wchar_t *pText )
@@ -426,6 +474,21 @@ void BmsUI_DrawTitleAndText( const BmsUIStyle_t &style, int x, int y, int tall, 
 	int titleTall = surface()->GetFontTall( style.m_hLabelFont );
 	int gap = BmsUI_YRes( 4 );
 	int totalTall = titleTall + gap + surface()->GetFontTall( style.m_hNameFont );
+#ifdef _MSC_VER
+	int startY = y + ( tall - totalTall ) / 2;
+
+	BmsUI_DrawText( style.m_hLabelFont, x, startY, BmsUI_FadeColor( clrTitle ), wszTitle );
+
+	wchar_t wszText[128];
+	V_wcsncpy( wszText, pwszText, sizeof( wszText ) );
+	int len = wcslen( wszText );
+	while ( len > 0 && x + BmsUI_GetTextWide( style.m_hNameFont, wszText ) > maxX )
+	{
+		wszText[--len] = 0;
+	}
+
+	BmsUI_DrawText( style.m_hNameFont, x, startY + gap + titleTall, BmsUI_FadeColor( clrText ), wszText );
+#else
 	y += ( tall - totalTall ) / 2;
 
 	BmsUI_DrawText( style.m_hLabelFont, x, y, BmsUI_FadeColor( clrTitle ), wszTitle );
@@ -439,6 +502,7 @@ void BmsUI_DrawTitleAndText( const BmsUIStyle_t &style, int x, int y, int tall, 
 	}
 
 	BmsUI_DrawText( style.m_hNameFont, x, y + titleTall + gap, BmsUI_FadeColor( clrText ), wszText );
+#endif
 }
 
 void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar, int x, int y, int wide, int tall,
@@ -447,7 +511,7 @@ void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar,
 	BmsUI_DrawBackground( x, y, wide, tall );
 
 	int inset = BmsUI_YRes( 14 );
-	int avatarSize = BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2;
+	int avatarSize = BmsUI_GetAvatarSize();
 	int avatarX = x + inset;
 	int textX;
 	if ( avatar.Draw( iPlayerIndex, avatarX, y + inset, avatarSize ) )
@@ -466,21 +530,37 @@ void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar,
 
 int BmsUI_GetCounterWide( const BmsUIStyle_t &style, int nValue )
 {
+#ifdef _MSC_VER
+	ISurface *pSurface = surface();
+	int iconSize = BmsUI_YRes( 32 );
+	int gap = BmsUI_YRes( 4 );
+	int digitWide = pSurface->GetCharacterWidth( style.m_hLargeFont, '0' );
+	int nDigits = ( nValue >= 1000 ) ? 4 : 3;
+	return iconSize + gap + nDigits * digitWide;
+#else
 	int textWide = ( ( nValue > 999 ) + 3 ) * surface()->GetCharacterWidth( style.m_hLargeFont, '0' );
 	textWide += BmsUI_YRes( 4 );
 	return BmsUI_YRes( 32 ) + textWide;
+#endif
 }
 
 int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, int iTexture, int iTeam )
 {
 	Color clr = BmsUI_GetTeamColorKeepAlpha( style.m_clrOrange, iTeam );
+
 	int iconSize = BmsUI_YRes( 32 );
 	int digitWide = surface()->GetCharacterWidth( style.m_hLargeFont, '0' );
+#ifdef _MSC_VER
+	int nDigits = ( nValue >= 1000 ) ? 4 : 3;
+	int digitsWide = nDigits * digitWide;
+	int textX = right - digitsWide - iconSize - BmsUI_YRes( 4 );
+#else
 	int nDigits = ( nValue > 999 ) ? 4 : 3;
 	int digitsWide = nDigits * digitWide;
 	int iconX = right - iconSize;
 	int textRight = iconX - BmsUI_YRes( 4 );
 	int textX = textRight - digitsWide;
+#endif
 	int textY = y - surface()->GetFontTall( style.m_hLargeFont ) / 2;
 
 	surface()->DrawSetTextFont( style.m_hLargeFont );
@@ -497,6 +577,18 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 	wchar_t wszValue[16];
 	V_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", nValue );
 	int valueWide = BmsUI_GetTextWide( style.m_hLargeFont, wszValue );
+#ifdef _MSC_VER
+	BmsUI_DrawText( style.m_hLargeFont, textX + ( digitsWide - valueWide ), textY, clr, wszValue );
+
+	if ( iTexture != -1 )
+	{
+		int iconX = right - iconSize;
+		y = y - iconSize / 2;
+		surface()->DrawSetTexture( iTexture );
+		surface()->DrawSetColor( clr );
+		surface()->DrawTexturedRect( iconX, y, iconX + iconSize, y + iconSize );
+	}
+#else
 	BmsUI_DrawText( style.m_hLargeFont, textRight - valueWide, textY, clr, wszValue );
 
 	if ( iTexture != -1 )
@@ -506,12 +598,17 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 		surface()->DrawSetColor( clr );
 		surface()->DrawTexturedRect( iconX, iconY, right, iconY + iconSize );
 	}
+#endif
 
 	return right - textX;
 }
 
 template < int N >
-static wchar_t FindGlyph( const BmsGlyph_t ( &glyphs )[N], const char *pszName )
+static
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+wchar_t FindGlyph( const BmsGlyph_t ( &glyphs )[N], const char *pszName )
 {
 	for ( int i = 0; i < N; i++ )
 	{
@@ -552,7 +649,7 @@ static const char *GetOriginButtonName( EInputActionOrigin origin )
 	}
 
 	EInputActionOrigin xboxOrigin = origin;
-	if ( origin < k_EInputActionOrigin_XBoxOne_A || origin > k_EInputActionOrigin_XBoxOne_Reserved10 )
+	if ( origin < k_EInputActionOrigin_XBoxOne_A || origin >= (EInputActionOrigin)( k_EInputActionOrigin_XBoxOne_Reserved10 + 1 ) )
 	{
 		ISteamInput *pSteamInput = SteamInput();
 		xboxOrigin = pSteamInput ? pSteamInput->TranslateActionOrigin( k_ESteamInputType_XBoxOneController, origin ) : k_EInputActionOrigin_None;
@@ -594,7 +691,11 @@ static const char *GetOriginButtonName( EInputActionOrigin origin )
 	}
 }
 
-static int GetControllerFamily( EInputActionOrigin origin )
+static
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+int GetControllerFamily( EInputActionOrigin origin )
 {
 	if ( origin >= BMS_INPUT_ORIGIN_STEAMDECK_FIRST )
 		return 4;
@@ -602,23 +703,26 @@ static int GetControllerFamily( EInputActionOrigin origin )
 		return 2;
 	if ( origin >= k_EInputActionOrigin_Switch_A )
 		return 3;
-	if ( origin >= k_EInputActionOrigin_PS4_X && origin < k_EInputActionOrigin_XBoxOne_A )
-		return 1;
-	return 0;
+	if ( origin >= k_EInputActionOrigin_XBoxOne_A )
+		return 0;
+	return origin >= k_EInputActionOrigin_PS4_X ? 1 : 0;
 }
 
-static wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
 {
 	wchar_t nGlyph = 0;
 	switch ( nFamily )
 	{
-	case 1:
-		nGlyph = FindGlyph( s_PSGlyphs, pszName );
-		break;
 	case 2:
 		nGlyph = FindGlyph( s_PS5Glyphs, pszName );
-		if ( !nGlyph )
-			nGlyph = FindGlyph( s_PSGlyphs, pszName );
+		if ( nGlyph )
+			break;
+		// fall through to PS4 glyphs
+	case 1:
+		nGlyph = FindGlyph( s_PSGlyphs, pszName );
 		break;
 	case 3:
 		nGlyph = FindGlyph( s_SwitchGlyphs, pszName );
@@ -629,19 +733,24 @@ static wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
 	default:
 		break;
 	}
-	if ( !nGlyph )
-		nGlyph = FindGlyph( s_XboxGlyphs, pszName );
-	return nGlyph;
+	if ( nGlyph )
+		return nGlyph;
+
+	for ( int i = 0; i < (int)ARRAYSIZE( s_XboxGlyphs ); i++ )
+	{
+		if ( !V_stricmp( s_XboxGlyphs[i].m_pszName, pszName ) )
+			return s_XboxGlyphs[i].m_nGlyph;
+	}
+	return 0;
 }
 
 wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin )
 {
-	if ( origin == k_EInputActionOrigin_None )
-		return 0;
-
-	const char *pszName = GetOriginButtonName( origin );
-	if ( !pszName )
-		return 0;
-
-	return FindGlyphForFamily( GetControllerFamily( origin ), pszName );
+	if ( origin != k_EInputActionOrigin_None )
+	{
+		const char *pszName = GetOriginButtonName( origin );
+		if ( pszName )
+			return FindGlyphForFamily( GetControllerFamily( origin ), pszName );
+	}
+	return 0;
 }

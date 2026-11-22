@@ -19,7 +19,11 @@
 
 #define OCCLUSIONTRACKER_INTERFACE_VERSION "OcclusionTracker001"
 
+#ifdef _MSC_VER
+class __declspec(novtable) IOcclusionTracker : public IAppSystem
+#else
 abstract_class IOcclusionTracker : public IAppSystem
+#endif
 {
 public:
 	virtual ~IOcclusionTracker() {}
@@ -64,7 +68,7 @@ struct OcclusionKeyEqual
 {
 	bool operator()( const OcclusionKey_t &a, const OcclusionKey_t &b ) const
 	{
-		return a.m_nTypes == b.m_nTypes && a.m_nViewId == b.m_nViewId && a.m_nId == b.m_nId;
+		return a.m_nViewType == b.m_nViewType && a.m_nType == b.m_nType && a.m_nViewId == b.m_nViewId && a.m_nId == b.m_nId;
 	}
 };
 
@@ -220,7 +224,7 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 	if ( pEntry->m_hQuery == INVALID_OCCLUSION_QUERY_OBJECT_HANDLE )
 		return;
 
-	if ( pEntry->m_nIssuedFrame < 0 || pEntry->m_nIssuedFrame >= gpGlobals->framecount || pEntry->m_nIssuedFrame <= pEntry->m_nResultFrame )
+	if ( pEntry->m_nIssuedFrame < 0 || pEntry->m_nIssuedFrame >= gpGlobals->framecount || pEntry->m_nResultFrame >= pEntry->m_nIssuedFrame )
 		return;
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -242,6 +246,11 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 			pEntry->m_nVisibleFrames++;
 		}
 		pEntry->m_nHiddenFrames = 0;
+
+		if ( pEntry->m_nVisibleFrames > 0 )
+		{
+			pEntry->m_bVisible = true;
+		}
 	}
 	else
 	{

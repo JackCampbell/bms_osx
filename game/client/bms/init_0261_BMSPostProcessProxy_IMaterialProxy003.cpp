@@ -21,7 +21,11 @@ extern ConVar mat_geiger_noise_enable;
 // Layout stand-in for ClientModeBlackMesaNormal (TU 200, bms-ccl-hud) until that class exists
 struct ClientModeBlackMesaPostProcess_t
 {
+#ifdef _WIN32
+	byte	m_pad0[0x428];
+#else
 	byte	m_pad0[0x828];
+#endif
 	float	m_flNoiseStrength;
 	byte	m_pad1[0x30];
 	float	m_flNoiseLuminanceWeight;
@@ -77,22 +81,21 @@ bool CBMSPostProcessProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 					if ( bFound )
 					{
 						m_pNoiseLuminanceWeight = pMaterial->FindVar( "$NOISE_LUMINANCE_WEIGHT", &bFound, false );
-						return bFound;
 					}
 				}
 			}
 		}
 	}
 
-	return false;
+	return bFound;
 }
 
 IMaterial *CBMSPostProcessProxy::GetMaterial()
 {
-	if ( !m_pChromaticCubicDistortion )
-		return NULL;
+	if ( m_pChromaticCubicDistortion )
+		return m_pChromaticCubicDistortion->GetOwningMaterial();
 
-	return m_pChromaticCubicDistortion->GetOwningMaterial();
+	return NULL;
 }
 
 void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )

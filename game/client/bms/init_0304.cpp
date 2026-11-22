@@ -183,6 +183,7 @@ private:
 
 	void CreateTextPanels();
 	void CreateActivationPanels();
+	void Start();
 
 	CPanelAnimationVar( Color, m_cSuitColor, "SuitColor", "0 0 0 0" );
 	CPanelAnimationVar( Color, m_cNormalTextFGColor, "NormalTextFGColor", "Orange" );
@@ -239,9 +240,14 @@ void ScrollTextLabelLJ::OnThink()
 		}
 		else
 		{
+#ifdef _MSC_VER
+			m_szText[m_nCurChar] = *m_pCurChar++;
+			m_nCurChar++;
+#else
 			m_szText[m_nCurChar] = *m_pCurChar;
 			m_nCurChar++;
 			m_pCurChar++;
+#endif
 			SetText( m_szText );
 		}
 	}
@@ -440,6 +446,56 @@ void CLJHudBootUpSequence::CreateTextPanels()
 	pController->QueueAnimationCommand( this, "SuitColor", Color( 0, 0, 0, 0 ), 45.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 }
 
+#ifdef _MSC_VER
+__declspec(noinline)
+void CLJHudBootUpSequence::Start()
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer )
+		return;
+
+	g_pVGuiLocalize->AddFile( "resource/longjump_seq_%language%.txt", "GAME", true );
+
+	m_flStartTime = gpGlobals->curtime;
+	m_bStarted = true;
+	CreateTextPanels();
+	HudLongJumpBootUp();
+	pPlayer->EmitSound( "LongJump.Bootup.Text_On" );
+
+	KeyValues *pLayout = new KeyValues( "LongJumpSeqDataFile" );
+	if ( pLayout->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	{
+		KeyValues *pActivation = pLayout->FindKey( "CLongJumpSequenceActivation" );
+		if ( pActivation )
+		{
+			KeyValues *pPhases = pActivation->FindKey( "ActivationPhases" );
+			if ( pPhases )
+			{
+				m_pPhase = pPhases;
+				CreateActivationPanels();
+			}
+		}
+	}
+	pLayout->deleteThis();
+
+	m_bTextOffSoundPlayed = false;
+	m_bCompleteSoundPlayed = false;
+}
+
+void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
+{
+	if ( event->GetInt( "itemid" ) == 24 &&
+		!g_pGameRules->IsMultiplayer() &&
+		( !V_strcmp( engine->GetLevelName(), "maps/test_map_portal_light.bsp" ) || !V_strcmp( engine->GetLevelName(), "maps/bm_c3a2h.bsp" ) ) )
+	{
+		C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( engine->GetPlayerForUserID( event->GetInt( "userid" ) ) );
+		if ( pEntity && pEntity->IsPlayer() && pEntity == C_BasePlayer::GetLocalPlayer() )
+		{
+			Start();
+		}
+	}
+}
+#else
 void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 {
 	if ( event->GetInt( "itemid" ) != 24 )
@@ -486,6 +542,7 @@ void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 	m_bTextOffSoundPlayed = false;
 	m_bCompleteSoundPlayed = false;
 }
+#endif
 
 void CLJHudBootUpSequence::LevelShutdown()
 {

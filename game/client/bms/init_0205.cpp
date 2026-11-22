@@ -32,8 +32,6 @@ public:
 		vgui::ivgui()->AddTickSignal( GetVPanel() );
 	}
 
-	virtual ~C_BlackMesaRootPanel( void ) {}
-
 private:
 	CUtlVector< CPanelEffect * > m_Effects;
 };
