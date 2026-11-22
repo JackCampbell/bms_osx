@@ -1,0 +1,137 @@
+diff --git a/game/server/baseentity.cpp b/game/server/baseentity.cpp
+index 8d2d7ae80..6ca9430eb 100644
+--- a/game/server/baseentity.cpp
++++ b/game/server/baseentity.cpp
+@@ -3251,38 +3251,31 @@ int CBaseEntity::Restore( IRestore &restore )
+ }
+ 
+ 
+-FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
++static Vector ClampEntityPosition( const Vector &vecPosition )
+ {
++	Vector vecReasonable = vecPosition;
++	for ( int i = 0; i < 3; ++i )
+ 	{
+-		Vector vecOrigin = pEntity->GetAbsOrigin();
+-#line 3230
+-		for ( int i = 0; i < 3; ++i )
+-		{
+-			if ( !IsFinite( vecOrigin[i] ) )
+-				vecOrigin[i] = -( MAX_COORD_FLOAT - 0.0625f );
+-			else
+-				vecOrigin[i] = Max( Min( vecOrigin[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+-		}
+-		pEntity->SetAbsOrigin( vecOrigin );
++		if ( !IsFinite( vecReasonable[i] ) )
++			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
++		else
++			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
+ 	}
++	return vecReasonable;
++}
+ 
++static QAngle ClampEntityAngles( const QAngle &angles, int nMaxRevolutions, int nWarnRevolutions )
++{
++	QAngle angReasonable = angles;
++	float flMaxAngle = nWarnRevolutions * 360.0;
++	for ( int i = 0; i < 3; ++i )
+ 	{
+-		QAngle angAbs = pEntity->GetAbsAngles();
+-		for ( int i = 0; i < 3; ++i )
+-		{
+-			if ( !IsFinite( angAbs[i] ) )
+-			{
+-				angAbs[i] = 0.0f;
+-			}
+-			else if ( fabs( angAbs[i] ) > 345600.0f )
+-			{
+-				float flRemainder = fmodf( angAbs[i], 360.0f );
+-				int nTurns = Max( Min( (int)( angAbs[i] / 360.0f ), 768 ), -768 );
+-				angAbs[i] = flRemainder + nTurns * 360.0f;
+-			}
+-		}
+-		pEntity->SetAbsAngles( angAbs );
++		if ( !IsFinite( angReasonable[i] ) )
++			angReasonable[i] = 0.0f;
++		else if ( fabs( angReasonable[i] ) > flMaxAngle )
++			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+ 	}
++	return angReasonable;
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -3295,7 +3288,8 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
+ 	CalcAbsolutePosition();
+ 	CalcAbsoluteVelocity();
+ 
+-	ClampAbsOriginAndAngles( this );
++	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
++	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+ #line 3227
+ }
+ 
+@@ -3304,7 +3298,8 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
+ //-----------------------------------------------------------------------------
+ void CBaseEntity::OnRestore()
+ {
+-	ClampAbsOriginAndAngles( this );
++	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
++	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+ #line 3246
+ 
+ 	SimThink_EntityChanged( this );
+@@ -6192,14 +6187,7 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
+ 	//        handling things like +/-180 degrees properly. This should be revisited.
+ 	//QAngle angleNormalize( AngleNormalize( angles.x ), AngleNormalize( angles.y ), AngleNormalize( angles.z ) );
+ 
+-	QAngle angReasonable = angles;
+-	for ( int i = 0; i < 3; ++i )
+-	{
+-		if ( !IsFinite( angReasonable[i] ) )
+-			angReasonable[i] = 0.0f;
+-		else if ( fabs( angReasonable[i] ) > 345600.0f )
+-			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
+-	}
++	QAngle angReasonable = ClampEntityAngles( angles, 768, 960 );
+ #line 6190
+ 	// Safety check against NaN's or really huge numbers
+ 	if ( !IsEntityQAngleReasonable( angReasonable ) )
+diff --git a/game/shared/baseentity_shared.cpp b/game/shared/baseentity_shared.cpp
+index 6bf0ab644..cc0d9a013 100644
+--- a/game/shared/baseentity_shared.cpp
++++ b/game/shared/baseentity_shared.cpp
+@@ -1140,7 +1140,7 @@ int CheckEntityVelocity( Vector &v )
+ 	return -1;
+ }
+ 
+-static inline Vector GetReasonablePosition( const Vector &vecPosition )
++static Vector GetReasonablePosition( const Vector &vecPosition )
+ {
+ 	Vector vecReasonable = vecPosition;
+ 	for ( int i = 0; i < 3; ++i )
+@@ -1148,20 +1148,21 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
+ 		if ( !IsFinite( vecReasonable[i] ) )
+ 			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+ 		else
+-			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
++			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
+ 	}
+ 	return vecReasonable;
+ }
+ 
+-static inline QAngle GetReasonableAngles( const QAngle &angles )
++static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nWarnRevolutions = 960 )
+ {
+ 	QAngle angReasonable = angles;
++	float flMaxAngle = nWarnRevolutions * 360.0;
+ 	for ( int i = 0; i < 3; ++i )
+ 	{
+ 		if ( !IsFinite( angReasonable[i] ) )
+ 			angReasonable[i] = 0.0f;
+-		else if ( fabs( angReasonable[i] ) > 345600.0f )
+-			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
++		else if ( fabs( angReasonable[i] ) > flMaxAngle )
++			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+ 	}
+ 	return angReasonable;
+ }

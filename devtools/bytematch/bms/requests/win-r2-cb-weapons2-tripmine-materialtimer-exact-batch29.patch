@@ -1,0 +1,64 @@
+diff --git a/game/server/bms/grenade_tripmine.cpp b/game/server/bms/grenade_tripmine.cpp
+index e5d0c8a30..d26d05124 100644
+--- a/game/server/bms/grenade_tripmine.cpp
++++ b/game/server/bms/grenade_tripmine.cpp
+@@ -125,10 +125,8 @@ private:
+ 		if ( !m_hAttachedTo )
+ 			return true;
+ 
+-		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
+-			return true;
+-
+-		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
++		return ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f ||
++			   ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
+ 	}
+ 
+ 	Vector					m_vAttachedOrigin;
+@@ -237,23 +235,8 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
+ 
+ 	CTraceFilterTripMineTick filter( this, COLLISION_GROUP_NONE, GetThrower() );
+ 
+-	Vector vecOrigin, vecForward, vecRight, vecUp;
+-	matrix3x4_t matAttachment;
+-	int iAttachment = LookupAttachment( "beam" );
+-	if ( iAttachment >= 0 && GetAttachment( iAttachment, matAttachment ) )
+-	{
+-		MatrixGetColumn( matAttachment, 3, vecOrigin );
+-		MatrixVectors( matAttachment, &vecForward, &vecRight, &vecUp );
+-	}
+-	else
+-	{
+-		Msg( "Warning: Missing beam attachment on grenade_tripmine. Removing!!!!\n" );
+-		vecOrigin = GetAbsOrigin();
+-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
+-	}
+-
+ 	trace_t tr;
+-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
++	TraceBeam( tr, &filter, MAX_TRACE_LENGTH );
+ 
+ 	if ( tr.DidHitNonWorldEntity() )
+ 	{
+diff --git a/game/shared/bms/env_material_timer.cpp b/game/shared/bms/env_material_timer.cpp
+index acca7a648..2c5707d05 100644
+--- a/game/shared/bms/env_material_timer.cpp
++++ b/game/shared/bms/env_material_timer.cpp
+@@ -100,15 +100,8 @@ void CMaterialCountdown::CountdownFinish( void )
+ {
+ 	m_OnFinish.FireOutput( this, this );
+ 
+-	if ( !m_bStarted )
+-		return;
+-
+-	m_OnStop.FireOutput( this, this );
+-
+-	m_bStarted = false;
+-	m_flEndTime = 0.0f;
+-
+-	SetThink( NULL );
++	inputdata_t empty;
++	InputStop( empty );
+ }
+ 
+ void CMaterialCountdown::InputStop( inputdata_t &inputdata )
