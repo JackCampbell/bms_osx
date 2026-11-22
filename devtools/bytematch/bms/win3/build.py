@@ -35,12 +35,6 @@ REPO = M.REPO
 # Verified win-r3 request patches applied for the duration of a build.py run and reverted afterwards.
 # (All 7/7 Wave-10 overlays landed upstream via 7/7 Linux intakes and retired cleanly; Wave-11 overlays below.)
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r3-ccl-hud-wave11.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave11.patch",
-    "devtools/bytematch/bms/requests/win-r3-client-r2-wave11.patch",
-    "devtools/bytematch/bms/requests/win-r3-server-r2-wave11.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave11.patch",
-    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave11.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave12.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave12.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-wave12.patch",
