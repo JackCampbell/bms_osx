@@ -111,6 +111,20 @@ public:
 	}
 
 #ifndef CLIENT_DLL
+#ifdef _MSC_VER
+	void			SpawnHeadcrabGib( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			Vector vecForward, vecRight, vecUp;
+			pPlayer->GetVectors( &vecForward, &vecRight, &vecUp );
+
+			CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 4500.0f * 0.25f, 15.0f, false );
+		}
+	}
+#endif
+
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		if ( pEvent->Event() == EVENT_WEAPON_THROW )
@@ -130,6 +144,9 @@ public:
 				}
 			}
 
+#ifdef _MSC_VER
+			SpawnHeadcrabGib();
+#else
 			pPlayer = GetBlackMesaPlayer();
 			if ( pPlayer )
 			{
@@ -138,6 +155,7 @@ public:
 
 				CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 1125.0f, 15.0f, false );
 			}
+#endif
 		}
 
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );

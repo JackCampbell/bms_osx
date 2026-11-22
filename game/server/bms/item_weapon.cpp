@@ -242,12 +242,8 @@ public:
 		BaseClass::Precache();
 	}
 
-	virtual void Event_Killed( const CTakeDamageInfo &info )
+	void SpawnSnarks( void )
 	{
-		m_takedamage = DAMAGE_NO;
-
-		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
-
 		for ( int i = 0; i < sk_item_weapon_snark_hive_pickup.GetInt(); i++ )
 		{
 			Vector vecOffset;
@@ -268,6 +264,15 @@ public:
 
 			DispatchParticleEffect( "snark_hive_explode_trail", PATTACH_ABSORIGIN_FOLLOW, pSnark );
 		}
+	}
+
+	virtual void Event_Killed( const CTakeDamageInfo &info )
+	{
+		m_takedamage = DAMAGE_NO;
+
+		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
+
+		SpawnSnarks();
 
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !HasSpawnFlags( SF_NORESPAWN ) )
 		{
