@@ -1,0 +1,135 @@
+diff --git a/game/client/bms/c_BotAI.cpp b/game/client/bms/c_BotAI.cpp
+index cad4bbbd8..70050e32d 100644
+--- a/game/client/bms/c_BotAI.cpp
++++ b/game/client/bms/c_BotAI.cpp
+@@ -34,12 +34,13 @@ void C_BotAI::RecvProxy_SequenceStartTime( const CRecvProxyData *pData, void *pS
+ void C_BotAI::ResizeClientAnimatedOverlay( void *pStruct, int offsetToUtlVector, int len )
+ {
+ 	C_BotAI *pBot = (C_BotAI *)pStruct;
+-	pBot->m_clientAnimatedOverlay.SetCount( len );
++	CUtlVector< CBotAIAnimationLayer > &overlay = pBot->m_clientAnimatedOverlay;
++	overlay.SetCount( len );
+ 	pBot->SetNumAnimOverlays( len );
+ 
+-	for ( int i = 0; i < pBot->m_clientAnimatedOverlay.Count(); i++ )
++	for ( int i = 0; i < overlay.Count(); i++ )
+ 	{
+-		pBot->m_clientAnimatedOverlay[i].Bind( pBot, i );
++		overlay[i].Bind( pBot, i );
+ 	}
+ }
+ 
+@@ -117,13 +118,13 @@ void C_BotAI::UpdateMovementAnimation()
+ CStudioHdr *C_BotAI::OnNewModel()
+ {
+ 	CStudioHdr *pStudioHdr = BaseClass::OnNewModel();
+-	if ( !pStudioHdr )
++	if ( pStudioHdr )
+ 	{
+-		m_iMoveYawPoseParam = -1;
++		m_iMoveYawPoseParam = LookupAttachment( "move_yaw" );
+ 	}
+ 	else
+ 	{
+-		m_iMoveYawPoseParam = LookupAttachment( "move_yaw" );
++		m_iMoveYawPoseParam = -1;
+ 	}
+ 
+ 	return pStudioHdr;
+diff --git a/game/client/bms/init_0261_BMSPostProcessProxy_IMaterialProxy003.cpp b/game/client/bms/init_0261_BMSPostProcessProxy_IMaterialProxy003.cpp
+index 971bc42b5..e2963b52b 100644
+--- a/game/client/bms/init_0261_BMSPostProcessProxy_IMaterialProxy003.cpp
++++ b/game/client/bms/init_0261_BMSPostProcessProxy_IMaterialProxy003.cpp
+@@ -92,10 +92,10 @@ bool CBMSPostProcessProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+ 
+ IMaterial *CBMSPostProcessProxy::GetMaterial()
+ {
+-	if ( !m_pChromaticCubicDistortion )
+-		return NULL;
++	if ( m_pChromaticCubicDistortion )
++		return m_pChromaticCubicDistortion->GetOwningMaterial();
+ 
+-	return m_pChromaticCubicDistortion->GetOwningMaterial();
++	return NULL;
+ }
+ 
+ void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )
+diff --git a/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp b/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
+index f43fb03d3..fd959db8f 100644
+--- a/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
++++ b/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
+@@ -68,7 +68,7 @@ struct OcclusionKeyEqual
+ {
+ 	bool operator()( const OcclusionKey_t &a, const OcclusionKey_t &b ) const
+ 	{
+-		return a.m_nTypes == b.m_nTypes && a.m_nViewId == b.m_nViewId && a.m_nId == b.m_nId;
++		return a.m_nViewType == b.m_nViewType && a.m_nType == b.m_nType && a.m_nViewId == b.m_nViewId && a.m_nId == b.m_nId;
+ 	}
+ };
+ 
+diff --git a/game/client/bms/init_0289_chooseteam.cpp b/game/client/bms/init_0289_chooseteam.cpp
+index 589e928c6..6ee94150e 100644
+--- a/game/client/bms/init_0289_chooseteam.cpp
++++ b/game/client/bms/init_0289_chooseteam.cpp
+@@ -64,7 +64,11 @@ void CBlackMesaTeamMenu::OnKeyCodePressed( KeyCode code )
+ 	}
+ }
+ 
++#ifdef _MSC_VER
++static FORCEINLINE void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
++#else
+ static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
++#endif
+ {
+ 	CBlackMesaLoadFadePanel *pPanel = static_cast< CBlackMesaLoadFadePanel * >( gViewPortInterface->FindPanelByName( pszPanel ) );
+ 	if ( !pPanel )
+@@ -75,7 +79,11 @@ static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
+ 	gViewPortInterface->ShowPanel( pszPanel, true );
+ }
+ 
++#ifdef _MSC_VER
++static FORCEINLINE void ShowTeamMenu( bool bShowLoading )
++#else
+ static void ShowTeamMenu( bool bShowLoading )
++#endif
+ {
+ 	if ( !ProxyUI_IsOldGameUI() )
+ 	{
+diff --git a/game/client/bms/init_0295.cpp b/game/client/bms/init_0295.cpp
+index c28be5704..86e0fdb5f 100644
+--- a/game/client/bms/init_0295.cpp
++++ b/game/client/bms/init_0295.cpp
+@@ -117,7 +117,11 @@ public:
+ 		return true;
+ 	}
+ 
++#ifdef _MSC_VER
++	FORCEINLINE void MsgFunc_TakeDamage( bf_read &msg )
++#else
+ 	void MsgFunc_TakeDamage( bf_read &msg )
++#endif
+ 	{
+ 		ShowDamageTypes( msg.ReadLong() );
+ 	}
+@@ -156,15 +160,18 @@ DECLARE_HUD_MESSAGE( CHudDamageType, TakeDamage );
+ 
+ static void __MsgFunc_CHudDamageType_TakeArmor( bf_read &msg )
+ {
+-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/item_battery", "TakeArmor" );
++	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );
++	pElement->ShowIcon( "vgui/hud/item_battery", "TakeArmor" );
+ }
+ 
+ static void __MsgFunc_CHudDamageType_TakeHealth( bf_read &msg )
+ {
+-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/hud_health", "TakeHealth" );
++	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );
++	pElement->ShowIcon( "vgui/hud/hud_health", "TakeHealth" );
+ }
+ 
+ static void __MsgFunc_CHudDamageType_TakeRadiationAmmo( bf_read &msg )
+ {
+-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/damage_radiation", "TakeRadiationAmmo" );
++	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );
++	pElement->ShowIcon( "vgui/hud/damage_radiation", "TakeRadiationAmmo" );
+ }

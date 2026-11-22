@@ -41,6 +41,12 @@ OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r3-server-r2-wave11.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave11.patch",
     "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave11.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave12.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave12.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-wave12.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-hud-wave12.patch",
+    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave12.patch",
+    "devtools/bytematch/bms/requests/win-r3-client-r2-wave12.patch",
 ]
 
 
