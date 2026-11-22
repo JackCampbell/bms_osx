@@ -119,7 +119,7 @@ int C_NewXogGlobal::GetXogParams( NewXogParams_t *pParams )
 	if ( !m_bEnabled )
 		return -1;
 
-	pParams->m_nType = MIN( m_iXogType, XOG_TYPE_SKYONLY );
+	pParams->m_nType = ( m_iXogType > XOG_TYPE_GLOBAL_HEIGHT ) ? XOG_TYPE_SKYONLY : m_iXogType;
 
 	if ( m_bSceneBoundsReady )
 	{
@@ -169,10 +169,18 @@ int C_NewXogGlobal::GetXogParams( NewXogParams_t *pParams )
 	pParams->m_vHeightParams.y = m_htZEnd;
 	pParams->m_vHeightParams.z = m_htZColStart;
 	pParams->m_vHeightParams.w = m_htZColEnd;
-	pParams->m_vNoise1Speed.AsVector3D() = m_noise1ScrollSpeed;
-	pParams->m_vNoise1Tiling.AsVector3D() = m_noise1Tiling;
-	pParams->m_vNoise2Speed.AsVector3D() = m_noise2ScrollSpeed;
-	pParams->m_vNoise2Tiling.AsVector3D() = m_noise2Tiling;
+	pParams->m_vNoise1Speed.x = m_noise1ScrollSpeed.x;
+	pParams->m_vNoise1Speed.y = m_noise1ScrollSpeed.y;
+	pParams->m_vNoise1Speed.z = m_noise1ScrollSpeed.z;
+	pParams->m_vNoise1Tiling.x = m_noise1Tiling.x;
+	pParams->m_vNoise1Tiling.y = m_noise1Tiling.y;
+	pParams->m_vNoise1Tiling.z = m_noise1Tiling.z;
+	pParams->m_vNoise2Speed.x = m_noise2ScrollSpeed.x;
+	pParams->m_vNoise2Speed.y = m_noise2ScrollSpeed.y;
+	pParams->m_vNoise2Speed.z = m_noise2ScrollSpeed.z;
+	pParams->m_vNoise2Tiling.x = m_noise2Tiling.x;
+	pParams->m_vNoise2Tiling.y = m_noise2Tiling.y;
+	pParams->m_vNoise2Tiling.z = m_noise2Tiling.z;
 	pParams->m_vNoise1Speed.w = fabs( m_noiseContrast );
 	pParams->m_vNoise1Tiling.w = m_noiseMultiplier;
 

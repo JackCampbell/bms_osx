@@ -1889,7 +1889,7 @@ void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
 		}
 		pLight->m_bHasCookie = false;
 	}
-	else if ( nr_shadow_quality.GetInt() < 3 )
+	else if ( nr_shadow_quality.GetInt() <= 2 )
 	{
 		pLight->m_bHasCookie = nr_shadow_quality.GetInt() > 1 ? pLight->m_bHasCookie : false;
 		for ( int i = 0; i < 6; i++ )
@@ -1907,39 +1907,40 @@ void CNewRenderer::AddPointLight( newLightPoint_t *pLight )
 
 	for ( int i = 0; i < 6; i++ )
 	{
+		pLight->m_Faces[i].m_pPointLight = pLight;
 		newLightShadowFace_t &face = pLight->m_Faces[i];
-		face.m_pPointLight = pLight;
-		if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIONARY )
+		switch ( face.m_nShadowType )
 		{
-			face.m_bState[0] = true;
-		stationary_tail:
+		case NEWLIGHT_SHADOW_STATIC:
+			face.m_bState[0] = false;
 			face.m_bState[1] = true;
 			face.m_bState[2] = false;
 			face.m_bState[3] = true;
 			face.m_bState[4] = false;
-		}
-		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_DYNAMIC )
-		{
+			break;
+		case NEWLIGHT_SHADOW_STATIONARY:
+			face.m_bState[0] = true;
+			face.m_bState[1] = true;
+			face.m_bState[2] = false;
+			face.m_bState[3] = true;
+			face.m_bState[4] = false;
+			break;
+		case NEWLIGHT_SHADOW_DYNAMIC:
 			face.m_bState[0] = false;
 			face.m_bState[1] = true;
 			face.m_bState[2] = false;
 			face.m_bState[3] = true;
 			face.m_bState[4] = true;
-		}
-		else if ( face.m_nShadowType == NEWLIGHT_SHADOW_STATIC )
-		{
-			face.m_bState[0] = false;
-			goto stationary_tail;
-		}
-		else
-		{
+			break;
+		default:
 			face.m_bState[0] = false;
 			face.m_bState[1] = false;
 			face.m_bState[2] = false;
 			face.m_bState[3] = false;
 			face.m_bState[4] = false;
+			break;
 		}
-}
+	}
 
 	int nShadowedFaces = 0;
 	for ( int i = 0; i < 6; i++ )
@@ -4062,8 +4063,7 @@ static void gb_point_spawn100( const CCommand &args )
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Vector vecOrigin;
-	VectorCopy( pPlayer->GetAbsOrigin(), vecOrigin );
+	Vector vecOrigin = pPlayer->GetAbsOrigin();
 	QAngle angles = pPlayer->GetAbsAngles();
 	if ( gb_point_spawn100_mode_xfire.GetBool() )
 	{
@@ -4073,7 +4073,7 @@ static void gb_point_spawn100( const CCommand &args )
 
 	VMatrix mat = SetupMatrixAngles( angles );
 	Vector vecForward = mat.GetForward().Normalized();
-	Vector vecLeft = mat.GetLeft().Normalized();
+	Vector vecRight = -mat.GetLeft().Normalized();
 
 	int nIdx = 0;
 	for ( int i = 0; i < 10; i++ )
@@ -4086,17 +4086,16 @@ static void gb_point_spawn100( const CCommand &args )
 				continue;
 
 			s_pSpawnedLights[nIdx]->m_bActive = true;
-			s_pSpawnedLights[nIdx]->m_vecOrigin = vecOrigin + vecForward * 100.0f * i + -vecLeft * 100.0f * j;
+			s_pSpawnedLights[nIdx]->m_vecOrigin = vecOrigin + vecForward * 100.0f * i + vecRight * 100.0f * j;
 			s_pSpawnedLights[nIdx]->m_flRange = random->RandomFloat( 100.0f, 500.0f );
 			s_pSpawnedLights[nIdx]->m_vecColor = Vector( random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ), random->RandomFloat( 0.0f, 1.0f ) );
 			s_pSpawnedLights[nIdx]->m_flMaxDist = random->RandomFloat( 200.0f, 6000.0f );
 			s_pSpawnedLights[nIdx]->m_nUnknown34[1] = 2;
 			s_pSpawnedLights[nIdx]->m_bHasCookie = false;
-			float flRange = s_pSpawnedLights[nIdx]->m_flRange;
-			s_pSpawnedLights[nIdx]->m_vecUnknown498 = s_pSpawnedLights[nIdx]->m_vecOrigin - Vector( flRange, flRange, flRange );
-			s_pSpawnedLights[nIdx]->m_vecUnknown4a4 = s_pSpawnedLights[nIdx]->m_vecOrigin + Vector( flRange, flRange, flRange );
+			s_pSpawnedLights[nIdx]->m_vecUnknown498 = Vector( -s_pSpawnedLights[nIdx]->m_flRange, -s_pSpawnedLights[nIdx]->m_flRange, -s_pSpawnedLights[nIdx]->m_flRange ) + s_pSpawnedLights[nIdx]->m_vecOrigin;
+			s_pSpawnedLights[nIdx]->m_vecUnknown4a4 = s_pSpawnedLights[nIdx]->m_vecOrigin + Vector( s_pSpawnedLights[nIdx]->m_flRange, s_pSpawnedLights[nIdx]->m_flRange, s_pSpawnedLights[nIdx]->m_flRange );
 
-			if ( nIdx == 0 )
+			if ( nIdx < 1 )
 			{
 				for ( int f = 0; f < 6; f++ )
 				{
@@ -4160,8 +4159,7 @@ static void gb_point_spawn1002( const CCommand &args )
 	}
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	Vector vecOrigin;
-	VectorCopy( pPlayer->GetAbsOrigin(), vecOrigin );
+	Vector vecOrigin = pPlayer->GetAbsOrigin();
 	QAngle angles = pPlayer->GetAbsAngles();
 	if ( gb_point_spawn100_mode_xfire.GetBool() )
 	{
@@ -4190,9 +4188,8 @@ static void gb_point_spawn1002( const CCommand &args )
 			s_pSpawnedLights2[nIdx]->m_flMaxDist = random->RandomFloat( 200.0f, 8000.0f );
 			s_pSpawnedLights2[nIdx]->m_nUnknown34[1] = 2;
 			s_pSpawnedLights2[nIdx]->m_bHasCookie = false;
-			float flRange = s_pSpawnedLights2[nIdx]->m_flRange;
-			s_pSpawnedLights2[nIdx]->m_vecUnknown498 = s_pSpawnedLights2[nIdx]->m_vecOrigin - Vector( flRange, flRange, flRange );
-			s_pSpawnedLights2[nIdx]->m_vecUnknown4a4 = s_pSpawnedLights2[nIdx]->m_vecOrigin + Vector( flRange, flRange, flRange );
+			s_pSpawnedLights2[nIdx]->m_vecUnknown498 = s_pSpawnedLights2[nIdx]->m_vecOrigin + Vector( -s_pSpawnedLights2[nIdx]->m_flRange, -s_pSpawnedLights2[nIdx]->m_flRange, -s_pSpawnedLights2[nIdx]->m_flRange );
+			s_pSpawnedLights2[nIdx]->m_vecUnknown4a4 = s_pSpawnedLights2[nIdx]->m_vecOrigin + Vector( s_pSpawnedLights2[nIdx]->m_flRange, s_pSpawnedLights2[nIdx]->m_flRange, s_pSpawnedLights2[nIdx]->m_flRange );
 			g_NewRenderer.AddCodeLight( s_pSpawnedLights2[nIdx] );
 		}
 	}
