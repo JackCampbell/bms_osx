@@ -1138,6 +1138,34 @@ void CPrediction::SetIdealPitch ( C_BasePlayer *player, const Vector& origin, co
 	
 	dir = 0;
 	steps = 0;
+#ifdef _MSC_VER
+	Split_t &split = m_Split;
+	j = 1;
+	if ( j < i )
+	{
+		for ( ; j < i; j++ )
+		{
+			step = floor_height[j] - floor_height[j-1];
+			if (step > -ON_EPSILON && step < ON_EPSILON)
+				continue;
+
+			if (dir && ( step-dir > ON_EPSILON || step-dir < -ON_EPSILON ) )
+				return;		// mixed changes
+
+			steps++;
+			dir = step;
+		}
+	
+		if ( dir )
+		{
+			if ( steps < 2 )
+				return;
+			split.m_flIdealPitch = -dir * cl_idealpitchscale.GetFloat();
+			return;
+		}
+	}
+	split.m_flIdealPitch = 0;
+#else
 	for (j=1 ; j<i ; j++)
 	{
 		step = floor_height[j] - floor_height[j-1];
@@ -1161,6 +1189,7 @@ void CPrediction::SetIdealPitch ( C_BasePlayer *player, const Vector& origin, co
 	if (steps < 2)
 		return;
 	split.m_flIdealPitch = -dir * cl_idealpitchscale.GetFloat();
+#endif
 #endif
 }
 
