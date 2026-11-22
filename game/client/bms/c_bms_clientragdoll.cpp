@@ -125,35 +125,35 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
 
 	ragdoll_t *pRagdollT = m_pRagdoll->GetRagdoll();
 	IPhysicsObject *pRoot = pRagdollT->list[0].pObject;
-	if ( !pRoot )
+	if ( pRoot )
 	{
-		DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
-		ClientEntityList().AddToDeleteList( this );
+		Vector vecPosition;
+		pRoot->GetPosition( &vecPosition, NULL );
+
+		Vector vecReasonable = ClampVectorCoords( vecPosition );
+
+		if ( vecPosition != vecReasonable )
+		{
+			DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n",
+				__FUNCTION__, vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRoot->GetName() );
+			ClientEntityList().AddToDeleteList( this );
+			return;
+		}
+
+		BaseClass::OnRestore();
+
+		if ( GetSequence() == -1 )
+		{
+			int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
+			if ( iSequence == -1 )
+				iSequence = 0;
+			BaseClass::SetSequence( iSequence );
+		}
 		return;
 	}
 
-	Vector vecPosition;
-	pRoot->GetPosition( &vecPosition, NULL );
-
-	Vector vecReasonable = ClampVectorCoords( vecPosition );
-
-	if ( vecReasonable != vecPosition )
-	{
-		DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n",
-			__FUNCTION__, vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRoot->GetName() );
-		ClientEntityList().AddToDeleteList( this );
-		return;
-	}
-
-	BaseClass::OnRestore();
-
-	if ( GetSequence() == -1 )
-	{
-		int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
-		if ( iSequence == -1 )
-			iSequence = 0;
-		SetSequence( iSequence );
-	}
+	DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
+	ClientEntityList().AddToDeleteList( this );
 }
 
 CStudioHdr *C_BlackMesaClientRagdoll::OnNewModel( void )

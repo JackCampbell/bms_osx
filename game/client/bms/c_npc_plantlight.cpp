@@ -96,15 +96,27 @@ void C_NPC_PlantLight::OnDataChanged( DataUpdateType_t updateType )
 
 int C_NPC_PlantLight::DrawModel( int flags )
 {
+#ifdef _MSC_VER
+	if ( BaseClass::DrawModel( flags ) && m_lifeState == LIFE_ALIVE && IsBoneAccessAllowed() )
+#else
 	if ( BaseClass::DrawModel( flags ) && IsAlive() && IsBoneAccessAllowed() )
+#endif
 	{
 		Vector vecLight;
+#ifdef _MSC_VER
+		C_BaseAnimating::GetAttachment( C_BaseAnimating::LookupAttachment( "light" ), vecLight );
+#else
 		GetAttachment( LookupAttachment( "light" ), vecLight );
+#endif
 
 		if ( m_pLight )
 		{
+#ifdef _MSC_VER
+			CodeLightSetOrigin( m_pLight, vecLight + RandomVector( 4.0f, 4.0f ) );
+#else
 			Vector vecJitter( rand() % 1, rand() % 1, rand() % 1 );
 			CodeLightSetOrigin( m_pLight, vecLight + vecJitter + Vector( 4, 4, 4 ) );
+#endif
 			m_pLight->m_flMaxDist = m_intensityCurrent;
 		}
 
@@ -117,7 +129,7 @@ int C_NPC_PlantLight::DrawModel( int flags )
 			color.r = m_LightColor.r();
 			color.g = m_LightColor.g();
 			color.b = m_LightColor.b();
-			color.a = (int)RemapVal( m_intensityCurrent, 0.0f, m_intensityTargeted, 0.0f, 255.0f );
+			color.a = RemapVal( m_intensityCurrent, 0.0f, m_intensityTargeted, 0.0f, 255.0f );
 			DrawSprite( vecLight, m_flGlowScale * 64.0f, m_flGlowScale * 64.0f, color );
 		}
 	}
