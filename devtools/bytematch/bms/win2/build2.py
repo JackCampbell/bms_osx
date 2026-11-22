@@ -96,8 +96,14 @@ OUTPUT_OVERRIDE = {
 }
 
 # Extra project libraries missing from a VPC on Windows (e.g. matsys_controls uses CDmxElement)
+_HAS_SERVER_VGUI = (
+    os.path.exists(os.path.join(REPO, "game/server/vgui_gamedll_int.cpp"))
+    and os.path.exists(os.path.join(REPO, "game/server/bms/bms_nav_ui.cpp"))
+)
+
 EXTRA_PROJ_LIBS = {
     "gameui": ["dmxloader"],
+    "server_bms": ["vgui_controls"] if _HAS_SERVER_VGUI else [],
 }
 EXTRA_PREBUILT_LIBS = {
     "vvis_dll": ["lib/public/libz.lib"],
@@ -115,7 +121,16 @@ EXTRA_SOURCES = {
     "server_bms": [
         {"path": "game/server/h_export.cpp", "lang": "c++", "pch": None},
         {"path": "public/haptics/haptic_utils.cpp", "lang": "c++", "pch": None},
-    ],
+    ] + ([
+        {"path": "public/vgui_controls/vgui_controls.cpp", "lang": "c++", "pch": None},
+        {"path": "game/server/vgui_gamedll_int.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/server/bms/bms_nav_ui.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/server/NavUI/NavUI.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/server/NavUI/NavMenu.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/server/NavUI/SelectionTool.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/server/NavUI/MeshTool.cpp", "lang": "c++", "pch": "use"},
+        {"path": "game/server/NavUI/AttributeTool.cpp", "lang": "c++", "pch": "use"},
+    ] if _HAS_SERVER_VGUI else []),
     "client_bms": [
         {"path": "devtools/bytematch/bms/win2/client_standins_win.cpp", "lang": "c++", "pch": "use"},
     ],
@@ -156,7 +171,7 @@ EXTRA_PROJ_DEFINES = {
     "gameui": ["NO_X360_XDK"],
     "vguimatsurface": ["NO_X360_XDK"],
     "client_bms": ["NO_X360_XDK"],
-    "server_bms": ["NO_X360_XDK"],
+    "server_bms": ["NO_X360_XDK", "SERVER_USES_VGUI"] if _HAS_SERVER_VGUI else ["NO_X360_XDK"],
     "dedicated": ["NO_X360_XDK"],
     "replay": ["NO_X360_XDK"],
     "bsppack": ["NO_X360_XDK"],

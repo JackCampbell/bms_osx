@@ -1,0 +1,198 @@
+diff --git a/game/server/NavUI/NavUI.cpp b/game/server/NavUI/NavUI.cpp
+index ce93f1200..6712cd8ef 100644
+--- a/game/server/NavUI/NavUI.cpp
++++ b/game/server/NavUI/NavUI.cpp
+@@ -493,6 +493,7 @@ void CNavUIBasePanel::OnTick( void )
+ 			{
+ 				SetAlpha( 255 );
+ 				SetMouseInputEnabled( true );
++				Activate();
+ 
+ 				if ( !m_selectionPanel )
+ 				{
+@@ -864,6 +865,9 @@ void GetNavUIEditVectors( Vector *pos, Vector *forward )
+ //--------------------------------------------------------------------------------------------------------
+ void NavUICommand( void )
+ {
++	if ( !CommandLine()->CheckParm( "-tools" ) )
++		return;
++
+ 	if ( engine->IsDedicatedServer() )
+ 		return;
+ 
+diff --git a/game/server/gameinterface.cpp b/game/server/gameinterface.cpp
+index 04d4d64e2..b5fa262f4 100644
+--- a/game/server/gameinterface.cpp
++++ b/game/server/gameinterface.cpp
+@@ -73,6 +73,10 @@
+ #include "engine/iserverplugin.h"
+ #ifdef _WIN32
+ #include "ienginevgui.h"
++#ifdef SERVER_USES_VGUI
++#include "vgui_gamedll_int.h"
++#include "IGameUIFuncs.h"
++#endif
+ #endif
+ #include "ragdoll_shared.h"
+ #include "toolframework/iserverenginetools.h"
+@@ -185,6 +189,10 @@ IVDebugOverlay * debugoverlay = NULL;
+ ISoundEmitterSystemBase *soundemitterbase = NULL;
+ IServerPluginHelpers *serverpluginhelpers = NULL;
+ IServerEngineTools *serverenginetools = NULL;
++#ifdef SERVER_USES_VGUI
++IEngineVGui *enginevgui = NULL;
++IGameUIFuncs *gameuifuncs = NULL;
++#endif
+ ISceneFileCache *scenefilecache = NULL;
+ IXboxSystem *xboxsystem = NULL;	// Xbox 360 only
+ IMatchmaking *matchmaking = NULL;	// Xbox 360 only
+@@ -808,6 +816,18 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
+ #endif
+ 	}
+ 
++#ifdef SERVER_USES_VGUI
++	if ( !engine->IsDedicatedServer() )
++	{
++		if ( ( enginevgui = (IEngineVGui *)appSystemFactory( VENGINE_VGUI_VERSION, NULL ) ) == NULL )
++			return false;
++#ifdef _WIN32
++		serverenginetools = ( IServerEngineTools * )appSystemFactory( VSERVERENGINETOOLS_INTERFACE_VERSION, NULL );
++#endif
++		gameuifuncs = ( IGameUIFuncs * )appSystemFactory( VENGINE_GAMEUIFUNCS_VERSION, NULL );
++	}
++#endif
++
+ 	// Yes, both the client and game .dlls will try to Connect, the soundemittersystem.dll will handle this gracefully
+ 	if ( !soundemitterbase->Connect( appSystemFactory ) )
+ 		return false;
+@@ -879,6 +899,14 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
+ 
+ 	IGameSystem::Add( BlackMesaHeatMapSystem() );
+ 
++#ifdef SERVER_USES_VGUI
++	if ( enginevgui )
++	{
++		if ( !VGui_Init( appSystemFactory ) )
++			return false;
++	}
++#endif
++
+ 	CSessionManagerHandler::CreateSingleton();
+ 
+ 	// load Mod specific game events ( MUST be before InitAllSystems() so it can pickup the mod specific events)
+@@ -958,6 +986,13 @@ void CServerGameDLL::DLLShutdown( void )
+ 
+ 	IGameSystem::ShutdownAllSystems();
+ 
++#ifdef SERVER_USES_VGUI
++	if ( enginevgui )
++	{
++		VGui_Shutdown();
++	}
++#endif
++
+ 	CSessionManagerHandler::DestorySingleton();
+ 
+ #ifdef CSTRIKE_DLL // BOTPORT: TODO: move these ifdefs out
+diff --git a/game/server/nav_edit.cpp b/game/server/nav_edit.cpp
+index 9efefc251..289d3ed8e 100644
+--- a/game/server/nav_edit.cpp
++++ b/game/server/nav_edit.cpp
+@@ -172,7 +172,7 @@ void CNavMesh::GetEditVectors( Vector *pos, Vector *forward )
+ 	*pos = player->EyePosition();
+ 
+ #ifdef SERVER_USES_VGUI
+-//	GetNavUIEditVectors( pos, forward );
++	GetNavUIEditVectors( pos, forward );
+ #endif // SERVER_USES_VGUI
+ }
+ 
+diff --git a/game/server/vgui_gamedll_int.cpp b/game/server/vgui_gamedll_int.cpp
+new file mode 100644
+index 000000000..829327252
+--- /dev/null
++++ b/game/server/vgui_gamedll_int.cpp
+@@ -0,0 +1,48 @@
++//========= Copyright Valve Corporation, All rights reserved. ============//
++//
++// Purpose: Server-side VGUI initialization for NavUI tools (SERVER_USES_VGUI).
++//
++//=============================================================================//
++
++#include "cbase.h"
++
++#ifdef SERVER_USES_VGUI
++
++#include "vgui_gamedll_int.h"
++#include "ienginevgui.h"
++#include <vgui/IVGui.h>
++#include <vgui_controls/Controls.h>
++#include <vgui_controls/Panel.h>
++
++// memdbgon must be the last include file in a .cpp file!!!
++#include "tier0/memdbgon.h"
++
++void ShowGameDLLPanel( vgui::Panel *pPanel )
++{
++	vgui::VPANEL root = enginevgui->GetPanel( PANEL_GAMEDLL );
++	pPanel->SetParent( root );
++	pPanel->SetVisible( true );
++	pPanel->SetEnabled( true );
++	pPanel->MoveToFront();
++	pPanel->InvalidateLayout();
++}
++
++bool CanShowGameDLLPanel( void )
++{
++	return enginevgui->GetPanel( PANEL_GAMEDLL ) != NULL;
++}
++
++void VGui_Shutdown( void )
++{
++	vgui::ivgui()->RunFrame();
++}
++
++bool VGui_Init( CreateInterfaceFn appSystemFactory )
++{
++	if ( !vgui::VGui_InitInterfacesList( "GAMEDLL", &appSystemFactory, 1 ) )
++		return false;
++
++	return true;
++}
++
++#endif // SERVER_USES_VGUI
+diff --git a/game/server/vgui_gamedll_int.h b/game/server/vgui_gamedll_int.h
+new file mode 100644
+index 000000000..24b43c428
+--- /dev/null
++++ b/game/server/vgui_gamedll_int.h
+@@ -0,0 +1,29 @@
++//========= Copyright Valve Corporation, All rights reserved. ============//
++//
++// Purpose: Server-side VGUI initialization for NavUI tools (SERVER_USES_VGUI).
++//
++//=============================================================================//
++
++#ifndef VGUI_GAMEDLL_INT_H
++#define VGUI_GAMEDLL_INT_H
++#ifdef _WIN32
++#pragma once
++#endif
++
++#ifdef SERVER_USES_VGUI
++
++#include "interface.h"
++
++namespace vgui
++{
++	class Panel;
++}
++
++bool VGui_Init( CreateInterfaceFn appSystemFactory );
++void VGui_Shutdown( void );
++void ShowGameDLLPanel( vgui::Panel *pPanel );
++bool CanShowGameDLLPanel( void );
++
++#endif // SERVER_USES_VGUI
++
++#endif // VGUI_GAMEDLL_INT_H
