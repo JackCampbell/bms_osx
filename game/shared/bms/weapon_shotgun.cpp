@@ -89,9 +89,9 @@ public:
 		const Vector &vecSpread = GetBulletSpread( mode );
 #ifdef _MSC_VER
 		float flSpreadX = vecSpread.x;
-		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
 		float flSpreadY = vecSpread.y;
-		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+		int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
 		int iRadius = MIN( iSpreadX, iSpreadY );
 		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 32 );
 #else

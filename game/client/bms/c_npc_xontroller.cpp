@@ -144,11 +144,19 @@ void C_NPC_Xontroller::OnDataChanged( DataUpdateType_t updateType )
 	BaseClass::OnDataChanged( updateType );
 
 	float flCurTime = gpGlobals->curtime;
+#ifdef _MSC_VER
+	if ( m_bIsGlowing != m_bWasGlowing )
+	{
+		m_bWasGlowing = m_bIsGlowing;
+		m_flGlowChangeTime = flCurTime;
+	}
+#else
 	if ( m_bWasGlowing != m_bIsGlowing )
 	{
 		m_flGlowChangeTime = flCurTime;
 		m_bWasGlowing = m_bIsGlowing;
 	}
+#endif
 
 	if ( !m_pLight )
 	{

@@ -35,32 +35,115 @@ struct StartupScreenLine_t
 };
 
 //-----------------------------------------------------------------------------
+// Purpose: Anchor factors (0.0, 0.5, 1.0) from layer anchor string
+//-----------------------------------------------------------------------------
+static void GetLayerAnchor( KeyValues *pLayer, float *pAnchorX, float *pAnchorY )
+{
+	const char *pszAnchor = pLayer->GetString( "anchor", "topleft" );
+
+	*pAnchorX = V_stristr( pszAnchor, "left" ) ? 0.0f : ( V_stristr( pszAnchor, "right" ) ? 1.0f : 0.5f );
+	*pAnchorY = V_stristr( pszAnchor, "top" ) ? 0.0f : ( V_stristr( pszAnchor, "bottom" ) ? 1.0f : 0.5f );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Color of a layer
+//-----------------------------------------------------------------------------
+static Color GetLayerColor( KeyValues *pLayer )
+{
+	int r = 255, g = 255, b = 255, a = 255;
+	sscanf( pLayer->GetString( "color", "255 255 255 255" ), "%d %d %d %d", &r, &g, &b, &a );
+	return Color( r, g, b, a );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Creates a font for a text layer
+//-----------------------------------------------------------------------------
+static vgui::HFont CreateLayerFont( KeyValues *pLayer, float flScale )
+{
+	const char *pszFont = pLayer->GetString( "font", "" );
+	const char *pszFontFile = pLayer->GetString( "fontfile", "" );
+	if ( pszFontFile[0] && !g_pMatSystemSurface->AddCustomFontFile( pszFont, pszFontFile ) )
+	{
+		Warning( "%s: could not add font file %s\n", STARTUP_SCREEN_FILE, pszFontFile );
+	}
+
+	int nTall = Max( 1, RoundFloatToInt( pLayer->GetFloat( "tall", 18.0f ) * flScale ) );
+	vgui::HFont hFont = g_pMatSystemSurface->CreateFont();
+	g_pMatSystemSurface->SetFontGlyphSet( hFont, pszFont, nTall, pLayer->GetInt( "weight", 0 ), 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
+	return hFont;
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: Position of a layer from its anchor and its x/y offsets
 //-----------------------------------------------------------------------------
 static void GetLayerPosition( KeyValues *pLayer, int nScreenWide, int nScreenTall, float flScale, int nWide, int nTall, int *pX, int *pY )
 {
-	const char *pszAnchor = pLayer->GetString( "anchor", "topleft" );
+	float flAnchorX, flAnchorY;
+	GetLayerAnchor( pLayer, &flAnchorX, &flAnchorY );
 
-	float flX = 0.0f;
-	if ( !V_stristr( pszAnchor, "left" ) )
+	*pX = RoundFloatToInt( pLayer->GetFloat( "x" ) * flScale + ( nScreenWide - nWide ) * flAnchorX );
+	*pY = RoundFloatToInt( pLayer->GetFloat( "y" ) * flScale + ( nScreenTall - nTall ) * flAnchorY );
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Measures width of a substring in pixels
+//-----------------------------------------------------------------------------
+static int MeasureTextWidth( vgui::HFont hFont, const wchar_t *pText, int nLength )
+{
+	wchar_t szLine[4096];
+	V_wcsncpy( szLine, pText, ( nLength + 1 ) * sizeof( wchar_t ) );
+	int nLineWide, nLineTall;
+	g_pMatSystemSurface->GetTextSize( hFont, szLine, nLineWide, nLineTall );
+	return nLineWide;
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Word-wraps text into lines and measures each line width
+//-----------------------------------------------------------------------------
+static int WrapText( vgui::HFont hFont, const wchar_t *pszText, int nWrap, StartupScreenLine_t *pLines, int nMaxLines )
+{
+	int nLines = 0;
+	int nLineStart = 0;
+	int nLastSpace = -1;
+	for ( int i = 0; nLines < nMaxLines; i++ )
 	{
-		if ( V_stristr( pszAnchor, "right" ) )
-			flX = nScreenWide - nWide;
-		else
-			flX = ( nScreenWide - nWide ) * 0.5f;
+		wchar_t ch = pszText[i];
+		if ( ch != L' ' && ch != L'\n' && ch != 0 )
+			continue;
+
+		if ( nWrap > 0 && nLastSpace >= 0 )
+		{
+			if ( MeasureTextWidth( hFont, &pszText[nLineStart], i - nLineStart ) > nWrap )
+			{
+				pLines[nLines].m_nStart = nLineStart;
+				pLines[nLines].m_nLength = nLastSpace - nLineStart;
+				nLines++;
+				nLineStart = nLastSpace + 1;
+				if ( nLines == nMaxLines )
+					break;
+			}
+		}
+
+		nLastSpace = i;
+		if ( ch == L' ' )
+			continue;
+
+		pLines[nLines].m_nStart = nLineStart;
+		pLines[nLines].m_nLength = i - nLineStart;
+		nLines++;
+		if ( ch == 0 )
+			break;
+
+		nLineStart = i + 1;
+		nLastSpace = -1;
 	}
 
-	float flY = 0.0f;
-	if ( !V_stristr( pszAnchor, "top" ) )
+	for ( int i = 0; i < nLines; i++ )
 	{
-		if ( V_stristr( pszAnchor, "bottom" ) )
-			flY = nScreenTall - nTall;
-		else
-			flY = ( nScreenTall - nTall ) * 0.5f;
+		pLines[i].m_nWide = MeasureTextWidth( hFont, &pszText[pLines[i].m_nStart], pLines[i].m_nLength );
 	}
 
-	*pX = RoundFloatToInt( pLayer->GetFloat( "x" ) * flScale + flX );
-	*pY = RoundFloatToInt( pLayer->GetFloat( "y" ) * flScale + flY );
+	return nLines;
 }
 
 //-----------------------------------------------------------------------------
@@ -85,16 +168,6 @@ static bool IsFileInGameDirectory( const char *pszFile )
 
 	int nLen = V_strlen( szGameDir );
 	return nLen > 0 && !V_strnicmp( szFullPath, szGameDir, nLen ) && ( szFullPath[nLen] == '\\' || szFullPath[nLen] == '/' );
-}
-
-//-----------------------------------------------------------------------------
-// Purpose: Color of a layer
-//-----------------------------------------------------------------------------
-static Color GetLayerColor( KeyValues *pLayer )
-{
-	int r = 255, g = 255, b = 255, a = 255;
-	sscanf( pLayer->GetString( "color", "255 255 255 255" ), "%d %d %d %d", &r, &g, &b, &a );
-	return Color( r, g, b, a );
 }
 
 //-----------------------------------------------------------------------------
@@ -193,56 +266,9 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 	}
 
 	StartupScreenLine_t lines[STARTUP_SCREEN_MAX_LINES];
-	int nLines = 0;
-	int nLineStart = 0;
-	int nLastSpace = -1;
-	for ( int i = 0; nLines < STARTUP_SCREEN_MAX_LINES; i++ )
-	{
-		wchar_t ch = szText[i];
-		if ( ch != L'\n' && ch != L' ' && ch != 0 )
-			continue;
-
-		if ( nLastSpace >= 0 && nWrap > 0 )
-		{
-			wchar_t szLine[4096];
-			V_wcsncpy( szLine, &szText[nLineStart], ( i - nLineStart + 1 ) * sizeof( wchar_t ) );
-			int nLineWide, nLineTall;
-			g_pMatSystemSurface->GetTextSize( hFont, szLine, nLineWide, nLineTall );
-			if ( nLineWide > nWrap )
-			{
-				lines[nLines].m_nStart = nLineStart;
-				lines[nLines].m_nLength = nLastSpace - nLineStart;
-				nLines++;
-				nLineStart = nLastSpace + 1;
-				if ( nLines == STARTUP_SCREEN_MAX_LINES )
-					break;
-			}
-		}
-
-		if ( ch == L' ' )
-		{
-			nLastSpace = i;
-			continue;
-		}
-
-		lines[nLines].m_nStart = nLineStart;
-		lines[nLines].m_nLength = i - nLineStart;
-		nLines++;
-		if ( ch == 0 )
-			break;
-
-		nLineStart = i + 1;
-		nLastSpace = -1;
-	}
-
-	for ( int i = 0; i < nLines; i++ )
-	{
-		wchar_t szLine[4096];
-		V_wcsncpy( szLine, &szText[lines[i].m_nStart], ( lines[i].m_nLength + 1 ) * sizeof( wchar_t ) );
-		int nLineWide, nLineTall;
-		g_pMatSystemSurface->GetTextSize( hFont, szLine, nLineWide, nLineTall );
-		lines[i].m_nWide = nLineWide;
-	}
+	int nLines = WrapText( hFont, szText, nWrap, lines, STARTUP_SCREEN_MAX_LINES );
+	if ( !nLines )
+		return;
 
 	int nFontTall = g_pMatSystemSurface->GetFontTall( hFont );
 	float flLineHeight;
@@ -262,18 +288,10 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 	}
 
 	int x, y;
-	GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nMaxWide, RoundFloatToInt( ( nLines - 1 ) * flLineHeight ) + nFontTall, &x, &y );
+	GetLayerPosition( pLayer, nScreenWide, nScreenTall, flScale, nMaxWide, nFontTall + RoundFloatToInt( ( nLines - 1 ) * flLineHeight ), &x, &y );
 
 	const char *pszAlign = pLayer->GetString( "align", "left" );
-	float flAlign = 0.5f;
-	if ( V_stricmp( pszAlign, "center" ) )
-	{
-		flAlign = 0.0f;
-		if ( !V_stricmp( pszAlign, "right" ) )
-		{
-			flAlign = 1.0f;
-		}
-	}
+	float flAlign = !V_stricmp( pszAlign, "center" ) ? 0.5f : ( !V_stricmp( pszAlign, "right" ) ? 1.0f : 0.0f );
 
 	g_pMatSystemSurface->DrawSetTextFont( hFont );
 	g_pMatSystemSurface->DrawSetTextColor( GetLayerColor( pLayer ) );
@@ -283,6 +301,57 @@ static void DrawTextLayer( KeyValues *pLayer, vgui::HFont hFont, int nScreenWide
 		g_pMatSystemSurface->DrawPrintText( &szText[lines[i].m_nStart], lines[i].m_nLength );
 	}
 	g_pMatSystemSurface->DrawFlushText();
+}
+
+//-----------------------------------------------------------------------------
+// Purpose: Draws all layers of the startup screen
+//-----------------------------------------------------------------------------
+static void DrawStartupScreenLayers( KeyValues *pKV, const CUtlVector< vgui::HFont > &fonts, int nWidth, int nHeight )
+{
+	float flScale = nHeight / STARTUP_SCREEN_BASE_TALL;
+
+	CMatRenderContextPtr pDrawContext( g_pMaterialSystem );
+	pDrawContext->MatrixMode( MATERIAL_PROJECTION );
+	pDrawContext->PushMatrix();
+	pDrawContext->LoadIdentity();
+	pDrawContext->Scale( 1, -1, 1 );
+	pDrawContext->Ortho( 0.5f, 0.5f, nWidth + 0.5f, nHeight + 0.5f, -1.0f, 1.0f );
+	pDrawContext->MatrixMode( MATERIAL_MODEL );
+	pDrawContext->PushMatrix();
+	pDrawContext->LoadIdentity();
+	pDrawContext->MatrixMode( MATERIAL_VIEW );
+	pDrawContext->PushMatrix();
+	pDrawContext->LoadIdentity();
+
+	g_pMatSystemSurface->DisableClipping( true );
+	g_pMatSystemSurface->DrawSetAlphaMultiplier( 1.0f );
+
+	int nLayer = 0;
+	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey(), nLayer++ )
+	{
+		const char *pszType = pLayer->GetString( "type", "" );
+		if ( !V_stricmp( pszType, "rect" ) )
+		{
+			DrawRectLayer( pLayer, nWidth, nHeight, flScale );
+		}
+		else if ( !V_stricmp( pszType, "image" ) )
+		{
+			DrawImageLayer( pLayer, nWidth, nHeight, flScale );
+		}
+		else if ( !V_stricmp( pszType, "text" ) )
+		{
+			DrawTextLayer( pLayer, fonts[nLayer], nWidth, nHeight, flScale );
+		}
+	}
+
+	g_pMatSystemSurface->DrawFlushText();
+
+	pDrawContext->MatrixMode( MATERIAL_PROJECTION );
+	pDrawContext->PopMatrix();
+	pDrawContext->MatrixMode( MATERIAL_MODEL );
+	pDrawContext->PopMatrix();
+	pDrawContext->MatrixMode( MATERIAL_VIEW );
+	pDrawContext->PopMatrix();
 }
 
 //-----------------------------------------------------------------------------
@@ -317,7 +386,9 @@ static bool StartupScreen_HasLooseFiles( KeyValues *pKV )
 		V_snprintf( szTexture, sizeof( szTexture ), "materials/%s.vtf", pLayer->GetString( "image", "" ) );
 
 #ifdef _MSC_VER
-		if ( IsFileInGameDirectory( szMaterial ) || IsFileInGameDirectory( szTexture ) )
+		if ( IsFileInGameDirectory( szMaterial ) )
+			return false;
+		if ( IsFileInGameDirectory( szTexture ) )
 			return false;
 #else
 		if ( IsLooseFileInGameDir( szMaterial ) || IsLooseFileInGameDir( szTexture ) )
@@ -379,20 +450,11 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 	CUtlVector< vgui::HFont > fonts;
 	for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey() )
 	{
-		vgui::HFont hFont = 0;
+		vgui::HFont hFont;
 		if ( !V_stricmp( pLayer->GetString( "type", "" ), "text" ) )
-		{
-			const char *pszFont = pLayer->GetString( "font", "" );
-			const char *pszFontFile = pLayer->GetString( "fontfile", "" );
-			if ( pszFontFile[0] && !g_pMatSystemSurface->AddCustomFontFile( pszFont, pszFontFile ) )
-			{
-				Warning( "%s: could not add font file %s\n", STARTUP_SCREEN_FILE, pszFontFile );
-			}
-
-			int nTall = Max( 1, RoundFloatToInt( pLayer->GetFloat( "tall", 18.0f ) * flScale ) );
-			hFont = g_pMatSystemSurface->CreateFont();
-			g_pMatSystemSurface->SetFontGlyphSet( hFont, pszFont, nTall, pLayer->GetInt( "weight", 0 ), 0, 0, vgui::ISurface::FONTFLAG_ANTIALIAS );
-		}
+			hFont = CreateLayerFont( pLayer, flScale );
+		else
+			hFont = 0;
 		fonts.AddToTail( hFont );
 	}
 
@@ -407,50 +469,7 @@ bool StartupScreen_Draw( int nWidth, int nHeight )
 		pRenderContext->ClearColor3ub( 0, 0, 0 );
 		pRenderContext->ClearBuffers( true, true, true );
 
-		{
-			CMatRenderContextPtr pDrawContext( g_pMaterialSystem );
-			pDrawContext->MatrixMode( MATERIAL_PROJECTION );
-			pDrawContext->PushMatrix();
-			pDrawContext->LoadIdentity();
-			pDrawContext->Scale( 1, -1, 1 );
-			pDrawContext->Ortho( 0.5f, 0.5f, nWidth + 0.5f, nHeight + 0.5f, -1.0f, 1.0f );
-			pDrawContext->MatrixMode( MATERIAL_MODEL );
-			pDrawContext->PushMatrix();
-			pDrawContext->LoadIdentity();
-			pDrawContext->MatrixMode( MATERIAL_VIEW );
-			pDrawContext->PushMatrix();
-			pDrawContext->LoadIdentity();
-
-			g_pMatSystemSurface->DisableClipping( true );
-			g_pMatSystemSurface->DrawSetAlphaMultiplier( 1.0f );
-
-			int nLayer = 0;
-			for ( KeyValues *pLayer = pKV->GetFirstTrueSubKey(); pLayer; pLayer = pLayer->GetNextTrueSubKey(), nLayer++ )
-			{
-				const char *pszType = pLayer->GetString( "type", "" );
-				if ( !V_stricmp( pszType, "rect" ) )
-				{
-					DrawRectLayer( pLayer, nWidth, nHeight, flScale );
-				}
-				else if ( !V_stricmp( pszType, "image" ) )
-				{
-					DrawImageLayer( pLayer, nWidth, nHeight, flScale );
-				}
-				else if ( !V_stricmp( pszType, "text" ) )
-				{
-					DrawTextLayer( pLayer, fonts[nLayer], nWidth, nHeight, flScale );
-				}
-			}
-
-			g_pMatSystemSurface->DrawFlushText();
-
-			pDrawContext->MatrixMode( MATERIAL_PROJECTION );
-			pDrawContext->PopMatrix();
-			pDrawContext->MatrixMode( MATERIAL_MODEL );
-			pDrawContext->PopMatrix();
-			pDrawContext->MatrixMode( MATERIAL_VIEW );
-			pDrawContext->PopMatrix();
-		}
+		DrawStartupScreenLayers( pKV, fonts, nWidth, nHeight );
 
 		g_pMaterialSystem->SwapBuffers();
 	}

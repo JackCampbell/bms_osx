@@ -387,6 +387,29 @@ bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) con
 Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+#ifdef _MSC_VER
+	if ( pWeapon )
+	{
+		return pWeapon->ActivityOverride( baseAct, pRequired );
+	}
+
+	if ( pRequired )
+		*pRequired = false;
+
+	switch ( baseAct )
+	{
+	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
+	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
+	case ACT_MP_RUN:			return ACT_BMMP_RUN;
+	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
+	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
+	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
+	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
+	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
+	default:
+		break;
+	}
+#else
 	if ( pWeapon )
 	{
 		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
@@ -410,6 +433,7 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 			break;
 		}
 	}
+#endif
 
 	return baseAct;
 #line 404
@@ -472,7 +496,10 @@ class CUserMessageThrottleScope
 public:
 	CUserMessageThrottleScope( CBasePlayer *pPlayer, const char **ppszMessages, int nMessageCount ) : m_pPlayer( pPlayer )
 	{
-		m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
+		if ( m_pPlayer )
+		{
+			m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
+		}
 	}
 	~CUserMessageThrottleScope()
 	{
@@ -1089,7 +1116,7 @@ public:
 		if ( pPlayer && !pPlayer->IsDormant() )
 		{
 			int iEvent = m_iEvent;
-			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
+			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_GRENADE || iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY ) )
 				return;
 
 			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
@@ -1268,7 +1295,13 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_bIronSightsSticky = false;
 	m_bAutoCrouchJump = false;
 
+#ifdef _MSC_VER
+	float flScale = GetModelScale();
+	const Vector &vecView = VEC_VIEW;
+	SetViewOffset( Vector( vecView.x * flScale, vecView.y * flScale, vecView.z * flScale ) );
+#else
 	SetViewOffset( VEC_VIEW_SCALED( this ) );
+#endif
 
 	for ( int i = 0; i < 36; i++ )
 	{

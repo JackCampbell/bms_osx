@@ -141,7 +141,7 @@ void className::UpdateVisibility( void )										\
 																				\
 	if ( m_pLight )																\
 	{																			\
-		m_pLight->m_bActive = IsVisible() && !IsEffectActive( EF_NODRAW );		\
+		m_pLight->m_bActive = ( IsVisible() && !IsEffectActive( EF_NODRAW ) ) ? true : false;	\
 	}																			\
 }
 

@@ -146,6 +146,9 @@ public:
 	virtual int UpdateTransmitState() { return SetTransmitState( FL_EDICT_ALWAYS ); }
 
 	void PruneThink( void );
+#ifdef _MSC_VER
+	void InitRagdoll( CBlackMesaPlayer *pPlayer, int nDeathFlags );
+#endif
 
 public:
 	CNetworkHandle( CBaseEntity, m_hPlayer );
@@ -505,8 +508,10 @@ void CBlackMesaPlayer::ModifyOrAppendCriteria( AI_CriteriaSet& set )
 
 	ModifyOrAppendPlayerCriteria( set );
 
-	set.AppendCriteria( "speaking", IsSpeaking() ? "1" : "0" );
-	set.AppendCriteria( "drowning", ( PlayerDrownTime() <= gpGlobals->curtime ) ? "1" : "0" );
+	bool bSpeaking = GetExpresser()->IsSpeaking();
+	set.AppendCriteria( "speaking", bSpeaking ? "1" : "0" );
+	bool bDrowning = ( gpGlobals->curtime >= PlayerDrownTime() );
+	set.AppendCriteria( "drowning", bDrowning ? "1" : "0" );
 
 	string_t iszClass = NULL_STRING;
 	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
@@ -786,22 +791,14 @@ void CBlackMesaPlayer::GetCharacterModelData( const char *pszCharacter, const ch
 	}
 
 	const CUtlVector< SPlayerModelData > &models = GetBlackMesaGameInstanceData().GetAcceptablePlayerModels()->GetModelDataVector();
-	int iIndex;
-	for ( iIndex = 0; iIndex < models.Count(); iIndex++ )
+	for ( int i = 0; i < models.Count(); i++ )
 	{
-		if ( !strcmp( STRING( models[iIndex].m_iszName ), pszCharacter ) )
+		if ( !strcmp( STRING( models[i].m_iszName ), pszCharacter ) )
 		{
-			*ppData = &models[iIndex];
+			*ppData = &models[i];
+			*ppszModel = STRING( models[i].m_iszModel );
 			break;
 		}
-	}
-
-	if ( !models.IsValidIndex( iIndex ) )
-		return;
-
-	if ( models.IsValidIndex( iIndex ) )
-	{
-		*ppszModel = STRING( (*ppData)->m_iszModel );
 	}
 }
 
@@ -1234,15 +1231,6 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 	if ( !IsAlive() )
 		return 0;
 
-	// have suit diagnose the problem - ie: report damage type
-	int ffound = true;
-	int fmajor;
-	int fcritical;
-	int fTookDamage;
-	int ftrivial;
-	float flRatio = 0.2f;
-	float flBonus = 0.5f;
-
 	CTakeDamageInfo info = inputInfo;
 
 	if ( IsInCommentaryMode() )
@@ -1293,8 +1281,16 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 		info.AdjustPlayerDamageTakenForSkillLevel();
 	}
 
+	int ffound = true;
+	int fmajor;
+	int fcritical;
+	int fTookDamage;
+	int ftrivial;
+	float flRatio = 0.2f;
+
 	float flHealthPrev = m_iHealth;
 	int bitsDamage = inputInfo.GetDamageType();
+	float flBonus = 0.5f;
 
 	if ( ( info.GetDamageType() & DMG_BLAST ) && g_pGameRules->IsMultiplayer() )
 	{
@@ -1369,21 +1365,8 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 
 	if ( gpGlobals->curtime > m_flNextFlinchTime )
 	{
-		int iFlinchActivity;
-		switch ( LastHitGroup() )
-		{
-		case HITGROUP_HEAD:		iFlinchActivity = ACT_GESTURE_FLINCH_HEAD; break;
-		case HITGROUP_CHEST:	iFlinchActivity = ACT_GESTURE_FLINCH_CHEST; break;
-		case HITGROUP_STOMACH:	iFlinchActivity = ACT_GESTURE_FLINCH_STOMACH; break;
-		case HITGROUP_LEFTARM:	iFlinchActivity = ACT_GESTURE_FLINCH_LEFTARM; break;
-		case HITGROUP_RIGHTARM:	iFlinchActivity = ACT_GESTURE_FLINCH_RIGHTARM; break;
-		case HITGROUP_LEFTLEG:	iFlinchActivity = ACT_GESTURE_FLINCH_LEFTLEG; break;
-		case HITGROUP_RIGHTLEG:	iFlinchActivity = ACT_GESTURE_FLINCH_RIGHTLEG; break;
-		default:				iFlinchActivity = ACT_GESTURE_FLINCH_CHEST; break;
-		}
-
 		// TODO(decomp): retail passes event 6, the BMS flinch gesture event; the shared PlayerAnimEvent_t has PLAYERANIMEVENT_JUMP there
-		DoAnimationEvent( (PlayerAnimEvent_t)6, iFlinchActivity );
+		DoAnimationEvent( (PlayerAnimEvent_t)6, GetFlinchActivity() );
 		m_flNextFlinchTime = gpGlobals->curtime + 1.0f;
 	}
 
@@ -1499,7 +1482,7 @@ int CBlackMesaPlayer::OnTakeDamage( const CTakeDamageInfo &inputInfo )
 			flPunch = RandomFloat( -5, -7 );
 	}
 
-	float flForceScale = Max( Min( info.GetDamageForce().Length() / 2048.0f, 16.0f ), 0.0625f );
+	float flForceScale = Clamp( info.GetDamageForce().Length() / 2048.0f, 0.0625f, 16.0f );
 
 	m_Local.m_vecPunchAngle.SetX( flPunch * sqrtf( flForceScale ) );
 	m_Local.m_vecPunchAngle.SetY( RandomFloat( 1, -1 ) * sqrtf( flForceScale ) );
@@ -1638,7 +1621,7 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 {
 	// No need to lag compensate at all if we're not attacking in this command and
 	// we haven't attacked recently.
-	bool bAttacking = ( pCmd->buttons & ( IN_ATTACK | IN_ATTACK2 ) ) != 0;
+	bool bAttacking = ( pCmd->buttons & IN_ATTACK ) || ( pCmd->buttons & IN_ATTACK2 );
 	bool bTooOld = ( pCmd->command_number - m_iLastWeaponFireUsercmd ) > bm_lagcompensation_max_usercmds.GetInt();
 	if ( !bAttacking && bTooOld )
 		return false;
@@ -1652,30 +1635,16 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float flMaxSpeed;
-	if ( pEntity->IsPlayer() )
-	{
-		flMaxSpeed = ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed();
-	}
-	else
-	{
-		flMaxSpeed = bm_lagcompensation_default_maxspeed.GetFloat();
-	}
+	float flMaxSpeed = pEntity->IsPlayer() ? ToBasePlayer( const_cast< CBaseEntity * >( pEntity ) )->MaxSpeed() : bm_lagcompensation_default_maxspeed.GetFloat();
 
-	float flSpeedMult = bm_lagcompensation_speedmult.GetFloat();
-	float flMaxUnlag = sv_maxunlag.GetFloat();
-	float flMaxDistance;
-	if ( bm_lagcompensation_playerdist.GetFloat() > 0 )
+	float flMaxDistance = bm_lagcompensation_speedmult.GetFloat() * flMaxSpeed * sv_maxunlag.GetFloat();
+	if ( bm_lagcompensation_playerdist.GetFloat() > 0.0f )
 	{
 		flMaxDistance = bm_lagcompensation_playerdist.GetFloat();
 	}
-	else
-	{
-		flMaxDistance = flSpeedMult * flMaxSpeed * flMaxUnlag;
-	}
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
-	if ( vHisOrigin.DistTo( vMyOrigin ) < flMaxDistance )
+	if ( VectorLength( vHisOrigin - vMyOrigin ) < flMaxDistance )
 		return true;
 
 	// If their origin is not within a 45 degree cone in front of us, no need to lag compensate.
@@ -1683,10 +1652,10 @@ bool CBlackMesaPlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity,
 	AngleVectors( pCmd->viewangles, &vForward );
 
 	Vector vDiff = vHisOrigin - vMyOrigin;
-	vDiff.NormalizeInPlace();
+	VectorNormalize( vDiff );
 
 	float flCosAngle = 0.707107f;	// 45 degree angle
-	if ( vForward.Dot( vDiff ) < flCosAngle )
+	if ( DotProduct( vDiff, vForward ) < flCosAngle )
 		return false;
 
 	return true;
@@ -1724,6 +1693,9 @@ bool CBlackMesaPlayer::ApplyBattery( float flPower, bool bSilent )
 {
 	if ( flPower > 0 && ArmorValue() < GetMaxBattery() && IsSuitEquipped() )
 	{
+#ifdef _MSC_VER
+		char szcharge[64];
+#endif
 		IncrementArmorValue( (int)flPower, GetMaxBattery() );
 
 		if ( !bSilent )
@@ -1743,12 +1715,18 @@ bool CBlackMesaPlayer::ApplyBattery( float flPower, bool bSilent )
 		{
 			// Suit reports new power level
 			// For some reason this wasn't working in release build -- round it.
+#ifdef _MSC_VER
+			int pct = (int)( ( ArmorValue() * 100.0 ) * ( 1.0 / GetMaxBattery() ) + 0.5 );
+#else
 			int pct = (int)( ( ArmorValue() * 100.0 ) / GetMaxBattery() + 0.5 );
+#endif
 			pct = ( pct / 5 );
 			if ( pct > 0 )
 				pct--;
 
+#ifndef _MSC_VER
 			char szcharge[64];
+#endif
 			Q_snprintf( szcharge, sizeof( szcharge ), "!HEV_%1dP", pct );
 			SetSuitUpdate( szcharge, false, SUIT_NEXT_IN_30SEC );
 		}
@@ -1762,22 +1740,24 @@ bool CBlackMesaPlayer::ApplyBattery( float flPower, bool bSilent )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::EquipLongJump( bool bSilent )
 {
-	if ( m_JumpData.m_bHasJumpModule )
-		return false;
-
-	m_JumpData.m_bHasJumpModule = true;
-
-	if ( !bSilent )
+	if ( !m_JumpData.m_bHasJumpModule )
 	{
-		SetSuitUpdate( "!HEV_LONG_JUMP", false, SUIT_NEXT_IN_1MIN );
+		m_JumpData.m_bHasJumpModule = true;
+
+		if ( !bSilent )
+		{
+			SetSuitUpdate( "!HEV_LONG_JUMP", false, SUIT_NEXT_IN_1MIN );
+		}
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			SetBodygroup( FindBodygroupByName( "longjump" ), 1 );
+		}
+
+		return true;
 	}
 
-	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-	{
-		SetBodygroup( FindBodygroupByName( "longjump" ), 1 );
-	}
-
-	return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -2208,19 +2188,60 @@ bool CBlackMesaPlayer::IsIlluminatedByFlashlight( CBaseEntity *pEntity, float *f
 	return true;
 }
 
+#ifdef _MSC_VER
+void CBlackMesaRagdoll::InitRagdoll( CBlackMesaPlayer *pPlayer, int nDeathFlags )
+{
+	m_hPlayer = pPlayer;
+	m_vecRagdollOrigin = pPlayer->GetAbsOrigin();
+	m_vecRagdollVelocity = pPlayer->GetAbsVelocity();
+	SetAbsOrigin( m_vecRagdollOrigin );
+	SetAbsVelocity( m_vecRagdollVelocity );
+	m_nModelIndex = pPlayer->m_nModelIndex;
+	m_nForceBone = pPlayer->m_nForceBone;
+	m_vecForce = pPlayer->m_vecForce;
+	m_bInterpOrigin = true;
+	m_takedamage = DAMAGE_NO;
+	m_nDeathFlags = nDeathFlags;
+	CollisionProp()->SetSolid( SOLID_BBOX );
+	SetMoveType( MOVETYPE_STEP );
+	SetFriction( 1.0f );
+	SetCollisionBounds( VEC_DUCK_HULL_MIN, VEC_DUCK_HULL_MAX );
+	SetCollisionGroup( COLLISION_GROUP_DEBRIS );
+	CollisionProp()->AddSolidFlags( FSOLID_NOT_SOLID );
+	ChangeTeam( pPlayer->GetTeamNumber() );
+
+	color32 white = { 255, 255, 255, 255 };
+	for ( int i = 0; i < m_ModulationColors.Count(); i++ )
+	{
+		m_ModulationColors.GetForModify( i ) = white;
+	}
+
+	UseClientSideAnimation();
+	SetThink( &CBlackMesaRagdoll::PruneThink );
+	SetNextThink( 10.0f );
+}
+#endif
+
 void CBlackMesaPlayer::CreateRagdollEntity( int nDeathFlags )
 {
 	if ( !g_pGameRules->IsMultiplayer() )
 		return;
 
+#ifdef _MSC_VER
+	DestroyRagdoll();
+#else
 	if ( m_hRagdoll )
 	{
 		UTIL_Remove( m_hRagdoll );
 	}
+#endif
 
 	CBlackMesaRagdoll *pRagdoll = dynamic_cast< CBlackMesaRagdoll * >( CreateEntityByName( "player_ragdoll" ) );
 	if ( pRagdoll )
 	{
+#ifdef _MSC_VER
+		pRagdoll->InitRagdoll( this, nDeathFlags );
+#else
 		pRagdoll->m_hPlayer = this;
 		pRagdoll->m_vecRagdollOrigin = GetAbsOrigin();
 		pRagdoll->m_vecRagdollVelocity = GetAbsVelocity();
@@ -2252,7 +2273,7 @@ void CBlackMesaPlayer::CreateRagdollEntity( int nDeathFlags )
 		pRagdoll->UseClientSideAnimation();
 		pRagdoll->SetThink( &CBlackMesaRagdoll::PruneThink );
 		pRagdoll->SetNextThink( 10.0f );
-
+#endif
 		s_pBlackMesaRagdollManager->AddRagdoll( pRagdoll, BLACKMESA_RAGDOLL_PLAYER );
 	}
 
@@ -2267,18 +2288,20 @@ void CBlackMesaPlayer::CreateRagdollEntity( int nDeathFlags )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::DestroyRagdoll(  )
 {
-	if ( m_hRagdoll )
+	CBaseEntity *pRagdoll = m_hRagdoll.Get();
+	if ( pRagdoll )
 	{
-		UTIL_Remove( m_hRagdoll );
+		UTIL_Remove( pRagdoll );
 	}
 }
 
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::DeathCamEntity(  )
 {
-	if ( m_hDeathCamera )
+	CBaseEntity *pOldCamera = m_hDeathCamera.Get();
+	if ( pOldCamera )
 	{
-		UTIL_Remove( m_hDeathCamera );
+		UTIL_Remove( pOldCamera );
 	}
 
 	CBaseEntity *pCamera = CBaseEntity::Create( "camera_death", EyePosition(), EyeAngles(), this );
@@ -2769,7 +2792,7 @@ void CBlackMesaPlayer::StateThink_DYING(  )
 //-----------------------------------------------------------------------------
 void CBlackMesaPlayer::AttemptToExitFreezeCam(  )
 {
-	float flFreezeTravelTime = ( m_flDeathTime + BMS_DEATH_ANIMATION_TIME + 0.5f ) + spec_freeze_traveltime.GetFloat();
+	float flFreezeTravelTime = m_flDeathTime + BMS_DEATH_ANIMATION_TIME + spec_freeze_traveltime.GetFloat() + 0.5f;
 	if ( gpGlobals->curtime < flFreezeTravelTime )
 		return;
 
@@ -3391,7 +3414,7 @@ extern bool IsPlayerHoldingItem( CBaseEntity *pEntity );
 //-----------------------------------------------------------------------------
 // Purpose: Returns the entity (or its parent) that the player can drive like a train
 //-----------------------------------------------------------------------------
-static inline CBaseEntity *GetTrainControlEntity( CBaseEntity *pEntity )
+static FORCEINLINE CBaseEntity *GetTrainControlEntity( CBaseEntity *pEntity )
 {
 	if ( !pEntity )
 		return NULL;
@@ -3490,8 +3513,18 @@ void CBlackMesaPlayer::PreThink(  )
 	// Train speed control
 	if ( m_afPhysicsFlags & PFLAG_DIROVERRIDE )
 	{
-		CBaseEntity *pTrain = GetTrainControlEntity( GetGroundEntity() );
+		CBaseEntity *pTrain = GetGroundEntity();
 		float vel;
+
+		if ( pTrain )
+		{
+			if ( !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+			{
+				pTrain = pTrain->GetParent();
+				if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+					pTrain = NULL;
+			}
+		}
 
 		if ( !pTrain )
 		{
@@ -3521,7 +3554,17 @@ void CBlackMesaPlayer::PreThink(  )
 					MASK_PLAYERSOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trainTrace );
 
 				if ( trainTrace.fraction != 1.0 && trainTrace.m_pEnt )
-					pTrain = GetTrainControlEntity( trainTrace.m_pEnt );
+					pTrain = trainTrace.m_pEnt;
+
+				if ( pTrain )
+				{
+					if ( !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+					{
+						pTrain = pTrain->GetParent();
+						if ( pTrain && !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) )
+							pTrain = NULL;
+					}
+				}
 
 				if ( !pTrain || !( pTrain->ObjectCaps() & FCAP_DIRECTIONAL_USE ) || !pTrain->OnControls( this ) )
 				{
@@ -3592,6 +3635,35 @@ void CBlackMesaPlayer::PreThink(  )
 	// Update weapon's ready status
 	UpdateWeaponPosture();
 
+#ifdef _MSC_VER
+	if ( AutoAimSystem()->IsAutoAimAllowed() && AutoAimSystem()->IsAutoAimEnabled() && AutoAimSystem()->GetAutoAimMode() )
+	{
+		// Drop the target if the player picked it up
+		CBaseEntity *pTarget = m_hAutoAimTarget.Get();
+		if ( pTarget && ( IsPlayerHoldingItem( pTarget ) || GetHeldObject() == pTarget ) )
+		{
+			m_hAutoAimTarget = NULL;
+			m_bAutoAimTarget = false;
+			m_vecAutoAimPoint.Init();
+		}
+
+		if ( reinterpret_cast< CSimpleSimTimer & >( m_flAutoAimLockTime ).Expired() )
+		{
+			// Call the autoaim code to update the local player data, which allows the client to update.
+			autoaim_params_t params;
+			params.m_vecAutoAimPoint.Init();
+			params.m_vecAutoAimDir.Init();
+			params.m_fScale = AutoAimSystem()->GetAutoAimScale();
+			params.m_fMaxDist = autoaim_max_dist.GetFloat();
+			GetAutoaimVector( params );
+			m_hAutoAimTarget.Set( params.m_hAutoAimEntity );
+			m_vecAutoAimPoint.GetForModify() = params.m_vecAutoAimPoint;
+			m_bAutoAimTarget = ( params.m_bAutoAimAssisting || params.m_bOnTargetNatural );
+			reinterpret_cast< CSimpleSimTimer & >( m_flAutoAimLockTime ).Set( 0.1f );
+		}
+		return;
+	}
+#else
 	if ( AutoAimSystem()->IsAutoAimAllowed() && AutoAimSystem()->IsAutoAimEnabled() )
 	{
 		if ( !AutoAimSystem()->GetAutoAimMode() )
@@ -3625,6 +3697,7 @@ void CBlackMesaPlayer::PreThink(  )
 		}
 		return;
 	}
+#endif
 
 	// Make sure there's no residual autoaim target if autoaim is turned off on the fly.
 	m_hAutoAimTarget.Set( NULL );
@@ -3686,10 +3759,9 @@ void CBlackMesaPlayer::SetPlayerModel(  )
 
 	SetModel( pszModel );
 
-	int nSkin = ValidatePlayerSkin( m_nSkin );
-	m_nSkin = nSkin;
+	m_nSkin = ValidatePlayerSkin( m_nSkin );
 
-	ApplyCharacterBodyGroupOverrides( nSkin, pData );
+	ApplyCharacterBodyGroupOverrides( m_nSkin, pData );
 
 	if ( !g_pGameRules->IsMultiplayer() )
 		return;
@@ -3697,8 +3769,7 @@ void CBlackMesaPlayer::SetPlayerModel(  )
 	color32 colors[3] = { m_CharacterColors[0], m_CharacterColors[1], m_CharacterColors[2] };
 	BlackMesaMPGameRules()->GetOverrideColors( GetTeamNumber(), colors );
 
-	string_t iszModelName = GetModelName();
-	if ( iszModelName != NULL_STRING && strstr( STRING( iszModelName ), "mp_guard.mdl" ) )
+	if ( Q_strstr( STRING( GetModelName() ), "mp_guard.mdl" ) )
 	{
 		SetBodygroup( FindBodygroupByName( "chest" ), 1 );
 	}
@@ -4336,16 +4407,20 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 
 	ClearZoomOwner();
 
-	int nDeathFlags = ShouldPlayerGib( info );
+	int nDeathFlags = 0;
+	if ( ShouldPlayerGib( info ) )
+	{
+		nDeathFlags = 1;
+	}
 
 	if ( pKiller )
 	{
-		m_hObserverTarget.Set( pKiller );
+		m_hObserverTarget = pKiller;
 		SetFOV( this, 0 );
 	}
 	else
 	{
-		m_hObserverTarget.Set( NULL );
+		m_hObserverTarget = NULL;
 	}
 
 	DeathCamEntity();
@@ -4357,12 +4432,11 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 		CreateRagdollEntity( nDeathFlags );
 	}
 
-	if ( m_iHealth != 0 )
-		m_iHealth = 0;
+	SetHealth( 0 );
 
+	variant_t variant;
 	if ( GetPlayerProxy() )
 	{
-		variant_t variant;
 		GetPlayerProxy()->FireNamedOutput( "PlayerDied", variant, this, this );
 	}
 
@@ -4551,7 +4625,7 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 	bool bIsDominated = pVictimPlayer->IsDominating( this );
 
 	const char *pszDomination = "domination:none";
-	if ( !bIsDominated && bWasDominated )
+	if ( bWasDominated && !bIsDominated )
 	{
 		pszDomination = "domination:revenge";
 	}
@@ -4571,7 +4645,12 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 		}
 	}
 
+#ifdef _MSC_VER
+	CFmtStrN<128> szModifiers( "%s,victimclass:%s", pszDomination, ( iszVictimClass != NULL_STRING ) ? STRING( iszVictimClass ) : "default" );
+	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, szModifiers );
+#else
 	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, ( iszVictimClass != NULL_STRING ) ? STRING( iszVictimClass ) : "default" ) );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -4593,6 +4672,56 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 
 	int iOldTeam = GetTeamNumber();
 
+#ifdef _MSC_VER
+	bool bTeamplay = BlackMesaMPGameRules() && BlackMesaMPGameRules()->IsTeamplay();
+	if ( bTeamplay )
+	{
+		switch ( iTeamNum )
+		{
+		case FIRST_GAME_TEAM:
+		case FIRST_GAME_TEAM + 1:
+			break;
+		default:
+			iTeamNum = TEAM_SPECTATOR;
+			break;
+		}
+	}
+	else if ( iTeamNum != TEAM_SPECTATOR )
+	{
+		iTeamNum = TEAM_UNASSIGNED;
+	}
+
+	if ( iTeamNum == TEAM_UNASSIGNED )
+	{
+		if ( !bTeamplay )
+		{
+			StateTransition( STATE_INTRO );
+		}
+	}
+	else if ( iTeamNum == TEAM_SPECTATOR )
+	{
+		StateTransition( STATE_OBSERVER );
+	}
+	else
+	{
+		if ( !IsDead() )
+		{
+			if ( iOldTeam >= FIRST_GAME_TEAM && iOldTeam <= FIRST_GAME_TEAM + 1 )
+			{
+				CommitSuicide( false, true );
+				IncrementFragCount( 1 );
+			}
+			else if ( m_nPlayerState != STATE_ACTIVE )
+			{
+				StateTransition( STATE_INTRO );
+			}
+		}
+		else if ( iOldTeam == TEAM_SPECTATOR && m_nPlayerState != STATE_ACTIVE )
+		{
+			StateTransition( STATE_INTRO );
+		}
+	}
+#else
 	if ( BlackMesaMPGameRules() && BlackMesaMPGameRules()->IsTeamplay() )
 	{
 		if ( iTeamNum < FIRST_GAME_TEAM || iTeamNum > FIRST_GAME_TEAM + 1 )
@@ -4632,6 +4761,7 @@ void CBlackMesaPlayer::ChangeTeam( int iTeamNum, bool bAutoTeam, bool bSilent )
 		StateTransition( STATE_INTRO );
 		iTeamNum = TEAM_UNASSIGNED;
 	}
+#endif
 
 	BaseClass::ChangeTeam( iTeamNum, bAutoTeam, bSilent );
 

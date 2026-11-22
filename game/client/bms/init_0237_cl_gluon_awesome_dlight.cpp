@@ -518,7 +518,8 @@ void C_GluonBeamFx::Update( C_BasePlayer *pOwner, const Vector &vecStart, const 
 		ClientLeafSystem()->RenderableChanged( m_hRenderHandle );
 	}
 
-	if ( GetLocalOrObservedPlayer() == pOwner && pOwner->InFirstPersonView() )
+	C_BasePlayer *pLocal = GetLocalOrObservedPlayer();
+	if ( pOwner == pLocal && pLocal->InFirstPersonView() )
 	{
 		m_nMaterialSet = 0;
 	}
