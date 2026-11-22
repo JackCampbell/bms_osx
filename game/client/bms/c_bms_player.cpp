@@ -204,14 +204,14 @@ C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 C_BasePlayer *GetLocalOrObservedPlayer( void )
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer || pPlayer->GetObserverMode() != OBS_MODE_IN_EYE )
-		return pPlayer;
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
 
-	C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
-	if ( !pTarget || !pTarget->IsPlayer() )
-		return pPlayer;
-
-	return ToBasePlayer( pTarget );
+	return pPlayer;
 }
 
 //-----------------------------------------------------------------------------
@@ -249,7 +249,7 @@ bool IsLocalPlayerEntity( const C_BaseEntity *pEntity )
 
 bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity )
 {
-	return pEntity == GetLocalOrObservedPlayer();
+	return GetLocalOrObservedPlayer() == pEntity;
 }
 
 bool IsLocalOrObservedOrChasedPlayer( const C_BaseEntity *pEntity )
@@ -394,7 +394,7 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 			CEffectData data;
 			Vector vecNormal = ptr->startpos - ptr->endpos;
 			VectorNormalize( vecNormal );
-			VectorMA( ptr->endpos, 5.0f, vecNormal, data.m_vOrigin );
+			data.m_vOrigin = ptr->endpos + vecNormal * 5.0f;
 			data.m_vNormal = vecNormal;
 
 			CPASFilter filter( data.m_vOrigin );
