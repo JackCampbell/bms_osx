@@ -112,9 +112,12 @@ void CBlackMesaHeatMap::Serialize( const char *pszFileName )
 
 CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
 {
+	const char *pszFileName = NULL;
 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
 	{
-		s_BlackMesaHeatMap.Unserialize( args.ArgC() < 2 ? NULL : args[1] );
+		if ( args.ArgC() > 1 )
+			pszFileName = args[1];
+		s_BlackMesaHeatMap.Unserialize( pszFileName );
 		return;
 	}
 
@@ -123,9 +126,12 @@ CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
 
 CON_COMMAND( bm_heatmap_serialize, "Flushes the heatmap cache to a file." )
 {
+	const char *pszFileName = NULL;
 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
 	{
-		s_BlackMesaHeatMap.Serialize( args.ArgC() < 2 ? NULL : args[1] );
+		if ( args.ArgC() > 1 )
+			pszFileName = args[1];
+		s_BlackMesaHeatMap.Serialize( pszFileName );
 		return;
 	}
 
