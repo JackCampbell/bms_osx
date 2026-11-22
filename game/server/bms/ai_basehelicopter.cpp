@@ -382,7 +382,8 @@ bool CAI_BaseHelicopter::OverrideMove( float flInterval )
 {
 	UpdateNavigation();
 
-	return BaseClass::OverrideMove( flInterval );
+	BaseClass::OverrideMove( flInterval );
+	return true;
 }
 
 int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )

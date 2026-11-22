@@ -255,7 +255,9 @@ bool CAI_BaseZombie::CanFlinch( void )
 //---------------------------------------------------------
 bool CAI_BaseZombie::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	return dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) != NULL;
+	if ( dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) )
+		return true;
+	return false;
 }
 
 //---------------------------------------------------------
@@ -1302,7 +1304,9 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		pHurt = m_hPhysicsEnt;
 
-		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
+		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter();
+		VectorNormalize( vForce );
+		vForce *= 5 * 24;
 
 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
 		pHurt->TakeDamage( info );
@@ -1331,20 +1335,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 			{
 			case ZOMBIE_BLOOD_LEFT_HAND:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_RIGHT_HAND:
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_BITE:

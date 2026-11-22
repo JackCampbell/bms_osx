@@ -69,6 +69,29 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 	case TASK_HEAL_GET_PATH_TO_TARGET:
 		{
 			CBaseEntity *pTarget = FindHealTarget();
+#ifdef _MSC_VER
+			if ( !pTarget )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				return;
+			}
+
+			GetOuter()->SetTarget( pTarget );
+
+			AI_NavGoal_t goal;
+			goal.type = GOALTYPE_LOCATION;
+			goal.dest = GetTarget()->WorldSpaceCenter();
+			goal.pTarget = GetTarget();
+
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_ROUTE );
+			}
+			else
+			{
+				TaskComplete();
+			}
+#else
 			if ( pTarget )
 			{
 				GetOuter()->SetTarget( pTarget );
@@ -90,11 +113,29 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 			}
 
 			TaskFail( FAIL_NO_TARGET );
+#endif
 		}
 		break;
 
 	case TASK_HEAL:
 		{
+#ifdef _MSC_VER
+			CBaseEntity *pTarget = GetTarget();
+			if ( !pTarget )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				return;
+			}
+			if ( pTarget->GetAbsOrigin().DistTo( GetAbsOrigin() ) <= m_flMaxHealDistance && ShouldHealTarget( pTarget ) )
+			{
+				GetOuter()->SpeakSentence( 2 );
+				GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+			}
+			else
+			{
+				TaskFail( FAIL_NO_TARGET );
+			}
+#else
 			CBaseEntity *pTarget = GetOuter()->GetTarget();
 			if ( !pTarget )
 			{
@@ -108,6 +149,7 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 			}
 			GetOuter()->SpeakSentence( 2 );
 			GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+#endif
 		}
 		break;
 
