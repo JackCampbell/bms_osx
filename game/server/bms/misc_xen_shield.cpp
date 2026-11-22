@@ -653,7 +653,8 @@ void CXenHealingPylon::OnEndState( const PylonState &newState )
 		{
 			XenPylonHealingRequestData &request = m_HealingRequestsList[i];
 			float flDuration = SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
-			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + flDuration;
+			request.flTimeToStop += flDuration;
+			request.flTimeToStop += Max( 0.0f, request.flTimeToStart - request.flTimeRequested );
 		}
 	}
 }

@@ -59,6 +59,7 @@ class CReportPlayerDialog : public vgui::Frame
 
 public:
 	CReportPlayerDialog(vgui::Panel *parent);
+	~CReportPlayerDialog();
 
 	virtual void Activate();
 

@@ -343,13 +343,9 @@ public:
 			pChild->GetMotor()->SetIdealYaw( angles.y );
 		}
 
-		CAI_BehaviorBase **ppBehaviors = pChild->AccessBehaviors();
-		for ( int i = 0; i < pChild->NumBehaviors(); i++ )
+		CAI_ForceLeapBehavior *pLeapBehavior;
+		if ( pChild->GetBehavior( &pLeapBehavior ) )
 		{
-			CAI_ForceLeapBehavior *pLeapBehavior = dynamic_cast< CAI_ForceLeapBehavior * >( ppBehaviors[i] );
-			if ( !pLeapBehavior )
-				continue;
-
 			Vector vecTarget( 0, 0, 0 );
 			if ( this->HasSpawnFlags( SF_XENPORTAL_LEAP_AT_ENEMY ) && pChild->GetEnemy() )
 			{
@@ -373,7 +369,6 @@ public:
 			}
 
 			pLeapBehavior->Initiate( vecVelocity, ACT_INVALID );
-			return;
 		}
 	}
 

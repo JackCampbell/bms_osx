@@ -44,6 +44,30 @@ public:
 
 	virtual bool OnTryPickUp( CBaseEntity *pOther )
 	{
+#ifdef _MSC_VER
+		if ( !pOther || !pOther->IsPlayer() )
+			return false;
+
+		float flHealth = MAX( prop_soda_health.GetFloat(), 0.0f );
+		if ( pOther->TakeHealth( flHealth, DMG_GENERIC ) <= 0 )
+			return false;
+
+		EmitSound( "item.Soda" );
+
+		IGameEvent *event = gameeventmanager->CreateEvent( "item_pickup" );
+		if ( event )
+		{
+			event->SetInt( "userid", pOther->IsPlayer() ? static_cast< CBasePlayer * >( pOther )->GetUserID() : 0 );
+			event->SetInt( "itemid", 28 );
+			event->SetInt( "ammoid", -1 );
+			event->SetInt( "weaponid", -1 );
+			event->SetInt( "count", 0 );
+			gameeventmanager->FireEvent( event );
+		}
+
+		UTIL_Remove( this );
+		return true;
+#else
 		bool bIsPlayer = pOther ? pOther->IsPlayer() : false;
 		if ( bIsPlayer )
 		{
@@ -72,6 +96,7 @@ public:
 			}
 		}
 		return bIsPlayer;
+#endif
 	}
 };
 

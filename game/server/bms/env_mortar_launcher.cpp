@@ -61,8 +61,7 @@ public:
 
 		for ( int i = inputdata.value.Int(); i > 0; i-- )
 		{
-			variant_t emptyVariant;
-			g_EventQueue.AddEvent( this, "FireSingle", emptyVariant, flDuration / i + 1.0f, inputdata.pActivator, inputdata.pCaller );
+			g_EventQueue.AddEvent( this, "FireSingle", variant_t(), flDuration / i + 1.0f, inputdata.pActivator, inputdata.pCaller );
 		}
 
 		CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_MORTAR | SOUND_CONTEXT_PLAYER_VEHICLE, m_vTargetPosition, m_flRadius * 2.0f, inputdata.value.Int() * m_flRateOfFire, this );

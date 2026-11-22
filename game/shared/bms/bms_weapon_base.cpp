@@ -677,7 +677,7 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bIsLowered = false;
 #endif
 #ifdef CLIENT_DLL
-	m_MuzzleLightColor.SetRawColor( 0 );
+	m_MuzzleLightColor = Color( 0, 0, 0, 0 );
 	m_flMuzzleLightIntensity = 0.0f;
 	m_nMuzzleLightStyle = 0;
 	m_bIsLowered = false;
@@ -715,7 +715,7 @@ bool CBlackMesaBaseWeapon::ShouldFidget( void )
 	if ( SelectWeightedSequence( ACT_VM_FIDGET ) == ACTIVITY_NOT_AVAILABLE )
 		return false;
 
-	if ( GetActivity() == ACT_VM_IDLE_TO_LOWERED || GetActivity() == ACT_VM_IDLE_LOWERED )
+	if ( GetActivity() == ACT_VM_IDLE_LOWERED || GetActivity() == ACT_VM_IDLE_TO_LOWERED )
 	{
 		ResetFidgetTime();
 		return false;

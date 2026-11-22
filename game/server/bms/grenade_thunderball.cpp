@@ -202,8 +202,7 @@ void CGrenade_Thunderball::Discharge( void )
 void CGrenade_Thunderball::ThunderStormThink( void )
 {
 	float flCurTime = gpGlobals->curtime;
-	float flFullyDischargeTime = m_flFullyDischargeTime;
-	float flCreationTime = m_flCreationTime;
+	float flFrac = ( m_flFullyDischargeTime - flCurTime ) / ( m_flFullyDischargeTime - m_flCreationTime );
 
 	Vector vecDelta = m_vecTargetPosition - GetAbsOrigin();
 	SetAbsVelocity( vecDelta * sk_thunderball_delta_speed_multiplier.GetFloat() );
@@ -212,7 +211,7 @@ void CGrenade_Thunderball::ThunderStormThink( void )
 	{
 		Discharge();
 
-		float flInterval = ( ( flFullyDischargeTime - flCurTime ) / ( flFullyDischargeTime - flCreationTime ) ) * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
+		float flInterval = flFrac * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
 		m_flNextDischargeTime = flCurTime + MAX( flInterval, 0.0625f );
 	}
 
