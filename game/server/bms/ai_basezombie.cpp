@@ -1023,7 +1023,10 @@ bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 || !( info.GetDamageType() & DMG_SLASH ) || !( info.GetDamageType() & DMG_CRUSH ) )
 		return false;
 
-	return !( info.GetDamageType() & DMG_REMOVENORAGDOLL );
+	if ( info.GetDamageType() & DMG_REMOVENORAGDOLL )
+		return false;
+
+	return true;
 }
 
 

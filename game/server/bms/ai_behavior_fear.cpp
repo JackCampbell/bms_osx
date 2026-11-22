@@ -236,7 +236,10 @@ bool CAI_FearBehavior::CanSelectSchedule()
 	if( m_flDeferUntil > gpGlobals->curtime )
 		return false;
 
-	return GetEnemy() != NULL;
+	if ( GetEnemy() )
+		return true;
+
+	return false;
 }
 
 //-----------------------------------------------------------------------------

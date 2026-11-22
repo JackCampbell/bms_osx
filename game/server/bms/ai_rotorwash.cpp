@@ -36,6 +36,7 @@ END_DATADESC()
 
 CAI_RotorWash::CAI_RotorWash()
 {
+	m_hRotorWash = NULL;
 }
 
 CAI_RotorWash::~CAI_RotorWash()
