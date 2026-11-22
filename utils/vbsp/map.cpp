@@ -2340,10 +2340,9 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 				const char *pszTargetName = ValueForKey( pEnt, "targetname" );
 				if ( !stricmp( pszTargetName, szEntName ) )
 				{
-					char *pOutName = pSemi + 1;
 					for ( epair_t *ep2 = pEnt->epairs; ep2; ep2 = ep2->next )
 					{
-						if ( !stricmp( ep2->key, pOutName ) )
+						if ( !stricmp( ep2->key, pSemi + 1 ) )
 						{
 							char szVal[1024];
 							strcpy( szVal, ep2->value );
@@ -2354,7 +2353,7 @@ void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *In
 							if ( !p2 ) continue;
 
 							char szTmpKey[1024], szTmpVal[1024];
-							sprintf( szTmpKey, "%s_NEW", pOutName );
+							sprintf( szTmpKey, "%s_NEW", pSemi + 1 );
 							sprintf( szTmpVal, "%s%c%s%s", szVal, '\x1b', szRelayKey, p2 );
 							epair_t *pAdded = SetKeyValue( pEnt, szTmpKey, szTmpVal, true );
 							newPairs.AddToHead( pAdded );
