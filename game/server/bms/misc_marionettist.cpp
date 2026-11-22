@@ -271,6 +271,19 @@ void CMiscMarionettist::Spawn( void )
 {
 	BaseClass::Spawn();
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < MARIONETTIST_MAX_DESTINATIONS; i++ )
+	{
+		if ( m_iszDestinationsNames[i] == NULL_STRING )
+			continue;
+
+		CBaseEntity *pDestination = NULL;
+		while ( ( pDestination = gEntList.FindEntityByName( pDestination, STRING( m_iszDestinationsNames[i] ) ) ) != NULL )
+		{
+			m_destinationsList.AddToTail( pDestination );
+		}
+	}
+#else
 	for ( string_t *pName = m_iszDestinationsNames; pName != &m_iszDestinationsNames[MARIONETTIST_MAX_DESTINATIONS]; pName++ )
 	{
 		if ( *pName == NULL_STRING )
@@ -283,6 +296,7 @@ void CMiscMarionettist::Spawn( void )
 			pLast = pDestination;
 		}
 	}
+#endif
 
 	m_flInnerDestinationRadiusNext = m_flInnerDestinationRadiusPrevious;
 	m_flInnerPullSpeedNext = m_flInnerPullSpeedPrevious;
