@@ -365,7 +365,7 @@ void CNPCPlantLight::Think( void )
 //-----------------------------------------------------------------------------
 bool CNPCPlantLight::QueryHearSound( CSound *pSound )
 {
-	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
+	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
 	{
 		Frighten();
 	}

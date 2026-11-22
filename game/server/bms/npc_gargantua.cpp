@@ -898,7 +898,10 @@ void CTriggerGargantuaShake::SanityCheckThink()
 			if ( pEntity->MyCombatCharacterPointer() )
 			{
 				variant_t value;
-				value.SetString( pEntity->IsPlayer() ? AllocPooledString( "!player" ) : MAKE_STRING( pEntity->GetClassname() ) );
+				if ( pEntity->IsPlayer() )
+					value.SetString( AllocPooledString( "!player" ) );
+				else
+					value.SetString( MAKE_STRING( pEntity->GetClassname() ) );
 				m_hGargantua->AcceptInput( "UpdateEnemyMemory", this, this, value, 0 );
 			}
 
@@ -906,9 +909,8 @@ void CTriggerGargantuaShake::SanityCheckThink()
 			{
 				Vector vecDir = RandomVector( 50, 100 ) * RandomInt( -1, 1 );
 				vecDir.z = 0;
-				VectorNormalize( vecDir );
-				float flScale = RandomFloat( 0.75f, 1.0f );
-				Vector vecPush = vecDir * flScale * sk_gargantua_trig_push.GetFloat();
+				vecDir.NormalizeInPlace();
+				Vector vecPush = vecDir * sk_gargantua_trig_push.GetFloat() * RandomFloat( 0.75f, 1.0f );
 				vecPush.z += sk_gargantua_trig_push_z.GetFloat();
 
 				for ( int j = 0; j < m_hTouchingEntities.Count(); j++ )

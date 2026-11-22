@@ -854,13 +854,12 @@ void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
 	if ( !pEnemy )
 		return;
 
-	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
-	VectorNormalize( vecToMe );
+	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
 
 	Vector vecAim;
 	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
 
-	if ( DotProduct( vecToMe, vecAim ) >= 0.9659258f && pEnemy->FVisible( this ) )
+	if ( DotProduct( vecAim, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this ) )
 	{
 		GatherAvoidanceConditions( vecAim );
 	}
