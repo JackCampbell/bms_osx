@@ -103,10 +103,7 @@ int CCharacter::GetSkin() const
 
 Color CCharacter::GetColor( ECharacterColor eColor ) const
 {
-	if ( m_pKv )
-		return m_pKv->GetColor( COLOR_NAMES[eColor] );
-
-	return Color( 255, 255, 255, 255 );
+	return m_pKv ? m_pKv->GetColor( COLOR_NAMES[eColor] ) : Color( 255, 255, 255, 255 );
 }
 
 int CCharacter::GetComboBoxId() const
@@ -221,22 +218,27 @@ void CCharacter::SetDefaults()
 //-----------------------------------------------------------------------------
 // CCharacterFile
 //-----------------------------------------------------------------------------
+void CLocalCharacterFile::CountCharacters()
+{
+	m_nCharacters = 0;
+	for ( KeyValues *pCharacter = m_pKv->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
+	{
+		m_nCharacters++;
+	}
+
+	if ( !m_nCharacters )
+	{
+		CLocalCharacterFile::CreateNewCharacter();
+		m_nCharacters = 1;
+	}
+}
+
 inline CLocalCharacterFile::CLocalCharacterFile()
 {
 	m_pKv = new KeyValues( CHARACTER_FILE );
 	if ( m_pKv->LoadFromFile( g_pFullFileSystem, CHARACTER_FILE ) )
 	{
-		m_nCharacters = 0;
-		for ( KeyValues *pCharacter = m_pKv->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
-		{
-			m_nCharacters++;
-		}
-
-		if ( !m_nCharacters )
-		{
-			CLocalCharacterFile::CreateNewCharacter();
-			m_nCharacters = 1;
-		}
+		CountCharacters();
 	}
 	else
 	{

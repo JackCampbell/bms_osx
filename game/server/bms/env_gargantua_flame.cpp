@@ -183,10 +183,9 @@ public:
 	{
 		g_EventQueue.CancelEventOn( this, "Extinguish" );
 
-		float flLife = Max( inputdata.value.Float(), 0.0f );
+		float flLife = max( inputdata.value.Float(), 0.0f );
 
-		variant_t emptyVariant;
-		g_EventQueue.AddEvent( this, "Extinguish", emptyVariant, flLife, this, this );
+		g_EventQueue.AddEvent( this, "Extinguish", variant_t(), flLife, this, this );
 	}
 
 	void InputExtinguish( inputdata_t &inputdata )
