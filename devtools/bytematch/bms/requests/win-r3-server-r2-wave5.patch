@@ -52,22 +52,7 @@ index 1d6c7553a..44a5fd303 100644
  		bool bHasWorkshopAddons = false;
  		if ( engine )
  		{
-@@ -281,8 +280,14 @@ public:
- 			if ( pWorkshop )
- 			{
- 				pWorkshop->GetSubscribedAddons( addons );
-+#ifdef CLIENT_DLL
-+				if ( addons.Count() > 0 )
-+					bHasWorkshopAddons = true;
-+#endif
- 			}
-+#ifndef CLIENT_DLL
- 			bHasWorkshopAddons = addons.Count() > 0;
-+#endif
- 		}
- 
- 		if ( m_bUnused != bHasWorkshopAddons )
-@@ -290,7 +295,6 @@ public:
+@@ -291,7 +290,6 @@ public:
  			m_bUnused = bHasWorkshopAddons;
  			Flush();
  		}
