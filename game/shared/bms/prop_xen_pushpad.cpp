@@ -178,17 +178,16 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 	if ( !pOther )
 		return;
 
+	bool bGrenade = false;
 	CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( pOther );
 
 	IPhysicsObject *pPhysics = ( !pOther->IsPlayer() && pOther->GetMoveType() == MOVETYPE_VPHYSICS ) ? pOther->VPhysicsGetObject() : NULL;
 
-	bool bGrenade = false;
 	if ( !pPlayer && !pPhysics )
 	{
-		if ( strcmp( pOther->GetClassname(), "grenade_frag" ) )
+		bGrenade = ( strcmp( pOther->GetClassname(), "grenade_frag" ) == 0 );
+		if ( !bGrenade )
 			return;
-
-		bGrenade = true;
 	}
 
 	if ( m_flNextJump > gpGlobals->curtime )
@@ -202,9 +201,9 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 	Vector vecVelocity;
 	if ( pTarget )
 	{
-		Vector vecDelta = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
-		float flDist = VectorNormalize( vecDelta );
-		vecVelocity = vecDelta * sqrt( 2.0f * flDist * flGravity );
+		vecVelocity = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
+		float flDist = vecVelocity.NormalizeInPlace();
+		vecVelocity *= FastSqrt( flGravity * 2.0f * flDist );
 	}
 	else
 	{
@@ -212,12 +211,12 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 		{
 			pPhysics->GetVelocity( &vecVelocity, NULL );
 		}
-		else if ( bGrenade || pPlayer )
+		else if ( pPlayer || bGrenade )
 		{
 			vecVelocity = pOther->GetAbsVelocity();
 		}
 
-		vecVelocity.z = sqrt( 2.0f * m_flHeight * flGravity );
+		vecVelocity.z = FastSqrt( flGravity * 2.0f * m_flHeight );
 	}
 
 	if ( vecVelocity.IsZero() )
@@ -240,10 +239,7 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 		pPhysics->SetDragCoefficient( &flDrag, &flDrag );
 		pPhysics->SetDamping( &flDrag, &flDrag );
 
-		AngularImpulse angVelocity;
-		angVelocity.x = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
-		angVelocity.y = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
-		angVelocity.z = rand() * ( 400.0f / VALVE_RAND_MAX ) - 200.0f;
+		AngularImpulse angVelocity = RandomAngularImpulse( -200.0f, 200.0f );
 		pPhysics->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
 
 		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( pOther );
@@ -263,9 +259,7 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 	if ( m_pPhysExplosion )
 	{
 		m_pPhysExplosion->KeyValue( "ignoredEntity", pOther->entindex() );
-
-		variant_t emptyVariant;
-		m_pPhysExplosion->AcceptInput( "Explode", this, this, emptyVariant, 0 );
+		m_pPhysExplosion->AcceptInput( "Explode", this, this, variant_t(), 0 );
 	}
 
 	int iSequence = SelectWeightedSequence( ACT_RANGE_ATTACK1 );
@@ -276,22 +270,22 @@ void CPropXenPushPad::StartTouch( CBaseEntity *pOther )
 		ResetSequenceInfo();
 	}
 
-	if ( !g_pGameRules->IsMultiplayer() )
-	{
-		if ( !m_bMuteME )
-		{
-			EmitSound( "xen_jumpPad.Launch" );
-		}
-
-		DispatchParticleEffect( "xen_pushpad_push", GetAbsOrigin() + Vector( 0, 0, 4 ), GetAbsAngles() );
-	}
-	else
+	if ( g_pGameRules->IsMultiplayer() )
 	{
 		CRecipientFilter filter;
 		filter.AddRecipientsByPAS( GetAbsOrigin() );
 		if ( !m_bMuteME )
 		{
 			EmitSound( filter, entindex(), "xen_jumpPad.Launch" );
+		}
+
+		DispatchParticleEffect( "xen_pushpad_push", GetAbsOrigin() + Vector( 0, 0, 4 ), GetAbsAngles() );
+	}
+	else
+	{
+		if ( !m_bMuteME )
+		{
+			EmitSound( "xen_jumpPad.Launch" );
 		}
 
 		DispatchParticleEffect( "xen_pushpad_push", GetAbsOrigin() + Vector( 0, 0, 4 ), GetAbsAngles() );
@@ -453,101 +447,90 @@ bool C_PropXenPushPad::ShouldPredict( void )
 
 void C_PropXenPushPad::StartTouch( C_BaseEntity *pOther )
 {
-	if ( !pOther )
-		return;
-
-	if ( !GetPredictable() || !pOther->GetPredictable() || !cl_predictjumppad.GetBool() )
-		return;
-
-	C_BlackMesaPlayer *pPlayer = pOther->IsPlayer() ? ToBlackMesaPlayer( pOther ) : NULL;
-
-	IPhysicsObject *pPhysics = ( !pOther->IsPlayer() && pOther->GetMoveType() == MOVETYPE_VPHYSICS ) ? pOther->VPhysicsGetObject() : NULL;
-
-	bool bGrenade = false;
-	if ( !pPlayer && !pPhysics )
+	if ( pOther && GetPredictable() && pOther->GetPredictable() && cl_predictjumppad.GetBool() )
 	{
-		if ( strcmp( pOther->GetClassname(), "grenade_frag" ) )
+		bool bGrenade = false;
+		C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( ToBasePlayer( pOther ) );
+
+		IPhysicsObject *pPhysics = ( !pOther->IsPlayer() && pOther->GetMoveType() == MOVETYPE_VPHYSICS ) ? pOther->VPhysicsGetObject() : NULL;
+
+		if ( !pPlayer && !pPhysics )
+		{
+			bGrenade = ( V_strcmp( pOther->GetClassname(), "grenade_frag" ) == 0 );
+			if ( !bGrenade )
+				return;
+		}
+
+		if ( pPhysics && ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
 			return;
 
-		bGrenade = true;
-	}
+		if ( m_flNextJump > gpGlobals->curtime )
+			return;
 
-	if ( pPhysics && ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
-		return;
+		m_flNextJump = gpGlobals->curtime + m_flNextJumpDelta;
 
-	if ( m_flNextJump > gpGlobals->curtime )
-		return;
+		C_BaseEntity *pTarget = m_hTarget;
+		float flGravity = pPhysics ? 600.0f : GetCurrentGravity();
 
-	m_flNextJump = gpGlobals->curtime + m_flNextJumpDelta;
-
-	C_BaseEntity *pTarget = m_hTarget;
-	float flGravity = pPhysics ? 600.0f : GetCurrentGravity();
-
-	Vector vecVelocity;
-	if ( pTarget )
-	{
-		Vector vecDelta = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
-		float flDist = VectorNormalize( vecDelta );
-		vecVelocity = vecDelta * sqrt( 2.0f * flDist * flGravity );
-	}
-	else
-	{
-		if ( pPhysics )
+		Vector vecVelocity;
+		if ( pTarget )
 		{
-			pPhysics->GetVelocity( &vecVelocity, NULL );
+			vecVelocity = pTarget->GetAbsOrigin() - pOther->GetAbsOrigin();
+			float flDist = vecVelocity.NormalizeInPlace();
+			vecVelocity *= FastSqrt( flGravity * 2.0f * flDist );
 		}
-		else if ( bGrenade || pPlayer )
+		else
 		{
-			vecVelocity = pOther->GetAbsVelocity();
+			if ( pPhysics )
+			{
+				pPhysics->GetVelocity( &vecVelocity, NULL );
+			}
+			else if ( pPlayer || bGrenade )
+			{
+				vecVelocity = pOther->GetAbsVelocity();
+			}
+
+			vecVelocity.z = FastSqrt( flGravity * 2.0f * m_flHeight );
 		}
 
-		vecVelocity.z = sqrt( 2.0f * m_flHeight * flGravity );
-	}
+		if ( vecVelocity.IsZero() )
+			return;
 
-	if ( vecVelocity.IsZero() )
-		return;
+		if ( pOther->GetFlags() & FL_ONGROUND )
+		{
+			pOther->SetGroundEntity( NULL );
+		}
 
-	if ( pOther->GetFlags() & FL_ONGROUND )
-	{
-		pOther->SetGroundEntity( NULL );
-	}
+		if ( pPlayer )
+		{
+			pPlayer->SetBaseVelocity( vec3_origin );
+			pPlayer->GetJumpData()->m_bIsPerformingJumpPadBoost = true;
+			pPlayer->SetAbsVelocity( vecVelocity );
+			pPlayer->m_ubInterpolationFrame = ( pPlayer->m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
+		}
+		else if ( pPhysics )
+		{
+			float flDrag = 0.0f;
+			pPhysics->SetDragCoefficient( &flDrag, &flDrag );
+			pPhysics->SetDamping( &flDrag, &flDrag );
 
-	if ( pPlayer )
-	{
-		pPlayer->SetBaseVelocity( vec3_origin );
-		pPlayer->GetJumpData()->m_bIsPerformingJumpPadBoost = true;
-		pPlayer->SetAbsVelocity( vecVelocity );
-		pPlayer->m_ubInterpolationFrame = ( pPlayer->m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
-	}
-	else if ( pPhysics )
-	{
-		float flDrag = 0.0f;
-		pPhysics->SetDragCoefficient( &flDrag, &flDrag );
-		pPhysics->SetDamping( &flDrag, &flDrag );
+			AngularImpulse angVelocity = RandomAngularImpulse( -200.0f, 200.0f );
+			pPhysics->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
+		}
+		else if ( bGrenade )
+		{
+			pOther->SetBaseVelocity( vec3_origin );
+			pOther->SetAbsVelocity( vecVelocity );
+			pOther->m_ubInterpolationFrame = ( pOther->m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
+		}
 
-		AngularImpulse angVelocity;
-		angVelocity.x = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
-		angVelocity.y = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
-		angVelocity.z = rand() * ( 400.0f / RAND_MAX ) - 200.0f;
-		pPhysics->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
-	}
-	else if ( bGrenade )
-	{
-		pOther->SetBaseVelocity( vec3_origin );
-		pOther->SetAbsVelocity( vecVelocity );
-		pOther->m_ubInterpolationFrame = ( pOther->m_ubInterpolationFrame + 1 ) % NOINTERP_PARITY_MAX;
-	}
-
-	int iSequence = SelectWeightedSequence( ACT_RANGE_ATTACK1 );
-	if ( iSequence != ACT_INVALID )
-	{
-		SetSequence( iSequence );
-		SetCycle( 0 );
-		ResetSequenceInfo();
-	}
-
-	if ( !g_pGameRules->IsMultiplayer() )
-	{
+		int iSequence = SelectWeightedSequence( ACT_RANGE_ATTACK1 );
+		if ( iSequence != ACT_INVALID )
+		{
+			SetSequence( iSequence );
+			SetCycle( 0 );
+			ResetSequenceInfo();
+		}
 	}
 }
 
