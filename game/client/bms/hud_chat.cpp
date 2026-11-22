@@ -271,7 +271,7 @@ void CHudChat::UpdateChatColors( void )
 		if ( pScrollBar )
 		{
 			int nWide = BmsUI_YRes( 16 );
-			if ( nWide != pScrollBar->GetWide() )
+			if ( pScrollBar->GetWide() != nWide )
 			{
 				pScrollBar->SetWide( nWide );
 				pHistory->InvalidateLayout();
