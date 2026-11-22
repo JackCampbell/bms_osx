@@ -152,9 +152,11 @@ public:
 		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
 		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
 #else
+		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
 		if ( pPlayer )
 		{
-			int nShells = MIN( m_iClip1, ( mode == WEAPON_ATTACK_PRIMARY ) ? 1 : 2 );
+			FireBulletsInfo_t info;
+			int nShells = MIN( m_iClip1, bSecondary ? 2 : 1 );
 
 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
 			QAngle angAim;
@@ -178,8 +180,8 @@ public:
 #endif
 		}
 
-		WeaponSound( ( mode == WEAPON_ATTACK_PRIMARY ) ? SINGLE : WPN_DOUBLE );
-		SendWeaponAnimResetAttack( ( mode == WEAPON_ATTACK_PRIMARY ) ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK, 0.0f );
+		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
+		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
 #endif
 	}
 

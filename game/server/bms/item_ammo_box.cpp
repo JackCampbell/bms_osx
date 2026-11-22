@@ -227,7 +227,11 @@ bool CAmmoBox::KeyValue( const char *szKeyName, const char *szValue )
 	if ( GetAmmoDef() )
 	{
 		int iAmmo = atoi( szKeyName );
+#ifdef _MSC_VER
+		if ( (unsigned int)( iAmmo - BM_AMMO_9MM ) > (unsigned int)( BM_AMMO_SNARK - BM_AMMO_9MM ) )
+#else
 		if ( iAmmo < BM_AMMO_9MM || iAmmo > BM_AMMO_SNARK )
+#endif
 		{
 			iAmmo = GetAmmoDef()->Index( szKeyName );
 		}
