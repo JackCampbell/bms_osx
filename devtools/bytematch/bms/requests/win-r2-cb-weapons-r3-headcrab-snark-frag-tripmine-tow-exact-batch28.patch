@@ -1,0 +1,474 @@
+diff --git a/game/server/bms/item_tow_missile.cpp b/game/server/bms/item_tow_missile.cpp
+index cfe56758b..4b6feac6c 100644
+--- a/game/server/bms/item_tow_missile.cpp
++++ b/game/server/bms/item_tow_missile.cpp
+@@ -21,6 +21,26 @@ public:
+ 	DECLARE_DATADESC();
+ 
+ 	virtual void Spawn( void );
++	void OnReloaded( void )
++	{
++		if ( IsOnFire() || IsDissolving() )
++		{
++			UTIL_Remove( GetEffectEntity() );
++		}
++
++		PhysCleanupFrictionSounds( this );
++		VPhysicsDestroyObject();
++		PhysicsRemoveTouchedList( this );
++		PhysicsRemoveGroundList( this );
++		DestroyAllDataObjects();
++		AddEffects( EF_NODRAW );
++		Teleport( &m_vOriginalSpawnOrigin, &m_vOriginalSpawnAngles, NULL );
++
++		SetContextThink( NULL, 0, "PROP_CLEARFLAGS" );
++		SetThink( &CItemTowMissile::TowRespawn );
++		SetNextThink( gpGlobals->curtime + 1.0f );
++	}
++
+ 	virtual void Touch( CBaseEntity *pOther )
+ 	{
+ 		IPhysicsObject *pPhysics = VPhysicsGetObject();
+@@ -32,27 +52,11 @@ public:
+ 			CUtlVector< CBaseEntity * > list;
+ 			GetAllInHierarchy( pOther, list );
+ 
+-			variant_t emptyVariant;
+ 			for ( int i = 0; i < list.Count(); i++ )
+ 			{
+-				if ( list[i]->AcceptInput( "ReloadTOW", this, this, emptyVariant, 0 ) )
++				if ( list[i]->AcceptInput( "ReloadTOW", this, this, variant_t(), 0 ) )
+ 				{
+-					if ( GetFlags() & ( FL_ONFIRE | FL_DISSOLVING ) )
+-					{
+-						UTIL_Remove( GetEffectEntity() );
+-					}
+-
+-					PhysCleanupFrictionSounds( this );
+-					VPhysicsDestroyObject();
+-					PhysicsRemoveTouchedList( this );
+-					PhysicsRemoveGroundList( this );
+-					DestroyAllDataObjects();
+-					AddEffects( EF_NODRAW );
+-					Teleport( &m_vOriginalSpawnOrigin, &m_vOriginalSpawnAngles, NULL );
+-
+-					SetContextThink( NULL, 0, "PROP_CLEARFLAGS" );
+-					SetThink( &CItemTowMissile::TowRespawn );
+-					SetNextThink( gpGlobals->curtime + 1.0f );
++					OnReloaded();
+ 					return;
+ 				}
+ 			}
+diff --git a/game/server/bms/item_weapon.cpp b/game/server/bms/item_weapon.cpp
+index 6bf4b729c..19a58941c 100644
+--- a/game/server/bms/item_weapon.cpp
++++ b/game/server/bms/item_weapon.cpp
+@@ -242,12 +242,8 @@ public:
+ 		BaseClass::Precache();
+ 	}
+ 
+-	virtual void Event_Killed( const CTakeDamageInfo &info )
++	void SpawnSnarks( void )
+ 	{
+-		m_takedamage = DAMAGE_NO;
+-
+-		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
+-
+ 		for ( int i = 0; i < sk_item_weapon_snark_hive_pickup.GetInt(); i++ )
+ 		{
+ 			Vector vecOffset;
+@@ -268,6 +264,15 @@ public:
+ 
+ 			DispatchParticleEffect( "snark_hive_explode_trail", PATTACH_ABSORIGIN_FOLLOW, pSnark );
+ 		}
++	}
++
++	virtual void Event_Killed( const CTakeDamageInfo &info )
++	{
++		m_takedamage = DAMAGE_NO;
++
++		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
++
++		SpawnSnarks();
+ 
+ 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !HasSpawnFlags( SF_NORESPAWN ) )
+ 		{
+diff --git a/game/shared/bms/bm_killstreak_announcer.cpp b/game/shared/bms/bm_killstreak_announcer.cpp
+index 53b48eac7..4c354e45f 100644
+--- a/game/shared/bms/bm_killstreak_announcer.cpp
++++ b/game/shared/bms/bm_killstreak_announcer.cpp
+@@ -334,7 +334,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
+ 	if ( iVictim == iAttacker )
+ 		iAttacker = 0;
+ 
+-	if ( iVictim < 0 || iVictim >= ARRAYSIZE( m_KillStreaks ) || iAttacker < 0 || iAttacker >= ARRAYSIZE( m_KillStreaks ) )
++	if ( (unsigned int)iVictim > MAX_PLAYERS || (unsigned int)iAttacker > MAX_PLAYERS )
+ 		return;
+ 
+ 	KillStreak_t &victim = m_KillStreaks[iVictim];
+@@ -350,7 +350,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
+ 	{
+ 		CBasePlayer *pAttacker = UTIL_PlayerByUserId( iAttacker );
+ 		CBasePlayer *pVictim = UTIL_PlayerByUserId( iVictim );
+-		if ( pVictim && pAttacker && pAttacker->GetTeamNumber() == pVictim->GetTeamNumber() )
++		if ( pAttacker && pVictim && pAttacker->GetTeamNumber() == pVictim->GetTeamNumber() )
+ 			return;
+ 	}
+ 
+@@ -378,42 +378,41 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
+ 	{
+ 		attacker.m_iKills++;
+ 
+-		if ( gpGlobals->curtime - attacker.m_flLastKillTime >= bm_killstreaks_time_spacing.GetFloat() )
++		if ( bm_killstreaks_time_spacing.GetFloat() > gpGlobals->curtime - attacker.m_flLastKillTime )
+ 		{
+-			attacker.m_iMultiKills = 1;
+-			attacker.m_flLastKillTime = gpGlobals->curtime;
++			attacker.m_iMultiKills++;
+ 		}
+ 		else
+ 		{
+-			attacker.m_iMultiKills++;
+-			attacker.m_flLastKillTime = gpGlobals->curtime;
++			attacker.m_iMultiKills = 1;
++		}
++		attacker.m_flLastKillTime = gpGlobals->curtime;
+ 
+-			if ( attacker.m_iMultiKills > 1 )
++		if ( attacker.m_iMultiKills > 1 )
++		{
++			switch ( attacker.m_iMultiKills )
+ 			{
+-				switch ( attacker.m_iMultiKills )
+-				{
+-				case 2:
+-					FireStreakSound( iAttacker, STREAK_DOUBLEKILL );
+-					break;
+-				case 3:
+-					FireStreakSound( iAttacker, STREAK_MULTIKILL );
+-					break;
+-				case 4:
+-					FireStreakSound( iAttacker, STREAK_MEGAKILL );
+-					break;
+-				case 5:
+-					FireStreakSound( iAttacker, STREAK_ULTRAKILL );
+-					break;
+-				case 6:
+-					FireStreakSound( iAttacker, STREAK_LUDICROUSKILL );
+-					break;
+-				case 7:
+-					FireStreakSound( iAttacker, STREAK_MONSTERKILL );
+-					break;
+-				default:
+-					FireStreakSound( iAttacker, STREAK_HOLYSHIT );
+-					break;
+-				}
++			case 2:
++				FireStreakSound( iAttacker, STREAK_DOUBLEKILL );
++				break;
++			case 3:
++				FireStreakSound( iAttacker, STREAK_MULTIKILL );
++				break;
++			case 4:
++				FireStreakSound( iAttacker, STREAK_MEGAKILL );
++				break;
++			case 5:
++				FireStreakSound( iAttacker, STREAK_ULTRAKILL );
++				break;
++			case 6:
++				FireStreakSound( iAttacker, STREAK_LUDICROUSKILL );
++				break;
++			case 7:
++				FireStreakSound( iAttacker, STREAK_MONSTERKILL );
++				break;
++			default:
++				FireStreakSound( iAttacker, STREAK_HOLYSHIT );
++				break;
+ 			}
+ 		}
+ 
+@@ -466,11 +465,11 @@ void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
+ 	if ( bm_killstreaks_enabled.GetBool() )
+ 	if ( event )
+ 	{
+-		if ( !strcmp( event->GetName(), "player_death" ) )
++		if ( !V_strcmp( event->GetName(), "player_death" ) )
+ 		{
+ 			HandlePlayerDeath( event );
+ 		}
+-		else if ( !strcmp( event->GetName(), "player_disconnect" ) )
++		else if ( !V_strcmp( event->GetName(), "player_disconnect" ) )
+ 		{
+ 			HandlePlayerDisconnect( event );
+ 		}
+diff --git a/game/shared/bms/weapon_frag.h b/game/shared/bms/weapon_frag.h
+index c559a23f6..273321b19 100644
+--- a/game/shared/bms/weapon_frag.h
++++ b/game/shared/bms/weapon_frag.h
+@@ -90,13 +90,13 @@ public:
+ 	{
+ 		m_bIsThrowing = false;
+ 
+-		bool bRet = BaseClass::Deploy();
+-		if ( bRet )
++		if ( BaseClass::Deploy() )
+ 		{
+ 			m_flPrimeTime = FLT_MAX;
++			return true;
+ 		}
+ 
+-		return bRet;
++		return false;
+ 	}
+ 
+ 	virtual void	PrimaryAttack( void )
+@@ -185,14 +185,14 @@ public:
+ 	{
+ 		m_bIsThrowing = false;
+ 
+-		bool bRet = BaseClass::Deploy();
+-		if ( bRet )
++		if ( BaseClass::Deploy() )
+ 		{
+ 			m_flFuseTime = FLT_MAX;
+ 			m_flPrimeTime = FLT_MAX;
++			return true;
+ 		}
+ 
+-		return bRet;
++		return false;
+ 	}
+ 
+ 	virtual void	PrimaryAttack( void )
+@@ -244,7 +244,7 @@ public:
+ #endif
+ 	}
+ 
+-	virtual void	ItemPostFrame( void )
++	void			CheckThrow( void )
+ 	{
+ 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+ 		if ( pPlayer )
+@@ -263,14 +263,10 @@ public:
+ #ifndef CLIENT_DLL
+ 						if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+ 						{
+-							IAchievementMgr *pAchievementMgr = engine->GetAchievementMgr();
+-							if ( pAchievementMgr )
++							CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( engine->GetAchievementMgr() );
++							if ( pMgr )
+ 							{
+-								CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( pAchievementMgr );
+-								if ( pMgr )
+-								{
+-									pMgr->OnAchievementEvent( 51, 1 );
+-								}
++								pMgr->OnAchievementEvent( 51, 1 );
+ 							}
+ 						}
+ #endif
+@@ -282,14 +278,18 @@ public:
+ 						SendWeaponAnim( ACT_VM_THROW );
+ 					WeaponSound( SINGLE, 0.0f, true );
+ 
+-					m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
++					m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
+ 					m_flPrimeTime = FLT_MAX;
+ 
+ 					SetNextReload( gpGlobals->curtime + SequenceDuration() );
+ 				} while ( 0 );
+ 			}
+ 		}
++	}
+ 
++	virtual void	ItemPostFrame( void )
++	{
++		CheckThrow();
+ 		BaseClass::ItemPostFrame();
+ #line 295
+ 	}
+diff --git a/game/shared/bms/weapon_headcrab.cpp b/game/shared/bms/weapon_headcrab.cpp
+index 2c859cfbf..5795b1711 100644
+--- a/game/shared/bms/weapon_headcrab.cpp
++++ b/game/shared/bms/weapon_headcrab.cpp
+@@ -111,6 +111,18 @@ public:
+ 	}
+ 
+ #ifndef CLIENT_DLL
++	void			SpawnHeadcrabGib( void )
++	{
++		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++		if ( pPlayer )
++		{
++			Vector vecForward, vecRight, vecUp;
++			pPlayer->GetVectors( &vecForward, &vecRight, &vecUp );
++
++			CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 4500.0f * 0.25f, 15.0f, false );
++		}
++	}
++
+ 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
+ 	{
+ 		if ( pEvent->Event() == EVENT_WEAPON_THROW )
+@@ -130,14 +142,7 @@ public:
+ 				}
+ 			}
+ 
+-			pPlayer = GetBlackMesaPlayer();
+-			if ( pPlayer )
+-			{
+-				Vector vecForward, vecRight, vecUp;
+-				pPlayer->GetVectors( &vecForward, &vecRight, &vecUp );
+-
+-				CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 1125.0f, 15.0f, false );
+-			}
++			SpawnHeadcrabGib();
+ 		}
+ 
+ 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+diff --git a/game/shared/bms/weapon_tripmine.cpp b/game/shared/bms/weapon_tripmine.cpp
+index 824254642..5083167c9 100644
+--- a/game/shared/bms/weapon_tripmine.cpp
++++ b/game/shared/bms/weapon_tripmine.cpp
+@@ -67,7 +67,21 @@ public:
+ 		}
+ 	}
+ 
+-	virtual void	ItemPostFrame( void )
++	bool			CanPlaceOnEntity( CBaseEntity *pEntity ) const
++	{
++		if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
++			return false;
++
++		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
++			return false;
++
++		if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
++			return false;
++
++		return true;
++	}
++
++	void			UpdatePlacement( void )
+ 	{
+ 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+ 		if ( pPlayer )
+@@ -77,18 +91,7 @@ public:
+ 			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
+ 			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+ 
+-			CBaseEntity *pEntity = tr.m_pEnt;
+-			if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+-			{
+-				Lower();
+-				pPlayer->m_nButtons &= ~IN_ATTACK;
+-			}
+-			else if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+-			{
+-				Lower();
+-				pPlayer->m_nButtons &= ~IN_ATTACK;
+-			}
+-			else if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
++			if ( !CanPlaceOnEntity( tr.m_pEnt ) )
+ 			{
+ 				Lower();
+ 				pPlayer->m_nButtons &= ~IN_ATTACK;
+@@ -101,7 +104,11 @@ public:
+ 			}
+ #line 95
+ 		}
++	}
+ 
++	virtual void	ItemPostFrame( void )
++	{
++		UpdatePlacement();
+ 		BaseClass::ItemPostFrame();
+ 	}
+ 
+@@ -125,7 +132,7 @@ public:
+ 	}
+ 
+ #ifndef CLIENT_DLL
+-	virtual void	UpdateOnRemove( void )
++	void			RemoveAllTripmines( void )
+ 	{
+ 		for ( int i = m_TripmineList.Count() - 1; i >= 0; i-- )
+ 		{
+@@ -138,11 +145,15 @@ public:
+ 
+ 			m_TripmineList.FastRemove( i );
+ 		}
++	}
+ 
++	virtual void	UpdateOnRemove( void )
++	{
++		RemoveAllTripmines();
+ 		BaseClass::UpdateOnRemove();
+ 	}
+ 
+-	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator )
++	void			RemoveTripmine( CBlackMesaBaseDetonator *pDetonator )
+ 	{
+ 		if ( !pDetonator )
+ 			return;
+@@ -159,9 +170,34 @@ public:
+ 		}
+ 	}
+ 
++	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator )
++	{
++		RemoveTripmine( pDetonator );
++	}
++
++	void			AddTripmine( CBlackMesaBaseDetonator *pTripmine )
++	{
++		if ( pTripmine )
++		{
++			int nMaxActive = clamp( sk_weapon_tripmine_max_active.GetInt(), 1, 10 );
++			if ( m_TripmineList.Count() >= nMaxActive )
++			{
++				if ( m_TripmineList[0] )
++				{
++					m_TripmineList[0]->Detonate();
++				}
++
++				RemoveTripmine( m_TripmineList[0] );
++			}
++
++			CHandle< CBlackMesaBaseDetonator > hTripmine = pTripmine;
++			hTripmine->AddNotifier( this );
++			m_TripmineList.AddToTail( hTripmine );
++		}
++	}
++
+ 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
+ 	{
+-		CHandle< CBlackMesaBaseDetonator > hTripmine;
+ 		switch ( pEvent->Event() )
+ 		{
+ 		case EVENT_WEAPON_THROW:
+@@ -173,23 +209,7 @@ public:
+ 				Vector vecAngVelocity( 0, 0, 0 );
+ 
+ 				CBlackMesaBaseDetonator *pTripmine = CBlackMesaBaseDetonator::Create( DETENATOR_TRIPMINE, m_vecPlacementOrigin, m_vecPlacementAngles, vecVelocity, vecAngVelocity, pOperator );
+-				if ( pTripmine )
+-				{
+-					int nMaxActive = clamp( sk_weapon_tripmine_max_active.GetInt(), 1, 10 );
+-					if ( m_TripmineList.Count() >= nMaxActive )
+-					{
+-						if ( m_TripmineList[0] )
+-						{
+-							m_TripmineList[0]->Detonate();
+-						}
+-
+-						CWeapon_Tripmine::DeathNotice( m_TripmineList[0] );
+-					}
+-
+-					hTripmine = pTripmine;
+-					hTripmine->AddNotifier( this );
+-					m_TripmineList.AddToTail( hTripmine );
+-				}
++				AddTripmine( pTripmine );
+ 
+ 				pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+ 			}

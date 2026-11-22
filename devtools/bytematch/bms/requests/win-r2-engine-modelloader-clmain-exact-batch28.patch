@@ -1,0 +1,35 @@
+diff --git a/engine/cl_main.cpp b/engine/cl_main.cpp
+index 9d864a44d..5fb2eabc4 100644
+--- a/engine/cl_main.cpp
++++ b/engine/cl_main.cpp
+@@ -2726,10 +2726,10 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
+ 
+ void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )
+ {
+-	float flAspectRatio = GetScreenAspect();
++	bool bWidescreen = GetScreenAspect() >= 1.5999f;
+ 	char szBackgroundName[MAX_PATH];
+ 	CL_GetBackgroundLevelName( szBackgroundName, nOutBufferSize, false );
+-	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, ( flAspectRatio >= 1.5999f ) ? "_widescreen" : "" );
++	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, bWidescreen ? "_widescreen" : "" );
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/engine/modelloader.cpp b/engine/modelloader.cpp
+index 082f8438b..8add9876d 100644
+--- a/engine/modelloader.cpp
++++ b/engine/modelloader.cpp
+@@ -3470,12 +3470,11 @@ void CModelLoader::Init( void )
+ 	m_Models.RemoveAll();
+ 	m_InlineModels.Purge();
+ 
+-	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
+-#line 3447
+ 	m_pWorldModel = NULL;
+ 	m_bMapRenderInfoLoaded = false;
+ 	m_bMapHasHDRLighting = false;
+ 	g_bLoadedMapHasBakedPropLighting = false;
++	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
+ 	
+ 	// Make sure we have physcollision and physprop interfaces
+ 	CollisionBSPData_LinkPhysics();

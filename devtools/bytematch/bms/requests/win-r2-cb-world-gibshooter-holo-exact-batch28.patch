@@ -1,0 +1,109 @@
+diff --git a/game/server/bms/env_gibshooter.cpp b/game/server/bms/env_gibshooter.cpp
+index e0834f145..75e328cd7 100644
+--- a/game/server/bms/env_gibshooter.cpp
++++ b/game/server/bms/env_gibshooter.cpp
+@@ -32,6 +32,7 @@ public:
+ 	void InputShoot( inputdata_t &inputdata );
+ 	virtual void Precache();
+ 	void SpawnGib();
++	void AdjustGib( CBaseEntity *pOwner, CBaseEntity *pGib );
+ 	virtual void Activate();
+ 
+ private:
+@@ -116,33 +117,7 @@ void CEnv_GibShooter::SpawnGib()
+ 	CBaseEntity *pGib = BreakModelCreateSingle( this, &m_GibModels[--m_iGibs], GetAbsOrigin(), GetAbsAngles(), vecVelocity, angVelocity, 0, params, true );
+ 	if ( pGib )
+ 	{
+-		pGib->SetAbsOrigin( GetAbsOrigin() );
+-		pGib->SetAbsAngles( m_angGibRotation );
+-
+-		IPhysicsObject *pPhysics = pGib->VPhysicsGetObject();
+-		if ( pPhysics )
+-		{
+-			pPhysics->SetPosition( GetAbsOrigin(), m_angGibRotation, true );
+-
+-			Vector vecShootDir, vForward, vRight, vUp;
+-			AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
+-
+-			vecShootDir = vForward;
+-			vecShootDir += vRight * random->RandomFloat( -1, 1 ) * m_flVariance;
+-			vecShootDir += vForward * random->RandomFloat( -1, 1 ) * m_flVariance;
+-			vecShootDir += vUp * random->RandomFloat( -1, 1 ) * m_flVariance;
+-			vecShootDir.NormalizeInPlace();
+-
+-			vecShootDir *= m_flGibVelocity;
+-			pPhysics->AddVelocity( &vecShootDir, NULL );
+-
+-			AngularImpulse torque;
+-			torque.x = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
+-			torque.y = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
+-			torque.z = 0.0f;
+-
+-			pPhysics->ApplyTorqueCenter( torque * pPhysics->GetMass() );
+-		}
++		AdjustGib( this, pGib );
+ 	}
+ 
+ 	if ( m_iGibs <= 0 )
+@@ -161,6 +136,37 @@ void CEnv_GibShooter::SpawnGib()
+ 	}
+ }
+ 
++void CEnv_GibShooter::AdjustGib( CBaseEntity *pOwner, CBaseEntity *pGib )
++{
++	pGib->SetAbsOrigin( GetAbsOrigin() );
++	pGib->SetAbsAngles( m_angGibRotation );
++
++	IPhysicsObject *pPhysics = pGib->VPhysicsGetObject();
++	if ( pPhysics )
++	{
++		pPhysics->SetPosition( GetAbsOrigin(), m_angGibRotation, true );
++
++		Vector vecShootDir, vForward, vRight, vUp;
++		AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
++
++		vecShootDir = vForward;
++		vecShootDir += vRight * random->RandomFloat( -1, 1 ) * m_flVariance;
++		vecShootDir += vForward * random->RandomFloat( -1, 1 ) * m_flVariance;
++		vecShootDir += vUp * random->RandomFloat( -1, 1 ) * m_flVariance;
++		vecShootDir.NormalizeInPlace();
++
++		vecShootDir *= m_flGibVelocity;
++		pPhysics->AddVelocity( &vecShootDir, NULL );
++
++		AngularImpulse torque;
++		torque.x = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
++		torque.y = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
++		torque.z = 0.0f;
++
++		pPhysics->ApplyTorqueCenter( torque * pPhysics->GetMass() );
++	}
++}
++
+ void CEnv_GibShooter::Activate()
+ {
+ 	if ( m_GibModels.Count() == 0 )
+diff --git a/game/server/bms/env_holo_emitter.cpp b/game/server/bms/env_holo_emitter.cpp
+index 83df9e06e..29d83a72c 100644
+--- a/game/server/bms/env_holo_emitter.cpp
++++ b/game/server/bms/env_holo_emitter.cpp
+@@ -24,6 +24,7 @@ public:
+ 
+ 	virtual void Precache();
+ 	virtual void Spawn();
++	void CreateLight();
+ 
+ private:
+ 	EHANDLE m_hLight;
+@@ -63,7 +64,11 @@ void CEnv_Holo_Emitter::Spawn()
+ {
+ 	BaseClass::Spawn();
+ 	SetModel( HOLO_EMITTER_MODEL );
++	CreateLight();
++}
+ 
++void CEnv_Holo_Emitter::CreateLight()
++{
+ 	if ( m_hLight )
+ 		return;
+ 

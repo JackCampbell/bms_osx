@@ -1,0 +1,125 @@
+diff --git a/game/server/hl2/func_tank.cpp b/game/server/hl2/func_tank.cpp
+index 40d82bfa1..ccc223344 100644
+--- a/game/server/hl2/func_tank.cpp
++++ b/game/server/hl2/func_tank.cpp
+@@ -980,10 +980,7 @@ int CFuncTank::UpdateTransmitState()
+ 
+ int CFuncTank::ShouldTransmit( const CCheckTransmitInfo *pInfo )
+ {
+-	if ( m_hController && m_hController->IsPlayer() && HasSpawnFlags( SF_TANK_PLAYER ) )
+-		return FL_EDICT_ALWAYS;
+-
+-	if ( m_hController && m_hController->MyNPCPointer() && HasSpawnFlags( SF_TANK_NPC ) )
++	if ( IsPlayerManned() || IsNPCManned() )
+ 		return FL_EDICT_ALWAYS;
+ 
+ 	return FL_EDICT_PVSCHECK;
+diff --git a/game/server/physics_prop_ragdoll.cpp b/game/server/physics_prop_ragdoll.cpp
+index 59ad102b6..7c533c996 100644
+--- a/game/server/physics_prop_ragdoll.cpp
++++ b/game/server/physics_prop_ragdoll.cpp
+@@ -1333,28 +1333,7 @@ static void SyncAnimatingWithPhysics( CBaseAnimating *pAnimating )
+ 	
+ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce )
+ {
+-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
+-
+-	bool bValid = vecForce.IsValid();
+-	Vector vecClampedForce;
+-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
+-	{
+-		vecClampedForce = vec3_origin;
+-	}
+-	else
+-	{
+-		float flLength = vecForce.Length();
+-		if ( flLength <= 0.0f )
+-		{
+-			vecClampedForce = vec3_origin;
+-		}
+-		else
+-		{
+-			vecClampedForce = vecForce;
+-			VectorNormalize( vecClampedForce );
+-			vecClampedForce *= MIN( flLength, flMaxForce );
+-		}
+-	}
++	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
+ 
+ #line 1276
+ 	CRagdollProp *pRagdoll = (CRagdollProp *)CBaseEntity::CreateNoSpawn( "prop_ragdoll", position, angles, pOwner );
+@@ -1653,28 +1632,7 @@ void CRagdollPropAttached::InitRagdollAttached(
+ 
+ CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vector &vecForce, int forceBone, int collisionGroup, IPhysicsObject *pAttached, CBaseAnimating *pParentEntity, int boneAttach, const Vector &originAttached, int parentBoneAttach, const Vector &boneOrigin )
+ {
+-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
+-
+-	bool bValid = vecForce.IsValid();
+-	Vector vecClampedForce;
+-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
+-	{
+-		vecClampedForce = vec3_origin;
+-	}
+-	else
+-	{
+-		float flLength = vecForce.Length();
+-		if ( flLength <= 0.0f )
+-		{
+-			vecClampedForce = vec3_origin;
+-		}
+-		else
+-		{
+-			vecClampedForce = vecForce;
+-			VectorNormalize( vecClampedForce );
+-			vecClampedForce *= MIN( flLength, flMaxForce );
+-		}
+-	}
++	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
+ 
+ #line 1574
+ 	// Return immediately if the model doesn't have a vcollide
+diff --git a/game/server/player.cpp b/game/server/player.cpp
+index 14979f1a2..ff857c922 100644
+--- a/game/server/player.cpp
++++ b/game/server/player.cpp
+@@ -3684,7 +3684,12 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
+ 		ucmd->impulse = 0;
+ 		VectorCopy ( pl.v_angle, ucmd->viewangles );
+ 	}
+-	else if ( m_bDuckEnabled )
++	else if ( !m_bDuckEnabled )
++	{
++		ucmd->buttons &= ~IN_DUCK;
++		m_bDuckToggled = false;
++	}
++	else
+ 	{
+ 		bool bToggleDuck = V_atoi( engine->GetClientConVarValue( entindex(), "cl_toggle_duck" ) ) != 0;
+ 		bool bDuckPressed = false;
+@@ -3710,21 +3715,16 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
+ 			{
+ 				ucmd->buttons |= IN_DUCK;
+ 			}
+-
+-			if ( GetToggledDuckState() && !bToggleDuck )
+-			{
+-				m_bDuckToggled = false;
+-			}
+ 		}
+ 		else if ( bDuckPressed )
+ 		{
+ 			m_bDuckToggled = true;
+ 		}
+-	}
+-	else
+-	{
+-		ucmd->buttons &= ~IN_DUCK;
+-		m_bDuckToggled = false;
++
++		if ( GetToggledDuckState() && !bToggleDuck )
++		{
++			m_bDuckToggled = false;
++		}
+ 	}
+ 	
+ 	PlayerMove()->RunCommand(this, ucmd, moveHelper);
