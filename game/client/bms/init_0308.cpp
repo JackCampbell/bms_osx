@@ -353,47 +353,51 @@ void CHudBaseAmmo::OnThink()
 	{
 		if ( m_bBootingUp == 0.0f )
 		{
-			ResetValues();
+			m_nClipAmmo = -1;
+			m_nClipMaxAmmo = -1;
+			m_nReserveAmmo = -1;
+			m_nReserveMaxAmmo = -1;
+			m_nAmmoID = -1;
 			m_hWeapon = pWeapon;
 		}
 
-		if ( !m_hWeapon )
-			return;
-
-		int nAmmoType = IsPrimary() ? m_hWeapon->GetPrimaryAmmoType() : m_hWeapon->GetSecondaryAmmoType();
-		if ( nAmmoType >= 0 )
+		if ( m_hWeapon )
 		{
-			Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( nAmmoType );
-			if ( pAmmo && pAmmo->pName && pAmmo->pName[0] )
+			int nAmmoType = IsPrimary() ? m_hWeapon->GetPrimaryAmmoType() : m_hWeapon->GetSecondaryAmmoType();
+			if ( nAmmoType >= 0 )
 			{
-				m_nAmmoID = AmmoNameToAmmoID( pAmmo->pName );
-				if ( IsPrimary() )
+				Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( nAmmoType );
+				if ( pAmmo && pAmmo->pName && pAmmo->pName[0] )
 				{
-					if ( m_hWeapon->UsesPrimaryAmmo() )
+					m_nAmmoID = AmmoNameToAmmoID( pAmmo->pName );
+					if ( IsPrimary() )
 					{
-						if ( m_hWeapon->UsesClipsForAmmo1() )
+						if ( m_hWeapon->UsesPrimaryAmmo() )
 						{
-							m_nClipMaxAmmo = m_hWeapon->GetMaxClip1();
-							m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-						}
-						else
-						{
-							m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							if ( m_hWeapon->UsesClipsForAmmo1() )
+							{
+								m_nClipMaxAmmo = m_hWeapon->GetMaxClip1();
+								m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
+							else
+							{
+								m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
 						}
 					}
-				}
-				else
-				{
-					if ( m_hWeapon->UsesSecondaryAmmo() )
+					else
 					{
-						if ( m_hWeapon->UsesClipsForAmmo2() )
+						if ( m_hWeapon->UsesSecondaryAmmo() )
 						{
-							m_nClipMaxAmmo = m_hWeapon->GetMaxClip2();
-							m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-						}
-						else
-						{
-							m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							if ( m_hWeapon->UsesClipsForAmmo2() )
+							{
+								m_nClipMaxAmmo = m_hWeapon->GetMaxClip2();
+								m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
+							else
+							{
+								m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
 						}
 					}
 				}
@@ -406,7 +410,7 @@ void CHudBaseAmmo::OnThink()
 
 	if ( IsPrimary() )
 	{
-		if ( !m_hWeapon->UsesPrimaryAmmo() )
+		if ( !m_hWeapon.Get()->UsesPrimaryAmmo() )
 			return;
 
 		int nAmmoType = m_hWeapon->GetPrimaryAmmoType();
@@ -422,7 +426,7 @@ void CHudBaseAmmo::OnThink()
 	}
 	else
 	{
-		if ( !m_hWeapon->UsesSecondaryAmmo() )
+		if ( !m_hWeapon.Get()->UsesSecondaryAmmo() )
 			return;
 
 		int nAmmoType = m_hWeapon->GetSecondaryAmmoType();
