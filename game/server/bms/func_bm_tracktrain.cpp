@@ -89,21 +89,13 @@ void CBMS_FuncTrackTrain::InputEmergencyStop( inputdata_t &inputdata )
 
 bool CBMS_FuncTrackTrain::OnControls( CBaseEntity *pControls )
 {
-	bool bResult = false;
-	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) )
-	{
-		CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
-		if ( pListener )
-		{
-			bResult = pListener->OnTramControls( pControls );
-			if ( bResult )
-				return bResult;
-		}
+	if ( m_spawnflags & SF_TRACKTRAIN_NOCONTROL )
+		return false;
 
-		bResult = BaseClass::OnControls( pControls );
-	}
+	if ( GetTramScreenListener() && GetTramScreenListener()->OnTramControls( pControls ) )
+		return true;
 
-	return bResult;
+	return BaseClass::OnControls( pControls );
 }
 
 void CBMS_FuncTrackTrain::InputEnableControls( inputdata_t &inputdata )
