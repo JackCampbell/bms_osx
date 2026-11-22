@@ -245,6 +245,10 @@ void CRagdollProp::OnRestore()
 	Vector vecPosition;
 	pRootObject->GetPosition( &vecPosition, NULL );
 
+#ifdef _MSC_VER
+	extern Vector ClampEntityPosition( const Vector &vecPosition );
+	Vector vecReasonable = ClampEntityPosition( vecPosition );
+#else
 	Vector vecReasonable = vecPosition;
 	for ( int i = 0; i < 3; ++i )
 	{
@@ -253,6 +257,7 @@ void CRagdollProp::OnRestore()
 		else
 			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
 	}
+#endif
 
 	if ( vecPosition != vecReasonable )
 	{

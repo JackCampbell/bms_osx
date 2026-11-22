@@ -90,7 +90,7 @@ void SetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 #ifndef CLIENT_DLL
 	seqdesc.flags |= STUDIO_EVENT;
 #else
-	seqdesc.flags |= (1<<14); // STUDIO_EVENT_CLIENT
+	seqdesc.flags |= (1<<15); // STUDIO_EVENT_CLIENT
 #endif
 
 	for ( int index = 0; index < (int)seqdesc.numevents; index++ )
@@ -124,7 +124,7 @@ mstudioevent_t *GetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 #ifndef CLIENT_DLL
 	if ( !(seqdesc.flags & STUDIO_EVENT) )
 #else
-	if ( !(seqdesc.flags & (1<<14)) )
+	if ( !(seqdesc.flags & (1<<15)) )
 #endif
 	{
 		SetEventIndexForSequence( seqdesc );

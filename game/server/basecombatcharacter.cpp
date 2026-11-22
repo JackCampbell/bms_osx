@@ -1320,6 +1320,56 @@ bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	EmitSound( "BaseCombatCharacter.BmsCorpseGib" );
 
+#ifdef _MSC_VER
+	if ( m_bForceServerGibs )
+	{
+		IPhysicsObject *pPhysics = VPhysicsGetObject();
+		Vector velocity;
+		AngularImpulse angVelocity;
+		Vector origin;
+		QAngle angles;
+		if ( pPhysics )
+		{
+			pPhysics->GetVelocity( &velocity, &angVelocity );
+			pPhysics->GetPosition( &origin, &angles );
+			pPhysics->RecheckCollisionFilter();
+#line 1330
+		}
+		else
+		{
+			velocity = GetAbsVelocity();
+			QAngleToAngularImpulse( GetLocalAngularVelocity(), angVelocity );
+			origin = GetAbsOrigin();
+			angles = GetAbsAngles();
+		}
+
+		breakablepropparams_t params( GetAbsOrigin(), GetAbsAngles(), velocity, angVelocity );
+		params.impactEnergyScale = m_impactEnergyScale;
+		params.defCollisionGroup = GetCollisionGroup();
+		if ( params.defCollisionGroup == COLLISION_GROUP_NONE )
+		{
+			params.defCollisionGroup = COLLISION_GROUP_INTERACTIVE;
+		}
+		params.defBurstScale = 100;
+		params.nGibType = BM_GIB_NPC;
+		PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, false, true, true );
+
+		RemoveDeferred();
+		return true;
+	}
+	else
+	{
+		m_nDeathFlags |= 1;
+
+		Vector forceVector = CalcDamageForceVector( info );
+		if ( !BecomeRagdoll( info, forceVector ) )
+		{
+			CorpseFade();
+			return false;
+		}
+		return true;
+	}
+#else
 	if ( !m_bForceServerGibs )
 	{
 		m_nDeathFlags |= 1;
@@ -1366,6 +1416,7 @@ bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	RemoveDeferred();
 	return true;
+#endif
 #line 1336
 }
 
