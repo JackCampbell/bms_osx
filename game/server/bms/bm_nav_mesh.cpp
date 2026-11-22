@@ -206,8 +206,7 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 			}
 			else if ( FStrEq( "radius", pszArg ) && i + 1 < args.ArgC() )
 			{
-				maxRange = atof( args[i + 1] );
-				++i;
+				maxRange = atof( args[++i] );
 			}
 		}
 

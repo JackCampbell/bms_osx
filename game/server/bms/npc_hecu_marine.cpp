@@ -255,7 +255,7 @@ int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( const CTakeDamageInfo &in
 
 bool CNPC_HazardousEnvironmentCombatUnit::CanStandOn( CBaseEntity *pSurface ) const
 {
-	if ( pSurface && dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
+	if ( dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
 		return false;
 
 	return BaseClass::CanStandOn( pSurface );
@@ -314,8 +314,10 @@ Activity CNPC_HazardousEnvironmentCombatUnit::NPC_TranslateActivity( Activity eN
 
 Disposition_t CNPC_HazardousEnvironmentCombatUnit::IRelationType( CBaseEntity *pTarget )
 {
-	const char *pszClassname = pTarget->GetClassname();
-	if ( pszClassname && ( strstr( pszClassname, "player" ) || strstr( pszClassname, "npc_human_" ) ) )
+	if ( strstr( pTarget->GetClassname(), "player" ) )
+		return D_HT;
+
+	if ( strstr( pTarget->GetClassname(), "npc_human_" ) )
 		return D_HT;
 
 	return BaseClass::IRelationType( pTarget );

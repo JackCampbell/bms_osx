@@ -608,18 +608,18 @@ void CNPC_Gargantua::RunAI()
 
 void CNPC_Gargantua::OnScheduleChange()
 {
-	if ( m_hFlameLeft )
+	if ( CBaseEntity *pFlame = m_hFlameLeft.Get() )
 	{
 		variant_t value;
 		value.SetFloat( 0.05f );
-		m_hFlameLeft->AcceptInput( "SetLife", this, this, value, 0 );
+		pFlame->AcceptInput( "SetLife", this, this, value, 0 );
 	}
 
-	if ( m_hFlameRight )
+	if ( CBaseEntity *pFlame = m_hFlameRight.Get() )
 	{
 		variant_t value;
 		value.SetFloat( 0.05f );
-		m_hFlameRight->AcceptInput( "SetLife", this, this, value, 0 );
+		pFlame->AcceptInput( "SetLife", this, this, value, 0 );
 	}
 
 	BaseClass::OnScheduleChange();
@@ -701,10 +701,17 @@ void CNPC_Gargantua::PainSound( CTakeDamageInfo const& a0 )
 
 bool CNPC_Gargantua::ShouldPlayIdleSound()
 {
+#ifdef _MSC_VER
+	if ( !HasSpawnFlags( SF_NPC_GAG ) && RandomInt( 0, 99 ) == 0 )
+		return true;
+
+	return false;
+#else
 	if ( HasSpawnFlags( SF_NPC_GAG ) )
 		return false;
 
 	return RandomInt( 0, 99 ) == 0;
+#endif
 }
 
 float CNPC_Gargantua::MaxYawSpeed()

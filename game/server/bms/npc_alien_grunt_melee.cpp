@@ -904,8 +904,11 @@ float CNPC_AlienGrunt_Melee::InnateRange1MaxRange()
 
 const char* CNPC_AlienGrunt_Melee::GetSquadSlotDebugName( int a0 )
 {
-	if ( a0 == SQUAD_SLOT_CHARGE )
+	switch ( a0 )
+	{
+	case SQUAD_SLOT_CHARGE:
 		return "SQUAD_SLOT_CHARGE";
+	}
 
 	return BaseClass::GetSquadSlotDebugName( a0 );
 }

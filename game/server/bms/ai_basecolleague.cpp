@@ -215,6 +215,14 @@ void CAI_BaseColleague::Precache()
 		m_ExpressionType = IsPredisaster() ? COLLEAGUE_EXPRESSION_NORMAL : RandomInt( COLLEAGUE_EXPRESSION_SCARED, COLLEAGUE_EXPRESSION_NORMAL );
 	}
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < 3; i++ )
+	{
+		PrecacheInstancedScene( ScaredExpressions[i] );
+		PrecacheInstancedScene( NormalExpressions[i] );
+		PrecacheInstancedScene( AngryExpressions[i] );
+	}
+#else
 	PrecacheInstancedScene( ScaredExpressions[0] );
 	PrecacheInstancedScene( NormalExpressions[0] );
 	PrecacheInstancedScene( AngryExpressions[0] );
@@ -224,6 +232,7 @@ void CAI_BaseColleague::Precache()
 	PrecacheInstancedScene( ScaredExpressions[2] );
 	PrecacheInstancedScene( NormalExpressions[2] );
 	PrecacheInstancedScene( AngryExpressions[2] );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -330,10 +339,17 @@ bool CAI_BaseColleague::ShouldStopFollowing( CBaseEntity *pEntity )
 	if ( !pEntity )
 		return true;
 
+#ifdef _MSC_VER
+	if ( m_FollowBehavior.GetFollowTarget() && m_FollowBehavior.GetFollowTarget()->IsPlayer() )
+		return true;
+
+	return false;
+#else
 	if ( !m_FollowBehavior.GetFollowTarget() )
 		return false;
 
 	return m_FollowBehavior.GetFollowTarget()->IsPlayer();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -459,6 +475,17 @@ int CAI_BaseColleague::SelectSchedule()
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::ShouldRegenerateHealth()
 {
+#ifdef _MSC_VER
+	if ( Classify() != CLASS_PLAYER_ALLY_VITAL )
+	{
+		if ( m_FollowBehavior.GetFollowTarget() && m_FollowBehavior.GetFollowTarget()->IsPlayer() )
+			return true;
+
+		return false;
+	}
+
+	return true;
+#else
 	if ( Classify() == CLASS_PLAYER_ALLY_VITAL )
 		return true;
 
@@ -466,6 +493,7 @@ bool CAI_BaseColleague::ShouldRegenerateHealth()
 		return false;
 
 	return m_FollowBehavior.GetFollowTarget()->IsPlayer();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -749,7 +777,13 @@ void CAI_BaseColleague::InputDisableFollow( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 int CAI_BaseColleague::SelectScheduleDanger()
 {
-	if ( m_FragEvadeBehavior.CanSelectSchedule() || m_MoveAwayBehavior.CanSelectSchedule() )
+	if ( m_FragEvadeBehavior.CanSelectSchedule() )
+	{
+		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
+		return CAI_PlayerAlly::SelectSchedule();
+	}
+
+	if ( m_MoveAwayBehavior.CanSelectSchedule() )
 	{
 		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
 		return CAI_PlayerAlly::SelectSchedule();

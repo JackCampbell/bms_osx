@@ -558,8 +558,11 @@ void CNPC_AlienGruntElite::RangeAttack()
 
 const char* CNPC_AlienGruntElite::GetSquadSlotDebugName( int a0 )
 {
-	if ( a0 == SQUAD_SLOT_CHARGE )
+	switch ( a0 )
+	{
+	case SQUAD_SLOT_CHARGE:
 		return "SQUAD_SLOT_CHARGE";
+	}
 
 	return BaseClass::GetSquadSlotDebugName( a0 );
 }

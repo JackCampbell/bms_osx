@@ -290,10 +290,10 @@ int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
 //-----------------------------------------------------------------------------
 int CNPC_XenTurret::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	if ( m_nShield < 1 )
-		return BaseClass::OnTakeDamage_Alive( info );
+	if ( m_nShield > 0 )
+		return 0;
 
-	return 0;
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 //-----------------------------------------------------------------------------

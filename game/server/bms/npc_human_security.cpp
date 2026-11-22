@@ -73,12 +73,12 @@ public:
 
 	virtual void Activate()
 	{
-		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+		bool bNoWeapon = ( GetActiveWeapon() == NULL );
 
 		int iHolster = FindBodygroupByName( "holster" );
 		if ( iHolster >= 0 )
 		{
-			SetBodygroup( iHolster, pWeapon ? 2 : 3 );
+			SetBodygroup( iHolster, bNoWeapon ? 3 : 2 );
 		}
 
 		BaseClass::Activate();

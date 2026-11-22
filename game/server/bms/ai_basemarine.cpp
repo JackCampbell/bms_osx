@@ -520,11 +520,19 @@ bool CAI_BaseMarine::MovementCost( int moveType, const Vector &vecStart, const V
 
 bool CAI_BaseMarine::AllowPathSimplification()
 {
-	if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS ) ||
-		 IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS ) ||
-		 IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY ) ||
-		 IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY_IGNORE_LIGHT_PAIN ) ||
-		 IsCurSchedule( SCHED_MARINE_PLAY_CAT_AND_MOUSE ) )
+	if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS ) )
+		return false;
+
+	if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS ) )
+		return false;
+
+	if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY ) )
+		return false;
+
+	if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_ENEMY_IGNORE_LIGHT_PAIN ) )
+		return false;
+
+	if ( IsCurSchedule( SCHED_MARINE_PLAY_CAT_AND_MOUSE ) )
 		return false;
 
 	return BaseClass::AllowPathSimplification();
@@ -1422,11 +1430,12 @@ void CAI_BaseMarine::SetupSpeechConcepts()
 
 bool CAI_BaseMarine::IsPlayingReloadingGesture()
 {
+	bool bRet = false;
 	Activity activity = TranslateActivity( ACT_GESTURE_RELOAD );
-	if ( activity == ACT_INVALID )
-		return false;
+	if ( activity != ACT_INVALID )
+		bRet = IsPlayingGesture( activity );
 
-	return IsPlayingGesture( activity );
+	return bRet;
 }
 
 //-----------------------------------------------------------------------------
@@ -3637,7 +3646,10 @@ bool CAI_BaseMarine::IsCurTaskContinuousMove()
 	if ( pTask->iTask == TASK_MARINE_CHASE_ENEMY_CONTINUOUSLY )
 		return true;
 
-	if ( pTask->iTask == TASK_MARINE_RESTRAINED_ADVANCE || pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE )
+	if ( pTask->iTask == TASK_MARINE_RESTRAINED_ADVANCE )
+		return true;
+
+	if ( pTask->iTask == TASK_MARINE_PLAY_CAT_AND_MOUSE )
 		return true;
 
 	if ( pTask->iTask == TASK_RELOAD )

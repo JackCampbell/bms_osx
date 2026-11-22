@@ -261,9 +261,10 @@ void CAI_BehaviorHeal::SetHealAmount( float flValue )
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::OnKilled( void )
 {
-	if ( GetOuter()->GetTarget() )
+	CBaseEntity *pTarget = GetOuter()->GetTarget();
+	if ( pTarget )
 	{
-		GetOuter()->GetTarget()->RemoveFlag( FL_ATCONTROLS );
+		pTarget->RemoveFlag( FL_ATCONTROLS );
 	}
 }
 

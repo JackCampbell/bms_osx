@@ -415,31 +415,32 @@ bool CNPC_Apache::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 
 		trace_t tr;
 		UTIL_TraceLine( GetAbsOrigin(), pEntity->EyePosition(), traceMask, &chopperFilter, &tr );
-		if ( tr.fraction == 1.0f || tr.m_pEnt == pEntity )
+		bVisible = true;
+		if ( tr.fraction != 1.0f && tr.m_pEnt != pEntity )
 		{
-			bVisible = true;
-		}
-		else if ( ppBlocker )
-		{
-			*ppBlocker = tr.m_pEnt;
+			if ( ppBlocker )
+			{
+				*ppBlocker = tr.m_pEnt;
+			}
+			bVisible = false;
 		}
 	}
 
 	if ( m_bOmniscient )
 	{
-		if ( bVisible )
-			ClearCondition( COND_ENEMY_OCCLUDED );
-		else
+		if ( !bVisible )
 			SetCondition( COND_ENEMY_OCCLUDED );
+		else
+			ClearCondition( COND_ENEMY_OCCLUDED );
 		return true;
 	}
+
 	if ( bVisible )
-	{
 		ClearCondition( COND_ENEMY_OCCLUDED );
-		return true;
-	}
-	SetCondition( COND_ENEMY_OCCLUDED );
-	return false;
+	else
+		SetCondition( COND_ENEMY_OCCLUDED );
+
+	return bVisible;
 }
 
 void CNPC_Apache::PopulatePoseParameters()
