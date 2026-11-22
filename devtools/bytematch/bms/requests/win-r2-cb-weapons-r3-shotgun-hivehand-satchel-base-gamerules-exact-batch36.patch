@@ -132,7 +132,7 @@ index 22a013a89..5563a1ede 100644
  		}
  	}
 diff --git a/game/shared/bms/weapon_satchel.cpp b/game/shared/bms/weapon_satchel.cpp
-index c843e0ed4..b6e6211b6 100644
+index 06f685d27..723458a09 100644
 --- a/game/shared/bms/weapon_satchel.cpp
 +++ b/game/shared/bms/weapon_satchel.cpp
 @@ -161,7 +161,7 @@ const char *CWeapon_Satchel::GetViewModel( int viewmodelindex ) const
@@ -144,7 +144,7 @@ index c843e0ed4..b6e6211b6 100644
  }
  
  void CWeapon_Satchel::Precache( void )
-@@ -225,22 +225,19 @@ void CWeapon_Satchel::OnRestore( void )
+@@ -225,10 +225,7 @@ void CWeapon_Satchel::OnRestore( void )
  
  bool CWeapon_Satchel::HasAnyAmmo( void )
  {
@@ -156,7 +156,10 @@ index c843e0ed4..b6e6211b6 100644
  }
  
  bool CWeapon_Satchel::Reload( void )
- {
+@@ -243,14 +240,14 @@ bool CWeapon_Satchel::Reload( void )
+ 
+ 	return false;
+ #else
 -	bool bReloaded = BaseClass::Reload();
 -	if ( bReloaded )
 +	if ( BaseClass::Reload() )
@@ -168,9 +171,9 @@ index c843e0ed4..b6e6211b6 100644
  
 -	return bReloaded;
 +	return false;
+ #endif
  }
  
- void CWeapon_Satchel::PrimaryAttack( void )
 diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
 index 38178d4f8..35d05b5e6 100644
 --- a/game/shared/bms/weapon_shotgun.cpp
