@@ -53,7 +53,7 @@ CNewParticleEffect::CNewParticleEffect( CBaseEntity *pOwner, const char* pEffect
 		if ( !g_pResourceAccessControl->IsAccessAllowed( RESOURCE_PARTICLE_SYSTEM, pEffectName ) )
 		{
 			pEffectName = pEffectName ? pEffectName : "missing";
-			Warning( "Particle effect '%s' was not cached therefor using 'error'!!!!!", pEffectName );
+			Warning( "Particle effect '%s' was not cached therefor using 'error'!!!!!", pEffectName ? pEffectName : "missing" );
 			pEffectName = "error";
 		}
 	}
