@@ -175,10 +175,17 @@ static void np_xog_debug_show_all( const CCommand &args )
 
 static int XogVolumeSortFunc( C_NewXogVolume * const *ppLeft, C_NewXogVolume * const *ppRight )
 {
+#ifdef _MSC_VER
+	Vector vecLeftPos = ( *ppLeft )->GetAbsOrigin();
+	float flLeft = g_NewPostProcess.m_vecUnknown714.DistToSqr( vecLeftPos );
+	Vector vecRightPos = ( *ppRight )->GetAbsOrigin();
+	float flRight = g_NewPostProcess.m_vecUnknown714.DistToSqr( vecRightPos );
+#else
 	Vector vecLeft = g_NewPostProcess.m_vecUnknown714 - ( *ppLeft )->GetAbsOrigin();
 	float flLeft = vecLeft.y * vecLeft.y + vecLeft.z * vecLeft.z + vecLeft.x * vecLeft.x;
 	Vector vecRight = g_NewPostProcess.m_vecUnknown714 - ( *ppRight )->GetAbsOrigin();
 	float flRight = DotProduct( vecRight, vecRight );
+#endif
 	return ( flLeft > flRight ) ? 1 : -1;
 }
 
