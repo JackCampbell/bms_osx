@@ -216,9 +216,8 @@ public:
 		m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
 	}
 
-#ifdef CLIENT_DLL
 	void
-#ifdef _MSC_VER
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
 	__declspec(noinline)
 #endif
 	Pump( void )
@@ -227,6 +226,7 @@ public:
 		m_nButtons &= ~IN_WEAPON1;
 	}
 
+#ifdef CLIENT_DLL
 	virtual void	ItemPostFrame( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -320,8 +320,7 @@ public:
 
 			if ( m_nButtons & IN_WEAPON1 )
 			{
-				SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
-				m_nButtons &= ~IN_WEAPON1;
+				Pump();
 				return;
 			}
 
