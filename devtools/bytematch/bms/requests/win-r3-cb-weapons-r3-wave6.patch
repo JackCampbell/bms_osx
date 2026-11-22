@@ -1,0 +1,201 @@
+diff --git a/game/shared/bms/bms_gamemovement.cpp b/game/shared/bms/bms_gamemovement.cpp
+index e200e6845..2e66de246 100644
+--- a/game/shared/bms/bms_gamemovement.cpp
++++ b/game/shared/bms/bms_gamemovement.cpp
+@@ -95,7 +95,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
+ 			if ( ( spd != 0.0 ) && ( spd > mv->m_flMaxSpeed * mv->m_flMaxSpeed ) )
+ 			{
+ 				float fRatio = mv->m_flMaxSpeed / sqrt( spd );
++#ifdef CLIENT_DLL
++				mv->m_flForwardMove = fRatio * mv->m_flForwardMove;
++#else
+ 				mv->m_flForwardMove *= fRatio;
++#endif
+ 				mv->m_flSideMove    *= fRatio;
+ 				mv->m_flUpMove      *= fRatio;
+ 			}
+@@ -132,7 +136,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
+ 	if ( !IsDead() )
+ 	{
+ 		v_angle = mv->m_vecAngles;
++#ifdef CLIENT_DLL
++		v_angle += player->m_Local.m_vecPunchAngle.Get();
++#else
+ 		v_angle = v_angle + player->m_Local.m_vecPunchAngle;
++#endif
+ 		v_angle += m_pBlackMesaPlayer->m_recoilPunchAngles;
+ 
+ 		if ( player->GetMoveType() != MOVETYPE_ISOMETRIC &&
+@@ -156,7 +164,14 @@ void CBlackMesaGameMovement::CheckParameters( void )
+ 
+ 	if ( IsDead() )
+ 	{
++#ifdef CLIENT_DLL
++		float flScale = player->GetModelScale();
++		Vector vecDeadOffset;
++		VectorMultiply( g_pGameRules->GetViewVectors()->m_vDeadViewHeight, flScale, vecDeadOffset );
++		player->SetViewOffset( vecDeadOffset );
++#else
+ 		player->SetViewOffset( VEC_DEAD_VIEWHEIGHT_SCALED( player ) );
++#endif
+ 	}
+ 
+ 	if ( mv->m_vecAngles[YAW] > 180.0f )
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 728f7d398..07ce095de 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -639,20 +639,22 @@ void C_BlackMesaBaseWeapon::DrawCrosshair( void )
+ 
+ 	WeaponAttackMode_t mode = GetCurrentAttackMode();
+ 	const Vector &vecSpread = GetBulletSpread( mode );
+-	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+-	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++	float flSpreadX = vecSpread.x;
++	int iSpreadX = std::floor( RAD2DEG( asin( (double)flSpreadX ) ) * (float)ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
++	float flSpreadY = vecSpread.y;
++	int iSpreadY = std::floor( RAD2DEG( asin( (double)flSpreadY ) ) * (float)ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ 	int iLength = MIN( XRES( 3 ), YRES( 3 ) );
+ 	int iCenterX = ScreenWidth() / 2;
+ 	int iCenterY = ScreenHeight() / 2;
+ 
+ 	for ( int i = 0; i < 360; i += 90 )
+ 	{
+-		float flSin = sin( DEG2RAD( i ) );
+ 		float flCos = cos( DEG2RAD( i ) );
+-		int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
+-		int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
+-		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
+-		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
++		float flSin = sin( DEG2RAD( i ) );
++		int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
++		int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
++		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
++		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
+ 		vgui::surface()->DrawLine( x0, y0, x1, y1 );
+ 	}
+ }
+@@ -715,7 +717,11 @@ bool CBlackMesaBaseWeapon::ShouldFidget( void )
+ 	if ( SelectWeightedSequence( ACT_VM_FIDGET ) == ACTIVITY_NOT_AVAILABLE )
+ 		return false;
+ 
++#ifdef CLIENT_DLL
++	if ( GetActivity() == ACT_VM_IDLE_LOWERED || GetActivity() == ACT_VM_IDLE_TO_LOWERED )
++#else
+ 	if ( GetActivity() == ACT_VM_IDLE_TO_LOWERED || GetActivity() == ACT_VM_IDLE_LOWERED )
++#endif
+ 	{
+ 		ResetFidgetTime();
+ 		return false;
+@@ -923,7 +929,7 @@ void CBlackMesaBaseWeapon::Spawn( void )
+ 	}
+ 	else
+ 	{
+-		m_MuzzleLightColor.SetRawColor( 0 );
++		m_MuzzleLightColor = Color( 0, 0, 0, 0 );
+ 		m_flMuzzleLightIntensity = 0.0f;
+ 		m_nMuzzleLightStyle = 0;
+ 	}
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index 22818956b..ab155d16b 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -579,20 +579,9 @@ public:
+ 		switch ( iEffect )
+ 		{
+ 		default:
+-			if ( m_pChargeEffect )
+-			{
+-				StopTauEffect( m_pChargeEffect );
+-			}
+-
+-			if ( m_pChargeLoopEffect )
+-			{
+-				StopTauEffect( m_pChargeLoopEffect );
+-			}
+-
+-			if ( m_pFireEffect )
+-			{
+-				StopTauEffect( m_pFireEffect );
+-			}
++			StopTauEffectIfActive( m_pChargeEffect );
++			StopTauEffectIfActive( m_pChargeLoopEffect );
++			StopTauEffectIfActive( m_pFireEffect );
+ 			break;
+ 
+ 		case 1:
+@@ -600,10 +589,7 @@ public:
+ 			break;
+ 
+ 		case 2:
+-			if ( m_pChargeEffect )
+-			{
+-				StopTauEffect( m_pChargeEffect );
+-			}
++			StopTauEffectIfActive( m_pChargeEffect );
+ 			break;
+ 
+ 		case 3:
+diff --git a/game/shared/bms/weapon_tripmine.cpp b/game/shared/bms/weapon_tripmine.cpp
+index 824254642..6c82346fc 100644
+--- a/game/shared/bms/weapon_tripmine.cpp
++++ b/game/shared/bms/weapon_tripmine.cpp
+@@ -67,6 +67,22 @@ public:
+ 		}
+ 	}
+ 
++#ifdef CLIENT_DLL
++	bool	CanAttachToEntity( CBaseEntity *pEntity )
++	{
++		if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
++			return false;
++
++		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
++			return false;
++
++		if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
++			return false;
++
++		return true;
++	}
++#endif
++
+ 	virtual void	ItemPostFrame( void )
+ 	{
+ 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+@@ -77,6 +93,21 @@ public:
+ 			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
+ 			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+ 
++#ifdef CLIENT_DLL
++			if ( CanAttachToEntity( tr.m_pEnt ) )
++			{
++				Ready();
++				m_vecPlacementOrigin = tr.endpos;
++				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
++				return;
++			}
++			else
++			{
++				Lower();
++				pPlayer->m_nButtons &= ~IN_ATTACK;
++				return;
++			}
++#else
+ 			CBaseEntity *pEntity = tr.m_pEnt;
+ 			if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+ 			{
+@@ -99,10 +130,12 @@ public:
+ 				m_vecPlacementOrigin = tr.endpos;
+ 				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
+ 			}
+-#line 95
++#endif
+ 		}
+ 
++#ifndef CLIENT_DLL
+ 		BaseClass::ItemPostFrame();
++#endif
+ 	}
+ 
+ 	virtual void	PrimaryAttack( void )

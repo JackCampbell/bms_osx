@@ -1,0 +1,320 @@
+diff --git a/game/client/bms/init_0248_player_airtimer.cpp b/game/client/bms/init_0248_player_airtimer.cpp
+index a0f4e5bce..c0be1c904 100644
+--- a/game/client/bms/init_0248_player_airtimer.cpp
++++ b/game/client/bms/init_0248_player_airtimer.cpp
+@@ -42,6 +42,9 @@ protected:
+ 	virtual void	OnThink();
+ 
+ private:
++	void			UpdateTeamColors();
++	float			GetAirPercent( C_BlackMesaPlayer *pPlayer );
++
+ 	CPanelAnimationVar( Color, m_ColorLowAir, "ColorLowAir", "Red" );
+ 	CPanelAnimationVar( Color, m_ColorFullAir, "ColorFullAir", "FgColor" );
+ 
+@@ -64,23 +67,26 @@ void CHudAir::ApplySchemeSettings( vgui::IScheme *pScheme )
+ 	SetAlpha( 0 );
+ }
+ 
++void CHudAir::UpdateTeamColors()
++{
++	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
++	if ( !pPlayer )
++		return;
++
++	Color clr;
++	m_ColorFullAir.SetColor( clr.r(), clr.g(), clr.b(), m_ColorFullAir.a() );
++
++	if ( m_pImage )
++	{
++		m_pImage->SetColor( Color( clr.r(), clr.g(), clr.b(), GetFgColor().a() ) );
++	}
++}
++
+ void CHudAir::Reset()
+ {
+ 	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+ 	{
+-		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+-		if ( !pPlayer )
+-			return;
+-
+-		Color clr;
+-		m_ColorFullAir[0] = clr[0];
+-		m_ColorFullAir[1] = clr[1];
+-		m_ColorFullAir[2] = clr[2];
+-
+-		if ( m_pImage )
+-		{
+-			m_pImage->SetColor( Color( clr.r(), clr.g(), clr.b(), GetFgColor().a() ) );
+-		}
++		UpdateTeamColors();
+ 	}
+ 	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudAir" ) )
+ 	{
+@@ -88,12 +94,13 @@ void CHudAir::Reset()
+ 	}
+ }
+ 
+-static inline int GetAirPercent( C_BlackMesaPlayer *pPlayer )
++float CHudAir::GetAirPercent( C_BlackMesaPlayer *pPlayer )
+ {
+ 	float flAirLeft = pPlayer->m_AirFinished - gpGlobals->curtime;
++	float flPercent = 0.0f;
+ 	if ( flAirLeft > 0.0f )
+-		return ( flAirLeft / player_airtimer.GetFloat() ) * 100.0f;
+-	return 0;
++		flPercent = ( flAirLeft / player_airtimer.GetFloat() ) * 100.0f;
++	return flPercent;
+ }
+ 
+ void CHudAir::OnThink()
+@@ -101,37 +108,37 @@ void CHudAir::OnThink()
+ 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+ 	if ( pPlayer )
+ 	{
+-		if ( pPlayer->GetWaterLevel() != WL_Eyes )
++		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+ 		{
+-			if ( GetAlpha() != 0 )
++			if ( GetAlpha() == 0 )
+ 			{
+-				SetAlpha( 0 );
++				SetAlpha( 255 );
+ 			}
+-			m_iAirPercent = 100;
+-			return;
+-		}
+ 
+-		if ( GetAlpha() == 0 )
+-		{
+-			SetAlpha( 255 );
+-		}
+-
+-		int nPercent = GetAirPercent( pPlayer );
++			int nPercent = (int)GetAirPercent( pPlayer );
+ 
+-		if ( m_iAirPercent == nPercent )
+-			return;
++			if ( m_iAirPercent == nPercent )
++				return;
+ 
+-		m_iAirPercent = nPercent;
+-		SetText( VarArgs( "%3d", nPercent ) );
++			m_iAirPercent = nPercent;
++			SetText( VarArgs( "%3d", nPercent ) );
+ 
+-		Color clr;
+-		int nAlpha = GetAlpha();
+-		float flFraction = m_iAirPercent * 0.01f;
+-		clr.SetColor( Lerp( flFraction, (float)m_ColorLowAir.r(), (float)m_ColorFullAir.r() ),
+-			Lerp( flFraction, (float)m_ColorLowAir.g(), (float)m_ColorFullAir.g() ),
+-			Lerp( flFraction, (float)m_ColorLowAir.b(), (float)m_ColorFullAir.b() ),
+-			nAlpha );
+-		m_pImage->SetColor( clr );
+-		SetFgColor( clr );
++			Color clr;
++			clr.SetColor(
++				RemapVal( m_iAirPercent, 0, 100, m_ColorLowAir.r(), m_ColorFullAir.r() ),
++				RemapVal( m_iAirPercent, 0, 100, m_ColorLowAir.g(), m_ColorFullAir.g() ),
++				RemapVal( m_iAirPercent, 0, 100, m_ColorLowAir.b(), m_ColorFullAir.b() ),
++				GetAlpha() );
++			m_pImage->SetColor( clr );
++			SetFgColor( clr );
++		}
++		else
++		{
++			if ( GetAlpha() != 0 )
++			{
++				SetAlpha( 0 );
++			}
++			m_iAirPercent = 100;
++		}
+ 	}
+ }
+diff --git a/game/client/bms/init_0308.cpp b/game/client/bms/init_0308.cpp
+index d5135193c..705a5cf51 100644
+--- a/game/client/bms/init_0308.cpp
++++ b/game/client/bms/init_0308.cpp
+@@ -9,6 +9,7 @@
+ #include "hudelement.h"
+ #include "hud_macros.h"
+ #include "iclientmode.h"
++#include "bms/clientmode_bmsnormal.h"
+ #include "clientmode_shared.h"
+ #include "ammodef.h"
+ #include "vgui_controls/Controls.h"
+@@ -27,7 +28,7 @@ using namespace vgui;
+ // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
+ static inline bool HudDrawsDigitBackground()
+ {
+-	return *( (bool *)GetClientModeNormal() + 0x824 );
++	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
+ }
+ 
+ class CHudBaseAmmo : public CHudElement, public vgui::EditablePanel
+@@ -122,13 +123,13 @@ private:
+ 		m_hWeapon = NULL;
+ 	}
+ 
+-	void FlashColors( const char *pszFGVar, const char *pszBGVar )
++	FORCEINLINE void FlashColors( const char *pszFGVar, const char *pszBGVar, int &nAmmo, int &nMaxAmmo )
+ 	{
+ 		AnimationController *pController = GetAnimationController();
+ 		pController->CancelAnimation( this, pszFGVar );
+ 		pController->CancelAnimation( this, pszBGVar );
+ 
+-		float flAmmoFraction = 1.0f;
++		float flAmmoFraction = (float)nAmmo / (float)nMaxAmmo;
+ 		if ( flAmmoFraction < m_flWarnIfLessThan * 0.01f )
+ 		{
+ 			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
+@@ -145,19 +146,21 @@ private:
+ 
+ 	void UpdateClip( int nClip )
+ 	{
+-		nClip = MAX( nClip, 0 );
++		if ( nClip < 0 )
++			nClip = 0;
+ 		if ( nClip == m_nClipAmmo )
+ 			return;
+-		FlashColors( "ClipFGColor", "ClipBGColor" );
++		FlashColors( "ClipFGColor", "ClipBGColor", m_nClipAmmo, m_nClipAmmo );
+ 		m_nClipAmmo = nClip;
+ 	}
+ 
+ 	void UpdateReserve( int nReserve )
+ 	{
+-		nReserve = MAX( nReserve, 0 );
++		if ( nReserve < 0 )
++			nReserve = 0;
+ 		if ( nReserve == m_nReserveAmmo )
+ 			return;
+-		FlashColors( "ReserveFGColor", "ReserveBGColor" );
++		FlashColors( "ReserveFGColor", "ReserveBGColor", m_nReserveAmmo, m_nReserveAmmo );
+ 		m_nReserveAmmo = nReserve;
+ 	}
+ 
+diff --git a/game/client/bms/init_0310_CTramScreen.cpp b/game/client/bms/init_0310_CTramScreen.cpp
+index 8bd8a6b9a..934802d4d 100644
+--- a/game/client/bms/init_0310_CTramScreen.cpp
++++ b/game/client/bms/init_0310_CTramScreen.cpp
+@@ -26,10 +26,10 @@ ConVar cl_tram_units( "cl_tram_units", "1", FCVAR_ARCHIVE, "1=KM/H : 2=MI/H", tr
+ class C_BMS_FuncTrackTrain : public C_BaseEntity
+ {
+ public:
+-	int		m_pad[3];
+-	float	m_flSpeed;			// 0x698
+-	float	m_maxSpeed;			// 0x69c
+-	float	m_flDesiredSpeed;	// 0x6a0
++	int		m_pad[4];
++	float	m_flSpeed;			// 0x6b0
++	float	m_maxSpeed;			// 0x6b4
++	float	m_flDesiredSpeed;	// 0x6b8
+ };
+ 
+ class C_TramScreen : public C_VGuiScreen
+@@ -123,6 +123,7 @@ public:
+ 	virtual void OnCommand( const char *command );
+ 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
+ 	virtual void PostChildPaint();
++	void UpdateLevel();
+ 	virtual vgui::Panel *CreateControlByName( const char *controlName );
+ 	virtual void OnCursorMoved( int x, int y )
+ 	{
+@@ -132,7 +133,7 @@ public:
+ 
+ private:
+ 	void OnLevelCommand( int nLevel );
+-	void UpdateButtons()
++	FORCEINLINE void UpdateButtons()
+ 	{
+ 		for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
+ 		{
+@@ -198,33 +199,25 @@ vgui::Panel *CTramControlScreen::CreateControlByName( const char *controlName )
+ 	return BaseClass::CreateControlByName( controlName );
+ }
+ 
+-void CTramControlScreen::OnTick()
++void CTramControlScreen::UpdateLevel()
+ {
+-	BaseClass::OnTick();
+-
+-	if ( !GetEntity() )
+-		return;
+-
+ 	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
+ 	if ( pTrain )
+ 	{
+ 		int nDesired = (int)pTrain->m_flDesiredSpeed;
+-		float flMaxSpeed = pTrain->m_maxSpeed;
+-		int nLevel = TRAM_LEVEL_BACK;
+-		if ( nDesired >= 0 )
+-		{
++		int nMaxSpeed = (int)pTrain->m_maxSpeed;
++		float flFraction = (float)nDesired / (float)nMaxSpeed;
++		int nLevel;
++		if ( nDesired < 0 )
++			nLevel = TRAM_LEVEL_BACK;
++		else if ( nDesired == 0 )
+ 			nLevel = TRAM_LEVEL_NEUTRAL;
+-			if ( nDesired != 0 )
+-			{
+-				float flFraction = (float)nDesired / (float)(int)flMaxSpeed;
+-				if ( flFraction < 0.33 )
+-					nLevel = TRAM_LEVEL_SLOW;
+-				else if ( flFraction < 0.66 )
+-					nLevel = TRAM_LEVEL_MEDIUM;
+-				else
+-					nLevel = TRAM_LEVEL_FAST;
+-			}
+-		}
++		else if ( flFraction < 0.33 )
++			nLevel = TRAM_LEVEL_SLOW;
++		else if ( flFraction < 0.66 )
++			nLevel = TRAM_LEVEL_MEDIUM;
++		else
++			nLevel = TRAM_LEVEL_FAST;
+ 
+ 		if ( m_nLevel != nLevel )
+ 		{
+@@ -233,6 +226,16 @@ void CTramControlScreen::OnTick()
+ 		}
+ 		m_nSpeed = (int)pTrain->m_flSpeed;
+ 	}
++}
++
++void CTramControlScreen::OnTick()
++{
++	BaseClass::OnTick();
++
++	if ( !GetEntity() )
++		return;
++
++	UpdateLevel();
+ 
+ 	bool bOnline = !static_cast< C_TramScreen * >( GetEntity() )->GetTrain()->HasSpawnFlags( 2 );
+ 	if ( m_bOnline != bOnline )
+@@ -248,7 +251,7 @@ void CTramControlScreen::OnTick()
+ 		SetMouseInputEnabled( static_cast< C_VGuiScreen * >( GetEntity() )->AcceptsInput() );
+ 	}
+ 
+-	float flAlpha = ( sin( M_PI * 20.0 * gpGlobals->curtime ) + 1.0 ) * 20.0 + 190.0;
++	float flAlpha = ( ( sin( ( gpGlobals->curtime * ( 2.0 * M_PI ) ) * 10.0 ) + 1.0 ) * 0.5 ) * 40.0 + 190.0;
+ 	if ( m_pTramSpeed )
+ 	{
+ 		if ( m_nSpeed != m_nDisplayedSpeed )
+@@ -257,11 +260,10 @@ void CTramControlScreen::OnTick()
+ 			char buf[20];
+ 			float flSpeed = m_nSpeed;
+ 			int nUnits = cl_tram_units.GetInt();
+-			flSpeed /= 12.0f;
+ 			if ( nUnits == 1 )
+-				V_snprintf( buf, sizeof( buf ), "%.2f\nkm/h", flSpeed * 1.09728 );
++				V_snprintf( buf, sizeof( buf ), "%.2f\nkm/h", ( flSpeed / 12.0f ) * 0.0003048 * 3600.0 );
+ 			else
+-				V_snprintf( buf, sizeof( buf ), "%.2f\nmi/h", flSpeed * ( 0.000189393939 * 3600.0 ) );
++				V_snprintf( buf, sizeof( buf ), "%.2f\nmi/h", ( flSpeed / 12.0f ) * 0.000189393939 * 3600.0 );
+ 			m_pTramSpeed->SetText( buf );
+ 		}
+ 		m_pTramSpeed->SetAlpha( (int)flAlpha );

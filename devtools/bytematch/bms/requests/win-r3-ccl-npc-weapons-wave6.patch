@@ -1,0 +1,287 @@
+diff --git a/game/client/bms/c_grenade_hornet.cpp b/game/client/bms/c_grenade_hornet.cpp
+index 7e02fc05b..8dc2b13f0 100644
+--- a/game/client/bms/c_grenade_hornet.cpp
++++ b/game/client/bms/c_grenade_hornet.cpp
+@@ -52,7 +52,7 @@ private:
+ 		}
+ 	}
+ 
+-	void StopEffects( void )
++	FORCEINLINE void StopEffects( void )
+ 	{
+ 		if ( m_pSound )
+ 		{
+diff --git a/game/client/bms/clientmode_bmsnormal.h b/game/client/bms/clientmode_bmsnormal.h
+index 7feafdc6b..8e29181d3 100644
+--- a/game/client/bms/clientmode_bmsnormal.h
++++ b/game/client/bms/clientmode_bmsnormal.h
+@@ -119,6 +119,8 @@ private:
+ 			}
+ 		}
+ 
++		void Update( float flFrameTime );
++
+ 		PostProcessChannel_t &operator[]( int i ) { return m_Channels[i]; }
+ 		const PostProcessChannel_t &operator[]( int i ) const { return m_Channels[i]; }
+ 
+diff --git a/game/client/bms/hl2_clientmode.cpp b/game/client/bms/hl2_clientmode.cpp
+index 27aae24aa..1f1b0219b 100644
+--- a/game/client/bms/hl2_clientmode.cpp
++++ b/game/client/bms/hl2_clientmode.cpp
+@@ -275,34 +275,11 @@ void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
+ 	m_PostProcess[BMS_POSTPROCESS_GEIGER_GRAIN].SetValue( 1, Lerp( flAmount, 0.2f, 0.6f ) );
+ }
+ 
+-void ClientModeBlackMesaNormal::UpdatePostProcess( void )
++void ClientModeBlackMesaNormal::PostProcessMgr_t::Update( float flFrameTime )
+ {
+-	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
+-	{
+-		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+-		{
+-			m_PostProcess[i].m_Fades.RemoveAll();
+-			m_PostProcess[i].m_Values.RemoveAll();
+-		}
+-		return;
+-	}
+-
+-	if ( !GetLocalOrObservedPlayer() )
+-	{
+-		for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+-		{
+-			m_PostProcess[i].m_Fades.RemoveAll();
+-			m_PostProcess[i].m_Values.RemoveAll();
+-		}
+-		return;
+-	}
+-
+-	float flFrameTime = MAX( gpGlobals->frametime, 1e-6f );
+-	UpdateGeiger( flFrameTime );
+-
+ 	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+ 	{
+-		PostProcessChannel_t &channel = m_PostProcess[i];
++		PostProcessChannel_t &channel = m_Channels[i];
+ 
+ 		channel.m_flValue = 0.0f;
+ 		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
+@@ -314,9 +291,10 @@ void ClientModeBlackMesaNormal::UpdatePostProcess( void )
+ 		{
+ 			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
+ 
+-			float flCur = channel.m_flValue;
+-			float flFade = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
+-			channel.m_flValue = MAX( flFade, flCur );
++			if ( !( channel.m_flValue > RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart ) ) )
++			{
++				channel.m_flValue = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
++			}
+ 
+ 			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
+ 			{
+@@ -326,6 +304,25 @@ void ClientModeBlackMesaNormal::UpdatePostProcess( void )
+ 	}
+ }
+ 
++void ClientModeBlackMesaNormal::UpdatePostProcess( void )
++{
++	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
++	{
++		m_PostProcess.Clear();
++		return;
++	}
++
++	if ( !GetLocalOrObservedPlayer() )
++	{
++		m_PostProcess.Clear();
++		return;
++	}
++
++	float flFrameTime = MAX( 1e-6f, gpGlobals->frametime );
++	UpdateGeiger( flFrameTime );
++	m_PostProcess.Update( flFrameTime );
++}
++
+ void ClientModeBlackMesaNormal::Init()
+ {
+ 	HOOK_MESSAGE( Geiger );
+diff --git a/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp b/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
+index 8697b4c4b..45aa0cbac 100644
+--- a/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
++++ b/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
+@@ -141,14 +141,11 @@ void DetailModelFxCallback( const CEffectData &data )
+ void DetailModelFxCloneCallback( const CEffectData &data )
+ {
+ 	C_BaseEntity *pSourceEntity = ClientEntityList().GetBaseEntity( data.m_nDamageType );
+-	C_BaseAnimating *pSource = pSourceEntity ? dynamic_cast< C_BaseAnimating * >( pSourceEntity ) : NULL;
++	C_BaseAnimating *pSource = dynamic_cast< C_BaseAnimating * >( pSourceEntity );
+ 
+ 	C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( data.entindex() );
+-	if ( !pEntity )
+-		return;
+-
+ 	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( pEntity );
+-	if ( !pAnimating || !pSource )
++	if ( !pSource || !pAnimating )
+ 		return;
+ 
+ 	bool bClearSource = data.m_nMaterial != 0;
+diff --git a/game/client/hl2/hud_weaponselection.cpp b/game/client/hl2/hud_weaponselection.cpp
+index c2a6ffbb1..9f944ee1d 100644
+--- a/game/client/hl2/hud_weaponselection.cpp
++++ b/game/client/hl2/hud_weaponselection.cpp
+@@ -81,7 +81,10 @@ public:
+ 		if ( !bret )
+ 			return false;
+ 
+-		return ( m_bSelectionVisible ) ? true : ( m_bBootingUp != 0.0f );
++		if ( !m_bSelectionVisible && m_bBootingUp == 0.0f )
++			return false;
++
++		return true;
+ 	}
+ 
+ 	virtual void Reset()
+@@ -194,6 +197,55 @@ public:
+ 		}
+ 	}
+ 
++	C_BaseCombatWeapon *SelectWeaponSlotController( int iSlot, C_BaseCombatWeapon *pActiveWeapon )
++	{
++		int slotPos = 0;
++		C_BaseCombatWeapon *pWeapon = NULL;
++		bool bPrev = false;
++		if ( IsInSelectionMode() && pActiveWeapon )
++		{
++			int iActiveSlot = pActiveWeapon->GetSlot_controller();
++			if ( iActiveSlot == iSlot )
++			{
++				slotPos = pActiveWeapon->GetPosition_controller() + 1;
++			}
++			else if ( ( iActiveSlot == 0 && iSlot == 2 ) || ( iActiveSlot == 2 && iSlot == 0 ) ||
++					  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
++			{
++				int iPos = pActiveWeapon->GetPosition_controller() - 1;
++				if ( iPos != -1 )
++				{
++					int iPrevSlot = pActiveWeapon->GetSlot_controller();
++					pWeapon = GetPrevActivePos( iPrevSlot, iPos );
++					bPrev = true;
++				}
++				else
++				{
++					slotPos = 0;
++				}
++			}
++		}
++		if ( !bPrev )
++		{
++			pWeapon = GetNextActivePos( iSlot, slotPos );
++		}
++		if ( pWeapon )
++		{
++			pActiveWeapon = pWeapon;
++		}
++		if ( !pActiveWeapon )
++		{
++			for ( int i = 0; i < 4; i++ )
++			{
++				pWeapon = GetNextActivePos( i, 0 );
++				if ( pWeapon )
++					return pWeapon;
++			}
++			return NULL;
++		}
++		return pActiveWeapon;
++	}
++
+ 	virtual void SelectWeaponSlot( int iSlot )
+ 	{
+ 		// iSlot is one higher than it should be, since it's the number key, not the 0-based index into the weapons
+@@ -223,45 +275,7 @@ public:
+ 
+ 		if ( hud_fastswitch.GetInt() == HUDTYPE_PLUS )
+ 		{
+-			int slotPos = 0;
+-			pWeapon = NULL;
+-			bool bPrev = false;
+-			if ( IsInSelectionMode() && pActiveWeapon )
+-			{
+-				int iActiveSlot = pActiveWeapon->GetSlot_controller();
+-				if ( iActiveSlot == iSlot )
+-				{
+-					slotPos = pActiveWeapon->GetPosition_controller() + 1;
+-				}
+-				else if ( ( iActiveSlot == 0 && iSlot == 2 ) || ( iActiveSlot == 2 && iSlot == 0 ) ||
+-						  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
+-				{
+-					int iPos = pActiveWeapon->GetPosition_controller() - 1;
+-					if ( iPos != -1 )
+-					{
+-						int iPrevSlot = pActiveWeapon->GetSlot_controller();
+-						pWeapon = GetPrevActivePos( iPrevSlot, iPos );
+-						bPrev = true;
+-					}
+-				}
+-			}
+-			if ( !bPrev )
+-			{
+-				pWeapon = GetNextActivePos( iSlot, slotPos );
+-			}
+-			if ( !pWeapon )
+-			{
+-				pWeapon = pActiveWeapon;
+-			}
+-			if ( !pWeapon )
+-			{
+-				for ( int i = 0; i < 4; i++ )
+-				{
+-					pWeapon = GetNextActivePos( i, 0 );
+-					if ( pWeapon )
+-						break;
+-				}
+-			}
++			pWeapon = SelectWeaponSlotController( iSlot, pActiveWeapon );
+ 		}
+ 		else
+ 		{
+@@ -905,10 +919,8 @@ void HudWeaponSelectionBootUp()
+ 
+ float CHudWeaponSelection::GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+ {
+-	int nAmmo = 0;
+ 	int nAmmoType = pWeapon->GetPrimaryAmmoType();
+-	if ( pWeapon->GetOwner() )
+-		nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
++	int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;
+ 
+ 	int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+ 	if ( pWeapon->UsesClipsForAmmo1() )
+@@ -922,10 +934,8 @@ float CHudWeaponSelection::GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+ 
+ float CHudWeaponSelection::GetSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+ {
+-	int nAmmo = 0;
+ 	int nAmmoType = pWeapon->GetSecondaryAmmoType();
+-	if ( pWeapon->GetOwner() )
+-		nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
++	int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;
+ 
+ 	int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+ 	if ( pWeapon->UsesClipsForAmmo2() )
+diff --git a/game/shared/bms/bms_viewmodel.cpp b/game/shared/bms/bms_viewmodel.cpp
+index b34003aeb..9eecd9d73 100644
+--- a/game/shared/bms/bms_viewmodel.cpp
++++ b/game/shared/bms/bms_viewmodel.cpp
+@@ -179,7 +179,10 @@ void C_BlackMesaViewModel::CalcViewModelView( C_BasePlayer *owner, const Vector
+ 	if ( prediction->InPrediction() )
+ 	{
+ 		vmangles += pPlayer->m_Local.m_vecPunchAngle;
+-		vmangles += pPlayer->m_recoilPunchAngles;
++		if ( pPlayer )
++		{
++			vmangles += pPlayer->m_recoilPunchAngles;
++		}
+ 	}
+ 
+ 	if ( pPlayer )

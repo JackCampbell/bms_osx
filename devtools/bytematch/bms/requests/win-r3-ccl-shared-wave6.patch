@@ -1,0 +1,52 @@
+diff --git a/game/shared/bms/bm_killstreak_announcer.cpp b/game/shared/bms/bm_killstreak_announcer.cpp
+index 53b48eac7..572753683 100644
+--- a/game/shared/bms/bm_killstreak_announcer.cpp
++++ b/game/shared/bms/bm_killstreak_announcer.cpp
+@@ -551,27 +551,28 @@ void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
+ 	if ( !event )
+ 		return;
+ 
+-		if ( !strcmp( event->GetName(), "broadcast_killstreak" ) )
++		if ( !V_strcmp( event->GetName(), "broadcast_killstreak" ) )
+ 		{
+ 			C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+ 			int iPlayer = event->GetInt( "playerid" );
+ 			int iLocalPlayer = pLocalPlayer ? pLocalPlayer->GetUserID() : -1;
+-			if ( iPlayer == -1 || bm_announcer.GetInt() == 2 || ( bm_announcer.GetInt() == 1 && iLocalPlayer == iPlayer ) )
++			if ( iPlayer == -1 || bm_announcer.GetInt() == 2 || ( bm_announcer.GetInt() == 1 && iPlayer == iLocalPlayer ) )
+ 				m_SoundQueue.Insert( event->GetInt( "soundid" ) );
+ 		}
+-		else if ( !strcmp( event->GetName(), "broadcast_teamsound" ) )
++		else if ( !V_strcmp( event->GetName(), "broadcast_teamsound" ) )
+ 		{
+ 			C_BlackMesaPlayer *pLocalPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+ 			if ( pLocalPlayer )
+ 			{
+ 				int iTeam = event->GetInt( "teamid" );
+-				if ( iTeam == -2 || iTeam == pLocalPlayer->GetTeamNumber() )
++				if ( iTeam == -2 || pLocalPlayer->GetTeamNumber() == iTeam )
+ 					m_SoundQueue.Insert( event->GetInt( "soundid" ) );
+ 			}
+ 		}
+-		else if ( !strcmp( event->GetName(), "broadcast_playersound" ) )
++		else if ( !V_strcmp( event->GetName(), "broadcast_playersound" ) )
+ 		{
+-			if ( engine->GetLocalPlayer() == event->GetInt( "playerid" ) )
++			int iLocal = engine->GetLocalPlayer();
++			if ( event->GetInt( "playerid" ) == iLocal )
+ 				m_SoundQueue.Insert( event->GetInt( "soundid" ) );
+ 		}
+ }
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 3a66ff72f..0589f665b 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -1089,7 +1089,7 @@ public:
+ 		if ( pPlayer && !pPlayer->IsDormant() )
+ 		{
+ 			int iEvent = m_iEvent;
+-			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
++			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_GRENADE || iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY ) )
+ 				return;
+ 
+ 			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
