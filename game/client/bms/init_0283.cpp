@@ -231,7 +231,11 @@ CBmsPlayerAvatar::~CBmsPlayerAvatar()
 	delete m_pLargeAvatar;
 }
 
+#ifdef _MSC_VER
+static bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
+#else
 static inline bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
+#endif
 {
 	player_info_t pi;
 	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
@@ -258,6 +262,7 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 	}
 
 	bool bLarge = size > 96;
+
 	CAvatarImage *pImage;
 	if ( bLarge )
 	{
@@ -294,6 +299,19 @@ static int BmsUI_GetAvatarSize()
 
 void BmsUI_RequestAvatar( int iPlayerIndex )
 {
+#ifdef _MSC_VER
+	CSteamID steamID;
+	ISteamFriends *pFriends = steamapicontext->SteamFriends();
+	if ( !pFriends || !GetPlayerSteamID( iPlayerIndex, steamID ) )
+		return;
+
+	if ( !pFriends->RequestUserInformation( steamID, false ) )
+	{
+		pFriends->GetMediumFriendAvatar( steamID );
+		if ( BmsUI_GetAvatarSize() > 96 )
+			pFriends->GetLargeFriendAvatar( steamID );
+	}
+#else
 	ISteamFriends *pFriends = steamapicontext->SteamFriends();
 	if ( !pFriends )
 		return;
@@ -309,6 +327,7 @@ void BmsUI_RequestAvatar( int iPlayerIndex )
 				pFriends->GetLargeFriendAvatar( steamID );
 		}
 	}
+#endif
 }
 
 int BmsUI_YRes( int value )
