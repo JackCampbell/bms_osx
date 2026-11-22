@@ -74,7 +74,17 @@ public:
 
 	~CWeapon_Tau()
 	{
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+		m_flChargeStartTime = gpGlobals->curtime;
+		m_bChargeComplete = false;
+
+		C_BaseCombatWeapon *pSelf = this;
+		pSelf->StopWeaponSound( SPECIAL1 );
+		pSelf->StopWeaponSound( SPECIAL2 );
+		pSelf->StopWeaponSound( RELOAD );
+#else
 		StopCharge();
+#endif
 	}
 
 #ifndef CLIENT_DLL
@@ -169,10 +179,7 @@ public:
 		MessageEnd();
 #else
 		HandleEffect( 2 );
-		if ( bChargedShot )
-			HandleEffect( 4 );
-		else
-			HandleEffect( 3 );
+		StartTauEffect( m_pFireEffect, bChargedShot ? "tau_charge_fire" : "tau_fire" );
 #endif
 	}
 
@@ -214,7 +221,11 @@ public:
 #endif
 	}
 
+#ifdef CLIENT_DLL
+	NOINLINE void	OnChargeComplete( void )
+#else
 	void	OnChargeComplete( void )
+#endif
 	{
 		m_bChargeComplete = true;
 		WeaponSound( SPECIAL2 );
@@ -227,6 +238,38 @@ public:
 		if ( m_flNextSecondaryAttack > gpGlobals->curtime )
 			return;
 
+#ifdef CLIENT_DLL
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+		{
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+			pPlayer->m_nButtons &= ~IN_ATTACK2;
+		}
+		else if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			StopCharge();
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+			pPlayer->m_nButtons &= ~IN_ATTACK2;
+		}
+		else
+		{
+			if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
+			{
+				SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
+				SendEffectMessage( 1 );
+			}
+			else
+			{
+				SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
+			}
+
+			WeaponSound( SPECIAL1 );
+			m_flChargeStartTime = gpGlobals->curtime;
+		}
+#else
 		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
 		{
 			if ( pPlayer->GetWaterLevel() == WL_Eyes )
@@ -247,9 +290,7 @@ public:
 
 				WeaponSound( SPECIAL1 );
 				m_flChargeStartTime = gpGlobals->curtime;
-#ifndef CLIENT_DLL
 				pPlayer->m_PainSoundTimer.Invalidate();
-#endif
 				return;
 			}
 		}
@@ -258,6 +299,7 @@ public:
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
 		SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
 		pPlayer->m_nButtons &= ~IN_ATTACK2;
+#endif
 	}
 
 	void	ChargeUp( void )

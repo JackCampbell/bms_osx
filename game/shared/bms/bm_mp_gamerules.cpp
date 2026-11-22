@@ -1312,10 +1312,10 @@ float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 	}
 
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return 0.0f;
+	if ( pState )
+		return pState->GetRemainingTime();
 
-	return pState->GetRemainingTime();
+	return 0.0f;
 }
 
 bool CBM_MP_GameRules::IsInIntermission( void ) const

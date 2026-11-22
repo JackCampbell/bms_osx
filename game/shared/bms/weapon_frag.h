@@ -133,32 +133,29 @@ public:
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
-			float flPrimeTime = m_flPrimeTime;
-			float flCurTime = gpGlobals->curtime;
-			if ( flPrimeTime <= flCurTime )
+			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
-				float flDelta = flCurTime - flPrimeTime;
-				if ( GetFuseTime() <= flDelta || !( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
+				if ( GetFuseTime() > gpGlobals->curtime - m_flPrimeTime )
 				{
-					m_bIsThrowing = false;
-
-					if ( GetActivity() == ACT_VM_PULLBACK_LOW )
-					{
-						SendWeaponAnim( ACT_VM_SECONDARYATTACK );
-					}
-					else
-					{
-						SendWeaponAnim( ACT_VM_THROW );
-					}
-
-					WeaponSound( SINGLE, 0.0f, true );
-					m_flPrimeTime = FLT_MAX;
-					SetNextReload( gpGlobals->curtime + SequenceDuration() );
+					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+						return;
 				}
+				m_bIsThrowing = false;
+
+				if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+				{
+					SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+				}
+				else
+				{
+					SendWeaponAnim( ACT_VM_THROW );
+				}
+
+				WeaponSound( SINGLE, 0.0f, true );
+				m_flPrimeTime = FLT_MAX;
+				SetNextReload( gpGlobals->curtime + SequenceDuration() );
 			}
 		}
-
-		BaseClass::ItemPostFrame();
 	}
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )

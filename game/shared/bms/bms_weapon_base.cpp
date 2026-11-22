@@ -300,10 +300,17 @@ void C_BlackMesaBaseWeapon::DoWorldModelMuzzleEffects( void )
 
 bool C_BlackMesaBaseWeapon::ShouldPredict( void )
 {
+#ifdef _MSC_VER
+	if ( IsPredicted() && C_BasePlayer::IsLocalPlayer( GetOwner() ) )
+		return true;
+
+	return false;
+#else
 	if ( IsPredicted() )
 		return C_BasePlayer::IsLocalPlayer( GetOwner() );
 
 	return false;
+#endif
 }
 
 void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pViewModel )
@@ -557,10 +564,17 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 bool CBlackMesaBaseWeapon::Ready( void )
 {
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	if ( m_bIsLowered )
+		return ToggleLowered();
+
+	return false;
+#else
 	if ( !m_bIsLowered )
 		return false;
 
 	return ToggleLowered();
+#endif
 }
 
 bool CBlackMesaBaseWeapon::Lower( void )
@@ -1053,6 +1067,22 @@ bool CBlackMesaBaseWeapon::Holster( CBaseCombatWeapon *pSwitchingTo )
 
 bool CBlackMesaBaseWeapon::Reload( void )
 {
+#ifdef CLIENT_DLL
+	if ( BaseClass::Reload() )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		}
+
+		WeaponSound( RELOAD );
+
+		return true;
+	}
+
+	return false;
+#else
 	bool bRet = BaseClass::Reload();
 	if ( !bRet )
 		return bRet;
@@ -1066,6 +1096,7 @@ bool CBlackMesaBaseWeapon::Reload( void )
 	WeaponSound( RELOAD );
 
 	return bRet;
+#endif
 }
 
 void CBlackMesaBaseWeapon::UpdateButtons( void )
@@ -1074,6 +1105,12 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 	if ( !pPlayer )
 		return;
 
+#ifdef CLIENT_DLL
+	m_bReleasedAttack1Button = m_bReleasedAttack1Button || !( pPlayer->m_nButtons & IN_ATTACK );
+	m_bReleasedAttack2Button = m_bReleasedAttack2Button || !( pPlayer->m_nButtons & IN_ATTACK2 );
+	m_bHoldingAttack1Button = m_bHoldingAttack1Button && ( pPlayer->m_nButtons & IN_ATTACK );
+	m_bHoldingAttack2Button = m_bHoldingAttack2Button && ( pPlayer->m_nButtons & IN_ATTACK2 );
+#else
 	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
 		m_bReleasedAttack1Button = true;
 
@@ -1085,6 +1122,7 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 
 	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
 		m_bHoldingAttack2Button = false;
+#endif
 }
 
 void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
