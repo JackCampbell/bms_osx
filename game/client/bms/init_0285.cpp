@@ -136,6 +136,7 @@ static inline bool GetKeyboardHint( const SpectatorHintDef_t &def, SpectatorHint
 	return true;
 }
 
+#ifndef _MSC_VER
 static inline bool GetControllerHint( const SpectatorHintDef_t &def, SpectatorHint_t &hint )
 {
 	EInputActionOrigin origin = g_pInputSystem->GetSteamControllerActionOrigin( def.m_pszAction, GAME_ACTION_SET_SPECTATOR );
@@ -153,15 +154,21 @@ static inline bool GetControllerHint( const SpectatorHintDef_t &def, SpectatorHi
 	}
 	return true;
 }
+#endif
 
 void CBlackMesaSpectatorGUI::UpdateHints()
 {
 	m_Hints.RemoveAll();
 
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	int iTeam = pPlayer ? pPlayer->GetTeamNumber() : 0;
+#else
 	int iTeam = 0;
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer )
 		iTeam = pPlayer->GetTeamNumber();
+#endif
 
 	bool bTeamplay = g_pGameRules && g_pGameRules->IsTeamplay();
 	const char *pszTeamLabel = NULL;
@@ -184,11 +191,20 @@ void CBlackMesaSpectatorGUI::UpdateHints()
 		if ( !hints[i].m_pszLabel )
 			continue;
 
+#ifdef _MSC_VER
+		SpectatorHint_t hint;
+		memset( &hint, 0, sizeof( hint ) );
+		hint.m_pwszLabel = BmsUI_Localize( hints[i].m_pszLabel );
+
+		if ( bController ? GetControllerHint( hints[i], hint ) : ::GetKeyboardHint( hints[i], hint ) )
+			m_Hints.AddToTail( hint );
+#else
 		SpectatorHint_t hint = {};
 		hint.m_pwszLabel = BmsUI_Localize( hints[i].m_pszLabel );
 
 		if ( bController ? ::GetControllerHint( hints[i], hint ) : ::GetKeyboardHint( hints[i], hint ) )
 			m_Hints.AddToTail( hint );
+#endif
 	}
 }
 
