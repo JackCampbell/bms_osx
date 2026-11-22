@@ -1,0 +1,236 @@
+diff --git a/game/server/bms/ai_baseaviator.h b/game/server/bms/ai_baseaviator.h
+index e8c95d93a..1a598dec7 100644
+--- a/game/server/bms/ai_baseaviator.h
++++ b/game/server/bms/ai_baseaviator.h
+@@ -340,13 +340,19 @@ inline void CAI_BaseAviator<BASE_NPC>::GetAngleLimits( float &flPitch, float &fl
+ 	GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
+ 
+ 	flPitch = RAD2DEG( asin( DotProduct( vecForward, vecPitchDir ) ) );
+-	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
++	float flMaxPitch = GetThetaPitchLimit().y;
++	float flMinPitch = GetThetaPitchLimit().x;
++	flPitch = clamp( flPitch, flMinPitch, flMaxPitch );
+ 
+ 	flYaw = ( vecYawDir.x == 0.0f && vecYawDir.y == 0.0f ) ? 0.0f : RAD2DEG( atan2( vecYawDir.y, vecYawDir.x ) );
+-	flYaw = clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y ) + GetYawOffset();
++	float flMaxYaw = GetThetaYawLimit().y;
++	float flMinYaw = GetThetaYawLimit().x;
++	flYaw = clamp( flYaw, flMinYaw, flMaxYaw ) + GetYawOffset();
+ 
+ 	flRoll = RAD2DEG( asin( DotProduct( vecRight, vecRollDir ) ) );
+-	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
++	float flMaxRoll = GetThetaRollLimit().y;
++	float flMinRoll = GetThetaRollLimit().x;
++	flRoll = clamp( flRoll, flMinRoll, flMaxRoll );
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/ai_basecolleague.cpp b/game/server/bms/ai_basecolleague.cpp
+index 8d7e8b852..d10e32897 100644
+--- a/game/server/bms/ai_basecolleague.cpp
++++ b/game/server/bms/ai_basecolleague.cpp
+@@ -645,16 +645,17 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ //-----------------------------------------------------------------------------
+ bool CAI_BaseColleague::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
+ {
+-	if ( BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule ) )
+-		return true;
+-
+-	if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
+-		return true;
++	bool bResult = BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule );
++	if ( !bResult )
++	{
++		if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
++			return true;
+ 
+-	if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
+-		return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
++		if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
++			return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
++	}
+ 
+-	return false;
++	return bResult;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/ai_basehelicopter.cpp b/game/server/bms/ai_basehelicopter.cpp
+index 0bcf8a555..9583fb947 100644
+--- a/game/server/bms/ai_basehelicopter.cpp
++++ b/game/server/bms/ai_basehelicopter.cpp
+@@ -382,7 +382,8 @@ bool CAI_BaseHelicopter::OverrideMove( float flInterval )
+ {
+ 	UpdateNavigation();
+ 
+-	return BaseClass::OverrideMove( flInterval );
++	BaseClass::OverrideMove( flInterval );
++	return true;
+ }
+ 
+ int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+diff --git a/game/server/bms/ai_basemarine.cpp b/game/server/bms/ai_basemarine.cpp
+index e7bbcf299..d1e06a660 100644
+--- a/game/server/bms/ai_basemarine.cpp
++++ b/game/server/bms/ai_basemarine.cpp
+@@ -417,7 +417,7 @@ bool CAI_BaseMarine::OverrideMoveFacing( const AILocalMoveGoal_t &move, float fl
+ 
+ bool CAI_BaseMarine::UpdateEnemyMemory( CBaseEntity *pEnemy, const Vector &position, CBaseEntity *pInformer )
+ {
+-	if ( HasSpawnFlags( SF_MARINE_NO_LOOK ) )
++	if ( GetSpawnFlags() & SF_MARINE_NO_LOOK )
+ 	{
+ 		// NO_LOOK marines are not supposed to get enemies from their squadmates
+ 		return false;
+diff --git a/game/server/bms/ai_baseswimmer.cpp b/game/server/bms/ai_baseswimmer.cpp
+index 15a58c040..850dd98d9 100644
+--- a/game/server/bms/ai_baseswimmer.cpp
++++ b/game/server/bms/ai_baseswimmer.cpp
+@@ -42,13 +42,19 @@ void CAI_BaseSwimmer::GetAngleLimits( float &flPitch, float &flYaw, float &flRol
+ 	bool bNoYaw = ( m_vecIdealDirection.x == 0.0f && m_vecIdealDirection.y == 0.0f );
+ 
+ 	flPitch = RAD2DEG( -asin( GetAbsVelocity().z / GetSpeed() ) );
+-	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
++	float flMaxPitch = GetThetaPitchLimit().y;
++	float flMinPitch = GetThetaPitchLimit().x;
++	flPitch = clamp( flPitch, flMinPitch, flMaxPitch );
+ 
+ 	flYaw = bNoYaw ? 0.0f : RAD2DEG( atan2( m_vecIdealDirection.y, m_vecIdealDirection.x ) );
+-	flYaw = clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y ) + GetYawOffset();
++	float flMaxYaw = GetThetaYawLimit().y;
++	float flMinYaw = GetThetaYawLimit().x;
++	flYaw = clamp( flYaw, flMinYaw, flMaxYaw ) + GetYawOffset();
+ 
+ 	flRoll = RAD2DEG( asin( DotProduct( vecRight, m_vecIdealDirection ) ) );
+-	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
++	float flMaxRoll = GetThetaRollLimit().y;
++	float flMinRoll = GetThetaRollLimit().x;
++	flRoll = clamp( flRoll, flMinRoll, flMaxRoll );
+ }
+ 
+ bool CAI_BaseSwimmer::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
+diff --git a/game/server/bms/ai_basezombie.cpp b/game/server/bms/ai_basezombie.cpp
+index dd4a22aaa..8774a97d3 100644
+--- a/game/server/bms/ai_basezombie.cpp
++++ b/game/server/bms/ai_basezombie.cpp
+@@ -255,7 +255,9 @@ bool CAI_BaseZombie::CanFlinch( void )
+ //---------------------------------------------------------
+ bool CAI_BaseZombie::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
+ {
+-	return dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) != NULL;
++	if ( dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) )
++		return true;
++	return false;
+ }
+ 
+ //---------------------------------------------------------
+@@ -1302,7 +1304,9 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
+ 	{
+ 		pHurt = m_hPhysicsEnt;
+ 
+-		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
++		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter();
++		VectorNormalize( vForce );
++		vForce *= 5 * 24;
+ 
+ 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
+ 		pHurt->TakeDamage( info );
+@@ -1331,20 +1335,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
+ 			{
+ 			case ZOMBIE_BLOOD_LEFT_HAND:
+ 				if( GetAttachment( "blood_left", vecBloodPos ) )
+-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
++					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
+ 				break;
+ 
+ 			case ZOMBIE_BLOOD_RIGHT_HAND:
+ 				if( GetAttachment( "blood_right", vecBloodPos ) )
+-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
++					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
+ 				break;
+ 
+ 			case ZOMBIE_BLOOD_BOTH_HANDS:
+ 				if( GetAttachment( "blood_left", vecBloodPos ) )
+-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
++					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
+ 
+ 				if( GetAttachment( "blood_right", vecBloodPos ) )
+-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
++					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
+ 				break;
+ 
+ 			case ZOMBIE_BLOOD_BITE:
+diff --git a/game/server/bms/ai_behavior_heal.cpp b/game/server/bms/ai_behavior_heal.cpp
+index 11cb4c7ae..e26546b15 100644
+--- a/game/server/bms/ai_behavior_heal.cpp
++++ b/game/server/bms/ai_behavior_heal.cpp
+@@ -69,45 +69,47 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
+ 	case TASK_HEAL_GET_PATH_TO_TARGET:
+ 		{
+ 			CBaseEntity *pTarget = FindHealTarget();
+-			if ( pTarget )
++			if ( !pTarget )
+ 			{
+-				GetOuter()->SetTarget( pTarget );
+-
+-				AI_NavGoal_t goal;
+-				goal.type = GOALTYPE_LOCATION;
+-				goal.dest = GetOuter()->GetTarget()->WorldSpaceCenter();
+-				goal.pTarget = GetOuter()->GetTarget();
+-
+-				if ( !GetNavigator()->SetGoal( goal ) )
+-				{
+-					TaskFail( FAIL_NO_ROUTE );
+-				}
+-				else
+-				{
+-					TaskComplete();
+-				}
++				TaskFail( FAIL_NO_TARGET );
+ 				return;
+ 			}
+ 
+-			TaskFail( FAIL_NO_TARGET );
++			GetOuter()->SetTarget( pTarget );
++
++			AI_NavGoal_t goal;
++			goal.type = GOALTYPE_LOCATION;
++			goal.dest = GetTarget()->WorldSpaceCenter();
++			goal.pTarget = GetTarget();
++
++			if ( !GetNavigator()->SetGoal( goal ) )
++			{
++				TaskFail( FAIL_NO_ROUTE );
++			}
++			else
++			{
++				TaskComplete();
++			}
+ 		}
+ 		break;
+ 
+ 	case TASK_HEAL:
+ 		{
+-			CBaseEntity *pTarget = GetOuter()->GetTarget();
++			CBaseEntity *pTarget = GetTarget();
+ 			if ( !pTarget )
+ 			{
+ 				TaskFail( FAIL_NO_TARGET );
+ 				return;
+ 			}
+-			if ( pTarget->GetAbsOrigin().DistTo( GetAbsOrigin() ) > m_flMaxHealDistance || !ShouldHealTarget( pTarget ) )
++			if ( pTarget->GetAbsOrigin().DistTo( GetAbsOrigin() ) <= m_flMaxHealDistance && ShouldHealTarget( pTarget ) )
++			{
++				GetOuter()->SpeakSentence( 2 );
++				GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
++			}
++			else
+ 			{
+ 				TaskFail( FAIL_NO_TARGET );
+-				return;
+ 			}
+-			GetOuter()->SpeakSentence( 2 );
+-			GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+ 		}
+ 		break;
+ 
