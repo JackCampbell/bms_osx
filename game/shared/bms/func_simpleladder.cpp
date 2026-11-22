@@ -137,7 +137,7 @@ int C_FuncSimpleLadder::DrawModel( int flags )
 	if ( !sv_showladders.GetBool() )
 		return 0;
 
-	if ( ( flags & ( STUDIO_RENDER | STUDIO_SHADOWDEPTHTEXTURE ) ) == ( STUDIO_RENDER | STUDIO_SHADOWDEPTHTEXTURE ) )
+	if ( ( flags & STUDIO_RENDER ) && ( flags & STUDIO_SHADOWDEPTHTEXTURE ) )
 		return 0;
 
 	return BaseClass::DrawModel( flags );

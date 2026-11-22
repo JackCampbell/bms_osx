@@ -44,15 +44,19 @@ NavErrorType CBlackMesaNavArea::Load( CUtlBuffer &fileBuffer, unsigned int versi
 		Warning( "Unknown NavArea sub-version number\n" );
 		return NAV_INVALID_FILE;
 	}
-	else if ( subVersion < 1 )
+
+	if ( subVersion == 0 )
 	{
-		// no data
 		return NAV_OK;
 	}
 
 	if ( subVersion >= 1 )
 	{
 		m_nGameAttributeFlags = fileBuffer.GetUnsignedInt();
+	}
+	else
+	{
+		m_nGameAttributeFlags = 0;
 	}
 
 	return NAV_OK;

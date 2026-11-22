@@ -234,7 +234,14 @@ void CMusicTrack::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
-	m_hNextTrack = ( m_strNextTrackEntity != NULL_STRING ) ? gEntList.FindEntityByName( NULL, m_strNextTrackEntity ) : NULL;
+	if ( m_strNextTrackEntity != NULL_STRING )
+	{
+		m_hNextTrack = gEntList.FindEntityByName( NULL, m_strNextTrackEntity );
+	}
+	else
+	{
+		m_hNextTrack = NULL;
+	}
 
 	if ( !m_hNextTrack.IsValid() && gpGlobals->curtime >= m_flStateDone )
 	{

@@ -420,28 +420,28 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 		switch ( attacker.m_iKills )
 		{
 		case 4:
-			pszStreak = "on a KILLING SPREE";
 			FireStreakSound( iAttacker, STREAK_KILLINGSPREE );
+			pszStreak = "on a KILLING SPREE";
 			break;
 		case 6:
-			pszStreak = "on a RAMPAGE";
 			FireStreakSound( iAttacker, STREAK_RAMPAGE );
+			pszStreak = "on a RAMPAGE";
 			break;
 		case 9:
-			pszStreak = "DOMINATING";
 			FireStreakSound( iAttacker, STREAK_DOMINATING );
+			pszStreak = "DOMINATING";
 			break;
 		case 12:
-			pszStreak = "UNSTOPPABLE";
 			FireStreakSound( iAttacker, STREAK_UNSTOPPABLE );
+			pszStreak = "UNSTOPPABLE";
 			break;
 		case 15:
-			pszStreak = "GODLIKE";
 			FireStreakSound( iAttacker, STREAK_GODLIKE );
+			pszStreak = "GODLIKE";
 			break;
 		case 18:
-			pszStreak = "WICKED SICK";
 			FireStreakSound( iAttacker, STREAK_WICKEDSICK );
+			pszStreak = "WICKED SICK";
 			break;
 		default:
 			return;

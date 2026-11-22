@@ -69,10 +69,17 @@ ParamsHandle_t CParamsManager::GetInvalidInstanceHandle( void ) const
 
 ParamsHandle_t CParamsManager::GetParamsInstanceHandle( const char *pszName ) const
 {
+#ifdef CLIENT_DLL
+	if ( pszName )
+		return m_Instances.Find( pszName );
+
+	return m_Instances.InvalidIndex();
+#else
 	if ( !pszName )
 		return m_Instances.InvalidIndex();
 
 	return m_Instances.Find( pszName );
+#endif
 }
 
 IParamsInstance *CParamsManager::GetParamsInstance( ParamsHandle_t hInstance ) const

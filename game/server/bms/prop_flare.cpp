@@ -70,8 +70,7 @@ public:
 	{
 		if ( pActivator && pActivator->IsPlayer() )
 		{
-			variant_t emptyVariant;
-			AcceptInput( "TurnOn", pActivator, pCaller, emptyVariant, 0 );
+			AcceptInput( "TurnOn", pActivator, pCaller, variant_t(), 0 );
 		}
 
 		BaseClass::Use( pActivator, pCaller, useType, value );

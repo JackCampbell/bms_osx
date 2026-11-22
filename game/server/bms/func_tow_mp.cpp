@@ -74,11 +74,9 @@ void CFuncTOWMP::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 	if ( !m_hDynamicProp )
 		return;
 
-	int iAttachment = m_hDynamicProp->LookupAttachment( "laser" );
-
 	Vector vecOrigin, vecForward;
 	Vector vecSrc;
-	if ( m_hDynamicProp->GetAttachment( iAttachment, vecOrigin, &vecForward, NULL, NULL ) )
+	if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
 	{
 		trace_t tr;
 		CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );

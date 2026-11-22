@@ -121,14 +121,15 @@ void CFuncConveyor::StartTouch( CBaseEntity *pOther )
 
 void CFuncConveyor::GetGroundVelocityToApply( Vector &vecGroundVel )
 {
-	if ( !HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
+	if ( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
+	{
+		AngleVectors( m_angDirection, &vecGroundVel );
+		vecGroundVel *= m_flSpeed;
+	}
+	else
 	{
 		vecGroundVel.Init();
-		return;
 	}
-
-	AngleVectors( m_angDirection, &vecGroundVel );
-	vecGroundVel *= m_flSpeed;
 }
 
 IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )

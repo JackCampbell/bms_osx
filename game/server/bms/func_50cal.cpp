@@ -81,11 +81,18 @@ void CFunc50Cal::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int 
 
 void CFunc50Cal::InputStopFiring( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( m_hDynamicProp && m_iIdleSeq != -1 )
+	{
+		m_hDynamicProp->ResetSequence( m_iIdleSeq );
+	}
+#else
 	CDynamicProp *pProp = m_hDynamicProp;
 	if ( pProp && m_iIdleSeq != -1 )
 	{
 		pProp->ResetSequence( m_iIdleSeq );
 	}
+#endif
 }
 
 void CFunc50Cal::OnStartControlled()
