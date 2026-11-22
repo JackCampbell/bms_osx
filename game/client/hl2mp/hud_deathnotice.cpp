@@ -413,7 +413,8 @@ private:
 		Color clrAttacker = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iAttacker ) ) );
 		Color clrVictim = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iUserID ) ) );
 
-		AddDeathNotice( bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszAttacker, pszWeapon, pszVictim, clrAttacker, clrVictim );
+		AddLabel( pLabel, "CHudDeathNoticeLabel" );
 	}
 
 	static bool IsLocalPlayer( int iUserID )

@@ -2960,9 +2960,7 @@ void C_BaseEntity::CreateLightEffects( void )
 		newCodeLight_Point_t *dl = g_NewRenderer.CreateCodePointLight( 1 );
 		dl->m_bActive = true;
 		dl->m_nUnknown34[1] = 0;
-		Vector origin = GetAbsOrigin();
-		origin[2] += 16;
-		CodeLightSetOrigin( dl, origin );
+		CodeLightSetOrigin( dl, GetAbsOrigin() + Vector( 0, 0, 16 ) );
 		dl->m_vecColor.x = GammaToLinearFullRange( 250 / 255.0f );
 		dl->m_vecColor.y = GammaToLinearFullRange( 250 / 255.0f );
 		dl->m_vecColor.z = GammaToLinearFullRange( 250 / 255.0f );
