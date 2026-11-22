@@ -429,18 +429,20 @@ CXenGruntPod::CXenGruntPod()
 
 void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool bEnable )
 {
+	IPhysicsObject *pMyPhys = VPhysicsGetObject();
 	CBaseEntity *pEntity = NULL;
 	while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
 	{
-		if ( pEntity->VPhysicsGetObject() && VPhysicsGetObject() )
+		IPhysicsObject *pEntPhys = pEntity->VPhysicsGetObject();
+		if ( ( pMyPhys != NULL ) & ( pEntPhys != NULL ) )
 		{
 			if ( bEnable )
 			{
-				PhysEnableEntityCollisions( VPhysicsGetObject(), pEntity->VPhysicsGetObject() );
+				PhysEnableEntityCollisions( pMyPhys, pEntPhys );
 			}
 			else
 			{
-				PhysDisableEntityCollisions( VPhysicsGetObject(), pEntity->VPhysicsGetObject() );
+				PhysDisableEntityCollisions( pMyPhys, pEntPhys );
 			}
 		}
 	}
