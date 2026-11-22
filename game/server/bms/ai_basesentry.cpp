@@ -344,15 +344,7 @@ void CAI_BaseSentry::RunAI()
 		Vector vecSmoke;
 		if ( GetAttachment( "smoke", vecSmoke ) )
 		{
-			Vector vecPos;
-			Vector vecDir;
-			vecDir.Random( -1, 1 );
-
-			Vector vecOffset;
-			vecOffset.Random( -7, 7 );
-			VectorAdd( vecSmoke, vecOffset, vecPos );
-
-			UTIL_BloodDrips( vecPos, vecDir, BLOOD_COLOR_MECH, 4 );
+			UTIL_BloodDrips( RandomVector( -7, 7 ) + vecSmoke, RandomVector( -1, 1 ), BLOOD_COLOR_MECH, 4 );
 		}
 	}
 

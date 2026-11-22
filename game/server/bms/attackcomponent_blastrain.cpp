@@ -185,7 +185,38 @@ void CBlastRainSingleAttackController::OnBeginState( const State &state )
 		break;
 
 	case STATE_EXPLODE:
-		Explode();
+		{
+			CParticleSystem *pParticles = m_hWarningParticleSystem;
+			if ( pParticles && !pParticles->IsMarkedForDeletion() )
+			{
+				pParticles->StopSound( "npc.nihilanth.mortar_charge" );
+
+				if ( s_flNextAvailableSoundCue < flCurTime )
+				{
+					s_flNextAvailableSoundCue = flCurTime + 0.09375f;
+					pParticles->EmitSound( "npc.nihilanth.mortar_explode" );
+				}
+
+				pParticles->StopParticleSystem();
+			}
+
+			if ( m_bPhase3 )
+			{
+				DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode_phase3", m_vecObjectOrigin, vec3_angle );
+			}
+			else
+			{
+				DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+			}
+
+			CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
+			if ( pParent && !pParent->IsMarkedForDeletion() )
+			{
+				CTakeDamageInfo info( pParent, pParent, m_flDamageAmount, DMG_GENERIC );
+				info.SetMaxDamage( m_flDamageAmount * 0.5f + 1.0f );
+				RadiusDamage( info, m_vecObjectOrigin + Vector( 0, 0, 10 ), m_flDamageRadius, CLASS_NONE, pParent );
+			}
+		}
 		break;
 
 	case STATE_FINISHED:

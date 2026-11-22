@@ -52,7 +52,6 @@ void CAI_FragEvadeBehavior::BuildScheduleTestBitsNotActive( void )
 	{
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
 		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
-		if ( pSound->m_hOwner )
 		{
 			if ( dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() ) )
 			{
@@ -71,13 +70,11 @@ int CAI_FragEvadeBehavior::SelectSchedule( void )
 		if ( pSound )
 		{
 			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
-			if ( pSound->m_hOwner )
 			{
 				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() );
 				if ( pGrenade )
 				{
-					CBaseEntity *pThrower = pGrenade->GetOwnerEntity();
-					if ( !pThrower || GetOuter()->IRelationType( pThrower ) == D_LI )
+					if ( !pGrenade->GetOwnerEntity() || GetOuter()->IRelationType( pGrenade->GetOwnerEntity() ) == D_LI )
 					{
 						GetOuter()->SpeakSentence( FRAGEVADE_SENTENCE_FRIENDLY_GRENADE );
 					}

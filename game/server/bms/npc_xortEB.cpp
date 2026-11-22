@@ -905,13 +905,15 @@ int CNPC_XortEB::RangeAttack1Conditions( float flDot, float flDist )
 
 Vector CNPC_XortEB::BodyTarget( const Vector &posSrc, bool bNoisy )
 {
-	if ( m_BodyTargetBone == -1 )
-		return BaseClass::BodyTarget( posSrc, bNoisy );
+	if ( m_BodyTargetBone != -1 )
+	{
+		Vector vecPosition;
+		QAngle angAngles;
+		GetBonePosition( m_BodyTargetBone, vecPosition, angAngles );
+		return vecPosition;
+	}
 
-	Vector vecPosition;
-	QAngle angAngles;
-	GetBonePosition( m_BodyTargetBone, vecPosition, angAngles );
-	return vecPosition;
+	return BaseClass::BodyTarget( posSrc, bNoisy );
 }
 
 int CNPC_XortEB::MeleeAttack2Conditions( float flDot, float flDist )
@@ -1472,8 +1474,7 @@ int CNPC_XortEB::UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int
 	if ( !pEnemy )
 		return -1;
 
-	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
-	VectorNormalize( vecToMe );
+	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
@@ -2611,8 +2612,8 @@ int CNPC_XortEB::TranslateSchedule( int scheduleType )
 {
 	switch ( scheduleType )
 	{
-	case SCHED_RANGE_ATTACK1:
-		return SCHED_XORTEB_RANGE_ATTACK;
+	case SCHED_CHASE_ENEMY_FAILED:
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
 
 	case SCHED_MELEE_ATTACK1:
 		return SCHED_XORTEB_MELEE_ATTACK1;
@@ -2620,8 +2621,8 @@ int CNPC_XortEB::TranslateSchedule( int scheduleType )
 	case SCHED_MELEE_ATTACK2:
 		return SCHED_XORTEB_DISPEL_ATTACK_NOFACING;
 
-	case SCHED_STANDOFF:
-		return TranslateSchedule( SCHED_CHASE_ENEMY );
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_XORTEB_RANGE_ATTACK;
 
 	case SCHED_CHASE_ENEMY:
 		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
@@ -2635,8 +2636,8 @@ int CNPC_XortEB::TranslateSchedule( int scheduleType )
 		}
 		return SCHED_XORTEB_CHASE_ENEMY;
 
-	case SCHED_CHASE_ENEMY_FAILED:
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
+	case SCHED_STANDOFF:
+		return TranslateSchedule( SCHED_CHASE_ENEMY );
 
 	case SCHED_TAKE_COVER_FROM_ENEMY:
 		return SCHED_XORTEB_TAKE_COVER;
@@ -2821,16 +2822,14 @@ int CNPC_XortEB::SelectSchedule( void )
 		return SCHED_XORTEB_TELEPORT;
 	}
 
-	if ( m_NPCState != NPC_STATE_COMBAT )
-	{
-		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
-			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+	if ( m_NPCState == NPC_STATE_COMBAT )
+		return SelectCombatSchedule();
 
-		BehaviorSelectSchedule();
-		return BaseClass::SelectSchedule();
-	}
+	if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) )
+		return SCHED_XORTEB_RUN_TO_HEAL_NODE;
 
-	return SelectCombatSchedule();
+	BehaviorSelectSchedule();
+	return BaseClass::SelectSchedule();
 }
 
 void CNPC_XortEB::OnScheduleChange( void )

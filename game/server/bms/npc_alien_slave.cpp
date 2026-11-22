@@ -390,15 +390,19 @@ Activity CNPC_AlienSlave::NPC_TranslateActivity( Activity eNewActivity )
 {
 	if ( m_bIsPossessed )
 	{
-		if ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT )
+		if ( m_NPCState == NPC_STATE_COMBAT || m_NPCState == NPC_STATE_ALERT )
 		{
-			if ( eNewActivity == ACT_IDLE )
+			switch ( eNewActivity )
+			{
+			case ACT_IDLE:
 				return ACT_IDLE_STIMULATED;
-			if ( eNewActivity != ACT_WALK )
-				return BaseClass::NPC_TranslateActivity( eNewActivity );
-			return ACT_WALK_AIM;
+			case ACT_WALK:
+				return ACT_WALK_AIM;
+			default:
+				break;
+			}
 		}
-		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
+		if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
 		{
 			return ACT_IDLE_ANGRY;
 		}
