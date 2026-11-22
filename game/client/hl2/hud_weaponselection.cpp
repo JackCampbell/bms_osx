@@ -901,10 +901,26 @@ private:
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoWidth, "SecondaryAmmoWidth", "0", "proportional_int" );
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoHeight, "SecondaryAmmoHeight", "0", "proportional_int" );
 
+#ifdef _MSC_VER
+	NOINLINE void BootUp();
+#else
+	void BootUp();
+#endif
 	friend void HudWeaponSelectionBootUp();
 };
 
 DECLARE_HUDELEMENT( CHudWeaponSelection );
+
+void CHudWeaponSelection::BootUp()
+{
+	vgui::AnimationController *pController = vgui::GetAnimationController();
+	if ( !pController )
+		return;
+
+	m_bBootingUp = 1.0f;
+	pController->RunAnimationCommand( this, "BootingUp", 0.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+	pController->RunAnimationCommand( this, "BootUpSlot", 6.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+}
 
 void HudWeaponSelectionBootUp()
 {
@@ -912,13 +928,7 @@ void HudWeaponSelectionBootUp()
 	if ( !pSelection )
 		return;
 
-	vgui::AnimationController *pController = vgui::GetAnimationController();
-	if ( !pController )
-		return;
-
-	pSelection->m_bBootingUp = 1.0f;
-	pController->RunAnimationCommand( pSelection, "BootingUp", 0.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pSelection, "BootUpSlot", 6.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+	pSelection->BootUp();
 }
 
 float CHudWeaponSelection::GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )

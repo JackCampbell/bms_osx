@@ -286,7 +286,7 @@ void CModelDetailFxWarmup::LevelInitPostEntity()
 		IMaterial *pMaterial = pProxy->GetMaterial();
 		int nWarmupMode = g_DetailFxTypes[2].nBlendMode;
 		int nBlendMode = pProxy->m_pDetailBlendMode->GetIntValue();
-		if ( !pMaterial || !pProxy->m_pDetail->IsTexture() || nWarmupMode == nBlendMode )
+		if ( !pMaterial || !pProxy->m_pDetail->IsTexture() || nBlendMode == nWarmupMode )
 			continue;
 
 		pProxy->m_pDetailBlendMode->SetIntValue( nWarmupMode );
@@ -308,6 +308,9 @@ ModelDetailFx::~ModelDetailFx()
 
 inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 {
+	if ( !pAnimating )
+		return false;
+
 	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
 	if ( !pFx->bActive )
 		return false;
@@ -377,14 +380,12 @@ void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 	{
 		if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
 		{
-			C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
-			if ( pWeapon && ApplyDetailFx( pWeapon ) )
+			if ( ApplyDetailFx( g_hDetailFxWeapon.Get() ) )
 				return;
 		}
 	}
 
-	C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-	if ( pAnimating && ApplyDetailFx( pAnimating ) )
+	if ( ApplyDetailFx( pEntity->GetBaseAnimating() ) )
 		return;
 
 	m_pDetailBlendFactor->SetFloatValue( 0.0f );
