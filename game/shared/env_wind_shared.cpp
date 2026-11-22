@@ -79,6 +79,21 @@
 // globals
 //-----------------------------------------------------------------------------
 
+#ifdef CLIENT_DLL
+CON_COMMAND( cl_tree_sway_dir, "sets tree sway wind direction and strength" )
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( args.ArgC() == 3 )
+	{
+		Vector vWind;
+		vWind.x = Q_atof( args[1] );
+		vWind.y = Q_atof( args[2] );
+		vWind.z = 0.0f;
+		pRenderContext->SetVectorRenderingParameter( VECTOR_RENDERPARM_WIND_DIRECTION, vWind );
+	}
+}
+#endif
+
 static CUtlLinkedList< CEnvWindShared * > s_windControllers;
 
 CEnvWindShared::CEnvWindShared() : m_WindAveQueue(10), m_WindVariationQueue(10)
