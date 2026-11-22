@@ -1,0 +1,32 @@
+diff --git a/game/shared/bms/weapon_357.cpp b/game/shared/bms/weapon_357.cpp
+index 06e40dabe..0b15f645d 100644
+--- a/game/shared/bms/weapon_357.cpp
++++ b/game/shared/bms/weapon_357.cpp
+@@ -54,9 +54,9 @@ public:
+ 		const Vector &vecSpread = GetBulletSpread( mode );
+ #ifdef _MSC_VER
+ 		float flSpreadX = vecSpread.x;
+-		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ 		float flSpreadY = vecSpread.y;
+-		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ #else
+ 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+ 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+diff --git a/game/shared/bms/weapon_glock.cpp b/game/shared/bms/weapon_glock.cpp
+index c0062c1a4..78639b194 100644
+--- a/game/shared/bms/weapon_glock.cpp
++++ b/game/shared/bms/weapon_glock.cpp
+@@ -85,9 +85,9 @@ public:
+ 		const Vector &vecSpread = GetBulletSpread( mode );
+ #ifdef _MSC_VER
+ 		float flSpreadX = vecSpread.x;
+-		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ 		float flSpreadY = vecSpread.y;
+-		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ #else
+ 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+ 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );

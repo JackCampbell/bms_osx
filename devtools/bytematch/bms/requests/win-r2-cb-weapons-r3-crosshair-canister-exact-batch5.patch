@@ -1,0 +1,113 @@
+diff --git a/game/server/bms/item_ammo_canister.cpp b/game/server/bms/item_ammo_canister.cpp
+index 5d3aec460..98c8e543f 100644
+--- a/game/server/bms/item_ammo_canister.cpp
++++ b/game/server/bms/item_ammo_canister.cpp
+@@ -72,22 +72,22 @@ public:
+ 
+ 	virtual void	SendItemEvent( CBaseEntity *pPlayer )
+ 	{
+-		SendAmmoEvent( pPlayer, 0, m_iAmmoGlock );
+-		SendAmmoEvent( pPlayer, 1, m_iAmmoMp5 );
+-		SendAmmoEvent( pPlayer, 2, m_iAmmo357 );
+-		SendAmmoEvent( pPlayer, 3, m_iAmmoBolt );
+-		SendAmmoEvent( pPlayer, 4, m_iAmmoBuckshot );
+-		SendAmmoEvent( pPlayer, 5, m_iAmmoEnergy );
+-		SendAmmoEvent( pPlayer, 6, m_iAmmoMp5Grenade );
+-		SendAmmoEvent( pPlayer, 7, m_iAmmoRPG );
+-		SendAmmoEvent( pPlayer, 9, m_iAmmoSatchel );
+-		SendAmmoEvent( pPlayer, 12, m_iAmmoSnark );
+-		SendAmmoEvent( pPlayer, 10, m_iAmmoTripmine );
+-		SendAmmoEvent( pPlayer, 8, m_iAmmoFrag );
++		SendAmmoEvent( m_iAmmoGlock, 0, pPlayer );
++		SendAmmoEvent( m_iAmmoMp5, 1, pPlayer );
++		SendAmmoEvent( m_iAmmo357, 2, pPlayer );
++		SendAmmoEvent( m_iAmmoBolt, 3, pPlayer );
++		SendAmmoEvent( m_iAmmoBuckshot, 4, pPlayer );
++		SendAmmoEvent( m_iAmmoEnergy, 5, pPlayer );
++		SendAmmoEvent( m_iAmmoMp5Grenade, 6, pPlayer );
++		SendAmmoEvent( m_iAmmoRPG, 7, pPlayer );
++		SendAmmoEvent( m_iAmmoSatchel, 9, pPlayer );
++		SendAmmoEvent( m_iAmmoSnark, 12, pPlayer );
++		SendAmmoEvent( m_iAmmoTripmine, 10, pPlayer );
++		SendAmmoEvent( m_iAmmoFrag, 8, pPlayer );
+ 	}
+ 
+ private:
+-	void			SendAmmoEvent( CBaseEntity *pPlayer, int iAmmoID, int iCount )
++	void			SendAmmoEvent( int iCount, int iAmmoID, CBaseEntity *pPlayer )
+ 	{
+ 		if ( !iCount )
+ 			return;
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index ae7f89c0e..377e23d1b 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -639,20 +639,36 @@ void C_BlackMesaBaseWeapon::DrawCrosshair( void )
+ 
+ 	WeaponAttackMode_t mode = GetCurrentAttackMode();
+ 	const Vector &vecSpread = GetBulletSpread( mode );
++#ifdef _MSC_VER
++	float flSpreadX = vecSpread.x;
++	int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
++	float flSpreadY = vecSpread.y;
++	int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
++#else
+ 	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+ 	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++#endif
+ 	int iLength = MIN( XRES( 3 ), YRES( 3 ) );
+ 	int iCenterX = ScreenWidth() / 2;
+ 	int iCenterY = ScreenHeight() / 2;
+ 
+ 	for ( int i = 0; i < 360; i += 90 )
+ 	{
++#ifdef _MSC_VER
++		float flCos = cos( DEG2RAD( i ) );
++		float flSin = sin( DEG2RAD( i ) );
++		int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
++		int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
++		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
++		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
++#else
+ 		float flSin = sin( DEG2RAD( i ) );
+ 		float flCos = cos( DEG2RAD( i ) );
+ 		int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
+ 		int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
+ 		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
+ 		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
++#endif
+ 		vgui::surface()->DrawLine( x0, y0, x1, y1 );
+ 	}
+ }
+diff --git a/game/shared/bms/weapon_mp5.cpp b/game/shared/bms/weapon_mp5.cpp
+index 4628119d0..2fe8a4ae8 100644
+--- a/game/shared/bms/weapon_mp5.cpp
++++ b/game/shared/bms/weapon_mp5.cpp
+@@ -70,9 +70,9 @@ public:
+ 		const Vector &vecSpread = GetBulletSpread( mode );
+ #ifdef _MSC_VER
+ 		float flSpreadX = vecSpread.x;
+-		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ 		float flSpreadY = vecSpread.y;
+-		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ #else
+ 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+ 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index 6748c802b..f33fe2648 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -89,9 +89,9 @@ public:
+ 		const Vector &vecSpread = GetBulletSpread( mode );
+ #ifdef _MSC_VER
+ 		float flSpreadX = vecSpread.x;
+-		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ 		float flSpreadY = vecSpread.y;
+-		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+ 		int iRadius = MIN( iSpreadX, iSpreadY );
+ 		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 32 );
+ #else

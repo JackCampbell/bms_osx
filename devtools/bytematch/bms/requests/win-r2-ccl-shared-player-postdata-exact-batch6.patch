@@ -1,0 +1,68 @@
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 490b0c7e9..810906ffd 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -389,26 +389,24 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired
+ 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+ 	if ( pWeapon )
+ 	{
+-		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
++		return pWeapon->ActivityOverride( baseAct, pRequired );
+ 	}
+-	else
+-	{
+-		if ( pRequired )
+-			*pRequired = false;
+ 
+-		switch ( baseAct )
+-		{
+-		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
+-		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
+-		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
+-		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
+-		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
+-		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
+-		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+-		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
+-		default:
+-			break;
+-		}
++	if ( pRequired )
++		*pRequired = false;
++
++	switch ( baseAct )
++	{
++	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
++	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
++	case ACT_MP_RUN:			return ACT_BMMP_RUN;
++	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
++	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
++	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
++	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
++	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
++	default:
++		break;
+ 	}
+ 
+ 	return baseAct;
+@@ -472,7 +470,10 @@ class CUserMessageThrottleScope
+ public:
+ 	CUserMessageThrottleScope( CBasePlayer *pPlayer, const char **ppszMessages, int nMessageCount ) : m_pPlayer( pPlayer )
+ 	{
+-		m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
++		if ( m_pPlayer )
++		{
++			m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
++		}
+ 	}
+ 	~CUserMessageThrottleScope()
+ 	{
+@@ -1089,7 +1090,7 @@ public:
+ 		if ( pPlayer && !pPlayer->IsDormant() )
+ 		{
+ 			int iEvent = m_iEvent;
+-			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
++			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_GRENADE || iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY ) )
+ 				return;
+ 
+ 			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
