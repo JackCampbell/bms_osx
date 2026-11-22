@@ -64,7 +64,11 @@ void CBlackMesaTeamMenu::OnKeyCodePressed( KeyCode code )
 	}
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
+#else
 static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
+#endif
 {
 	CBlackMesaLoadFadePanel *pPanel = static_cast< CBlackMesaLoadFadePanel * >( gViewPortInterface->FindPanelByName( pszPanel ) );
 	if ( !pPanel )
@@ -75,7 +79,11 @@ static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
 	gViewPortInterface->ShowPanel( pszPanel, true );
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE void ShowTeamMenu( bool bShowLoading )
+#else
 static void ShowTeamMenu( bool bShowLoading )
+#endif
 {
 	if ( !ProxyUI_IsOldGameUI() )
 	{

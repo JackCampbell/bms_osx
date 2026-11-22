@@ -92,10 +92,10 @@ bool CBMSPostProcessProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 
 IMaterial *CBMSPostProcessProxy::GetMaterial()
 {
-	if ( !m_pChromaticCubicDistortion )
-		return NULL;
+	if ( m_pChromaticCubicDistortion )
+		return m_pChromaticCubicDistortion->GetOwningMaterial();
 
-	return m_pChromaticCubicDistortion->GetOwningMaterial();
+	return NULL;
 }
 
 void CBMSPostProcessProxy::OnBind( void *pC_BaseEntity )

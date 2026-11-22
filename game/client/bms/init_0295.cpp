@@ -117,7 +117,11 @@ public:
 		return true;
 	}
 
+#ifdef _MSC_VER
+	FORCEINLINE void MsgFunc_TakeDamage( bf_read &msg )
+#else
 	void MsgFunc_TakeDamage( bf_read &msg )
+#endif
 	{
 		ShowDamageTypes( msg.ReadLong() );
 	}
@@ -156,15 +160,18 @@ DECLARE_HUD_MESSAGE( CHudDamageType, TakeDamage );
 
 static void __MsgFunc_CHudDamageType_TakeArmor( bf_read &msg )
 {
-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/item_battery", "TakeArmor" );
+	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );
+	pElement->ShowIcon( "vgui/hud/item_battery", "TakeArmor" );
 }
 
 static void __MsgFunc_CHudDamageType_TakeHealth( bf_read &msg )
 {
-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/hud_health", "TakeHealth" );
+	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );
+	pElement->ShowIcon( "vgui/hud/hud_health", "TakeHealth" );
 }
 
 static void __MsgFunc_CHudDamageType_TakeRadiationAmmo( bf_read &msg )
 {
-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/damage_radiation", "TakeRadiationAmmo" );
+	CHudDamageType *pElement = GET_HUDELEMENT( CHudDamageType );
+	pElement->ShowIcon( "vgui/hud/damage_radiation", "TakeRadiationAmmo" );
 }
