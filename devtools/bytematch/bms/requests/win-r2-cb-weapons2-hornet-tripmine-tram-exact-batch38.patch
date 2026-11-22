@@ -1,0 +1,85 @@
+diff --git a/game/server/bms/env_tram_screen.cpp b/game/server/bms/env_tram_screen.cpp
+index deca3571f..28fb3961e 100644
+--- a/game/server/bms/env_tram_screen.cpp
++++ b/game/server/bms/env_tram_screen.cpp
+@@ -87,12 +87,9 @@ public:
+ 			return m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
+ 		case 4:
+ 			return m_pFuncTrain.Get()->GetMaxSpeed();
+-		default:
+-			return 0.0f;
+ 		}
+-#ifndef _MSC_VER
++
+ 		return 0.0f;
+-#endif
+ 	}
+ 
+ 	virtual void FireGameEvent( IGameEvent *event )
+diff --git a/game/server/bms/grenade_hornet.cpp b/game/server/bms/grenade_hornet.cpp
+index c364a2484..a171f4e6d 100644
+--- a/game/server/bms/grenade_hornet.cpp
++++ b/game/server/bms/grenade_hornet.cpp
+@@ -178,10 +178,8 @@ void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
+ 	m_flSwarmingRadiusScale = inputdata.value.Float();
+ 	m_bIsSwarming = true;
+ 
+-	float flWarnRadius = m_flAIWarnRadius;
+-	m_flAIWarnRadius = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnRadius : 0.0f;
+-	float flWarnTime = m_flAIWarnTime;
+-	m_flAIWarnTime = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnTime : 0.0f;
++	m_flAIWarnRadius *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
++	m_flAIWarnTime *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+ }
+ 
+ void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
+@@ -189,10 +187,8 @@ void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
+ 	m_flSwarmingNoiseFactor = inputdata.value.Float();
+ 	m_bIsSwarming = true;
+ 
+-	float flWarnRadius = m_flAIWarnRadius;
+-	m_flAIWarnRadius = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnRadius : 0.0f;
+-	float flWarnTime = m_flAIWarnTime;
+-	m_flAIWarnTime = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnTime : 0.0f;
++	m_flAIWarnRadius *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
++	m_flAIWarnTime *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+ }
+ 
+ void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata )
+@@ -200,10 +196,8 @@ void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata
+ 	m_flSwarmingStartingAngle = inputdata.value.Float();
+ 	m_bIsSwarming = true;
+ 
+-	float flWarnRadius = m_flAIWarnRadius;
+-	m_flAIWarnRadius = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnRadius : 0.0f;
+-	float flWarnTime = m_flAIWarnTime;
+-	m_flAIWarnTime = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnTime : 0.0f;
++	m_flAIWarnRadius *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
++	m_flAIWarnTime *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+ }
+ 
+ void CGrenade_Hornet::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
+diff --git a/game/server/bms/grenade_tripmine.cpp b/game/server/bms/grenade_tripmine.cpp
+index be8d581f3..d3d9883da 100644
+--- a/game/server/bms/grenade_tripmine.cpp
++++ b/game/server/bms/grenade_tripmine.cpp
+@@ -125,15 +125,13 @@ private:
+ 		if ( !m_hAttachedTo )
+ 			return true;
+ 
+-#ifdef _MSC_VER
+-		return ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f ||
+-			   ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
+-#else
+ 		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
+ 			return true;
+ 
+-		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
+-#endif
++		if ( ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f )
++			return true;
++
++		return false;
+ 	}
+ 
+ 	Vector					m_vAttachedOrigin;

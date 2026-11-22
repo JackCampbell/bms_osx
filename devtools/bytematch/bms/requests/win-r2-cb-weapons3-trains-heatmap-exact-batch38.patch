@@ -1,0 +1,72 @@
+diff --git a/game/server/bms/bm_heatmap.cpp b/game/server/bms/bm_heatmap.cpp
+index 388c0afa4..2a491334b 100644
+--- a/game/server/bms/bm_heatmap.cpp
++++ b/game/server/bms/bm_heatmap.cpp
+@@ -112,9 +112,12 @@ void CBlackMesaHeatMap::Serialize( const char *pszFileName )
+ 
+ CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
+ {
++	const char *pszFileName = NULL;
+ 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
+ 	{
+-		s_BlackMesaHeatMap.Unserialize( args.ArgC() < 2 ? NULL : args[1] );
++		if ( args.ArgC() > 1 )
++			pszFileName = args[1];
++		s_BlackMesaHeatMap.Unserialize( pszFileName );
+ 		return;
+ 	}
+ 
+@@ -123,9 +126,12 @@ CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
+ 
+ CON_COMMAND( bm_heatmap_serialize, "Flushes the heatmap cache to a file." )
+ {
++	const char *pszFileName = NULL;
+ 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
+ 	{
+-		s_BlackMesaHeatMap.Serialize( args.ArgC() < 2 ? NULL : args[1] );
++		if ( args.ArgC() > 1 )
++			pszFileName = args[1];
++		s_BlackMesaHeatMap.Serialize( pszFileName );
+ 		return;
+ 	}
+ 
+diff --git a/game/server/bms/prop_trains.cpp b/game/server/bms/prop_trains.cpp
+index 7f1c47ad5..c2d6ae188 100644
+--- a/game/server/bms/prop_trains.cpp
++++ b/game/server/bms/prop_trains.cpp
+@@ -172,10 +172,15 @@ public:
+ 
+ 			m_bEmergencyStopActive = false;
+ 
+-			if ( m_hTrain->m_pDriver->GetGroundEntity() == m_hTrain || m_hTrain->m_pDriver->GetGroundEntity() == this )
++			CBaseEntity *pDriver = m_hTrain->m_pDriver;
++			if ( pDriver->GetGroundEntity() == m_hTrain )
++				return;
++
++			if ( m_hTrain->m_pDriver->GetGroundEntity() == this )
+ 				return;
+ 
+-			if ( ( m_hTrain->m_pDriver->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= 128.0f * 128.0f )
++			const Vector &vecDriverPos = m_hTrain->m_pDriver->GetAbsOrigin();
++			if ( vecDriverPos.DistToSqr( GetAbsOrigin() ) <= 128.0f * 128.0f )
+ 				return;
+ 
+ 			if ( m_hTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
+@@ -183,15 +188,15 @@ public:
+ 				DispatchParticleEffect( "TramSparks", PATTACH_ABSORIGIN, this );
+ 				m_hTrain->EmitSound( "OarTram.EmergencyStop" );
+ 				m_hTrain->AcceptInput( "SetEmergencyStop", this, this, variant_t(), 0 );
+-				m_bEmergencyStopActive = true;
+ 			}
+ 			else
+ 			{
+ 				variant_t value;
+ 				value.SetFloat( 0.0f );
+ 				m_hTrain->AcceptInput( "SetSpeedDir", this, this, value, 0 );
+-				m_bEmergencyStopActive = true;
+ 			}
++
++			m_bEmergencyStopActive = true;
+ 		}
+ 	}
+ 

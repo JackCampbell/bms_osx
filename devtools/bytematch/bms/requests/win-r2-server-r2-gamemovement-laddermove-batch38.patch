@@ -1,0 +1,79 @@
+diff --git a/game/shared/gamemovement.cpp b/game/shared/gamemovement.cpp
+index 5190b942b..f1d292a6f 100644
+--- a/game/shared/gamemovement.cpp
++++ b/game/shared/gamemovement.cpp
+@@ -3072,7 +3072,8 @@ bool CGameMovement::LadderMove( void )
+ 	// If I'm already moving on a ladder, use the previous ladder direction
+ 	if ( player->GetMoveType() == MOVETYPE_LADDER )
+ 	{
+-		wishdir = player->m_vecLadderNormal;
++		wishdir = -player->m_vecLadderNormal.Get();
++		wishdir = -wishdir;
+ 	}
+ 	else
+ 	{
+@@ -3082,7 +3083,7 @@ bool CGameMovement::LadderMove( void )
+ 			for (int i=0 ; i<3 ; i++)       // Determine x and y parts of velocity
+ 				wishdir[i] = m_vecForward[i]*mv->m_flForwardMove + m_vecRight[i]*mv->m_flSideMove;
+ 
+-			VectorNormalize(wishdir);
++			wishdir.NormalizeInPlace();
+ 		}
+ 		else
+ 		{
+@@ -3107,28 +3108,29 @@ bool CGameMovement::LadderMove( void )
+ 		if ( player->GetGroundEntity() != NULL )
+ 			return false;
+ 
+-		if ( mv->m_vecVelocity.z > 0.0f || mv->m_vecVelocity.z <= -50.0f )
+-			return false;
++		if ( mv->m_vecVelocity.z <= 0.0f && mv->m_vecVelocity.z > -50.0f && fabsf( mv->m_vecVelocity.x ) > 0.0f && fabsf( mv->m_vecVelocity.y ) > 0.0f )
++		{
++			Vector vecStart = mv->GetAbsOrigin();
++			vecStart.z -= 6.0f;
++			Vector vecEnd = mv->GetAbsOrigin() - ( mv->m_vecVelocity.Normalized() * 24.0f );
+ 
+-		if ( fabsf( mv->m_vecVelocity.x ) <= 0.0f || fabsf( mv->m_vecVelocity.y ) <= 0.0f )
+-			return false;
++			TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask() & ~CONTENTS_PLAYERCLIP, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+ 
+-		Vector vecStart = mv->GetAbsOrigin();
+-		vecStart.z -= 6.0f;
+-		Vector vecEnd = mv->GetAbsOrigin() - ( mv->m_vecVelocity.Normalized() * 24.0f );
++			if ( pm.fraction == 1.0f || !OnLadder( pm ) || pm.plane.normal.z == 1.0f )
++				return false;
+ 
+-		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask() & ~CONTENTS_PLAYERCLIP, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
++			player->SetMoveType( MOVETYPE_LADDER );
++			player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
++			player->SetLadderNormal( pm.plane.normal );
++			mv->m_vecVelocity.Init();
+ 
+-		if ( pm.fraction == 1.0f || !OnLadder( pm ) || pm.plane.normal.z == 1.0f )
++			TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
++			mv->SetAbsOrigin( pm.endpos );
++		}
++		else
++		{
+ 			return false;
+-
+-		player->SetMoveType( MOVETYPE_LADDER );
+-		player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+-		player->m_vecLadderNormal = pm.plane.normal;
+-		mv->m_vecVelocity.Init();
+-
+-		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+-		mv->SetAbsOrigin( pm.endpos );
++		}
+ 	}
+ 
+ 	player->SetMoveType( MOVETYPE_LADDER );
+@@ -3185,7 +3187,7 @@ bool CGameMovement::LadderMove( void )
+ 			// Calculate player's intended velocity
+ 			//Vector velocity = (forward * gpGlobals->v_forward) + (right * gpGlobals->v_right);
+ 			VectorScale( m_vecForward, forwardSpeed, velocity );
+-			VectorMA( velocity, rightSpeed, m_vecRight, velocity );
++			velocity.MulAdd( velocity, m_vecRight, rightSpeed );
+ 
+ 			// Perpendicular in the ladder plane
+ 			VectorCopy( vec3_origin, tmp );
