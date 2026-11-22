@@ -1,0 +1,80 @@
+diff --git a/game/shared/bms/bms_gamemovement.cpp b/game/shared/bms/bms_gamemovement.cpp
+index e200e6845..0a3f75bf8 100644
+--- a/game/shared/bms/bms_gamemovement.cpp
++++ b/game/shared/bms/bms_gamemovement.cpp
+@@ -117,7 +117,7 @@ void CBlackMesaGameMovement::CheckParameters( void )
+ 		 player->GetFlags() & FL_ONTRAIN ||
+ #ifndef CLIENT_DLL
+ #line 113
+-		 player->m_afPhysicsFlags & PFLAG_ONBARNACLE ||
++		 player->HasPhysicsFlag( PFLAG_ONBARNACLE ) ||
+ #endif
+ #line 114
+ 		 IsDead() )
+@@ -132,7 +132,7 @@ void CBlackMesaGameMovement::CheckParameters( void )
+ 	if ( !IsDead() )
+ 	{
+ 		v_angle = mv->m_vecAngles;
+-		v_angle = v_angle + player->m_Local.m_vecPunchAngle;
++		VectorAdd( v_angle, player->m_Local.m_vecPunchAngle, v_angle );
+ 		v_angle += m_pBlackMesaPlayer->m_recoilPunchAngles;
+ 
+ 		if ( player->GetMoveType() != MOVETYPE_ISOMETRIC &&
+@@ -156,7 +156,9 @@ void CBlackMesaGameMovement::CheckParameters( void )
+ 
+ 	if ( IsDead() )
+ 	{
+-		player->SetViewOffset( VEC_DEAD_VIEWHEIGHT_SCALED( player ) );
++		Vector vecDeadView;
++		VectorScale( VEC_DEAD_VIEWHEIGHT, player->GetModelScale(), vecDeadView );
++		player->SetViewOffset( vecDeadView );
+ 	}
+ 
+ 	if ( mv->m_vecAngles[YAW] > 180.0f )
+diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
+index e637b0cf5..8fa0c5b67 100644
+--- a/game/shared/bms/weapon_crossbow.cpp
++++ b/game/shared/bms/weapon_crossbow.cpp
+@@ -569,9 +569,7 @@ bool CWeapon_Crossbow::Deploy( void )
+ 		}
+ 	}
+ 
+-	bool bMP = g_pGameRules->IsMultiplayer();
+-	if ( pViewModel->m_nSkin != (int)bMP )
+-		pViewModel->m_nSkin = (int)bMP;
++	pViewModel->m_nSkin = g_pGameRules->IsMultiplayer() ? 1 : 0;
+ 
+ 	return bRet;
+ #line 575
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index 22818956b..3475270e0 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -405,7 +405,7 @@ public:
+ 		if ( !pPlayer )
+ 			return;
+ 
+-		m_flIntialCharge = Max( flCharge, 0.1f );
++		m_flIntialCharge = Max( 0.1f, flCharge );
+ 
+ 		SendFireEffectMessages( bChargedShot );
+ 
+@@ -419,16 +419,12 @@ public:
+ 			if ( g_pGameRules->IsMultiplayer() )
+ 			{
+ 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
+-				float flScale = clamp( flCharge * 1.3333334f, 0.0f, 1.0f );
+-				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
+-				vecImpulse = -vecForward * ( flScale * flMaxVelocity );
++				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * RemapValClamped( flCharge, 0.0f, 0.75f, 0.0f, 1.0f ) * flMaxVelocity;
+ 			}
+ 			else
+ 			{
+ 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
+-				float flScale = flCharge;
+-				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
+-				vecImpulse = -vecForward * flScale * flMaxVelocity;
++				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * flCharge * flMaxVelocity;
+ 				vecImpulse.z = 0.0f;
+ 			}
+ 
