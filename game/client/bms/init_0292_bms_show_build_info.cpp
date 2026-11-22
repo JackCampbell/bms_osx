@@ -121,27 +121,26 @@ void CHudBuildInfo::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 	CUtlString strBuild = GetBuildString();
 
-	int nTall = ScreenHeight();
-	int y1 = nTall - 48;
+	int y = ScreenHeight() - 48;
 
-	m_pBuildTypeLabel = new vgui::Label( this, "BuildTypeLabel", strBuild.Get() );
+	m_pBuildTypeLabel = new vgui::Label( this, "BuildTypeLabel", strBuild );
 	m_pBuildTypeLabel->SetContentAlignment( vgui::Label::a_center );
 	m_pBuildTypeLabel->SetSize( ScreenWidth(), 12 );
-	m_pBuildTypeLabel->SetPos( 0, y1 );
+	m_pBuildTypeLabel->SetPos( 0, y );
 	m_pBuildTypeLabel->SetFont( hFont );
 
-	int y2 = nTall - 36;
+	y += 12;
 	m_pUsernameLabel = new vgui::Label( this, "UsernameLabel", pszName );
 	m_pUsernameLabel->SetContentAlignment( vgui::Label::a_center );
 	m_pUsernameLabel->SetSize( ScreenWidth(), 12 );
-	m_pUsernameLabel->SetPos( 0, y2 );
+	m_pUsernameLabel->SetPos( 0, y );
 	m_pUsernameLabel->SetFont( hFont );
 
-	int y3 = nTall - 24;
+	y += 12;
 	m_pSteamIdLabel = new vgui::Label( this, "SteamIdLabel", pszSteamID );
 	m_pSteamIdLabel->SetContentAlignment( vgui::Label::a_center );
 	m_pSteamIdLabel->SetSize( ScreenWidth(), 12 );
-	m_pSteamIdLabel->SetPos( 0, y3 );
+	m_pSteamIdLabel->SetPos( 0, y );
 	m_pSteamIdLabel->SetFont( hFont );
 
 	vgui::Panel::ApplySchemeSettings( pScheme );

@@ -145,8 +145,10 @@ ProxyUICharacterPreview::ProxyUICharacterPreview( vgui::Panel *pParent ) : BaseC
 	SetKeyBoardInputEnabled( false );
 	SetBackgroundColor( 17, 17, 17 );
 
-	m_EnvCubemap.Init( "engine/cubemapdefault", TEXTURE_GROUP_CUBE_MAP );
-	m_HDREnvCubemap.Init( "engine/cubemapdefault.hdr", TEXTURE_GROUP_CUBE_MAP );
+	static const char *s_pszEnvCubemap = "engine/cubemapdefault";
+	static const char *s_pszHDREnvCubemap = "engine/cubemapdefault.hdr";
+	m_EnvCubemap.Init( s_pszEnvCubemap, TEXTURE_GROUP_CUBE_MAP );
+	m_HDREnvCubemap.Init( s_pszHDREnvCubemap, TEXTURE_GROUP_CUBE_MAP );
 }
 
 void ProxyUICharacterPreview::Hide()

@@ -323,7 +323,11 @@ void CBlackMesaScoreboardDialog::GetColumns( int wide, ScoreboardColumns_t &cols
 	if ( !bTeamplay )
 		x += BmsUI_YRes( 40 );
 	cols.m_iAvatar = x;
+#ifdef _MSC_VER
+	cols.m_iName = BmsUI_YRes( 38 ) + BmsUI_YRes( 14 ) + cols.m_iAvatar;
+#else
 	cols.m_iName = x + BmsUI_YRes( 38 ) + BmsUI_YRes( 14 );
+#endif
 }
 
 FORCEINLINE void DrawScoreboardHeaderText( vgui::HFont font, int x, int y, const Color &clr, const wchar_t *pszText, bool bRightAlign = false )
@@ -791,7 +795,7 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 		int iTeam = gr->GetTeam( i );
 		bool bPlaying;
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-			bPlaying = ( iTeam == TEAM_HECU || iTeam == TEAM_HEV );
+			bPlaying = ( iTeam == TEAM_HEV || iTeam == TEAM_HECU );
 		else
 			bPlaying = ( iTeam != TEAM_SPECTATOR );
 
@@ -824,14 +828,21 @@ void CBlackMesaScoreboardDialog::UpdatePlayerInfo()
 	}
 
 	m_Players.Sort( ScoreboardPlayerSortFunc );
+#ifdef _MSC_VER
+	for ( int i = 0; i < m_Players.Count(); i++ )
+	{
+		m_Players[i].m_iRank = ( i > 0 && m_Players[i].m_iScore == m_Players[i - 1].m_iScore ) ? m_Players[i - 1].m_iRank : ( i + 1 );
+	}
+#else
 	AssignPlayerRanks( m_Players );
+#endif
 
 	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 	{
 		int iLocalTeam = pLocalPlayer ? pLocalPlayer->GetTeamNumber() : 0;
 		int iHEVScore = gr->GetTeamScore( TEAM_HEV );
 		int iHECUScore = gr->GetTeamScore( TEAM_HECU );
-		bool bHECUFirst = ( iHEVScore < iHECUScore ) || ( iHEVScore == iHECUScore && iLocalTeam == TEAM_HECU );
+		bool bHECUFirst = ( iHECUScore > iHEVScore ) || ( iHECUScore == iHEVScore && iLocalTeam == TEAM_HECU );
 		m_iTeamOrder[0] = bHECUFirst ? TEAM_HECU : TEAM_HEV;
 		m_iTeamOrder[1] = bHECUFirst ? TEAM_HEV : TEAM_HECU;
 		m_iNumTeamSections = 2;
