@@ -8789,7 +8789,8 @@ void CNPC_Gonarch::InputRagdoll( inputdata_t &inputdata )
 	if ( IsAlive() )
 	{
 		m_iHealth = 1;
-		TakeDamage( CTakeDamageInfo( this, this, 1.0f, DMG_CRUSH ) );
+		CTakeDamageInfo info( this, this, m_iHealth, DMG_CRUSH );
+		TakeDamage( info );
 	}
 }
 
