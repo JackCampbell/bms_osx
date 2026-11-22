@@ -431,14 +431,13 @@ int CNPC_AlienGruntElite::MeleeAttack2Conditions( float flDot, float flDist )
 
 	if ( GetEnemy() )
 	{
-		const Vector &vecMine = WorldSpaceCenter();
-		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
-		Vector vecDir = vecEnemy - vecMine;
+		Vector vecDir = GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter();
 		if ( fabs( vecDir.z ) > 80.0f )
 			return COND_NONE;
 
 		trace_t tr;
-		UTIL_TraceHull( WorldSpaceCenter(), WorldSpaceCenter() + vecDir * sk_alien_grunt_melee_jump_range.GetFloat(), Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+		float flRange = sk_alien_grunt_melee_jump_range.GetFloat();
+		UTIL_TraceHull( WorldSpaceCenter(), WorldSpaceCenter() + vecDir * flRange, Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 		if ( tr.m_pEnt != GetEnemy() )
 			return COND_NONE;
