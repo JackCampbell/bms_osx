@@ -139,8 +139,7 @@ static void ClampPointToWinding( winding_t *w, const Vector &center, Vector &poi
 	Vector dir = center - bestPt;
 	float len = VectorNormalize( dir );
 	float step = len * 0.125f;
-	if ( step > 0.25f )
-		step = 0.25f;
+	step = min( 0.25f, step );
 	point = bestPt + dir * step;
 }
 
@@ -180,10 +179,11 @@ static void ComputeFaceXAO( int facenum, float *pOutXAO )
 	int numLuxels = smax * tmax;
 	memset( pOutXAO, 0, numLuxels * 4 * sizeof( float ) );
 
+	float baseOffset = pDispTree ? 0.0f : -0.5f;
 	float invSubS = 1.0f / (float)subS;
-	float startS = ( pDispTree ? 0.0f : -0.5f ) + invSubS * 0.5f;
+	float startS = baseOffset + invSubS * 0.5f;
 	float invSubT = 1.0f / (float)subT;
-	float startT = ( pDispTree ? 0.0f : -0.5f ) + invSubT * 0.5f;
+	float startT = baseOffset + invSubT * 0.5f;
 
 	for ( int ray = g_XAORayDirs.Count() - 1; ray >= 0; ray-- )
 	{

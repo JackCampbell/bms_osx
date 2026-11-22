@@ -133,8 +133,9 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 			CCoreDispInfo *pDisp = g_CoreDispInfos[dispIndex];
 			mapdispinfo_t *pMapDisp = &mapdispinfo[dispIndex];
 
+			dtexdata_t *pTexData = GetTexData( texinfo[pMapDisp->face.texinfo].texdata );
 			MaterialSystemMaterial_t matID = FindOriginalMaterial(
-				TexDataStringTable_GetString( GetTexData( texinfo[pMapDisp->face.texinfo].texdata )->nameStringTableID ),
+				TexDataStringTable_GetString( pTexData->nameStringTableID ),
 				NULL, true );
 
 			CUtlVector<unsigned short> indices;
@@ -160,10 +161,10 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 
 			for ( int t = 0; t < triCount; t++ )
 			{
-				Vector v0, v1, v2;
+				Vector verts[3];
 				float flBlend1 = 0.0f, flBlend2 = 0.0f, flBlend3 = 0.0f;
 
-				pDisp->GetVert( indices[t * 3 + 0], v0 );
+				pDisp->GetVert( indices[t * 3 + 0], verts[0] );
 				if ( pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND )
 				{
 					Vector4D mb;
@@ -177,7 +178,7 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 					flBlend1 = pDisp->GetAlpha( indices[t * 3 + 0] );
 				}
 
-				pDisp->GetVert( indices[t * 3 + 1], v1 );
+				pDisp->GetVert( indices[t * 3 + 1], verts[1] );
 				if ( pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND )
 				{
 					Vector4D mb;
@@ -191,7 +192,7 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 					flBlend1 += pDisp->GetAlpha( indices[t * 3 + 1] );
 				}
 
-				pDisp->GetVert( indices[t * 3 + 2], v2 );
+				pDisp->GetVert( indices[t * 3 + 2], verts[2] );
 				int hasMultiBlend = pDisp->GetFlags() & DISP_INFO_FLAG_HAS_MULTIBLEND;
 				if ( hasMultiBlend )
 				{
@@ -212,24 +213,21 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 				{
 					if ( flBlend3 > DISP_MULTIBLEND_PROP_THRESHOLD && flBlend3 >= flBlend2 && flBlend3 >= flBlend1 )
 					{
-						const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
-						int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop4" );
+						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop4" );
 						if ( prop != -1 )
 							mat = prop;
 						Msg( "Picked prop4\n" );
 					}
 					else if ( flBlend2 > DISP_MULTIBLEND_PROP_THRESHOLD && flBlend2 >= flBlend1 )
 					{
-						const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
-						int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop3" );
+						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop3" );
 						if ( prop != -1 )
 							mat = prop;
 						Msg( "Picked prop3\n" );
 					}
 					else if ( flBlend1 > DISP_MULTIBLEND_PROP_THRESHOLD )
 					{
-						const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
-						int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop2" );
+						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop2" );
 						if ( prop != -1 )
 							mat = prop;
 						Msg( "Picked prop2\n" );
@@ -237,14 +235,13 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 				}
 				else if ( flBlend1 > 382.5f )
 				{
-					const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
-					int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop2" );
+					int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop2" );
 					if ( prop != -1 )
 						mat = prop;
 				}
 
 				int propIndex = RemapWorldMaterial( mat );
-				physcollision->PolysoupAddTriangle( pSoup, v0, v1, v2, propIndex );
+				physcollision->PolysoupAddTriangle( pSoup, verts[0], verts[1], verts[2], propIndex );
 			}
 		}
 
