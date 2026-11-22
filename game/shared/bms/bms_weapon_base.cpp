@@ -715,7 +715,7 @@ bool CBlackMesaBaseWeapon::ShouldFidget( void )
 	if ( SelectWeightedSequence( ACT_VM_FIDGET ) == ACTIVITY_NOT_AVAILABLE )
 		return false;
 
-	if ( GetActivity() == ACT_VM_IDLE_TO_LOWERED || GetActivity() == ACT_VM_IDLE_LOWERED )
+	if ( GetActivity() == ACT_VM_IDLE_LOWERED || GetActivity() == ACT_VM_IDLE_TO_LOWERED )
 	{
 		ResetFidgetTime();
 		return false;
