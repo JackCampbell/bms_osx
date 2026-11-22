@@ -1,0 +1,172 @@
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.cpp b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+index 6249d87c4..954f99584 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.cpp
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+@@ -614,15 +614,19 @@ CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()
+ 
+ bool CBM_MP_Teamplay_GameRules::GetTeamColor( int iTeam, Color &color ) const
+ {
++	bool bFound = false;
+ 	int iIndex = m_TeamColors.Find( iTeam );
+-	if ( iIndex == m_TeamColors.InvalidIndex() )
++	if ( iIndex != m_TeamColors.InvalidIndex() )
++	{
++		color = m_TeamColors[iIndex].m_HudColor;
++		bFound = true;
++	}
++	else
+ 	{
+ 		DevWarning( 1, "Could not find HUD color for team %d.\n", iTeam );
+-		return false;
+ 	}
+ 
+-	color = m_TeamColors[iIndex].m_HudColor;
+-	return true;
++	return bFound;
+ }
+ 
+ CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
+diff --git a/game/shared/bms/bms_shareddefs.cpp b/game/shared/bms/bms_shareddefs.cpp
+index f5387baee..5c33e792c 100644
+--- a/game/shared/bms/bms_shareddefs.cpp
++++ b/game/shared/bms/bms_shareddefs.cpp
+@@ -236,6 +236,43 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+ 		 ( collisionGroup1 == BMSCOLLISION_GROUP_GONARCH || collisionGroup1 == BMSCOLLISION_GROUP_21 ) )
+ 		return false;
+ 
++#ifdef CLIENT_DLL
++	if ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
++		return false;
++
++	if ( collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH )
++		return false;
++
++	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
++		return false;
++
++	if ( collisionGroup1 == COLLISION_GROUP_NPC_ACTOR )
++	{
++		if ( collisionGroup0 == COLLISION_GROUP_PLAYER || collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
++			return false;
++
++		collisionGroup1 = COLLISION_GROUP_NPC;
++	}
++
++	if ( collisionGroup0 == COLLISION_GROUP_NPC_ACTOR )
++	{
++		collisionGroup0 = COLLISION_GROUP_NPC_ACTOR;
++	}
++	else if ( collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED )
++	{
++		return false;
++	}
++
++	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE )
++	{
++		if ( collisionGroup0 == COLLISION_GROUP_PLAYER ||
++			 collisionGroup0 == COLLISION_GROUP_NPC_ACTOR ||
++			 collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED ||
++			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
++			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE )
++			return false;
++	}
++#else
+ 	if ( collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == BMSCOLLISION_GROUP_GONARCH )
+ 		return false;
+ 
+@@ -265,6 +302,7 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+ 			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
+ 			return false;
+ 	}
++#endif
+ 
+ 	if ( collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
+ 	{
+@@ -356,6 +394,17 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+ 		return false;
+ 	}
+ 
++#ifdef CLIENT_DLL
++	if ( collisionGroup1 == BMSCOLLISION_GROUP_DYNAMIC_PROP )
++	{
++		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
++			 collisionGroup0 == BMSCOLLISION_GROUP_GONARCH ||
++			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB ||
++			 collisionGroup0 == BMSCOLLISION_GROUP_BABYCRAB ||
++			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
++			return false;
++	}
++#else
+ 	if ( collisionGroup1 == BMSCOLLISION_GROUP_DYNAMIC_PROP )
+ 	{
+ 		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
+@@ -365,6 +414,7 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+ 			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB )
+ 			return false;
+ 	}
++#endif
+ 
+ 	return true;
+ }
+diff --git a/game/shared/bms/weapon_crossbow.cpp b/game/shared/bms/weapon_crossbow.cpp
+index 1383015a5..7602d0c9c 100644
+--- a/game/shared/bms/weapon_crossbow.cpp
++++ b/game/shared/bms/weapon_crossbow.cpp
+@@ -288,26 +288,44 @@ Activity CWeapon_Crossbow::GetPrimaryAttackActivity( void )
+ 
+ Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
+ {
++#ifdef CLIENT_DLL
++	if ( !g_pGameRules->IsMultiplayer() && m_iClip1 > 0 )
++	{
++		if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
++			return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
++
++		return ACT_CROSSBOW_BOLT_BACK;
++	}
++
++	return ACT_VM_IDLE;
++#else
+ 	if ( g_pGameRules->IsMultiplayer() )
+ 		return ACT_VM_IDLE;
+ 
+ 	if ( m_iClip1 <= 0 )
+ 		return ACT_VM_IDLE;
+ 
+-#ifdef CLIENT_DLL
+-	if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
+-		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+-#else
+ 	if ( InIronsights() && !GetBlackMesaPlayer()->m_bIronSightsClassicZoom )
+ 		return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+-#endif
+ 
+ 	return ACT_CROSSBOW_BOLT_BACK;
++#endif
+ #line 304
+ }
+ 
+ Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
+ {
++#ifdef CLIENT_DLL
++	if ( m_iClip1 <= 0 )
++		return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
++
++	if ( InIronsights() )
++		return ACT_VM_IDLE_TO_IS;
++
++	if ( m_bNeedsToRearm )
++		return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
++	return ACT_VM_IS_TO_IDLE;
++#else
+ 	if ( m_iClip1 > 0 )
+ 	{
+ 		if ( InIronsights() )
+@@ -319,6 +337,7 @@ Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
+ 	}
+ 
+ 	return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
++#endif
+ }
+ 
+ Activity CWeapon_Crossbow::GetDrawActivity( void ) const
