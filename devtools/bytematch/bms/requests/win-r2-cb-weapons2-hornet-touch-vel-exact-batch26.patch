@@ -1,0 +1,97 @@
+diff --git a/game/server/bms/grenade_hornet.cpp b/game/server/bms/grenade_hornet.cpp
+index f940c3865..c364a2484 100644
+--- a/game/server/bms/grenade_hornet.cpp
++++ b/game/server/bms/grenade_hornet.cpp
+@@ -74,6 +74,7 @@ public:
+ 
+ 	void			HornetSeekThink( void );
+ 	void			HornetTouch( CBaseEntity *pOther );
++	bool			IsThrownByPlayer( void ) const;
+ 
+ 	void			InputDisableSeeking( inputdata_t &inputdata );
+ 	void			InputSetSwarmingWithStartingAngle( inputdata_t &inputdata );
+@@ -83,11 +84,7 @@ public:
+ private:
+ 	void			CalculateHornetVelocity( const Vector &vecDir, float flDist, Vector &vecVelocity )
+ 	{
+-		float flTickScale = 2.0f;
+-		if ( !IsSimulatingOnAlternateTicks() )
+-		{
+-			flTickScale = 1.0f;
+-		}
++		int nTickScale = IsSimulatingOnAlternateTicks() ? 2 : 1;
+ 		float flDrag = m_flTrackDrag;
+ 
+ 		float flDot = -1.0f;
+@@ -100,16 +97,17 @@ private:
+ 
+ 		if ( flDot >= sk_detenator_hornet_track_lock_dot.GetFloat() && flDist <= sk_detenator_hornet_track_lock_distance.GetFloat() )
+ 		{
+-			vecVelocity = vecDir * m_flTrackAcceleration * flTickScale;
++			vecVelocity = vecDir * m_flTrackAcceleration * nTickScale;
+ 		}
+ 		else
+ 		{
+-			vecVelocity = vecDir * ( flDrag * m_flTrackAcceleration ) * flTickScale + GetAbsVelocity() * ( 1.0f - flDrag );
++			vecVelocity = ( 1.0f - flDrag ) * GetAbsVelocity();
++			vecVelocity += vecDir * m_flTrackAcceleration * nTickScale * flDrag;
+ 		}
+ 
+ 		float flSpeed = vecVelocity.Length();
+ 		float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 300.0f : m_flTrackMaxSpeed;
+-		if ( flMaxSpeed != flSpeed && flSpeed > 0.0f )
++		if ( flSpeed > 0.0f && ( flSpeed > flMaxSpeed || flSpeed < flMaxSpeed ) )
+ 		{
+ 			vecVelocity *= flMaxSpeed / flSpeed;
+ 		}
+@@ -378,26 +376,25 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
+ 		return;
+ 	}
+ 
+-	if ( !ToBasePlayer( GetThrower() ) )
++	if ( !IsThrownByPlayer() )
+ 	{
+ 		Detonate();
+ 	}
+-	else if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
++
++	if ( m_bShouldSeekTarget && GetThrower() && !pOther->IsPlayer() )
+ 	{
+ 		Disposition_t nRelation = GetThrower()->IRelationType( pOther );
+-		if ( nRelation == D_FR || nRelation == D_LI || nRelation == D_NU )
++		if ( nRelation == D_FR || nRelation == D_NU || nRelation == D_LI )
+ 		{
+ 			Vector vecVelocity = GetAbsVelocity();
+ 			float flSpeed = VectorNormalize( vecVelocity );
+ 
+ 			Vector vecNormal = pTrace->plane.normal;
+-			float flDot = DotProduct( vecVelocity, vecNormal );
+-			float flBounce = ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f ) * -flDot;
+-			Vector vecDir = vecNormal * flBounce + vecVelocity;
++			float flBounce = -( ( random->RandomFloat( -0.2f, 1.0f ) + 1.0f ) * DotProduct( vecVelocity, vecNormal ) );
++			Vector vecDir;
++			VectorMA( vecVelocity, flBounce, vecNormal, vecDir );
+ 
+-			Vector vecRandom;
+-			vecRandom.Random( -0.2f, 0.2f );
+-			vecDir += vecRandom;
++			vecDir += RandomVector( -0.2f, 0.2f );
+ 			VectorNormalize( vecDir );
+ 
+ 			SetAbsOrigin( GetAbsOrigin() + vecNormal * 4.0f );
+@@ -413,6 +410,15 @@ void CGrenade_Hornet::HornetTouch( CBaseEntity *pOther )
+ 	Explode( &tr );
+ }
+ 
++bool CGrenade_Hornet::IsThrownByPlayer( void ) const
++{
++	CBaseCombatCharacter *pThrower = GetThrower();
++	if ( !pThrower )
++		return false;
++
++	return pThrower->IsPlayer();
++}
++
+ CBaseEntity *CGrenade_Hornet::FindPotentialTarget( void ) const
+ {
+ 	CBaseCombatCharacter *pThrower = GetThrower();
