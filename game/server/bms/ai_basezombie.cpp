@@ -807,11 +807,8 @@ HeadcrabRelease_t CAI_BaseZombie::ShouldReleaseHeadcrab( const CTakeDamageInfo &
 			}
 			else
 			{
-				if ( HasSpawnFlags( SF_ZOMBIE_NO_HEADCRAB ) )
-					return RELEASE_NO;
-
 				// Killed by a shot to body or something. Crab is ok!
-				return RELEASE_IMMEDIATE;
+				return ( m_spawnflags & SF_ZOMBIE_NO_HEADCRAB ) ? RELEASE_NO : RELEASE_IMMEDIATE;
 			}
 		}
 
