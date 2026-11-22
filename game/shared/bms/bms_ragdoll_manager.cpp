@@ -402,7 +402,7 @@ class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGa
 public:
 	typedef CUtlLinkedList< CHandle< C_BaseAnimating >, unsigned short > RagdollList_t;
 
-	CBlackMesaRagdollManager() : CAutoGameSystemPerFrame( "CBlackMesaRagdollManager" )
+	CBlackMesaRagdollManager( const char *pszName ) : CAutoGameSystemPerFrame( pszName )
 	{
 		m_flFramerateMultiplier = 1.0f;
 		m_iMaxRagdolls = 0;
@@ -711,7 +711,7 @@ private:
 	cplane_t		m_ViewPlane;
 };
 
-static CBlackMesaRagdollManager s_BlackMesaRagdollManager;
+static CBlackMesaRagdollManager s_BlackMesaRagdollManager( "CBlackMesaRagdollManager" );
 IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = &s_BlackMesaRagdollManager;
 
 void CBlackMesaRagdollManager::SetMaxRagdollCount( int nCount )
@@ -746,9 +746,13 @@ bool CBlackMesaRagdollManager::ShouldSuppressRagdollCreation( C_BaseAnimating *p
 		return false;
 
 	Vector vecMins, vecMaxs;
+#ifdef _MSC_VER
+	bool bVisible = false;
+#endif
 	pRagdoll->GetRenderBounds( vecMins, vecMaxs );
 
 	const matrix3x4_t &matrix = pRagdoll->RenderableToWorldTransform();
+	cplane_t &srcPlane = m_ViewPlane;
 
 	Vector vecTranslation;
 	MatrixGetColumn( matrix, 3, vecTranslation );
@@ -757,13 +761,24 @@ bool CBlackMesaRagdollManager::ShouldSuppressRagdollCreation( C_BaseAnimating *p
 	VectorIRotate( vecTranslation, matrix, vecInvTranslation );
 
 	cplane_t plane;
-	VectorIRotate( m_ViewPlane.normal, matrix, plane.normal );
+	VectorIRotate( srcPlane.normal, matrix, plane.normal );
+#ifdef _MSC_VER
+	plane.dist = srcPlane.dist * DotProduct( plane.normal, plane.normal ) - DotProduct( plane.normal, vecInvTranslation );
+#else
 	float nx = plane.normal.x, nz = plane.normal.z, ny = plane.normal.y;
-	plane.dist = m_ViewPlane.dist * ( ny * ny + nz * nz + nx * nx ) - ( nx * vecInvTranslation.x + nz * vecInvTranslation.z + ny * vecInvTranslation.y );
+	plane.dist = srcPlane.dist * ( ny * ny + nz * nz + nx * nx ) - ( nx * vecInvTranslation.x + nz * vecInvTranslation.z + ny * vecInvTranslation.y );
+#endif
 	plane.type = PLANE_ANYX;
 	plane.signbits = SignbitsForPlane( &plane );
 
+#ifdef _MSC_VER
+	if ( BoxOnPlaneSide( vecMins, vecMaxs, &plane ) != 2 )
+		bVisible = true;
+
+	return !bVisible;
+#else
 	return BoxOnPlaneSide( vecMins, vecMaxs, &plane ) == 2;
+#endif
 }
 
 void CBlackMesaRagdollManager::LevelInitPreEntity( void )

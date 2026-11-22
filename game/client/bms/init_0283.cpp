@@ -28,7 +28,7 @@ Color g_clrBmsUIOrange( 255, 176, 0, 255 );
 Color g_clrBmsUIWhite( 255, 255, 255, 255 );
 Color g_clrBmsUIBackground( 0, 0, 0, 110 );
 
-#define BMS_DEVELOPER_GROUP		CSteamID( 13916, k_EUniversePublic, k_EAccountTypeClan )
+#define BMS_DEVELOPER_GROUP		CSteamID( (uint64)0x017000000000365cULL )
 
 // Steam SDK 1.53's k_EInputActionOrigin_SteamDeck_A; our isteaminput.h ends at the PS5 origins
 #define BMS_INPUT_ORIGIN_STEAMDECK_FIRST	( (EInputActionOrigin)333 )
@@ -357,10 +357,7 @@ bool BmsUI_IsDeveloper( int iPlayerIndex )
 		return false;
 
 	player_info_t pi;
-	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) )
-		return false;
-
-	if ( !pi.friendsID )
+	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
 		return false;
 
 	CSteamID steamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
@@ -382,6 +379,33 @@ Color BmsUI_FadeColor( const Color &clr )
 	return clr;
 }
 
+#ifdef _MSC_VER
+static bool BmsUI_TryGetTeamColor( int iTeam, Color &clr )
+{
+	CBM_MP_Teamplay_GameRules *pRules = ( g_pGameRules && g_pGameRules->IsTeamplay() ) ? BlackMesaMPTeamplayGameRules() : NULL;
+	if ( pRules && pRules->GetTeamColor( iTeam, clr ) )
+		return true;
+	return false;
+}
+
+Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
+{
+	Color clrTeam;
+	if ( !BmsUI_TryGetTeamColor( iTeam, clrTeam ) )
+		return clrDefault;
+
+	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 255 );
+}
+
+Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
+{
+	Color clrTeam;
+	if ( !BmsUI_TryGetTeamColor( iTeam, clrTeam ) )
+		return clrDefault;
+
+	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
+}
+#else
 Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
 {
 	Color clrTeam;
@@ -395,24 +419,6 @@ Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
 	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 255 );
 }
 
-#ifdef _MSC_VER
-static bool BmsUI_TryGetTeamColor( int iTeam, Color &clr )
-{
-	CBM_MP_Teamplay_GameRules *pRules = ( g_pGameRules && g_pGameRules->IsTeamplay() ) ? BlackMesaMPTeamplayGameRules() : NULL;
-	if ( pRules && pRules->GetTeamColor( iTeam, clr ) )
-		return true;
-	return false;
-}
-
-Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
-{
-	Color clrTeam( 0, 0, 0, 0 );
-	if ( !BmsUI_TryGetTeamColor( iTeam, clrTeam ) )
-		return clrDefault;
-
-	return Color( clrTeam[0], clrTeam[1], clrTeam[2], clrDefault.a() );
-}
-#else
 Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
 {
 	Color clrTeam;
@@ -598,7 +604,11 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 }
 
 template < int N >
-static wchar_t FindGlyph( const BmsGlyph_t ( &glyphs )[N], const char *pszName )
+static
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+wchar_t FindGlyph( const BmsGlyph_t ( &glyphs )[N], const char *pszName )
 {
 	for ( int i = 0; i < N; i++ )
 	{
@@ -639,7 +649,7 @@ static const char *GetOriginButtonName( EInputActionOrigin origin )
 	}
 
 	EInputActionOrigin xboxOrigin = origin;
-	if ( origin < k_EInputActionOrigin_XBoxOne_A || origin > k_EInputActionOrigin_XBoxOne_Reserved10 )
+	if ( origin < k_EInputActionOrigin_XBoxOne_A || origin >= (EInputActionOrigin)( k_EInputActionOrigin_XBoxOne_Reserved10 + 1 ) )
 	{
 		ISteamInput *pSteamInput = SteamInput();
 		xboxOrigin = pSteamInput ? pSteamInput->TranslateActionOrigin( k_ESteamInputType_XBoxOneController, origin ) : k_EInputActionOrigin_None;
@@ -681,7 +691,11 @@ static const char *GetOriginButtonName( EInputActionOrigin origin )
 	}
 }
 
-static int GetControllerFamily( EInputActionOrigin origin )
+static
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+int GetControllerFamily( EInputActionOrigin origin )
 {
 	if ( origin >= BMS_INPUT_ORIGIN_STEAMDECK_FIRST )
 		return 4;
@@ -689,23 +703,26 @@ static int GetControllerFamily( EInputActionOrigin origin )
 		return 2;
 	if ( origin >= k_EInputActionOrigin_Switch_A )
 		return 3;
-	if ( origin >= k_EInputActionOrigin_PS4_X && origin < k_EInputActionOrigin_XBoxOne_A )
-		return 1;
-	return 0;
+	if ( origin >= k_EInputActionOrigin_XBoxOne_A )
+		return 0;
+	return origin >= k_EInputActionOrigin_PS4_X ? 1 : 0;
 }
 
-static wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
 {
 	wchar_t nGlyph = 0;
 	switch ( nFamily )
 	{
-	case 1:
-		nGlyph = FindGlyph( s_PSGlyphs, pszName );
-		break;
 	case 2:
 		nGlyph = FindGlyph( s_PS5Glyphs, pszName );
-		if ( !nGlyph )
-			nGlyph = FindGlyph( s_PSGlyphs, pszName );
+		if ( nGlyph )
+			break;
+		// fall through to PS4 glyphs
+	case 1:
+		nGlyph = FindGlyph( s_PSGlyphs, pszName );
 		break;
 	case 3:
 		nGlyph = FindGlyph( s_SwitchGlyphs, pszName );
@@ -716,19 +733,24 @@ static wchar_t FindGlyphForFamily( int nFamily, const char *pszName )
 	default:
 		break;
 	}
-	if ( !nGlyph )
-		nGlyph = FindGlyph( s_XboxGlyphs, pszName );
-	return nGlyph;
+	if ( nGlyph )
+		return nGlyph;
+
+	for ( int i = 0; i < (int)ARRAYSIZE( s_XboxGlyphs ); i++ )
+	{
+		if ( !V_stricmp( s_XboxGlyphs[i].m_pszName, pszName ) )
+			return s_XboxGlyphs[i].m_nGlyph;
+	}
+	return 0;
 }
 
 wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin )
 {
-	if ( origin == k_EInputActionOrigin_None )
-		return 0;
-
-	const char *pszName = GetOriginButtonName( origin );
-	if ( !pszName )
-		return 0;
-
-	return FindGlyphForFamily( GetControllerFamily( origin ), pszName );
+	if ( origin != k_EInputActionOrigin_None )
+	{
+		const char *pszName = GetOriginButtonName( origin );
+		if ( pszName )
+			return FindGlyphForFamily( GetControllerFamily( origin ), pszName );
+	}
+	return 0;
 }

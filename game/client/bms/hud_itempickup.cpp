@@ -61,6 +61,21 @@ public:
 
 	virtual void Init( void );
 
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void UpdateTeamColors( void )
+	{
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+		Color clrTeam;
+		if ( pPlayer )
+		{
+			pPlayer->GetTeamColor( clrTeam );
+			m_cNormalColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cNormalColor.a() );
+			m_cBrightColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cBrightColor.a() );
+		}
+	}
+
 	virtual void Reset( void )
 	{
 		m_nContentTall = 0;
@@ -68,14 +83,7 @@ public:
 
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 		{
-			C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-			Color clrTeam;
-			if ( pPlayer )
-			{
-				pPlayer->GetTeamColor( clrTeam );
-				m_cNormalColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cNormalColor.a() );
-				m_cBrightColor.SetColor( clrTeam.r(), clrTeam.g(), clrTeam.b(), m_cBrightColor.a() );
-			}
+			UpdateTeamColors();
 		}
 		else if ( gHUD.m_pHudLayout )
 		{

@@ -1407,6 +1407,16 @@ void C_BaseEntity::ReceiveMessage( int classID, bf_read &msg )
 	{
 		case BASEENTITY_MSG_REMOVE_DECALS:	RemoveAllDecals();
 											break;
+		case 2:
+		{
+			int iEnt = msg.ReadByte();
+			C_BaseEntity *pEnt = cl_entitylist->GetBaseEntity( iEnt );
+			if ( pEnt )
+			{
+				pEnt->SnatchModelInstance( this );
+			}
+			break;
+		}
 	}
 }
 

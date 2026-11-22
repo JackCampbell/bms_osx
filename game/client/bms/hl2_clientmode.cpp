@@ -48,7 +48,11 @@ public:
 	virtual void FireGameEvent( IGameEvent *event );
 
 private:
+#ifdef _MSC_VER
+	byte	m_Data[0x3d0 - 0x19c];
+#else
 	byte	m_Data[0x550 - 0x19c];
+#endif
 };
 
 class CBlackMesaSpectatorGUI : public CSpectatorGUI
@@ -57,7 +61,11 @@ public:
 	CBlackMesaSpectatorGUI( IViewPort *pViewPort );
 
 private:
+#ifdef _MSC_VER
+	byte	m_Data[0x204 - 0x1b0];
+#else
 	byte	m_Data[0x200 - 0x1b0];
+#endif
 };
 
 // C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413 Linux / 348 Windows) is missing from our headers
@@ -87,7 +95,11 @@ protected:
 
 		gHUD.InitColors( pScheme );
 
+#ifdef _MSC_VER
+		Panel::SetPaintBackgroundEnabled( false );
+#else
 		SetPaintBackgroundEnabled( false );
+#endif
 	}
 
 	virtual IViewPortPanel *CreatePanelByName( const char *szPanelName )
