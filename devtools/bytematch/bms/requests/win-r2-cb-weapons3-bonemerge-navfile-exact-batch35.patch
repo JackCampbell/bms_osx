@@ -1,0 +1,40 @@
+diff --git a/game/server/bms/bm_nav_file.cpp b/game/server/bms/bm_nav_file.cpp
+index 072e4a7b4..977a2b040 100644
+--- a/game/server/bms/bm_nav_file.cpp
++++ b/game/server/bms/bm_nav_file.cpp
+@@ -44,9 +44,9 @@ NavErrorType CBlackMesaNavArea::Load( CUtlBuffer &fileBuffer, unsigned int versi
+ 		Warning( "Unknown NavArea sub-version number\n" );
+ 		return NAV_INVALID_FILE;
+ 	}
+-	else if ( subVersion < 1 )
++
++	if ( subVersion == 0 )
+ 	{
+-		// no data
+ 		return NAV_OK;
+ 	}
+ 
+@@ -54,6 +54,10 @@ NavErrorType CBlackMesaNavArea::Load( CUtlBuffer &fileBuffer, unsigned int versi
+ 	{
+ 		m_nGameAttributeFlags = fileBuffer.GetUnsignedInt();
+ 	}
++	else
++	{
++		m_nGameAttributeFlags = 0;
++	}
+ 
+ 	return NAV_OK;
+ }
+diff --git a/game/server/bms/prop_bonemerge.cpp b/game/server/bms/prop_bonemerge.cpp
+index 21c877713..c9dbade4a 100644
+--- a/game/server/bms/prop_bonemerge.cpp
++++ b/game/server/bms/prop_bonemerge.cpp
+@@ -120,7 +120,7 @@ void PropBoneMergeRemoveAll( CBaseAnimating *pParent )
+ 
+ 	for ( int i = 0; i < children.Count(); i++ )
+ 	{
+-		if ( children[i] && dynamic_cast<CProp_BoneMerge *>( children[i] ) )
++		if ( dynamic_cast<CProp_BoneMerge *>( children[i] ) )
+ 		{
+ 			UTIL_Remove( children[i] );
+ 		}

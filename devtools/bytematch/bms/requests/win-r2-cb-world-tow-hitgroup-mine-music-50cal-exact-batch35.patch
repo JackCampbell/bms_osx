@@ -1,0 +1,166 @@
+diff --git a/game/server/bms/bms_gib_manager_server.cpp b/game/server/bms/bms_gib_manager_server.cpp
+index c0a22f1b3..0570404e0 100644
+--- a/game/server/bms/bms_gib_manager_server.cpp
++++ b/game/server/bms/bms_gib_manager_server.cpp
+@@ -75,13 +75,16 @@ bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
+ 	if ( criteria.m_bitsDamageType & ( DMG_NEVERGIB | DMG_REMOVENORAGDOLL | DMG_DISSOLVE ) )
+ 		return false;
+ 
+-	if ( criteria.m_bitsDamageType & ( DMG_ALWAYSGIB | DMG_ENERGYBEAM ) )
+-		return true;
++	if ( !( criteria.m_bitsDamageType & ( DMG_ALWAYSGIB | DMG_ENERGYBEAM ) ) )
++	{
++		if ( !g_pGameRules->Damage_ShouldGibCorpse( criteria.m_bitsDamageType ) )
++			return false;
+ 
+-	if ( !g_pGameRules->Damage_ShouldGibCorpse( criteria.m_bitsDamageType ) )
+-		return false;
++		if ( criteria.m_flHealth > bm_gib_on_health_below.GetFloat() )
++			return false;
++	}
+ 
+-	return bm_gib_on_health_below.GetFloat() >= criteria.m_flHealth;
++	return true;
+ }
+ 
+ CBlackMesaGibManager *BlackMesaGibManager( void )
+diff --git a/game/server/bms/bms_hitgroup_special.cpp b/game/server/bms/bms_hitgroup_special.cpp
+index d0df301fa..07b9c9eed 100644
+--- a/game/server/bms/bms_hitgroup_special.cpp
++++ b/game/server/bms/bms_hitgroup_special.cpp
+@@ -27,13 +27,13 @@ void DoHitBoxGroupSpecial( CBaseEntity *pEntity, CTakeDamageInfo *pInfo, const V
+ 
+ 		if ( pInfo->GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+ 		{
+-			Vector vecReflect = vecDir + ptr->plane.normal * ( -2.0f * vecDir.Dot( ptr->plane.normal ) );
+-			Vector vecSpread;
+-			vecSpread.Random( -0.2f, 0.2f );
+-			vecReflect += vecSpread;
++			Vector vecReflect;
++			VectorMA( vecDir, -2.0f * DotProduct( vecDir, ptr->plane.normal ), ptr->plane.normal, vecReflect );
++
++			Vector vecEnd = ptr->endpos + ( RandomVector( -0.2f, 0.2f ) + vecReflect ) * 8192.0f;
+ 
+ 			trace_t tr;
+-			UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192.0f, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &tr );
++			UTIL_TraceLine( ptr->endpos, vecEnd, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &tr );
+ 			UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
+ 
+ 			pInfo->ScaleDamage( sk_npc_ricochet.GetFloat() );
+diff --git a/game/server/bms/env_mine.cpp b/game/server/bms/env_mine.cpp
+index 58513807a..f041d620f 100644
+--- a/game/server/bms/env_mine.cpp
++++ b/game/server/bms/env_mine.cpp
+@@ -85,8 +85,7 @@ void CEnv_Mine::InputDetonate( inputdata_t &inputdata )
+ 
+ int CEnv_Mine::OnTakeDamage( const CTakeDamageInfo &info )
+ {
+-	CBaseEntity *pInflictor = info.GetInflictor();
+-	if ( pInflictor && pInflictor->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE && pInflictor->ClassMatches( GetClassname() ) )
++	if ( info.GetInflictor() && info.GetInflictor()->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE && info.GetInflictor()->ClassMatches( GetClassname() ) )
+ 		return 0;
+ 
+ 	if ( m_iHealth > 0 )
+@@ -105,8 +104,7 @@ void CEnv_Mine::Event_Killed( const CTakeDamageInfo &info )
+ 	float flDelay = RandomFloat( 0.0f, 0.25f );
+ 	g_EventQueue.CancelEventOn( this, "Detonate" );
+ 
+-	variant_t emptyVariant;
+-	g_EventQueue.AddEvent( this, "Detonate", emptyVariant, flDelay, this, this );
++	g_EventQueue.AddEvent( this, "Detonate", variant_t(), flDelay, this, this );
+ }
+ 
+ void CEnv_Mine::Spawn()
+diff --git a/game/server/bms/func_50cal.cpp b/game/server/bms/func_50cal.cpp
+index c57f772fc..3acb21de6 100644
+--- a/game/server/bms/func_50cal.cpp
++++ b/game/server/bms/func_50cal.cpp
+@@ -81,10 +81,9 @@ void CFunc50Cal::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int
+ 
+ void CFunc50Cal::InputStopFiring( inputdata_t &inputdata )
+ {
+-	CDynamicProp *pProp = m_hDynamicProp;
+-	if ( pProp && m_iIdleSeq != -1 )
++	if ( m_hDynamicProp && m_iIdleSeq != -1 )
+ 	{
+-		pProp->ResetSequence( m_iIdleSeq );
++		m_hDynamicProp->ResetSequence( m_iIdleSeq );
+ 	}
+ }
+ 
+diff --git a/game/server/bms/func_conveyor.cpp b/game/server/bms/func_conveyor.cpp
+index 2c81f4bb8..45f40c6db 100644
+--- a/game/server/bms/func_conveyor.cpp
++++ b/game/server/bms/func_conveyor.cpp
+@@ -121,14 +121,15 @@ void CFuncConveyor::StartTouch( CBaseEntity *pOther )
+ 
+ void CFuncConveyor::GetGroundVelocityToApply( Vector &vecGroundVel )
+ {
+-	if ( !HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
++	if ( HasSpawnFlags( SF_CONVEYOR_ACTIVE ) )
++	{
++		AngleVectors( m_angDirection, &vecGroundVel );
++		vecGroundVel *= m_flSpeed;
++	}
++	else
+ 	{
+ 		vecGroundVel.Init();
+-		return;
+ 	}
+-
+-	AngleVectors( m_angDirection, &vecGroundVel );
+-	vecGroundVel *= m_flSpeed;
+ }
+ 
+ IMotionEvent::simresult_e CFuncConveyor::Simulate( IPhysicsMotionController *pController, IPhysicsObject *pObject, float deltaTime, Vector &linear, AngularImpulse &angular )
+diff --git a/game/server/bms/func_tow_mp.cpp b/game/server/bms/func_tow_mp.cpp
+index d44e13270..b9da1e2ce 100644
+--- a/game/server/bms/func_tow_mp.cpp
++++ b/game/server/bms/func_tow_mp.cpp
+@@ -74,11 +74,9 @@ void CFuncTOWMP::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
+ 	if ( !m_hDynamicProp )
+ 		return;
+ 
+-	int iAttachment = m_hDynamicProp->LookupAttachment( "laser" );
+-
+ 	Vector vecOrigin, vecForward;
+ 	Vector vecSrc;
+-	if ( m_hDynamicProp->GetAttachment( iAttachment, vecOrigin, &vecForward, NULL, NULL ) )
++	if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
+ 	{
+ 		trace_t tr;
+ 		CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
+diff --git a/game/server/bms/music_track.cpp b/game/server/bms/music_track.cpp
+index e0b2302c3..f665dcc49 100644
+--- a/game/server/bms/music_track.cpp
++++ b/game/server/bms/music_track.cpp
+@@ -234,7 +234,14 @@ void CMusicTrack::OnRestore( void )
+ {
+ 	BaseClass::OnRestore();
+ 
+-	m_hNextTrack = ( m_strNextTrackEntity != NULL_STRING ) ? gEntList.FindEntityByName( NULL, m_strNextTrackEntity ) : NULL;
++	if ( m_strNextTrackEntity != NULL_STRING )
++	{
++		m_hNextTrack = gEntList.FindEntityByName( NULL, m_strNextTrackEntity );
++	}
++	else
++	{
++		m_hNextTrack = NULL;
++	}
+ 
+ 	if ( !m_hNextTrack.IsValid() && gpGlobals->curtime >= m_flStateDone )
+ 	{
+diff --git a/game/server/bms/prop_flare.cpp b/game/server/bms/prop_flare.cpp
+index 159bc9dd0..a48ce2b50 100644
+--- a/game/server/bms/prop_flare.cpp
++++ b/game/server/bms/prop_flare.cpp
+@@ -70,8 +70,7 @@ public:
+ 	{
+ 		if ( pActivator && pActivator->IsPlayer() )
+ 		{
+-			variant_t emptyVariant;
+-			AcceptInput( "TurnOn", pActivator, pCaller, emptyVariant, 0 );
++			AcceptInput( "TurnOn", pActivator, pCaller, variant_t(), 0 );
+ 		}
+ 
+ 		BaseClass::Use( pActivator, pCaller, useType, value );
