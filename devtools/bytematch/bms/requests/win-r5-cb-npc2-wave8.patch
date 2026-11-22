@@ -1,0 +1,185 @@
+diff --git a/game/server/bms/npc_gargantua.cpp b/game/server/bms/npc_gargantua.cpp
+index 60b672100..ce55f80a7 100644
+--- a/game/server/bms/npc_gargantua.cpp
++++ b/game/server/bms/npc_gargantua.cpp
+@@ -898,7 +898,10 @@ void CTriggerGargantuaShake::SanityCheckThink()
+ 			if ( pEntity->MyCombatCharacterPointer() )
+ 			{
+ 				variant_t value;
+-				value.SetString( pEntity->IsPlayer() ? AllocPooledString( "!player" ) : MAKE_STRING( pEntity->GetClassname() ) );
++				if ( pEntity->IsPlayer() )
++					value.SetString( AllocPooledString( "!player" ) );
++				else
++					value.SetString( MAKE_STRING( pEntity->GetClassname() ) );
+ 				m_hGargantua->AcceptInput( "UpdateEnemyMemory", this, this, value, 0 );
+ 			}
+ 
+@@ -906,9 +909,8 @@ void CTriggerGargantuaShake::SanityCheckThink()
+ 			{
+ 				Vector vecDir = RandomVector( 50, 100 ) * RandomInt( -1, 1 );
+ 				vecDir.z = 0;
+-				VectorNormalize( vecDir );
+-				float flScale = RandomFloat( 0.75f, 1.0f );
+-				Vector vecPush = vecDir * flScale * sk_gargantua_trig_push.GetFloat();
++				vecDir.NormalizeInPlace();
++				Vector vecPush = vecDir * sk_gargantua_trig_push.GetFloat() * RandomFloat( 0.75f, 1.0f );
+ 				vecPush.z += sk_gargantua_trig_push_z.GetFloat();
+ 
+ 				for ( int j = 0; j < m_hTouchingEntities.Count(); j++ )
+diff --git a/game/server/bms/npc_plantlight.cpp b/game/server/bms/npc_plantlight.cpp
+index 317e65321..6f4cd0dc9 100644
+--- a/game/server/bms/npc_plantlight.cpp
++++ b/game/server/bms/npc_plantlight.cpp
+@@ -365,7 +365,7 @@ void CNPCPlantLight::Think( void )
+ //-----------------------------------------------------------------------------
+ bool CNPCPlantLight::QueryHearSound( CSound *pSound )
+ {
+-	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
++	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
+ 	{
+ 		Frighten();
+ 	}
+diff --git a/game/server/bms/npc_protozoan.cpp b/game/server/bms/npc_protozoan.cpp
+index 840233e1f..a70b8440e 100644
+--- a/game/server/bms/npc_protozoan.cpp
++++ b/game/server/bms/npc_protozoan.cpp
+@@ -200,7 +200,7 @@ Vector CNPCXenProtozoan::GetMaxAngularAccel( void )
+ //-----------------------------------------------------------------------------
+ float CNPCXenProtozoan::GetMaxSpeed( void )
+ {
+-	float flSpeedFactor = ( sin( gpGlobals->curtime * ( M_PI_F * 0.5f ) + m_flSineOffsetForSpeed ) + 1.0 ) * 0.4375 + 0.125;
++	float flSpeedFactor = ( sin( gpGlobals->curtime * 0.5f * M_PI_F + m_flSineOffsetForSpeed ) + 1.0f ) * 0.4375f + 0.125f;
+ 	return flSpeedFactor * 250.0f;
+ }
+ 
+diff --git a/game/server/bms/npc_tentacle.cpp b/game/server/bms/npc_tentacle.cpp
+index 9546baeb7..5810bbb1a 100644
+--- a/game/server/bms/npc_tentacle.cpp
++++ b/game/server/bms/npc_tentacle.cpp
+@@ -107,17 +107,19 @@ int CNPC_Tentacle::SelectSchedule( void )
+ 	if ( HasCondition( COND_HEAR_PLAYER ) || HasCondition( COND_HEAR_DANGER ) || HasCondition( COND_HEAR_COMBAT ) || HasCondition( COND_HEAR_WORLD ) )
+ 		return SCHED_TENTACLE_REACT_TO_SOUND;
+ 
+-	if ( gpGlobals->maxClients > 1 )
+-		return SCHED_TENTACLE_IDLE;
+-
+-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+-	if ( !pPlayer )
+-		return SCHED_TENTACLE_IDLE;
++	if ( gpGlobals->maxClients <= 1 )
++	{
++		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
++		if ( pPlayer )
++		{
++			if ( pPlayer->GetAbsOrigin().AsVector2D().DistTo( GetAbsOrigin().AsVector2D() ) > 600.0f )
++				return SCHED_TENTACLE_IDLE;
+ 
+-	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
+-		return SCHED_TENTACLE_IDLE;
++			return SCHED_TENTACLE_ATTACK_RANDOM;
++		}
++	}
+ 
+-	return SCHED_TENTACLE_ATTACK_RANDOM;
++	return SCHED_TENTACLE_IDLE;
+ }
+ 
+ bool CNPC_Tentacle::CreateVPhysics( void )
+@@ -175,14 +177,13 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
+ 		if ( !GetAttachment( "Tip", vecTip ) )
+ 			return;
+ 
+-		Vector vecDir = GetAbsOrigin() - vecTip;
+-		vecDir.z = 0;
++		const Vector &vecOrigin = GetAbsOrigin();
++		Vector vecDir( vecOrigin.x - vecTip.x, vecOrigin.y - vecTip.y, 0.0f );
+ 		VectorNormalize( vecDir );
+ 
+-		Vector vecPos;
+-		vecPos.z = vecTip.z + 16.0f;
+-		vecPos.x = vecTip.x + vecDir.x * 32.0f;
+-		vecPos.y = vecTip.y + vecDir.y * 32.0f;
++		Vector vecPos = vecTip;
++		vecPos.z += 16.0f;
++		vecPos += vecDir * 32.0f;
+ 
+ 		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
+ 
+diff --git a/game/server/bms/npc_xen_grunt.cpp b/game/server/bms/npc_xen_grunt.cpp
+index cfafc7800..3893f7793 100644
+--- a/game/server/bms/npc_xen_grunt.cpp
++++ b/game/server/bms/npc_xen_grunt.cpp
+@@ -854,13 +854,12 @@ void CNPC_XenGrunt::UpdateEnemyGunDirectionAvoidance()
+ 	if ( !pEnemy )
+ 		return;
+ 
+-	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
+-	VectorNormalize( vecToMe );
++	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
+ 
+ 	Vector vecAim;
+ 	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
+ 
+-	if ( DotProduct( vecToMe, vecAim ) >= 0.9659258f && pEnemy->FVisible( this ) )
++	if ( DotProduct( vecAim, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this ) )
+ 	{
+ 		GatherAvoidanceConditions( vecAim );
+ 	}
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index 885c9e09c..878e09190 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -507,11 +507,12 @@ void CNPC_Xontroller::UpdateMovementGesture( Activity activity, float flWeight )
+ //-----------------------------------------------------------------------------
+ void CNPC_Xontroller::UpdateMovementGestureWeights( void )
+ {
+-	if ( gpGlobals->curtime < m_flFlightWeightNextTimeUpdate )
++	float flCurTime = gpGlobals->curtime;
++	if ( flCurTime < m_flFlightWeightNextTimeUpdate )
+ 		return;
+ 
+-	m_flFlightWeightStartingTimeUpdate = gpGlobals->curtime;
+-	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + gpGlobals->curtime;
++	m_flFlightWeightNextTimeUpdate = m_flFlightWeightInterpolationDurationTime + flCurTime;
++	m_flFlightWeightStartingTimeUpdate = flCurTime;
+ 	m_flFlightForwardWeightPrevious = m_flFlightForwardWeightTarget;
+ 	m_flFlightUpWeightPrevious = m_flFlightUpWeightTarget;
+ 
+@@ -521,29 +522,31 @@ void CNPC_Xontroller::UpdateMovementGestureWeights( void )
+ 		IsPlayingGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH ) ||
+ 		IsPlayingGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL );
+ 
++	bool bNotMoving = true;
+ 	switch ( GetActivity() )
+ 	{
+ 	case ACT_IDLE:
+ 	case ACT_WALK:
+ 	case ACT_RUN:
+ 	case ACT_FLY:
+-		if ( !bAttacking )
+-			break;
++		bNotMoving = false;
++		break;
++	}
+ 
+-	default:
++	if ( bAttacking || bNotMoving )
++	{
+ 		m_flFlightForwardWeightTarget = 0.0f;
+ 		m_flFlightUpWeightTarget = 0.0f;
+ 		return;
+ 	}
+ 
+-	Vector vecVelocity = GetAbsVelocity();
+-	vecVelocity.NormalizeInPlace();
++	Vector vecVelocity = GetAbsVelocity().Normalized();
+ 
+ 	Vector vecForward, vecRight, vecUp;
+ 	GetVectors( &vecForward, &vecRight, &vecUp );
+ 
+-	m_flFlightUpWeightTarget = fabs( DotProduct( vecVelocity, vecUp ) );
+ 	m_flFlightForwardWeightTarget = clamp( fabs( DotProduct( vecVelocity, vecForward ) ) - fabs( DotProduct( vecVelocity, vecRight ) ) * 0.5f, 0.0f, 1.0f );
++	m_flFlightUpWeightTarget = fabs( DotProduct( vecVelocity, vecUp ) );
+ }
+ 
+ //-----------------------------------------------------------------------------
