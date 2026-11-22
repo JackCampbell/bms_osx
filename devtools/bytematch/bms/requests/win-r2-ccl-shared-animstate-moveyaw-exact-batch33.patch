@@ -1,0 +1,24 @@
+diff --git a/game/shared/bms/bm_playeranimstate.cpp b/game/shared/bms/bm_playeranimstate.cpp
+index 8f827b329..fb657be00 100644
+--- a/game/shared/bms/bm_playeranimstate.cpp
++++ b/game/shared/bms/bm_playeranimstate.cpp
+@@ -1496,19 +1496,11 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
+ 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
+ 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
+ 	}
+-#ifdef CLIENT_DLL
+ 	else
+ 	{
+ 		vecCurrentMoveYaw.y = flYaw;
+ 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
+ 	}
+-#else
+-	else
+-	{
+-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
+-		vecCurrentMoveYaw.y = flYaw;
+-	}
+-#endif
+ 
+ 	m_DebugAnimData.m_vecMoveYaw = vecCurrentMoveYaw;
+ }

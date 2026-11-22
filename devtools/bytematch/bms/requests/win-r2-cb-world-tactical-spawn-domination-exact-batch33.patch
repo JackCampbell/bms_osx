@@ -1,0 +1,66 @@
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index bb3f9008b..d21ea0337 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -2961,8 +2961,8 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
+ 			IGameEvent *event = gameeventmanager->CreateEvent( "player_dominated" );
+ 			if ( event )
+ 			{
+-				event->SetInt( "attacker", GetPlayerInfo()->GetUserID() );
+-				event->SetInt( "dominated", static_cast< CBlackMesaPlayer* >( pVictim )->GetPlayerInfo()->GetUserID() );
++				event->SetInt( "attacker", static_cast< IPlayerInfo * >( &m_PlayerInfo )->GetUserID() );
++				event->SetInt( "dominated", static_cast< IPlayerInfo * >( &static_cast< CBlackMesaPlayer* >( pVictim )->m_PlayerInfo )->GetUserID() );
+ 				gameeventmanager->FireEvent( event );
+ 			}
+ 		}
+@@ -2990,8 +2990,8 @@ void CBlackMesaPlayer::ResetDomination( CBaseEntity *pKiller )
+ 			IGameEvent *event = gameeventmanager->CreateEvent( "player_revenge" );
+ 			if ( event )
+ 			{
+-				event->SetInt( "attacker", pKillerPlayer->GetPlayerInfo()->GetUserID() );
+-				event->SetInt( "victim", GetPlayerInfo()->GetUserID() );
++				event->SetInt( "attacker", static_cast< IPlayerInfo * >( &pKillerPlayer->m_PlayerInfo )->GetUserID() );
++				event->SetInt( "victim", static_cast< IPlayerInfo * >( &m_PlayerInfo )->GetUserID() );
+ 				gameeventmanager->FireEvent( event );
+ 			}
+ 		}
+diff --git a/game/server/bms/gamesystem_tacticalawareness.cpp b/game/server/bms/gamesystem_tacticalawareness.cpp
+index 0fa9498c0..c176a0a44 100644
+--- a/game/server/bms/gamesystem_tacticalawareness.cpp
++++ b/game/server/bms/gamesystem_tacticalawareness.cpp
+@@ -59,7 +59,7 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int
+ 			TacticalAwarenessEntry_t &entry = m_Entries[iNode][i];
+ 
+ 			Vector vecToNode = vecNode - vecEyePos;
+-			entry.m_flDistance = VectorNormalize( vecToNode );
++			entry.m_flDistance = vecToNode.NormalizeInPlace();
+ 			entry.m_flDot = DotProduct( vecToNode, vecEyeFwd );
+ 
+ 			if ( fFlags & ( FL_CLIENT | FL_FAKECLIENT ) )
+@@ -68,7 +68,7 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int
+ 				UTIL_TraceLine( vecEyePos, vecNode, MASK_OPAQUE, NULL, COLLISION_GROUP_NONE, &tr );
+ 				if ( tr.fraction != 1.0f )
+ 				{
+-					entry.m_flDot = VEC_T_NAN;
++					entry.m_flDot = NAN;
+ 				}
+ 			}
+ 		}
+diff --git a/game/server/bms/info_multiplayer_spawn.cpp b/game/server/bms/info_multiplayer_spawn.cpp
+index 9dec4ea48..03b5f7811 100644
+--- a/game/server/bms/info_multiplayer_spawn.cpp
++++ b/game/server/bms/info_multiplayer_spawn.cpp
+@@ -40,10 +40,11 @@ void CInfoMultiplayerSpawn::OnPlayerSpawned( CBlackMesaPlayer *pPlayer )
+ {
+ 	if ( m_szItemsToGive != NULL_STRING )
+ 	{
+-		if ( Q_strlen( STRING( m_szItemsToGive ) ) > 0 )
++		const char *pszItems = STRING( m_szItemsToGive );
++		if ( Q_strlen( pszItems ) > 0 )
+ 		{
+ 			CUtlVector< char * > items;
+-			V_SplitString( STRING( m_szItemsToGive ), ",", items );
++			V_SplitString( pszItems, ",", items );
+ 
+ 			for ( int i = 0; i < items.Count(); i++ )
+ 			{
