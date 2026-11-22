@@ -52,7 +52,7 @@ private:
 		}
 	}
 
-	void StopEffects( void )
+	FORCEINLINE void StopEffects( void )
 	{
 		if ( m_pSound )
 		{
