@@ -205,14 +205,14 @@ void CAI_BehaviorHeal::RunTask( const Task_t *pTask )
 				return;
 			}
 
-			if ( !GetOuter()->GetTarget() )
+			if ( !GetTarget() )
 			{
 				TaskFail( FAIL_NO_TARGET );
 				return;
 			}
 
-			GetOuter()->GetTarget()->AddFlag( FL_ATCONTROLS );
-			GetMotor()->SetIdealYawToTargetAndUpdate( GetOuter()->GetTarget()->GetAbsOrigin() );
+			GetTarget()->AddFlag( FL_ATCONTROLS );
+			GetMotor()->SetIdealYawToTargetAndUpdate( GetTarget()->GetAbsOrigin() );
 		}
 		break;
 

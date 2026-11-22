@@ -22,7 +22,11 @@ bool CAI_MarineAssaultBehavior::ShouldTakeCoverFromSound( CSound *pSound )
 int CAI_MarineAssaultBehavior::TranslateSchedule( int scheduleType )
 {
 	int nSchedule = BaseClass::TranslateSchedule( scheduleType );
-	if ( nSchedule == SCHED_HOLD_RALLY_POINT || nSchedule == SCHED_HOLD_ASSAULT_POINT || nSchedule == SCHED_WAIT_AND_CLEAR )
+	if ( nSchedule == SCHED_HOLD_RALLY_POINT )
+		return GetOuter()->TranslateSchedule( SCHED_TAKE_COVER_FROM_ENEMY );
+	if ( nSchedule == SCHED_HOLD_ASSAULT_POINT )
+		return GetOuter()->TranslateSchedule( SCHED_TAKE_COVER_FROM_ENEMY );
+	if ( nSchedule == SCHED_WAIT_AND_CLEAR )
 		return GetOuter()->TranslateSchedule( SCHED_TAKE_COVER_FROM_ENEMY );
 
 	return nSchedule;

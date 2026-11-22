@@ -111,8 +111,7 @@ bool CAI_BaseSwimmer::OverrideMove( float flInterval )
 
 float CAI_BaseSwimmer::GetWaterLevelFraction()
 {
-	float flWaterLevel = UTIL_WaterLevel( GetAbsOrigin(), GetAbsOrigin().z, GetAbsOrigin().z + GetCeilingDistance() );
-	return ( flWaterLevel - GetAbsOrigin().z ) / GetCeilingDistance();
+	return ( UTIL_WaterLevel( GetAbsOrigin(), GetAbsOrigin().z, GetAbsOrigin().z + GetCeilingDistance() ) - GetAbsOrigin().z ) / GetCeilingDistance();
 }
 
 void CAI_BaseSwimmer::ValidateGoalPosition( Vector &vecGoal )

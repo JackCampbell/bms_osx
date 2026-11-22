@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "ai_motor.h"
 #include "ai_behavior_rappel.h"
 #include "beam_shared.h"
@@ -133,35 +134,36 @@ void CAI_RappelBehavior::SetDescentSpeed()
 	CTraceFilterSkipTwoEntities traceFilter( GetOuter(), GetOuter()->GetOwnerEntity(), COLLISION_GROUP_NONE );
 
 	trace_t tr;
-	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor + Vector( 0, 0, -m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
+	UTIL_TraceLine( GetOuter()->GetAbsOrigin(), m_vecRopeAnchor - Vector( 0, 0, m_flRopeLength ), MASK_SHOT, &traceFilter, &tr );
 
 	float flDist = fabs( GetOuter()->GetAbsOrigin().z - tr.endpos.z );
 
-	float speed = -RAPPEL_MAX_SPEED;
+	float speed = RAPPEL_MAX_SPEED;
 	if ( flDist <= RAPPEL_DECEL_DIST )
 	{
-		float flNewSpeed = RAPPEL_MAX_SPEED * ( flDist / RAPPEL_DECEL_DIST );
+		float flNewSpeed = ( flDist / RAPPEL_DECEL_DIST ) * RAPPEL_MAX_SPEED;
 		if ( flDist >= RAPPEL_MIN_SPEED || m_flRopeLength >= 16384.0f )
-			speed = -Max( flNewSpeed, (float)RAPPEL_MIN_SPEED );
+			speed = std::max( (float)RAPPEL_MIN_SPEED, flNewSpeed );
 		else
-			speed = -Max( flNewSpeed, flDist );
+			speed = std::max( flDist, flNewSpeed );
 	}
 
 	Vector vecNewVelocity( 0, 0, 0 );
 
-	if ( m_iOwnerAttachment >= 0 )
+	if ( m_iOwnerAttachment > -1 )
 	{
 		CAI_BaseNPC *pOwner = dynamic_cast< CAI_BaseNPC * >( GetOuter()->GetOwnerEntity() );
 		if ( pOwner )
 		{
 			pOwner->GetAttachment( m_iOwnerAttachment, vecNewVelocity );
-			vecNewVelocity = ( vecNewVelocity - GetOuter()->GetAbsOrigin() ).Normalized();
+			vecNewVelocity = vecNewVelocity - GetOuter()->GetAbsOrigin();
+			VectorNormalize( vecNewVelocity );
 			vecNewVelocity.x = GetOuter()->GetAbsVelocity().x * 0.85f + vecNewVelocity.x * 48.0f;
 			vecNewVelocity.y = GetOuter()->GetAbsVelocity().y * 0.85f + vecNewVelocity.y * 48.0f;
 		}
 	}
 
-	vecNewVelocity.z = speed;
+	vecNewVelocity.z = -speed;
 	GetOuter()->SetAbsVelocity( vecNewVelocity );
 }
 
