@@ -165,7 +165,7 @@ void C_NihiBallz::ApplyBoneMatrixTransform( matrix3x4_t& transform )
 {
 	BaseClass::ApplyBoneMatrixTransform( transform );
 
-	if ( m_nBallTypeNum < NIHIBALL_TYPE_SCALED_FIRST || m_nBallTypeNum > NIHIBALL_TYPE_SCALED_LAST )
+	if ( m_nBallTypeNum != NIHIBALL_TYPE_SCALED_FIRST && m_nBallTypeNum != NIHIBALL_TYPE_SCALED_LAST )
 		return;
 
 	VectorScale( transform[0], m_fMyRadius, transform[0] );

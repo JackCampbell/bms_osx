@@ -260,7 +260,12 @@ void CWeapon_Gluon::WeaponPerformGluonTrace( CBlackMesaPlayer *pPlayer, trace_t 
 
 	WeaponPerformGluonTrace_DLL( vecForward, vecRight, vecUp );
 
+#ifdef CLIENT_DLL
 	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
+	vecSpread *= 0.5f;
+#else
+	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
+#endif
 
 	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
 	UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT, &filter, &tr );

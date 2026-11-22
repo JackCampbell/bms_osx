@@ -205,7 +205,7 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 
 	if ( pRules->IsInIntermission() )
 	{
-		if ( pPlayer && nSeconds <= 4 && nSeconds != m_nLastBeepSecond )
+		if ( pPlayer && nSeconds <= 4 && m_nLastBeepSecond != nSeconds )
 		{
 			CSingleUserRecipientFilter filter( pPlayer );
 			C_BaseEntity::EmitSound( filter, pPlayer->entindex(), "HL2Player.FlashlightOn" );
@@ -214,7 +214,11 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 	}
 
 	int nMinutes = Floor2Int( flTime / 60.0f );
+#ifdef _MSC_VER
+	V_snwprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)truncf( flTime - nMinutes * 60.0f ) );
+#else
 	swprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)( flTime - nMinutes * 60.0f ) );
+#endif
 	return pszOut[0] != 0;
 }
 
@@ -226,27 +230,31 @@ void CHudMultiplayer::GetStatusText( wchar_t *pszOut, int nOutSize, const Color 
 	if ( !pRules )
 		return;
 
+	const wchar_t *pwszText = NULL;
 	switch ( pRules->GetCurrentState() )
 	{
 	case BM_MP_STATE_WARMUP:
 		if ( pRules->IsInIntermission() )
-			CopyLocalized( pszOut, "#BMS_GAME_START", nOutSize );
+			pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_START" );
 		else
-			CopyLocalized( pszOut, "#BMS_GAME_WAIT_FOR_PLAYERS", nOutSize );
+			pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_WAIT_FOR_PLAYERS" );
 		break;
 	case BM_MP_STATE_ROUND:
 		if ( pRules->IsInIntermission() )
 		{
 			if ( pRules->IsStartingNewRound() )
-				CopyLocalized( pszOut, "#BMS_ROUND_OVER", nOutSize );
+				pwszText = g_pVGuiLocalize->Find( "#BMS_ROUND_OVER" );
 			else
-				CopyLocalized( pszOut, "#BMS_GAME_OVER", nOutSize );
+				pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" );
 		}
 		break;
 	case BM_MP_STATE_INTERMISSION:
-		CopyLocalized( pszOut, "#BMS_GAME_OVER", nOutSize );
+		pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" );
 		break;
 	}
+
+	if ( pwszText )
+		V_wcsncpy( pszOut, pwszText, nOutSize );
 }
 
 void CHudMultiplayer::PaintCoopStatus()
@@ -318,7 +326,7 @@ void CHudMultiplayer::DrawDigits( int x, int y, int tall, const wchar_t *pText, 
 
 	for ( int i = BmsUI_IsFading() ? 0 : 1; i < 2; i++ )
 	{
-		surface()->DrawSetTextColor( i ? clrFg : clrBg );
+		surface()->DrawSetTextColor( i == 0 ? clrBg : clrFg );
 
 		int cx = x - GetDigitStringWide( pText ) / 2;
 		for ( const wchar_t *p = pText; *p; p++ )

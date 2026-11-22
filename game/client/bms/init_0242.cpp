@@ -127,7 +127,7 @@ bool CDecalTrail::Init( const char *pszMaterial, const char *pszDecal )
 
 		bool bFound;
 		IMaterialVar *pVar = pMaterial->FindVar( "$dtrail_life", &bFound, false );
-		m_Params.m_flLife = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.75f;
+		m_Params.m_flLife = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.75;
 
 		pVar = pMaterial->FindVar( "$dtrail_width", &bFound, false );
 		m_Params.m_flWidth = ( bFound && pVar ) ? pVar->GetFloatValue() : 16.0f;
@@ -136,10 +136,10 @@ bool CDecalTrail::Init( const char *pszMaterial, const char *pszDecal )
 		m_Params.m_flTexTile = ( bFound && pVar ) ? pVar->GetFloatValue() : 0.01f;
 
 		pVar = pMaterial->FindVar( "$dtrail_fade", &bFound, false );
-		m_Params.m_bFade = ( bFound && pVar ) ? pVar->GetIntValue() != 0 : true;
+		m_Params.m_bFade = ( ( bFound && pVar ) ? pVar->GetIntValue() : 1 ) != 0;
 
 		pVar = pMaterial->FindVar( "$dtrail_shrink", &bFound, false );
-		m_Params.m_bShrink = ( bFound && pVar ) ? pVar->GetIntValue() != 0 : true;
+		m_Params.m_bShrink = ( ( bFound && pVar ) ? pVar->GetIntValue() : 1 ) != 0;
 
 		pVar = pMaterial->FindVar( "$dtrail_color", &bFound, false );
 		if ( bFound && pVar )

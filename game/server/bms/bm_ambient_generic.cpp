@@ -22,11 +22,9 @@ public:
 	{
 		const char *pszSound = STRING( m_iszSound );
 
-		int nFlags;
-		if ( !HasSpawnFlags( SF_AMBIENT_SOUND_DONT_PAUSE ) )
-			nFlags = flags | SND_SHOULDPAUSE;
-		else
-			nFlags = flags & ~SND_SHOULDPAUSE;
+		int nFlags = flags | SND_SHOULDPAUSE;
+		if ( HasSpawnFlags( SF_AMBIENT_SOUND_DONT_PAUSE ) )
+			nFlags &= ~SND_SHOULDPAUSE;
 
 		CBaseEntity *pSoundSource = m_hSoundSource;
 		if ( pSoundSource )

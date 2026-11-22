@@ -1384,7 +1384,7 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 
 	float x = vecClip.x / vecClip.w;
 	float y = vecClip.y / vecClip.w;
-	vecOut = Vector2D( vecScreen.x * 0.5f * ( x + 1.0f ), vecScreen.y - vecScreen.y * 0.5f * ( y + 1.0f ) );
+	vecOut = Vector2D( ( x + 1.0f ) * 0.5f * vecScreen.x, vecScreen.y - ( y + 1.0f ) * 0.5f * vecScreen.y );
 }
 
 void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vector2D &vecPoint, Vector2D &vecOut )

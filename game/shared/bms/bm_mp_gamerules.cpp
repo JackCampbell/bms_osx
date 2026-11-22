@@ -1157,15 +1157,15 @@ void CBM_MP_GameRules::ClientDisconnected( edict_t *pClient )
 			if ( nSteamID )
 			{
 				PlayerReconnectionInfo info;
-				info.m_flFrags = pPlayer->FragCount();
 				info.m_flDeaths = pPlayer->DeathCount();
+				info.m_flFrags = pPlayer->FragCount();
 				m_ReconnectionInfo.Insert( nSteamID, info );
 			}
 
 			for ( int i = 1; i < gpGlobals->maxClients; i++ )
 			{
 				CBlackMesaPlayer *pOther = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
-				if ( pOther && pOther != pPlayer && pOther->IsConnected() )
+				if ( pPlayer != pOther && pOther && pOther->IsConnected() )
 				{
 					pOther->RemoveDominationIndex( static_cast< CBlackMesaPlayer * >( pPlayer ) );
 				}

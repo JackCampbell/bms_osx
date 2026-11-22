@@ -783,6 +783,44 @@ extern ConVar cl_mdldetailfx_slime_time;
 
 bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 {
+#ifdef _MSC_VER
+	if ( start.nType != m_mdlDetailFx.nType || m_mdlDetailFx.bActive != true )
+	{
+		ClearMdlDetailFx();
+		if ( m_mdlDetailFx.nType < 0 || m_mdlDetailFx.nType >= 3 )
+			return false;
+		m_mdlDetailFx.bActive = true;
+		m_mdlDetailFx.bIntialized = false;
+		m_mdlDetailFx.nType = start.nType;
+	}
+
+	float flDuration = start.flDuration;
+	if ( flDuration <= 0.0f )
+	{
+		if ( IsRagdoll() )
+		{
+			flDuration = MDLDETAILFX_RAGDOLL_TIME;
+		}
+		else
+		{
+			switch ( m_mdlDetailFx.nType )
+			{
+			case 1:
+				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+				break;
+			case 2:
+				flDuration = cl_mdldetailfx_slime_time.GetFloat();
+				break;
+			default:
+				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+				break;
+			}
+		}
+	}
+
+	m_mdlDetailFx.endTime = gpGlobals->curtime + flDuration;
+	return true;
+#else
 	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
 	{
 		ClearMdlDetailFx();
@@ -815,6 +853,7 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
 
 	m_mdlDetailFx.endTime = flDuration + gpGlobals->curtime;
 	return true;
+#endif
 }
 
 bool C_BaseAnimating::SetMdlDetailFxTransform( const Vector &vecTransform )

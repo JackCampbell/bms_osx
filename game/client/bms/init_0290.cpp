@@ -46,6 +46,7 @@ public:
 	}
 
 	virtual void	Reset();
+	void			BootUp();
 
 protected:
 	virtual void	ApplySchemeSettings( vgui::IScheme *pScheme );
@@ -70,9 +71,17 @@ private:
 		m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
 	}
 
-	void UpdateArmor( int nArmor )
+	void UpdateArmor( int nArmor, bool bForce = false )
 	{
+#ifdef _MSC_VER
+		if ( nArmor < 0 )
+			nArmor = 0;
+#else
 		nArmor = MAX( nArmor, 0 );
+#endif
+
+		if ( nArmor == m_iArmor && !bForce )
+			return;
 
 		vgui::AnimationController *pController = vgui::GetAnimationController();
 		pController->CancelAnimation( this, "TextFGColor" );
@@ -80,7 +89,7 @@ private:
 
 		if ( nArmor < m_nWarnIfLessThan )
 		{
-			if ( nArmor < 1 )
+			if ( nArmor <= 0 )
 			{
 				Color clrNone( 0, 0, 0, 0 );
 				pController->QueueAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
@@ -123,6 +132,19 @@ private:
 
 DECLARE_HUDELEMENT( CHudArmor );
 
+void CHudArmor::BootUp()
+{
+	vgui::AnimationController *pController = vgui::GetAnimationController();
+
+	int nDigits = m_nDigits;
+	m_nDigits = 0;
+
+	pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.6f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->RunAnimationCommand( this, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+}
+
 void HudArmorBootUp()
 {
 	CHudArmor *pArmor = GET_HUDELEMENT( CHudArmor );
@@ -130,16 +152,7 @@ void HudArmorBootUp()
 		return;
 
 	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP );
-
-	vgui::AnimationController *pController = vgui::GetAnimationController();
-
-	int nDigits = pArmor->m_nDigits;
-	pArmor->m_nDigits = 0;
-
-	pController->QueueAnimationCommand( pArmor, "TextFGColor", pArmor->m_cWarnBrightTextFGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->QueueAnimationCommand( pArmor, "TextFGColor", pArmor->m_cWarnTextFGColor, 0.6f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->QueueAnimationCommand( pArmor, "TextBGColor", pArmor->m_cWarnTextBGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pArmor, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pArmor->BootUp();
 }
 
 void CHudArmor::Reset()
@@ -149,18 +162,29 @@ void CHudArmor::Reset()
 	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudArmor" ) )
 		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudArmor" ) );
 
+#ifdef _MSC_VER
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		return;
+
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer )
+		UpdateArmor( pPlayer->GetArmorValue(), true );
+	else
+		UpdateArmor( m_iArmor, true );
+#else
 	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
 	{
 		C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor );
+		UpdateArmor( pPlayer ? pPlayer->GetArmorValue() : m_iArmor, true );
 	}
+#endif
 }
 
 void CHudArmor::ApplySchemeSettings( vgui::IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	UpdateArmor( m_iArmor );
+	UpdateArmor( m_iArmor, true );
 
 	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 		UpdateTeamColors();
@@ -171,38 +195,7 @@ void CHudArmor::OnThink()
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 
 	int nArmor = pPlayer ? pPlayer->GetArmorValue() : 0;
-	nArmor = Max( nArmor, 0 );
-
-	if ( m_iArmor == nArmor )
-		return;
-
-	vgui::AnimationController *pController = vgui::GetAnimationController();
-	pController->CancelAnimation( this, "TextFGColor" );
-	pController->CancelAnimation( this, "TextBGColor" );
-
-	if ( nArmor < m_nWarnIfLessThan )
-	{
-		if ( nArmor < 1 )
-		{
-			Color clrNone( 0, 0, 0, 0 );
-			pController->QueueAnimationCommand( this, "TextFGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
-			pController->QueueAnimationCommand( this, "TextBGColor", clrNone, 0.0f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
-		}
-		else
-		{
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-		}
-	}
-	else
-	{
-		pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-		pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-		pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-	}
-
-	m_iArmor = nArmor;
+	UpdateArmor( nArmor, false );
 }
 
 void CHudArmor::Paint()

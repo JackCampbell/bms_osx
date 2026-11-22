@@ -287,6 +287,11 @@ bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 	return pImage->IsValid();
 }
 
+static int BmsUI_GetAvatarSize()
+{
+	return BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2;
+}
+
 void BmsUI_RequestAvatar( int iPlayerIndex )
 {
 	ISteamFriends *pFriends = steamapicontext->SteamFriends();
@@ -300,7 +305,7 @@ void BmsUI_RequestAvatar( int iPlayerIndex )
 		if ( !pFriends->RequestUserInformation( steamID, false ) )
 		{
 			pFriends->GetMediumFriendAvatar( steamID );
-			if ( BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2 > 96 )
+			if ( BmsUI_GetAvatarSize() > 96 )
 				pFriends->GetLargeFriendAvatar( steamID );
 		}
 	}
@@ -308,11 +313,7 @@ void BmsUI_RequestAvatar( int iPlayerIndex )
 
 int BmsUI_YRes( int value )
 {
-	float flValue = (float)( ScreenHeight() * value ) / 1080.0f;
-	int iValue = (int)flValue;
-	if ( flValue > iValue )
-		iValue++;
-	return iValue;
+	return (int)ceil( (float)( ScreenHeight() * value ) / 1080.0f );
 }
 
 bool BmsUI_IsGameUIVisible()
@@ -375,6 +376,24 @@ Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
 	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 255 );
 }
 
+#ifdef _MSC_VER
+static bool BmsUI_TryGetTeamColor( int iTeam, Color &clr )
+{
+	CBM_MP_Teamplay_GameRules *pRules = ( g_pGameRules && g_pGameRules->IsTeamplay() ) ? BlackMesaMPTeamplayGameRules() : NULL;
+	if ( pRules && pRules->GetTeamColor( iTeam, clr ) )
+		return true;
+	return false;
+}
+
+Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
+{
+	Color clrTeam( 0, 0, 0, 0 );
+	if ( !BmsUI_TryGetTeamColor( iTeam, clrTeam ) )
+		return clrDefault;
+
+	return Color( clrTeam[0], clrTeam[1], clrTeam[2], clrDefault.a() );
+}
+#else
 Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
 {
 	Color clrTeam;
@@ -389,6 +408,7 @@ Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
 
 	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
 }
+#endif
 
 const wchar_t *BmsUI_Localize( const char *pszToken )
 {
@@ -401,7 +421,8 @@ void BmsUI_DrawText( HFont font, int x, int y, const Color &clr, const wchar_t *
 	surface()->DrawSetTextFont( font );
 	surface()->DrawSetTextColor( clr );
 	surface()->DrawSetTextPos( x, y );
-	surface()->DrawPrintText( pText, wcslen( pText ) );
+	ISurface *pSurface = surface();
+	pSurface->DrawPrintText( pText, wcslen( pText ) );
 }
 
 int BmsUI_GetTextWide( HFont font, const wchar_t *pText )
@@ -428,6 +449,21 @@ void BmsUI_DrawTitleAndText( const BmsUIStyle_t &style, int x, int y, int tall, 
 	int titleTall = surface()->GetFontTall( style.m_hLabelFont );
 	int gap = BmsUI_YRes( 4 );
 	int totalTall = titleTall + gap + surface()->GetFontTall( style.m_hNameFont );
+#ifdef _MSC_VER
+	int startY = y + ( tall - totalTall ) / 2;
+
+	BmsUI_DrawText( style.m_hLabelFont, x, startY, BmsUI_FadeColor( clrTitle ), wszTitle );
+
+	wchar_t wszText[128];
+	V_wcsncpy( wszText, pwszText, sizeof( wszText ) );
+	int len = wcslen( wszText );
+	while ( len > 0 && x + BmsUI_GetTextWide( style.m_hNameFont, wszText ) > maxX )
+	{
+		wszText[--len] = 0;
+	}
+
+	BmsUI_DrawText( style.m_hNameFont, x, startY + gap + titleTall, BmsUI_FadeColor( clrText ), wszText );
+#else
 	y += ( tall - totalTall ) / 2;
 
 	BmsUI_DrawText( style.m_hLabelFont, x, y, BmsUI_FadeColor( clrTitle ), wszTitle );
@@ -441,6 +477,7 @@ void BmsUI_DrawTitleAndText( const BmsUIStyle_t &style, int x, int y, int tall, 
 	}
 
 	BmsUI_DrawText( style.m_hNameFont, x, y + titleTall + gap, BmsUI_FadeColor( clrText ), wszText );
+#endif
 }
 
 void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar, int x, int y, int wide, int tall,
@@ -449,7 +486,7 @@ void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar,
 	BmsUI_DrawBackground( x, y, wide, tall );
 
 	int inset = BmsUI_YRes( 14 );
-	int avatarSize = BmsUI_YRes( 100 ) - BmsUI_YRes( 14 ) * 2;
+	int avatarSize = BmsUI_GetAvatarSize();
 	int avatarX = x + inset;
 	int textX;
 	if ( avatar.Draw( iPlayerIndex, avatarX, y + inset, avatarSize ) )
@@ -468,21 +505,37 @@ void BmsUI_DrawPlayerPanel( const BmsUIStyle_t &style, CBmsPlayerAvatar &avatar,
 
 int BmsUI_GetCounterWide( const BmsUIStyle_t &style, int nValue )
 {
+#ifdef _MSC_VER
+	ISurface *pSurface = surface();
+	int iconSize = BmsUI_YRes( 32 );
+	int gap = BmsUI_YRes( 4 );
+	int digitWide = pSurface->GetCharacterWidth( style.m_hLargeFont, '0' );
+	int nDigits = ( nValue >= 1000 ) ? 4 : 3;
+	return iconSize + gap + nDigits * digitWide;
+#else
 	int textWide = ( ( nValue > 999 ) + 3 ) * surface()->GetCharacterWidth( style.m_hLargeFont, '0' );
 	textWide += BmsUI_YRes( 4 );
 	return BmsUI_YRes( 32 ) + textWide;
+#endif
 }
 
 int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, int iTexture, int iTeam )
 {
 	Color clr = BmsUI_GetTeamColorKeepAlpha( style.m_clrOrange, iTeam );
+
 	int iconSize = BmsUI_YRes( 32 );
 	int digitWide = surface()->GetCharacterWidth( style.m_hLargeFont, '0' );
+#ifdef _MSC_VER
+	int nDigits = ( nValue >= 1000 ) ? 4 : 3;
+	int digitsWide = nDigits * digitWide;
+	int textX = right - digitsWide - iconSize - BmsUI_YRes( 4 );
+#else
 	int nDigits = ( nValue > 999 ) ? 4 : 3;
 	int digitsWide = nDigits * digitWide;
 	int iconX = right - iconSize;
 	int textRight = iconX - BmsUI_YRes( 4 );
 	int textX = textRight - digitsWide;
+#endif
 	int textY = y - surface()->GetFontTall( style.m_hLargeFont ) / 2;
 
 	surface()->DrawSetTextFont( style.m_hLargeFont );
@@ -499,6 +552,18 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 	wchar_t wszValue[16];
 	V_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", nValue );
 	int valueWide = BmsUI_GetTextWide( style.m_hLargeFont, wszValue );
+#ifdef _MSC_VER
+	BmsUI_DrawText( style.m_hLargeFont, textX + ( digitsWide - valueWide ), textY, clr, wszValue );
+
+	if ( iTexture != -1 )
+	{
+		int iconX = right - iconSize;
+		y = y - iconSize / 2;
+		surface()->DrawSetTexture( iTexture );
+		surface()->DrawSetColor( clr );
+		surface()->DrawTexturedRect( iconX, y, iconX + iconSize, y + iconSize );
+	}
+#else
 	BmsUI_DrawText( style.m_hLargeFont, textRight - valueWide, textY, clr, wszValue );
 
 	if ( iTexture != -1 )
@@ -508,6 +573,7 @@ int BmsUI_DrawCounter( const BmsUIStyle_t &style, int right, int y, int nValue, 
 		surface()->DrawSetColor( clr );
 		surface()->DrawTexturedRect( iconX, iconY, right, iconY + iconSize );
 	}
+#endif
 
 	return right - textX;
 }

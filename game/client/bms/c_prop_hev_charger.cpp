@@ -455,7 +455,8 @@ bool C_PropChargerBase::CreateParticles()
 
 void C_PropChargerBase::AddChargingPlayer( EHANDLE &hPlayer )
 {
-	CNewParticleEffect *pEffect = ParticleProp()->Create( GetParticleEffects()[CHARGER_PARTICLE_CHARGE], PATTACH_CUSTOMORIGIN, 0 );
+	const char *pszEffect = GetParticleEffects()[CHARGER_PARTICLE_CHARGE];
+	CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
 	if ( pEffect )
 	{
 		Vector vecOrigin;

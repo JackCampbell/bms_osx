@@ -405,7 +405,7 @@ public:
 		if ( !pPlayer )
 			return;
 
-		m_flIntialCharge = Max( flCharge, 0.1f );
+		m_flIntialCharge = Max( 0.1f, flCharge );
 
 		SendFireEffectMessages( bChargedShot );
 
@@ -419,16 +419,12 @@ public:
 			if ( g_pGameRules->IsMultiplayer() )
 			{
 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
-				float flScale = clamp( flCharge * 1.3333334f, 0.0f, 1.0f );
-				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
-				vecImpulse = -vecForward * ( flScale * flMaxVelocity );
+				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * RemapValClamped( flCharge, 0.0f, 0.75f, 0.0f, 1.0f ) * flMaxVelocity;
 			}
 			else
 			{
 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
-				float flScale = flCharge;
-				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
-				vecImpulse = -vecForward * flScale * flMaxVelocity;
+				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * flCharge * flMaxVelocity;
 				vecImpulse.z = 0.0f;
 			}
 
