@@ -1498,36 +1498,26 @@ void CXenShieldPanel::ShieldPanelThink( void )
 {
 	const float flCurTime = gpGlobals->curtime;
 	const float flTickInterval = gpGlobals->interval_per_tick;
-#ifdef _MSC_VER
 	const float flTimeSinceIntro = flCurTime - m_flTimeOfIntroToHappen;
 	const float flTimeSinceDeath = flCurTime - m_flTimeOfDeathHappened;
 
 	const float flIntroFraction = Clamp( flTimeSinceIntro / m_flIntroDuration, 0.0009765625f, 1.0f );
-	float flAlpha = flIntroFraction;
-	if ( !IsAlive() )
-	{
-		flAlpha = Clamp( 1.0f - flTimeSinceDeath / m_flDeathDuration, 0.0f, 1.0f );
-	}
-#else
-	const float flDeathTime = m_flTimeOfDeathHappened;
-	const float flDeathDur = m_flDeathDuration;
-	const float flTimeSinceIntro = flCurTime - m_flTimeOfIntroToHappen;
-
-	const float flIntroFraction = Max( Min( flTimeSinceIntro / m_flIntroDuration, 1.0f ), 0.0009765625f );
-	float flAlpha = flIntroFraction;
-	if ( !IsAlive() )
-	{
-		float flDeathFrac = ( flCurTime - flDeathTime ) / flDeathDur;
-		flAlpha = Max( Min( 1.0f - flDeathFrac, 1.0f ), 0.0f );
-	}
-#endif
+	const float flDeathFraction = Clamp( 1.0f - flTimeSinceDeath / m_flDeathDuration, 0.0f, 1.0f );
+	const float flAlpha = IsAlive() ? flIntroFraction : flDeathFraction;
 
 	const float flHealth = ( flTimeSinceIntro < m_flIntroDuration ) ? flIntroFraction : GetHealthAmountWithHealing();
 	const float flSpeed = ( flTimeSinceIntro < m_flIntroDuration ) ? 8.0f : GetDamageMultiplier();
+#ifdef _MSC_VER
+	const float flAmplitude = 1.0f - flHealth;
+
+	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
+	const float flBrightness = ( 0.5f - flWave * flAmplitude ) * flAlpha;
+#else
 	const float flAmplitude = flHealth - 1.0f;
 
 	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
 	const float flBrightness = ( flWave * flAmplitude + 0.5f ) * flAlpha;
+#endif
 
 	SetRenderColor( m_uRedColor * flBrightness, m_uGreenColor * flBrightness, m_uBlueColor * flBrightness );
 	RemoveAllDecals();
