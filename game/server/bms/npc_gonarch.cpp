@@ -791,7 +791,7 @@ public:
 	CBaseEntity *GetNextShoveTarget( CBaseEntity *pLastEntity, AISightIter_t &iter );
 	CBaseEntity *GetNextTauntNode( CBaseEntity *pLastEntity );
 
-	void AwardPitfallAchievement()
+	FORCEINLINE void AwardPitfallAchievement()
 	{
 		if ( m_fShoveAttackPitFallTimeLimit > gpGlobals->curtime )
 		{
@@ -799,8 +799,7 @@ public:
 			if ( pAchievementMgr )
 			{
 				CBaseAchievement *pAchievement = pAchievementMgr->GetAchievementByID( 38 );
-				const char *pszMapName = STRING( gpGlobals->mapname );
-				if ( !V_strncmp( pAchievement->GetMapNameFilter(), pszMapName, strlen( pszMapName ) ) )
+				if ( !V_strncmp( pAchievement->GetMapNameFilter(), STRING( gpGlobals->mapname ), strlen( STRING( gpGlobals->mapname ) ) ) )
 				{
 					pAchievementMgr->OnAchievementEvent( 38, 1 );
 				}
@@ -7701,9 +7700,10 @@ bool CNPC_Gonarch::CanMoveToPoint( Vector vecUnused, float flDist, Vector &vecRe
 	}
 
 	Vector vecToEnemy = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
-	VectorNormalize( vecToEnemy );
+	vecToEnemy.NormalizeInPlace();
 
-	VMatrix matRotate = SetupMatrixAxisRot( Vector( 0, 0, 1 ), 90 );
+	Vector vecAxis( 0, 0, 1 );
+	VMatrix matRotate = SetupMatrixAxisRot( vecAxis, 90 );
 	Vector vecSide = matRotate.ApplyRotation( vecToEnemy );
 	vecResult = GetAbsOrigin() + vecSide * flDist;
 	return true;
