@@ -1,0 +1,89 @@
+diff --git a/game/server/bms/bm_ambient_generic.cpp b/game/server/bms/bm_ambient_generic.cpp
+index e930bbdc7..89d601389 100644
+--- a/game/server/bms/bm_ambient_generic.cpp
++++ b/game/server/bms/bm_ambient_generic.cpp
+@@ -22,11 +22,9 @@ public:
+ 	{
+ 		const char *pszSound = STRING( m_iszSound );
+ 
+-		int nFlags;
+-		if ( !HasSpawnFlags( SF_AMBIENT_SOUND_DONT_PAUSE ) )
+-			nFlags = flags | SND_SHOULDPAUSE;
+-		else
+-			nFlags = flags & ~SND_SHOULDPAUSE;
++		int nFlags = flags | SND_SHOULDPAUSE;
++		if ( HasSpawnFlags( SF_AMBIENT_SOUND_DONT_PAUSE ) )
++			nFlags &= ~SND_SHOULDPAUSE;
+ 
+ 		CBaseEntity *pSoundSource = m_hSoundSource;
+ 		if ( pSoundSource )
+diff --git a/game/server/bms/item_battery.cpp b/game/server/bms/item_battery.cpp
+index 4a812a524..89570578a 100644
+--- a/game/server/bms/item_battery.cpp
++++ b/game/server/bms/item_battery.cpp
+@@ -26,12 +26,10 @@ public:
+ 
+ 	virtual bool OnTryPickUp( CBaseEntity *pOther )
+ 	{
+-		bool bResult = false;
+ 		CBlackMesaPlayer *pPlayer = dynamic_cast< CBlackMesaPlayer* >( pOther );
+ 		if ( pPlayer )
+ 		{
+-			bResult = pPlayer->ApplyBattery( MAX( sk_item_battery_value.GetFloat(), 0.0f ), HasSpawnFlags( SF_PICKUP_SILENT ) );
+-			if ( bResult )
++			if ( pPlayer->ApplyBattery( MAX( sk_item_battery_value.GetFloat(), 0.0f ), HasSpawnFlags( SF_PICKUP_SILENT ) ) )
+ 			{
+ 				if ( !HasSpawnFlags( SF_PICKUP_SILENT ) )
+ 				{
+@@ -39,6 +37,7 @@ public:
+ 				}
+ 
+ 				OnPlayerPickup( pPlayer );
++				return true;
+ 			}
+ 			else
+ 			{
+@@ -46,7 +45,7 @@ public:
+ 			}
+ 		}
+ 
+-		return bResult;
++		return false;
+ 	}
+ };
+ 
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index 58f25a132..c93307370 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -1157,15 +1157,15 @@ void CBM_MP_GameRules::ClientDisconnected( edict_t *pClient )
+ 			if ( nSteamID )
+ 			{
+ 				PlayerReconnectionInfo info;
+-				info.m_flFrags = pPlayer->FragCount();
+ 				info.m_flDeaths = pPlayer->DeathCount();
++				info.m_flFrags = pPlayer->FragCount();
+ 				m_ReconnectionInfo.Insert( nSteamID, info );
+ 			}
+ 
+ 			for ( int i = 1; i < gpGlobals->maxClients; i++ )
+ 			{
+ 				CBlackMesaPlayer *pOther = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
+-				if ( pOther && pOther != pPlayer && pOther->IsConnected() )
++				if ( pPlayer != pOther && pOther && pOther->IsConnected() )
+ 				{
+ 					pOther->RemoveDominationIndex( static_cast< CBlackMesaPlayer * >( pPlayer ) );
+ 				}
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 3ed360764..5b8e691f1 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -715,7 +715,7 @@ bool CBlackMesaBaseWeapon::ShouldFidget( void )
+ 	if ( SelectWeightedSequence( ACT_VM_FIDGET ) == ACTIVITY_NOT_AVAILABLE )
+ 		return false;
+ 
+-	if ( GetActivity() == ACT_VM_IDLE_TO_LOWERED || GetActivity() == ACT_VM_IDLE_LOWERED )
++	if ( GetActivity() == ACT_VM_IDLE_LOWERED || GetActivity() == ACT_VM_IDLE_TO_LOWERED )
+ 	{
+ 		ResetFidgetTime();
+ 		return false;

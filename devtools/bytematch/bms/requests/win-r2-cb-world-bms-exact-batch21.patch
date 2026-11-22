@@ -1,0 +1,118 @@
+diff --git a/game/server/bms/bms_game_instance_data.h b/game/server/bms/bms_game_instance_data.h
+index 50dc0ed89..a86f91d24 100644
+--- a/game/server/bms/bms_game_instance_data.h
++++ b/game/server/bms/bms_game_instance_data.h
+@@ -99,6 +99,7 @@ public:
+ class CPlayerWeaponLoadout : public IPlayerWeaponLoadout
+ {
+ public:
++	virtual ~CPlayerWeaponLoadout() {}
+ 	virtual void Reset();
+ 	virtual void Init();
+ 	virtual void Precache();
+diff --git a/game/server/bms/bms_gib_manager_server.cpp b/game/server/bms/bms_gib_manager_server.cpp
+index 72ee1220b..c0a22f1b3 100644
+--- a/game/server/bms/bms_gib_manager_server.cpp
++++ b/game/server/bms/bms_gib_manager_server.cpp
+@@ -52,7 +52,10 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< CBaseAnimating > hGib, int
+ 	{
+ 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+ 		if ( pPlayer && !pPlayer->FInViewCone( hGib ) )
+-			return !pPlayer->FInViewCone( hGib );
++		{
++			if ( !pPlayer->FInViewCone( hGib ) )
++				return true;
++		}
+ 	}
+ 
+ 	return false;
+diff --git a/game/server/bms/bms_player.cpp b/game/server/bms/bms_player.cpp
+index 26bc5c023..e2e0d7934 100644
+--- a/game/server/bms/bms_player.cpp
++++ b/game/server/bms/bms_player.cpp
+@@ -588,8 +588,7 @@ float CBlackMesaPlayer::PlayScene( const char *pszScene, float flDelay, AI_Respo
+ bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *pszScene, int nBufSize )
+ {
+ 	AI_Response response;
+-	bool bResult = GetExpresser()->SpeakFindResponse( response, concept );
+-	if ( bResult )
++	if ( GetExpresser()->SpeakFindResponse( response, concept ) )
+ 	{
+ 		if ( response.IsApplyContextToWorld() )
+ 		{
+@@ -605,9 +604,10 @@ bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *p
+ 		}
+ 
+ 		V_memcpy( pszScene, response.GetResponsePtr(), nBufSize );
++		return true;
+ 	}
+ 
+-	return bResult;
++	return false;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/env_mortar_launcher.cpp b/game/server/bms/env_mortar_launcher.cpp
+index 938ac3eb3..b15a64752 100644
+--- a/game/server/bms/env_mortar_launcher.cpp
++++ b/game/server/bms/env_mortar_launcher.cpp
+@@ -61,8 +61,7 @@ public:
+ 
+ 		for ( int i = inputdata.value.Int(); i > 0; i-- )
+ 		{
+-			variant_t emptyVariant;
+-			g_EventQueue.AddEvent( this, "FireSingle", emptyVariant, flDuration / i + 1.0f, inputdata.pActivator, inputdata.pCaller );
++			g_EventQueue.AddEvent( this, "FireSingle", variant_t(), flDuration / i + 1.0f, inputdata.pActivator, inputdata.pCaller );
+ 		}
+ 
+ 		CSoundEnt::InsertSound( SOUND_DANGER | SOUND_CONTEXT_MORTAR | SOUND_CONTEXT_PLAYER_VEHICLE, m_vTargetPosition, m_flRadius * 2.0f, inputdata.value.Int() * m_flRateOfFire, this );
+diff --git a/game/server/bms/env_mortar_screen.cpp b/game/server/bms/env_mortar_screen.cpp
+index 3c1150f6d..658a4d6fc 100644
+--- a/game/server/bms/env_mortar_screen.cpp
++++ b/game/server/bms/env_mortar_screen.cpp
+@@ -52,8 +52,7 @@ public:
+ 			Vector vecTarget( x, y, z );
+ 			m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
+ 
+-			variant_t emptyVariant;
+-			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
++			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, variant_t(), 0 );
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/logic_parent.cpp b/game/server/bms/logic_parent.cpp
+index 6b41cb604..a3226cf6f 100644
+--- a/game/server/bms/logic_parent.cpp
++++ b/game/server/bms/logic_parent.cpp
+@@ -22,12 +22,14 @@ public:
+ 	{
+ 		char *pszParams = (char *)inputdata.value.String();
+ 
+-		CBaseEntity *pParent = gEntList.FindEntityByName( NULL, strtok( pszParams, " " ) );
+-		CBaseEntity *pChild = gEntList.FindEntityByName( NULL, strtok( NULL, " " ) );
++		char *pszParentName = strtok( pszParams, " " );
++		CBaseEntity *pParent = gEntList.FindEntityByName( NULL, pszParentName );
++		char *pszChildName = strtok( NULL, " " );
++		CBaseEntity *pChild = gEntList.FindEntityByName( NULL, pszChildName );
+ 		if ( !pChild || !pParent )
+ 			return;
+ 
+-		if ( HasSpawnFlags( SF_LOGIC_PARENT_TELEPORT ) )
++		if ( m_spawnflags & SF_LOGIC_PARENT_TELEPORT )
+ 		{
+ 			pChild->Teleport( &pParent->GetAbsOrigin(), &pParent->GetAbsAngles(), NULL );
+ 		}
+diff --git a/game/server/bms/misc_xen_shield.cpp b/game/server/bms/misc_xen_shield.cpp
+index 0fb0ce33a..ddac66e92 100644
+--- a/game/server/bms/misc_xen_shield.cpp
++++ b/game/server/bms/misc_xen_shield.cpp
+@@ -653,7 +653,8 @@ void CXenHealingPylon::OnEndState( const PylonState &newState )
+ 		{
+ 			XenPylonHealingRequestData &request = m_HealingRequestsList[i];
+ 			float flDuration = SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
+-			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + flDuration;
++			request.flTimeToStop += flDuration;
++			request.flTimeToStop += Max( 0.0f, request.flTimeToStart - request.flTimeRequested );
+ 		}
+ 	}
+ }

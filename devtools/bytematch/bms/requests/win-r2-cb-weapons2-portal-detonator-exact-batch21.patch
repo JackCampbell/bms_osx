@@ -1,0 +1,93 @@
+diff --git a/game/server/bms/env_xen_portal.cpp b/game/server/bms/env_xen_portal.cpp
+index d888e0780..1dd26b737 100644
+--- a/game/server/bms/env_xen_portal.cpp
++++ b/game/server/bms/env_xen_portal.cpp
+@@ -343,13 +343,9 @@ public:
+ 			pChild->GetMotor()->SetIdealYaw( angles.y );
+ 		}
+ 
+-		CAI_BehaviorBase **ppBehaviors = pChild->AccessBehaviors();
+-		for ( int i = 0; i < pChild->NumBehaviors(); i++ )
++		CAI_ForceLeapBehavior *pLeapBehavior;
++		if ( pChild->GetBehavior( &pLeapBehavior ) )
+ 		{
+-			CAI_ForceLeapBehavior *pLeapBehavior = dynamic_cast< CAI_ForceLeapBehavior * >( ppBehaviors[i] );
+-			if ( !pLeapBehavior )
+-				continue;
+-
+ 			Vector vecTarget( 0, 0, 0 );
+ 			if ( this->HasSpawnFlags( SF_XENPORTAL_LEAP_AT_ENEMY ) && pChild->GetEnemy() )
+ 			{
+@@ -373,7 +369,6 @@ public:
+ 			}
+ 
+ 			pLeapBehavior->Initiate( vecVelocity, ACT_INVALID );
+-			return;
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/grenade_thunderball.cpp b/game/server/bms/grenade_thunderball.cpp
+index 8205e1832..c66c9a16f 100644
+--- a/game/server/bms/grenade_thunderball.cpp
++++ b/game/server/bms/grenade_thunderball.cpp
+@@ -202,8 +202,7 @@ void CGrenade_Thunderball::Discharge( void )
+ void CGrenade_Thunderball::ThunderStormThink( void )
+ {
+ 	float flCurTime = gpGlobals->curtime;
+-	float flFullyDischargeTime = m_flFullyDischargeTime;
+-	float flCreationTime = m_flCreationTime;
++	float flFrac = ( m_flFullyDischargeTime - flCurTime ) / ( m_flFullyDischargeTime - m_flCreationTime );
+ 
+ 	Vector vecDelta = m_vecTargetPosition - GetAbsOrigin();
+ 	SetAbsVelocity( vecDelta * sk_thunderball_delta_speed_multiplier.GetFloat() );
+@@ -212,7 +211,7 @@ void CGrenade_Thunderball::ThunderStormThink( void )
+ 	{
+ 		Discharge();
+ 
+-		float flInterval = ( ( flFullyDischargeTime - flCurTime ) / ( flFullyDischargeTime - flCreationTime ) ) * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
++		float flInterval = flFrac * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
+ 		m_flNextDischargeTime = flCurTime + MAX( flInterval, 0.0625f );
+ 	}
+ 
+diff --git a/game/shared/bms/bms_basedetenator.cpp b/game/shared/bms/bms_basedetenator.cpp
+index 1f89b0bf2..2acf3fd01 100644
+--- a/game/shared/bms/bms_basedetenator.cpp
++++ b/game/shared/bms/bms_basedetenator.cpp
+@@ -376,7 +376,8 @@ void CBlackMesaBaseDetonator::Explode( trace_t *pTrace )
+ 	if ( GetDamage() > 0.0f && m_flDamageRadius > 0.0f )
+ 	{
+ 		CTakeDamageInfo info( this, GetThrower(), vec3_origin, GetAbsOrigin(), GetDamage(), GetDamageType(), 0, &vecReported );
+-		g_pGameRules->RadiusDamage( info, GetAbsOrigin(), m_flDamageRadius, CLASS_NONE, NULL );
++		float flDamageRadius = m_flDamageRadius;
++		g_pGameRules->RadiusDamage( info, GetAbsOrigin(), flDamageRadius, CLASS_NONE, NULL );
+ 	}
+ 
+ 	DispatchExplodeDecal( pTrace );
+@@ -423,11 +424,10 @@ C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
+ #line 399
+ CBaseCombatCharacter *CBlackMesaBaseDetonator::GetThrower( void ) const
+ {
+-	CBaseEntity *pThrower = m_hThrower.Get();
+-	if ( !pThrower )
+-		return NULL;
++	if ( m_hThrower.Get() )
++		return m_hThrower.Get()->MyCombatCharacterPointer();
+ 
+-	return pThrower->MyCombatCharacterPointer();
++	return NULL;
+ }
+ 
+ void CBlackMesaBaseDetonator::SetThrower( CBaseCombatCharacter *pThrower )
+diff --git a/game/shared/bms/bms_basegrenade.cpp b/game/shared/bms/bms_basegrenade.cpp
+index a4a9f00de..83957bc86 100644
+--- a/game/shared/bms/bms_basegrenade.cpp
++++ b/game/shared/bms/bms_basegrenade.cpp
+@@ -97,7 +97,7 @@ void CBlackMesaBaseGrenade::VPhysicsUpdate( IPhysicsObject *pPhysics )
+ int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
+ {
+ 	CTakeDamageInfo newInfo = info;
+-	if ( newInfo.GetDamageType() & DMG_BLAST )
++	if ( info.GetDamageType() & DMG_BLAST )
+ 	{
+ 		newInfo.SetDamageForce( newInfo.GetDamageForce() * 0.05f );
+ 	}
