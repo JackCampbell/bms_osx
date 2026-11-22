@@ -122,7 +122,7 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 
 	const char *szName = pCampaign->GetString( "name", NULL );
 	const char *szVersion = pCampaign->GetString( "version", NULL );
-	if ( !szVersion || !szName )
+	if ( !szName || !szVersion )
 	{
 		Warning( "CampaignManager:  Campaign file \"%s\" is missing name and version\n", pszFile );
 		return;
@@ -130,7 +130,7 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 
 	for ( const char *pch = szName; *pch; ++pch )
 	{
-		if ( !( ( *pch >= 'a' && *pch <= 'z' ) || ( *pch >= 'A' && *pch <= 'Z' ) || ( *pch >= '0' && *pch <= '9' ) ) )
+		if ( ( *pch < 'a' || *pch > 'z' ) && ( *pch < 'A' || *pch > 'Z' ) && ( (unsigned char)( *pch - '0' ) > 9 ) )
 		{
 			Warning( "CampaignManager:  Only alphanumeric characters allowed in campaign name: \"%s\" in \"%s\"\n", szName, pszFile );
 			return;
@@ -139,7 +139,7 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 
 	for ( const char *pch = szVersion; *pch; ++pch )
 	{
-		if ( !( *pch >= '0' && *pch <= '9' ) )
+		if ( (unsigned char)( *pch - '0' ) > 9 )
 		{
 			Warning( "CampaignManager:  Only numeric characters allowed in campaign version: \"%s\" in \"%s\"\n", szVersion, pszFile );
 			return;
@@ -171,8 +171,8 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 	}
 
 	pCampaign->SetName( szName );
-	pCampaign->SetInt( "BuiltIn", bBuiltIn );
-	pCampaign->SetInt( "addon", !bBuiltIn );
+	pCampaign->SetInt( "BuiltIn", bBuiltIn ? 1 : 0 );
+	pCampaign->SetInt( "addon", bBuiltIn ? 0 : 1 );
 	pCampaign->SetString( "CfgFile", pszFile );
 	pCampaign->SetString( "CfgTag", sCampaignTag );
 	pCampaign->SetUint64( "workshopid", ullWorkshopId );
@@ -185,17 +185,13 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 			continue;
 
 		int numChapters = 0;
-		for ( ;; )
+		while ( KeyValues *pChapter = pModeData->FindKey( CFmtStr( "%d", numChapters + 1 ) ) )
 		{
-			KeyValues *pChapter = pModeData->FindKey( CFmtStr( "%d", numChapters + 1 ) );
-			if ( !pChapter )
-				break;
-
 			const char *szMap = pChapter->GetString( "map", "" );
 			if ( !szMap || !*szMap )
 			{
-				bool bValidMap = false;
 				const char *szMaps = pChapter->GetString( "maps", "" );
+				bool bValidMap = false;
 				if ( szMaps && *szMaps )
 				{
 					CUtlVector< char * > arrMaps;
@@ -229,7 +225,8 @@ void CGameTypes::ParseCampaignFromFile( const char *pszFile, bool bBuiltIn, uint
 				pChapter->SetString( "image", "maps/unknown" );
 			}
 
-			pChapter->SetInt( "chapter", ++numChapters );
+			pChapter->SetInt( "chapter", numChapters + 1 );
+			++numChapters;
 		}
 
 		if ( !numChapters )
