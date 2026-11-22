@@ -168,6 +168,9 @@ bool CHUDAutoAim::ShouldDraw( void )
 	if ( !autoaim_enabled.IsValid() || !autoaim_enabled.GetBool() )
 		return false;
 
+#ifdef _MSC_VER
+	return ( hud_draw_active_reticle.GetBool() || hud_draw_fixed_reticle.GetBool() ) && CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage();
+#else
 	if ( !hud_draw_active_reticle.GetBool() )
 	{
 		if ( !hud_draw_fixed_reticle.GetBool() )
@@ -175,6 +178,7 @@ bool CHUDAutoAim::ShouldDraw( void )
 	}
 
 	return CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage();
+#endif
 }
 #line 162
 
