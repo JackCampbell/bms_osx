@@ -367,7 +367,9 @@ int CNPC_Bullsquid::TranslateSchedule( int a0 )
 
 bool CNPC_Bullsquid::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
 {
-	return dynamic_cast<CAI_DrowningBehavior *>( a0 ) != NULL;
+	if ( dynamic_cast<CAI_DrowningBehavior *>( a0 ) )
+		return true;
+	return false;
 }
 
 void CNPC_Bullsquid::RemoveIgnoredConditions()

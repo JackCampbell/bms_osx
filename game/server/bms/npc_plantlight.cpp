@@ -70,6 +70,15 @@ public:
 	virtual int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
 	virtual void	StartTask( const Task_t *pTask );
 	virtual bool	QueryHearSound( CSound *pSound );
+#ifndef _MSC_VER
+	inline
+#else
+	__declspec(noinline)
+#endif
+	void			RestoreTargetIntensity( void )
+	{
+		m_intensityTargeted = m_fLightIndensity;
+	}
 
 private:
 	Activity		GetIdleExtendActivity( void )
@@ -375,14 +384,14 @@ void CNPCPlantLight::Think( void )
 	}
 	else
 	{
-		m_intensityTargeted = m_fLightIndensity;
+		RestoreTargetIntensity();
 	}
 
 	if ( m_intensityCurrent != m_intensityTargeted )
 	{
-		if ( m_intensityTargeted > m_intensityCurrent )
+		if ( m_intensityCurrent < m_intensityTargeted )
 		{
-			m_intensityCurrent = m_intensityCurrent + m_fLightIndensity * 0.25f * ( gpGlobals->curtime - m_flLastIntensityTime );
+			m_intensityCurrent += ( gpGlobals->curtime - m_flLastIntensityTime ) * ( m_fLightIndensity * 0.25f );
 			if ( m_intensityCurrent > m_intensityTargeted )
 			{
 				m_intensityCurrent = m_intensityTargeted;
@@ -390,8 +399,7 @@ void CNPCPlantLight::Think( void )
 		}
 		else
 		{
-			float flDelta = gpGlobals->curtime - m_flLastIntensityTime;
-			m_intensityCurrent = m_intensityCurrent - flDelta * m_fLightIndensity;
+			m_intensityCurrent -= ( gpGlobals->curtime - m_flLastIntensityTime ) * m_fLightIndensity;
 		}
 	}
 

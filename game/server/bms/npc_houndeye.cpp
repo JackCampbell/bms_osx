@@ -385,7 +385,9 @@ void CNPC_Houndeye::BuildScheduleTestBits()
 
 bool CNPC_Houndeye::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
 {
-	return dynamic_cast<CAI_DrowningBehavior *>( a0 ) != NULL;
+	if ( dynamic_cast<CAI_DrowningBehavior *>( a0 ) )
+		return true;
+	return false;
 }
 
 void CNPC_Houndeye::DeathSound( CTakeDamageInfo const& a0 )
@@ -419,7 +421,7 @@ void CNPC_Houndeye::PainSound( CTakeDamageInfo const& a0 )
 
 bool CNPC_Houndeye::ShouldPlayIdleSound()
 {
-	if ( HasSpawnFlags( SF_NPC_GAG ) )
+	if ( GetSpawnFlags() & SF_NPC_GAG )
 		return false;
 
 	if ( m_flNextIdleSound > gpGlobals->curtime )

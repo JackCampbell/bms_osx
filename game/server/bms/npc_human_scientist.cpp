@@ -119,6 +119,18 @@ public:
 
 	virtual void SpeakSentence( int sentenceType )
 	{
+#ifdef _MSC_VER
+		switch ( sentenceType )
+		{
+		case 2:
+			Speak( "TLK_HEAL" );
+			break;
+
+		default:
+			BaseClass::SpeakSentence( sentenceType );
+			break;
+		}
+#else
 		if ( sentenceType == 2 )
 		{
 			Speak( "TLK_HEAL" );
@@ -126,6 +138,7 @@ public:
 		}
 
 		BaseClass::SpeakSentence( sentenceType );
+#endif
 	}
 
 	virtual bool ShouldLookForBetterWeapon();

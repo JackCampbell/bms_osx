@@ -267,19 +267,20 @@ void CGrenade_Thunderball::Init( const Vector &vecVelocity, const Vector &vecAng
 
 	float flCurTime = gpGlobals->curtime;
 	m_flCreationTime = flCurTime;
-	m_flFullyDischargeTime = flCurTime + sk_thunderball_fully_discharge_time.GetFloat();
+	m_flFullyDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat();
 	m_flNextDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat() / sk_thunderball_discharge_intervals.GetFloat();
-	const Vector &vecOrigin = GetAbsOrigin();
-	m_vecCreationPosition = vecOrigin;
+	m_vecCreationPosition = GetAbsOrigin();
 
-	Vector vecEnd = vecOrigin + vecVelocity.Normalized() * 65536.0f;
+	Vector vecEnd = m_vecCreationPosition + vecVelocity.Normalized() * 65536.0f;
 
 	trace_t tr;
-	UTIL_TraceHull( vecOrigin, vecEnd, Vector( -flRadius ) * 1.125f, Vector( flRadius ) * 1.125f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+#ifdef _MSC_VER
+	UTIL_TraceHull( m_vecCreationPosition, vecEnd, Vector( flRadius * -1.125f ), Vector( flRadius * 1.125f ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+#else
+	UTIL_TraceHull( m_vecCreationPosition, vecEnd, Vector( -flRadius ) * 1.125f, Vector( flRadius ) * 1.125f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+#endif
 
-	Vector vecDir = tr.endpos - m_vecCreationPosition;
-	VectorNormalize( vecDir );
-	m_vecTargetPosition = tr.endpos - vecDir * 1.125f * flRadius;
+	m_vecTargetPosition = tr.endpos - ( tr.endpos - m_vecCreationPosition ).Normalized() * flRadius * 1.125f;
 
 	SetNextThink( flCurTime + 0.0625f );
 }

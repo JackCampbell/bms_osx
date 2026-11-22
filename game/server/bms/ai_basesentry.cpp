@@ -102,11 +102,18 @@ int CAI_BaseSentry::SelectSchedule()
 //-----------------------------------------------------------------------------
 void CAI_BaseSentry::InputRetire( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( m_bDeployed && m_lifeState == LIFE_ALIVE )
+	{
+		InputToggle( inputdata );
+	}
+#else
 	if ( !m_bDeployed || m_lifeState != LIFE_ALIVE )
 		return;
 
 	m_bDeployed = false;
 	SetSchedule( SCHED_SENTRY_RETIRE );
+#endif
 }
 
 void CAI_BaseSentry::InputToggle( inputdata_t &inputdata )
@@ -120,11 +127,18 @@ void CAI_BaseSentry::InputToggle( inputdata_t &inputdata )
 
 void CAI_BaseSentry::InputDeploy( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( !m_bDeployed && m_lifeState == LIFE_ALIVE )
+	{
+		InputToggle( inputdata );
+	}
+#else
 	if ( m_bDeployed || m_lifeState != LIFE_ALIVE )
 		return;
 
 	m_bDeployed = true;
 	SetSchedule( SCHED_SENTRY_DEPLOY );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -214,7 +228,9 @@ void CAI_BaseSentry::AimGun( float flInterval )
 //-----------------------------------------------------------------------------
 bool CAI_BaseSentry::IsDeployed() const
 {
-	return ( m_lifeState == LIFE_ALIVE ) ? m_bDeployed : false;
+	if ( m_lifeState == LIFE_ALIVE && m_bDeployed )
+		return true;
+	return false;
 }
 
 bool CAI_BaseSentry::IsRetired() const

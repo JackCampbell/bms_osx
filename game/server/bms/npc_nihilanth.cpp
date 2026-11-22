@@ -1526,6 +1526,7 @@ void CNPC_Nihilanth::OnPsychokinesisObjectLifted( CBaseEntity *pObject, bool bSu
 void CNPC_Nihilanth::OnHoleDamage( const CTakeDamageInfo &info )
 {
 	Msg( "CNPC_Nihilanth::OnHoleDamage - DMG = %f \n", info.GetDamage() );
+	CTakeDamageInfo dmgInfo = info;
 	TakeDamage( info );
 }
 
@@ -2266,9 +2267,9 @@ void CNPC_Nihilanth::LaunchRockBarrier1( void )
 		if ( GetEnemy() )
 		{
 			Vector vecEnemy = GetEnemy()->GetAbsOrigin();
-			const Vector &vecMyOrigin = GetAbsOrigin();
-			Vector vecDir( vecEnemy.x - vecMyOrigin.x, vecEnemy.y - vecMyOrigin.y, 0 );
-			VectorNormalize( vecDir );
+			Vector vecDir = vecEnemy - GetAbsOrigin();
+			vecDir.z = 0;
+			vecDir.NormalizeInPlace();
 
 			QAngle angles;
 			VectorAngles( vecDir, angles );
@@ -3165,6 +3166,16 @@ void CNPC_Nihilanth::GatherConditions( void )
 	}
 }
 
+#ifndef _MSC_VER
+inline
+#endif
+void CNPC_Nihilanth::LaunchTeleProps( void )
+{
+	int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
+	TelePropGatherNodes();
+	TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
+}
+
 void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
@@ -3186,11 +3197,6 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 
 	case TASK_NIHILANTH_ZAP_P2_END:
 		Zap2End();
-		TaskComplete();
-		break;
-
-	case TASK_NIHILANTH_ZAP_FF_START:
-		LaunchFinalFlash();
 		TaskComplete();
 		break;
 
@@ -3235,6 +3241,11 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 		TaskComplete();
 		break;
 
+	case TASK_NIHILANTH_ZAP_FF_START:
+		LaunchFinalFlash();
+		TaskComplete();
+		break;
+
 	case TASK_NIHILANTH_SUMMON:
 		SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
 		ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
@@ -3249,13 +3260,9 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
 		break;
 
 	case TASK_NIHILANTH_TELE_PROP:
-		{
-			SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
-			ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
-			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
-			TelePropGatherNodes();
-			TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
-		}
+		SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
+		ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
+		LaunchTeleProps();
 		break;
 
 	case TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE:
@@ -3270,6 +3277,264 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 {
 	switch ( m_tNHState )
 	{
+#ifndef _MSC_VER
+	case NH_STATE_PHASE1:
+		return SelectCombatSchedule_Phase1();
+
+	case NH_STATE_PHASE2:
+		return SelectCombatSchedule_Phase2();
+
+	case NH_STATE_PHASE3:
+		return SelectCombatSchedule_Phase3();
+
+	case NH_STATE_PHASE4:
+		return SelectCombatSchedule_Phase4();
+#endif
+
+	case NH_STATE_HEAL:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+			SetHealth( sk_nihi_hp_max.GetInt() / 2 );
+			if ( m_pShield )
+			{
+				m_pShield->SetHealth( sk_nihi_hp_shield.GetInt() / 2 );
+			}
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 5.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 5.0f;
+#endif
+			return SCHED_NIHILANTH_DRAW_HEALTH;
+		}
+		break;
+
+	case NH_STATE_ZAP1:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 10.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 10.0f;
+#endif
+			return SCHED_NIHILANTH_ZAP;
+		}
+		break;
+
+	case NH_STATE_ZAP2:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 10.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 10.0f;
+#endif
+			return SCHED_NIHILANTH_ZAP_P2;
+		}
+		break;
+
+	case NH_STATE_FINALFLASH:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 1000.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 1000.0f;
+#endif
+			return SCHED_NIHILANTH_FINAL_FLASH;
+		}
+		break;
+
+	case NH_STATE_BALLZ1:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 3.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 3.0f;
+#endif
+			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK;
+		}
+		break;
+
+	case NH_STATE_BALLZ2:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 30.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 30.0f;
+#endif
+			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2;
+		}
+		break;
+
+	case NH_STATE_BALLZ3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 20.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 20.0f;
+#endif
+			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
+		}
+		break;
+
+	case NH_STATE_SHOCKWAVE:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 40.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 40.0f;
+#endif
+			return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
+		}
+		break;
+
+	case NH_STATE_MORTAR:
+	case NH_STATE_MORTAR_2:
+	case NH_STATE_MORTAR_3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 2500.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 2500.0f;
+#endif
+			return SCHED_NIHILANTH_MORTAR_SIMPLE;
+		}
+		break;
+
+	case NH_STATE_SUMMON:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 500.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+#endif
+			return SCHED_NIHILANTH_SUMMON;
+		}
+		break;
+
+	case NH_STATE_VORTEXSHIELD:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 500.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+#endif
+			return SCHED_NIHILANTH_VORTEX_SHIELD;
+		}
+		break;
+
+	case NH_STATE_TELE_PROPS:
+	case NH_STATE_TELEPROPS_2:
+	case NH_STATE_TELEPROPS_3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 600.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+#endif
+			return SCHED_NIHILANTH_TELE_PROP;
+		}
+		break;
+
+	case NH_STATE_BALLZOUT:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 600.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+#endif
+			return SCHED_NIHILANTH_BALLZ_OUT;
+		}
+		break;
+
+	case NH_STATE_DROPMOON:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 600.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+#endif
+			return SCHED_NIHILANTH_DROP_MOON;
+		}
+		break;
+
+	case NH_STATE_BEAMSWIPE:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 600.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 600.0f;
+#endif
+			return SCHED_NIHILANTH_BEAM_SWIPE;
+		}
+		break;
+
+	case NH_STATE_TELEKENESIS:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 100.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 100.0f;
+#endif
+			return SCHED_NIHILANTH_TELEKINESIS;
+		}
+		break;
+
+	case NH_STATE_SUMMON_2:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 500.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+#endif
+			return SCHED_NIHILANTH_SUMMON;
+		}
+		break;
+
+	case NH_STATE_SUMMON_3:
+		myParams.Reset();
+		if ( gpGlobals->curtime > GetNextAttack() )
+		{
+#ifdef _MSC_VER
+			SetNextAttack( gpGlobals->curtime + 500.0f );
+#else
+			m_flNextAttack = gpGlobals->curtime + 500.0f;
+#endif
+			return SCHED_NIHILANTH_SUMMON;
+		}
+		break;
+
+#ifdef _MSC_VER
 	case NH_STATE_PHASE1:
 		return SelectCombatSchedule_Phase1();
 
@@ -3282,177 +3547,24 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 	case NH_STATE_PHASE4:
 		return SelectCombatSchedule_Phase4();
 
-	case NH_STATE_HEAL:
-		myParams.Reset();
+	case NH_STATE_ROCKBARRIER1:
 		if ( gpGlobals->curtime > GetNextAttack() )
 		{
-			SetHealth( sk_nihi_hp_max.GetInt() / 2 );
-			if ( m_pShield )
-			{
-				m_pShield->SetHealth( sk_nihi_hp_shield.GetInt() / 2 );
-			}
-			m_flNextAttack = gpGlobals->curtime + 5.0f;
-			return SCHED_NIHILANTH_DRAW_HEALTH;
+			LaunchRockBarrier1();
+			SetNextAttack( gpGlobals->curtime + 500.0f );
+			return SCHED_IDLE_STAND;
 		}
 		break;
 
-	case NH_STATE_ZAP1:
-		myParams.Reset();
+	case NH_STATE_ROCKBARRIER2:
 		if ( gpGlobals->curtime > GetNextAttack() )
 		{
-			m_flNextAttack = gpGlobals->curtime + 10.0f;
-			return SCHED_NIHILANTH_ZAP;
+			LaunchRockBarrier2();
+			SetNextAttack( gpGlobals->curtime + 500.0f );
+			return SCHED_IDLE_STAND;
 		}
 		break;
-
-	case NH_STATE_ZAP2:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 10.0f;
-			return SCHED_NIHILANTH_ZAP_P2;
-		}
-		break;
-
-	case NH_STATE_FINALFLASH:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 1000.0f;
-			return SCHED_NIHILANTH_FINAL_FLASH;
-		}
-		break;
-
-	case NH_STATE_BALLZ1:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 3.0f;
-			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK;
-		}
-		break;
-
-	case NH_STATE_BALLZ2:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 30.0f;
-			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2;
-		}
-		break;
-
-	case NH_STATE_BALLZ3:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 20.0f;
-			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
-		}
-		break;
-
-	case NH_STATE_SHOCKWAVE:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 40.0f;
-			return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
-		}
-		break;
-
-	case NH_STATE_MORTAR:
-	case NH_STATE_MORTAR_2:
-	case NH_STATE_MORTAR_3:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 2500.0f;
-			return SCHED_NIHILANTH_MORTAR_SIMPLE;
-		}
-		break;
-
-	case NH_STATE_SUMMON:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 500.0f;
-			return SCHED_NIHILANTH_SUMMON;
-		}
-		break;
-
-	case NH_STATE_VORTEXSHIELD:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 500.0f;
-			return SCHED_NIHILANTH_VORTEX_SHIELD;
-		}
-		break;
-
-	case NH_STATE_TELE_PROPS:
-	case NH_STATE_TELEPROPS_2:
-	case NH_STATE_TELEPROPS_3:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 600.0f;
-			return SCHED_NIHILANTH_TELE_PROP;
-		}
-		break;
-
-	case NH_STATE_BALLZOUT:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 600.0f;
-			return SCHED_NIHILANTH_BALLZ_OUT;
-		}
-		break;
-
-	case NH_STATE_DROPMOON:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 600.0f;
-			return SCHED_NIHILANTH_DROP_MOON;
-		}
-		break;
-
-	case NH_STATE_BEAMSWIPE:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 600.0f;
-			return SCHED_NIHILANTH_BEAM_SWIPE;
-		}
-		break;
-
-	case NH_STATE_TELEKENESIS:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 100.0f;
-			return SCHED_NIHILANTH_TELEKINESIS;
-		}
-		break;
-
-	case NH_STATE_SUMMON_2:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 500.0f;
-			return SCHED_NIHILANTH_SUMMON;
-		}
-		break;
-
-	case NH_STATE_SUMMON_3:
-		myParams.Reset();
-		if ( gpGlobals->curtime > GetNextAttack() )
-		{
-			m_flNextAttack = gpGlobals->curtime + 500.0f;
-			return SCHED_NIHILANTH_SUMMON;
-		}
-		break;
-
+#else
 	case NH_STATE_ROCKBARRIER2:
 		if ( gpGlobals->curtime > m_flNextAttack )
 		{
@@ -3470,6 +3582,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
 			return SCHED_IDLE_STAND;
 		}
 		break;
+#endif
 	}
 
 	return SCHED_IDLE_STAND;

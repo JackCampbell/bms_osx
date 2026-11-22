@@ -124,7 +124,7 @@ void CGrenade_Bolt::DispatchExplosionFx( const Vector &vecOrigin, const Vector &
 
 	trace_t tr;
 	Ray_t ray;
-	ray.Init( vecOrigin, vecOrigin + vecNormal * 16 );
+	ray.Init( vecOrigin, vecOrigin + ( 16.0f * vecNormal ) );
 	CTraceFilterSimple traceFilter( this, COLLISION_GROUP_NONE );
 	enginetrace->TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
 

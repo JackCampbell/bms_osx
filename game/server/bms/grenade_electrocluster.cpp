@@ -121,7 +121,7 @@ END_DATADESC()
 
 bool CGrenade_ElectroClusterProjectile::PassesDamageFilter( const CTakeDamageInfo &info )
 {
-	return ( info.GetDamageType() & DMG_CRUSH ) != 0;
+	return ( info.GetDamageType() & DMG_CRUSH ) ? true : false;
 }
 
 void CGrenade_ElectroClusterProjectile::InputSetProjectileForceImpulseScale( inputdata_t &inputdata )
@@ -180,9 +180,7 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileThink( void )
 
 	if ( m_iElectroClusterProjectileType == ELECTROCLUSTER_PARENT )
 	{
-		float flSpeed = powf( flCurTime - m_flCreationTime, m_flProjectileSpeedPower ) * m_flProjectileSpeedScale;
-		flSpeed = clamp( flSpeed, 16.0f, m_flProjectileSpeedLimit );
-		SetAbsVelocity( m_vecTargetDirection * flSpeed );
+		SetAbsVelocity( m_vecTargetDirection * clamp( m_flProjectileSpeedScale * powf( flCurTime - m_flCreationTime, m_flProjectileSpeedPower ), 16.0f, m_flProjectileSpeedLimit ) );
 	}
 
 	SetNextThink( flCurTime + 0.0625f );
