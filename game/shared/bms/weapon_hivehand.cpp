@@ -289,18 +289,14 @@ public:
 		{
 			if ( bSecondary )
 			{
-				float flStartAngle = RandomFloat( -M_PI, M_PI );
-				float flNoiseFactor = RandomFloat( 0.0f, 0.4375f );
-
-				variant_t emptyVariant;
-				pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
-
 				variant_t angleVariant;
-				angleVariant.SetFloat( flStartAngle );
-				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
+				angleVariant.SetFloat( RandomFloat( -M_PI, M_PI ) );
 
 				variant_t noiseVariant;
-				noiseVariant.SetFloat( flNoiseFactor );
+				noiseVariant.SetFloat( RandomFloat( 0.0f, 0.4375f ) );
+
+				pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
+				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
 				pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseVariant, 0 );
 			}
 

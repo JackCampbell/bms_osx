@@ -337,7 +337,7 @@ SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPoi
 		}
 	}
 
-	if ( !bSecondSeen && bFirstSeen )
+	if ( bFirstSeen && !bSecondSeen )
 		return pSecond;
 
 	if ( !bFirstSeen && bSecondSeen )
@@ -569,7 +569,7 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 	{
 		pProperties = FindSpawnSpot( m_SpawnPoints[iTeam], pPlayer );
 	}
-	else if ( iFallbackTeam >= 0 )
+	else if ( iFallbackTeam > -1 )
 	{
 		if ( m_SpawnPoints[iFallbackTeam].Count() > 0 )
 		{
@@ -578,33 +578,33 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 		else
 		{
 			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
+			return NULL;
 		}
 	}
+	else
+	{
+		return NULL;
+	}
 
-	CBaseEntity *pSpawnSpot = NULL;
 	if ( pProperties )
 	{
-		pSpawnSpot = pProperties->m_pSpawnPoint;
-		if ( pSpawnSpot )
+		CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pProperties->m_pSpawnPoint );
+		if ( pSpawn )
 		{
-			CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
-			if ( pSpawn )
-			{
-				pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
-				pPlayer->SetAbsVelocity( vec3_origin );
-				pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
-				pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
-				pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
-				pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
+			pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
+			pPlayer->SetAbsVelocity( vec3_origin );
+			pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
+			pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
+			pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
+			pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
 
-				pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
-			}
+			pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
 		}
 
-		pSpawnSpot = pProperties->m_pSpawnPoint;
+		return pProperties->m_pSpawnPoint;
 	}
 
-	return pSpawnSpot;
+	return NULL;
 #line 601
 }
 
