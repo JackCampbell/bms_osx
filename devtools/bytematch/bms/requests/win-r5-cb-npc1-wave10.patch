@@ -1,0 +1,14 @@
+diff --git a/game/server/bms/npc_houndeye.cpp b/game/server/bms/npc_houndeye.cpp
+index c393b23e4..14f2d2e5a 100644
+--- a/game/server/bms/npc_houndeye.cpp
++++ b/game/server/bms/npc_houndeye.cpp
+@@ -212,8 +212,7 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
+ 
+ 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE && IRelationType( a0 ) == D_HT )
+ 	{
+-		CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+-		TakeDamage( info );
++		HoundeyeSuicide();
+ 	}
+ }
+ 

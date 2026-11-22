@@ -1,0 +1,226 @@
+diff --git a/game/server/bms/npc_nihilanth.cpp b/game/server/bms/npc_nihilanth.cpp
+index 602ba417d..8b5f57f61 100644
+--- a/game/server/bms/npc_nihilanth.cpp
++++ b/game/server/bms/npc_nihilanth.cpp
+@@ -3498,9 +3498,13 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
+ 	if ( !myParams.bLatScheduleWasRelief && RandomInt( 0, 100 ) < 50 )
+ 	{
+ 		myParams.bLatScheduleWasRelief = true;
+-		if ( RandomInt( 0, 3 ) == 2 )
++		switch ( RandomInt( 0, 3 ) )
++		{
++		case 2:
+ 			return SCHED_NIHILANTH_RELIEF_SCARED;
+-		return SCHED_NIHILANTH_RELIEF_ANGER;
++		default:
++			return SCHED_NIHILANTH_RELIEF_ANGER;
++		}
+ 	}
+ 
+ 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
+@@ -3511,6 +3515,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
+ 
+ 	myParams.bLatScheduleWasRelief = false;
+ 
++	int nTotal = 0;
+ 	int arrWeights[NIHI_WT_COUNT];
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 		arrWeights[i] = 0;
+@@ -3525,13 +3530,12 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase1( void )
+ 		arrWeights[NIHI_WT_SUMMON] += sk_nihi_p1_summon_wt.GetInt();
+ 	if ( HasCondition( COND_ATK_SHOCKWAVE ) )
+ 		arrWeights[NIHI_WT_SHOCKWAVE] += sk_nihi_p1_shockwave_wt.GetInt();
+-	if ( HasCondition( COND_ATK_TELEKENESIS ) && IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) && myParams.lastsched != NIHI_WT_TELEKINESIS )
++	if ( HasCondition( COND_ATK_TELEKENESIS ) && IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
+ 		arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p1_tk_wt.GetInt();
+ 	if ( HasCondition( COND_ATK_TELEPORT_PROPS ) && myParams.lastsched != NIHI_WT_TELEPROPS )
+ 		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p1_tp_wt.GetInt();
+ 
+ 	int arrRanges[NIHI_WT_COUNT];
+-	int nTotal = 0;
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 	{
+ 		nTotal += arrWeights[i];
+@@ -3595,7 +3599,13 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
+ 	if ( myParams.bPlayerDamaged && !myParams.bLatScheduleWasRelief )
+ 	{
+ 		myParams.bLatScheduleWasRelief = true;
+-		return RandomInt( 0, 3 ) == 2 ? SCHED_NIHILANTH_RELIEF_SCARED : SCHED_NIHILANTH_RELIEF_ANGER;
++		switch ( RandomInt( 0, 3 ) )
++		{
++		case 2:
++			return SCHED_NIHILANTH_RELIEF_SCARED;
++		default:
++			return SCHED_NIHILANTH_RELIEF_ANGER;
++		}
+ 	}
+ 
+ 	if ( HasCondition( COND_ATK_CAMPING_COUNTER ) )
+@@ -3614,6 +3624,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
+ 
+ 	myParams.bLatScheduleWasRelief = false;
+ 
++	int nTotal = 0;
+ 	int arrWeights[NIHI_WT_COUNT];
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 		arrWeights[i] = 0;
+@@ -3628,7 +3639,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
+ 		arrWeights[NIHI_WT_BEAMSWIPE] += sk_nihi_p2_bswipe_wt.GetInt();
+ 	if ( HasCondition( COND_ATK_TELEKENESIS ) && IsThereTelekinesisPropsInMap( MAKE_STRING( "phyxprop" ) ) > 0 && myParams.lastsched != NIHI_WT_TELEKINESIS )
+ 	{
+-		if ( m_listPylons.Count() < 1 && myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
++		if ( m_listPylons.Count() <= 0 && myParams.lastsched == NIHI_WT_SUMMON && RandomInt( 0, 100 ) < 60 )
+ 			return SCHED_NIHILANTH_TELEKINESIS;
+ 
+ 		arrWeights[NIHI_WT_TELEKINESIS] += sk_nihi_p2_tk_wt.GetInt();
+@@ -3637,7 +3648,6 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase2( void )
+ 		arrWeights[NIHI_WT_TELEPROPS] += sk_nihi_p2_tp_wt.GetInt();
+ 
+ 	int arrRanges[NIHI_WT_COUNT];
+-	int nTotal = 0;
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 	{
+ 		nTotal += arrWeights[i];
+@@ -3755,7 +3765,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 
+ 	myParams.bLatScheduleWasRelief = false;
+ 
+-	if ( IsCurSchedule( SCHED_NIHILANTH_BEAM_SWIPE ) && myParams.arrAtksBlocked[NIHI_WT_MORTAR] == 0 && RandomInt( 0, 100 ) < 40 && NIHI_ATK_AVAILABLE( NIHI_WT_MORTAR ) )
++	if ( IsCurSchedule( SCHED_NIHILANTH_BEAM_SWIPE ) && myParams.arrAtksBlocked[NIHI_WT_MORTAR] == 0 && RandomInt( 0, 100 ) < 40 && myParams.arrAtks[NIHI_WT_MORTAR].CanAttack( gpGlobals->curtime ) )
+ 	{
+ 		myParams.NotifyAttackInternal( NIHI_WT_MORTAR, true );
+ 		return SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT;
+@@ -3763,24 +3773,25 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 
+ 	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) )
+ 	{
+-		if ( myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 && RandomInt( 0, 100 ) < 50 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
++		if ( myParams.arrAtksBlocked[NIHI_WT_BARRIERS] == 0 && RandomInt( 0, 100 ) < 50 && myParams.arrAtks[NIHI_WT_BARRIERS].CanAttack( gpGlobals->curtime ) )
+ 		{
+-			m_OnBarrierRequest.FireOutput( this, this );
++			LaunchBarriers();
+ 		}
+ 	}
+ 
+-	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BEAMSWIPE] == 0 && RandomInt( 0, 100 ) < 30 && NIHI_ATK_AVAILABLE( NIHI_WT_BEAMSWIPE ) )
++	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_BEAMSWIPE] == 0 && RandomInt( 0, 100 ) < 30 && myParams.arrAtks[NIHI_WT_BEAMSWIPE].CanAttack( gpGlobals->curtime ) )
+ 	{
+ 		myParams.NotifyAttackInternal( NIHI_WT_BEAMSWIPE, true );
+ 		return SCHED_NIHILANTH_BEAM_SWIPE;
+ 	}
+ 
+-	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_ZAP] == 0 && RandomInt( 0, 100 ) < 30 && NIHI_ATK_AVAILABLE( NIHI_WT_ZAP ) )
++	if ( IsCurSchedule( SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT ) && myParams.arrAtksBlocked[NIHI_WT_ZAP] == 0 && RandomInt( 0, 100 ) < 30 && myParams.arrAtks[NIHI_WT_ZAP].CanAttack( gpGlobals->curtime ) )
+ 	{
+ 		myParams.NotifyAttackInternal( NIHI_WT_ZAP, true );
+ 		return SCHED_NIHILANTH_FINAL_FLASH;
+ 	}
+ 
++	int nTotal = 0;
+ 	int arrWeights[NIHI_WT_COUNT];
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 		arrWeights[i] = 0;
+@@ -3803,7 +3814,6 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 		arrWeights[NIHI_WT_BEAMSWIPE] += sk_nihi_p3_bswipe_wt.GetInt();
+ 
+ 	int arrRanges[NIHI_WT_COUNT];
+-	int nTotal = 0;
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 	{
+ 		nTotal += arrWeights[i];
+@@ -3833,7 +3843,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 	case NIHI_WT_ZAP:
+ 		if ( RandomInt( 0, 100 ) < 40 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+ 		{
+-			m_OnBarrierRequest.FireOutput( this, this );
++			LaunchBarriers();
+ 		}
+ 		myParams.NotifyAttackInternal( NIHI_WT_ZAP, true );
+ 		return SCHED_NIHILANTH_FINAL_FLASH;
+@@ -3841,7 +3851,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 	case NIHI_WT_MORTAR:
+ 		if ( RandomInt( 0, 100 ) < 80 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+ 		{
+-			m_OnBarrierRequest.FireOutput( this, this );
++			LaunchBarriers();
+ 		}
+ 		myParams.NotifyAttackInternal( NIHI_WT_MORTAR, true );
+ 		return SCHED_NIHILANTH_MORTAR_SIMPLE_NOWAIT;
+@@ -3863,7 +3873,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 	case NIHI_WT_TELEPROPS:
+ 		if ( RandomInt( 0, 100 ) < 40 && NIHI_ATK_AVAILABLE( NIHI_WT_BARRIERS ) )
+ 		{
+-			m_OnBarrierRequest.FireOutput( this, this );
++			LaunchBarriers();
+ 		}
+ 		myParams.NotifyAttackInternal( NIHI_WT_TELEPROPS, true );
+ 		return SCHED_NIHILANTH_TELE_PROP;
+@@ -3875,7 +3885,7 @@ int CNPC_Nihilanth::SelectCombatSchedule_Phase3( void )
+ 
+ 	myParams.lastsched = -1;
+ 	myParams.NotifyAttackInternal( NIHI_WT_BEAMSWIPE, true );
+-	if ( RandomInt( 0, 100 ) <= 29 )
++	if ( RandomInt( 0, 100 ) < 30 )
+ 		return SCHED_NIHILANTH_BEAM_SWIPE;
+ 	return SCHED_NIHILANTH_RELIEF_ANGER;
+ }
+@@ -3897,6 +3907,7 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
+ 		return;
+ 	}
+ 
++	int nTotal = 0;
+ 	int arrWeights[NIHI_WT_COUNT];
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 		arrWeights[i] = 0;
+@@ -3913,7 +3924,6 @@ void CNPC_Nihilanth::SelectCombatSchedule_Phase4_Think( void )
+ 		arrWeights[NIHI_WT_CAMP] += sk_nihi_p4_camp_wt.GetInt();
+ 
+ 	int arrRanges[NIHI_WT_COUNT];
+-	int nTotal = 0;
+ 	for ( int i = 0; i < NIHI_WT_COUNT; i++ )
+ 	{
+ 		nTotal += arrWeights[i];
+@@ -5764,4 +5774,9 @@ void NIHI_ATTACK_WT_t::RemoveExpiredTimes( float flTime )
+ 		listTimes.RemoveMultipleFromHead( nExpired );
+ 	}
+ }
++
++bool NIHI_ATTACK_WT_t::CanAttack( float flTime ) const
++{
++	return flTime > fNextTime && ( listTimes.Count() < nCount || nCount == 0 );
++}
+ #endif
+diff --git a/game/server/bms/npc_nihilanth.h b/game/server/bms/npc_nihilanth.h
+index 61ecbf4f9..4ecc9b71c 100644
+--- a/game/server/bms/npc_nihilanth.h
++++ b/game/server/bms/npc_nihilanth.h
+@@ -89,6 +89,7 @@ struct NIHI_ATTACK_WT_t
+ 
+ #ifdef _MSC_VER
+ 	__declspec(noinline) void RemoveExpiredTimes( float flTime );
++	__declspec(noinline) bool CanAttack( float flTime ) const;
+ #else
+ 	void RemoveExpiredTimes( float flTime )
+ 	{
+@@ -104,6 +105,11 @@ struct NIHI_ATTACK_WT_t
+ 			listTimes.RemoveMultipleFromHead( nExpired );
+ 		}
+ 	}
++
++	bool CanAttack( float flTime ) const
++	{
++		return flTime > fNextTime && ( listTimes.Count() < nCount || nCount == 0 );
++	}
+ #endif
+ 
+ 	void DoAttack( float flDelay = 0.0f )
+@@ -583,9 +589,7 @@ public:
+ 			m_fSummonTimeBetweenSpawns = 0.0f;
+ 			m_nSummonPerSpawn = 0;
+ 			m_nSummonSpawnSteps = 0;
+-#ifndef _MSC_VER
+ 			m_nSummonQueued = 0;
+-#endif
+ 		}
+ 
+ #ifdef _MSC_VER
