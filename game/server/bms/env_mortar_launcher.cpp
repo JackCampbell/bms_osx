@@ -101,7 +101,11 @@ public:
 			}
 
 			trace_t tr;
-			if ( IsSpecialMap() )
+			if ( !IsSpecialMap() )
+			{
+				UTIL_TraceLine( vecMidpoint, vecMidpoint + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+			}
+			else
 			{
 				Vector vecTraceStart = vecMidpoint;
 				do
@@ -109,14 +113,10 @@ public:
 					UTIL_TraceLine( vecTraceStart, vecTraceStart + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 					if ( !( tr.surface.flags & SURF_SKY ) )
 					{
-						vecTraceStart.z += 256.0f;
+						vecTraceStart += Vector( 0, 0, 256.0f );
 					}
 				}
 				while ( !( tr.surface.flags & SURF_SKY ) );
-			}
-			else
-			{
-				UTIL_TraceLine( vecMidpoint, vecMidpoint + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
 			}
 
 			if ( debug_mortar_launcher.GetBool() )
@@ -131,10 +131,9 @@ public:
 			float flApexHeight = vecMidpoint.z + fabs( tr.startpos.z - flMaxHeight ) * m_flApexHeightRatio;
 
 			Vector vecApex = vecMidpoint;
-			float flApexLerp = 0.0f;
-			for ( int i = 0; i < 5; i++ )
+			for ( float flApexLerp = 0.0f; flApexLerp <= 1.0f; flApexLerp += 0.25f )
 			{
-				vecApex.z = Lerp( clamp( flApexLerp, 0.0f, 1.0f ), flApexHeight, flMaxHeight );
+				vecApex.z = RemapValClamped( flApexLerp, 0.0f, 1.0f, flApexHeight, flMaxHeight );
 
 				trace_t trUp, trDown;
 				UTIL_TraceLine( vecStart, vecApex, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trUp );
@@ -142,15 +141,18 @@ public:
 
 				if ( trUp.fraction >= 1.0f - FLT_EPSILON && trDown.fraction >= 1.0f - FLT_EPSILON )
 					break;
-
-				flApexLerp += 0.25f;
 			}
 
 			float flHeightUp = fabs( vecApex.z - vecStart.z );
 			float flHeightDown = fabs( vecApex.z - vecEnd.z );
 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
+#ifdef _MSC_VER
+			float flTimeUp = FastSqrt( flHeightUp / ( 0.5f * flGravity ) );
+			float flTimeDown = FastSqrt( flHeightDown / ( 0.5f * flGravity ) );
+#else
 			float flTimeUp = sqrt( flHeightUp / ( 0.5 * flGravity ) );
 			float flTimeDown = sqrt( flHeightDown / ( 0.5 * flGravity ) );
+#endif
 			float flTime = flTimeUp + flTimeDown;
 
 			vecVelocity = ( vecEnd - vecStart ) / flTime;
@@ -160,7 +162,11 @@ public:
 		case 1:
 		{
 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
+#ifdef _MSC_VER
+			float flTime = FastSqrt( fabs( vecEnd.z - vecStart.z ) / ( 0.5f * flGravity ) );
+#else
 			float flTime = sqrt( fabs( vecEnd.z - vecStart.z ) / ( 0.5 * flGravity ) );
+#endif
 
 			vecVelocity = ( vecEnd - vecStart ) / flTime;
 			vecVelocity.z += flGravity * 0.5f * flTime;
@@ -169,7 +175,7 @@ public:
 		default:
 		{
 			vecVelocity = vecEnd - vecStart;
-			vecVelocity.NormalizeInPlace();
+			VectorNormalize( vecVelocity );
 			vecVelocity *= 4000.0f;
 			break;
 		}

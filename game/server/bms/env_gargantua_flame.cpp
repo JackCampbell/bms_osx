@@ -110,7 +110,7 @@ public:
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * sk_gargantua_flame_length.GetFloat(), MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
 
 		vecDir = tr.endpos - tr.startpos;
-		Vector vecFlameCenter = tr.startpos + vecDir * 0.5f;
+		Vector vecFlameCenter = VectorLerp( tr.startpos, tr.endpos, 0.5f );
 		VectorNormalize( vecDir );
 
 		Vector vecTarget;
@@ -124,7 +124,7 @@ public:
 
 		UTIL_TraceLine( GetAbsOrigin(), vecTarget, MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
 
-		if ( tr.m_pEnt == pEntity && pEntity->m_takedamage == DAMAGE_YES )
+		if ( tr.m_pEnt == pEntity && tr.m_pEnt->m_takedamage == DAMAGE_YES )
 		{
 			Vector vecFlameDir = vecDir;
 			vecDir = vecClosest - tr.endpos;
@@ -141,17 +141,15 @@ public:
 
 			ClearMultiDamage();
 
-			CBaseEntity *pParent = GetParent();
-			CTakeDamageInfo info( pParent, pParent, flDamage, DMG_BURN | DMG_NEVERGIB );
+			CTakeDamageInfo info( GetParent(), GetParent(), flDamage, DMG_BURN | DMG_NEVERGIB );
 			info.SetDamagePosition( tr.endpos );
 			info.SetDamageForce( vecFlameDir );
 
 			if ( !tr.m_pEnt->IsNPC() && !tr.m_pEnt->IsPlayer() )
 			{
-				IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
-				if ( pPhysics )
+				if ( tr.m_pEnt->VPhysicsGetObject() )
 				{
-					pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
+					tr.m_pEnt->VPhysicsGetObject()->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
 				}
 
 				info.ScaleDamage( 5.0f );
@@ -159,8 +157,7 @@ public:
 
 			if ( tr.m_pEnt->IsNPC() )
 			{
-				variant_t emptyVariant;
-				if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, emptyVariant, 0 ) )
+				if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, variant_t(), 0 ) )
 				{
 					info.ScaleDamage( 0.5f );
 				}
