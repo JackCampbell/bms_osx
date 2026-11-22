@@ -43,6 +43,8 @@ public:
 	void InputDisableControls( inputdata_t &inputdata );
 	void InputSetVelocityType( inputdata_t &inputdata );
 
+	CTramScreenListener *GetTramScreenListener() { return dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() ); }
+
 	EHANDLE	m_hTramScreenListener;
 
 private:
