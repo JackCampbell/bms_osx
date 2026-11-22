@@ -782,8 +782,7 @@ void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 		{
 			pItem->Spawn();
 
-			variant_t emptyVariant;
-			if ( !pItem->AcceptInput( "AttachTo", this, this, emptyVariant, 0 ) )
+			if ( !pItem->AcceptInput( "AttachTo", this, this, variant_t(), 0 ) )
 			{
 				UTIL_Remove( pItem );
 			}
@@ -795,8 +794,7 @@ void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 		{
 			if ( pChild->ClassMatches( pEvent->options ) )
 			{
-				variant_t emptyVariant;
-				pChild->AcceptInput( "Fall", this, this, emptyVariant, 0 );
+				pChild->AcceptInput( "Fall", this, this, variant_t(), 0 );
 			}
 		}
 	}
