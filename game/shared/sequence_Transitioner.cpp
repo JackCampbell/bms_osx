@@ -63,10 +63,16 @@ void CSequenceTransitioner::CheckForSequenceChange(
 		// push previously set sequence
 		m_animationQueue.AddToTail();
 		currentblend = &m_animationQueue[m_animationQueue.Count()-1];
-
+#ifdef CLIENT_DLL
+		currentblend->SetOrder( 0 );
+#endif
 	}
 
+#ifdef CLIENT_DLL
+	currentblend->SetSequence( -1 );
+#else
 	currentblend->m_nSequence = -1;
+#endif
 	currentblend->m_flLayerAnimtime = 0.0;
 	currentblend->m_flLayerFadeOuttime = 0.0;
 }
