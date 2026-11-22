@@ -54,7 +54,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-		wishdir = player->m_vecLadderNormal; wishdir = -wishdir;
+		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
 	}
 	else
 	{
@@ -452,7 +452,6 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 	if ( GetLadder() )
 		return true;
 
-#ifdef CLIENT_DLL
 	if ( !( trace.fraction < 1.0f ) || !BaseClass::OnLadder( trace ) )
 		return false;
 
@@ -493,45 +492,6 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 		}
 	}
 	return true;
-#else
-	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
-		return false;
-#line 452
-	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
-	if ( pSimpleLadder )
-	{
-		Vector vecLadderNormal = pSimpleLadder->GetClimbableNormal();
-		Vector vecTraceNormal = trace.plane.normal;
-		if ( vecLadderNormal.z < 1.0f && vecTraceNormal.z < 1.0f )
-		{
-			vecLadderNormal.z = 0.0f;
-			vecTraceNormal.z = 0.0f;
-			vecLadderNormal.NormalizeInPlace();
-			vecTraceNormal.NormalizeInPlace();
-			if ( DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
-				return false;
-		}
-	}
-#line 468
-	if ( player->GetMoveType() != MOVETYPE_LADDER )
-	{
-		if ( player->GetGroundEntity() )
-		{
-			Vector vecForward;
-			AngleVectors( mv->m_vecAngles, &vecForward );
-			if ( fabs( vecForward.z ) != 1.0f )
-			{
-				Vector2D vecForward2D = vecForward.AsVector2D();
-				vecForward2D.NormalizeInPlace();
-				Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
-				vecToLadder.NormalizeInPlace();
-				return sv_ladder_mount_dot.GetFloat() <= DotProduct2D( vecForward2D, vecToLadder );
-			}
-			return false;
-		}
-	}
-	return true;
-#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -1164,12 +1124,10 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
-#ifndef CLIENT_DLL
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
 		// GetHL2Player()->DisplayLadderHudHint();
 	}
-#endif
 
 	int buttonsChanged	= ( mv->m_nOldButtons ^ mv->m_nButtons );	// These buttons have changed this frame
 	int buttonsPressed = buttonsChanged & mv->m_nButtons;
