@@ -91,7 +91,8 @@ void TE_TauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAng
 
 void CTauBeam::ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir, float flCharge )
 {
-	int iDamageType = ( flCharge < 0.45f ) ? ( DMG_ENERGYBEAM | DMG_SHOCK | DMG_NEVERGIB ) : ( DMG_ENERGYBEAM | DMG_SHOCK );
+	int iDamageType = DMG_ENERGYBEAM | DMG_SHOCK;
+	if ( flCharge < 0.45f ) iDamageType |= DMG_NEVERGIB;
 
 	float flDamage;
 	if ( flCharge < 0.2f )
@@ -104,8 +105,7 @@ void CTauBeam::ApplyRadiusDamage( const Vector &vecOrigin, const Vector &vecDir,
 	info.SetAttacker( m_pPlayer );
 	info.SetInflictor( m_pWeapon );
 	info.SetDamageType( iDamageType );
-	Vector vecForce = vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) );
-	info.SetDamageForce( vecForce );
+	info.SetDamageForce( vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) ) );
 	info.SetDamagePosition( vecOrigin );
 
 	RadiusDamage( info, vecOrigin, sk_weapon_tau_beam_dmg_radius.GetFloat(), CLASS_NONE, m_pPlayer );
@@ -116,7 +116,8 @@ void CTauBeam::ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge )
 	if ( !tr.m_pEnt )
 		return;
 
-	int iDamageType = ( flCharge < 0.45f ) ? ( DMG_ENERGYBEAM | DMG_SHOCK | DMG_NEVERGIB ) : ( DMG_ENERGYBEAM | DMG_SHOCK );
+	int iDamageType = DMG_ENERGYBEAM | DMG_SHOCK;
+	if ( flCharge < 0.45f ) iDamageType |= DMG_NEVERGIB;
 
 	float flDamage;
 	if ( flCharge < 0.2f )
@@ -129,8 +130,7 @@ void CTauBeam::ApplyDamage( trace_t &tr, const Vector &vecDir, float flCharge )
 	info.SetAttacker( m_pPlayer );
 	info.SetInflictor( m_pWeapon );
 	info.SetDamageType( iDamageType );
-	Vector vecForce = vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) );
-	info.SetDamageForce( vecForce );
+	info.SetDamageForce( vecDir * info.GetDamage() * 100.0f + Vector( 0, 0, RandomFloat( 200, 400 ) ) );
 	info.SetDamagePosition( tr.endpos );
 
 	UTIL_ImpactTrace( &tr, flCharge, iDamageType );

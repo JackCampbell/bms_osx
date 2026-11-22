@@ -2064,6 +2064,19 @@ void CBlackMesaPlayerAnimState::DebugGestureInfo( void )
 		{
 			if( pGesture->m_bActive )
 			{
+#ifdef _MSC_VER
+				float flPlaybackRate = pGesture->m_pAnimLayer->m_flPlaybackRate;
+				float flCycle = pGesture->m_pAnimLayer->m_flCycle;
+				int nSequence = pGesture->m_pAnimLayer->m_nSequence;
+
+				Anim_StatePrintf( iLine++, "Gesture Slot %d(%s): %s %s(A:%s, C:%f P:%f)\n", 
+					iGesture, 
+					s_aGestureSlotNames[iGesture],
+					ActivityList_NameForIndex( pGesture->m_iActivity ),
+					GetSequenceName( pPlayer->GetModelPtr(), nSequence ),
+					( pGesture->m_bAutoKill ? "true" : "false" ),
+					flCycle, flPlaybackRate );
+#else
 				Anim_StatePrintf( iLine++, "Gesture Slot %d(%s): %s %s(A:%s, C:%f P:%f)\n", 
 					iGesture, 
 					s_aGestureSlotNames[iGesture],
@@ -2071,6 +2084,7 @@ void CBlackMesaPlayerAnimState::DebugGestureInfo( void )
 					GetSequenceName( pPlayer->GetModelPtr(), pGesture->m_pAnimLayer->m_nSequence ),
 					( pGesture->m_bAutoKill ? "true" : "false" ),
 					(float)pGesture->m_pAnimLayer->m_flCycle, (float)pGesture->m_pAnimLayer->m_flPlaybackRate );
+#endif
 			}
 			else
 			{
