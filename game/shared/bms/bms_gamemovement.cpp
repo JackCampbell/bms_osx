@@ -117,7 +117,7 @@ void CBlackMesaGameMovement::CheckParameters( void )
 		 player->GetFlags() & FL_ONTRAIN ||
 #ifndef CLIENT_DLL
 #line 113
-		 player->m_afPhysicsFlags & PFLAG_ONBARNACLE ||
+		 player->HasPhysicsFlag( PFLAG_ONBARNACLE ) ||
 #endif
 #line 114
 		 IsDead() )
@@ -132,7 +132,7 @@ void CBlackMesaGameMovement::CheckParameters( void )
 	if ( !IsDead() )
 	{
 		v_angle = mv->m_vecAngles;
-		v_angle = v_angle + player->m_Local.m_vecPunchAngle;
+		VectorAdd( v_angle, player->m_Local.m_vecPunchAngle, v_angle );
 		v_angle += m_pBlackMesaPlayer->m_recoilPunchAngles;
 
 		if ( player->GetMoveType() != MOVETYPE_ISOMETRIC &&
@@ -156,7 +156,13 @@ void CBlackMesaGameMovement::CheckParameters( void )
 
 	if ( IsDead() )
 	{
+#ifdef _MSC_VER
+		Vector vecDeadView;
+		VectorScale( VEC_DEAD_VIEWHEIGHT, player->GetModelScale(), vecDeadView );
+		player->SetViewOffset( vecDeadView );
+#else
 		player->SetViewOffset( VEC_DEAD_VIEWHEIGHT_SCALED( player ) );
+#endif
 	}
 
 	if ( mv->m_vecAngles[YAW] > 180.0f )

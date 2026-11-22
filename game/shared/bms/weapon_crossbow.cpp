@@ -569,9 +569,13 @@ bool CWeapon_Crossbow::Deploy( void )
 		}
 	}
 
+#ifdef _MSC_VER
+	pViewModel->m_nSkin = g_pGameRules->IsMultiplayer() ? 1 : 0;
+#else
 	bool bMP = g_pGameRules->IsMultiplayer();
 	if ( pViewModel->m_nSkin != (int)bMP )
 		pViewModel->m_nSkin = (int)bMP;
+#endif
 
 	return bRet;
 #line 575
