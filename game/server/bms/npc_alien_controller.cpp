@@ -131,7 +131,13 @@ public:
 	void UpdateMovementGesture( Activity activity, float flWeight );
 	void UpdateMovementGestureWeights();
 	bool ShouldIgnoreCurrentFailedTask();
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
 	void OnCurrentTaskComplete();
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
 	void OnCurrentTaskFailed();
 	void TaskComplete();
 	bool CanTakeOwnershipOverSelectedSlave();

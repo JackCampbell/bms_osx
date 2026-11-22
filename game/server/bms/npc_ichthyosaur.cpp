@@ -389,6 +389,10 @@ Vector2D CNPC_Ichthyosaur::GetVelRollLimit()
 
 Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 {
+#ifdef _MSC_VER
+	float flScale = CanMeleeAttack() ? 1.0f : 0.25f;
+	return Vector( 1080.0f * flScale, 1080.0f * flScale, 720.0f * flScale );
+#else
 	float flYawPitch = 1080;
 	float flRoll = 720;
 	if ( !CanMeleeAttack() )
@@ -398,6 +402,7 @@ Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 	}
 
 	return Vector( flYawPitch, flYawPitch, flRoll );
+#endif
 }
 
 Activity CNPC_Ichthyosaur::TranslateActivity( Activity baseAct )

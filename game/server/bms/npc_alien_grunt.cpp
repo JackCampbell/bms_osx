@@ -554,8 +554,11 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 
 const char* CNPC_AlienGrunt::GetSquadSlotDebugName( int a0 )
 {
-	if ( a0 == SQUAD_SLOT_CHARGE )
+	switch ( a0 )
+	{
+	case SQUAD_SLOT_CHARGE:
 		return "SQUAD_SLOT_CHARGE";
+	}
 
 	return BaseClass::GetSquadSlotDebugName( a0 );
 }
