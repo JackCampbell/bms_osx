@@ -101,6 +101,7 @@ public:
 	}
 
 	void DrawTrail();
+	bool GetLastPoint( VPlane &plane, Vector &vecPos );
 
 	float						m_flTexCoord;
 	DecalTrailParams_t			m_Params;
@@ -188,32 +189,50 @@ void DrawDecalTrails()
 	}
 }
 
-static inline bool IsStaticSurface( const trace_t &tr )
+static bool IsStaticSurface( const trace_t &tr )
 {
-	return tr.DidHitWorld() || ( tr.m_pEnt && tr.m_pEnt->GetMoveType() == MOVETYPE_NONE );
+	if ( !( tr.surface.flags & SURF_SKY ) && ( tr.DidHitWorld() || ( tr.m_pEnt && tr.m_pEnt->GetMoveType() == MOVETYPE_NONE ) ) )
+		return true;
+
+	return false;
 }
 
-inline C_EnvDecalTrailSystem *CDecalTrail::CreateTrail( trace_t &tr )
+bool C_EnvDecalTrailSystem::GetLastPoint( VPlane &plane, Vector &vecPos )
 {
-	C_EnvDecalTrailSystem *pTrail = new C_EnvDecalTrailSystem;
-	if ( !pTrail->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+	if ( m_Points.Count() > 0 )
 	{
-		ClientEntityList().AddToDeleteList( pTrail );
-		return NULL;
+		plane.Init( m_Points.Tail().m_vecNormal, m_Points.Tail().m_flDist );
+		vecPos = m_Points.Tail().m_vecPos;
+		return true;
 	}
 
-	pTrail->m_Params = m_Params;
-	pTrail->m_Material.Init( m_Params.m_pszMaterial, TEXTURE_GROUP_CLIENT_EFFECTS );
-	pTrail->SetAbsOrigin( tr.endpos );
-	pTrail->SetBlocksLOS( false );
-	pTrail->CollisionProp()->SetSolid( SOLID_NONE );
-	pTrail->Spawn();
-	pTrail->SetNextClientThink( CLIENT_THINK_ALWAYS );
-	pTrail->AddPoint( tr );
+	return false;
+}
 
-	if ( m_Params.m_pszDecal )
+static C_EnvDecalTrailSystem *CreateDecalTrail( trace_t &tr, const DecalTrailParams_t &params )
+{
+	C_EnvDecalTrailSystem *pTrail = new C_EnvDecalTrailSystem;
+	if ( pTrail )
 	{
-		UTIL_DecalTrace( &tr, m_Params.m_pszDecal );
+		if ( !pTrail->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) )
+		{
+			ClientEntityList().AddToDeleteList( pTrail );
+			return NULL;
+		}
+
+		pTrail->m_Params = params;
+		pTrail->m_Material.Init( params.m_pszMaterial, TEXTURE_GROUP_CLIENT_EFFECTS );
+		pTrail->SetAbsOrigin( tr.endpos );
+		pTrail->SetBlocksLOS( false );
+		pTrail->CollisionProp()->SetSolid( SOLID_NONE );
+		pTrail->Spawn();
+		pTrail->SetNextClientThink( CLIENT_THINK_ALWAYS );
+		pTrail->AddPoint( tr );
+
+		if ( params.m_pszDecal )
+		{
+			UTIL_DecalTrace( &tr, params.m_pszDecal );
+		}
 	}
 
 	return pTrail;
@@ -221,15 +240,10 @@ inline C_EnvDecalTrailSystem *CDecalTrail::CreateTrail( trace_t &tr )
 
 void CDecalTrail::AddTrace( trace_t &tr )
 {
-	if ( m_bValid )
-	{
-		UpdateTrail( tr );
-	}
-}
+	if ( !m_bValid )
+		return;
 
-inline void CDecalTrail::UpdateTrail( trace_t &tr )
-{
-	if ( ( tr.surface.flags & SURF_SKY ) || !IsStaticSurface( tr ) || m_bBreak )
+	if ( !IsStaticSurface( tr ) || m_bBreak )
 	{
 		m_hTrail = NULL;
 		m_bBreak = false;
@@ -239,28 +253,26 @@ inline void CDecalTrail::UpdateTrail( trace_t &tr )
 	C_EnvDecalTrailSystem *pTrail = m_hTrail;
 	if ( !pTrail )
 	{
-		m_hTrail = CreateTrail( tr );
+		m_hTrail = CreateDecalTrail( tr, m_Params );
 		return;
 	}
 
-	if ( pTrail->m_Points.Count() <= 0 )
+	VPlane plane;
+	Vector vecLastPos;
+	if ( !pTrail->GetLastPoint( plane, vecLastPos ) )
 	{
-		m_hTrail = CreateTrail( tr );
+		m_hTrail = CreateDecalTrail( tr, m_Params );
 		return;
 	}
-
-	const TrailPoint_t &last = pTrail->m_Points[ pTrail->m_Points.Count() - 1 ];
-	VPlane plane( last.m_vecNormal, last.m_flDist );
-	Vector vecLastPos = last.m_vecPos;
 
 	Vector vecDir = tr.endpos - vecLastPos;
-	float flDist = VectorNormalize( vecDir );
+	float flDist = vecDir.NormalizeInPlace();
 	if ( flDist < 4.0f )
 		return;
 
 	if ( flDist > 128.0f )
 	{
-		m_hTrail = CreateTrail( tr );
+		m_hTrail = CreateDecalTrail( tr, m_Params );
 		return;
 	}
 
@@ -274,7 +286,7 @@ inline void CDecalTrail::UpdateTrail( trace_t &tr )
 		trace_t trSurface;
 		UTIL_TraceLine( tr.startpos, tr.startpos + vecTraceDir * MAX_TRACE_LENGTH, MASK_SOLID_BRUSHONLY, &filter, &trSurface );
 
-		if ( !( trSurface.surface.flags & SURF_SKY ) && IsStaticSurface( trSurface ) )
+		if ( IsStaticSurface( trSurface ) == true )
 		{
 			bool bBehind = plane.DistTo( trSurface.startpos ) < -0.01f;
 			if ( pTrail && !bBehind )
@@ -283,11 +295,11 @@ inline void CDecalTrail::UpdateTrail( trace_t &tr )
 			}
 			else
 			{
-				pTrail = CreateTrail( trSurface );
-				if ( pTrail && pTrail->m_Points.Count() > 0 )
+				pTrail = CreateDecalTrail( trSurface, m_Params );
+				if ( pTrail )
 				{
-					const TrailPoint_t &newLast = pTrail->m_Points[ pTrail->m_Points.Count() - 1 ];
-					plane.Init( newLast.m_vecNormal, newLast.m_flDist );
+					Vector vecUnused;
+					pTrail->GetLastPoint( plane, vecUnused );
 				}
 			}
 		}

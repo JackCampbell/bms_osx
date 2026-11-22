@@ -51,10 +51,10 @@ public:
 		virtual void Paint();
 
 		// The arrow at the bottom of the panel, rotated about the panel's centre.
-		void SetDirection( int index, float flAngle )
+		void SetDirection( const float &flAngle, const int &index )
 		{
-			float flCenterY = GetTall() * 0.5f;
 			float flCenterX = GetWide() * 0.5f;
+			float flCenterY = GetTall() * 0.5f;
 			float s, c;
 			SinCos( flAngle, &s, &c );
 			float flHalfHeight = GetTall() * 0.025f;
@@ -64,15 +64,25 @@ public:
 			float flY = GetTall() - ( flHalfHeight + flHalfHeight );
 
 			DamageQuad_t quad;
-			quad.verts[3] = Vector( flCenterX - ( flY - flHalfHeight - flCenterY ) * s + ( flX - flOuterHalfWidth - flCenterX ) * c,
-				flCenterY + ( flX - flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c, 0.0f );
-			quad.verts[2] = Vector( flCenterX - ( flY + flHalfHeight - flCenterY ) * s + ( flX - flInnerHalfWidth - flCenterX ) * c,
-				flCenterY + ( flX - flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c, 0.0f );
-			quad.verts[1] = Vector( flCenterX - ( flY + flHalfHeight - flCenterY ) * s + ( flX + flInnerHalfWidth - flCenterX ) * c,
-				flCenterY + ( flX + flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c, 0.0f );
-			quad.verts[0] = Vector( flCenterX - ( flY - flHalfHeight - flCenterY ) * s + ( flX + flOuterHalfWidth - flCenterX ) * c,
-				flCenterY + ( flX + flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c, 0.0f );
+			quad.verts[3] = Vector( ( ( flX - flOuterHalfWidth - flCenterX ) * c - ( flY - flHalfHeight - flCenterY ) * s ) + flCenterX,
+				( ( flX - flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
+			quad.verts[2] = Vector( ( ( flX - flInnerHalfWidth - flCenterX ) * c - ( flY + flHalfHeight - flCenterY ) * s ) + flCenterX,
+				( ( flX - flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
+			quad.verts[1] = Vector( ( ( flX + flInnerHalfWidth - flCenterX ) * c - ( flY + flHalfHeight - flCenterY ) * s ) + flCenterX,
+				( ( flX + flInnerHalfWidth - flCenterX ) * s + ( flY + flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
+			quad.verts[0] = Vector( ( ( flX + flOuterHalfWidth - flCenterX ) * c - ( flY - flHalfHeight - flCenterY ) * s ) + flCenterX,
+				( ( flX + flOuterHalfWidth - flCenterX ) * s + ( flY - flHalfHeight - flCenterY ) * c ) + flCenterY, 0.0f );
 			m_Quads.InsertOrReplace( index, quad );
+			Flash();
+		}
+
+		void SetDirection( const Vector &vecOrigin, const int &index )
+		{
+			Vector vecDir;
+			VectorSubtract( vecOrigin, MainViewOrigin(), vecDir );
+			VectorNormalizeFast( vecDir );
+			float flAngle = atan2( DotProduct( MainViewRight(), vecDir ), DotProduct( vecDir, MainViewForward() ) ) + M_PI;
+			SetDirection( flAngle, index );
 		}
 
 		void Flash()
@@ -116,6 +126,62 @@ public:
 		}
 	}
 
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void AddDamageDirection( const Vector &vecOrigin, const short &index )
+	{
+		C_BaseEntity *pEntity = cl_entitylist->GetBaseEntityFromHandle( ClientEntityList().EntIndexToHandle( index ) );
+
+		const char *pszName;
+		bool bWorld;
+		if ( pEntity && !pEntity->IsBSPModel() && !pEntity->IsBrushModel() )
+		{
+			bWorld = false;
+			pszName = VarArgs( "%i", index );
+		}
+		else
+		{
+			bWorld = true;
+			pszName = "World";
+		}
+
+		CDamagePanel *pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
+		if ( pPanel )
+		{
+			if ( bWorld )
+			{
+				pPanel->Flash();
+			}
+			else
+			{
+				pPanel->SetDirection( vecOrigin, index );
+			}
+		}
+		else
+		{
+			pPanel = new CDamagePanel( this, pszName );
+			pPanel->SetSize( GetWide(), GetTall() );
+			pPanel->SetFgColor( GetFgColor() );
+			if ( bWorld )
+			{
+				pPanel->SetDirection( 0.0f, 0 );
+				pPanel->SetDirection( M_PI_F * 0.5f, -1 );
+				pPanel->SetDirection( M_PI_F, -2 );
+				pPanel->SetDirection( M_PI_F * 1.5f, -3 );
+			}
+			else
+			{
+				pPanel->SetDirection( vecOrigin, index );
+			}
+		}
+
+		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+	}
+
+#ifdef _MSC_VER
+	FORCEINLINE
+#endif
 	void MsgFunc_TakeDamage( bf_read &msg )
 	{
 		if ( IsActive() )
@@ -125,64 +191,8 @@ public:
 			Vector vecOrigin;
 			msg.ReadBitVec3Coord( vecOrigin );
 
-			C_BaseEntity *pEntity = cl_entitylist->GetBaseEntityFromHandle( cl_entitylist->EntIndexToHandle( index ) );
-
-			const char *pszName = "World";
-			bool bWorld = true;
-			if ( pEntity && !pEntity->IsBSPModel() && !pEntity->IsBrushModel() )
-			{
-				pszName = VarArgs( "%i", index );
-				bWorld = false;
-			}
-
-			CDamagePanel *pPanel = static_cast< CDamagePanel * >( FindChildByName( pszName ) );
-			if ( pPanel )
-			{
-				if ( bWorld )
-				{
-					pPanel->Flash();
-				}
-				else
-				{
-					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-					pPanel->Flash();
-				}
-			}
-			else
-			{
-				pPanel = new CDamagePanel( this, pszName );
-				pPanel->SetSize( GetWide(), GetTall() );
-				pPanel->SetFgColor( GetFgColor() );
-				if ( !bWorld )
-				{
-					pPanel->SetDirection( index, GetDamageAngle( vecOrigin ) );
-					pPanel->Flash();
-				}
-				else
-				{
-					pPanel->SetDirection( 0, 0.0f );
-					pPanel->Flash();
-					pPanel->SetDirection( -1, M_PI_F * 0.5f );
-					pPanel->Flash();
-					pPanel->SetDirection( -2, M_PI_F );
-					pPanel->Flash();
-					pPanel->SetDirection( -3, M_PI_F * 1.5f );
-					pPanel->Flash();
-				}
-			}
-
-			static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+			AddDamageDirection( vecOrigin, index );
 		}
-	}
-
-private:
-
-	static double GetDamageAngle( const Vector &vecOrigin )
-	{
-		Vector vecDir;
-		VectorSubtract( vecOrigin, MainViewOrigin(), vecDir );
-		VectorNormalizeFast( vecDir );
-		return atan2( DotProduct( vecDir, MainViewRight() ), DotProduct( vecDir, MainViewForward() ) ) + M_PI;
 	}
 };
 

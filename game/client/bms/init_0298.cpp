@@ -153,27 +153,36 @@ public:
 		}
 	}
 
-	void MsgFunc_StartTouchPool( bf_read &msg )
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void StartHealPoolPanel()
 	{
-		if ( !IsActive() )
-			return;
-
-		CHudHealPool *pThis = this;
-		vgui::Panel *pBase = pThis;
-		CHealPoolPanel *pPanel = static_cast< CHealPoolPanel * >( pBase->FindChildByName( "World" ) );
+		CHealPoolPanel *pPanel = static_cast< CHealPoolPanel * >( FindChildByName( "World" ) );
 		if ( pPanel )
 		{
 			pPanel->m_bEnding = false;
 		}
 		else
 		{
-			pPanel = new CHealPoolPanel( pBase, "World" );
+			pPanel = new CHealPoolPanel( this, "World" );
 			pPanel->SetSize( GetWide(), GetTall() );
 			pPanel->SetFgColor( GetFgColor() );
 			pPanel->SetupQuads();
 		}
 
 		static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->OnPlayerDamaged();
+	}
+
+#ifdef _MSC_VER
+	FORCEINLINE
+#endif
+	void MsgFunc_StartTouchPool( bf_read &msg )
+	{
+		if ( !IsActive() )
+			return;
+
+		StartHealPoolPanel();
 
 		IMaterial *pMaterial = materials->FindMaterial( "effects/xen_healpool_overlay", TEXTURE_GROUP_CLIENT_EFFECTS, false );
 		if ( !IsErrorMaterial( pMaterial ) )
@@ -186,9 +195,13 @@ public:
 	{
 		if ( IsActive() )
 		{
+#ifdef _MSC_VER
+			CHealPoolPanel *pPanel = static_cast< CHealPoolPanel * >( FindChildByName( "World" ) );
+#else
 			CHudHealPool *pThis = this;
 			vgui::Panel *pBase = pThis;
 			CHealPoolPanel *pPanel = static_cast< CHealPoolPanel * >( pBase->FindChildByName( "World" ) );
+#endif
 			if ( pPanel )
 			{
 				pPanel->m_bEnding = true;

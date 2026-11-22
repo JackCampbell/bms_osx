@@ -47,9 +47,9 @@ bool CProxyMaterialCountdown::Init( IMaterial *pMaterial, KeyValues *pKeyValues 
 		return false;
 
 	V_snprintf( m_szMaterialStr, sizeof( m_szMaterialStr ), "%s", pszMaterialStr );
-	m_pMaterial = pMaterial;
 	m_nLastDigit = 0;
-	return !pMaterial->IsErrorMaterial();
+	m_pMaterial = pMaterial;
+	return !IsErrorMaterial( pMaterial );
 }
 
 void CProxyMaterialCountdown::OnBind( void *pC_BaseEntity )
