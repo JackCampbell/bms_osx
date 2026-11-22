@@ -397,13 +397,14 @@ bool CNPC_Osprey::CreateComponents()
 //-----------------------------------------------------------------------------
 void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
 {
-	Vector vecIdeal = m_vecIdealDirection * m_flIdealDistance;
+	Vector vecDir = m_vecIdealDirection;
+	Vector vecIdeal = vecDir * m_flIdealDistance;
 
 	vecAccel.Init();
 
-	if ( m_iOspreyState != OSPREY_STATE_WAITING && ( !GetTask() || GetTask()->iTask <= TASK_OSPREY_OPEN_HATCH ) && !PathTrackForceAngles() )
+	if ( m_iOspreyState != OSPREY_STATE_WAITING && ( !GetTask() || GetTask()->iTask < TASK_OSPREY_RAPPEL ) && !PathTrackForceAngles() )
 	{
-		vecAccel += vecIdeal * 2.0f;
+		VectorMA( vecAccel, 2.0f, vecIdeal, vecAccel );
 		vecAccel -= GetAbsVelocity();
 		return;
 	}
