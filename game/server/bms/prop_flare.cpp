@@ -60,8 +60,7 @@ public:
 
 	virtual void UpdateOnRemove( void )
 	{
-		variant_t emptyVariant;
-		AcceptInput( "TurnOff", NULL, NULL, emptyVariant, 0 );
+		AcceptInput( "TurnOff", NULL, NULL, variant_t(), 0 );
 
 		BaseClass::UpdateOnRemove();
 	}

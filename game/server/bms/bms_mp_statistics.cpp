@@ -102,27 +102,29 @@ PlayerStatistics *CBM_MP_statistics::GetPlayerStatisticsForSteamID( uint64 steam
 CUtlString &CBM_MP_statistics::GetNameForSteamID( uint64 steamID )
 {
 	unsigned short idx = m_NameCache.Find( steamID );
-	if ( idx != m_NameCache.InvalidIndex() )
-		return m_NameCache[ idx ];
-
-	CUtlString name = strUnnamed;
-	if ( steamapicontext )
+	if ( idx == m_NameCache.InvalidIndex() )
 	{
-		if ( steamapicontext->SteamFriends() )
+		CUtlString name = strUnnamed;
+		if ( steamapicontext )
 		{
-			name = steamapicontext->SteamFriends()->GetFriendPersonaName( CSteamID( steamID ) );
-		}
-		else
-		{
-			CBasePlayer *pPlayer = UTIL_PlayerBySteamID( CSteamID( steamID ) );
-			if ( !pPlayer )
-				return strUnnamed;
+			if ( steamapicontext->SteamFriends() )
+			{
+				name = steamapicontext->SteamFriends()->GetFriendPersonaName( CSteamID( steamID ) );
+			}
+			else
+			{
+				CBasePlayer *pPlayer = UTIL_PlayerBySteamID( CSteamID( steamID ) );
+				if ( !pPlayer )
+					return strUnnamed;
 
-			name = pPlayer->GetPlayerName();
+				name = pPlayer->GetPlayerName();
+			}
 		}
+
+		idx = m_NameCache.Insert( steamID, name );
+		return m_NameCache[ idx ];
 	}
 
-	idx = m_NameCache.Insert( steamID, name );
 	return m_NameCache[ idx ];
 }
 
