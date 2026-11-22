@@ -315,21 +315,6 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 
 	switch ( myParams.ballType )
 	{
-	case 0:
-		{
-			CBaseEntity *pOwner = GetOwnerEntity();
-			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN );
-			pOther->TakeDamage( info );
-			if ( pTrace->fraction != 1.0f )
-			{
-				Vector vecNewPos = pTrace->endpos + pTrace->plane.normal * 0.6f;
-				SetAbsOrigin( vecNewPos );
-			}
-			DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
-			UTIL_DecalTrace( pTrace, "RedGlowFade" );
-		}
-		break;
-
 	case 1:
 		{
 			static ConVarRef sk_nihi_mortar_dmg_radius_dmg_mult( "sk_nihi_mortar_dmg_radius_dmg_mult" );
@@ -338,6 +323,20 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 			RadiusDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_SHOCK ),
 				GetAbsOrigin() + Vector( 0, 0, sk_nihi_mortar_dmg_z_offset.GetFloat() ),
 				myParams.m_fExplosionRadius * sk_nihi_mortar_dmg_radius_dmg_mult.GetFloat(), CLASS_ALIEN_MONSTER, GetOwnerEntity() );
+		}
+		break;
+
+	case 0:
+		{
+			CBaseEntity *pOwner = GetOwnerEntity();
+			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN );
+			pOther->TakeDamage( info );
+			if ( pTrace->fraction != 1.0f )
+			{
+				SetAbsOrigin( pTrace->endpos + pTrace->plane.normal * 0.6f );
+			}
+			DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
+			UTIL_DecalTrace( pTrace, "RedGlowFade" );
 		}
 		break;
 
