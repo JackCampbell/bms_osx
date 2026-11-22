@@ -29,6 +29,25 @@ public:
 	virtual void ClientThink() {}
 	virtual void UpdateOnRemove() {}
 
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	float GetChargeAmount() const
+	{
+		float flCurTime = gpGlobals->curtime;
+		float flCharge;
+		if ( m_bIsGlowing )
+		{
+			flCharge = flCurTime - m_flGlowChangeTime;
+		}
+		else
+		{
+			flCharge = ( m_flGlowChangeTime - flCurTime ) + 1.25f;
+		}
+
+		return Clamp( flCharge * 0.8f, 0.0f, 1.0f );
+	}
+
 	bool	m_bIsGlowing;
 	bool	m_bWasGlowing;
 	float	m_flGlowChangeTime;
@@ -62,20 +81,7 @@ void CMaterialProxyPsychokinesisCharge::OnBind( void *pC_BaseEntity )
 	}
 
 	C_PropPhysicsPsychokinesis *pProp = static_cast< C_PropPhysicsPsychokinesis * >( pAnimating );
-
-	float flCurTime = gpGlobals->curtime;
-	float flCharge;
-	if ( pProp->m_bIsGlowing )
-	{
-		flCharge = flCurTime - pProp->m_flGlowChangeTime;
-	}
-	else
-	{
-		flCharge = ( pProp->m_flGlowChangeTime + 1.25f ) - flCurTime;
-	}
-
-	flCharge = MAX( MIN( flCharge * 0.8f, 1.0f ), 0.0f );
-	SetFloatResult( flCharge * m_flScale );
+	SetFloatResult( pProp->GetChargeAmount() * m_flScale );
 }
 
 void C_PropPhysicsPsychokinesis::OnDataChanged( DataUpdateType_t updateType )

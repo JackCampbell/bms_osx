@@ -1321,19 +1321,19 @@ float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 bool CBM_MP_GameRules::IsInIntermission( void ) const
 {
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return true;
+	if ( pState )
+		return pState->IsInIntermission();
 
-	return pState->IsInIntermission();
+	return true;
 }
 
 bool CBM_MP_GameRules::IsStartingNewRound( void ) const
 {
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return false;
+	if ( pState )
+		return pState->GetNextState() == BM_MP_STATE_ROUND;
 
-	return pState->GetNextState() == BM_MP_STATE_ROUND;
+	return false;
 }
 
 bool CBM_MP_GameRules::IsGameUnderTimeLimit( void ) const

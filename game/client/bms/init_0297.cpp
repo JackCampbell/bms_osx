@@ -139,22 +139,20 @@ DECLARE_HUDELEMENT_DEPTH( CHudFreezePanel, 50 );
 
 int CHudFreezePanel::DrawWeaponIcon( int right, int centerY, int iTeam )
 {
-	if ( m_iWeaponTexture < 0 )
+	if ( m_iWeaponTexture <= -1 )
 		return 0;
 
 	int maxTall = BmsUI_YRes( 52 );
 	int tall = Min( RoundFloatToInt( maxTall * m_flIconScaleY ), maxTall );
-	int wide = tall;
-	if ( m_iWeaponTexture != m_iTexDamageFall )
-		wide = RoundFloatToInt( 2.857143f * m_flIconScaleX * tall );
+	int wide = ( m_iWeaponTexture == m_iTexDamageFall ) ? tall : RoundFloatToInt( 2.857143f * m_flIconScaleX * tall );
 
 	if ( right != -1 )
 	{
-		int x = right - wide;
+		right -= wide;
 		int y = centerY - tall / 2;
 		surface()->DrawSetTexture( m_iWeaponTexture );
 		surface()->DrawSetColor( BmsUI_GetTeamColorKeepAlpha( m_Style.m_clrOrange, iTeam ) );
-		surface()->DrawTexturedRect( x, y, right, y + tall );
+		surface()->DrawTexturedRect( right, y, right + wide, y + tall );
 	}
 
 	return wide;

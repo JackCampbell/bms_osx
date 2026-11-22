@@ -229,7 +229,7 @@ public:
 
 		C_BaseEntity *pEntity;
 		pRestore->ReadEntityPtr( &pEntity );
-		g_hDetailFxWeapon = pEntity ? dynamic_cast< C_BaseCombatWeapon * >( pEntity ) : NULL;
+		g_hDetailFxWeapon = dynamic_cast< C_BaseCombatWeapon * >( pEntity );
 	}
 
 private:

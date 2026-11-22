@@ -415,6 +415,93 @@ void C_ClientRagdoll::OnRestore( void )
 	RagdollMoved();
 }
 
+#ifdef _MSC_VER
+static __declspec(noinline) Vector ClampVectorCoords( const Vector &vec )
+{
+	Vector out = vec;
+	for ( int i = 0; i < 3; i++ )
+	{
+		float f = out[i];
+		if ( !IsFinite( f ) )
+			out[i] = -16383.9375f;
+		else
+			out[i] = MAX( MIN( f, 16383.9375f ), -16383.9375f );
+	}
+	return out;
+}
+
+static inline Vector ClampImpactVectorLength( const Vector &vec, float flMaxLength )
+{
+	return ( vec.IsValid() && vec.Length() > 0.0f ) ? ( vec.Normalized() * MIN( vec.Length(), flMaxLength ) ) : vec3_origin;
+}
+
+void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageType, const char *pCustomImpactName )
+{
+	VPROF( "C_ClientRagdoll::ImpactTrace" );
+
+	IPhysicsObject *pPhysicsObject = VPhysicsGetObject();
+
+	if( !pPhysicsObject )
+		return;
+
+	if ( cl_clientragdoll_normalize_impact.GetBool() )
+	{
+		if ( pTrace->startpos.IsValid() && pTrace->endpos.IsValid() )
+		{
+			Vector dir;
+			bool bBlast, bBuckshot;
+			Vector hitpos;
+			{
+				Vector vecStart = ClampVectorCoords( pTrace->startpos );
+				Vector vecEnd = ClampVectorCoords( pTrace->endpos );
+
+				dir = vecEnd - vecStart;
+				float flFraction = pTrace->fraction;
+				bBlast = ( iDamageType & DMG_BLAST ) != 0;
+				bBuckshot = ( iDamageType & DMG_BUCKSHOT ) != 0;
+
+				hitpos = bBlast ? vecStart : ClampVectorCoords( vecStart + dir * flFraction );
+			}
+
+			float flForce = RandomFloat( 1024.0f, 2048.0f );
+			float flScaledForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( bBuckshot ? 2.0f : 1.0f );
+			if ( flForce < flScaledForce )
+				flForce = flScaledForce;
+
+			dir = ClampImpactVectorLength( dir.Normalized() * flForce, 65536.0f );
+
+			// apply force where we hit it
+			pPhysicsObject->ApplyForceOffset( dir, hitpos );
+
+			m_pRagdoll->ResetRagdollSleepAfterTime();
+		}
+		return;
+	}
+
+	Vector dir = pTrace->endpos - pTrace->startpos;
+	Vector hitpos = pTrace->endpos;
+
+	if ( iDamageType == DMG_BLAST )
+	{
+		dir *= 500;  // adjust impact strenght
+
+		// apply force at object mass center
+		pPhysicsObject->ApplyForceCenter( dir );
+	}
+	else
+	{
+		VectorMA( pTrace->startpos, pTrace->fraction, dir, hitpos );
+		VectorNormalize( dir );
+
+		dir *= 4000;  // adjust impact strenght
+
+		// apply force where we hit it
+		pPhysicsObject->ApplyForceOffset( dir, hitpos );	
+	}
+
+	m_pRagdoll->ResetRagdollSleepAfterTime();
+}
+#else
 static inline void ClampImpactCoord( float &flValue )
 {
 	if ( !IsFinite( flValue ) )
@@ -520,6 +607,7 @@ void C_ClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int iDamageT
 		m_pRagdoll->ResetRagdollSleepAfterTime();
 	}
 }
+#endif
 #line 417
 
 ConVar g_debug_ragdoll_visualize( "g_debug_ragdoll_visualize", "0", FCVAR_CHEAT );
@@ -4971,6 +5059,15 @@ bool C_BaseAnimating::GetRagdollInitBoneArrays( matrix3x4_t *pDeltaBones0, matri
 
 void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 {
+#ifdef _MSC_VER
+	m_SequenceTransitioner.m_animationQueue.RemoveAll();
+	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
+	m_SequenceTransitioner.m_animationQueue.EnsureCount( nCount );
+	for ( int i = 0; i < nCount; i++ )
+	{
+		m_SequenceTransitioner.m_animationQueue[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
+	}
+#else
 	CUtlVector< C_AnimationLayer > &layers = m_SequenceTransitioner.m_animationQueue;
 	layers.RemoveAll();
 	int nCount = pSource->m_SequenceTransitioner.m_animationQueue.Count();
@@ -4981,6 +5078,7 @@ void C_BaseAnimating::CopyRagdollAnimationLayers( C_BaseAnimating *pSource )
 	{
 		layers[i] = pSource->m_SequenceTransitioner.m_animationQueue[i];
 	}
+#endif
 }
 
 C_BaseAnimating *C_BaseAnimating::CreateRagdollCopy( const SClientRagdollParams &params, bool bHideSelf )

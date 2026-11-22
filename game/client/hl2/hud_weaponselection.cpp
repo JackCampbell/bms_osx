@@ -217,15 +217,15 @@ public:
 					  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
 			{
 				int iPos = pActiveWeapon->GetPosition_controller() - 1;
-				if ( iPos != -1 )
+				if ( iPos == -1 )
+				{
+					slotPos = 0;
+				}
+				else
 				{
 					int iPrevSlot = pActiveWeapon->GetSlot_controller();
 					pWeapon = GetPrevActivePos( iPrevSlot, iPos );
 					bPrev = true;
-				}
-				else
-				{
-					slotPos = 0;
 				}
 			}
 		}

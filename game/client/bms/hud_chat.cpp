@@ -464,7 +464,7 @@ static void DrawChatArrow( int cx, int cy, int nHalfWidth, bool bUp )
 	int y = cy - nHeight / 2;
 	for ( int j = 0; j < nHeight; j++ )
 	{
-		int hw = bUp ? j : ( nHalfWidth - j );
+		int hw = bUp ? j : ( nHeight - 1 - j );
 		vgui::surface()->DrawFilledRect( cx - hw, y + j, cx + hw + 1, y + j + 1 );
 	}
 }
@@ -584,16 +584,27 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 
 	if ( pHistory->GetTextStreamCount() < nStart )
 	{
-		nStart -= pHistory->GetMaxCharCount() / 2;
+		nStart = nStart - ( pHistory->GetMaxCharCount() / 2 );
 	}
 
 	UpdateAvatarPositions();
 
+#ifdef _MSC_VER
+	if ( nStart < 0 )
+		return;
+	++nStart;
+	if ( pHistory->GetTextStreamCount() <= nStart )
+		return;
+
+	ChatAvatar_t avatar;
+	avatar.m_nTextPos = nStart;
+#else
 	if ( nStart < 0 || nStart + 1 >= pHistory->GetTextStreamCount() )
 		return;
 
 	ChatAvatar_t avatar;
 	avatar.m_nTextPos = nStart + 1;
+#endif
 	avatar.m_nIconPos = -1;
 	avatar.m_nAccountID = pi.friendsID;
 	if ( bDeveloper )
@@ -603,8 +614,7 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 		wchar_t *pName = wcsstr( wszLine, pwszName );
 		if ( pName )
 		{
-			int nPos = avatar.m_nTextPos + ( pName - wszLine );
-			avatar.m_nIconPos = nPos + wcslen( pwszName );
+			avatar.m_nIconPos = avatar.m_nTextPos + (int)( pName - wszLine ) + V_wcslen( pwszName );
 		}
 	}
 

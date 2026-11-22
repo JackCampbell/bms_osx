@@ -623,6 +623,26 @@ void C_NewLightSpot::Spawn( void )
 
 void C_NewLightSpot::ClientThink( void )
 {
+#ifdef _MSC_VER
+	switch ( m_nUnknown68c )
+	{
+	case 1:
+		{
+			float flStyle = CNewRenderer::GetLightStyleValue( m_iStyle );
+			if ( nr_debug_force_lightstyle.GetInt() > 0 )
+			{
+				flStyle = CNewRenderer::GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+			}
+			m_Light.m_flMaxDist = flStyle * m_fIntensity;
+		}
+		break;
+
+	case 2:
+	case 4:
+		UpdateLight();
+		break;
+	}
+#else
 	if ( m_nUnknown68c == 4 || m_nUnknown68c == 2 )
 	{
 		UpdateLight();
@@ -636,6 +656,7 @@ void C_NewLightSpot::ClientThink( void )
 		}
 		m_Light.m_flMaxDist = flStyle * m_fIntensity;
 	}
+#endif
 
 	BaseClass::ClientThink();
 }
