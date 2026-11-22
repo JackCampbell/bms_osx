@@ -2448,6 +2448,22 @@ Landed unguarded, non-breaking, standalone. Linux verification:
 - Verified zero Linux `.mak` or shipping `.so` consumers (`fgdlib/` and `hammer/` are Windows tools-only; `grep` across
   `snap/int4` `*.mak` returned 0 hits). 0 Linux regressions.
 
+### 142. `public/raytrace.h`: add `int nCullMode = 0` default arg to `AddToRayStream` / `FlushStreamEntry` / `FinishRayStream` (intake `win-r1-headers-raytrace-stream-cullmode.patch`)
+
+From `bms-win-r1` (`ad223b880`, blob `0ab78c899a3b6f433b8e626061ebc701f1a19a57`): adds `int nCullMode = 0` default
+argument to `RayTracingEnvironment::AddToRayStream`, `FlushStreamEntry`, and `FinishRayStream` in `public/raytrace.h`
+(unlocks 100.000% FULL `raytrace.lib` + `vismat.obj` -> `vrad_dll.dll` `92.1% B` & `height2ssbump.exe` `99.14% B` on
+Windows).
+
+**PAIRED MERGE** with `bms-small-r2`'s `raytrace/trace2.cpp` half (`win-r1-raytrace-stream-cullmode.patch`), which
+updates the three method definitions to match the `int nCullMode` parameter; default `= 0` preserves all existing callers.
+
+Landed unguarded. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, `snap/int4`):
+- `raytrace/trace3.o` (21 non-debug sections): compiles cleanly, **`dis_same sym_same sec_same`**.
+- `raytrace/trace2.o` (paired with `win-r1-raytrace-stream-cullmode.patch` `raytrace/trace2.cpp`): compiles cleanly on
+  Linux GCC 4.8 (`trace2.i386.o` 232,872 B).
+- Zero Linux shipping `.so` binaries link `raytrace.a` (Windows tools only). 0 Linux regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table
