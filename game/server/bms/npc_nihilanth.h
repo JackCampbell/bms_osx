@@ -465,6 +465,10 @@ public:
 	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
 	void	SummonWaveNPC( int nType, int nNodes, int nCount, const NIHI_SUMMON_NPC_TYPE_t &type );
 	void	LaunchSummon( void );
+#ifndef _MSC_VER
+	inline
+#endif
+	void	LaunchTeleProps( void );
 	void	SummonClearData( void );
 	bool	SummonProcessSpawnQueue( void );
 	bool	SummonCanDoNextAttack( float flDelay );
