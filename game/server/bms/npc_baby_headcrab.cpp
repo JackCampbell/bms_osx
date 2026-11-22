@@ -3650,7 +3650,22 @@ void CBlackHeadcrab::Spawn( void )
 	m_iHealth = sk_headcrab_poison_health.GetFloat();
 
 	NPCInit();
+
+#ifdef _MSC_VER
+	if ( m_bStartBurrowed )
+	{
+		SetBurrowed( true );
+		SetSchedule( SCHED_HEADCRAB_BURROW_WAIT );
+	}
+
+	if ( GetSpawnFlags() & SF_HEADCRAB_START_HANGING )
+	{
+		SetSchedule( SCHED_HEADCRAB_CEILING_WAIT );
+		m_flIlluminatedTime = -1;
+	}
+#else
 	HeadcrabInitInline();
+#endif
 }
 
 

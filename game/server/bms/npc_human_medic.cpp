@@ -62,13 +62,16 @@ public:
 
 	virtual void SpeakSentence( int sentenceType )
 	{
-		if ( sentenceType == 2 )
+		switch ( sentenceType )
 		{
+		case 2:
 			Speak( "TLK_HEAL" );
-			return;
-		}
+			break;
 
-		BaseClass::SpeakSentence( sentenceType );
+		default:
+			BaseClass::SpeakSentence( sentenceType );
+			break;
+		}
 	}
 
 	virtual bool ShouldMoveAndShoot()
