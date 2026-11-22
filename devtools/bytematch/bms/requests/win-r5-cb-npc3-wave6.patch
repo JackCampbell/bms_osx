@@ -1,0 +1,65 @@
+diff --git a/game/server/bms/npc_nihilanth.cpp b/game/server/bms/npc_nihilanth.cpp
+index 1102d72b1..e2fdee5f6 100644
+--- a/game/server/bms/npc_nihilanth.cpp
++++ b/game/server/bms/npc_nihilanth.cpp
+@@ -2038,7 +2038,7 @@ bool CNPC_Nihilanth::CanHeal( void )
+ 		return m_pShield->GetHealth() < 101.0f && m_listPylons.Count() > 0;
+ 	}
+ 
+-	return m_listPylons.Count() > 0 && m_iHealth < GetMaxHealth() * sk_nihi_hp_before_trying_to_heal.GetFloat();
++	return m_listPylons.Count() > 0 && GetHealth() < GetMaxHealth() * sk_nihi_hp_before_trying_to_heal.GetFloat();
+ }
+ 
+ int CNPC_Nihilanth::SelectCombatSchedule_Phase4( void )
+@@ -2185,19 +2185,11 @@ void CNPC_Nihilanth::UnRegisterPylon( CNPC_NihilanthPylon *pPylon )
+ 
+ 	if ( m_pShield )
+ 	{
+-		int nHalf = sk_nihi_hp_shield_phase2.GetInt() / 2;
+-		if ( m_pShield->m_iHealth < nHalf )
+-		{
+-			m_pShield->m_iHealth = nHalf;
+-		}
++		m_pShield->m_iHealth = std::max( m_pShield->GetHealth(), sk_nihi_hp_shield_phase2.GetInt() / 2 );
+ 	}
+ 	else
+ 	{
+-		int nHalf = sk_nihi_hp_max.GetInt() / 2;
+-		if ( m_iHealth < nHalf )
+-		{
+-			m_iHealth = nHalf;
+-		}
++		m_iHealth = std::max( GetHealth(), sk_nihi_hp_max.GetInt() / 2 );
+ 	}
+ }
+ 
+@@ -2922,7 +2914,7 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+ 		info.ScaleDamage( 0.5f );
+ 	}
+ 
+-	int nOldHealth = m_iHealth;
++	int nOldHealth = GetHealth();
+ 	int nRet = BaseClass::OnTakeDamage_Alive( info );
+ 	int nNewHealth = m_iHealth;
+ 
+@@ -2933,17 +2925,17 @@ int CNPC_Nihilanth::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
+ 
+ 	if ( m_tNHState == NH_STATE_PHASE1 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
+ 	{
+-		m_iHealth = 200;
++		SetHealth( 200 );
+ 		return 0;
+ 	}
+ 	else if ( m_tNHState == NH_STATE_PHASE2 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
+ 	{
+-		m_iHealth = 200;
++		SetHealth( 200 );
+ 		return 0;
+ 	}
+ 	else if ( m_tNHState == NH_STATE_PHASE3 && ( nOldHealth <= 200 || nNewHealth <= 200 ) )
+ 	{
+-		m_iHealth = 200;
++		SetHealth( 200 );
+ 		OnPhaseEnd( (NIHILANT_STATE_T)m_tNHState );
+ 		return 0;
+ 	}

@@ -1,0 +1,93 @@
+diff --git a/game/server/bms/npc_alien_controller.cpp b/game/server/bms/npc_alien_controller.cpp
+index 17285ecee..0e16ef691 100644
+--- a/game/server/bms/npc_alien_controller.cpp
++++ b/game/server/bms/npc_alien_controller.cpp
+@@ -1196,39 +1196,26 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
+ 	if ( !GetAttachment( pszAttachment, vecSrc ) )
+ 		return;
+ 
+-	BMDetenatorID iDetenatorID;
+-	float flSpin;
++	BMDetenatorID iDetenatorID = DETENATOR_ELECTRIC_BALL;
++	float flSpin = 720.0f;
+ 	if ( iBall == 1 )
+ 	{
+ 		iDetenatorID = FClassnameIs( this, "npc_alien_controller" ) ? DETENATOR_ELECTRIC_BALL_LARGE : DETENATOR_THUNDERBALL;
+ 		flSpin = 550.0f;
+ 	}
+-	else
+-	{
+-		iDetenatorID = DETENATOR_ELECTRIC_BALL;
+-		flSpin = 720.0f;
+-	}
+ 
+ 	Vector vecPredicted, vecEnemyPredicted;
+ 	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
+ 	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
+-	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() );
+ 
+-	Vector vecDir = vecTarget - vecSrc;
++	Vector vecDir = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() ) - vecSrc;
+ 	vecDir.NormalizeInPlace();
+-	Vector vecJitter;
+-	vecJitter.x = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+-	vecJitter.y = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+-	vecJitter.z = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
+-	vecDir += vecJitter;
++	vecDir += RandomVector( -0.0625f, 0.0625f );
+ 
+ 	QAngle angAngles;
+ 	VectorAngles( vecDir, angAngles );
+ 
+-	Vector vecAngVelocity;
+-	vecAngVelocity.x = CONTROLLER_RANDOM( -flSpin, flSpin );
+-	vecAngVelocity.y = CONTROLLER_RANDOM( -flSpin, flSpin );
+-	vecAngVelocity.z = CONTROLLER_RANDOM( -flSpin, flSpin );
++	AngularImpulse vecAngVelocity = RandomAngularImpulse( -flSpin, flSpin );
+ 
+ 	float flSpeed = MAX( 50.0f, sk_detenator_energy_max_speed.GetFloat() / 16.0f );
+ 	flSpeed /= ( iBall == 1 ) ? 2.0f : 1.0f;
+diff --git a/game/server/bms/npc_alien_grunt.cpp b/game/server/bms/npc_alien_grunt.cpp
+index d095af8ef..c02c885f1 100644
+--- a/game/server/bms/npc_alien_grunt.cpp
++++ b/game/server/bms/npc_alien_grunt.cpp
+@@ -341,13 +341,13 @@ bool CNPC_AlienGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float f
+ 	{
+ 		Vector vecEnemyLKP = GetEnemyLKP();
+ 		Vector vecMoveDir = move.dir;
+-		Vector vecToEnemy = vecEnemyLKP - EyePosition();
+-		vecToEnemy.NormalizeInPlace();
++		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
+ 
+ 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+-		if ( flDot > -0.38268343f )
++		float flMinDot = -0.38268343f;
++		if ( flDot > flMinDot )
+ 		{
+-			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
++			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot - flMinDot ) * 0.25f );
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/npc_hecu_marine.cpp b/game/server/bms/npc_hecu_marine.cpp
+index be652320f..81a991b9d 100644
+--- a/game/server/bms/npc_hecu_marine.cpp
++++ b/game/server/bms/npc_hecu_marine.cpp
+@@ -607,13 +607,13 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveG
+ 	{
+ 		Vector vecEnemyLKP = GetEnemyLKP();
+ 		Vector vecMoveDir = move.dir;
+-		Vector vecToEnemy = vecEnemyLKP - EyePosition();
+-		vecToEnemy.NormalizeInPlace();
++		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
+ 
+ 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+-		if ( flDot > -0.38268343f )
++		float flMinDot = -0.38268343f;
++		if ( flDot > flMinDot )
+ 		{
+-			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot + 0.38268343f ) * 0.25f );
++			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot - flMinDot ) * 0.25f );
+ 		}
+ 	}
+ 
