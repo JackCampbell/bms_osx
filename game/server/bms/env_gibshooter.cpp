@@ -32,6 +32,7 @@ public:
 	void InputShoot( inputdata_t &inputdata );
 	virtual void Precache();
 	void SpawnGib();
+	void AdjustGib( CBaseEntity *pOwner, CBaseEntity *pGib );
 	virtual void Activate();
 
 private:
@@ -116,33 +117,7 @@ void CEnv_GibShooter::SpawnGib()
 	CBaseEntity *pGib = BreakModelCreateSingle( this, &m_GibModels[--m_iGibs], GetAbsOrigin(), GetAbsAngles(), vecVelocity, angVelocity, 0, params, true );
 	if ( pGib )
 	{
-		pGib->SetAbsOrigin( GetAbsOrigin() );
-		pGib->SetAbsAngles( m_angGibRotation );
-
-		IPhysicsObject *pPhysics = pGib->VPhysicsGetObject();
-		if ( pPhysics )
-		{
-			pPhysics->SetPosition( GetAbsOrigin(), m_angGibRotation, true );
-
-			Vector vecShootDir, vForward, vRight, vUp;
-			AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
-
-			vecShootDir = vForward;
-			vecShootDir += vRight * random->RandomFloat( -1, 1 ) * m_flVariance;
-			vecShootDir += vForward * random->RandomFloat( -1, 1 ) * m_flVariance;
-			vecShootDir += vUp * random->RandomFloat( -1, 1 ) * m_flVariance;
-			vecShootDir.NormalizeInPlace();
-
-			vecShootDir *= m_flGibVelocity;
-			pPhysics->AddVelocity( &vecShootDir, NULL );
-
-			AngularImpulse torque;
-			torque.x = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
-			torque.y = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
-			torque.z = 0.0f;
-
-			pPhysics->ApplyTorqueCenter( torque * pPhysics->GetMass() );
-		}
+		AdjustGib( this, pGib );
 	}
 
 	if ( m_iGibs <= 0 )
@@ -158,6 +133,40 @@ void CEnv_GibShooter::SpawnGib()
 			SetThink( &CBaseEntity::SUB_Remove );
 			SetNextThink( gpGlobals->curtime );
 		}
+	}
+}
+
+#ifndef _MSC_VER
+inline
+#endif
+void CEnv_GibShooter::AdjustGib( CBaseEntity *pOwner, CBaseEntity *pGib )
+{
+	pGib->SetAbsOrigin( GetAbsOrigin() );
+	pGib->SetAbsAngles( m_angGibRotation );
+
+	IPhysicsObject *pPhysics = pGib->VPhysicsGetObject();
+	if ( pPhysics )
+	{
+		pPhysics->SetPosition( GetAbsOrigin(), m_angGibRotation, true );
+
+		Vector vecShootDir, vForward, vRight, vUp;
+		AngleVectors( GetAbsAngles(), &vForward, &vRight, &vUp );
+
+		vecShootDir = vForward;
+		vecShootDir += vRight * random->RandomFloat( -1, 1 ) * m_flVariance;
+		vecShootDir += vForward * random->RandomFloat( -1, 1 ) * m_flVariance;
+		vecShootDir += vUp * random->RandomFloat( -1, 1 ) * m_flVariance;
+		vecShootDir.NormalizeInPlace();
+
+		vecShootDir *= m_flGibVelocity;
+		pPhysics->AddVelocity( &vecShootDir, NULL );
+
+		AngularImpulse torque;
+		torque.x = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
+		torque.y = m_flGibAngVelocity * random->RandomFloat( 0.1f, 1.0f );
+		torque.z = 0.0f;
+
+		pPhysics->ApplyTorqueCenter( torque * pPhysics->GetMass() );
 	}
 }
 

@@ -24,6 +24,7 @@ public:
 
 	virtual void Precache();
 	virtual void Spawn();
+	void CreateLight();
 
 private:
 	EHANDLE m_hLight;
@@ -63,7 +64,11 @@ void CEnv_Holo_Emitter::Spawn()
 {
 	BaseClass::Spawn();
 	SetModel( HOLO_EMITTER_MODEL );
+	CreateLight();
+}
 
+void CEnv_Holo_Emitter::CreateLight()
+{
 	if ( m_hLight )
 		return;
 
