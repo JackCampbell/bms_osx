@@ -125,15 +125,13 @@ private:
 		if ( !m_hAttachedTo )
 			return true;
 
-#ifdef _MSC_VER
-		return ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f ||
-			   ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
-#else
 		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
 			return true;
 
-		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
-#endif
+		if ( ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f )
+			return true;
+
+		return false;
 	}
 
 	Vector					m_vAttachedOrigin;

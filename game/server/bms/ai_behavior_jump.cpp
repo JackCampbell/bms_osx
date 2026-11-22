@@ -23,7 +23,10 @@ int CAI_JumpBehavior::SelectSchedule( void )
 	if ( GetEnemy() )
 		return SCHED_JUMP_TO_ENEMY;
 
-	return GetTarget() ? SCHED_JUMP_TO_TARGET : SCHED_JUMP_FORWARD;
+	if ( GetTarget() )
+		return SCHED_JUMP_TO_TARGET;
+
+	return SCHED_JUMP_FORWARD;
 }
 
 //-----------------------------------------------------------------------------

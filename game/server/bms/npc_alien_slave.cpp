@@ -521,23 +521,6 @@ int CNPC_AlienSlave::TranslateSchedule( int scheduleType )
 {
 	switch ( scheduleType )
 	{
-	case SCHED_ALERT_STAND:
-	case SCHED_TAKE_COVER_FROM_ENEMY:
-		return SCHED_VORTIGAUNT_TAKE_COVER;
-
-	case SCHED_COWER:
-		return SCHED_TAKE_COVER_FROM_ENEMY;
-
-	case SCHED_MELEE_ATTACK2:
-		return SCHED_VORTIGAUNT_DISPEL_ATTACK;
-
-	case SCHED_RANGE_ATTACK1:
-		return SCHED_VORTIGAUNT_RANGE_ATTACK;
-
-	case SCHED_COMBAT_FACE:
-	case SCHED_STANDOFF:
-		return TranslateSchedule( SCHED_CHASE_ENEMY );
-
 	case SCHED_CHASE_ENEMY:
 		if ( m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
 		{
@@ -549,6 +532,23 @@ int CNPC_AlienSlave::TranslateSchedule( int scheduleType )
 			}
 		}
 		return SCHED_VORTIGAUNT_CHASE_ENEMY;
+
+	case SCHED_COMBAT_FACE:
+	case SCHED_STANDOFF:
+		return TranslateSchedule( SCHED_CHASE_ENEMY );
+
+	case SCHED_RANGE_ATTACK1:
+		return SCHED_VORTIGAUNT_RANGE_ATTACK;
+
+	case SCHED_ALERT_STAND:
+	case SCHED_TAKE_COVER_FROM_ENEMY:
+		return SCHED_VORTIGAUNT_TAKE_COVER;
+
+	case SCHED_MELEE_ATTACK2:
+		return SCHED_VORTIGAUNT_DISPEL_ATTACK;
+
+	case SCHED_COWER:
+		return SCHED_TAKE_COVER_FROM_ENEMY;
 	}
 
 	return BaseClass::TranslateSchedule( scheduleType );
@@ -586,14 +586,14 @@ void CNPC_AlienSlave::StartTask( const Task_t *pTask )
 
 void CNPC_AlienSlave::RunTask( const Task_t *pTask )
 {
-	if ( pTask->iTask == TASK_GET_PATH_TO_ENEMY_LOS )
+	if ( pTask->iTask != TASK_GET_PATH_TO_ENEMY_LOS )
 	{
-		Task_t task = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, pTask->flTaskData };
-		RunTask( &task );
+		BaseClass::RunTask( pTask );
 		return;
 	}
 
-	BaseClass::RunTask( pTask );
+	Task_t task = { TASK_GET_PATH_TO_ENEMY_LKP_LOS, pTask->flTaskData };
+	RunTask( &task );
 }
 
 bool CNPC_AlienSlave::IsInterruptable()

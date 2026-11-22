@@ -215,6 +215,14 @@ void CAI_BaseColleague::Precache()
 		m_ExpressionType = IsPredisaster() ? COLLEAGUE_EXPRESSION_NORMAL : RandomInt( COLLEAGUE_EXPRESSION_SCARED, COLLEAGUE_EXPRESSION_NORMAL );
 	}
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < 3; i++ )
+	{
+		PrecacheInstancedScene( ScaredExpressions[i] );
+		PrecacheInstancedScene( NormalExpressions[i] );
+		PrecacheInstancedScene( AngryExpressions[i] );
+	}
+#else
 	PrecacheInstancedScene( ScaredExpressions[0] );
 	PrecacheInstancedScene( NormalExpressions[0] );
 	PrecacheInstancedScene( AngryExpressions[0] );
@@ -224,6 +232,7 @@ void CAI_BaseColleague::Precache()
 	PrecacheInstancedScene( ScaredExpressions[2] );
 	PrecacheInstancedScene( NormalExpressions[2] );
 	PrecacheInstancedScene( AngryExpressions[2] );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -330,10 +339,17 @@ bool CAI_BaseColleague::ShouldStopFollowing( CBaseEntity *pEntity )
 	if ( !pEntity )
 		return true;
 
+#ifdef _MSC_VER
+	if ( m_FollowBehavior.GetFollowTarget() && m_FollowBehavior.GetFollowTarget()->IsPlayer() )
+		return true;
+
+	return false;
+#else
 	if ( !m_FollowBehavior.GetFollowTarget() )
 		return false;
 
 	return m_FollowBehavior.GetFollowTarget()->IsPlayer();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -459,6 +475,17 @@ int CAI_BaseColleague::SelectSchedule()
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::ShouldRegenerateHealth()
 {
+#ifdef _MSC_VER
+	if ( Classify() != CLASS_PLAYER_ALLY_VITAL )
+	{
+		if ( m_FollowBehavior.GetFollowTarget() && m_FollowBehavior.GetFollowTarget()->IsPlayer() )
+			return true;
+
+		return false;
+	}
+
+	return true;
+#else
 	if ( Classify() == CLASS_PLAYER_ALLY_VITAL )
 		return true;
 
@@ -466,6 +493,7 @@ bool CAI_BaseColleague::ShouldRegenerateHealth()
 		return false;
 
 	return m_FollowBehavior.GetFollowTarget()->IsPlayer();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -617,16 +645,17 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	if ( BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule ) )
-		return true;
+	bool bResult = BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule );
+	if ( !bResult )
+	{
+		if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
+			return true;
 
-	if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
-		return true;
+		if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
+			return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
+	}
 
-	if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
-		return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
-
-	return false;
+	return bResult;
 }
 
 //-----------------------------------------------------------------------------
@@ -749,7 +778,13 @@ void CAI_BaseColleague::InputDisableFollow( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 int CAI_BaseColleague::SelectScheduleDanger()
 {
-	if ( m_FragEvadeBehavior.CanSelectSchedule() || m_MoveAwayBehavior.CanSelectSchedule() )
+	if ( m_FragEvadeBehavior.CanSelectSchedule() )
+	{
+		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
+		return CAI_PlayerAlly::SelectSchedule();
+	}
+
+	if ( m_MoveAwayBehavior.CanSelectSchedule() )
 	{
 		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
 		return CAI_PlayerAlly::SelectSchedule();
@@ -782,8 +817,7 @@ void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 		{
 			pItem->Spawn();
 
-			variant_t emptyVariant;
-			if ( !pItem->AcceptInput( "AttachTo", this, this, emptyVariant, 0 ) )
+			if ( !pItem->AcceptInput( "AttachTo", this, this, variant_t(), 0 ) )
 			{
 				UTIL_Remove( pItem );
 			}
@@ -795,8 +829,7 @@ void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 		{
 			if ( pChild->ClassMatches( pEvent->options ) )
 			{
-				variant_t emptyVariant;
-				pChild->AcceptInput( "Fall", this, this, emptyVariant, 0 );
+				pChild->AcceptInput( "Fall", this, this, variant_t(), 0 );
 			}
 		}
 	}

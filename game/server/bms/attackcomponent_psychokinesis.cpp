@@ -274,12 +274,10 @@ bool CAttackComponentPsychokinesis::ForgetSharedPsychokinesisObject( CBaseEntity
 
 bool CAttackComponentPsychokinesis::IsPsychokinesisObjectValid( const CBaseEntity *pObject )
 {
-	if ( !pObject || const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() )
-		return false;
-	if ( !pObject->VPhysicsGetObject() )
-		return false;
+	if ( pObject && !const_cast< CBaseEntity * >( pObject )->IsMarkedForDeletion() && pObject->VPhysicsGetObject() )
+		return true;
 
-	return true;
+	return false;
 }
 
 bool CAttackComponentPsychokinesis::ContainsSharedPsychokinesisObject( const CBaseEntity *pObject )
@@ -722,8 +720,7 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 	{
 		std::random_shuffle( candidates, candidates + nCandidates );
 
-		nCandidates = MIN( nCandidates, nMaxObjects );
-		for ( int i = 0; i < nCandidates; i++ )
+		for ( int i = 0; i < Min( nMaxObjects, nCandidates ); i++ )
 		{
 			SelectPsychokinesisObject( candidates[i] );
 		}

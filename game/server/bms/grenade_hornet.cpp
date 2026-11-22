@@ -178,10 +178,15 @@ void CGrenade_Hornet::InputSetSwarmingWithRadiusScale( inputdata_t &inputdata )
 	m_flSwarmingRadiusScale = inputdata.value.Float();
 	m_bIsSwarming = true;
 
+#ifdef _MSC_VER
+	m_flAIWarnRadius *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+	m_flAIWarnTime *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+#else
 	float flWarnRadius = m_flAIWarnRadius;
 	m_flAIWarnRadius = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnRadius : 0.0f;
 	float flWarnTime = m_flAIWarnTime;
 	m_flAIWarnTime = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnTime : 0.0f;
+#endif
 }
 
 void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
@@ -189,10 +194,15 @@ void CGrenade_Hornet::InputSetSwarmingWithNoiseFactor( inputdata_t &inputdata )
 	m_flSwarmingNoiseFactor = inputdata.value.Float();
 	m_bIsSwarming = true;
 
+#ifdef _MSC_VER
+	m_flAIWarnRadius *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+	m_flAIWarnTime *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+#else
 	float flWarnRadius = m_flAIWarnRadius;
 	m_flAIWarnRadius = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnRadius : 0.0f;
 	float flWarnTime = m_flAIWarnTime;
 	m_flAIWarnTime = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnTime : 0.0f;
+#endif
 }
 
 void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata )
@@ -200,10 +210,15 @@ void CGrenade_Hornet::InputSetSwarmingWithStartingAngle( inputdata_t &inputdata 
 	m_flSwarmingStartingAngle = inputdata.value.Float();
 	m_bIsSwarming = true;
 
+#ifdef _MSC_VER
+	m_flAIWarnRadius *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+	m_flAIWarnTime *= ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? 1.0f : 0.0f;
+#else
 	float flWarnRadius = m_flAIWarnRadius;
 	m_flAIWarnRadius = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnRadius : 0.0f;
 	float flWarnTime = m_flAIWarnTime;
 	m_flAIWarnTime = ( RandomFloat( 0.0f, 1.0f ) <= 0.375f ) ? flWarnTime : 0.0f;
+#endif
 }
 
 void CGrenade_Hornet::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )

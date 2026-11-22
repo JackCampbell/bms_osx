@@ -61,11 +61,11 @@ CBaseEntity *CAI_BaseHelicopter::GetTrackPatherTargetEnt()
 float CAI_BaseHelicopter::GetSpeed()
 {
 	float flSpeed = GetPathMaxSpeed();
-	if ( flSpeed == 0.0f )
+	if ( flSpeed != 0.0f )
 	{
-		flSpeed = BaseClass::GetSpeed();
+		return flSpeed;
 	}
-	return flSpeed;
+	return BaseClass::GetSpeed();
 }
 
 void CAI_BaseHelicopter::InputActivate( inputdata_t &inputdata )
@@ -150,13 +150,11 @@ void CAI_BaseHelicopter::UpdateOnRemove()
 
 bool CAI_BaseHelicopter::CreateComponents()
 {
-	bool bResult = BaseClass::CreateComponents();
-	if ( bResult )
-	{
-		m_RotorWash.Init( this );
-	}
+	if ( !BaseClass::CreateComponents() )
+		return false;
 
-	return bResult;
+	m_RotorWash.Init( this );
+	return true;
 }
 
 void CAI_BaseHelicopter::UpdateNavigation()
@@ -384,7 +382,8 @@ bool CAI_BaseHelicopter::OverrideMove( float flInterval )
 {
 	UpdateNavigation();
 
-	return BaseClass::OverrideMove( flInterval );
+	BaseClass::OverrideMove( flInterval );
+	return true;
 }
 
 int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )

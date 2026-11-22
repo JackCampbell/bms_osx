@@ -255,7 +255,9 @@ bool CAI_BaseZombie::CanFlinch( void )
 //---------------------------------------------------------
 bool CAI_BaseZombie::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	return dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) != NULL;
+	if ( dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) )
+		return true;
+	return false;
 }
 
 //---------------------------------------------------------
@@ -807,11 +809,8 @@ HeadcrabRelease_t CAI_BaseZombie::ShouldReleaseHeadcrab( const CTakeDamageInfo &
 			}
 			else
 			{
-				if ( HasSpawnFlags( SF_ZOMBIE_NO_HEADCRAB ) )
-					return RELEASE_NO;
-
 				// Killed by a shot to body or something. Crab is ok!
-				return RELEASE_IMMEDIATE;
+				return ( m_spawnflags & SF_ZOMBIE_NO_HEADCRAB ) ? RELEASE_NO : RELEASE_IMMEDIATE;
 			}
 		}
 
@@ -1026,7 +1025,10 @@ bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 || !( info.GetDamageType() & DMG_SLASH ) || !( info.GetDamageType() & DMG_CRUSH ) )
 		return false;
 
-	return !( info.GetDamageType() & DMG_REMOVENORAGDOLL );
+	if ( info.GetDamageType() & DMG_REMOVENORAGDOLL )
+		return false;
+
+	return true;
 }
 
 
@@ -1302,7 +1304,9 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		pHurt = m_hPhysicsEnt;
 
-		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
+		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter();
+		VectorNormalize( vForce );
+		vForce *= 5 * 24;
 
 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
 		pHurt->TakeDamage( info );
@@ -1331,20 +1335,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 			{
 			case ZOMBIE_BLOOD_LEFT_HAND:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_RIGHT_HAND:
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_BITE:
