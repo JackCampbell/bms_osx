@@ -315,9 +315,9 @@ bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors
 		const CBMTeamColors &teamColors = m_TeamColors[iIndex];
 
 		CUtlVector< const Color * > overrideColors;
-		overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
-		overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
-		overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor1 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor2 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor3 );
 
 		for ( int i = 0; i < overrideColors.Count(); i++ )
 		{
@@ -429,7 +429,6 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 			KeyValues *pOverrideColor3 = pTeamKV->FindKey( "override_color3" );
 
 			CBMTeamColors teamColors;
-			teamColors.m_iTeam = i;
 
 			if ( pHudColor )
 				teamColors.m_HudColor = pHudColor->GetColor();
@@ -437,20 +436,21 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 				Warning( "Invalid HUD color for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor1 )
-				teamColors.m_OverrideColors[0] = pOverrideColor1->GetColor();
+				teamColors.m_OverrideColor1 = pOverrideColor1->GetColor();
 			else
 				Warning( "Invalid override color #1 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor2 )
-				teamColors.m_OverrideColors[1] = pOverrideColor2->GetColor();
+				teamColors.m_OverrideColor2 = pOverrideColor2->GetColor();
 			else
 				Warning( "Invalid override color #2 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor3 )
-				teamColors.m_OverrideColors[2] = pOverrideColor3->GetColor();
+				teamColors.m_OverrideColor3 = pOverrideColor3->GetColor();
 			else
 				Warning( "Invalid override color #3 for team %s.\n", pszTeamName );
 
+			teamColors.m_iTeam = i;
 			m_TeamColors.Insert( i, teamColors );
 
 			DevMsg( 1, "Added color set for team %s.\n", pszTeamName );
@@ -647,9 +647,9 @@ bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors
 		const CBMTeamColors &teamColors = m_TeamColors[iIndex];
 
 		CUtlVector< const Color * > overrideColors;
-		overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
-		overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
-		overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor1 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor2 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor3 );
 
 		for ( int i = 0; i < overrideColors.Count(); i++ )
 		{
@@ -672,8 +672,8 @@ bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors
 
 bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 {
-	KeyValues *pKV = new KeyValues( "TeamColors" );
 	bool bResult = true;
+	KeyValues *pKV = new KeyValues( "TeamColors" );
 
 	if ( pKV->LoadFromFile( filesystem, "cfg/teamplay_colors.txt", "GAME", true ) )
 	{
@@ -709,7 +709,6 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 			KeyValues *pOverrideColor3 = pTeamKV->FindKey( "override_color3" );
 
 			CBMTeamColors teamColors;
-			teamColors.m_iTeam = i;
 
 			if ( pHudColor )
 				teamColors.m_HudColor = pHudColor->GetColor();
@@ -717,20 +716,21 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 				Warning( "Invalid HUD color for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor1 )
-				teamColors.m_OverrideColors[0] = pOverrideColor1->GetColor();
+				teamColors.m_OverrideColor1 = pOverrideColor1->GetColor();
 			else
 				Warning( "Invalid override color #1 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor2 )
-				teamColors.m_OverrideColors[1] = pOverrideColor2->GetColor();
+				teamColors.m_OverrideColor2 = pOverrideColor2->GetColor();
 			else
 				Warning( "Invalid override color #2 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor3 )
-				teamColors.m_OverrideColors[2] = pOverrideColor3->GetColor();
+				teamColors.m_OverrideColor3 = pOverrideColor3->GetColor();
 			else
 				Warning( "Invalid override color #3 for team %s.\n", pszTeamName );
 
+			teamColors.m_iTeam = i;
 			m_TeamColors.Insert( i, teamColors );
 
 			DevMsg( 1, "Added color set for team %s.\n", pszTeamName );
