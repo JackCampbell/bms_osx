@@ -1,0 +1,255 @@
+diff --git a/game/server/bms/item_ammo_box.cpp b/game/server/bms/item_ammo_box.cpp
+index e382878fe..7484205b5 100644
+--- a/game/server/bms/item_ammo_box.cpp
++++ b/game/server/bms/item_ammo_box.cpp
+@@ -5,6 +5,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include <algorithm>
+ #include "item_basepickup.h"
+ #include "ammodef.h"
+ #include "saverestore_utlvector.h"
+@@ -178,10 +179,10 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
+ 
+ 		if ( pPlayer->GiveNamedItem( WeaponIDToClassname( m_weaponList[i] ), 0, -1, -1, HasSpawnFlags( SF_PICKUP_SILENT ) ) )
+ 		{
++			bPickedUp = true;
+ 			// Only the weapon is given here, the box's ammo is handed out below
+ 			pPlayer->RemoveAmmo( pPlayer->GetAmmoCount( iPrimaryAmmo ) - nPrimaryBefore, iPrimaryAmmo );
+ 			pPlayer->RemoveAmmo( pPlayer->GetAmmoCount( nSecondaryBefore ) - nSecondaryBefore, iSecondaryAmmo );
+-			bPickedUp = true;
+ 		}
+ 	}
+ 
+@@ -191,6 +192,7 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
+ 		if ( nCount <= 0 )
+ 			continue;
+ 
++		int nToGive = nCount;
+ 		int nMaxCarry = GetAmmoDef()->MaxCarry( i );
+ 
+ 		int iWeaponID = GetWeaponIDForAmmo( i );
+@@ -199,27 +201,30 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
+ 			int nBefore = pPlayer->GetAmmoCount( i );
+ 			if ( pPlayer->GiveNamedItem( WeaponIDToClassname( iWeaponID ), 0, -1, -1, HasSpawnFlags( SF_PICKUP_SILENT ) ) )
+ 			{
++				bPickedUp = true;
+ 				nCount += nBefore;
++				nToGive = nCount;
+ 				pPlayer->RemoveAmmo( nMaxCarry, i );
+-				bPickedUp = true;
+ 			}
+ 		}
+ 
+-		m_ammoList[i].giveCount = pPlayer->GiveAmmo( MIN( nCount, nMaxCarry ), i, HasSpawnFlags( SF_PICKUP_SILENT ) );
++		m_ammoList[i].giveCount = pPlayer->GiveAmmo( (std::min)( nMaxCarry, nToGive ), i, HasSpawnFlags( SF_PICKUP_SILENT ) );
+ 		if ( m_ammoList[i].giveCount > 0 )
+ 		{
+ 			bPickedUp = true;
+ 		}
+ 	}
+ 
+-	if ( !bPickedUp )
++	if ( bPickedUp )
++	{
++		OnPlayerPickup( pPlayer );
++	}
++	else
+ 	{
+ 		OnPlayerDenied( pPlayer );
+-		return false;
+ 	}
+ 
+-	OnPlayerPickup( pPlayer );
+-	return true;
++	return bPickedUp;
+ }
+ 
+ bool CAmmoBox::KeyValue( const char *szKeyName, const char *szValue )
+diff --git a/game/shared/bms/bm_mp_teamplay_gamerules.cpp b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+index 84761495e..b0aa23b5b 100644
+--- a/game/shared/bms/bm_mp_teamplay_gamerules.cpp
++++ b/game/shared/bms/bm_mp_teamplay_gamerules.cpp
+@@ -5,6 +5,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include <algorithm>
+ #ifndef CLIENT_DLL
+ #include "bm_mp_teamplay_gamerules.h"
+ #include "bms_player.h"
+@@ -66,7 +67,7 @@ void CBM_MP_Teamplay_GameRulesProxy::Activate( void )
+ int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
+ {
+ 	CTeam *pHighest = GetGlobalTeam( TEAM_MARINES );
+-	for ( int i = TEAM_MARINES; i <= TEAM_SCIENTISTS; i++ )
++	for ( int i = TEAM_MARINES; i < 4; i++ )
+ 	{
+ 		CTeam *pTeam = GetGlobalTeam( i );
+ 		if ( pTeam->GetScore() > pHighest->GetScore() )
+@@ -75,7 +76,10 @@ int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
+ 		}
+ 	}
+ 
+-	return pHighest->GetTeamNumber();
++	if ( pHighest )
++		return pHighest->GetTeamNumber();
++
++	return -1;
+ }
+ 
+ int CBM_MP_Teamplay_GameRules::GetTeamWithFewestPlayers( void ) const
+@@ -499,22 +503,26 @@ void CBM_MP_Teamplay_GameRules::LevelShutdownPostEntity( void )
+ 
+ int CBM_MP_Teamplay_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint )
+ {
+-	if ( !pEntity )
+-		return -1;
+-
+-	if ( pEntity->ClassMatches( "info_player_scientist" ) )
++	int iTeam = -1;
++	if ( pEntity )
+ 	{
+-		bIsSpawnpoint = true;
+-		return TEAM_SCIENTISTS;
+-	}
+-
+-	if ( pEntity->ClassMatches( "info_player_marine" ) )
+-	{
+-		bIsSpawnpoint = true;
+-		return TEAM_MARINES;
++		if ( pEntity->ClassMatches( "info_player_scientist" ) )
++		{
++			iTeam = TEAM_SCIENTISTS;
++			bIsSpawnpoint = true;
++		}
++		else if ( pEntity->ClassMatches( "info_player_marine" ) )
++		{
++			iTeam = TEAM_MARINES;
++			bIsSpawnpoint = true;
++		}
++		else
++		{
++			iTeam = BaseClass::IsEntityASpawnpoint( pEntity, bIsSpawnpoint );
++		}
+ 	}
+ 
+-	return BaseClass::IsEntityASpawnpoint( pEntity, bIsSpawnpoint );
++	return iTeam;
+ }
+ 
+ const char *CBM_MP_Teamplay_GameRules::GetOverrideCharacter( const char *pszCharacter, int iTeam ) const
+@@ -567,11 +575,11 @@ void CBM_MP_Teamplay_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeD
+ 	if ( pScorer )
+ 	{
+ 		int iPoints = IPointsForKill( pScorer, pVictim );
+-		iPoints = MAX( 0, iPoints );
++		int iMin = 0;
+ 		CTeam *pTeam = pScorer->GetTeam();
+ 		if ( pTeam )
+ 		{
+-			pTeam->AddScore( iPoints );
++			pTeam->AddScore( (std::max)( iMin, iPoints ) );
+ 		}
+ 	}
+ 
+diff --git a/game/shared/bms/bms_shareddefs.cpp b/game/shared/bms/bms_shareddefs.cpp
+index f2bc23dfd..a8a1b5613 100644
+--- a/game/shared/bms/bms_shareddefs.cpp
++++ b/game/shared/bms/bms_shareddefs.cpp
+@@ -484,43 +484,44 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
+ 
+ 	if ( !pFollow )
+ 	{
+-		if ( pEntity->IsFollowingEntity() )
+-			pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
+-	}
+-
+-	if ( !pFollow )
+-		return false;
+-
++		if ( !pEntity->IsFollowingEntity() )
++			return false;
+ 
+-	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
+-	CStudioHdr *pHdr = pEntity->GetModelPtr();
++		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
++	}
+ 
+-	for ( int i = 0; i < pFollowHdr->numbones(); i++ )
++	if ( pFollow )
+ 	{
+-		int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
+-		if ( iBone == -1 )
+-			continue;
++		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
++		CStudioHdr *pHdr = pEntity->GetModelPtr();
++
++		for ( int i = 0; i < pFollowHdr->numbones(); i++ )
++		{
++			int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
++			if ( iBone == -1 )
++				continue;
+ 
+-		matrix3x4_t followBones[MAXSTUDIOBONES];
++			matrix3x4_t followBones[MAXSTUDIOBONES];
+ #ifdef CLIENT_DLL
+-		pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
++			pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
+ #else
+ #line 493
+-		pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
++			pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+ #endif
+ #line 494
+ 
+-		matrix3x4_t boneLocal, boneLocalInv, boneWorld;
+-		SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
+-		MatrixInvert( boneLocal, boneLocalInv );
+-		ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
++			matrix3x4_t boneLocal, boneLocalInv, boneWorld;
++			SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
++			MatrixInvert( boneLocal, boneLocalInv );
++			ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
+ 
+-		if ( pAngles )
+-			MatrixAngles( boneWorld, *pAngles );
+-		if ( pOrigin )
+-			MatrixGetColumn( boneWorld, 3, *pOrigin );
++			if ( pAngles )
++				MatrixAngles( boneWorld, *pAngles );
++			if ( pOrigin )
++				MatrixGetColumn( boneWorld, 3, *pOrigin );
+ 
+-		return true;
++			return true;
++		}
+ 	}
+ 
+ 	return false;
+diff --git a/game/shared/bms/weapon_frag.h b/game/shared/bms/weapon_frag.h
+index 79b0e0b5f..af236f220 100644
+--- a/game/shared/bms/weapon_frag.h
++++ b/game/shared/bms/weapon_frag.h
+@@ -355,6 +355,20 @@ public:
+ 	float			GetFuseTime( void ) const;
+ 
+ #ifndef CLIENT_DLL
++	void			DropLiveGrenade( CBaseCombatCharacter *pOwner )
++	{
++		Vector vecVelocity( 0, 0, 0 );
++		Vector vecAngVelocity( 0, 0, 0 );
++		CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
++		if ( pGrenade )
++		{
++			float flFuse = GetFuseTime();
++			float flTime = flFuse - ( gpGlobals->curtime - m_flPrimeTime );
++			m_flFuseTime = ( flTime < 0.0f ) ? 0.0f : flTime;
++			pGrenade->SetDetonateTimer( m_flFuseTime );
++		}
++	}
++
+ 	friend class CBlackMesaPlayer;
+ #endif
+ 
