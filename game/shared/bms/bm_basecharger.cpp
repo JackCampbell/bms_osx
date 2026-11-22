@@ -243,13 +243,13 @@ void CBaseCharger::InputFill( inputdata_t &inputdata )
 		flCharge *= 0.01f;
 	}
 
-	m_flCharge = MAX( clamp( flCur, flCharge, 1.0f ), 0.0f );
+	m_flCharge = MAX( 0.0f, clamp( flCur, flCharge, 1.0f ) );
 
 	if ( !m_bOn && HasCharge() )
 	{
 		TurnOn();
 	}
-	else if ( m_bOn && !HasCharge() )
+	else if ( m_bOn == true && !HasCharge() )
 	{
 		TurnOff();
 	}

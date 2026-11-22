@@ -995,7 +995,7 @@ void CBM_MP_GameRules::CreateDefaultTeams( void )
 {
 	DevMsg( 1, "Creating default teams.\n" );
 
-	for ( int i = 0; i < ARRAYSIZE( g_szDefaultDeathmatchTeamNames ); i++ )
+	for ( int i = 0; i < (int)ARRAYSIZE( g_szDefaultDeathmatchTeamNames ); i++ )
 	{
 		CTeam *pTeam = static_cast< CTeam * >( CreateEntityByName( "team_manager" ) );
 		pTeam->Init( g_szDefaultDeathmatchTeamNames[i], GetNumberOfTeams() );
