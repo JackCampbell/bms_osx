@@ -173,14 +173,14 @@ struct LightingValue_t
 	{
 		if ( g_bDirectSunlightIsForAdditiveMode )
 		{
-			VectorAdd( m_vecLighting, ( vecColor * ( flSunAmount > 0.0f ? 0.0f : 1.0f ) ) * flAmount, m_vecLighting );
-			VectorAdd( m_vecLighting2, ( vecColor * ( flSunAmount > 0.0f ? 1.0f : 0.0f ) ) * flAmount, m_vecLighting2 );
+			VectorMA( m_vecLighting, flAmount, vecColor * ( flSunAmount > 0.0f ? 0.0f : 1.0f ), m_vecLighting );
+			VectorMA( m_vecLighting2, flAmount, vecColor * ( flSunAmount > 0.0f ? 1.0f : 0.0f ), m_vecLighting2 );
 		}
 		else
 		{
 			VectorMA( m_vecLighting, flAmount, vecColor, m_vecLighting );
 		}
-		VectorAdd( m_vecLighting3, ( vecColor * flAmbientScale ) * flAmount, m_vecLighting3 );
+		VectorMA( m_vecLighting3, flAmount, vecColor * flAmbientScale, m_vecLighting3 );
 		m_flDirectSunAmount += flSunAmount;
 		Assert( this->IsValid() );
 	}
@@ -330,16 +330,25 @@ extern bool g_bXAO;
 extern int g_nXAORayCount;
 extern float g_flXAORayLength;
 extern float g_flXAOHardness;
+extern float smoothing_angle;
+extern CUtlBlockVector<FourVectors> g_XAORayDirs;
+extern CUtlBlockVector<fltx4> g_XAOWeights[4];
+void InitSphericalSamples();
+void InitXAO();
+void BuildTangentBasis4( const FourVectors &normal, FourVectors *pTangent, FourVectors *pBinormal );
+void NormalizeBumpXAO( const float *pFlat, float *pBump0, float *pBump1, float *pBump2 );
 extern bool g_bCascadeShadows;
 extern bool g_bRealSkyLight;
 extern float g_flRealSkyLightScale;
 extern int g_nRealSkyWidth;
 extern int g_nRealSkyHeight;
-extern Vector *g_pRealSkyData;
+extern CUtlVector<Vector> g_RealSkyLightPixels;
+bool LoadRealSkyLight( const char *pSkyName );
 Vector2D CubeDirToFaceUV( const Vector &dir, int *pFace );
 Vector BilinearSampleFace( const Vector *pPixels, int w, int h, Vector2D uv );
 Vector SampleRealSkyLight( const Vector &dir );
 FourVectors SampleRealSkyLightSSE( const FourVectors &dirs );
+directlight_t *FindAmbientSkyLight();
 extern bool g_bDirectSunlightIsForAdditiveMode;
 extern bool g_bDisablePropIgnoreNormals;
 extern bool g_bDisablePropNoShadow;
@@ -403,6 +412,7 @@ extern float	g_flMaxDispSampleSize;
 extern float	g_SunAngularExtent;
 
 extern char		source[MAX_PATH];
+extern char		level_name[MAX_PATH];
 
 // Used by incremental lighting to trivial-reject faces.
 // There is a bit in here for each face telling whether or not any of the

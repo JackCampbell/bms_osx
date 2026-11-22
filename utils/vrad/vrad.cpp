@@ -139,9 +139,9 @@ float       g_flXAORayLength = 64.0f;
 float       g_flXAOHardness = 1.5f;
 bool        g_bRealSkyLight = false;
 float       g_flRealSkyLightScale = 1.0f;
-int         g_nRealSkyWidth = 0;
-int         g_nRealSkyHeight = 0;
-Vector     *g_pRealSkyData = NULL;
+int         g_nRealSkyWidth = 16;
+int         g_nRealSkyHeight = 16;
+CUtlVector<Vector> g_RealSkyLightPixels;
 bool        g_bDisablePropIgnoreNormals = false;
 bool        g_bDisablePropNoShadow = false;
 bool        g_bDisablePropNoSelfShadowing = false;
@@ -2106,6 +2106,11 @@ bool RadWorld_Go()
 		StaticDispMgr()->InsertSamplesDataIntoHashTable();
 		StaticDispMgr()->InsertPatchSampleDataIntoHashTable();
 		StaticDispMgr()->EndTimer();
+
+		if ( g_bXAO )
+		{
+			InitXAO();
+		}
 
 		// blend bounced light into direct light and save
 		VMPI_SetCurrentStage( "FinalLightFace" );

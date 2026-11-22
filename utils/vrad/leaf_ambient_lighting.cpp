@@ -16,6 +16,7 @@
 #include "messbuf.h"
 #include "vmpi.h"
 #include "vmpi_distribute_work.h"
+#include "UtlBuffer.h"
 
 static TableVector g_BoxDirections[6] = 
 {
@@ -516,7 +517,11 @@ static byte Fixed8Fraction( float t, float tMin, float tMax )
 	if ( tMax <= tMin )
 		return 0;
 
-	float frac = RemapValClamped( t, tMin, tMax, 0.0f, 255.0f );
+	float frac;
+	if ( tMin == tMax )
+		frac = t >= tMax ? 255.0f : 0.0f;
+	else
+		frac = clamp<float>( ( t - tMin ) / ( tMax - tMin ), 0.0f, 1.0f ) * 255.0f;
 	return byte(frac+0.5f);
 }
 
@@ -703,6 +708,59 @@ void ComputePerLeafAmbientLighting()
 			g_pLeafAmbientIndex->Element(i).firstAmbientSample = refLeaf;
 		}
 	}
+
+	directlight_t *pSkyLight = FindAmbientSkyLight();
+	Vector skyAmbientCube[6];
+	for ( int i = 0; i < 6; i++ )
+	{
+		skyAmbientCube[i].Init();
+	}
+	if ( pSkyLight )
+	{
+		if ( !g_bRealSkyLight )
+		{
+			for ( int i = 0; i < 6; i++ )
+			{
+				skyAmbientCube[i] = pSkyLight->light.intensity * ( 1.0f / 255.0f );
+			}
+		}
+		else
+		{
+			int nCopy = g_SphericalSamples.Count();
+			if ( nCopy > 5460 )
+				nCopy = 5460;
+			Vector samples[5460];
+			memset( samples, 0, sizeof( samples ) );
+			memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
+
+			Vector skyColors[5460];
+			for ( int i = 0; i < 5460; i++ )
+			{
+				float lum = pSkyLight->light.intensity.x * 0.2125f + pSkyLight->light.intensity.y * 0.7154f + pSkyLight->light.intensity.z * 0.0721f;
+				skyColors[i] = ( lum * SampleRealSkyLight( samples[i] ) ) * ( 1.0f / 255.0f );
+			}
+
+			for ( int j = 0; j < 6; j++ )
+			{
+				float t = 1.0f / 16384.0f;
+				for ( int i = 0; i < 5460; i++ )
+				{
+					float c = max( 0.0f, DotProduct( samples[i], g_BoxDirections[j] ) );
+					t += c;
+					skyAmbientCube[j] += skyColors[i] * c;
+				}
+				skyAmbientCube[j] *= 1.0f / t;
+			}
+		}
+	}
+
+	{
+		CUtlBuffer buf;
+		buf.EnsureCapacity( sizeof( skyAmbientCube ) );
+		Q_memcpy( buf.Base(), skyAmbientCube, sizeof( skyAmbientCube ) );
+		AddBufferToPak( GetPakFile(), "world.saf", buf.Base(), sizeof( skyAmbientCube ), false );
+	}
+
 	Msg("done\n");
 }
 

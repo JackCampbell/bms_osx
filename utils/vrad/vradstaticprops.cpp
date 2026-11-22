@@ -390,6 +390,9 @@ bool IsStaticProp( studiohdr_t* pHdr )
 //-----------------------------------------------------------------------------
 static bool LoadFile( char const* pFileName, CUtlBuffer& buf )
 {
+	if ( ReadFileFromPak( GetPakFile(), pFileName, false, buf ) )
+		return true;
+
 	if ( !g_pFullFileSystem )
 		return false;
 
@@ -655,9 +658,11 @@ public:
 		Q_strncat( szPath, pName, sizeof( szPath ), COPY_ALL_CHARACTERS );
 		Q_strncat( szPath, ".vtf", sizeof( szPath ), COPY_ALL_CHARACTERS );
 		Q_FixSlashes( szPath, CORRECT_PATH_SEPARATOR );
+		char szFixedPath[MAX_PATH];
+		V_FixupPathName( szFixedPath, sizeof( szFixedPath ), szPath );
 
 		CUtlBuffer buf;
-		if ( !LoadFileIntoBuffer( buf, szPath ) )
+		if ( !LoadFileIntoBuffer( buf, szFixedPath ) )
 			return NULL;
 		IVTFTexture *pTex = CreateVTFTexture();
 		if (!pTex->Unserialize( buf ))
@@ -665,20 +670,22 @@ public:
 		unsigned char *pSrcImage = pTex->ImageData( 0, 0, 0, 0, 0, 0 );
 		int iWidth = pTex->Width();
 		int iHeight = pTex->Height();
-		Msg("Loaded alpha texture: %s [%dx%d]\n", szPath, iWidth, iHeight );
 		ImageFormat dstFormat = IMAGE_FORMAT_RGBA8888;
 		ImageFormat srcFormat = pTex->Format();
 		*pClampU = (pTex->Flags() & TEXTUREFLAGS_CLAMPS) ? true : false;
 		*pClampV = (pTex->Flags() & TEXTUREFLAGS_CLAMPT) ? true : false;
 		unsigned char *pDstImage = new unsigned char[ImageLoader::GetMemRequired( iWidth, iHeight, 1, dstFormat, false )];
+		Msg("Loaded alpha texture: %s [%dx%d]\n", szFixedPath, iWidth, iHeight );
 
 		if( !ImageLoader::ConvertImageFormat( pSrcImage, srcFormat, 
 			pDstImage, dstFormat, iWidth, iHeight, 0, 0 ) )
 		{
+			DestroyVTFTexture( pTex );
 			delete[] pDstImage;
 			return NULL;
 		}
 
+		DestroyVTFTexture( pTex );
 		*pWidth = iWidth;
 		*pHeight = iHeight;
 		return pDstImage;
@@ -1183,6 +1190,15 @@ bool PositionInSolid( Vector &position )
 //-----------------------------------------------------------------------------
 // Trace from a vertex to each direct light source, accumulating its contribution.
 //-----------------------------------------------------------------------------
+void NormalizeBumpXAO( const float *pFlat, float *pBump0, float *pBump1, float *pBump2 )
+{
+	float avg = ( *pBump0 + *pBump1 + *pBump2 ) * ( 1.0f / 3.0f );
+	float scale = ( avg != 0.0f ) ? ( *pFlat / avg ) : 1.0f;
+	*pBump0 *= scale;
+	*pBump1 *= scale;
+	*pBump2 *= scale;
+}
+
 void ComputeDirectLightingAtPoint( Vector &position, Vector &normal, Vector &outColor, int iThread,
 								   int static_prop_id_to_skip=-1, int nLFlags = 0)
 {
@@ -1640,11 +1656,11 @@ void CVradStaticPropMgr::SerializeLighting( bool bRGBE )
 					{
 						pVertexData += 4;
 						Vector4D *pColors = m_StaticProps[i].m_MeshData[n].m_VertexColors.Base();
-						Vector sunVec = Vector(
-							max( 0.0f, pColors[k - 2].w ),
-							max( 0.0f, pColors[k - 1].w ),
-							max( 0.0f, pColors[k].w )
-						) * 255.0f;
+						Vector sunVec(
+							max( 0.0f, pColors[k - 2].w ) * 255.0f,
+							max( 0.0f, pColors[k - 1].w ) * 255.0f,
+							max( 0.0f, pColors[k].w ) * 255.0f
+						);
 						ColorRGBExp32 sunRGBE;
 						VectorToColorRGBExp32( sunVec, sunRGBE );
 						pVertexData[0] = sunRGBE.b;
@@ -1947,7 +1963,7 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 		if ( !pStudioHdr || !pVtxHdr )
 		{
 			// must have model and its verts for decoding triangles
-			printf( "Can't get studio header (%p) and vertex data (%p) for %s\n", pStudioHdr, pVtxHdr, pStudioHdr ? pStudioHdr->pszName() : "***unknown***" );
+			printf( "Can't get studio header (%p) and vertex data (%p) for %s\n", pStudioHdr, pVtxHdr, pStudioHdr ? pStudioHdr->name : "***unknown***" );
 			continue;
 		}
 		// only init the triangle table the first time

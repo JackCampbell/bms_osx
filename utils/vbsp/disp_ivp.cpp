@@ -212,21 +212,24 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 				{
 					if ( flBlend3 > DISP_MULTIBLEND_PROP_THRESHOLD && flBlend3 >= flBlend2 && flBlend3 >= flBlend1 )
 					{
-						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop4" );
+						const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
+						int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop4" );
 						if ( prop != -1 )
 							mat = prop;
 						Msg( "Picked prop4\n" );
 					}
 					else if ( flBlend2 > DISP_MULTIBLEND_PROP_THRESHOLD && flBlend2 >= flBlend1 )
 					{
-						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop3" );
+						const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
+						int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop3" );
 						if ( prop != -1 )
 							mat = prop;
 						Msg( "Picked prop3\n" );
 					}
 					else if ( flBlend1 > DISP_MULTIBLEND_PROP_THRESHOLD )
 					{
-						int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop2" );
+						const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
+						int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop2" );
 						if ( prop != -1 )
 							mat = prop;
 						Msg( "Picked prop2\n" );
@@ -234,7 +237,8 @@ void Disp_AddCollisionModels( CUtlVector<CPhysCollisionEntry *> &collisionList, 
 				}
 				else if ( flBlend1 > 382.5f )
 				{
-					int prop = GetSurfaceProperties2( matID, TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID ), "surfaceprop2" );
+					const char *pMaterialName = TexDataStringTable_GetString( GetTexData( texdata )->nameStringTableID );
+					int prop = GetSurfaceProperties2( matID, pMaterialName, "surfaceprop2" );
 					if ( prop != -1 )
 						mat = prop;
 				}

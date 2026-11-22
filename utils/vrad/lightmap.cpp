@@ -1492,6 +1492,29 @@ static char *ValueForKeyWithDefault (entity_t *ent, char *key, char *default_val
 	return default_value;
 }
 
+static bool SkyBoxExists( const char *pSkyName )
+{
+	IFileSystem *pFileSystem = g_pFullFileSystem;
+	bool bExists = true;
+	for ( unsigned int i = 0; i < 6; i++ )
+	{
+		char szPath[512];
+		Q_strncpy( szPath, "materials/skybox/", sizeof( szPath ) );
+		Q_strncat( szPath, pSkyName, sizeof( szPath ), COPY_ALL_CHARACTERS );
+		switch ( i )
+		{
+		case 0: Q_strncat( szPath, "up.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 1: Q_strncat( szPath, "dn.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 2: Q_strncat( szPath, "rt.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 3: Q_strncat( szPath, "lf.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 4: Q_strncat( szPath, "ft.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 5: Q_strncat( szPath, "bk.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		}
+		bExists = bExists && pFileSystem->FileExists( szPath, "GAME" );
+	}
+	return bExists;
+}
+
 static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 {
 	Vector dest;
@@ -1500,15 +1523,17 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 
 	ParseLightGeneric( e, dl );
 
-	char *angle_str=ValueForKeyWithDefault( e, "SunSpreadAngle" );
-	if (angle_str)
-	{
-		g_SunAngularExtent=atof(angle_str);
-		g_SunAngularExtent=sin((M_PI/180.0)*g_SunAngularExtent);
-		printf("sun extent from map=%f\n",g_SunAngularExtent);
-	}
 	if ( !gSkyLight )
 	{
+		char *angle_str=ValueForKeyWithDefault( e, "SunSpreadAngle" );
+		if (angle_str)
+		{
+			g_SunAngularExtent=atof(angle_str);
+			g_SunAngularExtent=sin((M_PI/180.0)*g_SunAngularExtent);
+			dl->m_flSunSpreadAngle = g_SunAngularExtent;
+			printf("sun extent from map=%f\n",g_SunAngularExtent);
+		}
+
 		// Sky light.
 		gSkyLight = dl;
 		dl->light.type = emit_skylight;
@@ -1532,11 +1557,39 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 		}
 		
 		directlight_t *pLights[2] = { gSkyLight, gAmbient };
+		gSkyLight->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+		gAmbient->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
 		BuildVisForLightEnvironment( 2, pLights );
  
 		// Add sky and sky ambient lights to the list.
 		AddDLightToActiveList( gSkyLight );
 		AddDLightToActiveList( gAmbient );
+
+		if ( g_bRealSkyLight )
+		{
+			const char *pSkyName = ValueForKeyWithDefault( &entities[0], "skyname", "sky_day01_01" );
+			char szUnique[512];
+			Q_strncpy( szUnique, "vrad/unique/", sizeof( szUnique ) );
+			Q_strncat( szUnique, level_name, sizeof( szUnique ), COPY_ALL_CHARACTERS );
+			char szShared[512];
+			Q_strncpy( szShared, "vrad/shared/", sizeof( szShared ) );
+			Q_strncat( szShared, pSkyName, sizeof( szShared ), COPY_ALL_CHARACTERS );
+			if ( SkyBoxExists( szUnique ) )
+			{
+				Msg( "\nSkybox Name [Per-Level Substitute]: %s\n", szUnique );
+				g_bRealSkyLight = LoadRealSkyLight( szUnique );
+			}
+			else if ( SkyBoxExists( szShared ) )
+			{
+				Msg( "\nSkybox Name [Per-Skybox Substitute]: %s\n", szShared );
+				g_bRealSkyLight = LoadRealSkyLight( szShared );
+			}
+			else
+			{
+				Msg( "\nSkybox Name: %s\n", pSkyName );
+				g_bRealSkyLight = LoadRealSkyLight( pSkyName );
+			}
+		}
 	}
 }
 
@@ -1714,7 +1767,7 @@ void ExportDirectLightsToWorldLights()
 
 #define CONSTANT_DOT (.7/2)
 
-#define NSAMPLES_SUN_AREA_LIGHT 30							// number of samples to take for an
+#define NSAMPLES_SUN_AREA_LIGHT 300							// number of samples to take for an
                                                             // non-point sun light
 
 static bool g_bLegacyLighting = false;
@@ -1839,9 +1892,7 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 	{
 		ambient_intensity[i] = Four_Zeros;
 		possibleHitCount[i] = Four_Zeros;
-		out.m_vRealSkyColor[i].x = Four_Zeros;
-		out.m_vRealSkyColor[i].y = Four_Zeros;
-		out.m_vRealSkyColor[i].z = Four_Zeros;
+		out.m_vRealSkyColor[i].LoadAndSwizzle( vec3_origin, vec3_origin, vec3_origin, vec3_origin );
 	}
 
 	int nCopy = g_SphericalSamples.Count();
@@ -1856,9 +1907,7 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 		nsky_samples /= 4;
 	else
 	{
-		nsky_samples = (int)( nsky_samples * g_flSkySampleScale );
-		if ( nsky_samples > 5460 )
-			nsky_samples = 5460;
+		nsky_samples = min( (int)( nsky_samples * g_flSkySampleScale ), 5460 );
 	}
 
 	for (int j = 0; j < nsky_samples; j++)
