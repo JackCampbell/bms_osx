@@ -24,6 +24,7 @@
 #include "bms_shareddefs.h"
 #include "bms_basedetenator.h"
 #include "vstdlib/random.h"
+#include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -107,6 +108,9 @@ public:
 	virtual Vector GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual CAI_Motor *CreateMotor();
 	virtual void RunAI();
+#ifdef _MSC_VER
+	void UpdateMiniguns();
+#endif
 	virtual int SelectSchedule();
 	virtual void StartTask( const Task_t *pTask );
 	virtual void RunTask( const Task_t *pTask );
@@ -816,8 +820,13 @@ void CNPC_Abrams::AimMiniTurret2()
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+void CNPC_Abrams::UpdateMiniguns()
+#else
 void CNPC_Abrams::RunAI()
+#endif
 {
+#ifndef _MSC_VER
 	if ( m_pEngineSP )
 	{
 		const Vector &vecVel = GetAbsVelocity();
@@ -826,6 +835,7 @@ void CNPC_Abrams::RunAI()
 		float flS2 = GetIdealSpeed();
 		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, fpmax( flVelSqr / ( flS1 * flS2 ), 0.5f ), 0 );
 	}
+#endif
 
 	if ( m_bEnableMiniguns && IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
 	{
@@ -838,8 +848,10 @@ void CNPC_Abrams::RunAI()
 		}
 		else if ( gpGlobals->curtime - GetEnemyLastTimeSeen() > 1.0f )
 		{
+#ifndef _MSC_VER
 			m_BoneFollowerManager.UpdateBoneFollowers( this );
 			BaseClass::RunAI();
+#endif
 			return;
 		}
 
@@ -860,6 +872,23 @@ void CNPC_Abrams::RunAI()
 			SetEnemy( pEnemy );
 		}
 	}
+#ifdef _MSC_VER
+}
+
+void CNPC_Abrams::RunAI()
+{
+	if ( m_pEngineSP )
+	{
+		const Vector &vecVel = GetAbsVelocity();
+		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
+		float flS1 = GetIdealSpeed();
+		float flS2 = GetIdealSpeed();
+		float flVol = std::max( 0.5f, flVelSqr / ( flS1 * flS2 ) );
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, flVol, 0 );
+	}
+
+	UpdateMiniguns();
+#endif
 
 	m_BoneFollowerManager.UpdateBoneFollowers( this );
 

@@ -75,11 +75,10 @@ void CAI_BaseHelicopter::InputActivate( inputdata_t &inputdata )
 
 bool CAI_BaseHelicopter::PathTrackForceAngles()
 {
-	CPathTrack *pTarget = GetDestPathTarget();
-	if ( !pTarget )
-		return false;
+	if ( GetDestPathTarget() )
+		return GetDestPathTarget()->HasSpawnFlags( SF_PATH_FORCE_ANGLES );
 
-	return pTarget->HasSpawnFlags( SF_PATH_FORCE_ANGLES );
+	return false;
 }
 
 bool CAI_BaseHelicopter::GetTrackPatherTarget( Vector *pPos )

@@ -486,6 +486,12 @@ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
 
 int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
 {
+#ifdef _MSC_VER
+	if ( !( a1 > sk_bullsquid_bite_range.GetFloat() ) && !( a0 < 0.3 ) )
+		return COND_CAN_MELEE_ATTACK2;
+
+	return COND_NONE;
+#else
 	if ( a1 > sk_bullsquid_bite_range.GetFloat() )
 		return COND_NONE;
 
@@ -493,6 +499,7 @@ int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK2;
+#endif
 }
 
 float CNPC_Bullsquid::InnateRange1MinRange()

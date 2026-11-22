@@ -215,8 +215,7 @@ IMotionEvent::simresult_e CAttackComponentPsychokinesis::Simulate( IPhysicsMotio
 	{
 		CPsychokinesisObjectController &controller = m_PsychokinesisObjectControllersList[iController];
 		float flMass = pObject->GetMass();
-		Vector vecForce = controller.ComputeForceVector();
-		Vector vecImpulse = vecForce * 1.125f * flMass;
+		Vector vecImpulse = flMass * controller.ComputeForceVector() * 1.125f;
 
 		Vector vecMassCenter;
 		pObject->LocalToWorld( &vecMassCenter, pObject->GetMassCenterLocalSpace() );
@@ -413,26 +412,25 @@ void CAttackComponentPsychokinesis::LaunchSelectedObjects( const PsychokinesisAt
 		CBaseEntity *pObject = m_SelectedPsychokinesisObjectsList[i];
 
 		PsychokinesisObjectControllerConfiguration controllerConfig;
-		controllerConfig.m_flDelayTime = std::max( 0.0625f, config.m_flDelayTime + config.m_flDelayTimeIncrement * i );
-		controllerConfig.m_flLiftTime = std::max( 0.0625f, config.m_flLiftTime );
+		controllerConfig.m_flDelayTime = Max( 0.0625f, config.m_flDelayTime + i * config.m_flDelayTimeIncrement );
+		controllerConfig.m_flLiftTime = Max( 0.0625f, config.m_flLiftTime );
 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
-		controllerConfig.m_flHoldTime = std::max( 0.0625f, config.m_flHoldTime + config.m_flHoldTimeIncrement * i );
-		controllerConfig.m_flLaunchTime = std::max( 0.0625f, config.m_flLaunchTime );
+		controllerConfig.m_flHoldTime = Max( 0.0625f, config.m_flHoldTime + i * config.m_flHoldTimeIncrement );
+		controllerConfig.m_flLaunchTime = Max( 0.0625f, config.m_flLaunchTime );
 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
+		controllerConfig.m_pPsychokinesisObject = pObject;
 
 		m_SelectedPsychokinesisObjectsList.Remove( i );
 		m_LaunchedPsychokinesisObjectsList.AddToTail( pObject );
 
-		controllerConfig.m_pPsychokinesisObject = pObject;
 		controllerConfig.m_pLaunchTargetEntity = config.m_pLaunchTargetEntity;
 		controllerConfig.m_pParentCombatCharacter = GetParentCombatCharacter();
 		controllerConfig.m_bShouldSummonObject = false;
 		controllerConfig.m_strSummonedObjectModelName = NULL_STRING;
 		controllerConfig.m_vecSummonedObjectPosition.Init();
-		controllerConfig.m_angSummonedObjectRotation.Init();
 		controllerConfig.m_pPossiblePsychokinesisEventListener = config.m_pPossiblePsychokinesisEventListener;
 
 		CPsychokinesisObjectController controller;

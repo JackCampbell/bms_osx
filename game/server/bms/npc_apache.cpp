@@ -126,6 +126,10 @@ public:
 	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
 	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
 	void AttemptToFire9mm();
+#ifndef _MSC_VER
+	inline
+#endif
+	void PlayDangerCrashSound();
 
 private:
 	int	m_iAttachmentRocketPodLeft;	// 0xfb4
@@ -313,6 +317,20 @@ float CNPC_Apache::GetAutoAimRadius()
 	return 128.0f;
 }
 
+#ifndef _MSC_VER
+inline
+#endif
+void CNPC_Apache::PlayDangerCrashSound()
+{
+	if ( !m_pDangerCrashSound )
+	{
+		CPASAttenuationFilter filter( this, 0.8f );
+		CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+		m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+		controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+	}
+}
+
 void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
 {
 	if ( m_pGunFiringSound )
@@ -321,13 +339,7 @@ void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
 		m_pGunFiringSound = NULL;
 	}
 
-	if ( !m_pDangerCrashSound )
-	{
-		CPASAttenuationFilter filter( this, 0.8f );
-		CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
-		m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
-		controller.Play( m_pDangerCrashSound, 1.0f, 100 );
-	}
+	PlayDangerCrashSound();
 
 	UTIL_Remove( m_hRocketWarningLight[0] );
 	UTIL_Remove( m_hRocketWarningLight[1] );
@@ -455,13 +467,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 				if ( m_nBossStage == nMaxStage )
 				{
-					if ( !m_pDangerCrashSound )
-					{
-						CPASAttenuationFilter filter( this, 0.8f );
-						CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
-						m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
-						controller.Play( m_pDangerCrashSound, 1.0f, 100 );
-					}
+					PlayDangerCrashSound();
 
 					m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
 				}
@@ -470,13 +476,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 			{
 				m_iHealth = sk_apache_health.GetFloat();
 
-				if ( !m_pDangerCrashSound )
-				{
-					CPASAttenuationFilter filter( this, 0.8f );
-					CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
-					m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
-					controller.Play( m_pDangerCrashSound, 1.0f, 100 );
-				}
+				PlayDangerCrashSound();
 
 				m_nRemainingBursts = 0;
 				m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
@@ -1234,24 +1234,18 @@ void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
 	{
 		m_iDamageLevel = 2;
 
-		if ( !m_pDangerCrashSound )
-		{
-			CPASAttenuationFilter filter( this, 0.8f );
-			CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
-			m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
-			controller.Play( m_pDangerCrashSound, 1.0f, 100 );
-		}
+		PlayDangerCrashSound();
 	}
 	else
 	{
 		m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
 	}
 
-	if ( m_iDamageLevel > 0 )
+	if ( m_iDamageLevel >= 1 )
 	{
 		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
 
-		if ( m_iDamageLevel > 1 )
+		if ( m_iDamageLevel >= 2 )
 		{
 			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
 		}

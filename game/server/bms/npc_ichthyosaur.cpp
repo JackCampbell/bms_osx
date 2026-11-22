@@ -292,19 +292,16 @@ float CNPC_Ichthyosaur::GetGroundDistance()
 
 void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )
 {
-	float flSpeed;
 	if ( !CanMeleeAttack() )
 	{
 		SetSpeed( GetMaxSpeed() );
-		flSpeed = GetSpeed();
+		VectorScale( m_vecIdealDirection, GetSpeed(), vecAccel );
+		vecAccel -= GetAbsVelocity();
 	}
 	else
 	{
-		flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
+		BaseClass::ComputeIdealAcceleration( vecAccel );
 	}
-
-	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
-	vecAccel -= GetAbsVelocity();
 }
 
 void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )

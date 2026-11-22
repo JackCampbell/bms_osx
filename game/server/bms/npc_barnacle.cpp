@@ -2419,8 +2419,7 @@ void CBarnacleTongueTip::VPhysicsUpdate( IPhysicsObject *pPhysics )
 
 	if ( m_hBarnacle.Get() )
 	{
-		variant_t emptyVariant;
-		m_hBarnacle->AcceptInput( "TongueTipUpdated", this, this, emptyVariant, 0 );
+		m_hBarnacle->AcceptInput( "TongueTipUpdated", this, this, variant_t(), 0 );
 	}
 }
 

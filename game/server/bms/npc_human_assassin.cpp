@@ -925,6 +925,12 @@ void CNPC_Human_Assassin::OnUpdateShotRegulator()
 
 int CNPC_Human_Assassin::MeleeAttack1Conditions( float flDot, float flDist )
 {
+#ifdef _MSC_VER
+	if ( !( flDist > sk_human_assassin_melee_range.GetFloat() ) && !( flDot < 0.7 ) )
+		return COND_CAN_MELEE_ATTACK1;
+
+	return COND_NONE;
+#else
 	if ( flDist > sk_human_assassin_melee_range.GetFloat() )
 		return COND_NONE;
 
@@ -932,6 +938,7 @@ int CNPC_Human_Assassin::MeleeAttack1Conditions( float flDot, float flDist )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK1;
+#endif
 }
 
 bool CNPC_Human_Assassin::CreateBehaviors()
