@@ -87,12 +87,9 @@ public:
 			return m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
 		case 4:
 			return m_pFuncTrain.Get()->GetMaxSpeed();
-		default:
-			return 0.0f;
 		}
-#ifndef _MSC_VER
+
 		return 0.0f;
-#endif
 	}
 
 	virtual void FireGameEvent( IGameEvent *event )
