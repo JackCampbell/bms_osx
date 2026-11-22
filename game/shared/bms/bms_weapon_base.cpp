@@ -677,7 +677,7 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bIsLowered = false;
 #endif
 #ifdef CLIENT_DLL
-	m_MuzzleLightColor.SetRawColor( 0 );
+	m_MuzzleLightColor = Color( 0, 0, 0, 0 );
 	m_flMuzzleLightIntensity = 0.0f;
 	m_nMuzzleLightStyle = 0;
 	m_bIsLowered = false;
