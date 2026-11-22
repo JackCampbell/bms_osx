@@ -74,12 +74,7 @@ public:
 
 	~CWeapon_Tau()
 	{
-		m_flChargeStartTime = gpGlobals->curtime;
-		m_bChargeComplete = false;
-
-		StopWeaponSound( SPECIAL1 );
-		StopWeaponSound( SPECIAL2 );
-		StopWeaponSound( RELOAD );
+		StopCharge();
 	}
 
 #ifndef CLIENT_DLL
@@ -139,7 +134,7 @@ public:
 		StopWeaponSound( RELOAD );
 	}
 
-	void	SendEffectMessage( int iEffect )
+	FORCEINLINE void	SendEffectMessage( int iEffect )
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -181,8 +176,12 @@ public:
 #endif
 	}
 
-	void	Discharge( CBlackMesaPlayer *pPlayer )
+	void	Overcharge( CBlackMesaPlayer *pPlayer, const float &flChargeTime )
 	{
+		WeaponSound( SPECIAL3 );
+		pPlayer->m_nButtons &= ~IN_ATTACK2;
+		SendEffectMessage( 2 );
+
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			SendWeaponAnim( ACT_VM_IDLE );
@@ -202,14 +201,7 @@ public:
 #endif
 			SendWeaponAnimResetAttack( ACT_VM_OVERCHARGE, 0.0f );
 		}
-	}
 
-	void	Overcharge( CBlackMesaPlayer *pPlayer )
-	{
-		WeaponSound( SPECIAL3 );
-		pPlayer->m_nButtons &= ~IN_ATTACK2;
-		SendEffectMessage( 2 );
-		Discharge( pPlayer );
 		StopCharge();
 
 #ifndef CLIENT_DLL
@@ -222,6 +214,13 @@ public:
 #endif
 	}
 
+	void	OnChargeComplete( void )
+	{
+		m_bChargeComplete = true;
+		WeaponSound( SPECIAL2 );
+		WeaponSound( RELOAD );
+	}
+
 	void	StartCharge( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -230,7 +229,11 @@ public:
 
 		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
 		{
-			if ( pPlayer->GetWaterLevel() != WL_Eyes )
+			if ( pPlayer->GetWaterLevel() == WL_Eyes )
+			{
+				StopCharge();
+			}
+			else
 			{
 				if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
 				{
@@ -249,8 +252,6 @@ public:
 #endif
 				return;
 			}
-
-			StopCharge();
 		}
 
 		WeaponSound( EMPTY );
@@ -280,7 +281,7 @@ public:
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			StopCharge();
-			Overcharge( pPlayer );
+			Overcharge( pPlayer, flChargeTime );
 			return;
 		}
 
@@ -288,14 +289,12 @@ public:
 		{
 			if ( !m_bChargeComplete )
 			{
-				m_bChargeComplete = true;
-				WeaponSound( SPECIAL2 );
-				WeaponSound( RELOAD );
+				OnChargeComplete();
 			}
 
 			if ( flChargeTime > sk_weapon_tau_overcharge_time.GetFloat() )
 			{
-				Overcharge( pPlayer );
+				Overcharge( pPlayer, flChargeTime );
 				return;
 			}
 		}
@@ -346,13 +345,13 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		bool bResult = BaseClass::Deploy();
-		if ( bResult )
+		if ( BaseClass::Deploy() )
 		{
 			StopCharge();
+			return true;
 		}
 
-		return bResult;
+		return false;
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
@@ -458,12 +457,13 @@ public:
 		if ( pPlayer )
 		{
 			bool bCharging = IsCharging();
-			if ( bCharging ? ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || gpGlobals->curtime - m_flChargeStartTime < sk_weapon_tau_min_charge_time.GetFloat() ) : ( ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0 ) )
+			if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || ( bCharging && gpGlobals->curtime - m_flChargeStartTime < sk_weapon_tau_min_charge_time.GetFloat() ) )
 			{
 				ChargeUp();
 				return;
 			}
-			else if ( bCharging && !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime > sk_weapon_tau_min_charge_time.GetFloat() )
+
+			if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && bCharging && gpGlobals->curtime - m_flChargeStartTime > sk_weapon_tau_min_charge_time.GetFloat() )
 			{
 				FireChargedBeam();
 				return;
