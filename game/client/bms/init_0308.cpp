@@ -9,6 +9,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
+#include "bms/clientmode_bmsnormal.h"
 #include "clientmode_shared.h"
 #include "ammodef.h"
 #include "vgui_controls/Controls.h"
@@ -27,7 +28,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return *( (bool *)GetClientModeNormal() + 0x824 );
+	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
 }
 
 class CHudBaseAmmo : public CHudElement, public vgui::EditablePanel
@@ -122,13 +123,13 @@ private:
 		m_hWeapon = NULL;
 	}
 
-	void FlashColors( const char *pszFGVar, const char *pszBGVar )
+	FORCEINLINE void FlashColors( const char *pszFGVar, const char *pszBGVar, int &nAmmo, int &nMaxAmmo )
 	{
 		AnimationController *pController = GetAnimationController();
 		pController->CancelAnimation( this, pszFGVar );
 		pController->CancelAnimation( this, pszBGVar );
 
-		float flAmmoFraction = 1.0f;
+		float flAmmoFraction = (float)nAmmo / (float)nMaxAmmo;
 		if ( flAmmoFraction < m_flWarnIfLessThan * 0.01f )
 		{
 			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
@@ -145,19 +146,21 @@ private:
 
 	void UpdateClip( int nClip )
 	{
-		nClip = MAX( nClip, 0 );
+		if ( nClip < 0 )
+			nClip = 0;
 		if ( nClip == m_nClipAmmo )
 			return;
-		FlashColors( "ClipFGColor", "ClipBGColor" );
+		FlashColors( "ClipFGColor", "ClipBGColor", m_nClipAmmo, m_nClipAmmo );
 		m_nClipAmmo = nClip;
 	}
 
 	void UpdateReserve( int nReserve )
 	{
-		nReserve = MAX( nReserve, 0 );
+		if ( nReserve < 0 )
+			nReserve = 0;
 		if ( nReserve == m_nReserveAmmo )
 			return;
-		FlashColors( "ReserveFGColor", "ReserveBGColor" );
+		FlashColors( "ReserveFGColor", "ReserveBGColor", m_nReserveAmmo, m_nReserveAmmo );
 		m_nReserveAmmo = nReserve;
 	}
 
