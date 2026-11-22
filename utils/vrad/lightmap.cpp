@@ -1836,9 +1836,10 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 			ofs *= MAX_TRACE_LENGTH * flSunAngularExtent;
 			delta += ofs;
 		}
-		FourVectors delta4;
-		delta4.DuplicateVector ( delta );
-		delta4 += pos;
+		FourVectors delta4 = pos;
+		FourVectors dv;
+		dv.DuplicateVector( delta );
+		delta4 += dv;
 
 		TestLine_DoesHitSky ( pos, delta4, &fractionVisible, true, static_prop_index_to_ignore );
 
@@ -1866,9 +1867,8 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 				fltx4 d2 = MaxSIMD( d, Four_Zeros );
 				d = MulSIMD( AddSIMD( MulSIMD( d2, d2 ), d2 ), Four_PointFives );
 			}
-			d = MulSIMD( d, seeAmount );
-			out.m_flDot[i] = d;
-			out.m_flSunAmount[i] = MulSIMD( out.m_flFalloff, d );
+			out.m_flDot[i] = MulSIMD( d, seeAmount );
+			out.m_flSunAmount[i] = MulSIMD( out.m_flFalloff, out.m_flDot[i] );
 		}
 	}
 }
@@ -2814,6 +2814,7 @@ static void GatherSampleLightAt4Points( SSE_SampleInfo_t& info, int sampleIdx, i
 			}
 		}
 
+		float flAmbientScale = ( dl->light.type == emit_skyambient ) ? 1.0f : 0.0f;
 		for( int n = 0; n < info.m_NormalCount; ++n )
 		{
 			for ( int i = 0; i < numSamples; i++ )
@@ -2826,7 +2827,7 @@ static void GatherSampleLightAt4Points( SSE_SampleInfo_t& info, int sampleIdx, i
 				}
 				else
 				{
-					pLightmaps[n][sampleIdx + i].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount[n], i ) );
+					pLightmaps[n][sampleIdx + i].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount[n], i ), flAmbientScale );
 				}
 			}
 		}

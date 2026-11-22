@@ -11,6 +11,7 @@
 
 #include "vrad.h"
 #include "mathlib/vector.h"
+#include "mathlib/bumpvects.h"
 #include "UtlBuffer.h"
 #include "utlvector.h"
 #include "GameBSPFile.h"
@@ -1192,11 +1193,283 @@ bool PositionInSolid( Vector &position )
 //-----------------------------------------------------------------------------
 void NormalizeBumpXAO( const float *pFlat, float *pBump0, float *pBump1, float *pBump2 )
 {
-	float avg = ( *pBump0 + *pBump1 + *pBump2 ) * ( 1.0f / 3.0f );
-	float scale = ( avg != 0.0f ) ? ( *pFlat / avg ) : 1.0f;
-	*pBump0 *= scale;
-	*pBump1 *= scale;
-	*pBump2 *= scale;
+	float b0 = *pBump0;
+	float b1 = *pBump1;
+	float b2 = *pBump2;
+	float avg = ( b1 + b0 + b2 ) * ( 1.0f / 3.0f );
+	float scale;
+	if ( FloatBits( avg ) == 0 )
+	{
+		scale = 1.0f;
+		if ( avg != 0.0f )
+			scale = *pFlat / avg;
+	}
+	else
+	{
+		scale = *pFlat / avg;
+	}
+	*pBump0 = b0 * scale;
+	*pBump1 = b1 * scale;
+	*pBump2 = b2 * scale;
+}
+
+static void NormalizeBumpVectors( const Vector *pFlat, Vector pBump[3] )
+{
+	Vector b0 = pBump[0];
+	Vector b1 = pBump[1];
+	Vector b2 = pBump[2];
+	Vector avg = pBump[0];
+	avg += b1;
+	avg += b2;
+	avg *= ( 1.0f / 3.0f );
+	Vector scale;
+	if ( FloatBits( avg.x ) != 0 && FloatBits( avg.y ) != 0 && FloatBits( avg.z ) != 0 )
+	{
+		scale.x = pFlat->x / avg.x;
+		scale.y = pFlat->y / avg.y;
+		scale.z = pFlat->z / avg.z;
+	}
+	else
+	{
+		scale.Init( 0.0f, 0.0f, 0.0f );
+		if ( avg.x != 0.0f ) scale.x = pFlat->x / avg.x;
+		if ( avg.y != 0.0f ) scale.y = pFlat->y / avg.y;
+		if ( avg.z != 0.0f ) scale.z = pFlat->z / avg.z;
+	}
+	pBump[0] = b0 * scale;
+	pBump[1] = b1 * scale;
+	pBump[2] = b2 * scale;
+}
+
+static int FindCommonNodeForBox( const Vector &mins, const Vector &maxs )
+{
+	Vector center = ( mins + maxs ) * 0.5f;
+	Vector extents = ( maxs - mins ) * 0.5f;
+	int num = 0;
+	while ( num >= 0 )
+	{
+		dnode_t *node = &dnodes[num];
+		dplane_t *plane = &dplanes[node->planenum];
+		float d, r;
+		if ( plane->type < 3 )
+		{
+			d = center[plane->type] - plane->dist;
+			r = extents[plane->type];
+		}
+		else
+		{
+			d = plane->normal.x * center.x + plane->normal.y * center.y + plane->normal.z * center.z - plane->dist;
+			r = fabsf( plane->normal.x ) * extents.x + fabsf( plane->normal.y ) * extents.y + fabsf( plane->normal.z ) * extents.z;
+		}
+		if ( d - r >= 0.0f )
+			num = node->children[0];
+		else if ( d + r < 0.0f )
+			num = node->children[1];
+		else
+			break;
+	}
+	return num;
+}
+
+static void BuildPropTangentBasis4( const FourVectors &normal, FourVectors *pTangent, FourVectors *pBinormal )
+{
+	fltx4 mask = CmpLtSIMD( normal.x, Four_Zeros );
+	FourVectors ref;
+	ref.x = AddSIMD( normal.x, MaskedAssign( mask, ReplicateX4( -0.0009765625f ), ReplicateX4( 0.0009765625f ) ) );
+	ref.y = SubSIMD( Four_Zeros, normal.y );
+	ref.z = Four_Zeros;
+
+	FourVectors tangent = normal ^ ref;
+	tangent.VectorNormalize();
+	*pTangent = tangent;
+	*pBinormal = normal ^ tangent;
+}
+
+static void ComputeDirectLightingAt4Points(
+	FourVectors const *pPos,
+	FourVectors *pNormals,
+	Vector outDirect[4][4],
+	Vector outSun[4][4],
+	Vector outSkyAmbient[4][4],
+	float outSunAmount[4][4],
+	int static_prop_index_to_ignore,
+	int nLFlags,
+	int iThread )
+{
+	fltx4 sunAmount[4];
+	FourVectors direct[4];
+	FourVectors sun[4];
+	FourVectors skyAmbient[4];
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		sunAmount[i] = Four_Zeros;
+		direct[i].x = ReplicateX4( 0.0f );
+		direct[i].y = direct[i].x;
+		direct[i].z = direct[i].x;
+		sun[i].x = ReplicateX4( 0.0f );
+		sun[i].y = sun[i].x;
+		sun[i].z = sun[i].x;
+		skyAmbient[i].x = ReplicateX4( 0.0f );
+		skyAmbient[i].y = skyAmbient[i].x;
+		skyAmbient[i].z = skyAmbient[i].x;
+	}
+
+	int clusters[4];
+	for ( int i = 0; i < 4; i++ )
+	{
+		clusters[i] = ClusterFromPoint( pPos->Vec( i ) );
+	}
+
+	SSE_sampleLightOutput_t out;
+	for ( directlight_t *dl = activelights; dl != NULL; dl = dl->next )
+	{
+		if ( dl->light.style )
+			continue;
+
+		fltx4 dotMask = Four_Zeros;
+		bool skipLight = true;
+		for ( int s = 0; s < 4; s++ )
+		{
+			if ( clusters[s] < 0 || PVSCheck( dl->pvs, clusters[s] ) )
+			{
+				dotMask = SetComponentSIMD( dotMask, s, 1.0f );
+				skipLight = false;
+			}
+		}
+		if ( skipLight )
+			continue;
+
+		FourVectors nudgedPoints = *pPos;
+		if ( dl->light.type != emit_skyambient )
+		{
+			FourVectors dir;
+			if ( dl->light.type == emit_skylight )
+			{
+				dir.DuplicateVector( -dl->light.normal );
+			}
+			else
+			{
+				dir.DuplicateVector( dl->light.origin );
+				dir -= *pPos;
+			}
+			dir.VectorNormalize();
+			dir *= 3.0f;
+			nudgedPoints += dir;
+		}
+		else
+		{
+			FourVectors fudge = pNormals[0];
+			fudge *= 3.0f;
+			nudgedPoints += fudge;
+		}
+
+		GatherSampleLightSSE( out, dl, -1, nudgedPoints, pNormals, 4, iThread, nLFlags, static_prop_index_to_ignore, 0.0f );
+
+		fltx4 fxdot[4];
+		bool bAllZero = true;
+		for ( int b = 0; b < 4; b++ )
+		{
+			fxdot[b] = MulSIMD( out.m_flDot[b], dotMask );
+			fxdot[b] = MulSIMD( fxdot[b], out.m_flFalloff );
+			if ( !IsAllZeros( fxdot[b] ) )
+				bAllZero = false;
+		}
+		if ( bAllZero )
+			continue;
+
+		switch ( dl->light.type )
+		{
+		case emit_skylight:
+		{
+			FourVectors intensity;
+			intensity.DuplicateVector( dl->light.intensity );
+			for ( int b = 0; b < 4; b++ )
+			{
+				sun[b].x = AddSIMD( sun[b].x, MulSIMD( intensity.x, fxdot[b] ) );
+				sun[b].y = AddSIMD( sun[b].y, MulSIMD( intensity.y, fxdot[b] ) );
+				sun[b].z = AddSIMD( sun[b].z, MulSIMD( intensity.z, fxdot[b] ) );
+				sunAmount[b] = AddSIMD( sunAmount[b], fxdot[b] );
+			}
+			break;
+		}
+		case emit_skyambient:
+		{
+			if ( !g_bRealSkyLight )
+			{
+				FourVectors intensity;
+				intensity.DuplicateVector( dl->light.intensity );
+				for ( int b = 0; b < 4; b++ )
+				{
+					skyAmbient[b].x = AddSIMD( skyAmbient[b].x, MulSIMD( intensity.x, fxdot[b] ) );
+					skyAmbient[b].y = AddSIMD( skyAmbient[b].y, MulSIMD( intensity.y, fxdot[b] ) );
+					skyAmbient[b].z = AddSIMD( skyAmbient[b].z, MulSIMD( intensity.z, fxdot[b] ) );
+				}
+			}
+			else
+			{
+				float lum = dl->light.intensity.x * 0.2125f + dl->light.intensity.y * 0.7154f + dl->light.intensity.z * 0.0721f;
+				fltx4 lum4 = ReplicateX4( lum );
+				for ( int b = 0; b < 4; b++ )
+				{
+					skyAmbient[b].x = AddSIMD( skyAmbient[b].x, MulSIMD( out.m_vRealSkyColor[b].x, lum4 ) );
+					skyAmbient[b].y = AddSIMD( skyAmbient[b].y, MulSIMD( out.m_vRealSkyColor[b].y, lum4 ) );
+					skyAmbient[b].z = AddSIMD( skyAmbient[b].z, MulSIMD( out.m_vRealSkyColor[b].z, lum4 ) );
+				}
+			}
+			break;
+		}
+		default:
+		{
+			FourVectors intensity;
+			intensity.DuplicateVector( dl->light.intensity );
+			for ( int b = 0; b < 4; b++ )
+			{
+				direct[b].x = AddSIMD( direct[b].x, MulSIMD( intensity.x, fxdot[b] ) );
+				direct[b].y = AddSIMD( direct[b].y, MulSIMD( intensity.y, fxdot[b] ) );
+				direct[b].z = AddSIMD( direct[b].z, MulSIMD( intensity.z, fxdot[b] ) );
+			}
+			break;
+		}
+		}
+	}
+
+	for ( int b = 0; b < 4; b++ )
+	{
+		direct[b] += skyAmbient[b];
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		for ( int b = 0; b < 4; b++ )
+		{
+			outDirect[i][b] = direct[b].Vec( i );
+			outSun[i][b] = sun[b].Vec( i );
+			outSkyAmbient[i][b] = skyAmbient[b].Vec( i );
+			outSunAmount[i][b] = SubFloat( sunAmount[b], i );
+		}
+	}
+}
+
+static void ComputeIndirectLightingAt4Points(
+	FourVectors const &pos,
+	FourVectors *pNormals,
+	Vector outIndirect[4][4],
+	unsigned int nFlags,
+	int iThread )
+{
+	bool b1 = ( nFlags & 1 ) != 0;
+	bool b2 = ( ( nFlags >> 1 ) & 1 ) != 0;
+	for ( int i = 0; i < 4; i++ )
+	{
+		Vector norms[4];
+		for ( int b = 0; b < 4; b++ )
+		{
+			norms[b] = pNormals[b].Vec( i );
+		}
+		Vector pt = pos.Vec( i );
+		ComputeIndirectLightingAtPoint( pt, norms, outIndirect[i], 4, iThread, b1, b2 );
+	}
 }
 
 void ComputeDirectLightingAtPoint( Vector &position, Vector &normal, Vector &outColor, int iThread,
@@ -1374,194 +1647,259 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
 //-----------------------------------------------------------------------------
 void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int prop_index, CComputeStaticPropLightingResults *pResults )
 {
-	CUtlVector<badVertex_t>		badVerts;
-
 	StaticPropDict_t &dict = m_StaticPropDict[prop.m_ModelIdx];
 	studiohdr_t	*pStudioHdr = dict.m_pStudioHdr;
 	OptimizedModel::FileHeader_t *pVtxHdr = (OptimizedModel::FileHeader_t *)dict.m_VtxBuf.Base();
 	if ( !pStudioHdr || !pVtxHdr )
 	{
-		// must have model and its verts for lighting computation
-		// game will fallback to fullbright
 		return;
 	}
 
-	const bool withVertexLighting = (prop.m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING) == 0;
-	const bool withTexelLighting = (prop.m_Flags & STATIC_PROP_NO_PER_TEXEL_LIGHTING) == 0;
-
-	if (!withVertexLighting && !withTexelLighting)
+	const bool withVertexLighting = ( prop.m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING ) == 0;
+	const bool withTexelLighting = ( prop.m_Flags & STATIC_PROP_NO_PER_TEXEL_LIGHTING ) == 0;
+	if ( !withVertexLighting && !withTexelLighting )
 		return;
 
-	const int skip_prop = (g_bDisablePropSelfShadowing || (prop.m_Flags & STATIC_PROP_NO_SELF_SHADOWING)) ? prop_index : -1;
-	const int nFlags = ( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS ) ? GATHERLFLAGS_IGNORE_NORMALS : 0;
+	const int skip_prop = ( !g_bDisablePropNoSelfShadowing && ( g_bDisablePropSelfShadowing || ( prop.m_Flags & STATIC_PROP_NO_SELF_SHADOWING ) ) ) ? prop_index : -1;
+	const int nFlags = ( !g_bDisablePropIgnoreNormals && ( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS ) ) ? GATHERLFLAGS_IGNORE_NORMALS : 0;
 
 	VMPI_SetCurrentStage( "ComputeLighting" );
 
 	matrix3x4_t	matPos, matNormal;
-	AngleMatrix(prop.m_Angles, prop.m_Origin, matPos);
-	AngleMatrix(prop.m_Angles, matNormal);
-	
+	AngleMatrix( prop.m_Angles, prop.m_Origin, matPos );
+	AngleMatrix( prop.m_Angles, matNormal );
+
+	Vector corners[8];
+	corners[0].Init( dict.m_Mins.x, dict.m_Mins.y, dict.m_Mins.z );
+	corners[1].Init( dict.m_Maxs.x, dict.m_Mins.y, dict.m_Mins.z );
+	corners[2].Init( dict.m_Mins.x, dict.m_Maxs.y, dict.m_Mins.z );
+	corners[3].Init( dict.m_Maxs.x, dict.m_Maxs.y, dict.m_Mins.z );
+	corners[4].Init( dict.m_Mins.x, dict.m_Mins.y, dict.m_Maxs.z );
+	corners[5].Init( dict.m_Maxs.x, dict.m_Mins.y, dict.m_Maxs.z );
+	corners[6].Init( dict.m_Mins.x, dict.m_Maxs.y, dict.m_Maxs.z );
+	corners[7].Init( dict.m_Maxs.x, dict.m_Maxs.y, dict.m_Maxs.z );
+
+	Vector worldMins( FLT_MAX, FLT_MAX, FLT_MAX );
+	Vector worldMaxs( -FLT_MAX, -FLT_MAX, -FLT_MAX );
+	for ( int c = 0; c < 8; c++ )
+	{
+		Vector w;
+		VectorTransform( corners[c], matPos, w );
+		worldMins.x = min( worldMins.x, w.x );
+		worldMins.y = min( worldMins.y, w.y );
+		worldMins.z = min( worldMins.z, w.z );
+		worldMaxs.x = max( worldMaxs.x, w.x );
+		worldMaxs.y = max( worldMaxs.y, w.y );
+		worldMaxs.z = max( worldMaxs.z, w.z );
+	}
+
+	int rootNode = FindCommonNodeForBox( worldMins, worldMaxs );
+
+	struct PropVertNormal_t
+	{
+		Vector m_Normal;
+		Vector m_Pad[2];
+	};
+
 	for ( int bodyID = 0; bodyID < pStudioHdr->numbodyparts; ++bodyID )
 	{
-		OptimizedModel::BodyPartHeader_t* pVtxBodyPart = pVtxHdr->pBodyPart( bodyID );
 		mstudiobodyparts_t *pBodyPart = pStudioHdr->pBodypart( bodyID );
 
 		for ( int modelID = 0; modelID < pBodyPart->nummodels; ++modelID )
 		{
-			OptimizedModel::ModelHeader_t* pVtxModel = pVtxBodyPart->pModel(modelID);
 			mstudiomodel_t *pStudioModel = pBodyPart->pModel( modelID );
 
-			if (withTexelLighting)
-			{
-				CUtlVector<colorTexel_t> *pColorTexelArray = new CUtlVector<colorTexel_t>;
-				pResults->m_ColorTexelsArrays.AddToTail(pColorTexelArray);
-			}
-			
-			// light all unique vertexes
 			CUtlVector<colorVertex_t> *pColorVertsArray = new CUtlVector<colorVertex_t>;
 			pResults->m_ColorVertsArrays.AddToTail( pColorVertsArray );
-						
-			CUtlVector<colorVertex_t> &colorVerts = *pColorVertsArray; 
-			colorVerts.EnsureCount( pStudioModel->numvertices );
-			memset( colorVerts.Base(), 0, colorVerts.Count() * sizeof(colorVertex_t) );
 
-			int numVertexes = 0;
+			CUtlVector<colorVertex_t> &colorVerts = *pColorVertsArray;
+			colorVerts.EnsureCount( pStudioModel->numvertices );
+			memset( colorVerts.Base(), 0, colorVerts.Count() * sizeof( colorVertex_t ) );
+
+			CUtlVector<PropVertNormal_t> vertNormals;
+			vertNormals.EnsureCount( pStudioModel->numvertices );
+			memset( vertNormals.Base(), 0, vertNormals.Count() * sizeof( PropVertNormal_t ) );
+
+			bool bHasBadVerts = false;
+
 			for ( int meshID = 0; meshID < pStudioModel->nummeshes; ++meshID )
 			{
 				mstudiomesh_t *pStudioMesh = pStudioModel->pMesh( meshID );
-				const mstudio_meshvertexdata_t *vertData = pStudioMesh->GetVertexData((void *)pStudioHdr);
+				const mstudio_meshvertexdata_t *vertData = pStudioMesh->GetVertexData( (void *)pStudioHdr );
 
-				Assert(vertData); // This can only return NULL on X360 for now
-				
-				// TODO: Move this into its own function. In fact, refactor this whole function.
-				if (withTexelLighting)
+				for ( int v = 0; v < pStudioMesh->numvertices; v += 4 )
 				{
-					GenerateLightmapSamplesForMesh( matPos, matNormal, iThread, skip_prop, nFlags, prop.m_LightmapImageWidth, prop.m_LightmapImageHeight, pStudioHdr, pStudioModel, pVtxModel, meshID, pResults );
-				}
-
-				// If we do lightmapping, we also do vertex lighting as a potential fallback. This may change.
-				for ( int vertexID = 0; vertexID < pStudioMesh->numvertices; ++vertexID )
-				{
-					Vector sampleNormal;
-					Vector samplePosition;
-					// transform position and normal into world coordinate system
-					VectorTransform(*vertData->Position(vertexID), matPos, samplePosition);
-					VectorTransform(*vertData->Normal(vertexID), matNormal, sampleNormal);
-
-					if ( PositionInSolid( samplePosition ) )
+					int batchCount = min( 4, pStudioMesh->numvertices - v );
+					Vector posArr[4];
+					Vector normArr[4];
+					for ( int k = 0; k < 4; k++ )
 					{
-						// vertex is in solid, add to the bad list, and recover later
-						badVertex_t badVertex;
-						badVertex.m_ColorVertex = numVertexes;
-						badVertex.m_Position = samplePosition;
-						badVertex.m_Normal = sampleNormal;
-						badVerts.AddToTail( badVertex );			
+						int idx = v + min( k, batchCount - 1 );
+						posArr[k] = *vertData->Position( idx );
+						normArr[k] = *vertData->Normal( idx );
 					}
-					else
+
+					FourVectors pos4, norm4;
+					pos4.LoadAndSwizzle( posArr[0], posArr[1], posArr[2], posArr[3] );
+					norm4.LoadAndSwizzle( normArr[0], normArr[1], normArr[2], normArr[3] );
+					pos4.TransformBy( matPos );
+					norm4.TransformBy( matNormal );
+
+					for ( int k = 0; k < batchCount; k++ )
 					{
-						Vector direct_pos=samplePosition;
-							
-						
-
-						Vector directColor(0,0,0);
-						ComputeDirectLightingAtPoint( direct_pos,
-														sampleNormal, directColor, iThread,
-														skip_prop, nFlags );
-						Vector indirectColor(0,0,0);
-
-						if (g_bShowStaticPropNormals)
+						int dstIdx = pStudioMesh->vertexoffset + v + k;
+						Vector samplePos = pos4.Vec( k );
+						Vector sampleNormal = norm4.Vec( k );
+						for ( int a = 0; a < 3; a++ )
 						{
-							directColor= sampleNormal;
-							directColor += Vector(1.0,1.0,1.0);
-							directColor *= 50.0;
+							sampleNormal[a] = floorf( sampleNormal[a] * 512.0f + 0.5f ) * ( 1.0f / 512.0f );
 						}
-						else
-						{
-							if (numbounce >= 1)
-								ComputeIndirectLightingAtPoint( 
-									samplePosition, &sampleNormal,
-									&indirectColor, 1, iThread, true,
-									( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS) != 0 );
-						}
-						
-						colorVerts[numVertexes].m_bValid = true;
-						colorVerts[numVertexes].m_Position = samplePosition;
-						VectorAdd( directColor, indirectColor, colorVerts[numVertexes].m_Color );
+						JitterVertexPosition( samplePos );
+						samplePos += sampleNormal;
+
+						colorVerts[dstIdx].m_Position = samplePos;
+						vertNormals[dstIdx].m_Normal = sampleNormal;
+
+						int leaf = PointLeafnum_r( samplePos, rootNode );
+						bool bValid = ( dleafs[leaf].contents & CONTENTS_SOLID ) == 0;
+						colorVerts[dstIdx].m_bValid = bValid;
+						if ( !bValid )
+							bHasBadVerts = true;
 					}
-					
-					numVertexes++;
 				}
 			}
-			
-			// color in the bad vertexes
-			// when entire model has no lighting origin and no valid neighbors
-			// must punt, leave black coloring
-			if ( badVerts.Count() && ( prop.m_bLightingOriginValid || badVerts.Count() != numVertexes ) )
+
+			if ( bHasBadVerts )
 			{
-				for ( int nBadVertex = 0; nBadVertex < badVerts.Count(); nBadVertex++ )
-				{		
+				for ( int v = 0; v < pStudioModel->numvertices; v++ )
+				{
+					if ( colorVerts[v].m_bValid )
+						continue;
+
 					Vector bestPosition;
 					if ( prop.m_bLightingOriginValid )
 					{
-						// use the specified lighting origin
-						VectorCopy( prop.m_LightingOrigin, bestPosition );
+						bestPosition = prop.m_LightingOrigin;
 					}
 					else
 					{
-						// find the closest valid neighbor
 						int best = 0;
-						float closest = FLT_MAX;
-						for ( int nColorVertex = 0; nColorVertex < numVertexes; nColorVertex++ )
+						float closestSq = FLT_MAX;
+						for ( int c = 0; c < pStudioModel->numvertices; c++ )
 						{
-							if ( !colorVerts[nColorVertex].m_bValid )
-							{
-								// skip invalid neighbors
+							if ( !colorVerts[c].m_bValid )
 								continue;
-							}
-							Vector delta;
-							VectorSubtract( colorVerts[nColorVertex].m_Position, badVerts[nBadVertex].m_Position, delta );
-							float distance = VectorLength( delta );
-							if ( distance < closest )
+							float distSq = ( colorVerts[v].m_Position - colorVerts[c].m_Position ).LengthSqr();
+							if ( distSq < closestSq )
 							{
-								closest = distance;
-								best    = nColorVertex;
+								closestSq = distSq;
+								best = c;
 							}
 						}
-
-						// use the best neighbor as the direction to crawl
-						VectorCopy( colorVerts[best].m_Position, bestPosition );
+						bestPosition = colorVerts[best].m_Position;
 					}
 
-					// crawl toward best position
-					// sudivide to determine a closer valid point to the bad vertex, and re-light
-					Vector midPosition;
-					int numIterations = 20;
-					while ( --numIterations > 0 )
+					int subdiv = 1;
+					for ( int pass = 0; pass < 3; pass++ )
 					{
-						VectorAdd( bestPosition, badVerts[nBadVertex].m_Position, midPosition );
-						VectorScale( midPosition, 0.5f, midPosition );
-						if ( PositionInSolid( midPosition ) )
-							break;
-						bestPosition = midPosition;
+						int steps = subdiv * 8;
+						subdiv *= 2;
+						float flStep = 1.0f / (float)subdiv;
+						for ( int s = 0; s < steps; s++ )
+						{
+							Vector mid = bestPosition + ( colorVerts[v].m_Position - bestPosition ) * flStep;
+							int leaf = PointLeafnum_r( mid, rootNode );
+							if ( dleafs[leaf].contents & CONTENTS_SOLID )
+								break;
+							bestPosition = mid;
+						}
 					}
-
-					// re-light from better position
-					Vector directColor;
-					ComputeDirectLightingAtPoint( bestPosition, badVerts[nBadVertex].m_Normal, directColor, iThread );
-
-					Vector indirectColor;
-					ComputeIndirectLightingAtPoint( bestPosition, &badVerts[nBadVertex].m_Normal,
-													&indirectColor, 1, iThread, true, false );
-
-					// save results, not changing valid status
-					// to ensure this offset position is not considered as a viable candidate
-					colorVerts[badVerts[nBadVertex].m_ColorVertex].m_Position = bestPosition;
-					VectorAdd( directColor, indirectColor, colorVerts[badVerts[nBadVertex].m_ColorVertex].m_Color );
+					colorVerts[v].m_Position = bestPosition;
 				}
 			}
-			
-			// discard bad verts
-			badVerts.Purge();
+
+			for ( int v = 0; v < pStudioModel->numvertices; v += 4 )
+			{
+				int batchCount = min( 4, pStudioModel->numvertices - v );
+				Vector posArr[4];
+				Vector normArr[4];
+				for ( int k = 0; k < 4; k++ )
+				{
+					int idx = v + min( k, batchCount - 1 );
+					posArr[k] = colorVerts[idx].m_Position;
+					normArr[k] = vertNormals[idx].m_Normal;
+				}
+
+				FourVectors pos4;
+				FourVectors normals4[4];
+				pos4.LoadAndSwizzle( posArr[0], posArr[1], posArr[2], posArr[3] );
+				normals4[0].LoadAndSwizzle( normArr[0], normArr[1], normArr[2], normArr[3] );
+
+				FourVectors tangent4, binormal4;
+				BuildPropTangentBasis4( normals4[0], &tangent4, &binormal4 );
+				for ( int b = 0; b < 3; b++ )
+				{
+					fltx4 bx = ReplicateX4( g_localBumpBasis[b].x );
+					fltx4 by = ReplicateX4( g_localBumpBasis[b].y );
+					fltx4 bz = ReplicateX4( g_localBumpBasis[b].z );
+					normals4[b + 1].x = AddSIMD( AddSIMD( MulSIMD( tangent4.x, bx ), MulSIMD( binormal4.x, by ) ), MulSIMD( normals4[0].x, bz ) );
+					normals4[b + 1].y = AddSIMD( AddSIMD( MulSIMD( tangent4.y, bx ), MulSIMD( binormal4.y, by ) ), MulSIMD( normals4[0].y, bz ) );
+					normals4[b + 1].z = AddSIMD( AddSIMD( MulSIMD( tangent4.z, bx ), MulSIMD( binormal4.z, by ) ), MulSIMD( normals4[0].z, bz ) );
+				}
+
+				Vector direct[4][4];
+				Vector sun[4][4];
+				Vector skyAmbient[4][4];
+				float sunAmount[4][4];
+				ComputeDirectLightingAt4Points( &pos4, normals4, direct, sun, skyAmbient, sunAmount, skip_prop, nFlags, iThread );
+
+				Vector indirect[4][4];
+				if ( numbounce >= 1 )
+				{
+					ComputeIndirectLightingAt4Points( pos4, normals4, indirect, nFlags, iThread );
+				}
+				else
+				{
+					memset( indirect, 0, sizeof( indirect ) );
+				}
+
+				Vector4D xao[4];
+				for ( int i = 0; i < 4; i++ )
+				{
+					xao[i].Init( 1.0f, 1.0f, 1.0f, 1.0f );
+				}
+				if ( g_bXAO && ( g_bDisablePropIgnoreNormals || !( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS ) ) )
+				{
+					ComputeXAOAt4Points( pos4, normals4, xao );
+				}
+
+				for ( int k = 0; k < batchCount; k++ )
+				{
+					for ( int b = 0; b < 4; b++ )
+					{
+						float flXAO = xao[k][b];
+						float flDirectScale = 1.0f + ( flXAO - 1.0f ) * 0.375f;
+						direct[k][b] = ( direct[k][b] - skyAmbient[k][b] * ( 1.0f - flXAO ) * 0.375f ) * flDirectScale;
+						sun[k][b] *= flDirectScale;
+						sunAmount[k][b] *= flDirectScale;
+						indirect[k][b] *= flXAO;
+					}
+
+					NormalizeBumpVectors( &direct[k][0], &direct[k][1] );
+					NormalizeBumpVectors( &sun[k][0], &sun[k][1] );
+					NormalizeBumpXAO( &sunAmount[k][0], &sunAmount[k][1], &sunAmount[k][2], &sunAmount[k][3] );
+					NormalizeBumpVectors( &indirect[k][0], &indirect[k][1] );
+
+					colorVertex_t &cv = colorVerts[v + k];
+					cv.m_Color = direct[k][0] + sun[k][0] + indirect[k][0];
+					cv.m_flSunAmount[0] = sunAmount[k][0];
+					for ( int b = 0; b < 3; b++ )
+					{
+						cv.m_ColorBump[b] = direct[k][b + 1] + sun[k][b + 1] + indirect[k][b + 1];
+						cv.m_flSunAmount[b + 1] = sunAmount[k][b + 1];
+					}
+				}
+			}
 		}
 	}
 }
@@ -1656,11 +1994,10 @@ void CVradStaticPropMgr::SerializeLighting( bool bRGBE )
 					{
 						pVertexData += 4;
 						Vector4D *pColors = m_StaticProps[i].m_MeshData[n].m_VertexColors.Base();
-						Vector sunVec(
-							max( 0.0f, pColors[k - 2].w ) * 255.0f,
-							max( 0.0f, pColors[k - 1].w ) * 255.0f,
-							max( 0.0f, pColors[k].w ) * 255.0f
-						);
+						float sx = max( 0.0f, pColors[k - 2].w ) * 255.0f;
+						float sy = max( 0.0f, pColors[k - 1].w ) * 255.0f;
+						float sz = max( 0.0f, pColors[k].w ) * 255.0f;
+						Vector sunVec( sx, sy, sz );
 						ColorRGBExp32 sunRGBE;
 						VectorToColorRGBExp32( sunVec, sunRGBE );
 						pVertexData[0] = sunRGBE.b;

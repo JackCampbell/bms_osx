@@ -168,7 +168,7 @@ void ComputeAmbientFromSphericalSamples( int iThread, const Vector &vStart, Vect
 			if (c > 0)
 			{
 				t += c;
-				lightBoxColor[j] += radcolor[i] * c;
+				lightBoxColor[j] += c * radcolor[i];
 			}
 		}
 		
@@ -745,9 +745,9 @@ void ComputePerLeafAmbientLighting()
 				float t = 1.0f / 16384.0f;
 				for ( int i = 0; i < 5460; i++ )
 				{
-					float c = max( 0.0f, DotProduct( samples[i], g_BoxDirections[j] ) );
+					float c = max( 0.0f, DotProduct( g_BoxDirections[j], samples[i] ) );
 					t += c;
-					skyAmbientCube[j] += skyColors[i] * c;
+					skyAmbientCube[j] += c * skyColors[i];
 				}
 				skyAmbientCube[j] *= 1.0f / t;
 			}
