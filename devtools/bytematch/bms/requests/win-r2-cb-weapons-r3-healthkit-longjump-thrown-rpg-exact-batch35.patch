@@ -72,10 +72,10 @@ index f00641104..18e3e514f 100644
  };
  
 diff --git a/game/shared/bms/bms_weapon_base_thrown.cpp b/game/shared/bms/bms_weapon_base_thrown.cpp
-index 4c918000e..a140aa3de 100644
+index 1e4651d02..c7ff839a1 100644
 --- a/game/shared/bms/bms_weapon_base_thrown.cpp
 +++ b/game/shared/bms/bms_weapon_base_thrown.cpp
-@@ -71,32 +71,28 @@ void CBlackMesaBaseWeaponThrown::WeaponIdle( void )
+@@ -71,13 +71,13 @@ void CBlackMesaBaseWeaponThrown::WeaponIdle( void )
  
  bool CBlackMesaBaseWeaponThrown::Deploy( void )
  {
@@ -92,7 +92,10 @@ index 4c918000e..a140aa3de 100644
  }
  
  bool CBlackMesaBaseWeaponThrown::Reload( void )
- {
+@@ -95,21 +95,17 @@ bool CBlackMesaBaseWeaponThrown::Reload( void )
+ 
+ 	return false;
+ #else
 -	bool bRet = HasPrimaryAmmo();
 -	if ( bRet )
 +	if ( !HasPrimaryAmmo() )
@@ -116,9 +119,9 @@ index 4c918000e..a140aa3de 100644
  
 -	return bRet;
 +	return false;
+ #endif
  }
  
- CBlackMesaBaseWeaponThrown::CBlackMesaBaseWeaponThrown()
 diff --git a/game/shared/bms/weapon_rpg.cpp b/game/shared/bms/weapon_rpg.cpp
 index 681fffdd0..a89fe186d 100644
 --- a/game/shared/bms/weapon_rpg.cpp
