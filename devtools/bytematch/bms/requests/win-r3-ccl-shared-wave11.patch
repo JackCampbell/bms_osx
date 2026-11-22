@@ -1,0 +1,72 @@
+diff --git a/game/shared/bms/BotAIAnimationLayer.cpp b/game/shared/bms/BotAIAnimationLayer.cpp
+index 74c221acc..5f1aa345d 100644
+--- a/game/shared/bms/BotAIAnimationLayer.cpp
++++ b/game/shared/bms/BotAIAnimationLayer.cpp
+@@ -79,19 +79,19 @@ void CBotAIAnimationLayer::RecvProxy_Sequence( const CRecvProxyData *pData, void
+ 	CBotAIAnimationLayer *pLayer = (CBotAIAnimationLayer *)pStruct;
+ 	if ( pData->m_Value.m_Int != pLayer->m_nSequence )
+ 	{
+-		if ( pData->m_Value.m_Int != 0 )
++		if ( pData->m_Value.m_Int == 0 )
+ 		{
+-			RecvProxy_Int32ToInt32( pData, pStruct, pOut );
+-			pLayer->m_bChanged = true;
++			C_AnimationLayer *pAnimLayer = pLayer->m_pOwner->GetAnimOverlay( pLayer->m_iLayer );
++			if ( pLayer->m_nOrder < BOTAI_ANIMLAYER_NO_ORDER && pAnimLayer && pAnimLayer->m_flLayerFadeOuttime == 0.0f )
++			{
++				pAnimLayer->m_flLayerAnimtime = gpGlobals->curtime;
++				pAnimLayer->m_flLayerFadeOuttime = 0.3f;
++			}
+ 			return;
+ 		}
+ 
+-		C_AnimationLayer *pAnimLayer = pLayer->m_pOwner->GetAnimOverlay( pLayer->m_iLayer );
+-		if ( pLayer->m_nOrder < BOTAI_ANIMLAYER_NO_ORDER && pAnimLayer && pAnimLayer->m_flLayerFadeOuttime == 0.0f )
+-		{
+-			pAnimLayer->m_flLayerAnimtime = gpGlobals->curtime;
+-			pAnimLayer->m_flLayerFadeOuttime = 0.3f;
+-		}
++		RecvProxy_Int32ToInt32( pData, pStruct, pOut );
++		pLayer->m_bChanged = true;
+ 	}
+ }
+ 
+diff --git a/game/shared/bms/bms_grstatebase.cpp b/game/shared/bms/bms_grstatebase.cpp
+index b7f0c2279..21f662fc1 100644
+--- a/game/shared/bms/bms_grstatebase.cpp
++++ b/game/shared/bms/bms_grstatebase.cpp
+@@ -92,5 +92,9 @@ int CBM_GameRulesStateBase::GetNextState( void ) const
+ 
+ float CBM_GameRulesStateBase::GetRemainingTime( void ) const
+ {
++#ifdef CLIENT_DLL
++	return MAX( 0.0f, m_flStateDoneTime - gpGlobals->curtime );
++#else
+ 	return MAX( m_flStateDoneTime - gpGlobals->curtime, 0.0f );
++#endif
+ }
+diff --git a/game/shared/bms/env_laser_dot.h b/game/shared/bms/env_laser_dot.h
+index bb0513711..b95abca3d 100644
+--- a/game/shared/bms/env_laser_dot.h
++++ b/game/shared/bms/env_laser_dot.h
+@@ -53,6 +53,7 @@ public:
+ 	DECLARE_DATADESC();
+ 
+ 	C_EnvLaserDot();
++	virtual ~C_EnvLaserDot() {}
+ 
+ 	virtual int ObjectCaps( void ) { return ( BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_DONT_SAVE; }
+ 
+diff --git a/game/shared/bms/func_simpleladder.cpp b/game/shared/bms/func_simpleladder.cpp
+index e773a50b7..881c5af5d 100644
+--- a/game/shared/bms/func_simpleladder.cpp
++++ b/game/shared/bms/func_simpleladder.cpp
+@@ -137,7 +137,7 @@ int C_FuncSimpleLadder::DrawModel( int flags )
+ 	if ( !sv_showladders.GetBool() )
+ 		return 0;
+ 
+-	if ( ( flags & ( STUDIO_RENDER | STUDIO_SHADOWDEPTHTEXTURE ) ) == ( STUDIO_RENDER | STUDIO_SHADOWDEPTHTEXTURE ) )
++	if ( ( flags & STUDIO_RENDER ) && ( flags & STUDIO_SHADOWDEPTHTEXTURE ) )
+ 		return 0;
+ 
+ 	return BaseClass::DrawModel( flags );
