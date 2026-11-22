@@ -748,7 +748,7 @@ CAttackComponentPsychokinesis::~CAttackComponentPsychokinesis()
 {
 	for ( CPsychokinesisObjectController &controller : m_PsychokinesisObjectControllersList )
 	{
-		controller.Terminate();
+		controller.GotoState( CPsychokinesisObjectController::STATE_FINISHED );
 	}
 
 	if ( m_pPhysicsMotionController )

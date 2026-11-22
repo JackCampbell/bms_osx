@@ -2469,7 +2469,7 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
 {
 	if ( m_nXortState == XORT_STATE_POSSESSED )
 	{
-		if ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT )
+		if ( m_NPCState == NPC_STATE_COMBAT || m_NPCState == NPC_STATE_ALERT )
 		{
 			switch ( eNewActivity )
 			{
@@ -2481,7 +2481,7 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
 				break;
 			}
 		}
-		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
+		if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
 		{
 			return ACT_IDLE_ANGRY;
 		}

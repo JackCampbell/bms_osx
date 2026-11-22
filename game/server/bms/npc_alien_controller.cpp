@@ -1196,39 +1196,26 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
 	if ( !GetAttachment( pszAttachment, vecSrc ) )
 		return;
 
-	BMDetenatorID iDetenatorID;
-	float flSpin;
+	BMDetenatorID iDetenatorID = DETENATOR_ELECTRIC_BALL;
+	float flSpin = 720.0f;
 	if ( iBall == 1 )
 	{
 		iDetenatorID = FClassnameIs( this, "npc_alien_controller" ) ? DETENATOR_ELECTRIC_BALL_LARGE : DETENATOR_THUNDERBALL;
 		flSpin = 550.0f;
 	}
-	else
-	{
-		iDetenatorID = DETENATOR_ELECTRIC_BALL;
-		flSpin = 720.0f;
-	}
 
 	Vector vecPredicted, vecEnemyPredicted;
 	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
 	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
-	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() );
 
-	Vector vecDir = vecTarget - vecSrc;
+	Vector vecDir = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() ) - vecSrc;
 	vecDir.NormalizeInPlace();
-	Vector vecJitter;
-	vecJitter.x = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecJitter.y = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecJitter.z = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecDir += vecJitter;
+	vecDir += RandomVector( -0.0625f, 0.0625f );
 
 	QAngle angAngles;
 	VectorAngles( vecDir, angAngles );
 
-	Vector vecAngVelocity;
-	vecAngVelocity.x = CONTROLLER_RANDOM( -flSpin, flSpin );
-	vecAngVelocity.y = CONTROLLER_RANDOM( -flSpin, flSpin );
-	vecAngVelocity.z = CONTROLLER_RANDOM( -flSpin, flSpin );
+	AngularImpulse vecAngVelocity = RandomAngularImpulse( -flSpin, flSpin );
 
 	float flSpeed = MAX( 50.0f, sk_detenator_energy_max_speed.GetFloat() / 16.0f );
 	flSpeed /= ( iBall == 1 ) ? 2.0f : 1.0f;
