@@ -2952,7 +2952,7 @@ int CBabyCrab::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	CTakeDamageInfo newInfo = info;
 
 	// Baby crabs don't take fall damage
-	if ( info.GetDamageType() & DMG_FALL )
+	if ( newInfo.GetDamageType() & DMG_FALL )
 	{
 		newInfo.SetDamage( 0 );
 	}
