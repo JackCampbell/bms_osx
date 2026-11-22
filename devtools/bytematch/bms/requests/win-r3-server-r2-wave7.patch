@@ -1,0 +1,18 @@
+diff --git a/game/shared/bms/hl_gamemovement.cpp b/game/shared/bms/hl_gamemovement.cpp
+index dade0b5da..12b9b05d4 100644
+--- a/game/shared/bms/hl_gamemovement.cpp
++++ b/game/shared/bms/hl_gamemovement.cpp
+@@ -1280,9 +1280,12 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
+ 	{
+ 		// See if the player is looking toward the top or the bottom
+ 		Vector velocity;
+-
++#ifdef CLIENT_DLL
++		VectorMA( m_vecForward * forwardSpeed, rightSpeed, m_vecRight, velocity );
++#else
+ 		VectorScale( m_vecForward, forwardSpeed, velocity );
+ 		VectorMA( velocity, rightSpeed, m_vecRight, velocity );
++#endif
+ 
+ 		VectorNormalize( velocity );
+ 
