@@ -1,0 +1,12 @@
+diff --git a/game/shared/bms/bms_grstatebase.cpp b/game/shared/bms/bms_grstatebase.cpp
+index 21f662fc1..4cd85e8cb 100644
+--- a/game/shared/bms/bms_grstatebase.cpp
++++ b/game/shared/bms/bms_grstatebase.cpp
+@@ -95,6 +95,6 @@ float CBM_GameRulesStateBase::GetRemainingTime( void ) const
+ #ifdef CLIENT_DLL
+ 	return MAX( 0.0f, m_flStateDoneTime - gpGlobals->curtime );
+ #else
+-	return MAX( m_flStateDoneTime - gpGlobals->curtime, 0.0f );
++	return MAX( 0.0f, m_flStateDoneTime - gpGlobals->curtime );
+ #endif
+ }
