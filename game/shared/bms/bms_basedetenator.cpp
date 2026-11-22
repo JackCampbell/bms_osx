@@ -115,7 +115,8 @@ void CBlackMesaBaseDetonator::Use( CBaseEntity *pActivator, CBaseEntity *pCaller
 void CBlackMesaBaseDetonator::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
 {
 	int contents = enginetrace->GetPointContents( vecOrigin, MASK_WATER );
-	int nModelIndex = ( contents & MASK_WATER ) ? g_sModelIndexWExplosion : g_sModelIndexFireball;
+	bool bInWater = ( contents & MASK_WATER ) != 0;
+	int nModelIndex = bInWater ? g_sModelIndexWExplosion : g_sModelIndexFireball;
 
 	Vector vecExplosionPos = vecOrigin + vecNormal * 16.0f;
 
@@ -175,7 +176,7 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 	if ( flDist < m_flTrackLeadDistance )
 	{
 		trace_t tr;
-		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4.0f ), Vector( 4.0f ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 
 		if ( tr.surface.flags & SURF_SKY )
 		{
