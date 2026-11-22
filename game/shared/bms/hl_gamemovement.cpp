@@ -27,7 +27,14 @@ static ConVar sv_ladder_horizon( "sv_ladder_horizon", "-0.3", FCVAR_REPLICATED )
 
 bool CHL2GameMovement::LadderMove( void )
 {
+#ifdef _MSC_VER
+	if ( LadderMove_HL2_Ladder() )
+		return true;
+
+	return LadderMove_HL1_Ladder();
+#else
 	return LadderMove_HL2_Ladder() || LadderMove_HL1_Ladder();
+#endif
 }
 
 bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
