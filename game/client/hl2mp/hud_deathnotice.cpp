@@ -49,11 +49,7 @@ public:
 
 	std::wstring Get() const
 	{
-#ifdef _MSC_VER
-		return std::move( m_Stream.str() );
-#else
 		return m_Stream.str();
-#endif
 	}
 
 private:
@@ -284,7 +280,11 @@ private:
 #endif
 	void CreateTextDeathNotice( const char *pszAttacker, const char *pszVictim )
 	{
+#ifdef _MSC_VER
+		std::wstring text = std::move( ( CWideStringBuilder() << pszAttacker << " killed " << pszVictim ).Get() );
+#else
 		std::wstring text = ( CWideStringBuilder() << pszAttacker << " killed " << pszVictim ).Get();
+#endif
 		CreateEntryLabel( text.c_str() );
 	}
 
@@ -296,7 +296,11 @@ private:
 		const char *pszVerb = " suicided";
 		if ( !strcmp( m_szWeapon, "frag" ) || !strcmp( m_szWeapon, "rpg" ) || !strcmp( m_szWeapon, "satchel" ) || !strcmp( m_szWeapon, "tripmine" ) )
 			pszVerb = " exploded";
+#ifdef _MSC_VER
+		std::wstring text = std::move( ( CWideStringBuilder() << pszVictim << pszVerb ).Get() );
+#else
 		std::wstring text = ( CWideStringBuilder() << pszVictim << pszVerb ).Get();
+#endif
 		CreateEntryLabel( text.c_str() );
 	}
 
