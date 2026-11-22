@@ -396,7 +396,11 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 	case TASK_XENTURRET_CHARGE_START:
 		{
 			m_OnChargeStart.FireOutput( this, this );
+#ifdef _MSC_VER
+			BaseClass::TaskComplete();
+#else
 			TaskComplete();
+#endif
 
 			if ( m_sndCharge )
 			{
@@ -411,7 +415,11 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 
 	case TASK_XENTURRET_CHARGE_END:
 		m_OnChargeEnd.FireOutput( this, this );
+#ifdef _MSC_VER
+		BaseClass::TaskComplete();
+#else
 		TaskComplete();
+#endif
 		break;
 
 	case TASK_XENTURRET_ATTACK_START:
@@ -438,8 +446,13 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 	case TASK_XENTURRET_ATTACK_END:
 		m_OnAttackEnd.FireOutput( this, this );
 		m_hBeam->TurnOn();
+#ifdef _MSC_VER
+		BaseClass::SetNextAttack( gpGlobals->curtime + sk_xenturret_attack_cooldown.GetFloat() );
+		BaseClass::TaskComplete();
+#else
 		m_flNextAttack = gpGlobals->curtime + sk_xenturret_attack_cooldown.GetFloat();
 		TaskComplete();
+#endif
 		break;
 
 	default:

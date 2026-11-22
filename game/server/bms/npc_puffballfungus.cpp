@@ -77,12 +77,12 @@ public:
 private:
 	inline void		DamagePlayersInRadius( void )
 	{
-		CBaseEntity *pList[33] = { NULL };
+		CBaseEntity *pList[33];
+		memset( pList, 0, sizeof( pList ) );
 		int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
 		for ( int i = 0; i < nCount; i++ )
 		{
-			CTakeDamageInfo info( this, this, pList[i]->GetHealth() - 1, DMG_POISON );
-			pList[i]->TakeDamage( info );
+			pList[i]->TakeDamage( CTakeDamageInfo( this, this, pList[i]->GetHealth() - 1, DMG_POISON ) );
 		}
 	}
 

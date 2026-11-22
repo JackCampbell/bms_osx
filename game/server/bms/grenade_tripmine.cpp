@@ -125,10 +125,15 @@ private:
 		if ( !m_hAttachedTo )
 			return true;
 
+#ifdef _MSC_VER
+		return ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f ||
+			   ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
+#else
 		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
 			return true;
 
 		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
+#endif
 	}
 
 	Vector					m_vAttachedOrigin;
@@ -237,23 +242,8 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
 
 	CTraceFilterTripMineTick filter( this, COLLISION_GROUP_NONE, GetThrower() );
 
-	Vector vecOrigin, vecForward, vecRight, vecUp;
-	matrix3x4_t matAttachment;
-	int iAttachment = LookupAttachment( "beam" );
-	if ( iAttachment >= 0 && GetAttachment( iAttachment, matAttachment ) )
-	{
-		MatrixGetColumn( matAttachment, 3, vecOrigin );
-		MatrixVectors( matAttachment, &vecForward, &vecRight, &vecUp );
-	}
-	else
-	{
-		Msg( "Warning: Missing beam attachment on grenade_tripmine. Removing!!!!\n" );
-		vecOrigin = GetAbsOrigin();
-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
-	}
-
 	trace_t tr;
-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
+	TraceBeam( tr, &filter, MAX_TRACE_LENGTH );
 
 	if ( tr.DidHitNonWorldEntity() )
 	{

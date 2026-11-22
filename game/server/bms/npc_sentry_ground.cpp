@@ -100,8 +100,7 @@ private:
 			m_hKeepUpright = CreateKeepUpright( GetAbsOrigin(), vec3_angle, this, 45.0f, true );
 			if ( m_hKeepUpright )
 			{
-				variant_t emptyVariant;
-				g_EventQueue.AddEvent( m_hKeepUpright, "Kill", emptyVariant, 3.0f, this, this );
+				g_EventQueue.AddEvent( m_hKeepUpright, "Kill", variant_t(), 3.0f, this, this );
 			}
 		}
 	}
@@ -121,7 +120,7 @@ private:
 			return 3;
 
 		if ( !IsOutOfAmmo() )
-			return m_bHackedByPlayer;
+			return m_bHackedByPlayer ? 1 : 0;
 
 		return 2;
 	}

@@ -722,8 +722,7 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 	{
 		std::random_shuffle( candidates, candidates + nCandidates );
 
-		nCandidates = MIN( nCandidates, nMaxObjects );
-		for ( int i = 0; i < nCandidates; i++ )
+		for ( int i = 0; i < Min( nMaxObjects, nCandidates ); i++ )
 		{
 			SelectPsychokinesisObject( candidates[i] );
 		}
