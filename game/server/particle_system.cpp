@@ -132,10 +132,9 @@ void ResetParticleEntities()
 {
 	for ( CBaseEntity *pEntity = gEntList.NextEnt( NULL ); pEntity; pEntity = gEntList.NextEnt( pEntity ) )
 	{
-		if ( FClassnameIs( pEntity, "info_particle_system" ) )
+		if ( pEntity->ClassMatches( "info_particle_system" ) )
 		{
-			variant_t emptyVariant;
-			pEntity->AcceptInput( "Reset", pEntity, pEntity, emptyVariant, 0 );
+			pEntity->AcceptInput( "Reset", pEntity, pEntity, variant_t(), 0 );
 		}
 	}
 }
