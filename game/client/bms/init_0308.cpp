@@ -146,8 +146,12 @@ private:
 
 	void UpdateClip( int nClip )
 	{
+#ifdef _MSC_VER
 		if ( nClip < 0 )
 			nClip = 0;
+#else
+		nClip = MAX( nClip, 0 );
+#endif
 		if ( nClip == m_nClipAmmo )
 			return;
 		FlashColors( "ClipFGColor", "ClipBGColor", m_nClipAmmo, m_nClipAmmo );
@@ -345,6 +349,9 @@ void CHudBaseAmmo::Reset()
 		ApplySettings( gHUD.m_pHudLayout->FindKey( CHudElement::GetName() ) );
 }
 
+#ifndef _MSC_VER
+inline
+#endif
 void CHudBaseAmmo::OnThink()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
