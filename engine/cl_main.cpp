@@ -2444,8 +2444,8 @@ int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int 
 #line 2282
 void CL_GetStartupImage( char *pOutBuffer, int nOutBufferSize )
 {
-	const char *pszSuffix = "";
 	float flAspectRatio = GetScreenAspect();
+	const char *pszSuffix = "";
 	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
 	{
 		pszSuffix = "_widescreen";
