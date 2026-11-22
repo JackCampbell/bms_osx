@@ -72,6 +72,9 @@ public:
 		return m_nXortState == XORT_STATE_DISPELLING || m_nXortState == XORT_STATE_POSSESSED;
 	}
 
+#ifdef _MSC_VER
+	float GetLoveBandsFraction( void );
+#else
 	float GetLoveBandsFraction( void )
 	{
 		float flMin = IsAlive() ? 0.03125f : 0.0f;
@@ -99,6 +102,7 @@ public:
 
 		return flFraction;
 	}
+#endif
 
 private:
 	bool					m_bWasDispelling;
@@ -436,9 +440,32 @@ void XortDispelCallback( const CEffectData &data )
 
 DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
 
+#ifdef _MSC_VER
+float C_NPC_Xort::GetLoveBandsFraction( void )
+{
+	float flMin = IsAlive() ? 0.03125f : 0.0f;
+	float flCurTime = gpGlobals->curtime;
+	float flFraction = ( m_nXortState == XORT_STATE_DISPELLING )
+		? ( flCurTime - m_flDispelChangeTime )
+		: ( ( m_flDispelChangeTime - flCurTime ) + XORT_LOVEBANDS_FADE_TIME );
+	flFraction /= XORT_LOVEBANDS_FADE_TIME;
+	return flFraction < flMin ? flMin : ( flFraction > 1.0f ? 1.0f : flFraction );
+}
+#endif
+
 void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+#ifdef _MSC_VER
+	if ( pAnimating && FClassnameIs( pAnimating, "npc_xort" ) )
+	{
+		SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+	}
+	else
+	{
+		SetFloatResult( 0.0f );
+	}
+#else
 	if ( pAnimating )
 	{
 		if ( FClassnameIs( pAnimating, "npc_xort" ) )
@@ -454,6 +481,7 @@ void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 	{
 		SetFloatResult( 0.0f );
 	}
+#endif
 }
 
 EXPOSE_INTERFACE( CMaterialProxyXortLoveBands, IMaterialProxy, "XortLoveBands" IMATERIAL_PROXY_INTERFACE_VERSION );

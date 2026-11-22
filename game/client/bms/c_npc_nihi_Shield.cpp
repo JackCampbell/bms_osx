@@ -356,7 +356,7 @@ void C_NihiBallz::GetRenderBounds( Vector& theMins, Vector& theMaxs )
 {
 	BaseClass::GetRenderBounds( theMins, theMaxs );
 
-	if ( m_nBallTypeNum < NIHIBALL_TYPE_SCALED_FIRST || m_nBallTypeNum > NIHIBALL_TYPE_SCALED_LAST )
+	if ( m_nBallTypeNum != NIHIBALL_TYPE_SCALED_FIRST && m_nBallTypeNum != NIHIBALL_TYPE_SCALED_LAST )
 		return;
 
 	theMins.x *= m_fMyRadius;
