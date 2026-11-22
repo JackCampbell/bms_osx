@@ -58,6 +58,28 @@ public:
 		m_bInReload = false;
 	}
 
+#ifdef CLIENT_DLL
+	virtual bool	Reload( void )
+	{
+		if ( m_iClip1 >= GetMaxClip1() )
+			return false;
+
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return false;
+
+		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+		{
+			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+			m_iClip1 += 1;
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			return true;
+		}
+
+		return false;
+	}
+#else
 	virtual bool	Reload( void )
 	{
 		if ( m_iClip1 >= GetMaxClip1() )
@@ -77,6 +99,7 @@ public:
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
 		return true;
 	}
+#endif
 
 #ifdef CLIENT_DLL
 	virtual void	DrawCrosshair( void )
@@ -193,6 +216,94 @@ public:
 		m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
 	}
 
+	void
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	__declspec(noinline)
+#endif
+	Pump( void )
+	{
+		SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
+		m_nButtons &= ~IN_WEAPON1;
+	}
+
+#ifdef CLIENT_DLL
+	virtual void	ItemPostFrame( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
+
+		if ( m_bInReload )
+		{
+			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+			if ( nAttack && m_iClip1 != 0 )
+			{
+				m_nButtons |= nAttack;
+				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+				{
+					SetNextPrimaryAttack( gpGlobals->curtime, false );
+					m_bInReload = false;
+					return;
+				}
+				FinishReload();
+				return;
+			}
+		}
+
+		if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+			return;
+
+		if ( m_bInReload )
+		{
+			if ( !Reload() )
+			{
+				FinishReload();
+			}
+			return;
+		}
+
+		if ( pPlayer->m_nButtons )
+			ResetFidgetTime();
+
+		if ( m_nButtons & IN_WEAPON1 )
+		{
+			Pump();
+			return;
+		}
+
+		m_nButtons |= pPlayer->m_nButtons;
+
+		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
+		{
+			StartReload();
+			return;
+		}
+
+		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+		{
+			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
+				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
+
+			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+
+			if ( m_iClip1 < 1 )
+			{
+				StartReload();
+				return;
+			}
+
+			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+			else
+				( this->*pfnAttack )();
+		}
+		else
+		{
+			WeaponIdle();
+		}
+	}
+#else
 	virtual void	ItemPostFrame( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -209,8 +320,7 @@ public:
 
 			if ( m_nButtons & IN_WEAPON1 )
 			{
-				SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
-				m_nButtons &= ~IN_WEAPON1;
+				Pump();
 				return;
 			}
 
@@ -240,43 +350,14 @@ public:
 				return;
 			}
 
-#ifdef CLIENT_DLL
-			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
-				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
-			else
-				( this->*pfnAttack )();
-#line 236
-#else
 			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
 				( this->*pfnAttack )();
 			else
 				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
-#endif
 			return;
 		}
 
 		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
-#ifdef CLIENT_DLL
-		if ( !nAttack || m_iClip1 == 0 )
-		{
-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
-				return;
-
-			if ( Reload() )
-				return;
-		}
-		else
-		{
-			m_nButtons |= nAttack;
-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-			{
-				SetNextPrimaryAttack( gpGlobals->curtime, false );
-				m_bInReload = false;
-				return;
-			}
-		}
-#line 258
-#else
 		if ( nAttack && m_iClip1 != 0 )
 		{
 			m_nButtons |= nAttack;
@@ -295,10 +376,10 @@ public:
 			if ( Reload() )
 				return;
 		}
-#endif
 
 		FinishReload();
 	}
+#endif
 
 #ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
