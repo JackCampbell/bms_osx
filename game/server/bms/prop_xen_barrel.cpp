@@ -96,7 +96,11 @@ public:
 	{
 		SetModelScale( 1.0f );
 
+#ifdef _MSC_VER
 		const char *szModel = STRING( CBaseEntity::GetModelName() );
+#else
+		const char *szModel = STRING( GetModelName() );
+#endif
 
 		if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR )
 		{
@@ -266,7 +270,7 @@ public:
 #ifdef _MSC_VER
 		SetState( XEN_BARREL_STATE_IDLE );
 #else
-		GoToIdle();
+		SetState( XEN_BARREL_STATE_IDLE, true );
 #endif
 
 		m_takedamage = DAMAGE_YES;
@@ -358,6 +362,7 @@ public:
 		bool bDamaged = m_bDamaged;
 		m_bDamaged = false;
 
+#ifdef _MSC_VER
 		if ( m_nIamDead > 0 )
 		{
 			GoToExplode();
@@ -369,12 +374,8 @@ public:
 		{
 			if ( m_tMyState != XEN_BARREL_STATE_IDLE )
 			{
-#ifdef _MSC_VER
 				PropSetSequence( SelectIdleSequence() );
 				m_tMyState = XEN_BARREL_STATE_IDLE;
-#else
-				GoToIdle();
-#endif
 			}
 			return;
 		}
@@ -403,13 +404,32 @@ public:
 
 		if ( m_tMyState != XEN_BARREL_STATE_IDLE )
 		{
-#ifdef _MSC_VER
 			PropSetSequence( SelectIdleSequence() );
 			m_tMyState = XEN_BARREL_STATE_IDLE;
-#else
-			GoToIdle();
-#endif
 		}
+#else
+		if ( m_nIamDead > 0 )
+		{
+			SetState( XEN_BARREL_STATE_EXPLODE );
+		}
+		else if ( m_nIamDead == 0 && m_iHealth < sk_xen_barrel_hp_explosion_threshold.GetInt() )
+		{
+			SetState( XEN_BARREL_STATE_IDLE );
+		}
+		else if ( bDamaged && gpGlobals->curtime > m_flNextFlinchTime )
+		{
+			m_flNextFlinchTime = gpGlobals->curtime + RandomInt( sk_xen_barrel_flinch_delay_min.GetFloat(), sk_xen_barrel_flinch_delay_max.GetFloat() );
+			SetState( XEN_BARREL_STATE_FLINCH );
+		}
+		else if ( m_nVariantType == XEN_BARREL_CACTUS_REGENERATOR && m_iHealth != m_iMaxHealth )
+		{
+			SetState( XEN_BARREL_STATE_REGENERATE );
+		}
+		else
+		{
+			SetState( XEN_BARREL_STATE_IDLE );
+		}
+#endif
 	}
 
 	virtual int OnTakeDamage( const CTakeDamageInfo &info )
@@ -432,6 +452,7 @@ public:
 		{
 			SetHealth( info.GetDamage() );
 			m_nIamDead = 1;
+#ifdef _MSC_VER
 			if ( m_tMyState != XEN_BARREL_STATE_EXPLODE )
 			{
 				PropSetSequence( m_nSeqExplode );
@@ -439,6 +460,9 @@ public:
 				ResetSequenceInfo();
 				m_tMyState = XEN_BARREL_STATE_EXPLODE;
 			}
+#else
+			SetState( XEN_BARREL_STATE_EXPLODE );
+#endif
 			if ( m_nVariantType == XEN_BARREL_CACTUS_EXPLODER )
 			{
 				m_iHealth = m_iMaxHealth;
@@ -483,7 +507,7 @@ public:
 #ifdef _MSC_VER
 			SetState( XEN_BARREL_STATE_IDLE );
 #else
-			GoToIdle();
+			SetState( XEN_BARREL_STATE_IDLE, true );
 #endif
 		}
 	}
@@ -541,7 +565,6 @@ public:
 			break;
 		}
 	}
-#endif
 
 	void GoToIdle()
 	{
@@ -559,6 +582,34 @@ public:
 			m_tMyState = XEN_BARREL_STATE_EXPLODE;
 		}
 	}
+#else
+	void SetState( XenBarrelState_t tState, bool bForce = false )
+	{
+		if ( m_tMyState == tState && !bForce )
+			return;
+
+		switch ( tState )
+		{
+		case XEN_BARREL_STATE_IDLE:
+			PropSetSequence( SelectIdleSequence() );
+			break;
+		case XEN_BARREL_STATE_FLINCH:
+			PropSetSequence( m_nSeqFlinch );
+			break;
+		case XEN_BARREL_STATE_REGENERATE:
+			m_flRegenAccum = 0;
+			UpdateSwellPose();
+			break;
+		case XEN_BARREL_STATE_EXPLODE:
+			PropSetSequence( m_nSeqExplode );
+			if ( GetCycle() != 0.0f ) SetCycle( 0.0f );
+			ResetSequenceInfo();
+			break;
+		}
+
+		m_tMyState = tState;
+	}
+#endif
 
 	void Explode()
 	{
