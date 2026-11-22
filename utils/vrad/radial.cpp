@@ -70,7 +70,7 @@ void InitXAO()
 		dirs[i] = dir;
 		for ( int b = 0; b < 4; b++ )
 		{
-			float w = sqrtf( max( 0.0f, DotProduct( dir, basis[b] ) ) );
+			float w = sqrtf( max( 0.0f, DotProduct( basis[b], dir ) ) );
 			weights[b][i] = w;
 			sumWeights[b] += w;
 		}
@@ -81,7 +81,7 @@ void InitXAO()
 	{
 		for ( int b = 0; b < 4; b++ )
 		{
-			weights[b][i] *= ( sumWeights[b] > 0.0f ) ? ( 1.0f / sumWeights[b] ) : 1.0f;
+			weights[b][i] = ( ( sumWeights[b] > 0.0f ) ? ( 1.0f / sumWeights[b] ) : 1.0f ) * weights[b][i];
 		}
 	}
 
@@ -1010,12 +1010,12 @@ void FinalLightFace( int iThread, int facenum )
 		int nLuxelBytes = fl->numluxels * 4;
 		for( bumpSample = 0; bumpSample < bumpSampleCount; ++bumpSample )
 		{
-			pdata[bumpSample] = &(*pdlightdata)[f->lightofs + (k * bumpSampleCount + bumpSample) * nLuxelBytes];
+			pdata[bumpSample] = pdlightdata->Base() + f->lightofs + (k * bumpSampleCount + bumpSample) * nLuxelBytes;
 		}
 
 		if ( k == 0 )
 		{
-			pSunData = &(*pdlightdata)[f->lightofs - MAXLIGHTMAPS * 4 - nLuxelBytes];
+			pSunData = pdlightdata->Base() + f->lightofs - MAXLIGHTMAPS * 4 - nLuxelBytes;
 		}
 
 		// Compute the average luxel color, but not for the bump samples

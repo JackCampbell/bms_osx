@@ -487,10 +487,10 @@ bool LoadRealSkyLight( const char *pSkyName )
 				dst.Init();
 				for ( int sy = 0; sy < ssY; sy++ )
 				{
-					float v = ( (float)y + ( (float)sy + 0.5f ) * invSsY ) / (float)h;
 					for ( int sx = 0; sx < ssX; sx++ )
 					{
 						float u = ( (float)x + ( (float)sx + 0.5f ) * invSsX ) / (float)w;
+						float v = ( (float)y + ( (float)sy + 0.5f ) * invSsY ) / (float)h;
 						dst += BilinearSampleFace( pSrcPixels, srcW, srcH, Vector2D( u, v ) );
 					}
 				}
@@ -503,6 +503,69 @@ bool LoadRealSkyLight( const char *pSkyName )
 
 	Msg( "\nSkybox Cubemap Compute: %s!\n\n", bSuccess ? "SUCCESS" : "FAILED" );
 	return bSuccess;
+}
+
+void ComputeXAOAt4Points( const FourVectors &pos, FourVectors *pNormals, Vector4D outXAO[4] )
+{
+	FourVectors binormal, tangent;
+	BuildTangentBasis4( pNormals[0], &tangent, &binormal );
+
+	fltx4 ao[4];
+	ao[0] = Four_Zeros;
+	ao[1] = Four_Zeros;
+	ao[2] = Four_Zeros;
+	ao[3] = Four_Zeros;
+
+	fltx4 half = ReplicateX4( 0.5f );
+
+	for ( int ray = g_XAORayDirs.Count() - 1; ray >= 0; ray-- )
+	{
+		fltx4 nudge = ReplicateX4( 1.375f );
+		const FourVectors &rayDir = g_XAORayDirs[ray];
+		fltx4 rayLen = ReplicateX4( g_flXAORayLength );
+
+		FourVectors worldDir;
+		worldDir.x = AddSIMD( AddSIMD( MulSIMD( rayDir.x, tangent.x ), MulSIMD( rayDir.y, binormal.x ) ), MulSIMD( pNormals[0].x, rayDir.z ) );
+		worldDir.y = AddSIMD( AddSIMD( MulSIMD( rayDir.x, tangent.y ), MulSIMD( rayDir.y, binormal.y ) ), MulSIMD( pNormals[0].y, rayDir.z ) );
+		worldDir.z = AddSIMD( AddSIMD( MulSIMD( rayDir.x, tangent.z ), MulSIMD( rayDir.y, binormal.z ) ), MulSIMD( pNormals[0].z, rayDir.z ) );
+
+		FourVectors rayDelta;
+		rayDelta.x = MulSIMD( rayLen, worldDir.x );
+		rayDelta.y = MulSIMD( rayLen, worldDir.y );
+		rayDelta.z = MulSIMD( rayLen, worldDir.z );
+
+		fltx4 totalVis = Four_Zeros;
+		FourVectors startPos = pos;
+		for ( int step = 0; step < 2; step++ )
+		{
+			startPos.x = AddSIMD( startPos.x, MulSIMD( pNormals[0].x, nudge ) );
+			startPos.y = AddSIMD( startPos.y, MulSIMD( pNormals[0].y, nudge ) );
+			startPos.z = AddSIMD( startPos.z, MulSIMD( pNormals[0].z, nudge ) );
+
+			FourVectors endPos;
+			endPos.x = AddSIMD( startPos.x, rayDelta.x );
+			endPos.y = AddSIMD( startPos.y, rayDelta.y );
+			endPos.z = AddSIMD( startPos.z, rayDelta.z );
+
+			fltx4 fracVis = Four_Ones;
+			TestLine( startPos, endPos, &fracVis, -1 );
+			totalVis = AddSIMD( totalVis, MulSIMD( fracVis, half ) );
+		}
+
+		for ( int b = 0; b < 4; b++ )
+		{
+			ao[b] = AddSIMD( ao[b], MulSIMD( g_XAOWeights[b][ray], totalVis ) );
+		}
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		for ( int b = 0; b < 4; b++ )
+		{
+			float v = SubFloat( ao[b], i );
+			outXAO[i][b] = powf( min( v, 1.0f ), g_flXAOHardness );
+		}
+	}
 }
 
 Vector SampleRealSkyLight( const Vector &dir )

@@ -19,6 +19,24 @@
 #include "tools_minidump.h"
 #include "loadcmdline.h"
 #include "byteswap.h"
+#include "vstdlib/random.h"
+
+void JitterVertexPosition( Vector &v )
+{
+	for ( int i = 0; i < 3; i++ )
+	{
+		float rounded = roundf( v[i] );
+		v[i] = roundf( v[i] * 128.0f ) * ( 1.0f / 128.0f );
+		if ( fabsf( v[i] - rounded ) < 0.0625f )
+		{
+			v[i] = rounded + ( ( RandomFloat( 0.0f, 1.0f ) > 0.0f ) ? 1.0f : -1.0f ) * 0.0625f;
+		}
+		else
+		{
+			v[i] += RandomFloat( -0.03125f, 0.03125f );
+		}
+	}
+}
 
 #define ALLOWDEBUGOPTIONS (0 || _DEBUG)
 
