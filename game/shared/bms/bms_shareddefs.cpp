@@ -484,43 +484,44 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 
 	if ( !pFollow )
 	{
-		if ( pEntity->IsFollowingEntity() )
-			pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
+		if ( !pEntity->IsFollowingEntity() )
+			return false;
+
+		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
 	}
 
-	if ( !pFollow )
-		return false;
-
-
-	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
-	CStudioHdr *pHdr = pEntity->GetModelPtr();
-
-	for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+	if ( pFollow )
 	{
-		int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
-		if ( iBone == -1 )
-			continue;
+		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
+		CStudioHdr *pHdr = pEntity->GetModelPtr();
 
-		matrix3x4_t followBones[MAXSTUDIOBONES];
+		for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+		{
+			int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
+			if ( iBone == -1 )
+				continue;
+
+			matrix3x4_t followBones[MAXSTUDIOBONES];
 #ifdef CLIENT_DLL
-		pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
+			pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
 #else
 #line 493
-		pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+			pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
 #endif
 #line 494
 
-		matrix3x4_t boneLocal, boneLocalInv, boneWorld;
-		SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
-		MatrixInvert( boneLocal, boneLocalInv );
-		ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
+			matrix3x4_t boneLocal, boneLocalInv, boneWorld;
+			SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
+			MatrixInvert( boneLocal, boneLocalInv );
+			ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
 
-		if ( pAngles )
-			MatrixAngles( boneWorld, *pAngles );
-		if ( pOrigin )
-			MatrixGetColumn( boneWorld, 3, *pOrigin );
+			if ( pAngles )
+				MatrixAngles( boneWorld, *pAngles );
+			if ( pOrigin )
+				MatrixGetColumn( boneWorld, 3, *pOrigin );
 
-		return true;
+			return true;
+		}
 	}
 
 	return false;
