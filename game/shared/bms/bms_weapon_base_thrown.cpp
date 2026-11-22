@@ -82,6 +82,19 @@ bool CBlackMesaBaseWeaponThrown::Deploy( void )
 
 bool CBlackMesaBaseWeaponThrown::Reload( void )
 {
+#ifdef CLIENT_DLL
+	if ( !HasPrimaryAmmo() )
+		return false;
+
+	if ( m_flNextReload <= gpGlobals->curtime )
+	{
+		SendWeaponAnimResetAttack( IsActivityAvailable( ACT_VM_RELOAD ) ? ACT_VM_RELOAD : ACT_VM_DRAW, 0 );
+		m_flNextReload = FLT_MAX;
+		return true;
+	}
+
+	return false;
+#else
 	bool bRet = HasPrimaryAmmo();
 	if ( bRet )
 	{
@@ -97,6 +110,7 @@ bool CBlackMesaBaseWeaponThrown::Reload( void )
 	}
 
 	return bRet;
+#endif
 }
 
 CBlackMesaBaseWeaponThrown::CBlackMesaBaseWeaponThrown()
