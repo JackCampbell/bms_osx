@@ -1730,14 +1730,17 @@ void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int pr
 				for ( int v = 0; v < pStudioMesh->numvertices; v += 4 )
 				{
 					int batchCount = min( 4, pStudioMesh->numvertices - v );
+					int last = batchCount - 1;
 					Vector posArr[4];
 					Vector normArr[4];
-					for ( int k = 0; k < 4; k++ )
-					{
-						int idx = v + min( k, batchCount - 1 );
-						posArr[k] = *vertData->Position( idx );
-						normArr[k] = *vertData->Normal( idx );
-					}
+					posArr[0] = *vertData->Position( v + min( 0, last ) );
+					normArr[0] = *vertData->Normal( v + min( 0, last ) );
+					posArr[1] = *vertData->Position( v + min( 1, last ) );
+					normArr[1] = *vertData->Normal( v + min( 1, last ) );
+					posArr[2] = *vertData->Position( v + min( 2, last ) );
+					normArr[2] = *vertData->Normal( v + min( 2, last ) );
+					posArr[3] = *vertData->Position( v + min( 3, last ) );
+					normArr[3] = *vertData->Normal( v + min( 3, last ) );
 
 					FourVectors pos4, norm4;
 					pos4.LoadAndSwizzle( posArr[0], posArr[1], posArr[2], posArr[3] );
