@@ -103,10 +103,7 @@ inline const char *GetDigitalActionCommand( const ControllerDigitalActionToComma
 // The data of the controller with the largest active deflection.
 static bool GetAnalogActionData( int nAction, InputAnalogActionData_t &data )
 {
-	data.eMode = k_EInputSourceMode_None;
-	data.x = 0.0f;
-	data.y = 0.0f;
-	data.bActive = false;
+	V_memset( &data, 0, sizeof( data ) );
 
 	bool bGotData = false;
 	float flBestLengthSqr = -1.0f;
@@ -117,13 +114,13 @@ static bool GetAnalogActionData( int nAction, InputAnalogActionData_t &data )
 		if ( !inputsystem->GetAnalogActionData( i, nAction, &controllerData ) )
 			continue;
 
+		bGotData = true;
 		float flLengthSqr = controllerData.bActive ? controllerData.x * controllerData.x + controllerData.y * controllerData.y : -1.0f;
 		if ( flLengthSqr > flBestLengthSqr )
 		{
 			flBestLengthSqr = flLengthSqr;
 			data = controllerData;
 		}
-		bGotData = true;
 	}
 
 	return bGotData;
@@ -142,6 +139,7 @@ static bool GetSummedAnalogActionData( int nAction, InputAnalogActionData_t &dat
 		if ( !inputsystem->GetAnalogActionData( i, nAction, &controllerData ) )
 			continue;
 
+		bGotData = true;
 		if ( controllerData.bActive )
 		{
 			if ( !data.bActive )
@@ -152,7 +150,6 @@ static bool GetSummedAnalogActionData( int nAction, InputAnalogActionData_t &dat
 			data.x += controllerData.x;
 			data.y += controllerData.y;
 		}
-		bGotData = true;
 	}
 
 	return bGotData;
@@ -345,40 +342,37 @@ void CInput::SteamControllerGyroLook( float frametime, QAngle &viewangles, CUser
 
 bool CInput::InitializeSteamControllerGameActionSets()
 {
-	bool bResult = inputsystem->IsSteamInputAvailable();
-	if ( bResult )
+	if ( !inputsystem->IsSteamInputAvailable() )
+		return false;
+
+	V_memset( g_ControllerDigitalActionState, 0, sizeof( g_ControllerDigitalActionState ) );
+
+	bool bGotHandle = true;
+	for ( int i = 0; i < ARRAYSIZE( g_ControllerDigitalGameActions ); ++i )
 	{
-		V_memset( g_ControllerDigitalActionState, 0, sizeof( g_ControllerDigitalActionState ) );
-
-		bool bGotHandle = true;
-		for ( int i = 0; i < ARRAYSIZE( g_ControllerDigitalGameActions ); ++i )
-		{
-			int handle = inputsystem->RegisterDigitalAction( g_ControllerDigitalGameActions[i].action );
-			if ( handle == -1 )
-				bGotHandle = false;
-			else
-				g_ControllerDigitalGameActions[i].handle = handle;
-		}
-
-		g_ControllerMoveHandle = inputsystem->RegisterAnalogAction( "Move" );
-		if ( g_ControllerMoveHandle == -1 )
+		int handle = inputsystem->RegisterDigitalAction( g_ControllerDigitalGameActions[i].action );
+		if ( handle == -1 )
 			bGotHandle = false;
-
-		g_ControllerCameraHandle = inputsystem->RegisterAnalogAction( "Camera" );
-		if ( g_ControllerCameraHandle == -1 )
-			bGotHandle = false;
-
-		g_ControllerJoystickCameraHandle = inputsystem->RegisterAnalogAction( "JoystickCamera" );
-		if ( g_ControllerJoystickCameraHandle == -1 )
-			bGotHandle = false;
-
-		if ( bGotHandle )
-			m_PreferredGameActionSet = GAME_ACTION_SET_MENUCONTROLS;
 		else
-			bResult = false;
+			g_ControllerDigitalGameActions[i].handle = handle;
 	}
 
-	return bResult;
+	g_ControllerMoveHandle = inputsystem->RegisterAnalogAction( "Move" );
+	if ( g_ControllerMoveHandle == -1 )
+		bGotHandle = false;
+
+	g_ControllerCameraHandle = inputsystem->RegisterAnalogAction( "Camera" );
+	if ( g_ControllerCameraHandle == -1 )
+		bGotHandle = false;
+
+	g_ControllerJoystickCameraHandle = inputsystem->RegisterAnalogAction( "JoystickCamera" );
+	if ( g_ControllerJoystickCameraHandle == -1 )
+		bGotHandle = false;
+
+	if ( bGotHandle )
+		m_PreferredGameActionSet = GAME_ACTION_SET_MENUCONTROLS;
+
+	return bGotHandle;
 }
 
 //-----------------------------------------------------------------------------

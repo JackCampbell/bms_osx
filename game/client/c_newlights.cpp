@@ -791,6 +791,19 @@ void C_NewLightSpot::UpdateGodRays( void )
 static VMatrix s_matSpotLightRotate;
 static bool s_bSpotLightRotateReady = false;
 
+static FORCEINLINE void SetSpotCookieParams( newLightSpot_t &light, int nFramesX, int nFramesY, float flFps, bool bScrollMode, float flScrollU, float flScrollV )
+{
+	light.m_bCookieScrollMode = bScrollMode;
+	light.m_flCookieScrollSpeedU = flScrollU;
+	light.m_flCookieScrollSpeedV = flScrollV;
+	light.m_nCookieFramesX = nFramesX;
+	light.m_nCookieFramesY = nFramesY;
+	light.m_nCookieFrames = MAX( 1, nFramesX * nFramesY );
+	light.m_flCookieFrameU = 1.0f / nFramesX;
+	light.m_flCookieFrameV = 1.0f / nFramesY;
+	light.m_flCookieFps = flFps;
+}
+
 void C_NewLightSpot::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
@@ -813,17 +826,7 @@ void C_NewLightSpot::OnDataChanged( DataUpdateType_t type )
 				Warning( "TexCookieFramesX for LightSpot - %s CookieName - %s is 0. TextureName is INVALID \n", GetDebugName(), texName );
 			}
 
-			int nFramesX = m_nTexCookieFramesX;
-			int nFramesY = m_nTexCookieFramesY;
-			m_Light.m_flCookieScrollSpeedV = m_fTexCookieScrollSpeedV;
-			m_Light.m_flCookieScrollSpeedU = m_fTexCookieScrollSpeedU;
-			m_Light.m_bCookieScrollMode = bTexCookieScrollMode;
-			m_Light.m_flCookieFps = m_fTexCookieFps;
-			m_Light.m_nCookieFrames = MAX( 1, nFramesY * nFramesX );
-			m_Light.m_nCookieFramesX = nFramesX;
-			m_Light.m_nCookieFramesY = nFramesY;
-			m_Light.m_flCookieFrameU = 1.0f / nFramesX;
-			m_Light.m_flCookieFrameV = 1.0f / nFramesY;
+			SetSpotCookieParams( m_Light, m_nTexCookieFramesX, m_nTexCookieFramesY, m_fTexCookieFps, bTexCookieScrollMode, m_fTexCookieScrollSpeedU, m_fTexCookieScrollSpeedV );
 		}
 
 		if ( m_bLightnGodRayMode == 0 || m_bLightnGodRayMode == 2 )
