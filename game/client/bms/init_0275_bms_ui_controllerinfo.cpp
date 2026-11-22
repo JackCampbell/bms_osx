@@ -800,7 +800,7 @@ void ProxyUI_UpdateControllerBindings()
 	}
 }
 
-static CUtlString FormatServerAddress( uint32 unIP, uint16 usPort )
+static inline CUtlString FormatServerAddress( uint32 unIP, uint16 usPort )
 {
 	return CUtlString( CFmtStr( "%u.%u.%u.%u:%u", unIP >> 24, ( unIP >> 16 ) & 0xff, ( unIP >> 8 ) & 0xff, unIP & 0xff, usPort ) );
 }
@@ -817,9 +817,9 @@ void ProxyUI_UpdateServerHistory()
 
 	ProxyUIMessage message( "favoriteServersChanged" );
 	message.BeginArray( "servers" );
-	if ( steamapicontext && steamapicontext->SteamMatchmaking() )
+	ISteamMatchmaking *pMatchmaking = steamapicontext ? steamapicontext->SteamMatchmaking() : NULL;
+	if ( pMatchmaking )
 	{
-		ISteamMatchmaking *pMatchmaking = steamapicontext->SteamMatchmaking();
 		int nFavorites = pMatchmaking->GetFavoriteGameCount();
 		for ( int i = 0; i < nFavorites; i++ )
 		{
