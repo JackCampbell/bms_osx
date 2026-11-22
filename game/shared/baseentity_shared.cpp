@@ -1339,11 +1339,13 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 		}
 	}
 	m_pPhysicsObject = pPhysics;
+#ifndef CLIENT_DLL
 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
 	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
 	{
 		AddSolidFlags( FSOLID_NOT_MOVEABLE );
 	}
+#endif
 	if ( bNew )
 	{
 		CollisionRulesChanged();
