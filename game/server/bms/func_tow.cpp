@@ -24,7 +24,9 @@ public:
 
 	virtual void OnStopControlled()
 	{
+#ifndef _MSC_VER
 		EmitSound( "func_tow.Retire" );
+#endif
 
 		if ( m_hLaserDot )
 		{
@@ -115,10 +117,15 @@ bool CFuncTOW::AcceptInput( const char *szInputName, CBaseEntity *pActivator, CB
 
 void CFuncTOW::OnStartControlled()
 {
+#ifdef _MSC_VER
+	if ( !m_hDynamicProp )
+		return;
+#else
 	EmitSound( "func_tow.Deploy" );
 
 	if ( !HasMissile() || !m_hDynamicProp )
 		return;
+#endif
 
 	if ( !m_hLaserDot )
 	{
@@ -130,6 +137,9 @@ void CFuncTOW::OnStartControlled()
 
 void CFuncTOW::Fire( int bulletCount, const Vector &barrelEnd, const Vector &forward, CBaseEntity *pAttacker, bool bIgnoreSpread )
 {
+	if ( !m_hDynamicProp )
+		return;
+
 	if ( !HasMissile() )
 		return;
 
