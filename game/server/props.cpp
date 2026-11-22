@@ -7,6 +7,9 @@
 
 
 #include "cbase.h"
+#ifdef _MSC_VER
+#include <algorithm>
+#endif
 #include "BasePropDoor.h"
 #include "ai_basenpc.h"
 #include "npcevent.h"
@@ -3252,13 +3255,21 @@ int CPhysicsProp::OnTakeDamage( const CTakeDamageInfo &info )
 
 				trace_t tr;
 				UTIL_TraceLine( WorldSpaceCenter(), WorldSpaceCenter() + vel, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+#ifdef _MSC_VER
+				CSoundEnt::InsertSound( SOUND_DANGER, tr.endpos, std::max( m_explodeRadius, (float)dangerRadius ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#else
 				CSoundEnt::InsertSound( SOUND_DANGER, tr.endpos, Max( (float)dangerRadius, m_explodeRadius ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#endif
 			}
 		}
 	}
 	else if ( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
 	{
+#ifdef _MSC_VER
+		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), std::max( m_explodeRadius, 128.0f ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#else
 		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#endif
 #line 3139
 	}
 	

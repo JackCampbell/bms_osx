@@ -3252,7 +3252,7 @@ int CBaseEntity::Restore( IRestore &restore )
 
 
 #ifdef _MSC_VER
-static Vector ClampEntityPosition( const Vector &vecPosition )
+Vector ClampEntityPosition( const Vector &vecPosition )
 {
 	Vector vecReasonable = vecPosition;
 	for ( int i = 0; i < 3; ++i )

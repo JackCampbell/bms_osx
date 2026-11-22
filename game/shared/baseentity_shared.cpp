@@ -1801,11 +1801,11 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	bool bDoServerEffects = true;
 #if defined( GAME_DLL )
 	char szWeaponName[64] = "";
+#endif
 	if ( g_pGameRules->IsMultiplayer() )
 	{
 		bDoServerEffects = false;
 	}
-#endif
 
 #if defined( GAME_DLL )
 	if( IsPlayer() )
@@ -1886,12 +1886,10 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	{
 		iSeed = CBaseEntity::GetPredictionRandomSeed( true ) & 255;
 	}
-#ifdef GAME_DLL
 	else
 	{
 		iSeed = RandomInt( 0, 255 ) & 255;
 	}
-#endif
 
 #if defined( GAME_DLL )
 	float flDamage = info.m_flDamage;
