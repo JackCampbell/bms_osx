@@ -52,8 +52,7 @@ public:
 			Vector vecTarget( x, y, z );
 			m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
 
-			variant_t emptyVariant;
-			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
+			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, variant_t(), 0 );
 		}
 	}
 

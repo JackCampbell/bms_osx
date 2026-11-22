@@ -22,12 +22,14 @@ public:
 	{
 		char *pszParams = (char *)inputdata.value.String();
 
-		CBaseEntity *pParent = gEntList.FindEntityByName( NULL, strtok( pszParams, " " ) );
-		CBaseEntity *pChild = gEntList.FindEntityByName( NULL, strtok( NULL, " " ) );
+		char *pszParentName = strtok( pszParams, " " );
+		CBaseEntity *pParent = gEntList.FindEntityByName( NULL, pszParentName );
+		char *pszChildName = strtok( NULL, " " );
+		CBaseEntity *pChild = gEntList.FindEntityByName( NULL, pszChildName );
 		if ( !pChild || !pParent )
 			return;
 
-		if ( HasSpawnFlags( SF_LOGIC_PARENT_TELEPORT ) )
+		if ( m_spawnflags & SF_LOGIC_PARENT_TELEPORT )
 		{
 			pChild->Teleport( &pParent->GetAbsOrigin(), &pParent->GetAbsAngles(), NULL );
 		}

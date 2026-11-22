@@ -588,8 +588,7 @@ float CBlackMesaPlayer::PlayScene( const char *pszScene, float flDelay, AI_Respo
 bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *pszScene, int nBufSize )
 {
 	AI_Response response;
-	bool bResult = GetExpresser()->SpeakFindResponse( response, concept );
-	if ( bResult )
+	if ( GetExpresser()->SpeakFindResponse( response, concept ) )
 	{
 		if ( response.IsApplyContextToWorld() )
 		{
@@ -605,9 +604,10 @@ bool CBlackMesaPlayer::GetResponseSceneFromConcept( AIConcept_t concept, char *p
 		}
 
 		V_memcpy( pszScene, response.GetResponsePtr(), nBufSize );
+		return true;
 	}
 
-	return bResult;
+	return false;
 }
 
 //-----------------------------------------------------------------------------

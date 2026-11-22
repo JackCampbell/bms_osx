@@ -52,7 +52,10 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< CBaseAnimating > hGib, int 
 	{
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 		if ( pPlayer && !pPlayer->FInViewCone( hGib ) )
-			return !pPlayer->FInViewCone( hGib );
+		{
+			if ( !pPlayer->FInViewCone( hGib ) )
+				return true;
+		}
 	}
 
 	return false;
