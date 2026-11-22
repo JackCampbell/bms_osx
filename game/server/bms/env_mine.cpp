@@ -85,8 +85,7 @@ void CEnv_Mine::InputDetonate( inputdata_t &inputdata )
 
 int CEnv_Mine::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	CBaseEntity *pInflictor = info.GetInflictor();
-	if ( pInflictor && pInflictor->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE && pInflictor->ClassMatches( GetClassname() ) )
+	if ( info.GetInflictor() && info.GetInflictor()->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE && info.GetInflictor()->ClassMatches( GetClassname() ) )
 		return 0;
 
 	if ( m_iHealth > 0 )
@@ -105,8 +104,7 @@ void CEnv_Mine::Event_Killed( const CTakeDamageInfo &info )
 	float flDelay = RandomFloat( 0.0f, 0.25f );
 	g_EventQueue.CancelEventOn( this, "Detonate" );
 
-	variant_t emptyVariant;
-	g_EventQueue.AddEvent( this, "Detonate", emptyVariant, flDelay, this, this );
+	g_EventQueue.AddEvent( this, "Detonate", variant_t(), flDelay, this, this );
 }
 
 void CEnv_Mine::Spawn()

@@ -27,13 +27,13 @@ void DoHitBoxGroupSpecial( CBaseEntity *pEntity, CTakeDamageInfo *pInfo, const V
 
 		if ( pInfo->GetAmmoType() != GetAmmoDef()->Index( "357" ) )
 		{
-			Vector vecReflect = vecDir + ptr->plane.normal * ( -2.0f * vecDir.Dot( ptr->plane.normal ) );
-			Vector vecSpread;
-			vecSpread.Random( -0.2f, 0.2f );
-			vecReflect += vecSpread;
+			Vector vecReflect;
+			VectorMA( vecDir, -2.0f * DotProduct( vecDir, ptr->plane.normal ), ptr->plane.normal, vecReflect );
+
+			Vector vecEnd = ptr->endpos + ( RandomVector( -0.2f, 0.2f ) + vecReflect ) * 8192.0f;
 
 			trace_t tr;
-			UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192.0f, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &tr );
+			UTIL_TraceLine( ptr->endpos, vecEnd, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &tr );
 			UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
 
 			pInfo->ScaleDamage( sk_npc_ricochet.GetFloat() );
