@@ -175,7 +175,7 @@ void CNihiPortalsBase::UpdateFacingToTarget( CBaseEntity *pTarget )
 		return;
 
 	Vector vecDir = pTarget->GetAbsOrigin() - GetAbsOrigin();
-	VectorNormalize( vecDir );
+	vecDir.NormalizeInPlace();
 
 	QAngle angles;
 	VectorAngles( vecDir, angles );

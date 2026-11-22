@@ -90,6 +90,10 @@ public:
 	virtual bool CreateBehaviors();
 	virtual bool OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 );
 	void InputAssault( inputdata_t &inputdata );
+#ifndef _MSC_VER
+	inline
+#endif
+	void FireSpit( const char *pszModel, const Vector &vecVelocity );
 
 	Vector GetMouthPos()
 	{
@@ -205,23 +209,17 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 		Vector vecToss;
 		if ( GetEnemy() && CanSpit( GetEnemy()->EyePosition(), &vecToss ) )
 		{
-			float flVelocity = VectorNormalize( vecToss );
+			float flVelocity = vecToss.NormalizeInPlace();
 			CShotManipulator manipulator( vecToss );
 
 			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
 			{
+				float flLargeCount = sk_bullsquid_spit_amount.GetFloat() * 0.25f;
+				const char *pszModel = ( i > flLargeCount ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl";
 				const Vector &vecSpread = sk_bullsquid_spit_cone.GetVector();
 				Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
 
-				float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
-
-				Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
-
-				QAngle angAngles = RandomAngle( 0, 360 );
-				AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
-
-				CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
-				GetShotRegulator()->OnFiredWeapon();
+				FireSpit( pszModel, vecVelocity );
 			}
 		}
 	}
@@ -237,12 +235,12 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 		for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 		{
 			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
-			VectorNormalize( vecDir );
+			vecDir.NormalizeInPlace();
 
 			if ( pEntity->IsPlayer() )
 			{
 				pEntity->ViewPunch( UTIL_QAngleFromConVar( sk_bullsquid_viewpunch_whip ) );
-				pEntity->ApplyAbsVelocityImpulse( vecDir * sk_bullsquid_whip_force.GetFloat() + Vector( 0, 0, sk_bullsquid_whip_force.GetFloat() * 0.4f ) );
+				pEntity->ApplyAbsVelocityImpulse( vecDir * sk_bullsquid_whip_force.GetFloat() + Vector( 0, 0, 1 ) * sk_bullsquid_whip_force.GetFloat() * 0.4f );
 			}
 
 			if ( pEntity != this )
@@ -278,6 +276,19 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
 	{
 		BaseClass::HandleAnimEvent( pEvent );
 	}
+}
+
+#ifndef _MSC_VER
+inline
+#endif
+void CNPC_Bullsquid::FireSpit( const char *pszModel, const Vector &vecVelocity )
+{
+	Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
+	QAngle angAngles = RandomAngle( 0, 360 );
+	AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
+
+	CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
+	GetShotRegulator()->OnFiredWeapon();
 }
 
 int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
@@ -420,6 +431,21 @@ bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIM
 
 int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 {
+#ifdef _MSC_VER
+	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
+		return COND_NONE;
+
+	if ( a0 < 0.45 )
+		return COND_NOT_FACING_ATTACK;
+
+	if ( a1 < InnateRange1MinRange() )
+		return COND_NONE;
+
+	if ( a1 > InnateRange1MaxRange() )
+		return COND_TOO_FAR_TO_ATTACK;
+
+	return COND_CAN_RANGE_ATTACK1;
+#else
 	int iCond = COND_NONE;
 	if ( !GetEnemy() || GetEnemy()->Classify() != CLASS_ALIEN_PREY )
 	{
@@ -433,6 +459,7 @@ int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
 	}
 
 	return iCond;
+#endif
 }
 
 int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )

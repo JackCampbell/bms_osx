@@ -182,12 +182,12 @@ struct NIHIParams_t
 		}
 		else
 		{
+			flDelta = -1.0f;
 			if ( --_debug_AIP[type] < 0 )
 			{
 				_debug_AIP[type] = 0;
 				return;
 			}
-			flDelta = -1.0f;
 		}
 
 		switch ( type )
@@ -199,6 +199,12 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_ZAP] += flDelta;
 			break;
 		case NIHI_WT_MORTAR:
+#ifdef _MSC_VER
+		case NIHI_WT_SHOCKWAVE:
+			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
+			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
+			break;
+#else
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
 			return;
@@ -206,6 +212,7 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
 			return;
+#endif
 		case NIHI_WT_SUMMON:
 			arrAtksBlocked[NIHI_WT_SUMMON] += flDelta;
 			break;
@@ -213,6 +220,12 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_VORTEXSHIELD] += flDelta;
 			break;
 		case NIHI_WT_TELEKINESIS:
+#ifdef _MSC_VER
+		case NIHI_WT_TELEPROPS:
+			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
+			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
+			break;
+#else
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
 			return;
@@ -220,6 +233,7 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
 			return;
+#endif
 		case NIHI_WT_BEAMSWIPE:
 			arrAtksBlocked[NIHI_WT_BEAMSWIPE] += flDelta;
 			break;
