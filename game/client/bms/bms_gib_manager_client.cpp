@@ -51,16 +51,18 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< C_BaseAnimating > hGib, int
 	if ( !hGib )
 		return true;
 
+	bool bShouldRemove = false;
 	Vector vecMins, vecMaxs;
 	hGib->GetRenderBoundsWorldspace( vecMins, vecMaxs );
 
 	if ( FrustumCache()->IsValid() )
 	{
 		Frustum_t frustum = FrustumCache()->m_Frustums[0];
-		return R_CullBox( vecMins, vecMaxs, frustum );
+		if ( R_CullBox( vecMins, vecMaxs, frustum ) )
+			bShouldRemove = true;
 	}
 
-	return false;
+	return bShouldRemove;
 }
 
 void CBlackMesaGibManager::RemoveGib( C_BaseAnimating *pGib, int iGibType )
@@ -74,10 +76,20 @@ void CBlackMesaGibManager::RemoveGib( C_BaseAnimating *pGib, int iGibType )
 bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
 {
 	C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( criteria.m_pEntity );
+#ifdef _MSC_VER
+	if ( !pAnimating || !pAnimating->IsRagdoll() || !g_pGameRules->Damage_ShouldGibCorpse( criteria.m_bitsDamageType ) )
+		return false;
+
+	if ( criteria.m_flHealth > bm_gib_on_health_below.GetFloat() )
+		return false;
+
+	return true;
+#else
 	if ( pAnimating && pAnimating->IsRagdoll() && g_pGameRules->Damage_ShouldGibCorpse( criteria.m_bitsDamageType ) )
 		return bm_gib_on_health_below.GetFloat() >= criteria.m_flHealth;
 
 	return false;
+#endif
 }
 
 CBlackMesaGibManager *BlackMesaGibManager( void )

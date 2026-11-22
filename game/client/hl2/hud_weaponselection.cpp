@@ -81,7 +81,14 @@ public:
 		if ( !bret )
 			return false;
 
+#ifdef _MSC_VER
+		if ( !m_bSelectionVisible && m_bBootingUp == 0.0f )
+			return false;
+
+		return true;
+#else
 		return ( m_bSelectionVisible ) ? true : ( m_bBootingUp != 0.0f );
+#endif
 	}
 
 	virtual void Reset()
@@ -194,6 +201,55 @@ public:
 		}
 	}
 
+	C_BaseCombatWeapon *SelectWeaponSlotController( int iSlot, C_BaseCombatWeapon *pActiveWeapon )
+	{
+		int slotPos = 0;
+		C_BaseCombatWeapon *pWeapon = NULL;
+		bool bPrev = false;
+		if ( IsInSelectionMode() && pActiveWeapon )
+		{
+			int iActiveSlot = pActiveWeapon->GetSlot_controller();
+			if ( iActiveSlot == iSlot )
+			{
+				slotPos = pActiveWeapon->GetPosition_controller() + 1;
+			}
+			else if ( ( iActiveSlot == 0 && iSlot == 2 ) || ( iActiveSlot == 2 && iSlot == 0 ) ||
+					  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
+			{
+				int iPos = pActiveWeapon->GetPosition_controller() - 1;
+				if ( iPos == -1 )
+				{
+					slotPos = 0;
+				}
+				else
+				{
+					int iPrevSlot = pActiveWeapon->GetSlot_controller();
+					pWeapon = GetPrevActivePos( iPrevSlot, iPos );
+					bPrev = true;
+				}
+			}
+		}
+		if ( !bPrev )
+		{
+			pWeapon = GetNextActivePos( iSlot, slotPos );
+		}
+		if ( pWeapon )
+		{
+			pActiveWeapon = pWeapon;
+		}
+		if ( !pActiveWeapon )
+		{
+			for ( int i = 0; i < 4; i++ )
+			{
+				pWeapon = GetNextActivePos( i, 0 );
+				if ( pWeapon )
+					return pWeapon;
+			}
+			return NULL;
+		}
+		return pActiveWeapon;
+	}
+
 	virtual void SelectWeaponSlot( int iSlot )
 	{
 		// iSlot is one higher than it should be, since it's the number key, not the 0-based index into the weapons
@@ -223,45 +279,7 @@ public:
 
 		if ( hud_fastswitch.GetInt() == HUDTYPE_PLUS )
 		{
-			int slotPos = 0;
-			pWeapon = NULL;
-			bool bPrev = false;
-			if ( IsInSelectionMode() && pActiveWeapon )
-			{
-				int iActiveSlot = pActiveWeapon->GetSlot_controller();
-				if ( iActiveSlot == iSlot )
-				{
-					slotPos = pActiveWeapon->GetPosition_controller() + 1;
-				}
-				else if ( ( iActiveSlot == 0 && iSlot == 2 ) || ( iActiveSlot == 2 && iSlot == 0 ) ||
-						  ( iActiveSlot == 3 && iSlot == 1 ) || ( iActiveSlot == 1 && iSlot == 3 ) )
-				{
-					int iPos = pActiveWeapon->GetPosition_controller() - 1;
-					if ( iPos != -1 )
-					{
-						int iPrevSlot = pActiveWeapon->GetSlot_controller();
-						pWeapon = GetPrevActivePos( iPrevSlot, iPos );
-						bPrev = true;
-					}
-				}
-			}
-			if ( !bPrev )
-			{
-				pWeapon = GetNextActivePos( iSlot, slotPos );
-			}
-			if ( !pWeapon )
-			{
-				pWeapon = pActiveWeapon;
-			}
-			if ( !pWeapon )
-			{
-				for ( int i = 0; i < 4; i++ )
-				{
-					pWeapon = GetNextActivePos( i, 0 );
-					if ( pWeapon )
-						break;
-				}
-			}
+			pWeapon = SelectWeaponSlotController( iSlot, pActiveWeapon );
 		}
 		else
 		{
@@ -883,10 +901,26 @@ private:
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoWidth, "SecondaryAmmoWidth", "0", "proportional_int" );
 	CPanelAnimationVarAliasType( int, m_iSecondaryAmmoHeight, "SecondaryAmmoHeight", "0", "proportional_int" );
 
+#ifdef _MSC_VER
+	NOINLINE void BootUp();
+#else
+	void BootUp();
+#endif
 	friend void HudWeaponSelectionBootUp();
 };
 
 DECLARE_HUDELEMENT( CHudWeaponSelection );
+
+void CHudWeaponSelection::BootUp()
+{
+	vgui::AnimationController *pController = vgui::GetAnimationController();
+	if ( !pController )
+		return;
+
+	m_bBootingUp = 1.0f;
+	pController->RunAnimationCommand( this, "BootingUp", 0.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+	pController->RunAnimationCommand( this, "BootUpSlot", 6.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+}
 
 void HudWeaponSelectionBootUp()
 {
@@ -894,21 +928,13 @@ void HudWeaponSelectionBootUp()
 	if ( !pSelection )
 		return;
 
-	vgui::AnimationController *pController = vgui::GetAnimationController();
-	if ( !pController )
-		return;
-
-	pSelection->m_bBootingUp = 1.0f;
-	pController->RunAnimationCommand( pSelection, "BootingUp", 0.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pSelection, "BootUpSlot", 6.0f, 0.0f, 2.0f, vgui::AnimationController::INTERPOLATOR_LINEAR );
+	pSelection->BootUp();
 }
 
 float CHudWeaponSelection::GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
 {
-	int nAmmo = 0;
 	int nAmmoType = pWeapon->GetPrimaryAmmoType();
-	if ( pWeapon->GetOwner() )
-		nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
+	int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;
 
 	int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
 	if ( pWeapon->UsesClipsForAmmo1() )
@@ -922,10 +948,8 @@ float CHudWeaponSelection::GetPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
 
 float CHudWeaponSelection::GetSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
 {
-	int nAmmo = 0;
 	int nAmmoType = pWeapon->GetSecondaryAmmoType();
-	if ( pWeapon->GetOwner() )
-		nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
+	int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;
 
 	int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
 	if ( pWeapon->UsesClipsForAmmo2() )

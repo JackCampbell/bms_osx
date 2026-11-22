@@ -101,22 +101,22 @@ void className::OnDataChanged( DataUpdateType_t updateType )					\
 {																				\
 	BaseClass::OnDataChanged( updateType );										\
 																				\
-	if ( !m_pLight )															\
+	if ( m_pLight )																\
 	{																			\
-		if ( m_bEnablePodLight )												\
+		if ( !m_bEnablePodLight )												\
 		{																		\
-			CreateLightEffects();												\
+			g_NewRenderer.RemoveCodeLight( m_pLight );							\
+			g_NewRenderer.FreeCodePointLight( m_pLight );						\
+			m_pLight = NULL;													\
+		}																		\
+		else																	\
+		{																		\
+			UpdateLightColor();													\
 		}																		\
 	}																			\
-	else if ( !m_bEnablePodLight )												\
+	else if ( m_bEnablePodLight )												\
 	{																			\
-		g_NewRenderer.RemoveCodeLight( m_pLight );								\
-		g_NewRenderer.FreeCodePointLight( m_pLight );							\
-		m_pLight = NULL;														\
-	}																			\
-	else																		\
-	{																			\
-		UpdateLightColor();														\
+		CreateLightEffects();													\
 	}																			\
 }
 
@@ -141,7 +141,7 @@ void className::UpdateVisibility( void )										\
 																				\
 	if ( m_pLight )																\
 	{																			\
-		m_pLight->m_bActive = IsVisible() && !IsEffectActive( EF_NODRAW );		\
+		m_pLight->m_bActive = ( IsVisible() && !IsEffectActive( EF_NODRAW ) ) ? true : false;	\
 	}																			\
 }
 

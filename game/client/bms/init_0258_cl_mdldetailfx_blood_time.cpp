@@ -57,6 +57,7 @@ static const char *const g_pszDetailFxTextures[] =
 	"decals/slime_splat_02.vtf",
 };
 
+#ifndef _MSC_VER
 static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
 {
 	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
@@ -79,6 +80,7 @@ static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
 		pAnimating->ClearMdlDetailFx();
 	}
 }
+#endif
 
 class ModelDetailFx : public CEntityMaterialProxy
 {
@@ -103,6 +105,10 @@ public:
 	}
 
 	bool ApplyDetailFx( C_BaseAnimating *pAnimating );
+#ifdef _MSC_VER
+	__declspec(noinline) bool InitMdlDetailFxTransform( C_BaseAnimating *pAnimating );
+	__declspec(noinline) void ApplyDetailFxVars( const DetailFxType_t &type, ITexture *pTexture, float flTimeLeft, float flScale, float sOffset, float tOffset );
+#endif
 
 	IMaterialVar *m_pViewModelHands;
 	IMaterialVar *m_pDetail;
@@ -141,14 +147,11 @@ void DetailModelFxCallback( const CEffectData &data )
 void DetailModelFxCloneCallback( const CEffectData &data )
 {
 	C_BaseEntity *pSourceEntity = ClientEntityList().GetBaseEntity( data.m_nDamageType );
-	C_BaseAnimating *pSource = pSourceEntity ? dynamic_cast< C_BaseAnimating * >( pSourceEntity ) : NULL;
+	C_BaseAnimating *pSource = dynamic_cast< C_BaseAnimating * >( pSourceEntity );
 
 	C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( data.entindex() );
-	if ( !pEntity )
-		return;
-
 	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( pEntity );
-	if ( !pAnimating || !pSource )
+	if ( !pSource || !pAnimating )
 		return;
 
 	bool bClearSource = data.m_nMaterial != 0;
@@ -169,7 +172,7 @@ void ViewModelDetailFx( short nType );
 static void CC_ViewModelFx( const CCommand &args )
 {
 	short nType = RandomInt( 0, 2 );
-	if ( args.ArgC() > 0 )
+	if ( args.ArgC() >= 1 )
 	{
 		nType = atoi( args.Arg( 1 ) );
 	}
@@ -217,7 +220,8 @@ public:
 
 	void ReadRestoreHeaders( IRestore *pRestore )
 	{
-		m_bDoLoad = ( pRestore->ReadShort() == g_nDetailFxSaveVersion );
+		unsigned short nVersion = pRestore->ReadShort();
+		m_bDoLoad = ( nVersion == (unsigned short)g_nDetailFxSaveVersion );
 	}
 
 	void Restore( IRestore *pRestore, bool fCreatePlayers )
@@ -232,7 +236,7 @@ public:
 
 		C_BaseEntity *pEntity;
 		pRestore->ReadEntityPtr( &pEntity );
-		g_hDetailFxWeapon = pEntity ? dynamic_cast< C_BaseCombatWeapon * >( pEntity ) : NULL;
+		g_hDetailFxWeapon = dynamic_cast< C_BaseCombatWeapon * >( pEntity );
 	}
 
 private:
@@ -275,10 +279,10 @@ void ViewModelDetailFx( short nType )
 
 IMaterial *ModelDetailFx::GetMaterial()
 {
-	if ( !m_pDetail )
-		return NULL;
+	if ( m_pDetail )
+		return m_pDetail->GetOwningMaterial();
 
-	return m_pDetail->GetOwningMaterial();
+	return NULL;
 }
 
 void CModelDetailFxWarmup::LevelInitPostEntity()
@@ -289,7 +293,7 @@ void CModelDetailFxWarmup::LevelInitPostEntity()
 		IMaterial *pMaterial = pProxy->GetMaterial();
 		int nWarmupMode = g_DetailFxTypes[2].nBlendMode;
 		int nBlendMode = pProxy->m_pDetailBlendMode->GetIntValue();
-		if ( !pMaterial || !pProxy->m_pDetail->IsTexture() || nWarmupMode == nBlendMode )
+		if ( !pMaterial || !pProxy->m_pDetail->IsTexture() || nBlendMode == nWarmupMode )
 			continue;
 
 		pProxy->m_pDetailBlendMode->SetIntValue( nWarmupMode );
@@ -309,8 +313,67 @@ ModelDetailFx::~ModelDetailFx()
 	g_DetailFxProxies.FindAndFastRemove( this );
 }
 
+#ifdef _MSC_VER
+bool ModelDetailFx::InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
+{
+	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
+	int nType = pFx->nType;
+	if ( nType >= 0 && nType <= 2 )
+	{
+		const DetailFxType_t &type = g_DetailFxTypes[nType];
+		float flScale = RandomFloat( type.flScaleMin, type.flScaleMax );
+		float flX = gpGlobals->curtime * cos( M_PI ) * 0.5;
+		float flY = gpGlobals->curtime * sin( M_PI ) * 0.5;
+		if ( flX < 0.0f )
+			flX += 1.0f - (int)flX;
+		if ( flY < 0.0f )
+			flY += 1.0f - (int)flY;
+		flX -= (int)flX;
+		flY -= (int)flY;
+		float flTransform[3];
+		flTransform[0] = flX;
+		flTransform[1] = flY;
+		flTransform[2] = flScale;
+		return pAnimating->SetMdlDetailFxTransform( *reinterpret_cast< const Vector * >( flTransform ) );
+	}
+	else
+	{
+		pAnimating->ClearMdlDetailFx();
+		return false;
+	}
+}
+
+void ModelDetailFx::ApplyDetailFxVars( const DetailFxType_t &type, ITexture *pTexture, float flTimeLeft, float flScale, float sOffset, float tOffset )
+{
+	m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * type.flBlendFactor );
+	m_pDetail->SetTextureValue( pTexture );
+
+	if ( type.nBlendMode != m_pDetailBlendMode->GetIntValue() )
+	{
+		m_pDetailBlendMode->SetIntValue( type.nBlendMode );
+		m_pDetail->GetOwningMaterial()->RecomputeStateSnapshots();
+	}
+
+	if ( m_pDetailTextureTransform->GetType() == MATERIAL_VAR_TYPE_MATRIX )
+	{
+		VMatrix mat;
+		MatrixBuildTranslation( mat, sOffset, tOffset, 0.0f );
+		m_pDetailTextureTransform->SetMatrixValue( mat );
+	}
+	else
+	{
+		m_pDetailTextureTransform->SetVecValue( sOffset, tOffset, 0.0f );
+	}
+
+	m_pDetailScale->SetFloatValue( flScale );
+}
+#endif
+
 inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 {
+	if ( !pAnimating )
+		return false;
+
 	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
 	if ( !pFx->bActive )
 		return false;
@@ -321,7 +384,7 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 			return false;
 
 		int nType = pFx->nType;
-		if ( (unsigned)nType < ARRAYSIZE( g_DetailFxTypes ) )
+		if ( nType >= 0 && nType <= 2 )
 		{
 			if ( !pFx->bIntialized )
 			{
@@ -334,7 +397,7 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 			}
 
 			float flTimeLeft = pFx->endTime - gpGlobals->curtime;
-			if ( flTimeLeft >= 0.01f )
+			if ( !( flTimeLeft < 0.01f ) )
 			{
 				float flScale = pFx->scale;
 				float sOffset = pFx->sOffset;
@@ -343,6 +406,9 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 				ITexture *pTexture = materials->FindTexture( g_pszDetailFxTextures[nType], TEXTURE_GROUP_MODEL );
 				if ( pTexture && !pTexture->IsError() )
 				{
+#ifdef _MSC_VER
+					ApplyDetailFxVars( g_DetailFxTypes[nType], pTexture, flTimeLeft, flScale, sOffset, tOffset );
+#else
 					m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * g_DetailFxTypes[nType].flBlendFactor );
 					m_pDetail->SetTextureValue( pTexture );
 
@@ -364,6 +430,7 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 					}
 
 					m_pDetailScale->SetFloatValue( flScale );
+#endif
 					return true;
 				}
 			}
@@ -380,14 +447,12 @@ void ModelDetailFx::OnBind( C_BaseEntity *pEntity )
 	{
 		if ( cl_mdldetailfx_universal_hands.GetBool() && cl_mdldetailfx_enable_hands.GetBool() )
 		{
-			C_BaseCombatWeapon *pWeapon = g_hDetailFxWeapon.Get();
-			if ( pWeapon && ApplyDetailFx( pWeapon ) )
+			if ( ApplyDetailFx( g_hDetailFxWeapon.Get() ) )
 				return;
 		}
 	}
 
-	C_BaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-	if ( pAnimating && ApplyDetailFx( pAnimating ) )
+	if ( ApplyDetailFx( pEntity->GetBaseAnimating() ) )
 		return;
 
 	m_pDetailBlendFactor->SetFloatValue( 0.0f );
@@ -410,23 +475,22 @@ bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 		return false;
 	if ( !FindDetailVar( pMaterial, "$detailblendmode", m_pDetailBlendMode ) )
 		return false;
-	bool bFound = FindDetailVar( pMaterial, "$detailtexturetransform", m_pDetailTextureTransform );
-	if ( bFound )
+	if ( !FindDetailVar( pMaterial, "$detailtexturetransform", m_pDetailTextureTransform ) )
+		return false;
+
+	m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
+
+	if ( !m_pDetail->IsDefined() )
 	{
-		m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
-
-		if ( !m_pDetail->IsDefined() )
+		ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
+		if ( pTexture && !pTexture->IsError() )
 		{
-			ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
-			if ( pTexture && !pTexture->IsError() )
-			{
-				m_pDetail->SetTextureValue( pTexture );
-				m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
-				m_pDetailBlendFactor->SetFloatValue( 0.0f );
-			}
+			m_pDetail->SetTextureValue( pTexture );
+			m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
+			m_pDetailBlendFactor->SetFloatValue( 0.0f );
 		}
-
-		g_DetailFxProxies.AddToTail( this );
 	}
-	return bFound;
+
+	g_DetailFxProxies.AddToTail( this );
+	return true;
 }

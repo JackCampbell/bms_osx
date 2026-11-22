@@ -355,7 +355,7 @@ void C_Weapon_Gluon::DispatchGluonEffect( const char *pszName, ParticleAttachmen
 	DispatchParticleEffect( strName.Get(), iAttachType, pEntity, iAttachment );
 }
 
-void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment )
+void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused )
 {
 	m_bSuperchargeEffects = m_bIsChargedByRadiation;
 	DispatchGluonEffect( "gluon_beam_burst", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
@@ -518,7 +518,8 @@ void C_GluonBeamFx::Update( C_BasePlayer *pOwner, const Vector &vecStart, const 
 		ClientLeafSystem()->RenderableChanged( m_hRenderHandle );
 	}
 
-	if ( GetLocalOrObservedPlayer() == pOwner && pOwner->InFirstPersonView() )
+	C_BasePlayer *pLocal = GetLocalOrObservedPlayer();
+	if ( pOwner == pLocal && pLocal->InFirstPersonView() )
 	{
 		m_nMaterialSet = 0;
 	}
