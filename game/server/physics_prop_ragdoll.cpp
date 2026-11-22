@@ -1333,28 +1333,7 @@ static void SyncAnimatingWithPhysics( CBaseAnimating *pAnimating )
 	
 CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce )
 {
-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
-
-	bool bValid = vecForce.IsValid();
-	Vector vecClampedForce;
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
-	{
-		vecClampedForce = vec3_origin;
-	}
-	else
-	{
-		float flLength = vecForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecClampedForce = vec3_origin;
-		}
-		else
-		{
-			vecClampedForce = vecForce;
-			VectorNormalize( vecClampedForce );
-			vecClampedForce *= MIN( flLength, flMaxForce );
-		}
-	}
+	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
 
 #line 1276
 	CRagdollProp *pRagdoll = (CRagdollProp *)CBaseEntity::CreateNoSpawn( "prop_ragdoll", position, angles, pOwner );
@@ -1653,28 +1632,7 @@ void CRagdollPropAttached::InitRagdollAttached(
 
 CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vector &vecForce, int forceBone, int collisionGroup, IPhysicsObject *pAttached, CBaseAnimating *pParentEntity, int boneAttach, const Vector &originAttached, int parentBoneAttach, const Vector &boneOrigin )
 {
-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
-
-	bool bValid = vecForce.IsValid();
-	Vector vecClampedForce;
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
-	{
-		vecClampedForce = vec3_origin;
-	}
-	else
-	{
-		float flLength = vecForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecClampedForce = vec3_origin;
-		}
-		else
-		{
-			vecClampedForce = vecForce;
-			VectorNormalize( vecClampedForce );
-			vecClampedForce *= MIN( flLength, flMaxForce );
-		}
-	}
+	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
 
 #line 1574
 	// Return immediately if the model doesn't have a vcollide

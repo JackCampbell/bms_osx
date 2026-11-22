@@ -334,7 +334,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 	if ( iVictim == iAttacker )
 		iAttacker = 0;
 
-	if ( iVictim < 0 || iVictim >= ARRAYSIZE( m_KillStreaks ) || iAttacker < 0 || iAttacker >= ARRAYSIZE( m_KillStreaks ) )
+	if ( (unsigned int)iVictim > MAX_PLAYERS || (unsigned int)iAttacker > MAX_PLAYERS )
 		return;
 
 	KillStreak_t &victim = m_KillStreaks[iVictim];
@@ -350,7 +350,7 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 	{
 		CBasePlayer *pAttacker = UTIL_PlayerByUserId( iAttacker );
 		CBasePlayer *pVictim = UTIL_PlayerByUserId( iVictim );
-		if ( pVictim && pAttacker && pAttacker->GetTeamNumber() == pVictim->GetTeamNumber() )
+		if ( pAttacker && pVictim && pAttacker->GetTeamNumber() == pVictim->GetTeamNumber() )
 			return;
 	}
 
@@ -378,42 +378,41 @@ void CBlackMesaKillStreaks::HandlePlayerDeath( IGameEvent *event )
 	{
 		attacker.m_iKills++;
 
-		if ( gpGlobals->curtime - attacker.m_flLastKillTime >= bm_killstreaks_time_spacing.GetFloat() )
+		if ( bm_killstreaks_time_spacing.GetFloat() > gpGlobals->curtime - attacker.m_flLastKillTime )
 		{
-			attacker.m_iMultiKills = 1;
-			attacker.m_flLastKillTime = gpGlobals->curtime;
+			attacker.m_iMultiKills++;
 		}
 		else
 		{
-			attacker.m_iMultiKills++;
-			attacker.m_flLastKillTime = gpGlobals->curtime;
+			attacker.m_iMultiKills = 1;
+		}
+		attacker.m_flLastKillTime = gpGlobals->curtime;
 
-			if ( attacker.m_iMultiKills > 1 )
+		if ( attacker.m_iMultiKills > 1 )
+		{
+			switch ( attacker.m_iMultiKills )
 			{
-				switch ( attacker.m_iMultiKills )
-				{
-				case 2:
-					FireStreakSound( iAttacker, STREAK_DOUBLEKILL );
-					break;
-				case 3:
-					FireStreakSound( iAttacker, STREAK_MULTIKILL );
-					break;
-				case 4:
-					FireStreakSound( iAttacker, STREAK_MEGAKILL );
-					break;
-				case 5:
-					FireStreakSound( iAttacker, STREAK_ULTRAKILL );
-					break;
-				case 6:
-					FireStreakSound( iAttacker, STREAK_LUDICROUSKILL );
-					break;
-				case 7:
-					FireStreakSound( iAttacker, STREAK_MONSTERKILL );
-					break;
-				default:
-					FireStreakSound( iAttacker, STREAK_HOLYSHIT );
-					break;
-				}
+			case 2:
+				FireStreakSound( iAttacker, STREAK_DOUBLEKILL );
+				break;
+			case 3:
+				FireStreakSound( iAttacker, STREAK_MULTIKILL );
+				break;
+			case 4:
+				FireStreakSound( iAttacker, STREAK_MEGAKILL );
+				break;
+			case 5:
+				FireStreakSound( iAttacker, STREAK_ULTRAKILL );
+				break;
+			case 6:
+				FireStreakSound( iAttacker, STREAK_LUDICROUSKILL );
+				break;
+			case 7:
+				FireStreakSound( iAttacker, STREAK_MONSTERKILL );
+				break;
+			default:
+				FireStreakSound( iAttacker, STREAK_HOLYSHIT );
+				break;
 			}
 		}
 
@@ -466,11 +465,11 @@ void CBlackMesaKillStreaks::FireGameEvent( IGameEvent *event )
 	if ( bm_killstreaks_enabled.GetBool() )
 	if ( event )
 	{
-		if ( !strcmp( event->GetName(), "player_death" ) )
+		if ( !V_strcmp( event->GetName(), "player_death" ) )
 		{
 			HandlePlayerDeath( event );
 		}
-		else if ( !strcmp( event->GetName(), "player_disconnect" ) )
+		else if ( !V_strcmp( event->GetName(), "player_disconnect" ) )
 		{
 			HandlePlayerDisconnect( event );
 		}

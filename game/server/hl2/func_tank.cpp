@@ -980,11 +980,16 @@ int CFuncTank::UpdateTransmitState()
 
 int CFuncTank::ShouldTransmit( const CCheckTransmitInfo *pInfo )
 {
+#ifdef _MSC_VER
+	if ( IsPlayerManned() || IsNPCManned() )
+		return FL_EDICT_ALWAYS;
+#else
 	if ( m_hController && m_hController->IsPlayer() && HasSpawnFlags( SF_TANK_PLAYER ) )
 		return FL_EDICT_ALWAYS;
 
 	if ( m_hController && m_hController->MyNPCPointer() && HasSpawnFlags( SF_TANK_NPC ) )
 		return FL_EDICT_ALWAYS;
+#endif
 
 	return FL_EDICT_PVSCHECK;
 #line 967

@@ -2726,10 +2726,10 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
 
 void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )
 {
-	float flAspectRatio = GetScreenAspect();
+	bool bWidescreen = GetScreenAspect() >= 1.5999f;
 	char szBackgroundName[MAX_PATH];
 	CL_GetBackgroundLevelName( szBackgroundName, nOutBufferSize, false );
-	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, ( flAspectRatio >= 1.5999f ) ? "_widescreen" : "" );
+	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, bWidescreen ? "_widescreen" : "" );
 }
 
 //-----------------------------------------------------------------------------
