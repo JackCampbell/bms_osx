@@ -3169,7 +3169,10 @@ int RunVRAD( int argc, char **argv )
 	Msg("Valve Software - vrad.exe (" __DATE__ ")\n" );
 #endif
 
-	Msg("\n      Valve Radiosity Simulator     \n");
+	Msg("-------------------------------------------------------------------------------\n\n");
+	Msg("      Valve Radiosity Simulator\n\n");
+	Msg("      Now with more Dr. Kliener!\n\n");
+	Msg("-------------------------------------------------------------------------------\n");
 
 	verbose = true;  // Originally FALSE
 
@@ -3180,6 +3183,12 @@ int RunVRAD( int argc, char **argv )
 		PrintUsage( argc, argv );
 		DeleteCmdLine( argc, argv );
 		CmdLib_Exit( 1 );
+	}
+
+	InitSphericalSamples();
+	if ( g_bXAO )
+	{
+		Msg( "\nExperimental Ambient Occlusion Is Enabled\n\n" );
 	}
 
 	// Initialize the filesystem, so additional commandline options can be loaded
