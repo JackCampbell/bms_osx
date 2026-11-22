@@ -95,7 +95,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
 			if ( ( spd != 0.0 ) && ( spd > mv->m_flMaxSpeed * mv->m_flMaxSpeed ) )
 			{
 				float fRatio = mv->m_flMaxSpeed / sqrt( spd );
+#ifdef CLIENT_DLL
+				mv->m_flForwardMove = fRatio * mv->m_flForwardMove;
+#else
 				mv->m_flForwardMove *= fRatio;
+#endif
 				mv->m_flSideMove    *= fRatio;
 				mv->m_flUpMove      *= fRatio;
 			}
@@ -132,7 +136,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
 	if ( !IsDead() )
 	{
 		v_angle = mv->m_vecAngles;
+#ifdef CLIENT_DLL
+		v_angle += player->m_Local.m_vecPunchAngle.Get();
+#else
 		VectorAdd( v_angle, player->m_Local.m_vecPunchAngle, v_angle );
+#endif
 		v_angle += m_pBlackMesaPlayer->m_recoilPunchAngles;
 
 		if ( player->GetMoveType() != MOVETYPE_ISOMETRIC &&
@@ -157,9 +165,16 @@ void CBlackMesaGameMovement::CheckParameters( void )
 	if ( IsDead() )
 	{
 #ifdef _MSC_VER
+#ifdef CLIENT_DLL
+		float flScale = player->GetModelScale();
+		Vector vecDeadOffset;
+		VectorMultiply( g_pGameRules->GetViewVectors()->m_vDeadViewHeight, flScale, vecDeadOffset );
+		player->SetViewOffset( vecDeadOffset );
+#else
 		Vector vecDeadView;
 		VectorScale( VEC_DEAD_VIEWHEIGHT, player->GetModelScale(), vecDeadView );
 		player->SetViewOffset( vecDeadView );
+#endif
 #else
 		player->SetViewOffset( VEC_DEAD_VIEWHEIGHT_SCALED( player ) );
 #endif
