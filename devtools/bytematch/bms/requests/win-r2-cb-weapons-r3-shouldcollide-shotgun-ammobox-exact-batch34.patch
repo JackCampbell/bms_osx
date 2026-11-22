@@ -1,0 +1,104 @@
+diff --git a/game/server/bms/item_ammo_box.cpp b/game/server/bms/item_ammo_box.cpp
+index 0b1a93f6e..001377557 100644
+--- a/game/server/bms/item_ammo_box.cpp
++++ b/game/server/bms/item_ammo_box.cpp
+@@ -227,7 +227,7 @@ bool CAmmoBox::KeyValue( const char *szKeyName, const char *szValue )
+ 	if ( GetAmmoDef() )
+ 	{
+ 		int iAmmo = atoi( szKeyName );
+-		if ( iAmmo < BM_AMMO_9MM || iAmmo > BM_AMMO_SNARK )
++		if ( (unsigned int)( iAmmo - BM_AMMO_9MM ) > (unsigned int)( BM_AMMO_SNARK - BM_AMMO_9MM ) )
+ 		{
+ 			iAmmo = GetAmmoDef()->Index( szKeyName );
+ 		}
+diff --git a/game/shared/bms/bms_shareddefs.cpp b/game/shared/bms/bms_shareddefs.cpp
+index f5387baee..f2bc23dfd 100644
+--- a/game/shared/bms/bms_shareddefs.cpp
++++ b/game/shared/bms/bms_shareddefs.cpp
+@@ -236,33 +236,39 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+ 		 ( collisionGroup1 == BMSCOLLISION_GROUP_GONARCH || collisionGroup1 == BMSCOLLISION_GROUP_21 ) )
+ 		return false;
+ 
+-	if ( collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == BMSCOLLISION_GROUP_GONARCH )
++	if ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
+ 		return false;
+ 
+-	if ( collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH )
++	if ( collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH )
+ 		return false;
+ 
+-	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
++	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
+ 		return false;
+ 
+ 	if ( collisionGroup1 == COLLISION_GROUP_NPC_ACTOR )
+ 	{
+-		if ( collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT || collisionGroup0 == COLLISION_GROUP_PLAYER )
++		if ( collisionGroup0 == COLLISION_GROUP_PLAYER || collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
+ 			return false;
+ 
+ 		collisionGroup1 = COLLISION_GROUP_NPC;
+ 	}
+ 
+-	if ( collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED )
++	if ( collisionGroup0 == COLLISION_GROUP_NPC_ACTOR )
++	{
++		collisionGroup0 = COLLISION_GROUP_NPC_ACTOR;
++	}
++	else if ( collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED )
++	{
+ 		return false;
++	}
+ 
+ 	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE )
+ 	{
+ 		if ( collisionGroup0 == COLLISION_GROUP_PLAYER ||
+ 			 collisionGroup0 == COLLISION_GROUP_NPC_ACTOR ||
+ 			 collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED ||
+-			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE ||
+-			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
++			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
++			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE )
+ 			return false;
+ 	}
+ 
+@@ -360,9 +366,9 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
+ 	{
+ 		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
+ 			 collisionGroup0 == BMSCOLLISION_GROUP_GONARCH ||
++			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB ||
+ 			 collisionGroup0 == BMSCOLLISION_GROUP_BABYCRAB ||
+-			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
+-			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB )
++			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
+ 			return false;
+ 	}
+ 
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index a179eb570..38178d4f8 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -152,9 +152,11 @@ public:
+ 		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
+ 		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
+ #else
++		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
+ 		if ( pPlayer )
+ 		{
+-			int nShells = MIN( m_iClip1, ( mode == WEAPON_ATTACK_PRIMARY ) ? 1 : 2 );
++			FireBulletsInfo_t info;
++			int nShells = MIN( m_iClip1, bSecondary ? 2 : 1 );
+ 
+ 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
+ 			QAngle angAim;
+@@ -178,8 +180,8 @@ public:
+ #endif
+ 		}
+ 
+-		WeaponSound( ( mode == WEAPON_ATTACK_PRIMARY ) ? SINGLE : WPN_DOUBLE );
+-		SendWeaponAnimResetAttack( ( mode == WEAPON_ATTACK_PRIMARY ) ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK, 0.0f );
++		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
++		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
+ #endif
+ 	}
+ 

@@ -1,0 +1,88 @@
+diff --git a/game/server/bms/grenade_electrocluster.cpp b/game/server/bms/grenade_electrocluster.cpp
+index 3999d9ade..32d5abeac 100644
+--- a/game/server/bms/grenade_electrocluster.cpp
++++ b/game/server/bms/grenade_electrocluster.cpp
+@@ -121,7 +121,7 @@ END_DATADESC()
+ 
+ bool CGrenade_ElectroClusterProjectile::PassesDamageFilter( const CTakeDamageInfo &info )
+ {
+-	return ( info.GetDamageType() & DMG_CRUSH ) != 0;
++	return ( info.GetDamageType() & DMG_CRUSH ) ? true : false;
+ }
+ 
+ void CGrenade_ElectroClusterProjectile::InputSetProjectileForceImpulseScale( inputdata_t &inputdata )
+@@ -180,9 +180,7 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileThink( void )
+ 
+ 	if ( m_iElectroClusterProjectileType == ELECTROCLUSTER_PARENT )
+ 	{
+-		float flSpeed = powf( flCurTime - m_flCreationTime, m_flProjectileSpeedPower ) * m_flProjectileSpeedScale;
+-		flSpeed = clamp( flSpeed, 16.0f, m_flProjectileSpeedLimit );
+-		SetAbsVelocity( m_vecTargetDirection * flSpeed );
++		SetAbsVelocity( m_vecTargetDirection * clamp( m_flProjectileSpeedScale * powf( flCurTime - m_flCreationTime, m_flProjectileSpeedPower ), 16.0f, m_flProjectileSpeedLimit ) );
+ 	}
+ 
+ 	SetNextThink( flCurTime + 0.0625f );
+diff --git a/game/server/bms/grenade_thunderball.cpp b/game/server/bms/grenade_thunderball.cpp
+index 8582b0e18..b2d9a64e9 100644
+--- a/game/server/bms/grenade_thunderball.cpp
++++ b/game/server/bms/grenade_thunderball.cpp
+@@ -267,19 +267,16 @@ void CGrenade_Thunderball::Init( const Vector &vecVelocity, const Vector &vecAng
+ 
+ 	float flCurTime = gpGlobals->curtime;
+ 	m_flCreationTime = flCurTime;
+-	m_flFullyDischargeTime = flCurTime + sk_thunderball_fully_discharge_time.GetFloat();
++	m_flFullyDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat();
+ 	m_flNextDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat() / sk_thunderball_discharge_intervals.GetFloat();
+-	const Vector &vecOrigin = GetAbsOrigin();
+-	m_vecCreationPosition = vecOrigin;
++	m_vecCreationPosition = GetAbsOrigin();
+ 
+-	Vector vecEnd = vecOrigin + vecVelocity.Normalized() * 65536.0f;
++	Vector vecEnd = m_vecCreationPosition + vecVelocity.Normalized() * 65536.0f;
+ 
+ 	trace_t tr;
+-	UTIL_TraceHull( vecOrigin, vecEnd, Vector( -flRadius ) * 1.125f, Vector( flRadius ) * 1.125f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
++	UTIL_TraceHull( m_vecCreationPosition, vecEnd, Vector( flRadius * -1.125f ), Vector( flRadius * 1.125f ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+ 
+-	Vector vecDir = tr.endpos - m_vecCreationPosition;
+-	VectorNormalize( vecDir );
+-	m_vecTargetPosition = tr.endpos - vecDir * 1.125f * flRadius;
++	m_vecTargetPosition = tr.endpos - ( tr.endpos - m_vecCreationPosition ).Normalized() * flRadius * 1.125f;
+ 
+ 	SetNextThink( flCurTime + 0.0625f );
+ }
+diff --git a/game/shared/bms/bms_basedetenator.cpp b/game/shared/bms/bms_basedetenator.cpp
+index 83105ca94..06ddadb6a 100644
+--- a/game/shared/bms/bms_basedetenator.cpp
++++ b/game/shared/bms/bms_basedetenator.cpp
+@@ -249,26 +249,12 @@ void CBlackMesaBaseDetonator::CalculateTrackVelocity( const Vector &vecDir, Vect
+ 
+ 	float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 320.0f : m_flTrackMaxSpeed;
+ 
+-	float flSpeed = MAX( gpGlobals->curtime - m_flCreationTime, 0.0f ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
++	float flSpeed = MAX( 0.0f, gpGlobals->curtime - m_flCreationTime ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
+ 	flSpeed = clamp( flSpeed, 0.0f, flMaxSpeed );
+ 
+-	Vector vecTargetDir;
+-	VectorCopy( vecDir.IsValid() ? vecDir : vecCurDir, vecTargetDir );
+-
+-	Vector vecDelta = vecTargetDir - vecCurDir;
+-	if ( vecTargetDir.IsZero( 0.01f ) )
+-	{
+-		vecDelta.Init();
+-	}
+-	else
+-	{
+-		vecDelta *= m_flTrackDrag;
+-	}
+-
+-	Vector vecNewDir = vecCurDir + vecDelta;
+-	vecNewDir.NormalizeInPlace();
+-
+-	vecVelocity = vecNewDir * flSpeed;
++	Vector vecTargetDir = vecDir.IsValid() ? vecDir : vecCurDir;
++	float flDrag = vecTargetDir.IsZero( 0.01f ) ? 0.0f : m_flTrackDrag;
++	vecVelocity = Lerp( flDrag, vecCurDir, vecTargetDir ).Normalized() * flSpeed;
+ }
+ 
+ void CBlackMesaBaseDetonator::Detonate( void )
