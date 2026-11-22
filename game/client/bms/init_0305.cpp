@@ -244,31 +244,40 @@ void CHudMultiplayer::GetStatusText( wchar_t *pszOut, int nOutSize, const Color 
 	if ( !pRules )
 		return;
 
-	const wchar_t *pwszText = NULL;
 	switch ( pRules->GetCurrentState() )
 	{
 	case BM_MP_STATE_WARMUP:
 		if ( pRules->IsInIntermission() )
-			pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_START" );
+		{
+			if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_START" ) )
+				V_wcsncpy( pszOut, p, nOutSize );
+		}
 		else
-			pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_WAIT_FOR_PLAYERS" );
+		{
+			if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_WAIT_FOR_PLAYERS" ) )
+				V_wcsncpy( pszOut, p, nOutSize );
+		}
 		break;
 	case BM_MP_STATE_ROUND:
 		if ( pRules->IsInIntermission() )
 		{
 			if ( pRules->IsStartingNewRound() )
-				pwszText = g_pVGuiLocalize->Find( "#BMS_ROUND_OVER" );
+			{
+				if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_ROUND_OVER" ) )
+					V_wcsncpy( pszOut, p, nOutSize );
+			}
 			else
-				pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" );
+			{
+				if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" ) )
+					V_wcsncpy( pszOut, p, nOutSize );
+			}
 		}
 		break;
 	case BM_MP_STATE_INTERMISSION:
-		pwszText = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" );
+		if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" ) )
+			V_wcsncpy( pszOut, p, nOutSize );
 		break;
 	}
-
-	if ( pwszText )
-		V_wcsncpy( pszOut, pwszText, nOutSize );
 }
 
 void CHudMultiplayer::PaintCoopStatus()
