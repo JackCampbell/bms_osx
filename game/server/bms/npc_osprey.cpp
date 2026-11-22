@@ -105,6 +105,17 @@ public:
 	void InputKillRappelingGrunts( inputdata_t &inputdata );
 
 private:
+	FORCEINLINE bool IsGruntRappelling( int iSlot )
+	{
+		CBaseEntity *pGrunt = m_hCurrentGrunts[iSlot].Get();
+		if ( pGrunt && pGrunt->IsAlive() && !pGrunt->GetGroundEntity() && ( pGrunt->GetFlags() & FL_FLY ) )
+			return true;
+		return false;
+	}
+#ifndef _MSC_VER
+	inline
+#endif
+	CAI_BaseNPC *SpawnNextGrunt();
 	enum
 	{
 		SCHED_OSPREY_DORMANT = LAST_SHARED_SCHEDULE,
@@ -668,6 +679,10 @@ void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
 	TaskFail( "Dead" );
 	m_iOspreyState = OSPREY_STATE_DEAD;
 
+#ifdef _MSC_VER
+	inputdata_t inputdata;
+	InputKillRappelingGrunts( inputdata );
+#else
 	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
 	{
 		if ( m_GruntRoster[i].Entity && m_GruntRoster[i].Entity->IsAlive() && !( m_GruntRoster[i].Entity->GetFlags() & FL_ONGROUND ) )
@@ -677,8 +692,42 @@ void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
 			m_GruntRoster[i].Entity->TakeDamage( killInfo );
 		}
 	}
+#endif
 
 	BaseClass::Event_Killed( info );
+}
+
+//-----------------------------------------------------------------------------
+CAI_BaseNPC *CNPC_Osprey::SpawnNextGrunt()
+{
+	for ( int i = 0; i < m_ReinforcementIndex.Count(); i++ )
+	{
+		int iGrunt = m_ReinforcementIndex[i];
+		if ( !m_GruntRoster.IsValidIndex( iGrunt ) )
+			continue;
+
+		CGruntList &grunt = m_GruntRoster[iGrunt];
+		if ( grunt.Entity && grunt.Entity->IsAlive() )
+			continue;
+
+		if ( grunt.sTemplateData != NULL_STRING )
+		{
+			CBaseEntity *pEntity = NULL;
+			MapEntity_ParseEntity( pEntity, STRING( grunt.sTemplateData ), NULL );
+			grunt.Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
+		}
+
+		m_ReinforcementIndex.FastRemove( i );
+		i--;
+
+		CAI_BaseNPC *pGrunt = grunt.Entity;
+		if ( !pGrunt )
+			continue;
+
+		return pGrunt;
+	}
+
+	return NULL;
 }
 
 //-----------------------------------------------------------------------------
@@ -691,9 +740,9 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
 			Vector vecForward;
 			AngleVectors( GetLocalAngles(), &vecForward );
 
-			float flPitchDiff = AngleDiff( 0, vecForward.x );
-			float flRollDiff = AngleDiff( 0, vecForward.z );
 			float flYawDiff = 0;
+			float flPitchDiff = fabs( AngleDiff( 0, vecForward.x ) );
+			float flRollDiff = fabs( AngleDiff( 0, vecForward.z ) );
 
 			if ( ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() ) && GetCurrentTarget() )
 			{
@@ -702,7 +751,7 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
 				flYawDiff = fabs( AngleDiff( vecTargetForward.y, vecForward.y ) );
 			}
 
-			if ( GetAbsVelocity().Length() <= 50 && flYawDiff <= 1 && fabs( flPitchDiff ) <= 1 && fabs( flRollDiff ) <= 1 && pTask->flTaskData > m_flIdealDistance )
+			if ( GetAbsVelocity().Length() <= 50 && flYawDiff <= 1 && flPitchDiff <= 1 && flRollDiff <= 1 && pTask->flTaskData > m_flIdealDistance )
 			{
 				if ( m_iOspreyState == OSPREY_STATE_WAITING )
 				{
@@ -717,90 +766,60 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
 
 	case TASK_OSPREY_RAPPEL:
 		{
-			CBaseEntity *pLeft = m_hCurrentGrunts[0];
-			bool bLeftRappelling = pLeft && pLeft->IsAlive() && !pLeft->GetGroundEntity() && ( pLeft->GetFlags() & FL_FLY );
-			CBaseEntity *pRight = m_hCurrentGrunts[1];
-			bool bRightRappelling = pRight && pRight->IsAlive() && !pRight->GetGroundEntity() && ( pRight->GetFlags() & FL_FLY );
+			bool bLeftFree = !IsGruntRappelling( 0 );
+			bool bRightFree = !IsGruntRappelling( 1 );
 
-			if ( bLeftRappelling && bRightRappelling )
+			if ( !bLeftFree && !bRightFree )
 				return;
 
-			if ( m_ReinforcementIndex.Count() < 1 )
-			{
-				if ( bLeftRappelling || bRightRappelling )
-					return;
+			if ( !( bLeftFree && bRightFree ) && m_ReinforcementIndex.Count() <= 0 )
+				return;
 
+			CAI_BaseNPC *pGrunt = SpawnNextGrunt();
+			if ( !pGrunt )
 				break;
-			}
 
-			bool bUseLeft = bRightRappelling && !bLeftRappelling;
+			bool bUseLeft = bLeftFree && !bRightFree;
+			m_hCurrentGrunts[ bUseLeft ? 0 : 1 ] = pGrunt;
 
-			for ( int i = 0; i < m_ReinforcementIndex.Count(); i++ )
+			for ( int j = 0; j < m_BoneFollowerManager.GetNumBoneFollowers(); j++ )
 			{
-				int iGrunt = m_ReinforcementIndex[i];
-				if ( !m_GruntRoster.IsValidIndex( iGrunt ) )
-					continue;
-
-				CGruntList &grunt = m_GruntRoster[iGrunt];
-				if ( grunt.Entity && grunt.Entity->IsAlive() )
-					continue;
-
-				if ( grunt.sTemplateData != NULL_STRING )
-				{
-					CBaseEntity *pEntity = NULL;
-					MapEntity_ParseEntity( pEntity, STRING( grunt.sTemplateData ), NULL );
-					grunt.Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
-				}
-
-				m_ReinforcementIndex.FastRemove( i );
-				i--;
-
-				CAI_BaseNPC *pGrunt = grunt.Entity;
-				if ( !pGrunt )
-					continue;
-
-				m_hCurrentGrunts[ bUseLeft ? 0 : 1 ] = pGrunt;
-
-				for ( int j = 0; j < m_BoneFollowerManager.GetNumBoneFollowers(); j++ )
-				{
-					PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( j )->hFollower, pGrunt );
-				}
-
-				Vector vecForward, vecRight, vecUp;
-				GetVectors( &vecForward, &vecRight, &vecUp );
-
-				int iAttachment = LookupAttachment( bUseLeft ? "left" : "right" );
-				Vector vecAttachment;
-				GetAttachment( iAttachment, vecAttachment );
-				VectorMA( vecAttachment, -88.0f, vecUp, vecAttachment );
-
-				if ( m_hRappelTarget )
-				{
-					variant_t value;
-					value.SetFloat( fabs( vecAttachment.z - m_hRappelTarget->GetAbsOrigin().z ) );
-					pGrunt->AcceptInput( "RopeLength", this, this, value, 0 );
-				}
-
-				variant_t attachment;
-				attachment.SetInt( iAttachment );
-				pGrunt->AcceptInput( "RappelAttachment", this, this, attachment, 0 );
-
-				pGrunt->AddSpawnFlags( SF_NPC_FADE_CORPSE );
-				pGrunt->SetAbsOrigin( vecAttachment );
-				pGrunt->SetEnemy( GetEnemy() );
-				pGrunt->AddFlag( FL_FLY );
-				pGrunt->SetAbsAngles( QAngle( 0, UTIL_AngleMod( CalcIdealYaw( -vecForward ) ), 0 ) );
-				pGrunt->SetOwnerEntity( this );
-				pGrunt->SetGroundEntity( NULL );
-				pGrunt->RemoveSpawnFlags( SF_NPC_TEMPLATE );
-				pGrunt->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
-				pGrunt->KeyValue( "waitingtorappel", "1" );
-				pGrunt->SetCollisionGroup( COLLISION_GROUP_NPC_SCRIPTED );
-				DispatchSpawn( pGrunt );
-				pGrunt->Activate();
-				pGrunt->BeginRappel();
-				return;
+				PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( j )->hFollower, pGrunt );
 			}
+
+			Vector vecForward, vecRight, vecUp;
+			GetVectors( &vecForward, &vecRight, &vecUp );
+
+			int iAttachment = LookupAttachment( bUseLeft ? "left" : "right" );
+			Vector vecAttachment;
+			GetAttachment( iAttachment, vecAttachment );
+			VectorMA( vecAttachment, -88.0f, vecUp, vecAttachment );
+
+			variant_t value;
+			if ( m_hRappelTarget )
+			{
+				value.SetFloat( fabs( vecAttachment.z - m_hRappelTarget->GetAbsOrigin().z ) );
+				pGrunt->AcceptInput( "RopeLength", this, this, value, 0 );
+			}
+
+			value.SetInt( iAttachment );
+			pGrunt->AcceptInput( "RappelAttachment", this, this, value, 0 );
+
+			pGrunt->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+			pGrunt->SetAbsOrigin( vecAttachment );
+			pGrunt->SetEnemy( GetEnemy() );
+			pGrunt->AddFlag( FL_FLY );
+			pGrunt->SetAbsAngles( QAngle( 0, UTIL_AngleMod( CalcIdealYaw( -vecForward ) ), 0 ) );
+			pGrunt->SetOwnerEntity( this );
+			pGrunt->SetGroundEntity( NULL );
+			pGrunt->RemoveSpawnFlags( SF_NPC_TEMPLATE );
+			pGrunt->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
+			pGrunt->KeyValue( "waitingtorappel", "1" );
+			pGrunt->SetCollisionGroup( COLLISION_GROUP_NPC_SCRIPTED );
+			DispatchSpawn( pGrunt );
+			pGrunt->Activate();
+			pGrunt->BeginRappel();
+			return;
 		}
 		break;
 

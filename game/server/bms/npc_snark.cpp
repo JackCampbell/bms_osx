@@ -248,6 +248,9 @@ void CNPC_Snark::SnarkExplode( void )
 //-----------------------------------------------------------------------------
 void CNPC_Snark::Event_Killed( const CTakeDamageInfo &inputInfo )
 {
+#ifdef _MSC_VER
+	SnarkExplode();
+#else
 	EmitSound( "npc_snark.Explode" );
 
 	float flDamage = sk_weapon_snark_npc_dmg_pop.GetFloat();
@@ -262,4 +265,5 @@ void CNPC_Snark::Event_Killed( const CTakeDamageInfo &inputInfo )
 	UTIL_BloodImpact( WorldSpaceCenter(), Vector( 0, 0, -1 ), BloodColor(), 1 );
 
 	UTIL_Remove( this );
+#endif
 }

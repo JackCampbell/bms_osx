@@ -75,6 +75,11 @@ public:
 	virtual Vector	GetMaxAngularAccel( void );
 
 private:
+#ifndef _MSC_VER
+	inline
+#endif
+	bool			SetPathToInteresting( CBaseEntity *pInteresting );
+
 	float			m_flSineOffsetForSpeed;
 	float			m_flNextIdleSound;
 	float			m_flNextCheckForSomethingInteresting;
@@ -287,37 +292,47 @@ void CNPCXenProtozoan::GatherConditions( void )
 }
 
 //-----------------------------------------------------------------------------
+bool CNPCXenProtozoan::SetPathToInteresting( CBaseEntity *pInteresting )
+{
+	if ( pInteresting )
+	{
+		AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
+		if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
+		{
+			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
+			if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+				return false;
+
+			ClearCondition( COND_TASK_FAILED );
+			GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
+			return true;
+		}
+
+		GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
+		return true;
+	}
+
+	return false;
+}
+
 void CNPCXenProtozoan::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
 	case TASK_GET_PATH_TO_INTEREST:
 	{
-		CBaseEntity *pInteresting = m_hSomethingInteresting;
-		if ( !pInteresting )
+		if ( !m_hSomethingInteresting )
 		{
 			TaskFail( FAIL_NO_GOAL );
 			break;
 		}
+		else if ( SetPathToInteresting( m_hSomethingInteresting ) )
+		{
+			TaskComplete();
+		}
 		else
 		{
-			AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
-			if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
-			{
-				AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
-				if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
-				{
-					TaskFail( FAIL_NO_ROUTE );
-					break;
-				}
-				else
-				{
-					ClearCondition( COND_TASK_FAILED );
-				}
-			}
-
-			GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
-			TaskComplete();
+			TaskFail( FAIL_NO_ROUTE );
 		}
 	}
 	break;

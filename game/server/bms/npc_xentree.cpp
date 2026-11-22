@@ -131,6 +131,14 @@ public:
 	virtual void	Spawn( void );
 	virtual void	Precache( void );
 	virtual void	Think( void );
+#ifndef _MSC_VER
+	inline
+#endif
+	bool			IsAimedAtTarget( void );
+#ifndef _MSC_VER
+	inline
+#endif
+	void			UpdateAimPose( void );
 	virtual Class_T	Classify( void );
 	virtual void	Event_Killed( const CTakeDamageInfo &info );
 	virtual void	UpdateOnRemove( void );
@@ -284,12 +292,25 @@ void CNPCXenTree::PopulatePoseParameters( void )
 }
 
 //-----------------------------------------------------------------------------
+bool CNPCXenTree::IsAimedAtTarget( void )
+{
+	float flCur = GetPoseParameter( m_iPoseAim );
+	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, flCur );
+	return fabs( m_iPoseAim - flPose ) <= 0.006f;
+}
+
+void CNPCXenTree::UpdateAimPose( void )
+{
+	float flCur = GetPoseParameter( m_iPoseAim );
+	float flNew = Approach( m_flAttackYaw, flCur, 5.0f );
+	SetPoseParameter( m_iPoseAim, flNew );
+}
+
 void CNPCXenTree::Think( void )
 {
-	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, GetPoseParameter( m_iPoseAim ) );
-	if ( fabs( m_iPoseAim - flPose ) > 0.006f )
+	if ( !IsAimedAtTarget() )
 	{
-		SetPoseParameter( GetModelPtr(), m_iPoseAim, Approach( m_flAttackYaw, GetPoseParameter( m_iPoseAim ), 5.0f ) );
+		UpdateAimPose();
 	}
 
 	BaseClass::Think();
