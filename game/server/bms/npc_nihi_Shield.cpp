@@ -227,7 +227,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	if ( m_tMyState != 0 )
 		return 0;
 
-	int bitsDamageType = info.GetDamageType();
+	bool bIsShock = ( info.GetDamageType() & DMG_SHOCK ) || ( info.GetDamageType() & DMG_SONIC ) || ( info.GetDamageType() & DMG_ENERGYBEAM ) || ( info.GetDamageType() & DMG_PLASMA );
+
 	Vector vecPos = info.GetDamagePosition();
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecLocal = vecPos - vecOrigin;
@@ -238,6 +239,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		Warning( "CNihilanth_Shield_Front::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
 	}
 	VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
+	Vector vecDir = vecLocal;
+	VectorNormalize( vecDir );
 
 	float flClosest = FLT_MAX;
 	int iClosest = -1;
@@ -252,7 +255,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		}
 	}
 
-	if ( iClosest != -1 && flClosest < sk_nihi_vs_impact_max_rad.GetFloat() )
+	if ( iClosest >= 0 && flClosest < sk_nihi_vs_impact_max_rad.GetFloat() )
 	{
 		DevMsg( "Attacked impact point %d with dmg: %f \n", iClosest, info.GetDamage() );
 
@@ -277,7 +280,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 			m_nImpactCount = m_nImpactCount + 1;
 			m_arrImpactPoints.Set( iNew, vecLocal );
 			m_arrImpactFactor.Set( iNew, 1.0f );
-			m_arrImpactDmgType.Set( iNew, ( bitsDamageType & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM | DMG_PLASMA ) ) != 0 );
+			m_arrImpactDmgType.Set( iNew, bIsShock ? 1 : 0 );
 			m_arrImpactDmg.Set( iNew, info.GetDamage() );
 		}
 		else
