@@ -1275,9 +1275,12 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 	{
 		// See if the player is looking toward the top or the bottom
 		Vector velocity;
-
+#ifdef CLIENT_DLL
+		VectorMA( m_vecForward * forwardSpeed, rightSpeed, m_vecRight, velocity );
+#else
 		VectorScale( m_vecForward, forwardSpeed, velocity );
 		VectorMA( velocity, rightSpeed, m_vecRight, velocity );
+#endif
 
 		VectorNormalize( velocity );
 
