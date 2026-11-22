@@ -711,7 +711,6 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 		if ( ( target - start ).LengthSqr() > flMaxDistSqr || bHit )
 		{
 			Vector newPos = target;
-#ifdef CLIENT_DLL
 			Vector parentVel;
 			parent.pObject->GetVelocityAtPoint( target, &parentVel );
 			float flMassRatio = element.pObject->GetMass() / Max( 1.0f / 16384.0f, parent.pObject->GetMass() );
@@ -725,25 +724,6 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 				vCorr /= depth;
 				corrections[index] = vCorr;
 			}
-#else
-			Vector velocity;
-			parent.pObject->GetVelocityAtPoint( target, &velocity );
-			float flRawParentMass = parent.pObject->GetMass();
-			float flParentMass = ( flRawParentMass < 1.0f / 16384.0f ) ? ( 1.0f / 16384.0f ) : flRawParentMass;
-			float flMassRatio = element.pObject->GetMass() / flParentMass;
-			if ( flMassRatio < 1.0f / 128.0f )
-				flMassRatio = 1.0f / 128.0f;
-			else if ( flMassRatio > 1.0f )
-				flMassRatio = 1.0f;
-			Vector newVelocity = velocity * flMassRatio;
-
-			if ( bHit )
-			{
-				dir *= RandomFloat( 1.0f, 2.0f );
-				vecNormal *= RandomFloat( 1.0f, 2.0f );
-				corrections[index] = ( vecNormal - dir ) * flLength / depth;
-			}
-#endif
 
 			if ( r_debug_ragdoll_separation_solver.GetBool() )
 			{
@@ -782,16 +762,10 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 			int depth = order[k].depth;
 			Vector velocity;
 			AngularImpulse angVel;
-#ifdef CLIENT_DLL
 			const ragdollelement_t &element = ragdoll.list[index];
 			element.pObject->GetVelocity( &velocity, &angVel );
 			velocity += corrections[index] * depth;
 			element.pObject->SetVelocity( &velocity, &angVel );
-#else
-			ragdoll.list[index].pObject->GetVelocity( &velocity, &angVel );
-			velocity += corrections[index] * depth;
-			ragdoll.list[index].pObject->SetVelocity( &velocity, &angVel );
-#endif
 		}
 		return;
 	}

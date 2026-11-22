@@ -1252,7 +1252,6 @@ int CBaseEntity::PreviousRagdollSeparationAttemptTick() const
 
 bool CBaseEntity::IncrementRagdollSeparationAttemptCount()
 {
-#ifdef CLIENT_DLL
 	if ( m_nPreviousRagdollSeparationAttemptTick != gpGlobals->tickcount )
 	{
 		m_nRagdollSeparationAttemptCount++;
@@ -1271,24 +1270,6 @@ bool CBaseEntity::IncrementRagdollSeparationAttemptCount()
 	}
 
 	return false;
-#else
-	if ( m_nPreviousRagdollSeparationAttemptTick == gpGlobals->tickcount )
-		return false;
-
-	m_nRagdollSeparationAttemptCount++;
-
-	if ( gpGlobals->tickcount - m_nPreviousRagdollSeparationAttemptTick > 1 )
-	{
-		m_nRagdollSeparationConsecutiveAttemptCount = 0;
-	}
-	else
-	{
-		m_nRagdollSeparationConsecutiveAttemptCount++;
-	}
-
-	m_nPreviousRagdollSeparationAttemptTick = gpGlobals->tickcount;
-	return true;
-#endif
 }
 
 void CBaseEntity::ClearRagdollSeparationAttemptCount()
