@@ -2235,6 +2235,134 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+#ifdef _MSC_VER
+	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
+		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS:
+		m_fNoInterruptTimer = -1.0f;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGE_GESTURE_CHECK_ENABLE:
+		ResetDodges_Gesture();
+		m_DodgeGes_bCanDo = true;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGE_GESTURE_CHECK_DISABLE:
+		ResetDodges_Gesture();
+		m_DodgeGes_bCanDo = false;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGEMAIN_EXECUTE:
+		SetIdealActivity( (Activity)m_DodgeMain_nLastRight );
+		ResetActivity();
+		break;
+
+	case TASK_XORTEB_DISABLE_DODGE_MAIN:
+		ResetDodges_Main();
+		m_DodgeMain_bCanDo = false;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_ENABLE_DODGE_MAIN:
+		ResetDodges_Main();
+		m_DodgeMain_bCanDo = true;
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_DODGE_MAIN_RESTORE_PREV_SCHEDULE:
+		TaskComplete();
+		break;
+
+	case TASK_XORTEB_FIND_FEAR_NODE:
+		{
+			m_pFoundHint = FindFearNode( sk_xorteb_fear_node_search_rad.GetFloat() );
+			if ( m_pFoundHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					return;
+				}
+				TaskComplete();
+				return;
+			}
+			else
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+		}
+
+	case TASK_XORTEB_FIND_HEAL_NODE:
+		{
+			m_pFoundHint = FindHealNode( sk_xorteb_fear_node_search_rad.GetFloat() );
+			if ( m_pFoundHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					return;
+				}
+				TaskComplete();
+				return;
+			}
+			else
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+		}
+
+	case TASK_ANNOUNCE_ATTACK:
+		{
+			Vector vecForward, vecRight, vecUp;
+			GetVectors( &vecForward, &vecRight, &vecUp );
+
+			Vector vecSrc;
+			VectorAdd( GetAbsOrigin(), GetViewOffset(), vecSrc );
+			float flCone = sk_xorteb_zap_cone.GetFloat();
+
+			if ( GetEnemy() )
+			{
+				if ( FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+				{
+					m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+				}
+				else
+				{
+					m_vShotDirection = GetActualShootTrajectory( vecSrc );
+				}
+
+				if ( !GetEnemy()->IsPlayer() )
+				{
+					flCone = sk_xorteb_zap_cone_non_player.GetFloat();
+				}
+			}
+			else
+			{
+				m_vShotDirection = GetActualShootTrajectory( vecSrc );
+			}
+
+			Vector2D vecShot2D = m_vShotDirection.AsVector2D();
+			vecShot2D.NormalizeInPlace();
+
+			if ( DotProduct2D( vecShot2D, BodyDirection2D().AsVector2D() ) < flCone )
+			{
+				m_vShotDirection = vecForward;
+			}
+
+			TaskComplete();
+		}
+		break;
+#else
 	case TASK_ANNOUNCE_ATTACK:
 		{
 			Vector vecForward, vecRight, vecUp;
@@ -2362,6 +2490,7 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
 		m_fNoInterruptTimer = -1.0f;
 		TaskComplete();
 		break;
+#endif
 
 	default:
 		BaseClass::StartTask( pTask );
