@@ -39,9 +39,7 @@ FILE_CL = {}
 SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
-OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-shadercompile-main.patch",
-]
+OVERLAYS = []
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
 # Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
 SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
