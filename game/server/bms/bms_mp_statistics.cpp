@@ -358,7 +358,12 @@ void CBM_MP_statistics::SendMessage( int iPlayer, CUtlString &message )
 	CRecipientFilter filter;
 	filter.MakeReliable();
 	filter.AddRecipient( UTIL_PlayerByUserId( iPlayer ) );
+#ifdef _MSC_VER
+	const char *pszMessage = message.Get();
+	UTIL_SayTextFilter( filter, pszMessage, UTIL_PlayerByUserId( iPlayer ), true );
+#else
 	UTIL_SayTextFilter( filter, message.Get(), UTIL_PlayerByUserId( iPlayer ), true );
+#endif
 }
 
 void CBM_MP_statistics::SendMessageToAll( CUtlString &message )
