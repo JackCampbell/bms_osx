@@ -75,10 +75,10 @@ ParamsHandle_t CParamsManager::GetParamsInstanceHandle( const char *pszName ) co
 
 	return m_Instances.InvalidIndex();
 #else
-	if ( !pszName )
-		return m_Instances.InvalidIndex();
+	if ( pszName )
+		return m_Instances.Find( pszName );
 
-	return m_Instances.Find( pszName );
+	return m_Instances.InvalidIndex();
 #endif
 }
 

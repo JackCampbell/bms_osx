@@ -69,10 +69,7 @@ public:
 
 	virtual bool	HasAnyAmmo( void )
 	{
-		if ( m_hHomingGrenade.Get() )
-			return true;
-
-		return BaseClass::HasAnyAmmo();
+		return m_hHomingGrenade.Get() || BaseClass::HasAnyAmmo();
 	}
 
 	virtual void	OnRestore( void )
@@ -88,11 +85,13 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		if ( !BaseClass::Deploy() )
-			return false;
-		if ( m_bLaserOn )
-			StartLaser();
-		return true;
+		if ( BaseClass::Deploy() )
+		{
+			if ( m_bLaserOn )
+				StartLaser();
+			return true;
+		}
+		return false;
 #line 100
 	}
 
