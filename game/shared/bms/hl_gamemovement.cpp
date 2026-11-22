@@ -445,6 +445,48 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 	if ( GetLadder() )
 		return true;
 
+#ifdef CLIENT_DLL
+	if ( !( trace.fraction < 1.0f ) || !BaseClass::OnLadder( trace ) )
+		return false;
+
+	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
+	if ( pSimpleLadder )
+	{
+		Vector vecLadderNormal = pSimpleLadder->GetClimbableNormal();
+		Vector vecTraceNormal = trace.plane.normal;
+		if ( vecLadderNormal.z < 1.0f && vecTraceNormal.z < 1.0f )
+		{
+			vecTraceNormal.z = 0.0f;
+			vecLadderNormal.z = 0.0f;
+			vecLadderNormal.NormalizeInPlace();
+			vecTraceNormal.NormalizeInPlace();
+			if ( vecLadderNormal.z < 1.0f && DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
+				return false;
+		}
+	}
+
+	if ( player->GetMoveType() != MOVETYPE_LADDER )
+	{
+		if ( player->GetGroundEntity() )
+		{
+			Vector vecForward;
+			AngleVectors( mv->m_vecAngles, &vecForward );
+			if ( fabs( vecForward.z ) != 1.0f )
+			{
+				Vector2D vecForward2D = vecForward.AsVector2D();
+				vecForward2D.NormalizeInPlace();
+				Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
+				vecToLadder.NormalizeInPlace();
+				float flDot = DotProduct2D( vecForward2D, vecToLadder );
+				if ( flDot < sv_ladder_mount_dot.GetFloat() )
+					return false;
+				return true;
+			}
+			return false;
+		}
+	}
+	return true;
+#else
 	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
 		return false;
 #line 452
@@ -479,6 +521,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 	}
 
 	return true;
+#endif
 }
 
 //-----------------------------------------------------------------------------

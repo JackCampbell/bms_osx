@@ -1502,6 +1502,82 @@ bool CBaseEntity::IsBSPModel() const
 //-----------------------------------------------------------------------------
 void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 {
+#ifdef CLIENT_DLL
+	bool bMarkedSurrounding = false;
+	int nDirtyFlags = 0;
+
+	if ( nChangeFlags & VELOCITY_CHANGED )
+	{
+		nDirtyFlags |= EFL_DIRTY_ABSVELOCITY;
+	}
+
+	if ( nChangeFlags & POSITION_CHANGED )
+	{
+		nDirtyFlags |= EFL_DIRTY_ABSTRANSFORM;
+		CollisionProp()->MarkPartitionHandleDirty();
+	}
+
+	if ( nChangeFlags & ANGLES_CHANGED )
+	{
+		nDirtyFlags |= EFL_DIRTY_ABSTRANSFORM;
+		if ( CollisionProp()->DoesRotationInvalidateSurroundingBox() )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+			bMarkedSurrounding = true;
+		}
+		nChangeFlags |= POSITION_CHANGED | VELOCITY_CHANGED;
+	}
+
+	if ( nChangeFlags & SEQUENCE_CHANGED )
+	{
+		if ( !bMarkedSurrounding && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+			bMarkedSurrounding = true;
+		}
+
+		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		nChangeFlags &= ~SEQUENCE_CHANGED;
+	}
+
+	if ( !bMarkedSurrounding && ( nChangeFlags & ( POSITION_CHANGED | ANGLES_CHANGED | BOUNDS_CHANGED ) ) )
+	{
+		if ( entindex() != 0 )
+		{
+			MarkRenderHandleDirty();
+			g_pClientShadowMgr->AddToDirtyShadowList( this );
+			g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		}
+	}
+
+	AddEFlags( nDirtyFlags );
+
+	bool bOnlyDueToAttachment = false;
+	if ( nChangeFlags & ( ANIMATION_CHANGED | BOUNDS_CHANGED ) )
+	{
+		if ( !( nChangeFlags & BOUNDS_CHANGED ) )
+		{
+			g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		}
+
+		if ( !( nChangeFlags & ( POSITION_CHANGED | VELOCITY_CHANGED | ANGLES_CHANGED ) ) )
+		{
+			bOnlyDueToAttachment = true;
+		}
+
+		nChangeFlags = POSITION_CHANGED | ANGLES_CHANGED | VELOCITY_CHANGED;
+	}
+
+	for ( CBaseEntity *pChild = FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
+	{
+		if ( bOnlyDueToAttachment )
+		{
+			if ( ( pChild->GetParentAttachment() == 0 ) && !pChild->IsFollowingEntity() )
+				continue;
+		}
+		pChild->InvalidatePhysicsRecursive( nChangeFlags );
+	}
+#else
 	// Main entry point for dirty flag setting for the 90% case
 	// 1) If the origin changes, then we have to update abstransform, Shadow projection, PVS, KD-tree, 
 	//    client-leaf system.
@@ -1614,6 +1690,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 		}
 		pChild->InvalidatePhysicsRecursive( nChangeFlags );
 	}
+#endif
 
 	//
 	// This code should really be in here, or the bone cache should not be in world space.
@@ -2413,11 +2490,7 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 	if (flDamage == 0)
 		return;
 
-#ifdef CLIENT_DLL
-	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB | DMG_AIRBOAT)))
-#else
 	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB)))
-#endif
 		return;
 
 	// make blood decal on the wall!
@@ -2459,11 +2532,7 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 		cCount = 4;
 	}
 
-#ifdef CLIENT_DLL
-	float flTraceDist = (bitsDamageType & DMG_AIRBOAT) ? 384 : 172;
-#else
 	float flTraceDist = 172;
-#endif
 	for ( i = 0 ; i < cCount ; i++ )
 	{
 		vecTraceDir = vecDir * -1;// trace in the opposite direction the shot came from (the direction the shot is going)
