@@ -33,7 +33,7 @@ import build2 as B2
 REPO = M.REPO
 
 # Verified win-r3 request patches applied for the duration of a build.py run and reverted afterwards.
-# (All 4/4 Wave-3 patches landed upstream and merged cleanly into bms-win-r3; Wave-4 overlays below.)
+# (All 4/4 Wave-3 patches landed upstream and merged cleanly into bms-win-r3; Wave-4 & Wave-5 overlays below.)
 OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave4.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-hud-wave4.patch",
@@ -41,6 +41,14 @@ OVERLAYS = [
     "devtools/bytematch/bms/requests/win-r3-client-r2-wave4.patch",
     "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave4.patch",
     "devtools/bytematch/bms/requests/win-r3-server-r2-wave4.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-hud-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-client-r2-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave5.patch",
+    "devtools/bytematch/bms/requests/win-r3-server-r2-wave5.patch",
 ]
 
 
