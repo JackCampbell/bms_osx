@@ -1516,6 +1516,9 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 	// 1) Marking the surrounding bounds dirty will automatically mark KD tree + PVS dirty.
 	
 	int nDirtyFlags = 0;
+#ifdef _MSC_VER
+	bool bMarkedSurroundingBoundsDirty = false;
+#endif
 
 	if ( nChangeFlags & VELOCITY_CHANGED )
 	{
@@ -1544,6 +1547,9 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 			// NOTE: This will handle the KD-tree, surrounding bounds, PVS
 			// render-to-texture shadow, shadow projection, and client leaf dirty
 			CollisionProp()->MarkSurroundingBoundsDirty();
+#ifdef _MSC_VER
+			bMarkedSurroundingBoundsDirty = true;
+#endif
 		}
 		else
 		{
@@ -1561,7 +1567,11 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 
 	if ( nChangeFlags & SEQUENCE_CHANGED )
 	{
+#ifdef _MSC_VER
+		if ( !bMarkedSurroundingBoundsDirty && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+#else
 		if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+#endif
 		{
 			CollisionProp()->MarkSurroundingBoundsDirty();
 		}

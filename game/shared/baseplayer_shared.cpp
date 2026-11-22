@@ -786,7 +786,6 @@ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, flo
 	EmitSound_t ep;
 	ep.m_pSoundName = params.soundname;
 	ep.m_nChannel = params.channel;
-#ifdef CLIENT_DLL
 	if ( gpGlobals->maxClients > 1 )
 	{
 		ep.m_flVolume = fvol;
@@ -797,18 +796,6 @@ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, flo
 		ep.m_flVolume = fvol * params.volume;
 		ep.m_SoundLevel = params.soundlevel;
 	}
-#else
-	if ( gpGlobals->maxClients < 2 )
-	{
-		ep.m_flVolume = fvol * params.volume;
-		ep.m_SoundLevel = params.soundlevel;
-	}
-	else
-	{
-		ep.m_flVolume = fvol;
-		ep.m_SoundLevel = (soundlevel_t)MAX( mp_footsteps_minsoundlevel.GetInt(), params.soundlevel );
-	}
-#endif
 #line 806
 	ep.m_nFlags = 0;
 	ep.m_nPitch = params.pitch;
