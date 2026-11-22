@@ -166,9 +166,12 @@ class CHudDeathNoticeLabel : public CBaseDeathNoticeLabel
 	DECLARE_CLASS_SIMPLE( CHudDeathNoticeLabel, CBaseDeathNoticeLabel );
 public:
 	CHudDeathNoticeLabel( Panel *parent, bool bSelf, const char *pszAttacker, const char *pszWeapon, const char *pszVictim, Color clrAttacker, Color clrVictim ) :
-		BaseClass( parent, "CHudDeathNoticeLabel", bSelf ),
-		m_pAttackerLabel( NULL ), m_pVictimLabel( NULL ), m_bHasIcon( false ), m_iIconTexture( -1 )
+		BaseClass( parent, "CHudDeathNoticeLabel", bSelf )
 	{
+		m_pLabels[0] = NULL;
+		m_pLabels[1] = NULL;
+		m_bHasIcon = false;
+		m_iIconTexture = -1;
 		m_szWeapon[0] = 0;
 		m_szAttacker[0] = 0;
 		m_szVictim[0] = 0;
@@ -176,25 +179,14 @@ public:
 		m_cVictim = clrVictim;
 
 		if ( pszWeapon )
-			strcpy( m_szWeapon, pszWeapon );
+			Q_strcpy( m_szWeapon, pszWeapon );
 		if ( pszAttacker )
-			strcpy( m_szAttacker, pszAttacker );
-		strcpy( m_szVictim, pszVictim );
+			Q_strcpy( m_szAttacker, pszAttacker );
+		if ( pszVictim )
+			Q_strcpy( m_szVictim, pszVictim );
 	}
 
-	~CHudDeathNoticeLabel()
-	{
-		if ( m_pAttackerLabel )
-		{
-			delete m_pAttackerLabel;
-			m_pAttackerLabel = NULL;
-		}
-		if ( m_pVictimLabel )
-		{
-			delete m_pVictimLabel;
-			m_pVictimLabel = NULL;
-		}
-	}
+	virtual ~CHudDeathNoticeLabel();
 
 	virtual void ApplySchemeSettings( IScheme *pScheme )
 	{
@@ -241,14 +233,14 @@ public:
 					int x = GetWide() - m_iPadding;
 					m_bHasIcon = true;
 
-					m_pVictimLabel = new Label( this, "VictimLabel", m_szVictim );
-					m_pVictimLabel->SetContentAlignment( Label::a_east );
+					m_pLabels[1] = new Label( this, "VictimLabel", m_szVictim );
+					m_pLabels[1]->SetContentAlignment( Label::a_east );
 					{
 						int labelWide, labelTall;
-						m_pVictimLabel->GetContentSize( labelWide, labelTall );
-						m_pVictimLabel->SetSize( labelWide, labelTall );
+						m_pLabels[1]->GetContentSize( labelWide, labelTall );
+						m_pLabels[1]->SetSize( labelWide, labelTall );
 						x -= labelWide;
-						m_pVictimLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
+						m_pLabels[1]->SetPos( x, ( GetTall() - labelTall ) / 2 );
 					}
 
 					{
@@ -264,14 +256,14 @@ public:
 					}
 
 					x -= m_iPadding;
-					m_pAttackerLabel = new Label( this, "AttackerLabel", m_szAttacker );
-					m_pAttackerLabel->SetContentAlignment( Label::a_east );
+					m_pLabels[0] = new Label( this, "AttackerLabel", m_szAttacker );
+					m_pLabels[0]->SetContentAlignment( Label::a_east );
 					{
 						int labelWide, labelTall;
-						m_pAttackerLabel->GetContentSize( labelWide, labelTall );
-						m_pAttackerLabel->SetSize( labelWide, labelTall );
+						m_pLabels[0]->GetContentSize( labelWide, labelTall );
+						m_pLabels[0]->SetSize( labelWide, labelTall );
 						x -= labelWide;
-						m_pAttackerLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
+						m_pLabels[0]->SetPos( x, ( GetTall() - labelTall ) / 2 );
 					}
 
 					SetBackgroundLeft( x );
@@ -298,10 +290,10 @@ public:
 
 	virtual void Paint()
 	{
-		if ( m_pVictimLabel )
-			m_pVictimLabel->SetFgColor( m_cVictim );
-		if ( m_pAttackerLabel )
-			m_pAttackerLabel->SetFgColor( m_cAttacker );
+		if ( m_pLabels[1] )
+			m_pLabels[1]->SetFgColor( m_cVictim );
+		if ( m_pLabels[0] )
+			m_pLabels[0]->SetFgColor( m_cAttacker );
 
 		BaseClass::Paint();
 
@@ -323,17 +315,17 @@ private:
 
 	FORCEINLINE void CreateEntryLabel( const wchar_t *pszText )
 	{
-		m_pAttackerLabel = new Label( this, "CHudDeathNoticeEntry", pszText );
-		m_pAttackerLabel->SetContentAlignment( Label::a_east );
+		m_pLabels[0] = new Label( this, "CHudDeathNoticeEntry", pszText );
+		m_pLabels[0]->SetContentAlignment( Label::a_east );
 
 		int wide, tall;
-		m_pAttackerLabel->GetContentSize( wide, tall );
-		m_pAttackerLabel->SetSize( wide, tall );
-		m_pAttackerLabel->SetPos( GetWide() - wide - m_iPadding, ( GetTall() - tall ) / 2 );
+		m_pLabels[0]->GetContentSize( wide, tall );
+		m_pLabels[0]->SetSize( wide, tall );
+		m_pLabels[0]->SetPos( GetWide() - wide - m_iPadding, ( GetTall() - tall ) / 2 );
 
 		SetBackgroundLeft( GetWide() - wide );
 
-		m_pAttackerLabel->SetFgColor( m_cDefTextOpaque );
+		m_pLabels[0]->SetFgColor( m_cDefTextOpaque );
 	}
 
 	char	m_szWeapon[128];
@@ -341,8 +333,7 @@ private:
 	char	m_szVictim[128];
 	Color	m_cAttacker;
 	Color	m_cVictim;
-	Label	*m_pAttackerLabel;
-	Label	*m_pVictimLabel;
+	Label	*m_pLabels[2];
 	bool	m_bHasIcon;
 	int		m_iIconTexture;
 	int		m_iIconX0;
@@ -350,6 +341,18 @@ private:
 	int		m_iIconY0;
 	int		m_iIconY1;
 };
+
+CHudDeathNoticeLabel::~CHudDeathNoticeLabel()
+{
+	for ( int i = 0; i < 2; i++ )
+	{
+		if ( m_pLabels[i] )
+		{
+			delete m_pLabels[i];
+			m_pLabels[i] = NULL;
+		}
+	}
+}
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -384,15 +387,15 @@ public:
 
 	virtual void FireGameEvent( IGameEvent *event )
 	{
-		if ( !strcmp( event->GetName(), "player_death" ) )
+		if ( !Q_strcmp( event->GetName(), "player_death" ) )
 		{
 			OnPlayerDeath( event );
 		}
-		else if ( !strcmp( event->GetName(), "player_dominated" ) )
+		else if ( !Q_strcmp( event->GetName(), "player_dominated" ) )
 		{
 			OnPlayerDominated( event );
 		}
-		else if ( !strcmp( event->GetName(), "player_revenge" ) )
+		else if ( !Q_strcmp( event->GetName(), "player_revenge" ) )
 		{
 			OnPlayerRevenge( event );
 		}
@@ -417,7 +420,7 @@ private:
 		AddLabel( pLabel, "CHudDeathNoticeLabel" );
 	}
 
-	static bool IsLocalPlayer( int iUserID )
+	bool IsLocalPlayer( int iUserID )
 	{
 		return g_PR->IsLocalPlayer( engine->GetPlayerForUserID( iUserID ) );
 	}

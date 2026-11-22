@@ -194,12 +194,12 @@ void CPrediction::CheckError( C_BasePlayer *player, int commands_acknowledged )
 void CPrediction::ShutdownPredictables( void )
 {
 #if !defined( NO_ENTITY_PREDICTION )
+	int shutdown_count = 0;
+	int release_count = 0;
+
 	// Transfer intermediate data from other predictables
 	int c = GetPredictables()->GetPredictableCount();
 	int i;
-
-	int shutdown_count = 0;
-	int release_count = 0;
 
 	for ( i = c - 1; i >= 0 ; i-- )
 	{
