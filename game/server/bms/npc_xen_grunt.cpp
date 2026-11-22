@@ -921,6 +921,26 @@ void CNPC_XenGrunt::StartTask( const Task_t *pTask )
 	switch ( pTask->iTask )
 	{
 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE:
+#ifdef _MSC_VER
+		if ( m_bIsSwarmingEnabled )
+		{
+			m_bIsSwarmingEnabled = false;
+			OnUpdateShotRegulator();
+			GetShotRegulator()->Reset( true );
+		}
+		TaskComplete();
+		break;
+
+	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE:
+		if ( !m_bIsSwarmingEnabled )
+		{
+			m_bIsSwarmingEnabled = true;
+			OnUpdateShotRegulator();
+			GetShotRegulator()->Reset( true );
+		}
+		TaskComplete();
+		break;
+#else
 		if ( !m_bIsSwarmingEnabled )
 		{
 			TaskComplete();
@@ -943,6 +963,7 @@ void CNPC_XenGrunt::StartTask( const Task_t *pTask )
 		GetShotRegulator()->Reset( true );
 		TaskComplete();
 		break;
+#endif
 
 	case TASK_ANNOUNCE_ATTACK:
 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), 256, 2.5f, this );

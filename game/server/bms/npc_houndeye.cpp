@@ -212,8 +212,7 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 
 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE && IRelationType( a0 ) == D_HT )
 	{
-		CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-		TakeDamage( info );
+		HoundeyeSuicide();
 	}
 }
 

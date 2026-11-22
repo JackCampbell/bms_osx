@@ -152,6 +152,41 @@ private:
 	void			TrackNearestPlayer( void )
 	{
 		Vector vecOrigin = GetAbsOrigin();
+#ifdef _MSC_VER
+		CBasePlayer *pNearest = NULL;
+		float flMaxDist = xen_plantlight_track_distance.GetFloat();
+		float flMaxDistSqr = flMaxDist * flMaxDist;
+		float flNearestDistSqr = -1.0f;
+
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+		{
+			CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+			if ( !pPlayer || !pPlayer->IsAlive() )
+				continue;
+
+			Vector vecPlayerPos = pPlayer->GetAbsOrigin();
+			float flDistSqr = vecOrigin.DistToSqr( vecPlayerPos );
+			if ( ( flDistSqr < flNearestDistSqr || flNearestDistSqr < 0.0f ) && flDistSqr < flMaxDistSqr )
+			{
+				pNearest = pPlayer;
+				flNearestDistSqr = flDistSqr;
+			}
+		}
+
+		if ( pNearest )
+		{
+			Vector vecDir = ( pNearest->GetAbsOrigin() - vecOrigin ).Normalized();
+
+			QAngle angDir;
+			Vector vecUp;
+			AngleVectors( GetAbsAngles(), NULL, NULL, &vecUp );
+			VectorAngles( vecDir, vecUp, angDir );
+
+			float flDiff = AngleDiff( -angDir.y, m_flCurrentYaw ) / 180.0f;
+			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, gpGlobals->frametime * xen_plantlight_track_speed.GetFloat() * flDiff );
+			SetPoseParameter( m_iPoseFollowPlayer, m_flCurrentYaw );
+		}
+#else
 		float flMaxDist = xen_plantlight_track_distance.GetFloat();
 		float flMaxDistSqr = flMaxDist * flMaxDist;
 
@@ -188,6 +223,7 @@ private:
 			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, xen_plantlight_track_speed.GetFloat() * ( flDiff * gpGlobals->frametime / 180.0f ) );
 			SetPoseParameter( GetModelPtr(), m_iPoseFollowPlayer, m_flCurrentYaw );
 		}
+#endif
 	}
 
 	int				m_iActivityVariation;

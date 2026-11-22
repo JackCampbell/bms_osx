@@ -296,6 +296,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 		BaseClass::StartTask( pTask );
 		break;
 
+#ifndef _MSC_VER
 	case TASK_TENTACLE_IDLE:
 		{
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
@@ -310,6 +311,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			}
 		}
 		break;
+#endif
 
 	case TASK_TENTACLE_RANDOM_SAVEPOSITION:
 		{
@@ -351,7 +353,11 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 				ResetActivity();
 				SetIdealActivity( activity );
 
+#ifdef _MSC_VER
+				GetMotor()->SetIdealYaw( m_flInitialYaw + clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) );
+#else
 				GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
+#endif
 				m_iLevel = iLevel;
 			}
 			else
@@ -360,6 +366,23 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			}
 		}
 		break;
+
+#ifdef _MSC_VER
+	case TASK_TENTACLE_IDLE:
+		{
+			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
+			if ( activity != ACT_INVALID )
+			{
+				ResetActivity();
+				SetIdealActivity( activity );
+			}
+			else
+			{
+				TaskFail( FAIL_BAD_ACTIVITY );
+			}
+		}
+		break;
+#endif
 	}
 }
 

@@ -70,6 +70,10 @@ public:
 
 private:
 	void CreateBeam();
+#ifndef _MSC_VER
+	inline
+#endif
+	void UpdateBeam();
 
 	CHandle<CBeam>	m_hBeam;
 	CHandle<CSprite>	m_hBeamEnd;
@@ -298,6 +302,12 @@ void CNPC_Sentry_Ceiling::AimGun( float flInterval )
 {
 	BaseClass::AimGun( flInterval );
 
+	UpdateBeam();
+}
+
+//-----------------------------------------------------------------------------
+void CNPC_Sentry_Ceiling::UpdateBeam()
+{
 	CreateBeam();
 
 	if ( m_hBeamEnd )

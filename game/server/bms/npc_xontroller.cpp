@@ -964,6 +964,18 @@ void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
 	if ( !pEnemy )
 		return;
 
+#ifdef _MSC_VER
+	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
+
+	if ( DotProduct( vecForward, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this, MASK_BLOCKLOS ) )
+	{
+		Vector vecAvoidDir = ( vecRight * RandomFloat( -2.0f, 2.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized();
+		ExecuteAvoidanceInDirection( vecAvoidDir );
+	}
+#else
 	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
 	vecToMe.NormalizeInPlace();
 
@@ -974,6 +986,7 @@ void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
 	{
 		ExecuteAvoidanceInDirection( ( vecRight * RandomFloat( -2.0f, 2.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized() );
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------

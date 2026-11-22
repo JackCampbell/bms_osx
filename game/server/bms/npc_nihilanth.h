@@ -89,6 +89,7 @@ struct NIHI_ATTACK_WT_t
 
 #ifdef _MSC_VER
 	__declspec(noinline) void RemoveExpiredTimes( float flTime );
+	__declspec(noinline) bool CanAttack( float flTime ) const;
 #else
 	void RemoveExpiredTimes( float flTime )
 	{
@@ -103,6 +104,11 @@ struct NIHI_ATTACK_WT_t
 		{
 			listTimes.RemoveMultipleFromHead( nExpired );
 		}
+	}
+
+	bool CanAttack( float flTime ) const
+	{
+		return flTime > fNextTime && ( listTimes.Count() < nCount || nCount == 0 );
 	}
 #endif
 
@@ -583,9 +589,7 @@ public:
 			m_fSummonTimeBetweenSpawns = 0.0f;
 			m_nSummonPerSpawn = 0;
 			m_nSummonSpawnSteps = 0;
-#ifndef _MSC_VER
 			m_nSummonQueued = 0;
-#endif
 		}
 
 #ifdef _MSC_VER
