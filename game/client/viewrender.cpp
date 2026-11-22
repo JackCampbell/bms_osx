@@ -4366,6 +4366,11 @@ static void DrawOpaqueRenderables_DrawBrushModels( CClientRenderablesList::CEntr
 
 static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntry *pEntitiesBegin, CClientRenderablesList::CEntry *pEntitiesEnd, ERenderDepthMode DepthMode )
 {
+#ifdef _MSC_VER
+	if ( pEntitiesEnd == pEntitiesBegin )
+		return;
+#endif
+
 	float one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 	render->SetColorModulation(	one );
 	render->SetBlend( 1.0f );
@@ -4375,17 +4380,16 @@ static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntr
 	
 	int numScheduled = 0, numAvailable = MAX_STATICS_PER_BATCH;
 
-	for( CClientRenderablesList::CEntry *itEntity = pEntitiesBegin; pEntitiesEnd > itEntity; ++ itEntity )
+	for( CClientRenderablesList::CEntry *itEntity = pEntitiesBegin; itEntity < pEntitiesEnd; ++ itEntity )
 	{
-		if ( itEntity->m_pRenderable )
-			/**/;
-		else
+		IClientRenderable *pRenderable = itEntity->m_pRenderable;
+		if ( !pRenderable )
 			continue;
 
 		{
 			Vector mins, maxs;
-			itEntity->m_pRenderable->GetRenderBoundsWorldspace( mins, maxs );
-			int nIndex = itEntity->m_pRenderable->GetIClientUnknown()->GetRefEHandle().GetEntryIndex();
+			pRenderable->GetRenderBoundsWorldspace( mins, maxs );
+			int nIndex = pRenderable->GetIClientUnknown()->GetRefEHandle().GetEntryIndex();
 			if ( !OcclusionTracker()->IsBoxVisible( 3, nIndex, mins, maxs ) )
 				continue;
 		}
@@ -4503,7 +4507,6 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 	static CClientRenderablesList::CEntry *s_pHiddenNpcEntries[ MAX_EDICTS ];
 	static IClientRenderable *s_pHiddenNpcRenderables[ MAX_EDICTS ];
 	static ClientRenderHandle_t s_HiddenNpcHandles[ MAX_EDICTS ];
-	int numHiddenNpcs = 0;
 
 	//
 	// Sort everything that's not a static prop
@@ -4514,7 +4517,7 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 
 	CUtlVector< C_BaseAnimating * > arrBoneSetupNpcsLast( (C_BaseAnimating **)_alloca( numOpaqueEnts * sizeof( C_BaseAnimating * ) ), numOpaqueEnts, numOpaqueEnts );
 	CUtlVector< CClientRenderablesList::CEntry > arrRenderEntsNpcsFirst( (CClientRenderablesList::CEntry *)_alloca( numOpaqueEnts * sizeof( CClientRenderablesList::CEntry ) ), numOpaqueEnts, numOpaqueEnts );
-	int numNpcs = 0, numNonNpcsAnimating = 0;
+	int numNpcs = 0, numNonNpcsAnimating = 0, numHiddenNpcs = 0;
 
 	for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
 	{
@@ -4611,25 +4614,41 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 		else
 #endif
 
+#ifdef _MSC_VER
+		if ( bDrawBrushesAndProps )
+		{
+			if ( bDrawEntities )
+			{
+				for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
+				{
+					DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
+					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
+				}
+			}
+			else
+			{
+				for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
+				{
+					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
+				}
+			}
+		}
+		else if ( bDrawEntities )
+		{
+			for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
+			{
+				DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
+			}
+		}
+#else
 		for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
 		{
-			// PVS-Studio pointed out that the two sides of the if/else were identical. Fixing
-			// this long-broken behavior would change rendering, so I fixed the code but
-			// commented out the new behavior. Uncomment the if statement and else block
-			// when needed.
-			//if ( bDrawopaquestaticpropslast )
-			{
-				if ( bDrawEntities )
-					DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
-				if ( bDrawBrushesAndProps )
-					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
-			}
-			/*else
-			{
-				DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
+			if ( bDrawEntities )
 				DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
-			}*/
+			if ( bDrawBrushesAndProps )
+				DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
 		}
+#endif
 
 
 	}	
@@ -4645,13 +4664,13 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
 	//
 	extern ConVar cl_csm_rope_shadows;
 	extern ConVar cl_csm_shadows;
-	if ( bDrawEntities && ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == (ERenderDepthMode)4 || !m_bCSMView ||
-		( g_CascadeLightManager.GetCSMQualityMode() > CSMQUALITY_LOW && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) )
+	if ( bDrawEntities && ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == DEPTH_MODE_GBUFFER || !m_bCSMView ||
+		( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) )
 	{
 		RopeManager()->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
 	}
 
-	if ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == DEPTH_MODE_SHADOW )
+	if ( DepthMode < DEPTH_MODE_SSA0 )
 	{
 		g_pParticleSystemMgr->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
 	}

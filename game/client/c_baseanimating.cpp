@@ -4029,6 +4029,74 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 
 	switch( event )
 	{
+	case AE_CL_CREATE_DLIGHT_EFFECT:
+		{
+			attachOrigin = GetAbsOrigin();
+
+			int r = 0;
+			int g = 0;
+			int b = 255;
+			int exponent = 255;
+			int radius = 255;
+			int decay = 0;
+			int style = 0;
+
+			char token[256] = { 0 };
+			const char *p = options;
+
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				r = atoi( token );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				g = atoi( token );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				b = atoi( token );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				exponent = atoi( token );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				radius = atoi( token );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				decay = atoi( token );
+			p = nexttoken( token, p, ' ' );
+			if ( token[0] )
+				style = atoi( token );
+			if ( token[0] )
+			{
+				int iAttachment = atoi( token );
+				if ( token[0] && iAttachment == 0 )
+					iAttachment = LookupAttachment( token );
+				if ( iAttachment != -1 )
+					GetAttachment( iAttachment, attachOrigin, attachAngles );
+			}
+
+			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+			if ( pLight )
+			{
+				pLight->m_bActive = true;
+				pLight->m_nUnknown34[1] = 0;
+				CodeLightSetOrigin( pLight, attachOrigin );
+				pLight->m_flRange = radius;
+				pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
+				pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
+				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
+				float flIntensity = powf( 2.0f, exponent + 2.0f );
+				pLight->m_flMaxDist = flIntensity;
+				float flDieTime = gpGlobals->curtime + 0.1f;
+				pLight->m_Fades[1].m_bActive = true;
+				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
+				pLight->m_Fades[1].m_flMax = 0.0f;
+				pLight->m_Fades[1].m_flMin = flIntensity;
+				CodeLightDieTime( pLight ) = flDieTime;
+				g_NewRenderer.AddCodeLight( pLight );
+			}
+		}
+		break;
+
 	case AE_CL_CREATE_PARTICLE_EFFECT:
 		{
 			int iAttachment = -1;
@@ -4276,58 +4344,6 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 			if ( index >= 0 )
 			{
 				SetBodygroup( index, value );
-			}
-		}
-		break;
-
-	case AE_CL_CREATE_DLIGHT_EFFECT:
-		{
-			attachOrigin = GetAbsOrigin();
-
-			char token[256] = { 0 };
-			const char *p = options;
-
-			p = nexttoken( token, p, ' ' );
-			int r = token[0] ? atoi( token ) : 0;
-			p = nexttoken( token, p, ' ' );
-			int g = token[0] ? atoi( token ) : 0;
-			p = nexttoken( token, p, ' ' );
-			int b = token[0] ? atoi( token ) : 255;
-			p = nexttoken( token, p, ' ' );
-			int exponent = token[0] ? atoi( token ) : 255;
-			p = nexttoken( token, p, ' ' );
-			int radius = token[0] ? atoi( token ) : 255;
-			p = nexttoken( token, p, ' ' );
-			int decay = token[0] ? atoi( token ) : 0;
-			p = nexttoken( token, p, ' ' );
-			int style = token[0] ? atoi( token ) : 0;
-			if ( token[0] )
-			{
-				int iAttachment = atoi( token );
-				if ( token[0] && iAttachment == 0 )
-					iAttachment = LookupAttachment( token );
-				if ( iAttachment != -1 )
-					GetAttachment( iAttachment, attachOrigin, attachAngles );
-			}
-
-			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
-			if ( pLight )
-			{
-				pLight->m_bActive = true;
-				pLight->m_nUnknown34[1] = 0;
-				CodeLightSetOrigin( pLight, attachOrigin );
-				pLight->m_flRange = radius;
-				pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
-				pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
-				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
-				float flIntensity = powf( 2.0f, exponent + 2.0f );
-				pLight->m_flMaxDist = flIntensity;
-				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
-				pLight->m_Fades[1].m_bActive = true;
-				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
-				pLight->m_Fades[1].m_flMax = 0.0f;
-				pLight->m_Fades[1].m_flMin = flIntensity;
-				g_NewRenderer.AddCodeLight( pLight );
 			}
 		}
 		break;
@@ -5073,6 +5089,35 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 		SetSequence( 0 );
 	}
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < 3; i++ )
+	{
+		pRagdoll->m_ModulationColors[i] = *(const color32 *)params.unknown10[i];
+	}
+
+	matrix3x4_t boneDelta0[MAXSTUDIOBONES];
+	matrix3x4_t currentBones[MAXSTUDIOBONES];
+	matrix3x4_t boneDelta1[MAXSTUDIOBONES];
+	const float boneDt = 0.1f;
+
+	bool bInitAsClient = false;
+	bool bInitBoneArrays = GetRagdollInitBoneArrays( boneDelta0, boneDelta1, currentBones, boneDt );
+
+	if ( bInitBoneArrays )
+	{
+		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt, m_vecForce, m_nForceBone );
+		if ( bInitAsClient )
+		{
+			return pRagdoll;
+		}
+	}
+
+	Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
+			 pRagdoll, bInitBoneArrays, bInitAsClient );
+	ClientEntityList().AddToDeleteList( pRagdoll );
+
+	return NULL;
+#else
 	for ( int i = 0; i < 3; i++ )
 	{
 		color32 c;
@@ -5105,6 +5150,7 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
 	}
 
 	return pRagdoll;
+#endif
 }
 #line 4732
 

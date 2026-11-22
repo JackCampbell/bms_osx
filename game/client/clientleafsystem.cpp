@@ -263,7 +263,7 @@ private:
 		signed char			m_TranslucencyCalculatedView;
 		Vector				m_vecBloatedAbsMins;
 		Vector				m_vecBloatedAbsMaxs;
-		unsigned char		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
+		unsigned short		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
 	};
 
 	// The leaf contains an index into a list of renderables
@@ -630,12 +630,12 @@ void CClientLeafSystem::NewRenderable( IClientRenderable* pRenderable, RenderGro
 	}
 
 	info.m_pRenderable = pRenderable;
-	info.m_bDisableShadowDepthRendering = false;
 	info.m_RenderFrame = -1;
 	info.m_RenderFrame2 = -1;
 	info.m_TranslucencyCalculated = -1;
 	info.m_TranslucencyCalculatedView = VIEW_ILLEGAL;
 	info.m_FirstShadow = m_ShadowsOnRenderable.InvalidIndex();
+	info.m_bDisableShadowDepthRendering = false;
 	info.m_LeafList = m_RenderablesInLeaf.InvalidIndex();
 	info.m_Flags = flags;
 	info.m_RenderGroup = (unsigned char)type;
