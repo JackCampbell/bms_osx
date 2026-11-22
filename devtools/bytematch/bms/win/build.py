@@ -40,8 +40,6 @@ SKIP_SOURCES = set()
 # Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
 # duration of a build.py run and reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r1-headers-raytrace-stream-cullmode.patch",
-    "devtools/bytematch/bms/requests/win-r1-raytrace-stream-cullmode.patch",
     "devtools/bytematch/bms/requests/win-r1-shadercompile-main.patch",
 ]
 COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
