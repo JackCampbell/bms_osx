@@ -692,28 +692,29 @@ float RayTracingEnvironment::CalculateCostsOfSplit(
 		CacheOptimizedTriangle &tri=OptimizedTriangleList[tri_list[t]];
 		// determine max and min coordinate values for later optimization
 		float sv = split_value;
+		fltx4 v0 = LoadUnalignedSIMD( &tri.Vertex(0).x );
 		fltx4 v1 = LoadUnalignedSIMD( &tri.Vertex(1).x );
 		fltx4 v2 = LoadUnalignedSIMD( &tri.Vertex(2).x );
-		fltx4 v0 = LoadUnalignedSIMD( &tri.Vertex(0).x );
-		fltx4 vmin = MinSIMD( v0, MinSIMD( v1, v2 ) );
-		fltx4 vmax = MaxSIMD( v0, MaxSIMD( v1, v2 ) );
-		float minc = SubFloat( vmin, split_plane );
-		float maxc;
+		fltx4 v = MinSIMD( v0, MinSIMD( v1, v2 ) );
+		float minc = SubFloat( v, split_plane );
+		v = MaxSIMD( v0, MaxSIMD( v1, v2 ) );
+		float maxc = SubFloat( v, split_plane );
 		int nClass;
 		if ( minc >= sv )
 		{
-			maxc = SubFloat( vmax, split_plane );
+			nClass = PLANECHECK_POSITIVE;
+		}
+		else if ( maxc <= sv )
+		{
+			nClass = PLANECHECK_NEGATIVE;
+		}
+		else if ( minc == maxc )
+		{
 			nClass = PLANECHECK_POSITIVE;
 		}
 		else
 		{
-			maxc = SubFloat( vmax, split_plane );
-			if ( maxc <= sv )
-				nClass = PLANECHECK_NEGATIVE;
-			else if ( minc == maxc )
-				nClass = PLANECHECK_POSITIVE;
-			else
-				nClass = PLANECHECK_STRADDLING;
+			nClass = PLANECHECK_STRADDLING;
 		}
 		switch( nClass )
 		{
