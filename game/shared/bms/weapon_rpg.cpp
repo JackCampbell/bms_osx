@@ -371,7 +371,7 @@ public:
 		}
 		else if ( ( pPlayer->m_afButtonPressed & IN_ATTACK2 ) && GetActivity() != ACT_VM_RELOAD )
 		{
-			if ( m_hLaserDot )
+			if ( m_hLaserDot != NULL )
 				StopLaser();
 			else
 				StartLaser();
@@ -386,7 +386,7 @@ public:
 			if ( tr.DidHitNonWorldEntity() )
 			{
 				pTarget = tr.m_pEnt;
-				if ( pTarget && pTarget->m_takedamage == DAMAGE_NO )
+				if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
 					pTarget = NULL;
 			}
 

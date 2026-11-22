@@ -325,7 +325,8 @@ public:
 			return;
 		}
 
-		float flCharge = clamp( ( gpGlobals->curtime - m_flChargeStartTime ) / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
+		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
+		float flCharge = clamp( flChargeTime / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
 		WeaponSound( flCharge < 0.2 ? BURST : SINGLE );
