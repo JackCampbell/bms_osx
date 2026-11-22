@@ -1827,6 +1827,15 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 		return SCHED_MELEE_ATTACK2;
 	}
 
+#ifdef _MSC_VER
+	if ( m_nFearLevel < 0 )
+		return SelectCombatScheduleEvil_Brave();
+
+	if ( m_nFearLevel > 0 )
+		return SelectCombatScheduleEvil_Afraid();
+
+	return SelectCombatScheduleEvil();
+#else
 	if ( m_nFearLevel >= 0 )
 	{
 		if ( m_nFearLevel > 0 )
@@ -1836,6 +1845,7 @@ int CNPC_XortEB::SelectCombatSchedule( void )
 	}
 
 	return SelectCombatScheduleEvil_Brave();
+#endif
 }
 
 CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
