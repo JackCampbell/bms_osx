@@ -2961,8 +2961,13 @@ void CBlackMesaPlayer::UpdateDomination( CBaseEntity *pVictim )
 			IGameEvent *event = gameeventmanager->CreateEvent( "player_dominated" );
 			if ( event )
 			{
+#ifdef _MSC_VER
+				event->SetInt( "attacker", static_cast< IPlayerInfo * >( &m_PlayerInfo )->GetUserID() );
+				event->SetInt( "dominated", static_cast< IPlayerInfo * >( &static_cast< CBlackMesaPlayer* >( pVictim )->m_PlayerInfo )->GetUserID() );
+#else
 				event->SetInt( "attacker", GetPlayerInfo()->GetUserID() );
 				event->SetInt( "dominated", static_cast< CBlackMesaPlayer* >( pVictim )->GetPlayerInfo()->GetUserID() );
+#endif
 				gameeventmanager->FireEvent( event );
 			}
 		}
@@ -2990,8 +2995,13 @@ void CBlackMesaPlayer::ResetDomination( CBaseEntity *pKiller )
 			IGameEvent *event = gameeventmanager->CreateEvent( "player_revenge" );
 			if ( event )
 			{
+#ifdef _MSC_VER
+				event->SetInt( "attacker", static_cast< IPlayerInfo * >( &pKillerPlayer->m_PlayerInfo )->GetUserID() );
+				event->SetInt( "victim", static_cast< IPlayerInfo * >( &m_PlayerInfo )->GetUserID() );
+#else
 				event->SetInt( "attacker", pKillerPlayer->GetPlayerInfo()->GetUserID() );
 				event->SetInt( "victim", GetPlayerInfo()->GetUserID() );
+#endif
 				gameeventmanager->FireEvent( event );
 			}
 		}

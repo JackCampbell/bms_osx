@@ -1201,8 +1201,13 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 			ClearCondition( COND_ENEMY_DEAD );
 		}
 
+#ifdef _MSC_VER
+		int nExtra = ( m_nFearLevel - 1 > 0 ) ? m_nFearLevel - 1 : 0;
+		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 50 + nExtra * 10 )
+#else
 		int nHealChance = ( m_nFearLevel > 1 ) ? 50 + ( m_nFearLevel - 1 ) * 10 : 50;
 		if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < nHealChance )
+#endif
 			return SCHED_XORTEB_RUN_TO_HEAL_NODE;
 
 		SetState( NPC_STATE_ALERT );
@@ -1226,7 +1231,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 		AI_EnemyInfo_t *pMemory = GetEnemies()->Find( GetEnemy() );
 		if ( ( pMemory && pMemory->bUnforgettable ) || ( GetEnemyLastTimeSeen() > ( gpGlobals->curtime - 5.0 ) ) )
 		{
-			if ( FInAimCone( GetEnemy()->EyePosition() ) && m_nFearLevel <= 1 )
+			if ( FInAimCone( GetEnemy()->EyePosition() ) && m_nFearLevel < 2 )
 				return SCHED_COMBAT_STAND;
 
 			return SCHED_FEAR_FACE;
@@ -1237,6 +1242,34 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 	{
 		if ( !HasCondition( COND_SEE_ENEMY ) || ( !IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) && !IsCurSchedule( SCHED_XORTEB_TAKE_COVER ) ) )
 		{
+#ifdef _MSC_VER
+			if ( !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			{
+				if ( HasCondition( COND_XORTEB_CAN_SEARCH_FOR_HEAL ) && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+				{
+					if ( m_bHasFearNodes )
+					{
+						m_failSchedule = SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+					}
+					else
+					{
+						m_failSchedule = SCHED_RUN_FROM_ENEMY;
+					}
+
+					return SCHED_XORTEB_RUN_TO_HEAL_NODE;
+				}
+
+				if ( m_bHasFearNodes && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+				{
+					m_failSchedule = SCHED_XORTEB_WET_MY_PANTS;
+					return SCHED_XORTEB_RUN_TO_FEAR_HINT_NODE;
+				}
+
+				return SCHED_TAKE_COVER_FROM_ENEMY;
+			}
+
+			return SCHED_MELEE_ATTACK1;
+#else
 			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 				return SCHED_MELEE_ATTACK1;
 
@@ -1264,6 +1297,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 			}
 
 			return SCHED_TAKE_COVER_FROM_ENEMY;
+#endif
 		}
 	}
 
@@ -1282,11 +1316,18 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 		if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
 			return SCHED_COMBAT_FACE;
 
+#ifdef _MSC_VER
+		if ( !IsCurSchedule( SCHED_XORTEB_TAKE_COVER ) && !IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
+			return SCHED_TAKE_COVER_FROM_ENEMY;
+
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+#else
 		if ( IsCurSchedule( SCHED_XORTEB_TAKE_COVER ) )
 			return SCHED_ESTABLISH_LINE_OF_FIRE;
 
 		if ( IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
 			return SCHED_ESTABLISH_LINE_OF_FIRE;
+#endif
 	}
 	else
 	{
@@ -1327,7 +1368,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Afraid( void )
 				return SCHED_CHASE_ENEMY;
 		}
 
-		if ( m_nFearLevel <= 1 && !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < 50 )
+		if ( m_nFearLevel < 2 && !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < 50 )
 			return SCHED_CHASE_ENEMY;
 	}
 
@@ -1631,7 +1672,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil( void )
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
 		int nMaxSlots = sk_xorteb_zap_attack_slots.GetInt();
-		if ( nMaxSlots <= 0 || bZapSlot )
+		if ( nMaxSlots < 1 || bZapSlot )
 			return SCHED_RANGE_ATTACK1;
 	}
 
@@ -1734,7 +1775,7 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Brave( void )
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
 		int nMaxSlots = sk_xorteb_zap_attack_slots.GetInt();
-		if ( nMaxSlots <= 0 || bZapSlot )
+		if ( nMaxSlots < 1 || bZapSlot )
 			return SCHED_RANGE_ATTACK1;
 	}
 
@@ -1752,8 +1793,8 @@ int CNPC_XortEB::SelectCombatScheduleEvil_Brave( void )
 		return SCHED_CHASE_ENEMY;
 	}
 
-	int nChance = (int)( clamp( -(float)m_nFearLevel, 0.0f, 4.0f ) * 10.0f + 60.0f );
-	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && nChance > RandomInt( 0, 100 ) )
+	int nChance = (int)( clamp( (float)m_nFearLevel * -1.0f, 0.0f, 4.0f ) * 10.0f + 60.0f );
+	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < nChance )
 		return SCHED_CHASE_ENEMY;
 
 	return SCHED_TAKE_COVER_FROM_ENEMY;

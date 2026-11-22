@@ -93,13 +93,19 @@ void CTriggerTeleport::Spawn( void )
 	{
 		if ( g_pGameRules->IsMultiplayer() )
 		{
-			if ( FClassnameIs( pTarget, "info_target" ) && !pTarget->IsEFlagSet( EFL_FORCE_CHECK_TRANSMIT ) )
+			if ( FClassnameIs( pTarget, "info_target" ) && !( pTarget->GetEFlags() & EFL_FORCE_CHECK_TRANSMIT ) )
 			{
 				pTarget->SetEFlags( EFL_FORCE_CHECK_TRANSMIT );
 
 				const char *pszName = STRING( GetEntityName() );
+#ifdef _MSC_VER
+				Warning( "\"%s\" has trigger_teleport \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n",
+					( pszName && pszName[0] ) ? pszName : GetClassname(),
+					( pTarget->GetEntityName() != NULL_STRING && STRING( pTarget->GetEntityName() )[0] ) ? STRING( pTarget->GetEntityName() ) : "unknown" );
+#else
 				const char *pszTargetName = STRING( pTarget->GetEntityName() );
 				Warning( "\"%s\" has trigger_teleport \"%s\" without 'Transmit to client' checked....CHECK IT!!!\n", pszName[0] ? pszName : GetClassname(), pszTargetName[0] ? pszTargetName : "unknown" );
+#endif
 			}
 		}
 	}

@@ -59,7 +59,7 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int 
 			TacticalAwarenessEntry_t &entry = m_Entries[iNode][i];
 
 			Vector vecToNode = vecNode - vecEyePos;
-			entry.m_flDistance = VectorNormalize( vecToNode );
+			entry.m_flDistance = vecToNode.NormalizeInPlace();
 			entry.m_flDot = DotProduct( vecToNode, vecEyeFwd );
 
 			if ( fFlags & ( FL_CLIENT | FL_FAKECLIENT ) )
@@ -68,7 +68,7 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int 
 				UTIL_TraceLine( vecEyePos, vecNode, MASK_OPAQUE, NULL, COLLISION_GROUP_NONE, &tr );
 				if ( tr.fraction != 1.0f )
 				{
-					entry.m_flDot = VEC_T_NAN;
+					entry.m_flDot = NAN;
 				}
 			}
 		}

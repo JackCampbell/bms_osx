@@ -1212,9 +1212,13 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 				bResult = false;
 			}
 		}
-		else if ( ( nItemState & k_EItemStateInstalled ) != 0 )
+		else
 		{
-			bResult &= AddUGCToSearchPath( nFileID );
+			bool bInstalled = ( nItemState & k_EItemStateInstalled ) != 0;
+			if ( bInstalled )
+			{
+				bResult = AddUGCToSearchPath( nFileID ) ? bResult : false;
+			}
 		}
 	}
 

@@ -175,9 +175,18 @@ int CBotAIAnimationLayer::DrawDebugInfo( C_AnimationLayer *pLayer, int nLine )
 {
 	if ( cl_showanimstate.GetInt() == m_pOwner->entindex() )
 	{
+#ifdef _MSC_VER
+		float flFadeout = pLayer->GetFadeout( gpGlobals->curtime );
+		double flWeight = (float)pLayer->m_flWeight;
+		double flCycle = (float)pLayer->m_flCycle;
+		engine->Con_NPrintf( nLine++, "%s(%d) / seq %d, cycle %f, weight %f, fadeout %f, order %d",
+			ActivityList_NameForIndex( m_iActivity ), m_nSequence, (int)pLayer->m_nSequence,
+			flCycle, flWeight, flFadeout, pLayer->m_nOrder );
+#else
 		engine->Con_NPrintf( nLine++, "%s(%d) / seq %d, cycle %f, weight %f, fadeout %f, order %d",
 			ActivityList_NameForIndex( m_iActivity ), m_nSequence, (int)pLayer->m_nSequence,
 			(float)pLayer->m_flCycle, (float)pLayer->m_flWeight, pLayer->GetFadeout( gpGlobals->curtime ), pLayer->m_nOrder );
+#endif
 	}
 
 	return nLine;

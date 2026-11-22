@@ -618,15 +618,19 @@ CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()
 
 bool CBM_MP_Teamplay_GameRules::GetTeamColor( int iTeam, Color &color ) const
 {
+	bool bFound = false;
 	int iIndex = m_TeamColors.Find( iTeam );
-	if ( iIndex == m_TeamColors.InvalidIndex() )
+	if ( iIndex != m_TeamColors.InvalidIndex() )
+	{
+		color = m_TeamColors[iIndex].m_HudColor;
+		bFound = true;
+	}
+	else
 	{
 		DevWarning( 1, "Could not find HUD color for team %d.\n", iTeam );
-		return false;
 	}
 
-	color = m_TeamColors[iIndex].m_HudColor;
-	return true;
+	return bFound;
 }
 
 CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
