@@ -1367,6 +1367,25 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
 	m_PoseParameterData.m_iMoveX = GetBasePlayer()->LookupPoseParameter( pStudioHdr, "move_x" );
 	m_PoseParameterData.m_iMoveY = GetBasePlayer()->LookupPoseParameter( pStudioHdr, "move_y" );
 
+#if defined( _MSC_VER ) && defined( CLIENT_DLL )
+	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
+	{
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_9WAY;
+		m_PoseParameterData.m_bHasJumpGestures = true;
+	}
+	else if ( m_PoseParameterData.m_iMoveYaw != -1 && m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iBodyYaw != -1 )
+	{
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
+		m_PoseParameterData.m_bHasJumpGestures = false;
+	}
+	else
+	{
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
+		m_PoseParameterData.m_bHasJumpGestures = false;
+	}
+
+	return ( m_PoseParameterData.m_iAnimType != BM_ANIMTYPE_NONE );
+#elif defined( _MSC_VER )
 	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
 	{
 		m_PoseParameterData.m_bHasJumpGestures = true;
@@ -1384,6 +1403,25 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
 	m_PoseParameterData.m_bHasJumpGestures = false;
 	m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
 	return true;
+#else
+	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
+	{
+		m_PoseParameterData.m_bHasJumpGestures = true;
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_9WAY;
+	}
+	else if ( m_PoseParameterData.m_iMoveYaw != -1 && m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iBodyYaw != -1 )
+	{
+		m_PoseParameterData.m_bHasJumpGestures = false;
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
+	}
+	else
+	{
+		m_PoseParameterData.m_bHasJumpGestures = false;
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
+	}
+
+	return ( m_PoseParameterData.m_iAnimType != BM_ANIMTYPE_NONE );
+#endif
 }
 
 float SnapYawTo( float flValue )
@@ -1473,11 +1511,19 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
 	}
+#ifdef CLIENT_DLL
+	else
+	{
+		vecCurrentMoveYaw.y = flYaw;
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
+	}
+#else
 	else
 	{
 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
 		vecCurrentMoveYaw.y = flYaw;
 	}
+#endif
 
 	m_DebugAnimData.m_vecMoveYaw = vecCurrentMoveYaw;
 }
