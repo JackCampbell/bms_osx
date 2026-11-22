@@ -89,15 +89,16 @@ public:
 		if ( !pPlayer )
 			return false;
 
-		if ( !pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
-			return false;
+		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+		{
+			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+			m_iClip1 += 1;
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			return true;
+		}
 
-		pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
-		SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
-		int iClip = m_iClip1 + 1;
-		m_iClip1.GetForModify() = iClip;
-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
-		return true;
+		return false;
 	}
 #endif
 
@@ -312,74 +313,75 @@ public:
 		if ( !pPlayer )
 			return;
 
-		if ( !m_bInReload )
+		if ( m_bInReload )
 		{
-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
-				return;
-
-			if ( pPlayer->m_nButtons )
-				ResetFidgetTime();
-
-			if ( m_nButtons & IN_WEAPON1 )
+			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+			if ( nAttack && m_iClip1 != 0 )
 			{
-				Pump();
+				m_nButtons |= nAttack;
+				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+				{
+					SetNextPrimaryAttack( gpGlobals->curtime, false );
+					m_bInReload = false;
+					return;
+				}
+				FinishReload();
 				return;
 			}
+		}
 
-			m_nButtons |= pPlayer->m_nButtons;
+		if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+			return;
 
-			if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 <= 0 )
+		if ( m_bInReload )
+		{
+			if ( !Reload() )
 			{
-				StartReload();
-				return;
+				FinishReload();
 			}
-
-			if ( !( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
-			{
-				WeaponIdle();
-				return;
-			}
-
-			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
-			if ( m_nButtons & IN_ATTACK2 )
-				pfnAttack = ( m_iClip1 != 1 ) ? &CWeapon_Shotgun::SecondaryAttack : &CWeapon_Shotgun::PrimaryAttack;
-
-			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
-
-			if ( m_iClip1 <= 0 )
-			{
-				StartReload();
-				return;
-			}
-
-			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
-				( this->*pfnAttack )();
-			else
-				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
 			return;
 		}
 
-		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
-		if ( nAttack && m_iClip1 != 0 )
+		if ( pPlayer->m_nButtons )
+			ResetFidgetTime();
+
+		if ( m_nButtons & IN_WEAPON1 )
 		{
-			m_nButtons |= nAttack;
-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			Pump();
+			return;
+		}
+
+		m_nButtons |= pPlayer->m_nButtons;
+
+		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
+		{
+			StartReload();
+			return;
+		}
+
+		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+		{
+			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
+				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
+
+			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+
+			if ( m_iClip1 < 1 )
 			{
-				SetNextPrimaryAttack( gpGlobals->curtime, false );
-				m_bInReload = false;
+				StartReload();
 				return;
 			}
+
+			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+			else
+				( this->*pfnAttack )();
 		}
 		else
 		{
-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
-				return;
-
-			if ( Reload() )
-				return;
+			WeaponIdle();
 		}
-
-		FinishReload();
 	}
 #endif
 
