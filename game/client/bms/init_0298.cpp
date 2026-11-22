@@ -58,8 +58,13 @@ public:
 		{
 			int nWide = GetWide();
 			int nTall = GetTall();
+#ifdef _MSC_VER
+			float flCornerWide = ( (float)nWide * 0.5f ) * 0.8;
+			float flCornerTall = ( (float)nTall * 0.5f ) * 0.8;
+#else
 			float flCornerWide = (float)nWide * 0.4;
 			float flCornerTall = (float)nTall * 0.4;
+#endif
 
 			HealPoolQuad_t quad;
 			quad.verts[0] = Vector( 0.0f, 0.0f, 0.0f );

@@ -220,7 +220,7 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 	if ( pEntry->m_hQuery == INVALID_OCCLUSION_QUERY_OBJECT_HANDLE )
 		return;
 
-	if ( pEntry->m_nIssuedFrame < 0 || pEntry->m_nIssuedFrame >= gpGlobals->framecount || pEntry->m_nIssuedFrame <= pEntry->m_nResultFrame )
+	if ( pEntry->m_nIssuedFrame < 0 || pEntry->m_nIssuedFrame >= gpGlobals->framecount || pEntry->m_nResultFrame >= pEntry->m_nIssuedFrame )
 		return;
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -242,6 +242,11 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 			pEntry->m_nVisibleFrames++;
 		}
 		pEntry->m_nHiddenFrames = 0;
+
+		if ( pEntry->m_nVisibleFrames > 0 )
+		{
+			pEntry->m_bVisible = true;
+		}
 	}
 	else
 	{
