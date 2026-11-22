@@ -235,8 +235,7 @@ CNPC_Beneathticle::~CNPC_Beneathticle()
 
 Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
 {
-	Vector vecDir = GetAbsOrigin() - posSrc;
-	VectorNormalize( vecDir );
+	Vector vecDir = ( GetAbsOrigin() - posSrc ).Normalized();
 	return GetAbsOrigin() + vecDir * 16;
 }
 
