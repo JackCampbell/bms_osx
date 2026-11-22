@@ -36,7 +36,7 @@ public:
 		}
 	}
 
-	mstudiobbox_t *FindClosestHitbox( CBaseAnimating *pParent, const Vector &vecStart )
+	mstudiobbox_t *FindClosestHitbox( const Vector &vecStart, CBaseAnimating *pParent )
 	{
 		CStudioHdr *pParentHdr = pParent->GetModelPtr();
 		if ( !pParentHdr || pParentHdr->numbones() <= 0 )
@@ -85,7 +85,7 @@ public:
 		AngleVectors( GetAbsAngles(), &vecForward );
 		Vector vecStart = GetAbsOrigin() + vecForward * 16.0f;
 
-		mstudiobbox_t *pBestBox = FindClosestHitbox( pParent, vecStart );
+		mstudiobbox_t *pBestBox = FindClosestHitbox( vecStart, pParent );
 		if ( !pBestBox )
 			return false;
 
@@ -136,14 +136,14 @@ public:
 	void InputChangeParent( inputdata_t &inputdata )
 	{
 		CBaseAnimating *pParent = dynamic_cast<CBaseAnimating *>( inputdata.value.Entity().Get() );
-		if ( pParent )
+		if ( !pParent )
 		{
-			FollowEntity( pParent, true );
-			SetOwnerEntity( pParent );
+			RemoveDeferred();
 			return;
 		}
 
-		RemoveDeferred();
+		FollowEntity( pParent, true );
+		SetOwnerEntity( pParent );
 	}
 
 private:
