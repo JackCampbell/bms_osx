@@ -56,6 +56,7 @@ public:
 
 private:
 	void			RemoveBolt( void );
+	void			StickToEntity( CBaseEntity *pOther );
 
 	bool			m_bExplodingBolt;
 };
@@ -149,7 +150,7 @@ void CGrenade_Bolt::RemoveBolt( void )
 
 void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 {
-	if ( GetThrower() == pOther )
+	if ( pOther == GetThrower() )
 		return;
 
 	if ( !pOther->IsSolid() || pOther->IsSolidFlagSet( FSOLID_VOLUME_CONTENTS | FSOLID_TRIGGER ) )
@@ -161,16 +162,7 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 	const trace_t *pTrace = &GetTouchTrace();
 	if ( pTrace->surface.flags & SURF_SKY )
 	{
-		SetModelName( NULL_STRING );
-		AddSolidFlags( FSOLID_NOT_SOLID );
-		m_takedamage = DAMAGE_NO;
-		m_iHealth = 0;
-		SetTouch( NULL );
-		SetSolid( SOLID_NONE );
-		AddEffects( EF_NODRAW );
-		SetAbsVelocity( vec3_origin );
-		SetThink( &CBaseEntity::SUB_Remove );
-		SetNextThink( gpGlobals->curtime + 0.1f );
+		RemoveBolt();
 		return;
 	}
 
@@ -180,82 +172,47 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 	Vector vecDir = GetAbsVelocity();
 	float flSpeed = VectorNormalize( vecDir );
 
-	bool bExplode = false;
-	if ( pOther->m_takedamage != DAMAGE_NO )
+	if ( pOther->m_takedamage == DAMAGE_NO )
 	{
-		if ( !m_bExplodingBolt )
+		if ( pOther->IsWorld() || pOther->GetMoveType() == MOVETYPE_NONE )
 		{
-			EmitSound( "Weapon_Crossbow.BoltHitBody" );
-
-			if ( pOther->BloodColor() != DONT_BLEED )
+			if ( pOther->BloodColor() == DONT_BLEED )
 			{
-				SpawnBlood( GetAbsOrigin(), vecDir, pOther->BloodColor(), GetDamage() );
-				UTIL_BloodDecalTrace( &tr, pOther->BloodColor() );
-			}
-			else
-			{
-				const Vector &vecOrigin = GetAbsOrigin();
-				if ( enginetrace->GetPointContents( vecOrigin, MASK_WATER ) != MASK_WATER )
-				{
-					g_pEffects->Sparks( GetAbsOrigin() );
-				}
+				g_pEffects->Sparks( GetAbsOrigin() );
 			}
 
-			CTakeDamageInfo info( this, GetThrower(), sk_detenator_bolt_plr_dmg.GetFloat(), DMG_SLASH );
-			CalculateMeleeDamageForce( &info, GetAbsVelocity(), GetAbsOrigin(), 0.25f );
-			pOther->TakeDamage( info );
-		}
-		else
-		{
-			bExplode = true;
-		}
-	}
-	else if ( pOther->IsWorld() || pOther->GetMoveType() == MOVETYPE_NONE )
-	{
-		if ( pOther->BloodColor() == DONT_BLEED )
-		{
-			g_pEffects->Sparks( GetAbsOrigin() );
-		}
+			UTIL_ImpactTrace( &tr, 0, DMG_BULLET );
 
-		UTIL_ImpactTrace( &tr, 0, DMG_BULLET );
+			float flDot = DotProduct( tr.plane.normal, vecDir );
+			if ( flDot > sk_detenator_bolt_dot_bounce.GetFloat() && flSpeed > 100 && !m_bExplodingBolt )
+			{
+				Vector vReflection = tr.plane.normal * ( -2.0f * flDot ) + vecDir;
 
-		float flDot = DotProduct( tr.plane.normal, vecDir );
-		if ( flDot > sk_detenator_bolt_dot_bounce.GetFloat() && flSpeed > 100 && !m_bExplodingBolt )
-		{
-			Vector vReflection = tr.plane.normal * ( -2.0f * flDot ) + vecDir;
+				QAngle reflectAngles;
+				VectorAngles( vReflection, reflectAngles );
+				SetAbsAngles( reflectAngles );
 
-			QAngle reflectAngles;
-			VectorAngles( vReflection, reflectAngles );
-			SetAbsAngles( reflectAngles );
+				SetAbsOrigin( GetAbsOrigin() + tr.plane.normal * 4.0f );
+				SetAbsVelocity( vReflection * flSpeed * 0.75f );
+				SetGravity( 1.0f );
 
-			SetAbsOrigin( GetAbsOrigin() + tr.plane.normal * 4.0f );
-			SetAbsVelocity( vReflection * 0.75f * flSpeed );
-			SetGravity( 1.0f );
+				EmitSound( "Weapon_Crossbow.BoltHitWorld" );
+				return;
+			}
+			else if ( !m_bExplodingBolt )
+			{
+				CEffectData data;
+				data.m_vOrigin = tr.endpos;
+				data.m_vNormal = vecDir;
+				DispatchEffect( "BoltStaticImpact", data );
 
-			EmitSound( "Weapon_Crossbow.BoltHitWorld" );
-			return;
-		}
-		else if ( !m_bExplodingBolt )
-		{
-			CEffectData data;
-			data.m_vOrigin = tr.endpos;
-			data.m_vNormal = vecDir;
-			DispatchEffect( "BoltStaticImpact", data );
-
-			RemoveBolt();
-			return;
-		}
-		else
-		{
-			bExplode = true;
+				RemoveBolt();
+				return;
+			}
 		}
 	}
-	else
-	{
-		bExplode = m_bExplodingBolt;
-	}
 
-	if ( bExplode )
+	if ( m_bExplodingBolt )
 	{
 		if ( pOther->m_takedamage != DAMAGE_NO )
 		{
@@ -266,116 +223,144 @@ void CGrenade_Bolt::BoltTouch( CBaseEntity *pOther )
 		return;
 	}
 
+	if ( pOther->m_takedamage != DAMAGE_NO )
+	{
+		EmitSound( "Weapon_Crossbow.BoltHitBody" );
+
+		if ( pOther->BloodColor() != DONT_BLEED )
+		{
+			SpawnBlood( GetAbsOrigin(), vecDir, pOther->BloodColor(), GetDamage() );
+			UTIL_BloodDecalTrace( &tr, pOther->BloodColor() );
+		}
+		else
+		{
+			const Vector &vecOrigin = GetAbsOrigin();
+			if ( enginetrace->GetPointContents( vecOrigin, MASK_WATER ) != MASK_WATER )
+			{
+				g_pEffects->Sparks( GetAbsOrigin() );
+			}
+		}
+
+		CTakeDamageInfo info( this, GetThrower(), sk_detenator_bolt_plr_dmg.GetFloat(), DMG_SLASH );
+		CalculateMeleeDamageForce( &info, GetAbsVelocity(), GetAbsOrigin(), 0.25f );
+		pOther->TakeDamage( info );
+	}
+
 	if ( pOther->GetBaseAnimating() && ( pOther->m_takedamage == DAMAGE_NO || pOther->IsAlive() ) )
 	{
-		CBaseAnimating *pAnimOther = pOther->GetBaseAnimating();
-		CStudioHdr *pStudioHdr = pAnimOther ? pAnimOther->GetModelPtr() : NULL;
-		if ( pStudioHdr && pStudioHdr->numbones() > 0 )
+		StickToEntity( pOther );
+	}
+
+	RemoveBolt();
+	return;
+}
+
+#ifndef _MSC_VER
+inline
+#endif
+void CGrenade_Bolt::StickToEntity( CBaseEntity *pOther )
+{
+	CBaseAnimating *pAnimOther = pOther->GetBaseAnimating();
+	if ( !pAnimOther )
+		return;
+
+	CStudioHdr *pStudioHdr = pAnimOther->GetModelPtr();
+	if ( !pStudioHdr || !pStudioHdr->IsValid() || pStudioHdr->numbones() <= 0 )
+		return;
+
+	mstudiohitboxset_t *set = pStudioHdr->pHitboxSet( m_nHitboxSet );
+	if ( !set )
+		return;
+
+	CBoneCache *pCache = pAnimOther->GetBoneCache();
+	if ( !pCache )
+		return;
+
+	// Trace forward to see if we struck a hitbox.
+	CTraceFilterCollisionGrenades filter( this, GetOwnerEntity() );
+	trace_t trHit;
+	Vector vecStart = GetAbsOrigin();
+	UTIL_TraceLine( vecStart, GetAbsOrigin() + GetAbsVelocity() * gpGlobals->frametime, CONTENTS_HITBOX|CONTENTS_MONSTER|CONTENTS_SOLID, &filter, &trHit );
+
+	mstudiobbox_t *pBox = NULL;
+	Ray_t ray;
+	trace_t trBox;
+	if ( trHit.m_pEnt )
+	{
+		pBox = set->pHitbox( trHit.hitbox );
+	}
+	else
+	{
+		// Locate the hitbox closest to our point of impact on the collision box.
+		Vector position, start, forward;
+		QAngle angles;
+		float closest_dist = 99999;
+
+		AngleVectors( GetAbsAngles(), &forward );
+		start = GetAbsOrigin() + forward * 16;
+		for ( int i = 0; i < set->numhitboxes; i++ )
 		{
-			mstudiohitboxset_t *set = pStudioHdr->pHitboxSet( m_nHitboxSet );
-			CBoneCache *pCache = set ? pAnimOther->GetBoneCache() : NULL;
-			if ( pCache )
+			mstudiobbox_t *pbox = set->pHitbox( i );
+
+			pAnimOther->GetBonePosition( pbox->bone, position, angles );
+
+			ray.Init( start, position );
+			IntersectRayWithBox( ray, position + pbox->bbmin, position + pbox->bbmax, 0.0f, &trBox );
+			float dist = trBox.endpos.DistTo( start );
+
+			if ( dist < closest_dist )
 			{
-				// Trace forward to see if we struck a hitbox.
-				CTraceFilterCollisionGrenades filter( this, GetOwnerEntity() );
-				trace_t trHit;
-				Vector vecStart = GetAbsOrigin();
-				UTIL_TraceLine( vecStart, GetAbsOrigin() + GetAbsVelocity() * gpGlobals->frametime, CONTENTS_HITBOX|CONTENTS_MONSTER|CONTENTS_SOLID, &filter, &trHit );
-
-				mstudiobbox_t *pBox = NULL;
-				if ( trHit.m_pEnt )
-				{
-					pBox = set->pHitbox( trHit.hitbox );
-				}
-				else
-				{
-					// Locate the hitbox closest to our point of impact on the collision box.
-					Vector position, start, forward;
-					QAngle angles;
-					float closest_dist = 99999;
-
-					AngleVectors( GetAbsAngles(), &forward );
-					start = GetAbsOrigin() + forward * 16;
-					for ( int i = 0; i < set->numhitboxes; i++ )
-					{
-						mstudiobbox_t *pbox = set->pHitbox( i );
-
-						pAnimOther->GetBonePosition( pbox->bone, position, angles );
-
-						Ray_t ray;
-						ray.Init( start, position );
-						trace_t trBox;
-						IntersectRayWithBox( ray, position + pbox->bbmin, position + pbox->bbmax, 0.0f, &trBox );
-						float dist = trBox.endpos.DistTo( start );
-
-						if ( dist < closest_dist )
-						{
-							closest_dist = dist;
-							pBox = pbox;
-						}
-					}
-				}
-
-				if ( pBox )
-				{
-					int iBone = pBox->bone;
-
-					matrix3x4_t *pBones[MAXSTUDIOBONES];
-					memset( pBones, 0, sizeof( pBones ) );
-					pCache->ReadCachedBonePointers( pBones, pStudioHdr->numbones() );
-
-					if ( pBones[iBone] )
-					{
-						Vector vecMins, vecMaxs;
-						TransformAABB( *pBones[iBone], pBox->bbmin * 0.5f, pBox->bbmax * 0.5f, vecMins, vecMaxs );
-
-						Vector vecClosest;
-						CalcClosestPointOnAABB( vecMins, vecMaxs, GetAbsOrigin(), vecClosest );
-						SetAbsOrigin( vecClosest );
-
-						// Find a bone to stick to.
-						matrix3x4_t boltWorldSpace;
-						MatrixCopy( EntityToWorldTransform(), boltWorldSpace );
-
-						matrix3x4_t boneToWorld;
-						pAnimOther->GetBoneTransform( iBone, boneToWorld );
-
-						Vector attachedBonePos;
-						QAngle attachedBoneAngles;
-						pAnimOther->GetBonePosition( iBone, attachedBonePos, attachedBoneAngles );
-
-						// Transform my current position/orientation into the hit bone's space.
-						matrix3x4_t worldToBone, localMatrix;
-						MatrixInvert( boneToWorld, worldToBone );
-						ConcatTransforms( worldToBone, boltWorldSpace, localMatrix );
-
-						Vector bonePosition;
-						QAngle boneAngles;
-						MatrixAngles( localMatrix, boneAngles, bonePosition );
-
-						CEffectData data;
-						data.m_vOrigin = bonePosition;
-						data.m_vAngles = boneAngles;
-						data.m_nHitBox = iBone;
-						data.m_nMaterial = pOther->entindex();
-						DispatchEffect( "BoltDynamicImpact", data );
-					}
-				}
+				closest_dist = dist;
+				pBox = pbox;
 			}
 		}
 	}
 
-	SetModelName( NULL_STRING );
-	AddSolidFlags( FSOLID_NOT_SOLID );
-	m_takedamage = DAMAGE_NO;
-	m_iHealth = 0;
-	SetTouch( NULL );
-	SetSolid( SOLID_NONE );
-	AddEffects( EF_NODRAW );
-	SetAbsVelocity( vec3_origin );
-	SetThink( &CBaseEntity::SUB_Remove );
-	SetNextThink( gpGlobals->curtime + 0.1f );
-	return;
+	if ( pBox )
+	{
+		int iBone = pBox->bone;
+
+		matrix3x4_t *pBones[MAXSTUDIOBONES];
+		memset( pBones, 0, sizeof( pBones ) );
+		pCache->ReadCachedBonePointers( pBones, pStudioHdr->numbones() );
+
+		if ( pBones[iBone] )
+		{
+			Vector vecMins, vecMaxs;
+			TransformAABB( *pBones[iBone], pBox->bbmin * 0.5f, pBox->bbmax * 0.5f, vecMins, vecMaxs );
+
+			Vector vecClosest;
+			CalcClosestPointOnAABB( vecMins, vecMaxs, GetAbsOrigin(), vecClosest );
+			SetAbsOrigin( vecClosest );
+
+			// Find a bone to stick to.
+			matrix3x4_t boltWorldSpace;
+			MatrixCopy( EntityToWorldTransform(), boltWorldSpace );
+
+			matrix3x4_t boneToWorld;
+			pAnimOther->GetBoneTransform( iBone, boneToWorld );
+
+			Vector attachedBonePos;
+			QAngle attachedBoneAngles;
+			pAnimOther->GetBonePosition( iBone, attachedBonePos, attachedBoneAngles );
+
+			// Transform my current position/orientation into the hit bone's space.
+			matrix3x4_t worldToBone, localMatrix;
+			MatrixInvert( boneToWorld, worldToBone );
+			ConcatTransforms( worldToBone, boltWorldSpace, localMatrix );
+
+			Vector bonePosition;
+			QAngle boneAngles;
+			MatrixAngles( localMatrix, boneAngles, bonePosition );
+
+			CEffectData data;
+			data.m_vOrigin = bonePosition;
+			data.m_vAngles = boneAngles;
+			data.m_nHitBox = iBone;
+			data.m_nMaterial = pOther->entindex();
+			DispatchEffect( "BoltDynamicImpact", data );
+		}
+	}
 }
 
 void CGrenade_Bolt::Precache( void )
