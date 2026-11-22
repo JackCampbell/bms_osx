@@ -1103,43 +1103,46 @@ bool CBlackMesaPlayerAnimState::HandleMoving( Activity &idealActivity )
 //-----------------------------------------------------------------------------
 float CBlackMesaPlayerAnimState::GetCurrentMaxGroundSpeed()
 {
+	float flSpeed = 1.0f;
 	CStudioHdr *pStudioHdr = GetBasePlayer()->GetModelPtr();
 
-	if ( pStudioHdr == NULL )
-		return 1.0f;
-
-	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
+	if ( pStudioHdr != NULL )
 	{
-		float prevX = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveX );
-		float prevY = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveY );
+		if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
+		{
+			float prevX = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveX );
+			float prevY = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveY );
 
-		float d = MAX( fabs( prevX ), fabs( prevY ) );
-		float newX, newY;
-		if ( d <= FLT_EPSILON )
-		{ 
-			newX = 1.0;
-			newY = 0.0;
+			float d = MAX( fabs( prevX ), fabs( prevY ) );
+			float newX, newY;
+			if ( d <= FLT_EPSILON )
+			{ 
+				newX = 1.0;
+				newY = 0.0;
+			}
+			else
+			{
+				newX = prevX / d;
+				newY = prevY / d;
+			}
+
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, newX );
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, newY );
+
+			flSpeed = GetBasePlayer()->GetSequenceGroundSpeed( GetBasePlayer()->GetSequence() );
+
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, prevX );
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, prevY );
 		}
 		else
 		{
-			newX = prevX / d;
-			newY = prevY / d;
+			flSpeed = sv_speed_mp.GetFloat();
+			if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
+			{
+				flSpeed *= sv_speed_crouch_crop.GetFloat();
+			}
 		}
-
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, newX );
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, newY );
-
-		float speed = GetBasePlayer()->GetSequenceGroundSpeed( GetBasePlayer()->GetSequence() );
-
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, prevX );
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, prevY );
-
-		return speed;
 	}
-
-	float flSpeed = sv_speed_mp.GetFloat();
-	if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
-		return flSpeed * sv_speed_crouch_crop.GetFloat();
 
 	return flSpeed;
 #line 1147
@@ -1385,24 +1388,6 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
 	}
 
 	return ( m_PoseParameterData.m_iAnimType != BM_ANIMTYPE_NONE );
-#elif defined( _MSC_VER )
-	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
-	{
-		m_PoseParameterData.m_bHasJumpGestures = true;
-		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_9WAY;
-		return true;
-	}
-
-	if ( m_PoseParameterData.m_iAimPitch == -1 || m_PoseParameterData.m_iMoveYaw == -1 || m_PoseParameterData.m_iBodyYaw == -1 )
-	{
-		m_PoseParameterData.m_bHasJumpGestures = false;
-		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
-		return false;
-	}
-
-	m_PoseParameterData.m_bHasJumpGestures = false;
-	m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
-	return true;
 #else
 	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
 	{

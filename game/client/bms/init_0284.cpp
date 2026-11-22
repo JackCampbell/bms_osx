@@ -92,6 +92,23 @@ bool CBlackMesaSpectatorGUI::GetControllerHint( const SpectatorHintDef_t &def, S
 	return true;
 }
 
+static const char *GetSpectatorModeToken( int iMode )
+{
+	switch ( iMode )
+	{
+	case OBS_MODE_FIXED:
+		return "#Spec_Mode2";
+	case OBS_MODE_IN_EYE:
+		return "#Spec_Mode3";
+	case OBS_MODE_CHASE:
+		return "#Spec_Mode4";
+	case OBS_MODE_ROAMING:
+		return "#Spec_Mode5";
+	default:
+		return NULL;
+	}
+}
+
 void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int tall )
 {
 	int iMode = GetSpectatorMode();
@@ -99,23 +116,18 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
 	{
 		IGameResources *gr = GameResources();
 		int iTarget = GetSpectatorTarget();
-		if ( iTarget <= 0 )
-			return;
-		if ( !gr || iTarget > gpGlobals->maxClients || !gr->IsConnected( iTarget ) )
+		if ( !gr || iTarget <= 0 || iTarget > gpGlobals->maxClients || !gr->IsConnected( iTarget ) )
 			return;
 
 		Color clrTitle = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIOrange );
 		Color clrName = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIWhite );
 		int right = x + wide - BmsUI_YRes( 26 );
 		int iHealth = gr->GetHealth( iTarget );
-		if ( !gr->IsAlive( iTarget ) || iHealth < 1 )
+		bool bShowHealth = gr->IsAlive( iTarget ) && iHealth > 0;
+		int nameRight = bShowHealth ? right - BmsUI_GetCounterWide( m_Style, iHealth ) : right;
+		BmsUI_DrawPlayerPanel( m_Style, m_Avatar, x, y, wide, tall, clrTitle, "#BMS_Spec_Spectating", iTarget, clrName, nameRight );
+		if ( bShowHealth )
 		{
-			BmsUI_DrawPlayerPanel( m_Style, m_Avatar, x, y, wide, tall, clrTitle, "#BMS_Spec_Spectating", iTarget, clrName, right );
-		}
-		else
-		{
-			int counterWide = BmsUI_GetCounterWide( m_Style, iHealth );
-			BmsUI_DrawPlayerPanel( m_Style, m_Avatar, x, y, wide, tall, clrTitle, "#BMS_Spec_Spectating", iTarget, clrName, right - counterWide );
 			BmsUI_DrawCounter( m_Style, right, y + tall / 2, iHealth, m_iHealthTexture, gr->GetTeam( iTarget ) );
 		}
 	}
@@ -123,17 +135,7 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
 	{
 		BmsUI_DrawBackground( x, y, wide, tall );
 
-		const char *pszMode = NULL;
-		switch ( iMode )
-		{
-		case OBS_MODE_FIXED:
-			pszMode = "#Spec_Mode2";
-			break;
-		case OBS_MODE_ROAMING:
-			pszMode = "#Spec_Mode5";
-			break;
-		}
-
+		const char *pszMode = GetSpectatorModeToken( iMode );
 		BmsUI_DrawTitleAndText( m_Style, x + BmsUI_YRes( 26 ), y, tall, x + wide, "#BMS_Spec_Spectating", g_clrBmsUIOrange,
 			BmsUI_Localize( pszMode ), g_clrBmsUIWhite );
 	}

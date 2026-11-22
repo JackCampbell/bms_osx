@@ -179,7 +179,10 @@ void C_BlackMesaViewModel::CalcViewModelView( C_BasePlayer *owner, const Vector 
 	if ( prediction->InPrediction() )
 	{
 		vmangles += pPlayer->m_Local.m_vecPunchAngle;
-		vmangles += pPlayer->m_recoilPunchAngles;
+		if ( pPlayer )
+		{
+			vmangles += pPlayer->m_recoilPunchAngles;
+		}
 	}
 
 	if ( pPlayer )

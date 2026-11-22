@@ -86,14 +86,27 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 
 static bool IsValidSpectatorMode( int iMode )
 {
-	if ( iMode == OBS_MODE_FIXED || iMode == OBS_MODE_IN_EYE || iMode == OBS_MODE_CHASE || iMode == OBS_MODE_ROAMING )
+	switch ( iMode )
+	{
+	case OBS_MODE_FIXED:
 		return true;
-	return false;
+	case OBS_MODE_IN_EYE:
+		return true;
+	case OBS_MODE_CHASE:
+		return true;
+	case OBS_MODE_ROAMING:
+		return true;
+	default:
+		return false;
+	}
 }
 
 void CBlackMesaSpectatorGUI::Paint()
 {
-	if ( !IsValidSpectatorMode( GetSpectatorMode() ) || BmsUI_IsGameUIVisible() )
+	if ( !IsValidSpectatorMode( GetSpectatorMode() ) )
+		return;
+
+	if ( BmsUI_IsGameUIVisible() )
 		return;
 
 	int hintsTall = BmsUI_YRes( 52 );
@@ -192,11 +205,11 @@ void CBlackMesaSpectatorGUI::OnThink()
 		m_flNextHintUpdate = gpGlobals->realtime + 0.25f;
 	}
 
-	if ( gpGlobals->realtime < m_flNextAvatarRequest )
-		return;
+	if ( gpGlobals->realtime >= m_flNextAvatarRequest )
+	{
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+			BmsUI_RequestAvatar( i );
 
-	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
-		BmsUI_RequestAvatar( i );
-
-	m_flNextAvatarRequest = gpGlobals->realtime + 2.0f;
+		m_flNextAvatarRequest = gpGlobals->realtime + 2.0f;
+	}
 }

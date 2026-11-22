@@ -141,14 +141,11 @@ void DetailModelFxCallback( const CEffectData &data )
 void DetailModelFxCloneCallback( const CEffectData &data )
 {
 	C_BaseEntity *pSourceEntity = ClientEntityList().GetBaseEntity( data.m_nDamageType );
-	C_BaseAnimating *pSource = pSourceEntity ? dynamic_cast< C_BaseAnimating * >( pSourceEntity ) : NULL;
+	C_BaseAnimating *pSource = dynamic_cast< C_BaseAnimating * >( pSourceEntity );
 
 	C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( data.entindex() );
-	if ( !pEntity )
-		return;
-
 	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( pEntity );
-	if ( !pAnimating || !pSource )
+	if ( !pSource || !pAnimating )
 		return;
 
 	bool bClearSource = data.m_nMaterial != 0;

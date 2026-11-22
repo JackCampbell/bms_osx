@@ -67,6 +67,22 @@ public:
 		}
 	}
 
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	bool	CanAttachToEntity( CBaseEntity *pEntity )
+	{
+		if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			return false;
+
+		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+			return false;
+
+		if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
+			return false;
+
+		return true;
+	}
+#endif
+
 	virtual void	ItemPostFrame( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -77,6 +93,21 @@ public:
 			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
 			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
 
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+			if ( CanAttachToEntity( tr.m_pEnt ) )
+			{
+				Ready();
+				m_vecPlacementOrigin = tr.endpos;
+				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
+				return;
+			}
+			else
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+				return;
+			}
+#else
 			CBaseEntity *pEntity = tr.m_pEnt;
 			if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
 			{
@@ -100,9 +131,12 @@ public:
 				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
 			}
 #line 95
+#endif
 		}
 
+#if !defined( CLIENT_DLL ) || !defined( _MSC_VER )
 		BaseClass::ItemPostFrame();
+#endif
 	}
 
 	virtual void	PrimaryAttack( void )

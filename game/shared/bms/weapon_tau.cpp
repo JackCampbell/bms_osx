@@ -575,20 +575,9 @@ public:
 		switch ( iEffect )
 		{
 		default:
-			if ( m_pChargeEffect )
-			{
-				StopTauEffect( m_pChargeEffect );
-			}
-
-			if ( m_pChargeLoopEffect )
-			{
-				StopTauEffect( m_pChargeLoopEffect );
-			}
-
-			if ( m_pFireEffect )
-			{
-				StopTauEffect( m_pFireEffect );
-			}
+			StopTauEffectIfActive( m_pChargeEffect );
+			StopTauEffectIfActive( m_pChargeLoopEffect );
+			StopTauEffectIfActive( m_pFireEffect );
 			break;
 
 		case 1:
@@ -596,10 +585,7 @@ public:
 			break;
 
 		case 2:
-			if ( m_pChargeEffect )
-			{
-				StopTauEffect( m_pChargeEffect );
-			}
+			StopTauEffectIfActive( m_pChargeEffect );
 			break;
 
 		case 3:

@@ -939,7 +939,7 @@ void CBlackMesaBaseWeapon::Spawn( void )
 	}
 	else
 	{
-		m_MuzzleLightColor.SetRawColor( 0 );
+		m_MuzzleLightColor = Color( 0, 0, 0, 0 );
 		m_flMuzzleLightIntensity = 0.0f;
 		m_nMuzzleLightStyle = 0;
 	}

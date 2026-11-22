@@ -119,6 +119,10 @@ private:
 			}
 		}
 
+#ifdef _MSC_VER
+		void Update( float flFrameTime );
+#endif
+
 		PostProcessChannel_t &operator[]( int i ) { return m_Channels[i]; }
 		const PostProcessChannel_t &operator[]( int i ) const { return m_Channels[i]; }
 
