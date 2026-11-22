@@ -66,10 +66,7 @@ int CBM_MP_GameRules::GetFragLimit( void ) const
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	if ( bm_multiplayer_fall_protection.GetFloat() > 0.0f )
-		return bm_multiplayer_fall_protection.GetFloat() * PLAYER_MAX_SAFE_FALL_SPEED;
-
-	return 0.0f;
+	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
@@ -1216,10 +1213,7 @@ REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	if ( bm_multiplayer_fall_protection.GetFloat() > 0.0f )
-		return bm_multiplayer_fall_protection.GetFloat() * PLAYER_MAX_SAFE_FALL_SPEED;
-
-	return 0.0f;
+	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
