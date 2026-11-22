@@ -265,11 +265,14 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 	if ( !m_hRowFont )
 		InvalidateLayout( true, true );
 
+	if ( !bShow )
+		m_nCloseKey = BUTTON_CODE_INVALID;
+
+	if ( BaseClass::IsVisible() == bShow )
+		return;
+
 	if ( bShow )
 	{
-		if ( BaseClass::IsVisible() )
-			return;
-
 		Reset();
 		Update();
 		ScrollToLocalPlayer();
@@ -278,13 +281,9 @@ void CBlackMesaScoreboardDialog::ShowPanel( bool bShow )
 	}
 	else
 	{
-		m_nCloseKey = BUTTON_CODE_INVALID;
-		if ( BaseClass::IsVisible() )
-		{
-			BaseClass::SetVisible( false );
-			SetMouseInputEnabled( false );
-			SetKeyBoardInputEnabled( false );
-		}
+		BaseClass::SetVisible( false );
+		SetMouseInputEnabled( false );
+		SetKeyBoardInputEnabled( false );
 	}
 }
 

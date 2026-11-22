@@ -120,13 +120,22 @@ int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter )
 	if ( !pCharacter )
 		return 1;
 
-	MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
 	int nSkins = 1;
+	MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
 	if ( !mdlcache->IsErrorModel( hMDL ) )
 	{
 		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( hMDL );
+#ifdef _MSC_VER
+		if ( pStudioHdr )
+		{
+			nSkins = pStudioHdr->numskinfamilies;
+			if ( nSkins < 1 )
+				nSkins = 1;
+		}
+#else
 		if ( pStudioHdr && pStudioHdr->numskinfamilies > 0 )
 			nSkins = pStudioHdr->numskinfamilies;
+#endif
 	}
 	mdlcache->Release( hMDL );
 	return nSkins;
@@ -210,8 +219,8 @@ void ProxyUICharacterPreview::PrePaint3D( IMatRenderContext *pRenderContext )
 	pRenderContext->SetCascadedShadowMapping( false );
 
 	float flExposure = ui_character_preview_exposure.GetFloat();
-	flExposure = MAX( flExposure, 0.0f );
-	pRenderContext->SetToneMappingScaleLinear( Vector( flExposure, flExposure, flExposure ) );
+	float flScale = ( 0.0f > flExposure ) ? 0.0f : flExposure;
+	pRenderContext->SetToneMappingScaleLinear( Vector( flScale, flScale, flScale ) );
 	pRenderContext->FogMode( MATERIAL_FOG_NONE );
 
 	ITexture *pCubemap = g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_NONE ? m_EnvCubemap : m_HDREnvCubemap;
