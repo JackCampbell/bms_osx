@@ -98,15 +98,15 @@ public:
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{
-		bool bRet = BaseClass::Holster( pSwitchingTo );
-		if ( bRet )
+		if ( BaseClass::Holster( pSwitchingTo ) )
 		{
 			bool bLaserOn = m_bLaserOn;
 			StopLaser();
 			m_bLaserOn = bLaserOn;
+			return true;
 		}
 
-		return bRet;
+		return false;
 	}
 
 	virtual void	PrimaryAttackNPC( void )
