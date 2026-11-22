@@ -587,10 +587,17 @@ void DispInfo_DrawPrimLists( IMatRenderContext *pRenderContext, ERenderDepthMode
 
 	int nFullbright = g_pMaterialSystemConfig->nFullbright;
 	bool bDepthOverride = ( DepthMode == DEPTH_MODE_SHADOW || DepthMode == DEPTH_MODE_SSA0 || DepthMode == DEPTH_MODE_GBUFFER_FAST || DepthMode == DEPTH_MODE_GBUFFER_FAST2 );
-	int nLightmapMode = 2;
-	if ( DepthMode != DEPTH_MODE_NORMAL || nFullbright == 1 )
+	int nLightmapMode;
+	if ( nFullbright == 1 || DepthMode != DEPTH_MODE_NORMAL )
 	{
-		nLightmapMode = ( DepthMode == DEPTH_MODE_NORMAL ) ? 1 : 0;
+		int mode = 1;
+		if ( DepthMode != DEPTH_MODE_NORMAL )
+			mode = 0;
+		nLightmapMode = mode;
+	}
+	else
+	{
+		nLightmapMode = 2;
 	}
 
 	for( int iGroup=0; iGroup < nDispGroupsSize; iGroup++ )

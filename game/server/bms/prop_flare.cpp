@@ -92,10 +92,9 @@ public:
 
 		pAnimating->Ignite( 30.0f, true, 0.0f, false );
 
-		CBaseEntity *pActivator = m_hActivator.Get();
-		if ( pActivator )
+		if ( m_hActivator.Get() )
 		{
-			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", pActivator->GetClassname() ) );
+			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", m_hActivator->GetClassname() ) );
 		}
 	}
 

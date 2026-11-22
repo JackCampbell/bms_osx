@@ -1191,14 +1191,14 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 #line 1131
 		break;
 
-	case USE_BEST_COLLISION_BOUNDS:
-		Assert( GetSolid() != SOLID_CUSTOM );
-		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
-		break;
-
 	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
 		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
 #line 1136
+		break;
+
+	case USE_BEST_COLLISION_BOUNDS:
+		Assert( GetSolid() != SOLID_CUSTOM );
+		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
 		break;
 
 	case USE_COLLISION_BOUNDS_NEVER_VPHYSICS:

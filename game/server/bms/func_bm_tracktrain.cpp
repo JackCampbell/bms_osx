@@ -104,10 +104,9 @@ void CBMS_FuncTrackTrain::InputEnableControls( inputdata_t &inputdata )
 {
 	RemoveSpawnFlags( SF_TRACKTRAIN_NOCONTROL );
 
-	CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
-	if ( pListener )
+	if ( dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() ) )
 	{
-		pListener->OnControlChangeState( true );
+		dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() )->OnControlChangeState( true );
 	}
 }
 
@@ -115,10 +114,9 @@ void CBMS_FuncTrackTrain::InputDisableControls( inputdata_t &inputdata )
 {
 	AddSpawnFlags( SF_TRACKTRAIN_NOCONTROL );
 
-	CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
-	if ( pListener )
+	if ( dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() ) )
 	{
-		pListener->OnControlChangeState( false );
+		dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() )->OnControlChangeState( false );
 	}
 }
 

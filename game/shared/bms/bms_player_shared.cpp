@@ -462,8 +462,7 @@ void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 		CPASAttenuationFilter filter( this, "HL2Player.FlashLightOff" );
 		EmitSound( filter, entindex(), "HL2Player.FlashLightOff" );
 
-		variant_t emptyVariant;
-		FirePlayerProxyOutput( "OnFlashlightOff", emptyVariant, this, this );
+		FirePlayerProxyOutput( "OnFlashlightOff", variant_t(), this, this );
 	}
 }
 

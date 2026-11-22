@@ -3905,7 +3905,7 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 	CUtlVector< SDroppedAmmo > ammo;
 	ammo.AddMultipleToTail( AMMO_MAX );
 
-	for ( int i = 1; i < AMMO_MAX; i++ )
+	for ( int i = 1; i <= AMMO_MAX - 1; i++ )
 	{
 		ammo[i].m_iAmount = GetAmmoCount( i );
 		ammo[i].m_iAmmoType = i;
@@ -3923,7 +3923,11 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip1 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
+#ifdef _MSC_VER
+				ammo[iAmmoType].m_iAmount = min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+#else
 				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip1, iMaxCarry );
+#endif
 			}
 		}
 
@@ -3933,7 +3937,11 @@ void CBlackMesaPlayer::CreateAmmoBox(  )
 			if ( iAmmoType > 0 && iAmmoType < AMMO_MAX && m_hMyWeapons[i]->m_iClip2 > 0 )
 			{
 				int iMaxCarry = GetAmmoDef()->MaxCarry( iAmmoType );
+#ifdef _MSC_VER
+				ammo[iAmmoType].m_iAmount = min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+#else
 				ammo[iAmmoType].m_iAmount = Min( ammo[iAmmoType].m_iAmount + m_hMyWeapons[i]->m_iClip2, iMaxCarry );
+#endif
 			}
 		}
 	}
