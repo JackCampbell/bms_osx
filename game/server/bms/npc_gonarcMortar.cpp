@@ -654,28 +654,35 @@ void CBMortar::Precache()
 {
 	BaseClass::Precache();
 
-	if ( m_nType == MORTAR_TYPE_DELAYED )
+	switch ( m_nType )
 	{
+	case MORTAR_TYPE_DELAYED:
 		PrecacheParticleSystem( "mortar_explosion_all" );
 		PrecacheParticleSystem( "mortar_explosion_all_instant" );
 		PrecacheParticleSystem( "mortar_trail" );
 		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
-	}
-	else if ( m_nType == MORTAR_TYPE_ACID )
-	{
+		PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
+		break;
+
+	case MORTAR_TYPE_ACID:
 		PrecacheParticleSystem( "mortar_acid_all" );
 		PrecacheModel( "models/props_xen/gonarch_spit_acid.mdl" );
-	}
-	else
-	{
+		PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
+		break;
+
+	default:
 		PrecacheParticleSystem( "mortar_explosion_all_instant" );
 		PrecacheParticleSystem( "mortar_trail" );
 		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
+		break;
 	}
-
-	PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
-	PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
-	PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
 }
 
 Class_T CBMortar::Classify()

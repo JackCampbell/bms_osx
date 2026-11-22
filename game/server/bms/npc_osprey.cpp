@@ -517,7 +517,8 @@ bool CNPC_Osprey::KeyValue( const char *szKeyName, const char *szValue )
 		FStrEq( szKeyName, "NPCTemplate5" ) || FStrEq( szKeyName, "NPCTemplate6" ) ||
 		FStrEq( szKeyName, "NPCTemplate7" ) || FStrEq( szKeyName, "NPCTemplate8" ) )
 	{
-		string_t iszTemplate = AllocPooledString( szValue );
+		string_t iszTemplate;
+		iszTemplate = AllocPooledString( szValue );
 		if ( m_GruntRoster.Count() < 8 && iszTemplate != NULL_STRING )
 		{
 			CGruntList grunt;
