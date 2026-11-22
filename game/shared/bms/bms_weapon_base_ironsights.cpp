@@ -161,6 +161,97 @@ CBlackMesaBaseWeaponIronSights::CBlackMesaBaseWeaponIronSights()
 
 bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 {
+#ifdef _MSC_VER
+	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+	if ( !pPlayer )
+		return false;
+
+#ifdef CLIENT_DLL
+	if ( !InIronsights() && !IronSightsEnabled() )
+		return false;
+
+	if ( pPlayer->IsWeaponLowered() )
+		return false;
+#else
+	if ( !InIronsights() && !IronSightsEnabled() )
+		return false;
+
+	if ( pPlayer->IsZooming() && !InIronsights() )
+		return false;
+
+	if ( pPlayer->IsWeaponLowered() )
+		return false;
+#endif
+
+	bool bMultiplayer = ( g_pGameRules && g_pGameRules->IsMultiplayer() );
+
+	m_bIronSights = !m_bIronSights;
+	if ( bMultiplayer )
+	{
+		m_bIronSightsScopePostprocess = m_bIronSights;
+	}
+
+#ifdef CLIENT_DLL
+	bool bClassicZoom = pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer();
+#else
+	bool bClassicZoom = pPlayer->m_bIronSightsClassicZoom;
+#endif
+	float flZoomTime = bMultiplayer ? mp_weapon_zoom_time.GetFloat() : GetBlackMesaWpnData().m_flFovZoomSpeed;
+
+#ifdef CLIENT_DLL
+	if ( !bClassicZoom )
+#else
+	if ( bClassicZoom )
+	{
+		pPlayer->SetFOV( this, !m_bIronSights ? 0.0f : GetBlackMesaWpnData().m_flFovZoomClassic, flZoomTime );
+	}
+	else
+#endif
+	{
+		if ( !SkipAnimations() )
+		{
+			SendWeaponAnim( GetISToggleActivity() );
+			m_flPlaybackRate = 1.0f / flZoomTime;
+
+			CBaseViewModel *pViewModel = pPlayer->GetViewModel( m_nViewModelIndex );
+			if ( pViewModel )
+			{
+				pViewModel->SetPlaybackRate( GetPlaybackRate() );
+			}
+		}
+		else
+		{
+			flZoomTime = 0.0f;
+		}
+
+#ifndef CLIENT_DLL
+		if ( bMultiplayer || GetWeaponID() != WEAPON_CROSSBOW )
+		{
+			pPlayer->SetFOV( this, !m_bIronSights ? 0.0f : GetBlackMesaWpnData().m_flFovZoomIronsight, flZoomTime );
+			pPlayer->ShowCrosshair( !m_bIronSights );
+		}
+
+		if ( !SkipAnimations() )
+		{
+			pPlayer->ShowViewModel( true );
+		}
+		else
+		{
+			pPlayer->ShowViewModel( !m_bIronSights );
+		}
+#endif
+	}
+
+	if ( flZoomTime > 0.0f )
+	{
+		SetNextPrimaryAttack( gpGlobals->curtime + flZoomTime, false );
+		SetNextSecondaryAttack( gpGlobals->curtime + flZoomTime, false );
+		m_IronsightTransitionTimer.Start( flZoomTime );
+	}
+
+	SetWeaponIdleTime( gpGlobals->curtime );
+	return true;
+#else
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 	if ( pPlayer )
 	{
@@ -248,6 +339,7 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 	}
 
 	return false;
+#endif
 #line 251
 }
 

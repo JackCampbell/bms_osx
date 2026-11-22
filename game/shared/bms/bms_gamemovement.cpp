@@ -383,8 +383,7 @@ void CBlackMesaGameMovement::DecayPunchAngle( void )
 #line 343
 void CBlackMesaGameMovement::ReduceTimers( void )
 {
-	float flFrameTime = gpGlobals->frametime;
-	float frame_msec = 1000.0f * flFrameTime;
+	float frame_msec = 1000.0f * gpGlobals->frametime;
 
 	if ( m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump > 0 )
 	{
@@ -392,7 +391,7 @@ void CBlackMesaGameMovement::ReduceTimers( void )
 	}
 
 	float flMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana;
-	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = MIN( 100.0f, flMana + sv_long_jump_charge_rate.GetFloat() * flFrameTime );
+	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = MIN( 100.0f, flMana + sv_long_jump_charge_rate.GetFloat() * frame_msec / 1000.0f );
 
 	if ( m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump > 0 )
 	{
