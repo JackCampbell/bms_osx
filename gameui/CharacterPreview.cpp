@@ -217,7 +217,7 @@ void CCharacterPreview::SetMergeModel( const char *pszModel )
 
 void CCharacterPreview::SetColor( unsigned int nIndex, const Color &color )
 {
-	if ( nIndex < ARRAYSIZE( m_Colors ) )
+	if ( nIndex <= ARRAYSIZE( m_Colors ) - 1 )
 	{
 		m_Colors[nIndex] = color;
 	}

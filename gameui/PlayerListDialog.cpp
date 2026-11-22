@@ -271,6 +271,13 @@ CReportPlayerDialog::CReportPlayerDialog(vgui::Panel *parent) : BaseClass(parent
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Destructor
+//-----------------------------------------------------------------------------
+CReportPlayerDialog::~CReportPlayerDialog()
+{
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CReportPlayerDialog::Activate()
