@@ -87,6 +87,11 @@ public:
 		m_ChargingMarines.Purge();
 	}
 
+#ifdef _MSC_VER
+	bool IsMarineCharging( CAI_BaseMarine *pMarine );
+	void RemoveChargingMarine( CAI_BaseMarine *pMarine );
+#endif
+
 	float m_flLastChargeTime;
 	CUtlLinkedList< CAI_BaseMarine *, unsigned short > m_ChargingMarines;
 };
@@ -1315,7 +1320,12 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 		}
 	}
 
+#ifdef _MSC_VER
+	if ( g_AiMarineChargeManager.IsMarineCharging( this ) )
+		g_AiMarineChargeManager.RemoveChargingMarine( this );
+#else
 	if ( g_AiMarineChargeManager.m_ChargingMarines.Find( this ) != g_AiMarineChargeManager.m_ChargingMarines.InvalidIndex() ) g_AiMarineChargeManager.m_ChargingMarines.FindAndRemove( this );
+#endif
 
 	CTakeDamageInfo newInfo = info;
 	newInfo.SetDamageForce( newInfo.GetDamageForce() * RandomFloat( 1.0f, 4.0f ) );
@@ -1333,6 +1343,20 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 
 	BaseClass::Event_Killed( newInfo );
 }
+
+#ifdef _MSC_VER
+bool CAI_MarineChargeManager::IsMarineCharging( CAI_BaseMarine *pMarine )
+{
+	return m_ChargingMarines.Find( pMarine ) != m_ChargingMarines.InvalidIndex();
+}
+
+void CAI_MarineChargeManager::RemoveChargingMarine( CAI_BaseMarine *pMarine )
+{
+	unsigned short i = m_ChargingMarines.Find( pMarine );
+	if ( i != m_ChargingMarines.InvalidIndex() )
+		m_ChargingMarines.Remove( i );
+}
+#endif
 
 //=========================================================
 // SpeakSentence
