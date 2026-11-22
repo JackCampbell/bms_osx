@@ -1,0 +1,25 @@
+diff --git a/game/server/bms/npc_xortEB.cpp b/game/server/bms/npc_xortEB.cpp
+index 4982aa5b3..8f5298242 100644
+--- a/game/server/bms/npc_xortEB.cpp
++++ b/game/server/bms/npc_xortEB.cpp
+@@ -1827,15 +1827,13 @@ int CNPC_XortEB::SelectCombatSchedule( void )
+ 		return SCHED_MELEE_ATTACK2;
+ 	}
+ 
+-	if ( m_nFearLevel >= 0 )
+-	{
+-		if ( m_nFearLevel > 0 )
+-			return SelectCombatScheduleEvil_Afraid();
++	if ( m_nFearLevel < 0 )
++		return SelectCombatScheduleEvil_Brave();
+ 
+-		return SelectCombatScheduleEvil();
+-	}
++	if ( m_nFearLevel > 0 )
++		return SelectCombatScheduleEvil_Afraid();
+ 
+-	return SelectCombatScheduleEvil_Brave();
++	return SelectCombatScheduleEvil();
+ }
+ 
+ CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
