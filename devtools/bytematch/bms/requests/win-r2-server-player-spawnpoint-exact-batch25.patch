@@ -1,0 +1,32 @@
+diff --git a/game/server/player.cpp b/game/server/player.cpp
+index 2667c2428..14979f1a2 100644
+--- a/game/server/player.cpp
++++ b/game/server/player.cpp
+@@ -4832,8 +4832,14 @@ CBaseEntity *CBasePlayer::EntSelectSpawnPoint()
+ 
+ 		do 
+ 		{
+-			if ( pSpot && g_pGameRules->IsSpawnPointValid( pSpot, this, false ) && pSpot->GetLocalOrigin() != vec3_origin )
+-				goto ReturnSpot;
++			if ( pSpot && g_pGameRules->IsSpawnPointValid( pSpot, this, false ) )
++			{
++				if ( pSpot->GetLocalOrigin() != vec3_origin )
++					goto ReturnSpot;
++
++				pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
++				continue;
++			}
+ 
+ 			pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
+ 		} while ( pSpot != pFirstSpot );
+@@ -4844,8 +4850,8 @@ CBaseEntity *CBasePlayer::EntSelectSpawnPoint()
+ 		{
+ 			if ( GetTeamNumber() != TEAM_SPECTATOR )
+ 			{
+-				Vector vecMins = GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
+-				Vector vecMaxs = GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
++				Vector vecMins = pSpot->GetAbsOrigin() + GetCollideable()->OBBMins() * 1.25f;
++				Vector vecMaxs = pSpot->GetAbsOrigin() + GetCollideable()->OBBMaxs() * 1.25f;
+ 
+ 				CBaseEntity *pList[32];
+ 				CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );

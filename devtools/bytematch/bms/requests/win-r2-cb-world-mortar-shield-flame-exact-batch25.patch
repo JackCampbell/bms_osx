@@ -1,0 +1,181 @@
+diff --git a/game/server/bms/env_gargantua_flame.cpp b/game/server/bms/env_gargantua_flame.cpp
+index 605149400..b56bee4c2 100644
+--- a/game/server/bms/env_gargantua_flame.cpp
++++ b/game/server/bms/env_gargantua_flame.cpp
+@@ -110,7 +110,7 @@ public:
+ 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * sk_gargantua_flame_length.GetFloat(), MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
+ 
+ 		vecDir = tr.endpos - tr.startpos;
+-		Vector vecFlameCenter = tr.startpos + vecDir * 0.5f;
++		Vector vecFlameCenter = VectorLerp( tr.startpos, tr.endpos, 0.5f );
+ 		VectorNormalize( vecDir );
+ 
+ 		Vector vecTarget;
+@@ -124,7 +124,7 @@ public:
+ 
+ 		UTIL_TraceLine( GetAbsOrigin(), vecTarget, MASK_SOLID, GetParent(), COLLISION_GROUP_NONE, &tr );
+ 
+-		if ( tr.m_pEnt == pEntity && pEntity->m_takedamage == DAMAGE_YES )
++		if ( tr.m_pEnt == pEntity && tr.m_pEnt->m_takedamage == DAMAGE_YES )
+ 		{
+ 			Vector vecFlameDir = vecDir;
+ 			vecDir = vecClosest - tr.endpos;
+@@ -141,17 +141,15 @@ public:
+ 
+ 			ClearMultiDamage();
+ 
+-			CBaseEntity *pParent = GetParent();
+-			CTakeDamageInfo info( pParent, pParent, flDamage, DMG_BURN | DMG_NEVERGIB );
++			CTakeDamageInfo info( GetParent(), GetParent(), flDamage, DMG_BURN | DMG_NEVERGIB );
+ 			info.SetDamagePosition( tr.endpos );
+ 			info.SetDamageForce( vecFlameDir );
+ 
+ 			if ( !tr.m_pEnt->IsNPC() && !tr.m_pEnt->IsPlayer() )
+ 			{
+-				IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
+-				if ( pPhysics )
++				if ( tr.m_pEnt->VPhysicsGetObject() )
+ 				{
+-					pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
++					tr.m_pEnt->VPhysicsGetObject()->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
+ 				}
+ 
+ 				info.ScaleDamage( 5.0f );
+@@ -159,8 +157,7 @@ public:
+ 
+ 			if ( tr.m_pEnt->IsNPC() )
+ 			{
+-				variant_t emptyVariant;
+-				if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, emptyVariant, 0 ) )
++				if ( tr.m_pEnt->AcceptInput( "Ignite", this, this, variant_t(), 0 ) )
+ 				{
+ 					info.ScaleDamage( 0.5f );
+ 				}
+diff --git a/game/server/bms/env_mortar_launcher.cpp b/game/server/bms/env_mortar_launcher.cpp
+index b15a64752..a816bad71 100644
+--- a/game/server/bms/env_mortar_launcher.cpp
++++ b/game/server/bms/env_mortar_launcher.cpp
+@@ -101,7 +101,11 @@ public:
+ 			}
+ 
+ 			trace_t tr;
+-			if ( IsSpecialMap() )
++			if ( !IsSpecialMap() )
++			{
++				UTIL_TraceLine( vecMidpoint, vecMidpoint + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
++			}
++			else
+ 			{
+ 				Vector vecTraceStart = vecMidpoint;
+ 				do
+@@ -109,15 +113,11 @@ public:
+ 					UTIL_TraceLine( vecTraceStart, vecTraceStart + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+ 					if ( !( tr.surface.flags & SURF_SKY ) )
+ 					{
+-						vecTraceStart.z += 256.0f;
++						vecTraceStart += Vector( 0, 0, 256.0f );
+ 					}
+ 				}
+ 				while ( !( tr.surface.flags & SURF_SKY ) );
+ 			}
+-			else
+-			{
+-				UTIL_TraceLine( vecMidpoint, vecMidpoint + Vector( 0, 0, MAX_TRACE_LENGTH ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+-			}
+ 
+ 			if ( debug_mortar_launcher.GetBool() )
+ 			{
+@@ -131,10 +131,9 @@ public:
+ 			float flApexHeight = vecMidpoint.z + fabs( tr.startpos.z - flMaxHeight ) * m_flApexHeightRatio;
+ 
+ 			Vector vecApex = vecMidpoint;
+-			float flApexLerp = 0.0f;
+-			for ( int i = 0; i < 5; i++ )
++			for ( float flApexLerp = 0.0f; flApexLerp <= 1.0f; flApexLerp += 0.25f )
+ 			{
+-				vecApex.z = Lerp( clamp( flApexLerp, 0.0f, 1.0f ), flApexHeight, flMaxHeight );
++				vecApex.z = RemapValClamped( flApexLerp, 0.0f, 1.0f, flApexHeight, flMaxHeight );
+ 
+ 				trace_t trUp, trDown;
+ 				UTIL_TraceLine( vecStart, vecApex, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &trUp );
+@@ -142,15 +141,13 @@ public:
+ 
+ 				if ( trUp.fraction >= 1.0f - FLT_EPSILON && trDown.fraction >= 1.0f - FLT_EPSILON )
+ 					break;
+-
+-				flApexLerp += 0.25f;
+ 			}
+ 
+ 			float flHeightUp = fabs( vecApex.z - vecStart.z );
+ 			float flHeightDown = fabs( vecApex.z - vecEnd.z );
+ 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
+-			float flTimeUp = sqrt( flHeightUp / ( 0.5 * flGravity ) );
+-			float flTimeDown = sqrt( flHeightDown / ( 0.5 * flGravity ) );
++			float flTimeUp = FastSqrt( flHeightUp / ( 0.5f * flGravity ) );
++			float flTimeDown = FastSqrt( flHeightDown / ( 0.5f * flGravity ) );
+ 			float flTime = flTimeUp + flTimeDown;
+ 
+ 			vecVelocity = ( vecEnd - vecStart ) / flTime;
+@@ -160,7 +157,7 @@ public:
+ 		case 1:
+ 		{
+ 			float flGravity = sk_grenade_mortar_gravity.GetFloat();
+-			float flTime = sqrt( fabs( vecEnd.z - vecStart.z ) / ( 0.5 * flGravity ) );
++			float flTime = FastSqrt( fabs( vecEnd.z - vecStart.z ) / ( 0.5f * flGravity ) );
+ 
+ 			vecVelocity = ( vecEnd - vecStart ) / flTime;
+ 			vecVelocity.z += flGravity * 0.5f * flTime;
+@@ -169,7 +166,7 @@ public:
+ 		default:
+ 		{
+ 			vecVelocity = vecEnd - vecStart;
+-			vecVelocity.NormalizeInPlace();
++			VectorNormalize( vecVelocity );
+ 			vecVelocity *= 4000.0f;
+ 			break;
+ 		}
+diff --git a/game/server/bms/misc_xen_shield.cpp b/game/server/bms/misc_xen_shield.cpp
+index 4a688fa4f..81ccaab6a 100644
+--- a/game/server/bms/misc_xen_shield.cpp
++++ b/game/server/bms/misc_xen_shield.cpp
+@@ -1498,36 +1498,19 @@ void CXenShieldPanel::ShieldPanelThink( void )
+ {
+ 	const float flCurTime = gpGlobals->curtime;
+ 	const float flTickInterval = gpGlobals->interval_per_tick;
+-#ifdef _MSC_VER
+ 	const float flTimeSinceIntro = flCurTime - m_flTimeOfIntroToHappen;
+ 	const float flTimeSinceDeath = flCurTime - m_flTimeOfDeathHappened;
+ 
+ 	const float flIntroFraction = Clamp( flTimeSinceIntro / m_flIntroDuration, 0.0009765625f, 1.0f );
+-	float flAlpha = flIntroFraction;
+-	if ( !IsAlive() )
+-	{
+-		flAlpha = Clamp( 1.0f - flTimeSinceDeath / m_flDeathDuration, 0.0f, 1.0f );
+-	}
+-#else
+-	const float flDeathTime = m_flTimeOfDeathHappened;
+-	const float flDeathDur = m_flDeathDuration;
+-	const float flTimeSinceIntro = flCurTime - m_flTimeOfIntroToHappen;
+-
+-	const float flIntroFraction = Max( Min( flTimeSinceIntro / m_flIntroDuration, 1.0f ), 0.0009765625f );
+-	float flAlpha = flIntroFraction;
+-	if ( !IsAlive() )
+-	{
+-		float flDeathFrac = ( flCurTime - flDeathTime ) / flDeathDur;
+-		flAlpha = Max( Min( 1.0f - flDeathFrac, 1.0f ), 0.0f );
+-	}
+-#endif
++	const float flDeathFraction = Clamp( 1.0f - flTimeSinceDeath / m_flDeathDuration, 0.0f, 1.0f );
++	const float flAlpha = IsAlive() ? flIntroFraction : flDeathFraction;
+ 
+ 	const float flHealth = ( flTimeSinceIntro < m_flIntroDuration ) ? flIntroFraction : GetHealthAmountWithHealing();
+ 	const float flSpeed = ( flTimeSinceIntro < m_flIntroDuration ) ? 8.0f : GetDamageMultiplier();
+-	const float flAmplitude = flHealth - 1.0f;
++	const float flAmplitude = 1.0f - flHealth;
+ 
+ 	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
+-	const float flBrightness = ( flWave * flAmplitude + 0.5f ) * flAlpha;
++	const float flBrightness = ( 0.5f - flWave * flAmplitude ) * flAlpha;
+ 
+ 	SetRenderColor( m_uRedColor * flBrightness, m_uGreenColor * flBrightness, m_uBlueColor * flBrightness );
+ 	RemoveAllDecals();
