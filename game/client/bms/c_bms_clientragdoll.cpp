@@ -171,16 +171,16 @@ END_DATADESC()
 
 int GetRagdollBloodType( ragdoll_t *pRagdoll )
 {
-	if ( !pRagdoll || !pRagdoll->listCount || !pRagdoll->list[0].pObject )
-		return -1;
-
-	int nMaterial = pRagdoll->list[0].pObject->GetMaterialIndex();
-	if ( nMaterial == physprops->GetSurfaceIndex( "flesh" ) )
-		return 0;
-	if ( nMaterial == physprops->GetSurfaceIndex( "zombieflesh" ) )
-		return 1;
-	if ( nMaterial == physprops->GetSurfaceIndex( "alienflesh" ) )
-		return 2;
+	if ( pRagdoll && pRagdoll->listCount && pRagdoll->list[0].pObject )
+	{
+		int nMaterial = pRagdoll->list[0].pObject->GetMaterialIndex();
+		if ( physprops->GetSurfaceIndex( "flesh" ) == nMaterial )
+			return 0;
+		if ( physprops->GetSurfaceIndex( "zombieflesh" ) == nMaterial )
+			return 1;
+		if ( physprops->GetSurfaceIndex( "alienflesh" ) == nMaterial )
+			return 2;
+	}
 	return -1;
 }
 

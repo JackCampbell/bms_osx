@@ -81,14 +81,13 @@ bool CBMSPostProcessProxy::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
 					if ( bFound )
 					{
 						m_pNoiseLuminanceWeight = pMaterial->FindVar( "$NOISE_LUMINANCE_WEIGHT", &bFound, false );
-						return bFound;
 					}
 				}
 			}
 		}
 	}
 
-	return false;
+	return bFound;
 }
 
 IMaterial *CBMSPostProcessProxy::GetMaterial()

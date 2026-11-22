@@ -87,13 +87,13 @@ public:
 			{
 				char szTexture[256];
 				V_snprintf( szTexture, sizeof( szTexture ), "vgui/hud/damage_%s", DamageIDToClassname( i ) );
-				ShowIcon( VarArgs( "%i", i ), szTexture );
+				ShowIcon( szTexture, VarArgs( "%i", i ) );
 			}
 		}
 	}
 
 	// Restarts the icon's pulse if it is queued already, otherwise queues a new one.
-	void ShowIcon( const char *pszName, const char *pszTexture )
+	bool ShowIcon( const char *pszTexture, const char *pszName )
 	{
 		AutoCleanupImagePanel *pIcon = static_cast< AutoCleanupImagePanel * >( FindChildByName( pszName ) );
 		if ( pIcon )
@@ -101,12 +101,12 @@ public:
 			GetAnimationController()->CancelAnimation( pIcon, "alpha" );
 			pIcon->m_flAlphaMax = 255.0f;
 			RefreshPanel( pIcon, 255.0f );
-			return;
+			return true;
 		}
 
 		IMaterial *pMaterial = materials->FindMaterial( pszTexture, TEXTURE_GROUP_VGUI, false );
 		if ( IsErrorMaterial( pMaterial ) )
-			return;
+			return false;
 
 		pIcon = new AutoCleanupImagePanel( pszName );
 		pIcon->SetImage( new StaticImage( pszTexture, true ) );
@@ -114,6 +114,7 @@ public:
 		pIcon->SetShouldScaleImage( true );
 		pIcon->SetWide( GetTall() );
 		AddPanel( pIcon );
+		return true;
 	}
 
 	void MsgFunc_TakeDamage( bf_read &msg )
@@ -155,15 +156,15 @@ DECLARE_HUD_MESSAGE( CHudDamageType, TakeDamage );
 
 static void __MsgFunc_CHudDamageType_TakeArmor( bf_read &msg )
 {
-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "TakeArmor", "vgui/hud/item_battery" );
+	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/item_battery", "TakeArmor" );
 }
 
 static void __MsgFunc_CHudDamageType_TakeHealth( bf_read &msg )
 {
-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "TakeHealth", "vgui/hud/hud_health" );
+	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/hud_health", "TakeHealth" );
 }
 
 static void __MsgFunc_CHudDamageType_TakeRadiationAmmo( bf_read &msg )
 {
-	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "TakeRadiationAmmo", "vgui/hud/damage_radiation" );
+	( GET_HUDELEMENT( CHudDamageType ) )->ShowIcon( "vgui/hud/damage_radiation", "TakeRadiationAmmo" );
 }

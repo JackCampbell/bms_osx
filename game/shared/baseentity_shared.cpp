@@ -1140,7 +1140,7 @@ int CheckEntityVelocity( Vector &v )
 	return -1;
 }
 
-static inline Vector GetReasonablePosition( const Vector &vecPosition )
+static Vector GetReasonablePosition( const Vector &vecPosition )
 {
 	Vector vecReasonable = vecPosition;
 	for ( int i = 0; i < 3; ++i )
@@ -1148,20 +1148,21 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
 		if ( !IsFinite( vecReasonable[i] ) )
 			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
 		else
-			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
 	}
 	return vecReasonable;
 }
 
-static inline QAngle GetReasonableAngles( const QAngle &angles )
+static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nWarnRevolutions = 960 )
 {
 	QAngle angReasonable = angles;
+	float flMaxAngle = nWarnRevolutions * 360.0;
 	for ( int i = 0; i < 3; ++i )
 	{
 		if ( !IsFinite( angReasonable[i] ) )
 			angReasonable[i] = 0.0f;
-		else if ( fabs( angReasonable[i] ) > 345600.0f )
-			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
+		else if ( fabs( angReasonable[i] ) > flMaxAngle )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
 	}
 	return angReasonable;
 }

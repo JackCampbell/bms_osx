@@ -102,9 +102,15 @@ void C_NewXogGlobal::OnDataChanged( DataUpdateType_t type )
 
 	if ( type == DATA_UPDATE_CREATED )
 	{
-		if ( ( m_iColorMode == XOG_COLOR_GRADIENT_TEXTURE || m_iColorMode == XOG_COLOR_GRADIENT_CUBEMAP ) && !m_GradTexture.IsValid() )
+		switch ( m_iColorMode )
 		{
-			m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+		case XOG_COLOR_GRADIENT_TEXTURE:
+		case XOG_COLOR_GRADIENT_CUBEMAP:
+			if ( !m_GradTexture.IsValid() )
+			{
+				m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+			}
+			break;
 		}
 
 		if ( m_iXogType == XOG_TYPE_GLOBAL || m_iXogType == XOG_TYPE_GLOBAL_HEIGHT )
@@ -279,9 +285,15 @@ void C_NewXogVolume::OnDataChanged( DataUpdateType_t type )
 
 	if ( type == DATA_UPDATE_CREATED )
 	{
-		if ( ( m_iColorMode == XOG_COLOR_GRADIENT_TEXTURE || m_iColorMode == XOG_COLOR_GRADIENT_CUBEMAP ) && !m_GradTexture.IsValid() )
+		switch ( m_iColorMode )
 		{
-			m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+		case XOG_COLOR_GRADIENT_TEXTURE:
+		case XOG_COLOR_GRADIENT_CUBEMAP:
+			if ( !m_GradTexture.IsValid() )
+			{
+				m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+			}
+			break;
 		}
 
 		g_NewPostProcess.AddXogVolume( this );

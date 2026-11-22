@@ -3251,6 +3251,34 @@ int CBaseEntity::Restore( IRestore &restore )
 }
 
 
+#ifdef _MSC_VER
+static Vector ClampEntityPosition( const Vector &vecPosition )
+{
+	Vector vecReasonable = vecPosition;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( vecReasonable[i] ) )
+			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		else
+			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
+	}
+	return vecReasonable;
+}
+
+static QAngle ClampEntityAngles( const QAngle &angles, int nMaxRevolutions, int nWarnRevolutions )
+{
+	QAngle angReasonable = angles;
+	float flMaxAngle = nWarnRevolutions * 360.0;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( angReasonable[i] ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( angReasonable[i] ) > flMaxAngle )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+	}
+	return angReasonable;
+}
+#else
 FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
 {
 	{
@@ -3284,6 +3312,7 @@ FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
 		pEntity->SetAbsAngles( angAbs );
 	}
 }
+#endif
 
 //-----------------------------------------------------------------------------
 // handler to do stuff before you are saved
@@ -3295,7 +3324,12 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 	CalcAbsolutePosition();
 	CalcAbsoluteVelocity();
 
+#ifdef _MSC_VER
+	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+#else
 	ClampAbsOriginAndAngles( this );
+#endif
 #line 3227
 }
 
@@ -3304,7 +3338,12 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 //-----------------------------------------------------------------------------
 void CBaseEntity::OnRestore()
 {
+#ifdef _MSC_VER
+	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+#else
 	ClampAbsOriginAndAngles( this );
+#endif
 #line 3246
 
 	SimThink_EntityChanged( this );
@@ -6192,6 +6231,9 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
 	//        handling things like +/-180 degrees properly. This should be revisited.
 	//QAngle angleNormalize( AngleNormalize( angles.x ), AngleNormalize( angles.y ), AngleNormalize( angles.z ) );
 
+#ifdef _MSC_VER
+	QAngle angReasonable = ClampEntityAngles( angles, 768, 960 );
+#else
 	QAngle angReasonable = angles;
 	for ( int i = 0; i < 3; ++i )
 	{
@@ -6200,6 +6242,7 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
 		else if ( fabs( angReasonable[i] ) > 345600.0f )
 			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
 	}
+#endif
 #line 6190
 	// Safety check against NaN's or really huge numbers
 	if ( !IsEntityQAngleReasonable( angReasonable ) )

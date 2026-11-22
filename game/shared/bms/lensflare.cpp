@@ -1726,13 +1726,10 @@ int C_Lensflare::DrawLensflare( int flags )
 
 int C_Lensflare::DrawModel( int flags )
 {
-	if ( m_iFlareType != 0 )
-		return 0;
+	if ( !m_iFlareType && !( flags & 0x400 ) )
+		return DrawLensflare( flags );
 
-	if ( flags & 0x400 )
-		return 0;
-
-	return DrawLensflare( flags );
+	return 0;
 }
 
 float C_Lensflare::SpriteAspect( CEngineSprite *pSprite )

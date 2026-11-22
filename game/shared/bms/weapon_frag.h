@@ -90,13 +90,13 @@ public:
 	{
 		m_bIsThrowing = false;
 
-		bool bRet = BaseClass::Deploy();
-		if ( bRet )
+		if ( BaseClass::Deploy() )
 		{
 			m_flPrimeTime = FLT_MAX;
+			return true;
 		}
 
-		return bRet;
+		return false;
 	}
 
 	virtual void	PrimaryAttack( void )
@@ -133,32 +133,29 @@ public:
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
 		{
-			float flPrimeTime = m_flPrimeTime;
-			float flCurTime = gpGlobals->curtime;
-			if ( flPrimeTime <= flCurTime )
+			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
-				float flDelta = flCurTime - flPrimeTime;
-				if ( GetFuseTime() <= flDelta || !( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
+				if ( GetFuseTime() > gpGlobals->curtime - m_flPrimeTime )
 				{
-					m_bIsThrowing = false;
-
-					if ( GetActivity() == ACT_VM_PULLBACK_LOW )
-					{
-						SendWeaponAnim( ACT_VM_SECONDARYATTACK );
-					}
-					else
-					{
-						SendWeaponAnim( ACT_VM_THROW );
-					}
-
-					WeaponSound( SINGLE, 0.0f, true );
-					m_flPrimeTime = FLT_MAX;
-					SetNextReload( gpGlobals->curtime + SequenceDuration() );
+					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+						return;
 				}
+				m_bIsThrowing = false;
+
+				if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+				{
+					SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+				}
+				else
+				{
+					SendWeaponAnim( ACT_VM_THROW );
+				}
+
+				WeaponSound( SINGLE, 0.0f, true );
+				m_flPrimeTime = FLT_MAX;
+				SetNextReload( gpGlobals->curtime + SequenceDuration() );
 			}
 		}
-
-		BaseClass::ItemPostFrame();
 	}
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
@@ -185,14 +182,14 @@ public:
 	{
 		m_bIsThrowing = false;
 
-		bool bRet = BaseClass::Deploy();
-		if ( bRet )
+		if ( BaseClass::Deploy() )
 		{
 			m_flFuseTime = FLT_MAX;
 			m_flPrimeTime = FLT_MAX;
+			return true;
 		}
 
-		return bRet;
+		return false;
 	}
 
 	virtual void	PrimaryAttack( void )
@@ -244,7 +241,7 @@ public:
 #endif
 	}
 
-	virtual void	ItemPostFrame( void )
+	void			CheckThrow( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
@@ -263,14 +260,10 @@ public:
 #ifndef CLIENT_DLL
 						if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
 						{
-							IAchievementMgr *pAchievementMgr = engine->GetAchievementMgr();
-							if ( pAchievementMgr )
+							CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( engine->GetAchievementMgr() );
+							if ( pMgr )
 							{
-								CAchievementMgr *pMgr = dynamic_cast< CAchievementMgr * >( pAchievementMgr );
-								if ( pMgr )
-								{
-									pMgr->OnAchievementEvent( 51, 1 );
-								}
+								pMgr->OnAchievementEvent( 51, 1 );
 							}
 						}
 #endif
@@ -282,14 +275,18 @@ public:
 						SendWeaponAnim( ACT_VM_THROW );
 					WeaponSound( SINGLE, 0.0f, true );
 
-					m_flFuseTime = MAX( 0.0f, GetFuseTime() + ( m_flPrimeTime - gpGlobals->curtime ) );
+					m_flFuseTime = MAX( 0.0f, GetFuseTime() - ( gpGlobals->curtime - m_flPrimeTime ) );
 					m_flPrimeTime = FLT_MAX;
 
 					SetNextReload( gpGlobals->curtime + SequenceDuration() );
 				} while ( 0 );
 			}
 		}
+	}
 
+	virtual void	ItemPostFrame( void )
+	{
+		CheckThrow();
 		BaseClass::ItemPostFrame();
 #line 295
 	}

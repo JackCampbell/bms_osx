@@ -308,30 +308,34 @@ CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
 
 bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
 {
-	int iIndex = m_TeamColors.Find( iPlayer );
-	if ( iIndex == m_TeamColors.InvalidIndex() )
+	bool bFound = false;
+	unsigned short iIndex = m_TeamColors.Find( iPlayer );
+	if ( iIndex != m_TeamColors.InvalidIndex() )
+	{
+		const CBMTeamColors &teamColors = m_TeamColors[iIndex];
+
+		CUtlVector< const Color * > overrideColors;
+		overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
+		overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
+		overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
+
+		for ( int i = 0; i < overrideColors.Count(); i++ )
+		{
+			const Color &clr = *overrideColors[i];
+			colors[i].r = clr.r();
+			colors[i].g = clr.g();
+			colors[i].b = clr.b();
+			colors[i].a = clr.a();
+		}
+
+		bFound = true;
+	}
+	else
 	{
 		DevWarning( 1, "GetOverrideColors() called with invalid team %d!\n", iPlayer );
-		return false;
 	}
 
-	const CBMTeamColors &teamColors = m_TeamColors[iIndex];
-
-	CUtlVector< const Color * > overrideColors;
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
-
-	for ( int i = 0; i < overrideColors.Count(); i++ )
-	{
-		const Color &clr = *overrideColors[i];
-		colors[i].r = clr.r();
-		colors[i].g = clr.g();
-		colors[i].b = clr.b();
-		colors[i].a = clr.a();
-	}
-
-	return true;
+	return bFound;
 }
 
 CCopyableUtlVector< SBodygroupOverride > CBM_MP_Teamplay_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const

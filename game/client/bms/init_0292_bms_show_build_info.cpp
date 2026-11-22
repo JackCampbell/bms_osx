@@ -64,7 +64,7 @@ int CHudBuildInfo::GetMonthFromString( const char *pszDate )
 {
 	const char *pszMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 
-	for ( int i = 0; i < ARRAYSIZE( pszMonths ); i++ )
+	for ( int i = 0; i < (int)ARRAYSIZE( pszMonths ); i++ )
 	{
 		if ( !V_strncmp( pszMonths[i], pszDate, 3 ) )
 			return i + 1;
@@ -83,7 +83,7 @@ int CHudBuildInfo::GetBuildDate()
 	int nYear, nDay;
 	sscanf( szDate, "%*s %d %d", &nDay, &nYear );
 
-	return ( (uint16)nYear << 16 ) | (uint8)nDay | ( nMonth << 8 );
+	return ( (uint16)nYear << 16 ) | ( (uint8)nMonth << 8 ) | (uint8)nDay;
 }
 
 int CHudBuildInfo::GetBuildTime()

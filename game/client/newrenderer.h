@@ -213,14 +213,18 @@ struct newLightSpot_t
 
 	void	ComputeBounds();
 
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
 	void EnableShadow()
 	{
 		newLightShadowFace_t &face = m_Face;
-		face.m_flParams[4] = 1.0f;
 		face.m_vecOrigin = m_vecOrigin;
-		face.m_nShadowType = m_nUnknown60 + 1;
-		face.m_flParams[6] = 90.0f;
+		int nShadowType = m_nUnknown60 + 1;
 		face.m_flParams[5] = m_flRange;
+		face.m_nShadowType = nShadowType;
+		face.m_flParams[4] = 1.0f;
+		face.m_flParams[6] = 90.0f;
 	}
 
 	void SetOriginAngles( Vector vecOrigin, QAngle angles )

@@ -51,16 +51,18 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< C_BaseAnimating > hGib, int
 	if ( !hGib )
 		return true;
 
+	bool bShouldRemove = false;
 	Vector vecMins, vecMaxs;
 	hGib->GetRenderBoundsWorldspace( vecMins, vecMaxs );
 
 	if ( FrustumCache()->IsValid() )
 	{
 		Frustum_t frustum = FrustumCache()->m_Frustums[0];
-		return R_CullBox( vecMins, vecMaxs, frustum );
+		if ( R_CullBox( vecMins, vecMaxs, frustum ) )
+			bShouldRemove = true;
 	}
 
-	return false;
+	return bShouldRemove;
 }
 
 void CBlackMesaGibManager::RemoveGib( C_BaseAnimating *pGib, int iGibType )

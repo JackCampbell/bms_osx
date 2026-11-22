@@ -3684,7 +3684,12 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 		ucmd->impulse = 0;
 		VectorCopy ( pl.v_angle, ucmd->viewangles );
 	}
-	else if ( m_bDuckEnabled )
+	else if ( !m_bDuckEnabled )
+	{
+		ucmd->buttons &= ~IN_DUCK;
+		m_bDuckToggled = false;
+	}
+	else
 	{
 		bool bToggleDuck = V_atoi( engine->GetClientConVarValue( entindex(), "cl_toggle_duck" ) ) != 0;
 		bool bDuckPressed = false;
@@ -3710,21 +3715,16 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 			{
 				ucmd->buttons |= IN_DUCK;
 			}
-
-			if ( GetToggledDuckState() && !bToggleDuck )
-			{
-				m_bDuckToggled = false;
-			}
 		}
 		else if ( bDuckPressed )
 		{
 			m_bDuckToggled = true;
 		}
-	}
-	else
-	{
-		ucmd->buttons &= ~IN_DUCK;
-		m_bDuckToggled = false;
+
+		if ( GetToggledDuckState() && !bToggleDuck )
+		{
+			m_bDuckToggled = false;
+		}
 	}
 	
 	PlayerMove()->RunCommand(this, ucmd, moveHelper);

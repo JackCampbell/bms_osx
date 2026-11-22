@@ -19,7 +19,11 @@
 
 #define OCCLUSIONTRACKER_INTERFACE_VERSION "OcclusionTracker001"
 
+#ifdef _MSC_VER
+class __declspec(novtable) IOcclusionTracker : public IAppSystem
+#else
 abstract_class IOcclusionTracker : public IAppSystem
+#endif
 {
 public:
 	virtual ~IOcclusionTracker() {}

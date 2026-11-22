@@ -187,7 +187,11 @@ void ProxyGameUI::SendMainMenuCommand( const char *pszCommand )
 {
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE void RunCommand( ICvar *pCvar, const char *pszCommand )
+#else
 static void RunCommand( ICvar *pCvar, const char *pszCommand )
+#endif
 {
 	ConCommand *pCommand = pCvar->FindCommand( pszCommand );
 	if ( !pCommand )
@@ -503,6 +507,26 @@ CON_COMMAND( ui_leaveserver, "Disconnects, resets maxplayers to 1 once the local
 	BMSGameUI()->LeaveServer( args.Arg( 1 ) );
 }
 
+static NOINLINE void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bShowTeamSelection )
+{
+	pData->m_bLevelLoadingFinishedPending = false;
+	RunCommand( pData->m_pCvar, "gameui_allowescape" );
+	if ( bShowTeamSelection )
+	{
+		ProxyUIMessage message( "teamSelectionRequested" );
+		ProxyUI_SendMessage( message );
+	}
+	pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
+	if ( !bShowTeamSelection )
+		RunCommand( pData->m_pCvar, "gameui_hide" );
+}
+
+void SendTeamSelectionRequested()
+{
+	ProxyUIMessage message( "teamSelectionRequested" );
+	ProxyUI_SendMessage( message );
+}
+
 void ProxyGameUI::RunFrame()
 {
 	IEngineVGui *pEngineVGui = m_pData->m_pEngineVGui;
@@ -547,26 +571,14 @@ void ProxyGameUI::RunFrame()
 
 	if ( m_pData->m_bLevelLoadingFinishedPending )
 	{
-		if ( !m_pData->m_bTeamSelectionRequested )
-		{
-			ProxyGameUIData *pData = m_pData;
-			if ( flTime < pData->m_flLevelLoadingFinishedTime )
-				return;
-
-			pData->m_bLevelLoadingFinishedPending = false;
-			RunCommand( pData->m_pCvar, "gameui_allowescape" );
-			pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
-			RunCommand( pData->m_pCvar, "gameui_hide" );
-		}
-		else
+		if ( m_pData->m_bTeamSelectionRequested )
 		{
 			m_pData->m_bTeamSelectionRequested = false;
-			ProxyGameUIData *pData = m_pData;
-			pData->m_bLevelLoadingFinishedPending = false;
-			RunCommand( pData->m_pCvar, "gameui_allowescape" );
-			ProxyUIMessage message( "teamSelectionRequested" );
-			ProxyUI_SendMessage( message );
-			pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
+			FinishDeferredLevelLoading( m_pData, true );
+		}
+		else if ( flTime >= m_pData->m_flLevelLoadingFinishedTime )
+		{
+			FinishDeferredLevelLoading( m_pData, false );
 		}
 	}
 
@@ -578,8 +590,7 @@ void ProxyGameUI::RunFrame()
 		m_pData->m_bTeamSelectionRequested = false;
 		if ( pExternalUI && GetProxyUIEngineClient()->IsInMultiplayerMode() )
 		{
-			ProxyUIMessage message( "teamSelectionRequested" );
-			ProxyUI_SendMessage( message );
+			SendTeamSelectionRequested();
 			if ( !pEngineVGui->IsGameUIVisible() )
 				pEngine->ClientCmd_Unrestricted( "gameui_activate" );
 		}

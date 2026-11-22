@@ -355,7 +355,7 @@ void C_Weapon_Gluon::DispatchGluonEffect( const char *pszName, ParticleAttachmen
 	DispatchParticleEffect( strName.Get(), iAttachType, pEntity, iAttachment );
 }
 
-void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment )
+void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused )
 {
 	m_bSuperchargeEffects = m_bIsChargedByRadiation;
 	DispatchGluonEffect( "gluon_beam_burst", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
