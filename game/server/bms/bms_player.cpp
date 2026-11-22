@@ -573,13 +573,10 @@ bool CBlackMesaPlayer::SpeakIfAllowed( AIConcept_t concept, SpeechPriorityType p
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::Speak( AIConcept_t concept, const char *modifiers, char *pszOutResponseChosen, size_t bufsize, IRecipientFilter *filter )
 {
-	if ( !IsAlive() )
-		return false;
+	if ( IsAlive() && g_pGameRules->IsMultiplayer() )
+		return GetExpresser()->Speak( concept, modifiers, pszOutResponseChosen, bufsize, filter );
 
-	if ( !g_pGameRules->IsMultiplayer() )
-		return false;
-
-	return GetExpresser()->Speak( concept, modifiers, pszOutResponseChosen, bufsize, filter );
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -2375,13 +2372,13 @@ bool CBlackMesaPlayer::IsPlayerAbleToSpawn(  ) const
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayer::TryToPutPlayerInGame(  )
 {
-	bool bAbleToSpawn = IsPlayerAbleToSpawn();
-	if ( bAbleToSpawn )
+	if ( IsPlayerAbleToSpawn() )
 	{
 		ForceRespawn();
+		return true;
 	}
 
-	return bAbleToSpawn;
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -3299,7 +3296,7 @@ void CBlackMesaPlayer::FirePlayerProxyOutput( const char *pszOutputName, variant
 
 bool CBlackMesaPlayer::IsFollowingPhysics(  )
 {
-	return ( m_afPhysicsFlags & ( PFLAG_ONBARNACLE | PFLAG_IMMOBILIZED ) ) != 0;
+	return (unsigned int)( m_afPhysicsFlags & ( PFLAG_ONBARNACLE | PFLAG_IMMOBILIZED ) ) > 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -4275,13 +4272,13 @@ void CBlackMesaPlayer::CheatImpulseCommands( int iImpulse )
 	if ( !sv_cheats->GetBool() )
 		return;
 
-	if ( iImpulse == 101 )
+	if ( iImpulse != 101 )
 	{
-		GiveAllItems();
+		BaseClass::CheatImpulseCommands( iImpulse );
 	}
 	else
 	{
-		BaseClass::CheatImpulseCommands( iImpulse );
+		GiveAllItems();
 	}
 }
 

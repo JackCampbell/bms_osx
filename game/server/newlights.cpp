@@ -80,14 +80,14 @@ void CC_NewLight_Picker_print_Selection()
 {
 	if ( selectedNewLight )
 	{
-		const char *pszType = "NULL";
+		string_t szType = MAKE_STRING( "NULL" );
 		if ( selectedNewLight->ClassMatches( "newlight_point" ) )
-			pszType = "New Point Light";
+			szType = MAKE_STRING( "New Point Light" );
 		if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
-			pszType = "New Spot Light";
+			szType = MAKE_STRING( "New Spot Light" );
 
-		const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
-		Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
+		Vector vecOrigin = selectedNewLight->GetAbsOrigin();
+		Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", STRING( szType ), STRING( selectedNewLight->GetEntityName() ),
 			vecOrigin.x, vecOrigin.y, vecOrigin.z );
 	}
 	else

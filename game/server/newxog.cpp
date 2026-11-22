@@ -28,14 +28,14 @@ void CC_NewXog_Picker_print_Selection()
 {
 	if ( selectedNewXogEntity )
 	{
-		const char *pszType = "NULL";
+		string_t szType = MAKE_STRING( "NULL" );
 		if ( selectedNewXogEntity->ClassMatches( "newxog_global" ) )
-			pszType = "New Xog Global";
+			szType = MAKE_STRING( "New Xog Global" );
 		if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
-			pszType = "New Xog Volume";
+			szType = MAKE_STRING( "New Xog Volume" );
 
-		const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
-		Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
+		Vector vecOrigin = selectedNewXogEntity->GetAbsOrigin();
+		Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", STRING( szType ), STRING( selectedNewXogEntity->GetEntityName() ),
 			vecOrigin.x, vecOrigin.y, vecOrigin.z );
 	}
 	else

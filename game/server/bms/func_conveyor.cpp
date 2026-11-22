@@ -58,9 +58,9 @@ END_DATADESC()
 
 void CFuncConveyor::InputReverseDirection( inputdata_t &inputdata )
 {
-	m_angDirection.x = -m_angDirection.x;
-	m_angDirection.y = -m_angDirection.y;
-	m_angDirection.z = -m_angDirection.z;
+	m_angDirection.x *= -1.0f;
+	m_angDirection.y *= -1.0f;
+	m_angDirection.z *= -1.0f;
 }
 
 bool CFuncConveyor::CreateVPhysics( void )

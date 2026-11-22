@@ -63,10 +63,8 @@ void CBlackMesaBaseWeaponThrown::ItemPostFrame( void )
 
 void CBlackMesaBaseWeaponThrown::WeaponIdle( void )
 {
-	if ( m_flNextReload < FLT_MAX )
-		return;
-
-	BaseClass::WeaponIdle();
+	if ( m_flNextReload >= FLT_MAX )
+		BaseClass::WeaponIdle();
 }
 
 bool CBlackMesaBaseWeaponThrown::Deploy( void )
