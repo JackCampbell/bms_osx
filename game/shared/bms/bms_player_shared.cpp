@@ -1268,7 +1268,13 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_bIronSightsSticky = false;
 	m_bAutoCrouchJump = false;
 
+#ifdef _MSC_VER
+	float flScale = GetModelScale();
+	const Vector &vecView = VEC_VIEW;
+	SetViewOffset( Vector( vecView.x * flScale, vecView.y * flScale, vecView.z * flScale ) );
+#else
 	SetViewOffset( VEC_VIEW_SCALED( this ) );
+#endif
 
 	for ( int i = 0; i < 36; i++ )
 	{
