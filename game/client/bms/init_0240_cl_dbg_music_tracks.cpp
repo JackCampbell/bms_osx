@@ -189,12 +189,16 @@ public:
 private:
 	int FindActiveTrack( unsigned short iTrack )
 	{
+		int iFound = -1;
 		for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
 		{
 			if ( m_ActiveTracks[i].m_nTrack == iTrack )
-				return i;
+			{
+				iFound = i;
+				break;
+			}
 		}
-		return -1;
+		return iFound;
 	}
 
 	CUtlMap< CUtlString, MusicTrack_t, unsigned short > m_Tracks;
@@ -241,9 +245,9 @@ CBlackMesaMusicTrackManager *GetMusicTrackManager()
 
 CMusicTrackOperator::CMusicTrackOperator( MusicTrack_t *pTrack, ActiveMusicTrack_t *pActiveTrack, float flDuration )
 {
-	m_flDuration = flDuration;
 	m_pTrack = pTrack;
 	m_pActiveTrack = pActiveTrack;
+	m_flDuration = flDuration;
 	m_flStartTime = gpGlobals->curtime;
 }
 

@@ -75,7 +75,9 @@ void CBlackMesaHitSounds::FireGameEvent( IGameEvent *event )
 	if ( !pAttacker )
 		return;
 
-	if ( !( ( pLocalPlayer->GetObserverMode() != OBS_MODE_NONE && pAttacker == pLocalPlayer->GetObserverTarget() ) || pLocalPlayer == pAttacker ) )
+	bool bIsAttacker = ( pLocalPlayer == pAttacker );
+	bool bIsSpectating = ( pLocalPlayer->GetObserverMode() != OBS_MODE_NONE && pLocalPlayer->GetObserverTarget() == pAttacker );
+	if ( !bIsAttacker && !bIsSpectating )
 		return;
 
 	bool bAlly = pRules->IsTeamplay() && pVictim->InSameTeam( pAttacker );

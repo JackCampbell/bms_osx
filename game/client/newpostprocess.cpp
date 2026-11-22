@@ -1103,29 +1103,23 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 
 	for ( int i = 0; i < nVolumes; i++ )
 	{
+		bool bOutside = false;
 		if ( s_Volumes[i]->GetXogParams( &m_XogParams ) <= 0 )
 			continue;
 
-		bool bOutside;
 		if ( !np_xog_debug_vol_force_inside.GetBool() )
 		{
 			float flThreshold = np_xog_vol_check_threshold.GetFloat();
 			Vector vecExtents = Vector( flThreshold, flThreshold, flThreshold ) + m_XogParams.m_vecExtents;
 			bOutside = !IsPointInBounds( view.origin, m_XogParams.m_vecCenter - vecExtents, m_XogParams.m_vecCenter + vecExtents );
 		}
-		else
-		{
-			bOutside = false;
-		}
 
 		Vector vecOrigin = view.origin;
 		Vector vecForward;
 		AngleVectors( view.angles, &vecForward );
-		m_XogParams.m_vVolumeParams.x = vecForward.x;
-		m_XogParams.m_vVolumeParams.y = vecForward.y;
+		m_XogParams.m_vVolumeParams.AsVector3D() = vecForward;
 		m_XogParams.m_vecCenter = vecOrigin;
-		m_XogParams.m_vVolumeParams.z = vecForward.z;
-		m_XogParams.m_flPad0 = bOutside ? 1.0f : 0.0f;
+		m_XogParams.m_flPad0 = ( bOutside ? 1 : 0 );
 		if ( m_XogParams.m_nColorMode > 0 )
 			m_XogParams.m_nColorMode = 0;
 
@@ -1140,16 +1134,15 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 	{
 		int nResult = m_pXogSkyOnly->GetXogParams( &m_XogParams );
 		m_XogParams.m_vecCenter = view.origin;
-		float flExtent = ( view.zFar - 6000.0f - view.zNear ) * 0.70710677f;
-		m_XogParams.m_vecExtents.Init( flExtent, flExtent, flExtent );
+		m_XogParams.m_vecExtents = Vector( 1.0f, 1.0f, 1.0f ) * ( view.zFar - view.zNear - 6000.0f ) / sqrtf( 2.0f );
 		if ( nResult > 0 )
 		{
 			if ( m_XogParams.m_nColorMode > 0 )
 			{
-				if ( !m_pXogSkyOnly->GetGradTexture().IsValid() )
-					m_XogParams.m_nColorMode = 0;
-				else
+				if ( m_pXogSkyOnly->GetGradTexture().IsValid() )
 					pRenderContext->SetXogGradientTex( m_pXogSkyOnly->GetGradTexture() );
+				else
+					m_XogParams.m_nColorMode = 0;
 			}
 			DrawXog( &m_XogParams, pFlags, false, view.width, view.height );
 		}
@@ -1161,17 +1154,16 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 		if ( m_XogParams.m_nType == XOG_TYPE_GLOBAL_HEIGHT )
 		{
 			m_XogParams.m_vecCenter = view.origin;
-			float flExtent = ( view.zFar - 1.0f ) * 0.70710677f;
-			m_XogParams.m_vecExtents.Init( flExtent, flExtent, flExtent );
+			m_XogParams.m_vecExtents = Vector( 1.0f, 1.0f, 1.0f ) * ( view.zFar - 1.0f ) / sqrtf( 2.0f );
 		}
 		if ( nResult > 0 )
 		{
 			if ( m_XogParams.m_nColorMode > 0 )
 			{
-				if ( !m_pXogGlobal->GetGradTexture().IsValid() )
-					m_XogParams.m_nColorMode = 0;
-				else
+				if ( m_pXogGlobal->GetGradTexture().IsValid() )
 					pRenderContext->SetXogGradientTex( m_pXogGlobal->GetGradTexture() );
+				else
+					m_XogParams.m_nColorMode = 0;
 			}
 			DrawXog( &m_XogParams, pFlags, false, view.width, view.height );
 		}

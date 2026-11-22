@@ -9,6 +9,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
+#include "bms/clientmode_bmsnormal.h"
 #include "clientmode_shared.h"
 #include "vgui_controls/Controls.h"
 #include "vgui_controls/EditablePanel.h"
@@ -29,7 +30,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return *( (bool *)GetClientModeNormal() + 0x824 );
+	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
 }
 
 class CHudHealth : public CHudElement, public vgui::EditablePanel
@@ -104,18 +105,24 @@ protected:
 	virtual void Paint()
 	{
 		int x = 0;
-		if ( m_nDotTextureID >= 0 )
+		if ( m_nDotTextureID > -1 )
 		{
 			surface()->DrawSetTexture( m_nDotTextureID );
 			surface()->DrawSetColor( m_cTextBGColor );
-			surface()->DrawTexturedRect( 0, 0, m_iDotSize, m_iDotSize );
+			surface()->DrawTexturedRect( x, x, m_iDotSize, m_iDotSize );
 			surface()->DrawSetColor( m_cTextFGColor );
-			surface()->DrawTexturedRect( 0, 0, m_iDotSize, m_iDotSize );
+			surface()->DrawTexturedRect( x, x, m_iDotSize, m_iDotSize );
 			x = m_iDotSize + m_iXGap;
 		}
 
+#ifdef _MSC_VER
+		int nLog = (int)( log10( (double)m_iHealth ) + 1 );
+		int nDigits = MAX( nLog, 1 );
+		nDigits = MAX( m_nDigits, nDigits );
+#else
 		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
 		int nDigits = MAX( (int)( log10( (double)m_iHealth ) + 1 ), nMinDigits );
+#endif
 		int nCharWide = surface()->GetCharacterWidth( m_hFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hFont );
@@ -124,8 +131,8 @@ protected:
 		{
 			surface()->DrawSetTextColor( m_cTextBGColor );
 			int nFontTall = surface()->GetFontTall( m_hFont );
-			int y = ( GetTall() - nFontTall ) / 2;
 			int xDigit = x;
+			int y = ( GetTall() - nFontTall ) / 2;
 			for ( int i = 0; i < nDigits; i++ )
 			{
 				surface()->DrawSetTextPos( xDigit, y );
@@ -136,7 +143,11 @@ protected:
 
 		wchar_t wszValue[16];
 		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iHealth );
+#ifdef _MSC_VER
+		int nTall, nWide;
+#else
 		int nWide, nTall;
+#endif
 		surface()->GetTextSize( m_hFont, wszValue, nWide, nTall );
 		int xText = nTotalWide - nWide + x;
 		int yText = ( GetTall() - nTall ) / 2;
@@ -144,8 +155,12 @@ protected:
 		surface()->DrawSetTextPos( xText, yText );
 		surface()->DrawUnicodeString( wszValue );
 
+#ifdef _MSC_VER
+		int xCross = x + nTotalWide + m_iXGap;
+#else
 		int xCross = m_iXGap + nTotalWide + x;
-		if ( m_nCrossTextureID >= 0 )
+#endif
+		if ( m_nCrossTextureID > -1 )
 		{
 			int y = ( GetTall() - m_iCrossSize ) / 2;
 			surface()->DrawSetTexture( m_nCrossTextureID );
