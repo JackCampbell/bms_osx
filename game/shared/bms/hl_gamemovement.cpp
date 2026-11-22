@@ -54,7 +54,11 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
+#ifdef _MSC_VER
+		wishdir = player->m_vecLadderNormal; wishdir = -wishdir;
+#else
 		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
+#endif
 	}
 	else
 	{
@@ -1124,10 +1128,12 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 		Findladder( 64.0f, &bestLadder, bestOrigin, NULL );
 	}
 
+#ifndef CLIENT_DLL
 	if( !ladder && bestLadder && sv_ladder_useonly.GetBool() )
 	{
 		// GetHL2Player()->DisplayLadderHudHint();
 	}
+#endif
 
 	int buttonsChanged	= ( mv->m_nOldButtons ^ mv->m_nButtons );	// These buttons have changed this frame
 	int buttonsPressed = buttonsChanged & mv->m_nButtons;
