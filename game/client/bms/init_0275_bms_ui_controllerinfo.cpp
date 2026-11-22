@@ -185,9 +185,9 @@ static CUtlVector< AppId_t > s_RequestedDlcImages;
 
 bool ProxyUIEngineClient::IsInMultiplayerMode()
 {
-	if ( !g_pGameRules )
-		return false;
-	return g_pGameRules->IsMultiplayer();
+	if ( g_pGameRules )
+		return g_pGameRules->IsMultiplayer();
+	return false;
 }
 
 void ProxyUIEngineClient::ExecuteServerCommand( const char *pCommandString )
@@ -391,9 +391,9 @@ float ProxyUIEngineClient::GetConsoleVariableAsFloat( const char *pName )
 int ProxyUIEngineClient::GetConsoleVariableAsInt( const char *pName )
 {
 	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
-	if ( !pVar )
-		return 0;
-	return pVar->GetInt();
+	if ( pVar )
+		return pVar->GetInt();
+	return 0;
 }
 
 void ProxyUIEngineClient::SetConsoleVariableAsFloat( const char *pName, float flValue )
@@ -446,9 +446,8 @@ ProxyUIVector3D ProxyUIEngineClient::GetConsoleVariableAsVector( const char *pNa
 	if ( pVar )
 	{
 		Vector v = pVar->GetVector();
-		result.x = v.x;
-		result.y = v.y;
-		result.z = v.z;
+		ProxyUIVector3D out = { v.x, v.y, v.z };
+		result = out;
 	}
 	return result;
 }
@@ -566,9 +565,9 @@ unsigned int ProxyUIEngineClient::LoadShareableTextureLock()
 const char *ProxyUIEngineClient::GetConsoleVariableAsString( const char *pName )
 {
 	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
-	if ( !pVar )
-		return "";
-	return pVar->GetString();
+	if ( pVar )
+		return pVar->GetString();
+	return "";
 }
 
 void ProxyUIEngineClient::GetMainMenuBackgroundName( char *pBuffer, int nBufferSize )
@@ -698,32 +697,50 @@ wchar_t BmsUI_GetControllerGlyph( EInputActionOrigin origin );
 
 static double s_flNextControllerBindingsUpdate;
 
-static EInputActionOrigin GetDigitalActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+EInputActionOrigin GetActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction, bool bAnalog )
 {
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
-	if ( !hActionSet )
-		return k_EInputActionOrigin_None;
-	InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
-	if ( !hAction )
-		return k_EInputActionOrigin_None;
-	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
-	if ( pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins ) <= 0 )
-		return k_EInputActionOrigin_None;
-	return origins[0];
+	if ( hActionSet )
+	{
+		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+		int nCount;
+		if ( bAnalog )
+		{
+			InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
+			if ( !hAction )
+				return k_EInputActionOrigin_None;
+			nCount = pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
+		}
+		else
+		{
+			InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
+			if ( !hAction )
+				return k_EInputActionOrigin_None;
+			nCount = pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
+		}
+		if ( nCount > 0 )
+			return origins[0];
+	}
+	return k_EInputActionOrigin_None;
 }
 
-static EInputActionOrigin GetAnalogActionOrigin( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
+static FORCEINLINE EInputActionOrigin GetDigitalActionOriginInline( ISteamInput *pSteamInput, InputHandle_t hController, const char *pszActionSet, const char *pszAction )
 {
 	InputActionSetHandle_t hActionSet = pSteamInput->GetActionSetHandle( pszActionSet );
-	if ( !hActionSet )
-		return k_EInputActionOrigin_None;
-	InputAnalogActionHandle_t hAction = pSteamInput->GetAnalogActionHandle( pszAction );
-	if ( !hAction )
-		return k_EInputActionOrigin_None;
-	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
-	if ( pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins ) <= 0 )
-		return k_EInputActionOrigin_None;
-	return origins[0];
+	if ( hActionSet )
+	{
+		InputDigitalActionHandle_t hAction = pSteamInput->GetDigitalActionHandle( pszAction );
+		if ( hAction )
+		{
+			EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+			if ( pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins ) > 0 )
+				return origins[0];
+		}
+	}
+	return k_EInputActionOrigin_None;
 }
 
 
@@ -739,43 +756,39 @@ void ProxyUI_UpdateControllerBindings()
 
 	IInputSystem *pInputSystem = BMSGameUI()->GetInputSystem();
 	ISteamInput *pSteamInput = SteamInput();
-	InputHandle_t hController = 0;
-	bool bControllerConnected = false;
-	if ( pSteamInput && pInputSystem && pInputSystem->IsSteamInputActive() )
-	{
-		hController = pInputSystem->GetSteamControllerHandle( pInputSystem->GetLastActiveController() );
-		bControllerConnected = hController != 0;
-	}
+	InputHandle_t hController = ( pInputSystem && pSteamInput && pInputSystem->IsSteamInputActive() )
+		? pInputSystem->GetSteamControllerHandle( pInputSystem->GetLastActiveController() )
+		: 0;
 
 	ProxyUIMessage message( "controllerBindingsChanged" );
-	message.AddBool( "isControllerConnected", bControllerConnected );
+	message.AddBool( "isControllerConnected", hController != 0 );
 	message.BeginObject( "bindings" );
 	for ( int i = 0; i < s_ControllerBindingCommands.Count(); i++ )
 	{
 		const char *pszCommand = s_ControllerBindingCommands[i].Get();
-		if ( !bControllerConnected )
+		if ( !hController )
 			continue;
 
 		EInputActionOrigin origin = k_EInputActionOrigin_None;
 		const char *pszAction = SteamInput_GetDigitalActionForCommand( pszCommand );
 		if ( pszAction )
 		{
-			origin = GetDigitalActionOrigin( pSteamInput, hController, "FPSControls", pszAction );
+			origin = GetDigitalActionOriginInline( pSteamInput, hController, "FPSControls", pszAction );
 			if ( origin == k_EInputActionOrigin_None && !V_strcmp( pszAction, "chooseteam" ) )
-				origin = GetDigitalActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction );
+				origin = GetActionOrigin( pSteamInput, hController, "SpectatorControls", pszAction, false );
 		}
 		else
 		{
 			pszAction = SteamInput_GetAnalogActionForCommand( pszCommand );
 			if ( pszAction )
-				origin = GetAnalogActionOrigin( pSteamInput, hController, "FPSControls", pszAction );
+				origin = GetActionOrigin( pSteamInput, hController, "FPSControls", pszAction, true );
 		}
 
 		if ( origin == k_EInputActionOrigin_None )
 			continue;
 
 		wchar_t wszGlyph[] = { BmsUI_GetControllerGlyph( origin ), 0 };
-		char szGlyph[8] = {};
+		char szGlyph[8] = "";
 		if ( wszGlyph[0] )
 			#ifdef WIN32
 			Q_UnicodeToUTF8( wszGlyph, szGlyph, sizeof( szGlyph ) );

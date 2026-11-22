@@ -53,18 +53,10 @@ protected:
 	virtual void	Paint();
 
 private:
-	void UpdateTeamColor()
-	{
-		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-		Color clr;
-		if ( pPlayer )
-		{
-			pPlayer->GetTeamColor( clr );
-			m_cCrosshairColor[0] = clr[0];
-			m_cCrosshairColor[1] = clr[1];
-			m_cCrosshairColor[2] = clr[2];
-		}
-	}
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void UpdateTeamColor();
 
 	CPanelAnimationVar( Color, m_cCrosshairColor, "CrosshairColor", "Orange" );
 	bool			ShouldDrawForPlayer();
@@ -72,6 +64,17 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudCrosshair );
+
+void CHudCrosshair::UpdateTeamColor()
+{
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+	Color clr;
+	if ( pPlayer )
+	{
+		pPlayer->GetTeamColor( clr );
+		m_cCrosshairColor.SetColor( clr.r(), clr.g(), clr.b(), m_cCrosshairColor.a() );
+	}
+}
 
 void CHudCrosshair::Reset()
 {
