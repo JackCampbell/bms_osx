@@ -167,18 +167,23 @@ public:
 		return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 	}
 
+#ifndef _MSC_VER
+	inline
+#endif
+	bool ShouldBackAwayFromEnemy();
+
 	virtual int TranslateSchedule( int scheduleType )
 	{
 		switch ( scheduleType )
 		{
 		case SCHED_HIDE_AND_RELOAD:
 		case SCHED_RELOAD:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
+			if ( ShouldBackAwayFromEnemy() )
 				return SCHED_BACK_AWAY_AND_RELOAD;
-			break;
+			return BaseClass::TranslateSchedule( scheduleType );
 
 		case SCHED_RANGE_ATTACK1:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f )
+			if ( ShouldBackAwayFromEnemy() )
 				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
 			return SCHED_RANGE_ATTACK1;
 		}
@@ -333,4 +338,16 @@ Class_T CNPC_Human_Security::Classify()
 void CNPC_Human_Security::AddSceneEvent( CChoreoScene *scene, CChoreoEvent *event, CBaseEntity *pTarget )
 {
 	BaseClass::AddSceneEvent( scene, event, pTarget );
+}
+
+#ifndef _MSC_VER
+inline
+#endif
+bool CNPC_Human_Security::ShouldBackAwayFromEnemy()
+{
+	if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
+	{
+		return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
+	}
+	return false;
 }

@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#ifdef _MSC_VER
+#include <algorithm>
+#endif
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_basenpc.h"
@@ -518,16 +521,25 @@ void CNPC_Beneathticle::WaitTillDead()
 		float dt = gpGlobals->curtime - GetLastThink();
 		if ( m_flTongueLength >= goalAltitude )
 		{
+#ifdef _MSC_VER
+			flNewLength = std::max( goalAltitude, m_flTongueLength - m_flBeneathiclePullSpeed * dt );
+#else
 			flNewLength = MAX( goalAltitude, m_flTongueLength - m_flBeneathiclePullSpeed * dt );
+#endif
 		}
 		else
 		{
+#ifdef _MSC_VER
+			flNewLength = std::min( goalAltitude, m_flTongueLength + m_flBeneathiclePullSpeed * dt );
+#else
 			flNewLength = MIN( goalAltitude, m_flTongueLength + m_flBeneathiclePullSpeed * dt );
+#endif
 		}
 		m_flTongueLength = flNewLength;
 	}
 
-	if ( IsActivityFinished() && flDelta <= 1.0f )
+	bool bTongueInPosition = ( flDelta <= 1.0f );
+	if ( IsActivityFinished() && bTongueInPosition )
 	{
 		SetThink( NULL );
 		m_lifeState = LIFE_DEAD;
