@@ -363,10 +363,10 @@ static bool LoadSkyFaceVTF( const char *pFileName, int *pOutWidth, int *pOutHeig
 		DestroyVTFTexture( pVTF );
 		return false;
 	}
+	size_t nPixels = (size_t)w * (size_t)h;
 	memset( pOut, 0, w * outH * sizeof( Vector ) );
 
 	unsigned char *pData = pVTF->ImageData();
-	size_t nPixels = (size_t)w * (size_t)h;
 	if ( bIsHDR )
 	{
 		memcpy( pOut, pData, nPixels * sizeof( Vector ) );
@@ -477,6 +477,8 @@ bool LoadRealSkyLight( const char *pSkyName )
 		int ssY = Ceil2Int( (float)srcH / (float)h );
 		float invSsX = 1.0f / (float)ssX;
 		float invSsY = 1.0f / (float)ssY;
+		float halfInvSsX = invSsX * 0.5f;
+		float halfInvSsY = invSsY * 0.5f;
 		float invTotal = 1.0f / (float)( ssX * ssY );
 
 		for ( int y = 0; y < h; y++ )
@@ -489,12 +491,12 @@ bool LoadRealSkyLight( const char *pSkyName )
 				{
 					for ( int sx = 0; sx < ssX; sx++ )
 					{
-						float u = ( (float)x + ( (float)sx + 0.5f ) * invSsX ) / (float)w;
-						float v = ( (float)y + ( (float)sy + 0.5f ) * invSsY ) / (float)h;
+						float u = ( (float)sx * invSsX + ( (float)x + halfInvSsX ) ) / (float)w;
+						float v = ( (float)sy * invSsY + ( (float)y + halfInvSsY ) ) / (float)h;
 						dst += BilinearSampleFace( pSrcPixels, srcW, srcH, Vector2D( u, v ) );
 					}
 				}
-				dst *= invTotal * flScale;
+				VectorScale( dst, invTotal * flScale, dst );
 			}
 		}
 
@@ -955,7 +957,6 @@ bool CastRayInLeaf( int iThread, const Vector &start, const Vector &end, int lea
 //-----------------------------------------------------------------------------
 void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vEnd, float tanTheta, Vector color[MAX_LIGHTSTYLES], bool bForceNoSun, bool bNoExtraTransfers )
 {
-	Vector rayDir;
 	Ray_t ray;
 	ray.Init( vStart, vEnd, vec3_origin, vec3_origin );
 
@@ -977,7 +978,7 @@ void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vE
 	}
 	float scaleSample = 1.0f - scaleAvg;
 
-	rayDir = ( vEnd - vStart ).Normalized();
+	Vector rayDir = ( vEnd - vStart ).Normalized();
 
 	if (scaleAvg != 0)
 	{
@@ -1066,7 +1067,7 @@ void ComputeIndirectLightingAtPoint( Vector &position, Vector *normals, Vector *
 
 			for ( int j = 0; j < numNormals; j++ )
 			{
-				float dot = bIgnoreNormals ? 1.0f : max( 0.0f, DotProduct( normals[j], dir ) );
+				float dot = bIgnoreNormals ? 1.0f : max( 0.0f, DotProduct( dir, normals[j] ) );
 				float weight = dot * dot;
 				totalWeight[j] += weight;
 				outColors[j] += rayColor[0] * weight;
