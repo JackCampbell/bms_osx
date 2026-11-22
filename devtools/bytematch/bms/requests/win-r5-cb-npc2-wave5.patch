@@ -1,0 +1,74 @@
+diff --git a/game/server/bms/npc_human_assassin.cpp b/game/server/bms/npc_human_assassin.cpp
+index 4a018510a..0c5833c98 100644
+--- a/game/server/bms/npc_human_assassin.cpp
++++ b/game/server/bms/npc_human_assassin.cpp
+@@ -160,7 +160,7 @@ FORCEINLINE void CAI_AssassinMotor::ReCloakInline( float flTime, bool bDecloak )
+ {
+ 	CBaseEntity *pOuter = GetOuter();
+ 
+-	if ( flTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() >= 3 ) )
++	if ( flTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
+ 	{
+ 		EntityMessageBegin( pOuter, true );
+ 			WRITE_BYTE( bDecloak );
+@@ -176,17 +176,20 @@ void CAI_AssassinMotor::MoveJumpStart( const Vector &velocity )
+ 
+ 	// take the npc off the ground and throw them in the air
+ 	SetSmoothedVelocity( velocity );
+-	GetOuter()->SetGravity( GetOuter()->GetJumpGravity() );
++	float flGravity = GetOuter()->GetJumpGravity();
++	GetOuter()->SetGravity( flGravity );
+ 	GetOuter()->SetGroundEntity( NULL );
+ 
+ 	SetActivity( (Activity)ACT_ASSASSIN_FLIP_PISTOL_JUMP );
+ 
+-	SetPoseParameter( GetOuter()->LookupPoseMoveYaw(), AngleDiff( UTIL_VecToYaw( m_vecJumpVelocity ), GetOuter()->GetLocalAngles().y ) );
++	const QAngle &angles = GetLocalAngles();
++	float flYaw = UTIL_VecToYaw( m_vecJumpVelocity );
++	flYaw = AngleDiff( flYaw, angles.y );
++	SetPoseParameter( GetOuter()->LookupPoseMoveYaw(), flYaw );
+ 
+-	const Vector &vecLand = GetOuter()->GetNavigator()->GetPath()->CurWaypointPos();
+-	m_flJumpTime = ( GetAbsOrigin() - vecLand ).Length2D() / m_vecJumpVelocity.Length2D();
++	m_flJumpTime = ( GetAbsOrigin() - GetOuter()->GetNavigator()->GetPath()->CurWaypointPos() ).Length2D() * ( 1.0f / m_vecJumpVelocity.Length2D() );
+ 
+-	ReCloakInline( sk_human_assassin_decloak_flip.GetFloat() * m_flJumpTime, false );
++	ReCloakInline( m_flJumpTime * sk_human_assassin_decloak_flip.GetFloat(), false );
+ 
+ 	GetOuter()->EmitSound( "NPC_Assassin.Jump" );
+ 	DispatchParticleEffect( "npc_assassin_jump", PATTACH_ABSORIGIN, GetOuter() );
+diff --git a/game/server/bms/npc_nihi_portals.cpp b/game/server/bms/npc_nihi_portals.cpp
+index 7c7c20323..da0d2a292 100644
+--- a/game/server/bms/npc_nihi_portals.cpp
++++ b/game/server/bms/npc_nihi_portals.cpp
+@@ -175,7 +175,7 @@ void CNihiPortalsBase::UpdateFacingToTarget( CBaseEntity *pTarget )
+ 		return;
+ 
+ 	Vector vecDir = pTarget->GetAbsOrigin() - GetAbsOrigin();
+-	VectorNormalize( vecDir );
++	vecDir.NormalizeInPlace();
+ 
+ 	QAngle angles;
+ 	VectorAngles( vecDir, angles );
+diff --git a/game/server/bms/npc_osprey.cpp b/game/server/bms/npc_osprey.cpp
+index d00b8db82..c99589d65 100644
+--- a/game/server/bms/npc_osprey.cpp
++++ b/game/server/bms/npc_osprey.cpp
+@@ -397,13 +397,14 @@ bool CNPC_Osprey::CreateComponents()
+ //-----------------------------------------------------------------------------
+ void CNPC_Osprey::ComputeIdealAcceleration( Vector &vecAccel )
+ {
+-	Vector vecIdeal = m_vecIdealDirection * m_flIdealDistance;
++	Vector vecDir = m_vecIdealDirection;
++	Vector vecIdeal = vecDir * m_flIdealDistance;
+ 
+ 	vecAccel.Init();
+ 
+-	if ( m_iOspreyState != OSPREY_STATE_WAITING && ( !GetTask() || GetTask()->iTask <= TASK_OSPREY_OPEN_HATCH ) && !PathTrackForceAngles() )
++	if ( m_iOspreyState != OSPREY_STATE_WAITING && ( !GetTask() || GetTask()->iTask < TASK_OSPREY_RAPPEL ) && !PathTrackForceAngles() )
+ 	{
+-		vecAccel += vecIdeal * 2.0f;
++		VectorMA( vecAccel, 2.0f, vecIdeal, vecAccel );
+ 		vecAccel -= GetAbsVelocity();
+ 		return;
+ 	}

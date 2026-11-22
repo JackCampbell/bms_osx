@@ -1,0 +1,184 @@
+diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
+index 5d52add05..47eb34aa6 100644
+--- a/game/server/bms/npc_beneathticle.cpp
++++ b/game/server/bms/npc_beneathticle.cpp
+@@ -1,6 +1,9 @@
+ //========= Copyright Valve Corporation, All rights reserved. ============//
+ 
+ #include "cbase.h"
++#ifdef _MSC_VER
++#include <algorithm>
++#endif
+ #include "particle_parse.h"
+ #include "props.h"
+ #include "ai_basenpc.h"
+@@ -518,16 +521,25 @@ void CNPC_Beneathticle::WaitTillDead()
+ 		float dt = gpGlobals->curtime - GetLastThink();
+ 		if ( m_flTongueLength >= goalAltitude )
+ 		{
++#ifdef _MSC_VER
++			flNewLength = std::max( goalAltitude, m_flTongueLength - m_flBeneathiclePullSpeed * dt );
++#else
+ 			flNewLength = MAX( goalAltitude, m_flTongueLength - m_flBeneathiclePullSpeed * dt );
++#endif
+ 		}
+ 		else
+ 		{
++#ifdef _MSC_VER
++			flNewLength = std::min( goalAltitude, m_flTongueLength + m_flBeneathiclePullSpeed * dt );
++#else
+ 			flNewLength = MIN( goalAltitude, m_flTongueLength + m_flBeneathiclePullSpeed * dt );
++#endif
+ 		}
+ 		m_flTongueLength = flNewLength;
+ 	}
+ 
+-	if ( IsActivityFinished() && flDelta <= 1.0f )
++	bool bTongueInPosition = ( flDelta <= 1.0f );
++	if ( IsActivityFinished() && bTongueInPosition )
+ 	{
+ 		SetThink( NULL );
+ 		m_lifeState = LIFE_DEAD;
+diff --git a/game/server/bms/npc_bullsquid.cpp b/game/server/bms/npc_bullsquid.cpp
+index f7518babc..dcf5ae321 100644
+--- a/game/server/bms/npc_bullsquid.cpp
++++ b/game/server/bms/npc_bullsquid.cpp
+@@ -90,6 +90,7 @@ public:
+ 	virtual bool CreateBehaviors();
+ 	virtual bool OnInsufficientStopDist( AILocalMoveGoal_t* a0, float a1, AIMoveResult_t* a2 );
+ 	void InputAssault( inputdata_t &inputdata );
++	void FireSpit( const char *pszModel, const Vector &vecVelocity );
+ 
+ 	Vector GetMouthPos()
+ 	{
+@@ -205,23 +206,17 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
+ 		Vector vecToss;
+ 		if ( GetEnemy() && CanSpit( GetEnemy()->EyePosition(), &vecToss ) )
+ 		{
+-			float flVelocity = VectorNormalize( vecToss );
++			float flVelocity = vecToss.NormalizeInPlace();
+ 			CShotManipulator manipulator( vecToss );
+ 
+ 			for ( int i = 0; i < sk_bullsquid_spit_amount.GetInt(); i++ )
+ 			{
++				float flLargeCount = sk_bullsquid_spit_amount.GetFloat() * 0.25f;
++				const char *pszModel = ( i > flLargeCount ) ? "models/spitball_small.mdl" : "models/spitball_large.mdl";
+ 				const Vector &vecSpread = sk_bullsquid_spit_cone.GetVector();
+ 				Vector vecVelocity = manipulator.ApplySpread( vecSpread ) * flVelocity;
+ 
+-				float flSpitAmount = sk_bullsquid_spit_amount.GetFloat();
+-
+-				Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
+-
+-				QAngle angAngles = RandomAngle( 0, 360 );
+-				AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
+-
+-				CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
+-				GetShotRegulator()->OnFiredWeapon();
++				FireSpit( pszModel, vecVelocity );
+ 			}
+ 		}
+ 	}
+@@ -237,12 +232,12 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
+ 		for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_bullsquid_whip_range.GetFloat() ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+ 		{
+ 			Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+-			VectorNormalize( vecDir );
++			vecDir.NormalizeInPlace();
+ 
+ 			if ( pEntity->IsPlayer() )
+ 			{
+ 				pEntity->ViewPunch( UTIL_QAngleFromConVar( sk_bullsquid_viewpunch_whip ) );
+-				pEntity->ApplyAbsVelocityImpulse( vecDir * sk_bullsquid_whip_force.GetFloat() + Vector( 0, 0, sk_bullsquid_whip_force.GetFloat() * 0.4f ) );
++				pEntity->ApplyAbsVelocityImpulse( vecDir * sk_bullsquid_whip_force.GetFloat() + Vector( 0, 0, 1 ) * sk_bullsquid_whip_force.GetFloat() * 0.4f );
+ 			}
+ 
+ 			if ( pEntity != this )
+@@ -280,6 +275,16 @@ void CNPC_Bullsquid::HandleAnimEvent( animevent_t* pEvent )
+ 	}
+ }
+ 
++void CNPC_Bullsquid::FireSpit( const char *pszModel, const Vector &vecVelocity )
++{
++	Vector vecSrc = GetMouthPos() + Vector( 0, 0, 5 );
++	QAngle angAngles = RandomAngle( 0, 360 );
++	AngularImpulse angImpulse = RandomAngularImpulse( -720, 720 );
++
++	CBlackMesaBaseDetonator::Create( (BMDetenatorID)7, vecSrc, angAngles, vecVelocity, angImpulse, this );
++	GetShotRegulator()->OnFiredWeapon();
++}
++
+ int CNPC_Bullsquid::OnTakeDamage_Alive( CTakeDamageInfo const& a0 )
+ {
+ 	CTakeDamageInfo info = a0;
+@@ -420,19 +425,19 @@ bool CNPC_Bullsquid::OnObstructionPreSteer( AILocalMoveGoal_t* a0, float a1, AIM
+ 
+ int CNPC_Bullsquid::RangeAttack1Conditions( float a0, float a1 )
+ {
+-	int iCond = COND_NONE;
+-	if ( !GetEnemy() || GetEnemy()->Classify() != CLASS_ALIEN_PREY )
+-	{
+-		if ( a0 < 0.45 )
+-			return COND_NOT_FACING_ATTACK;
++	if ( GetEnemy() && GetEnemy()->Classify() == CLASS_ALIEN_PREY )
++		return COND_NONE;
+ 
+-		if ( a1 < InnateRange1MinRange() )
+-			return COND_NONE;
++	if ( a0 < 0.45 )
++		return COND_NOT_FACING_ATTACK;
+ 
+-		iCond = ( a1 > InnateRange1MaxRange() ) ? COND_TOO_FAR_TO_ATTACK : COND_CAN_RANGE_ATTACK1;
+-	}
++	if ( a1 < InnateRange1MinRange() )
++		return COND_NONE;
++
++	if ( a1 > InnateRange1MaxRange() )
++		return COND_TOO_FAR_TO_ATTACK;
+ 
+-	return iCond;
++	return COND_CAN_RANGE_ATTACK1;
+ }
+ 
+ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
+diff --git a/game/server/bms/npc_human_security.cpp b/game/server/bms/npc_human_security.cpp
+index cf3b1c723..675560309 100644
+--- a/game/server/bms/npc_human_security.cpp
++++ b/game/server/bms/npc_human_security.cpp
+@@ -167,18 +167,20 @@ public:
+ 		return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
+ 	}
+ 
++	bool ShouldBackAwayFromEnemy();
++
+ 	virtual int TranslateSchedule( int scheduleType )
+ 	{
+ 		switch ( scheduleType )
+ 		{
+ 		case SCHED_HIDE_AND_RELOAD:
+ 		case SCHED_RELOAD:
+-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
++			if ( ShouldBackAwayFromEnemy() )
+ 				return SCHED_BACK_AWAY_AND_RELOAD;
+-			break;
++			return BaseClass::TranslateSchedule( scheduleType );
+ 
+ 		case SCHED_RANGE_ATTACK1:
+-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f )
++			if ( ShouldBackAwayFromEnemy() )
+ 				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
+ 			return SCHED_RANGE_ATTACK1;
+ 		}
+@@ -334,3 +336,12 @@ void CNPC_Human_Security::AddSceneEvent( CChoreoScene *scene, CChoreoEvent *even
+ {
+ 	BaseClass::AddSceneEvent( scene, event, pTarget );
+ }
++
++bool CNPC_Human_Security::ShouldBackAwayFromEnemy()
++{
++	if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
++	{
++		return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
++	}
++	return false;
++}
