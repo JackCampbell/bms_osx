@@ -175,12 +175,12 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 		for ( int i = 0; i <= iBeams; i++ )
 		{
 			Vector vecSpread;
-			vecSpread.x = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
-			vecSpread.y = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
-			vecSpread.z = rand() * ( flSpreadMax - flSpreadMin ) / VALVE_RAND_MAX + flSpreadMin;
-			VectorNormalize( vecSpread );
+			vecSpread.x = ( (float)rand() / VALVE_RAND_MAX ) * ( flSpreadMax - flSpreadMin ) + flSpreadMin;
+			vecSpread.y = ( (float)rand() / VALVE_RAND_MAX ) * ( flSpreadMax - flSpreadMin ) + flSpreadMin;
+			vecSpread.z = ( (float)rand() / VALVE_RAND_MAX ) * ( flSpreadMax - flSpreadMin ) + flSpreadMin;
 
-			Vector vecSplitDir = manipulator.ApplySpread( vecSpread );
+			Vector vecNormSpread = vecSpread.Normalized();
+			Vector vecSplitDir = manipulator.ApplySpread( vecNormSpread );
 			Vector vecStart = tr.endpos + vecSplitDir * 20.0f;
 			Vector vecEnd = vecStart + vecSplitDir * 128.0f;
 
@@ -190,7 +190,7 @@ void CTauBeam::ProgressBeam( trace_t &tr, const Vector &vecDir, float flCharge, 
 
 			ApplyDamage( trSplit, vecSplitDir, flCharge );
 
-			if ( developer.GetInt() > 1 )
+			if ( developer.GetInt() >= 2 )
 			{
 				QAngle angSplit;
 				VectorAngles( vecSplitDir, angSplit );
@@ -241,18 +241,14 @@ void CTauBeam::EmitBeam( void )
 
 CTauBeam::CTauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAngles, float flCharge, CBaseCombatWeapon *pWeapon )
 {
-	CBasePlayer *pPlayer = ToBasePlayer( UTIL_PlayerByIndex( iPlayerIndex ) );
-	if ( !pPlayer )
-	{
-		m_pPlayer = NULL;
+	m_pPlayer = ToBasePlayer( UTIL_PlayerByIndex( iPlayerIndex ) );
+	if ( !m_pPlayer )
 		return;
-	}
 
-	m_pPlayer = pPlayer;
 	m_vecOrigin = vecOrigin;
 	m_angAngles = angAngles;
 	m_flCharge = flCharge;
-	m_pWeapon = pWeapon ? pWeapon : pPlayer->GetActiveWeapon();
+	m_pWeapon = pWeapon ? pWeapon : m_pPlayer->GetActiveWeapon();
 
 	EmitBeam();
 }
@@ -280,7 +276,7 @@ bool CTauBeam::ShouldReflect( const trace_t &tr, const Vector &vecDir, float flC
 
 bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float flCharge, bool bUnused )
 {
-	if ( developer.GetInt() > 1 )
+	if ( developer.GetInt() >= 2 )
 	{
 		debugoverlay->AddTextOverlay( tr.startpos, 5.0f, "Trace #1.." );
 		debugoverlay->AddLineOverlay( tr.startpos, tr.endpos, 0, 255, 0, true, 5.0f );
@@ -295,21 +291,25 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 			trace_t trExit;
 			UTIL_TraceLine( vecStart, vecStart + vecDir * MAX_TRACE_LENGTH, TAU_BEAM_MASK, NULL, &trExit );
 
-			if ( developer.GetInt() > 1 )
+			if ( developer.GetInt() >= 2 )
 			{
 				debugoverlay->AddTextOverlay( trExit.startpos, 5.0f, "Trace #2.." );
 				debugoverlay->AddLineOverlay( trExit.startpos, trExit.endpos, 255, 255, 0, true, 5.0f );
 			}
 
 			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
+#ifdef _MSC_VER
+			float flDepth = floor( VectorLength( tr.endpos - trExit.startpos ) );
+#else
 			float flDepth = floor( tr.endpos.DistTo( trExit.startpos ) );
+#endif
 			if ( flDepth <= flMaxDepth )
 			{
 				ApplyRadiusDamage( tr.startpos, tr.plane.normal, flCharge );
 				ApplyRadiusDamage( trExit.startpos, trExit.plane.normal, flCharge );
 
 				trace_t trSplit;
-				V_memcpy( &trSplit, &tr, sizeof( trace_t ) );
+				memcpy( &trSplit, &tr, sizeof( trace_t ) );
 				ProgressBeam( trSplit, vecDir, flCharge, false, true );
 				return true;
 			}
@@ -596,18 +596,14 @@ void CTauBeam::EmitBeam( void )
 
 CTauBeam::CTauBeam( int iPlayerIndex, const Vector &vecOrigin, const QAngle &angAngles, float flCharge, CBaseCombatWeapon *pWeapon )
 {
-	C_BasePlayer *pPlayer = ToBasePlayer( ClientEntityList().GetBaseEntity( iPlayerIndex ) );
-	if ( !pPlayer )
-	{
-		m_pPlayer = NULL;
+	m_pPlayer = ToBasePlayer( ClientEntityList().GetBaseEntity( iPlayerIndex ) );
+	if ( !m_pPlayer )
 		return;
-	}
 
-	m_pPlayer = pPlayer;
 	m_vecOrigin = vecOrigin;
 	m_angAngles = angAngles;
 	m_flCharge = flCharge;
-	m_pWeapon = pWeapon ? pWeapon : pPlayer->GetActiveWeapon();
+	m_pWeapon = pWeapon ? pWeapon : m_pPlayer->GetActiveWeapon();
 
 	EmitBeam();
 }
@@ -659,7 +655,7 @@ bool CTauBeam::ShouldPenetrate( const trace_t &tr, const Vector &vecDir, float f
 
 			float flMaxDepth = sk_weapon_tau_beam_penetration_depth.GetFloat();
 #ifdef _MSC_VER
-			float flDepth = floor( ( tr.endpos - trExit.startpos ).Length() );
+			float flDepth = floor( VectorLength( tr.endpos - trExit.startpos ) );
 #else
 			float flDepth = floor( tr.endpos.DistTo( trExit.startpos ) );
 #endif

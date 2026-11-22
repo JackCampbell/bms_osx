@@ -82,7 +82,8 @@ public:
 	{
 		m_OnBurst.FireOutput( this, this );
 
-		InputPushPlayerAway( inputdata );
+		inputdata_t emptyData;
+		InputPushPlayerAway( emptyData );
 
 		if ( HasSpawnFlags( SF_XENPORTAL_REMOVE_AFTER_BURST ) )
 		{
@@ -103,9 +104,9 @@ public:
 
 			if ( flDist <= 0.01f )
 			{
-				vecDir.z = 0.0f;
 				vecDir.x = random->RandomFloat( 0.1f, 1.0f );
 				vecDir.y = random->RandomFloat( 0.1f, 1.0f );
+				vecDir.z = 0.0f;
 				flDist = vecDir.NormalizeInPlace();
 			}
 
@@ -176,65 +177,66 @@ public:
 		MapEntity_ParseEntity( pEntity, STRING( m_iszTemplateData ), NULL );
 
 		CAI_BaseNPC *pent = dynamic_cast< CAI_BaseNPC * >( pEntity );
-		if ( !pent )
+		if ( pent )
+		{
+			pent->SetAbsOrigin( pDestination->GetAbsOrigin() );
+			pent->SetAbsAngles( pDestination->GetAbsAngles() );
+
+			if ( bUseSpawnPos )
+			{
+				pent->SetAbsOrigin( vecSpawnPos );
+			}
+
+			if ( HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && !HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+			{
+				PlaceNPCInRadius( pent );
+			}
+
+			if ( HasSpawnFlags( SF_NPCMAKER_FADE ) )
+			{
+				pent->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+			}
+
+			if ( !HasSpawnFlags( SF_NPCMAKER_NO_DROP ) )
+			{
+				pent->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
+			}
+
+			pent->RemoveSpawnFlags( SF_NPC_TEMPLATE );
+
+			pent->SetOwnerEntity( this );
+			ChildPreSpawn( pent );
+			DispatchSpawn( pent );
+			DispatchActivate( pent );
+			ChildPostSpawn( pent );
+
+			m_nLiveChildren++;
+
+			if ( !HasSpawnFlags( SF_NPCMAKER_INF_CHILD ) )
+			{
+				m_nMaxNumNPCs--;
+
+				if ( IsDepleted() )
+				{
+					m_OnAllSpawned.FireOutput( this, this );
+
+					SetUse( NULL );
+					SetThink( NULL );
+				}
+			}
+
+			CNPCSpawnDestination *pSpawnDestination = dynamic_cast< CNPCSpawnDestination * >( pDestination );
+			if ( pSpawnDestination )
+			{
+				pSpawnDestination->OnSpawnedNPC( pent );
+			}
+
+			m_OnSpawnNPC.Set( pEntity, pEntity, this );
+		}
+		else
 		{
 			Warning( "Failed to create NPC for env_xen_portal_template!\n" );
-			return;
 		}
-
-		pent->SetAbsOrigin( pDestination->GetAbsOrigin() );
-		pent->SetAbsAngles( pDestination->GetAbsAngles() );
-
-		if ( bUseSpawnPos )
-		{
-			pent->SetAbsOrigin( vecSpawnPos );
-		}
-
-		if ( HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && !HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
-		{
-			PlaceNPCInRadius( pent );
-		}
-
-		if ( m_spawnflags & SF_NPCMAKER_FADE )
-		{
-			pent->AddSpawnFlags( SF_NPC_FADE_CORPSE );
-		}
-
-		if ( ( m_spawnflags & SF_NPCMAKER_NO_DROP ) == false )
-		{
-			pent->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
-		}
-
-		pent->RemoveSpawnFlags( SF_NPC_TEMPLATE );
-
-		pent->SetOwnerEntity( this );
-		ChildPreSpawn( pent );
-		DispatchSpawn( pent );
-		DispatchActivate( pent );
-		ChildPostSpawn( pent );
-
-		m_nLiveChildren++;
-
-		if ( !( m_spawnflags & SF_NPCMAKER_INF_CHILD ) )
-		{
-			m_nMaxNumNPCs--;
-
-			if ( IsDepleted() )
-			{
-				m_OnAllSpawned.FireOutput( this, this );
-
-				SetThink( NULL );
-				SetUse( NULL );
-			}
-		}
-
-		CNPCSpawnDestination *pSpawnDestination = dynamic_cast< CNPCSpawnDestination * >( pDestination );
-		if ( pSpawnDestination )
-		{
-			pSpawnDestination->OnSpawnedNPC( pent );
-		}
-
-		m_OnSpawnNPC.Set( pEntity, pEntity, this );
 	}
 
 	int m_nUnused;
@@ -300,7 +302,7 @@ public:
 		{
 			Vector vecOrigin;
 			VectorCopy( pChild->GetAbsOrigin(), vecOrigin );
-			vecOrigin.z += NAI_Hull::Height( pChild->GetHullType() ) * -0.5f;
+			VectorMA( vecOrigin, NAI_Hull::Height( pChild->GetHullType() ) * -0.5f, Vector( 0, 0, 1 ), vecOrigin );
 			pChild->SetAbsOrigin( vecOrigin );
 		}
 	}
@@ -372,7 +374,7 @@ public:
 		}
 	}
 
-	Vector FindRadiusSpawnPos( float flRadius, Vector vecStart )
+	Vector FindRadiusSpawnPos( Vector vecStart, float flRadius )
 	{
 		QAngle angDir;
 		angDir.x = 0;
@@ -399,9 +401,13 @@ public:
 		m_vecSpawnPos = pDestination->GetAbsOrigin();
 		QAngle angles = pDestination->GetAbsAngles();
 
+#ifdef _MSC_VER
+		if ( this->HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && this->HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
+#else
 		if ( ( this->m_spawnflags & ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) ) == ( SF_NPCMAKER_ALWAYSUSERADIUS | SF_XENPORTAL_RADIUS_SPAWN ) )
+#endif
 		{
-			m_vecSpawnPos = FindRadiusSpawnPos( this->GetPortalRadius(), m_vecSpawnPos );
+			m_vecSpawnPos = FindRadiusSpawnPos( m_vecSpawnPos, this->GetPortalRadius() );
 		}
 
 		CBaseEntity *pEffect = CBaseEntity::CreateNoSpawn( "env_xen_portal_effect", m_vecSpawnPos, angles, pDestination );
@@ -431,29 +437,13 @@ public:
 	{
 		if ( this->HasSpawnFlags( SF_NPCMAKER_ALWAYSUSERADIUS ) && this->HasSpawnFlags( SF_XENPORTAL_RADIUS_SPAWN ) )
 		{
-			CBaseEntity *pDestination = this;
-			if ( inputdata.pCaller )
-			{
-				pDestination = inputdata.pCaller;
-				if ( inputdata.pCaller->GetOwnerEntity() )
-				{
-					pDestination = inputdata.pCaller->GetOwnerEntity();
-				}
-			}
+			CBaseEntity *pDestination = inputdata.pCaller ? ( inputdata.pCaller->GetOwnerEntity() ? inputdata.pCaller->GetOwnerEntity() : inputdata.pCaller ) : this;
 			this->MakePortalNPC( pDestination, true, m_vecSpawnPos );
 		}
 		else
 		{
-			CBaseEntity *pDestination = this;
-			if ( inputdata.pCaller )
-			{
-				pDestination = inputdata.pCaller;
-				if ( inputdata.pCaller->GetOwnerEntity() )
-				{
-					pDestination = inputdata.pCaller->GetOwnerEntity();
-				}
-			}
-			this->MakePortalNPC( pDestination, false, vec3_origin );
+			CBaseEntity *pDestination = inputdata.pCaller ? ( inputdata.pCaller->GetOwnerEntity() ? inputdata.pCaller->GetOwnerEntity() : inputdata.pCaller ) : this;
+			this->MakePortalNPC( pDestination, false, Vector( 0, 0, 0 ) );
 		}
 
 		m_nPendingChildren--;

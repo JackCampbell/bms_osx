@@ -586,6 +586,47 @@ public:
 	void BreakApart()
 	{
 		Vector vecTop = GetAbsOrigin() + Vector( 0, 0, 128 );
+#ifdef _MSC_VER
+		if ( CollisionProp() )
+		{
+			Vector vecMins, vecMaxs;
+			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+			vecTop = vecMaxs;
+		}
+		Vector vecO;
+		bool bInWater = ( enginetrace->GetPointContents( vecTop, CONTENTS_WATER ) & CONTENTS_WATER ) != 0;
+		if ( bInWater )
+		{
+			switch ( m_nVariantType )
+			{
+			case XEN_BARREL_INTERLOPER:
+			case XEN_BARREL_INTERLOPER_SMALL:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO ); DispatchParticleEffect( s_pszXenBarrelParticles[3], vecO, angles ); }
+				break;
+			default:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO ); DispatchParticleEffect( s_pszXenBarrelParticles[2], vecO, angles ); }
+				break;
+			}
+		}
+		else
+		{
+			switch ( m_nVariantType )
+			{
+			case XEN_BARREL_INTERLOPER:
+			case XEN_BARREL_INTERLOPER_SMALL:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO ); DispatchParticleEffect( s_pszXenBarrelParticles[3], vecO, angles ); }
+				break;
+			case XEN_BARREL_CACTUS_ADOLESCENT:
+			case XEN_BARREL_CACTUS_INFANT:
+			case XEN_BARREL_CACTUS_EXPLODER:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO ); DispatchParticleEffect( s_pszXenBarrelParticles[1], vecO, angles ); }
+				break;
+			default:
+				{ const QAngle &angles = GetAbsAngles(); VectorCopy( GetAbsOrigin(), vecO ); DispatchParticleEffect( s_pszXenBarrelParticles[0], vecO, angles ); }
+				break;
+			}
+		}
+#else
 		{
 			Vector vecMins, vecMaxs;
 			CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
@@ -624,6 +665,7 @@ public:
 				break;
 			}
 		}
+#endif
 
 		if ( m_bDisableGibs )
 		{

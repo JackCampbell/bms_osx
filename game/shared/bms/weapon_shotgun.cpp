@@ -105,6 +105,30 @@ public:
 	void			Attack( WeaponAttackMode_t mode )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+#ifdef CLIENT_DLL
+		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
+		if ( pPlayer )
+		{
+			FireBulletsInfo_t info;
+			int nShells = MIN( m_iClip1, bSecondary ? 2 : 1 );
+
+			Vector vecSrc = pPlayer->Weapon_ShootPosition();
+			QAngle angAim;
+			pPlayer->GetAimAngles( angAim );
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
+
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+
+			m_iClip1 -= nShells;
+			if ( m_iClip1 > 0 )
+				m_nButtons |= IN_WEAPON1;
+
+			AddViewKick( mode, 1.0f );
+		}
+
+		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
+		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
+#else
 		if ( pPlayer )
 		{
 			int nShells = MIN( m_iClip1, ( mode == WEAPON_ATTACK_PRIMARY ) ? 1 : 2 );
@@ -133,6 +157,7 @@ public:
 
 		WeaponSound( ( mode == WEAPON_ATTACK_PRIMARY ) ? SINGLE : WPN_DOUBLE );
 		SendWeaponAnimResetAttack( ( mode == WEAPON_ATTACK_PRIMARY ) ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK, 0.0f );
+#endif
 	}
 
 	virtual void	PrimaryAttack( void )
