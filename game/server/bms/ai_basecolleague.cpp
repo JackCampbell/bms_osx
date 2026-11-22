@@ -135,10 +135,10 @@ Disposition_t CAI_BaseColleague::IRelationType( CBaseEntity *pTarget )
 //-----------------------------------------------------------------------------
 const char *CAI_BaseColleague::SelectRandomExpressionForState( NPC_STATE state )
 {
-	if ( IsRunningScriptedScene( this ) )
+	if ( IsRunningScriptedScene( this ) == true )
 		return NULL;
 
-	int iExpressionState;
+	int iExpressionState = 0;
 	switch ( state )
 	{
 	case NPC_STATE_IDLE:
@@ -156,7 +156,6 @@ const char *CAI_BaseColleague::SelectRandomExpressionForState( NPC_STATE state )
 	default:
 		if ( !CanSpeakWhileScripting() )
 			return NULL;
-		iExpressionState = 0;
 		break;
 	}
 
@@ -682,7 +681,27 @@ void CAI_BaseColleague::ToggleFollow( CBaseEntity *pActivator )
 
 	m_bDontUseSemaphore = true;
 
-	if ( !ShouldPreventFollowing() )
+	if ( ShouldPreventFollowing() )
+	{
+		if ( IsOkToSpeakInResponseToPlayer() )
+		{
+			if ( !PreventFollowPlayer() )
+			{
+				SetSpeechTarget( pActivator );
+				Speak( TLK_STOPFOLLOW );
+			}
+			else if ( ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE ) )
+			{
+				SetSpeechTarget( pActivator );
+				Speak( TLK_STOPFOLLOW );
+			}
+
+			DeferAllIdleSpeech();
+		}
+
+		m_FollowBehavior.SetFollowTarget( NULL );
+	}
+	else
 	{
 		GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
 
@@ -712,22 +731,6 @@ void CAI_BaseColleague::ToggleFollow( CBaseEntity *pActivator )
 				}
 			}
 		}
-	}
-	else
-	{
-		if ( IsOkToSpeakInResponseToPlayer() )
-		{
-			if ( !PreventFollowPlayer() ||
-				( ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE ) ) )
-			{
-				SetSpeechTarget( pActivator );
-				Speak( TLK_STOPFOLLOW );
-			}
-
-			DeferAllIdleSpeech();
-		}
-
-		m_FollowBehavior.SetFollowTarget( NULL );
 	}
 
 	m_bDontUseSemaphore = false;
