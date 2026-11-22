@@ -866,7 +866,9 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 			engine->GetViewAngles( angView );
 			if ( m_flRecoilSnapTime > FLT_EPSILON )
 			{
-				float flDelta = Min( gpGlobals->frametime, m_flRecoilSnapTime );
+				float flDelta = gpGlobals->frametime;
+				if ( flDelta > m_flRecoilSnapTime )
+					flDelta = m_flRecoilSnapTime;
 				angView[PITCH] += m_angRecoilSnap[PITCH] * ( flDelta * 10.0f );
 				angView[YAW] += m_angRecoilSnap[YAW] * ( flDelta * 10.0f );
 				m_flRecoilSnapTime -= flDelta;
