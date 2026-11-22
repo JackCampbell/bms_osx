@@ -79,11 +79,19 @@ public:
 			float flCos = cos( flRadians );
 			float flSin = sin( flRadians );
 
+#ifdef _MSC_VER
+			vgui::surface()->DrawLine(
+				std::floor( flCos * 14.0f + iCenterX + 0.5f ),
+				std::floor( flSin * 14.0f + iCenterY + 0.5f ),
+				std::floor( flCos * 22.0f + iCenterX + 0.5f ),
+				std::floor( flSin * 22.0f + iCenterY + 0.5f ) );
+#else
 			int x1 = std::floor( flCos * 14.0f + iCenterX + 0.5f );
 			int y1 = std::floor( flSin * 14.0f + iCenterY + 0.5f );
 			int x2 = std::floor( flCos * 22.0f + iCenterX + 0.5f );
 			int y2 = std::floor( flSin * 22.0f + iCenterY + 0.5f );
 			vgui::surface()->DrawLine( x1, y1, x2, y2 );
+#endif
 		}
 	}
 
@@ -117,14 +125,14 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		bool bRet = BaseClass::Deploy();
-		if ( bRet )
+		if ( BaseClass::Deploy() )
 		{
 			WeaponSound( SPECIAL1 );
 			SetThink( NULL );
+			return true;
 		}
 
-		return bRet;
+		return false;
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
@@ -181,20 +189,20 @@ public:
 			CBasePlayer *pPlayer = ToBasePlayer( GetOwnerEntity() );
 			if ( pPlayer )
 			{
-				if ( GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() ) > pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
-				{
-					if ( m_flRegenAmmoTimer >= gpGlobals->curtime )
-						return;
-
-#ifndef CLIENT_DLL
-					pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
-#endif
-					m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
-				}
-				else
+				int nMaxCarry = GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() );
+				if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) >= nMaxCarry )
 				{
 					SetThink( NULL );
+					return;
 				}
+
+				if ( m_flRegenAmmoTimer >= gpGlobals->curtime )
+					return;
+
+#ifndef CLIENT_DLL
+				pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+#endif
+				m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
 			}
 		}
 	}
@@ -289,18 +297,14 @@ public:
 		{
 			if ( bSecondary )
 			{
-				float flStartAngle = RandomFloat( -M_PI, M_PI );
-				float flNoiseFactor = RandomFloat( 0.0f, 0.4375f );
-
-				variant_t emptyVariant;
-				pHornet->AcceptInput( "DisableSeeking", this, this, emptyVariant, 0 );
-
 				variant_t angleVariant;
-				angleVariant.SetFloat( flStartAngle );
-				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
+				angleVariant.SetFloat( RandomFloat( -M_PI, M_PI ) );
 
 				variant_t noiseVariant;
-				noiseVariant.SetFloat( flNoiseFactor );
+				noiseVariant.SetFloat( RandomFloat( 0.0f, 0.4375f ) );
+
+				pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
+				pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, angleVariant, 0 );
 				pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseVariant, 0 );
 			}
 

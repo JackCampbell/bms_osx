@@ -69,10 +69,7 @@ public:
 
 	virtual bool	HasAnyAmmo( void )
 	{
-		if ( m_hHomingGrenade.Get() )
-			return true;
-
-		return BaseClass::HasAnyAmmo();
+		return m_hHomingGrenade.Get() || BaseClass::HasAnyAmmo();
 	}
 
 	virtual void	OnRestore( void )
@@ -88,25 +85,27 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		if ( !BaseClass::Deploy() )
-			return false;
-		if ( m_bLaserOn )
-			StartLaser();
-		return true;
+		if ( BaseClass::Deploy() )
+		{
+			if ( m_bLaserOn )
+				StartLaser();
+			return true;
+		}
+		return false;
 #line 100
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{
-		bool bRet = BaseClass::Holster( pSwitchingTo );
-		if ( bRet )
+		if ( BaseClass::Holster( pSwitchingTo ) )
 		{
 			bool bLaserOn = m_bLaserOn;
 			StopLaser();
 			m_bLaserOn = bLaserOn;
+			return true;
 		}
 
-		return bRet;
+		return false;
 	}
 
 	virtual void	PrimaryAttackNPC( void )
@@ -371,7 +370,7 @@ public:
 		}
 		else if ( ( pPlayer->m_afButtonPressed & IN_ATTACK2 ) && GetActivity() != ACT_VM_RELOAD )
 		{
-			if ( m_hLaserDot )
+			if ( m_hLaserDot != NULL )
 				StopLaser();
 			else
 				StartLaser();
@@ -386,7 +385,7 @@ public:
 			if ( tr.DidHitNonWorldEntity() )
 			{
 				pTarget = tr.m_pEnt;
-				if ( pTarget && pTarget->m_takedamage == DAMAGE_NO )
+				if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
 					pTarget = NULL;
 			}
 

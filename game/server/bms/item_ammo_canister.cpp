@@ -72,22 +72,22 @@ public:
 
 	virtual void	SendItemEvent( CBaseEntity *pPlayer )
 	{
-		SendAmmoEvent( pPlayer, 0, m_iAmmoGlock );
-		SendAmmoEvent( pPlayer, 1, m_iAmmoMp5 );
-		SendAmmoEvent( pPlayer, 2, m_iAmmo357 );
-		SendAmmoEvent( pPlayer, 3, m_iAmmoBolt );
-		SendAmmoEvent( pPlayer, 4, m_iAmmoBuckshot );
-		SendAmmoEvent( pPlayer, 5, m_iAmmoEnergy );
-		SendAmmoEvent( pPlayer, 6, m_iAmmoMp5Grenade );
-		SendAmmoEvent( pPlayer, 7, m_iAmmoRPG );
-		SendAmmoEvent( pPlayer, 9, m_iAmmoSatchel );
-		SendAmmoEvent( pPlayer, 12, m_iAmmoSnark );
-		SendAmmoEvent( pPlayer, 10, m_iAmmoTripmine );
-		SendAmmoEvent( pPlayer, 8, m_iAmmoFrag );
+		SendAmmoEvent( m_iAmmoGlock, 0, pPlayer );
+		SendAmmoEvent( m_iAmmoMp5, 1, pPlayer );
+		SendAmmoEvent( m_iAmmo357, 2, pPlayer );
+		SendAmmoEvent( m_iAmmoBolt, 3, pPlayer );
+		SendAmmoEvent( m_iAmmoBuckshot, 4, pPlayer );
+		SendAmmoEvent( m_iAmmoEnergy, 5, pPlayer );
+		SendAmmoEvent( m_iAmmoMp5Grenade, 6, pPlayer );
+		SendAmmoEvent( m_iAmmoRPG, 7, pPlayer );
+		SendAmmoEvent( m_iAmmoSatchel, 9, pPlayer );
+		SendAmmoEvent( m_iAmmoSnark, 12, pPlayer );
+		SendAmmoEvent( m_iAmmoTripmine, 10, pPlayer );
+		SendAmmoEvent( m_iAmmoFrag, 8, pPlayer );
 	}
 
 private:
-	void			SendAmmoEvent( CBaseEntity *pPlayer, int iAmmoID, int iCount )
+	void			SendAmmoEvent( int iCount, int iAmmoID, CBaseEntity *pPlayer )
 	{
 		if ( !iCount )
 			return;

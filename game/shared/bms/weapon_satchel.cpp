@@ -161,7 +161,7 @@ const char *CWeapon_Satchel::GetViewModel( int viewmodelindex ) const
 
 int CWeapon_Satchel::GetWeaponFlags( void ) const
 {
-	return BaseClass::GetWeaponFlags() | m_bRadio;
+	return BaseClass::GetWeaponFlags() | ( m_bRadio ? ITEM_FLAG_SELECTONEMPTY : 0 );
 }
 
 void CWeapon_Satchel::Precache( void )
@@ -225,22 +225,19 @@ void CWeapon_Satchel::OnRestore( void )
 
 bool CWeapon_Satchel::HasAnyAmmo( void )
 {
-	if ( m_bRadio )
-		return true;
-
-	return BaseClass::HasAnyAmmo();
+	return m_bRadio || BaseClass::HasAnyAmmo();
 }
 
 bool CWeapon_Satchel::Reload( void )
 {
-	bool bReloaded = BaseClass::Reload();
-	if ( bReloaded )
+	if ( BaseClass::Reload() )
 	{
 		SetViewmodelVisible( 0, true );
 		SetViewmodelVisible( 1, m_bRadio );
+		return true;
 	}
 
-	return bReloaded;
+	return false;
 }
 
 void CWeapon_Satchel::PrimaryAttack( void )

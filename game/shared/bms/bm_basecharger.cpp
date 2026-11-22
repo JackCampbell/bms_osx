@@ -243,13 +243,13 @@ void CBaseCharger::InputFill( inputdata_t &inputdata )
 		flCharge *= 0.01f;
 	}
 
-	m_flCharge = MAX( clamp( flCur, flCharge, 1.0f ), 0.0f );
+	m_flCharge = MAX( 0.0f, clamp( flCur, flCharge, 1.0f ) );
 
 	if ( !m_bOn && HasCharge() )
 	{
 		TurnOn();
 	}
-	else if ( m_bOn && !HasCharge() )
+	else if ( m_bOn == true && !HasCharge() )
 	{
 		TurnOff();
 	}
@@ -336,10 +336,14 @@ void C_BaseCharger::UpdateClientSideAnimation( void )
 
 	float flTargetCycle = GetCycleForCharge( m_flCharge );
 	float flCycle = GetCycle();
-	if ( GetEmptyChargeCycle() > flTargetCycle + 0.001f )
+	if ( flTargetCycle + 0.001f < GetEmptyChargeCycle() )
 	{
 		float flAnimSpeed = cl_charger_animspeed.GetFloat();
+#ifdef _MSC_VER
+		flCycle = Approach( flTargetCycle, GetCycle(), m_flChargeRate * flAnimSpeed * flDelta );
+#else
 		flCycle = Approach( flTargetCycle, GetCycle(), flDelta * m_flChargeRate * flAnimSpeed );
+#endif
 	}
 	else
 	{
@@ -364,9 +368,15 @@ C_BaseCharger::C_BaseCharger()
 
 float C_BaseCharger::GetCycleForCharge( float flCharge )
 {
+#ifdef _MSC_VER
+	float flEmptyCycle = GetEmptyChargeCycle();
+	float flFullCycle = GetFullChargeCycle();
+	return RemapValClamped( flCharge, 0.0f, 1.0f, flEmptyCycle, flFullCycle );
+#else
 	float flFullCycle = GetFullChargeCycle();
 	float flEmptyCycle = GetEmptyChargeCycle();
 	return ( flFullCycle - flEmptyCycle ) * clamp( flCharge, 0.0f, 1.0f ) + flEmptyCycle;
+#endif
 }
 
 int C_BaseCharger::ObjectCaps( void )

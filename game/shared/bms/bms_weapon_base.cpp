@@ -125,7 +125,7 @@ bool CBlackMesaBaseWeapon::ShouldResetLower( void ) const
 
 bool CBlackMesaBaseWeapon::CanLower( void )
 {
-	return !ShouldResetLower();
+	return ShouldResetLower() ? false : true;
 }
 
 void CBlackMesaBaseWeapon::PrimaryAttack( void )
@@ -177,7 +177,7 @@ void CBlackMesaBaseWeapon::SecondaryAttackNPC( void )
 
 bool CBlackMesaBaseWeapon::IsPredicted( void ) const
 {
-	return g_pGameRules ? g_pGameRules->IsMultiplayer() : false;
+	return g_pGameRules && g_pGameRules->IsMultiplayer();
 }
 
 Activity CBlackMesaBaseWeapon::GetDrawActivity( void ) const
@@ -242,7 +242,8 @@ void C_BlackMesaBaseWeapon::AddViewmodelBob( C_BaseViewModel *viewmodel, Vector 
 
 void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &angAngles, const char *pszEffect )
 {
-	BrassEjectData_t *pData = BrassEjectManager()->GetEjectData( GetClassname(), pszEffect );
+	const char *pszClassname = GetClassname();
+	BrassEjectData_t *pData = BrassEjectManager()->GetEjectData( pszClassname, pszEffect );
 	if ( !pData || !pData->fps_eject_model[0] )
 		return;
 
@@ -264,10 +265,11 @@ void C_BlackMesaBaseWeapon::EjectBrass( const Vector &vecOrigin, const QAngle &a
 		QAngle angShell;
 		VectorAngles( -vecUp, angShell );
 
-		Vector vecAbsVel = GetAbsVelocity(), vecUpVel = vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max );
-		Vector vecRightVel = vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max );
-		Vector vecFwdVel = vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max );
-		Vector vecVelocity = vecUpVel + vecRightVel - vecAbsVel + vecFwdVel;
+		Vector vecAbsVel = GetAbsVelocity();
+		Vector vecVelocity = ( vecForward * random->RandomFloat( pData->forward_speed_min, pData->forward_speed_max ) ) +
+			( vecRight * random->RandomFloat( pData->right_speed_min, pData->right_speed_max ) ) +
+			( vecUp * random->RandomFloat( pData->up_speed_min, pData->up_speed_max ) ) -
+			vecAbsVel;
 
 		C_LocalTempEntity *pTemp = tempents->SpawnTempModel( pModel, vecOrigin, angShell, vecVelocity, pData->lifetime,
 			FTENT_GRAVITY | FTENT_ROTATE | FTENT_FADEOUT | FTENT_HITSOUND | FTENT_COLLIDEALL | FTENT_COLLISIONGROUP );
@@ -298,10 +300,17 @@ void C_BlackMesaBaseWeapon::DoWorldModelMuzzleEffects( void )
 
 bool C_BlackMesaBaseWeapon::ShouldPredict( void )
 {
+#ifdef _MSC_VER
+	if ( IsPredicted() && C_BasePlayer::IsLocalPlayer( GetOwner() ) )
+		return true;
+
+	return false;
+#else
 	if ( IsPredicted() )
 		return C_BasePlayer::IsLocalPlayer( GetOwner() );
 
 	return false;
+#endif
 }
 
 void C_BlackMesaBaseWeapon::DoViewModelMuzzleEffects( C_BlackMesaViewModel *pViewModel )
@@ -555,10 +564,17 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 bool CBlackMesaBaseWeapon::Ready( void )
 {
+#ifdef _MSC_VER
+	if ( m_bIsLowered )
+		return ToggleLowered();
+
+	return false;
+#else
 	if ( !m_bIsLowered )
 		return false;
 
 	return ToggleLowered();
+#endif
 }
 
 bool CBlackMesaBaseWeapon::Lower( void )
@@ -637,20 +653,36 @@ void C_BlackMesaBaseWeapon::DrawCrosshair( void )
 
 	WeaponAttackMode_t mode = GetCurrentAttackMode();
 	const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+	float flSpreadX = vecSpread.x;
+	int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+	float flSpreadY = vecSpread.y;
+	int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+#else
 	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+#endif
 	int iLength = MIN( XRES( 3 ), YRES( 3 ) );
 	int iCenterX = ScreenWidth() / 2;
 	int iCenterY = ScreenHeight() / 2;
 
 	for ( int i = 0; i < 360; i += 90 )
 	{
+#ifdef _MSC_VER
+		float flCos = cos( DEG2RAD( i ) );
+		float flSin = sin( DEG2RAD( i ) );
+		int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
+		int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
+		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
+		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
+#else
 		float flSin = sin( DEG2RAD( i ) );
 		float flCos = cos( DEG2RAD( i ) );
 		int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
 		int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
 		int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
 		int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
+#endif
 		vgui::surface()->DrawLine( x0, y0, x1, y1 );
 	}
 }
@@ -675,7 +707,7 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
 	m_bIsLowered = false;
 #endif
 #ifdef CLIENT_DLL
-	m_MuzzleLightColor.SetRawColor( 0 );
+	m_MuzzleLightColor = Color( 0, 0, 0, 0 );
 	m_flMuzzleLightIntensity = 0.0f;
 	m_nMuzzleLightStyle = 0;
 	m_bIsLowered = false;
@@ -713,7 +745,7 @@ bool CBlackMesaBaseWeapon::ShouldFidget( void )
 	if ( SelectWeightedSequence( ACT_VM_FIDGET ) == ACTIVITY_NOT_AVAILABLE )
 		return false;
 
-	if ( GetActivity() == ACT_VM_IDLE_TO_LOWERED || GetActivity() == ACT_VM_IDLE_LOWERED )
+	if ( GetActivity() == ACT_VM_IDLE_LOWERED || GetActivity() == ACT_VM_IDLE_TO_LOWERED )
 	{
 		ResetFidgetTime();
 		return false;
@@ -921,7 +953,7 @@ void CBlackMesaBaseWeapon::Spawn( void )
 	}
 	else
 	{
-		m_MuzzleLightColor.SetRawColor( 0 );
+		m_MuzzleLightColor = Color( 0, 0, 0, 0 );
 		m_flMuzzleLightIntensity = 0.0f;
 		m_nMuzzleLightStyle = 0;
 	}
@@ -1035,19 +1067,37 @@ bool CBlackMesaBaseWeapon::Holster( CBaseCombatWeapon *pSwitchingTo )
 
 bool CBlackMesaBaseWeapon::Reload( void )
 {
-	bool bRet = BaseClass::Reload();
-	if ( !bRet )
-		return bRet;
-
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer )
+#ifdef CLIENT_DLL
+	if ( BaseClass::Reload() )
 	{
-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		}
+
+		WeaponSound( RELOAD );
+
+		return true;
 	}
 
-	WeaponSound( RELOAD );
+	return false;
+#else
+	if ( BaseClass::Reload() )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		}
 
-	return bRet;
+		WeaponSound( RELOAD );
+
+		return true;
+	}
+
+	return false;
+#endif
 }
 
 void CBlackMesaBaseWeapon::UpdateButtons( void )
@@ -1056,6 +1106,12 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 	if ( !pPlayer )
 		return;
 
+#ifdef CLIENT_DLL
+	m_bReleasedAttack1Button = m_bReleasedAttack1Button || !( pPlayer->m_nButtons & IN_ATTACK );
+	m_bReleasedAttack2Button = m_bReleasedAttack2Button || !( pPlayer->m_nButtons & IN_ATTACK2 );
+	m_bHoldingAttack1Button = m_bHoldingAttack1Button && ( pPlayer->m_nButtons & IN_ATTACK );
+	m_bHoldingAttack2Button = m_bHoldingAttack2Button && ( pPlayer->m_nButtons & IN_ATTACK2 );
+#else
 	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
 		m_bReleasedAttack1Button = true;
 
@@ -1067,6 +1123,7 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
 
 	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
 		m_bHoldingAttack2Button = false;
+#endif
 }
 
 void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
@@ -1367,37 +1424,41 @@ void CBlackMesaBaseWeapon::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseC
 			return;
 		}
 	}
-	else if ( pEvent->event == 3110 )
-	{
-		if ( sv_reload_point_enabled.GetBool() )
-		{
-			bool bValid = false;
-			switch ( GetWeaponID() )
-			{
-			case WEAPON_357:
-			case WEAPON_CROSSBOW:
-			case WEAPON_GLOCK:
-			case WEAPON_MP5:
-				bValid = true;
-				break;
-			default:
-				break;
-			}
-
-			if ( bValid )
-			{
-				FinishReload();
-				m_flNextPrimaryAttack = gpGlobals->curtime;
-				m_flNextSecondaryAttack = gpGlobals->curtime;
-				m_bInReload = false;
-				CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
-				pPlayer->m_flNextAttack = gpGlobals->curtime;
-			}
-		}
-	}
 	else
 	{
-		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+		switch ( pEvent->event )
+		{
+		default:
+			BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );
+			break;
+		case 3110:
+			if ( sv_reload_point_enabled.GetBool() )
+			{
+				bool bValid = false;
+				switch ( GetWeaponID() )
+				{
+				case WEAPON_357:
+				case WEAPON_CROSSBOW:
+				case WEAPON_GLOCK:
+				case WEAPON_MP5:
+					bValid = true;
+					break;
+				default:
+					break;
+				}
+
+				if ( bValid )
+				{
+					FinishReload();
+					m_flNextPrimaryAttack = gpGlobals->curtime;
+					m_flNextSecondaryAttack = gpGlobals->curtime;
+					m_bInReload = false;
+					CBlackMesaPlayer *pPlayer = ToBlackMesaPlayer( GetOwner() );
+					pPlayer->SetNextAttack( gpGlobals->curtime );
+				}
+			}
+			break;
+		}
 	}
 #line 1375
 }

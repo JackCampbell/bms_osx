@@ -74,12 +74,17 @@ public:
 
 	~CWeapon_Tau()
 	{
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
 		m_flChargeStartTime = gpGlobals->curtime;
 		m_bChargeComplete = false;
 
-		StopWeaponSound( SPECIAL1 );
-		StopWeaponSound( SPECIAL2 );
-		StopWeaponSound( RELOAD );
+		C_BaseCombatWeapon *pSelf = this;
+		pSelf->StopWeaponSound( SPECIAL1 );
+		pSelf->StopWeaponSound( SPECIAL2 );
+		pSelf->StopWeaponSound( RELOAD );
+#else
+		StopCharge();
+#endif
 	}
 
 #ifndef CLIENT_DLL
@@ -139,7 +144,7 @@ public:
 		StopWeaponSound( RELOAD );
 	}
 
-	void	SendEffectMessage( int iEffect )
+	FORCEINLINE void	SendEffectMessage( int iEffect )
 	{
 #ifndef CLIENT_DLL
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
@@ -174,15 +179,16 @@ public:
 		MessageEnd();
 #else
 		HandleEffect( 2 );
-		if ( bChargedShot )
-			HandleEffect( 4 );
-		else
-			HandleEffect( 3 );
+		StartTauEffect( m_pFireEffect, bChargedShot ? "tau_charge_fire" : "tau_fire" );
 #endif
 	}
 
-	void	Discharge( CBlackMesaPlayer *pPlayer )
+	void	Overcharge( CBlackMesaPlayer *pPlayer, const float &flChargeTime )
 	{
+		WeaponSound( SPECIAL3 );
+		pPlayer->m_nButtons &= ~IN_ATTACK2;
+		SendEffectMessage( 2 );
+
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			SendWeaponAnim( ACT_VM_IDLE );
@@ -202,14 +208,7 @@ public:
 #endif
 			SendWeaponAnimResetAttack( ACT_VM_OVERCHARGE, 0.0f );
 		}
-	}
 
-	void	Overcharge( CBlackMesaPlayer *pPlayer )
-	{
-		WeaponSound( SPECIAL3 );
-		pPlayer->m_nButtons &= ~IN_ATTACK2;
-		SendEffectMessage( 2 );
-		Discharge( pPlayer );
 		StopCharge();
 
 #ifndef CLIENT_DLL
@@ -222,41 +221,87 @@ public:
 #endif
 	}
 
+#ifdef CLIENT_DLL
+	NOINLINE void	OnChargeComplete( void )
+#else
+	void	OnChargeComplete( void )
+#endif
+	{
+		m_bChargeComplete = true;
+		WeaponSound( SPECIAL2 );
+		WeaponSound( RELOAD );
+	}
+
 	void	StartCharge( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( m_flNextSecondaryAttack > gpGlobals->curtime )
 			return;
 
-		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
+#ifdef CLIENT_DLL
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
 		{
-			if ( pPlayer->GetWaterLevel() != WL_Eyes )
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+			pPlayer->m_nButtons &= ~IN_ATTACK2;
+		}
+		else if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			StopCharge();
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+			pPlayer->m_nButtons &= ~IN_ATTACK2;
+		}
+		else
+		{
+			if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
 			{
-				if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
-				{
-					SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
-					SendEffectMessage( 1 );
-				}
-				else
-				{
-					SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
-				}
-
-				WeaponSound( SPECIAL1 );
-				m_flChargeStartTime = gpGlobals->curtime;
-#ifndef CLIENT_DLL
-				pPlayer->m_PainSoundTimer.Invalidate();
-#endif
-				return;
+				SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
+				SendEffectMessage( 1 );
+			}
+			else
+			{
+				SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
 			}
 
-			StopCharge();
+			WeaponSound( SPECIAL1 );
+			m_flChargeStartTime = gpGlobals->curtime;
 		}
+#else
+		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
+		{
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+			pPlayer->m_nButtons &= ~IN_ATTACK2;
+		}
+		else if ( pPlayer->GetWaterLevel() == WL_Eyes )
+		{
+			StopCharge();
+			WeaponSound( EMPTY );
+			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+			pPlayer->m_nButtons &= ~IN_ATTACK2;
+		}
+		else
+		{
+			if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
+			{
+				SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
+				SendEffectMessage( 1 );
+			}
+			else
+			{
+				SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
+			}
 
-		WeaponSound( EMPTY );
-		SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
-		SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
-		pPlayer->m_nButtons &= ~IN_ATTACK2;
+			WeaponSound( SPECIAL1 );
+			m_flChargeStartTime = gpGlobals->curtime;
+			pPlayer->m_PainSoundTimer.Invalidate();
+		}
+#endif
 	}
 
 	void	ChargeUp( void )
@@ -280,7 +325,7 @@ public:
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			StopCharge();
-			Overcharge( pPlayer );
+			Overcharge( pPlayer, flChargeTime );
 			return;
 		}
 
@@ -288,14 +333,12 @@ public:
 		{
 			if ( !m_bChargeComplete )
 			{
-				m_bChargeComplete = true;
-				WeaponSound( SPECIAL2 );
-				WeaponSound( RELOAD );
+				OnChargeComplete();
 			}
 
 			if ( flChargeTime > sk_weapon_tau_overcharge_time.GetFloat() )
 			{
-				Overcharge( pPlayer );
+				Overcharge( pPlayer, flChargeTime );
 				return;
 			}
 		}
@@ -325,7 +368,8 @@ public:
 			return;
 		}
 
-		float flCharge = clamp( ( gpGlobals->curtime - m_flChargeStartTime ) / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
+		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
+		float flCharge = clamp( flChargeTime / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
 
 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
 		WeaponSound( flCharge < 0.2 ? BURST : SINGLE );
@@ -345,13 +389,13 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		bool bResult = BaseClass::Deploy();
-		if ( bResult )
+		if ( BaseClass::Deploy() )
 		{
 			StopCharge();
+			return true;
 		}
 
-		return bResult;
+		return false;
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
@@ -404,7 +448,7 @@ public:
 		if ( !pPlayer )
 			return;
 
-		m_flIntialCharge = Max( flCharge, 0.1f );
+		m_flIntialCharge = Max( 0.1f, flCharge );
 
 		SendFireEffectMessages( bChargedShot );
 
@@ -418,16 +462,12 @@ public:
 			if ( g_pGameRules->IsMultiplayer() )
 			{
 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
-				float flScale = clamp( flCharge * 1.3333334f, 0.0f, 1.0f );
-				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
-				vecImpulse = -vecForward * ( flScale * flMaxVelocity );
+				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * RemapValClamped( flCharge, 0.0f, 0.75f, 0.0f, 1.0f ) * flMaxVelocity;
 			}
 			else
 			{
 				float flMaxVelocity = sk_weapon_tau_charge_max_velocity.GetFloat();
-				float flScale = flCharge;
-				Vector vecForward = pPlayer->GetAutoaimVector( 0.0f );
-				vecImpulse = -vecForward * flScale * flMaxVelocity;
+				vecImpulse = -pPlayer->GetAutoaimVector( 0.0f ) * flCharge * flMaxVelocity;
 				vecImpulse.z = 0.0f;
 			}
 
@@ -461,22 +501,42 @@ public:
 		if ( pPlayer )
 		{
 			bool bCharging = IsCharging();
-			if ( bCharging ? ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || gpGlobals->curtime - m_flChargeStartTime < sk_weapon_tau_min_charge_time.GetFloat() ) : ( ( pPlayer->m_nButtons & IN_ATTACK2 ) != 0 ) )
+#ifdef CLIENT_DLL
+			if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || ( bCharging && GetChargeElapsed() < sk_weapon_tau_min_charge_time.GetFloat() ) )
 			{
 				ChargeUp();
 				return;
 			}
-			else if ( bCharging && !( pPlayer->m_nButtons & IN_ATTACK2 ) && gpGlobals->curtime - m_flChargeStartTime > sk_weapon_tau_min_charge_time.GetFloat() )
+
+			if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && bCharging && GetChargeElapsed() > sk_weapon_tau_min_charge_time.GetFloat() )
 			{
 				FireChargedBeam();
 				return;
 			}
+#else
+			if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || ( bCharging && GetChargeElapsed() < sk_weapon_tau_min_charge_time.GetFloat() ) )
+			{
+				ChargeUp();
+				return;
+			}
+
+			if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && bCharging && GetChargeElapsed() > sk_weapon_tau_min_charge_time.GetFloat() )
+			{
+				FireChargedBeam();
+				return;
+			}
+#endif
 		}
 
 		BaseClass::ItemPostFrame();
 	}
 
+#ifndef CLIENT_DLL
+	float			GetChargeElapsed( void ) const { return gpGlobals->curtime - m_flChargeStartTime; }
+#endif
+
 #ifdef CLIENT_DLL
+	float			GetChargeElapsed( void ) const { return gpGlobals->curtime - m_flChargeStartTime; }
 	virtual bool	ShouldDrawCrosshair( void ) { return true; }
 	virtual float	GetChargeLevel( void ) const { return m_flChargeLevel; }
 
@@ -578,20 +638,9 @@ public:
 		switch ( iEffect )
 		{
 		default:
-			if ( m_pChargeEffect )
-			{
-				StopTauEffect( m_pChargeEffect );
-			}
-
-			if ( m_pChargeLoopEffect )
-			{
-				StopTauEffect( m_pChargeLoopEffect );
-			}
-
-			if ( m_pFireEffect )
-			{
-				StopTauEffect( m_pFireEffect );
-			}
+			StopTauEffectIfActive( m_pChargeEffect );
+			StopTauEffectIfActive( m_pChargeLoopEffect );
+			StopTauEffectIfActive( m_pFireEffect );
 			break;
 
 		case 1:
@@ -599,10 +648,7 @@ public:
 			break;
 
 		case 2:
-			if ( m_pChargeEffect )
-			{
-				StopTauEffect( m_pChargeEffect );
-			}
+			StopTauEffectIfActive( m_pChargeEffect );
 			break;
 
 		case 3:

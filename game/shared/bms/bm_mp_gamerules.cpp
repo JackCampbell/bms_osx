@@ -26,6 +26,7 @@
 #include "bm_mp_gamerules.h"
 #include "igameresources.h"
 #endif
+#include <algorithm>
 #line 23
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -66,10 +67,7 @@ int CBM_MP_GameRules::GetFragLimit( void ) const
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	if ( bm_multiplayer_fall_protection.GetFloat() > 0.0f )
-		return bm_multiplayer_fall_protection.GetFloat() * PLAYER_MAX_SAFE_FALL_SPEED;
-
-	return 0.0f;
+	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
@@ -89,10 +87,10 @@ const char *CBM_MP_GameRules::GetGameDescription( void )
 
 bool CBM_MP_GameRules::CheckFragLimitReached( CBlackMesaPlayer *pPlayer )
 {
-	if ( !pPlayer )
-		return false;
+	if ( pPlayer )
+		return pPlayer->FragCount() >= GetFragLimit();
 
-	return pPlayer->FragCount() >= GetFragLimit();
+	return false;
 }
 
 void CBM_MP_GameRules::LevelInitPostEntity( void )
@@ -217,7 +215,10 @@ void CBM_MP_GameRules::RestoreWorld( void )
 
 bool CBM_MP_GameRules::ShouldCreateRagdoll( CBasePlayer *pPlayer ) const
 {
-	return pPlayer && pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
+	if ( !pPlayer )
+		return false;
+
+	return pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
 }
 
 void CBM_MP_GameRules::FreezeAllPlayers( void )
@@ -337,7 +338,7 @@ SSpawnPointProperties *CBM_MP_GameRules::DetermineFavorableSpawnpoint( SSpawnPoi
 		}
 	}
 
-	if ( !bSecondSeen && bFirstSeen )
+	if ( bFirstSeen && !bSecondSeen )
 		return pSecond;
 
 	if ( !bFirstSeen && bSecondSeen )
@@ -430,6 +431,14 @@ void CBM_MP_GameRules::RespawnPlayers( void ) const
 bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args )
 {
 	bool bHandled = false;
+#ifdef _MSC_VER
+	if ( BaseClass::ClientCommand( pEdict, args ) )
+		return true;
+
+	CBlackMesaPlayer *pPlayer = static_cast< CBlackMesaPlayer * >( pEdict );
+	if ( pPlayer && pPlayer->ClientCommand( args ) )
+		return true;
+#else
 	if ( BaseClass::ClientCommand( pEdict, args ) )
 	{
 		bHandled = true;
@@ -440,6 +449,7 @@ bool CBM_MP_GameRules::ClientCommand( CBaseEntity *pEdict, const CCommand &args 
 		if ( pPlayer && pPlayer->ClientCommand( args ) )
 			bHandled = true;
 	}
+#endif
 
 	return bHandled;
 #line 440
@@ -513,13 +523,14 @@ void CBM_MP_GameRules::OnForceWin( void )
 
 int CBM_MP_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint )
 {
+	int nTeam = -1;
 	if ( pEntity && pEntity->ClassMatches( "info_player_deathmatch" ) )
 	{
+		nTeam = 0;
 		bIsSpawnpoint = true;
-		return 0;
 	}
 
-	return -1;
+	return nTeam;
 }
 
 CCopyableUtlVector< SBodygroupOverride > CBM_MP_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
@@ -549,8 +560,7 @@ void CBM_MP_GameRules::State_Transition( EBM_MP_GameRulesStates newState )
 
 void CBM_MP_GameRules::OnFragLimitChanged( void )
 {
-	int n = fraglimit.GetInt();
-	m_nFragLimit = ( n > 0 ) ? n : 0;
+	m_nFragLimit = (std::max)( 0, fraglimit.GetInt() );
 #line 548
 }
 
@@ -569,7 +579,7 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 	{
 		pProperties = FindSpawnSpot( m_SpawnPoints[iTeam], pPlayer );
 	}
-	else if ( iFallbackTeam >= 0 )
+	else if ( iFallbackTeam > -1 )
 	{
 		if ( m_SpawnPoints[iFallbackTeam].Count() > 0 )
 		{
@@ -578,33 +588,33 @@ CBaseEntity *CBM_MP_GameRules::GetPlayerSpawnSpot( CBasePlayer *pPlayer )
 		else
 		{
 			DevMsg( 1, "Could not find spawnpoint for player %s!\n", pPlayer->GetPlayerName() );
+			return NULL;
 		}
 	}
+	else
+	{
+		return NULL;
+	}
 
-	CBaseEntity *pSpawnSpot = NULL;
 	if ( pProperties )
 	{
-		pSpawnSpot = pProperties->m_pSpawnPoint;
-		if ( pSpawnSpot )
+		CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pProperties->m_pSpawnPoint );
+		if ( pSpawn )
 		{
-			CInfoMultiplayerSpawn *pSpawn = dynamic_cast< CInfoMultiplayerSpawn * >( pSpawnSpot );
-			if ( pSpawn )
-			{
-				pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
-				pPlayer->SetAbsVelocity( vec3_origin );
-				pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
-				pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
-				pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
-				pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
+			pPlayer->SetLocalOrigin( pSpawn->GetAbsOrigin() + Vector( 0, 0, 1 ) );
+			pPlayer->SetAbsVelocity( vec3_origin );
+			pPlayer->SetLocalAngles( pSpawn->GetLocalAngles() );
+			pPlayer->m_Local.m_vecPunchAngle = vec3_angle;
+			pPlayer->m_Local.m_vecPunchAngleVel = vec3_angle;
+			pPlayer->SnapEyeAngles( pSpawn->GetLocalAngles() );
 
-				pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
-			}
+			pSpawn->OnPlayerSpawned( ToBlackMesaPlayer( pPlayer ) );
 		}
 
-		pSpawnSpot = pProperties->m_pSpawnPoint;
+		return pProperties->m_pSpawnPoint;
 	}
 
-	return pSpawnSpot;
+	return NULL;
 #line 601
 }
 
@@ -707,7 +717,7 @@ bool CBM_MP_GameRules::FPlayerCanRespawn( CBasePlayer *pPlayer )
 
 void CBM_MP_GameRules::OnFragLimitReached( void )
 {
-	if ( GetCurrentState() != BM_MP_STATE_ROUND || GetState( GetCurrentState() )->IsInIntermission() )
+	if ( GetCurrentState() != BM_MP_STATE_ROUND || IsInIntermission() )
 		return;
 
 	State_Transition( (EBM_MP_GameRulesStates)m_pCurrentState->GetNextState() );
@@ -796,17 +806,20 @@ EBM_MP_GameRulesStates CBM_MP_GameRules::GetCurrentState( void ) const
 
 CBM_GameRulesStateBase *CBM_MP_GameRules::GetState( EBM_MP_GameRulesStates state ) const
 {
+	CBM_GameRulesStateBase *pState = NULL;
 	switch ( state )
 	{
 	case BM_MP_STATE_WARMUP:
-		return const_cast< NetworkVar_m_StateWarmup * >( &m_StateWarmup );
+		pState = const_cast< NetworkVar_m_StateWarmup * >( &m_StateWarmup );
+		break;
 	case BM_MP_STATE_ROUND:
-		return const_cast< NetworkVar_m_StateRound * >( &m_StateRound );
+		pState = const_cast< NetworkVar_m_StateRound * >( &m_StateRound );
+		break;
 	case BM_MP_STATE_INTERMISSION:
-		return const_cast< NetworkVar_m_StateIntermission * >( &m_StateIntermission );
-	default:
-		return NULL;
+		pState = const_cast< NetworkVar_m_StateIntermission * >( &m_StateIntermission );
+		break;
 	}
+	return pState;
 }
 
 float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
@@ -818,10 +831,10 @@ float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 	}
 
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return 0.0f;
+	if ( pState )
+		return pState->GetRemainingTime();
 
-	return pState->GetRemainingTime();
+	return 0.0f;
 }
 
 bool CBM_MP_GameRules::IsInIntermission( void ) const
@@ -836,10 +849,10 @@ bool CBM_MP_GameRules::IsInIntermission( void ) const
 bool CBM_MP_GameRules::IsStartingNewRound( void ) const
 {
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return false;
+	if ( pState )
+		return pState->GetNextState() == BM_MP_STATE_ROUND;
 
-	return pState->GetNextState() == BM_MP_STATE_ROUND;
+	return false;
 }
 
 bool CBM_MP_GameRules::IsGameUnderTimeLimit( void ) const
@@ -995,7 +1008,7 @@ void CBM_MP_GameRules::CreateDefaultTeams( void )
 {
 	DevMsg( 1, "Creating default teams.\n" );
 
-	for ( int i = 0; i < ARRAYSIZE( g_szDefaultDeathmatchTeamNames ); i++ )
+	for ( int i = 0; i < (int)ARRAYSIZE( g_szDefaultDeathmatchTeamNames ); i++ )
 	{
 		CTeam *pTeam = static_cast< CTeam * >( CreateEntityByName( "team_manager" ) );
 		pTeam->Init( g_szDefaultDeathmatchTeamNames[i], GetNumberOfTeams() );
@@ -1103,10 +1116,14 @@ SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &
 
 		if ( validSpawnPoints.Count() > 0 )
 		{
-			if ( !bm_multiplayer_balanced_spawning_enabled.GetBool() )
+			if ( bm_multiplayer_balanced_spawning_enabled.GetBool() )
+			{
+				pBest = validSpawnPoints.ElementAtHead();
+			}
+			else
+			{
 				return validSpawnPoints.Element( RandomInt( 0, validSpawnPoints.Count() ) );
-
-			pBest = validSpawnPoints.ElementAtHead();
+			}
 		}
 	}
 
@@ -1115,10 +1132,9 @@ SSpawnPointProperties *CBM_MP_GameRules::FindSpawnSpot( const SpawnPointList_t &
 	if ( pBest )
 	{
 		pBest->m_flLastUseTime = gpGlobals->curtime;
-		return pBest;
 	}
 
-	return NULL;
+	return pBest;
 #line 1128
 }
 
@@ -1157,15 +1173,15 @@ void CBM_MP_GameRules::ClientDisconnected( edict_t *pClient )
 			if ( nSteamID )
 			{
 				PlayerReconnectionInfo info;
-				info.m_flFrags = pPlayer->FragCount();
 				info.m_flDeaths = pPlayer->DeathCount();
+				info.m_flFrags = pPlayer->FragCount();
 				m_ReconnectionInfo.Insert( nSteamID, info );
 			}
 
 			for ( int i = 1; i < gpGlobals->maxClients; i++ )
 			{
 				CBlackMesaPlayer *pOther = ToBlackMesaPlayer( UTIL_PlayerByIndex( i ) );
-				if ( pOther && pOther != pPlayer && pOther->IsConnected() )
+				if ( pPlayer != pOther && pOther && pOther->IsConnected() )
 				{
 					pOther->RemoveDominationIndex( static_cast< CBlackMesaPlayer * >( pPlayer ) );
 				}
@@ -1216,10 +1232,7 @@ REGISTER_GAMERULES_CLASS( CBM_MP_GameRules );
 
 float CBM_MP_GameRules::CalcMaxSafeFallSpeed( void )
 {
-	if ( bm_multiplayer_fall_protection.GetFloat() > 0.0f )
-		return bm_multiplayer_fall_protection.GetFloat() * PLAYER_MAX_SAFE_FALL_SPEED;
-
-	return 0.0f;
+	return MAX( bm_multiplayer_fall_protection.GetFloat(), 0.0f ) * PLAYER_MAX_SAFE_FALL_SPEED;
 }
 
 bool CBM_MP_GameRules::IsConnectedUserInfoChangeAllowed( CBasePlayer *pPlayer )
@@ -1258,7 +1271,7 @@ END_RECV_TABLE()
 
 void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
 {
-	char *pQuote = strchr( pBuf, '"' );
+	char *pQuote = V_strstr( pBuf, "\"" );
 	if ( !pQuote )
 		return;
 
@@ -1266,13 +1279,14 @@ void CBM_MP_GameRules::ModifySentChat( char *pBuf, int iBufSize )
 	int nRemoved = 0;
 	for ( int i = 0; i < nLength; i++ )
 	{
-		if ( pQuote[i] == ';' )
+		if ( pQuote[i] != ';' )
+		{
+			pQuote[i - nRemoved] = pQuote[i];
+		}
+		else
 		{
 			nRemoved++;
-			continue;
 		}
-
-		pQuote[i - nRemoved] = pQuote[i];
 	}
 
 	pBuf[nLength - nRemoved] = '\0';
@@ -1311,28 +1325,28 @@ float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
 	}
 
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return 0.0f;
+	if ( pState )
+		return pState->GetRemainingTime();
 
-	return pState->GetRemainingTime();
+	return 0.0f;
 }
 
 bool CBM_MP_GameRules::IsInIntermission( void ) const
 {
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return true;
+	if ( pState )
+		return pState->IsInIntermission();
 
-	return pState->IsInIntermission();
+	return true;
 }
 
 bool CBM_MP_GameRules::IsStartingNewRound( void ) const
 {
 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
-	if ( !pState )
-		return false;
+	if ( pState )
+		return pState->GetNextState() == BM_MP_STATE_ROUND;
 
-	return pState->GetNextState() == BM_MP_STATE_ROUND;
+	return false;
 }
 
 bool CBM_MP_GameRules::IsGameUnderTimeLimit( void ) const

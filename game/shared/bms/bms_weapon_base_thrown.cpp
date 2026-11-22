@@ -63,40 +63,34 @@ void CBlackMesaBaseWeaponThrown::ItemPostFrame( void )
 
 void CBlackMesaBaseWeaponThrown::WeaponIdle( void )
 {
-	if ( m_flNextReload < FLT_MAX )
-		return;
-
-	BaseClass::WeaponIdle();
+	if ( m_flNextReload >= FLT_MAX )
+		BaseClass::WeaponIdle();
 }
 
 bool CBlackMesaBaseWeaponThrown::Deploy( void )
 {
-	bool bRet = BaseClass::Deploy();
-	if ( bRet )
+	if ( BaseClass::Deploy() )
 	{
 		m_flNextReload = FLT_MAX;
+		return true;
 	}
 
-	return bRet;
+	return false;
 }
 
 bool CBlackMesaBaseWeaponThrown::Reload( void )
 {
-	bool bRet = HasPrimaryAmmo();
-	if ( bRet )
+	if ( !HasPrimaryAmmo() )
+		return false;
+
+	if ( m_flNextReload <= gpGlobals->curtime )
 	{
-		if ( m_flNextReload <= gpGlobals->curtime )
-		{
-			SendWeaponAnimResetAttack( IsActivityAvailable( ACT_VM_RELOAD ) ? ACT_VM_RELOAD : ACT_VM_DRAW, 0 );
-			m_flNextReload = FLT_MAX;
-		}
-		else
-		{
-			bRet = false;
-		}
+		SendWeaponAnimResetAttack( IsActivityAvailable( ACT_VM_RELOAD ) ? ACT_VM_RELOAD : ACT_VM_DRAW, 0 );
+		m_flNextReload = FLT_MAX;
+		return true;
 	}
 
-	return bRet;
+	return false;
 }
 
 CBlackMesaBaseWeaponThrown::CBlackMesaBaseWeaponThrown()
