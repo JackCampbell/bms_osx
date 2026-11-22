@@ -373,7 +373,12 @@ void CBlackMesaBaseDetonator::Explode( trace_t *pTrace )
 	if ( GetDamage() > 0.0f && m_flDamageRadius > 0.0f )
 	{
 		CTakeDamageInfo info( this, GetThrower(), vec3_origin, GetAbsOrigin(), GetDamage(), GetDamageType(), 0, &vecReported );
+#ifdef _MSC_VER
+		float flDamageRadius = m_flDamageRadius;
+		g_pGameRules->RadiusDamage( info, GetAbsOrigin(), flDamageRadius, CLASS_NONE, NULL );
+#else
 		g_pGameRules->RadiusDamage( info, GetAbsOrigin(), m_flDamageRadius, CLASS_NONE, NULL );
+#endif
 	}
 
 	DispatchExplodeDecal( pTrace );
@@ -420,11 +425,10 @@ C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
 #line 399
 CBaseCombatCharacter *CBlackMesaBaseDetonator::GetThrower( void ) const
 {
-	CBaseEntity *pThrower = m_hThrower.Get();
-	if ( !pThrower )
-		return NULL;
+	if ( m_hThrower.Get() )
+		return m_hThrower.Get()->MyCombatCharacterPointer();
 
-	return pThrower->MyCombatCharacterPointer();
+	return NULL;
 }
 
 void CBlackMesaBaseDetonator::SetThrower( CBaseCombatCharacter *pThrower )
