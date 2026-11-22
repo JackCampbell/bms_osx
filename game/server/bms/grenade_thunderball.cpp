@@ -127,12 +127,11 @@ void CGrenade_Thunderball::Discharge( void )
 		{
 			CBaseEntity *pEnemy = pOwner->GetEnemy();
 			vecDir = ( pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset() ) - GetAbsOrigin();
-			float flDist = VectorNormalize( vecDir );
+			float flDist = vecDir.NormalizeInPlace();
 			if ( flDist <= flRadius )
 			{
 				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
-				if ( tr.m_pEnt == pEnemy )
-					bFoundTarget = true;
+				bFoundTarget = ( tr.m_pEnt == pEnemy );
 			}
 		}
 
@@ -142,12 +141,11 @@ void CGrenade_Thunderball::Discharge( void )
 			{
 				CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 				vecDir = ( pPlayer->GetAbsOrigin() + pPlayer->GetViewOffset() ) - GetAbsOrigin();
-				float flDist = VectorNormalize( vecDir );
+				float flDist = vecDir.NormalizeInPlace();
 				if ( flDist <= flRadius )
 				{
 					UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
-					if ( tr.m_pEnt == pPlayer )
-						bFoundTarget = true;
+					bFoundTarget = ( tr.m_pEnt == pPlayer );
 				}
 			}
 		}
@@ -156,7 +154,7 @@ void CGrenade_Thunderball::Discharge( void )
 	if ( !bFoundTarget )
 	{
 		RandomVectorInUnitSphere( &vecDir );
-		VectorNormalize( vecDir );
+		vecDir.NormalizeInPlace();
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 	}
 
@@ -188,10 +186,9 @@ void CGrenade_Thunderball::Discharge( void )
 		info.SetDamagePosition( tr.endpos );
 		info.SetDamageForce( vecDir * sqrt( flDamage ) );
 
-		IPhysicsObject *pPhysics = pEnt->VPhysicsGetObject();
-		if ( pPhysics )
+		if ( pEnt->VPhysicsGetObject() )
 		{
-			pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
+			pEnt->VPhysicsGetObject()->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
 		}
 
 		pEnt->DispatchTraceAttack( info, vecDir, &tr );
@@ -202,8 +199,7 @@ void CGrenade_Thunderball::Discharge( void )
 void CGrenade_Thunderball::ThunderStormThink( void )
 {
 	float flCurTime = gpGlobals->curtime;
-	float flFullyDischargeTime = m_flFullyDischargeTime;
-	float flCreationTime = m_flCreationTime;
+	float flFrac = ( m_flFullyDischargeTime - flCurTime ) / ( m_flFullyDischargeTime - m_flCreationTime );
 
 	Vector vecDelta = m_vecTargetPosition - GetAbsOrigin();
 	SetAbsVelocity( vecDelta * sk_thunderball_delta_speed_multiplier.GetFloat() );
@@ -212,7 +208,7 @@ void CGrenade_Thunderball::ThunderStormThink( void )
 	{
 		Discharge();
 
-		float flInterval = ( ( flFullyDischargeTime - flCurTime ) / ( flFullyDischargeTime - flCreationTime ) ) * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
+		float flInterval = flFrac * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
 		m_flNextDischargeTime = flCurTime + MAX( flInterval, 0.0625f );
 	}
 

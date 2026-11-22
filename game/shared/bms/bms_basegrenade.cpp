@@ -97,7 +97,7 @@ void CBlackMesaBaseGrenade::VPhysicsUpdate( IPhysicsObject *pPhysics )
 int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
 {
 	CTakeDamageInfo newInfo = info;
-	if ( newInfo.GetDamageType() & DMG_BLAST )
+	if ( info.GetDamageType() & DMG_BLAST )
 	{
 		newInfo.SetDamageForce( newInfo.GetDamageForce() * 0.05f );
 	}

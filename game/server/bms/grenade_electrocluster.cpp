@@ -237,13 +237,13 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileTouch( CBaseEnti
 	if ( pOther == pThrower )
 		return;
 
-	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER | FSOLID_VOLUME_CONTENTS ) )
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER ) || pOther->IsSolidFlagSet( FSOLID_VOLUME_CONTENTS ) )
 		return;
 
 	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE || pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
 		return;
 
-	if ( pThrower && FClassnameIs( pOther, pThrower->GetClassname() ) )
+	if ( pThrower && pOther->ClassMatches( pThrower->GetClassname() ) )
 		return;
 
 	const trace_t *pTrace = &CBaseEntity::GetTouchTrace();
@@ -278,40 +278,33 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileTouch( CBaseEnti
 	if ( m_iElectroClusterProjectileType == ELECTROCLUSTER_CHUNK )
 		return;
 
-	float flOffset = m_flCollisionRadius * 0.5f;
 	Vector vecNormal = pTrace->plane.normal;
-	Vector vecSpawnOrigin = GetAbsOrigin() + vecNormal * flOffset;
+	Vector vecSpawnOrigin = GetAbsOrigin() + vecNormal * m_flCollisionRadius * 0.5f;
 
-	vecVelocity.NormalizeInPlace();
-	Vector vecReflect = vecVelocity - vecNormal * ( 2.0f * DotProduct( vecVelocity, vecNormal ) );
-	Vector vecDir = VectorLerp( vecNormal, vecReflect, m_flClusterImpactReflectedDirectionFactor ).Normalized();
+	Vector vecVelNorm = vecVelocity.Normalized();
+	Vector vecReflect = vecVelNorm - 2.0f * DotProduct( vecVelNorm, vecNormal ) * vecNormal;
+	Vector vecDir = Lerp( m_flClusterImpactReflectedDirectionFactor, vecNormal, vecReflect ).Normalized();
 
-	if ( pThrower )
+	Vector vecFinalDir = vecDir;
+	CBaseEntity *pEnemy = pThrower ? pThrower->GetEnemy() : NULL;
+	if ( pEnemy )
 	{
-		CBaseEntity *pEnemy = pThrower->GetEnemy();
-		if ( pEnemy )
-		{
-			Vector vecToEnemy = ( pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset() ) - GetAbsOrigin();
-			VectorNormalize( vecToEnemy );
-			VectorLerp( vecDir, vecToEnemy, m_flClusterImpactHomingDirectionPostFactor, vecDir );
-			VectorNormalize( vecDir );
-		}
+		Vector vecToEnemy = ( ( pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset() ) - GetAbsOrigin() ).Normalized();
+		vecFinalDir = Lerp( m_flClusterImpactHomingDirectionPostFactor, vecDir, vecToEnemy ).Normalized();
 	}
 
 	for ( int i = 0; i < m_iClusterSize; i++ )
 	{
 		AngularImpulse angImpulse = RandomAngularImpulse( -720.0f, 720.0f );
 
-		Vector vecRandom;
-		vecRandom.Random( -m_flClusterImpactRandomization, m_flClusterImpactRandomization );
-		Vector vecClusterDir = vecDir + vecRandom;
-		VectorNormalize( vecClusterDir );
+		Vector vecClusterDir = ( RandomVector( -m_flClusterImpactRandomization, m_flClusterImpactRandomization ) + vecFinalDir ).Normalized();
 
 		QAngle angClusterAngles;
 		VectorAngles( vecClusterDir, angClusterAngles );
 
-		BMDetenatorID iID = ( m_iElectroClusterProjectileType == ELECTROCLUSTER_PARENT ) ? DETENATOR_ELECTROCLUSTER_INTERMEDIATE : DETENATOR_ELECTROCLUSTER_CHUNK;
-		CBlackMesaBaseDetonator *pCluster = CBlackMesaBaseDetonator::Create( iID, vecSpawnOrigin, angClusterAngles, vecClusterDir, angImpulse, pThrower );
+		CBlackMesaBaseDetonator *pCluster = CBlackMesaBaseDetonator::Create(
+			( m_iElectroClusterProjectileType == ELECTROCLUSTER_PARENT ) ? DETENATOR_ELECTROCLUSTER_INTERMEDIATE : DETENATOR_ELECTROCLUSTER_CHUNK,
+			vecSpawnOrigin, angClusterAngles, vecClusterDir, angImpulse, pThrower );
 		pCluster->SetAbsVelocity( pCluster->GetAbsVelocity() * m_flProjectileForceImpulseScale );
 
 		variant_t value;
