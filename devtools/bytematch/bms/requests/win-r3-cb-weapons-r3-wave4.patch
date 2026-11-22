@@ -1,0 +1,45 @@
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index e2a4d38b9..d09d254fc 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -1269,7 +1269,9 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
+ 	m_bIronSightsSticky = false;
+ 	m_bAutoCrouchJump = false;
+ 
+-	SetViewOffset( VEC_VIEW_SCALED( this ) );
++	float flScale = GetModelScale();
++	const Vector &vecView = VEC_VIEW;
++	SetViewOffset( Vector( vecView.x * flScale, vecView.y * flScale, vecView.z * flScale ) );
+ 
+ 	for ( int i = 0; i < 36; i++ )
+ 	{
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index f37ff0b70..e9648a8d2 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -677,7 +677,7 @@ CBlackMesaBaseWeapon::CBlackMesaBaseWeapon()
+ 	m_bIsLowered = false;
+ #endif
+ #ifdef CLIENT_DLL
+-	m_MuzzleLightColor.SetRawColor( 0 );
++	m_MuzzleLightColor = Color( 0, 0, 0, 0 );
+ 	m_flMuzzleLightIntensity = 0.0f;
+ 	m_nMuzzleLightStyle = 0;
+ 	m_bIsLowered = false;
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index f0afe4d72..57af21860 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -325,7 +325,12 @@ public:
+ 			return;
+ 		}
+ 
++#ifdef CLIENT_DLL
++		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
++		float flCharge = clamp( flChargeTime / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
++#else
+ 		float flCharge = clamp( ( gpGlobals->curtime - m_flChargeStartTime ) / sk_weapon_tau_full_charge_time.GetFloat(), 0.0f, 1.0f );
++#endif
+ 
+ 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+ 		WeaponSound( flCharge < 0.2 ? BURST : SINGLE );
