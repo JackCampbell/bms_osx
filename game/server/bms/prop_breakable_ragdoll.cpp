@@ -33,7 +33,11 @@ static inline void ClampCoordAxis( float &flVal )
 		flVal = -RAGDOLL_COORD_MAX;
 		return;
 	}
+#ifdef _MSC_VER
+	flVal = Clamp( flVal, -RAGDOLL_COORD_MAX, RAGDOLL_COORD_MAX );
+#else
 	flVal = Max( Min( flVal, RAGDOLL_COORD_MAX ), -RAGDOLL_COORD_MAX );
+#endif
 }
 
 static inline Vector ClampRagdollCoord( const Vector &vecIn )
@@ -46,6 +50,7 @@ static inline Vector ClampRagdollCoord( const Vector &vecIn )
 	return vecOut;
 }
 
+#ifndef _MSC_VER
 static inline Vector ClampGibForce( const Vector &vecForce )
 {
 	if ( !vecForce.IsValid() )
@@ -56,6 +61,7 @@ static inline Vector ClampGibForce( const Vector &vecForce )
 }
 
 static inline void ApplyRagdollGibForce( IPhysicsObject *pPhys, const CTakeDamageInfo &info );
+#endif
 
 
 BEGIN_DATADESC( CPropBreakableRagdoll )
@@ -263,11 +269,11 @@ int CPropBreakableRagdoll::BloodColorFromRagdoll( ragdoll_t *pRagdoll )
 		return DONT_BLEED;
 
 	int iMaterial = pRagdoll->list[0].pObject->GetMaterialIndex();
-	if ( iMaterial == physprops->GetSurfaceIndex( "flesh" ) )
+	if ( physprops->GetSurfaceIndex( "flesh" ) == iMaterial )
 		return BLOOD_COLOR_RED;
-	if ( iMaterial == physprops->GetSurfaceIndex( "zombieflesh" ) )
+	if ( physprops->GetSurfaceIndex( "zombieflesh" ) == iMaterial )
 		return BLOOD_COLOR_YELLOW;
-	if ( iMaterial == physprops->GetSurfaceIndex( "alienflesh" ) )
+	if ( physprops->GetSurfaceIndex( "alienflesh" ) == iMaterial )
 		return BLOOD_COLOR_GREEN;
 
 	return DONT_BLEED;
@@ -335,7 +341,28 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 		IPhysicsObject *pPhys = pBreakable->VPhysicsGetObject();
 		if ( pPhys )
 		{
+#ifdef _MSC_VER
+			Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
+
+			Vector vecPos;
+			pPhys->GetPosition( &vecPos, NULL );
+			vecPos = ClampRagdollCoord( vecPos );
+
+			float flDamage = info.GetDamage();
+			Vector vecForce = vecPos - vecDamagePos;
+
+			bool bBlast = ( info.GetDamageType() & DMG_BLAST ) != 0;
+			bool bBuckshot = ( info.GetDamageType() & DMG_BUCKSHOT ) != 0;
+			float flMinForce = RandomFloat( 1024, 2048 );
+			float flScale = bBlast ? 32.0f : 128.0f;
+			float flMultiplier = bBuckshot ? RandomFloat( 2, 4 ) : 1.0f;
+			float flForce = Max( flMinForce, flScale * flDamage * flMultiplier );
+
+			vecForce = ClampVectorLength( vecForce.Normalized() * flForce, 65536.0f );
+			pPhys->ApplyForceOffset( vecForce, vecPos );
+#else
 			ApplyRagdollGibForce( pPhys, info );
+#endif
 		}
 	}
 
@@ -345,6 +372,7 @@ void CPropBreakableRagdoll::RagdollBreakNormal( const CTakeDamageInfo &info, con
 	}
 }
 
+#ifndef _MSC_VER
 static inline void ApplyRagdollGibForce( IPhysicsObject *pPhys, const CTakeDamageInfo &info )
 {
 	Vector vecDamagePos = ClampRagdollCoord( info.GetDamagePosition() );
@@ -368,6 +396,7 @@ static inline void ApplyRagdollGibForce( IPhysicsObject *pPhys, const CTakeDamag
 	vecForce = ClampGibForce( vecForce );
 	pPhys->ApplyForceOffset( vecForce, vecPos );
 }
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
