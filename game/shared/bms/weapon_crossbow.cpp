@@ -288,6 +288,21 @@ Activity CWeapon_Crossbow::GetPrimaryAttackActivity( void )
 
 Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 {
+#ifdef _MSC_VER
+	if ( !g_pGameRules->IsMultiplayer() && m_iClip1 > 0 )
+	{
+#ifdef CLIENT_DLL
+		if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
+			return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#else
+		if ( InIronsights() && !GetBlackMesaPlayer()->m_bIronSightsClassicZoom )
+			return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#endif
+		return ACT_CROSSBOW_BOLT_BACK;
+	}
+
+	return ACT_VM_IDLE;
+#else
 	if ( g_pGameRules->IsMultiplayer() )
 		return ACT_VM_IDLE;
 
@@ -303,22 +318,21 @@ Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 #endif
 
 	return ACT_CROSSBOW_BOLT_BACK;
+#endif
 #line 304
 }
 
 Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
 {
-	if ( m_iClip1 > 0 )
-	{
-		if ( InIronsights() )
-			return ACT_VM_IDLE_TO_IS;
+	if ( m_iClip1 <= 0 )
+		return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
 
-		if ( m_bNeedsToRearm )
-			return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
-		return ACT_VM_IS_TO_IDLE;
-	}
+	if ( InIronsights() )
+		return ACT_VM_IDLE_TO_IS;
 
-	return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
+	if ( m_bNeedsToRearm )
+		return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
+	return ACT_VM_IS_TO_IDLE;
 }
 
 Activity CWeapon_Crossbow::GetDrawActivity( void ) const
