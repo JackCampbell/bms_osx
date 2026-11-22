@@ -1285,7 +1285,7 @@ void C_BaseAnimating::TransferDissolveFrom( C_BaseAnimating *pSource )
 					pDissolve->m_vDissolverOrigin = pDissolveChild->m_vDissolverOrigin;
 					pDissolve->m_nDissolveType = pDissolveChild->m_nDissolveType;
 
-					if ( pDissolve->m_nDissolveType == ENTITY_DISSOLVE_CORE )
+					if ( pDissolve->m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE )
 					{
 						pDissolve->m_nMagnitude = pDissolveChild->m_nMagnitude;
 						pDissolve->m_flFadeOutStart = CORE_DISSOLVE_FADE_START;

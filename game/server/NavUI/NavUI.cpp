@@ -493,6 +493,7 @@ void CNavUIBasePanel::OnTick( void )
 			{
 				SetAlpha( 255 );
 				SetMouseInputEnabled( true );
+				Activate();
 
 				if ( !m_selectionPanel )
 				{
@@ -864,6 +865,9 @@ void GetNavUIEditVectors( Vector *pos, Vector *forward )
 //--------------------------------------------------------------------------------------------------------
 void NavUICommand( void )
 {
+	if ( !CommandLine()->CheckParm( "-tools" ) )
+		return;
+
 	if ( engine->IsDedicatedServer() )
 		return;
 

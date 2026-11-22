@@ -32,6 +32,7 @@
 #include <vgui_controls/Controls.h>
 #include <vgui/IVGui.h>
 #include "hud_closecaption.h"
+#include "steam/isteamugc.h"
 #define CRecipientFilter C_RecipientFilter
 #endif
 
@@ -131,13 +132,11 @@ void Hack_FixEscapeChars( char *str )
 	Q_strncpy( str, osave, len );
 }
 
-#ifndef CLIENT_DLL
 class IWorkshop
 {
 public:
 	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
 };
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -147,8 +146,8 @@ class CSoundEmitterSystem : public CBaseGameSystem
 public:
 	virtual char const *Name() { return "CSoundEmitterSystem"; }
 
-#if !defined( CLIENT_DLL )
 	bool			m_bUnused;
+#if !defined( CLIENT_DLL )
 #line 142
 	bool			m_bLogPrecache;
 	FileHandle_t	m_hPrecacheLogFile;
@@ -222,7 +221,8 @@ public:
 		m_PrecachedScriptSounds.RemoveAll();
 	}
 #else
-	CSoundEmitterSystem( char const *name )
+	CSoundEmitterSystem( char const *name ) :
+		m_bUnused( false )
 	{
 	}
 
@@ -272,7 +272,6 @@ public:
 	// Precache all wave files referenced in wave or rndwave keys
 	virtual void LevelInitPreEntity()
 	{
-#if !defined( CLIENT_DLL )
 		bool bHasWorkshopAddons = false;
 		if ( engine )
 		{
@@ -291,7 +290,6 @@ public:
 			m_bUnused = bHasWorkshopAddons;
 			Flush();
 		}
-#endif
 
 		char mapname[ 256 ];
 #if !defined( CLIENT_DLL )
