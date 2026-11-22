@@ -182,7 +182,7 @@ void CNPC_Lav::UpdateTurret()
 		{
 			SetTargetPosition( GetEnemyLKP() );
 
-			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && Vector( m_angAimDelta.x, m_angAimDelta.y, m_angAimDelta.z ).Length() <= 0.25f )
+			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && m_angAimDelta.Length() <= 0.25f )
 			{
 				if ( FInViewCone( GetEnemyLKP() ) )
 				{
