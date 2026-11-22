@@ -449,7 +449,11 @@ void CNewRenderer::SetupRendererCaps()
 	m_bShadowsEnabled = m_bUnknown40c && ( nr_shadow_active.GetInt() == 666 );
 	m_bUnknown416 = false;
 
-	int nQuality = clamp( nr_lights_quality.GetInt(), 2, 5 );
+	int nQuality = nr_lights_quality.GetInt();
+	if ( nQuality < 2 )
+		nQuality = 2;
+	if ( nQuality > 5 )
+		nQuality = 5;
 	if ( !nr_dev_lights_quality_override.GetBool() )
 	{
 		if ( nQuality == 2 )
@@ -461,15 +465,18 @@ void CNewRenderer::SetupRendererCaps()
 		else
 		{
 			nr_dev_gb_debug_type.SetValue( 4 );
-			if ( nQuality == 3 )
+			switch ( nQuality )
 			{
+			case 3:
 				nr_dev_gb_quality.SetValue( 1 );
 				nr_dev_lb_quality.SetValue( 1 );
-			}
-			else
-			{
+				break;
+			case 4:
+			case 5:
+			default:
 				nr_dev_gb_quality.SetValue( 1 );
 				nr_dev_lb_quality.SetValue( 1 );
+				break;
 			}
 		}
 	}
@@ -481,19 +488,26 @@ void CNewRenderer::SetupRendererCaps()
 	int nLBQuality = nr_dev_lb_quality.GetInt();
 	m_nUnknown420 = MAX( 0, MIN( nLBQuality, 2 ) );
 
-	int nSecondary = 0;
-	m_bUnknown424 = false;
+	int nSecondary;
 	if ( nr_gbuffer_for_secondary_cams_enabled.GetBool() )
 	{
 		m_bUnknown424 = true;
 		nSecondary = nQuality;
+	}
+	else
+	{
+		m_bUnknown424 = false;
+		nSecondary = 0;
 	}
 	if ( nQuality == 2 )
 		nSecondary--;
 	if ( nr_gbuffer_for_secondary_cams_quality.GetInt() >= 0 )
 		nSecondary = nr_gbuffer_for_secondary_cams_quality.GetInt();
 
-	nSecondary = clamp( nSecondary, 2, 5 );
+	if ( nSecondary < 2 )
+		nSecondary = 2;
+	else if ( nSecondary > 5 )
+		nSecondary = 5;
 
 	switch ( nSecondary )
 	{
