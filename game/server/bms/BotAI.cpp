@@ -165,8 +165,11 @@ bool CBotAI::IsCandiateForMeleeAttack( const CKnownEntity *threat ) const
 	to.z = 0.0f;
 	to.NormalizeInPlace();
 
-	Vector2D forward = GetEntity()->BodyDirection2D().AsVector2D();
-	return DotProduct2D( to.AsVector2D(), forward ) > flCone;
+	Vector forward = GetEntity()->BodyDirection2D();
+	if ( flCone >= DotProduct( to, forward ) )
+		return false;
+
+	return true;
 }
 
 void CBotAI::OnSequenceChanged( int nOldSequence, int nNewSequence )
@@ -308,7 +311,14 @@ bool CBotAI::IsImmediateThreat( const CBaseCombatCharacter *subject, const CKnow
 	float threatRange = to.NormalizeInPlace();
 
 	const float nearbyRange = 500.0f;
+#ifdef _MSC_VER
+	if ( threatRange < nearbyRange )
+		return true;
+
+	return false;
+#else
 	return threatRange < nearbyRange;
+#endif
 }
 
 bool CBotAI::IsLineOfFireClear( CBaseEntity *who ) const

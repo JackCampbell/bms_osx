@@ -79,26 +79,26 @@ void CCharacter::DeleteKv()
 
 const char *CCharacter::GetName() const
 {
-	if ( !m_pKv )
-		return "Invalid Player";
+	if ( m_pKv )
+		return m_pKv->GetName();
 
-	return m_pKv->GetName();
+	return "Invalid Player";
 }
 
 const char *CCharacter::GetType() const
 {
-	if ( !m_pKv )
-		return "mp_scientist_hev";
+	if ( m_pKv )
+		return m_pKv->GetString( "character", "mp_scientist_hev" );
 
-	return m_pKv->GetString( "character", "mp_scientist_hev" );
+	return "mp_scientist_hev";
 }
 
 int CCharacter::GetSkin() const
 {
-	if ( !m_pKv )
-		return 0;
+	if ( m_pKv )
+		return m_pKv->GetInt( "skin", 0 );
 
-	return m_pKv->GetInt( "skin", 0 );
+	return 0;
 }
 
 Color CCharacter::GetColor( ECharacterColor eColor ) const

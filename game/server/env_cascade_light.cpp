@@ -393,8 +393,9 @@ void CCascadeLight::InputSetCSMVolume( inputdata_t &inputdata )
 	inputdata.pCaller->SetCollisionBoundsFromModel();
 	Vector vecSize = inputdata.pCaller->CollisionProp()->OBBSize();
 	Vector vecOrigin = inputdata.pCaller->GetAbsOrigin();
-	Vector vecMins = vecOrigin - vecSize * 0.5f;
-	Vector vecMaxs = vecOrigin + vecSize * 0.5f;
+	Vector vecHalfSize = vecSize * 0.5f;
+	Vector vecMins = vecOrigin - vecHalfSize;
+	Vector vecMaxs = vecOrigin + vecHalfSize;
 
 	DevMsg( "CSM Volume Changed>> CallerName: %s  ActivatorName: %s  minBounds %f %f %f\tmaxBounds>> %f %f %f \n", STRING( inputdata.pCaller->GetEntityName() ), STRING( inputdata.pActivator->GetEntityName() ), vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 
@@ -471,8 +472,9 @@ void CCascadeLight::InputSetCSMVolumeViaCSMVolumeEntity( inputdata_t &inputdata 
 	CCSMVolume *pVolume = static_cast< CCSMVolume * >( pEntity );
 	Vector vecSize( pVolume->m_fSizeX, pVolume->m_fSizeY, pVolume->m_fSizeZ );
 	Vector vecOrigin = pVolume->GetAbsOrigin();
-	Vector vecMins = vecOrigin - vecSize * 0.5f;
-	Vector vecMaxs = vecOrigin + vecSize * 0.5f;
+	Vector vecHalfSize = vecSize * 0.5f;
+	Vector vecMins = vecOrigin - vecHalfSize;
+	Vector vecMaxs = vecOrigin + vecHalfSize;
 
 	DevMsg( "CSM Volume Changed via Entity >> CallerName: %s  TargetName: %s  minBounds %f %f %f\tmaxBounds>> %f %f %f \n", STRING( inputdata.pCaller->GetEntityName() ), inputdata.value.String(), vecMins.x, vecMins.y, vecMins.z, vecMaxs.x, vecMaxs.y, vecMaxs.z );
 
