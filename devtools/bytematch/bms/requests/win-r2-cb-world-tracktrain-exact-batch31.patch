@@ -1,0 +1,38 @@
+diff --git a/game/server/bms/func_bm_tracktrain.cpp b/game/server/bms/func_bm_tracktrain.cpp
+index da09cf4ff..5801413eb 100644
+--- a/game/server/bms/func_bm_tracktrain.cpp
++++ b/game/server/bms/func_bm_tracktrain.cpp
+@@ -89,15 +89,13 @@ void CBMS_FuncTrackTrain::InputEmergencyStop( inputdata_t &inputdata )
+ 
+ bool CBMS_FuncTrackTrain::OnControls( CBaseEntity *pControls )
+ {
+-	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) )
+-	{
+-		CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
+-		if ( !pListener || !pListener->OnTramControls( pControls ) )
+-			return BaseClass::OnControls( pControls );
++	if ( m_spawnflags & SF_TRACKTRAIN_NOCONTROL )
++		return false;
++
++	if ( GetTramScreenListener() && GetTramScreenListener()->OnTramControls( pControls ) )
+ 		return true;
+-	}
+ 
+-	return false;
++	return BaseClass::OnControls( pControls );
+ }
+ 
+ void CBMS_FuncTrackTrain::InputEnableControls( inputdata_t &inputdata )
+diff --git a/game/server/bms/func_bm_tracktrain.h b/game/server/bms/func_bm_tracktrain.h
+index 8cd87a81e..be9f38377 100644
+--- a/game/server/bms/func_bm_tracktrain.h
++++ b/game/server/bms/func_bm_tracktrain.h
+@@ -43,6 +43,8 @@ public:
+ 	void InputDisableControls( inputdata_t &inputdata );
+ 	void InputSetVelocityType( inputdata_t &inputdata );
+ 
++	CTramScreenListener *GetTramScreenListener() { return dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() ); }
++
+ 	EHANDLE	m_hTramScreenListener;
+ 
+ private:
