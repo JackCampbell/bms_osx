@@ -499,6 +499,19 @@ public:
 		if ( pPlayer )
 		{
 			bool bCharging = IsCharging();
+#ifdef CLIENT_DLL
+			if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || ( bCharging && GetChargeElapsed() < sk_weapon_tau_min_charge_time.GetFloat() ) )
+			{
+				ChargeUp();
+				return;
+			}
+
+			if ( !( pPlayer->m_nButtons & IN_ATTACK2 ) && bCharging && GetChargeElapsed() > sk_weapon_tau_min_charge_time.GetFloat() )
+			{
+				FireChargedBeam();
+				return;
+			}
+#else
 			if ( ( pPlayer->m_nButtons & IN_ATTACK2 ) || ( bCharging && gpGlobals->curtime - m_flChargeStartTime < sk_weapon_tau_min_charge_time.GetFloat() ) )
 			{
 				ChargeUp();
@@ -510,12 +523,14 @@ public:
 				FireChargedBeam();
 				return;
 			}
+#endif
 		}
 
 		BaseClass::ItemPostFrame();
 	}
 
 #ifdef CLIENT_DLL
+	float			GetChargeElapsed( void ) const { return gpGlobals->curtime - m_flChargeStartTime; }
 	virtual bool	ShouldDrawCrosshair( void ) { return true; }
 	virtual float	GetChargeLevel( void ) const { return m_flChargeLevel; }
 

@@ -79,19 +79,19 @@ void CBotAIAnimationLayer::RecvProxy_Sequence( const CRecvProxyData *pData, void
 	CBotAIAnimationLayer *pLayer = (CBotAIAnimationLayer *)pStruct;
 	if ( pData->m_Value.m_Int != pLayer->m_nSequence )
 	{
-		if ( pData->m_Value.m_Int != 0 )
+		if ( pData->m_Value.m_Int == 0 )
 		{
-			RecvProxy_Int32ToInt32( pData, pStruct, pOut );
-			pLayer->m_bChanged = true;
+			C_AnimationLayer *pAnimLayer = pLayer->m_pOwner->GetAnimOverlay( pLayer->m_iLayer );
+			if ( pLayer->m_nOrder < BOTAI_ANIMLAYER_NO_ORDER && pAnimLayer && pAnimLayer->m_flLayerFadeOuttime == 0.0f )
+			{
+				pAnimLayer->m_flLayerAnimtime = gpGlobals->curtime;
+				pAnimLayer->m_flLayerFadeOuttime = 0.3f;
+			}
 			return;
 		}
 
-		C_AnimationLayer *pAnimLayer = pLayer->m_pOwner->GetAnimOverlay( pLayer->m_iLayer );
-		if ( pLayer->m_nOrder < BOTAI_ANIMLAYER_NO_ORDER && pAnimLayer && pAnimLayer->m_flLayerFadeOuttime == 0.0f )
-		{
-			pAnimLayer->m_flLayerAnimtime = gpGlobals->curtime;
-			pAnimLayer->m_flLayerFadeOuttime = 0.3f;
-		}
+		RecvProxy_Int32ToInt32( pData, pStruct, pOut );
+		pLayer->m_bChanged = true;
 	}
 }
 

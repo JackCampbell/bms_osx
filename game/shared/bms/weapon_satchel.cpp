@@ -233,6 +233,16 @@ bool CWeapon_Satchel::HasAnyAmmo( void )
 
 bool CWeapon_Satchel::Reload( void )
 {
+#ifdef CLIENT_DLL
+	if ( BaseClass::Reload() )
+	{
+		SetViewmodelVisible( 0, true );
+		SetViewmodelVisible( 1, m_bRadio );
+		return true;
+	}
+
+	return false;
+#else
 	bool bReloaded = BaseClass::Reload();
 	if ( bReloaded )
 	{
@@ -241,6 +251,7 @@ bool CWeapon_Satchel::Reload( void )
 	}
 
 	return bReloaded;
+#endif
 }
 
 void CWeapon_Satchel::PrimaryAttack( void )

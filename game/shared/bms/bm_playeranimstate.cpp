@@ -1497,19 +1497,11 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
 	}
-#ifdef CLIENT_DLL
 	else
 	{
 		vecCurrentMoveYaw.y = flYaw;
 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
 	}
-#else
-	else
-	{
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
-		vecCurrentMoveYaw.y = flYaw;
-	}
-#endif
 
 	m_DebugAnimData.m_vecMoveYaw = vecCurrentMoveYaw;
 }

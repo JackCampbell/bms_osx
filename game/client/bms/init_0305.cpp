@@ -124,7 +124,11 @@ CHudMultiplayer::~CHudMultiplayer()
 
 void CHudMultiplayer::Reset()
 {
+#ifdef _MSC_VER
+	Panel::SetPaintBackgroundEnabled( false );
+#else
 	SetPaintBackgroundEnabled( false );
+#endif
 	m_flScoreFraction[0] = m_flScoreFraction[1] = -1.0f;
 }
 
@@ -373,8 +377,8 @@ int CHudMultiplayer::GetDigitStringWide( const wchar_t *pText )
 {
 	int digitWide = surface()->GetCharacterWidth( m_hTimerFont, '0' );
 	int wide = 0;
-	for ( ; *pText; pText++ )
-		wide += iswdigit( *pText ) ? digitWide : surface()->GetCharacterWidth( m_hTimerFont, *pText );
+	for ( const wchar_t *p = pText; *p; p++ )
+		wide += iswdigit( *p ) ? digitWide : surface()->GetCharacterWidth( m_hTimerFont, *p );
 	return wide;
 }
 

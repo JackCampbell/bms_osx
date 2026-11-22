@@ -383,9 +383,7 @@ bool ProxyUIEngineClient::IsDirectory( const char *pFileName, const char *pPathI
 float ProxyUIEngineClient::GetConsoleVariableAsFloat( const char *pName )
 {
 	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
-	if ( !pVar )
-		return 0.0f;
-	return pVar->GetFloat();
+	return pVar ? pVar->GetFloat() : 0.0f;
 }
 
 int ProxyUIEngineClient::GetConsoleVariableAsInt( const char *pName )
@@ -434,9 +432,7 @@ void ProxyUIEngineClient::SetConsoleVariableAsVector( const char *pName, const P
 bool ProxyUIEngineClient::GetConsoleVariableAsBoolean( const char *pName )
 {
 	ConVar *pVar = BMSGameUI()->GetCvar()->FindVar( pName );
-	if ( !pVar )
-		return false;
-	return pVar->GetBool();
+	return pVar ? pVar->GetBool() : false;
 }
 
 ProxyUIVector3D ProxyUIEngineClient::GetConsoleVariableAsVector( const char *pName )
@@ -669,12 +665,22 @@ void ProxyUI_OnConnectToServer( uint32 unIP, int nConnectionPort, int nQueryPort
 	s_CurrentServer.m_unIP = DWordSwap( unIP );
 	s_CurrentServer.m_usConnectionPort = nConnectionPort;
 	s_CurrentServer.m_usQueryPort = nQueryPort;
+#ifdef _MSC_VER
+	ISteamMatchmaking *pMatchmaking = steamapicontext ? steamapicontext->SteamMatchmaking() : NULL;
+	if ( pMatchmaking )
+	{
+		int64 tNow = _time64( NULL );
+		pMatchmaking->AddFavoriteGame( GetSteamAppID(),
+			s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, tNow );
+	}
+#else
 	if ( steamapicontext )
 	{
 		if ( steamapicontext->SteamMatchmaking() )
 			steamapicontext->SteamMatchmaking()->AddFavoriteGame( GetSteamAppID(),
 				s_CurrentServer.m_unIP, s_CurrentServer.m_usConnectionPort, s_CurrentServer.m_usQueryPort, k_unFavoriteFlagHistory, time( NULL ) );
 	}
+#endif
 	s_bServerHistoryChanged = true;
 }
 
@@ -1788,7 +1794,11 @@ static NOINLINE void SetServerFavorite( const char *pszAddress, int nQueryPort, 
 		else
 		{
 			uint16 usQueryPort = ( nQueryPort > 0 && nQueryPort <= 65535 ) ? nQueryPort : usPort;
+#ifdef _MSC_VER
+			int64 tNow = _time64( NULL );
+#else
 			int64 tNow = time( NULL );
+#endif
 			pMatchmaking->AddFavoriteGame( GetSteamAppID(), unIP, usPort, usQueryPort, k_unFavoriteFlagFavorite, tNow );
 			s_bServerHistoryChanged = true;
 		}

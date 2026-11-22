@@ -92,5 +92,9 @@ int CBM_GameRulesStateBase::GetNextState( void ) const
 
 float CBM_GameRulesStateBase::GetRemainingTime( void ) const
 {
+#ifdef CLIENT_DLL
+	return MAX( 0.0f, m_flStateDoneTime - gpGlobals->curtime );
+#else
 	return MAX( m_flStateDoneTime - gpGlobals->curtime, 0.0f );
+#endif
 }
