@@ -63,8 +63,9 @@ void CBlackMesaHeatMap::FrameUpdatePostEntityThink()
 	{
 		for ( int i = 0; i < m_DeathInfo.Count(); i++ )
 		{
-			Vector vecStart = m_DeathInfo[i].vecPos;
-			Vector vecEnd = m_DeathInfo[i].vecPos + Vector( 0, 0, 50.0f );
+			const Vector &vecPos = m_DeathInfo[i].vecPos;
+			Vector vecStart = vecPos;
+			Vector vecEnd = vecPos + Vector( 0, 0, 50.0f );
 			NDebugOverlay::Line( vecStart, vecEnd, 255, 0, 255, false, 1.0f );
 		}
 	}

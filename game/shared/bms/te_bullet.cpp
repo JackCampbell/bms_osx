@@ -215,27 +215,33 @@ ConVar cl_impacteffects_limit_general( "cl_impacteffects_limit_general", "10", 0
 ConVar cl_impacteffects_limit_exit( "cl_impacteffects_limit_exit", "3", 0, "Limits the number of exit impact effects per frame" );
 ConVar cl_impacteffects_limit_water( "cl_impacteffects_limit_water", "2", 0, "Limits the number of water impact effects per frame" );
 
-static float s_flLastImpactTime;
-static float s_flLastExitImpactTime;
-static int s_nImpacts;
-static int s_nExitImpacts;
+static float s_flLastImpactTime[3];
+static int s_nImpacts[3];
+static ConVar *s_pImpactLimit[3] =
+{
+	&cl_impacteffects_limit_general,
+	&cl_impacteffects_limit_exit,
+	&cl_impacteffects_limit_water,
+};
 
 // Counts impact effects started within 0.07 seconds of each other against the limit cvar
-FORCEINLINE bool ImpactEffectsUnderLimit( float &flLastTime, int &nCount, const ConVar &limit )
+static bool ImpactEffectsUnderLimit( int iType )
 {
-	int n;
-	if ( fabs( gpGlobals->curtime - flLastTime ) > 0.07 )
+	if ( fabs( gpGlobals->curtime - s_flLastImpactTime[iType] ) > 0.07 )
 	{
-		flLastTime = gpGlobals->curtime;
-		n = 1;
+		s_flLastImpactTime[iType] = gpGlobals->curtime;
+		s_nImpacts[iType] = 0;
 	}
-	else
-	{
-		n = nCount + 1;
-	}
-	nCount = n;
 
-	return n <= limit.GetInt();
+	int n = ++s_nImpacts[iType];
+	return n <= s_pImpactLimit[iType]->GetInt();
+}
+
+static bool IsFriendlyTeam( int iTeamA, int iTeamB )
+{
+	return iTeamA == iTeamB &&
+		( iTeamA >= FIRST_GAME_TEAM && iTeamA <= FIRST_GAME_TEAM + 1 ) &&
+		( iTeamB >= FIRST_GAME_TEAM && iTeamB <= FIRST_GAME_TEAM + 1 );
 }
 
 class CGroupedSound
@@ -336,43 +342,40 @@ void WeaponBulletImpactEffects( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	if ( !info.bSingleShot && !path.bFirstHit )
 		return;
 
-	if ( !ImpactEffectsUnderLimit( s_flLastImpactTime, s_nImpacts, cl_impacteffects_limit_general ) )
+	if ( !ImpactEffectsUnderLimit( 0 ) )
 		return;
 
 	trace_t &tr = path.tr.trace;
 
+	bool bValidSurface = ( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) ) == 0;
 	// Don't decal nodraw surfaces, except windows
-	if ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) )
-		return;
-
-	if ( tr.surface.flags & ( SURF_SKY | SURF_HINT | SURF_SKIP ) )
+	if ( ( ( tr.surface.flags & SURF_NODRAW ) && !( tr.contents & CONTENTS_WINDOW ) ) || !bValidSurface )
 		return;
 
 	if ( path.bHitWater && path.bInWater == info.bStartInWater &&
-		 DotProduct( tr.endpos, path.waterPlane.normal ) < path.waterPlane.dist )
+		 DotProduct( tr.endpos, path.waterPlane.normal ) - path.waterPlane.dist < 0.0f )
 	{
 		path.bInWater = !path.bInWater;
 	}
 
-	if ( !path.bInWater )
-	{
-		C_BaseEntity *pEntity = tr.m_pEnt;
-		if ( !friendlyfire.GetBool() && pEntity )
-		{
-			int iTeam = info.pShooter->GetTeamNumber();
-			if ( iTeam == pEntity->GetTeamNumber() && ( iTeam == FIRST_GAME_TEAM || iTeam == FIRST_GAME_TEAM + 1 ) )
-				return;
-		}
-
-		UTIL_ImpactTrace( &tr, info.pBullet->m_flDamage, info.iDamageType );
-	}
-	else
+	if ( path.bInWater )
 	{
 		CEffectData data;
 		data.m_vStart = tr.startpos;
 		data.m_vOrigin = tr.endpos;
 		data.m_nDamageType = info.iDamageType;
 		DispatchEffect( "RagdollImpact", data );
+	}
+	else
+	{
+		C_BaseEntity *pEntity = tr.m_pEnt;
+		if ( !friendlyfire.GetBool() && pEntity )
+		{
+			if ( IsFriendlyTeam( pEntity->GetTeamNumber(), info.pShooter->GetTeamNumber() ) )
+				return;
+		}
+
+		UTIL_ImpactTrace( &tr, info.pBullet->m_flDamage, info.iDamageType );
 	}
 }
 
@@ -621,11 +624,15 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 
 	if ( path.tr.trace.m_pEnt && path.tr.trace.m_pEnt->IsPlayer() )
 	{
+#ifdef CLIENT_DLL
+		if ( IsFriendlyTeam( info.pShooter->GetTeamNumber(), path.tr.trace.m_pEnt->GetTeamNumber() ) )
+#else
 		int iHitTeam = path.tr.trace.m_pEnt->GetTeamNumber();
 		int iShooterTeam = info.pShooter->GetTeamNumber();
 		if ( iShooterTeam == iHitTeam &&
 			 ( iShooterTeam >= FIRST_GAME_TEAM && iShooterTeam <= FIRST_GAME_TEAM + 1 ) &&
 			 ( iHitTeam >= FIRST_GAME_TEAM && iHitTeam <= FIRST_GAME_TEAM + 1 ) )
+#endif
 		{
 			if ( ( !path.bFirstHit && !BulletFFThroughWalls.GetBool() ) || path.bHitCharacter )
 			{
@@ -824,7 +831,7 @@ static bool HandleBulletImpact( WeaponBulletInfo_t &info, WeaponBulletPath_t &pa
 	}
 
 #ifdef CLIENT_DLL
-	if ( ImpactEffectsUnderLimit( s_flLastExitImpactTime, s_nExitImpacts, cl_impacteffects_limit_exit ) )
+	if ( ImpactEffectsUnderLimit( 1 ) )
 	{
 		// bullet did penetrate object, exit Decal
 		trExit.startpos = trExit.endpos;

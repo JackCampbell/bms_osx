@@ -1252,6 +1252,26 @@ int CBaseEntity::PreviousRagdollSeparationAttemptTick() const
 
 bool CBaseEntity::IncrementRagdollSeparationAttemptCount()
 {
+#ifdef CLIENT_DLL
+	if ( m_nPreviousRagdollSeparationAttemptTick != gpGlobals->tickcount )
+	{
+		m_nRagdollSeparationAttemptCount++;
+
+		if ( gpGlobals->tickcount - m_nPreviousRagdollSeparationAttemptTick <= 1 )
+		{
+			m_nRagdollSeparationConsecutiveAttemptCount++;
+		}
+		else
+		{
+			m_nRagdollSeparationConsecutiveAttemptCount = 0;
+		}
+
+		m_nPreviousRagdollSeparationAttemptTick = gpGlobals->tickcount;
+		return true;
+	}
+
+	return false;
+#else
 	if ( m_nPreviousRagdollSeparationAttemptTick == gpGlobals->tickcount )
 		return false;
 
@@ -1268,6 +1288,7 @@ bool CBaseEntity::IncrementRagdollSeparationAttemptCount()
 
 	m_nPreviousRagdollSeparationAttemptTick = gpGlobals->tickcount;
 	return true;
+#endif
 }
 
 void CBaseEntity::ClearRagdollSeparationAttemptCount()
@@ -1339,11 +1360,13 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 		}
 	}
 	m_pPhysicsObject = pPhysics;
+#ifndef CLIENT_DLL
 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
 	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
 	{
 		AddSolidFlags( FSOLID_NOT_MOVEABLE );
 	}
+#endif
 	if ( bNew )
 	{
 		CollisionRulesChanged();

@@ -170,11 +170,11 @@ void CPropBreakableRagdoll::BloodPoolThink( void )
 
 	if ( UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
 	{
+		QAngle angles;
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
 
 		if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )
 		{
-			QAngle angles;
 			VectorAngles( tr.plane.normal, angles );
 			Vector vecOrigin = tr.endpos;
 
@@ -265,16 +265,16 @@ bool CPropBreakableRagdoll::ContainsHitGroup( CBaseAnimating *pAnimating, int iH
 //-----------------------------------------------------------------------------
 int CPropBreakableRagdoll::BloodColorFromRagdoll( ragdoll_t *pRagdoll )
 {
-	if ( !pRagdoll || !pRagdoll->listCount || !pRagdoll->list[0].pObject )
-		return DONT_BLEED;
-
-	int iMaterial = pRagdoll->list[0].pObject->GetMaterialIndex();
-	if ( physprops->GetSurfaceIndex( "flesh" ) == iMaterial )
-		return BLOOD_COLOR_RED;
-	if ( physprops->GetSurfaceIndex( "zombieflesh" ) == iMaterial )
-		return BLOOD_COLOR_YELLOW;
-	if ( physprops->GetSurfaceIndex( "alienflesh" ) == iMaterial )
-		return BLOOD_COLOR_GREEN;
+	if ( pRagdoll && pRagdoll->listCount && pRagdoll->list[0].pObject )
+	{
+		int iMaterial = pRagdoll->list[0].pObject->GetMaterialIndex();
+		if ( physprops->GetSurfaceIndex( "flesh" ) == iMaterial )
+			return BLOOD_COLOR_RED;
+		if ( physprops->GetSurfaceIndex( "zombieflesh" ) == iMaterial )
+			return BLOOD_COLOR_YELLOW;
+		if ( physprops->GetSurfaceIndex( "alienflesh" ) == iMaterial )
+			return BLOOD_COLOR_GREEN;
+	}
 
 	return DONT_BLEED;
 }

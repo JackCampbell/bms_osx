@@ -2810,6 +2810,23 @@ bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 {
 	VPROF( __FUNCTION__ );
 
+#ifdef _MSC_VER
+	bool bVisible = FVisibleTrace( pEntity, pEntity->EyePosition(), traceMask, ppBlocker );
+
+	Vector vecMins = pEntity->GetCollideable()->OBBMins() * 0.9375f + pEntity->GetCollideable()->GetCollisionOrigin();
+	Vector vecMaxs = pEntity->GetCollideable()->OBBMaxs() * 0.9375f + pEntity->GetCollideable()->GetCollisionOrigin();
+	for ( int i = 0; i < 2; i++ )
+	{
+		if ( bVisible )
+			break;
+
+		Vector vecTarget;
+		vecTarget.x = RandomFloat( vecMins.x, vecMaxs.x );
+		vecTarget.y = RandomFloat( vecMins.y, vecMaxs.y );
+		vecTarget.z = RandomFloat( vecMins.z, vecMaxs.z );
+		bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
+	}
+#else
 	Vector vecTarget = pEntity->EyePosition();
 	bool bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 
@@ -2820,6 +2837,7 @@ bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 		vecTarget = Vector( RandomFloat( vecMins.x, vecMaxs.x ), RandomFloat( vecMins.y, vecMaxs.y ), RandomFloat( vecMins.z, vecMaxs.z ) );
 		bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 	}
+#endif
 
 	return bVisible;
 #line 2850

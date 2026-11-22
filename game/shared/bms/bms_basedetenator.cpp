@@ -249,26 +249,12 @@ void CBlackMesaBaseDetonator::CalculateTrackVelocity( const Vector &vecDir, Vect
 
 	float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 320.0f : m_flTrackMaxSpeed;
 
-	float flSpeed = MAX( gpGlobals->curtime - m_flCreationTime, 0.0f ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
+	float flSpeed = MAX( 0.0f, gpGlobals->curtime - m_flCreationTime ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
 	flSpeed = clamp( flSpeed, 0.0f, flMaxSpeed );
 
-	Vector vecTargetDir;
-	VectorCopy( vecDir.IsValid() ? vecDir : vecCurDir, vecTargetDir );
-
-	Vector vecDelta = vecTargetDir - vecCurDir;
-	if ( vecTargetDir.IsZero( 0.01f ) )
-	{
-		vecDelta.Init();
-	}
-	else
-	{
-		vecDelta *= m_flTrackDrag;
-	}
-
-	Vector vecNewDir = vecCurDir + vecDelta;
-	vecNewDir.NormalizeInPlace();
-
-	vecVelocity = vecNewDir * flSpeed;
+	Vector vecTargetDir = vecDir.IsValid() ? vecDir : vecCurDir;
+	float flDrag = vecTargetDir.IsZero( 0.01f ) ? 0.0f : m_flTrackDrag;
+	vecVelocity = Lerp( flDrag, vecCurDir, vecTargetDir ).Normalized() * flSpeed;
 }
 
 void CBlackMesaBaseDetonator::Detonate( void )

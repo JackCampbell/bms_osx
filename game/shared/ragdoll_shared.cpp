@@ -632,6 +632,15 @@ struct ragdollsolveorder_t
 	int depth;
 };
 
+static int GetRagdollElementDepth( const ragdoll_t &ragdoll, int index )
+{
+	const ragdollelement_t &element = ragdoll.list[index];
+	int parentIndex = element.parentIndex;
+	if ( element.pConstraint && parentIndex >= 0 && parentIndex < ragdoll.listCount )
+		return GetRagdollElementDepth( ragdoll, parentIndex ) + 1;
+	return 1;
+}
+
 void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 {
 	if ( !ragdoll.pGroup->IsInErrorState() )
@@ -644,22 +653,16 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 
 	// order the elements so every parent is solved before its children
 	ragdollsolveorder_t order[RAGDOLL_MAX_ELEMENTS];
-	int i;
-	for ( i = 0; i < ragdoll.listCount; i++ )
+	for ( int i = 0; i < ragdoll.listCount; i++ )
 	{
 		order[i].index = i;
-		int depth = 1;
-		for ( int j = i; ragdoll.list[j].pConstraint && ragdoll.list[j].parentIndex >= 0 && ragdoll.list[j].parentIndex < ragdoll.listCount; j = ragdoll.list[j].parentIndex )
-		{
-			depth++;
-		}
-		order[i].depth = depth;
+		order[i].depth = GetRagdollElementDepth( ragdoll, i );
 	}
 
 	Vector corrections[RAGDOLL_MAX_ELEMENTS];
 	memset( corrections, 0, sizeof( corrections ) );
 
-	V_qsort_s( order, i, sizeof( order[0] ), []( void *, const void *a, const void *b ) -> int
+	V_qsort_s( order, ragdoll.listCount, sizeof( order[0] ), []( void *, const void *a, const void *b ) -> int
 	{
 		const ragdollsolveorder_t *pA = (const ragdollsolveorder_t *)a;
 		const ragdollsolveorder_t *pB = (const ragdollsolveorder_t *)b;
@@ -675,29 +678,31 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 		int depth = order[k].depth;
 		const ragdollelement_t &element = ragdoll.list[index];
 		int parentIndex = element.parentIndex;
-		if ( !element.pConstraint || parentIndex < 0 || parentIndex >= ragdoll.listCount || !element.pObject || !ragdoll.list[parentIndex].pObject )
+		if ( !element.pConstraint || parentIndex < 0 || parentIndex >= ragdoll.listCount )
+			continue;
+
+		const ragdollelement_t &parent = ragdoll.list[parentIndex];
+		if ( !element.pObject || !parent.pObject )
 			continue;
 
 		Vector start, parentPos, target;
 		element.pObject->GetPosition( &start, NULL );
-		ragdoll.list[parentIndex].pObject->GetPosition( &parentPos, NULL );
-		ragdoll.list[parentIndex].pObject->LocalToWorld( &target, element.originParentSpace );
+		parent.pObject->GetPosition( &parentPos, NULL );
+		parent.pObject->LocalToWorld( &target, element.originParentSpace );
 
 		Vector dir = target - parentPos;
-		float flLength = VectorNormalize( dir );
-		parentPos -= dir;
+		float flLength = dir.NormalizeInPlace();
 		target += dir;
+		parentPos -= dir;
 
-		Ray_t ray;
 		trace_t tr;
-		ray.Init( parentPos, target );
-		UTIL_TraceRay( ray, MASK_SOLID, pEntity, COLLISION_GROUP_NONE, &tr );
+		UTIL_TraceLine( parentPos, target, MASK_SOLID_BRUSHONLY, pEntity, COLLISION_GROUP_NONE, &tr );
 
 		bool bHit = tr.fraction < 1.0f;
 		Vector vecNormal = bHit ? tr.plane.normal : vec3_origin;
 		if ( !vecNormal.IsZero( 1.0f / 128.0f ) && vecNormal.IsValid() )
 		{
-			VectorNormalize( vecNormal );
+			vecNormal.NormalizeInPlace();
 		}
 
 		target = parentPos + dir * flLength * tr.fraction;
@@ -706,37 +711,52 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 		if ( ( target - start ).LengthSqr() > flMaxDistSqr || bHit )
 		{
 			Vector newPos = target;
-			Vector velocity;
-			ragdoll.list[parentIndex].pObject->GetVelocityAtPoint( target, &velocity );
-			float flMassRatio = element.pObject->GetMass() / Max( ragdoll.list[parentIndex].pObject->GetMass(), 1.0f / 16384.0f );
-			flMassRatio = Max( Min( flMassRatio, 1.0f ), 1.0f / 128.0f );
-			velocity *= flMassRatio;
+#ifdef CLIENT_DLL
+			Vector parentVel;
+			parent.pObject->GetVelocityAtPoint( target, &parentVel );
+			float flMassRatio = element.pObject->GetMass() / Max( 1.0f / 16384.0f, parent.pObject->GetMass() );
+			flMassRatio = Min( 1.0f, Max( 1.0f / 128.0f, flMassRatio ) );
+			Vector newVelocity = parentVel * flMassRatio;
 
 			if ( bHit )
 			{
-				float flDirScale = RandomFloat( 1.0f, 2.0f );
-				float flNormalScale = RandomFloat( 1.0f, 2.0f );
-				corrections[index] = ( vecNormal * flNormalScale - dir * flDirScale ) * ( flLength / depth );
-
-				if ( r_debug_ragdoll_separation_solver.GetBool() )
-				{
-					NDebugOverlay::Sphere( start, 1.0f, 255, 0, 127, true, 2.0f );
-					NDebugOverlay::Sphere( newPos, 1.0f, 0, 255, 127, true, 2.0f );
-					NDebugOverlay::Line( start, newPos, 255, 255, 127, true, 2.0f );
-				}
+				dir *= RandomFloat( 1.0f, 2.0f );
+				Vector vCorr = ( vecNormal * RandomFloat( 1.0f, 2.0f ) - dir ) * flLength;
+				vCorr /= depth;
+				corrections[index] = vCorr;
 			}
-			else if ( r_debug_ragdoll_separation_solver.GetBool() )
+#else
+			Vector velocity;
+			parent.pObject->GetVelocityAtPoint( target, &velocity );
+			float flRawParentMass = parent.pObject->GetMass();
+			float flParentMass = ( flRawParentMass < 1.0f / 16384.0f ) ? ( 1.0f / 16384.0f ) : flRawParentMass;
+			float flMassRatio = element.pObject->GetMass() / flParentMass;
+			if ( flMassRatio < 1.0f / 128.0f )
+				flMassRatio = 1.0f / 128.0f;
+			else if ( flMassRatio > 1.0f )
+				flMassRatio = 1.0f;
+			Vector newVelocity = velocity * flMassRatio;
+
+			if ( bHit )
 			{
-				NDebugOverlay::Sphere( start, 1.0f, 255, 0, 0, true, 0.5f );
-				NDebugOverlay::Sphere( newPos, 1.0f, 0, 255, 0, true, 0.5f );
-				NDebugOverlay::Line( start, newPos, 255, 255, 0, true, 0.5f );
+				dir *= RandomFloat( 1.0f, 2.0f );
+				vecNormal *= RandomFloat( 1.0f, 2.0f );
+				corrections[index] = ( vecNormal - dir ) * flLength / depth;
+			}
+#endif
+
+			if ( r_debug_ragdoll_separation_solver.GetBool() )
+			{
+				NDebugOverlay::Sphere( start, 1.0f, 255, 0, bHit ? 127 : 0, true, bHit ? 2.0f : 0.5f );
+				NDebugOverlay::Sphere( newPos, 1.0f, 0, 255, bHit ? 127 : 0, true, bHit ? 2.0f : 0.5f );
+				NDebugOverlay::Line( start, newPos, 255, 255, bHit ? 127 : 0, true, bHit ? 2.0f : 0.5f );
 			}
 
 			matrix3x4_t xform;
 			element.pObject->GetPositionMatrix( &xform );
 			MatrixSetColumn( newPos, 3, xform );
 			element.pObject->SetPositionMatrix( xform, true );
-			element.pObject->SetVelocity( &velocity, &vec3_origin );
+			element.pObject->SetVelocity( &newVelocity, &vec3_origin );
 			bFixed = true;
 #line 678
 		}
@@ -762,9 +782,16 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 			int depth = order[k].depth;
 			Vector velocity;
 			AngularImpulse angVel;
+#ifdef CLIENT_DLL
+			const ragdollelement_t &element = ragdoll.list[index];
+			element.pObject->GetVelocity( &velocity, &angVel );
+			velocity += corrections[index] * depth;
+			element.pObject->SetVelocity( &velocity, &angVel );
+#else
 			ragdoll.list[index].pObject->GetVelocity( &velocity, &angVel );
 			velocity += corrections[index] * depth;
 			ragdoll.list[index].pObject->SetVelocity( &velocity, &angVel );
+#endif
 		}
 		return;
 	}
@@ -773,7 +800,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 #line 704
 }
 
-#ifdef CLIENT_DLL
+#if defined( CLIENT_DLL ) && 0 // BMS uses CBlackMesaRagdollManager in bms_ragdoll_manager.cpp
 //-----------------------------------------------------------------------------
 // LRU
 //-----------------------------------------------------------------------------
