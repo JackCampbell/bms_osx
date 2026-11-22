@@ -1029,18 +1029,17 @@ inline void COM_FixSlashes( char *pname )
  */
 bool CNavMesh::TestFilesWritable( void ) const
 {
-	bool bWritable = m_isWritable;
-	if ( !bWritable )
+	if ( !m_isWritable )
 	{
 		const char *filename = GetFilename();
 		COM_FixSlashes( const_cast<char *>(filename) );
 
 		char dumpFilename[ MAX_PATH ];
 		int len = V_strlen( filename );
-		if ( len <= 4 )
+		if ( len < 5 )
 		{
 			Warning( "Couldn't test if nav file was writable, file name too short!" );
-			return bWritable;
+			return false;
 		}
 
 		V_strcpy( dumpFilename, filename );
@@ -1048,8 +1047,7 @@ bool CNavMesh::TestFilesWritable( void ) const
 
 		if ( filesystem->FileExists( filename ) )
 		{
-			bWritable = filesystem->IsFileWritable( filename );
-			if ( !bWritable )
+			if ( !filesystem->IsFileWritable( filename ) )
 			{
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
@@ -1057,14 +1055,13 @@ bool CNavMesh::TestFilesWritable( void ) const
 				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
-				return bWritable;
+				return false;
 			}
 		}
 
 		if ( filesystem->FileExists( dumpFilename ) )
 		{
-			bWritable = filesystem->IsFileWritable( dumpFilename );
-			if ( !bWritable )
+			if ( !filesystem->IsFileWritable( dumpFilename ) )
 			{
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
@@ -1072,15 +1069,14 @@ bool CNavMesh::TestFilesWritable( void ) const
 				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
-				return bWritable;
+				return false;
 			}
 		}
 
-		bWritable = true;
 		m_isWritable = true;
 	}
 
-	return bWritable;
+	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------

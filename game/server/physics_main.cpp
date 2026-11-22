@@ -858,7 +858,7 @@ void CPhysicsPushedEntities::GenerateBlockingEntityListAddBox( const Vector &vec
 //-----------------------------------------------------------------------------
 void CPhysicsPushedEntities::SetupAllInHierarchy( CBaseEntity *pRoot )
 {
-	if (!pRoot || pRoot->CollisionProp()->GetPartitionHandle() == PARTITION_INVALID_HANDLE)
+	if (!pRoot || !pRoot->CollisionProp() || pRoot->CollisionProp()->GetPartitionHandle() == PARTITION_INVALID_HANDLE)
 		return;
 
 	VPROF("CPhysicsPushedEntities::SetupAllInHierarchy");
@@ -876,7 +876,7 @@ void CPhysicsPushedEntities::SetupAllInHierarchy( CBaseEntity *pRoot )
 	{
 		for ( CBaseEntity *pChild = pEntity->FirstMoveChild(); pChild != NULL; pChild = pChild->NextMovePeer() )
 		{
-			if ( pChild->CollisionProp()->GetPartitionHandle() == PARTITION_INVALID_HANDLE )
+			if ( !pChild->CollisionProp() || pChild->CollisionProp()->GetPartitionHandle() == PARTITION_INVALID_HANDLE )
 				continue;
 			i = m_rgPusher.AddToTail();
 			m_rgPusher[i].m_pEntity = pChild;

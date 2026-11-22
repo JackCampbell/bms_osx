@@ -1612,6 +1612,10 @@ int CBaseEntity::VPhysicsTakeDamage( const CTakeDamageInfo &info )
 	{
 		Vector force = info.GetDamageForce();
 		Vector offset = info.GetDamagePosition();
+#ifdef _MSC_VER
+		if ( force.IsZero() )
+			return 1;
+#endif
 
 		// If you hit this assert, you've called TakeDamage with a damage type that requires a physics damage
 		// force & position without specifying one or both of them. Decide whether your damage that's causing 
@@ -6779,13 +6783,13 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	const char *szResponse = result.GetResponsePtr();
 	switch ( result.GetType() )
 	{
-	case RESPONSE_SPEAK:
-		EmitSound( szResponse );
-		break;
-
 	case RESPONSE_NONE:
 		Warning( "env_speaker %s failed to find response to criteria.\n", STRING( GetEntityName() ) );
 #line 6666
+		break;
+
+	case RESPONSE_SPEAK:
+		EmitSound( szResponse );
 		break;
 
 	case RESPONSE_SENTENCE:

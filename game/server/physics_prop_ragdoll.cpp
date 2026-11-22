@@ -1054,7 +1054,7 @@ void CRagdollProp::VPhysicsUpdate( IPhysicsObject *pPhysics )
 				RagdollSolveSeparation( m_ragdoll, this );
 
 				int nAttempts = GetRagdollSeparationConsecutiveAttemptCount();
-				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
+				if ( nAttempts >= 16 && ( nAttempts % 4 ) == 0 )
 				{
 					Vector vecStart = GetAbsOrigin();
 					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );
@@ -1381,32 +1381,8 @@ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char 
 
 CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, const CTakeDamageInfo &info, int collisionGroup, bool bUseLRURetirement )
 {
-	const Vector &vecForce = info.GetDamageForce();
-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
-
-	bool bValid = vecForce.IsValid();
-	Vector vecClampedForce;
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
-	{
-		vecClampedForce = vec3_origin;
-	}
-	else
-	{
-		float flLength = vecForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecClampedForce = vec3_origin;
-		}
-		else
-		{
-			vecClampedForce = vecForce;
-			VectorNormalize( vecClampedForce );
-			vecClampedForce *= MIN( flLength, flMaxForce );
-		}
-	}
-
 	CTakeDamageInfo newinfo = info;
-	newinfo.SetDamageForce( vecClampedForce );
+	newinfo.SetDamageForce( ClampVectorLength( newinfo.GetDamageForce(), RandomFloat( 1024.0f, 2048.0f ) ) );
 
 	if ( newinfo.GetDamageType() & DMG_CRUSH )
 #line 1298
