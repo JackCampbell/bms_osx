@@ -632,7 +632,7 @@ struct ragdollsolveorder_t
 	int depth;
 };
 
-static int GetRagdollElementDepth( ragdoll_t &ragdoll, int index )
+static int GetRagdollElementDepth( const ragdoll_t &ragdoll, int index )
 {
 	const ragdollelement_t &element = ragdoll.list[index];
 	int parentIndex = element.parentIndex;
@@ -711,6 +711,21 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 		if ( ( target - start ).LengthSqr() > flMaxDistSqr || bHit )
 		{
 			Vector newPos = target;
+#ifdef CLIENT_DLL
+			Vector parentVel;
+			parent.pObject->GetVelocityAtPoint( target, &parentVel );
+			float flMassRatio = element.pObject->GetMass() / Max( 1.0f / 16384.0f, parent.pObject->GetMass() );
+			flMassRatio = Min( 1.0f, Max( 1.0f / 128.0f, flMassRatio ) );
+			Vector newVelocity = parentVel * flMassRatio;
+
+			if ( bHit )
+			{
+				dir *= RandomFloat( 1.0f, 2.0f );
+				Vector vCorr = ( vecNormal * RandomFloat( 1.0f, 2.0f ) - dir ) * flLength;
+				vCorr /= depth;
+				corrections[index] = vCorr;
+			}
+#else
 			Vector velocity;
 			parent.pObject->GetVelocityAtPoint( target, &velocity );
 			float flRawParentMass = parent.pObject->GetMass();
@@ -728,6 +743,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 				vecNormal *= RandomFloat( 1.0f, 2.0f );
 				corrections[index] = ( vecNormal - dir ) * flLength / depth;
 			}
+#endif
 
 			if ( r_debug_ragdoll_separation_solver.GetBool() )
 			{
@@ -766,9 +782,16 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 			int depth = order[k].depth;
 			Vector velocity;
 			AngularImpulse angVel;
+#ifdef CLIENT_DLL
+			const ragdollelement_t &element = ragdoll.list[index];
+			element.pObject->GetVelocity( &velocity, &angVel );
+			velocity += corrections[index] * depth;
+			element.pObject->SetVelocity( &velocity, &angVel );
+#else
 			ragdoll.list[index].pObject->GetVelocity( &velocity, &angVel );
 			velocity += corrections[index] * depth;
 			ragdoll.list[index].pObject->SetVelocity( &velocity, &angVel );
+#endif
 		}
 		return;
 	}
@@ -777,7 +800,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 #line 704
 }
 
-#ifdef CLIENT_DLL
+#if defined( CLIENT_DLL ) && 0 // BMS uses CBlackMesaRagdollManager in bms_ragdoll_manager.cpp
 //-----------------------------------------------------------------------------
 // LRU
 //-----------------------------------------------------------------------------
