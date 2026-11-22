@@ -995,7 +995,8 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayerAnimState::HandleDucking( Activity &idealActivity )
 {
-	if ( GetBasePlayer()->GetFlags() & FL_DUCKING )
+	bool bDucking = ( GetBasePlayer()->GetFlags() & FL_DUCKING ) != 0;
+	if ( bDucking )
 	{
 		if ( GetOuterXYSpeed() > MOVING_MINIMUM_SPEED )
 		{
