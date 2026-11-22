@@ -37,16 +37,3 @@ index 53b48eac7..572753683 100644
  				m_SoundQueue.Insert( event->GetInt( "soundid" ) );
  		}
  }
-diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
-index 3a66ff72f..0589f665b 100644
---- a/game/shared/bms/bms_player_shared.cpp
-+++ b/game/shared/bms/bms_player_shared.cpp
-@@ -1089,7 +1089,7 @@ public:
- 		if ( pPlayer && !pPlayer->IsDormant() )
- 		{
- 			int iEvent = m_iEvent;
--			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
-+			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_GRENADE || iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY ) )
- 				return;
- 
- 			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
