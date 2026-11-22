@@ -406,8 +406,14 @@ int CNPC_AlienGrunt::MeleeAttack1Conditions( float flDot, float flDist )
 
 	if ( GetEnemy() )
 	{
+#ifdef _MSC_VER
+		CBaseEntity *pEnemy = GetEnemy();
+		const Vector &vecMine = WorldSpaceCenter();
+		const Vector &vecEnemy = pEnemy->WorldSpaceCenter();
+#else
 		const Vector &vecMine = WorldSpaceCenter();
 		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
+#endif
 		if ( fabs( vecEnemy.z - vecMine.z ) > 80.0f )
 			return COND_NONE;
 	}

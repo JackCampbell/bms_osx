@@ -722,8 +722,7 @@ void CNPC_Gargantua::InputFindTriggers( inputdata_t &inputdata )
 
 	if ( m_hTriggerPush )
 	{
-		variant_t emptyVariant;
-		m_hTriggerPush->AcceptInput( "SetGargantua", this, this, emptyVariant, 0 );
+		m_hTriggerPush->AcceptInput( "SetGargantua", this, this, variant_t(), 0 );
 	}
 }
 

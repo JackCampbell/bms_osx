@@ -858,10 +858,15 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::SpeakSentence( int sentenceType )
 {
-	if ( sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE || sentenceType == COLLEAGUE_SENTENCE_GRENADE_FRIEND )
+	switch ( sentenceType )
 	{
-		CFmtStrN<128> modifiers( "grenadeowner:%s", sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE ? "foe" : "friend" );
-		SpeakIfAllowed( TLK_DANGER, modifiers );
+	case COLLEAGUE_SENTENCE_GRENADE_FOE:
+	case COLLEAGUE_SENTENCE_GRENADE_FRIEND:
+		{
+			CFmtStrN<128> modifiers( "grenadeowner:%s", sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE ? "foe" : "friend" );
+			SpeakIfAllowed( TLK_DANGER, modifiers );
+		}
+		break;
 	}
 }
 

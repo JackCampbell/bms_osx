@@ -330,14 +330,15 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
 //-----------------------------------------------------------------------------
 int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 {
-	if ( info.GetAttacker() && dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() ) )
+	if ( dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() ) )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
 	int nEnergy = newInfo.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM );
+	float flDmg = newInfo.GetDamage();
 	if ( nEnergy )
 	{
-		newInfo.ScaleDamage( sk_xontroller_take_damage_energy_scale.GetFloat() );
+		newInfo.SetDamage( sk_xontroller_take_damage_energy_scale.GetFloat() * flDmg );
 	}
 
 	float flCurTime = gpGlobals->curtime;
@@ -346,10 +347,18 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 		m_flAccumulatedDamage = 0.0f;
 	}
 
-	float flPrevious = !HasCondition( COND_HEAVY_DAMAGE ) ? m_flAccumulatedDamage : 0.0f;
-	float flScale = !nEnergy ? 1.0f : 0.703125f;
+	if ( HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		m_flAccumulatedDamage = 0.0f;
+	}
+
+	float flScale = 1.0f;
+	if ( nEnergy )
+	{
+		flScale = 0.703125f;
+	}
 	m_flLastTakeDamageTime = flCurTime;
-	m_flAccumulatedDamage = flPrevious + flScale * newInfo.GetDamage();
+	m_flAccumulatedDamage += flScale * newInfo.GetDamage();
 
 	return BaseClass::OnTakeDamage( newInfo );
 }
@@ -1436,16 +1445,16 @@ void CNPC_Xontroller::HandleAnimEvent( animevent_t *pEvent )
 bool CNPC_Xontroller::MindControlSelectPawnsByName( const string_t &strName, CUtlVector< CHandle<CNPC_Xort> > &pawns, CBaseEntity *pActivator, CBaseEntity *pCaller )
 {
 	pawns.RemoveAll();
-	if ( strName == NULL_STRING )
-		return false;
-
-	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
+	if ( strName != NULL_STRING )
 	{
-		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
-		if ( pPawn )
+		CBaseEntity *pEntity = NULL;
+		while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
 		{
-			pawns.AddToTail( pPawn );
+			CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
+			if ( pPawn )
+			{
+				pawns.AddToTail( pPawn );
+			}
 		}
 	}
 
@@ -1469,15 +1478,15 @@ void CNPC_Xontroller::InputMindControlRelease( inputdata_t &inputdata )
 bool CNPC_Xontroller::TelekinesisSelectObjectsByName( const string_t &strName, CUtlVector<EHANDLE> &objects, CBaseEntity *pActivator, CBaseEntity *pCaller )
 {
 	objects.RemoveAll();
-	if ( strName == NULL_STRING )
-		return false;
-
-	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
+	if ( strName != NULL_STRING )
 	{
-		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
+		CBaseEntity *pEntity = NULL;
+		while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
 		{
-			objects.AddToTail( pEntity );
+			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
+			{
+				objects.AddToTail( pEntity );
+			}
 		}
 	}
 

@@ -21,7 +21,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef _MSC_VER
+const char *XENTREE_MODEL = "models/props_xen/foliage/hacker_tree.mdl";
+#else
 #define XENTREE_MODEL	"models/props_xen/foliage/hacker_tree.mdl"
+#endif
 
 extern ConVar sk_weapon_tau_beam_charged_dmg;
 
@@ -190,7 +194,11 @@ void CNPCXenTree::Spawn( void )
 
 	BaseClass::Spawn();
 
+#ifdef _MSC_VER
+	BaseClass::SetModel( XENTREE_MODEL );
+#else
 	SetModel( XENTREE_MODEL );
+#endif
 
 	CapabilitiesClear();
 	ClearAllSchedules();
@@ -199,7 +207,11 @@ void CNPCXenTree::Spawn( void )
 	SetHealth( sk_xen_tree_hp.GetFloat() );
 	m_takedamage = DAMAGE_NO;
 
+#ifdef _MSC_VER
+	BaseClass::NPCInit();
+#else
 	NPCInit();
+#endif
 
 	SetHullSizeNormal();
 	SetSize( Vector( -32, -32, -128 ), Vector( 32, 32, 128 ) );
@@ -212,11 +224,19 @@ void CNPCXenTree::Spawn( void )
 	SetBloodColor( BLOOD_COLOR_YELLOW );
 	SetEffects( EF_NOSHADOW );
 
+#ifdef _MSC_VER
+	BaseClass::SetActivity( GetIDLEActivity() );
+#else
 	SetActivity( GetIDLEActivity() );
+#endif
 
-	m_flNextAttack = gpGlobals->curtime;
+	SetNextAttack( gpGlobals->curtime );
 	m_flWakeTime = 0;
+#ifdef _MSC_VER
+	BaseClass::ClearCondition( COND_HACKTREE_RETRACT_STATE );
+#else
 	ClearCondition( COND_HACKTREE_RETRACT_STATE );
+#endif
 	m_iRetractState = HACKTREE_STATE_IDLE;
 }
 
@@ -352,6 +372,21 @@ int CNPCXenTree::SelectSchedule( void )
 	if ( m_iRetractState == HACKTREE_STATE_COMING_OUT )
 		return SCHED_HACKTREE_RETRACT_TO_IDLE;
 
+#ifdef _MSC_VER
+	if ( BaseClass::HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		return SCHED_HACKTREE_ATTACK;
+
+	m_flAttackYaw = 0;
+
+	if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) || BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		if ( !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
+			return SCHED_HACKTREE_FLINCH;
+	}
+
+	if ( BaseClass::GetEnemy() )
+		return SCHED_HACKTREE_ANNOYED;
+#else
 	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 		return SCHED_HACKTREE_ATTACK;
 
@@ -365,6 +400,7 @@ int CNPCXenTree::SelectSchedule( void )
 
 	if ( GetEnemy() )
 		return SCHED_HACKTREE_ANNOYED;
+#endif
 
 	return SCHED_HACKTREE_IDLE;
 }
@@ -510,6 +546,28 @@ void CNPCXenTree::HandleAnimEvent( animevent_t *pEvent )
 	if ( m_NPCState == NPC_STATE_DEAD )
 		return;
 
+#ifdef _MSC_VER
+	CBaseEntity *pEnemy = BaseClass::GetEnemy();
+	if ( pEnemy )
+	{
+		if ( nEvent == AE_HACKER_MELEE )
+		{
+			SetNextAttack( gpGlobals->curtime + sk_xen_tree_attack_delay.GetFloat() );
+
+			if ( ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Length() < sk_xen_tree_attack_rad.GetFloat() )
+			{
+				pEnemy->TakeDamage( CTakeDamageInfo( this, this, sk_xen_tree_damage.GetFloat(), DMG_CRUSH ) );
+			}
+			return;
+		}
+
+		BaseClass::HandleAnimEvent( pEvent );
+	}
+	else
+	{
+		Warning( "CNPCXenTree Attacking Invalid Enemy??" );
+	}
+#else
 	CBaseEntity *pEnemy = GetEnemy();
 	if ( !pEnemy )
 	{
@@ -530,6 +588,7 @@ void CNPCXenTree::HandleAnimEvent( animevent_t *pEvent )
 	}
 
 	BaseClass::HandleAnimEvent( pEvent );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -544,11 +603,7 @@ int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( info.GetDamageType() == DMG_BLAST )
-	{
-		Break( this );
-	}
-	else if ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 )
+	if ( info.GetDamageType() == DMG_BLAST || ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 ) )
 	{
 		Break( this );
 	}
@@ -558,8 +613,7 @@ void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
 		SetSchedule( SCHED_HACKTREE_IDLE_TO_RETRACT );
 	}
 
-	CBaseEntity *pInflictor = info.GetInflictor();
-	if ( pInflictor && FStrEq( pInflictor->GetClassname(), "weapon_gluon" ) )
+	if ( info.GetInflictor() && FStrEq( info.GetInflictor()->GetClassname(), "weapon_gluon" ) )
 	{
 		m_bGib = true;
 		BaseClass::Event_Killed( info );

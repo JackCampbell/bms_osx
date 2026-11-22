@@ -171,6 +171,30 @@ void CNPCPuffballFungus::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
 
+#ifdef _MSC_VER
+	BaseClass::ClearCondition( COND_PUFFBALL_ATTACK );
+	BaseClass::ClearCondition( COND_PUFFBALL_ALERT );
+
+	CBaseEntity *pList[33];
+	V_memset( pList, 0, sizeof( pList ) );
+	int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fOuterRadius, FL_CLIENT );
+	if ( nCount > 0 )
+	{
+		BaseClass::SetCondition( COND_PUFFBALL_ALERT );
+	}
+
+	if ( gpGlobals->curtime > m_flNextAttack )
+	{
+		float flRadiusSqr = m_fInnerRadius * m_fInnerRadius + 1e-5f;
+		for ( int i = 0; i < nCount; i++ )
+		{
+			if ( pList[i]->WorldSpaceCenter().DistToSqr( BaseClass::WorldSpaceCenter() ) < flRadiusSqr )
+			{
+				BaseClass::SetCondition( COND_PUFFBALL_ATTACK );
+			}
+		}
+	}
+#else
 	ClearCondition( COND_PUFFBALL_ATTACK );
 	ClearCondition( COND_PUFFBALL_ALERT );
 
@@ -192,14 +216,28 @@ void CNPCPuffballFungus::GatherConditions( void )
 			}
 		}
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
 int CNPCPuffballFungus::SelectSchedule( void )
 {
-	if ( m_iPuffState > PUFFBALL_STATE_ALIVE )
+	if ( m_iPuffState >= PUFFBALL_STATE_DYING )
 		return SCHED_PUFFBALL_EXPLODE;
 
+#ifdef _MSC_VER
+	if ( BaseClass::HasCondition( COND_PUFFBALL_ATTACK ) )
+		return SCHED_PUFFBALL_ATTACK;
+
+	if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) || BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		if ( !IsCurSchedule( SCHED_PUFFBALL_FLINCH ) )
+			return SCHED_PUFFBALL_FLINCH;
+	}
+
+	if ( BaseClass::HasCondition( COND_PUFFBALL_ALERT ) )
+		return SCHED_PUFFBALL_ANNOYED;
+#else
 	if ( HasCondition( COND_PUFFBALL_ATTACK ) )
 		return SCHED_PUFFBALL_ATTACK;
 
@@ -211,6 +249,7 @@ int CNPCPuffballFungus::SelectSchedule( void )
 
 	if ( HasCondition( COND_PUFFBALL_ALERT ) )
 		return SCHED_PUFFBALL_ANNOYED;
+#endif
 
 	return SCHED_PUFFBALL_IDLE;
 }
@@ -257,7 +296,7 @@ void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_PUFFBALL_ATTACK )
 	{
-		m_flNextAttack = gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat();
+		SetNextAttack( gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat() );
 		DamagePlayersInRadius();
 	}
 	else

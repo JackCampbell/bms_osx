@@ -315,7 +315,11 @@ void CNPC_XenTurret::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
 
+#ifdef _MSC_VER
+	BaseClass::ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#else
 	ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#endif
 
 	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 	if ( !pPlayer )
@@ -326,13 +330,21 @@ void CNPC_XenTurret::GatherConditions( void )
 	int nZone = XENTURRET_ZONE_OUT_OF_RANGE;
 	if ( flDist < m_fRangeOuter )
 	{
+#ifdef _MSC_VER
+		nZone = ( flDist < m_fRangeInner ) ? XENTURRET_ZONE_INNER : XENTURRET_ZONE_OUTER;
+#else
 		nZone = ( flDist >= m_fRangeInner ) ? XENTURRET_ZONE_OUTER : XENTURRET_ZONE_INNER;
+#endif
 	}
 
-	if ( m_nPlayerZone != nZone )
+	if ( nZone != m_nPlayerZone )
 	{
 		m_nPlayerZone = nZone;
+#ifdef _MSC_VER
+		BaseClass::SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#else
 		SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#endif
 	}
 }
 
@@ -347,32 +359,33 @@ int CNPC_XenTurret::SelectSchedule( void )
 
 	m_hBeam->TurnOn();
 
-	if ( !IsAlive() )
-		return BaseClass::SelectSchedule();
-
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if ( !pPlayer || m_iHealth < 1 )
+	if ( m_lifeState == LIFE_ALIVE )
 	{
-		CBaseEntity::Think();
-		return SCHED_XENTURRET_IDLE;
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( !pPlayer || m_iHealth <= 0 )
+		{
+			CBaseEntity::Think();
+			return SCHED_XENTURRET_IDLE;
+		}
+
+		float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
+		if ( flDist > m_fRangeOuter )
+		{
+			if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) && BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+				return SCHED_XENTURRET_ALERT;
+
+			return SCHED_XENTURRET_IDLE;
+		}
+
+		if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
+		{
+			return !BaseClass::HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_ALERT : SCHED_XENTURRET_CHARGE_AND_FIRE;
+		}
+
+		return SCHED_XENTURRET_ALERT;
 	}
 
-	float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
-	if ( flDist > m_fRangeOuter )
-	{
-		if ( HasCondition( COND_LIGHT_DAMAGE ) && HasCondition( COND_HEAVY_DAMAGE ) )
-			return SCHED_XENTURRET_ALERT;
-
-		return SCHED_XENTURRET_IDLE;
-	}
-
-	if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
-	{
-		if ( HasCondition( COND_SEE_PLAYER ) )
-			return SCHED_XENTURRET_CHARGE_AND_FIRE;
-	}
-
-	return SCHED_XENTURRET_ALERT;
+	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------
