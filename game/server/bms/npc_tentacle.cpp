@@ -107,17 +107,19 @@ int CNPC_Tentacle::SelectSchedule( void )
 	if ( HasCondition( COND_HEAR_PLAYER ) || HasCondition( COND_HEAR_DANGER ) || HasCondition( COND_HEAR_COMBAT ) || HasCondition( COND_HEAR_WORLD ) )
 		return SCHED_TENTACLE_REACT_TO_SOUND;
 
-	if ( gpGlobals->maxClients > 1 )
-		return SCHED_TENTACLE_IDLE;
+	if ( gpGlobals->maxClients <= 1 )
+	{
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( pPlayer )
+		{
+			if ( pPlayer->GetAbsOrigin().AsVector2D().DistTo( GetAbsOrigin().AsVector2D() ) > 600.0f )
+				return SCHED_TENTACLE_IDLE;
 
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if ( !pPlayer )
-		return SCHED_TENTACLE_IDLE;
+			return SCHED_TENTACLE_ATTACK_RANDOM;
+		}
+	}
 
-	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
-		return SCHED_TENTACLE_IDLE;
-
-	return SCHED_TENTACLE_ATTACK_RANDOM;
+	return SCHED_TENTACLE_IDLE;
 }
 
 bool CNPC_Tentacle::CreateVPhysics( void )
@@ -175,6 +177,15 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 		if ( !GetAttachment( "Tip", vecTip ) )
 			return;
 
+#ifdef _MSC_VER
+		const Vector &vecOrigin = GetAbsOrigin();
+		Vector vecDir( vecOrigin.x - vecTip.x, vecOrigin.y - vecTip.y, 0.0f );
+		VectorNormalize( vecDir );
+
+		Vector vecPos = vecTip;
+		vecPos.z += 16.0f;
+		vecPos += vecDir * 32.0f;
+#else
 		Vector vecDir = GetAbsOrigin() - vecTip;
 		vecDir.z = 0;
 		VectorNormalize( vecDir );
@@ -183,6 +194,7 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 		vecPos.z = vecTip.z + 16.0f;
 		vecPos.x = vecTip.x + vecDir.x * 32.0f;
 		vecPos.y = vecTip.y + vecDir.y * 32.0f;
+#endif
 
 		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
 
