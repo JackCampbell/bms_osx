@@ -1,0 +1,322 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index 10b6ce10f..ddbc5890c 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -818,10 +818,10 @@ float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
+ 	}
+ 
+ 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+-	if ( !pState )
+-		return 0.0f;
++	if ( pState )
++		return pState->GetRemainingTime();
+ 
+-	return pState->GetRemainingTime();
++	return 0.0f;
+ }
+ 
+ bool CBM_MP_GameRules::IsInIntermission( void ) const
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 2f8cf2bf2..56eca0fc4 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -125,7 +125,7 @@ bool CBlackMesaBaseWeapon::ShouldResetLower( void ) const
+ 
+ bool CBlackMesaBaseWeapon::CanLower( void )
+ {
+-	return !ShouldResetLower();
++	return ShouldResetLower() ? false : true;
+ }
+ 
+ void CBlackMesaBaseWeapon::PrimaryAttack( void )
+@@ -177,7 +177,7 @@ void CBlackMesaBaseWeapon::SecondaryAttackNPC( void )
+ 
+ bool CBlackMesaBaseWeapon::IsPredicted( void ) const
+ {
+-	return g_pGameRules ? g_pGameRules->IsMultiplayer() : false;
++	return g_pGameRules && g_pGameRules->IsMultiplayer();
+ }
+ 
+ Activity CBlackMesaBaseWeapon::GetDrawActivity( void ) const
+@@ -564,7 +564,7 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
+ 
+ bool CBlackMesaBaseWeapon::Ready( void )
+ {
+-#if defined( CLIENT_DLL ) && defined( _MSC_VER )
++#ifdef _MSC_VER
+ 	if ( m_bIsLowered )
+ 		return ToggleLowered();
+ 
+@@ -1083,19 +1083,20 @@ bool CBlackMesaBaseWeapon::Reload( void )
+ 
+ 	return false;
+ #else
+-	bool bRet = BaseClass::Reload();
+-	if ( !bRet )
+-		return bRet;
+-
+-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+-	if ( pPlayer )
++	if ( BaseClass::Reload() )
+ 	{
+-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+-	}
++		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++		if ( pPlayer )
++		{
++			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
++		}
+ 
+-	WeaponSound( RELOAD );
++		WeaponSound( RELOAD );
+ 
+-	return bRet;
++		return true;
++	}
++
++	return false;
+ #endif
+ }
+ 
+diff --git a/game/shared/bms/weapon_hivehand.cpp b/game/shared/bms/weapon_hivehand.cpp
+index 22a013a89..5563a1ede 100644
+--- a/game/shared/bms/weapon_hivehand.cpp
++++ b/game/shared/bms/weapon_hivehand.cpp
+@@ -125,14 +125,14 @@ public:
+ 
+ 	virtual bool	Deploy( void )
+ 	{
+-		bool bRet = BaseClass::Deploy();
+-		if ( bRet )
++		if ( BaseClass::Deploy() )
+ 		{
+ 			WeaponSound( SPECIAL1 );
+ 			SetThink( NULL );
++			return true;
+ 		}
+ 
+-		return bRet;
++		return false;
+ 	}
+ 
+ 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
+@@ -189,20 +189,20 @@ public:
+ 			CBasePlayer *pPlayer = ToBasePlayer( GetOwnerEntity() );
+ 			if ( pPlayer )
+ 			{
+-				if ( GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() ) > pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
++				int nMaxCarry = GetAmmoDef()->MaxCarry( GetPrimaryAmmoType() );
++				if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) >= nMaxCarry )
+ 				{
+-					if ( m_flRegenAmmoTimer >= gpGlobals->curtime )
+-						return;
++					SetThink( NULL );
++					return;
++				}
++
++				if ( m_flRegenAmmoTimer >= gpGlobals->curtime )
++					return;
+ 
+ #ifndef CLIENT_DLL
+-					pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
++				pPlayer->GiveAmmo( 1, GetPrimaryAmmoType(), true );
+ #endif
+-					m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
+-				}
+-				else
+-				{
+-					SetThink( NULL );
+-				}
++				m_flRegenAmmoTimer = gpGlobals->curtime + sk_weapon_hivehand_plr_regen_tick.GetFloat();
+ 			}
+ 		}
+ 	}
+diff --git a/game/shared/bms/weapon_satchel.cpp b/game/shared/bms/weapon_satchel.cpp
+index c843e0ed4..b6e6211b6 100644
+--- a/game/shared/bms/weapon_satchel.cpp
++++ b/game/shared/bms/weapon_satchel.cpp
+@@ -161,7 +161,7 @@ const char *CWeapon_Satchel::GetViewModel( int viewmodelindex ) const
+ 
+ int CWeapon_Satchel::GetWeaponFlags( void ) const
+ {
+-	return BaseClass::GetWeaponFlags() | m_bRadio;
++	return BaseClass::GetWeaponFlags() | ( m_bRadio ? ITEM_FLAG_SELECTONEMPTY : 0 );
+ }
+ 
+ void CWeapon_Satchel::Precache( void )
+@@ -225,22 +225,19 @@ void CWeapon_Satchel::OnRestore( void )
+ 
+ bool CWeapon_Satchel::HasAnyAmmo( void )
+ {
+-	if ( m_bRadio )
+-		return true;
+-
+-	return BaseClass::HasAnyAmmo();
++	return m_bRadio || BaseClass::HasAnyAmmo();
+ }
+ 
+ bool CWeapon_Satchel::Reload( void )
+ {
+-	bool bReloaded = BaseClass::Reload();
+-	if ( bReloaded )
++	if ( BaseClass::Reload() )
+ 	{
+ 		SetViewmodelVisible( 0, true );
+ 		SetViewmodelVisible( 1, m_bRadio );
++		return true;
+ 	}
+ 
+-	return bReloaded;
++	return false;
+ }
+ 
+ void CWeapon_Satchel::PrimaryAttack( void )
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index 38178d4f8..35d05b5e6 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -89,15 +89,16 @@ public:
+ 		if ( !pPlayer )
+ 			return false;
+ 
+-		if ( !pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+-			return false;
++		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
++		{
++			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
++			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
++			m_iClip1 += 1;
++			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
++			return true;
++		}
+ 
+-		pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+-		SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+-		int iClip = m_iClip1 + 1;
+-		m_iClip1.GetForModify() = iClip;
+-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+-		return true;
++		return false;
+ 	}
+ #endif
+ 
+@@ -312,74 +313,75 @@ public:
+ 		if ( !pPlayer )
+ 			return;
+ 
+-		if ( !m_bInReload )
++		if ( m_bInReload )
+ 		{
+-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+-				return;
+-
+-			if ( pPlayer->m_nButtons )
+-				ResetFidgetTime();
+-
+-			if ( m_nButtons & IN_WEAPON1 )
++			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
++			if ( nAttack && m_iClip1 != 0 )
+ 			{
+-				Pump();
++				m_nButtons |= nAttack;
++				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
++				{
++					SetNextPrimaryAttack( gpGlobals->curtime, false );
++					m_bInReload = false;
++					return;
++				}
++				FinishReload();
+ 				return;
+ 			}
++		}
+ 
+-			m_nButtons |= pPlayer->m_nButtons;
++		if ( m_flNextPrimaryAttack > gpGlobals->curtime )
++			return;
+ 
+-			if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 <= 0 )
++		if ( m_bInReload )
++		{
++			if ( !Reload() )
+ 			{
+-				StartReload();
+-				return;
++				FinishReload();
+ 			}
++			return;
++		}
+ 
+-			if ( !( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
+-			{
+-				WeaponIdle();
+-				return;
+-			}
++		if ( pPlayer->m_nButtons )
++			ResetFidgetTime();
++
++		if ( m_nButtons & IN_WEAPON1 )
++		{
++			Pump();
++			return;
++		}
++
++		m_nButtons |= pPlayer->m_nButtons;
+ 
++		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
++		{
++			StartReload();
++			return;
++		}
++
++		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
++		{
+ 			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+-			if ( m_nButtons & IN_ATTACK2 )
+-				pfnAttack = ( m_iClip1 != 1 ) ? &CWeapon_Shotgun::SecondaryAttack : &CWeapon_Shotgun::PrimaryAttack;
++			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
++				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
+ 
+ 			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+ 
+-			if ( m_iClip1 <= 0 )
++			if ( m_iClip1 < 1 )
+ 			{
+ 				StartReload();
+ 				return;
+ 			}
+ 
+-			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
+-				( this->*pfnAttack )();
+-			else
++			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+ 				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+-			return;
+-		}
+-
+-		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+-		if ( nAttack && m_iClip1 != 0 )
+-		{
+-			m_nButtons |= nAttack;
+-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+-			{
+-				SetNextPrimaryAttack( gpGlobals->curtime, false );
+-				m_bInReload = false;
+-				return;
+-			}
++			else
++				( this->*pfnAttack )();
+ 		}
+ 		else
+ 		{
+-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+-				return;
+-
+-			if ( Reload() )
+-				return;
++			WeaponIdle();
+ 		}
+-
+-		FinishReload();
+ 	}
+ #endif
+ 

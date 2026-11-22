@@ -1,0 +1,77 @@
+diff --git a/game/server/baseflex.cpp b/game/server/baseflex.cpp
+index e351986f2..ad1886a67 100644
+--- a/game/server/baseflex.cpp
++++ b/game/server/baseflex.cpp
+@@ -1833,11 +1833,11 @@ bool CBaseFlex::ProcessGestureSceneEvent( CSceneEventInfo *info, CChoreoScene *s
+ 			float flDelta = GetAnimTimeInterval() * 2.0f;
+ 			if (IsMoving())
+ 			{
+-				info->m_flWeight = MAX( info->m_flWeight - flDelta, 0.0f );
++				info->m_flWeight = MAX( info->m_flWeight - flDelta, 0.0 );
+ 			}
+ 			else
+ 			{
+-				info->m_flWeight = MIN( info->m_flWeight + flDelta, 1.0f );
++				info->m_flWeight = MIN( info->m_flWeight + flDelta, 1.0 );
+ 			}
+ 		}
+ #line 1842
+diff --git a/game/server/func_breakablesurf.cpp b/game/server/func_breakablesurf.cpp
+index 6a086679e..710d14cdc 100644
+--- a/game/server/func_breakablesurf.cpp
++++ b/game/server/func_breakablesurf.cpp
+@@ -567,8 +567,7 @@ void CBreakableSurface::TraceAttack( const CTakeDamageInfo &info, const Vector &
+ 						// Shatter the strip and start counting again
+ 						else if (nHCount > 0)
+ 						{
+-							Vector vBreakPos = m_vCorner + 
+-													(width*vWidthDir*m_flPanelWidth) + 
++							Vector vBreakPos = (width*vWidthDir*m_flPanelWidth) + m_vCorner + 
+ 													((height-nHCount)*vHeightDir*m_flPanelHeight);
+ 
+ 							CreateShards(vBreakPos, vAngles,
+diff --git a/game/server/particle_system.cpp b/game/server/particle_system.cpp
+index 12932c89e..f55e4a095 100644
+--- a/game/server/particle_system.cpp
++++ b/game/server/particle_system.cpp
+@@ -132,10 +132,9 @@ void ResetParticleEntities()
+ {
+ 	for ( CBaseEntity *pEntity = gEntList.NextEnt( NULL ); pEntity; pEntity = gEntList.NextEnt( pEntity ) )
+ 	{
+-		if ( FClassnameIs( pEntity, "info_particle_system" ) )
++		if ( pEntity->ClassMatches( "info_particle_system" ) )
+ 		{
+-			variant_t emptyVariant;
+-			pEntity->AcceptInput( "Reset", pEntity, pEntity, emptyVariant, 0 );
++			pEntity->AcceptInput( "Reset", pEntity, pEntity, variant_t(), 0 );
+ 		}
+ 	}
+ }
+diff --git a/game/server/world.cpp b/game/server/world.cpp
+index 60aa0e2fc..9c7d8aead 100644
+--- a/game/server/world.cpp
++++ b/game/server/world.cpp
+@@ -322,17 +322,19 @@ void CProjectedDecal::ProjectDecal( CRecipientFilter& filter )
+ 	Vector vecForward;
+ 	GetVectors( &vecForward, NULL, NULL );
+ 
++	int nMask = HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID;
++
+ 	trace_t tr;
+-	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
++	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, nMask, this, COLLISION_GROUP_NONE, &tr );
+ 	if ( tr.fraction != 1.0 )
+ 	{
+-		if ( !tr.hitbox )
++		if ( tr.hitbox )
+ 		{
+-			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
++			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
+ 		}
+ 		else
+ 		{
+-			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
++			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
+ 		}
+ 	}
+ #line 323
