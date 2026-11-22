@@ -347,53 +347,50 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
 	CUtlVector<PsychokinesisSummonConfiguration> summonConfigurations;
 	summonConfigurations.AddVectorToTail( config.m_SummonConfigurations );
 
-	if ( summonConfigurations.Count() > 0 )
+	float flTotalWeight = 0.0f;
+	for ( int i = 0; i < summonConfigurations.Count(); i++ )
 	{
-		float flTotalWeight = 0.0f;
-		for ( int i = 0; i < summonConfigurations.Count(); i++ )
-		{
-			flTotalWeight += summonConfigurations[i].m_flWeight;
-		}
+		flTotalWeight += summonConfigurations[i].m_flWeight;
+	}
 
-		float flCumulativeWeight = 0.0f;
-		for ( int i = 0; i < summonConfigurations.Count(); i++ )
-		{
-			float flWeight = summonConfigurations[i].m_flWeight;
-			summonConfigurations[i].m_flWeight = flCumulativeWeight;
-			flCumulativeWeight += flWeight / flTotalWeight;
-		}
+	float flCumulativeWeight = 0.0f;
+	for ( int i = 0; i < summonConfigurations.Count(); i++ )
+	{
+		float flWeight = summonConfigurations[i].m_flWeight;
+		summonConfigurations[i].m_flWeight = flCumulativeWeight;
+		flCumulativeWeight += flWeight / flTotalWeight;
 	}
 
 	FOR_EACH_VEC_BACK( config.m_TeleportDestinations, i )
 	{
-		const PsychokinesisSummonPosition &dest = config.m_TeleportDestinations[i];
 		PsychokinesisObjectControllerConfiguration controllerConfig;
-		controllerConfig.m_flDelayTime = std::max( 0.0625f, config.m_flDelayTime + config.m_flDelayTimeIncrement * i );
-		controllerConfig.m_flLiftTime = std::max( 0.0625f, config.m_flLiftTime );
+		controllerConfig.m_flDelayTime = Max( 0.0625f, config.m_flDelayTime + i * config.m_flDelayTimeIncrement );
+		controllerConfig.m_flLiftTime = Max( 0.0625f, config.m_flLiftTime );
 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
-		controllerConfig.m_flHoldTime = std::max( 0.0625f, config.m_flHoldTime + config.m_flHoldTimeIncrement * i );
-		controllerConfig.m_flLaunchTime = std::max( 0.0625f, config.m_flLaunchTime );
+		controllerConfig.m_flHoldTime = Max( 0.0625f, config.m_flHoldTime + i * config.m_flHoldTimeIncrement );
+		controllerConfig.m_flLaunchTime = Max( 0.0625f, config.m_flLaunchTime );
 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
 		controllerConfig.m_pPsychokinesisObject = NULL;
 		controllerConfig.m_pLaunchTargetEntity = config.m_pLaunchTargetEntity;
 		controllerConfig.m_pParentCombatCharacter = GetParentCombatCharacter();
+		controllerConfig.m_bShouldSummonObject = true;
 
 		float flRandom = RandomFloat( 0.0f, 1.0f );
 		FOR_EACH_VEC_BACK( summonConfigurations, j )
 		{
-			if ( flRandom >= summonConfigurations[j].m_flWeight )
+			const PsychokinesisSummonConfiguration &summon = summonConfigurations[j];
+			if ( flRandom >= summon.m_flWeight )
 			{
-				controllerConfig.m_strSummonedObjectModelName = summonConfigurations[j].m_strModelName;
+				controllerConfig.m_strSummonedObjectModelName = summon.m_strModelName;
 				break;
 			}
 		}
 
-		controllerConfig.m_bShouldSummonObject = true;
-		controllerConfig.m_vecSummonedObjectPosition = dest.m_vecPosition;
-		controllerConfig.m_angSummonedObjectRotation = dest.m_angRotation;
+		controllerConfig.m_vecSummonedObjectPosition = config.m_TeleportDestinations[i].m_vecPosition;
+		controllerConfig.m_angSummonedObjectRotation = config.m_TeleportDestinations[i].m_angRotation;
 		controllerConfig.m_pPossiblePsychokinesisEventListener = config.m_pPossiblePsychokinesisEventListener;
 
 		CPsychokinesisObjectController controller;
