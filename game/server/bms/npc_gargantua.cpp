@@ -791,12 +791,12 @@ bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 				{
 					vecDir = vecRight;
 				}
-				else
+				else if ( flDot >= 0 )
 				{
-					vecDir = vecRight * -1.0f;
+					vecDir = -vecRight;
 				}
 
-				CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
+				CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->GetHealth(), DMG_CRUSH | DMG_ALWAYSGIB );
 				CalculateExplosiveDamageForce( &info, vecDir, pEntity->GetAbsOrigin() );
 				pEntity->TakeDamage( info );
 			}

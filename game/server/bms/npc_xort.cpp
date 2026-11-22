@@ -621,7 +621,8 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 	case XORT_STATE_POSSESSED:
 		if ( !bForce && eState == XORT_STATE_NEUTRAL )
 		{
-			eState = (XORT_STATE_TYPE)( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() );
+			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() )
+				eState = XORT_STATE_EVIL;
 		}
 
 		SetSchedule( SCHED_XORT_POSSESS_EXIT );
@@ -1614,6 +1615,73 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_XORT_DODGE_LEFT:
+		SetIdealActivity( (Activity)ACT_VORT_DODGE_LEFT );
+		ResetActivity();
+		break;
+
+	case TASK_XORT_DODGE_RIGHT:
+		SetIdealActivity( (Activity)ACT_VORT_DODGE_RIGHT );
+		ResetActivity();
+		break;
+
+	case TASK_XORT_CHECK_POSSESS_BREAK:
+		{
+			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
+			{
+				if ( m_hXontrollerOwner.Get() )
+				{
+					static_cast<CNPC_Xontroller *>( m_hXontrollerOwner.Get() )->ReleasePawn( this );
+					ChangeXortState( XORT_STATE_NEUTRAL, false );
+				}
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_XORT_FIND_FEAR_NODE:
+		{
+			m_pXortHint = FindFearNode( sk_xort_fear_node_search_rad.GetFloat() );
+			if ( m_pXortHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pXortHint->GetAbsOrigin(), ACT_RUN );
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					return;
+				}
+				TaskComplete();
+				return;
+			}
+			else
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+		}
+
+	case TASK_XORT_FIND_HEAL_NODE:
+		{
+			m_pXortHint = FindHealNode( sk_xort_fear_node_search_rad.GetFloat() );
+			if ( m_pXortHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pXortHint->GetAbsOrigin(), ACT_RUN );
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					return;
+				}
+				TaskComplete();
+				return;
+			}
+			else
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+		}
+
 	case TASK_ANNOUNCE_ATTACK:
 		{
 			Vector vecForward, vecRight, vecUp;
@@ -1626,78 +1694,12 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
 				m_vShotDirection = GetActualShootTrajectory( vecSrc );
 
 			Vector2D vecShootDir2D = m_vShotDirection.AsVector2D();
-			Vector2DNormalize( vecShootDir2D );
+			vecShootDir2D.NormalizeInPlace();
 			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) < sk_xort_zap_cone.GetFloat() )
 				m_vShotDirection = vecForward;
 
 			TaskComplete();
 		}
-		break;
-
-	case TASK_XORT_FIND_FEAR_NODE:
-		{
-			m_pXortHint = FindFearNode( sk_xort_fear_node_search_rad.GetFloat() );
-			if ( !m_pXortHint )
-			{
-				TaskFail( FAIL_NO_HINT_NODE );
-				return;
-			}
-
-			AI_NavGoal_t goal( m_pXortHint->GetAbsOrigin(), ACT_RUN );
-			if ( !GetNavigator()->SetGoal( goal ) )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_XORT_FIND_HEAL_NODE:
-		{
-			m_pXortHint = FindHealNode( sk_xort_fear_node_search_rad.GetFloat() );
-			if ( !m_pXortHint )
-			{
-				TaskFail( FAIL_NO_HINT_NODE );
-				return;
-			}
-
-			AI_NavGoal_t goal( m_pXortHint->GetAbsOrigin(), ACT_RUN );
-			if ( !GetNavigator()->SetGoal( goal ) )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_XORT_CHECK_POSSESS_BREAK:
-		{
-			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
-			{
-				CNPC_Xontroller *pXontroller = static_cast<CNPC_Xontroller *>( m_hXontrollerOwner.Get() );
-				if ( pXontroller )
-				{
-					pXontroller->ReleasePawn( this );
-					ChangeXortState( XORT_STATE_NEUTRAL, false );
-				}
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_XORT_DODGE_LEFT:
-		SetIdealActivity( (Activity)ACT_VORT_DODGE_LEFT );
-		ResetActivity();
-		break;
-
-	case TASK_XORT_DODGE_RIGHT:
-		SetIdealActivity( (Activity)ACT_VORT_DODGE_RIGHT );
-		ResetActivity();
 		break;
 
 	default:
