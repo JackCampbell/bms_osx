@@ -184,7 +184,13 @@ void ProxyUICharacterPreview::SetupLights( IMatRenderContext *pRenderContext )
 	for ( int i = 0; i < 3; i++ )
 	{
 		const Vector &dir = s_PreviewLights[i].m_vecDirection;
+#ifdef _MSC_VER
+		Vector vecDir = vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z;
+		VectorNormalize( vecDir );
+		lights[i].InitDirectional( vecDir, s_PreviewLights[i].m_vecColor );
+#else
 		lights[i].InitDirectional( ( vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z ).Normalized(), s_PreviewLights[i].m_vecColor );
+#endif
 		pRenderContext->SetLight( i, lights[i] );
 	}
 

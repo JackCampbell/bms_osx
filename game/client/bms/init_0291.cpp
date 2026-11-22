@@ -485,7 +485,25 @@ void CHudBootUpSequence::Start()
 
 	engine->ServerCmd( "playbootupsound\n" );
 
+#ifdef _MSC_VER
+	KeyValues *pKV = new KeyValues( "BootupSeqDataFile" );
+	if ( pKV->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	{
+		KeyValues *pActivation = pKV->FindKey( "CBootUpSequenceActivation" );
+		if ( pActivation )
+		{
+			KeyValues *pPhases = pActivation->FindKey( "ActivationPhases" );
+			if ( pPhases )
+			{
+				m_pPhase = pPhases;
+				CreateActivationPanels();
+			}
+		}
+	}
+	pKV->deleteThis();
+#else
 	LoadActivationPhases();
+#endif
 }
 
 inline void CHudBootUpSequence::CreateSmallTextPanels()
