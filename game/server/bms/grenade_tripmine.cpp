@@ -425,8 +425,7 @@ void CGrenade_Tripmine::Activate( void )
 		m_flDamageRadius = sk_detenator_tripmine_npc_dmg_radius.GetFloat();
 		m_nDamageType = DMG_BLAST;
 
-		variant_t emptyVariant;
-		g_EventQueue.AddEvent( this, "TripmineActivate", emptyVariant, 1.0f, this, this );
+		g_EventQueue.AddEvent( this, "TripmineActivate", variant_t(), 1.0f, this, this );
 	}
 
 	BaseClass::Activate();

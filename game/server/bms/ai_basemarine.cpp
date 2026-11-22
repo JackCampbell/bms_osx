@@ -87,6 +87,11 @@ public:
 		m_ChargingMarines.Purge();
 	}
 
+#ifdef _MSC_VER
+	bool IsMarineCharging( CAI_BaseMarine *pMarine );
+	void RemoveChargingMarine( CAI_BaseMarine *pMarine );
+#endif
+
 	float m_flLastChargeTime;
 	CUtlLinkedList< CAI_BaseMarine *, unsigned short > m_ChargingMarines;
 };
@@ -530,7 +535,11 @@ void CAI_BaseMarine::SetCondition( int iCondition )
 	if ( m_flNextCareAboutIncomingDangerTime > gpGlobals->curtime && iCondition == COND_HEAR_DANGER )
 		return;
 
+#ifdef _MSC_VER
+	if ( ( iCondition == COND_LIGHT_DAMAGE || iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
+#else
 	if ( ( iCondition == COND_CAN_MELEE_ATTACK1 || iCondition == COND_CAN_MELEE_ATTACK2 || iCondition == COND_LIGHT_DAMAGE ) && RandomFloat( 0.0f, 1.0f ) < 0.5f )
+#endif
 	{
 		if ( IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_ARC_TO_ENEMY_LOS ) ||
 			 IsCurSchedule( SCHED_MARINE_ESTABLISH_LINE_OF_FIRE_FLANK_RADIUS_TO_ENEMY_LOS ) ||
@@ -602,7 +611,7 @@ void CAI_BaseMarine::Precache()
 	UTIL_PrecacheOther( "weapon_rpg" );
 	UTIL_PrecacheOther( "weapon_frag" );
 
-	for ( int i = 0; i < ARRAYSIZE( MarineExpressions ); i++ )
+	for ( int i = 0; i < (int)ARRAYSIZE( MarineExpressions ); i++ )
 	{
 		PrecacheInstancedScene( MarineExpressions[i] );
 	}
@@ -1311,7 +1320,12 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 		}
 	}
 
+#ifdef _MSC_VER
+	if ( g_AiMarineChargeManager.IsMarineCharging( this ) )
+		g_AiMarineChargeManager.RemoveChargingMarine( this );
+#else
 	if ( g_AiMarineChargeManager.m_ChargingMarines.Find( this ) != g_AiMarineChargeManager.m_ChargingMarines.InvalidIndex() ) g_AiMarineChargeManager.m_ChargingMarines.FindAndRemove( this );
+#endif
 
 	CTakeDamageInfo newInfo = info;
 	newInfo.SetDamageForce( newInfo.GetDamageForce() * RandomFloat( 1.0f, 4.0f ) );
@@ -1329,6 +1343,20 @@ void CAI_BaseMarine::Event_Killed( const CTakeDamageInfo &info )
 
 	BaseClass::Event_Killed( newInfo );
 }
+
+#ifdef _MSC_VER
+bool CAI_MarineChargeManager::IsMarineCharging( CAI_BaseMarine *pMarine )
+{
+	return m_ChargingMarines.Find( pMarine ) != m_ChargingMarines.InvalidIndex();
+}
+
+void CAI_MarineChargeManager::RemoveChargingMarine( CAI_BaseMarine *pMarine )
+{
+	unsigned short i = m_ChargingMarines.Find( pMarine );
+	if ( i != m_ChargingMarines.InvalidIndex() )
+		m_ChargingMarines.Remove( i );
+}
+#endif
 
 //=========================================================
 // SpeakSentence
@@ -3328,20 +3356,21 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 
 			GetMotor()->AddFacingTarget( vecTarget, 1.0f, 0.25f );
 
-			if ( gpGlobals->curtime < m_flNextAttack )
-				break;
-
-			Vector los = vecTarget - GetAbsOrigin();
-			los.z = 0;
-			VectorNormalize( los );
-			if ( DotProduct( los, BodyDirection2D() ) <= 0.9659258f )
-				break;
-
-			if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
+			if ( gpGlobals->curtime >= m_flNextAttack )
 			{
-				ResetIdealActivity( ACT_RANGE_ATTACK1 );
-				m_flNextAttack = gpGlobals->curtime + m_flShotDelay;
-				m_flLastAttackTime = gpGlobals->curtime;
+				Vector los = vecTarget - GetAbsOrigin();
+				los.z = 0;
+				VectorNormalize( los );
+				Vector vecBodyDir = BodyDirection2D();
+				if ( DotProduct( los, vecBodyDir ) > 0.9659258f )
+				{
+					if ( WeaponLOSCondition( EyePosition(), vecTarget + EyePosition() - GetAbsOrigin(), false ) && m_nShots-- > 0 )
+					{
+						ResetIdealActivity( ACT_RANGE_ATTACK1 );
+						m_flNextAttack = gpGlobals->curtime + m_flShotDelay;
+						m_flLastAttackTime = gpGlobals->curtime;
+					}
+				}
 			}
 		}
 		break;
@@ -3353,7 +3382,7 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 			Vector vecSuppressionPoint = GetSuppressionPoint();
 
 			bool bVisible = false;
-			if ( pEnemy && FVisible( pEnemy ) )
+			if ( pEnemy && pEnemy->FVisible( this ) )
 			{
 				bVisible = true;
 				m_flLastTimeVisibleByEnemyWhileHiding = gpGlobals->curtime;
@@ -3417,20 +3446,20 @@ void CAI_BaseMarine::RunTask( const Task_t *pTask )
 					{
 						if ( !GetNavigator()->SetRandomGoal( 384.0f ) )
 						{
-							QAngle angles( GetLocalAngles().x, GetMotor()->GetIdealYaw() + 271.0f, GetLocalAngles().z );
 							Vector vecDir;
+							QAngle angles( GetLocalAngles().x, GetMotor()->GetIdealYaw() + 271.0f, GetLocalAngles().z );
 							AngleVectors( angles, &vecDir );
 							if ( !GetNavigator()->SetVectorGoal( vecDir, 256, 64, true ) )
 							{
 								float flYaw = (float)( ( (int)( GetMotor()->GetIdealYaw() + 180.0f ) % 360 + 360 ) % 360 );
-								if ( flYaw < 45.0f || flYaw >= 315.0f )
-									angles.y = 0.0f;
-								else if ( flYaw < 135.0f )
+								if ( flYaw >= 45.0f && flYaw < 135.0f )
 									angles.y = 90.0f;
-								else if ( flYaw < 225.0f )
+								else if ( flYaw >= 135.0f && flYaw < 225.0f )
 									angles.y = 180.0f;
-								else
+								else if ( flYaw >= 225.0f && flYaw < 315.0f )
 									angles.y = 270.0f;
+								else
+									angles.y = 0.0f;
 
 								AngleVectors( angles, &vecDir );
 								GetNavigator()->SetVectorGoal( vecDir, 128, 16, false );
@@ -3622,7 +3651,10 @@ bool CAI_BaseMarine::IsCurTaskContinuousMove()
 //-----------------------------------------------------------------------------
 Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 {
-	if ( eNewActivity == ACT_ARM || eNewActivity == ACT_DISARM )
+	if ( eNewActivity == ACT_ARM )
+		return TranslateActivity( ACT_GESTURE_RELOAD );
+
+	if ( eNewActivity == ACT_DISARM )
 		return TranslateActivity( ACT_GESTURE_RELOAD );
 
 	//Slaming this back to ACT_COMBINE_BUGBAIT since we don't want ANYTHING to change our activity while we burn.
@@ -3642,8 +3674,22 @@ Activity CAI_BaseMarine::NPC_TranslateActivity( Activity eNewActivity )
 		}
 
 		CBaseEntity *pEnemy = GetEnemy();
+#ifdef _MSC_VER
+		if ( pEnemy )
+		{
+			Vector vecEnemyEye = pEnemy->EyePosition();
+			if ( EyePosition().DistToSqr( vecEnemyEye ) < 256.0f * 256.0f )
+			{
+				if ( RandomFloat( 0.0f, 1.0f ) < 0.5f )
+					return ACT_SPECIAL_ATTACK1;
+				return ACT_SPECIAL_ATTACK2;
+			}
+		}
+		return ( Activity )ACT_COMBINE_THROW_GRENADE;
+#else
 		bool bClose = pEnemy && EyePosition().DistToSqr( pEnemy->EyePosition() ) < 256.0f * 256.0f;
 		return bClose ? ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? ACT_SPECIAL_ATTACK1 : ACT_SPECIAL_ATTACK2 ) : ( Activity )ACT_COMBINE_THROW_GRENADE;
+#endif
 	}
 	else if (eNewActivity == ACT_IDLE)
 	{

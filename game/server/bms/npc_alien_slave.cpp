@@ -213,34 +213,30 @@ bool CNPC_AlienSlave::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandle
 	if ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY )
 		return false;
 
-	if ( pEntity->m_takedamage != DAMAGE_YES )
-		return true;
-
-	if ( pEntity->IsPlayer() )
-		return true;
-
-	if ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE )
+	if ( pEntity->m_takedamage == DAMAGE_YES && !pEntity->IsPlayer() )
 	{
-		if ( !FClassnameIs( pEntity, "func_breakable_surf" ) )
-			return true;
+		if ( ( pEntity->IsNPC() && pEntity->Classify() == CLASS_BULLSEYE ) || FClassnameIs( pEntity, "func_breakable_surf" ) )
+		{
+			if ( m_bDamageGlass )
+			{
+				trace_t tr;
+				UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
+
+				if ( !tr.DidHit() )
+					return false;
+
+				if ( tr.m_pEnt != pEntity )
+					return false;
+
+				CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
+				RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
+			}
+
+			return false;
+		}
 	}
 
-	if ( m_bDamageGlass )
-	{
-		trace_t tr;
-		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
-
-		if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
-			return false;
-
-		if ( tr.m_pEnt != pEntity )
-			return false;
-
-		CTakeDamageInfo info( m_hOwner, m_hOwner, sk_alien_slave_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
-		RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
-	}
-
-	return false;
+	return true;
 }
 
 void CNPC_AlienSlave::StopLoopingSounds()
@@ -687,10 +683,7 @@ int CNPC_AlienSlave::RangeAttack1Conditions( float flDot, float flDist )
 
 int CNPC_AlienSlave::MeleeAttack1Conditions( float flDot, float flDist )
 {
-	if ( flDist > sk_alien_slave_claw_range.GetFloat() )
-		return COND_NONE;
-
-	if ( flDot < 0.7 )
+	if ( flDist > sk_alien_slave_claw_range.GetFloat() || flDot < 0.7 )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK1;

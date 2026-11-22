@@ -98,8 +98,8 @@ Vector CBlackMesaNavArea::FindRandomSpot( void ) const
 	}
 	else
 	{
-		spot.x = m_nwCorner.x + margin + RandomFloat( 0.0f, GetSizeX() - 2.0f * margin );
-		spot.y = m_nwCorner.y + margin + RandomFloat( 0.0f, GetSizeY() - 2.0f * margin );
+		spot.x = GetCorner( NORTH_WEST ).x + margin + RandomFloat( 0.0f, GetSizeX() - 2.0f * margin );
+		spot.y = GetCorner( NORTH_WEST ).y + margin + RandomFloat( 0.0f, GetSizeY() - 2.0f * margin );
 		spot.z = GetZ( spot.x, spot.y ) + 10.0f;
 	}
 
@@ -267,7 +267,11 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( m_maxRange > 0.0f )
 	{
 		Vector d = m_start->GetCenter() - area->GetCenter();
+#ifdef _MSC_VER
+		if ( d.LengthSqr() > m_maxRange * m_maxRange )
+#else
 		if ( d.y*d.y + d.z*d.z + d.x*d.x > m_maxRange * m_maxRange )
+#endif
 			return false;
 	}
 
@@ -275,11 +279,19 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( tolerance > 0 )
 	{
 		float ftol = tolerance;
+#ifdef _MSC_VER
+		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - ftol ) )
+			return false;
+
+		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + ftol ) )
+			return false;
+#else
 		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + ftol ) )
 			return false;
 
 		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - ftol ) )
 			return false;
+#endif
 	}
 
 	TheNavMesh->AddToSelectedSet( area );

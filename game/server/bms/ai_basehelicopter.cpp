@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "ai_basehelicopter.h"
 #include "gib.h"
 #include "props.h"
@@ -297,8 +298,7 @@ bool CAI_BaseHelicopter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	if ( GetMotionTarget() )
 	{
-		variant_t emptyVariant;
-		GetMotionTarget()->AcceptInput( "FireCrashOutput", this, this, emptyVariant, 0 );
+		GetMotionTarget()->AcceptInput( "FireCrashOutput", this, this, variant_t(), 0 );
 	}
 
 	m_OnKilled.FireOutput( this, this );
@@ -367,10 +367,7 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
-		const Vector &vVel = GetAbsVelocity();
-		float flCurrentSpeed = sqrtf( vVel.x * vVel.x + vVel.z * vVel.z + vVel.y * vVel.y );
-		const Vector &vAcc = GetMaxAngularAccel();
-		float flMaxSpeed = Min( flCurrentSpeed + sqrtf( vAcc.x * vAcc.x + vAcc.z * vAcc.z + vAcc.y * vAcc.y ), flSpeed );
+		float flMaxSpeed = std::min( GetAbsVelocity().Length() + GetMaxAngularAccel().Length(), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
@@ -520,12 +517,12 @@ void CAI_BaseHelicopter::StartUp()
 
 void CAI_BaseHelicopter::CreateRandomExplosion( int nCount )
 {
-	if ( !GetModelPtr() )
-		return;
-
-	for ( int i = 0; i < Min( nCount, GetModelPtr()->numbones() ); i++ )
+	if ( GetModelPtr() )
 	{
-		CreateExplosion( false, Vector( 0, 0, 0 ) );
+		for ( int i = 0; i < std::min( GetModelPtr()->numbones(), nCount ); i++ )
+		{
+			CreateExplosion( false, Vector( 0, 0, 0 ) );
+		}
 	}
 }
 

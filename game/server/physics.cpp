@@ -734,6 +734,9 @@ bool CCollisionEvent::ShouldFreezeContacts( IPhysicsObject **pObjectList, int ob
 
 		if ( pEntity->m_takedamage <= DAMAGE_EVENTS_ONLY || !RandomInt( 0, 1 ) )
 		{
+#ifdef _MSC_VER
+			PhysCallbackRemove( pEntity->NetworkProp() );
+#else
 			if ( PhysIsInCallback() )
 			{
 				g_Collisions.AddRemoveObject( pEntity->NetworkProp() );
@@ -742,6 +745,7 @@ bool CCollisionEvent::ShouldFreezeContacts( IPhysicsObject **pObjectList, int ob
 			{
 				UTIL_Remove( pEntity->NetworkProp() );
 			}
+#endif
 			continue;
 		}
 

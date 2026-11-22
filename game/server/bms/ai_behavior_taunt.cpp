@@ -108,15 +108,17 @@ int CAI_TauntBehavior::SelectSchedule( void )
 //-----------------------------------------------------------------------------
 CAI_Hint *CAI_TauntBehavior::GetNearestHintNode( void )
 {
-	if ( !GetEnemy() )
-		return NULL;
+	if ( GetEnemy() )
+	{
+		CHintCriteria hintCriteria;
+		hintCriteria.SetGroup( GetOuter()->GetHintGroup() );
+		hintCriteria.SetHintType( HINT_MINI_BOSS_NODE );
+		hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
 
-	CHintCriteria hintCriteria;
-	hintCriteria.SetGroup( GetOuter()->GetHintGroup() );
-	hintCriteria.SetHintType( HINT_MINI_BOSS_NODE );
-	hintCriteria.SetFlag( bits_HINT_NODE_NEAREST );
+		return CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
+	}
 
-	return CAI_HintManager::FindHint( NULL, GetEnemy()->GetAbsOrigin(), hintCriteria );
+	return NULL;
 }
 
 //-----------------------------------------------------------------------------

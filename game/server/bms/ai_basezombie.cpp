@@ -327,7 +327,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 		return false;
 	}
 
-	float flNearestDist = MIN( dist, ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5 );
+	float flNearestDist = std::min( dist, (float)( ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5f ) );
 	Vector vecDelta( flNearestDist, flNearestDist, GetHullHeight() * 2.0 );
 
 	class CZombieSwatEntitiesEnum : public CFlaggedEntitiesEnum
@@ -433,14 +433,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 
 	m_hPhysicsEnt = pNearest;
 
-	if( m_hPhysicsEnt == NULL )
-	{
-		return false;
-	}
-	else
-	{
-		return true;
-	}
+	return m_hPhysicsEnt.IsValid();
 }
 
 //-----------------------------------------------------------------------------
@@ -879,7 +872,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	// flDamageThreshold is what percentage of the creature's max health
 	// this amount of damage represents. (clips at 1.0)
-	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
+	float flDamageThreshold = std::min<float>( 1.0f, info.GetDamage() / m_iMaxHealth );
 	
 	// Being chopped up by a sharp physics object is a pretty special case
 	// so we handle it with some special code. Mainly for 
@@ -902,12 +895,12 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		switch( release )
 		{
 		case RELEASE_IMMEDIATE:
-			ReleaseHeadcrab( info, EyePosition(), vec3_origin, true, true );
+			ReleaseHeadcrab( inputInfo, EyePosition(), vec3_origin, true, true );
 			break;
 
 		case RELEASE_RAGDOLL:
 			// Go a little easy on headcrab ragdoll force. They're light!
-			ReleaseHeadcrab( info, EyePosition(), inputInfo.GetDamageForce() * 0.25, true, false, true );
+			ReleaseHeadcrab( inputInfo, EyePosition(), inputInfo.GetDamageForce(), true, false, true );
 			break;
 
 		case RELEASE_RAGDOLL_SLICED_OFF:
@@ -915,7 +908,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 				EmitSound( "E3_Phystown.Slicer" );
 				Vector vecForce = inputInfo.GetDamageForce() * 0.1;
 				vecForce += Vector( 0, 0, 2000.0 );
-				ReleaseHeadcrab( info, EyePosition(), vecForce, true, false, true );
+				ReleaseHeadcrab( inputInfo, EyePosition(), vecForce, true, false, true );
 			}
 			break;
 
@@ -1028,25 +1021,12 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 //-----------------------------------------------------------------------------
 bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 {
-	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
+	float flDamageThreshold = std::min<float>( 1.0f, info.GetDamage() / m_iMaxHealth );
 
-	if ( m_iHealth > 0 )
+	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 || !( info.GetDamageType() & DMG_SLASH ) || !( info.GetDamageType() & DMG_CRUSH ) )
 		return false;
 
-	if ( flDamageThreshold <= 0.5 )
-		return false;
-
-	if ( !( info.GetDamageType() & DMG_SLASH) )
-		return false;
-
-	if ( !( info.GetDamageType() & DMG_CRUSH) )
-		return false;
-
-	if ( info.GetDamageType() & DMG_REMOVENORAGDOLL )
-		return false;
-
-	// If you take crush and slash damage, you're hit by a sharp physics item.
-	return true;
+	return !( info.GetDamageType() & DMG_REMOVENORAGDOLL );
 }
 
 

@@ -469,102 +469,6 @@ bool CAttackComponentPsychokinesis::SelectPsychokinesisObject( CBaseEntity *pObj
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
-inline void CPsychokinesisObjectController::BeginLaunch()
-{
-	CBaseEntity *pObject;
-	IPhysicsObject *pPhysicsObject;
-	if ( !ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
-		return;
-
-	StopParticleEffects( pObject );
-	DispatchParticleEffect( "controller_obj_lift_throw_warning", PATTACH_ABSORIGIN_FOLLOW, pObject );
-	pObject->StopSound( s_pszMindLiftSound );
-	pObject->EmitSound( s_pszMindThrowSound );
-
-	Vector vecVelocity( 0, 0, 0 );
-	AngularImpulse angVelocity( 135.0f, 11.25f, 1.40625f );
-	pPhysicsObject->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
-
-	Vector vecMassCenter;
-	pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
-
-	Vector vecToTarget;
-	CBaseEntity *pTarget = m_hLaunchTargetEntity;
-	if ( pTarget && !pTarget->IsMarkedForDeletion() )
-	{
-		Vector vecTargetPosition = pTarget->GetAbsOrigin() + pTarget->GetViewOffset();
-		float flAcceleration = ( m_flLaunchForceEnding - m_flLaunchForceStarting ) / ( m_ArrayStateTimeTargets[STATE_LAUNCH] - m_ArrayStateTimeTargets[STATE_HOLD] );
-
-		// Lead the target: solve the travel time under constant force growth a few times
-		vecToTarget = vecTargetPosition - vecMassCenter;
-		for ( int i = 0; i < 4; i++ )
-		{
-			float flTime = ( sqrtf( vecToTarget.Length() * 2.0f * flAcceleration + m_flLaunchForceStarting * m_flLaunchForceStarting ) - m_flLaunchForceStarting ) / flAcceleration;
-
-			if ( pTarget->GetMoveType() == MOVETYPE_VPHYSICS )
-			{
-				IPhysicsObject *pTargetPhysicsObject = pTarget->VPhysicsGetObject();
-				if ( pTargetPhysicsObject )
-				{
-					Vector vecTargetVelocity;
-					AngularImpulse angTargetVelocity;
-					pTargetPhysicsObject->GetVelocity( &vecTargetVelocity, &angTargetVelocity );
-					vecToTarget = vecTargetPosition + vecTargetVelocity * flTime - vecMassCenter;
-				}
-			}
-			else
-			{
-				vecToTarget = vecTargetPosition + pTarget->GetAbsVelocity() * flTime - vecMassCenter;
-			}
-		}
-	}
-	else
-	{
-		vecToTarget = ( vecMassCenter - Vector( 0, 0, 1048576.0f ) ) - vecMassCenter;
-	}
-
-	VectorNormalize( vecToTarget );
-	m_vecLaunchTargetDirection = vecToTarget;
-
-	IPsychokinesisEventListener *pListener;
-	if ( ValidateAndUnpackPsychokinesisEventListener( &pListener ) )
-	{
-		pListener->OnPsychokinesisObjectLaunched( pObject, m_bShouldSummonObject );
-	}
-}
-
-inline void CPsychokinesisObjectController::Release()
-{
-	CBaseEntity *pObject;
-	IPhysicsObject *pPhysicsObject;
-	if ( !ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
-		return;
-
-	StopParticleEffects( pObject );
-	m_pPhysicsMotionController->DetachObject( pPhysicsObject );
-	pPhysicsObject->EnableGravity( m_bWasGravityEnabledOriginally );
-	pPhysicsObject->EnableDrag( m_bWasDragEnabledOriginally );
-
-	CPropPhysicsPsychokinesis *pProp = dynamic_cast< CPropPhysicsPsychokinesis * >( pObject );
-	if ( pProp )
-	{
-		pProp->SetGlowing( false );
-	}
-
-	if ( m_bShouldSummonObject )
-	{
-		float flCurTime = gpGlobals->curtime;
-
-		CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pObject );
-		if ( pAnimating )
-		{
-			pAnimating->Dissolve( NULL, flCurTime + 1.25f, false, ENTITY_DISSOLVE_ELECTRICAL );
-		}
-
-		CAttackComponentPsychokinesis::ForgetSharedPsychokinesisObject( pObject );
-	}
-}
-
 void CPsychokinesisObjectController::OnBeginState( const State &state )
 {
 	switch ( m_StateCurrent )
@@ -632,11 +536,98 @@ void CPsychokinesisObjectController::OnBeginState( const State &state )
 		break;
 
 	case STATE_LAUNCH:
-		BeginLaunch();
+		{
+			CBaseEntity *pObject;
+			IPhysicsObject *pPhysicsObject;
+			if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
+			{
+				StopParticleEffects( pObject );
+				DispatchParticleEffect( "controller_obj_lift_throw_warning", PATTACH_ABSORIGIN_FOLLOW, pObject );
+				pObject->StopSound( s_pszMindLiftSound );
+				pObject->EmitSound( s_pszMindThrowSound );
+
+				Vector vecVelocity( 0, 0, 0 );
+				AngularImpulse angVelocity( 135.0f, 11.25f, 1.40625f );
+				pPhysicsObject->SetVelocityInstantaneous( &vecVelocity, &angVelocity );
+
+				Vector vecMassCenter;
+				pPhysicsObject->LocalToWorld( &vecMassCenter, pPhysicsObject->GetMassCenterLocalSpace() );
+
+				Vector vecTargetPosition = vecMassCenter - Vector( 0, 0, 1048576.0f );
+				CBaseEntity *pTarget = m_hLaunchTargetEntity;
+				if ( pTarget && !pTarget->IsMarkedForDeletion() )
+				{
+					Vector vecBaseTarget = pTarget->GetAbsOrigin() + pTarget->GetViewOffset();
+					float flStartForce = m_flLaunchForceStarting;
+					float flAcceleration = ( m_flLaunchForceEnding - flStartForce ) / ( m_ArrayStateTimeTargets[STATE_LAUNCH] - m_ArrayStateTimeTargets[STATE_HOLD] );
+
+					vecTargetPosition = vecBaseTarget;
+					for ( int i = 0; i < 4; i++ )
+					{
+						float flTime = ( sqrtf( ( vecTargetPosition - vecMassCenter ).Length() * 2.0f * flAcceleration + flStartForce * flStartForce ) - flStartForce ) / flAcceleration;
+
+						if ( pTarget->GetMoveType() == MOVETYPE_VPHYSICS )
+						{
+							IPhysicsObject *pTargetPhysicsObject = pTarget->VPhysicsGetObject();
+							if ( pTargetPhysicsObject )
+							{
+								Vector vecTargetVelocity;
+								AngularImpulse angTargetVelocity;
+								pTargetPhysicsObject->GetVelocity( &vecTargetVelocity, &angTargetVelocity );
+								vecTargetPosition = vecBaseTarget + vecTargetVelocity * flTime;
+							}
+						}
+						else
+						{
+							vecTargetPosition = vecBaseTarget + pTarget->GetAbsVelocity() * flTime;
+						}
+					}
+				}
+
+				Vector vecToTarget = vecTargetPosition - vecMassCenter;
+				vecToTarget.NormalizeInPlace();
+				m_vecLaunchTargetDirection = vecToTarget;
+
+				IPsychokinesisEventListener *pListener;
+				if ( ValidateAndUnpackPsychokinesisEventListener( &pListener ) )
+				{
+					pListener->OnPsychokinesisObjectLaunched( pObject, m_bShouldSummonObject );
+				}
+			}
+		}
 		break;
 
 	case STATE_FINISHED:
-		Release();
+		{
+			CBaseEntity *pObject;
+			IPhysicsObject *pPhysicsObject;
+			if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
+			{
+				StopParticleEffects( pObject );
+				m_pPhysicsMotionController->DetachObject( pPhysicsObject );
+				pPhysicsObject->EnableGravity( m_bWasGravityEnabledOriginally );
+				pPhysicsObject->EnableDrag( m_bWasDragEnabledOriginally );
+
+				CPropPhysicsPsychokinesis *pProp = dynamic_cast< CPropPhysicsPsychokinesis * >( pObject );
+				if ( pProp )
+				{
+					pProp->SetGlowing( false );
+				}
+
+				if ( m_bShouldSummonObject )
+				{
+					float flCurTime = gpGlobals->curtime;
+
+					CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pObject );
+					if ( pAnimating )
+					{
+						pAnimating->Dissolve( NULL, flCurTime + 1.25f, false, ENTITY_DISSOLVE_ELECTRICAL );
+					}
+
+					CAttackComponentPsychokinesis::ForgetSharedPsychokinesisObject( pObject );
+				}
+			}
+		}
 		break;
 
 	default:
@@ -750,15 +741,14 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
 
 void CPsychokinesisObjectController::Terminate()
 {
-	m_StateCurrent = STATE_FINISHED;
-	Release();
+	GotoState( STATE_FINISHED );
 }
 
 CAttackComponentPsychokinesis::~CAttackComponentPsychokinesis()
 {
 	for ( CPsychokinesisObjectController &controller : m_PsychokinesisObjectControllersList )
 	{
-		controller.Terminate();
+		controller.GotoState( CPsychokinesisObjectController::STATE_FINISHED );
 	}
 
 	if ( m_pPhysicsMotionController )
@@ -788,15 +778,12 @@ void CPsychokinesisObjectController::Tick( float flFrameTime )
 
 	case STATE_LIFT:
 		if ( bTimeUp )
-			m_StateCurrent = STATE_HOLD;
+			GotoState( STATE_HOLD );
 		break;
 
 	case STATE_HOLD:
 		if ( bTimeUp )
-		{
-			m_StateCurrent = STATE_LAUNCH;
-			BeginLaunch();
-		}
+			GotoState( STATE_LAUNCH );
 		break;
 
 	case STATE_LAUNCH:
@@ -839,10 +826,11 @@ void CAttackComponentPsychokinesis::Tick( float flFrameTime )
 {
 	FOR_EACH_VEC_BACK( m_PsychokinesisObjectControllersList, i )
 	{
-		m_PsychokinesisObjectControllersList[i].Tick( flFrameTime );
-		if ( m_PsychokinesisObjectControllersList[i].IsFinished() )
+		CPsychokinesisObjectController &controller = m_PsychokinesisObjectControllersList[i];
+		controller.Tick( flFrameTime );
+		if ( controller.IsFinished() )
 		{
-			CBaseEntity *pObject = m_PsychokinesisObjectControllersList[i].GetPsychokinesisObject();
+			CBaseEntity *pObject = controller.GetPsychokinesisObject();
 			m_LaunchedPsychokinesisObjectsList.FindAndRemove( pObject );
 			ForgetSharedPsychokinesisObject( pObject );
 			m_PsychokinesisObjectControllersList.Remove( i );
