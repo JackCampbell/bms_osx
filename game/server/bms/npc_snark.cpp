@@ -143,7 +143,9 @@ bool CNPC_Snark::CreateBehaviors( void )
 //-----------------------------------------------------------------------------
 bool CNPC_Snark::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	return ( dynamic_cast<CAI_DrowningBehavior *>( pBehavior ) != NULL );
+	if ( dynamic_cast<CAI_DrowningBehavior *>( pBehavior ) )
+		return true;
+	return false;
 }
 
 //-----------------------------------------------------------------------------

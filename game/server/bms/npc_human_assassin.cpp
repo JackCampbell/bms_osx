@@ -135,6 +135,10 @@ public:
 	virtual void OnRangeAttack1();
 	virtual void OnUpdateShotRegulator();
 	void CheckForceFlip();
+#ifdef _MSC_VER
+	void Decloak( float flDecloakTime, bool bDecloak );
+	bool CanFlipAlongPath();
+#endif
 	virtual int MeleeAttack1Conditions( float a0, float a1 );
 	virtual bool CreateBehaviors();
 
@@ -642,10 +646,89 @@ int CNPC_Human_Assassin::TranslateSchedule( int scheduleType )
 
 	return BaseClass::TranslateSchedule( scheduleType );
 }
+#ifdef _MSC_VER
+void CNPC_Human_Assassin::Decloak( float flDecloakTime, bool bDecloak )
+{
+	if ( flDecloakTime > 0 && ( sk_human_assassin_force_cloak.GetBool() || skill.GetInt() > 2 ) )
+	{
+		EntityMessageBegin( this, true );
+			WRITE_BYTE( bDecloak );
+			WRITE_FLOAT( flDecloakTime );
+		MessageEnd();
+	}
+}
+
+bool CNPC_Human_Assassin::CanFlipAlongPath()
+{
+	if ( !HasCondition( COND_ENEMY_FACING_ME ) )
+		return false;
+	if ( RandomInt( 0, 5 ) != 5 )
+		return false;
+	if ( GetNavigator()->GetPathDistanceToGoal() < 240.0f )
+		return false;
+	Vector vecFlip;
+	if ( !GetNavigator()->GetPointAlongPath( &vecFlip, 172.0f ) )
+		return false;
+	const Vector &vecOrigin = GetAbsOrigin();
+	CBaseEntity *pNavTarget = GetNavTargetEntity();
+	return GetMoveProbe()->MoveLimit( NAV_GROUND, vecOrigin, vecFlip, MASK_NPCSOLID, pNavTarget, 100.0f, 0, NULL );
+}
+#endif
+
 void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+#ifdef _MSC_VER
+	case TASK_MELEE_ATTACK1:
+		{
+			BaseClass::StartTask( pTask );
+
+			Decloak( sk_human_assassin_decloak_melee.GetFloat() * SequenceDuration(), false );
+		}
+		break;
+
+	case TASK_FIND_COVER_FROM_ENEMY:
+		{
+			CBaseEntity *pEntity = GetEnemy() ? GetEnemy() : this;
+
+			ClearHintNode();
+			Vector coverPos = vec3_invalid;
+
+			if ( !GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 1024, FLT_MAX, &coverPos ) &&
+				!GetTacticalServices()->FindCoverPos( pEntity->GetAbsOrigin(), pEntity->EyePosition(), 512, FLT_MAX, &coverPos ) &&
+				!GetTacticalServices()->FindLateralCover( pEntity->GetAbsOrigin(), 512, &coverPos ) )
+			{
+				TaskFail( FAIL_NO_COVER );
+				return;
+			}
+
+			AI_NavGoal_t goal( coverPos, ACT_RUN, AIN_HULL_TOLERANCE, AIN_DEF_FLAGS );
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_COVER );
+				return;
+			}
+
+			if ( GetHintNode() )
+			{
+				GetNavigator()->SetArrivalActivity( GetCoverActivity( GetHintNode() ) );
+				GetNavigator()->SetArrivalDirection( GetHintNode()->GetDirection() );
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_RUN_PATH:
+		{
+			Forget( bits_MEMORY_INCOVER );
+			Activity act = CanFlipAlongPath() ? (Activity)ACT_ASSASSIN_FLIP_PISTOL : ACT_RUN;
+			GetNavigator()->SetMovementActivity( act );
+			TaskComplete();
+		}
+		break;
+#else
 	case TASK_RUN_PATH:
 		{
 			Forget( bits_MEMORY_INCOVER );
@@ -708,6 +791,7 @@ void CNPC_Human_Assassin::StartTask( const Task_t *pTask )
 			TaskComplete();
 		}
 		break;
+#endif
 
 	case TASK_HUMAN_ASSASSIN_FIND_FLIP:
 		SetNavType( NAV_JUMP );

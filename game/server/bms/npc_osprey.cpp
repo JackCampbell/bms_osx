@@ -116,6 +116,14 @@ private:
 	inline
 #endif
 	CAI_BaseNPC *SpawnNextGrunt();
+#ifndef _MSC_VER
+	inline
+#endif
+	bool IsReadyToDeploy();
+#ifndef _MSC_VER
+	inline
+#endif
+	void CalculateReinforcements();
 	enum
 	{
 		SCHED_OSPREY_DORMANT = LAST_SHARED_SCHEDULE,
@@ -395,14 +403,12 @@ void CNPC_Osprey::InputRemoveGrunts( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 bool CNPC_Osprey::CreateComponents()
 {
-	bool bResult = BaseClass::CreateComponents();
-	if ( bResult )
-	{
-		m_RotorWash.SetRadius( 512 );
-		m_RotorWash.SetPushForce( 40, 80 );
-	}
+	if ( !BaseClass::CreateComponents() )
+		return false;
 
-	return bResult;
+	m_RotorWash.SetRadius( 512 );
+	m_RotorWash.SetPushForce( 40, 80 );
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -564,85 +570,86 @@ void CNPC_Osprey::GetFaceDirection( Vector &vecPitchDir, Vector &vecYawDir, Vect
 		return;
 	}
 
-	if ( GetCurrentTarget() )
-	{
-		VectorSubtract( GetCurrentTarget()->GetAbsOrigin(), GetAbsOrigin(), vecYawDir );
-	}
-	else
-	{
-		vecYawDir = m_vecIdealDirection;
-	}
-
-	VectorNormalize( vecYawDir );
-
-	vecPitchDir = GetAbsVelocity();
-	VectorNormalize( vecPitchDir );
-	vecRollDir = vecPitchDir;
-
-	if ( GetCurrentTarget() && GetAbsOrigin().z > GetCurrentTarget()->GetAbsOrigin().z )
-	{
-		vecPitchDir.Negate();
-	}
+	BaseClass::GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
 }
 
 //-----------------------------------------------------------------------------
+#ifndef _MSC_VER
+inline
+#endif
+bool CNPC_Osprey::IsReadyToDeploy()
+{
+	int nMissing = 0;
+	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
+	{
+		if ( m_GruntRoster[i].sTemplateData != NULL_STRING )
+		{
+			if ( !m_GruntRoster[i].Entity || !m_GruntRoster[i].Entity->IsAlive() )
+			{
+				nMissing++;
+			}
+		}
+		else
+		{
+			m_GruntRoster.FastRemove( i );
+			i--;
+		}
+	}
+
+	return nMissing >= 2;
+}
+
+#ifndef _MSC_VER
+inline
+#endif
+void CNPC_Osprey::CalculateReinforcements()
+{
+	m_ReinforcementIndex.RemoveAll();
+	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
+	{
+		if ( m_GruntRoster[i].sTemplateData != NULL_STRING )
+		{
+			if ( !m_GruntRoster[i].Entity.Get() || !m_GruntRoster[i].Entity->IsAlive() )
+			{
+				m_ReinforcementIndex.AddToTail( i );
+			}
+		}
+		else
+		{
+			m_GruntRoster.FastRemove( i );
+			i--;
+		}
+	}
+}
+
 void CNPC_Osprey::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
 	case TASK_OSPREY_DORMANT:
+		if ( IsReadyToDeploy() )
 		{
-			int nMissing = 0;
-			for ( int i = 0; i < m_GruntRoster.Count(); i++ )
-			{
-				if ( m_GruntRoster[i].sTemplateData == NULL_STRING )
-				{
-					m_GruntRoster.FastRemove( i );
-					i--;
-					continue;
-				}
-
-				if ( !m_GruntRoster[i].Entity || !m_GruntRoster[i].Entity->IsAlive() )
-				{
-					nMissing++;
-				}
-			}
-
-			if ( nMissing > 1 )
-			{
-				m_iOspreyState = OSPREY_STATE_DEPLOYING;
-				m_OnReadyToBegin.FireOutput( NULL, this );
-			}
+			m_iOspreyState = OSPREY_STATE_DEPLOYING;
+			m_OnReadyToBegin.FireOutput( NULL, this );
 		}
-		break;
+		TaskComplete();
+		return;
 
 	case TASK_OSPREY_LEVELOUT:
 		return;
 
-	case TASK_OSPREY_CALCULATE_REINFORCEMENTS:
-		m_ReinforcementIndex.RemoveAll();
-		for ( int i = 0; i < m_GruntRoster.Count(); i++ )
-		{
-			if ( m_GruntRoster[i].sTemplateData == NULL_STRING )
-			{
-				m_GruntRoster.FastRemove( i );
-				i--;
-				continue;
-			}
+	case TASK_OSPREY_RAPPEL:
+		ComputeRandomOffset();
+		return;
 
-			if ( !m_GruntRoster[i].Entity || !m_GruntRoster[i].Entity->IsAlive() )
-			{
-				m_ReinforcementIndex.AddToTail( i );
-			}
-		}
-		break;
+	case TASK_OSPREY_CALCULATE_REINFORCEMENTS:
+		CalculateReinforcements();
+		TaskComplete();
+		return;
 
 	case TASK_OSPREY_OPEN_HATCH:
 		m_flHatchLevel = 100;
-		break;
-
-	case TASK_OSPREY_RAPPEL:
-		ComputeRandomOffset();
+		TaskComplete();
 		return;
 
 	case TASK_OSPREY_RETURN:
@@ -650,14 +657,13 @@ void CNPC_Osprey::StartTask( const Task_t *pTask )
 		m_flHatchLevel = 0;
 		m_iOspreyState = OSPREY_STATE_RETREATING;
 		m_OnReadyToRetreat.FireOutput( NULL, this );
-		break;
+		TaskComplete();
+		return;
 
 	default:
 		BaseClass::StartTask( pTask );
 		return;
 	}
-
-	TaskComplete();
 }
 
 //-----------------------------------------------------------------------------

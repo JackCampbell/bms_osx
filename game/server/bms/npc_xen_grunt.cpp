@@ -367,7 +367,7 @@ void CNPC_XenGrunt::ClearCondition( int iCondition )
 //-----------------------------------------------------------------------------
 bool CNPC_XenGrunt::CanStandOn( CBaseEntity *pSurface ) const
 {
-	if ( pSurface && dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
+	if ( dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
 		return false;
 
 	return BaseClass::CanStandOn( pSurface );

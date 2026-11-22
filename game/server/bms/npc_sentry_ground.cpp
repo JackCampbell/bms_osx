@@ -79,6 +79,9 @@ public:
 	virtual void BuildScheduleTestBits();
 	virtual void DeathSound( const CTakeDamageInfo &info );
 	virtual void AimGun( float flInterval );
+#ifdef _MSC_VER
+	void UpdateBeam();
+#endif
 	virtual void DeploySound();
 	virtual void RetractSound();
 	virtual void MotorSound();
@@ -206,6 +209,25 @@ void CNPC_Sentry_Ground::Precache()
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+void CNPC_Sentry_Ground::UpdateBeam()
+{
+	CreateBeam();
+
+	if ( m_hBeamEnd )
+	{
+		m_hBeamEnd->SetAbsOrigin( GetTargetPos( m_iTargetingLaser ) );
+		m_hBeam->RelinkBeam();
+	}
+}
+
+void CNPC_Sentry_Ground::AimGun( float flInterval )
+{
+	BaseClass::AimGun( flInterval );
+
+	UpdateBeam();
+}
+#else
 void CNPC_Sentry_Ground::AimGun( float flInterval )
 {
 	BaseClass::AimGun( flInterval );
@@ -216,6 +238,7 @@ void CNPC_Sentry_Ground::AimGun( float flInterval )
 		m_hBeam->RelinkBeam();
 	}
 }
+#endif
 
 //-----------------------------------------------------------------------------
 void CNPC_Sentry_Ground::BuildScheduleTestBits()

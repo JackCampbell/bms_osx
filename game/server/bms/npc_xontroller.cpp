@@ -366,6 +366,12 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::BehaviorTreeNodeInitialize( int iTaskId, float flTaskData, const string_t &strTaskData )
 {
+#ifdef _MSC_VER
+	if ( iTaskId != TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME && iTaskId != TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME )
+	{
+		BaseClass::BehaviorTreeNodeInitialize( iTaskId, flTaskData, strTaskData );
+	}
+#else
 	switch ( iTaskId )
 	{
 	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME:
@@ -376,6 +382,7 @@ void CNPC_Xontroller::BehaviorTreeNodeInitialize( int iTaskId, float flTaskData,
 		BaseClass::BehaviorTreeNodeInitialize( iTaskId, flTaskData, strTaskData );
 		break;
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -397,16 +404,17 @@ BehaviorResult_e CNPC_Xontroller::BehaviorTreeNodeUpdate( int iTaskId, float flT
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, const string_t &strTaskData, BehaviorResult_e result )
 {
-	Activity activity;
 	switch ( iTaskId )
 	{
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
-		activity = (Activity)ACT_XONTROLLER_ATTACK_HANDS;
-		break;
+		RemoveGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS );
+		StopParticleEffects( this );
+		return;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
-		activity = (Activity)ACT_XONTROLLER_ATTACK_HEAD;
-		break;
+		RemoveGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD );
+		StopParticleEffects( this );
+		return;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
 		TelekinesisDelayTerminate();
@@ -423,16 +431,14 @@ void CNPC_Xontroller::BehaviorTreeNodeShutdown( int iTaskId, float flTaskData, c
 		return;
 
 	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_MIND_CONTROL_WAVE:
-		activity = (Activity)ACT_XONTROLLER_MIND_CONTROL;
-		break;
+		RemoveGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL );
+		StopParticleEffects( this );
+		return;
 
 	default:
 		BaseClass::BehaviorTreeNodeShutdown( iTaskId, flTaskData, strTaskData, result );
 		return;
 	}
-
-	RemoveGesture( activity );
-	StopParticleEffects( this );
 }
 
 //-----------------------------------------------------------------------------
@@ -739,21 +745,21 @@ bool CNPC_Xontroller::IsPhysicsObjectAvailableToBeSelected( const CNPC_Xontrolle
 	if ( !pObject->VPhysicsGetObject() )
 		return false;
 
+	bool bFound = false;
 	CBaseEntity *pEntity;
-	for ( CEntitySphereQuery sphere( pSelector->GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
+	for ( CEntitySphereQuery sphere( pSelector->GetAbsOrigin(), flRadius, FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); !bFound && ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 	{
 		CNPC_Xontroller *pOther = dynamic_cast<CNPC_Xontroller *>( pEntity );
 		if ( !pOther )
 			continue;
 
-		for ( int i = 0; i < pOther->m_selectedTelekinesisObjectsList.Count(); i++ )
+		for ( int i = 0; !bFound && i < pOther->m_selectedTelekinesisObjectsList.Count(); i++ )
 		{
-			if ( pOther->m_selectedTelekinesisObjectsList[i] == pObject )
-				return false;
+			bFound = ( pOther->m_selectedTelekinesisObjectsList[i] == pObject );
 		}
 	}
 
-	return true;
+	return !bFound;
 }
 
 //-----------------------------------------------------------------------------
@@ -788,6 +794,16 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 
 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
+#ifdef _MSC_VER
+	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+
+	if ( IsValidLayer( iLayer ) )
+	{
+		m_flTelekinesisDelayRequestTime = gpGlobals->curtime;
+		m_bIsTelekinesisActionDelayed = true;
+		SetLayerPlaybackRate( iLayer, 0.0f );
+	}
+#else
 	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
 
 	if ( IsValidLayer( iLayer ) )
@@ -797,12 +813,17 @@ void CNPC_Xontroller::TelekinesisDelayRequest( void )
 		m_flTelekinesisDelayRequestTime = flCurTime;
 		SetLayerPlaybackRate( iLayer, 0.0f );
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::TelekinesisDelayUpdate( void )
 {
+#ifdef _MSC_VER
+	if ( m_bIsTelekinesisActionDelayed && !( m_flTelekinesisDelayRequestDuration + m_flTelekinesisDelayRequestTime > gpGlobals->curtime ) )
+#else
 	if ( m_bIsTelekinesisActionDelayed && m_flTelekinesisDelayRequestTime + m_flTelekinesisDelayRequestDuration <= gpGlobals->curtime )
+#endif
 	{
 		TelekinesisDelayTerminate();
 	}
@@ -1161,9 +1182,15 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 	if ( m_controlledPawnsList.Count() >= m_iMindControlMaximumControlledPawns )
 		return false;
 
+#ifdef _MSC_VER
+	nCount = Min( m_iMindControlMaximumControlledPawns - m_controlledPawnsList.Count(), nCount );
+	if ( nCount <= 0 )
+		return false;
+#else
 	int nSelect = MIN( nCount, m_iMindControlMaximumControlledPawns - m_controlledPawnsList.Count() );
 	if ( nSelect <= 0 )
 		return false;
+#endif
 
 	CHandle<CNPC_Xort> pawns[XONTROLLER_MAX_SELECTED];
 	int nPawns = 0;
@@ -1189,8 +1216,13 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		nPawns++;
 	}
 
+#ifdef _MSC_VER
+	if ( nPawns <= 0 )
+		return false;
+#else
 	if ( !nPawns )
 		return false;
+#endif
 
 	if ( !m_iPreferredPawnsGroupsCount )
 	{
@@ -1202,16 +1234,31 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
 		std::sort( pawns, pawns + nPawns, [=]( CHandle<CNPC_Xort> hFirst, CHandle<CNPC_Xort> hSecond )
 		{
+#ifdef _MSC_VER
+			size_t iFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;
+			size_t iSecond = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;
+			if ( iFirst == iSecond )
+			{
+				return ( GetAbsOrigin() - hFirst->GetAbsOrigin() ).LengthSqr() < ( GetAbsOrigin() - hSecond->GetAbsOrigin() ).LengthSqr();
+			}
+
+			return iFirst < iSecond;
+#else
 			string_t *pFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } );
 			string_t *pSecond = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hSecond->GetEntityName() ), STRING( strGroup ) ); } );
 			if ( pFirst != pSecond )
 				return pFirst < pSecond;
 
 			return ( GetAbsOrigin() - hFirst->GetAbsOrigin() ).LengthSqr() < ( GetAbsOrigin() - hSecond->GetAbsOrigin() ).LengthSqr();
+#endif
 		} );
 	}
 
+#ifdef _MSC_VER
+	m_selectedPawnsList.AddMultipleToTail( MIN( nCount, nPawns ), pawns );
+#else
 	m_selectedPawnsList.AddMultipleToTail( MIN( nSelect, nPawns ), pawns );
+#endif
 	return true;
 }
 
@@ -1260,6 +1307,239 @@ bool CNPC_Xontroller::TelekinesisSelectObjects( int nCount, float flMinimumWeigh
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+void CNPC_Xontroller::StartTask( const Task_t *pTask )
+{
+	switch ( pTask->iTask )
+	{
+	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_ENABLE:
+		m_bIsGlowing = true;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_MATERIAL_GLOWING_DISABLE:
+		m_bIsGlowing = false;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_ENERGY_PROJECTILES_ENABLED:
+		if ( m_bIsAttackModeEnergyProjectilesEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_CLUSTER_PROJECTILES_ENABLED:
+		if ( m_bIsAttackModeClusterProjectilesEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_MIND_CONTROL_ENABLED:
+		if ( m_bIsAttackModeMindControlEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_TELEKINESIS_THROW_ENABLED:
+		if ( m_bIsAttackModeTelekinesisThrowEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_CHECK_IS_ATTACK_MODE_TELEKINESIS_SMASH_ENABLED:
+		if ( m_bIsAttackModeTelekinesisSmashEnabled && !m_bAreOtherAttacksDisabledDuringMindControl )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_SUCCESS:
+		m_outputEventOnScriptedTelekinesisSuccess.FireOutput( this, this );
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_TELEKINESIS_FAILURE:
+		m_outputEventOnScriptedTelekinesisFailure.FireOutput( this, this );
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_MIND_CONTROL_SUCCESS:
+		m_outputEventOnScriptedMindControlSuccess.FireOutput( this, this );
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_FIRE_OUTPUT_SCRIPTED_MIND_CONTROL_FAILURE:
+		m_outputEventOnScriptedMindControlFailure.FireOutput( this, this );
+		TaskComplete();
+		return;
+
+	case TASK_ANNOUNCE_ATTACK:
+		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_MOVE_AWAY, GetAbsOrigin(), 256, 2.5f, this );
+		EmitSound( "npc_sounds_alien_controller.Alert" );
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HANDS:
+		{
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_ATTACK_HANDS );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( NO_TASK_FAILURE );
+				return;
+			}
+
+			SetLayerPlaybackRate( iLayer, sk_xontroller_aggression_scale.GetFloat() );
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+		}
+		return;
+
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_HEAD:
+		{
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_ATTACK_HEAD );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( NO_TASK_FAILURE );
+				return;
+			}
+
+			SetLayerPlaybackRate( iLayer, sk_xontroller_aggression_scale.GetFloat() );
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+		}
+		return;
+
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS:
+		if ( m_selectedTelekinesisObjectsList.Count() )
+		{
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW, true );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( NO_TASK_FAILURE );
+				return;
+			}
+			SetLayerPlaybackRate( iLayer, sk_xontroller_aggression_scale.GetFloat() );
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+			m_flTelekinesisDelayRequestDuration = pTask->flTaskData;
+			DevMsg( "TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS: %f\n", m_flTelekinesisDelayRequestDuration );
+			return;
+		}
+
+		TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS:
+		if ( m_selectedTelekinesisObjectsList.Count() )
+		{
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH, true );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( NO_TASK_FAILURE );
+				return;
+			}
+			SetLayerPlaybackRate( iLayer, sk_xontroller_aggression_scale.GetFloat() );
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+			m_flTelekinesisDelayRequestDuration = pTask->flTaskData;
+			DevMsg( "TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS: %f\n", m_flTelekinesisDelayRequestDuration );
+			return;
+		}
+
+		TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SET_MINIMUM_WEIGHT:
+		m_flTelekinesisMinimumWeight = pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SET_MAXIMUM_WEIGHT:
+		m_flTelekinesisMaximumWeight = pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SET_SEARCH_RADIUS:
+		m_flTelekinesisSearchRadius = pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SET_LIFT_FORCE:
+		m_flTelekinesisLiftForce = pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SET_THROW_OR_SMASH_IMPULSE:
+		m_flTelekinesisThrowOrSmashImpulse = pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_TO_THROW:
+		if ( TelekinesisSelectObjects( (int)pTask->flTaskData, m_flTelekinesisMinimumWeight, m_flTelekinesisMaximumWeight, m_flTelekinesisSearchRadius, true ) )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_TO_SMASH:
+		if ( TelekinesisSelectObjects( (int)pTask->flTaskData, m_flTelekinesisMinimumWeight, m_flTelekinesisMaximumWeight, m_flTelekinesisSearchRadius, false ) )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_MIND_CONTROL_SET_SEARCH_RADIUS:
+		m_flMindControlSearchRadius = pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_MIND_CONTROL_SET_MAXIMUM_CONTROLLED_PAWNS:
+		m_iMindControlMaximumControlledPawns = (int)pTask->flTaskData;
+		TaskComplete();
+		return;
+
+	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS:
+		if ( MindControlSelectPawns( (int)pTask->flTaskData, m_flTelekinesisSearchRadius ) )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_ATTACK_OVERLAY_MIND_CONTROL_WAVE:
+		if ( m_selectedPawnsList.Count() )
+		{
+			int iLayer = AddGesture( (Activity)ACT_XONTROLLER_MIND_CONTROL, true );
+			if ( !IsValidLayer( iLayer ) )
+			{
+				TaskFail( NO_TASK_FAILURE );
+				return;
+			}
+			SetLayerWeight( iLayer, 1.0f );
+			SetLayerPriority( iLayer, 1 );
+			return;
+		}
+
+		TaskFail( NO_TASK_FAILURE );
+		return;
+
+	case TASK_XEN_CONTROLLER_CHECK_HAS_OWNERSHIP_OVER_PAWNS:
+		if ( m_controlledPawnsList.Count() )
+			TaskComplete();
+		else
+			TaskFail( NO_TASK_FAILURE );
+		return;
+
+	default:
+		BaseClass::StartTask( pTask );
+		return;
+	}
+}
+
+#else
 void CNPC_Xontroller::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
@@ -1485,6 +1765,7 @@ void CNPC_Xontroller::StartTask( const Task_t *pTask )
 	TaskComplete();
 }
 
+#endif
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::TakeOwnershipOverSelectedPawns( void )
 {
