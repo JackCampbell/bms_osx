@@ -1558,6 +1558,44 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 	C_BaseEntity::SetAllowPrecache( true );
 
 	KeyValues *pKV = new KeyValues( "KillStreakPackKeyValue" );
+#ifdef _MSC_VER
+	if ( pKV )
+	{
+		if ( !pKV->LoadFromFile( filesystem, pszFile ) )
+		{
+			Msg( "Killstreak Pack not found or error loading it!\n" );
+			if ( strcmp( pszFile, bm_killstreaks_voice_pack_file.GetDefault() ) )
+			{
+				Msg( "Loading Default Killstreak pack instead!\n" );
+				LoadVoicePack( bm_killstreaks_voice_pack_file.GetDefault() );
+			}
+			pKV->deleteThis();
+			C_BaseEntity::SetAllowPrecache( false );
+			return false;
+		}
+
+		KeyValues *pSound = pKV;
+		sscanf( pKV->GetName(), "%63[^.]", m_szVoicePack );
+		DevMsg( "Loading Killstreak Pack: %s\n", m_szVoicePack );
+
+		do
+		{
+			const char *pszSound = pSound->GetName();
+			DevMsg( "Precaching soundname %s\n", pszSound );
+			g_SoundEmitterSystem.PrecacheScriptSound( pszSound );
+			int nId = SoundnameToId( pszSound, true );
+			const char *pSoundName = UTIL_TranslateSoundName( pszSound, NULL );
+			while ( IsSoundChar( *pSoundName ) )
+				pSoundName++;
+			m_flSoundDurations[ nId ] = enginesound->GetSoundDuration( pSoundName );
+			pSound = pSound->GetNextKey();
+		} while ( pSound );
+	}
+
+	pKV->deleteThis();
+	C_BaseEntity::SetAllowPrecache( false );
+	return true;
+#else
 	bool bLoaded = true;
 	if ( pKV )
 	{
@@ -1590,6 +1628,7 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 	pKV->deleteThis();
 	C_BaseEntity::SetAllowPrecache( false );
 	return bLoaded;
+#endif
 }
 
 bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
