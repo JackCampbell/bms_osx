@@ -95,6 +95,9 @@ public:
 	virtual bool ShouldProbeCollideAgainstEntity( CBaseEntity* a0 );
 	virtual bool CreateBehaviors();
 	CBaseEntity *CreateFlameEntity( const char *pszAttachment );
+#ifdef _MSC_VER
+	void SetFlameLife( CBaseEntity *pFlame, float flLife );
+#endif
 	void MeleeAttack( bool bRight );
 	void InputChasePlayer( inputdata_t &inputdata );
 	void InputEndChase( inputdata_t &inputdata );
@@ -216,11 +219,20 @@ void CNPC_Gargantua::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
 		info.SetDamage( 0 );
 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
 
+#ifdef _MSC_VER
+		Vector vecReflect;
+		VectorMA( vecDir, -2.0f * DotProduct( ptr->plane.normal, vecDir ), ptr->plane.normal, vecReflect );
+		vecReflect += RandomVector( -0.2f, 0.2f );
+
+		trace_t tr;
+		UTIL_TraceLine( ptr->endpos, vecReflect * 8192 + ptr->endpos, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+#else
 		Vector vecReflect = vecDir + ptr->plane.normal * ( -2.0f * DotProduct( vecDir, ptr->plane.normal ) );
 		vecReflect += RandomVector( -0.2f, 0.2f );
 
 		trace_t tr;
 		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+#endif
 		UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
 	}
 	else if ( info.GetDamageType() & DMG_CLUB )
@@ -265,6 +277,112 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 	int nEvent = pEvent->Event();
 
 	if ( nEvent == AE_GARG_PUSH_TRIGGER )
+#ifdef _MSC_VER
+	{
+		if ( m_hTriggerPush )
+		{
+			if ( pEvent->options && pEvent->options[0] )
+			{
+				variant_t value;
+				value.SetFloat( atof( pEvent->options ) );
+				m_hTriggerPush->AcceptInput( "Push", this, this, value, 0 );
+			}
+		}
+		return;
+	}
+	if ( nEvent == AE_SCREEN_SHAKE )
+	{
+		char token[256];
+		const char *p = pEvent->options;
+
+		float flAmplitude = 0.0f;
+		float flFrequency = 0.0f;
+		float flDuration = 0.0f;
+		float flRadius = 0.0f;
+
+		p = nexttoken( token, p, ' ' );
+		if ( token[0] )
+			flAmplitude = atof( token );
+
+		p = nexttoken( token, p, ' ' );
+		if ( token[0] )
+			flFrequency = atof( token );
+
+		p = nexttoken( token, p, ' ' );
+		if ( token[0] )
+			flDuration = atof( token );
+
+		p = nexttoken( token, p, ' ' );
+		if ( token[0] )
+			flRadius = atof( token );
+
+		UTIL_ScreenShake( GetAbsOrigin(), flAmplitude, flFrequency, flDuration, flRadius, SHAKE_START );
+		return;
+	}
+	if ( nEvent == AE_GARG_FLAME_LEFT )
+	{
+		if ( !m_hFlameLeft )
+			m_hFlameLeft = CreateFlameEntity( "fireL" );
+
+		SetFlameLife( m_hFlameLeft.Get(), atof( pEvent->options ) );
+		return;
+	}
+	if ( nEvent == AE_GARG_FLAME_RIGHT )
+	{
+		if ( !m_hFlameRight )
+			m_hFlameRight = CreateFlameEntity( "fireR" );
+
+		SetFlameLife( m_hFlameRight, atof( pEvent->options ) );
+		return;
+	}
+	if ( nEvent == AE_MELEE_ATTACK_LEFT )
+	{
+		m_flNextAttack = gpGlobals->curtime + 0.5f;
+		MeleeAttack( false );
+		return;
+	}
+	if ( nEvent == AE_MELEE_ATTACK_RIGHT )
+	{
+		m_flNextAttack = gpGlobals->curtime + 0.5f;
+		MeleeAttack( true );
+		return;
+	}
+	if ( nEvent == GARG_AE_LEFT_FOOT )
+	{
+		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
+
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
+		return;
+	}
+	if ( nEvent == GARG_AE_RIGHT_FOOT )
+	{
+		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
+
+		if ( m_NPCState == NPC_STATE_COMBAT )
+			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
+		return;
+	}
+	if ( nEvent == AE_GARG_SCREENSHAKE )
+	{
+		UTIL_ScreenShake( WorldSpaceCenter(), 4.0f, 4.0f, 1.0f, 5000.0f, SHAKE_START );
+		return;
+	}
+	if ( nEvent == AE_GARG_REMOVE )
+	{
+		CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth() + 1337, DMG_BLAST | DMG_ALWAYSGIB );
+
+		Event_Killed( info );
+
+		if ( !Event_Gibbed( info ) )
+		{
+			Event_Dying();
+		}
+		return;
+	}
+
+	BaseClass::HandleAnimEvent( pEvent );
+#else
 	{
 		if ( m_hTriggerPush )
 		{
@@ -366,7 +484,20 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
 	{
 		BaseClass::HandleAnimEvent( pEvent );
 	}
+#endif
 }
+
+#ifdef _MSC_VER
+void CNPC_Gargantua::SetFlameLife( CBaseEntity *pFlame, float flLife )
+{
+	if ( pFlame )
+	{
+		variant_t value;
+		value.SetFloat( flLife );
+		pFlame->AcceptInput( "SetLife", this, this, value, 0 );
+	}
+}
+#endif
 
 void CNPC_Gargantua::MeleeAttack( bool bRight )
 {

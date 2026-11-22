@@ -122,6 +122,14 @@ private:
 
 	void			Frighten( void )
 	{
+#ifdef _MSC_VER
+		bool bWasFrightened = ( m_fTimeFrightenedUntil > gpGlobals->curtime );
+
+		m_fTimeFrightenedUntil = gpGlobals->curtime + xen_plantlight_delay.GetFloat() + RandomFloat( 0, xen_plantlight_delay_variance.GetFloat() );
+
+		if ( bWasFrightened )
+			return;
+#else
 		float flCurTime = gpGlobals->curtime;
 		float flOldTime = m_fTimeFrightenedUntil;
 
@@ -129,6 +137,7 @@ private:
 
 		if ( flOldTime > flCurTime )
 			return;
+#endif
 
 		if ( GetActivity() == GetExtendActivity() )
 		{

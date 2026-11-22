@@ -570,6 +570,29 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 	if ( !GetAttachment( pszAttachment, vecSrc ) )
 		return;
 
+#ifdef _MSC_VER
+	BMDetenatorID iDetenatorID = !bThunderball ? DETENATOR_ELECTRIC_BALL : DETENATOR_ELECTROCLUSTER_PARENT;
+	CBaseEntity *pEnemy = GetEnemy();
+	Vector vecTarget;
+	if ( pEnemy )
+	{
+		Vector vecPredicted, vecEnemyPredicted;
+		UTIL_PredictedPosition( this, 0.5f, &vecPredicted );
+		UTIL_PredictedPosition( pEnemy, 0.5f, &vecEnemyPredicted );
+		vecTarget = pEnemy->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - pEnemy->GetAbsOrigin() );
+	}
+	else
+	{
+		vecTarget = vecSrc + BodyDirection3D() * 65536.0f;
+	}
+
+	Vector vecDir = ( vecTarget - vecSrc ).Normalized() + RandomVector( -0.0625f, 0.0625f );
+
+	QAngle angAngles;
+	VectorAngles( vecDir, angAngles );
+
+	AngularImpulse vecAngVelocity = RandomAngularImpulse( -720.0f, 720.0f );
+#else
 	BMDetenatorID iDetenatorID = bThunderball ? DETENATOR_ELECTROCLUSTER_PARENT : DETENATOR_ELECTRIC_BALL;
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecTarget;
@@ -601,6 +624,7 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
 	vecAngVelocity.x = XONTROLLER_RANDOM( -720.0f, 720.0f );
 	vecAngVelocity.y = XONTROLLER_RANDOM( -720.0f, 720.0f );
 	vecAngVelocity.z = XONTROLLER_RANDOM( -720.0f, 720.0f );
+#endif
 
 	Vector vecVelocity = vecDir * 48.0f;
 
@@ -964,6 +988,20 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject, 
 //-----------------------------------------------------------------------------
 void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 {
+#ifdef _MSC_VER
+	float flCurTime = gpGlobals->curtime;
+	if ( m_flNextTelekinesisAvoidanceCheckTime > flCurTime + m_flTelekinesisAvoidanceCheckSpan )
+		return;
+
+	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
+	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+
+	if ( !IsValidLayer( iLayer ) )
+		return;
+
+	m_flNextTelekinesisAvoidanceCheckTime = flCurTime;
+#else
 	if ( m_flNextTelekinesisAvoidanceCheckTime > gpGlobals->curtime + m_flTelekinesisAvoidanceCheckSpan )
 		return;
 
@@ -975,6 +1013,7 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 		return;
 
 	m_flNextTelekinesisAvoidanceCheckTime = gpGlobals->curtime;
+#endif
 
 	Vector vecTarget = GetTelekinesisTargetPosition();
 	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
@@ -986,8 +1025,15 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
 		Vector vecOrigin = pObject->GetAbsOrigin();
 		Vector vecMins, vecMaxs;
 		pObject->CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+#ifdef _MSC_VER
+		vecMins -= vecOrigin;
+		vecMaxs -= vecOrigin;
+		vecMins -= Vector( 24.0f, 24.0f, 24.0f );
+		vecMaxs += Vector( 24.0f, 24.0f, 24.0f );
+#else
 		vecMins = vecMins - vecOrigin - Vector( 24.0f, 24.0f, 24.0f );
 		vecMaxs = vecMaxs + Vector( 24.0f, 24.0f, 24.0f ) - vecOrigin;
+#endif
 
 		trace_t tr;
 		UTIL_TraceHull( vecOrigin, vecTarget, vecMins, vecMaxs, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &tr );

@@ -766,13 +766,13 @@ bool CNPC_XenGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flI
 	{
 		Vector vecEnemyLKP = GetEnemyLKP();
 		Vector vecMoveDir = move.dir;
-		Vector vecToEnemy = vecEnemyLKP - EyePosition();
-		vecToEnemy.NormalizeInPlace();
+		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
 
 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
-		if ( flDot > -0.38268343f )
+		float flMinDot = -0.38268343f;
+		if ( flDot > flMinDot )
 		{
-			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot - flMinDot ) * 0.25f );
 		}
 	}
 
