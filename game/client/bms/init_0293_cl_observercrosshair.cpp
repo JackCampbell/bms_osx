@@ -115,9 +115,28 @@ bool CHudCrosshair::ShouldDraw( void )
 		!hud_crosshair_enable.GetInt() )
 		return false;
 
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer || !pPlayer->IsAlive() )
+		return false;
+
+	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
+	if ( pWeapon && !pWeapon->ShouldDrawCrosshair() )
+		return false;
+
+	if ( !pPlayer->IsInViewModelVGuiInputMode() && pPlayer->IsInVGuiInputMode() )
+		return false;
+
+	if ( !cl_observercrosshair.GetBool() && pPlayer->GetObserverMode() == OBS_MODE_ROAMING )
+		return false;
+
+	return CHudElement::ShouldDraw();
+#else
 	return ShouldDrawForPlayer();
+#endif
 }
 
+#ifndef _MSC_VER
 inline bool CHudCrosshair::ShouldDrawForPlayer()
 {
 	C_BasePlayer* pPlayer = C_BasePlayer::GetLocalPlayer();
@@ -136,6 +155,7 @@ inline bool CHudCrosshair::ShouldDrawForPlayer()
 
 	return CHudElement::ShouldDraw();
 }
+#endif
 
 void CHudCrosshair::OnThink()
 {
