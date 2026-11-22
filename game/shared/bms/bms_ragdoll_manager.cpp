@@ -346,19 +346,21 @@ void CBlackMesaRagdollManager::LevelInitPreEntity( void )
 
 bool CBlackMesaRagdollManager::RemoveRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 {
+	bool bRemoved = false;
 	RagdollList_t &list = m_Ragdolls[type];
 
-	for ( int i = list.Head(); i != list.InvalidIndex(); i = list.Next( i ) )
+	for ( int i = list.Head(); i < list.InvalidIndex(); i = list.Next( i ) )
 	{
 		if ( list[i] == pRagdoll )
 		{
 			list.Remove( i );
+			bRemoved = true;
 			m_iRagdollCount--;
-			return true;
+			break;
 		}
 	}
 
-	return false;
+	return bRemoved;
 }
 
 #else // !CLIENT_DLL
