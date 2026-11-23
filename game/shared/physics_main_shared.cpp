@@ -782,8 +782,10 @@ groundlink_t *CBaseEntity::AddEntityToGroundList( CBaseEntity *other )
 
 	if ( this == other )
 		return NULL;
+#ifdef CLIENT_DLL
 	if ( other->IsMarkedForDeletion() )
 		return NULL;
+#endif
 
 	// check if the edict is already in the list
 	groundlink_t *root = ( groundlink_t * )GetDataObject( GROUNDLINK );
@@ -1076,10 +1078,7 @@ const trace_t &CBaseEntity::GetTouchTrace( void )
 void CBaseEntity::PhysicsMarkEntitiesAsTouching( CBaseEntity *other, trace_t &trace )
 {
 	g_TouchTrace = trace;
-#if defined( CLIENT_DLL ) && !defined( _MSC_VER )
-	PhysicsMarkEntityAsTouched( other );
-	other->PhysicsMarkEntityAsTouched( this );
-#else
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
 	touchlink_t *link1 = PhysicsMarkEntityAsTouched( other );
 	touchlink_t *link2 = other->PhysicsMarkEntityAsTouched( this );
 	if ( link1 && !link2 )
@@ -1090,8 +1089,13 @@ void CBaseEntity::PhysicsMarkEntitiesAsTouching( CBaseEntity *other, trace_t &tr
 	{
 		PhysicsNotifyOtherOfUntouch( this, other );
 	}
+#else
+	PhysicsMarkEntityAsTouched( other );
+	other->PhysicsMarkEntityAsTouched( this );
 #endif
+#ifdef CLIENT_DLL
 	UTIL_ClearTrace( g_TouchTrace );
+#endif
 }
 
 void CBaseEntity::PhysicsMarkEntitiesAsTouchingEventDriven( CBaseEntity *other, trace_t &trace )
@@ -1113,7 +1117,9 @@ void CBaseEntity::PhysicsMarkEntitiesAsTouchingEventDriven( CBaseEntity *other, 
 	{
 		link->touchStamp = TOUCHSTAMP_EVENT_DRIVEN;
 	}
+#ifdef CLIENT_DLL
 	UTIL_ClearTrace( g_TouchTrace );
+#endif
 }
 
 //-----------------------------------------------------------------------------

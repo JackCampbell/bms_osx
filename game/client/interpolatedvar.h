@@ -1449,11 +1449,19 @@ inline void CInterpolatedVarArrayBase<Type, IS_ARRAY>::_Interpolate_Hermite(
 		// Note that QAngle has a specialization that will do quaternion interpolation here...
 		if ( m_bLooping[ i ] )
 		{
+#ifdef _MSC_VER
+			out[ i ] = LoopingLerp_Hermite( out[ i ], frac, prev->GetValue()[i], start->GetValue()[i], end->GetValue()[i] );
+#else
 			out[ i ] = LoopingLerp_Hermite( frac, prev->GetValue()[i], start->GetValue()[i], end->GetValue()[i] );
+#endif
 		}
 		else
 		{
+#ifdef _MSC_VER
+			out[ i ] = Lerp_Hermite( out[ i ], frac, prev->GetValue()[i], start->GetValue()[i], end->GetValue()[i] );
+#else
 			out[ i ] = Lerp_Hermite( frac, prev->GetValue()[i], start->GetValue()[i], end->GetValue()[i] );
+#endif
 		}
 
 		// Clamp the output from interpolation. There are edge cases where something like m_flCycle

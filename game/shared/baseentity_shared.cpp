@@ -1843,7 +1843,15 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 #if defined( GAME_DLL )
 	char szWeaponName[64] = "";
 #endif
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	bool bDoServerEffects = true;
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		bDoServerEffects = false;
+	}
+#else
 	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
+#endif
 
 #if defined( GAME_DLL )
 	if( IsPlayer() )

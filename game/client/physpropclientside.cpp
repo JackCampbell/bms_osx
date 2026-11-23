@@ -656,6 +656,83 @@ int FindBoneIndex( CStudioHdr *pHdr, const char *pszName )
 	return -1;
 }
 
+#ifdef _MSC_VER
+static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &position, const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, const breakablepropparams_t &params )
+{
+	if ( pModel->modelName )
+	{
+		int nModelIndex = modelinfo->GetModelIndex( pModel->modelName );
+		if ( nModelIndex != -1 )
+		{
+			SClientRagdollParams ragdollParams( 4, params.nGibType, pModel->health );
+
+			C_BaseAnimating *pRagdoll = pOwner->CreateRagdollCopy( ragdollParams, true );
+			if ( !pRagdoll )
+				return NULL;
+
+			matrix3x4_t deltaBones0[MAXSTUDIOBONES];
+			matrix3x4_t deltaBones1[MAXSTUDIOBONES];
+			matrix3x4_t currentBones[MAXSTUDIOBONES];
+
+			pOwner->GetRagdollInitBoneArrays( deltaBones0, deltaBones1, currentBones, 0.1f );
+
+			pRagdoll->SetModelName( AllocPooledString( pModel->modelName ) );
+			pRagdoll->SetModelByIndex( nModelIndex );
+
+			CStudioHdr *pRagdollHdr = pRagdoll->GetModelPtr();
+			CStudioHdr *pOwnerHdr = pOwner->GetModelPtr();
+
+			int nRagdollBones = pRagdollHdr->numbones();
+
+			matrix3x4_t ragdollDeltaBones0[MAXSTUDIOBONES];
+			matrix3x4_t ragdollDeltaBones1[MAXSTUDIOBONES];
+			matrix3x4_t ragdollCurrentBones[MAXSTUDIOBONES];
+			memset( ragdollDeltaBones0, 0, sizeof( ragdollDeltaBones0 ) );
+			memset( ragdollDeltaBones1, 0, sizeof( ragdollDeltaBones1 ) );
+			memset( ragdollCurrentBones, 0, sizeof( ragdollCurrentBones ) );
+
+			for ( int i = 0; i < nRagdollBones; i++ )
+			{
+				const char *pszBoneName = pRagdollHdr->pBone( i )->pszName();
+				int iOwnerBone = FindBoneIndex( pOwnerHdr, pszBoneName );
+				if ( iOwnerBone >= 0 )
+				{
+					ragdollDeltaBones0[i] = deltaBones0[iOwnerBone];
+					ragdollDeltaBones1[i] = deltaBones1[iOwnerBone];
+					ragdollCurrentBones[i] = currentBones[iOwnerBone];
+				}
+			}
+
+			Vector vecVel = velocity;
+			float flBurst = params.defBurstScale * pModel->burstScale;
+			if ( flBurst > 0.0f )
+			{
+				if ( vecVel.IsZero( 0.01f ) )
+				{
+					vecVel.Random( -666.0f, 666.0f );
+				}
+
+				float flLen = vecVel.NormalizeInPlace();
+
+				Vector pos;
+				MatrixGetColumn( ragdollDeltaBones0[0], 3, pos );
+				pos -= vecVel * flLen * flBurst;
+				MatrixSetColumn( pos, 3, ragdollDeltaBones0[0] );
+
+				MatrixGetColumn( ragdollDeltaBones0[1], 3, pos );
+				pos -= vecVel * flLen * flBurst * 0.5f;
+				MatrixSetColumn( pos, 3, ragdollDeltaBones0[1] );
+			}
+
+			pRagdoll->InitAsClientRagdoll( ragdollDeltaBones0, ragdollDeltaBones1, ragdollCurrentBones, 0.1f, vecVel, 0 );
+			pRagdoll->SetMoveType( MOVETYPE_VPHYSICS );
+			return pRagdoll;
+		}
+	}
+
+	return NULL;
+}
+#else
 static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmodel_t *pModel, const Vector &velocity, const breakablepropparams_t &params )
 {
 	if ( !pModel->modelName )
@@ -730,6 +807,7 @@ static C_BaseEntity *BreakModelCreateRagdoll( C_BaseAnimating *pOwner, breakmode
 	pRagdoll->SetMoveType( MOVETYPE_VPHYSICS );
 	return pRagdoll;
 }
+#endif
 
 CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, const Vector &position, 
 	const QAngle &angles, const Vector &velocity, const AngularImpulse &angVelocity, int nSkin, const breakablepropparams_t &params, bool bNoGibManager = false )
@@ -742,7 +820,11 @@ CBaseEntity *BreakModelCreateSingle( CBaseEntity *pOwner, breakmodel_t *pModel, 
 		return NULL;
 
 	if ( pModel->isRagdoll )
+#ifdef _MSC_VER
+		return BreakModelCreateRagdoll( pOwnerAnim, pModel, position, angles, velocity, angVelocity, params );
+#else
 		return BreakModelCreateRagdoll( pOwnerAnim, pModel, velocity, params );
+#endif
 
 	C_PhysPropClientside *pEntity = C_PhysPropClientside::CreateNew();
 

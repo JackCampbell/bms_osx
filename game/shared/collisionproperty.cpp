@@ -1177,6 +1177,49 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		return;
 	}
 
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	switch( m_nSurroundType )
+	{
+	case USE_OBB_COLLISION_BOUNDS:
+		Assert( GetSolid() != SOLID_CUSTOM );
+		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_ROTATION_EXPANDED_BOUNDS:
+		ComputeRotationExpandedBounds( pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_BEST_COLLISION_BOUNDS:
+		Assert( GetSolid() != SOLID_CUSTOM );
+		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_COLLISION_BOUNDS_NEVER_VPHYSICS:
+		Assert( GetSolid() != SOLID_CUSTOM );
+		ComputeCollisionSurroundingBox( false, pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_HITBOXES:
+		ComputeHitboxSurroundingBox( pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
+		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_SPECIFIED_BOUNDS:
+		VectorAdd( GetCollisionOrigin(), m_vecSpecifiedSurroundingMins, *pVecWorldMins );
+		VectorAdd( GetCollisionOrigin(), m_vecSpecifiedSurroundingMaxs, *pVecWorldMaxs );
+		break;
+
+	case USE_GAME_CODE:
+		GetOuter()->ComputeWorldSpaceSurroundingBox( pVecWorldMins, pVecWorldMaxs );
+		Assert( pVecWorldMins->x <= pVecWorldMaxs->x );
+		Assert( pVecWorldMins->y <= pVecWorldMaxs->y );
+		Assert( pVecWorldMins->z <= pVecWorldMaxs->z );
+		return;
+	}
+#else
 	switch( m_nSurroundType )
 	{
 	case USE_OBB_COLLISION_BOUNDS:
@@ -1220,6 +1263,7 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		Assert( pVecWorldMins->z <= pVecWorldMaxs->z );
 		return;
 	}
+#endif
 
 //#ifdef DEBUG
 #ifdef CLIENT_DLL
