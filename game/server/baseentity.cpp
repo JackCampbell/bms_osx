@@ -253,10 +253,11 @@ void SendProxy_BreakAngle( const SendProp *pProp, const void *pStruct, const voi
 	Assert( entity );
 
 	const QAngle *a;
+	const float *pLocalAngles = &entity->GetLocalAngles().x;
 
 	if ( entity->UseStepSimulationNetworkAngles( &a ) )
 	{
-		pOut->m_Float = anglemod( (*a)[ (const float *)pData - &entity->GetLocalAngles().x ] );
+		pOut->m_Float = anglemod( (*a)[ (const float *)pData - pLocalAngles ] );
 	}
 	else
 	{
@@ -2810,6 +2811,23 @@ bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 {
 	VPROF( __FUNCTION__ );
 
+#ifdef _MSC_VER
+	bool bVisible = FVisibleTrace( pEntity, pEntity->EyePosition(), traceMask, ppBlocker );
+
+	Vector vecMins = pEntity->GetCollideable()->OBBMins() * 0.9375f + pEntity->GetCollideable()->GetCollisionOrigin();
+	Vector vecMaxs = pEntity->GetCollideable()->OBBMaxs() * 0.9375f + pEntity->GetCollideable()->GetCollisionOrigin();
+	for ( int i = 0; i < 2; i++ )
+	{
+		if ( bVisible )
+			break;
+
+		Vector vecTarget;
+		vecTarget.x = RandomFloat( vecMins.x, vecMaxs.x );
+		vecTarget.y = RandomFloat( vecMins.y, vecMaxs.y );
+		vecTarget.z = RandomFloat( vecMins.z, vecMaxs.z );
+		bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
+	}
+#else
 	Vector vecTarget = pEntity->EyePosition();
 	bool bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 
@@ -2820,6 +2838,7 @@ bool CBaseEntity::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **p
 		vecTarget = Vector( RandomFloat( vecMins.x, vecMaxs.x ), RandomFloat( vecMins.y, vecMaxs.y ), RandomFloat( vecMins.z, vecMaxs.z ) );
 		bVisible = FVisibleTrace( pEntity, vecTarget, traceMask, ppBlocker );
 	}
+#endif
 
 	return bVisible;
 #line 2850
@@ -3251,6 +3270,34 @@ int CBaseEntity::Restore( IRestore &restore )
 }
 
 
+#ifdef _MSC_VER
+Vector ClampEntityPosition( const Vector &vecPosition )
+{
+	Vector vecReasonable = vecPosition;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( vecReasonable[i] ) )
+			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		else
+			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
+	}
+	return vecReasonable;
+}
+
+static QAngle ClampEntityAngles( const QAngle &angles, int nMaxRevolutions, int nWarnRevolutions )
+{
+	QAngle angReasonable = angles;
+	float flMaxAngle = nWarnRevolutions * 360.0;
+	for ( int i = 0; i < 3; ++i )
+	{
+		if ( !IsFinite( angReasonable[i] ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( angReasonable[i] ) > flMaxAngle )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+	}
+	return angReasonable;
+}
+#else
 FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
 {
 	{
@@ -3284,6 +3331,7 @@ FORCEINLINE void ClampAbsOriginAndAngles( CBaseEntity *pEntity )
 		pEntity->SetAbsAngles( angAbs );
 	}
 }
+#endif
 
 //-----------------------------------------------------------------------------
 // handler to do stuff before you are saved
@@ -3295,7 +3343,12 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 	CalcAbsolutePosition();
 	CalcAbsoluteVelocity();
 
+#ifdef _MSC_VER
+	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+#else
 	ClampAbsOriginAndAngles( this );
+#endif
 #line 3227
 }
 
@@ -3304,7 +3357,12 @@ void CBaseEntity::OnSave( IEntitySaveUtils *pUtils )
 //-----------------------------------------------------------------------------
 void CBaseEntity::OnRestore()
 {
+#ifdef _MSC_VER
+	SetAbsOrigin( ClampEntityPosition( GetAbsOrigin() ) );
+	SetAbsAngles( ClampEntityAngles( GetAbsAngles(), 768, 960 ) );
+#else
 	ClampAbsOriginAndAngles( this );
+#endif
 #line 3246
 
 	SimThink_EntityChanged( this );
@@ -3600,10 +3658,21 @@ int CBaseEntity::UpdateTransmitState()
 	}
 
 	// Always send the world
+#ifdef _MSC_VER
+	if ( GetModelIndex() == 1 )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+	if ( IsEFlagSet( EFL_IN_SKYBOX ) )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+#else
 	if ( GetModelIndex() == 1 || IsEFlagSet( EFL_IN_SKYBOX ) )
 	{
 		return SetTransmitState( FL_EDICT_ALWAYS );
 	}
+#endif
 
 	// by default cull against PVS
 	return SetTransmitState( FL_EDICT_PVSCHECK );
@@ -5742,12 +5811,14 @@ static ConCommand le_editor_selection_mode_enabled("le_editor_selection_mode_ena
 
 void CC_NewLight_Picker_selection_Lock( void )
 {
-	if ( !CBaseEntity::m_bNewLightEditorSelect )
+	if ( CBaseEntity::m_bNewLightEditorSelect )
+	{
+		CBaseEntity::m_bNewLightEditorSelect_Lock = true;
+	}
+	else
 	{
 		Msg( "LIGHT_EDITOR>> ERROR - Locking Selection only works when Light picker is active \n" );
-		return;
 	}
-	CBaseEntity::m_bNewLightEditorSelect_Lock = true;
 }
 static ConCommand le_editor_selection_lock("le_editor_selection_lock", CC_NewLight_Picker_selection_Lock, "Locks the selected light and exits selection mode", FCVAR_CHEAT);
 
@@ -5760,12 +5831,14 @@ static ConCommand xe_editor_selection_mode_enabled("xe_editor_selection_mode_ena
 
 void CC_NewXog_Picker_selection_Lock( void )
 {
-	if ( !CBaseEntity::m_bNewXogEditorSelect )
+	if ( CBaseEntity::m_bNewXogEditorSelect )
+	{
+		CBaseEntity::m_bNewXogEditorSelect_Lock = true;
+	}
+	else
 	{
 		Msg( "XOG_EDITOR>> ERROR - Locking Selection only works when XOG picker is active \n" );
-		return;
 	}
-	CBaseEntity::m_bNewXogEditorSelect_Lock = true;
 }
 static ConCommand xe_editor_selection_lock("xe_editor_selection_lock", CC_NewXog_Picker_selection_Lock, "Locks the selected XOG and exits selection mode", FCVAR_CHEAT);
 
@@ -6192,6 +6265,9 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
 	//        handling things like +/-180 degrees properly. This should be revisited.
 	//QAngle angleNormalize( AngleNormalize( angles.x ), AngleNormalize( angles.y ), AngleNormalize( angles.z ) );
 
+#ifdef _MSC_VER
+	QAngle angReasonable = ClampEntityAngles( angles, 768, 960 );
+#else
 	QAngle angReasonable = angles;
 	for ( int i = 0; i < 3; ++i )
 	{
@@ -6200,6 +6276,7 @@ void CBaseEntity::SetLocalAngles( const QAngle& angles )
 		else if ( fabs( angReasonable[i] ) > 345600.0f )
 			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
 	}
+#endif
 #line 6190
 	// Safety check against NaN's or really huge numbers
 	if ( !IsEntityQAngleReasonable( angReasonable ) )
@@ -6783,13 +6860,13 @@ void CBaseEntity::DispatchResponse( const char *conceptName )
 	const char *szResponse = result.GetResponsePtr();
 	switch ( result.GetType() )
 	{
-	case RESPONSE_SPEAK:
-		EmitSound( szResponse );
-		break;
-
 	case RESPONSE_NONE:
 		Warning( "env_speaker %s failed to find response to criteria.\n", STRING( GetEntityName() ) );
 #line 6666
+		break;
+
+	case RESPONSE_SPEAK:
+		EmitSound( szResponse );
 		break;
 
 	case RESPONSE_SENTENCE:

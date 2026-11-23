@@ -73,6 +73,10 @@
 #include "engine/iserverplugin.h"
 #ifdef _WIN32
 #include "ienginevgui.h"
+#ifdef SERVER_USES_VGUI
+#include "vgui_gamedll_int.h"
+#include "IGameUIFuncs.h"
+#endif
 #endif
 #include "ragdoll_shared.h"
 #include "toolframework/iserverenginetools.h"
@@ -185,6 +189,10 @@ IVDebugOverlay * debugoverlay = NULL;
 ISoundEmitterSystemBase *soundemitterbase = NULL;
 IServerPluginHelpers *serverpluginhelpers = NULL;
 IServerEngineTools *serverenginetools = NULL;
+#ifdef SERVER_USES_VGUI
+IEngineVGui *enginevgui = NULL;
+IGameUIFuncs *gameuifuncs = NULL;
+#endif
 ISceneFileCache *scenefilecache = NULL;
 IXboxSystem *xboxsystem = NULL;	// Xbox 360 only
 IMatchmaking *matchmaking = NULL;	// Xbox 360 only
@@ -808,6 +816,18 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 #endif
 	}
 
+#ifdef SERVER_USES_VGUI
+	if ( !engine->IsDedicatedServer() )
+	{
+		if ( ( enginevgui = (IEngineVGui *)appSystemFactory( VENGINE_VGUI_VERSION, NULL ) ) == NULL )
+			return false;
+#ifdef _WIN32
+		serverenginetools = ( IServerEngineTools * )appSystemFactory( VSERVERENGINETOOLS_INTERFACE_VERSION, NULL );
+#endif
+		gameuifuncs = ( IGameUIFuncs * )appSystemFactory( VENGINE_GAMEUIFUNCS_VERSION, NULL );
+	}
+#endif
+
 	// Yes, both the client and game .dlls will try to Connect, the soundemittersystem.dll will handle this gracefully
 	if ( !soundemitterbase->Connect( appSystemFactory ) )
 		return false;
@@ -878,6 +898,14 @@ bool CServerGameDLL::DLLInit( CreateInterfaceFn appSystemFactory,
 	IGameSystem::Add( SoundEmitterSystem() );
 
 	IGameSystem::Add( BlackMesaHeatMapSystem() );
+
+#ifdef SERVER_USES_VGUI
+	if ( enginevgui )
+	{
+		if ( !VGui_Init( appSystemFactory ) )
+			return false;
+	}
+#endif
 
 	CSessionManagerHandler::CreateSingleton();
 
@@ -957,6 +985,13 @@ void CServerGameDLL::DLLShutdown( void )
 	g_TextStatsMgr.WriteFile( filesystem );
 
 	IGameSystem::ShutdownAllSystems();
+
+#ifdef SERVER_USES_VGUI
+	if ( enginevgui )
+	{
+		VGui_Shutdown();
+	}
+#endif
 
 	CSessionManagerHandler::DestorySingleton();
 

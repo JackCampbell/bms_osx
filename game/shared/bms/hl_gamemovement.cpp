@@ -27,7 +27,14 @@ static ConVar sv_ladder_horizon( "sv_ladder_horizon", "-0.3", FCVAR_REPLICATED )
 
 bool CHL2GameMovement::LadderMove( void )
 {
+#ifdef _MSC_VER
+	if ( LadderMove_HL2_Ladder() )
+		return true;
+
+	return LadderMove_HL1_Ladder();
+#else
 	return LadderMove_HL2_Ladder() || LadderMove_HL1_Ladder();
+#endif
 }
 
 bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
@@ -47,7 +54,11 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
+#ifdef _MSC_VER
 		wishdir = player->m_vecLadderNormal; wishdir = -wishdir;
+#else
+		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
+#endif
 	}
 	else
 	{
@@ -445,9 +456,9 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 	if ( GetLadder() )
 		return true;
 
-	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
+	if ( !( trace.fraction < 1.0f ) || !BaseClass::OnLadder( trace ) )
 		return false;
-#line 452
+
 	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
 	if ( pSimpleLadder )
 	{
@@ -455,15 +466,15 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 		Vector vecTraceNormal = trace.plane.normal;
 		if ( vecLadderNormal.z < 1.0f && vecTraceNormal.z < 1.0f )
 		{
-			vecLadderNormal.z = 0.0f;
 			vecTraceNormal.z = 0.0f;
+			vecLadderNormal.z = 0.0f;
 			vecLadderNormal.NormalizeInPlace();
 			vecTraceNormal.NormalizeInPlace();
-			if ( DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
+			if ( vecLadderNormal.z < 1.0f && DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
 				return false;
 		}
 	}
-#line 468
+
 	if ( player->GetMoveType() != MOVETYPE_LADDER )
 	{
 		if ( player->GetGroundEntity() )
@@ -476,7 +487,10 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
 				vecForward2D.NormalizeInPlace();
 				Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
 				vecToLadder.NormalizeInPlace();
-				return sv_ladder_mount_dot.GetFloat() <= DotProduct2D( vecForward2D, vecToLadder );
+				float flDot = DotProduct2D( vecForward2D, vecToLadder );
+				if ( flDot < sv_ladder_mount_dot.GetFloat() )
+					return false;
+				return true;
 			}
 			return false;
 		}
@@ -1237,9 +1251,12 @@ bool CHL2GameMovement::LadderMove_HL2_Ladder( void )
 	{
 		// See if the player is looking toward the top or the bottom
 		Vector velocity;
-
+#ifdef CLIENT_DLL
+		VectorMA( m_vecForward * forwardSpeed, rightSpeed, m_vecRight, velocity );
+#else
 		VectorScale( m_vecForward, forwardSpeed, velocity );
 		VectorMA( velocity, rightSpeed, m_vecRight, velocity );
+#endif
 
 		VectorNormalize( velocity );
 

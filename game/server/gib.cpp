@@ -586,7 +586,7 @@ void CGib::ExplodeGibTouch( CBaseEntity *pOther )
 	trace_t tr;
 	tr = GetTouchTrace();
 
-	if ( m_bloodColor > DONT_BLEED )
+	if ( m_bloodColor >= 0 )
 	{
 		UTIL_BloodDecalTrace( &tr, m_bloodColor );
 		UTIL_BloodImpact( WorldSpaceCenter(), Vector( 0, 0, -1 ), m_bloodColor, 1 );
@@ -597,7 +597,7 @@ void CGib::ExplodeGibTouch( CBaseEntity *pOther )
 		float volume;
 		float vel = fabs( GetAbsVelocity().Length() );
 
-		volume = 0.8f * MIN( 1.0f, ((float)vel) / 450.0f );
+		volume = 0.8f * min( 1.0f, ((float)vel) / 450.0f );
 
 		CBreakable::MaterialSoundRandom( entindex(), (Materials)m_material, volume );
 	}

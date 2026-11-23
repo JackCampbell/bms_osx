@@ -1140,7 +1140,7 @@ int CheckEntityVelocity( Vector &v )
 	return -1;
 }
 
-static inline Vector GetReasonablePosition( const Vector &vecPosition )
+static Vector GetReasonablePosition( const Vector &vecPosition )
 {
 	Vector vecReasonable = vecPosition;
 	for ( int i = 0; i < 3; ++i )
@@ -1148,20 +1148,21 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
 		if ( !IsFinite( vecReasonable[i] ) )
 			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
 		else
-			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
 	}
 	return vecReasonable;
 }
 
-static inline QAngle GetReasonableAngles( const QAngle &angles )
+static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nWarnRevolutions = 960 )
 {
 	QAngle angReasonable = angles;
+	float flMaxAngle = nWarnRevolutions * 360.0;
 	for ( int i = 0; i < 3; ++i )
 	{
 		if ( !IsFinite( angReasonable[i] ) )
 			angReasonable[i] = 0.0f;
-		else if ( fabs( angReasonable[i] ) > 345600.0f )
-			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -768, 768 ) * 360.0f;
+		else if ( fabs( angReasonable[i] ) > flMaxAngle )
+			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
 	}
 	return angReasonable;
 }
@@ -1251,22 +1252,24 @@ int CBaseEntity::PreviousRagdollSeparationAttemptTick() const
 
 bool CBaseEntity::IncrementRagdollSeparationAttemptCount()
 {
-	if ( m_nPreviousRagdollSeparationAttemptTick == gpGlobals->tickcount )
-		return false;
-
-	m_nRagdollSeparationAttemptCount++;
-
-	if ( gpGlobals->tickcount - m_nPreviousRagdollSeparationAttemptTick > 1 )
+	if ( m_nPreviousRagdollSeparationAttemptTick != gpGlobals->tickcount )
 	{
-		m_nRagdollSeparationConsecutiveAttemptCount = 0;
-	}
-	else
-	{
-		m_nRagdollSeparationConsecutiveAttemptCount++;
+		m_nRagdollSeparationAttemptCount++;
+
+		if ( gpGlobals->tickcount - m_nPreviousRagdollSeparationAttemptTick <= 1 )
+		{
+			m_nRagdollSeparationConsecutiveAttemptCount++;
+		}
+		else
+		{
+			m_nRagdollSeparationConsecutiveAttemptCount = 0;
+		}
+
+		m_nPreviousRagdollSeparationAttemptTick = gpGlobals->tickcount;
+		return true;
 	}
 
-	m_nPreviousRagdollSeparationAttemptTick = gpGlobals->tickcount;
-	return true;
+	return false;
 }
 
 void CBaseEntity::ClearRagdollSeparationAttemptCount()
@@ -1338,11 +1341,13 @@ void CBaseEntity::VPhysicsSetObject( IPhysicsObject *pPhysics )
 		}
 	}
 	m_pPhysicsObject = pPhysics;
+#ifndef CLIENT_DLL
 	RemoveSolidFlags( FSOLID_NOT_MOVEABLE );
 	if ( m_pPhysicsObject && m_pPhysicsObject->IsStatic() )
 	{
 		AddSolidFlags( FSOLID_NOT_MOVEABLE );
 	}
+#endif
 	if ( bNew )
 	{
 		CollisionRulesChanged();
@@ -1502,6 +1507,82 @@ bool CBaseEntity::IsBSPModel() const
 //-----------------------------------------------------------------------------
 void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 {
+#ifdef CLIENT_DLL
+	bool bMarkedSurrounding = false;
+	int nDirtyFlags = 0;
+
+	if ( nChangeFlags & VELOCITY_CHANGED )
+	{
+		nDirtyFlags |= EFL_DIRTY_ABSVELOCITY;
+	}
+
+	if ( nChangeFlags & POSITION_CHANGED )
+	{
+		nDirtyFlags |= EFL_DIRTY_ABSTRANSFORM;
+		CollisionProp()->MarkPartitionHandleDirty();
+	}
+
+	if ( nChangeFlags & ANGLES_CHANGED )
+	{
+		nDirtyFlags |= EFL_DIRTY_ABSTRANSFORM;
+		if ( CollisionProp()->DoesRotationInvalidateSurroundingBox() )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+			bMarkedSurrounding = true;
+		}
+		nChangeFlags |= POSITION_CHANGED | VELOCITY_CHANGED;
+	}
+
+	if ( nChangeFlags & SEQUENCE_CHANGED )
+	{
+		if ( !bMarkedSurrounding && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+			bMarkedSurrounding = true;
+		}
+
+		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		nChangeFlags &= ~SEQUENCE_CHANGED;
+	}
+
+	if ( !bMarkedSurrounding && ( nChangeFlags & ( POSITION_CHANGED | ANGLES_CHANGED | BOUNDS_CHANGED ) ) )
+	{
+		if ( entindex() != 0 )
+		{
+			MarkRenderHandleDirty();
+			g_pClientShadowMgr->AddToDirtyShadowList( this );
+			g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		}
+	}
+
+	AddEFlags( nDirtyFlags );
+
+	bool bOnlyDueToAttachment = false;
+	if ( nChangeFlags & ( ANIMATION_CHANGED | BOUNDS_CHANGED ) )
+	{
+		if ( !( nChangeFlags & BOUNDS_CHANGED ) )
+		{
+			g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		}
+
+		if ( !( nChangeFlags & ( POSITION_CHANGED | VELOCITY_CHANGED | ANGLES_CHANGED ) ) )
+		{
+			bOnlyDueToAttachment = true;
+		}
+
+		nChangeFlags = POSITION_CHANGED | ANGLES_CHANGED | VELOCITY_CHANGED;
+	}
+
+	for ( CBaseEntity *pChild = FirstMoveChild(); pChild; pChild = pChild->NextMovePeer() )
+	{
+		if ( bOnlyDueToAttachment )
+		{
+			if ( ( pChild->GetParentAttachment() == 0 ) && !pChild->IsFollowingEntity() )
+				continue;
+		}
+		pChild->InvalidatePhysicsRecursive( nChangeFlags );
+	}
+#else
 	// Main entry point for dirty flag setting for the 90% case
 	// 1) If the origin changes, then we have to update abstransform, Shadow projection, PVS, KD-tree, 
 	//    client-leaf system.
@@ -1516,6 +1597,9 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 	// 1) Marking the surrounding bounds dirty will automatically mark KD tree + PVS dirty.
 	
 	int nDirtyFlags = 0;
+#ifdef _MSC_VER
+	bool bMarkedSurroundingBoundsDirty = false;
+#endif
 
 	if ( nChangeFlags & VELOCITY_CHANGED )
 	{
@@ -1544,6 +1628,9 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 			// NOTE: This will handle the KD-tree, surrounding bounds, PVS
 			// render-to-texture shadow, shadow projection, and client leaf dirty
 			CollisionProp()->MarkSurroundingBoundsDirty();
+#ifdef _MSC_VER
+			bMarkedSurroundingBoundsDirty = true;
+#endif
 		}
 		else
 		{
@@ -1561,7 +1648,11 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 
 	if ( nChangeFlags & SEQUENCE_CHANGED )
 	{
+#ifdef _MSC_VER
+		if ( !bMarkedSurroundingBoundsDirty && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+#else
 		if ( CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+#endif
 		{
 			CollisionProp()->MarkSurroundingBoundsDirty();
 		}
@@ -1604,6 +1695,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 		}
 		pChild->InvalidatePhysicsRecursive( nChangeFlags );
 	}
+#endif
 
 	//
 	// This code should really be in here, or the bone cache should not be in world space.
@@ -1710,12 +1802,14 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	int			nDamageType	= pAmmoDef->DamageType(info.m_iAmmoType);
 	int			nAmmoFlags	= pAmmoDef->Flags(info.m_iAmmoType);
 	
+	bool bDoServerEffects = true;
 #if defined( GAME_DLL )
 	char szWeaponName[64] = "";
-	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
-#else
-	bool bDoServerEffects = true;
 #endif
+	if ( g_pGameRules->IsMultiplayer() )
+	{
+		bDoServerEffects = false;
+	}
 
 #if defined( GAME_DLL )
 	if( IsPlayer() )
@@ -1796,14 +1890,13 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	{
 		iSeed = CBaseEntity::GetPredictionRandomSeed( true ) & 255;
 	}
-#ifdef GAME_DLL
 	else
 	{
 		iSeed = RandomInt( 0, 255 ) & 255;
 	}
-#endif
 
-#if defined( HL2MP ) && defined( GAME_DLL )
+#if defined( GAME_DLL )
+	float flDamage = info.m_flDamage;
 	int iEffectSeed = iSeed;
 #endif
 	//-----------------------------------------------------
@@ -1824,7 +1917,7 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 		// Prediction is only usable on players
 		if ( IsPlayer() )
 		{
-			RandomSeed( iSeed + iShot );	// init random system with this seed
+			RandomSeed( iSeed );	// init random system with this seed
 		}
 
 		// If we're firing multiple shots, and the first shot has to be bang on target, ignore spread
@@ -2134,12 +2227,13 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 		}
 #endif
 
+		iSeed++;
 	}
 
 #if defined( GAME_DLL )
 	if ( g_pGameRules->IsMultiplayer() && bDoServerEffects == false )
 	{
-		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iSeed, info.m_iShots, info.m_vecSpread.x, info.m_flDamage, bDoTracers, bDoImpacts );
+		TE_BlackMesaFireBullets( IsPlayer(), entindex(), tr.startpos, info.m_vecDirShooting, info.m_iAmmoType, iEffectSeed, info.m_iShots, info.m_vecSpread.x, flDamage, bDoTracers, bDoImpacts );
 	}
 #endif
 
@@ -2399,11 +2493,7 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 	if (flDamage == 0)
 		return;
 
-#ifdef CLIENT_DLL
-	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB | DMG_AIRBOAT)))
-#else
 	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB)))
-#endif
 		return;
 
 	// make blood decal on the wall!
@@ -2445,11 +2535,7 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 		cCount = 4;
 	}
 
-#ifdef CLIENT_DLL
-	float flTraceDist = (bitsDamageType & DMG_AIRBOAT) ? 384 : 172;
-#else
 	float flTraceDist = 172;
-#endif
 	for ( i = 0 ; i < cCount ; i++ )
 	{
 		vecTraceDir = vecDir * -1;// trace in the opposite direction the shot came from (the direction the shot is going)

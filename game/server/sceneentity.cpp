@@ -4687,11 +4687,8 @@ void PrecacheInstancedScene( char const *pszScene )
 		}
 	}
 
-	if ( pBuffer )
-	{
-		delete[] (char *)pBuffer;
+	delete[] (char *)pBuffer;
 #line 4626
-	}
 
 	g_pStringTableClientSideChoreoScenes->AddString( CBaseEntity::IsServer(), pszScene );
 }

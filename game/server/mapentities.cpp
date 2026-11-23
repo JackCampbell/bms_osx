@@ -18,9 +18,16 @@
 #include "datacache/imdlcache.h"
 #include "world.h"
 #include "toolframework/iserverenginetools.h"
+#ifdef _MSC_VER
+#include "materialsystem/imaterialsystem.h"
+#endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
+
+#ifdef _MSC_VER
+ConVar building_parallaxcubemapvolumes( "building_parallaxcubemapvolumes", "0", FCVAR_GAMEDLL | FCVAR_HIDDEN );
+#endif
 
 
 struct HierarchicalSpawnMapData_t
@@ -311,6 +318,13 @@ void MapEntity_ParseAllEntities(const char *pMapData, IMapEntityFilter *pFilter,
 {
 	VPROF("MapEntity_ParseAllEntities");
 
+#ifdef _MSC_VER
+	if ( building_parallaxcubemapvolumes.GetBool() )
+	{
+		materials->LoadParallaxCubemapVolumes( NULL );
+	}
+#endif
+
 	HierarchicalSpawnMapData_t *pSpawnMapData = new HierarchicalSpawnMapData_t[NUM_ENT_ENTRIES];
 	HierarchicalSpawn_t *pSpawnList = new HierarchicalSpawn_t[NUM_ENT_ENTRIES];
 
@@ -485,6 +499,16 @@ void MapEntity_ParseAllEntities(const char *pMapData, IMapEntityFilter *pFilter,
 
 	delete [] pSpawnMapData;
 	delete [] pSpawnList;
+
+#ifdef _MSC_VER
+	if ( building_parallaxcubemapvolumes.GetBool() )
+	{
+		char szMapName[512];
+		V_sprintf_safe( szMapName, "maps/%s.pcv", STRING( gpGlobals->mapname ) );
+		materials->SaveParallaxCubemapVolumes( szMapName );
+		building_parallaxcubemapvolumes.SetValue( 0 );
+	}
+#endif
 }
 
 void SpawnHierarchicalList( int nEntities, HierarchicalSpawn_t *pSpawnList, bool bActivateEntities )
@@ -573,10 +597,59 @@ const char *MapEntity_ParseEntity(CBaseEntity *&pEntity, const char *pEntData, I
 		{
 			pEntity->ParseMapData(&entData);
 		}
+#ifdef _MSC_VER
+		else
+		{
+			bool bWarn = true;
+			if ( FStrEq( className, "env_cubemap" ) )
+			{
+				if ( building_parallaxcubemapvolumes.GetBool() )
+				{
+					char szParallax[MAPKEY_MAXLENGTH];
+					if ( entData.ExtractValue( "parallax", szParallax ) )
+					{
+						char szOrigin[MAPKEY_MAXLENGTH];
+						char szBoxMin[MAPKEY_MAXLENGTH];
+						char szBoxMax[MAPKEY_MAXLENGTH];
+						bool bHasOrigin = entData.ExtractValue( "origin", szOrigin );
+						bool bHasBoxMin = entData.ExtractValue( "boxmin", szBoxMin );
+						bool bHasBoxMax = entData.ExtractValue( "boxmax", szBoxMax );
+						if ( bHasOrigin && bHasBoxMin && bHasBoxMax )
+						{
+							int nParallax = 0;
+							if ( sscanf( szParallax, "%d", &nParallax ) == 1 && nParallax )
+							{
+								Vector vecOrigin, vecBoxMin, vecBoxMax;
+								bool bValidOrigin = sscanf( szOrigin, "%g %g %g", &vecOrigin.x, &vecOrigin.y, &vecOrigin.z ) == 3;
+								bool bValidMin = sscanf( szBoxMin, "%g %g %g", &vecBoxMin.x, &vecBoxMin.y, &vecBoxMin.z ) == 3;
+								bool bValidMax = sscanf( szBoxMax, "%g %g %g", &vecBoxMax.x, &vecBoxMax.y, &vecBoxMax.z ) == 3;
+								if ( bValidOrigin && bValidMin && bValidMax )
+								{
+									materials->UpdateParallaxCubemapVolume( vecOrigin, vecBoxMin + vecOrigin, vecBoxMax + vecOrigin );
+								}
+							}
+						}
+					}
+				}
+				bWarn = false;
+			}
+			if ( !V_stricmp( className, "func_detail" ) )
+				bWarn = false;
+			if ( !V_stricmp( className, "func_remove" ) )
+				bWarn = false;
+			if ( !V_stricmp( className, "info_overlay" ) )
+				bWarn = false;
+			if ( bWarn )
+			{
+				Warning( "Can't init %s\n", className );
+			}
+		}
+#else
 		else if ( !UTIL_IsEngineOnlyEntity( className ) )
 		{
 			Warning("Can't init %s\n", className);
 		}
+#endif
 	}
 	else
 	{

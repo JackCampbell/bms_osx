@@ -1320,6 +1320,56 @@ bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	EmitSound( "BaseCombatCharacter.BmsCorpseGib" );
 
+#ifdef _MSC_VER
+	if ( m_bForceServerGibs )
+	{
+		IPhysicsObject *pPhysics = VPhysicsGetObject();
+		Vector velocity;
+		AngularImpulse angVelocity;
+		Vector origin;
+		QAngle angles;
+		if ( pPhysics )
+		{
+			pPhysics->GetVelocity( &velocity, &angVelocity );
+			pPhysics->GetPosition( &origin, &angles );
+			pPhysics->RecheckCollisionFilter();
+#line 1330
+		}
+		else
+		{
+			velocity = GetAbsVelocity();
+			QAngleToAngularImpulse( GetLocalAngularVelocity(), angVelocity );
+			origin = GetAbsOrigin();
+			angles = GetAbsAngles();
+		}
+
+		breakablepropparams_t params( GetAbsOrigin(), GetAbsAngles(), velocity, angVelocity );
+		params.impactEnergyScale = m_impactEnergyScale;
+		params.defCollisionGroup = GetCollisionGroup();
+		if ( params.defCollisionGroup == COLLISION_GROUP_NONE )
+		{
+			params.defCollisionGroup = COLLISION_GROUP_INTERACTIVE;
+		}
+		params.defBurstScale = 100;
+		params.nGibType = BM_GIB_NPC;
+		PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, false, true, true );
+
+		RemoveDeferred();
+		return true;
+	}
+	else
+	{
+		m_nDeathFlags |= 1;
+
+		Vector forceVector = CalcDamageForceVector( info );
+		if ( !BecomeRagdoll( info, forceVector ) )
+		{
+			CorpseFade();
+			return false;
+		}
+		return true;
+	}
+#else
 	if ( !m_bForceServerGibs )
 	{
 		m_nDeathFlags |= 1;
@@ -1366,6 +1416,7 @@ bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	RemoveDeferred();
 	return true;
+#endif
 #line 1336
 }
 
@@ -3530,6 +3581,27 @@ float CBaseCombatCharacter::GetTimeSinceLastInjury( int team /*= TEAM_ANY */ ) c
 //-----------------------------------------------------------------------------
 bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 {
+#ifdef _MSC_VER
+	if ( PropBreakablePrecacheAll( GetModelName() ) <= 0 )
+		return false;
+
+	SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
+
+	ConVarRef violence_hgibs( "violence_hgibs" );
+	ConVarRef violence_agibs( "violence_agibs" );
+	if ( HasHumanGibs() )
+	{
+		if ( violence_hgibs.IsValid() && !violence_hgibs.GetBool() )
+			return false;
+	}
+	else if ( HasAlienGibs() )
+	{
+		if ( violence_agibs.IsValid() && !violence_agibs.GetBool() )
+			return false;
+	}
+
+	return BlackMesaGibManager()->ShouldGib( criteria );
+#else
 	if ( PropBreakablePrecacheAll( GetModelName() ) > 0 )
 	{
 		SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
@@ -3550,6 +3622,7 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 		return BlackMesaGibManager()->ShouldGib( criteria );
 	}
 	return false;
+#endif
 #line 3591
 }
 

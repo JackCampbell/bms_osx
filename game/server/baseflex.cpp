@@ -1833,11 +1833,11 @@ bool CBaseFlex::ProcessGestureSceneEvent( CSceneEventInfo *info, CChoreoScene *s
 			float flDelta = GetAnimTimeInterval() * 2.0f;
 			if (IsMoving())
 			{
-				info->m_flWeight = MAX( info->m_flWeight - flDelta, 0.0f );
+				info->m_flWeight = MAX( info->m_flWeight - flDelta, 0.0 );
 			}
 			else
 			{
-				info->m_flWeight = MIN( info->m_flWeight + flDelta, 1.0f );
+				info->m_flWeight = MIN( info->m_flWeight + flDelta, 1.0 );
 			}
 		}
 #line 1842

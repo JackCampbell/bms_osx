@@ -792,12 +792,16 @@ void CBeam::BeamDamage( trace_t *ptr, int nDamageType )
 			ClearMultiDamage();
 			Vector dir = ptr->endpos - GetAbsOrigin();
 			VectorNormalize( dir );
+#ifdef _MSC_VER
+			CTakeDamageInfo info( this, this, m_flDamage * (gpGlobals->curtime - m_flFireTime), ( nDamageType > 0 ) ? nDamageType : DMG_ENERGYBEAM );
+#else
 			if ( nDamageType <= 0 )
 			{
 				nDamageType = DMG_ENERGYBEAM;
 			}
 
 			CTakeDamageInfo info( this, this, m_flDamage * (gpGlobals->curtime - m_flFireTime), nDamageType );
+#endif
 			CalculateMeleeDamageForce( &info, dir, ptr->endpos );
 			pHit->DispatchTraceAttack( info, dir, ptr );
 			ApplyMultiDamage();
