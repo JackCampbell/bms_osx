@@ -20,8 +20,6 @@ public:
 	{
 	}
 
-	virtual ~CBlackMesaCrateSpewManager();
-
 	virtual const SPropSpew *GetCrateSpew( const char *pszName ) const;
 
 	virtual bool Init()
@@ -79,8 +77,4 @@ const SPropSpew *CBlackMesaCrateSpewManager::GetCrateSpew( const char *pszName )
 	}
 
 	return NULL;
-}
-
-CBlackMesaCrateSpewManager::~CBlackMesaCrateSpewManager()
-{
 }
