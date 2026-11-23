@@ -84,21 +84,13 @@ static inline bool IsReasonableVector( const Vector &vec )
 Vector ClampVectorCoords( const Vector &vec )
 {
 	Vector out = vec;
-	for ( int i = 0; i < 3; i++ )
+	for ( int i = 0; i < 3; ++i )
 	{
 		float f = out[i];
 		if ( !IsFinite( f ) )
-		{
-			out[i] = -RAGDOLL_MAX_COORD;
-		}
+			out[i] = -( MAX_COORD_FLOAT - 0.0625f );
 		else
-		{
-			if ( f < -RAGDOLL_MAX_COORD )
-				f = -RAGDOLL_MAX_COORD;
-			else if ( f > RAGDOLL_MAX_COORD )
-				f = RAGDOLL_MAX_COORD;
-			out[i] = f;
-		}
+			out[i] = Max( Min( f, MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
 	}
 	return out;
 }
@@ -110,10 +102,10 @@ static inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
 		return vec3_origin;
 
 	float flLength = vec.Length();
-	if ( flLength > 0.0f )
-		return vec.Normalized() * MIN( flLength, flMaxLength );
+	if ( flLength <= 0.0f )
+		return vec3_origin;
 
-	return vec3_origin;
+	return vec.Normalized() * Min( flLength, flMaxLength );
 }
 #endif
 
@@ -128,35 +120,39 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
 
 	ragdoll_t *pRagdollT = m_pRagdoll->GetRagdoll();
 	IPhysicsObject *pRoot = pRagdollT->list[0].pObject;
-	if ( pRoot )
+	if ( !pRoot )
 	{
-		Vector vecPosition;
-		pRoot->GetPosition( &vecPosition, NULL );
-
-		Vector vecReasonable = ClampVectorCoords( vecPosition );
-
-		if ( vecPosition != vecReasonable )
-		{
-			DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n",
-				__FUNCTION__, vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRoot->GetName() );
-			ClientEntityList().AddToDeleteList( this );
-			return;
-		}
-
-		BaseClass::OnRestore();
-
-		if ( GetSequence() == -1 )
-		{
-			int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
-			if ( iSequence == -1 )
-				iSequence = 0;
-			BaseClass::SetSequence( iSequence );
-		}
+		DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
+		ClientEntityList().AddToDeleteList( this );
 		return;
 	}
 
-	DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
-	ClientEntityList().AddToDeleteList( this );
+	Vector vecPosition;
+	pRoot->GetPosition( &vecPosition, NULL );
+
+	Vector vecReasonable = ClampVectorCoords( vecPosition );
+
+	if ( vecPosition != vecReasonable )
+	{
+		DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n",
+			__FUNCTION__, vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRoot->GetName() );
+		ClientEntityList().AddToDeleteList( this );
+		return;
+	}
+
+	BaseClass::OnRestore();
+
+	if ( GetSequence() == -1 )
+	{
+		int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
+		if ( iSequence == -1 )
+			iSequence = 0;
+#ifdef _MSC_VER
+		BaseClass::SetSequence( iSequence );
+#else
+		SetSequence( iSequence );
+#endif
+	}
 }
 
 CStudioHdr *C_BlackMesaClientRagdoll::OnNewModel( void )
@@ -340,55 +336,7 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 	if ( !pPhysicsObject )
 		return;
 
-	if ( cl_clientragdoll_normalize_impact.GetBool() )
-	{
-		if ( IsReasonableVector( pTrace->startpos ) && IsReasonableVector( pTrace->endpos ) )
-		{
-			Vector vecStart = ClampVectorCoords( pTrace->startpos );
-			Vector vecEnd = ClampVectorCoords( pTrace->endpos );
-
-			Vector dir = vecEnd - vecStart;
-			bool bBlast = ( iDamageType & DMG_BLAST ) != 0;
-			bool bBuckshot = ( iDamageType & DMG_BUCKSHOT ) != 0;
-
-			Vector hitpos = bBlast ? vecStart : ClampVectorCoords( vecStart + dir * pTrace->fraction );
-
-			float flMinForce = RandomFloat( 1024.0f, 2048.0f );
-			float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( bBuckshot ? 2.0f : 1.0f );
-			flForce = Max( flMinForce, flForce );
-
-			dir = ClampVectorLength( dir.Normalized() * flForce, 65536.0f );
-
-			pPhysicsObject->ApplyForceOffset( dir, hitpos );
-
-			m_pRagdoll->ResetRagdollSleepAfterTime();
-
-			if ( CanGib() )
-			{
-				float flRawHealth = m_health - flDamage;
-				float flHealth = Max( 0.0f, flRawHealth );
-				if ( fabs( flHealth - m_health ) > FLT_EPSILON )
-				{
-					m_health = flHealth;
-				}
-
-				SBlackMesaGibCriteria criteria;
-				criteria.m_pEntity = this;
-				criteria.m_flDamage = flDamage;
-				criteria.m_flHealth = flRawHealth;
-				criteria.m_bitsDamageType = iDamageType;
-
-				if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
-				{
-					SUB_Remove();
-					return;
-				}
-			}
-
-			ResetBloodPoolThink();
-		}
-	}
-	else
+	if ( !cl_clientragdoll_normalize_impact.GetBool() )
 	{
 		Vector dir = pTrace->endpos - pTrace->startpos;
 		Vector hitpos = pTrace->endpos;
@@ -436,6 +384,54 @@ void C_BlackMesaClientRagdoll::ImpactTrace( trace_t *pTrace, float flDamage, int
 		}
 
 		ResetBloodPoolThink();
+	}
+	else
+	{
+		if ( IsReasonableVector( pTrace->startpos ) && IsReasonableVector( pTrace->endpos ) )
+		{
+			Vector vecStart = ClampVectorCoords( pTrace->startpos );
+			Vector vecEnd = ClampVectorCoords( pTrace->endpos );
+
+			Vector dir = vecEnd - vecStart;
+			bool bBlast = ( iDamageType & DMG_BLAST ) != 0;
+			bool bBuckshot = ( iDamageType & DMG_BUCKSHOT ) != 0;
+
+			Vector hitpos = !bBlast ? ClampVectorCoords( vecStart + dir * pTrace->fraction ) : vecStart;
+
+			float flMinForce = RandomFloat( 1024.0f, 2048.0f );
+			float flForce = ( bBlast ? 32.0f : 128.0f ) * flDamage * ( bBuckshot ? 2.0f : 1.0f );
+			flForce = Max( flMinForce, flForce );
+
+			dir = ClampVectorLength( dir.Normalized() * flForce, 65536.0f );
+
+			pPhysicsObject->ApplyForceOffset( dir, hitpos );
+
+			m_pRagdoll->ResetRagdollSleepAfterTime();
+
+			if ( CanGib() )
+			{
+				float flRawHealth = m_health - flDamage;
+				float flHealth = Max( 0.0f, flRawHealth );
+				if ( fabs( flHealth - m_health ) > FLT_EPSILON )
+				{
+					m_health = flHealth;
+				}
+
+				SBlackMesaGibCriteria criteria;
+				criteria.m_pEntity = this;
+				criteria.m_flDamage = flDamage;
+				criteria.m_flHealth = flRawHealth;
+				criteria.m_bitsDamageType = iDamageType;
+
+				if ( BlackMesaGibManager()->ShouldGib( criteria ) && GibRagdoll( hitpos, dir, 0 ) )
+				{
+					SUB_Remove();
+					return;
+				}
+			}
+
+			ResetBloodPoolThink();
+		}
 	}
 }
 

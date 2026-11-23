@@ -151,7 +151,7 @@ void C_XenIntBarrel::CreateLightEffects( void )
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_intbarrel_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nShadowType;
+			m_pLight->m_Faces[i].m_nShadowRes = nShadowType;
 		}
 	}
 
