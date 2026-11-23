@@ -23,25 +23,30 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 BehaviorResult_e CBehaviorTreeNodeNPCInterrupter::Update()
 {
+	bool bInterrupted = false;
 	if ( m_pOuter )
 	{
-		for ( int i = 0; i < m_listCheckConditions.Count(); i++ )
+		for ( int i = 0; i < m_listCheckConditions.Count() && !bInterrupted; i++ )
 		{
 			int iCondition = m_listCheckConditions[i];
 			if ( m_pOuter->HasCondition( iCondition, true ) || m_pOuter->HasCondition( iCondition, false ) )
 			{
-				for ( int j = 0; j < m_listClearConditions.Count(); j++ )
-				{
-					m_pOuter->ClearCondition( m_listClearConditions[j] );
-				}
-
-				if ( !m_pChild )
-					return BEHAVIOR_FAILURE;
-
-				m_pChild->Terminate();
-				return BEHAVIOR_FAILURE;
+				bInterrupted = true;
 			}
 		}
+	}
+
+	if ( bInterrupted )
+	{
+		for ( int j = 0; j < m_listClearConditions.Count(); j++ )
+		{
+			m_pOuter->ClearCondition( m_listClearConditions[j] );
+		}
+
+		if ( m_pChild )
+			m_pChild->Terminate();
+
+		return BEHAVIOR_FAILURE;
 	}
 
 	return BaseClass::Update();
