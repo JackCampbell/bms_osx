@@ -77,13 +77,13 @@ public:
 		return ITERATION_STOP;
 	}
 
-	int PerformTrace( Ray_t &ray, const Vector &vecDir, unsigned int nMask, ITraceFilter *pFilter )
+	void PerformTrace( Ray_t &ray, const Vector &vecDir, unsigned int nMask, ITraceFilter *pFilter )
 	{
 		BulletTrace_t trWorld;
 		CTraceFilterWorldOnly worldFilter;
 		enginetrace->TraceRay( ray, MASK_SOLID & ~CONTENTS_GRATE, &worldFilter, &trWorld.trace );
 		if ( trWorld.trace.startsolid )
-			return 0;
+			return;
 
 		trWorld.hEntity = trWorld.trace.m_pEnt;
 		m_WorldTrace = trWorld;
@@ -109,7 +109,7 @@ public:
 
 			enginetrace->ClipRayToCollideable( ray, nMask, trWorld.pCollideable, &trWorld.trace );
 			if ( trWorld.trace.allsolid )
-				return 0;
+				return;
 
 			if ( !( trWorld.trace.fraction >= 1.0f ) )
 			{
@@ -122,8 +122,6 @@ public:
 		{
 			m_Traces.Insert( 1.0f, m_WorldTrace );
 		}
-
-		return m_Traces.Count();
 	}
 
 	BulletTrace_t m_WorldTrace;
@@ -898,8 +896,12 @@ static void FireWeaponBullet( WeaponBulletInfo_t &info, const Vector &vecDir, IT
 		enumerator.m_Entities.RemoveAll();
 		enumerator.m_Traces.RemoveAll();
 
-		int nTraces = enumerator.PerformTrace( ray, vecDir, info.nMask, &filter );
+		enumerator.PerformTrace( ray, vecDir, info.nMask, &filter );
 		if ( enumerator.m_WorldTrace.trace.startsolid )
+			break;
+
+		int nTraces = enumerator.m_Traces.Count();
+		if ( nTraces == 0 )
 			break;
 
 		for ( unsigned short i = enumerator.m_Traces.FirstInorder(); nTraces > 0 && i != enumerator.m_Traces.InvalidIndex(); i = enumerator.m_Traces.NextInorder( i ), nTraces-- )
@@ -1068,8 +1070,13 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 		float flRadiusSqrt = sqrtf( flRadius );
 		float flBias = IsPlayer() ? 1.0f : RandomFloat( 0.0f, 0.5f );
 
+#ifdef _MSC_VER
 		float flSin, flCos;
 		SinCos( flAngle, &flSin, &flCos );
+#else
+		float flSin = sinf( flAngle );
+		float flCos = cosf( flAngle );
+#endif
 
 		float flScale = Lerp( flBias, flRadiusSqrt, flRadius );
 		float x = flCos * flScale * flSpreadScale * info.pBullet->m_vecSpread.x;

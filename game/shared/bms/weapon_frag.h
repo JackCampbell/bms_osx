@@ -135,10 +135,14 @@ public:
 		{
 			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
-				if ( GetFuseTime() > gpGlobals->curtime - m_flPrimeTime )
+				float flElapsed = gpGlobals->curtime - m_flPrimeTime;
+				if ( GetFuseTime() > flElapsed )
 				{
 					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+					{
+						BaseClass::ItemPostFrame();
 						return;
+					}
 				}
 				m_bIsThrowing = false;
 
@@ -156,6 +160,8 @@ public:
 				SetNextReload( gpGlobals->curtime + SequenceDuration() );
 			}
 		}
+
+		BaseClass::ItemPostFrame();
 	}
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )

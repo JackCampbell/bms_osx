@@ -313,7 +313,7 @@ void CBlackMesaKillStreaks::ClearAllKillStreaks( void )
 
 void CBlackMesaKillStreaks::ClearKillStreak( int iPlayer )
 {
-	if ( iPlayer >= 0 && iPlayer < ARRAYSIZE( m_KillStreaks ) )
+	if ( iPlayer >= 0 && iPlayer <= MAX_PLAYERS )
 	{
 		V_memset( &m_KillStreaks[iPlayer], 0, sizeof( KillStreak_t ) );
 	}

@@ -221,7 +221,7 @@ public:
 #endif
 	}
 
-#ifdef CLIENT_DLL
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
 	NOINLINE void	OnChargeComplete( void )
 #else
 	void	OnChargeComplete( void )
@@ -322,6 +322,38 @@ public:
 		}
 
 		float flChargeTime = gpGlobals->curtime - m_flChargeStartTime;
+#ifdef CLIENT_DLL
+		do
+		{
+			if ( pPlayer->GetWaterLevel() == WL_Eyes )
+			{
+				StopCharge();
+				break;
+			}
+
+			if ( flChargeTime > sk_weapon_tau_full_charge_time.GetFloat() )
+			{
+				if ( !m_bChargeComplete )
+				{
+					OnChargeComplete();
+				}
+
+				if ( flChargeTime > sk_weapon_tau_overcharge_time.GetFloat() )
+				{
+					break;
+				}
+			}
+			else if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
+			{
+				pPlayer->RemoveAmmo( 1, m_iPrimaryAmmoType );
+			}
+
+			m_flNextSecondaryAttack = gpGlobals->curtime + sk_weapon_tau_full_charge_time.GetFloat() / sk_weapon_tau_full_charge_required_ammo.GetFloat();
+			return;
+		} while ( false );
+
+		Overcharge( pPlayer, flChargeTime );
+#else
 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
 		{
 			StopCharge();
@@ -348,6 +380,7 @@ public:
 		}
 
 		m_flNextSecondaryAttack = gpGlobals->curtime + sk_weapon_tau_full_charge_time.GetFloat() / sk_weapon_tau_full_charge_required_ammo.GetFloat();
+#endif
 	}
 
 	void	FireChargedBeam( void )
