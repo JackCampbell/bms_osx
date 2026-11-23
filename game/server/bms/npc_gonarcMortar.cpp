@@ -330,15 +330,15 @@ bool CalculateRandomPointsInSphereFractal16( float flRadius1, float flRandom1, f
 
 bool CalculateRandomPointsInSphereFractal3( float flRadius, float flRandom, CUtlVector<Vector> &points )
 {
-	float flMin = 1.0f - flRandom;
-	flRadius = ( RandomFloat( 0, 1 ) * flRandom + flMin ) * flRadius;
+	float flR = flRadius * ( 1.0f - flRandom ) + RandomFloat( 0, 1 ) * ( flRadius * flRandom );
 
 	Vector vecCenter = vec3_origin;
 	int nStart = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 120 )
+	for ( int i = 0; i < 3; i++ )
 	{
-		float flAngle = DEG2RAD( i + nStart );
-		points.AddToTail( vecCenter + Vector( cosf( flAngle ) * flRadius, sinf( flAngle ) * flRadius, 0 ) );
+		float flAngle = DEG2RAD( nStart + i * 120 );
+		Vector vecRing = Vector( cosf( flAngle ), sinf( flAngle ), 0 ) * flR;
+		points.AddToTail( vecCenter + vecRing );
 	}
 
 	return true;
@@ -346,15 +346,15 @@ bool CalculateRandomPointsInSphereFractal3( float flRadius, float flRandom, CUtl
 
 bool CalculateRandomPointsInSphereFractal4( float flRadius, float flRandom, CUtlVector<Vector> &points )
 {
-	float flMin = 1.0f - flRandom;
-	flRadius = ( RandomFloat( 0, 1 ) * flRandom + flMin ) * flRadius;
+	float flR = flRadius * ( 1.0f - flRandom ) + RandomFloat( 0, 1 ) * ( flRadius * flRandom );
 
 	Vector vecCenter = vec3_origin;
 	int nStart = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 90 )
+	for ( int i = 0; i < 4; i++ )
 	{
-		float flAngle = DEG2RAD( i + nStart );
-		points.AddToTail( vecCenter + Vector( cosf( flAngle ) * flRadius, sinf( flAngle ) * flRadius, 0 ) );
+		float flAngle = DEG2RAD( nStart + i * 90 );
+		Vector vecRing = Vector( cosf( flAngle ), sinf( flAngle ), 0 ) * flR;
+		points.AddToTail( vecCenter + vecRing );
 	}
 
 	return true;
