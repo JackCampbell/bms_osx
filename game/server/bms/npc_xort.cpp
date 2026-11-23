@@ -1847,7 +1847,10 @@ void CNPC_Xort::AlertSound( void )
 
 		if ( m_nXortState == XORT_STATE_EVIL && !m_bAlertCallDone )
 		{
-			IamInDangerCall( GetEnemy(), true, m_nAlertCallEveryone > 0, m_fAlertCallRadius );
+			bool bCallAll = m_nAlertCallEveryone > 0;
+			float flRadius = m_fAlertCallRadius;
+			CBaseEntity *pEnemy = GetEnemy();
+			IamInDangerCall( pEnemy, true, bCallAll, flRadius );
 			m_bAlertCallDone = true;
 		}
 	}
