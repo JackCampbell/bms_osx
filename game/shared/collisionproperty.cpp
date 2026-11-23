@@ -883,9 +883,7 @@ void CCollisionProperty::RandomPointInBounds( const Vector &vecNormalizedMins, c
 }
 
 
-#ifndef CLIENT_DLL
 bool g_bRepeatTransformAABB = false;
-#endif
 #line 886
 //-----------------------------------------------------------------------------
 // Transforms an AABB measured in entity space to a box that surrounds it in world space
@@ -900,16 +898,12 @@ void CCollisionProperty::CollisionAABBToWorldAABB( const Vector &entityMins,
 	}
 	else
 	{
-#ifndef CLIENT_DLL
 		do
 		{
 			matrix3x4_t tm = CollisionToWorldTransform();
 			TransformAABB( tm, entityMins, entityMaxs, *pWorldMins, *pWorldMaxs );
 		}
 		while ( g_bRepeatTransformAABB );
-#else
-		TransformAABB( CollisionToWorldTransform(), entityMins, entityMaxs, *pWorldMins, *pWorldMaxs );
-#endif
 #line 900
 	}
 }
@@ -1333,16 +1327,16 @@ void CCollisionProperty::SetSurroundingBoundsType( SurroundingBoundsType_t type,
 //-----------------------------------------------------------------------------
 void CCollisionProperty::MarkSurroundingBoundsDirty()
 {
-#ifndef CLIENT_DLL
 	// don't bother with the world
 	if ( m_pOuter->entindex() == 0 )
 		return;
-#endif
 #line 1323
 	GetOuter()->AddEFlags( EFL_DIRTY_SURROUNDING_COLLISION_BOUNDS );
 	MarkPartitionHandleDirty();
 
 #ifdef CLIENT_DLL
+	GetOuter()->MarkRenderHandleDirty();
+	g_pClientShadowMgr->AddToDirtyShadowList( GetOuter() );
 	g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetOuter()->GetShadowHandle() );
 #else
 	GetOuter()->NetworkProp()->MarkPVSInformationDirty();
@@ -1497,20 +1491,10 @@ void CCollisionProperty::MarkPartitionHandleDirty()
 	
 	if ( !m_pOuter->IsEFlagSet( EFL_DIRTY_SPATIAL_PARTITION ) )
 	{
-#ifndef CLIENT_DLL
 		s_DirtyKDTree.AddEntity( m_pOuter );
 		m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
-#else
-		m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
-		s_DirtyKDTree.AddEntity( m_pOuter );
-#endif
 #line 1475
 	}
-
-#ifdef CLIENT_DLL
-	GetOuter()->MarkRenderHandleDirty();
-	g_pClientShadowMgr->AddToDirtyShadowList( GetOuter() );
-#endif
 }
 
 

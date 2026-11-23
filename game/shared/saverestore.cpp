@@ -3008,7 +3008,10 @@ CSaveRestoreData *SaveInit( int size )
 {
 	CSaveRestoreData	*pSaveData;
 
-#if ( defined( CLIENT_DLL ) || defined( DISABLE_DEBUG_HISTORY ) )
+#if defined( CLIENT_DLL )
+	if ( size <= 0 )
+		size = 8*1024*1024;		// Reserve 8192K for now, UNDONE: Shrink this after compressing strings
+#elif defined( DISABLE_DEBUG_HISTORY )
 	if ( size <= 0 )
 		size = 2*1024*1024;		// Reserve 2048K for now, UNDONE: Shrink this after compressing strings
 #else
