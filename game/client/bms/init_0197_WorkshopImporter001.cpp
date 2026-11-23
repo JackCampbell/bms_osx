@@ -39,7 +39,7 @@ void CBaseWorkshopImporter::ReloadResources()
 {
 	ParseParticleEffects( true, false );
 
-	ConVar *pLanguage = g_pCVar->FindVar( "cc_lang" );
+	IConVar *pLanguage = g_pCVar->FindVar( "cc_lang" );
 	if ( pLanguage )
 	{
 		OnCaptionLanguageChanged( pLanguage, true );

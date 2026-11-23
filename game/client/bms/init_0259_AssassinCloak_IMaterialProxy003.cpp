@@ -38,11 +38,7 @@ float CProxyAssassinCloak::GetCloakBlend( C_BaseAnimating *pAnimating )
 		}
 	}
 
-	if ( pAssassin )
-		return pAssassin->GetCloakBlend();
-
-	float flResult = 0.0f;
-	return flResult;
+	return pAssassin ? pAssassin->GetCloakBlend() : 0.0f;
 }
 
 void CProxyAssassinCloak::OnBind( void *pC_BaseEntity )

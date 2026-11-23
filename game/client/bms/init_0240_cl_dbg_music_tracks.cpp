@@ -286,6 +286,21 @@ void CBlackMesaMusicTrackManager::UpdateOperators( float flFrameTime )
 float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t *pActiveTrack )
 {
 	MusicTrack_t &track = m_Tracks[ pActiveTrack->m_nTrack ];
+#ifdef _MSC_VER
+	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
+	{
+		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+		int nPosition = abs( pActiveTrack->m_pChannel->GetSamplePosition() );
+		float flSecondsPlayed = ( (float)nPosition / (float)nSampleRate ) * pActiveTrack->m_pChannel->GetPlaybackRate();
+		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
+		return ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
+	}
+	else
+	{
+		Warning( "Failed to compute measure time for track: %s\n", track.m_Params.soundname );
+		return FLT_MAX;
+	}
+#else
 	float flTimeToNextMeasure = FLT_MAX;
 
 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
@@ -303,6 +318,7 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 	}
 
 	return flTimeToNextMeasure;
+#endif
 }
 
 CUtlString CBlackMesaMusicTrackManager::GetTrackName( unsigned short iTrack )

@@ -245,7 +245,8 @@ void C_BotAI::UpdateClientSideAnimation()
 	bool bVisible = true;
 	if ( TheClientNextBots().SetupInFrustumData() )
 	{
-		bVisible = IsInFrustum();
+		if ( !IsInFrustum() )
+			bVisible = false;
 	}
 
 	UpdateSequenceAnimation( bVisible );
