@@ -82,7 +82,11 @@ static void *VTexFileSystemFactory( const char *pName, int *pReturnCode )
 	return NULL;
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE int GetScreenAspectRatio()
+#else
 static inline int GetScreenAspectRatio()
+#endif
 {
 	int nWide, nTall;
 	vgui::surface()->GetScreenSize( nWide, nTall );

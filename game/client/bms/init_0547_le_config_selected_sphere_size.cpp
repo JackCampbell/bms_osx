@@ -18,7 +18,7 @@ ConVar xe_config_selected_sphere_size( "xe_config_selected_sphere_size", "20", 0
 
 void CNewRenderer::DrawEditorSelection( const CViewSetup &view, bool bDraw, int nPass )
 {
-	if ( bDraw != true || nPass != 0 )
+	if ( !bDraw || nPass != 0 )
 		return;
 
 	float flRadius = le_config_selected_sphere_size.GetFloat() * 0.5f;
@@ -28,7 +28,8 @@ void CNewRenderer::DrawEditorSelection( const CViewSetup &view, bool bDraw, int 
 		if ( !pLight->m_bEditorSelected )
 			continue;
 
-		NDebugOverlay::Sphere( pLight->m_vecOrigin, flRadius, pLight->m_vecColor.x * 255.0f, pLight->m_vecColor.y * 255.0f, pLight->m_vecColor.z * 255.0f, true, gpGlobals->absoluteframetime );
+		Vector vecColor = pLight->m_vecColor * 255.0f;
+		NDebugOverlay::Sphere( pLight->m_vecOrigin, flRadius, (int)vecColor.x, (int)vecColor.y, (int)vecColor.z, true, gpGlobals->absoluteframetime );
 	}
 
 	for ( int i = 0; i < m_SpotLights.Count(); i++ )
@@ -37,7 +38,8 @@ void CNewRenderer::DrawEditorSelection( const CViewSetup &view, bool bDraw, int 
 		if ( !pLight->m_bEditorSelected )
 			continue;
 
-		NDebugOverlay::Sphere( pLight->m_vecOrigin, flRadius, pLight->m_vecColor.x * 255.0f, pLight->m_vecColor.y * 255.0f, pLight->m_vecColor.z * 255.0f, true, gpGlobals->absoluteframetime );
+		Vector vecColor = pLight->m_vecColor * 255.0f;
+		NDebugOverlay::Sphere( pLight->m_vecOrigin, flRadius, (int)vecColor.x, (int)vecColor.y, (int)vecColor.z, true, gpGlobals->absoluteframetime );
 		NDebugOverlay::Axis( m_SpotLights[i]->m_vecOrigin, m_SpotLights[i]->m_Face.m_angAngles, 20.0f, true, 0.0f );
 	}
 
@@ -47,7 +49,7 @@ void CNewRenderer::DrawEditorSelection( const CViewSetup &view, bool bDraw, int 
 		if ( !g_NewPostProcess.m_XogVolumes[i]->m_bLEditorSelected )
 			continue;
 
-		newLightPoint_t *pLight = m_PointLights[i];
-		NDebugOverlay::Sphere( pLight->m_vecOrigin, flRadius, pLight->m_vecColor.x * 255.0f, pLight->m_vecColor.y * 255.0f, pLight->m_vecColor.z * 255.0f, true, gpGlobals->absoluteframetime );
+		Vector vecColor = m_PointLights[i]->m_vecColor * 255.0f;
+		NDebugOverlay::Sphere( m_PointLights[i]->m_vecOrigin, flRadius, (int)vecColor.x, (int)vecColor.y, (int)vecColor.z, true, gpGlobals->absoluteframetime );
 	}
 }

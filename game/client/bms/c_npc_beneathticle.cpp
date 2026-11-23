@@ -104,11 +104,7 @@ float C_NPC_Beneathticle::GetChargeAmount( void )
 		flFraction = ( m_flGlowChangeTime - flCurTime ) + BENEATHTICLE_GLOW_FADE_TIME;
 
 	flFraction *= ( 1.0f / BENEATHTICLE_GLOW_FADE_TIME );
-	if ( flFraction < flMin )
-		return flMin;
-	if ( flFraction > 1.0f )
-		return 1.0f;
-	return flFraction;
+	return Clamp( flFraction, flMin, 1.0f );
 }
 #endif
 

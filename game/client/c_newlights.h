@@ -183,6 +183,9 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewLightPoint();
+#ifdef _MSC_VER
+	virtual ~C_NewLightPoint() {}
+#endif
 
 	virtual void	Spawn( void );
 	virtual void	Activate( void );
@@ -268,6 +271,9 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewLightSpot();
+#ifdef _MSC_VER
+	virtual ~C_NewLightSpot() {}
+#endif
 
 	virtual void	Spawn( void );
 	virtual void	Release( void );

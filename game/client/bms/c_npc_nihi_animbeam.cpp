@@ -85,10 +85,10 @@ void C_NihiAnimeBeam::OnDataChanged( DataUpdateType_t updateType )
 
 bool C_NihiAnimeBeam::ShouldDraw( void )
 {
-	if ( m_nState != 2 )
-		return false;
+	if ( m_nState == 2 )
+		return BaseClass::ShouldDraw();
 
-	return BaseClass::ShouldDraw();
+	return false;
 }
 
 void C_NihiAnimeBeam::Spawn( void )
@@ -98,8 +98,8 @@ void C_NihiAnimeBeam::Spawn( void )
 
 int C_NihiAnimeBeam::DrawModel( int flags )
 {
-	if ( m_nState != 2 )
-		return 0;
+	if ( m_nState == 2 )
+		return BaseClass::DrawModel( flags );
 
-	return BaseClass::DrawModel( flags );
+	return 0;
 }

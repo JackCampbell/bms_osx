@@ -975,7 +975,7 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
 		if ( !IsFinite( vecReasonable[i] ) )
 			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
 		else
-			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
 	}
 	return vecReasonable;
 }

@@ -1887,18 +1887,35 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 	SunLightState_t &lightState = state.m_CSMParallelSplit.GetLightState();
 
 	bool bConVarOverride = cl_csm_convar_override.GetBool();
+#ifdef _MSC_VER
+	C_CascadeLight *pCascadeLight = C_CascadeLight::Get();
+#endif
 
 	float flSlopeScaleDepthBiases[4] = { cl_csm_slopescaledepthbias_c0.GetFloat(), cl_csm_slopescaledepthbias_c1.GetFloat(), cl_csm_slopescaledepthbias_c2.GetFloat(), cl_csm_slopescaledepthbias_c3.GetFloat() };
 	float flDepthBiases[4] = { cl_csm_depthbias_c0.GetFloat(), cl_csm_depthbias_c1.GetFloat(), cl_csm_depthbias_c2.GetFloat(), cl_csm_depthbias_c3.GetFloat() };
 
+#ifdef _MSC_VER
+	int nCascadeIndex = 0;
+#endif
 	CMatRenderContextPtr pRenderContext( materials );
 
+#ifdef _MSC_VER
+	if ( (int)lightState.m_nShadowCascadeSize > 0 )
+	{
+		const bool ( *pRenderFlags )[5] = lightState.m_CascadeRenderFlags;
+		do
+		{
+			if ( !( ( m_nUnknown9938 > 0 ) && ( nCascadeIndex >= m_nUnknown9938 ) ) &&
+				 !( ( nOnlyCascade >= 0 ) && ( nOnlyCascade != nCascadeIndex ) ) )
+			{
+#else
 	for ( int nCascadeIndex = 0; nCascadeIndex < (int)lightState.m_nShadowCascadeSize; ++nCascadeIndex )
 	{
 		if ( ( m_nUnknown9938 > 0 ) && ( nCascadeIndex >= m_nUnknown9938 ) )
 			continue;
 		if ( ( nOnlyCascade != nCascadeIndex ) && ( nOnlyCascade >= 0 ) )
 			continue;
+#endif
 
 		CViewSetup shadowView;
 		shadowView.m_flAspectRatio = 1.0f;
@@ -1957,8 +1974,21 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 
 		if ( bIncludeViewModels )
 		{
+#ifdef _MSC_VER
+			if ( bConVarOverride )
+			{
+				flShadowSlopeScaleDepthBias = cl_csm_viewmodel_slopescaledepthbias.GetFloat();
+				flShadowDepthBias = cl_csm_viewmodel_depthbias.GetFloat();
+			}
+			else
+			{
+				flShadowSlopeScaleDepthBias = pCascadeLight->m_fViewModelSlopescaledepthbias;
+				flShadowDepthBias = pCascadeLight->m_fViewModelDepthbias;
+			}
+#else
 			flShadowSlopeScaleDepthBias = cl_csm_viewmodel_slopescaledepthbias.GetFloat();
 			flShadowDepthBias = cl_csm_viewmodel_depthbias.GetFloat();
+#endif
 		}
 
 		if ( lightState.m_bStaticCascade )
@@ -1986,6 +2016,22 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 		shadowView.m_pCSMVolumeCuller = &volumeCuller;
 
 		// Render to the shadow depth texture with appropriate view
+#ifdef _MSC_VER
+		if ( lightState.m_bStaticCascade )
+		{
+			const bool *pFlags = lightState.m_CascadeRenderFlags[0];
+			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTextureStatic, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], false );
+		}
+		else
+		{
+			const bool *pFlags = bIncludeViewModels ? lightState.m_CascadeRenderFlags[0] : *pRenderFlags;
+			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTexture, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], true );
+		}
+			}
+			++nCascadeIndex;
+			++pRenderFlags;
+		} while ( nCascadeIndex < (int)lightState.m_nShadowCascadeSize );
+#else
 		if ( !lightState.m_bStaticCascade )
 		{
 			const bool *pFlags = bIncludeViewModels ? lightState.m_CascadeRenderFlags[0] : lightState.m_CascadeRenderFlags[nCascadeIndex];
@@ -1996,6 +2042,7 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 			const bool *pFlags = lightState.m_CascadeRenderFlags[0];
 			view->UpdateCSMShadowDepthTexture( m_DummyColorTexture, m_ShadowDepthTextureStatic, shadowView, pFlags[0], pFlags[1], pFlags[2], pFlags[3], pFlags[4], false );
 		}
+#endif
 	}
 
 	pRenderContext->CullMode( MATERIAL_CULLMODE_CCW );

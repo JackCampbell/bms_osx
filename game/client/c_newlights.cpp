@@ -23,6 +23,15 @@ ConVar nr_debug_force_dynamic_on_all_stationary_lights( "nr_debug_force_dynamic_
 
 extern ConVar nr_debug_light_mesh_volumesize_large;
 
+#ifdef _MSC_VER
+#define ColorToLinear( vecOut, color, flScale ) \
+	do { \
+		(vecOut).x = GammaToLinearFullRange( (color).r * ( 1.0f / 255.0f ) ); \
+		(vecOut).y = GammaToLinearFullRange( (color).g * ( 1.0f / 255.0f ) ); \
+		(vecOut).z = GammaToLinearFullRange( (color).b * ( 1.0f / 255.0f ) ); \
+		(vecOut) *= (color).a * ( 1.0f / 255.0f ) * (flScale); \
+	} while ( 0 )
+#else
 static inline void ColorToLinear( Vector &vecOut, const color32 &color, float flScale )
 {
 	vecOut.x = GammaToLinearFullRange( color.r * ( 1.0f / 255.0f ) );
@@ -30,6 +39,7 @@ static inline void ColorToLinear( Vector &vecOut, const color32 &color, float fl
 	vecOut.z = GammaToLinearFullRange( color.b * ( 1.0f / 255.0f ) );
 	vecOut *= color.a * ( 1.0f / 255.0f ) * flScale;
 }
+#endif
 
 IMPLEMENT_CLIENTCLASS_DT( C_NewLightDir, DT_NewLightDir, CNewLightDir )
 	RecvPropBool( RECVINFO( m_bLightEnv ) ),
@@ -391,12 +401,21 @@ void C_NewLightPoint::UpdateGodRays( void )
 	m_GodRays.m_nGodRaysType = m_nGodRaysType;
 	m_GodRays.m_flDiskInnerSizePercent = m_fDiskInnerSizePercent;
 	ColorToLinear( m_GodRays.m_vecColorOuter, m_tColorOuter, flStyle );
+#ifdef _MSC_VER
+	m_GodRays.m_flEll_SR_ConstA = m_fEll_SR_ConstA;
+	m_GodRays.m_flEll_SR_ConstB = m_fEll_SR_ConstB;
+	m_GodRays.m_flEll_RRF_ConstA = m_fEll_RRF_ConstA;
+	m_GodRays.m_flEll_RRF_ConstB = m_fEll_RRF_ConstB;
+	m_GodRays.m_flEll_FR_ConstA = m_fEll_FR_ConstA;
+	m_GodRays.m_flEll_FR_ConstB = m_fEll_FR_ConstB;
+#else
 	m_GodRays.m_flEll_FR_ConstA = m_fEll_FR_ConstA;
 	m_GodRays.m_flEll_FR_ConstB = m_fEll_FR_ConstB;
 	m_GodRays.m_flEll_SR_ConstA = m_fEll_SR_ConstA;
 	m_GodRays.m_flEll_SR_ConstB = m_fEll_SR_ConstB;
 	m_GodRays.m_flEll_RRF_ConstA = m_fEll_RRF_ConstA;
 	m_GodRays.m_flEll_RRF_ConstB = m_fEll_RRF_ConstB;
+#endif
 	m_GodRays.m_flRotSpeed = m_fRotSpeed;
 	m_GodRays.m_flRotPatternFreq = m_fRotPatternFreq;
 	m_GodRays.m_bEnableWorldSpace = m_bEnableWorldSpace;
@@ -428,9 +447,12 @@ void C_NewLightPoint::ClientThink( void )
 		UpdateLight();
 		break;
 
+	case 3:
+		UpdateGodRays();
+		break;
+
 	case 4:
 		UpdateLight();
-	case 3:
 		UpdateGodRays();
 		break;
 	}

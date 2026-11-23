@@ -68,7 +68,7 @@ struct OcclusionKeyEqual
 {
 	bool operator()( const OcclusionKey_t &a, const OcclusionKey_t &b ) const
 	{
-		return a.m_nTypes == b.m_nTypes && a.m_nViewId == b.m_nViewId && a.m_nId == b.m_nId;
+		return a.m_nViewType == b.m_nViewType && a.m_nType == b.m_nType && a.m_nViewId == b.m_nViewId && a.m_nId == b.m_nId;
 	}
 };
 

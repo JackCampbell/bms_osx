@@ -56,11 +56,10 @@ void ProxyGameUI::RefreshComplete( HServerListRequest hRequest, EMatchMakingServ
 
 void ProxyGameUI::ColorPrint( const Color &clr, const char *pMessage )
 {
-	IProxyExternalUI *pExternalUI = m_pData->m_pExternalUI;
-	if ( pExternalUI )
+	if ( m_pData->m_pExternalUI )
 	{
 		Vector color( clr.r() / 255.0f, clr.g() / 255.0f, clr.b() / 255.0f );
-		pExternalUI->onGameConsoleColoredMessage( *(ProxyUIVector3D *)&color, clr.a() / 255.0f, pMessage );
+		m_pData->m_pExternalUI->onGameConsoleColoredMessage( *(ProxyUIVector3D *)&color, clr.a() / 255.0f, pMessage );
 	}
 }
 

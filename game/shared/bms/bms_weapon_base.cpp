@@ -125,7 +125,7 @@ bool CBlackMesaBaseWeapon::ShouldResetLower( void ) const
 
 bool CBlackMesaBaseWeapon::CanLower( void )
 {
-	return !ShouldResetLower();
+	return ShouldResetLower() ? false : true;
 }
 
 void CBlackMesaBaseWeapon::PrimaryAttack( void )
@@ -177,7 +177,7 @@ void CBlackMesaBaseWeapon::SecondaryAttackNPC( void )
 
 bool CBlackMesaBaseWeapon::IsPredicted( void ) const
 {
-	return g_pGameRules ? g_pGameRules->IsMultiplayer() : false;
+	return g_pGameRules && g_pGameRules->IsMultiplayer();
 }
 
 Activity CBlackMesaBaseWeapon::GetDrawActivity( void ) const
@@ -564,7 +564,7 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 bool CBlackMesaBaseWeapon::Ready( void )
 {
-#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+#ifdef _MSC_VER
 	if ( m_bIsLowered )
 		return ToggleLowered();
 
@@ -1083,19 +1083,20 @@ bool CBlackMesaBaseWeapon::Reload( void )
 
 	return false;
 #else
-	bool bRet = BaseClass::Reload();
-	if ( !bRet )
-		return bRet;
-
-	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( pPlayer )
+	if ( BaseClass::Reload() )
 	{
-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+		}
+
+		WeaponSound( RELOAD );
+
+		return true;
 	}
 
-	WeaponSound( RELOAD );
-
-	return bRet;
+	return false;
 #endif
 }
 

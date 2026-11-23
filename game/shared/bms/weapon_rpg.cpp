@@ -69,10 +69,7 @@ public:
 
 	virtual bool	HasAnyAmmo( void )
 	{
-		if ( m_hHomingGrenade.Get() )
-			return true;
-
-		return BaseClass::HasAnyAmmo();
+		return m_hHomingGrenade.Get() || BaseClass::HasAnyAmmo();
 	}
 
 	virtual void	OnRestore( void )
@@ -88,25 +85,27 @@ public:
 
 	virtual bool	Deploy( void )
 	{
-		if ( !BaseClass::Deploy() )
-			return false;
-		if ( m_bLaserOn )
-			StartLaser();
-		return true;
+		if ( BaseClass::Deploy() )
+		{
+			if ( m_bLaserOn )
+				StartLaser();
+			return true;
+		}
+		return false;
 #line 100
 	}
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{
-		bool bRet = BaseClass::Holster( pSwitchingTo );
-		if ( bRet )
+		if ( BaseClass::Holster( pSwitchingTo ) )
 		{
 			bool bLaserOn = m_bLaserOn;
 			StopLaser();
 			m_bLaserOn = bLaserOn;
+			return true;
 		}
 
-		return bRet;
+		return false;
 	}
 
 	virtual void	PrimaryAttackNPC( void )

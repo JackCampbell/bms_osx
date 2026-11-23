@@ -131,7 +131,10 @@ C_BlackMesaViewModel::C_BlackMesaViewModel()
 bool C_BlackMesaViewModel::ShouldPredict( void )
 {
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-		return C_BasePlayer::IsLocalPlayer( GetOwner() );
+	{
+		if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) )
+			return true;
+	}
 
 	return false;
 }

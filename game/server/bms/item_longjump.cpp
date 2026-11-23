@@ -24,14 +24,8 @@ public:
 
 	virtual bool OnTryPickUp( CBaseEntity *pOther )
 	{
-		bool bResult = false;
 		CBlackMesaPlayer *pPlayer = dynamic_cast< CBlackMesaPlayer* >( pOther );
-		if ( pPlayer )
-		{
-			bResult = pPlayer->EquipLongJump( HasSpawnFlags( SF_PICKUP_SILENT ) );
-		}
-
-		if ( bResult )
+		if ( pPlayer && pPlayer->EquipLongJump( HasSpawnFlags( SF_PICKUP_SILENT ) ) )
 		{
 			if ( !HasSpawnFlags( SF_PICKUP_SILENT ) )
 			{
@@ -41,13 +35,11 @@ public:
 			}
 
 			OnPlayerPickup( pPlayer );
-		}
-		else
-		{
-			OnPlayerDenied( pPlayer );
+			return true;
 		}
 
-		return bResult;
+		OnPlayerDenied( pPlayer );
+		return false;
 	}
 };
 
