@@ -335,8 +335,16 @@ void CAI_MotorTracks::UpdateYaw( int speed )
 	float yawSpeed = ( speed < 0 ) ? GetYawSpeed() : speed;
 
 	float flMaxYawSpeed = GetOuter()->MaxYawSpeed();
+#ifdef _MSC_VER
+	float flLastThink = GetOuter()->GetLastThink();
+	float dt = gpGlobals->curtime - flLastThink;
+	float newYaw = AI_ClampYaw( yawSpeed, GetLocalAngles().y, GetIdealYaw(), dt );
+	QAngle angles( 0, newYaw, 0 );
+	SetLocalAngles( angles );
+#else
 	float newYaw = AI_ClampYaw( yawSpeed, GetLocalAngles().y, GetIdealYaw(), gpGlobals->curtime - GetOuter()->GetLastThink() );
 	SetLocalAngles( QAngle( 0, newYaw, 0 ) );
+#endif
 
 	if ( GetOuter()->FacingIdeal() )
 	{
