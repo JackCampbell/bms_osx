@@ -229,29 +229,19 @@ void CNPC_Xentacle::HandleAnimEvent( animevent_t *pEvent )
 		Vector vecTip;
 		if ( GetAttachment( "Tip", vecTip ) )
 		{
-			float flRadius, flDamage;
-			if ( nEvent == AE_TENTACLE_TAP )
-			{
-				flDamage = 50.0f;
-				flRadius = 128.0f;
-			}
-			else
-			{
-				flDamage = 100.0f;
-				flRadius = 192.0f;
-			}
+			float flDamage = ( nEvent == AE_TENTACLE_TAP ) ? 50.0f : 100.0f;
+			float flRadius = ( nEvent == AE_TENTACLE_TAP ) ? 128.0f : 192.0f;
 
 			CTraceFilterWorldAndPropsOnly filter;
 			trace_t tr;
-			UTIL_TraceLine( vecTip + Vector( 0, 0, 32 ), vecTip - Vector( 0, 0, 64 ), MASK_SOLID_BRUSHONLY, &filter, &tr );
+			UTIL_TraceLine( vecTip + Vector( 0, 0, 32 ), vecTip + Vector( 0, 0, -64 ), MASK_SOLID_BRUSHONLY, &filter, &tr );
 
 			if ( tr.fraction < 1.0f )
 			{
 				UTIL_ImpactTrace( &tr, 1337.0f, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB );
 				UTIL_ScreenShake( tr.endpos, 5.0f, 4.0f, 1.0f, 256.0f, SHAKE_START );
 
-				CTakeDamageInfo info( this, this, flDamage, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB );
-				RadiusDamage( info, tr.endpos, flRadius, CLASS_NONE, this );
+				RadiusDamage( CTakeDamageInfo( this, this, flDamage, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB ), tr.endpos, flRadius, CLASS_NONE, this );
 
 				CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_CONTEXT_EXPLOSION, tr.endpos, 768, 0.25f, this );
 			}

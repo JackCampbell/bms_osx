@@ -82,7 +82,7 @@ enum
 };
 
 //=============================================================================
-class CNPC_XenTurret : public CAI_BaseNPC
+class CNPC_XenTurret final : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CNPC_XenTurret, CAI_BaseNPC );
 	DECLARE_DATADESC();

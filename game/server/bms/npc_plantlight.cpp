@@ -268,9 +268,21 @@ LINK_ENTITY_TO_CLASS( npc_plantlight_stalker, CNPCPlantLight );
 //-----------------------------------------------------------------------------
 void CNPCPlantLight::Precache( void )
 {
-	const char *pszModel = PLANTLIGHT_MODEL;
-	if ( m_iPlantType == PLANTLIGHT_TYPE_STALKER )
+	const char *pszModel;
+	switch ( m_iPlantType )
+	{
+	case PLANTLIGHT_TYPE_NORMAL:
+		pszModel = PLANTLIGHT_MODEL;
+		break;
+
+	case PLANTLIGHT_TYPE_STALKER:
 		pszModel = PLANTLIGHT_STALKER_MODEL;
+		break;
+
+	default:
+		pszModel = PLANTLIGHT_MODEL;
+		break;
+	}
 
 	PrecacheModel( pszModel );
 
