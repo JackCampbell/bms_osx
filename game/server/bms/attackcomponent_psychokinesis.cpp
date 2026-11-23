@@ -154,7 +154,7 @@ Vector CPsychokinesisObjectController::ComputeForceVector()
 			if ( pParent && !pParent->IsMarkedForDeletion() )
 			{
 				CBaseEntity *pObject;
-				IPhysicsObject *pPhysicsObject;
+				IPhysicsObject *pPhysicsObject = NULL;
 				if ( ValidateAndUnpackPsychokinesisObject( &pObject, &pPhysicsObject ) )
 				{
 					Vector vecMassCenter;
@@ -162,14 +162,9 @@ Vector CPsychokinesisObjectController::ComputeForceVector()
 
 					Vector vecToParent = pParent->EyePosition() - vecMassCenter;
 					float flDistance = vecToParent.NormalizeInPlace();
+					vecToParent *= flDistance * 0.125f;
 
-					Vector vecPull( 0, 0, 0 );
-					if ( flLiftForce > 0.0f )
-					{
-						vecPull = vecToParent * ( flDistance * 0.125f );
-					}
-
-					vecForce += vecPull;
+					vecForce += ( flLiftForce > 0.0f ) ? vecToParent : Vector( 0, 0, 0 );
 				}
 			}
 		}
@@ -185,6 +180,7 @@ Vector CPsychokinesisObjectController::ComputeForceVector()
 		break;
 
 	default:
+		vecForce = Vector( 0, 0, 0 );
 		break;
 	}
 

@@ -190,6 +190,18 @@ void CNihiBallz::OnRestore( void )
 			DispatchParticleEffect( "nihilanth_attack_bullethell_zap", vecOrigin, vec3_angle, this );
 		}
 		break;
+
+#ifdef _MSC_VER
+	case 2:
+	case 3:
+	case 4:
+		{
+			int nUnused = 0;
+			if ( myParams.ballType == 4 )
+				nUnused = 4;
+		}
+		break;
+#endif
 	}
 }
 

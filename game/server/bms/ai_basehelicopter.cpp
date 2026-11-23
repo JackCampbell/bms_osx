@@ -273,18 +273,14 @@ void CAI_BaseHelicopter::SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways )
 
 void CAI_BaseHelicopter::InputSetHealth( inputdata_t &inputdata )
 {
-	int iNewHealth = inputdata.value.Int();
-
-	if ( iNewHealth <= m_iMaxHealth )
+	if ( inputdata.value.Int() > m_iMaxHealth )
 	{
-		SetHealth( iNewHealth );
-		return;
+		SetHealth( inputdata.value.Int() );
+		m_iMaxHealth = std::max( m_iMaxHealth.Get(), m_iHealth.Get() );
 	}
-
-	SetHealth( iNewHealth );
-	if ( iNewHealth > m_iMaxHealth )
+	else
 	{
-		SetMaxHealth( iNewHealth );
+		SetHealth( inputdata.value.Int() );
 	}
 }
 

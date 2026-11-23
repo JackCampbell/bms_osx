@@ -94,11 +94,12 @@ int CNPC_Tentacle::GetLevelFromDeltaZ( float flDeltaZ ) const
 
 float CNPC_Tentacle::VecToYaw( const Vector &vecDir )
 {
-	float flYaw = 0;
+	float flYaw;
 	if ( vecDir.y != 0 && vecDir.x != 0 )
-	{
 		flYaw = RAD2DEG( atan2( vecDir.y, vecDir.x ) );
-	}
+	else
+		flYaw = 0;
+
 	return flYaw;
 }
 

@@ -352,8 +352,17 @@ const char *CAI_BaseMarine::SelectRandomExpressionForState( NPC_STATE state )
 	switch ( state )
 	{
 	case NPC_STATE_IDLE:
+#ifdef _MSC_VER
+		return MarineExpressions[ RandomInt( 0, MARINE_EXPRESSIONS_PER_STATE - 1 ) ];
+
+	case NPC_STATE_ALERT:
+		return MarineExpressions[ RandomInt( 0, MARINE_EXPRESSIONS_PER_STATE - 1 ) ];
+
+	case NPC_STATE_COMBAT:
+#else
 	case NPC_STATE_ALERT:
 	case NPC_STATE_COMBAT:
+#endif
 		return MarineExpressions[ RandomInt( 0, MARINE_EXPRESSIONS_PER_STATE - 1 ) ];
 
 	default:
@@ -727,7 +736,7 @@ void CAI_BaseMarine::PrescheduleThink()
 //-----------------------------------------------------------------------------
 bool CAI_BaseMarine::FVisible( CBaseEntity *pEntity, int traceMask, CBaseEntity **ppBlocker )
 {
-	if( HasSpawnFlags( SF_MARINE_NO_LOOK ) )
+	if( m_spawnflags & SF_MARINE_NO_LOOK )
 	{
 		// When no look is set, if enemy has eluded the squad, 
 		// he's always invisible to me
@@ -2301,24 +2310,25 @@ Vector CAI_BaseMarine::GetAltFireTarget()
 float CAI_BaseMarine::GetMovementSpeedScale() const
 {
 	Activity activity = const_cast<CAI_BaseMarine *>( this )->GetActivity();
-	if ( m_NPCState == NPC_STATE_SCRIPT || activity < ACT_WALK || activity > ACT_RUN_PROTECTED )
+	bool bWalk = ( activity == ACT_WALK || activity == ACT_WALK_AIM || activity == ACT_WALK_CROUCH || activity == ACT_WALK_CROUCH_AIM );
+	bool bRun = ( activity == ACT_RUN || activity == ACT_RUN_AIM || activity == ACT_RUN_CROUCH || activity == ACT_RUN_CROUCH_AIM || activity == ACT_RUN_PROTECTED );
+	if ( m_NPCState == NPC_STATE_SCRIPT || ( !bWalk && !bRun ) )
 		return 1.0f;
 
-	float flTimeSinceTag = gpGlobals->curtime - m_flLastMovementTagTime;
-	float flRecoveryTime = ( activity > ACT_WALK_CROUCH_AIM ) ? 0.625f : 1.25f;
+	float flCurTime = gpGlobals->curtime;
+	float flRecoveryTime = bWalk ? 1.25f : 0.625f;
+	float flTimeSinceTag = flCurTime - m_flLastMovementTagTime;
 	if ( flTimeSinceTag >= flRecoveryTime )
 		return 1.0f;
 
-	float flSkill = 1.0f;
-	if ( g_pGameRules )
-		flSkill = Clamp( (float)g_pGameRules->GetSkillLevel(), 1.0f, 3.0f );
+	float flSkill = Clamp( g_pGameRules ? (float)g_pGameRules->GetSkillLevel() : 1.0f, 1.0f, 3.0f );
 
-	float flFraction = ( flTimeSinceTag * sqrtf( flSkill ) ) / flRecoveryTime;
+	float flFraction = ( sqrtf( flSkill ) * flTimeSinceTag ) / flRecoveryTime;
 	if ( flFraction >= 1.0f )
 		return 1.0f;
 
 	flFraction = Clamp( flFraction, 1.0f / 256.0f, 1.0f );
-	return ( ( flFraction * flFraction + flFraction ) * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
+	return ( ( flFraction + 1.0f ) * flFraction * 0.5f - sqrtf( flFraction ) ) / flSkill + sqrtf( flFraction );
 }
 
 //-----------------------------------------------------------------------------

@@ -685,6 +685,20 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 			Vector vecDelta = GetNavigator()->GetGoalPos() - GetAbsOrigin();
 			float flDist = sqrt( DotProduct( vecDelta, vecDelta ) );
 			float flTimeout = clamp( sk_controller_wait_for_movement_timeout.GetFloat(), 0.0f, 60.0f );
+#ifdef _MSC_VER
+			if ( flDist < NAI_Hull::Width( GetHullType() ) * 1.5f || flDist < NAI_Hull::Height( GetHullType() ) * 1.5f )
+			{
+				TaskComplete();
+			}
+			else if ( gpGlobals->curtime - m_flTaskTime >= flTimeout )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				BaseClass::RunTask( pTask );
+			}
+#else
 			if ( flDist < NAI_Hull::Width( GetHullType() ) * 1.5f || flDist < NAI_Hull::Height( GetHullType() ) * 1.5f || gpGlobals->curtime - m_flTaskTime >= flTimeout )
 			{
 				TaskComplete();
@@ -692,6 +706,7 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 			}
 
 			BaseClass::RunTask( pTask );
+#endif
 		}
 		break;
 
@@ -700,13 +715,13 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 		{
 			if ( !GetNavigator()->IsGoalActive() )
 			{
-				if ( ( GetSquad() && GetSquad()->NumMembers() >= 2 && GetNavigator()->SetRadialGoal( GetEnemyLKP(), WorldSpaceCenter(), random->RandomInt( m_flNearAttackDistance, m_flFarAttackDistance ), random->RandomInt( 0, 360 ), 64, true, true ) ) ||
+				if ( ( GetSquad() && GetSquad()->NumMembers() > 1 && GetNavigator()->SetRadialGoal( GetEnemyLKP(), WorldSpaceCenter(), random->RandomInt( m_flNearAttackDistance, m_flFarAttackDistance ), random->RandomInt( 0, 360 ), 64, true, true ) ) ||
 					GetNavigator()->SetRandomGoal( m_flFarAttackDistance ) )
 				{
 					Vector vecGoal = GetNavigator()->GetCurWaypointPos();
 					ValidateGoalPosition( vecGoal );
 
-					GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
+					GetNavigator()->SetGoal( AI_NavGoal_t( vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
 				}
 			}
 
@@ -735,40 +750,45 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 		break;
 
 	case TASK_CONTROLLER_OBJ_LIFT:
-		if ( !m_hChosenThrowObj )
+		if ( m_hChosenThrowObj.Get() )
+		{
+			if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT ) )
+			{
+				if ( GetChosenThrowObjectLiftDuration() > 1.0f )
+					OverrideMove( GetAnimTimeInterval() );
+				return;
+			}
+
+			TaskComplete();
+		}
+		else
 		{
 			TaskFail( "Conditions Failed" );
-			return;
 		}
-
-		if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT ) )
-		{
-			if ( GetChosenThrowObjectLiftDuration() > 1.0f )
-				OverrideMove( GetAnimTimeInterval() );
-			return;
-		}
-
-		TaskComplete();
 		break;
 
 	case TASK_CONTROLLER_OBJ_THROW:
-		if ( !m_hChosenThrowObj )
+		if ( m_hChosenThrowObj.Get() )
 		{
-			TaskFail( "Conditions Failed" );
+			if ( IsActivityFinished() )
+			{
+				m_hChosenThrowObj = NULL;
+				TaskComplete();
+				return;
+			}
 			return;
 		}
-
-		if ( IsActivityFinished() )
+		else
 		{
-			m_hChosenThrowObj = NULL;
-			TaskComplete();
+			TaskFail( "Conditions Failed" );
 		}
 		break;
 
 	case TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE:
-		if ( !IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) )
-			TaskComplete();
-		break;
+		if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) )
+			return;
+		TaskComplete();
+		return;
 
 	default:
 		BaseClass::RunTask( pTask );

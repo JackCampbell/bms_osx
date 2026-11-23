@@ -207,7 +207,8 @@ void CNPC_Xontroller::InputTelekinesisTerminateAction( inputdata_t &inputdata )
 {
 	const Task_t *pTask = GetTask();
 	m_bTelekinesisHasRequestedDeferredDrop = false;
-	m_bTelekinesisHasRequestedDeferredDrop = ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS ) ? true : ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS );
+	m_bTelekinesisHasRequestedDeferredDrop = m_bTelekinesisHasRequestedDeferredDrop || ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_THROW_SELECTED_OBJECTS );
+	m_bTelekinesisHasRequestedDeferredDrop = m_bTelekinesisHasRequestedDeferredDrop || ( pTask->iTask == TASK_XEN_CONTROLLER_ATTACK_OVERLAY_SMASH_SELECTED_OBJECTS );
 }
 
 //-----------------------------------------------------------------------------
@@ -1212,12 +1213,14 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 		if ( !FVisible( pPawn, MASK_BLOCKLOS ) || pPawn->GetXortState() == CNPC_Xort::XORT_STATE_POSSESSED || !pPawn->IsAlive() )
 			continue;
 
+		bool bInclude = true;
 		if ( m_bShouldSelectPreferredPawnsOnly )
 		{
 			string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
-			if ( std::find_if( m_strPreferredPawnsGroups, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( pPawn->GetEntityName() ), STRING( strGroup ) ); } ) == pEnd )
-				continue;
+			bInclude = ( std::find_if( m_strPreferredPawnsGroups, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( pPawn->GetEntityName() ), STRING( strGroup ) ); } ) != pEnd );
 		}
+		if ( !bInclude )
+			continue;
 
 		pawns[nPawns] = pPawn;
 		nPawns++;
@@ -1237,9 +1240,10 @@ bool CNPC_Xontroller::MindControlSelectPawns( int nCount, float flRadius )
 	}
 	else
 	{
+		CHandle<CNPC_Xort> *pPawnsEnd = pawns + nPawns;
 		string_t *pBegin = m_strPreferredPawnsGroups;
 		string_t *pEnd = m_strPreferredPawnsGroups + m_iPreferredPawnsGroupsCount;
-		std::sort( pawns, pawns + nPawns, [=]( CHandle<CNPC_Xort> hFirst, CHandle<CNPC_Xort> hSecond )
+		std::sort( pawns, pPawnsEnd, [=]( CHandle<CNPC_Xort> hFirst, CHandle<CNPC_Xort> hSecond )
 		{
 #ifdef _MSC_VER
 			size_t iFirst = std::find_if( pBegin, pEnd, [=]( string_t strGroup ) { return !V_stricmp( STRING( hFirst->GetEntityName() ), STRING( strGroup ) ); } ) - pBegin;

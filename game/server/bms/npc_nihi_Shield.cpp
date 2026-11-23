@@ -349,15 +349,10 @@ bool CPropNihilanthShield::BindToProtectedEntity( void )
 {
 	if ( m_szGaurdedEntityName != NULL_STRING )
 	{
-		CNPC_Nihilanth *pNihi = dynamic_cast<CNPC_Nihilanth *>( gEntList.FindEntityByName( NULL, m_szGaurdedEntityName ) );
-		if ( pNihi )
+		m_pGuardedEntity = dynamic_cast<CNPC_Nihilanth *>( gEntList.FindEntityByName( NULL, m_szGaurdedEntityName ) );
+		if ( m_pGuardedEntity )
 		{
-			m_pGuardedEntity = pNihi;
 			m_pGuardedEntity->RegisterShield( this );
-		}
-		else
-		{
-			m_pGuardedEntity = NULL;
 		}
 	}
 
