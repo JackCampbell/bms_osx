@@ -4174,12 +4174,20 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
 				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
 				float flIntensity = powf( 2.0f, exponent + 2.0f );
 				pLight->m_flMaxDist = flIntensity;
+#ifdef _MSC_VER
 				float flDieTime = gpGlobals->curtime + 0.1f;
 				pLight->m_Fades[1].m_bActive = true;
 				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
 				pLight->m_Fades[1].m_flMax = 0.0f;
 				pLight->m_Fades[1].m_flMin = flIntensity;
 				CodeLightDieTime( pLight ) = flDieTime;
+#else
+				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+				pLight->m_Fades[1].m_bActive = true;
+				pLight->m_Fades[1].m_flMax = 0.0f;
+				pLight->m_Fades[1].m_flValue = -flIntensity / 0.1f;
+				pLight->m_Fades[1].m_flMin = flIntensity;
+#endif
 				g_NewRenderer.AddCodeLight( pLight );
 			}
 		}

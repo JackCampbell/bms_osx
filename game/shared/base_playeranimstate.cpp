@@ -338,11 +338,14 @@ void CBasePlayerAnimState::UpdateAimSequenceLayers(
 		CAnimationLayer *pSource0 = &pTransitioner->m_animationQueue[0];
 		*pDest0 = *pSource0;
 		
+#ifdef CLIENT_DLL
+		pDest0->SetWeight( 1 );
+		pDest1->SetWeight( 0 );
+		pDest0->SetOrder( iFirstLayer );
+#else
 		pDest0->m_flWeight = 1;
 		pDest1->m_flWeight = 0;
 		pDest0->m_nOrder = iFirstLayer;
-
-#ifndef CLIENT_DLL
 		pDest0->m_fFlags |= ANIM_LAYER_ACTIVE;
 #endif
 	}
@@ -355,17 +358,32 @@ void CBasePlayerAnimState::UpdateAimSequenceLayers(
 		*pDest0 = *pSource0;
 		*pDest1 = *pSource1;
 		Assert( pDest0->m_flWeight >= 0.0f && pDest0->m_flWeight <= 1.0f );
+#ifdef CLIENT_DLL
+		pDest1->SetWeight( 1 - pDest0->m_flWeight );	// This layer just mirrors the other layer's weight (one fades in while the other fades out).
+
+		pDest0->SetOrder( iFirstLayer );
+		pDest1->SetOrder( iFirstLayer+1 );
+#else
 		pDest1->m_flWeight = 1 - pDest0->m_flWeight;	// This layer just mirrors the other layer's weight (one fades in while the other fades out).
 
 		pDest0->m_nOrder = iFirstLayer;
 		pDest1->m_nOrder = iFirstLayer+1;
 
-#ifndef CLIENT_DLL
 		pDest0->m_fFlags |= ANIM_LAYER_ACTIVE;
 		pDest1->m_fFlags |= ANIM_LAYER_ACTIVE;
 #endif
 	}
 	
+#ifdef CLIENT_DLL
+	pDest0->SetWeight( pDest0->m_flWeight * flWeightScale * flAimSequenceWeight );
+	pDest0->SetWeight( clamp( (float)pDest0->m_flWeight, 0.0f, 1.0f ) );
+
+	pDest1->SetWeight( pDest1->m_flWeight * flWeightScale * flAimSequenceWeight );
+	pDest1->SetWeight( clamp( (float)pDest1->m_flWeight, 0.0f, 1.0f ) );
+
+	pDest0->SetCycle( flCycle );
+	pDest1->SetCycle( flCycle );
+#else
 	pDest0->m_flWeight *= flWeightScale * flAimSequenceWeight;
 	pDest0->m_flWeight = clamp( (float)pDest0->m_flWeight, 0.0f, 1.0f );
 
@@ -373,6 +391,7 @@ void CBasePlayerAnimState::UpdateAimSequenceLayers(
 	pDest1->m_flWeight = clamp( (float)pDest1->m_flWeight, 0.0f, 1.0f );
 
 	pDest0->m_flCycle = pDest1->m_flCycle = flCycle;
+#endif
 }
 
 
@@ -396,7 +415,11 @@ void CBasePlayerAnimState::OptimizeLayerWeights( int iFirstLayer, int nLayers )
 	if ( pLayer->IsActive() && pLayer->m_flWeight > 0.0f )
 	{
 		float flWeight = Max( 1.0f - totalWeight, 0.0f );
+#ifdef CLIENT_DLL
+		pLayer->SetWeight( flWeight );
+#else
 		pLayer->m_flWeight = flWeight;
+#endif
 #line 400
 	}
 
@@ -419,7 +442,7 @@ void CBasePlayerAnimState::OptimizeLayerWeights( int iFirstLayer, int nLayers )
 		{
 			CAnimationLayer *pLayer = m_pOuter->GetAnimOverlay( iFirstLayer+i );
 #ifdef CLIENT_DLL 
-			pLayer->m_nOrder = CBaseAnimatingOverlay::MAX_OVERLAYS;
+			pLayer->SetOrder( CBaseAnimatingOverlay::MAX_OVERLAYS );
 #else
 			pLayer->m_nOrder.Set( CBaseAnimatingOverlay::MAX_OVERLAYS );
 			pLayer->m_fFlags = 0;
@@ -679,14 +702,15 @@ void CBasePlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr )
 			// Now blend in his idle animation.
 			// This makes the 8-way blend act like a 9-way blend by blending to 
 			// an idle sequence as he slows down.
+#if 0 // BMS retail client omits 8-way idle layer blend in ComputePoseParam_MoveYaw
 #if defined(CLIENT_DLL)
 			bool bIsMoving;
 			CAnimationLayer *pLayer = m_pOuter->GetAnimOverlay( MAIN_IDLE_SEQUENCE_LAYER );
 			
-			pLayer->m_flWeight = 1 - CalcMovementPlaybackRate( &bIsMoving );
+			pLayer->SetWeight( 1 - CalcMovementPlaybackRate( &bIsMoving ) );
 			if ( !bIsMoving )
 			{
-				pLayer->m_flWeight = 1;
+				pLayer->SetWeight( 1 );
 			}
 
 			if ( ShouldChangeSequences() )
@@ -700,15 +724,15 @@ void CBasePlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr )
 				}
 
 				if ( m_eCurrentMainSequenceActivity == ACT_CROUCHIDLE || m_eCurrentMainSequenceActivity == ACT_RUN_CROUCH )
-					pLayer->m_nSequence = m_iCurrent8WayCrouchIdleSequence;
+					pLayer->SetSequence( m_iCurrent8WayCrouchIdleSequence );
 				else
-					pLayer->m_nSequence = m_iCurrent8WayIdleSequence;
+					pLayer->SetSequence( m_iCurrent8WayIdleSequence );
 			}
 			
 			pLayer->m_flPlaybackRate = 1;
-			pLayer->m_flCycle += m_pOuter->GetSequenceCycleRate( pStudioHdr, pLayer->m_nSequence ) * gpGlobals->frametime;
-			pLayer->m_flCycle = fmod( pLayer->m_flCycle, 1 );
-			pLayer->m_nOrder = MAIN_IDLE_SEQUENCE_LAYER;
+			pLayer->SetCycle( fmod( pLayer->m_flCycle + m_pOuter->GetSequenceCycleRate( pStudioHdr, pLayer->m_nSequence ) * gpGlobals->frametime, 1 ) );
+			pLayer->SetOrder( MAIN_IDLE_SEQUENCE_LAYER );
+#endif
 #endif
 		}
 	}
@@ -1050,6 +1074,25 @@ void CBasePlayerAnimState::DebugShowAnimState( int iStartLine )
 			m_angRender[YAW], g_flLastBodyYaw, g_flLastBodyPitch, m_vLastMovePose.x, m_vLastMovePose.y );
 	}
 
+#ifdef CLIENT_DLL
+	if ( debugoverlay )
+	{
+		// Draw a red triangle on the ground for the eye yaw.
+		float flBaseSize = 10;
+		float flHeight = 80;
+		Vector vBasePos = GetOuter()->GetAbsOrigin() + Vector( 0, 0, 3 );
+		QAngle angles( 0, 0, 0 );
+		angles[YAW] = m_flEyeYaw;
+		Vector vForward, vRight, vUp;
+		AngleVectors( angles, &vForward, &vRight, &vUp );
+		debugoverlay->AddTriangleOverlay( vBasePos+vRight*flBaseSize/2, vBasePos-vRight*flBaseSize/2, vBasePos+vForward*flHeight, 255, 0, 0, 255, false, 0.01 );
+
+		// Draw a blue triangle on the ground for the body yaw.
+		angles[YAW] = m_angRender[YAW];
+		AngleVectors( angles, &vForward, &vRight, &vUp );
+		debugoverlay->AddTriangleOverlay( vBasePos+vRight*flBaseSize/2, vBasePos-vRight*flBaseSize/2, vBasePos+vForward*flHeight, 0, 0, 255, 255, false, 0.01 );
+	}
+#else
 	// Draw a red triangle on the ground for the eye yaw.
 	float flBaseSize = 10;
 	float flHeight = 80;
@@ -1064,6 +1107,7 @@ void CBasePlayerAnimState::DebugShowAnimState( int iStartLine )
 	angles[YAW] = m_angRender[YAW];
 	AngleVectors( angles, &vForward, &vRight, &vUp );
 	debugoverlay->AddTriangleOverlay( vBasePos+vRight*flBaseSize/2, vBasePos-vRight*flBaseSize/2, vBasePos+vForward*flHeight, 0, 0, 255, 255, false, 0.01 );
+#endif
 
 }
 

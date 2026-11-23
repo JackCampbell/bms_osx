@@ -1166,7 +1166,7 @@ C_EntityDissolve *DissolveEffect( C_BaseEntity *pTarget, float flTime )
 
 	if ( pDissolve->InitializeAsClientEntity( "sprites/blueglow1.vmt", RENDER_GROUP_TRANSLUCENT_ENTITY ) == false )
 	{
-		cl_entitylist->AddToDeleteList( pDissolve );
+		ClientEntityList().AddToDeleteList( pDissolve );
 		return NULL;
 	}
 
@@ -1203,7 +1203,7 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 
 	if ( pFire->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) == false )
 	{
-		cl_entitylist->AddToDeleteList( pFire );
+		ClientEntityList().AddToDeleteList( pFire );
 		return NULL;
 	}
 

@@ -883,9 +883,7 @@ void CCollisionProperty::RandomPointInBounds( const Vector &vecNormalizedMins, c
 }
 
 
-#ifndef CLIENT_DLL
 bool g_bRepeatTransformAABB = false;
-#endif
 #line 886
 //-----------------------------------------------------------------------------
 // Transforms an AABB measured in entity space to a box that surrounds it in world space
@@ -900,16 +898,12 @@ void CCollisionProperty::CollisionAABBToWorldAABB( const Vector &entityMins,
 	}
 	else
 	{
-#ifndef CLIENT_DLL
 		do
 		{
 			matrix3x4_t tm = CollisionToWorldTransform();
 			TransformAABB( tm, entityMins, entityMaxs, *pWorldMins, *pWorldMaxs );
 		}
 		while ( g_bRepeatTransformAABB );
-#else
-		TransformAABB( CollisionToWorldTransform(), entityMins, entityMaxs, *pWorldMins, *pWorldMaxs );
-#endif
 #line 900
 	}
 }
@@ -1183,49 +1177,6 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		return;
 	}
 
-#ifdef CLIENT_DLL
-	switch( m_nSurroundType )
-	{
-	case USE_OBB_COLLISION_BOUNDS:
-		Assert( GetSolid() != SOLID_CUSTOM );
-		ComputeOBBBounds( pVecWorldMins, pVecWorldMaxs );
-		break;
-
-	case USE_ROTATION_EXPANDED_BOUNDS:
-		ComputeRotationExpandedBounds( pVecWorldMins, pVecWorldMaxs );
-		break;
-
-	case USE_BEST_COLLISION_BOUNDS:
-		Assert( GetSolid() != SOLID_CUSTOM );
-		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
-		break;
-
-	case USE_COLLISION_BOUNDS_NEVER_VPHYSICS:
-		Assert( GetSolid() != SOLID_CUSTOM );
-		ComputeCollisionSurroundingBox( false, pVecWorldMins, pVecWorldMaxs );
-		break;
-
-	case USE_HITBOXES:
-		ComputeHitboxSurroundingBox( pVecWorldMins, pVecWorldMaxs );
-		break;
-
-	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
-		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
-		break;
-
-	case USE_SPECIFIED_BOUNDS:
-		VectorAdd( GetCollisionOrigin(), m_vecSpecifiedSurroundingMins, *pVecWorldMins );
-		VectorAdd( GetCollisionOrigin(), m_vecSpecifiedSurroundingMaxs, *pVecWorldMaxs );
-		break;
-
-	case USE_GAME_CODE:
-		GetOuter()->ComputeWorldSpaceSurroundingBox( pVecWorldMins, pVecWorldMaxs );
-		Assert( pVecWorldMins->x <= pVecWorldMaxs->x );
-		Assert( pVecWorldMins->y <= pVecWorldMaxs->y );
-		Assert( pVecWorldMins->z <= pVecWorldMaxs->z );
-		return;
-	}
-#else
 	switch( m_nSurroundType )
 	{
 	case USE_OBB_COLLISION_BOUNDS:
@@ -1234,14 +1185,14 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 #line 1131
 		break;
 
-	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
-		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
-#line 1136
-		break;
-
 	case USE_BEST_COLLISION_BOUNDS:
 		Assert( GetSolid() != SOLID_CUSTOM );
 		ComputeCollisionSurroundingBox( (GetSolid() == SOLID_VPHYSICS), pVecWorldMins, pVecWorldMaxs );
+		break;
+
+	case USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS:
+		ComputeRotationExpandedSequenceBounds( pVecWorldMins, pVecWorldMaxs );
+#line 1136
 		break;
 
 	case USE_COLLISION_BOUNDS_NEVER_VPHYSICS:
@@ -1269,7 +1220,6 @@ void CCollisionProperty::ComputeSurroundingBox( Vector *pVecWorldMins, Vector *p
 		Assert( pVecWorldMins->z <= pVecWorldMaxs->z );
 		return;
 	}
-#endif
 
 //#ifdef DEBUG
 #ifdef CLIENT_DLL
@@ -1372,27 +1322,6 @@ void CCollisionProperty::SetSurroundingBoundsType( SurroundingBoundsType_t type,
 }
 
 
-#ifdef CLIENT_DLL
-//-----------------------------------------------------------------------------
-// Marks the spatial partition dirty
-//-----------------------------------------------------------------------------
-void CCollisionProperty::MarkPartitionHandleDirty()
-{
-	// don't bother with the world
-	if ( m_pOuter->entindex() != 0 )
-	{
-		if ( !m_pOuter->IsEFlagSet( EFL_DIRTY_SPATIAL_PARTITION ) )
-		{
-			s_DirtyKDTree.AddEntity( m_pOuter );
-			m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
-		}
-	}
-
-	GetOuter()->MarkRenderHandleDirty();
-	g_pClientShadowMgr->AddToDirtyShadowList( GetOuter() );
-}
-#endif
-
 //-----------------------------------------------------------------------------
 // Marks the entity has having a dirty surrounding box
 //-----------------------------------------------------------------------------
@@ -1401,22 +1330,15 @@ void CCollisionProperty::MarkSurroundingBoundsDirty()
 	// don't bother with the world
 	if ( m_pOuter->entindex() == 0 )
 		return;
-
+#line 1323
 	GetOuter()->AddEFlags( EFL_DIRTY_SURROUNDING_COLLISION_BOUNDS );
+	MarkPartitionHandleDirty();
+
 #ifdef CLIENT_DLL
-	if ( m_pOuter->entindex() != 0 )
-	{
-		if ( !m_pOuter->IsEFlagSet( EFL_DIRTY_SPATIAL_PARTITION ) )
-		{
-			s_DirtyKDTree.AddEntity( m_pOuter );
-			m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
-		}
-	}
 	GetOuter()->MarkRenderHandleDirty();
 	g_pClientShadowMgr->AddToDirtyShadowList( GetOuter() );
 	g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetOuter()->GetShadowHandle() );
 #else
-	MarkPartitionHandleDirty();
 	GetOuter()->NetworkProp()->MarkPVSInformationDirty();
 #endif
 }
@@ -1558,7 +1480,6 @@ void CCollisionProperty::UpdateServerPartitionMask( )
 }
 
 
-#ifndef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // Marks the spatial partition dirty
 //-----------------------------------------------------------------------------
@@ -1572,9 +1493,9 @@ void CCollisionProperty::MarkPartitionHandleDirty()
 	{
 		s_DirtyKDTree.AddEntity( m_pOuter );
 		m_pOuter->AddEFlags( EFL_DIRTY_SPATIAL_PARTITION );
+#line 1475
 	}
 }
-#endif
 
 
 //-----------------------------------------------------------------------------

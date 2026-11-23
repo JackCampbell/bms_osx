@@ -473,6 +473,13 @@ void CParticleProperty::OnParticleSystemDeleted( CNewParticleEffect *pEffect )
 	if ( iIndex == -1 )
 		return;
 
+#ifdef CLIENT_DLL
+	if ( m_pOuter )
+	{
+		m_pOuter->OnParticleEffectDeleted( pEffect );
+	}
+#endif
+
 	m_ParticleEffects[iIndex].pParticleEffect.MarkDeleted();
 	m_ParticleEffects.Remove( iIndex );
 }

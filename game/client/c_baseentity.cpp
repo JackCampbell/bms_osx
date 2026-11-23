@@ -6806,7 +6806,7 @@ bool C_BaseEntity::UnknownVirtual42( VarMapEntry_t *pEntry )
 	return true;
 }
 
-void C_BaseEntity::UnknownVirtual148( void )
+void C_BaseEntity::OnParticleEffectDeleted( CNewParticleEffect *pParticleEffect )
 {
 }
 

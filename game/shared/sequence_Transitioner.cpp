@@ -35,7 +35,7 @@ void CSequenceTransitioner::CheckForSequenceChange(
 
 	CAnimationLayer *currentblend = &m_animationQueue[m_animationQueue.Count()-1];
 
-	if (currentblend->m_flLayerAnimtime && 
+	if (currentblend->m_flLayerAnimtime &&
 		(currentblend->m_nSequence != nCurSequence || bForceNewSequence ))
 	{
 		mstudioseqdesc_t &seqdesc = hdr->pSeqdesc( nCurSequence );
@@ -64,7 +64,7 @@ void CSequenceTransitioner::CheckForSequenceChange(
 		m_animationQueue.AddToTail();
 		currentblend = &m_animationQueue[m_animationQueue.Count()-1];
 #ifdef CLIENT_DLL
-		currentblend->SetOrder( 0 );
+		currentblend->SetOwner( NULL );
 #endif
 	}
 
@@ -101,12 +101,13 @@ void CSequenceTransitioner::UpdateCurrent(
 	currentblend->SetSequence( nCurSequence );
 	currentblend->m_flLayerAnimtime = flCurTime;
 	currentblend->SetCycle( flCurCycle );
+	currentblend->m_flPlaybackRate = flCurPlaybackRate;
 #else
 	currentblend->m_nSequence = nCurSequence;
 	currentblend->m_flLayerAnimtime = flCurTime;
 	currentblend->m_flCycle = flCurCycle;
-#endif
 	currentblend->m_flPlaybackRate = flCurPlaybackRate;
+#endif
 
 	// calc blending weights for previous sequences
 	int i;

@@ -1194,11 +1194,14 @@ void CBaseEntity::VPhysicsUpdate( IPhysicsObject *pPhysics )
 			{
 #ifdef CLIENT_DLL
 				DevWarning( "Client-side entity detected outside valid bounds. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f).\n",
+					vecPosition.x, vecPosition.y, vecPosition.z, origin.x, origin.y, origin.z );
+				if ( entindex() < 0 )
+				{
+					ClientEntityList().AddToDeleteList( this );
+				}
 #else
 				DevWarning( "Server-side entity detected outside valid bounds. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f).\n",
-#endif
 					vecPosition.x, vecPosition.y, vecPosition.z, origin.x, origin.y, origin.z );
-#ifndef CLIENT_DLL
 				UTIL_Remove( this );
 #endif
 			}
@@ -1597,7 +1600,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 	// 1) Marking the surrounding bounds dirty will automatically mark KD tree + PVS dirty.
 	
 	int nDirtyFlags = 0;
-#ifdef _MSC_VER
+#if !defined( CLIENT_DLL ) && defined( _MSC_VER )
 	bool bMarkedSurroundingBoundsDirty = false;
 #endif
 
@@ -1618,6 +1621,10 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 		CollisionProp()->MarkPartitionHandleDirty();
 	}
 
+#ifdef CLIENT_DLL
+	bool bDirtyBounds = false;
+#endif
+
 	// NOTE: This has to be done after velocity + position are changed
 	// because we change the nChangeFlags for the child entities
 	if ( nChangeFlags & ANGLES_CHANGED )
@@ -1628,16 +1635,10 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 			// NOTE: This will handle the KD-tree, surrounding bounds, PVS
 			// render-to-texture shadow, shadow projection, and client leaf dirty
 			CollisionProp()->MarkSurroundingBoundsDirty();
-#ifdef _MSC_VER
-			bMarkedSurroundingBoundsDirty = true;
-#endif
-		}
-		else
-		{
 #ifdef CLIENT_DLL
-			MarkRenderHandleDirty();
-			g_pClientShadowMgr->AddToDirtyShadowList( this );
-			g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+			bDirtyBounds = true;
+#elif defined( _MSC_VER )
+			bMarkedSurroundingBoundsDirty = true;
 #endif
 		}
 
@@ -1646,6 +1647,46 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 		nChangeFlags |= POSITION_CHANGED | VELOCITY_CHANGED;
 	}
 
+#ifdef CLIENT_DLL
+	if ( nChangeFlags & SEQUENCE_CHANGED )
+	{
+		if ( !bDirtyBounds && CollisionProp()->GetSurroundingBoundsType() == USE_ROTATION_EXPANDED_SEQUENCE_BOUNDS )
+		{
+			CollisionProp()->MarkSurroundingBoundsDirty();
+			bDirtyBounds = true;
+		}
+		nChangeFlags &= ~SEQUENCE_CHANGED;
+		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+	}
+
+	if ( !bDirtyBounds && ( nChangeFlags & ( POSITION_CHANGED | ANGLES_CHANGED | BOUNDS_CHANGED ) ) && entindex() != 0 )
+	{
+		MarkRenderHandleDirty();
+		g_pClientShadowMgr->AddToDirtyShadowList( this );
+		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+	}
+
+	AddEFlags( nDirtyFlags );
+
+	// Set flags for children
+	bool bOnlyDueToAttachment = false;
+	if ( nChangeFlags & (ANIMATION_CHANGED | BOUNDS_CHANGED) )
+	{
+		if ( !( nChangeFlags & BOUNDS_CHANGED ) )
+		{
+			g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
+		}
+
+		// Only set this flag if the only thing that changed us was the animation.
+		// If position or something else changed us, then we must tell all children.
+		if ( !( nChangeFlags & (POSITION_CHANGED | VELOCITY_CHANGED | ANGLES_CHANGED) ) )
+		{
+			bOnlyDueToAttachment = true;
+		}
+
+		nChangeFlags = POSITION_CHANGED | ANGLES_CHANGED | VELOCITY_CHANGED;
+	}
+#else
 	if ( nChangeFlags & SEQUENCE_CHANGED )
 	{
 #ifdef _MSC_VER
@@ -1665,10 +1706,6 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 	bool bOnlyDueToAttachment = false;
 	if ( nChangeFlags & (ANIMATION_CHANGED | BOUNDS_CHANGED) )
 	{
-#ifdef CLIENT_DLL
-		g_pClientShadowMgr->MarkRenderToTextureShadowDirty( GetShadowHandle() );
-#endif
-
 		// Only set this flag if the only thing that changed us was the animation.
 		// If position or something else changed us, then we must tell all children.
 		if ( !( nChangeFlags & (POSITION_CHANGED | VELOCITY_CHANGED | ANGLES_CHANGED) ) )
@@ -1678,6 +1715,7 @@ void CBaseEntity::InvalidatePhysicsRecursive( int nChangeFlags )
 
 		nChangeFlags = POSITION_CHANGED | ANGLES_CHANGED | VELOCITY_CHANGED;
 	}
+#endif
 
 	for (CBaseEntity *pChild = FirstMoveChild(); pChild; pChild = pChild->NextMovePeer())
 	{
@@ -1802,14 +1840,10 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	int			nDamageType	= pAmmoDef->DamageType(info.m_iAmmoType);
 	int			nAmmoFlags	= pAmmoDef->Flags(info.m_iAmmoType);
 	
-	bool bDoServerEffects = true;
 #if defined( GAME_DLL )
 	char szWeaponName[64] = "";
 #endif
-	if ( g_pGameRules->IsMultiplayer() )
-	{
-		bDoServerEffects = false;
-	}
+	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
 
 #if defined( GAME_DLL )
 	if( IsPlayer() )

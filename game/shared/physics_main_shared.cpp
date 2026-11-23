@@ -1076,6 +1076,10 @@ const trace_t &CBaseEntity::GetTouchTrace( void )
 void CBaseEntity::PhysicsMarkEntitiesAsTouching( CBaseEntity *other, trace_t &trace )
 {
 	g_TouchTrace = trace;
+#ifdef CLIENT_DLL
+	PhysicsMarkEntityAsTouched( other );
+	other->PhysicsMarkEntityAsTouched( this );
+#else
 	touchlink_t *link1 = PhysicsMarkEntityAsTouched( other );
 	touchlink_t *link2 = other->PhysicsMarkEntityAsTouched( this );
 	if ( link1 && !link2 )
@@ -1086,6 +1090,7 @@ void CBaseEntity::PhysicsMarkEntitiesAsTouching( CBaseEntity *other, trace_t &tr
 	{
 		PhysicsNotifyOtherOfUntouch( this, other );
 	}
+#endif
 	UTIL_ClearTrace( g_TouchTrace );
 }
 
