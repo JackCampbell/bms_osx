@@ -1750,10 +1750,8 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	
 #if defined( GAME_DLL )
 	char szWeaponName[64] = "";
-	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
-#else
-	bool bDoServerEffects = true;
 #endif
+	bool bDoServerEffects = !g_pGameRules->IsMultiplayer();
 
 #if defined( GAME_DLL )
 	if( IsPlayer() )
@@ -1834,12 +1832,10 @@ void CBaseEntity::FireBullets( const FireBulletsInfo_t &info )
 	{
 		iSeed = CBaseEntity::GetPredictionRandomSeed( true ) & 255;
 	}
-#ifdef GAME_DLL
 	else
 	{
 		iSeed = RandomInt( 0, 255 ) & 255;
 	}
-#endif
 
 #if defined( HL2MP ) && defined( GAME_DLL )
 	int iEffectSeed = iSeed;
@@ -2437,11 +2433,7 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 	if (flDamage == 0)
 		return;
 
-#ifdef CLIENT_DLL
-	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB | DMG_AIRBOAT)))
-#else
 	if (! (bitsDamageType & (DMG_CRUSH | DMG_BULLET | DMG_SLASH | DMG_BLAST | DMG_CLUB)))
-#endif
 		return;
 
 	// make blood decal on the wall!
@@ -2483,11 +2475,7 @@ void CBaseEntity::TraceBleed( float flDamage, const Vector &vecDir, trace_t *ptr
 		cCount = 4;
 	}
 
-#ifdef CLIENT_DLL
-	float flTraceDist = (bitsDamageType & DMG_AIRBOAT) ? 384 : 172;
-#else
 	float flTraceDist = 172;
-#endif
 	for ( i = 0 ; i < cCount ; i++ )
 	{
 		vecTraceDir = vecDir * -1;// trace in the opposite direction the shot came from (the direction the shot is going)
