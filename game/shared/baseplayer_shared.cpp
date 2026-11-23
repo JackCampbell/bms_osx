@@ -784,8 +784,13 @@ void CBasePlayer::PlayStepSound( Vector &vecOrigin, surfacedata_t *psurface, flo
 #endif
 
 	EmitSound_t ep;
+#ifdef CLIENT_DLL
+	ep.m_pSoundName = params.soundname;
+	ep.m_nChannel = params.channel;
+#else
 	ep.m_nChannel = params.channel;
 	ep.m_pSoundName = params.soundname;
+#endif
 	if ( gpGlobals->maxClients < 2 )
 	{
 		ep.m_flVolume = fvol * params.volume;

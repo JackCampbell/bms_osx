@@ -773,6 +773,7 @@ void RagdollSolveSeparation( ragdoll_t &ragdoll, CBaseEntity *pEntity )
 #line 704
 }
 
+#if 0 // BMS uses bms_ragdoll_manager.cpp instead of HL2 CRagdollLRURetirement
 #ifdef CLIENT_DLL
 //-----------------------------------------------------------------------------
 // LRU
@@ -1145,6 +1146,7 @@ void CRagdollLRURetirement::MoveToTopOfLRU( CBaseAnimating *pRagdoll, bool bImpo
 	m_LRU.AddToTail( pRagdoll );
 }
 #endif // CLIENT_DLL
+#endif // 0
 
 
 //EFFECT/ENTITY TRANSFERS
@@ -1165,7 +1167,7 @@ C_EntityDissolve *DissolveEffect( C_BaseEntity *pTarget, float flTime )
 
 	if ( pDissolve->InitializeAsClientEntity( "sprites/blueglow1.vmt", RENDER_GROUP_TRANSLUCENT_ENTITY ) == false )
 	{
-		pDissolve->Release();
+		ClientEntityList().AddToDeleteList( pDissolve );
 		return NULL;
 	}
 
@@ -1202,7 +1204,7 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 
 	if ( pFire->InitializeAsClientEntity( NULL, RENDER_GROUP_TRANSLUCENT_ENTITY ) == false )
 	{
-		pFire->Release();
+		ClientEntityList().AddToDeleteList( pFire );
 		return NULL;
 	}
 
@@ -1217,7 +1219,6 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 		pFire->OnDataChanged( DATA_UPDATE_CREATED );
 		pFire->SetAbsOrigin( pTarget->GetAbsOrigin() );
 
-#ifdef HL2_EPISODIC
 		if ( pServerFire )
 		{
 			if ( pServerFire->IsEffectActive(EF_DIMLIGHT) )
@@ -1229,7 +1230,6 @@ C_EntityFlame *FireEffect( C_BaseAnimating *pTarget, C_BaseEntity *pServerFire, 
 				pFire->AddEffects( EF_BRIGHTLIGHT );
 			}
 		}
-#endif
 
 		//Play a sound
 		CPASAttenuationFilter filter( pTarget );
@@ -1287,7 +1287,7 @@ void C_BaseAnimating::TransferDissolveFrom( C_BaseAnimating *pSource )
 					pDissolve->m_vDissolverOrigin = pDissolveChild->m_vDissolverOrigin;
 					pDissolve->m_nDissolveType = pDissolveChild->m_nDissolveType;
 
-					if ( pDissolve->m_nDissolveType == ENTITY_DISSOLVE_CORE )
+					if ( pDissolve->m_nDissolveType == ENTITY_DISSOLVE_BMS_CORE )
 					{
 						pDissolve->m_nMagnitude = pDissolveChild->m_nMagnitude;
 						pDissolve->m_flFadeOutStart = CORE_DISSOLVE_FADE_START;
