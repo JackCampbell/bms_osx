@@ -425,7 +425,17 @@ static __declspec(noinline) Vector ClampVectorCoords( const Vector &vec )
 		if ( !IsFinite( f ) )
 			out[i] = -16383.9375f;
 		else
+#ifdef _MSC_VER
+		{
+			if ( f < -16383.9375f )
+				f = -16383.9375f;
+			else if ( f > 16383.9375f )
+				f = 16383.9375f;
+			out[i] = f;
+		}
+#else
 			out[i] = MAX( MIN( f, 16383.9375f ), -16383.9375f );
+#endif
 	}
 	return out;
 }
@@ -3770,6 +3780,15 @@ void C_BaseAnimating::ProcessMuzzleFlashEvent()
 //-----------------------------------------------------------------------------
 // Internal routine to process animation events for studiomodels
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+static __declspec(noinline) int __fastcall GetStudioAnimEventID( const mstudioevent_t *pEvent )
+{
+	if ( pEvent->type & AE_TYPE_NEWEVENTSYSTEM )
+		return reinterpret_cast< const unsigned short * >( &pEvent->event )[0];
+	return pEvent->event;
+}
+#endif
+
 void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 {
 	if ( !pStudioHdr )
@@ -3917,7 +3936,11 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 			}
 				
 				
+#ifdef _MSC_VER
+			FireEvent( GetAbsOrigin(), GetAbsAngles(), GetStudioAnimEventID( &pevent[i] ), pevent[ i ].pszOptions() );
+#else
 			FireEvent( GetAbsOrigin(), GetAbsAngles(), ( pevent[i].type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pevent[i].event )[0] : pevent[i].event, pevent[ i ].pszOptions() );
+#endif
 		}
 
 		// Necessary to get the next loop working
@@ -3948,7 +3971,11 @@ void C_BaseAnimating::DoAnimationEvents( CStudioHdr *pStudioHdr )
 					gpGlobals->curtime );
 			}
 
+#ifdef _MSC_VER
+			FireEvent( GetAbsOrigin(), GetAbsAngles(), GetStudioAnimEventID( &pevent[i] ), pevent[ i ].pszOptions() );
+#else
 			FireEvent( GetAbsOrigin(), GetAbsAngles(), ( pevent[i].type & AE_TYPE_NEWEVENTSYSTEM ) ? reinterpret_cast< const unsigned short * >( &pevent[i].event )[0] : pevent[i].event, pevent[ i ].pszOptions() );
+#endif
 		}
 	}
 
