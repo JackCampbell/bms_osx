@@ -1038,8 +1038,13 @@ bool UTIL_EntityPlacementTest( CBaseEntity *pMainEnt, const Vector &vOrigin, Vec
 	Vector mins, maxs;
 	if ( pMainEnt )
 	{
+#ifdef CLIENT_DLL
+		mins = pMainEnt->WorldAlignMins();
+		maxs = pMainEnt->WorldAlignMaxs();
+#else
 		mins = pMainEnt->CollisionProp()->OBBMins();
 		maxs = pMainEnt->CollisionProp()->OBBMaxs();
+#endif
 	}
 	else
 	{
