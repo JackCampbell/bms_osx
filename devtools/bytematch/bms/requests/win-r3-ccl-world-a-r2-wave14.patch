@@ -1,0 +1,168 @@
+diff --git a/game/client/bms/c_BotAI.cpp b/game/client/bms/c_BotAI.cpp
+index 70050e32d..cf7c3cb08 100644
+--- a/game/client/bms/c_BotAI.cpp
++++ b/game/client/bms/c_BotAI.cpp
+@@ -245,7 +245,8 @@ void C_BotAI::UpdateClientSideAnimation()
+ 	bool bVisible = true;
+ 	if ( TheClientNextBots().SetupInFrustumData() )
+ 	{
+-		bVisible = IsInFrustum();
++		if ( !IsInFrustum() )
++			bVisible = false;
+ 	}
+ 
+ 	UpdateSequenceAnimation( bVisible );
+diff --git a/game/client/bms/init_0197_WorkshopImporter001.cpp b/game/client/bms/init_0197_WorkshopImporter001.cpp
+index 72e5e77bd..b4c671d6f 100644
+--- a/game/client/bms/init_0197_WorkshopImporter001.cpp
++++ b/game/client/bms/init_0197_WorkshopImporter001.cpp
+@@ -39,7 +39,7 @@ void CBaseWorkshopImporter::ReloadResources()
+ {
+ 	ParseParticleEffects( true, false );
+ 
+-	ConVar *pLanguage = g_pCVar->FindVar( "cc_lang" );
++	IConVar *pLanguage = g_pCVar->FindVar( "cc_lang" );
+ 	if ( pLanguage )
+ 	{
+ 		OnCaptionLanguageChanged( pLanguage, true );
+diff --git a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+index 4975cb783..bc5e17495 100644
+--- a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
++++ b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+@@ -286,23 +286,20 @@ void CBlackMesaMusicTrackManager::UpdateOperators( float flFrameTime )
+ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t *pActiveTrack )
+ {
+ 	MusicTrack_t &track = m_Tracks[ pActiveTrack->m_nTrack ];
+-	float flTimeToNextMeasure = FLT_MAX;
+ 
+ 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
+ 	{
+ 		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+-		int nPosition = pActiveTrack->m_pChannel->GetSamplePosition();
+-		float flPlaybackRate = pActiveTrack->m_pChannel->GetPlaybackRate();
+-		float flSecondsPlayed = ( (float)abs( nPosition ) / (float)nSampleRate ) * flPlaybackRate;
++		int nPosition = abs( pActiveTrack->m_pChannel->GetSamplePosition() );
++		float flSecondsPlayed = ( (float)nPosition / (float)nSampleRate ) * pActiveTrack->m_pChannel->GetPlaybackRate();
+ 		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
+-		flTimeToNextMeasure = ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
++		return ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
+ 	}
+ 	else
+ 	{
+ 		Warning( "Failed to compute measure time for track: %s\n", track.m_Params.soundname );
++		return FLT_MAX;
+ 	}
+-
+-	return flTimeToNextMeasure;
+ }
+ 
+ CUtlString CBlackMesaMusicTrackManager::GetTrackName( unsigned short iTrack )
+diff --git a/game/client/bms/init_0259_AssassinCloak_IMaterialProxy003.cpp b/game/client/bms/init_0259_AssassinCloak_IMaterialProxy003.cpp
+index 37c4ac415..84c858c42 100644
+--- a/game/client/bms/init_0259_AssassinCloak_IMaterialProxy003.cpp
++++ b/game/client/bms/init_0259_AssassinCloak_IMaterialProxy003.cpp
+@@ -38,11 +38,7 @@ float CProxyAssassinCloak::GetCloakBlend( C_BaseAnimating *pAnimating )
+ 		}
+ 	}
+ 
+-	if ( pAssassin )
+-		return pAssassin->GetCloakBlend();
+-
+-	float flResult = 0.0f;
+-	return flResult;
++	return pAssassin ? pAssassin->GetCloakBlend() : 0.0f;
+ }
+ 
+ void CProxyAssassinCloak::OnBind( void *pC_BaseEntity )
+diff --git a/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp b/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
+index fd959db8f..1ef2d8adc 100644
+--- a/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
++++ b/game/client/bms/init_0265_r_occlusion_tracker_enabled.cpp
+@@ -46,21 +46,16 @@ unsigned int HashFNV1a( const void *pData, unsigned int nLength );
+ 
+ struct OcclusionKey_t
+ {
+-	union
+-	{
+-		struct
+-		{
+-			short	m_nViewType;
+-			short	m_nType;
+-		};
+-		int		m_nTypes;
+-	};
++	OcclusionKey_t() {}
++	short	m_nViewType;
++	short	m_nType;
+ 	int		m_nViewId;
+ 	int		m_nId;
+ };
+ 
+ struct OcclusionKeyHash
+ {
++	OcclusionKeyHash() {}
+ 	unsigned int operator()( const OcclusionKey_t &key ) const { return HashFNV1a( &key, sizeof( key ) ); }
+ };
+ 
+@@ -98,6 +93,7 @@ struct OcclusionEntry_t
+ 
+ struct PendingOcclusionDraw_t
+ {
++	PendingOcclusionDraw_t() {}
+ 	OcclusionKey_t	m_Key;
+ 	Vector			m_vecCenter;
+ 	Vector			m_vecExtents;
+@@ -269,10 +265,10 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
+ 
+ bool COcclusionTracker::IsVisible( OcclusionEntry_t *pEntry )
+ {
+-	if ( pEntry->m_bHasResult )
+-		return pEntry->m_bVisible;
++	if ( !pEntry->m_bHasResult )
++		return true;
+ 
+-	return true;
++	return pEntry->m_bVisible;
+ }
+ 
+ void COcclusionTracker::IssueQuery( IMatRenderContext *pRenderContext, OcclusionEntry_t *pEntry, const Vector &vecCenter, const Vector &vecExtents )
+@@ -545,7 +541,10 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins,
+ {
+ 	static ConVarRef cl_csm_optimize_static_props( "cl_csm_optimize_static_props" );
+ 
+-	if ( !m_bEnabled || !m_bActive )
++	if ( !m_bEnabled )
++		return true;
++
++	if ( !m_bActive )
+ 		return true;
+ 
+ 	if ( m_nViewType == 3 && nType == 3 && cl_csm_optimize_static_props.GetBool() )
+@@ -555,11 +554,11 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins,
+ 		return true;
+ 
+ 	Vector vecExtents = ( maxs - mins ) * 0.5f;
++	Vector vecCenter = ( mins + maxs ) * 0.5f;
+ 	float flRadius = VectorLength( vecExtents );
+ 	if ( flRadius < 16.0f || flRadius > 4096.0f )
+ 		return true;
+ 
+-	Vector vecCenter = ( maxs + mins ) * 0.5f;
+ 	if ( fabs( m_Plane.DistTo( vecCenter ) ) + 1.5f < flRadius )
+ 		return true;
+ 
+@@ -573,12 +572,8 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins,
+ 	UpdateQuery( pEntry );
+ 	bool bVisible = IsVisible( pEntry );
+ 
+-	int nFPS = RoundFloatToInt( 1.0f / Max( gpGlobals->frametime, 1.0f / 16384.0f ) );
+-	bool bQueriedRecently = false;
+-	if ( pEntry->m_nPixels > 0 )
+-	{
+-		bQueriedRecently = pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) );
+-	}
++	int nFPS = RoundFloatToInt( 1.0f / Max( 1.0f / 16384.0f, gpGlobals->frametime ) );
++	bool bQueriedRecently = ( pEntry->m_nPixels > 0 && pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) ) );
+ 
+ 	if ( m_bAllowNewQueries && pEntry->m_nIssuedFrame < gpGlobals->framecount && !bQueriedRecently )
+ 	{

@@ -1,0 +1,68 @@
+diff --git a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp b/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
+index 073d03d0e..b4c3b0cec 100644
+--- a/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
++++ b/game/client/bms/init_0275_bms_ui_controllerinfo.cpp
+@@ -1188,7 +1188,9 @@ void ProxyUIEngineClient::ListAchievementEntries( int *pCount, ProxyUIAchievemen
+ 		IAchievement *pAchievement = pAchievementMgr->GetAchievementByIndex( i );
+ 		ProxyUIAchievementEntry *pEntry = &pEntries[i];
+ 		memset( pEntry, 0, sizeof( *pEntry ) );
+-		memcpy( pEntry->name, pAchievement->GetName(), Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) ) );
++		int nNameLen = Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) );
++		const char *pszName = pAchievement->GetName();
++		memcpy( pEntry->name, pszName, nNameLen );
+ 		pEntry->isAchieved = pAchievement->IsAchieved();
+ 		pEntry->goal = pAchievement->GetGoal();
+ 		pEntry->count = pEntry->isAchieved ? pEntry->goal : pAchievement->GetCount();
+diff --git a/game/client/bms/init_0276_ui_character_preview_exposure.cpp b/game/client/bms/init_0276_ui_character_preview_exposure.cpp
+index 337a8f0b4..101da204d 100644
+--- a/game/client/bms/init_0276_ui_character_preview_exposure.cpp
++++ b/game/client/bms/init_0276_ui_character_preview_exposure.cpp
+@@ -246,7 +246,6 @@ void ProxyUICharacterPreview::UpdateCamera()
+ 		return;
+ 
+ 	float flHeight = 72.0f;
+-	float flCenter = 36.0f;
+ 	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
+ 	{
+ 		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
+@@ -254,16 +253,14 @@ void ProxyUICharacterPreview::UpdateCamera()
+ 		{
+ 			float flHullHeight = pStudioHdr->hull_max.z - pStudioHdr->hull_min.z;
+ 			if ( flHullHeight > 1.0f )
+-			{
+ 				flHeight = flHullHeight;
+-				flCenter = flHullHeight * 0.5f;
+-			}
+ 		}
+ 	}
+ 
+-	float flFOV = RAD2DEG( 2.0f * atan( (float)w * 0.56f * flHeight / (float)h / 128.0f ) );
++	flHeight *= 0.5f;
++	float flFOV = RAD2DEG( 2.0f * atan( flHeight * 1.12f * w / h / 128.0f ) );
+ 	SetCameraFOV( flFOV );
+-	SetCameraOffset( Vector( -128.0f, 0.0f, flCenter ) );
++	SetCameraOffset( Vector( -128.0f, 0.0f, flHeight ) );
+ 	SetCameraPositionAndAngles( vec3_origin, QAngle( 0.0f, m_flYaw, 0.0f ) );
+ }
+ 
+@@ -324,15 +321,14 @@ void ProxyUICharacterPreview::SetModel( const char *pName, int nSkin )
+ 		return;
+ 
+ 	studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
+-	int nMaxSkin = pStudioHdr ? pStudioHdr->numskinfamilies - 1 : 0;
+-	if ( nMaxSkin < 0 )
+-		nMaxSkin = 0;
+-	int nUseSkin = clamp( nSkin, 0, nMaxSkin );
+-	SetSkin( nUseSkin );
++	int nNumSkins = pStudioHdr ? pStudioHdr->numskinfamilies : 1;
++	int nMaxSkin = Max( 0, nNumSkins - 1 );
++	nSkin = clamp( nSkin, 0, nMaxSkin );
++	SetSkin( nSkin );
+ 	ResetBodygroups();
+ 
+ 	KeyValues *pOverrides = pCharacter->FindKey( "bodygroup_overrides" );
+-	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nUseSkin ) ) : NULL;
++	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nSkin ) ) : NULL;
+ 	if ( pSkinOverrides )
+ 	{
+ 		for ( KeyValues *pGroup = pSkinOverrides->GetFirstSubKey(); pGroup; pGroup = pGroup->GetNextKey() )
