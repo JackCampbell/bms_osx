@@ -1,0 +1,33 @@
+diff --git a/game/shared/bms/bm_basecharger.cpp b/game/shared/bms/bm_basecharger.cpp
+index 14f31ab64..ee802e452 100644
+--- a/game/shared/bms/bm_basecharger.cpp
++++ b/game/shared/bms/bm_basecharger.cpp
+@@ -81,7 +81,7 @@ bool CBaseCharger::KeyValue( const char *szKeyName, const char *szValue )
+ 
+ void CBaseCharger::InputDisable( inputdata_t &inputdata )
+ {
+-	if ( m_bOn )
++	if ( m_bOn == true )
+ 	{
+ 		TurnOff();
+ 	}
+@@ -103,13 +103,13 @@ CBaseCharger::CBaseCharger()
+ 
+ bool CBaseCharger::UseCleanSkin( void ) const
+ {
+-	if ( m_iModel > 1 )
+-		return false;
+-
+-	if ( m_iModel == 1 )
+-		return true;
++	if ( m_iModel <= 1 )
++	{
++		if ( m_iModel == 1 || GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON )
++			return true;
++	}
+ 
+-	return GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON;
++	return false;
+ }
+ 
+ bool CBaseCharger::HasCharge( void ) const

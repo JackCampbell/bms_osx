@@ -1,0 +1,108 @@
+diff --git a/game/server/bms/BotAI.cpp b/game/server/bms/BotAI.cpp
+index 3e9e53e56..e1b20f67c 100644
+--- a/game/server/bms/BotAI.cpp
++++ b/game/server/bms/BotAI.cpp
+@@ -239,7 +239,7 @@ void CBotAI::Update( void )
+ 
+ void CBotAI::UpdateClientAnimationLayers( void )
+ {
+-	for ( int i = 0; i < 6; i++ )
++	for ( unsigned int i = 0; i < 6; i++ )
+ 	{
+ 		CAnimationLayer *pLayer = GetAnimOverlay( i );
+ 		if ( pLayer )
+diff --git a/game/server/bms/BotAIBody.cpp b/game/server/bms/BotAIBody.cpp
+index b0de5e292..58ddbeaa2 100644
+--- a/game/server/bms/BotAIBody.cpp
++++ b/game/server/bms/BotAIBody.cpp
+@@ -303,6 +303,7 @@ void CBotAIBody::OnYawUpdate( float flYaw )
+ 	if ( iMoveYaw == -1 )
+ 		return;
+ 
+-	float flDelta = AngleDiff( flYaw, m_pBot->GetLocalAngles().y );
++	QAngle ang = m_pBot->GetLocalAngles();
++	float flDelta = AngleDiff( flYaw, ang.y );
+ 	m_pBot->SetPoseParameter( iMoveYaw, flDelta );
+ }
+diff --git a/game/server/bms/env_mortar_screen.cpp b/game/server/bms/env_mortar_screen.cpp
+index 658a4d6fc..154f4e3f0 100644
+--- a/game/server/bms/env_mortar_screen.cpp
++++ b/game/server/bms/env_mortar_screen.cpp
+@@ -6,6 +6,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include <algorithm>
+ #include "props.h"
+ #include "GameEventListener.h"
+ #include "vguiscreen.h"
+@@ -34,7 +35,7 @@ public:
+ 
+ 	void Activate()
+ 	{
+-		g_EventQueue.AddEvent( this, "attachscreen", MAX( gpGlobals->frametime, 1.0f ), this, this );
++		g_EventQueue.AddEvent( this, "attachscreen", (std::max)( gpGlobals->frametime, 1.0f ), this, this );
+ 		BaseClass::Activate();
+ 	}
+ 
+diff --git a/game/server/newxog.cpp b/game/server/newxog.cpp
+index edbcd74cd..46fd9e822 100644
+--- a/game/server/newxog.cpp
++++ b/game/server/newxog.cpp
+@@ -46,40 +46,48 @@ void CC_NewXog_Picker_print_Selection()
+ 
+ void CC_NewXog_Picker_selection_Lock_Global()
+ {
+-	selectedNewXogEntity = NULL;
+-	CBaseEntity::m_bNewXogEditorSelect = false;
+ 	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
++	CBaseEntity::m_bNewXogEditorSelect = false;
++	selectedNewXogEntity = NULL;
+ 
+ 	CBaseEntity *pEntity = NULL;
+-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" ) ) != NULL )
++	do
+ 	{
++		pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" );
++		if ( !pEntity )
++			break;
++
+ 		CNewXogGlobal *pXog = static_cast< CNewXogGlobal * >( pEntity );
+ 		if ( pXog->m_iXogType == 0 || pXog->m_iXogType == 1 )
+ 		{
+ 			pXog->OnNewXogSelectedFromPicker();
+ 			return;
+ 		}
+-	}
++	} while ( pEntity );
+ 
+ 	Warning( ">>>>>> There is no newxog_global in the map with xog type set to Global or GlobalWithSky <<<<<<< \n" );
+ }
+ 
+ void CC_NewXog_Picker_selection_Lock_SkyOnly()
+ {
+-	selectedNewXogEntity = NULL;
+-	CBaseEntity::m_bNewXogEditorSelect = false;
+ 	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
++	CBaseEntity::m_bNewXogEditorSelect = false;
++	selectedNewXogEntity = NULL;
+ 
+ 	CBaseEntity *pEntity = NULL;
+-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" ) ) != NULL )
++	do
+ 	{
++		pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" );
++		if ( !pEntity )
++			break;
++
+ 		CNewXogGlobal *pXog = static_cast< CNewXogGlobal * >( pEntity );
+ 		if ( pXog->m_iXogType == 2 )
+ 		{
+ 			pXog->OnNewXogSelectedFromPicker();
+ 			return;
+ 		}
+-	}
++	} while ( pEntity );
+ 
+ 	Warning( ">>>>>> There is no newxog_global in the map with xog type set to SKYONLY <<<<<<< \n" );
+ }
