@@ -1,0 +1,77 @@
+diff --git a/game/client/bms/c_bms_player.cpp b/game/client/bms/c_bms_player.cpp
+index 8d5683894..4ee210c08 100644
+--- a/game/client/bms/c_bms_player.cpp
++++ b/game/client/bms/c_bms_player.cpp
+@@ -338,8 +338,7 @@ void C_BlackMesaPlayer::UpdateUnderwaterEffect( void )
+ 		Vector vecForward, vecRight, vecUp;
+ 		GetVectors( &vecForward, &vecRight, &vecUp );
+ 
+-		Vector vecRandom = RandomVector( -128.0f, 128.0f );
+-		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + vecRandom;
++		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + RandomVector( -128.0f, 128.0f );
+ 		if ( vecOrigin.z > m_flWaterSurfaceZ )
+ 		{
+ 			vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
+@@ -990,16 +989,19 @@ void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles,
+ 
+ ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
+ {
+-	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
+-	{
+-		if ( m_nRenderFX != kRenderFxRagdoll )
+-		{
+-			if ( ShouldDrawThisPlayer() )
+-				return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+-		}
+-	}
++	if ( !IsVisible() )
++		return SHADOWS_NONE;
++
++	if ( IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
++		return SHADOWS_NONE;
++
++	if ( m_nRenderFX == kRenderFxRagdoll )
++		return SHADOWS_NONE;
++
++	if ( !ShouldDrawThisPlayer() )
++		return SHADOWS_NONE;
+ 
+-	return SHADOWS_NONE;
++	return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
+ }
+ 
+ void C_BlackMesaPlayer::GetShadowRenderBounds( Vector &mins, Vector &maxs, ShadowType_t shadowType )
+diff --git a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+index 07cda8df2..4a1272bc3 100644
+--- a/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
++++ b/game/client/bms/init_0240_cl_dbg_music_tracks.cpp
+@@ -59,7 +59,11 @@ struct MusicTrack_t
+ 		m_hSoundScript = other.m_hSoundScript;
+ 		m_flMeasureLength = other.m_flMeasureLength;
+ 		m_flDuration = other.m_flDuration;
++#ifdef _MSC_VER
++		memmove( &m_Params, &other.m_Params, sizeof( m_Params ) );
++#else
+ 		memcpy( &m_Params, &other.m_Params, sizeof( m_Params ) );
++#endif
+ 	}
+ 
+ 	HSOUNDSCRIPTHANDLE	m_hSoundScript;
+diff --git a/game/client/bms/init_0303.cpp b/game/client/bms/init_0303.cpp
+index 9658d04cb..2576bddbd 100644
+--- a/game/client/bms/init_0303.cpp
++++ b/game/client/bms/init_0303.cpp
+@@ -280,10 +280,10 @@ bool CHudLongJump::ShouldDraw()
+ {
+ 	bool bShouldDraw = CHudElement::ShouldDraw();
+ 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+-	if ( !bShouldDraw || !pPlayer )
+-		return false;
++	if ( bShouldDraw && pPlayer && pPlayer->m_JumpData.m_bHasJumpModule )
++		return true;
+ 
+-	return ( (BlackMesaPlayerJumpData_t *)pPlayer )->m_bHasJumpModule;
++	return false;
+ }
+ 
+ static void __MsgFunc_TakeNoFallDamage( bf_read &msg )
