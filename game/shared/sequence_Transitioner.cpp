@@ -35,7 +35,7 @@ void CSequenceTransitioner::CheckForSequenceChange(
 
 	CAnimationLayer *currentblend = &m_animationQueue[m_animationQueue.Count()-1];
 
-	if (currentblend->m_flLayerAnimtime && 
+	if (currentblend->m_flLayerAnimtime &&
 		(currentblend->m_nSequence != nCurSequence || bForceNewSequence ))
 	{
 		mstudioseqdesc_t &seqdesc = hdr->pSeqdesc( nCurSequence );
@@ -63,7 +63,9 @@ void CSequenceTransitioner::CheckForSequenceChange(
 		// push previously set sequence
 		m_animationQueue.AddToTail();
 		currentblend = &m_animationQueue[m_animationQueue.Count()-1];
-
+#ifdef CLIENT_DLL
+		currentblend->SetOwner( NULL );
+#endif
 	}
 
 #ifdef CLIENT_DLL

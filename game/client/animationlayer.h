@@ -27,8 +27,8 @@ public:
 	C_AnimationLayer();
 	void Reset();
 
-	void SetOwner( C_BaseAnimatingOverlay *pOverlay ) { m_pOwner = pOverlay; }
-	C_BaseAnimatingOverlay *GetOwner() const { return m_pOwner; }
+	void SetOwner( C_BaseAnimatingOverlay *pOverlay );
+	C_BaseAnimatingOverlay *GetOwner() const;
 
 	void SetOrder( int order );
 	void SetSequence( int nSequence );
