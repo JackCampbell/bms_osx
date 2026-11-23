@@ -32,10 +32,22 @@ static CBlackMesaGibManager s_BlackMesaGibManager( "Black Mesa Gib Manager: Clie
 
 bool CBlackMesaGibManager::ShouldSuppressGib( C_BaseAnimating *pGib, int iGibType )
 {
+#ifdef _MSC_VER
+	bool bValidEnt = ( pGib != NULL );
+	bool bValidType = ( iGibType >= 0 && iGibType < BM_GIB_TYPE_COUNT );
+	if ( bValidEnt && bValidType )
+	{
+		bool bSuppress = ( (unsigned int)m_nMaxGibCount[iGibType] <= (unsigned int)m_GibLists[iGibType].Count() );
+		return bSuppress;
+	}
+
+	return false;
+#else
 	if ( (unsigned int)iGibType >= BM_GIB_TYPE_COUNT || !pGib )
 		return false;
 
 	return (unsigned int)m_GibLists[iGibType].Count() >= (unsigned int)m_nMaxGibCount[iGibType];
+#endif
 }
 
 void CBlackMesaGibManager::LevelShutdownPostEntity( void )

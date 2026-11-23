@@ -62,7 +62,11 @@ PRECACHE_REGISTER_END()
 
 bool C_BlackMesaClientRagdoll::SetClientRagdollParams( const SClientRagdollParams &params )
 {
+#ifdef _MSC_VER
+	memmove( &m_gibParams, &params, sizeof( SClientRagdollParams ) );
+#else
 	memcpy( &m_gibParams, &params, sizeof( SClientRagdollParams ) );
+#endif
 	return true;
 }
 
