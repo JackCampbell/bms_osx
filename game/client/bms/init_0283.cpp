@@ -233,9 +233,6 @@ CBmsPlayerAvatar::~CBmsPlayerAvatar()
 
 #ifdef _MSC_VER
 static bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
-#else
-static inline bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
-#endif
 {
 	player_info_t pi;
 	if ( !engine->GetPlayerInfo( iPlayerIndex, &pi ) || !pi.friendsID )
@@ -247,6 +244,18 @@ static inline bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
 	steamID = CSteamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
 	return true;
 }
+#else
+static inline bool GetPlayerSteamID( int iPlayerIndex, CSteamID &steamID )
+{
+	player_info_t pi;
+	if ( engine->GetPlayerInfo( iPlayerIndex, &pi ) && pi.friendsID && steamapicontext->SteamUtils() )
+	{
+		steamID = CSteamID( pi.friendsID, 1, steamapicontext->SteamUtils()->GetConnectedUniverse(), k_EAccountTypeIndividual );
+		return true;
+	}
+	return false;
+}
+#endif
 
 bool CBmsPlayerAvatar::Draw( int iPlayerIndex, int x, int y, int size )
 {
@@ -381,6 +390,9 @@ Color BmsUI_FadeColor( const Color &clr )
 
 #ifdef _MSC_VER
 static bool BmsUI_TryGetTeamColor( int iTeam, Color &clr )
+#else
+static inline bool BmsUI_TryGetTeamColor( int iTeam, Color &clr )
+#endif
 {
 	CBM_MP_Teamplay_GameRules *pRules = ( g_pGameRules && g_pGameRules->IsTeamplay() ) ? BlackMesaMPTeamplayGameRules() : NULL;
 	if ( pRules && pRules->GetTeamColor( iTeam, clr ) )
@@ -405,35 +417,6 @@ Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
 
 	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
 }
-#else
-Color BmsUI_GetTeamColor( int iTeam, const Color &clrDefault )
-{
-	Color clrTeam;
-	if ( !g_pGameRules || !g_pGameRules->IsTeamplay() )
-		return clrDefault;
-
-	CBM_MP_Teamplay_GameRules *pRules = BlackMesaMPTeamplayGameRules();
-	if ( !pRules || !pRules->GetTeamColor( iTeam, clrTeam ) )
-		return clrDefault;
-
-	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 255 );
-}
-
-Color BmsUI_GetTeamColorKeepAlpha( const Color &clrDefault, int iTeam )
-{
-	Color clrTeam;
-	if ( !g_pGameRules || !g_pGameRules->IsTeamplay() )
-		return clrDefault;
-
-	CBM_MP_Teamplay_GameRules *pRules = BlackMesaMPTeamplayGameRules();
-	if ( !pRules )
-		return clrDefault;
-	if ( !pRules->GetTeamColor( iTeam, clrTeam ) )
-		return clrDefault;
-
-	return Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrDefault.a() );
-}
-#endif
 
 const wchar_t *BmsUI_Localize( const char *pszToken )
 {
