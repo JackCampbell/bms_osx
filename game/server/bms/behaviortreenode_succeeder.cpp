@@ -18,12 +18,14 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 BehaviorResult_e CBehaviorTreeNodeSucceeder::Update()
 {
-	if ( !m_pChild )
-		return BEHAVIOR_INVALID;
+	if ( m_pChild )
+	{
+		BehaviorResult_e result = m_pChild->Tick();
+		if ( m_pChild->IsFinished() )
+			return BEHAVIOR_SUCCESS;
 
-	BehaviorResult_e result = m_pChild->Tick();
-	if ( m_pChild->IsFinished() )
-		return BEHAVIOR_SUCCESS;
+		return result;
+	}
 
-	return result;
+	return BEHAVIOR_INVALID;
 }
