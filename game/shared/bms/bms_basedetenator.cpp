@@ -411,6 +411,10 @@ C_BlackMesaBaseDetonator::C_BlackMesaBaseDetonator()
 	m_bShouldAttempNearMiss = false;
 	m_flNextNearMissCheck = 0.0f;
 	m_bNearMissPlayed = false;
+#ifdef _MSC_VER
+	m_hThrower = NULL;
+	m_hOriginalThrower = NULL;
+#endif
 }
 
 C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
