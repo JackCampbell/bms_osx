@@ -239,7 +239,7 @@ void CBotAI::Update( void )
 
 void CBotAI::UpdateClientAnimationLayers( void )
 {
-	for ( int i = 0; i < 6; i++ )
+	for ( unsigned int i = 0; i < 6; i++ )
 	{
 		CAnimationLayer *pLayer = GetAnimOverlay( i );
 		if ( pLayer )
