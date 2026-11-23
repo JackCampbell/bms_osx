@@ -1192,7 +1192,9 @@ void ProxyUIEngineClient::ListAchievementEntries( int *pCount, ProxyUIAchievemen
 		IAchievement *pAchievement = pAchievementMgr->GetAchievementByIndex( i );
 		ProxyUIAchievementEntry *pEntry = &pEntries[i];
 		memset( pEntry, 0, sizeof( *pEntry ) );
-		memcpy( pEntry->name, pAchievement->GetName(), Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) ) );
+		int nNameLen = Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) );
+		const char *pszName = pAchievement->GetName();
+		memcpy( pEntry->name, pszName, nNameLen );
 		pEntry->isAchieved = pAchievement->IsAchieved();
 		pEntry->goal = pAchievement->GetGoal();
 		pEntry->count = pEntry->isAchieved ? pEntry->goal : pAchievement->GetCount();
