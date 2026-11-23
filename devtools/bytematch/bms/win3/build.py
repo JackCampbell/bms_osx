@@ -33,12 +33,8 @@ import build2 as B2
 REPO = M.REPO
 
 # Verified win-r3 request patches applied for the duration of a build.py run and reverted afterwards.
-# (All 5/5 Wave-14 overlays landed upstream via 5/5 Linux intakes and retired cleanly; Wave-15 overlays below.)
+# (All 4/4 Wave-15 overlays landed upstream via 4/4 Linux intakes and retired cleanly; Wave-16 overlays below.)
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r3-client-r2-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r3-server-r2-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave15.patch",
     "devtools/bytematch/bms/requests/win-r3-client-r2-wave16.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave16.patch",
     "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave16.patch",
