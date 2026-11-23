@@ -64,11 +64,18 @@ public:
 
 	void InputPlayVoxSound( inputdata_t &inputdata )
 	{
+#ifdef _MSC_VER
+		if ( inputdata.value.FieldType() == FIELD_STRING && inputdata.value.StringID() != NULL_STRING )
+		{
+			EmitSound( STRING( inputdata.value.StringID() ) );
+		}
+#else
 		string_t iszSound = inputdata.value.StringID();
 		if ( inputdata.value.FieldType() == FIELD_STRING && iszSound != NULL_STRING )
 		{
 			EmitSound( STRING( iszSound ) );
 		}
+#endif
 	}
 
 	void InputUnlockSilent( inputdata_t &inputdata )
