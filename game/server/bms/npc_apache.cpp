@@ -122,6 +122,10 @@ public:
 	void CreateWarningLight( int iLight, const char *pszAttachment );
 	void UpdateWarningLights( int iLevel );
 	inline void IncrementDamageLevel();
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void UpdateDamageParticles();
 	inline CAI_Hint *FindRocketHint();
 	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
 	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
@@ -482,6 +486,8 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		Vector vecRight;
 		GetVectors( NULL, &vecRight, NULL );
 
+		Vector vecForce = dmgInfo.GetDamageForce();
+		VectorNormalize( vecForce );
 		m_flGoalRollDmg = random->RandomFloat( 10, 30 );
 	}
 
@@ -497,21 +503,21 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 			switch ( m_nBossStage )
 			{
-			case 0:
-				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-				m_iHealth = sk_apache_boss_stage_0_health.GetFloat();
-				break;
 			case 1:
 				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-				m_iHealth = sk_apache_boss_stage_1_health.GetFloat();
+				SetHealth( sk_apache_boss_stage_1_health.GetFloat() );
 				break;
 			case 2:
 				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-				m_iHealth = sk_apache_boss_stage_2_health.GetFloat();
+				SetHealth( sk_apache_boss_stage_2_health.GetFloat() );
 				break;
 			case 3:
 				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-				m_iHealth = sk_apache_boss_stage_3_health.GetFloat();
+				SetHealth( sk_apache_boss_stage_3_health.GetFloat() );
+				break;
+			default:
+				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+				SetHealth( sk_apache_boss_stage_0_health.GetFloat() );
 				break;
 			}
 
@@ -1475,7 +1481,23 @@ inline int CNPC_Apache::BuildMissTargetList( int nCount, CBaseEntity **ppMissCan
 	return numMissCandidates;
 }
 
-inline void CNPC_Apache::IncrementDamageLevel()
+#ifndef _MSC_VER
+inline
+#endif
+void CNPC_Apache::UpdateDamageParticles()
+{
+	if ( m_iDamageLevel >= 1 )
+	{
+		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
+
+		if ( m_iDamageLevel >= 2 )
+		{
+			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
+		}
+	}
+}
+
+FORCEINLINE void CNPC_Apache::IncrementDamageLevel()
 {
 	m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
 
@@ -1484,14 +1506,6 @@ inline void CNPC_Apache::IncrementDamageLevel()
 		m_sDamageTransition = m_iDamageLevel;
 	}
 
-	if ( m_iDamageLevel > 0 )
-	{
-		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
-
-		if ( m_iDamageLevel > 1 )
-		{
-			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
-		}
-	}
+	UpdateDamageParticles();
 }
 
