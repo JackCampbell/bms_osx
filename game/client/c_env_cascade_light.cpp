@@ -1739,10 +1739,12 @@ void CCascadeLightManager::CFullCSMState::Update( const CViewSetup &viewSetup, c
 	m_bValid = ( m_CSMParallelSplit.GetLightState().m_nShadowCascadeSize != 0 );
 }
 
+#ifndef _MSC_VER
 bool CCascadeLightManager::GetUnknown992e() const
 {
 	return m_bUnknown992e;
 }
+#endif
 
 void CCascadeLightManager::RenderShadowBuffer( const CViewSetup &viewSetup, bool bViewModel )
 {
