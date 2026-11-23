@@ -49,7 +49,3 @@ void CGameSystemAttackProcessor::RegisterAttackComponent( CAttackComponentBase *
 {
 	m_attackComponents.AddToTail( pComponent );
 }
-
-CGameSystemAttackProcessor::~CGameSystemAttackProcessor()
-{
-}

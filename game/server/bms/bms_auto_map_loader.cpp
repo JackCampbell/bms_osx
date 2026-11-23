@@ -17,7 +17,6 @@ class CGameSystemAutoMapLoader : public CAutoGameSystemPerFrame
 {
 public:
 	CGameSystemAutoMapLoader( const char *pszName );
-	~CGameSystemAutoMapLoader();
 
 	virtual void PostInit( void );
 	virtual void Shutdown( void );
@@ -199,8 +198,4 @@ void CGameSystemAutoMapLoader::PrintStatusInfo( void )
 	{
 		Msg( "\n\n <<<<<<<<<< BENCHMARK IS NOT RUNNING \n\n" );
 	}
-}
-
-CGameSystemAutoMapLoader::~CGameSystemAutoMapLoader()
-{
 }

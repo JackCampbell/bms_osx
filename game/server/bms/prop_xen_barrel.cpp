@@ -521,7 +521,8 @@ public:
 	void UpdateSwellPose()
 	{
 		float flHealth = clamp( (float)m_iHealth / (float)m_iMaxHealth, 0.0f, 4.0f );
-		SetPoseParameter( m_nPoseSwell, ( 1.0f - flHealth ) * 4.0f );
+		float flPose = ( 1.0f - flHealth ) * 4.0f;
+		SetPoseParameter( m_nPoseSwell, flPose );
 	}
 
 	int SelectIdleSequence()

@@ -19,7 +19,6 @@ class CGameSystemAttackProcessor : public CAutoGameSystemPerFrame
 {
 public:
 	CGameSystemAttackProcessor( const char *pszName );
-	~CGameSystemAttackProcessor();
 
 	virtual void OnRestore( void );
 	virtual void FrameUpdatePostEntityThink( void );
