@@ -450,32 +450,40 @@ bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vect
 float CNPC_HazardousEnvironmentCombatUnit::MaxYawSpeed()
 {
 	float flScale = m_bIsSwarmingEnabled ? 0.125f : 0.5f;
+	float flSpeed;
 
 	switch ( GetActivity() )
 	{
 	case ACT_TURN_LEFT:
 	case ACT_TURN_RIGHT:
-		return 45.0f * flScale;
+		flSpeed = 45.0f;
+		break;
 
 	case ACT_RUN:
 	case ACT_RUN_HURT:
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
-		return 15.0f * flScale;
+		flSpeed = 15.0f;
+		break;
 
 	case ACT_WALK:
 	case ACT_WALK_CROUCH:
-		return 20.0f * flScale;
+		flSpeed = 20.0f;
+		break;
 
 	case ACT_WALK_AIM:
 	case ACT_RUN_AIM:
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
-		return 25.0f * flScale;
+		flSpeed = 25.0f;
+		break;
 
 	default:
-		return 35.0f * flScale;
+		flSpeed = 35.0f;
+		break;
 	}
+
+	return flSpeed * flScale;
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::IsJumpLegal( const Vector &startPos, const Vector &apex, const Vector &endPos ) const

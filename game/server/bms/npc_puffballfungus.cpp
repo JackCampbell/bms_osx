@@ -310,6 +310,22 @@ int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	int nRet = BaseClass::OnTakeDamage_Alive( info );
 
+#ifdef _MSC_VER
+	if ( m_iPuffState == PUFFBALL_STATE_DYING )
+	{
+		m_iHealth = 1;
+		return 0;
+	}
+	else if ( m_iPuffState == PUFFBALL_STATE_ALIVE )
+	{
+		if ( m_iHealth <= 1 )
+		{
+			m_iHealth = 1;
+			nRet = 0;
+			SetSchedule( SCHED_PUFFBALL_EXPLODE );
+		}
+	}
+#else
 	if ( m_iPuffState == PUFFBALL_STATE_DYING )
 	{
 		SetHealth( 1 );
@@ -322,6 +338,7 @@ int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		SetSchedule( SCHED_PUFFBALL_EXPLODE );
 		return 0;
 	}
+#endif
 
 	return nRet;
 }

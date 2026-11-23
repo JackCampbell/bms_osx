@@ -811,8 +811,12 @@ void CAttackComponentPsychokinesis::Tick( float flFrameTime )
 		if ( controller.IsFinished() )
 		{
 			CBaseEntity *pObject = controller.GetPsychokinesisObject();
-			m_LaunchedPsychokinesisObjectsList.FindAndRemove( pObject );
-			ForgetSharedPsychokinesisObject( pObject );
+			int iLaunched = m_LaunchedPsychokinesisObjectsList.Find( pObject );
+			if ( iLaunched != -1 )
+				m_LaunchedPsychokinesisObjectsList.Remove( iLaunched );
+			int iShared = s_SharedQueuedPsychokinesisObjectsList.Find( pObject );
+			if ( iShared != -1 )
+				s_SharedQueuedPsychokinesisObjectsList.Remove( iShared );
 			m_PsychokinesisObjectControllersList.Remove( i );
 		}
 	}

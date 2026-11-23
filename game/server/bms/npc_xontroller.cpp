@@ -606,10 +606,17 @@ void CNPC_Xontroller::UpdateAnimations( void )
 	UpdateMovementGestureWeights();
 
 	float flLerp = ( gpGlobals->curtime - m_flFlightWeightStartingTimeUpdate ) / m_flFlightWeightInterpolationDurationTime;
+#ifdef _MSC_VER
+	float flUpWeight = Lerp( flLerp, m_flFlightUpWeightPrevious, m_flFlightUpWeightTarget );
+	float flForwardWeight = Lerp( flLerp, m_flFlightForwardWeightPrevious, m_flFlightForwardWeightTarget );
+	UpdateMovementGesture( ACT_RUN, flForwardWeight );
+	UpdateMovementGesture( (Activity)ACT_XONTROLLER_FLY_Z, flUpWeight );
+#else
 	float flForwardWeight = Lerp( flLerp, m_flFlightForwardWeightPrevious, m_flFlightForwardWeightTarget );
 	float flUpWeight = Lerp( flLerp, m_flFlightUpWeightPrevious, m_flFlightUpWeightTarget );
 	UpdateMovementGestureInline( ACT_RUN, flForwardWeight );
 	UpdateMovementGesture( (Activity)ACT_XONTROLLER_FLY_Z, flUpWeight );
+#endif
 }
 
 //-----------------------------------------------------------------------------
