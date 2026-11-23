@@ -189,6 +189,19 @@ void CEnvWindShared::UpdateWindSound( float flTotalWindSpeed )
 
 void CEnvWindShared::UpdateTreeSway( float flTime )
 {
+#ifdef CLIENT_DLL
+	while ( flTime >= m_flSwayTime )
+	{
+		m_PrevSwayVector = m_CurrentSwayVector;
+		m_CurrentSwayVector = m_currentWindVector;
+		m_flSwayTime += TREE_SWAY_UPDATE_TIME;
+	}
+
+	float flLerp = 1.0f - ( ( m_flSwayTime - flTime ) / TREE_SWAY_UPDATE_TIME );
+	CMatRenderContextPtr pRenderContext( materials );
+	Vector vSway = Lerp( flLerp, m_PrevSwayVector, m_CurrentSwayVector ) * 0.5f;
+	pRenderContext->SetVectorRenderingParameter( VECTOR_RENDERPARM_WIND_DIRECTION, vSway );
+#endif
 }
 
 
