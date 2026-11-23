@@ -19,6 +19,9 @@ class CBlackMesaViewRender : public CViewRender
 
 public:
 	CBlackMesaViewRender();
+#ifdef _MSC_VER
+	virtual ~CBlackMesaViewRender();
+#endif
 
 	virtual void ResetCrossbowScope( const CViewSetup &view );
 	virtual void RenderHudPostProcessing( const CViewSetup &view );
