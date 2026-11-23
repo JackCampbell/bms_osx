@@ -31,6 +31,12 @@ public:
 	virtual float GetMeleeAttackRange( void ) const;
 	virtual float GetMeleeAttackCone( void ) const;
 	virtual float OnStartMeleeAttack( CBaseEntity *pTarget );
+#ifdef _MSC_VER
+	__declspec(noinline) float GetSequenceTimeRemaining( void )
+	{
+		return SequenceDuration() * ( 1.0 - GetCycle() ) * ( 1.0 / GetPlaybackRate() );
+	}
+#endif
 	virtual void OnFinishMeleeAttack( void );
 
 	virtual void OnAnimationEvent( animevent_t *event );
@@ -169,8 +175,13 @@ float CBotZombie::OnStartMeleeAttack( CBaseEntity *pTarget )
 	m_hMeleeTarget = pTarget;
 	m_bIsMeleeAttacking = true;
 
+#ifdef _MSC_VER
+	CBotAIBody *body = static_cast< CBotAIBody * >( m_body );
+	CGroundBotAILocomotion *mover = static_cast< CGroundBotAILocomotion * >( m_locomotor );
+#else
 	CBotAIBody *body = GetBodyInterface();
 	CGroundBotAILocomotion *mover = GetLocomotionInterface();
+#endif
 
 	mover->Stop();
 	mover->SetAcceleration( vec3_origin );
@@ -183,7 +194,11 @@ float CBotZombie::OnStartMeleeAttack( CBaseEntity *pTarget )
 
 	mover->FaceTowards( m_hMeleeTarget->WorldSpaceCenter() );
 
+#ifdef _MSC_VER
+	return GetSequenceTimeRemaining();
+#else
 	return SequenceDuration() * ( ( 1.0 - GetCycle() ) * ( 1.0 / GetPlaybackRate() ) );
+#endif
 }
 
 CBotZombie::CBotZombie()
@@ -238,7 +253,11 @@ void CBotZombie::OnAnimationEvent( animevent_t *event )
 	{
 		DoClawAttack( nEvent );
 	}
-	else if ( nEvent == AE_ZOMBIE_ATTACK_SCREAM || nEvent == AE_ZOMBIE_STARTSWAT )
+	else if ( nEvent == AE_ZOMBIE_STARTSWAT )
+	{
+		EmitSound( "npc_zombie.Attack" );
+	}
+	else if ( nEvent == AE_ZOMBIE_ATTACK_SCREAM )
 	{
 		EmitSound( "npc_zombie.Attack" );
 	}
