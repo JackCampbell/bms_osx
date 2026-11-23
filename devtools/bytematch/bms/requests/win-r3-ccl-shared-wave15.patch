@@ -1,0 +1,17 @@
+diff --git a/game/shared/bms/BotAIActivityFlags.cpp b/game/shared/bms/BotAIActivityFlags.cpp
+index 988b041fc..06cb50dd1 100644
+--- a/game/shared/bms/BotAIActivityFlags.cpp
++++ b/game/shared/bms/BotAIActivityFlags.cpp
+@@ -16,6 +16,12 @@ int GetActivityFlags( Activity activity )
+ {
+ 	switch ( activity )
+ 	{
++#if defined( CLIENT_DLL ) && defined( _MSC_VER )
++	case ACT_IDLE:
++	case ACT_DIERAGDOLL:
++	case ACT_MELEE_ATTACK1:
++		return BOTAI_ACTIVITY_FLAG_NONE;
++#endif
+ 	case ACT_WALK:
+ 	case ACT_RUN:
+ 		return BOTAI_ACTIVITY_FLAG_MOVEMENT;

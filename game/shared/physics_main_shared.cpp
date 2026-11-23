@@ -1076,7 +1076,7 @@ const trace_t &CBaseEntity::GetTouchTrace( void )
 void CBaseEntity::PhysicsMarkEntitiesAsTouching( CBaseEntity *other, trace_t &trace )
 {
 	g_TouchTrace = trace;
-#ifdef CLIENT_DLL
+#if defined( CLIENT_DLL ) && !defined( _MSC_VER )
 	PhysicsMarkEntityAsTouched( other );
 	other->PhysicsMarkEntityAsTouched( this );
 #else
