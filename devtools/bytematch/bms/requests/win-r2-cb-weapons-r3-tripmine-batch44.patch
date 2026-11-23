@@ -1,0 +1,17 @@
+diff --git a/game/shared/bms/weapon_tripmine.cpp b/game/shared/bms/weapon_tripmine.cpp
+index 2d7917c5b..6fc44fc7b 100644
+--- a/game/shared/bms/weapon_tripmine.cpp
++++ b/game/shared/bms/weapon_tripmine.cpp
+@@ -235,9 +235,10 @@ public:
+ 		int iIndex = m_TripmineList.Find( pDetonator );
+ 		if ( m_TripmineList.IsValidIndex( iIndex ) )
+ 		{
+-			if ( m_TripmineList[0] )
++			CBlackMesaBaseDetonator *pMine = m_TripmineList[0];
++			if ( pMine )
+ 			{
+-				m_TripmineList[0]->RemoveNotifier( this );
++				pMine->RemoveNotifier( this );
+ 			}
+ 
+ 			m_TripmineList.FastRemove( iIndex );

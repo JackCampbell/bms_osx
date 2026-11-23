@@ -1,0 +1,28 @@
+diff --git a/game/server/bms/BotAI.cpp b/game/server/bms/BotAI.cpp
+index e1b20f67c..45b37d6ae 100644
+--- a/game/server/bms/BotAI.cpp
++++ b/game/server/bms/BotAI.cpp
+@@ -80,7 +80,7 @@ public:
+ 		if ( bPrecache )
+ 		{
+ 			bCache = NextForceCache.GetBool() || ( g_pGameRules && g_pGameRules->IsCoOp() );
+-			m_bPrecached = true;
++			m_bPrecached = bPrecache;
+ 		}
+ 		else
+ 		{
+diff --git a/game/server/bms/bms_mp_statistics.cpp b/game/server/bms/bms_mp_statistics.cpp
+index 606ab0cc1..42836559d 100644
+--- a/game/server/bms/bms_mp_statistics.cpp
++++ b/game/server/bms/bms_mp_statistics.cpp
+@@ -37,7 +37,9 @@ CBM_MP_statistics *GetStatistics( void )
+ 
+ bool SteamIDSortedByKills::operator<( const SteamIDSortedByKills &other ) const
+ {
+-	return GetStatistics()->GetPlayerStatisticsForSteamID( m_steamID )->m_iKills > GetStatistics()->GetPlayerStatisticsForSteamID( other.m_steamID )->m_iKills;
++	PlayerStatistics stats1 = *GetStatistics()->GetPlayerStatisticsForSteamID( m_steamID );
++	PlayerStatistics stats2 = *GetStatistics()->GetPlayerStatisticsForSteamID( other.m_steamID );
++	return stats1.m_iKills > stats2.m_iKills;
+ }
+ 
+ CBM_MP_statistics::CBM_MP_statistics( const char *pszName ) : CAutoGameSystem( pszName )
