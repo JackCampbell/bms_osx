@@ -553,6 +553,20 @@ static void RecvProxy_Weapon( const CRecvProxyData *pData, void *pStruct, void *
 		// Restart animation at frame 0
 		pViewModel->SetCycle( 0 );
 		pViewModel->m_flAnimTime = gpGlobals->curtime;
+
+		if ( pOldWeapon )
+		{
+			pOldWeapon->CopyMdlDetailFx( pViewModel );
+		}
+
+		if ( pNewWeapon )
+		{
+			pViewModel->CopyMdlDetailFx( pNewWeapon );
+		}
+		else
+		{
+			pViewModel->ClearMdlDetailFx();
+		}
 	}
 }
 #endif

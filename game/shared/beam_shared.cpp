@@ -977,7 +977,9 @@ int CBeam::DrawModel( int flags )
 	if ( IsMarkedForDeletion() )
 		return 0;
 
-	if ( CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE )
+	if ( CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE ||
+		 CurrentViewID() == VIEW_GBUFFER ||
+		 CurrentViewID() == VIEW_SSAO )
 		return 0;
 
 #ifdef PORTAL
