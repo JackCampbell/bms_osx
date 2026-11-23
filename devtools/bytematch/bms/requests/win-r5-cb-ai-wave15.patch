@@ -1,0 +1,70 @@
+diff --git a/game/server/bms/ai_behavior_fragevade.cpp b/game/server/bms/ai_behavior_fragevade.cpp
+index 98b1a34c6..a4d43e1ad 100644
+--- a/game/server/bms/ai_behavior_fragevade.cpp
++++ b/game/server/bms/ai_behavior_fragevade.cpp
+@@ -101,7 +101,7 @@ bool CAI_FragEvadeBehavior::CanSelectSchedule( void )
+ 	if ( !GetOuter()->IsInterruptable() )
+ 		return false;
+ 
+-	return HasCondition( COND_HEAR_DANGER );
++	return HasCondition( COND_HEAR_DANGER ) ? true : false;
+ }
+ 
+ AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_FragEvadeBehavior )
+diff --git a/game/server/bms/ai_bot_attack_melee.cpp b/game/server/bms/ai_bot_attack_melee.cpp
+index 1de496c28..7c8927dc7 100644
+--- a/game/server/bms/ai_bot_attack_melee.cpp
++++ b/game/server/bms/ai_bot_attack_melee.cpp
+@@ -38,12 +38,22 @@ ActionResult< CBotAI > CBotAttackMelee::Update( CBotAI *me, float interval )
+ 	return Continue();
+ }
+ 
++//-----------------------------------------------------------------------------
++#ifdef _MSC_VER
++static __declspec(noinline) float __fastcall CalcMeleeSequenceTimeRemaining( CBotAI *me )
++#else
++static inline float CalcMeleeSequenceTimeRemaining( CBotAI *me )
++#endif
++{
++	return me->SequenceDuration() * ( 1.0 - me->GetCycle() ) * ( 1.0 / me->GetPlaybackRate() );
++}
++
+ //-----------------------------------------------------------------------------
+ ActionResult< CBotAI > CBotAttackMelee::OnStart( CBotAI *me, Action< CBotAI > *priorAction )
+ {
+ 	me->OnStartMeleeAttack( m_hTarget );
+ 
+-	float flDuration = me->SequenceDuration() * ( 1.0 - me->GetCycle() ) * ( 1.0 / me->GetPlaybackRate() );
++	float flDuration = CalcMeleeSequenceTimeRemaining( me );
+ 	m_attackTimer.Start( flDuration );
+ 
+ 	return Continue();
+diff --git a/game/server/bms/coop/director.cpp b/game/server/bms/coop/director.cpp
+index d0da7e294..93ed590bb 100644
+--- a/game/server/bms/coop/director.cpp
++++ b/game/server/bms/coop/director.cpp
+@@ -121,7 +121,11 @@ bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float
+ 		for ( int i = 0; i < IPlayerBaseAutoList::AutoList().Count(); i++ )
+ 		{
+ 			CEntityPlayerBase *pBase = static_cast< CEntityPlayerBase * >( IPlayerBaseAutoList::AutoList()[i] );
++#ifdef _MSC_VER
++			startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pBase->CBaseCombatCharacter::GetLastKnownArea() ) );
++#else
+ 			startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pBase->GetLastKnownArea() ) );
++#endif
+ 		}
+ 		break;
+ 	}
+@@ -159,7 +163,12 @@ bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float
+ 			if ( !pArea )
+ 				continue;
+ 
++#ifdef _MSC_VER
++			Vector vecSpot = pArea->FindRandomSpot();
++			if ( UTIL_EntityPlacementTest( pEntity, vecSpot, vecOrigin, false, MASK_NPCSOLID, NULL, 0.03125f ) )
++#else
+ 			if ( UTIL_EntityPlacementTest( pEntity, pArea->FindRandomSpot(), vecOrigin, false, MASK_NPCSOLID, NULL, 0.03125f ) )
++#endif
+ 			{
+ 				angAngles = QAngle( 0, RandomFloat( 0.0f, 360.0f ), 0 );
+ 				return true;
