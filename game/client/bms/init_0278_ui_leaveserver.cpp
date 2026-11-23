@@ -506,7 +506,11 @@ CON_COMMAND( ui_leaveserver, "Disconnects, resets maxplayers to 1 once the local
 	BMSGameUI()->LeaveServer( args.Arg( 1 ) );
 }
 
+#ifdef _MSC_VER
 static NOINLINE void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bShowTeamSelection )
+#else
+static inline void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bShowTeamSelection )
+#endif
 {
 	pData->m_bLevelLoadingFinishedPending = false;
 	RunCommand( pData->m_pCvar, "gameui_allowescape" );
@@ -520,7 +524,11 @@ static NOINLINE void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bS
 		RunCommand( pData->m_pCvar, "gameui_hide" );
 }
 
+#ifdef _MSC_VER
 void SendTeamSelectionRequested()
+#else
+static inline void SendTeamSelectionRequested()
+#endif
 {
 	ProxyUIMessage message( "teamSelectionRequested" );
 	ProxyUI_SendMessage( message );
@@ -570,6 +578,7 @@ void ProxyGameUI::RunFrame()
 
 	if ( m_pData->m_bLevelLoadingFinishedPending )
 	{
+#ifdef _MSC_VER
 		if ( m_pData->m_bTeamSelectionRequested )
 		{
 			m_pData->m_bTeamSelectionRequested = false;
@@ -579,6 +588,19 @@ void ProxyGameUI::RunFrame()
 		{
 			FinishDeferredLevelLoading( m_pData, false );
 		}
+#else
+		if ( !m_pData->m_bTeamSelectionRequested )
+		{
+			if ( flTime < m_pData->m_flLevelLoadingFinishedTime )
+				return;
+			FinishDeferredLevelLoading( m_pData, false );
+		}
+		else
+		{
+			m_pData->m_bTeamSelectionRequested = false;
+			FinishDeferredLevelLoading( m_pData, true );
+		}
+#endif
 	}
 
 	ProxyGameUIData *pData = m_pData;
