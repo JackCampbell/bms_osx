@@ -277,11 +277,11 @@ void CBasePickup::InputRespawn( inputdata_t &inputdata )
 
 void CBasePickup::InputEnable( inputdata_t &inputdata )
 {
-	if ( !m_bEnabled )
-	{
-		DoRespawn();
-		m_bEnabled = true;
-	}
+	if ( m_bEnabled == true )
+		return;
+
+	DoRespawn();
+	m_bEnabled = true;
 }
 
 void CBasePickup::InputDisable( inputdata_t &inputdata )

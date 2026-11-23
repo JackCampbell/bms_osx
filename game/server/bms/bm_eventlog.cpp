@@ -16,9 +16,6 @@ private:
 	typedef CEventLog BaseClass;
 
 public:
-	virtual ~CBlackMesaEventLog() {};
-
-public:
 	bool PrintEvent( IGameEvent * event )	// override virtual function
 	{
 		return false;

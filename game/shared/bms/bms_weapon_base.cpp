@@ -544,16 +544,18 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 		if ( !g_pGameRules->IsMultiplayer() && !gEvilImpulse101 )
 		{
-			BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
 			PlayerPersistentData_t &data = pPlayer->m_persistentData;
 			data.NetworkStateChanged();
-			if ( iWeaponID < WEAPON_MAX && data.m_bPlayedWeaponPickup[iWeaponID] )
+			int iWeaponID = GetWeaponID();
+			bool bPlayed = ( iWeaponID >= 0 && iWeaponID < WEAPON_MAX ) ? data.m_bPlayedWeaponPickup[iWeaponID] : false;
+			if ( bPlayed )
 				return false;
 
 			if ( GetWeaponID() != WEAPON_HIVEHAND )
 				return true;
 
-			return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
+			if ( V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 ) == 0 )
+				return true;
 		}
 	}
 
