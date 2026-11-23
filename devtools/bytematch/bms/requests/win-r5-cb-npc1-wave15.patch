@@ -13,50 +13,43 @@ index 9dd0bb521..6cb0fa1d9 100644
  	inline CAI_Hint *FindRocketHint();
  	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
  	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
-@@ -475,12 +479,14 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
- 		if ( !HasSpawnFlags( 1 << 18 ) )
- 		{
- 			Vector damageDir = dmgInfo.GetDamageForce();
--			damageDir.NormalizeInPlace();
-+			VectorNormalize( damageDir );
- 			ApplyAbsVelocityImpulse( damageDir * 500.0f );
+@@ -481,6 +485,8 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ 		Vector vecRight;
+ 		GetVectors( NULL, &vecRight, NULL );
  
- 			Vector vecRight;
- 			GetVectors( NULL, &vecRight, NULL );
- 
-+			Vector vecForce = dmgInfo.GetDamageForce();
-+			VectorNormalize( vecForce );
- 			m_flGoalRollDmg = random->RandomFloat( 10, 30 );
- 		}
++		Vector vecForce = dmgInfo.GetDamageForce();
++		VectorNormalize( vecForce );
+ 		m_flGoalRollDmg = random->RandomFloat( 10, 30 );
+ 	}
  
 @@ -496,21 +502,21 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
  
- 				switch ( m_nBossStage )
- 				{
--				case 0:
--					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
--					m_iHealth = sk_apache_boss_stage_0_health.GetFloat();
--					break;
- 				case 1:
- 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
--					m_iHealth = sk_apache_boss_stage_1_health.GetFloat();
-+					SetHealth( sk_apache_boss_stage_1_health.GetFloat() );
- 					break;
- 				case 2:
- 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
--					m_iHealth = sk_apache_boss_stage_2_health.GetFloat();
-+					SetHealth( sk_apache_boss_stage_2_health.GetFloat() );
- 					break;
- 				case 3:
- 					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
--					m_iHealth = sk_apache_boss_stage_3_health.GetFloat();
-+					SetHealth( sk_apache_boss_stage_3_health.GetFloat() );
-+					break;
-+				default:
-+					m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
-+					SetHealth( sk_apache_boss_stage_0_health.GetFloat() );
- 					break;
- 				}
+ 			switch ( m_nBossStage )
+ 			{
+-			case 0:
+-				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+-				m_iHealth = sk_apache_boss_stage_0_health.GetFloat();
+-				break;
+ 			case 1:
+ 				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+-				m_iHealth = sk_apache_boss_stage_1_health.GetFloat();
++				SetHealth( sk_apache_boss_stage_1_health.GetFloat() );
+ 				break;
+ 			case 2:
+ 				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+-				m_iHealth = sk_apache_boss_stage_2_health.GetFloat();
++				SetHealth( sk_apache_boss_stage_2_health.GetFloat() );
+ 				break;
+ 			case 3:
+ 				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
+-				m_iHealth = sk_apache_boss_stage_3_health.GetFloat();
++				SetHealth( sk_apache_boss_stage_3_health.GetFloat() );
++				break;
++			default:
++				m_OnBossStage0.FireOutput( dmgInfo.GetAttacker(), this );
++				SetHealth( sk_apache_boss_stage_0_health.GetFloat() );
+ 				break;
+ 			}
  
 @@ -1470,23 +1476,30 @@ inline int CNPC_Apache::BuildMissTargetList( int nCount, CBaseEntity **ppMissCan
  	return numMissCandidates;
