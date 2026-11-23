@@ -273,6 +273,8 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 	if ( pVictim && !pVictim->IsBot() )
 	{
 		uint64 steamID = pVictim->GetSteamIDAsUInt64();
+		PlayerStatistics stats;
+		stats.m_steamID = steamID;
 		unsigned short idx = m_PlayerStatistics.Find( steamID );
 		if ( idx != m_PlayerStatistics.InvalidIndex() )
 		{
@@ -280,9 +282,6 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 		}
 		else
 		{
-			PlayerStatistics stats;
-			stats.m_steamID = steamID;
-			stats.m_iKills = 0;
 			stats.m_iDeaths = 1;
 			m_PlayerStatistics.Insert( steamID, stats );
 
@@ -295,6 +294,8 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 	if ( pAttacker && pAttacker != pVictim && !pAttacker->IsBot() )
 	{
 		uint64 steamID = pAttacker->GetSteamIDAsUInt64();
+		PlayerStatistics stats;
+		stats.m_steamID = steamID;
 		unsigned short idx = m_PlayerStatistics.Find( steamID );
 		if ( idx != m_PlayerStatistics.InvalidIndex() )
 		{
@@ -302,10 +303,7 @@ void CBM_MP_statistics::HandleDeathEvent( IGameEvent *event )
 		}
 		else
 		{
-			PlayerStatistics stats;
-			stats.m_steamID = steamID;
 			stats.m_iKills = 1;
-			stats.m_iDeaths = 0;
 			m_PlayerStatistics.Insert( steamID, stats );
 
 			SteamIDSortedByKills sorted;

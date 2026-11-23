@@ -833,7 +833,8 @@ void CXenHealingPylon::HealingPylonThink( void )
 					DispatchParticleEffect( STRING( m_iszHealingBeamEndingParticle ), vecBeamEnd, vec3_angle, this );
 				}
 
-				pRequester->SetHealth( Min( pRequester->GetHealth() + m_iHealingRequestPointsPerTick, pRequester->GetMaxHealth() ) );
+				int iNewHealth = pRequester->GetHealth() + m_iHealingRequestPointsPerTick;
+				pRequester->SetHealth( Min( iNewHealth, pRequester->GetMaxHealth() ) );
 			}
 		}
 	}
