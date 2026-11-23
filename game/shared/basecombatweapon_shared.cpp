@@ -198,7 +198,9 @@ void CBaseCombatWeapon::Spawn( void )
 	// Assume 
 	m_nViewModelIndex = 0;
 
+#if !defined( CLIENT_DLL )
 	GiveDefaultAmmo();
+#endif
 
 	if ( GetWorldModel() )
 	{
@@ -1705,12 +1707,14 @@ void CBaseCombatWeapon::ItemPostFrame( void )
 			// For instance, the crossbow doesn't have a 'real' secondary fire, but it still 
 			// stops the crossbow from firing on the 360 if the player chooses to hold down their
 			// zoom button. (sjb) Orange Box 7/25/2007
-#if !defined(CLIENT_DLL)
+#if defined(CLIENT_DLL)
+			bFired = true;
+#else
 			if( !IsX360() || !ClassMatches("weapon_crossbow") )
-#endif
 			{
 				bFired = ShouldBlockPrimaryFire();
 			}
+#endif
 
 			SecondaryAttack();
 

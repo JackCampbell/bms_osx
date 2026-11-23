@@ -90,7 +90,7 @@ void SetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 #ifndef CLIENT_DLL
 	seqdesc.flags |= STUDIO_EVENT;
 #else
-	seqdesc.flags |= (1<<14); // STUDIO_EVENT_CLIENT
+	seqdesc.flags |= (1<<15); // STUDIO_EVENT_CLIENT
 #endif
 
 	for ( int index = 0; index < (int)seqdesc.numevents; index++ )
@@ -124,7 +124,7 @@ mstudioevent_t *GetEventIndexForSequence( mstudioseqdesc_t &seqdesc )
 #ifndef CLIENT_DLL
 	if ( !(seqdesc.flags & STUDIO_EVENT) )
 #else
-	if ( !(seqdesc.flags & (1<<14)) )
+	if ( !(seqdesc.flags & (1<<15)) )
 #endif
 	{
 		SetEventIndexForSequence( seqdesc );
@@ -774,7 +774,17 @@ int GetAnimationEvent( CStudioHdr *pstudiohdr, int sequence, animevent_t *pNPCEv
 			pNPCEvent->eventtime = 0.0f;
 #endif
 			pNPCEvent->type	= pevent[index].type;
+#ifdef CLIENT_DLL
+			{
+				int nEvent = StudioEventGet( pevent[index] );
+				if ( pNPCEvent->type & AE_TYPE_NEWEVENTSYSTEM )
+					reinterpret_cast< unsigned short * >( &pNPCEvent->event )[0] = nEvent;
+				else
+					pNPCEvent->event = nEvent;
+			}
+#else
 			pNPCEvent->Event( StudioEventGet( pevent[index] ) );
+#endif
 			pNPCEvent->options = pevent[index].pszOptions();
 			return index + 1;
 		}
