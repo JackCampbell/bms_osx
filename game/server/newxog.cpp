@@ -267,7 +267,7 @@ CNewXogGlobal::CNewXogGlobal()
 
 CNewXogGlobal::~CNewXogGlobal()
 {
-	if ( this == selectedNewXogEntity )
+	if ( selectedNewXogEntity == this )
 		selectedNewXogEntity = NULL;
 }
 
@@ -786,7 +786,7 @@ CNewXogVolume::CNewXogVolume()
 
 CNewXogVolume::~CNewXogVolume()
 {
-	if ( this == selectedNewXogEntity )
+	if ( selectedNewXogEntity == this )
 		selectedNewXogEntity = NULL;
 }
 

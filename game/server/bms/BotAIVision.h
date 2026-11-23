@@ -25,7 +25,6 @@ class CBotAIVision : public IVision
 {
 public:
 	CBotAIVision( const CBotAIVisionParams &params );
-	virtual ~CBotAIVision() { }
 
 	virtual void Update( void );
 

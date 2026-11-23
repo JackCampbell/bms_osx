@@ -725,7 +725,7 @@ CNewLightPoint::CNewLightPoint()
 
 CNewLightPoint::~CNewLightPoint()
 {
-	if ( this == selectedNewLight )
+	if ( selectedNewLight == this )
 		selectedNewLight = NULL;
 }
 
@@ -1169,7 +1169,7 @@ CNewLightSpot::CNewLightSpot()
 
 CNewLightSpot::~CNewLightSpot()
 {
-	if ( this == selectedNewLight )
+	if ( selectedNewLight == this )
 		selectedNewLight = NULL;
 }
 

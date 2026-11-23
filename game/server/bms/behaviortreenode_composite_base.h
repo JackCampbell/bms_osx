@@ -30,8 +30,8 @@ public:
 protected:
 	virtual void Initialize();
 
-	int m_iCurrentChildIndex;
-	int m_iChildrenCount;
+	int m_iCurrentChildIndex = 0;
+	int m_iChildrenCount = 0;
 	CBehaviorTreeNodeSafePointer m_pChildrenArray[BEHAVIORTREENODE_MAX_CHILDREN];
 };
 
