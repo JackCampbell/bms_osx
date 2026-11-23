@@ -1230,7 +1230,11 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 		}
 	}
 
+#ifdef _MSC_VER
+	int iAttachment = GetMuzzleAttachmentIndex();
+#else
 	int iAttachment = GetMuzzleAttachmentIndexInline();
+#endif
 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, iAttachment, true );
 #line 1161
 #else
