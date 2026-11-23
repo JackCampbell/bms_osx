@@ -1902,7 +1902,7 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
 #ifdef _MSC_VER
 	if ( (int)lightState.m_nShadowCascadeSize > 0 )
 	{
-		const bool ( *pRenderFlags )[5] = lightState.m_CascadeRenderFlags;
+		const CascadeRenderFlags_t *pRenderFlags = lightState.m_CascadeRenderFlags;
 		do
 		{
 			if ( !( ( m_nUnknown9938 > 0 ) && ( nCascadeIndex >= m_nUnknown9938 ) ) &&
