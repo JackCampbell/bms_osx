@@ -1176,7 +1176,17 @@ void CNPC_AlienController::PlanNewAttackAltitude()
 
 bool CNPC_AlienController::CanTakeOwnershipOverSelectedSlave()
 {
+#ifdef _MSC_VER
+	if ( !m_hSelectedSlave || !m_hSelectedSlave->IsAlive() || m_hSelectedSlave->GetXortState() == CNPC_Xort::XORT_STATE_POSSESSED )
+		return false;
+
+	if ( m_controlledAlienSlavesList.Count() >= sk_controller_maximum_controlled_slaves_count.GetInt() )
+		return false;
+
+	return true;
+#else
 	return ( m_hSelectedSlave && m_hSelectedSlave->IsAlive() && m_hSelectedSlave->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED && m_controlledAlienSlavesList.Count() < sk_controller_maximum_controlled_slaves_count.GetInt() );
+#endif
 }
 void CNPC_AlienController::TakeOwnershipOverSelectedSlave()
 {
@@ -1268,22 +1278,36 @@ bool CNPC_AlienController::ShouldIgnoreCurrentFailedTask()
 }
 void CNPC_AlienController::OnCurrentTaskComplete()
 {
+#ifdef _MSC_VER
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+	{
+		StopParticleEffects( m_hChosenThrowObj );
+	}
+#else
 	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT )
 	{
 		CBaseEntity *pObj = m_hChosenThrowObj;
 		if ( pObj )
 			StopParticleEffects( pObj );
 	}
+#endif
 }
 
 void CNPC_AlienController::OnCurrentTaskFailed()
 {
+#ifdef _MSC_VER
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+	{
+		StopParticleEffects( m_hChosenThrowObj );
+	}
+#else
 	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT )
 	{
 		CBaseEntity *pObj = m_hChosenThrowObj;
 		if ( pObj )
 			StopParticleEffects( pObj );
 	}
+#endif
 }
 void CNPC_AlienController::TaskComplete()
 {

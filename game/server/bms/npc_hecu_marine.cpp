@@ -268,11 +268,7 @@ void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity *pOther )
 	{
 		Vector vecMyVelocity = GetAbsVelocity();
 		Vector vecOtherVelocity = pOther->GetAbsVelocity();
-		float flSpeed = vecMyVelocity.Length() + vecOtherVelocity.Length();
-
-		Vector vecForce = pOther->EyePosition() - EyePosition();
-		VectorNormalize( vecForce );
-		vecForce *= flSpeed;
+		Vector vecForce = ( pOther->EyePosition() - EyePosition() ).Normalized() * ( vecMyVelocity.Length() + vecOtherVelocity.Length() );
 		float flDamage = Min( vecForce.Length() * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
