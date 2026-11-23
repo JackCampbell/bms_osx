@@ -193,15 +193,17 @@ void C_BlackMesaViewModel::CalcViewModelView( C_BasePlayer *owner, const Vector 
 		C_BlackMesaBaseWeapon *pWeapon = GetBlackMesaWeapon();
 		if ( pWeapon )
 		{
-			if ( pWeapon->InIronsights() )
+			if ( !pWeapon->InIronsights() )
+			{
+				CalcGunLowering( pPlayer, pWeapon, vmangles );
+				pWeapon->AddViewmodelBob( this, vmorigin, vmangles );
+			}
+			else
 			{
 				SetLocalOrigin( vmorigin );
 				SetLocalAngles( vmangles );
 				return;
 			}
-
-			CalcGunLowering( pPlayer, pWeapon, vmangles );
-			pWeapon->AddViewmodelBob( this, vmorigin, vmangles );
 		}
 	}
 

@@ -183,7 +183,7 @@ void C_XenGruntPod::CreateLightEffects( void )
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_agruntpod_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nHigh;
+			m_pLight->m_Faces[i].m_nShadowRes = nHigh;
 		}
 	}
 
@@ -227,7 +227,7 @@ void C_DynamicXenGruntPod::CreateLightEffects( void )
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_agruntpod_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nHigh;
+			m_pLight->m_Faces[i].m_nShadowRes = nHigh;
 		}
 	}
 

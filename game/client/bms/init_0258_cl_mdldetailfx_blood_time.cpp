@@ -57,31 +57,6 @@ static const char *const g_pszDetailFxTextures[] =
 	"decals/slime_splat_02.vtf",
 };
 
-#ifndef _MSC_VER
-static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
-{
-	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
-	if ( (unsigned)pFx->nType < ARRAYSIZE( g_DetailFxTypes ) )
-	{
-		Vector vecTransform;
-		vecTransform.z = RandomFloat( g_DetailFxTypes[pFx->nType].flScaleMin, g_DetailFxTypes[pFx->nType].flScaleMax );
-		vecTransform.x = gpGlobals->curtime * cos( M_PI ) * 0.5;
-		vecTransform.y = gpGlobals->curtime * sin( M_PI ) * 0.5;
-		if ( vecTransform.x < 0.0f )
-			vecTransform.x = vecTransform.x + 1.0f + -(int)vecTransform.x;
-		if ( vecTransform.y < 0.0f )
-			vecTransform.y = vecTransform.y + 1.0f + -(int)vecTransform.y;
-		vecTransform.x -= (int)vecTransform.x;
-		vecTransform.y -= (int)vecTransform.y;
-		pAnimating->SetMdlDetailFxTransform( vecTransform );
-	}
-	else
-	{
-		pAnimating->ClearMdlDetailFx();
-	}
-}
-#endif
-
 class ModelDetailFx : public CEntityMaterialProxy
 {
 public:
@@ -369,6 +344,33 @@ void ModelDetailFx::ApplyDetailFxVars( const DetailFxType_t &type, ITexture *pTe
 }
 #endif
 
+#ifndef _MSC_VER
+static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
+{
+	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
+	int nType = pFx->nType;
+	if ( (unsigned)nType >= ARRAYSIZE( g_DetailFxTypes ) )
+	{
+		pAnimating->ClearMdlDetailFx();
+	}
+	else
+	{
+		const DetailFxType_t &type = g_DetailFxTypes[nType];
+		float flScale = RandomFloat( type.flScaleMin, type.flScaleMax );
+		float flX = gpGlobals->curtime * cos( M_PI ) * 0.5;
+		float flY = gpGlobals->curtime * sin( M_PI ) * 0.5;
+		if ( flX < 0.0f )
+			flX = flX + 1.0f + -(int)flX;
+		if ( flY < 0.0f )
+			flY = flY + 1.0f + -(int)flY;
+		flX -= (int)flX;
+		flY -= (int)flY;
+		Vector vecTransform( flX, flY, flScale );
+		pAnimating->SetMdlDetailFxTransform( vecTransform );
+	}
+}
+#endif
+
 inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 {
 	if ( !pAnimating )
@@ -378,63 +380,79 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
 	if ( !pFx->bActive )
 		return false;
 
-	if ( cl_mdldetailfx_enable.GetBool() )
+	if ( !cl_mdldetailfx_enable.GetBool() )
 	{
-		if ( !cl_mdldetailfx_enable_hands.GetBool() && m_bViewModelHands && m_pViewModelHands && m_pViewModelHands->GetIntValue() )
-			return false;
+		pAnimating->ClearMdlDetailFx();
+		return false;
+	}
 
-		int nType = pFx->nType;
-		if ( nType >= 0 && nType <= 2 )
+	if ( !cl_mdldetailfx_enable_hands.GetBool() )
+	{
+		if ( m_bViewModelHands )
 		{
-			if ( !pFx->bIntialized )
-			{
-				InitMdlDetailFxTransform( pAnimating );
-				if ( !pFx->bIntialized )
-				{
-					pAnimating->ClearMdlDetailFx();
-					return false;
-				}
-			}
-
-			float flTimeLeft = pFx->endTime - gpGlobals->curtime;
-			if ( !( flTimeLeft < 0.01f ) )
-			{
-				float flScale = pFx->scale;
-				float sOffset = pFx->sOffset;
-				float tOffset = pFx->tOffset;
-
-				ITexture *pTexture = materials->FindTexture( g_pszDetailFxTextures[nType], TEXTURE_GROUP_MODEL );
-				if ( pTexture && !pTexture->IsError() )
-				{
-#ifdef _MSC_VER
-					ApplyDetailFxVars( g_DetailFxTypes[nType], pTexture, flTimeLeft, flScale, sOffset, tOffset );
-#else
-					m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * g_DetailFxTypes[nType].flBlendFactor );
-					m_pDetail->SetTextureValue( pTexture );
-
-					if ( m_pDetailBlendMode->GetIntValue() != g_DetailFxTypes[nType].nBlendMode )
-					{
-						m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[nType].nBlendMode );
-						m_pDetail->GetOwningMaterial()->RecomputeStateSnapshots();
-					}
-
-					if ( m_pDetailTextureTransform->GetType() == MATERIAL_VAR_TYPE_MATRIX )
-					{
-						VMatrix mat;
-						MatrixBuildTranslation( mat, sOffset, tOffset, 0.0f );
-						m_pDetailTextureTransform->SetMatrixValue( mat );
-					}
-					else
-					{
-						m_pDetailTextureTransform->SetVecValue( sOffset, tOffset, 0.0f );
-					}
-
-					m_pDetailScale->SetFloatValue( flScale );
-#endif
-					return true;
-				}
-			}
+			if ( m_pViewModelHands && m_pViewModelHands->GetIntValue() )
+				return false;
 		}
+	}
+
+	int nType = pFx->nType;
+	if ( nType < 0 || nType > 2 )
+	{
+		pAnimating->ClearMdlDetailFx();
+		return false;
+	}
+
+	if ( !pFx->bIntialized )
+	{
+		InitMdlDetailFxTransform( pAnimating );
+		if ( !pFx->bIntialized )
+		{
+			pAnimating->ClearMdlDetailFx();
+			return false;
+		}
+	}
+
+	float flTimeLeft = pFx->endTime - gpGlobals->curtime;
+	if ( flTimeLeft < 0.01f )
+	{
+		pAnimating->ClearMdlDetailFx();
+		return false;
+	}
+
+	float flScale = pFx->scale;
+	float sOffset = pFx->sOffset;
+	float tOffset = pFx->tOffset;
+
+	ITexture *pTexture = materials->FindTexture( g_pszDetailFxTextures[nType], TEXTURE_GROUP_MODEL );
+	if ( pTexture && !pTexture->IsError() )
+	{
+		const DetailFxType_t &type = g_DetailFxTypes[nType];
+#ifdef _MSC_VER
+		ApplyDetailFxVars( type, pTexture, flTimeLeft, flScale, sOffset, tOffset );
+#else
+		m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * type.flBlendFactor );
+		m_pDetail->SetTextureValue( pTexture );
+
+		if ( m_pDetailBlendMode->GetIntValue() != type.nBlendMode )
+		{
+			m_pDetailBlendMode->SetIntValue( type.nBlendMode );
+			m_pDetail->GetOwningMaterial()->RecomputeStateSnapshots();
+		}
+
+		if ( m_pDetailTextureTransform->GetType() == MATERIAL_VAR_TYPE_MATRIX )
+		{
+			VMatrix mat;
+			MatrixBuildTranslation( mat, sOffset, tOffset, 0.0f );
+			m_pDetailTextureTransform->SetMatrixValue( mat );
+		}
+		else
+		{
+			m_pDetailTextureTransform->SetVecValue( sOffset, tOffset, 0.0f );
+		}
+
+		m_pDetailScale->SetFloatValue( flScale );
+#endif
+		return true;
 	}
 
 	pAnimating->ClearMdlDetailFx();

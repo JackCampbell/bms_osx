@@ -73,7 +73,8 @@ const matrix3x4_t &C_GluonBeamFx::RenderableToWorldTransform()
 {
 	static matrix3x4_t mat;
 	SetIdentityMatrix( mat );
-	MatrixSetColumn( GetRenderOrigin(), 3, mat );
+	const Vector &vecOrigin = GetRenderOrigin();
+	MatrixSetColumn( vecOrigin, 3, mat );
 	return mat;
 }
 

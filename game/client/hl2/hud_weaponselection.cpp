@@ -358,8 +358,9 @@ public:
 				for ( int slotpos = 0; slotpos < MAX_WEAPON_POSITIONS; slotpos++ )
 				{
 					C_BaseCombatWeapon *pWeapon = GetWeaponInSlot( i, slotpos );
+					bool bHasWeapon = ( pWeapon != NULL );
 					int tall;
-					if ( pWeapon && bSelectedSlot )
+					if ( bHasWeapon && bSelectedSlot )
 					{
 						bool bSelected = ( slotpos == iActivePos );
 						tall = m_iBoxSelectedHeight;
@@ -381,106 +382,56 @@ public:
 							int iImageWide = RoundFloatToInt( m_iImageWidth * flScaleX );
 							int iImageTall = RoundFloatToInt( m_iImageHeight * flScaleY );
 							int y0 = ypos + m_iImageGap;
+							int x0 = x1 - iImageWide;
 
 							vgui::surface()->DrawSetTexture( nTexture );
 							vgui::surface()->DrawSetColor( boxColor );
-							vgui::surface()->DrawTexturedRect( x1 - iImageWide, y0, x1, y0 + iImageTall );
+							vgui::surface()->DrawTexturedRect( x0, y0, x1, y0 + iImageTall );
 						}
 
 						if ( pWeapon->UsesPrimaryAmmo() )
 						{
-							int x0 = xpos + m_iPrimaryAmmoOffsetX;
-							int y0 = ypos + m_iPrimaryAmmoOffsetY;
 							int w = m_iPrimaryAmmoWidth;
 							int h = m_iPrimaryAmmoHeight;
-
-							int nAmmo = 0;
-							int nAmmoType = pWeapon->GetPrimaryAmmoType();
-							if ( pWeapon->GetOwner() )
-								nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
-							int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-							if ( pWeapon->UsesClipsForAmmo1() )
-							{
-								nAmmo += pWeapon->Clip1();
-								nMaxAmmo += pWeapon->GetMaxClip1();
-							}
-							float flFraction = (float)nAmmo / (float)nMaxAmmo;
-							if ( flFraction <= 0.0f )
-							{
-								vgui::surface()->DrawSetColor( ( bSelected ? m_cAmmoEmptySelectColor : m_cAmmoEmptyColor ) );
-								vgui::surface()->DrawFilledRect( x0, y0, x0 + w, y0 + h );
-							}
-							else
-							{
-								Color &fullColor = bSelected ? m_cAmmoFullSelectColor : m_cAmmoFullColor;
-								if ( flFraction < 1.0f )
-								{
-									int xMid = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-									vgui::surface()->DrawSetColor( bgColor );
-									vgui::surface()->DrawFilledRect( xMid, y0, x0 + w, y0 + h );
-								}
-								int xFill = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-								vgui::surface()->DrawSetColor( fullColor );
-								vgui::surface()->DrawFilledRect( x0, y0, xFill, y0 + h );
-							}
+							int x0 = xpos + m_iPrimaryAmmoOffsetX;
+							int y0 = ypos + m_iPrimaryAmmoOffsetY;
+							float flFraction = CalcPrimaryAmmoFraction( pWeapon );
+							DrawAmmoBar( x0, y0, w, h, flFraction, bgColor, bSelected );
 						}
 
 						if ( pWeapon->UsesSecondaryAmmo() )
 						{
-							int x0 = xpos + m_iSecondaryAmmoOffsetX;
-							int y0 = ypos + m_iSecondaryAmmoOffsetY;
 							int w = m_iSecondaryAmmoWidth;
 							int h = m_iSecondaryAmmoHeight;
-
-							int nAmmo = 0;
-							int nAmmoType = pWeapon->GetSecondaryAmmoType();
-							if ( pWeapon->GetOwner() )
-								nAmmo = pWeapon->GetOwner()->GetAmmoCount( nAmmoType );
-							int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-							if ( pWeapon->UsesClipsForAmmo2() )
-							{
-								nAmmo += pWeapon->Clip2();
-								nMaxAmmo += pWeapon->GetMaxClip2();
-							}
-							float flFraction = (float)nAmmo / (float)nMaxAmmo;
-							if ( flFraction <= 0.0f )
-							{
-								vgui::surface()->DrawSetColor( ( bSelected ? m_cAmmoEmptySelectColor : m_cAmmoEmptyColor ) );
-								vgui::surface()->DrawFilledRect( x0, y0, x0 + w, y0 + h );
-							}
-							else
-							{
-								Color &fullColor = bSelected ? m_cAmmoFullSelectColor : m_cAmmoFullColor;
-								if ( flFraction < 1.0f )
-								{
-									int xMid = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-									vgui::surface()->DrawSetColor( bgColor );
-									vgui::surface()->DrawFilledRect( xMid, y0, x0 + w, y0 + h );
-								}
-								int xFill = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-								vgui::surface()->DrawSetColor( fullColor );
-								vgui::surface()->DrawFilledRect( x0, y0, xFill, y0 + h );
-							}
+							int x0 = xpos + m_iSecondaryAmmoOffsetX;
+							int y0 = ypos + m_iSecondaryAmmoOffsetY;
+							float flFraction = CalcSecondaryAmmoFraction( pWeapon );
+							DrawAmmoBar( x0, y0, w, h, flFraction, bgColor, bSelected );
 						}
-						ypos += tall + m_iBoxYGap;
 					}
 					else if ( bSelectedSlot )
 					{
-						if ( slotpos == 0 && m_bBootingUp != 0.0f )
+						if ( slotpos == 0 )
 						{
-							int tall = m_iBoxSelectedHeight;
-							vgui::surface()->DrawSetColor( m_cBoxBrightColor );
-							vgui::surface()->DrawFilledRect( xpos, ypos, xpos + wide, ypos + tall );
-							ypos += tall + m_iBoxYGap;
+							if ( m_bBootingUp != 0.0f )
+							{
+								int tall = m_iBoxSelectedHeight;
+								vgui::surface()->DrawSetColor( m_cBoxBrightColor );
+								vgui::surface()->DrawFilledRect( xpos, ypos, xpos + wide, ypos + tall );
+								ypos += tall + m_iBoxYGap;
+							}
 						}
+						continue;
 					}
-					else if ( slotpos == 0 || pWeapon )
+					else
 					{
+						if ( slotpos != 0 && !bHasWeapon )
+							continue;
 						tall = m_iBoxSize;
-						vgui::surface()->DrawSetColor( ( pWeapon && pWeapon->CanBeSelected() ) ? m_cBoxCanSelectBgColor : m_cBoxCanotSelectBgColor );
+						vgui::surface()->DrawSetColor( ( bHasWeapon && pWeapon->CanBeSelected() ) ? m_cBoxCanSelectBgColor : m_cBoxCanotSelectBgColor );
 						vgui::surface()->DrawFilledRect( xpos, ypos, xpos + wide, ypos + tall );
-						ypos += tall + m_iBoxYGap;
 					}
+					ypos += tall + m_iBoxYGap;
 				}
 
 				if ( !static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading() )
@@ -523,11 +474,13 @@ public:
 
 		int wide, tall;
 		GetSize( wide, tall );
+		int xHalf = wide / 2;
+		int yHalf = tall / 2;
 		int px, py;
 		GetPos( px, py );
 
-		int xCentre = wide / 2 - boxWide / 2;
-		int yCentre = tall / 2 - boxTall / 2;
+		int xCentre = xHalf - boxWide / 2;
+		int yCentre = yHalf - boxTall / 2;
 
 		for ( int iDir = 0; iDir < 4; iDir++ )
 		{
@@ -539,13 +492,13 @@ public:
 			}
 			else if ( iDir == 1 )
 			{
-				xpos = boxWide / 2 + wide / 2;
+				xpos = xHalf + boxWide / 2;
 				ypos = yCentre;
 			}
 			else if ( iDir == 2 )
 			{
 				xpos = xCentre;
-				ypos = tall / 2 + boxTall / 2;
+				ypos = yHalf + boxTall / 2;
 			}
 			else
 			{
@@ -558,18 +511,15 @@ public:
 
 			for ( int slotpos = 0; slotpos < MAX_WEAPON_POSITIONS; slotpos++ )
 			{
-				C_BasePlayer *player = C_BasePlayer::GetLocalPlayer();
-				if ( !player )
-					continue;
-				for ( int iWeapon = 0; iWeapon < MAX_WEAPONS; iWeapon++ )
-				{
-				C_BaseCombatWeapon *pWeapon = player->GetWeapon( iWeapon );
-				if ( !pWeapon || pWeapon->GetSlot_controller() != iDir || pWeapon->GetPosition_controller() != slotpos )
+				C_BaseCombatWeapon *pWeapon = GetWeaponInControllerSlot( iDir, slotpos );
+				if ( !pWeapon )
 					continue;
 
 				bool bSelected = ( pSelectedWeapon == pWeapon );
 				Color boxColor = bSelected ? m_cBoxBrightColor : m_cBoxNormalColor;
-				Color bgColor = FadeColor( pWeapon->CanBeSelected() ? m_cBoxCanSelectBgColor : m_cBoxCanotSelectBgColor, flAlpha );
+				Color bgColor = pWeapon->CanBeSelected() ? m_cBoxCanSelectBgColor : m_cBoxCanotSelectBgColor;
+				boxColor[3] = (unsigned int)boxColor[3] * flAlpha;
+				bgColor[3] = (unsigned int)bgColor[3] * flAlpha;
 
 				vgui::surface()->DrawSetColor( bgColor );
 				vgui::surface()->DrawFilledRect( xpos, ypos, xpos + boxWide, ypos + boxTall );
@@ -585,67 +535,32 @@ public:
 					int x1 = xpos + boxWide;
 					int iImageWide = RoundFloatToInt( flScaleX * 1.2f * m_iImageWidth );
 					int iImageTall = RoundFloatToInt( flScaleY * 1.2f * m_iImageHeight );
+					int x0 = x1 - iImageWide;
 					int y0 = ypos + m_iImageGap;
 
 					vgui::surface()->DrawSetTexture( nTexture );
-					vgui::surface()->DrawSetColor( FadeColor( boxColor, flAlpha ) );
-					vgui::surface()->DrawTexturedRect( x1 - iImageWide, y0, x1, y0 + iImageTall );
+					vgui::surface()->DrawSetColor( boxColor );
+					vgui::surface()->DrawTexturedRect( x0, y0, x1, y0 + iImageTall );
 				}
 
 				if ( pWeapon->UsesPrimaryAmmo() )
 				{
-					int x0 = xpos + m_iPrimaryAmmoOffsetX;
-					int y0 = ypos + m_iPrimaryAmmoOffsetY;
 					int w = (int)( m_iPrimaryAmmoWidth * 1.2f );
 					int h = (int)( m_iPrimaryAmmoHeight * 1.2f );
-
+					int x0 = xpos + m_iPrimaryAmmoOffsetX;
+					int y0 = ypos + m_iPrimaryAmmoOffsetY;
 					float flFraction = GetPrimaryAmmoFraction( pWeapon );
-					if ( flFraction <= 0.0f )
-					{
-						vgui::surface()->DrawSetColor( FadeColor( bSelected ? m_cAmmoEmptySelectColor : m_cAmmoEmptyColor, flAlpha ) );
-						vgui::surface()->DrawFilledRect( x0, y0, x0 + w, y0 + h );
-					}
-					else
-					{
-						Color fullColor = bSelected ? m_cAmmoFullSelectColor : m_cAmmoFullColor;
-						if ( flFraction < 1.0f )
-						{
-							int xMid = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-							vgui::surface()->DrawSetColor( FadeColor( bgColor, flAlpha ) );
-							vgui::surface()->DrawFilledRect( xMid, y0, x0 + w, y0 + h );
-						}
-						int xFill = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-						vgui::surface()->DrawSetColor( FadeColor( fullColor, flAlpha ) );
-						vgui::surface()->DrawFilledRect( x0, y0, xFill, y0 + h );
-					}
+					DrawAmmoBar( x0, y0, w, h, flFraction, bgColor, bSelected, flAlpha );
 				}
 
 				if ( pWeapon->UsesSecondaryAmmo() )
 				{
+					int w = (int)( m_iSecondaryAmmoWidth * 1.2f );
+					int h = (int)( m_iSecondaryAmmoHeight * 1.2f );
 					int x0 = xpos + m_iSecondaryAmmoOffsetX;
 					int y0 = ypos + m_iSecondaryAmmoOffsetY;
-					int w = (int)( m_iSecondaryAmmoWidth * 1.2f );
-					int h = m_iSecondaryAmmoHeight;
-
 					float flFraction = GetSecondaryAmmoFraction( pWeapon );
-					if ( flFraction <= 0.0f )
-					{
-						vgui::surface()->DrawSetColor( FadeColor( bSelected ? m_cAmmoEmptySelectColor : m_cAmmoEmptyColor, flAlpha ) );
-						vgui::surface()->DrawFilledRect( x0, y0, x0 + w, y0 + (int)( h * 1.2f ) );
-					}
-					else
-					{
-						Color fullColor = bSelected ? m_cAmmoFullSelectColor : m_cAmmoFullColor;
-						if ( flFraction < 1.0f )
-						{
-							int xMid = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-							vgui::surface()->DrawSetColor( FadeColor( bgColor, flAlpha ) );
-							vgui::surface()->DrawFilledRect( xMid, y0, x0 + w, y0 + (int)( h * 1.2f ) );
-						}
-						int xFill = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x0, x0 + w ) );
-						vgui::surface()->DrawSetColor( FadeColor( fullColor, flAlpha ) );
-						vgui::surface()->DrawFilledRect( x0, y0, xFill, y0 + (int)( h * 1.2f ) );
-					}
+					DrawAmmoBar( x0, y0, w, h, flFraction, bgColor, bSelected, flAlpha );
 				}
 
 				if ( iDir == 0 )
@@ -656,13 +571,87 @@ public:
 					ypos += boxTall + m_iBoxYGap;
 				else
 					xpos -= boxWide + m_iBoxXGap;
-				break;
-				}
 			}
 		}
 	}
 
 private:
+	static inline float CalcPrimaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+	{
+		int nAmmoType = pWeapon->GetPrimaryAmmoType();
+		int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;
+
+		int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+		if ( pWeapon->UsesClipsForAmmo1() )
+		{
+			nAmmo += pWeapon->Clip1();
+			nMaxAmmo += pWeapon->GetMaxClip1();
+		}
+
+		return (float)nAmmo / (float)nMaxAmmo;
+	}
+
+	static inline float CalcSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+	{
+		int nAmmoType = pWeapon->GetSecondaryAmmoType();
+		int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;
+
+		int nMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+		if ( pWeapon->UsesClipsForAmmo2() )
+		{
+			nAmmo += pWeapon->Clip2();
+			nMaxAmmo += pWeapon->GetMaxClip2();
+		}
+
+		return (float)nAmmo / (float)nMaxAmmo;
+	}
+	void DrawAmmoBar( int x, int y, int w, int h, float flFraction, const Color &bgColor, bool bSelected )
+	{
+		if ( flFraction <= 0.0f )
+		{
+			vgui::surface()->DrawSetColor( bSelected ? m_cAmmoEmptySelectColor : m_cAmmoEmptyColor );
+			vgui::surface()->DrawFilledRect( x, y, x + w, y + h );
+		}
+		else
+		{
+			Color &fullColor = bSelected ? m_cAmmoFullSelectColor : m_cAmmoFullColor;
+			if ( flFraction < 1.0f )
+			{
+				int xMid = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x, x + w ) );
+				vgui::surface()->DrawSetColor( bgColor );
+				vgui::surface()->DrawFilledRect( xMid, y, x + w, y + h );
+			}
+			int xFill = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x, x + w ) );
+			vgui::surface()->DrawSetColor( fullColor );
+			vgui::surface()->DrawFilledRect( x, y, xFill, y + h );
+		}
+	}
+
+	void DrawAmmoBar( int x, int y, int w, int h, float flFraction, Color bgColor, bool bSelected, float flAlpha )
+	{
+		if ( flFraction <= 0.0f )
+		{
+			Color emptyColor = bSelected ? m_cAmmoEmptySelectColor : m_cAmmoEmptyColor;
+			emptyColor[3] = (unsigned int)emptyColor[3] * flAlpha;
+			vgui::surface()->DrawSetColor( emptyColor );
+			vgui::surface()->DrawFilledRect( x, y, x + w, y + h );
+		}
+		else
+		{
+			Color fullColor = bSelected ? m_cAmmoFullSelectColor : m_cAmmoFullColor;
+			if ( flFraction < 1.0f )
+			{
+				int xMid = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x, x + w ) );
+				bgColor[3] = (unsigned int)bgColor[3] * flAlpha;
+				vgui::surface()->DrawSetColor( bgColor );
+				vgui::surface()->DrawFilledRect( xMid, y, x + w, y + h );
+			}
+			int xFill = RoundFloatToInt( RemapValClamped( flFraction, 0.0f, 1.0f, x, x + w ) );
+			fullColor[3] = (unsigned int)fullColor[3] * flAlpha;
+			vgui::surface()->DrawSetColor( fullColor );
+			vgui::surface()->DrawFilledRect( x, y, xFill, y + h );
+		}
+	}
 	void UpdateTeamColors()
 	{
 		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
