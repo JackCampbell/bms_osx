@@ -1,0 +1,69 @@
+diff --git a/game/server/bms/bm_nav_area.h b/game/server/bms/bm_nav_area.h
+index 6cc99b0f1..180a1b458 100644
+--- a/game/server/bms/bm_nav_area.h
++++ b/game/server/bms/bm_nav_area.h
+@@ -18,6 +18,7 @@ public:
+ 	DECLARE_CLASS( CBlackMesaNavArea, CNavArea );
+ 
+ 	CBlackMesaNavArea();
++	virtual ~CBlackMesaNavArea() {}
+ 
+ 	virtual void OnServerActivate( void );
+ 	virtual void OnRoundRestart( void );
+diff --git a/game/server/bms/prop_retinalscanner.cpp b/game/server/bms/prop_retinalscanner.cpp
+index ea667179d..7508b1c2b 100644
+--- a/game/server/bms/prop_retinalscanner.cpp
++++ b/game/server/bms/prop_retinalscanner.cpp
+@@ -83,10 +83,7 @@ public:
+ 		m_OnLocked.FireOutput( this, this );
+ 	}
+ 
+-	void InputPress( inputdata_t &inputdata )
+-	{
+-		Press();
+-	}
++	void InputPress( inputdata_t &inputdata );
+ 
+ 	void InputUnlock( inputdata_t &inputdata )
+ 	{
+@@ -130,15 +127,14 @@ public:
+ 		{
+ 			if ( gpGlobals->curtime > m_flNextPlayerUseSound )
+ 			{
+-				Press();
++				inputdata_t inputdata;
++				InputPress( inputdata );
+ 			}
+ 		}
+ 
+ 		BaseClass::Use( pActivator, pCaller, useType, value );
+ 	}
+ 
+-	inline void Press( void );
+-
+ private:
+ 	COutputEvent	m_OnLocked;
+ 	COutputEvent	m_OnUnlocked;
+@@ -189,7 +185,7 @@ END_DATADESC()
+ 
+ LINK_ENTITY_TO_CLASS( prop_retinalscanner, CProp_RetinalScanner );
+ 
+-inline void CProp_RetinalScanner::Press( void )
++void CProp_RetinalScanner::InputPress( inputdata_t &inputdata )
+ {
+ 	float flVoxDelay;
+ 	string_t strVox;
+diff --git a/game/server/bms/prop_xen_barrel.cpp b/game/server/bms/prop_xen_barrel.cpp
+index 1ded9121c..13d4c12de 100644
+--- a/game/server/bms/prop_xen_barrel.cpp
++++ b/game/server/bms/prop_xen_barrel.cpp
+@@ -521,7 +521,8 @@ public:
+ 	void UpdateSwellPose()
+ 	{
+ 		float flHealth = clamp( (float)m_iHealth / (float)m_iMaxHealth, 0.0f, 4.0f );
+-		SetPoseParameter( m_nPoseSwell, ( 1.0f - flHealth ) * 4.0f );
++		float flPose = ( 1.0f - flHealth ) * 4.0f;
++		SetPoseParameter( m_nPoseSwell, flPose );
+ 	}
+ 
+ 	int SelectIdleSequence()
