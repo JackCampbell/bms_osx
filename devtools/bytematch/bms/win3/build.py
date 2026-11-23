@@ -33,20 +33,8 @@ import build2 as B2
 REPO = M.REPO
 
 # Verified win-r3 request patches applied for the duration of a build.py run and reverted afterwards.
-# (All 4/4 Wave-15 overlays landed upstream via 4/4 Linux intakes and retired cleanly; Wave-16 overlays below.)
-OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r3-client-r2-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-world-a-r2-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-world-b-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-hud-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-server-r2-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave16.patch",
-    "devtools/bytematch/bms/requests/win-r3-client-r2-wave17.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-npc-weapons-wave17.patch",
-    "devtools/bytematch/bms/requests/win-r3-ccl-shared-wave17.patch",
-    "devtools/bytematch/bms/requests/win-r3-cb-weapons-r3-wave17.patch",
-]
+# (All 17/17 waves — including all 7 Wave-16 + 4 Wave-17 overlays — landed upstream cleanly; 0 active overlays.)
+OVERLAYS = []
 
 
 def ensure_release_link(proj_dir):
