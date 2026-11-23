@@ -1,0 +1,16 @@
+diff --git a/game/server/bms/ai_bot_attack_melee.cpp b/game/server/bms/ai_bot_attack_melee.cpp
+index 7c8927dc7..735dcbcb3 100644
+--- a/game/server/bms/ai_bot_attack_melee.cpp
++++ b/game/server/bms/ai_bot_attack_melee.cpp
+@@ -67,7 +67,10 @@ CBotAttackMelee::CBotAttackMelee( CBaseEntity *pTarget ) : m_hTarget( pTarget )
+ //-----------------------------------------------------------------------------
+ bool CBotAttackMelee::IsPossible( CBotAI *me, const CKnownEntity *threat )
+ {
+-	return me->IsCandiateForMeleeAttack( threat );
++	if ( me->IsCandiateForMeleeAttack( threat ) )
++		return true;
++
++	return false;
+ }
+ 
+ //-----------------------------------------------------------------------------

@@ -1,0 +1,59 @@
+diff --git a/game/server/bms/npc_vehicle_lav.cpp b/game/server/bms/npc_vehicle_lav.cpp
+index 3598d0f6d..fd02c644d 100644
+--- a/game/server/bms/npc_vehicle_lav.cpp
++++ b/game/server/bms/npc_vehicle_lav.cpp
+@@ -363,13 +363,17 @@ void CAI_MotorTires::UpdateYaw( int speed )
+ 
+ 	float flYawSpeed = ( speed < 0 ) ? GetYawSpeed() : speed;
+ 
+-	float dt = gpGlobals->curtime - GetOuter()->GetLastThink();
++	float flLastThink = GetOuter()->GetLastThink();
++	float dt = gpGlobals->curtime - flLastThink;
+ 
+-	float flTurn = clamp( AngleDiff( GetLocalAngles().y, GetIdealYaw() ), -30.0f, 30.0f );
++	float flIdeal = GetIdealYaw();
++	float flCur = GetLocalAngles().y;
++	float flTurn = clamp( AngleDiff( flCur, flIdeal ), -30.0f, 30.0f );
+ 	SetPoseParameter( "turn_tires", flTurn );
+ 
+ 	float flNewYaw = AI_ClampYaw( flYawSpeed, GetLocalAngles().y, GetIdealYaw(), dt );
+-	SetLocalAngles( QAngle( 0, flNewYaw, 0 ) );
++	QAngle angles( 0, flNewYaw, 0 );
++	SetLocalAngles( angles );
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_xort.cpp b/game/server/bms/npc_xort.cpp
+index d5de429b0..2f3398ca9 100644
+--- a/game/server/bms/npc_xort.cpp
++++ b/game/server/bms/npc_xort.cpp
+@@ -631,18 +631,25 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
+ 
+ 	switch ( m_nXortState )
+ 	{
++#ifdef _MSC_VER
++	case XORT_STATE_NEUTRAL:
++		if ( eState == XORT_STATE_NEUTRAL )
++			eState = XORT_STATE_NEUTRAL;
++		break;
++#endif
++
+ 	case XORT_STATE_EVIL:
+-		if ( !bForce && eState == XORT_STATE_NEUTRAL )
++		if ( eState == XORT_STATE_NEUTRAL && !bForce )
+ 		{
+ 			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() || HasMemory( bits_MEMORY_PROVOKED ) )
+ 				eState = XORT_STATE_EVIL;
+-			else
+-				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
++			else if ( m_arrHateRelationOverrides[CLASS_PLAYER] )
++				eState = XORT_STATE_EVIL;
+ 		}
+ 		break;
+ 
+ 	case XORT_STATE_POSSESSED:
+-		if ( !bForce && eState == XORT_STATE_NEUTRAL )
++		if ( eState == XORT_STATE_NEUTRAL && !bForce )
+ 		{
+ 			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() )
+ 				eState = XORT_STATE_EVIL;
