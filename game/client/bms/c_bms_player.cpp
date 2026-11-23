@@ -118,13 +118,16 @@ public:
 	void CreateClientRagdoll( void )
 	{
 		C_BaseEntity *pPlayer = m_hPlayer.Get();
-		if ( pPlayer && pPlayer->IsPlayer() && !pPlayer->IsDormant() && !m_bCreatedClientRagdoll )
+		if ( pPlayer && pPlayer->IsPlayer() && !pPlayer->IsDormant() )
 		{
-			C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
+			if ( !m_bCreatedClientRagdoll )
+			{
+				C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
-			SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
-			m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
-			CopyRagdollAnimationLayers( pAnimating );
+				SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
+				m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
+				CopyRagdollAnimationLayers( pAnimating );
+			}
 		}
 
 		m_nRenderFX = kRenderFxRagdoll;
@@ -137,9 +140,12 @@ public:
 	{
 		BaseClass::OnDataChanged( type );
 
-		if ( type == DATA_UPDATE_CREATED && !g_RagdollLVManager.IsLowViolence() )
+		if ( type == DATA_UPDATE_CREATED )
 		{
-			CreateClientRagdoll();
+			if ( !g_RagdollLVManager.IsLowViolence() )
+			{
+				CreateClientRagdoll();
+			}
 		}
 	}
 
@@ -792,13 +798,12 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 	Vector vecDelta;
 
 	// Avoid a player - they have precedence.
-	if ( pIntersectPlayer )
-	{
-		VectorSubtract( pIntersectPlayer->WorldSpaceCenter(), vecBMPlayerCenter, vecDelta );
+	VectorSubtract( pIntersectPlayer->WorldSpaceCenter(), vecBMPlayerCenter, vecDelta );
 
-		Vector vRad = pIntersectPlayer->WorldAlignMaxs() - pIntersectPlayer->WorldAlignMins();
-		flAvoidRadius = vRad.Length2D();
-	}
+	Vector vRad = pIntersectPlayer->WorldAlignMaxs() - pIntersectPlayer->WorldAlignMins();
+	vRad.z = 0;
+
+	flAvoidRadius = vRad.Length();
 
 	float flPushStrength = RemapValClamped( vecDelta.Length(), flAvoidRadius, 0, 0, 256.0f ); //flPushScale;
 
@@ -864,7 +869,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 	// Don't push the player off a ledge.
 	trace_t tr;
 	CTraceFilterNoNPCsOrPlayer filter( NULL, COLLISION_GROUP_PLAYER_MOVEMENT );
-	UTIL_TraceHull( GetAbsOrigin() + vDirection * 20.0f, GetAbsOrigin() + vDirection * 20.0f - Vector( 0, 0, m_Local.m_flStepSize ), GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
+	UTIL_TraceHull( GetAbsOrigin() + vDirection * 20.0f, GetAbsOrigin() + Vector( 0, 0, -m_Local.m_flStepSize ) + vDirection * 20.0f, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
 	if ( !tr.DidHit() )
 		return;
 

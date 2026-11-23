@@ -247,8 +247,8 @@ void C_PropChargerBase::ClientThink()
 
 	if ( m_iState != CHARGER_STATE_IDLE && m_iState != CHARGER_STATE_CHARGING )
 	{
-		float flDuration;
-		int iNextState;
+		float flDuration = 0.0f;
+		int iNextState = CHARGER_STATE_NONE;
 		if ( m_iState == CHARGER_STATE_COOLING )
 		{
 			flDuration = m_flCoolDownTime;
@@ -259,13 +259,9 @@ void C_PropChargerBase::ClientThink()
 			flDuration = m_flWarmUpTime;
 			iNextState = CHARGER_STATE_CHARGING;
 		}
-		else
-		{
-			flDuration = 0.0f;
-			iNextState = CHARGER_STATE_NONE;
-		}
 
-		Vector vecColor = Lerp( m_flLerp, m_vecStartColor, m_vecEndColor );
+		float flLerp = m_flLerp;
+		Vector vecColor = Lerp( flLerp, m_vecStartColor, m_vecEndColor );
 		if ( m_pLight )
 		{
 			m_pLight->m_vecColor = vecColor;
@@ -279,12 +275,12 @@ void C_PropChargerBase::ClientThink()
 		}
 	}
 
-	if ( m_iState == CHARGER_STATE_CHARGING || m_iState == CHARGER_STATE_WARMING )
+	if ( m_iState == CHARGER_STATE_WARMING || m_iState == CHARGER_STATE_CHARGING )
 	{
 		if ( m_flCCWeight < 1.0f )
 		{
 			m_flCCWeight += gpGlobals->frametime / m_flCCFadeInTime;
-			if ( m_flCCWeight > 1.0f )
+			if ( m_flCCWeight >= 1.0f )
 				m_flCCWeight = 1.0f;
 			if ( m_CCHandle )
 				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );

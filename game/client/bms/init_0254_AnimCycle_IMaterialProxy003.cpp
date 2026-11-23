@@ -40,6 +40,9 @@ protected:
 EXPOSE_INTERFACE( CProxyAnimationCycle, IMaterialProxy, "AnimCycle" IMATERIAL_PROXY_INTERFACE_VERSION );
 EXPOSE_INTERFACE( CProxyAnimationCycleBias, IMaterialProxy, "AnimCycleBias" IMATERIAL_PROXY_INTERFACE_VERSION );
 
+#ifndef _MSC_VER
+inline
+#endif
 void CProxyAnimationCycle::SetResultLerp( const float &flLerp )
 {
 	if ( m_pResult->GetType() == MATERIAL_VAR_TYPE_VECTOR )
@@ -74,9 +77,13 @@ void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
 		return;
 	}
 
+#ifdef _MSC_VER
 	float flCycle = pAnimating->GetCycle();
 	float flLerp = GetCycleFraction( flCycle );
 	SetResultLerp( flLerp );
+#else
+	SetResultLerp( GetCycleFraction( pAnimating->GetCycle() ) );
+#endif
 }
 
 float CProxyAnimationCycleBias::GetCycleFraction( const float &flCycle )
