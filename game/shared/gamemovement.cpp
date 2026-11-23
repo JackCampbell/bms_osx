@@ -1282,7 +1282,11 @@ void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 	// bloat by traveling the max velocity in all directions, plus the stepsize up/down
 	Vector bloat;
 	bloat.Init(radius, radius, radius);
+#ifdef CLIENT_DLL
+	bloat.z += pPlayer->m_Local.m_flStepSize;
+#else
 	bloat += Vector( 0, 0, pPlayer->m_Local.m_flStepSize );
+#endif
 	AddPointToBounds( start + boxMaxs + bloat, moveMins, moveMaxs );
 	AddPointToBounds( start + boxMins - bloat, moveMins, moveMaxs );
 	// now build an optimized trace within these bounds
