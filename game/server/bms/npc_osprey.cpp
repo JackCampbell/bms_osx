@@ -591,8 +591,7 @@ bool CNPC_Osprey::IsReadyToDeploy()
 		}
 		else
 		{
-			m_GruntRoster.FastRemove( i );
-			i--;
+			m_GruntRoster.FastRemove( i-- );
 		}
 	}
 
@@ -604,7 +603,7 @@ inline
 #endif
 void CNPC_Osprey::CalculateReinforcements()
 {
-	m_ReinforcementIndex.RemoveAll();
+	m_ReinforcementIndex.Purge();
 	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
 	{
 		if ( m_GruntRoster[i].sTemplateData != NULL_STRING )
@@ -616,8 +615,7 @@ void CNPC_Osprey::CalculateReinforcements()
 		}
 		else
 		{
-			m_GruntRoster.FastRemove( i );
-			i--;
+			m_GruntRoster.FastRemove( i-- );
 		}
 	}
 }
