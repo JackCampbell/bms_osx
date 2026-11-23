@@ -1,0 +1,32 @@
+diff --git a/game/server/bms/prop_xen_grunt_pod.cpp b/game/server/bms/prop_xen_grunt_pod.cpp
+index d2127e7ec..b73f7c14a 100644
+--- a/game/server/bms/prop_xen_grunt_pod.cpp
++++ b/game/server/bms/prop_xen_grunt_pod.cpp
+@@ -303,14 +303,14 @@ void CXenGruntPod::InputSetPodLightColor( inputdata_t &inputdata )
+ {
+ 	color32 clr = inputdata.value.Color32();
+ 	clr.a = 255;
+-	m_PodLightColor32 = clr;
++	m_PodLightColor32.Set( clr );
+ }
+ 
+ void CDynamicXenGruntPod::InputSetPodLightColor( inputdata_t &inputdata )
+ {
+ 	color32 clr = inputdata.value.Color32();
+ 	clr.a = 255;
+-	m_PodLightColor32 = clr;
++	m_PodLightColor32.Set( clr );
+ }
+ 
+ void CXenGruntPod::InputForceInvisOFF( inputdata_t &inputdata )
+diff --git a/game/server/bms/prop_xen_int_barrel.cpp b/game/server/bms/prop_xen_int_barrel.cpp
+index 4a30c868b..82863d40a 100644
+--- a/game/server/bms/prop_xen_int_barrel.cpp
++++ b/game/server/bms/prop_xen_int_barrel.cpp
+@@ -131,5 +131,5 @@ void CXenIntBarrel::InputSetPodLightColor( inputdata_t &inputdata )
+ {
+ 	color32 clr = inputdata.value.Color32();
+ 	clr.a = 255;
+-	m_PodLightColor32 = clr;
++	m_PodLightColor32.Set( clr );
+ }

@@ -1,0 +1,58 @@
+diff --git a/game/server/bms/behaviortreenode_composite_base.h b/game/server/bms/behaviortreenode_composite_base.h
+index e4f841d4e..18f7f40b4 100644
+--- a/game/server/bms/behaviortreenode_composite_base.h
++++ b/game/server/bms/behaviortreenode_composite_base.h
+@@ -30,8 +30,8 @@ public:
+ protected:
+ 	virtual void Initialize();
+ 
+-	int m_iCurrentChildIndex;
+-	int m_iChildrenCount;
++	int m_iCurrentChildIndex = 0;
++	int m_iChildrenCount = 0;
+ 	CBehaviorTreeNodeSafePointer m_pChildrenArray[BEHAVIORTREENODE_MAX_CHILDREN];
+ };
+ 
+diff --git a/game/server/bms/behaviortreenode_npc_interrupter.cpp b/game/server/bms/behaviortreenode_npc_interrupter.cpp
+index d1a6350ec..4b093ca63 100644
+--- a/game/server/bms/behaviortreenode_npc_interrupter.cpp
++++ b/game/server/bms/behaviortreenode_npc_interrupter.cpp
+@@ -23,24 +23,29 @@ END_DATADESC()
+ //-----------------------------------------------------------------------------
+ BehaviorResult_e CBehaviorTreeNodeNPCInterrupter::Update()
+ {
++	bool bInterrupted = false;
+ 	if ( m_pOuter )
+ 	{
+-		for ( int i = 0; i < m_listCheckConditions.Count(); i++ )
++		for ( int i = 0; i < m_listCheckConditions.Count() && !bInterrupted; i++ )
+ 		{
+ 			int iCondition = m_listCheckConditions[i];
+ 			if ( m_pOuter->HasCondition( iCondition, true ) || m_pOuter->HasCondition( iCondition, false ) )
+ 			{
+-				for ( int j = 0; j < m_listClearConditions.Count(); j++ )
+-				{
+-					m_pOuter->ClearCondition( m_listClearConditions[j] );
+-				}
++				bInterrupted = true;
++			}
++		}
+ 
+-				if ( !m_pChild )
+-					return BEHAVIOR_FAILURE;
++		if ( bInterrupted )
++		{
++			for ( int j = 0; j < m_listClearConditions.Count(); j++ )
++			{
++				m_pOuter->ClearCondition( m_listClearConditions[j] );
++			}
+ 
++			if ( m_pChild )
+ 				m_pChild->Terminate();
+-				return BEHAVIOR_FAILURE;
+-			}
++
++			return BEHAVIOR_FAILURE;
+ 		}
+ 	}
+ 

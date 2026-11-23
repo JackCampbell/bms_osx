@@ -178,8 +178,13 @@ EXTRA_PROJ_DEFINES = {
 }
 
 # Crowbar Jenkins Release builds omit debug_dll_check.cpp (Rich header Utc1800_CPP count confirms);
-# client_link_standins.cpp is Linux-only ELF __attribute__((weak)) scaffolding.
-SKIP_SOURCES = {"common/debug_dll_check.cpp", "game/client/bms/client_link_standins.cpp"}
+# client_link_standins.cpp is Linux-only ELF __attribute__((weak)) scaffolding;
+# init_0205.cpp implements C_BlackMesaRootPanel (replacing hl2/vgui_rootpanel_hl2.cpp).
+SKIP_SOURCES = {
+    "common/debug_dll_check.cpp",
+    "game/client/bms/client_link_standins.cpp",
+    "game/client/hl2/vgui_rootpanel_hl2.cpp",
+}
 
 
 def resolve_module_name(name):
