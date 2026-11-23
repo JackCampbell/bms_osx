@@ -286,7 +286,7 @@ public:
 
 	virtual bool HasPlayer( CBlackMesaPlayer *pPlayer )
 	{
-		return m_hPlayers.HasElement( pPlayer );
+		return m_hPlayers.Find( pPlayer ) != -1;
 	}
 
 	virtual void OnStartCharging( CBlackMesaPlayer *pPlayer )
@@ -506,5 +506,6 @@ void CPropChargerBase::ApplyEffect( CBlackMesaPlayer *pPlayer )
 bool CPropHevCharger::ShouldApplyEffect( CBlackMesaPlayer *pPlayer )
 {
 	bool bHasSuit = pPlayer->IsSuitEquipped();
-	return bHasSuit & ( pPlayer->ArmorValue() < pPlayer->GetMaxBattery() );
+	bool bNeedsArmor = pPlayer->ArmorValue() < pPlayer->GetMaxBattery();
+	return bHasSuit && bNeedsArmor;
 }

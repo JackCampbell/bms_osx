@@ -46,40 +46,60 @@ void CC_NewXog_Picker_print_Selection()
 
 void CC_NewXog_Picker_selection_Lock_Global()
 {
+#ifdef _MSC_VER
+	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+	CBaseEntity::m_bNewXogEditorSelect = false;
+	selectedNewXogEntity = NULL;
+#else
 	selectedNewXogEntity = NULL;
 	CBaseEntity::m_bNewXogEditorSelect = false;
 	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+#endif
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" ) ) != NULL )
+	do
 	{
+		pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" );
+		if ( !pEntity )
+			break;
+
 		CNewXogGlobal *pXog = static_cast< CNewXogGlobal * >( pEntity );
 		if ( pXog->m_iXogType == 0 || pXog->m_iXogType == 1 )
 		{
 			pXog->OnNewXogSelectedFromPicker();
 			return;
 		}
-	}
+	} while ( pEntity );
 
 	Warning( ">>>>>> There is no newxog_global in the map with xog type set to Global or GlobalWithSky <<<<<<< \n" );
 }
 
 void CC_NewXog_Picker_selection_Lock_SkyOnly()
 {
+#ifdef _MSC_VER
+	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+	CBaseEntity::m_bNewXogEditorSelect = false;
+	selectedNewXogEntity = NULL;
+#else
 	selectedNewXogEntity = NULL;
 	CBaseEntity::m_bNewXogEditorSelect = false;
 	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+#endif
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" ) ) != NULL )
+	do
 	{
+		pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" );
+		if ( !pEntity )
+			break;
+
 		CNewXogGlobal *pXog = static_cast< CNewXogGlobal * >( pEntity );
 		if ( pXog->m_iXogType == 2 )
 		{
 			pXog->OnNewXogSelectedFromPicker();
 			return;
 		}
-	}
+	} while ( pEntity );
 
 	Warning( ">>>>>> There is no newxog_global in the map with xog type set to SKYONLY <<<<<<< \n" );
 }

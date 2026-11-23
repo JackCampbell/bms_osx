@@ -303,6 +303,11 @@ void CBotAIBody::OnYawUpdate( float flYaw )
 	if ( iMoveYaw == -1 )
 		return;
 
+#ifdef _MSC_VER
+	QAngle ang = m_pBot->GetLocalAngles();
+	float flDelta = AngleDiff( flYaw, ang.y );
+#else
 	float flDelta = AngleDiff( flYaw, m_pBot->GetLocalAngles().y );
+#endif
 	m_pBot->SetPoseParameter( iMoveYaw, flDelta );
 }

@@ -18,12 +18,14 @@ END_DATADESC()
 //-----------------------------------------------------------------------------
 BehaviorResult_e CBehaviorTreeNodeInverter::Update()
 {
-	if ( !m_pChild )
-		return BEHAVIOR_INVALID;
+	if ( m_pChild )
+	{
+		BehaviorResult_e result = m_pChild->Tick();
+		if ( m_pChild->IsFinished() )
+			return ( result == BEHAVIOR_SUCCESS ) ? BEHAVIOR_FAILURE : BEHAVIOR_SUCCESS;
 
-	BehaviorResult_e result = m_pChild->Tick();
-	if ( !m_pChild->IsFinished() )
 		return result;
+	}
 
-	return ( result == BEHAVIOR_SUCCESS ) ? BEHAVIOR_FAILURE : BEHAVIOR_SUCCESS;
+	return BEHAVIOR_INVALID;
 }

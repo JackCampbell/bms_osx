@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "props.h"
 #include "GameEventListener.h"
 #include "vguiscreen.h"
@@ -34,7 +35,7 @@ public:
 
 	void Activate()
 	{
-		g_EventQueue.AddEvent( this, "attachscreen", MAX( gpGlobals->frametime, 1.0f ), this, this );
+		g_EventQueue.AddEvent( this, "attachscreen", (std::max)( gpGlobals->frametime, 1.0f ), this, this );
 		BaseClass::Activate();
 	}
 

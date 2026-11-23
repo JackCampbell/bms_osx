@@ -61,6 +61,8 @@ void CBehaviorTreeNodeDecoratorBase::UnFreeze()
 //-----------------------------------------------------------------------------
 void CBehaviorTreeNodeDecoratorBase::SetChildNode( CBehaviorTreeNodeBase *pNode )
 {
+#ifndef _MSC_VER
 	m_pChild.SafeRelease();
+#endif
 	m_pChild = pNode;
 }

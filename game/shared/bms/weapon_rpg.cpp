@@ -242,9 +242,10 @@ public:
 		if ( m_bNeedReload )
 		{
 			CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-			if ( pPlayer && gpGlobals->curtime > m_flNextPrimaryAttack )
+			if ( pPlayer )
 			{
-				if ( !m_hHomingGrenade || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) )
+				if ( m_flNextPrimaryAttack < gpGlobals->curtime &&
+					( !m_hHomingGrenade || ( !m_bLaserOn && ( pPlayer->m_afButtonPressed & IN_RELOAD ) ) ) )
 				{
 					m_bNeedReload = false;
 					SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );

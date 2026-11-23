@@ -2384,7 +2384,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 #ifdef _MSC_VER
 			float flHealth = max( 10.0f, fabs( info.GetDamage() ) );
 #else
-			float flHealth = MAX( 10.0f, fabs( info.GetDamage() ) );
+			float flHealth = std::max<float>( 10.0f, fabs( info.GetDamage() ) );
 #endif
 			pGib->SetHealth( flHealth );
 
