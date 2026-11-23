@@ -827,7 +827,11 @@ static inline CUtlString FormatServerAddress( uint32 unIP, uint16 usPort )
 
 static bool IsServerForThisApp( AppId_t nAppID )
 {
+#ifdef _MSC_VER
 	return nAppID == 0 || nAppID == GetSteamAppID();
+#else
+	return nAppID == 0 || ( steamapicontext && steamapicontext->SteamUtils() && nAppID == steamapicontext->SteamUtils()->GetAppID() );
+#endif
 }
 
 void ProxyUI_UpdateServerHistory()
@@ -1188,7 +1192,9 @@ void ProxyUIEngineClient::ListAchievementEntries( int *pCount, ProxyUIAchievemen
 		IAchievement *pAchievement = pAchievementMgr->GetAchievementByIndex( i );
 		ProxyUIAchievementEntry *pEntry = &pEntries[i];
 		memset( pEntry, 0, sizeof( *pEntry ) );
-		memcpy( pEntry->name, pAchievement->GetName(), Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) ) );
+		int nNameLen = Min( (int)sizeof( pEntry->name ), V_strlen( pAchievement->GetName() ) );
+		const char *pszName = pAchievement->GetName();
+		memcpy( pEntry->name, pszName, nNameLen );
 		pEntry->isAchieved = pAchievement->IsAchieved();
 		pEntry->goal = pAchievement->GetGoal();
 		pEntry->count = pEntry->isAchieved ? pEntry->goal : pAchievement->GetCount();
@@ -1641,35 +1647,29 @@ static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 			return true;
 	}
 #else
-	if ( !pFileSystem->IsDirectory( szFolder ) )
+	if ( pFileSystem->IsDirectory( szFolder ) )
 	{
-		if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
+		char szGameDirectory[MAX_PATH];
+		V_ComposeFileName( szFolder, szGameName, szGameDirectory, sizeof( szGameDirectory ) );
+		char szAddonInfo[MAX_PATH];
+		V_ComposeFileName( szFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
+		if ( pFileSystem->FileExists( szAddonInfo ) )
 		{
-			if ( pFileSystem->FileExists( szFolder ) )
-				return true;
-		}
-		return false;
-	}
-
-	char szGameDirectory[MAX_PATH];
-	V_ComposeFileName( szFolder, szGameName, szGameDirectory, sizeof( szGameDirectory ) );
-	char szAddonInfo[MAX_PATH];
-	V_ComposeFileName( szFolder, "addoninfo.txt", szAddonInfo, sizeof( szAddonInfo ) );
-	if ( pFileSystem->FileExists( szAddonInfo ) )
-	{
-		bool bMounted = false;
-		KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
-		if ( pAddonInfo->LoadFromFile( pFileSystem, szAddonInfo ) )
-		{
-			for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+			bool bMounted = false;
+			KeyValues *pAddonInfo = new KeyValues( "AddonInfo" );
+			if ( pAddonInfo->LoadFromFile( pFileSystem, szAddonInfo ) )
 			{
-				const char *pszDirectory = pKey->GetString( szGameName, NULL );
-				if ( pszDirectory )
+				for ( KeyValues *pKey = pAddonInfo->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
 				{
-					int nLength = V_strlen( pszDirectory );
-					if ( nLength > 0 && pszDirectory[0] != '.' &&
-						!V_strnchr( pszDirectory, '\\', nLength ) && !V_strnchr( pszDirectory, '/', nLength ) && !V_strnchr( pszDirectory, ':', nLength ) &&
-						V_strlen( szFolder ) + nLength + 1 < MAX_PATH )
+					const char *pszDirectory = pKey->GetString( szGameName, NULL );
+					int nLength;
+					if ( pszDirectory &&
+						( nLength = V_strlen( pszDirectory ) ) > 0 &&
+						pszDirectory[0] != '.' &&
+						!V_strnchr( pszDirectory, '\\', nLength ) &&
+						!V_strnchr( pszDirectory, '/', nLength ) &&
+						!V_strnchr( pszDirectory, ':', nLength ) &&
+						( V_strlen( szFolder ) + nLength + 2 <= MAX_PATH ) )
 					{
 						char szDirectory[MAX_PATH];
 						V_ComposeFileName( szFolder, pszDirectory, szDirectory, sizeof( szDirectory ) );
@@ -1678,22 +1678,27 @@ static bool IsWorkshopItemMounted( PublishedFileId_t nPublishedFileId )
 					}
 				}
 			}
+			pAddonInfo->deleteThis();
+			return bMounted;
 		}
-		pAddonInfo->deleteThis();
-		return bMounted;
+		else if ( pFileSystem->IsDirectory( szGameDirectory ) )
+		{
+			char szGameInfo[MAX_PATH];
+			V_ComposeFileName( szGameDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
+			if ( pFileSystem->FileExists( szGameInfo ) )
+				return false;
+			return HasVPKFiles( pFileSystem, szGameDirectory );
+		}
+		else if ( bIsBaseGame )
+		{
+			return HasVPKFiles( pFileSystem, szFolder );
+		}
 	}
-
-	if ( pFileSystem->IsDirectory( szGameDirectory ) )
+	else if ( bIsBaseGame && ( nState & k_EItemStateLegacyItem ) )
 	{
-		char szGameInfo[MAX_PATH];
-		V_ComposeFileName( szGameDirectory, "gameinfo.txt", szGameInfo, sizeof( szGameInfo ) );
-		if ( pFileSystem->FileExists( szGameInfo ) )
-			return false;
-		return HasVPKFiles( pFileSystem, szGameDirectory );
+		if ( pFileSystem->FileExists( szFolder ) )
+			return true;
 	}
-
-	if ( bIsBaseGame )
-		return HasVPKFiles( pFileSystem, szFolder );
 #endif
 
 	return false;
@@ -1741,21 +1746,18 @@ static void RemoveFavoriteServers( uint32 unIP, uint16 usConnectionPort, uint32 
 		if ( !pMatchmaking->GetFavoriteGame( i, &nAppID, &nIP, &nConnPort, &nQueryPort, &unFavoriteFlags, &rTime32LastPlayedOnServer ) )
 			continue;
 
+#ifdef _MSC_VER
 		if ( nIP != unIP || nConnPort != usConnectionPort || !( unFavoriteFlags & unFlags ) )
 			continue;
 
-#ifdef _MSC_VER
 		if ( !IsServerForThisApp( nAppID ) )
 			continue;
-#else
-		if ( nAppID )
-		{
-			if ( !steamapicontext || !steamapicontext->SteamUtils() || nAppID != steamapicontext->SteamUtils()->GetAppID() )
-				continue;
-		}
-#endif
 
 		pMatchmaking->RemoveFavoriteGame( nAppID, nIP, nConnPort, nQueryPort, unFlags );
+#else
+		if ( nIP == unIP && nConnPort == usConnectionPort && ( unFavoriteFlags & unFlags ) && IsServerForThisApp( nAppID ) )
+			pMatchmaking->RemoveFavoriteGame( nAppID, nIP, nConnPort, nQueryPort, unFlags );
+#endif
 	}
 	s_bServerHistoryChanged = true;
 }

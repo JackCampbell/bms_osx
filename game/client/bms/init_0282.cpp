@@ -530,11 +530,10 @@ void CBlackMesaScoreboardDialog::Paint()
 		V_wcsncpy( szSubtitle, pszMode ? pszMode : pszDefault, sizeof( szSubtitle ) );
 	}
 #else
-	int maxWide = right - left;
-	TruncateScoreboardText( m_hTitleFont, szTitle, ARRAYSIZE( szTitle ), maxWide );
+	TruncateScoreboardText( m_hTitleFont, szTitle, ARRAYSIZE( szTitle ), right - left );
 	DrawScoreboardHeaderText( m_hTitleFont, left, y, s_clrHighlight, szTitle );
 
-	y += surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 );
+	y = y + surface()->GetFontTall( m_hTitleFont ) + BmsUI_YRes( 2 );
 
 	wchar_t szSubtitle[256];
 	szSubtitle[0] = 0;
@@ -579,18 +578,18 @@ void CBlackMesaScoreboardDialog::Paint()
 
 	TruncateScoreboardText( m_hSubtitleFont, szSubtitle, sizeof( szSubtitle ), subtitleRight - left );
 #else
+	int subtitleRight = right;
 	if ( m_wszMapName[0] )
 	{
 		const wchar_t *pszNextMap = L"Next map: ";
 		int mapWide = BmsUI_GetTextWide( m_hSubtitleFont, m_wszMapName );
 		int nextMapWide = mapWide + BmsUI_GetTextWide( m_hSubtitleFont, pszNextMap );
-		int mapX = right - mapWide;
-		DrawScoreboardHeaderText( m_hSubtitleFont, mapX, y, s_clrRowLocal, pszNextMap, true );
+		DrawScoreboardHeaderText( m_hSubtitleFont, right - mapWide, y, s_clrRowLocal, pszNextMap, true );
 		DrawScoreboardHeaderText( m_hSubtitleFont, right, y, s_clrHighlight, m_wszMapName, true );
-		maxWide = right - nextMapWide - BmsUI_YRes( 32 ) - left;
+		subtitleRight = right - nextMapWide - BmsUI_YRes( 32 );
 	}
 
-	TruncateScoreboardText( m_hSubtitleFont, szSubtitle, ARRAYSIZE( szSubtitle ), maxWide );
+	TruncateScoreboardText( m_hSubtitleFont, szSubtitle, ARRAYSIZE( szSubtitle ), subtitleRight - left );
 #endif
 
 	int x = left;
@@ -615,7 +614,7 @@ void CBlackMesaScoreboardDialog::Paint()
 	int subtitleTall = surface()->GetFontTall( m_hSubtitleFont );
 	int labelY = ( BmsUI_YRes( 22 ) + subtitleTall ) + y;
 #else
-	y += surface()->GetFontTall( m_hSubtitleFont ) + BmsUI_YRes( 22 );
+	int labelY = y + surface()->GetFontTall( m_hSubtitleFont ) + BmsUI_YRes( 22 );
 #endif
 
 	ScoreboardColumns_t cols;
@@ -650,7 +649,10 @@ void CBlackMesaScoreboardDialog::Paint()
 		for ( wchar_t *p = szLabel; *p; p++ )
 			*p = towupper( *p );
 
-		DrawScoreboardText( m_hLabelFont, labels[i].m_x, y, s_clrTextFaint, szLabel, labels[i].m_bRightAlign );
+		if ( labels[i].m_bRightAlign )
+			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel, true );
+		else
+			DrawScoreboardText( m_hLabelFont, labels[i].m_x, labelY, s_clrTextFaint, szLabel, false );
 #endif
 	}
 
@@ -659,11 +661,11 @@ void CBlackMesaScoreboardDialog::Paint()
 	int lineY = ( BmsUI_YRes( 8 ) + labelTall ) + labelY;
 	DrawScoreboardLine( BmsUI_YRes( 16 ), lineY, wide - BmsUI_YRes( 16 ), lineY + 1, s_clrSeparator );
 #else
-	y += surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 8 );
+	int lineY = labelY + surface()->GetFontTall( m_hLabelFont ) + BmsUI_YRes( 8 );
 	int lineRight = wide - BmsUI_YRes( 16 );
 	int lineLeft = BmsUI_YRes( 16 );
 	surface()->DrawSetColor( BmsUI_FadeColor( s_clrSeparator ) );
-	surface()->DrawFilledRect( lineLeft, y, lineRight, y + 1 );
+	surface()->DrawFilledRect( lineLeft, lineY, lineRight, lineY + 1 );
 #endif
 }
 
@@ -845,8 +847,24 @@ int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, 
 	DrawScoreboardIcon( iTeam == TEAM_HEV ? m_iTexLambda : m_iTexHECU, Color( 255, 255, 255, 255 ), cols.m_iAvatar, y + ( contentTall - logoSize ) / 2, logoSize );
 
 	wchar_t szTeamName[64];
+#ifdef _MSC_VER
 	const wchar_t *pszTeamName = g_pVGuiLocalize->Find( iTeam == TEAM_HEV ? "#BMS_Team_HEV" : "#BMS_Team_HGrunt" );
 	const wchar_t *pszDefault = ( iTeam == TEAM_HEV ) ? L"Scientists" : L"Marines";
+#else
+	const char *pszToken;
+	const wchar_t *pszDefault;
+	if ( iTeam == TEAM_HEV )
+	{
+		pszToken = "#BMS_Team_HEV";
+		pszDefault = L"Scientists";
+	}
+	else
+	{
+		pszToken = "#BMS_Team_HGrunt";
+		pszDefault = L"Marines";
+	}
+	const wchar_t *pszTeamName = g_pVGuiLocalize->Find( pszToken );
+#endif
 	V_wcsncpy( szTeamName, pszTeamName ? pszTeamName : pszDefault, sizeof( szTeamName ) );
 
 	int nPlayers = 0;
@@ -866,16 +884,31 @@ int CBlackMesaScoreboardDialog::PaintTeamHeader( bool bPaint, int iTeam, int y, 
 	FormatTeamPlayerCount( nPlayers, szSubtitle, sizeof( szSubtitle ) );
 
 	int subtitleX = cols.m_iName + BmsUI_GetTextWide( m_hTeamFont, szTeamName ) + BmsUI_YRes( 12 );
+#ifdef _MSC_VER
 	int teamFontTall = surface()->GetFontTall( m_hTeamFont );
 	int smallFontTall = surface()->GetFontTall( m_hSmallFont );
 	int subtitleY = textY + teamFontTall - smallFontTall - BmsUI_YRes( 2 );
+#else
+	int subtitleY = textY + surface()->GetFontTall( m_hTeamFont ) - surface()->GetFontTall( m_hSmallFont ) - BmsUI_YRes( 2 );
+#endif
 	DrawScoreboardText( m_hSmallFont, subtitleX, subtitleY, s_clrTextDim, szSubtitle );
 
 	DrawScoreboardNumber( m_hTeamFont, cols.m_iScore, textY, clrTeam, gr ? gr->GetTeamScore( iTeam ) : 0 );
 	DrawScoreboardNumber( m_hTeamFont, cols.m_iDeaths, textY, Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), clrTeam.a() * 0.55f ), nDeaths );
 
 	int lineY = y + contentTall;
+#ifdef _MSC_VER
 	DrawScoreboardLine( BmsUI_YRes( 16 ), lineY, wide - BmsUI_YRes( 16 ), lineY + lineTall, Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), 200 ) );
+#else
+	int lineBottom = lineY + lineTall;
+	int right = wide - BmsUI_YRes( 16 );
+	int left = BmsUI_YRes( 16 );
+	{
+		Color clrLine( clrTeam.r(), clrTeam.g(), clrTeam.b(), 200 );
+		surface()->DrawSetColor( BmsUI_FadeColor( clrLine ) );
+		surface()->DrawFilledRect( left, lineY, right, lineBottom );
+	}
+#endif
 
 	return headerTall;
 }
@@ -1153,8 +1186,14 @@ int CBlackMesaScoreboardDialog::PaintPlayerRow( bool bPaint, ScoreboardPlayer_t 
 
 	int iconSize = BmsUI_YRes( 20 );
 	int iconGap = BmsUI_YRes( 6 );
+#ifdef _MSC_VER
 	int nIcons = ( pPlayer->m_iStatusIcon != -1 ? 1 : 0 ) + ( pPlayer->m_bDeveloper ? 1 : 0 );
 	int iconSpace = nIcons * ( iconSize + iconGap );
+#else
+	int iconStride = iconSize + iconGap;
+	int nIcons = pPlayer->m_bDeveloper + ( pPlayer->m_iStatusIcon != -1 );
+	int iconSpace = nIcons * iconStride;
+#endif
 
 	wchar_t szName[36];
 	V_wcsncpy( szName, pPlayer->m_wszName, sizeof( szName ) );

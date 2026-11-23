@@ -48,6 +48,9 @@ public:
 	}
 
 	virtual void Reset();
+#ifndef _MSC_VER
+	inline
+#endif
 	void BootUp();
 
 	static void MsgFunc_StartTouchPool( bf_read &msg )

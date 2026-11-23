@@ -245,6 +245,24 @@ void ProxyUICharacterPreview::UpdateCamera()
 	if ( w <= 0 || h <= 0 )
 		return;
 
+#ifdef _MSC_VER
+	float flHeight = 72.0f;
+	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
+	{
+		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
+		if ( pStudioHdr )
+		{
+			float flHullHeight = pStudioHdr->hull_max.z - pStudioHdr->hull_min.z;
+			if ( flHullHeight > 1.0f )
+				flHeight = flHullHeight;
+		}
+	}
+
+	flHeight *= 0.5f;
+	float flFOV = RAD2DEG( 2.0f * atan( flHeight * 1.12f * w / h / 128.0f ) );
+	SetCameraFOV( flFOV );
+	SetCameraOffset( Vector( -128.0f, 0.0f, flHeight ) );
+#else
 	float flHeight = 72.0f;
 	float flCenter = 36.0f;
 	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
@@ -264,6 +282,7 @@ void ProxyUICharacterPreview::UpdateCamera()
 	float flFOV = RAD2DEG( 2.0f * atan( (float)w * 0.56f * flHeight / (float)h / 128.0f ) );
 	SetCameraFOV( flFOV );
 	SetCameraOffset( Vector( -128.0f, 0.0f, flCenter ) );
+#endif
 	SetCameraPositionAndAngles( vec3_origin, QAngle( 0.0f, m_flYaw, 0.0f ) );
 }
 
@@ -324,15 +343,14 @@ void ProxyUICharacterPreview::SetModel( const char *pName, int nSkin )
 		return;
 
 	studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
-	int nMaxSkin = pStudioHdr ? pStudioHdr->numskinfamilies - 1 : 0;
-	if ( nMaxSkin < 0 )
-		nMaxSkin = 0;
-	int nUseSkin = clamp( nSkin, 0, nMaxSkin );
-	SetSkin( nUseSkin );
+	int nNumSkins = pStudioHdr ? pStudioHdr->numskinfamilies : 1;
+	int nMaxSkin = Max( 0, nNumSkins - 1 );
+	nSkin = clamp( nSkin, 0, nMaxSkin );
+	SetSkin( nSkin );
 	ResetBodygroups();
 
 	KeyValues *pOverrides = pCharacter->FindKey( "bodygroup_overrides" );
-	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nUseSkin ) ) : NULL;
+	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nSkin ) ) : NULL;
 	if ( pSkinOverrides )
 	{
 		for ( KeyValues *pGroup = pSkinOverrides->GetFirstSubKey(); pGroup; pGroup = pGroup->GetNextKey() )

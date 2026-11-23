@@ -169,6 +169,7 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 	CViewSetup viewSetup = *view->GetPlayerViewSetup();
 	CMatRenderContextPtr pRenderContext( materials );
 
+#ifdef _MSC_VER
 	switch ( nAspect )
 	{
 	case 1:
@@ -181,6 +182,14 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 		viewSetup.fov = 100.0f;
 		break;
 	}
+#else
+	float flFov = 100.0f;
+	if ( nAspect == 1 )
+		flFov = 115.66f;
+	else if ( nAspect == 2 )
+		flFov = 110.1f;
+	viewSetup.fov = flFov;
+#endif
 
 	float flAspectRatios[] = { 1.3333f, 1.7777f, 1.6f };
 	viewSetup.angles = m_vAng;
