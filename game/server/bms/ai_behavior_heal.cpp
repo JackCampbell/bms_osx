@@ -219,7 +219,7 @@ void CAI_BehaviorHeal::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 bool CAI_BehaviorHeal::CanSelectSchedule( void )
 {
-	if ( m_flNextHealTime > gpGlobals->curtime )
+	if ( !( gpGlobals->curtime >= m_flNextHealTime ) )
 		return false;
 
 	if ( !GetOuter()->IsInterruptable() )
@@ -228,7 +228,7 @@ bool CAI_BehaviorHeal::CanSelectSchedule( void )
 	if ( IsCurSchedule( SCHED_HEAL ) )
 		return false;
 
-	return !( GetOuter()->GetFlags() & FL_FLY );
+	return ( GetOuter()->GetFlags() & FL_FLY ) ? false : true;
 }
 
 //-----------------------------------------------------------------------------
