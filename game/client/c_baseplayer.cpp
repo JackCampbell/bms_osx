@@ -2023,7 +2023,11 @@ bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )
 	if ( !pl || !pl->IsPlayer() )
 		return false;
 
+#ifdef _MSC_VER
+	return ( s_pLocalPlayer == pl );
+#else
 	return ( pl == s_pLocalPlayer );
+#endif
 }
 
 int	C_BasePlayer::GetUserID( void )

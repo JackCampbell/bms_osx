@@ -39,7 +39,11 @@ inline float LoopingLerp( float flPercent, float flFrom, float flTo )
 }
 
 template <class T>
+#ifdef _MSC_VER
+inline T Lerp_Hermite( const T& current, float t, const T& p0, const T& p1, const T& p2 )
+#else
 inline T Lerp_Hermite( float t, const T& p0, const T& p1, const T& p2 )
+#endif
 {
 	T d1 = p1 - p0;
 	T d2 = p2 - p1;
@@ -101,20 +105,35 @@ inline void Lerp_Clamp( CRangeCheckedVar<T,minValue,maxValue,startValue> &val )
 
 
 template<> 
+#ifdef _MSC_VER
+inline QAngle Lerp_Hermite<QAngle>( const QAngle& current, float t, const QAngle& p0, const QAngle& p1, const QAngle& p2 )
+#else
 inline QAngle Lerp_Hermite<QAngle>( float t, const QAngle& p0, const QAngle& p1, const QAngle& p2 )
+#endif
 {
 	// Can't do hermite with QAngles, get discontinuities, just do a regular interpolation
 	return Lerp( t, p1, p2 );
 }
 
 template <class T>
+#ifdef _MSC_VER
+inline T LoopingLerp_Hermite( T current, float t, T p0, T p1, T p2 )
+{
+	return Lerp_Hermite( current, t, p0, p1, p2 );
+}
+#else
 inline T LoopingLerp_Hermite( float t, T p0, T p1, T p2  )
 {
 	return Lerp_Hermite( t, p0, p1, p2 );
 }
+#endif
 
 template <>
+#ifdef _MSC_VER
+inline float LoopingLerp_Hermite( float current, float t, float p0, float p1, float p2 )
+#else
 inline float LoopingLerp_Hermite( float t, float p0, float p1, float p2 )
+#endif
 {
 	if ( fabs( p1 - p0 ) > 0.5f )
 	{
@@ -147,7 +166,11 @@ inline float LoopingLerp_Hermite( float t, float p0, float p1, float p2 )
 		}
 	}
 		
+#ifdef _MSC_VER
+	float s = Lerp_Hermite( current, t, p0, p1, p2 );
+#else
 	float s = Lerp_Hermite( t, p0, p1, p2 );
+#endif
 
 	s = s - (int)(s);
 	if (s < 0.0f)

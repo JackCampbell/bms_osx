@@ -109,6 +109,9 @@ inline C_AnimationLayer LoopingLerp( float flPercent, C_AnimationLayer& from, C_
 
 	output.m_flLayerAnimtime = to.m_flLayerAnimtime;
 	output.m_flLayerFadeOuttime = to.m_flLayerFadeOuttime;
+#ifdef _MSC_VER
+	output.m_pOwner = to.m_pOwner;
+#endif
 	return output;
 }
 
@@ -124,9 +127,82 @@ inline C_AnimationLayer Lerp( float flPercent, const C_AnimationLayer& from, con
 
 	output.m_flLayerAnimtime = to.m_flLayerAnimtime;
 	output.m_flLayerFadeOuttime = to.m_flLayerFadeOuttime;
+#ifdef _MSC_VER
+	output.m_pOwner = to.m_pOwner;
+#endif
 	return output;
 }
 
+#ifdef _MSC_VER
+inline C_AnimationLayer LoopingLerp_Hermite( const C_AnimationLayer& current, float flPercent, C_AnimationLayer& prev, C_AnimationLayer& from, C_AnimationLayer& to )
+{
+	C_AnimationLayer output;
+
+	output.m_nSequence = to.m_nSequence;
+	output.m_flCycle = LoopingLerp_Hermite( (float)current.m_flCycle, flPercent, (float)prev.m_flCycle, (float)from.m_flCycle, (float)to.m_flCycle );
+	output.m_flPrevCycle = to.m_flPrevCycle;
+	output.m_flWeight = Lerp( flPercent, from.m_flWeight, to.m_flWeight );
+	output.m_nOrder = to.m_nOrder;
+
+	output.m_flLayerAnimtime = to.m_flLayerAnimtime;
+	output.m_flLayerFadeOuttime = to.m_flLayerFadeOuttime;
+	output.m_pOwner = to.m_pOwner;
+
+	int nInvalidate = 0;
+	bool bPrevZeroWeight = ( current.m_flWeight == 0.0f );
+	bool bNewZeroWeight = ( output.m_flWeight == 0.0f );
+	if ( output.m_nSequence != current.m_nSequence || bNewZeroWeight != bPrevZeroWeight )
+	{
+		nInvalidate = SEQUENCE_CHANGED | BOUNDS_CHANGED;
+	}
+	if ( output.m_flCycle != current.m_flCycle )
+	{
+		nInvalidate |= ANIMATION_CHANGED;
+	}
+	if ( output.m_nOrder != current.m_nOrder )
+	{
+		nInvalidate |= BOUNDS_CHANGED;
+	}
+	output.m_nInvalidatePhysicsBits = nInvalidate;
+
+	return output;
+}
+
+// YWB:  Specialization for interpolating euler angles via quaternions...
+inline C_AnimationLayer Lerp_Hermite( const C_AnimationLayer& current, float flPercent, const C_AnimationLayer& prev, const C_AnimationLayer& from, const C_AnimationLayer& to )
+{
+	C_AnimationLayer output;
+
+	output.m_nSequence = to.m_nSequence;
+	output.m_flCycle = Lerp_Hermite( (float)current.m_flCycle, flPercent, (float)prev.m_flCycle, (float)from.m_flCycle, (float)to.m_flCycle );
+	output.m_flPrevCycle = to.m_flPrevCycle;
+	output.m_flWeight = Lerp( flPercent, from.m_flWeight, to.m_flWeight );
+	output.m_nOrder = to.m_nOrder;
+
+	output.m_flLayerAnimtime = to.m_flLayerAnimtime;
+	output.m_flLayerFadeOuttime = to.m_flLayerFadeOuttime;
+	output.m_pOwner = to.m_pOwner;
+
+	int nInvalidate = 0;
+	bool bPrevZeroWeight = ( current.m_flWeight == 0.0f );
+	bool bNewZeroWeight = ( output.m_flWeight == 0.0f );
+	if ( output.m_nSequence != current.m_nSequence || bNewZeroWeight != bPrevZeroWeight )
+	{
+		nInvalidate = SEQUENCE_CHANGED | BOUNDS_CHANGED;
+	}
+	if ( output.m_flCycle != current.m_flCycle )
+	{
+		nInvalidate |= ANIMATION_CHANGED;
+	}
+	if ( output.m_nOrder != current.m_nOrder )
+	{
+		nInvalidate |= BOUNDS_CHANGED;
+	}
+	output.m_nInvalidatePhysicsBits = nInvalidate;
+
+	return output;
+}
+#else
 inline C_AnimationLayer LoopingLerp_Hermite( float flPercent, C_AnimationLayer& prev, C_AnimationLayer& from, C_AnimationLayer& to )
 {
 	C_AnimationLayer output;
@@ -157,6 +233,7 @@ inline C_AnimationLayer Lerp_Hermite( float flPercent, const C_AnimationLayer& p
 	output.m_flLayerFadeOuttime = to.m_flLayerFadeOuttime;
 	return output;
 }
+#endif
 
 inline void Lerp_Clamp( C_AnimationLayer &val )
 {

@@ -77,12 +77,19 @@ void C_PointCamera::MarkRendered()
 
 bool C_PointCamera::ShouldRenderThisFrame()
 {
+#ifdef _MSC_VER
+	if ( !m_nFrameRate )
+		return true;
+
+	return ( Plat_USTime() - m_nLastRenderTime >= 1000000ull / m_nFrameRate );
+#else
 	if ( m_nFrameRate )
 	{
 		if ( Plat_USTime() - m_nLastRenderTime < 1000000ull / m_nFrameRate )
 			return false;
 	}
 	return true;
+#endif
 }
 
 void C_PointCamera::PreRender( const CViewSetup &view, VPlane *pFrustum )

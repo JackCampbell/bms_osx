@@ -762,7 +762,11 @@ int CSprite::DrawModel( int flags )
 	}
 #endif //#ifdef PORTAL
 
+#ifdef _MSC_VER
+	if ( GetBlackMesaViewRender()->IsScopeZoomed() == true )
+#else
 	if ( GetBlackMesaViewRender()->IsScopeZoomed() )
+#endif
 		return 0;
 
 	// Tracker 16432:  If rendering a savegame screenshot then don't draw sprites 
