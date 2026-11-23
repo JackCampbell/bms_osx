@@ -1889,7 +1889,9 @@ void CBasePlayer::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int
 		return;
 	}
 
+#if !defined( CLIENT_DLL ) || !defined( _MSC_VER )
 	BaseClass::MakeTracer( vecTracerSrc, tr, iTracerType );
+#endif
 }
 
 

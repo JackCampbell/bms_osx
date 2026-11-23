@@ -859,7 +859,13 @@ void C_BasePlayer::PostDataUpdate( DataUpdateType_t updateType )
 		float flTimeDelta = m_flSimulationTime - m_flOldSimulationTime;
 		if ( flTimeDelta > 0  &&  !( IsNoInterpolationFrame() || bForceEFNoInterp ) )
 		{
+#ifdef _MSC_VER
+			Vector vecDelta = GetNetworkOrigin() - GetOldOrigin();
+			float flInv = 1.0f / flTimeDelta;
+			Vector newVelo( vecDelta.x / flTimeDelta, vecDelta.y * flInv, vecDelta.z * flInv );
+#else
 			Vector newVelo = (GetNetworkOrigin() - GetOldOrigin()  ) / flTimeDelta;
+#endif
 			SetLocalVelocity( newVelo );
 		}
 	}
