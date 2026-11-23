@@ -59,7 +59,11 @@ struct MusicTrack_t
 		m_hSoundScript = other.m_hSoundScript;
 		m_flMeasureLength = other.m_flMeasureLength;
 		m_flDuration = other.m_flDuration;
+#ifdef _MSC_VER
+		memmove( &m_Params, &other.m_Params, sizeof( m_Params ) );
+#else
 		memcpy( &m_Params, &other.m_Params, sizeof( m_Params ) );
+#endif
 	}
 
 	HSOUNDSCRIPTHANDLE	m_hSoundScript;

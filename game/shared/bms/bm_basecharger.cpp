@@ -81,7 +81,7 @@ bool CBaseCharger::KeyValue( const char *szKeyName, const char *szValue )
 
 void CBaseCharger::InputDisable( inputdata_t &inputdata )
 {
-	if ( m_bOn )
+	if ( m_bOn == true )
 	{
 		TurnOff();
 	}
@@ -103,6 +103,15 @@ CBaseCharger::CBaseCharger()
 
 bool CBaseCharger::UseCleanSkin( void ) const
 {
+#ifdef _MSC_VER
+	if ( m_iModel <= 1 )
+	{
+		if ( m_iModel == 1 || GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON )
+			return true;
+	}
+
+	return false;
+#else
 	if ( m_iModel > 1 )
 		return false;
 
@@ -110,6 +119,7 @@ bool CBaseCharger::UseCleanSkin( void ) const
 		return true;
 
 	return GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON;
+#endif
 }
 
 bool CBaseCharger::HasCharge( void ) const

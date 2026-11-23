@@ -153,10 +153,17 @@ C_MaterialCountdown::~C_MaterialCountdown()
 
 C_MaterialCountdown *GetMaterialCountdown()
 {
+#ifdef _MSC_VER
+	if ( s_MaterialCountdowns.Count() <= 0 )
+		return NULL;
+
+	return s_MaterialCountdowns[0];
+#else
 	if ( s_MaterialCountdowns.Count() > 0 )
 		return s_MaterialCountdowns[0];
 
 	return NULL;
+#endif
 }
 
 C_MaterialCountdown::C_MaterialCountdown()

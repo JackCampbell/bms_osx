@@ -72,6 +72,7 @@ CEnvLaserDot *CEnvLaserDot::Create( const Vector &origin, CBaseEntity *pOwner )
 CEnvLaserDot::CEnvLaserDot()
 {
 	m_vecNormal.Init();
+	m_hTargetEnt = NULL;
 }
 #endif // !CLIENT_DLL
 

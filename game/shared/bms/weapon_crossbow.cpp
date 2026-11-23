@@ -184,7 +184,13 @@ bool CWeapon_Crossbow::IsOwnerInIronsightsClassic( void ) const
 		return false;
 
 #ifdef CLIENT_DLL
+#ifdef _MSC_VER
+	if ( pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() )
+		return true;
+	return false;
+#else
 	return pPlayer->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer();
+#endif
 #else
 	return pPlayer->m_bIronSightsClassicZoom;
 #endif

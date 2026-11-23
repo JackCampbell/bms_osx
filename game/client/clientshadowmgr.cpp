@@ -795,7 +795,7 @@ public:
 
 	void SetShadowsDisabled( bool bDisabled ) 
 	{ 
-		r_shadows_gamecontrol.SetValue( bDisabled != 1 );
+		r_shadows_gamecontrol.SetValue( !bDisabled );
 	}
 
 	void SetShadowsForceBlobs( bool bForceBlobs )

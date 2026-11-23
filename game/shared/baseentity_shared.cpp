@@ -1155,6 +1155,18 @@ static Vector GetReasonablePosition( const Vector &vecPosition )
 
 static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nWarnRevolutions = 960 )
 {
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	float flMaxAngle = 960 * 360.0;
+	QAngle angReasonable = angles;
+	for ( int i = 0; i < 3; ++i )
+	{
+		float flAngle = angReasonable[i];
+		if ( !IsFinite( flAngle ) )
+			angReasonable[i] = 0.0f;
+		else if ( fabs( flAngle ) > flMaxAngle )
+			angReasonable[i] = fmodf( flAngle, 360.0f ) + Clamp( (int)( flAngle / 360.0f ), -768, 768 ) * 360.0f;
+	}
+#else
 	QAngle angReasonable = angles;
 	float flMaxAngle = nWarnRevolutions * 360.0;
 	for ( int i = 0; i < 3; ++i )
@@ -1164,6 +1176,7 @@ static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 7
 		else if ( fabs( angReasonable[i] ) > flMaxAngle )
 			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
 	}
+#endif
 	return angReasonable;
 }
 #line 1139

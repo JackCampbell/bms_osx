@@ -135,12 +135,18 @@ public:
 		{
 			if ( m_flPrimeTime <= gpGlobals->curtime )
 			{
+#ifdef _MSC_VER
+				if ( GetFuseTime() > gpGlobals->curtime - m_flPrimeTime )
+#else
 				float flElapsed = gpGlobals->curtime - m_flPrimeTime;
 				if ( GetFuseTime() > flElapsed )
+#endif
 				{
 					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
 					{
+#ifndef _MSC_VER
 						BaseClass::ItemPostFrame();
+#endif
 						return;
 					}
 				}
@@ -161,7 +167,9 @@ public:
 			}
 		}
 
+#ifndef _MSC_VER
 		BaseClass::ItemPostFrame();
+#endif
 	}
 
 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )

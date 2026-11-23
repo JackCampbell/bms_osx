@@ -47,11 +47,13 @@ public:
 		m_fMaxRange1 = 2048.0f;
 	}
 
+#ifndef CLIENT_DLL
 	virtual void	Precache( void )
 	{
 		UTIL_PrecacheOther( DetenatorIDToClassname( DETENATOR_MP5_CONTACT ) );
 		BaseClass::Precache();
 	}
+#endif
 
 	virtual int		GetWeaponID( void ) const;
 #ifndef CLIENT_DLL

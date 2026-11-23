@@ -982,14 +982,15 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
 
 static inline QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nMaxThreshold = 960 )
 {
-	QAngle angReasonable = angles;
 	float flThreshold = nMaxThreshold * 360.0;
+	QAngle angReasonable = angles;
 	for ( int i = 0; i < 3; ++i )
 	{
-		if ( !IsFinite( angReasonable[i] ) )
+		float flAngle = angReasonable[i];
+		if ( !IsFinite( flAngle ) )
 			angReasonable[i] = 0.0f;
-		else if ( fabs( angReasonable[i] ) > flThreshold )
-			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+		else if ( fabs( flAngle ) > flThreshold )
+			angReasonable[i] = fmodf( flAngle, 360.0f ) + Clamp( (int)( flAngle / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
 	}
 	return angReasonable;
 }
