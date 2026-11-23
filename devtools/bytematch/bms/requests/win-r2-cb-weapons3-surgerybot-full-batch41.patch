@@ -1,0 +1,87 @@
+diff --git a/game/server/bms/prop_qe_surgerybot.cpp b/game/server/bms/prop_qe_surgerybot.cpp
+index cd353dcec..215367e95 100644
+--- a/game/server/bms/prop_qe_surgerybot.cpp
++++ b/game/server/bms/prop_qe_surgerybot.cpp
+@@ -139,7 +139,8 @@ public:
+ 		if ( m_BoneFollowerManager.GetNumBoneFollowers() <= 0 )
+ 		{
+ 			m_BoneFollowerManager.InitBoneFollowers( this, ARRAYSIZE( pFollowerBoneNames ), pFollowerBoneNames );
+-			return m_BoneFollowerManager.GetNumBoneFollowers() > 0;
++			if ( m_BoneFollowerManager.GetNumBoneFollowers() <= 0 )
++				return false;
+ 		}
+ 
+ 		return true;
+@@ -259,35 +260,36 @@ public:
+ 
+ 	void InputTurnOff( inputdata_t &inputdata )
+ 	{
+-		if ( !m_bActive )
+-			return;
+-
+-		m_bActive = false;
+-		SetTouch( NULL );
+-		ResetSequence( m_nSequenceShutdown );
+-
+-		if ( m_sndLoop )
++		if ( m_bActive == true )
+ 		{
+-			CSoundEnvelopeController::GetController().SoundChangeVolume( m_sndLoop, 0.0f, 1.0f );
+-		}
++			m_bActive = false;
++			SetTouch( NULL );
++			ResetSequence( m_nSequenceShutdown );
+ 
+-		EmitSound( "MedicalRobot.StopLoop" );
++			if ( m_sndLoop )
++			{
++				CSoundEnvelopeController::GetController().SoundChangeVolume( m_sndLoop, 0.0f, 1.0f );
++			}
+ 
+-		if ( m_hPropWires )
+-		{
+-			m_hPropWires->ResetSequence( m_nWireSequenceShutdown );
++			EmitSound( "MedicalRobot.StopLoop" );
++
++			if ( m_hPropWires )
++			{
++				m_hPropWires->ResetSequence( m_nWireSequenceShutdown );
++			}
+ 		}
+ 	}
+ 
+ 	void InputToggle( inputdata_t &inputdata )
+ 	{
+-		if ( m_bActive )
++		inputdata_t data;
++		if ( m_bActive == true )
+ 		{
+-			InputTurnOff( inputdata );
++			InputTurnOff( data );
+ 		}
+-		else if ( !m_bActive )
++		else
+ 		{
+-			InputTurnOn( inputdata );
++			InputTurnOn( data );
+ 		}
+ 	}
+ 
+@@ -393,11 +395,12 @@ void CProp_Qe_SurgeryBot::UpdateArcs( void )
+ #ifdef _MSC_VER
+ void CProp_Qe_SurgeryBot::UpdateSmoke( void )
+ {
+-	if ( !m_bActive && m_flNextSmoke < gpGlobals->curtime )
+-	{
+-		DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, m_nAttachSpark[RandomInt( 2, 8 )], false );
+-		m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
+-	}
++	if ( m_bActive || m_flNextSmoke >= gpGlobals->curtime )
++		return;
++
++	int iRand = RandomInt( 2, 8 );
++	DispatchParticleEffect( "surgerybot_smoke", PATTACH_POINT_FOLLOW, this, m_nAttachSpark[iRand], false );
++	m_flNextBlood = gpGlobals->curtime + RandomFloat( 1.0f, 5.0f );
+ }
+ 
+ void CProp_Qe_SurgeryBot::UpdateBlood( void )

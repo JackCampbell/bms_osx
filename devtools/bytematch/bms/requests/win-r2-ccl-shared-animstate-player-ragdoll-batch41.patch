@@ -1,0 +1,136 @@
+diff --git a/game/shared/bms/bm_playeranimstate.cpp b/game/shared/bms/bm_playeranimstate.cpp
+index 3dd826e61..c46f98fef 100644
+--- a/game/shared/bms/bm_playeranimstate.cpp
++++ b/game/shared/bms/bm_playeranimstate.cpp
+@@ -538,27 +538,28 @@ int CBlackMesaPlayerAnimState::SelectWeightedSequence( Activity activity )
+ //-----------------------------------------------------------------------------
+ Activity CBlackMesaPlayerAnimState::TranslateActivity( Activity actDesired )
+ {
++	Activity translateActivity = actDesired;
+ 	CBaseCombatWeapon *pWeapon = GetBasePlayer() ? GetBasePlayer()->GetActiveWeapon() : NULL;
+ 	if ( pWeapon )
+ 	{
+-		actDesired = pWeapon->ActivityOverride( actDesired, NULL );
++		translateActivity = pWeapon->ActivityOverride( actDesired, NULL );
+ 	}
+ 	else
+ 	{
+ 		switch ( actDesired )
+ 		{
+-		case ACT_MP_STAND_IDLE:	actDesired = ACT_BMMP_IDLE; break;
+-		case ACT_MP_CROUCH_IDLE: actDesired = ACT_BMMP_CROUCH_IDLE; break;
+-		case ACT_MP_RUN:		actDesired = ACT_BMMP_RUN; break;
+-		case ACT_MP_CROUCHWALK:	actDesired = ACT_BMMP_WALK_CROUCH; break;
+-		case ACT_MP_JUMP_START:	actDesired = ACT_BMMP_JUMP_START; break;
+-		case ACT_MP_JUMP_FLOAT:	actDesired = ACT_BMMP_JUMP_FLOAT; break;
+-		case ACT_MP_JUMP_LAND:	actDesired = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+-		case ACT_MP_SWIM:		actDesired = ACT_BMMP_SWIM; break;
++		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
++		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
++		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
++		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
++		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
++		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
++		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
++		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
+ 		}
+ 	}
+ 
+-	return actDesired;
++	return translateActivity;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 2e709a16d..0a9a5fe16 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -386,33 +386,11 @@ bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) con
+ #line 287
+ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
+ {
++	Activity translateActivity = baseAct;
+ 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+-#ifdef _MSC_VER
+-	if ( pWeapon )
+-	{
+-		return pWeapon->ActivityOverride( baseAct, pRequired );
+-	}
+-
+-	if ( pRequired )
+-		*pRequired = false;
+-
+-	switch ( baseAct )
+-	{
+-	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
+-	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
+-	case ACT_MP_RUN:			return ACT_BMMP_RUN;
+-	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
+-	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
+-	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
+-	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
+-	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
+-	default:
+-		break;
+-	}
+-#else
+ 	if ( pWeapon )
+ 	{
+-		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
++		translateActivity = pWeapon->ActivityOverride( baseAct, pRequired );
+ 	}
+ 	else
+ 	{
+@@ -421,21 +399,20 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired
+ 
+ 		switch ( baseAct )
+ 		{
+-		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
+-		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
+-		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
+-		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
+-		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
+-		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
+-		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+-		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
++		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
++		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
++		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
++		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
++		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
++		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
++		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
++		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
+ 		default:
+ 			break;
+ 		}
+ 	}
+-#endif
+ 
+-	return baseAct;
++	return translateActivity;
+ #line 404
+ }
+ 
+diff --git a/game/shared/bms/bms_ragdoll_manager.cpp b/game/shared/bms/bms_ragdoll_manager.cpp
+index 4824f4cd6..4830a6fb7 100644
+--- a/game/shared/bms/bms_ragdoll_manager.cpp
++++ b/game/shared/bms/bms_ragdoll_manager.cpp
+@@ -104,7 +104,7 @@ public:
+ 		return true;
+ 	}
+ 
+-	CBlackMesaRagdollManager() : CAutoGameSystemPerFrame( "CBlackMesaRagdollManager" )
++	CBlackMesaRagdollManager( const char *pszName ) : CAutoGameSystemPerFrame( pszName )
+ 	{
+ 		m_iMaxRagdolls = 0;
+ 		m_iRagdollCount = 0;
+@@ -309,7 +309,7 @@ private:
+ 	int				m_iRemovedThisFrame;
+ };
+ 
+-static CBlackMesaRagdollManager s_BlackMesaRagdollManager;
++static CBlackMesaRagdollManager s_BlackMesaRagdollManager( "CBlackMesaRagdollManager" );
+ IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = &s_BlackMesaRagdollManager;
+ 
+ void CBlackMesaRagdollManager::SetMaxRagdollCount( int nCount )
