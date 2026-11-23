@@ -235,9 +235,10 @@ public:
 		int iIndex = m_TripmineList.Find( pDetonator );
 		if ( m_TripmineList.IsValidIndex( iIndex ) )
 		{
-			if ( m_TripmineList[0] )
+			CBlackMesaBaseDetonator *pMine = m_TripmineList[0];
+			if ( pMine )
 			{
-				m_TripmineList[0]->RemoveNotifier( this );
+				pMine->RemoveNotifier( this );
 			}
 
 			m_TripmineList.FastRemove( iIndex );

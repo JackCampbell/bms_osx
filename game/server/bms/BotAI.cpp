@@ -80,7 +80,7 @@ public:
 		if ( bPrecache )
 		{
 			bCache = NextForceCache.GetBool() || ( g_pGameRules && g_pGameRules->IsCoOp() );
-			m_bPrecached = true;
+			m_bPrecached = bPrecache;
 		}
 		else
 		{

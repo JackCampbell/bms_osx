@@ -37,7 +37,13 @@ CBM_MP_statistics *GetStatistics( void )
 
 bool SteamIDSortedByKills::operator<( const SteamIDSortedByKills &other ) const
 {
+#ifdef _MSC_VER
+	PlayerStatistics stats1 = *GetStatistics()->GetPlayerStatisticsForSteamID( m_steamID );
+	PlayerStatistics stats2 = *GetStatistics()->GetPlayerStatisticsForSteamID( other.m_steamID );
+	return stats1.m_iKills > stats2.m_iKills;
+#else
 	return GetStatistics()->GetPlayerStatisticsForSteamID( m_steamID )->m_iKills > GetStatistics()->GetPlayerStatisticsForSteamID( other.m_steamID )->m_iKills;
+#endif
 }
 
 CBM_MP_statistics::CBM_MP_statistics( const char *pszName ) : CAutoGameSystem( pszName )
