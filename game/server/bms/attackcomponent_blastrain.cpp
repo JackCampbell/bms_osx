@@ -392,7 +392,7 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 	Vector vecGround = config.m_vecOrigin;
 
 	trace_t tr;
-	UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( config.m_vecOrigin + Vector( 0, 0, 96 ), config.m_vecOrigin - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 	if ( tr.DidHit() )
 	{
 		vecGround = tr.endpos;
@@ -400,6 +400,27 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 
 	CUtlVector<Vector> points;
 
+#ifdef _MSC_VER
+	int nRings = ceil( config.m_flAttackRadius / config.m_flSpacing );
+	for ( int iRing = 0; iRing < nRings; iRing++ )
+	{
+		float flRadius = iRing * config.m_flSpacing;
+		int nNumPoints = ceil( ( 2.0f * M_PI_F * flRadius ) / config.m_flSpacing + FLT_EPSILON );
+		float flAngleStep = ( 2.0f * M_PI_F ) / nNumPoints;
+
+		for ( float flAngle = RandomFloat( 0.0f, 1.0f ) * flAngleStep * 0.5f; flAngle < 2.0f * M_PI_F; flAngle += flAngleStep )
+		{
+			float flX = sinf( flAngle ) * flRadius;
+			float flY = cosf( flAngle ) * flRadius;
+
+			float flJitterX = ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f ) * RandomFloat( 0.0078125f, 1.0f );
+			float flJitterY = ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f ) * RandomFloat( 0.0078125f, 1.0f );
+			Vector vecJitter( flJitterX, flJitterY, 0.0f );
+
+			points.AddToTail( vecJitter.Normalized() * ( RandomFloat( 0.0f, 1.0f ) * config.m_flSpacing * 0.5f ) + Vector( flX, flY, 0.0f ) + vecGround );
+		}
+	}
+#else
 	int nRings = ceilf( config.m_flAttackRadius / config.m_flSpacing );
 	for ( int iRing = 0; iRing < nRings; iRing++ )
 	{
@@ -425,6 +446,7 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 			points.AddToTail( vecGround + vecOffset + vecJitter * flJitter );
 		}
 	}
+#endif
 
 	LaunchBlastRainOnPoints( points, config, 0, vec3_origin, pNihilanth, false );
 }
