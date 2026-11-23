@@ -541,7 +541,10 @@ void ClientModeBlackMesaNormal::OverrideView( CViewSetup *pSetup )
 
 bool ClientModeBlackMesaNormal::CreateMove( float flInputSampleTime, CUserCmd *cmd )
 {
-	return BaseClass::CreateMove( flInputSampleTime, cmd );
+	if ( !BaseClass::CreateMove( flInputSampleTime, cmd ) )
+		return false;
+
+	return true;
 }
 
 bool ClientModeBlackMesaNormal::ShouldDrawCrosshair( void )
