@@ -376,10 +376,10 @@ float C_BlackMesaBaseWeapon::CalcViewmodelBob( void )
 		return 0.0f;
 
 	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer || !gpGlobals->frametime )
+	if ( gpGlobals->frametime == 0.0f || !pPlayer )
 		return 0.0f;
 
-	float speed = pPlayer->GetLocalVelocity().Length2D();
+	float speed = sqrt( pPlayer->GetLocalVelocity().x * pPlayer->GetLocalVelocity().x + pPlayer->GetLocalVelocity().y * pPlayer->GetLocalVelocity().y );
 	speed = clamp( speed, -320, 320 );
 
 	float bob_offset = RemapVal( speed, 0, 320, 0.0f, 1.0f );
