@@ -417,7 +417,7 @@ bool CAI_BaseMarine::OverrideMoveFacing( const AILocalMoveGoal_t &move, float fl
 
 bool CAI_BaseMarine::UpdateEnemyMemory( CBaseEntity *pEnemy, const Vector &position, CBaseEntity *pInformer )
 {
-	if ( HasSpawnFlags( SF_MARINE_NO_LOOK ) )
+	if ( GetSpawnFlags() & SF_MARINE_NO_LOOK )
 	{
 		// NO_LOOK marines are not supposed to get enemies from their squadmates
 		return false;

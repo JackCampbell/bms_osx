@@ -258,26 +258,21 @@ void MortarSpray( const Vector &position, const Vector &direction, int spriteMod
 
 bool CalculateRandomPointsInSphereFractal9( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
 {
-	float flMin1 = 1.0f - flRandom1;
-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
-	float flMin2 = 1.0f - flRandom2;
-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
+	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
+	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
 
 	Vector vecCenter = vec3_origin;
 	int nStart1 = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 120 )
+	for ( int i = 0; i < 3; i++ )
 	{
-		float flAngle1 = DEG2RAD( i + nStart1 );
-		Vector vecRing1;
-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
-		vecRing1.z = 0;
+		float flAngle1 = DEG2RAD( nStart1 + i * 120 );
+		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
 
 		int nStart2 = RandomInt( 0, 360 );
-		for ( int j = 0; j < 360; j += 120 )
+		for ( int j = 0; j < 3; j++ )
 		{
-			float flAngle2 = DEG2RAD( j + nStart2 );
-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
+			float flAngle2 = DEG2RAD( nStart2 + j * 120 );
+			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
 		}
 	}
@@ -287,26 +282,21 @@ bool CalculateRandomPointsInSphereFractal9( float flRadius1, float flRandom1, fl
 
 bool CalculateRandomPointsInSphereFractal12( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
 {
-	float flMin1 = 1.0f - flRandom1;
-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
-	float flMin2 = 1.0f - flRandom2;
-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
+	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
+	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
 
 	Vector vecCenter = vec3_origin;
 	int nStart1 = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 90 )
+	for ( int i = 0; i < 4; i++ )
 	{
-		float flAngle1 = DEG2RAD( i + nStart1 );
-		Vector vecRing1;
-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
-		vecRing1.z = 0;
+		float flAngle1 = DEG2RAD( nStart1 + i * 90 );
+		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
 
 		int nStart2 = RandomInt( 0, 360 );
-		for ( int j = 0; j < 360; j += 120 )
+		for ( int j = 0; j < 3; j++ )
 		{
-			float flAngle2 = DEG2RAD( j + nStart2 );
-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
+			float flAngle2 = DEG2RAD( nStart2 + j * 120 );
+			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
 		}
 	}
@@ -316,26 +306,21 @@ bool CalculateRandomPointsInSphereFractal12( float flRadius1, float flRandom1, f
 
 bool CalculateRandomPointsInSphereFractal16( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
 {
-	float flMin1 = 1.0f - flRandom1;
-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
-	float flMin2 = 1.0f - flRandom2;
-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
+	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
+	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
 
 	Vector vecCenter = vec3_origin;
 	int nStart1 = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 90 )
+	for ( int i = 0; i < 4; i++ )
 	{
-		float flAngle1 = DEG2RAD( i + nStart1 );
-		Vector vecRing1;
-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
-		vecRing1.z = 0;
+		float flAngle1 = DEG2RAD( nStart1 + i * 90 );
+		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
 
 		int nStart2 = RandomInt( 0, 360 );
-		for ( int j = 0; j < 360; j += 90 )
+		for ( int j = 0; j < 4; j++ )
 		{
-			float flAngle2 = DEG2RAD( j + nStart2 );
-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
+			float flAngle2 = DEG2RAD( nStart2 + j * 90 );
+			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
 		}
 	}

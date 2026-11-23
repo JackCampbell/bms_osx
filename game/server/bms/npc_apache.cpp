@@ -166,6 +166,18 @@ public:
 	inline
 #endif
 	void PlayDangerCrashSound();
+#ifndef _MSC_VER
+	inline
+#endif
+	bool CanTrackEnemy();
+#ifndef _MSC_VER
+	inline
+#endif
+	void UpdateTargetPosition();
+#ifndef _MSC_VER
+	inline
+#endif
+	void UpdateFacingDirection();
 
 private:
 	int	m_iAttachmentRocketPodLeft;	// 0xfb4
@@ -742,8 +754,7 @@ bool CNPC_Apache::IsCurTaskContinuousMove()
 
 bool CNPC_Apache::FValidateHintType( CAI_Hint *pHint )
 {
-	bool bValid = ( !pHint->IsDisabled() && pHint->HintType() == 1200 );
-	return BaseClass::FValidateHintType( pHint ) | bValid;
+	return ( !pHint->IsDisabled() && pHint->HintType() == 1200 ) | BaseClass::FValidateHintType( pHint );
 }
 
 inline CAI_Hint *CNPC_Apache::FindRocketHint()
@@ -813,15 +824,21 @@ void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
 	m_vLinearAcceleration = vecAccel;
 }
 
-void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+bool CNPC_Apache::CanTrackEnemy()
 {
-	Vector vecForward, vecRight, vecUp;
+	if ( m_bBlindfire )
+		return true;
 
+	return IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f;
+}
+
+void CNPC_Apache::UpdateTargetPosition()
+{
 	if ( GetTarget() )
 	{
 		m_vTargetPosition = GetTarget()->GetAbsOrigin();
 	}
-	else if ( !IsCrashing() && GetEnemy() && ( m_bBlindfire || ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f ) ) )
+	else if ( !IsCrashing() && GetEnemy() && CanTrackEnemy() )
 	{
 		m_vTargetPosition = FVisible( GetEnemy() ) ? GetEnemy()->EyePosition() : GetEnemies()->LastKnownPosition( GetEnemy() );
 	}
@@ -829,19 +846,30 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 	{
 		m_vTargetPosition = GetDesiredPosition();
 	}
+}
 
-	Vector vecVelDir;
-	vecVelDir = GetAbsVelocity();
+void CNPC_Apache::UpdateFacingDirection()
+{
+	Vector vecVelDir = GetAbsVelocity();
 	VectorNormalize( vecVelDir );
 	if ( GetDestPathTarget() || GetEnemy() || GetTarget() )
 	{
-		m_vFacingDirection = m_vTargetPosition - GetAbsOrigin();
-		VectorNormalize( m_vFacingDirection );
+		Vector vecDir = m_vTargetPosition - GetAbsOrigin();
+		VectorNormalize( vecDir );
+		m_vFacingDirection = vecDir;
 	}
 	else
 	{
 		m_vFacingDirection = vecVelDir;
 	}
+}
+
+void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+{
+	Vector vecForward, vecRight, vecUp;
+
+	UpdateTargetPosition();
+	UpdateFacingDirection();
 
 	GetVectors( &vecForward, &vecRight, &vecUp );
 
@@ -849,20 +877,20 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
 	VectorNormalize( vecAccelDir );
 
 	bool bAttacking = ( m_nRocketState != 0 || m_nGunState != 0 );
-	Vector vecPitchDir;
-	vecPitchDir = bAttacking ? -m_vFacingDirection : vecAccelDir;
-	flPitch = RAD2DEG( asin( DotProduct( vecPitchDir, vecUp ) ) ) * 0.75f;
+	flPitch = RAD2DEG( asin( DotProduct( bAttacking ? -m_vFacingDirection : vecAccelDir, vecUp ) ) ) * 0.75f;
 	flYaw = UTIL_VecToYaw( m_vFacingDirection );
 
-	Vector vecRollDir;
-	vecRollDir = bAttacking ? vecAccelDir : m_vFacingDirection;
-	flRoll = RAD2DEG( asin( DotProduct( vecRollDir, vecRight ) ) + m_flGoalRollDmg );
+	flRoll = RAD2DEG( asin( DotProduct( bAttacking ? vecAccelDir : m_vFacingDirection, vecRight ) ) + m_flGoalRollDmg );
 
 	if ( !GetTarget() )
 	{
-		flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+		float flMaxPitch = GetThetaPitchLimit().y;
+		float flMinPitch = GetThetaPitchLimit().x;
+		flPitch = clamp( flPitch, flMinPitch, flMaxPitch );
 	}
-	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
+	float flMaxRoll = GetThetaRollLimit().y;
+	float flMinRoll = GetThetaRollLimit().x;
+	flRoll = clamp( flRoll, flMinRoll, flMaxRoll );
 }
 
 float CNPC_Apache::GetMaxSpeed()

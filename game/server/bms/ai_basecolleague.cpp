@@ -645,16 +645,17 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	if ( BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule ) )
-		return true;
+	bool bResult = BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule );
+	if ( !bResult )
+	{
+		if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
+			return true;
 
-	if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
-		return true;
+		if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
+			return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
+	}
 
-	if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
-		return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
-
-	return false;
+	return bResult;
 }
 
 //-----------------------------------------------------------------------------

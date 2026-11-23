@@ -120,7 +120,7 @@ void PropBoneMergeRemoveAll( CBaseAnimating *pParent )
 
 	for ( int i = 0; i < children.Count(); i++ )
 	{
-		if ( children[i] && dynamic_cast<CProp_BoneMerge *>( children[i] ) )
+		if ( dynamic_cast<CProp_BoneMerge *>( children[i] ) )
 		{
 			UTIL_Remove( children[i] );
 		}

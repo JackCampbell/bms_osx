@@ -500,16 +500,17 @@ void CNPC_AlienGrunt::RangeAttack()
 void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 {
 	Vector vecAttachment;
-	if ( GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
+	const char *pszAttachment = bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME;
+	if ( GetAttachment( pszAttachment, vecAttachment ) )
 	{
 		Vector vecForward, vecRight;
 		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
 
-		vecRight *= bLow ? 100.0f : -100.0f;
+		vecRight *= bLow ? 100 : -100;
 		vecForward *= 600.0f;
 
-		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
-		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+		static Vector vMins( GetHullMins().x, GetHullMins().y, GetHullMins().x );
+		static Vector vMaxs( GetHullMaxs().x, GetHullMaxs().y, GetHullMaxs().x );
 
 		CBaseEntity *pHurt = CheckTraceHullAttack( sk_alien_grunt_melee_range.GetFloat(), vMins, vMaxs, sk_alien_grunt_melee_dmg.GetFloat(), DMG_CLUB );
 		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
@@ -519,9 +520,9 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 				SpawnBlood( vecAttachment, g_vecAttackDir, pHurt->BloodColor(), sk_alien_grunt_melee_dmg.GetFloat() );
 			}
 
-			if ( pHurt->IsPlayer() )
+			CBasePlayer *pPlayer = ToBasePlayer( pHurt );
+			if ( pPlayer )
 			{
-				CBasePlayer *pPlayer = static_cast<CBasePlayer *>( pHurt );
 				pPlayer->ViewPunch( UTIL_QAngleFromConVar( bLow ? sk_alien_grunt_melee_viewpunch_lowattack : sk_alien_grunt_melee_viewpunch ) );
 				pPlayer->VelocityPunch( vecForward + vecRight );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
@@ -533,8 +534,7 @@ void CNPC_AlienGrunt::MeleeAttack( bool bLow )
 					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
 					if ( pProp )
 					{
-						CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
-						pProp->Break( this, info );
+						pProp->Break( this, CTakeDamageInfo( this, this, pProp->GetHealth(), DMG_CLUB ) );
 					}
 				}
 			}
