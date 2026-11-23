@@ -36,11 +36,6 @@ B2.STANDIN2_DIR = "devtools/bytematch/bms/win5/Release"
 # Verified per-owner request patches emitted by bms-win-r5.
 # Applied for the duration of a build5.py run and cleanly reverted afterwards.
 OVERLAYS = [
-    "devtools/bytematch/bms/requests/win-r5-cb-ai-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r5-cb-npc1-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r5-cb-npc2-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r5-cb-npc3-wave15.patch",
-    "devtools/bytematch/bms/requests/win-r5-cb-weapons3-wave15.patch",
     "devtools/bytematch/bms/requests/win-r5-cb-ai-wave16.patch",
     "devtools/bytematch/bms/requests/win-r5-cb-npc1-wave16.patch",
     "devtools/bytematch/bms/requests/win-r5-cb-npc2-wave16.patch",
