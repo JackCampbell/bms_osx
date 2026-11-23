@@ -121,7 +121,11 @@ bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float 
 		for ( int i = 0; i < IPlayerBaseAutoList::AutoList().Count(); i++ )
 		{
 			CEntityPlayerBase *pBase = static_cast< CEntityPlayerBase * >( IPlayerBaseAutoList::AutoList()[i] );
+#ifdef _MSC_VER
+			startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pBase->CBaseCombatCharacter::GetLastKnownArea() ) );
+#else
 			startAreas.AddToTail( static_cast< CBlackMesaNavArea * >( pBase->GetLastKnownArea() ) );
+#endif
 		}
 		break;
 	}
@@ -159,7 +163,8 @@ bool CBlackMesaDirector::GenerateSpawnLocation( ESpawnLocation eLocation, float 
 			if ( !pArea )
 				continue;
 
-			if ( UTIL_EntityPlacementTest( pEntity, pArea->FindRandomSpot(), vecOrigin, false, MASK_NPCSOLID, NULL, 0.03125f ) )
+			Vector vecSpot = pArea->FindRandomSpot();
+			if ( UTIL_EntityPlacementTest( pEntity, vecSpot, vecOrigin, false, MASK_NPCSOLID, NULL, 0.03125f ) )
 			{
 				angAngles = QAngle( 0, RandomFloat( 0.0f, 360.0f ), 0 );
 				return true;

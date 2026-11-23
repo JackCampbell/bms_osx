@@ -101,7 +101,7 @@ bool CAI_FragEvadeBehavior::CanSelectSchedule( void )
 	if ( !GetOuter()->IsInterruptable() )
 		return false;
 
-	return HasCondition( COND_HEAR_DANGER );
+	return HasCondition( COND_HEAR_DANGER ) ? true : false;
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_FragEvadeBehavior )
