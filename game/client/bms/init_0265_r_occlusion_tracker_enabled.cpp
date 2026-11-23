@@ -46,21 +46,16 @@ unsigned int HashFNV1a( const void *pData, unsigned int nLength );
 
 struct OcclusionKey_t
 {
-	union
-	{
-		struct
-		{
-			short	m_nViewType;
-			short	m_nType;
-		};
-		int		m_nTypes;
-	};
+	OcclusionKey_t() {}
+	short	m_nViewType;
+	short	m_nType;
 	int		m_nViewId;
 	int		m_nId;
 };
 
 struct OcclusionKeyHash
 {
+	OcclusionKeyHash() {}
 	unsigned int operator()( const OcclusionKey_t &key ) const { return HashFNV1a( &key, sizeof( key ) ); }
 };
 
@@ -98,6 +93,7 @@ struct OcclusionEntry_t
 
 struct PendingOcclusionDraw_t
 {
+	PendingOcclusionDraw_t() {}
 	OcclusionKey_t	m_Key;
 	Vector			m_vecCenter;
 	Vector			m_vecExtents;
@@ -269,10 +265,10 @@ void COcclusionTracker::UpdateQuery( OcclusionEntry_t *pEntry )
 
 bool COcclusionTracker::IsVisible( OcclusionEntry_t *pEntry )
 {
-	if ( pEntry->m_bHasResult )
-		return pEntry->m_bVisible;
+	if ( !pEntry->m_bHasResult )
+		return true;
 
-	return true;
+	return pEntry->m_bVisible;
 }
 
 void COcclusionTracker::IssueQuery( IMatRenderContext *pRenderContext, OcclusionEntry_t *pEntry, const Vector &vecCenter, const Vector &vecExtents )
@@ -545,7 +541,10 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 {
 	static ConVarRef cl_csm_optimize_static_props( "cl_csm_optimize_static_props" );
 
-	if ( !m_bEnabled || !m_bActive )
+	if ( !m_bEnabled )
+		return true;
+
+	if ( !m_bActive )
 		return true;
 
 	if ( m_nViewType == 3 && nType == 3 && cl_csm_optimize_static_props.GetBool() )
@@ -555,11 +554,11 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 		return true;
 
 	Vector vecExtents = ( maxs - mins ) * 0.5f;
+	Vector vecCenter = ( mins + maxs ) * 0.5f;
 	float flRadius = VectorLength( vecExtents );
 	if ( flRadius < 16.0f || flRadius > 4096.0f )
 		return true;
 
-	Vector vecCenter = ( maxs + mins ) * 0.5f;
 	if ( fabs( m_Plane.DistTo( vecCenter ) ) + 1.5f < flRadius )
 		return true;
 
@@ -573,12 +572,8 @@ bool COcclusionTracker::IsBoxVisible( short nType, int nId, const Vector &mins, 
 	UpdateQuery( pEntry );
 	bool bVisible = IsVisible( pEntry );
 
-	int nFPS = RoundFloatToInt( 1.0f / Max( gpGlobals->frametime, 1.0f / 16384.0f ) );
-	bool bQueriedRecently = false;
-	if ( pEntry->m_nPixels > 0 )
-	{
-		bQueriedRecently = pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) );
-	}
+	int nFPS = RoundFloatToInt( 1.0f / Max( 1.0f / 16384.0f, gpGlobals->frametime ) );
+	bool bQueriedRecently = ( pEntry->m_nPixels > 0 && pEntry->m_nIssuedFrame >= gpGlobals->framecount - m_Random.RandomInt( 5, Max( 30, nFPS / 2 ) ) );
 
 	if ( m_bAllowNewQueries && pEntry->m_nIssuedFrame < gpGlobals->framecount && !bQueriedRecently )
 	{
