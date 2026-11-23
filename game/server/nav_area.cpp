@@ -2821,7 +2821,11 @@ void CNavArea::Draw( void ) const
 
 	if ( IsDegenerate() )
 	{
+#ifdef _MSC_VER
+		static IntervalTimer blink( true );
+#else
 		static IntervalTimer blink;
+#endif
 		static bool blinkOn = false;
 
 		if (blink.GetElapsedTime() > 1.0f)

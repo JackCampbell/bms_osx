@@ -253,10 +253,11 @@ void SendProxy_BreakAngle( const SendProp *pProp, const void *pStruct, const voi
 	Assert( entity );
 
 	const QAngle *a;
+	const float *pLocalAngles = &entity->GetLocalAngles().x;
 
 	if ( entity->UseStepSimulationNetworkAngles( &a ) )
 	{
-		pOut->m_Float = anglemod( (*a)[ (const float *)pData - &entity->GetLocalAngles().x ] );
+		pOut->m_Float = anglemod( (*a)[ (const float *)pData - pLocalAngles ] );
 	}
 	else
 	{
