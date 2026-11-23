@@ -104,7 +104,7 @@ public:
 		return true;
 	}
 
-	CBlackMesaRagdollManager() : CAutoGameSystemPerFrame( "CBlackMesaRagdollManager" )
+	CBlackMesaRagdollManager( const char *pszName ) : CAutoGameSystemPerFrame( pszName )
 	{
 		m_iMaxRagdolls = 0;
 		m_iRagdollCount = 0;
@@ -309,7 +309,7 @@ private:
 	int				m_iRemovedThisFrame;
 };
 
-static CBlackMesaRagdollManager s_BlackMesaRagdollManager;
+static CBlackMesaRagdollManager s_BlackMesaRagdollManager( "CBlackMesaRagdollManager" );
 IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = &s_BlackMesaRagdollManager;
 
 void CBlackMesaRagdollManager::SetMaxRagdollCount( int nCount )

@@ -538,27 +538,28 @@ int CBlackMesaPlayerAnimState::SelectWeightedSequence( Activity activity )
 //-----------------------------------------------------------------------------
 Activity CBlackMesaPlayerAnimState::TranslateActivity( Activity actDesired )
 {
+	Activity translateActivity = actDesired;
 	CBaseCombatWeapon *pWeapon = GetBasePlayer() ? GetBasePlayer()->GetActiveWeapon() : NULL;
 	if ( pWeapon )
 	{
-		actDesired = pWeapon->ActivityOverride( actDesired, NULL );
+		translateActivity = pWeapon->ActivityOverride( actDesired, NULL );
 	}
 	else
 	{
 		switch ( actDesired )
 		{
-		case ACT_MP_STAND_IDLE:	actDesired = ACT_BMMP_IDLE; break;
-		case ACT_MP_CROUCH_IDLE: actDesired = ACT_BMMP_CROUCH_IDLE; break;
-		case ACT_MP_RUN:		actDesired = ACT_BMMP_RUN; break;
-		case ACT_MP_CROUCHWALK:	actDesired = ACT_BMMP_WALK_CROUCH; break;
-		case ACT_MP_JUMP_START:	actDesired = ACT_BMMP_JUMP_START; break;
-		case ACT_MP_JUMP_FLOAT:	actDesired = ACT_BMMP_JUMP_FLOAT; break;
-		case ACT_MP_JUMP_LAND:	actDesired = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
-		case ACT_MP_SWIM:		actDesired = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
+		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
+		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
+		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
 		}
 	}
 
-	return actDesired;
+	return translateActivity;
 }
 
 //-----------------------------------------------------------------------------
