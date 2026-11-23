@@ -363,6 +363,19 @@ void CAI_MotorTires::UpdateYaw( int speed )
 
 	float flYawSpeed = ( speed < 0 ) ? GetYawSpeed() : speed;
 
+#ifdef _MSC_VER
+	float flLastThink = GetOuter()->GetLastThink();
+	float dt = gpGlobals->curtime - flLastThink;
+
+	float flIdeal = GetIdealYaw();
+	float flCur = GetLocalAngles().y;
+	float flTurn = clamp( AngleDiff( flCur, flIdeal ), -30.0f, 30.0f );
+	SetPoseParameter( "turn_tires", flTurn );
+
+	float flNewYaw = AI_ClampYaw( flYawSpeed, GetLocalAngles().y, GetIdealYaw(), dt );
+	QAngle angles( 0, flNewYaw, 0 );
+	SetLocalAngles( angles );
+#else
 	float dt = gpGlobals->curtime - GetOuter()->GetLastThink();
 
 	float flTurn = clamp( AngleDiff( GetLocalAngles().y, GetIdealYaw() ), -30.0f, 30.0f );
@@ -370,6 +383,7 @@ void CAI_MotorTires::UpdateYaw( int speed )
 
 	float flNewYaw = AI_ClampYaw( flYawSpeed, GetLocalAngles().y, GetIdealYaw(), dt );
 	SetLocalAngles( QAngle( 0, flNewYaw, 0 ) );
+#endif
 }
 
 //-----------------------------------------------------------------------------

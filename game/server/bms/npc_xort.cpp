@@ -631,18 +631,25 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 
 	switch ( m_nXortState )
 	{
+#ifdef _MSC_VER
+	case XORT_STATE_NEUTRAL:
+		if ( eState == XORT_STATE_NEUTRAL )
+			eState = XORT_STATE_NEUTRAL;
+		break;
+#endif
+
 	case XORT_STATE_EVIL:
-		if ( !bForce && eState == XORT_STATE_NEUTRAL )
+		if ( eState == XORT_STATE_NEUTRAL && !bForce )
 		{
 			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() || HasMemory( bits_MEMORY_PROVOKED ) )
 				eState = XORT_STATE_EVIL;
-			else
-				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
+			else if ( m_arrHateRelationOverrides[CLASS_PLAYER] )
+				eState = XORT_STATE_EVIL;
 		}
 		break;
 
 	case XORT_STATE_POSSESSED:
-		if ( !bForce && eState == XORT_STATE_NEUTRAL )
+		if ( eState == XORT_STATE_NEUTRAL && !bForce )
 		{
 			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() )
 				eState = XORT_STATE_EVIL;
