@@ -19,13 +19,13 @@ public:
 void CProxyHoundeyeCharge::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
-	if ( pAnimating->GetSequenceActivity( pAnimating->GetSequence() ) != ACT_RANGE_ATTACK1 )
+	if ( pAnimating->GetSequenceActivity( pAnimating->GetSequence() ) == ACT_RANGE_ATTACK1 )
 	{
-		SetFloatResult( 0.0f );
+		float flFrac = RemapVal( pAnimating->GetCycle(), 0.2f, 0.85f, 0.0f, 1.0f );
+		SetFloatResult( sin( M_PI * flFrac ) );
 		return;
 	}
-
-	SetFloatResult( sin( M_PI * ( ( pAnimating->GetCycle() - 0.2f ) / ( 0.85f - 0.2f ) ) ) );
+	SetFloatResult( 0.0f );
 }
 
 EXPOSE_INTERFACE( CProxyHoundeyeCharge, IMaterialProxy, "HoundeyeCharge" IMATERIAL_PROXY_INTERFACE_VERSION );
