@@ -1,0 +1,36 @@
+diff --git a/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp b/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp
+index 4455eb18d..c1d62b1f6 100644
+--- a/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp
++++ b/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp
+@@ -73,7 +73,8 @@ const matrix3x4_t &C_GluonBeamFx::RenderableToWorldTransform()
+ {
+ 	static matrix3x4_t mat;
+ 	SetIdentityMatrix( mat );
+-	MatrixSetColumn( GetRenderOrigin(), 3, mat );
++	const Vector &vecOrigin = GetRenderOrigin();
++	MatrixSetColumn( vecOrigin, 3, mat );
+ 	return mat;
+ }
+ 
+diff --git a/game/client/bms/init_0260_HoundeyeCharge_IMaterialProxy003.cpp b/game/client/bms/init_0260_HoundeyeCharge_IMaterialProxy003.cpp
+index 4cefa1589..db7edaf05 100644
+--- a/game/client/bms/init_0260_HoundeyeCharge_IMaterialProxy003.cpp
++++ b/game/client/bms/init_0260_HoundeyeCharge_IMaterialProxy003.cpp
+@@ -19,13 +19,13 @@ public:
+ void CProxyHoundeyeCharge::OnBind( void *pC_BaseEntity )
+ {
+ 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+-	if ( pAnimating->GetSequenceActivity( pAnimating->GetSequence() ) != ACT_RANGE_ATTACK1 )
++	if ( pAnimating->GetSequenceActivity( pAnimating->GetSequence() ) == ACT_RANGE_ATTACK1 )
+ 	{
+-		SetFloatResult( 0.0f );
++		float flFrac = RemapVal( pAnimating->GetCycle(), 0.2f, 0.85f, 0.0f, 1.0f );
++		SetFloatResult( sin( M_PI * flFrac ) );
+ 		return;
+ 	}
+-
+-	SetFloatResult( sin( M_PI * ( ( pAnimating->GetCycle() - 0.2f ) / ( 0.85f - 0.2f ) ) ) );
++	SetFloatResult( 0.0f );
+ }
+ 
+ EXPOSE_INTERFACE( CProxyHoundeyeCharge, IMaterialProxy, "HoundeyeCharge" IMATERIAL_PROXY_INTERFACE_VERSION );
