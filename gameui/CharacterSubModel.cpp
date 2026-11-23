@@ -25,7 +25,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 class CModelComboBox : public ComboBox
 {
-	DECLARE_CLASS_SIMPLE( CModelComboBox, ComboBox );
+	DECLARE_CLASS_SIMPLE( CModelComboBox, vgui::ComboBox );
 
 public:
 	CModelComboBox( Panel *parent, const char *panelName, int numLines, bool allowEdit ) : BaseClass( parent, panelName, numLines, allowEdit ) {}

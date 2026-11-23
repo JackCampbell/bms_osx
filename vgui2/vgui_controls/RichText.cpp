@@ -165,32 +165,28 @@ static FORCEINLINE int ProportionalScaledValue( int nProportionalMode, int rootT
 	return ProportionalRound( GetProportionalScale( nProportionalMode, rootTall ) * normalizedValue );
 }
 #else
-static inline double GetProportionalScale( int nProportionalMode, int rootTall )
-{
-	double flTall = rootTall;
-	double scale = 0.0;
-	if ( nProportionalMode == 0 )
-	{
-		scale = flTall / 480.0;
-	}
-	else if ( nProportionalMode == 1 )
-	{
-		scale = flTall / 1080.0;
-	}
-	return scale;
-}
-
 static inline int ProportionalRound( double flValue )
 {
-	flValue += 6755399441055744.0;
-	return *(int *)&flValue;
+	volatile union { double d; int i[2]; } u;
+	u.d = flValue + 6755399441055744.0;
+	return u.i[0];
 }
 
 static inline int ProportionalScaledValue( int nProportionalMode, int rootTall, int normalizedValue )
 {
+	double flTall = rootTall;
 	double flValue = normalizedValue;
-	double scale = GetProportionalScale( nProportionalMode, rootTall );
-	return ProportionalRound( flValue * scale );
+	double scale;
+	switch ( nProportionalMode )
+	{
+	case 0:
+		scale = 0.00208333333; break;
+	case 1:
+		scale = 0.00092592592; break;
+	default:
+		scale = 0.0; break;
+	}
+	return ProportionalRound( flTall * flValue * scale );
 }
 #endif
 
