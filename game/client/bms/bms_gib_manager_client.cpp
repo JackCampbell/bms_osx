@@ -111,7 +111,11 @@ void CBlackMesaGibManager::UpdateGibLimits( void )
 	}
 }
 
+#ifdef _MSC_VER
+void CBlackMesaGibManager::Update( float frametime )
+#else
 void CBlackMesaGibManager::FrameUpdatePostEntityThink( void )
+#endif
 {
 	UpdateGibLimits();
 	PruneGibList();

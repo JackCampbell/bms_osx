@@ -48,7 +48,7 @@ BrassEjectData_t *CTE_BrassEjectManager::GetEjectData( const char *pszWeapon, co
 		return NULL;
 	}
 
-	if ( !pEffects->HasElement( pszEffect ) )
+	if ( pEffects->Find( pszEffect ) == pEffects->InvalidHandle() )
 	{
 		Warning( "\tCould not find effect %s for weapon %s.\n", pszEffect, pszWeapon );
 		return NULL;

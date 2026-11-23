@@ -591,7 +591,7 @@ private:
 		return (float)nAmmo / (float)nMaxAmmo;
 	}
 
-	static inline float CalcSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
+	inline float CalcSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
 	{
 		int nAmmoType = pWeapon->GetSecondaryAmmoType();
 		int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;

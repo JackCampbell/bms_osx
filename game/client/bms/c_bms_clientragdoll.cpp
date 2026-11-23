@@ -88,9 +88,21 @@ Vector ClampVectorCoords( const Vector &vec )
 	{
 		float f = out[i];
 		if ( !IsFinite( f ) )
+		{
 			out[i] = -( MAX_COORD_FLOAT - 0.0625f );
+		}
 		else
+		{
+#ifdef _MSC_VER
+			if ( f < -( MAX_COORD_FLOAT - 0.0625f ) )
+				f = -( MAX_COORD_FLOAT - 0.0625f );
+			else if ( f > ( MAX_COORD_FLOAT - 0.0625f ) )
+				f = ( MAX_COORD_FLOAT - 0.0625f );
+			out[i] = f;
+#else
 			out[i] = Max( Min( f, MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
+#endif
+		}
 	}
 	return out;
 }
@@ -120,6 +132,37 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
 
 	ragdoll_t *pRagdollT = m_pRagdoll->GetRagdoll();
 	IPhysicsObject *pRoot = pRagdollT->list[0].pObject;
+#ifdef _MSC_VER
+	if ( pRoot )
+	{
+		Vector vecPosition;
+		pRoot->GetPosition( &vecPosition, NULL );
+
+		Vector vecReasonable = ClampVectorCoords( vecPosition );
+
+		if ( vecPosition != vecReasonable )
+		{
+			DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n",
+				__FUNCTION__, vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRoot->GetName() );
+			ClientEntityList().AddToDeleteList( this );
+			return;
+		}
+
+		BaseClass::OnRestore();
+
+		if ( GetSequence() == -1 )
+		{
+			int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
+			if ( iSequence == -1 )
+				iSequence = 0;
+			BaseClass::SetSequence( iSequence );
+		}
+		return;
+	}
+
+	DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
+	ClientEntityList().AddToDeleteList( this );
+#else
 	if ( !pRoot )
 	{
 		DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
@@ -147,12 +190,9 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
 		int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
 		if ( iSequence == -1 )
 			iSequence = 0;
-#ifdef _MSC_VER
-		BaseClass::SetSequence( iSequence );
-#else
 		SetSequence( iSequence );
-#endif
 	}
+#endif
 }
 
 CStudioHdr *C_BlackMesaClientRagdoll::OnNewModel( void )

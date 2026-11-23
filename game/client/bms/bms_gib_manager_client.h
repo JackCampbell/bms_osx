@@ -18,7 +18,11 @@ public:
 	CBlackMesaGibManager( const char *pszName );
 
 	virtual void LevelShutdownPostEntity( void );
+#ifdef _MSC_VER
+	virtual void Update( float frametime );
+#else
 	virtual void FrameUpdatePostEntityThink( void );
+#endif
 
 	virtual void AddGib( C_BaseAnimating *pGib, int iGibType );
 	virtual bool ShouldGib( const SBlackMesaGibCriteria &criteria );

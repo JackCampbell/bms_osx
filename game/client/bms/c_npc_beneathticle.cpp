@@ -80,11 +80,19 @@ LINK_ENTITY_TO_CLASS( npc_beneathticle, C_NPC_Beneathticle );
 void C_NPC_Beneathticle::OnDataChanged( DataUpdateType_t updateType )
 {
 	float flCurTime = gpGlobals->curtime;
+#ifdef _MSC_VER
+	if ( m_bIsGlowing != m_bWasGlowing )
+	{
+		m_bWasGlowing = m_bIsGlowing;
+		m_flGlowChangeTime = flCurTime;
+	}
+#else
 	if ( m_bWasGlowing != m_bIsGlowing )
 	{
 		m_flGlowChangeTime = flCurTime;
 		m_bWasGlowing = m_bIsGlowing;
 	}
+#endif
 
 	if ( updateType == DATA_UPDATE_CREATED )
 	{
