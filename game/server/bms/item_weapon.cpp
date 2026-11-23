@@ -69,29 +69,15 @@ public:
 		const char *pszClassname = WeaponIDToClassname( GetWeaponID() );
 		if ( pszClassname && pszClassname[0] )
 		{
-			int nPrimaryAmmo = -1;
-			int nSecondaryAmmo = -1;
-
 			ParamsHandle_t hParams = GetParamsManager()->GetParamsInstanceHandle( pszClassname );
-			if ( hParams != GetParamsManager()->GetInvalidInstanceHandle() )
-			{
-				weaponParams_t *pParams = static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( hParams ) );
-				if ( pParams && iAmmoID > 0 )
-				{
-					if ( iAmmoID == pParams->m_nPrimaryAmmoType )
-					{
-						nPrimaryAmmo = GetAmmoCount();
-					}
+			weaponParams_t *pParams = ( hParams == GetParamsManager()->GetInvalidInstanceHandle() )
+				? NULL : static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( hParams ) );
 
-					if ( iAmmoID == pParams->m_nSecondaryAmmoType )
-					{
-						nSecondaryAmmo = GetAmmoCount();
-					}
-				}
-			}
+			int nPrimaryAmmo = ( iAmmoID > 0 && pParams && pParams->m_nPrimaryAmmoType == iAmmoID ) ? GetAmmoCount() : -1;
+			int nSecondaryAmmo = ( iAmmoID > 0 && pParams && pParams->m_nSecondaryAmmoType == iAmmoID ) ? GetAmmoCount() : -1;
 
-			CBaseEntity *pItem = pPlayer->GiveNamedItem( pszClassname, 0, nPrimaryAmmo, nSecondaryAmmo, HasSpawnFlags( SF_PICKUP_SILENT ) );
-			CBaseCombatWeapon *pWeapon = dynamic_cast< CBaseCombatWeapon * >( pItem );
+			CBaseCombatWeapon *pWeapon = dynamic_cast< CBaseCombatWeapon * >(
+				pPlayer->GiveNamedItem( pszClassname, 0, nPrimaryAmmo, nSecondaryAmmo, HasSpawnFlags( SF_PICKUP_SILENT ) ) );
 			if ( pWeapon && !( pWeapon->GetWeaponFlags() & ITEM_FLAG_NOITEMPICKUP ) )
 			{
 				m_bGaveAmmo = false;
@@ -100,16 +86,20 @@ public:
 			}
 		}
 
-		if ( iAmmoID > 0 && GetAmmoCount() > 0 )
+		if ( iAmmoID > 0 )
 		{
-			m_nAmmoGiven = pPlayer->GiveAmmo( GetAmmoCount(), iAmmoID, HasSpawnFlags( SF_PICKUP_SILENT ) );
-			if ( m_nAmmoGiven > 0 )
+			if ( GetAmmoCount() > 0 )
 			{
-				m_bGaveAmmo = true;
-				OnPlayerPickup( pPlayer );
-				return true;
+				m_nAmmoGiven = pPlayer->GiveAmmo( GetAmmoCount(), iAmmoID, HasSpawnFlags( SF_PICKUP_SILENT ) );
+				if ( m_nAmmoGiven > 0 )
+				{
+					m_bGaveAmmo = true;
+					OnPlayerPickup( pPlayer );
+					return true;
+				}
 			}
 		}
+#line 114
 
 		OnPlayerDenied( pPlayer );
 		return false;
@@ -119,15 +109,18 @@ public:
 
 	virtual void DoRespawn( void )
 	{
-		if ( g_pGameRules->IsMultiplayer() && sv_mp_spawneffect_item.GetBool() )
+		if ( g_pGameRules->IsMultiplayer() )
 		{
-			EmitSound( "item_spawnitem.pick" );
+			if ( sv_mp_spawneffect_item.GetBool() )
+			{
+				EmitSound( "item_spawnitem.pick" );
 
-			CEffectData data;
-			data.m_nEntIndex = entindex();
-			data.m_vOrigin = GetAbsOrigin();
-			data.m_flScale = 40.0f;
-			DispatchEffect( "XenPortalFx", data );
+				CEffectData data;
+				data.m_nEntIndex = entindex();
+				data.m_vOrigin = GetAbsOrigin();
+				data.m_flScale = 40.0f;
+				DispatchEffect( "XenPortalFx", data );
+			}
 		}
 
 		BaseClass::DoRespawn();
@@ -234,34 +227,41 @@ public:
 		BaseClass::Precache();
 	}
 
-	virtual void Event_Killed( const CTakeDamageInfo &info )
+	void SpawnSnarks( void )
 	{
-		if ( m_takedamage == DAMAGE_NO )
-			return;
-
-		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
-
 		for ( int i = 0; i < sk_item_weapon_snark_hive_pickup.GetInt(); i++ )
 		{
-			Vector vecOffset( RandomFloat( -10.0f, 10.0f ), RandomFloat( -10.0f, 10.0f ), 8.0f );
+			Vector vecOffset;
+			vecOffset.x = RandomFloat( -10.0f, 10.0f );
+			vecOffset.y = RandomFloat( -10.0f, 10.0f );
+			vecOffset.z = 10.0f;
 			CBaseEntity *pSnark = CBaseEntity::Create( "npc_snark", GetAbsOrigin() + vecOffset, GetAbsAngles(), this );
 			if ( !pSnark )
 				continue;
 
-			Vector vecVelocity = RandomVector( -1.0f, 1.0f );
+			Vector vecVelocity;
+			vecVelocity.Random( -1.0f, 1.0f );
 			vecVelocity.z = 1.0f;
 			VectorNormalize( vecVelocity );
-			vecVelocity *= 200.0f;
-			pSnark->ApplyLocalVelocityImpulse( vecVelocity );
+			pSnark->ApplyLocalVelocityImpulse( vecVelocity * 250.0f );
 			pSnark->ApplyLocalAngularVelocityImpulse( AngularImpulse( 250.0f, 0.0f, 200.0f ) );
 			pSnark->SetGravity( UTIL_ScaleForGravity( 600.0f ) );
 
 			DispatchParticleEffect( "snark_hive_explode_trail", PATTACH_ABSORIGIN_FOLLOW, pSnark );
 		}
+	}
+
+	virtual void Event_Killed( const CTakeDamageInfo &info )
+	{
+		m_takedamage = DAMAGE_NO;
+
+		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
+
+		SpawnSnarks();
 
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !HasSpawnFlags( SF_NORESPAWN ) )
 		{
-			m_takedamage = DAMAGE_NO;
+			SetTouch( NULL );
 			AddEffects( EF_NODRAW );
 			g_EventQueue.AddEvent( this, "Respawn", m_fRespawnTime, this, this );
 			return;

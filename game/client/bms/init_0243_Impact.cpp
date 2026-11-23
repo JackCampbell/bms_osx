@@ -101,91 +101,13 @@ void GunshotSplashCallback( const CEffectData &data )
 	}
 }
 
+void ImpactCallback( const CEffectData &data, trace_t &tr, int nFlags );
+
 // Impact particles and metal ricochets; false when the surface takes no effects
 void ImpactCallback( const CEffectData &data )
 {
-	VPROF_BUDGET( "ImpactCallback", VPROF_BUDGETGROUP_PARTICLE_RENDERING );
-
 	trace_t tr;
-	Vector vecOrigin, vecStart, vecShotDir;
-	int iMaterial, iDamageType, iHitbox;
-	float flMagnitude;
-	short nSurfaceProp;
-	C_BaseEntity *pEntity = ParseImpactData( data, &vecOrigin, &vecStart, &vecShotDir, nSurfaceProp, iMaterial, flMagnitude, iDamageType, iHitbox );
-
-	if ( !pEntity )
-	{
-		// This happens for impacts that occur on an object that's then destroyed.
-		// Clear out the fraction so it uses the server's data
-		tr.fraction = 1.0;
-		PlayImpactSound( pEntity, tr, vecOrigin, nSurfaceProp );
-		return;
-	}
-
-	if ( Impact( vecOrigin, vecStart, iMaterial, flMagnitude, iDamageType, iHitbox, pEntity, tr, 0, ADDDECAL_TO_ALL_LODS ) )
-	{
-		if ( tr.surface.flags & ( SURF_SKY | SURF_NODRAW | SURF_HINT | SURF_SKIP ) )
-			return;
-
-		Vector vecReflect;
-		float flDot = DotProduct( vecShotDir, tr.plane.normal );
-		VectorMA( vecShotDir, -2.0f * flDot, tr.plane.normal, vecReflect );
-		vecReflect += RandomVector( -0.1f, 0.1f );
-		VectorNormalize( vecReflect );
-
-		Vector vecShotBackward;
-		VectorMultiply( vecShotDir, -1.0f, vecShotBackward );
-		Vector vecImpactPoint;
-		vecImpactPoint = ( tr.fraction != 1.0f ) ? tr.endpos : vecOrigin;
-
-		int nRicochetChance;
-		switch ( iMaterial )
-		{
-		case CHAR_TEX_GRATE:
-		case CHAR_TEX_METAL:
-		case CHAR_TEX_COMPUTER:
-		case CHAR_TEX_VENT:
-			nRicochetChance = 4;
-			break;
-		default:
-			nRicochetChance = 0;
-			break;
-		}
-
-		if ( random->RandomInt( 1, 10 ) <= nRicochetChance )
-		{
-			trace_t trRicochet;
-			UTIL_TraceLine( vecImpactPoint, vecImpactPoint + vecReflect * 8192.0f, MASK_SHOT, pEntity, COLLISION_GROUP_NONE, &trRicochet );
-			UTIL_Tracer( trRicochet.startpos, trRicochet.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true, NULL, 0 );
-		}
-
-		if ( iMaterial < 'A' || iMaterial > 'Z' )
-		{
-			DevMsg( "Invalid surface property.  Double-check surfaceproperties_manifest.txt\n" );
-			return;
-		}
-
-		int nIndex = iMaterial - 'A';
-		if ( s_pszImpactEffect[nIndex] )
-		{
-			CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::CreatePrecached( NULL, s_nImpactEffectIndex[nIndex] );
-			if ( pEffect->IsValid() )
-			{
-				SetImpactControlPoint( pEffect.GetObject(), 0, vecImpactPoint, tr.plane.normal, tr.m_pEnt );
-				SetImpactControlPoint( pEffect.GetObject(), 1, vecImpactPoint, vecReflect, tr.m_pEnt );
-				SetImpactControlPoint( pEffect.GetObject(), 2, vecImpactPoint, vecShotBackward, tr.m_pEnt );
-				if ( pEffect->m_pDef->ReadsControlPoint( 4 ) )
-				{
-					Vector vecColor;
-					GetColorForSurface( &tr, &vecColor );
-					pEffect->SetControlPoint( 4, vecColor );
-				}
-			}
-		}
-
-	}
-
-	PlayImpactSound( pEntity, tr, vecOrigin, nSurfaceProp );
+	ImpactCallback( data, tr, 0 );
 }
 
 DECLARE_CLIENT_EFFECT( "Impact", ImpactCallback );
@@ -288,7 +210,7 @@ void ImpactLavCallback( const CEffectData &data )
 {
 	trace_t tr;
 	ImpactCallback( data, tr, IMPACT_NODECAL );
-	if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
+	if ( !tr.DidHit() )
 		return;
 
 	Vector vecOrigin, vecStart, vecShotDir;

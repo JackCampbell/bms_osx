@@ -22,7 +22,9 @@ struct CBMTeamColors
 {
 	int				m_iTeam;
 	Color			m_HudColor;
-	Color			m_OverrideColors[3];
+	Color			m_OverrideColor1;
+	Color			m_OverrideColor2;
+	Color			m_OverrideColor3;
 };
 
 class CBM_MP_Teamplay_GameRulesProxy : public CBM_MP_GameRulesProxy

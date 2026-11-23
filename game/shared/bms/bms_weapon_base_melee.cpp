@@ -30,8 +30,11 @@ BEGIN_NETWORK_TABLE( CBlackMesaBaseWeaponMelee, DT_BlackMesaBaseWeaponMelee )
 #endif
 END_NETWORK_TABLE()
 
+#ifndef CLIENT_DLL
 BEGIN_PREDICTION_DATA( CBlackMesaBaseWeaponMelee )
 END_PREDICTION_DATA()
+#endif
+#line 35
 
 bool CBlackMesaBaseWeaponMelee::IsMeleeWeapon( void ) const
 {
@@ -69,14 +72,16 @@ float CBlackMesaBaseWeaponMelee::GetFireRate( WeaponAttackMode_t mode ) const
 void CBlackMesaBaseWeaponMelee::ItemPostFrame( void )
 {
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer || !( pPlayer->m_nButtons & IN_ATTACK ) || !( m_flNextPrimaryAttack <= gpGlobals->curtime ) )
+	if ( pPlayer && ( pPlayer->m_nButtons & IN_ATTACK ) )
 	{
-		WeaponIdle();
+		if ( gpGlobals->curtime >= m_flNextPrimaryAttack )
+		{
+			PrimaryAttack();
+			return;
+		}
 	}
-	else
-	{
-		PrimaryAttack();
-	}
+	WeaponIdle();
+#line 80
 }
 
 CBlackMesaBaseWeaponMelee::CBlackMesaBaseWeaponMelee()
@@ -142,14 +147,7 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 	}
 #endif
 
-	if ( mode == WEAPON_ATTACK_PRIMARY )
-	{
-		m_bHoldingAttack1Button = true;
-	}
-	else
-	{
-		m_bHoldingAttack2Button = true;
-	}
+	SetHoldingAttackButton( mode );
 
 	m_bMeleeHit = false;
 
@@ -188,23 +186,23 @@ void CBlackMesaBaseWeaponMelee::Swing( WeaponAttackMode_t mode )
 		float flDamage = GetMeleeDamage( mode );
 
 #ifndef CLIENT_DLL
-		CBaseEntity *pEntity = tr.m_pEnt;
-		if ( pEntity->m_takedamage != DAMAGE_NO )
+		if ( tr.m_pEnt->m_takedamage != DAMAGE_NO )
 		{
 			CTakeDamageInfo info( this, pPlayer, this, flDamage, DMG_CLUB );
-			if ( fabs( flDamage ) < 1.0f )
+			if ( fabs( flDamage ) >= 1.0f )
 			{
-				info.SetDamageForce( vec3_origin );
+				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) * ( 1.0f / flDamage ) );
 			}
 			else
 			{
-				CalculateMeleeDamageForce( &info, vecForward, vecEnd, GetMeleeForce( mode ) / flDamage );
+				info.SetDamageForce( vec3_origin );
 			}
 
-			pEntity->DispatchTraceAttack( info, vecForward, &tr );
+			tr.m_pEnt->DispatchTraceAttack( info, vecForward, &tr );
 			ApplyMultiDamage();
 			TraceAttackToTriggers( info, vecSrc, vecEnd, vecForward );
 		}
+#line 210
 
 		if ( tr.DidHit() )
 		{

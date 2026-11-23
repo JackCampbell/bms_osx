@@ -59,22 +59,35 @@ void CEntityInformationSystem::FrameUpdatePreEntityThink()
 	engine->Con_NPrintf( 10, "Server Entity Data" );
 
 	int nEntities = gEntList.NumberOfEntities();
-	if ( bm_eds_crash.GetBool() && nEntities >= ENTITY_INFO_MAX_EDICTS )
+	if ( bm_eds_crash.GetBool() )
 	{
-		Error( "Aborting: %i Exceeds the allowed allocation of %i edicts \n", nEntities, ENTITY_INFO_MAX_EDICTS );
-		*(int *)0 = 1;
+		if ( nEntities >= ENTITY_INFO_MAX_EDICTS )
+		{
+			Error( "Aborting: %i Exceeds the allowed allocation of %i edicts \n", nEntities, ENTITY_INFO_MAX_EDICTS );
+			*(int *)0 = 1;
+		}
 	}
 
-	float flRed = clamp( ( nEntities - 3000 ) / 600.0f, 0.0f, 1.0f );
-	float flGreen = clamp( ( 3000 - nEntities ) / 1000.0f, 0.0f, 1.0f );
-	float flBlue = clamp( ( 2000 - nEntities ) / 1000.0f, 0.0f, 1.0f );
+	float flRed = RemapValClamped( nEntities - 3000, 0.0f, 600.0f, 0.0f, 1.0f );
+	float flGreen = RemapValClamped( 3000 - nEntities, 0.0f, 1000.0f, 0.0f, 1.0f );
+	float flBlue = RemapValClamped( 2000 - nEntities, 0.0f, 1000.0f, 0.0f, 1.0f );
 
-	con_nprint_t info = {};
+#ifdef _MSC_VER
+	con_nprint_t info;
 	info.index = 11;
 	info.time_to_live = 4.0f;
 	info.color[0] = flRed;
 	info.color[1] = flGreen;
 	info.color[2] = flBlue;
+	info.fixed_width_font = false;
+#else
+	con_nprint_t info = {};
+	info.time_to_live = 4.0f;
+	info.index = 11;
+	info.color[0] = flRed;
+	info.color[1] = flGreen;
+	info.color[2] = flBlue;
+#endif
 	engine->Con_NXPrintf( &info, "%i out of %i. (%f%%)", nEntities, ENTITY_INFO_MAX_EDICTS, ( nEntities / (float)ENTITY_INFO_MAX_EDICTS ) * 100.0f );
 }
 #endif // !CLIENT_DLL

@@ -939,10 +939,6 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 			m_flJumpStartTime = gpGlobals->curtime;
 		}
 	}
-	else if ( !m_bJumping )
-	{
-		return false;
-	}
 
 	if ( m_bJumping )
 	{
@@ -976,25 +972,20 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 	}
 	if ( m_bJumping )
 	{
-		if ( !m_PoseParameterData.m_bHasJumpGestures )
+		if ( m_PoseParameterData.m_bHasJumpGestures )
+		{
+			if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
+				idealActivity = ACT_MP_JUMP_FLOAT;
+			else
+				idealActivity = ACT_MP_JUMP_START;
+		}
+		else
 		{
 			idealActivity = ACT_MP_JUMP;
-			return true;
 		}
-
-		if ( gpGlobals->curtime - m_flJumpStartTime > 0.5f )
-		{
-			idealActivity = ACT_MP_JUMP_FLOAT;
-			return true;
-		}
-
-		idealActivity = ACT_MP_JUMP_START;
 		return true;
 	}
-	else
-	{
-		return false;
-	}
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -1148,11 +1139,10 @@ float CBlackMesaPlayerAnimState::GetCurrentMaxGroundSpeed()
 
 	float flSpeed = sv_speed_mp.GetFloat();
 	if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
-	{
-		flSpeed *= sv_speed_crouch_crop.GetFloat();
-	}
+		return flSpeed * sv_speed_crouch_crop.GetFloat();
 
 	return flSpeed;
+#line 1147
 }
 
 //-----------------------------------------------------------------------------
@@ -1449,7 +1439,7 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
 	{
 		// Get the current speed the character is running.
-		bool bIsMoving;
+		bool bIsMoving = false;
 		float flSpeed = CalcMovementSpeed( &bIsMoving );
 
 		// Setup the 9-way blend parameters based on our speed and direction.
@@ -2134,11 +2124,7 @@ void CBlackMesaPlayerAnimState::Update( float eyeYaw, float eyePitch )
 		{
 			bool bIsMoving = false;
 			float flRate = CalcMovementPlaybackRate( &bIsMoving );
-			if ( !bIsMoving )
-			{
-				flRate = 1.0f;
-			}
-			GetBasePlayer()->SetPlaybackRate( flRate );
+			GetBasePlayer()->SetPlaybackRate( bIsMoving ? flRate : 1.0f );
 		}
 
 		GetBasePlayer()->SetLocalAngles( QAngle( 0, m_flCurrentFeetYaw, 0 ) );

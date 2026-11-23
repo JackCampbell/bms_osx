@@ -1,0 +1,24 @@
+# Request for bms-client-r2: make C_BaseAnimating::m_iv_flPoseParameter protected
+#
+# Retail C_BlackMesaViewModel::UnknownVirtual42 (0x2c4590, 57 B) checks:
+#   if ( pEntry->watcher == &m_iv_flPoseParameter ) return false;
+#   return BaseClass::UnknownVirtual42( pEntry );
+# (offsetof(C_BlackMesaViewModel, m_iv_flPoseParameter) == 0x810 == retail +0x810).
+# m_iv_flCycle on line 624 is already protected; making m_iv_flPoseParameter protected
+# (zero layout or codegen change) lets C_BlackMesaViewModel implement UnknownVirtual42.
+
+diff --git a/game/client/c_baseanimating.h b/game/client/c_baseanimating.h
+index 0535dae07..a1b2c3d4e 100644
+--- a/game/client/c_baseanimating.h
++++ b/game/client/c_baseanimating.h
+@@ -582,8 +582,10 @@ private:
+ 	CNetworkVar( float, m_flModelScale );
+ 
+ 	// Animation blending factors
+ 	float							m_flPoseParameter[MAXSTUDIOPOSEPARAM];
++protected:
+ 	CInterpolatedVarArray< float, MAXSTUDIOPOSEPARAM >		m_iv_flPoseParameter;
++private:
+ 	float							m_flOldPoseParameters[MAXSTUDIOPOSEPARAM];
+ 
+ 	int								m_nPrevSequence;

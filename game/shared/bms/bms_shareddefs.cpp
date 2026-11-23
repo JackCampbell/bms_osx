@@ -14,9 +14,9 @@
 #include "hl2_shareddefs.h"
 #include "KeyValues.h"
 #include "movevars_shared.h"
-#ifndef CLIENT_DLL
 #include "bms_basegrenade.h"
 #include "bone_setup.h"
+#ifndef CLIENT_DLL
 #include "physics.h"
 #include "player.h"
 #include "props.h"
@@ -236,33 +236,39 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 		 ( collisionGroup1 == BMSCOLLISION_GROUP_GONARCH || collisionGroup1 == BMSCOLLISION_GROUP_21 ) )
 		return false;
 
-	if ( collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == BMSCOLLISION_GROUP_GONARCH )
+	if ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
 		return false;
 
-	if ( collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH )
+	if ( collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH )
 		return false;
 
-	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
+	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
 		return false;
 
 	if ( collisionGroup1 == COLLISION_GROUP_NPC_ACTOR )
 	{
-		if ( collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT || collisionGroup0 == COLLISION_GROUP_PLAYER )
+		if ( collisionGroup0 == COLLISION_GROUP_PLAYER || collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
 			return false;
 
 		collisionGroup1 = COLLISION_GROUP_NPC;
 	}
 
-	if ( collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED )
+	if ( collisionGroup0 == COLLISION_GROUP_NPC_ACTOR )
+	{
+		collisionGroup0 = COLLISION_GROUP_NPC_ACTOR;
+	}
+	else if ( collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED )
+	{
 		return false;
+	}
 
 	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_PLAYER ||
 			 collisionGroup0 == COLLISION_GROUP_NPC_ACTOR ||
 			 collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED ||
-			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE ||
-			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
+			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE )
 			return false;
 	}
 
@@ -360,9 +366,9 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
 			 collisionGroup0 == BMSCOLLISION_GROUP_GONARCH ||
+			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB ||
 			 collisionGroup0 == BMSCOLLISION_GROUP_BABYCRAB ||
-			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
-			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB )
+			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
 			return false;
 	}
 
@@ -375,18 +381,21 @@ bool IsFlimsy( CBaseEntity *pEntity )
 	if ( pEntity->GetCollisionGroup() != COLLISION_GROUP_BREAKABLE_GLASS && pEntity->GetCollisionGroup() != COLLISION_GROUP_NONE )
 		return false;
 
-	if ( pEntity->m_takedamage != DAMAGE_YES || pEntity->GetHealth() > 10.0f )
-		return false;
+	if ( pEntity->m_takedamage == DAMAGE_YES && pEntity->GetHealth() <= 10.0f )
+	{
+		if ( pEntity->ClassMatches( "func_breakable_surf" ) )
+			return true;
+		else if ( pEntity->ClassMatches( "func_breakable" ) )
+			return true;
+		else if ( dynamic_cast< CBreakableProp * >( pEntity ) != NULL )
+			return true;
+	}
 
-	if ( pEntity->ClassMatches( "func_breakable_surf" ) )
-		return true;
-
-	if ( pEntity->ClassMatches( "func_breakable" ) )
-		return true;
-
-	return dynamic_cast< CBreakableProp * >( pEntity ) != NULL;
+	return false;
 }
 
+#endif // !CLIENT_DLL
+#line 390
 bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	if ( !PassServerEntityFilter( pHandleEntity, m_pPassEnt ) )
@@ -413,8 +422,8 @@ bool CTraceFilterCollisionGrenades::ShouldHitEntity( IHandleEntity *pHandleEntit
 
 	return true;
 }
-#endif // !CLIENT_DLL
 
+#line 418
 void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int iUnused )
 {
 	V_snprintf( pszBuffer, iBufferSize, "%f", flValue );
@@ -435,11 +444,11 @@ void ConvertFloatToCString( float flValue, char *pszBuffer, int iBufferSize, int
 		*pszEnd = '\0';
 }
 
-#ifndef CLIENT_DLL
+#line 439
 Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, const Vector &vecSpot2, const Vector &vecMins, const Vector &vecMaxs, float flSpeed, float flGravityScale, float flTolerance, trace_t *ptr )
 {
 	Vector vecGrenadeVel = ( vecSpot2 - vecSpot1 );
-	float flGravity = sv_gravity.GetFloat();
+	float flGravity = sv_gravity.GetFloat() * flGravityScale;
 
 	trace_t tr;
 	if ( !ptr )
@@ -448,26 +457,24 @@ Vector VecCheckHullThrowTolerance( CBaseEntity *pEdict, const Vector &vecSpot1, 
 	float time = vecGrenadeVel.Length() / flSpeed;
 
 	Vector vecApex = vecSpot1 + ( vecSpot2 - vecSpot1 ) * 0.5f;
-	vecApex.z += 0.5f * flGravity * flGravityScale * ( time * 0.5f ) * ( time * 0.5f );
+	vecApex.z += 0.5f * flGravity * ( time * time ) * 0.25f;
 
-	UTIL_TraceHull( vecSpot1, vecApex, vecMins, vecMaxs, MASK_NPCSOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
-	if ( ptr->fraction == 1.0f )
+	UTIL_TraceHull( vecSpot1, vecApex, vecMins, vecMaxs, MASK_SOLID, pEdict, COLLISION_GROUP_NONE, ptr );
+	if ( ptr->fraction != 1.0f )
 	{
-		UTIL_TraceHull( vecApex, vecSpot2, vecMins, vecMaxs, MASK_SOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
-		if ( ptr->fraction == 1.0f || ( flTolerance > 0.0f && ( ptr->endpos - vecSpot2 ).LengthSqr() >= flTolerance * flTolerance ) )
-		{
-			vecGrenadeVel = vecGrenadeVel * ( 1.0f / time );
-			vecGrenadeVel.z += flGravity * flGravityScale * time * 0.5f;
-			return vecGrenadeVel;
-		}
+		return vec3_origin;
+	}
+	UTIL_TraceHull( vecApex, vecSpot2, vecMins, vecMaxs, MASK_SOLID_BRUSHONLY, pEdict, COLLISION_GROUP_NONE, ptr );
+	if ( ptr->fraction != 1.0f )
+	{
+		if ( flTolerance <= 0.0f || DotProduct( ptr->endpos - vecSpot2, ptr->endpos - vecSpot2 ) < flTolerance * flTolerance )
+			return vec3_origin;
 	}
 
-	return vec3_origin;
-}
-
-static bool IsInvalidBoneMergeOrigin( const Vector &vec )
-{
-	return vec.x == FLT_MAX && vec.y == FLT_MAX && vec.z == FLT_MAX;
+	vecGrenadeVel = vecGrenadeVel * ( 1.0f / time );
+	vecGrenadeVel.z += flGravity * time * 0.5f;
+	return vecGrenadeVel;
+#line 468
 }
 
 bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAngles, CBaseAnimating *pFollow )
@@ -481,38 +488,47 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 			return false;
 
 		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
-		if ( !pFollow )
-			return false;
 	}
 
-	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
-	CStudioHdr *pHdr = pEntity->GetModelPtr();
-
-	for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+	if ( pFollow )
 	{
-		int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
-		if ( iBone == -1 )
-			continue;
+		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
+		CStudioHdr *pHdr = pEntity->GetModelPtr();
 
-		matrix3x4_t followBones[MAXSTUDIOBONES];
-		pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+		for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+		{
+			int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
+			if ( iBone == -1 )
+				continue;
 
-		matrix3x4_t boneLocal, boneLocalInv, boneWorld;
-		SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
-		MatrixInvert( boneLocal, boneLocalInv );
-		ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
+			matrix3x4_t followBones[MAXSTUDIOBONES];
+#ifdef CLIENT_DLL
+			pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
+#else
+#line 493
+			pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+#endif
+#line 494
 
-		if ( pAngles )
-			MatrixAngles( boneWorld, *pAngles );
-		if ( pOrigin )
-			MatrixGetColumn( boneWorld, 3, *pOrigin );
+			matrix3x4_t boneLocal, boneLocalInv, boneWorld;
+			SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
+			MatrixInvert( boneLocal, boneLocalInv );
+			ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
 
-		return true;
+			if ( pAngles )
+				MatrixAngles( boneWorld, *pAngles );
+			if ( pOrigin )
+				MatrixGetColumn( boneWorld, 3, *pOrigin );
+
+			return true;
+		}
 	}
 
 	return false;
 }
 
+#ifndef CLIENT_DLL
+#line 511
 bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
 	if ( !pEntity || !pOwner )
@@ -533,13 +549,13 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 			pOwner->GetVectors( &vecForward, &vecRight, &vecUp );
 
 			Vector vecDelta = vecOrigin - pOwner->EyePosition();
-			float flForward = DotProduct( vecDelta, vecForward ) * 2.0f;
-			float flRight = DotProduct( vecDelta, vecRight ) * 2.0f;
-			float flUp = DotProduct( vecDelta, vecUp ) * 2.0f;
-			Vector vecEnd = pOwner->EyePosition() + vecForward * flForward + vecRight * flRight + vecUp * flUp;
+			vecDelta = vecForward * ( DotProduct( vecDelta, vecForward ) * 2.0f )
+				+ vecUp * ( DotProduct( vecDelta, vecUp ) * 2.0f )
+				+ vecRight * ( DotProduct( vecDelta, vecRight ) * 2.0f )
+				+ pOwner->EyePosition();
 
 			trace_t tr;
-			UTIL_TraceEntity( pEntity, pOwner->EyePosition(), vecEnd, pEntity->PhysicsSolidMaskForEntity(), &tr );
+			UTIL_TraceEntity( pEntity, pOwner->EyePosition(), vecDelta, pEntity->PhysicsSolidMaskForEntity(), &tr );
 			vecOrigin = tr.endpos;
 			if ( tr.startsolid || tr.allsolid )
 				vecOrigin.Invalidate();
@@ -555,30 +571,28 @@ bool GenerateBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAng
 			if ( !GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pWeapon ) )
 			{
 				vecOrigin.Invalidate();
-				return false;
 			}
 		}
 	}
 	else
 	{
-		if ( !GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pOwner ) )
+		if ( GetBoneMergePosition( pEntity, &vecOrigin, &angAngles, pOwner ) )
+		{
+			for ( CBaseEntity *pFollower = gEntList.FindEntityByClassname( NULL, "phys_bone_follower" ); pFollower;
+				pFollower = gEntList.FindEntityByClassname( pFollower, "phys_bone_follower" ) )
+			{
+				if ( pFollower->GetOwnerEntity() == pOwner )
+					PhysDisableEntityCollisions( pFollower, pEntity );
+			}
+		}
+		else
 		{
 			vecOrigin.Invalidate();
-			return false;
-		}
-
-		for ( CBaseEntity *pFollower = gEntList.FindEntityByClassname( NULL, "phys_bone_follower" ); pFollower;
-			pFollower = gEntList.FindEntityByClassname( pFollower, "phys_bone_follower" ) )
-		{
-			if ( pFollower->GetOwnerEntity() == pOwner )
-				PhysDisableEntityCollisions( pFollower, pEntity );
 		}
 	}
 
-	if ( IsInvalidBoneMergeOrigin( vecOrigin ) )
-		return false;
-
 	return vecOrigin.IsValid();
+#line 588
 }
 
 bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
@@ -592,8 +606,7 @@ bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vec
 	Vector vecForward;
 	AngleVectors( angAngles, &vecForward );
 
-	vecOrigin = pOwner->EyePosition();
-	vecOrigin.z -= 10.0f;
+	vecOrigin = pOwner->EyePosition() - Vector( 0, 0, 10.0f );
 	angAngles = pOwner->EyeAngles();
 
 	return true;
@@ -601,91 +614,96 @@ bool GenerateWeaponTracedBoneMergePosition( CBaseAnimating *pEntity, Vector &vec
 
 bool GenerateWeaponTracedBoneMergePositionDentenatorVersion( CBaseAnimating *pEntity, Vector &vecOrigin, QAngle &angAngles, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return false;
-
-	vecOrigin = pOwner->EyePosition();
-	angAngles = pOwner->EyeAngles();
-
-	Vector vecForward;
-	AngleVectors( angAngles, &vecForward );
-
-	if ( !GenerateBoneMergePosition( pEntity, vecOrigin, angAngles, pOwner ) )
+	if ( pOwner )
 	{
 		vecOrigin = pOwner->EyePosition();
 		angAngles = pOwner->EyeAngles();
+
+		Vector vecForward;
+		AngleVectors( angAngles, &vecForward );
+
+		if ( GenerateBoneMergePosition( pEntity, vecOrigin, angAngles, pOwner ) )
+		{
+			trace_t tr;
+			if ( pOwner->MyCombatCharacterPointer() )
+			{
+				CTraceFilterSkipTwoEntities filter( pOwner, pOwner->MyCombatCharacterPointer()->GetActiveWeapon(), COLLISION_GROUP_NONE );
+				UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
+			}
+			else
+			{
+				CTraceFilterSimple filter( pOwner, COLLISION_GROUP_NONE );
+				UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
+			}
+
+			vecOrigin = tr.endpos;
+
+			vecForward = tr.endpos - tr.startpos;
+			if ( !vecForward.IsZero() )
+			{
+				vecForward.NormalizeInPlace();
+				VectorAngles( vecForward, angAngles );
+			}
+		}
+		else
+		{
+			vecOrigin = pOwner->EyePosition();
+			angAngles = pOwner->EyeAngles();
+		}
+
 		return true;
 	}
 
-	trace_t tr;
-	if ( pOwner->MyCombatCharacterPointer() )
-	{
-		CTraceFilterSkipTwoEntities filter( pOwner, pOwner->MyCombatCharacterPointer()->GetActiveWeapon(), COLLISION_GROUP_NONE );
-		UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
-	}
-	else
-	{
-		CTraceFilterSimple filter( pOwner, COLLISION_GROUP_NONE );
-		UTIL_TraceLine( pOwner->EyePosition(), vecOrigin, MASK_SHOT, &filter, &tr );
-	}
-
-	vecOrigin = tr.endpos;
-
-	Vector vecDir = tr.endpos - tr.startpos;
-	if ( vecDir.IsZero() )
-		return true;
-
-	VectorNormalize( vecDir );
-	VectorAngles( vecDir, angAngles );
-	return true;
+	return false;
 }
 
 CBaseAnimating *CreateWeaponTracedBoneMergeEntity( const char *pszClassname, CBaseAnimating *pOwner )
 {
-	if ( !pOwner )
-		return NULL;
-
-	CBaseEntity *pEntity = CreateEntityByName( pszClassname );
-	if ( !pEntity )
-		return NULL;
-
-	CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
-	if ( !pAnimating )
+	if ( pOwner )
 	{
-		UTIL_RemoveImmediate( pEntity );
-		return NULL;
-	}
+		CBaseEntity *pEntity = CreateEntityByName( pszClassname );
+		if ( pEntity )
+		{
+			CBaseAnimating *pAnimating = pEntity->GetBaseAnimating();
+			if ( pAnimating )
+			{
+				pAnimating->SetOwnerEntity( pOwner );
+				pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
+				pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
+				DispatchSpawn( pAnimating );
 
-	pAnimating->SetOwnerEntity( pOwner );
-	pAnimating->SetAbsOrigin( pOwner->GetAbsOrigin() );
-	pAnimating->SetAbsAngles( pOwner->GetAbsAngles() );
-	DispatchSpawn( pAnimating );
-
-	Vector vecOrigin;
-	QAngle angAngles;
-	if ( !GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
-	{
-		UTIL_RemoveImmediate( pAnimating );
-		return NULL;
+				QAngle angAngles;
+				Vector vecOrigin;
+				if ( GenerateWeaponTracedBoneMergePosition( pAnimating, vecOrigin, angAngles, pOwner ) )
+				{
+					if ( pAnimating->VPhysicsGetObject() )
+					{
+						pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
+					}
+					else
+					{
+						pAnimating->SetAbsOrigin( vecOrigin );
+						pAnimating->SetAbsAngles( angAngles );
+					}
+				}
+				else
+				{
+					UTIL_RemoveImmediate( pAnimating );
+					pAnimating = NULL;
+				}
+				return pAnimating;
+			}
+			UTIL_RemoveImmediate( pEntity );
+		}
 	}
-
-	if ( pAnimating->VPhysicsGetObject() )
-	{
-		pAnimating->VPhysicsGetObject()->SetPosition( vecOrigin, angAngles, true );
-	}
-	else
-	{
-		pAnimating->SetAbsOrigin( vecOrigin );
-		pAnimating->SetAbsAngles( angAngles );
-	}
-
-	return pAnimating;
+	return NULL;
+#line 690
 }
 #endif // !CLIENT_DLL
 
 void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
 {
-	vec.Init();
+	vec.z = 0.0f; vec.y = 0.0f; vec.x = 0.0f;
 
 	if ( !pKV || !pszKey )
 		return;
@@ -703,13 +721,12 @@ void ParseVector( KeyValues *pKV, const char *pszKey, Vector &vec )
 	}
 }
 
-#ifndef CLIENT_DLL
+#line 702
 CTraceFilterCollisionGrenades::CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 )
 	: m_pPassEnt( passentity ), m_pPassEnt2( passentity2 )
 {
 }
-
-#endif // !CLIENT_DLL
+#line 707
 
 void RegisterUserMessages( void )
 {

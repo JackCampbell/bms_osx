@@ -60,7 +60,9 @@ void CBotAIAnimationLayer::Update( CAnimationLayer *pLayer )
 		( !m_bLooping && pLayer->m_flCycle < m_flLastUpdate ) )
 	{
 		m_nSequence = pLayer->m_nSequence;
-		m_nOrder = pLayer->m_nOrder;
+		if ( m_nOrder.Get() != pLayer->m_nOrder )
+			m_nOrder = pLayer->m_nOrder;
+#line 64
 		m_bLooping = pLayer->m_bLooping;
 		m_flStartTime = gpGlobals->curtime;
 	}
@@ -184,44 +186,35 @@ int CBotAIAnimationLayer::DrawDebugInfo( C_AnimationLayer *pLayer, int nLine )
 void CBotAIAnimationLayer::Update( C_AnimationLayer *pLayer )
 {
 	CStudioHdr *pStudioHdr = m_pOwner->GetModelPtr();
-	if ( m_nOrder < BOTAI_ANIMLAYER_NO_ORDER && pStudioHdr )
+	if ( m_nOrder >= BOTAI_ANIMLAYER_NO_ORDER || !pStudioHdr )
 	{
-		if ( m_bChanged )
+		m_bChanged = false;
+		pLayer->Reset();
+		pLayer->SetOrder( C_BaseAnimatingOverlay::MAX_OVERLAYS );
+		return;
+	}
+
+	if ( m_bChanged )
+	{
+		m_bChanged = false;
+		m_iActivity = GetSequenceActivity( pStudioHdr, m_nSequence );
+		pLayer->SetSequence( m_nSequence );
+		pLayer->m_flPrevCycle = 0.0f;
+		pLayer->SetWeight( 1.0f );
+		pLayer->SetOrder( m_nOrder );
+		pLayer->m_flPlaybackRate = 1.0f;
+		pLayer->SetCycle( 0.0f );
+		pLayer->m_flLayerAnimtime = 0.0f;
+		pLayer->m_flLayerFadeOuttime = 0.0f;
+		return;
+	}
+
+	if ( m_nSequence >= 0 && m_nSequence < pStudioHdr->GetNumSeq() )
+	{
+		float flCycle = ( gpGlobals->curtime - m_flStartTime ) * m_pOwner->GetSequenceCycleRate( pStudioHdr, m_nSequence );
+		if ( flCycle >= 1.0f )
 		{
-			m_bChanged = false;
-			m_iActivity = GetSequenceActivity( pStudioHdr, m_nSequence );
-			pLayer->SetSequence( m_nSequence );
-			pLayer->m_flPrevCycle = 0.0f;
-			pLayer->SetWeight( 1.0f );
-			pLayer->SetOrder( m_nOrder );
-			pLayer->m_flPlaybackRate = 1.0f;
-			pLayer->SetCycle( 0.0f );
-			pLayer->m_flLayerAnimtime = 0.0f;
-			pLayer->m_flLayerFadeOuttime = 0.0f;
-			return;
-		}
-
-		if ( m_nSequence >= 0 && m_nSequence < pStudioHdr->GetNumSeq() )
-		{
-			float flCycle = ( gpGlobals->curtime - m_flStartTime ) * m_pOwner->GetSequenceCycleRate( pStudioHdr, m_nSequence );
-			if ( flCycle >= 1.0f )
-			{
-				if ( !m_bLooping )
-				{
-					m_bChanged = false;
-					pLayer->Reset();
-					pLayer->SetOrder( C_BaseAnimatingOverlay::MAX_OVERLAYS );
-					m_nOrder = C_BaseAnimatingOverlay::MAX_OVERLAYS;
-					return;
-				}
-				flCycle -= (int)flCycle;
-			}
-
-			pLayer->SetOrder( m_iLayer );
-			pLayer->SetCycle( flCycle );
-
-			float flWeight = pLayer->m_flLayerFadeOuttime > 0.0f ? pLayer->GetFadeout( gpGlobals->curtime ) : 1.0f;
-			if ( flWeight <= 0.0f )
+			if ( !m_bLooping )
 			{
 				m_bChanged = false;
 				pLayer->Reset();
@@ -229,20 +222,34 @@ void CBotAIAnimationLayer::Update( C_AnimationLayer *pLayer )
 				m_nOrder = C_BaseAnimatingOverlay::MAX_OVERLAYS;
 				return;
 			}
+			flCycle -= (int)flCycle;
+		}
 
-			mstudioseqdesc_t &seqdesc = pStudioHdr->pSeqdesc( m_nSequence );
-			if ( seqdesc.flags & STUDIO_SNAP )
-			{
-				pLayer->SetWeight( flWeight );
-				return;
-			}
+		pLayer->SetOrder( m_iLayer );
+		pLayer->SetCycle( flCycle );
 
+		float flWeight = pLayer->m_flLayerFadeOuttime > 0.0f ? pLayer->GetFadeout( gpGlobals->curtime ) : 1.0f;
+		if ( flWeight <= 0.0f )
+		{
+			m_bChanged = false;
+			pLayer->Reset();
+			pLayer->SetOrder( C_BaseAnimatingOverlay::MAX_OVERLAYS );
+			m_nOrder = C_BaseAnimatingOverlay::MAX_OVERLAYS;
+			return;
+		}
+
+		mstudioseqdesc_t &seqdesc = pStudioHdr->pSeqdesc( m_nSequence );
+		if ( !( seqdesc.flags & STUDIO_SNAP ) )
+		{
 			float flDuration = m_pOwner->SequenceDuration( pStudioHdr, m_nSequence );
 			float flTime = flCycle * flDuration;
-			if ( m_bLooping && gpGlobals->curtime - m_flStartTime > flDuration * 0.5f )
+			if ( m_bLooping )
 			{
-				pLayer->SetWeight( flWeight );
-				return;
+				if ( gpGlobals->curtime - m_flStartTime > flDuration * 0.5f )
+				{
+					pLayer->SetWeight( flWeight );
+					return;
+				}
 			}
 
 			if ( flTime < seqdesc.fadeintime )
@@ -261,6 +268,9 @@ void CBotAIAnimationLayer::Update( C_AnimationLayer *pLayer )
 			}
 			return;
 		}
+
+		pLayer->SetWeight( flWeight );
+		return;
 	}
 
 	m_bChanged = false;

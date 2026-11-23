@@ -90,22 +90,23 @@ inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
 				Vector vecForward = vecEndPos - vecStart;
-				VectorNormalize( vecForward );
+				vecForward.NormalizeInPlace();
 
 				Vector vecRight, vecUp;
 				VectorVectors( vecForward, vecRight, vecUp );
 
 				CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_beam", PATTACH_POINT_FOLLOW, nAttachment );
-				if ( !pEffect )
+				if ( pEffect )
+				{
+					pEffect->SetControlPoint( 0, vecStart );
+					pEffect->SetControlPoint( 1, vecEndPos );
+					pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+					pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+				}
+				else
 				{
 					DevMsg( "NIHILANTH_ZAP_BEAMS Effect creation failure!\n" );
-					continue;
 				}
-
-				pEffect->SetControlPoint( 0, vecStart );
-				pEffect->SetControlPoint( 1, vecEndPos );
-				pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-				pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
 			}
 		}
 		break;
@@ -120,22 +121,23 @@ inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 			GetAttachment( m_iHealBeamAttachment, vecStart, vecAngles );
 
 			Vector vecForward = vecEndPos - vecStart;
-			VectorNormalize( vecForward );
+			vecForward.NormalizeInPlace();
 
 			Vector vecRight, vecUp;
 			VectorVectors( vecForward, vecRight, vecUp );
 
 			CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_heal_beam", PATTACH_POINT_FOLLOW, m_iHealBeamAttachment );
-			if ( !pEffect )
+			if ( pEffect )
+			{
+				pEffect->SetControlPoint( 0, vecStart );
+				pEffect->SetControlPoint( 1, vecEndPos );
+				pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+				pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+			}
+			else
 			{
 				DevMsg( "NIHILANTH_HEAL_BEAMS Effect creation failure!\n" );
-				break;
 			}
-
-			pEffect->SetControlPoint( 0, vecStart );
-			pEffect->SetControlPoint( 1, vecEndPos );
-			pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-			pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
 		}
 		break;
 
@@ -154,22 +156,23 @@ inline void C_NPC_Nihilanth::ReceiveMessage( int classID, bf_read &msg )
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
 				Vector vecForward = vecEndPos - vecStart;
-				VectorNormalize( vecForward );
+				vecForward.NormalizeInPlace();
 
 				Vector vecRight, vecUp;
 				VectorVectors( vecForward, vecRight, vecUp );
 
 				CNewParticleEffect *pEffect = ParticleProp()->Create( "nihilanth_heal_beam", PATTACH_POINT_FOLLOW, nAttachment );
-				if ( !pEffect )
+				if ( pEffect )
+				{
+					pEffect->SetControlPoint( 0, vecStart );
+					pEffect->SetControlPoint( 1, vecEndPos );
+					pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+					pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
+				}
+				else
 				{
 					DevMsg( "nihilanth_beamswipe Effect creation failure!\n" );
-					continue;
 				}
-
-				pEffect->SetControlPoint( 0, vecStart );
-				pEffect->SetControlPoint( 1, vecEndPos );
-				pEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
-				pEffect->SetControlPointOrientation( 1, -vecForward, -vecRight, -vecUp );
 			}
 		}
 		break;

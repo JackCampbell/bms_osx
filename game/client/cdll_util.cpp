@@ -27,7 +27,8 @@
 #include <vgui/ILocalize.h>
 #include "view.h"
 #include "ixboxsystem.h"
-
+#include "inputsystem/iinputsystem.h"
+#line 30
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 																						
@@ -36,7 +37,7 @@ ConVar localplayer_visionflags( "localplayer_visionflags", "0", FCVAR_DEVELOPMEN
 //-----------------------------------------------------------------------------
 // ConVars
 //-----------------------------------------------------------------------------
-#ifdef _DEBUG
+#if 1 // def _DEBUG
 
 ConVar r_FadeProps( "r_FadeProps", "1" );
 
@@ -82,14 +83,24 @@ int GetLocalPlayerIndex( void )
 		return 0;	// game not started yet
 }
 
+// NOTE: cache these because this gets executed hundreds of times per frame
+static int g_nLocalPlayerVisionFlagsWeaponsCheck = 0;
+static int g_nLocalPlayerVisionFlags = 0;
 int GetLocalPlayerVisionFilterFlags( bool bWeaponsCheck /*= false */ )
 {
-	C_BasePlayer * player = C_BasePlayer::GetLocalPlayer();
+	return bWeaponsCheck ? g_nLocalPlayerVisionFlagsWeaponsCheck : g_nLocalPlayerVisionFlags;
+}
 
-	if ( player )
-		return player->GetVisionFilterFlags( bWeaponsCheck );
-	else
-		return 0;
+void UpdateLocalPlayerVisionFlags()
+{
+	g_nLocalPlayerVisionFlagsWeaponsCheck = 0;
+	g_nLocalPlayerVisionFlags = 0;
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( pPlayer )
+	{
+		g_nLocalPlayerVisionFlagsWeaponsCheck = pPlayer->GetVisionFilterFlags( true );
+		g_nLocalPlayerVisionFlags = pPlayer->GetVisionFilterFlags( false );
+	}
 }
 
 bool IsLocalPlayerUsingVisionFilterFlags( int nFlags, bool bWeaponsCheck /* = false */ )
@@ -283,18 +294,18 @@ float UTIL_WaterLevel( const Vector &position, float minz, float maxz )
 	Vector midUp = position;
 	midUp.z = minz;
 
-	if ( !(UTIL_PointContents(midUp) & MASK_WATER) )
+	if ( !(UTIL_PointContents(midUp, MASK_WATER) & MASK_WATER) )
 		return minz;
 
 	midUp.z = maxz;
-	if ( UTIL_PointContents(midUp) & MASK_WATER )
+	if ( UTIL_PointContents(midUp, MASK_WATER) & MASK_WATER )
 		return maxz;
 
 	float diff = maxz - minz;
 	while (diff > 1.0)
 	{
 		midUp.z = minz + diff/2.0;
-		if ( UTIL_PointContents(midUp) & MASK_WATER )
+		if ( UTIL_PointContents(midUp, MASK_WATER) & MASK_WATER )
 		{
 			minz = midUp.z;
 		}
@@ -484,7 +495,7 @@ void UTIL_PrecacheOther( const char *szClassname )
 	}
 
 	// Bye bye
-	pEntity->Release();
+	ClientEntityList().AddToDeleteList( pEntity );
 }
 
 static csurface_t	g_NullSurface = { "**empty**", 0 };
@@ -859,7 +870,7 @@ const char * UTIL_SafeName( const char *oldName )
 //			input buffer is assumed, or you can pass the size of the input buffer if
 //			not NULL-terminated.
 //-----------------------------------------------------------------------------
-void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BYTECAP(outbufsizebytes) wchar_t *outbuf, int outbufsizebytes )
+void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BYTECAP(outbufsizebytes) wchar_t *outbuf, int outbufsizebytes, GameActionSet_t actionset )
 {
 	Assert( outbufsizebytes >= sizeof(outbuf[0]) );
 	// copy to a new buf if there are vars
@@ -895,6 +906,18 @@ void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BY
 				char binding[64];
 				g_pVGuiLocalize->ConvertUnicodeToANSI( token, binding, sizeof(binding) );
 
+				// Find a Steam Controller mapping, if an action set was specified.
+				const wchar_t* sc_origin = nullptr;
+				if ( actionset != GAME_ACTION_SET_NONE )
+				{
+					auto origin = g_pInputSystem->GetSteamControllerActionOrigin( *binding == '+' ? binding + 1 : binding, actionset );
+					if ( origin != k_EControllerActionOrigin_None )
+					{
+						sc_origin = g_pInputSystem->GetSteamControllerDescriptionForActionOrigin( (EControllerActionOrigin)origin );
+					}
+				}
+
+				// Find also the keyboard mapping
 				const char *key = engine->Key_LookupBinding( *binding == '+' ? binding + 1 : binding );
 				if ( !key )
 				{
@@ -922,7 +945,18 @@ void UTIL_ReplaceKeyBindings( const wchar_t *inbuf, int inbufsizebytes, OUT_Z_BY
 				}
 				Q_strupr( friendlyName );
 
-				wchar_t *locName = g_pVGuiLocalize->Find( friendlyName );
+				const wchar_t* locName = nullptr;
+
+				// If we got a Steam Controller key description, use that, otherwise use the (possibly localized) key name
+				if ( sc_origin )
+				{
+					locName = sc_origin;
+				}
+				else
+				{
+					locName = g_pVGuiLocalize->Find( friendlyName );
+				}
+#line 926
 				if ( !locName || wcslen(locName) <= 0)
 				{
 					g_pVGuiLocalize->ConvertANSIToUnicode( friendlyName, token, sizeof(token) );
@@ -1076,7 +1110,7 @@ unsigned char UTIL_ComputeEntityFade( C_BaseEntity *pEntity, float flMinDist, fl
 	if ( g_MakingDevShots || cl_leveloverview.GetFloat() > 0 )
 		return 255;
 
-#ifdef _DEBUG
+#if 1 // def _DEBUG
 	if ( r_FadeProps.GetBool() )
 #endif
 	{

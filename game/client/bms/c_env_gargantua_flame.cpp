@@ -12,21 +12,21 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-ConVar cl_gargflame_spotL_on( "cl_gargflame_spotL_on", "1", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_col_R( "cl_gargflame_spotL_col_R", "0", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_col_G( "cl_gargflame_spotL_col_G", "128", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_col_B( "cl_gargflame_spotL_col_B", "255", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_intensity( "cl_gargflame_spotL_intensity", "10000", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_range( "cl_gargflame_spotL_range", "256", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_outer_angle( "cl_gargflame_spotL_outer_angle", "70", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_spotL_inner_angle( "cl_gargflame_spotL_inner_angle", "45", FCVAR_CLIENTDLL );
+ConVar cl_gargflame_spotL_on( "cl_gargflame_spotL_on", "1", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_col_R( "cl_gargflame_spotL_col_R", "0", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_col_G( "cl_gargflame_spotL_col_G", "128", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_col_B( "cl_gargflame_spotL_col_B", "255", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_intensity( "cl_gargflame_spotL_intensity", "10000", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_range( "cl_gargflame_spotL_range", "256", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_outer_angle( "cl_gargflame_spotL_outer_angle", "70", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_spotL_inner_angle( "cl_gargflame_spotL_inner_angle", "45", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_spotL_offset( "cl_gargflame_spotL_offset", "0 0 0", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_pointL_on( "cl_gargflame_pointL_on", "1", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_pointL_col_R( "cl_gargflame_pointL_col_R", "0", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_pointL_col_G( "cl_gargflame_pointL_col_G", "128", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_pointL_col_B( "cl_gargflame_pointL_col_B", "255", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_pointL_intensity( "cl_gargflame_pointL_intensity", "10000", FCVAR_CLIENTDLL );
-ConVar cl_gargflame_pointL_range( "cl_gargflame_pointL_range", "256", FCVAR_CLIENTDLL );
+ConVar cl_gargflame_pointL_on( "cl_gargflame_pointL_on", "1", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_pointL_col_R( "cl_gargflame_pointL_col_R", "0", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_pointL_col_G( "cl_gargflame_pointL_col_G", "128", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_pointL_col_B( "cl_gargflame_pointL_col_B", "255", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_pointL_intensity( "cl_gargflame_pointL_intensity", "10000", FCVAR_CLIENTDLL, "" );
+ConVar cl_gargflame_pointL_range( "cl_gargflame_pointL_range", "256", FCVAR_CLIENTDLL, "" );
 ConVar cl_gargflame_pointL_offset( "cl_gargflame_pointL_offset", "0 0 0", FCVAR_CLIENTDLL );
 
 class C_EnvGargantuaFlame : public C_BaseEntity
@@ -52,33 +52,6 @@ public:
 	virtual void NotifyShouldTransmit( ShouldTransmitState_t state );
 
 private:
-	void CreateSpotLight( void )
-	{
-		newCodeLight_Spot_t *pSpot = g_NewRenderer.CreateCodeSpotLight( 1 );
-		if ( pSpot )
-		{
-			m_pSpotLight = pSpot;
-			CodeSpotLightActive( pSpot ) = true;
-			CodeSpotLightUnknown60( pSpot ) = 2;
-			CodeSpotLightSetOriginAngles( pSpot, GetAbsOrigin(), GetAbsAngles() );
-			CodeSpotLightColor( pSpot ).x = GammaToLinearFullRange( cl_gargflame_spotL_col_R.GetFloat() / 255.0f );
-			CodeSpotLightColor( pSpot ).y = GammaToLinearFullRange( cl_gargflame_spotL_col_G.GetFloat() / 255.0f );
-			CodeSpotLightColor( pSpot ).z = GammaToLinearFullRange( cl_gargflame_spotL_col_B.GetFloat() / 255.0f );
-			CodeSpotLightIntensity( pSpot ) = cl_gargflame_spotL_intensity.GetFloat();
-			CodeSpotLightRange( pSpot ) = cl_gargflame_spotL_range.GetFloat();
-			CodeSpotLightOuterAngle( pSpot ) = DEG2RAD( cl_gargflame_spotL_outer_angle.GetFloat() );
-			CodeSpotLightInnerAngle( pSpot ) = DEG2RAD( cl_gargflame_spotL_inner_angle.GetFloat() );
-			CodeSpotLightUnknown4c( pSpot ) = 2.0f;
-			CodeSpotLightStyle( pSpot ) = 0;
-			pSpot->m_nQualityLevel = 2;
-			g_NewRenderer.AddCodeSpotLight( pSpot );
-
-			Vector vecOffset;
-			UTIL_StringToFloatArray( vecOffset.Base(), 3, cl_gargflame_spotL_offset.GetString() );
-			CodeSpotLightSetOriginAngles( pSpot, vecOffset + GetAbsOrigin(), GetAbsAngles() );
-		}
-	}
-
 	void StopFlame( void )
 	{
 		if ( m_pFlame )
@@ -149,10 +122,8 @@ void C_EnvGargantuaFlame::ClientThink( void )
 	m_pFlame->SetControlPoint( 1, tr.endpos );
 	m_pFlame->SetControlPointOrientation( 0, -vecForward, -vecRight, vecUp );
 
-	if ( tr.fraction < 1.0f || tr.allsolid || tr.startsolid )
+	if ( tr.DidHit() && gpGlobals->curtime > m_flNextDecalTime )
 	{
-		if ( m_flNextDecalTime >= gpGlobals->curtime )
-			return;
 		tr.m_pEnt->AddDecal( tr.startpos, tr.endpos, tr.endpos, tr.hitbox, s_nScorchDecal, true, tr );
 		m_flNextDecalTime = gpGlobals->curtime + 0.1f;
 	}
@@ -164,31 +135,61 @@ void C_EnvGargantuaFlame::Spawn( void )
 
 	if ( cl_gargflame_spotL_on.GetBool() )
 	{
-		CreateSpotLight();
+		newCodeLight_Spot_t *pSpot = g_NewRenderer.CreateCodeSpotLight( 1 );
+		if ( pSpot )
+		{
+			m_pSpotLight = pSpot;
+			CodeSpotLightActive( pSpot ) = true;
+			CodeSpotLightUnknown60( pSpot ) = 2;
+			CodeSpotLightSetOriginAngles( pSpot, GetAbsOrigin(), GetAbsAngles() );
+			CodeSpotLightColor( pSpot ).x = GammaToLinearFullRange( cl_gargflame_spotL_col_R.GetFloat() / 255.0f );
+			CodeSpotLightColor( pSpot ).y = GammaToLinearFullRange( cl_gargflame_spotL_col_G.GetFloat() / 255.0f );
+			CodeSpotLightColor( pSpot ).z = GammaToLinearFullRange( cl_gargflame_spotL_col_B.GetFloat() / 255.0f );
+			CodeSpotLightIntensity( pSpot ) = cl_gargflame_spotL_intensity.GetFloat();
+			CodeSpotLightRange( pSpot ) = cl_gargflame_spotL_range.GetFloat();
+			CodeSpotLightOuterAngle( pSpot ) = DEG2RAD( cl_gargflame_spotL_outer_angle.GetFloat() );
+			CodeSpotLightInnerAngle( pSpot ) = DEG2RAD( cl_gargflame_spotL_inner_angle.GetFloat() );
+			CodeSpotLightUnknown4c( pSpot ) = 2.0f;
+			CodeSpotLightStyle( pSpot ) = 0;
+			pSpot->m_nQualityLevel = 2;
+			g_NewRenderer.AddCodeSpotLight( pSpot );
+
+			Vector vecOffset;
+			float flOffset[3];
+			UTIL_StringToFloatArray( flOffset, 3, cl_gargflame_spotL_offset.GetString() );
+			vecOffset.x = flOffset[0];
+			vecOffset.y = flOffset[1];
+			vecOffset.z = flOffset[2];
+			CodeSpotLightSetOriginAngles( pSpot, GetAbsOrigin() + vecOffset, GetAbsAngles() );
+		}
 	}
 
-	if ( !cl_gargflame_pointL_on.GetBool() )
-		return;
+	if ( cl_gargflame_pointL_on.GetBool() )
+	{
+		newCodeLight_Point_t *pPoint = g_NewRenderer.CreateCodePointLight( 1 );
+		if ( pPoint )
+		{
+			m_pPointLight = pPoint;
+			pPoint->m_bActive = true;
+			pPoint->m_nUnknown34[1] = 2;
+			pPoint->m_vecColor.x = GammaToLinearFullRange( cl_gargflame_pointL_col_R.GetFloat() / 255.0f );
+			pPoint->m_vecColor.y = GammaToLinearFullRange( cl_gargflame_pointL_col_G.GetFloat() / 255.0f );
+			pPoint->m_vecColor.z = GammaToLinearFullRange( cl_gargflame_pointL_col_B.GetFloat() / 255.0f );
+			pPoint->m_flMaxDist = cl_gargflame_pointL_intensity.GetFloat();
+			pPoint->m_flRange = cl_gargflame_pointL_range.GetFloat();
+			CodeLightStyle( pPoint ) = 0;
+			pPoint->m_nQualityLevel = 2;
+			g_NewRenderer.AddCodeLight( pPoint );
 
-	newCodeLight_Point_t *pPoint = g_NewRenderer.CreateCodePointLight( 1 );
-	if ( !pPoint )
-		return;
-
-	m_pPointLight = pPoint;
-	pPoint->m_bActive = true;
-	pPoint->m_nUnknown34[1] = 2;
-	pPoint->m_vecColor.x = GammaToLinearFullRange( cl_gargflame_pointL_col_R.GetFloat() / 255.0f );
-	pPoint->m_vecColor.y = GammaToLinearFullRange( cl_gargflame_pointL_col_G.GetFloat() / 255.0f );
-	pPoint->m_vecColor.z = GammaToLinearFullRange( cl_gargflame_pointL_col_B.GetFloat() / 255.0f );
-	pPoint->m_flMaxDist = cl_gargflame_pointL_intensity.GetFloat();
-	pPoint->m_flRange = cl_gargflame_pointL_range.GetFloat();
-	CodeLightStyle( pPoint ) = 0;
-	pPoint->m_nQualityLevel = 2;
-	g_NewRenderer.AddCodeLight( pPoint );
-
-	Vector vecOffset;
-	UTIL_StringToFloatArray( vecOffset.Base(), 3, cl_gargflame_pointL_offset.GetString() );
-	CodeLightSetOrigin( pPoint, vecOffset + GetAbsOrigin() );
+			Vector vecOffset;
+			float flOffset[3];
+			UTIL_StringToFloatArray( flOffset, 3, cl_gargflame_pointL_offset.GetString() );
+			vecOffset.x = flOffset[0];
+			vecOffset.y = flOffset[1];
+			vecOffset.z = flOffset[2];
+			CodeLightSetOrigin( pPoint, GetAbsOrigin() + vecOffset );
+		}
+	}
 }
 
 void C_EnvGargantuaFlame::UpdateOnRemove( void )
@@ -216,7 +217,13 @@ void C_EnvGargantuaFlame::NotifyShouldTransmit( ShouldTransmitState_t state )
 
 	if ( state == SHOULDTRANSMIT_END )
 	{
-		StopFlame();
+		if ( m_pFlame )
+		{
+			m_pFlame->StopEmission();
+			m_pFlame->SetControlPointEntity( 0, NULL );
+			m_pFlame->SetControlPointEntity( 1, NULL );
+			m_pFlame = NULL;
+		}
 	}
 	else if ( state == SHOULDTRANSMIT_START )
 	{

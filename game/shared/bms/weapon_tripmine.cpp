@@ -67,7 +67,31 @@ public:
 		}
 	}
 
-	virtual void	ItemPostFrame( void )
+#ifdef _MSC_VER
+	bool			CanPlaceOnEntity( CBaseEntity *pEntity ) const
+	{
+#ifndef CLIENT_DLL
+		if ( !pEntity )
+			return false;
+
+		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			return false;
+#else
+		if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			return false;
+#endif
+
+		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+			return false;
+
+		if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
+			return false;
+
+		return true;
+	}
+
+#ifndef CLIENT_DLL
+	void			UpdatePlacement( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( pPlayer )
@@ -77,23 +101,89 @@ public:
 			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
 			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
 
-			CBaseEntity *pEntity = tr.m_pEnt;
-			if ( pEntity && pEntity->GetCollisionGroup() != COLLISION_GROUP_WEAPON && pEntity->GetCollisionGroup() != COLLISION_GROUP_PROJECTILE &&
-				!pEntity->IsPlayer() && !pEntity->IsNPC() &&
-				V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) && V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
+			if ( !CanPlaceOnEntity( tr.m_pEnt ) )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else
 			{
 				Ready();
 				m_vecPlacementOrigin = tr.endpos;
 				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
 			}
+#line 95
+		}
+	}
+#endif
+#endif
+
+	virtual void	ItemPostFrame( void )
+	{
+#ifdef _MSC_VER
+#ifdef CLIENT_DLL
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			trace_t tr;
+			tr.startpos = pPlayer->Weapon_ShootPosition();
+			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
+			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+
+			if ( CanPlaceOnEntity( tr.m_pEnt ) )
+			{
+				Ready();
+				m_vecPlacementOrigin = tr.endpos;
+				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
+				return;
+			}
 			else
 			{
 				Lower();
 				pPlayer->m_nButtons &= ~IN_ATTACK;
+				return;
 			}
+		}
+#else
+		UpdatePlacement();
+		BaseClass::ItemPostFrame();
+#endif
+#else
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			trace_t tr;
+			tr.startpos = pPlayer->Weapon_ShootPosition();
+			tr.endpos = tr.startpos + pPlayer->GetAutoaimVector( 1.0f ) * 64;
+			UTIL_TraceLine( tr.startpos, tr.endpos, MASK_SHOT, pPlayer, COLLISION_GROUP_NONE, &tr );
+
+			CBaseEntity *pEntity = tr.m_pEnt;
+			if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else if ( pEntity->IsPlayer() || pEntity->IsNPC() )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else if ( !V_strncmp( "prop_physics", pEntity->GetClassname(), 13 ) || !V_strncmp( "prop_physics_override", pEntity->GetClassname(), 22 ) )
+			{
+				Lower();
+				pPlayer->m_nButtons &= ~IN_ATTACK;
+			}
+			else
+			{
+				Ready();
+				m_vecPlacementOrigin = tr.endpos;
+				VectorAngles( tr.plane.normal, m_vecPlacementAngles );
+			}
+#line 95
 		}
 
 		BaseClass::ItemPostFrame();
+#endif
 	}
 
 	virtual void	PrimaryAttack( void )
@@ -116,7 +206,7 @@ public:
 	}
 
 #ifndef CLIENT_DLL
-	virtual void	UpdateOnRemove( void )
+	void			RemoveAllTripmines( void )
 	{
 		for ( int i = m_TripmineList.Count() - 1; i >= 0; i-- )
 		{
@@ -129,11 +219,15 @@ public:
 
 			m_TripmineList.FastRemove( i );
 		}
+	}
 
+	virtual void	UpdateOnRemove( void )
+	{
+		RemoveAllTripmines();
 		BaseClass::UpdateOnRemove();
 	}
 
-	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator )
+	void			RemoveTripmine( CBlackMesaBaseDetonator *pDetonator )
 	{
 		if ( !pDetonator )
 			return;
@@ -150,6 +244,32 @@ public:
 		}
 	}
 
+	virtual void	DeathNotice( CBlackMesaBaseDetonator *pDetonator )
+	{
+		RemoveTripmine( pDetonator );
+	}
+
+	void			AddTripmine( CBlackMesaBaseDetonator *pTripmine )
+	{
+		if ( pTripmine )
+		{
+			int nMaxActive = clamp( sk_weapon_tripmine_max_active.GetInt(), 1, 10 );
+			if ( m_TripmineList.Count() >= nMaxActive )
+			{
+				if ( m_TripmineList[0] )
+				{
+					m_TripmineList[0]->Detonate();
+				}
+
+				RemoveTripmine( m_TripmineList[0] );
+			}
+
+			CHandle< CBlackMesaBaseDetonator > hTripmine = pTripmine;
+			hTripmine->AddNotifier( this );
+			m_TripmineList.AddToTail( hTripmine );
+		}
+	}
+
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		switch ( pEvent->Event() )
@@ -163,23 +283,7 @@ public:
 				Vector vecAngVelocity( 0, 0, 0 );
 
 				CBlackMesaBaseDetonator *pTripmine = CBlackMesaBaseDetonator::Create( DETENATOR_TRIPMINE, m_vecPlacementOrigin, m_vecPlacementAngles, vecVelocity, vecAngVelocity, pOperator );
-				if ( pTripmine )
-				{
-					int nMaxActive = clamp( sk_weapon_tripmine_max_active.GetInt(), 1, 10 );
-					if ( m_TripmineList.Count() >= nMaxActive )
-					{
-						if ( m_TripmineList[0] )
-						{
-							m_TripmineList[0]->Detonate();
-						}
-
-						CWeapon_Tripmine::DeathNotice( m_TripmineList[0] );
-					}
-
-					CHandle< CBlackMesaBaseDetonator > hTripmine = pTripmine;
-					hTripmine->AddNotifier( this );
-					m_TripmineList.AddToTail( hTripmine );
-				}
+				AddTripmine( pTripmine );
 
 				pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
 			}

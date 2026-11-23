@@ -157,11 +157,8 @@ void CHUDAutoAim::VidInit( void )
 //-----------------------------------------------------------------------------
 bool CHUDAutoAim::ShouldDraw( void )
 {	
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer || !pPlayer->IsPlayer() )
-		return false;
-
-	if ( ToBlackMesaPlayer( pPlayer )->IsWeaponLowered() )
+	C_BlackMesaPlayer *pPlayer = ToBlackMesaPlayer( (C_BaseCombatCharacter *)C_BasePlayer::GetLocalPlayer() );
+	if ( !pPlayer || pPlayer->IsWeaponLowered() )
 		return false;
 
 	if ( gpGlobals->maxClients > 1 )
@@ -171,7 +168,13 @@ bool CHUDAutoAim::ShouldDraw( void )
 	if ( !autoaim_enabled.IsValid() || !autoaim_enabled.GetBool() )
 		return false;
 
-	return ( (hud_draw_fixed_reticle.GetBool() || hud_draw_active_reticle.GetBool()) && CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage() );
+	if ( !hud_draw_active_reticle.GetBool() )
+	{
+		if ( !hud_draw_fixed_reticle.GetBool() )
+			return false;
+	}
+
+	return CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage();
 }
 #line 162
 
@@ -192,7 +195,7 @@ void CHUDAutoAim::OnThink()
 	BaseClass::OnThink();
 
 	// Get the HL2 player
-	C_BaseHLPlayer *pLocalPlayer = (C_BaseHLPlayer *)C_BasePlayer::GetLocalPlayer();
+	C_BlackMesaPlayer *pLocalPlayer = ToBlackMesaPlayer( (C_BaseCombatCharacter *)C_BasePlayer::GetLocalPlayer() );
 	if ( pLocalPlayer == NULL )
 	{
 		// Just turn the autoaim crosshair off.
@@ -205,7 +208,7 @@ void CHUDAutoAim::OnThink()
 	}
 
 	// Get the autoaim target.
-	CBaseEntity *pTarget = pLocalPlayer->m_HL2Local.m_hAutoAimTarget.Get();
+	CBaseEntity *pTarget = pLocalPlayer->m_hAutoAimTarget.Get();
 
 	// Fixed element stuff
 	float flFixedAlphaGoal;
@@ -219,7 +222,7 @@ void CHUDAutoAim::OnThink()
 		flFixedAlphaGoal = hud_reticle_minalpha.GetFloat();
 	}
 
-	if( pLocalPlayer->m_HL2Local.m_bZooming || pLocalPlayer->m_HL2Local.m_bWeaponLowered )
+	if( pLocalPlayer->IsZoomed() || pLocalPlayer->IsWeaponLowered() )
 	{
 		flFixedAlphaGoal = 0.0f;
 	}
@@ -227,46 +230,8 @@ void CHUDAutoAim::OnThink()
 	m_alphaFixed = Approach( flFixedAlphaGoal, m_alphaFixed, (hud_alpha_speed.GetFloat() * gpGlobals->frametime) );
 	
 
-	switch( hud_autoaim_method.GetInt() )
 	{
-	case AUTOAIM_METHOD_RETICLE:
 		{
-			if( pLocalPlayer->m_HL2Local.m_hAutoAimTarget.Get() && pLocalPlayer->m_HL2Local.m_bStickyAutoAim )
-			{
-				if( !pLocalPlayer->IsInAVehicle() )
-				{
-					Vector vecLook;
-					pLocalPlayer->EyeVectors( &vecLook, NULL, NULL );
-
-					Vector vecMove = pLocalPlayer->GetAbsVelocity();
-					float flSpeed = VectorNormalize( vecMove );
-					float flDot = DotProduct( vecLook, vecMove );
-
-					if( flSpeed >= 100 && fabs(flDot) <= 0.707f )
-					{
-						QAngle viewangles;
-						QAngle targetangles;
-						QAngle delta;
-
-						engine->GetViewAngles( viewangles );
-
-						Vector vecDir = pLocalPlayer->m_HL2Local.m_vecAutoAimPoint - pLocalPlayer->EyePosition();
-						VectorNormalize(vecDir);
-						VectorAngles( vecDir, targetangles );
-
-						float magnetism = hud_magnetism.GetFloat();
-
-						delta[0] = ApproachAngle( targetangles[0], viewangles[0], magnetism );
-						delta[1] = ApproachAngle( targetangles[1], viewangles[1], magnetism );
-						delta[2] = targetangles[2];
-
-						//viewangles[PITCH] = clamp( viewangles[ PITCH ], -cl_pitchup.GetFloat(), cl_pitchdown.GetFloat() );
-						engine->SetViewAngles( delta );
-					}
-				}
-			}
-
-#if 0
 			bool doScaling = hud_autoaim_scale_icon.GetBool();
 
 			// These are the X & Y coords of where the crosshair should be. Default to 
@@ -291,7 +256,7 @@ void CHUDAutoAim::OnThink()
 				else
 				{
 					// Put the crosshair exactly where the player is aiming.
-					ScreenTransform( pLocalPlayer->m_HL2Local.m_vecAutoAimPoint, screen );
+					ScreenTransform( pLocalPlayer->m_vecAutoAimPoint, screen );
 				}
 
 				// Set Goal Position and speed.
@@ -373,28 +338,7 @@ void CHUDAutoAim::OnThink()
 			{
 				m_alpha = AUTOAIM_MAX_ALPHA;
 			}
-#endif
 		}
-		break;
-
-	case AUTOAIM_METHOD_DRIFT:
-		{
-			if( pLocalPlayer->m_HL2Local.m_hAutoAimTarget.Get() )
-			{
-				QAngle viewangles;
-
-				engine->GetViewAngles( viewangles );
-				
-				Vector vecDir = pLocalPlayer->m_HL2Local.m_vecAutoAimPoint - pLocalPlayer->EyePosition();
-				VectorNormalize(vecDir);
-
-				VectorAngles( vecDir, viewangles );
-
-				//viewangles[PITCH] = clamp( viewangles[ PITCH ], -cl_pitchup.GetFloat(), cl_pitchdown.GetFloat() );
-				engine->SetViewAngles( viewangles );
-			}
-		}
-		break;
 	}
 }
 
@@ -471,8 +415,8 @@ void CHUDAutoAim::Paint()
 		int r,g,b,a;
 		clr.GetColor( r,g,b,a );
 
-		C_BaseHLPlayer *pLocalPlayer = (C_BaseHLPlayer *)C_BasePlayer::GetLocalPlayer();
-		if( pLocalPlayer && pLocalPlayer->m_HL2Local.m_hAutoAimTarget.Get() )
+		C_BlackMesaPlayer *pLocalPlayer = ToBlackMesaPlayer( (C_BaseCombatCharacter *)C_BasePlayer::GetLocalPlayer() );
+		if( pLocalPlayer && pLocalPlayer->m_hAutoAimTarget.Get() )
 		{
 			r = 250; 
 			g = 138;

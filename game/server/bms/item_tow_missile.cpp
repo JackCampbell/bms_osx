@@ -21,6 +21,26 @@ public:
 	DECLARE_DATADESC();
 
 	virtual void Spawn( void );
+	void OnReloaded( void )
+	{
+		if ( IsOnFire() || IsDissolving() )
+		{
+			UTIL_Remove( GetEffectEntity() );
+		}
+
+		PhysCleanupFrictionSounds( this );
+		VPhysicsDestroyObject();
+		PhysicsRemoveTouchedList( this );
+		PhysicsRemoveGroundList( this );
+		DestroyAllDataObjects();
+		AddEffects( EF_NODRAW );
+		Teleport( &m_vOriginalSpawnOrigin, &m_vOriginalSpawnAngles, NULL );
+
+		SetContextThink( NULL, 0, "PROP_CLEARFLAGS" );
+		SetThink( &CItemTowMissile::TowRespawn );
+		SetNextThink( gpGlobals->curtime + 1.0f );
+	}
+
 	virtual void Touch( CBaseEntity *pOther )
 	{
 		IPhysicsObject *pPhysics = VPhysicsGetObject();
@@ -34,25 +54,9 @@ public:
 
 			for ( int i = 0; i < list.Count(); i++ )
 			{
-				variant_t emptyVariant;
-				if ( list[i]->AcceptInput( "ReloadTOW", this, this, emptyVariant, 0 ) )
+				if ( list[i]->AcceptInput( "ReloadTOW", this, this, variant_t(), 0 ) )
 				{
-					if ( GetFlags() & ( FL_ONFIRE | FL_DISSOLVING ) )
-					{
-						UTIL_Remove( GetEffectEntity() );
-					}
-
-					PhysCleanupFrictionSounds( this );
-					VPhysicsDestroyObject();
-					PhysicsRemoveTouchedList( this );
-					PhysicsRemoveGroundList( this );
-					DestroyAllDataObjects();
-					AddEffects( EF_NODRAW );
-					Teleport( &m_vOriginalSpawnOrigin, &m_vOriginalSpawnAngles, NULL );
-
-					SetContextThink( NULL, 0, "PROP_CLEARFLAGS" );
-					SetThink( &CItemTowMissile::TowRespawn );
-					SetNextThink( gpGlobals->curtime + 1.0f );
+					OnReloaded();
 					return;
 				}
 			}

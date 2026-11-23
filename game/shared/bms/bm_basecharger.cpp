@@ -154,38 +154,38 @@ void CBaseCharger::Use( CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE 
 	if ( m_flNextUse > gpGlobals->curtime )
 		return;
 
-	if ( m_bOn && HasCharge() && ChargeEntity( pActivator ) )
+	if ( !m_bOn || !HasCharge() || !ChargeEntity( pActivator ) )
 	{
-		StartCharging();
-
-		if ( !HasCharge() )
-		{
-			TurnOff();
-
-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-			{
-				variant_t value;
-				value.SetFloat( m_flInitialCharge );
-				g_EventQueue.CancelEventOn( this, "Fill" );
-				g_EventQueue.AddEvent( this, "Fill", value, sk_charger_refill_delay.GetFloat(), this, this );
-			}
-
-			m_OnEmpty.FireOutput( pActivator, this );
-		}
-		else
-		{
-			m_OnUse.FireOutput( pActivator, this );
-		}
-
-		SetThink( &CBaseCharger::StopCharging );
-		SetNextThink( gpGlobals->curtime + 0.102f );
-		m_flNextUse = gpGlobals->curtime + 0.051f;
+		SetImpuseUse();
+		DenySound();
+		m_flNextUse = gpGlobals->curtime + 1.0f;
 		return;
 	}
 
-	SetImpuseUse();
-	DenySound();
-	m_flNextUse = gpGlobals->curtime + 1.0f;
+	StartCharging();
+
+	if ( HasCharge() )
+	{
+		m_OnUse.FireOutput( pActivator, this );
+	}
+	else
+	{
+		TurnOff();
+
+		if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		{
+			variant_t value;
+			value.SetFloat( m_flInitialCharge );
+			g_EventQueue.CancelEventOn( this, "Fill" );
+			g_EventQueue.AddEvent( this, "Fill", value, sk_charger_refill_delay.GetFloat(), this, this );
+		}
+
+		m_OnEmpty.FireOutput( pActivator, this );
+	}
+
+	SetThink( &CBaseCharger::StopCharging );
+	SetNextThink( gpGlobals->curtime + 0.102f );
+	m_flNextUse = gpGlobals->curtime + 0.051f;
 }
 
 void CBaseCharger::TurnOn( void )
@@ -236,21 +236,22 @@ void CBaseCharger::InputFill( inputdata_t &inputdata )
 {
 	IncrementResetCounter();
 
+	float flCur = m_flCharge;
 	float flCharge = inputdata.value.Float();
 	if ( flCharge > 1.0f )
 	{
 		flCharge *= 0.01f;
 	}
 
-	m_flCharge = MAX( clamp( m_flCharge, flCharge, 1.0f ), 0.0f );
+	m_flCharge = MAX( 0.0f, clamp( flCur, flCharge, 1.0f ) );
 
-	if ( m_bOn && !HasCharge() )
-	{
-		TurnOff();
-	}
-	else if ( !m_bOn && HasCharge() )
+	if ( !m_bOn && HasCharge() )
 	{
 		TurnOn();
+	}
+	else if ( m_bOn == true && !HasCharge() )
+	{
+		TurnOff();
 	}
 }
 
@@ -327,27 +328,31 @@ void C_BaseCharger::UpdateClientSideAnimation( void )
 
 	float flCurTime = gpGlobals->curtime;
 	float flDelta = flCurTime - m_flAnimTime;
-	if ( 0.001f < flDelta )
+	if ( flDelta <= 0.001f )
+		return;
+
+	if ( m_flAnimTime == 0.0f )
+		flDelta = 0.0f;
+
+	float flTargetCycle = GetCycleForCharge( m_flCharge );
+	float flCycle = GetCycle();
+	if ( flTargetCycle + 0.001f < GetEmptyChargeCycle() )
 	{
-		if ( m_flAnimTime == 0.0f )
-			flDelta = 0.0f;
-
-		float flTargetCycle = GetCycleForCharge( m_flCharge );
-		float flCycle = GetCycle();
-		if ( GetEmptyChargeCycle() <= flTargetCycle + 0.001f )
-		{
-			flCycle += GetSequenceCycleRate( pStudioHdr, GetSequence() ) * flDelta;
-		}
-		else
-		{
-			float flAnimSpeed = cl_charger_animspeed.GetFloat();
-			flCycle = Approach( flTargetCycle, flCycle, flDelta * m_flChargeRate * flAnimSpeed );
-		}
-
-		m_flAnimTime = flCurTime;
-		SetCycle( flCycle );
-		InvalidatePhysicsRecursive( ANIMATION_CHANGED );
+		float flAnimSpeed = cl_charger_animspeed.GetFloat();
+#ifdef _MSC_VER
+		flCycle = Approach( flTargetCycle, GetCycle(), m_flChargeRate * flAnimSpeed * flDelta );
+#else
+		flCycle = Approach( flTargetCycle, GetCycle(), flDelta * m_flChargeRate * flAnimSpeed );
+#endif
 	}
+	else
+	{
+		flCycle += GetSequenceCycleRate( pStudioHdr, GetSequence() ) * flDelta;
+	}
+
+	m_flAnimTime = flCurTime;
+	SetCycle( flCycle );
+	InvalidatePhysicsRecursive( ANIMATION_CHANGED );
 }
 
 C_BaseCharger::C_BaseCharger()
@@ -363,9 +368,15 @@ C_BaseCharger::C_BaseCharger()
 
 float C_BaseCharger::GetCycleForCharge( float flCharge )
 {
+#ifdef _MSC_VER
+	float flEmptyCycle = GetEmptyChargeCycle();
+	float flFullCycle = GetFullChargeCycle();
+	return RemapValClamped( flCharge, 0.0f, 1.0f, flEmptyCycle, flFullCycle );
+#else
 	float flFullCycle = GetFullChargeCycle();
 	float flEmptyCycle = GetEmptyChargeCycle();
 	return ( flFullCycle - flEmptyCycle ) * clamp( flCharge, 0.0f, 1.0f ) + flEmptyCycle;
+#endif
 }
 
 int C_BaseCharger::ObjectCaps( void )

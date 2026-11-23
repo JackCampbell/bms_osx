@@ -562,8 +562,13 @@ enum RenderTargetSizeMode_t
 	RT_SIZE_FULL_FRAME_BUFFER_ROUNDED_UP=6, // Same size as the frame buffer, rounded up if necessary for systems that can't do non-power of two textures.
 	RT_SIZE_REPLAY_SCREENSHOT = 7,	// Rounded down to power of 2, essentially...
 	RT_SIZE_LITERAL = 8,			// Use the size passed in. Don't clamp it to the frame buffer size. Really.
-	RT_SIZE_LITERAL_PICMIP = 9		// Use the size passed in, don't clamp to the frame buffer size, but do apply picmip restrictions.
-
+	RT_SIZE_LITERAL_PICMIP = 9,		// Use the size passed in, don't clamp to the frame buffer size, but do apply picmip restrictions.
+	RT_SIZE_HALF_FRAME_BUFFER = 10,			// frame_buffer / 2
+	RT_SIZE_EIGHTH_FRAME_BUFFER = 11,		// frame_buffer / 8
+	RT_SIZE_SIXTEENTH_FRAME_BUFFER = 12,	// frame_buffer / 16
+	RT_SIZE_THIRTYSECOND_FRAME_BUFFER = 13,	// frame_buffer / 32
+	RT_SIZE_QUARTER_FRAME_BUFFER = 14		// frame_buffer / 4
+#line 566
 };
 
 typedef void (*MaterialBufferReleaseFunc_t)( );
@@ -1229,10 +1234,8 @@ struct GPU_GBCsmData_t
 // the copy constructor (CShaderAPIEmpty::GetGBufferState) moves both as dwords.
 // 0x80-0x33f is the current deferred light (the client copies its
 // newLightShaderData_t there); gblight uploads 0xa0-0x3df as 52 pixel constants.
-struct GPU_GBufferState_t
+struct GPU_GBufferLight_t
 {
-	VMatrix m_matData0;
-	VMatrix m_matWorldToProjection;			// CNewRenderer::UpdatePerCamera
 	Vector m_vecLightCenter;
 	float m_flLight0;
 	Vector m_vecLightExtents;
@@ -1253,6 +1256,14 @@ struct GPU_GBufferState_t
 	float m_flLightShadowRadius[6];
 	float m_flLightAngularFalloff;
 	float m_flLightNormalBias;
+};
+
+struct GPU_GBufferState_t
+{
+	VMatrix m_matData0;
+	VMatrix m_matWorldToProjection;			// CNewRenderer::UpdatePerCamera
+	GPU_GBufferLight_t m_Light;
+#line 1256
 	float m_flInvViewWidth;
 	float m_flInvViewHeight;
 	float m_flData4;
@@ -1367,7 +1378,7 @@ public:
 
 	virtual void				Flush( bool flushHardware = false ) = 0;
 
-	virtual void				BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin ) = 0;
+	virtual void				BindLocalCubemap( ITexture *pTexture, const Vector &vecOrigin = Vector( -32768.0f, -32768.0f, -32768.0f ) ) = 0;
 
 	// pass in an ITexture (that is build with "rendertarget" "1") or
 	// pass in NULL for the regular backbuffer.

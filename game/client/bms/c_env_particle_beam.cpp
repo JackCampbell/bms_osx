@@ -56,15 +56,14 @@ void C_EnvParticleBeam::NotifyShouldTransmit( ShouldTransmitState_t state )
 {
 	BaseClass::NotifyShouldTransmit( state );
 
-	if ( state == SHOULDTRANSMIT_START )
-	{
-		SetNextClientThink( CLIENT_THINK_ALWAYS );
-		return;
-	}
-
 	if ( state == SHOULDTRANSMIT_END )
 	{
 		StopBeam();
+	}
+
+	if ( state == SHOULDTRANSMIT_START )
+	{
+		SetNextClientThink( CLIENT_THINK_ALWAYS );
 	}
 }
 

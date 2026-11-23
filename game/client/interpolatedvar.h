@@ -466,6 +466,7 @@ public:
 	// Just like the IInterpolatedVar functions, but you can specify an interpolation amount.
 	bool NoteChanged( float changetime, float interpolation_amount, bool bUpdateLastNetworkedValue );
 	int Interpolate( float currentTime, float interpolation_amount );
+	float GetInterpolationAmount() const { return m_InterpolationAmount; }
 
 	void DebugInterpolate( Type *pOut, float currentTime );
 

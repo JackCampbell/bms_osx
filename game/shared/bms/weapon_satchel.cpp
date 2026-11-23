@@ -161,7 +161,7 @@ const char *CWeapon_Satchel::GetViewModel( int viewmodelindex ) const
 
 int CWeapon_Satchel::GetWeaponFlags( void ) const
 {
-	return BaseClass::GetWeaponFlags() | m_bRadio;
+	return BaseClass::GetWeaponFlags() | ( m_bRadio ? ITEM_FLAG_SELECTONEMPTY : 0 );
 }
 
 void CWeapon_Satchel::Precache( void )
@@ -225,22 +225,19 @@ void CWeapon_Satchel::OnRestore( void )
 
 bool CWeapon_Satchel::HasAnyAmmo( void )
 {
-	if ( m_bRadio )
-		return true;
-
-	return BaseClass::HasAnyAmmo();
+	return m_bRadio || BaseClass::HasAnyAmmo();
 }
 
 bool CWeapon_Satchel::Reload( void )
 {
-	bool bReloaded = BaseClass::Reload();
-	if ( bReloaded )
+	if ( BaseClass::Reload() )
 	{
 		SetViewmodelVisible( 0, true );
 		SetViewmodelVisible( 1, m_bRadio );
+		return true;
 	}
 
-	return bReloaded;
+	return false;
 }
 
 void CWeapon_Satchel::PrimaryAttack( void )
@@ -333,19 +330,19 @@ float CWeapon_Satchel::GetNextRadioDeployTime( void ) const
 
 void CWeapon_Satchel::CheckRadioDeploy( void )
 {
-	if ( gpGlobals->curtime < GetNextRadioDeployTime() )
-		return;
+	if ( gpGlobals->curtime >= GetNextRadioDeployTime() )
+	{
+		CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 1 );
+		if ( !pViewModel )
+			return;
 
-	CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 1 );
-	if ( !pViewModel )
-		return;
+		SetViewmodelVisible( 1, true );
+		int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_DRAW );
+		pViewModel->SendViewModelMatchingSequence( iSequence );
 
-	SetViewmodelVisible( 1, true );
-	int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_DRAW );
-	pViewModel->SendViewModelMatchingSequence( iSequence );
-
-	SetNextRadioDeployTime( FLT_MAX );
-	SetNextRadioIdleTime( gpGlobals->curtime + pViewModel->SequenceDuration() );
+		SetNextRadioDeployTime( FLT_MAX );
+		SetNextRadioIdleTime( gpGlobals->curtime + pViewModel->SequenceDuration() );
+	}
 }
 
 float CWeapon_Satchel::GetNextRadioIdleTime( void ) const
@@ -360,23 +357,23 @@ void CWeapon_Satchel::SetNextRadioIdleTime( const float &flTime )
 
 void CWeapon_Satchel::CheckRadioIdleAnim( void )
 {
-	if ( gpGlobals->curtime < GetNextRadioIdleTime() )
-		return;
-
-	CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 1 );
-	if ( !pViewModel )
-		return;
-
-	if ( m_bRadio )
+	if ( GetNextRadioIdleTime() <= gpGlobals->curtime )
 	{
-		int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
-		pViewModel->SendViewModelMatchingSequence( iSequence );
-		SetNextRadioIdleTime( gpGlobals->curtime + pViewModel->SequenceDuration() );
-	}
-	else
-	{
-		SetViewmodelVisible( 1, false );
-		SetNextRadioIdleTime( FLT_MAX );
+		CBlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 1 );
+		if ( !pViewModel )
+			return;
+
+		if ( m_bRadio )
+		{
+			int iSequence = pViewModel->SelectWeightedSequence( ACT_VM_IDLE );
+			pViewModel->SendViewModelMatchingSequence( iSequence );
+			SetNextRadioIdleTime( gpGlobals->curtime + pViewModel->SequenceDuration() );
+		}
+		else
+		{
+			SetViewmodelVisible( 1, false );
+			SetNextRadioIdleTime( FLT_MAX );
+		}
 	}
 }
 
@@ -432,50 +429,57 @@ CWeapon_Satchel::CWeapon_Satchel()
 #ifndef CLIENT_DLL
 void CWeapon_Satchel::AddSatchel( CBlackMesaBaseDetonator *pSatchel )
 {
-	if ( !pSatchel )
-		return;
-
-	int nMaxActive = sk_weapon_satchel_max_active.GetInt();
-	while ( m_SatchelList.Count() >= nMaxActive )
+	if ( pSatchel )
 	{
-		if ( m_SatchelList[0] )
+		int nMaxActive = sk_weapon_satchel_max_active.GetInt();
+		while ( m_SatchelList.Count() >= nMaxActive )
 		{
-			m_SatchelList[0]->Detonate();
+			CBlackMesaBaseDetonator *pOld = m_SatchelList[0];
+			if ( pOld )
+			{
+				pOld->Detonate();
+			}
+
+			RemoveSatchel( m_SatchelList[0] );
 		}
 
-		RemoveSatchel( m_SatchelList[0] );
+		CHandle< CBlackMesaBaseDetonator > hSatchel = pSatchel;
+		hSatchel->AddNotifier( this );
+		m_SatchelList.AddToTail( hSatchel );
 	}
-
-	CHandle< CBlackMesaBaseDetonator > hSatchel = pSatchel;
-	hSatchel->AddNotifier( this );
-	m_SatchelList.AddToTail( hSatchel );
 }
 
 void CWeapon_Satchel::Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 {
-	if ( pEvent && pOperator && pEvent->Event() == EVENT_WEAPON_THROW )
+	if ( pEvent && pOperator )
 	{
-		float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
+		switch ( pEvent->Event() )
+		{
+		case EVENT_WEAPON_THROW:
+			{
+				float flSpeed = sk_detenator_satchel_airspeed.GetFloat();
 
-		QAngle angAim;
-		pOperator->GetAimAngles( angAim );
+				QAngle angAim;
+				pOperator->GetAimAngles( angAim );
 
-		Vector vecForward, vecUp;
-		AngleVectors( angAim, &vecForward, NULL, &vecUp );
+				Vector vecForward, vecUp;
+				AngleVectors( angAim, &vecForward, NULL, &vecUp );
 
-		Vector vecVelocity = vecForward * flSpeed;
-		Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
+				Vector vecVelocity = vecForward * flSpeed;
+				Vector vecAngVelocity( 750, RandomFloat( -750, 750 ), 0 );
 
-		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
+				CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_BM_THROWN, pOperator->GetAbsOrigin(), (int)flSpeed, 0.0625f, pOperator, SOUNDENT_CHANNEL_WEAPON );
 
-		CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
+				CBlackMesaBaseDetonator *pSatchel = CBlackMesaBaseDetonator::Create( DETENATOR_SATCHEL, vecVelocity, vecAngVelocity, pOperator, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_EYES );
 
-		WeaponSound( SINGLE, 0.0f, true );
+				WeaponSound( SINGLE, 0.0f, true );
 
-		AddSatchel( pSatchel );
+				AddSatchel( pSatchel );
 
-		pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
-		return;
+				pOperator->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			}
+			return;
+		}
 	}
 
 	BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );

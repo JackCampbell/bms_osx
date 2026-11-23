@@ -11,6 +11,7 @@
 #include "player.h"
 #else
 #include "newrenderer.h"
+#include "bms_codelights.h"
 #include "debugoverlay_shared.h"
 #endif
 #line 13
@@ -64,30 +65,27 @@ void CItem_SuitCharger::Precache( void )
 
 bool CItem_SuitCharger::ChargeEntity( CBaseEntity *pEntity )
 {
-	if ( !pEntity || !pEntity->IsPlayer() )
-		return false;
-
-	CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pEntity );
-	if ( !pPlayer->IsSuitEquipped() )
-		return false;
-
-	if ( pPlayer->ArmorValue() >= sk_charger_suit_maxarmor.GetInt() )
-		return false;
-
-	float flAmount = m_flChargeRate * 0.5f * sk_charger_suit_rate.GetFloat();
-	ChargeDecrement( flAmount );
-
-	flAmount += m_flPartialCharge;
-	if ( flAmount > 0.9999f )
+	if ( pEntity && pEntity->IsPlayer() )
 	{
-		int nArmor = (int)flAmount;
-		m_flPartialCharge = flAmount - nArmor;
-		pPlayer->IncrementArmorValue( nArmor, sk_charger_suit_maxarmor.GetInt() );
-		return true;
+		CBasePlayer *pPlayer = static_cast< CBasePlayer * >( pEntity );
+		if ( pPlayer->IsSuitEquipped() && pPlayer->ArmorValue() < sk_charger_suit_maxarmor.GetInt() )
+		{
+			float flAmount = m_flChargeRate * 0.5f * sk_charger_suit_rate.GetFloat();
+			ChargeDecrement( flAmount );
+
+			m_flPartialCharge += flAmount;
+			if ( m_flPartialCharge > 0.9999f )
+			{
+				int nArmor = (int)m_flPartialCharge;
+				m_flPartialCharge -= nArmor;
+				pPlayer->IncrementArmorValue( nArmor, sk_charger_suit_maxarmor.GetInt() );
+			}
+
+			return true;
+		}
 	}
 
-	m_flPartialCharge = flAmount;
-	return true;
+	return false;
 }
 
 void CItem_SuitCharger::ChargeSound( void )
@@ -151,24 +149,23 @@ public:
 	virtual float	GetEmptyChargeCycle( void ) { return 0.8333333f; }
 
 private:
-	FORCEINLINE void CreateLight( void );
-	FORCEINLINE void UpdateLightPosition( void );
+	inline void CreateLight( void );
+	inline void UpdateLightPosition( void );
 
 	newCodeLight_Point_t *m_pLight;
 };
 
-FORCEINLINE void C_Item_SuitCharger::CreateLight( void )
+inline void C_Item_SuitCharger::CreateLight( void )
 {
+	if ( !cl_suitcharg_light_on.GetBool() || m_pLight )
+		return;
+
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 	if ( pLight )
 	{
 		pLight->m_bActive = true;
 		pLight->m_nUnknown34[1] = 2;
-		pLight->m_vecOrigin = GetAbsOrigin();
-		for ( int i = 0; i < 6; i++ )
-		{
-			pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-		}
+		CodeLightSetOrigin( pLight, GetAbsOrigin() );
 		pLight->m_vecColor.x = GammaToLinearFullRange( cl_suitcharg_light_col_R.GetFloat() / 255.0f );
 		pLight->m_vecColor.y = GammaToLinearFullRange( cl_suitcharg_light_col_G.GetFloat() / 255.0f );
 		pLight->m_vecColor.z = GammaToLinearFullRange( cl_suitcharg_light_col_B.GetFloat() / 255.0f );
@@ -189,18 +186,18 @@ FORCEINLINE void C_Item_SuitCharger::CreateLight( void )
 	}
 }
 
-FORCEINLINE void C_Item_SuitCharger::UpdateLightPosition( void )
+inline void C_Item_SuitCharger::UpdateLightPosition( void )
 {
+#ifdef _MSC_VER
+	if ( !m_pLight )
+		return;
+#endif
+
 	Vector vecOrigin = vec3_origin;
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
 
-	newCodeLight_Point_t *pLight = m_pLight;
-	pLight->m_vecOrigin = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-	}
+	CodeLightSetOrigin( m_pLight, vecOrigin );
 }
 
 C_Item_SuitCharger::~C_Item_SuitCharger()
@@ -228,35 +225,29 @@ void C_Item_SuitCharger::PostDataUpdate( DataUpdateType_t updateType )
 {
 	BaseClass::PostDataUpdate( updateType );
 
-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
-
+	CreateLight();
+#ifdef _MSC_VER
+	UpdateLightPosition();
+#else
 	if ( m_pLight )
 	{
 		UpdateLightPosition();
 	}
+#endif
 }
 
 void C_Item_SuitCharger::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
+	CreateLight();
 }
 
 void C_Item_SuitCharger::Spawn( void )
 {
 	BaseClass::Spawn();
 
-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
+	CreateLight();
 }
 
 BEGIN_DATADESC( C_Item_SuitCharger )

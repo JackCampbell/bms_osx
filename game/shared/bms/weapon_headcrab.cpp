@@ -48,7 +48,12 @@ public:
 	{
 		WeaponSound( SPECIAL2 );
 		SendWeaponAnim( RandomInt( 0, (int)( 6.0f - clamp( gpGlobals->curtime - m_flPickupTime, 0.0f, 6.0f ) ) ) == 0 ? ACT_VM_HOLSTER : ACT_VM_PRIMARYATTACK );
+#ifdef _MSC_VER
+		SetNextPrimaryAttack( SequenceDuration() + gpGlobals->curtime + 0.15f, false );
+#else
 		SetNextPrimaryAttack( gpGlobals->curtime + 0.15f + SequenceDuration(), false );
+#endif
+#line 52
 	}
 
 #ifndef CLIENT_DLL
@@ -106,6 +111,20 @@ public:
 	}
 
 #ifndef CLIENT_DLL
+#ifdef _MSC_VER
+	void			SpawnHeadcrabGib( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( pPlayer )
+		{
+			Vector vecForward, vecRight, vecUp;
+			pPlayer->GetVectors( &vecForward, &vecRight, &vecUp );
+
+			CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 4500.0f * 0.25f, 15.0f, false );
+		}
+	}
+#endif
+
 	virtual void	Operator_HandleAnimEvent( animevent_t *pEvent, CBaseCombatCharacter *pOperator )
 	{
 		if ( pEvent->Event() == EVENT_WEAPON_THROW )
@@ -125,6 +144,9 @@ public:
 				}
 			}
 
+#ifdef _MSC_VER
+			SpawnHeadcrabGib();
+#else
 			pPlayer = GetBlackMesaPlayer();
 			if ( pPlayer )
 			{
@@ -133,6 +155,7 @@ public:
 
 				CreateRagGib( GetWorldModel(), pPlayer->EyePosition() + ( vecRight * 10.0f + vecUp * -10.0f ), EyeAngles(), vecForward * 4500.0f + vecUp * 1125.0f, 15.0f, false );
 			}
+#endif
 		}
 
 		BaseClass::Operator_HandleAnimEvent( pEvent, pOperator );

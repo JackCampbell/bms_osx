@@ -8,6 +8,7 @@
 #include "bm_basecharger.h"
 #ifdef CLIENT_DLL
 #include "newrenderer.h"
+#include "bms_codelights.h"
 #include "debugoverlay_shared.h"
 #endif
 #line 9
@@ -137,14 +138,17 @@ public:
 	virtual float	GetEmptyChargeCycle( void ) { return 0.71428573f; }
 
 private:
-	FORCEINLINE void CreateLight( void );
-	FORCEINLINE void UpdateLightPosition( void );
+	inline void CreateLight( void );
+	inline void UpdateLightPosition( void );
 
 	newCodeLight_Point_t *m_pLight;
 };
 
-FORCEINLINE void C_Item_HealthCharger::CreateLight( void )
+inline void C_Item_HealthCharger::CreateLight( void )
 {
+	if ( !cl_hpcharg_light_on.GetBool() || m_pLight )
+		return;
+
 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
 	if ( pLight )
 	{
@@ -170,18 +174,18 @@ FORCEINLINE void C_Item_HealthCharger::CreateLight( void )
 	}
 }
 
-FORCEINLINE void C_Item_HealthCharger::UpdateLightPosition( void )
+inline void C_Item_HealthCharger::UpdateLightPosition( void )
 {
+#ifdef _MSC_VER
+	if ( !m_pLight )
+		return;
+#endif
+
 	Vector vecOrigin = vec3_origin;
 	QAngle angles;
 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
 
-	newCodeLight_Point_t *pLight = m_pLight;
-	pLight->m_vecOrigin = vecOrigin;
-	for ( int i = 0; i < 6; i++ )
-	{
-		pLight->m_Faces[i].m_vecOrigin = pLight->m_vecOrigin;
-	}
+	CodeLightSetOrigin( m_pLight, vecOrigin );
 }
 
 C_Item_HealthCharger::~C_Item_HealthCharger()
@@ -209,35 +213,29 @@ void C_Item_HealthCharger::PostDataUpdate( DataUpdateType_t updateType )
 {
 	BaseClass::PostDataUpdate( updateType );
 
-	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
-
+	CreateLight();
+#ifdef _MSC_VER
+	UpdateLightPosition();
+#else
 	if ( m_pLight )
 	{
 		UpdateLightPosition();
 	}
+#endif
 }
 
 void C_Item_HealthCharger::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
-	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
+	CreateLight();
 }
 
 void C_Item_HealthCharger::Spawn( void )
 {
 	BaseClass::Spawn();
 
-	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
-	{
-		CreateLight();
-	}
+	CreateLight();
 }
 
 BEGIN_DATADESC( C_Item_HealthCharger )

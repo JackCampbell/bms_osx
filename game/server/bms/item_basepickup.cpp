@@ -77,14 +77,17 @@ void CBasePickup::Spawn( void )
 	else
 	{
 		IPhysicsObject *pPhysics = VPhysicsInitNormal( SOLID_VPHYSICS, GetSolidFlags(), HasSpawnFlags( SF_PICKUP_START_ASLEEP ) );
-		if ( !pPhysics )
+		if ( pPhysics )
+		{
+			if ( HasSpawnFlags( SF_PICKUP_MOTION_DISABLED ) )
+			{
+				pPhysics->EnableMotion( false );
+			}
+		}
+		else
 		{
 			SetSolid( SOLID_BBOX );
 			SetMoveType( MOVETYPE_FLYGRAVITY );
-		}
-		else if ( HasSpawnFlags( SF_PICKUP_MOTION_DISABLED ) )
-		{
-			pPhysics->EnableMotion( false );
 		}
 
 		m_takedamage = DAMAGE_EVENTS_ONLY;

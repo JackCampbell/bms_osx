@@ -210,7 +210,7 @@ bool CFilterMultiple::PassesDamageFilterImpl(const CTakeDamageInfo &info)
 				CBaseFilter* pFilter = (CBaseFilter *)(m_hFilter[i].Get());
 				if ( pFilter == this )
 				{
-					ConMsg( "Invalid recursive call from \"%s\" named \"%s\" to itself, ignoring...\n", GetClassname(), STRING( GetEntityName() ) );
+					ConMsg( "Invalid recursive call from \"%s\" named \"%s\" to itself, ignoring...\n", GetClassname(), GetEntityName() );
 				}
 				else if (!pFilter->PassesDamageFilter(info))
 #line 212
@@ -405,7 +405,7 @@ protected:
 
 	bool PassesDamageFilterImpl(const CTakeDamageInfo &info)
 	{
-	 	return info.GetDamageType() == m_iDamageType;
+	 	return ( info.GetDamageType() & m_iDamageType ) != 0;
 	}
 
 	int m_iDamageType;

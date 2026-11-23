@@ -270,3 +270,6 @@
 # nihishield: retail defines SHADER_FALLBACK before SHADER_INIT_PARAMS (7-byte return-0 first, then the empty 5-byte init); r3b labelled them by our old order
 0xcd370 _ZNK10nihishield7CShader17GetFallbackShaderEPP12IMaterialVar	# was _ZN10nihishield7CShader18OnInitShaderParamsEPP12IMaterialVarPKc
 0xcd380 _ZN10nihishield7CShader18OnInitShaderParamsEPP12IMaterialVarPKc	# was _ZNK10nihishield7CShader17GetFallbackShaderEPP12IMaterialVar
+# sprite_dx9: CS:GO SetSpriteCommonShadowState(unsigned int, IMaterialVar**) (929 B) and restored out-of-line SetSpriteCommonDynamicState(unsigned int) (821 B)
+0xef6b0 _ZN10Sprite_DX97CShader26SetSpriteCommonShadowStateEjPP12IMaterialVar	# was _ZN10Sprite_DX97CShader26SetSpriteCommonShadowStateEj
+0xefa60 _ZN10Sprite_DX97CShader27SetSpriteCommonDynamicStateEj

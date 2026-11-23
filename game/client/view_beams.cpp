@@ -1733,22 +1733,30 @@ void CViewRenderBeams::DrawBeamFollow( const model_t* pSprite, Beam_t *pbeam,
 	}
 	if (!pnew && div != 0)
 	{
-		VectorCopy( pbeam->attachment[0], delta );
-		debugoverlay->ScreenPosition( pbeam->attachment[0], screenLast );
-		debugoverlay->ScreenPosition( particles->org, screen );
+		if ( debugoverlay )
+		{
+			VectorCopy( pbeam->attachment[0], delta );
+			debugoverlay->ScreenPosition( pbeam->attachment[0], screenLast );
+			debugoverlay->ScreenPosition( particles->org, screen );
+		}
 	}
 	else if (particles && particles->next)
 	{
-		VectorCopy( particles->org, delta );
-		debugoverlay->ScreenPosition( particles->org, screenLast );
-		debugoverlay->ScreenPosition( particles->next->org, screen );
+		if ( debugoverlay )
+		{
+			VectorCopy( particles->org, delta );
+			debugoverlay->ScreenPosition( particles->org, screenLast );
+			debugoverlay->ScreenPosition( particles->next->org, screen );
+		}
 		particles = particles->next;
 	}
+#line 1749
 	else
 	{
 		return;
 	}
 
+#if 0
 	// Draw it
 	::DrawBeamFollow( pSprite, pbeam->trail, frame, rendermode, delta, screen, screenLast, 
 		pbeam->die, pbeam->attachment[0], pbeam->flags, pbeam->width, 
@@ -1761,6 +1769,7 @@ void CViewRenderBeams::DrawBeamFollow( const model_t* pSprite, Beam_t *pbeam,
 		VectorMA( particles->org, frametime, particles->vel, particles->org );
 		particles = particles->next;
 	}
+#endif
 }
 
 //------------------------------------------------------------------------------
@@ -1960,6 +1969,10 @@ void CViewRenderBeams::DrawBeam( Beam_t *pbeam )
 
 	int frame = ( ( int )( pbeam->frame + gpGlobals->curtime * pbeam->frameRate) % pbeam->frameCount );
 	int rendermode = ( pbeam->flags & FBEAM_SOLID ) ? kRenderNormal : kRenderTransAdd;
+
+	if ( rendermode == kRenderNormal || CurrentViewID() == VIEW_SHADOW_DEPTH_TEXTURE || CurrentViewID() == VIEW_GBUFFER || CurrentViewID() == VIEW_SSAO )
+		return;
+#line 1963
 
 	// set color
 	float srcColor[3];

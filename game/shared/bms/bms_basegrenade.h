@@ -12,6 +12,21 @@
 
 #include "bms_basedetenator.h"
 
+// Hits only entities that the grenade's own collision group skips, and never other grenades or projectiles.
+class CTraceFilterCollisionGrenades : public CTraceFilterEntitiesOnly
+{
+public:
+	DECLARE_CLASS_NOBASE( CTraceFilterCollisionGrenades );
+
+	CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 );
+
+	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask );
+
+protected:
+	const IHandleEntity *m_pPassEnt;
+	const IHandleEntity *m_pPassEnt2;
+};
+
 #ifdef CLIENT_DLL
 
 #define CBlackMesaBaseGrenade C_BlackMesaBaseGrenade
@@ -35,21 +50,6 @@ protected:
 };
 
 #else
-
-// Hits only entities that the grenade's own collision group skips, and never other grenades or projectiles.
-class CTraceFilterCollisionGrenades : public CTraceFilterEntitiesOnly
-{
-public:
-	DECLARE_CLASS_NOBASE( CTraceFilterCollisionGrenades );
-
-	CTraceFilterCollisionGrenades( const IHandleEntity *passentity, const IHandleEntity *passentity2 );
-
-	virtual bool ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask );
-
-protected:
-	const IHandleEntity *m_pPassEnt;
-	const IHandleEntity *m_pPassEnt2;
-};
 
 class CBlackMesaBaseGrenade : public CBlackMesaBaseDetonator
 {

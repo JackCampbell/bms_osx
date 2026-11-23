@@ -155,13 +155,15 @@ void CBaseHudWeaponSelection::ProcessInput()
 	if ( !pPlayer )
 		return;
 
+	int iFastSwitch = hud_fastswitch.GetInt();
+
 	// Check to see if the player is in VGUI mode...
 	if ( pPlayer->IsInVGuiInputMode() && !pPlayer->IsInViewModelVGuiInputMode() )
 	{
 		// If so, close weapon selection when they press fire
 		if ( gHUD.m_iKeyBits & IN_ATTACK )
 		{
-			if ( HUDTYPE_PLUS != hud_fastswitch.GetInt() )
+			if ( HUDTYPE_PLUS != iFastSwitch )
 			{
 				// Swallow the button
 				gHUD.m_iKeyBits &= ~IN_ATTACK;
@@ -179,7 +181,10 @@ void CBaseHudWeaponSelection::ProcessInput()
 		if ( IsWeaponSelectable() )
 		{
 #ifndef TF_CLIENT_DLL
-			if ( HUDTYPE_PLUS != hud_fastswitch.GetInt() )
+			if ( HUDTYPE_PLUS == iFastSwitch && (gpGlobals->curtime - m_flSelectionTime) > 0.9f )
+			{
+			}
+			else
 #endif
 			{
 				// Swallow the button
@@ -438,8 +443,9 @@ void CBaseHudWeaponSelection::UserCmd_NextWeapon(void)
 	if ( !BaseClass::ShouldDraw() )
 		return;
 
+	int iFastSwitch = hud_fastswitch.GetInt();
 	CycleToNextWeapon();
-	if( hud_fastswitch.GetInt() > 0 )
+	if( iFastSwitch == HUDTYPE_FASTSWITCH )
 	{
 		SelectWeapon();
 	}
@@ -455,9 +461,10 @@ void CBaseHudWeaponSelection::UserCmd_PrevWeapon(void)
 	if ( !BaseClass::ShouldDraw() )
 		return;
 
+	int iFastSwitch = hud_fastswitch.GetInt();
 	CycleToPrevWeapon();
 
-	if( hud_fastswitch.GetInt() > 0 )
+	if( iFastSwitch == HUDTYPE_FASTSWITCH )
 	{
 		SelectWeapon();
 	}

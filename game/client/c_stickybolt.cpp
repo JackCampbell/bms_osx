@@ -191,7 +191,7 @@ void CreateCrossbowBolt( const Vector &vecOrigin, const Vector &vecDirection )
 	VectorAngles( vecDirection, vAngles );
 
 	float flLifetime = sk_detenator_bolt_client_lifetime.GetFloat();
-	tempents->SpawnTempModel( pModel, vecOrigin - vecDirection, vAngles, Vector(0, 0, 0 ), flLifetime, FTENT_NONE );
+	tempents->SpawnTempModel( pModel, vecOrigin - ( vecDirection * 1.0f ), vAngles, Vector(0, 0, 0 ), flLifetime, FTENT_NONE );
 }
 
 void StickRagdollNow( const Vector &vecOrigin, const Vector &vecDirection )
@@ -225,18 +225,21 @@ void BoltDynamicImpactCallback( const CEffectData &data )
 
 	int iHitBox = data.m_nHitBox;
 	C_BaseEntity *pEnt = ClientEntityList().GetBaseEntity( data.m_nMaterial );
-	if ( !pEnt || !pEnt->GetBaseAnimating() )
-		return;
-
-	C_Grenade_Bolt *pBolt = new C_Grenade_Bolt;
-	if ( !pBolt->InitializeAsClientEntity( CROSSBOW_BOLT_MODEL, RENDER_GROUP_OPAQUE_ENTITY ) )
+	if ( pEnt && pEnt->GetBaseAnimating() )
 	{
-		ClientEntityList().AddToDeleteList( pBolt );
-		return;
-	}
+		C_Grenade_Bolt *pBolt = new C_Grenade_Bolt;
+		if ( pBolt )
+		{
+			if ( !pBolt->InitializeAsClientEntity( CROSSBOW_BOLT_MODEL, RENDER_GROUP_OPAQUE_ENTITY ) )
+			{
+				ClientEntityList().AddToDeleteList( pBolt );
+				return;
+			}
 
-	pBolt->AddEffects( EF_NODRAW );
-	pBolt->AttachEntityToBone( pEnt->GetBaseAnimating(), iHitBox, data.m_vOrigin, data.m_vAngles );
+			pBolt->AddEffects( EF_NODRAW );
+			pBolt->AttachEntityToBone( pEnt->GetBaseAnimating(), iHitBox, data.m_vOrigin, data.m_vAngles );
+		}
+	}
 }
 
 //-----------------------------------------------------------------------------

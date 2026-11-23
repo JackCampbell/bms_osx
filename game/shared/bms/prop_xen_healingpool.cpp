@@ -116,7 +116,7 @@ LINK_ENTITY_TO_CLASS( env_xen_healshower, CPropXenHealShower );
 
 void CPropXenHealShower::Precache( void )
 {
-	BaseClass::Precache();
+	BaseClass::Spawn();
 }
 
 void CPropXenHealShower::Spawn( void )
@@ -132,10 +132,8 @@ void CPropXenHealShower::StartTouch( CBaseEntity *pOther )
 	if ( pOther->IsPlayer() )
 	{
 		BaseClass::StartTouch( pOther );
-		return;
 	}
-
-	if ( FClassnameIs( pOther, "npc_xort" ) )
+	else if ( FClassnameIs( pOther, "npc_xort" ) )
 	{
 		inputdata_t inputdata;
 		static_cast< CNPC_Xort * >( pOther )->InputEnableHealing( inputdata );
@@ -150,10 +148,8 @@ void CPropXenHealShower::Touch( CBaseEntity *pOther )
 	if ( pOther->IsPlayer() )
 	{
 		BaseClass::StartTouch( pOther );
-		return;
 	}
-
-	if ( FClassnameIs( pOther, "npc_xort" ) )
+	else if ( FClassnameIs( pOther, "npc_xort" ) )
 	{
 		pOther->m_iHealth = pOther->m_iHealth + m_fHealRate * gpGlobals->frametime;
 	}
@@ -167,10 +163,8 @@ void CPropXenHealShower::EndTouch( CBaseEntity *pOther )
 	if ( pOther->IsPlayer() )
 	{
 		BaseClass::StartTouch( pOther );
-		return;
 	}
-
-	if ( FClassnameIs( pOther, "npc_xort" ) )
+	else if ( FClassnameIs( pOther, "npc_xort" ) )
 	{
 		inputdata_t inputdata;
 		static_cast< CNPC_Xort * >( pOther )->InputDisableHealing( inputdata );
@@ -395,7 +389,15 @@ void C_PropXenHealPool::ClientThink( void )
 
 	Vector vecPlayer = pPlayer->GetAbsOrigin();
 	float flDist = ( vecPlayer - GetAbsOrigin() ).Length();
-	float flWeight = Clamp( ( flDist - 10.0f ) / 90.0f, 0.0f, 1.0f );
+#ifdef _MSC_VER
+	float flWeight = ( flDist - 10.0f ) / 90.0f;
+	if ( flWeight < 0.0f )
+		flWeight = 0.0f;
+	else if ( flWeight > 1.0f )
+		flWeight = 1.0f;
+#else
+	float flWeight = Min( Max( ( flDist - 10.0f ) / 90.0f, 0.0f ), 1.0f );
+#endif
 	g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, 1.0f - flWeight );
 
 	BaseClass::ClientThink();

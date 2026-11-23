@@ -150,15 +150,15 @@ void CWeapon_Gluon::PrimaryAttack( void )
 		break;
 
 	case GLUON_FIRE_CHARGING:
-		if ( FireGluonBeam() )
+		if ( !FireGluonBeam() )
+		{
+			CancelPrimaryAttack();
+		}
+		else
 		{
 #ifndef CLIENT_DLL
 			pPlayer->OnMyWeaponFired( this );
 #endif
-		}
-		else
-		{
-			CancelPrimaryAttack();
 		}
 		TakeGluonAmmo();
 		break;
@@ -261,6 +261,7 @@ void CWeapon_Gluon::WeaponPerformGluonTrace( CBlackMesaPlayer *pPlayer, trace_t 
 	WeaponPerformGluonTrace_DLL( vecForward, vecRight, vecUp );
 
 	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
+	vecSpread *= 0.5f;
 
 	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
 	UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT, &filter, &tr );

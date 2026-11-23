@@ -58,6 +58,7 @@ public:
 		m_bInReload = false;
 	}
 
+#ifdef CLIENT_DLL
 	virtual bool	Reload( void )
 	{
 		if ( m_iClip1 >= GetMaxClip1() )
@@ -67,16 +68,39 @@ public:
 		if ( !pPlayer )
 			return false;
 
-		if ( !pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+		{
+			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+			m_iClip1 += 1;
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			return true;
+		}
+
+		return false;
+	}
+#else
+	virtual bool	Reload( void )
+	{
+		if ( m_iClip1 >= GetMaxClip1() )
 			return false;
 
-		pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
-		SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
-		int iClip = m_iClip1 + 1;
-		m_iClip1.GetForModify() = iClip;
-		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
-		return true;
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return false;
+
+		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
+		{
+			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
+			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
+			m_iClip1 += 1;
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+			return true;
+		}
+
+		return false;
 	}
+#endif
 
 #ifdef CLIENT_DLL
 	virtual void	DrawCrosshair( void )
@@ -87,23 +111,58 @@ public:
 
 		WeaponAttackMode_t mode = GetCurrentAttackMode();
 		const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+		float flSpreadX = vecSpread.x;
+		int iSpreadX = std::floor( RAD2DEG( ::asin( (double)flSpreadX ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+		float flSpreadY = vecSpread.y;
+		int iSpreadY = std::floor( RAD2DEG( ::asin( (double)flSpreadY ) ) * ScreenWidth() / pPlayer->GetDefaultFOV() + 0.5f );
+		int iRadius = MIN( iSpreadX, iSpreadY );
+		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 32 );
+#else
 		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 32 );
+#endif
 	}
 #endif
 
-	virtual void	PrimaryAttack( void )
+	void			Attack( WeaponAttackMode_t mode )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+#ifdef CLIENT_DLL
+		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
 		if ( pPlayer )
 		{
-			int nShells = MIN( m_iClip1, 1 );
+			FireBulletsInfo_t info;
+			int nShells = MIN( m_iClip1, bSecondary ? 2 : 1 );
 
 			Vector vecSrc = pPlayer->Weapon_ShootPosition();
 			QAngle angAim;
 			pPlayer->GetAimAngles( angAim );
-			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_PRIMARY, CBaseEntity::GetPredictionRandomSeed( true ) );
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
+
+			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
+
+			m_iClip1 -= nShells;
+			if ( m_iClip1 > 0 )
+				m_nButtons |= IN_WEAPON1;
+
+			AddViewKick( mode, 1.0f );
+		}
+
+		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
+		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
+#else
+		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
+		if ( pPlayer )
+		{
+			FireBulletsInfo_t info;
+			int nShells = MIN( m_iClip1, bSecondary ? 2 : 1 );
+
+			Vector vecSrc = pPlayer->Weapon_ShootPosition();
+			QAngle angAim;
+			pPlayer->GetAimAngles( angAim );
+			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
 
 #ifndef CLIENT_DLL
 			if ( GetOwner() )
@@ -116,47 +175,25 @@ public:
 			if ( m_iClip1 > 0 )
 				m_nButtons |= IN_WEAPON1;
 
-			AddViewKick( WEAPON_ATTACK_PRIMARY, 1.0f );
+			AddViewKick( mode, 1.0f );
 #ifndef CLIENT_DLL
 			pPlayer->OnMyWeaponFired( this );
 #endif
 		}
 
-		WeaponSound( SINGLE );
-		SendWeaponAnimResetAttack( ACT_VM_PRIMARYATTACK, 0.0f );
+		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
+		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
+#endif
+	}
+
+	virtual void	PrimaryAttack( void )
+	{
+		Attack( WEAPON_ATTACK_PRIMARY );
 	}
 
 	virtual void	SecondaryAttack( void )
 	{
-		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-		if ( pPlayer )
-		{
-			int nShells = MIN( m_iClip1, 2 );
-
-			Vector vecSrc = pPlayer->Weapon_ShootPosition();
-			QAngle angAim;
-			pPlayer->GetAimAngles( angAim );
-			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), WEAPON_ATTACK_SECONDARY, CBaseEntity::GetPredictionRandomSeed( true ) );
-
-#ifndef CLIENT_DLL
-			if ( GetOwner() )
-				CSoundEnt::InsertSound( SOUND_COMBAT, GetOwner()->GetAbsOrigin(), 512, 0.1f, GetOwner() );
-#endif
-
-			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
-
-			m_iClip1 -= nShells;
-			if ( m_iClip1 > 0 )
-				m_nButtons |= IN_WEAPON1;
-
-			AddViewKick( WEAPON_ATTACK_SECONDARY, 1.0f );
-#ifndef CLIENT_DLL
-			pPlayer->OnMyWeaponFired( this );
-#endif
-		}
-
-		WeaponSound( WPN_DOUBLE );
-		SendWeaponAnimResetAttack( ACT_VM_SECONDARYATTACK, 0.0f );
+		Attack( WEAPON_ATTACK_SECONDARY );
 	}
 
 	void			StartReload( void )
@@ -182,82 +219,171 @@ public:
 		m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
 	}
 
+	void
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	__declspec(noinline)
+#endif
+	Pump( void )
+	{
+		SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
+		m_nButtons &= ~IN_WEAPON1;
+	}
+
+#ifdef CLIENT_DLL
 	virtual void	ItemPostFrame( void )
 	{
 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
 		if ( !pPlayer )
 			return;
 
-		if ( !m_bInReload )
+		if ( m_bInReload )
 		{
-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
-				return;
-
-			if ( pPlayer->m_nButtons )
-				ResetFidgetTime();
-
-			if ( m_nButtons & IN_WEAPON1 )
+			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+			if ( nAttack && m_iClip1 != 0 )
 			{
-				SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
-				m_nButtons &= ~IN_WEAPON1;
+				m_nButtons |= nAttack;
+				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+				{
+					SetNextPrimaryAttack( gpGlobals->curtime, false );
+					m_bInReload = false;
+					return;
+				}
+				FinishReload();
 				return;
 			}
+		}
 
-			m_nButtons |= pPlayer->m_nButtons;
+		if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+			return;
 
-			if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 <= 0 )
+		if ( m_bInReload )
+		{
+			if ( !Reload() )
 			{
-				StartReload();
-				return;
+				FinishReload();
 			}
-
-			if ( !( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
-			{
-				WeaponIdle();
-				return;
-			}
-
-			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
-			if ( m_nButtons & IN_ATTACK2 )
-				pfnAttack = ( m_iClip1 != 1 ) ? &CWeapon_Shotgun::SecondaryAttack : &CWeapon_Shotgun::PrimaryAttack;
-
-			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
-
-			if ( m_iClip1 <= 0 )
-			{
-				StartReload();
-				return;
-			}
-
-			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
-				( this->*pfnAttack )();
-			else
-				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
 			return;
 		}
 
-		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
-		if ( nAttack && m_iClip1 != 0 )
+		if ( pPlayer->m_nButtons )
+			ResetFidgetTime();
+
+		if ( m_nButtons & IN_WEAPON1 )
 		{
-			m_nButtons |= nAttack;
-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+			Pump();
+			return;
+		}
+
+		m_nButtons |= pPlayer->m_nButtons;
+
+		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
+		{
+			StartReload();
+			return;
+		}
+
+		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+		{
+			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
+				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
+
+			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+
+			if ( m_iClip1 < 1 )
 			{
-				SetNextPrimaryAttack( gpGlobals->curtime, false );
-				m_bInReload = false;
+				StartReload();
 				return;
 			}
+
+			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+			else
+				( this->*pfnAttack )();
 		}
 		else
 		{
-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
-				return;
+			WeaponIdle();
+		}
+	}
+#else
+	virtual void	ItemPostFrame( void )
+	{
+		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+		if ( !pPlayer )
+			return;
 
-			if ( Reload() )
+		if ( m_bInReload )
+		{
+			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+			if ( nAttack && m_iClip1 != 0 )
+			{
+				m_nButtons |= nAttack;
+				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+				{
+					SetNextPrimaryAttack( gpGlobals->curtime, false );
+					m_bInReload = false;
+					return;
+				}
+				FinishReload();
 				return;
+			}
 		}
 
-		FinishReload();
+		if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+			return;
+
+		if ( m_bInReload )
+		{
+			if ( !Reload() )
+			{
+				FinishReload();
+			}
+			return;
+		}
+
+		if ( pPlayer->m_nButtons )
+			ResetFidgetTime();
+
+		if ( m_nButtons & IN_WEAPON1 )
+		{
+			Pump();
+			return;
+		}
+
+		m_nButtons |= pPlayer->m_nButtons;
+
+		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
+		{
+			StartReload();
+			return;
+		}
+
+		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
+		{
+			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
+			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
+				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
+
+			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+
+			if ( m_iClip1 < 1 )
+			{
+				StartReload();
+				return;
+			}
+
+			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+			else
+				( this->*pfnAttack )();
+		}
+		else
+		{
+			WeaponIdle();
+		}
 	}
+#endif
 
 #ifndef CLIENT_DLL
 	virtual void	PrimaryAttackNPC( void )
@@ -279,8 +405,7 @@ public:
 
 		CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_CONTEXT_GUNFIRE, pNPC->GetAbsOrigin(), SOUNDENT_VOLUME_MACHINEGUN, 0.2f, pNPC, SOUNDENT_CHANNEL_WEAPON, pNPC->GetEnemy() );
 
-		int iClip = m_iClip1 - 1;
-		m_iClip1.GetForModify() = iClip;
+		m_iClip1 -= 1;
 	}
 #endif
 
