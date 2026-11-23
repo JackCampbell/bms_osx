@@ -3733,7 +3733,14 @@ CRendering3dView::CRendering3dView(CViewRender *pMainView) :
 	m_DrawFlags( 0 ),
 	m_ClearFlags( 0 )
 {
+#ifdef _MSC_VER
+	( (int *)m_bUnknownFlags )[0] = 0;
+	( (int *)m_bUnknownFlags )[1] = 0;
+	( (int *)m_bUnknownFlags )[2] = 0;
+	( (int *)m_bUnknownFlags )[3] = 0;
+#else
 	V_memset( m_bUnknownFlags, 0, sizeof( m_bUnknownFlags ) );
+#endif
 }
 
 
