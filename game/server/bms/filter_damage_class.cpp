@@ -23,16 +23,14 @@ public:
 
 	bool PassesDamageFilterImpl( const CTakeDamageInfo &info )
 	{
-		if ( m_iszClass == NULL_STRING )
-			return false;
+		if ( m_iszClass != NULL_STRING )
+		{
+			if ( info.GetAttacker() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_ATTACKER ) && info.GetAttacker()->ClassMatches( STRING( m_iszClass ) ) )
+				return true;
 
-		CBaseEntity *pAttacker = info.GetAttacker();
-		if ( pAttacker && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_ATTACKER ) && pAttacker->ClassMatches( m_iszClass ) )
-			return true;
-
-		CBaseEntity *pInflictor = info.GetInflictor();
-		if ( pInflictor && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_INFLICTOR ) && pInflictor->ClassMatches( m_iszClass ) )
-			return true;
+			if ( info.GetInflictor() && HasSpawnFlags( SF_FILTER_DAMAGE_CLASS_INFLICTOR ) && info.GetInflictor()->ClassMatches( STRING( m_iszClass ) ) )
+				return true;
+		}
 
 		return false;
 	}

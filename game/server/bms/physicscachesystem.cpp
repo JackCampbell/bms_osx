@@ -50,18 +50,25 @@ bool CPhysicsCacheSystem::MatchesCriteria( CBaseEntity *pEntity )
 
 CBaseEntity *CPhysicsCacheSystem::FindTargetsInRadiusSqr( CBaseEntity *pStartEntity, const Vector &vecOrigin, float flRadiusSqr )
 {
-	if ( m_Entities.Count() == 0 )
-		return NULL;
-
-	int i = pStartEntity ? m_Entities.Next( m_Entities.Find( pStartEntity ) ) : m_Entities.Head();
-	for ( ; i != m_Entities.InvalidIndex(); i = m_Entities.Next( i ) )
+	if ( m_Entities.Count() != 0 )
 	{
-		CBaseEntity *pEntity = m_Entities[i];
-		if ( !pEntity )
-			continue;
+		int i;
+		if ( pStartEntity )
+		{
+			i = m_Entities.Next( m_Entities.Find( pStartEntity ) );
+			if ( i == m_Entities.InvalidIndex() )
+				return NULL;
+		}
+		else
+		{
+			i = m_Entities.Head();
+		}
 
-		if ( pEntity->GetAbsOrigin().DistToSqr( vecOrigin ) < flRadiusSqr )
-			return m_Entities[i];
+		for ( ; i != m_Entities.InvalidIndex(); i = m_Entities.Next( i ) )
+		{
+			if ( m_Entities[i] && m_Entities[i]->GetAbsOrigin().DistToSqr( vecOrigin ) < flRadiusSqr )
+				return m_Entities[i];
+		}
 	}
 
 	return NULL;
