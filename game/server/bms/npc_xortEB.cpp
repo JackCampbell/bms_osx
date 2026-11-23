@@ -244,7 +244,11 @@ public:
 	bool	TestSideStepDodge( Vector vecStart, Vector vecEnd );
 	int		UpdateEnemyGunDirectionAvoidance( bool bGesture, int nTime, int nChance );
 	CAI_Hint *FindFearNode( float flRadius );
+#ifdef _MSC_VER
+	__declspec(noinline) CAI_Hint *FindFearNodeInline( float flRadius );
+#else
 	FORCEINLINE CAI_Hint *FindFearNodeInline( float flRadius );
+#endif
 	CAI_Hint *FindHealNode( float flRadius );
 	void	ZapBeam( void );
 	void	DispelAttack( void );
@@ -718,17 +722,22 @@ Class_T	CNPC_XortEB::Classify( void )
 
 float CNPC_XortEB::MaxYawSpeed( void )
 {
+	float flSpeed;
 	switch ( GetActivity() )
 	{
 	case ACT_IDLE:
-		return 45;
 	case ACT_WALK:
-		return 45;
+		flSpeed = 45;
+		break;
 	case ACT_RUN:
-		return 60;
+		flSpeed = 60;
+		break;
 	default:
-		return 90;
+		flSpeed = 90;
+		break;
 	}
+
+	return flSpeed;
 }
 
 int CNPC_XortEB::MeleeAttack1Conditions( float flDot, float flDist )
@@ -1045,6 +1054,15 @@ bool CNPC_XortEB::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEnti
 
 void CNPC_XortEB::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( !m_bCanFindFearNodes )
+	{
+		m_bHasFearNodes = false;
+		return;
+	}
+
+	m_bHasFearNodes = ( FindFearNodeInline( XORT_NODE_SEARCH_RADIUS ) != NULL );
+#else
 	if ( m_bCanFindFearNodes )
 	{
 		m_bHasFearNodes = ( FindFearNodeInline( XORT_NODE_SEARCH_RADIUS ) != NULL );
@@ -1053,6 +1071,7 @@ void CNPC_XortEB::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 	{
 		m_bHasFearNodes = false;
 	}
+#endif
 }
 
 void CNPC_XortEB::AddFearPoints( int nPoints )
@@ -1863,7 +1882,10 @@ CAI_Hint *CNPC_XortEB::FindFearNode( float flRadius )
 	return CAI_HintManager::FindHintRandom( this, GetAbsOrigin(), hintCriteria );
 }
 
-FORCEINLINE CAI_Hint *CNPC_XortEB::FindFearNodeInline( float flRadius )
+#ifndef _MSC_VER
+FORCEINLINE
+#endif
+CAI_Hint *CNPC_XortEB::FindFearNodeInline( float flRadius )
 {
 	CHintCriteria hintCriteria;
 	hintCriteria.SetHintType( HINT_XORT_FEAR_NODE );

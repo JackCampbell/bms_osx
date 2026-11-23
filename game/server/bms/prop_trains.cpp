@@ -172,10 +172,15 @@ public:
 
 			m_bEmergencyStopActive = false;
 
-			if ( m_hTrain->m_pDriver->GetGroundEntity() == m_hTrain || m_hTrain->m_pDriver->GetGroundEntity() == this )
+			CBaseEntity *pDriver = m_hTrain->m_pDriver;
+			if ( pDriver->GetGroundEntity() == m_hTrain )
 				return;
 
-			if ( ( m_hTrain->m_pDriver->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= 128.0f * 128.0f )
+			if ( m_hTrain->m_pDriver->GetGroundEntity() == this )
+				return;
+
+			const Vector &vecDriverPos = m_hTrain->m_pDriver->GetAbsOrigin();
+			if ( vecDriverPos.DistToSqr( GetAbsOrigin() ) <= 128.0f * 128.0f )
 				return;
 
 			if ( m_hTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
@@ -183,15 +188,15 @@ public:
 				DispatchParticleEffect( "TramSparks", PATTACH_ABSORIGIN, this );
 				m_hTrain->EmitSound( "OarTram.EmergencyStop" );
 				m_hTrain->AcceptInput( "SetEmergencyStop", this, this, variant_t(), 0 );
-				m_bEmergencyStopActive = true;
 			}
 			else
 			{
 				variant_t value;
 				value.SetFloat( 0.0f );
 				m_hTrain->AcceptInput( "SetSpeedDir", this, this, value, 0 );
-				m_bEmergencyStopActive = true;
 			}
+
+			m_bEmergencyStopActive = true;
 		}
 	}
 

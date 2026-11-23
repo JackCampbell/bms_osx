@@ -18,6 +18,7 @@ public:
 	DECLARE_CLASS( CBlackMesaNavArea, CNavArea );
 
 	CBlackMesaNavArea();
+	virtual ~CBlackMesaNavArea() {}
 
 	virtual void OnServerActivate( void );
 	virtual void OnRoundRestart( void );

@@ -39,11 +39,21 @@ ActionResult< CBotAI > CBotAttackMelee::Update( CBotAI *me, float interval )
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+static __declspec(noinline) float __fastcall CalcMeleeSequenceTimeRemaining( CBotAI *me )
+#else
+static inline float CalcMeleeSequenceTimeRemaining( CBotAI *me )
+#endif
+{
+	return me->SequenceDuration() * ( 1.0 - me->GetCycle() ) * ( 1.0 / me->GetPlaybackRate() );
+}
+
+//-----------------------------------------------------------------------------
 ActionResult< CBotAI > CBotAttackMelee::OnStart( CBotAI *me, Action< CBotAI > *priorAction )
 {
 	me->OnStartMeleeAttack( m_hTarget );
 
-	float flDuration = me->SequenceDuration() * ( 1.0 - me->GetCycle() ) * ( 1.0 / me->GetPlaybackRate() );
+	float flDuration = CalcMeleeSequenceTimeRemaining( me );
 	m_attackTimer.Start( flDuration );
 
 	return Continue();

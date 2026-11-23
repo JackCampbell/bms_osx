@@ -351,17 +351,21 @@ bool CNPC_Xort::ShouldPlayIdleSound( void )
 
 float CNPC_Xort::MaxYawSpeed( void )
 {
+	float flSpeed;
 	if ( m_nXortState == XORT_STATE_POSSESSED )
 	{
 		switch ( GetActivity() )
 		{
 		case ACT_IDLE:
 		case ACT_WALK:
-			return 50;
+			flSpeed = 50;
+			break;
 		case ACT_RUN:
-			return 70;
+			flSpeed = 70;
+			break;
 		default:
-			return 90;
+			flSpeed = 90;
+			break;
 		}
 	}
 	else if ( m_nXortState == XORT_STATE_EVIL )
@@ -370,15 +374,34 @@ float CNPC_Xort::MaxYawSpeed( void )
 		{
 		case ACT_IDLE:
 		case ACT_WALK:
-			return 45;
+			flSpeed = 45;
+			break;
 		case ACT_RUN:
-			return 60;
+			flSpeed = 60;
+			break;
 		default:
-			return 90;
+			flSpeed = 90;
+			break;
+		}
+	}
+	else
+	{
+		switch ( GetActivity() )
+		{
+		case ACT_IDLE:
+		case ACT_WALK:
+			flSpeed = 45;
+			break;
+		case ACT_RUN:
+			flSpeed = 45;
+			break;
+		default:
+			flSpeed = 45;
+			break;
 		}
 	}
 
-	return 45;
+	return flSpeed;
 }
 
 void CNPC_Xort::Touch( CBaseEntity *pOther )

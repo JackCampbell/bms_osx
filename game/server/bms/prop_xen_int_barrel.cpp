@@ -131,5 +131,5 @@ void CXenIntBarrel::InputSetPodLightColor( inputdata_t &inputdata )
 {
 	color32 clr = inputdata.value.Color32();
 	clr.a = 255;
-	m_PodLightColor32 = clr;
+	m_PodLightColor32.Set( clr );
 }
