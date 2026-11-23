@@ -1,0 +1,23 @@
+diff --git a/game/server/bms/grenade_apache_rpg.cpp b/game/server/bms/grenade_apache_rpg.cpp
+index 4ba28f9a2..9e81c4fa5 100644
+--- a/game/server/bms/grenade_apache_rpg.cpp
++++ b/game/server/bms/grenade_apache_rpg.cpp
+@@ -113,9 +113,18 @@ void CGrenade_ApacheRPG::Init( const Vector &vecVelocity, const Vector &vecAngVe
+ 	}
+ 	else
+ 	{
++#ifdef _MSC_VER
++		Vector vecForward;
++		CBaseEntity *pAimer = pThrower ? static_cast< CBaseEntity * >( pThrower ) : this;
++		AngleVectors( pAimer->GetAbsAngles(), &vecForward );
++		vecDir.z = vecForward.z;
++		vecDir.y = vecForward.y;
++		vecDir.x = vecForward.x;
++#else
+ 		Vector vecDir;
+ 		CBaseEntity *pAimer = pThrower ? static_cast< CBaseEntity * >( pThrower ) : this;
+ 		AngleVectors( pAimer->GetAbsAngles(), &vecDir );
++#endif
+ 	}
+ 
+ 	m_vecLastKnownTargetPosition = GetAbsOrigin() + vecDir * 65536.0f;
