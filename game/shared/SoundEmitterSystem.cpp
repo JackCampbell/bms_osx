@@ -1631,6 +1631,25 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 #endif
 }
 
+#ifdef _MSC_VER
+__declspec(noinline) const char *__stdcall GetTeamVoicePackName( int iTeam )
+{
+	switch ( iTeam )
+	{
+	case FIRST_GAME_TEAM:
+		return bm_marine_announcer.GetString();
+	case FIRST_GAME_TEAM + 1:
+		return bm_scientist_announcer.GetString();
+	default:
+		return bm_killstreaks_voice_pack_file.GetString();
+	}
+}
+
+bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
+{
+	return LoadVoicePack( GetTeamVoicePackName( iTeam ) );
+}
+#else
 bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
 {
 	switch ( iTeam )
@@ -1643,6 +1662,7 @@ bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
 		return LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() );
 	}
 }
+#endif
 #line 1493
 #endif
 #if !defined( CLIENT_DLL )
