@@ -1708,7 +1708,7 @@ void CBaseCombatWeapon::ItemPostFrame( void )
 			// stops the crossbow from firing on the 360 if the player chooses to hold down their
 			// zoom button. (sjb) Orange Box 7/25/2007
 #if defined(CLIENT_DLL)
-			bFired = true;
+			bFired = false;
 #else
 			if( !IsX360() || !ClassMatches("weapon_crossbow") )
 			{
