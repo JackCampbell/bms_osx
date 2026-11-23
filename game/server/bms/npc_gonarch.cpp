@@ -3647,6 +3647,7 @@ int CNPC_Gonarch::SelectScheduleDefault()
 		return SCHED_GONARCH_PHYSICS_ATTACK;
 
 	int iWeights[GON_ATK_COUNT];
+	int nTotal = 0;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		iWeights[i] = 0;
@@ -3683,7 +3684,7 @@ int CNPC_Gonarch::SelectScheduleDefault()
 		{
 			if ( atk.m_flNextAttackTime > gpGlobals->curtime )
 				return false;
-			if ( atk.m_nMaxInWindow > 0 && atk.m_nMaxInWindow <= atk.m_AttackTimes.Count() )
+			if ( atk.m_nMaxInWindow > 0 && atk.m_AttackTimes.Count() >= atk.m_nMaxInWindow )
 				return false;
 			return true;
 		};
@@ -3707,7 +3708,6 @@ int CNPC_Gonarch::SelectScheduleDefault()
 		}
 
 		bool bEnemyOccluded = false;
-		bool bFar = false;
 
 		if ( HasCondition( COND_ENEMY_UNREACHABLE ) )
 		{
@@ -3739,21 +3739,25 @@ int CNPC_Gonarch::SelectScheduleDefault()
 
 			if ( HasCondition( COND_HEAVY_DAMAGE ) )
 			{
-				Vector dir = GetEnemy()->GetAbsOrigin() - GetAbsOrigin();
-				VectorNormalize(dir);
-
+				Vector dir;
+				VectorSubtract( GetEnemy()->GetAbsOrigin(), GetAbsOrigin(), dir );
+#ifdef _MSC_VER
+				auto norm = []( const Vector &v ) -> Vector {
+					float sqrlen = v.LengthSqr() + 1.0e-10f, invlen;
+					_SSE_RSqrtInline( sqrlen, &invlen );
+					return Vector( invlen * v.x, invlen * v.y, invlen * v.z );
+				};
+				GetMotor()->SetIdealYaw( -norm( dir ) );
+#else
+				VectorNormalize( dir );
 				GetMotor()->SetIdealYaw( -dir );
+#endif
 
 				iWeights[GON_ATK_8] += dev_gnwt_Cover.GetInt();
 				bHasAttack = true;
 			}
 
-			if ( !HasCondition( COND_SEE_ENEMY ) )
-			{
-				iWeights[GON_ATK_7] += dev_gnwt_PatrolUn.GetInt();
-				bHasAttack = true;
-			}
-			else
+			if ( HasCondition( COND_SEE_ENEMY ) )
 			{
 				if ( !IsCurSchedule( SCHED_GONARCH_SPIT_MORTAR_QUICK ) && HasCondition( COND_GONARCH_SPIT ) )
 				{
@@ -3793,10 +3797,16 @@ int CNPC_Gonarch::SelectScheduleDefault()
 					bHasAttack = true;
 				}
 			}
+			else
+			{
+				iWeights[GON_ATK_7] += dev_gnwt_PatrolUn.GetInt();
+				bHasAttack = true;
+			}
 
 			CBaseEntity *pOccluder;
 			if ( HasCondition( COND_ENEMY_OCCLUDED ) && ( pOccluder = GetEnemyOccluder() ) != NULL && FClassnameIs( pOccluder, "prop_physics" ) )
 			{
+				pTarget = pOccluder;
 				m_hPhysicsTarget = pOccluder;
 
 				iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt();
@@ -3805,7 +3815,6 @@ int CNPC_Gonarch::SelectScheduleDefault()
 				if ( myParams.m_iZone < 1 )
 					iWeights[GON_ATK_PHYSATTACK] += dev_gnwt_PhysAttackOcc.GetInt() * 2;
 
-				pTarget = pOccluder;
 				bHasAttack = true;
 			}
 			if ( !bHasAttack )
@@ -3828,7 +3837,9 @@ int CNPC_Gonarch::SelectScheduleDefault()
 			bEnemyOccluded = HasCondition( COND_ENEMY_OCCLUDED );
 			if ( bEnemyOccluded )
 			{
-				iWeights[GON_ATK_7] += (int)( dev_gnwt_Patrol.GetInt() * ( myParams.m_flHPLost < 1.0f ? 2.0f : 1.0f ) );
+				int nWeight = dev_gnwt_Patrol.GetInt();
+				nWeight *= ( myParams.m_flHPLost < 1.0f ? 2.0f : 1.0f );
+				iWeights[GON_ATK_7] += nWeight;
 			}
 
 			if ( HasCondition( COND_GONARCH_CAN_SUMMON ) )
@@ -3836,13 +3847,13 @@ int CNPC_Gonarch::SelectScheduleDefault()
 				int nWeight;
 				if ( myParams.m_iZone == 0 && m_iNumLiveCrabs < 7 )
 					nWeight = dev_gnwt_Summon.GetInt() * 0.5f;
-				else if ( myParams.m_iZone < 3 && m_iNumLiveCrabs >= 8 )
+				else if ( myParams.m_iZone <= 2 && m_iNumLiveCrabs > 7 )
 					nWeight = dev_gnwt_Summon.GetInt();
 				else
 					nWeight = dev_gnwt_Summon.GetInt() * 1.5f;
 
-				if ( m_iNumLiveCrabs > 14 && myParams.m_iZone < 4 )
-					nWeight = Min( nWeight, dev_gnwt_Summon.GetInt() );
+				if ( m_iNumLiveCrabs > 14 && myParams.m_iZone <= 3 )
+					nWeight = std::min( nWeight, dev_gnwt_Summon.GetInt() );
 
 				iWeights[GON_ATK_SUMMON] += nWeight;
 			}
@@ -3877,10 +3888,13 @@ int CNPC_Gonarch::SelectScheduleDefault()
 
 			if ( !IsCurSchedule( COND_GONARCH_BALLSPIT_WAVE ) && HasCondition( COND_GONARCH_BALLSPIT_WAVE ) )
 			{
-				iWeights[GON_ATK_BALLSPITWAVE] += (int)( dev_gnwt_BallspitWave.GetInt() * ( bEnemyOccluded ? 0.2f : 1.0f ) );
+				int nWeight = dev_gnwt_BallspitWave.GetInt();
+				nWeight *= ( bEnemyOccluded ? 0.2f : 1.0f );
+				iWeights[GON_ATK_BALLSPITWAVE] += nWeight;
 			}
 
 			GON_ATK_STATE_t &charge = myParams.m_AttackTimers[GON_ATK_CHARGE];
+			bool bFar = false;
 			if ( myParams.m_flEnemyDist > 2000 )
 				bFar = true;
 			bool bCharge = false;
@@ -3904,9 +3918,9 @@ int CNPC_Gonarch::SelectScheduleDefault()
 					nWeight = 0;
 				else if ( myParams.m_iZone == 1 )
 					nWeight = dev_gnwt_Charge.GetInt() / 4;
-				else if ( myParams.m_iZone > 2 )
+				else if ( myParams.m_iZone >= 3 )
 				{
-					nWeight = dev_gnwt_Charge.GetInt() * ( myParams.m_iZone - 1.5 );
+					nWeight = dev_gnwt_Charge.GetInt() * ( myParams.m_iZone + 1.5 - 3.0 );
 					if ( myParams.m_flEnemyDist > 2200 )
 						nWeight *= 2.0f;
 				}
@@ -3923,7 +3937,8 @@ int CNPC_Gonarch::SelectScheduleDefault()
 
 			if ( !bFailedChase )
 			{
-				int nWeight = dev_gnwt_Chase.GetInt() * ( ( myParams.m_flHPLost >= 2.0f || myParams.m_iZone < 3 ) ? 1.0f : 2.0f );
+				int nWeight = dev_gnwt_Chase.GetInt();
+				nWeight *= ( ( myParams.m_flHPLost < 2.0f && myParams.m_iZone > 2 ) ? 2.0f : 1.0f );
 				if ( bFar )
 					nWeight *= 2.0f;
 				iWeights[GON_ATK_CHASE] += nWeight;
@@ -3932,7 +3947,6 @@ int CNPC_Gonarch::SelectScheduleDefault()
 	}
 
 	int iCumulative[GON_ATK_COUNT];
-	int nTotal = 0;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		nTotal += iWeights[i];
@@ -3971,6 +3985,9 @@ int CNPC_Gonarch::SelectScheduleDefault()
 	case GON_ATK_3:
 		return SCHED_GONARCH_CHASE_ENEMY_TOLERANCE;
 
+	case GON_ATK_CHASE:
+		return SCHED_GONARCH_CHASE_ENEMY;
+
 	case GON_ATK_4:
 		return SCHED_GONARCH_MELEE_ATTACK1;
 
@@ -3994,9 +4011,6 @@ int CNPC_Gonarch::SelectScheduleDefault()
 
 	case GON_ATK_8:
 		return SCHED_GONARCH_TAKE_COVER_FROM_ENEMY;
-
-	case GON_ATK_CHASE:
-		return SCHED_GONARCH_CHASE_ENEMY;
 
 	case GON_ATK_BALLSPIT:
 		return SCHED_GONARCH_SPIT_BALLSACK;
@@ -4799,15 +4813,14 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 
 	if ( HasCondition( COND_GONARCH_FLINCH ) )
 	{
-		float flCurTime = gpGlobals->curtime;
-		if ( flCurTime > m_flNextHeavyFlinchTime )
+		if ( gpGlobals->curtime > m_flNextHeavyFlinchTime )
 		{
-			m_flNextHeavyFlinchTime = flCurTime + sk_gonarch_flinch_cooldown.GetFloat();
+			m_flNextHeavyFlinchTime = gpGlobals->curtime + sk_gonarch_flinch_cooldown.GetFloat();
 			return SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY;
 		}
-		if ( flCurTime > m_flNextRoarTime )
+		if ( gpGlobals->curtime > m_flNextRoarTime )
 		{
-			m_flNextRoarTime = flCurTime + sk_gonarch_flinch_quick_cooldown.GetFloat();
+			m_flNextRoarTime = gpGlobals->curtime + sk_gonarch_flinch_quick_cooldown.GetFloat();
 			return SCHED_GONARCH_PHYSICS_DAMAGE_HEAVY_QUICK;
 		}
 	}
@@ -4832,6 +4845,7 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 		return SCHED_GONARCH_ESTABLISH_LINE_OF_FIRE_FALLBACK;
 
 	int iWeights[GON_ATK_COUNT];
+	int nTotal = 0;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		iWeights[i] = 0;
@@ -4890,14 +4904,13 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 	}
 
 	int iCumulative[GON_ATK_COUNT];
-	int nTotal = 0;
 	for ( int i = 0; i < GON_ATK_COUNT; i++ )
 	{
 		nTotal += iWeights[i];
 		iCumulative[i] = nTotal;
 	}
 
-	if ( nTotal > 0 )
+	if ( nTotal >= 1 )
 	{
 		int nRandom = RandomInt( 0, nTotal );
 		int nAttack = -1;
@@ -4920,8 +4933,30 @@ int CNPC_Gonarch::SelectScheduleHealingIsland( bool bForceCover )
 			return SCHED_GONARCH_SPIT_MORTAR_QUICK;
 
 		case GON_ATK_PHYSATTACK:
+#ifdef _MSC_VER
+			{
+				auto setH = []( EHANDLE &h, CBaseEntity *p ) {
+					if ( p )
+						h = p->GetRefEHandle();
+					else
+						h.Term();
+				};
+				auto getH = []( const EHANDLE &h ) -> CBaseEntity * {
+					if ( h.IsValid() )
+					{
+						const CEntInfo *pInfo = g_pEntityList->GetEntInfoPtrByIndex( h.GetEntryIndex() );
+						if ( pInfo->m_SerialNumber == h.GetSerialNumber() )
+							return static_cast<CBaseEntity *>( pInfo->m_pEntity );
+					}
+					return NULL;
+				};
+				setH( m_hPhysicsTarget, pTarget );
+				m_vecPhysicsTargetStartPos = getH( m_hPhysicsTarget )->WorldSpaceCenter();
+			}
+#else
 			m_hPhysicsTarget = pTarget;
 			m_vecPhysicsTargetStartPos = m_hPhysicsTarget->WorldSpaceCenter();
+#endif
 
 			// Tell any squadmates I'm going for this item so they don't as well
 			if ( GetSquad() != NULL )
