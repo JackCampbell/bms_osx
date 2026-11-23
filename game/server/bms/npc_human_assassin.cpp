@@ -669,9 +669,7 @@ bool CNPC_Human_Assassin::CanFlipAlongPath()
 	Vector vecFlip;
 	if ( !GetNavigator()->GetPointAlongPath( &vecFlip, 172.0f ) )
 		return false;
-	const Vector &vecOrigin = GetAbsOrigin();
-	CBaseEntity *pNavTarget = GetNavTargetEntity();
-	return GetMoveProbe()->MoveLimit( NAV_GROUND, vecOrigin, vecFlip, MASK_NPCSOLID, pNavTarget, 100.0f, 0, NULL );
+	return GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecFlip, MASK_NPCSOLID, GetNavTargetEntity() );
 }
 #endif
 
