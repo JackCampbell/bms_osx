@@ -1245,10 +1245,19 @@ BEGIN_RECV_TABLE_NOBASE( IntervalTimer, DT_IntervalTimer )
 	RecvPropFloat( RECVINFO( m_timestamp ) ),
 END_RECV_TABLE()
 
+BEGIN_PREDICTION_DATA_NO_BASE( IntervalTimer )
+	DEFINE_PRED_FIELD( m_timestamp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
+
 BEGIN_RECV_TABLE_NOBASE( CountdownTimer, DT_CountdownTimer )
 	RecvPropFloat( RECVINFO( m_duration ) ),
 	RecvPropFloat( RECVINFO( m_timestamp ) ),
 END_RECV_TABLE()
+
+BEGIN_PREDICTION_DATA_NO_BASE( CountdownTimer )
+	DEFINE_PRED_FIELD( m_duration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+	DEFINE_PRED_FIELD( m_timestamp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+END_PREDICTION_DATA()
 
 BEGIN_RECV_TABLE_NOBASE( CountdownTimerCSGO, DT_CountdownTimerCSGO )
 	RecvPropFloat(RECVINFO(m_duration)),
@@ -1279,13 +1288,6 @@ float CountdownTimer::Now( void ) const
 {
 	return gpGlobals->curtime;
 }
-
-#ifdef CLIENT_DLL
-BEGIN_PREDICTION_DATA_NO_BASE( CountdownTimer )
-	DEFINE_PRED_FIELD( m_duration, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
-	DEFINE_PRED_FIELD( m_timestamp, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
-END_PREDICTION_DATA()
-#endif
 
 BEGIN_DATADESC( CTimeline )
 	DEFINE_ARRAY( m_flValues, FIELD_FLOAT, TIMELINE_ARRAY_SIZE ),
