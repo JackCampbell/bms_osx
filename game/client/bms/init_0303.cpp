@@ -280,10 +280,17 @@ bool CHudLongJump::ShouldDraw()
 {
 	bool bShouldDraw = CHudElement::ShouldDraw();
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+#ifdef _MSC_VER
+	if ( bShouldDraw && pPlayer && pPlayer->m_JumpData.m_bHasJumpModule )
+		return true;
+
+	return false;
+#else
 	if ( !bShouldDraw || !pPlayer )
 		return false;
 
-	return ( (BlackMesaPlayerJumpData_t *)pPlayer )->m_bHasJumpModule;
+	return pPlayer->m_JumpData.m_bHasJumpModule;
+#endif
 }
 
 static void __MsgFunc_TakeNoFallDamage( bf_read &msg )

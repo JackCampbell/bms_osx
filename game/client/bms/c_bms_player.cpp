@@ -338,8 +338,7 @@ void C_BlackMesaPlayer::UpdateUnderwaterEffect( void )
 		Vector vecForward, vecRight, vecUp;
 		GetVectors( &vecForward, &vecRight, &vecUp );
 
-		Vector vecRandom = RandomVector( -128.0f, 128.0f );
-		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + vecRandom;
+		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + RandomVector( -128.0f, 128.0f );
 		if ( vecOrigin.z > m_flWaterSurfaceZ )
 		{
 			vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
@@ -990,16 +989,19 @@ void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, 
 
 ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
 {
-	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
-	{
-		if ( m_nRenderFX != kRenderFxRagdoll )
-		{
-			if ( ShouldDrawThisPlayer() )
-				return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
-		}
-	}
+	if ( !IsVisible() )
+		return SHADOWS_NONE;
 
-	return SHADOWS_NONE;
+	if ( IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
+		return SHADOWS_NONE;
+
+	if ( m_nRenderFX == kRenderFxRagdoll )
+		return SHADOWS_NONE;
+
+	if ( !ShouldDrawThisPlayer() )
+		return SHADOWS_NONE;
+
+	return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
 }
 
 void C_BlackMesaPlayer::GetShadowRenderBounds( Vector &mins, Vector &maxs, ShadowType_t shadowType )
