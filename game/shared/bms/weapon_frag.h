@@ -355,6 +355,20 @@ public:
 	float			GetFuseTime( void ) const;
 
 #ifndef CLIENT_DLL
+	void			DropLiveGrenade( CBaseCombatCharacter *pOwner )
+	{
+		Vector vecVelocity( 0, 0, 0 );
+		Vector vecAngVelocity( 0, 0, 0 );
+		CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, pOwner, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
+		if ( pGrenade )
+		{
+			float flFuse = GetFuseTime();
+			float flTime = flFuse - ( gpGlobals->curtime - m_flPrimeTime );
+			m_flFuseTime = ( flTime < 0.0f ) ? 0.0f : flTime;
+			pGrenade->SetDetonateTimer( m_flFuseTime );
+		}
+	}
+
 	friend class CBlackMesaPlayer;
 #endif
 

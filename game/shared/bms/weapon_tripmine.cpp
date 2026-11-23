@@ -70,8 +70,16 @@ public:
 #ifdef _MSC_VER
 	bool			CanPlaceOnEntity( CBaseEntity *pEntity ) const
 	{
+#ifndef CLIENT_DLL
+		if ( !pEntity )
+			return false;
+
+		if ( pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
+			return false;
+#else
 		if ( !pEntity || pEntity->GetCollisionGroup() == COLLISION_GROUP_WEAPON || pEntity->GetCollisionGroup() == COLLISION_GROUP_PROJECTILE )
 			return false;
+#endif
 
 		if ( pEntity->IsPlayer() || pEntity->IsNPC() )
 			return false;
