@@ -67,7 +67,10 @@ CBotAttackMelee::CBotAttackMelee( CBaseEntity *pTarget ) : m_hTarget( pTarget )
 //-----------------------------------------------------------------------------
 bool CBotAttackMelee::IsPossible( CBotAI *me, const CKnownEntity *threat )
 {
-	return me->IsCandiateForMeleeAttack( threat );
+	if ( me->IsCandiateForMeleeAttack( threat ) )
+		return true;
+
+	return false;
 }
 
 //-----------------------------------------------------------------------------
