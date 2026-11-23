@@ -78,7 +78,7 @@ void C_OAR_Awesome_Train::UpdateTrain()
 	else
 		iSequence = LookupSequence( "idle" );
 
-	if ( iSequence != GetSequence() )
+	if ( GetSequence() != iSequence )
 	{
 		SetSequence( iSequence );
 	}

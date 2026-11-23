@@ -47,9 +47,9 @@ bool CProxyMaterialCountdown::Init( IMaterial *pMaterial, KeyValues *pKeyValues 
 		return false;
 
 	V_snprintf( m_szMaterialStr, sizeof( m_szMaterialStr ), "%s", pszMaterialStr );
-	m_pMaterial = pMaterial;
 	m_nLastDigit = 0;
-	return !pMaterial->IsErrorMaterial();
+	m_pMaterial = pMaterial;
+	return !IsErrorMaterial( pMaterial );
 }
 
 void CProxyMaterialCountdown::OnBind( void *pC_BaseEntity )
@@ -64,16 +64,20 @@ void CProxyMaterialCountdown::OnBind( void *pC_BaseEntity )
 	float flTime;
 	if ( pCountdown->m_bStarted )
 	{
-		flTime = MAX( pCountdown->m_flEndTime - gpGlobals->curtime, 0.0f );
+		flTime = MAX( 0.0f, pCountdown->m_flEndTime - gpGlobals->curtime );
 	}
 	else
 	{
 		flTime = pCountdown->m_fLength;
 	}
-	flTime = MAX( flTime, 0.0f );
+	flTime = MAX( 0.0f, flTime );
 
+#ifdef _MSC_VER
+	int nDigit = (int)fmodf( flTime / m_flFactor, 10.0f );
+#else
 	int nDigit = (int)fmod( flTime / m_flFactor, 10.0 );
-	if ( m_nLastDigit == nDigit )
+#endif
+	if ( nDigit == m_nLastDigit )
 		return;
 
 	m_nLastDigit = nDigit;
@@ -84,7 +88,7 @@ void CProxyMaterialCountdown::OnBind( void *pC_BaseEntity )
 	if ( !pTexture || pTexture->IsError() )
 		return;
 
-	if ( pTexture != m_pBaseTextureVar->GetTextureValue() )
+	if ( m_pBaseTextureVar->GetTextureValue() != pTexture )
 	{
 		m_pBaseTextureVar->SetTextureValue( pTexture );
 	}

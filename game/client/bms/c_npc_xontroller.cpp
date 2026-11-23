@@ -35,6 +35,9 @@ public:
 	virtual void ClientThink( void );
 	virtual void OnDataChanged( DataUpdateType_t updateType );
 
+#ifdef _MSC_VER
+	float GetGlowFraction( void );
+#else
 	float GetGlowFraction( void )
 	{
 		float flMin = IsAlive() ? 0.0625f : 0.0f;
@@ -62,6 +65,7 @@ public:
 
 		return flFraction;
 	}
+#endif
 
 private:
 	bool m_bIsGlowing;
@@ -115,6 +119,13 @@ public:
 void CMaterialProxyControllerCharge::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+#ifdef _MSC_VER
+	if ( pAnimating && FClassnameIs( pAnimating, "npc_xontroller" ) )
+	{
+		SetFloatResult( static_cast< C_NPC_Xontroller * >( pAnimating )->GetGlowFraction() );
+		return;
+	}
+#else
 	if ( pAnimating )
 	{
 		if ( FClassnameIs( pAnimating, "npc_xontroller" ) )
@@ -136,6 +147,7 @@ void CMaterialProxyControllerCharge::OnBind( void *pC_BaseEntity )
 			return;
 		}
 	}
+#endif
 	SetFloatResult( 0.0f );
 }
 
@@ -182,5 +194,18 @@ void C_NPC_Xontroller::OnDataChanged( DataUpdateType_t updateType )
 
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
+
+#ifdef _MSC_VER
+float C_NPC_Xontroller::GetGlowFraction( void )
+{
+	float flMin = IsAlive() ? 0.0625f : 0.0f;
+	float flCurTime = gpGlobals->curtime;
+	float flFraction = m_bIsGlowing
+		? ( flCurTime - m_flGlowChangeTime )
+		: ( ( m_flGlowChangeTime - flCurTime ) + XONTROLLER_GLOW_FADE_TIME );
+	flFraction /= XONTROLLER_GLOW_FADE_TIME;
+	return flFraction < flMin ? flMin : ( flFraction > 1.0f ? 1.0f : flFraction );
+}
+#endif
 
 EXPOSE_INTERFACE( CMaterialProxyControllerCharge, IMaterialProxy, "ControllerCharge" IMATERIAL_PROXY_INTERFACE_VERSION );

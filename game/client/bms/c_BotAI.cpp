@@ -34,12 +34,13 @@ void C_BotAI::RecvProxy_SequenceStartTime( const CRecvProxyData *pData, void *pS
 void C_BotAI::ResizeClientAnimatedOverlay( void *pStruct, int offsetToUtlVector, int len )
 {
 	C_BotAI *pBot = (C_BotAI *)pStruct;
-	pBot->m_clientAnimatedOverlay.SetCount( len );
+	CUtlVector< CBotAIAnimationLayer > &overlay = pBot->m_clientAnimatedOverlay;
+	overlay.SetCount( len );
 	pBot->SetNumAnimOverlays( len );
 
-	for ( int i = 0; i < pBot->m_clientAnimatedOverlay.Count(); i++ )
+	for ( int i = 0; i < overlay.Count(); i++ )
 	{
-		pBot->m_clientAnimatedOverlay[i].Bind( pBot, i );
+		overlay[i].Bind( pBot, i );
 	}
 }
 
@@ -117,13 +118,13 @@ void C_BotAI::UpdateMovementAnimation()
 CStudioHdr *C_BotAI::OnNewModel()
 {
 	CStudioHdr *pStudioHdr = BaseClass::OnNewModel();
-	if ( !pStudioHdr )
+	if ( pStudioHdr )
 	{
-		m_iMoveYawPoseParam = -1;
+		m_iMoveYawPoseParam = LookupAttachment( "move_yaw" );
 	}
 	else
 	{
-		m_iMoveYawPoseParam = LookupAttachment( "move_yaw" );
+		m_iMoveYawPoseParam = -1;
 	}
 
 	return pStudioHdr;

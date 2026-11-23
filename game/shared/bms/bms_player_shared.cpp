@@ -386,33 +386,11 @@ bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) con
 #line 287
 Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
+	Activity translateActivity = baseAct;
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
-#ifdef _MSC_VER
 	if ( pWeapon )
 	{
-		return pWeapon->ActivityOverride( baseAct, pRequired );
-	}
-
-	if ( pRequired )
-		*pRequired = false;
-
-	switch ( baseAct )
-	{
-	case ACT_MP_STAND_IDLE:		return ACT_BMMP_IDLE;
-	case ACT_MP_CROUCH_IDLE:	return ACT_BMMP_CROUCH_IDLE;
-	case ACT_MP_RUN:			return ACT_BMMP_RUN;
-	case ACT_MP_CROUCHWALK:		return ACT_BMMP_WALK_CROUCH;
-	case ACT_MP_JUMP_START:		return ACT_BMMP_JUMP_START;
-	case ACT_MP_JUMP_FLOAT:		return ACT_BMMP_JUMP_FLOAT;
-	case ACT_MP_JUMP_LAND:		return ACT_BMMP_JUMP_LAND_NOWEAPON;
-	case ACT_MP_SWIM:			return ACT_BMMP_SWIM;
-	default:
-		break;
-	}
-#else
-	if ( pWeapon )
-	{
-		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+		translateActivity = pWeapon->ActivityOverride( baseAct, pRequired );
 	}
 	else
 	{
@@ -421,21 +399,20 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 
 		switch ( baseAct )
 		{
-		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
-		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
-		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
-		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
-		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
-		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
-		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
-		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
+		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
+		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
 		default:
 			break;
 		}
 	}
-#endif
 
-	return baseAct;
+	return translateActivity;
 #line 404
 }
 
@@ -866,7 +843,9 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 			engine->GetViewAngles( angView );
 			if ( m_flRecoilSnapTime > FLT_EPSILON )
 			{
-				float flDelta = Min( gpGlobals->frametime, m_flRecoilSnapTime );
+				float flDelta = gpGlobals->frametime;
+				if ( flDelta > m_flRecoilSnapTime )
+					flDelta = m_flRecoilSnapTime;
 				angView[PITCH] += m_angRecoilSnap[PITCH] * ( flDelta * 10.0f );
 				angView[YAW] += m_angRecoilSnap[YAW] * ( flDelta * 10.0f );
 				m_flRecoilSnapTime -= flDelta;

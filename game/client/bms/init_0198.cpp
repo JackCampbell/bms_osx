@@ -171,8 +171,13 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 
 	out.EnsureCapacity( wcslen( pText ) + 1 );
 
+#ifdef _MSC_VER
+	bool bPrevJoins = false;
+	bool bInWord = false;
+#else
 	bool bInWord = false;
 	bool bPrevJoins = false;
+#endif
 	for ( int i = 0; pText[i]; i++ )
 	{
 		wchar_t c = pText[i];
@@ -187,8 +192,13 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 		if ( !pLetter )
 		{
 			out.AddToTail( c );
+#ifdef _MSC_VER
+			bPrevJoins = false;
+			bInWord = false;
+#else
 			bInWord = false;
 			bPrevJoins = false;
+#endif
 			continue;
 		}
 
@@ -199,13 +209,19 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 		if ( ligature )
 		{
 			out.AddToTail( ligature );
-			for ( int k = i + 1; k < iNext; k++ )
+			for ( int d = i + 1; d < iNext; ++d )
 			{
-				out.AddToTail( pText[k] );
+				out.AddToTail( pText[d] );
 			}
+#ifdef _MSC_VER
+			bPrevJoins = false;
+			bInWord = true;
+			i = iNext;
+#else
 			i = iNext;
 			bInWord = true;
 			bPrevJoins = false;
+#endif
 			continue;
 		}
 
@@ -228,9 +244,16 @@ void ShapeArabic( const wchar_t *pText, CUtlVector< wchar_t > &out )
 			break;
 		}
 
+#ifdef _MSC_VER
+		wchar_t outChar = form ? form : pLetter->letter;
+		out.AddToTail( outChar );
+		bPrevJoins = ( pLetter->joining == ARABIC_JOIN_DUAL && bNextJoins );
+		bInWord = true;
+#else
 		out.AddToTail( form ? form : pLetter->letter );
 		bInWord = true;
 		bPrevJoins = pLetter->joining == ARABIC_JOIN_DUAL && bNextJoins;
+#endif
 	}
 
 	out.AddToTail( 0 );

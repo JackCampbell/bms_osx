@@ -189,12 +189,16 @@ public:
 private:
 	int FindActiveTrack( unsigned short iTrack )
 	{
+		int iFound = -1;
 		for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
 		{
 			if ( m_ActiveTracks[i].m_nTrack == iTrack )
-				return i;
+			{
+				iFound = i;
+				break;
+			}
 		}
-		return -1;
+		return iFound;
 	}
 
 	CUtlMap< CUtlString, MusicTrack_t, unsigned short > m_Tracks;
@@ -241,9 +245,9 @@ CBlackMesaMusicTrackManager *GetMusicTrackManager()
 
 CMusicTrackOperator::CMusicTrackOperator( MusicTrack_t *pTrack, ActiveMusicTrack_t *pActiveTrack, float flDuration )
 {
-	m_flDuration = flDuration;
 	m_pTrack = pTrack;
 	m_pActiveTrack = pActiveTrack;
+	m_flDuration = flDuration;
 	m_flStartTime = gpGlobals->curtime;
 }
 
@@ -309,14 +313,15 @@ CUtlString CBlackMesaMusicTrackManager::GetTrackName( unsigned short iTrack )
 void CMusicTrackOperator_FadeOut::Update( float flFrameTime )
 {
 	m_flElapsed += flFrameTime;
-	m_flVolume = m_flStartVolume * ( 1.0f - ( m_flElapsed / m_flDuration ) );
+	m_flVolume = m_flStartVolume - ( m_flElapsed / m_flDuration ) * m_flStartVolume;
 
 	EmitSound_t params;
 
+	params.m_nChannel = 0;
 	params.m_hSoundScriptHandle = m_pActiveTrack->m_hSoundScript;
 	params.m_flVolume = m_flVolume;
-	params.m_nFlags = SND_CHANGE_VOL;
 	params.m_SoundLevel = m_pTrack->m_Params.soundlevel;
+	params.m_nFlags = SND_CHANGE_VOL;
 
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound( filter, 0, params, params.m_hSoundScriptHandle );

@@ -84,6 +84,17 @@ public:
 
 	virtual bool ShouldDraw()
 	{
+#ifdef _MSC_VER
+		if ( m_bTriggered )
+		{
+			m_flStartTime = gpGlobals->curtime;
+			m_bTriggered = false;
+			C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+			pPlayer->EmitSound( "Player.LongJump.ImpactCompensation" );
+		}
+
+		return m_flDuration + m_flStartTime > gpGlobals->curtime;
+#else
 		if ( m_bTriggered )
 		{
 			float flCurTime = gpGlobals->curtime;
@@ -93,6 +104,7 @@ public:
 		}
 
 		return gpGlobals->curtime < m_flStartTime + m_flDuration;
+#endif
 	}
 
 	vgui::HFont	m_hFont;

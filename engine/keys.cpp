@@ -604,9 +604,9 @@ bool Key_CheckDoneTrapping( ButtonCode_t& code )
 	if ( !s_bDoneTrapping )
 		return false;
 
-	code = s_nTrapKey;
+	ButtonCode_t trappedKey = s_nTrapKey;
 	s_nTrapKey = BUTTON_CODE_INVALID;
-	if ( code >= STEAMCONTROLLER_FIRST && code <= STEAMCONTROLLER_LAST ) code = KEY_ESCAPE;
+	code = IsSteamControllerCode( trappedKey ) ? KEY_ESCAPE : trappedKey;
 	// Reset since we retrieved the results
 	s_bDoneTrapping = false;
 	return true;
