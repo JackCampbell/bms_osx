@@ -2767,6 +2767,17 @@ bool CPhysicsProp::OverridePropdata( void )
 void CPhysicsProp::InputSetMass( inputdata_t &inputdata )
 {
 	IPhysicsObject *pPhysicsObject = VPhysicsGetObject();
+#ifdef _MSC_VER
+	if ( pPhysicsObject )
+	{
+		float flMass = inputdata.value.Float();
+		pPhysicsObject->SetMass( flMass );
+	}
+	else
+	{
+		Warning( "Tried to call SetMass() on %s but it has no physics.\n", STRING( GetEntityName() ) );
+	}
+#else
 	if ( !pPhysicsObject )
 	{
 		Warning( "Tried to call SetMass() on %s but it has no physics.\n", STRING( GetEntityName() ) );
@@ -2775,6 +2786,7 @@ void CPhysicsProp::InputSetMass( inputdata_t &inputdata )
 
 	float flMass = inputdata.value.Float();
 	pPhysicsObject->SetMass( flMass );
+#endif
 #line 2659
 }
 
@@ -6382,9 +6394,9 @@ public:
 	virtual int OnTakeDamage( const CTakeDamageInfo &info )
 	{
 		CTakeDamageInfo newInfo = info;
-		if ( newInfo.GetDamageCustom() == 3 )
+		if ( info.GetDamageCustom() == 3 )
 		{
-			newInfo.ScaleDamage( m_fGluonDmgMultiplier );
+			newInfo.SetDamage( info.GetDamage() * m_fGluonDmgMultiplier );
 			DevMsg( 2, "Applying gluondamage multiplier %f \n", m_fGluonDmgMultiplier );
 		}
 

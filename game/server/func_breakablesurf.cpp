@@ -567,9 +567,14 @@ void CBreakableSurface::TraceAttack( const CTakeDamageInfo &info, const Vector &
 						// Shatter the strip and start counting again
 						else if (nHCount > 0)
 						{
+#ifdef _MSC_VER
+							Vector vBreakPos = (width*vWidthDir*m_flPanelWidth) + m_vCorner +
+													((height-nHCount)*vHeightDir*m_flPanelHeight);
+#else
 							Vector vBreakPos = m_vCorner + 
 													(width*vWidthDir*m_flPanelWidth) + 
 													((height-nHCount)*vHeightDir*m_flPanelHeight);
+#endif
 
 							CreateShards(vBreakPos, vAngles,
 								 vBlastDir,	  ptr->endpos,

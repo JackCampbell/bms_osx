@@ -1282,7 +1282,11 @@ void CGameMovement::SetupMovementBounds( CMoveData *pMove )
 	// bloat by traveling the max velocity in all directions, plus the stepsize up/down
 	Vector bloat;
 	bloat.Init(radius, radius, radius);
+#ifdef CLIENT_DLL
+	bloat.z += pPlayer->m_Local.m_flStepSize;
+#else
 	bloat += Vector( 0, 0, pPlayer->m_Local.m_flStepSize );
+#endif
 	AddPointToBounds( start + boxMaxs + bloat, moveMins, moveMaxs );
 	AddPointToBounds( start + boxMins - bloat, moveMins, moveMaxs );
 	// now build an optimized trace within these bounds
@@ -3072,7 +3076,12 @@ bool CGameMovement::LadderMove( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
+#if defined( CLIENT_DLL ) || defined( _MSC_VER )
+		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
+		wishdir = -wishdir;
+#else
 		wishdir = player->m_vecLadderNormal;
+#endif
 	}
 	else
 	{
@@ -3082,7 +3091,11 @@ bool CGameMovement::LadderMove( void )
 			for (int i=0 ; i<3 ; i++)       // Determine x and y parts of velocity
 				wishdir[i] = m_vecForward[i]*mv->m_flForwardMove + m_vecRight[i]*mv->m_flSideMove;
 
+#if defined( CLIENT_DLL ) || defined( _MSC_VER )
+			wishdir.NormalizeInPlace();
+#else
 			VectorNormalize(wishdir);
+#endif
 		}
 		else
 		{
@@ -3107,6 +3120,31 @@ bool CGameMovement::LadderMove( void )
 		if ( player->GetGroundEntity() != NULL )
 			return false;
 
+#if defined( CLIENT_DLL ) || defined( _MSC_VER )
+		if ( mv->m_vecVelocity.z <= 0.0f && mv->m_vecVelocity.z > -50.0f && fabsf( mv->m_vecVelocity.x ) > 0.0f && fabsf( mv->m_vecVelocity.y ) > 0.0f )
+		{
+			Vector vecStart = mv->GetAbsOrigin();
+			vecStart.z -= 6.0f;
+			Vector vecEnd = mv->GetAbsOrigin() - ( mv->m_vecVelocity.Normalized() * 24.0f );
+
+			TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask() & ~CONTENTS_PLAYERCLIP, COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+
+			if ( pm.fraction == 1.0f || !OnLadder( pm ) || pm.plane.normal.z == 1.0f )
+				return false;
+
+			player->SetMoveType( MOVETYPE_LADDER );
+			player->SetMoveCollide( MOVECOLLIDE_DEFAULT );
+			player->SetLadderNormal( pm.plane.normal );
+			mv->m_vecVelocity.Init();
+
+			TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
+			mv->SetAbsOrigin( pm.endpos );
+		}
+		else
+		{
+			return false;
+		}
+#else
 		if ( mv->m_vecVelocity.z > 0.0f || mv->m_vecVelocity.z <= -50.0f )
 			return false;
 
@@ -3129,6 +3167,7 @@ bool CGameMovement::LadderMove( void )
 
 		TracePlayerBBox( vecStart, vecEnd, PlayerSolidMask(), COLLISION_GROUP_PLAYER_MOVEMENT, pm );
 		mv->SetAbsOrigin( pm.endpos );
+#endif
 	}
 
 	player->SetMoveType( MOVETYPE_LADDER );
@@ -3185,7 +3224,7 @@ bool CGameMovement::LadderMove( void )
 			// Calculate player's intended velocity
 			//Vector velocity = (forward * gpGlobals->v_forward) + (right * gpGlobals->v_right);
 			VectorScale( m_vecForward, forwardSpeed, velocity );
-			VectorMA( velocity, rightSpeed, m_vecRight, velocity );
+			velocity.MulAdd( velocity, m_vecRight, rightSpeed );
 
 			// Perpendicular in the ladder plane
 			VectorCopy( vec3_origin, tmp );

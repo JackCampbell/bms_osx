@@ -32,6 +32,18 @@ void Pickup_ForcePlayerToDropThisObject( CBaseEntity *pTarget )
 
 bool IsPlayerHoldingItem( CBaseEntity *pEntity )
 {
+#ifdef _MSC_VER
+	if ( pEntity )
+	{
+		IPhysicsObject *pPhysics = pEntity->VPhysicsGetObject();
+		if ( pPhysics && ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+		{
+			return true;
+		}
+	}
+
+	return false;
+#else
 	if ( pEntity == NULL )
 		return false;
 
@@ -40,27 +52,28 @@ bool IsPlayerHoldingItem( CBaseEntity *pEntity )
 		return false;
 
 	return ( pPhysics->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) != 0;
+#endif
 }
 
 bool BreakOrDropPlayerHeldItem( CBaseEntity *pAttacker, CBaseEntity *pEntity, CTakeDamageInfo *pInfo, float flDamage )
 {
-	if ( !IsPlayerHoldingItem( pEntity ) )
-		return false;
-
-	bool bBreak = ( pInfo != NULL || flDamage > 0.0f );
-	if ( bBreak && pEntity->m_takedamage == DAMAGE_YES )
+	if ( IsPlayerHoldingItem( pEntity ) )
 	{
-		CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( pEntity );
-		if ( pProp )
+		if ( ( pInfo != NULL || flDamage > 0.0f ) && pEntity->m_takedamage == DAMAGE_YES )
 		{
-			CTakeDamageInfo info = pInfo ? *pInfo : CTakeDamageInfo( pAttacker, pAttacker, flDamage, DMG_CLUB );
-			pProp->Break( pAttacker, info );
-			return bBreak;
+			CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( pEntity );
+			if ( pProp )
+			{
+				pProp->Break( pAttacker, pInfo ? CTakeDamageInfo( *pInfo ) : CTakeDamageInfo( pAttacker, pAttacker, flDamage, DMG_CLUB ) );
+				return true;
+			}
 		}
+
+		Pickup_ForcePlayerToDropThisObject( pEntity );
+		return true;
 	}
 
-	Pickup_ForcePlayerToDropThisObject( pEntity );
-	return true;
+	return false;
 }
 
 

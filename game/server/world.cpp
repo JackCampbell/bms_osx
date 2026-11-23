@@ -322,6 +322,23 @@ void CProjectedDecal::ProjectDecal( CRecipientFilter& filter )
 	Vector vecForward;
 	GetVectors( &vecForward, NULL, NULL );
 
+#ifdef _MSC_VER
+	int nMask = HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID;
+
+	trace_t tr;
+	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, nMask, this, COLLISION_GROUP_NONE, &tr );
+	if ( tr.fraction != 1.0 )
+	{
+		if ( tr.hitbox )
+		{
+			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
+		}
+		else
+		{
+			te->WorldDecal( filter, 0.0, &tr.endpos, m_nTexture );
+		}
+	}
+#else
 	trace_t tr;
 	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecForward * m_flDistance, HasSpawnFlags( 1 ) ? MASK_SOLID_BRUSHONLY : MASK_SOLID, this, COLLISION_GROUP_NONE, &tr );
 	if ( tr.fraction != 1.0 )
@@ -335,6 +352,7 @@ void CProjectedDecal::ProjectDecal( CRecipientFilter& filter )
 			te->Decal( filter, 0.0, &tr.endpos, &tr.startpos, 0, tr.hitbox, m_nTexture );
 		}
 	}
+#endif
 #line 323
 }
 

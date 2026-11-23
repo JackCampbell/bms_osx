@@ -3657,10 +3657,21 @@ int CBaseEntity::UpdateTransmitState()
 	}
 
 	// Always send the world
+#ifdef _MSC_VER
+	if ( GetModelIndex() == 1 )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+	if ( IsEFlagSet( EFL_IN_SKYBOX ) )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+#else
 	if ( GetModelIndex() == 1 || IsEFlagSet( EFL_IN_SKYBOX ) )
 	{
 		return SetTransmitState( FL_EDICT_ALWAYS );
 	}
+#endif
 
 	// by default cull against PVS
 	return SetTransmitState( FL_EDICT_PVSCHECK );
@@ -5799,12 +5810,14 @@ static ConCommand le_editor_selection_mode_enabled("le_editor_selection_mode_ena
 
 void CC_NewLight_Picker_selection_Lock( void )
 {
-	if ( !CBaseEntity::m_bNewLightEditorSelect )
+	if ( CBaseEntity::m_bNewLightEditorSelect )
+	{
+		CBaseEntity::m_bNewLightEditorSelect_Lock = true;
+	}
+	else
 	{
 		Msg( "LIGHT_EDITOR>> ERROR - Locking Selection only works when Light picker is active \n" );
-		return;
 	}
-	CBaseEntity::m_bNewLightEditorSelect_Lock = true;
 }
 static ConCommand le_editor_selection_lock("le_editor_selection_lock", CC_NewLight_Picker_selection_Lock, "Locks the selected light and exits selection mode", FCVAR_CHEAT);
 
@@ -5817,12 +5830,14 @@ static ConCommand xe_editor_selection_mode_enabled("xe_editor_selection_mode_ena
 
 void CC_NewXog_Picker_selection_Lock( void )
 {
-	if ( !CBaseEntity::m_bNewXogEditorSelect )
+	if ( CBaseEntity::m_bNewXogEditorSelect )
+	{
+		CBaseEntity::m_bNewXogEditorSelect_Lock = true;
+	}
+	else
 	{
 		Msg( "XOG_EDITOR>> ERROR - Locking Selection only works when XOG picker is active \n" );
-		return;
 	}
-	CBaseEntity::m_bNewXogEditorSelect_Lock = true;
 }
 static ConCommand xe_editor_selection_lock("xe_editor_selection_lock", CC_NewXog_Picker_selection_Lock, "Locks the selected XOG and exits selection mode", FCVAR_CHEAT);
 
