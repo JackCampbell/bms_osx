@@ -3657,10 +3657,21 @@ int CBaseEntity::UpdateTransmitState()
 	}
 
 	// Always send the world
+#ifdef _MSC_VER
+	if ( GetModelIndex() == 1 )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+	if ( IsEFlagSet( EFL_IN_SKYBOX ) )
+	{
+		return SetTransmitState( FL_EDICT_ALWAYS );
+	}
+#else
 	if ( GetModelIndex() == 1 || IsEFlagSet( EFL_IN_SKYBOX ) )
 	{
 		return SetTransmitState( FL_EDICT_ALWAYS );
 	}
+#endif
 
 	// by default cull against PVS
 	return SetTransmitState( FL_EDICT_PVSCHECK );

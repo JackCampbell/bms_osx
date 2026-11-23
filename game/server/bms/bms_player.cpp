@@ -4372,14 +4372,7 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 			CWeapon_Frag *pFrag = dynamic_cast< CWeapon_Frag * >( pWeapon );
 			if ( pFrag )
 			{
-				Vector vecVelocity( 0, 0, 0 );
-				Vector vecAngVelocity( 0, 0, 0 );
-				CBlackMesaBaseDetonator *pGrenade = CBlackMesaBaseDetonator::Create( DETENATOR_FRAG, vecVelocity, vecAngVelocity, this, NULL, CBlackMesaBaseDetonator::DETONATOR_THROW_ORIGIN_DEFAULT );
-				if ( pGrenade )
-				{
-					pFrag->m_flFuseTime = Max( pFrag->GetFuseTime() - ( gpGlobals->curtime - pFrag->m_flPrimeTime ), 0.0f );
-					pGrenade->SetDetonateTimer( pFrag->m_flFuseTime );
-				}
+				pFrag->DropLiveGrenade( this );
 			}
 		}
 	}
@@ -4442,10 +4435,18 @@ void CBlackMesaPlayer::Event_Killed( const CTakeDamageInfo &info )
 	SetHealth( 0 );
 
 	variant_t variant;
+#ifdef _MSC_VER
 	if ( GetPlayerProxy() )
 	{
 		GetPlayerProxy()->FireNamedOutput( "PlayerDied", variant, this, this );
 	}
+#else
+	CBaseEntity *pProxy = GetPlayerProxy();
+	if ( pProxy )
+	{
+		pProxy->FireNamedOutput( "PlayerDied", variant, this, this );
+	}
+#endif
 
 	NotifyScriptsOfDeath();
 }
@@ -4652,12 +4653,8 @@ void CBlackMesaPlayer::Event_KilledOther( CBaseEntity *pVictim, const CTakeDamag
 		}
 	}
 
-#ifdef _MSC_VER
 	CFmtStrN<128> szModifiers( "%s,victimclass:%s", pszDomination, ( iszVictimClass != NULL_STRING ) ? STRING( iszVictimClass ) : "default" );
 	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, szModifiers );
-#else
-	SpeakIfAllowed( "TLK_PLAYER_KILLED_PLAYER", SPEECH_PRIORITY_NORMAL, CFmtStrN<128>( "%s,victimclass:%s", pszDomination, ( iszVictimClass != NULL_STRING ) ? STRING( iszVictimClass ) : "default" ) );
-#endif
 }
 
 //-----------------------------------------------------------------------------

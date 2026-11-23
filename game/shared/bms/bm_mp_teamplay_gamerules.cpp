@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #ifndef CLIENT_DLL
 #include "bm_mp_teamplay_gamerules.h"
 #include "bms_player.h"
@@ -66,7 +67,7 @@ void CBM_MP_Teamplay_GameRulesProxy::Activate( void )
 int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
 {
 	CTeam *pHighest = GetGlobalTeam( TEAM_MARINES );
-	for ( int i = TEAM_MARINES; i <= TEAM_SCIENTISTS; i++ )
+	for ( int i = TEAM_MARINES; i < 4; i++ )
 	{
 		CTeam *pTeam = GetGlobalTeam( i );
 		if ( pTeam->GetScore() > pHighest->GetScore() )
@@ -75,7 +76,10 @@ int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
 		}
 	}
 
-	return pHighest->GetTeamNumber();
+	if ( pHighest )
+		return pHighest->GetTeamNumber();
+
+	return -1;
 }
 
 int CBM_MP_Teamplay_GameRules::GetTeamWithFewestPlayers( void ) const
@@ -499,22 +503,26 @@ void CBM_MP_Teamplay_GameRules::LevelShutdownPostEntity( void )
 
 int CBM_MP_Teamplay_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint )
 {
-	if ( !pEntity )
-		return -1;
-
-	if ( pEntity->ClassMatches( "info_player_scientist" ) )
+	int iTeam = -1;
+	if ( pEntity )
 	{
-		bIsSpawnpoint = true;
-		return TEAM_SCIENTISTS;
+		if ( pEntity->ClassMatches( "info_player_scientist" ) )
+		{
+			iTeam = TEAM_SCIENTISTS;
+			bIsSpawnpoint = true;
+		}
+		else if ( pEntity->ClassMatches( "info_player_marine" ) )
+		{
+			iTeam = TEAM_MARINES;
+			bIsSpawnpoint = true;
+		}
+		else
+		{
+			iTeam = BaseClass::IsEntityASpawnpoint( pEntity, bIsSpawnpoint );
+		}
 	}
 
-	if ( pEntity->ClassMatches( "info_player_marine" ) )
-	{
-		bIsSpawnpoint = true;
-		return TEAM_MARINES;
-	}
-
-	return BaseClass::IsEntityASpawnpoint( pEntity, bIsSpawnpoint );
+	return iTeam;
 }
 
 const char *CBM_MP_Teamplay_GameRules::GetOverrideCharacter( const char *pszCharacter, int iTeam ) const
@@ -567,12 +575,21 @@ void CBM_MP_Teamplay_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeD
 	if ( pScorer )
 	{
 		int iPoints = IPointsForKill( pScorer, pVictim );
+#ifdef _MSC_VER
+		int iMin = 0;
+		CTeam *pTeam = pScorer->GetTeam();
+		if ( pTeam )
+		{
+			pTeam->AddScore( (std::max)( iMin, iPoints ) );
+		}
+#else
 		iPoints = MAX( 0, iPoints );
 		CTeam *pTeam = pScorer->GetTeam();
 		if ( pTeam )
 		{
 			pTeam->AddScore( iPoints );
 		}
+#endif
 	}
 
 	BaseClass::PlayerKilled( pVictim, info );

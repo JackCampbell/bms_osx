@@ -429,27 +429,32 @@ CXenGruntPod::CXenGruntPod()
 
 void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool bEnable )
 {
+	IPhysicsObject *pMyPhys = VPhysicsGetObject();
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
+	for ( ;; )
 	{
-		if ( pEntity->VPhysicsGetObject() && VPhysicsGetObject() )
+		pEntity = gEntList.FindEntityByName( pEntity, pszEntityName );
+		if ( !pEntity )
+			break;
+
+		IPhysicsObject *pOtherPhys = pEntity->VPhysicsGetObject();
+		if ( pMyPhys && pOtherPhys )
 		{
 			if ( bEnable )
 			{
-				PhysEnableEntityCollisions( VPhysicsGetObject(), pEntity->VPhysicsGetObject() );
+				PhysEnableEntityCollisions( pMyPhys, pOtherPhys );
 			}
 			else
 			{
-				PhysDisableEntityCollisions( VPhysicsGetObject(), pEntity->VPhysicsGetObject() );
+				PhysDisableEntityCollisions( pMyPhys, pOtherPhys );
 			}
 		}
 	}
 
-	string_t *pBegin = m_IgnoreCollisionWithTargetEntityNamesList.begin();
-	string_t *pEnd = m_IgnoreCollisionWithTargetEntityNamesList.end();
-	string_t *pFound = std::find_if( pBegin, pEnd, [pszEntityName]( const string_t &iszName ) { return !V_stricmp( STRING( iszName ), pszEntityName ); } );
-
-	int nIndex = ( pFound != pEnd ) ? pFound - pBegin : -1;
+	int nIndex = m_IgnoreCollisionWithTargetEntityNamesList.FindPredicate( [pszEntityName]( const string_t &iszName )
+	{
+		return !V_stricmp( STRING( iszName ), pszEntityName );
+	} );
 	if ( bEnable )
 	{
 		if ( nIndex == -1 )

@@ -235,10 +235,16 @@ void CGrenade_ElectroClusterProjectile::ElectroClusterProjectileTouch( CBaseEnti
 	if ( pOther == pThrower )
 		return;
 
-	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER ) || pOther->IsSolidFlagSet( FSOLID_VOLUME_CONTENTS ) )
+	if ( pOther->IsSolidFlagSet( FSOLID_TRIGGER ) )
 		return;
 
-	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE || pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
+	if ( pOther->IsSolidFlagSet( FSOLID_VOLUME_CONTENTS ) )
+		return;
+
+	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_GRENADE )
+		return;
+
+	if ( pOther->GetCollisionGroup() == BMSCOLLISION_GROUP_PROJECTILE )
 		return;
 
 	if ( pThrower && pOther->ClassMatches( pThrower->GetClassname() ) )

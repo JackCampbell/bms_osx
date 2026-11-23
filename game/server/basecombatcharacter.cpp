@@ -3581,6 +3581,27 @@ float CBaseCombatCharacter::GetTimeSinceLastInjury( int team /*= TEAM_ANY */ ) c
 //-----------------------------------------------------------------------------
 bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 {
+#ifdef _MSC_VER
+	if ( PropBreakablePrecacheAll( GetModelName() ) <= 0 )
+		return false;
+
+	SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
+
+	ConVarRef violence_hgibs( "violence_hgibs" );
+	ConVarRef violence_agibs( "violence_agibs" );
+	if ( HasHumanGibs() )
+	{
+		if ( violence_hgibs.IsValid() && !violence_hgibs.GetBool() )
+			return false;
+	}
+	else if ( HasAlienGibs() )
+	{
+		if ( violence_agibs.IsValid() && !violence_agibs.GetBool() )
+			return false;
+	}
+
+	return BlackMesaGibManager()->ShouldGib( criteria );
+#else
 	if ( PropBreakablePrecacheAll( GetModelName() ) > 0 )
 	{
 		SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
@@ -3601,6 +3622,7 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 		return BlackMesaGibManager()->ShouldGib( criteria );
 	}
 	return false;
+#endif
 #line 3591
 }
 
