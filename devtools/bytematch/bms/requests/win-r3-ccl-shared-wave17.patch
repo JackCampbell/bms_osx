@@ -1,0 +1,37 @@
+diff --git a/game/shared/bms/bms_basedetenator.cpp b/game/shared/bms/bms_basedetenator.cpp
+index 0d345bf38..299be2252 100644
+--- a/game/shared/bms/bms_basedetenator.cpp
++++ b/game/shared/bms/bms_basedetenator.cpp
+@@ -413,6 +413,10 @@ C_BlackMesaBaseDetonator::C_BlackMesaBaseDetonator()
+ 	m_bShouldAttempNearMiss = false;
+ 	m_flNextNearMissCheck = 0.0f;
+ 	m_bNearMissPlayed = false;
++#ifdef _MSC_VER
++	m_hThrower = NULL;
++	m_hOriginalThrower = NULL;
++#endif
+ }
+ 
+ C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
+diff --git a/game/shared/bms/env_material_timer.cpp b/game/shared/bms/env_material_timer.cpp
+index acca7a648..b007841e6 100644
+--- a/game/shared/bms/env_material_timer.cpp
++++ b/game/shared/bms/env_material_timer.cpp
+@@ -153,10 +153,17 @@ C_MaterialCountdown::~C_MaterialCountdown()
+ 
+ C_MaterialCountdown *GetMaterialCountdown()
+ {
++#ifdef _MSC_VER
++	if ( s_MaterialCountdowns.Count() <= 0 )
++		return NULL;
++
++	return s_MaterialCountdowns[0];
++#else
+ 	if ( s_MaterialCountdowns.Count() > 0 )
+ 		return s_MaterialCountdowns[0];
+ 
+ 	return NULL;
++#endif
+ }
+ 
+ C_MaterialCountdown::C_MaterialCountdown()

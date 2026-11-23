@@ -1,0 +1,63 @@
+diff --git a/game/client/c_baseplayer.cpp b/game/client/c_baseplayer.cpp
+index 99f65cbc9..6f309c24b 100644
+--- a/game/client/c_baseplayer.cpp
++++ b/game/client/c_baseplayer.cpp
+@@ -859,7 +859,13 @@ void C_BasePlayer::PostDataUpdate( DataUpdateType_t updateType )
+ 		float flTimeDelta = m_flSimulationTime - m_flOldSimulationTime;
+ 		if ( flTimeDelta > 0  &&  !( IsNoInterpolationFrame() || bForceEFNoInterp ) )
+ 		{
++#ifdef _MSC_VER
++			Vector vecDelta = GetNetworkOrigin() - GetOldOrigin();
++			float flInv = 1.0f / flTimeDelta;
++			Vector newVelo( vecDelta.x / flTimeDelta, vecDelta.y * flInv, vecDelta.z * flInv );
++#else
+ 			Vector newVelo = (GetNetworkOrigin() - GetOldOrigin()  ) / flTimeDelta;
++#endif
+ 			SetLocalVelocity( newVelo );
+ 		}
+ 	}
+diff --git a/game/shared/baseentity_shared.cpp b/game/shared/baseentity_shared.cpp
+index 764794363..becf9a06b 100644
+--- a/game/shared/baseentity_shared.cpp
++++ b/game/shared/baseentity_shared.cpp
+@@ -1155,6 +1155,18 @@ static Vector GetReasonablePosition( const Vector &vecPosition )
+ 
+ static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 768, int nWarnRevolutions = 960 )
+ {
++#if defined( CLIENT_DLL ) && defined( _MSC_VER )
++	float flMaxAngle = nWarnRevolutions * 360.0;
++	QAngle angReasonable = angles;
++	for ( int i = 0; i < 3; ++i )
++	{
++		float flAngle = angReasonable[i];
++		if ( !IsFinite( flAngle ) )
++			angReasonable[i] = 0.0f;
++		else if ( fabs( flAngle ) > flMaxAngle )
++			angReasonable[i] = fmodf( flAngle, 360.0f ) + Clamp( (int)( flAngle / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
++	}
++#else
+ 	QAngle angReasonable = angles;
+ 	float flMaxAngle = nWarnRevolutions * 360.0;
+ 	for ( int i = 0; i < 3; ++i )
+@@ -1164,6 +1176,7 @@ static QAngle GetReasonableAngles( const QAngle &angles, int nMaxRevolutions = 7
+ 		else if ( fabs( angReasonable[i] ) > flMaxAngle )
+ 			angReasonable[i] = fmodf( angReasonable[i], 360.0f ) + Clamp( (int)( angReasonable[i] / 360.0f ), -nMaxRevolutions, nMaxRevolutions ) * 360.0f;
+ 	}
++#endif
+ 	return angReasonable;
+ }
+ #line 1139
+diff --git a/game/shared/baseplayer_shared.cpp b/game/shared/baseplayer_shared.cpp
+index 8a03ca6e7..d6c596cbc 100644
+--- a/game/shared/baseplayer_shared.cpp
++++ b/game/shared/baseplayer_shared.cpp
+@@ -1889,7 +1889,9 @@ void CBasePlayer::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int
+ 		return;
+ 	}
+ 
++#if !defined( CLIENT_DLL ) || !defined( _MSC_VER )
+ 	BaseClass::MakeTracer( vecTracerSrc, tr, iTracerType );
++#endif
+ }
+ 
+ 
