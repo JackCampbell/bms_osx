@@ -224,8 +224,18 @@ void CBlackMesaHeatMap::LogDeath( IGameEvent *event )
 
 void CBlackMesaHeatMap::FireGameEvent( IGameEvent *event )
 {
+#ifdef _MSC_VER
+	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
+	{
+		if ( event && !Q_strcmp( event->GetName(), "player_death" ) )
+		{
+			LogDeath( event );
+		}
+	}
+#else
 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() && event && !strcmp( event->GetName(), "player_death" ) )
 	{
 		LogDeath( event );
 	}
+#endif
 }
