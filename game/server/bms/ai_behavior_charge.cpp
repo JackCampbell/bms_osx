@@ -301,22 +301,18 @@ void CAI_ChargeBehavior::RunTask( const Task_t *pTask )
 //-----------------------------------------------------------------------------
 bool CAI_ChargeBehavior::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
 {
-	if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS )
+	if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() && pEntity->VPhysicsGetObject()->GetMass() <= 750.0f )
 	{
-		IPhysicsObject *pPhysics = pEntity->VPhysicsGetObject();
-		if ( pPhysics && pPhysics->GetMass() <= 750.0f )
+		if ( pEntity->m_takedamage == DAMAGE_YES )
 		{
-			if ( pEntity->m_takedamage == DAMAGE_YES )
+			CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( pEntity );
+			if ( pProp )
 			{
-				CBreakableProp *pProp = dynamic_cast< CBreakableProp * >( pEntity );
-				if ( pProp )
-				{
-					CTakeDamageInfo info( GetOuter(), GetOuter(), pEntity->GetHealth(), DMG_CLUB );
-					pProp->Break( GetOuter(), info );
-				}
+				CTakeDamageInfo info( GetOuter(), GetOuter(), pEntity->GetHealth(), DMG_CLUB );
+				pProp->Break( GetOuter(), info );
 			}
-			return false;
 		}
+		return false;
 	}
 
 	return true;

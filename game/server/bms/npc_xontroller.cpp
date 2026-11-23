@@ -388,17 +388,16 @@ void CNPC_Xontroller::BehaviorTreeNodeInitialize( int iTaskId, float flTaskData,
 //-----------------------------------------------------------------------------
 BehaviorResult_e CNPC_Xontroller::BehaviorTreeNodeUpdate( int iTaskId, float flTaskData, const string_t &strTaskData )
 {
-	switch ( iTaskId )
+	if ( iTaskId == TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME )
 	{
-	case TASK_XEN_CONTROLLER_TELEKINESIS_SELECT_OBJECTS_BY_NAME:
 		return TelekinesisSelectObjectsByName( strTaskData, m_selectedTelekinesisObjectsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
-
-	case TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME:
-		return MindControlSelectPawnsByName( strTaskData, m_selectedPawnsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
-
-	default:
-		return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
 	}
+	else if ( iTaskId == TASK_XEN_CONTROLLER_MIND_CONTROL_SELECT_PAWNS_BY_NAME )
+	{
+		return MindControlSelectPawnsByName( strTaskData, m_selectedPawnsList, NULL, NULL ) ? BEHAVIOR_SUCCESS : BEHAVIOR_FAILURE;
+	}
+
+	return BaseClass::BehaviorTreeNodeUpdate( iTaskId, flTaskData, strTaskData );
 }
 
 //-----------------------------------------------------------------------------
@@ -466,9 +465,10 @@ bool CNPC_Xontroller::ReleasePawn( CNPC_Xort *pPawn )
 
 	for ( int i = m_controlledPawnsList.Count() - 1; i >= 0; i-- )
 	{
-		if ( m_controlledPawnsList[i] == pPawn )
+		CNPC_Xort *pControlledPawn = m_controlledPawnsList[i];
+		if ( pControlledPawn == pPawn )
 		{
-			pPawn->NotifyAboutAlienControllerOwnerRelease( this );
+			pControlledPawn->NotifyAboutAlienControllerOwnerRelease( this );
 			m_controlledPawnsList.Remove( i );
 			return true;
 		}

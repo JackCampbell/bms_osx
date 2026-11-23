@@ -2324,19 +2324,17 @@ int CNPC_Xort::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
 
-	if ( gpGlobals->curtime > m_flNextDamageCallTime )
+	if ( gpGlobals->curtime > m_flNextDamageCallTime &&
+		 ( m_nXortState == XORT_STATE_EVIL ||
+		   ( !sk_xort_dumb_mode_enabled.GetBool() && (float)( GetHealth() / GetMaxHealth() ) < sk_xort_dmg_call_hp_threshold_for_neutrals.GetFloat() && m_nXortState == XORT_STATE_NEUTRAL ) ) )
 	{
-		if ( m_nXortState == XORT_STATE_EVIL ||
-			 ( !sk_xort_dumb_mode_enabled.GetBool() && (float)( GetHealth() / GetMaxHealth() ) < sk_xort_dmg_call_hp_threshold_for_neutrals.GetFloat() && m_nXortState == XORT_STATE_NEUTRAL ) )
-		{
-			m_flNextDamageCallTime = gpGlobals->curtime + sk_xort_dmg_call_cooldown.GetFloat();
-			IamInDangerCall( newInfo.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
-			return nRet;
-		}
+		m_flNextDamageCallTime = gpGlobals->curtime + sk_xort_dmg_call_cooldown.GetFloat();
+		IamInDangerCall( newInfo.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
 	}
-
-	if ( HasCondition( COND_HEAVY_DAMAGE ) )
-		m_flNextDamageCallTime -= fabs( sk_xort_dmg_call_cooldown.GetFloat() * 0.5f );
+	else if ( HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		m_flNextDamageCallTime -= fabsf( sk_xort_dmg_call_cooldown.GetFloat() * 0.5f );
+	}
 
 	return nRet;
 }

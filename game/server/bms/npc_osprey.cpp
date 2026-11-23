@@ -68,6 +68,10 @@ public:
 
 	virtual void	Spawn();
 	virtual void	Precache();
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void			PrecacheTemplates();
 	virtual bool	KeyValue( const char *szKeyName, const char *szValue );
 	virtual Class_T	Classify() { return CLASS_MACHINE; }
 	virtual void	TraceAttack( const CTakeDamageInfo &info, const Vector &vecDir, trace_t *ptr, CDmgAccumulator *pAccumulator );
@@ -291,13 +295,11 @@ void CNPC_Osprey::InputBeginRappelling( inputdata_t &inputdata )
 }
 
 //-----------------------------------------------------------------------------
-void CNPC_Osprey::Precache()
+#ifndef _MSC_VER
+inline
+#endif
+void CNPC_Osprey::PrecacheTemplates()
 {
-	PrecacheParticleSystem( "osprey_smoke_propeller" );
-	PrecacheParticleSystem( "osprey_smoke_center" );
-
-	PropBreakablePrecacheAll( MAKE_STRING( OSPREY_MODEL ) );
-
 	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
 	{
 		if ( m_GruntRoster[i].sTemplateName != NULL_STRING )
@@ -308,6 +310,16 @@ void CNPC_Osprey::Precache()
 			}
 		}
 	}
+}
+
+void CNPC_Osprey::Precache()
+{
+	PrecacheParticleSystem( "osprey_smoke_propeller" );
+	PrecacheParticleSystem( "osprey_smoke_center" );
+
+	PropBreakablePrecacheAll( MAKE_STRING( OSPREY_MODEL ) );
+
+	PrecacheTemplates();
 
 	BaseClass::Precache();
 }
@@ -591,8 +603,7 @@ bool CNPC_Osprey::IsReadyToDeploy()
 		}
 		else
 		{
-			m_GruntRoster.FastRemove( i );
-			i--;
+			m_GruntRoster.FastRemove( i-- );
 		}
 	}
 
@@ -604,7 +615,7 @@ inline
 #endif
 void CNPC_Osprey::CalculateReinforcements()
 {
-	m_ReinforcementIndex.RemoveAll();
+	m_ReinforcementIndex.Purge();
 	for ( int i = 0; i < m_GruntRoster.Count(); i++ )
 	{
 		if ( m_GruntRoster[i].sTemplateData != NULL_STRING )
@@ -616,8 +627,7 @@ void CNPC_Osprey::CalculateReinforcements()
 		}
 		else
 		{
-			m_GruntRoster.FastRemove( i );
-			i--;
+			m_GruntRoster.FastRemove( i-- );
 		}
 	}
 }
@@ -712,25 +722,21 @@ CAI_BaseNPC *CNPC_Osprey::SpawnNextGrunt()
 		if ( !m_GruntRoster.IsValidIndex( iGrunt ) )
 			continue;
 
-		CGruntList &grunt = m_GruntRoster[iGrunt];
-		if ( grunt.Entity && grunt.Entity->IsAlive() )
+		if ( m_GruntRoster[iGrunt].Entity && m_GruntRoster[iGrunt].Entity->IsAlive() )
 			continue;
 
-		if ( grunt.sTemplateData != NULL_STRING )
+		if ( m_GruntRoster[iGrunt].sTemplateData != NULL_STRING )
 		{
 			CBaseEntity *pEntity = NULL;
-			MapEntity_ParseEntity( pEntity, STRING( grunt.sTemplateData ), NULL );
-			grunt.Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
+			MapEntity_ParseEntity( pEntity, STRING( m_GruntRoster[iGrunt].sTemplateData ), NULL );
+			m_GruntRoster[iGrunt].Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
 		}
 
 		m_ReinforcementIndex.FastRemove( i );
 		i--;
 
-		CAI_BaseNPC *pGrunt = grunt.Entity;
-		if ( !pGrunt )
-			continue;
-
-		return pGrunt;
+		if ( m_GruntRoster[iGrunt].Entity )
+			return m_GruntRoster[iGrunt].Entity;
 	}
 
 	return NULL;

@@ -114,7 +114,7 @@ enum
 	}
 
 //=============================================================================
-class CNPCXenTree : public CAI_BaseNPC
+class CNPCXenTree final : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CNPCXenTree, CAI_BaseNPC );
 	DECLARE_DATADESC();
@@ -427,6 +427,16 @@ int CNPCXenTree::SelectSchedule( void )
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+__declspec(noinline)
+#else
+inline
+#endif
+static float XenTreeSign( float x )
+{
+	return ( x < 0.0f ) ? -1.0f : 1.0f;
+}
+
 void CNPCXenTree::StartTask( const Task_t *pTask )
 {
 	Vector vecToEnemy;
@@ -458,7 +468,8 @@ void CNPCXenTree::StartTask( const Task_t *pTask )
 
 			Vector vecForward, vecUp, vecRight;
 			GetVectors( &vecForward, &vecRight, &vecUp );
-			m_flAttackYaw *= ( DotProduct( vecToEnemy, vecRight ) > 0 ) ? -1.0f : 1.0f;
+			float flSide = -DotProduct( vecRight, vecToEnemy );
+			m_flAttackYaw *= XenTreeSign( flSide );
 		}
 		return;
 

@@ -535,22 +535,19 @@ void CNPC_Gargantua::MeleeAttack( bool bRight )
 				pPlayer->VelocityPunch( vecForward + vecRight + vecUp );
 				UTIL_ScreenShake( pPlayer->GetAbsOrigin(), 100.0f, 1.5f, 1.0f, 2.0f, SHAKE_START );
 			}
-			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS )
+			else if ( pHurt->GetMoveType() == MOVETYPE_VPHYSICS && pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() )
 			{
-				if ( pHurt->VPhysicsGetObject() && pHurt->VPhysicsGetObject()->IsMoveable() )
+				if ( pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
 				{
-					if ( pHurt->VPhysicsGetObject() && ( pHurt->VPhysicsGetObject()->GetGameFlags() & FVPHYSICS_PLAYER_HELD ) )
+					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
+					if ( pProp )
 					{
-						CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
-						if ( pProp )
-						{
-							CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
-							pProp->Break( this, info );
-						}
-						else
-						{
-							Pickup_ForcePlayerToDropThisObject( pHurt );
-						}
+						CTakeDamageInfo info( this, this, sk_gargantua_melee_dmg.GetFloat(), DMG_CLUB );
+						pProp->Break( this, info );
+					}
+					else
+					{
+						Pickup_ForcePlayerToDropThisObject( pHurt );
 					}
 				}
 			}

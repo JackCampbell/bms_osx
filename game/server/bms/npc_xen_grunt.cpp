@@ -491,17 +491,13 @@ bool CNPC_XenGrunt::ValidHeadTarget( const Vector &lookTargetPos )
 //-----------------------------------------------------------------------------
 void CNPC_XenGrunt::StartTouch( CBaseEntity *pOther )
 {
-	CBaseCombatCharacter *pBCC = pOther ? dynamic_cast<CBaseCombatCharacter *>( pOther ) : NULL;
+	CBaseCombatCharacter *pBCC = dynamic_cast<CBaseCombatCharacter *>( pOther );
 	if ( pBCC )
 	{
 		Vector vecMyVel = GetAbsVelocity();
 		Vector vecOtherVel = pOther->GetAbsVelocity();
-		float flSpeed = VectorLength( vecMyVel ) + VectorLength( vecOtherVel );
-
-		Vector vecDir = ( pOther->EyePosition() - EyePosition() ).Normalized();
-
-		Vector vecForce = vecDir * flSpeed;
-		float flDamage = MIN( VectorLength( vecForce ) * 0.02f, 50.0f );
+		Vector vecForce = ( pOther->EyePosition() - EyePosition() ).Normalized() * ( vecMyVel.Length() + vecOtherVel.Length() );
+		float flDamage = Min( vecForce.Length() * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
 			CTakeDamageInfo info( this, this, vecForce, EyePosition(), flDamage, DMG_CRUSH );
@@ -598,7 +594,7 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 
 		Vector vecOffset;
 		VectorSubtract( vecEnemyPredictedPos, pEnemy->GetAbsOrigin(), vecOffset );
-		vecTarget = pEnemy->BodyTarget( vecPredictedPos ) + vecOffset;
+		vecTarget = vecOffset + pEnemy->BodyTarget( vecPredictedPos );
 	}
 	else
 	{
@@ -623,31 +619,30 @@ void CNPC_XenGrunt::ShootHornet( bool bSwarm )
 	const float flRadius = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_offset_radius.GetFloat() : 0.0f;
 	const float flAmount = bSwarm ? sk_xen_grunt_hornet_swarm_projectiles_amount.GetFloat() : 1.0f;
 	const float flRadiusScale = bSwarm ? sk_xen_grunt_hornet_swarm_radius_scale.GetFloat() : 1.0f;
-	const float flStep = ( 2.0f * M_PI_F ) / flAmount;
 
-	for ( float flAngle = 0.0f; flAngle < 2.0f * M_PI_F; flAngle += flStep )
+	for ( float flAngle = 0.0f, flStep = ( 2.0f * M_PI_F ) / flAmount; flAngle < 2.0f * M_PI_F; flAngle += flStep )
 	{
-		float flSin = sinf( flAngle + 1.5f * M_PI_F );
-		float flCos = cosf( flAngle + 1.5f * M_PI_F );
-
 		Vector vecSpawn = vecMuzzle;
-		vecSpawn += ( vecUp * flSin + vecRight * flCos ) * flRadius;
+		vecSpawn += vecRight * cosf( flAngle + 1.5f * M_PI_F ) * flRadius;
+		vecSpawn += vecUp * sinf( flAngle + 1.5f * M_PI_F ) * flRadius;
 
 		CBlackMesaBaseDetonator *pHornet = CBlackMesaBaseDetonator::Create( DETENATOR_HORNET, vecSpawn, angShoot, vecVelocity, vecAngVelocity, this );
 		if ( !pHornet )
 			continue;
 
-		float flStartAngle = bSwarm ? flAngle : RandomFloat( -M_PI_F, M_PI_F );
-		float flNoiseFactor = RandomFloat( bSwarm ? 0.125f : 0.0f, bSwarm ? 0.875f : 0.4375f );
+		variant_t startAngleVariant;
+		startAngleVariant.SetFloat( bSwarm ? flAngle : RandomFloat( -M_PI_F, M_PI_F ) );
 
-		variant_t value;
-		pHornet->AcceptInput( "DisableSeeking", this, this, value, 0 );
-		value.SetFloat( flStartAngle );
-		pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, value, 0 );
-		value.SetFloat( flNoiseFactor );
-		pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, value, 0 );
-		value.SetFloat( flRadiusScale );
-		pHornet->AcceptInput( "SetSwarmingWithRadiusScale", this, this, value, 0 );
+		variant_t noiseFactorVariant;
+		noiseFactorVariant.SetFloat( RandomFloat( bSwarm ? 0.125f : 0.0f, bSwarm ? 0.875f : 0.4375f ) );
+
+		variant_t radiusScaleVariant;
+		radiusScaleVariant.SetFloat( flRadiusScale );
+
+		pHornet->AcceptInput( "DisableSeeking", this, this, variant_t(), 0 );
+		pHornet->AcceptInput( "SetSwarmingWithStartingAngle", this, this, startAngleVariant, 0 );
+		pHornet->AcceptInput( "SetSwarmingWithNoiseFactor", this, this, noiseFactorVariant, 0 );
+		pHornet->AcceptInput( "SetSwarmingWithRadiusScale", this, this, radiusScaleVariant, 0 );
 	}
 }
 
@@ -662,9 +657,7 @@ void CNPC_XenGrunt::MeleeAttack( bool bRight )
 	AngleVectors( GetLocalAngles(), &vecForward, &vecRight, &vecUp );
 
 	float flForce = sk_xen_grunt_melee_force.GetFloat();
-	Vector vecForce = vecRight * ( bRight ? 96.0f : -96.0f ) + vecForward * 480.0f + vecUp * 32.0f;
-	VectorNormalize( vecForce );
-	vecForce *= flForce;
+	Vector vecForce = ( vecRight * ( bRight ? 96.0f : -96.0f ) + vecForward * 480.0f + vecUp * 32.0f ).Normalized() * flForce;
 
 	QAngle angViewPunch = UTIL_QAngleFromConVar( bRight ? sk_xen_grunt_melee_viewpunch_low : sk_xen_grunt_melee_viewpunch_high );
 
@@ -705,8 +698,7 @@ void CNPC_XenGrunt::MeleeAttack( bool bRight )
 			CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHit );
 			if ( pProp )
 			{
-				CTakeDamageInfo breakInfo( this, this, pProp->GetHealth(), DMG_CLUB );
-				pProp->Break( this, breakInfo );
+				pProp->Break( this, CTakeDamageInfo( this, this, pProp->GetHealth(), DMG_CLUB ) );
 			}
 		}
 	}

@@ -269,7 +269,14 @@ void CNPC_Lav::UpdateOnRemove()
 //-----------------------------------------------------------------------------
 int CNPC_Lav::TranslateSchedule( int scheduleType )
 {
-	if ( ( scheduleType >= SCHED_WAIT_FOR_SCRIPT && scheduleType <= SCHED_SCRIPTED_FACE ) || scheduleType == SCHED_IDLE_WALK )
+	if ( scheduleType == SCHED_IDLE_WALK ||
+		 scheduleType == SCHED_WAIT_FOR_SCRIPT ||
+		 scheduleType == SCHED_AISCRIPT ||
+		 scheduleType == SCHED_SCRIPTED_WALK ||
+		 scheduleType == SCHED_SCRIPTED_RUN ||
+		 scheduleType == SCHED_SCRIPTED_CUSTOM_MOVE ||
+		 scheduleType == SCHED_SCRIPTED_WAIT ||
+		 scheduleType == SCHED_SCRIPTED_FACE )
 		return BaseClass::TranslateSchedule( scheduleType );
 
 	return SCHED_IDLE_STAND;

@@ -58,7 +58,14 @@ LINK_ENTITY_TO_CLASS( trigger_teleport, CTriggerTeleport );
 void CTriggerTeleport::InputSetTarget( inputdata_t &inputdata )
 {
 	const char *pszTarget = inputdata.value.String();
+#ifdef _MSC_VER
+	if ( pszTarget && pszTarget[0] )
+		m_target = MAKE_STRING( pszTarget );
+	else
+		m_target = NULL_STRING;
+#else
 	m_target = ( pszTarget && pszTarget[0] ) ? MAKE_STRING( pszTarget ) : NULL_STRING;
+#endif
 }
 
 int CTriggerTeleport::UpdateTransmitState( void )
