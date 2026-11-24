@@ -54,6 +54,7 @@ public:
 	DECLARE_DATADESC();
 
 	C_EnvLaserDot();
+	virtual ~C_EnvLaserDot() {}
 
 	virtual int ObjectCaps( void ) { return ( BaseClass::ObjectCaps() & ~FCAP_ACROSS_TRANSITION ) | FCAP_DONT_SAVE; }
 

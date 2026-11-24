@@ -538,27 +538,28 @@ int CBlackMesaPlayerAnimState::SelectWeightedSequence( Activity activity )
 //-----------------------------------------------------------------------------
 Activity CBlackMesaPlayerAnimState::TranslateActivity( Activity actDesired )
 {
+	Activity translateActivity = actDesired;
 	CBaseCombatWeapon *pWeapon = GetBasePlayer() ? GetBasePlayer()->GetActiveWeapon() : NULL;
 	if ( pWeapon )
 	{
-		actDesired = pWeapon->ActivityOverride( actDesired, NULL );
+		translateActivity = pWeapon->ActivityOverride( actDesired, NULL );
 	}
 	else
 	{
 		switch ( actDesired )
 		{
-		case ACT_MP_STAND_IDLE:	actDesired = ACT_BMMP_IDLE; break;
-		case ACT_MP_CROUCH_IDLE: actDesired = ACT_BMMP_CROUCH_IDLE; break;
-		case ACT_MP_RUN:		actDesired = ACT_BMMP_RUN; break;
-		case ACT_MP_CROUCHWALK:	actDesired = ACT_BMMP_WALK_CROUCH; break;
-		case ACT_MP_JUMP_START:	actDesired = ACT_BMMP_JUMP_START; break;
-		case ACT_MP_JUMP_FLOAT:	actDesired = ACT_BMMP_JUMP_FLOAT; break;
-		case ACT_MP_JUMP_LAND:	actDesired = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
-		case ACT_MP_SWIM:		actDesired = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
+		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
+		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
+		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
 		}
 	}
 
-	return actDesired;
+	return translateActivity;
 }
 
 //-----------------------------------------------------------------------------
@@ -995,7 +996,8 @@ bool CBlackMesaPlayerAnimState::HandleJumping( Activity &idealActivity )
 //-----------------------------------------------------------------------------
 bool CBlackMesaPlayerAnimState::HandleDucking( Activity &idealActivity )
 {
-	if ( GetBasePlayer()->GetFlags() & FL_DUCKING )
+	bool bDucking = ( GetBasePlayer()->GetFlags() & FL_DUCKING ) != 0;
+	if ( bDucking )
 	{
 		if ( GetOuterXYSpeed() > MOVING_MINIMUM_SPEED )
 		{
@@ -1103,43 +1105,46 @@ bool CBlackMesaPlayerAnimState::HandleMoving( Activity &idealActivity )
 //-----------------------------------------------------------------------------
 float CBlackMesaPlayerAnimState::GetCurrentMaxGroundSpeed()
 {
+	float flSpeed = 1.0f;
 	CStudioHdr *pStudioHdr = GetBasePlayer()->GetModelPtr();
 
-	if ( pStudioHdr == NULL )
-		return 1.0f;
-
-	if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
+	if ( pStudioHdr != NULL )
 	{
-		float prevX = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveX );
-		float prevY = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveY );
+		if ( m_PoseParameterData.m_iAnimType == BM_ANIMTYPE_9WAY )
+		{
+			float prevX = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveX );
+			float prevY = GetBasePlayer()->GetPoseParameter( m_PoseParameterData.m_iMoveY );
 
-		float d = MAX( fabs( prevX ), fabs( prevY ) );
-		float newX, newY;
-		if ( d <= FLT_EPSILON )
-		{ 
-			newX = 1.0;
-			newY = 0.0;
+			float d = MAX( fabs( prevX ), fabs( prevY ) );
+			float newX, newY;
+			if ( d <= FLT_EPSILON )
+			{ 
+				newX = 1.0;
+				newY = 0.0;
+			}
+			else
+			{
+				newX = prevX / d;
+				newY = prevY / d;
+			}
+
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, newX );
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, newY );
+
+			flSpeed = GetBasePlayer()->GetSequenceGroundSpeed( GetBasePlayer()->GetSequence() );
+
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, prevX );
+			GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, prevY );
 		}
 		else
 		{
-			newX = prevX / d;
-			newY = prevY / d;
+			flSpeed = sv_speed_mp.GetFloat();
+			if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
+			{
+				flSpeed *= sv_speed_crouch_crop.GetFloat();
+			}
 		}
-
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, newX );
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, newY );
-
-		float speed = GetBasePlayer()->GetSequenceGroundSpeed( GetBasePlayer()->GetSequence() );
-
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, prevX );
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, prevY );
-
-		return speed;
 	}
-
-	float flSpeed = sv_speed_mp.GetFloat();
-	if ( GetBasePlayer()->m_Local.m_bDucking || GetBasePlayer()->m_Local.m_bDucked )
-		return flSpeed * sv_speed_crouch_crop.GetFloat();
 
 	return flSpeed;
 #line 1147
@@ -1367,23 +1372,43 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
 	m_PoseParameterData.m_iMoveX = GetBasePlayer()->LookupPoseParameter( pStudioHdr, "move_x" );
 	m_PoseParameterData.m_iMoveY = GetBasePlayer()->LookupPoseParameter( pStudioHdr, "move_y" );
 
+#if defined( _MSC_VER ) && defined( CLIENT_DLL )
+	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
+	{
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_9WAY;
+		m_PoseParameterData.m_bHasJumpGestures = true;
+	}
+	else if ( m_PoseParameterData.m_iMoveYaw != -1 && m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iBodyYaw != -1 )
+	{
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
+		m_PoseParameterData.m_bHasJumpGestures = false;
+	}
+	else
+	{
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
+		m_PoseParameterData.m_bHasJumpGestures = false;
+	}
+
+	return ( m_PoseParameterData.m_iAnimType != BM_ANIMTYPE_NONE );
+#else
 	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
 	{
 		m_PoseParameterData.m_bHasJumpGestures = true;
 		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_9WAY;
-		return true;
 	}
-
-	if ( m_PoseParameterData.m_iAimPitch == -1 || m_PoseParameterData.m_iMoveYaw == -1 || m_PoseParameterData.m_iBodyYaw == -1 )
+	else if ( m_PoseParameterData.m_iMoveYaw != -1 && m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iBodyYaw != -1 )
+	{
+		m_PoseParameterData.m_bHasJumpGestures = false;
+		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
+	}
+	else
 	{
 		m_PoseParameterData.m_bHasJumpGestures = false;
 		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
-		return false;
 	}
 
-	m_PoseParameterData.m_bHasJumpGestures = false;
-	m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
-	return true;
+	return ( m_PoseParameterData.m_iAnimType != BM_ANIMTYPE_NONE );
+#endif
 }
 
 float SnapYawTo( float flValue )
@@ -1475,8 +1500,8 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
 	}
 	else
 	{
-		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
 		vecCurrentMoveYaw.y = flYaw;
+		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
 	}
 
 	m_DebugAnimData.m_vecMoveYaw = vecCurrentMoveYaw;
@@ -2064,6 +2089,19 @@ void CBlackMesaPlayerAnimState::DebugGestureInfo( void )
 		{
 			if( pGesture->m_bActive )
 			{
+#ifdef _MSC_VER
+				float flPlaybackRate = pGesture->m_pAnimLayer->m_flPlaybackRate;
+				float flCycle = pGesture->m_pAnimLayer->m_flCycle;
+				int nSequence = pGesture->m_pAnimLayer->m_nSequence;
+
+				Anim_StatePrintf( iLine++, "Gesture Slot %d(%s): %s %s(A:%s, C:%f P:%f)\n", 
+					iGesture, 
+					s_aGestureSlotNames[iGesture],
+					ActivityList_NameForIndex( pGesture->m_iActivity ),
+					GetSequenceName( pPlayer->GetModelPtr(), nSequence ),
+					( pGesture->m_bAutoKill ? "true" : "false" ),
+					flCycle, flPlaybackRate );
+#else
 				Anim_StatePrintf( iLine++, "Gesture Slot %d(%s): %s %s(A:%s, C:%f P:%f)\n", 
 					iGesture, 
 					s_aGestureSlotNames[iGesture],
@@ -2071,6 +2109,7 @@ void CBlackMesaPlayerAnimState::DebugGestureInfo( void )
 					GetSequenceName( pPlayer->GetModelPtr(), pGesture->m_pAnimLayer->m_nSequence ),
 					( pGesture->m_bAutoKill ? "true" : "false" ),
 					(float)pGesture->m_pAnimLayer->m_flCycle, (float)pGesture->m_pAnimLayer->m_flPlaybackRate );
+#endif
 			}
 			else
 			{

@@ -63,46 +63,48 @@ static const char *s_szDebugRagdollNames[] =
 	NULL,
 };
 
-static bool ShouldRemoveThisRagdoll( CBaseAnimating *pRagdoll )
-{
-	if ( g_RagdollLVManager.IsLowViolence() )
-		return true;
-
-	if ( !pRagdoll )
-	{
-		Msg( "ALERT: why is Ragdoll pointer null?" );
-		return false;
-	}
-
-	if ( g_pGameRules->IsMultiplayer() )
-		return true;
-
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-
-	if ( !UTIL_FindClientInPVS( pRagdoll->edict() ) )
-	{
-		if ( g_debug_ragdoll_removal.GetBool() )
-			NDebugOverlay::Line( pRagdoll->GetAbsOrigin(), pRagdoll->GetAbsOrigin() + Vector( 0, 0, 64 ), 0, 255, 0, true, 5 );
-
-		return true;
-	}
-	else if ( !pPlayer->FInViewCone( pRagdoll ) )
-	{
-		if ( g_debug_ragdoll_removal.GetBool() )
-			NDebugOverlay::Line( pRagdoll->GetAbsOrigin(), pRagdoll->GetAbsOrigin() + Vector( 0, 0, 64 ), 0, 0, 255, true, 5 );
-
-		return true;
-	}
-
-	return false;
-}
-
 class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGameSystemPerFrame
 {
 public:
 	typedef CUtlLinkedList< CHandle< CBaseAnimating >, unsigned short > RagdollList_t;
 
-	CBlackMesaRagdollManager() : CAutoGameSystemPerFrame( "CBlackMesaRagdollManager" )
+	bool ShouldRemoveThisRagdoll( CBaseAnimating *pRagdoll )
+	{
+		if ( g_RagdollLVManager.IsLowViolence() )
+			return true;
+
+		if ( !pRagdoll )
+		{
+			Msg( "ALERT: why is Ragdoll pointer null?" );
+			return false;
+		}
+
+		if ( !g_pGameRules->IsMultiplayer() )
+		{
+			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+
+			if ( !UTIL_FindClientInPVS( pRagdoll->edict() ) )
+			{
+				if ( g_debug_ragdoll_removal.GetBool() )
+					NDebugOverlay::Line( pRagdoll->GetAbsOrigin(), pRagdoll->GetAbsOrigin() + Vector( 0, 0, 64 ), 0, 255, 0, true, 5 );
+
+				return true;
+			}
+			else if ( !pPlayer->FInViewCone( pRagdoll ) )
+			{
+				if ( g_debug_ragdoll_removal.GetBool() )
+					NDebugOverlay::Line( pRagdoll->GetAbsOrigin(), pRagdoll->GetAbsOrigin() + Vector( 0, 0, 64 ), 0, 0, 255, true, 5 );
+
+				return true;
+			}
+
+			return false;
+		}
+
+		return true;
+	}
+
+	CBlackMesaRagdollManager( const char *pszName ) : CAutoGameSystemPerFrame( pszName )
 	{
 		m_iMaxRagdolls = 0;
 		m_iRagdollCount = 0;
@@ -225,7 +227,7 @@ public:
 		int i, next;
 
 		// Compress out dead items
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 			if ( !list[i].Get() )
@@ -238,7 +240,7 @@ public:
 		if ( list.Count() <= iMaxRagdollCount )
 			return;
 
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 
@@ -249,7 +251,7 @@ public:
 				m_iSimulatedRagdollCount++;
 			}
 
-			if ( ShouldRemoveThisRagdoll( list[i] ) )
+			if ( ShouldRemoveThisRagdoll( list[i] ) == true )
 			{
 				list[i]->SetHealth( 0 );
 				m_iRagdollCount--;
@@ -307,7 +309,7 @@ private:
 	int				m_iRemovedThisFrame;
 };
 
-static CBlackMesaRagdollManager s_BlackMesaRagdollManager;
+static CBlackMesaRagdollManager s_BlackMesaRagdollManager( "CBlackMesaRagdollManager" );
 IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = &s_BlackMesaRagdollManager;
 
 void CBlackMesaRagdollManager::SetMaxRagdollCount( int nCount )
@@ -344,19 +346,21 @@ void CBlackMesaRagdollManager::LevelInitPreEntity( void )
 
 bool CBlackMesaRagdollManager::RemoveRagdoll( CBaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 {
+	bool bRemoved = false;
 	RagdollList_t &list = m_Ragdolls[type];
 
-	for ( int i = list.Head(); i != list.InvalidIndex(); i = list.Next( i ) )
+	for ( int i = list.Head(); i < list.InvalidIndex(); i = list.Next( i ) )
 	{
 		if ( list[i] == pRagdoll )
 		{
 			list.Remove( i );
+			bRemoved = true;
 			m_iRagdollCount--;
-			return true;
+			break;
 		}
 	}
 
-	return false;
+	return bRemoved;
 }
 
 #else // !CLIENT_DLL
@@ -398,7 +402,7 @@ class CBlackMesaRagdollManager : public IBlackMesaRagdollManager, public CAutoGa
 public:
 	typedef CUtlLinkedList< CHandle< C_BaseAnimating >, unsigned short > RagdollList_t;
 
-	CBlackMesaRagdollManager() : CAutoGameSystemPerFrame( "CBlackMesaRagdollManager" )
+	CBlackMesaRagdollManager( const char *pszName ) : CAutoGameSystemPerFrame( pszName )
 	{
 		m_flFramerateMultiplier = 1.0f;
 		m_iMaxRagdolls = 0;
@@ -589,8 +593,8 @@ public:
 		int iMaxRagdollCount = m_iMaxRagdolls;
 		if ( g_RagdollLVManager.IsLowViolence() )
 		{
-			bKeepActiveRagdolls = false;
 			iMaxRagdollCount = 0;
+			bKeepActiveRagdolls = false;
 		}
 		else if ( iMaxRagdollCount == -1 )
 		{
@@ -607,7 +611,11 @@ public:
 				engine->Con_NPrintf( iType + 10, "ragdoll famerate multiplier is %f (%d -> %d)\n", m_flFramerateMultiplier, iMaxRagdollCount, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
 			}
 
+#ifdef _MSC_VER
+			iMaxRagdollCount = Max( 1, RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ) );
+#else
 			iMaxRagdollCount = Max( RoundFloatToInt( iMaxRagdollCount * m_flFramerateMultiplier ), 1 );
+#endif
 		}
 
 		if ( list.Count() <= iMaxRagdollCount )
@@ -616,7 +624,7 @@ public:
 		int i, next;
 
 		// Compress out dead items
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 			if ( !list[i].Get() )
@@ -629,7 +637,7 @@ public:
 		if ( list.Count() <= iMaxRagdollCount )
 			return;
 
-		for ( i = list.Head(); i != list.InvalidIndex(); i = next )
+		for ( i = list.Head(); i < list.InvalidIndex(); i = next )
 		{
 			next = list.Next( i );
 
@@ -641,7 +649,7 @@ public:
 					m_iSimulatedRagdollCount++;
 			}
 
-			if ( ShouldRemoveThisRagdoll( list[i] ) )
+			if ( ShouldRemoveThisRagdoll( list[i] ) == true )
 			{
 				list[i]->m_iHealth = 0;
 				m_iRagdollCount--;
@@ -703,7 +711,7 @@ private:
 	cplane_t		m_ViewPlane;
 };
 
-static CBlackMesaRagdollManager s_BlackMesaRagdollManager;
+static CBlackMesaRagdollManager s_BlackMesaRagdollManager( "CBlackMesaRagdollManager" );
 IBlackMesaRagdollManager *s_pBlackMesaRagdollManager = &s_BlackMesaRagdollManager;
 
 void CBlackMesaRagdollManager::SetMaxRagdollCount( int nCount )
@@ -738,9 +746,13 @@ bool CBlackMesaRagdollManager::ShouldSuppressRagdollCreation( C_BaseAnimating *p
 		return false;
 
 	Vector vecMins, vecMaxs;
+#ifdef _MSC_VER
+	bool bVisible = false;
+#endif
 	pRagdoll->GetRenderBounds( vecMins, vecMaxs );
 
 	const matrix3x4_t &matrix = pRagdoll->RenderableToWorldTransform();
+	cplane_t &srcPlane = m_ViewPlane;
 
 	Vector vecTranslation;
 	MatrixGetColumn( matrix, 3, vecTranslation );
@@ -749,13 +761,24 @@ bool CBlackMesaRagdollManager::ShouldSuppressRagdollCreation( C_BaseAnimating *p
 	VectorIRotate( vecTranslation, matrix, vecInvTranslation );
 
 	cplane_t plane;
-	VectorIRotate( m_ViewPlane.normal, matrix, plane.normal );
+	VectorIRotate( srcPlane.normal, matrix, plane.normal );
+#ifdef _MSC_VER
+	plane.dist = srcPlane.dist * DotProduct( plane.normal, plane.normal ) - DotProduct( plane.normal, vecInvTranslation );
+#else
 	float nx = plane.normal.x, nz = plane.normal.z, ny = plane.normal.y;
-	plane.dist = m_ViewPlane.dist * ( ny * ny + nz * nz + nx * nx ) - ( nx * vecInvTranslation.x + nz * vecInvTranslation.z + ny * vecInvTranslation.y );
+	plane.dist = srcPlane.dist * ( ny * ny + nz * nz + nx * nx ) - ( nx * vecInvTranslation.x + nz * vecInvTranslation.z + ny * vecInvTranslation.y );
+#endif
 	plane.type = PLANE_ANYX;
 	plane.signbits = SignbitsForPlane( &plane );
 
+#ifdef _MSC_VER
+	if ( BoxOnPlaneSide( vecMins, vecMaxs, &plane ) != 2 )
+		bVisible = true;
+
+	return !bVisible;
+#else
 	return BoxOnPlaneSide( vecMins, vecMaxs, &plane ) == 2;
+#endif
 }
 
 void CBlackMesaRagdollManager::LevelInitPreEntity( void )
@@ -774,19 +797,21 @@ void CBlackMesaRagdollManager::LevelInitPreEntity( void )
 
 bool CBlackMesaRagdollManager::RemoveRagdoll( C_BaseAnimating *pRagdoll, eBlackMesaRagdollType type )
 {
+	bool bRemoved = false;
 	RagdollList_t &list = m_Ragdolls[type];
 
-	for ( int i = list.Head(); i != list.InvalidIndex(); i = list.Next( i ) )
+	for ( int i = list.Head(); i < list.InvalidIndex(); i = list.Next( i ) )
 	{
 		if ( list[i] == pRagdoll )
 		{
 			list.Remove( i );
+			bRemoved = true;
 			m_iRagdollCount--;
-			return true;
+			break;
 		}
 	}
 
-	return false;
+	return bRemoved;
 }
 
 #endif // !CLIENT_DLL

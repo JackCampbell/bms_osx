@@ -116,8 +116,9 @@ public:
 	virtual bool ShouldHitEntity( IHandleEntity *pServerEntity, int contentsMask )
 	{
 		C_BaseEntity *pEntity = EntityFromEntityHandle( pServerEntity );
-		C_BaseViewModel *pViewModel = dynamic_cast<C_BaseViewModel *>( pEntity );
-		if ( dynamic_cast<C_BasePlayer *>( pEntity ) || pViewModel )
+		bool bIsPlayer = ( dynamic_cast<C_BasePlayer *>( pEntity ) != NULL );
+		bool bIsViewModel = ( dynamic_cast<C_BaseViewModel *>( pEntity ) != NULL );
+		if ( pEntity && ( bIsPlayer || bIsViewModel ) )
 			return false;
 
 		return true;
@@ -190,6 +191,9 @@ public:
 			}
 			else
 			{
+#ifdef _MSC_VER
+				UTIL_TraceLine( m_vecOrigin, vecEnd, MASK_SHOT, &traceFilter, &tr );
+#else
 				Ray_t ray;
 				ray.m_Delta.x = vecEnd.x - m_vecOrigin->x;
 				ray.m_Delta.z = vecEnd.z - m_vecOrigin->z;
@@ -201,6 +205,7 @@ public:
 				VectorClear( ray.m_StartOffset );
 				VectorCopy( m_vecOrigin.Get(), ray.m_Start );
 				UTIL_TraceRay( ray, MASK_SHOT, &traceFilter, &tr );
+#endif
 			}
 
 			if ( m_bDoTracers )

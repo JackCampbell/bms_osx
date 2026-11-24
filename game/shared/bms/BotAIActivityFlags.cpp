@@ -16,6 +16,12 @@ int GetActivityFlags( Activity activity )
 {
 	switch ( activity )
 	{
+#if defined( CLIENT_DLL ) && defined( _MSC_VER )
+	case ACT_IDLE:
+	case ACT_DIERAGDOLL:
+	case ACT_MELEE_ATTACK1:
+		return BOTAI_ACTIVITY_FLAG_NONE;
+#endif
 	case ACT_WALK:
 	case ACT_RUN:
 		return BOTAI_ACTIVITY_FLAG_MOVEMENT;

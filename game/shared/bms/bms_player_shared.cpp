@@ -386,10 +386,11 @@ bool CBlackMesaPlayer::ShouldCollide( int collisionGroup, int contentsMask ) con
 #line 287
 Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired )
 {
+	Activity translateActivity = baseAct;
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
 	if ( pWeapon )
 	{
-		baseAct = pWeapon->ActivityOverride( baseAct, pRequired );
+		translateActivity = pWeapon->ActivityOverride( baseAct, pRequired );
 	}
 	else
 	{
@@ -398,20 +399,20 @@ Activity CBlackMesaPlayer::TranslateActivity( Activity baseAct, bool *pRequired 
 
 		switch ( baseAct )
 		{
-		case ACT_MP_STAND_IDLE:		baseAct = ACT_BMMP_IDLE; break;
-		case ACT_MP_CROUCH_IDLE:	baseAct = ACT_BMMP_CROUCH_IDLE; break;
-		case ACT_MP_RUN:			baseAct = ACT_BMMP_RUN; break;
-		case ACT_MP_CROUCHWALK:		baseAct = ACT_BMMP_WALK_CROUCH; break;
-		case ACT_MP_JUMP_START:		baseAct = ACT_BMMP_JUMP_START; break;
-		case ACT_MP_JUMP_FLOAT:		baseAct = ACT_BMMP_JUMP_FLOAT; break;
-		case ACT_MP_JUMP_LAND:		baseAct = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
-		case ACT_MP_SWIM:			baseAct = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCH_IDLE:	translateActivity = ACT_BMMP_CROUCH_IDLE; break;
+		case ACT_MP_STAND_IDLE:		translateActivity = ACT_BMMP_IDLE; break;
+		case ACT_MP_JUMP_FLOAT:		translateActivity = ACT_BMMP_JUMP_FLOAT; break;
+		case ACT_MP_JUMP_LAND:		translateActivity = ACT_BMMP_JUMP_LAND_NOWEAPON; break;
+		case ACT_MP_JUMP_START:		translateActivity = ACT_BMMP_JUMP_START; break;
+		case ACT_MP_RUN:			translateActivity = ACT_BMMP_RUN; break;
+		case ACT_MP_SWIM:			translateActivity = ACT_BMMP_SWIM; break;
+		case ACT_MP_CROUCHWALK:		translateActivity = ACT_BMMP_WALK_CROUCH; break;
 		default:
 			break;
 		}
 	}
 
-	return baseAct;
+	return translateActivity;
 #line 404
 }
 
@@ -462,8 +463,7 @@ void CBlackMesaPlayer::FlashlightTurnOff( bool playSound )
 		CPASAttenuationFilter filter( this, "HL2Player.FlashLightOff" );
 		EmitSound( filter, entindex(), "HL2Player.FlashLightOff" );
 
-		variant_t emptyVariant;
-		FirePlayerProxyOutput( "OnFlashlightOff", emptyVariant, this, this );
+		FirePlayerProxyOutput( "OnFlashlightOff", variant_t(), this, this );
 	}
 }
 
@@ -473,7 +473,10 @@ class CUserMessageThrottleScope
 public:
 	CUserMessageThrottleScope( CBasePlayer *pPlayer, const char **ppszMessages, int nMessageCount ) : m_pPlayer( pPlayer )
 	{
-		m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
+		if ( m_pPlayer )
+		{
+			m_pPlayer->StartUserMessageThrottling( ppszMessages, nMessageCount );
+		}
 	}
 	~CUserMessageThrottleScope()
 	{
@@ -840,7 +843,9 @@ void CBlackMesaPlayer::SimulateRecoil( void )
 			engine->GetViewAngles( angView );
 			if ( m_flRecoilSnapTime > FLT_EPSILON )
 			{
-				float flDelta = Min( gpGlobals->frametime, m_flRecoilSnapTime );
+				float flDelta = gpGlobals->frametime;
+				if ( flDelta > m_flRecoilSnapTime )
+					flDelta = m_flRecoilSnapTime;
 				angView[PITCH] += m_angRecoilSnap[PITCH] * ( flDelta * 10.0f );
 				angView[YAW] += m_angRecoilSnap[YAW] * ( flDelta * 10.0f );
 				m_flRecoilSnapTime -= flDelta;
@@ -1090,7 +1095,7 @@ public:
 		if ( pPlayer && !pPlayer->IsDormant() )
 		{
 			int iEvent = m_iEvent;
-			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY || iEvent == PLAYERANIMEVENT_ATTACK_GRENADE ) )
+			if ( pPlayer->GetPredictable() && ( iEvent == PLAYERANIMEVENT_ATTACK_GRENADE || iEvent == PLAYERANIMEVENT_ATTACK_PRIMARY ) )
 				return;
 
 			pPlayer->DoAnimationEvent( (PlayerAnimEvent_t)iEvent, m_nData );
@@ -1269,7 +1274,13 @@ C_BlackMesaPlayer::C_BlackMesaPlayer() :
 	m_bIronSightsSticky = false;
 	m_bAutoCrouchJump = false;
 
+#ifdef _MSC_VER
+	float flScale = GetModelScale();
+	const Vector &vecView = VEC_VIEW;
+	SetViewOffset( Vector( vecView.x * flScale, vecView.y * flScale, vecView.z * flScale ) );
+#else
 	SetViewOffset( VEC_VIEW_SCALED( this ) );
+#endif
 
 	for ( int i = 0; i < 36; i++ )
 	{

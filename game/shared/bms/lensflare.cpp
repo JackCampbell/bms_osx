@@ -1125,6 +1125,19 @@ int C_Lensflare::GetRenderBrightness( void )
 	return (int) brightness;
 }
 
+LensflareData_t::LensflareData_t()
+{
+	m_pszTexture = "";
+	m_vecIntensity.Init( 0.0f, 0.0f, 0.0f );
+	m_vecSizes.Init( 0.0f, 0.0f, 0.0f );
+	m_pszParams = "";
+	m_Color.r = 0;
+	m_Color.g = 0;
+	m_Color.b = 0;
+	m_Color.a = 255;
+	m_bEnabled = false;
+}
+
 void C_Lensflare::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
@@ -1141,26 +1154,38 @@ void C_Lensflare::OnDataChanged( DataUpdateType_t updateType )
 	{
 		m_bInitialized = true;
 
-		m_Flares.AddToTail( LensflareData_t( m_strFlare01_texture, m_flFlare01_intensity, m_flFlare01_sizes, m_strFlare01_params, m_flFlare01_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare02_texture, m_flFlare02_intensity, m_flFlare02_sizes, m_strFlare02_params, m_flFlare02_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare03_texture, m_flFlare03_intensity, m_flFlare03_sizes, m_strFlare03_params, m_flFlare03_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare04_texture, m_flFlare04_intensity, m_flFlare04_sizes, m_strFlare04_params, m_flFlare04_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare05_texture, m_flFlare05_intensity, m_flFlare05_sizes, m_strFlare05_params, m_flFlare05_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare06_texture, m_flFlare06_intensity, m_flFlare06_sizes, m_strFlare06_params, m_flFlare06_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare07_texture, m_flFlare07_intensity, m_flFlare07_sizes, m_strFlare07_params, m_flFlare07_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare08_texture, m_flFlare08_intensity, m_flFlare08_sizes, m_strFlare08_params, m_flFlare08_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare09_texture, m_flFlare09_intensity, m_flFlare09_sizes, m_strFlare09_params, m_flFlare09_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare10_texture, m_flFlare10_intensity, m_flFlare10_sizes, m_strFlare10_params, m_flFlare10_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare11_texture, m_flFlare11_intensity, m_flFlare11_sizes, m_strFlare11_params, m_flFlare11_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare12_texture, m_flFlare12_intensity, m_flFlare12_sizes, m_strFlare12_params, m_flFlare12_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare13_texture, m_flFlare13_intensity, m_flFlare13_sizes, m_strFlare13_params, m_flFlare13_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare14_texture, m_flFlare14_intensity, m_flFlare14_sizes, m_strFlare14_params, m_flFlare14_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare15_texture, m_flFlare15_intensity, m_flFlare15_sizes, m_strFlare15_params, m_flFlare15_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare16_texture, m_flFlare16_intensity, m_flFlare16_sizes, m_strFlare16_params, m_flFlare16_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare17_texture, m_flFlare17_intensity, m_flFlare17_sizes, m_strFlare17_params, m_flFlare17_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare18_texture, m_flFlare18_intensity, m_flFlare18_sizes, m_strFlare18_params, m_flFlare18_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare19_texture, m_flFlare19_intensity, m_flFlare19_sizes, m_strFlare19_params, m_flFlare19_color ) );
-		m_Flares.AddToTail( LensflareData_t( m_strFlare20_texture, m_flFlare20_intensity, m_flFlare20_sizes, m_strFlare20_params, m_flFlare20_color ) );
+#define ADD_LENSFLARE_DATA( idx ) \
+		{ \
+			LensflareData_t flare; \
+			flare.m_pszTexture = m_strFlare##idx##_texture; \
+			flare.m_vecIntensity = m_flFlare##idx##_intensity; \
+			flare.m_vecSizes = m_flFlare##idx##_sizes; \
+			flare.m_pszParams = m_strFlare##idx##_params; \
+			flare.m_Color = m_flFlare##idx##_color; \
+			m_Flares.AddToTail( flare ); \
+		}
+
+		ADD_LENSFLARE_DATA( 01 );
+		ADD_LENSFLARE_DATA( 02 );
+		ADD_LENSFLARE_DATA( 03 );
+		ADD_LENSFLARE_DATA( 04 );
+		ADD_LENSFLARE_DATA( 05 );
+		ADD_LENSFLARE_DATA( 06 );
+		ADD_LENSFLARE_DATA( 07 );
+		ADD_LENSFLARE_DATA( 08 );
+		ADD_LENSFLARE_DATA( 09 );
+		ADD_LENSFLARE_DATA( 10 );
+		ADD_LENSFLARE_DATA( 11 );
+		ADD_LENSFLARE_DATA( 12 );
+		ADD_LENSFLARE_DATA( 13 );
+		ADD_LENSFLARE_DATA( 14 );
+		ADD_LENSFLARE_DATA( 15 );
+		ADD_LENSFLARE_DATA( 16 );
+		ADD_LENSFLARE_DATA( 17 );
+		ADD_LENSFLARE_DATA( 18 );
+		ADD_LENSFLARE_DATA( 19 );
+		ADD_LENSFLARE_DATA( 20 );
+#undef ADD_LENSFLARE_DATA
 
 		for ( int i = 0; i < m_Flares.Count(); i++ )
 		{
@@ -1359,7 +1384,7 @@ void LensflareWorldToScreen( const Vector &vecWorld, const Vector2D &vecScreen, 
 
 	float x = vecClip.x / vecClip.w;
 	float y = vecClip.y / vecClip.w;
-	vecOut = Vector2D( vecScreen.x * 0.5f * ( x + 1.0f ), vecScreen.y - vecScreen.y * 0.5f * ( y + 1.0f ) );
+	vecOut = Vector2D( ( x + 1.0f ) * 0.5f * vecScreen.x, vecScreen.y - ( y + 1.0f ) * 0.5f * vecScreen.y );
 }
 
 void LensflareRotatePoint( float flCenterX, float flCenterY, float flAngle, Vector2D &vecPoint, Vector2D &vecOut )
@@ -1701,13 +1726,10 @@ int C_Lensflare::DrawLensflare( int flags )
 
 int C_Lensflare::DrawModel( int flags )
 {
-	if ( m_iFlareType != 0 )
-		return 0;
+	if ( !m_iFlareType && !( flags & 0x400 ) )
+		return DrawLensflare( flags );
 
-	if ( flags & 0x400 )
-		return 0;
-
-	return DrawLensflare( flags );
+	return 0;
 }
 
 float C_Lensflare::SpriteAspect( CEngineSprite *pSprite )

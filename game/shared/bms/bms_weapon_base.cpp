@@ -721,9 +721,9 @@ bool CBlackMesaBaseWeapon::IsActivityAvailable( Activity activity )
 	return SelectWeightedSequence( activity ) != ACTIVITY_NOT_AVAILABLE;
 }
 
-int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
-{
 #ifdef CLIENT_DLL
+FORCEINLINE int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndexInline( void ) const
+{
 	if ( C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer() )
 	{
 		if ( IsLocalOrObservedPlayer( pPlayer ) )
@@ -732,9 +732,18 @@ int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
 			return pViewModel ? pViewModel->GetMuzzleAttachment() : m_iMuzzleAttachment;
 		}
 	}
-#line 708
-#endif
 	return m_iMuzzleAttachment;
+}
+#endif
+
+int CBlackMesaBaseWeapon::GetMuzzleAttachmentIndex( void ) const
+{
+#ifdef CLIENT_DLL
+	return GetMuzzleAttachmentIndexInline();
+#line 708
+#else
+	return m_iMuzzleAttachment;
+#endif
 }
 
 void CBlackMesaBaseWeapon::ResetFidgetTime( void )
@@ -1214,19 +1223,20 @@ void CBlackMesaBaseWeapon::MakeTracer( const Vector &vecTracerSrc, const trace_t
 	Vector vecStart = vecTracerSrc;
 	int iEntIndex = entindex();
 	C_BlackMesaPlayer *pOwner = GetBlackMesaPlayer();
-	if ( pOwner )
+	if ( pOwner && IsLocalOrObservedPlayer( pOwner ) )
 	{
-		if ( IsLocalOrObservedPlayer( pOwner ) )
+		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+		if ( pViewModel )
 		{
-			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-			if ( pViewModel )
-			{
-				iEntIndex = pViewModel->entindex();
-			}
+			iEntIndex = pViewModel->entindex();
 		}
 	}
 
+#ifdef _MSC_VER
 	int iAttachment = GetMuzzleAttachmentIndex();
+#else
+	int iAttachment = GetMuzzleAttachmentIndexInline();
+#endif
 	UTIL_ParticleTracer( GetBlackMesaWpnData().m_szTracer, vecStart, tr.endpos, iEntIndex, iAttachment, true );
 #line 1161
 #else

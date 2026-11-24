@@ -197,10 +197,7 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 inline Vector GluonBeamPoint( const Vector &vecStart, const Vector &vecControl, const Vector &vecEnd, float t )
 {
 	float u = 1.0f - t;
-	return Vector(
-		u * u * vecEnd.x + 2.0f * u * t * vecControl.x + t * t * vecStart.x,
-		u * u * vecEnd.y + 2.0f * u * t * vecControl.y + t * t * vecStart.y,
-		u * u * vecEnd.z + 2.0f * u * t * vecControl.z + t * t * vecStart.z );
+	return vecEnd * ( u * u ) + vecControl * ( 2.0f * t * u ) + vecStart * ( t * t );
 }
 
 inline void AddGluonBeamNoise( Vector &vecPoint, float t, float flLength, const Vector &vecRight, const Vector &vecUp )
@@ -433,8 +430,9 @@ void C_Weapon_Gluon::ClientThink( void )
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
-	float flNoiseX = m_MiddleNoiseX.Sample();
-	float flNoiseY = m_MiddleNoiseY.Sample();
+	float flFrameTime = gpGlobals->frametime;
+	float flNoiseX = m_MiddleNoiseX.Sample( flFrameTime );
+	float flNoiseY = m_MiddleNoiseY.Sample( flFrameTime );
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
