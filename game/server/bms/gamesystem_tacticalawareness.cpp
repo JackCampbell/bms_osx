@@ -53,20 +53,22 @@ void CGameSystemTacticalAwareness::UpdateTacticalAwareness( int iFirstNode, int 
 
 		for ( int i = 0; i < m_nEntities; i++ )
 		{
-			TacticalAwarenessEntity_t entity = m_Entities[i];
+			Vector vecEyePos = m_Entities[i].m_vecEyePosition;
+			Vector vecEyeFwd = m_Entities[i].m_vecEyeForward;
+			int fFlags = m_Entities[i].m_fFlags;
 			TacticalAwarenessEntry_t &entry = m_Entries[iNode][i];
 
-			Vector vecToNode = vecNode - entity.m_vecEyePosition;
-			entry.m_flDistance = VectorNormalize( vecToNode );
-			entry.m_flDot = DotProduct( vecToNode, entity.m_vecEyeForward );
+			Vector vecToNode = vecNode - vecEyePos;
+			entry.m_flDistance = vecToNode.NormalizeInPlace();
+			entry.m_flDot = DotProduct( vecToNode, vecEyeFwd );
 
-			if ( entity.m_fFlags & ( FL_CLIENT | FL_FAKECLIENT ) )
+			if ( fFlags & ( FL_CLIENT | FL_FAKECLIENT ) )
 			{
 				trace_t tr;
-				UTIL_TraceLine( entity.m_vecEyePosition, vecNode, MASK_OPAQUE, NULL, COLLISION_GROUP_NONE, &tr );
+				UTIL_TraceLine( vecEyePos, vecNode, MASK_OPAQUE, NULL, COLLISION_GROUP_NONE, &tr );
 				if ( tr.fraction != 1.0f )
 				{
-					entry.m_flDot = VEC_T_NAN;
+					entry.m_flDot = NAN;
 				}
 			}
 		}
@@ -98,7 +100,6 @@ void CGameSystemTacticalAwareness::FrameUpdatePostEntityThink()
 		}
 	}
 
-	bool bJobsPending = false;
 	for ( int i = 0; i < TACTICAL_AWARENESS_MAX_JOBS; i++ )
 	{
 		CJob *pJob = m_pJobs[i];
@@ -107,63 +108,60 @@ void CGameSystemTacticalAwareness::FrameUpdatePostEntityThink()
 
 		if ( !pJob->IsFinished() )
 		{
-			if ( m_nJobsStarted == i )
+			if ( i == m_nJobsStarted )
 			{
-				pJob->Execute();
+				m_pJobs[i]->Execute();
 				m_nJobsStarted++;
 			}
-			bJobsPending = true;
-			break;
+			return;
 		}
 
 		pJob->Release();
 		m_pJobs[i] = NULL;
 	}
 
-	if ( !bJobsPending && m_flNextUpdateTime <= gpGlobals->curtime )
+	if ( m_flNextUpdateTime > gpGlobals->curtime )
+		return;
+
+	Vector vecCenter = vec3_origin;
+	CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
+	if ( pPlayer )
 	{
-		Vector vecCenter = vec3_origin;
-		CBasePlayer *pPlayer = UTIL_PlayerByIndex( 1 );
-		if ( pPlayer )
-		{
-			vecCenter = pPlayer->GetAbsOrigin();
-		}
+		vecCenter = pPlayer->GetAbsOrigin();
+	}
 
-		if ( !vecCenter.IsValid() )
-			return;
+	if ( !vecCenter.IsValid() )
+		return;
 
-		ResetAwarenessData();
+	ResetAwarenessData();
 
-		CBaseEntity *pList[TACTICAL_AWARENESS_MAX_ENTITIES];
-		{
-			CFlaggedEntitiesEnum sphereEnum( pList, TACTICAL_AWARENESS_MAX_ENTITIES, FL_CLIENT | FL_FAKECLIENT | FL_NPC );
-			m_nEntities = UTIL_EntitiesInSphere( vecCenter, TACTICAL_AWARENESS_RADIUS, &sphereEnum, PARTITION_ENGINE_SOLID_EDICTS );
-		}
+	CBaseEntity *pList[TACTICAL_AWARENESS_MAX_ENTITIES];
+	{
+		CFlaggedEntitiesEnum sphereEnum( pList, TACTICAL_AWARENESS_MAX_ENTITIES, FL_CLIENT | FL_FAKECLIENT | FL_NPC );
+		m_nEntities = UTIL_EntitiesInSphere( vecCenter, TACTICAL_AWARENESS_RADIUS, &sphereEnum, PARTITION_ENGINE_SOLID_EDICTS );
+	}
 
-		for ( int i = 0; i < m_nEntities; i++ )
-		{
-			CBaseEntity *pEntity = pList[i];
+	for ( int i = 0; i < m_nEntities; i++ )
+	{
+		CBaseEntity *pEntity = pList[i];
 
-			Vector vecForward;
-			AngleVectors( pEntity->EyeAngles(), &vecForward, NULL, NULL );
+		Vector vecForward;
+		AngleVectors( pEntity->EyeAngles(), &vecForward, NULL, NULL );
 
-			m_Entities[i].m_vecEyePosition = pEntity->EyePosition();
-			m_Entities[i].m_vecEyeForward = vecForward;
-			m_Entities[i].m_fFlags = pEntity->GetFlags();
+		m_Entities[i].m_vecEyePosition = pEntity->EyePosition();
+		m_Entities[i].m_vecEyeForward = vecForward;
+		m_Entities[i].m_fFlags = pEntity->GetFlags();
 
-			m_hEntities[i] = pList[i];
-		}
+		m_hEntities[i] = pList[i];
+	}
 
-		int nJobs = ( nNodes < TACTICAL_AWARENESS_MAX_JOBS ) ? 1 : TACTICAL_AWARENESS_MAX_JOBS;
-		int nNodesPerJob = nNodes / nJobs;
-		int iFirstNode = 0;
-		for ( int i = 0; i < nJobs; i++ )
-		{
-			int iLastNode = ( i == nJobs - 1 ) ? nNodes : iFirstNode + nNodesPerJob;
-			CFunctor *pFunctor = CreateFunctor( this, &CGameSystemTacticalAwareness::UpdateTacticalAwareness, iFirstNode, iLastNode );
-			m_pJobs[i] = new CFunctorJob( pFunctor, "TacticalyAware" );
-			iFirstNode += nNodesPerJob;
-		}
+	int nJobs = ( nNodes < TACTICAL_AWARENESS_MAX_JOBS ) ? 1 : TACTICAL_AWARENESS_MAX_JOBS;
+	int nNodesPerJob = nNodes / nJobs;
+	for ( int i = 0; i < nJobs; i++ )
+	{
+		int iFirstNode = i * nNodesPerJob;
+		int iLastNode = ( i != nJobs - 1 ) ? ( iFirstNode + nNodesPerJob ) : nNodes;
+		m_pJobs[i] = new CFunctorJob( CreateFunctor( this, &CGameSystemTacticalAwareness::UpdateTacticalAwareness, iFirstNode, iLastNode ), "TacticalyAware" );
 	}
 }
 

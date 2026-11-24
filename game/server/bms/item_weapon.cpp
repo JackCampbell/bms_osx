@@ -65,34 +65,19 @@ public:
 			return false;
 
 		int iAmmoID = GetAmmoID();
-		int nPrimaryAmmo = -1;
-		int nSecondaryAmmo = -1;
 
 		const char *pszClassname = WeaponIDToClassname( GetWeaponID() );
 		if ( pszClassname && pszClassname[0] )
 		{
 			ParamsHandle_t hParams = GetParamsManager()->GetParamsInstanceHandle( pszClassname );
-			if ( hParams != GetParamsManager()->GetInvalidInstanceHandle() )
-			{
-				weaponParams_t *pParams = static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( hParams ) );
-				if ( pParams )
-				{
-					if ( iAmmoID > 0 )
-					{
-						if ( iAmmoID == pParams->m_nPrimaryAmmoType )
-						{
-							nPrimaryAmmo = GetAmmoCount();
-						}
-						if ( iAmmoID == pParams->m_nSecondaryAmmoType )
-						{
-							nSecondaryAmmo = GetAmmoCount();
-						}
-					}
-				}
-			}
+			weaponParams_t *pParams = ( hParams == GetParamsManager()->GetInvalidInstanceHandle() )
+				? NULL : static_cast< weaponParams_t * >( GetParamsManager()->GetParamsInstance( hParams ) );
 
-			CBaseEntity *pItem = pPlayer->GiveNamedItem( pszClassname, 0, nPrimaryAmmo, nSecondaryAmmo, HasSpawnFlags( SF_PICKUP_SILENT ) );
-			CBaseCombatWeapon *pWeapon = dynamic_cast< CBaseCombatWeapon * >( pItem );
+			int nPrimaryAmmo = ( iAmmoID > 0 && pParams && pParams->m_nPrimaryAmmoType == iAmmoID ) ? GetAmmoCount() : -1;
+			int nSecondaryAmmo = ( iAmmoID > 0 && pParams && pParams->m_nSecondaryAmmoType == iAmmoID ) ? GetAmmoCount() : -1;
+
+			CBaseCombatWeapon *pWeapon = dynamic_cast< CBaseCombatWeapon * >(
+				pPlayer->GiveNamedItem( pszClassname, 0, nPrimaryAmmo, nSecondaryAmmo, HasSpawnFlags( SF_PICKUP_SILENT ) ) );
 			if ( pWeapon && !( pWeapon->GetWeaponFlags() & ITEM_FLAG_NOITEMPICKUP ) )
 			{
 				m_bGaveAmmo = false;
@@ -242,12 +227,8 @@ public:
 		BaseClass::Precache();
 	}
 
-	virtual void Event_Killed( const CTakeDamageInfo &info )
+	void SpawnSnarks( void )
 	{
-		m_takedamage = DAMAGE_NO;
-
-		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
-
 		for ( int i = 0; i < sk_item_weapon_snark_hive_pickup.GetInt(); i++ )
 		{
 			Vector vecOffset;
@@ -268,6 +249,15 @@ public:
 
 			DispatchParticleEffect( "snark_hive_explode_trail", PATTACH_ABSORIGIN_FOLLOW, pSnark );
 		}
+	}
+
+	virtual void Event_Killed( const CTakeDamageInfo &info )
+	{
+		m_takedamage = DAMAGE_NO;
+
+		DispatchParticleEffect( "snark_hive_explode", GetAbsOrigin(), GetAbsAngles(), NULL );
+
+		SpawnSnarks();
 
 		if ( g_pGameRules && g_pGameRules->IsMultiplayer() && !HasSpawnFlags( SF_NORESPAWN ) )
 		{

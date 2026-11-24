@@ -21,20 +21,6 @@ public:
 
 	bool SelectNPC( string_t iszName );
 
-	void SelectNPC( const char *pszName )
-	{
-		m_hNPC = gEntList.FindEntityByName( NULL, pszName );
-		if ( m_hNPC.IsValid() )
-		{
-			m_hNPC->m_debugOverlays |= OVERLAY_TEXT_BIT;
-			m_hNPC->m_debugOverlays |= OVERLAY_NPC_CONDITIONS_BIT;
-			m_hNPC->m_debugOverlays |= OVERLAY_NPC_ENEMIES_BIT;
-			m_hNPC->m_debugOverlays |= OVERLAY_NPC_ROUTE_BIT;
-			m_hNPC->m_debugOverlays |= OVERLAY_TASK_TEXT_BIT;
-			m_hNPC->m_debugOverlays |= OVERLAY_NPC_FOCUS_BIT;
-		}
-	}
-
 private:
 	void OverlayNPCStats();
 
@@ -87,7 +73,16 @@ bool CBlackMesaNPCDebugSystem::SelectNPC( string_t iszName )
 {
 	if ( iszName != NULL_STRING )
 	{
-		SelectNPC( STRING( iszName ) );
+		m_hNPC = gEntList.FindEntityByName( NULL, STRING( iszName ) );
+		if ( m_hNPC.IsValid() )
+		{
+			m_hNPC->m_debugOverlays |= OVERLAY_TEXT_BIT;
+			m_hNPC->m_debugOverlays |= OVERLAY_NPC_CONDITIONS_BIT;
+			m_hNPC->m_debugOverlays |= OVERLAY_NPC_ENEMIES_BIT;
+			m_hNPC->m_debugOverlays |= OVERLAY_NPC_ROUTE_BIT;
+			m_hNPC->m_debugOverlays |= OVERLAY_TASK_TEXT_BIT;
+			m_hNPC->m_debugOverlays |= OVERLAY_NPC_FOCUS_BIT;
+		}
 	}
 
 	return m_hNPC.IsValid();

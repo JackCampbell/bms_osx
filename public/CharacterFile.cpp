@@ -79,34 +79,31 @@ void CCharacter::DeleteKv()
 
 const char *CCharacter::GetName() const
 {
-	if ( !m_pKv )
-		return "Invalid Player";
+	if ( m_pKv )
+		return m_pKv->GetName();
 
-	return m_pKv->GetName();
+	return "Invalid Player";
 }
 
 const char *CCharacter::GetType() const
 {
-	if ( !m_pKv )
-		return "mp_scientist_hev";
+	if ( m_pKv )
+		return m_pKv->GetString( "character", "mp_scientist_hev" );
 
-	return m_pKv->GetString( "character", "mp_scientist_hev" );
+	return "mp_scientist_hev";
 }
 
 int CCharacter::GetSkin() const
 {
-	if ( !m_pKv )
-		return 0;
+	if ( m_pKv )
+		return m_pKv->GetInt( "skin", 0 );
 
-	return m_pKv->GetInt( "skin", 0 );
+	return 0;
 }
 
 Color CCharacter::GetColor( ECharacterColor eColor ) const
 {
-	if ( m_pKv )
-		return m_pKv->GetColor( COLOR_NAMES[eColor] );
-
-	return Color( 255, 255, 255, 255 );
+	return m_pKv ? m_pKv->GetColor( COLOR_NAMES[eColor] ) : Color( 255, 255, 255, 255 );
 }
 
 int CCharacter::GetComboBoxId() const
@@ -131,10 +128,7 @@ float CCharacter::GetFlexControl( LocalFlexController_t controller ) const
 	V_snprintf( szController, sizeof( szController ), "%d", controller );
 
 	KeyValues *pFace = m_pKv->FindKey( "face" );
-	if ( !pFace )
-		return 0.0f;
-
-	return pFace->GetFloat( szController, 0.0f );
+	return pFace ? pFace->GetFloat( szController, 0.0f ) : 0.0f;
 }
 
 void CCharacter::SetName( const char *pszName )
@@ -199,12 +193,16 @@ void CCharacter::SetFlexControl( LocalFlexController_t controller, float flValue
 
 void CCharacter::SetDefaults()
 {
+	Color primary( 255, 255, 255, 255 );
+	Color secondary( 255, 255, 255, 255 );
+	Color tertiary( 255, 255, 255, 255 );
+
 	SetName( "Default Player" );
 	SetType( "mp_scientist_hev" );
 	SetSkin( 0 );
-	SetColor( CHARACTER_COLOR_PRIMARY, Color( 255, 255, 255, 255 ) );
-	SetColor( CHARACTER_COLOR_SECONDARY, Color( 255, 255, 255, 255 ) );
-	SetColor( CHARACTER_COLOR_TERTIARY, Color( 255, 255, 255, 255 ) );
+	SetColor( CHARACTER_COLOR_PRIMARY, primary );
+	SetColor( CHARACTER_COLOR_SECONDARY, secondary );
+	SetColor( CHARACTER_COLOR_TERTIARY, tertiary );
 
 	KeyValues *pFace = new KeyValues( "face" );
 	for ( int i = 0; i < MAXSTUDIOFLEXCTRL; i++ )
@@ -220,35 +218,38 @@ void CCharacter::SetDefaults()
 //-----------------------------------------------------------------------------
 // CCharacterFile
 //-----------------------------------------------------------------------------
+void CLocalCharacterFile::CountCharacters()
+{
+	m_nCharacters = 0;
+	for ( KeyValues *pCharacter = m_pKv->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
+	{
+		m_nCharacters++;
+	}
+
+	if ( !m_nCharacters )
+	{
+		CLocalCharacterFile::CreateNewCharacter();
+		m_nCharacters = 1;
+	}
+}
+
 inline CLocalCharacterFile::CLocalCharacterFile()
 {
 	m_pKv = new KeyValues( CHARACTER_FILE );
+	if ( m_pKv->LoadFromFile( g_pFullFileSystem, CHARACTER_FILE ) )
+	{
+		CountCharacters();
+	}
+	else
+	{
+		CLocalCharacterFile::CreateNewCharacter();
+		m_nCharacters = 1;
+	}
 }
 
 CCharacterFile *CCharacterFile::LoadCharacterFile()
 {
-	CLocalCharacterFile *pFile = new CLocalCharacterFile();
-	if ( pFile->m_pKv->LoadFromFile( g_pFullFileSystem, CLocalCharacterFile::CHARACTER_FILE ) )
-	{
-		pFile->m_nCharacters = 0;
-		for ( KeyValues *pCharacter = pFile->m_pKv->GetFirstTrueSubKey(); pCharacter; pCharacter = pCharacter->GetNextTrueSubKey() )
-		{
-			pFile->m_nCharacters++;
-		}
-
-		if ( !pFile->m_nCharacters )
-		{
-			pFile->CLocalCharacterFile::CreateNewCharacter();
-			pFile->m_nCharacters = 1;
-		}
-	}
-	else
-	{
-		pFile->CLocalCharacterFile::CreateNewCharacter();
-		pFile->m_nCharacters = 1;
-	}
-
-	return pFile;
+	return new CLocalCharacterFile();
 }
 
 CCharacterFile::~CCharacterFile()

@@ -76,30 +76,26 @@ public:
 
 	virtual void Cache( IPrecacheHandler *pPrecacheHandler, bool bPrecache, ResourceList_t hResourceList, bool bIgnoreConditionals )
 	{
-		bool bCache = bIgnoreConditionals;
+		bool bCache = false;
 		if ( bPrecache )
 		{
-			if ( NextForceCache.GetBool() )
-				bCache = true;
-			else if ( g_pGameRules )
-				bCache |= g_pGameRules->IsCoOp();
-
-			m_bPrecached = true;
+			bCache = NextForceCache.GetBool() || ( g_pGameRules && g_pGameRules->IsCoOp() );
+			m_bPrecached = bPrecache;
 		}
 		else
 		{
 			bPrecache = m_bPrecached;
 		}
 
-		if ( !bCache )
-			return;
-
-		for ( IBotAIRegister *pRegister = IBotAIRegister::GetHead(); pRegister; pRegister = pRegister->m_pNext )
+		if ( bCache || bIgnoreConditionals )
 		{
-			pRegister->Precache( pPrecacheHandler, bPrecache, hResourceList );
-		}
+			for ( IBotAIRegister *pRegister = IBotAIRegister::GetHead(); pRegister; pRegister = pRegister->m_pNext )
+			{
+				pRegister->Precache( pPrecacheHandler, bPrecache, hResourceList );
+			}
 
-		pPrecacheHandler->CacheResource( ENTITY, "entity_player_base", bPrecache, hResourceList, NULL );
+			pPrecacheHandler->CacheResource( ENTITY, "entity_player_base", bPrecache, hResourceList, NULL );
+		}
 	}
 
 private:
@@ -169,8 +165,11 @@ bool CBotAI::IsCandiateForMeleeAttack( const CKnownEntity *threat ) const
 	to.z = 0.0f;
 	to.NormalizeInPlace();
 
-	Vector2D forward = GetEntity()->BodyDirection2D().AsVector2D();
-	return DotProduct2D( to.AsVector2D(), forward ) > flCone;
+	Vector forward = GetEntity()->BodyDirection2D();
+	if ( flCone >= DotProduct( to, forward ) )
+		return false;
+
+	return true;
 }
 
 void CBotAI::OnSequenceChanged( int nOldSequence, int nNewSequence )
@@ -240,7 +239,7 @@ void CBotAI::Update( void )
 
 void CBotAI::UpdateClientAnimationLayers( void )
 {
-	for ( int i = 0; i < 6; i++ )
+	for ( unsigned int i = 0; i < 6; i++ )
 	{
 		CAnimationLayer *pLayer = GetAnimOverlay( i );
 		if ( pLayer )
@@ -312,7 +311,14 @@ bool CBotAI::IsImmediateThreat( const CBaseCombatCharacter *subject, const CKnow
 	float threatRange = to.NormalizeInPlace();
 
 	const float nearbyRange = 500.0f;
+#ifdef _MSC_VER
+	if ( threatRange < nearbyRange )
+		return true;
+
+	return false;
+#else
 	return threatRange < nearbyRange;
+#endif
 }
 
 bool CBotAI::IsLineOfFireClear( CBaseEntity *who ) const

@@ -37,7 +37,13 @@ CBM_MP_statistics *GetStatistics( void )
 
 bool SteamIDSortedByKills::operator<( const SteamIDSortedByKills &other ) const
 {
+#ifdef _MSC_VER
+	PlayerStatistics stats1 = *GetStatistics()->GetPlayerStatisticsForSteamID( m_steamID );
+	PlayerStatistics stats2 = *GetStatistics()->GetPlayerStatisticsForSteamID( other.m_steamID );
+	return stats1.m_iKills > stats2.m_iKills;
+#else
 	return GetStatistics()->GetPlayerStatisticsForSteamID( m_steamID )->m_iKills > GetStatistics()->GetPlayerStatisticsForSteamID( other.m_steamID )->m_iKills;
+#endif
 }
 
 CBM_MP_statistics::CBM_MP_statistics( const char *pszName ) : CAutoGameSystem( pszName )
@@ -102,27 +108,29 @@ PlayerStatistics *CBM_MP_statistics::GetPlayerStatisticsForSteamID( uint64 steam
 CUtlString &CBM_MP_statistics::GetNameForSteamID( uint64 steamID )
 {
 	unsigned short idx = m_NameCache.Find( steamID );
-	if ( idx != m_NameCache.InvalidIndex() )
-		return m_NameCache[ idx ];
-
-	CUtlString name = strUnnamed;
-	if ( steamapicontext )
+	if ( idx == m_NameCache.InvalidIndex() )
 	{
-		if ( steamapicontext->SteamFriends() )
+		CUtlString name = strUnnamed;
+		if ( steamapicontext )
 		{
-			name = steamapicontext->SteamFriends()->GetFriendPersonaName( CSteamID( steamID ) );
-		}
-		else
-		{
-			CBasePlayer *pPlayer = UTIL_PlayerBySteamID( CSteamID( steamID ) );
-			if ( !pPlayer )
-				return strUnnamed;
+			if ( steamapicontext->SteamFriends() )
+			{
+				name = steamapicontext->SteamFriends()->GetFriendPersonaName( CSteamID( steamID ) );
+			}
+			else
+			{
+				CBasePlayer *pPlayer = UTIL_PlayerBySteamID( CSteamID( steamID ) );
+				if ( !pPlayer )
+					return strUnnamed;
 
-			name = pPlayer->GetPlayerName();
+				name = pPlayer->GetPlayerName();
+			}
 		}
+
+		idx = m_NameCache.Insert( steamID, name );
+		return m_NameCache[ idx ];
 	}
 
-	idx = m_NameCache.Insert( steamID, name );
 	return m_NameCache[ idx ];
 }
 
@@ -368,7 +376,12 @@ void CBM_MP_statistics::SendMessage( int iPlayer, CUtlString &message )
 	CRecipientFilter filter;
 	filter.MakeReliable();
 	filter.AddRecipient( UTIL_PlayerByUserId( iPlayer ) );
+#ifdef _MSC_VER
+	const char *pszMessage = message.Get();
+	UTIL_SayTextFilter( filter, pszMessage, UTIL_PlayerByUserId( iPlayer ), true );
+#else
 	UTIL_SayTextFilter( filter, message.Get(), UTIL_PlayerByUserId( iPlayer ), true );
+#endif
 }
 
 void CBM_MP_statistics::SendMessageToAll( CUtlString &message )
@@ -384,23 +397,24 @@ void CBM_MP_statistics::StatsRequest( int iPlayer )
 	if ( !sv_ranked.GetBool() )
 		return;
 
-	CBasePlayer *pPlayer = UTIL_PlayerByUserId( iPlayer );
-	unsigned short idx = m_PlayerStatistics.Find( pPlayer->GetSteamIDAsUInt64() );
-	if ( idx == m_PlayerStatistics.InvalidIndex() )
+	PlayerStatistics stats;
+	unsigned short idx = m_PlayerStatistics.Find( UTIL_PlayerByUserId( iPlayer )->GetSteamIDAsUInt64() );
+	if ( idx != m_PlayerStatistics.InvalidIndex() )
+	{
+		stats = m_PlayerStatistics[ idx ];
+		CUtlString message;
+		if ( stats.m_iDeaths == 0 )
+			message.Format( "Kills: %u Deaths: %u", stats.m_iKills, stats.m_iDeaths );
+		else
+			message.Format( "Kills: %u Deaths: %u (KD-ratio: %.1f)", stats.m_iKills, stats.m_iDeaths, (float)stats.m_iKills / (float)stats.m_iDeaths );
+
+		SendMessage( iPlayer, message );
+	}
+	else
 	{
 		CUtlString message( "No stats recorded yet! Go kill someone." );
 		SendMessage( iPlayer, message );
-		return;
 	}
-
-	PlayerStatistics stats = m_PlayerStatistics[ idx ];
-	CUtlString message;
-	if ( stats.m_iDeaths == 0 )
-		message.Format( "Kills: %u Deaths: %u", stats.m_iKills, stats.m_iDeaths );
-	else
-		message.Format( "Kills: %u Deaths: %u (KD-ratio: %.1f)", stats.m_iKills, stats.m_iDeaths, (float)stats.m_iKills / (float)stats.m_iDeaths );
-
-	SendMessage( iPlayer, message );
 }
 
 void CBM_MP_statistics::TopRequest( void )

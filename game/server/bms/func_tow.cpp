@@ -24,7 +24,9 @@ public:
 
 	virtual void OnStopControlled()
 	{
+#ifndef _MSC_VER
 		EmitSound( "func_tow.Retire" );
+#endif
 
 		if ( m_hLaserDot )
 		{
@@ -71,18 +73,20 @@ private:
 	{
 		if ( m_hDynamicProp && m_hLaserDot )
 		{
-			int iAttachment = m_hDynamicProp->LookupAttachment( "laser" );
-
 			Vector vecOrigin, vecForward;
-			if ( m_hDynamicProp->GetAttachment( iAttachment, vecOrigin, &vecForward, NULL, NULL ) )
+			if ( m_hDynamicProp->GetAttachment( m_hDynamicProp->LookupAttachment( "laser" ), vecOrigin, &vecForward, NULL, NULL ) )
 			{
 				trace_t tr;
 				CTraceFilterSkipTwoEntities filter( m_hDynamicProp, this, COLLISION_GROUP_NONE );
 				UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
 
 				CBaseEntity *pTarget = NULL;
-				if ( tr.DidHitNonWorldEntity() && tr.m_pEnt && tr.m_pEnt->m_takedamage != DAMAGE_NO )
+				if ( tr.DidHitNonWorldEntity() )
+				{
 					pTarget = tr.m_pEnt;
+					if ( !pTarget || pTarget->m_takedamage == DAMAGE_NO )
+						pTarget = NULL;
+				}
 
 				m_hLaserDot->Update( pTarget, tr.endpos, tr.plane.normal );
 			}
@@ -113,13 +117,15 @@ bool CFuncTOW::AcceptInput( const char *szInputName, CBaseEntity *pActivator, CB
 
 void CFuncTOW::OnStartControlled()
 {
-	EmitSound( "func_tow.Deploy" );
-
-	if ( !HasMissile() )
-		return;
-
+#ifdef _MSC_VER
 	if ( !m_hDynamicProp )
 		return;
+#else
+	EmitSound( "func_tow.Deploy" );
+
+	if ( !HasMissile() || !m_hDynamicProp )
+		return;
+#endif
 
 	if ( !m_hLaserDot )
 	{
@@ -131,6 +137,9 @@ void CFuncTOW::OnStartControlled()
 
 void CFuncTOW::Fire( int bulletCount, const Vector &barrelEnd, const Vector &forward, CBaseEntity *pAttacker, bool bIgnoreSpread )
 {
+	if ( !m_hDynamicProp )
+		return;
+
 	if ( !HasMissile() )
 		return;
 

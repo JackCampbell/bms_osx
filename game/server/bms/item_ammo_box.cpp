@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "item_basepickup.h"
 #include "ammodef.h"
 #include "saverestore_utlvector.h"
@@ -178,10 +179,10 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 
 		if ( pPlayer->GiveNamedItem( WeaponIDToClassname( m_weaponList[i] ), 0, -1, -1, HasSpawnFlags( SF_PICKUP_SILENT ) ) )
 		{
+			bPickedUp = true;
 			// Only the weapon is given here, the box's ammo is handed out below
 			pPlayer->RemoveAmmo( pPlayer->GetAmmoCount( iPrimaryAmmo ) - nPrimaryBefore, iPrimaryAmmo );
 			pPlayer->RemoveAmmo( pPlayer->GetAmmoCount( nSecondaryBefore ) - nSecondaryBefore, iSecondaryAmmo );
-			bPickedUp = true;
 		}
 	}
 
@@ -191,6 +192,7 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 		if ( nCount <= 0 )
 			continue;
 
+		int nToGive = nCount;
 		int nMaxCarry = GetAmmoDef()->MaxCarry( i );
 
 		int iWeaponID = GetWeaponIDForAmmo( i );
@@ -199,27 +201,30 @@ bool CAmmoBox::OnTryPickUp( CBaseEntity *pOther )
 			int nBefore = pPlayer->GetAmmoCount( i );
 			if ( pPlayer->GiveNamedItem( WeaponIDToClassname( iWeaponID ), 0, -1, -1, HasSpawnFlags( SF_PICKUP_SILENT ) ) )
 			{
-				nCount += nBefore;
-				pPlayer->RemoveAmmo( nMaxCarry, i );
 				bPickedUp = true;
+				nCount += nBefore;
+				nToGive = nCount;
+				pPlayer->RemoveAmmo( nMaxCarry, i );
 			}
 		}
 
-		m_ammoList[i].giveCount = pPlayer->GiveAmmo( MIN( nCount, nMaxCarry ), i, HasSpawnFlags( SF_PICKUP_SILENT ) );
+		m_ammoList[i].giveCount = pPlayer->GiveAmmo( (std::min)( nMaxCarry, nToGive ), i, HasSpawnFlags( SF_PICKUP_SILENT ) );
 		if ( m_ammoList[i].giveCount > 0 )
 		{
 			bPickedUp = true;
 		}
 	}
 
-	if ( !bPickedUp )
+	if ( bPickedUp )
+	{
+		OnPlayerPickup( pPlayer );
+	}
+	else
 	{
 		OnPlayerDenied( pPlayer );
-		return false;
 	}
 
-	OnPlayerPickup( pPlayer );
-	return true;
+	return bPickedUp;
 }
 
 bool CAmmoBox::KeyValue( const char *szKeyName, const char *szValue )
@@ -227,7 +232,11 @@ bool CAmmoBox::KeyValue( const char *szKeyName, const char *szValue )
 	if ( GetAmmoDef() )
 	{
 		int iAmmo = atoi( szKeyName );
+#ifdef _MSC_VER
+		if ( (unsigned int)( iAmmo - BM_AMMO_9MM ) > (unsigned int)( BM_AMMO_SNARK - BM_AMMO_9MM ) )
+#else
 		if ( iAmmo < BM_AMMO_9MM || iAmmo > BM_AMMO_SNARK )
+#endif
 		{
 			iAmmo = GetAmmoDef()->Index( szKeyName );
 		}

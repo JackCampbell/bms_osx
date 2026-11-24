@@ -52,7 +52,10 @@ bool CBlackMesaGibManager::ShouldRemoveGib( CHandle< CBaseAnimating > hGib, int 
 	{
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 		if ( pPlayer && !pPlayer->FInViewCone( hGib ) )
-			return !pPlayer->FInViewCone( hGib );
+		{
+			if ( !pPlayer->FInViewCone( hGib ) )
+				return true;
+		}
 	}
 
 	return false;
@@ -72,6 +75,18 @@ bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
 	if ( criteria.m_bitsDamageType & ( DMG_NEVERGIB | DMG_REMOVENORAGDOLL | DMG_DISSOLVE ) )
 		return false;
 
+#ifdef _MSC_VER
+	if ( !( criteria.m_bitsDamageType & ( DMG_ALWAYSGIB | DMG_ENERGYBEAM ) ) )
+	{
+		if ( !g_pGameRules->Damage_ShouldGibCorpse( criteria.m_bitsDamageType ) )
+			return false;
+
+		if ( criteria.m_flHealth > bm_gib_on_health_below.GetFloat() )
+			return false;
+	}
+
+	return true;
+#else
 	if ( criteria.m_bitsDamageType & ( DMG_ALWAYSGIB | DMG_ENERGYBEAM ) )
 		return true;
 
@@ -79,6 +94,7 @@ bool CBlackMesaGibManager::ShouldGib( const SBlackMesaGibCriteria &criteria )
 		return false;
 
 	return bm_gib_on_health_below.GetFloat() >= criteria.m_flHealth;
+#endif
 }
 
 CBlackMesaGibManager *BlackMesaGibManager( void )

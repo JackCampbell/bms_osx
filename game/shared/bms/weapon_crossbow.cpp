@@ -288,6 +288,21 @@ Activity CWeapon_Crossbow::GetPrimaryAttackActivity( void )
 
 Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 {
+#ifdef _MSC_VER
+	if ( !g_pGameRules->IsMultiplayer() && m_iClip1 > 0 )
+	{
+#ifdef CLIENT_DLL
+		if ( InIronsights() && !( GetBlackMesaPlayer()->m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer() ) )
+			return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#else
+		if ( InIronsights() && !GetBlackMesaPlayer()->m_bIronSightsClassicZoom )
+			return ACT_CROSSBOW_BOLT_BACK_UNLOADED;
+#endif
+		return ACT_CROSSBOW_BOLT_BACK;
+	}
+
+	return ACT_VM_IDLE;
+#else
 	if ( g_pGameRules->IsMultiplayer() )
 		return ACT_VM_IDLE;
 
@@ -303,22 +318,21 @@ Activity CWeapon_Crossbow::GetCrossbowRearmActivity( void ) const
 #endif
 
 	return ACT_CROSSBOW_BOLT_BACK;
+#endif
 #line 304
 }
 
 Activity CWeapon_Crossbow::GetISToggleActivity( void ) const
 {
-	if ( m_iClip1 > 0 )
-	{
-		if ( InIronsights() )
-			return ACT_VM_IDLE_TO_IS;
+	if ( m_iClip1 <= 0 )
+		return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
 
-		if ( m_bNeedsToRearm )
-			return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
-		return ACT_VM_IS_TO_IDLE;
-	}
+	if ( InIronsights() )
+		return ACT_VM_IDLE_TO_IS;
 
-	return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
+	if ( m_bNeedsToRearm )
+		return ACT_CROSSBOW_IS_TO_IDLE_UNLOADED;
+	return ACT_VM_IS_TO_IDLE;
 }
 
 Activity CWeapon_Crossbow::GetDrawActivity( void ) const
@@ -416,7 +430,7 @@ void CWeapon_Crossbow::ClientThink( void )
 	UpdateBoltAdvanceTarget();
 	if ( m_iClip1 > 0 )
 	{
-		m_bBoltAdvancing = m_flBoltAdvanceTarget != m_flBoltAdvanceCurrent;
+		m_bBoltAdvancing = m_flBoltAdvanceCurrent != m_flBoltAdvanceTarget;
 	}
 
 	if ( ShouldMuzzleFlash() )
@@ -472,8 +486,7 @@ bool CWeapon_Crossbow::FireBolt( bool bHitscan )
 		CBlackMesaBaseDetonator *pBolt = CBlackMesaBaseDetonator::Create( DETENATOR_BOLT, tr.endpos, flSpeed, pPlayer, NULL );
 		if ( pBolt && g_pGameRules->IsMultiplayer() )
 		{
-			variant_t emptyVariant;
-			pBolt->AcceptInput( "SetToExplode", this, this, emptyVariant, 0 );
+			pBolt->AcceptInput( "SetToExplode", this, this, variant_t(), 0 );
 		}
 		bFired = pBolt != NULL;
 	}
@@ -570,9 +583,13 @@ bool CWeapon_Crossbow::Deploy( void )
 		}
 	}
 
+#ifdef _MSC_VER
+	pViewModel->m_nSkin = g_pGameRules->IsMultiplayer() ? 1 : 0;
+#else
 	bool bMP = g_pGameRules->IsMultiplayer();
 	if ( pViewModel->m_nSkin != (int)bMP )
 		pViewModel->m_nSkin = (int)bMP;
+#endif
 
 	return bRet;
 #line 575

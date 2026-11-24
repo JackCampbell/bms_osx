@@ -32,8 +32,7 @@ public:
 	{
 		if ( m_startactive )
 		{
-			inputdata_t inputdata;
-			InputStartActive( inputdata );
+			StartActive();
 		}
 
 		BaseClass::Spawn();
@@ -42,7 +41,11 @@ public:
 	virtual void OnRestore()
 	{
 		BaseClass::OnRestore();
+		SendStartMessage();
+	}
 
+	void SendStartMessage()
+	{
 		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 		CSingleUserRecipientFilter user( pPlayer );
 		user.MakeReliable();
@@ -56,6 +59,11 @@ public:
 	}
 
 	void InputStartActive( inputdata_t &inputdata )
+	{
+		StartActive();
+	}
+
+	void StartActive()
 	{
 		KeyValues *pKV = new KeyValues( "credits.txt" );
 		KeyValues::AutoDelete autodelete_pKV( pKV );
@@ -80,7 +88,7 @@ public:
 
 			for ( KeyValues *pKey = pMap->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
 			{
-				if ( !strcmp( pKey->GetName(), "credits" ) )
+				if ( !Q_strcmp( pKey->GetName(), "credits" ) )
 				{
 					for ( KeyValues *pName = pKey->GetFirstSubKey(); pName; pName = pName->GetNextKey() )
 					{
@@ -88,7 +96,7 @@ public:
 						m_JobList.AddToTail( AllocPooledString( pName->GetString() ) );
 					}
 				}
-				else if ( !strcmp( pKey->GetName(), "totaltime" ) )
+				else if ( !Q_strcmp( pKey->GetName(), "totaltime" ) )
 				{
 					m_totalTime = atof( pKey->GetString() );
 				}
@@ -100,6 +108,9 @@ public:
 				m_fadeTime = m_fadeDelay * 2.0f;
 				m_shiftTime = m_fadeTime / 3.0f;
 
+#ifdef _MSC_VER
+				SendStartMessage();
+#else
 				{
 					CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 					CSingleUserRecipientFilter user( pPlayer );
@@ -112,6 +123,7 @@ public:
 						WRITE_FLOAT( m_shiftTime );
 					MessageEnd();
 				}
+#endif
 
 				m_nextTick = m_fadeDelay + m_fadeTime;
 

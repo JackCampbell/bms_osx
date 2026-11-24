@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #ifndef CLIENT_DLL
 #include "bm_mp_teamplay_gamerules.h"
 #include "bms_player.h"
@@ -66,7 +67,7 @@ void CBM_MP_Teamplay_GameRulesProxy::Activate( void )
 int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
 {
 	CTeam *pHighest = GetGlobalTeam( TEAM_MARINES );
-	for ( int i = TEAM_MARINES; i <= TEAM_SCIENTISTS; i++ )
+	for ( int i = TEAM_MARINES; i < 4; i++ )
 	{
 		CTeam *pTeam = GetGlobalTeam( i );
 		if ( pTeam->GetScore() > pHighest->GetScore() )
@@ -75,7 +76,10 @@ int CBM_MP_Teamplay_GameRules::GetHighestScoringTeam( void ) const
 		}
 	}
 
-	return pHighest->GetTeamNumber();
+	if ( pHighest )
+		return pHighest->GetTeamNumber();
+
+	return -1;
 }
 
 int CBM_MP_Teamplay_GameRules::GetTeamWithFewestPlayers( void ) const
@@ -289,15 +293,19 @@ CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()
 
 bool CBM_MP_Teamplay_GameRules::GetTeamColor( int iTeam, Color &color ) const
 {
+	bool bFound = false;
 	int iIndex = m_TeamColors.Find( iTeam );
-	if ( iIndex == m_TeamColors.InvalidIndex() )
+	if ( iIndex != m_TeamColors.InvalidIndex() )
+	{
+		color = m_TeamColors[iIndex].m_HudColor;
+		bFound = true;
+	}
+	else
 	{
 		DevWarning( 1, "Could not find HUD color for team %d.\n", iTeam );
-		return false;
 	}
 
-	color = m_TeamColors[iIndex].m_HudColor;
-	return true;
+	return bFound;
 }
 
 CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
@@ -308,30 +316,34 @@ CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
 
 bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
 {
-	int iIndex = m_TeamColors.Find( iPlayer );
-	if ( iIndex == m_TeamColors.InvalidIndex() )
+	bool bFound = false;
+	unsigned short iIndex = m_TeamColors.Find( iPlayer );
+	if ( iIndex != m_TeamColors.InvalidIndex() )
+	{
+		const CBMTeamColors &teamColors = m_TeamColors[iIndex];
+
+		CUtlVector< const Color * > overrideColors;
+		overrideColors.AddToTail( &teamColors.m_OverrideColor1 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor2 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor3 );
+
+		for ( int i = 0; i < overrideColors.Count(); i++ )
+		{
+			const Color &clr = *overrideColors[i];
+			colors[i].r = clr.r();
+			colors[i].g = clr.g();
+			colors[i].b = clr.b();
+			colors[i].a = clr.a();
+		}
+
+		bFound = true;
+	}
+	else
 	{
 		DevWarning( 1, "GetOverrideColors() called with invalid team %d!\n", iPlayer );
-		return false;
 	}
 
-	const CBMTeamColors &teamColors = m_TeamColors[iIndex];
-
-	CUtlVector< const Color * > overrideColors;
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
-
-	for ( int i = 0; i < overrideColors.Count(); i++ )
-	{
-		const Color &clr = *overrideColors[i];
-		colors[i].r = clr.r();
-		colors[i].g = clr.g();
-		colors[i].b = clr.b();
-		colors[i].a = clr.a();
-	}
-
-	return true;
+	return bFound;
 }
 
 CCopyableUtlVector< SBodygroupOverride > CBM_MP_Teamplay_GameRules::GetOverrideBodyGroups( const char *pszCharacter, int iTeam ) const
@@ -388,8 +400,8 @@ void CBM_MP_Teamplay_GameRules::CreateTeams( void )
 
 bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 {
-	KeyValues *pKV = new KeyValues( "TeamColors" );
 	bool bResult = true;
+	KeyValues *pKV = new KeyValues( "TeamColors" );
 
 	if ( pKV->LoadFromFile( filesystem, "cfg/teamplay_colors.txt", "GAME", true ) )
 	{
@@ -425,7 +437,6 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 			KeyValues *pOverrideColor3 = pTeamKV->FindKey( "override_color3" );
 
 			CBMTeamColors teamColors;
-			teamColors.m_iTeam = i;
 
 			if ( pHudColor )
 				teamColors.m_HudColor = pHudColor->GetColor();
@@ -433,20 +444,21 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 				Warning( "Invalid HUD color for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor1 )
-				teamColors.m_OverrideColors[0] = pOverrideColor1->GetColor();
+				teamColors.m_OverrideColor1 = pOverrideColor1->GetColor();
 			else
 				Warning( "Invalid override color #1 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor2 )
-				teamColors.m_OverrideColors[1] = pOverrideColor2->GetColor();
+				teamColors.m_OverrideColor2 = pOverrideColor2->GetColor();
 			else
 				Warning( "Invalid override color #2 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor3 )
-				teamColors.m_OverrideColors[2] = pOverrideColor3->GetColor();
+				teamColors.m_OverrideColor3 = pOverrideColor3->GetColor();
 			else
 				Warning( "Invalid override color #3 for team %s.\n", pszTeamName );
 
+			teamColors.m_iTeam = i;
 			m_TeamColors.Insert( i, teamColors );
 
 			DevMsg( 1, "Added color set for team %s.\n", pszTeamName );
@@ -491,22 +503,26 @@ void CBM_MP_Teamplay_GameRules::LevelShutdownPostEntity( void )
 
 int CBM_MP_Teamplay_GameRules::IsEntityASpawnpoint( CBaseEntity *pEntity, bool &bIsSpawnpoint )
 {
-	if ( !pEntity )
-		return -1;
-
-	if ( pEntity->ClassMatches( "info_player_scientist" ) )
+	int iTeam = -1;
+	if ( pEntity )
 	{
-		bIsSpawnpoint = true;
-		return TEAM_SCIENTISTS;
+		if ( pEntity->ClassMatches( "info_player_scientist" ) )
+		{
+			iTeam = TEAM_SCIENTISTS;
+			bIsSpawnpoint = true;
+		}
+		else if ( pEntity->ClassMatches( "info_player_marine" ) )
+		{
+			iTeam = TEAM_MARINES;
+			bIsSpawnpoint = true;
+		}
+		else
+		{
+			iTeam = BaseClass::IsEntityASpawnpoint( pEntity, bIsSpawnpoint );
+		}
 	}
 
-	if ( pEntity->ClassMatches( "info_player_marine" ) )
-	{
-		bIsSpawnpoint = true;
-		return TEAM_MARINES;
-	}
-
-	return BaseClass::IsEntityASpawnpoint( pEntity, bIsSpawnpoint );
+	return iTeam;
 }
 
 const char *CBM_MP_Teamplay_GameRules::GetOverrideCharacter( const char *pszCharacter, int iTeam ) const
@@ -559,12 +575,21 @@ void CBM_MP_Teamplay_GameRules::PlayerKilled( CBasePlayer *pVictim, const CTakeD
 	if ( pScorer )
 	{
 		int iPoints = IPointsForKill( pScorer, pVictim );
+#ifdef _MSC_VER
+		int iMin = 0;
+		CTeam *pTeam = pScorer->GetTeam();
+		if ( pTeam )
+		{
+			pTeam->AddScore( (std::max)( iMin, iPoints ) );
+		}
+#else
 		iPoints = MAX( 0, iPoints );
 		CTeam *pTeam = pScorer->GetTeam();
 		if ( pTeam )
 		{
 			pTeam->AddScore( iPoints );
 		}
+#endif
 	}
 
 	BaseClass::PlayerKilled( pVictim, info );
@@ -614,15 +639,19 @@ CBM_MP_Teamplay_GameRules::~CBM_MP_Teamplay_GameRules()
 
 bool CBM_MP_Teamplay_GameRules::GetTeamColor( int iTeam, Color &color ) const
 {
+	bool bFound = false;
 	int iIndex = m_TeamColors.Find( iTeam );
-	if ( iIndex == m_TeamColors.InvalidIndex() )
+	if ( iIndex != m_TeamColors.InvalidIndex() )
+	{
+		color = m_TeamColors[iIndex].m_HudColor;
+		bFound = true;
+	}
+	else
 	{
 		DevWarning( 1, "Could not find HUD color for team %d.\n", iTeam );
-		return false;
 	}
 
-	color = m_TeamColors[iIndex].m_HudColor;
-	return true;
+	return bFound;
 }
 
 CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
@@ -632,36 +661,40 @@ CBM_MP_Teamplay_GameRules::CBM_MP_Teamplay_GameRules()
 
 bool CBM_MP_Teamplay_GameRules::GetOverrideColors( int iPlayer, color32 (&colors)[3] ) const
 {
-	int iIndex = m_TeamColors.Find( iPlayer );
-	if ( iIndex == m_TeamColors.InvalidIndex() )
+	bool bFound = false;
+	unsigned short iIndex = m_TeamColors.Find( iPlayer );
+	if ( iIndex != m_TeamColors.InvalidIndex() )
+	{
+		const CBMTeamColors &teamColors = m_TeamColors[iIndex];
+
+		CUtlVector< const Color * > overrideColors;
+		overrideColors.AddToTail( &teamColors.m_OverrideColor1 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor2 );
+		overrideColors.AddToTail( &teamColors.m_OverrideColor3 );
+
+		for ( int i = 0; i < overrideColors.Count(); i++ )
+		{
+			const Color &clr = *overrideColors[i];
+			colors[i].r = clr.r();
+			colors[i].g = clr.g();
+			colors[i].b = clr.b();
+			colors[i].a = clr.a();
+		}
+
+		bFound = true;
+	}
+	else
 	{
 		DevWarning( 1, "GetOverrideColors() called with invalid team %d!\n", iPlayer );
-		return false;
 	}
 
-	const CBMTeamColors &teamColors = m_TeamColors[iIndex];
-
-	CUtlVector< const Color * > overrideColors;
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[0] );
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[1] );
-	overrideColors.AddToTail( &teamColors.m_OverrideColors[2] );
-
-	for ( int i = 0; i < overrideColors.Count(); i++ )
-	{
-		const Color &clr = *overrideColors[i];
-		colors[i].r = clr.r();
-		colors[i].g = clr.g();
-		colors[i].b = clr.b();
-		colors[i].a = clr.a();
-	}
-
-	return true;
+	return bFound;
 }
 
 bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 {
-	KeyValues *pKV = new KeyValues( "TeamColors" );
 	bool bResult = true;
+	KeyValues *pKV = new KeyValues( "TeamColors" );
 
 	if ( pKV->LoadFromFile( filesystem, "cfg/teamplay_colors.txt", "GAME", true ) )
 	{
@@ -697,7 +730,6 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 			KeyValues *pOverrideColor3 = pTeamKV->FindKey( "override_color3" );
 
 			CBMTeamColors teamColors;
-			teamColors.m_iTeam = i;
 
 			if ( pHudColor )
 				teamColors.m_HudColor = pHudColor->GetColor();
@@ -705,20 +737,21 @@ bool CBM_MP_Teamplay_GameRules::ReadInTeamColors( void )
 				Warning( "Invalid HUD color for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor1 )
-				teamColors.m_OverrideColors[0] = pOverrideColor1->GetColor();
+				teamColors.m_OverrideColor1 = pOverrideColor1->GetColor();
 			else
 				Warning( "Invalid override color #1 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor2 )
-				teamColors.m_OverrideColors[1] = pOverrideColor2->GetColor();
+				teamColors.m_OverrideColor2 = pOverrideColor2->GetColor();
 			else
 				Warning( "Invalid override color #2 for team %s.\n", pszTeamName );
 
 			if ( pOverrideColor3 )
-				teamColors.m_OverrideColors[2] = pOverrideColor3->GetColor();
+				teamColors.m_OverrideColor3 = pOverrideColor3->GetColor();
 			else
 				Warning( "Invalid override color #3 for team %s.\n", pszTeamName );
 
+			teamColors.m_iTeam = i;
 			m_TeamColors.Insert( i, teamColors );
 
 			DevMsg( 1, "Added color set for team %s.\n", pszTeamName );

@@ -26,12 +26,10 @@ public:
 
 	virtual bool OnTryPickUp( CBaseEntity *pOther )
 	{
-		bool bResult = false;
 		CBlackMesaPlayer *pPlayer = dynamic_cast< CBlackMesaPlayer* >( pOther );
 		if ( pPlayer )
 		{
-			bResult = pPlayer->ApplyBattery( MAX( sk_item_battery_value.GetFloat(), 0.0f ), HasSpawnFlags( SF_PICKUP_SILENT ) );
-			if ( bResult )
+			if ( pPlayer->ApplyBattery( MAX( sk_item_battery_value.GetFloat(), 0.0f ), HasSpawnFlags( SF_PICKUP_SILENT ) ) )
 			{
 				if ( !HasSpawnFlags( SF_PICKUP_SILENT ) )
 				{
@@ -39,6 +37,7 @@ public:
 				}
 
 				OnPlayerPickup( pPlayer );
+				return true;
 			}
 			else
 			{
@@ -46,7 +45,7 @@ public:
 			}
 		}
 
-		return bResult;
+		return false;
 	}
 };
 

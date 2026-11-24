@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "props.h"
 #include "GameEventListener.h"
 #include "vguiscreen.h"
@@ -34,7 +35,7 @@ public:
 
 	void Activate()
 	{
-		g_EventQueue.AddEvent( this, "attachscreen", MAX( gpGlobals->frametime, 1.0f ), this, this );
+		g_EventQueue.AddEvent( this, "attachscreen", (std::max)( gpGlobals->frametime, 1.0f ), this, this );
 		BaseClass::Activate();
 	}
 
@@ -52,8 +53,7 @@ public:
 			Vector vecTarget( x, y, z );
 			m_hMortarLauncher->KeyValue( "vtarget", vecTarget );
 
-			variant_t emptyVariant;
-			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, emptyVariant, 0 );
+			m_hMortarLauncher->AcceptInput( "LaunchDefault", this, this, variant_t(), 0 );
 		}
 	}
 

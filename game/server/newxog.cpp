@@ -28,14 +28,14 @@ void CC_NewXog_Picker_print_Selection()
 {
 	if ( selectedNewXogEntity )
 	{
-		const char *pszType = "NULL";
+		string_t szType = MAKE_STRING( "NULL" );
 		if ( selectedNewXogEntity->ClassMatches( "newxog_global" ) )
-			pszType = "New Xog Global";
+			szType = MAKE_STRING( "New Xog Global" );
 		if ( selectedNewXogEntity->ClassMatches( "newxog_volume" ) )
-			pszType = "New Xog Volume";
+			szType = MAKE_STRING( "New Xog Volume" );
 
-		const Vector &vecOrigin = selectedNewXogEntity->GetAbsOrigin();
-		Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewXogEntity->GetEntityName() ),
+		Vector vecOrigin = selectedNewXogEntity->GetAbsOrigin();
+		Msg( "XogEditor>> Selected Xog Type - %s  \n  Name - %s \n Position - %g %g %g", STRING( szType ), STRING( selectedNewXogEntity->GetEntityName() ),
 			vecOrigin.x, vecOrigin.y, vecOrigin.z );
 	}
 	else
@@ -46,40 +46,60 @@ void CC_NewXog_Picker_print_Selection()
 
 void CC_NewXog_Picker_selection_Lock_Global()
 {
+#ifdef _MSC_VER
+	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+	CBaseEntity::m_bNewXogEditorSelect = false;
+	selectedNewXogEntity = NULL;
+#else
 	selectedNewXogEntity = NULL;
 	CBaseEntity::m_bNewXogEditorSelect = false;
 	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+#endif
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" ) ) != NULL )
+	do
 	{
+		pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" );
+		if ( !pEntity )
+			break;
+
 		CNewXogGlobal *pXog = static_cast< CNewXogGlobal * >( pEntity );
 		if ( pXog->m_iXogType == 0 || pXog->m_iXogType == 1 )
 		{
 			pXog->OnNewXogSelectedFromPicker();
 			return;
 		}
-	}
+	} while ( pEntity );
 
 	Warning( ">>>>>> There is no newxog_global in the map with xog type set to Global or GlobalWithSky <<<<<<< \n" );
 }
 
 void CC_NewXog_Picker_selection_Lock_SkyOnly()
 {
+#ifdef _MSC_VER
+	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+	CBaseEntity::m_bNewXogEditorSelect = false;
+	selectedNewXogEntity = NULL;
+#else
 	selectedNewXogEntity = NULL;
 	CBaseEntity::m_bNewXogEditorSelect = false;
 	CBaseEntity::m_bNewXogEditorSelect_Lock = false;
+#endif
 
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" ) ) != NULL )
+	do
 	{
+		pEntity = gEntList.FindEntityByClassname( pEntity, "newxog_global" );
+		if ( !pEntity )
+			break;
+
 		CNewXogGlobal *pXog = static_cast< CNewXogGlobal * >( pEntity );
 		if ( pXog->m_iXogType == 2 )
 		{
 			pXog->OnNewXogSelectedFromPicker();
 			return;
 		}
-	}
+	} while ( pEntity );
 
 	Warning( ">>>>>> There is no newxog_global in the map with xog type set to SKYONLY <<<<<<< \n" );
 }
@@ -247,7 +267,7 @@ CNewXogGlobal::CNewXogGlobal()
 
 CNewXogGlobal::~CNewXogGlobal()
 {
-	if ( this == selectedNewXogEntity )
+	if ( selectedNewXogEntity == this )
 		selectedNewXogEntity = NULL;
 }
 
@@ -766,7 +786,7 @@ CNewXogVolume::CNewXogVolume()
 
 CNewXogVolume::~CNewXogVolume()
 {
-	if ( this == selectedNewXogEntity )
+	if ( selectedNewXogEntity == this )
 		selectedNewXogEntity = NULL;
 }
 

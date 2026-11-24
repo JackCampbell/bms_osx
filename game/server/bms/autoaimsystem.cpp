@@ -110,6 +110,16 @@ float CAutoAimGameSystem::GetAutoAimScore( const Vector &vecSrc, const Vector &v
 	Vector vecNearestPoint = UTIL_PointOnLineNearestPoint( vecSrc, vecSrc + vecDir * MAX_TRACE_LENGTH, vecTarget );
 	Vector vecDiff = vecTarget - vecNearestPoint;
 
+#ifdef _MSC_VER
+	float flTotalScale = flScale;
+	if ( flScale != 1.0f && pWeapon )
+	{
+		flTotalScale = pWeapon->WeaponAutoAimScale() * flScale;
+	}
+
+	float flDistSqr = vecDiff.LengthSqr();
+	float flRadius = pTarget->GetAutoAimRadius() * flTotalScale;
+#else
 	if ( flScale != 1.0f )
 	{
 		if ( pWeapon )
@@ -118,23 +128,32 @@ float CAutoAimGameSystem::GetAutoAimScore( const Vector &vecSrc, const Vector &v
 
 	float flRadius = pTarget->GetAutoAimRadius() * flScale;
 	float flDistSqr = vecDiff.LengthSqr();
+#endif
 	float flRadiusSqr = flRadius * flRadius;
 
-	float flScore = 0.0f;
-	if ( flDistSqr <= flRadiusSqr )
-	{
-		flScore = 1.0f - ( flDistSqr / flRadiusSqr );
-	}
-	else
-	{
-		flScore = 0.0f;
-	}
+	float flScore = ( flDistSqr <= flRadiusSqr ) ? ( 1.0f - ( flDistSqr / flRadiusSqr ) ) : 0.0f;
 
 	if ( sk_autoaim_debug.GetInt() == 2 )
 	{
+#ifdef _MSC_VER
+		byte r, g, b;
+		if ( flScore > 0.0f )
+		{
+			r = 255;
+			g = 255;
+			b = 0;
+		}
+		else
+		{
+			r = 50;
+			g = 50;
+			b = 50;
+		}
+#else
 		int r = ( flScore > 0.0f ) ? 255 : 50;
 		int g = ( flScore > 0.0f ) ? 255 : 50;
 		int b = ( flScore > 0.0f ) ? 0 : 50;
+#endif
 		NDebugOverlay::Circle( vecTarget, flRadius, r, g, b, 255, true, 0.0f );
 	}
 
@@ -158,16 +177,16 @@ void CAutoAimGameSystem::FrameUpdatePreEntityThink()
 
 	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 
-	engine->Con_NPrintf( 0, "Auto Aim Game System:" );
-	engine->Con_NPrintf( 1, "----------------------------------------------" );
-	engine->Con_NPrintf( 2, "Tracked entities: %d", m_Entities.Count() );
-	engine->Con_NPrintf( 3, "" );
+	int nLine = 0;
+	engine->Con_NPrintf( nLine++, "Auto Aim Game System:" );
+	engine->Con_NPrintf( nLine++, "----------------------------------------------" );
+	engine->Con_NPrintf( nLine++, "Tracked entities: %d", m_Entities.Count() );
+	engine->Con_NPrintf( nLine++, "" );
 
 	for ( int i = 0; i < m_Entities.Count(); i++ )
 	{
-		const int nLine = i + 4;
 		const char *pszName = m_Entities[i]->GetClassname();
-		engine->Con_NPrintf( nLine, "%d: %s", i, pszName );
+		engine->Con_NPrintf( nLine++, "%d: %s", i, pszName );
 
 		CBaseEntity *pEntity = m_Entities[i];
 
@@ -212,6 +231,9 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( eyeAngles, &vecForward, &vecRight, &vecUp );
 
+	float flBestScore = 0.0f;
+	CBaseEntity *pBestEntity = NULL;
+
 	CBaseEntity *pIgnore = NULL;
 	if ( pPlayer->IsInAVehicle() )
 	{
@@ -219,9 +241,6 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 	}
 
 	CTraceFilterSkipTwoEntities traceFilter( pPlayer, pIgnore, COLLISION_GROUP_NONE );
-
-	float flBestScore = 0.0f;
-	CBaseEntity *pBestEntity = NULL;
 
 	for ( int i = 0; i < m_Entities.Count(); i++ )
 	{
@@ -259,11 +278,11 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 		if ( vecDir.Length() > flMaxDist )
 			continue;
 
-		VectorNormalize( vecDir );
+		vecDir.NormalizeInPlace();
 
 		float flDot = DotProduct( vecDir, vecForward );
 
-		float flCone;
+		float flCone = 0.75f;
 		switch ( skill.GetInt() )
 		{
 		case 1:
@@ -275,9 +294,6 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 		case 3:
 			flCone = sk_autoaim_consideration_cone3.GetFloat();
 			break;
-		default:
-			flCone = 0.75f;
-			break;
 		}
 
 		if ( flDot < flCone )
@@ -286,11 +302,7 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 		if ( !( pEntity->GetFlags() & FL_FLY ) )
 		{
 			// Refuse to take wild shots at targets far from reticle.
-			float flMaxDeflection = 0.9921875f;
-			if ( pWeapon )
-			{
-				flMaxDeflection = pWeapon->GetMaxAutoAimDeflection();
-			}
+			float flMaxDeflection = pWeapon ? pWeapon->GetMaxAutoAimDeflection() : 0.9921875f;
 
 			if ( flDot < flMaxDeflection )
 			{
@@ -311,9 +323,9 @@ CBaseEntity *CAutoAimGameSystem::GetBestAutoAimCandidate( CBasePlayer *pPlayer, 
 			continue;
 
 		// This is the best candidate so far.
-		vecAim = vecDir;
-		pBestEntity = pEntity;
 		flBestScore = flScore;
+		pBestEntity = pEntity;
+		vecAim = vecDir;
 	}
 
 	return pBestEntity;

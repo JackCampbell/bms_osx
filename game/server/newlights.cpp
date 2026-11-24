@@ -80,14 +80,14 @@ void CC_NewLight_Picker_print_Selection()
 {
 	if ( selectedNewLight )
 	{
-		const char *pszType = "NULL";
+		string_t szType = MAKE_STRING( "NULL" );
 		if ( selectedNewLight->ClassMatches( "newlight_point" ) )
-			pszType = "New Point Light";
+			szType = MAKE_STRING( "New Point Light" );
 		if ( selectedNewLight->ClassMatches( "newlight_spot" ) )
-			pszType = "New Spot Light";
+			szType = MAKE_STRING( "New Spot Light" );
 
-		const Vector &vecOrigin = selectedNewLight->GetAbsOrigin();
-		Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", pszType, STRING( selectedNewLight->GetEntityName() ),
+		Vector vecOrigin = selectedNewLight->GetAbsOrigin();
+		Msg( "LightEditor>> Selected Light Type - %s  \n  Name - %s \n Position - %g %g %g", STRING( szType ), STRING( selectedNewLight->GetEntityName() ),
 			vecOrigin.x, vecOrigin.y, vecOrigin.z );
 	}
 	else
@@ -725,7 +725,7 @@ CNewLightPoint::CNewLightPoint()
 
 CNewLightPoint::~CNewLightPoint()
 {
-	if ( this == selectedNewLight )
+	if ( selectedNewLight == this )
 		selectedNewLight = NULL;
 }
 
@@ -1169,7 +1169,7 @@ CNewLightSpot::CNewLightSpot()
 
 CNewLightSpot::~CNewLightSpot()
 {
-	if ( this == selectedNewLight )
+	if ( selectedNewLight == this )
 		selectedNewLight = NULL;
 }
 
@@ -1369,8 +1369,15 @@ void CNewLightSpot::OnNewLightSelectedFromPicker()
 	Vector vecDir;
 	QAngle angles( vecColor.x, vecColor.y, vecColor.z );
 	AngleVectors( angles, &vecDir );
+#ifdef _MSC_VER
+	VectorNormalize( vecDir );
+	vecDir.x *= -1.0f;
+	vecDir.y *= -1.0f;
+	vecDir.z *= -1.0f;
+#else
 	vecDir.NormalizeInPlace();
 	vecDir = -vecDir;
+#endif
 	le_light_dir.SetValue( vecDir );
 
 	le_light_innerangle.SetValue( theta );
@@ -1444,7 +1451,7 @@ void CNewLightSpot::ThinkLight()
 			vecDir.y = vals[1];
 			vecDir.z = vals[2];
 			vecDir.NormalizeInPlace();
-			vecDir = -vecDir;
+			vecDir *= -1.0f;
 			VectorAngles( vecDir, angles );
 			le_light_angles.SetValue( Vector( angles.x, angles.y, angles.z ) );
 		}
@@ -1454,8 +1461,15 @@ void CNewLightSpot::ThinkLight()
 			angles = QAngle( vals[0], vals[1], vals[2] );
 			Vector vecDir;
 			AngleVectors( angles, &vecDir );
+#ifdef _MSC_VER
+			VectorNormalize( vecDir );
+			vecDir.x *= -1.0f;
+			vecDir.y *= -1.0f;
+			vecDir.z *= -1.0f;
+#else
 			vecDir.NormalizeInPlace();
 			vecDir = -vecDir;
+#endif
 			le_light_dir.SetValue( vecDir );
 		}
 		SetAbsAngles( angles );

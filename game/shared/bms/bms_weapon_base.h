@@ -142,6 +142,13 @@ public:
 	int				GetWorldMuzzleAttachment( void ) const { return m_iMuzzleAttachment; }
 	void			SendWeaponAnimResetAttack( Activity activity, float flRate );
 	void			ResetFidgetTime( void );
+	void			SetHoldingAttackButton( WeaponAttackMode_t mode )
+	{
+		if ( mode == WEAPON_ATTACK_PRIMARY )
+			m_bHoldingAttack1Button = true;
+		else
+			m_bHoldingAttack2Button = true;
+	}
 
 protected:
 #ifdef CLIENT_DLL

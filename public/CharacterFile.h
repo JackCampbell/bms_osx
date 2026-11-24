@@ -99,6 +99,8 @@ public:
 private:
 	friend class CCharacterFile;
 
+	void		CountCharacters();
+
 	int			m_nCharacters;
 	KeyValues	*m_pKv;
 };

@@ -51,6 +51,10 @@ public:
 class CAcceptablePlayerModels : public IAcceptablePlayerModels
 {
 public:
+#ifdef _MSC_VER
+	virtual ~CAcceptablePlayerModels() {}
+#endif
+
 	virtual void Reset();
 	virtual void Init();
 	virtual void Precache();
@@ -99,6 +103,9 @@ public:
 class CPlayerWeaponLoadout : public IPlayerWeaponLoadout
 {
 public:
+#ifdef _MSC_VER
+	virtual ~CPlayerWeaponLoadout() {}
+#endif
 	virtual void Reset();
 	virtual void Init();
 	virtual void Precache();

@@ -90,9 +90,8 @@ void CMusicTrack::InputFade( inputdata_t &inputdata )
 	GetParametersForSound( STRING( m_TrackScriptSound ), params, NULL );
 
 	m_nTrackState = TRACK_FADING;
-	float flTime = gpGlobals->curtime;
-	m_flStateEntered = flTime;
-	m_flStateDone = flTime + params.fadetime;
+	m_flStateEntered = gpGlobals->curtime;
+	m_flStateDone = m_flStateEntered + params.fadetime;
 
 	IGameEvent *event = gameeventmanager->CreateEvent( "music_track_fade" );
 	event->SetString( "soundscriptname", STRING( m_TrackScriptSound ) );
@@ -235,7 +234,14 @@ void CMusicTrack::OnRestore( void )
 {
 	BaseClass::OnRestore();
 
-	m_hNextTrack = ( m_strNextTrackEntity != NULL_STRING ) ? gEntList.FindEntityByName( NULL, m_strNextTrackEntity ) : NULL;
+	if ( m_strNextTrackEntity != NULL_STRING )
+	{
+		m_hNextTrack = gEntList.FindEntityByName( NULL, m_strNextTrackEntity );
+	}
+	else
+	{
+		m_hNextTrack = NULL;
+	}
 
 	if ( !m_hNextTrack.IsValid() && gpGlobals->curtime >= m_flStateDone )
 	{

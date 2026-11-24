@@ -17,7 +17,6 @@ class CGameSystemAutoMapLoader : public CAutoGameSystemPerFrame
 {
 public:
 	CGameSystemAutoMapLoader( const char *pszName );
-	~CGameSystemAutoMapLoader();
 
 	virtual void PostInit( void );
 	virtual void Shutdown( void );
@@ -137,40 +136,39 @@ void CGameSystemAutoMapLoader::StartAutoMapLoading( void )
 	}
 
 	CUtlBuffer buf;
-	if ( !filesystem->ReadFile( szFileName, "GAME", buf ) )
-		return;
-
-	buf.PutChar( 0 );
-	V_SplitString( (const char *)buf.Base(), "\n", m_MapList );
-
-	for ( int i = 0; i < m_MapList.Count(); i++ )
+	if ( filesystem->ReadFile( szFileName, "GAME", buf ) )
 	{
-		// strip carriage returns and spaces
-		char *pszOut = m_MapList[i];
-		for ( char *pszIn = m_MapList[i]; *pszIn; pszIn++ )
+		buf.PutChar( 0 );
+		V_SplitString( (const char *)buf.Base(), "\n", m_MapList );
+
+		for ( int i = 0; i < m_MapList.Count(); i++ )
 		{
-			if ( *pszIn != '\r' && *pszIn != ' ' )
+			// strip carriage returns and spaces
+			char *pszOut = m_MapList[i];
+			for ( char *pszIn = m_MapList[i]; *pszIn; pszIn++ )
 			{
-				*pszOut++ = *pszIn;
+				if ( *pszIn != ' ' && *pszIn != '\r' )
+				{
+					*pszOut++ = *pszIn;
+				}
+			}
+			*pszOut = '\0';
+
+			if ( !V_strncmp( m_MapList[i], "//", 2 ) || !m_MapList[i][0] )
+			{
+				delete [] m_MapList[i];
+				m_MapList.Remove( i );
+				i--;
 			}
 		}
-		*pszOut = '\0';
 
-		if ( !V_strncmp( m_MapList[i], "//", 2 ) || !m_MapList[i][0] )
+		if ( m_MapList.Count() > 0 )
 		{
-			delete [] m_MapList[i];
-			m_MapList.Remove( i );
-			i--;
+			m_bActive = true;
+			LoadNextMap();
+			return;
 		}
-	}
 
-	if ( m_MapList.Count() > 0 )
-	{
-		m_bActive = true;
-		LoadNextMap();
-	}
-	else
-	{
 		Warning( "BENCHMARK FAILED NO MAPS Found \n" );
 	}
 }
@@ -200,8 +198,4 @@ void CGameSystemAutoMapLoader::PrintStatusInfo( void )
 	{
 		Msg( "\n\n <<<<<<<<<< BENCHMARK IS NOT RUNNING \n\n" );
 	}
-}
-
-CGameSystemAutoMapLoader::~CGameSystemAutoMapLoader()
-{
 }

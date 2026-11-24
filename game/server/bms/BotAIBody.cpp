@@ -220,7 +220,8 @@ void CBotAIBody::Update( void )
 		QAngle angAngles;
 		if ( m_pBot->GetIntervalMovement( flInterval, bFinished, vecPos, angAngles ) )
 		{
-			Vector vecVelocity = ( vecPos - m_pBot->GetAbsOrigin() ) / flInterval;
+			Vector vecOrigin = m_pBot->GetAbsOrigin();
+			Vector vecVelocity = ( vecPos - vecOrigin ) / flInterval;
 
 			if ( !HasActivityType( MOTION_CONTROLLED_XY ) )
 			{
@@ -302,6 +303,11 @@ void CBotAIBody::OnYawUpdate( float flYaw )
 	if ( iMoveYaw == -1 )
 		return;
 
+#ifdef _MSC_VER
+	QAngle ang = m_pBot->GetLocalAngles();
+	float flDelta = AngleDiff( flYaw, ang.y );
+#else
 	float flDelta = AngleDiff( flYaw, m_pBot->GetLocalAngles().y );
+#endif
 	m_pBot->SetPoseParameter( iMoveYaw, flDelta );
 }

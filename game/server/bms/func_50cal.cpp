@@ -81,11 +81,18 @@ void CFunc50Cal::MakeTracer( const Vector &vecTracerSrc, const trace_t &tr, int 
 
 void CFunc50Cal::InputStopFiring( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( m_hDynamicProp && m_iIdleSeq != -1 )
+	{
+		m_hDynamicProp->ResetSequence( m_iIdleSeq );
+	}
+#else
 	CDynamicProp *pProp = m_hDynamicProp;
 	if ( pProp && m_iIdleSeq != -1 )
 	{
 		pProp->ResetSequence( m_iIdleSeq );
 	}
+#endif
 }
 
 void CFunc50Cal::OnStartControlled()
@@ -151,8 +158,7 @@ void CFunc50Cal::Fire( int bulletCount, const Vector &barrelEnd, const Vector &f
 
 	g_EventQueue.CancelEventOn( this, "StopFiring" );
 
-	variant_t emptyVariant;
-	g_EventQueue.AddEvent( this, "StopFiring", emptyVariant, 1.0f / m_fireRate, this, this );
+	g_EventQueue.AddEvent( this, "StopFiring", variant_t(), 1.0f / m_fireRate, this, this );
 }
 
 void CFunc50Cal::StopControl()

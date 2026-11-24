@@ -60,8 +60,7 @@ public:
 
 	virtual void UpdateOnRemove( void )
 	{
-		variant_t emptyVariant;
-		AcceptInput( "TurnOff", NULL, NULL, emptyVariant, 0 );
+		AcceptInput( "TurnOff", NULL, NULL, variant_t(), 0 );
 
 		BaseClass::UpdateOnRemove();
 	}
@@ -70,8 +69,7 @@ public:
 	{
 		if ( pActivator && pActivator->IsPlayer() )
 		{
-			variant_t emptyVariant;
-			AcceptInput( "TurnOn", pActivator, pCaller, emptyVariant, 0 );
+			AcceptInput( "TurnOn", pActivator, pCaller, variant_t(), 0 );
 		}
 
 		BaseClass::Use( pActivator, pCaller, useType, value );
@@ -92,10 +90,9 @@ public:
 
 		pAnimating->Ignite( 30.0f, true, 0.0f, false );
 
-		CBaseEntity *pActivator = m_hActivator.Get();
-		if ( pActivator )
+		if ( m_hActivator.Get() )
 		{
-			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", pActivator->GetClassname() ) );
+			pAnimating->AddContext( UTIL_VarArgs( "ignitedby:%s", m_hActivator->GetClassname() ) );
 		}
 	}
 

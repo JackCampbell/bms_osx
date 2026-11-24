@@ -178,6 +178,7 @@ public:
 	virtual void UpdateOnRemove( void );
 
 	Vector ComputePanelColor( float flHealthFraction ) const;
+	QAngle ComputeAngularVelocity( float flHealthFraction ) const;
 	bool ShouldSupressImpactEffects( void ) const;
 
 	void InputForceDegrade( inputdata_t &inputdata );
@@ -252,7 +253,29 @@ public:
 	void SetShieldController( CXenShieldController *pController );
 	float GetHealthAmountWithHealing( void ) const;
 	float GetDamageMultiplier( void ) const;
+#ifdef _MSC_VER
+	FORCEINLINE void SetPanelColor( const Vector &vecColor )
+	{
+		Vector vecNormalizedColor = vecColor;
+
+		float flMax = max( vecNormalizedColor.x, max( vecNormalizedColor.z, vecNormalizedColor.y ) );
+		if ( flMax > 1.0f )
+		{
+			vecNormalizedColor /= flMax;
+		}
+
+		vecNormalizedColor.x = Max( 0.0f, vecNormalizedColor.x );
+		vecNormalizedColor.y = Max( 0.0f, vecNormalizedColor.y );
+		vecNormalizedColor.z = Max( 0.0f, vecNormalizedColor.z );
+		vecNormalizedColor *= 255.0f;
+
+		m_uRedColor = vecNormalizedColor.x;
+		m_uGreenColor = vecNormalizedColor.y;
+		m_uBlueColor = vecNormalizedColor.z;
+	}
+#else
 	void SetPanelColor( const Vector &vecColor );
+#endif
 	void SetPanelHealingPointsPerTick( int iPoints );
 	void SetPanelHealingTickDelta( float flDelta );
 	void SetPanelIntroDuration( float flDuration );
@@ -627,6 +650,14 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 		break;
 	}
 
+#ifdef _MSC_VER
+	bool bTakeDamage;
+	if ( m_bCanBeDamagedOnlyWhileHealing )
+		bTakeDamage = ( m_iStateCurrent == PYLON_STATE_OPENED );
+	else
+		bTakeDamage = IsAlive();
+	m_takedamage = bTakeDamage ? DAMAGE_YES : DAMAGE_NO;
+#else
 	if ( m_bCanBeDamagedOnlyWhileHealing )
 	{
 		m_takedamage = ( m_iStateCurrent == PYLON_STATE_OPENED ) ? DAMAGE_YES : DAMAGE_NO;
@@ -635,6 +666,7 @@ void CXenHealingPylon::OnBeginState( const PylonState &prevState )
 	{
 		m_takedamage = IsAlive() ? DAMAGE_YES : DAMAGE_NO;
 	}
+#endif
 
 	SetNextThink( ( m_iStateCurrent == PYLON_STATE_OPENED ) ? flCurTime + flTickInterval : TICK_NEVER_THINK );
 
@@ -653,7 +685,8 @@ void CXenHealingPylon::OnEndState( const PylonState &newState )
 		{
 			XenPylonHealingRequestData &request = m_HealingRequestsList[i];
 			float flDuration = SequenceDuration( m_ArrayStateSequences[PYLON_STATE_OPENING] );
-			request.flTimeToStop += Max( request.flTimeToStart - request.flTimeRequested, 0.0f ) + flDuration;
+			request.flTimeToStop += flDuration;
+			request.flTimeToStop += Max( 0.0f, request.flTimeToStart - request.flTimeRequested );
 		}
 	}
 }
@@ -674,9 +707,10 @@ void CXenHealingPylon::InternalStateCodeThink( void )
 
 	if ( m_iStateCurrent == PYLON_STATE_DYING )
 	{
-		float flFade = Max( Min( 1.0f - GetCycle(), 1.0f ), 0.0f );
+		float flFade = Clamp( 1.0f - GetCycle(), 0.0f, 1.0f );
+		flFade *= flFade;
 		SetRenderMode( kRenderTransColor );
-		SetRenderColorA( flFade * flFade * 255.0f );
+		SetRenderColorA( flFade * 255.0f );
 	}
 
 	if ( !IsSequenceFinished() )
@@ -731,23 +765,29 @@ void CXenHealingPylon::HealingPylonThink( void )
 	{
 		XenPylonHealingRequestData &request = m_HealingRequestsList[i];
 		CBaseEntity *pRequester = request.hHealingRequester;
-		if ( !pRequester || pRequester->IsMarkedForDeletion() || !pRequester->IsAlive() || request.flTimeToStop < flCurTime )
+		bool bValid = pRequester && !pRequester->IsMarkedForDeletion() && pRequester->IsAlive();
+		if ( request.flTimeToStop < flCurTime || !bValid )
 		{
 			m_HealingRequestsList.Remove( i );
 			continue;
 		}
 
 		Vector vecTarget = pRequester->GetAbsOrigin();
-		if ( request.iHealingRequesterAttachmentID == -1 )
+		bool bGotAttachment = false;
+		if ( request.iHealingRequesterAttachmentID != -1 )
+		{
+			CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pRequester );
+			if ( pAnimating )
+			{
+				bGotAttachment = pAnimating->GetAttachment( request.iHealingRequesterAttachmentID, vecTarget, angBeamOrigin );
+			}
+		}
+		if ( !bGotAttachment )
 		{
 			Vector vecSpread;
 			RandomVectorInUnitSphere( &vecSpread );
 			vecSpread *= m_flHealingBeamSpreadRadius;
 			vecTarget = pRequester->GetAbsOrigin() + vecSpread;
-		}
-		else
-		{
-			dynamic_cast< CBaseAnimating * >( pRequester )->GetAttachment( request.iHealingRequesterAttachmentID, vecTarget, angBeamOrigin );
 		}
 
 		trace_t tr;
@@ -763,40 +803,40 @@ void CXenHealingPylon::HealingPylonThink( void )
 			UTIL_TraceLine( vecBeamOrigin, vecTarget, MASK_SHOT | MASK_WATER, &traceFilter, &tr );
 		}
 
-		if ( !tr.m_pEnt )
-			continue;
-
-		CXenShieldPanel *pPanel = dynamic_cast< CXenShieldPanel * >( tr.m_pEnt );
-		if ( ( !pPanel || pPanel->GetShieldController() != pRequester ) && tr.m_pEnt != pRequester )
-			continue;
-
-		Vector vecBeamEnd = tr.endpos;
-
-		CBeam *pBeam = CBeam::BeamCreate( STRING( m_iszHealingBeamSpriteModel ), m_flHealingBeamStartingWidth );
-		if ( pBeam )
+		if ( tr.m_pEnt )
 		{
-			pBeam->PointsInit( vecBeamOrigin, vecBeamEnd );
-			if ( m_iHealingBeamOriginAttachment != -1 )
+			CXenShieldPanel *pPanel = dynamic_cast< CXenShieldPanel * >( tr.m_pEnt );
+			if ( ( pPanel && pPanel->GetShieldController() == pRequester ) || tr.m_pEnt == pRequester )
 			{
-				pBeam->SetType( BEAM_ENTS );
-				pBeam->SetStartEntity( this );
-				pBeam->SetStartAttachment( m_iHealingBeamOriginAttachment );
+				Vector vecBeamEnd = tr.endpos;
+
+				CBeam *pBeam = CBeam::BeamCreate( STRING( m_iszHealingBeamSpriteModel ), m_flHealingBeamStartingWidth );
+				if ( pBeam )
+				{
+					pBeam->PointsInit( vecBeamOrigin, vecBeamEnd );
+					if ( m_iHealingBeamOriginAttachment != -1 )
+					{
+						pBeam->SetType( BEAM_ENTS );
+						pBeam->SetStartEntity( this );
+						pBeam->SetStartAttachment( m_iHealingBeamOriginAttachment );
+					}
+
+					pBeam->SetNoise( m_flHealingBeamNoiseAmplitude );
+					pBeam->LiveForTime( m_flHealingRequestTickDelta );
+					pBeam->SetWidth( m_flHealingBeamStartingWidth );
+					pBeam->SetEndWidth( m_flHealingBeamEndingWidth );
+					pBeam->SetBrightness( m_HealingBeamColor.a );
+					pBeam->SetColor( m_HealingBeamColor.r, m_HealingBeamColor.g, m_HealingBeamColor.b );
+					pBeam->RelinkBeam();
+
+					DispatchParticleEffect( STRING( m_iszHealingBeamStartingParticle ), vecBeamOrigin, vec3_angle, this );
+					DispatchParticleEffect( STRING( m_iszHealingBeamEndingParticle ), vecBeamEnd, vec3_angle, this );
+				}
+
+				int iNewHealth = pRequester->GetHealth() + m_iHealingRequestPointsPerTick;
+				pRequester->SetHealth( Min( iNewHealth, pRequester->GetMaxHealth() ) );
 			}
-
-			pBeam->SetNoise( m_flHealingBeamNoiseAmplitude );
-			pBeam->SetThink( &CBaseEntity::SUB_Remove );
-			pBeam->SetNextThink( gpGlobals->curtime + m_flHealingRequestTickDelta );
-			pBeam->SetWidth( m_flHealingBeamStartingWidth );
-			pBeam->SetEndWidth( m_flHealingBeamEndingWidth );
-			pBeam->SetBrightness( m_HealingBeamColor.a );
-			pBeam->SetColor( m_HealingBeamColor.r, m_HealingBeamColor.g, m_HealingBeamColor.b );
-			pBeam->RelinkBeam();
-
-			DispatchParticleEffect( STRING( m_iszHealingBeamStartingParticle ), vecBeamOrigin, vec3_angle, this );
-			DispatchParticleEffect( STRING( m_iszHealingBeamEndingParticle ), vecBeamEnd, vec3_angle, this );
 		}
-
-		pRequester->SetHealth( Min( pRequester->GetHealth() + m_iHealingRequestPointsPerTick, pRequester->GetMaxHealth() ) );
 	}
 
 	SetNextThink( flCurTime + m_flHealingRequestTickDelta );
@@ -821,27 +861,30 @@ void CXenHealingPylon::RequestHealingForEntity( CBaseEntity *pEntity, int iAttac
 		return;
 	}
 
-	XenPylonHealingRequestData request;
-	request.bIsRequesterAShield = dynamic_cast< CXenShieldController * >( pEntity ) != NULL;
-	request.flTimeRequested = flCurTime;
-	request.flTimeToStart = Max( m_flDangerRecoveryTime, flCurTime );
-	request.flTimeToStop = flCurTime + m_flHealingRequestDuration;
-	request.hHealingRequester = pEntity;
-	request.iHealingRequesterAttachmentID = iAttachmentID;
+	const bool bIsShield = dynamic_cast< CXenShieldController * >( pEntity ) != NULL;
+	XenPylonHealingRequestData request = {
+		flCurTime,
+		Max( flCurTime, m_flDangerRecoveryTime ),
+		flCurTime + m_flHealingRequestDuration,
+		pEntity,
+		iAttachmentID,
+		bIsShield
+	};
 	m_HealingRequestsList.AddToTail( request );
 }
 
 //-----------------------------------------------------------------------------
 void CXenHealingPylon::InputRequestHealingForEntity( inputdata_t &inputdata )
 {
-	if ( inputdata.value.StringID() == NULL_STRING )
+	string_t iszInput = inputdata.value.StringID();
+	if ( iszInput == NULL_STRING )
 		return;
 
 	char szToken[1024];
 	char szEntityName[1024] = "";
 	char szAttachmentName[1024] = "";
 
-	const char *pszInput = engine->ParseFile( STRING( inputdata.value.StringID() ), szToken, sizeof( szToken ) );
+	const char *pszInput = engine->ParseFile( STRING( iszInput ), szToken, sizeof( szToken ) );
 	V_strncpy( szEntityName, szToken, sizeof( szEntityName ) );
 
 	pszInput = engine->ParseFile( pszInput, szToken, sizeof( szToken ) );
@@ -893,29 +936,6 @@ void CXenHealingPylon::InputDisableImmuneMode( inputdata_t &inputdata )
 //=============================================================================
 // CXenShieldController
 //=============================================================================
-
-//-----------------------------------------------------------------------------
-// Interpolates between the first iValuesUsed values for a fraction in [0..1]
-//-----------------------------------------------------------------------------
-template< class T >
-FORCEINLINE T InterpolateShieldValues( const T *pValues, int iValuesUsed, float flFraction )
-{
-	float flSegments = 1.0f;
-	float flSegmentSize = 1.0f;
-	if ( iValuesUsed >= 2 )
-	{
-		flSegments = (float)( MIN( iValuesUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
-		flSegmentSize = 1.0f / flSegments;
-	}
-
-	unsigned int iNext = (unsigned int)ceil( flSegments * flFraction );
-	if ( iNext == 0 )
-		iNext = 1;
-	unsigned int iPrev = iNext - 1;
-
-	float flLerp = Max( Min( ( flFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
-	return Lerp( flLerp, pValues[iPrev], pValues[iNext] );
-}
 
 //-----------------------------------------------------------------------------
 void CXenShieldController::Precache( void )
@@ -988,14 +1008,15 @@ void CXenShieldController::Spawn( void )
 			continue;
 
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityByName( pEntity, m_ArrayHealingPylonsNames[i] ) ) != NULL )
+		do
 		{
+			pEntity = gEntList.FindEntityByName( pEntity, m_ArrayHealingPylonsNames[i] );
 			CXenHealingPylon *pPylon = dynamic_cast< CXenHealingPylon * >( pEntity );
 			if ( pPylon )
 			{
 				m_HealingPylonsList.AddToTail( pPylon );
 			}
-		}
+		} while ( pEntity );
 	}
 }
 
@@ -1005,7 +1026,7 @@ int CXenShieldController::OnTakeDamage( const CTakeDamageInfo &info )
 	if ( !IsAlive() )
 		return 0;
 
-	m_iHealth = Max( m_iHealth - (int)info.GetDamage(), 0 );
+	m_iHealth = Max( 0, m_iHealth - (int)info.GetDamage() );
 
 	if ( m_iHealth <= 0 && m_HealingPylonsList.IsEmpty() )
 	{
@@ -1019,9 +1040,10 @@ int CXenShieldController::OnTakeDamage( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CXenShieldController::Event_Killed( const CTakeDamageInfo &info )
 {
-	if ( info.GetAttacker() )
+	CBaseEntity *pAttacker = info.GetAttacker();
+	if ( pAttacker )
 	{
-		info.GetAttacker()->Event_KilledOther( this, info );
+		pAttacker->Event_KilledOther( this, info );
 	}
 
 	m_takedamage = DAMAGE_NO;
@@ -1049,27 +1071,25 @@ void CXenShieldController::UpdateOnRemove( void )
 //-----------------------------------------------------------------------------
 Vector CXenShieldController::ComputePanelColor( float flHealthFraction ) const
 {
-	float flSegments = 1.0f;
-	float flSegmentSize = 1.0f;
-	if ( m_iHealthColorsUsed >= 2 )
-	{
-		flSegments = (float)( MIN( m_iHealthColorsUsed, XEN_SHIELD_MAX_VALUES ) - 1 );
-		flSegmentSize = 1.0f / flSegments;
-	}
+	const unsigned int nSegments = Clamp( m_iHealthColorsUsed, 2, XEN_SHIELD_MAX_VALUES ) - 1;
+	const float flSegments = (float)nSegments;
+	const float flSegmentSize = 1.0f / flSegments;
 
-	unsigned int iNext = (unsigned int)ceil( flSegments * flHealthFraction );
-	unsigned int iPrev = iNext;
-	if ( iNext == 0 )
-	{
-		iNext = 1;
-	}
-	else
-	{
-		iPrev = iNext - 1;
-	}
+	const unsigned int iNext = Max( 1u, (unsigned int)ceil( flSegments * flHealthFraction ) );
+	const float flLerp = Clamp( 1.0f - ( (float)iNext * flSegmentSize - flHealthFraction ) * flSegments, 0.0f, 1.0f );
+	return Lerp( flLerp, m_ArrayHealthColors[iNext - 1], m_ArrayHealthColors[iNext] );
+}
 
-	float flLerp = Max( Min( ( flHealthFraction - (float)iNext * flSegmentSize ) * flSegments + 1.0f, 1.0f ), 0.0f );
-	return Lerp( flLerp, m_ArrayHealthColors[iPrev], m_ArrayHealthColors[iNext] );
+//-----------------------------------------------------------------------------
+FORCEINLINE QAngle CXenShieldController::ComputeAngularVelocity( float flHealthFraction ) const
+{
+	const unsigned int nSegments = Clamp( m_iAngularVelocityValuesUsed, 2, XEN_SHIELD_MAX_VALUES ) - 1;
+	const float flSegments = (float)nSegments;
+	const float flSegmentSize = 1.0f / flSegments;
+
+	const unsigned int iNext = Max( 1u, (unsigned int)ceil( flSegments * flHealthFraction ) );
+	const float flLerp = Clamp( 1.0f - ( (float)iNext * flSegmentSize - flHealthFraction ) * flSegments, 0.0f, 1.0f );
+	return Lerp( flLerp, m_ArrayAngularVelocityValues[iNext - 1], m_ArrayAngularVelocityValues[iNext] );
 }
 
 //-----------------------------------------------------------------------------
@@ -1189,7 +1209,7 @@ void CXenShieldController::ShieldControllerThink( void )
 	const bool bSupressImpactEffects = ShouldSupressImpactEffects();
 	const float flHealthFraction = (float)GetHealth() / GetMaxHealth();
 
-	QAngle angAngularVelocity = InterpolateShieldValues( m_ArrayAngularVelocityValues, m_iAngularVelocityValuesUsed, flHealthFraction );
+	const QAngle angAngularVelocity = ComputeAngularVelocity( flHealthFraction );
 	SetLocalAngularVelocity( angAngularVelocity * sk_nihi_newshield_rotation_nerf.GetFloat() );
 
 	Vector vecOrigin = GetAbsOrigin();
@@ -1200,24 +1220,23 @@ void CXenShieldController::ShieldControllerThink( void )
 	FOR_EACH_VEC_BACK( m_ShieldPanelsList, i )
 	{
 		CXenShieldPanel *pPanel = m_ShieldPanelsList[i];
-		if ( !pPanel || pPanel->IsMarkedForDeletion() )
+		if ( pPanel && !pPanel->IsMarkedForDeletion() )
+		{
+			pPanel->SetAbsOrigin( vecOrigin );
+			pPanel->SetAbsAngles( angAngles );
+
+			const float flPanelHealthFraction = (float)pPanel->GetHealth() / pPanel->GetMaxHealth();
+			Vector vecPanelColor = ( m_bShouldUsePerPanelColorScheme && !bSupressImpactEffects )
+				? ComputePanelColor( flPanelHealthFraction )
+				: vecColor;
+
+			pPanel->SetPanelColor( vecPanelColor );
+		}
+		else
 		{
 			m_OnShieldPanelDestroyed.FireOutput( this, this );
 			m_ShieldPanelsList.Remove( i );
-			continue;
 		}
-
-		pPanel->SetAbsOrigin( vecOrigin );
-		pPanel->SetAbsAngles( angAngles );
-
-		const float flPanelHealthFraction = (float)pPanel->GetHealth() / pPanel->GetMaxHealth();
-		Vector vecPanelColor = vecColor;
-		if ( m_bShouldUsePerPanelColorScheme && !bSupressImpactEffects )
-		{
-			vecPanelColor = ComputePanelColor( flPanelHealthFraction );
-		}
-
-		pPanel->SetPanelColor( vecPanelColor );
 	}
 
 	CParticleSystem *pParticles = m_hImmunityParticleSystem;
@@ -1339,10 +1358,10 @@ int CXenShieldPanel::OnTakeDamage( const CTakeDamageInfo &info )
 		return 0;
 
 	CTakeDamageInfo newInfo = info;
-	newInfo.SetDamage( info.GetDamage() * GetDamageMultiplier() );
+	newInfo.SetDamage( newInfo.GetDamage() * GetDamageMultiplier() );
 	GetShieldController()->TakeDamage( newInfo );
 
-	m_iHealth = Max( m_iHealth - (int)info.GetDamage(), 0 );
+	m_iHealth = Max( 0, m_iHealth - (int)info.GetDamage() );
 
 	if ( m_iHealth <= 0 && !GetShieldController()->IsAlive() )
 	{
@@ -1365,9 +1384,10 @@ void CXenShieldPanel::Event_Killed( const CTakeDamageInfo &info )
 {
 	const float flCurTime = gpGlobals->curtime;
 
-	if ( info.GetAttacker() )
+	CBaseEntity *pAttacker = info.GetAttacker();
+	if ( pAttacker )
 	{
-		info.GetAttacker()->Event_KilledOther( this, info );
+		pAttacker->Event_KilledOther( this, info );
 	}
 
 	m_takedamage = DAMAGE_NO;
@@ -1395,14 +1415,11 @@ void CXenShieldPanel::SetShieldController( CXenShieldController *pController )
 //-----------------------------------------------------------------------------
 float CXenShieldPanel::GetHealthAmountWithHealing( void ) const
 {
-	float flHealthFraction = 0.0f;
-	if ( m_lifeState == LIFE_ALIVE )
-	{
-		float flHealingFraction = Min( ( gpGlobals->curtime - m_flLastHealingContextThinkTime ) / m_flHealingTickDelta, 1.0f );
-		flHealthFraction = Min( ( flHealingFraction * m_iHealingPointsPerTick + m_iHealth ) / GetMaxHealth(), 1.0f );
-	}
+	if ( m_lifeState != LIFE_ALIVE )
+		return 0.0f;
 
-	return flHealthFraction;
+	float flHealingFraction = Min( ( gpGlobals->curtime - m_flLastHealingContextThinkTime ) / m_flHealingTickDelta, 1.0f );
+	return Min( 1.0f, ( flHealingFraction * m_iHealingPointsPerTick + m_iHealth ) / GetMaxHealth() );
 }
 
 //-----------------------------------------------------------------------------
@@ -1411,6 +1428,7 @@ float CXenShieldPanel::GetDamageMultiplier( void ) const
 	return ( 1.0f - GetHealthAmountWithHealing() ) * 3.0f + 1.0f;
 }
 
+#ifndef _MSC_VER
 //-----------------------------------------------------------------------------
 void CXenShieldPanel::SetPanelColor( const Vector &vecColor )
 {
@@ -1428,6 +1446,7 @@ void CXenShieldPanel::SetPanelColor( const Vector &vecColor )
 	m_uGreenColor = Max( vecNormalizedColor.y, 0.0f ) * 255.0f;
 	m_uBlueColor = Max( vecNormalizedColor.z, 0.0f ) * 255.0f;
 }
+#endif
 
 //-----------------------------------------------------------------------------
 void CXenShieldPanel::SetPanelHealingPointsPerTick( int iPoints )
@@ -1480,24 +1499,26 @@ void CXenShieldPanel::ShieldPanelThink( void )
 {
 	const float flCurTime = gpGlobals->curtime;
 	const float flTickInterval = gpGlobals->interval_per_tick;
-	const float flDeathTime = m_flTimeOfDeathHappened;
-	const float flDeathDur = m_flDeathDuration;
 	const float flTimeSinceIntro = flCurTime - m_flTimeOfIntroToHappen;
+	const float flTimeSinceDeath = flCurTime - m_flTimeOfDeathHappened;
 
-	const float flIntroFraction = Max( Min( flTimeSinceIntro / m_flIntroDuration, 1.0f ), 0.0009765625f );
-	float flAlpha = flIntroFraction;
-	if ( !IsAlive() )
-	{
-		float flDeathFrac = ( flCurTime - flDeathTime ) / flDeathDur;
-		flAlpha = Max( Min( 1.0f - flDeathFrac, 1.0f ), 0.0f );
-	}
+	const float flIntroFraction = Clamp( flTimeSinceIntro / m_flIntroDuration, 0.0009765625f, 1.0f );
+	const float flDeathFraction = Clamp( 1.0f - flTimeSinceDeath / m_flDeathDuration, 0.0f, 1.0f );
+	const float flAlpha = IsAlive() ? flIntroFraction : flDeathFraction;
 
 	const float flHealth = ( flTimeSinceIntro < m_flIntroDuration ) ? flIntroFraction : GetHealthAmountWithHealing();
 	const float flSpeed = ( flTimeSinceIntro < m_flIntroDuration ) ? 8.0f : GetDamageMultiplier();
+#ifdef _MSC_VER
+	const float flAmplitude = 1.0f - flHealth;
+
+	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
+	const float flBrightness = ( 0.5f - flWave * flAmplitude ) * flAlpha;
+#else
 	const float flAmplitude = flHealth - 1.0f;
 
 	const float flWave = sin( flCurTime * 4.0f * flSpeed ) * 0.45f;
 	const float flBrightness = ( flWave * flAmplitude + 0.5f ) * flAlpha;
+#endif
 
 	SetRenderColor( m_uRedColor * flBrightness, m_uGreenColor * flBrightness, m_uBlueColor * flBrightness );
 	RemoveAllDecals();

@@ -236,33 +236,39 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 		 ( collisionGroup1 == BMSCOLLISION_GROUP_GONARCH || collisionGroup1 == BMSCOLLISION_GROUP_21 ) )
 		return false;
 
-	if ( collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == BMSCOLLISION_GROUP_GONARCH )
+	if ( collisionGroup0 == BMSCOLLISION_GROUP_GONARCH && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
 		return false;
 
-	if ( collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH )
+	if ( collisionGroup0 == BMSCOLLISION_GROUP_NIHILANTH && collisionGroup1 == BMSCOLLISION_GROUP_NIHILANTH )
 		return false;
 
-	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
+	if ( !dev_bebcrab_block_player_movement.GetBool() && collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT && collisionGroup1 == BMSCOLLISION_GROUP_BABYCRAB )
 		return false;
 
 	if ( collisionGroup1 == COLLISION_GROUP_NPC_ACTOR )
 	{
-		if ( collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT || collisionGroup0 == COLLISION_GROUP_PLAYER )
+		if ( collisionGroup0 == COLLISION_GROUP_PLAYER || collisionGroup0 == COLLISION_GROUP_PLAYER_MOVEMENT )
 			return false;
 
 		collisionGroup1 = COLLISION_GROUP_NPC;
 	}
 
-	if ( collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED )
+	if ( collisionGroup0 == COLLISION_GROUP_NPC_ACTOR )
+	{
+		collisionGroup0 = COLLISION_GROUP_NPC_ACTOR;
+	}
+	else if ( collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED && collisionGroup1 == COLLISION_GROUP_NPC_SCRIPTED )
+	{
 		return false;
+	}
 
 	if ( collisionGroup1 == BMSCOLLISION_GROUP_GRENADE )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_PLAYER ||
 			 collisionGroup0 == COLLISION_GROUP_NPC_ACTOR ||
 			 collisionGroup0 == COLLISION_GROUP_NPC_SCRIPTED ||
-			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE ||
-			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
+			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
+			 collisionGroup0 == BMSCOLLISION_GROUP_GRENADE )
 			return false;
 	}
 
@@ -360,9 +366,9 @@ bool BlackMesaGlobalShouldCollide( int collisionGroup0, int collisionGroup1 )
 	{
 		if ( collisionGroup0 == COLLISION_GROUP_NPC ||
 			 collisionGroup0 == BMSCOLLISION_GROUP_GONARCH ||
+			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB ||
 			 collisionGroup0 == BMSCOLLISION_GROUP_BABYCRAB ||
-			 collisionGroup0 == BMSCOLLISION_GROUP_27 ||
-			 collisionGroup0 == HL2COLLISION_GROUP_HEADCRAB )
+			 collisionGroup0 == BMSCOLLISION_GROUP_27 )
 			return false;
 	}
 
@@ -478,43 +484,44 @@ bool GetBoneMergePosition( CBaseAnimating *pEntity, Vector *pOrigin, QAngle *pAn
 
 	if ( !pFollow )
 	{
-		if ( pEntity->IsFollowingEntity() )
-			pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
+		if ( !pEntity->IsFollowingEntity() )
+			return false;
+
+		pFollow = pEntity->GetFollowedEntity()->GetBaseAnimating();
 	}
 
-	if ( !pFollow )
-		return false;
-
-
-	CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
-	CStudioHdr *pHdr = pEntity->GetModelPtr();
-
-	for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+	if ( pFollow )
 	{
-		int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
-		if ( iBone == -1 )
-			continue;
+		CStudioHdr *pFollowHdr = pFollow->GetModelPtr();
+		CStudioHdr *pHdr = pEntity->GetModelPtr();
 
-		matrix3x4_t followBones[MAXSTUDIOBONES];
+		for ( int i = 0; i < pFollowHdr->numbones(); i++ )
+		{
+			int iBone = Studio_BoneIndexByName( pHdr, pFollowHdr->pBone( i )->pszName() );
+			if ( iBone == -1 )
+				continue;
+
+			matrix3x4_t followBones[MAXSTUDIOBONES];
 #ifdef CLIENT_DLL
-		pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
+			pFollow->SetupBones( followBones, MAXSTUDIOBONES, BONE_USED_BY_ANYTHING, gpGlobals->curtime );
 #else
 #line 493
-		pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
+			pFollow->SetupBones( followBones, BONE_USED_BY_ANYTHING );
 #endif
 #line 494
 
-		matrix3x4_t boneLocal, boneLocalInv, boneWorld;
-		SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
-		MatrixInvert( boneLocal, boneLocalInv );
-		ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
+			matrix3x4_t boneLocal, boneLocalInv, boneWorld;
+			SetupSingleBoneMatrix( pHdr, pEntity->GetSequence(), 0, iBone, boneLocal );
+			MatrixInvert( boneLocal, boneLocalInv );
+			ConcatTransforms( followBones[i], boneLocalInv, boneWorld );
 
-		if ( pAngles )
-			MatrixAngles( boneWorld, *pAngles );
-		if ( pOrigin )
-			MatrixGetColumn( boneWorld, 3, *pOrigin );
+			if ( pAngles )
+				MatrixAngles( boneWorld, *pAngles );
+			if ( pOrigin )
+				MatrixGetColumn( boneWorld, 3, *pOrigin );
 
-		return true;
+			return true;
+		}
 	}
 
 	return false;

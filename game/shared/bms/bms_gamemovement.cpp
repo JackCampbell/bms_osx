@@ -95,7 +95,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
 			if ( ( spd != 0.0 ) && ( spd > mv->m_flMaxSpeed * mv->m_flMaxSpeed ) )
 			{
 				float fRatio = mv->m_flMaxSpeed / sqrt( spd );
+#ifdef CLIENT_DLL
+				mv->m_flForwardMove = fRatio * mv->m_flForwardMove;
+#else
 				mv->m_flForwardMove *= fRatio;
+#endif
 				mv->m_flSideMove    *= fRatio;
 				mv->m_flUpMove      *= fRatio;
 			}
@@ -117,7 +121,7 @@ void CBlackMesaGameMovement::CheckParameters( void )
 		 player->GetFlags() & FL_ONTRAIN ||
 #ifndef CLIENT_DLL
 #line 113
-		 player->m_afPhysicsFlags & PFLAG_ONBARNACLE ||
+		 player->HasPhysicsFlag( PFLAG_ONBARNACLE ) ||
 #endif
 #line 114
 		 IsDead() )
@@ -132,7 +136,11 @@ void CBlackMesaGameMovement::CheckParameters( void )
 	if ( !IsDead() )
 	{
 		v_angle = mv->m_vecAngles;
-		v_angle = v_angle + player->m_Local.m_vecPunchAngle;
+#ifdef CLIENT_DLL
+		v_angle += player->m_Local.m_vecPunchAngle.Get();
+#else
+		VectorAdd( v_angle, player->m_Local.m_vecPunchAngle, v_angle );
+#endif
 		v_angle += m_pBlackMesaPlayer->m_recoilPunchAngles;
 
 		if ( player->GetMoveType() != MOVETYPE_ISOMETRIC &&
@@ -156,7 +164,20 @@ void CBlackMesaGameMovement::CheckParameters( void )
 
 	if ( IsDead() )
 	{
+#ifdef _MSC_VER
+#ifdef CLIENT_DLL
+		float flScale = player->GetModelScale();
+		Vector vecDeadOffset;
+		VectorMultiply( g_pGameRules->GetViewVectors()->m_vDeadViewHeight, flScale, vecDeadOffset );
+		player->SetViewOffset( vecDeadOffset );
+#else
+		Vector vecDeadView;
+		VectorScale( VEC_DEAD_VIEWHEIGHT, player->GetModelScale(), vecDeadView );
+		player->SetViewOffset( vecDeadView );
+#endif
+#else
 		player->SetViewOffset( VEC_DEAD_VIEWHEIGHT_SCALED( player ) );
+#endif
 	}
 
 	if ( mv->m_vecAngles[YAW] > 180.0f )
@@ -362,8 +383,7 @@ void CBlackMesaGameMovement::DecayPunchAngle( void )
 #line 343
 void CBlackMesaGameMovement::ReduceTimers( void )
 {
-	float flFrameTime = gpGlobals->frametime;
-	float frame_msec = 1000.0f * flFrameTime;
+	float frame_msec = 1000.0f * gpGlobals->frametime;
 
 	if ( m_pBlackMesaPlayer->m_JumpData.m_flNextLongJump > 0 )
 	{
@@ -371,7 +391,7 @@ void CBlackMesaGameMovement::ReduceTimers( void )
 	}
 
 	float flMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana;
-	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = MIN( 100.0f, flMana + sv_long_jump_charge_rate.GetFloat() * flFrameTime );
+	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = MIN( 100.0f, flMana + sv_long_jump_charge_rate.GetFloat() * frame_msec / 1000.0f );
 
 	if ( m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump > 0 )
 	{
@@ -493,11 +513,10 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 		return false;
 	}
 
-	Vector vecDir;
-	VectorCopy( mv->m_vecVelocity, vecDir );
+	Vector vecDir = mv->m_vecVelocity;
 	if ( dev_I_believe_I_can_FLY.GetBool() )
 	{
-		VectorCopy( m_vecForward, vecDir );
+		vecDir = m_vecForward;
 	}
 	else
 	{
@@ -516,9 +535,7 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 		}
 	}
 
-	float flSpeed = sv_long_jump_horizontal_speed.GetFloat();
-	VectorNormalize( vecDir );
-	mv->m_vecVelocity += vecDir * flSpeed;
+	mv->m_vecVelocity += vecDir.Normalized() * sv_long_jump_horizontal_speed.GetFloat();
 	mv->m_vecVelocity[2] += CalcJumpSpeed( flGroundFactor, sv_long_jump_height.GetFloat() );
 
 	m_pBlackMesaPlayer->m_JumpData.m_flNextAirJump += sv_air_jump_delay.GetFloat() * 1000.0f;
@@ -532,7 +549,7 @@ bool CBlackMesaGameMovement::DidLongJump( float flGroundFactor, bool bDucked )
 
 	MoveHelper()->StartSound( mv->GetAbsOrigin(), "Player.LongJump" );
 
-	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana -= flManaCost;
+	m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana = m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana - flManaCost;
 	Msg( "JumpMana2 - %f \n", m_pBlackMesaPlayer->m_JumpData.m_flLongJumpMana.Get() );
 
 	return true;

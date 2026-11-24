@@ -40,10 +40,11 @@ void CInfoMultiplayerSpawn::OnPlayerSpawned( CBlackMesaPlayer *pPlayer )
 {
 	if ( m_szItemsToGive != NULL_STRING )
 	{
-		if ( Q_strlen( STRING( m_szItemsToGive ) ) > 0 )
+		const char *pszItems = STRING( m_szItemsToGive );
+		if ( Q_strlen( pszItems ) > 0 )
 		{
 			CUtlVector< char * > items;
-			V_SplitString( STRING( m_szItemsToGive ), ",", items );
+			V_SplitString( pszItems, ",", items );
 
 			for ( int i = 0; i < items.Count(); i++ )
 			{
