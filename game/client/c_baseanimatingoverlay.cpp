@@ -20,6 +20,16 @@
 
 extern ConVar r_sequence_debug;
 
+void C_AnimationLayer::SetOwner( C_BaseAnimatingOverlay *pOverlay )
+{
+	m_pOwner = pOverlay;
+}
+
+C_BaseAnimatingOverlay *C_AnimationLayer::GetOwner() const
+{
+	return m_pOwner;
+}
+
 void C_AnimationLayer::Reset()
 {
 	if ( m_pOwner )

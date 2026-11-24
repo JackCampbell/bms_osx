@@ -12,15 +12,9 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifdef CLIENT_DLL
-LINK_ENTITY_TO_CLASS(env_detail_controller,	CEnvDetailController);
-#endif
-
 IMPLEMENT_NETWORKCLASS_ALIASED( EnvDetailController, DT_DetailController )
 
-#ifndef CLIENT_DLL
 LINK_ENTITY_TO_CLASS(env_detail_controller,	CEnvDetailController);
-#endif
 
 BEGIN_NETWORK_TABLE_NOBASE( CEnvDetailController, DT_DetailController )
 	#ifdef CLIENT_DLL

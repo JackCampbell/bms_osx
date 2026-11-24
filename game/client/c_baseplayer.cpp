@@ -859,7 +859,13 @@ void C_BasePlayer::PostDataUpdate( DataUpdateType_t updateType )
 		float flTimeDelta = m_flSimulationTime - m_flOldSimulationTime;
 		if ( flTimeDelta > 0  &&  !( IsNoInterpolationFrame() || bForceEFNoInterp ) )
 		{
+#ifdef _MSC_VER
+			Vector vecDelta = GetNetworkOrigin() - GetOldOrigin();
+			float flInv = 1.0f / flTimeDelta;
+			Vector newVelo( vecDelta.x / flTimeDelta, vecDelta.y * flInv, vecDelta.z * flInv );
+#else
 			Vector newVelo = (GetNetworkOrigin() - GetOldOrigin()  ) / flTimeDelta;
+#endif
 			SetLocalVelocity( newVelo );
 		}
 	}
@@ -2023,7 +2029,11 @@ bool C_BasePlayer::IsLocalPlayer( const C_BaseEntity *pl )
 	if ( !pl || !pl->IsPlayer() )
 		return false;
 
+#ifdef _MSC_VER
+	return ( s_pLocalPlayer == pl );
+#else
 	return ( pl == s_pLocalPlayer );
+#endif
 }
 
 int	C_BasePlayer::GetUserID( void )

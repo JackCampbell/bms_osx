@@ -1075,8 +1075,15 @@ void CLuminanceHistogramSystem::DisplayHistogram( void )
 
 	if ( mat_tonemap_algorithm.GetInt() == 1 ) // New algorithm only
 	{
+#ifdef _MSC_VER
+		float flPercentTarget = mat_tonemap_percent_target.GetFloat();
+		float flYellowTargetPixelStart = ( xpStart + ( float( nTotalGraphPixelsWide ) * flPercentTarget / 100.0f ) );
+		float flMinAvgLum = mat_tonemap_min_avglum.GetFloat();
+		float flYellowAveragePixelStart = ( xpStart + ( float( nTotalGraphPixelsWide ) * flMinAvgLum / 100.0f ) );
+#else
 		float flYellowTargetPixelStart = ( xpStart + ( float( nTotalGraphPixelsWide ) * mat_tonemap_percent_target.GetFloat() / 100.0f ) );
 		float flYellowAveragePixelStart = ( xpStart + ( float( nTotalGraphPixelsWide ) * mat_tonemap_min_avglum.GetFloat() / 100.0f ) );
+#endif
 
 		float flTargetPixelStart = ( xpStart + ( float( nTotalGraphPixelsWide ) * FindLocationOfPercentBrightPixels( mat_tonemap_percent_bright_pixels.GetFloat(), mat_tonemap_percent_target.GetFloat() ) ) );
 		float flAveragePixelStart = ( xpStart + ( float( nTotalGraphPixelsWide ) * FindLocationOfPercentBrightPixels( 50.0f ) ) );

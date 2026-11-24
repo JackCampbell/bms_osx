@@ -1211,6 +1211,7 @@ void CPredictionCopy::CopyFields( int chain_count, datamap_t *pRootMap, typedesc
 			}
 			break;
 		case FIELD_VOID:
+		case FIELD_TYPECOUNT:
 			{
 				// Don't do anything, it's an empty data description
 			}

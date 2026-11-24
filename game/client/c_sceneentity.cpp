@@ -823,7 +823,11 @@ CChoreoScene *C_SceneEntity::LoadScene( const char *filename )
 		pBuffer = new char[ bufsize ];
 		if ( !scenefilecache->GetSceneData( filename, (byte *)pBuffer, bufsize ) )
 		{
+#ifdef _MSC_VER
+			delete[] pBuffer;
+#else
 			delete pBuffer;
+#endif
 			return NULL;
 		}
 
@@ -846,7 +850,11 @@ CChoreoScene *C_SceneEntity::LoadScene( const char *filename )
 		pScene->SetEventCallbackInterface( this );
 	}
 
+#ifdef _MSC_VER
+	delete[] pBuffer;
+#else
 	delete pBuffer;
+#endif
 	return pScene;
 }
 

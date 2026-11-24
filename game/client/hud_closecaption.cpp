@@ -1586,20 +1586,10 @@ void CHudCloseCaption::CreateFonts( void )
 	bool bRightAligned = cc_rightaligned.GetBool();
 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
 
-	if ( bRightAligned )
-	{
-		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal_Arabic" );
-		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold_Arabic" );
-		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic_Arabic" );
-		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic_Arabic" );
-	}
-	else
-	{
-		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal" );
-		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold" );
-		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic" );
-		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic" );
-	}
+	m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( bRightAligned ? "CloseCaption_Normal_Arabic" : "CloseCaption_Normal" );
+	m_hFonts[CCFONT_BOLD] = pScheme->GetFont( bRightAligned ? "CloseCaption_Bold_Arabic" : "CloseCaption_Bold" );
+	m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( bRightAligned ? "CloseCaption_Italic_Arabic" : "CloseCaption_Italic" );
+	m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( bRightAligned ? "CloseCaption_BoldItalic_Arabic" : "CloseCaption_BoldItalic" );
 
 	m_nLineHeight = MAX( 6, vgui::surface()->GetFontTall( m_hFonts[ CCFONT_NORMAL ] ) );
 }

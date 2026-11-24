@@ -353,6 +353,7 @@ class CHudHintKeyDisplay : public vgui::Panel, public CHudElement
 
 public:
 	CHudHintKeyDisplay( const char *pElementName );
+	virtual ~CHudHintKeyDisplay() {}
 	void Init();
 	void Reset();
 	void MsgFunc_KeyHintText( bf_read &msg );

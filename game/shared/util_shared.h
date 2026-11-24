@@ -540,6 +540,9 @@ CUtlVector< T* > TAutoList< T >::m_autolist;
 class IntervalTimer
 {
 public:
+#ifdef CLIENT_DLL
+	DECLARE_PREDICTABLE();
+#endif
 	DECLARE_DATADESC();
 	DECLARE_CLASS_NOBASE( IntervalTimer );
 	DECLARE_EMBEDDED_NETWORKVAR();

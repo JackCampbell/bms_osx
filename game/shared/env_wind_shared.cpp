@@ -79,6 +79,21 @@
 // globals
 //-----------------------------------------------------------------------------
 
+#ifdef CLIENT_DLL
+CON_COMMAND( cl_tree_sway_dir, "sets tree sway wind direction and strength" )
+{
+	CMatRenderContextPtr pRenderContext( materials );
+	if ( args.ArgC() == 3 )
+	{
+		Vector vWind;
+		vWind.x = Q_atof( args[1] );
+		vWind.y = Q_atof( args[2] );
+		vWind.z = 0.0f;
+		pRenderContext->SetVectorRenderingParameter( VECTOR_RENDERPARM_WIND_DIRECTION, vWind );
+	}
+}
+#endif
+
 static CUtlLinkedList< CEnvWindShared * > s_windControllers;
 
 CEnvWindShared::CEnvWindShared() : m_WindAveQueue(10), m_WindVariationQueue(10)
@@ -182,10 +197,10 @@ void CEnvWindShared::UpdateTreeSway( float flTime )
 		m_flSwayTime += TREE_SWAY_UPDATE_TIME;
 	}
 
-	float flLerp = 1.0f - ( m_flSwayTime - flTime ) / TREE_SWAY_UPDATE_TIME;
+	float flLerp = 1.0f - ( ( m_flSwayTime - flTime ) / TREE_SWAY_UPDATE_TIME );
 	CMatRenderContextPtr pRenderContext( materials );
-	Vector vecWind = Lerp( flLerp, m_PrevSwayVector, m_CurrentSwayVector ) * 0.5f;
-	pRenderContext->SetVectorRenderingParameter( 10, vecWind );
+	Vector vSway = Lerp( flLerp, m_PrevSwayVector, m_CurrentSwayVector ) * 0.5f;
+	pRenderContext->SetVectorRenderingParameter( VECTOR_RENDERPARM_WIND_DIRECTION, vSway );
 #endif
 }
 

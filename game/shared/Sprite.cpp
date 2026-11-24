@@ -15,7 +15,7 @@
 	#include "enginesprite.h"
 	#include "iclientmode.h"
 	#include "c_baseviewmodel.h"
-	#include "bms_viewrender.h"
+	#include "bms/bms_viewrender.h"
 #	ifdef PORTAL
 		#include "c_prop_portal.h"
 #	endif //ifdef PORTAL
@@ -28,11 +28,6 @@
 
 const float MAX_SPRITE_SCALE = 64.0f;
 const float MAX_GLOW_PROXY_SIZE = 64.0f;
-
-#if defined( CLIENT_DLL )
-LINK_ENTITY_TO_CLASS( env_sprite, CSprite );
-LINK_ENTITY_TO_CLASS( env_sprite_oriented, CSpriteOriented );
-#endif
 
 #if !defined( CLIENT_DLL )
 BEGIN_DATADESC( CSprite )
@@ -173,8 +168,8 @@ BEGIN_NETWORK_TABLE( CSprite, DT_Sprite )
 #endif
 END_NETWORK_TABLE()
 
-#if !defined( CLIENT_DLL )
 LINK_ENTITY_TO_CLASS( env_sprite, CSprite );
+#if !defined( CLIENT_DLL )
 LINK_ENTITY_TO_CLASS( env_glow, CSprite ); // For backwards compatibility, remove when no longer needed.
 #endif
 
@@ -759,11 +754,6 @@ int CSprite::DrawModel( int flags )
 	if ( !IsVisible() || ( m_bReadyToDraw == false ) )
 		return 0;
 
-#ifdef CLIENT_DLL
-	if ( GetBlackMesaViewRender()->IsScopeZoomed() == true )
-		return 0;
-#endif
-
 #ifdef PORTAL
 	if ( ( !g_pPortalRender->IsRenderingPortal() && !m_bDrawInMainRender ) || 
 		( g_pPortalRender->IsRenderingPortal() && !m_bDrawInPortalRender ) )
@@ -771,6 +761,13 @@ int CSprite::DrawModel( int flags )
 		return 0;
 	}
 #endif //#ifdef PORTAL
+
+#ifdef _MSC_VER
+	if ( GetBlackMesaViewRender()->IsScopeZoomed() == true )
+#else
+	if ( GetBlackMesaViewRender()->IsScopeZoomed() )
+#endif
+		return 0;
 
 	// Tracker 16432:  If rendering a savegame screenshot then don't draw sprites 
 	//   who have viewmodels as their moveparent
@@ -855,6 +852,7 @@ LINK_ENTITY_TO_CLASS( env_sprite_oriented, CSpriteOriented );
 IMPLEMENT_CLIENTCLASS_DT(C_SpriteOriented, DT_SpriteOriented, CSpriteOriented)
 #define CSpriteOriented C_SpriteOriented
 END_RECV_TABLE()
+LINK_ENTITY_TO_CLASS( env_sprite_oriented, CSpriteOriented );
 #endif
 
 #if !defined( CLIENT_DLL )

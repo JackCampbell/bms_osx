@@ -747,7 +747,7 @@ public:
 
 	// VClient018 (Black Mesa)
 	virtual void MarkEntitiesAsTouching( IClientEntity *e1, IClientEntity *e2 );
-	virtual void Unknown080() {}
+	virtual void Unknown080() { ParseParticleEffects( true, true ); }
 	virtual void DeleteNetworkedEntity( IClientNetworkable *pNetworkable );
 
 private:
@@ -1813,11 +1813,13 @@ void CHLClient::LevelShutdown( void )
 //-----------------------------------------------------------------------------
 void CHLClient::SetCrosshairAngle( const QAngle& angle )
 {
+#ifndef _MSC_VER
 	CHudCrosshair *crosshair = GET_HUDELEMENT( CHudCrosshair );
 	if ( crosshair )
 	{
 		crosshair->SetCrosshairAngle( angle );
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -2107,7 +2109,8 @@ void ProcessOnDataChangedEvents()
 	FOR_EACH_LL( g_DataChangedEvents, i )
 	{
 		IClientNetworkable *pNetworkable = g_DataChangedEvents[i].m_pEntity;
-		pNetworkable->GetIClientUnknown()->GetBaseEntity()->CheckInitPredictable( "ProcessOnDataChangedEvents()" );
+		C_BaseEntity *pEnt = pNetworkable->GetIClientUnknown()->GetBaseEntity();
+		pEnt->CheckInitPredictable( "ProcessOnDataChangedEvents()" );
 	}
 
 	g_DataChangedEvents.Purge();
@@ -2530,10 +2533,18 @@ bool CHLClient::CanRecordDemo( char *errorMsg, int length ) const
 
 void CHLClient::OnDemoRecordStart( char const* pDemoBaseName )
 {
+	if ( GetClientModeNormal() )
+	{
+		GetClientModeNormal()->OnDemoRecordStart( pDemoBaseName );
+	}
 }
 
 void CHLClient::OnDemoRecordStop()
 {
+	if ( GetClientModeNormal() )
+	{
+		GetClientModeNormal()->OnDemoRecordStop();
+	}
 }
 
 void CHLClient::OnDemoPlaybackStart( char const* pDemoBaseName )

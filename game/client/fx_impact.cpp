@@ -33,8 +33,8 @@ ImpactSoundRouteFn g_pImpactSoundRouteFn = NULL;
 CRagdollEnumerator::CRagdollEnumerator( Ray_t& shot, float flMagnitude, int iDamageType )
 {
 	m_rayShot = shot;
-	m_flMagnitude = flMagnitude;
 	m_iDamageType = iDamageType;
+	m_flMagnitude = flMagnitude;
 	m_bHit = false;
 }
 

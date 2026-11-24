@@ -32,12 +32,20 @@ using namespace vgui;
 class CWideStringBuilder
 {
 public:
+#ifdef _MSC_VER
+	FORCEINLINE CWideStringBuilder &operator<<( const char *value )
+	{
+		m_Stream << value;
+		return *this;
+	}
+#else
 	template < typename T >
 	CWideStringBuilder &operator<<( const T &value )
 	{
 		m_Stream << value;
 		return *this;
 	}
+#endif
 
 	std::wstring Get() const
 	{
@@ -77,6 +85,9 @@ public:
 	}
 
 protected:
+#ifdef _MSC_VER
+	FORCEINLINE
+#endif
 	void SetBackgroundLeft( int x )
 	{
 		int x0 = x - m_iPadding * 2;
@@ -137,7 +148,17 @@ public:
 		int x = GetWide() - wide - m_iPadding;
 		m_pLabel->SetPos( x, ( GetTall() - tall ) / 2 );
 
+#ifdef _MSC_VER
+		int x0 = GetWide() - m_iPadding * 2 - wide;
+		int x1 = GetWide();
+		int y1 = GetTall();
+		m_iBackgroundX0 = x0;
+		m_iBackgroundX1 = x1;
+		m_iBackgroundY0 = 0;
+		m_iBackgroundY1 = y1;
+#else
 		SetBackgroundLeft( GetWide() - wide );
+#endif
 	}
 
 	virtual void Paint()
@@ -155,141 +176,61 @@ class CHudDeathNoticeLabel : public CBaseDeathNoticeLabel
 {
 	DECLARE_CLASS_SIMPLE( CHudDeathNoticeLabel, CBaseDeathNoticeLabel );
 public:
-	CHudDeathNoticeLabel( Panel *parent, bool bSelf, const char *pszWeapon, const char *pszAttacker, const char *pszVictim, Color clrAttacker, Color clrVictim ) :
-		BaseClass( parent, "CHudDeathNoticeLabel", bSelf ), m_cAttacker( clrAttacker ), m_cVictim( clrVictim ),
-		m_pAttackerLabel( NULL ), m_pVictimLabel( NULL ), m_bHasIcon( false ), m_iIconTexture( -1 )
+	CHudDeathNoticeLabel( Panel *parent, bool bSelf, const char *pszAttacker, const char *pszWeapon, const char *pszVictim, Color clrAttacker, Color clrVictim ) :
+		BaseClass( parent, "CHudDeathNoticeLabel", bSelf )
 	{
+		m_pLabels[0] = NULL;
+		m_pLabels[1] = NULL;
+		m_bHasIcon = false;
+		m_iIconTexture = -1;
 		m_szWeapon[0] = 0;
 		m_szAttacker[0] = 0;
 		m_szVictim[0] = 0;
+		m_cAttacker = clrAttacker;
+		m_cVictim = clrVictim;
 
 		if ( pszWeapon )
-			strcpy( m_szWeapon, pszWeapon );
+			Q_strcpy( m_szWeapon, pszWeapon );
 		if ( pszAttacker )
-			strcpy( m_szAttacker, pszAttacker );
-		strcpy( m_szVictim, pszVictim );
+			Q_strcpy( m_szAttacker, pszAttacker );
+		if ( pszVictim )
+			Q_strcpy( m_szVictim, pszVictim );
 	}
 
-	~CHudDeathNoticeLabel()
-	{
-		if ( m_pAttackerLabel )
-		{
-			delete m_pAttackerLabel;
-			m_pAttackerLabel = NULL;
-		}
-		if ( m_pVictimLabel )
-		{
-			delete m_pVictimLabel;
-			m_pVictimLabel = NULL;
-		}
-	}
+	virtual ~CHudDeathNoticeLabel();
 
 	virtual void ApplySchemeSettings( IScheme *pScheme )
 	{
 		BaseClass::ApplySchemeSettings( pScheme );
 		SetPaintBackgroundEnabled( false );
 
-		if ( !strcmp( m_szAttacker, m_szVictim ) )
+		if ( strcmp( m_szAttacker, m_szVictim ) != 0 )
 		{
-			std::wstring text = ( CWideStringBuilder() << m_szVictim << GetSuicideVerb() ).Get();
-			CreateEntryLabel( text.c_str() );
-		}
-		else if ( m_szWeapon[0] && m_szAttacker[0] )
-		{
-			char szClassname[128];
-			if ( !strcmp( m_szWeapon, "bolt" ) )
+			if ( m_szWeapon[0] && m_szAttacker[0] )
 			{
-				strcpy( szClassname, "weapon_crossbow" );
+				CreateWeaponDeathNotice( m_szAttacker, m_szWeapon, m_szVictim );
 			}
-			else if ( !strcmp( m_szWeapon, "hornet" ) )
+			else if ( !m_szWeapon[0] && m_szAttacker[0] )
 			{
-				strcpy( szClassname, "weapon_hivehand" );
-			}
-			else if ( !strcmp( m_szWeapon, "mp5_contact" ) )
-			{
-				strcpy( szClassname, "weapon_mp5" );
+				CreateTextDeathNotice( m_szAttacker, m_szVictim );
 			}
 			else
 			{
-				strcpy( szClassname, "weapon_" );
-				V_strncat( szClassname, m_szWeapon, sizeof( szClassname ), COPY_ALL_CHARACTERS );
+				CreateSuicideDeathNotice( m_szVictim );
 			}
-
-			int iWeaponID = ClassnameToWeaponID( szClassname );
-			if ( iWeaponID == -1 )
-			{
-				Msg( "Failed to find weapon ID for class \"%s\"\n", m_szWeapon );
-				m_iIconTexture = -1;
-			}
-			else
-			{
-				m_iIconTexture = GetHudImageTextureID( HUDIMAGE_WEAPON, iWeaponID );
-				if ( m_iIconTexture != -1 )
-				{
-					int x = GetWide() - m_iPadding;
-					m_bHasIcon = true;
-
-					m_pVictimLabel = new Label( this, "VictimLabel", m_szVictim );
-					m_pVictimLabel->SetContentAlignment( Label::a_east );
-					{
-						int labelWide, labelTall;
-						m_pVictimLabel->GetContentSize( labelWide, labelTall );
-						m_pVictimLabel->SetSize( labelWide, labelTall );
-						x -= labelWide;
-						m_pVictimLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
-					}
-
-					{
-						float flScaleX = 1.0f, flScaleY = 1.0f;
-						GetHudImageScale( HUDIMAGE_WEAPON, iWeaponID, &flScaleX, &flScaleY );
-						int iconTall = RoundFloatToInt( GetTall() * flScaleY );
-						int iconWide = RoundFloatToInt( flScaleX * 2.857143f * iconTall );
-						x -= iconWide + m_iPadding;
-						m_iIconX0 = x;
-						m_iIconY0 = ( GetTall() - iconTall ) / 2;
-						m_iIconX1 = m_iIconX0 + iconWide;
-						m_iIconY1 = m_iIconY0 + iconTall;
-					}
-
-					x -= m_iPadding;
-					m_pAttackerLabel = new Label( this, "AttackerLabel", m_szAttacker );
-					m_pAttackerLabel->SetContentAlignment( Label::a_east );
-					{
-						int labelWide, labelTall;
-						m_pAttackerLabel->GetContentSize( labelWide, labelTall );
-						m_pAttackerLabel->SetSize( labelWide, labelTall );
-						x -= labelWide;
-						m_pAttackerLabel->SetPos( x, ( GetTall() - labelTall ) / 2 );
-					}
-
-					SetBackgroundLeft( x );
-					return;
-				}
-			}
-
-			Msg( "Failed to find texture for weapon class \"%s\" (id %d)\n", m_szWeapon, iWeaponID );
-
-			std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
-			CreateEntryLabel( text.c_str() );
-		}
-		else if ( !m_szAttacker[0] )
-		{
-			std::wstring text = ( CWideStringBuilder() << m_szVictim << GetSuicideVerb() ).Get();
-			CreateEntryLabel( text.c_str() );
 		}
 		else
 		{
-			std::wstring text = ( CWideStringBuilder() << m_szAttacker << " killed " << m_szVictim ).Get();
-			CreateEntryLabel( text.c_str() );
+			CreateSuicideDeathNotice( m_szVictim );
 		}
 	}
 
 	virtual void Paint()
 	{
-		if ( m_pVictimLabel )
-			m_pVictimLabel->SetFgColor( m_cVictim );
-		if ( m_pAttackerLabel )
-			m_pAttackerLabel->SetFgColor( m_cAttacker );
+		if ( m_pLabels[1] )
+			m_pLabels[1]->SetFgColor( m_cVictim );
+		if ( m_pLabels[0] )
+			m_pLabels[0]->SetFgColor( m_cAttacker );
 
 		BaseClass::Paint();
 
@@ -302,26 +243,152 @@ public:
 	}
 
 private:
-	const char *GetSuicideVerb()
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void GetWeaponClassname( const char *pszWeapon, char *pszOut, int nLen )
 	{
-		if ( !strcmp( m_szWeapon, "frag" ) || !strcmp( m_szWeapon, "rpg" ) || !strcmp( m_szWeapon, "satchel" ) || !strcmp( m_szWeapon, "tripmine" ) )
-			return " exploded";
-		return " suicided";
+		if ( !strcmp( pszWeapon, "bolt" ) )
+		{
+			const char *pSrc = "weapon_crossbow";
+			char *pDst = pszOut;
+			while ( ( *pDst++ = *pSrc++ ) != 0 ) {}
+		}
+		else if ( !strcmp( pszWeapon, "hornet" ) )
+		{
+			const char *pSrc = "weapon_hivehand";
+			char *pDst = pszOut;
+			while ( ( *pDst++ = *pSrc++ ) != 0 ) {}
+		}
+		else if ( !strcmp( pszWeapon, "mp5_contact" ) )
+		{
+			const char *pSrc = "weapon_mp5";
+			char *pDst = pszOut;
+			while ( ( *pDst++ = *pSrc++ ) != 0 ) {}
+		}
+		else
+		{
+			const char *pSrc = "weapon_";
+			char *pDst = pszOut;
+			while ( ( *pDst++ = *pSrc++ ) != 0 ) {}
+			V_strncat( pszOut, pszWeapon, nLen, COPY_ALL_CHARACTERS );
+		}
 	}
 
-	FORCEINLINE void CreateEntryLabel( const wchar_t *pszText )
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void CreateTextDeathNotice( const char *pszAttacker, const char *pszVictim )
 	{
-		m_pAttackerLabel = new Label( this, "CHudDeathNoticeEntry", pszText );
-		m_pAttackerLabel->SetContentAlignment( Label::a_east );
+#ifdef _MSC_VER
+		std::wstring text = std::move( ( CWideStringBuilder() << pszAttacker << " killed " << pszVictim ).Get() );
+#else
+		std::wstring text = ( CWideStringBuilder() << pszAttacker << " killed " << pszVictim ).Get();
+#endif
+		CreateEntryLabel( text.c_str() );
+	}
+
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void CreateSuicideDeathNotice( const char *pszVictim )
+	{
+		const char *pszVerb = " suicided";
+		if ( !strcmp( m_szWeapon, "frag" ) || !strcmp( m_szWeapon, "rpg" ) || !strcmp( m_szWeapon, "satchel" ) || !strcmp( m_szWeapon, "tripmine" ) )
+			pszVerb = " exploded";
+#ifdef _MSC_VER
+		std::wstring text = std::move( ( CWideStringBuilder() << pszVictim << pszVerb ).Get() );
+#else
+		std::wstring text = ( CWideStringBuilder() << pszVictim << pszVerb ).Get();
+#endif
+		CreateEntryLabel( text.c_str() );
+	}
+
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void CreateWeaponDeathNotice( const char *pszAttacker, const char *pszWeapon, const char *pszVictim )
+	{
+		char szClassname[128];
+		GetWeaponClassname( pszWeapon, szClassname, sizeof( szClassname ) );
+
+		int iWeaponID = ClassnameToWeaponID( szClassname );
+		if ( iWeaponID == -1 )
+		{
+			Msg( "Failed to find weapon ID for class \"%s\"\n", pszWeapon );
+			iWeaponID = -1;
+		}
+
+		m_iIconTexture = ( iWeaponID != -1 ) ? GetHudImageTextureID( HUDIMAGE_WEAPON, iWeaponID ) : -1;
+		if ( m_iIconTexture == -1 )
+		{
+			Msg( "Failed to find texture for weapon class \"%s\" (id %d)\n", pszWeapon, iWeaponID );
+			CreateTextDeathNotice( pszAttacker, pszVictim );
+			return;
+		}
+
+		int x = GetWide() - m_iPadding;
+		m_bHasIcon = true;
+
+		{
+			int labelTall, labelWide;
+			m_pLabels[1] = new Label( this, "VictimLabel", pszVictim );
+			m_pLabels[1]->SetContentAlignment( Label::a_east );
+			m_pLabels[1]->GetContentSize( labelWide, labelTall );
+			m_pLabels[1]->SetSize( labelWide, labelTall );
+			x -= labelWide;
+			m_pLabels[1]->SetPos( x, ( GetTall() - labelTall ) / 2 );
+		}
+
+		{
+			float flScaleX = 1.0f;
+			float flScaleY = 1.0f;
+			GetHudImageScale( HUDIMAGE_WEAPON, iWeaponID, &flScaleX, &flScaleY );
+			int iconTall = RoundFloatToInt( GetTall() * flScaleY );
+			int iconWide = RoundFloatToInt( flScaleX * 2.857143f * iconTall );
+			x -= iconWide + m_iPadding;
+			m_iIconX0 = x;
+			m_iIconY0 = ( GetTall() - iconTall ) / 2;
+			m_iIconX1 = m_iIconX0 + iconWide;
+			m_iIconY1 = m_iIconY0 + iconTall;
+		}
+
+		x -= m_iPadding;
+		{
+			int labelWide, labelTall;
+			m_pLabels[0] = new Label( this, "AttackerLabel", pszAttacker );
+			m_pLabels[0]->SetContentAlignment( Label::a_east );
+			m_pLabels[0]->GetContentSize( labelWide, labelTall );
+			m_pLabels[0]->SetSize( labelWide, labelTall );
+			x -= labelWide;
+			m_pLabels[0]->SetPos( x, ( GetTall() - labelTall ) / 2 );
+		}
+
+		SetBackgroundLeft( x );
+	}
+
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void CreateEntryLabel( const wchar_t *pszText )
+	{
+		m_pLabels[0] = new Label( this, "CHudDeathNoticeEntry", pszText );
+		m_pLabels[0]->SetContentAlignment( Label::a_east );
 
 		int wide, tall;
-		m_pAttackerLabel->GetContentSize( wide, tall );
-		m_pAttackerLabel->SetSize( wide, tall );
-		m_pAttackerLabel->SetPos( GetWide() - wide - m_iPadding, ( GetTall() - tall ) / 2 );
+		m_pLabels[0]->GetContentSize( wide, tall );
+		m_pLabels[0]->SetSize( wide, tall );
+		m_pLabels[0]->SetPos( GetWide() - wide - m_iPadding, ( GetTall() - tall ) / 2 );
 
-		SetBackgroundLeft( GetWide() - wide );
+		int x0 = GetWide() - m_iPadding * 2 - wide;
+		int x1 = GetWide();
+		int y1 = GetTall();
+		m_iBackgroundX0 = x0;
+		m_iBackgroundX1 = x1;
+		m_iBackgroundY0 = 0;
+		m_iBackgroundY1 = y1;
 
-		m_pAttackerLabel->SetFgColor( m_cDefTextOpaque );
+		m_pLabels[0]->SetFgColor( m_cDefTextOpaque );
 	}
 
 	char	m_szWeapon[128];
@@ -329,8 +396,7 @@ private:
 	char	m_szVictim[128];
 	Color	m_cAttacker;
 	Color	m_cVictim;
-	Label	*m_pAttackerLabel;
-	Label	*m_pVictimLabel;
+	Label	*m_pLabels[2];
 	bool	m_bHasIcon;
 	int		m_iIconTexture;
 	int		m_iIconX0;
@@ -339,6 +405,18 @@ private:
 	int		m_iIconY1;
 };
 
+CHudDeathNoticeLabel::~CHudDeathNoticeLabel()
+{
+	for ( int i = 0; i < 2; i++ )
+	{
+		if ( m_pLabels[i] )
+		{
+			delete m_pLabels[i];
+			m_pLabels[i] = NULL;
+		}
+	}
+}
+
 //-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
@@ -346,7 +424,7 @@ class CHudDeathNotice : public CHudElement, public vgui::QueuePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudDeathNotice, Panel );
 public:
-	CHudDeathNotice( const char *pElementName ) : CHudElement( pElementName ), QueuePanel( g_pClientMode->GetViewport(), "CHudDeathNotice" )
+	CHudDeathNotice( const char *pElementName ) : CHudElement( pElementName ), QueuePanel( g_pClientMode->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_MISCSTATUS );
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -372,15 +450,15 @@ public:
 
 	virtual void FireGameEvent( IGameEvent *event )
 	{
-		if ( !strcmp( event->GetName(), "player_death" ) )
+		if ( !Q_strcmp( event->GetName(), "player_death" ) )
 		{
 			OnPlayerDeath( event );
 		}
-		else if ( !strcmp( event->GetName(), "player_dominated" ) )
+		else if ( !Q_strcmp( event->GetName(), "player_dominated" ) )
 		{
 			OnPlayerDominated( event );
 		}
-		else if ( !strcmp( event->GetName(), "player_revenge" ) )
+		else if ( !Q_strcmp( event->GetName(), "player_revenge" ) )
 		{
 			OnPlayerRevenge( event );
 		}
@@ -401,10 +479,11 @@ private:
 		Color clrAttacker = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iAttacker ) ) );
 		Color clrVictim = g_PR->GetTeamColor( g_PR->GetTeam( engine->GetPlayerForUserID( iUserID ) ) );
 
-		AddDeathNotice( bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszAttacker, pszWeapon, pszVictim, clrAttacker, clrVictim );
+		AddLabel( pLabel, "CHudDeathNoticeLabel" );
 	}
 
-	static bool IsLocalPlayer( int iUserID )
+	bool IsLocalPlayer( int iUserID )
 	{
 		return g_PR->IsLocalPlayer( engine->GetPlayerForUserID( iUserID ) );
 	}
@@ -446,7 +525,7 @@ private:
 
 	void AddDeathNotice( bool bSelf, const char *pszWeapon, const char *pszAttacker, const char *pszVictim, Color clrAttacker, Color clrVictim )
 	{
-		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszWeapon, pszAttacker, pszVictim, clrAttacker, clrVictim );
+		CHudDeathNoticeLabel *pLabel = new CHudDeathNoticeLabel( this, bSelf, pszAttacker, pszWeapon, pszVictim, clrAttacker, clrVictim );
 		AddLabel( pLabel, "CHudDeathNoticeLabel" );
 	}
 

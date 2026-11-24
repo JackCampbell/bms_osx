@@ -1407,6 +1407,16 @@ void C_BaseEntity::ReceiveMessage( int classID, bf_read &msg )
 	{
 		case BASEENTITY_MSG_REMOVE_DECALS:	RemoveAllDecals();
 											break;
+		case 2:
+		{
+			int iEnt = msg.ReadByte();
+			C_BaseEntity *pEnt = cl_entitylist->GetBaseEntity( iEnt );
+			if ( pEnt )
+			{
+				pEnt->SnatchModelInstance( this );
+			}
+			break;
+		}
 	}
 }
 
@@ -2960,9 +2970,7 @@ void C_BaseEntity::CreateLightEffects( void )
 		newCodeLight_Point_t *dl = g_NewRenderer.CreateCodePointLight( 1 );
 		dl->m_bActive = true;
 		dl->m_nUnknown34[1] = 0;
-		Vector origin = GetAbsOrigin();
-		origin[2] += 16;
-		CodeLightSetOrigin( dl, origin );
+		CodeLightSetOrigin( dl, GetAbsOrigin() + Vector( 0, 0, 16 ) );
 		dl->m_vecColor.x = GammaToLinearFullRange( 250 / 255.0f );
 		dl->m_vecColor.y = GammaToLinearFullRange( 250 / 255.0f );
 		dl->m_vecColor.z = GammaToLinearFullRange( 250 / 255.0f );
@@ -6798,7 +6806,7 @@ bool C_BaseEntity::UnknownVirtual42( VarMapEntry_t *pEntry )
 	return true;
 }
 
-void C_BaseEntity::UnknownVirtual148( void )
+void C_BaseEntity::OnParticleEffectDeleted( CNewParticleEffect *pParticleEffect )
 {
 }
 

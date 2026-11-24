@@ -72,8 +72,12 @@ ITexture *GetCameraTexture( void )
 {
 	if ( !s_pCameraTexture )
 	{
-		s_pCameraTexture.Init( materials->FindTexture( "_rt_Camera", TEXTURE_GROUP_RENDER_TARGET ) );
-		Assert( !IsErrorTexture( s_pCameraTexture ) );
+		materials->ReEnableRenderTargetAllocation_IRealizeIfICallThisAllTexturesWillBeUnloadedAndLoadTimeWillSufferHorribly();
+		materials->BeginRenderTargetAllocation();
+		s_pCameraTexture.Init( materials->CreateNamedRenderTargetTextureEx2( "_rt_Camera", 1024, 1024, RT_SIZE_PICMIP,
+			materials->GetBackBufferFormat(), MATERIAL_RT_DEPTH_SHARED, 0, CREATERENDERTARGETFLAGS_HDR | CREATERENDERTARGETFLAGS_MAPPINGISRTSIZE ) );
+		materials->EndRenderTargetAllocation();
+		materials->FinishRenderTargetAllocation();
 		AddReleaseFunc();
 	}
 	

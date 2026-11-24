@@ -774,7 +774,17 @@ int GetAnimationEvent( CStudioHdr *pstudiohdr, int sequence, animevent_t *pNPCEv
 			pNPCEvent->eventtime = 0.0f;
 #endif
 			pNPCEvent->type	= pevent[index].type;
+#ifdef CLIENT_DLL
+			{
+				int nEvent = StudioEventGet( pevent[index] );
+				if ( pNPCEvent->type & AE_TYPE_NEWEVENTSYSTEM )
+					reinterpret_cast< unsigned short * >( &pNPCEvent->event )[0] = nEvent;
+				else
+					pNPCEvent->event = nEvent;
+			}
+#else
 			pNPCEvent->Event( StudioEventGet( pevent[index] ) );
+#endif
 			pNPCEvent->options = pevent[index].pszOptions();
 			return index + 1;
 		}

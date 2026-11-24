@@ -767,6 +767,8 @@ bool CClientVirtualReality::OverrideStereoView( CViewSetup *pViewMiddle, CViewSe
 // --------------------------------------------------------------------
 bool CClientVirtualReality::OverridePlayerMotion( float flInputSampleFrametime, const QAngle &oldAngles, const QAngle &curAngles, const Vector &curMotion, QAngle *pNewAngles, Vector *pNewMotion )
 {
+	return true;
+#if 0
 	Assert ( pNewAngles != NULL );
 	Assert ( pNewMotion != NULL );
 	*pNewAngles = curAngles;
@@ -991,6 +993,7 @@ bool CClientVirtualReality::OverridePlayerMotion( float flInputSampleFrametime, 
 
 
 	return true;
+#endif
 }
 
 // --------------------------------------------------------------------

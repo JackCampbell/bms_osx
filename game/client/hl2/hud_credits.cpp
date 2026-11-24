@@ -401,11 +401,11 @@ void CHudCredits::DrawOutroCreditsName( void )
 		}
 		else
 		{
-			surface()->DrawSetTextPos( flHalfWidth - ( flStringWidth * 0.5f ), pCredit->flYPos );
+			surface()->DrawSetTextPos( ( iWidth / 2 ) - ( flStringWidth * 0.5f ), pCredit->flYPos );
 		}
 		surface()->DrawUnicodeString( unicode );
-		GetStringPixelWidth( unicode, m_hTFont );
 		pPrevCredit = pCredit;
+		GetStringPixelWidth( unicode, m_hTFont );
 	}
 #line 362
 }

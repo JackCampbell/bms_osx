@@ -77,10 +77,6 @@ BEGIN_DATADESC( CSpriteTrail )
 
 END_DATADESC()
 
-#if defined( CLIENT_DLL )
-LINK_ENTITY_TO_CLASS( env_spritetrail, CSpriteTrail );
-#endif
-
 
 //-----------------------------------------------------------------------------
 // Networking
@@ -109,9 +105,7 @@ BEGIN_NETWORK_TABLE( CSpriteTrail, DT_SpriteTrail )
 #endif
 END_NETWORK_TABLE()
 
-#if !defined( CLIENT_DLL )
 LINK_ENTITY_TO_CLASS( env_spritetrail, CSpriteTrail );
-#endif
 
 //-----------------------------------------------------------------------------
 // Prediction
