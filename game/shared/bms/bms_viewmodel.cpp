@@ -131,7 +131,10 @@ C_BlackMesaViewModel::C_BlackMesaViewModel()
 bool C_BlackMesaViewModel::ShouldPredict( void )
 {
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
-		return C_BasePlayer::IsLocalPlayer( GetOwner() );
+	{
+		if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) )
+			return true;
+	}
 
 	return false;
 }
@@ -179,7 +182,10 @@ void C_BlackMesaViewModel::CalcViewModelView( C_BasePlayer *owner, const Vector 
 	if ( prediction->InPrediction() )
 	{
 		vmangles += pPlayer->m_Local.m_vecPunchAngle;
-		vmangles += pPlayer->m_recoilPunchAngles;
+		if ( pPlayer )
+		{
+			vmangles += pPlayer->m_recoilPunchAngles;
+		}
 	}
 
 	if ( pPlayer )
@@ -187,15 +193,17 @@ void C_BlackMesaViewModel::CalcViewModelView( C_BasePlayer *owner, const Vector 
 		C_BlackMesaBaseWeapon *pWeapon = GetBlackMesaWeapon();
 		if ( pWeapon )
 		{
-			if ( pWeapon->InIronsights() )
+			if ( !pWeapon->InIronsights() )
+			{
+				CalcGunLowering( pPlayer, pWeapon, vmangles );
+				pWeapon->AddViewmodelBob( this, vmorigin, vmangles );
+			}
+			else
 			{
 				SetLocalOrigin( vmorigin );
 				SetLocalAngles( vmangles );
 				return;
 			}
-
-			CalcGunLowering( pPlayer, pWeapon, vmangles );
-			pWeapon->AddViewmodelBob( this, vmorigin, vmangles );
 		}
 	}
 

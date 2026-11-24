@@ -70,6 +70,13 @@ public:
 		return flValue;
 	}
 
+	float Sample( void )
+	{
+		float flValue = GluonNoise( m_nTime + m_nSeed ) * m_flAmplitude;
+		m_nTime += RoundFloatToInt( gpGlobals->frametime * m_flFrequency * 65536.0f );
+		return flValue;
+	}
+
 	float m_flFrequency;
 	float m_flAmplitude;
 	int m_nTime;
@@ -161,7 +168,7 @@ public:
 	void			KillEffect( CNewParticleEffect **ppEffect );
 	void			CreateBeamEndEffect( C_BaseAnimating *pEntity, int iAttachment, const Vector &vecStart, const Vector &vecEnd );
 	void			DispatchGluonEffect( const char *pszName, ParticleAttachment_t iAttachType, C_BaseEntity *pEntity, int iAttachment );
-	void			StartupEffects( C_BaseAnimating *pEntity, int iAttachment );
+	void			StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused = 0 );
 	CNewParticleEffect *CreateGluonEffect( CParticleProperty *pParticleProp, const char *pszName, ParticleAttachment_t iAttachType );
 	void			StopGluonEffect( CParticleProperty *pParticleProp, const char *pszName );
 	void			StopGluonEffects( C_BaseEntity *pEntity );

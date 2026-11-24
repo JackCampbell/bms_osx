@@ -80,22 +80,22 @@ void C_XenIntBarrel::OnDataChanged( DataUpdateType_t updateType )
 {
 	BaseClass::OnDataChanged( updateType );
 
-	if ( !m_pLight )
+	if ( m_pLight )
 	{
-		if ( m_bEnablePodLight )
+		if ( !m_bEnablePodLight )
 		{
-			CreateLightEffects();
+			g_NewRenderer.RemoveCodeLight( m_pLight );
+			g_NewRenderer.FreeCodePointLight( m_pLight );
+			m_pLight = NULL;
+		}
+		else
+		{
+			UpdateLightColor();
 		}
 	}
-	else if ( !m_bEnablePodLight )
+	else if ( m_bEnablePodLight )
 	{
-		g_NewRenderer.RemoveCodeLight( m_pLight );
-		g_NewRenderer.FreeCodePointLight( m_pLight );
-		m_pLight = NULL;
-	}
-	else
-	{
-		UpdateLightColor();
+		CreateLightEffects();
 	}
 }
 
@@ -112,7 +112,7 @@ void C_XenIntBarrel::UpdateVisibility( void )
 
 	if ( m_pLight )
 	{
-		m_pLight->m_bActive = IsVisible() && !IsEffectActive( EF_NODRAW );
+		m_pLight->m_bActive = ( IsVisible() && !IsEffectActive( EF_NODRAW ) ) ? true : false;
 	}
 }
 
@@ -151,7 +151,7 @@ void C_XenIntBarrel::CreateLightEffects( void )
 		for ( int i = 0; i < 6; i++ )
 		{
 			m_pLight->m_Faces[i].m_flParams[4] = cl_intbarrel_dlights_nearZ.GetFloat();
-			*(int *)&m_pLight->m_Faces[i].m_flParams[0] = nShadowType;
+			m_pLight->m_Faces[i].m_nShadowRes = nShadowType;
 		}
 	}
 

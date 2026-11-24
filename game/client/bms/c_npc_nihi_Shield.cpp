@@ -165,7 +165,7 @@ void C_NihiBallz::ApplyBoneMatrixTransform( matrix3x4_t& transform )
 {
 	BaseClass::ApplyBoneMatrixTransform( transform );
 
-	if ( m_nBallTypeNum < NIHIBALL_TYPE_SCALED_FIRST || m_nBallTypeNum > NIHIBALL_TYPE_SCALED_LAST )
+	if ( m_nBallTypeNum != NIHIBALL_TYPE_SCALED_FIRST && m_nBallTypeNum != NIHIBALL_TYPE_SCALED_LAST )
 		return;
 
 	VectorScale( transform[0], m_fMyRadius, transform[0] );
@@ -205,13 +205,14 @@ void C_NihiBallz::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
 
 				Vector vecStart;
 				QAngle vecAngles;
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
-				Vector vecForward = vecEndPos - vecStart;
+				Vector vecForward;
+				vecForward = vecEndPos - vecStart;
 				vecForward.NormalizeInPlace();
 
 				Vector vecRight, vecUp;
@@ -355,7 +356,7 @@ void C_NihiBallz::GetRenderBounds( Vector& theMins, Vector& theMaxs )
 {
 	BaseClass::GetRenderBounds( theMins, theMaxs );
 
-	if ( m_nBallTypeNum < NIHIBALL_TYPE_SCALED_FIRST || m_nBallTypeNum > NIHIBALL_TYPE_SCALED_LAST )
+	if ( m_nBallTypeNum != NIHIBALL_TYPE_SCALED_FIRST && m_nBallTypeNum != NIHIBALL_TYPE_SCALED_LAST )
 		return;
 
 	theMins.x *= m_fMyRadius;

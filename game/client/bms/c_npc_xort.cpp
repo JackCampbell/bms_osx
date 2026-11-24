@@ -69,9 +69,12 @@ public:
 
 	bool IsPossessed( void ) const
 	{
-		return m_nXortState == XORT_STATE_POSSESSED || m_nXortState == XORT_STATE_DISPELLING;
+		return m_nXortState == XORT_STATE_DISPELLING || m_nXortState == XORT_STATE_POSSESSED;
 	}
 
+#ifdef _MSC_VER
+	float GetLoveBandsFraction( void );
+#else
 	float GetLoveBandsFraction( void )
 	{
 		float flMin = IsAlive() ? 0.03125f : 0.0f;
@@ -99,6 +102,7 @@ public:
 
 		return flFraction;
 	}
+#endif
 
 private:
 	bool					m_bWasDispelling;
@@ -164,10 +168,10 @@ void C_NPC_Xort::OnDataChanged( DataUpdateType_t updateType )
 
 	float flCurTime = gpGlobals->curtime;
 	bool bDispelling = ( m_nXortState == XORT_STATE_DISPELLING );
-	if ( m_bWasDispelling != bDispelling )
+	if ( bDispelling != m_bWasDispelling )
 	{
-		m_flDispelChangeTime = flCurTime;
 		m_bWasDispelling = bDispelling;
+		m_flDispelChangeTime = flCurTime;
 	}
 
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
@@ -188,13 +192,14 @@ void C_NPC_Xort::ClientThink( void )
 		{
 			int iEyes = LookupAttachment( "eyes" );
 			int iBrain = m_hXontrollerOwner->LookupAttachment( "brain" );
-			if ( iBrain != -1 && iEyes != -1 )
+			if ( iEyes != -1 && iBrain != -1 )
 			{
 				Vector vecEyes, vecBrain;
 				GetAttachment( iEyes, vecEyes );
 				m_hXontrollerOwner->GetAttachment( iBrain, vecBrain );
 
-				Vector vecForward = vecEyes - vecBrain;
+				Vector vecForward;
+				vecForward = vecEyes - vecBrain;
 				VectorNormalize( vecForward );
 
 				Vector vecRight, vecUp;
@@ -218,16 +223,18 @@ void C_NPC_Xort::ClientThink( void )
 		return;
 	}
 
-	Vector vecOrigin;
-	QAngle vecAngles;
 	if ( m_pLights[0] )
 	{
+		Vector vecOrigin;
+		QAngle vecAngles;
 		GetAttachment( m_iLeftHandAttachment, vecOrigin, vecAngles );
 		CodeLightSetOrigin( m_pLights[0], vecOrigin );
 	}
 
 	if ( m_pLights[1] )
 	{
+		Vector vecOrigin;
+		QAngle vecAngles;
 		GetAttachment( m_iRightHandAttachment, vecOrigin, vecAngles );
 		CodeLightSetOrigin( m_pLights[1], vecOrigin );
 	}
@@ -284,22 +291,12 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment;
-				float flSide;
-				if ( i == 0 )
-				{
-					nAttachment = m_iRightHandAttachment;
-					flSide = 1.0f;
-				}
-				else
-				{
-					nAttachment = m_iLeftHandAttachment;
-					flSide = -1.0f;
-				}
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
+				int nSide = ( i == 0 ) ? 1 : -1;
 
 				Vector forward, right, up;
 				AngleVectors( GetAbsAngles(), &forward, &right, &up );
-				Vector vecSrc = GetAbsOrigin() + up * 36 + right * flSide * 16 + forward * 32;
+				Vector vecSrc = GetAbsOrigin() + ( up * 36 + right * nSide * 16 + forward * 32 );
 
 				if ( m_pLights[i] )
 				{
@@ -312,13 +309,13 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 				trace_t *pBestTrace = NULL;
 				for ( int j = 0; j < 4; j++ )
 				{
-					Vector vecAim = forward * random->RandomFloat( -1, 1 ) + right * flSide * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, -0.25 );
+					Vector vecAim = forward * random->RandomFloat( -1, 1 ) + right * nSide * random->RandomFloat( 0, 1 ) + up * random->RandomFloat( -1, -0.25 );
 					UTIL_TraceLine( vecSrc, vecSrc + vecAim * 256, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 					if ( tr.DidHit() && !( tr.surface.flags & SURF_SKY ) && tr.fraction <= flDist )
 					{
-						flDist = tr.fraction;
 						pBestTrace = &tr;
+						flDist = tr.fraction;
 					}
 				}
 
@@ -353,14 +350,15 @@ inline void C_NPC_Xort::ReceiveMessage( int classID, bf_read &msg )
 
 			for ( int i = 0; i < 2; i++ )
 			{
-				int nAttachment = ( i == 0 ) ? m_iRightHandAttachment : m_iLeftHandAttachment;
+				int nAttachment = ( i ) ? m_iLeftHandAttachment : m_iRightHandAttachment;
 
 				Vector vecStart;
 				QAngle vecAngles;
 				GetAttachment( nAttachment, vecStart, vecAngles );
 
-				Vector vecForward = vecEndPos - vecStart;
-				vecForward.NormalizeInPlace();
+				Vector vecForward;
+				vecForward = vecEndPos - vecStart;
+				VectorNormalize( vecForward );
 
 				Vector vecRight, vecUp;
 				VectorVectors( vecForward, vecRight, vecUp );
@@ -442,9 +440,32 @@ void XortDispelCallback( const CEffectData &data )
 
 DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
 
+#ifdef _MSC_VER
+float C_NPC_Xort::GetLoveBandsFraction( void )
+{
+	float flMin = IsAlive() ? 0.03125f : 0.0f;
+	float flCurTime = gpGlobals->curtime;
+	float flFraction = ( m_nXortState == XORT_STATE_DISPELLING )
+		? ( flCurTime - m_flDispelChangeTime )
+		: ( ( m_flDispelChangeTime - flCurTime ) + XORT_LOVEBANDS_FADE_TIME );
+	flFraction /= XORT_LOVEBANDS_FADE_TIME;
+	return flFraction < flMin ? flMin : ( flFraction > 1.0f ? 1.0f : flFraction );
+}
+#endif
+
 void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 {
 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+#ifdef _MSC_VER
+	if ( pAnimating && FClassnameIs( pAnimating, "npc_xort" ) )
+	{
+		SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+	}
+	else
+	{
+		SetFloatResult( 0.0f );
+	}
+#else
 	if ( pAnimating )
 	{
 		if ( FClassnameIs( pAnimating, "npc_xort" ) )
@@ -460,6 +481,7 @@ void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
 	{
 		SetFloatResult( 0.0f );
 	}
+#endif
 }
 
 EXPOSE_INTERFACE( CMaterialProxyXortLoveBands, IMaterialProxy, "XortLoveBands" IMATERIAL_PROXY_INTERFACE_VERSION );

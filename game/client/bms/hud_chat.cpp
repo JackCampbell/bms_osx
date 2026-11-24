@@ -271,7 +271,7 @@ void CHudChat::UpdateChatColors( void )
 		if ( pScrollBar )
 		{
 			int nWide = BmsUI_YRes( 16 );
-			if ( nWide != pScrollBar->GetWide() )
+			if ( pScrollBar->GetWide() != nWide )
 			{
 				pScrollBar->SetWide( nWide );
 				pHistory->InvalidateLayout();
@@ -356,14 +356,19 @@ void CHudChat::LayoutChat( void )
 		vgui::surface()->GetTextSize( m_pFiltersButton->GetFont(), wszText, nTextWide, nTextTall );
 
 		int nTextInset = BmsUI_YRes( 10 );
+#ifdef _MSC_VER
+		int nArrow = BmsUI_YRes( 4 ) * 2;
+		int nButtonWide = BmsUI_YRes( 6 ) + nArrow + nTextInset * 2 + nTextWide;
+#else
 		int nArrow = BmsUI_YRes( 4 );
 		int nButtonWide = BmsUI_YRes( 6 ) + nArrow * 2 + nTextWide + nTextInset * 2;
+#endif
 		int nButtonTall = nTextTall + BmsUI_YRes( 4 ) * 2;
 		int nButtonY = BmsUI_YRes( 6 );
 
 		int ix, iy;
 		m_pFiltersButton->GetTextInset( &ix, &iy );
-		if ( nTextInset != ix )
+		if ( ix != nTextInset )
 		{
 			m_pFiltersButton->SetContentAlignment( vgui::Label::a_west );
 			m_pFiltersButton->SetTextInset( nTextInset, 0 );
@@ -459,7 +464,7 @@ static void DrawChatArrow( int cx, int cy, int nHalfWidth, bool bUp )
 	int y = cy - nHeight / 2;
 	for ( int j = 0; j < nHeight; j++ )
 	{
-		int hw = bUp ? j : ( nHalfWidth - j );
+		int hw = bUp ? j : ( nHeight - 1 - j );
 		vgui::surface()->DrawFilledRect( cx - hw, y + j, cx + hw + 1, y + j + 1 );
 	}
 }
@@ -546,7 +551,7 @@ CHudChat::~CHudChat()
 
 CAvatarImage *CHudChat::GetAvatarImage( uint32 nAccountID )
 {
-	int i = m_mapAvatars.Find( nAccountID );
+	unsigned short i = m_mapAvatars.Find( nAccountID );
 	if ( i != m_mapAvatars.InvalidIndex() )
 		return m_mapAvatars[i];
 
@@ -579,16 +584,27 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 
 	if ( pHistory->GetTextStreamCount() < nStart )
 	{
-		nStart -= pHistory->GetMaxCharCount() / 2;
+		nStart = nStart - ( pHistory->GetMaxCharCount() / 2 );
 	}
 
 	UpdateAvatarPositions();
 
+#ifdef _MSC_VER
+	if ( nStart < 0 )
+		return;
+	++nStart;
+	if ( pHistory->GetTextStreamCount() <= nStart )
+		return;
+
+	ChatAvatar_t avatar;
+	avatar.m_nTextPos = nStart;
+#else
 	if ( nStart < 0 || nStart + 1 >= pHistory->GetTextStreamCount() )
 		return;
 
 	ChatAvatar_t avatar;
 	avatar.m_nTextPos = nStart + 1;
+#endif
 	avatar.m_nIconPos = -1;
 	avatar.m_nAccountID = pi.friendsID;
 	if ( bDeveloper )
@@ -598,8 +614,7 @@ void CHudChat::PrintChatLine( int iPlayerIndex, bool bDeveloper, const wchar_t *
 		wchar_t *pName = wcsstr( wszLine, pwszName );
 		if ( pName )
 		{
-			int nPos = avatar.m_nTextPos + ( pName - wszLine );
-			avatar.m_nIconPos = nPos + wcslen( pwszName );
+			avatar.m_nIconPos = avatar.m_nTextPos + (int)( pName - wszLine ) + V_wcslen( pwszName );
 		}
 	}
 
@@ -740,8 +755,7 @@ void CHudChat::PaintBackground( void )
 	if ( BmsUI_IsFading() )
 		return;
 
-	Color clrBg = GetBgColor();
-	float flAlpha = clamp( clrBg.a() / 127.0f, 0.0f, 1.0f );
+	float flAlpha = clamp( GetBgColor().a() / 127.0f, 0.0f, 1.0f );
 	if ( flAlpha <= 0.0f )
 	{
 		PaintAvatars();

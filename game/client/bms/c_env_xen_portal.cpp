@@ -46,7 +46,10 @@ public:
 
 	virtual int DrawModel( int flags )
 	{
-		if ( ShouldDraw() && PixelVisibility_IsAvailable() )
+		if ( !ShouldDraw() )
+			return 1;
+
+		if ( PixelVisibility_IsAvailable() )
 		{
 			if ( !m_vecPortalOrigin.IsValid() )
 			{

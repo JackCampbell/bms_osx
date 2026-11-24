@@ -82,6 +82,16 @@ void C_NihiPortalsTeleProp::Spawn( void )
 
 int C_NihiPortalsTeleProp::DrawModel( int flags )
 {
+#ifdef _MSC_VER
+	if ( m_bHoldingTeleprop )
+		return BaseClass::DrawModel( flags );
+
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->OverrideDepthEnable( true, true );
+	int nResult = DrawPortal( flags );
+	pRenderContext->OverrideDepthEnable( false, true );
+	return nResult;
+#else
 	if ( !m_bHoldingTeleprop )
 	{
 		CMatRenderContextPtr pRenderContext( materials );
@@ -92,6 +102,7 @@ int C_NihiPortalsTeleProp::DrawModel( int flags )
 	}
 
 	return BaseClass::DrawModel( flags );
+#endif
 }
 
 int C_NihiPortalsTeleProp::DrawPortal( int flags )
@@ -116,6 +127,7 @@ void C_PhysicsProp_Teleprop::OnDataChanged( DataUpdateType_t updateType )
 
 int C_PhysicsProp_Teleprop::DrawModel( int flags )
 {
+	int nResult = 0;
 	if ( m_nTeleState == 0 )
 	{
 		Warning( "PhysicsProp_Teleprop: State 0 ?? This should not happen. Undefined Behaviour. \n" );
@@ -139,7 +151,7 @@ int C_PhysicsProp_Teleprop::DrawModel( int flags )
 		pRenderContext->SetStencilTestMask( 0xFFFFFFFF );
 		pRenderContext->SetStencilWriteMask( 0 );
 
-		int nResult = BaseClass::DrawModel( flags );
+		nResult = BaseClass::DrawModel( flags );
 
 		pRenderContext->SetStencilEnable( false );
 		pRenderContext->ClearBuffers( false, false, true );
@@ -150,9 +162,11 @@ int C_PhysicsProp_Teleprop::DrawModel( int flags )
 		m_hMyPortalHandle->DrawPortal( flags );
 		pRenderContext->OverrideColorWriteEnable( false, true );
 		pRenderContext->OverrideDepthEnable( false, true );
-
-		return nResult;
+	}
+	else
+	{
+		nResult = BaseClass::DrawModel( flags );
 	}
 
-	return BaseClass::DrawModel( flags );
+	return nResult;
 }

@@ -48,7 +48,11 @@ public:
 	virtual void FireGameEvent( IGameEvent *event );
 
 private:
+#ifdef _MSC_VER
+	byte	m_Data[0x3d0 - 0x19c];
+#else
 	byte	m_Data[0x550 - 0x19c];
+#endif
 };
 
 class CBlackMesaSpectatorGUI : public CSpectatorGUI
@@ -57,14 +61,23 @@ public:
 	CBlackMesaSpectatorGUI( IViewPort *pViewPort );
 
 private:
+#ifdef _MSC_VER
+	byte	m_Data[0x204 - 0x1b0];
+#else
 	byte	m_Data[0x200 - 0x1b0];
+#endif
 };
 
-// C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413) is missing from our headers
+// C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413 Linux / 348 Windows) is missing from our headers
 FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
 {
+#ifdef _MSC_VER
+	typedef float ( __thiscall *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
+	return ( *(GetWeaponFovFn_t **)pWeapon )[348]( pWeapon );
+#else
 	typedef float ( *GetWeaponFovFn_t )( C_BlackMesaBaseWeapon * );
 	return ( *(GetWeaponFovFn_t **)pWeapon )[413]( pWeapon );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -82,7 +95,11 @@ protected:
 
 		gHUD.InitColors( pScheme );
 
+#ifdef _MSC_VER
+		Panel::SetPaintBackgroundEnabled( false );
+#else
 		SetPaintBackgroundEnabled( false );
+#endif
 	}
 
 	virtual IViewPortPanel *CreatePanelByName( const char *szPanelName )
@@ -270,6 +287,55 @@ void ClientModeBlackMesaNormal::UpdateGeiger( float flFrameTime )
 	m_PostProcess[BMS_POSTPROCESS_GEIGER_GRAIN].SetValue( 1, Lerp( flAmount, 0.2f, 0.6f ) );
 }
 
+#ifdef _MSC_VER
+void ClientModeBlackMesaNormal::PostProcessMgr_t::Update( float flFrameTime )
+{
+	for ( int i = BMS_POSTPROCESS_COUNT - 1; i >= 0; i-- )
+	{
+		PostProcessChannel_t &channel = m_Channels[i];
+
+		channel.m_flValue = 0.0f;
+		for ( int j = channel.m_Values.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_flValue += channel.m_Values[j];
+		}
+
+		for ( int j = channel.m_Fades.Count() - 1; j >= 0; j-- )
+		{
+			channel.m_Fades[j].m_flTimeLeft -= flFrameTime;
+
+			if ( !( channel.m_flValue > RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart ) ) )
+			{
+				channel.m_flValue = RemapValClamped( channel.m_Fades[j].m_flTimeLeft, 0.0f, channel.m_Fades[j].m_flDuration, channel.m_Fades[j].m_flEnd, channel.m_Fades[j].m_flStart );
+			}
+
+			if ( channel.m_Fades[j].m_flTimeLeft <= 0.0f )
+			{
+				channel.m_Fades.FastRemove( j );
+			}
+		}
+	}
+}
+
+void ClientModeBlackMesaNormal::UpdatePostProcess( void )
+{
+	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
+	{
+		m_PostProcess.Clear();
+		return;
+	}
+
+	if ( !GetLocalOrObservedPlayer() )
+	{
+		m_PostProcess.Clear();
+		return;
+	}
+
+	float flFrameTime = MAX( 1e-6f, gpGlobals->frametime );
+	UpdateGeiger( flFrameTime );
+	m_PostProcess.Update( flFrameTime );
+}
+#else
 void ClientModeBlackMesaNormal::UpdatePostProcess( void )
 {
 	if ( g_pMaterialSystemHardwareConfig->GetDXSupportLevel() < 90 )
@@ -320,6 +386,7 @@ void ClientModeBlackMesaNormal::UpdatePostProcess( void )
 		}
 	}
 }
+#endif
 
 void ClientModeBlackMesaNormal::Init()
 {
@@ -474,7 +541,10 @@ void ClientModeBlackMesaNormal::OverrideView( CViewSetup *pSetup )
 
 bool ClientModeBlackMesaNormal::CreateMove( float flInputSampleTime, CUserCmd *cmd )
 {
-	return BaseClass::CreateMove( flInputSampleTime, cmd );
+	if ( !BaseClass::CreateMove( flInputSampleTime, cmd ) )
+		return false;
+
+	return true;
 }
 
 bool ClientModeBlackMesaNormal::ShouldDrawCrosshair( void )

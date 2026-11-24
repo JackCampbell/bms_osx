@@ -73,7 +73,8 @@ const matrix3x4_t &C_GluonBeamFx::RenderableToWorldTransform()
 {
 	static matrix3x4_t mat;
 	SetIdentityMatrix( mat );
-	MatrixSetColumn( GetRenderOrigin(), 3, mat );
+	const Vector &vecOrigin = GetRenderOrigin();
+	MatrixSetColumn( vecOrigin, 3, mat );
 	return mat;
 }
 
@@ -85,9 +86,18 @@ void C_Weapon_Gluon::DrawCrosshair( void )
 
 	WeaponAttackMode_t mode = GetCurrentAttackMode();
 	const Vector &vecSpread = GetBulletSpread( mode );
+#ifdef _MSC_VER
+	float flSpreadX = vecSpread.x;
+	int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+	float flSpreadY = vecSpread.y;
+	int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+	int iRadius = MIN( iSpreadX, iSpreadY );
+	vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 16 );
+#else
 	int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
 	vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 16 );
+#endif
 }
 
 C_GluonBeamFx::~C_GluonBeamFx()
@@ -157,11 +167,11 @@ void C_Weapon_Gluon::OnDataChanged( DataUpdateType_t updateType )
 		m_bFiringStateChanged = true;
 	}
 
-	C_BaseAnimating *pEntity = this;
+	C_BaseAnimating *pEntity;
 	if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) && !input->CAM_IsThirdPerson() && GetBlackMesaViewModel( 0 ) )
-	{
 		pEntity = GetBlackMesaViewModel( 0 );
-	}
+	else
+		pEntity = this;
 
 	CParticleProperty *pParticleProp = pEntity->ParticleProp();
 	if ( m_bIsChargedByRadiation && !m_hSuperchargeArc1 )
@@ -346,7 +356,7 @@ void C_Weapon_Gluon::DispatchGluonEffect( const char *pszName, ParticleAttachmen
 	DispatchParticleEffect( strName.Get(), iAttachType, pEntity, iAttachment );
 }
 
-void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment )
+void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment, int nUnused )
 {
 	m_bSuperchargeEffects = m_bIsChargedByRadiation;
 	DispatchGluonEffect( "gluon_beam_burst", PATTACH_POINT_FOLLOW, pEntity, iAttachment );
@@ -360,7 +370,8 @@ void C_Weapon_Gluon::StartupEffects( C_BaseAnimating *pEntity, int iAttachment )
 CNewParticleEffect *C_Weapon_Gluon::CreateGluonEffect( CParticleProperty *pParticleProp, const char *pszName, ParticleAttachment_t iAttachType )
 {
 	CUtlString strName = IsLocalPlayerEntity( ToBasePlayer( GetOwner() ) ) ? CUtlString( pszName ) + ( m_bSuperchargeEffects ? "_supercharge" : "" ) : CUtlString( pszName ) + "_thirdperson";
-	return pParticleProp->Create( strName.Get(), iAttachType, 0 );
+	const char *pszFullName = strName.Get();
+	return pParticleProp->Create( pszFullName, iAttachType, 0 );
 }
 
 void C_Weapon_Gluon::StopGluonEffect( CParticleProperty *pParticleProp, const char *pszName )
@@ -422,13 +433,12 @@ void C_Weapon_Gluon::ClientThink( void )
 	vecStart += vecDir;
 
 	Vector vecControl = vecStart + ( tr.endpos - vecStart ) * 0.5f;
+	float flNoiseX = m_MiddleNoiseX.Sample();
+	float flNoiseY = m_MiddleNoiseY.Sample();
 	QAngle angAim;
 	pPlayer->GetAimAngles( angAim );
 	Vector vecRight, vecUp;
 	AngleVectors( angAim, NULL, &vecRight, &vecUp );
-	float flFrameTime = gpGlobals->frametime;
-	float flNoiseX = m_MiddleNoiseX.Sample( flFrameTime );
-	float flNoiseY = m_MiddleNoiseY.Sample( flFrameTime );
 	vecControl += vecRight * ( flNoiseX * cl_gluon_noise_middle_amplitude.GetFloat() );
 	vecControl += vecUp * ( flNoiseY * cl_gluon_noise_middle_amplitude.GetFloat() );
 
@@ -465,8 +475,8 @@ void C_Weapon_Gluon::ClientThink( void )
 				pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
 				pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
 				pLight->m_flMaxDist = m_flLightIntensity;
-				pLight->m_flRange = 256.0f;
 				CodeLightStyle( pLight ) = m_nLightStyle;
+				pLight->m_flRange = 256.0f;
 				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
 				g_NewRenderer.AddCodeLight( pLight );
 			}
@@ -509,7 +519,8 @@ void C_GluonBeamFx::Update( C_BasePlayer *pOwner, const Vector &vecStart, const 
 		ClientLeafSystem()->RenderableChanged( m_hRenderHandle );
 	}
 
-	if ( GetLocalOrObservedPlayer() == pOwner && pOwner->InFirstPersonView() )
+	C_BasePlayer *pLocal = GetLocalOrObservedPlayer();
+	if ( pOwner == pLocal && pLocal->InFirstPersonView() )
 	{
 		m_nMaterialSet = 0;
 	}
