@@ -100,15 +100,8 @@ void CMaterialCountdown::CountdownFinish( void )
 {
 	m_OnFinish.FireOutput( this, this );
 
-	if ( !m_bStarted )
-		return;
-
-	m_OnStop.FireOutput( this, this );
-
-	m_bStarted = false;
-	m_flEndTime = 0.0f;
-
-	SetThink( NULL );
+	inputdata_t empty;
+	InputStop( empty );
 }
 
 void CMaterialCountdown::InputStop( inputdata_t &inputdata )

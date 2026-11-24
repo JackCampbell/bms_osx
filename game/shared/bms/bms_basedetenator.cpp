@@ -118,7 +118,8 @@ void CBlackMesaBaseDetonator::Use( CBaseEntity *pActivator, CBaseEntity *pCaller
 void CBlackMesaBaseDetonator::DispatchExplosionFx( const Vector &vecOrigin, const Vector &vecNormal )
 {
 	int contents = enginetrace->GetPointContents( vecOrigin, MASK_WATER );
-	int nModelIndex = ( contents & MASK_WATER ) ? g_sModelIndexWExplosion : g_sModelIndexFireball;
+	bool bInWater = ( contents & MASK_WATER ) != 0;
+	int nModelIndex = bInWater ? g_sModelIndexWExplosion : g_sModelIndexFireball;
 
 	Vector vecExplosionPos = vecOrigin + vecNormal * 16.0f;
 
@@ -178,7 +179,7 @@ void CBlackMesaBaseDetonator::DetonateTrackThink( void )
 	if ( flDist < m_flTrackLeadDistance )
 	{
 		trace_t tr;
-		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4, -4, -4 ), Vector( 4, 4, 4 ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+		UTIL_TraceHull( GetAbsOrigin(), GetAbsOrigin() + vecDir * m_flTrackLeadDistance * 4.0f, Vector( -4.0f ), Vector( 4.0f ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 
 		if ( tr.surface.flags & SURF_SKY )
 		{
@@ -226,7 +227,7 @@ void CBlackMesaBaseDetonator::DetonateThink( void )
 		if ( GetWaterType() > 0 )
 		{
 			Vector vecVelocity = GetAbsVelocity();
-			SetAbsVelocity( vecVelocity - ( gpGlobals->frametime * 4.0f ) * vecVelocity );
+			SetAbsVelocity( vecVelocity - vecVelocity * gpGlobals->frametime * 4.0f );
 		}
 	}
 
@@ -248,26 +249,12 @@ void CBlackMesaBaseDetonator::CalculateTrackVelocity( const Vector &vecDir, Vect
 
 	float flMaxSpeed = ( GetWaterLevel() == 3 ) ? 320.0f : m_flTrackMaxSpeed;
 
-	float flSpeed = MAX( gpGlobals->curtime - m_flCreationTime, 0.0f ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
+	float flSpeed = MAX( 0.0f, gpGlobals->curtime - m_flCreationTime ) * m_flTrackAcceleration * flTickScale + m_flTrackInitialSpeed;
 	flSpeed = clamp( flSpeed, 0.0f, flMaxSpeed );
 
-	Vector vecTargetDir;
-	VectorCopy( vecDir.IsValid() ? vecDir : vecCurDir, vecTargetDir );
-
-	Vector vecDelta = vecTargetDir - vecCurDir;
-	if ( vecTargetDir.IsZero( 0.01f ) )
-	{
-		vecDelta.Init();
-	}
-	else
-	{
-		vecDelta *= m_flTrackDrag;
-	}
-
-	Vector vecNewDir = vecCurDir + vecDelta;
-	vecNewDir.NormalizeInPlace();
-
-	vecVelocity = vecNewDir * flSpeed;
+	Vector vecTargetDir = vecDir.IsValid() ? vecDir : vecCurDir;
+	float flDrag = vecTargetDir.IsZero( 0.01f ) ? 0.0f : m_flTrackDrag;
+	vecVelocity = Lerp( flDrag, vecCurDir, vecTargetDir ).Normalized() * flSpeed;
 }
 
 void CBlackMesaBaseDetonator::Detonate( void )
@@ -376,7 +363,12 @@ void CBlackMesaBaseDetonator::Explode( trace_t *pTrace )
 	if ( GetDamage() > 0.0f && m_flDamageRadius > 0.0f )
 	{
 		CTakeDamageInfo info( this, GetThrower(), vec3_origin, GetAbsOrigin(), GetDamage(), GetDamageType(), 0, &vecReported );
+#ifdef _MSC_VER
+		float flDamageRadius = m_flDamageRadius;
+		g_pGameRules->RadiusDamage( info, GetAbsOrigin(), flDamageRadius, CLASS_NONE, NULL );
+#else
 		g_pGameRules->RadiusDamage( info, GetAbsOrigin(), m_flDamageRadius, CLASS_NONE, NULL );
+#endif
 	}
 
 	DispatchExplodeDecal( pTrace );
@@ -423,11 +415,10 @@ C_BlackMesaBaseDetonator::~C_BlackMesaBaseDetonator()
 #line 399
 CBaseCombatCharacter *CBlackMesaBaseDetonator::GetThrower( void ) const
 {
-	CBaseEntity *pThrower = m_hThrower.Get();
-	if ( !pThrower )
-		return NULL;
+	if ( m_hThrower.Get() )
+		return m_hThrower.Get()->MyCombatCharacterPointer();
 
-	return pThrower->MyCombatCharacterPointer();
+	return NULL;
 }
 
 void CBlackMesaBaseDetonator::SetThrower( CBaseCombatCharacter *pThrower )

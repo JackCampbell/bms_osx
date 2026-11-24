@@ -259,6 +259,7 @@ void CGrenade_BaseMortar::Init( const Vector &vecVelocity, const Vector &vecAngV
 		ep.m_pSoundName = params.soundname;
 		ep.m_flVolume = params.volume;
 		ep.m_SoundLevel = params.soundlevel;
+		ep.m_nFlags = 0;
 		ep.m_nPitch = params.pitch;
 		ep.m_pOrigin = &GetAbsOrigin();
 

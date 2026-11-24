@@ -76,6 +76,7 @@ public:
 
 	void			InputTripmineActivate( inputdata_t &inputdata );
 	void			InputDetonate( inputdata_t &inputdata );
+	void			TraceBeam( trace_t &tr, ITraceFilter *pFilter, float flDist );
 
 private:
 	inline void CreateBeam( const Vector &vecEnd )
@@ -85,11 +86,8 @@ private:
 		if ( g_pGameRules->IsMultiplayer() )
 		{
 			CBaseEntity *pThrower = GetThrower();
-			if ( pThrower )
-			{
-				iTeam = pThrower->GetTeamNumber();
-				iOwner = pThrower->entindex();
-			}
+			iTeam = pThrower ? pThrower->GetTeamNumber() : 0;
+			iOwner = pThrower ? pThrower->entindex() : 0;
 		}
 
 		m_hBeam = CEnvBeamTeam::BeamCreate( iTeam, iOwner, TRIPMINE_BEAM, 0.75f );
@@ -110,11 +108,8 @@ private:
 		if ( g_pGameRules->IsMultiplayer() )
 		{
 			CBaseEntity *pThrower = GetThrower();
-			if ( pThrower )
-			{
-				iTeam = pThrower->GetTeamNumber();
-				iOwner = pThrower->entindex();
-			}
+			iTeam = pThrower ? pThrower->GetTeamNumber() : 0;
+			iOwner = pThrower ? pThrower->entindex() : 0;
 		}
 
 		m_hLight = CSpriteTeam::SpriteCreate( iTeam, iOwner, TRIPMINE_GLOW, vec3_origin, false );
@@ -133,7 +128,10 @@ private:
 		if ( ( m_hAttachedTo->GetAbsOrigin() - m_vAttachedOrigin ).LengthSqr() >= 4.0f )
 			return true;
 
-		return ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f;
+		if ( ( m_hAttachedTo->GetAbsAngles() - m_qAttachedAngles ).LengthSqr() >= 4.0f )
+			return true;
+
+		return false;
 	}
 
 	Vector					m_vAttachedOrigin;
@@ -195,7 +193,10 @@ bool CTraceFilterTripMineTick::ShouldHitEntity( IHandleEntity *pHandleEntity, in
 			if ( pEntity->IsPlayer() )
 			{
 				if ( m_pThrower && m_pThrower->GetTeamNumber() == pEntity->GetTeamNumber() )
-					return m_pThrower->entindex() == pEntity->entindex();
+				{
+					if ( m_pThrower->entindex() != pEntity->entindex() )
+						return false;
+				}
 				return true;
 			}
 		}
@@ -239,23 +240,8 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
 
 	CTraceFilterTripMineTick filter( this, COLLISION_GROUP_NONE, GetThrower() );
 
-	Vector vecOrigin, vecForward, vecRight, vecUp;
-	matrix3x4_t matAttachment;
-	int iAttachment = LookupAttachment( "beam" );
-	if ( iAttachment >= 0 && GetAttachment( iAttachment, matAttachment ) )
-	{
-		MatrixGetColumn( matAttachment, 3, vecOrigin );
-		MatrixVectors( matAttachment, &vecForward, &vecRight, &vecUp );
-	}
-	else
-	{
-		Msg( "Warning: Missing beam attachment on grenade_tripmine. Removing!!!!\n" );
-		vecOrigin = GetAbsOrigin();
-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
-	}
-
 	trace_t tr;
-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
+	TraceBeam( tr, &filter, MAX_TRACE_LENGTH );
 
 	if ( tr.DidHitNonWorldEntity() )
 	{
@@ -278,18 +264,11 @@ void CGrenade_Tripmine::TripmineActiveThink( void )
 	}
 }
 
-void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+#ifndef _MSC_VER
+inline
+#endif
+void CGrenade_Tripmine::TraceBeam( trace_t &tr, ITraceFilter *pFilter, float flDist )
 {
-	if ( !pThrower || !pThrower->IsPlayer() )
-	{
-		ChangeTeam( 0 );
-		return;
-	}
-
-	m_bPlacedByLevelDesigner = false;
-
-	CTraceFilterSkipTwoEntities filter( this, GetThrower(), COLLISION_GROUP_NONE );
-
 	Vector vecOrigin, vecForward, vecRight, vecUp;
 	matrix3x4_t matAttachment;
 	int iAttachment = LookupAttachment( "beam" );
@@ -305,8 +284,23 @@ void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVel
 		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
 	}
 
+	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * flDist, MASK_SOLID, pFilter, &tr );
+}
+
+void CGrenade_Tripmine::Init( const Vector &vecVelocity, const Vector &vecAngVelocity, CBaseCombatCharacter *pThrower )
+{
+	if ( !pThrower || !pThrower->IsPlayer() )
+	{
+		ChangeTeam( 0 );
+		return;
+	}
+
+	m_bPlacedByLevelDesigner = false;
+
+	CTraceFilterSkipTwoEntities filter( this, GetThrower(), COLLISION_GROUP_NONE );
+
 	trace_t tr;
-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * -8, MASK_SOLID, &filter, &tr );
+	TraceBeam( tr, &filter, -8.0f );
 
 	if ( !tr.DidHit() )
 	{
@@ -349,23 +343,8 @@ void CGrenade_Tripmine::InputTripmineActivate( inputdata_t &inputdata )
 
 	CTraceFilterSimple filter( this, COLLISION_GROUP_NONE );
 
-	Vector vecOrigin, vecForward, vecRight, vecUp;
-	matrix3x4_t matAttachment;
-	int iAttachment = LookupAttachment( "beam" );
-	if ( iAttachment >= 0 && GetAttachment( iAttachment, matAttachment ) )
-	{
-		MatrixGetColumn( matAttachment, 3, vecOrigin );
-		MatrixVectors( matAttachment, &vecForward, &vecRight, &vecUp );
-	}
-	else
-	{
-		Msg( "Warning: Missing beam attachment on grenade_tripmine. Removing!!!!\n" );
-		vecOrigin = GetAbsOrigin();
-		AngleVectors( GetAbsAngles(), &vecForward, &vecRight, &vecUp );
-	}
-
 	trace_t tr;
-	UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * MAX_TRACE_LENGTH, MASK_SOLID, &filter, &tr );
+	TraceBeam( tr, &filter, MAX_TRACE_LENGTH );
 
 	m_flOriginalBeamLengthSqr = ( tr.endpos - tr.startpos ).LengthSqr();
 	if ( m_flOriginalBeamLengthSqr < 1.0f )
@@ -434,8 +413,7 @@ void CGrenade_Tripmine::Activate( void )
 		m_flDamageRadius = sk_detenator_tripmine_npc_dmg_radius.GetFloat();
 		m_nDamageType = DMG_BLAST;
 
-		variant_t emptyVariant;
-		g_EventQueue.AddEvent( this, "TripmineActivate", emptyVariant, 1.0f, this, this );
+		g_EventQueue.AddEvent( this, "TripmineActivate", variant_t(), 1.0f, this, this );
 	}
 
 	BaseClass::Activate();

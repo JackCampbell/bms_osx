@@ -65,12 +65,31 @@ public:
 
 		BaseClass::Spawn();
 
-		g_EventQueue.AddEvent( this, "attachscreen", Max( gpGlobals->frametime, 1.0f ), this, this );
+		g_EventQueue.AddEvent( this, "attachscreen", max( gpGlobals->frametime, 1.0f ), this, this );
 	}
 
 	virtual void UpdateOnRemove()
 	{
 		BaseClass::UpdateOnRemove();
+	}
+
+	float GetSpeedForLevel( int nLevel )
+	{
+		switch ( nLevel )
+		{
+		case 5:
+			if ( !m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
+				return -m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
+			break;
+		case 2:
+			return m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
+		case 3:
+			return m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
+		case 4:
+			return m_pFuncTrain.Get()->GetMaxSpeed();
+		}
+
+		return 0.0f;
 	}
 
 	virtual void FireGameEvent( IGameEvent *event )
@@ -82,31 +101,8 @@ public:
 		{
 			if ( entindex() == event->GetInt( "entindex", -1 ) )
 			{
-				float flSpeed;
-				switch ( event->GetInt( "level", 1 ) )
-				{
-				case 2:
-					flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
-					break;
-				case 3:
-					flSpeed = m_pFuncTrain.Get()->GetMaxSpeed() * 0.66;
-					break;
-				case 4:
-					flSpeed = m_pFuncTrain.Get()->GetMaxSpeed();
-					break;
-				case 5:
-					if ( m_pFuncTrain.Get()->HasSpawnFlags( SF_TRACKTRAIN_FORWARDONLY ) )
-						flSpeed = 0.0f;
-					else
-						flSpeed = -m_pFuncTrain.Get()->GetMaxSpeed() * 0.33;
-					break;
-				default:
-					flSpeed = 0.0f;
-					break;
-				}
-
 				variant_t value;
-				value.SetFloat( flSpeed / m_pFuncTrain.Get()->GetMaxSpeed() );
+				value.SetFloat( GetSpeedForLevel( event->GetInt( "level", 1 ) ) / m_pFuncTrain.Get()->GetMaxSpeed() );
 
 				if ( m_pFuncTrain.Get()->GetTrainVelocityType() == TrainVelocity_LinearBlend )
 				{
@@ -133,7 +129,10 @@ public:
 			Vector vecLight;
 			m_hTrainProp->GetAttachment( m_hTrainProp->LookupAttachment( "light" ), vecLight );
 
-			return ( vecLight - pPlayer->GetAbsOrigin() ).Length() < 56.0f;
+			if ( ( vecLight - pPlayer->GetAbsOrigin() ).Length() >= 56.0f )
+				return false;
+
+			return true;
 		}
 
 		return false;
@@ -141,15 +140,17 @@ public:
 
 	void InputAttachScreenToPropTrain( inputdata_t &inputdata )
 	{
-		m_hTrainProp = dynamic_cast< CBaseAnimating * >( gEntList.FindEntityByName( NULL, STRING( m_strPropName ), this ) );
-		m_pFuncTrain = dynamic_cast< CBMS_FuncTrackTrain * >( gEntList.FindEntityByName( NULL, STRING( m_strFuncTrain ), this ) );
+		CBaseEntity *pPropEnt = gEntList.FindEntityByName( NULL, STRING( m_strPropName ), this );
+		m_hTrainProp = dynamic_cast< CBaseAnimating * >( pPropEnt );
+		CBaseEntity *pTrainEnt = gEntList.FindEntityByName( NULL, STRING( m_strFuncTrain ), this );
+		m_pFuncTrain = dynamic_cast< CBMS_FuncTrackTrain * >( pTrainEnt );
 
 		if ( !m_hTrainProp || !m_pFuncTrain.Get() )
 			return;
 
 		int nLLAttachmentIndex = m_hTrainProp->LookupAttachment( "vgui_ll" );
 		int nURAttachmentIndex = m_hTrainProp->LookupAttachment( "vgui_ur" );
-		if ( nURAttachmentIndex <= 0 || nLLAttachmentIndex <= 0 )
+		if ( nLLAttachmentIndex <= 0 || nURAttachmentIndex <= 0 )
 		{
 			Warning( "WARNING:: Could not create tram screen as %s does not have proper attachments\n", STRING( m_hTrainProp->GetModelName() ) );
 			return;

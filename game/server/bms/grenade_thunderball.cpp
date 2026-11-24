@@ -127,25 +127,26 @@ void CGrenade_Thunderball::Discharge( void )
 		{
 			CBaseEntity *pEnemy = pOwner->GetEnemy();
 			vecDir = ( pEnemy->GetAbsOrigin() + pEnemy->GetViewOffset() ) - GetAbsOrigin();
-			float flDist = VectorNormalize( vecDir );
+			float flDist = vecDir.NormalizeInPlace();
 			if ( flDist <= flRadius )
 			{
 				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
-				if ( tr.m_pEnt == pEnemy )
-					bFoundTarget = true;
+				bFoundTarget = ( tr.m_pEnt == pEnemy );
 			}
 		}
 
-		if ( !bFoundTarget && UTIL_GetLocalPlayer() )
+		if ( !bFoundTarget )
 		{
-			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-			vecDir = ( pPlayer->GetAbsOrigin() + pPlayer->GetViewOffset() ) - GetAbsOrigin();
-			float flDist = VectorNormalize( vecDir );
-			if ( flDist <= flRadius )
+			if ( UTIL_GetLocalPlayer() )
 			{
-				UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
-				if ( tr.m_pEnt == pPlayer )
-					bFoundTarget = true;
+				CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+				vecDir = ( pPlayer->GetAbsOrigin() + pPlayer->GetViewOffset() ) - GetAbsOrigin();
+				float flDist = vecDir.NormalizeInPlace();
+				if ( flDist <= flRadius )
+				{
+					UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+					bFoundTarget = ( tr.m_pEnt == pPlayer );
+				}
 			}
 		}
 	}
@@ -153,7 +154,7 @@ void CGrenade_Thunderball::Discharge( void )
 	if ( !bFoundTarget )
 	{
 		RandomVectorInUnitSphere( &vecDir );
-		VectorNormalize( vecDir );
+		vecDir.NormalizeInPlace();
 		UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() + vecDir * flRadius, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
 	}
 
@@ -175,7 +176,8 @@ void CGrenade_Thunderball::Discharge( void )
 	DispatchParticleEffect( "gloun_zap", tr.endpos, GetAbsAngles(), this );
 	EmitSound( "weapon_tau.UnderCharge" );
 
-	if ( tr.m_pEnt )
+	CBaseEntity *pEnt = tr.m_pEnt;
+	if ( pEnt )
 	{
 		float flDamage = sk_thunderball_lighting_damage.GetFloat();
 
@@ -184,13 +186,12 @@ void CGrenade_Thunderball::Discharge( void )
 		info.SetDamagePosition( tr.endpos );
 		info.SetDamageForce( vecDir * sqrt( flDamage ) );
 
-		IPhysicsObject *pPhysics = tr.m_pEnt->VPhysicsGetObject();
-		if ( pPhysics )
+		if ( pEnt->VPhysicsGetObject() )
 		{
-			pPhysics->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
+			pEnt->VPhysicsGetObject()->ApplyForceCenter( info.GetDamageForce() * ( flDamage * 12000.0f ) );
 		}
 
-		tr.m_pEnt->DispatchTraceAttack( info, vecDir, &tr );
+		pEnt->DispatchTraceAttack( info, vecDir, &tr );
 		ApplyMultiDamage();
 	}
 }
@@ -198,8 +199,7 @@ void CGrenade_Thunderball::Discharge( void )
 void CGrenade_Thunderball::ThunderStormThink( void )
 {
 	float flCurTime = gpGlobals->curtime;
-	float flFullyDischargeTime = m_flFullyDischargeTime;
-	float flCreationTime = m_flCreationTime;
+	float flFrac = ( m_flFullyDischargeTime - flCurTime ) / ( m_flFullyDischargeTime - m_flCreationTime );
 
 	Vector vecDelta = m_vecTargetPosition - GetAbsOrigin();
 	SetAbsVelocity( vecDelta * sk_thunderball_delta_speed_multiplier.GetFloat() );
@@ -208,7 +208,7 @@ void CGrenade_Thunderball::ThunderStormThink( void )
 	{
 		Discharge();
 
-		float flInterval = ( ( flFullyDischargeTime - flCurTime ) / ( flFullyDischargeTime - flCreationTime ) ) * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
+		float flInterval = flFrac * ( m_flFullyDischargeTime - m_flCreationTime ) / sk_thunderball_discharge_intervals.GetFloat();
 		m_flNextDischargeTime = flCurTime + MAX( flInterval, 0.0625f );
 	}
 
@@ -267,19 +267,20 @@ void CGrenade_Thunderball::Init( const Vector &vecVelocity, const Vector &vecAng
 
 	float flCurTime = gpGlobals->curtime;
 	m_flCreationTime = flCurTime;
-	m_flFullyDischargeTime = flCurTime + sk_thunderball_fully_discharge_time.GetFloat();
+	m_flFullyDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat();
 	m_flNextDischargeTime = m_flCreationTime + sk_thunderball_fully_discharge_time.GetFloat() / sk_thunderball_discharge_intervals.GetFloat();
-	const Vector &vecOrigin = GetAbsOrigin();
-	m_vecCreationPosition = vecOrigin;
+	m_vecCreationPosition = GetAbsOrigin();
 
-	Vector vecEnd = vecOrigin + vecVelocity.Normalized() * 65536.0f;
+	Vector vecEnd = m_vecCreationPosition + vecVelocity.Normalized() * 65536.0f;
 
 	trace_t tr;
-	UTIL_TraceHull( vecOrigin, vecEnd, Vector( -flRadius ) * 1.125f, Vector( flRadius ) * 1.125f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+#ifdef _MSC_VER
+	UTIL_TraceHull( m_vecCreationPosition, vecEnd, Vector( flRadius * -1.125f ), Vector( flRadius * 1.125f ), MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+#else
+	UTIL_TraceHull( m_vecCreationPosition, vecEnd, Vector( -flRadius ) * 1.125f, Vector( flRadius ) * 1.125f, MASK_SOLID | MASK_WATER, this, COLLISION_GROUP_PROJECTILE, &tr );
+#endif
 
-	Vector vecDir = tr.endpos - m_vecCreationPosition;
-	VectorNormalize( vecDir );
-	m_vecTargetPosition = tr.endpos - vecDir * 1.125f * flRadius;
+	m_vecTargetPosition = tr.endpos - ( tr.endpos - m_vecCreationPosition ).Normalized() * flRadius * 1.125f;
 
 	SetNextThink( flCurTime + 0.0625f );
 }

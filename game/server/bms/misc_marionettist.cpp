@@ -134,10 +134,11 @@ float CMiscMarionettist::GetInterpolatedOuterPullSpeed( float flTime ) const
 void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTime, float *pflValue ) const
 {
 	char szToken[1024];
+	float flTime = 0.0f;
+	float flValue = 0.0f;
 
 	pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
 
-	float flTime = 0.0f;
 	if ( !V_stricmp( "Time", szToken ) )
 	{
 		pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
@@ -148,7 +149,6 @@ void CMiscMarionettist::ParseTimeValuePair( const char *pszString, float *pflTim
 
 	pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
 
-	float flValue = 0.0f;
 	if ( !V_stricmp( "Value", szToken ) )
 	{
 		pszString = engine->ParseFile( pszString, szToken, sizeof( szToken ) );
@@ -271,6 +271,19 @@ void CMiscMarionettist::Spawn( void )
 {
 	BaseClass::Spawn();
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < MARIONETTIST_MAX_DESTINATIONS; i++ )
+	{
+		if ( m_iszDestinationsNames[i] == NULL_STRING )
+			continue;
+
+		CBaseEntity *pDestination = NULL;
+		while ( ( pDestination = gEntList.FindEntityByName( pDestination, STRING( m_iszDestinationsNames[i] ) ) ) != NULL )
+		{
+			m_destinationsList.AddToTail( pDestination );
+		}
+	}
+#else
 	for ( string_t *pName = m_iszDestinationsNames; pName != &m_iszDestinationsNames[MARIONETTIST_MAX_DESTINATIONS]; pName++ )
 	{
 		if ( *pName == NULL_STRING )
@@ -283,6 +296,7 @@ void CMiscMarionettist::Spawn( void )
 			pLast = pDestination;
 		}
 	}
+#endif
 
 	m_flInnerDestinationRadiusNext = m_flInnerDestinationRadiusPrevious;
 	m_flInnerPullSpeedNext = m_flInnerPullSpeedPrevious;
@@ -320,19 +334,20 @@ void CMiscMarionettist::MarionettistThink( void )
 
 	for ( int i = nCount - 1; i >= 0; i-- )
 	{
-		CBaseEntity *pPuppet = m_dataPayloadPerPuppet.Key( i );
-		if ( !pPuppet )
+		EHANDLE hPuppet = m_dataPayloadPerPuppet.Key( i );
+		if ( !hPuppet )
 		{
 			m_dataPayloadPerPuppet.RemoveAt( i );
 			continue;
 		}
 
+		CBaseEntity *pPuppet = hPuppet;
 		MarionettistPuppetData &data = m_dataPayloadPerPuppet[i];
 		CBaseEntity *pDestination = m_destinationsList[data.destinationIndex];
 
 		Vector vecPuppet = pPuppet->GetAbsOrigin();
-		const Vector &vecDestination = pDestination->GetAbsOrigin();
-		float flDist = ( vecPuppet - vecDestination ).Length();
+		Vector vecDestination = pDestination->GetAbsOrigin();
+		float flDist = vecPuppet.DistTo( vecDestination );
 		if ( flDist < flInnerRadius )
 		{
 			data.destinationIndex++;
@@ -345,7 +360,7 @@ void CMiscMarionettist::MarionettistThink( void )
 					IPhysicsObject *pPhysics = pPuppet->VPhysicsGetObject();
 					if ( pPhysics )
 					{
-						pPhysics->SetPosition( vecPuppet, pPuppet->GetAbsAngles(), true );
+						pPhysics->SetPosition( pPuppet->GetAbsOrigin(), pPuppet->GetAbsAngles(), true );
 						pPhysics->Wake();
 					}
 				}
