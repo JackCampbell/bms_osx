@@ -110,7 +110,11 @@ void CBlackMesaNavMesh::Update( void )
 			if ( area->GetCombatIntensity() > 0.01f )
 			{
 				float intensity = static_cast< CBlackMesaNavArea * >( area )->CBlackMesaNavArea::GetCombatIntensity();
+#ifdef _MSC_VER
+				area->CNavArea::DrawFilled( 255 * intensity, 0, 0, 255, NDEBUG_PERSIST_TILL_NEXT_SERVER, true, 5.0f );
+#else
 				area->DrawFilled( 255 * intensity, 0, 0, 255, NDEBUG_PERSIST_TILL_NEXT_SERVER, true, 5.0f );
+#endif
 			}
 		}
 	}
@@ -120,29 +124,29 @@ void CBlackMesaNavMesh::Update( void )
 		if ( FindActiveNavArea() && nav_edit.GetBool() )
 		{
 			m_attributeArea = static_cast< CBlackMesaNavArea * >( GetSelectedArea() );
-
-			if ( GetSelectedArea() && nav_show_attribute_flags.GetInt() == 1 )
-			{
-				Vector nw = m_attributeArea->GetCorner( NORTH_WEST );
-				Vector ne = m_attributeArea->GetCorner( NORTH_EAST );
-				Vector sw = m_attributeArea->GetCorner( SOUTH_WEST );
-				Vector se = m_attributeArea->GetCorner( SOUTH_EAST );
-
-				char text[ 80 ];
-				V_snprintf( text, sizeof( text ), "ID(%d)", m_attributeArea->GetID() );
-				NDebugOverlay::Text( nw, text, false, NDEBUG_PERSIST_TILL_NEXT_SERVER );
-
-				NDebugOverlay::Line( nw, ne, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
-				NDebugOverlay::Line( nw, sw, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
-				NDebugOverlay::Line( sw, se, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
-				NDebugOverlay::Line( se, ne, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
-
-				m_attributeArea->DrawAttributeFlags();
-			}
 		}
 		else
 		{
 			m_attributeArea = NULL;
+		}
+
+		if ( m_attributeArea && nav_show_attribute_flags.GetInt() == 1 )
+		{
+			Vector nw = m_attributeArea->GetCorner( NORTH_WEST );
+			Vector ne = m_attributeArea->GetCorner( NORTH_EAST );
+			Vector sw = m_attributeArea->GetCorner( SOUTH_WEST );
+			Vector se = m_attributeArea->GetCorner( SOUTH_EAST );
+
+			char text[ 80 ];
+			V_snprintf( text, sizeof( text ), "ID(%d)", m_attributeArea->GetID() );
+			NDebugOverlay::Text( nw, text, false, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+
+			NDebugOverlay::Line( nw, ne, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+			NDebugOverlay::Line( nw, sw, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+			NDebugOverlay::Line( sw, se, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+			NDebugOverlay::Line( se, ne, 255, 255, 255, true, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+
+			m_attributeArea->DrawAttributeFlags();
 		}
 
 		++CBlackMesaNavArea::m_nNextGameVistedIndex;
@@ -202,8 +206,7 @@ void CBlackMesaNavMesh::CommandNavFloodSelect( const CCommand &args )
 			}
 			else if ( FStrEq( "radius", pszArg ) && i + 1 < args.ArgC() )
 			{
-				maxRange = atof( args[i + 1] );
-				++i;
+				maxRange = atof( args[++i] );
 			}
 		}
 

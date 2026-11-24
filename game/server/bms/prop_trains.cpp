@@ -130,6 +130,11 @@ public:
 
 		NewUpdateOnlyColors();
 
+		if ( m_hTrain && !m_hTrain->m_pDriver )
+		{
+			return;
+		}
+
 		if ( !m_hTrain )
 		{
 			m_hTrain = dynamic_cast< CFuncTrackTrain * >( GetParent() );
@@ -141,30 +146,16 @@ public:
 
 			TrainRestored();
 		}
-		else if ( !m_hTrain->m_pDriver )
-		{
-			return;
-		}
 
-		if ( m_iNotificationLightAttachment >= 0 )
-		{
-			if ( !m_hNotificationLight )
-			{
-				CreateNotificationLight();
-			}
-
-			if ( m_hNotificationLight )
-			{
-				UpdateNotificationLight();
-			}
-			else
-			{
-				m_iNotificationLightAttachment = -1;
-			}
-		}
+		UpdateNotificationLight();
 
 		NotifyPositionChanged( GetParent() );
 
+		UpdateEmergencyStop();
+	}
+
+	void UpdateEmergencyStop()
+	{
 		if ( bm_sv_train_stop_owner_falloff.GetBool() && !g_pGameRules->IsMultiplayer() )
 		{
 			if ( !m_hTrain->m_pDriver )
@@ -181,23 +172,22 @@ public:
 
 			m_bEmergencyStopActive = false;
 
-			if ( m_hTrain->m_pDriver->GetGroundEntity() == m_hTrain )
+			CBaseEntity *pDriver = m_hTrain->m_pDriver;
+			if ( pDriver->GetGroundEntity() == m_hTrain )
 				return;
 
 			if ( m_hTrain->m_pDriver->GetGroundEntity() == this )
 				return;
 
-			const Vector &vecDriver = m_hTrain->m_pDriver->GetAbsOrigin();
-			if ( ( vecDriver - GetAbsOrigin() ).LengthSqr() <= 128.0f * 128.0f )
+			const Vector &vecDriverPos = m_hTrain->m_pDriver->GetAbsOrigin();
+			if ( vecDriverPos.DistToSqr( GetAbsOrigin() ) <= 128.0f * 128.0f )
 				return;
 
 			if ( m_hTrain->GetTrainVelocityType() == TrainVelocity_LinearBlend )
 			{
 				DispatchParticleEffect( "TramSparks", PATTACH_ABSORIGIN, this );
 				m_hTrain->EmitSound( "OarTram.EmergencyStop" );
-
-				variant_t emptyVariant;
-				m_hTrain->AcceptInput( "SetEmergencyStop", this, this, emptyVariant, 0 );
+				m_hTrain->AcceptInput( "SetEmergencyStop", this, this, variant_t(), 0 );
 			}
 			else
 			{
@@ -265,19 +255,54 @@ public:
 		NewUpdateOnlyColors();
 	}
 
-	FORCEINLINE void UpdateNotificationLight()
+#ifdef _MSC_VER
+	void UpdateNotificationLightScale( const Vector &vecPos )
+#else
+	FORCEINLINE void UpdateNotificationLightScale( const Vector &vecPos )
+#endif
 	{
-		if ( m_hTrain->m_pDriver )
+		Vector vecLight;
+		QAngle angLight;
+		GetAttachment( m_iNotificationLightAttachment, vecLight, angLight );
+
+		float flScale = RemapValClamped( ( vecPos - vecLight ).LengthSqr(), 0.0f, 256.0f * 256.0f, 0.05f, 0.2f );
+		m_hNotificationLight->SetScale( flScale );
+	}
+
+#ifdef _MSC_VER
+	void UpdateNotificationLight()
+#else
+	FORCEINLINE void UpdateNotificationLight()
+#endif
+	{
+		if ( m_iNotificationLightAttachment < 0 )
+			return;
+
+		if ( !m_hNotificationLight )
+		{
+			CreateNotificationLight();
+			if ( !m_hNotificationLight )
+			{
+				m_iNotificationLightAttachment = -1;
+				return;
+			}
+		}
+
+		if ( !m_hTrain->m_pDriver )
+		{
+			if ( !g_pGameRules->IsMultiplayer() )
+			{
+				CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+				if ( pPlayer )
+				{
+					UpdateNotificationLightScale( pPlayer->GetAbsOrigin() );
+				}
+			}
+		}
+		else
 		{
 			CBaseEntity *pDriver = m_hTrain->m_pDriver;
-			const Vector &vecDriver = pDriver->GetAbsOrigin();
-
-			Vector vecLight;
-			QAngle angLight;
-			GetAttachment( m_iNotificationLightAttachment, vecLight, angLight );
-
-			float flScale = clamp( ( vecDriver - vecLight ).LengthSqr() / ( 256.0f * 256.0f ), 0.0f, 1.0f );
-			m_hNotificationLight->SetScale( flScale * 0.15f + 0.05f );
+			UpdateNotificationLightScale( pDriver->GetAbsOrigin() );
 
 			static Color colorRed( 255, 32, 0, 255 );
 			static Color colorGreen( 16, 255, 16, 255 );
@@ -312,27 +337,11 @@ public:
 #endif
 			}
 		}
-		else if ( !g_pGameRules->IsMultiplayer() )
-		{
-			CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-			if ( pPlayer )
-			{
-				const Vector &vecPlayer = pPlayer->GetAbsOrigin();
-
-				Vector vecLight;
-				QAngle angLight;
-				GetAttachment( m_iNotificationLightAttachment, vecLight, angLight );
-
-				float flScale = clamp( ( vecPlayer - vecLight ).LengthSqr() / ( 256.0f * 256.0f ), 0.0f, 1.0f );
-				m_hNotificationLight->SetScale( flScale * 0.15f + 0.05f );
-			}
-		}
 	}
 
 	void InputClearParent( inputdata_t &inputdata )
 	{
-		CBaseEntity *pParent = GetParent();
-		if ( pParent && pParent == m_hTrain )
+		if ( GetParent() && m_hTrain == GetParent() )
 		{
 			CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( CreateEntityByName( "prop_physics" ) );
 			if ( pProp )
@@ -405,11 +414,15 @@ public:
 		inputdata_t inputdata;
 		InputRestoreScreen( inputdata );
 
+#ifdef _MSC_VER
+		BaseClass::TrainRestored();
+#else
 		m_hTrain->KeyValue( "velocitytype", "1" );
 		m_hTrain->KeyValue( "ManualAccelSpeed", "200" );
 		m_hTrain->KeyValue( "ManualDecelSpeed", "200" );
 		m_hTrain->KeyValue( "MoveSound", "OarTram.Move" );
 		m_hTrain->KeyValue( "StopSound", "OarTram.Stop" );
+#endif
 	}
 
 	void InputKillScreen( inputdata_t &inputdata )

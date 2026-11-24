@@ -98,8 +98,8 @@ Vector CBlackMesaNavArea::FindRandomSpot( void ) const
 	}
 	else
 	{
-		spot.x = m_nwCorner.x + margin + RandomFloat( 0.0f, GetSizeX() - 2.0f * margin );
-		spot.y = m_nwCorner.y + margin + RandomFloat( 0.0f, GetSizeY() - 2.0f * margin );
+		spot.x = GetCorner( NORTH_WEST ).x + margin + RandomFloat( 0.0f, GetSizeX() - 2.0f * margin );
+		spot.y = GetCorner( NORTH_WEST ).y + margin + RandomFloat( 0.0f, GetSizeY() - 2.0f * margin );
 		spot.z = GetZ( spot.x, spot.y ) + 10.0f;
 	}
 
@@ -130,7 +130,11 @@ void CBlackMesaNavArea::DrawAttributeFlags( void ) const
 
 	bool bNoDepthTest = ( nav_show_attribute_flags.GetInt() < 3 );
 
+#ifdef _MSC_VER
+	if ( BlackMesaNavMesh()->GetAttributeArea() == this )
+#else
 	if ( this == BlackMesaNavMesh()->GetAttributeArea() )
+#endif
 	{
 		char attrib[ 256 ];
 		attrib[0] = 0;
@@ -153,10 +157,18 @@ void CBlackMesaNavArea::DrawAttributeFlags( void ) const
 		NDebugOverlay::Triangle( nw, se, ne, 200, 0, 200, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 		NDebugOverlay::Triangle( se, nw, sw, 200, 0, 200, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 	}
+#ifdef _MSC_VER
+	else if ( m_nGameAttributeFlags & 0xFFFF )
+	{
+		NDebugOverlay::Triangle( nw, se, ne, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+		NDebugOverlay::Triangle( se, nw, sw, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
+	}
+#else
 	else
 	{
 		DrawOtherAttrQuad( m_nGameAttributeFlags, nw, ne, sw, se, bNoDepthTest );
 	}
+#endif
 
 	NDebugOverlay::Line( nw, ne, 100, 75, 0, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 	NDebugOverlay::Line( nw, sw, 100, 75, 0, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
@@ -164,6 +176,7 @@ void CBlackMesaNavArea::DrawAttributeFlags( void ) const
 	NDebugOverlay::Line( se, ne, 100, 75, 0, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 }
 
+#ifndef _MSC_VER
 static inline void DrawOtherAttrQuad( unsigned int flags, const Vector &nw, const Vector &ne, const Vector &sw, const Vector &se, bool bNoDepthTest )
 {
 	if ( flags & 0xFFFF )
@@ -172,6 +185,7 @@ static inline void DrawOtherAttrQuad( unsigned int flags, const Vector &nw, cons
 		NDebugOverlay::Triangle( se, nw, sw, 50, 50, 75, 50, bNoDepthTest, NDEBUG_PERSIST_TILL_NEXT_SERVER );
 	}
 }
+#endif
 
 
 //--------------------------------------------------------------------------------------------------------
@@ -216,6 +230,11 @@ float CBlackMesaNavArea::GetCombatIntensity( void ) const
 	return actualIntensity;
 }
 
+bool CNavArea::IsInCombat( void ) const
+{
+	return GetCombatIntensity() > 0.01f;
+}
+
 
 //--------------------------------------------------------------------------------------------------------
 // Invoked when combat happens in/near this area
@@ -248,7 +267,11 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( m_maxRange > 0.0f )
 	{
 		Vector d = m_start->GetCenter() - area->GetCenter();
+#ifdef _MSC_VER
+		if ( d.LengthSqr() > m_maxRange * m_maxRange )
+#else
 		if ( d.y*d.y + d.z*d.z + d.x*d.x > m_maxRange * m_maxRange )
+#endif
 			return false;
 	}
 
@@ -256,11 +279,19 @@ bool FloodSelectCollector::operator() ( CNavArea *baseArea )
 	if ( tolerance > 0 )
 	{
 		float ftol = tolerance;
+#ifdef _MSC_VER
+		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - ftol ) )
+			return false;
+
+		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + ftol ) )
+			return false;
+#else
 		if ( (int)area->GetCenter().z > (int)( m_start->GetCenter().z + ftol ) )
 			return false;
 
 		if ( (int)area->GetCenter().z < (int)( m_start->GetCenter().z - ftol ) )
 			return false;
+#endif
 	}
 
 	TheNavMesh->AddToSelectedSet( area );

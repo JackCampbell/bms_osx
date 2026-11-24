@@ -64,11 +64,18 @@ public:
 
 	void InputPlayVoxSound( inputdata_t &inputdata )
 	{
+#ifdef _MSC_VER
+		if ( inputdata.value.FieldType() == FIELD_STRING && inputdata.value.StringID() != NULL_STRING )
+		{
+			EmitSound( STRING( inputdata.value.StringID() ) );
+		}
+#else
 		string_t iszSound = inputdata.value.StringID();
 		if ( inputdata.value.FieldType() == FIELD_STRING && iszSound != NULL_STRING )
 		{
 			EmitSound( STRING( iszSound ) );
 		}
+#endif
 	}
 
 	void InputUnlockSilent( inputdata_t &inputdata )
@@ -83,10 +90,10 @@ public:
 		m_OnLocked.FireOutput( this, this );
 	}
 
-	void InputPress( inputdata_t &inputdata )
-	{
-		Press();
-	}
+#ifndef _MSC_VER
+	inline
+#endif
+	void InputPress( inputdata_t &inputdata );
 
 	void InputUnlock( inputdata_t &inputdata )
 	{
@@ -130,14 +137,13 @@ public:
 		{
 			if ( gpGlobals->curtime > m_flNextPlayerUseSound )
 			{
-				Press();
+				inputdata_t inputdata;
+				InputPress( inputdata );
 			}
 		}
 
 		BaseClass::Use( pActivator, pCaller, useType, value );
 	}
-
-	inline void Press( void );
 
 private:
 	COutputEvent	m_OnLocked;
@@ -189,7 +195,10 @@ END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( prop_retinalscanner, CProp_RetinalScanner );
 
-inline void CProp_RetinalScanner::Press( void )
+#ifndef _MSC_VER
+inline
+#endif
+void CProp_RetinalScanner::InputPress( inputdata_t &inputdata )
 {
 	float flVoxDelay;
 	string_t strVox;

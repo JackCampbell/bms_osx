@@ -63,8 +63,9 @@ void CBlackMesaHeatMap::FrameUpdatePostEntityThink()
 	{
 		for ( int i = 0; i < m_DeathInfo.Count(); i++ )
 		{
-			Vector vecStart = m_DeathInfo[i].vecPos;
-			Vector vecEnd = m_DeathInfo[i].vecPos + Vector( 0, 0, 50.0f );
+			const Vector &vecPos = m_DeathInfo[i].vecPos;
+			Vector vecStart = vecPos;
+			Vector vecEnd = vecPos + Vector( 0, 0, 50.0f );
 			NDebugOverlay::Line( vecStart, vecEnd, 255, 0, 255, false, 1.0f );
 		}
 	}
@@ -111,9 +112,12 @@ void CBlackMesaHeatMap::Serialize( const char *pszFileName )
 
 CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
 {
+	const char *pszFileName = NULL;
 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
 	{
-		s_BlackMesaHeatMap.Unserialize( args.ArgC() < 2 ? NULL : args[1] );
+		if ( args.ArgC() > 1 )
+			pszFileName = args[1];
+		s_BlackMesaHeatMap.Unserialize( pszFileName );
 		return;
 	}
 
@@ -122,9 +126,12 @@ CON_COMMAND( bm_heatmap_unserialize, "Reads heatmap data in." )
 
 CON_COMMAND( bm_heatmap_serialize, "Flushes the heatmap cache to a file." )
 {
+	const char *pszFileName = NULL;
 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
 	{
-		s_BlackMesaHeatMap.Serialize( args.ArgC() < 2 ? NULL : args[1] );
+		if ( args.ArgC() > 1 )
+			pszFileName = args[1];
+		s_BlackMesaHeatMap.Serialize( pszFileName );
 		return;
 	}
 
@@ -141,14 +148,12 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
 		V_sprintf_safe( szSearch, "heatmaps/%s*hm", pszMapName );
 
 		FileFindHandle_t findHandle;
-		const char *pszLatest = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
-		if ( pszLatest )
+		const char *pszLatest = NULL;
+		const char *pszFound = filesystem->FindFirstEx( szSearch, "GAME", &findHandle );
+		while ( pszFound )
 		{
-			const char *pszFound;
-			while ( ( pszFound = filesystem->FindNext( findHandle ) ) != NULL )
-			{
-				pszLatest = pszFound;
-			}
+			pszLatest = pszFound;
+			pszFound = filesystem->FindNext( findHandle );
 		}
 		filesystem->FindClose( findHandle );
 
@@ -166,12 +171,16 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
 	}
 
 	CUtlBuffer buf( 0, 0, 0 );
+#ifdef _MSC_VER
+	if ( filesystem->ReadFile( szFileName, "GAME", buf ) )
+	{
+#else
 	if ( !filesystem->ReadFile( szFileName, "GAME", buf ) )
 	{
 		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
 		return;
 	}
-
+#endif
 	while ( buf.IsValid() )
 	{
 		char szLine[1024];
@@ -191,6 +200,13 @@ void CBlackMesaHeatMap::Unserialize( const char *pszFileName )
 			Warning( "Malformed heatmap data found in %s\n", szFileName );
 		}
 	}
+#ifdef _MSC_VER
+	}
+	else
+	{
+		Warning( "Error occurred while reading %s. No heatmap data loaded.\n", szFileName );
+	}
+#endif
 }
 
 void CBlackMesaHeatMap::LogDeath( IGameEvent *event )
@@ -208,8 +224,18 @@ void CBlackMesaHeatMap::LogDeath( IGameEvent *event )
 
 void CBlackMesaHeatMap::FireGameEvent( IGameEvent *event )
 {
+#ifdef _MSC_VER
+	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() )
+	{
+		if ( event && !Q_strcmp( event->GetName(), "player_death" ) )
+		{
+			LogDeath( event );
+		}
+	}
+#else
 	if ( g_pGameRules->IsMultiplayer() && bm_heatmap_enabled.GetBool() && event && !strcmp( event->GetName(), "player_death" ) )
 	{
 		LogDeath( event );
 	}
+#endif
 }

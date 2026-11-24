@@ -346,17 +346,10 @@ void CNihiAnimeBeam::Spawn( void )
 
 	if ( m_pTarget )
 	{
-#ifdef _MSC_VER
 		Vector vecTarget = m_pTarget->GetAbsOrigin();
-		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
+		Vector vecDir = GetAbsOrigin() - vecTarget;
 		QAngle angles;
-#else
-		QAngle angles;
-		Vector vecTarget = m_pTarget->GetAbsOrigin();
-		Vector vecDir = ( GetAbsOrigin() - vecTarget ).Normalized();
-#endif
-
-		VectorAngles( vecDir, Vector( 0, 0, 1 ), angles );
+		VectorAngles( vecDir.Normalized(), Vector( 0, 0, 1 ), angles );
 		SetAbsAngles( angles );
 	}
 
@@ -451,8 +444,8 @@ void CNihiAnimeBeam::Spawn( void )
 		m_LightStart.m_fIntensity = 99999.0f;
 		m_LightStart.m_bEnabled = true;
 		m_LightCharge.m_fIntensity = 9999999.0f;
-		m_LightCharge.m_bEnabled = true;
 		m_LightDamage.m_fIntensity = 9999999.0f;
+		m_LightCharge.m_bEnabled = true;
 		m_LightStart.Change( m_pLight, &m_LightStart, 1.0f );
 
 		m_GodRaysStart.SetUpFromLight( m_pLight );

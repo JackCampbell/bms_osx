@@ -171,10 +171,8 @@ void CXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		const Vector &vecOrigin = GetAbsOrigin();
-		float z = vecOrigin.z;
-		z += 100;
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
+		Vector vecOrigin = GetAbsOrigin();
+		pEntity->SetAbsOrigin( vecOrigin + Vector( 0, 0, 100 ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -194,10 +192,8 @@ void CDynamicXenGruntPod::Event_Killed( const CTakeDamageInfo &info )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		const Vector &vecOrigin = GetAbsOrigin();
-		float z = vecOrigin.z;
-		z += 100;
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
+		Vector vecOrigin = GetAbsOrigin();
+		pEntity->SetAbsOrigin( vecOrigin + Vector( 0, 0, 100 ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -212,10 +208,8 @@ void CXenGruntPod::InputBreakNSpawn( inputdata_t &inputdata )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		const Vector &vecOrigin = GetAbsOrigin();
-		float z = vecOrigin.z;
-		z += 100;
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
+		Vector vecOrigin = GetAbsOrigin();
+		pEntity->SetAbsOrigin( vecOrigin + Vector( 0, 0, 100 ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -228,10 +222,8 @@ void CDynamicXenGruntPod::InputBreakNSpawn( inputdata_t &inputdata )
 	CBaseEntity *pEntity = CreateEntityByName( STRING( m_szSpawnEntityName ) );
 	if ( pEntity )
 	{
-		const Vector &vecOrigin = GetAbsOrigin();
-		float z = vecOrigin.z;
-		z += 100;
-		pEntity->SetAbsOrigin( Vector( vecOrigin.x, vecOrigin.y, z ) );
+		Vector vecOrigin = GetAbsOrigin();
+		pEntity->SetAbsOrigin( vecOrigin + Vector( 0, 0, 100 ) );
 		DispatchSpawn( pEntity );
 	}
 
@@ -311,14 +303,14 @@ void CXenGruntPod::InputSetPodLightColor( inputdata_t &inputdata )
 {
 	color32 clr = inputdata.value.Color32();
 	clr.a = 255;
-	m_PodLightColor32 = clr;
+	m_PodLightColor32.Set( clr );
 }
 
 void CDynamicXenGruntPod::InputSetPodLightColor( inputdata_t &inputdata )
 {
 	color32 clr = inputdata.value.Color32();
 	clr.a = 255;
-	m_PodLightColor32 = clr;
+	m_PodLightColor32.Set( clr );
 }
 
 void CXenGruntPod::InputForceInvisOFF( inputdata_t &inputdata )
@@ -437,27 +429,32 @@ CXenGruntPod::CXenGruntPod()
 
 void CXenGruntPod::UpdateEntityCollisionsWith( const char *pszEntityName, bool bEnable )
 {
+	IPhysicsObject *pMyPhys = VPhysicsGetObject();
 	CBaseEntity *pEntity = NULL;
-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, pszEntityName ) ) != NULL )
+	for ( ;; )
 	{
-		if ( pEntity->VPhysicsGetObject() && VPhysicsGetObject() )
+		pEntity = gEntList.FindEntityByName( pEntity, pszEntityName );
+		if ( !pEntity )
+			break;
+
+		IPhysicsObject *pOtherPhys = pEntity->VPhysicsGetObject();
+		if ( pMyPhys && pOtherPhys )
 		{
 			if ( bEnable )
 			{
-				PhysEnableEntityCollisions( VPhysicsGetObject(), pEntity->VPhysicsGetObject() );
+				PhysEnableEntityCollisions( pMyPhys, pOtherPhys );
 			}
 			else
 			{
-				PhysDisableEntityCollisions( VPhysicsGetObject(), pEntity->VPhysicsGetObject() );
+				PhysDisableEntityCollisions( pMyPhys, pOtherPhys );
 			}
 		}
 	}
 
-	string_t *pBegin = m_IgnoreCollisionWithTargetEntityNamesList.begin();
-	string_t *pEnd = m_IgnoreCollisionWithTargetEntityNamesList.end();
-	string_t *pFound = std::find_if( pBegin, pEnd, [pszEntityName]( const string_t &iszName ) { return !V_stricmp( STRING( iszName ), pszEntityName ); } );
-
-	int nIndex = ( pFound != pEnd ) ? pFound - pBegin : -1;
+	int nIndex = m_IgnoreCollisionWithTargetEntityNamesList.FindPredicate( [pszEntityName]( const string_t &iszName )
+	{
+		return !V_stricmp( STRING( iszName ), pszEntityName );
+	} );
 	if ( bEnable )
 	{
 		if ( nIndex == -1 )

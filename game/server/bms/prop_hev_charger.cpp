@@ -102,9 +102,10 @@ public:
 	{
 		if ( PassesTriggerFilters( pOther ) )
 		{
-			if ( GetOwnerEntity() )
+			CBaseEntity *pOwner = GetOwnerEntity();
+			if ( pOwner )
 			{
-				GetOwnerEntity()->StartTouch( pOther );
+				pOwner->StartTouch( pOther );
 			}
 		}
 	}
@@ -113,9 +114,10 @@ public:
 	{
 		if ( PassesTriggerFilters( pOther ) )
 		{
-			if ( GetOwnerEntity() )
+			CBaseEntity *pOwner = GetOwnerEntity();
+			if ( pOwner )
 			{
-				GetOwnerEntity()->EndTouch( pOther );
+				pOwner->EndTouch( pOther );
 			}
 		}
 	}
@@ -135,6 +137,7 @@ public:
 	{
 		m_pszSounds = NULL;
 		m_pszEffects = NULL;
+		m_hTouchTrigger = NULL;
 		m_hPlayers.Purge();
 		m_flChargerRange = 0;
 		m_flChargerRate = 0;
@@ -190,8 +193,11 @@ public:
 		if ( pLocalPlayer->IsAlive() )
 		{
 			Vector vecPlayer = UTIL_GetLocalPlayer()->GetAbsOrigin();
-			bool bInRange = ( vecPlayer - GetAbsOrigin() ).Length() < m_flChargerRange;
-			if ( m_bPlayerInRange != bInRange )
+			const Vector &vecOrigin = GetAbsOrigin();
+			bool bInRange = false;
+			if ( ( vecPlayer - vecOrigin ).Length() < m_flChargerRange )
+				bInRange = true;
+			if ( bInRange != m_bPlayerInRange )
 			{
 				m_bPlayerInRange = bInRange;
 
@@ -235,13 +241,13 @@ public:
 			{
 				ApplyEffect( pPlayer );
 
-				if ( ShouldApplyEffect( pPlayer ) )
+				if ( !ShouldApplyEffect( pPlayer ) )
 				{
-					nCharging++;
+					OnFinishedCharging( pPlayer );
 				}
 				else
 				{
-					OnFinishedCharging( pPlayer );
+					nCharging++;
 				}
 			}
 		}
@@ -280,7 +286,7 @@ public:
 
 	virtual bool HasPlayer( CBlackMesaPlayer *pPlayer )
 	{
-		return m_hPlayers.HasElement( pPlayer );
+		return m_hPlayers.Find( pPlayer ) != -1;
 	}
 
 	virtual void OnStartCharging( CBlackMesaPlayer *pPlayer )
@@ -363,12 +369,7 @@ public:
 
 	virtual void ApplyEffect( CBlackMesaPlayer *pPlayer )
 	{
-		int nArmor = Ceil2Int( m_flChargerRate / m_flChargerAmt * gpGlobals->frametime );
-		if ( nArmor < 1 )
-		{
-			nArmor = 1;
-		}
-
+		int nArmor = max( Ceil2Int( m_flChargerRate / m_flChargerAmt * gpGlobals->frametime ), 1 );
 		pPlayer->IncrementArmorValue( nArmor );
 	}
 };
@@ -393,14 +394,20 @@ public:
 
 	virtual bool ShouldApplyEffect( CBlackMesaPlayer *pPlayer )
 	{
-		bool bShouldApply = pPlayer->GetAmmoCount( AMMO_URANIUM ) < GetAmmoDef()->MaxCarry( AMMO_URANIUM );
+		int nAmmo = pPlayer->GetAmmoCount( AMMO_URANIUM );
+		bool bShouldApply = nAmmo < GetAmmoDef()->MaxCarry( AMMO_URANIUM );
 
 		CBlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+#ifdef _MSC_VER
+		if ( pWeapon && pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM && ( pPlayer->m_nButtons & IN_ATTACK ) )
+			return true;
+#else
 		if ( !pWeapon )
 			return bShouldApply;
 
 		if ( pWeapon->GetPrimaryAmmoType() == AMMO_URANIUM && ( pPlayer->m_nButtons & IN_ATTACK ) )
 			return true;
+#endif
 
 		return bShouldApply;
 	}
@@ -499,5 +506,6 @@ void CPropChargerBase::ApplyEffect( CBlackMesaPlayer *pPlayer )
 bool CPropHevCharger::ShouldApplyEffect( CBlackMesaPlayer *pPlayer )
 {
 	bool bHasSuit = pPlayer->IsSuitEquipped();
-	return bHasSuit & ( pPlayer->ArmorValue() < pPlayer->GetMaxBattery() );
+	bool bNeedsArmor = pPlayer->ArmorValue() < pPlayer->GetMaxBattery();
+	return bHasSuit && bNeedsArmor;
 }

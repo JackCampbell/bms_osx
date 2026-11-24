@@ -125,7 +125,9 @@ public:
 	}
 
 	inline bool CheckOverlap( const Vector &vecPos );
+#ifndef _MSC_VER
 	inline bool CheckMine( int j, const Vector &vecPos, const Vector &vecBounds );
+#endif
 	inline void CreateMine( const Vector &vecPos );
 
 private:
@@ -144,15 +146,31 @@ inline bool CFuncMineField::CheckOverlap( const Vector &vecPos )
 
 	for ( int j = m_vMineList.Count() - 1; j >= 0; j-- )
 	{
+#ifdef _MSC_VER
+		if ( m_vMineList[j].Get() )
+		{
+			const Vector &vecMineOrigin = m_vMineList[j]->GetAbsOrigin();
+			if ( IsBoxIntersectingBox( vecMineOrigin - vecBounds, vecMineOrigin + vecBounds, vecPos - vecBounds, vecPos + vecBounds ) )
+			{
+				return true;
+			}
+		}
+		else
+		{
+			m_vMineList.FastRemove( j );
+		}
+#else
 		if ( CheckMine( j, vecPos, vecBounds ) )
 		{
 			return true;
 		}
+#endif
 	}
 
 	return false;
 }
 
+#ifndef _MSC_VER
 inline bool CFuncMineField::CheckMine( int j, const Vector &vecPos, const Vector &vecBounds )
 {
 	CBaseEntity *pMine = m_vMineList[j];
@@ -165,6 +183,7 @@ inline bool CFuncMineField::CheckMine( int j, const Vector &vecPos, const Vector
 	m_vMineList.FastRemove( j );
 	return false;
 }
+#endif
 
 inline void CFuncMineField::CreateMine( const Vector &vecPos )
 {
