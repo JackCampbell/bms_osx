@@ -80,6 +80,7 @@ public:
 	void DoSonicBlast( float flScale );
 	void Explode();
 	void Knockback();
+	void HoundeyeSuicide();
 
 	DEFINE_CUSTOM_AI;
 
@@ -211,15 +212,14 @@ void CNPC_Houndeye::StartTouch( CBaseEntity* a0 )
 
 	if ( m_eHoundeyeType == HOUNDEYE_SUICIDE && IRelationType( a0 ) == D_HT )
 	{
-		CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-		TakeDamage( info );
+		HoundeyeSuicide();
 	}
 }
 
-static inline void HoundeyeSuicide( CNPC_Houndeye *pSelf )
+void CNPC_Houndeye::HoundeyeSuicide()
 {
-	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), pSelf->GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
-	pSelf->TakeDamage( info );
+	CTakeDamageInfo info( GetWorldEntity(), GetWorldEntity(), Vector( 0, 0, 1024 ), GetAbsOrigin(), 8192.0f, DMG_ALWAYSGIB | DMG_SONIC | DMG_SHOCK | DMG_BLAST );
+	TakeDamage( info );
 }
 
 void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
@@ -230,7 +230,7 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 		switch ( m_eHoundeyeType )
 		{
 		case HOUNDEYE_SUICIDE:
-			HoundeyeSuicide( this );
+			HoundeyeSuicide();
 			break;
 		case HOUNDEYE_KNOCKBACK:
 			m_flNextIdleSound = gpGlobals->curtime + 0.4f;
@@ -247,7 +247,7 @@ void CNPC_Houndeye::HandleAnimEvent( animevent_t* a0 )
 		switch ( m_eHoundeyeType )
 		{
 		case HOUNDEYE_SUICIDE:
-			HoundeyeSuicide( this );
+			HoundeyeSuicide();
 			break;
 		case HOUNDEYE_KNOCKBACK:
 			Knockback();
@@ -385,7 +385,9 @@ void CNPC_Houndeye::BuildScheduleTestBits()
 
 bool CNPC_Houndeye::OnBehaviorChangeStatus( CAI_BehaviorBase* a0, bool a1 )
 {
-	return dynamic_cast<CAI_DrowningBehavior *>( a0 ) != NULL;
+	if ( dynamic_cast<CAI_DrowningBehavior *>( a0 ) )
+		return true;
+	return false;
 }
 
 void CNPC_Houndeye::DeathSound( CTakeDamageInfo const& a0 )
@@ -419,7 +421,7 @@ void CNPC_Houndeye::PainSound( CTakeDamageInfo const& a0 )
 
 bool CNPC_Houndeye::ShouldPlayIdleSound()
 {
-	if ( HasSpawnFlags( SF_NPC_GAG ) )
+	if ( GetSpawnFlags() & SF_NPC_GAG )
 		return false;
 
 	if ( m_flNextIdleSound > gpGlobals->curtime )
@@ -517,9 +519,8 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 
 		info.SetDamage( sk_houndeye_blast_damage.GetFloat() );
 
-		Vector vecDir;
-		vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
-		float flDist = VectorNormalize( vecDir );
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		float flDist = vecDir.NormalizeInPlace();
 
 		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
 		info.ScaleDamage( flScale );
@@ -545,9 +546,13 @@ void CNPC_Houndeye::DoSonicBlast( float flScale )
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = flFalloff * sk_houndeye_blast_punch_angle.GetFloat();
+#ifdef _MSC_VER
+					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+#else
 					QAngle angLocal;
 					angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( angLocal.y, -flPunch, flPunch ) ) );
+#endif
 				}
 
 				pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );
@@ -596,9 +601,8 @@ void CNPC_Houndeye::Knockback()
 
 		info.SetDamage( sk_houndeye_knockback_blast_damage.GetFloat() );
 
-		Vector vecDir;
-		vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
-		float flDist = VectorNormalize( vecDir );
+		Vector vecDir = pEntity->GetAbsOrigin() - GetAbsOrigin();
+		float flDist = vecDir.NormalizeInPlace();
 
 		CalculateExplosiveDamageForce( &info, vecDir, GetAbsOrigin(), 2.5f );
 
@@ -624,9 +628,13 @@ void CNPC_Houndeye::Knockback()
 					VectorAngles( -vecDir, angPunch );
 
 					float flPunch = flFalloff * sk_houndeye_blast_punch_angle_knockback_variant.GetFloat();
+#ifdef _MSC_VER
+					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+#else
 					QAngle angLocal;
 					angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 					pPlayer->ViewPunch( QAngle( -flPunch, 0, clamp( angLocal.y, -flPunch, flPunch ) ) );
+#endif
 				}
 
 				pPlayer->ApplyAbsVelocityImpulse( vecDir * flForce );

@@ -131,7 +131,13 @@ public:
 	void UpdateMovementGesture( Activity activity, float flWeight );
 	void UpdateMovementGestureWeights();
 	bool ShouldIgnoreCurrentFailedTask();
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
 	void OnCurrentTaskComplete();
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
 	void OnCurrentTaskFailed();
 	void TaskComplete();
 	bool CanTakeOwnershipOverSelectedSlave();
@@ -286,7 +292,7 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 	}
 	else if ( nEvent == AE_CONTROLLER_THROW_OBJ )
 	{
-		if ( !m_hChosenThrowObj )
+		if ( !m_hChosenThrowObj.Get() )
 			return;
 
 		StopParticleEffects( m_hChosenThrowObj );
@@ -295,9 +301,9 @@ void CNPC_AlienController::HandleAnimEvent( animevent_t *pEvent )
 		if ( !pEnemy )
 			return;
 
-		Vector vecDir = pEnemy->EyePosition() - m_hChosenThrowObj->CollisionProp()->WorldSpaceCenter();
-		VectorNormalize( vecDir );
-		Vector vecVelocity = vecDir * 2500.0f;
+		Vector vecVelocity = pEnemy->EyePosition() - m_hChosenThrowObj->CollisionProp()->WorldSpaceCenter();
+		VectorNormalize( vecVelocity );
+		vecVelocity *= 2500.0f;
 
 		ThrowSound();
 		SetNextAttack( 1.0f );
@@ -679,6 +685,20 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 			Vector vecDelta = GetNavigator()->GetGoalPos() - GetAbsOrigin();
 			float flDist = sqrt( DotProduct( vecDelta, vecDelta ) );
 			float flTimeout = clamp( sk_controller_wait_for_movement_timeout.GetFloat(), 0.0f, 60.0f );
+#ifdef _MSC_VER
+			if ( flDist < NAI_Hull::Width( GetHullType() ) * 1.5f || flDist < NAI_Hull::Height( GetHullType() ) * 1.5f )
+			{
+				TaskComplete();
+			}
+			else if ( gpGlobals->curtime - m_flTaskTime >= flTimeout )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				BaseClass::RunTask( pTask );
+			}
+#else
 			if ( flDist < NAI_Hull::Width( GetHullType() ) * 1.5f || flDist < NAI_Hull::Height( GetHullType() ) * 1.5f || gpGlobals->curtime - m_flTaskTime >= flTimeout )
 			{
 				TaskComplete();
@@ -686,6 +706,7 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 			}
 
 			BaseClass::RunTask( pTask );
+#endif
 		}
 		break;
 
@@ -694,13 +715,13 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 		{
 			if ( !GetNavigator()->IsGoalActive() )
 			{
-				if ( ( GetSquad() && GetSquad()->NumMembers() >= 2 && GetNavigator()->SetRadialGoal( GetEnemyLKP(), WorldSpaceCenter(), random->RandomInt( m_flNearAttackDistance, m_flFarAttackDistance ), random->RandomInt( 0, 360 ), 64, true, true ) ) ||
+				if ( ( GetSquad() && GetSquad()->NumMembers() > 1 && GetNavigator()->SetRadialGoal( GetEnemyLKP(), WorldSpaceCenter(), random->RandomInt( m_flNearAttackDistance, m_flFarAttackDistance ), random->RandomInt( 0, 360 ), 64, true, true ) ) ||
 					GetNavigator()->SetRandomGoal( m_flFarAttackDistance ) )
 				{
 					Vector vecGoal = GetNavigator()->GetCurWaypointPos();
 					ValidateGoalPosition( vecGoal );
 
-					GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
+					GetNavigator()->SetGoal( AI_NavGoal_t( vecGoal, ACT_FLY, AIN_HULL_TOLERANCE ), AIN_NO_PATH_TASK_FAIL );
 				}
 			}
 
@@ -729,40 +750,45 @@ void CNPC_AlienController::RunTask( const Task_t *pTask )
 		break;
 
 	case TASK_CONTROLLER_OBJ_LIFT:
-		if ( !m_hChosenThrowObj )
+		if ( m_hChosenThrowObj.Get() )
+		{
+			if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT ) )
+			{
+				if ( GetChosenThrowObjectLiftDuration() > 1.0f )
+					OverrideMove( GetAnimTimeInterval() );
+				return;
+			}
+
+			TaskComplete();
+		}
+		else
 		{
 			TaskFail( "Conditions Failed" );
-			return;
 		}
-
-		if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_LIFT ) )
-		{
-			if ( GetChosenThrowObjectLiftDuration() > 1.0f )
-				OverrideMove( GetAnimTimeInterval() );
-			return;
-		}
-
-		TaskComplete();
 		break;
 
 	case TASK_CONTROLLER_OBJ_THROW:
-		if ( !m_hChosenThrowObj )
+		if ( m_hChosenThrowObj.Get() )
 		{
-			TaskFail( "Conditions Failed" );
+			if ( IsActivityFinished() )
+			{
+				m_hChosenThrowObj = NULL;
+				TaskComplete();
+				return;
+			}
 			return;
 		}
-
-		if ( IsActivityFinished() )
+		else
 		{
-			m_hChosenThrowObj = NULL;
-			TaskComplete();
+			TaskFail( "Conditions Failed" );
 		}
 		break;
 
 	case TASK_CONTROLLER_TAKE_OWNERSHIP_OVER_SELECTED_SLAVE:
-		if ( !IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) )
-			TaskComplete();
-		break;
+		if ( IsPlayingGesture( (Activity)ACT_CONTROLLER_ATTACK_HANDS ) )
+			return;
+		TaskComplete();
+		return;
 
 	default:
 		BaseClass::RunTask( pTask );
@@ -984,16 +1010,18 @@ bool CNPC_AlienController::ShouldAvoidPosition( const Vector &vecPos )
 
 	Vector vecTarget = GetCurrentTarget()->GetAbsOrigin();
 	Vector vecOrigin = GetAbsOrigin();
-	Vector vecGoal = vecPos;
+	Vector vecGoal( vecPos.x, vecPos.y, 0.0f );
+	vecTarget.z = 0;
+	vecOrigin.z = 0;
 
-	float flDist = ( vecGoal - vecTarget ).Length2D();
+	float flDist = ( vecGoal - vecTarget ).Length();
 	if ( flDist < sk_controller_enemy_avoidance_distance.GetFloat() )
 	{
 		DevMsg( 3, "Failed with distance: %f\n", flDist );
 		return true;
 	}
 
-	return ( vecOrigin - vecTarget ).Length2D() < ( vecOrigin - vecGoal ).Length2D();
+	return ( vecOrigin - vecGoal ).Length() > ( vecOrigin - vecTarget ).Length();
 }
 
 void CNPC_AlienController::UpdateMovementGesture( Activity activity, float flWeight )
@@ -1025,7 +1053,8 @@ void CNPC_AlienController::UpdateMovementGestureWeights()
 		return;
 	}
 
-	Vector vecVelocity = GetAbsVelocity();
+	Vector vecVelocity;
+	VectorCopy( GetAbsVelocity(), vecVelocity );
 	VectorNormalize( vecVelocity );
 
 	Vector vecForward, vecRight, vecUp;
@@ -1058,14 +1087,24 @@ void CNPC_AlienController::SetPoses( const float &flInterval )
 	if ( m_poseMove[0] != -1 )
 	{
 		float flCurrent = GetPoseParameter( m_poseMove[0] );
+#ifdef _MSC_VER
+		float flPitch = UTIL_VecToPitch( -vecVelocity );
+		float flDiff = AngleNormalize( AngleDiff( flPitch, flCurrent - 180.0f ) );
+#else
 		float flDiff = AngleNormalize( AngleDiff( UTIL_VecToPitch( -vecVelocity ), flCurrent - 180.0f ) );
+#endif
 		SetPoseParameter( m_poseMove[0], clamp( Approach( flCurrent + flDiff, flCurrent, 16.0f ), -180.0f, 180.0f ) );
 	}
 
 	if ( m_poseMove[1] != -1 )
 	{
 		float flCurrent = GetPoseParameter( m_poseMove[1] );
+#ifdef _MSC_VER
+		float flYaw = UTIL_VecToYaw( vecVelocity );
+		float flDiff = AngleNormalize( AngleDiff( flYaw, UTIL_VecToYaw( BodyDirection3D() ) + flCurrent ) );
+#else
 		float flDiff = AngleNormalize( AngleDiff( UTIL_VecToYaw( vecVelocity ), UTIL_VecToYaw( BodyDirection3D() ) + flCurrent ) );
+#endif
 		SetPoseParameter( m_poseMove[1], clamp( Approach( flCurrent + flDiff, flCurrent, 16.0f ), -180.0f, 180.0f ) );
 	}
 }
@@ -1157,7 +1196,17 @@ void CNPC_AlienController::PlanNewAttackAltitude()
 
 bool CNPC_AlienController::CanTakeOwnershipOverSelectedSlave()
 {
+#ifdef _MSC_VER
+	if ( !m_hSelectedSlave || !m_hSelectedSlave->IsAlive() || m_hSelectedSlave->GetXortState() == CNPC_Xort::XORT_STATE_POSSESSED )
+		return false;
+
+	if ( m_controlledAlienSlavesList.Count() >= sk_controller_maximum_controlled_slaves_count.GetInt() )
+		return false;
+
+	return true;
+#else
 	return ( m_hSelectedSlave && m_hSelectedSlave->IsAlive() && m_hSelectedSlave->GetXortState() != CNPC_Xort::XORT_STATE_POSSESSED && m_controlledAlienSlavesList.Count() < sk_controller_maximum_controlled_slaves_count.GetInt() );
+#endif
 }
 void CNPC_AlienController::TakeOwnershipOverSelectedSlave()
 {
@@ -1183,39 +1232,26 @@ void CNPC_AlienController::ShootEnergyBall( const char *pszAttachment, int iBall
 	if ( !GetAttachment( pszAttachment, vecSrc ) )
 		return;
 
-	BMDetenatorID iDetenatorID;
-	float flSpin;
+	BMDetenatorID iDetenatorID = DETENATOR_ELECTRIC_BALL;
+	float flSpin = 720.0f;
 	if ( iBall == 1 )
 	{
 		iDetenatorID = FClassnameIs( this, "npc_alien_controller" ) ? DETENATOR_ELECTRIC_BALL_LARGE : DETENATOR_THUNDERBALL;
 		flSpin = 550.0f;
 	}
-	else
-	{
-		iDetenatorID = DETENATOR_ELECTRIC_BALL;
-		flSpin = 720.0f;
-	}
 
 	Vector vecPredicted, vecEnemyPredicted;
 	UTIL_PredictedPosition( this, 0.35f, &vecPredicted );
 	UTIL_PredictedPosition( GetEnemy(), 0.35f, &vecEnemyPredicted );
-	Vector vecTarget = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() );
 
-	Vector vecDir = vecTarget - vecSrc;
+	Vector vecDir = GetEnemy()->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - GetEnemy()->GetAbsOrigin() ) - vecSrc;
 	vecDir.NormalizeInPlace();
-	Vector vecJitter;
-	vecJitter.x = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecJitter.y = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecJitter.z = CONTROLLER_RANDOM( -0.0625f, 0.0625f );
-	vecDir += vecJitter;
+	vecDir += RandomVector( -0.0625f, 0.0625f );
 
 	QAngle angAngles;
 	VectorAngles( vecDir, angAngles );
 
-	Vector vecAngVelocity;
-	vecAngVelocity.x = CONTROLLER_RANDOM( -flSpin, flSpin );
-	vecAngVelocity.y = CONTROLLER_RANDOM( -flSpin, flSpin );
-	vecAngVelocity.z = CONTROLLER_RANDOM( -flSpin, flSpin );
+	AngularImpulse vecAngVelocity = RandomAngularImpulse( -flSpin, flSpin );
 
 	float flSpeed = MAX( 50.0f, sk_detenator_energy_max_speed.GetFloat() / 16.0f );
 	flSpeed /= ( iBall == 1 ) ? 2.0f : 1.0f;
@@ -1262,22 +1298,36 @@ bool CNPC_AlienController::ShouldIgnoreCurrentFailedTask()
 }
 void CNPC_AlienController::OnCurrentTaskComplete()
 {
+#ifdef _MSC_VER
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+	{
+		StopParticleEffects( m_hChosenThrowObj );
+	}
+#else
 	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT )
 	{
 		CBaseEntity *pObj = m_hChosenThrowObj;
 		if ( pObj )
 			StopParticleEffects( pObj );
 	}
+#endif
 }
 
 void CNPC_AlienController::OnCurrentTaskFailed()
 {
+#ifdef _MSC_VER
+	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT && m_hChosenThrowObj )
+	{
+		StopParticleEffects( m_hChosenThrowObj );
+	}
+#else
 	if ( GetTask()->iTask == TASK_CONTROLLER_OBJ_LIFT )
 	{
 		CBaseEntity *pObj = m_hChosenThrowObj;
 		if ( pObj )
 			StopParticleEffects( pObj );
 	}
+#endif
 }
 void CNPC_AlienController::TaskComplete()
 {

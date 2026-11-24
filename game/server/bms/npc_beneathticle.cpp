@@ -1,6 +1,9 @@
 //========= Copyright Valve Corporation, All rights reserved. ============//
 
 #include "cbase.h"
+#ifdef _MSC_VER
+#include <algorithm>
+#endif
 #include "particle_parse.h"
 #include "props.h"
 #include "ai_basenpc.h"
@@ -232,8 +235,7 @@ CNPC_Beneathticle::~CNPC_Beneathticle()
 
 Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
 {
-	Vector vecDir = GetAbsOrigin() - posSrc;
-	VectorNormalize( vecDir );
+	Vector vecDir = ( GetAbsOrigin() - posSrc ).Normalized();
 	return GetAbsOrigin() + vecDir * 16;
 }
 
@@ -518,16 +520,25 @@ void CNPC_Beneathticle::WaitTillDead()
 		float dt = gpGlobals->curtime - GetLastThink();
 		if ( m_flTongueLength >= goalAltitude )
 		{
+#ifdef _MSC_VER
+			flNewLength = std::max( goalAltitude, m_flTongueLength - m_flBeneathiclePullSpeed * dt );
+#else
 			flNewLength = MAX( goalAltitude, m_flTongueLength - m_flBeneathiclePullSpeed * dt );
+#endif
 		}
 		else
 		{
+#ifdef _MSC_VER
+			flNewLength = std::min( goalAltitude, m_flTongueLength + m_flBeneathiclePullSpeed * dt );
+#else
 			flNewLength = MIN( goalAltitude, m_flTongueLength + m_flBeneathiclePullSpeed * dt );
+#endif
 		}
 		m_flTongueLength = flNewLength;
 	}
 
-	if ( IsActivityFinished() && flDelta <= 1.0f )
+	bool bTongueInPosition = ( flDelta <= 1.0f );
+	if ( IsActivityFinished() && bTongueInPosition )
 	{
 		SetThink( NULL );
 		m_lifeState = LIFE_DEAD;
@@ -590,13 +601,13 @@ void CNPC_Beneathticle::PullPrey()
 
 	CBaseEntity *pEnemy = GetEnemy();
 	Vector vecTip = GetAbsOrigin();
-	vecTip.z += m_flTongueLength;
+	float flTipZ = vecTip.z + m_flTongueLength;
+	UTIL_SetOrigin( pEnemy, Vector( 0, 0, 0 ) );
 
-	Vector vecStrike( 0, 0, 0 );
-	UTIL_SetOrigin( pEnemy, vecStrike );
+	Vector vecStrike;
 	GetAttachment( m_nStrikeAttachment, vecStrike );
 
-	if ( fabs( vecStrike.z - vecTip.z - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
+	if ( fabs( vecStrike.z - flTipZ - 8.0f ) < sk_beneathicle_strike_distance.GetFloat() )
 	{
 		m_bPullingPrey = false;
 		SetActivity( (Activity)ACT_BENEATHICLE_BITE_PLAYER );
@@ -653,7 +664,7 @@ void CNPC_Beneathticle::BeneathicleThink()
 		if ( flLength > m_flTongueLength )
 		{
 			float dt = gpGlobals->curtime - GetLastThink();
-			m_flTongueLength = m_flTongueLength - dt * m_flBeneathiclePullSpeed;
+			ExtendTongue( m_flTongueLength - dt * m_flBeneathiclePullSpeed );
 		}
 
 		Vector vecGrabPos = pTouchEnt->EyePosition();

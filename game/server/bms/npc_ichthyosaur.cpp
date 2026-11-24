@@ -103,7 +103,7 @@ void CNPC_Ichthyosaur::Spawn()
 
 	CapabilitiesAdd( bits_CAP_INNATE_MELEE_ATTACK1 );
 
-	SetNextAttack( gpGlobals->curtime );
+	m_flNextAttack = gpGlobals->curtime;
 
 	NPCInit();
 
@@ -292,19 +292,16 @@ float CNPC_Ichthyosaur::GetGroundDistance()
 
 void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )
 {
-	float flSpeed;
 	if ( !CanMeleeAttack() )
 	{
 		SetSpeed( GetMaxSpeed() );
-		flSpeed = GetSpeed();
+		VectorScale( m_vecIdealDirection, GetSpeed(), vecAccel );
+		vecAccel -= GetAbsVelocity();
 	}
 	else
 	{
-		flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
+		BaseClass::ComputeIdealAcceleration( vecAccel );
 	}
-
-	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
-	vecAccel -= GetAbsVelocity();
 }
 
 void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )
@@ -338,8 +335,8 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 
 	if ( vecVelocity.IsValid() )
 	{
-		flSide += ( DotProduct( vecVelocity, vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
-		flUp += ( DotProduct( vecVelocity, vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
+		flSide += ( vecVelocity.Dot( vecRight ) / GetLinearAccel().y - m_vecUnknown18.y / GetMaxAngularAccel().y ) * -20.0f;
+		flUp += ( vecVelocity.Dot( vecUp ) / GetLinearAccel().z - m_vecUnknown18.x / GetMaxAngularAccel().x ) * -20.0f;
 	}
 
 	SetPoseParameter( m_poseMove[1], clamp( flSide, -90.0f, 90.0f ) );
@@ -347,8 +344,7 @@ void CNPC_Ichthyosaur::SetPoses( const float &flInterval )
 
 	if ( GetIdealActivity() == ACT_RUN )
 	{
-		float flMin = Max( GetMaxSpeedRatio(), 0.05f );
-		SetPlaybackRate( clamp( DotProduct( vecVelocity, vecForward ), flMin, 1.0f ) );
+		SetPlaybackRate( clamp( DotProduct( vecForward, vecVelocity ), max( GetMaxSpeedRatio(), 0.05f ), 1.0f ) );
 	}
 	else
 	{
@@ -393,6 +389,10 @@ Vector2D CNPC_Ichthyosaur::GetVelRollLimit()
 
 Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 {
+#ifdef _MSC_VER
+	float flScale = CanMeleeAttack() ? 1.0f : 0.25f;
+	return Vector( 1080.0f * flScale, 1080.0f * flScale, 720.0f * flScale );
+#else
 	float flYawPitch = 1080;
 	float flRoll = 720;
 	if ( !CanMeleeAttack() )
@@ -402,6 +402,7 @@ Vector CNPC_Ichthyosaur::GetMaxAngularAccel()
 	}
 
 	return Vector( flYawPitch, flYawPitch, flRoll );
+#endif
 }
 
 Activity CNPC_Ichthyosaur::TranslateActivity( Activity baseAct )

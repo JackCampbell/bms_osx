@@ -62,13 +62,16 @@ public:
 
 	virtual void SpeakSentence( int sentenceType )
 	{
-		if ( sentenceType == 2 )
+		switch ( sentenceType )
 		{
+		case 2:
 			Speak( "TLK_HEAL" );
-			return;
-		}
+			break;
 
-		BaseClass::SpeakSentence( sentenceType );
+		default:
+			BaseClass::SpeakSentence( sentenceType );
+			break;
+		}
 	}
 
 	virtual bool ShouldMoveAndShoot()
@@ -85,11 +88,22 @@ public:
 	{
 		if ( pBehavior == &m_HealBehavior )
 		{
+#ifdef _MSC_VER
+			if ( !m_HealBehavior.IsAvailableToHeal() )
+				return false;
+
+			CBaseEntity *pTarget = m_HealBehavior.FindHealTarget();
+			if ( !pTarget || !m_HealBehavior.ShouldHealTarget( pTarget ) )
+				return false;
+
+			return true;
+#else
 			CBaseEntity *pTarget;
 			if ( m_HealBehavior.IsAvailableToHeal() && ( pTarget = m_HealBehavior.FindHealTarget() ) != NULL )
 				return m_HealBehavior.ShouldHealTarget( pTarget );
 
 			return false;
+#endif
 		}
 
 		return BaseClass::ShouldBehaviorSelectSchedule( pBehavior );

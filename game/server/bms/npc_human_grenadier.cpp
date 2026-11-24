@@ -140,6 +140,9 @@ bool CNPC_Human_Grenadier::ShouldBehaviorSelectSchedule( CAI_BehaviorBase *pBeha
 		return false;
 
 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+	if ( pWeapon && !strcmp( pWeapon->GetClassname(), "weapon_rpg" ) )
+		return true;
+
 	return true;
 }
 

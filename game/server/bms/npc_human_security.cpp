@@ -73,12 +73,12 @@ public:
 
 	virtual void Activate()
 	{
-		CBaseCombatWeapon *pWeapon = GetActiveWeapon();
+		bool bNoWeapon = ( GetActiveWeapon() == NULL );
 
 		int iHolster = FindBodygroupByName( "holster" );
 		if ( iHolster >= 0 )
 		{
-			SetBodygroup( iHolster, pWeapon ? 2 : 3 );
+			SetBodygroup( iHolster, bNoWeapon ? 3 : 2 );
 		}
 
 		BaseClass::Activate();
@@ -167,18 +167,23 @@ public:
 		return BaseClass::SelectFailSchedule( failedSchedule, failedTask, taskFailCode );
 	}
 
+#ifndef _MSC_VER
+	inline
+#endif
+	bool ShouldBackAwayFromEnemy();
+
 	virtual int TranslateSchedule( int scheduleType )
 	{
 		switch ( scheduleType )
 		{
 		case SCHED_HIDE_AND_RELOAD:
 		case SCHED_RELOAD:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && GetAbsOrigin().DistTo( GetEnemy()->GetAbsOrigin() ) <= 128.0f )
+			if ( ShouldBackAwayFromEnemy() )
 				return SCHED_BACK_AWAY_AND_RELOAD;
-			break;
+			return BaseClass::TranslateSchedule( scheduleType );
 
 		case SCHED_RANGE_ATTACK1:
-			if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f && ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f )
+			if ( ShouldBackAwayFromEnemy() )
 				return GetEnemy() ? SCHED_BACK_AWAY_FROM_ENEMY : SCHED_MOVE_AWAY;
 			return SCHED_RANGE_ATTACK1;
 		}
@@ -199,17 +204,17 @@ public:
 
 		CAI_ShotRegulator *pRegulator = GetShotRegulator();
 
-		float flMin = sk_human_security_burst_interval_min.GetFloat();
-		float flMax = sk_human_security_burst_interval_max.GetFloat();
-		pRegulator->SetBurstInterval( flMin, flMax );
+		float flBurstMin = sk_human_security_burst_interval_min.GetFloat();
+		float flBurstMax = sk_human_security_burst_interval_max.GetFloat();
+		pRegulator->SetBurstInterval( flBurstMin, flBurstMax );
 
-		flMin = sk_human_security_burst_shot_count_min.GetFloat();
-		flMax = sk_human_security_burst_shot_count_max.GetFloat();
-		pRegulator->SetBurstShotCountRange( flMin, flMax );
+		float flShotsMin = sk_human_security_burst_shot_count_min.GetFloat();
+		float flShotsMax = sk_human_security_burst_shot_count_max.GetFloat();
+		pRegulator->SetBurstShotCountRange( flShotsMin, flShotsMax );
 
-		flMin = sk_human_security_shot_rest_interval_min.GetFloat();
-		flMax = sk_human_security_shot_rest_interval_max.GetFloat();
-		pRegulator->SetRestInterval( flMin, flMax );
+		float flRestMin = sk_human_security_shot_rest_interval_min.GetFloat();
+		float flRestMax = sk_human_security_shot_rest_interval_max.GetFloat();
+		pRegulator->SetRestInterval( flRestMin, flRestMax );
 	}
 	virtual void BuildScheduleTestBitsNotActive()
 	{
@@ -233,8 +238,7 @@ public:
 		if ( IsScripting() || !info.GetAttacker() || !info.GetAttacker()->IsPlayer() )
 			return;
 
-		if ( GetEnemy() )
-		if ( !GetEnemy()->IsPlayer() )
+		if ( GetEnemy() && !GetEnemy()->IsPlayer() )
 			return;
 
 		if ( IsProvokedForever() )
@@ -246,32 +250,34 @@ public:
 			Speak( "TLK_NOSHOOT" );
 		}
 
-		if ( !IsGameEndAlly() && !m_FollowBehavior.GetFollowTarget() )
-		if ( !( info.GetDamageType() & DMG_BLAST ) )
+		if ( IsGameEndAlly() || m_FollowBehavior.GetFollowTarget() )
+			return;
+
+		if ( info.GetDamageType() & DMG_BLAST )
+			return;
+
+		m_flTotalDamage += info.GetDamage();
+		if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
 		{
-			m_flTotalDamage += info.GetDamage();
-			if ( m_flTotalDamage >= sk_human_security_inf_max_total_damage.GetFloat() )
-			{
-				m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
-			}
-			else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
-			{
-				if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
-				{
-					m_flContinuousDamage = info.GetDamage();
-					m_flLastInfractionTime = gpGlobals->curtime;
-					return;
-				}
-			}
-
-			if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
-			{
-				BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
-			}
-
-			m_flContinuousDamage += info.GetDamage();
-			m_flLastInfractionTime = gpGlobals->curtime;
+			m_flContinuousDamage = sk_human_security_inf_max_total_damage.GetFloat();
 		}
+		else if ( gpGlobals->curtime - m_flLastInfractionTime > sk_human_security_inf_continous_time.GetFloat() )
+		{
+			if ( info.GetDamage() < sk_human_security_inf_max_continous_damage.GetFloat() )
+			{
+				m_flContinuousDamage = info.GetDamage();
+				m_flLastInfractionTime = gpGlobals->curtime;
+				return;
+			}
+		}
+
+		if ( m_flContinuousDamage >= sk_human_security_inf_max_continous_damage.GetFloat() )
+		{
+			BecomeProvoked( info.GetAttacker(), sk_human_security_inf_provoked_time.GetFloat() );
+		}
+
+		m_flContinuousDamage += info.GetDamage();
+		m_flLastInfractionTime = gpGlobals->curtime;
 	}
 
 	enum
@@ -333,4 +339,16 @@ Class_T CNPC_Human_Security::Classify()
 void CNPC_Human_Security::AddSceneEvent( CChoreoScene *scene, CChoreoEvent *event, CBaseEntity *pTarget )
 {
 	BaseClass::AddSceneEvent( scene, event, pTarget );
+}
+
+#ifndef _MSC_VER
+inline
+#endif
+bool CNPC_Human_Security::ShouldBackAwayFromEnemy()
+{
+	if ( GetEnemy() && GetAbsOrigin().z - GetEnemy()->GetAbsOrigin().z <= 16.0f )
+	{
+		return ( GetAbsOrigin() - GetEnemy()->GetAbsOrigin() ).Length() <= 128.0f;
+	}
+	return false;
 }

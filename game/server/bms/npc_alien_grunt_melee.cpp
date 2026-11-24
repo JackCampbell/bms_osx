@@ -840,8 +840,14 @@ int CNPC_AlienGrunt_Melee::MeleeAttack1Conditions( float flDot, float flDist )
 
 	if ( GetEnemy() )
 	{
+#ifdef _MSC_VER
+		CBaseEntity *pEnemy = GetEnemy();
+		const Vector &vecMine = WorldSpaceCenter();
+		const Vector &vecEnemy = pEnemy->WorldSpaceCenter();
+#else
 		const Vector &vecMine = WorldSpaceCenter();
 		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
+#endif
 		if ( fabs( vecEnemy.z - vecMine.z ) > 80.0f )
 			return COND_NONE;
 	}
@@ -871,14 +877,13 @@ int CNPC_AlienGrunt_Melee::MeleeAttack2Conditions( float flDot, float flDist )
 
 	if ( GetEnemy() )
 	{
-		const Vector &vecMine = WorldSpaceCenter();
-		const Vector &vecEnemy = GetEnemy()->WorldSpaceCenter();
-		Vector vecDir = vecEnemy - vecMine;
+		Vector vecDir = GetEnemy()->WorldSpaceCenter() - WorldSpaceCenter();
 		if ( fabs( vecDir.z ) > 80.0f )
 			return COND_NONE;
 
 		trace_t tr;
-		UTIL_TraceHull( WorldSpaceCenter(), WorldSpaceCenter() + vecDir * sk_mgrunt_melee_jump_range.GetFloat(), Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+		float flRange = sk_mgrunt_melee_jump_range.GetFloat();
+		UTIL_TraceHull( WorldSpaceCenter(), WorldSpaceCenter() + vecDir * flRange, Vector( -8, -8, -8 ), Vector( 8, 8, 8 ), MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
 
 		if ( tr.m_pEnt != GetEnemy() )
 			return COND_NONE;
@@ -899,8 +904,11 @@ float CNPC_AlienGrunt_Melee::InnateRange1MaxRange()
 
 const char* CNPC_AlienGrunt_Melee::GetSquadSlotDebugName( int a0 )
 {
-	if ( a0 == SQUAD_SLOT_CHARGE )
+	switch ( a0 )
+	{
+	case SQUAD_SLOT_CHARGE:
 		return "SQUAD_SLOT_CHARGE";
+	}
 
 	return BaseClass::GetSquadSlotDebugName( a0 );
 }
@@ -1188,16 +1196,17 @@ void CNPC_AlienGrunt_Melee::RangeAttack()
 void CNPC_AlienGrunt_Melee::MeleeAttack( bool bLow )
 {
 	Vector vecAttachment;
-	if ( GetAttachment( bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME, vecAttachment ) )
+	const char *pszAttachment = bLow ? RIGHT_CLAW_ATTACHMENT_NAME : LEFT_CLAW_ATTACHMENT_NAME;
+	if ( GetAttachment( pszAttachment, vecAttachment ) )
 	{
 		Vector vecForward, vecRight;
 		AngleVectors( GetLocalAngles(), &vecForward, &vecRight, NULL );
 
-		vecRight *= bLow ? 100.0f : -100.0f;
+		vecRight *= bLow ? 100 : -100;
 		vecForward *= 600.0f;
 
-		static Vector vMins( NAI_Hull::Mins( GetHullType() ).x, NAI_Hull::Mins( GetHullType() ).y, NAI_Hull::Mins( GetHullType() ).x );
-		static Vector vMaxs( NAI_Hull::Maxs( GetHullType() ).x, NAI_Hull::Maxs( GetHullType() ).y, NAI_Hull::Maxs( GetHullType() ).x );
+		static Vector vMins( GetHullMins().x, GetHullMins().y, GetHullMins().x );
+		static Vector vMaxs( GetHullMaxs().x, GetHullMaxs().y, GetHullMaxs().x );
 
 		CBaseEntity *pHurt = CheckTraceHullAttack( sk_mgrunt_melee_range.GetFloat(), vMins, vMaxs, sk_mgrunt_melee_dmg.GetFloat(), DMG_CLUB );
 		if ( pHurt && pHurt->m_takedamage == DAMAGE_YES )
@@ -1221,8 +1230,7 @@ void CNPC_AlienGrunt_Melee::MeleeAttack( bool bLow )
 					CBreakableProp *pProp = dynamic_cast<CBreakableProp *>( pHurt );
 					if ( pProp )
 					{
-						CTakeDamageInfo info( this, this, pProp->GetHealth(), DMG_CLUB );
-						pProp->Break( this, info );
+						pProp->Break( this, CTakeDamageInfo( this, this, pProp->GetHealth(), DMG_CLUB ) );
 					}
 				}
 			}

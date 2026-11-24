@@ -2840,7 +2840,11 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 					MoveOrigin( Vector( 0, 0, 1 ) );
 				}
 				
+#ifdef _MSC_VER
+				SetAbsVelocity( vecJumpDir * 200 * 0.5f + Vector( 0, 0, 100 ) );
+#else
 				SetAbsVelocity( vecJumpDir * 100 + Vector( 0, 0, 100 ) );
+#endif
 			}
 			else
 			{
@@ -2865,7 +2869,8 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 				vecRight.Negate();
 			}
 
-			vecDir = ( vecRight + ( vecForward * 2 ) );
+			VectorScale( vecForward, 2.0f, vecDir );
+			VectorAdd( vecDir, vecRight, vecDir );
 			VectorNormalize( vecDir );
 			vecDir *= 75.0;
 
@@ -2926,8 +2931,8 @@ void CBabyCrab::StartTask( const Task_t *pTask )
 				GetVectors( &forward, NULL, &up );
 
 				m_vecCommittedJumpPos = GetAbsOrigin();
-				m_vecCommittedJumpPos += up * 0.5f * random->RandomFloat( 80, 150 );
-				m_vecCommittedJumpPos += forward * 0.85f * random->RandomFloat( 32, 80 );
+				m_vecCommittedJumpPos += up * random->RandomFloat( 80, 150 ) * 0.5f;
+				m_vecCommittedJumpPos += forward * random->RandomFloat( 32, 80 ) * 0.85f;
 
 				m_bCommittedToJump = true;
 
@@ -2952,7 +2957,7 @@ int CBabyCrab::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	CTakeDamageInfo newInfo = info;
 
 	// Baby crabs don't take fall damage
-	if ( info.GetDamageType() & DMG_FALL )
+	if ( newInfo.GetDamageType() & DMG_FALL )
 	{
 		newInfo.SetDamage( 0 );
 	}
@@ -3650,7 +3655,22 @@ void CBlackHeadcrab::Spawn( void )
 	m_iHealth = sk_headcrab_poison_health.GetFloat();
 
 	NPCInit();
+
+#ifdef _MSC_VER
+	if ( m_bStartBurrowed )
+	{
+		SetBurrowed( true );
+		SetSchedule( SCHED_HEADCRAB_BURROW_WAIT );
+	}
+
+	if ( GetSpawnFlags() & SF_HEADCRAB_START_HANGING )
+	{
+		SetSchedule( SCHED_HEADCRAB_CEILING_WAIT );
+		m_flIlluminatedTime = -1;
+	}
+#else
 	HeadcrabInitInline();
+#endif
 }
 
 

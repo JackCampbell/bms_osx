@@ -255,7 +255,7 @@ int CNPC_HazardousEnvironmentCombatUnit::OnTakeDamage( const CTakeDamageInfo &in
 
 bool CNPC_HazardousEnvironmentCombatUnit::CanStandOn( CBaseEntity *pSurface ) const
 {
-	if ( pSurface && dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
+	if ( dynamic_cast<CBaseCombatCharacter *>( pSurface ) )
 		return false;
 
 	return BaseClass::CanStandOn( pSurface );
@@ -268,11 +268,7 @@ void CNPC_HazardousEnvironmentCombatUnit::StartTouch( CBaseEntity *pOther )
 	{
 		Vector vecMyVelocity = GetAbsVelocity();
 		Vector vecOtherVelocity = pOther->GetAbsVelocity();
-		float flSpeed = vecMyVelocity.Length() + vecOtherVelocity.Length();
-
-		Vector vecForce = pOther->EyePosition() - EyePosition();
-		VectorNormalize( vecForce );
-		vecForce *= flSpeed;
+		Vector vecForce = ( pOther->EyePosition() - EyePosition() ).Normalized() * ( vecMyVelocity.Length() + vecOtherVelocity.Length() );
 		float flDamage = Min( vecForce.Length() * 0.02f, 50.0f );
 		if ( flDamage > 10.0f )
 		{
@@ -314,8 +310,10 @@ Activity CNPC_HazardousEnvironmentCombatUnit::NPC_TranslateActivity( Activity eN
 
 Disposition_t CNPC_HazardousEnvironmentCombatUnit::IRelationType( CBaseEntity *pTarget )
 {
-	const char *pszClassname = pTarget->GetClassname();
-	if ( pszClassname && ( strstr( pszClassname, "player" ) || strstr( pszClassname, "npc_human_" ) ) )
+	if ( strstr( pTarget->GetClassname(), "player" ) )
+		return D_HT;
+
+	if ( strstr( pTarget->GetClassname(), "npc_human_" ) )
 		return D_HT;
 
 	return BaseClass::IRelationType( pTarget );
@@ -452,32 +450,40 @@ bool CNPC_HazardousEnvironmentCombatUnit::MovementCost( int moveType, const Vect
 float CNPC_HazardousEnvironmentCombatUnit::MaxYawSpeed()
 {
 	float flScale = m_bIsSwarmingEnabled ? 0.125f : 0.5f;
+	float flSpeed;
 
 	switch ( GetActivity() )
 	{
 	case ACT_TURN_LEFT:
 	case ACT_TURN_RIGHT:
-		return 45.0f * flScale;
+		flSpeed = 45.0f;
+		break;
 
 	case ACT_RUN:
 	case ACT_RUN_HURT:
 	case ACT_MELEE_ATTACK1:
 	case ACT_MELEE_ATTACK2:
-		return 15.0f * flScale;
+		flSpeed = 15.0f;
+		break;
 
 	case ACT_WALK:
 	case ACT_WALK_CROUCH:
-		return 20.0f * flScale;
+		flSpeed = 20.0f;
+		break;
 
 	case ACT_WALK_AIM:
 	case ACT_RUN_AIM:
 	case ACT_RANGE_ATTACK1:
 	case ACT_RANGE_ATTACK2:
-		return 25.0f * flScale;
+		flSpeed = 25.0f;
+		break;
 
 	default:
-		return 35.0f * flScale;
+		flSpeed = 35.0f;
+		break;
 	}
+
+	return flSpeed * flScale;
 }
 
 bool CNPC_HazardousEnvironmentCombatUnit::IsJumpLegal( const Vector &startPos, const Vector &apex, const Vector &endPos ) const
@@ -567,13 +573,12 @@ void CNPC_HazardousEnvironmentCombatUnit::UpdateEnemyGunDirectionAvoidance()
 	if ( !pEnemy )
 		return;
 
-	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
-	VectorNormalize( vecToMe );
+	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
 
 	Vector vecAim;
 	AngleVectors( pEnemy->EyeAngles(), &vecAim, NULL, NULL );
 
-	if ( DotProduct( vecToMe, vecAim ) >= 0.9659258f && pEnemy->FVisible( this ) )
+	if ( DotProduct( vecAim, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this ) )
 	{
 		GatherAvoidanceConditions( vecAim );
 	}
@@ -607,13 +612,13 @@ bool CNPC_HazardousEnvironmentCombatUnit::OverrideMoveFacing( const AILocalMoveG
 	{
 		Vector vecEnemyLKP = GetEnemyLKP();
 		Vector vecMoveDir = move.dir;
-		Vector vecToEnemy = vecEnemyLKP - EyePosition();
-		vecToEnemy.NormalizeInPlace();
+		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
 
 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
-		if ( flDot > -0.38268343f )
+		float flMinDot = -0.38268343f;
+		if ( flDot > flMinDot )
 		{
-			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot + 0.38268343f ) * 0.25f );
+			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 2.5f, ( flDot - flMinDot ) * 0.25f );
 		}
 	}
 
@@ -639,7 +644,11 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack1Conditions( float flDot, fl
 	float flMinDist = sk_hecu_marine_melee1_distance_minimum.GetFloat();
 	float flMaxDist = sk_hecu_marine_melee1_distance_maximum.GetFloat();
 	float flConeAngle = sk_hecu_marine_melee1_cone_angle.GetFloat();
-	if ( flDist < flMinDist || flDist > flMaxDist || flDot < flConeAngle )
+	if ( flMinDist > flDist )
+		return COND_NONE;
+	if ( flDist > flMaxDist )
+		return COND_NONE;
+	if ( flConeAngle > flDot )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK1;
@@ -658,7 +667,11 @@ int CNPC_HazardousEnvironmentCombatUnit::MeleeAttack2Conditions( float flDot, fl
 	float flMinDist = sk_hecu_marine_melee2_distance_minimum.GetFloat();
 	float flMaxDist = sk_hecu_marine_melee2_distance_maximum.GetFloat();
 	float flConeAngle = sk_hecu_marine_melee2_cone_angle.GetFloat();
-	if ( flDist < flMinDist || flDist > flMaxDist || flDot < flConeAngle )
+	if ( flMinDist > flDist )
+		return COND_NONE;
+	if ( flDist > flMaxDist )
+		return COND_NONE;
+	if ( flConeAngle > flDot )
 		return COND_NONE;
 
 	return COND_CAN_MELEE_ATTACK2;
@@ -742,10 +755,7 @@ bool CNPC_HazardousEnvironmentCombatUnit::IsHeavyDamage( const CTakeDamageInfo &
 bool CNPC_HazardousEnvironmentCombatUnit::ValidHeadTarget( const Vector &lookTargetPos )
 {
 	Vector vFacing = HeadDirection3D();
-	Vector vecToTarget = lookTargetPos - EyePosition();
-	vecToTarget.NormalizeInPlace();
-
-	return DotProduct( vFacing, vecToTarget ) > 0.5f;
+	return DotProduct( vFacing, ( lookTargetPos - EyePosition() ).Normalized() ) > 0.5f;
 }
 
 // Generated by devtools/bytematch/bms/datatables/cppgen.py from server_srv.so.
