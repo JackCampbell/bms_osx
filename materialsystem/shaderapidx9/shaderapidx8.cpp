@@ -120,7 +120,7 @@ static FORCEINLINE bool __atomic_compare_exchange_n( uint32 *p, uint32 *e, uint3
 {
 	return reinterpret_cast< std::atomic< uint32 > * >( p )->compare_exchange_strong( *e, d, ( std::memory_order )s, ( std::memory_order )f );
 }
-static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); return ( int )nIndex ^ 31; }
+static FORCEINLINE int __builtin_clz( unsigned int x ) { unsigned long nIndex = 0; _BitScanReverse( &nIndex, x ); nIndex ^= 31; return ( int )nIndex; }
 #endif
 #line 109
 // memdbgon must be the last include file in a .cpp file!!!

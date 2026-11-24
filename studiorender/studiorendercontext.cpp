@@ -522,6 +522,14 @@ void CStudioRenderContext::DetermineHWMorphing( mstudiomodel_t *pModel, Optimize
 //-----------------------------------------------------------------------------
 // Adds a vertex to the meshbuilder.  Returns false if boneweights did not sum to 1.0
 //-----------------------------------------------------------------------------
+static inline void BuildOrthogonalTangent( const Vector &vecNormal, Vector &vecTangent )
+{
+	float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
+	float a = -1.0f / ( flSign + vecNormal.z );
+	float b = vecNormal.x * vecNormal.y * a;
+	vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
+}
+
 template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMesh( const char *pModelName, bool bNeedsTangentSpace, CMeshBuilder& meshBuilder, 
 	OptimizedModel::Vertex_t* pVertex, mstudiomesh_t* pMesh, const mstudio_meshvertexdata_t *vertData, bool hwSkin )
 {
@@ -579,13 +587,6 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 		if ( bValidate )
 		{
 			Vector &vecTangent = vecTangentS.AsVector3D();
-			auto rebuildTangent = [&]()
-			{
-				float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
-				float a = -1.0f / ( flSign + vecNormal.z );
-				float b = vecNormal.x * vecNormal.y * a;
-				vecTangent = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
-			};
 			float flLength = vecTangent.Length();
 			if ( flLength > 0.0625f )
 			{
@@ -595,12 +596,12 @@ template <VertexCompressionType_t T> bool CStudioRenderContext::R_AddVertexToMes
 				}
 				if ( fabsf( DotProduct( vecTangent, vecNormal ) ) > 0.9375f )
 				{
-					rebuildTangent();
+					BuildOrthogonalTangent( vecNormal, vecTangent );
 				}
 			}
 			else
 			{
-				rebuildTangent();
+				BuildOrthogonalTangent( vecNormal, vecTangent );
 			}
 		}
 
@@ -770,17 +771,11 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 						int idx = pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) );
 #ifdef _MSC_VER
 						Vector vecNormal = vertData->Vertex( idx )->m_vecNormal;
-						if ( !bRebuildNormals )
-						{
-							bRebuildNormals = ( vecNormal.Length() < 0.25f );
-						}
-						if ( bHasTangentData && !bRebuildTangents )
+						bRebuildNormals = bRebuildNormals || ( vecNormal.Length() < 0.25f );
+						if ( bHasTangentData )
 						{
 							Vector vecTangent = vertData->TangentS( idx )->AsVector3D();
-							if ( vecTangent.Length() < 0.25f || fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f )
-							{
-								bRebuildTangents = true;
-							}
+							bRebuildTangents = bRebuildTangents || ( vecTangent.Length() < 0.25f || fabs( DotProduct( vecNormal, vecTangent ) ) > 0.75f );
 						}
 #else
 						const Vector &vecNormal = vertData->Vertex( idx )->m_vecNormal;
@@ -799,16 +794,16 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 				}
 			}
 
-			if ( bRebuildNormals )
+			if ( bRebuildTangents || bRebuildNormals )
 			{
-				for ( i = 0; i < pStripGroup->numVerts; ++i )
+				if ( bRebuildNormals )
 				{
-					vertData->Vertex( pStripGroup->GetOrigMeshVertID( i ) )->m_vecNormal = vec3_origin;
+					for ( i = 0; i < pStripGroup->numVerts; ++i )
+					{
+						vertData->Vertex( pStripGroup->GetOrigMeshVertID( i ) )->m_vecNormal = vec3_origin;
+					}
 				}
-			}
 
-			if ( bRebuildNormals || bRebuildTangents )
-			{
 				if ( bHasTangentData )
 				{
 					for ( i = 0; i < pStripGroup->numVerts; ++i )
@@ -831,7 +826,9 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 							pVerts[k] = vertData->Vertex( pStripGroup->GetOrigMeshVertID( *pStripGroup->pIndex( j + k ) ) );
 						}
 
-						Vector vecNormal = CrossProduct( pVerts[1]->m_vecPosition - pVerts[0]->m_vecPosition, pVerts[1]->m_vecPosition - pVerts[2]->m_vecPosition );
+						Vector e1 = pVerts[1]->m_vecPosition - pVerts[0]->m_vecPosition;
+						Vector e2 = pVerts[1]->m_vecPosition - pVerts[2]->m_vecPosition;
+						Vector vecNormal = CrossProduct( e1, e2 );
 						if ( bRebuildNormals && IsInvalidTriangleVector( vecNormal ) )
 						{
 							LOCAL_THREAD_LOCK();
@@ -880,31 +877,20 @@ void CStudioRenderContext::R_StudioBuildMeshGroup( const char *pModelName, bool 
 							}
 
 							// any tangent space perpendicular to the normal
-							float flSign = ( vecNormal.z > 0.0f ) * 2 - 1;
+							int nSign = ( vecNormal.z > 0.0f ) * 2 - 1;
+							float flSign = nSign;
 							float a = -1.0f / ( flSign + vecNormal.z );
 							float b = vecNormal.x * vecNormal.y * a;
 							vecTangentS = -Vector( b, flSign + vecNormal.y * vecNormal.y * a, -vecNormal.y );
-							vecTangentT = Vector( 1.0f + flSign * vecNormal.x * vecNormal.x * a, flSign * b, -flSign * vecNormal.x );
+							vecTangentT = Vector( 1.0f + flSign * vecNormal.x * vecNormal.x * a, flSign * b, -nSign * vecNormal.x );
 						}
 
 						for ( int k = 0; k < 3; ++k )
 						{
-							Vector vecVertNormal;
-							if ( bRebuildNormals )
-							{
-								vecVertNormal = vecNormal;
-							}
-							else
-							{
-								vecVertNormal = pVerts[k]->m_vecNormal;
-								VectorNormalize( vecVertNormal );
-							}
-
+							Vector vecVertNormal = bRebuildNormals ? vecNormal : pVerts[k]->m_vecNormal.Normalized();
 							float flHandedness = ( DotProduct( CrossProduct( vecTangentS, vecTangentT ), vecVertNormal ) < 0.0f ) ? -1.0f : 1.0f;
-							Vector vecBinormal = CrossProduct( vecVertNormal, vecTangentS ) * flHandedness;
-							VectorNormalize( vecBinormal );
-							Vector vecTangent = CrossProduct( vecBinormal, vecVertNormal ) * flHandedness;
-							VectorNormalize( vecTangent );
+							Vector vecBinormal = ( CrossProduct( vecVertNormal, vecTangentS ) * flHandedness ).Normalized();
+							Vector vecTangent = ( CrossProduct( vecBinormal, vecVertNormal ) * flHandedness ).Normalized();
 							pTangents[k]->AsVector3D() += vecTangent;
 							pTangents[k]->w += flHandedness;
 						}
