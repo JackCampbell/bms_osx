@@ -1,0 +1,106 @@
+diff --git a/game/client/c_baseanimating.cpp b/game/client/c_baseanimating.cpp
+index 8e04191d5..15f735f55 100644
+--- a/game/client/c_baseanimating.cpp
++++ b/game/client/c_baseanimating.cpp
+@@ -783,9 +783,11 @@ extern ConVar cl_mdldetailfx_slime_time;
+ 
+ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
+ {
+-	if ( start.nType != m_mdlDetailFx.nType || !m_mdlDetailFx.bActive )
++	if ( start.nType != m_mdlDetailFx.nType || m_mdlDetailFx.bActive != true )
+ 	{
+ 		ClearMdlDetailFx();
++		if ( m_mdlDetailFx.nType < 0 || m_mdlDetailFx.nType >= 3 )
++			return false;
+ 		m_mdlDetailFx.bActive = true;
+ 		m_mdlDetailFx.bIntialized = false;
+ 		m_mdlDetailFx.nType = start.nType;
+@@ -802,10 +804,12 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
+ 		{
+ 			switch ( m_mdlDetailFx.nType )
+ 			{
++			case 1:
++				flDuration = cl_mdldetailfx_blood_time.GetFloat();
++				break;
+ 			case 2:
+ 				flDuration = cl_mdldetailfx_slime_time.GetFloat();
+ 				break;
+-			case 1:
+ 			default:
+ 				flDuration = cl_mdldetailfx_blood_time.GetFloat();
+ 				break;
+@@ -813,7 +817,7 @@ bool C_BaseAnimating::StartMdlDetailFx( const MdlDetailFxStart_t &start )
+ 		}
+ 	}
+ 
+-	m_mdlDetailFx.endTime = flDuration + gpGlobals->curtime;
++	m_mdlDetailFx.endTime = gpGlobals->curtime + flDuration;
+ 	return true;
+ }
+ 
+diff --git a/game/client/hl2/hud_autoaim.cpp b/game/client/hl2/hud_autoaim.cpp
+index e9d7596e3..8382a4515 100644
+--- a/game/client/hl2/hud_autoaim.cpp
++++ b/game/client/hl2/hud_autoaim.cpp
+@@ -168,13 +168,7 @@ bool CHUDAutoAim::ShouldDraw( void )
+ 	if ( !autoaim_enabled.IsValid() || !autoaim_enabled.GetBool() )
+ 		return false;
+ 
+-	if ( !hud_draw_active_reticle.GetBool() )
+-	{
+-		if ( !hud_draw_fixed_reticle.GetBool() )
+-			return false;
+-	}
+-
+-	return CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage();
++	return ( hud_draw_active_reticle.GetBool() || hud_draw_fixed_reticle.GetBool() ) && CHudElement::ShouldDraw() && !engine->IsDrawingLoadingImage();
+ }
+ #line 162
+ 
+diff --git a/game/client/hl2/hud_credits.cpp b/game/client/hl2/hud_credits.cpp
+index 644c1d481..b81f50dec 100644
+--- a/game/client/hl2/hud_credits.cpp
++++ b/game/client/hl2/hud_credits.cpp
+@@ -401,11 +401,11 @@ void CHudCredits::DrawOutroCreditsName( void )
+ 		}
+ 		else
+ 		{
+-			surface()->DrawSetTextPos( flHalfWidth - ( flStringWidth * 0.5f ), pCredit->flYPos );
++			surface()->DrawSetTextPos( ( iWidth / 2 ) - ( flStringWidth * 0.5f ), pCredit->flYPos );
+ 		}
+ 		surface()->DrawUnicodeString( unicode );
+-		GetStringPixelWidth( unicode, m_hTFont );
+ 		pPrevCredit = pCredit;
++		GetStringPixelWidth( unicode, m_hTFont );
+ 	}
+ #line 362
+ }
+diff --git a/game/client/hud_closecaption.cpp b/game/client/hud_closecaption.cpp
+index a2d7d1f8f..2ae055c0e 100644
+--- a/game/client/hud_closecaption.cpp
++++ b/game/client/hud_closecaption.cpp
+@@ -1586,20 +1586,10 @@ void CHudCloseCaption::CreateFonts( void )
+ 	bool bRightAligned = cc_rightaligned.GetBool();
+ 	vgui::IScheme *pScheme = vgui::scheme()->GetIScheme( GetScheme() );
+ 
+-	if ( bRightAligned )
+-	{
+-		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal_Arabic" );
+-		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold_Arabic" );
+-		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic_Arabic" );
+-		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic_Arabic" );
+-	}
+-	else
+-	{
+-		m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( "CloseCaption_Normal" );
+-		m_hFonts[CCFONT_BOLD] = pScheme->GetFont( "CloseCaption_Bold" );
+-		m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( "CloseCaption_Italic" );
+-		m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( "CloseCaption_BoldItalic" );
+-	}
++	m_hFonts[CCFONT_NORMAL] = pScheme->GetFont( bRightAligned ? "CloseCaption_Normal_Arabic" : "CloseCaption_Normal" );
++	m_hFonts[CCFONT_BOLD] = pScheme->GetFont( bRightAligned ? "CloseCaption_Bold_Arabic" : "CloseCaption_Bold" );
++	m_hFonts[CCFONT_ITALIC] = pScheme->GetFont( bRightAligned ? "CloseCaption_Italic_Arabic" : "CloseCaption_Italic" );
++	m_hFonts[CCFONT_ITALICBOLD] = pScheme->GetFont( bRightAligned ? "CloseCaption_BoldItalic_Arabic" : "CloseCaption_BoldItalic" );
+ 
+ 	m_nLineHeight = MAX( 6, vgui::surface()->GetFontTall( m_hFonts[ CCFONT_NORMAL ] ) );
+ }

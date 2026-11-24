@@ -1,0 +1,336 @@
+diff --git a/game/client/c_baseanimating.cpp b/game/client/c_baseanimating.cpp
+index 729aac301..c5b35fe84 100644
+--- a/game/client/c_baseanimating.cpp
++++ b/game/client/c_baseanimating.cpp
+@@ -4029,6 +4029,74 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
+ 
+ 	switch( event )
+ 	{
++	case AE_CL_CREATE_DLIGHT_EFFECT:
++		{
++			attachOrigin = GetAbsOrigin();
++
++			int r = 0;
++			int g = 0;
++			int b = 255;
++			int exponent = 255;
++			int radius = 255;
++			int decay = 0;
++			int style = 0;
++
++			char token[256] = { 0 };
++			const char *p = options;
++
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				r = atoi( token );
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				g = atoi( token );
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				b = atoi( token );
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				exponent = atoi( token );
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				radius = atoi( token );
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				decay = atoi( token );
++			p = nexttoken( token, p, ' ' );
++			if ( token[0] )
++				style = atoi( token );
++			if ( token[0] )
++			{
++				int iAttachment = atoi( token );
++				if ( token[0] && iAttachment == 0 )
++					iAttachment = LookupAttachment( token );
++				if ( iAttachment != -1 )
++					GetAttachment( iAttachment, attachOrigin, attachAngles );
++			}
++
++			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
++			if ( pLight )
++			{
++				pLight->m_bActive = true;
++				pLight->m_nUnknown34[1] = 0;
++				CodeLightSetOrigin( pLight, attachOrigin );
++				pLight->m_flRange = radius;
++				pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
++				pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
++				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
++				float flIntensity = powf( 2.0f, exponent + 2.0f );
++				pLight->m_flMaxDist = flIntensity;
++				float flDieTime = gpGlobals->curtime + 0.1f;
++				pLight->m_Fades[1].m_bActive = true;
++				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
++				pLight->m_Fades[1].m_flMax = 0.0f;
++				pLight->m_Fades[1].m_flMin = flIntensity;
++				CodeLightDieTime( pLight ) = flDieTime;
++				g_NewRenderer.AddCodeLight( pLight );
++			}
++		}
++		break;
++
+ 	case AE_CL_CREATE_PARTICLE_EFFECT:
+ 		{
+ 			int iAttachment = -1;
+@@ -4280,58 +4348,6 @@ void C_BaseAnimating::FireEvent( const Vector& origin, const QAngle& angles, int
+ 		}
+ 		break;
+ 
+-	case AE_CL_CREATE_DLIGHT_EFFECT:
+-		{
+-			attachOrigin = GetAbsOrigin();
+-
+-			char token[256] = { 0 };
+-			const char *p = options;
+-
+-			p = nexttoken( token, p, ' ' );
+-			int r = token[0] ? atoi( token ) : 0;
+-			p = nexttoken( token, p, ' ' );
+-			int g = token[0] ? atoi( token ) : 0;
+-			p = nexttoken( token, p, ' ' );
+-			int b = token[0] ? atoi( token ) : 255;
+-			p = nexttoken( token, p, ' ' );
+-			int exponent = token[0] ? atoi( token ) : 255;
+-			p = nexttoken( token, p, ' ' );
+-			int radius = token[0] ? atoi( token ) : 255;
+-			p = nexttoken( token, p, ' ' );
+-			int decay = token[0] ? atoi( token ) : 0;
+-			p = nexttoken( token, p, ' ' );
+-			int style = token[0] ? atoi( token ) : 0;
+-			if ( token[0] )
+-			{
+-				int iAttachment = atoi( token );
+-				if ( token[0] && iAttachment == 0 )
+-					iAttachment = LookupAttachment( token );
+-				if ( iAttachment != -1 )
+-					GetAttachment( iAttachment, attachOrigin, attachAngles );
+-			}
+-
+-			newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+-			if ( pLight )
+-			{
+-				pLight->m_bActive = true;
+-				pLight->m_nUnknown34[1] = 0;
+-				CodeLightSetOrigin( pLight, attachOrigin );
+-				pLight->m_flRange = radius;
+-				pLight->m_vecColor.x = GammaToLinearFullRange( r / 255.0f );
+-				pLight->m_vecColor.y = GammaToLinearFullRange( g / 255.0f );
+-				pLight->m_vecColor.z = GammaToLinearFullRange( b / 255.0f );
+-				float flIntensity = powf( 2.0f, exponent + 2.0f );
+-				pLight->m_flMaxDist = flIntensity;
+-				CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1f;
+-				pLight->m_Fades[1].m_bActive = true;
+-				pLight->m_Fades[1].m_flValue = -flIntensity * 10.0f;
+-				pLight->m_Fades[1].m_flMax = 0.0f;
+-				pLight->m_Fades[1].m_flMin = flIntensity;
+-				g_NewRenderer.AddCodeLight( pLight );
+-			}
+-		}
+-		break;
+-
+ 	default:
+ 		break;
+ 	}
+@@ -5075,17 +5091,12 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
+ 
+ 	for ( int i = 0; i < 3; i++ )
+ 	{
+-		color32 c;
+-		c.r = params.unknown10[i][0];
+-		c.g = params.unknown10[i][1];
+-		c.b = params.unknown10[i][2];
+-		c.a = params.unknown10[i][3];
+-		pRagdoll->m_ModulationColors[i] = c;
++		pRagdoll->m_ModulationColors[i] = *(const color32 *)params.unknown10[i];
+ 	}
+ 
+ 	matrix3x4_t boneDelta0[MAXSTUDIOBONES];
+-	matrix3x4_t boneDelta1[MAXSTUDIOBONES];
+ 	matrix3x4_t currentBones[MAXSTUDIOBONES];
++	matrix3x4_t boneDelta1[MAXSTUDIOBONES];
+ 	const float boneDt = 0.1f;
+ 
+ 	bool bInitAsClient = false;
+@@ -5094,17 +5105,17 @@ C_BaseAnimating *C_BaseAnimating::BecomeRagdollOnClient( const SClientRagdollPar
+ 	if ( bInitBoneArrays )
+ 	{
+ 		bInitAsClient = pRagdoll->InitAsClientRagdoll( boneDelta0, boneDelta1, currentBones, boneDt, m_vecForce, m_nForceBone );
++		if ( bInitAsClient )
++		{
++			return pRagdoll;
++		}
+ 	}
+ 
+-	if ( !bInitBoneArrays || !bInitAsClient )
+-	{
+-		Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
+-				 pRagdoll, bInitBoneArrays, bInitAsClient );
+-		ClientEntityList().AddToDeleteList( pRagdoll );
+-		pRagdoll = NULL;
+-	}
++	Warning( "C_BaseAnimating::BecomeRagdollOnClient failed. pRagdoll:%p bInitBoneArrays:%d bInitAsClient:%d\n",
++			 pRagdoll, bInitBoneArrays, bInitAsClient );
++	ClientEntityList().AddToDeleteList( pRagdoll );
+ 
+-	return pRagdoll;
++	return NULL;
+ }
+ #line 4732
+ 
+diff --git a/game/client/clientleafsystem.cpp b/game/client/clientleafsystem.cpp
+index ee38a3279..ec4977a0f 100644
+--- a/game/client/clientleafsystem.cpp
++++ b/game/client/clientleafsystem.cpp
+@@ -263,7 +263,7 @@ private:
+ 		signed char			m_TranslucencyCalculatedView;
+ 		Vector				m_vecBloatedAbsMins;
+ 		Vector				m_vecBloatedAbsMaxs;
+-		unsigned char		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
++		unsigned short		m_bDisableShadowDepthRendering : 1;	// Should we not render into the shadow depth map?
+ 	};
+ 
+ 	// The leaf contains an index into a list of renderables
+@@ -630,12 +630,12 @@ void CClientLeafSystem::NewRenderable( IClientRenderable* pRenderable, RenderGro
+ 	}
+ 
+ 	info.m_pRenderable = pRenderable;
+-	info.m_bDisableShadowDepthRendering = false;
+ 	info.m_RenderFrame = -1;
+ 	info.m_RenderFrame2 = -1;
+ 	info.m_TranslucencyCalculated = -1;
+ 	info.m_TranslucencyCalculatedView = VIEW_ILLEGAL;
+ 	info.m_FirstShadow = m_ShadowsOnRenderable.InvalidIndex();
++	info.m_bDisableShadowDepthRendering = false;
+ 	info.m_LeafList = m_RenderablesInLeaf.InvalidIndex();
+ 	info.m_Flags = flags;
+ 	info.m_RenderGroup = (unsigned char)type;
+diff --git a/game/client/hud_hintdisplay.cpp b/game/client/hud_hintdisplay.cpp
+index 76606c0b0..54ab1cc15 100644
+--- a/game/client/hud_hintdisplay.cpp
++++ b/game/client/hud_hintdisplay.cpp
+@@ -353,6 +353,7 @@ class CHudHintKeyDisplay : public vgui::Panel, public CHudElement
+ 
+ public:
+ 	CHudHintKeyDisplay( const char *pElementName );
++	virtual ~CHudHintKeyDisplay() {}
+ 	void Init();
+ 	void Reset();
+ 	void MsgFunc_KeyHintText( bf_read &msg );
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 01255161c..acdd56560 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -4366,6 +4366,9 @@ static void DrawOpaqueRenderables_DrawBrushModels( CClientRenderablesList::CEntr
+ 
+ static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntry *pEntitiesBegin, CClientRenderablesList::CEntry *pEntitiesEnd, ERenderDepthMode DepthMode )
+ {
++	if ( pEntitiesEnd == pEntitiesBegin )
++		return;
++
+ 	float one[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+ 	render->SetColorModulation(	one );
+ 	render->SetBlend( 1.0f );
+@@ -4375,17 +4378,16 @@ static void DrawOpaqueRenderables_DrawStaticProps( CClientRenderablesList::CEntr
+ 	
+ 	int numScheduled = 0, numAvailable = MAX_STATICS_PER_BATCH;
+ 
+-	for( CClientRenderablesList::CEntry *itEntity = pEntitiesBegin; pEntitiesEnd > itEntity; ++ itEntity )
++	for( CClientRenderablesList::CEntry *itEntity = pEntitiesBegin; itEntity < pEntitiesEnd; ++ itEntity )
+ 	{
+-		if ( itEntity->m_pRenderable )
+-			/**/;
+-		else
++		IClientRenderable *pRenderable = itEntity->m_pRenderable;
++		if ( !pRenderable )
+ 			continue;
+ 
+ 		{
+ 			Vector mins, maxs;
+-			itEntity->m_pRenderable->GetRenderBoundsWorldspace( mins, maxs );
+-			int nIndex = itEntity->m_pRenderable->GetIClientUnknown()->GetRefEHandle().GetEntryIndex();
++			pRenderable->GetRenderBoundsWorldspace( mins, maxs );
++			int nIndex = pRenderable->GetIClientUnknown()->GetRefEHandle().GetEntryIndex();
+ 			if ( !OcclusionTracker()->IsBoxVisible( 3, nIndex, mins, maxs ) )
+ 				continue;
+ 		}
+@@ -4503,7 +4505,6 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
+ 	static CClientRenderablesList::CEntry *s_pHiddenNpcEntries[ MAX_EDICTS ];
+ 	static IClientRenderable *s_pHiddenNpcRenderables[ MAX_EDICTS ];
+ 	static ClientRenderHandle_t s_HiddenNpcHandles[ MAX_EDICTS ];
+-	int numHiddenNpcs = 0;
+ 
+ 	//
+ 	// Sort everything that's not a static prop
+@@ -4514,7 +4515,7 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
+ 
+ 	CUtlVector< C_BaseAnimating * > arrBoneSetupNpcsLast( (C_BaseAnimating **)_alloca( numOpaqueEnts * sizeof( C_BaseAnimating * ) ), numOpaqueEnts, numOpaqueEnts );
+ 	CUtlVector< CClientRenderablesList::CEntry > arrRenderEntsNpcsFirst( (CClientRenderablesList::CEntry *)_alloca( numOpaqueEnts * sizeof( CClientRenderablesList::CEntry ) ), numOpaqueEnts, numOpaqueEnts );
+-	int numNpcs = 0, numNonNpcsAnimating = 0;
++	int numNpcs = 0, numNonNpcsAnimating = 0, numHiddenNpcs = 0;
+ 
+ 	for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
+ 	{
+@@ -4611,24 +4612,30 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
+ 		else
+ #endif
+ 
+-		for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
++		if ( bDrawBrushesAndProps )
+ 		{
+-			// PVS-Studio pointed out that the two sides of the if/else were identical. Fixing
+-			// this long-broken behavior would change rendering, so I fixed the code but
+-			// commented out the new behavior. Uncomment the if statement and else block
+-			// when needed.
+-			//if ( bDrawopaquestaticpropslast )
++			if ( bDrawEntities )
+ 			{
+-				if ( bDrawEntities )
++				for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
++				{
+ 					DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
+-				if ( bDrawBrushesAndProps )
+ 					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
++				}
+ 			}
+-			/*else
++			else
++			{
++				for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
++				{
++					DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
++				}
++			}
++		}
++		else if ( bDrawEntities )
++		{
++			for ( int bucket = 0; bucket < RENDER_GROUP_CFG_NUM_OPAQUE_ENT_BUCKETS; ++ bucket )
+ 			{
+-				DrawOpaqueRenderables_DrawStaticProps( pProps[bucket][0], pProps[bucket][1], DepthMode );
+ 				DrawOpaqueRenderables_Range( pEnts[bucket][0], pEnts[bucket][1], DepthMode );
+-			}*/
++			}
+ 		}
+ 
+ 
+@@ -4645,13 +4652,13 @@ void CRendering3dView::DrawOpaqueRenderables( ERenderDepthMode DepthMode, bool b
+ 	//
+ 	extern ConVar cl_csm_rope_shadows;
+ 	extern ConVar cl_csm_shadows;
+-	if ( bDrawEntities && ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == (ERenderDepthMode)4 || !m_bCSMView ||
+-		( g_CascadeLightManager.GetCSMQualityMode() > CSMQUALITY_LOW && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) )
++	if ( bDrawEntities && ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == DEPTH_MODE_GBUFFER || !m_bCSMView ||
++		( g_CascadeLightManager.GetCSMQualityMode() >= CSMQUALITY_MEDIUM && cl_csm_rope_shadows.GetBool() && cl_csm_shadows.GetBool() ) ) )
+ 	{
+ 		RopeManager()->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
+ 	}
+ 
+-	if ( DepthMode == DEPTH_MODE_NORMAL || DepthMode == DEPTH_MODE_SHADOW )
++	if ( DepthMode < DEPTH_MODE_SSA0 )
+ 	{
+ 		g_pParticleSystemMgr->DrawRenderCache( DepthMode == DEPTH_MODE_SHADOW );
+ 	}

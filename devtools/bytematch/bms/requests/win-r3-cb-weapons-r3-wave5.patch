@@ -1,0 +1,208 @@
+diff --git a/game/shared/bms/bm_basecharger.cpp b/game/shared/bms/bm_basecharger.cpp
+index d15091625..05cc7293b 100644
+--- a/game/shared/bms/bm_basecharger.cpp
++++ b/game/shared/bms/bm_basecharger.cpp
+@@ -336,10 +336,10 @@ void C_BaseCharger::UpdateClientSideAnimation( void )
+ 
+ 	float flTargetCycle = GetCycleForCharge( m_flCharge );
+ 	float flCycle = GetCycle();
+-	if ( GetEmptyChargeCycle() > flTargetCycle + 0.001f )
++	if ( flTargetCycle + 0.001f < GetEmptyChargeCycle() )
+ 	{
+ 		float flAnimSpeed = cl_charger_animspeed.GetFloat();
+-		flCycle = Approach( flTargetCycle, GetCycle(), flDelta * m_flChargeRate * flAnimSpeed );
++		flCycle = Approach( flTargetCycle, GetCycle(), m_flChargeRate * flAnimSpeed * flDelta );
+ 	}
+ 	else
+ 	{
+@@ -364,9 +364,9 @@ C_BaseCharger::C_BaseCharger()
+ 
+ float C_BaseCharger::GetCycleForCharge( float flCharge )
+ {
+-	float flFullCycle = GetFullChargeCycle();
+ 	float flEmptyCycle = GetEmptyChargeCycle();
+-	return ( flFullCycle - flEmptyCycle ) * clamp( flCharge, 0.0f, 1.0f ) + flEmptyCycle;
++	float flFullCycle = GetFullChargeCycle();
++	return RemapValClamped( flCharge, 0.0f, 1.0f, flEmptyCycle, flFullCycle );
+ }
+ 
+ int C_BaseCharger::ObjectCaps( void )
+diff --git a/game/shared/bms/bm_playeranimstate.cpp b/game/shared/bms/bm_playeranimstate.cpp
+index d1f076517..f3a3f9577 100644
+--- a/game/shared/bms/bm_playeranimstate.cpp
++++ b/game/shared/bms/bm_playeranimstate.cpp
+@@ -1367,6 +1367,25 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
+ 	m_PoseParameterData.m_iMoveX = GetBasePlayer()->LookupPoseParameter( pStudioHdr, "move_x" );
+ 	m_PoseParameterData.m_iMoveY = GetBasePlayer()->LookupPoseParameter( pStudioHdr, "move_y" );
+ 
++#ifdef CLIENT_DLL
++	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
++	{
++		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_9WAY;
++		m_PoseParameterData.m_bHasJumpGestures = true;
++	}
++	else if ( m_PoseParameterData.m_iMoveYaw != -1 && m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iBodyYaw != -1 )
++	{
++		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
++		m_PoseParameterData.m_bHasJumpGestures = false;
++	}
++	else
++	{
++		m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_NONE;
++		m_PoseParameterData.m_bHasJumpGestures = false;
++	}
++
++	return ( m_PoseParameterData.m_iAnimType != BM_ANIMTYPE_NONE );
++#else
+ 	if ( m_PoseParameterData.m_iAimPitch != -1 && m_PoseParameterData.m_iAimYaw != -1 && m_PoseParameterData.m_iMoveX != -1 && m_PoseParameterData.m_iMoveY != -1 )
+ 	{
+ 		m_PoseParameterData.m_bHasJumpGestures = true;
+@@ -1384,6 +1403,7 @@ bool CBlackMesaPlayerAnimState::SetupPoseParameters( CStudioHdr *pStudioHdr )
+ 	m_PoseParameterData.m_bHasJumpGestures = false;
+ 	m_PoseParameterData.m_iAnimType = BM_ANIMTYPE_LEGACY;
+ 	return true;
++#endif
+ }
+ 
+ float SnapYawTo( float flValue )
+@@ -1473,11 +1493,19 @@ void CBlackMesaPlayerAnimState::ComputePoseParam_MoveYaw( CStudioHdr *pStudioHdr
+ 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveX, vecCurrentMoveYaw.x );
+ 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveY, vecCurrentMoveYaw.y );
+ 	}
++#ifdef CLIENT_DLL
++	else
++	{
++		vecCurrentMoveYaw.y = flYaw;
++		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
++	}
++#else
+ 	else
+ 	{
+ 		GetBasePlayer()->SetPoseParameter( pStudioHdr, m_PoseParameterData.m_iMoveYaw, flYaw );
+ 		vecCurrentMoveYaw.y = flYaw;
+ 	}
++#endif
+ 
+ 	m_DebugAnimData.m_vecMoveYaw = vecCurrentMoveYaw;
+ }
+diff --git a/game/shared/bms/hl_gamemovement.cpp b/game/shared/bms/hl_gamemovement.cpp
+index 0f26cc132..dade0b5da 100644
+--- a/game/shared/bms/hl_gamemovement.cpp
++++ b/game/shared/bms/hl_gamemovement.cpp
+@@ -445,6 +445,48 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
+ 	if ( GetLadder() )
+ 		return true;
+ 
++#ifdef CLIENT_DLL
++	if ( !( trace.fraction < 1.0f ) || !BaseClass::OnLadder( trace ) )
++		return false;
++
++	CFuncSimpleLadder *pSimpleLadder = dynamic_cast< CFuncSimpleLadder * >( trace.m_pEnt );
++	if ( pSimpleLadder )
++	{
++		Vector vecLadderNormal = pSimpleLadder->GetClimbableNormal();
++		Vector vecTraceNormal = trace.plane.normal;
++		if ( vecLadderNormal.z < 1.0f && vecTraceNormal.z < 1.0f )
++		{
++			vecTraceNormal.z = 0.0f;
++			vecLadderNormal.z = 0.0f;
++			vecLadderNormal.NormalizeInPlace();
++			vecTraceNormal.NormalizeInPlace();
++			if ( vecLadderNormal.z < 1.0f && DotProduct( vecLadderNormal, vecTraceNormal ) < 0.9f )
++				return false;
++		}
++	}
++
++	if ( player->GetMoveType() != MOVETYPE_LADDER )
++	{
++		if ( player->GetGroundEntity() )
++		{
++			Vector vecForward;
++			AngleVectors( mv->m_vecAngles, &vecForward );
++			if ( fabs( vecForward.z ) != 1.0f )
++			{
++				Vector2D vecForward2D = vecForward.AsVector2D();
++				vecForward2D.NormalizeInPlace();
++				Vector2D vecToLadder = -trace.plane.normal.AsVector2D();
++				vecToLadder.NormalizeInPlace();
++				float flDot = DotProduct2D( vecForward2D, vecToLadder );
++				if ( flDot < sv_ladder_mount_dot.GetFloat() )
++					return false;
++				return true;
++			}
++			return false;
++		}
++	}
++	return true;
++#else
+ 	if ( trace.fraction >= 1.0f || !BaseClass::OnLadder( trace ) )
+ 		return false;
+ #line 452
+@@ -482,6 +524,7 @@ bool CHL2GameMovement::OnLadder( trace_t &trace )
+ 		}
+ 	}
+ 	return true;
++#endif
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/shared/bms/weapon_gluon_shared.cpp b/game/shared/bms/weapon_gluon_shared.cpp
+index 74f594254..55b746db7 100644
+--- a/game/shared/bms/weapon_gluon_shared.cpp
++++ b/game/shared/bms/weapon_gluon_shared.cpp
+@@ -260,7 +260,12 @@ void CWeapon_Gluon::WeaponPerformGluonTrace( CBlackMesaPlayer *pPlayer, trace_t
+ 
+ 	WeaponPerformGluonTrace_DLL( vecForward, vecRight, vecUp );
+ 
++#ifdef CLIENT_DLL
++	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
++	vecSpread *= 0.5f;
++#else
+ 	Vector vecSpread = sk_weapon_gluon_plr_spread.GetVector();
++#endif
+ 
+ 	CTraceFilterSkipTwoEntities filter( pPlayer, this, COLLISION_GROUP_NONE );
+ 	UTIL_TraceLine( vecSrc, vecSrc + vecForward * MAX_TRACE_LENGTH, MASK_SHOT, &filter, &tr );
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index 6748c802b..c4ae9d464 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -105,6 +105,30 @@ public:
+ 	void			Attack( WeaponAttackMode_t mode )
+ 	{
+ 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++#ifdef CLIENT_DLL
++		bool bSecondary = ( mode == WEAPON_ATTACK_SECONDARY );
++		if ( pPlayer )
++		{
++			FireBulletsInfo_t info;
++			int nShells = MIN( m_iClip1, bSecondary ? 2 : 1 );
++
++			Vector vecSrc = pPlayer->Weapon_ShootPosition();
++			QAngle angAim;
++			pPlayer->GetAimAngles( angAim );
++			FireWeaponBullets( pPlayer, vecSrc, angAim, GetWeaponID(), mode, CBaseEntity::GetPredictionRandomSeed( true ) );
++
++			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_PRIMARY );
++
++			m_iClip1 -= nShells;
++			if ( m_iClip1 > 0 )
++				m_nButtons |= IN_WEAPON1;
++
++			AddViewKick( mode, 1.0f );
++		}
++
++		WeaponSound( bSecondary ? WPN_DOUBLE : SINGLE );
++		SendWeaponAnimResetAttack( bSecondary ? ACT_VM_SECONDARYATTACK : ACT_VM_PRIMARYATTACK, 0.0f );
++#else
+ 		if ( pPlayer )
+ 		{
+ 			int nShells = MIN( m_iClip1, ( mode == WEAPON_ATTACK_PRIMARY ) ? 1 : 2 );
+@@ -133,6 +157,7 @@ public:
+ 
+ 		WeaponSound( ( mode == WEAPON_ATTACK_PRIMARY ) ? SINGLE : WPN_DOUBLE );
+ 		SendWeaponAnimResetAttack( ( mode == WEAPON_ATTACK_PRIMARY ) ? ACT_VM_PRIMARYATTACK : ACT_VM_SECONDARYATTACK, 0.0f );
++#endif
+ 	}
+ 
+ 	virtual void	PrimaryAttack( void )

@@ -1,0 +1,189 @@
+diff --git a/game/client/bms/bms_gib_manager_client.cpp b/game/client/bms/bms_gib_manager_client.cpp
+index 2cd3898df..7c169297b 100644
+--- a/game/client/bms/bms_gib_manager_client.cpp
++++ b/game/client/bms/bms_gib_manager_client.cpp
+@@ -111,7 +111,11 @@ void CBlackMesaGibManager::UpdateGibLimits( void )
+ 	}
+ }
+ 
++#ifdef _MSC_VER
++void CBlackMesaGibManager::Update( float frametime )
++#else
+ void CBlackMesaGibManager::FrameUpdatePostEntityThink( void )
++#endif
+ {
+ 	UpdateGibLimits();
+ 	PruneGibList();
+diff --git a/game/client/bms/bms_gib_manager_client.h b/game/client/bms/bms_gib_manager_client.h
+index f755e46a8..79a7f69fe 100644
+--- a/game/client/bms/bms_gib_manager_client.h
++++ b/game/client/bms/bms_gib_manager_client.h
+@@ -18,7 +18,11 @@ public:
+ 	CBlackMesaGibManager( const char *pszName );
+ 
+ 	virtual void LevelShutdownPostEntity( void );
++#ifdef _MSC_VER
++	virtual void Update( float frametime );
++#else
+ 	virtual void FrameUpdatePostEntityThink( void );
++#endif
+ 
+ 	virtual void AddGib( C_BaseAnimating *pGib, int iGibType );
+ 	virtual bool ShouldGib( const SBlackMesaGibCriteria &criteria );
+diff --git a/game/client/bms/c_bms_clientragdoll.cpp b/game/client/bms/c_bms_clientragdoll.cpp
+index af1c3ed8a..ad01c271b 100644
+--- a/game/client/bms/c_bms_clientragdoll.cpp
++++ b/game/client/bms/c_bms_clientragdoll.cpp
+@@ -88,9 +88,21 @@ Vector ClampVectorCoords( const Vector &vec )
+ 	{
+ 		float f = out[i];
+ 		if ( !IsFinite( f ) )
++		{
+ 			out[i] = -( MAX_COORD_FLOAT - 0.0625f );
++		}
+ 		else
++		{
++#ifdef _MSC_VER
++			if ( f < -( MAX_COORD_FLOAT - 0.0625f ) )
++				f = -( MAX_COORD_FLOAT - 0.0625f );
++			else if ( f > ( MAX_COORD_FLOAT - 0.0625f ) )
++				f = ( MAX_COORD_FLOAT - 0.0625f );
++			out[i] = f;
++#else
+ 			out[i] = Max( Min( f, MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
++#endif
++		}
+ 	}
+ 	return out;
+ }
+@@ -120,6 +132,37 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
+ 
+ 	ragdoll_t *pRagdollT = m_pRagdoll->GetRagdoll();
+ 	IPhysicsObject *pRoot = pRagdollT->list[0].pObject;
++#ifdef _MSC_VER
++	if ( pRoot )
++	{
++		Vector vecPosition;
++		pRoot->GetPosition( &vecPosition, NULL );
++
++		Vector vecReasonable = ClampVectorCoords( vecPosition );
++
++		if ( vecPosition != vecReasonable )
++		{
++			DevWarning( "%s: Unreasonable position for root physics object. Removing. Original Position (%f, %f, %f) vs. Reasonable (%f, %f, %f). [classname: %s, name: %s]\n",
++				__FUNCTION__, vecPosition.x, vecPosition.y, vecPosition.z, vecReasonable.x, vecReasonable.y, vecReasonable.z, GetClassname(), pRoot->GetName() );
++			ClientEntityList().AddToDeleteList( this );
++			return;
++		}
++
++		BaseClass::OnRestore();
++
++		if ( GetSequence() == -1 )
++		{
++			int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
++			if ( iSequence == -1 )
++				iSequence = 0;
++			BaseClass::SetSequence( iSequence );
++		}
++		return;
++	}
++
++	DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
++	ClientEntityList().AddToDeleteList( this );
++#else
+ 	if ( !pRoot )
+ 	{
+ 		DevWarning( "%s: Invalid ragdoll data or missing root physics object. Removing. [classname: %s]\n", __FUNCTION__, GetClassname() );
+@@ -147,12 +190,9 @@ void C_BlackMesaClientRagdoll::OnRestore( void )
+ 		int iSequence = SelectWeightedSequence( ACT_DIERAGDOLL );
+ 		if ( iSequence == -1 )
+ 			iSequence = 0;
+-#ifdef _MSC_VER
+-		BaseClass::SetSequence( iSequence );
+-#else
+ 		SetSequence( iSequence );
+-#endif
+ 	}
++#endif
+ }
+ 
+ CStudioHdr *C_BlackMesaClientRagdoll::OnNewModel( void )
+diff --git a/game/client/bms/c_npc_beneathticle.cpp b/game/client/bms/c_npc_beneathticle.cpp
+index 79871a445..ff021fc0d 100644
+--- a/game/client/bms/c_npc_beneathticle.cpp
++++ b/game/client/bms/c_npc_beneathticle.cpp
+@@ -80,10 +80,10 @@ LINK_ENTITY_TO_CLASS( npc_beneathticle, C_NPC_Beneathticle );
+ void C_NPC_Beneathticle::OnDataChanged( DataUpdateType_t updateType )
+ {
+ 	float flCurTime = gpGlobals->curtime;
+-	if ( m_bWasGlowing != m_bIsGlowing )
++	if ( m_bIsGlowing != m_bWasGlowing )
+ 	{
+-		m_flGlowChangeTime = flCurTime;
+ 		m_bWasGlowing = m_bIsGlowing;
++		m_flGlowChangeTime = flCurTime;
+ 	}
+ 
+ 	if ( updateType == DATA_UPDATE_CREATED )
+diff --git a/game/client/bms/hl2_clientmode.cpp b/game/client/bms/hl2_clientmode.cpp
+index 1257f0deb..ca2eee198 100644
+--- a/game/client/bms/hl2_clientmode.cpp
++++ b/game/client/bms/hl2_clientmode.cpp
+@@ -541,7 +541,10 @@ void ClientModeBlackMesaNormal::OverrideView( CViewSetup *pSetup )
+ 
+ bool ClientModeBlackMesaNormal::CreateMove( float flInputSampleTime, CUserCmd *cmd )
+ {
+-	return BaseClass::CreateMove( flInputSampleTime, cmd );
++	if ( !BaseClass::CreateMove( flInputSampleTime, cmd ) )
++		return false;
++
++	return true;
+ }
+ 
+ bool ClientModeBlackMesaNormal::ShouldDrawCrosshair( void )
+diff --git a/game/client/bms/te_brassejectmanager.cpp b/game/client/bms/te_brassejectmanager.cpp
+index 38896293a..e2c030299 100644
+--- a/game/client/bms/te_brassejectmanager.cpp
++++ b/game/client/bms/te_brassejectmanager.cpp
+@@ -48,7 +48,7 @@ BrassEjectData_t *CTE_BrassEjectManager::GetEjectData( const char *pszWeapon, co
+ 		return NULL;
+ 	}
+ 
+-	if ( !pEffects->HasElement( pszEffect ) )
++	if ( pEffects->Find( pszEffect ) == pEffects->InvalidHandle() )
+ 	{
+ 		Warning( "\tCould not find effect %s for weapon %s.\n", pszEffect, pszWeapon );
+ 		return NULL;
+diff --git a/game/client/fx_tracer.cpp b/game/client/fx_tracer.cpp
+index 077519580..982b0a63b 100644
+--- a/game/client/fx_tracer.cpp
++++ b/game/client/fx_tracer.cpp
+@@ -80,10 +80,9 @@ Vector GetTracerOrigin( const CEffectData &data )
+ 		}
+ 	}
+ 
+-	Vector vecDir;
+-	VectorSubtract( data.m_vOrigin, data.m_vStart, vecDir );
++	Vector vecDir = data.m_vOrigin - data.m_vStart;
+ 	vecDir.NormalizeInPlace();
+-	VectorMA( vecStart, TRACER_START_OFFSET, vecDir, vecStart );
++	vecStart += vecDir * TRACER_START_OFFSET;
+ 
+ 	return vecStart;
+ }
+diff --git a/game/client/hl2/hud_weaponselection.cpp b/game/client/hl2/hud_weaponselection.cpp
+index 18b799bf7..3acb94259 100644
+--- a/game/client/hl2/hud_weaponselection.cpp
++++ b/game/client/hl2/hud_weaponselection.cpp
+@@ -591,7 +591,11 @@ private:
+ 		return (float)nAmmo / (float)nMaxAmmo;
+ 	}
+ 
++#ifdef _MSC_VER
++	inline float CalcSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
++#else
+ 	static inline float CalcSecondaryAmmoFraction( C_BaseCombatWeapon *pWeapon )
++#endif
+ 	{
+ 		int nAmmoType = pWeapon->GetSecondaryAmmoType();
+ 		int nAmmo = pWeapon->GetOwner() ? pWeapon->GetOwner()->GetAmmoCount( nAmmoType ) : 0;

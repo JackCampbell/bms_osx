@@ -1,0 +1,16 @@
+diff --git a/game/client/viewrender.cpp b/game/client/viewrender.cpp
+index 4993cd9d2..9f6f70bc5 100644
+--- a/game/client/viewrender.cpp
++++ b/game/client/viewrender.cpp
+@@ -3733,7 +3733,10 @@ CRendering3dView::CRendering3dView(CViewRender *pMainView) :
+ 	m_DrawFlags( 0 ),
+ 	m_ClearFlags( 0 )
+ {
+-	V_memset( m_bUnknownFlags, 0, sizeof( m_bUnknownFlags ) );
++	( (int *)m_bUnknownFlags )[0] = 0;
++	( (int *)m_bUnknownFlags )[1] = 0;
++	( (int *)m_bUnknownFlags )[2] = 0;
++	( (int *)m_bUnknownFlags )[3] = 0;
+ }
+ 
+ 

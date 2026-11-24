@@ -1,0 +1,242 @@
+diff --git a/game/client/bms/c_npc_beneathticle.cpp b/game/client/bms/c_npc_beneathticle.cpp
+index 06366f3a9..79871a445 100644
+--- a/game/client/bms/c_npc_beneathticle.cpp
++++ b/game/client/bms/c_npc_beneathticle.cpp
+@@ -104,11 +104,7 @@ float C_NPC_Beneathticle::GetChargeAmount( void )
+ 		flFraction = ( m_flGlowChangeTime - flCurTime ) + BENEATHTICLE_GLOW_FADE_TIME;
+ 
+ 	flFraction *= ( 1.0f / BENEATHTICLE_GLOW_FADE_TIME );
+-	if ( flFraction < flMin )
+-		return flMin;
+-	if ( flFraction > 1.0f )
+-		return 1.0f;
+-	return flFraction;
++	return Clamp( flFraction, flMin, 1.0f );
+ }
+ #endif
+ 
+diff --git a/game/client/bms/c_npc_nihi_animbeam.cpp b/game/client/bms/c_npc_nihi_animbeam.cpp
+index 9ec3df764..497de748f 100644
+--- a/game/client/bms/c_npc_nihi_animbeam.cpp
++++ b/game/client/bms/c_npc_nihi_animbeam.cpp
+@@ -85,10 +85,10 @@ void C_NihiAnimeBeam::OnDataChanged( DataUpdateType_t updateType )
+ 
+ bool C_NihiAnimeBeam::ShouldDraw( void )
+ {
+-	if ( m_nState != 2 )
+-		return false;
++	if ( m_nState == 2 )
++		return BaseClass::ShouldDraw();
+ 
+-	return BaseClass::ShouldDraw();
++	return false;
+ }
+ 
+ void C_NihiAnimeBeam::Spawn( void )
+@@ -98,8 +98,8 @@ void C_NihiAnimeBeam::Spawn( void )
+ 
+ int C_NihiAnimeBeam::DrawModel( int flags )
+ {
+-	if ( m_nState != 2 )
+-		return 0;
++	if ( m_nState == 2 )
++		return BaseClass::DrawModel( flags );
+ 
+-	return BaseClass::DrawModel( flags );
++	return 0;
+ }
+diff --git a/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp b/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
+index cb364769c..7fc2949ac 100644
+--- a/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
++++ b/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
+@@ -57,6 +57,7 @@ static const char *const g_pszDetailFxTextures[] =
+ 	"decals/slime_splat_02.vtf",
+ };
+ 
++#ifndef _MSC_VER
+ static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
+ {
+ 	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
+@@ -79,6 +80,7 @@ static inline void InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
+ 		pAnimating->ClearMdlDetailFx();
+ 	}
+ }
++#endif
+ 
+ class ModelDetailFx : public CEntityMaterialProxy
+ {
+@@ -103,6 +105,10 @@ public:
+ 	}
+ 
+ 	bool ApplyDetailFx( C_BaseAnimating *pAnimating );
++#ifdef _MSC_VER
++	__declspec(noinline) bool InitMdlDetailFxTransform( C_BaseAnimating *pAnimating );
++	__declspec(noinline) void ApplyDetailFxVars( const DetailFxType_t &type, ITexture *pTexture, float flTimeLeft, float flScale, float sOffset, float tOffset );
++#endif
+ 
+ 	IMaterialVar *m_pViewModelHands;
+ 	IMaterialVar *m_pDetail;
+@@ -166,7 +172,11 @@ void ViewModelDetailFx( short nType );
+ static void CC_ViewModelFx( const CCommand &args )
+ {
+ 	short nType = RandomInt( 0, 2 );
++#ifdef _MSC_VER
++	if ( args.ArgC() >= 1 )
++#else
+ 	if ( args.ArgC() > 0 )
++#endif
+ 	{
+ 		nType = atoi( args.Arg( 1 ) );
+ 	}
+@@ -214,7 +224,12 @@ public:
+ 
+ 	void ReadRestoreHeaders( IRestore *pRestore )
+ 	{
++#ifdef _MSC_VER
++		unsigned short nVersion = pRestore->ReadShort();
++		m_bDoLoad = ( nVersion == (unsigned short)g_nDetailFxSaveVersion );
++#else
+ 		m_bDoLoad = ( pRestore->ReadShort() == g_nDetailFxSaveVersion );
++#endif
+ 	}
+ 
+ 	void Restore( IRestore *pRestore, bool fCreatePlayers )
+@@ -272,10 +287,17 @@ void ViewModelDetailFx( short nType )
+ 
+ IMaterial *ModelDetailFx::GetMaterial()
+ {
++#ifdef _MSC_VER
++	if ( m_pDetail )
++		return m_pDetail->GetOwningMaterial();
++
++	return NULL;
++#else
+ 	if ( !m_pDetail )
+ 		return NULL;
+ 
+ 	return m_pDetail->GetOwningMaterial();
++#endif
+ }
+ 
+ void CModelDetailFxWarmup::LevelInitPostEntity()
+@@ -306,6 +328,62 @@ ModelDetailFx::~ModelDetailFx()
+ 	g_DetailFxProxies.FindAndFastRemove( this );
+ }
+ 
++#ifdef _MSC_VER
++bool ModelDetailFx::InitMdlDetailFxTransform( C_BaseAnimating *pAnimating )
++{
++	MdlDetailFx_t *pFx = pAnimating->GetMdlDetailFx();
++	int nType = pFx->nType;
++	if ( nType >= 0 && nType <= 2 )
++	{
++		const DetailFxType_t &type = g_DetailFxTypes[nType];
++		float flScale = RandomFloat( type.flScaleMin, type.flScaleMax );
++		float flX = gpGlobals->curtime * cos( M_PI ) * 0.5;
++		float flY = gpGlobals->curtime * sin( M_PI ) * 0.5;
++		if ( flX < 0.0f )
++			flX += 1.0f - (int)flX;
++		if ( flY < 0.0f )
++			flY += 1.0f - (int)flY;
++		flX -= (int)flX;
++		flY -= (int)flY;
++		float flTransform[3];
++		flTransform[0] = flX;
++		flTransform[1] = flY;
++		flTransform[2] = flScale;
++		return pAnimating->SetMdlDetailFxTransform( *reinterpret_cast< const Vector * >( flTransform ) );
++	}
++	else
++	{
++		pAnimating->ClearMdlDetailFx();
++		return false;
++	}
++}
++
++void ModelDetailFx::ApplyDetailFxVars( const DetailFxType_t &type, ITexture *pTexture, float flTimeLeft, float flScale, float sOffset, float tOffset )
++{
++	m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * type.flBlendFactor );
++	m_pDetail->SetTextureValue( pTexture );
++
++	if ( type.nBlendMode != m_pDetailBlendMode->GetIntValue() )
++	{
++		m_pDetailBlendMode->SetIntValue( type.nBlendMode );
++		m_pDetail->GetOwningMaterial()->RecomputeStateSnapshots();
++	}
++
++	if ( m_pDetailTextureTransform->GetType() == MATERIAL_VAR_TYPE_MATRIX )
++	{
++		VMatrix mat;
++		MatrixBuildTranslation( mat, sOffset, tOffset, 0.0f );
++		m_pDetailTextureTransform->SetMatrixValue( mat );
++	}
++	else
++	{
++		m_pDetailTextureTransform->SetVecValue( sOffset, tOffset, 0.0f );
++	}
++
++	m_pDetailScale->SetFloatValue( flScale );
++}
++#endif
++
+ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
+ {
+ 	if ( !pAnimating )
+@@ -321,7 +399,11 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
+ 			return false;
+ 
+ 		int nType = pFx->nType;
++#ifdef _MSC_VER
++		if ( nType >= 0 && nType <= 2 )
++#else
+ 		if ( (unsigned)nType < ARRAYSIZE( g_DetailFxTypes ) )
++#endif
+ 		{
+ 			if ( !pFx->bIntialized )
+ 			{
+@@ -334,7 +416,11 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
+ 			}
+ 
+ 			float flTimeLeft = pFx->endTime - gpGlobals->curtime;
++#ifdef _MSC_VER
++			if ( !( flTimeLeft < 0.01f ) )
++#else
+ 			if ( flTimeLeft >= 0.01f )
++#endif
+ 			{
+ 				float flScale = pFx->scale;
+ 				float sOffset = pFx->sOffset;
+@@ -343,6 +429,9 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
+ 				ITexture *pTexture = materials->FindTexture( g_pszDetailFxTextures[nType], TEXTURE_GROUP_MODEL );
+ 				if ( pTexture && !pTexture->IsError() )
+ 				{
++#ifdef _MSC_VER
++					ApplyDetailFxVars( g_DetailFxTypes[nType], pTexture, flTimeLeft, flScale, sOffset, tOffset );
++#else
+ 					m_pDetailBlendFactor->SetFloatValue( clamp( flTimeLeft, 0.0f, 1.0f ) * g_DetailFxTypes[nType].flBlendFactor );
+ 					m_pDetail->SetTextureValue( pTexture );
+ 
+@@ -364,6 +453,7 @@ inline bool ModelDetailFx::ApplyDetailFx( C_BaseAnimating *pAnimating )
+ 					}
+ 
+ 					m_pDetailScale->SetFloatValue( flScale );
++#endif
+ 					return true;
+ 				}
+ 			}
+diff --git a/game/shared/bms/bms_viewmodel.cpp b/game/shared/bms/bms_viewmodel.cpp
+index 9eecd9d73..b89b011cf 100644
+--- a/game/shared/bms/bms_viewmodel.cpp
++++ b/game/shared/bms/bms_viewmodel.cpp
+@@ -131,7 +131,10 @@ C_BlackMesaViewModel::C_BlackMesaViewModel()
+ bool C_BlackMesaViewModel::ShouldPredict( void )
+ {
+ 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+-		return C_BasePlayer::IsLocalPlayer( GetOwner() );
++	{
++		if ( C_BasePlayer::IsLocalPlayer( GetOwner() ) )
++			return true;
++	}
+ 
+ 	return false;
+ }

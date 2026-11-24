@@ -1,0 +1,104 @@
+diff --git a/game/client/bms/init_0278_ui_leaveserver.cpp b/game/client/bms/init_0278_ui_leaveserver.cpp
+index 52b9ab481..fa43a39b1 100644
+--- a/game/client/bms/init_0278_ui_leaveserver.cpp
++++ b/game/client/bms/init_0278_ui_leaveserver.cpp
+@@ -187,7 +187,7 @@ void ProxyGameUI::SendMainMenuCommand( const char *pszCommand )
+ {
+ }
+ 
+-static void RunCommand( ICvar *pCvar, const char *pszCommand )
++static FORCEINLINE void RunCommand( ICvar *pCvar, const char *pszCommand )
+ {
+ 	ConCommand *pCommand = pCvar->FindCommand( pszCommand );
+ 	if ( !pCommand )
+@@ -503,6 +503,26 @@ CON_COMMAND( ui_leaveserver, "Disconnects, resets maxplayers to 1 once the local
+ 	BMSGameUI()->LeaveServer( args.Arg( 1 ) );
+ }
+ 
++static NOINLINE void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bShowTeamSelection )
++{
++	pData->m_bLevelLoadingFinishedPending = false;
++	RunCommand( pData->m_pCvar, "gameui_allowescape" );
++	if ( bShowTeamSelection )
++	{
++		ProxyUIMessage message( "teamSelectionRequested" );
++		ProxyUI_SendMessage( message );
++	}
++	pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
++	if ( !bShowTeamSelection )
++		RunCommand( pData->m_pCvar, "gameui_hide" );
++}
++
++void SendTeamSelectionRequested()
++{
++	ProxyUIMessage message( "teamSelectionRequested" );
++	ProxyUI_SendMessage( message );
++}
++
+ void ProxyGameUI::RunFrame()
+ {
+ 	IEngineVGui *pEngineVGui = m_pData->m_pEngineVGui;
+@@ -547,26 +567,14 @@ void ProxyGameUI::RunFrame()
+ 
+ 	if ( m_pData->m_bLevelLoadingFinishedPending )
+ 	{
+-		if ( !m_pData->m_bTeamSelectionRequested )
++		if ( m_pData->m_bTeamSelectionRequested )
+ 		{
+-			ProxyGameUIData *pData = m_pData;
+-			if ( flTime < pData->m_flLevelLoadingFinishedTime )
+-				return;
+-
+-			pData->m_bLevelLoadingFinishedPending = false;
+-			RunCommand( pData->m_pCvar, "gameui_allowescape" );
+-			pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
+-			RunCommand( pData->m_pCvar, "gameui_hide" );
++			m_pData->m_bTeamSelectionRequested = false;
++			FinishDeferredLevelLoading( m_pData, true );
+ 		}
+-		else
++		else if ( flTime >= m_pData->m_flLevelLoadingFinishedTime )
+ 		{
+-			m_pData->m_bTeamSelectionRequested = false;
+-			ProxyGameUIData *pData = m_pData;
+-			pData->m_bLevelLoadingFinishedPending = false;
+-			RunCommand( pData->m_pCvar, "gameui_allowescape" );
+-			ProxyUIMessage message( "teamSelectionRequested" );
+-			ProxyUI_SendMessage( message );
+-			pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
++			FinishDeferredLevelLoading( m_pData, false );
+ 		}
+ 	}
+ 
+@@ -578,8 +586,7 @@ void ProxyGameUI::RunFrame()
+ 		m_pData->m_bTeamSelectionRequested = false;
+ 		if ( pExternalUI && GetProxyUIEngineClient()->IsInMultiplayerMode() )
+ 		{
+-			ProxyUIMessage message( "teamSelectionRequested" );
+-			ProxyUI_SendMessage( message );
++			SendTeamSelectionRequested();
+ 			if ( !pEngineVGui->IsGameUIVisible() )
+ 				pEngine->ClientCmd_Unrestricted( "gameui_activate" );
+ 		}
+diff --git a/game/client/bms/init_0292_bms_show_build_info.cpp b/game/client/bms/init_0292_bms_show_build_info.cpp
+index 1a71b2d8c..84d56a820 100644
+--- a/game/client/bms/init_0292_bms_show_build_info.cpp
++++ b/game/client/bms/init_0292_bms_show_build_info.cpp
+@@ -64,7 +64,7 @@ int CHudBuildInfo::GetMonthFromString( const char *pszDate )
+ {
+ 	const char *pszMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+ 
+-	for ( int i = 0; i < ARRAYSIZE( pszMonths ); i++ )
++	for ( int i = 0; i < (int)ARRAYSIZE( pszMonths ); i++ )
+ 	{
+ 		if ( !V_strncmp( pszMonths[i], pszDate, 3 ) )
+ 			return i + 1;
+@@ -83,7 +83,7 @@ int CHudBuildInfo::GetBuildDate()
+ 	int nYear, nDay;
+ 	sscanf( szDate, "%*s %d %d", &nDay, &nYear );
+ 
+-	return ( (uint16)nYear << 16 ) | (uint8)nDay | ( nMonth << 8 );
++	return ( (uint16)nYear << 16 ) | ( (uint8)nMonth << 8 ) | (uint8)nDay;
+ }
+ 
+ int CHudBuildInfo::GetBuildTime()

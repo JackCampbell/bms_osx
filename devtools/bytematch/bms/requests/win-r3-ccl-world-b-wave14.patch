@@ -1,0 +1,42 @@
+diff --git a/game/client/c_env_cascade_light.cpp b/game/client/c_env_cascade_light.cpp
+index 1dced225d..65acdc3aa 100644
+--- a/game/client/c_env_cascade_light.cpp
++++ b/game/client/c_env_cascade_light.cpp
+@@ -1902,7 +1902,7 @@ void CCascadeLightManager::RenderViews( CCascadeLightManager::CFullCSMState &sta
+ #ifdef _MSC_VER
+ 	if ( (int)lightState.m_nShadowCascadeSize > 0 )
+ 	{
+-		const bool ( *pRenderFlags )[5] = lightState.m_CascadeRenderFlags;
++		const CascadeRenderFlags_t *pRenderFlags = lightState.m_CascadeRenderFlags;
+ 		do
+ 		{
+ 			if ( !( ( m_nUnknown9938 > 0 ) && ( nCascadeIndex >= m_nUnknown9938 ) ) &&
+diff --git a/game/client/csm_parallel_split.h b/game/client/csm_parallel_split.h
+index 4d275e964..feaf03c36 100644
+--- a/game/client/csm_parallel_split.h
++++ b/game/client/csm_parallel_split.h
+@@ -51,6 +51,15 @@ struct ShadowFrustaDebugInfo_t
+ 	float m_flZNear, m_flZFar;
+ };
+ 
++struct CascadeRenderFlags_t
++{
++	bool m_bFlags[5];
++	bool &operator[]( int i ) { return m_bFlags[i]; }
++	const bool &operator[]( int i ) const { return m_bFlags[i]; }
++	operator bool *() { return m_bFlags; }
++	operator const bool *() const { return m_bFlags; }
++};
++
+ struct SunLightState_t
+ {
+ 	uint m_nShadowCascadeSize;
+@@ -66,7 +75,7 @@ struct SunLightState_t
+ 	ShadowFrustaDebugInfo_t m_DebugInfo[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
+ 
+ 	// Black Mesa: per-cascade flags for IViewRender::UpdateCSMShadowDepthTexture (meaning not recovered)
+-	bool m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ][5];
++	CascadeRenderFlags_t m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
+ 
+ 	float m_flActualMaxShadowDist;
+ 	float m_flZLerpStartDist;

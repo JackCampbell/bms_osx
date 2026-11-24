@@ -1,0 +1,270 @@
+diff --git a/game/shared/bms/bm_healthcharger.cpp b/game/shared/bms/bm_healthcharger.cpp
+index 8db5e2f6d..11e8a6ea8 100644
+--- a/game/shared/bms/bm_healthcharger.cpp
++++ b/game/shared/bms/bm_healthcharger.cpp
+@@ -148,6 +148,9 @@ private:
+ 
+ inline void C_Item_HealthCharger::CreateLight( void )
+ {
++	if ( !cl_hpcharg_light_on.GetBool() || m_pLight )
++		return;
++
+ 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+ 	if ( pLight )
+ 	{
+@@ -175,6 +178,9 @@ inline void C_Item_HealthCharger::CreateLight( void )
+ 
+ inline void C_Item_HealthCharger::UpdateLightPosition( void )
+ {
++	if ( !m_pLight )
++		return;
++
+ 	Vector vecOrigin = vec3_origin;
+ 	QAngle angles;
+ 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+@@ -207,35 +213,22 @@ void C_Item_HealthCharger::PostDataUpdate( DataUpdateType_t updateType )
+ {
+ 	BaseClass::PostDataUpdate( updateType );
+ 
+-	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
+-	{
+-		CreateLight();
+-	}
+-
+-	if ( m_pLight )
+-	{
+-		UpdateLightPosition();
+-	}
++	CreateLight();
++	UpdateLightPosition();
+ }
+ 
+ void C_Item_HealthCharger::OnRestore( void )
+ {
+ 	BaseClass::OnRestore();
+ 
+-	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
+-	{
+-		CreateLight();
+-	}
++	CreateLight();
+ }
+ 
+ void C_Item_HealthCharger::Spawn( void )
+ {
+ 	BaseClass::Spawn();
+ 
+-	if ( cl_hpcharg_light_on.GetBool() && !m_pLight )
+-	{
+-		CreateLight();
+-	}
++	CreateLight();
+ }
+ 
+ BEGIN_DATADESC( C_Item_HealthCharger )
+diff --git a/game/shared/bms/bm_suitcharger.cpp b/game/shared/bms/bm_suitcharger.cpp
+index 4c1e34029..1513e7755 100644
+--- a/game/shared/bms/bm_suitcharger.cpp
++++ b/game/shared/bms/bm_suitcharger.cpp
+@@ -158,6 +158,9 @@ private:
+ 
+ inline void C_Item_SuitCharger::CreateLight( void )
+ {
++	if ( !cl_suitcharg_light_on.GetBool() || m_pLight )
++		return;
++
+ 	newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 1 );
+ 	if ( pLight )
+ 	{
+@@ -186,6 +189,9 @@ inline void C_Item_SuitCharger::CreateLight( void )
+ 
+ inline void C_Item_SuitCharger::UpdateLightPosition( void )
+ {
++	if ( !m_pLight )
++		return;
++
+ 	Vector vecOrigin = vec3_origin;
+ 	QAngle angles;
+ 	GetAttachment( LookupAttachment( "dlight" ), vecOrigin, angles );
+@@ -218,35 +224,22 @@ void C_Item_SuitCharger::PostDataUpdate( DataUpdateType_t updateType )
+ {
+ 	BaseClass::PostDataUpdate( updateType );
+ 
+-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
+-	{
+-		CreateLight();
+-	}
+-
+-	if ( m_pLight )
+-	{
+-		UpdateLightPosition();
+-	}
++	CreateLight();
++	UpdateLightPosition();
+ }
+ 
+ void C_Item_SuitCharger::OnRestore( void )
+ {
+ 	BaseClass::OnRestore();
+ 
+-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
+-	{
+-		CreateLight();
+-	}
++	CreateLight();
+ }
+ 
+ void C_Item_SuitCharger::Spawn( void )
+ {
+ 	BaseClass::Spawn();
+ 
+-	if ( cl_suitcharg_light_on.GetBool() && !m_pLight )
+-	{
+-		CreateLight();
+-	}
++	CreateLight();
+ }
+ 
+ BEGIN_DATADESC( C_Item_SuitCharger )
+diff --git a/game/shared/bms/weapon_hivehand.cpp b/game/shared/bms/weapon_hivehand.cpp
+index 74a7fa526..8f90322f1 100644
+--- a/game/shared/bms/weapon_hivehand.cpp
++++ b/game/shared/bms/weapon_hivehand.cpp
+@@ -73,16 +73,16 @@ public:
+ 		int iCenterX = ScreenWidth() / 2;
+ 		int iCenterY = ScreenHeight() / 2;
+ 
+-		for ( int iAngle = 45; iAngle < 405; iAngle += 90 )
++		for ( int iAngle = 45; iAngle < 360; iAngle += 90 )
+ 		{
+ 			float flRadians = DEG2RAD( iAngle );
+-			float flSin = sinf( flRadians );
+-			float flCos = cosf( flRadians );
++			float flCos = cos( flRadians );
++			float flSin = sin( flRadians );
+ 
+-			int x1 = std::floor( flCos * 14.0f + ( iCenterX + 0.5f ) );
+-			int y1 = std::floor( flSin * 14.0f + ( iCenterY + 0.5f ) );
+-			int x2 = std::floor( flCos * 22.0f + ( iCenterX + 0.5f ) );
+-			int y2 = std::floor( flSin * 22.0f + ( iCenterY + 0.5f ) );
++			int x1 = std::floor( flCos * 14.0f + iCenterX + 0.5f );
++			int y1 = std::floor( flSin * 14.0f + iCenterY + 0.5f );
++			int x2 = std::floor( flCos * 22.0f + iCenterX + 0.5f );
++			int y2 = std::floor( flSin * 22.0f + iCenterY + 0.5f );
+ 			vgui::surface()->DrawLine( x1, y1, x2, y2 );
+ 		}
+ 	}
+diff --git a/game/shared/bms/weapon_mp5.cpp b/game/shared/bms/weapon_mp5.cpp
+index aea3834ad..ca93eeef5 100644
+--- a/game/shared/bms/weapon_mp5.cpp
++++ b/game/shared/bms/weapon_mp5.cpp
+@@ -68,16 +68,18 @@ public:
+ 
+ 		WeaponAttackMode_t mode = GetCurrentAttackMode();
+ 		const Vector &vecSpread = GetBulletSpread( mode );
+-		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+-		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		float flSpreadX = vecSpread.x;
++		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		float flSpreadY = vecSpread.y;
++		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+ 		int iLength = MIN( XRES( 2 ), YRES( 2 ) );
+ 		int iCenterX = ScreenWidth() / 2;
+ 		int iCenterY = ScreenHeight() / 2;
+ 
+ 		for ( int i = 0; i < 360; i += 90 )
+ 		{
+-			float flSin = sin( DEG2RAD( i ) );
+ 			float flCos = cos( DEG2RAD( i ) );
++			float flSin = sin( DEG2RAD( i ) );
+ 			int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
+ 			int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
+ 			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
+diff --git a/game/shared/bms/weapon_rpg.cpp b/game/shared/bms/weapon_rpg.cpp
+index 2c29a8c77..dc7f1d81b 100644
+--- a/game/shared/bms/weapon_rpg.cpp
++++ b/game/shared/bms/weapon_rpg.cpp
+@@ -168,12 +168,12 @@ public:
+ 
+ 		for ( int i = 0; i < 360; i += 90 )
+ 		{
+-			float flSin = sin( DEG2RAD( i ) );
+ 			float flCos = cos( DEG2RAD( i ) );
+-			int x0 = std::floor( iSpreadX * flCos + ( iCenterX + 0.5f ) );
+-			int y0 = std::floor( iSpreadY * flSin + ( iCenterY + 0.5f ) );
+-			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + ( iCenterX + 0.5f ) );
+-			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + ( iCenterY + 0.5f ) );
++			float flSin = sin( DEG2RAD( i ) );
++			int x0 = std::floor( iSpreadX * flCos + iCenterX + 0.5f );
++			int y0 = std::floor( iSpreadY * flSin + iCenterY + 0.5f );
++			int x1 = std::floor( ( iSpreadX + iLength ) * flCos + iCenterX + 0.5f );
++			int y1 = std::floor( ( iSpreadY + iLength ) * flSin + iCenterY + 0.5f );
+ 			vgui::surface()->DrawLine( x0, y0, x1, y1 );
+ 		}
+ 
+@@ -188,20 +188,20 @@ public:
+ 
+ 			for ( float flAngle = 0.0f; flAngle < 2.0 * M_PI; flAngle += M_PI / 2 )
+ 			{
+-				float flSin = sin( flTime + flAngle );
+ 				float flCos = cos( flTime + flAngle );
++				float flSin = sin( flTime + flAngle );
+ 
+ 				int x[3], y[3];
+ 
+ 				float flX = flRadius * flCos + iCenterX;
+ 				x[0] = std::floor( flX - flSize * flSin + 0.5f );
+ 				x[1] = std::floor( flX + flSize * flSin + 0.5f );
+-				x[2] = std::floor( ( flRadius - flSize ) * flCos + ( iCenterX + 0.5f ) );
++				x[2] = std::floor( ( flRadius - flSize ) * flCos + iCenterX + 0.5f );
+ 
+ 				float flY = flRadius * flSin + iCenterY;
+ 				y[0] = std::floor( flY + flSize * flCos + 0.5f );
+ 				y[1] = std::floor( flY - flSize * flCos + 0.5f );
+-				y[2] = std::floor( ( flRadius - flSize ) * flSin + ( iCenterY + 0.5f ) );
++				y[2] = std::floor( ( flRadius - flSize ) * flSin + iCenterY + 0.5f );
+ 				vgui::surface()->DrawPolyLine( x, y, 3 );
+ 			}
+ 		}
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index 320fa5c4d..386fee5eb 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -87,9 +87,12 @@ public:
+ 
+ 		WeaponAttackMode_t mode = GetCurrentAttackMode();
+ 		const Vector &vecSpread = GetBulletSpread( mode );
+-		int iSpreadX = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.x ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+-		int iSpreadY = std::floor( ScreenWidth() * RAD2DEG( asin( vecSpread.y ) ) / pPlayer->GetDefaultFOV() + 0.5f );
+-		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, MIN( iSpreadX, iSpreadY ), 32 );
++		float flSpreadX = vecSpread.x;
++		int iSpreadX = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadX ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		float flSpreadY = vecSpread.y;
++		int iSpreadY = std::floor( (float)ScreenWidth() * RAD2DEG( ::asin( (double)flSpreadY ) ) / pPlayer->GetDefaultFOV() + 0.5f );
++		int iRadius = MIN( iSpreadX, iSpreadY );
++		vgui::surface()->DrawOutlinedCircle( ScreenWidth() / 2, ScreenHeight() / 2, iRadius, 32 );
+ 	}
+ #endif
+ 
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index 4ad61634a..f0afe4d72 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -500,15 +500,13 @@ public:
+ 		case ACT_GAUSS_SPINCYCLE_NOAMMO:
+ 		{
+ 			m_flChargeLevel = Approach( 1.0f, m_flChargeLevel, ( 1.0f / sk_weapon_tau_overcharge_time.GetFloat() ) * gpGlobals->frametime );
+-			float flAccel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
+-			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, flAccel * gpGlobals->frametime );
++			m_flCoilVelocity = Approach( sk_weapon_tau_max_coil_speed.GetFloat(), m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * gpGlobals->frametime );
+ 			break;
+ 		}
+ 		default:
+ 		{
+ 			m_flChargeLevel = Approach( 0.0f, m_flChargeLevel, gpGlobals->frametime );
+-			float flDecel = sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat();
+-			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, flDecel * ( 0.65f * gpGlobals->frametime ) );
++			m_flCoilVelocity = Approach( 0.0f, m_flCoilVelocity, ( sk_weapon_tau_max_coil_speed.GetFloat() / sk_weapon_tau_full_charge_time.GetFloat() ) * 0.65f * gpGlobals->frametime );
+ 			break;
+ 		}
+ 		}

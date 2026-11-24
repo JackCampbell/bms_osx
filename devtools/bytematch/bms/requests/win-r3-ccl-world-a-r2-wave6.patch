@@ -1,0 +1,498 @@
+diff --git a/game/client/bms/init_0243_Impact.cpp b/game/client/bms/init_0243_Impact.cpp
+index c3a8137bb..6f342ad87 100644
+--- a/game/client/bms/init_0243_Impact.cpp
++++ b/game/client/bms/init_0243_Impact.cpp
+@@ -26,7 +26,7 @@ C_BaseEntity *ParseImpactData( const CEffectData &data, Vector *vecOrigin, Vecto
+ bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, float flMagnitude, int iDamageType, int iHitbox, C_BaseEntity *pEntity, trace_t &tr, int nFlags, int maxLODToDecal );
+ 
+ void SetImpactControlPoint( CNewParticleEffect *pEffect, int nPoint, const Vector &vecImpactPoint, const Vector &vecForward, C_BaseEntity *pEntity );
+-void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity );
++void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity, trace_t &tr );
+ 
+ // Impact particle per surface material (CHAR_TEX_*)
+ static const char *s_pszImpactEffect[26] =
+@@ -82,13 +82,9 @@ void GunshotSplashCallback( const CEffectData &data )
+ 		CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::Create( tr.m_pEnt, pszEffect );
+ 		if ( pEffect->IsValid() )
+ 		{
+-			Vector vecTint;
++			Vector vecColor;
+ 			float flLuminosity;
+-			Vector vecColor = engine->GetLightForPoint( data.m_vOrigin, true );
+-			UTIL_GetNormalizedColorTintAndLuminosity( vecColor, &vecTint, &flLuminosity );
+-			float flBlend = RandomFloat( 0.5f, 0.6f );
+-			vecColor = vecTint * flBlend + Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend );
+-			flLuminosity = clamp( flLuminosity * 4.0f, 0.25f, 0.25f );
++			FX_GetImpactSplashLighting( data.m_vOrigin, &vecColor, &flLuminosity, tr );
+ 
+ 			SetImpactControlPoint( pEffect.GetObject(), 0, data.m_vOrigin, tr.plane.normal, tr.m_pEnt );
+ 			SetImpactControlPoint( pEffect.GetObject(), 3, Vector( data.m_flScale, flLuminosity, data.m_flScale / 6.0f ), tr.plane.normal, tr.m_pEnt );
+@@ -243,12 +239,12 @@ void ImpactLavCallback( const CEffectData &data )
+ DECLARE_CLIENT_EFFECT( "ImpactLav", ImpactLavCallback );
+ DECLARE_CLIENT_EFFECT( "gunshotsplash", GunshotSplashCallback );
+ 
+-void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity )
++void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity, trace_t &tr )
+ {
+ 	Vector vecTint;
+ 	UTIL_GetNormalizedColorTintAndLuminosity( engine->GetLightForPoint( position, true ), &vecTint, luminosity );
+ 
+ 	float flBlend = RandomFloat( 0.5f, 0.6f );
+-	*color = vecTint * flBlend + Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend );
++	*color = Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend ) + vecTint * flBlend;
+ 	*luminosity = clamp( *luminosity * 4.0f, 0.25f, 0.25f );
+ }
+diff --git a/game/client/bms/init_0254_AnimCycle_IMaterialProxy003.cpp b/game/client/bms/init_0254_AnimCycle_IMaterialProxy003.cpp
+index bad5dba46..2665083d6 100644
+--- a/game/client/bms/init_0254_AnimCycle_IMaterialProxy003.cpp
++++ b/game/client/bms/init_0254_AnimCycle_IMaterialProxy003.cpp
+@@ -20,6 +20,7 @@ public:
+ 
+ protected:
+ 	virtual float GetCycleFraction( const float &flCycle );
++	void SetResultLerp( const float &flLerp );
+ 
+ 	float m_flOffset;
+ };
+@@ -39,18 +40,8 @@ protected:
+ EXPOSE_INTERFACE( CProxyAnimationCycle, IMaterialProxy, "AnimCycle" IMATERIAL_PROXY_INTERFACE_VERSION );
+ EXPOSE_INTERFACE( CProxyAnimationCycleBias, IMaterialProxy, "AnimCycleBias" IMATERIAL_PROXY_INTERFACE_VERSION );
+ 
+-void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
++void CProxyAnimationCycle::SetResultLerp( const float &flLerp )
+ {
+-	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( BindArgToEntity( pC_BaseEntity ) );
+-	if ( !pAnimating )
+-	{
+-		SetFloatResult( 0.0f );
+-		return;
+-	}
+-
+-	const float &flCycle = pAnimating->GetCycle();
+-	float flLerp = GetCycleFraction( flCycle );
+-
+ 	if ( m_pResult->GetType() == MATERIAL_VAR_TYPE_VECTOR )
+ 	{
+ 		if ( m_ResultVecComp >= 0 )
+@@ -74,6 +65,20 @@ void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
+ 	}
+ }
+ 
++void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
++{
++	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( BindArgToEntity( pC_BaseEntity ) );
++	if ( !pAnimating )
++	{
++		SetFloatResult( 0.0f );
++		return;
++	}
++
++	float flCycle = pAnimating->GetCycle();
++	float flLerp = GetCycleFraction( flCycle );
++	SetResultLerp( flLerp );
++}
++
+ float CProxyAnimationCycleBias::GetCycleFraction( const float &flCycle )
+ {
+ 	return Bias( RemapValClamped( flCycle, 0.0f, m_flOffset, 1.0f, 0.0f ), m_flBias );
+diff --git a/game/client/bms/init_0266_CProp_Flare.cpp b/game/client/bms/init_0266_CProp_Flare.cpp
+index 2be97d4d9..bb0f744d6 100644
+--- a/game/client/bms/init_0266_CProp_Flare.cpp
++++ b/game/client/bms/init_0266_CProp_Flare.cpp
+@@ -29,9 +29,13 @@ public:
+ 
+ private:
+ 	void StartBurnSound();
+-	inline void StartFlare();
++	FORCEINLINE void StartFlare();
++	void UpdateSmoke();
++	void UpdateSmokeEffect( const Vector &vecOrigin, const QAngle &angAngles );
++	void UpdateLight( const Vector &vecOrigin, const QAngle &angAngles );
++	void UpdateFire( const Vector &vecOrigin, const QAngle &angAngles );
+ 
+-	void StopSmoke()
++	FORCEINLINE void StopSmoke()
+ 	{
+ 		if ( m_pSmokeEffect )
+ 		{
+@@ -41,7 +45,7 @@ private:
+ 		}
+ 	}
+ 
+-	void StopFlare()
++	FORCEINLINE void StopFlare()
+ 	{
+ 		StopSmoke();
+ 
+@@ -98,28 +102,48 @@ C_Prop_Flare::~C_Prop_Flare()
+ 	StopFlare();
+ }
+ 
+-void C_Prop_Flare::ClientThink()
++void C_Prop_Flare::UpdateSmoke()
+ {
+-	Vector vecOrigin;
+-	QAngle angAngles;
+-	if ( m_iFuseAttachment == -1 || !GetAttachment( m_iFuseAttachment, vecOrigin, angAngles ) )
++	if ( m_bUnderwater )
+ 	{
+-		vecOrigin = GetAbsOrigin();
+-		angAngles = GetAbsAngles();
++		if ( !m_pSmokeEffect )
++		{
++			m_pSmokeEffect = ParticleProp()->Create( "prop_flare_smoke", PATTACH_CUSTOMORIGIN, 0 );
++		}
+ 	}
+-
+-	if ( !m_bUnderwater )
++	else
+ 	{
+ 		StopSmoke();
+ 	}
+-	else if ( m_pSmokeEffect )
++}
++
++void C_Prop_Flare::UpdateLight( const Vector &vecOrigin, const QAngle &angAngles )
++{
++	if ( !m_pLight )
+ 	{
+-		Vector vecForward, vecRight, vecUp;
+-		AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
+-		m_pSmokeEffect->SetControlPoint( 0, vecOrigin );
+-		m_pSmokeEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
++		m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
++		if ( m_pLight )
++		{
++			m_pLight->m_bActive = true;
++			m_pLight->m_nUnknown34[1] = 2;
++			m_pLight->m_flRange = 96.0f;
++			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
++			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
++			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
++			m_pLight->m_flMaxDist = m_flLightIntensity;
++			CodeLightStyle( m_pLight ) = m_nLightStyle;
++			g_NewRenderer.AddCodeLight( m_pLight );
++		}
+ 	}
+ 
++	if ( m_pLight )
++	{
++		CodeLightSetOrigin( m_pLight, vecOrigin );
++	}
++}
++
++void C_Prop_Flare::UpdateFire( const Vector &vecOrigin, const QAngle &angAngles )
++{
+ 	if ( m_pFireEffect )
+ 	{
+ 		Vector vecForward, vecRight, vecUp;
+@@ -135,28 +159,36 @@ void C_Prop_Flare::ClientThink()
+ 			m_pFireEffect->SetControlPoint( 1, Vector( flVisible, flVisible, flVisible ) );
+ 		}
+ 	}
++}
+ 
+-	if ( !m_pLight )
++void C_Prop_Flare::UpdateSmokeEffect( const Vector &vecOrigin, const QAngle &angAngles )
++{
++	if ( !m_bUnderwater )
+ 	{
+-		m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
+-		if ( m_pLight )
+-		{
+-			m_pLight->m_bActive = true;
+-			m_pLight->m_nUnknown34[1] = 2;
+-			m_pLight->m_flRange = 96.0f;
+-			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+-			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+-			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+-			m_pLight->m_flMaxDist = m_flLightIntensity;
+-			CodeLightStyle( m_pLight ) = m_nLightStyle;
+-			g_NewRenderer.AddCodeLight( m_pLight );
+-		}
++		StopSmoke();
+ 	}
++	else if ( m_pSmokeEffect )
++	{
++		Vector vecForward, vecRight, vecUp;
++		AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
++		m_pSmokeEffect->SetControlPoint( 0, vecOrigin );
++		m_pSmokeEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
++	}
++}
+ 
+-	if ( m_pLight )
++void C_Prop_Flare::ClientThink()
++{
++	Vector vecOrigin;
++	QAngle angAngles;
++	if ( m_iFuseAttachment == -1 || !GetAttachment( m_iFuseAttachment, vecOrigin, angAngles ) )
+ 	{
+-		CodeLightSetOrigin( m_pLight, vecOrigin );
++		vecOrigin = GetAbsOrigin();
++		angAngles = GetAbsAngles();
+ 	}
++
++	UpdateSmokeEffect( vecOrigin, angAngles );
++	UpdateFire( vecOrigin, angAngles );
++	UpdateLight( vecOrigin, angAngles );
+ }
+ 
+ void C_Prop_Flare::StartBurnSound()
+@@ -177,6 +209,19 @@ void C_Prop_Flare::StartBurnSound()
+ 	}
+ }
+ 
++FORCEINLINE void C_Prop_Flare::StartFlare()
++{
++	UpdateSmoke();
++
++	if ( !m_pFireEffect )
++	{
++		m_pFireEffect = ParticleProp()->Create( "prop_flare_fire", PATTACH_CUSTOMORIGIN, 0 );
++	}
++
++	StartBurnSound();
++	SetNextClientThink( CLIENT_THINK_ALWAYS );
++}
++
+ void C_Prop_Flare::OnDataChanged( DataUpdateType_t updateType )
+ {
+ 	BaseClass::OnDataChanged( updateType );
+@@ -195,23 +240,3 @@ void C_Prop_Flare::OnDataChanged( DataUpdateType_t updateType )
+ 	StopFlare();
+ 	SetNextClientThink( CLIENT_THINK_NEVER );
+ }
+-
+-inline void C_Prop_Flare::StartFlare()
+-{
+-	if ( !m_bUnderwater )
+-	{
+-		StopSmoke();
+-	}
+-	else if ( !m_pSmokeEffect )
+-	{
+-		m_pSmokeEffect = ParticleProp()->Create( "prop_flare_smoke", PATTACH_CUSTOMORIGIN, 0 );
+-	}
+-
+-	if ( !m_pFireEffect )
+-	{
+-		m_pFireEffect = ParticleProp()->Create( "prop_flare_fire", PATTACH_CUSTOMORIGIN, 0 );
+-	}
+-
+-	StartBurnSound();
+-	SetNextClientThink( CLIENT_THINK_ALWAYS );
+-}
+diff --git a/game/client/bms/init_0284.cpp b/game/client/bms/init_0284.cpp
+index a4238d3b7..b34141675 100644
+--- a/game/client/bms/init_0284.cpp
++++ b/game/client/bms/init_0284.cpp
+@@ -92,6 +92,23 @@ bool CBlackMesaSpectatorGUI::GetControllerHint( const SpectatorHintDef_t &def, S
+ 	return true;
+ }
+ 
++static const char *GetSpectatorModeToken( int iMode )
++{
++	switch ( iMode )
++	{
++	case OBS_MODE_FIXED:
++		return "#Spec_Mode2";
++	case OBS_MODE_IN_EYE:
++		return "#Spec_Mode3";
++	case OBS_MODE_CHASE:
++		return "#Spec_Mode4";
++	case OBS_MODE_ROAMING:
++		return "#Spec_Mode5";
++	default:
++		return NULL;
++	}
++}
++
+ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int tall )
+ {
+ 	int iMode = GetSpectatorMode();
+@@ -99,23 +116,18 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
+ 	{
+ 		IGameResources *gr = GameResources();
+ 		int iTarget = GetSpectatorTarget();
+-		if ( iTarget <= 0 )
+-			return;
+-		if ( !gr || iTarget > gpGlobals->maxClients || !gr->IsConnected( iTarget ) )
++		if ( !gr || iTarget <= 0 || iTarget > gpGlobals->maxClients || !gr->IsConnected( iTarget ) )
+ 			return;
+ 
+ 		Color clrTitle = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIOrange );
+ 		Color clrName = BmsUI_GetTeamColor( gr->GetTeam( iTarget ), g_clrBmsUIWhite );
+ 		int right = x + wide - BmsUI_YRes( 26 );
+ 		int iHealth = gr->GetHealth( iTarget );
+-		if ( !gr->IsAlive( iTarget ) || iHealth < 1 )
++		bool bShowHealth = gr->IsAlive( iTarget ) && iHealth > 0;
++		int nameRight = bShowHealth ? right - BmsUI_GetCounterWide( m_Style, iHealth ) : right;
++		BmsUI_DrawPlayerPanel( m_Style, m_Avatar, x, y, wide, tall, clrTitle, "#BMS_Spec_Spectating", iTarget, clrName, nameRight );
++		if ( bShowHealth )
+ 		{
+-			BmsUI_DrawPlayerPanel( m_Style, m_Avatar, x, y, wide, tall, clrTitle, "#BMS_Spec_Spectating", iTarget, clrName, right );
+-		}
+-		else
+-		{
+-			int counterWide = BmsUI_GetCounterWide( m_Style, iHealth );
+-			BmsUI_DrawPlayerPanel( m_Style, m_Avatar, x, y, wide, tall, clrTitle, "#BMS_Spec_Spectating", iTarget, clrName, right - counterWide );
+ 			BmsUI_DrawCounter( m_Style, right, y + tall / 2, iHealth, m_iHealthTexture, gr->GetTeam( iTarget ) );
+ 		}
+ 	}
+@@ -123,17 +135,7 @@ void CBlackMesaSpectatorGUI::DrawSpectatedPlayer( int x, int y, int wide, int ta
+ 	{
+ 		BmsUI_DrawBackground( x, y, wide, tall );
+ 
+-		const char *pszMode = NULL;
+-		switch ( iMode )
+-		{
+-		case OBS_MODE_FIXED:
+-			pszMode = "#Spec_Mode2";
+-			break;
+-		case OBS_MODE_ROAMING:
+-			pszMode = "#Spec_Mode5";
+-			break;
+-		}
+-
++		const char *pszMode = GetSpectatorModeToken( iMode );
+ 		BmsUI_DrawTitleAndText( m_Style, x + BmsUI_YRes( 26 ), y, tall, x + wide, "#BMS_Spec_Spectating", g_clrBmsUIOrange,
+ 			BmsUI_Localize( pszMode ), g_clrBmsUIWhite );
+ 	}
+diff --git a/game/client/bms/init_0285.cpp b/game/client/bms/init_0285.cpp
+index 7ccf451c5..48ef365e7 100644
+--- a/game/client/bms/init_0285.cpp
++++ b/game/client/bms/init_0285.cpp
+@@ -86,14 +86,27 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
+ 
+ static bool IsValidSpectatorMode( int iMode )
+ {
+-	if ( iMode == OBS_MODE_FIXED || iMode == OBS_MODE_IN_EYE || iMode == OBS_MODE_CHASE || iMode == OBS_MODE_ROAMING )
++	switch ( iMode )
++	{
++	case OBS_MODE_FIXED:
++		return true;
++	case OBS_MODE_IN_EYE:
++		return true;
++	case OBS_MODE_CHASE:
+ 		return true;
+-	return false;
++	case OBS_MODE_ROAMING:
++		return true;
++	default:
++		return false;
++	}
+ }
+ 
+ void CBlackMesaSpectatorGUI::Paint()
+ {
+-	if ( !IsValidSpectatorMode( GetSpectatorMode() ) || BmsUI_IsGameUIVisible() )
++	if ( !IsValidSpectatorMode( GetSpectatorMode() ) )
++		return;
++
++	if ( BmsUI_IsGameUIVisible() )
+ 		return;
+ 
+ 	int hintsTall = BmsUI_YRes( 52 );
+@@ -192,11 +205,11 @@ void CBlackMesaSpectatorGUI::OnThink()
+ 		m_flNextHintUpdate = gpGlobals->realtime + 0.25f;
+ 	}
+ 
+-	if ( gpGlobals->realtime < m_flNextAvatarRequest )
+-		return;
+-
+-	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+-		BmsUI_RequestAvatar( i );
++	if ( gpGlobals->realtime >= m_flNextAvatarRequest )
++	{
++		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
++			BmsUI_RequestAvatar( i );
+ 
+-	m_flNextAvatarRequest = gpGlobals->realtime + 2.0f;
++		m_flNextAvatarRequest = gpGlobals->realtime + 2.0f;
++	}
+ }
+diff --git a/game/client/bms/init_0286.cpp b/game/client/bms/init_0286.cpp
+index f4dc74130..6b3bfd8c6 100644
+--- a/game/client/bms/init_0286.cpp
++++ b/game/client/bms/init_0286.cpp
+@@ -265,9 +265,11 @@ extern IGameUIFuncs *gameuifuncs;
+ 
+ void CBlackMesaDeathmatchMenu::OnCommand( const char *command )
+ {
+-	bool bCancel = !V_stricmp( command, "vguicancel" );
+-	if ( !bCancel )
++	bool bCancel = false;
++	if ( V_stricmp( command, "vguicancel" ) )
+ 		engine->ClientCmd( const_cast< char * >( command ) );
++	else
++		bCancel = true;
+ 
+ 	if ( !V_stricmp( command, "jointeam 1" ) || ( bCancel && GetSpectatorMode() != OBS_MODE_NONE && GetSpectatorMode() != OBS_MODE_DEATHCAM ) )
+ 		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
+@@ -321,24 +323,17 @@ void CBlackMesaDeathmatchMenu::UpdateButtons()
+ 
+ 	if ( !m_bFadeStarted )
+ 	{
+-		m_flStartTime = -gpGlobals->curtime - 1.0f - GetLoadFadeTime();
++		m_flStartTime = -gpGlobals->curtime - GetLoadFadeTime() - 1.0f;
+ 		m_bFadeStarted = true;
+ 	}
+ 
+ 	if ( !pPlayer || !g_pGameRules )
+ 		return;
+ 
+-	if ( pAllowSpectators )
+-	{
+-		if ( pAllowSpectators->GetInt() )
+-			m_pSpectateButton->SetVisible( true );
+-		else
+-			m_pSpectateButton->SetVisible( false );
+-	}
++	if ( pAllowSpectators && pAllowSpectators->GetInt() )
++		m_pSpectateButton->SetVisible( true );
+ 	else
+-	{
+ 		m_pSpectateButton->SetVisible( false );
+-	}
+ }
+ 
+ void CBlackMesaDeathmatchMenu::OnThink()
+@@ -350,8 +345,7 @@ void CBlackMesaDeathmatchMenu::OnThink()
+ 
+ 	if ( gpGlobals->curtime - m_flStartTime < GetLoadFadeTime() )
+ 	{
+-		float flElapsed = gpGlobals->curtime - m_flStartTime;
+-		int alpha = ( 1.0f - flElapsed / GetLoadFadeTime() ) * 255.0f;
++		int alpha = 255.0f - ( ( gpGlobals->curtime - m_flStartTime ) / GetLoadFadeTime() ) * 255.0f;
+ 		m_pMapImage->SetAlpha( alpha );
+ 		m_pProgress->SetAlpha( alpha );
+ 		m_pInfoLabel->SetVisible( false );
+diff --git a/game/client/bms/init_0289_chooseteam.cpp b/game/client/bms/init_0289_chooseteam.cpp
+index 05a97c6bf..67d28c1d0 100644
+--- a/game/client/bms/init_0289_chooseteam.cpp
++++ b/game/client/bms/init_0289_chooseteam.cpp
+@@ -28,9 +28,11 @@ extern IGameUIFuncs *gameuifuncs;
+ 
+ void CBlackMesaTeamMenu::OnCommand( const char *command )
+ {
+-	bool bCancel = !V_stricmp( command, "vguicancel" );
+-	if ( !bCancel )
++	bool bCancel = false;
++	if ( V_stricmp( command, "vguicancel" ) )
+ 		engine->ClientCmd( const_cast< char * >( command ) );
++	else
++		bCancel = true;
+ 
+ 	if ( !V_stricmp( command, "jointeam 1" ) || ( bCancel && GetSpectatorMode() != OBS_MODE_NONE && GetSpectatorMode() != OBS_MODE_DEATHCAM ) )
+ 		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
+@@ -166,8 +168,7 @@ void CBlackMesaTeamMenu::OnThink()
+ 
+ 	if ( gpGlobals->curtime - m_flStartTime < GetLoadFadeTime() )
+ 	{
+-		float flElapsed = gpGlobals->curtime - m_flStartTime;
+-		int alpha = ( 1.0f - flElapsed / GetLoadFadeTime() ) * 255.0f;
++		int alpha = 255.0f - ( ( gpGlobals->curtime - m_flStartTime ) / GetLoadFadeTime() ) * 255.0f;
+ 		m_pMapImage->SetAlpha( alpha );
+ 		m_pProgress->SetAlpha( alpha );
+ 		m_pInfoLabel->SetVisible( false );

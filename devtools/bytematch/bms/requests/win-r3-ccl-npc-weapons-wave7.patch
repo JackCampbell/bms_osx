@@ -1,0 +1,170 @@
+diff --git a/game/client/bms/c_npc_nihi_Shield.cpp b/game/client/bms/c_npc_nihi_Shield.cpp
+index a434bd181..ef355fa09 100644
+--- a/game/client/bms/c_npc_nihi_Shield.cpp
++++ b/game/client/bms/c_npc_nihi_Shield.cpp
+@@ -356,7 +356,7 @@ void C_NihiBallz::GetRenderBounds( Vector& theMins, Vector& theMaxs )
+ {
+ 	BaseClass::GetRenderBounds( theMins, theMaxs );
+ 
+-	if ( m_nBallTypeNum < NIHIBALL_TYPE_SCALED_FIRST || m_nBallTypeNum > NIHIBALL_TYPE_SCALED_LAST )
++	if ( m_nBallTypeNum != NIHIBALL_TYPE_SCALED_FIRST && m_nBallTypeNum != NIHIBALL_TYPE_SCALED_LAST )
+ 		return;
+ 
+ 	theMins.x *= m_fMyRadius;
+diff --git a/game/client/bms/c_npc_xontroller.cpp b/game/client/bms/c_npc_xontroller.cpp
+index 4071b8bab..c6a527b45 100644
+--- a/game/client/bms/c_npc_xontroller.cpp
++++ b/game/client/bms/c_npc_xontroller.cpp
+@@ -35,33 +35,7 @@ public:
+ 	virtual void ClientThink( void );
+ 	virtual void OnDataChanged( DataUpdateType_t updateType );
+ 
+-	float GetGlowFraction( void )
+-	{
+-		float flMin = IsAlive() ? 0.0625f : 0.0f;
+-		float flCurTime = gpGlobals->curtime;
+-
+-		float flFraction;
+-		if ( m_bIsGlowing )
+-		{
+-			flFraction = flCurTime - m_flGlowChangeTime;
+-		}
+-		else
+-		{
+-			flFraction = ( m_flGlowChangeTime + XONTROLLER_GLOW_FADE_TIME ) - flCurTime;
+-		}
+-
+-		flFraction /= XONTROLLER_GLOW_FADE_TIME;
+-		if ( flFraction < flMin )
+-		{
+-			flFraction = flMin;
+-		}
+-		else if ( flFraction > 1.0f )
+-		{
+-			flFraction = 1.0f;
+-		}
+-
+-		return flFraction;
+-	}
++	float GetGlowFraction( void );
+ 
+ private:
+ 	bool m_bIsGlowing;
+@@ -115,26 +89,10 @@ public:
+ void CMaterialProxyControllerCharge::OnBind( void *pC_BaseEntity )
+ {
+ 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+-	if ( pAnimating )
++	if ( pAnimating && FClassnameIs( pAnimating, "npc_xontroller" ) )
+ 	{
+-		if ( FClassnameIs( pAnimating, "npc_xontroller" ) )
+-		{
+-			C_NPC_Xontroller *pXontroller = static_cast< C_NPC_Xontroller * >( pAnimating );
+-			float flMin = pXontroller->IsAlive() ? 0.0625f : 0.0f;
+-			float flCurTime = gpGlobals->curtime;
+-			float flFraction;
+-			if ( pXontroller->m_bIsGlowing )
+-				flFraction = flCurTime - pXontroller->m_flGlowChangeTime;
+-			else
+-				flFraction = ( pXontroller->m_flGlowChangeTime + XONTROLLER_GLOW_FADE_TIME ) - flCurTime;
+-			flFraction /= XONTROLLER_GLOW_FADE_TIME;
+-			if ( flFraction < flMin )
+-				flFraction = flMin;
+-			else if ( flFraction > 1.0f )
+-				flFraction = 1.0f;
+-			SetFloatResult( flFraction );
+-			return;
+-		}
++		SetFloatResult( static_cast< C_NPC_Xontroller * >( pAnimating )->GetGlowFraction() );
++		return;
+ 	}
+ 	SetFloatResult( 0.0f );
+ }
+@@ -183,4 +141,15 @@ void C_NPC_Xontroller::OnDataChanged( DataUpdateType_t updateType )
+ 	SetNextClientThink( CLIENT_THINK_ALWAYS );
+ }
+ 
++float C_NPC_Xontroller::GetGlowFraction( void )
++{
++	float flMin = IsAlive() ? 0.0625f : 0.0f;
++	float flCurTime = gpGlobals->curtime;
++	float flFraction = m_bIsGlowing
++		? ( flCurTime - m_flGlowChangeTime )
++		: ( ( m_flGlowChangeTime - flCurTime ) + XONTROLLER_GLOW_FADE_TIME );
++	flFraction /= XONTROLLER_GLOW_FADE_TIME;
++	return flFraction < flMin ? flMin : ( flFraction > 1.0f ? 1.0f : flFraction );
++}
++
+ EXPOSE_INTERFACE( CMaterialProxyControllerCharge, IMaterialProxy, "ControllerCharge" IMATERIAL_PROXY_INTERFACE_VERSION );
+diff --git a/game/client/bms/c_npc_xort.cpp b/game/client/bms/c_npc_xort.cpp
+index 22739e23d..0a74d4c06 100644
+--- a/game/client/bms/c_npc_xort.cpp
++++ b/game/client/bms/c_npc_xort.cpp
+@@ -72,33 +72,7 @@ public:
+ 		return m_nXortState == XORT_STATE_DISPELLING || m_nXortState == XORT_STATE_POSSESSED;
+ 	}
+ 
+-	float GetLoveBandsFraction( void )
+-	{
+-		float flMin = IsAlive() ? 0.03125f : 0.0f;
+-		float flCurTime = gpGlobals->curtime;
+-
+-		float flFraction;
+-		if ( m_nXortState == XORT_STATE_DISPELLING )
+-		{
+-			flFraction = flCurTime - m_flDispelChangeTime;
+-		}
+-		else
+-		{
+-			flFraction = ( m_flDispelChangeTime + XORT_LOVEBANDS_FADE_TIME ) - flCurTime;
+-		}
+-
+-		flFraction /= XORT_LOVEBANDS_FADE_TIME;
+-		if ( flFraction < flMin )
+-		{
+-			flFraction = flMin;
+-		}
+-		else if ( flFraction > 1.0f )
+-		{
+-			flFraction = 1.0f;
+-		}
+-
+-		return flFraction;
+-	}
++	float GetLoveBandsFraction( void );
+ 
+ private:
+ 	bool					m_bWasDispelling;
+@@ -436,19 +410,23 @@ void XortDispelCallback( const CEffectData &data )
+ 
+ DECLARE_CLIENT_EFFECT( "XortDispel", XortDispelCallback );
+ 
++float C_NPC_Xort::GetLoveBandsFraction( void )
++{
++	float flMin = IsAlive() ? 0.03125f : 0.0f;
++	float flCurTime = gpGlobals->curtime;
++	float flFraction = ( m_nXortState == XORT_STATE_DISPELLING )
++		? ( flCurTime - m_flDispelChangeTime )
++		: ( ( m_flDispelChangeTime - flCurTime ) + XORT_LOVEBANDS_FADE_TIME );
++	flFraction /= XORT_LOVEBANDS_FADE_TIME;
++	return flFraction < flMin ? flMin : ( flFraction > 1.0f ? 1.0f : flFraction );
++}
++
+ void CMaterialProxyXortLoveBands::OnBind( void *pC_BaseEntity )
+ {
+ 	C_BaseAnimating *pAnimating = BindArgToEntity( pC_BaseEntity )->GetBaseAnimating();
+-	if ( pAnimating )
++	if ( pAnimating && FClassnameIs( pAnimating, "npc_xort" ) )
+ 	{
+-		if ( FClassnameIs( pAnimating, "npc_xort" ) )
+-		{
+-			SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+-		}
+-		else
+-		{
+-			SetFloatResult( 0.0f );
+-		}
++		SetFloatResult( static_cast< C_NPC_Xort * >( pAnimating )->GetLoveBandsFraction() );
+ 	}
+ 	else
+ 	{

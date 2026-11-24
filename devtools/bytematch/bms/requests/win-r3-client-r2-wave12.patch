@@ -1,0 +1,13 @@
+diff --git a/game/client/physics.cpp b/game/client/physics.cpp
+index 345fe8033..6f73e42ee 100644
+--- a/game/client/physics.cpp
++++ b/game/client/physics.cpp
+@@ -975,7 +975,7 @@ static inline Vector GetReasonablePosition( const Vector &vecPosition )
+ 		if ( !IsFinite( vecReasonable[i] ) )
+ 			vecReasonable[i] = -( MAX_COORD_FLOAT - 0.0625f );
+ 		else
+-			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
++			vecReasonable[i] = Clamp( vecReasonable[i], -( MAX_COORD_FLOAT - 0.0625f ), MAX_COORD_FLOAT - 0.0625f );
+ 	}
+ 	return vecReasonable;
+ }

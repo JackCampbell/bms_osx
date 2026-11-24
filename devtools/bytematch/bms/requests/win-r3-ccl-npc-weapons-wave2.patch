@@ -1,0 +1,171 @@
+diff --git a/game/client/bms/c_bms_clientragdoll.cpp b/game/client/bms/c_bms_clientragdoll.cpp
+index 80d3bc265..348092f80 100644
+--- a/game/client/bms/c_bms_clientragdoll.cpp
++++ b/game/client/bms/c_bms_clientragdoll.cpp
+@@ -211,18 +211,18 @@ void C_BlackMesaClientRagdoll::BloodPoolThink( void )
+ 	if ( GetAbsVelocity().LengthSqr() >= 1.0f )
+ 		return;
+ 
+-	if ( !UTIL_IsGroundLevel( 32.0f, GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
++	if ( !UTIL_IsGroundLevel( 32.0f, C_BaseEntity::GetAbsOrigin(), 32.0f, MASK_SOLID_BRUSHONLY, this, false ) )
+ 	{
+ 		m_fNextBloodThink = -1.0f;
+ 		return;
+ 	}
+ 
+ 	trace_t tr;
+-	UTIL_TraceLine( GetAbsOrigin(), GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
++	QAngle angles;
++	UTIL_TraceLine( C_BaseEntity::GetAbsOrigin(), C_BaseEntity::GetAbsOrigin() - Vector( 0, 0, 32 ), MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_DEBRIS, &tr );
+ 
+ 	if ( !tr.startsolid && tr.fraction != 1.0f && tr.DidHitWorld() )
+ 	{
+-		QAngle angles;
+ 		VectorAngles( tr.plane.normal, angles );
+ 		Vector vecPosition = tr.endpos;
+ 
+@@ -283,7 +283,7 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
+ 	int nModelIndex = GetModelIndex();
+ 	Vector vecVelocity = ClampVectorLength( vecForce, RandomFloat( 768.0f, 1536.0f ) );
+ 
+-	breakablepropparams_t params( vecOrigin, GetRenderAngles(), vecVelocity, RandomAngularImpulse( -22.5f, 22.5f ) );
++	breakablepropparams_t params( vecOrigin, C_BaseAnimating::GetRenderAngles(), vecVelocity, RandomAngularImpulse( -22.5f, 22.5f ) );
+ 	params.impactEnergyScale = 1.0f;
+ 	params.defBurstScale = cl_gib_force_scale.GetFloat();
+ 	params.defCollisionGroup = COLLISION_GROUP_NONE;
+@@ -295,7 +295,7 @@ bool C_BlackMesaClientRagdoll::GibRagdoll( const Vector &vecOrigin, const Vector
+ 
+ 	if ( iDeathFlags & 2 )
+ 	{
+-		DispatchParticleEffect( "gloun_entburst", GetAbsOrigin(), GetAbsOrigin() + Vector( 0, 0, CollisionProp()->OBBSize().z ), GetAbsAngles() );
++		DispatchParticleEffect( "gloun_entburst", C_BaseEntity::GetAbsOrigin(), C_BaseEntity::GetAbsOrigin() + Vector( 0, 0, CollisionProp()->OBBSize().z ), C_BaseEntity::GetAbsAngles() );
+ 
+ 		for ( auto &hGib : gibs )
+ 		{
+diff --git a/game/client/bms/c_npc_nihi_teles.cpp b/game/client/bms/c_npc_nihi_teles.cpp
+index 6c77bb680..e9a6c734c 100644
+--- a/game/client/bms/c_npc_nihi_teles.cpp
++++ b/game/client/bms/c_npc_nihi_teles.cpp
+@@ -82,16 +82,14 @@ void C_NihiPortalsTeleProp::Spawn( void )
+ 
+ int C_NihiPortalsTeleProp::DrawModel( int flags )
+ {
+-	if ( !m_bHoldingTeleprop )
+-	{
+-		CMatRenderContextPtr pRenderContext( materials );
+-		pRenderContext->OverrideDepthEnable( true, true );
+-		int nResult = DrawPortal( flags );
+-		pRenderContext->OverrideDepthEnable( false, true );
+-		return nResult;
+-	}
++	if ( m_bHoldingTeleprop )
++		return BaseClass::DrawModel( flags );
+ 
+-	return BaseClass::DrawModel( flags );
++	CMatRenderContextPtr pRenderContext( materials );
++	pRenderContext->OverrideDepthEnable( true, true );
++	int nResult = DrawPortal( flags );
++	pRenderContext->OverrideDepthEnable( false, true );
++	return nResult;
+ }
+ 
+ int C_NihiPortalsTeleProp::DrawPortal( int flags )
+diff --git a/game/client/bms/c_npc_xontroller.cpp b/game/client/bms/c_npc_xontroller.cpp
+index 34a305e8b..a597df66b 100644
+--- a/game/client/bms/c_npc_xontroller.cpp
++++ b/game/client/bms/c_npc_xontroller.cpp
+@@ -144,10 +144,10 @@ void C_NPC_Xontroller::OnDataChanged( DataUpdateType_t updateType )
+ 	BaseClass::OnDataChanged( updateType );
+ 
+ 	float flCurTime = gpGlobals->curtime;
+-	if ( m_bWasGlowing != m_bIsGlowing )
++	if ( m_bIsGlowing != m_bWasGlowing )
+ 	{
+-		m_flGlowChangeTime = flCurTime;
+ 		m_bWasGlowing = m_bIsGlowing;
++		m_flGlowChangeTime = flCurTime;
+ 	}
+ 
+ 	if ( !m_pLight )
+diff --git a/game/client/bms/c_prop_xen_grunt_pod.cpp b/game/client/bms/c_prop_xen_grunt_pod.cpp
+index c13ed840f..7059e8b2a 100644
+--- a/game/client/bms/c_prop_xen_grunt_pod.cpp
++++ b/game/client/bms/c_prop_xen_grunt_pod.cpp
+@@ -141,7 +141,7 @@ void className::UpdateVisibility( void )										\
+ 																				\
+ 	if ( m_pLight )																\
+ 	{																			\
+-		m_pLight->m_bActive = IsVisible() && !IsEffectActive( EF_NODRAW );		\
++		m_pLight->m_bActive = ( IsVisible() && !IsEffectActive( EF_NODRAW ) ) ? true : false;	\
+ 	}																			\
+ }
+ 
+diff --git a/game/client/bms/c_prop_xen_int_barrel.cpp b/game/client/bms/c_prop_xen_int_barrel.cpp
+index 840016a00..ad031a5b3 100644
+--- a/game/client/bms/c_prop_xen_int_barrel.cpp
++++ b/game/client/bms/c_prop_xen_int_barrel.cpp
+@@ -112,7 +112,7 @@ void C_XenIntBarrel::UpdateVisibility( void )
+ 
+ 	if ( m_pLight )
+ 	{
+-		m_pLight->m_bActive = IsVisible() && !IsEffectActive( EF_NODRAW );
++		m_pLight->m_bActive = ( IsVisible() && !IsEffectActive( EF_NODRAW ) ) ? true : false;
+ 	}
+ }
+ 
+diff --git a/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp b/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp
+index cb5d45a6a..02c70690d 100644
+--- a/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp
++++ b/game/client/bms/init_0237_cl_gluon_awesome_dlight.cpp
+@@ -518,7 +518,8 @@ void C_GluonBeamFx::Update( C_BasePlayer *pOwner, const Vector &vecStart, const
+ 		ClientLeafSystem()->RenderableChanged( m_hRenderHandle );
+ 	}
+ 
+-	if ( GetLocalOrObservedPlayer() == pOwner && pOwner->InFirstPersonView() )
++	C_BasePlayer *pLocal = GetLocalOrObservedPlayer();
++	if ( pOwner == pLocal && pLocal->InFirstPersonView() )
+ 	{
+ 		m_nMaterialSet = 0;
+ 	}
+diff --git a/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp b/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
+index 5cef5b68a..8697b4c4b 100644
+--- a/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
++++ b/game/client/bms/init_0258_cl_mdldetailfx_blood_time.cpp
+@@ -410,23 +410,22 @@ bool ModelDetailFx::Init( IMaterial *pMaterial, KeyValues *pKeyValues )
+ 		return false;
+ 	if ( !FindDetailVar( pMaterial, "$detailblendmode", m_pDetailBlendMode ) )
+ 		return false;
+-	bool bFound = FindDetailVar( pMaterial, "$detailtexturetransform", m_pDetailTextureTransform );
+-	if ( bFound )
+-	{
+-		m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
++	if ( !FindDetailVar( pMaterial, "$detailtexturetransform", m_pDetailTextureTransform ) )
++		return false;
++
++	m_pViewModelHands = pMaterial->FindVar( "$viewmodelhands", &m_bViewModelHands, false );
+ 
+-		if ( !m_pDetail->IsDefined() )
++	if ( !m_pDetail->IsDefined() )
++	{
++		ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
++		if ( pTexture && !pTexture->IsError() )
+ 		{
+-			ITexture *pTexture = materials->FindTexture( "decals/bms_modelfx_red.vtf", TEXTURE_GROUP_MODEL, false );
+-			if ( pTexture && !pTexture->IsError() )
+-			{
+-				m_pDetail->SetTextureValue( pTexture );
+-				m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
+-				m_pDetailBlendFactor->SetFloatValue( 0.0f );
+-			}
++			m_pDetail->SetTextureValue( pTexture );
++			m_pDetailBlendMode->SetIntValue( g_DetailFxTypes[0].nBlendMode );
++			m_pDetailBlendFactor->SetFloatValue( 0.0f );
+ 		}
+-
+-		g_DetailFxProxies.AddToTail( this );
+ 	}
+-	return bFound;
++
++	g_DetailFxProxies.AddToTail( this );
++	return true;
+ }

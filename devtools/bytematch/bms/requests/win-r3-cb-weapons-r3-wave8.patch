@@ -1,0 +1,525 @@
+diff --git a/game/shared/bms/bm_mp_gamerules.cpp b/game/shared/bms/bm_mp_gamerules.cpp
+index c93307370..71621d6c8 100644
+--- a/game/shared/bms/bm_mp_gamerules.cpp
++++ b/game/shared/bms/bm_mp_gamerules.cpp
+@@ -1312,10 +1312,10 @@ float CBM_MP_GameRules::GetTimeRemainingForCurrentState( void ) const
+ 	}
+ 
+ 	CBM_GameRulesStateBase *pState = GetState( GetCurrentState() );
+-	if ( !pState )
+-		return 0.0f;
++	if ( pState )
++		return pState->GetRemainingTime();
+ 
+-	return pState->GetRemainingTime();
++	return 0.0f;
+ }
+ 
+ bool CBM_MP_GameRules::IsInIntermission( void ) const
+diff --git a/game/shared/bms/bms_weapon_base.cpp b/game/shared/bms/bms_weapon_base.cpp
+index 95edfd354..0a37d66f5 100644
+--- a/game/shared/bms/bms_weapon_base.cpp
++++ b/game/shared/bms/bms_weapon_base.cpp
+@@ -300,8 +300,8 @@ void C_BlackMesaBaseWeapon::DoWorldModelMuzzleEffects( void )
+ 
+ bool C_BlackMesaBaseWeapon::ShouldPredict( void )
+ {
+-	if ( IsPredicted() )
+-		return C_BasePlayer::IsLocalPlayer( GetOwner() );
++	if ( IsPredicted() && C_BasePlayer::IsLocalPlayer( GetOwner() ) )
++		return true;
+ 
+ 	return false;
+ }
+@@ -557,10 +557,17 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
+ 
+ bool CBlackMesaBaseWeapon::Ready( void )
+ {
++#ifdef CLIENT_DLL
++	if ( m_bIsLowered )
++		return ToggleLowered();
++
++	return false;
++#else
+ 	if ( !m_bIsLowered )
+ 		return false;
+ 
+ 	return ToggleLowered();
++#endif
+ }
+ 
+ bool CBlackMesaBaseWeapon::Lower( void )
+@@ -1053,6 +1060,22 @@ bool CBlackMesaBaseWeapon::Holster( CBaseCombatWeapon *pSwitchingTo )
+ 
+ bool CBlackMesaBaseWeapon::Reload( void )
+ {
++#ifdef CLIENT_DLL
++	if ( BaseClass::Reload() )
++	{
++		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++		if ( pPlayer )
++		{
++			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
++		}
++
++		WeaponSound( RELOAD );
++
++		return true;
++	}
++
++	return false;
++#else
+ 	bool bRet = BaseClass::Reload();
+ 	if ( !bRet )
+ 		return bRet;
+@@ -1066,6 +1089,7 @@ bool CBlackMesaBaseWeapon::Reload( void )
+ 	WeaponSound( RELOAD );
+ 
+ 	return bRet;
++#endif
+ }
+ 
+ void CBlackMesaBaseWeapon::UpdateButtons( void )
+@@ -1074,6 +1098,12 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
+ 	if ( !pPlayer )
+ 		return;
+ 
++#ifdef CLIENT_DLL
++	m_bReleasedAttack1Button = m_bReleasedAttack1Button || !( pPlayer->m_nButtons & IN_ATTACK );
++	m_bReleasedAttack2Button = m_bReleasedAttack2Button || !( pPlayer->m_nButtons & IN_ATTACK2 );
++	m_bHoldingAttack1Button = m_bHoldingAttack1Button && ( pPlayer->m_nButtons & IN_ATTACK );
++	m_bHoldingAttack2Button = m_bHoldingAttack2Button && ( pPlayer->m_nButtons & IN_ATTACK2 );
++#else
+ 	if ( !m_bReleasedAttack1Button && !( pPlayer->m_nButtons & IN_ATTACK ) )
+ 		m_bReleasedAttack1Button = true;
+ 
+@@ -1085,6 +1115,7 @@ void CBlackMesaBaseWeapon::UpdateButtons( void )
+ 
+ 	if ( m_bHoldingAttack2Button && !( pPlayer->m_nButtons & IN_ATTACK2 ) )
+ 		m_bHoldingAttack2Button = false;
++#endif
+ }
+ 
+ void CBlackMesaBaseWeapon::SendWeaponAnimResetAttack( Activity activity, float flRate )
+diff --git a/game/shared/bms/weapon_frag.h b/game/shared/bms/weapon_frag.h
+index c559a23f6..2b10dd065 100644
+--- a/game/shared/bms/weapon_frag.h
++++ b/game/shared/bms/weapon_frag.h
+@@ -133,32 +133,29 @@ public:
+ 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+ 		if ( pPlayer )
+ 		{
+-			float flPrimeTime = m_flPrimeTime;
+-			float flCurTime = gpGlobals->curtime;
+-			if ( flPrimeTime <= flCurTime )
++			if ( m_flPrimeTime <= gpGlobals->curtime )
+ 			{
+-				float flDelta = flCurTime - flPrimeTime;
+-				if ( GetFuseTime() <= flDelta || !( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) ) )
++				if ( GetFuseTime() > gpGlobals->curtime - m_flPrimeTime )
+ 				{
+-					m_bIsThrowing = false;
+-
+-					if ( GetActivity() == ACT_VM_PULLBACK_LOW )
+-					{
+-						SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+-					}
+-					else
+-					{
+-						SendWeaponAnim( ACT_VM_THROW );
+-					}
++					if ( pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
++						return;
++				}
++				m_bIsThrowing = false;
+ 
+-					WeaponSound( SINGLE, 0.0f, true );
+-					m_flPrimeTime = FLT_MAX;
+-					SetNextReload( gpGlobals->curtime + SequenceDuration() );
++				if ( GetActivity() == ACT_VM_PULLBACK_LOW )
++				{
++					SendWeaponAnim( ACT_VM_SECONDARYATTACK );
+ 				}
++				else
++				{
++					SendWeaponAnim( ACT_VM_THROW );
++				}
++
++				WeaponSound( SINGLE, 0.0f, true );
++				m_flPrimeTime = FLT_MAX;
++				SetNextReload( gpGlobals->curtime + SequenceDuration() );
+ 			}
+ 		}
+-
+-		BaseClass::ItemPostFrame();
+ 	}
+ 
+ 	virtual bool	OnFireEvent( C_BaseViewModel *pViewModel, const Vector &origin, const QAngle &angles, int event, const char *options )
+diff --git a/game/shared/bms/weapon_shotgun.cpp b/game/shared/bms/weapon_shotgun.cpp
+index 41c31eb63..afc91bc75 100644
+--- a/game/shared/bms/weapon_shotgun.cpp
++++ b/game/shared/bms/weapon_shotgun.cpp
+@@ -58,6 +58,28 @@ public:
+ 		m_bInReload = false;
+ 	}
+ 
++#ifdef CLIENT_DLL
++	virtual bool	Reload( void )
++	{
++		if ( m_iClip1 >= GetMaxClip1() )
++			return false;
++
++		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++		if ( !pPlayer )
++			return false;
++
++		if ( pPlayer->GetAmmoCount( GetPrimaryAmmoType() ) )
++		{
++			pPlayer->RemoveAmmo( 1, GetPrimaryAmmoType() );
++			SendWeaponAnimResetAttack( ACT_VM_RELOAD, 0.0f );
++			m_iClip1 += 1;
++			pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
++			return true;
++		}
++
++		return false;
++	}
++#else
+ 	virtual bool	Reload( void )
+ 	{
+ 		if ( m_iClip1 >= GetMaxClip1() )
+@@ -77,6 +99,7 @@ public:
+ 		pPlayer->DoAnimationEvent( PLAYERANIMEVENT_ATTACK_SECONDARY );
+ 		return true;
+ 	}
++#endif
+ 
+ #ifdef CLIENT_DLL
+ 	virtual void	DrawCrosshair( void )
+@@ -193,6 +216,94 @@ public:
+ 		m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
+ 	}
+ 
++#ifdef CLIENT_DLL
++	void
++#ifdef _MSC_VER
++	__declspec(noinline)
++#endif
++	Pump( void )
++	{
++		SendWeaponAnimResetAttack( ACT_SHOTGUN_PUMP, 0.0f );
++		m_nButtons &= ~IN_WEAPON1;
++	}
++
++	virtual void	ItemPostFrame( void )
++	{
++		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
++		if ( !pPlayer )
++			return;
++
++		if ( m_bInReload )
++		{
++			int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
++			if ( nAttack && m_iClip1 != 0 )
++			{
++				m_nButtons |= nAttack;
++				if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
++				{
++					SetNextPrimaryAttack( gpGlobals->curtime, false );
++					m_bInReload = false;
++					return;
++				}
++				FinishReload();
++				return;
++			}
++		}
++
++		if ( m_flNextPrimaryAttack > gpGlobals->curtime )
++			return;
++
++		if ( m_bInReload )
++		{
++			if ( !Reload() )
++			{
++				FinishReload();
++			}
++			return;
++		}
++
++		if ( pPlayer->m_nButtons )
++			ResetFidgetTime();
++
++		if ( m_nButtons & IN_WEAPON1 )
++		{
++			Pump();
++			return;
++		}
++
++		m_nButtons |= pPlayer->m_nButtons;
++
++		if ( ( m_nButtons & IN_RELOAD ) || m_iClip1 < 1 )
++		{
++			StartReload();
++			return;
++		}
++
++		if ( m_nButtons & ( IN_ATTACK | IN_ATTACK2 ) )
++		{
++			void ( CWeapon_Shotgun::*pfnAttack )( void ) = &CWeapon_Shotgun::PrimaryAttack;
++			if ( ( m_nButtons & IN_ATTACK2 ) && m_iClip1 >= 2 )
++				pfnAttack = &CWeapon_Shotgun::SecondaryAttack;
++
++			m_nButtons &= ~( IN_ATTACK | IN_ATTACK2 );
++
++			if ( m_iClip1 < 1 )
++			{
++				StartReload();
++				return;
++			}
++
++			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
++				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
++			else
++				( this->*pfnAttack )();
++		}
++		else
++		{
++			WeaponIdle();
++		}
++	}
++#else
+ 	virtual void	ItemPostFrame( void )
+ 	{
+ 		CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+@@ -240,43 +351,14 @@ public:
+ 				return;
+ 			}
+ 
+-#ifdef CLIENT_DLL
+-			if ( pPlayer->GetWaterLevel() >= WL_Eyes && !m_bFiresUnderwater )
+-				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+-			else
+-				( this->*pfnAttack )();
+-#line 236
+-#else
+ 			if ( pPlayer->GetWaterLevel() < WL_Eyes || m_bFiresUnderwater )
+ 				( this->*pfnAttack )();
+ 			else
+ 				SetNextPrimaryAttack( gpGlobals->curtime + 0.2, false );
+-#endif
+ 			return;
+ 		}
+ 
+ 		int nAttack = pPlayer->m_nButtons & ( IN_ATTACK | IN_ATTACK2 );
+-#ifdef CLIENT_DLL
+-		if ( !nAttack || m_iClip1 == 0 )
+-		{
+-			if ( m_flNextPrimaryAttack > gpGlobals->curtime )
+-				return;
+-
+-			if ( Reload() )
+-				return;
+-		}
+-		else
+-		{
+-			m_nButtons |= nAttack;
+-			if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+-			{
+-				SetNextPrimaryAttack( gpGlobals->curtime, false );
+-				m_bInReload = false;
+-				return;
+-			}
+-		}
+-#line 258
+-#else
+ 		if ( nAttack && m_iClip1 != 0 )
+ 		{
+ 			m_nButtons |= nAttack;
+@@ -295,10 +377,10 @@ public:
+ 			if ( Reload() )
+ 				return;
+ 		}
+-#endif
+ 
+ 		FinishReload();
+ 	}
++#endif
+ 
+ #ifndef CLIENT_DLL
+ 	virtual void	PrimaryAttackNPC( void )
+diff --git a/game/shared/bms/weapon_tau.cpp b/game/shared/bms/weapon_tau.cpp
+index 8155ca13d..e7a72afc7 100644
+--- a/game/shared/bms/weapon_tau.cpp
++++ b/game/shared/bms/weapon_tau.cpp
+@@ -77,9 +77,16 @@ public:
+ 		m_flChargeStartTime = gpGlobals->curtime;
+ 		m_bChargeComplete = false;
+ 
++#ifdef CLIENT_DLL
++		C_BaseCombatWeapon *pSelf = this;
++		pSelf->StopWeaponSound( SPECIAL1 );
++		pSelf->StopWeaponSound( SPECIAL2 );
++		pSelf->StopWeaponSound( RELOAD );
++#else
+ 		StopWeaponSound( SPECIAL1 );
+ 		StopWeaponSound( SPECIAL2 );
+ 		StopWeaponSound( RELOAD );
++#endif
+ 	}
+ 
+ #ifndef CLIENT_DLL
+@@ -174,14 +181,15 @@ public:
+ 		MessageEnd();
+ #else
+ 		HandleEffect( 2 );
+-		if ( bChargedShot )
+-			HandleEffect( 4 );
+-		else
+-			HandleEffect( 3 );
++		StartTauEffect( m_pFireEffect, bChargedShot ? "tau_charge_fire" : "tau_fire" );
+ #endif
+ 	}
+ 
++#ifdef CLIENT_DLL
++	FORCEINLINE void	Discharge( CBlackMesaPlayer *pPlayer )
++#else
+ 	void	Discharge( CBlackMesaPlayer *pPlayer )
++#endif
+ 	{
+ 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+ 		{
+@@ -204,7 +212,18 @@ public:
+ 		}
+ 	}
+ 
++#ifdef CLIENT_DLL
++	NOINLINE void	OnChargeComplete( void )
++	{
++		m_bChargeComplete = true;
++		WeaponSound( SPECIAL2 );
++		WeaponSound( RELOAD );
++	}
++
++	void	Overcharge( CBlackMesaPlayer *pPlayer, const float &flChargeTime )
++#else
+ 	void	Overcharge( CBlackMesaPlayer *pPlayer )
++#endif
+ 	{
+ 		WeaponSound( SPECIAL3 );
+ 		pPlayer->m_nButtons &= ~IN_ATTACK2;
+@@ -228,6 +247,38 @@ public:
+ 		if ( m_flNextSecondaryAttack > gpGlobals->curtime )
+ 			return;
+ 
++#ifdef CLIENT_DLL
++		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) <= 0 )
++		{
++			WeaponSound( EMPTY );
++			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
++			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
++			pPlayer->m_nButtons &= ~IN_ATTACK2;
++		}
++		else if ( pPlayer->GetWaterLevel() == WL_Eyes )
++		{
++			StopCharge();
++			WeaponSound( EMPTY );
++			SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
++			SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
++			pPlayer->m_nButtons &= ~IN_ATTACK2;
++		}
++		else
++		{
++			if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) >= sk_weapon_tau_full_charge_required_ammo.GetFloat() )
++			{
++				SendWeaponAnim( ACT_GAUSS_SPINCYCLE );
++				SendEffectMessage( 1 );
++			}
++			else
++			{
++				SendWeaponAnim( ACT_GAUSS_SPINCYCLE_NOAMMO );
++			}
++
++			WeaponSound( SPECIAL1 );
++			m_flChargeStartTime = gpGlobals->curtime;
++		}
++#else
+ 		if ( pPlayer->GetAmmoCount( m_iPrimaryAmmoType ) > 0 )
+ 		{
+ 			if ( pPlayer->GetWaterLevel() != WL_Eyes )
+@@ -244,9 +295,7 @@ public:
+ 
+ 				WeaponSound( SPECIAL1 );
+ 				m_flChargeStartTime = gpGlobals->curtime;
+-#ifndef CLIENT_DLL
+ 				pPlayer->m_PainSoundTimer.Invalidate();
+-#endif
+ 				return;
+ 			}
+ 
+@@ -257,6 +306,7 @@ public:
+ 		SetNextPrimaryAttack( gpGlobals->curtime + 0.2f, false );
+ 		SetNextSecondaryAttack( gpGlobals->curtime + 0.2f, false );
+ 		pPlayer->m_nButtons &= ~IN_ATTACK2;
++#endif
+ 	}
+ 
+ 	void	ChargeUp( void )
+@@ -280,7 +330,11 @@ public:
+ 		if ( pPlayer->GetWaterLevel() == WL_Eyes )
+ 		{
+ 			StopCharge();
++#ifdef CLIENT_DLL
++			Overcharge( pPlayer, flChargeTime );
++#else
+ 			Overcharge( pPlayer );
++#endif
+ 			return;
+ 		}
+ 
+@@ -288,14 +342,22 @@ public:
+ 		{
+ 			if ( !m_bChargeComplete )
+ 			{
++#ifdef CLIENT_DLL
++				OnChargeComplete();
++#else
+ 				m_bChargeComplete = true;
+ 				WeaponSound( SPECIAL2 );
+ 				WeaponSound( RELOAD );
++#endif
+ 			}
+ 
+ 			if ( flChargeTime > sk_weapon_tau_overcharge_time.GetFloat() )
+ 			{
++#ifdef CLIENT_DLL
++				Overcharge( pPlayer, flChargeTime );
++#else
+ 				Overcharge( pPlayer );
++#endif
+ 				return;
+ 			}
+ 		}
+@@ -346,6 +408,15 @@ public:
+ 
+ 	virtual bool	Deploy( void )
+ 	{
++#ifdef CLIENT_DLL
++		if ( BaseClass::Deploy() )
++		{
++			StopCharge();
++			return true;
++		}
++
++		return false;
++#else
+ 		bool bResult = BaseClass::Deploy();
+ 		if ( bResult )
+ 		{
+@@ -353,6 +424,7 @@ public:
+ 		}
+ 
+ 		return bResult;
++#endif
+ 	}
+ 
+ 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
