@@ -399,7 +399,11 @@ void CBlackMesaBasePanel::CloseAllWindows( int ePolicy )
 //=============================================================================
 WINDOW_TYPE CBlackMesaBasePanel::GetActiveWindowType()
 {
+#ifdef _MSC_VER
+	for ( int k = WPRI_COUNT; k -- > 0; )
+#else
 	for ( int k = WPRI_COUNT - 1; k >= 0; --k )
+#endif
 	{
 		WINDOW_TYPE wt = m_ActiveWindow[ k ];
 		if ( wt != WT_NONE )
@@ -586,32 +590,19 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 	if ( !pMaterial )
 		return;
 
-	float verts[4][4];
-	verts[0][0] = x;
-	verts[0][1] = y;
-	verts[0][2] = 0.0f;
-	verts[0][3] = 0.0f;
-	verts[1][0] = x + wide;
-	verts[1][1] = y;
-	verts[1][2] = wide * 0.25f;
-	verts[1][3] = 0.0f;
-	verts[2][0] = x + wide;
-	verts[2][1] = y + tall;
-	verts[2][2] = wide * 0.25f;
-	verts[2][3] = tall * 0.25f;
-	verts[3][0] = x;
-	verts[3][1] = y + tall;
-	verts[3][2] = 0.0f;
-	verts[3][3] = tall * 0.25f;
+	vgui::Vertex_t verts[4];
+	verts[0].Init( Vector2D( x, y ), Vector2D( 0.0f, 0.0f ) );
+	verts[1].Init( Vector2D( x + wide, y ), Vector2D( wide * 0.25f, 0.0f ) );
+	verts[2].Init( Vector2D( x + wide, y + tall ), Vector2D( wide * 0.25f, tall * 0.25f ) );
+	verts[3].Init( Vector2D( x, y + tall ), Vector2D( 0.0f, tall * 0.25f ) );
 
-	unsigned char nStartAlpha2 = ( nStartAlpha / 255.0f ) * (unsigned int)color[3];
-	unsigned char nEndAlpha2 = ( nEndAlpha / 255.0f ) * (unsigned int)color[3];
-	unsigned char colors[4][4] =
+	unsigned int nAlpha = color.a();
+	Color colors[4] =
 	{
-		{ color[0], color[1], color[2], nStartAlpha2 },
-		{ color[0], color[1], color[2], nEndAlpha2 },
-		{ color[0], color[1], color[2], nEndAlpha2 },
-		{ color[0], color[1], color[2], nStartAlpha2 },
+		Color( color.r(), color.g(), color.b(), ( nStartAlpha / 255.0f ) * nAlpha ),
+		Color( color.r(), color.g(), color.b(), ( nEndAlpha / 255.0f ) * nAlpha ),
+		Color( color.r(), color.g(), color.b(), ( nEndAlpha / 255.0f ) * nAlpha ),
+		Color( color.r(), color.g(), color.b(), ( nStartAlpha / 255.0f ) * nAlpha ),
 	};
 
 	CMatRenderContextPtr pRenderContext( materials );
@@ -622,9 +613,9 @@ void CBlackMesaBasePanel::DrawGradientRect( float x, float y, float z, float wid
 
 	for ( int i = 0; i < 4; i++ )
 	{
-		meshBuilder.Position3f( verts[i][0], verts[i][1], z );
-		meshBuilder.Color4ubv( colors[i] );
-		meshBuilder.TexCoord2f( 0, verts[i][2], verts[i][3] );
+		meshBuilder.Position3f( verts[i].m_Position.x, verts[i].m_Position.y, z );
+		meshBuilder.Color4ubv( &colors[i][0] );
+		meshBuilder.TexCoord2fv( 0, verts[i].m_TexCoord.Base() );
 		meshBuilder.AdvanceVertexF<VTX_HAVEPOS | VTX_HAVECOLOR, 1>();
 	}
 
@@ -644,6 +635,52 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 	if ( !hFont || !pText )
 		return;
 
+#ifdef _MSC_VER
+	int xOffset = 0, yOffset = 0;
+	int textWide = 0, textTall = 0;
+	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
+
+	if ( nAlignment >= vgui::Label::a_northwest && nAlignment <= vgui::Label::a_southeast )
+	{
+		switch ( nAlignment )
+		{
+		case vgui::Label::a_northwest:
+		case vgui::Label::a_west:
+		case vgui::Label::a_southwest:
+			xOffset = 0;
+			break;
+		case vgui::Label::a_north:
+		case vgui::Label::a_center:
+		case vgui::Label::a_south:
+			xOffset = ( wide - textWide ) / 2;
+			break;
+		case vgui::Label::a_northeast:
+		case vgui::Label::a_east:
+		case vgui::Label::a_southeast:
+			xOffset = wide - textWide;
+			break;
+		}
+
+		switch ( nAlignment )
+		{
+		case vgui::Label::a_northwest:
+		case vgui::Label::a_north:
+		case vgui::Label::a_northeast:
+			yOffset = 0;
+			break;
+		case vgui::Label::a_west:
+		case vgui::Label::a_center:
+		case vgui::Label::a_east:
+			yOffset = ( tall - textTall ) / 2;
+			break;
+		case vgui::Label::a_southwest:
+		case vgui::Label::a_south:
+		case vgui::Label::a_southeast:
+			yOffset = tall - textTall;
+			break;
+		}
+	}
+#else
 	int textWide = 0, textTall = 0;
 	vgui::surface()->GetTextSize( hFont, pText, textWide, textTall );
 
@@ -676,6 +713,7 @@ void CBlackMesaBasePanel::DrawAlignedText( int nAlignment, int x, int y, int wid
 		yOffset = tall - textTall;
 		break;
 	}
+#endif
 
 	vgui::surface()->DrawSetTextFont( hFont );
 	vgui::surface()->DrawSetTextPos( x + xOffset, y + yOffset );
@@ -718,11 +756,15 @@ void CBlackMesaBasePanel::ApplySchemeSettings( IScheme *pScheme )
 {
 	BaseClass::ApplySchemeSettings( pScheme );
 
-	const char *pszStyleName = "Standard";
 	for ( int i = 0; i < BORDER_STYLE_COUNT; i++ )
 	{
-		if ( i == BORDER_INNER )
-			pszStyleName = "Inner";
+		const char *pszStyleName;
+		switch ( i )
+		{
+		case BORDER_STANDARD: pszStyleName = "Standard"; break;
+		case BORDER_INNER: pszStyleName = "Inner"; break;
+		default: pszStyleName = "INVALID"; break;
+		}
 		m_BorderStyles[i].m_BgColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BGColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_BorderColor = GetSchemeResourceColor( pScheme, CFmtStr( "BasePanel.%s.BorderColor", pszStyleName ), Color( 0, 0, 0, 0 ) );
 		m_BorderStyles[i].m_nBorderFlags = GetSchemeResourceInt( pScheme, CFmtStr( "BasePanel.%s.BorderFlags", pszStyleName ), 0 );

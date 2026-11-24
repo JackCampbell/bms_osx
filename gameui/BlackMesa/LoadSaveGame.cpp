@@ -182,7 +182,14 @@ protected:
 		{
 			for ( int i = 0; i < 3; i++ )
 			{
-				const char *pState = ( i == 1 ) ? "Selected" : ( ( i == 2 ) ? "Focus" : "Default" );
+				const char *pState;
+				switch ( i )
+				{
+				case 0: pState = "Default"; break;
+				case 1: pState = "Selected"; break;
+				case 2: pState = "Focus"; break;
+				default: pState = "INVALID"; break;
+				}
 
 				m_ChapterColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Chapter.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );
 				m_DateColors[i] = GetSchemeColor( pInResourceData->GetString( CFmtStr( "Date.%s.Color", pState ), "" ), Color( 0, 0, 0, 255 ), pScheme );

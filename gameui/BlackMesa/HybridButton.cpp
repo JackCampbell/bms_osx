@@ -242,22 +242,28 @@ void HybridButton::SetOpen()
 //=============================================================================
 HybridButton::State HybridButton::GetCurrentState()
 {
-	if ( m_isOpen )
-		return Enabled;
+	if ( !m_isOpen )
+	{
+		if ( HasFocus() || IsArmed() || m_isNavigateTo )
+			return IsEnabled() ? Focus : FocusDisabled;
 
-	if ( HasFocus() || IsArmed() || m_isNavigateTo )
-		return IsEnabled() ? Focus : FocusDisabled;
+		if ( !IsEnabled() )
+			return Disabled;
+	}
 
-	return IsEnabled() ? Enabled : Disabled;
+	return Enabled;
 }
 
 //=============================================================================
 void HybridButton::Paint()
 {
+	State curState = GetCurrentState();
+	if ( curState == -1 )
+		return;
+
 	bool bPulse = false;
 	bool bDrawBlur = false;
-	bool bDrawText = true;
-	State curState = GetCurrentState();
+	bool bDrawText = false;
 	switch ( curState )
 	{
 	case Focus:
@@ -267,11 +273,11 @@ void HybridButton::Paint()
 		break;
 	case Disabled:
 	case FocusDisabled:
-		bPulse = false;
 		bDrawBlur = true;
 		bDrawText = ( m_hTextBlurFont == 0 );
 		break;
 	default:
+		bDrawText = true;
 		break;
 	}
 
@@ -296,12 +302,8 @@ void HybridButton::Paint()
 		Color blurColor = state.m_TextColor;
 		if ( bDrawText )
 		{
-			unsigned char alpha = 30;
-			if ( bPulse )
-			{
-				alpha = 60 + sin( Plat_FloatTime() * 4.0 ) * 30.0;
-			}
-			blurColor[3] = alpha;
+			double flAlpha = bPulse ? ( sin( Plat_FloatTime() * 4.0 ) * 30.0 + 60.0 ) : 30.0;
+			blurColor[3] = (unsigned char)flAlpha;
 		}
 
 		CBlackMesaBasePanel::DrawAlignedText( state.m_nTextAlignment, state.m_nTextInsetX, state.m_nTextInsetY, wide, tall, m_hTextBlurFont, blurColor, szText );
@@ -319,8 +321,14 @@ static inline int GetSchemeResourceInt( vgui::IScheme *pScheme, const char *pNam
 
 static inline int GetSchemeResourceScaledInt( vgui::IScheme *pScheme, const char *pName, int nDefault )
 {
+#ifdef _MSC_VER
+	vgui::ISchemeManager *pSchemeMgr = vgui::scheme();
+	const char *pValue = pScheme->GetResourceString( pName );
+	return pSchemeMgr->GetProportionalScaledValue( 0, ( pValue && *pValue ) ? atoi( pValue ) : nDefault );
+#else
 	const char *pValue;
 	return vgui::scheme()->GetProportionalScaledValue( 0, ( ( pValue = pScheme->GetResourceString( pName ) ) && *pValue ) ? atoi( pValue ) : nDefault );
+#endif
 }
 
 static inline const char *GetSchemeResourceString( vgui::IScheme *pScheme, const char *pName, const char *pDefault )
@@ -329,7 +337,37 @@ static inline const char *GetSchemeResourceString( vgui::IScheme *pScheme, const
 	return ( pValue && *pValue ) ? pValue : pDefault;
 }
 
-static inline int GetAlignmentFromString( const char *pAlignment, int nDefault )
+static inline int GetStyleFromString( const char *pStyle, int nDefault )
+{
+	if ( pStyle && *pStyle )
+	{
+		if ( !V_stricmp( "Simple", pStyle ) )
+			return 0;
+		if ( !V_stricmp( "MainMenu", pStyle ) )
+			return 1;
+		if ( !V_stricmp( "Tab", pStyle ) )
+			return 2;
+		if ( !V_stricmp( "DropDown", pStyle ) )
+			return 3;
+	}
+	return nDefault;
+}
+
+static inline int GetActivationTypeFromString( const char *pType, int nDefault )
+{
+	if ( pType && *pType )
+	{
+		if ( !V_stricmp( "PressAndRelease", pType ) )
+			return 0;
+		if ( !V_stricmp( "Press", pType ) )
+			return 1;
+		if ( !V_stricmp( "Release", pType ) )
+			return 2;
+	}
+	return nDefault;
+}
+
+static inline Label::Alignment GetAlignmentFromString( const char *pAlignment, Label::Alignment nDefault )
 {
 	if ( pAlignment && *pAlignment )
 	{
@@ -364,48 +402,29 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
 	if ( !pScheme )
 		return;
 
-	const char *pszStyleName = "MainMenu";
-	const char *pStyle = pInResourceData->GetString( "Style", "" );
-	if ( !pStyle || !*pStyle )
+	m_nStyle = (ButtonStyle_t)GetStyleFromString( pInResourceData->GetString( "Style", "" ), BUTTON_MAINMENU );
+	const char *pszStyleName;
+	switch ( m_nStyle )
 	{
-		m_nStyle = BUTTON_MAINMENU;
-		pszStyleName = "MainMenu";
-	}
-	else if ( !V_stricmp( "Simple", pStyle ) )
-	{
-		m_nStyle = BUTTON_SIMPLE;
-		pszStyleName = "Simple";
-	}
-	else if ( !V_stricmp( "MainMenu", pStyle ) )
-	{
-		m_nStyle = BUTTON_MAINMENU;
-		pszStyleName = "MainMenu";
-	}
-	else if ( !V_stricmp( "Tab", pStyle ) )
-	{
-		m_nStyle = BUTTON_TAB;
-		pszStyleName = "Tab";
-	}
-	else if ( !V_stricmp( "DropDown", pStyle ) )
-	{
-		m_nStyle = BUTTON_DROPDOWN;
-		pszStyleName = "DropDown";
-	}
-	else
-	{
-		m_nStyle = BUTTON_MAINMENU;
-		pszStyleName = "MainMenu";
+	case BUTTON_SIMPLE: pszStyleName = "Simple"; break;
+	case BUTTON_MAINMENU: pszStyleName = "MainMenu"; break;
+	case BUTTON_TAB: pszStyleName = "Tab"; break;
+	case BUTTON_DROPDOWN: pszStyleName = "DropDown"; break;
+	default: pszStyleName = "INVALID"; break;
 	}
 
 	int nTextInsetX = GetSchemeResourceInt( pScheme, CFmtStr( "%sButton.TextInsetX", pszStyleName ), 0 );
 	int nTextInsetY = GetSchemeResourceInt( pScheme, CFmtStr( "%sButton.TextInsetY", pszStyleName ), 0 );
-	int nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.TextAlignment", pszStyleName ) ), Label::a_west );
+	Label::Alignment nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.TextAlignment", pszStyleName ) ), Label::a_west );
 
 	for ( int i = 0; i < NUMSTATES; i++ )
 	{
-		const char *pszStateName = "Enabled";
+		const char *pszStateName;
 		switch ( i )
 		{
+		case Enabled:
+			pszStateName = "Enabled";
+			break;
 		case Disabled:
 			pszStateName = "Disabled";
 			break;
@@ -418,30 +437,21 @@ void HybridButton::ApplySettings( KeyValues *pInResourceData )
 		case Open:
 			pszStateName = "Open";
 			break;
+		default:
+			pszStateName = "INVALID";
+			break;
 		}
-		StateSettings_t &state = m_States[i];
-
-		state.m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
-		state.m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
-		state.m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
-		state.m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
-		state.m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
+		m_States[i].m_BgColor = GetSchemeColor( CFmtStr( "%sButton.%s.BgColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
+		m_States[i].m_TextColor = GetSchemeColor( CFmtStr( "%sButton.%s.TextColor", pszStyleName, pszStateName ), Color( 0, 0, 0, 0 ), pScheme );
+		m_States[i].m_nTextInsetX = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetX", pszStyleName, pszStateName ), nTextInsetX );
+		m_States[i].m_nTextInsetY = GetSchemeResourceScaledInt( pScheme, CFmtStr( "%sButton.%s.TextInsetY", pszStyleName, pszStateName ), nTextInsetY );
+		m_States[i].m_nTextAlignment = GetAlignmentFromString( pScheme->GetResourceString( CFmtStr( "%sButton.%s.TextAlignment", pszStyleName, pszStateName ) ), nTextAlignment );
 	}
 
 	m_hTextFont = pScheme->GetFont( GetSchemeResourceString( pScheme, CFmtStr( "%sButton.Font", pszStyleName ), "Default" ), true );
 	m_hTextBlurFont = pScheme->GetFont( GetSchemeResourceString( pScheme, CFmtStr( "%sButton.FontBlur", pszStyleName ), "" ), true );
 
-	ActivationType_t activationType = ACTIVATE_ONPRESSED;
-	const char *pActivationType = pInResourceData->GetString( "ActivationType", "" );
-	if ( pActivationType && *pActivationType )
-	{
-		if ( !V_stricmp( "PressAndRelease", pActivationType ) )
-			activationType = ACTIVATE_ONPRESSEDANDRELEASED;
-		else if ( !V_stricmp( "Press", pActivationType ) )
-			activationType = ACTIVATE_ONPRESSED;
-		else if ( !V_stricmp( "Release", pActivationType ) )
-			activationType = ACTIVATE_ONRELEASED;
-	}
+	ActivationType_t activationType = (ActivationType_t)GetActivationTypeFromString( pInResourceData->GetString( "ActivationType", "" ), ACTIVATE_ONPRESSED );
 	SetButtonActivationType( activationType );
 	SetReleasedSound( "UI/buttonclickrelease.wav" );
 	SetFont( m_hTextFont );

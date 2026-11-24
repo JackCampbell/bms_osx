@@ -111,17 +111,19 @@ void ChapterSelection::OnMousePressed( vgui::MouseCode code )
 	int wide = 0, tall = 0;
 	GetSize( wide, tall );
 
+	int x = 0;
 	int nTileWide = RoundFloatToInt( wide / 3.0f );
+	int nTileTall = tall;
 
-	if ( my < 0 || my > tall )
+	if ( my < 0 || my > nTileTall )
 		return;
 
-	for ( int i = 0; i < 3; i++ )
+	for ( int i = 0; i < 3; i++, x += nTileWide )
 	{
-		int x = i * nTileWide;
+		int nChapter = ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount;
 		if ( mx >= x && mx <= x + nTileWide )
 		{
-			SlideTo( ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount, true );
+			SlideTo( nChapter, true );
 			return;
 		}
 	}
@@ -142,7 +144,7 @@ void ChapterSelection::OnCommand( const char *command )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
 		int nUnlocked = sv_unlockedchapters.GetInt();
-		if ( m_nCurrentChapter < 0 || nUnlocked < m_nCurrentChapter )
+		if ( m_nCurrentChapter < 0 || m_nCurrentChapter > nUnlocked )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
 			return;
@@ -172,6 +174,26 @@ ChapterSelection::~ChapterSelection()
 {
 }
 
+#ifdef _MSC_VER
+void LocalizeChapterTitle( const char *pszTitle, wchar_t *wszTitle )
+{
+	const wchar_t *pwszTitle;
+	if ( pszTitle )
+	{
+		if ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL )
+		{
+			g_pVGuiLocalize->ConvertANSIToUnicode( pszTitle, wszTitle, 512 * sizeof( wchar_t ) );
+			return;
+		}
+	}
+	else
+	{
+		pwszTitle = L"";
+	}
+	wcsncpy( wszTitle, pwszTitle, 512 );
+}
+#endif
+
 //=============================================================================
 void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, int wide, int tall, bool bSelected, bool bLocked, bool bMouseOver )
 {
@@ -189,6 +211,9 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 	{
 		wchar_t wszTitle[512];
 		const char *pszTitle = chapter.m_DisplayName.Get();
+#ifdef _MSC_VER
+		LocalizeChapterTitle( pszTitle, wszTitle );
+#else
 		const wchar_t *pwszTitle = L"";
 		if ( pszTitle && ( pszTitle[0] != '#' || ( pwszTitle = g_pVGuiLocalize->Find( pszTitle ) ) == NULL ) )
 		{
@@ -198,6 +223,7 @@ void ChapterSelection::DrawChapter( const ChapterInfo_t &chapter, int x, int y, 
 		{
 			wcsncpy( wszTitle, pwszTitle, ARRAYSIZE( wszTitle ) );
 		}
+#endif
 
 		surface()->DrawSetTextFont( m_hTitleFont );
 		surface()->DrawSetTextPos( x + m_nTitleOffsetX, y + m_nTitleOffsetY );
@@ -247,25 +273,25 @@ void ChapterSelection::PaintBackground()
 		if ( flFraction >= 1.0f )
 		{
 			m_nCurrentChapter = ( nCount + ( m_nCurrentChapter + ( m_bSlideRight ? 1 : -1 ) ) % nCount ) % nCount;
-			if ( m_nCurrentChapter == m_nTargetChapter )
-			{
-				m_flSlideStartTime = 0;
-			}
-			else
+			if ( m_nCurrentChapter != m_nTargetChapter )
 			{
 				m_flSlideStartTime = Plat_FloatTime();
 				flFraction = 0.0f;
+			}
+			else
+			{
+				m_flSlideStartTime = 0;
+				flFraction = 1.0f;
 			}
 		}
 	}
 
 	bool bSliding = m_flSlideStartTime > FLT_EPSILON;
-
-	bool bSlideLeft = bSliding && !m_bSlideRight;
 	bool bSlideRight = bSliding && m_bSlideRight;
-	int nOffset = bSlideLeft ? -1 : 0;
+	bool bSlideLeft = bSliding && !m_bSlideRight;
 
 	int nTileWide = RoundFloatToInt( wide / 3.0f );
+	int nTileTall = tall;
 
 	int mx, my;
 	vgui::input()->GetCursorPos( mx, my );
@@ -274,29 +300,25 @@ void ChapterSelection::PaintBackground()
 	ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
 	int nUnlocked = sv_unlockedchapters.GetInt();
 
-	int nNumTiles = bSliding ? 4 : 3;
-	for ( int i = 0; i < nNumTiles; i++ )
+	int nStart = bSlideLeft ? -1 : 0;
+	int nEnd = ( bSliding ? 4 : 3 ) + nStart;
+	int nBaseX = 0;
+	for ( int i = nStart; i < nEnd; i++ )
 	{
-		int nChapter = ( nCount + ( m_nCurrentChapter + nOffset + i ) % nCount ) % nCount;
-
-		int x = i * nTileWide;
+		int nChapter = ( nCount + ( m_nCurrentChapter + i ) % nCount ) % nCount;
+		int x = nBaseX;
 		if ( bSliding )
 		{
-			float flX = x - nTileWide;
-			if ( bSlideLeft )
-			{
-				flX += nTileWide * flFraction;
-			}
-			if ( bSlideRight )
-			{
-				flX += nTileWide * ( 1.0f - flFraction );
-			}
-			x = RoundFloatToInt( flX );
+			int nFrom = bSlideRight ? x : ( x - nTileWide );
+			int nTo = bSlideLeft ? x : ( x - nTileWide );
+			x = RoundFloatToInt( nFrom + ( nTo - nFrom ) * flFraction );
 		}
 
-		bool bMouseOver = my >= 0 && my <= tall && mx >= x && mx <= x + nTileWide;
+		bool bLocked = nUnlocked < nChapter;
+		bool bMouseOver = my >= 0 && my <= nTileTall && mx >= x && mx <= x + nTileWide;
 
-		DrawChapter( m_Chapters[nChapter], x, 0, nTileWide, tall, i == 0, nUnlocked < nChapter, bMouseOver );
+		DrawChapter( m_Chapters[nChapter], x, 0, nTileWide, nTileTall, i == nStart, bLocked, bMouseOver );
+		nBaseX += nTileWide;
 	}
 }
 
@@ -304,10 +326,10 @@ void ChapterSelection::PaintBackground()
 void ChapterSelection::Slide( int nDelta )
 {
 	int nCount = m_Chapters.Count();
-	if ( nCount <= 0 || m_flSlideStartTime > FLT_EPSILON )
-		return;
-
-	SlideTo( ( nCount + ( m_nCurrentChapter + nDelta ) % nCount ) % nCount, nDelta > 0 );
+	if ( nCount > 0 && m_flSlideStartTime <= FLT_EPSILON )
+	{
+		SlideTo( ( nCount + ( m_nCurrentChapter + nDelta ) % nCount ) % nCount, nDelta > 0 );
+	}
 }
 
 //=============================================================================
@@ -316,6 +338,20 @@ void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
 	if ( m_nCurrentChapter != nChapter )
 	{
 		ConVarRef sv_unlockedchapters( "sv_unlockedchapters" );
+#ifdef _MSC_VER
+		int nUnlocked = sv_unlockedchapters.GetInt();
+		if ( nChapter < 0 || nChapter > nUnlocked )
+		{
+			surface()->PlaySound( "player/suit_denydevice.wav" );
+		}
+		else
+		{
+			surface()->PlaySound( "UI/buttonclick.wav" );
+		}
+
+		m_bSlideRight = bSlideRight;
+		m_nTargetChapter = nChapter;
+#else
 		if ( sv_unlockedchapters.GetInt() < nChapter )
 		{
 			surface()->PlaySound( "player/suit_denydevice.wav" );
@@ -331,6 +367,7 @@ void ChapterSelection::SlideTo( int nChapter, bool bSlideRight )
 
 		m_nTargetChapter = nChapter;
 		m_bSlideRight = bSlideRight;
+#endif
 		m_flSlideStartTime = Plat_FloatTime();
 	}
 }
@@ -378,6 +415,44 @@ void ChapterSelection::LoadChapters()
 	if ( !pCampaigns )
 		return;
 
+#ifdef _MSC_VER
+	for ( KeyValues *pCampaign = pCampaigns->GetFirstTrueSubKey(); pCampaign; pCampaign = pCampaign->GetNextTrueSubKey() )
+	{
+		if ( !pCampaign->GetInt( "BuiltIn", 0 ) )
+			continue;
+
+		KeyValues *pMode = pCampaign->FindKey( CFmtStr( "Modes/%s", "singleplayer" ) );
+		if ( !pMode )
+			continue;
+
+		for ( KeyValues *pChapter = pMode->GetFirstTrueSubKey(); pChapter; pChapter = pChapter->GetNextTrueSubKey() )
+		{
+			ChapterInfo_t info;
+			info.m_Map = pChapter->GetString( "map", "" );
+			info.m_nChapter = pChapter->GetInt( "chapter", 0 );
+
+			const char *pszImage = pChapter->GetString( "image", "" );
+			int nImage = surface()->DrawGetTextureId( pszImage );
+			if ( nImage == -1 )
+			{
+				nImage = surface()->CreateNewTextureID();
+				surface()->DrawSetTextureFile( nImage, pszImage, true, false );
+			}
+			info.m_nImage = nImage;
+
+			info.m_DisplayName = pChapter->GetString( "DisplayName", "" );
+
+			m_Chapters.AddToTail( info );
+		}
+
+		qsort( m_Chapters.Base(), m_Chapters.Count(), sizeof( ChapterInfo_t ), ChapterSortFunc );
+
+		m_nCurrentChapter = 0;
+		m_nTargetChapter = 0;
+		m_flSlideStartTime = 0;
+		break;
+	}
+#else
 	KeyValues *pMode = NULL;
 	for ( KeyValues *pCampaign = pCampaigns->GetFirstTrueSubKey(); pCampaign; pCampaign = pCampaign->GetNextTrueSubKey() )
 	{
@@ -417,6 +492,7 @@ void ChapterSelection::LoadChapters()
 	m_nCurrentChapter = 0;
 	m_nTargetChapter = 0;
 	m_flSlideStartTime = 0;
+#endif
 }
 
 //=============================================================================
@@ -443,6 +519,9 @@ void ChapterSelection::ApplySettings( KeyValues *inResourceData )
 		const char *pszState;
 		switch ( i )
 		{
+		case CHAPTER_STATE_ENABLED:
+			pszState = "Enabled";
+			break;
 		case CHAPTER_STATE_DISABLED:
 			pszState = "Disabled";
 			break;
@@ -456,7 +535,7 @@ void ChapterSelection::ApplySettings( KeyValues *inResourceData )
 			pszState = "Selected";
 			break;
 		default:
-			pszState = "Enabled";
+			pszState = "INVALID";
 			break;
 		}
 
