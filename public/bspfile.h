@@ -986,6 +986,7 @@ enum emittype_t
 
 // Flags for dworldlight_t::flags
 #define DWL_FLAGS_INAMBIENTCUBE		0x0001	// This says that the light was put into the per-leaf ambient cubes.
+#define DWL_FLAGS_CASTENTITYSHADOWS	0x0002	// This light casts shadows from entities.
 
 
 #define LUMP_WORLDLIGHTS_VERSION	1

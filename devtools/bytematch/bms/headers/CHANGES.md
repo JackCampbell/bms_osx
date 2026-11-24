@@ -2370,6 +2370,100 @@ and the 4 remaining misses (`ByteswapVVD`, `ByteswapIKRules`, `ProcessMDLFields`
 `+0x1c2a` gas `relax_frag` `eb 1f` vs `e9 1c 00 00 00` jump) are irreducible Fibonacci-heap tie-break noise (already
 characterized in CHANGES 75 & 78).
 
+### 137. `public/raytrace.h`: `Trace4RaysInternal<int nCullMode>` and `int nCullMode = 0` on both `Trace4Rays` overloads (intake `win-r1-raytrace-cullmode.patch`, header hunk only)
+
+From `bms-win-r1` (`21ead7659`, blob `d866320a034ba08e3bca0c3e94ff92e3d986ea64`): applies ONLY the `public/raytrace.h`
+hunk (adds `template <int nCullMode> void Trace4RaysInternal(...)` and `int nCullMode = 0` default parameter on both
+`RayTracingEnvironment::Trace4Rays` overloads; `raytrace/raytrace.cpp` hunk — including `MAX_NODE_STACK_LEN` — stays
+with `bms-small-r2`). Unlocks +7.9 KB `Trace4Rays` 3-way cull on Windows `vrad_dll.dll` (`89.7% B`).
+
+**PAIRED MERGE** with `bms-small-r2`'s `raytrace/raytrace.cpp` half from `win-r1-raytrace-cullmode.patch` (because both
+`Trace4Rays` definitions in `raytrace/raytrace.cpp` must carry the new `int nCullMode` parameter).
+
+Landed unguarded. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, `snap/int4`):
+- `raytrace/trace2.o` (30 non-debug sections): compiles cleanly with GCC 4.8, passing the new default `nCullMode = 0`
+  argument (`movl $0x0, 0x14(%esp)`) to `RayTracingEnvironment::Trace4Rays`.
+- `raytrace/trace3.o` (21 non-debug sections): compiles cleanly, **`dis_same sym_same sec_same`**.
+- Zero Linux shipping `.so` binaries link `raytrace.a` (Windows tools only: `vrad_dll`, `hammer_dll`, etc.). 0 Linux regressions.
+
+### 138. `public/optimize.h`: add `StripGroupHeader_t::SetVertex( int i, const Vertex_t &vert )` (intake `win-r1-optimize-setvertex.patch`)
+
+From `bms-win-r1` (`10c1b2fed`, blob `e5ad4e55fa6a5a3af5245661325fddf01c045252`): adds inline member
+`StripGroupHeader_t::SetVertex( int i, const Vertex_t &vert )` handling both `STRIPGROUP_USES_INT_VERTEX_ID` (`Vertex_t`)
+and legacy `OriginalVertex_t` layouts (unlocks `studiomdl.exe` `95.8% -> 98.9% B` on `bms-small-r2` / Windows).
+
+Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+strict `fnmatch_named.py`, `snap/int4` & `snap/er3`):
+- `studiorender_srv.so`: `r_studiodraw.o` (199 non-debug sections, `87 / 87`, 100.0%) and `studiorender.o` (53 secs,
+  `32 / 33`) both **`dis_same sym_same sec_same`**.
+- `datacache_srv.so`: `mdlcache.o` (402 secs, `217 / 226`) and `studiobyteswap.o` (58 secs, `170 / 174`) both
+  **`dis_same sym_same sec_same`**.
+- `engine_srv.so`: `l_studio.o` (238 secs, `142 / 143`) and `modelloader.o` (228 secs, `193 / 207`) both
+  **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+### 139. `public/bspfile.h`, `public/gamebspfile.h`, `public/optimize.h`: `DWL_FLAGS_CASTENTITYSHADOWS`, `GAMELUMP_STATIC_PROPS_VERSION = 11`, `GetVertex` local `pVert` (intake `win-r1-headers-r4.patch`)
+
+From `bms-win-r1` (`3258adb97`, blob `87cc03741fab24f2ae626cbbed99c774bf0882f3`):
+1. `public/bspfile.h`: `#define DWL_FLAGS_CASTENTITYSHADOWS 0x0002` (already referenced in `dworldlight_t::shadow_cast_offset` comment).
+2. `public/gamebspfile.h`: `GAMELUMP_STATIC_PROPS_VERSION` `10 -> 11` (referenced only by Windows tools `utils/vbsp/staticprop.cpp`
+   and `utils/vrad/vradstaticprops.cpp`; engine `staticpropmgr.cpp` checks explicit lump version cases).
+3. `public/optimize.h`: bind `Vertex_t *pVert = pVertex( i ); return *pVert;` in `StripGroupHeader_t::GetVertex`
+   (unlocks `studiomdl.exe` `99.0% B` and `vrad_dll.dll` `91.5% B` on `bms-small-r2` / Windows).
+
+Landed unguarded, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+strict `fnmatch_named.py` / `.r3f`, `snap/int4` & `snap/er3`):
+- `engine_srv.so`: `staticpropmgr.o` (251 secs, `250 / 255`), `l_studio.o` (238 secs, `142 / 143`), `modelloader.o`
+  (228 secs, `193 / 207`) all **`dis_same sym_same sec_same`**.
+- `engine.so` (`.r3f`): `lightcache.o` (126 secs, `64 / 65`) **`dis_same sym_same sec_same`**.
+- `studiorender_srv.so`: `r_studiodraw.o` (199 secs, `87 / 87`, 100.0%) and `r_studiogettriangles.o` (45 secs, `9 / 9`,
+  100.0%) both **`dis_same sym_same sec_same`**.
+- `datacache_srv.so`: `mdlcache.o` (402 secs, `217 / 226`) and `studiobyteswap.o` (58 secs, `170 / 174`) both
+  **`dis_same sym_same sec_same`**.
+- `bsppack.so`: `bsplib.o` (259 secs) **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+### 140. `public/bspflags.h`: `#define CONTENTS_BLOCKLIGHT 0x400` (intake `win-r1-bspflags-blocklight.patch`)
+
+From `bms-win-r1` (`306d85cee`, blob `9763cbb023faccdf8051e2fc1b302f286cdc67b2`): adds `#define CONTENTS_BLOCKLIGHT 0x400`
+alongside `CONTENTS_UNUSED6` in `public/bspflags.h` (unlocks `vbsp.exe` `96.7% B` on `bms-small-r2` / Windows; 0 macro
+collisions).
+
+Landed unguarded, additive, non-breaking, standalone. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`,
+`snap/er3`):
+- `engine_srv.so`: `cmodel.o` (65 non-debug sections) and `cmodel_bsp.o` (33 non-debug sections) both
+  **`dis_same sym_same sec_same`**.
+
+0 regressions.
+
+### 141. `public/fgdlib/gdvar.h`: add `ivParticleSystem` (`27`) to `enum GDIV_TYPE` (intake `win-r1-fgdlib-header-particlesystem.patch`)
+
+From `bms-win-r1` (`8e58dcc7e`, blob `f0765e4362816ee9f4b48f12924863a906a2d3dd`): adds `ivParticleSystem` (value `27`,
+between `ivNodeDest` and `ivInstanceFile`) to `enum GDIV_TYPE` in `public/fgdlib/gdvar.h` (unlocks `fgdlib` 100% FULL
+LIB on Windows: `gdvar.obj` 9/9 + `gamedata.obj` 37/37 `RemapKeyValue` 932 B).
+
+Landed unguarded, non-breaking, standalone. Linux verification:
+- Verified zero Linux `.mak` or shipping `.so` consumers (`fgdlib/` and `hammer/` are Windows tools-only; `grep` across
+  `snap/int4` `*.mak` returned 0 hits). 0 Linux regressions.
+
+### 142. `public/raytrace.h`: add `int nCullMode = 0` default arg to `AddToRayStream` / `FlushStreamEntry` / `FinishRayStream` (intake `win-r1-headers-raytrace-stream-cullmode.patch`)
+
+From `bms-win-r1` (`ad223b880`, blob `0ab78c899a3b6f433b8e626061ebc701f1a19a57`): adds `int nCullMode = 0` default
+argument to `RayTracingEnvironment::AddToRayStream`, `FlushStreamEntry`, and `FinishRayStream` in `public/raytrace.h`
+(unlocks 100.000% FULL `raytrace.lib` + `vismat.obj` -> `vrad_dll.dll` `92.1% B` & `height2ssbump.exe` `99.14% B` on
+Windows).
+
+**PAIRED MERGE** with `bms-small-r2`'s `raytrace/trace2.cpp` half (`win-r1-raytrace-stream-cullmode.patch`), which
+updates the three method definitions to match the `int nCullMode` parameter; default `= 0` preserves all existing callers.
+
+Landed unguarded. Linux verification (FASTAS + i386 `as`, `--rm --cpus 2`, `same.sh`, `snap/int4`):
+- `raytrace/trace3.o` (21 non-debug sections): compiles cleanly, **`dis_same sym_same sec_same`**.
+- `raytrace/trace2.o` (paired with `win-r1-raytrace-stream-cullmode.patch` `raytrace/trace2.cpp`): compiles cleanly on
+  Linux GCC 4.8 (`trace2.i386.o` 232,872 B).
+- Zero Linux shipping `.so` binaries link `raytrace.a` (Windows tools only). 0 Linux regressions.
+
 ## Not done
 
 - `IPrediction` / `CPrediction`: settled as client-lane work. Retail's table

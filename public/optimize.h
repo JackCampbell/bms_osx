@@ -131,7 +131,10 @@ struct StripGroupHeader_t
 	inline Vertex_t GetVertex( int i ) const
 	{
 		if ( flags & STRIPGROUP_USES_INT_VERTEX_ID )
-			return *pVertex( i );
+		{
+			Vertex_t *pVert = pVertex( i );
+			return *pVert;
+		}
 		const OriginalVertex_t *pOrig = pOriginalVertex( i );
 		Vertex_t vert;
 		for ( int j = 0; j < MAX_NUM_BONES_PER_VERT; ++j )
@@ -142,6 +145,23 @@ struct StripGroupHeader_t
 		vert.numBones = pOrig->numBones;
 		vert.origMeshVertID = pOrig->origMeshVertID;
 		return vert;
+	};
+	inline void SetVertex( int i, const Vertex_t &vert )
+	{
+		if ( flags & STRIPGROUP_USES_INT_VERTEX_ID )
+		{
+			Vertex_t *pVert = pVertex( i );
+			*pVert = vert;
+			return;
+		}
+		OriginalVertex_t *pOrig = pOriginalVertex( i );
+		for ( int j = 0; j < MAX_NUM_BONES_PER_VERT; ++j )
+		{
+			pOrig->boneWeightIndex[j] = vert.boneWeightIndex[j];
+			pOrig->boneID[j] = vert.boneID[j];
+		}
+		pOrig->numBones = vert.numBones;
+		pOrig->origMeshVertID = vert.origMeshVertID;
 	};
 
 	int numIndices;
