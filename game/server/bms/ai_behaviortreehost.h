@@ -38,6 +38,11 @@
 // CAI_HazardousEnvironmentCombatUnitBase, 0xe68-0xeac on CAI_XontrollerBase).
 // New virtuals in retail vtable order. Bodies are stubs.
 //-----------------------------------------------------------------------------
+// integration 9: LoadMainBehaviorTreeScript (landed from win-r2 batch13, MSVC parses it lazily) names the root node
+// before its definition below; GCC needs the declaration at this point.
+template < class HOST >
+class CBehaviorTreeNodeNPCRootBase;
+
 template < class BASE_NPC >
 class CAI_BehaviorTreeHost : public BASE_NPC
 {
