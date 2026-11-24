@@ -580,23 +580,16 @@ void TryToLoadSteamOverlayDLL()
 
 	if ( 0 == GetEnvironmentVariableA( "SteamGameId", NULL, 0 ) )
 	{
-		// Initializing the Steam client API has the side effect of setting up the AppId
-		// which is immediately queried in GameOverlayRenderer.dll's DllMain entry point
-		if( SteamAPI_InitSafe() )
+		const char *pchSteamInstallPath = SteamAPI_GetSteamInstallPath();
+		if ( pchSteamInstallPath )
 		{
-			const char *pchSteamInstallPath = SteamAPI_GetSteamInstallPath();
-			if ( pchSteamInstallPath )
-			{
-				char rgchSteamPath[MAX_PATH];
-				V_ComposeFileName( pchSteamInstallPath, "GameOverlayRenderer" DLL_EXT_STRING, rgchSteamPath, Q_ARRAYSIZE(rgchSteamPath) );
-				// This could fail, but we can't fix it if it does so just ignore failures
-				LoadLibrary( rgchSteamPath );
-			
-			}
-
-			SteamAPI_Shutdown();
+			char rgchSteamPath[MAX_PATH];
+			V_ComposeFileName( pchSteamInstallPath, "GameOverlayRenderer" DLL_EXT_STRING, rgchSteamPath, Q_ARRAYSIZE(rgchSteamPath) );
+			// This could fail, but we can't fix it if it does so just ignore failures
+			LoadLibrary( rgchSteamPath );
 		}
 	}
+#line 600
 
 #endif
 }
