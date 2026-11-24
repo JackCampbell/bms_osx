@@ -87,6 +87,10 @@ struct NIHI_ATTACK_WT_t
 		listTimes.RemoveAll();
 	}
 
+#ifdef _MSC_VER
+	__declspec(noinline) void RemoveExpiredTimes( float flTime );
+	__declspec(noinline) bool CanAttack( float flTime ) const;
+#else
 	void RemoveExpiredTimes( float flTime )
 	{
 		int nExpired;
@@ -100,6 +104,18 @@ struct NIHI_ATTACK_WT_t
 		{
 			listTimes.RemoveMultipleFromHead( nExpired );
 		}
+	}
+
+	bool CanAttack( float flTime ) const
+	{
+		return flTime > fNextTime && ( listTimes.Count() < nCount || nCount == 0 );
+	}
+#endif
+
+	void DoAttack( float flDelay = 0.0f )
+	{
+		fNextTime = gpGlobals->curtime + fCoolDownMin;
+		listTimes.AddToTail( gpGlobals->curtime + fCoolDown + flDelay );
 	}
 };
 
@@ -176,12 +192,12 @@ struct NIHIParams_t
 		}
 		else
 		{
+			flDelta = -1.0f;
 			if ( --_debug_AIP[type] < 0 )
 			{
 				_debug_AIP[type] = 0;
 				return;
 			}
-			flDelta = -1.0f;
 		}
 
 		switch ( type )
@@ -193,6 +209,12 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_ZAP] += flDelta;
 			break;
 		case NIHI_WT_MORTAR:
+#ifdef _MSC_VER
+		case NIHI_WT_SHOCKWAVE:
+			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
+			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
+			break;
+#else
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
 			return;
@@ -200,6 +222,7 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_MORTAR] += flDelta;
 			arrAtksBlocked[NIHI_WT_SHOCKWAVE] += flDelta;
 			return;
+#endif
 		case NIHI_WT_SUMMON:
 			arrAtksBlocked[NIHI_WT_SUMMON] += flDelta;
 			break;
@@ -207,6 +230,12 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_VORTEXSHIELD] += flDelta;
 			break;
 		case NIHI_WT_TELEKINESIS:
+#ifdef _MSC_VER
+		case NIHI_WT_TELEPROPS:
+			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
+			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
+			break;
+#else
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
 			return;
@@ -214,6 +243,7 @@ struct NIHIParams_t
 			arrAtksBlocked[NIHI_WT_TELEKINESIS] += flDelta;
 			arrAtksBlocked[NIHI_WT_TELEPROPS] += flDelta;
 			return;
+#endif
 		case NIHI_WT_BEAMSWIPE:
 			arrAtksBlocked[NIHI_WT_BEAMSWIPE] += flDelta;
 			break;
@@ -245,6 +275,26 @@ struct NIHI_TELEPROP_SPAWN_t
 
 struct NIHI_TELEPROP_DATA_t
 {
+#ifdef _MSC_VER
+	void		Reset( void );
+#else
+	inline void	Reset( void )
+	{
+		bNodesGathered = false;
+		fRadius = FLT_MAX;
+		nMin = 0;
+		nMax = 0;
+		fTimeBetweenSpawns = 0;
+		fTimeToActivate = 0;
+		listVariants.RemoveAll();
+		listNodesOnFace.RemoveAll();
+		listNodes.RemoveAll();
+		listSpawnQueue.RemoveAll();
+		fNextSpawnTime = 0;
+		fCountOnFaceRatio = 0;
+	}
+#endif
+
 	bool		bNodesGathered;
 	float		fRadius;
 	int			nMin;
@@ -415,6 +465,10 @@ public:
 	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
 	void	SummonWaveNPC( int nType, int nNodes, int nCount, const NIHI_SUMMON_NPC_TYPE_t &type );
 	void	LaunchSummon( void );
+#ifndef _MSC_VER
+	inline
+#endif
+	void	LaunchTeleProps( void );
 	void	SummonClearData( void );
 	bool	SummonProcessSpawnQueue( void );
 	bool	SummonCanDoNextAttack( float flDelay );
@@ -528,6 +582,10 @@ public:
 		int		m_nSummonPerSpawn;
 		int		m_nSummonSpawnSteps;
 		CUtlVectorFixed<NIHI_SUMMON_SPAWN_NODE_t, 1024> m_listSummonSpawnQueue;
+		int		m_nSummonQueued;
+		int		m_nSummonMaxBeforeNextAttack;
+		float	m_fSummonTimeDelayToIgnoreNPCCount;
+		float	m_fSummonIgnoreCountTime;
 
 		NIHI_SUMMON_DATA_t()
 		{
@@ -535,12 +593,33 @@ public:
 			m_fSummonTimeBetweenSpawns = 0.0f;
 			m_nSummonPerSpawn = 0;
 			m_nSummonSpawnSteps = 0;
+			m_nSummonQueued = 0;
 		}
+
+#ifdef _MSC_VER
+		__declspec(noinline) void Reset( void );
+		__declspec(noinline) void ResetAll( void );
+#else
+		void Reset( void )
+		{
+			m_listSummonNodes.RemoveAll();
+			m_listSummonNodesAir.RemoveAll();
+			m_fSummonNextSpawnTime = 0;
+			m_nSummonPerSpawn = 0;
+			m_nSummonSpawnSteps = 0;
+			m_listSummonSpawnQueue.RemoveAll();
+		}
+		void ResetAll( void )
+		{
+			m_listSummonTypes.RemoveAll();
+			Reset();
+			m_nSummonQueued = 0;
+			m_nSummonMaxBeforeNextAttack = 0;
+			m_fSummonTimeDelayToIgnoreNPCCount = 0;
+			m_fSummonIgnoreCountTime = 0;
+		}
+#endif
 	} m_SummonData;
-	int		m_nSummonQueued;
-	int		m_nSummonMaxBeforeNextAttack;
-	float	m_fSummonTimeDelayToIgnoreNPCCount;
-	float	m_fSummonIgnoreCountTime;
 
 	IPhysicsMotionController *m_pPhysicsMotionController;
 	CUtlVector<EHANDLE> m_selectedTelekinesisObjectsList;

@@ -227,7 +227,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 	if ( m_tMyState != 0 )
 		return 0;
 
-	int bitsDamageType = info.GetDamageType();
+	bool bIsShock = ( info.GetDamageType() & DMG_SHOCK ) || ( info.GetDamageType() & DMG_SONIC ) || ( info.GetDamageType() & DMG_ENERGYBEAM ) || ( info.GetDamageType() & DMG_PLASMA );
+
 	Vector vecPos = info.GetDamagePosition();
 	Vector vecOrigin = GetAbsOrigin();
 	Vector vecLocal = vecPos - vecOrigin;
@@ -238,6 +239,8 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		Warning( "CNihilanth_Shield_Front::OnTakeDamage - INVERSE MATRIX FAILED!!! \n" );
 	}
 	VectorTransform( vecPos.Base(), matInv.As3x4(), vecLocal.Base() );
+	Vector vecDir = vecLocal;
+	VectorNormalize( vecDir );
 
 	float flClosest = FLT_MAX;
 	int iClosest = -1;
@@ -252,7 +255,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 		}
 	}
 
-	if ( iClosest != -1 && flClosest < sk_nihi_vs_impact_max_rad.GetFloat() )
+	if ( iClosest >= 0 && flClosest < sk_nihi_vs_impact_max_rad.GetFloat() )
 	{
 		DevMsg( "Attacked impact point %d with dmg: %f \n", iClosest, info.GetDamage() );
 
@@ -277,7 +280,7 @@ int CNihilanth_Shield_Front::OnTakeDamage( const CTakeDamageInfo &info )
 			m_nImpactCount = m_nImpactCount + 1;
 			m_arrImpactPoints.Set( iNew, vecLocal );
 			m_arrImpactFactor.Set( iNew, 1.0f );
-			m_arrImpactDmgType.Set( iNew, ( bitsDamageType & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM | DMG_PLASMA ) ) != 0 );
+			m_arrImpactDmgType.Set( iNew, bIsShock ? 1 : 0 );
 			m_arrImpactDmg.Set( iNew, info.GetDamage() );
 		}
 		else
@@ -346,15 +349,10 @@ bool CPropNihilanthShield::BindToProtectedEntity( void )
 {
 	if ( m_szGaurdedEntityName != NULL_STRING )
 	{
-		CNPC_Nihilanth *pNihi = dynamic_cast<CNPC_Nihilanth *>( gEntList.FindEntityByName( NULL, m_szGaurdedEntityName ) );
-		if ( pNihi )
+		m_pGuardedEntity = dynamic_cast<CNPC_Nihilanth *>( gEntList.FindEntityByName( NULL, m_szGaurdedEntityName ) );
+		if ( m_pGuardedEntity )
 		{
-			m_pGuardedEntity = pNihi;
 			m_pGuardedEntity->RegisterShield( this );
-		}
-		else
-		{
-			m_pGuardedEntity = NULL;
 		}
 	}
 
@@ -512,10 +510,7 @@ CNihilanth_Shield_Front::CNihilanth_Shield_Front()
 	m_tShieldColorFire.SetA( 255 );
 	m_bPrepToFire = false;
 	m_fPrepToFireRadius = 0.0f;
-	m_fTimeToDie[0] = 0.0f;
-	m_fTimeToDie[1] = 0.0f;
-	m_fTimeToDie[2] = 0.0f;
-	m_fTimeToDie[3] = 0.0f;
+	V_memset( m_fTimeToDie, 0, sizeof( m_fTimeToDie ) );
 	V_memset( &m_arrImpactPoints, 0, sizeof( m_arrImpactPoints ) );
 	V_memset( &m_arrImpactFactor, 0, sizeof( m_arrImpactFactor ) );
 	V_memset( &m_arrImpactDmgType, 0, sizeof( m_arrImpactDmgType ) );
@@ -591,7 +586,7 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 	if ( m_pEnemy )
 	{
 		QAngle angCurrent = GetAbsAngles();
-		CBaseEntity *pCenter = m_pGaurdedEntity ? (CBaseEntity *)m_pGaurdedEntity : this;
+		CBaseEntity *pCenter = ( m_pGaurdedEntity == NULL ) ? this : (CBaseEntity *)m_pGaurdedEntity;
 
 		Vector vecToEnemy;
 		VectorSubtract( m_pEnemy->GetAbsOrigin(), pCenter->GetAbsOrigin(), vecToEnemy );
@@ -609,14 +604,10 @@ void CNihilanth_Shield_Front::UpdatePosAngles( bool bMove )
 			float flDist = vecFacing.Length();
 			VectorNormalize( vecFacing );
 
-			float flStep = sk_nihi_vs_move_speed_x.GetFloat();
-			if ( flDist <= flStep )
-			{
-				flStep = flDist;
-			}
+			float flStep = std::min( flDist, sk_nihi_vs_move_speed_x.GetFloat() );
 
 			vecFacing = vecFacing * flStep + vecCurrent;
-			vecFacing = vecFacing.Normalized();
+			VectorNormalize( vecFacing );
 			VectorAngles( vecFacing, angFacing );
 		}
 		else
@@ -637,14 +628,11 @@ bool CNihilanth_Shield_Front::ReleaseBallz( int nCount )
 {
 	static ConVarRef sk_nihi_vs_dmgball_release_delay( "sk_nihi_vs_dmgball_release_delay" );
 
-	if ( nCount > m_listBallz.Count() )
-	{
-		nCount = m_listBallz.Count();
-	}
-
 	bool bReleased = false;
+	int nRelease = std::min<int>( nCount, m_listBallz.Count() );
+
 	int i;
-	for ( i = 0; i < nCount; i++ )
+	for ( i = 0; i < nRelease; i++ )
 	{
 		m_listBallz[i]->SetParent( NULL );
 		m_listBallz[i]->SetMoveType( MOVETYPE_FLY );
@@ -729,7 +717,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 			UTIL_StringToColor32( &colImpact, sk_nihi_vs_col_impact.GetString() );
 
 			m_fColImpactDelta -= sk_nihi_vs_col_shift_speed.GetFloat() * 0.1f;
-			float flDelta = Max( Min( (float)m_fColImpactDelta, 1.0f ), 0.0f );
+			float flDelta = Clamp( (float)m_fColImpactDelta, 0.0f, 1.0f );
 
 			m_tShieldColor.SetR( ( colImpact.r - colNormal.r ) * flDelta + colNormal.r );
 			m_tShieldColor.SetG( ( colImpact.g - colNormal.g ) * flDelta + colNormal.g );
@@ -751,7 +739,9 @@ void CNihilanth_Shield_Front::MahThink( void )
 				int nNewCount = 0;
 				for ( int i = 0; i < nCount; i++ )
 				{
-					float flFactor = Max( Min( m_arrImpactFactor[i] - sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f, 1.32f ), 0.0f );
+					float flFactor = m_arrImpactFactor[i];
+					flFactor -= sk_nihi_vs_impact_recovery_rate.GetFloat() * 0.1f;
+					flFactor = Clamp( flFactor, 0.0f, 1.32f );
 					if ( flFactor > 0.0f )
 					{
 						arrPoints[nNewCount] = m_arrImpactPoints[i];
@@ -790,7 +780,7 @@ void CNihilanth_Shield_Front::MahThink( void )
 			m_tMyState = 2;
 			m_fTimeToFire = m_fTimeToDie[2];
 			m_nBallzPerSec = (int)ceilf( ceil( m_listBallz.Count() / m_fTimeToFire ) * 0.1f );
-			m_fTimeToDie[2] = m_fTimeToFire + gpGlobals->curtime;
+			m_fTimeToDie[2] += gpGlobals->curtime;
 
 			color32 color;
 			UTIL_StringToColor32( &color, sk_nihi_vs_col_prep_to_fire.GetString() );
@@ -808,7 +798,11 @@ void CNihilanth_Shield_Front::MahThink( void )
 		else
 		{
 			float flTimeLeft = m_fTimeToDie[1] - gpGlobals->curtime;
+#ifdef _MSC_VER
+			float flDelta = Clamp( 1.0f - flTimeLeft / m_fTimeToPrepToFire, 0.0f, 1.0f );
+#else
 			float flDelta = Max( Min( 1.0f - flTimeLeft / m_fTimeToPrepToFire, 1.0f ), 0.0f );
+#endif
 			m_fPrepToFireRadius = m_fMyRadius * flDelta * 0.25f;
 			DevMsg( "VS Prep To Fire Delta - %f Rad - %f \n", flDelta, m_fPrepToFireRadius.Get() );
 		}

@@ -81,17 +81,21 @@ void CNihiBallz::Precache( void )
 		SetModelName( MAKE_STRING( "models/effects/combineball.mdl" ) );
 		return;
 
-	case 1:
-		PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
-		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
-		SetModelName( MAKE_STRING( "models/props_xen/gonarch_bomb.mdl" ) );
-		break;
+	case 5:
+		PrecacheParticleSystem( "nihilanth_ballzout" );
+		PrecacheModel( "models/dev/nihilanth_mortar_yellow.mdl" );
+		PrecacheParticleSystem( "grenade_ballz3" );
+		SetModelName( MAKE_STRING( "models/dev/nihilanth_mortar_yellow.mdl" ) );
+		return;
 
-	case 2:
-		PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
-		PrecacheModel( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" );
-		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" ) );
-		break;
+	case 10:
+		PrecacheParticleSystem( "nihilanth_attack_shockwave_pre" );
+		PrecacheModel( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" );
+		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" ) );
+		PrecacheScriptSound( "npc.nihilanth.shockwave_attack" );
+		PrecacheScriptSound( "npc.nihilanth.shockwave_attack2" );
+		PrecacheScriptSound( "npc.nihilanth.shockwave_start" );
+		return;
 
 	case 3:
 		PrecacheModel( "models/dev/nihilanth_mortar_yellow.mdl" );
@@ -109,21 +113,26 @@ void CNihiBallz::Precache( void )
 		SetModelName( MAKE_STRING( "models/dev/nihilanth_mortar_yellow.mdl" ) );
 		return;
 
-	case 5:
-		PrecacheParticleSystem( "nihilanth_ballzout" );
-		PrecacheModel( "models/dev/nihilanth_mortar_yellow.mdl" );
-		PrecacheParticleSystem( "grenade_ballz3" );
-		SetModelName( MAKE_STRING( "models/dev/nihilanth_mortar_yellow.mdl" ) );
-		return;
+	case 1:
+		PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
+		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
+		SetModelName( MAKE_STRING( "models/props_xen/gonarch_bomb.mdl" ) );
+		break;
 
-	case 6:
-		PrecacheModel( "models/props_xen/c4a4/nihilanth_portalquad_02.mdl" );
-		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_portalquad_02.mdl" ) );
+	case 2:
+		PrecacheParticleSystem( "nihilanth_attack_bullethell_zap" );
+		PrecacheModel( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" );
+		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc.mdl" ) );
 		break;
 
 	case 7:
 		PrecacheModel( "models/props_xen/c4a4/nihilanth_portalquad_01.mdl" );
 		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_portalquad_01.mdl" ) );
+		break;
+
+	case 6:
+		PrecacheModel( "models/props_xen/c4a4/nihilanth_portalquad_02.mdl" );
+		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_portalquad_02.mdl" ) );
 		break;
 
 	case 8:
@@ -142,15 +151,6 @@ void CNihiBallz::Precache( void )
 		PrecacheScriptSound( "npc.nihilanth.shockwave_attack2" );
 		PrecacheScriptSound( "npc.nihilanth.shockwave_start" );
 		break;
-
-	case 10:
-		PrecacheParticleSystem( "nihilanth_attack_shockwave_pre" );
-		PrecacheModel( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" );
-		SetModelName( MAKE_STRING( "models/props_xen/c4a4/nihilanth_shockwave_disc2.mdl" ) );
-		PrecacheScriptSound( "npc.nihilanth.shockwave_attack" );
-		PrecacheScriptSound( "npc.nihilanth.shockwave_attack2" );
-		PrecacheScriptSound( "npc.nihilanth.shockwave_start" );
-		return;
 
 	default:
 		break;
@@ -190,6 +190,18 @@ void CNihiBallz::OnRestore( void )
 			DispatchParticleEffect( "nihilanth_attack_bullethell_zap", vecOrigin, vec3_angle, this );
 		}
 		break;
+
+#ifdef _MSC_VER
+	case 2:
+	case 3:
+	case 4:
+		{
+			int nUnused = 0;
+			if ( myParams.ballType == 4 )
+				nUnused = 4;
+		}
+		break;
+#endif
 	}
 }
 
@@ -315,21 +327,6 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 
 	switch ( myParams.ballType )
 	{
-	case 0:
-		{
-			CBaseEntity *pOwner = GetOwnerEntity();
-			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN );
-			pOther->TakeDamage( info );
-			if ( pTrace->fraction != 1.0f )
-			{
-				Vector vecNewPos = pTrace->endpos + pTrace->plane.normal * 0.6f;
-				SetAbsOrigin( vecNewPos );
-			}
-			DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
-			UTIL_DecalTrace( pTrace, "RedGlowFade" );
-		}
-		break;
-
 	case 1:
 		{
 			static ConVarRef sk_nihi_mortar_dmg_radius_dmg_mult( "sk_nihi_mortar_dmg_radius_dmg_mult" );
@@ -338,6 +335,20 @@ void CNihiBallz::Explode( CBaseEntity *pOther, trace_t *pTrace )
 			RadiusDamage( CTakeDamageInfo( GetOwnerEntity(), GetOwnerEntity(), myParams.m_fExplosionDmg, DMG_SHOCK ),
 				GetAbsOrigin() + Vector( 0, 0, sk_nihi_mortar_dmg_z_offset.GetFloat() ),
 				myParams.m_fExplosionRadius * sk_nihi_mortar_dmg_radius_dmg_mult.GetFloat(), CLASS_ALIEN_MONSTER, GetOwnerEntity() );
+		}
+		break;
+
+	case 0:
+		{
+			CBaseEntity *pOwner = GetOwnerEntity();
+			CTakeDamageInfo info( pOwner, pOwner, myParams.m_fExplosionDmg, DMG_BURN );
+			pOther->TakeDamage( info );
+			if ( pTrace->fraction != 1.0f )
+			{
+				SetAbsOrigin( pTrace->endpos + pTrace->plane.normal * 0.6f );
+			}
+			DispatchParticleEffect( "grenade_ballz_explosion", GetAbsOrigin(), vec3_angle );
+			UTIL_DecalTrace( pTrace, "RedGlowFade" );
 		}
 		break;
 
