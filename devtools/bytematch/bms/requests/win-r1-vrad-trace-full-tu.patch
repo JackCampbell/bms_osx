@@ -1,0 +1,230 @@
+diff --git a/utils/vrad/leaf_ambient_lighting.cpp b/utils/vrad/leaf_ambient_lighting.cpp
+index 6ca0feb60..6d0ea1090 100644
+--- a/utils/vrad/leaf_ambient_lighting.cpp
++++ b/utils/vrad/leaf_ambient_lighting.cpp
+@@ -167,7 +167,7 @@ void ComputeAmbientFromSphericalSamples( int iThread, const Vector &vStart, Vect
+ 			if (c > 0)
+ 			{
+ 				t += c;
+-				lightBoxColor[j] += c * radcolor[i];
++				lightBoxColor[j] += radcolor[i] * c;
+ 			}
+ 		}
+ 		
+diff --git a/utils/vrad/trace.cpp b/utils/vrad/trace.cpp
+index e0926e296..36cc45742 100644
+--- a/utils/vrad/trace.cpp
++++ b/utils/vrad/trace.cpp
+@@ -489,11 +489,88 @@ dmodel_t *BrushmodelForEntity( entity_t *pEntity )
+ 	return NULL;
+ }
+ 
++static void AddTexturedWindingToRaytraceEnvironment( winding_t *w, const VMatrix &xform, texinfo_t *tx, int shadowTextureIndex )
++{
++	int width = 32;
++	int height = 32;
++	GetShadowTextureDimensions( shadowTextureIndex, &width, &height );
++
++	Vector2D uvs[64];
++	for ( int i = 0; i < w->numpoints; i++ )
++	{
++		uvs[i].x = ( DotProduct( w->p[i].Base(), tx->textureVecsTexelsPerWorldUnits[0] ) + tx->textureVecsTexelsPerWorldUnits[0][3] ) / (float)width;
++		uvs[i].y = ( DotProduct( w->p[i].Base(), tx->textureVecsTexelsPerWorldUnits[1] ) + tx->textureVecsTexelsPerWorldUnits[1][3] ) / (float)height;
++	}
++
++	Vector v0, v1, v2;
++	for ( int j = 2; j < w->numpoints; j++ )
++	{
++		v0 = xform.VMul4x3( w->p[0] );
++		v1 = xform.VMul4x3( w->p[j - 1] );
++		v2 = xform.VMul4x3( w->p[j] );
++
++		float coverage = ComputeCoverageForShadowTexture( shadowTextureIndex, uvs[0], uvs[j - 1], uvs[j] );
++		int materialIndex = -1;
++		unsigned short flags = 0;
++		Vector color( 0.0f, 0.0f, 1.0f );
++		if ( coverage < 1.0f )
++		{
++			materialIndex = AddShadowTextureMaterialEntry( shadowTextureIndex, uvs[0], uvs[j - 1], uvs[j] );
++			color.x = coverage;
++			flags = FCACHETRI_TRANSPARENT;
++		}
++		g_RtEnv.AddTriangle( TRACE_ID_OPAQUE, v0, v1, v2, color, flags, materialIndex );
++	}
++}
++
+ void AddBrushToRaytraceEnvironment( dbrush_t *pBrush, const VMatrix &xform )
+ {
+-	if ( !( pBrush->contents & MASK_OPAQUE ) )
++	bool bHasTranslucency = false;
++	int sideShadowTex[256];
++
++	if ( !( pBrush->contents & ( MASK_OPAQUE | CONTENTS_WINDOW | CONTENTS_GRATE | CONTENTS_LADDER ) ) )
+ 		return;
+ 
++	if ( !g_bTextureShadows )
++	{
++		if ( pBrush->contents & ( CONTENTS_WINDOW | CONTENTS_GRATE ) )
++			return;
++		if ( pBrush->contents & CONTENTS_LADDER )
++			return;
++	}
++	else if ( (unsigned int)pBrush->numsides < ARRAYSIZE( sideShadowTex ) )
++	{
++		for ( int i = 0; i < pBrush->numsides; i++ )
++		{
++			dbrushside_t *side = &dbrushsides[pBrush->firstside + i];
++			texinfo_t *tx = &texinfo[side->texinfo];
++			dtexdata_t *td = &dtexdata[tx->texdata];
++			const char *pName = TexDataStringTable_GetString( td->nameStringTableID );
++			sideShadowTex[i] = FindOrLoadShadowTexture( pName );
++			if ( sideShadowTex[i] >= 0 )
++			{
++				bHasTranslucency = true;
++			}
++		}
++
++		if ( bHasTranslucency && !g_bDisableNoDrawFollowsTranslucency )
++		{
++			for ( int i = 0; i < pBrush->numsides; i++ )
++			{
++				dbrushside_t *side = &dbrushsides[pBrush->firstside + i];
++				texinfo_t *tx = &texinfo[side->texinfo];
++				dtexdata_t *td = &dtexdata[tx->texdata];
++				const char *pName = TexDataStringTable_GetString( td->nameStringTableID );
++				char szName[MAX_PATH];
++				V_FixupPathName( szName, sizeof( szName ), pName );
++				if ( !strcmp( szName, "tools\\toolsnodraw" ) )
++				{
++					sideShadowTex[i] = FindOrLoadShadowTexture( "tools\\toolsinvisible" );
++				}
++			}
++		}
++	}
++
+ 	Vector v0, v1, v2;
+ 	for (int i = 0; i < pBrush->numsides; i++ )
+ 	{
+@@ -517,14 +594,20 @@ void AddBrushToRaytraceEnvironment( dbrush_t *pBrush, const VMatrix &xform )
+ 		}
+ 		if ( w )
+ 		{
+-			for ( int j = 2; j < w->numpoints; j++ )
++			if ( bHasTranslucency && sideShadowTex[i] >= 0 )
++			{
++				AddTexturedWindingToRaytraceEnvironment( w, xform, tx, sideShadowTex[i] );
++			}
++			else
+ 			{
+-				v0 = xform.VMul4x3(w->p[0]);
+-				v1 = xform.VMul4x3(w->p[j-1]);
+-				v2 = xform.VMul4x3(w->p[j]);
+-				Vector fullCoverage;
+-				fullCoverage.x = 1.0f;
+-				g_RtEnv.AddTriangle(TRACE_ID_OPAQUE, v0, v1, v2, fullCoverage);
++				Vector fullCoverage( 1.0f, 1.0f, 1.0f );
++				for ( int j = 2; j < w->numpoints; j++ )
++				{
++					v0 = xform.VMul4x3(w->p[0]);
++					v1 = xform.VMul4x3(w->p[j-1]);
++					v2 = xform.VMul4x3(w->p[j]);
++					g_RtEnv.AddTriangle(TRACE_ID_OPAQUE, v0, v1, v2, fullCoverage);
++				}
+ 			}
+ 			FreeWinding( w );
+ 		}
+diff --git a/utils/vrad/vrad.h b/utils/vrad/vrad.h
+index 0d7fbcf4b..1fa978ee1 100644
+--- a/utils/vrad/vrad.h
++++ b/utils/vrad/vrad.h
+@@ -670,5 +670,9 @@ extern DispTested_t s_DispTested[MAX_TOOL_THREADS+1];
+ IVradStaticPropMgr* StaticPropMgr();
+ 
+ extern float ComputeCoverageFromTexture( float b0, float b1, float b2, int32 hitID );
++int FindOrLoadShadowTexture( const char *pMaterialName );
++void GetShadowTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight );
++float ComputeCoverageForShadowTexture( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 );
++int AddShadowTextureMaterialEntry( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 );
+ 
+ #endif // VRAD_H
+diff --git a/utils/vrad/vraddetailprops.cpp b/utils/vrad/vraddetailprops.cpp
+index 98d1b4324..eeb2b6855 100644
+--- a/utils/vrad/vraddetailprops.cpp
++++ b/utils/vrad/vraddetailprops.cpp
+@@ -699,6 +699,7 @@ bool CastRayInLeaf( int iThread, const Vector &start, const Vector &end, int lea
+ //-----------------------------------------------------------------------------
+ void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vEnd, float tanTheta, Vector color[MAX_LIGHTSTYLES], bool bForceNoSun, bool bNoExtraTransfers )
+ {
++	Vector rayDir;
+ 	Ray_t ray;
+ 	ray.Init( vStart, vEnd, vec3_origin, vec3_origin );
+ 
+@@ -708,8 +709,6 @@ void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vE
+ 	if (!surfEnum.FindIntersection( ray ))
+ 		return;
+ 
+-	Vector rayDir;
+-
+ 	// compute the approximate radius of a circle centered around the intersection point
+ 	float dist = ray.m_Delta.Length() * tanTheta * surfEnum.m_HitFrac;
+ 
+@@ -803,7 +802,7 @@ void ComputeIndirectLightingAtPoint( Vector &position, Vector *normals, Vector *
+ 		Vector vStart = position;
+ 		Vector vEnd = vStart + dir * MAX_TRACE_LENGTH;
+ 
+-		if ( DotProduct( normals[0], dir ) > 0.0f )
++		if ( DotProduct( dir, normals[0] ) > 0.0f )
+ 		{
+ 			Vector rayColor[MAX_LIGHTSTYLES];
+ 			rayColor[0].Init();
+diff --git a/utils/vrad/vradstaticprops.cpp b/utils/vrad/vradstaticprops.cpp
+index e3bf9a5a4..9ede4b746 100644
+--- a/utils/vrad/vradstaticprops.cpp
++++ b/utils/vrad/vradstaticprops.cpp
+@@ -872,6 +872,12 @@ public:
+ 			}
+ 		}
+ 	};
++	void GetTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight )
++	{
++		*pWidth = m_Textures.Element( (unsigned short)shadowTextureIndex ).width;
++		*pHeight = m_Textures.Element( (unsigned short)shadowTextureIndex ).height;
++	}
++
+ 	struct materialentry_t
+ 	{
+ 		int textureIndex;
+@@ -886,6 +892,33 @@ public:
+ // global to keep the shadow-casting texture list and their alpha bits
+ CShadowTextureList g_ShadowTextureList;
+ 
++int FindOrLoadShadowTexture( const char *pMaterialName )
++{
++	int shadowTextureIndex = -1;
++	char materialPath[MAX_PATH];
++	Q_strncpy( materialPath, "materials/", sizeof( materialPath ) );
++	Q_strncat( materialPath, pMaterialName, sizeof( materialPath ), COPY_ALL_CHARACTERS );
++	Q_strncat( materialPath, ".vmt", sizeof( materialPath ), COPY_ALL_CHARACTERS );
++	Q_FixSlashes( materialPath, '\\' );
++	g_ShadowTextureList.FindOrLoadIfValid( materialPath, &shadowTextureIndex );
++	return shadowTextureIndex;
++}
++
++void GetShadowTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight )
++{
++	g_ShadowTextureList.GetTextureDimensions( shadowTextureIndex, pWidth, pHeight );
++}
++
++float ComputeCoverageForShadowTexture( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 )
++{
++	return g_ShadowTextureList.ComputeCoverageForTriangle( shadowTextureIndex, t0, t1, t2 );
++}
++
++int AddShadowTextureMaterialEntry( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 )
++{
++	return g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, t0, t1, t2 );
++}
++
+ float ComputeCoverageFromTexture( float b0, float b1, float b2, int32 hitID )
+ {
+ 	const float alphaScale = 1.0f / 255.0f;

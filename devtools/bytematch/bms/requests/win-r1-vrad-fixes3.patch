@@ -1,0 +1,56 @@
+diff --git a/utils/vrad/lightmap.cpp b/utils/vrad/lightmap.cpp
+index 059ae6a38..717cb064f 100644
+--- a/utils/vrad/lightmap.cpp
++++ b/utils/vrad/lightmap.cpp
+@@ -3338,7 +3338,20 @@ void BuildPatchLights( int facenum )
+ 			{ 
+ 				float scale;
+ 				Vector v;
+-				scale = 1.0 / patch->samplearea;
++				if ( g_bExtraTransfers )
++				{
++					scale = g_transferscale / patch->samplearea;
++					Vector hsv;
++					RGBtoHSV( patch->reflectivity, hsv );
++					if ( hsv.y >= g_satthresh )
++					{
++						scale *= g_satthreshscale;
++					}
++				}
++				else
++				{
++					scale = 1.0f / patch->samplearea;
++				}
+ 
+ 				VectorScale( patch->samplelight, scale, v );
+ 				VectorAdd( patch->totallight.light[0], v, patch->totallight.light[0] );
+diff --git a/utils/vrad/vrad.cpp b/utils/vrad/vrad.cpp
+index ae8039223..9ba1452c2 100644
+--- a/utils/vrad/vrad.cpp
++++ b/utils/vrad/vrad.cpp
+@@ -121,6 +121,10 @@ bool        g_bTextureShadows = false;
+ bool        g_bDisablePropSelfShadowing = false;
+ bool        g_bChopTexLights = false;
+ bool        g_bFiniteFalloff = false;
++bool        g_bExtraTransfers = false;
++float       g_transferscale = 1.0f;
++float       g_satthresh = 0.4f;
++float       g_satthreshscale = 3.0f;
+ bool        g_bCascadeShadows = false;
+ bool        g_bDirectSunlightIsForAdditiveMode = false;
+ int         g_nStaticPropLighting = 0;
+diff --git a/utils/vrad/vrad.h b/utils/vrad/vrad.h
+index c04eeabfb..26a89a05a 100644
+--- a/utils/vrad/vrad.h
++++ b/utils/vrad/vrad.h
+@@ -305,6 +305,10 @@ extern bool g_bStaticPropPolys;
+ extern bool g_bTextureShadows;
+ extern bool g_bChopTexLights;
+ extern bool g_bFiniteFalloff;
++extern bool g_bExtraTransfers;
++extern float g_transferscale;
++extern float g_satthresh;
++extern float g_satthreshscale;
+ extern bool g_bShowStaticPropNormals;
+ extern bool g_bDisablePropSelfShadowing;
+ 

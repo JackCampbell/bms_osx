@@ -1,0 +1,184 @@
+diff --git a/utils/vbsp/detailobjects.cpp b/utils/vbsp/detailobjects.cpp
+index c6c1fc2be..80ab984f2 100644
+--- a/utils/vbsp/detailobjects.cpp
++++ b/utils/vbsp/detailobjects.cpp
+@@ -29,6 +29,8 @@
+ #include "byteswap.h"
+ #include "writebsp.h"
+ 
++static CUtlVector<entity_t *> s_DetailBlockers;
++
+ //-----------------------------------------------------------------------------
+ // Information about particular detail object types
+ //-----------------------------------------------------------------------------
+@@ -198,7 +200,7 @@ static void ParseDetailGroup( int detailId, KeyValues* pGroupKeyValues )
+ 					model.m_flRandomScaleStdDev = pIter->GetFloat( "spriterandomscale", 0.0f );
+ 
+ 					// sway is a percent of max sway, cl_detail_max_sway
+-					float flSway = clamp( pIter->GetFloat( "sway", 0.0f ), 0.0, 1.0 );
++					float flSway = clamp<float>( pIter->GetFloat( "sway", 0.0f ), 0.0f, 1.0f );
+ 					model.m_SwayAmount = (unsigned char)( 255.0 * flSway );
+ 
+ 					// shape angle
+@@ -207,7 +209,7 @@ static void ParseDetailGroup( int detailId, KeyValues* pGroupKeyValues )
+ 
+ 					// shape size
+ 					// for the tri shape, this is the distance from the origin to the center of a side
+-					float flShapeSize = clamp( pIter->GetFloat( "shape_size", 0.0f ), 0.0, 1.0 );
++					float flShapeSize = clamp<float>( pIter->GetFloat( "shape_size", 0.0f ), 0.0f, 1.0f );
+ 					model.m_ShapeSize = (unsigned char)( 255.0 * flShapeSize );
+ 				}
+ 			}
+@@ -601,6 +603,17 @@ static void PlaceDetail( DetailModel_t const& model, const Vector& pt, const Vec
+ 		MatrixToAngles( matrix, angles );
+ 	}
+ 
++	for ( int i = 0; i < s_DetailBlockers.Count(); i++ )
++	{
++		entity_t *pBlocker = s_DetailBlockers[i];
++		for ( int j = 0; j < pBlocker->numbrushes; j++ )
++		{
++			mapbrush_t *pBrush = &g_MainMap->mapbrushes[pBlocker->firstbrush + j];
++			if ( IsPointInBox( pt, pBrush->mins, pBrush->maxs ) )
++				return;
++		}
++	}
++
+ 	// FIXME: We may also want a purely random rotation too
+ 
+ 	// Insert an element into the object dictionary if it aint there...
+@@ -836,6 +849,16 @@ void EmitDetailModels()
+ {
+ 	StartPacifier("Placing detail props : ");
+ 
++	s_DetailBlockers.RemoveAll();
++	for ( int i = 0; i < num_entities; ++i )
++	{
++		char *pEntity = ValueForKey( &entities[i], "classname" );
++		if ( !strcmp( pEntity, "func_detail_blocker" ) )
++		{
++			s_DetailBlockers.AddToTail( &entities[i] );
++		}
++	}
++
+ 	// Place stuff on each face
+ 	dface_t* pFace = dfaces;
+ 	for (int j = 0; j < numfaces; ++j)
+@@ -937,7 +960,48 @@ void EmitDetailModels()
+ 			tex[0] /= flTextureSize;
+ 			tex[1] /= flTextureSize;
+ 
+-			AddDetailSpriteToLump( origin, angles, nOrientation, pos, tex, 1.0f, DETAIL_PROP_TYPE_SPRITE );
++			if ( ValueForKey( &entities[i], "wallworm" ) )
++			{
++				const char *pModel = ValueForKey( &entities[i], "model" );
++				if ( !strcmp( pModel, "" ) )
++				{
++					const char *pShape = ValueForKey( &entities[i], "sprite_shape" );
++					DetailPropType_t nType;
++					if ( pShape )
++					{
++						if ( !strcmp( pShape, "cross" ) )
++						{
++							nType = DETAIL_PROP_TYPE_SHAPE_CROSS;
++						}
++						else if ( !strcmp( pShape, "tri" ) )
++						{
++							nType = DETAIL_PROP_TYPE_SHAPE_TRI;
++						}
++						else
++						{
++							nType = DETAIL_PROP_TYPE_SPRITE;
++						}
++					}
++					else
++					{
++						nType = DETAIL_PROP_TYPE_SPRITE;
++					}
++					AddDetailSpriteToLump( origin, angles, nOrientation, pos, tex,
++						FloatForKey( &entities[i], "scale" ),
++						nType,
++						(int)FloatForKey( &entities[i], "shape_angle" ),
++						(int)FloatForKey( &entities[i], "shape_size" ),
++						(int)FloatForKey( &entities[i], "sway" ) );
++				}
++				else
++				{
++					AddDetailToLump( pModel, origin, angles, nOrientation );
++				}
++			}
++			else
++			{
++				AddDetailSpriteToLump( origin, angles, nOrientation, pos, tex, 1.0f, DETAIL_PROP_TYPE_SPRITE );
++			}
+ 
+ 			// strip this ent from the .bsp file
+ 			entities[i].epairs = 0;
+diff --git a/utils/vbsp/map.cpp b/utils/vbsp/map.cpp
+index 8c136563a..ebf6e2fe6 100644
+--- a/utils/vbsp/map.cpp
++++ b/utils/vbsp/map.cpp
+@@ -1766,8 +1766,6 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
+ 				Cubemap_InsertSample( mapent->origin, size );
+ 				Cubemap_SaveBrushSides( pSideListStr );
+ 			}
+-			// clear out this entity
+-			mapent->epairs = NULL;
+ 			return(ChunkFile_Ok);
+ 		}
+ 
+@@ -1784,7 +1782,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
+ 			if ( iAccessorID < 0 )
+ 			{
+ 				// Clear out this entity.
+-				mapent->epairs = NULL;
++				if ( !g_bInInstance )
++				{
++					mapent->epairs = NULL;
++				}
+ 			}
+ 			else
+ 			{
+@@ -1803,7 +1804,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
+ 		if ( !strcmp( "info_overlay_transition", pClassName ) )
+ 		{
+ 			// Clear out this entity.
+-			mapent->epairs = NULL;
++			if ( !g_bInInstance )
++			{
++				mapent->epairs = NULL;
++			}
+ 			return ( ChunkFile_Ok );
+ 		}
+ 
+@@ -1815,7 +1819,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
+ 		if ( Q_stricmp( pClassName, "func_instance_parms" ) == 0 )
+ 		{
+ 			// Clear out this entity.
+-			mapent->epairs = NULL;
++			if ( !g_bInInstance )
++			{
++				mapent->epairs = NULL;
++			}
+ 			return ( ChunkFile_Ok );
+ 		}
+ 
+diff --git a/utils/vrad/vradstaticprops.cpp b/utils/vrad/vradstaticprops.cpp
+index 9ede4b746..a9eec1e05 100644
+--- a/utils/vrad/vradstaticprops.cpp
++++ b/utils/vrad/vradstaticprops.cpp
+@@ -793,10 +793,10 @@ public:
+ 		vmax = max(vmax, t2.y);
+ 
+ 		// UNDONE: Do something about tiling
+-		umin = clamp(umin, 0, 1);
+-		umax = clamp(umax, 0, 1);
+-		vmin = clamp(vmin, 0, 1);
+-		vmax = clamp(vmax, 0, 1);
++		umin = clamp<float>(umin, 0.0f, 1.0f);
++		umax = clamp<float>(umax, 0.0f, 1.0f);
++		vmin = clamp<float>(vmin, 0.0f, 1.0f);
++		vmax = clamp<float>(vmax, 0.0f, 1.0f);
+ 		Assert(umin>=0.0f && umax <= 1.0f);
+ 		Assert(vmin>=0.0f && vmax <= 1.0f);
+ 		const alphatexture_t &tex = m_Textures.Element(shadowTextureIndex);

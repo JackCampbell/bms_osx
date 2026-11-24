@@ -1,0 +1,342 @@
+diff --git a/materialsystem/stdshaders/gbbrush.cpp b/materialsystem/stdshaders/gbbrush.cpp
+index adcecbe90..8aa00909e 100644
+--- a/materialsystem/stdshaders/gbbrush.cpp
++++ b/materialsystem/stdshaders/gbbrush.cpp
+@@ -229,7 +229,9 @@ void DrawGBBrush_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params,
+ 			int nVertexColor = 0;
+ 			if ( IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) )
+ 			{
+-				nVertexColor = ( hasBaseTexture2 || hasBump2 ) ? 2 : 1;
++				nVertexColor = 1;
++				if ( hasBaseTexture2 || hasBump2 )
++					nVertexColor = 2;
+ 			}
+ 			pContextData->m_SemiStaticCmdsOut.SetVertexShaderConstant4( VERTEX_SHADER_SHADER_SPECIFIC_CONST_4,
+ 				( int )bSeamlessMapping, params[info.m_nSeamlessMappingScale]->GetFloatValue(), ( int )pContextData->m_bVertexShaderFastPath, nVertexColor );
+diff --git a/materialsystem/stdshaders/gbprop_debug.cpp b/materialsystem/stdshaders/gbprop_debug.cpp
+index a06dc4874..b32afe445 100644
+--- a/materialsystem/stdshaders/gbprop_debug.cpp
++++ b/materialsystem/stdshaders/gbprop_debug.cpp
+@@ -47,12 +47,12 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 		bool bHasAlpha2Map = bVertexLitGeneric && bHasSelfIllum && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 );
+ 		pContextData->m_bHasAlpha2Map = !pContextData->m_bTexturedPolys && bHasAlpha2Map && IsTextureSet( info.m_nAlphaTest2Texture, params );
+ 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
+-		pContextData->m_bTreesSway = ( !pContextData->m_bForceMinimal && !r_treesway_force_off.GetBool() ) ? ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 ) : false;
++		pContextData->m_bTreesSway = !pContextData->m_bForceMinimal && ( r_treesway_force_off.GetBool() ? false : ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 ) );
+ 		pContextData->m_bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !pContextData->m_bTreesSway && g_pHardwareConfig->HasFastVertexTextures();
+ 
+ 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+ 		int nSpecMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nSpecMapMode, params ) : 0;
+-		bool bHasSpecMap = !bHasSelfIllum && !pContextData->m_bHasAlpha2Map && bVertexLitGeneric && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
++		bool bHasSpecMap = !pContextData->m_bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
+ #else
+ 		bool bHasSelfIllum = !pContextData->m_bTexturedPolys && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
+ 		bool bHasAlpha2Map = false;
+@@ -152,7 +152,11 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
+ 			pShaderShadow->EnableTexture( SHADER_SAMPLER3, true );
+ 
+-			int userDataSize = pContextData->m_bHasBump ? 4 : 0;
++			int userDataSize = 0;
++			if ( pContextData->m_bHasBump )
++			{
++				userDataSize = 4;
++			}
+ 
+ 			if ( bHasVertexAlpha )
+ 			{
+@@ -294,42 +298,41 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
+ 			if ( bHasSpecMap )
+ 			{
+-				if ( !pContextData->m_bOnePixelTextures )
+-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, info.m_nSpecMapTexture, -1 );
+-				else
++				if ( pContextData->m_bOnePixelTextures )
+ 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER5, TEXTURE_BLACK );
++				else
++					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER5, info.m_nSpecMapTexture, -1 );
+ 			}
+ 
+ 			if ( pContextData->m_bHasAlpha2Map )
+ 			{
+-				if ( !pContextData->m_bOnePixelTextures )
+-					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nAlphaTest2Texture, -1 );
+-				else
++				if ( pContextData->m_bOnePixelTextures )
+ 					pContextData->m_SemiStaticCmdsOut.BindStandardTexture( SHADER_SAMPLER12, TEXTURE_BLACK );
++				else
++					pContextData->m_SemiStaticCmdsOut.BindTexture( pShader, SHADER_SAMPLER12, info.m_nAlphaTest2Texture, -1 );
+ 			}
+ 
+ 			bool hasBaseAlphaEnvmapMask = IS_FLAG_SET( MATERIAL_VAR_BASEALPHAENVMAPMASK );
+ 
+ 			ClampDetailBlendModeAndWarn( nDetailBlendMode, 0, pContextData->m_bHasBump ? 6 : 9 );
+ 
+-			float flSpecularInBaseAlpha = ( !bBlendTintByBaseAlpha && ( pContextData->m_bHasBump || !hasBaseAlphaEnvmapMask ) && !bHasSelfIllum ) ? 1.0f : 0.0f;
++			bool bSpecularInBaseAlpha = !bBlendTintByBaseAlpha && ( pContextData->m_bHasBump || !hasBaseAlphaEnvmapMask ) && !bHasSelfIllum;
+ 			if ( !bHasDetailTexture )
+ 			{
+ 				fBlendFactor = 0.0f;
+ 			}
+-			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, flSpecularInBaseAlpha, fBlendFactor );
++			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 0, ( int )bHasDetailTexture, nDetailBlendMode, ( int )bSpecularInBaseAlpha, fBlendFactor );
+ 
+-			float vSpecularColor[3];
++			float vSpecularColor[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+ 			if ( info.m_nSpecularColor != -1 )
+ 			{
+ 				params[info.m_nSpecularColor]->GetVecValue( vSpecularColor, 3 );
+ 			}
+-			else
++			if ( info.m_nSpecularGloss != -1 )
+ 			{
+-				vSpecularColor[0] = vSpecularColor[1] = vSpecularColor[2] = 0.0f;
++				vSpecularColor[3] = params[info.m_nSpecularGloss]->GetFloatValue();
+ 			}
+-			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2],
+-				GetFloatParam( info.m_nSpecularGloss, params, 0.0f ) );
++			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant4( 67, vSpecularColor[0], vSpecularColor[1], vSpecularColor[2], vSpecularColor[3] );
+ 
+ 			float flWarpIndex = 0.0f;
+ 			if ( info.m_nWarpIndexDiff != -1 )
+@@ -360,16 +363,16 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 			pShader->SetHWMorphVertexShaderState( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10, VERTEX_SHADER_SHADER_SPECIFIC_CONST_11, SHADER_VERTEXTEXTURE_SAMPLER0, ( int )bIsDecal );
+ 		}
+ 
++		int nSkinning = ( numBones > 0 ) ? 1 : 0;
+ 		{
+-			float vParams[4] = { 0.0f };
+-			vParams[0] = ( numBones > 0 ) ? 1.0f : 0.0f;
++			float vParams[4] = { ( float )nSkinning, 0.0f, 0.0f, 0.0f };
+ 			vParams[1] = GetFloatParam( info.m_nTreeSwaySpeedLerpStart, params, 3.0f );
+ 			vParams[2] = GetFloatParam( info.m_nTreeSwaySpeedLerpEnd, params, 6.0f );
+ 			pShaderAPI->SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
+ 		}
+ 
+ 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
+-		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
++		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, nSkinning );
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, ( int ) vertexCompression );
+ 		SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pContextData->m_bMorphing );
+ 		SET_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
+@@ -433,12 +436,10 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 			pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
+ 		}
+ 
+-		{
+-			float vEyePos[4];
+-			pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
+-			vEyePos[3] = ( int )pContextData->m_bHasBump;
+-			DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos );
+-		}
++		float vEyePos[4];
++		pShaderAPI->GetWorldSpaceCameraPosition( vEyePos );
++		vEyePos[3] = ( int )pContextData->m_bHasBump;
++		DynamicCmdsOut.SetPixelShaderConstant( 20, vEyePos );
+ 
+ 		DynamicCmdsOut.End();
+ 		pShaderAPI->ExecuteCommandBuffer( DynamicCmdsOut.Base() );
+diff --git a/materialsystem/stdshaders/gbskin.cpp b/materialsystem/stdshaders/gbskin.cpp
+index 6dd2026b3..b69faefbd 100644
+--- a/materialsystem/stdshaders/gbskin.cpp
++++ b/materialsystem/stdshaders/gbskin.cpp
+@@ -62,9 +62,13 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 
+ 	bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
+ 	bool bHasSpecularExponentTexture = (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
+-	float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
++	float fBlendFactor = ( info.m_nDetailTextureBlendFactor == -1 ) ? 1.0f : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
+ 	bool bHasDetailTexture = !bHasWebShader && IsTextureSet( info.m_nDetail, params );
+-	int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
++	int nDetailBlendMode = 0;
++	if ( bHasDetailTexture )
++	{
++		nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
++	}
+ 	bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+ 	bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
+ 	bool bHasSelfIllum = IS_FLAG_SET( MATERIAL_VAR_SELFILLUM ) != 0;
+@@ -328,25 +332,19 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 		}
+ 
+ 		{
+-			float flWarpIndex = 0.0f;
++			float vWarpIndices[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+ 			if ( info.m_nWarpIndexDiff != -1 )
+ 			{
+-				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
++				vWarpIndices[0] = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
+ 			}
+ 			if ( GetIntParam( info.m_nHalfLambertGBufferOff, params, 0 ) <= 0 )
+ 			{
+-				flWarpIndex += 64.0f;
++				vWarpIndices[0] += 64.0f;
+ 			}
+-			float flWarpIndexSpec = 0.0f;
+ 			if ( info.m_nWarpIndexSpec != -1 )
+ 			{
+-				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
++				vWarpIndices[1] = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
+ 			}
+-			float vWarpIndices[4];
+-			vWarpIndices[0] = flWarpIndex;
+-			vWarpIndices[1] = flWarpIndexSpec;
+-			vWarpIndices[2] = 0.0f;
+-			vWarpIndices[3] = 0.0f;
+ 			DynamicCmdsOut.SetPixelShaderConstant( 99, vWarpIndices, 1 );
+ 		}
+ 
+@@ -378,10 +376,12 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
+ 		DynamicCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
+ 
+-		float flAlphaPhongMask = 0.0f;
+-		if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+-			flAlphaPhongMask = 1.0f;
+-		float vParams27[4] = { flAlphaPhongMask, 0.0f, 0.0f, 0.0f };
++		bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
++		float vParams27[4];
++		vParams27[0] = ( float )( int )bAlphaPhongMask;
++		vParams27[1] = 0.0f;
++		vParams27[2] = 0.0f;
++		vParams27[3] = 0.0f;
+ 		DynamicCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
+ 
+ 		// Pack Phong exponent in with the eye position
+@@ -423,7 +423,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 		if ( bHasRimLight && (info.m_nRimLightPower != -1) )
+ 		if ( params[info.m_nRimLightPower]->IsDefined() )
+ 		{
+-			vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
++			vSpecularTint[3] = max( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
+ 		}
+ 
+ 		if ( info.m_nPhongFresnelRanges != -1 )
+diff --git a/materialsystem/stdshaders/gbskin_debug.cpp b/materialsystem/stdshaders/gbskin_debug.cpp
+index 738b20025..e85d8a13d 100644
+--- a/materialsystem/stdshaders/gbskin_debug.cpp
++++ b/materialsystem/stdshaders/gbskin_debug.cpp
+@@ -50,9 +50,13 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
+ 		bool bHasPhong = (info.m_nPhong != -1) && ( params[info.m_nPhong]->GetIntValue() != 0 );
+ 		bool bHasSpecularExponentTexture = !pContextData->m_bForceMinimal && (info.m_nPhongExponentTexture != -1) && params[info.m_nPhongExponentTexture]->IsTexture();
+-		float fBlendFactor = GetFloatParam( info.m_nDetailTextureBlendFactor, params, 1.0 );
++		float fBlendFactor = ( info.m_nDetailTextureBlendFactor == -1 ) ? 1.0f : params[info.m_nDetailTextureBlendFactor]->GetFloatValue();
+ 		bool bHasDetailTexture = !pContextData->m_bForceMinimal && IsTextureSet( info.m_nDetail, params );
+-		int nDetailBlendMode = bHasDetailTexture ? GetIntParam( info.m_nDetailTextureCombineMode, params ) : 0;
++		int nDetailBlendMode = 0;
++		if ( bHasDetailTexture )
++		{
++			nDetailBlendMode = GetIntParam( info.m_nDetailTextureCombineMode, params );
++		}
+ 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+ 		bool bIsAlphaTested = IS_FLAG_SET( MATERIAL_VAR_ALPHATEST ) != 0;
+ 		bool bHasSelfIllum = !pContextData->m_bForceMinimal && IS_FLAG_SET( MATERIAL_VAR_SELFILLUM );
+@@ -71,8 +75,6 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
+ 		if ( pShaderShadow )
+ 		{
+-			pContextData->m_bFastPath = false;
+-
+ 			bool bHasVertexColor = IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR );
+ 			bool bHasVertexAlpha = IS_FLAG_SET( MATERIAL_VAR_VERTEXALPHA );
+ 
+@@ -82,6 +84,8 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 				flags |= VERTEX_NORMAL;
+ 			}
+ 
++			pContextData->m_bFastPath = false;
++
+ 			pShaderShadow->EnableTexture( SHADER_SAMPLER0, true );		// Base (albedo) map
+ 			pShaderShadow->EnableSRGBRead( SHADER_SAMPLER0, true );
+ 
+@@ -247,20 +251,20 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant_W( 0, info.m_nSelfIllumTint, fBlendFactor );
+ 
+-			{
+-				float flAlphaPhongMask = 0.0f;
+-				if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+-					flAlphaPhongMask = 1.0f;
+-				float vParams[4] = { flAlphaPhongMask, 0.0f, 0.0f, 0.0f };
+-				pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vParams, 1 );
+-			}
++			bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
++			float vParams27[4];
++			vParams27[0] = ( float )( int )bAlphaPhongMask;
++			vParams27[1] = 0.0f;
++			vParams27[2] = 0.0f;
++			vParams27[3] = 0.0f;
++			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
+ 
+ 			float vFresnelRanges_SpecBoost[4] = {1, 0.5, 1, 1};
+ 			float vSpecularTint[4] = {1, 1, 1, 4};
+ 
+ 			if ( bHasRimLight && (info.m_nRimLightPower != -1) && params[info.m_nRimLightPower]->IsDefined() )
+ 			{
+-				vSpecularTint[3] = MAX( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
++				vSpecularTint[3] = max( params[info.m_nRimLightPower]->GetFloatValue(), 1.0f );
+ 			}
+ 
+ 			if ( (info.m_nPhongFresnelRanges != -1) )
+@@ -272,10 +276,10 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 				vFresnelRanges_SpecBoost[2] = (vFresnelRanges_SpecBoost[2] - vFresnelRanges_SpecBoost[1]) * 2;
+ 			}
+ 
+-			float flPhongBoost = 1.0f;
+ 			if ( (info.m_nPhongBoost != -1 ) && params[info.m_nPhongBoost]->IsDefined())		// Grab optional Phong boost param
+-				flPhongBoost = params[info.m_nPhongBoost]->GetFloatValue();
+-			vFresnelRanges_SpecBoost[3] = flPhongBoost;
++				vFresnelRanges_SpecBoost[3] = params[info.m_nPhongBoost]->GetFloatValue();
++			else
++				vFresnelRanges_SpecBoost[3] = 1.0f;
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 19, vFresnelRanges_SpecBoost, 1 );
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 26, vSpecularTint, 1 );
+ 
+@@ -358,33 +362,29 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 		}
+ 
+ 		{
+-			float flWarpIndex = 0.0f;
++			float vWarpIndices[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+ 			if ( info.m_nWarpIndexDiff != -1 )
+ 			{
+-				flWarpIndex = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
++				vWarpIndices[0] = params[info.m_nWarpIndexDiff]->GetIntValue() + 2;
+ 			}
+-			if ( info.m_nHalfLambertGBufferOff == -1 || params[info.m_nHalfLambertGBufferOff]->GetIntValue() < 1 )
++			if ( info.m_nHalfLambertGBufferOff == -1 || params[info.m_nHalfLambertGBufferOff]->GetIntValue() <= 0 )
+ 			{
+-				flWarpIndex += 64.0f;
++				vWarpIndices[0] += 64.0f;
+ 			}
+-			float flWarpIndexSpec = 0.0f;
+ 			if ( info.m_nWarpIndexSpec != -1 )
+ 			{
+-				flWarpIndexSpec = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
++				vWarpIndices[1] = params[info.m_nWarpIndexSpec]->GetIntValue() + 1;
+ 			}
+-			float vWarpIndices[4];
+-			vWarpIndices[0] = flWarpIndex;
+-			vWarpIndices[1] = flWarpIndexSpec;
+-			vWarpIndices[2] = 0.0f;
+-			vWarpIndices[3] = 0.0f;
+ 			DynamicCmdsOut.SetPixelShaderConstant( 20, vWarpIndices, 1 );
+ 		}
+ 
+-		{
+-			float vParams[4] = { 0.0f };
+-			vParams[0] = ( numBones > 0 ) ? 1.0f : 0.0f;
+-			DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
+-		}
++		int nSkinning = ( numBones > 0 ) ? 1 : 0;
++		float vParams[4];
++		vParams[0] = ( float )nSkinning;
++		vParams[1] = 0.0f;
++		vParams[2] = 0.0f;
++		vParams[3] = 0.0f;
++		DynamicCmdsOut.SetVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_6, vParams, 1 );
+ 
+ 		pShader->SetModulationPixelShaderDynamicState_LinearColorSpace( 1 );
+ 

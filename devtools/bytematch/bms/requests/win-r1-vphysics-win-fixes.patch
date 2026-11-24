@@ -1,0 +1,48 @@
+diff --git a/ivp/ivp_intern/ivp_controller_phantom.cxx b/ivp/ivp_intern/ivp_controller_phantom.cxx
+index 9349964e5..b1e5a4e89 100644
+--- a/ivp/ivp_intern/ivp_controller_phantom.cxx
++++ b/ivp/ivp_intern/ivp_controller_phantom.cxx
+@@ -167,7 +167,7 @@ void IVP_Controller_Phantom::mindist_entered_volume(class IVP_Mindist *mindist)
+ 	if (set_of_objects)
+ 	{
+ 		IVP_Real_Object *other_object;
+-		if (object == mindist->get_synapse(0)->get_object())
++		if (mindist->get_synapse(0)->get_object() == object)
+ 		{
+ 			other_object = mindist->get_synapse(1)->get_object();
+ 		}
+@@ -189,7 +189,7 @@ void IVP_Controller_Phantom::mindist_entered_volume(class IVP_Mindist *mindist)
+ 	if (set_of_cores)
+ 	{
+ 		IVP_Real_Object *other_object;
+-		if (object == mindist->get_synapse(0)->get_object())
++		if (mindist->get_synapse(0)->get_object() == object)
+ 		{
+ 			other_object = mindist->get_synapse(1)->get_object();
+ 		}
+diff --git a/ivp/ivp_intern/ivp_friction.cxx b/ivp/ivp_intern/ivp_friction.cxx
+index 9c9f52260..a18cdbbb2 100644
+--- a/ivp/ivp_intern/ivp_friction.cxx
++++ b/ivp/ivp_intern/ivp_friction.cxx
+@@ -291,7 +291,7 @@ bool IVP_Contact_Point::friction_force_local_constraint_2d_wheel( IVP_Core *core
+ 
+ 	IVP_DOUBLE dot_old0_new0 = info->span_friction_v[0].dot_product( &span_v_0 );
+ 	IVP_DOUBLE dot_old0_new1 = info->span_friction_v[0].dot_product( &span_v_1 );
+-	IVP_DOUBLE dot_old1_new0 = info->span_friction_v[1].dot_product( &span_v_0 );
++	IVP_DOUBLE dot_old1_new0 = span_v_0.dot_product( &info->span_friction_v[1] );
+ 	IVP_DOUBLE dot_old1_new1 = info->span_friction_v[1].dot_product( &span_v_1 );
+ 
+ 	IVP_DOUBLE span_s_0 = span_friction_s[0] * dot_old0_new0 + span_friction_s[1] * dot_old1_new0;
+diff --git a/ivp/ivp_intern/ivp_mindist_friction.cxx b/ivp/ivp_intern/ivp_mindist_friction.cxx
+index a00474ea8..9cde6eb95 100644
+--- a/ivp/ivp_intern/ivp_mindist_friction.cxx
++++ b/ivp/ivp_intern/ivp_mindist_friction.cxx
+@@ -491,7 +491,7 @@ void IVP_Contact_Point::recalc_friction_s_vals(){
+ 
+ 	//vector of v[0]*s[0] + v[1]*s[1] is real world force vector of force that has to be done on first obj (is pointing to second obj)
+ 	this->span_friction_s[0] -= delta_velocity_ws.dot_product(&info->span_friction_v[0]) * dt;
+-	this->span_friction_s[1] -= delta_velocity_ws.dot_product(&info->span_friction_v[1]) * dt;
++	this->span_friction_s[1] -= info->span_friction_v[1].dot_product(&delta_velocity_ws) * dt;
+     this->last_contact_point_ws.set( &info->contact_point_ws );
+     this->last_contact_normal_ws_x = info->surf_normal.k[0];
+     this->last_contact_normal_ws_y = info->surf_normal.k[1];

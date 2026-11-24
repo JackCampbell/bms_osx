@@ -1,0 +1,411 @@
+diff --git a/utils/vrad/lightmap.cpp b/utils/vrad/lightmap.cpp
+index 2ab2ff53c..13fb77709 100644
+--- a/utils/vrad/lightmap.cpp
++++ b/utils/vrad/lightmap.cpp
+@@ -1128,6 +1128,16 @@ static void ParseLightGeneric( entity_t *e, directlight_t *dl )
+ 	Vector	        dest;
+ 
+ 	dl->light.style = (int)FloatForKey (e, "style");
++
++	dl->m_bDirectional = false;
++	if ( (int)FloatForKeyWithDefault( e, "_castentityshadow", 1.0f ) )
++		dl->light.flags |= DWL_FLAGS_CASTENTITYSHADOWS;
++	else
++		dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
++
++	Vector vecShadowOffset( 0, 0, 0 );
++	GetVectorForKey( e, "_shadoworiginoffset", vecShadowOffset );
++	dl->light.shadow_cast_offset = vecShadowOffset;
+ 	
+ 	// get intenfsity
+ 	if( g_bHDR && LightForKey( e, "_lightHDR", dl->light.intensity ) ) 
+@@ -1170,10 +1180,18 @@ static void ParseLightGeneric( entity_t *e, directlight_t *dl )
+ 
+ static void SetLightFalloffParams( entity_t * e, directlight_t * dl )
+ {
+-	float d50=FloatForKey( e, "_fifty_percent_distance" );
+ 	dl->m_flStartFadeDistance = 0;
+ 	dl->m_flEndFadeDistance = - 1;
+ 	dl->m_flCapDist = 1.0e22;
++	if ( g_bFiniteFalloff )
++	{
++		float d0 = FloatForKey( e, "_zero_percent_distance" );
++		dl->light.constant_attn = 1.0f;
++		dl->light.linear_attn = 0.0f;
++		dl->light.quadratic_attn = -1.0f / ( d0 * d0 );
++		return;
++	}
++	float d50=FloatForKey( e, "_fifty_percent_distance" );
+ 	if ( d50 )
+ 	{
+ 		float d0 = FloatForKey( e, "_zero_percent_distance" );
+@@ -1341,7 +1359,7 @@ bool CanLeafTraceToSky( int iLeaf )
+ 	return false;
+ }
+ 
+-void BuildVisForLightEnvironment( void )
++void BuildVisForLightEnvironment( int nNumLights, directlight_t **ppLights )
+ {
+ 	// Create the vis.
+ 	for ( int iLeaf = 0; iLeaf < numleafs; ++iLeaf )
+@@ -1363,8 +1381,10 @@ void BuildVisForLightEnvironment( void )
+ 				{
+ 					dleafs[iLeaf].flags |= LEAF_FLAGS_SKY;
+ 				}
+-				MergeDLightVis( gSkyLight, dleafs[iLeaf].cluster );
+-				MergeDLightVis( gAmbient, dleafs[iLeaf].cluster );
++				for ( int i = 0; i < nNumLights; ++i )
++				{
++					MergeDLightVis( ppLights[i], dleafs[iLeaf].cluster );
++				}
+ 				break;
+ 			}
+ 		}
+@@ -1511,7 +1531,8 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
+ 						 gAmbient->light.intensity );
+ 		}
+ 		
+-		BuildVisForLightEnvironment();
++		directlight_t *pLights[2] = { gSkyLight, gAmbient };
++		BuildVisForLightEnvironment( 2, pLights );
+  
+ 		// Add sky and sky ambient lights to the list.
+ 		AddDLightToActiveList( gSkyLight );
+@@ -1519,6 +1540,27 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
+ 	}
+ }
+ 
++static void ParseLightDirectional( entity_t *e, directlight_t *dl )
++{
++	Vector dest;
++	GetVectorForKey( e, "origin", dest );
++	dl = AllocDLight( dest, true );
++
++	ParseLightGeneric( e, dl );
++
++	char *angle_str = ValueForKeyWithDefault( e, "SunSpreadAngle" );
++	if ( angle_str )
++	{
++		dl->m_flSunSpreadAngle = sin( (M_PI / 180.0) * atof( angle_str ) );
++	}
++
++	dl->light.type = emit_skylight;
++	dl->m_bDirectional = true;
++	dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
++
++	BuildVisForLightEnvironment( 1, &dl );
++}
++
+ static void ParseLightPoint( entity_t* e, directlight_t* dl )
+ {
+ 	Vector dest;
+@@ -1571,6 +1613,7 @@ void CreateDirectLights (void)
+ 			dl = AllocDLight( p->origin, true );
+ 
+ 			dl->light.type = emit_surface;
++			dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+ 			VectorCopy (p->normal, dl->light.normal);
+ 			Assert( VectorLength( p->normal ) > 1.0e-20 );
+ 			// scale intensity by number of texture instances
+@@ -1603,6 +1646,10 @@ void CreateDirectLights (void)
+ 		{
+ 			ParseLightEnvironment( e, dl );
+ 		}
++		else if (!strcmp(name, "light_directional"))
++		{
++			ParseLightDirectional( e, dl );
++		}
+ 		else if (!strcmp(name, "light")) 
+ 		{
+ 			ParseLightPoint( e, dl );
+@@ -1834,6 +1881,8 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
+ }
+ 
+ // Helper function - gathers light from area lights, spot lights, and point lights
++static bool g_bLegacyLighting = false;
++
+ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
+ 								  FourVectors const& pos, FourVectors *pNormals, int normalCount, int iThread,
+ 								  int nLFlags, int static_prop_index_to_ignore,
+@@ -1863,6 +1912,11 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
+ 	if ( !bIgnoreNormals )
+ 		dot = delta * pNormals[0];
+ 	dot = MaxSIMD( Four_Zeros, dot );
++	if ( !g_bLegacyLighting )
++	{
++		fltx4 d = MaxSIMD( Four_Zeros, dot );
++		dot = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
++	}
+ 
+ 	// Affix dot to zero if past fade distz
+ 	bool bHasHardFalloff = ( dl->m_flEndFadeDistance > dl->m_flStartFadeDistance );
+@@ -1892,7 +1946,14 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
+ 		out.m_flFalloff = MulSIMD( out.m_flFalloff, quadratic );
+ 		out.m_flFalloff = AddSIMD( out.m_flFalloff, MulSIMD( linear, falloffEvalDist ) );
+ 		out.m_flFalloff = AddSIMD( out.m_flFalloff, constant );
+-		out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
++		if ( g_bFiniteFalloff )
++		{
++			out.m_flFalloff = MaxSIMD( Four_Zeros, out.m_flFalloff );
++		}
++		else
++		{
++			out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
++		}
+ 		break;
+ 
+ 	case emit_surface:
+@@ -1931,7 +1992,14 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
+ 		out.m_flFalloff = MulSIMD( out.m_flFalloff, quadratic );
+ 		out.m_flFalloff = AddSIMD( out.m_flFalloff, MulSIMD( linear, falloffEvalDist ) );
+ 		out.m_flFalloff = AddSIMD( out.m_flFalloff, constant );
+-		out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
++		if ( g_bFiniteFalloff )
++		{
++			out.m_flFalloff = MaxSIMD( Four_Zeros, out.m_flFalloff );
++		}
++		else
++		{
++			out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
++		}
+ 		out.m_flFalloff = MulSIMD( out.m_flFalloff, dot2 );
+ 
+ 		// outside the inner cone
+@@ -1978,9 +2046,12 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
+ 	}
+ 
+ 	// Raytrace for visibility function
+-	fltx4 fractionVisible = Four_Ones;
+-	TestLine( pos, src, &fractionVisible, static_prop_index_to_ignore);
+-	dot = MulSIMD( fractionVisible, dot );
++	if ( !( nLFlags & GATHERLFLAGS_NO_SHADOWS ) )
++	{
++		fltx4 fractionVisible = Four_Ones;
++		TestLine( pos, src, &fractionVisible, static_prop_index_to_ignore );
++		dot = MulSIMD( fractionVisible, dot );
++	}
+ 	out.m_flDot[0] = dot;
+ 
+ 	for ( int i = 1; i < normalCount; i++ )
+@@ -1992,6 +2063,7 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
+ 			out.m_flDot[i] = pNormals[i] * delta;
+ 			out.m_flDot[i] = MaxSIMD( Four_Zeros, out.m_flDot[i] );
+ 		}
++		out.m_flDot2[i] = Four_Zeros;
+ 	}
+ }
+ 
+@@ -2109,6 +2181,7 @@ void AddSampleToPatch (sample_t *s, LightingValue_t& light, int facenum)
+ 		// add the sample to the patch
+ 		patch->samplearea += s->area;
+ 		VectorMA( patch->samplelight, s->area, light.m_vecLighting, patch->samplelight );
++		VectorMA( patch->samplelight, s->area, light.m_vecLighting2, patch->samplelight );
+ 
+  nextpatch:;
+ 	}
+@@ -3397,17 +3470,12 @@ void PrecompLightmapOffsets()
+             continue;
+ 
+         // Reserve room for the avg light color data
+-		lightdatasize += lightstyles * 4;
++		int nLuxels = (f->m_LightmapTextureSizeInLuxels[0]+1) * (f->m_LightmapTextureSizeInLuxels[1]+1);
++		lightdatasize += nLuxels * 4 + MAXLIGHTMAPS * 4;
+ 
+         f->lightofs = lightdatasize;
+ 
+-		bool needsBumpmap = false;
+-		if( texinfo[f->texinfo].flags & SURF_BUMPLIGHT )
+-		{
+-			needsBumpmap = true;
+-		}
+-
+-		int nLuxels = (f->m_LightmapTextureSizeInLuxels[0]+1) * (f->m_LightmapTextureSizeInLuxels[1]+1);
++		bool needsBumpmap = ( texinfo[f->texinfo].flags & SURF_BUMPLIGHT ) != 0;
+ 		if( needsBumpmap )
+ 		{
+ 			lightdatasize += nLuxels * 4 * lightstyles * ( NUM_BUMP_VECTS + 1 );
+@@ -3423,7 +3491,9 @@ void PrecompLightmapOffsets()
+ 	if( g_pIncremental && pdlightdata->Count() )
+ 		return;
+ 
+-	pdlightdata->SetSize( lightdatasize );
++	int nSize = (int)ceil( lightdatasize / 4096.0f ) * 4096;
++	pdlightdata->SetSize( nSize );
++	memset( pdlightdata->Base(), 0, nSize );
+ }
+ 
+ // Clamp the three values for bumped lighting such that we trade off directionality for brightness.
+diff --git a/utils/vrad/vrad.cpp b/utils/vrad/vrad.cpp
+index c77409a56..ae8039223 100644
+--- a/utils/vrad/vrad.cpp
++++ b/utils/vrad/vrad.cpp
+@@ -119,6 +119,11 @@ bool		g_bStaticPropLighting = false;
+ bool        g_bStaticPropPolys = false;
+ bool        g_bTextureShadows = false;
+ bool        g_bDisablePropSelfShadowing = false;
++bool        g_bChopTexLights = false;
++bool        g_bFiniteFalloff = false;
++bool        g_bCascadeShadows = false;
++bool        g_bDirectSunlightIsForAdditiveMode = false;
++int         g_nStaticPropLighting = 0;
+ 
+ 
+ CUtlVector<byte> g_FacesVisibleToLights;
+@@ -177,7 +182,7 @@ typedef struct
+ 	char	*filename;
+ } texlight_t;
+ 
+-#define	MAX_TEXLIGHTS	128
++#define	MAX_TEXLIGHTS	255
+ 
+ texlight_t	texlights[MAX_TEXLIGHTS];
+ int			num_texlights;
+@@ -756,7 +761,7 @@ bool PreventSubdivision( CPatch *patch )
+ 		return true;
+ 
+ 	if (tx->flags & SURF_NOLIGHT && !(tx->flags & SURF_LIGHT))
+-		return true;
++		return !g_bChopTexLights;
+ 
+ 	return false;
+ }
+@@ -2200,11 +2205,25 @@ void VRAD_LoadBSP( char const *pFilename )
+ 
+ 	// now, set whether or not static prop lighting is present
+ 	if (g_bStaticPropLighting)
++	{
+ 		g_LevelFlags |= g_bHDR? LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR : LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_NONHDR;
++		if ( g_nStaticPropLighting == 3 )
++		{
++			g_LevelFlags |= LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_3 | LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_STABLE_BASIS | LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_RGBE;
++		}
++	}
+ 	else
+ 	{
+ 		g_LevelFlags &= ~( LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_HDR | LVLFLAGS_BAKED_STATIC_PROP_LIGHTING_NONHDR );
+ 	}
++	if ( g_bCascadeShadows )
++	{
++		g_LevelFlags |= LVLFLAGS_LIGHTMAP_ALPHA | LVLFLAGS_LIGHTMAP_ALPHA_3 | LVLFLAGS_CASCADE_SHADOW_ALTERNATE_LAYOUT;
++	}
++	if ( g_bDirectSunlightIsForAdditiveMode )
++	{
++		g_LevelFlags |= LVLFLAGS_DIRECT_SUNLIGHT_ADDITIVE;
++	}
+ 
+ 	// now, we need to set our face ptr depending upon hdr, and if hdr, init it
+ 	if (g_bHDR)
+diff --git a/utils/vrad/vrad.h b/utils/vrad/vrad.h
+index ccdbcbcf8..c04eeabfb 100644
+--- a/utils/vrad/vrad.h
++++ b/utils/vrad/vrad.h
+@@ -81,6 +81,9 @@ struct directlight_t
+ 	float	soffset;
+ 	float	toffset;
+ 
++	bool	m_bDirectional;
++	float	m_flSunSpreadAngle;
++
+ 	int		dorecalc; // position, vector, spot angle, etc.
+ 	IncrementalLightID	m_IncrementalID;
+ 
+@@ -300,6 +303,8 @@ extern float g_flSkySampleScale;								// extra sampling factor for indirect li
+ extern bool g_bLargeDispSampleRadius;
+ extern bool g_bStaticPropPolys;
+ extern bool g_bTextureShadows;
++extern bool g_bChopTexLights;
++extern bool g_bFiniteFalloff;
+ extern bool g_bShowStaticPropNormals;
+ extern bool g_bDisablePropSelfShadowing;
+ 
+@@ -458,12 +463,14 @@ float TraceLeafBrushes( int leafIndex, const Vector &start, const Vector &end, C
+ struct SSE_sampleLightOutput_t
+ {
+ 	fltx4 m_flDot[NUM_BUMP_VECTS+1];
++	fltx4 m_flDot2[NUM_BUMP_VECTS+1];
+ 	fltx4 m_flFalloff;
+ 	fltx4 m_flSunAmount;
+ };
+ 
+ #define GATHERLFLAGS_FORCE_FAST 1
+ #define GATHERLFLAGS_IGNORE_NORMALS 2
++#define GATHERLFLAGS_NO_SHADOWS 4
+ 
+ // SSE Gather light stuff
+ void GatherSampleLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
+@@ -530,6 +537,7 @@ public:
+ 
+ 	// utility
+ 	virtual	void GetDispSurfNormal( int ndxFace, Vector &pt, Vector &ptNormal, bool bInside ) = 0;
++	virtual void GetDispSurfNormalFromUV( int ndxFace, Vector &pt, Vector &ptNormal, Vector2D &uv, bool bInside ) = 0;
+ 	virtual void GetDispSurf( int ndxFace, CVRADDispColl **ppDispTree ) = 0;
+ 
+ 	// bsp tree functions
+diff --git a/utils/vrad/vraddisps.cpp b/utils/vrad/vraddisps.cpp
+index 08c1959cc..e9089e0cd 100644
+--- a/utils/vrad/vraddisps.cpp
++++ b/utils/vrad/vraddisps.cpp
+@@ -106,6 +106,7 @@ public:
+ 
+ 	// utility
+ 	void GetDispSurfNormal( int ndxFace, Vector &pt, Vector &ptNormal, bool bInside );
++	void GetDispSurfNormalFromUV( int ndxFace, Vector &pt, Vector &ptNormal, Vector2D &uv, bool bInside );
+ 	void GetDispSurf( int ndxFace, CVRADDispColl **ppDispTree );
+ 
+ 	// bsp tree functions
+@@ -660,6 +661,34 @@ void CVRadDispMgr::GetDispSurfNormal( int ndxFace, Vector &pt, Vector &ptNormal,
+ }
+ 
+ 
++//-----------------------------------------------------------------------------
++//-----------------------------------------------------------------------------
++void CVRadDispMgr::GetDispSurfNormalFromUV( int ndxFace, Vector &pt, Vector &ptNormal,
++											Vector2D &uv, bool bInside )
++{
++	// get the displacement surface data
++	DispCollTree_t &dispTree = m_DispTrees[g_pFaces[ndxFace].dispinfo];
++	CVRADDispColl *pDispTree = dispTree.m_pDispTree;
++
++	if( bInside )
++	{
++		if( uv[0] < 0.0f || uv[0] > 1.0f ) { Msg( "Disp UV (%f) outside bounds!\n", uv[0] ); }
++		if( uv[1] < 0.0f || uv[1] > 1.0f ) { Msg( "Disp UV (%f) outside bounds!\n", uv[1] ); }
++	}
++
++	if( uv[0] < 0.0f ) { uv[0] = 0.0f; }
++	if( uv[0] > 1.0f ) { uv[0] = 1.0f; }
++	if( uv[1] < 0.0f ) { uv[1] = 0.0f; }
++	if( uv[1] > 1.0f ) { uv[1] = 1.0f; }
++
++	// get the normal at "pt"
++	pDispTree->DispUVToSurfNormal( uv, ptNormal );
++
++	// get the new "pt"
++	pDispTree->DispUVToSurfPoint( uv, pt, 1.0f );
++}
++
++
+ //-----------------------------------------------------------------------------
+ //-----------------------------------------------------------------------------
+ void CVRadDispMgr::GetDispSurf( int ndxFace, CVRADDispColl **ppDispTree )
+diff --git a/utils/vrad/vradstaticprops.cpp b/utils/vrad/vradstaticprops.cpp
+index 44cb93cb6..448d73e03 100644
+--- a/utils/vrad/vradstaticprops.cpp
++++ b/utils/vrad/vradstaticprops.cpp
+@@ -296,6 +296,7 @@ private:
+ 		CUtlVector<Vector>	m_VertexColors;
+ 		CUtlMemory<byte>	m_TexelsEncoded;
+ 		int					m_nLod;
++		int					m_nVertexes;
+ 	};
+ 
+ 	// A static prop instance
+@@ -997,7 +998,7 @@ void CVradStaticPropMgr::CreateCollisionModel( char const* pModelName )
+ 
+ 	if ( g_bTextureShadows )
+ 	{
+-		if ( (pHdr->flags & STUDIOHDR_FLAGS_CAST_TEXTURE_SHADOWS) || IsModelTextureShadowsForced(pModelName) )
++		if ( (pHdr->flags & (STUDIOHDR_FLAGS_CAST_TEXTURE_SHADOWS | STUDIOHDR_FLAGS_STATIC_PROP)) || IsModelTextureShadowsForced(pModelName) )
+ 		{
+ 			m_StaticPropDict[i].m_textureShadowIndex.RemoveAll();
+ 			m_StaticPropDict[i].m_triangleMaterialIndex.RemoveAll();

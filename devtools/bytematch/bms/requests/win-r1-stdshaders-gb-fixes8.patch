@@ -1,0 +1,65 @@
+diff --git a/materialsystem/stdshaders/gbprop_debug.cpp b/materialsystem/stdshaders/gbprop_debug.cpp
+index ae4dd56f3..620a15e20 100644
+--- a/materialsystem/stdshaders/gbprop_debug.cpp
++++ b/materialsystem/stdshaders/gbprop_debug.cpp
+@@ -47,7 +47,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 		bool bHasAlpha2Map = bVertexLitGeneric && bHasSelfIllum && ( info.m_nAlphaTest2 != -1 ) && ( params[info.m_nAlphaTest2]->GetIntValue() > 0 );
+ 		pContextData->m_bHasAlpha2Map = !pContextData->m_bTexturedPolys && bHasAlpha2Map && IsTextureSet( info.m_nAlphaTest2Texture, params );
+ 		pContextData->m_bHasBump = !pContextData->m_bForceMinimal && !pContextData->m_bHasAlpha2Map && IsTextureSet( info.m_nBumpmap, params );
+-		pContextData->m_bTreesSway = !pContextData->m_bForceMinimal && ( r_treesway_force_off.GetBool() ? false : ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 ) );
++		pContextData->m_bTreesSway = !pContextData->m_bForceMinimal && !r_treesway_force_off.GetBool() && ( GetIntParam( info.m_nTreeSway, params, 0 ) != 0 );
+ 		pContextData->m_bMorphing = ( !pShaderAPI || pShaderAPI->IsHWMorphingEnabled() ) && !pContextData->m_bTreesSway && g_pHardwareConfig->HasFastVertexTextures();
+ 
+ 		bool bIsDecal = IS_FLAG_SET( MATERIAL_VAR_DECAL ) != 0;
+diff --git a/materialsystem/stdshaders/gbskin.cpp b/materialsystem/stdshaders/gbskin.cpp
+index 215a108e6..fff5d70f0 100644
+--- a/materialsystem/stdshaders/gbskin.cpp
++++ b/materialsystem/stdshaders/gbskin.cpp
+@@ -406,11 +406,7 @@ void DrawGBSkin_GBuffer_DX9( CBaseVSShader *pShader, IMaterialVar** params, ISha
+ 
+ #ifdef _MSC_VER
+ 		bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
+-		float vParams27[4];
+-		vParams27[0] = ( float )( int )bAlphaPhongMask;
+-		vParams27[1] = 0.0f;
+-		vParams27[2] = 0.0f;
+-		vParams27[3] = 0.0f;
++		float vParams27[4] = { ( float )( bAlphaPhongMask ? 1 : 0 ), 0.0f, 0.0f, 0.0f };
+ #else
+ 		float flAlphaPhongMask = 0.0f;
+ 		if ( ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 ) )
+diff --git a/materialsystem/stdshaders/gbskin_debug.cpp b/materialsystem/stdshaders/gbskin_debug.cpp
+index 8a27d6a9d..ab1e6851d 100644
+--- a/materialsystem/stdshaders/gbskin_debug.cpp
++++ b/materialsystem/stdshaders/gbskin_debug.cpp
+@@ -259,11 +259,7 @@ void DrawGBSkin_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
+ 
+ #ifdef _MSC_VER
+ 			bool bAlphaPhongMask = ( info.m_nBaseMapAlphaPhongMask != -1 ) && ( params[info.m_nBaseMapAlphaPhongMask]->GetIntValue() != 0 );
+-			float vParams27[4];
+-			vParams27[0] = ( float )( int )bAlphaPhongMask;
+-			vParams27[1] = 0.0f;
+-			vParams27[2] = 0.0f;
+-			vParams27[3] = 0.0f;
++			float vParams27[4] = { ( float )( bAlphaPhongMask ? 1 : 0 ), 0.0f, 0.0f, 0.0f };
+ 			pContextData->m_SemiStaticCmdsOut.SetPixelShaderConstant( 27, vParams27, 1 );
+ #else
+ 			{
+@@ -1108,11 +1104,15 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
+ 			bWriteWaterFogToAlpha = ( fogType == MATERIAL_FOG_LINEAR_BELOW_FOG_Z );
+ 		}
+ 
+-		int nLightBufferQuality = 0;
++		int nLightBufferQuality;
++		if ( nGBufferMode == 2 )
++			nLightBufferQuality = 0;
++		else
++			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
++
+ 		bool bCSMEnabled = false;
+ 		if ( !pContextData->m_bTexturedPolys && nGBufferMode != 2 )
+ 		{
+-			nLightBufferQuality = pShaderAPI->GetGLightBuffer_qualityLevel();
+ 			bCSMEnabled = g_pHardwareConfig->SupportsCascadedShadowMapping() && pShaderAPI->IsCascadedShadowMapping();
+ 		}
+ 

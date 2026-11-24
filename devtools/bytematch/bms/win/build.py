@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Build VPC projects for Black Mesa's Windows retail build (26713286) under native wine.
+
+MSVC 2013 Update 5 + SDK 7.1A (HL2's toolchain, read-only), Valve's plain Release config as
+manifest.py evaluates it, run from C:\\jenkins\\workspace\\bms_win32\\src (a link to this tree in
+Black Mesa's private wine prefix) so /FC paths and PDB paths are retail's. Outputs go to
+<project>/Release/ (git-ignored): objects, <name>.lib, or <name>.dll/.pdb/.lib/.map.
+
+usage: build.py [-j 4] [--files a.cpp,b.cpp] [--no-link] [--clean] MODULE...
+
+Static libraries a DLL names in $Lib are built first (same run) when they're in LIB_PROJECTS;
+tier0/vstdlib import libraries come from our own tier0/vstdlib links.
+"""
+import argparse, fcntl, json, os, re, shutil, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import manifest as M
+
+REPO = M.REPO
+T = os.path.expanduser(os.environ.get("BMS_WIN_TOOLCHAIN", "~/.cache/source-bytematch/toolchain/win32"))
+VS = os.path.join(T, "vs2013u5")
+WINE_BIN = os.path.join(T, "wine-stable-11.0_1/Wine Stable.app/Contents/Resources/wine/bin")
+PREFIX = os.environ.get("BMS_WINEPREFIX", "/Volumes/Expansion/mac-ports/blackmesa-work/windows/prefix")
+JENKINS = "C:\\Jenkins\\workspace\\bms_win32\\src"
+JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
+
+# Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
+# Telemetry (no g_Telemetry export from tier0, no imports of it).
+EXTRA_DEFINES = ["RAD_TELEMETRY_DISABLED"]
+# Per project: Valve's tree had the Xbox 360 XDK's win32 headers (bitmap/ImageByteSwap.cpp); we don't.
+PROJECT_DEFINES = {"bitmap": ["NO_X360_XDK"]}
+# Per project: compiler flag replacements where retail VPCs differ from the leak.
+PROJECT_CL_REPLACE = {}
+# Per file: extra cl switches (measurement aids only).
+FILE_CL = {}
+# Sources the VPCs list for Windows that retail doesn't contain: retail inputsystem.dll imports
+# neither SDL2 nor XInput and has no Novint strings (requests/win-r1-inputsystem-vpc.md).
+SKIP_SOURCES = set()
+# Windows-only fixes to other lanes' files, waiting in their request patches: applied for the
+# duration of a build.py run and reverted afterwards.
+OVERLAYS = []
+COMPAT_INCLUDE = os.path.join(HERE, "compat-include")  # appended to INCLUDE (system headers we lack)
+# Libraries the VPCs name that the retail build doesn't link (Telemetry is disabled).
+SKIP_LIBS = {"thirdparty/telemetry/lib/telemetry32.link"}
+# Third-party static libraries we never rebuild: left out, and the link runs with /FORCE:UNRESOLVED.
+UNRESOLVED_LIBS = {"lib/public/2013/release/cryptlib.lib"}
+# Valve prebuilt libraries that have a VPC project in this tree: built from source instead.
+PREBUILT_PROJECTS = {"lib/common/havana_constraints.lib": "havana_constraints", "lib/common/hk_base.lib": "hk_base",
+                     "lib/common/hk_math.lib": "hk_math", "lib/common/ivp_compactbuilder.lib": "ivp_compactbuilder",
+                     "lib/common/ivp_physics.lib": "ivp_physics", "lib/public/nvtristrip.lib": "nvtristriplib",
+                     "lib/common/mxtoolkitwin32.lib": "mxtoolkitwin32", "lib/public/dme_controls.lib": "dme_controls",
+                     "lib/public/sfmobjects.lib": "sfmobjects", "lib/public/fgdlib.lib": "fgdlib"}
+# Import libraries of third-party DLLs, made from the retail DLL's export table.
+DEPOT = "/Volumes/Expansion/mac-ports/blackmesa-depot/depots/362894/26713286"
+THIRDPARTY_IMPLIBS = {"steam_api": "bin/steam_api.dll", "lib/public/SDL2.lib": "bin/SDL2.dll",
+                      "openvr_api.lib": "bin/openvr_api.dll"}
+# Valve-private objects we don't have (ftol3.obj: MASM 12.00.21210, rebuilt from retail later).
+SKIP_LINK_OBJECTS = {"lib/public/ftol3.obj"}
+
+
+NOISE = (b"Wine cannot find the FreeType", b"use TrueType fonts please install", b"or equal to 2.0.5",
+         b"http://www.freetype.org")
+
+
+# Stand-ins for Valve prebuilt libraries the tree lacks, built into <stand-in dir>:
+#  ATI_Compress: the SDK 2013 MP bitmap.lib VS2010 objects (retail links these as-is), extracted
+#  by the Windows survey; nvtc: NVIDIA's S3TC encoder (third-party, not available) as the HL2
+#  lane's stub that encodes nothing.
+STANDIN_DIR = "devtools/bytematch/bms/win/Release"   # git-ignored (Release/)
+ATI_OBJS = "/Volumes/Expansion/mac-ports/blackmesa-work/windows/bitmaplib"
+STANDINS = {"lib/public/ATI_Compress_MT_VC10.lib": "ati", "lib/public/nvtc.lib": "nvtc"}
+
+
+def winpath(rel):
+    return JENKINS + ("\\" + rel.replace("/", "\\") if rel else "")
+
+
+def env():
+    e = dict(os.environ)
+    e.update(WINEPREFIX=PREFIX, WINEDEBUG="-all", MVK_CONFIG_LOG_LEVEL="0",
+             WINEDLLOVERRIDES="msvcr120,msvcp120=n;msxml6=n,b;mscoree,mshtml=;winemenubuilder.exe=d")
+    vs = "Z:" + VS.replace("/", "\\")
+    e["INCLUDE"] = "%s\\VC\\include;%s\\sdk71a\\Include;%s" % (vs, vs, "Z:" + COMPAT_INCLUDE.replace("/", "\\"))
+    e["LIB"] = "%s\\VC\\lib;%s\\sdk71a\\Lib" % (vs, vs)
+    for k in ("CL", "_CL_", "LINK", "_LINK_"):
+        e.pop(k, None)
+    e["PATH"] = WINE_BIN + ":" + e.get("PATH", "")
+    return e
+
+
+def tool(name):
+    return "Z:" + os.path.join(VS, {"cl": "VC/bin/cl.exe", "link": "VC/bin/link.exe", "lib": "VC/bin/lib.exe",
+                                    "ml": "VC/bin/ml.exe", "rc": "sdk71a/Bin/RC.Exe",
+                                    "mc": "sdk71a/Bin/MC.Exe"}[name]).replace("/", "\\")
+
+
+def q(a):
+    return '"%s"' % a if (" " in a or "\t" in a) and not a.startswith('"') else a
+
+
+def run_in(projdir, toolname, args, log):
+    """Run TOOL with ARGS (a response file) from C:\\jenkins\\...\\PROJDIR, output appended to LOG."""
+    fd, rsp = tempfile.mkstemp(suffix=".rsp", prefix="winr1-", dir=os.path.join(REPO, projdir, "Release"))
+    with os.fdopen(fd, "w") as f:
+        f.write("\n".join(q(a) for a in args) + "\n")
+    rel_rsp = os.path.relpath(rsp, REPO)
+    bat = rsp[:-4] + ".bat"
+    # mc, rc and ml don't read response files; their command lines are short
+    argline = "@" + winpath(rel_rsp) if toolname in ("cl", "link", "lib") else " ".join(q(a) for a in args)
+    with open(bat, "w") as f:
+        f.write("@echo off\r\ncd /d %s\r\n\"%s\" %s\r\nexit /b %%ERRORLEVEL%%\r\n" % (
+            winpath(projdir), tool(toolname), argline))
+    t0 = time.time()
+    with open(log, "ab") as lf:
+        lf.write(("\n### %s %s\n" % (toolname, " ".join(args))).encode())
+        # A file, not a pipe: mspdbsrv (spawned by /Zi compiles and /DEBUG links) inherits the
+        # handle and outlives the tool, so reading a pipe to EOF would hang.
+        with tempfile.TemporaryFile() as tf:
+            rc = subprocess.call([os.path.join(WINE_BIN, "wine"), "cmd", "/c", winpath(os.path.relpath(bat, REPO))],
+                                 env=env(), stdout=tf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            tf.seek(0)
+            lf.write(b"".join(l for l in tf.read().splitlines(True) if not l.startswith(NOISE)))
+    os.unlink(rsp)
+    os.unlink(bat)
+    return rc, time.time() - t0
+
+
+def wineserver_kill():
+    subprocess.call([os.path.join(WINE_BIN, "wineserver"), "-k"], env=env(),
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def relto(projdir, rel):
+    return os.path.relpath(os.path.join(REPO, rel), os.path.join(REPO, projdir)).replace("/", "\\")
+
+
+class Builder:
+    def __init__(self, a):
+        self.a = a
+        self.built = {}
+
+    def standin(self, prebuilt):
+        """Repo-relative path of the stand-in library for PREBUILT (built once)."""
+        kind = STANDINS[prebuilt]
+        out = os.path.join(STANDIN_DIR, os.path.basename(prebuilt))
+        if os.path.exists(os.path.join(REPO, out)):
+            return out
+        d = os.path.join(REPO, STANDIN_DIR)
+        os.makedirs(d, exist_ok=True)
+        log = os.path.join(d, "_build.log")
+        proj = os.path.dirname(STANDIN_DIR)
+        if kind == "ati":
+            objs = []
+            for f in sorted(os.listdir(ATI_OBJS)):
+                if f.startswith("VS2010\\") and f.endswith(".obj"):
+                    o = "ati_" + f.split("\\")[-1]
+                    shutil.copyfile(os.path.join(ATI_OBJS, f), os.path.join(d, o))
+                    objs.append("Release\\" + o)
+            run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt)] + objs, log)
+        else:
+            run_in(proj, "cl", ["/nologo", "/c", "/O2", "/MT", "/GS", "/Z7", "/I" + relto(proj, "public"),
+                                "/FoRelease\\nvtc_stub.obj", "nvtc_stub.cpp"], log)
+            run_in(proj, "lib", ["/nologo", "/OUT:Release\\" + os.path.basename(prebuilt), "Release\\nvtc_stub.obj"], log)
+        print("  stand-in %s rc=%s" % (out, os.path.exists(os.path.join(REPO, out))))
+        return out
+
+    def thirdparty_implib(self, key):
+        """Repo-relative import library for a third-party DLL, from the retail DLL's exports."""
+        import pefile
+        dll = THIRDPARTY_IMPLIBS[key]
+        stem = os.path.splitext(os.path.basename(dll))[0]
+        out = os.path.join(STANDIN_DIR, stem + ".lib")
+        if os.path.exists(os.path.join(REPO, out)):
+            return out
+        d = os.path.join(REPO, STANDIN_DIR)
+        os.makedirs(d, exist_ok=True)
+        pe = pefile.PE(os.path.join(DEPOT, dll), fast_load=True)
+        pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        names = sorted(e.name.decode() for e in pe.DIRECTORY_ENTRY_EXPORT.symbols if e.name)
+        with open(os.path.join(d, stem + ".def"), "w") as f:
+            f.write("LIBRARY %s.dll\nEXPORTS\n" % stem + "".join("  %s\n" % n for n in names))
+        run_in(os.path.dirname(STANDIN_DIR), "lib", ["/nologo", "/MACHINE:X86", "/DEF:Release\\%s.def" % stem,
+                                                     "/OUT:Release\\%s.lib" % stem], os.path.join(d, "_build.log"))
+        print("  import lib %s (%d exports) rc=%s" % (out, len(names), os.path.exists(os.path.join(REPO, out))))
+        return out
+
+    def outdir(self, m):
+        return os.path.join(m["project_dir"], "Release")
+
+    def compile(self, name, m):
+        proj, out = m["project_dir"], self.outdir(m)
+        os.makedirs(os.path.join(REPO, out), exist_ok=True)
+        log = os.path.join(REPO, out, "_build.log")
+        want = set(self.a.files.split(",")) if self.a.files else None
+        groups, order, failed = {}, [], []
+        for s in m["sources"]:
+            if s.get("missing"):
+                print("  missing source %s" % s["path"])
+                continue
+            if s["path"] in SKIP_SOURCES:
+                continue
+            if want and os.path.basename(s["path"]) not in want and s["path"] not in want:
+                continue
+            if s["lang"] in ("c++", "c"):
+                rep = PROJECT_CL_REPLACE.get(name, {})
+                cl = [rep.get(x, x) for x in s.get("cl", m["cl"])] + FILE_CL.get(s["path"], [])
+                if not self.a.zi:
+                    cl = ["/Z7" if x == "/Zi" else x for x in cl]
+                defs = s.get("defines", m["defines"]) + EXTRA_DEFINES + PROJECT_DEFINES.get(name, [])
+                incs = s.get("includes", m["includes"])
+                pch = s.get("pch")
+                key = (tuple(cl), tuple(defs), tuple(incs), pch, s.get("pch_header"), s.get("pch_file"))
+                if key not in groups:
+                    groups[key] = []
+                    order.append(key)
+                groups[key].append(s["path"])
+            elif s["lang"] == "asm":
+                rc, dt = run_in(proj, "ml", ["/nologo", "/safeseh", "/c", "/Cp", "/Zi",
+                                             "/Fo" + "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".obj",
+                                             relto(proj, s["path"])], log)
+                print("  ml %s rc=%d %.0fs" % (s["path"], rc, dt))
+                if rc:
+                    failed.append(s["path"])
+            elif s["lang"] == "mc":
+                # ..\DevTools\bin\mc.exe -um $(InputFilename) -z $(InputName)Events
+                base = os.path.splitext(os.path.basename(s["path"]))[0]
+                rc, dt = run_in(proj, "mc", ["-um", relto(proj, s["path"]), "-z", base + "Events"], log)
+                print("  mc %s rc=%d" % (s["path"], rc))
+            elif s["lang"] == "rc":
+                rc, dt = run_in(proj, "rc", ["/nologo", "/d", "NDEBUG", "/l", "0x409",
+                                             "/i", relto(proj, "devtools/bytematch/bms/win/rc-include"),
+                                             "/fo", "Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res",
+                                             relto(proj, s["path"])], log)
+                print("  rc %s rc=%d" % (s["path"], rc))
+        # precompiled-header creators first
+        order.sort(key=lambda k: 0 if k[3] == "create" else 1)
+        for key in order:
+            cl, defs, incs, pch, pch_hdr, pch_file = key
+            all_files = groups[key]
+            chunk_sz = len(all_files) if pch == "create" else max(1, self.a.chunk)
+            for i in range(0, len(all_files), chunk_sz):
+                files = all_files[i:i + chunk_sz]
+                args = ["/nologo", "/c"] + list(cl)
+                if len(files) > 1 and self.a.jobs > 1:
+                    args.append("/MP%d" % min(self.a.jobs, len(files)))
+                    if "/Zi" in cl and "/FS" not in cl:
+                        args.append("/FS")
+                args += ["/D" + d for d in defs if d]
+                args += ["/I" + (relto(proj, inc) or ".") for inc in incs]
+                if pch:
+                    hdr = pch_hdr or m.get("pch_header") or "stdafx.h"
+                    pf = (pch_file or m.get("pch_file") or "$(IntDir)/%s.pch" % name).replace("$(IntDir)/", "Release\\").replace("$(IntDir)", "Release").replace("/", "\\")
+                    args += ["/Yc" + hdr if pch == "create" else "/Yu" + hdr, "/Fp" + pf]
+                    os.makedirs(os.path.dirname(os.path.normpath(os.path.join(REPO, proj, pf.replace("\\", "/")))), exist_ok=True)
+                args += ["/FoRelease\\", "/errorReport:none"]
+                if self.a.zi:
+                    args.append("/FdRelease\\vc120.pdb")
+                args += [relto(proj, f) for f in files]
+                rc, dt = run_in(proj, "cl", args, log)
+                tag = " [pch %s]" % pch if pch else ""
+                prog = " (%d/%d)" % (min(i + len(files), len(all_files)), len(all_files)) if len(all_files) > chunk_sz else ""
+                print("  cl %d file(s)%s%s rc=%d %.0fs" % (len(files), tag, prog, rc, dt), flush=True)
+                if rc:
+                    failed += files
+        return failed
+
+    def build(self, name, dep=False):
+        if name in self.built:
+            return self.built[name]
+        m = M.module(name)
+        self.built[name] = m
+        for i, l in enumerate(m["libs"]):
+            if l.get("prebuilt") in PREBUILT_PROJECTS:
+                m["libs"][i] = {"project": PREBUILT_PROJECTS[l["prebuilt"]], "path": l["prebuilt"]}
+            elif (l.get("prebuilt") or l.get("implib") or l.get("external")) in THIRDPARTY_IMPLIBS:
+                m["libs"][i] = {"thirdparty": l.get("prebuilt") or l.get("implib") or l.get("external")}
+        proj, out = m["project_dir"], self.outdir(m)
+        if self.a.reuse_deps and dep:
+            out_lib = os.path.join(out, m["output"] + ".lib")
+            if os.path.exists(os.path.join(REPO, out_lib)):
+                m["_lib" if m["type"] == "lib" else "_implib"] = out_lib
+                return m
+        deps = []
+        if m["type"] != "lib" and not self.a.no_deps:
+            for l in m["libs"]:
+                if l.get("project"):
+                    deps.append(self.build(l["project"], True))
+                elif l.get("implib"):
+                    deps.append(self.build(l["implib"], True))
+        print("== %s (%s, %s, %d sources)" % (name, m["type"], proj, len(m["sources"])))
+        if self.a.clean and os.path.isdir(os.path.join(REPO, out)):
+            shutil.rmtree(os.path.join(REPO, out))
+        os.makedirs(os.path.join(REPO, out), exist_ok=True)
+        failed = [] if (self.a.no_compile or (dep and self.a.deps_existing)) else self.compile(name, m)
+        if failed:
+            print("  FAILED: %s" % " ".join(failed))
+        if self.a.files and not self.a.link:
+            return m
+        log = os.path.join(REPO, out, "_build.log")
+        objs = []
+        seen = set()
+        for s in m["sources"]:
+            if s["lang"] in ("c++", "c", "asm") and not s.get("missing") and s["path"] not in SKIP_SOURCES:
+                o = os.path.splitext(os.path.basename(s["path"]))[0] + ".obj"
+                if o.lower() in seen:
+                    print("  warning: object name clash %s" % o)
+                seen.add(o.lower())
+                if os.path.exists(os.path.join(REPO, out, o)):
+                    objs.append("Release\\" + o)
+                else:
+                    print("  missing object %s" % o)
+        m["_objs"] = [os.path.join(out, o.split("\\", 1)[1]) for o in objs]
+        if m["type"] == "lib":
+            rc, dt = run_in(proj, "lib", ["/nologo", "/OUT:Release\\%s.lib" % m["output"]] + objs, log)
+            print("  lib %s.lib rc=%d" % (m["output"], rc))
+            m["_lib"] = os.path.join(out, m["output"] + ".lib")
+            return m
+        if self.a.no_link:
+            return m
+        libs = []
+        for l, d in zip([l for l in m["libs"] if l.get("project") or l.get("implib")], deps):
+            p = d.get("_lib") or d.get("_implib")
+            if p:
+                libs.append(relto(proj, p))
+        # Retail MSBuild links lzma.lib (with _LZMA_PROB32) before tier1.lib (without _LZMA_PROB32).
+        lz = [x for x in libs if os.path.basename(x.replace("\\", "/")).lower() == "lzma.lib"]
+        if lz:
+            libs = lz + [x for x in libs if x not in lz]
+        prebuilt = [l["prebuilt"] for l in m["libs"] if l.get("prebuilt")]
+        for d in deps:   # a static library's own $Lib prebuilts and $File .libs go to whoever links it
+            if d["type"] == "lib":
+                prebuilt += [l["prebuilt"] for l in d["libs"] if l.get("prebuilt") and l["prebuilt"] not in prebuilt]
+                for f in d.get("file_libs", ()):
+                    p = f["path"]
+                    if os.path.exists(os.path.join(REPO, p)):
+                        libs.append(relto(proj, p))
+        force = False
+        for pb in prebuilt:
+            if pb in SKIP_LIBS:
+                continue
+            if pb in UNRESOLVED_LIBS:
+                force = True
+                continue
+            libs.append(relto(proj, self.standin(pb) if pb in STANDINS else pb))
+        libs += [relto(proj, self.thirdparty_implib(l["thirdparty"])) for l in m["libs"] if l.get("thirdparty")]
+        for f in m["file_libs"]:
+            p = f["path"]
+            if not os.path.exists(os.path.join(REPO, p)) and p.startswith("dx9sdk/lib/") and os.path.exists(os.path.join(REPO, "dx9sdk/lib/x86", os.path.basename(p))):
+                p = "dx9sdk/lib/x86/" + os.path.basename(p)
+            libs.append(relto(proj, p))
+        res = ["Release\\" + os.path.splitext(os.path.basename(s["path"]))[0] + ".res"
+               for s in m["sources"] if s["lang"] == "rc" and not s.get("missing")]
+        res = [r for r in res if os.path.exists(os.path.join(REPO, proj, r.replace("\\", "/")))]
+        ext = ".exe" if m["type"] == "exe" else ".dll"
+        outname = m["output"] + ext
+        args = ["/NOLOGO"] + m["link"] + ["/OUT:Release\\" + outname, "/PDB:Release\\%s.pdb" % m["output"],
+                                          "/IMPLIB:Release\\%s.lib" % m["output"], "/MAP:Release\\%s.map" % m["output"],
+                                          "/ERRORREPORT:NONE"]
+        if m["type"] == "dll":
+            args.append("/DLL")
+        if force:
+            args.append("/FORCE:UNRESOLVED")
+        if m.get("def_file"):
+            args.append("/DEF:" + relto(proj, m["def_file"]))
+        args += [relto(proj, o) for o in m["link_objects"] if o not in SKIP_LINK_OBJECTS]
+        syslibs = list(m["system_libs"])
+        for d in deps:
+            if d["type"] == "lib":
+                for sl in d.get("system_libs", ()):
+                    if sl not in syslibs:
+                        syslibs.append(sl)
+        args += objs + res + libs + syslibs
+        rc, dt = run_in(proj, "link", args, log)
+        wineserver_kill()  # link /DEBUG leaves mspdbsrv running
+        print("  link %s rc=%d %.0fs" % (outname, rc, dt))
+        m["_implib"] = os.path.join(out, m["output"] + ".lib")
+        m["_bin"] = os.path.join(out, outname)
+        return m
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("modules", nargs="+")
+    ap.add_argument("-j", "--jobs", type=int, default=2)
+    ap.add_argument("--files", help="comma-separated sources to compile (basename or tree path); skips lib/link")
+    ap.add_argument("--link", action="store_true", help="with --files: still archive/link")
+    ap.add_argument("--no-link", action="store_true")
+    ap.add_argument("--no-compile", action="store_true", help="archive/link existing objects only")
+    ap.add_argument("--no-deps", action="store_true", help="don't build $Lib projects first")
+    ap.add_argument("--deps-existing", action="store_true", help="archive/link $Lib projects from their existing objects")
+    ap.add_argument("--reuse-deps", action="store_true", help="reuse existing $Lib/.lib outputs without archiving/linking deps")
+    ap.add_argument("--clean", action="store_true")
+    ap.add_argument("--chunk", type=int, default=25, help="max files per cl invocation")
+    ap.add_argument("--zi", action="store_true", help="use /Zi + mspdbsrv instead of /Z7 (15x slower under wine)")
+    a = ap.parse_args()
+    a.jobs = min(a.jobs, 2)
+    if os.path.realpath(JENKINS_LINK) != os.path.realpath(REPO):
+        sys.exit("%s must link to %s (ln -sfn %s %s)" % (JENKINS_LINK, REPO, REPO, JENKINS_LINK))
+    # One build per prefix at a time: the wineserver -k after links (mspdbsrv) would kill another run's tools.
+    lock = open(os.path.join(PREFIX, ".bms-win-build.lock"), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("waiting for another build.py in this prefix ...", flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    applied = []
+    try:
+        for p in OVERLAYS:
+            git = ["git", "-C", REPO, "apply"]
+            if subprocess.call(git + ["--check", p], stderr=subprocess.DEVNULL) == 0:
+                subprocess.check_call(git + [p])
+                applied.append(p)
+            elif subprocess.call(git + ["--check", "-R", p], stderr=subprocess.DEVNULL) != 0:
+                sys.exit("overlay %s doesn't apply (owner changed the file?)" % p)
+        b = Builder(a)
+        for n in a.modules:
+            b.build(n)
+    finally:
+        wineserver_kill()
+        for p in reversed(applied):
+            subprocess.check_call(["git", "-C", REPO, "apply", "-R", p])
+
+
+if __name__ == "__main__":
+    main()

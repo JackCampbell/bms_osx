@@ -1,0 +1,830 @@
+diff --git a/materialsystem/shaderapidx9/hardwareconfig.cpp b/materialsystem/shaderapidx9/hardwareconfig.cpp
+index cc0dc1f84..1ec58b643 100644
+--- a/materialsystem/shaderapidx9/hardwareconfig.cpp
++++ b/materialsystem/shaderapidx9/hardwareconfig.cpp
+@@ -897,6 +897,19 @@ int CHardwareConfig::GetShadowFilterMode() const
+ 		case IMAGE_FORMAT_D24S8_SHADOW:
+ 		case IMAGE_FORMAT_D32_SHADOW:
+ 
++#if !defined( DX_TO_GL_ABSTRACTION )
++			switch ( m_Caps.m_VendorID )
++			{
++			case VENDORID_NVIDIA:
++			case VENDORID_INTEL:
++				return NVIDIA_PCF_POISSON;
++			case VENDORID_ATI:
++				if ( m_Caps.m_bSupportsFetch4 )
++					return ATI_NO_PCF_FETCH4;
++				return ATI_NOPCF;
++			}
++			return 0;
++#else
+ 			if ( m_Caps.m_VendorID == VENDORID_ATI )
+ 			{
+ 				if ( m_Caps.m_bSupportsFetch4 )
+@@ -906,6 +919,7 @@ int CHardwareConfig::GetShadowFilterMode() const
+ 			}
+ 
+ 			return NVIDIA_PCF_POISSON;
++#endif
+ 
+ #if defined( _X360 )
+ 		case IMAGE_FORMAT_X360_DST16:
+@@ -966,10 +980,11 @@ bool CHardwareConfig::HasFastVertexTextures() const
+ 		bDisableHWMorph = ( mat_disablehwmorph.GetInt() != 0 );
+ 	}
+ 
+-	// JasonM - turned this off for Orange Box release...
++#if defined( DX_TO_GL_ABSTRACTION )
+ 	return false;
+-
+-//	return m_Caps.m_bDX10Card && ( GetDXSupportLevel() >= 95 ) && ( bEnableFastVertexTextures != 0 ) && ( !bDisableHWMorph );
++#else
++	return m_Caps.m_bDX10Card && ( GetDXSupportLevel() >= 95 ) && ( bEnableFastVertexTextures != 0 ) && ( !bDisableHWMorph );
++#endif
+ }
+ 
+ int CHardwareConfig::MaxHWMorphBatchCount() const
+@@ -1477,7 +1492,11 @@ CSMQualityMode_t CHardwareConfig::GetCSMQuality() const
+ 
+ bool CHardwareConfig::SupportsBilinearPCFSampling() const
+ {
++#if !defined( DX_TO_GL_ABSTRACTION )
++	if ( IsOpenGL() || ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
++#else
+ 	if ( ( m_Caps.m_VendorID == VENDORID_NVIDIA ) || ( m_Caps.m_VendorID == VENDORID_INTEL ) )
++#endif
+ 		return true;
+ 
+ 	static bool bForceATIFetch4 = CommandLine()->CheckParm( "-forceatifetch4" ) ? true : false;
+diff --git a/materialsystem/shaderapidx9/shaderdevicebase.cpp b/materialsystem/shaderapidx9/shaderdevicebase.cpp
+index fb1c63261..88e39f0f9 100644
+--- a/materialsystem/shaderapidx9/shaderdevicebase.cpp
++++ b/materialsystem/shaderapidx9/shaderdevicebase.cpp
+@@ -592,14 +592,6 @@ void CShaderDeviceMgrBase::ReadDXSupportLevels( HardwareCaps_t &caps )
+ 		if ( nDXSupportLevel != 0 )
+ 		{
+ 			caps.m_nDXSupportLevel = nDXSupportLevel;
+-			// Don't slam up the dxlevel level to 92 on DX10 cards in OpenGL Linux/Win mode (otherwise Intel will get dxlevel 92 when we want 90)
+-			if ( !( IsOpenGL() && ( IsLinux() || IsWindows() ) ) )
+-			{
+-				if ( caps.m_bDX10Card )
+-				{
+-					caps.m_nDXSupportLevel = 92;
+-				}
+-			}
+ 		}
+ 		else
+ 		{
+diff --git a/materialsystem/shaderapidx9/shaderdevicedx8.cpp b/materialsystem/shaderapidx9/shaderdevicedx8.cpp
+index a81114237..ebe31fb5c 100644
+--- a/materialsystem/shaderapidx9/shaderdevicedx8.cpp
++++ b/materialsystem/shaderapidx9/shaderdevicedx8.cpp
+@@ -25,6 +25,10 @@
+ #include "recording.h"
+ #include "winutils.h"
+ #include "tier0/vprof_telemetry.h"
++#ifdef _WIN32
++#include "Color.h"
++#endif
++#line 28
+ 
+ #if defined ( DX_TO_GL_ABSTRACTION )
+ // Placed here so inlines placed in dxabstract.h can access gGL
+@@ -488,6 +492,141 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
+ 	pCaps->m_TexFmt_Gb_Warp_RGB = IMAGE_FORMAT_RGB888;
+ 	pCaps->m_TexFmt_Gb_Warp_ARGB = IMAGE_FORMAT_RGBA8888;
+ 
++#if !defined( POSIX )
++	bool bInToolsMode = CommandLine()->CheckParm( "-tools" ) != NULL;
++	bool bFound16Bit = false;
++	bool bSupportsR32F = false;
++	bool bSupportsD16 = false;
++	if ( IsPC() || !IsX360() )
++	{
++		if ( ( pCaps->m_VendorID == VENDORID_NVIDIA ) && ( pCaps->m_SupportsShaderModel_3_0  ) )	// ps_3_0 parts from nVidia
++		{
++			// First, test for null texture support
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, NVFMT_NULL ) == S_OK )
++			{
++				pCaps->m_NullTextureFormat = IMAGE_FORMAT_NV_NULL;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
++			{
++				pCaps->m_bSupportsFetch4 = false;
++				pCaps->m_bSupportsShadowDepthTextures = true;
++				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST16;
++				bFound16Bit = true;
++				bSupportsD16 = true;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK )
++			{
++				bSupportsR32F = true;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
++			{
++				if ( bSupportsD16 && bSupportsR32F )
++				{
++					pCaps->m_bSupportsCascadedShadowMapping = true;
++					pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D16_SHADOW;
++				}
++				if ( !bInToolsMode )
++					return;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24S8 ) == S_OK )
++			{
++				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_NV_DST24;
++				pCaps->m_bSupportsFetch4 = false;
++				pCaps->m_bSupportsShadowDepthTextures = true;
++				return;
++			}
++
++			if ( bFound16Bit )		// Found 16 bit but not 24
++				return;
++		}
++		else if ( ( pCaps->m_VendorID == VENDORID_ATI ) && pCaps->m_SupportsPixelShaders_2_b )		// ps_2_b parts from ATI
++		{
++			// Initially, check for Fetch4 (tied to ATIFMT_D24S8 support)
++			pCaps->m_bSupportsFetch4 = false;
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, ATIFMT_D24S8 ) == S_OK )
++			{
++				pCaps->m_bSupportsFetch4 = true;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, ATIFMT_D16 ) == S_OK )	// Prefer 16-bit
++			{
++				pCaps->m_bSupportsShadowDepthTextures = true;
++				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_ATI_DST16;
++				bFound16Bit = true;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
++			{
++				bSupportsD16 = true;
++			}
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK )
++			{
++				bSupportsR32F = true;
++			}
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
++			{
++				if ( bSupportsD16 && bSupportsR32F && pCaps->m_SupportsShaderModel_3_0 )
++				{
++					pCaps->m_bSupportsCascadedShadowMapping = true;
++					pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D16_SHADOW;
++				}
++				if ( !bInToolsMode )
++					return;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, ATIFMT_D24S8 ) == S_OK )
++			{
++				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_ATI_DST24;
++				pCaps->m_bSupportsShadowDepthTextures = true;
++				return;
++			}
++
++			if ( bFound16Bit )		// Found 16 bit but not 24
++				return;
++		}
++		else if ( pCaps->m_SupportsShaderModel_3_0 )
++		{
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D16 ) == S_OK )
++			{
++				pCaps->m_bSupportsFetch4 = false;
++				pCaps->m_bSupportsShadowDepthTextures = true;
++				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_D16;
++				bFound16Bit = true;
++				bSupportsD16 = true;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_RENDERTARGET, D3DRTYPE_TEXTURE, D3DFMT_R32F ) == S_OK )
++			{
++				bSupportsR32F = true;
++			}
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24X8 ) == S_OK )
++			{
++				if ( bSupportsD16 && bSupportsR32F )
++				{
++					pCaps->m_bSupportsCascadedShadowMapping = true;
++					pCaps->m_HighPrecisionShadowDepthTextureFormat = IMAGE_FORMAT_D24X8_SHADOW;
++				}
++				if ( !bInToolsMode )
++					return;
++			}
++
++			if ( m_pD3D->CheckDeviceFormat( nAdapter, DX8_DEVTYPE, D3DFMT_X8R8G8B8, D3DUSAGE_DEPTHSTENCIL, D3DRTYPE_TEXTURE, D3DFMT_D24S8 ) == S_OK )
++			{
++				pCaps->m_ShadowDepthTextureFormat = IMAGE_FORMAT_D24S8_SHADOW;
++				pCaps->m_bSupportsFetch4 = false;
++				pCaps->m_bSupportsShadowDepthTextures = true;
++				return;
++			}
++
++			if ( bFound16Bit )		// Found 16 bit but not 24
++				return;
++		}
++	}
++#else
+ 	if ( IsPC() || !IsX360() )
+ 	{
+ 		if ( ( pCaps->m_VendorID == VENDORID_NVIDIA ) && ( pCaps->m_SupportsShaderModel_3_0  ) )	// ps_3_0 parts from nVidia
+@@ -602,6 +741,8 @@ void CShaderDeviceMgrDx8::CheckVendorDependentShadowMappingSupport( HardwareCaps
+ 				return;
+ 		}
+ 	}
++#endif
++#line 605
+ 
+ 	// Other vendor or old hardware
+ 	pCaps->m_bSupportsShadowDepthTextures = false;
+@@ -1229,7 +1370,6 @@ void CShaderDeviceMgrDx8::ComputeDXSupportLevel( HardwareCaps_t &caps )
+ 		return;
+ 	}
+ 
+-	bool bIsOpenGL = IsOpenGL();
+ 
+ 	if ( caps.m_SupportsShaderModel_3_0 ) // Note that we don't tie vertex textures to 30 shaders anymore
+ 	{
+@@ -1986,48 +2126,468 @@ void CShaderDeviceDx8::SpewDriverInfo() const
+ 	Warning("Vertex Shader Version : %d.%d Pixel Shader Version : %d.%d\n",
+ 		(caps.VertexShaderVersion >> 8) & 0xFF, caps.VertexShaderVersion & 0xFF,
+ 		(caps.PixelShaderVersion >> 8) & 0xFF, caps.PixelShaderVersion & 0xFF);
+-	Warning("\nDevice Caps :\n");
+-	Warning("CANBLTSYSTONONLOCAL %s CANRENDERAFTERFLIP %s HWRASTERIZATION %s\n",
+-		(caps.DevCaps & D3DDEVCAPS_CANBLTSYSTONONLOCAL) ? " Y " : " N ",
+-		(caps.DevCaps & D3DDEVCAPS_CANRENDERAFTERFLIP) ? " Y " : " N ",
+-		(caps.DevCaps & D3DDEVCAPS_HWRASTERIZATION) ? " Y " : "*N*" );
+-	Warning("HWTRANSFORMANDLIGHT %s NPATCHES %s PUREDEVICE %s\n",
+-		(caps.DevCaps & D3DDEVCAPS_HWTRANSFORMANDLIGHT) ? " Y " : " N ",
+-		(caps.DevCaps & D3DDEVCAPS_NPATCHES) ? " Y " : " N ",
+-		(caps.DevCaps & D3DDEVCAPS_PUREDEVICE) ? " Y " : " N " );
+-	Warning("SEPARATETEXTUREMEMORIES %s TEXTURENONLOCALVIDMEM %s TEXTURESYSTEMMEMORY %s\n",
+-		(caps.DevCaps & D3DDEVCAPS_SEPARATETEXTUREMEMORIES) ? "*Y*" : " N ",
+-		(caps.DevCaps & D3DDEVCAPS_TEXTURENONLOCALVIDMEM) ? " Y " : " N ",
+-		(caps.DevCaps & D3DDEVCAPS_TEXTURESYSTEMMEMORY) ? " Y " : " N " );
+-	Warning("TEXTUREVIDEOMEMORY %s TLVERTEXSYSTEMMEMORY %s TLVERTEXVIDEOMEMORY %s\n",
+-		(caps.DevCaps & D3DDEVCAPS_TEXTUREVIDEOMEMORY) ? " Y " : "*N*",
+-		(caps.DevCaps & D3DDEVCAPS_TLVERTEXSYSTEMMEMORY) ? " Y " : "*N*",
+-		(caps.DevCaps & D3DDEVCAPS_TLVERTEXVIDEOMEMORY) ? " Y " : " N " );
+-
+-	Warning("\nPrimitive Caps :\n");
+-	Warning("BLENDOP %s CLIPPLANESCALEDPOINTS %s CLIPTLVERTS %s\n",
+-		(caps.PrimitiveMiscCaps & D3DPMISCCAPS_BLENDOP) ? " Y " : " N ",
+-		(caps.PrimitiveMiscCaps & D3DPMISCCAPS_CLIPPLANESCALEDPOINTS) ? " Y " : " N ",
+-		(caps.PrimitiveMiscCaps & D3DPMISCCAPS_CLIPTLVERTS) ? " Y " : " N " );
+-	Warning("COLORWRITEENABLE %s MASKZ %s TSSARGTEMP %s\n",
+-		(caps.PrimitiveMiscCaps & D3DPMISCCAPS_COLORWRITEENABLE) ? " Y " : " N ",
+-		(caps.PrimitiveMiscCaps & D3DPMISCCAPS_MASKZ) ? " Y " : "*N*",
+-		(caps.PrimitiveMiscCaps & D3DPMISCCAPS_TSSARGTEMP) ? " Y " : " N " );
+-
+-	Warning("\nRaster Caps :\n");
+-	Warning("FOGRANGE %s FOGTABLE %s FOGVERTEX %s ZFOG %s WFOG %s\n",
+-		(caps.RasterCaps & D3DPRASTERCAPS_FOGRANGE) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_FOGTABLE) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_FOGVERTEX) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_ZFOG) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_WFOG) ? " Y " : " N " );
+-	Warning("MIPMAPLODBIAS %s WBUFFER %s ZBIAS %s ZTEST %s\n",
+-		(caps.RasterCaps & D3DPRASTERCAPS_MIPMAPLODBIAS) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_WBUFFER) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_DEPTHBIAS) ? " Y " : " N ",
+-		(caps.RasterCaps & D3DPRASTERCAPS_ZTEST) ? " Y " : "*N*" );
+-
+-	Warning("Size of Texture Memory : %d kb\n", g_pHardwareConfig->Caps().m_TextureMemorySize / 1024 );
++
++	struct CapFlag_t
++	{
++		char name[64];
++		DWORD flag;
++	};
++	struct TexFmtEntry_t
++	{
++		char name[64];
++		D3DFORMAT fmt;
++	};
++
++	static const TexFmtEntry_t s_TexFormats[] =
++	{
++		{ "D3DFMT_R8G8B8", D3DFMT_R8G8B8 },
++		{ "D3DFMT_A8R8G8B8", D3DFMT_A8R8G8B8 },
++		{ "D3DFMT_X8R8G8B8", D3DFMT_X8R8G8B8 },
++		{ "D3DFMT_R5G6B5", D3DFMT_R5G6B5 },
++		{ "D3DFMT_X1R5G5B5", D3DFMT_X1R5G5B5 },
++		{ "D3DFMT_A1R5G5B5", D3DFMT_A1R5G5B5 },
++		{ "D3DFMT_A4R4G4B4", D3DFMT_A4R4G4B4 },
++		{ "D3DFMT_R3G3B2", D3DFMT_R3G3B2 },
++		{ "D3DFMT_A8", D3DFMT_A8 },
++		{ "D3DFMT_A8R3G3B2", D3DFMT_A8R3G3B2 },
++		{ "D3DFMT_X4R4G4B4", D3DFMT_X4R4G4B4 },
++		{ "D3DFMT_A2B10G10R10", D3DFMT_A2B10G10R10 },
++		{ "D3DFMT_A8B8G8R8", D3DFMT_A8B8G8R8 },
++		{ "D3DFMT_X8B8G8R8", D3DFMT_X8B8G8R8 },
++		{ "D3DFMT_G16R16", D3DFMT_G16R16 },
++		{ "D3DFMT_A2R10G10B10", D3DFMT_A2R10G10B10 },
++		{ "D3DFMT_A16B16G16R16", D3DFMT_A16B16G16R16 },
++		{ "D3DFMT_A8P8", D3DFMT_A8P8 },
++		{ "D3DFMT_P8", D3DFMT_P8 },
++		{ "D3DFMT_L8", D3DFMT_L8 },
++		{ "D3DFMT_A8L8", D3DFMT_A8L8 },
++		{ "D3DFMT_A4L4", D3DFMT_A4L4 },
++		{ "D3DFMT_V8U8", D3DFMT_V8U8 },
++		{ "D3DFMT_L6V5U5", D3DFMT_L6V5U5 },
++		{ "D3DFMT_X8L8V8U8", D3DFMT_X8L8V8U8 },
++		{ "D3DFMT_Q8W8V8U8", D3DFMT_Q8W8V8U8 },
++		{ "D3DFMT_V16U16", D3DFMT_V16U16 },
++		{ "D3DFMT_A2W10V10U10", D3DFMT_A2W10V10U10 },
++		{ "D3DFMT_UYVY", D3DFMT_UYVY },
++		{ "D3DFMT_R8G8_B8G8", D3DFMT_R8G8_B8G8 },
++		{ "D3DFMT_YUY2", D3DFMT_YUY2 },
++		{ "D3DFMT_G8R8_G8B8", D3DFMT_G8R8_G8B8 },
++		{ "D3DFMT_DXT1", D3DFMT_DXT1 },
++		{ "D3DFMT_DXT2", D3DFMT_DXT2 },
++		{ "D3DFMT_DXT3", D3DFMT_DXT3 },
++		{ "D3DFMT_DXT4", D3DFMT_DXT4 },
++		{ "D3DFMT_DXT5", D3DFMT_DXT5 },
++		{ "D3DFMT_D16_LOCKABLE", D3DFMT_D16_LOCKABLE },
++		{ "D3DFMT_D32", D3DFMT_D32 },
++		{ "D3DFMT_D15S1", D3DFMT_D15S1 },
++		{ "D3DFMT_D24S8", D3DFMT_D24S8 },
++		{ "D3DFMT_D24X8", D3DFMT_D24X8 },
++		{ "D3DFMT_D24X4S4", D3DFMT_D24X4S4 },
++		{ "D3DFMT_D16", D3DFMT_D16 },
++		{ "D3DFMT_D32F_LOCKABLE", D3DFMT_D32F_LOCKABLE },
++		{ "D3DFMT_D24FS8", D3DFMT_D24FS8 },
++		{ "D3DFMT_D32_LOCKABLE", D3DFMT_D32_LOCKABLE },
++		{ "D3DFMT_S8_LOCKABLE", D3DFMT_S8_LOCKABLE },
++		{ "D3DFMT_L16", D3DFMT_L16 },
++		{ "D3DFMT_VERTEXDATA", D3DFMT_VERTEXDATA },
++		{ "D3DFMT_INDEX16", D3DFMT_INDEX16 },
++		{ "D3DFMT_INDEX32", D3DFMT_INDEX32 },
++		{ "D3DFMT_Q16W16V16U16", D3DFMT_Q16W16V16U16 },
++		{ "D3DFMT_MULTI2_ARGB8", D3DFMT_MULTI2_ARGB8 },
++		{ "D3DFMT_R16F", D3DFMT_R16F },
++		{ "D3DFMT_G16R16F", D3DFMT_G16R16F },
++		{ "D3DFMT_A16B16G16R16F", D3DFMT_A16B16G16R16F },
++		{ "D3DFMT_R32F", D3DFMT_R32F },
++		{ "D3DFMT_G32R32F", D3DFMT_G32R32F },
++		{ "D3DFMT_A32B32G32R32F", D3DFMT_A32B32G32R32F },
++		{ "D3DFMT_CxV8U8", D3DFMT_CxV8U8 },
++		{ "D3DFMT_A1", D3DFMT_A1 },
++		{ "D3DFMT_A2B10G10R10_XR_BIAS", D3DFMT_A2B10G10R10_XR_BIAS },
++		{ "D3DFMT_BINARYBUFFER", D3DFMT_BINARYBUFFER },
++	};
++
++	static const CapFlag_t s_Usages[] =
++	{
++		{ "D3DUSAGE_RENDERTARGET", D3DUSAGE_RENDERTARGET },
++		{ "D3DUSAGE_DEPTHSTENCIL", D3DUSAGE_DEPTHSTENCIL },
++		{ "D3DUSAGE_DYNAMIC", D3DUSAGE_DYNAMIC },
++		{ "D3DUSAGE_NONSECURE", D3DUSAGE_NONSECURE },
++		{ "D3DUSAGE_AUTOGENMIPMAP", D3DUSAGE_AUTOGENMIPMAP },
++		{ "D3DUSAGE_DMAP", D3DUSAGE_DMAP },
++		{ "D3DUSAGE_QUERY_LEGACYBUMPMAP", D3DUSAGE_QUERY_LEGACYBUMPMAP },
++		{ "D3DUSAGE_QUERY_SRGBREAD", D3DUSAGE_QUERY_SRGBREAD },
++		{ "D3DUSAGE_QUERY_FILTER", D3DUSAGE_QUERY_FILTER },
++		{ "D3DUSAGE_QUERY_SRGBWRITE", D3DUSAGE_QUERY_SRGBWRITE },
++		{ "D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING", D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING },
++		{ "D3DUSAGE_QUERY_VERTEXTEXTURE", D3DUSAGE_QUERY_VERTEXTEXTURE },
++		{ "D3DUSAGE_QUERY_WRAPANDMIP", D3DUSAGE_QUERY_WRAPANDMIP },
++	};
++
++	static const CapFlag_t s_DevCaps[] =
++	{
++		{ "D3DDEVCAPS_EXECUTESYSTEMMEMORY", D3DDEVCAPS_EXECUTESYSTEMMEMORY },
++		{ "D3DDEVCAPS_EXECUTEVIDEOMEMORY", D3DDEVCAPS_EXECUTEVIDEOMEMORY },
++		{ "D3DDEVCAPS_TLVERTEXSYSTEMMEMORY", D3DDEVCAPS_TLVERTEXSYSTEMMEMORY },
++		{ "D3DDEVCAPS_TLVERTEXVIDEOMEMORY", D3DDEVCAPS_TLVERTEXVIDEOMEMORY },
++		{ "D3DDEVCAPS_TEXTURESYSTEMMEMORY", D3DDEVCAPS_TEXTURESYSTEMMEMORY },
++		{ "D3DDEVCAPS_TEXTUREVIDEOMEMORY", D3DDEVCAPS_TEXTUREVIDEOMEMORY },
++		{ "D3DDEVCAPS_DRAWPRIMTLVERTEX", D3DDEVCAPS_DRAWPRIMTLVERTEX },
++		{ "D3DDEVCAPS_CANRENDERAFTERFLIP", D3DDEVCAPS_CANRENDERAFTERFLIP },
++		{ "D3DDEVCAPS_TEXTURENONLOCALVIDMEM", D3DDEVCAPS_TEXTURENONLOCALVIDMEM },
++		{ "D3DDEVCAPS_DRAWPRIMITIVES2", D3DDEVCAPS_DRAWPRIMITIVES2 },
++		{ "D3DDEVCAPS_SEPARATETEXTUREMEMORIES", D3DDEVCAPS_SEPARATETEXTUREMEMORIES },
++		{ "D3DDEVCAPS_DRAWPRIMITIVES2EX", D3DDEVCAPS_DRAWPRIMITIVES2EX },
++		{ "D3DDEVCAPS_HWTRANSFORMANDLIGHT", D3DDEVCAPS_HWTRANSFORMANDLIGHT },
++		{ "D3DDEVCAPS_CANBLTSYSTONONLOCAL", D3DDEVCAPS_CANBLTSYSTONONLOCAL },
++		{ "D3DDEVCAPS_HWRASTERIZATION", D3DDEVCAPS_HWRASTERIZATION },
++		{ "D3DDEVCAPS_PUREDEVICE", D3DDEVCAPS_PUREDEVICE },
++		{ "D3DDEVCAPS_QUINTICRTPATCHES", D3DDEVCAPS_QUINTICRTPATCHES },
++		{ "D3DDEVCAPS_RTPATCHES", D3DDEVCAPS_RTPATCHES },
++		{ "D3DDEVCAPS_RTPATCHHANDLEZERO", D3DDEVCAPS_RTPATCHHANDLEZERO },
++		{ "D3DDEVCAPS_NPATCHES", D3DDEVCAPS_NPATCHES },
++	};
++
++	static const CapFlag_t s_PrimitiveMiscCaps[] =
++	{
++		{ "D3DPMISCCAPS_MASKZ", D3DPMISCCAPS_MASKZ },
++		{ "D3DPMISCCAPS_CULLNONE", D3DPMISCCAPS_CULLNONE },
++		{ "D3DPMISCCAPS_CULLCW", D3DPMISCCAPS_CULLCW },
++		{ "D3DPMISCCAPS_CULLCCW", D3DPMISCCAPS_CULLCCW },
++		{ "D3DPMISCCAPS_COLORWRITEENABLE", D3DPMISCCAPS_COLORWRITEENABLE },
++		{ "D3DPMISCCAPS_CLIPPLANESCALEDPOINTS", D3DPMISCCAPS_CLIPPLANESCALEDPOINTS },
++		{ "D3DPMISCCAPS_CLIPTLVERTS", D3DPMISCCAPS_CLIPTLVERTS },
++		{ "D3DPMISCCAPS_TSSARGTEMP", D3DPMISCCAPS_TSSARGTEMP },
++		{ "D3DPMISCCAPS_BLENDOP", D3DPMISCCAPS_BLENDOP },
++		{ "D3DPMISCCAPS_NULLREFERENCE", D3DPMISCCAPS_NULLREFERENCE },
++		{ "D3DPMISCCAPS_INDEPENDENTWRITEMASKS", D3DPMISCCAPS_INDEPENDENTWRITEMASKS },
++		{ "D3DPMISCCAPS_PERSTAGECONSTANT", D3DPMISCCAPS_PERSTAGECONSTANT },
++		{ "D3DPMISCCAPS_FOGANDSPECULARALPHA", D3DPMISCCAPS_FOGANDSPECULARALPHA },
++		{ "D3DPMISCCAPS_SEPARATEALPHABLEND", D3DPMISCCAPS_SEPARATEALPHABLEND },
++		{ "D3DPMISCCAPS_MRTINDEPENDENTBITDEPTHS", D3DPMISCCAPS_MRTINDEPENDENTBITDEPTHS },
++		{ "D3DPMISCCAPS_MRTPOSTPIXELSHADERBLENDING", D3DPMISCCAPS_MRTPOSTPIXELSHADERBLENDING },
++		{ "D3DPMISCCAPS_FOGVERTEXCLAMPED", D3DPMISCCAPS_FOGVERTEXCLAMPED },
++		{ "D3DPMISCCAPS_POSTBLENDSRGBCONVERT", D3DPMISCCAPS_POSTBLENDSRGBCONVERT },
++	};
++
++	static const CapFlag_t s_RasterCaps[] =
++	{
++		{ "D3DPRASTERCAPS_DITHER", D3DPRASTERCAPS_DITHER },
++		{ "D3DPRASTERCAPS_ZTEST", D3DPRASTERCAPS_ZTEST },
++		{ "D3DPRASTERCAPS_FOGVERTEX", D3DPRASTERCAPS_FOGVERTEX },
++		{ "D3DPRASTERCAPS_FOGTABLE", D3DPRASTERCAPS_FOGTABLE },
++		{ "D3DPRASTERCAPS_MIPMAPLODBIAS", D3DPRASTERCAPS_MIPMAPLODBIAS },
++		{ "D3DPRASTERCAPS_ZBUFFERLESSHSR", D3DPRASTERCAPS_ZBUFFERLESSHSR },
++		{ "D3DPRASTERCAPS_FOGRANGE", D3DPRASTERCAPS_FOGRANGE },
++		{ "D3DPRASTERCAPS_ANISOTROPY", D3DPRASTERCAPS_ANISOTROPY },
++		{ "D3DPRASTERCAPS_WBUFFER", D3DPRASTERCAPS_WBUFFER },
++		{ "D3DPRASTERCAPS_WFOG", D3DPRASTERCAPS_WFOG },
++		{ "D3DPRASTERCAPS_ZFOG", D3DPRASTERCAPS_ZFOG },
++		{ "D3DPRASTERCAPS_COLORPERSPECTIVE", D3DPRASTERCAPS_COLORPERSPECTIVE },
++		{ "D3DPRASTERCAPS_SCISSORTEST", D3DPRASTERCAPS_SCISSORTEST },
++		{ "D3DPRASTERCAPS_SLOPESCALEDEPTHBIAS", D3DPRASTERCAPS_SLOPESCALEDEPTHBIAS },
++		{ "D3DPRASTERCAPS_DEPTHBIAS", D3DPRASTERCAPS_DEPTHBIAS },
++		{ "D3DPRASTERCAPS_MULTISAMPLE_TOGGLE", D3DPRASTERCAPS_MULTISAMPLE_TOGGLE },
++	};
++
++	static const CapFlag_t s_CmpCaps[] =
++	{
++		{ "D3DPCMPCAPS_NEVER", D3DPCMPCAPS_NEVER },
++		{ "D3DPCMPCAPS_LESS", D3DPCMPCAPS_LESS },
++		{ "D3DPCMPCAPS_EQUAL", D3DPCMPCAPS_EQUAL },
++		{ "D3DPCMPCAPS_LESSEQUAL", D3DPCMPCAPS_LESSEQUAL },
++		{ "D3DPCMPCAPS_GREATER", D3DPCMPCAPS_GREATER },
++		{ "D3DPCMPCAPS_NOTEQUAL", D3DPCMPCAPS_NOTEQUAL },
++		{ "D3DPCMPCAPS_GREATEREQUAL", D3DPCMPCAPS_GREATEREQUAL },
++		{ "D3DPCMPCAPS_ALWAYS", D3DPCMPCAPS_ALWAYS },
++	};
++
++	static const CapFlag_t s_BlendCaps[] =
++	{
++		{ "D3DPBLENDCAPS_ZERO", D3DPBLENDCAPS_ZERO },
++		{ "D3DPBLENDCAPS_ONE", D3DPBLENDCAPS_ONE },
++		{ "D3DPBLENDCAPS_SRCCOLOR", D3DPBLENDCAPS_SRCCOLOR },
++		{ "D3DPBLENDCAPS_INVSRCCOLOR", D3DPBLENDCAPS_INVSRCCOLOR },
++		{ "D3DPBLENDCAPS_SRCALPHA", D3DPBLENDCAPS_SRCALPHA },
++		{ "D3DPBLENDCAPS_INVSRCALPHA", D3DPBLENDCAPS_INVSRCALPHA },
++		{ "D3DPBLENDCAPS_DESTALPHA", D3DPBLENDCAPS_DESTALPHA },
++		{ "D3DPBLENDCAPS_INVDESTALPHA", D3DPBLENDCAPS_INVDESTALPHA },
++		{ "D3DPBLENDCAPS_DESTCOLOR", D3DPBLENDCAPS_DESTCOLOR },
++		{ "D3DPBLENDCAPS_INVDESTCOLOR", D3DPBLENDCAPS_INVDESTCOLOR },
++		{ "D3DPBLENDCAPS_SRCALPHASAT", D3DPBLENDCAPS_SRCALPHASAT },
++		{ "D3DPBLENDCAPS_BOTHSRCALPHA", D3DPBLENDCAPS_BOTHSRCALPHA },
++		{ "D3DPBLENDCAPS_BOTHINVSRCALPHA", D3DPBLENDCAPS_BOTHINVSRCALPHA },
++		{ "D3DPBLENDCAPS_BLENDFACTOR", D3DPBLENDCAPS_BLENDFACTOR },
++		{ "D3DPBLENDCAPS_SRCCOLOR2", D3DPBLENDCAPS_SRCCOLOR2 },
++		{ "D3DPBLENDCAPS_INVSRCCOLOR2", D3DPBLENDCAPS_INVSRCCOLOR2 },
++	};
++
++	static const CapFlag_t s_TextureCaps[] =
++	{
++		{ "D3DPTEXTURECAPS_PERSPECTIVE", D3DPTEXTURECAPS_PERSPECTIVE },
++		{ "D3DPTEXTURECAPS_POW2", D3DPTEXTURECAPS_POW2 },
++		{ "D3DPTEXTURECAPS_ALPHA", D3DPTEXTURECAPS_ALPHA },
++		{ "D3DPTEXTURECAPS_SQUAREONLY", D3DPTEXTURECAPS_SQUAREONLY },
++		{ "D3DPTEXTURECAPS_TEXREPEATNOTSCALEDBYSIZE", D3DPTEXTURECAPS_TEXREPEATNOTSCALEDBYSIZE },
++		{ "D3DPTEXTURECAPS_ALPHAPALETTE", D3DPTEXTURECAPS_ALPHAPALETTE },
++		{ "D3DPTEXTURECAPS_NONPOW2CONDITIONAL", D3DPTEXTURECAPS_NONPOW2CONDITIONAL },
++		{ "D3DPTEXTURECAPS_PROJECTED", D3DPTEXTURECAPS_PROJECTED },
++		{ "D3DPTEXTURECAPS_CUBEMAP", D3DPTEXTURECAPS_CUBEMAP },
++		{ "D3DPTEXTURECAPS_VOLUMEMAP", D3DPTEXTURECAPS_VOLUMEMAP },
++		{ "D3DPTEXTURECAPS_MIPMAP", D3DPTEXTURECAPS_MIPMAP },
++		{ "D3DPTEXTURECAPS_MIPVOLUMEMAP", D3DPTEXTURECAPS_MIPVOLUMEMAP },
++		{ "D3DPTEXTURECAPS_MIPCUBEMAP", D3DPTEXTURECAPS_MIPCUBEMAP },
++		{ "D3DPTEXTURECAPS_CUBEMAP_POW2", D3DPTEXTURECAPS_CUBEMAP_POW2 },
++		{ "D3DPTEXTURECAPS_VOLUMEMAP_POW2", D3DPTEXTURECAPS_VOLUMEMAP_POW2 },
++		{ "D3DPTEXTURECAPS_NOPROJECTEDBUMPENV", D3DPTEXTURECAPS_NOPROJECTEDBUMPENV },
++	};
++
++	static const CapFlag_t s_FilterCaps[] =
++	{
++		{ "D3DPTFILTERCAPS_MINFPOINT", D3DPTFILTERCAPS_MINFPOINT },
++		{ "D3DPTFILTERCAPS_MINFLINEAR", D3DPTFILTERCAPS_MINFLINEAR },
++		{ "D3DPTFILTERCAPS_MINFANISOTROPIC", D3DPTFILTERCAPS_MINFANISOTROPIC },
++		{ "D3DPTFILTERCAPS_MINFPYRAMIDALQUAD", D3DPTFILTERCAPS_MINFPYRAMIDALQUAD },
++		{ "D3DPTFILTERCAPS_MINFGAUSSIANQUAD", D3DPTFILTERCAPS_MINFGAUSSIANQUAD },
++		{ "D3DPTFILTERCAPS_MIPFPOINT", D3DPTFILTERCAPS_MIPFPOINT },
++		{ "D3DPTFILTERCAPS_MIPFLINEAR", D3DPTFILTERCAPS_MIPFLINEAR },
++		{ "D3DPTFILTERCAPS_CONVOLUTIONMONO", D3DPTFILTERCAPS_CONVOLUTIONMONO },
++		{ "D3DPTFILTERCAPS_MAGFPOINT", D3DPTFILTERCAPS_MAGFPOINT },
++		{ "D3DPTFILTERCAPS_MAGFLINEAR", D3DPTFILTERCAPS_MAGFLINEAR },
++		{ "D3DPTFILTERCAPS_MAGFANISOTROPIC", D3DPTFILTERCAPS_MAGFANISOTROPIC },
++		{ "D3DPTFILTERCAPS_MAGFPYRAMIDALQUAD", D3DPTFILTERCAPS_MAGFPYRAMIDALQUAD },
++		{ "D3DPTFILTERCAPS_MAGFGAUSSIANQUAD", D3DPTFILTERCAPS_MAGFGAUSSIANQUAD },
++	};
++
++	static const CapFlag_t s_AddressCaps[] =
++	{
++		{ "D3DPTADDRESSCAPS_WRAP", D3DPTADDRESSCAPS_WRAP },
++		{ "D3DPTADDRESSCAPS_MIRROR", D3DPTADDRESSCAPS_MIRROR },
++		{ "D3DPTADDRESSCAPS_CLAMP", D3DPTADDRESSCAPS_CLAMP },
++		{ "D3DPTADDRESSCAPS_BORDER", D3DPTADDRESSCAPS_BORDER },
++		{ "D3DPTADDRESSCAPS_INDEPENDENTUV", D3DPTADDRESSCAPS_INDEPENDENTUV },
++		{ "D3DPTADDRESSCAPS_MIRRORONCE", D3DPTADDRESSCAPS_MIRRORONCE },
++	};
++
++	static const CapFlag_t s_StencilCaps[] =
++	{
++		{ "D3DSTENCILCAPS_KEEP", D3DSTENCILCAPS_KEEP },
++		{ "D3DSTENCILCAPS_ZERO", D3DSTENCILCAPS_ZERO },
++		{ "D3DSTENCILCAPS_REPLACE", D3DSTENCILCAPS_REPLACE },
++		{ "D3DSTENCILCAPS_INCRSAT", D3DSTENCILCAPS_INCRSAT },
++		{ "D3DSTENCILCAPS_DECRSAT", D3DSTENCILCAPS_DECRSAT },
++		{ "D3DSTENCILCAPS_INVERT", D3DSTENCILCAPS_INVERT },
++		{ "D3DSTENCILCAPS_INCR", D3DSTENCILCAPS_INCR },
++		{ "D3DSTENCILCAPS_DECR", D3DSTENCILCAPS_DECR },
++		{ "D3DSTENCILCAPS_TWOSIDED", D3DSTENCILCAPS_TWOSIDED },
++	};
++
++	static const CapFlag_t s_FVFCaps[] =
++	{
++		{ "D3DFVFCAPS_TEXCOORDCOUNTMASK", D3DFVFCAPS_TEXCOORDCOUNTMASK },
++		{ "D3DFVFCAPS_DONOTSTRIPELEMENTS", D3DFVFCAPS_DONOTSTRIPELEMENTS },
++		{ "D3DFVFCAPS_PSIZE", D3DFVFCAPS_PSIZE },
++	};
++
++	static const CapFlag_t s_VertexProcessingCaps[] =
++	{
++		{ "D3DVTXPCAPS_TEXGEN", D3DVTXPCAPS_TEXGEN },
++		{ "D3DVTXPCAPS_MATERIALSOURCE7", D3DVTXPCAPS_MATERIALSOURCE7 },
++		{ "D3DVTXPCAPS_DIRECTIONALLIGHTS", D3DVTXPCAPS_DIRECTIONALLIGHTS },
++		{ "D3DVTXPCAPS_POSITIONALLIGHTS", D3DVTXPCAPS_POSITIONALLIGHTS },
++		{ "D3DVTXPCAPS_LOCALVIEWER", D3DVTXPCAPS_LOCALVIEWER },
++		{ "D3DVTXPCAPS_TWEENING", D3DVTXPCAPS_TWEENING },
++		{ "D3DVTXPCAPS_TEXGEN_SPHEREMAP", D3DVTXPCAPS_TEXGEN_SPHEREMAP },
++		{ "D3DVTXPCAPS_NO_TEXGEN_NONLOCALVIEWER", D3DVTXPCAPS_NO_TEXGEN_NONLOCALVIEWER },
++	};
++
++	static const CapFlag_t s_DevCaps2[] =
++	{
++		{ "D3DDEVCAPS2_STREAMOFFSET", D3DDEVCAPS2_STREAMOFFSET },
++		{ "D3DDEVCAPS2_DMAPNPATCH", D3DDEVCAPS2_DMAPNPATCH },
++		{ "D3DDEVCAPS2_ADAPTIVETESSRTPATCH", D3DDEVCAPS2_ADAPTIVETESSRTPATCH },
++		{ "D3DDEVCAPS2_ADAPTIVETESSNPATCH", D3DDEVCAPS2_ADAPTIVETESSNPATCH },
++		{ "D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES", D3DDEVCAPS2_CAN_STRETCHRECT_FROM_TEXTURES },
++		{ "D3DDEVCAPS2_PRESAMPLEDDMAPNPATCH", D3DDEVCAPS2_PRESAMPLEDDMAPNPATCH },
++		{ "D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET", D3DDEVCAPS2_VERTEXELEMENTSCANSHARESTREAMOFFSET },
++	};
++
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nDevice Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_DevCaps ); ++i )
++	{
++		if ( caps.DevCaps & s_DevCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_DevCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_DevCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nPrimitive Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_PrimitiveMiscCaps ); ++i )
++	{
++		if ( caps.PrimitiveMiscCaps & s_PrimitiveMiscCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_PrimitiveMiscCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_PrimitiveMiscCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nRaster Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_RasterCaps ); ++i )
++	{
++		if ( caps.RasterCaps & s_RasterCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_RasterCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_RasterCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nZCmpCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_CmpCaps ); ++i )
++	{
++		if ( caps.ZCmpCaps & s_CmpCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_CmpCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_CmpCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nAlphaCmpCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_CmpCaps ); ++i )
++	{
++		if ( caps.AlphaCmpCaps & s_CmpCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_CmpCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_CmpCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nSourceBlendCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_BlendCaps ); ++i )
++	{
++		if ( caps.SrcBlendCaps & s_BlendCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_BlendCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_BlendCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nDestBlendCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_BlendCaps ); ++i )
++	{
++		if ( caps.DestBlendCaps & s_BlendCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_BlendCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_BlendCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nTextureCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_TextureCaps ); ++i )
++	{
++		if ( caps.TextureCaps & s_TextureCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_TextureCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_TextureCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nTextureFilterCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_FilterCaps ); ++i )
++	{
++		if ( caps.TextureFilterCaps & s_FilterCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_FilterCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_FilterCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nStretchRectFilterCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_FilterCaps ); ++i )
++	{
++		if ( caps.StretchRectFilterCaps & s_FilterCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_FilterCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_FilterCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nCubeTextureFilterCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_FilterCaps ); ++i )
++	{
++		if ( caps.CubeTextureFilterCaps & s_FilterCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_FilterCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_FilterCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nVolumeTextureFilterCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_FilterCaps ); ++i )
++	{
++		if ( caps.VolumeTextureFilterCaps & s_FilterCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_FilterCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_FilterCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nVertexTextureFilterCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_FilterCaps ); ++i )
++	{
++		if ( caps.VertexTextureFilterCaps & s_FilterCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_FilterCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_FilterCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nTextureAddressCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_AddressCaps ); ++i )
++	{
++		if ( caps.TextureAddressCaps & s_AddressCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_AddressCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_AddressCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nStencilCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_StencilCaps ); ++i )
++	{
++		if ( caps.StencilCaps & s_StencilCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_StencilCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_StencilCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nFVFCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_FVFCaps ); ++i )
++	{
++		if ( caps.FVFCaps & s_FVFCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_FVFCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_FVFCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nSVertexProcessingCaps Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_VertexProcessingCaps ); ++i )
++	{
++		if ( caps.VertexProcessingCaps & s_VertexProcessingCaps[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_VertexProcessingCaps[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_VertexProcessingCaps[i].name );
++	}
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nSDevCaps2 Caps :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_DevCaps2 ); ++i )
++	{
++		if ( caps.DevCaps2 & s_DevCaps2[i].flag )
++			ConColorMsg( Color( 153, 255, 153, 255 ), "    %s: Y\n", s_DevCaps2[i].name );
++		else
++			ConColorMsg( Color( 255, 64, 64, 255 ), "    %s: N\n", s_DevCaps2[i].name );
++	}
++
++	ConColorMsg( Color( 255, 255, 255, 255 ), "\nTexture format support :\n" );
++	for ( int i = 0; i < ARRAYSIZE( s_TexFormats ); ++i )
++	{
++		D3DFORMAT texFmt = s_TexFormats[i].fmt;
++		D3DFORMAT adapterFmt = ImageLoader::ImageFormatToD3DFormat( m_AdapterFormat );
++		bool bSupported = false;
++		ConColorMsg( Color( 255, 255, 255, 255 ), "    %s: ", s_TexFormats[i].name );
++		for ( int j = 0; j < ARRAYSIZE( s_Usages ); ++j )
++		{
++			if ( D3D()->CheckDeviceFormat( m_nAdapter, DX8_DEVTYPE, adapterFmt, s_Usages[j].flag, D3DRTYPE_TEXTURE, texFmt ) == D3D_OK )
++			{
++				bSupported = true;
++				ConColorMsg( Color( 153, 255, 153, 255 ), "%s ", s_Usages[j].name );
++			}
++		}
++		if ( !bSupported )
++		{
++			ConColorMsg( Color( 255, 64, 64, 255 ), "Unsupported format " );
++		}
++		ConColorMsg( Color( 255, 255, 255, 255 ), "\n" );
++	}
++
++	int nTexMemKB = g_pHardwareConfig->Caps().m_TextureMemorySize / 1024;
++	if ( (int)ceil( (double)( nTexMemKB / 1024 ) ) < 2 )
++	{
++		ConColorMsg( Color( 255, 64, 64, 255 ), "\nSize of Texture Memory : %d kb", nTexMemKB );
++		ConColorMsg( Color( 255, 64, 64, 255 ), "\nWARNING: Your video card has less than the 2GB VRAM required for this game!\n" );
++	}
++	else
++	{
++		ConColorMsg( Color( 153, 255, 153, 255 ), "\nSize of Texture Memory : %d kb\n", nTexMemKB );
++	}
+ 	Warning("Max Texture Dimensions : %d x %d\n", 
+ 		caps.MaxTextureWidth, caps.MaxTextureHeight );
+ 	if (caps.MaxTextureAspectRatio != 0)
+@@ -2035,12 +2595,6 @@ void CShaderDeviceDx8::SpewDriverInfo() const
+ 	Warning("Max Textures : %d Max Stages : %d\n", 
+ 		caps.MaxSimultaneousTextures, caps.MaxTextureBlendStages );
+ 
+-	Warning("\nTexture Caps :\n");
+-	Warning("ALPHA %s CUBEMAP %s MIPCUBEMAP %s SQUAREONLY %s\n",
+-		(caps.TextureCaps & D3DPTEXTURECAPS_ALPHA) ? " Y " : " N ",
+-		(caps.TextureCaps & D3DPTEXTURECAPS_CUBEMAP) ? " Y " : " N ",
+-		(caps.TextureCaps & D3DPTEXTURECAPS_MIPCUBEMAP) ? " Y " : " N ",
+-		(caps.TextureCaps & D3DPTEXTURECAPS_SQUAREONLY) ? "*Y*" : " N " );
+ 
+ 	Warning( "vendor id: 0x%x\n", g_pHardwareConfig->ActualCaps().m_VendorID );
+ 	Warning( "device id: 0x%x\n", g_pHardwareConfig->ActualCaps().m_DeviceID );
+@@ -2122,7 +2676,38 @@ void CShaderDeviceDx8::SpewDriverInfo() const
+ 	Warning( "m_bDisableShaderOptimizations: %s\n", g_pHardwareConfig->Caps().m_bDisableShaderOptimizations ? "yes" : "no" );
+ 	Warning( "m_bColorOnSecondStream: %s\n", g_pHardwareConfig->Caps().m_bColorOnSecondStream ? "yes" : "no" );
+ 	Warning( "m_MaxSimultaneousRenderTargets: %d\n", g_pHardwareConfig->Caps().m_MaxSimultaneousRenderTargets );
++
++	ImageFormat csmLow = g_pHardwareConfig->GetCSMDepthTextureFormat_Low();
++	ImageFormat csmHigh = g_pHardwareConfig->GetCSMDepthTextureFormat_High();
++	ImageFormat defLow = g_pHardwareConfig->GetDefShadow_DepthTextureFormat_Low();
++	ImageFormat defHigh = g_pHardwareConfig->GetDefShadow_DepthTextureFormat_High();
++	ImageFormat depthRT16 = g_pHardwareConfig->GetGbuffer_DepthRT_16();
++	ImageFormat depthRT32 = g_pHardwareConfig->GetGbuffer_DepthRT_32();
++	ImageFormat normal32 = g_pHardwareConfig->GetGbuffer_Normal_32();
++	ImageFormat normal64 = g_pHardwareConfig->GetGbuffer_Normal_64();
++	ImageFormat warpRGB = g_pHardwareConfig->GetGbuffer_Warp_RGB();
++	ImageFormat warpRGBA = g_pHardwareConfig->GetGbuffer_Warp_ARGB();
++	ImageFormat diffRGB8 = g_pHardwareConfig->GetGbuffer_Diff_RGB8();
++	ImageFormat diffRGB10 = g_pHardwareConfig->GetGbuffer_Diff_RGB10();
++	ImageFormat diffRGB16 = g_pHardwareConfig->GetGbuffer_Diff_RGB16();
++
++	Warning( "\n\n ************ Checking HardWare Support For Texture Formats ************* \n" );
++	Warning( "Depth Low: %s \n", csmLow == IMAGE_FORMAT_D16_SHADOW ? "OK" : ImageLoader::GetName( csmLow ) );
++	Warning( "Depth High: %s \n", csmHigh == IMAGE_FORMAT_D32_SHADOW ? "OK" : ImageLoader::GetName( csmHigh ) );
++	Warning( "Depth Low: %s \n", defLow == IMAGE_FORMAT_D16_SHADOW ? "OK" : ImageLoader::GetName( defLow ) );
++	Warning( "Depth High: %s \n", defHigh == IMAGE_FORMAT_D32_SHADOW ? "OK" : ImageLoader::GetName( defHigh ) );
++	Warning( "DepthRT 16: %s \n", depthRT16 == IMAGE_FORMAT_R16F ? "OK" : ImageLoader::GetName( depthRT16 ) );
++	Warning( "DepthRT 32: %s \n", depthRT32 == IMAGE_FORMAT_R32F ? "OK" : ImageLoader::GetName( depthRT32 ) );
++	Warning( "Normal 32: %s \n", normal32 == IMAGE_FORMAT_G16R16F ? "OK" : ImageLoader::GetName( normal32 ) );
++	Warning( "Normal 64: %s \n", normal64 == IMAGE_FORMAT_RGBA16161616F ? "OK" : ImageLoader::GetName( normal64 ) );
++	Warning( "warpRGB : %s \n", warpRGB == IMAGE_FORMAT_RGB888 ? "OK" : ImageLoader::GetName( warpRGB ) );
++	Warning( "warpRGBA : %s \n", warpRGBA == IMAGE_FORMAT_RGBA8888 ? "OK" : ImageLoader::GetName( warpRGBA ) );
++	Warning( "DiffRGB8 : %s \n", diffRGB8 == IMAGE_FORMAT_RGB888 ? "OK" : ImageLoader::GetName( diffRGB8 ) );
++	Warning( "DiffRGB10 : %s \n", diffRGB10 == IMAGE_FORMAT_A2R10G10B10 ? "OK" : ImageLoader::GetName( diffRGB10 ) );
++	Warning( "DiffRGB16 : %s \n", diffRGB16 == IMAGE_FORMAT_RGBA16161616F ? "OK" : ImageLoader::GetName( diffRGB16 ) );
++	Warning( "\n ************ *************************************** ************* \n" );
+ #endif
++#line 2127
+ }
+ 
+ 
+@@ -3482,13 +4067,13 @@ void CShaderDeviceDx8::Present()
+ 			srcRect.bottom = viewport.m_nTopLeftY + viewport.m_nHeight;
+ 
+ 			hr = Dx9Device()->Present( &srcRect, &destRect, (VD3DHWND)m_ViewHWnd, 0 );
+-			g_pShaderAPI->ReleaseInternalShareableTextureLocks();
+ 		}
+ 		else
+ 		{
+ 			g_pShaderAPI->OwnGPUResources( false );
+ 			hr = Dx9Device()->Present( 0, 0, 0, 0 );
+ 		}
++		g_pShaderAPI->ReleaseInternalShareableTextureLocks();
+ 	}
+ 
+ 	UpdatePresentStats();

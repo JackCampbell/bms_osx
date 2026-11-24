@@ -1,0 +1,40 @@
+diff --git a/public/p4lib/ip4.h b/public/p4lib/ip4.h
+index bca9bde40..638b7a553 100644
+--- a/public/p4lib/ip4.h
++++ b/public/p4lib/ip4.h
+@@ -115,9 +115,6 @@ public:
+ 	// changes the clientspec to remove the specified path (cloaking)
+ 	virtual void RemovePathFromActiveClientspec( const char *path ) = 0;
+ 
+-	// sets the name of the changelist to open files under, NULL for "Default" changelist
+-	virtual void SetOpenFileChangeList(const char *pChangeListName) = 0;
+-
+ 	// file manipulation
+ 	virtual bool OpenFileForAdd( const char *pFullPath ) = 0;
+ 	virtual bool OpenFileForEdit( const char *pFullPath ) = 0;
+@@ -175,17 +172,20 @@ public:
+ 	// Returns file information for a single file
+ 	virtual bool GetFileInfo( const char *pFullPath, P4File_t *pFileInfo ) = 0;
+ 
+-	// Reopens a file for edit or add with the specified filetype. To see the valid strings for 
+-	// filetypes, see p4 help fileinfo. Perforce has to know about files before the filetype can
+-	// be changed (so for new files, they must be added first, then the filetype modified).
+-	virtual bool SetFileType( const char *pFullPath, const char *pFileType ) = 0;
+-
+ 	// retreives the list of files in a path, using a known client spec
+ 	virtual CUtlVector<P4File_t> &GetFileListUsingClientSpec( const char *pPath, const char *pClientSpec ) = 0;
+ 
+ 	// retrieves the last error from the last op (which is likely to span multiple lines)
+ 	// this is only valid after OpenFile[s]For{Add,Edit,Delete} or {Submit,Revert}File[s]
+ 	virtual const char *GetLastError() = 0;
++
++	// sets the name of the changelist to open files under, NULL for "Default" changelist
++	virtual void SetOpenFileChangeList(const char *pChangeListName) = 0;
++
++	// Reopens a file for edit or add with the specified filetype. To see the valid strings for 
++	// filetypes, see p4 help fileinfo. Perforce has to know about files before the filetype can
++	// be changed (so for new files, they must be added first, then the filetype modified).
++	virtual bool SetFileType( const char *pFullPath, const char *pFileType ) = 0;
+ };
+ 
+ 

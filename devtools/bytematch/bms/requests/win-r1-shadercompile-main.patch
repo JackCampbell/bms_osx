@@ -1,0 +1,32 @@
+diff --git a/utils/shadercompile/shadercompile.cpp b/utils/shadercompile/shadercompile.cpp
+index 60eb68a20..b3448d30c 100644
+--- a/utils/shadercompile/shadercompile.cpp
++++ b/utils/shadercompile/shadercompile.cpp
+@@ -2513,7 +2513,7 @@ int ShaderCompile_Main( int argc, char* argv[] )
+ 			Worker_GetLocalCopyOfBinaries();
+ 
+ 			DebugOut( "Before _chdir\n" );
+-			_chdir( g_WorkerTempPath );
++			// _chdir( g_WorkerTempPath );
+ 
+ 			// nWorkUnits is how many work units. . .1000 is good.
+ 			// The work unit number impies which combo to do.
+@@ -2533,7 +2533,7 @@ int ShaderCompile_Main( int argc, char* argv[] )
+ 	{
+ 		Worker_GetLocalCopyOfShaders();
+ 		Worker_GetLocalCopyOfBinaries();
+-		_chdir( g_WorkerTempPath );
++		// _chdir( g_WorkerTempPath );
+ 
+ 		{
+ 			char chCommands[50], chStaticCombos[50];
+@@ -2563,8 +2563,7 @@ int ShaderCompile_Main( int argc, char* argv[] )
+ 		//
+ 		//////////////////////////////////////////////////////////////////////////
+ 
+-		bool bValveVerboseComboErrors = ( getenv( "VALVE_VERBOSE_COMBO_ERRORS" ) &&
+-			atoi( getenv( "VALVE_VERBOSE_COMBO_ERRORS" ) ) ) ? true : false;
++		bool bValveVerboseComboErrors = true;
+ 
+ 		// Compiler spew
+ 		for ( int k = 0, kEnd = g_Master_CompilerMsgInfo.GetNumStrings(); k < kEnd; ++ k )

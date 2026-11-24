@@ -1,0 +1,31 @@
+diff --git a/ivp/ivp_utility/ivu_linear.cxx b/ivp/ivp_utility/ivu_linear.cxx
+index 825426006..735b9bfb9 100644
+--- a/ivp/ivp_utility/ivu_linear.cxx
++++ b/ivp/ivp_utility/ivu_linear.cxx
+@@ -30,7 +30,7 @@ IVP_DOUBLE get_float(){
+ }
+ 
+ 
+-#if !defined(IVP_PIII) || !defined(__GNUC__)
++#if !defined(IVP_PIII)
+ IVP_FLOAT IVP_Inline_Math::isqrt_float(IVP_FLOAT quad){
+     return IVP_Fast_Math::isqrt(quad,2);
+ 
+diff --git a/ivp/ivp_utility/ivu_linear.hxx b/ivp/ivp_utility/ivu_linear.hxx
+index af2ef9bc0..b2c70ac3d 100644
+--- a/ivp/ivp_utility/ivu_linear.hxx
++++ b/ivp/ivp_utility/ivu_linear.hxx
+@@ -295,8 +295,12 @@ public:
+     static inline IVP_FLOAT fast_approx_asin(IVP_FLOAT angle);   //   "
+     static inline IVP_FLOAT fast_anywhere_asin(IVP_FLOAT angle); //   "
+ 
+-#if defined(IVP_PIII) && defined(__GNUC__)
++#if defined(IVP_PIII)
++#if defined(__GNUC__)
+     static inline IVP_FLOAT isqrt_float(IVP_FLOAT quad){ return __builtin_ia32_rsqrtf( quad ); }
++#else
++    static inline IVP_FLOAT isqrt_float(IVP_FLOAT quad){ return (IVP_FLOAT)( 1.0f / ::sqrt(quad) ); }
++#endif
+     static inline IVP_DOUBLE isqrt_double(IVP_DOUBLE quad){ return 1.0f / ::sqrt(quad); }
+ #else
+     static IVP_FLOAT isqrt_float(IVP_FLOAT quad); //   "

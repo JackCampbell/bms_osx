@@ -1,0 +1,653 @@
+diff --git a/utils/vrad/vrad.cpp b/utils/vrad/vrad.cpp
+index 9ba1452c2..6435c37d5 100644
+--- a/utils/vrad/vrad.cpp
++++ b/utils/vrad/vrad.cpp
+@@ -128,6 +128,21 @@ float       g_satthreshscale = 3.0f;
+ bool        g_bCascadeShadows = false;
+ bool        g_bDirectSunlightIsForAdditiveMode = false;
+ int         g_nStaticPropLighting = 0;
++bool        g_bAmbientOcclusion = false;
++int         g_nAOSamples = 32;
++float       g_flAORadius = 40.0f;
++float       g_flAOPower = 2.0f;
++bool        g_bXAO = false;
++int         g_nXAORayCount = 96;
++float       g_flXAORayLength = 64.0f;
++float       g_flXAOHardness = 1.5f;
++bool        g_bRealSkyLight = false;
++float       g_flRealSkyLightScale = 1.0f;
++bool        g_bDisablePropIgnoreNormals = false;
++bool        g_bDisablePropNoShadow = false;
++bool        g_bDisablePropNoSelfShadowing = false;
++bool        g_bDisableNoDrawFollowsTranslucency = false;
++float       smoothing_angle = 30.0625f;
+ 
+ 
+ CUtlVector<byte> g_FacesVisibleToLights;
+@@ -2390,14 +2405,20 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
+ 
+ 	int mapArg = -1;
+ 
+-	// default to LDR
+-	SetHDRMode( false );
++	// default to HDR
++	SetHDRMode( true );
+ 	int i;
+ 	for( i=1 ; i<argc ; i++ )
+ 	{
+ 		if ( !Q_stricmp( argv[i], "-StaticPropLighting" ) )
+ 		{
+ 			g_bStaticPropLighting = true;
++			g_nStaticPropLighting = 1;
++		}
++		else if ( !Q_stricmp( argv[i], "-StaticPropLighting3" ) )
++		{
++			g_bStaticPropLighting = true;
++			g_nStaticPropLighting = 3;
+ 		}
+ 		else if ( !stricmp( argv[i], "-StaticPropNormals" ) )
+ 		{
+@@ -2522,6 +2543,146 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
+ 		{
+ 			g_flSkySampleScale = 16.0;
+ 		}
++		else if (!Q_stricmp(argv[i],"-finitefalloff"))
++		{
++			g_bFiniteFalloff = true;
++		}
++		else if (!Q_stricmp(argv[i],"-ambientocclusion"))
++		{
++			g_bAmbientOcclusion = true;
++			g_bXAO = false;
++		}
++		else if (!Q_stricmp(argv[i],"-ambientocclusionsamples"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				int nSamples = atoi( argv[i] );
++				if ( nSamples > 256 )
++					nSamples = 256;
++				if ( nSamples < 16 )
++					g_nAOSamples = 16;
++				else
++					g_nAOSamples = nSamples;
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-ambientocclusionsamples'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-ambientocclusionradius"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				double flRadius = atof( argv[i] );
++				g_flAORadius = (float)( ( flRadius < 16.0 ) ? 16.0 : flRadius );
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-ambientocclusionradius'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-ambientocclusionpower"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				double flPower = atof( argv[i] );
++				g_flAOPower = (float)( ( flPower < 0.125 ) ? 0.125 : flPower );
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-ambientocclusionpower'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-xao"))
++		{
++			g_bAmbientOcclusion = false;
++			g_bXAO = true;
++		}
++		else if (!Q_stricmp(argv[i],"-xaoraycount"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				int nRays = atoi( argv[i] );
++				if ( nRays < 16 )
++					g_nXAORayCount = 16;
++				else if ( nRays > 512 )
++					g_nXAORayCount = 512;
++				else
++					g_nXAORayCount = nRays;
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-xaoraycount'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-xaoraylength"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				g_flXAORayLength = clamp<float>( (float)atof( argv[i] ), 16.0f, 512.0f );
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-xaoraylength'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-xaohardness"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				g_flXAOHardness = clamp<float>( (float)atof( argv[i] ), 0.25f, 8.0f );
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-xaohardness'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-cascadeshadows"))
++		{
++			g_bCascadeShadows = true;
++		}
++		else if (!Q_stricmp(argv[i],"-realskylight"))
++		{
++			g_bRealSkyLight = true;
++		}
++		else if (!Q_stricmp(argv[i],"-realskylightscale"))
++		{
++			if ( ++i < argc && *argv[i] )
++			{
++				g_flRealSkyLightScale = (float)atof( argv[i] );
++			}
++			else
++			{
++				Warning( "Error: expected a scale factor after '-realskylightscale'\n" );
++				return -1;
++			}
++		}
++		else if (!Q_stricmp(argv[i],"-directsunlightisforadditivemode"))
++		{
++			g_bDirectSunlightIsForAdditiveMode = true;
++		}
++		else if (!Q_stricmp(argv[i],"-disablepropignorenormals"))
++		{
++			g_bDisablePropIgnoreNormals = true;
++		}
++		else if (!Q_stricmp(argv[i],"-disablepropnoshadow"))
++		{
++			g_bDisablePropNoShadow = true;
++		}
++		else if (!Q_stricmp(argv[i],"-disablepropnoselfshadowing"))
++		{
++			g_bDisablePropNoSelfShadowing = true;
++		}
++		else if (!Q_stricmp(argv[i],"-disablenodrawfollowstranslucency"))
++		{
++			g_bDisableNoDrawFollowsTranslucency = true;
++		}
+ 		else if (!Q_stricmp(argv[i],"-extrasky"))
+ 		{
+ 			if ( ++i < argc && *argv[i] )
+@@ -2542,7 +2703,9 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
+ 		{
+ 			if ( ++i < argc )
+ 			{
+-				smoothing_threshold = (float)cos(atof(argv[i])*(M_PI/180.0));
++				smoothing_angle = (float)(atof(argv[i]) + 0.0625);
++				smoothing_angle = clamp<float>( smoothing_angle, 0.0f, 90.0f );
++				smoothing_threshold = cosf( DEG2RAD( smoothing_angle ) );
+ 			}
+ 			else
+ 			{
+@@ -2630,11 +2793,15 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
+ 		}
+ 		else if ( !Q_stricmp( argv[i], "-hdr" ) )
+ 		{
+-			SetHDRMode( true );
++			Warning( "Warning: using deprecated '-hdr' option, '-hdr' is now set by default.\n" );
+ 		}
+ 		else if ( !Q_stricmp( argv[i], "-ldr" ) )
+ 		{
+-			SetHDRMode( false );
++			Warning( "Warning: using deprecated '-ldr' option, '-hdr' is now set by default.\n" );
++		}
++		else if ( !Q_stricmp( argv[i], "-both" ) )
++		{
++			Warning( "Warning: using deprecated '-both' option, '-hdr' is now set by default.\n" );
+ 		}
+ 		else if (!Q_stricmp(argv[i],"-maxchop"))
+ 		{
+@@ -2705,6 +2872,65 @@ int ParseCommandLine( int argc, char **argv, bool *onlydetail )
+ 				return -1;
+ 			}
+ 		}
++		else if ( !Q_stricmp( argv[i], "-choptexlights" ) )
++		{
++			g_bChopTexLights = true;
++		}
++		else if ( !Q_stricmp( argv[i], "-extratransfers" ) )
++		{
++			g_bExtraTransfers = true;
++		}
++		else if ( !Q_stricmp( argv[i], "-transferscale" ) )
++		{
++			if ( ++i < argc )
++			{
++				g_transferscale = (float)atof( argv[i] );
++				if ( g_transferscale < 0.0f )
++				{
++					Warning( "Error: g_transferscale < 0\n" );
++					return 1;
++				}
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-transferscale'\n" );
++				return 1;
++			}
++		}
++		else if ( !Q_stricmp( argv[i], "-satthresh" ) )
++		{
++			if ( ++i < argc )
++			{
++				g_satthresh = (float)atof( argv[i] );
++				if ( g_satthresh > 1.0f || g_satthresh < 0.0f )
++				{
++					Warning( "Error: Saturation Threshold must be between 0 and 1 \n" );
++					return 1;
++				}
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-satthresh'\n" );
++				return 1;
++			}
++		}
++		else if ( !Q_stricmp( argv[i], "-satthreshscale" ) )
++		{
++			if ( ++i < argc )
++			{
++				g_satthreshscale = (float)atof( argv[i] );
++				if ( g_satthreshscale < 0.0f )
++				{
++					Warning( "Error: -satthreshscale < 0\n" );
++					return 1;
++				}
++			}
++			else
++			{
++				Warning( "Error: expected a value after '-satthreshscale'\n" );
++				return 1;
++			}
++		}
+ 
+ #if ALLOWDEBUGOPTIONS
+ 		else if (!Q_stricmp(argv[i],"-scale"))
+diff --git a/utils/vrad/vrad.h b/utils/vrad/vrad.h
+index 26a89a05a..091caa7fa 100644
+--- a/utils/vrad/vrad.h
++++ b/utils/vrad/vrad.h
+@@ -309,6 +309,23 @@ extern bool g_bExtraTransfers;
+ extern float g_transferscale;
+ extern float g_satthresh;
+ extern float g_satthreshscale;
++extern int g_nStaticPropLighting;
++extern bool g_bAmbientOcclusion;
++extern int g_nAOSamples;
++extern float g_flAORadius;
++extern float g_flAOPower;
++extern bool g_bXAO;
++extern int g_nXAORayCount;
++extern float g_flXAORayLength;
++extern float g_flXAOHardness;
++extern bool g_bCascadeShadows;
++extern bool g_bRealSkyLight;
++extern float g_flRealSkyLightScale;
++extern bool g_bDirectSunlightIsForAdditiveMode;
++extern bool g_bDisablePropIgnoreNormals;
++extern bool g_bDisablePropNoShadow;
++extern bool g_bDisablePropNoSelfShadowing;
++extern bool g_bDisableNoDrawFollowsTranslucency;
+ extern bool g_bShowStaticPropNormals;
+ extern bool g_bDisablePropSelfShadowing;
+ 
+diff --git a/utils/vrad/vradstaticprops.cpp b/utils/vrad/vradstaticprops.cpp
+index 9792dc121..f8f624bf5 100644
+--- a/utils/vrad/vradstaticprops.cpp
++++ b/utils/vrad/vradstaticprops.cpp
+@@ -295,7 +295,7 @@ private:
+ 
+ 	struct MeshData_t
+ 	{
+-		CUtlVector<Vector>	m_VertexColors;
++		CUtlVector<Vector4D>	m_VertexColors;
+ 		CUtlMemory<byte>	m_TexelsEncoded;
+ 		int					m_nLod;
+ 		int					m_nVertexes;
+@@ -341,7 +341,7 @@ private:
+ 	void ComputeLighting( CStaticProp &prop, int iThread, int prop_index, CComputeStaticPropLightingResults *pResults );
+ 	void ApplyLightingToStaticProp( int iStaticProp, CStaticProp &prop, const CComputeStaticPropLightingResults *pResults );
+ 
+-	void SerializeLighting();
++	void SerializeLighting( bool bRGBE );
+ 	void AddPolysForRayTrace();
+ 	void BuildTriList( CStaticProp &prop );
+ };
+@@ -1223,6 +1223,7 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
+ 
+ 	int iCurColorVertsArray = 0;
+ 	int iCurColorTexelsArray = 0;
++	int nNumColors = g_nStaticPropLighting;
+ 
+ 	for ( int bodyID = 0; bodyID < pStudioHdr->numbodyparts; ++bodyID )
+ 	{
+@@ -1253,15 +1254,28 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
+ 
+ 						if (colorVerts)
+ 						{
+-							prop.m_MeshData[nMeshIdx].m_VertexColors.AddMultipleToTail( pStripGroup->numVerts );
++							prop.m_MeshData[nMeshIdx].m_VertexColors.AddMultipleToTail( pStripGroup->numVerts * nNumColors );
+ 							prop.m_MeshData[nMeshIdx].m_nLod = nLod;
++							prop.m_MeshData[nMeshIdx].m_nVertexes = pStripGroup->numVerts;
+ 
+ 							for ( int nVertex = 0; nVertex < pStripGroup->numVerts; ++nVertex )
+ 							{
+-								int nIndex = pMesh->vertexoffset + pStripGroup->pVertex( nVertex )->origMeshVertID;
++								int nIndex = pMesh->vertexoffset + pStripGroup->GetOrigMeshVertID( nVertex );
+ 
+ 								Assert( nIndex < pStudioModel->numvertices );
+-								prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex] = (*colorVerts)[nIndex].m_Color;
++								if ( nNumColors <= 1 )
++								{
++									VectorCopy( (*colorVerts)[nIndex].m_Color, prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex].AsVector3D() );
++									prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex].w = (*colorVerts)[nIndex].m_flSunAmount[0];
++								}
++								else
++								{
++									for ( int nColor = 0; nColor < nNumColors; ++nColor )
++									{
++										VectorCopy( (*colorVerts)[nIndex].m_ColorBump[nColor], prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex * nNumColors + nColor].AsVector3D() );
++										prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex * nNumColors + nColor].w = (*colorVerts)[nIndex].m_flSunAmount[nColor + 1];
++									}
++								}
+ 							}
+ 						}
+ 
+@@ -1506,7 +1520,7 @@ void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int pr
+ //-----------------------------------------------------------------------------
+ // Write the lighitng to bsp pak lump
+ //-----------------------------------------------------------------------------
+-void CVradStaticPropMgr::SerializeLighting()
++void CVradStaticPropMgr::SerializeLighting( bool bRGBE )
+ {
+ 	char		filename[MAX_PATH];
+ 	CUtlBuffer	utlBuf;
+@@ -1530,25 +1544,27 @@ void CVradStaticPropMgr::SerializeLighting()
+ 		if ( m_StaticProps[i].m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING )
+ 			continue;
+ 
+-		if (g_bHDR)
++		if ( bRGBE )
+ 		{
+-			sprintf( filename, "sp_hdr_%d.vhv", i );
++			sprintf( filename, "sp_rgbe_%d.vhv", i );
+ 		}
+ 		else
+ 		{
+-			sprintf( filename, "sp_%d.vhv", i );
++			sprintf( filename, g_bHDR ? "sp_hdr_%d.vhv" : "sp_%d.vhv", i );
+ 		}
+ 
+ 		int totalVertexes = 0;
+ 		for ( int j=0; j<m_StaticProps[i].m_MeshData.Count(); j++ )
+ 		{
+-			totalVertexes += m_StaticProps[i].m_MeshData[j].m_VertexColors.Count();
++			totalVertexes += m_StaticProps[i].m_MeshData[j].m_nVertexes;
+ 		}
+ 
++		int nStreams = bRGBE ? 4 : g_nStaticPropLighting;
++
+ 		// allocate a buffer with enough padding for alignment
+ 		size = sizeof( HardwareVerts::FileHeader_t ) + 
+ 				m_StaticProps[i].m_MeshData.Count()*sizeof(HardwareVerts::MeshHeader_t) +
+-				totalVertexes*4 + 2*512;
++				totalVertexes * 4 * nStreams + 2*512;
+ 		utlBuf.EnsureCapacity( size );
+ 		Q_memset( utlBuf.Base(), 0, size );
+ 
+@@ -1561,8 +1577,8 @@ void CVradStaticPropMgr::SerializeLighting()
+ 		// construct header
+ 		pVhvHdr->m_nVersion     = VHV_VERSION;
+ 		pVhvHdr->m_nChecksum    = m_StaticPropDict[m_StaticProps[i].m_ModelIdx].m_pStudioHdr->checksum;
+-		pVhvHdr->m_nVertexFlags = VERTEX_COLOR;
+-		pVhvHdr->m_nVertexSize  = 4;
++		pVhvHdr->m_nVertexFlags = bRGBE ? VERTEX_TEXCOORD_SIZE( 0, 4 ) : ( ( nStreams <= 1 ) ? VERTEX_COLOR : VERTEX_NORMAL );
++		pVhvHdr->m_nVertexSize  = 4 * nStreams;
+ 		pVhvHdr->m_nVertexes    = totalVertexes;
+ 		pVhvHdr->m_nMeshes      = m_StaticProps[i].m_MeshData.Count();
+ 
+@@ -1571,24 +1587,50 @@ void CVradStaticPropMgr::SerializeLighting()
+ 			// construct mesh dictionary
+ 			HardwareVerts::MeshHeader_t *pMesh = pVhvHdr->pMesh( n );
+ 			pMesh->m_nLod      = m_StaticProps[i].m_MeshData[n].m_nLod;
+-			pMesh->m_nVertexes = m_StaticProps[i].m_MeshData[n].m_VertexColors.Count();
++			pMesh->m_nVertexes = m_StaticProps[i].m_MeshData[n].m_nVertexes;
+ 			pMesh->m_nOffset   = (unsigned int)pVertexData - (unsigned int)pVhvHdr; 
+ 
+ 			// construct vertexes
+-			for (int k=0; k<pMesh->m_nVertexes; k++)
++			for (int k=0; k<m_StaticProps[i].m_MeshData[n].m_VertexColors.Count(); k++)
+ 			{
+-				Vector &vertexColor = m_StaticProps[i].m_MeshData[n].m_VertexColors[k];
++				Vector4D &vertexColor = m_StaticProps[i].m_MeshData[n].m_VertexColors[k];
+ 
+ 				ColorRGBExp32 rgbColor;
+-				VectorToColorRGBExp32( vertexColor, rgbColor );
+-				unsigned char dstColor[4];
+-				ConvertRGBExp32ToRGBA8888( &rgbColor, dstColor );
+-
+-				// b,g,r,a order
+-				pVertexData[0] = dstColor[2];
+-				pVertexData[1] = dstColor[1];
+-				pVertexData[2] = dstColor[0];
+-				pVertexData[3] = dstColor[3];
++				VectorToColorRGBExp32( vertexColor.AsVector3D(), rgbColor );
++				if ( bRGBE )
++				{
++					pVertexData[0] = rgbColor.b;
++					pVertexData[1] = rgbColor.g;
++					pVertexData[2] = rgbColor.r;
++					pVertexData[3] = (unsigned char)( rgbColor.exponent + 128 );
++					if ( ( k % 3 ) == 2 )
++					{
++						pVertexData += 4;
++						Vector4D *pColors = m_StaticProps[i].m_MeshData[n].m_VertexColors.Base();
++						Vector sunVec = Vector(
++							max( 0.0f, pColors[k - 2].w ),
++							max( 0.0f, pColors[k - 1].w ),
++							max( 0.0f, pColors[k].w )
++						) * 255.0f;
++						ColorRGBExp32 sunRGBE;
++						VectorToColorRGBExp32( sunVec, sunRGBE );
++						pVertexData[0] = sunRGBE.b;
++						pVertexData[1] = sunRGBE.g;
++						pVertexData[2] = sunRGBE.r;
++						pVertexData[3] = (unsigned char)( sunRGBE.exponent + 128 );
++					}
++				}
++				else
++				{
++					unsigned char dstColor[4];
++					ConvertRGBExp32ToRGBA8888( &rgbColor, dstColor );
++
++					// b,g,r,a order
++					pVertexData[0] = dstColor[2];
++					pVertexData[1] = dstColor[1];
++					pVertexData[2] = dstColor[0];
++					pVertexData[3] = RoundFloatToByte( clamp<float>( m_StaticProps[i].m_MeshData[n].m_VertexColors[k].w * 255.0f + 0.5f, 0.0f, 255.0f ) );
++				}
+ 				pVertexData += 4;
+ 			}
+ 		}
+@@ -1803,7 +1845,11 @@ void CVradStaticPropMgr::ComputeLighting( int iThread )
+ 	m_bIgnoreStaticPropTrace = false;
+ 
+ 	// save data to bsp
+-	SerializeLighting();
++	SerializeLighting( false );
++	if ( g_nStaticPropLighting > 1 )
++	{
++		SerializeLighting( true );
++	}
+ 
+ 	EndPacifier( true );
+ }
+@@ -1829,7 +1875,7 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
+ 		CStaticProp &prop = m_StaticProps[nProp];
+ 		StaticPropDict_t &dict = m_StaticPropDict[prop.m_ModelIdx];
+ 
+-		if ( prop.m_Flags & STATIC_PROP_NO_SHADOW )
++		if ( !g_bDisablePropNoShadow && ( prop.m_Flags & STATIC_PROP_NO_SHADOW ) )
+ 			continue;
+ 
+ 		// If not using static prop polys, use AABB
+@@ -1868,7 +1914,8 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
+ 		if ( !pStudioHdr || !pVtxHdr )
+ 		{
+ 			// must have model and its verts for decoding triangles
+-			return;
++			printf( "Can't get studio header (%p) and vertex data (%p) for %s\n", pStudioHdr, pVtxHdr, pStudioHdr ? pStudioHdr->pszName() : "***unknown***" );
++			continue;
+ 		}
+ 		// only init the triangle table the first time
+ 		bool bInitTriangles = dict.m_triangleMaterialIndex.Count() ? false : true;
+@@ -1931,77 +1978,62 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
+ 						{
+ 							OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
+ 
+-							if ( pStrip->flags & OptimizedModel::STRIP_IS_TRILIST )
++							for ( int i = 0; i < pStrip->numIndices; i += 3 )
+ 							{
+-								for ( int i = 0; i < pStrip->numIndices; i += 3 )
++								int idx = pStrip->indexOffset + i;
++
++								unsigned short i1 = *pStripGroup->pIndex( idx );
++								unsigned short i2 = *pStripGroup->pIndex( idx + 1 );
++								unsigned short i3 = *pStripGroup->pIndex( idx + 2 );
++
++								int vertex1 = pStripGroup->GetOrigMeshVertID( i1 );
++								int vertex2 = pStripGroup->GetOrigMeshVertID( i2 );
++								int vertex3 = pStripGroup->GetOrigMeshVertID( i3 );
++
++								// transform position into world coordinate system
++								matrix3x4_t	matrix;
++								AngleMatrix( prop.m_Angles, prop.m_Origin, matrix );
++
++								Vector position1;
++								Vector position2;
++								Vector position3;
++								VectorTransform( *vertData->Position( vertex1 ), matrix, position1 );
++								VectorTransform( *vertData->Position( vertex2 ), matrix, position2 );
++								VectorTransform( *vertData->Position( vertex3 ), matrix, position3 );
++								unsigned short flags = 0;
++								int materialIndex = -1;
++								Vector color = vec3_origin;
++								if ( shadowTextureIndex >= 0 )
+ 								{
+-									int idx = pStrip->indexOffset + i;
+-
+-									unsigned short i1 = *pStripGroup->pIndex( idx );
+-									unsigned short i2 = *pStripGroup->pIndex( idx + 1 );
+-									unsigned short i3 = *pStripGroup->pIndex( idx + 2 );
+-
+-									int vertex1 = pStripGroup->pVertex( i1 )->origMeshVertID;
+-									int vertex2 = pStripGroup->pVertex( i2 )->origMeshVertID;
+-									int vertex3 = pStripGroup->pVertex( i3 )->origMeshVertID;
+-
+-									// transform position into world coordinate system
+-									matrix3x4_t	matrix;
+-									AngleMatrix( prop.m_Angles, prop.m_Origin, matrix );
+-
+-									Vector position1;
+-									Vector position2;
+-									Vector position3;
+-									VectorTransform( *vertData->Position( vertex1 ), matrix, position1 );
+-									VectorTransform( *vertData->Position( vertex2 ), matrix, position2 );
+-									VectorTransform( *vertData->Position( vertex3 ), matrix, position3 );
+-									unsigned short flags = 0;
+-									int materialIndex = -1;
+-									Vector color = vec3_origin;
+-									if ( shadowTextureIndex >= 0 )
++									if ( bInitTriangles )
+ 									{
+-										if ( bInitTriangles )
++										// add texture space and texture index to material database
++										// now
++										float coverage = g_ShadowTextureList.ComputeCoverageForTriangle(shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
++										if ( coverage < 1.0f )
+ 										{
+-											// add texture space and texture index to material database
+-											// now
+-											float coverage = g_ShadowTextureList.ComputeCoverageForTriangle(shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
+-											if ( coverage < 1.0f )
+-											{
+-												materialIndex = g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
+-												color.x = coverage;
+-											}
+-											else
+-											{
+-												materialIndex = -1;
+-											}
+-											dict.m_triangleMaterialIndex.AddToTail(materialIndex);
++											materialIndex = g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
++											color.x = coverage;
+ 										}
+ 										else
+ 										{
+-											materialIndex = dict.m_triangleMaterialIndex[triangleIndex];
+-											triangleIndex++;
+-										}
+-										if ( materialIndex >= 0 )
+-										{
+-											flags = FCACHETRI_TRANSPARENT;
++											materialIndex = -1;
+ 										}
++										dict.m_triangleMaterialIndex.AddToTail(materialIndex);
++									}
++									else
++									{
++										materialIndex = dict.m_triangleMaterialIndex[triangleIndex];
++										triangleIndex++;
++									}
++									if ( materialIndex >= 0 )
++									{
++										flags = FCACHETRI_TRANSPARENT;
+ 									}
+-// 		printf( "\ngl 3\n" );
+-// 		printf( "gl %6.3f %6.3f %6.3f 1 0 0\n", XYZ(position1));
+-// 		printf( "gl %6.3f %6.3f %6.3f 0 1 0\n", XYZ(position2));
+-// 		printf( "gl %6.3f %6.3f %6.3f 0 0 1\n", XYZ(position3));
+-									g_RtEnv.AddTriangle( TRACE_ID_STATICPROP | nProp,
+-														 position1, position2, position3,
+-														 color, flags, materialIndex);
+ 								}
+-							}
+-							else
+-							{
+-								// all tris expected to be discrete tri lists
+-								// must fixme if stripping ever occurs
+-								printf( "unexpected strips found\n" );
+-								Assert( 0 );
+-								return;
++								g_RtEnv.AddTriangle( TRACE_ID_STATICPROP | nProp,
++													 position1, position2, position3,
++													 color, flags, materialIndex);
+ 							}
+ 						}
+ 					}

@@ -1,0 +1,104 @@
+diff --git a/raytrace/raytrace.cpp b/raytrace/raytrace.cpp
+index a81f0da18..ec2eeab15 100644
+--- a/raytrace/raytrace.cpp
++++ b/raytrace/raytrace.cpp
+@@ -692,28 +692,29 @@ float RayTracingEnvironment::CalculateCostsOfSplit(
+ 		CacheOptimizedTriangle &tri=OptimizedTriangleList[tri_list[t]];
+ 		// determine max and min coordinate values for later optimization
+ 		float sv = split_value;
++		fltx4 v0 = LoadUnalignedSIMD( &tri.Vertex(0).x );
+ 		fltx4 v1 = LoadUnalignedSIMD( &tri.Vertex(1).x );
+ 		fltx4 v2 = LoadUnalignedSIMD( &tri.Vertex(2).x );
+-		fltx4 v0 = LoadUnalignedSIMD( &tri.Vertex(0).x );
+-		fltx4 vmin = MinSIMD( v0, MinSIMD( v1, v2 ) );
+-		fltx4 vmax = MaxSIMD( v0, MaxSIMD( v1, v2 ) );
+-		float minc = SubFloat( vmin, split_plane );
+-		float maxc;
++		fltx4 v = MinSIMD( v0, MinSIMD( v1, v2 ) );
++		float minc = SubFloat( v, split_plane );
++		v = MaxSIMD( v0, MaxSIMD( v1, v2 ) );
++		float maxc = SubFloat( v, split_plane );
+ 		int nClass;
+ 		if ( minc >= sv )
+ 		{
+-			maxc = SubFloat( vmax, split_plane );
++			nClass = PLANECHECK_POSITIVE;
++		}
++		else if ( maxc <= sv )
++		{
++			nClass = PLANECHECK_NEGATIVE;
++		}
++		else if ( minc == maxc )
++		{
+ 			nClass = PLANECHECK_POSITIVE;
+ 		}
+ 		else
+ 		{
+-			maxc = SubFloat( vmax, split_plane );
+-			if ( maxc <= sv )
+-				nClass = PLANECHECK_NEGATIVE;
+-			else if ( minc == maxc )
+-				nClass = PLANECHECK_POSITIVE;
+-			else
+-				nClass = PLANECHECK_STRADDLING;
++			nClass = PLANECHECK_STRADDLING;
+ 		}
+ 		switch( nClass )
+ 		{
+diff --git a/raytrace/trace2.cpp b/raytrace/trace2.cpp
+index 08984a2f6..9af7800ad 100644
+--- a/raytrace/trace2.cpp
++++ b/raytrace/trace2.cpp
+@@ -303,7 +303,7 @@ static unsigned int GetSignMask(Vector const &v)
+ }
+ 
+ 
+-inline void RayTracingEnvironment::FlushStreamEntry(RayStream &s,int msk)
++inline void RayTracingEnvironment::FlushStreamEntry(RayStream &s,int msk,int nCullMode)
+ {
+ 	assert(msk>=0);
+ 	assert(msk<8);
+@@ -311,7 +311,7 @@ inline void RayTracingEnvironment::FlushStreamEntry(RayStream &s,int msk)
+ 	fltx4 scl=ReciprocalSaturateSIMD(tmax);
+ 	s.PendingRays[msk].direction*=scl;					// normalize
+ 	RayTracingResult tmpresult;
+-	Trace4Rays(s.PendingRays[msk],Four_Zeros,tmax,msk,&tmpresult);
++	Trace4Rays(s.PendingRays[msk],Four_Zeros,tmax,msk,&tmpresult,-1,NULL,nCullMode);
+ 	// now, write out results
+ 	for(int r=0;r<4;r++)
+ 	{
+@@ -328,7 +328,8 @@ inline void RayTracingEnvironment::FlushStreamEntry(RayStream &s,int msk)
+ 
+ void RayTracingEnvironment::AddToRayStream(RayStream &s,
+ 										   Vector const &start,Vector const &end,
+-										   RayTracingSingleResult *rslt_out)
++										   RayTracingSingleResult *rslt_out,
++										   int nCullMode)
+ {
+ 	Vector delta=end;
+ 	delta-=start;
+@@ -346,13 +347,13 @@ void RayTracingEnvironment::AddToRayStream(RayStream &s,
+ 	s.PendingStreamOutputs[msk][pos]=rslt_out;
+ 	if (pos==3)
+ 	{
+-		FlushStreamEntry(s,msk);
++		FlushStreamEntry(s,msk,nCullMode);
+ 	}
+ 	else
+ 		s.n_in_stream[msk]++;
+ }
+ 
+-void RayTracingEnvironment::FinishRayStream(RayStream &s)
++void RayTracingEnvironment::FinishRayStream(RayStream &s,int nCullMode)
+ {
+ 	for(int msk=0;msk<8;msk++)
+ 	{
+@@ -370,7 +371,7 @@ void RayTracingEnvironment::FinishRayStream(RayStream &s)
+ 				s.PendingRays[msk].direction.Z(c) = s.PendingRays[msk].direction.Z(0);
+ 				s.PendingStreamOutputs[msk][c]=s.PendingStreamOutputs[msk][0];
+ 			}
+-			FlushStreamEntry(s,msk);
++			FlushStreamEntry(s,msk,nCullMode);
+ 		}
+ 	}
+ }

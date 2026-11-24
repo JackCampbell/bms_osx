@@ -1,0 +1,185 @@
+diff --git a/inputsystem/steamcontroller.cpp b/inputsystem/steamcontroller.cpp
+index 87d7a2487..28a35acb6 100644
+--- a/inputsystem/steamcontroller.cpp
++++ b/inputsystem/steamcontroller.cpp
+@@ -319,7 +319,7 @@ void CInputSystem::PollSteamInput()
+ 	}
+ 
+ 	int nNumControllers = m_pSteamInput->GetConnectedControllers( m_ControllerHandles );
+-	bool bControllerCountChanged = ( nNumControllers != m_nNumControllers );
++	bool bControllerCountChanged = ( m_nNumControllers != nNumControllers );
+ 	if ( bControllerCountChanged )
+ 	{
+ 		if ( nNumControllers < m_nNumControllers )
+@@ -364,7 +364,7 @@ void CInputSystem::PollSteamInput()
+ 					m_flLastControllerInputTime = Plat_FloatTime();
+ 					m_nLastInputSource = INPUT_SOURCE_CONTROLLER;
+ 
+-					if ( data.eMode >= k_EInputSourceMode_JoystickMove && data.eMode <= k_EInputSourceMode_JoystickCamera &&
++					if ( ( data.eMode == k_EInputSourceMode_JoystickMove || data.eMode == k_EInputSourceMode_JoystickMouse || data.eMode == k_EInputSourceMode_JoystickCamera ) &&
+ 						 data.x * data.x + data.y * data.y > 0.25f )
+ 					{
+ 						m_hLastActiveController = m_ControllerHandles[j];
+@@ -379,13 +379,12 @@ void CInputSystem::PollSteamInput()
+ 			for ( int j = 0; j < m_nNumControllers; j++ )
+ 			{
+ 				InputDigitalActionData_t data = m_pSteamInput->GetDigitalActionData( m_ControllerHandles[j], action.m_Handle );
+-				DigitalActionState_t &state = action.m_State[j];
+-				state.m_Data.bActive = data.bActive;
++				action.m_State[j].m_Data.bActive = data.bActive;
+ 				if ( !data.bActive )
+ 					continue;
+ 
+-				state.m_bAwaitingDebounce = state.m_bAwaitingDebounce && data.bState;
+-				if ( data.bState == state.m_Data.bState )
++				action.m_State[j].m_bAwaitingDebounce = action.m_State[j].m_bAwaitingDebounce && data.bState;
++				if ( data.bState == action.m_State[j].m_Data.bState )
+ 					continue;
+ 
+ 				if ( sc_dbg_actions.GetBool() )
+@@ -395,7 +394,7 @@ void CInputSystem::PollSteamInput()
+ 
+ 				m_flLastControllerInputTime = Plat_FloatTime();
+ 				m_nLastInputSource = INPUT_SOURCE_CONTROLLER;
+-				state.m_Data.bState = data.bState;
++				action.m_State[j].m_Data.bState = data.bState;
+ 				if ( data.bState )
+ 				{
+ 					m_hLastActiveController = m_ControllerHandles[j];
+@@ -404,9 +403,9 @@ void CInputSystem::PollSteamInput()
+ 				if ( action.m_ButtonCode == BUTTON_CODE_INVALID )
+ 					continue;
+ 
+-				if ( state.m_Data.bState )
++				if ( action.m_State[j].m_Data.bState )
+ 				{
+-					if ( !state.m_bAwaitingDebounce )
++					if ( !action.m_State[j].m_bAwaitingDebounce )
+ 					{
+ 						PostButtonPressedEvent( IE_ButtonPressed, m_nLastSampleTick, action.m_ButtonCode, action.m_ButtonCode );
+ 					}
+@@ -514,29 +513,37 @@ void CInputSystem::ReadSteamController( int iIndex )
+ // Gets the action origin (i.e. which physical input) maps to the given virtual button for the given action set
+ EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, GameActionSet_t action_set )
+ {
+-	if ( !m_pSteamInput || !m_nNumControllers )
+-		return k_EInputActionOrigin_None;
+-
+ #ifdef _WIN32
+-	for ( int i = 0; i < ARRAYSIZE( g_GameActionSets ); i++ )
++	if ( m_pSteamInput && m_nNumControllers )
+ 	{
+-		if ( g_GameActionSets[i].eGameActionSet == action_set )
++		SGameActionSet *pActionSet = NULL;
++		for ( int i = 0; i < ARRAYSIZE( g_GameActionSets ); i++ )
++		{
++			if ( g_GameActionSets[i].eGameActionSet == action_set )
++			{
++				pActionSet = &g_GameActionSets[i];
++				break;
++			}
++		}
++
++		if ( pActionSet )
+ 		{
+ 			unsigned short nIndex = m_DigitalActionMap.Find( action );
+ 			if ( nIndex != m_DigitalActionMap.InvalidIndex() )
+ 			{
+ 				InputDigitalActionHandle_t hAction = m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
+ 				EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+-				int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), g_GameActionSets[i].handle, hAction, origins );
++				int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), pActionSet->handle, hAction, origins );
+ 				if ( nOrigins > 0 )
+ 				{
+ 					return origins[0];
+ 				}
+ 			}
+-			break;
+ 		}
+ 	}
+ #else
++	if ( !m_pSteamInput || !m_nNumControllers )
++		return k_EInputActionOrigin_None;
+ 	SGameActionSet* pActionSet = NULL;
+ 	for ( int i = 0; i < ARRAYSIZE( g_GameActionSets ); i++ )
+ 	{
+@@ -569,25 +576,26 @@ EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* act
+ // Gets the action origin (i.e. which physical input) maps to the given virtual button for the given action set
+ EInputActionOrigin CInputSystem::GetSteamControllerActionOrigin( const char* action, ControllerActionSetHandle_t action_set_handle )
+ {
+-	if ( !m_pSteamInput || !action_set_handle || !m_nNumControllers )
+-		return k_EInputActionOrigin_None;
+-
+ #ifdef _WIN32
+-	EInputActionOrigin eOrigin = k_EInputActionOrigin_None;
+-	unsigned short nIndex = m_DigitalActionMap.Find( action );
+-	if ( nIndex != m_DigitalActionMap.InvalidIndex() )
++	if ( m_pSteamInput && action_set_handle && m_nNumControllers )
+ 	{
+-		InputDigitalActionHandle_t hAction = m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
+-		EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+-		int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), action_set_handle, hAction, origins );
+-		if ( nOrigins > 0 )
++		unsigned short nIndex = m_DigitalActionMap.Find( action );
++		if ( nIndex != m_DigitalActionMap.InvalidIndex() )
+ 		{
+-			eOrigin = origins[0];
++			InputDigitalActionHandle_t hAction = m_DigitalActions[ m_DigitalActionMap[nIndex] ].m_Handle;
++			EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
++			int nOrigins = m_pSteamInput->GetDigitalActionOrigins( GetSteamControllerHandle( GetLastActiveController() ), action_set_handle, hAction, origins );
++			if ( nOrigins > 0 )
++			{
++				return origins[0];
++			}
+ 		}
+ 	}
+ 
+-	return eOrigin;
++	return k_EInputActionOrigin_None;
+ #else
++	if ( !m_pSteamInput || !action_set_handle || !m_nNumControllers )
++		return k_EInputActionOrigin_None;
+ 	int nIndex = m_DigitalActionMap.Find( action );
+ 	if ( nIndex == m_DigitalActionMap.InvalidIndex() )
+ 		return k_EInputActionOrigin_None;
+@@ -798,25 +806,25 @@ EInputActionOrigin CInputSystem::GetSteamInputActionOrigin( int nController, con
+ 
+ 	EInputActionOrigin origins[STEAM_INPUT_MAX_ORIGINS];
+ #ifdef _WIN32
+-	if ( !bAnalog )
++	if ( bAnalog )
+ 	{
+-		InputDigitalActionHandle_t hAction = GetDigitalActionHandle( pszActionName );
+-		if ( !hAction )
+-			return k_EInputActionOrigin_None;
+-
+-		int nOrigins = m_pSteamInput->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
+-		if ( nOrigins > 0 )
+-			return origins[0];
++		InputAnalogActionHandle_t hAction = GetAnalogActionHandle( pszActionName );
++		if ( hAction )
++		{
++			int nOrigins = SteamInput()->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
++			if ( nOrigins > 0 )
++				return origins[0];
++		}
+ 	}
+ 	else
+ 	{
+-		InputAnalogActionHandle_t hAction = GetAnalogActionHandle( pszActionName );
+-		if ( !hAction )
+-			return k_EInputActionOrigin_None;
+-
+-		int nOrigins = m_pSteamInput->GetAnalogActionOrigins( hController, hActionSet, hAction, origins );
+-		if ( nOrigins > 0 )
+-			return origins[0];
++		InputDigitalActionHandle_t hAction = GetDigitalActionHandle( pszActionName );
++		if ( hAction )
++		{
++			int nOrigins = SteamInput()->GetDigitalActionOrigins( hController, hActionSet, hAction, origins );
++			if ( nOrigins > 0 )
++				return origins[0];
++		}
+ 	}
+ 
+ 	return k_EInputActionOrigin_None;
