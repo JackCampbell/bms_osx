@@ -1,0 +1,317 @@
+diff --git a/game/server/bms/npc_nihilanth.cpp b/game/server/bms/npc_nihilanth.cpp
+index 8b5f57f61..b2399049f 100644
+--- a/game/server/bms/npc_nihilanth.cpp
++++ b/game/server/bms/npc_nihilanth.cpp
+@@ -1526,6 +1526,7 @@ void CNPC_Nihilanth::OnPsychokinesisObjectLifted( CBaseEntity *pObject, bool bSu
+ void CNPC_Nihilanth::OnHoleDamage( const CTakeDamageInfo &info )
+ {
+ 	Msg( "CNPC_Nihilanth::OnHoleDamage - DMG = %f \n", info.GetDamage() );
++	CTakeDamageInfo dmgInfo = info;
+ 	TakeDamage( info );
+ }
+ 
+@@ -2266,9 +2267,9 @@ void CNPC_Nihilanth::LaunchRockBarrier1( void )
+ 		if ( GetEnemy() )
+ 		{
+ 			Vector vecEnemy = GetEnemy()->GetAbsOrigin();
+-			const Vector &vecMyOrigin = GetAbsOrigin();
+-			Vector vecDir( vecEnemy.x - vecMyOrigin.x, vecEnemy.y - vecMyOrigin.y, 0 );
+-			VectorNormalize( vecDir );
++			Vector vecDir = vecEnemy - GetAbsOrigin();
++			vecDir.z = 0;
++			vecDir.NormalizeInPlace();
+ 
+ 			QAngle angles;
+ 			VectorAngles( vecDir, angles );
+@@ -3165,6 +3166,16 @@ void CNPC_Nihilanth::GatherConditions( void )
+ 	}
+ }
+ 
++#ifndef _MSC_VER
++inline
++#endif
++void CNPC_Nihilanth::LaunchTeleProps( void )
++{
++	int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
++	TelePropGatherNodes();
++	TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
++}
++
+ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
+ {
+ 	switch ( pTask->iTask )
+@@ -3189,11 +3200,6 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
+ 		TaskComplete();
+ 		break;
+ 
+-	case TASK_NIHILANTH_ZAP_FF_START:
+-		LaunchFinalFlash();
+-		TaskComplete();
+-		break;
+-
+ 	case TASK_NIHILANTH_ZAP_FF_END:
+ 		TaskComplete();
+ 		break;
+@@ -3235,6 +3241,11 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
+ 		TaskComplete();
+ 		break;
+ 
++	case TASK_NIHILANTH_ZAP_FF_START:
++		LaunchFinalFlash();
++		TaskComplete();
++		break;
++
+ 	case TASK_NIHILANTH_SUMMON:
+ 		SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
+ 		ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_SUMMON_LOOP );
+@@ -3249,13 +3260,9 @@ void CNPC_Nihilanth::StartTask( const Task_t *pTask )
+ 		break;
+ 
+ 	case TASK_NIHILANTH_TELE_PROP:
+-		{
+-			SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
+-			ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
+-			int nCount = RandomInt( m_TelePropData.nMin, m_TelePropData.nMax );
+-			TelePropGatherNodes();
+-			TelePropWave( nCount + 10, nCount, m_TelePropData.fRadius, m_TelePropData );
+-		}
++		SetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
++		ResetIdealActivity( (Activity)ACT_NIHILANTH_ATTACK_TELE_PROP_LOOP );
++		LaunchTeleProps();
+ 		break;
+ 
+ 	case TASK_NIHILANTH_WAIT_TILL_DEATHS_EMBRACE:
+@@ -3270,18 +3277,6 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ {
+ 	switch ( m_tNHState )
+ 	{
+-	case NH_STATE_PHASE1:
+-		return SelectCombatSchedule_Phase1();
+-
+-	case NH_STATE_PHASE2:
+-		return SelectCombatSchedule_Phase2();
+-
+-	case NH_STATE_PHASE3:
+-		return SelectCombatSchedule_Phase3();
+-
+-	case NH_STATE_PHASE4:
+-		return SelectCombatSchedule_Phase4();
+-
+ 	case NH_STATE_HEAL:
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+@@ -3291,7 +3286,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 			{
+ 				m_pShield->SetHealth( sk_nihi_hp_shield.GetInt() / 2 );
+ 			}
+-			m_flNextAttack = gpGlobals->curtime + 5.0f;
++			SetNextAttack( gpGlobals->curtime + 5.0f );
+ 			return SCHED_NIHILANTH_DRAW_HEALTH;
+ 		}
+ 		break;
+@@ -3300,7 +3295,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 10.0f;
++			SetNextAttack( gpGlobals->curtime + 10.0f );
+ 			return SCHED_NIHILANTH_ZAP;
+ 		}
+ 		break;
+@@ -3309,7 +3304,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 10.0f;
++			SetNextAttack( gpGlobals->curtime + 10.0f );
+ 			return SCHED_NIHILANTH_ZAP_P2;
+ 		}
+ 		break;
+@@ -3318,7 +3313,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 1000.0f;
++			SetNextAttack( gpGlobals->curtime + 1000.0f );
+ 			return SCHED_NIHILANTH_FINAL_FLASH;
+ 		}
+ 		break;
+@@ -3327,7 +3322,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 3.0f;
++			SetNextAttack( gpGlobals->curtime + 3.0f );
+ 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK;
+ 		}
+ 		break;
+@@ -3336,7 +3331,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 30.0f;
++			SetNextAttack( gpGlobals->curtime + 30.0f );
+ 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P2;
+ 		}
+ 		break;
+@@ -3345,7 +3340,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 20.0f;
++			SetNextAttack( gpGlobals->curtime + 20.0f );
+ 			return SCHED_NIHILANTH_ENERGY_BALL_ATTACK_P3;
+ 		}
+ 		break;
+@@ -3354,7 +3349,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 40.0f;
++			SetNextAttack( gpGlobals->curtime + 40.0f );
+ 			return SCHED_NIHILANTH_SHOCKWAVE_ATTACK;
+ 		}
+ 		break;
+@@ -3365,7 +3360,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 2500.0f;
++			SetNextAttack( gpGlobals->curtime + 2500.0f );
+ 			return SCHED_NIHILANTH_MORTAR_SIMPLE;
+ 		}
+ 		break;
+@@ -3374,7 +3369,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 500.0f;
++			SetNextAttack( gpGlobals->curtime + 500.0f );
+ 			return SCHED_NIHILANTH_SUMMON;
+ 		}
+ 		break;
+@@ -3383,7 +3378,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 500.0f;
++			SetNextAttack( gpGlobals->curtime + 500.0f );
+ 			return SCHED_NIHILANTH_VORTEX_SHIELD;
+ 		}
+ 		break;
+@@ -3394,7 +3389,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 600.0f;
++			SetNextAttack( gpGlobals->curtime + 600.0f );
+ 			return SCHED_NIHILANTH_TELE_PROP;
+ 		}
+ 		break;
+@@ -3403,7 +3398,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 600.0f;
++			SetNextAttack( gpGlobals->curtime + 600.0f );
+ 			return SCHED_NIHILANTH_BALLZ_OUT;
+ 		}
+ 		break;
+@@ -3412,7 +3407,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 600.0f;
++			SetNextAttack( gpGlobals->curtime + 600.0f );
+ 			return SCHED_NIHILANTH_DROP_MOON;
+ 		}
+ 		break;
+@@ -3421,7 +3416,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 600.0f;
++			SetNextAttack( gpGlobals->curtime + 600.0f );
+ 			return SCHED_NIHILANTH_BEAM_SWIPE;
+ 		}
+ 		break;
+@@ -3430,7 +3425,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 100.0f;
++			SetNextAttack( gpGlobals->curtime + 100.0f );
+ 			return SCHED_NIHILANTH_TELEKINESIS;
+ 		}
+ 		break;
+@@ -3439,7 +3434,7 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 500.0f;
++			SetNextAttack( gpGlobals->curtime + 500.0f );
+ 			return SCHED_NIHILANTH_SUMMON;
+ 		}
+ 		break;
+@@ -3448,25 +3443,37 @@ int CNPC_Nihilanth::SelectCombatSchedule( void )
+ 		myParams.Reset();
+ 		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			m_flNextAttack = gpGlobals->curtime + 500.0f;
++			SetNextAttack( gpGlobals->curtime + 500.0f );
+ 			return SCHED_NIHILANTH_SUMMON;
+ 		}
+ 		break;
+ 
+-	case NH_STATE_ROCKBARRIER2:
+-		if ( gpGlobals->curtime > m_flNextAttack )
++	case NH_STATE_PHASE1:
++		return SelectCombatSchedule_Phase1();
++
++	case NH_STATE_PHASE2:
++		return SelectCombatSchedule_Phase2();
++
++	case NH_STATE_PHASE3:
++		return SelectCombatSchedule_Phase3();
++
++	case NH_STATE_PHASE4:
++		return SelectCombatSchedule_Phase4();
++
++	case NH_STATE_ROCKBARRIER1:
++		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			LaunchRockBarrier2();
+-			m_flNextAttack = gpGlobals->curtime + 500.0f;
++			LaunchRockBarrier1();
++			SetNextAttack( gpGlobals->curtime + 500.0f );
+ 			return SCHED_IDLE_STAND;
+ 		}
+ 		break;
+ 
+-	case NH_STATE_ROCKBARRIER1:
+-		if ( gpGlobals->curtime > m_flNextAttack )
++	case NH_STATE_ROCKBARRIER2:
++		if ( gpGlobals->curtime > GetNextAttack() )
+ 		{
+-			LaunchRockBarrier1();
+-			m_flNextAttack = gpGlobals->curtime + 500.0f;
++			LaunchRockBarrier2();
++			SetNextAttack( gpGlobals->curtime + 500.0f );
+ 			return SCHED_IDLE_STAND;
+ 		}
+ 		break;
+diff --git a/game/server/bms/npc_nihilanth.h b/game/server/bms/npc_nihilanth.h
+index 4ecc9b71c..0557f5e1a 100644
+--- a/game/server/bms/npc_nihilanth.h
++++ b/game/server/bms/npc_nihilanth.h
+@@ -465,6 +465,10 @@ public:
+ 	bool	SummonGetNodesForCurrentAttackAir( Vector vecCenter, float flRadMin, float flRadMax, int nCount, CUtlVector<Vector> &list );
+ 	void	SummonWaveNPC( int nType, int nNodes, int nCount, const NIHI_SUMMON_NPC_TYPE_t &type );
+ 	void	LaunchSummon( void );
++#ifndef _MSC_VER
++	inline
++#endif
++	void	LaunchTeleProps( void );
+ 	void	SummonClearData( void );
+ 	bool	SummonProcessSpawnQueue( void );
+ 	bool	SummonCanDoNextAttack( float flDelay );

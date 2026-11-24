@@ -1,0 +1,579 @@
+diff --git a/game/server/bms/npc_osprey.cpp b/game/server/bms/npc_osprey.cpp
+index 73a9e92b9..b88e6ff48 100644
+--- a/game/server/bms/npc_osprey.cpp
++++ b/game/server/bms/npc_osprey.cpp
+@@ -105,6 +105,17 @@ public:
+ 	void InputKillRappelingGrunts( inputdata_t &inputdata );
+ 
+ private:
++	FORCEINLINE bool IsGruntRappelling( int iSlot )
++	{
++		CBaseEntity *pGrunt = m_hCurrentGrunts[iSlot].Get();
++		if ( pGrunt && pGrunt->IsAlive() && !pGrunt->GetGroundEntity() && ( pGrunt->GetFlags() & FL_FLY ) )
++			return true;
++		return false;
++	}
++#ifndef _MSC_VER
++	inline
++#endif
++	CAI_BaseNPC *SpawnNextGrunt();
+ 	enum
+ 	{
+ 		SCHED_OSPREY_DORMANT = LAST_SHARED_SCHEDULE,
+@@ -668,17 +679,43 @@ void CNPC_Osprey::Event_Killed( const CTakeDamageInfo &info )
+ 	TaskFail( "Dead" );
+ 	m_iOspreyState = OSPREY_STATE_DEAD;
+ 
+-	for ( unsigned int i = 0; (int)i < m_GruntRoster.Count(); i++ )
++	inputdata_t inputdata;
++	InputKillRappelingGrunts( inputdata );
++
++	BaseClass::Event_Killed( info );
++}
++
++//-----------------------------------------------------------------------------
++CAI_BaseNPC *CNPC_Osprey::SpawnNextGrunt()
++{
++	for ( int i = 0; i < m_ReinforcementIndex.Count(); i++ )
+ 	{
+-		if ( m_GruntRoster[i].Entity && m_GruntRoster[i].Entity->IsAlive() && !( m_GruntRoster[i].Entity->GetFlags() & FL_ONGROUND ) )
++		int iGrunt = m_ReinforcementIndex[i];
++		if ( !m_GruntRoster.IsValidIndex( iGrunt ) )
++			continue;
++
++		CGruntList &grunt = m_GruntRoster[iGrunt];
++		if ( grunt.Entity && grunt.Entity->IsAlive() )
++			continue;
++
++		if ( grunt.sTemplateData != NULL_STRING )
+ 		{
+-			CTakeDamageInfo killInfo( this, this, m_GruntRoster[i].Entity->GetHealth(), DMG_GENERIC );
+-			CalculateMeleeDamageForce( &killInfo, GetAbsVelocity(), GetAbsOrigin() );
+-			m_GruntRoster[i].Entity->TakeDamage( killInfo );
++			CBaseEntity *pEntity = NULL;
++			MapEntity_ParseEntity( pEntity, STRING( grunt.sTemplateData ), NULL );
++			grunt.Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
+ 		}
++
++		m_ReinforcementIndex.FastRemove( i );
++		i--;
++
++		CAI_BaseNPC *pGrunt = grunt.Entity;
++		if ( !pGrunt )
++			continue;
++
++		return pGrunt;
+ 	}
+ 
+-	BaseClass::Event_Killed( info );
++	return NULL;
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -691,9 +728,9 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
+ 			Vector vecForward;
+ 			AngleVectors( GetLocalAngles(), &vecForward );
+ 
+-			float flPitchDiff = AngleDiff( 0, vecForward.x );
+-			float flRollDiff = AngleDiff( 0, vecForward.z );
+ 			float flYawDiff = 0;
++			float flPitchDiff = fabs( AngleDiff( 0, vecForward.x ) );
++			float flRollDiff = fabs( AngleDiff( 0, vecForward.z ) );
+ 
+ 			if ( ( m_iOspreyState == OSPREY_STATE_WAITING || PathTrackForceAngles() ) && GetCurrentTarget() )
+ 			{
+@@ -702,7 +739,7 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
+ 				flYawDiff = fabs( AngleDiff( vecTargetForward.y, vecForward.y ) );
+ 			}
+ 
+-			if ( GetAbsVelocity().Length() <= 50 && flYawDiff <= 1 && fabs( flPitchDiff ) <= 1 && fabs( flRollDiff ) <= 1 && pTask->flTaskData > m_flIdealDistance )
++			if ( GetAbsVelocity().Length() <= 50 && flYawDiff <= 1 && flPitchDiff <= 1 && flRollDiff <= 1 && pTask->flTaskData > m_flIdealDistance )
+ 			{
+ 				if ( m_iOspreyState == OSPREY_STATE_WAITING )
+ 				{
+@@ -717,90 +754,60 @@ void CNPC_Osprey::RunTask( const Task_t *pTask )
+ 
+ 	case TASK_OSPREY_RAPPEL:
+ 		{
+-			CBaseEntity *pLeft = m_hCurrentGrunts[0];
+-			bool bLeftRappelling = pLeft && pLeft->IsAlive() && !pLeft->GetGroundEntity() && ( pLeft->GetFlags() & FL_FLY );
+-			CBaseEntity *pRight = m_hCurrentGrunts[1];
+-			bool bRightRappelling = pRight && pRight->IsAlive() && !pRight->GetGroundEntity() && ( pRight->GetFlags() & FL_FLY );
++			bool bLeftFree = !IsGruntRappelling( 0 );
++			bool bRightFree = !IsGruntRappelling( 1 );
+ 
+-			if ( bLeftRappelling && bRightRappelling )
++			if ( !bLeftFree && !bRightFree )
+ 				return;
+ 
+-			if ( m_ReinforcementIndex.Count() < 1 )
+-			{
+-				if ( bLeftRappelling || bRightRappelling )
+-					return;
++			if ( !( bLeftFree && bRightFree ) && m_ReinforcementIndex.Count() <= 0 )
++				return;
+ 
++			CAI_BaseNPC *pGrunt = SpawnNextGrunt();
++			if ( !pGrunt )
+ 				break;
+-			}
+ 
+-			bool bUseLeft = bRightRappelling && !bLeftRappelling;
++			bool bUseLeft = bLeftFree && !bRightFree;
++			m_hCurrentGrunts[ bUseLeft ? 0 : 1 ] = pGrunt;
+ 
+-			for ( int i = 0; i < m_ReinforcementIndex.Count(); i++ )
++			for ( int j = 0; j < m_BoneFollowerManager.GetNumBoneFollowers(); j++ )
+ 			{
+-				int iGrunt = m_ReinforcementIndex[i];
+-				if ( !m_GruntRoster.IsValidIndex( iGrunt ) )
+-					continue;
+-
+-				CGruntList &grunt = m_GruntRoster[iGrunt];
+-				if ( grunt.Entity && grunt.Entity->IsAlive() )
+-					continue;
+-
+-				if ( grunt.sTemplateData != NULL_STRING )
+-				{
+-					CBaseEntity *pEntity = NULL;
+-					MapEntity_ParseEntity( pEntity, STRING( grunt.sTemplateData ), NULL );
+-					grunt.Entity = dynamic_cast< CAI_BaseNPC * >( pEntity );
+-				}
+-
+-				m_ReinforcementIndex.FastRemove( i );
+-				i--;
+-
+-				CAI_BaseNPC *pGrunt = grunt.Entity;
+-				if ( !pGrunt )
+-					continue;
+-
+-				m_hCurrentGrunts[ bUseLeft ? 0 : 1 ] = pGrunt;
+-
+-				for ( int j = 0; j < m_BoneFollowerManager.GetNumBoneFollowers(); j++ )
+-				{
+-					PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( j )->hFollower, pGrunt );
+-				}
+-
+-				Vector vecForward, vecRight, vecUp;
+-				GetVectors( &vecForward, &vecRight, &vecUp );
++				PhysDisableEntityCollisions( m_BoneFollowerManager.GetBoneFollower( j )->hFollower, pGrunt );
++			}
+ 
+-				int iAttachment = LookupAttachment( bUseLeft ? "left" : "right" );
+-				Vector vecAttachment;
+-				GetAttachment( iAttachment, vecAttachment );
+-				VectorMA( vecAttachment, -88.0f, vecUp, vecAttachment );
++			Vector vecForward, vecRight, vecUp;
++			GetVectors( &vecForward, &vecRight, &vecUp );
+ 
+-				if ( m_hRappelTarget )
+-				{
+-					variant_t value;
+-					value.SetFloat( fabs( vecAttachment.z - m_hRappelTarget->GetAbsOrigin().z ) );
+-					pGrunt->AcceptInput( "RopeLength", this, this, value, 0 );
+-				}
++			int iAttachment = LookupAttachment( bUseLeft ? "left" : "right" );
++			Vector vecAttachment;
++			GetAttachment( iAttachment, vecAttachment );
++			VectorMA( vecAttachment, -88.0f, vecUp, vecAttachment );
+ 
+-				variant_t attachment;
+-				attachment.SetInt( iAttachment );
+-				pGrunt->AcceptInput( "RappelAttachment", this, this, attachment, 0 );
+-
+-				pGrunt->AddSpawnFlags( SF_NPC_FADE_CORPSE );
+-				pGrunt->SetAbsOrigin( vecAttachment );
+-				pGrunt->SetEnemy( GetEnemy() );
+-				pGrunt->AddFlag( FL_FLY );
+-				pGrunt->SetAbsAngles( QAngle( 0, UTIL_AngleMod( CalcIdealYaw( -vecForward ) ), 0 ) );
+-				pGrunt->SetOwnerEntity( this );
+-				pGrunt->SetGroundEntity( NULL );
+-				pGrunt->RemoveSpawnFlags( SF_NPC_TEMPLATE );
+-				pGrunt->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
+-				pGrunt->KeyValue( "waitingtorappel", "1" );
+-				pGrunt->SetCollisionGroup( COLLISION_GROUP_NPC_SCRIPTED );
+-				DispatchSpawn( pGrunt );
+-				pGrunt->Activate();
+-				pGrunt->BeginRappel();
+-				return;
++			variant_t value;
++			if ( m_hRappelTarget )
++			{
++				value.SetFloat( fabs( vecAttachment.z - m_hRappelTarget->GetAbsOrigin().z ) );
++				pGrunt->AcceptInput( "RopeLength", this, this, value, 0 );
+ 			}
++
++			value.SetInt( iAttachment );
++			pGrunt->AcceptInput( "RappelAttachment", this, this, value, 0 );
++
++			pGrunt->AddSpawnFlags( SF_NPC_FADE_CORPSE );
++			pGrunt->SetAbsOrigin( vecAttachment );
++			pGrunt->SetEnemy( GetEnemy() );
++			pGrunt->AddFlag( FL_FLY );
++			pGrunt->SetAbsAngles( QAngle( 0, UTIL_AngleMod( CalcIdealYaw( -vecForward ) ), 0 ) );
++			pGrunt->SetOwnerEntity( this );
++			pGrunt->SetGroundEntity( NULL );
++			pGrunt->RemoveSpawnFlags( SF_NPC_TEMPLATE );
++			pGrunt->RemoveSpawnFlags( SF_NPC_FALL_TO_GROUND );
++			pGrunt->KeyValue( "waitingtorappel", "1" );
++			pGrunt->SetCollisionGroup( COLLISION_GROUP_NPC_SCRIPTED );
++			DispatchSpawn( pGrunt );
++			pGrunt->Activate();
++			pGrunt->BeginRappel();
++			return;
+ 		}
+ 		break;
+ 
+diff --git a/game/server/bms/npc_plantlight.cpp b/game/server/bms/npc_plantlight.cpp
+index 6f4cd0dc9..ddbbbcab6 100644
+--- a/game/server/bms/npc_plantlight.cpp
++++ b/game/server/bms/npc_plantlight.cpp
+@@ -152,10 +152,9 @@ private:
+ 	void			TrackNearestPlayer( void )
+ 	{
+ 		Vector vecOrigin = GetAbsOrigin();
++		CBasePlayer *pNearest = NULL;
+ 		float flMaxDist = xen_plantlight_track_distance.GetFloat();
+ 		float flMaxDistSqr = flMaxDist * flMaxDist;
+-
+-		CBasePlayer *pNearest = NULL;
+ 		float flNearestDistSqr = -1.0f;
+ 
+ 		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+@@ -164,14 +163,12 @@ private:
+ 			if ( !pPlayer || !pPlayer->IsAlive() )
+ 				continue;
+ 
+-			float flDistSqr = vecOrigin.DistToSqr( pPlayer->GetAbsOrigin() );
+-			if ( flNearestDistSqr < 0.0f || flDistSqr < flNearestDistSqr )
++			Vector vecPlayerPos = pPlayer->GetAbsOrigin();
++			float flDistSqr = vecOrigin.DistToSqr( vecPlayerPos );
++			if ( ( flDistSqr < flNearestDistSqr || flNearestDistSqr < 0.0f ) && flDistSqr < flMaxDistSqr )
+ 			{
+-				if ( flDistSqr < flMaxDistSqr )
+-				{
+-					pNearest = pPlayer;
+-					flNearestDistSqr = flDistSqr;
+-				}
++				pNearest = pPlayer;
++				flNearestDistSqr = flDistSqr;
+ 			}
+ 		}
+ 
+@@ -184,9 +181,9 @@ private:
+ 			AngleVectors( GetAbsAngles(), NULL, NULL, &vecUp );
+ 			VectorAngles( vecDir, vecUp, angDir );
+ 
+-			float flDiff = AngleDiff( -angDir.y, m_flCurrentYaw );
+-			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, xen_plantlight_track_speed.GetFloat() * ( flDiff * gpGlobals->frametime / 180.0f ) );
+-			SetPoseParameter( GetModelPtr(), m_iPoseFollowPlayer, m_flCurrentYaw );
++			float flDiff = AngleDiff( -angDir.y, m_flCurrentYaw ) / 180.0f;
++			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, gpGlobals->frametime * xen_plantlight_track_speed.GetFloat() * flDiff );
++			SetPoseParameter( m_iPoseFollowPlayer, m_flCurrentYaw );
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/npc_protozoan.cpp b/game/server/bms/npc_protozoan.cpp
+index a70b8440e..4a3a4addb 100644
+--- a/game/server/bms/npc_protozoan.cpp
++++ b/game/server/bms/npc_protozoan.cpp
+@@ -75,6 +75,11 @@ public:
+ 	virtual Vector	GetMaxAngularAccel( void );
+ 
+ private:
++#ifndef _MSC_VER
++	inline
++#endif
++	bool			SetPathToInteresting( CBaseEntity *pInteresting );
++
+ 	float			m_flSineOffsetForSpeed;
+ 	float			m_flNextIdleSound;
+ 	float			m_flNextCheckForSomethingInteresting;
+@@ -287,38 +292,48 @@ void CNPCXenProtozoan::GatherConditions( void )
+ }
+ 
+ //-----------------------------------------------------------------------------
++bool CNPCXenProtozoan::SetPathToInteresting( CBaseEntity *pInteresting )
++{
++	if ( pInteresting )
++	{
++		AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
++		if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
++		{
++			AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
++			if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
++				return false;
++
++			ClearCondition( COND_TASK_FAILED );
++			GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
++			return true;
++		}
++
++		GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
++		return true;
++	}
++
++	return false;
++}
++
+ void CNPCXenProtozoan::StartTask( const Task_t *pTask )
+ {
+ 	switch ( pTask->iTask )
+ 	{
+ 	case TASK_GET_PATH_TO_INTEREST:
+ 	{
+-		CBaseEntity *pInteresting = m_hSomethingInteresting;
+-		if ( !pInteresting )
++		if ( !m_hSomethingInteresting )
+ 		{
+ 			TaskFail( FAIL_NO_GOAL );
+ 			break;
+ 		}
+-		else
++		else if ( SetPathToInteresting( m_hSomethingInteresting ) )
+ 		{
+-			AI_NavGoal_t goal( GOALTYPE_LOCATION, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, AIN_DEF_TOLERANCE, AIN_DEF_FLAGS, pInteresting );
+-			if ( !GetNavigator()->SetGoal( goal, AIN_CLEAR_PREVIOUS_STATE ) )
+-			{
+-				AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, pInteresting->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256.0f );
+-				if ( !GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
+-				{
+-					TaskFail( FAIL_NO_ROUTE );
+-					break;
+-				}
+-				else
+-				{
+-					ClearCondition( COND_TASK_FAILED );
+-				}
+-			}
+-
+-			GetNavigator()->SetArrivalDirection( pInteresting->GetAbsAngles() );
+ 			TaskComplete();
+ 		}
++		else
++		{
++			TaskFail( FAIL_NO_ROUTE );
++		}
+ 	}
+ 	break;
+ 
+diff --git a/game/server/bms/npc_sentry_ceiling.cpp b/game/server/bms/npc_sentry_ceiling.cpp
+index 5a979ccca..5c80c9e8a 100644
+--- a/game/server/bms/npc_sentry_ceiling.cpp
++++ b/game/server/bms/npc_sentry_ceiling.cpp
+@@ -70,6 +70,10 @@ public:
+ 
+ private:
+ 	void CreateBeam();
++#ifndef _MSC_VER
++	inline
++#endif
++	void UpdateBeam();
+ 
+ 	CHandle<CBeam>	m_hBeam;
+ 	CHandle<CSprite>	m_hBeamEnd;
+@@ -298,6 +302,12 @@ void CNPC_Sentry_Ceiling::AimGun( float flInterval )
+ {
+ 	BaseClass::AimGun( flInterval );
+ 
++	UpdateBeam();
++}
++
++//-----------------------------------------------------------------------------
++void CNPC_Sentry_Ceiling::UpdateBeam()
++{
+ 	CreateBeam();
+ 
+ 	if ( m_hBeamEnd )
+diff --git a/game/server/bms/npc_snark.cpp b/game/server/bms/npc_snark.cpp
+index 006578d51..7810544a4 100644
+--- a/game/server/bms/npc_snark.cpp
++++ b/game/server/bms/npc_snark.cpp
+@@ -248,18 +248,5 @@ void CNPC_Snark::SnarkExplode( void )
+ //-----------------------------------------------------------------------------
+ void CNPC_Snark::Event_Killed( const CTakeDamageInfo &inputInfo )
+ {
+-	EmitSound( "npc_snark.Explode" );
+-
+-	float flDamage = sk_weapon_snark_npc_dmg_pop.GetFloat();
+-	if ( m_hOwner && m_hOwner->IsPlayer() )
+-	{
+-		flDamage = sk_weapon_snark_plr_dmg_pop.GetFloat();
+-	}
+-
+-	CTakeDamageInfo info( this, m_hOwner ? m_hOwner : this, flDamage, DMG_BLAST );
+-	RadiusDamage( info, WorldSpaceCenter(), info.GetDamage() * 2.5f, CLASS_SNARK, this );
+-
+-	UTIL_BloodImpact( WorldSpaceCenter(), Vector( 0, 0, -1 ), BloodColor(), 1 );
+-
+-	UTIL_Remove( this );
++	SnarkExplode();
+ }
+diff --git a/game/server/bms/npc_tentacle.cpp b/game/server/bms/npc_tentacle.cpp
+index 5409c318c..662da2667 100644
+--- a/game/server/bms/npc_tentacle.cpp
++++ b/game/server/bms/npc_tentacle.cpp
+@@ -296,21 +296,6 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
+ 		BaseClass::StartTask( pTask );
+ 		break;
+ 
+-	case TASK_TENTACLE_IDLE:
+-		{
+-			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
+-			if ( activity != ACT_INVALID )
+-			{
+-				ResetActivity();
+-				SetIdealActivity( activity );
+-			}
+-			else
+-			{
+-				TaskFail( FAIL_BAD_ACTIVITY );
+-			}
+-		}
+-		break;
+-
+ 	case TASK_TENTACLE_RANDOM_SAVEPOSITION:
+ 		{
+ 			Vector vecForward;
+@@ -351,7 +336,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
+ 				ResetActivity();
+ 				SetIdealActivity( activity );
+ 
+-				GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
++				GetMotor()->SetIdealYaw( m_flInitialYaw + clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) );
+ 				m_iLevel = iLevel;
+ 			}
+ 			else
+@@ -360,6 +345,21 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
+ 			}
+ 		}
+ 		break;
++
++	case TASK_TENTACLE_IDLE:
++		{
++			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
++			if ( activity != ACT_INVALID )
++			{
++				ResetActivity();
++				SetIdealActivity( activity );
++			}
++			else
++			{
++				TaskFail( FAIL_BAD_ACTIVITY );
++			}
++		}
++		break;
+ 	}
+ }
+ 
+diff --git a/game/server/bms/npc_xen_grunt.cpp b/game/server/bms/npc_xen_grunt.cpp
+index 3893f7793..f5ecdc2fa 100644
+--- a/game/server/bms/npc_xen_grunt.cpp
++++ b/game/server/bms/npc_xen_grunt.cpp
+@@ -921,26 +921,22 @@ void CNPC_XenGrunt::StartTask( const Task_t *pTask )
+ 	switch ( pTask->iTask )
+ 	{
+ 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE:
+-		if ( !m_bIsSwarmingEnabled )
++		if ( m_bIsSwarmingEnabled )
+ 		{
+-			TaskComplete();
+-			return;
++			m_bIsSwarmingEnabled = false;
++			OnUpdateShotRegulator();
++			GetShotRegulator()->Reset( true );
+ 		}
+-		m_bIsSwarmingEnabled = false;
+-		OnUpdateShotRegulator();
+-		GetShotRegulator()->Reset( true );
+ 		TaskComplete();
+ 		break;
+ 
+ 	case TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE:
+-		if ( m_bIsSwarmingEnabled )
++		if ( !m_bIsSwarmingEnabled )
+ 		{
+-			TaskComplete();
+-			return;
++			m_bIsSwarmingEnabled = true;
++			OnUpdateShotRegulator();
++			GetShotRegulator()->Reset( true );
+ 		}
+-		m_bIsSwarmingEnabled = true;
+-		OnUpdateShotRegulator();
+-		GetShotRegulator()->Reset( true );
+ 		TaskComplete();
+ 		break;
+ 
+diff --git a/game/server/bms/npc_xentree.cpp b/game/server/bms/npc_xentree.cpp
+index d97476674..875b25203 100644
+--- a/game/server/bms/npc_xentree.cpp
++++ b/game/server/bms/npc_xentree.cpp
+@@ -131,6 +131,14 @@ public:
+ 	virtual void	Spawn( void );
+ 	virtual void	Precache( void );
+ 	virtual void	Think( void );
++#ifndef _MSC_VER
++	inline
++#endif
++	bool			IsAimedAtTarget( void );
++#ifndef _MSC_VER
++	inline
++#endif
++	void			UpdateAimPose( void );
+ 	virtual Class_T	Classify( void );
+ 	virtual void	Event_Killed( const CTakeDamageInfo &info );
+ 	virtual void	UpdateOnRemove( void );
+@@ -284,12 +292,25 @@ void CNPCXenTree::PopulatePoseParameters( void )
+ }
+ 
+ //-----------------------------------------------------------------------------
++bool CNPCXenTree::IsAimedAtTarget( void )
++{
++	float flCur = GetPoseParameter( m_iPoseAim );
++	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, flCur );
++	return fabs( m_iPoseAim - flPose ) <= 0.006f;
++}
++
++void CNPCXenTree::UpdateAimPose( void )
++{
++	float flCur = GetPoseParameter( m_iPoseAim );
++	float flNew = Approach( m_flAttackYaw, flCur, 5.0f );
++	SetPoseParameter( m_iPoseAim, flNew );
++}
++
+ void CNPCXenTree::Think( void )
+ {
+-	float flPose = Studio_GetPoseParameter( GetModelPtr(), m_iPoseAim, GetPoseParameter( m_iPoseAim ) );
+-	if ( fabs( m_iPoseAim - flPose ) > 0.006f )
++	if ( !IsAimedAtTarget() )
+ 	{
+-		SetPoseParameter( GetModelPtr(), m_iPoseAim, Approach( m_flAttackYaw, GetPoseParameter( m_iPoseAim ), 5.0f ) );
++		UpdateAimPose();
+ 	}
+ 
+ 	BaseClass::Think();
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index b86643658..89b0a9281 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -964,15 +964,15 @@ void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
+ 	if ( !pEnemy )
+ 		return;
+ 
+-	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
+-	vecToMe.NormalizeInPlace();
++	Vector vecToMe = ( EyePosition() - pEnemy->EyePosition() ).Normalized();
+ 
+ 	Vector vecForward, vecRight, vecUp;
+ 	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
+ 
+-	if ( DotProduct( vecToMe, vecForward ) >= 0.9659258f && pEnemy->FVisible( this, MASK_BLOCKLOS ) )
++	if ( DotProduct( vecForward, vecToMe ) >= 0.9659258f && pEnemy->FVisible( this, MASK_BLOCKLOS ) )
+ 	{
+-		ExecuteAvoidanceInDirection( ( vecRight * RandomFloat( -2.0f, 2.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized() );
++		Vector vecAvoidDir = ( vecRight * RandomFloat( -2.0f, 2.0f ) + vecUp * RandomFloat( -1.0f, 1.0f ) ).Normalized();
++		ExecuteAvoidanceInDirection( vecAvoidDir );
+ 	}
+ }
+ 

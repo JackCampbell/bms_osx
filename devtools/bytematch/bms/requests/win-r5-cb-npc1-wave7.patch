@@ -1,0 +1,194 @@
+diff --git a/game/server/bms/npc_apache.cpp b/game/server/bms/npc_apache.cpp
+index b13ce4331..4a76b0e99 100644
+--- a/game/server/bms/npc_apache.cpp
++++ b/game/server/bms/npc_apache.cpp
+@@ -126,6 +126,7 @@ public:
+ 	inline int BuildMissTargetList( int nCount, CBaseEntity **ppMissCandidates );
+ 	void ShootAtPlayer( const Vector &vBasePos, const Vector &vGunDir );
+ 	void AttemptToFire9mm();
++	void PlayDangerCrashSound();
+ 
+ private:
+ 	int	m_iAttachmentRocketPodLeft;	// 0xfb4
+@@ -313,14 +314,8 @@ float CNPC_Apache::GetAutoAimRadius()
+ 	return 128.0f;
+ }
+ 
+-void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
++void CNPC_Apache::PlayDangerCrashSound()
+ {
+-	if ( m_pGunFiringSound )
+-	{
+-		CSoundEnvelopeController::GetController().SoundDestroy( m_pGunFiringSound );
+-		m_pGunFiringSound = NULL;
+-	}
+-
+ 	if ( !m_pDangerCrashSound )
+ 	{
+ 		CPASAttenuationFilter filter( this, 0.8f );
+@@ -328,6 +323,17 @@ void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
+ 		m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+ 		controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+ 	}
++}
++
++void CNPC_Apache::Event_Killed( const CTakeDamageInfo &info )
++{
++	if ( m_pGunFiringSound )
++	{
++		CSoundEnvelopeController::GetController().SoundDestroy( m_pGunFiringSound );
++		m_pGunFiringSound = NULL;
++	}
++
++	PlayDangerCrashSound();
+ 
+ 	UTIL_Remove( m_hRocketWarningLight[0] );
+ 	UTIL_Remove( m_hRocketWarningLight[1] );
+@@ -455,13 +461,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ 
+ 				if ( m_nBossStage == nMaxStage )
+ 				{
+-					if ( !m_pDangerCrashSound )
+-					{
+-						CPASAttenuationFilter filter( this, 0.8f );
+-						CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+-						m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+-						controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+-					}
++					PlayDangerCrashSound();
+ 
+ 					m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
+ 				}
+@@ -470,13 +470,7 @@ int CNPC_Apache::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ 			{
+ 				m_iHealth = sk_apache_health.GetFloat();
+ 
+-				if ( !m_pDangerCrashSound )
+-				{
+-					CPASAttenuationFilter filter( this, 0.8f );
+-					CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+-					m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+-					controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+-				}
++				PlayDangerCrashSound();
+ 
+ 				m_nRemainingBursts = 0;
+ 				m_OnWishToDie.FireOutput( dmgInfo.GetAttacker(), this );
+@@ -1234,24 +1228,18 @@ void CNPC_Apache::InputForceIncrementDamageEffectLevel( inputdata_t &inputdata )
+ 	{
+ 		m_iDamageLevel = 2;
+ 
+-		if ( !m_pDangerCrashSound )
+-		{
+-			CPASAttenuationFilter filter( this, 0.8f );
+-			CSoundEnvelopeController &controller = CSoundEnvelopeController::GetController();
+-			m_pDangerCrashSound = controller.SoundCreate( filter, entindex(), "NPC_Apache.BadlyDamagedAlert" );
+-			controller.Play( m_pDangerCrashSound, 1.0f, 100 );
+-		}
++		PlayDangerCrashSound();
+ 	}
+ 	else
+ 	{
+ 		m_iDamageLevel = clamp( m_iDamageLevel + 1, 0, 2 );
+ 	}
+ 
+-	if ( m_iDamageLevel > 0 )
++	if ( m_iDamageLevel >= 1 )
+ 	{
+ 		DispatchParticleEffect( "apache_main_smoke", PATTACH_POINT_FOLLOW, this, "Damage0" );
+ 
+-		if ( m_iDamageLevel > 1 )
++		if ( m_iDamageLevel >= 2 )
+ 		{
+ 			DispatchParticleEffect( "apache_tail_smoke", PATTACH_POINT_FOLLOW, this, "Damage1" );
+ 		}
+diff --git a/game/server/bms/npc_barnacle.cpp b/game/server/bms/npc_barnacle.cpp
+index 90b5d799a..2b8f7f857 100644
+--- a/game/server/bms/npc_barnacle.cpp
++++ b/game/server/bms/npc_barnacle.cpp
+@@ -2419,8 +2419,7 @@ void CBarnacleTongueTip::VPhysicsUpdate( IPhysicsObject *pPhysics )
+ 
+ 	if ( m_hBarnacle.Get() )
+ 	{
+-		variant_t emptyVariant;
+-		m_hBarnacle->AcceptInput( "TongueTipUpdated", this, this, emptyVariant, 0 );
++		m_hBarnacle->AcceptInput( "TongueTipUpdated", this, this, variant_t(), 0 );
+ 	}
+ }
+ 
+diff --git a/game/server/bms/npc_beneathticle.cpp b/game/server/bms/npc_beneathticle.cpp
+index 47eb34aa6..13fb53807 100644
+--- a/game/server/bms/npc_beneathticle.cpp
++++ b/game/server/bms/npc_beneathticle.cpp
+@@ -235,8 +235,7 @@ CNPC_Beneathticle::~CNPC_Beneathticle()
+ 
+ Vector CNPC_Beneathticle::BodyTarget( Vector const& posSrc, bool bNoisy )
+ {
+-	Vector vecDir = GetAbsOrigin() - posSrc;
+-	VectorNormalize( vecDir );
++	Vector vecDir = ( GetAbsOrigin() - posSrc ).Normalized();
+ 	return GetAbsOrigin() + vecDir * 16;
+ }
+ 
+diff --git a/game/server/bms/npc_bullsquid.cpp b/game/server/bms/npc_bullsquid.cpp
+index 90a759355..6b4bf213b 100644
+--- a/game/server/bms/npc_bullsquid.cpp
++++ b/game/server/bms/npc_bullsquid.cpp
+@@ -486,13 +486,10 @@ int CNPC_Bullsquid::MeleeAttack1Conditions( float a0, float a1 )
+ 
+ int CNPC_Bullsquid::MeleeAttack2Conditions( float a0, float a1 )
+ {
+-	if ( a1 > sk_bullsquid_bite_range.GetFloat() )
+-		return COND_NONE;
+-
+-	if ( a0 < 0.3 )
+-		return COND_NONE;
++	if ( !( a1 > sk_bullsquid_bite_range.GetFloat() ) && !( a0 < 0.3 ) )
++		return COND_CAN_MELEE_ATTACK2;
+ 
+-	return COND_CAN_MELEE_ATTACK2;
++	return COND_NONE;
+ }
+ 
+ float CNPC_Bullsquid::InnateRange1MinRange()
+diff --git a/game/server/bms/npc_human_grenadier.cpp b/game/server/bms/npc_human_grenadier.cpp
+index 33c37b2da..8b1d8cb4c 100644
+--- a/game/server/bms/npc_human_grenadier.cpp
++++ b/game/server/bms/npc_human_grenadier.cpp
+@@ -140,6 +140,9 @@ bool CNPC_Human_Grenadier::ShouldBehaviorSelectSchedule( CAI_BehaviorBase *pBeha
+ 		return false;
+ 
+ 	CBaseCombatWeapon *pWeapon = GetActiveWeapon();
++	if ( pWeapon && !strcmp( pWeapon->GetClassname(), "weapon_rpg" ) )
++		return true;
++
+ 	return true;
+ }
+ 
+diff --git a/game/server/bms/npc_ichthyosaur.cpp b/game/server/bms/npc_ichthyosaur.cpp
+index b2731cae3..75acf376f 100644
+--- a/game/server/bms/npc_ichthyosaur.cpp
++++ b/game/server/bms/npc_ichthyosaur.cpp
+@@ -292,19 +292,16 @@ float CNPC_Ichthyosaur::GetGroundDistance()
+ 
+ void CNPC_Ichthyosaur::ComputeIdealAcceleration( Vector& vecAccel )
+ {
+-	float flSpeed;
+ 	if ( !CanMeleeAttack() )
+ 	{
+ 		SetSpeed( GetMaxSpeed() );
+-		flSpeed = GetSpeed();
++		VectorScale( m_vecIdealDirection, GetSpeed(), vecAccel );
++		vecAccel -= GetAbsVelocity();
+ 	}
+ 	else
+ 	{
+-		flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
++		BaseClass::ComputeIdealAcceleration( vecAccel );
+ 	}
+-
+-	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
+-	vecAccel -= GetAbsVelocity();
+ }
+ 
+ void CNPC_Ichthyosaur::ApplyVelocity( Vector& vecVelocity )

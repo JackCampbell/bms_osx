@@ -1,0 +1,120 @@
+diff --git a/game/server/bms/attackcomponent_psychokinesis.cpp b/game/server/bms/attackcomponent_psychokinesis.cpp
+index e588edf3b..9155694e4 100644
+--- a/game/server/bms/attackcomponent_psychokinesis.cpp
++++ b/game/server/bms/attackcomponent_psychokinesis.cpp
+@@ -361,13 +361,14 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
+ 
+ 	FOR_EACH_VEC_BACK( config.m_TeleportDestinations, i )
+ 	{
++		const PsychokinesisSummonPosition *pDestinations = config.m_TeleportDestinations.Base();
+ 		PsychokinesisObjectControllerConfiguration controllerConfig;
+-		controllerConfig.m_flDelayTime = Max( 0.0625f, config.m_flDelayTime + i * config.m_flDelayTimeIncrement );
++		controllerConfig.m_flDelayTime = Max( 0.0625f, (float)i * config.m_flDelayTimeIncrement + config.m_flDelayTime );
+ 		controllerConfig.m_flLiftTime = Max( 0.0625f, config.m_flLiftTime );
+ 		controllerConfig.m_vecLiftDirection = config.m_vecLiftDirection;
+ 		controllerConfig.m_flLiftForceStarting = config.m_flLiftForceStarting;
+ 		controllerConfig.m_flLiftForceEnding = config.m_flLiftForceEnding;
+-		controllerConfig.m_flHoldTime = Max( 0.0625f, config.m_flHoldTime + i * config.m_flHoldTimeIncrement );
++		controllerConfig.m_flHoldTime = Max( 0.0625f, (float)i * config.m_flHoldTimeIncrement + config.m_flHoldTime );
+ 		controllerConfig.m_flLaunchTime = Max( 0.0625f, config.m_flLaunchTime );
+ 		controllerConfig.m_flLaunchForceStarting = config.m_flLaunchForceStarting;
+ 		controllerConfig.m_flLaunchForceEnding = config.m_flLaunchForceEnding;
+@@ -387,8 +388,8 @@ void CAttackComponentPsychokinesis::LaunchTeleportedObjects( const Psychokinesis
+ 			}
+ 		}
+ 
+-		controllerConfig.m_vecSummonedObjectPosition = config.m_TeleportDestinations[i].m_vecPosition;
+-		controllerConfig.m_angSummonedObjectRotation = config.m_TeleportDestinations[i].m_angRotation;
++		controllerConfig.m_vecSummonedObjectPosition = pDestinations[i].m_vecPosition;
++		controllerConfig.m_angSummonedObjectRotation = pDestinations[i].m_angRotation;
+ 		controllerConfig.m_pPossiblePsychokinesisEventListener = config.m_pPossiblePsychokinesisEventListener;
+ 
+ 		CPsychokinesisObjectController controller;
+@@ -779,34 +780,21 @@ void CPsychokinesisObjectController::Tick( float flFrameTime )
+ 		break;
+ 
+ 	case STATE_LAUNCH:
+-		if ( bTimeUp )
++		if ( !bTimeUp )
+ 		{
+-			Terminate();
+-		}
+-		else
+-		{
+-			CBaseEntity *pObject = GetPsychokinesisObject();
+-			if ( !pObject || pObject->IsMarkedForDeletion() )
+-			{
+-				Terminate();
+-			}
+-			else
++			CBaseEntity *pObject = m_hPsychokinesisObject.Get();
++			if ( pObject && !pObject->IsMarkedForDeletion() )
+ 			{
+ 				IPhysicsObject *pPhysicsObject = pObject->VPhysicsGetObject();
+-				if ( !pPhysicsObject )
+-				{
+-					GotoState( STATE_FINISHED );
+-				}
+-				else
++				if ( pPhysicsObject )
+ 				{
+ 					Vector vecContactPoint;
+-					if ( pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
+-					{
+-						GotoState( STATE_FINISHED );
+-					}
++					if ( !pPhysicsObject->GetContactPoint( &vecContactPoint, NULL ) )
++						break;
+ 				}
+ 			}
+ 		}
++		GotoState( STATE_FINISHED );
+ 		break;
+ 
+ 	default:
+diff --git a/game/server/bms/npc_alien_slave.cpp b/game/server/bms/npc_alien_slave.cpp
+index dd374298c..bf05b4d63 100644
+--- a/game/server/bms/npc_alien_slave.cpp
++++ b/game/server/bms/npc_alien_slave.cpp
+@@ -457,21 +457,30 @@ int CNPC_AlienSlave::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ 
+ Disposition_t CNPC_AlienSlave::IRelationType( CBaseEntity *pTarget )
+ {
+-	if ( m_bIsPossessed )
+-		return BaseClass::IRelationType( pTarget );
+-
+-	if ( pTarget && m_bIsInFearOfClass[ pTarget->Classify() ] )
++	if ( !m_bIsPossessed )
+ 	{
+-		if ( m_nAngryMessagePoints < sk_alien_slave_angry_points_limit.GetInt() )
+-			return D_FR;
+-
+-		if ( m_iHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
+-			return D_HT;
++		if ( pTarget && m_bIsInFearOfClass[ pTarget->Classify() ] )
++		{
++			bool bAngry;
++			if ( m_nAngryMessagePoints >= sk_alien_slave_angry_points_limit.GetInt() )
++			{
++				int nHealth = GetHealth();
++				if ( nHealth > sk_alien_slave_health.GetInt() * sk_alien_slave_angry_become_coward_on_health_value_of.GetFloat() )
++					bAngry = true;
++				else
++					bAngry = false;
++			}
++			else
++			{
++				bAngry = false;
++			}
++			return bAngry ? D_HT : D_FR;
++		}
+ 
+-		return D_FR;
++		return D_LI;
+ 	}
+ 
+-	return D_LI;
++	return BaseClass::IRelationType( pTarget );
+ }
+ 
+ Vector CNPC_AlienSlave::GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 )

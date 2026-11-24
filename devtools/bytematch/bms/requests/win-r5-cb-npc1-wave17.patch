@@ -1,0 +1,55 @@
+diff --git a/game/server/bms/npc_apache.cpp b/game/server/bms/npc_apache.cpp
+index 9da0a5dc5..74ec4b49b 100644
+--- a/game/server/bms/npc_apache.cpp
++++ b/game/server/bms/npc_apache.cpp
+@@ -832,7 +832,14 @@ void CNPC_Apache::ComputeLinearAcceleration( Vector &vecAccel )
+ 
+ bool CNPC_Apache::CanTrackEnemy()
+ {
++#ifdef _MSC_VER
++	if ( m_bBlindfire )
++		return true;
++
++	return IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f;
++#else
+ 	return m_bBlindfire || ( IRelationType( GetEnemy() ) == D_HT && ( gpGlobals->curtime - GetEnemyLastTimeSeen() ) <= 1.0f );
++#endif
+ }
+ 
+ void CNPC_Apache::UpdateTargetPosition()
+@@ -877,7 +884,11 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+ 	GetVectors( &vecForward, &vecRight, &vecUp );
+ 
+ 	Vector vecAccelDir = m_vLinearAcceleration;
++#ifdef _MSC_VER
++	VectorNormalize( vecAccelDir );
++#else
+ 	vecAccelDir.NormalizeInPlace();
++#endif
+ 
+ 	bool bAttacking = ( m_nRocketState != 0 || m_nGunState != 0 );
+ 	flPitch = RAD2DEG( asin( DotProduct( bAttacking ? -m_vFacingDirection : vecAccelDir, vecUp ) ) ) * 0.75f;
+@@ -885,11 +896,23 @@ void CNPC_Apache::GetAngleLimits( float &flPitch, float &flYaw, float &flRoll )
+ 
+ 	flRoll = RAD2DEG( asin( DotProduct( bAttacking ? vecAccelDir : m_vFacingDirection, vecRight ) ) + m_flGoalRollDmg );
+ 
++#ifdef _MSC_VER
++	if ( !GetTarget() )
++	{
++		float flMaxPitch = GetThetaPitchLimit().y;
++		float flMinPitch = GetThetaPitchLimit().x;
++		flPitch = clamp( flPitch, flMinPitch, flMaxPitch );
++	}
++	float flMaxRoll = GetThetaRollLimit().y;
++	float flMinRoll = GetThetaRollLimit().x;
++	flRoll = clamp( flRoll, flMinRoll, flMaxRoll );
++#else
+ 	if ( !GetTarget() )
+ 	{
+ 		flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+ 	}
+ 	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
++#endif
+ }
+ 
+ float CNPC_Apache::GetMaxSpeed()

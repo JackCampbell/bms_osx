@@ -1,0 +1,215 @@
+diff --git a/game/server/bms/npc_xortEB.cpp b/game/server/bms/npc_xortEB.cpp
+index eb17dee16..27987f932 100644
+--- a/game/server/bms/npc_xortEB.cpp
++++ b/game/server/bms/npc_xortEB.cpp
+@@ -2235,45 +2235,47 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
+ {
+ 	switch ( pTask->iTask )
+ 	{
+-	case TASK_ANNOUNCE_ATTACK:
+-		{
+-			Vector vecForward, vecRight, vecUp;
+-			GetVectors( &vecForward, &vecRight, &vecUp );
++	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
++		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
++		TaskComplete();
++		break;
+ 
+-			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+-			float flCone = sk_xorteb_zap_cone.GetFloat();
++	case TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS:
++		m_fNoInterruptTimer = -1.0f;
++		TaskComplete();
++		break;
+ 
+-			if ( GetEnemy() )
+-			{
+-				if ( FVisible( GetEnemy(), MASK_BLOCKLOS ) )
+-				{
+-					m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+-				}
+-				else
+-				{
+-					m_vShotDirection = GetActualShootTrajectory( vecSrc );
+-				}
++	case TASK_XORTEB_DODGE_GESTURE_CHECK_ENABLE:
++		ResetDodges_Gesture();
++		m_DodgeGes_bCanDo = true;
++		TaskComplete();
++		break;
+ 
+-				if ( !GetEnemy()->IsPlayer() )
+-				{
+-					flCone = sk_xorteb_zap_cone_non_player.GetFloat();
+-				}
+-			}
+-			else
+-			{
+-				m_vShotDirection = GetActualShootTrajectory( vecSrc );
+-			}
++	case TASK_XORTEB_DODGE_GESTURE_CHECK_DISABLE:
++		ResetDodges_Gesture();
++		m_DodgeGes_bCanDo = false;
++		TaskComplete();
++		break;
+ 
+-			Vector2D vecShot2D = m_vShotDirection.AsVector2D();
+-			Vector2DNormalize( vecShot2D );
++	case TASK_XORTEB_DODGEMAIN_EXECUTE:
++		SetIdealActivity( (Activity)m_DodgeMain_nLastRight );
++		ResetActivity();
++		break;
+ 
+-			if ( DotProduct2D( vecShot2D, BodyDirection2D().AsVector2D() ) < flCone )
+-			{
+-				m_vShotDirection = vecForward;
+-			}
++	case TASK_XORTEB_DISABLE_DODGE_MAIN:
++		ResetDodges_Main();
++		m_DodgeMain_bCanDo = false;
++		TaskComplete();
++		break;
+ 
+-			TaskComplete();
+-		}
++	case TASK_XORTEB_ENABLE_DODGE_MAIN:
++		ResetDodges_Main();
++		m_DodgeMain_bCanDo = true;
++		TaskComplete();
++		break;
++
++	case TASK_XORTEB_DODGE_MAIN_RESTORE_PREV_SCHEDULE:
++		TaskComplete();
+ 		break;
+ 
+ 	case TASK_XORTEB_FIND_FEAR_NODE:
+@@ -2282,21 +2284,20 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
+ 			if ( m_pFoundHint )
+ 			{
+ 				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+-				if ( GetNavigator()->SetGoal( goal ) )
+-				{
+-					TaskComplete();
+-				}
+-				else
++				if ( !GetNavigator()->SetGoal( goal ) )
+ 				{
+ 					TaskFail( FAIL_NO_ROUTE );
++					return;
+ 				}
++				TaskComplete();
++				return;
+ 			}
+ 			else
+ 			{
+ 				TaskFail( FAIL_NO_HINT_NODE );
++				return;
+ 			}
+ 		}
+-		break;
+ 
+ 	case TASK_XORTEB_FIND_HEAL_NODE:
+ 		{
+@@ -2304,63 +2305,61 @@ void CNPC_XortEB::StartTask( const Task_t *pTask )
+ 			if ( m_pFoundHint )
+ 			{
+ 				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pFoundHint->GetAbsOrigin(), ACT_RUN );
+-				if ( GetNavigator()->SetGoal( goal ) )
+-				{
+-					TaskComplete();
+-				}
+-				else
++				if ( !GetNavigator()->SetGoal( goal ) )
+ 				{
+ 					TaskFail( FAIL_NO_ROUTE );
++					return;
+ 				}
++				TaskComplete();
++				return;
+ 			}
+ 			else
+ 			{
+ 				TaskFail( FAIL_NO_HINT_NODE );
++				return;
+ 			}
+ 		}
+-		break;
+-
+-	case TASK_XORTEB_DODGE_GESTURE_CHECK_ENABLE:
+-		ResetDodges_Gesture();
+-		m_DodgeGes_bCanDo = true;
+-		TaskComplete();
+-		break;
+ 
+-	case TASK_XORTEB_DODGE_GESTURE_CHECK_DISABLE:
+-		ResetDodges_Gesture();
+-		m_DodgeGes_bCanDo = false;
+-		TaskComplete();
+-		break;
++	case TASK_ANNOUNCE_ATTACK:
++		{
++			Vector vecForward, vecRight, vecUp;
++			GetVectors( &vecForward, &vecRight, &vecUp );
+ 
+-	case TASK_XORTEB_DODGEMAIN_EXECUTE:
+-		SetIdealActivity( (Activity)m_DodgeMain_nLastRight );
+-		ResetActivity();
+-		break;
++			Vector vecSrc;
++			VectorAdd( GetAbsOrigin(), GetViewOffset(), vecSrc );
++			float flCone = sk_xorteb_zap_cone.GetFloat();
+ 
+-	case TASK_XORTEB_DISABLE_RUNAWAY_INTERRUPTS:
+-		m_fNoInterruptTimer = gpGlobals->curtime + sk_xorteb_interrupt_disable_time.GetFloat();
+-		TaskComplete();
+-		return;
++			if ( GetEnemy() )
++			{
++				if ( FVisible( GetEnemy(), MASK_BLOCKLOS ) )
++				{
++					m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
++				}
++				else
++				{
++					m_vShotDirection = GetActualShootTrajectory( vecSrc );
++				}
+ 
+-	case TASK_XORTEB_ENABLE_DODGE_MAIN:
+-		ResetDodges_Main();
+-		m_DodgeMain_bCanDo = true;
+-		TaskComplete();
+-		break;
++				if ( !GetEnemy()->IsPlayer() )
++				{
++					flCone = sk_xorteb_zap_cone_non_player.GetFloat();
++				}
++			}
++			else
++			{
++				m_vShotDirection = GetActualShootTrajectory( vecSrc );
++			}
+ 
+-	case TASK_XORTEB_DODGE_MAIN_RESTORE_PREV_SCHEDULE:
+-		TaskComplete();
+-		break;
++			Vector2D vecShot2D = m_vShotDirection.AsVector2D();
++			vecShot2D.NormalizeInPlace();
+ 
+-	case TASK_XORTEB_DISABLE_DODGE_MAIN:
+-		ResetDodges_Main();
+-		m_DodgeMain_bCanDo = false;
+-		TaskComplete();
+-		break;
++			if ( DotProduct2D( vecShot2D, BodyDirection2D().AsVector2D() ) < flCone )
++			{
++				m_vShotDirection = vecForward;
++			}
+ 
+-	case TASK_XORTEB_ENABLE_RUNAWAY_INTERRUPTS:
+-		m_fNoInterruptTimer = -1.0f;
+-		TaskComplete();
++			TaskComplete();
++		}
+ 		break;
+ 
+ 	default:

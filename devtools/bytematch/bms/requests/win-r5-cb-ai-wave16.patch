@@ -1,0 +1,44 @@
+diff --git a/game/server/bms/ai_behavior_heal.cpp b/game/server/bms/ai_behavior_heal.cpp
+index 0dc53e534..64a205e4c 100644
+--- a/game/server/bms/ai_behavior_heal.cpp
++++ b/game/server/bms/ai_behavior_heal.cpp
+@@ -219,7 +219,7 @@ void CAI_BehaviorHeal::HandleAnimEvent( animevent_t *pEvent )
+ //-----------------------------------------------------------------------------
+ bool CAI_BehaviorHeal::CanSelectSchedule( void )
+ {
+-	if ( m_flNextHealTime > gpGlobals->curtime )
++	if ( !( gpGlobals->curtime >= m_flNextHealTime ) )
+ 		return false;
+ 
+ 	if ( !GetOuter()->IsInterruptable() )
+@@ -228,7 +228,7 @@ bool CAI_BehaviorHeal::CanSelectSchedule( void )
+ 	if ( IsCurSchedule( SCHED_HEAL ) )
+ 		return false;
+ 
+-	return !( GetOuter()->GetFlags() & FL_FLY );
++	return ( GetOuter()->GetFlags() & FL_FLY ) ? false : true;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/attackcomponent_psychokinesis.cpp b/game/server/bms/attackcomponent_psychokinesis.cpp
+index 9155694e4..5c5064eac 100644
+--- a/game/server/bms/attackcomponent_psychokinesis.cpp
++++ b/game/server/bms/attackcomponent_psychokinesis.cpp
+@@ -811,8 +811,17 @@ void CAttackComponentPsychokinesis::Tick( float flFrameTime )
+ 		if ( controller.IsFinished() )
+ 		{
+ 			CBaseEntity *pObject = controller.GetPsychokinesisObject();
++#ifdef _MSC_VER
++			int iLaunched = m_LaunchedPsychokinesisObjectsList.Find( pObject );
++			if ( iLaunched != -1 )
++				m_LaunchedPsychokinesisObjectsList.Remove( iLaunched );
++			int iShared = s_SharedQueuedPsychokinesisObjectsList.Find( pObject );
++			if ( iShared != -1 )
++				s_SharedQueuedPsychokinesisObjectsList.Remove( iShared );
++#else
+ 			m_LaunchedPsychokinesisObjectsList.FindAndRemove( pObject );
+ 			ForgetSharedPsychokinesisObject( pObject );
++#endif
+ 			m_PsychokinesisObjectControllersList.Remove( i );
+ 		}
+ 	}

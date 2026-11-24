@@ -1,0 +1,285 @@
+diff --git a/game/server/bms/npc_gargantua.cpp b/game/server/bms/npc_gargantua.cpp
+index bfcdb9bde..870942f75 100644
+--- a/game/server/bms/npc_gargantua.cpp
++++ b/game/server/bms/npc_gargantua.cpp
+@@ -791,12 +791,12 @@ bool CNPC_Gargantua::ShouldProbeCollideAgainstEntity( CBaseEntity *pEntity )
+ 				{
+ 					vecDir = vecRight;
+ 				}
+-				else
++				else if ( flDot >= 0 )
+ 				{
+-					vecDir = vecRight * -1.0f;
++					vecDir = -vecRight;
+ 				}
+ 
+-				CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->m_iHealth, DMG_CRUSH | DMG_ALWAYSGIB );
++				CTakeDamageInfo info( this, this, vecDir, pEntity->GetAbsOrigin(), pEntity->GetHealth(), DMG_CRUSH | DMG_ALWAYSGIB );
+ 				CalculateExplosiveDamageForce( &info, vecDir, pEntity->GetAbsOrigin() );
+ 				pEntity->TakeDamage( info );
+ 			}
+diff --git a/game/server/bms/npc_gonarcMortar.cpp b/game/server/bms/npc_gonarcMortar.cpp
+index 7714f03a3..8e7142ddf 100644
+--- a/game/server/bms/npc_gonarcMortar.cpp
++++ b/game/server/bms/npc_gonarcMortar.cpp
+@@ -258,26 +258,21 @@ void MortarSpray( const Vector &position, const Vector &direction, int spriteMod
+ 
+ bool CalculateRandomPointsInSphereFractal9( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
+ {
+-	float flMin1 = 1.0f - flRandom1;
+-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
+-	float flMin2 = 1.0f - flRandom2;
+-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
++	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
++	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
+ 
+ 	Vector vecCenter = vec3_origin;
+ 	int nStart1 = RandomInt( 0, 360 );
+-	for ( int i = 0; i < 360; i += 120 )
++	for ( int i = 0; i < 3; i++ )
+ 	{
+-		float flAngle1 = DEG2RAD( i + nStart1 );
+-		Vector vecRing1;
+-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
+-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
+-		vecRing1.z = 0;
++		float flAngle1 = DEG2RAD( nStart1 + i * 120 );
++		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
+ 
+ 		int nStart2 = RandomInt( 0, 360 );
+-		for ( int j = 0; j < 360; j += 120 )
++		for ( int j = 0; j < 3; j++ )
+ 		{
+-			float flAngle2 = DEG2RAD( j + nStart2 );
+-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
++			float flAngle2 = DEG2RAD( nStart2 + j * 120 );
++			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
+ 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
+ 		}
+ 	}
+@@ -287,26 +282,21 @@ bool CalculateRandomPointsInSphereFractal9( float flRadius1, float flRandom1, fl
+ 
+ bool CalculateRandomPointsInSphereFractal12( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
+ {
+-	float flMin1 = 1.0f - flRandom1;
+-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
+-	float flMin2 = 1.0f - flRandom2;
+-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
++	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
++	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
+ 
+ 	Vector vecCenter = vec3_origin;
+ 	int nStart1 = RandomInt( 0, 360 );
+-	for ( int i = 0; i < 360; i += 90 )
++	for ( int i = 0; i < 4; i++ )
+ 	{
+-		float flAngle1 = DEG2RAD( i + nStart1 );
+-		Vector vecRing1;
+-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
+-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
+-		vecRing1.z = 0;
++		float flAngle1 = DEG2RAD( nStart1 + i * 90 );
++		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
+ 
+ 		int nStart2 = RandomInt( 0, 360 );
+-		for ( int j = 0; j < 360; j += 120 )
++		for ( int j = 0; j < 3; j++ )
+ 		{
+-			float flAngle2 = DEG2RAD( j + nStart2 );
+-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
++			float flAngle2 = DEG2RAD( nStart2 + j * 120 );
++			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
+ 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
+ 		}
+ 	}
+@@ -316,26 +306,21 @@ bool CalculateRandomPointsInSphereFractal12( float flRadius1, float flRandom1, f
+ 
+ bool CalculateRandomPointsInSphereFractal16( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
+ {
+-	float flMin1 = 1.0f - flRandom1;
+-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
+-	float flMin2 = 1.0f - flRandom2;
+-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
++	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
++	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
+ 
+ 	Vector vecCenter = vec3_origin;
+ 	int nStart1 = RandomInt( 0, 360 );
+-	for ( int i = 0; i < 360; i += 90 )
++	for ( int i = 0; i < 4; i++ )
+ 	{
+-		float flAngle1 = DEG2RAD( i + nStart1 );
+-		Vector vecRing1;
+-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
+-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
+-		vecRing1.z = 0;
++		float flAngle1 = DEG2RAD( nStart1 + i * 90 );
++		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
+ 
+ 		int nStart2 = RandomInt( 0, 360 );
+-		for ( int j = 0; j < 360; j += 90 )
++		for ( int j = 0; j < 4; j++ )
+ 		{
+-			float flAngle2 = DEG2RAD( j + nStart2 );
+-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
++			float flAngle2 = DEG2RAD( nStart2 + j * 90 );
++			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
+ 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
+ 		}
+ 	}
+diff --git a/game/server/bms/npc_xort.cpp b/game/server/bms/npc_xort.cpp
+index ecff69b45..2f5e70614 100644
+--- a/game/server/bms/npc_xort.cpp
++++ b/game/server/bms/npc_xort.cpp
+@@ -621,7 +621,8 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
+ 	case XORT_STATE_POSSESSED:
+ 		if ( !bForce && eState == XORT_STATE_NEUTRAL )
+ 		{
+-			eState = (XORT_STATE_TYPE)( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() );
++			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() )
++				eState = XORT_STATE_EVIL;
+ 		}
+ 
+ 		SetSchedule( SCHED_XORT_POSSESS_EXIT );
+@@ -1614,21 +1615,26 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
+ {
+ 	switch ( pTask->iTask )
+ 	{
+-	case TASK_ANNOUNCE_ATTACK:
+-		{
+-			Vector vecForward, vecRight, vecUp;
+-			GetVectors( &vecForward, &vecRight, &vecUp );
++	case TASK_XORT_DODGE_LEFT:
++		SetIdealActivity( (Activity)ACT_VORT_DODGE_LEFT );
++		ResetActivity();
++		break;
+ 
+-			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
+-			if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
+-				m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
+-			else
+-				m_vShotDirection = GetActualShootTrajectory( vecSrc );
++	case TASK_XORT_DODGE_RIGHT:
++		SetIdealActivity( (Activity)ACT_VORT_DODGE_RIGHT );
++		ResetActivity();
++		break;
+ 
+-			Vector2D vecShootDir2D = m_vShotDirection.AsVector2D();
+-			Vector2DNormalize( vecShootDir2D );
+-			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) < sk_xort_zap_cone.GetFloat() )
+-				m_vShotDirection = vecForward;
++	case TASK_XORT_CHECK_POSSESS_BREAK:
++		{
++			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
++			{
++				if ( m_hXontrollerOwner.Get() )
++				{
++					static_cast<CNPC_Xontroller *>( m_hXontrollerOwner.Get() )->ReleasePawn( this );
++					ChangeXortState( XORT_STATE_NEUTRAL, false );
++				}
++			}
+ 
+ 			TaskComplete();
+ 		}
+@@ -1637,67 +1643,63 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
+ 	case TASK_XORT_FIND_FEAR_NODE:
+ 		{
+ 			m_pXortHint = FindFearNode( sk_xort_fear_node_search_rad.GetFloat() );
+-			if ( !m_pXortHint )
++			if ( m_pXortHint )
+ 			{
+-				TaskFail( FAIL_NO_HINT_NODE );
++				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pXortHint->GetAbsOrigin(), ACT_RUN );
++				if ( !GetNavigator()->SetGoal( goal ) )
++				{
++					TaskFail( FAIL_NO_ROUTE );
++					return;
++				}
++				TaskComplete();
+ 				return;
+ 			}
+-
+-			AI_NavGoal_t goal( m_pXortHint->GetAbsOrigin(), ACT_RUN );
+-			if ( !GetNavigator()->SetGoal( goal ) )
++			else
+ 			{
+-				TaskFail( FAIL_NO_ROUTE );
++				TaskFail( FAIL_NO_HINT_NODE );
+ 				return;
+ 			}
+-
+-			TaskComplete();
+ 		}
+-		break;
+ 
+ 	case TASK_XORT_FIND_HEAL_NODE:
+ 		{
+ 			m_pXortHint = FindHealNode( sk_xort_fear_node_search_rad.GetFloat() );
+-			if ( !m_pXortHint )
++			if ( m_pXortHint )
+ 			{
+-				TaskFail( FAIL_NO_HINT_NODE );
++				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pXortHint->GetAbsOrigin(), ACT_RUN );
++				if ( !GetNavigator()->SetGoal( goal ) )
++				{
++					TaskFail( FAIL_NO_ROUTE );
++					return;
++				}
++				TaskComplete();
+ 				return;
+ 			}
+-
+-			AI_NavGoal_t goal( m_pXortHint->GetAbsOrigin(), ACT_RUN );
+-			if ( !GetNavigator()->SetGoal( goal ) )
++			else
+ 			{
+-				TaskFail( FAIL_NO_ROUTE );
++				TaskFail( FAIL_NO_HINT_NODE );
+ 				return;
+ 			}
+-
+-			TaskComplete();
+ 		}
+-		break;
+ 
+-	case TASK_XORT_CHECK_POSSESS_BREAK:
++	case TASK_ANNOUNCE_ATTACK:
+ 		{
+-			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
+-			{
+-				CNPC_Xontroller *pXontroller = static_cast<CNPC_Xontroller *>( m_hXontrollerOwner.Get() );
+-				if ( pXontroller )
+-				{
+-					pXontroller->ReleasePawn( this );
+-					ChangeXortState( XORT_STATE_NEUTRAL, false );
+-				}
+-			}
++			Vector vecForward, vecRight, vecUp;
++			GetVectors( &vecForward, &vecRight, &vecUp );
+ 
+-			TaskComplete();
+-		}
+-		break;
++			Vector vecSrc = GetAbsOrigin() + GetViewOffset();
++			if ( GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) )
++				m_vShotDirection = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
++			else
++				m_vShotDirection = GetActualShootTrajectory( vecSrc );
+ 
+-	case TASK_XORT_DODGE_LEFT:
+-		SetIdealActivity( (Activity)ACT_VORT_DODGE_LEFT );
+-		ResetActivity();
+-		break;
++			Vector2D vecShootDir2D = m_vShotDirection.AsVector2D();
++			vecShootDir2D.NormalizeInPlace();
++			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) < sk_xort_zap_cone.GetFloat() )
++				m_vShotDirection = vecForward;
+ 
+-	case TASK_XORT_DODGE_RIGHT:
+-		SetIdealActivity( (Activity)ACT_VORT_DODGE_RIGHT );
+-		ResetActivity();
++			TaskComplete();
++		}
+ 		break;
+ 
+ 	default:

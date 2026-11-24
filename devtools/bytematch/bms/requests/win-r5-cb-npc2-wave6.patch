@@ -1,0 +1,308 @@
+diff --git a/game/server/bms/npc_gargantua.cpp b/game/server/bms/npc_gargantua.cpp
+index 9d9c83a77..a950dbe6c 100644
+--- a/game/server/bms/npc_gargantua.cpp
++++ b/game/server/bms/npc_gargantua.cpp
+@@ -95,6 +95,7 @@ public:
+ 	virtual bool ShouldProbeCollideAgainstEntity( CBaseEntity* a0 );
+ 	virtual bool CreateBehaviors();
+ 	CBaseEntity *CreateFlameEntity( const char *pszAttachment );
++	void SetFlameLife( CBaseEntity *pFlame, float flLife );
+ 	void MeleeAttack( bool bRight );
+ 	void InputChasePlayer( inputdata_t &inputdata );
+ 	void InputEndChase( inputdata_t &inputdata );
+@@ -216,11 +217,12 @@ void CNPC_Gargantua::TraceAttack( const CTakeDamageInfo &inputInfo, const Vector
+ 		info.SetDamage( 0 );
+ 		g_pEffects->Ricochet( ptr->endpos, ptr->plane.normal );
+ 
+-		Vector vecReflect = vecDir + ptr->plane.normal * ( -2.0f * DotProduct( vecDir, ptr->plane.normal ) );
++		Vector vecReflect;
++		VectorMA( vecDir, -2.0f * DotProduct( ptr->plane.normal, vecDir ), ptr->plane.normal, vecReflect );
+ 		vecReflect += RandomVector( -0.2f, 0.2f );
+ 
+ 		trace_t tr;
+-		UTIL_TraceLine( ptr->endpos, ptr->endpos + vecReflect * 8192, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
++		UTIL_TraceLine( ptr->endpos, vecReflect * 8192 + ptr->endpos, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+ 		UTIL_Tracer( tr.startpos, tr.endpos, 0, TRACER_DONT_USE_ATTACHMENT, 3000.0f, true );
+ 	}
+ 	else if ( info.GetDamageType() & DMG_CLUB )
+@@ -275,83 +277,87 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
+ 				m_hTriggerPush->AcceptInput( "Push", this, this, value, 0 );
+ 			}
+ 		}
++		return;
+ 	}
+-	else if ( nEvent == AE_SCREEN_SHAKE )
++	if ( nEvent == AE_SCREEN_SHAKE )
+ 	{
+ 		char token[256];
+ 		const char *p = pEvent->options;
+ 
+-		p = nexttoken( token, p, ' ' );
+ 		float flAmplitude = 0.0f;
++		float flFrequency = 0.0f;
++		float flDuration = 0.0f;
++		float flRadius = 0.0f;
++
++		p = nexttoken( token, p, ' ' );
+ 		if ( token[0] )
+ 			flAmplitude = atof( token );
+ 
+ 		p = nexttoken( token, p, ' ' );
+-		float flFrequency = 0.0f;
+ 		if ( token[0] )
+ 			flFrequency = atof( token );
+ 
+ 		p = nexttoken( token, p, ' ' );
+-		float flDuration = 0.0f;
+ 		if ( token[0] )
+ 			flDuration = atof( token );
+ 
+ 		p = nexttoken( token, p, ' ' );
+-		float flRadius = 0.0f;
+ 		if ( token[0] )
+ 			flRadius = atof( token );
+ 
+ 		UTIL_ScreenShake( GetAbsOrigin(), flAmplitude, flFrequency, flDuration, flRadius, SHAKE_START );
++		return;
+ 	}
+-	else if ( nEvent == AE_GARG_FLAME_LEFT )
++	if ( nEvent == AE_GARG_FLAME_LEFT )
+ 	{
+ 		if ( !m_hFlameLeft )
+ 			m_hFlameLeft = CreateFlameEntity( "fireL" );
+ 
+-		variant_t value;
+-		value.SetFloat( atof( pEvent->options ) );
+-		if ( m_hFlameLeft )
+-			m_hFlameLeft->AcceptInput( "SetLife", this, this, value, 0 );
++		SetFlameLife( m_hFlameLeft.Get(), atof( pEvent->options ) );
++		return;
+ 	}
+-	else if ( nEvent == AE_GARG_FLAME_RIGHT )
++	if ( nEvent == AE_GARG_FLAME_RIGHT )
+ 	{
+ 		if ( !m_hFlameRight )
+ 			m_hFlameRight = CreateFlameEntity( "fireR" );
+ 
+-		variant_t value;
+-		value.SetFloat( atof( pEvent->options ) );
+-		if ( m_hFlameRight )
+-			m_hFlameRight->AcceptInput( "SetLife", this, this, value, 0 );
++		SetFlameLife( m_hFlameRight, atof( pEvent->options ) );
++		return;
+ 	}
+-	else if ( nEvent == AE_MELEE_ATTACK_LEFT )
++	if ( nEvent == AE_MELEE_ATTACK_LEFT )
+ 	{
+ 		m_flNextAttack = gpGlobals->curtime + 0.5f;
+ 		MeleeAttack( false );
++		return;
+ 	}
+-	else if ( nEvent == AE_MELEE_ATTACK_RIGHT )
++	if ( nEvent == AE_MELEE_ATTACK_RIGHT )
+ 	{
+ 		m_flNextAttack = gpGlobals->curtime + 0.5f;
+ 		MeleeAttack( true );
++		return;
+ 	}
+-	else if ( nEvent == GARG_AE_LEFT_FOOT )
++	if ( nEvent == GARG_AE_LEFT_FOOT )
+ 	{
+ 		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
+ 
+ 		if ( m_NPCState == NPC_STATE_COMBAT )
+ 			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
++		return;
+ 	}
+-	else if ( nEvent == GARG_AE_RIGHT_FOOT )
++	if ( nEvent == GARG_AE_RIGHT_FOOT )
+ 	{
+ 		EmitSound( "npc_sounds_gargantua.Footstep", pEvent->eventtime );
+ 
+ 		if ( m_NPCState == NPC_STATE_COMBAT )
+ 			UTIL_ScreenShake( GetAbsOrigin(), 3.5f, 4.0f, 1.0f, 2000.0f, SHAKE_START );
++		return;
+ 	}
+-	else if ( nEvent == AE_GARG_SCREENSHAKE )
++	if ( nEvent == AE_GARG_SCREENSHAKE )
+ 	{
+ 		UTIL_ScreenShake( WorldSpaceCenter(), 4.0f, 4.0f, 1.0f, 5000.0f, SHAKE_START );
++		return;
+ 	}
+-	else if ( nEvent == AE_GARG_REMOVE )
++	if ( nEvent == AE_GARG_REMOVE )
+ 	{
+ 		CTakeDamageInfo info( this, this, Vector( 0, 0, 100 ), GetAbsOrigin(), GetHealth() + 1337, DMG_BLAST | DMG_ALWAYSGIB );
+ 
+@@ -361,10 +367,19 @@ void CNPC_Gargantua::HandleAnimEvent( animevent_t *pEvent )
+ 		{
+ 			Event_Dying();
+ 		}
++		return;
+ 	}
+-	else
++
++	BaseClass::HandleAnimEvent( pEvent );
++}
++
++void CNPC_Gargantua::SetFlameLife( CBaseEntity *pFlame, float flLife )
++{
++	if ( pFlame )
+ 	{
+-		BaseClass::HandleAnimEvent( pEvent );
++		variant_t value;
++		value.SetFloat( flLife );
++		pFlame->AcceptInput( "SetLife", this, this, value, 0 );
+ 	}
+ }
+ 
+diff --git a/game/server/bms/npc_plantlight.cpp b/game/server/bms/npc_plantlight.cpp
+index 2703adb3e..d5b632e0a 100644
+--- a/game/server/bms/npc_plantlight.cpp
++++ b/game/server/bms/npc_plantlight.cpp
+@@ -122,12 +122,11 @@ private:
+ 
+ 	void			Frighten( void )
+ 	{
+-		float flCurTime = gpGlobals->curtime;
+-		float flOldTime = m_fTimeFrightenedUntil;
++		bool bWasFrightened = ( m_fTimeFrightenedUntil > gpGlobals->curtime );
+ 
+-		m_fTimeFrightenedUntil = flCurTime + xen_plantlight_delay.GetFloat() + RandomFloat( 0, xen_plantlight_delay_variance.GetFloat() );
++		m_fTimeFrightenedUntil = gpGlobals->curtime + xen_plantlight_delay.GetFloat() + RandomFloat( 0, xen_plantlight_delay_variance.GetFloat() );
+ 
+-		if ( flOldTime > flCurTime )
++		if ( bWasFrightened )
+ 			return;
+ 
+ 		if ( GetActivity() == GetExtendActivity() )
+diff --git a/game/server/bms/npc_xen_grunt.cpp b/game/server/bms/npc_xen_grunt.cpp
+index f4dfd44a1..cfafc7800 100644
+--- a/game/server/bms/npc_xen_grunt.cpp
++++ b/game/server/bms/npc_xen_grunt.cpp
+@@ -766,13 +766,13 @@ bool CNPC_XenGrunt::OverrideMoveFacing( const AILocalMoveGoal_t &move, float flI
+ 	{
+ 		Vector vecEnemyLKP = GetEnemyLKP();
+ 		Vector vecMoveDir = move.dir;
+-		Vector vecToEnemy = vecEnemyLKP - EyePosition();
+-		vecToEnemy.NormalizeInPlace();
++		Vector vecToEnemy = ( vecEnemyLKP - EyePosition() ).Normalized();
+ 
+ 		float flDot = DotProduct( vecMoveDir, vecToEnemy );
+-		if ( flDot > -0.38268343f )
++		float flMinDot = -0.38268343f;
++		if ( flDot > flMinDot )
+ 		{
+-			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot + 0.38268343f ) * 0.25f );
++			AddFacingTarget( pEnemy, pEnemy->WorldSpaceCenter(), 1.0f, ( flDot - flMinDot ) * 0.25f );
+ 		}
+ 	}
+ 
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index c3be78521..232c03fa4 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -570,37 +570,27 @@ void CNPC_Xontroller::ShootEnergyBall( const char *pszAttachment, int bThunderba
+ 	if ( !GetAttachment( pszAttachment, vecSrc ) )
+ 		return;
+ 
+-	BMDetenatorID iDetenatorID = bThunderball ? DETENATOR_ELECTROCLUSTER_PARENT : DETENATOR_ELECTRIC_BALL;
++	BMDetenatorID iDetenatorID = !bThunderball ? DETENATOR_ELECTRIC_BALL : DETENATOR_ELECTROCLUSTER_PARENT;
+ 	CBaseEntity *pEnemy = GetEnemy();
+ 	Vector vecTarget;
+-	if ( !pEnemy )
+-	{
+-		vecTarget = vecSrc + BodyDirection3D() * 65536.0f;
+-	}
+-	else
++	if ( pEnemy )
+ 	{
+ 		Vector vecPredicted, vecEnemyPredicted;
+ 		UTIL_PredictedPosition( this, 0.5f, &vecPredicted );
+ 		UTIL_PredictedPosition( pEnemy, 0.5f, &vecEnemyPredicted );
+-		Vector vecOrigin;
+-		vecOrigin = pEnemy->GetAbsOrigin();
+-		vecTarget = vecEnemyPredicted;
+-		vecTarget += pEnemy->BodyTarget( vecPredicted );
+-		vecTarget -= vecOrigin;
++		vecTarget = pEnemy->BodyTarget( vecPredicted ) + ( vecEnemyPredicted - pEnemy->GetAbsOrigin() );
++	}
++	else
++	{
++		vecTarget = vecSrc + BodyDirection3D() * 65536.0f;
+ 	}
+ 
+-	float rx = XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+-	float ry = XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+-	float rz = XONTROLLER_RANDOM( -0.0625f, 0.0625f );
+-	Vector vecDir = ( vecTarget - vecSrc ).Normalized() + Vector( rx, ry, rz );
++	Vector vecDir = ( vecTarget - vecSrc ).Normalized() + RandomVector( -0.0625f, 0.0625f );
+ 
+ 	QAngle angAngles;
+ 	VectorAngles( vecDir, angAngles );
+ 
+-	Vector vecAngVelocity;
+-	vecAngVelocity.x = XONTROLLER_RANDOM( -720.0f, 720.0f );
+-	vecAngVelocity.y = XONTROLLER_RANDOM( -720.0f, 720.0f );
+-	vecAngVelocity.z = XONTROLLER_RANDOM( -720.0f, 720.0f );
++	AngularImpulse vecAngVelocity = RandomAngularImpulse( -720.0f, 720.0f );
+ 
+ 	Vector vecVelocity = vecDir * 48.0f;
+ 
+@@ -964,17 +954,18 @@ void CNPC_Xontroller::NotifyAboutTelekinesisObject( const CBaseEntity *pObject,
+ //-----------------------------------------------------------------------------
+ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
+ {
+-	if ( m_flNextTelekinesisAvoidanceCheckTime > gpGlobals->curtime + m_flTelekinesisAvoidanceCheckSpan )
++	float flCurTime = gpGlobals->curtime;
++	if ( m_flNextTelekinesisAvoidanceCheckTime > flCurTime + m_flTelekinesisAvoidanceCheckSpan )
+ 		return;
+ 
+ 	int iThrowLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_THROW );
+ 	int iSmashLayer = FindGestureLayer( (Activity)ACT_XONTROLLER_TELEKINESIS_SMASH );
+-	int iLayer = !IsValidLayer( iThrowLayer ) ? iSmashLayer : iThrowLayer;
++	int iLayer = IsValidLayer( iThrowLayer ) ? iThrowLayer : iSmashLayer;
+ 
+ 	if ( !IsValidLayer( iLayer ) )
+ 		return;
+ 
+-	m_flNextTelekinesisAvoidanceCheckTime = gpGlobals->curtime;
++	m_flNextTelekinesisAvoidanceCheckTime = flCurTime;
+ 
+ 	Vector vecTarget = GetTelekinesisTargetPosition();
+ 	for ( int i = m_selectedTelekinesisObjectsList.Count() - 1; i >= 0; i-- )
+@@ -986,8 +977,10 @@ void CNPC_Xontroller::UpdateTelekinesisAvoidanceBroadcast( void )
+ 		Vector vecOrigin = pObject->GetAbsOrigin();
+ 		Vector vecMins, vecMaxs;
+ 		pObject->CollisionProp()->WorldSpaceSurroundingBounds( &vecMins, &vecMaxs );
+-		vecMins = vecMins - vecOrigin - Vector( 24.0f, 24.0f, 24.0f );
+-		vecMaxs = vecMaxs + Vector( 24.0f, 24.0f, 24.0f ) - vecOrigin;
++		vecMins -= vecOrigin;
++		vecMaxs -= vecOrigin;
++		vecMins -= Vector( 24.0f, 24.0f, 24.0f );
++		vecMaxs += Vector( 24.0f, 24.0f, 24.0f );
+ 
+ 		trace_t tr;
+ 		UTIL_TraceHull( vecOrigin, vecTarget, vecMins, vecMaxs, MASK_VISIBLE_AND_NPCS, pObject, COLLISION_GROUP_NONE, &tr );
+diff --git a/game/server/bms/npc_xort.cpp b/game/server/bms/npc_xort.cpp
+index 5b5f42d22..ab17caa8b 100644
+--- a/game/server/bms/npc_xort.cpp
++++ b/game/server/bms/npc_xort.cpp
+@@ -2469,7 +2469,7 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
+ {
+ 	if ( m_nXortState == XORT_STATE_POSSESSED )
+ 	{
+-		if ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT )
++		if ( m_NPCState == NPC_STATE_COMBAT || m_NPCState == NPC_STATE_ALERT )
+ 		{
+ 			switch ( eNewActivity )
+ 			{
+@@ -2481,7 +2481,7 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
+ 				break;
+ 			}
+ 		}
+-		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
++		if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
+ 		{
+ 			return ACT_IDLE_ANGRY;
+ 		}

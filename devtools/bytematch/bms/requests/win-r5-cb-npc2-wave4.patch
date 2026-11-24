@@ -1,0 +1,476 @@
+diff --git a/game/server/bms/npc_gargantua.cpp b/game/server/bms/npc_gargantua.cpp
+index 1891c45c6..9d9c83a77 100644
+--- a/game/server/bms/npc_gargantua.cpp
++++ b/game/server/bms/npc_gargantua.cpp
+@@ -722,8 +722,7 @@ void CNPC_Gargantua::InputFindTriggers( inputdata_t &inputdata )
+ 
+ 	if ( m_hTriggerPush )
+ 	{
+-		variant_t emptyVariant;
+-		m_hTriggerPush->AcceptInput( "SetGargantua", this, this, emptyVariant, 0 );
++		m_hTriggerPush->AcceptInput( "SetGargantua", this, this, variant_t(), 0 );
+ 	}
+ }
+ 
+diff --git a/game/server/bms/npc_puffballfungus.cpp b/game/server/bms/npc_puffballfungus.cpp
+index 24da47884..5be22b347 100644
+--- a/game/server/bms/npc_puffballfungus.cpp
++++ b/game/server/bms/npc_puffballfungus.cpp
+@@ -171,14 +171,15 @@ void CNPCPuffballFungus::GatherConditions( void )
+ {
+ 	BaseClass::GatherConditions();
+ 
+-	ClearCondition( COND_PUFFBALL_ATTACK );
+-	ClearCondition( COND_PUFFBALL_ALERT );
++	BaseClass::ClearCondition( COND_PUFFBALL_ATTACK );
++	BaseClass::ClearCondition( COND_PUFFBALL_ALERT );
+ 
+-	CBaseEntity *pList[33] = { NULL };
++	CBaseEntity *pList[33];
++	V_memset( pList, 0, sizeof( pList ) );
+ 	int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fOuterRadius, FL_CLIENT );
+ 	if ( nCount > 0 )
+ 	{
+-		SetCondition( COND_PUFFBALL_ALERT );
++		BaseClass::SetCondition( COND_PUFFBALL_ALERT );
+ 	}
+ 
+ 	if ( gpGlobals->curtime > m_flNextAttack )
+@@ -186,9 +187,9 @@ void CNPCPuffballFungus::GatherConditions( void )
+ 		float flRadiusSqr = m_fInnerRadius * m_fInnerRadius + 1e-5f;
+ 		for ( int i = 0; i < nCount; i++ )
+ 		{
+-			if ( pList[i]->WorldSpaceCenter().DistToSqr( WorldSpaceCenter() ) < flRadiusSqr )
++			if ( pList[i]->WorldSpaceCenter().DistToSqr( BaseClass::WorldSpaceCenter() ) < flRadiusSqr )
+ 			{
+-				SetCondition( COND_PUFFBALL_ATTACK );
++				BaseClass::SetCondition( COND_PUFFBALL_ATTACK );
+ 			}
+ 		}
+ 	}
+@@ -197,19 +198,19 @@ void CNPCPuffballFungus::GatherConditions( void )
+ //-----------------------------------------------------------------------------
+ int CNPCPuffballFungus::SelectSchedule( void )
+ {
+-	if ( m_iPuffState > PUFFBALL_STATE_ALIVE )
++	if ( m_iPuffState >= PUFFBALL_STATE_DYING )
+ 		return SCHED_PUFFBALL_EXPLODE;
+ 
+-	if ( HasCondition( COND_PUFFBALL_ATTACK ) )
++	if ( BaseClass::HasCondition( COND_PUFFBALL_ATTACK ) )
+ 		return SCHED_PUFFBALL_ATTACK;
+ 
+-	if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
++	if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) || BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+ 	{
+ 		if ( !IsCurSchedule( SCHED_PUFFBALL_FLINCH ) )
+ 			return SCHED_PUFFBALL_FLINCH;
+ 	}
+ 
+-	if ( HasCondition( COND_PUFFBALL_ALERT ) )
++	if ( BaseClass::HasCondition( COND_PUFFBALL_ALERT ) )
+ 		return SCHED_PUFFBALL_ANNOYED;
+ 
+ 	return SCHED_PUFFBALL_IDLE;
+@@ -257,7 +258,7 @@ void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
+ 	}
+ 	else if ( nEvent == AE_PUFFBALL_ATTACK )
+ 	{
+-		m_flNextAttack = gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat();
++		SetNextAttack( gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat() );
+ 		DamagePlayersInRadius();
+ 	}
+ 	else
+diff --git a/game/server/bms/npc_sentry_ground.cpp b/game/server/bms/npc_sentry_ground.cpp
+index 667c5da93..573cd4070 100644
+--- a/game/server/bms/npc_sentry_ground.cpp
++++ b/game/server/bms/npc_sentry_ground.cpp
+@@ -107,16 +107,13 @@ private:
+ 	}
+ 	bool IsOutOfAmmo()
+ 	{
+-		if ( !m_bHackedByPlayer )
+-			return false;
+-
+-		return GetAmmoCount( m_iAmmoType ) <= 0;
++		return m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0;
+ 	}
+ 	bool IsUpright()
+ 	{
+ 		Vector vecUp;
+ 		GetVectors( NULL, NULL, &vecUp );
+-		return vecUp.z >= 0.5f;
++		return !( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f );
+ 	}
+ 	int GetDesiredSkin()
+ 	{
+@@ -374,7 +371,7 @@ void CNPC_Sentry_Ground::GatherConditions()
+ 
+ 	Vector vecUp;
+ 	GetVectors( NULL, NULL, &vecUp );
+-	if ( vecUp.z < 0.5f )
++	if ( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f )
+ 	{
+ 		SetCondition( COND_SENTRY_KNOCKED_OVER );
+ 	}
+@@ -383,7 +380,7 @@ void CNPC_Sentry_Ground::GatherConditions()
+ 		SetCondition( COND_SENTRY_UPRIGHT );
+ 	}
+ 
+-	if ( IsOutOfAmmo() )
++	if ( m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0 )
+ 	{
+ 		SetCondition( COND_SENTRY_OUT_OF_AMMO );
+ 	}
+diff --git a/game/server/bms/npc_tentacle.cpp b/game/server/bms/npc_tentacle.cpp
+index a24ca2217..9546baeb7 100644
+--- a/game/server/bms/npc_tentacle.cpp
++++ b/game/server/bms/npc_tentacle.cpp
+@@ -143,18 +143,14 @@ bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
+ 	if ( pSound->SoundContext() & 0x40000000 )
+ 		return false;
+ 
+-	if ( pSound->SoundType() & ( SOUND_COMBAT | SOUND_DANGER ) )
++	if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) )
+ 	{
+ 		if ( IRelationType( pSound->m_hOwner ) == D_FR )
+ 			return false;
+ 	}
+ 
+-	if ( pSound->SoundType() & SOUND_PLAYER )
+-	{
+-		CBaseEntity *pOwner = pSound->m_hOwner;
+-		if ( pOwner && ( pOwner->GetFlags() & FL_DUCKING ) )
+-			return false;
+-	}
++	if ( pSound->IsSoundType( SOUND_PLAYER ) && pSound->m_hOwner && ( pSound->m_hOwner->GetFlags() & FL_DUCKING ) )
++		return false;
+ 
+ 	if ( pSound->m_hOwner && pSound->m_hOwner->ClassMatches( m_iClassname ) )
+ 		return false;
+diff --git a/game/server/bms/npc_xen_grunt.cpp b/game/server/bms/npc_xen_grunt.cpp
+index 50a35adbd..f4dfd44a1 100644
+--- a/game/server/bms/npc_xen_grunt.cpp
++++ b/game/server/bms/npc_xen_grunt.cpp
+@@ -485,10 +485,7 @@ bool CNPC_XenGrunt::IsJumpLegal( const Vector &startPos, const Vector &apex, con
+ bool CNPC_XenGrunt::ValidHeadTarget( const Vector &lookTargetPos )
+ {
+ 	Vector vFacing = HeadDirection3D();
+-	Vector vecToTarget = lookTargetPos - EyePosition();
+-	vecToTarget.NormalizeInPlace();
+-
+-	return DotProduct( vFacing, vecToTarget ) > 0.5f;
++	return DotProduct( vFacing, ( lookTargetPos - EyePosition() ).Normalized() ) > 0.5f;
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_xentree.cpp b/game/server/bms/npc_xentree.cpp
+index ea878355b..e9ec4e371 100644
+--- a/game/server/bms/npc_xentree.cpp
++++ b/game/server/bms/npc_xentree.cpp
+@@ -21,7 +21,7 @@
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+ 
+-#define XENTREE_MODEL	"models/props_xen/foliage/hacker_tree.mdl"
++const char *XENTREE_MODEL = "models/props_xen/foliage/hacker_tree.mdl";
+ 
+ extern ConVar sk_weapon_tau_beam_charged_dmg;
+ 
+@@ -190,7 +190,7 @@ void CNPCXenTree::Spawn( void )
+ 
+ 	BaseClass::Spawn();
+ 
+-	SetModel( XENTREE_MODEL );
++	BaseClass::SetModel( XENTREE_MODEL );
+ 
+ 	CapabilitiesClear();
+ 	ClearAllSchedules();
+@@ -199,7 +199,7 @@ void CNPCXenTree::Spawn( void )
+ 	SetHealth( sk_xen_tree_hp.GetFloat() );
+ 	m_takedamage = DAMAGE_NO;
+ 
+-	NPCInit();
++	BaseClass::NPCInit();
+ 
+ 	SetHullSizeNormal();
+ 	SetSize( Vector( -32, -32, -128 ), Vector( 32, 32, 128 ) );
+@@ -212,11 +212,11 @@ void CNPCXenTree::Spawn( void )
+ 	SetBloodColor( BLOOD_COLOR_YELLOW );
+ 	SetEffects( EF_NOSHADOW );
+ 
+-	SetActivity( GetIDLEActivity() );
++	BaseClass::SetActivity( GetIDLEActivity() );
+ 
+-	m_flNextAttack = gpGlobals->curtime;
++	SetNextAttack( gpGlobals->curtime );
+ 	m_flWakeTime = 0;
+-	ClearCondition( COND_HACKTREE_RETRACT_STATE );
++	BaseClass::ClearCondition( COND_HACKTREE_RETRACT_STATE );
+ 	m_iRetractState = HACKTREE_STATE_IDLE;
+ }
+ 
+@@ -352,18 +352,18 @@ int CNPCXenTree::SelectSchedule( void )
+ 	if ( m_iRetractState == HACKTREE_STATE_COMING_OUT )
+ 		return SCHED_HACKTREE_RETRACT_TO_IDLE;
+ 
+-	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
++	if ( BaseClass::HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+ 		return SCHED_HACKTREE_ATTACK;
+ 
+ 	m_flAttackYaw = 0;
+ 
+-	if ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) )
++	if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) || BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+ 	{
+ 		if ( !IsCurSchedule( SCHED_HACKTREE_FLINCH ) )
+ 			return SCHED_HACKTREE_FLINCH;
+ 	}
+ 
+-	if ( GetEnemy() )
++	if ( BaseClass::GetEnemy() )
+ 		return SCHED_HACKTREE_ANNOYED;
+ 
+ 	return SCHED_HACKTREE_IDLE;
+@@ -510,26 +510,26 @@ void CNPCXenTree::HandleAnimEvent( animevent_t *pEvent )
+ 	if ( m_NPCState == NPC_STATE_DEAD )
+ 		return;
+ 
+-	CBaseEntity *pEnemy = GetEnemy();
+-	if ( !pEnemy )
++	CBaseEntity *pEnemy = BaseClass::GetEnemy();
++	if ( pEnemy )
+ 	{
+-		Warning( "CNPCXenTree Attacking Invalid Enemy??" );
+-		return;
+-	}
+-
+-	if ( nEvent == AE_HACKER_MELEE )
+-	{
+-		m_flNextAttack = gpGlobals->curtime + sk_xen_tree_attack_delay.GetFloat();
+-
+-		if ( ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Length() < sk_xen_tree_attack_rad.GetFloat() )
++		if ( nEvent == AE_HACKER_MELEE )
+ 		{
+-			CTakeDamageInfo info( this, this, sk_xen_tree_damage.GetFloat(), DMG_CRUSH );
+-			pEnemy->TakeDamage( info );
++			SetNextAttack( gpGlobals->curtime + sk_xen_tree_attack_delay.GetFloat() );
++
++			if ( ( pEnemy->GetAbsOrigin() - GetAbsOrigin() ).Length() < sk_xen_tree_attack_rad.GetFloat() )
++			{
++				pEnemy->TakeDamage( CTakeDamageInfo( this, this, sk_xen_tree_damage.GetFloat(), DMG_CRUSH ) );
++			}
++			return;
+ 		}
+-		return;
+-	}
+ 
+-	BaseClass::HandleAnimEvent( pEvent );
++		BaseClass::HandleAnimEvent( pEvent );
++	}
++	else
++	{
++		Warning( "CNPCXenTree Attacking Invalid Enemy??" );
++	}
+ }
+ 
+ //-----------------------------------------------------------------------------
+@@ -544,11 +544,7 @@ int CNPCXenTree::OnTakeDamage_Alive( const CTakeDamageInfo &info )
+ //-----------------------------------------------------------------------------
+ void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
+ {
+-	if ( info.GetDamageType() == DMG_BLAST )
+-	{
+-		Break( this );
+-	}
+-	else if ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 )
++	if ( info.GetDamageType() == DMG_BLAST || ( ( info.GetDamageType() & DMG_SHOCK ) && info.GetDamage() > sk_weapon_tau_beam_charged_dmg.GetInt() / 2 ) )
+ 	{
+ 		Break( this );
+ 	}
+@@ -558,8 +554,7 @@ void CNPCXenTree::Event_Killed( const CTakeDamageInfo &info )
+ 		SetSchedule( SCHED_HACKTREE_IDLE_TO_RETRACT );
+ 	}
+ 
+-	CBaseEntity *pInflictor = info.GetInflictor();
+-	if ( pInflictor && FStrEq( pInflictor->GetClassname(), "weapon_gluon" ) )
++	if ( info.GetInflictor() && FStrEq( info.GetInflictor()->GetClassname(), "weapon_gluon" ) )
+ 	{
+ 		m_bGib = true;
+ 		BaseClass::Event_Killed( info );
+diff --git a/game/server/bms/npc_xenturret.cpp b/game/server/bms/npc_xenturret.cpp
+index 7e9f18190..da66cfe82 100644
+--- a/game/server/bms/npc_xenturret.cpp
++++ b/game/server/bms/npc_xenturret.cpp
+@@ -315,7 +315,7 @@ void CNPC_XenTurret::GatherConditions( void )
+ {
+ 	BaseClass::GatherConditions();
+ 
+-	ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
++	BaseClass::ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+ 
+ 	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+ 	if ( !pPlayer )
+@@ -326,13 +326,13 @@ void CNPC_XenTurret::GatherConditions( void )
+ 	int nZone = XENTURRET_ZONE_OUT_OF_RANGE;
+ 	if ( flDist < m_fRangeOuter )
+ 	{
+-		nZone = ( flDist >= m_fRangeInner ) ? XENTURRET_ZONE_OUTER : XENTURRET_ZONE_INNER;
++		nZone = ( flDist < m_fRangeInner ) ? XENTURRET_ZONE_INNER : XENTURRET_ZONE_OUTER;
+ 	}
+ 
+-	if ( m_nPlayerZone != nZone )
++	if ( nZone != m_nPlayerZone )
+ 	{
+ 		m_nPlayerZone = nZone;
+-		SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
++		BaseClass::SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+ 	}
+ }
+ 
+@@ -347,32 +347,33 @@ int CNPC_XenTurret::SelectSchedule( void )
+ 
+ 	m_hBeam->TurnOn();
+ 
+-	if ( !IsAlive() )
+-		return BaseClass::SelectSchedule();
+-
+-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+-	if ( !pPlayer || m_iHealth < 1 )
++	if ( m_lifeState == LIFE_ALIVE )
+ 	{
+-		CBaseEntity::Think();
+-		return SCHED_XENTURRET_IDLE;
+-	}
++		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
++		if ( !pPlayer || m_iHealth <= 0 )
++		{
++			CBaseEntity::Think();
++			return SCHED_XENTURRET_IDLE;
++		}
+ 
+-	float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
+-	if ( flDist > m_fRangeOuter )
+-	{
+-		if ( HasCondition( COND_LIGHT_DAMAGE ) && HasCondition( COND_HEAVY_DAMAGE ) )
+-			return SCHED_XENTURRET_ALERT;
++		float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
++		if ( flDist > m_fRangeOuter )
++		{
++			if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) && BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
++				return SCHED_XENTURRET_ALERT;
+ 
+-		return SCHED_XENTURRET_IDLE;
+-	}
++			return SCHED_XENTURRET_IDLE;
++		}
+ 
+-	if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
+-	{
+-		if ( HasCondition( COND_SEE_PLAYER ) )
+-			return SCHED_XENTURRET_CHARGE_AND_FIRE;
++		if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
++		{
++			return !BaseClass::HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_ALERT : SCHED_XENTURRET_CHARGE_AND_FIRE;
++		}
++
++		return SCHED_XENTURRET_ALERT;
+ 	}
+ 
+-	return SCHED_XENTURRET_ALERT;
++	return BaseClass::SelectSchedule();
+ }
+ 
+ //-----------------------------------------------------------------------------
+diff --git a/game/server/bms/npc_xontroller.cpp b/game/server/bms/npc_xontroller.cpp
+index ba65c10ad..c3be78521 100644
+--- a/game/server/bms/npc_xontroller.cpp
++++ b/game/server/bms/npc_xontroller.cpp
+@@ -330,14 +330,15 @@ bool CNPC_Xontroller::OverrideMove( float flInterval )
+ //-----------------------------------------------------------------------------
+ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
+ {
+-	if ( info.GetAttacker() && dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() ) )
++	if ( dynamic_cast<CNPC_Xontroller *>( info.GetAttacker() ) )
+ 		return 0;
+ 
+ 	CTakeDamageInfo newInfo = info;
+ 	int nEnergy = newInfo.GetDamageType() & ( DMG_SHOCK | DMG_SONIC | DMG_ENERGYBEAM );
++	float flDmg = newInfo.GetDamage();
+ 	if ( nEnergy )
+ 	{
+-		newInfo.ScaleDamage( sk_xontroller_take_damage_energy_scale.GetFloat() );
++		newInfo.SetDamage( sk_xontroller_take_damage_energy_scale.GetFloat() * flDmg );
+ 	}
+ 
+ 	float flCurTime = gpGlobals->curtime;
+@@ -346,10 +347,18 @@ int CNPC_Xontroller::OnTakeDamage( const CTakeDamageInfo &info )
+ 		m_flAccumulatedDamage = 0.0f;
+ 	}
+ 
+-	float flPrevious = !HasCondition( COND_HEAVY_DAMAGE ) ? m_flAccumulatedDamage : 0.0f;
+-	float flScale = !nEnergy ? 1.0f : 0.703125f;
++	if ( HasCondition( COND_HEAVY_DAMAGE ) )
++	{
++		m_flAccumulatedDamage = 0.0f;
++	}
++
++	float flScale = 1.0f;
++	if ( nEnergy )
++	{
++		flScale = 0.703125f;
++	}
+ 	m_flLastTakeDamageTime = flCurTime;
+-	m_flAccumulatedDamage = flPrevious + flScale * newInfo.GetDamage();
++	m_flAccumulatedDamage += flScale * newInfo.GetDamage();
+ 
+ 	return BaseClass::OnTakeDamage( newInfo );
+ }
+@@ -1436,16 +1445,16 @@ void CNPC_Xontroller::HandleAnimEvent( animevent_t *pEvent )
+ bool CNPC_Xontroller::MindControlSelectPawnsByName( const string_t &strName, CUtlVector< CHandle<CNPC_Xort> > &pawns, CBaseEntity *pActivator, CBaseEntity *pCaller )
+ {
+ 	pawns.RemoveAll();
+-	if ( strName == NULL_STRING )
+-		return false;
+-
+-	CBaseEntity *pEntity = NULL;
+-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
++	if ( strName != NULL_STRING )
+ 	{
+-		CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
+-		if ( pPawn )
++		CBaseEntity *pEntity = NULL;
++		while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
+ 		{
+-			pawns.AddToTail( pPawn );
++			CNPC_Xort *pPawn = dynamic_cast<CNPC_Xort *>( pEntity );
++			if ( pPawn )
++			{
++				pawns.AddToTail( pPawn );
++			}
+ 		}
+ 	}
+ 
+@@ -1469,15 +1478,15 @@ void CNPC_Xontroller::InputMindControlRelease( inputdata_t &inputdata )
+ bool CNPC_Xontroller::TelekinesisSelectObjectsByName( const string_t &strName, CUtlVector<EHANDLE> &objects, CBaseEntity *pActivator, CBaseEntity *pCaller )
+ {
+ 	objects.RemoveAll();
+-	if ( strName == NULL_STRING )
+-		return false;
+-
+-	CBaseEntity *pEntity = NULL;
+-	while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
++	if ( strName != NULL_STRING )
+ 	{
+-		if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
++		CBaseEntity *pEntity = NULL;
++		while ( ( pEntity = gEntList.FindEntityByName( pEntity, strName, this, pActivator, pCaller ) ) != NULL )
+ 		{
+-			objects.AddToTail( pEntity );
++			if ( pEntity->GetMoveType() == MOVETYPE_VPHYSICS && pEntity->VPhysicsGetObject() )
++			{
++				objects.AddToTail( pEntity );
++			}
+ 		}
+ 	}
+ 

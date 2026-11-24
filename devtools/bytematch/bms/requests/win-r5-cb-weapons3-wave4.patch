@@ -1,0 +1,27 @@
+diff --git a/game/server/bms/npc_nihi_teles.cpp b/game/server/bms/npc_nihi_teles.cpp
+index 6962e7829..4a5b6bd9e 100644
+--- a/game/server/bms/npc_nihi_teles.cpp
++++ b/game/server/bms/npc_nihi_teles.cpp
+@@ -96,15 +96,16 @@ void CNihiPortalsTeleProp::Event_Killed( const CTakeDamageInfo &info )
+ //-----------------------------------------------------------------------------
+ void CNihiPortalsTeleProp::MyThinkSleep( void )
+ {
+-	if ( gpGlobals->curtime <= m_fTimeToActivate )
++	if ( gpGlobals->curtime > m_fTimeToActivate )
++	{
++		m_fTimeToDie = gpGlobals->curtime + m_fTimeToDie;
++		SetThink( &CNihiPortalsTeleProp::MyThink );
++		SetNextThink( gpGlobals->curtime );
++	}
++	else
+ 	{
+ 		SetNextThink( gpGlobals->curtime + 0.1f );
+-		return;
+ 	}
+-
+-	m_fTimeToDie = gpGlobals->curtime + m_fTimeToDie;
+-	SetThink( &CNihiPortalsTeleProp::MyThink );
+-	SetNextThink( gpGlobals->curtime );
+ }
+ 
+ //-----------------------------------------------------------------------------

@@ -1,0 +1,14 @@
+diff --git a/game/server/bms/attackcomponent_psychokinesis.cpp b/game/server/bms/attackcomponent_psychokinesis.cpp
+index 04133a748..e4b30cac9 100644
+--- a/game/server/bms/attackcomponent_psychokinesis.cpp
++++ b/game/server/bms/attackcomponent_psychokinesis.cpp
+@@ -725,8 +725,7 @@ bool CAttackComponentPsychokinesis::FindAndSelectPsychokinesisObjectsByName( con
+ 	{
+ 		std::random_shuffle( candidates, candidates + nCandidates );
+ 
+-		nCandidates = MIN( nCandidates, nMaxObjects );
+-		for ( int i = 0; i < nCandidates; i++ )
++		for ( int i = 0; i < Min( nMaxObjects, nCandidates ); i++ )
+ 		{
+ 			SelectPsychokinesisObject( candidates[i] );
+ 		}
