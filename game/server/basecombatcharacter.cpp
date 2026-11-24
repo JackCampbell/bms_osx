@@ -1320,6 +1320,56 @@ bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	EmitSound( "BaseCombatCharacter.BmsCorpseGib" );
 
+#ifdef _MSC_VER
+	if ( m_bForceServerGibs )
+	{
+		IPhysicsObject *pPhysics = VPhysicsGetObject();
+		Vector velocity;
+		AngularImpulse angVelocity;
+		Vector origin;
+		QAngle angles;
+		if ( pPhysics )
+		{
+			pPhysics->GetVelocity( &velocity, &angVelocity );
+			pPhysics->GetPosition( &origin, &angles );
+			pPhysics->RecheckCollisionFilter();
+#line 1330
+		}
+		else
+		{
+			velocity = GetAbsVelocity();
+			QAngleToAngularImpulse( GetLocalAngularVelocity(), angVelocity );
+			origin = GetAbsOrigin();
+			angles = GetAbsAngles();
+		}
+
+		breakablepropparams_t params( GetAbsOrigin(), GetAbsAngles(), velocity, angVelocity );
+		params.impactEnergyScale = m_impactEnergyScale;
+		params.defCollisionGroup = GetCollisionGroup();
+		if ( params.defCollisionGroup == COLLISION_GROUP_NONE )
+		{
+			params.defCollisionGroup = COLLISION_GROUP_INTERACTIVE;
+		}
+		params.defBurstScale = 100;
+		params.nGibType = BM_GIB_NPC;
+		PropBreakableCreateAll( GetModelIndex(), pPhysics, params, this, -1, false, true, true );
+
+		RemoveDeferred();
+		return true;
+	}
+	else
+	{
+		m_nDeathFlags |= 1;
+
+		Vector forceVector = CalcDamageForceVector( info );
+		if ( !BecomeRagdoll( info, forceVector ) )
+		{
+			CorpseFade();
+			return false;
+		}
+		return true;
+	}
+#else
 	if ( !m_bForceServerGibs )
 	{
 		m_nDeathFlags |= 1;
@@ -1366,6 +1416,7 @@ bool  CBaseCombatCharacter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	RemoveDeferred();
 	return true;
+#endif
 #line 1336
 }
 
@@ -2064,9 +2115,9 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 	}
 
 	// Give the ammo the weapon carries
-	int iPrimaryAmmo = Max( 0, pWeapon->GetPrimaryAmmoCount() );
+	int iPrimaryAmmo = max( 0, pWeapon->GetPrimaryAmmoCount() );
 	int iPrimaryGiven = GiveAmmo( iPrimaryAmmo, pWeapon->m_iPrimaryAmmoType, bSuppressSound );
-	pWeapon->SetPrimaryAmmoCount( Max( 0, iPrimaryAmmo - iPrimaryGiven ) );
+	pWeapon->SetPrimaryAmmoCount( max( 0, iPrimaryAmmo - iPrimaryGiven ) );
 #line 2092
 
 	// ----------------------
@@ -2079,9 +2130,9 @@ void CBaseCombatCharacter::Weapon_Equip( CBaseCombatWeapon *pWeapon )
 		GiveAmmo( (pWeapon->GetDefaultClip2() - pWeapon->GetMaxClip2()), pWeapon->m_iSecondaryAmmoType, bSuppressSound ); 
 	}
 
-	int iSecondaryAmmo = Max( 0, pWeapon->GetSecondaryAmmoCount() );
+	int iSecondaryAmmo = max( 0, pWeapon->GetSecondaryAmmoCount() );
 	int iSecondaryGiven = GiveAmmo( iSecondaryAmmo, pWeapon->m_iSecondaryAmmoType, bSuppressSound );
-	pWeapon->SetSecondaryAmmoCount( Max( 0, iSecondaryAmmo - iSecondaryGiven ) );
+	pWeapon->SetSecondaryAmmoCount( max( 0, iSecondaryAmmo - iSecondaryGiven ) );
 #line 2108
 
 	pWeapon->Equip( this );
@@ -2416,21 +2467,21 @@ int CBaseCombatCharacter::OnTakeDamage( const CTakeDamageInfo &info )
 
 int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	float flDamage = info.GetDamage();
-	if ( ( info.GetDamageType() & DMG_CRUSH ) && info.GetInflictor() )
+	CTakeDamageInfo subinfo = info;
+	if ( subinfo.GetDamageType() & DMG_CRUSH )
 	{
-		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( info.GetInflictor() );
+		CPhysicsProp *pProp = dynamic_cast< CPhysicsProp * >( subinfo.GetInflictor() );
 		if ( pProp )
 		{
-			flDamage *= pProp->m_flPhysicsDamageScale;
+			subinfo.ScaleDamage( pProp->m_flPhysicsDamageScale );
 			if ( pProp->m_flPhysicsDamageLimit > 0 )
 			{
-				flDamage = MIN( flDamage, pProp->m_flPhysicsDamageLimit );
+				subinfo.SetDamage( MIN( subinfo.GetDamage(), pProp->m_flPhysicsDamageLimit ) );
 			}
 		}
 	}
 
-	if ( info.GetDamageType() & DMG_ACID )
+	if ( subinfo.GetDamageType() & DMG_ACID )
 	{
 		ProcessDetailModelFx( this, 2 );
 	}
@@ -2438,9 +2489,9 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 #line 2446
 	// grab the vector of the incoming attack. ( pretend that the inflictor is a little lower than it really is, so the body will tend to fly upward a bit).
 	Vector vecDir = vec3_origin;
-	if (info.GetInflictor())
+	if (subinfo.GetInflictor())
 	{
-		vecDir = info.GetInflictor()->WorldSpaceCenter() - Vector ( 0, 0, 10 ) - WorldSpaceCenter();
+		vecDir = subinfo.GetInflictor()->WorldSpaceCenter() - Vector ( 0, 0, 10 ) - WorldSpaceCenter();
 		VectorNormalize(vecDir);
 	}
 	g_vecAttackDir = vecDir;
@@ -2450,8 +2501,8 @@ int CBaseCombatCharacter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	if ( m_takedamage != DAMAGE_EVENTS_ONLY )
 	{
 		// Separate the fractional amount of damage from the whole
-		float flFractionalDamage = flDamage - floor( flDamage );
-		float flIntegerDamage = flDamage - flFractionalDamage;
+		float flFractionalDamage = subinfo.GetDamage() - floor( subinfo.GetDamage() );
+		float flIntegerDamage = subinfo.GetDamage() - flFractionalDamage;
 
 		// Add fractional damage to the accumulator
 		m_flDamageAccumulator += flFractionalDamage;
@@ -3530,6 +3581,27 @@ float CBaseCombatCharacter::GetTimeSinceLastInjury( int team /*= TEAM_ANY */ ) c
 //-----------------------------------------------------------------------------
 bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 {
+#ifdef _MSC_VER
+	if ( PropBreakablePrecacheAll( GetModelName() ) <= 0 )
+		return false;
+
+	SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
+
+	ConVarRef violence_hgibs( "violence_hgibs" );
+	ConVarRef violence_agibs( "violence_agibs" );
+	if ( HasHumanGibs() )
+	{
+		if ( violence_hgibs.IsValid() && !violence_hgibs.GetBool() )
+			return false;
+	}
+	else if ( HasAlienGibs() )
+	{
+		if ( violence_agibs.IsValid() && !violence_agibs.GetBool() )
+			return false;
+	}
+
+	return BlackMesaGibManager()->ShouldGib( criteria );
+#else
 	if ( PropBreakablePrecacheAll( GetModelName() ) > 0 )
 	{
 		SBlackMesaGibCriteria criteria = { this, info.GetDamage(), m_iHealth - info.GetDamage(), info.GetDamageType() };
@@ -3550,6 +3622,7 @@ bool CBaseCombatCharacter::ShouldGib( const CTakeDamageInfo &info )
 		return BlackMesaGibManager()->ShouldGib( criteria );
 	}
 	return false;
+#endif
 #line 3591
 }
 

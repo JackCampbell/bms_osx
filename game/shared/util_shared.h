@@ -546,8 +546,19 @@ public:
 
 	IntervalTimer( void )
 	{
+#ifdef _MSC_VER
+		if ( m_timestamp.m_Value != -1.0f )
+			m_timestamp.GetForModify() = -1.0f;
+#else
+		m_timestamp = -1.0f;
+#endif
+	}
+#ifdef _MSC_VER
+	explicit IntervalTimer( bool )
+	{
 		m_timestamp = -1.0f;
 	}
+#endif
 
 	void Reset( void )
 	{
@@ -614,7 +625,12 @@ public:
 
 	CountdownTimer( void )
 	{
+#ifdef _MSC_VER
+		if ( m_timestamp.m_Value != -1.0f )
+			m_timestamp.GetForModify() = -1.0f;
+#else
 		m_timestamp = -1.0f;
+#endif
 		m_duration = 0.0f;
 	}
 

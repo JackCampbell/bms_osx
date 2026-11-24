@@ -63,10 +63,16 @@ void CSequenceTransitioner::CheckForSequenceChange(
 		// push previously set sequence
 		m_animationQueue.AddToTail();
 		currentblend = &m_animationQueue[m_animationQueue.Count()-1];
-
+#ifdef CLIENT_DLL
+		currentblend->SetOrder( 0 );
+#endif
 	}
 
+#ifdef CLIENT_DLL
+	currentblend->SetSequence( -1 );
+#else
 	currentblend->m_nSequence = -1;
+#endif
 	currentblend->m_flLayerAnimtime = 0.0;
 	currentblend->m_flLayerFadeOuttime = 0.0;
 }
@@ -91,9 +97,15 @@ void CSequenceTransitioner::UpdateCurrent(
 	CAnimationLayer *currentblend = &m_animationQueue[m_animationQueue.Count()-1];
 
 	// keep track of current sequence
+#ifdef CLIENT_DLL
+	currentblend->SetSequence( nCurSequence );
+	currentblend->m_flLayerAnimtime = flCurTime;
+	currentblend->SetCycle( flCurCycle );
+#else
 	currentblend->m_nSequence = nCurSequence;
 	currentblend->m_flLayerAnimtime = flCurTime;
 	currentblend->m_flCycle = flCurCycle;
+#endif
 	currentblend->m_flPlaybackRate = flCurPlaybackRate;
 
 	// calc blending weights for previous sequences
@@ -104,7 +116,11 @@ void CSequenceTransitioner::UpdateCurrent(
 
 		if (s > 0)
 		{
+#ifdef CLIENT_DLL
+			m_animationQueue[i].SetWeight( s );
+#else
 			m_animationQueue[i].m_flWeight = s;
+#endif
 			i++;
 		}
 		else

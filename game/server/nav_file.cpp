@@ -1029,18 +1029,17 @@ inline void COM_FixSlashes( char *pname )
  */
 bool CNavMesh::TestFilesWritable( void ) const
 {
-	bool bWritable = m_isWritable;
-	if ( !bWritable )
+	if ( !m_isWritable )
 	{
 		const char *filename = GetFilename();
 		COM_FixSlashes( const_cast<char *>(filename) );
 
 		char dumpFilename[ MAX_PATH ];
 		int len = V_strlen( filename );
-		if ( len <= 4 )
+		if ( len < 5 )
 		{
 			Warning( "Couldn't test if nav file was writable, file name too short!" );
-			return bWritable;
+			return false;
 		}
 
 		V_strcpy( dumpFilename, filename );
@@ -1048,8 +1047,7 @@ bool CNavMesh::TestFilesWritable( void ) const
 
 		if ( filesystem->FileExists( filename ) )
 		{
-			bWritable = filesystem->IsFileWritable( filename );
-			if ( !bWritable )
+			if ( !filesystem->IsFileWritable( filename ) )
 			{
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
@@ -1057,14 +1055,13 @@ bool CNavMesh::TestFilesWritable( void ) const
 				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
-				return bWritable;
+				return false;
 			}
 		}
 
 		if ( filesystem->FileExists( dumpFilename ) )
 		{
-			bWritable = filesystem->IsFileWritable( dumpFilename );
-			if ( !bWritable )
+			if ( !filesystem->IsFileWritable( dumpFilename ) )
 			{
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
@@ -1072,15 +1069,14 @@ bool CNavMesh::TestFilesWritable( void ) const
 				Warning( "** YOU MUST CHECK IT OUT FROM PERFORCE!  **\n" );
 				Warning( "*******************************************\n" );
 				Warning( "*******************************************\n" );
-				return bWritable;
+				return false;
 			}
 		}
 
-		bWritable = true;
 		m_isWritable = true;
 	}
 
-	return bWritable;
+	return true;
 }
 
 //--------------------------------------------------------------------------------------------------------------
@@ -1354,52 +1350,48 @@ bool CNavMesh::Dump( void ) const
 
 	char dumpFilename[ MAX_PATH ];
 	int len = V_strlen( filename );
-	bool bResult = false;
-	if ( len <= 4 )
+	if ( len < 5 )
 	{
 		Warning( "Nav file name too short." );
+		return false;
 	}
-	else
+
+	V_strcpy( dumpFilename, filename );
+	V_strcpy( dumpFilename + len - 4, "_nav.txt" );
+
+	CUtlBuffer fileBuffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
+	fileBuffer.Printf( "----------------------------------------------\n" );
+	fileBuffer.Printf( "         Valve Nav Mesh Text Dump v1.0        \n" );
+	fileBuffer.Printf( "----------------------------------------------\n" );
+	fileBuffer.Printf( "\n" );
+
+	int count = TheNavAreas.Count();
+	fileBuffer.Printf( "Number of Nav Areas: %d\n", count );
+	fileBuffer.Printf( "\n" );
+
+	CUtlVector< int > sortedAreas;
+	sortedAreas.SetCount( count );
+	for ( int i=0; i<count; ++i )
 	{
-		V_strcpy( dumpFilename, filename );
-		V_strcpy( dumpFilename + len - 4, "_nav.txt" );
+		sortedAreas[ i ] = i;
+	}
+	sortedAreas.Sort( NavAreaDumpSortFn );
 
-		CUtlBuffer fileBuffer( 0, 0, CUtlBuffer::TEXT_BUFFER );
-		fileBuffer.Printf( "----------------------------------------------\n" );
-		fileBuffer.Printf( "         Valve Nav Mesh Text Dump v1.0        \n" );
-		fileBuffer.Printf( "----------------------------------------------\n" );
-		fileBuffer.Printf( "\n" );
-
-		int count = TheNavAreas.Count();
-		fileBuffer.Printf( "Number of Nav Areas: %d\n", count );
-		fileBuffer.Printf( "\n" );
-
-		CUtlVector< int > sortedAreas;
-		sortedAreas.SetCount( count );
-		for ( int i=0; i<count; ++i )
-		{
-			sortedAreas[ i ] = i;
-		}
-		sortedAreas.Sort( NavAreaDumpSortFn );
-
-		FOR_EACH_VEC( sortedAreas, it )
-		{
-			TheNavAreas[ sortedAreas[ it ] ]->Dump( fileBuffer );
-		}
-
-		bResult = filesystem->WriteFile( dumpFilename, "MOD", fileBuffer );
-		if ( !bResult )
-		{
-			Warning( "Unable to save %d bytes to %s\n", fileBuffer.Size(), dumpFilename );
-		}
-		else
-		{
-			unsigned int dumpSize = filesystem->Size( dumpFilename );
-			DevMsg( "Size of nav dump file '%s' is %u bytes.\n", dumpFilename, dumpSize );
-		}
+	FOR_EACH_VEC( sortedAreas, it )
+	{
+		TheNavAreas[ sortedAreas[ it ] ]->Dump( fileBuffer );
 	}
 
-	return bResult;
+	if ( !filesystem->WriteFile( dumpFilename, "MOD", fileBuffer ) )
+	{
+		Warning( "Unable to save %d bytes to %s\n", fileBuffer.Size(), dumpFilename );
+		return false;
+	}
+
+	unsigned int dumpSize = filesystem->Size( dumpFilename );
+	DevMsg( "Size of nav dump file '%s' is %u bytes.\n", dumpFilename, dumpSize );
+
+	return true;
 }
 
 

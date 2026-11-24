@@ -838,25 +838,26 @@ void UTIL_ArmorImpactEffect( const Vector &origin, const Vector &direction, int 
 bool UTIL_IsGroundLevel( float flRadius, const Vector &vecPosition, float flMaxHeightDiff, int fMask, const CBaseEntity *pIgnore, bool bDrawDebug )
 {
 	trace_t tr[9];
-	float flStep = flRadius * ( 2.0f / 3.0f );
+	float flStep = flRadius * 2.0f / 3.0f;
 
+	int nTrace = 0;
 	float y = -flRadius;
 	for ( int i = 0; i < 3; i++ )
 	{
 		float x = -flRadius;
 		for ( int j = 0; j < 3; j++ )
 		{
-			trace_t &trace = tr[i * 3 + j];
 			UTIL_TraceHull( Vector( vecPosition.x, vecPosition.y, vecPosition.z + flMaxHeightDiff ), Vector( vecPosition.x, vecPosition.y, vecPosition.z - 100.0f ),
-				Vector( x, y, 0 ), Vector( x + flStep, y + flStep, 10.0f ), fMask, pIgnore, COLLISION_GROUP_PLAYER_MOVEMENT, &trace );
+				Vector( x, y, 0 ), Vector( x + flStep, y + flStep, 10.0f ), fMask, pIgnore, COLLISION_GROUP_PLAYER_MOVEMENT, &tr[nTrace] );
 
 			if ( bDrawDebug )
 			{
-				NDebugOverlay::SweptBox( Vector( vecPosition.x, vecPosition.y, vecPosition.z + flMaxHeightDiff ), trace.endpos,
+				NDebugOverlay::SweptBox( Vector( vecPosition.x, vecPosition.y, vecPosition.z + flMaxHeightDiff ), tr[nTrace].endpos,
 					Vector( x, y, 0 ), Vector( x + flStep, y + flStep, 10.0f ), vec3_angle, 255, 255, 0, 255, 5.0f );
 			}
 
 			x += flStep;
+			nTrace++;
 		}
 
 		y += flStep;

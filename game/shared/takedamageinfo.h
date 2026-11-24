@@ -298,12 +298,12 @@ inline Vector CTakeDamageInfo::GetDamageForce() const
 	return m_vecDamageForce;
 }
 
-#ifdef _MSC_VER
 inline Vector ClampVectorLength( const Vector &vec, float flMaxLength )
 {
 	return ( vec.IsValid() && vec.Length() > 0.0f ) ? ( vec.Normalized() * MIN( vec.Length(), flMaxLength ) ) : vec3_origin;
 }
 
+#ifdef _MSC_VER
 inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 {
 	m_vecDamageForce = ClampVectorLength( damageForce, 65536.0f );
@@ -326,8 +326,7 @@ inline void CTakeDamageInfo::SetDamageForce( const Vector &damageForce )
 
 inline void	CTakeDamageInfo::ScaleDamageForce( float flScaleAmount )
 {
-	m_vecDamageForce *= flScaleAmount;
-	SetDamageForce( m_vecDamageForce );
+	SetDamageForce( m_vecDamageForce * flScaleAmount );
 }
 
 inline float CTakeDamageInfo::GetDamageForForceCalc() const

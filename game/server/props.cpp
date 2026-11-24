@@ -7,6 +7,9 @@
 
 
 #include "cbase.h"
+#ifdef _MSC_VER
+#include <algorithm>
+#endif
 #include "BasePropDoor.h"
 #include "ai_basenpc.h"
 #include "npcevent.h"
@@ -2764,6 +2767,17 @@ bool CPhysicsProp::OverridePropdata( void )
 void CPhysicsProp::InputSetMass( inputdata_t &inputdata )
 {
 	IPhysicsObject *pPhysicsObject = VPhysicsGetObject();
+#ifdef _MSC_VER
+	if ( pPhysicsObject )
+	{
+		float flMass = inputdata.value.Float();
+		pPhysicsObject->SetMass( flMass );
+	}
+	else
+	{
+		Warning( "Tried to call SetMass() on %s but it has no physics.\n", STRING( GetEntityName() ) );
+	}
+#else
 	if ( !pPhysicsObject )
 	{
 		Warning( "Tried to call SetMass() on %s but it has no physics.\n", STRING( GetEntityName() ) );
@@ -2772,6 +2786,7 @@ void CPhysicsProp::InputSetMass( inputdata_t &inputdata )
 
 	float flMass = inputdata.value.Float();
 	pPhysicsObject->SetMass( flMass );
+#endif
 #line 2659
 }
 
@@ -3252,13 +3267,21 @@ int CPhysicsProp::OnTakeDamage( const CTakeDamageInfo &info )
 
 				trace_t tr;
 				UTIL_TraceLine( WorldSpaceCenter(), WorldSpaceCenter() + vel, MASK_SHOT, this, COLLISION_GROUP_NONE, &tr );
+#ifdef _MSC_VER
+				CSoundEnt::InsertSound( SOUND_DANGER, tr.endpos, std::max( m_explodeRadius, (float)dangerRadius ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#else
 				CSoundEnt::InsertSound( SOUND_DANGER, tr.endpos, Max( (float)dangerRadius, m_explodeRadius ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#endif
 			}
 		}
 	}
 	else if ( HasInteraction( PROPINTER_PHYSGUN_BREAK_EXPLODE ) )
 	{
+#ifdef _MSC_VER
+		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), std::max( m_explodeRadius, 128.0f ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#else
 		CSoundEnt::InsertSound( SOUND_DANGER, GetAbsOrigin(), Max( m_explodeRadius, 128.0f ), 1.0, this, SOUNDENT_CHANNEL_REPEATED_DANGER );
+#endif
 #line 3139
 	}
 	
@@ -6371,9 +6394,9 @@ public:
 	virtual int OnTakeDamage( const CTakeDamageInfo &info )
 	{
 		CTakeDamageInfo newInfo = info;
-		if ( newInfo.GetDamageCustom() == 3 )
+		if ( info.GetDamageCustom() == 3 )
 		{
-			newInfo.ScaleDamage( m_fGluonDmgMultiplier );
+			newInfo.SetDamage( info.GetDamage() * m_fGluonDmgMultiplier );
 			DevMsg( 2, "Applying gluondamage multiplier %f \n", m_fGluonDmgMultiplier );
 		}
 

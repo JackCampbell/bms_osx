@@ -166,8 +166,22 @@ IServerNetworkable *CEntityFactoryDictionary::Create( const char *pClassName )
 		if ( tf_bot_use_items.IsValid() && tf_bot_use_items.GetInt() )
 			return NULL;
 #endif
+#ifdef _WIN32
+		bool bWarn = true;
+		if ( !V_stricmp( pClassName, "env_cubemap" ) )
+			bWarn = false;
+		if ( !V_stricmp( pClassName, "func_detail" ) )
+			bWarn = false;
+		if ( !V_stricmp( pClassName, "func_remove" ) )
+			bWarn = false;
+		if ( !V_stricmp( pClassName, "info_overlay" ) )
+			bWarn = false;
+		if ( bWarn )
+			Warning("Attempted to create unknown entity type %s!\n", pClassName );
+#else
 		if ( !UTIL_IsEngineOnlyEntity( pClassName ) )
 			Warning("Attempted to create unknown entity type %s!\n", pClassName );
+#endif
 #line 170
 		return NULL;
 	}
@@ -2771,7 +2785,8 @@ CBasePlayer *UTIL_GetClosestPlayer( const Vector &pos, float *distance )
 		if ( !player->IsAlive() )
 			continue;
 
-		float distSq = ( player->WorldSpaceCenter() - pos ).LengthSqr();
+		Vector vecCenter = player->WorldSpaceCenter();
+		float distSq = ( vecCenter - pos ).LengthSqr();
 		if ( distSq < closeDistSq )
 		{
 			closeDistSq = distSq;

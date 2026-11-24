@@ -770,7 +770,7 @@ bool CBasePlayer::WantsLagCompensationOnEntity( const CBaseEntity *pEntity, cons
 
 	// get max distance player could have moved within max lag compensation time, 
 	// multiply by 1.5 to to avoid "dead zones"  (sqrt(2) would be the exact value)
-	float maxDistance = ( pEntity->IsPlayer() ? ( 1.5 * ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() ) : ( 1.5 * 600.0 ) ) * sv_maxunlag.GetFloat();
+	float maxDistance = ( pEntity->IsPlayer() ? ToBasePlayer( (CBaseEntity*)pEntity )->MaxSpeed() : 300.0f ) * 1.5f * sv_maxunlag.GetFloat();
 #line 775
 
 	// If the player is within this distance, lag compensate them in case they're running past us.
@@ -3684,7 +3684,12 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 		ucmd->impulse = 0;
 		VectorCopy ( pl.v_angle, ucmd->viewangles );
 	}
-	else if ( m_bDuckEnabled )
+	else if ( !m_bDuckEnabled )
+	{
+		ucmd->buttons &= ~IN_DUCK;
+		m_bDuckToggled = false;
+	}
+	else
 	{
 		bool bToggleDuck = V_atoi( engine->GetClientConVarValue( entindex(), "cl_toggle_duck" ) ) != 0;
 		bool bDuckPressed = false;
@@ -3710,21 +3715,16 @@ void CBasePlayer::PlayerRunCommand(CUserCmd *ucmd, IMoveHelper *moveHelper)
 			{
 				ucmd->buttons |= IN_DUCK;
 			}
-
-			if ( GetToggledDuckState() && !bToggleDuck )
-			{
-				m_bDuckToggled = false;
-			}
 		}
 		else if ( bDuckPressed )
 		{
 			m_bDuckToggled = true;
 		}
-	}
-	else
-	{
-		ucmd->buttons &= ~IN_DUCK;
-		m_bDuckToggled = false;
+
+		if ( GetToggledDuckState() && !bToggleDuck )
+		{
+			m_bDuckToggled = false;
+		}
 	}
 	
 	PlayerMove()->RunCommand(this, ucmd, moveHelper);
@@ -4832,8 +4832,14 @@ CBaseEntity *CBasePlayer::EntSelectSpawnPoint()
 
 		do 
 		{
-			if ( pSpot && g_pGameRules->IsSpawnPointValid( pSpot, this, false ) && pSpot->GetLocalOrigin() != vec3_origin )
-				goto ReturnSpot;
+			if ( pSpot && g_pGameRules->IsSpawnPointValid( pSpot, this, false ) )
+			{
+				if ( pSpot->GetLocalOrigin() != vec3_origin )
+					goto ReturnSpot;
+
+				pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
+				continue;
+			}
 
 			pSpot = gEntList.FindEntityByClassname( pSpot, "info_player_deathmatch" );
 		} while ( pSpot != pFirstSpot );
@@ -4844,8 +4850,8 @@ CBaseEntity *CBasePlayer::EntSelectSpawnPoint()
 		{
 			if ( GetTeamNumber() != TEAM_SPECTATOR )
 			{
-				Vector vecMins = GetCollideable()->OBBMins() * 1.25f + pSpot->GetAbsOrigin();
-				Vector vecMaxs = GetCollideable()->OBBMaxs() * 1.25f + pSpot->GetAbsOrigin();
+				Vector vecMins = pSpot->GetAbsOrigin() + GetCollideable()->OBBMins() * 1.25f;
+				Vector vecMaxs = pSpot->GetAbsOrigin() + GetCollideable()->OBBMaxs() * 1.25f;
 
 				CBaseEntity *pList[32];
 				CFlaggedEntitiesEnum boxEnum( pList, ARRAYSIZE( pList ), FL_CLIENT | FL_FAKECLIENT );
@@ -6169,6 +6175,29 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 		}
 		break;
 
+	case 207:
+		{
+			trace_t tr;
+
+			edict_t		*pWorld = engine->PEntityOfEntIndex( 0 );
+
+			Vector start = EyePosition();
+			Vector forward;
+			EyeVectors( &forward );
+			Vector end = start + forward * 1024;
+			UTIL_TraceLine( start, end, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
+			if ( tr.m_pEnt )
+				pWorld = tr.m_pEnt->edict();
+
+			const char *pTextureName = tr.surface.name;
+
+			if ( pTextureName )
+				Msg( "Texture: %s\n", pTextureName );
+
+			cl_screenshotname.SetValue( V_GetFileName( pTextureName ) );
+		}
+		break;
+
 	//
 	// Sets the debug NPC to be the NPC under the crosshair.
 	//
@@ -6207,7 +6236,7 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 			Vector forward;
 			EyeVectors( &forward );
 			UTIL_TraceLine ( EyePosition(), 
-				EyePosition() + forward * 128, 
+				forward * 128 + EyePosition(), 
 				MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, & tr);
 
 			if ( tr.fraction != 1.0 )
@@ -6224,29 +6253,6 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 			UTIL_Remove( pEntity );
 //			if ( pEntity->m_takedamage )
 //				pEntity->SetThink(SUB_Remove);
-		}
-		break;
-
-	case 207:
-		{
-			trace_t tr;
-
-			edict_t		*pWorld = engine->PEntityOfEntIndex( 0 );
-
-			Vector start = EyePosition();
-			Vector forward;
-			EyeVectors( &forward );
-			Vector end = start + forward * 1024;
-			UTIL_TraceLine( start, end, MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, &tr );
-			if ( tr.m_pEnt )
-				pWorld = tr.m_pEnt->edict();
-
-			const char *pTextureName = tr.surface.name;
-
-			if ( pTextureName )
-				Msg( "Texture: %s\n", pTextureName );
-
-			cl_screenshotname.SetValue( V_GetFileName( pTextureName ) );
 		}
 		break;
 #line 6237

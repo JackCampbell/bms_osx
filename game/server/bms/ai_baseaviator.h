@@ -173,15 +173,15 @@ inline void CAI_BaseAviator<BASE_NPC>::ComputeIdealPosition( Vector &vecIdeal )
 		AI_ProgressFlyPathParams_t params( ( this->GetFlags() & FL_SWIM ) ? MASK_NPCSOLID : ( MASK_NPCSOLID | CONTENTS_WATER ), flTolerance );
 		params.SetCurrent( GetCurrentTarget(), false );
 
-		AI_NavPathProgress_t progress = this->GetNavigator()->ProgressFlyPath( params );
-		if ( progress == AINPP_NO_CHANGE || progress == AINPP_ADVANCED )
+		int result = this->GetNavigator()->ProgressFlyPath( params );
+		if ( result == AINPP_NO_CHANGE || result == AINPP_ADVANCED )
 		{
 			vecIdeal = this->GetNavigator()->GetCurWaypointPos();
 			if ( this->GetNavigator()->GetGoalType() != GOALTYPE_LOCATION && this->GetNavigator()->GetGoalType() != GOALTYPE_LOCATION_NEAREST_NODE )
 				ValidateGoalPosition( vecIdeal );
 			return;
 		}
-		else if ( progress == AINPP_COMPLETE )
+		else if ( result == AINPP_COMPLETE )
 		{
 			this->TaskMovementComplete();
 			return;
@@ -358,22 +358,21 @@ void CAI_BaseAviator<BASE_NPC>::ComputeAngularVelocity( const float &flInterval 
 	GetAngleLimits( flPitch, flYaw, flRoll );
 
 	Vector vecJerk;
-
 	float flDelta = AngleDiff( flPitch, AngleNormalize( this->GetLocalAngles().x ) );
 	float flTime = flInterval + 0.5f;
-	float flAccel = 2.0f * ( flDelta - flTime * this->GetLocalAngularVelocity().x ) / ( flTime * flTime );
+	float flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().x );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().x, GetMaxAngularAccel().x );
 	vecJerk.x = clamp( ( flAccel - m_vecUnknown18.x ) / flInterval, -1000.0f, 1000.0f );
 
 	flDelta = AngleDiff( flYaw, AngleNormalize( this->GetLocalAngles().y ) );
 	flTime = flInterval + 0.5f;
-	flAccel = 2.0f * ( flDelta - flTime * this->GetLocalAngularVelocity().y ) / ( flTime * flTime );
+	flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().y );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().y, GetMaxAngularAccel().y );
 	vecJerk.y = clamp( ( flAccel - m_vecUnknown18.y ) / flInterval, -1000.0f, 1000.0f );
 
 	flDelta = AngleDiff( flRoll, AngleNormalize( this->GetLocalAngles().z ) );
 	flTime = flInterval + 0.5f;
-	flAccel = 2.0f * ( flDelta - flTime * this->GetLocalAngularVelocity().z ) / ( flTime * flTime );
+	flAccel = ( 2.0f / ( flTime * flTime ) ) * ( flDelta - flTime * this->GetLocalAngularVelocity().z );
 	flAccel = clamp( flAccel, -GetMaxAngularAccel().z, GetMaxAngularAccel().z );
 	vecJerk.z = clamp( ( flAccel - m_vecUnknown18.z ) / flInterval, -1000.0f, 1000.0f );
 

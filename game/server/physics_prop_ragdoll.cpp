@@ -245,6 +245,10 @@ void CRagdollProp::OnRestore()
 	Vector vecPosition;
 	pRootObject->GetPosition( &vecPosition, NULL );
 
+#ifdef _MSC_VER
+	extern Vector ClampEntityPosition( const Vector &vecPosition );
+	Vector vecReasonable = ClampEntityPosition( vecPosition );
+#else
 	Vector vecReasonable = vecPosition;
 	for ( int i = 0; i < 3; ++i )
 	{
@@ -253,6 +257,7 @@ void CRagdollProp::OnRestore()
 		else
 			vecReasonable[i] = Max( Min( vecReasonable[i], MAX_COORD_FLOAT - 0.0625f ), -( MAX_COORD_FLOAT - 0.0625f ) );
 	}
+#endif
 
 	if ( vecPosition != vecReasonable )
 	{
@@ -1054,7 +1059,7 @@ void CRagdollProp::VPhysicsUpdate( IPhysicsObject *pPhysics )
 				RagdollSolveSeparation( m_ragdoll, this );
 
 				int nAttempts = GetRagdollSeparationConsecutiveAttemptCount();
-				if ( nAttempts > 15 && ( nAttempts & 3 ) == 0 )
+				if ( nAttempts >= 16 && ( nAttempts % 4 ) == 0 )
 				{
 					Vector vecStart = GetAbsOrigin();
 					Vector vecDir( RandomFloat( -1, 1 ), RandomFloat( -1, 1 ), RandomFloat( 2, 4 ) );
@@ -1333,28 +1338,7 @@ static void SyncAnimatingWithPhysics( CBaseAnimating *pAnimating )
 	
 CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char *pModelName, const Vector &position, const QAngle &angles, int collisionGroup, const Vector &vecForce )
 {
-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
-
-	bool bValid = vecForce.IsValid();
-	Vector vecClampedForce;
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
-	{
-		vecClampedForce = vec3_origin;
-	}
-	else
-	{
-		float flLength = vecForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecClampedForce = vec3_origin;
-		}
-		else
-		{
-			vecClampedForce = vecForce;
-			VectorNormalize( vecClampedForce );
-			vecClampedForce *= MIN( flLength, flMaxForce );
-		}
-	}
+	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
 
 #line 1276
 	CRagdollProp *pRagdoll = (CRagdollProp *)CBaseEntity::CreateNoSpawn( "prop_ragdoll", position, angles, pOwner );
@@ -1381,32 +1365,8 @@ CBaseAnimating *CreateServerRagdollSubmodel( CBaseAnimating *pOwner, const char 
 
 CBaseEntity *CreateServerRagdoll( CBaseAnimating *pAnimating, int forceBone, const CTakeDamageInfo &info, int collisionGroup, bool bUseLRURetirement )
 {
-	const Vector &vecForce = info.GetDamageForce();
-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
-
-	bool bValid = vecForce.IsValid();
-	Vector vecClampedForce;
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
-	{
-		vecClampedForce = vec3_origin;
-	}
-	else
-	{
-		float flLength = vecForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecClampedForce = vec3_origin;
-		}
-		else
-		{
-			vecClampedForce = vecForce;
-			VectorNormalize( vecClampedForce );
-			vecClampedForce *= MIN( flLength, flMaxForce );
-		}
-	}
-
 	CTakeDamageInfo newinfo = info;
-	newinfo.SetDamageForce( vecClampedForce );
+	newinfo.SetDamageForce( ClampVectorLength( newinfo.GetDamageForce(), RandomFloat( 1024.0f, 2048.0f ) ) );
 
 	if ( newinfo.GetDamageType() & DMG_CRUSH )
 #line 1298
@@ -1677,28 +1637,7 @@ void CRagdollPropAttached::InitRagdollAttached(
 
 CRagdollProp *CreateServerRagdollAttached( CBaseAnimating *pAnimating, const Vector &vecForce, int forceBone, int collisionGroup, IPhysicsObject *pAttached, CBaseAnimating *pParentEntity, int boneAttach, const Vector &originAttached, int parentBoneAttach, const Vector &boneOrigin )
 {
-	float flMaxForce = RandomFloat( 1024.0f, 2048.0f );
-
-	bool bValid = vecForce.IsValid();
-	Vector vecClampedForce;
-	if ( ( vecForce.x == FLT_MAX && vecForce.y == FLT_MAX && vecForce.z == FLT_MAX ) || !bValid )
-	{
-		vecClampedForce = vec3_origin;
-	}
-	else
-	{
-		float flLength = vecForce.Length();
-		if ( flLength <= 0.0f )
-		{
-			vecClampedForce = vec3_origin;
-		}
-		else
-		{
-			vecClampedForce = vecForce;
-			VectorNormalize( vecClampedForce );
-			vecClampedForce *= MIN( flLength, flMaxForce );
-		}
-	}
+	Vector vecClampedForce = ClampVectorLength( vecForce, RandomFloat( 1024.0f, 2048.0f ) );
 
 #line 1574
 	// Return immediately if the model doesn't have a vcollide

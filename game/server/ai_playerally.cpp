@@ -547,11 +547,10 @@ void CAI_PlayerAlly::PrescheduleThink( void )
 	if ( (GetState() == NPC_STATE_IDLE || GetState() == NPC_STATE_ALERT || ( GetState() == NPC_STATE_SCRIPT && m_bCanSpeakWhileScripting ) ) 
 		 && !HasCondition(COND_RECEIVED_ORDERS) && ( !IsInAScript() || m_bCanSpeakWhileScripting ) && !GetExpresser()->IsSpeaking() )
 	{
-		if ( ( !m_hSpeechFilter || !m_hSpeechFilter->NeverSayHello() ) && !GetExpresser()->SpokeConcept( TLK_HELLO ) )
+		if ( ( !GetSpeechFilter() || !GetSpeechFilter()->NeverSayHello() ) && !GetExpresser()->SpokeConcept( TLK_HELLO ) )
 		{
 			AISpeechSelection_t selection;
-			CBaseEntity *pTarget = FindSpeechTarget( AIST_PLAYERS );
-			if ( SelectSpeechResponse( TLK_HELLO, NULL, pTarget, &selection ) )
+			if ( SelectSpeechResponse( TLK_HELLO, NULL, FindSpeechTarget( AIST_PLAYERS ), &selection ) )
 			{
 				SetSpeechTarget( selection.hSpeechTarget );
 				SpeakDispatchResponse( selection.concept.c_str(), selection.Response );

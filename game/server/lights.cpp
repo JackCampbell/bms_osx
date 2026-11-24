@@ -249,18 +249,16 @@ LINK_ENTITY_TO_CLASS( light_environment, CEnvLight );
 
 bool CEnvLight::KeyValue( const char *szKeyName, const char *szValue )
 {
-	bool bResult;
+	bool bResult = true;
 	if (FStrEq(szKeyName, "_light"))
 	{
 		int nColor[4] = { 0, 0, 0, 0 };
 		V_StringToIntArray( nColor, 4, szValue );
 		CCascadeLight::SetLightColor( nColor[0], nColor[1], nColor[2], nColor[3] );
 		CNewLightDir::SetEnvLightCol( nColor[0], nColor[1], nColor[2], nColor[3] );
-		bResult = true;
 	}
 	else if (FStrEq(szKeyName, "_ambient"))
 	{
-		bResult = true;
 #line 252
 	}
 	else

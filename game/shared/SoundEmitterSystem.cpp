@@ -32,6 +32,7 @@
 #include <vgui_controls/Controls.h>
 #include <vgui/IVGui.h>
 #include "hud_closecaption.h"
+#include "steam/isteamugc.h"
 #define CRecipientFilter C_RecipientFilter
 #endif
 
@@ -131,13 +132,11 @@ void Hack_FixEscapeChars( char *str )
 	Q_strncpy( str, osave, len );
 }
 
-#ifndef CLIENT_DLL
 class IWorkshop
 {
 public:
 	virtual void GetSubscribedAddons( CUtlVector< SteamUGCDetails_t > &addons ) = 0;
 };
-#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: 
@@ -147,8 +146,8 @@ class CSoundEmitterSystem : public CBaseGameSystem
 public:
 	virtual char const *Name() { return "CSoundEmitterSystem"; }
 
-#if !defined( CLIENT_DLL )
 	bool			m_bUnused;
+#if !defined( CLIENT_DLL )
 #line 142
 	bool			m_bLogPrecache;
 	FileHandle_t	m_hPrecacheLogFile;
@@ -222,7 +221,8 @@ public:
 		m_PrecachedScriptSounds.RemoveAll();
 	}
 #else
-	CSoundEmitterSystem( char const *name )
+	CSoundEmitterSystem( char const *name ) :
+		m_bUnused( false )
 	{
 	}
 
@@ -272,7 +272,6 @@ public:
 	// Precache all wave files referenced in wave or rndwave keys
 	virtual void LevelInitPreEntity()
 	{
-#if !defined( CLIENT_DLL )
 		bool bHasWorkshopAddons = false;
 		if ( engine )
 		{
@@ -281,8 +280,9 @@ public:
 			if ( pWorkshop )
 			{
 				pWorkshop->GetSubscribedAddons( addons );
+				if ( addons.Count() > 0 )
+					bHasWorkshopAddons = true;
 			}
-			bHasWorkshopAddons = addons.Count() > 0;
 		}
 
 		if ( m_bUnused != bHasWorkshopAddons )
@@ -290,7 +290,6 @@ public:
 			m_bUnused = bHasWorkshopAddons;
 			Flush();
 		}
-#endif
 
 		char mapname[ 256 ];
 #if !defined( CLIENT_DLL )
@@ -1559,6 +1558,44 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 	C_BaseEntity::SetAllowPrecache( true );
 
 	KeyValues *pKV = new KeyValues( "KillStreakPackKeyValue" );
+#ifdef _MSC_VER
+	if ( pKV )
+	{
+		if ( !pKV->LoadFromFile( filesystem, pszFile ) )
+		{
+			Msg( "Killstreak Pack not found or error loading it!\n" );
+			if ( strcmp( pszFile, bm_killstreaks_voice_pack_file.GetDefault() ) )
+			{
+				Msg( "Loading Default Killstreak pack instead!\n" );
+				LoadVoicePack( bm_killstreaks_voice_pack_file.GetDefault() );
+			}
+			pKV->deleteThis();
+			C_BaseEntity::SetAllowPrecache( false );
+			return false;
+		}
+
+		KeyValues *pSound = pKV;
+		sscanf( pKV->GetName(), "%63[^.]", m_szVoicePack );
+		DevMsg( "Loading Killstreak Pack: %s\n", m_szVoicePack );
+
+		do
+		{
+			const char *pszSound = pSound->GetName();
+			DevMsg( "Precaching soundname %s\n", pszSound );
+			g_SoundEmitterSystem.PrecacheScriptSound( pszSound );
+			int nId = SoundnameToId( pszSound, true );
+			const char *pSoundName = UTIL_TranslateSoundName( pszSound, NULL );
+			while ( IsSoundChar( *pSoundName ) )
+				pSoundName++;
+			m_flSoundDurations[ nId ] = enginesound->GetSoundDuration( pSoundName );
+			pSound = pSound->GetNextKey();
+		} while ( pSound );
+	}
+
+	pKV->deleteThis();
+	C_BaseEntity::SetAllowPrecache( false );
+	return true;
+#else
 	bool bLoaded = true;
 	if ( pKV )
 	{
@@ -1591,8 +1628,28 @@ bool CBlackMesaKillStreaks::LoadVoicePack( const char *pszFile )
 	pKV->deleteThis();
 	C_BaseEntity::SetAllowPrecache( false );
 	return bLoaded;
+#endif
 }
 
+#ifdef _MSC_VER
+__declspec(noinline) const char *__stdcall GetTeamVoicePackName( int iTeam )
+{
+	switch ( iTeam )
+	{
+	case FIRST_GAME_TEAM:
+		return bm_marine_announcer.GetString();
+	case FIRST_GAME_TEAM + 1:
+		return bm_scientist_announcer.GetString();
+	default:
+		return bm_killstreaks_voice_pack_file.GetString();
+	}
+}
+
+bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
+{
+	return LoadVoicePack( GetTeamVoicePackName( iTeam ) );
+}
+#else
 bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
 {
 	switch ( iTeam )
@@ -1605,6 +1662,7 @@ bool CBlackMesaKillStreaks::LoadTeamVoicePack( int iTeam )
 		return LoadVoicePack( bm_killstreaks_voice_pack_file.GetString() );
 	}
 }
+#endif
 #line 1493
 #endif
 #if !defined( CLIENT_DLL )

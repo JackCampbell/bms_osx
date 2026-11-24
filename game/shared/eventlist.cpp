@@ -154,7 +154,11 @@ Animevent EventList_RegisterPrivateEvent( const char *pszEventName )
 		}
 	}
 
+#ifdef CLIENT_DLL
+	pList = EventList_AddEventEntry( pszEventName, g_HighestEvent+1, true, AE_TYPE_CLIENT );
+#else
 	pList = EventList_AddEventEntry( pszEventName, g_HighestEvent+1, true, AE_TYPE_SERVER );
+#endif
 	return (Animevent)pList->eventIndex;
 }
 
