@@ -53,18 +53,10 @@ protected:
 	virtual void	Paint();
 
 private:
-	void UpdateTeamColor()
-	{
-		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-		Color clr;
-		if ( pPlayer )
-		{
-			pPlayer->GetTeamColor( clr );
-			m_cCrosshairColor[0] = clr[0];
-			m_cCrosshairColor[1] = clr[1];
-			m_cCrosshairColor[2] = clr[2];
-		}
-	}
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void UpdateTeamColor();
 
 	CPanelAnimationVar( Color, m_cCrosshairColor, "CrosshairColor", "Orange" );
 	bool			ShouldDrawForPlayer();
@@ -72,6 +64,17 @@ private:
 };
 
 DECLARE_HUDELEMENT( CHudCrosshair );
+
+void CHudCrosshair::UpdateTeamColor()
+{
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+	Color clr;
+	if ( pPlayer )
+	{
+		pPlayer->GetTeamColor( clr );
+		m_cCrosshairColor.SetColor( clr.r(), clr.g(), clr.b(), m_cCrosshairColor.a() );
+	}
+}
 
 void CHudCrosshair::Reset()
 {
@@ -112,9 +115,28 @@ bool CHudCrosshair::ShouldDraw( void )
 		!hud_crosshair_enable.GetInt() )
 		return false;
 
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer || !pPlayer->IsAlive() )
+		return false;
+
+	C_BaseCombatWeapon *pWeapon = pPlayer->GetActiveWeapon();
+	if ( pWeapon && !pWeapon->ShouldDrawCrosshair() )
+		return false;
+
+	if ( !pPlayer->IsInViewModelVGuiInputMode() && pPlayer->IsInVGuiInputMode() )
+		return false;
+
+	if ( !cl_observercrosshair.GetBool() && pPlayer->GetObserverMode() == OBS_MODE_ROAMING )
+		return false;
+
+	return CHudElement::ShouldDraw();
+#else
 	return ShouldDrawForPlayer();
+#endif
 }
 
+#ifndef _MSC_VER
 inline bool CHudCrosshair::ShouldDrawForPlayer()
 {
 	C_BasePlayer* pPlayer = C_BasePlayer::GetLocalPlayer();
@@ -133,6 +155,7 @@ inline bool CHudCrosshair::ShouldDrawForPlayer()
 
 	return CHudElement::ShouldDraw();
 }
+#endif
 
 void CHudCrosshair::OnThink()
 {

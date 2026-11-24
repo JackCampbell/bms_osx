@@ -126,9 +126,8 @@ bool CMortarControlScreen::Init( KeyValues* pKeyValues, VGuiScreenInitData_t* pI
 	m_pFireButton->AddActionSignalTarget( this );
 	vgui::ivgui()->AddTickSignal( GetVPanel() );
 
-	bool bResult = BaseClass::Init( pKeyValues, pInitData );
-	if ( !bResult )
-		return bResult;
+	if ( !BaseClass::Init( pKeyValues, pInitData ) )
+		return false;
 
 	if ( m_nGridTextureID == -1 )
 	{
@@ -150,7 +149,7 @@ bool CMortarControlScreen::Init( KeyValues* pKeyValues, VGuiScreenInitData_t* pI
 		m_nBorderTextureID = vgui::surface()->CreateNewTextureID();
 		vgui::surface()->DrawSetTextureFile( m_nBorderTextureID, "vgui/screens/mortar/border", true, false );
 	}
-	return bResult;
+	return true;
 }
 
 void CMortarControlScreen::OnCursorMoved( int x, int y )

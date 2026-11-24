@@ -30,6 +30,25 @@ public:
 
 	static bool IsValidID( int nType, int nID )
 	{
+#ifdef _MSC_VER
+		if ( nType == HUDIMAGE_WEAPON )
+		{
+			if ( nID == WEAPON_HEADCRAB )
+				return false;
+			return nID >= 0 && nID <= WEAPON_MAX - 1;
+		}
+		else if ( nType == HUDIMAGE_AMMO )
+		{
+			return nID >= 1 && nID <= 12;
+		}
+		else if ( nType == HUDIMAGE_ITEM )
+		{
+			if ( nID == 26 || nID == 28 )
+				return false;
+			return nID >= 0 && nID <= ITEM_MAX - 1;
+		}
+		return false;
+#else
 		if ( nType == HUDIMAGE_WEAPON )
 		{
 			if ( nID == WEAPON_HEADCRAB )
@@ -55,9 +74,12 @@ public:
 			return false;
 		}
 		return true;
+#endif
 	}
 
+	const char *GetImageName( int nType, int nID );
 	void CacheImage( int nType, int nID );
+	void Reload();
 
 	int GetTextureID( int nType, int nID )
 	{
@@ -103,14 +125,17 @@ CCommonHudImageCache g_HudImageCache;
 
 CON_COMMAND_F( cl_reload_imagecache, "", FCVAR_CHEAT )
 {
+	g_HudImageCache.Reload();
+}
+
+void CCommonHudImageCache::Reload()
+{
 	for ( int i = 0; i < HUDIMAGE_TYPE_COUNT; i++ )
 	{
 		int nCount = s_nHudImageCount[i];
-		int j = 0;
-		while ( j < nCount )
+		for ( int j = 0; j < nCount; j++ )
 		{
-			g_HudImageCache.CacheImage( i, j );
-			j++;
+			CacheImage( i, j );
 		}
 	}
 }
@@ -156,27 +181,32 @@ CCommonHudImageCache::CCommonHudImageCache() : CAutoGameSystem( "HudImageCache" 
 	}
 }
 
+const char *CCommonHudImageCache::GetImageName( int nType, int nID )
+{
+	if ( nType == HUDIMAGE_WEAPON )
+	{
+		if ( nID == WEAPON_HEADCRAB || nID < 0 || nID > WEAPON_MAX - 1 )
+			return NULL;
+		return WeaponIDToClassname( nID );
+	}
+	else if ( nType == HUDIMAGE_AMMO )
+	{
+		if ( nID < 1 || nID > 12 )
+			return NULL;
+		return AmmoIDToAmmoName( nID );
+	}
+	else if ( nType == HUDIMAGE_ITEM )
+	{
+		if ( nID == 26 || nID == 28 || nID < 0 || nID > ITEM_MAX - 1 )
+			return NULL;
+		return ItemIDToClassname( nID );
+	}
+	return NULL;
+}
+
 void CCommonHudImageCache::CacheImage( int nType, int nID )
 {
-	if ( !IsValidID( nType, nID ) )
-		return;
-
-	const char *pszName = NULL;
-	switch ( nType )
-	{
-	case HUDIMAGE_WEAPON:
-		pszName = WeaponIDToClassname( nID );
-		break;
-	case HUDIMAGE_AMMO:
-		pszName = AmmoIDToAmmoName( nID );
-		break;
-	case HUDIMAGE_ITEM:
-		pszName = ItemIDToClassname( nID );
-		break;
-	default:
-		return;
-	}
-
+	const char *pszName = GetImageName( nType, nID );
 	if ( !pszName || !pszName[0] )
 		return;
 

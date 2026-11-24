@@ -9,6 +9,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
+#include "bms/clientmode_bmsnormal.h"
 #include "clientmode_shared.h"
 #include "vgui_controls/Controls.h"
 #include "vgui_controls/EditablePanel.h"
@@ -29,7 +30,7 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return *( (bool *)GetClientModeNormal() + 0x824 );
+	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
 }
 
 class CHudHealth : public CHudElement, public vgui::EditablePanel
@@ -37,7 +38,7 @@ class CHudHealth : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CHudHealth, vgui::EditablePanel );
 public:
 	CHudHealth( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudHealth" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT | HIDEHUD_BOOTUP_HEALTH );
 		m_iHealth = 0;
@@ -47,6 +48,10 @@ public:
 	}
 
 	virtual void Reset();
+#ifndef _MSC_VER
+	inline
+#endif
+	void BootUp();
 
 	static void MsgFunc_StartTouchPool( bf_read &msg )
 	{
@@ -58,7 +63,7 @@ public:
 	{
 		CHudHealth *pHealth = (CHudHealth *)gHUD.FindElement( "CHudHealth" );
 		pHealth->Reset();
-		pHealth->UpdateHealth( pHealth->m_iHealth );
+		pHealth->UpdateHealth( pHealth->m_iHealth, true );
 	}
 
 protected:
@@ -66,23 +71,7 @@ protected:
 	{
 		BaseClass::ApplySchemeSettings( pScheme );
 
-		int nHealth = MAX( m_iHealth, 0 );
-		vgui::AnimationController *pController = vgui::GetAnimationController();
-		pController->CancelAnimation( this, "TextFGColor" );
-		pController->CancelAnimation( this, "TextBGColor" );
-		if ( nHealth < m_nWarnIfLessThan )
-		{
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.1f, 1.2f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
-		}
-		else
-		{
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalBrightTextFGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextFGColor", m_cNormalTextFGColor, 0.3f, 0.75f, AnimationController::INTERPOLATOR_LINEAR );
-			pController->QueueAnimationCommand( this, "TextBGColor", m_cNormalTextBGColor, 0.0f, 0.25f, AnimationController::INTERPOLATOR_LINEAR );
-		}
-		m_iHealth = nHealth;
+		UpdateHealth( m_iHealth, true );
 
 		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
 			UpdateTeamColors();
@@ -97,25 +86,30 @@ protected:
 		else
 			nHealth = pPlayer->GetHealth();
 
-		if ( MAX( nHealth, 0 ) != m_iHealth )
-			UpdateHealth( nHealth );
+		UpdateHealth( nHealth, false );
 	}
 
 	virtual void Paint()
 	{
 		int x = 0;
-		if ( m_nDotTextureID >= 0 )
+		if ( m_nDotTextureID > -1 )
 		{
 			surface()->DrawSetTexture( m_nDotTextureID );
 			surface()->DrawSetColor( m_cTextBGColor );
-			surface()->DrawTexturedRect( 0, 0, m_iDotSize, m_iDotSize );
+			surface()->DrawTexturedRect( x, x, m_iDotSize, m_iDotSize );
 			surface()->DrawSetColor( m_cTextFGColor );
-			surface()->DrawTexturedRect( 0, 0, m_iDotSize, m_iDotSize );
+			surface()->DrawTexturedRect( x, x, m_iDotSize, m_iDotSize );
 			x = m_iDotSize + m_iXGap;
 		}
 
+#ifdef _MSC_VER
+		int nLog = (int)( log10( (double)m_iHealth ) + 1 );
+		int nDigits = MAX( nLog, 1 );
+		nDigits = MAX( m_nDigits, nDigits );
+#else
 		int nMinDigits = m_nDigits > 0 ? m_nDigits : 1;
 		int nDigits = MAX( (int)( log10( (double)m_iHealth ) + 1 ), nMinDigits );
+#endif
 		int nCharWide = surface()->GetCharacterWidth( m_hFont, '0' );
 		int nTotalWide = nDigits * nCharWide;
 		surface()->DrawSetTextFont( m_hFont );
@@ -124,8 +118,8 @@ protected:
 		{
 			surface()->DrawSetTextColor( m_cTextBGColor );
 			int nFontTall = surface()->GetFontTall( m_hFont );
-			int y = ( GetTall() - nFontTall ) / 2;
 			int xDigit = x;
+			int y = ( GetTall() - nFontTall ) / 2;
 			for ( int i = 0; i < nDigits; i++ )
 			{
 				surface()->DrawSetTextPos( xDigit, y );
@@ -136,7 +130,11 @@ protected:
 
 		wchar_t wszValue[16];
 		_snwprintf( wszValue, ARRAYSIZE( wszValue ), L"%d", m_iHealth );
+#ifdef _MSC_VER
+		int nTall, nWide;
+#else
 		int nWide, nTall;
+#endif
 		surface()->GetTextSize( m_hFont, wszValue, nWide, nTall );
 		int xText = nTotalWide - nWide + x;
 		int yText = ( GetTall() - nTall ) / 2;
@@ -144,8 +142,12 @@ protected:
 		surface()->DrawSetTextPos( xText, yText );
 		surface()->DrawUnicodeString( wszValue );
 
+#ifdef _MSC_VER
+		int xCross = x + nTotalWide + m_iXGap;
+#else
 		int xCross = m_iXGap + nTotalWide + x;
-		if ( m_nCrossTextureID >= 0 )
+#endif
+		if ( m_nCrossTextureID > -1 )
 		{
 			int y = ( GetTall() - m_iCrossSize ) / 2;
 			surface()->DrawSetTexture( m_nCrossTextureID );
@@ -174,9 +176,17 @@ private:
 		m_cNormalTextBGColor.SetColor( clr.r(), clr.g(), clr.b(), m_cNormalTextBGColor.a() );
 	}
 
-	void UpdateHealth( int nHealth )
+	void UpdateHealth( int nHealth, bool bForce = false )
 	{
+#ifdef _MSC_VER
+		if ( nHealth < 0 )
+			nHealth = 0;
+#else
 		nHealth = MAX( nHealth, 0 );
+#endif
+
+		if ( nHealth == m_iHealth && !bForce )
+			return;
 
 		vgui::AnimationController *pController = vgui::GetAnimationController();
 		pController->CancelAnimation( this, "TextFGColor" );
@@ -229,14 +239,39 @@ void CHudHealth::Reset()
 	else if ( gHUD.m_pHudLayout && gHUD.m_pHudLayout->FindKey( "CHudHealth" ) )
 		ApplySettings( gHUD.m_pHudLayout->FindKey( "CHudHealth" ) );
 
-	if ( g_pGameRules )
-	{
-		if ( g_pGameRules->IsMultiplayer() )
-			return;
-	}
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
+		return;
 
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	UpdateHealth( pPlayer ? pPlayer->GetHealth() : m_iHealth );
+	if ( pPlayer )
+		UpdateHealth( pPlayer->GetHealth(), true );
+	else
+		UpdateHealth( m_iHealth, true );
+}
+
+void CHudHealth::BootUp()
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer )
+		return;
+
+	vgui::AnimationController *pController = vgui::GetAnimationController();
+
+	Color clrNone( 0, 0, 0, 0 );
+	m_bBootupSequence = 1.0f;
+	int nDigits = m_nDigits;
+	m_nDigits = 0;
+	m_nBootHealth = 0;
+	UpdateHealth( 0, true );
+
+	pController->QueueAnimationCommand( this, "bootupsequence", 0.0f, 0.0f, 5.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnBrightTextFGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "TextFGColor", m_cWarnTextFGColor, 0.6f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "TextBGColor", m_cWarnTextBGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->RunAnimationCommand( this, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->RunAnimationCommand( this, "bootuphealth", pPlayer->GetHealth(), 2.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
+	pController->QueueAnimationCommand( this, "TextFGColor", clrNone, 3.5f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+	pController->QueueAnimationCommand( this, "TextBGColor", clrNone, 3.5f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
 }
 
 void HudHealthBootUp()
@@ -246,27 +281,7 @@ void HudHealthBootUp()
 		return;
 
 	hidehud.SetValue( hidehud.GetInt() & ~HIDEHUD_BOOTUP_HEALTH );
-
-	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer )
-		return;
-
-	vgui::AnimationController *pController = vgui::GetAnimationController();
-
-	pHealth->m_bBootupSequence = 1.0f;
-	pHealth->m_nBootHealth = 0;
-	int nDigits = pHealth->m_nDigits;
-	pHealth->m_nDigits = 0;
-	pHealth->UpdateHealth( 0 );
-
-	pController->QueueAnimationCommand( pHealth, "bootupsequence", 0.0f, 0.0f, 5.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->QueueAnimationCommand( pHealth, "TextFGColor", pHealth->m_cWarnBrightTextFGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->QueueAnimationCommand( pHealth, "TextFGColor", pHealth->m_cWarnTextFGColor, 0.6f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->QueueAnimationCommand( pHealth, "TextBGColor", pHealth->m_cWarnTextBGColor, 0.0f, 0.5f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pHealth, "digits", nDigits, 1.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->RunAnimationCommand( pHealth, "bootuphealth", pPlayer->GetHealth(), 2.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
-	pController->QueueAnimationCommand( pHealth, "TextFGColor", Color( 0, 0, 0, 0 ), 3.5f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
-	pController->QueueAnimationCommand( pHealth, "TextBGColor", Color( 0, 0, 0, 0 ), 3.5f, 1.0f, AnimationController::INTERPOLATOR_BOUNCE );
+	pHealth->BootUp();
 }
 
 void __MsgFunc_CHudHealth_StartTouchPool( bf_read &msg )

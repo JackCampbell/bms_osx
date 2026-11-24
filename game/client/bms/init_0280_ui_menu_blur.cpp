@@ -112,7 +112,9 @@ ConVar ui_menu_blur( "ui_menu_blur", "1", FCVAR_ARCHIVE, "Blur the game behind t
 
 static inline int NextPowerOfTwo( int n )
 {
-	n = Max( n, 0 ) - 1;
+	if ( n < 0 )
+		n = 0;
+	n--;
 	n |= n >> 1;
 	n |= n >> 2;
 	n |= n >> 4;
@@ -168,9 +170,7 @@ void ProxyUIRootPanel::Update( float flFrameTime )
 	if ( m_bBackgroundBlur && ui_menu_blur.GetBool() && pEngine->IsInGame() && !pEngine->IsDrawingLoadingImage() && !pEngine->IsLevelMainMenuBackground() )
 	{
 		float flBlur = m_flBackgroundBlur + flFrameTime / 0.15f;
-		if ( flBlur >= 1.0f )
-			flBlur = 1.0f;
-		m_flBackgroundBlur = flBlur;
+		m_flBackgroundBlur = MIN( 1.0f, flBlur );
 	}
 	else
 	{
@@ -192,7 +192,7 @@ void ProxyUIRootPanel::UpdateTexture()
 {
 	vgui::ISurface *pSurface = BMSGameUI()->GetSurface();
 
-	int nWide, nTall, nTextureWide, nTextureTall;
+	int nWide, nTextureWide, nTall, nTextureTall;
 	GetScreenSizes( &nWide, &nTall, &nTextureWide, &nTextureTall );
 	if ( m_nTextureWide == nWide && m_nTextureTall == nTall )
 		return;
@@ -208,8 +208,7 @@ void ProxyUIRootPanel::UpdateTexture()
 	unsigned char *pData = new unsigned char[nSize];
 	memset( pData, 0, nSize );
 	pSurface->DrawSetTextureRGBAEx( m_nTextureID, pData, nTextureWide, nTextureTall, IMAGE_FORMAT_RGBA8888 );
-	if ( pData )
-		delete[] pData;
+	delete[] pData;
 
 	m_nTextureWide = nWide;
 	m_nTextureTall = nTall;

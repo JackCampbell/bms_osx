@@ -26,10 +26,17 @@ ConVar cl_tram_units( "cl_tram_units", "1", FCVAR_ARCHIVE, "1=KM/H : 2=MI/H", tr
 class C_BMS_FuncTrackTrain : public C_BaseEntity
 {
 public:
+#ifdef _MSC_VER
+	int		m_pad[4];
+	float	m_flSpeed;			// 0x6b0
+	float	m_maxSpeed;			// 0x6b4
+	float	m_flDesiredSpeed;	// 0x6b8
+#else
 	int		m_pad[3];
 	float	m_flSpeed;			// 0x698
 	float	m_maxSpeed;			// 0x69c
 	float	m_flDesiredSpeed;	// 0x6a0
+#endif
 };
 
 class C_TramScreen : public C_VGuiScreen
@@ -123,6 +130,10 @@ public:
 	virtual void OnCommand( const char *command );
 	virtual void ApplySchemeSettings( vgui::IScheme *pScheme );
 	virtual void PostChildPaint();
+#ifndef _MSC_VER
+	inline
+#endif
+	void UpdateLevel();
 	virtual vgui::Panel *CreateControlByName( const char *controlName );
 	virtual void OnCursorMoved( int x, int y )
 	{
@@ -131,8 +142,8 @@ public:
 	}
 
 private:
-	void OnLevelCommand( const char *command );
-	void UpdateButtons()
+	void OnLevelCommand( int nLevel );
+	FORCEINLINE void UpdateButtons()
 	{
 		for ( int i = TRAM_LEVEL_NEUTRAL; i <= TRAM_LEVEL_COUNT; i++ )
 		{
@@ -198,33 +209,25 @@ vgui::Panel *CTramControlScreen::CreateControlByName( const char *controlName )
 	return BaseClass::CreateControlByName( controlName );
 }
 
-void CTramControlScreen::OnTick()
+void CTramControlScreen::UpdateLevel()
 {
-	BaseClass::OnTick();
-
-	if ( !GetEntity() )
-		return;
-
 	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
 	if ( pTrain )
 	{
 		int nDesired = (int)pTrain->m_flDesiredSpeed;
-		float flMaxSpeed = pTrain->m_maxSpeed;
-		int nLevel = TRAM_LEVEL_BACK;
-		if ( nDesired >= 0 )
-		{
+		int nMaxSpeed = (int)pTrain->m_maxSpeed;
+		float flFraction = (float)nDesired / (float)nMaxSpeed;
+		int nLevel;
+		if ( nDesired < 0 )
+			nLevel = TRAM_LEVEL_BACK;
+		else if ( nDesired == 0 )
 			nLevel = TRAM_LEVEL_NEUTRAL;
-			if ( nDesired != 0 )
-			{
-				float flFraction = (float)nDesired / (float)(int)flMaxSpeed;
-				if ( flFraction < 0.33 )
-					nLevel = TRAM_LEVEL_SLOW;
-				else if ( flFraction < 0.66 )
-					nLevel = TRAM_LEVEL_MEDIUM;
-				else
-					nLevel = TRAM_LEVEL_FAST;
-			}
-		}
+		else if ( flFraction < 0.33 )
+			nLevel = TRAM_LEVEL_SLOW;
+		else if ( flFraction < 0.66 )
+			nLevel = TRAM_LEVEL_MEDIUM;
+		else
+			nLevel = TRAM_LEVEL_FAST;
 
 		if ( m_nLevel != nLevel )
 		{
@@ -233,6 +236,16 @@ void CTramControlScreen::OnTick()
 		}
 		m_nSpeed = (int)pTrain->m_flSpeed;
 	}
+}
+
+void CTramControlScreen::OnTick()
+{
+	BaseClass::OnTick();
+
+	if ( !GetEntity() )
+		return;
+
+	UpdateLevel();
 
 	bool bOnline = !static_cast< C_TramScreen * >( GetEntity() )->GetTrain()->HasSpawnFlags( 2 );
 	if ( m_bOnline != bOnline )
@@ -248,7 +261,7 @@ void CTramControlScreen::OnTick()
 		SetMouseInputEnabled( static_cast< C_VGuiScreen * >( GetEntity() )->AcceptsInput() );
 	}
 
-	float flAlpha = ( sin( M_PI * 20.0 * gpGlobals->curtime ) + 1.0 ) * 20.0 + 190.0;
+	float flAlpha = ( ( sin( ( gpGlobals->curtime * ( 2.0 * M_PI ) ) * 10.0 ) + 1.0 ) * 0.5 ) * 40.0 + 190.0;
 	if ( m_pTramSpeed )
 	{
 		if ( m_nSpeed != m_nDisplayedSpeed )
@@ -257,11 +270,10 @@ void CTramControlScreen::OnTick()
 			char buf[20];
 			float flSpeed = m_nSpeed;
 			int nUnits = cl_tram_units.GetInt();
-			flSpeed /= 12.0f;
 			if ( nUnits == 1 )
-				V_snprintf( buf, sizeof( buf ), "%.2f\nkm/h", flSpeed * 1.09728 );
+				V_snprintf( buf, sizeof( buf ), "%.2f\nkm/h", ( flSpeed / 12.0f ) * 0.0003048 * 3600.0 );
 			else
-				V_snprintf( buf, sizeof( buf ), "%.2f\nmi/h", flSpeed * ( 0.000189393939 * 3600.0 ) );
+				V_snprintf( buf, sizeof( buf ), "%.2f\nmi/h", ( flSpeed / 12.0f ) * 0.000189393939 * 3600.0 );
 			m_pTramSpeed->SetText( buf );
 		}
 		m_pTramSpeed->SetAlpha( (int)flAlpha );
@@ -313,7 +325,7 @@ void CTramControlScreen::OnCommand( const char *command )
 	}
 	else if ( !Q_strncmp( command, "Level ", 6 ) )
 	{
-		OnLevelCommand( command );
+		OnLevelCommand( atoi( command + 5 ) );
 	}
 	else
 	{
@@ -321,9 +333,8 @@ void CTramControlScreen::OnCommand( const char *command )
 	}
 }
 
-inline void CTramControlScreen::OnLevelCommand( const char *command )
+inline void CTramControlScreen::OnLevelCommand( int nLevel )
 {
-	int nLevel = atoi( command + 5 );
 	C_BMS_FuncTrackTrain *pTrain = static_cast< C_TramScreen * >( GetEntity() )->GetTrain();
 	if ( pTrain )
 	{

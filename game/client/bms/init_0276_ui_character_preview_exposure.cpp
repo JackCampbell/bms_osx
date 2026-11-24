@@ -36,7 +36,7 @@ static KeyValues *s_pCharacterManifest = NULL;
 
 void ProxyUICharacterPreview::PostPaint3D( IMatRenderContext *pRenderContext )
 {
-	pRenderContext->ClearColor4ub( 0, 0, 0, (int)( m_flOpacity * 255.0f + 0.5f ) );
+	pRenderContext->ClearColor4ub( 0, 0, 0, (unsigned char)( m_flOpacity * 255.0f + 0.5f ) );
 	pRenderContext->ClearBuffersObeyStencilEx( false, true, false );
 	pRenderContext->SetCascadedShadowMapping( m_bSavedCascadedShadowMapping );
 	pRenderContext->SetToneMappingScaleLinear( Vector( 1.0f, 1.0f, 1.0f ) );
@@ -61,7 +61,9 @@ void ProxyUICharacterPreview::Paint()
 	pRenderContext->SetToneMappingScaleLinear( Vector( 1.0f, 1.0f, 1.0f ) );
 
 	bool bModelChanged = m_bModelChanged;
-	MaterialLock_t hLock = bModelChanged ? materials->Lock() : NULL;
+	MaterialLock_t hLock = NULL;
+	if ( bModelChanged )
+		hLock = materials->Lock();
 
 	BaseClass::Paint();
 
@@ -118,13 +120,22 @@ int ProxyUI_GetCharacterSkinCount( KeyValues *pCharacter )
 	if ( !pCharacter )
 		return 1;
 
-	MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
 	int nSkins = 1;
+	MDLHandle_t hMDL = mdlcache->FindMDL( pCharacter->GetString( "model", "models/error.mdl" ) );
 	if ( !mdlcache->IsErrorModel( hMDL ) )
 	{
 		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( hMDL );
+#ifdef _MSC_VER
+		if ( pStudioHdr )
+		{
+			nSkins = pStudioHdr->numskinfamilies;
+			if ( nSkins < 1 )
+				nSkins = 1;
+		}
+#else
 		if ( pStudioHdr && pStudioHdr->numskinfamilies > 0 )
 			nSkins = pStudioHdr->numskinfamilies;
+#endif
 	}
 	mdlcache->Release( hMDL );
 	return nSkins;
@@ -143,8 +154,10 @@ ProxyUICharacterPreview::ProxyUICharacterPreview( vgui::Panel *pParent ) : BaseC
 	SetKeyBoardInputEnabled( false );
 	SetBackgroundColor( 17, 17, 17 );
 
-	m_EnvCubemap.Init( "engine/cubemapdefault", TEXTURE_GROUP_CUBE_MAP );
-	m_HDREnvCubemap.Init( "engine/cubemapdefault.hdr", TEXTURE_GROUP_CUBE_MAP );
+	static const char *s_pszEnvCubemap = "engine/cubemapdefault";
+	static const char *s_pszHDREnvCubemap = "engine/cubemapdefault.hdr";
+	m_EnvCubemap.Init( s_pszEnvCubemap, TEXTURE_GROUP_CUBE_MAP );
+	m_HDREnvCubemap.Init( s_pszHDREnvCubemap, TEXTURE_GROUP_CUBE_MAP );
 }
 
 void ProxyUICharacterPreview::Hide()
@@ -171,7 +184,13 @@ void ProxyUICharacterPreview::SetupLights( IMatRenderContext *pRenderContext )
 	for ( int i = 0; i < 3; i++ )
 	{
 		const Vector &dir = s_PreviewLights[i].m_vecDirection;
+#ifdef _MSC_VER
+		Vector vecDir = vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z;
+		VectorNormalize( vecDir );
+		lights[i].InitDirectional( vecDir, s_PreviewLights[i].m_vecColor );
+#else
 		lights[i].InitDirectional( ( vecForward * dir.x + vecLeft * dir.y + vecUp * dir.z ).Normalized(), s_PreviewLights[i].m_vecColor );
+#endif
 		pRenderContext->SetLight( i, lights[i] );
 	}
 
@@ -206,8 +225,8 @@ void ProxyUICharacterPreview::PrePaint3D( IMatRenderContext *pRenderContext )
 	pRenderContext->SetCascadedShadowMapping( false );
 
 	float flExposure = ui_character_preview_exposure.GetFloat();
-	flExposure = MAX( flExposure, 0.0f );
-	pRenderContext->SetToneMappingScaleLinear( Vector( flExposure, flExposure, flExposure ) );
+	float flScale = ( 0.0f > flExposure ) ? 0.0f : flExposure;
+	pRenderContext->SetToneMappingScaleLinear( Vector( flScale, flScale, flScale ) );
 	pRenderContext->FogMode( MATERIAL_FOG_NONE );
 
 	ITexture *pCubemap = g_pMaterialSystemHardwareConfig->GetHDRType() == HDR_TYPE_NONE ? m_EnvCubemap : m_HDREnvCubemap;
@@ -226,6 +245,24 @@ void ProxyUICharacterPreview::UpdateCamera()
 	if ( w <= 0 || h <= 0 )
 		return;
 
+#ifdef _MSC_VER
+	float flHeight = 72.0f;
+	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
+	{
+		studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
+		if ( pStudioHdr )
+		{
+			float flHullHeight = pStudioHdr->hull_max.z - pStudioHdr->hull_min.z;
+			if ( flHullHeight > 1.0f )
+				flHeight = flHullHeight;
+		}
+	}
+
+	flHeight *= 0.5f;
+	float flFOV = RAD2DEG( 2.0f * atan( flHeight * 1.12f * w / h / 128.0f ) );
+	SetCameraFOV( flFOV );
+	SetCameraOffset( Vector( -128.0f, 0.0f, flHeight ) );
+#else
 	float flHeight = 72.0f;
 	float flCenter = 36.0f;
 	if ( m_RootMDL.m_MDL.GetMDL() != MDLHANDLE_INVALID )
@@ -245,6 +282,7 @@ void ProxyUICharacterPreview::UpdateCamera()
 	float flFOV = RAD2DEG( 2.0f * atan( (float)w * 0.56f * flHeight / (float)h / 128.0f ) );
 	SetCameraFOV( flFOV );
 	SetCameraOffset( Vector( -128.0f, 0.0f, flCenter ) );
+#endif
 	SetCameraPositionAndAngles( vec3_origin, QAngle( 0.0f, m_flYaw, 0.0f ) );
 }
 
@@ -305,15 +343,14 @@ void ProxyUICharacterPreview::SetModel( const char *pName, int nSkin )
 		return;
 
 	studiohdr_t *pStudioHdr = mdlcache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
-	int nMaxSkin = pStudioHdr ? pStudioHdr->numskinfamilies - 1 : 0;
-	if ( nMaxSkin < 0 )
-		nMaxSkin = 0;
-	int nUseSkin = clamp( nSkin, 0, nMaxSkin );
-	SetSkin( nUseSkin );
+	int nNumSkins = pStudioHdr ? pStudioHdr->numskinfamilies : 1;
+	int nMaxSkin = Max( 0, nNumSkins - 1 );
+	nSkin = clamp( nSkin, 0, nMaxSkin );
+	SetSkin( nSkin );
 	ResetBodygroups();
 
 	KeyValues *pOverrides = pCharacter->FindKey( "bodygroup_overrides" );
-	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nUseSkin ) ) : NULL;
+	KeyValues *pSkinOverrides = pOverrides ? pOverrides->FindKey( CFmtStr( "%d", nSkin ) ) : NULL;
 	if ( pSkinOverrides )
 	{
 		for ( KeyValues *pGroup = pSkinOverrides->GetFirstSubKey(); pGroup; pGroup = pGroup->GetNextKey() )

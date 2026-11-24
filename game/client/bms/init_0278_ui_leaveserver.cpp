@@ -56,11 +56,10 @@ void ProxyGameUI::RefreshComplete( HServerListRequest hRequest, EMatchMakingServ
 
 void ProxyGameUI::ColorPrint( const Color &clr, const char *pMessage )
 {
-	IProxyExternalUI *pExternalUI = m_pData->m_pExternalUI;
-	if ( pExternalUI )
+	if ( m_pData->m_pExternalUI )
 	{
 		Vector color( clr.r() / 255.0f, clr.g() / 255.0f, clr.b() / 255.0f );
-		pExternalUI->onGameConsoleColoredMessage( *(ProxyUIVector3D *)&color, clr.a() / 255.0f, pMessage );
+		m_pData->m_pExternalUI->onGameConsoleColoredMessage( *(ProxyUIVector3D *)&color, clr.a() / 255.0f, pMessage );
 	}
 }
 
@@ -187,7 +186,11 @@ void ProxyGameUI::SendMainMenuCommand( const char *pszCommand )
 {
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE void RunCommand( ICvar *pCvar, const char *pszCommand )
+#else
 static void RunCommand( ICvar *pCvar, const char *pszCommand )
+#endif
 {
 	ConCommand *pCommand = pCvar->FindCommand( pszCommand );
 	if ( !pCommand )
@@ -355,72 +358,111 @@ static const char * const s_pszStrippedSequences[] =
 	NULL
 };
 
-static void CopySanitizedString( const char *pIn, char *pOut )
+static bool IsStrippedSequence( const char *pIn, size_t *pOutLen )
 {
-	char *pDest = pOut;
-	unsigned int nLen = 0;
-	bool bStarted = false;
+	if ( !pIn || !pOutLen )
+		return false;
 
-	while ( *pIn && nLen < 127 )
+	*pOutLen = 0;
+
+	if ( !pIn[0] || !pIn[1] || !pIn[2] )
+		return false;
+
+	for ( int i = 0; s_pszStrippedSequences[i]; ++i )
 	{
-		unsigned char c = *pIn;
-
-		if ( pIn[1] && pIn[2] )
+		if ( !V_memcmp( pIn, s_pszStrippedSequences[i], 3 ) )
 		{
-			bool bStripped = false;
-			for ( int i = 0; s_pszStrippedSequences[i]; ++i )
-			{
-				if ( !memcmp( pIn, s_pszStrippedSequences[i], 3 ) )
-				{
-					bStripped = true;
-					break;
-				}
-			}
-			if ( bStripped )
-			{
-				pIn += 3;
-				continue;
-			}
+			*pOutLen = 3;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+static bool GetUtf8CharLength( unsigned char ch, size_t *pOutLen )
+{
+	if ( !pOutLen )
+		return false;
+
+	if ( ch < 0x80 )
+	{
+		*pOutLen = 1;
+		return true;
+	}
+	if ( ( ch & 0xE0 ) == 0xC0 )
+	{
+		*pOutLen = 2;
+		return true;
+	}
+	if ( ( ch & 0xF0 ) == 0xE0 )
+	{
+		*pOutLen = 3;
+		return true;
+	}
+	if ( ( ch & 0xF8 ) == 0xF0 )
+	{
+		*pOutLen = 4;
+		return true;
+	}
+
+	return false;
+}
+
+static void CopySanitizedString( const char *pIn, char *pOut, size_t nOutSize )
+{
+	if ( !pIn || !pOut || !nOutSize )
+		return;
+
+	size_t nMax = nOutSize - 1;
+	bool bStarted = false;
+	char *pDest = pOut;
+	size_t nLen = 0;
+
+	while ( *pIn )
+	{
+		if ( nLen >= nMax )
+			break;
+
+		size_t nSeqLen = 0;
+		if ( IsStrippedSequence( pIn, &nSeqLen ) )
+		{
+			pIn += nSeqLen;
+			continue;
 		}
 
-		unsigned int nSeqLen;
-		if ( !( c & 0x80 ) )
+		unsigned char c = (unsigned char)*pIn;
+		nSeqLen = 0;
+		if ( !GetUtf8CharLength( c, &nSeqLen ) )
 		{
-			if ( c <= 0x1F && c != '\t' && c != '\n' )
+			++pIn;
+			continue;
+		}
+
+		if ( nSeqLen > nMax - nLen )
+		{
+			++pIn;
+			continue;
+		}
+
+		if ( nSeqLen == 1 )
+		{
+			if ( c < 0x20 && c != '\n' && c != '\t' )
 			{
 				++pIn;
 				continue;
 			}
 
-			if ( !bStarted && ( c == ' ' || c == '\t' || c == '\n' ) )
+			if ( !bStarted && ( c == ' ' || c == '\n' || c == '\t' ) )
 			{
 				++pIn;
 				continue;
 			}
-			nSeqLen = 1;
 		}
 		else
 		{
-			if ( ( c & 0xE0 ) == 0xC0 )
-				nSeqLen = 2;
-			else if ( ( c & 0xF0 ) == 0xE0 )
-				nSeqLen = 3;
-			else if ( ( c & 0xF8 ) == 0xF0 )
-				nSeqLen = 4;
-			else
-			{
-				++pIn;
-				continue;
-			}
-
-			if ( nSeqLen > 127 - nLen )
-			{
-				++pIn;
-				continue;
-			}
-
 			bool bValid = true;
-			for ( unsigned int i = 1; i < nSeqLen; ++i )
+			for ( size_t i = 1; i < nSeqLen; ++i )
 			{
 				if ( ( (unsigned char)pIn[i] & 0xC0 ) != 0x80 )
 				{
@@ -435,28 +477,23 @@ static void CopySanitizedString( const char *pIn, char *pOut )
 			}
 		}
 
-		const char *pStart = pIn;
-		do
+		for ( size_t i = 0; i < nSeqLen && nLen < nMax; ++i )
 		{
 			*pDest++ = *pIn++;
 			++nLen;
 		}
-		while ( (unsigned int)( pIn - pStart ) < nSeqLen && nLen != 127 );
 		bStarted = true;
 	}
 
 	*pDest = 0;
-	while ( nLen > 0 && ( pOut[nLen - 1] == ' ' || pOut[nLen - 1] == '\t' || pOut[nLen - 1] == '\n' ) )
+	while ( nLen > 0 )
 	{
+		char ch = pOut[nLen - 1];
+		if ( ch != ' ' && ch != '\n' && ch != '\t' )
+			break;
 		--nLen;
 		pOut[nLen] = 0;
 	}
-}
-
-static void SanitizeString( const char *pIn, char *pOut )
-{
-	if ( pIn )
-		CopySanitizedString( pIn, pOut );
 }
 
 ProxyGameUI::~ProxyGameUI()
@@ -467,6 +504,34 @@ ProxyGameUI::~ProxyGameUI()
 CON_COMMAND( ui_leaveserver, "Disconnects, resets maxplayers to 1 once the local server has shut down, then runs the given commands (one quoted argument)." )
 {
 	BMSGameUI()->LeaveServer( args.Arg( 1 ) );
+}
+
+#ifdef _MSC_VER
+static NOINLINE void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bShowTeamSelection )
+#else
+static inline void FinishDeferredLevelLoading( ProxyGameUIData *pData, bool bShowTeamSelection )
+#endif
+{
+	pData->m_bLevelLoadingFinishedPending = false;
+	RunCommand( pData->m_pCvar, "gameui_allowescape" );
+	if ( bShowTeamSelection )
+	{
+		ProxyUIMessage message( "teamSelectionRequested" );
+		ProxyUI_SendMessage( message );
+	}
+	pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
+	if ( !bShowTeamSelection )
+		RunCommand( pData->m_pCvar, "gameui_hide" );
+}
+
+#ifdef _MSC_VER
+void SendTeamSelectionRequested()
+#else
+static inline void SendTeamSelectionRequested()
+#endif
+{
+	ProxyUIMessage message( "teamSelectionRequested" );
+	ProxyUI_SendMessage( message );
 }
 
 void ProxyGameUI::RunFrame()
@@ -513,27 +578,29 @@ void ProxyGameUI::RunFrame()
 
 	if ( m_pData->m_bLevelLoadingFinishedPending )
 	{
+#ifdef _MSC_VER
+		if ( m_pData->m_bTeamSelectionRequested )
+		{
+			m_pData->m_bTeamSelectionRequested = false;
+			FinishDeferredLevelLoading( m_pData, true );
+		}
+		else if ( flTime >= m_pData->m_flLevelLoadingFinishedTime )
+		{
+			FinishDeferredLevelLoading( m_pData, false );
+		}
+#else
 		if ( !m_pData->m_bTeamSelectionRequested )
 		{
-			ProxyGameUIData *pData = m_pData;
-			if ( flTime < pData->m_flLevelLoadingFinishedTime )
+			if ( flTime < m_pData->m_flLevelLoadingFinishedTime )
 				return;
-
-			pData->m_bLevelLoadingFinishedPending = false;
-			RunCommand( pData->m_pCvar, "gameui_allowescape" );
-			pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
-			RunCommand( pData->m_pCvar, "gameui_hide" );
+			FinishDeferredLevelLoading( m_pData, false );
 		}
 		else
 		{
 			m_pData->m_bTeamSelectionRequested = false;
-			ProxyGameUIData *pData = m_pData;
-			pData->m_bLevelLoadingFinishedPending = false;
-			RunCommand( pData->m_pCvar, "gameui_allowescape" );
-			ProxyUIMessage message( "teamSelectionRequested" );
-			ProxyUI_SendMessage( message );
-			pData->m_pExternalUI->onLevelLoadingFinished( false, "", "" );
+			FinishDeferredLevelLoading( m_pData, true );
 		}
+#endif
 	}
 
 	ProxyGameUIData *pData = m_pData;
@@ -544,8 +611,7 @@ void ProxyGameUI::RunFrame()
 		m_pData->m_bTeamSelectionRequested = false;
 		if ( pExternalUI && GetProxyUIEngineClient()->IsInMultiplayerMode() )
 		{
-			ProxyUIMessage message( "teamSelectionRequested" );
-			ProxyUI_SendMessage( message );
+			SendTeamSelectionRequested();
 			if ( !pEngineVGui->IsGameUIVisible() )
 				pEngine->ClientCmd_Unrestricted( "gameui_activate" );
 		}
@@ -700,11 +766,11 @@ void ProxyGameUI::OnServerResponse( HServerListRequest hRequest, int iServer, bo
 
 	ProxyUIServerEntry entry;
 	memset( &entry, 0, sizeof( entry ) );
-	SanitizeString( pServer->GetName(), entry.name );
-	SanitizeString( pServer->m_szMap, entry.map );
-	SanitizeString( pServer->m_szGameDir, entry.gameDirectory );
-	SanitizeString( pServer->m_szGameDescription, entry.gameDescription );
-	SanitizeString( pServer->m_NetAdr.GetConnectionAddressString(), entry.connectionAddressString );
+	CopySanitizedString( pServer->GetName(), entry.name, sizeof( entry.name ) );
+	CopySanitizedString( pServer->m_szMap, entry.map, sizeof( entry.map ) );
+	CopySanitizedString( pServer->m_szGameDir, entry.gameDirectory, sizeof( entry.gameDirectory ) );
+	CopySanitizedString( pServer->m_szGameDescription, entry.gameDescription, sizeof( entry.gameDescription ) );
+	CopySanitizedString( pServer->m_NetAdr.GetConnectionAddressString(), entry.connectionAddressString, sizeof( entry.connectionAddressString ) );
 	entry.steamApplicationId = pServer->m_nAppID;
 	entry.ping = pServer->m_nPing;
 	entry.playersOnServerCurrently = pServer->m_nPlayers;

@@ -223,11 +223,24 @@ CBlackMesaViewRender *GetBlackMesaViewRender()
 
 CBlackMesaViewRender::CBlackMesaViewRender()
 {
+#ifdef _MSC_VER
+	view = this;
+	m_bFirstFrame = true;
+	m_bRenderTargetsInitialized = false;
+	m_nUnused = 0;
+#else
 	m_bRenderTargetsInitialized = false;
 	m_nUnused = 0;
 	m_bFirstFrame = true;
 	view = this;
+#endif
 }
+
+#ifdef _MSC_VER
+CBlackMesaViewRender::~CBlackMesaViewRender()
+{
+}
+#endif
 
 void CBlackMesaViewRender::LevelInit( void *pContext )
 {

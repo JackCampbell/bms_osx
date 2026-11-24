@@ -64,7 +64,7 @@ int CHudBuildInfo::GetMonthFromString( const char *pszDate )
 {
 	const char *pszMonths[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 
-	for ( int i = 0; i < ARRAYSIZE( pszMonths ); i++ )
+	for ( int i = 0; i < (int)ARRAYSIZE( pszMonths ); i++ )
 	{
 		if ( !V_strncmp( pszMonths[i], pszDate, 3 ) )
 			return i + 1;
@@ -83,7 +83,7 @@ int CHudBuildInfo::GetBuildDate()
 	int nYear, nDay;
 	sscanf( szDate, "%*s %d %d", &nDay, &nYear );
 
-	return ( (uint16)nYear << 16 ) | (uint8)nDay | ( nMonth << 8 );
+	return ( (uint16)nYear << 16 ) | ( (uint8)nMonth << 8 ) | (uint8)nDay;
 }
 
 int CHudBuildInfo::GetBuildTime()
@@ -121,27 +121,26 @@ void CHudBuildInfo::ApplySchemeSettings( vgui::IScheme *pScheme )
 
 	CUtlString strBuild = GetBuildString();
 
-	int nTall = ScreenHeight();
-	int y1 = nTall - 48;
+	int y = ScreenHeight() - 48;
 
-	m_pBuildTypeLabel = new vgui::Label( this, "BuildTypeLabel", strBuild.Get() );
+	m_pBuildTypeLabel = new vgui::Label( this, "BuildTypeLabel", strBuild );
 	m_pBuildTypeLabel->SetContentAlignment( vgui::Label::a_center );
 	m_pBuildTypeLabel->SetSize( ScreenWidth(), 12 );
-	m_pBuildTypeLabel->SetPos( 0, y1 );
+	m_pBuildTypeLabel->SetPos( 0, y );
 	m_pBuildTypeLabel->SetFont( hFont );
 
-	int y2 = nTall - 36;
+	y += 12;
 	m_pUsernameLabel = new vgui::Label( this, "UsernameLabel", pszName );
 	m_pUsernameLabel->SetContentAlignment( vgui::Label::a_center );
 	m_pUsernameLabel->SetSize( ScreenWidth(), 12 );
-	m_pUsernameLabel->SetPos( 0, y2 );
+	m_pUsernameLabel->SetPos( 0, y );
 	m_pUsernameLabel->SetFont( hFont );
 
-	int y3 = nTall - 24;
+	y += 12;
 	m_pSteamIdLabel = new vgui::Label( this, "SteamIdLabel", pszSteamID );
 	m_pSteamIdLabel->SetContentAlignment( vgui::Label::a_center );
 	m_pSteamIdLabel->SetSize( ScreenWidth(), 12 );
-	m_pSteamIdLabel->SetPos( 0, y3 );
+	m_pSteamIdLabel->SetPos( 0, y );
 	m_pSteamIdLabel->SetFont( hFont );
 
 	vgui::Panel::ApplySchemeSettings( pScheme );

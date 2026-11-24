@@ -16,19 +16,18 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef _MSC_VER
+static bool AddJSONObject( KeyValues *pParent, const rapidjson::Value &value, int nDepth );
+#endif
+
 static bool AddJSONValue( KeyValues *pParent, const char *pszName, const rapidjson::Value &value, int nDepth )
 {
 	switch ( value.GetType() )
 	{
-	case rapidjson::kFalseType:
-		pParent->SetInt( pszName, 0 );
-		return true;
-
-	case rapidjson::kTrueType:
-		pParent->SetInt( pszName, 1 );
-		return true;
-
 	case rapidjson::kObjectType:
+#ifdef _MSC_VER
+		return nDepth < 32 && AddJSONObject( pParent->FindKey( pszName, true ), value, nDepth + 1 );
+#else
 	{
 		if ( nDepth >= 32 )
 			return false;
@@ -42,6 +41,7 @@ static bool AddJSONValue( KeyValues *pParent, const char *pszName, const rapidjs
 		}
 		return true;
 	}
+#endif
 
 	case rapidjson::kArrayType:
 	{
@@ -61,6 +61,14 @@ static bool AddJSONValue( KeyValues *pParent, const char *pszName, const rapidjs
 
 	case rapidjson::kStringType:
 		pParent->SetString( pszName, value.GetString() );
+		return true;
+
+	case rapidjson::kTrueType:
+		pParent->SetInt( pszName, 1 );
+		return true;
+
+	case rapidjson::kFalseType:
+		pParent->SetInt( pszName, 0 );
 		return true;
 
 	case rapidjson::kNumberType:
@@ -185,6 +193,18 @@ ProxyUIMessage::ProxyUIMessage( const char *pszId )
 	AddString( "id", pszId );
 }
 
+#ifdef _MSC_VER
+static bool AddJSONObject( KeyValues *pParent, const rapidjson::Value &value, int nDepth )
+{
+	for ( rapidjson::Value::ConstMemberIterator it = value.MemberBegin(); it != value.MemberEnd(); ++it )
+	{
+		if ( !AddJSONValue( pParent, it->name.GetString(), it->value, nDepth ) )
+			return false;
+	}
+	return true;
+}
+#endif
+
 KeyValues *ProxyUI_ParseMessage( const char *pszMessage )
 {
 	if ( !pszMessage )
@@ -196,6 +216,13 @@ KeyValues *ProxyUI_ParseMessage( const char *pszMessage )
 		return NULL;
 
 	KeyValues *pMessage = new KeyValues( "message" );
+#ifdef _MSC_VER
+	if ( !AddJSONObject( pMessage, document, 1 ) )
+	{
+		pMessage->deleteThis();
+		return NULL;
+	}
+#else
 	for ( rapidjson::Value::ConstMemberIterator it = document.MemberBegin(); it != document.MemberEnd(); ++it )
 	{
 		if ( !AddJSONValue( pMessage, it->name.GetString(), it->value, 1 ) )
@@ -204,5 +231,6 @@ KeyValues *ProxyUI_ParseMessage( const char *pszMessage )
 			return NULL;
 		}
 	}
+#endif
 	return pMessage;
 }

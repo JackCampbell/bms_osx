@@ -9,6 +9,7 @@
 #include "hudelement.h"
 #include "hud_macros.h"
 #include "iclientmode.h"
+#include "bms/clientmode_bmsnormal.h"
 #include "clientmode_shared.h"
 #include "ammodef.h"
 #include "vgui_controls/Controls.h"
@@ -27,15 +28,15 @@ using namespace vgui;
 // ClientModeBlackMesaNormal (init_0200) flag: the HUD draws unlit '0' digits behind the numbers
 static inline bool HudDrawsDigitBackground()
 {
-	return *( (bool *)GetClientModeNormal() + 0x824 );
+	return static_cast< ClientModeBlackMesaNormal * >( GetClientModeNormal() )->IsFading();
 }
 
 class CHudBaseAmmo : public CHudElement, public vgui::EditablePanel
 {
 	DECLARE_CLASS_SIMPLE( CHudBaseAmmo, vgui::EditablePanel );
 public:
-	CHudBaseAmmo( const char *pElementName, const char *pPanelName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pPanelName )
+	CHudBaseAmmo( const char *pElementName ) :
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		SetHiddenBits( HIDEHUD_HEALTH | HIDEHUD_PLAYERDEAD | HIDEHUD_NEEDSUIT );
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -122,13 +123,13 @@ private:
 		m_hWeapon = NULL;
 	}
 
-	void FlashColors( const char *pszFGVar, const char *pszBGVar )
+	FORCEINLINE void FlashColors( const char *pszFGVar, const char *pszBGVar, int &nAmmo, int &nMaxAmmo )
 	{
 		AnimationController *pController = GetAnimationController();
 		pController->CancelAnimation( this, pszFGVar );
 		pController->CancelAnimation( this, pszBGVar );
 
-		float flAmmoFraction = 1.0f;
+		float flAmmoFraction = (float)nAmmo / (float)nMaxAmmo;
 		if ( flAmmoFraction < m_flWarnIfLessThan * 0.01f )
 		{
 			pController->QueueAnimationCommand( this, pszFGVar, m_cWarnBrightTextFGColor, 0.0f, 0.1f, AnimationController::INTERPOLATOR_LINEAR );
@@ -145,19 +146,25 @@ private:
 
 	void UpdateClip( int nClip )
 	{
+#ifdef _MSC_VER
+		if ( nClip < 0 )
+			nClip = 0;
+#else
 		nClip = MAX( nClip, 0 );
+#endif
 		if ( nClip == m_nClipAmmo )
 			return;
-		FlashColors( "ClipFGColor", "ClipBGColor" );
+		FlashColors( "ClipFGColor", "ClipBGColor", m_nClipAmmo, m_nClipAmmo );
 		m_nClipAmmo = nClip;
 	}
 
 	void UpdateReserve( int nReserve )
 	{
-		nReserve = MAX( nReserve, 0 );
+		if ( nReserve < 0 )
+			nReserve = 0;
 		if ( nReserve == m_nReserveAmmo )
 			return;
-		FlashColors( "ReserveFGColor", "ReserveBGColor" );
+		FlashColors( "ReserveFGColor", "ReserveBGColor", m_nReserveAmmo, m_nReserveAmmo );
 		m_nReserveAmmo = nReserve;
 	}
 
@@ -197,7 +204,7 @@ class CHudWeaponPrimaryAmmo : public CHudBaseAmmo
 {
 	DECLARE_CLASS_SIMPLE( CHudWeaponPrimaryAmmo, CHudBaseAmmo );
 public:
-	CHudWeaponPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName, "CHudWeaponPrimaryAmmo" ) {}
+	CHudWeaponPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName ) {}
 
 	virtual bool IsPrimary() { return true; }
 };
@@ -206,7 +213,7 @@ class CHudSecondaryPrimaryAmmo : public CHudBaseAmmo
 {
 	DECLARE_CLASS_SIMPLE( CHudWeaponPrimaryAmmo, CHudBaseAmmo );
 public:
-	CHudSecondaryPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName, "CHudSecondaryPrimaryAmmo" ) {}
+	CHudSecondaryPrimaryAmmo( const char *pElementName ) : BaseClass( pElementName ) {}
 
 	virtual bool IsPrimary() { return false; }
 };
@@ -342,6 +349,9 @@ void CHudBaseAmmo::Reset()
 		ApplySettings( gHUD.m_pHudLayout->FindKey( CHudElement::GetName() ) );
 }
 
+#ifndef _MSC_VER
+inline
+#endif
 void CHudBaseAmmo::OnThink()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
@@ -353,47 +363,51 @@ void CHudBaseAmmo::OnThink()
 	{
 		if ( m_bBootingUp == 0.0f )
 		{
-			ResetValues();
+			m_nClipAmmo = -1;
+			m_nClipMaxAmmo = -1;
+			m_nReserveAmmo = -1;
+			m_nReserveMaxAmmo = -1;
+			m_nAmmoID = -1;
 			m_hWeapon = pWeapon;
 		}
 
-		if ( !m_hWeapon )
-			return;
-
-		int nAmmoType = IsPrimary() ? m_hWeapon->GetPrimaryAmmoType() : m_hWeapon->GetSecondaryAmmoType();
-		if ( nAmmoType >= 0 )
+		if ( m_hWeapon )
 		{
-			Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( nAmmoType );
-			if ( pAmmo && pAmmo->pName && pAmmo->pName[0] )
+			int nAmmoType = IsPrimary() ? m_hWeapon->GetPrimaryAmmoType() : m_hWeapon->GetSecondaryAmmoType();
+			if ( nAmmoType >= 0 )
 			{
-				m_nAmmoID = AmmoNameToAmmoID( pAmmo->pName );
-				if ( IsPrimary() )
+				Ammo_t *pAmmo = GetAmmoDef()->GetAmmoOfIndex( nAmmoType );
+				if ( pAmmo && pAmmo->pName && pAmmo->pName[0] )
 				{
-					if ( m_hWeapon->UsesPrimaryAmmo() )
+					m_nAmmoID = AmmoNameToAmmoID( pAmmo->pName );
+					if ( IsPrimary() )
 					{
-						if ( m_hWeapon->UsesClipsForAmmo1() )
+						if ( m_hWeapon->UsesPrimaryAmmo() )
 						{
-							m_nClipMaxAmmo = m_hWeapon->GetMaxClip1();
-							m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-						}
-						else
-						{
-							m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							if ( m_hWeapon->UsesClipsForAmmo1() )
+							{
+								m_nClipMaxAmmo = m_hWeapon->GetMaxClip1();
+								m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
+							else
+							{
+								m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
 						}
 					}
-				}
-				else
-				{
-					if ( m_hWeapon->UsesSecondaryAmmo() )
+					else
 					{
-						if ( m_hWeapon->UsesClipsForAmmo2() )
+						if ( m_hWeapon->UsesSecondaryAmmo() )
 						{
-							m_nClipMaxAmmo = m_hWeapon->GetMaxClip2();
-							m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
-						}
-						else
-						{
-							m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							if ( m_hWeapon->UsesClipsForAmmo2() )
+							{
+								m_nClipMaxAmmo = m_hWeapon->GetMaxClip2();
+								m_nReserveMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
+							else
+							{
+								m_nClipMaxAmmo = GetAmmoDef()->MaxCarry( nAmmoType );
+							}
 						}
 					}
 				}
@@ -406,7 +420,7 @@ void CHudBaseAmmo::OnThink()
 
 	if ( IsPrimary() )
 	{
-		if ( !m_hWeapon->UsesPrimaryAmmo() )
+		if ( !m_hWeapon.Get()->UsesPrimaryAmmo() )
 			return;
 
 		int nAmmoType = m_hWeapon->GetPrimaryAmmoType();
@@ -422,7 +436,7 @@ void CHudBaseAmmo::OnThink()
 	}
 	else
 	{
-		if ( !m_hWeapon->UsesSecondaryAmmo() )
+		if ( !m_hWeapon.Get()->UsesSecondaryAmmo() )
 			return;
 
 		int nAmmoType = m_hWeapon->GetSecondaryAmmoType();

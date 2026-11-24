@@ -29,7 +29,7 @@ class CHudHitMarker : public CHudElement, public vgui::Panel
 	DECLARE_CLASS_SIMPLE( CHudHitMarker, vgui::Panel );
 public:
 	CHudHitMarker( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CHudHitMarker" )
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName )
 	{
 		m_flAlpha = 0.0f;
 		m_flStartTime = 0.0f;
@@ -72,20 +72,30 @@ void CHudHitMarker::Paint()
 	vgui::surface()->DrawSetColor( Color( 200, 200, 200, (int)m_flAlpha ) );
 
 	int nLength = (int)MIN( XRES( 3 ), YRES( 3 ) ) + 8;
+#ifndef _MSC_VER
 	float flLength = nLength;
+#endif
 
-	for ( int i = 45; i < 405; i += 90 )
+	for ( int i = 45; i < 360; i += 90 )
 	{
 		float flRadians = DEG2RAD( i );
 		float c = cos( flRadians );
 		float s = sin( flRadians );
 
+#ifdef _MSC_VER
+		vgui::surface()->DrawLine(
+			(int)floor( 8.0f * c + 16.0f + 0.5f ),
+			(int)floor( 8.0f * s + 16.0f + 0.5f ),
+			(int)floor( nLength * c + 16.0f + 0.5f ),
+			(int)floor( nLength * s + 16.0f + 0.5f ) );
+#else
 		float x0 = floor( c * 8.0f + 16.5f );
 		float y0 = floor( s * 8.0f + 16.5f );
 		float x1 = floor( c * flLength + 16.5f );
 		float y1 = floor( s * flLength + 16.5f );
 
 		vgui::surface()->DrawLine( x0, y0, x1, y1 );
+#endif
 	}
 }
 

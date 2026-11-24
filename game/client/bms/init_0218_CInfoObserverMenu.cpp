@@ -69,6 +69,8 @@ struct CVTexModule
 		g_pFullFileSystem->UnloadModule( m_hModule );
 	}
 
+	inline void RunVTex( const char *pszTXTPath );
+
 	CSysModule *m_hModule;
 	IVTex *m_pVTex;
 };
@@ -80,7 +82,11 @@ static void *VTexFileSystemFactory( const char *pName, int *pReturnCode )
 	return NULL;
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE int GetScreenAspectRatio()
+#else
 static inline int GetScreenAspectRatio()
+#endif
 {
 	int nWide, nTall;
 	vgui::surface()->GetScreenSize( nWide, nTall );
@@ -120,7 +126,6 @@ public:
 	}
 
 	inline void WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName );
-	inline void RunVTex( const char *pszTXTPath );
 	void GenerateImage( int nAspect );
 
 	int				m_nID;
@@ -142,7 +147,7 @@ LINK_ENTITY_TO_CLASS( blackmesa_loading_screen_generator, C_LoadingScreenGenerat
 static int NextPowerOfTwo( int n )
 {
 	int nPow2 = 1;
-	while ( n > nPow2 )
+	while ( nPow2 < n )
 		nPow2 *= 2;
 	return nPow2;
 }
@@ -164,29 +169,43 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 	CViewSetup viewSetup = *view->GetPlayerViewSetup();
 	CMatRenderContextPtr pRenderContext( materials );
 
+#ifdef _MSC_VER
+	switch ( nAspect )
+	{
+	case 1:
+		viewSetup.fov = 115.66f;
+		break;
+	case 2:
+		viewSetup.fov = 110.1f;
+		break;
+	default:
+		viewSetup.fov = 100.0f;
+		break;
+	}
+#else
 	float flFov = 100.0f;
 	if ( nAspect == 1 )
 		flFov = 115.66f;
 	else if ( nAspect == 2 )
 		flFov = 110.1f;
 	viewSetup.fov = flFov;
+#endif
 
 	float flAspectRatios[] = { 1.3333f, 1.7777f, 1.6f };
 	viewSetup.angles = m_vAng;
-	float flAspect = flAspectRatios[nAspect];
 	viewSetup.origin = m_vPos;
+	float flAspect = flAspectRatios[nAspect];
 
-	int nNewHeight = RoundFloatToInt( viewSetup.width / flAspect );
-	if ( viewSetup.height < nNewHeight )
+	int nOldWidth = viewSetup.width;
+	int nOldHeight = viewSetup.height;
+	viewSetup.height = RoundFloatToInt( viewSetup.width / flAspect );
+	if ( viewSetup.height > nOldHeight )
 	{
-		nNewHeight = viewSetup.height;
-		int nNewWidth = RoundFloatToInt( viewSetup.height * flAspect );
-		bool bTooWide = viewSetup.width < nNewWidth;
-		viewSetup.width = nNewWidth;
-		if ( bTooWide )
+		viewSetup.height = nOldHeight;
+		viewSetup.width = RoundFloatToInt( viewSetup.height * flAspect );
+		if ( viewSetup.width > nOldWidth )
 			Error( "Failed to generate a texture smaller than the screen\n" );
 	}
-	viewSetup.height = nNewHeight;
 
 	clientdll->RenderView( viewSetup, VIEW_CLEAR_COLOR | VIEW_CLEAR_DEPTH | VIEW_CLEAR_FULL_TARGET, 0 );
 
@@ -216,15 +235,13 @@ void C_LoadingScreenGenerator::GenerateImage( int nAspect )
 		g_pFullFileSystem->Close( hTXT );
 	}
 
-	RunVTex( strTXTPath.Get() );
+	m_VTexModule.RunVTex( strTXTPath.Get() );
 
 	g_pFullFileSystem->RemoveFile( strTGAPath.Get() );
 	g_pFullFileSystem->RemoveFile( strTXTPath.Get() );
 
-	if ( pImage )
-		delete[] pImage;
-	if ( pResized )
-		delete[] pResized;
+	delete[] pImage;
+	delete[] pResized;
 }
 
 inline void C_LoadingScreenGenerator::WriteVMT( const CUtlString &strMaterialDir, const CUtlString &strBaseName )
@@ -246,9 +263,9 @@ inline void C_LoadingScreenGenerator::WriteVMT( const CUtlString &strMaterialDir
 	}
 }
 
-inline void C_LoadingScreenGenerator::RunVTex( const char *pszTXTPath )
+inline void CVTexModule::RunVTex( const char *pszTXTPath )
 {
-	if ( !m_VTexModule.m_pVTex )
+	if ( !m_pVTex )
 	{
 		Warning( "Tried to call VTex with NULL pointer!\n" );
 	}
@@ -262,7 +279,7 @@ inline void C_LoadingScreenGenerator::RunVTex( const char *pszTXTPath )
 		argv[iArg++] = "-quiet";
 		argv[iArg++] = "-UseStandardError";
 		argv[iArg++] = szContentPath;
-		m_VTexModule.m_pVTex->VTex( VTexFileSystemFactory, engine->GetGameDirectory(), iArg, argv );
+		m_pVTex->VTex( VTexFileSystemFactory, engine->GetGameDirectory(), iArg, argv );
 	}
 }
 

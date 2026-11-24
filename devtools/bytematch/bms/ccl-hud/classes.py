@@ -9,7 +9,7 @@ import collections, json, os, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 RETAIL_JSON = '/Volumes/Storage/sco/bms-survey/layouts-scratch/retail/client.json'
 MANIFEST = os.path.join(HERE, '..', 'manifest-client', 'client.manifest.json')
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3g'
 
 
 def load():
