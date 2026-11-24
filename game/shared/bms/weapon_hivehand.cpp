@@ -123,6 +123,7 @@ public:
 		return BaseClass::GetWeaponFov();
 	}
 
+#if !defined( CLIENT_DLL ) || !defined( _MSC_VER )
 	virtual bool	Deploy( void )
 	{
 		if ( BaseClass::Deploy() )
@@ -134,6 +135,7 @@ public:
 
 		return false;
 	}
+#endif
 
 	virtual bool	Holster( CBaseCombatWeapon *pSwitchingTo = NULL )
 	{

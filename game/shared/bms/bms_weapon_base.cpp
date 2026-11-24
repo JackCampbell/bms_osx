@@ -376,10 +376,10 @@ float C_BlackMesaBaseWeapon::CalcViewmodelBob( void )
 		return 0.0f;
 
 	C_BlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
-	if ( !pPlayer || !gpGlobals->frametime )
+	if ( gpGlobals->frametime == 0.0f || !pPlayer )
 		return 0.0f;
 
-	float speed = pPlayer->GetLocalVelocity().Length2D();
+	float speed = sqrt( pPlayer->GetLocalVelocity().x * pPlayer->GetLocalVelocity().x + pPlayer->GetLocalVelocity().y * pPlayer->GetLocalVelocity().y );
 	speed = clamp( speed, -320, 320 );
 
 	float bob_offset = RemapVal( speed, 0, 320, 0.0f, 1.0f );
@@ -544,16 +544,18 @@ bool CBlackMesaBaseWeapon::CanPlayPickupAnimation( void ) const
 
 		if ( !g_pGameRules->IsMultiplayer() && !gEvilImpulse101 )
 		{
-			BMWeaponID iWeaponID = (BMWeaponID)GetWeaponID();
 			PlayerPersistentData_t &data = pPlayer->m_persistentData;
 			data.NetworkStateChanged();
-			if ( iWeaponID < WEAPON_MAX && data.m_bPlayedWeaponPickup[iWeaponID] )
+			int iWeaponID = GetWeaponID();
+			bool bPlayed = ( iWeaponID >= 0 && iWeaponID < WEAPON_MAX ) ? data.m_bPlayedWeaponPickup[iWeaponID] : false;
+			if ( bPlayed )
 				return false;
 
 			if ( GetWeaponID() != WEAPON_HIVEHAND )
 				return true;
 
-			return !V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 );
+			if ( V_strnicmp( STRING( gpGlobals->mapname ), "bm_c2a5e", 8 ) == 0 )
+				return true;
 		}
 	}
 

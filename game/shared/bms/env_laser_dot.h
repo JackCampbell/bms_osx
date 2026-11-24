@@ -22,6 +22,7 @@ public:
 	DECLARE_DATADESC();
 
 	CEnvLaserDot();
+	virtual ~CEnvLaserDot() {}
 
 	static CEnvLaserDot *Create( const Vector &origin, CBaseEntity *pOwner );
 

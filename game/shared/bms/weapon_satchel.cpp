@@ -269,7 +269,8 @@ void CWeapon_Satchel::PrimaryAttack( void )
 CWeapon_Satchel::~CWeapon_Satchel()
 {
 #ifndef CLIENT_DLL
-	DetonateAllSatchels();
+	if ( HasActiveSatchels() )
+		DetonateAllSatchels();
 #endif
 }
 
