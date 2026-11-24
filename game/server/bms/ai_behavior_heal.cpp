@@ -69,6 +69,29 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 	case TASK_HEAL_GET_PATH_TO_TARGET:
 		{
 			CBaseEntity *pTarget = FindHealTarget();
+#ifdef _MSC_VER
+			if ( !pTarget )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				return;
+			}
+
+			GetOuter()->SetTarget( pTarget );
+
+			AI_NavGoal_t goal;
+			goal.type = GOALTYPE_LOCATION;
+			goal.dest = GetTarget()->WorldSpaceCenter();
+			goal.pTarget = GetTarget();
+
+			if ( !GetNavigator()->SetGoal( goal ) )
+			{
+				TaskFail( FAIL_NO_ROUTE );
+			}
+			else
+			{
+				TaskComplete();
+			}
+#else
 			if ( pTarget )
 			{
 				GetOuter()->SetTarget( pTarget );
@@ -90,11 +113,29 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 			}
 
 			TaskFail( FAIL_NO_TARGET );
+#endif
 		}
 		break;
 
 	case TASK_HEAL:
 		{
+#ifdef _MSC_VER
+			CBaseEntity *pTarget = GetTarget();
+			if ( !pTarget )
+			{
+				TaskFail( FAIL_NO_TARGET );
+				return;
+			}
+			if ( pTarget->GetAbsOrigin().DistTo( GetAbsOrigin() ) <= m_flMaxHealDistance && ShouldHealTarget( pTarget ) )
+			{
+				GetOuter()->SpeakSentence( 2 );
+				GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+			}
+			else
+			{
+				TaskFail( FAIL_NO_TARGET );
+			}
+#else
 			CBaseEntity *pTarget = GetOuter()->GetTarget();
 			if ( !pTarget )
 			{
@@ -108,6 +149,7 @@ void CAI_BehaviorHeal::StartTask( const Task_t *pTask )
 			}
 			GetOuter()->SpeakSentence( 2 );
 			GetOuter()->SetIdealActivity( GetOuter()->NPC_TranslateActivity( ACT_HEAL ) );
+#endif
 		}
 		break;
 
@@ -125,7 +167,7 @@ void CAI_BehaviorHeal::OnHealTarget( CBaseEntity *pTarget )
 
 	int iMaxHealth = pTarget->GetMaxHealth();
 	float flNewHealth = floor( pTarget->GetHealth() + m_flAmount + 0.5f );
-	pTarget->SetHealth( Min( iMaxHealth, (int)flNewHealth ) );
+	pTarget->SetHealth( std::min<int>( (int)flNewHealth, iMaxHealth ) );
 	pTarget->RemoveFlag( FL_ATCONTROLS );
 	GetOuter()->SetTarget( NULL );
 }
@@ -177,7 +219,7 @@ void CAI_BehaviorHeal::HandleAnimEvent( animevent_t *pEvent )
 //-----------------------------------------------------------------------------
 bool CAI_BehaviorHeal::CanSelectSchedule( void )
 {
-	if ( m_flNextHealTime > gpGlobals->curtime )
+	if ( !( gpGlobals->curtime >= m_flNextHealTime ) )
 		return false;
 
 	if ( !GetOuter()->IsInterruptable() )
@@ -186,7 +228,7 @@ bool CAI_BehaviorHeal::CanSelectSchedule( void )
 	if ( IsCurSchedule( SCHED_HEAL ) )
 		return false;
 
-	return !( GetOuter()->GetFlags() & FL_FLY );
+	return ( GetOuter()->GetFlags() & FL_FLY ) ? false : true;
 }
 
 //-----------------------------------------------------------------------------
@@ -205,14 +247,14 @@ void CAI_BehaviorHeal::RunTask( const Task_t *pTask )
 				return;
 			}
 
-			if ( !GetOuter()->GetTarget() )
+			if ( !GetTarget() )
 			{
 				TaskFail( FAIL_NO_TARGET );
 				return;
 			}
 
-			GetOuter()->GetTarget()->AddFlag( FL_ATCONTROLS );
-			GetMotor()->SetIdealYawToTargetAndUpdate( GetOuter()->GetTarget()->GetAbsOrigin() );
+			GetTarget()->AddFlag( FL_ATCONTROLS );
+			GetMotor()->SetIdealYawToTargetAndUpdate( GetTarget()->GetAbsOrigin() );
 		}
 		break;
 
@@ -234,7 +276,10 @@ bool CAI_BehaviorHeal::ShouldHealTarget( CBaseEntity *pTarget )
 	if ( pTarget->GetHealth() <= 0 )
 		return false;
 
-	return pTarget->GetHealth() <= m_flHealthThreshold;
+	if ( pTarget->GetHealth() > m_flHealthThreshold )
+		return false;
+
+	return true;
 }
 
 //-----------------------------------------------------------------------------
@@ -258,9 +303,10 @@ void CAI_BehaviorHeal::SetHealAmount( float flValue )
 //-----------------------------------------------------------------------------
 void CAI_BehaviorHeal::OnKilled( void )
 {
-	if ( GetOuter()->GetTarget() )
+	CBaseEntity *pTarget = GetOuter()->GetTarget();
+	if ( pTarget )
 	{
-		GetOuter()->GetTarget()->RemoveFlag( FL_ATCONTROLS );
+		pTarget->RemoveFlag( FL_ATCONTROLS );
 	}
 }
 

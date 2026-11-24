@@ -914,6 +914,13 @@ void CBlackMesaBaseDetonator::SetDamage( float flDamage )
 	m_flDamage = flDamage;
 }
 
+CBlackMesaBaseDetonator *ToBlackMesaBaseDetonator( CBaseEntity *pEntity )
+{
+	if ( !pEntity || !pEntity->IsDetonator() )
+		return NULL;
+	return static_cast< CBlackMesaBaseDetonator * >( pEntity );
+}
+
 float CBlackMesaBaseDetonator::GetDamage( void )
 {
 	return m_flDamage;

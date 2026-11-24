@@ -42,6 +42,7 @@ public:
 	void SetActiveSceneID( int nSceneID ) { m_nActiveSceneID.GetForModify() = nSceneID; }
 	void SetStage( int nStage ) { m_nStage.GetForModify() = nStage; }
 	void SetStageRestartReason( int nReason ) { m_nStageRestartReason.GetForModify() = nReason; }
+	void SetSurvivalWaveIndex( int nWave );
 
 	CNetworkVar( int, m_nActiveScenarioID );			// 0x368
 	CNetworkVar( int, m_nActiveSceneID );				// 0x36c

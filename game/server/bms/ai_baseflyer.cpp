@@ -23,7 +23,7 @@ int CAI_BaseFlyer::SelectSchedule( void )
 		return BaseClass::SelectSchedule();
 
 	if ( ( HasCondition( COND_LIGHT_DAMAGE ) || HasCondition( COND_HEAVY_DAMAGE ) ) &&
-		 ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT || random->RandomInt( 0, 10 ) <= 3 ) )
+		 ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT || random->RandomInt( 0, 10 ) < 4 ) )
 	{
 		if ( HasCondition( COND_HEAVY_DAMAGE ) )
 			return SCHED_BIG_FLINCH;
@@ -31,19 +31,24 @@ int CAI_BaseFlyer::SelectSchedule( void )
 		return SCHED_SMALL_FLINCH;
 	}
 
-	if ( GetEnemy() && GetEnemy()->IsAlive() && !HasCondition( COND_LOST_ENEMY ) &&
-		 ( !HasCondition( COND_ENEMY_UNREACHABLE ) || ( CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK1 ) || ( CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK2 ) ) )
+	if ( GetEnemy() && GetEnemy()->IsAlive() )
 	{
-		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-			return SCHED_MELEE_ATTACK1;
+		if ( HasCondition( COND_LOST_ENEMY ) )
+			return SCHED_FLYER_PATROL;
 
-		if ( HasCondition( COND_CAN_RANGE_ATTACK2 ) )
-			return SCHED_RANGE_ATTACK2;
+		if ( !HasCondition( COND_ENEMY_UNREACHABLE ) || ( CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK1 ) || ( CapabilitiesGet() & bits_CAP_INNATE_RANGE_ATTACK2 ) )
+		{
+			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+				return SCHED_MELEE_ATTACK1;
 
-		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
-			return SCHED_RANGE_ATTACK1;
+			if ( HasCondition( COND_CAN_RANGE_ATTACK2 ) )
+				return SCHED_RANGE_ATTACK2;
 
-		return SCHED_FLYER_CHASE_ENEMY;
+			if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+				return SCHED_RANGE_ATTACK1;
+
+			return SCHED_FLYER_CHASE_ENEMY;
+		}
 	}
 
 	return SCHED_FLYER_PATROL;
@@ -89,7 +94,7 @@ void CAI_BaseFlyer::StartTask( const Task_t *pTask )
 		if ( GetFlags() & FL_SWIM )
 		{
 			BaseClass::StartTask( pTask );
-			break;
+			return;
 		}
 
 		Forget( bits_MEMORY_INCOVER );

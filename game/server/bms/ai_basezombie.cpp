@@ -255,7 +255,9 @@ bool CAI_BaseZombie::CanFlinch( void )
 //---------------------------------------------------------
 bool CAI_BaseZombie::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	return dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) != NULL;
+	if ( dynamic_cast< CAI_DrowningBehavior * >( pBehavior ) )
+		return true;
+	return false;
 }
 
 //---------------------------------------------------------
@@ -327,7 +329,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 		return false;
 	}
 
-	float flNearestDist = MIN( dist, ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5 );
+	float flNearestDist = std::min( dist, (float)( ZOMBIE_FARTHEST_PHYSICS_OBJECT * 0.5f ) );
 	Vector vecDelta( flNearestDist, flNearestDist, GetHullHeight() * 2.0 );
 
 	class CZombieSwatEntitiesEnum : public CFlaggedEntitiesEnum
@@ -433,14 +435,7 @@ bool CAI_BaseZombie::FindNearestPhysicsObject( int iMaxMass )
 
 	m_hPhysicsEnt = pNearest;
 
-	if( m_hPhysicsEnt == NULL )
-	{
-		return false;
-	}
-	else
-	{
-		return true;
-	}
+	return m_hPhysicsEnt.IsValid();
 }
 
 //-----------------------------------------------------------------------------
@@ -814,11 +809,8 @@ HeadcrabRelease_t CAI_BaseZombie::ShouldReleaseHeadcrab( const CTakeDamageInfo &
 			}
 			else
 			{
-				if ( HasSpawnFlags( SF_ZOMBIE_NO_HEADCRAB ) )
-					return RELEASE_NO;
-
 				// Killed by a shot to body or something. Crab is ok!
-				return RELEASE_IMMEDIATE;
+				return ( m_spawnflags & SF_ZOMBIE_NO_HEADCRAB ) ? RELEASE_NO : RELEASE_IMMEDIATE;
 			}
 		}
 
@@ -879,7 +871,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 
 	// flDamageThreshold is what percentage of the creature's max health
 	// this amount of damage represents. (clips at 1.0)
-	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
+	float flDamageThreshold = std::min<float>( 1.0f, info.GetDamage() / m_iMaxHealth );
 	
 	// Being chopped up by a sharp physics object is a pretty special case
 	// so we handle it with some special code. Mainly for 
@@ -902,12 +894,12 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 		switch( release )
 		{
 		case RELEASE_IMMEDIATE:
-			ReleaseHeadcrab( info, EyePosition(), vec3_origin, true, true );
+			ReleaseHeadcrab( inputInfo, EyePosition(), vec3_origin, true, true );
 			break;
 
 		case RELEASE_RAGDOLL:
 			// Go a little easy on headcrab ragdoll force. They're light!
-			ReleaseHeadcrab( info, EyePosition(), inputInfo.GetDamageForce() * 0.25, true, false, true );
+			ReleaseHeadcrab( inputInfo, EyePosition(), inputInfo.GetDamageForce(), true, false, true );
 			break;
 
 		case RELEASE_RAGDOLL_SLICED_OFF:
@@ -915,7 +907,7 @@ int CAI_BaseZombie::OnTakeDamage_Alive( const CTakeDamageInfo &inputInfo )
 				EmitSound( "E3_Phystown.Slicer" );
 				Vector vecForce = inputInfo.GetDamageForce() * 0.1;
 				vecForce += Vector( 0, 0, 2000.0 );
-				ReleaseHeadcrab( info, EyePosition(), vecForce, true, false, true );
+				ReleaseHeadcrab( inputInfo, EyePosition(), vecForce, true, false, true );
 			}
 			break;
 
@@ -1028,24 +1020,14 @@ void CAI_BaseZombie::MoanSound( envelopePoint_t *pEnvelope, int iEnvelopeSize )
 //-----------------------------------------------------------------------------
 bool CAI_BaseZombie::IsChopped( const CTakeDamageInfo &info )
 {
-	float flDamageThreshold = MIN( info.GetDamage() / m_iMaxHealth, 1 );
+	float flDamageThreshold = std::min<float>( 1.0f, info.GetDamage() / m_iMaxHealth );
 
-	if ( m_iHealth > 0 )
-		return false;
-
-	if ( flDamageThreshold <= 0.5 )
-		return false;
-
-	if ( !( info.GetDamageType() & DMG_SLASH) )
-		return false;
-
-	if ( !( info.GetDamageType() & DMG_CRUSH) )
+	if ( m_iHealth > 0 || flDamageThreshold <= 0.5 || !( info.GetDamageType() & DMG_SLASH ) || !( info.GetDamageType() & DMG_CRUSH ) )
 		return false;
 
 	if ( info.GetDamageType() & DMG_REMOVENORAGDOLL )
 		return false;
 
-	// If you take crush and slash damage, you're hit by a sharp physics item.
 	return true;
 }
 
@@ -1322,7 +1304,9 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 	{
 		pHurt = m_hPhysicsEnt;
 
-		Vector vForce = ( pHurt->WorldSpaceCenter() - WorldSpaceCenter() ).Normalized() * ( 5 * 24 );
+		Vector vForce = pHurt->WorldSpaceCenter() - WorldSpaceCenter();
+		VectorNormalize( vForce );
+		vForce *= 5 * 24;
 
 		CTakeDamageInfo info( this, this, vForce, GetAbsOrigin(), iDamage, DMG_SLASH );
 		pHurt->TakeDamage( info );
@@ -1351,20 +1335,20 @@ CBaseEntity *CAI_BaseZombie::ClawAttack( float flDist, int iDamage, QAngle &qaVi
 			{
 			case ZOMBIE_BLOOD_LEFT_HAND:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_RIGHT_HAND:
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_BOTH_HANDS:
 				if( GetAttachment( "blood_left", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 
 				if( GetAttachment( "blood_right", vecBloodPos ) )
-					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), Min( 30, iDamage ) );
+					SpawnBlood( vecBloodPos, g_vecAttackDir, pHurt->BloodColor(), std::min( iDamage, 30 ) );
 				break;
 
 			case ZOMBIE_BLOOD_BITE:
@@ -2400,7 +2384,7 @@ void CAI_BaseZombie::ReleaseHeadcrab( const CTakeDamageInfo &info, const Vector 
 #ifdef _MSC_VER
 			float flHealth = max( 10.0f, fabs( info.GetDamage() ) );
 #else
-			float flHealth = MAX( 10.0f, fabs( info.GetDamage() ) );
+			float flHealth = std::max<float>( 10.0f, fabs( info.GetDamage() ) );
 #endif
 			pGib->SetHealth( flHealth );
 

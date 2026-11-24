@@ -23,7 +23,10 @@ int CAI_JumpBehavior::SelectSchedule( void )
 	if ( GetEnemy() )
 		return SCHED_JUMP_TO_ENEMY;
 
-	return GetTarget() ? SCHED_JUMP_TO_TARGET : SCHED_JUMP_FORWARD;
+	if ( GetTarget() )
+		return SCHED_JUMP_TO_TARGET;
+
+	return SCHED_JUMP_FORWARD;
 }
 
 //-----------------------------------------------------------------------------
@@ -59,6 +62,22 @@ bool CAI_JumpBehavior::CanSelectSchedule( void )
 //-----------------------------------------------------------------------------
 void CAI_JumpBehavior::GatherConditionsNotActive( void )
 {
+#ifdef _MSC_VER
+	if ( m_flJumpRange <= 0.0f )
+		return;
+
+	if ( GetEnemy() && ( GetOuter()->GetFlags() & FL_ONGROUND ) && GetOuter()->FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) && ( GetEnemy()->GetAbsOrigin() - GetOuter()->GetAbsOrigin() ).LengthSqr() <= Square( m_flJumpRange ) )
+	{
+		trace_t tr;
+		UTIL_TraceEntity( GetOuter(), GetOuter()->GetAbsOrigin(), GetOuter()->GetAbsOrigin() + Vector( 0, 0, 1 ), GetOuter()->PhysicsSolidMaskForEntity(), &tr );
+
+		if ( !tr.DidHit() )
+		{
+			SetCondition( COND_BETTER_WEAPON_AVAILABLE );
+			SetCondition( COND_CAN_JUMP );
+		}
+	}
+#else
 	if ( m_flJumpRange > 0.0f )
 	if ( GetEnemy() && ( GetOuter()->GetFlags() & FL_ONGROUND ) && GetOuter()->FVisible( GetEnemy(), MASK_BLOCKLOS, NULL ) && ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr() <= m_flJumpRange * m_flJumpRange )
 	{
@@ -71,6 +90,7 @@ void CAI_JumpBehavior::GatherConditionsNotActive( void )
 			SetCondition( COND_CAN_JUMP );
 		}
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------

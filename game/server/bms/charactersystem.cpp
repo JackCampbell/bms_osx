@@ -133,8 +133,6 @@ public:
 
 	virtual void OnEntityPreSpawned( CBaseEntity *pEntity )
 	{
-		if ( !pEntity )
-			return;
 		CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pEntity );
 		if ( !pAnimating )
 			return;
@@ -143,36 +141,23 @@ public:
 		CAI_BaseHumanoid *pHumanoid = dynamic_cast< CAI_BaseHumanoid * >( pEntity );
 		if ( !pHumanoid && !pAnimating->IsRagdoll() )
 			return;
-		const char *pszClassname = pAnimating->GetClassname();
-		if ( pAnimating->IsRagdoll() )
-		{
-			CRagdollProp *pRagdoll = dynamic_cast< CRagdollProp * >( pAnimating );
-			if ( pRagdoll && pRagdoll->GetMimicName() != NULL_STRING )
-				pszClassname = STRING( pRagdoll->GetMimicName() );
-		}
-		const char *pszName = STRING( pAnimating->GetEntityName() );
-		KeyValues *pCharacter = m_pCharacterManifest->FindKey( pszName );
-		if ( !pCharacter || pCharacter == m_pCharacterManifest )
-			pCharacter = ChooseCharacter( pAnimating, pszName, pszClassname );
-		m_pCurrentCharacter = pCharacter;
+		m_pCurrentCharacter = ChooseCharacter( pAnimating );
 		if ( !m_pCurrentCharacter )
 			return;
 		KeyValues *pModel = m_pCurrentCharacter->FindKey( "model" );
 		if ( pModel )
 		{
 			const char *pszModel = pModel->GetString();
-			if ( CBaseEntity::PrecacheModel( pszModel ) == -1 )
-				DevMsg( "### %s: %d - model: %s not found (%s)\n", __FUNCTION__, __LINE__, pszModel, pHumanoid->GetDebugName() );
-			else
+			if ( CBaseEntity::PrecacheModel( pszModel ) != -1 )
 				pAnimating->SetModelName( AllocPooledString( pszModel ) );
+			else
+#line 165
+				DevMsg( "### %s: %d - model: %s not found (%s)\n", __FUNCTION__, __LINE__, pszModel, pHumanoid->GetDebugName() );
 		}
 	}
 
 	virtual void OnEntitySpawned( CBaseEntity *pEntity )
 	{
-		if ( !pEntity )
-			return;
-
 		CBaseAnimating *pAnimating = dynamic_cast< CBaseAnimating * >( pEntity );
 		if ( !pAnimating )
 			return;
@@ -181,19 +166,18 @@ public:
 			return;
 
 		CAI_BaseHumanoid *pHumanoid = dynamic_cast< CAI_BaseHumanoid * >( pEntity );
+		if ( !pHumanoid && !pAnimating->IsRagdoll() )
+			return;
+
+		if ( !m_pCurrentCharacter )
+			return;
+
 		if ( pHumanoid )
 		{
-			if ( !m_pCurrentCharacter )
-				return;
-
 			for ( LocalFlexController_t i = LocalFlexController_t(0); i < pAnimating->GetNumFlexControllers(); ++i )
 			{
 				pHumanoid->SetFlexWeight( i, 0.0f );
 			}
-		}
-		else if ( !pAnimating->IsRagdoll() || !m_pCurrentCharacter )
-		{
-			return;
 		}
 
 		for ( int i = 0; i < pAnimating->GetNumBodyGroups(); i++ )
@@ -211,6 +195,7 @@ public:
 					if ( iFlex != -1 )
 						pHumanoid->SetFlexWeight( iFlex, pFlex->GetFloat() );
 					else
+#line 214
 						DevMsg( "### %s: %d - flex_data: %s not found (%s)\n", __FUNCTION__, __LINE__, pFlex->GetName(), pHumanoid->GetDebugName() );
 				}
 			}
@@ -221,27 +206,18 @@ public:
 					int iGroup = pAnimating->FindBodygroupByName( pGroup->GetName() );
 					if ( iGroup != -1 )
 					{
-						int nValue = [&]() -> int {
-							const char *pszValues = pGroup->GetString();
-							if ( pszValues )
-							{
-								CUtlVector< int > values;
-								for ( char *pszToken = strtok( (char *)pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
-									values.AddToTail( atoi( pszToken ) );
-								if ( values.Count() > 0 )
-									return values[ RandomInt( 0, values.Count() - 1 ) ];
-							}
-							return 0;
-						}();
+						int nValue = ParseRandomValue( pGroup->GetString() );
 
 						mstudiobodyparts_t *pBodypart = pAnimating->GetModelPtr()->pBodypart( iGroup );
 
 						if ( nValue < 0 || nValue >= pBodypart->nummodels )
+#line 240
 							DevMsg( "### %s: %d - bodygroup_data: %s has invalid value (minimum: 0, maximum: %d, value: %d) (%s)\n", __FUNCTION__, __LINE__, pGroup->GetName(), pBodypart->nummodels, nValue, pHumanoid->GetDebugName() );
 						else
 							pAnimating->SetBodygroup( iGroup, nValue );
 					}
 					else
+#line 245
 						DevMsg( "### %s: %d - bodygroup_data: %s not found (%s)\n", __FUNCTION__, __LINE__, pGroup->GetName(), pHumanoid->GetDebugName() );
 				}
 			}
@@ -252,22 +228,12 @@ public:
 			}
 			else if ( !stricmp( pKey->GetName(), "skin" ) )
 			{
-				int nSkin = [&]() -> int {
-					const char *pszValues = pKey->GetString();
-					if ( pszValues )
-					{
-						CUtlVector< int > values;
-						for ( char *pszToken = strtok( (char *)pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
-							values.AddToTail( atoi( pszToken ) );
-						if ( values.Count() > 0 )
-							return values[ RandomInt( 0, values.Count() - 1 ) ];
-					}
-					return 0;
-				}();
+				int nSkin = ParseRandomValue( pKey->GetString() );
 				CStudioHdr *pStudioHdr = pAnimating->GetModelPtr();
 				if ( nSkin >= 0 && nSkin < pStudioHdr->numskinfamilies() )
 					pAnimating->m_nSkin = nSkin;
 				else
+#line 271
 					DevMsg( "### %s: %d - skin: has invalid value (minimum: 0, maximum: %d, value: %d) (%s)\n", __FUNCTION__, __LINE__, pStudioHdr->numskinfamilies(), nSkin, pHumanoid->GetDebugName() );
 			}
 			else if ( pHumanoid )
@@ -279,8 +245,7 @@ public:
 		m_pCurrentCharacter = NULL;
 	}
 
-
-
+#line 284
 	virtual void PostInit()
 	{
 		DevMsg( "### %s: %d\n", __FUNCTION__, __LINE__ );
@@ -299,11 +264,51 @@ public:
 	}
 
 private:
+	int ParseRandomValue( const char *pszValues )
+	{
+		if ( pszValues )
+		{
+			CUtlVector< int > values;
+			for ( char *pszToken = strtok( (char *)pszValues, " ," ); pszToken; pszToken = strtok( NULL, " ," ) )
+				values.AddToTail( atoi( pszToken ) );
+			if ( values.Count() > 0 )
+				return values[ RandomInt( 0, values.Count() - 1 ) ];
+		}
+		return 0;
+	}
+	int ChooseWeightedIndex( const CUtlVector< float > &weights, float flTotalWeight )
+	{
+		float flTarget = RandomFloat( 0.0f, 1.0f ) * flTotalWeight;
+		float flSum = 0.0f;
+		for ( int i = 0; i < weights.Count(); i++ )
+		{
+			flSum += weights[ i ];
+			if ( flTarget <= flSum )
+				return i;
+		}
+
+		return RandomInt( 0, weights.Count() - 1 );
+	}
+
 	// Weighted random pick among the manifest entries for this classname;
 	// templates remember their pick so every spawned copy gets the same character
-	KeyValues *ChooseCharacter( CBaseAnimating *pAnimating, const char *pszName, const char *pszClassname )
+	KeyValues *ChooseCharacter( CBaseAnimating *pAnimating )
 	{
-		unsigned short iTemplate = m_TemplateCharacters.Find( pszName );
+		const char *pszClassname = pAnimating->GetClassname();
+		if ( pAnimating->IsRagdoll() )
+		{
+			CRagdollProp *pRagdoll = dynamic_cast< CRagdollProp * >( pAnimating );
+			if ( pRagdoll && pRagdoll->GetMimicName() != NULL_STRING )
+				pszClassname = STRING( pRagdoll->GetMimicName() );
+		}
+
+		const char *pszName = STRING( pAnimating->GetEntityName() );
+		KeyValues *pCharacter = m_pCharacterManifest->FindKey( pszName );
+		if ( pCharacter && pCharacter != m_pCharacterManifest )
+			return pCharacter;
+
+		const char *pszKey = pszName ? pszName : pszClassname;
+		int iTemplate = m_TemplateCharacters.Find( pszKey );
 		if ( iTemplate != m_TemplateCharacters.InvalidIndex() )
 		{
 			return m_TemplateCharacters[ iTemplate ];
@@ -313,37 +318,25 @@ private:
 			CUtlVector< KeyValues * > candidates;
 			CUtlVector< float > weights;
 			float flTotalWeight = 0.0f;
-			for ( KeyValues *pCharacter = m_pCharacterManifest->GetFirstSubKey(); pCharacter; pCharacter = pCharacter->GetNextKey() )
+			for ( KeyValues *pEntry = m_pCharacterManifest->GetFirstSubKey(); pEntry; pEntry = pEntry->GetNextKey() )
 			{
-				if ( !stricmp( pCharacter->GetName(), pszClassname ) )
+				if ( !stricmp( pEntry->GetName(), pszClassname ) )
 				{
-					float flWeight = pCharacter->GetFloat( "weight", 1.0f );
+					float flWeight = pEntry->GetFloat( "weight", 1.0f );
 					flTotalWeight += flWeight;
 					weights.AddToTail( flWeight );
-					candidates.AddToTail( pCharacter );
+					candidates.AddToTail( pEntry );
 				}
 			}
 
 			if ( candidates.Count() > 0 )
 			{
-				float flTarget = RandomFloat( 0.0f, 1.0f ) * flTotalWeight;
-				int iSelected;
-				float flSum = 0.0f;
-				for ( iSelected = 0; iSelected < weights.Count(); iSelected++ )
-				{
-					flSum += weights[ iSelected ];
-					if ( flTarget <= flSum )
-						break;
-				}
+				int iSelected = ChooseWeightedIndex( weights, flTotalWeight );
+				KeyValues *pPicked = candidates[ iSelected ];
+				if ( pAnimating->IsTemplate() && pPicked )
+					m_TemplateCharacters.Insert( pszKey, pPicked->MakeCopy() );
 
-				if ( iSelected >= weights.Count() )
-					iSelected = RandomInt( 0, weights.Count() - 1 );
-
-				KeyValues *pCharacter = candidates[ iSelected ];
-				if ( pAnimating->IsTemplate() && pCharacter )
-					m_TemplateCharacters.Insert( pszName, pCharacter->MakeCopy() );
-
-				return pCharacter;
+				return pPicked;
 			}
 		}
 

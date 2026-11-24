@@ -21,14 +21,17 @@ ActionResult< CBotAI > CBotAttack::OnStart( CBotAI *me, Action< CBotAI > *priorA
 //-----------------------------------------------------------------------------
 bool CBotAttack::IsPossible( CBotAI *me )
 {
-	if ( me->IsMeleeAttacking() )
-		return false;
+	if ( !me->IsMeleeAttacking() )
+	{
+		const CKnownEntity *threat = me->GetVisionInterface()->GetPrimaryKnownThreat();
+		if ( threat != NULL && !threat->IsObsolete() && me->GetIntentionInterface()->ShouldAttack( me, threat ) )
+		{
+			if ( me->IsRangeLessThan( threat->GetEntity()->GetAbsOrigin(), me->GetDesiredEngageRange() ) )
+				return true;
+		}
+	}
 
-	const CKnownEntity *threat = me->GetVisionInterface()->GetPrimaryKnownThreat();
-	if ( threat == NULL || threat->IsObsolete() || !me->GetIntentionInterface()->ShouldAttack( me, threat ) )
-		return false;
-
-	return me->IsRangeLessThan( threat->GetEntity()->GetAbsOrigin(), me->GetDesiredEngageRange() );
+	return false;
 }
 
 //-----------------------------------------------------------------------------

@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include <algorithm>
 #include "ai_basehelicopter.h"
 #include "gib.h"
 #include "props.h"
@@ -60,11 +61,11 @@ CBaseEntity *CAI_BaseHelicopter::GetTrackPatherTargetEnt()
 float CAI_BaseHelicopter::GetSpeed()
 {
 	float flSpeed = GetPathMaxSpeed();
-	if ( flSpeed == 0.0f )
+	if ( flSpeed != 0.0f )
 	{
-		flSpeed = BaseClass::GetSpeed();
+		return flSpeed;
 	}
-	return flSpeed;
+	return BaseClass::GetSpeed();
 }
 
 void CAI_BaseHelicopter::InputActivate( inputdata_t &inputdata )
@@ -74,11 +75,10 @@ void CAI_BaseHelicopter::InputActivate( inputdata_t &inputdata )
 
 bool CAI_BaseHelicopter::PathTrackForceAngles()
 {
-	CPathTrack *pTarget = GetDestPathTarget();
-	if ( !pTarget )
-		return false;
+	if ( GetDestPathTarget() )
+		return GetDestPathTarget()->HasSpawnFlags( SF_PATH_FORCE_ANGLES );
 
-	return pTarget->HasSpawnFlags( SF_PATH_FORCE_ANGLES );
+	return false;
 }
 
 bool CAI_BaseHelicopter::GetTrackPatherTarget( Vector *pPos )
@@ -150,13 +150,11 @@ void CAI_BaseHelicopter::UpdateOnRemove()
 
 bool CAI_BaseHelicopter::CreateComponents()
 {
-	bool bResult = BaseClass::CreateComponents();
-	if ( bResult )
-	{
-		m_RotorWash.Init( this );
-	}
+	if ( !BaseClass::CreateComponents() )
+		return false;
 
-	return bResult;
+	m_RotorWash.Init( this );
+	return true;
 }
 
 void CAI_BaseHelicopter::UpdateNavigation()
@@ -275,18 +273,14 @@ void CAI_BaseHelicopter::SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways )
 
 void CAI_BaseHelicopter::InputSetHealth( inputdata_t &inputdata )
 {
-	int iNewHealth = inputdata.value.Int();
-
-	if ( iNewHealth <= m_iMaxHealth )
+	if ( inputdata.value.Int() > m_iMaxHealth )
 	{
-		SetHealth( iNewHealth );
-		return;
+		SetHealth( inputdata.value.Int() );
+		m_iMaxHealth = std::max( m_iMaxHealth.Get(), m_iHealth.Get() );
 	}
-
-	SetHealth( iNewHealth );
-	if ( iNewHealth > m_iMaxHealth )
+	else
 	{
-		SetMaxHealth( iNewHealth );
+		SetHealth( inputdata.value.Int() );
 	}
 }
 
@@ -297,8 +291,7 @@ bool CAI_BaseHelicopter::Event_Gibbed( const CTakeDamageInfo &info )
 
 	if ( GetMotionTarget() )
 	{
-		variant_t emptyVariant;
-		GetMotionTarget()->AcceptInput( "FireCrashOutput", this, this, emptyVariant, 0 );
+		GetMotionTarget()->AcceptInput( "FireCrashOutput", this, this, variant_t(), 0 );
 	}
 
 	m_OnKilled.FireOutput( this, this );
@@ -367,10 +360,7 @@ void CAI_BaseHelicopter::ComputeIdealPosition( Vector &vecPosition )
 	if ( flDistToDesiredPosition > GetSpeed() )
 	{
 		float flSpeed = GetSpeed();
-		const Vector &vVel = GetAbsVelocity();
-		float flCurrentSpeed = sqrtf( vVel.x * vVel.x + vVel.z * vVel.z + vVel.y * vVel.y );
-		const Vector &vAcc = GetMaxAngularAccel();
-		float flMaxSpeed = Min( flCurrentSpeed + sqrtf( vAcc.x * vAcc.x + vAcc.z * vAcc.z + vAcc.y * vAcc.y ), flSpeed );
+		float flMaxSpeed = std::min( GetAbsVelocity().Length() + GetMaxAngularAccel().Length(), flSpeed );
 		vecPosition *= flMaxSpeed / flDistToDesiredPosition;
 	}
 	else if ( IsOnPathTrack() )
@@ -388,7 +378,8 @@ bool CAI_BaseHelicopter::OverrideMove( float flInterval )
 {
 	UpdateNavigation();
 
-	return BaseClass::OverrideMove( flInterval );
+	BaseClass::OverrideMove( flInterval );
+	return true;
 }
 
 int CAI_BaseHelicopter::OnTakeDamage_Alive( const CTakeDamageInfo &info )
@@ -520,12 +511,12 @@ void CAI_BaseHelicopter::StartUp()
 
 void CAI_BaseHelicopter::CreateRandomExplosion( int nCount )
 {
-	if ( !GetModelPtr() )
-		return;
-
-	for ( int i = 0; i < Min( nCount, GetModelPtr()->numbones() ); i++ )
+	if ( GetModelPtr() )
 	{
-		CreateExplosion( false, Vector( 0, 0, 0 ) );
+		for ( int i = 0; i < std::min( GetModelPtr()->numbones(), nCount ); i++ )
+		{
+			CreateExplosion( false, Vector( 0, 0, 0 ) );
+		}
 	}
 }
 
@@ -559,43 +550,44 @@ void CAI_BaseHelicopter::Event_Killed( const CTakeDamageInfo &info )
 	SetCollisionBounds( -Vector( flRadius, flRadius, flRadius ), Vector( flRadius, flRadius, flRadius ) );
 
 	IPhysicsObject *pPhysicsObject = physenv->CreateSphereObject( flRadius, 0, WorldSpaceCenter(), GetAbsAngles(), &params, false );
-	if ( !pPhysicsObject )
+	if ( pPhysicsObject )
+	{
+		VPhysicsDestroyObject();
+		VPhysicsSetObject( pPhysicsObject );
+
+		SetAirSpeed( GetMaxSpeed() );
+		SetHomingLinearPrecision( 0.25f );
+		SetHomingAngularPrecision( 0.01f );
+
+		FindNearestCrashPoint();
+
+		AngularImpulse angImpulse( 0, 0, 100 );
+		pPhysicsObject->Wake();
+		pPhysicsObject->SetVelocity( &GetAbsVelocity(), &angImpulse );
+
+		if ( GetMotionTarget() )
+		{
+			pPhysicsObject->EnableGravity( false );
+			pPhysicsObject->EnableDrag( false );
+
+			m_pCrashingController = physenv->CreateMotionController( this );
+			m_pCrashingController->AttachObject( pPhysicsObject, false );
+		}
+
+		SetMoveType( MOVETYPE_VPHYSICS );
+		SetSolid( SOLID_BBOX );
+		SetSolidFlags( FSOLID_NOT_STANDABLE );
+
+		m_BoneFollowerManager.DestroyBoneFollowers();
+
+		m_takedamage = DAMAGE_NO;
+		m_lifeState = LIFE_DYING;
+	}
+	else
 	{
 		Warning( "Helicopter could not initialize vphysics, attempting to gib instead\n" );
 		Event_Gibbed( info );
-		return;
 	}
-
-	VPhysicsDestroyObject();
-	VPhysicsSetObject( pPhysicsObject );
-
-	SetAirSpeed( GetMaxSpeed() );
-	SetHomingLinearPrecision( 0.25f );
-	SetHomingAngularPrecision( 0.01f );
-
-	FindNearestCrashPoint();
-
-	AngularImpulse angImpulse( 0, 0, 100 );
-	pPhysicsObject->Wake();
-	pPhysicsObject->SetVelocity( &GetAbsVelocity(), &angImpulse );
-
-	if ( GetMotionTarget() )
-	{
-		pPhysicsObject->EnableGravity( false );
-		pPhysicsObject->EnableDrag( false );
-
-		m_pCrashingController = physenv->CreateMotionController( this );
-		m_pCrashingController->AttachObject( pPhysicsObject, false );
-	}
-
-	SetMoveType( MOVETYPE_VPHYSICS );
-	SetSolid( SOLID_BBOX );
-	SetSolidFlags( FSOLID_NOT_STANDABLE );
-
-	m_BoneFollowerManager.DestroyBoneFollowers();
-
-	m_takedamage = DAMAGE_NO;
-	m_lifeState = LIFE_DYING;
 }
 
 //-----------------------------------------------------------------------------

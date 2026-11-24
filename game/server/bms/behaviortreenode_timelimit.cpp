@@ -31,14 +31,16 @@ void CBehaviorTreeNodeTimeLimit::Initialize()
 //-----------------------------------------------------------------------------
 BehaviorResult_e CBehaviorTreeNodeTimeLimit::Update()
 {
-	if ( !m_pChild )
-		return BEHAVIOR_INVALID;
-
-	if ( gpGlobals->curtime - m_flTimeOnInitialization > m_flTimeValue )
+	if ( m_pChild )
 	{
-		m_pChild->Terminate();
-		return BEHAVIOR_FAILURE;
+		if ( gpGlobals->curtime - m_flTimeOnInitialization > m_flTimeValue )
+		{
+			m_pChild->Terminate();
+			return BEHAVIOR_FAILURE;
+		}
+
+		return m_pChild->Tick();
 	}
 
-	return m_pChild->Tick();
+	return BEHAVIOR_INVALID;
 }

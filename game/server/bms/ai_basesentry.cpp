@@ -102,11 +102,18 @@ int CAI_BaseSentry::SelectSchedule()
 //-----------------------------------------------------------------------------
 void CAI_BaseSentry::InputRetire( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( m_bDeployed && m_lifeState == LIFE_ALIVE )
+	{
+		InputToggle( inputdata );
+	}
+#else
 	if ( !m_bDeployed || m_lifeState != LIFE_ALIVE )
 		return;
 
 	m_bDeployed = false;
 	SetSchedule( SCHED_SENTRY_RETIRE );
+#endif
 }
 
 void CAI_BaseSentry::InputToggle( inputdata_t &inputdata )
@@ -120,11 +127,18 @@ void CAI_BaseSentry::InputToggle( inputdata_t &inputdata )
 
 void CAI_BaseSentry::InputDeploy( inputdata_t &inputdata )
 {
+#ifdef _MSC_VER
+	if ( !m_bDeployed && m_lifeState == LIFE_ALIVE )
+	{
+		InputToggle( inputdata );
+	}
+#else
 	if ( m_bDeployed || m_lifeState != LIFE_ALIVE )
 		return;
 
 	m_bDeployed = true;
 	SetSchedule( SCHED_SENTRY_DEPLOY );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -189,7 +203,7 @@ void CAI_BaseSentry::AimGun( float flInterval )
 
 	float flPitch = GetPoseParameter( m_iPitch );
 	float flYaw = GetPoseParameter( m_iYaw );
-	float flSpeed = GetMotorSpeed();
+	float flSpeed = GetMotorSpeed() * flInterval;
 
 	m_angDelta.x = AngleDistance( clamp( m_angLocalTarget.x, m_flMinPitch, m_flMaxPitch ), flPitch );
 	m_angDelta.y = AngleDistance( clamp( m_angLocalTarget.y, m_flMinYaw, m_flMaxYaw ), flYaw );
@@ -199,7 +213,6 @@ void CAI_BaseSentry::AimGun( float flInterval )
 	{
 		SetAimingGun( true );
 
-		flSpeed *= flInterval;
 		SetPoseParameter( m_iPitch, flPitch + clamp( m_angDelta.x, -flSpeed, flSpeed ) );
 		SetPoseParameter( m_iYaw, flYaw + clamp( m_angDelta.y, -flSpeed, flSpeed ) );
 
@@ -215,7 +228,9 @@ void CAI_BaseSentry::AimGun( float flInterval )
 //-----------------------------------------------------------------------------
 bool CAI_BaseSentry::IsDeployed() const
 {
-	return ( m_lifeState == LIFE_ALIVE ) ? m_bDeployed : false;
+	if ( m_lifeState == LIFE_ALIVE && m_bDeployed )
+		return true;
+	return false;
 }
 
 bool CAI_BaseSentry::IsRetired() const
@@ -345,15 +360,7 @@ void CAI_BaseSentry::RunAI()
 		Vector vecSmoke;
 		if ( GetAttachment( "smoke", vecSmoke ) )
 		{
-			Vector vecPos;
-			Vector vecDir;
-			vecDir.Random( -1, 1 );
-
-			Vector vecOffset;
-			vecOffset.Random( -7, 7 );
-			VectorAdd( vecSmoke, vecOffset, vecPos );
-
-			UTIL_BloodDrips( vecPos, vecDir, BLOOD_COLOR_MECH, 4 );
+			UTIL_BloodDrips( RandomVector( -7, 7 ) + vecSmoke, RandomVector( -1, 1 ), BLOOD_COLOR_MECH, 4 );
 		}
 	}
 

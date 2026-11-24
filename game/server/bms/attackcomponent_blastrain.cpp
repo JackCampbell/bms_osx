@@ -123,14 +123,12 @@ void CBlastRainSingleAttackController::Terminate( bool bRemove )
 {
 	if ( m_StateCurrent == STATE_CHARGE )
 	{
-		m_StateCurrent = STATE_EXPLODE;
-		Explode();
+		GotoState( STATE_EXPLODE );
 	}
 
 	if ( bRemove )
 	{
-		m_StateCurrent = STATE_FINISHED;
-		RemoveWarningEffect();
+		GotoState( STATE_FINISHED );
 	}
 }
 
@@ -153,7 +151,7 @@ void CBlastRainSingleAttackController::OnBeginState( const State &state )
 {
 	float flCurTime = gpGlobals->curtime;
 
-	switch ( m_StateCurrent )
+	switch ( (unsigned int)m_StateCurrent )
 	{
 	case STATE_CHARGE:
 		{
@@ -187,7 +185,38 @@ void CBlastRainSingleAttackController::OnBeginState( const State &state )
 		break;
 
 	case STATE_EXPLODE:
-		Explode();
+		{
+			CParticleSystem *pParticles = m_hWarningParticleSystem;
+			if ( pParticles && !pParticles->IsMarkedForDeletion() )
+			{
+				pParticles->StopSound( "npc.nihilanth.mortar_charge" );
+
+				if ( s_flNextAvailableSoundCue < flCurTime )
+				{
+					s_flNextAvailableSoundCue = flCurTime + 0.09375f;
+					pParticles->EmitSound( "npc.nihilanth.mortar_explode" );
+				}
+
+				pParticles->StopParticleSystem();
+			}
+
+			if ( m_bPhase3 )
+			{
+				DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode_phase3", m_vecObjectOrigin, vec3_angle );
+			}
+			else
+			{
+				DispatchParticleEffect( "nihilanth_attack_bullethell_zap_explode", m_vecObjectOrigin, vec3_angle );
+			}
+
+			CBaseCombatCharacter *pParent = m_hParentCombatCharacter;
+			if ( pParent && !pParent->IsMarkedForDeletion() )
+			{
+				CTakeDamageInfo info( pParent, pParent, m_flDamageAmount, DMG_GENERIC );
+				info.SetMaxDamage( m_flDamageAmount * 0.5f + 1.0f );
+				RadiusDamage( info, m_vecObjectOrigin + Vector( 0, 0, 10 ), m_flDamageRadius, CLASS_NONE, pParent );
+			}
+		}
 		break;
 
 	case STATE_FINISHED:
@@ -212,7 +241,7 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 	switch ( (unsigned int)m_StateCurrent )
 	{
 	case STATE_INIT:
-		m_StateCurrent = STATE_DELAY;
+		GotoState( STATE_DELAY );
 		break;
 
 	case STATE_DELAY:
@@ -221,9 +250,12 @@ void CBlastRainSingleAttackController::Tick( float flFrameTime )
 		break;
 
 	case STATE_CHARGE:
+		if ( bTimeUp )
+			GotoState( STATE_EXPLODE );
+
 	case STATE_EXPLODE:
 		if ( bTimeUp )
-			Terminate( true );
+			GotoState( STATE_FINISHED );
 		break;
 
 	default:
@@ -237,8 +269,9 @@ void CAttackComponentBlastRain::Tick( float flFrameTime )
 {
 	FOR_EACH_VEC_BACK( m_BlastRainSingleAttackControllersList, i )
 	{
-		m_BlastRainSingleAttackControllersList[i].Tick( flFrameTime );
-		if ( m_BlastRainSingleAttackControllersList[i].IsFinished() )
+		CBlastRainSingleAttackController &controller = m_BlastRainSingleAttackControllersList[i];
+		controller.Tick( flFrameTime );
+		if ( controller.IsFinished() )
 		{
 			m_BlastRainSingleAttackControllersList.Remove( i );
 		}
@@ -280,7 +313,7 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 			Vector vecGround = config.m_vecOrigin;
 
 			trace_t tr;
-			UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			UTIL_TraceLine( config.m_vecOrigin + Vector( 0, 0, 96 ), config.m_vecOrigin - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 			if ( tr.DidHit() )
 			{
 				vecGround = tr.endpos;
@@ -298,7 +331,7 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 			Vector vecGround = config.m_vecOrigin;
 
 			trace_t tr;
-			UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+			UTIL_TraceLine( config.m_vecOrigin + Vector( 0, 0, 96 ), config.m_vecOrigin - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 			if ( tr.DidHit() )
 			{
 				vecGround = tr.endpos;
@@ -321,17 +354,19 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 	{
 		Vector &vecPoint = attackPoints[i];
 
+		float flHeightDiff = 0.0f;
 		trace_t tr;
 		UTIL_TraceLine( vecPoint + Vector( 0, 0, 96 ), vecPoint - Vector( 0, 0, 4096 ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 		if ( tr.DidHit() )
 		{
-			float flHeightDiff = tr.endpos.z - vecPoint.z;
+			flHeightDiff = abs( tr.endpos.z - vecPoint.z );
 			vecPoint.z = tr.endpos.z;
-			if ( abs( flHeightDiff ) > 64.0f && !bKeepAllPoints )
-			{
-				nRemoved++;
-				attackPoints.Remove( i );
-			}
+		}
+
+		if ( !bKeepAllPoints && flHeightDiff > 64.0f )
+		{
+			nRemoved++;
+			attackPoints.Remove( i );
 		}
 	}
 
@@ -339,11 +374,11 @@ void CAttackComponentBlastRain::LaunchBlastRainOnPoints( const CUtlVector<Vector
 
 	for ( int i = attackPoints.Count() - 1; i >= 0; i-- )
 	{
-		float flDelay = RandomFloat( config.m_flDelayMin, config.m_flDelayMax );
+		float flDelay = RandomFloat( config.m_flDelayMin, config.m_flDelayMax ) * ( i / 4 );
 		float flChargeTime = RandomFloat( config.m_flChargeTimeMin, config.m_flChargeTimeMax );
 
 		CBlastRainSingleAttackController controller;
-		controller.ConfigureSingleAttackController( GetParentCombatCharacter(), attackPoints[i], flDelay * ( i / 4 ), flChargeTime, config.m_flDamage, config.m_flDamageRadius, pNihilanth );
+		controller.ConfigureSingleAttackController( GetParentCombatCharacter(), attackPoints[i], flDelay, flChargeTime, config.m_flDamage, config.m_flDamageRadius, pNihilanth );
 		m_BlastRainSingleAttackControllersList.AddToTail( controller );
 	}
 
@@ -357,7 +392,7 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 	Vector vecGround = config.m_vecOrigin;
 
 	trace_t tr;
-	UTIL_TraceLine( vecGround + Vector( 0, 0, 96 ), vecGround - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
+	UTIL_TraceLine( config.m_vecOrigin + Vector( 0, 0, 96 ), config.m_vecOrigin - Vector( 0, 0, MAX_COORD_INTEGER ), MASK_SOLID_BRUSHONLY, NULL, COLLISION_GROUP_NONE, &tr );
 	if ( tr.DidHit() )
 	{
 		vecGround = tr.endpos;
@@ -365,6 +400,27 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 
 	CUtlVector<Vector> points;
 
+#ifdef _MSC_VER
+	int nRings = ceil( config.m_flAttackRadius / config.m_flSpacing );
+	for ( int iRing = 0; iRing < nRings; iRing++ )
+	{
+		float flRadius = iRing * config.m_flSpacing;
+		int nNumPoints = ceil( ( 2.0f * M_PI_F * flRadius ) / config.m_flSpacing + FLT_EPSILON );
+		float flAngleStep = ( 2.0f * M_PI_F ) / nNumPoints;
+
+		for ( float flAngle = RandomFloat( 0.0f, 1.0f ) * flAngleStep * 0.5f; flAngle < 2.0f * M_PI_F; flAngle += flAngleStep )
+		{
+			float flX = sinf( flAngle ) * flRadius;
+			float flY = cosf( flAngle ) * flRadius;
+
+			float flJitterX = ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f ) * RandomFloat( 0.0078125f, 1.0f );
+			float flJitterY = ( ( RandomFloat( 0.0f, 1.0f ) < 0.5f ) ? -1.0f : 1.0f ) * RandomFloat( 0.0078125f, 1.0f );
+			Vector vecJitter( flJitterX, flJitterY, 0.0f );
+
+			points.AddToTail( vecJitter.Normalized() * ( RandomFloat( 0.0f, 1.0f ) * config.m_flSpacing * 0.5f ) + Vector( flX, flY, 0.0f ) + vecGround );
+		}
+	}
+#else
 	int nRings = ceilf( config.m_flAttackRadius / config.m_flSpacing );
 	for ( int iRing = 0; iRing < nRings; iRing++ )
 	{
@@ -390,6 +446,7 @@ void CAttackComponentBlastRain::LaunchBlastRain( const BlastRainAttackConfigurat
 			points.AddToTail( vecGround + vecOffset + vecJitter * flJitter );
 		}
 	}
+#endif
 
 	LaunchBlastRainOnPoints( points, config, 0, vec3_origin, pNihilanth, false );
 }

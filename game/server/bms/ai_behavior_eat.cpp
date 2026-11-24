@@ -93,10 +93,10 @@ void CAI_EatBehavior::StartTask( const Task_t *pTask )
 			}
 
 			AIMoveTrace_t moveTrace;
-			GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0, 0, &moveTrace );
+			GetOuter()->GetMoveProbe()->MoveLimit( NAV_GROUND, GetAbsOrigin(), vecGoal, MASK_SOLID_BRUSHONLY, NULL, 0.0f, &moveTrace );
 			if ( GetOuter()->GetMoveProbe()->CheckStandPosition( moveTrace.vEndPosition, MASK_SOLID_BRUSHONLY ) )
 			{
-				if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, moveTrace.vEndPosition ) ) )
+				if ( GetNavigator()->SetGoal( AI_NavGoal_t( moveTrace.vEndPosition ) ) )
 				{
 					GetNavigator()->SetArrivalDirection( m_hCorpse );
 					TaskComplete();
@@ -188,6 +188,8 @@ void CAI_EatBehavior::RunTask( const Task_t *pTask )
 //-----------------------------------------------------------------------------
 void CAI_EatBehavior::CheckForCorpses( void )
 {
+	AISoundIter_t iter;
+
 	if ( gpGlobals->curtime < m_flNextCorpseSniff )
 		return;
 
@@ -214,12 +216,12 @@ void CAI_EatBehavior::CheckForCorpses( void )
 	if ( gpGlobals->curtime - GetOuter()->GetLastDamageTime() < 3.0f )
 		return;
 
-	if ( !m_hCorpse || GetOuter()->IsUnreachable( m_hCorpse ) )
+	if ( !m_hCorpse.Get() || GetOuter()->IsUnreachable( m_hCorpse ) )
 	{
 		m_hCorpse = NULL;
 
 		CBaseEntity *pEntity = NULL;
-		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetOuter()->GetAbsOrigin(), 512 ) ) != NULL )
+		while ( ( pEntity = gEntList.FindEntityInSphere( pEntity, GetAbsOrigin(), 512 ) ) != NULL )
 		{
 			if ( GetOuter()->IsUnreachable( pEntity ) )
 				continue;
@@ -232,7 +234,6 @@ void CAI_EatBehavior::CheckForCorpses( void )
 		{
 			GetOuter()->GetSenses()->Listen();
 
-			AISoundIter_t iter;
 			for ( CSound *pSound = GetOuter()->GetSenses()->GetFirstHeardSound( &iter ); pSound; pSound = GetOuter()->GetSenses()->GetNextHeardSound( &iter ) )
 			{
 				if ( !pSound->FIsSound() && pSound->IsSoundType( SOUND_CARCASS | SOUND_MEAT | SOUND_GARBAGE ) )
@@ -253,12 +254,12 @@ void CAI_EatBehavior::CheckForCorpses( void )
 //-----------------------------------------------------------------------------
 bool CAI_EatBehavior::CanSelectSchedule( void )
 {
-	if ( GetOuter()->IsInterruptable() )
-	{
-		CheckForCorpses();
-		if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
-			return true;
-	}
+	if ( !GetOuter()->IsInterruptable() )
+		return false;
+
+	CheckForCorpses();
+	if ( HasCondition( COND_FOUND_CORPSE ) || HasCondition( COND_SMELL_FOOD ) )
+		return true;
 
 	return false;
 }

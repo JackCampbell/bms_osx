@@ -69,3 +69,8 @@ int CDirectorResource::UpdateTransmitState( void )
 {
 	return SetTransmitState( FL_EDICT_ALWAYS );
 }
+
+void CDirectorResource::SetSurvivalWaveIndex( int nWave )
+{
+	m_nSurivalWaveIndex = nWave;
+}

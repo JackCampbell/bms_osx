@@ -165,6 +165,16 @@ void CDirectorScenarioSurvival::Init( void )
 				continue;
 			}
 
+#ifdef _MSC_VER
+			const char *pszSceneId = pScene->GetString( "SceneId" );
+			if ( V_stricmp( pszSceneId, "Elimination" ) != 0 )
+			{
+				pScene->deleteThis();
+				continue;
+			}
+
+			m_Scenes.AddToTail( { 1, pSceneData->MakeCopy() } );
+#else
 			if ( !V_stricmp( pScene->GetString( "SceneId" ), "Elimination" ) )
 			{
 				m_Scenes.AddToTail( { 1, pSceneData->MakeCopy() } );
@@ -173,6 +183,7 @@ void CDirectorScenarioSurvival::Init( void )
 			{
 				pScene->deleteThis();
 			}
+#endif
 		}
 	}
 
@@ -207,7 +218,8 @@ void CDirectorScenarioSurvival::OnScenarioBegin( void )
 
 	m_nWave = 0;
 	g_pDirectorResource->m_nSurivalWaveIndex = 1;
-	g_pDirectorResource->m_nSurivalWaveMaxCount = m_nWaveCount;
+	int nWaveCount = m_nWaveCount;
+	g_pDirectorResource->m_nSurivalWaveMaxCount = nWaveCount;
 
 	m_iCurrentScene = LoadScene( -1 );
 
@@ -218,6 +230,25 @@ void CDirectorScenarioSurvival::OnScenarioBegin( void )
 //-----------------------------------------------------------------------------
 void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 {
+#ifdef _MSC_VER
+	if ( bSuccess )
+	{
+		m_nWave++;
+		if ( m_nWave >= m_nWaveCount )
+		{
+			dynamic_cast< CBM_MP_GameRules * >( g_pGameRules )->State_Transition( BM_MP_STATE_INTERMISSION );
+			return;
+		}
+
+		g_pDirectorResource->SetSurvivalWaveIndex( m_nWave + 1 );
+		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_CLEARED );
+		m_iCurrentScene = -1;
+	}
+	else
+	{
+		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_FAILED );
+	}
+#else
 	if ( !bSuccess )
 	{
 		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_FAILED );
@@ -235,6 +266,7 @@ void CDirectorScenarioSurvival::OnSceneCompleted( bool bSuccess )
 		g_pDirectorResource->SetStageRestartReason( DIRECTOR_RESTART_WAVE_CLEARED );
 		m_iCurrentScene = -1;
 	}
+#endif
 
 	m_NextWaveTimer.Start( survival_nextwavetime.GetFloat() );
 

@@ -214,7 +214,7 @@ void CAI_BaseAviator<BASE_NPC>::ComputeDirection( Vector &vecIdeal )
 template < class BASE_NPC >
 void CAI_BaseAviator<BASE_NPC>::ComputeIdealAcceleration( Vector &vecAccel )
 {
-	float flSpeed = GetSpeed() * MIN( m_flIdealDistance / m_flNearAttackDistance, 1.0f );
+	float flSpeed = GetSpeed() * std::min( 1.0f, m_flIdealDistance / m_flNearAttackDistance );
 	VectorScale( m_vecIdealDirection, flSpeed, vecAccel );
 	vecAccel -= this->GetAbsVelocity();
 }
@@ -340,13 +340,31 @@ inline void CAI_BaseAviator<BASE_NPC>::GetAngleLimits( float &flPitch, float &fl
 	GetFaceDirection( vecPitchDir, vecYawDir, vecRollDir );
 
 	flPitch = RAD2DEG( asin( DotProduct( vecForward, vecPitchDir ) ) );
+#ifdef _MSC_VER
+	float flMaxPitch = GetThetaPitchLimit().y;
+	float flMinPitch = GetThetaPitchLimit().x;
+	flPitch = clamp( flPitch, flMinPitch, flMaxPitch );
+#else
 	flPitch = clamp( flPitch, GetThetaPitchLimit().x, GetThetaPitchLimit().y );
+#endif
 
 	flYaw = ( vecYawDir.x == 0.0f && vecYawDir.y == 0.0f ) ? 0.0f : RAD2DEG( atan2( vecYawDir.y, vecYawDir.x ) );
+#ifdef _MSC_VER
+	float flMaxYaw = GetThetaYawLimit().y;
+	float flMinYaw = GetThetaYawLimit().x;
+	flYaw = clamp( flYaw, flMinYaw, flMaxYaw ) + GetYawOffset();
+#else
 	flYaw = clamp( flYaw, GetThetaYawLimit().x, GetThetaYawLimit().y ) + GetYawOffset();
+#endif
 
 	flRoll = RAD2DEG( asin( DotProduct( vecRight, vecRollDir ) ) );
+#ifdef _MSC_VER
+	float flMaxRoll = GetThetaRollLimit().y;
+	float flMinRoll = GetThetaRollLimit().x;
+	flRoll = clamp( flRoll, flMinRoll, flMaxRoll );
+#else
 	flRoll = clamp( flRoll, GetThetaRollLimit().x, GetThetaRollLimit().y );
+#endif
 }
 
 //-----------------------------------------------------------------------------

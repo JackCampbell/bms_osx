@@ -98,56 +98,37 @@ void CAI_FearBehavior::RunTask( const Task_t *pTask )
 
 	case TASK_FEAR_GET_PATH_TO_SAFETY_HINT:
 		{
-			switch( GetOuter()->GetTaskInterrupt() )
+			CAI_BaseNPC *pOuter = GetOuter();
+			if ( pOuter->GetTaskInterrupt() == 0 )// Find the hint node
 			{
-			case 0:// Find the hint node
+				ReleaseAllHints();
+				CAI_Hint *pHint = FindFearWithdrawalDest();
+
+				if( pHint == NULL )
 				{
-					ReleaseAllHints();
-					CAI_Hint *pHint = FindFearWithdrawalDest();
-
-					if( pHint == NULL )
-					{
-						TaskFail( FAIL_NO_HINT_NODE );
-						m_flDeferUntil = gpGlobals->curtime + 3.0f;// Don't bang the hell out of this behavior. If we don't find a node, take a short break and run regular AI.
-					}
-					else
-					{
-						m_hMovingToHint.Set( pHint );
-						GetOuter()->TaskInterrupt();
-					}
+					TaskFail( FAIL_NO_HINT_NODE );
+					m_flDeferUntil = gpGlobals->curtime + 3.0f;// Don't bang the hell out of this behavior. If we don't find a node, take a short break and run regular AI.
 				}
-				break;
-
-			case 1:// Do the pathfinding.
+				else
 				{
-					Assert( m_hMovingToHint != NULL );
-
-					AI_NavGoal_t goal(m_hMovingToHint->GetAbsOrigin());
-					goal.pTarget = NULL;
-					if( GetNavigator()->SetGoal( goal ) == false )
-					{
-						m_hMovingToHint.Set( NULL );
-						// Do whatever we'd want to do if we can't find a path
-						/*
-						Msg("Can't path to the Fear Hint!\n");
-
-						AI_NavGoal_t nearGoal( GOALTYPE_LOCATION_NEAREST_NODE, m_hRallyPoint->GetAbsOrigin(), AIN_DEF_ACTIVITY, 256 );
-						if ( GetNavigator()->SetGoal( nearGoal, AIN_CLEAR_PREVIOUS_STATE ) )
-						{
-						//FIXME: HACK! The internal pathfinding is setting this without our consent, so override it!
-						ClearCondition( COND_TASK_FAILED );
-						GetNavigator()->SetArrivalDirection( m_hRallyPoint->GetAbsAngles() );
-						TaskComplete();
-						return;
-						}
-						*/
-					}
-					else
-					{
-						GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
-					}
+					m_hMovingToHint.Set( pHint );
+					pOuter->TaskInterrupt();
 				}
-				break;
+			}
+			else if ( pOuter->GetTaskInterrupt() == 1 )// Do the pathfinding.
+			{
+				Assert( m_hMovingToHint != NULL );
+
+				AI_NavGoal_t goal(m_hMovingToHint->GetAbsOrigin());
+				goal.pTarget = NULL;
+				if( !GetNavigator()->SetGoal( goal ) )
+				{
+					m_hMovingToHint.Set( NULL );
+				}
+				else
+				{
+					GetNavigator()->SetArrivalDirection( m_hMovingToHint->GetAbsAngles() );
+				}
 			}
 		}
 		break;
@@ -255,7 +236,10 @@ bool CAI_FearBehavior::CanSelectSchedule()
 	if( m_flDeferUntil > gpGlobals->curtime )
 		return false;
 
-	return GetEnemy() != NULL;
+	if ( GetEnemy() )
+		return true;
+
+	return false;
 }
 
 //-----------------------------------------------------------------------------
@@ -290,7 +274,10 @@ void CAI_FearBehavior::GatherConditions()
 		}
 	}
 
-	if( GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON || GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
+	if( GlobalEntity_GetState( "predisaster" ) == GLOBAL_ON )
+		return;
+
+	if( GetOuter()->HasMemory( bits_MEMORY_PROVOKED ) )
 		return;
 
 	ClearCondition(COND_FEAR_SEPARATED_FROM_PLAYER);
@@ -319,14 +306,12 @@ void CAI_FearBehavior::GatherConditions()
 		}
 	}
 
-	if( HasCondition(COND_FEAR_SEPARATED_FROM_PLAYER) )
-	{
-		//Msg("I am separated from player\n");
+	if( !HasCondition(COND_FEAR_SEPARATED_FROM_PLAYER) )
+		return;
 
-		if( IsInASafePlace() )
-		{
-			SpoilSafePlace();
-		}
+	if( IsInASafePlace() )
+	{
+		SpoilSafePlace();
 	}
 }
 

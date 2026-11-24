@@ -52,7 +52,6 @@ void CAI_FragEvadeBehavior::BuildScheduleTestBitsNotActive( void )
 	{
 		CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
 		if ( pSound && pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
-		if ( pSound->m_hOwner )
 		{
 			if ( dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() ) )
 			{
@@ -71,13 +70,11 @@ int CAI_FragEvadeBehavior::SelectSchedule( void )
 		if ( pSound )
 		{
 			if ( pSound->FIsSound() && ( pSound->m_iType & SOUND_CONTEXT_PLAYER_VEHICLE ) )
-			if ( pSound->m_hOwner )
 			{
 				CBlackMesaBaseGrenade *pGrenade = dynamic_cast< CBlackMesaBaseGrenade * >( pSound->m_hOwner.Get() );
 				if ( pGrenade )
 				{
-					CBaseEntity *pThrower = pGrenade->GetOwnerEntity();
-					if ( !pThrower || GetOuter()->IRelationType( pThrower ) == D_LI )
+					if ( !pGrenade->GetOwnerEntity() || GetOuter()->IRelationType( pGrenade->GetOwnerEntity() ) == D_LI )
 					{
 						GetOuter()->SpeakSentence( FRAGEVADE_SENTENCE_FRIENDLY_GRENADE );
 					}
@@ -104,7 +101,7 @@ bool CAI_FragEvadeBehavior::CanSelectSchedule( void )
 	if ( !GetOuter()->IsInterruptable() )
 		return false;
 
-	return HasCondition( COND_HEAR_DANGER );
+	return HasCondition( COND_HEAR_DANGER ) ? true : false;
 }
 
 AI_BEGIN_CUSTOM_SCHEDULE_PROVIDER( CAI_FragEvadeBehavior )
@@ -164,7 +161,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 	list.Insert( AI_NearNode_t( iMyNode, 0 ) );
 
 	float flMinDist = iVolume + flHullWidth + flHullWidth;
-	float flMaxDist = flMinDist * 1.5;
+	float flMaxDist = flMinDist * 1.5f;
 
 	static int nSearchRandomizer = 0;
 
@@ -186,7 +183,7 @@ bool CAI_FragEvadeBehavior::FindGrenadeCover( CSound *pSound, Vector &vecCover )
 			float flDist = VectorNormalize( vecToNode );
 			if ( flDist < flMaxDist && flDist > flMinDist && DotProduct( vecToNode, vecGrenadeVel ) <= 0.4 )
 			{
-				g_pBigAINet->GetNode( nodeIndex )->Lock( 1.0 );
+				g_pBigAINet->GetNode( nodeIndex )->Lock( 1.0f );
 				nSearchRandomizer = nodeIndex;
 				vecCover = g_pBigAINet->GetNode( nodeIndex )->GetPosition( GetHullType() );
 				return true;
@@ -223,23 +220,28 @@ void CAI_FragEvadeBehavior::StartTask( const Task_t *pTask )
 	case TASK_RUN_FIND_GRENADE_COVER:
 		{
 			CSound *pSound = GetOuter()->GetBestSound( SOUND_DANGER );
-			if ( pSound && pSound->m_hOwner )
+			if ( !pSound || !pSound->m_hOwner )
 			{
-				Vector vecCover;
-				if ( !FindGrenadeCover( pSound, vecCover ) )
-				{
-					TaskFail( FAIL_NO_COVER );
-					return;
-				}
-
-				if ( !GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
-				{
-					TaskFail( FAIL_NO_ROUTE );
-					return;
-				}
+				TaskComplete();
+				return;
 			}
 
-			TaskComplete();
+			Vector vecCover;
+			if ( !FindGrenadeCover( pSound, vecCover ) )
+			{
+				TaskFail( FAIL_NO_COVER );
+				return;
+			}
+
+			if ( GetNavigator()->SetGoal( AI_NavGoal_t( GOALTYPE_LOCATION, vecCover, ACT_RUN, AIN_HULL_TOLERANCE ) ) )
+			{
+				TaskComplete();
+			}
+			else
+			{
+				TaskFail( FAIL_NO_ROUTE );
+			}
+			return;
 		}
 		break;
 

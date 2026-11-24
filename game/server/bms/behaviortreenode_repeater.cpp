@@ -31,18 +31,20 @@ void CBehaviorTreeNodeRepeater::Initialize()
 //-----------------------------------------------------------------------------
 BehaviorResult_e CBehaviorTreeNodeRepeater::Update()
 {
-	if ( !m_pChild )
-		return BEHAVIOR_INVALID;
-
-	if ( m_iTimesRepeated == m_iRepeatValue )
-		return BEHAVIOR_SUCCESS;
-
-	BehaviorResult_e result = m_pChild->Tick();
-	if ( result == BEHAVIOR_SUCCESS )
+	if ( m_pChild )
 	{
-		m_iTimesRepeated++;
-		return BEHAVIOR_RUNNING;
+		if ( m_iTimesRepeated == m_iRepeatValue )
+			return BEHAVIOR_SUCCESS;
+
+		BehaviorResult_e result = m_pChild->Tick();
+		if ( result == BEHAVIOR_SUCCESS )
+		{
+			m_iTimesRepeated++;
+			return BEHAVIOR_RUNNING;
+		}
+
+		return result;
 	}
 
-	return result;
+	return BEHAVIOR_INVALID;
 }

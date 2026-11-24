@@ -119,8 +119,14 @@ Disposition_t CAI_BaseColleague::IRelationType( CBaseEntity *pTarget )
 			return D_HT;
 	}
 
+#ifdef _MSC_VER
+	CNPC_AlienSlave *pSlave = dynamic_cast< CNPC_AlienSlave * >( pTarget );
+	if ( pSlave && !pSlave->IsPossessed() )
+		return D_LI;
+#else
 	if ( pTarget && dynamic_cast< CNPC_AlienSlave * >( pTarget ) && !dynamic_cast< CNPC_AlienSlave * >( pTarget )->IsPossessed() )
 		return D_LI;
+#endif
 
 	return BaseClass::IRelationType( pTarget );
 }
@@ -129,10 +135,10 @@ Disposition_t CAI_BaseColleague::IRelationType( CBaseEntity *pTarget )
 //-----------------------------------------------------------------------------
 const char *CAI_BaseColleague::SelectRandomExpressionForState( NPC_STATE state )
 {
-	if ( IsRunningScriptedScene( this ) )
+	if ( IsRunningScriptedScene( this ) == true )
 		return NULL;
 
-	int iExpressionState;
+	int iExpressionState = 0;
 	switch ( state )
 	{
 	case NPC_STATE_IDLE:
@@ -150,7 +156,6 @@ const char *CAI_BaseColleague::SelectRandomExpressionForState( NPC_STATE state )
 	default:
 		if ( !CanSpeakWhileScripting() )
 			return NULL;
-		iExpressionState = 0;
 		break;
 	}
 
@@ -210,6 +215,14 @@ void CAI_BaseColleague::Precache()
 		m_ExpressionType = IsPredisaster() ? COLLEAGUE_EXPRESSION_NORMAL : RandomInt( COLLEAGUE_EXPRESSION_SCARED, COLLEAGUE_EXPRESSION_NORMAL );
 	}
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < 3; i++ )
+	{
+		PrecacheInstancedScene( ScaredExpressions[i] );
+		PrecacheInstancedScene( NormalExpressions[i] );
+		PrecacheInstancedScene( AngryExpressions[i] );
+	}
+#else
 	PrecacheInstancedScene( ScaredExpressions[0] );
 	PrecacheInstancedScene( NormalExpressions[0] );
 	PrecacheInstancedScene( AngryExpressions[0] );
@@ -219,6 +232,7 @@ void CAI_BaseColleague::Precache()
 	PrecacheInstancedScene( ScaredExpressions[2] );
 	PrecacheInstancedScene( NormalExpressions[2] );
 	PrecacheInstancedScene( AngryExpressions[2] );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -325,10 +339,17 @@ bool CAI_BaseColleague::ShouldStopFollowing( CBaseEntity *pEntity )
 	if ( !pEntity )
 		return true;
 
+#ifdef _MSC_VER
+	if ( m_FollowBehavior.GetFollowTarget() && m_FollowBehavior.GetFollowTarget()->IsPlayer() )
+		return true;
+
+	return false;
+#else
 	if ( !m_FollowBehavior.GetFollowTarget() )
 		return false;
 
 	return m_FollowBehavior.GetFollowTarget()->IsPlayer();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -382,23 +403,22 @@ void CAI_BaseColleague::GatherConditions()
 	float flNumEnemies = 0;
 	for ( AI_EnemyInfo_t *pEMemory = GetEnemies()->GetFirst( &iter ); pEMemory != NULL; pEMemory = GetEnemies()->GetNext( &iter ) )
 	{
-		if ( IRelationType( pEMemory->hEnemy ) != D_NU && IRelationType( pEMemory->hEnemy ) != D_LI )
+		if ( IRelationType( pEMemory->hEnemy ) != D_NU && IRelationType( pEMemory->hEnemy ) != D_LI &&
+			pEMemory->hEnemy->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) <= Square( 128 ) )
 		{
-			if ( pEMemory->hEnemy->GetAbsOrigin().DistToSqr( GetAbsOrigin() ) <= Square( 128 ) &&
-				pEMemory->hEnemy && pEMemory->hEnemy->IsAlive() &&
-				gpGlobals->curtime - pEMemory->timeLastSeen <= 0.5 )
+			if ( pEMemory->hEnemy && pEMemory->hEnemy->IsAlive() &&
+				gpGlobals->curtime - pEMemory->timeLastSeen <= 0.5f &&
+				pEMemory->hEnemy->Classify() != CLASS_BULLSEYE )
 			{
-				if ( pEMemory->hEnemy->Classify() != CLASS_BULLSEYE )
-				{
-					flNumEnemies += 1;
-				}
+				flNumEnemies += 1;
 			}
 		}
 	}
 
-	if ( !( flNumEnemies > 2 ) )
-		return;
-	SpeakIfAllowed( TLK_HELP_ME );
+	if ( flNumEnemies > 2 )
+	{
+		SpeakIfAllowed( TLK_HELP_ME );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -455,6 +475,17 @@ int CAI_BaseColleague::SelectSchedule()
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::ShouldRegenerateHealth()
 {
+#ifdef _MSC_VER
+	if ( Classify() != CLASS_PLAYER_ALLY_VITAL )
+	{
+		if ( m_FollowBehavior.GetFollowTarget() && m_FollowBehavior.GetFollowTarget()->IsPlayer() )
+			return true;
+
+		return false;
+	}
+
+	return true;
+#else
 	if ( Classify() == CLASS_PLAYER_ALLY_VITAL )
 		return true;
 
@@ -462,6 +493,7 @@ bool CAI_BaseColleague::ShouldRegenerateHealth()
 		return false;
 
 	return m_FollowBehavior.GetFollowTarget()->IsPlayer();
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -594,8 +626,13 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 	}
 	else if ( pInflictor && pInflictor->IsDetonator() && !IsGameEndAlly() && ( subInfo.GetDamageType() & DMG_BLAST ) )
 	{
+#ifdef _MSC_VER
+		CBlackMesaBaseDetonator *pDet = ToBlackMesaBaseDetonator( pInflictor );
+		if ( pDet && pDet->GetDetenatorID() == DETENATOR_TRIPMINE )
+#else
 		if ( pInflictor->IsDetonator() )
 		if ( static_cast< CBlackMesaBaseDetonator * >( pInflictor )->GetDetenatorID() == DETENATOR_TRIPMINE )
+#endif
 		{
 			subInfo.SetDamage( MAX( m_iHealth, subInfo.GetDamage() ) );
 		}
@@ -608,19 +645,17 @@ int CAI_BaseColleague::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 bool CAI_BaseColleague::OnBehaviorChangeStatus( CAI_BehaviorBase *pBehavior, bool fCanFinishSchedule )
 {
-	if ( pBehavior == GetRunningBehavior() && !pBehavior->CanSelectSchedule() && !fCanFinishSchedule )
+	bool bResult = BaseClass::OnBehaviorChangeStatus( pBehavior, fCanFinishSchedule );
+	if ( !bResult )
 	{
-		DeferSchedulingToBehavior( NULL );
-		return true;
+		if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
+			return true;
+
+		if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
+			return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
 	}
 
-	if ( dynamic_cast< CAI_BurningBehavior * >( pBehavior ) )
-		return true;
-
-	if ( dynamic_cast< CAI_FollowBehavior * >( pBehavior ) )
-		return ( m_NPCState == NPC_STATE_IDLE || m_NPCState == NPC_STATE_ALERT );
-
-	return false;
+	return bResult;
 }
 
 //-----------------------------------------------------------------------------
@@ -675,7 +710,27 @@ void CAI_BaseColleague::ToggleFollow( CBaseEntity *pActivator )
 
 	m_bDontUseSemaphore = true;
 
-	if ( !ShouldPreventFollowing() )
+	if ( ShouldPreventFollowing() )
+	{
+		if ( IsOkToSpeakInResponseToPlayer() )
+		{
+			if ( !PreventFollowPlayer() )
+			{
+				SetSpeechTarget( pActivator );
+				Speak( TLK_STOPFOLLOW );
+			}
+			else if ( ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE ) )
+			{
+				SetSpeechTarget( pActivator );
+				Speak( TLK_STOPFOLLOW );
+			}
+
+			DeferAllIdleSpeech();
+		}
+
+		m_FollowBehavior.SetFollowTarget( NULL );
+	}
+	else
 	{
 		GetExpresser()->SetSpokeConcept( TLK_HELLO, NULL );
 
@@ -706,22 +761,6 @@ void CAI_BaseColleague::ToggleFollow( CBaseEntity *pActivator )
 			}
 		}
 	}
-	else
-	{
-		if ( IsOkToSpeakInResponseToPlayer() )
-		{
-			if ( !PreventFollowPlayer() ||
-				( ( GetExpresser()->SpokeConcept( TLK_HELLO ) || !Speak( TLK_HELLO ) ) && !Speak( "TLK_VITALIDLE" ) && !Speak( TLK_USE ) ) )
-			{
-				SetSpeechTarget( pActivator );
-				Speak( TLK_STOPFOLLOW );
-			}
-
-			DeferAllIdleSpeech();
-		}
-
-		m_FollowBehavior.SetFollowTarget( NULL );
-	}
 
 	m_bDontUseSemaphore = false;
 }
@@ -739,7 +778,13 @@ void CAI_BaseColleague::InputDisableFollow( inputdata_t &inputdata )
 //-----------------------------------------------------------------------------
 int CAI_BaseColleague::SelectScheduleDanger()
 {
-	if ( m_FragEvadeBehavior.CanSelectSchedule() || m_MoveAwayBehavior.CanSelectSchedule() )
+	if ( m_FragEvadeBehavior.CanSelectSchedule() )
+	{
+		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
+		return CAI_PlayerAlly::SelectSchedule();
+	}
+
+	if ( m_MoveAwayBehavior.CanSelectSchedule() )
 	{
 		DeferSchedulingToBehavior( &m_FragEvadeBehavior );
 		return CAI_PlayerAlly::SelectSchedule();
@@ -772,8 +817,7 @@ void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 		{
 			pItem->Spawn();
 
-			variant_t emptyVariant;
-			if ( !pItem->AcceptInput( "AttachTo", this, this, emptyVariant, 0 ) )
+			if ( !pItem->AcceptInput( "AttachTo", this, this, variant_t(), 0 ) )
 			{
 				UTIL_Remove( pItem );
 			}
@@ -785,8 +829,7 @@ void CAI_BaseColleague::HandleAnimEvent( animevent_t *pEvent )
 		{
 			if ( pChild->ClassMatches( pEvent->options ) )
 			{
-				variant_t emptyVariant;
-				pChild->AcceptInput( "Fall", this, this, emptyVariant, 0 );
+				pChild->AcceptInput( "Fall", this, this, variant_t(), 0 );
 			}
 		}
 	}
@@ -851,9 +894,15 @@ void CAI_BaseColleague::Event_Killed( const CTakeDamageInfo &info )
 //-----------------------------------------------------------------------------
 void CAI_BaseColleague::SpeakSentence( int sentenceType )
 {
-	if ( sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE || sentenceType == COLLEAGUE_SENTENCE_GRENADE_FRIEND )
+	switch ( sentenceType )
 	{
-		SpeakIfAllowed( TLK_DANGER, CFmtStr( "grenadeowner:%s", sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE ? "foe" : "friend" ) );
+	case COLLEAGUE_SENTENCE_GRENADE_FOE:
+	case COLLEAGUE_SENTENCE_GRENADE_FRIEND:
+		{
+			CFmtStrN<128> modifiers( "grenadeowner:%s", sentenceType == COLLEAGUE_SENTENCE_GRENADE_FOE ? "foe" : "friend" );
+			SpeakIfAllowed( TLK_DANGER, modifiers );
+		}
+		break;
 	}
 }
 
