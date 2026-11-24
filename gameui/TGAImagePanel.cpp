@@ -51,35 +51,28 @@ void ResampleRGBA8888( const unsigned char *pSrc, int nSrcWide, int nSrcTall, in
 	dst.EnsureCapacity( nDstWide * nDstTall * 4 );
 
 	// crop the source to the destination's aspect ratio, centered
-	float flDstTall = nDstTall;
-	float flDstWide = nDstWide;
 	float flCropWide = nSrcWide;
 	float flCropTall = nSrcTall;
-	float flOffsetX, flOffsetY;
-	if ( flDstTall * flCropWide > flDstWide * flCropTall )
+	if ( (float)nDstTall * nSrcWide > (float)nDstWide * nSrcTall )
 	{
-		float flWide = ( flDstWide * flCropTall ) / flDstTall;
-		flOffsetX = ( flCropWide - flWide ) * 0.5f;
-		flOffsetY = 0.0f;
-		flCropWide = flWide;
+		flCropWide = ( (float)nDstWide * nSrcTall ) / nDstTall;
 	}
 	else
 	{
-		float flTall = ( flDstTall * flCropWide ) / flDstWide;
-		flOffsetY = ( flCropTall - flTall ) * 0.5f;
-		flOffsetX = 0.0f;
-		flCropTall = flTall;
+		flCropTall = ( (float)nDstTall * nSrcWide ) / nDstWide;
 	}
+	float flOffsetX = ( nSrcWide - flCropWide ) * 0.5f;
+	float flOffsetY = ( nSrcTall - flCropTall ) * 0.5f;
 
 	for ( int y = 0; y < nDstTall; y++ )
 	{
-		int y0 = clamp( (int)( y * ( flCropTall / flDstTall ) + flOffsetY ), 0, nSrcTall - 1 );
-		int y1 = clamp( (int)( ( y + 1 ) * ( flCropTall / flDstTall ) + flOffsetY ), y0 + 1, nSrcTall );
+		int y0 = clamp( (int)( ( y * flCropTall ) / nDstTall + flOffsetY ), 0, nSrcTall - 1 );
+		int y1 = clamp( (int)( ( ( y + 1 ) * flCropTall ) / nDstTall + flOffsetY ), y0 + 1, nSrcTall );
 
 		for ( int x = 0; x < nDstWide; x++ )
 		{
-			int x0 = clamp( (int)( x * ( flCropWide / flDstWide ) + flOffsetX ), 0, nSrcWide - 1 );
-			int x1 = clamp( (int)( ( x + 1 ) * ( flCropWide / flDstWide ) + flOffsetX ), x0 + 1, nSrcWide );
+			int x0 = clamp( (int)( ( x * flCropWide ) / nDstWide + flOffsetX ), 0, nSrcWide - 1 );
+			int x1 = clamp( (int)( ( ( x + 1 ) * flCropWide ) / nDstWide + flOffsetX ), x0 + 1, nSrcWide );
 
 			int sum[4] = { 0, 0, 0, 0 };
 			for ( int sy = y0; sy < y1; sy++ )
@@ -111,7 +104,7 @@ void CTGAImagePanel::Paint()
 	GetSize( wide, tall );
 
 	// reload when the panel was resized
-	if ( m_bScaleToPanel && m_bLoadedTexture && ( m_nScaledWide != wide || m_nScaledTall != tall ) )
+	if ( m_bScaleToPanel && m_bLoadedTexture && ( wide != m_nScaledWide || tall != m_nScaledTall ) )
 	{
 		m_bLoadedTexture = false;
 		if ( m_iTextureID != -1 )

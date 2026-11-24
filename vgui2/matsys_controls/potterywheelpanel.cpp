@@ -152,12 +152,7 @@ private:
 
 CRotationManipulator::CRotationManipulator( matrix3x4_t *pTransform ) : CTransformManipulator( pTransform )
 {
-	m_lastx = m_lasty = 0;
-	m_altitude = M_PI/6;
-	m_azimuth = -3*M_PI/4;
-	m_roll = 0.0f;
-	m_bDoRoll = false;
-	UpdateTransform();
+	SetDefaultValues();
 }
 
 void CRotationManipulator::SetDefaultValues()

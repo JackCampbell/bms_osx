@@ -1051,13 +1051,12 @@ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 {
 	double flTall = rootTall;
 	double scale = 0.0;
-	if ( nProportionalMode == 0 )
+	switch ( nProportionalMode )
 	{
-		scale = flTall / 480.0;
-	}
-	else if ( nProportionalMode == 1 )
-	{
-		scale = flTall / 1080.0;
+	case 0:
+		scale = flTall * 0.00208333333; break;
+	case 1:
+		scale = flTall * 0.00092592592; break;
 	}
 	return scale;
 }
@@ -1065,7 +1064,7 @@ static inline double GetProportionalScale( int nProportionalMode, int rootTall )
 static inline int ProportionalRound( double flValue )
 {
 	flValue += 6755399441055744.0;
-	return *(int *)&flValue;
+	return *(volatile int *)&flValue;
 }
 
 static inline int GetProportionalNormalizedValue( int nProportionalMode, int rootTall, int scaledValue )

@@ -141,7 +141,7 @@ void CAddonDialog::LoadPreviewImage( const char *pszFile )
 	if ( nError == CE_SUCCESS )
 	{
 		surface()->DrawSetTextureRGBAEx( m_nPreviewTextureID, pImage, nWide, nTall, IMAGE_FORMAT_RGBA8888 );
-		MemAlloc_Free( pImage );
+		free( pImage );
 	}
 }
 
@@ -201,7 +201,8 @@ void CAddonDialog::OnCommand( const char *command )
 		int nItemID = m_pFileList->GetSelectedItem( 0 );
 		if ( nItemID != -1 )
 		{
-			PublishedFileId_t nFileID = m_pFileList->GetItem( nItemID )->GetUint64( "fileid" );
+			KeyValues *kv = m_pFileList->GetItem( nItemID );
+			PublishedFileId_t nFileID = kv->GetUint64( "fileid" );
 			if ( nFileID )
 			{
 				ViewInWorkshop( nFileID );

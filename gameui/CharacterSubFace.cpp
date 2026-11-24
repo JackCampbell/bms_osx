@@ -53,11 +53,12 @@ void CCharacterSubFace::OnApplyChanges()
 
 void CCharacterSubFace::OnSliderMoved( KeyValues *data )
 {
-	Slider *pSlider = dynamic_cast< Slider * >( (Panel *)data->GetPtr( "panel" ) );
+	Panel *pPanel = (Panel *)data->GetPtr( "panel" );
+	Slider *pSlider = dynamic_cast< Slider * >( pPanel );
 	if ( !GetCharacterDialog() || !pSlider )
 		return;
 
-	unsigned short idx = m_Sliders.Find( pSlider->GetName() );
+	int idx = m_Sliders.Find( pSlider->GetName() );
 	if ( idx != m_Sliders.InvalidIndex() )
 	{
 		int nIndex = m_Sliders[idx];
@@ -133,10 +134,10 @@ int GetFaceFlexIndex( const char *pszName )
 	}
 
 	unsigned short idx = s_FlexNames.Find( pszName );
-	if ( idx == s_FlexNames.InvalidIndex() )
-		return -1;
+	if ( idx != s_FlexNames.InvalidIndex() )
+		return s_FlexNames[idx];
 
-	return s_FlexNames[idx];
+	return -1;
 }
 
 //-----------------------------------------------------------------------------

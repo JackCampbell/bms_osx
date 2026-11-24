@@ -25,7 +25,7 @@ using namespace vgui;
 //-----------------------------------------------------------------------------
 class CModelComboBox : public ComboBox
 {
-	DECLARE_CLASS_SIMPLE( CModelComboBox, ComboBox );
+	DECLARE_CLASS_SIMPLE( CModelComboBox, vgui::ComboBox );
 
 public:
 	CModelComboBox( Panel *parent, const char *panelName, int numLines, bool allowEdit ) : BaseClass( parent, panelName, numLines, allowEdit ) {}
@@ -69,7 +69,7 @@ class CCharacterColorPickerButton : public CColorPickerButton
 	DECLARE_CLASS_SIMPLE( CCharacterColorPickerButton, CColorPickerButton );
 
 public:
-	CCharacterColorPickerButton( Panel *parent, const char *pName, int nColor ) : BaseClass( parent, pName ), m_nColor( nColor ) {}
+	CCharacterColorPickerButton( int nColor, Panel *parent, const char *pName, Panel *pActionSignalTarget = NULL ) : BaseClass( parent, pName, pActionSignalTarget ), m_nColor( nColor ) {}
 
 	virtual void DoClick()
 	{
@@ -122,8 +122,23 @@ private:
 };
 
 //-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
+void CCharacterModel::FindPreview()
+{
+	if ( !m_pKv )
+		return;
+
+	for ( KeyValues *pSub = m_pKv->GetFirstTrueSubKey(); pSub; pSub = pSub->GetNextKey() )
+	{
+		if ( !V_strcmp( pSub->GetName(), "preview" ) )
+		{
+			m_pPreview = pSub;
+		}
+	}
+}
+
 CCharacterSubModel::~CCharacterSubModel()
 {
 }
@@ -208,7 +223,8 @@ void CCharacterSubModel::UpdatePreviewColors()
 
 void CCharacterSubModel::OnColorPicked( int nColor, const Color &color )
 {
-	GetActiveCharacter().SetColor( (CCharacter::ECharacterColor)nColor, color );
+	CCharacter character = GetActiveCharacter();
+	character.SetColor( (CCharacter::ECharacterColor)nColor, color );
 	UpdatePreviewColors();
 
 	PostActionSignal( new KeyValues( "ApplyButtonEnable" ) );
@@ -216,7 +232,8 @@ void CCharacterSubModel::OnColorPicked( int nColor, const Color &color )
 
 void CCharacterSubModel::PreviewColor( int nColor, const Color &color )
 {
-	GetActiveCharacter().SetColor( (CCharacter::ECharacterColor)nColor, color );
+	CCharacter character = GetActiveCharacter();
+	character.SetColor( (CCharacter::ECharacterColor)nColor, color );
 	UpdatePreviewColors();
 }
 
@@ -248,7 +265,8 @@ void CCharacterSubModel::CreateModelList()
 
 	for ( KeyValues *pModel = pManifest->GetFirstSubKey(); pModel; pModel = pModel->GetNextKey() )
 	{
-		int itemID = m_pModelList->AddItem( pModel->GetString( "label", "ERROR STRING" ), pModel );
+		const char *pszLabel = pModel->GetString( "label", "ERROR STRING" );
+		int itemID = m_pModelList->AddItem( pszLabel, pModel );
 
 		CCharacterModel model( m_pModelList->GetItemUserData( itemID ) );
 		if ( model.m_pKv )
@@ -267,9 +285,9 @@ void CCharacterSubModel::CreateSkinList()
 
 void CCharacterSubModel::CreateColorPickers()
 {
-	m_pColorPickers[0] = new CCharacterColorPickerButton( this, "PrimaryPicker", CCharacter::CHARACTER_COLOR_PRIMARY );
-	m_pColorPickers[1] = new CCharacterColorPickerButton( this, "SecondaryPicker", CCharacter::CHARACTER_COLOR_SECONDARY );
-	m_pColorPickers[2] = new CCharacterColorPickerButton( this, "TertiaryPicker", CCharacter::CHARACTER_COLOR_TERTIARY );
+	m_pColorPickers[0] = new CCharacterColorPickerButton( CCharacter::CHARACTER_COLOR_PRIMARY, this, "PrimaryPicker" );
+	m_pColorPickers[1] = new CCharacterColorPickerButton( CCharacter::CHARACTER_COLOR_SECONDARY, this, "SecondaryPicker" );
+	m_pColorPickers[2] = new CCharacterColorPickerButton( CCharacter::CHARACTER_COLOR_TERTIARY, this, "TertiaryPicker" );
 }
 
 //-----------------------------------------------------------------------------
@@ -377,8 +395,7 @@ void CCharacterSubModel::SetModel( CCharacterModel &model, bool bSelect )
 
 	if ( V_strstr( model.GetModel(), "mp_guard.mdl" ) )
 	{
-		int iChest = GetModelPreview()->FindBodygroupByName( "chest" );
-		GetModelPreview()->SetBodygroup( iChest, 1 );
+		GetModelPreview()->SetBodygroup( GetModelPreview()->FindBodygroupByName( "chest" ), 1 );
 	}
 
 	UpdatePreviewColors();
@@ -411,7 +428,8 @@ void CCharacterSubModel::SetSkin( CCharacterSkin &skin, bool bSelect )
 		UpdateBodygroups( nSkin );
 	}
 
-	GetActiveCharacter().SetSkin( nSkin );
+	CCharacter character = GetActiveCharacter();
+	character.SetSkin( nSkin );
 
 	if ( bSelect )
 	{

@@ -41,38 +41,23 @@ public:
 		m_bDone = false;
 	}
 
-	void Start( const Vector &vecOffset, const QAngle &angles, int nFOV )
-	{
-		Vector vecPos;
-		m_pPanel->GetCameraPositionAndAngles( vecPos, m_angStart );
-		m_angEnd = angles;
-		m_pPanel->GetCameraOffset( m_vecStartOffset );
-		m_vecEndOffset = vecOffset;
-		m_flEndFOV = nFOV;
-		m_flStartFOV = m_pPanel->GetCameraFOV();
-		m_flStartTime = Plat_FloatTime();
-		m_flDuration = 0.5f;
-		m_bDone = false;
-	}
+		void Start( const Vector &vecOffset, const QAngle &angles, int nFOV, float flDuration = 0.5f );
 
 	bool IsDone()
 	{
-		if ( Plat_FloatTime() >= m_flStartTime + m_flDuration )
-		{
-			if ( m_bDone )
-				return true;
+		if ( m_bDone )
+			return true;
 
-			Vector vecPos;
-			QAngle angles;
-			m_pPanel->GetCameraPositionAndAngles( vecPos, angles );
-			if ( angles.LengthSqr() == m_angEnd.LengthSqr() )
+		Vector vecPos;
+		QAngle angles;
+		m_pPanel->GetCameraPositionAndAngles( vecPos, angles );
+		if ( angles.LengthSqr() == m_angEnd.LengthSqr() )
+		{
+			m_pPanel->GetCameraOffset( vecPos );
+			if ( vecPos == m_vecEndOffset && m_pPanel->GetCameraFOV() == m_flEndFOV )
 			{
-				m_pPanel->GetCameraOffset( vecPos );
-				if ( vecPos == m_vecEndOffset && m_pPanel->GetCameraFOV() == m_flEndFOV )
-				{
-					m_bDone = true;
-					return true;
-				}
+				m_bDone = true;
+				return true;
 			}
 		}
 
@@ -144,14 +129,21 @@ public:
 		m_flStartTime = 0;
 	}
 
-	void FadeTo( float flTarget, int nSequence )
+#ifdef _MSC_VER
+	bool IsFading()
 	{
-		if ( m_flWeight != flTarget )
+		return Plat_FloatTime() < m_flStartTime + m_flDuration;
+	}
+#endif
+
+	void FadeTo( int nSequence, float flTarget )
+	{
+		if ( flTarget != m_flWeight )
 		{
 			m_flStartTime = Plat_FloatTime();
+			m_nSequence = nSequence;
 			m_flTarget = flTarget;
 			m_flDuration = 0.5f;
-			m_nSequence = nSequence;
 		}
 	}
 
@@ -189,13 +181,14 @@ void CCharacterPreview::Paint()
 //-----------------------------------------------------------------------------
 void CCharacterPreview::LookAtBody( float flYaw, bool bAnimate )
 {
-	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
+	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() ), NULL );
 	if ( !studioHdr.IsValid() )
 		return;
 
-	float flHeight = ( studioHdr.hull_max().z - studioHdr.hull_min().z ) * 0.5f;
-	m_pCameraTween->Start( Vector( -128.0f, 0.0f, flHeight ), QAngle( 0, flYaw, 0 ), 27 );
-	m_pLayerFade->FadeTo( 0.0f, m_nLayerSequence );
+	Vector vecMin = studioHdr.hull_min();
+	Vector vecMax = studioHdr.hull_max();
+	m_pCameraTween->Start( Vector( -128.0f, 0.0f, ( vecMax.z - vecMin.z ) * 0.5f ), QAngle( 0, flYaw, 0 ), 27, 0.5f );
+	m_pLayerFade->FadeTo( m_nLayerSequence, 0.0f );
 }
 
 void CCharacterPreview::SetCamera( const Vector &vecOffset, const QAngle &angles, float flFOV, bool bAnimate )
@@ -224,7 +217,7 @@ void CCharacterPreview::SetMergeModel( const char *pszModel )
 
 void CCharacterPreview::SetColor( unsigned int nIndex, const Color &color )
 {
-	if ( nIndex < ARRAYSIZE( m_Colors ) )
+	if ( nIndex <= ARRAYSIZE( m_Colors ) - 1 )
 	{
 		m_Colors[nIndex] = color;
 	}
@@ -245,6 +238,21 @@ void CCharacterPreview::OnTick()
 	BaseClass::OnTick();
 
 	UpdateCamera();
+#ifdef _MSC_VER
+	CLayerFade *pFade = m_pLayerFade;
+
+	float t = ( Plat_FloatTime() - pFade->m_flStartTime ) / pFade->m_flDuration;
+	float flWeight = 1.0f - fabsf( pFade->m_flTarget - fabsf( t ) );
+	pFade->m_flWeight = pFade->IsFading() ? flWeight : pFade->m_flTarget;
+
+	MDLSquenceLayer_t layer;
+	layer.m_bNoLoop = true;
+	layer.m_flCycleBeganAt = pFade->m_flStartTime;
+	layer.m_nSequenceIndex = pFade->m_nSequence;
+	layer.m_flWeight = pFade->m_flWeight;
+	SetSequenceLayers( &layer, 1 );
+}
+#else
 	UpdateLayer();
 }
 
@@ -276,14 +284,15 @@ void CCharacterPreview::UpdateLayer()
 	layer.m_flWeight = flWeight;
 	SetSequenceLayers( &layer, 1 );
 }
+#endif
 
 void CCharacterPreview::UpdateMaterialColors()
 {
-	if ( !g_pMDLCache->GetStudioHdr( GetMDLHandle() ) )
+	if ( !g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() ) )
 		return;
 
-	const char *pszColorVars[3] = { "$primarycolor", "$secondarycolor", "$tertiarycolor" };
 	float flColors[3][4] = { { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f } };
+	const char *pszColorVars[3] = { "$primarycolor", "$secondarycolor", "$tertiarycolor" };
 
 	for ( int i = 0; i < m_nMaterials; i++ )
 	{
@@ -312,10 +321,11 @@ void CCharacterPreview::PrePaint3D( IMatRenderContext *pRenderContext )
 //-----------------------------------------------------------------------------
 Vector CCharacterPreview::GetEyePosition()
 {
-	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
+	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() ), NULL );
 
-	float flMinZ = studioHdr.hull_min().z;
-	float flMaxZ = studioHdr.hull_max().z;
+	Vector vecMin = studioHdr.hull_min();
+	Vector vecMax = studioHdr.hull_max();
+	float flDefaultZ = ( vecMax.z - vecMin.z ) * 0.9 + studioHdr.hull_min().z;
 
 	for ( int i = 0; i < studioHdr.GetNumAttachments(); i++ )
 	{
@@ -332,12 +342,13 @@ Vector CCharacterPreview::GetEyePosition()
 
 				Vector vecEyes;
 				VectorITransform( vec3_origin, matAttachment, vecEyes );
-				return Vector( 0, 0, studioHdr.hull_min().z - vecEyes.z );
+				flDefaultZ = studioHdr.hull_min().z - vecEyes.z;
+				break;
 			}
 		}
 	}
 
-	return Vector( 0, 0, ( flMaxZ - flMinZ ) * 0.9f + flMinZ );
+	return Vector( 0, 0, flDefaultZ );
 }
 
 //-----------------------------------------------------------------------------
@@ -346,18 +357,31 @@ Vector CCharacterPreview::GetEyePosition()
 void CCharacterPreview::LookAtFace( bool bAnimate )
 {
 	Vector vecEyes;
-	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
+	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() ), NULL );
 	if ( !studioHdr.IsValid() )
 		return;
 
-	vecEyes = GetEyePosition();
-	m_pCameraTween->Start( Vector( vecEyes.x - 128.0f, vecEyes.y, vecEyes.z ), QAngle( 0, 180, 0 ), 4 );
-	m_pLayerFade->FadeTo( 1.0f, m_nLayerSequence );
+	m_pCameraTween->Start( GetEyePosition() - Vector( 128.0f, 0.0f, 0.0f ), QAngle( 0, 180, 0 ), 4, 0.5f );
+	m_pLayerFade->FadeTo( m_nLayerSequence, 1.0f );
+}
+
+void CCameraTween::Start( const Vector &vecOffset, const QAngle &angles, int nFOV, float flDuration )
+{
+	Vector vecPos;
+	m_pPanel->GetCameraPositionAndAngles( vecPos, m_angStart );
+	m_angEnd = angles;
+	m_pPanel->GetCameraOffset( m_vecStartOffset );
+	m_vecEndOffset = vecOffset;
+	m_flEndFOV = nFOV;
+	m_flStartFOV = m_pPanel->GetCameraFOV();
+	m_flStartTime = Plat_FloatTime();
+	m_flDuration = flDuration;
+	m_bDone = false;
 }
 
 int CCharacterPreview::FindSequence( const char *pszName )
 {
-	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( GetMDLHandle() ), NULL );
+	CStudioHdr studioHdr( g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() ), NULL );
 
 	int nCount = studioHdr.GetNumSeq();
 	for ( int i = 0; i < nCount; i++ )
@@ -383,7 +407,7 @@ void CCharacterPreview::SetModel( const char *pszModel, const char *pszIdleSeque
 
 void CCharacterPreview::UpdateMaterials()
 {
-	studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( GetMDLHandle() );
+	studiohdr_t *pStudioHdr = g_pMDLCache->GetStudioHdr( m_RootMDL.m_MDL.GetMDL() );
 	memset( m_pMaterials, 0, sizeof( m_pMaterials ) );
 	m_nMaterials = vgui::StudioRender()->GetMaterialList( pStudioHdr, ARRAYSIZE( m_pMaterials ), m_pMaterials );
 }

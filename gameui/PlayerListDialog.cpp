@@ -271,6 +271,13 @@ CReportPlayerDialog::CReportPlayerDialog(vgui::Panel *parent) : BaseClass(parent
 }
 
 //-----------------------------------------------------------------------------
+// Purpose: Destructor
+//-----------------------------------------------------------------------------
+CReportPlayerDialog::~CReportPlayerDialog()
+{
+}
+
+//-----------------------------------------------------------------------------
 // Purpose: 
 //-----------------------------------------------------------------------------
 void CReportPlayerDialog::Activate()
@@ -377,10 +384,7 @@ bool CReportPlayerDialog::IsSelectedPlayerReportable()
 		KeyValues *data = m_pPlayerList->GetItem(m_pPlayerList->GetSelectedItem(0));
 
 		player_info_t pi;
-		if ( engine->GetPlayerInfo( data->GetInt("index"), &pi ) && !pi.fakeplayer )
-		{
-			bReportable = data->GetInt("index") != engine->GetLocalPlayer();
-		}
+		bReportable = engine->GetPlayerInfo( data->GetInt("index"), &pi ) && !pi.fakeplayer && ( data->GetInt("index") != engine->GetLocalPlayer() );
 	}
 	return bReportable;
 }
