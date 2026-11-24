@@ -1,5 +1,3 @@
-// integration 9: bms-win-r3 (MSVC 2013) and bms-ccl-hud (Linux GCC) matched different source forms of this TU; keep both measured results.
-#ifdef _MSC_VER
 //========= Copyright Valve Corporation, All rights reserved. ============//
 //
 // Purpose: Draws the multiplayer death notices: a queue of "X killed Y" entries with the
@@ -8,6 +6,9 @@
 // $NoKeywords: $
 //=============================================================================//
 #include "cbase.h"
+// integration 9: bms-win-r3 (MSVC 2013) and bms-ccl-hud (Linux GCC) matched different source forms of this TU; keep both
+// measured results. The split sits after the cbase.h include because /Yu skips everything before it.
+#ifdef _MSC_VER
 #include "hud.h"
 #include "hudelement.h"
 #include "hud_macros.h"
@@ -551,15 +552,8 @@ static_assert( sizeof( CHudDominationNoticeLabel ) == 0x2a0, "retail operator ne
 static_assert( sizeof( CHudDeathNoticeLabel ) == 0x344, "retail operator new size" );
 static_assert( sizeof( CHudDeathNotice ) == 0x1b8, "retail operator new size" );
 #endif
+
 #else // !_MSC_VER
-//========= Copyright Valve Corporation, All rights reserved. ============//
-//
-// Purpose: Draws the multiplayer death notices: a queue of "X killed Y" entries with the
-//			weapon icon, plus domination and revenge notices
-//
-// $NoKeywords: $
-//=============================================================================//
-#include "cbase.h"
 #include "hud.h"
 #include "hudelement.h"
 #include "hud_macros.h"
