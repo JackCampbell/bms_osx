@@ -26,6 +26,7 @@ public:
 	IMPLEMENT_NETWORK_VAR_FOR_DERIVED( m_fFlags );
 
 	C_FuncMoveLinear();
+	virtual ~C_FuncMoveLinear() {}
 	virtual void OnDataChanged( DataUpdateType_t type );
 
 	void SetupFluidController( void );

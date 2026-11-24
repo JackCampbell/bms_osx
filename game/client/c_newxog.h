@@ -67,6 +67,9 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewXogGlobal();
+#ifdef _MSC_VER
+	virtual ~C_NewXogGlobal() {}
+#endif
 
 	virtual void	Spawn( void );
 	virtual void	Activate( void );
@@ -116,6 +119,9 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewXogVolume();
+#ifdef _MSC_VER
+	virtual ~C_NewXogVolume() {}
+#endif
 
 	virtual void	Spawn( void );
 	virtual void	Activate( void );

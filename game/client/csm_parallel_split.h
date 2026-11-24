@@ -51,6 +51,15 @@ struct ShadowFrustaDebugInfo_t
 	float m_flZNear, m_flZFar;
 };
 
+struct CascadeRenderFlags_t
+{
+	bool m_bFlags[5];
+	bool &operator[]( int i ) { return m_bFlags[i]; }
+	const bool &operator[]( int i ) const { return m_bFlags[i]; }
+	operator bool *() { return m_bFlags; }
+	operator const bool *() const { return m_bFlags; }
+};
+
 struct SunLightState_t
 {
 	uint m_nShadowCascadeSize;
@@ -66,7 +75,7 @@ struct SunLightState_t
 	ShadowFrustaDebugInfo_t m_DebugInfo[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
 
 	// Black Mesa: per-cascade flags for IViewRender::UpdateCSMShadowDepthTexture (meaning not recovered)
-	bool m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ][5];
+	CascadeRenderFlags_t m_CascadeRenderFlags[ MAX_SUN_LIGHT_SHADOW_CASCADE_SIZE ];
 
 	float m_flActualMaxShadowDist;
 	float m_flZLerpStartDist;

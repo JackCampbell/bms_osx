@@ -44,20 +44,11 @@ END_RECV_TABLE()
 
 C_NewXogGlobal::C_NewXogGlobal() : m_bEnabled( true ), m_iXogType( XOG_TYPE_GLOBAL )
 {
-	m_skyColorTop.r = 255;
-	m_skyColorTop.g = 255;
-	m_skyColorTop.b = 255;
-	m_skyColorTop.a = 1;
+	{ color32 c = { 255, 255, 255, 1 }; m_skyColorTop = c; }
 	m_skyBlendFactor = 0.0f;
 	m_iColorMode = XOG_COLOR_TOP_BOTTOM;
-	m_colorTop.r = 255;
-	m_colorTop.g = 255;
-	m_colorTop.b = 255;
-	m_colorTop.a = 1;
-	m_colorBottom.r = 255;
-	m_colorBottom.g = 255;
-	m_colorBottom.b = 255;
-	m_colorBottom.a = 1;
+	{ color32 c = { 255, 255, 255, 1 }; m_colorTop = c; }
+	{ color32 c = { 255, 255, 255, 1 }; m_colorBottom = c; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -111,9 +102,15 @@ void C_NewXogGlobal::OnDataChanged( DataUpdateType_t type )
 
 	if ( type == DATA_UPDATE_CREATED )
 	{
-		if ( ( m_iColorMode == XOG_COLOR_GRADIENT_TEXTURE || m_iColorMode == XOG_COLOR_GRADIENT_CUBEMAP ) && !m_GradTexture.IsValid() )
+		switch ( m_iColorMode )
 		{
-			m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+		case XOG_COLOR_GRADIENT_TEXTURE:
+		case XOG_COLOR_GRADIENT_CUBEMAP:
+			if ( !m_GradTexture.IsValid() )
+			{
+				m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+			}
+			break;
 		}
 
 		if ( m_iXogType == XOG_TYPE_GLOBAL || m_iXogType == XOG_TYPE_GLOBAL_HEIGHT )
@@ -128,7 +125,7 @@ int C_NewXogGlobal::GetXogParams( NewXogParams_t *pParams )
 	if ( !m_bEnabled )
 		return -1;
 
-	pParams->m_nType = MIN( m_iXogType, XOG_TYPE_SKYONLY );
+	pParams->m_nType = ( m_iXogType > XOG_TYPE_GLOBAL_HEIGHT ) ? XOG_TYPE_SKYONLY : m_iXogType;
 
 	if ( m_bSceneBoundsReady )
 	{
@@ -178,10 +175,18 @@ int C_NewXogGlobal::GetXogParams( NewXogParams_t *pParams )
 	pParams->m_vHeightParams.y = m_htZEnd;
 	pParams->m_vHeightParams.z = m_htZColStart;
 	pParams->m_vHeightParams.w = m_htZColEnd;
-	pParams->m_vNoise1Speed.AsVector3D() = m_noise1ScrollSpeed;
-	pParams->m_vNoise1Tiling.AsVector3D() = m_noise1Tiling;
-	pParams->m_vNoise2Speed.AsVector3D() = m_noise2ScrollSpeed;
-	pParams->m_vNoise2Tiling.AsVector3D() = m_noise2Tiling;
+	pParams->m_vNoise1Speed.x = m_noise1ScrollSpeed.x;
+	pParams->m_vNoise1Speed.y = m_noise1ScrollSpeed.y;
+	pParams->m_vNoise1Speed.z = m_noise1ScrollSpeed.z;
+	pParams->m_vNoise1Tiling.x = m_noise1Tiling.x;
+	pParams->m_vNoise1Tiling.y = m_noise1Tiling.y;
+	pParams->m_vNoise1Tiling.z = m_noise1Tiling.z;
+	pParams->m_vNoise2Speed.x = m_noise2ScrollSpeed.x;
+	pParams->m_vNoise2Speed.y = m_noise2ScrollSpeed.y;
+	pParams->m_vNoise2Speed.z = m_noise2ScrollSpeed.z;
+	pParams->m_vNoise2Tiling.x = m_noise2Tiling.x;
+	pParams->m_vNoise2Tiling.y = m_noise2Tiling.y;
+	pParams->m_vNoise2Tiling.z = m_noise2Tiling.z;
 	pParams->m_vNoise1Speed.w = fabs( m_noiseContrast );
 	pParams->m_vNoise1Tiling.w = m_noiseMultiplier;
 
@@ -227,14 +232,8 @@ END_RECV_TABLE()
 C_NewXogVolume::C_NewXogVolume() : m_bEnabled( true ), m_iXogType( 0 )
 {
 	m_iColorMode = XOG_COLOR_TOP_BOTTOM;
-	m_colorTop.r = 255;
-	m_colorTop.g = 255;
-	m_colorTop.b = 255;
-	m_colorTop.a = 1;
-	m_colorBottom.r = 255;
-	m_colorBottom.g = 255;
-	m_colorBottom.b = 255;
-	m_colorBottom.a = 1;
+	{ color32 c = { 255, 255, 255, 1 }; m_colorTop = c; }
+	{ color32 c = { 255, 255, 255, 1 }; m_colorBottom = c; }
 	m_distStart = 10.0f;
 	m_distEnd = 0.0002f;
 	m_distDensity = 2.0f;
@@ -286,9 +285,15 @@ void C_NewXogVolume::OnDataChanged( DataUpdateType_t type )
 
 	if ( type == DATA_UPDATE_CREATED )
 	{
-		if ( ( m_iColorMode == XOG_COLOR_GRADIENT_TEXTURE || m_iColorMode == XOG_COLOR_GRADIENT_CUBEMAP ) && !m_GradTexture.IsValid() )
+		switch ( m_iColorMode )
 		{
-			m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+		case XOG_COLOR_GRADIENT_TEXTURE:
+		case XOG_COLOR_GRADIENT_CUBEMAP:
+			if ( !m_GradTexture.IsValid() )
+			{
+				m_GradTexture.Init( materials->FindTexture( texName, TEXTURE_GROUP_CLIENT_EFFECTS ) );
+			}
+			break;
 		}
 
 		g_NewPostProcess.AddXogVolume( this );
@@ -307,7 +312,7 @@ int C_NewXogVolume::GetXogParams( NewXogParams_t *pParams )
 	Vector vecExtents = CollisionProp()->OBBSize() * 0.5f;
 	pParams->m_vecExtents = vecExtents;
 	pParams->m_vVolumeCenter.AsVector3D() = pParams->m_vecCenter;
-	pParams->m_vVolumeExtents.AsVector3D() = vecExtents;
+	pParams->m_vVolumeExtents.AsVector3D() = pParams->m_vecExtents;
 
 	QAngle angles = GetAbsAngles();
 
@@ -320,7 +325,7 @@ int C_NewXogVolume::GetXogParams( NewXogParams_t *pParams )
 	matVolume = matVolume.Scale( pParams->m_vecExtents * 2.0f );
 	matVolume.SetTranslation( pParams->m_vecCenter );
 	pParams->m_matVolume = matVolume;
-	if ( !MatrixInverseGeneral( pParams->m_matVolume, pParams->m_matVolumeInv ) )
+	if ( !pParams->m_matVolume.InverseGeneral( pParams->m_matVolumeInv ) )
 	{
 		MatrixSetIdentity( pParams->m_matVolumeInv );
 	}

@@ -148,7 +148,11 @@ public:
 
 	void DisableCSM( bool bUnused );
 	void RequestCSMActive();
+#ifdef _MSC_VER
+	bool GetUnknown992e() const { return m_bUnknown992e; }
+#else
 	bool GetUnknown992e() const;
+#endif
 
 	void Draw3DDebugInfo();
 	void Draw2DDebugInfo();

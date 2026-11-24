@@ -30,8 +30,7 @@ void C_FuncMoveLinear::OnDataChanged( DataUpdateType_t type )
 {
 	BaseClass::OnDataChanged( type );
 
-	bool bCreate = (type == DATA_UPDATE_CREATED) ? true : false;
-	VPhysicsShadowDataChanged( bCreate, this );
+	VPhysicsShadowDataChanged( type == DATA_UPDATE_CREATED, this );
 
 	m_pWaterMaterial = materials->FindMaterial( m_netWaterMaterial, TEXTURE_GROUP_WORLD );
 	if ( m_pWaterMaterial )
@@ -76,7 +75,21 @@ void C_FuncMoveLinear::OnDataChanged( DataUpdateType_t type )
 		}
 	}
 
-	if ( bCreate && IsSolidFlagSet( FSOLID_VOLUME_CONTENTS ) )
+#ifdef _MSC_VER
+	if ( type == DATA_UPDATE_CREATED )
+	{
+		if ( IsSolidFlagSet( FSOLID_VOLUME_CONTENTS ) )
+		{
+			SetupFluidController();
+		}
+	}
+	else if ( type == DATA_UPDATE_DATATABLE_CHANGED && m_flLastMoveTargetTime != m_flMoveTargetTime )
+	{
+		WakeFluidController();
+		m_flLastMoveTargetTime = m_flMoveTargetTime;
+	}
+#else
+	if ( (type == DATA_UPDATE_CREATED) && IsSolidFlagSet( FSOLID_VOLUME_CONTENTS ) )
 	{
 		SetupFluidController();
 	}
@@ -86,6 +99,7 @@ void C_FuncMoveLinear::OnDataChanged( DataUpdateType_t type )
 		WakeFluidController();
 		m_flLastMoveTargetTime = m_flMoveTargetTime;
 	}
+#endif
 }
 
 void C_FuncMoveLinear::WakeFluidController( void )
@@ -103,10 +117,9 @@ C_FuncMoveLinear *GetWaterAnalogEntity( C_BaseEntity *pEntity )
 	if ( ( enginetrace->GetPointContents( vecEyePosition, CONTENTS_WATER, &pHandleEntity ) & CONTENTS_WATER ) && pHandleEntity )
 	{
 		C_BaseEntity *pWater = static_cast<IClientUnknown *>( pHandleEntity )->GetBaseEntity();
-		if ( V_strcmp( pWater->GetClassname(), "func_water_analog" ) )
-		{
-			return dynamic_cast<C_FuncMoveLinear *>( pWater );
-		}
+		if ( !V_strcmp( pWater->GetClassname(), "func_water_analog" ) )
+			return NULL;
+		return dynamic_cast<C_FuncMoveLinear *>( pWater );
 	}
 
 	return NULL;

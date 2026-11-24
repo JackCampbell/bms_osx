@@ -30,6 +30,7 @@ struct newGodRaysDir_t
 		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
 		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
 		m_bUseToneMapRays = true;
+		m_pOwner = NULL;
 	}
 
 	bool		m_bActive;
@@ -65,6 +66,7 @@ struct newGodRaysPoint_t
 		m_nGodRaysType = 0;
 		m_flDiskInnerSizePercent = 1.0f;
 		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
+		m_pOwner = NULL;
 		m_bEnableWorldSpace = false;
 		m_flAlphaDiskInner = 1.0f;
 		m_flAlphaDiskOuter = 1.0f;
@@ -118,6 +120,7 @@ struct newGodRaysSpot_t
 		m_vecColorInner.Init( 0.6f, 0.8f, 1.0f );
 		m_vecColorOuter.Init( 1.0f, 1.0f, 0.6f );
 		m_vecColorRays.Init( 0.6f, 0.8f, 1.0f );
+		m_pOwner = NULL;
 	}
 
 	bool		m_bActive;
@@ -180,6 +183,9 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewLightPoint();
+#ifdef _MSC_VER
+	virtual ~C_NewLightPoint() {}
+#endif
 
 	virtual void	Spawn( void );
 	virtual void	Activate( void );
@@ -265,6 +271,9 @@ public:
 	DECLARE_CLIENTCLASS();
 
 	C_NewLightSpot();
+#ifdef _MSC_VER
+	virtual ~C_NewLightSpot() {}
+#endif
 
 	virtual void	Spawn( void );
 	virtual void	Release( void );

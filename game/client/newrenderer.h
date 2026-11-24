@@ -71,6 +71,11 @@ struct NRPerfStats_t
 		}
 	}
 
+	void Print()
+	{
+		DevMsg( " %s - ms : %g  Avg: %g \n", m_szName, m_flLast, m_flAvg );
+	}
+
 	double	m_flLast;
 	double	m_flAvg;
 	double	m_flAccum;
@@ -168,7 +173,11 @@ struct newLightPoint_t
 		{
 			newLightShadowFace_t &face = m_Faces[i];
 			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
+#ifdef _MSC_VER
+			face.m_nShadowType = ( m_bFaceEnabled[i] && ( (void *)m_bFaceEnabled != NULL ) ) ? m_nUnknown34[1] + 1 : 0;
+#else
 			face.m_nShadowType = m_bFaceEnabled[i] ? m_nUnknown34[1] + 1 : 0;
+#endif
 			face.m_flParams[4] = 10.0f;
 			face.m_flParams[5] = m_flRange;
 			face.m_flParams[6] = 90.0f;
@@ -208,21 +217,30 @@ struct newLightSpot_t
 
 	void	ComputeBounds();
 
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
 	void EnableShadow()
 	{
 		newLightShadowFace_t &face = m_Face;
-		face.m_flParams[4] = 1.0f;
 		face.m_vecOrigin = m_vecOrigin;
-		face.m_nShadowType = m_nUnknown60 + 1;
-		face.m_flParams[6] = 90.0f;
+		int nShadowType = m_nUnknown60 + 1;
 		face.m_flParams[5] = m_flRange;
+		face.m_nShadowType = nShadowType;
+		face.m_flParams[4] = 1.0f;
+		face.m_flParams[6] = 90.0f;
 	}
 
 	void SetOriginAngles( Vector vecOrigin, QAngle angles )
 	{
 		m_vecOrigin = vecOrigin;
 		Vector vecForward;
+#ifdef _MSC_VER
+		QAngle angCopy = angles;
+		AngleVectors( angCopy, &vecForward );
+#else
 		AngleVectors( angles, &vecForward );
+#endif
 		vecForward.NormalizeInPlace();
 		m_vecDirection = vecForward;
 		m_Face.m_vecOrigin = m_vecOrigin;
@@ -281,6 +299,9 @@ struct newCodeLightFade_t
 	float		m_flMin;
 };
 
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
 inline void newLightPoint_t::Reset()
 {
 	m_bActive = false;
@@ -338,6 +359,9 @@ inline void newLightPoint_t::Reset()
 	m_bDrawnThisFrame = false;
 }
 
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
 inline void newLightSpot_t::Reset()
 {
 	m_bActive = false;

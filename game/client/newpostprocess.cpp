@@ -175,10 +175,17 @@ static void np_xog_debug_show_all( const CCommand &args )
 
 static int XogVolumeSortFunc( C_NewXogVolume * const *ppLeft, C_NewXogVolume * const *ppRight )
 {
+#ifdef _MSC_VER
+	Vector vecLeftPos = ( *ppLeft )->GetAbsOrigin();
+	float flLeft = g_NewPostProcess.m_vecUnknown714.DistToSqr( vecLeftPos );
+	Vector vecRightPos = ( *ppRight )->GetAbsOrigin();
+	float flRight = g_NewPostProcess.m_vecUnknown714.DistToSqr( vecRightPos );
+#else
 	Vector vecLeft = g_NewPostProcess.m_vecUnknown714 - ( *ppLeft )->GetAbsOrigin();
 	float flLeft = vecLeft.y * vecLeft.y + vecLeft.z * vecLeft.z + vecLeft.x * vecLeft.x;
 	Vector vecRight = g_NewPostProcess.m_vecUnknown714 - ( *ppRight )->GetAbsOrigin();
 	float flRight = DotProduct( vecRight, vecRight );
+#endif
 	return ( flLeft > flRight ) ? 1 : -1;
 }
 
@@ -248,11 +255,8 @@ bool CNewPostProcess::InitEverything()
 	Msg( "CNewPostProcess::InitEVerything\n" );
 
 	CMatRenderContextPtr pRenderContext( materials );
-	if ( m_bActive )
+	if ( m_bActive && pRenderContext )
 	{
-		if ( !pRenderContext )
-			return false;
-
 		if ( !m_pMeshes49c[0] )
 		{
 			CMeshBuilder meshBuilder;
@@ -558,9 +562,10 @@ bool CNewPostProcess::InitEverything()
 				meshBuilder.End();
 			}
 		}
+		return true;
 	}
 
-	return m_bActive;
+	return false;
 }
 
 void CNewPostProcess::RemoveGodRaysDir( newGodRaysDir_t *pRays )
@@ -687,6 +692,17 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		break;
 
+	case XOG_TYPE_SKYONLY:
+		if ( pFlags[13] )
+		{
+			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
+			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
+			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
+			m_pMesh6d8->Draw();
+			pRenderContext->PopRenderTargetAndViewport();
+		}
+		break;
+
 	case XOG_TYPE_GLOBAL_HEIGHT:
 		if ( pFlags[14] )
 		{
@@ -701,17 +717,6 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
 			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
 			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_GLOBAL_HEIGHT] );
-			m_pMesh6d8->Draw();
-			pRenderContext->PopRenderTargetAndViewport();
-		}
-		break;
-
-	case XOG_TYPE_SKYONLY:
-		if ( pFlags[13] )
-		{
-			pRenderContext->PushRenderTargetAndViewport( pRenderContext->GetRenderTarget(), pDepthTexture, 0, 0, (int)flWidth, (int)flHeight );
-			pRenderContext->CullMode( MATERIAL_CULLMODE_CW );
-			pRenderContext->Bind( m_pMaterials6b0[pParams->m_nReserved][XOG_TYPE_SKYONLY] );
 			m_pMesh6d8->Draw();
 			pRenderContext->PopRenderTargetAndViewport();
 		}
@@ -740,7 +745,7 @@ void CNewPostProcess::DrawXog( NewXogParams_t *pParams, const bool *pFlags, bool
 		}
 		else
 		{
-			if ( pParams->m_nType <= XOG_TYPE_SKYONLY )
+			if ( pParams->m_nType < XOG_TYPE_VOLUME )
 			{
 				pRenderContext->PushRenderTargetAndViewport( m_Texture6dc, g_NewRenderer.m_GBufDepth, 0, 0, (int)flWidth, (int)flHeight );
 				pRenderContext->ClearColor4ub( 0, 0, 0, 255 );
@@ -829,6 +834,8 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 		return;
 	}
 
+	bool bFailed = false;
+
 	for ( int i = 0; i < 4; i++ )
 	{
 		if ( i == 0 )
@@ -876,12 +883,11 @@ void CNewPostProcess::InitializeCustomRenderTargets( IMaterialSystem *pMaterialS
 			if ( i == 0 )
 				m_pMaterials6b0[0][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXog[j], TEXTURE_GROUP_OTHER, pKeyValues );
 			else
-				m_pMaterials6b0[1][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXogBlend[j], TEXTURE_GROUP_OTHER, pKeyValues );
+				m_pMaterials6b0[i][j] = g_pMaterialSystem->FindProceduralMaterial( s_szGBXogBlend[j], TEXTURE_GROUP_OTHER, pKeyValues );
 			m_pMaterials6b0[i][j]->IncrementReferenceCount();
 		}
 	}
 
-	bool bFailed = false;
 	m_Texture490.Init( pMaterialSystem->CreateNamedRenderTargetTextureEx2( "_rt_lsMask", 1, 1, RT_SIZE_FULL_FRAME_BUFFER, IMAGE_FORMAT_R16F, MATERIAL_RT_DEPTH_NONE,
 		TEXTUREFLAGS_TRILINEAR | TEXTUREFLAGS_CLAMPS | TEXTUREFLAGS_CLAMPT, CREATERENDERTARGETFLAGS_NOEDRAM ) );
 	if ( !m_Texture490.IsValid() )
@@ -1104,29 +1110,23 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 
 	for ( int i = 0; i < nVolumes; i++ )
 	{
+		bool bOutside = false;
 		if ( s_Volumes[i]->GetXogParams( &m_XogParams ) <= 0 )
 			continue;
 
-		bool bOutside;
 		if ( !np_xog_debug_vol_force_inside.GetBool() )
 		{
 			float flThreshold = np_xog_vol_check_threshold.GetFloat();
 			Vector vecExtents = Vector( flThreshold, flThreshold, flThreshold ) + m_XogParams.m_vecExtents;
 			bOutside = !IsPointInBounds( view.origin, m_XogParams.m_vecCenter - vecExtents, m_XogParams.m_vecCenter + vecExtents );
 		}
-		else
-		{
-			bOutside = false;
-		}
 
 		Vector vecOrigin = view.origin;
 		Vector vecForward;
 		AngleVectors( view.angles, &vecForward );
-		m_XogParams.m_vVolumeParams.x = vecForward.x;
-		m_XogParams.m_vVolumeParams.y = vecForward.y;
+		m_XogParams.m_vVolumeParams.AsVector3D() = vecForward;
 		m_XogParams.m_vecCenter = vecOrigin;
-		m_XogParams.m_vVolumeParams.z = vecForward.z;
-		m_XogParams.m_flPad0 = bOutside ? 1.0f : 0.0f;
+		m_XogParams.m_flPad0 = ( bOutside ? 1 : 0 );
 		if ( m_XogParams.m_nColorMode > 0 )
 			m_XogParams.m_nColorMode = 0;
 
@@ -1141,16 +1141,15 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 	{
 		int nResult = m_pXogSkyOnly->GetXogParams( &m_XogParams );
 		m_XogParams.m_vecCenter = view.origin;
-		float flExtent = ( view.zFar - 6000.0f - view.zNear ) * 0.70710677f;
-		m_XogParams.m_vecExtents.Init( flExtent, flExtent, flExtent );
+		m_XogParams.m_vecExtents = Vector( 1.0f, 1.0f, 1.0f ) * ( view.zFar - view.zNear - 6000.0f ) / sqrtf( 2.0f );
 		if ( nResult > 0 )
 		{
 			if ( m_XogParams.m_nColorMode > 0 )
 			{
-				if ( !m_pXogSkyOnly->GetGradTexture().IsValid() )
-					m_XogParams.m_nColorMode = 0;
-				else
+				if ( m_pXogSkyOnly->GetGradTexture().IsValid() )
 					pRenderContext->SetXogGradientTex( m_pXogSkyOnly->GetGradTexture() );
+				else
+					m_XogParams.m_nColorMode = 0;
 			}
 			DrawXog( &m_XogParams, pFlags, false, view.width, view.height );
 		}
@@ -1162,17 +1161,16 @@ void CNewPostProcess::RenderXog( const CViewSetup &view, const bool *pFlags )
 		if ( m_XogParams.m_nType == XOG_TYPE_GLOBAL_HEIGHT )
 		{
 			m_XogParams.m_vecCenter = view.origin;
-			float flExtent = ( view.zFar - 1.0f ) * 0.70710677f;
-			m_XogParams.m_vecExtents.Init( flExtent, flExtent, flExtent );
+			m_XogParams.m_vecExtents = Vector( 1.0f, 1.0f, 1.0f ) * ( view.zFar - 1.0f ) / sqrtf( 2.0f );
 		}
 		if ( nResult > 0 )
 		{
 			if ( m_XogParams.m_nColorMode > 0 )
 			{
-				if ( !m_pXogGlobal->GetGradTexture().IsValid() )
-					m_XogParams.m_nColorMode = 0;
-				else
+				if ( m_pXogGlobal->GetGradTexture().IsValid() )
 					pRenderContext->SetXogGradientTex( m_pXogGlobal->GetGradTexture() );
+				else
+					m_XogParams.m_nColorMode = 0;
 			}
 			DrawXog( &m_XogParams, pFlags, false, view.width, view.height );
 		}
@@ -1191,8 +1189,13 @@ static FORCEINLINE bool ShouldRenderScopePostProcess()
 	if ( pPlayer )
 	{
 		C_BlackMesaBaseWeapon *pWeapon = pPlayer->GetActiveBlackMesaWeapon();
+#ifdef _MSC_VER
+		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !pPlayer->IsUsingClassicZoom() &&
+			pWeapon->InIronsightsScopePostprocess() )
+#else
 		if ( pWeapon && pWeapon->Has3DScope() && pWeapon->InIronsights() && !*( (bool *)pPlayer + 0x17e4 ) &&
 			!g_pGameRules->IsMultiplayer() && pWeapon->InIronsightsScopePostprocess() )
+#endif
 		{
 			return true;
 		}
