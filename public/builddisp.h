@@ -846,6 +846,7 @@ public:
 	inline float GetAlpha( int index );
 
 	inline void GetMultiBlend( int index, Vector4D &vBlend ) const;
+	inline void GetMultiBlend( int index, Vector4D &vMultiBlend, Vector4D &vAlphaBlend, Vector &vColor0, Vector &vColor1, Vector &vColor2, Vector &vColor3 ) const;
 
 	int GetTriCount( void );
 	void GetTriIndices( int iTri, unsigned short &v1, unsigned short &v2, unsigned short &v3 );
@@ -1254,6 +1255,19 @@ inline void CCoreDispInfo::GetMultiBlend( int index, Vector4D &vBlend ) const
 	Assert( index < MAX_VERT_COUNT );
 
 	vBlend = m_pVerts[ index ].m_MultiBlend;
+}
+
+inline void CCoreDispInfo::GetMultiBlend( int index, Vector4D &vMultiBlend, Vector4D &vAlphaBlend, Vector &vColor0, Vector &vColor1, Vector &vColor2, Vector &vColor3 ) const
+{
+	Assert( index >= 0 );
+	Assert( index < MAX_VERT_COUNT );
+
+	vMultiBlend = m_pVerts[ index ].m_MultiBlend;
+	vAlphaBlend = m_pVerts[ index ].m_AlphaBlend;
+	vColor0 = m_pVerts[ index ].m_vBlendColors[ 0 ];
+	vColor1 = m_pVerts[ index ].m_vBlendColors[ 1 ];
+	vColor2 = m_pVerts[ index ].m_vBlendColors[ 2 ];
+	vColor3 = m_pVerts[ index ].m_vBlendColors[ 3 ];
 }
 
 

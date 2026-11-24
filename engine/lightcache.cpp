@@ -609,6 +609,28 @@ dworldlight_t* FindAmbientLight()
 //-----------------------------------------------------------------------------
 // Computes the ambient term from a particular surface
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+Vector SampleAmbientCube( const Vector &dir, const Vector *pCube )
+{
+	float vWeight[6] =
+	{
+		dir.x > 0.0f ? dir.x : 0.0f,
+		dir.x < 0.0f ? dir.x : 0.0f,
+		dir.y > 0.0f ? dir.y : 0.0f,
+		dir.y < 0.0f ? dir.y : 0.0f,
+		dir.z > 0.0f ? dir.z : 0.0f,
+		dir.z < 0.0f ? dir.z : 0.0f,
+	};
+
+	Vector result( 0.0f, 0.0f, 0.0f );
+	for ( int i = 0; i < 6; ++i )
+	{
+		result += pCube[i] * ( vWeight[i] * vWeight[i] );
+	}
+	return result;
+}
+#endif
+
 static void ComputeAmbientFromSurface( SurfaceHandle_t surfID, dworldlight_t* pSkylight, 
 									   const Vector& dir, Vector& radcolor )
 {
@@ -620,6 +642,9 @@ static void ComputeAmbientFromSurface( SurfaceHandle_t surfID, dworldlight_t* pS
 			if (pSkylight)
 			{
 				// add in sky ambient
+#ifdef _MSC_VER
+				radcolor = SampleAmbientCube( dir, host_state.worldbrush->m_SkyAmbientCube );
+#else
 				const Vector *pCube = host_state.worldbrush->m_SkyAmbientCube;
 				Vector vPos( Max( 0.0f, dir.x ), Max( 0.0f, dir.y ), Max( 0.0f, dir.z ) );
 				Vector vNeg( Min( 0.0f, dir.x ), Min( 0.0f, dir.y ), Min( 0.0f, dir.z ) );
@@ -639,6 +664,7 @@ static void ComputeAmbientFromSurface( SurfaceHandle_t surfID, dworldlight_t* pS
 					result += pCube[i] * vWeight[i];
 				}
 				radcolor = result;
+#endif
 			}
 		}
 		else

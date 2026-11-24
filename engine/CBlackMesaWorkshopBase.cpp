@@ -146,7 +146,7 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 		return;
 	}
 
-	if ( !pResult || bIOFailure )
+	if ( bIOFailure || !pResult )
 	{
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_WARNING, "\tUGC query failed.\n" );
 		return;
@@ -189,7 +189,7 @@ void CBlackMesaWorkshopBase::OnQuerySusbcribedAddons( SteamUGCQueryCompleted_t *
 		m_SubscribedAddonsWTF.AddToTail( details );
 	}
 
-	if ( pResult->m_unNumResultsReturned )
+	if ( pResult->m_unNumResultsReturned > 0 )
 	{
 		DebugMessage( BLACKMESA_WORKSHOP_MESSAGE_DEBUG, "\t---------------------------------------\n" );
 	}

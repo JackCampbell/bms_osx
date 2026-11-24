@@ -666,8 +666,9 @@ void VAudioInit()
 	{
 		if ( !IsPosix() )
 		{
-			// vaudio_miles.dll will load this...
-			g_pFileSystem->GetLocalCopy( "mss32.dll" );
+			// vaudio_vorbis.dll will load these...
+			g_pFileSystem->GetLocalCopy( "libogg.dll" );
+			g_pFileSystem->GetLocalCopy( "libvorbis.dll" );
 		}
 
 		g_pVAudioModule = FileSystem_LoadModule( "vaudio_vorbis" );

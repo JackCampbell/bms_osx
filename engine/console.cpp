@@ -556,6 +556,9 @@ void Con_ColorPrint( const Color& clr, char const *msg )
 #ifdef POSIX
 		fputs( msg, stdout );
 		fflush( stdout );
+#elif defined( _WIN32 )
+		fprintf( stdout, "%s", msg );
+		fflush( stdout );
 #endif
 
 		bool convisible = Con_IsVisible();

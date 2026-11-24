@@ -2108,11 +2108,11 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
 
 	switch ( DepthMode )
 	{
+	case DEPTH_MODE_SHADOW:
+		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
+		break;
 	case DEPTH_MODE_SSA0:
 		pRenderContext->Bind( g_pMaterialSSAODepthWrite[0][1] );
-		break;
-	default:
-		pRenderContext->Bind( g_pMaterialDepthWrite[0][1] );
 		break;
 	}
 
@@ -2195,6 +2195,122 @@ static void Shader_WorldShadowDepthFill( IMatRenderContext *pRenderContext, CWor
 	}
 }
 
+
+#ifdef _MSC_VER
+static void Shader_WorldGBufferFillSurfChain( const CMSurfaceSortList &sortList, const surfacesortgroup_t &group, CMeshBuilder &meshBuilder, int &nStartVertIn, unsigned int includeFlags )
+{
+	mvertex_t *pWorldVerts = host_state.worldbrush->vertexes;
+	Vector *pWorldNormals = host_state.worldbrush->vertnormals;
+	int nStartVert = nStartVertIn;
+
+	MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, nSurfID)
+	{
+		if ( (MSurf_Flags( nSurfID ) & includeFlags) == 0 )
+			continue;
+
+		// Skip water surfaces since it may move up or down to fixup water transitions.
+		if ( MSurf_Flags( nSurfID ) & SURFDRAW_WATERSURFACE )
+			continue;
+
+		int nSurfTriangleCount = MSurf_VertCount( nSurfID ) - 2;
+
+		unsigned short *pVertIndex = &(host_state.worldbrush->vertindices[MSurf_FirstVertIndex( nSurfID )]);
+		unsigned short *pNormalIndex = &(host_state.worldbrush->vertnormalindices[MSurf_FirstVertNormal( nSurfID )]);
+
+		// add surface to this batch
+		if ( SurfaceHasPrims(nSurfID) )
+		{
+			mprimitive_t *pPrim = &host_state.worldbrush->primitives[MSurf_FirstPrimID( nSurfID )];
+			if ( pPrim->vertCount == 0 )
+			{
+				int firstVert = MSurf_FirstVertIndex( nSurfID );
+				int firstNormal = MSurf_FirstVertNormal( nSurfID );
+				for ( int i = 0; i < MSurf_VertCount(nSurfID); i++ )
+				{
+					int vertIndex = host_state.worldbrush->vertindices[firstVert + i];
+					int normalIndex = host_state.worldbrush->vertnormalindices[firstNormal + i];
+					meshBuilder.Position3fv( pWorldVerts[vertIndex].position.Base() );
+					meshBuilder.Normal3fv( pWorldNormals[normalIndex].Base() );
+					meshBuilder.AdvanceVertex();
+				}
+				for ( int primIndex = 0; primIndex < pPrim->indexCount; primIndex++ )
+				{
+					meshBuilder.FastIndex( host_state.worldbrush->primindices[pPrim->firstIndex + primIndex] + nStartVert );
+				}
+			}
+		}
+		else
+		{
+			switch (nSurfTriangleCount)
+			{
+			case 1:
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+
+				meshBuilder.FastIndex( nStartVert );
+				meshBuilder.FastIndex( nStartVert + 1 );
+				meshBuilder.FastIndex( nStartVert + 2 );
+
+				break;
+
+			case 2:
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+				meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+				meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+				meshBuilder.AdvanceVertex();
+				meshBuilder.FastIndex( nStartVert );
+				meshBuilder.FastIndex( nStartVert + 1 );
+				meshBuilder.FastIndex( nStartVert + 2 );
+				meshBuilder.FastIndex( nStartVert );
+				meshBuilder.FastIndex( nStartVert + 2 );
+				meshBuilder.FastIndex( nStartVert + 3 );
+				break;
+
+			default:
+				{
+					for ( unsigned short v = 0; v < nSurfTriangleCount; ++v )
+					{
+						meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+						meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+						meshBuilder.AdvanceVertex();
+
+						meshBuilder.FastIndex( nStartVert );
+						meshBuilder.FastIndex( nStartVert + v + 1 );
+						meshBuilder.FastIndex( nStartVert + v + 2 );
+					}
+
+					meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+					meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+					meshBuilder.AdvanceVertex();
+					meshBuilder.Position3fv( pWorldVerts[*pVertIndex++].position.Base() );
+					meshBuilder.Normal3fv( pWorldNormals[*pNormalIndex++].Base() );
+					meshBuilder.AdvanceVertex();
+				}
+				break;
+			}
+		}
+		nStartVert += nSurfTriangleCount + 2;
+	}
+	MSL_FOREACH_SURFACE_IN_GROUP_END()
+
+	nStartVertIn = nStartVert;
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Performs the G-buffer fill (positions and normals)
@@ -2304,6 +2420,9 @@ static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRe
 			nBatchVertexCount -= nCurrVertexCount;
 			nVertexCount      -= nCurrVertexCount;
 
+#ifdef _MSC_VER
+			Shader_WorldGBufferFillSurfChain( sortList, group, meshBuilder, nStartVert, 0xFFFFFFFF );
+#else
 			mvertex_t *pWorldVerts = host_state.worldbrush->vertexes;
 			Vector *pWorldNormals = host_state.worldbrush->vertnormals;
 			MSL_FOREACH_SURFACE_IN_GROUP_BEGIN(sortList, group, nSurfID)
@@ -2409,6 +2528,7 @@ static void Shader_WorldGBufferFill( IMatRenderContext *pRenderContext, CWorldRe
 				nStartVert += nSurfTriangleCount + 2;
 			}
 			MSL_FOREACH_SURFACE_IN_GROUP_END()
+#endif
 		}
 		MSL_FOREACH_GROUP_END()
 	}

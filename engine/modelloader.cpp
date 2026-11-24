@@ -3470,12 +3470,11 @@ void CModelLoader::Init( void )
 	m_Models.RemoveAll();
 	m_InlineModels.Purge();
 
-	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
-#line 3447
 	m_pWorldModel = NULL;
 	m_bMapRenderInfoLoaded = false;
 	m_bMapHasHDRLighting = false;
 	g_bLoadedMapHasBakedPropLighting = false;
+	m_worldBrushData.m_pLightingDataStack = &m_WorldLightingDataStack;
 	
 	// Make sure we have physcollision and physprop interfaces
 	CollisionBSPData_LinkPhysics();

@@ -2444,8 +2444,8 @@ int SaveReadNameAndComment( FileHandle_t f, OUT_Z_CAP(nameSize) char *name, int 
 #line 2282
 void CL_GetStartupImage( char *pOutBuffer, int nOutBufferSize )
 {
-	const char *pszSuffix = "";
 	float flAspectRatio = GetScreenAspect();
+	const char *pszSuffix = "";
 	if ( flAspectRatio > 1.7f && flAspectRatio < 1.8f )
 	{
 		pszSuffix = "_widescreen";
@@ -2574,70 +2574,76 @@ bool CL_ShouldLoadBackgroundLevel( const CCommand &args )
 
 int CL_GetBackgroundLevelIndex( int nNumChapters )
 {
+	int nChapter = 1;
 	CUtlVector<SaveGameDescription_t> saveGames;
 
 	char szDirectory[_MAX_PATH];
 	Q_snprintf( szDirectory, sizeof( szDirectory ), "save/*" );
 	Q_DefaultExtension( szDirectory, ".sav", sizeof( szDirectory ) );
-	Q_FixSlashes( szDirectory, '/' );
+	Q_FixSlashes( szDirectory );
 
 	FileFindHandle_t handle;
 	const char *pFileName = g_pFileSystem->FindFirst( szDirectory, &handle );
-	if ( !pFileName )
-		return 1;
-
-	while ( pFileName )
+	if ( pFileName )
 	{
-		char szFileName[_MAX_PATH];
-		Q_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
-		Q_FixSlashes( szFileName, '/' );
-
-		if ( !g_pFileSystem->FileExists( szFileName, "MOD" ) )
+		while ( pFileName )
 		{
-			pFileName = g_pFileSystem->FindNext( handle );
-			continue;
-		}
+			char szFileName[_MAX_PATH];
+			Q_snprintf( szFileName, sizeof( szFileName ), "save/%s", pFileName );
+			Q_FixSlashes( szFileName );
 
-		SaveGameDescription_t save;
-		Q_strncpy( save.szFileName, szFileName, sizeof( save.szFileName ) );
+			if ( !g_pFileSystem->FileExists( szFileName, "MOD" ) )
+			{
+				pFileName = g_pFileSystem->FindNext( handle );
+				continue;
+			}
 
-		FileHandle_t fh = g_pFileSystem->Open( szFileName, "rb", "MOD" );
-		if ( fh )
-		{
+			SaveGameDescription_t save;
+			Q_strncpy( save.szFileName, szFileName, sizeof( save.szFileName ) );
+
+			FileHandle_t fh = g_pFileSystem->Open( szFileName, "rb", "MOD" );
+			if ( !fh )
+			{
+				pFileName = g_pFileSystem->FindNext( handle );
+				continue;
+			}
+
 			char szMapName[32];
 			char szComment[80];
 			int readok = SaveReadNameAndComment( fh, szMapName, sizeof( szMapName ), szComment, sizeof( szComment ) );
 			g_pFileSystem->Close( fh );
-			if ( readok )
+			if ( !readok )
 			{
-				Q_strncpy( save.szMapName, szMapName, sizeof( save.szMapName ) );
-				save.iTimestamp = g_pFileSystem->GetFileTime( szFileName );
-				saveGames.AddToTail( save );
+				pFileName = g_pFileSystem->FindNext( handle );
+				continue;
 			}
+
+			Q_strncpy( save.szMapName, szMapName, sizeof( save.szMapName ) );
+			save.iTimestamp = g_pFileSystem->GetFileTime( szFileName );
+			saveGames.AddToTail( save );
+
+			pFileName = g_pFileSystem->FindNext( handle );
 		}
 
-		pFileName = g_pFileSystem->FindNext( handle );
-	}
+		g_pFileSystem->FindClose( handle );
 
-	g_pFileSystem->FindClose( handle );
-
-	if ( !saveGames.Count() )
-		return 1;
-
-	qsort( saveGames.Base(), saveGames.Count(), sizeof( SaveGameDescription_t ), &SaveGameSortFunc );
-
-	int nChapter = 1;
-	KeyValues *pManifest = new KeyValues( "chapter_manifest.txt" );
-	pManifest->LoadFromFile( g_pFileSystem, "scripts/chapter_manifest.txt", "MOD" );
-	for ( KeyValues *pKey = pManifest->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
-	{
-		if ( strstr( saveGames[0].szMapName, pKey->GetName() ) )
+		if ( saveGames.Count() )
 		{
-			nChapter = pKey->GetInt();
-			break;
+			qsort( saveGames.Base(), saveGames.Count(), sizeof( SaveGameDescription_t ), &SaveGameSortFunc );
+
+			KeyValues *pManifest = new KeyValues( "chapter_manifest.txt" );
+			pManifest->LoadFromFile( g_pFileSystem, "scripts/chapter_manifest.txt", "MOD" );
+			for ( KeyValues *pKey = pManifest->GetFirstSubKey(); pKey; pKey = pKey->GetNextKey() )
+			{
+				if ( strstr( saveGames[0].szMapName, pKey->GetName() ) )
+				{
+					nChapter = pKey->GetInt();
+					break;
+				}
+			}
+			pManifest->deleteThis();
 		}
 	}
-	pManifest->deleteThis();
 
 	return nChapter;
 }
@@ -2720,10 +2726,10 @@ void CL_GetBackgroundLevelName( char *pszBackgroundName, int bufSize, bool bMapN
 
 void CL_GetMainMenuBackgroundImage( char *pOutBuffer, int nOutBufferSize )
 {
-	float flAspectRatio = GetScreenAspect();
+	bool bWidescreen = GetScreenAspect() >= 1.5999f;
 	char szBackgroundName[MAX_PATH];
 	CL_GetBackgroundLevelName( szBackgroundName, nOutBufferSize, false );
-	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, ( flAspectRatio >= 1.5999f ) ? "_widescreen" : "" );
+	Q_snprintf( pOutBuffer, nOutBufferSize, "console/%s%s", szBackgroundName, bWidescreen ? "_widescreen" : "" );
 }
 
 //-----------------------------------------------------------------------------

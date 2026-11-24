@@ -1317,23 +1317,23 @@ void CStaticPropMgr::UpdatePropVisibility( int nIndex, int nVisible )
 	for ( int i = 0; i < nCount; ++i )
 	{
 		CStaticProp &prop = m_StaticProps[i];
-		if ( prop.LeafCount() == 0 )
+		if ( prop.LeafCount() )
 		{
-			prop.CleanUpRenderHandle();
-		}
-		else
-		{
-			if ( prop.RenderHandle() == INVALID_CLIENT_RENDER_HANDLE )
+			if ( prop.RenderHandle() != INVALID_CLIENT_RENDER_HANDLE )
+			{
+				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
+			}
+			else
 			{
 				clientleafsystem->CreateRenderableHandle( &prop, true );
 				ClientRenderHandle_t handle = prop.RenderHandle();
 				clientleafsystem->AddRenderableToLeaves( handle, prop.LeafCount(), (unsigned short*)&m_StaticPropLeaves[prop.FirstLeaf()] );
 				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
 			}
-			else
-			{
-				clientleafsystem->DisableShadowDepthRendering( prop.RenderHandle(), ( prop.m_FlagsEx & STATIC_PROP_FLAGS_EX_DISABLE_CSM ) != 0 );
-			}
+		}
+		else
+		{
+			prop.CleanUpRenderHandle();
 		}
 	}
 #endif
@@ -1349,6 +1349,7 @@ void UnserializeLump( StaticPropLump_t* _output, CUtlBuffer& buf )
 	buf.Get( &srcLump, sizeof(SerializedLumpType) );
 
 	(*_output) = srcLump;
+	_output->m_DiffuseModulation.r = _output->m_DiffuseModulation.g = _output->m_DiffuseModulation.b = _output->m_DiffuseModulation.a = 255;
 }
 
 // Specialization for current version.

@@ -339,14 +339,15 @@ bool CSteam3Server::AddUGCToSearchPath( PublishedFileId_t nFileID )
 
 void CSteam3Server::OnWorkshopItemDownloaded( DownloadItemResult_t *pResult )
 {
-	if ( pResult->m_eResult != k_EResultOK )
+	if ( pResult->m_eResult == k_EResultOK )
+	{
+		MsgAndLog( "Workshop item %llu successfully downloaded.\n", pResult->m_nPublishedFileId );
+		AddUGCToSearchPath( pResult->m_nPublishedFileId );
+	}
+	else
 	{
 		WarningAndLog( "Workshop item %llu failed to download: (steam error code = %d)\n", pResult->m_nPublishedFileId, pResult->m_eResult );
-		return;
 	}
-
-	MsgAndLog( "Workshop item %llu successfully downloaded.\n", pResult->m_nPublishedFileId );
-	AddUGCToSearchPath( pResult->m_nPublishedFileId );
 }
 
 //-----------------------------------------------------------------------------
@@ -1211,9 +1212,13 @@ bool CSteam3Server::DownloadSubscribedUGCs()
 				bResult = false;
 			}
 		}
-		else if ( ( nItemState & k_EItemStateInstalled ) != 0 )
+		else
 		{
-			bResult &= AddUGCToSearchPath( nFileID );
+			bool bInstalled = ( nItemState & k_EItemStateInstalled ) != 0;
+			if ( bInstalled )
+			{
+				bResult = AddUGCToSearchPath( nFileID ) ? bResult : false;
+			}
 		}
 	}
 
