@@ -66,6 +66,7 @@ public:
 	virtual void Paint();
 
 	void DrawText( const wchar_t *pText, int nLength, vgui::HFont font, const Color &clr, int x, int y );
+	void FormatTime( float flTime, wchar_t *pszOut );
 	bool GetTimerText( wchar_t *pszOut, int &nSeconds );
 	void GetStatusText( wchar_t *pszOut, int nOutSize, const Color &clrIn, Color &clrOut );
 	void PaintCoopStatus();
@@ -123,7 +124,11 @@ CHudMultiplayer::~CHudMultiplayer()
 
 void CHudMultiplayer::Reset()
 {
+#ifdef _MSC_VER
+	Panel::SetPaintBackgroundEnabled( false );
+#else
 	SetPaintBackgroundEnabled( false );
+#endif
 	m_flScoreFraction[0] = m_flScoreFraction[1] = -1.0f;
 }
 
@@ -165,20 +170,19 @@ void CHudMultiplayer::ApplySchemeSettings( IScheme *pScheme )
 
 bool CHudMultiplayer::ShouldDraw()
 {
-	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
-		return false;
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && ( !g_pGameRules->IsCoOp() || g_pDirectorResource ) )
+	{
+		C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+		if ( !pPlayer )
+			return false;
 
-	if ( g_pGameRules->IsCoOp() && !g_pDirectorResource )
-		return false;
+		if ( g_pGameRules && g_pGameRules->IsTeamplay() )
+			return pPlayer->GetTeamNumber() > TEAM_SPECTATOR;
 
-	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
-	if ( !pPlayer )
-		return false;
+		return pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
+	}
 
-	if ( g_pGameRules && g_pGameRules->IsTeamplay() )
-		return pPlayer->GetTeamNumber() > TEAM_SPECTATOR;
-
-	return pPlayer->GetTeamNumber() == TEAM_UNASSIGNED;
+	return false;
 }
 
 void CHudMultiplayer::DrawText( const wchar_t *pText, int nLength, HFont font, const Color &clr, int x, int y )
@@ -187,6 +191,16 @@ void CHudMultiplayer::DrawText( const wchar_t *pText, int nLength, HFont font, c
 	surface()->DrawSetTextColor( clr );
 	surface()->DrawSetTextPos( x, y );
 	surface()->DrawPrintText( pText, nLength );
+}
+
+void CHudMultiplayer::FormatTime( float flTime, wchar_t *pszOut )
+{
+	int nMinutes = Floor2Int( flTime / 60.0f );
+#ifdef _MSC_VER
+	V_snwprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)truncf( flTime - nMinutes * 60.0f ) );
+#else
+	swprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)( flTime - nMinutes * 60.0f ) );
+#endif
 }
 
 bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
@@ -205,7 +219,7 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 
 	if ( pRules->IsInIntermission() )
 	{
-		if ( pPlayer && nSeconds <= 4 && nSeconds != m_nLastBeepSecond )
+		if ( pPlayer && nSeconds <= 4 && m_nLastBeepSecond != nSeconds )
 		{
 			CSingleUserRecipientFilter filter( pPlayer );
 			C_BaseEntity::EmitSound( filter, pPlayer->entindex(), "HL2Player.FlashlightOn" );
@@ -214,7 +228,11 @@ bool CHudMultiplayer::GetTimerText( wchar_t *pszOut, int &nSeconds )
 	}
 
 	int nMinutes = Floor2Int( flTime / 60.0f );
+#ifdef _MSC_VER
+	V_snwprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)truncf( flTime - nMinutes * 60.0f ) );
+#else
 	swprintf( pszOut, 16, L"%d:%.2d", nMinutes, (int)( flTime - nMinutes * 60.0f ) );
+#endif
 	return pszOut[0] != 0;
 }
 
@@ -230,27 +248,92 @@ void CHudMultiplayer::GetStatusText( wchar_t *pszOut, int nOutSize, const Color 
 	{
 	case BM_MP_STATE_WARMUP:
 		if ( pRules->IsInIntermission() )
-			CopyLocalized( pszOut, "#BMS_GAME_START", nOutSize );
+		{
+			if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_START" ) )
+				V_wcsncpy( pszOut, p, nOutSize );
+		}
 		else
-			CopyLocalized( pszOut, "#BMS_GAME_WAIT_FOR_PLAYERS", nOutSize );
+		{
+			if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_WAIT_FOR_PLAYERS" ) )
+				V_wcsncpy( pszOut, p, nOutSize );
+		}
 		break;
 	case BM_MP_STATE_ROUND:
 		if ( pRules->IsInIntermission() )
 		{
 			if ( pRules->IsStartingNewRound() )
-				CopyLocalized( pszOut, "#BMS_ROUND_OVER", nOutSize );
+			{
+				if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_ROUND_OVER" ) )
+					V_wcsncpy( pszOut, p, nOutSize );
+			}
 			else
-				CopyLocalized( pszOut, "#BMS_GAME_OVER", nOutSize );
+			{
+				if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" ) )
+					V_wcsncpy( pszOut, p, nOutSize );
+			}
 		}
 		break;
 	case BM_MP_STATE_INTERMISSION:
-		CopyLocalized( pszOut, "#BMS_GAME_OVER", nOutSize );
+		if ( const wchar_t *p = g_pVGuiLocalize->Find( "#BMS_GAME_OVER" ) )
+			V_wcsncpy( pszOut, p, nOutSize );
 		break;
 	}
 }
 
 void CHudMultiplayer::PaintCoopStatus()
 {
+#ifdef _MSC_VER
+	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+		return;
+	CBM_MP_GameRules *pRules = static_cast< CBM_MP_GameRules * >( g_pGameRules );
+	if ( !pRules || !pPlayer )
+		return;
+
+	int screenWide = ScreenWidth();
+	Color clr( 255, 176, 0, 255 );
+	if ( g_pGameRules && g_pGameRules->IsMultiplayer() && g_pGameRules->IsTeamplay() )
+	{
+		CBM_MP_Teamplay_GameRules *pTeamRules = static_cast< CBM_MP_Teamplay_GameRules * >( g_pGameRules );
+		if ( pTeamRules )
+			pTeamRules->GetTeamColor( pPlayer->GetTeamNumber(), clr );
+	}
+
+	int y = 0;
+	if ( pRules->GetCurrentState() != BM_MP_STATE_ROUND || pRules->IsGameUnderTimeLimit() )
+	{
+		wchar_t wszTimer[16];
+		int nSeconds;
+		if ( GetTimerText( wszTimer, nSeconds ) )
+		{
+			Color clrTimer = clr;
+			if ( nSeconds < 10 )
+				clrTimer.SetColor( 192, 28, 0, 140 );
+			int wide, tall;
+			surface()->GetTextSize( m_hHeaderFont, wszTimer, wide, tall );
+			int x = ( screenWide - wide ) / 2;
+			int yTimer = m_iTextYOffset;
+			y = tall + yTimer;
+			DrawText( wszTimer, wcslen( wszTimer ), m_hHeaderFont, clrTimer, x, yTimer );
+		}
+		else
+		{
+			y = m_iTextYOffset + surface()->GetFontTall( m_hHeaderFont );
+		}
+	}
+
+	wchar_t wszText[128];
+	Color clrText = clr;
+	GetStatusText( wszText, sizeof( wszText ), clr, clrText );
+	int nLength = wcslen( wszText );
+	if ( nLength )
+	{
+		int wide, tall;
+		surface()->GetTextSize( m_hBodyFont, wszText, wide, tall );
+		int x = ( screenWide - wide ) / 2;
+		DrawText( wszText, nLength, m_hBodyFont, clrText, x, y + m_iTextYOffset );
+	}
+#else
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	if ( !pPlayer || !pRules )
@@ -296,14 +379,15 @@ void CHudMultiplayer::PaintCoopStatus()
 		int x = ( screenWide - wide ) / 2;
 		DrawText( wszText, nLength, m_hBodyFont, clrText, x, y + m_iTextYOffset );
 	}
+#endif
 }
 
 int CHudMultiplayer::GetDigitStringWide( const wchar_t *pText )
 {
 	int digitWide = surface()->GetCharacterWidth( m_hTimerFont, '0' );
 	int wide = 0;
-	for ( ; *pText; pText++ )
-		wide += iswdigit( *pText ) ? digitWide : surface()->GetCharacterWidth( m_hTimerFont, *pText );
+	for ( const wchar_t *p = pText; *p; p++ )
+		wide += iswdigit( *p ) ? digitWide : surface()->GetCharacterWidth( m_hTimerFont, *p );
 	return wide;
 }
 
@@ -318,38 +402,18 @@ void CHudMultiplayer::DrawDigits( int x, int y, int tall, const wchar_t *pText, 
 
 	for ( int i = BmsUI_IsFading() ? 0 : 1; i < 2; i++ )
 	{
-		surface()->DrawSetTextColor( i ? clrFg : clrBg );
+		surface()->DrawSetTextColor( i == 0 ? clrBg : clrFg );
 
 		int cx = x - GetDigitStringWide( pText ) / 2;
 		for ( const wchar_t *p = pText; *p; p++ )
 		{
-			wchar_t ch = *p;
-			bool bDigit = iswdigit( ch ) != 0;
-			int offset = 0;
-			int advance;
-			if ( !bDigit || i == 1 )
-			{
-				int charWide = surface()->GetCharacterWidth( m_hTimerFont, ch );
-				if ( bDigit )
-				{
-					offset = ( digitWide - charWide ) / 2;
-					advance = digitWide;
-				}
-				else
-				{
-					advance = charWide;
-				}
-			}
-			else
-			{
-				ch = L'0';
-				int charWide = surface()->GetCharacterWidth( m_hTimerFont, ch );
-				offset = ( digitWide - charWide ) / 2;
-				advance = digitWide;
-			}
-			surface()->DrawSetTextPos( cx + offset, textY );
+			bool bDigit = iswdigit( *p ) != 0;
+			wchar_t ch = ( !i && bDigit ) ? L'0' : *p;
+			int charWide = surface()->GetCharacterWidth( m_hTimerFont, ch );
+			int cellWide = bDigit ? digitWide : charWide;
+			surface()->DrawSetTextPos( cx + ( cellWide - charWide ) / 2, textY );
 			surface()->DrawUnicodeChar( ch );
-			cx += advance;
+			cx += cellWide;
 		}
 	}
 }
@@ -494,29 +558,19 @@ void CHudMultiplayer::DrawScore( bool bRightAlign, int x, int y, int iTeam, int 
 	int barBottom = barTop + BmsUI_YRes( 4 );
 	int fillWide = boxWide * flBar + 0.5f;
 
-	int fillLeft, fillRight, restLeft, restRight;
-	if ( bRightAlign )
-	{
-		fillLeft = boxRight - fillWide;
-		fillRight = boxRight;
-		restLeft = boxLeft;
-		restRight = fillLeft;
-	}
-	else
-	{
-		fillLeft = boxLeft;
-		fillRight = boxLeft + fillWide;
-		restLeft = fillRight;
-		restRight = boxRight;
-	}
+	int fillLeft = bRightAlign ? ( boxRight - fillWide ) : boxLeft;
+	int fillRight = fillLeft + fillWide;
+	int restLeft = bRightAlign ? boxLeft : fillRight;
+	int restRight = bRightAlign ? fillLeft : boxRight;
 
 	if ( fillWide > 0 )
 	{
-		surface()->DrawSetColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), ( bFading ? 30.0f : 160.0f ) * flAlpha ) );
+		unsigned char alpha = bFading ? 30 : 160;
+		surface()->DrawSetColor( Color( clrTeam.r(), clrTeam.g(), clrTeam.b(), alpha * flAlpha ) );
 		surface()->DrawFilledRect( fillLeft, barTop, fillRight, barBottom );
 	}
 
-	if ( restLeft < restRight && bFading )
+	if ( bFading && restRight > restLeft )
 	{
 		surface()->DrawSetColor( clrBg );
 		surface()->DrawFilledRect( restLeft, barTop, restRight, barBottom );
@@ -565,7 +619,7 @@ void CHudMultiplayer::DrawPlayerScore( int iPlayer, bool bRightAlign, int x, int
 	int tall = BmsUI_YRes( 40 );
 	int pad = BmsUI_YRes( 4 );
 	int size = tall - pad * 2;
-	int xPos = bRightAlign ? x - tall + pad : x + pad;
+	int xPos = ( bRightAlign ? x - tall : x ) + pad;
 	int yPos = y + pad;
 	CBmsPlayerAvatar *pAvatar = bRightAlign ? &m_LocalAvatar : &m_LeaderAvatar;
 
@@ -631,9 +685,17 @@ void CHudMultiplayer::PaintDeathmatchScores( int xLeft, int xRight, int y )
 void CHudMultiplayer::PaintDeathmatch()
 {
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+#ifdef _MSC_VER
+	if ( !g_pGameRules || !g_pGameRules->IsMultiplayer() )
+		return;
+	CBM_MP_GameRules *pRules = static_cast< CBM_MP_GameRules * >( g_pGameRules );
+	if ( !pRules || !pPlayer || BmsUI_IsGameUIVisible() )
+		return;
+#else
 	CBM_MP_GameRules *pRules = BlackMesaMPGameRules();
 	if ( !pPlayer || !pRules || BmsUI_IsGameUIVisible() )
 		return;
+#endif
 
 	int nState = pRules->GetCurrentState();
 	int iTeam = pPlayer->GetTeamNumber();
@@ -644,6 +706,22 @@ void CHudMultiplayer::PaintDeathmatch()
 
 	wchar_t wszTimer[16];
 	int nSeconds = 0;
+#ifdef _MSC_VER
+	int timerWide;
+	bool bTimer = ( nState != BM_MP_STATE_ROUND || pRules->IsGameUnderTimeLimit() ) && GetTimerText( wszTimer, nSeconds );
+	if ( bTimer )
+	{
+		timerWide = MAX( GetDigitStringWide( wszTimer ), GetDigitStringWide( L"00:00" ) ) + BmsUI_YRes( 15 ) * 2;
+		int x = centerX - timerWide / 2;
+		surface()->DrawSetColor( g_clrBmsUIBackground );
+		surface()->DrawFilledRect( x, y, x + timerWide, y + tall );
+		DrawDigits( centerX, y, tall, wszTimer, nSeconds < 10 );
+	}
+	else
+	{
+		timerWide = 0;
+	}
+#else
 	int timerWide = 0;
 	bool bTimer = ( nState != BM_MP_STATE_ROUND || pRules->IsGameUnderTimeLimit() ) && GetTimerText( wszTimer, nSeconds );
 	if ( bTimer )
@@ -654,6 +732,7 @@ void CHudMultiplayer::PaintDeathmatch()
 		surface()->DrawFilledRect( x, y, x + timerWide, y + tall );
 		DrawDigits( centerX, y, tall, wszTimer, nSeconds <= 9 );
 	}
+#endif
 
 	int textY = y + tall + BmsUI_YRes( 4 );
 	if ( nState == BM_MP_STATE_ROUND || nState == BM_MP_STATE_INTERMISSION )
@@ -690,8 +769,13 @@ void CHudMultiplayer::PaintDeathmatch()
 	GetStatusText( wszStatus, sizeof( wszStatus ), clrTeam, clrText );
 	if ( wszStatus[0] )
 	{
+#ifdef _MSC_VER
+		int x = centerX - BmsUI_GetTextWide( m_hBodyFont, wszStatus ) / 2;
+		BmsUI_DrawText( m_hBodyFont, x, textY, clrText, wszStatus );
+#else
 		int wide = BmsUI_GetTextWide( m_hBodyFont, wszStatus );
 		BmsUI_DrawText( m_hBodyFont, centerX - wide / 2, textY, clrText, wszStatus );
+#endif
 	}
 }
 
@@ -710,7 +794,90 @@ void CHudMultiplayer::PaintCoop()
 
 	int y = m_iTextYOffset;
 	int screenWide = ScreenWidth();
+#ifdef _MSC_VER
+	Color clr( 255, 176, 0, 255 );
+	wchar_t wszText[128];
 
+	{
+		wchar_t wszWave[6];
+		swprintf( wszWave, ARRAYSIZE( wszWave ), L"%i", g_pDirectorResource->m_nSurivalWaveIndex );
+		wchar_t wszWaveCount[6];
+		swprintf( wszWaveCount, ARRAYSIZE( wszWaveCount ), L"%i", g_pDirectorResource->m_nSurivalWaveMaxCount );
+		g_pVGuiLocalize->ConstructString( wszText, sizeof( wszText ), g_pVGuiLocalize->Find( "#BMS_SCENARIO_SURVIVAL_WAVE" ), 2, wszWave, wszWaveCount );
+		int nLength = wcslen( wszText );
+		if ( nLength )
+		{
+			int wide, tall;
+			surface()->GetTextSize( m_hHeaderFont, wszText, wide, tall );
+			DrawText( wszText, nLength, m_hHeaderFont, clr, ( screenWide - wide ) / 2, y );
+			y += m_iTextYOffset + tall;
+		}
+	}
+
+	if ( g_pDirectorResource->m_nStage == 1 )
+	{
+		const wchar_t *pwszResult = NULL;
+		switch ( g_pDirectorResource->m_nStageRestartReason )
+		{
+		case 1:
+			pwszResult = g_pVGuiLocalize->Find( "#BMS_SCENARIO_SURVIVAL_WAVE_COMPLETED" );
+			break;
+		case 2:
+			pwszResult = g_pVGuiLocalize->Find( "#BMS_SCENARIO_SURVIVAL_WAVE_FAILED" );
+			break;
+		}
+
+		int nLength = wcslen( pwszResult );
+		if ( nLength )
+		{
+			int wide, tall;
+			surface()->GetTextSize( m_hHeaderFont, pwszResult, wide, tall );
+			DrawText( pwszResult, nLength, m_hHeaderFont, clr, ( screenWide - wide ) / 2, y );
+			y += m_iTextYOffset + tall;
+		}
+	}
+
+	wszText[0] = 0;
+	switch ( g_pDirectorResource->m_nStage )
+	{
+	case 1:
+		{
+			float flTime = g_pDirectorResource->m_flCountdownTime - gpGlobals->curtime;
+			wchar_t wszTime[16];
+			FormatTime( flTime < 0.0f ? 0.0f : flTime, wszTime );
+
+			const wchar_t *pwszScene = NULL;
+			switch ( g_pDirectorResource->m_nActiveSceneID )
+			{
+			case 1:
+				pwszScene = g_pVGuiLocalize->Find( "#BMS_SCENE_ELIMINATION" );
+				break;
+			}
+			g_pVGuiLocalize->ConstructString( wszText, sizeof( wszText ), g_pVGuiLocalize->Find( "#BMS_SCENARIO_SURVIVAL_WAVE_NEXT" ), 2, wszTime, pwszScene ? pwszScene : L"" );
+		}
+		break;
+	case 2:
+		switch ( g_pDirectorResource->m_nActiveSceneID )
+		{
+		case 1:
+			{
+				wchar_t wszCount[6];
+				swprintf( wszCount, ARRAYSIZE( wszCount ), L"%i", g_pDirectorResource->m_nSurivalRemainingBotCount );
+				g_pVGuiLocalize->ConstructString( wszText, sizeof( wszText ), g_pVGuiLocalize->Find( "#BMS_SCENE_ELIMINATION_OBJECTIVE" ), 1, wszCount );
+			}
+			break;
+		}
+		break;
+	}
+
+	int nLength = wcslen( wszText );
+	if ( nLength )
+	{
+		int wide, tall;
+		surface()->GetTextSize( m_hBodyFont, wszText, wide, tall );
+		DrawText( wszText, nLength, m_hBodyFont, clr, ( screenWide - wide ) / 2, y );
+	}
+#else
 	{
 		wchar_t wszWave[6];
 		swprintf( wszWave, ARRAYSIZE( wszWave ), L"%i", g_pDirectorResource->m_nSurivalWaveIndex );
@@ -792,11 +959,16 @@ void CHudMultiplayer::PaintCoop()
 		surface()->GetTextSize( m_hBodyFont, wszText, wide, tall );
 		DrawText( wszText, nLength, m_hBodyFont, Color( 255, 176, 0, 255 ), ( screenWide - wide ) / 2, y );
 	}
+#endif
 }
 
 void CHudMultiplayer::Paint()
 {
+#ifdef _MSC_VER
+	if ( !BaseClass::IsVisible() )
+#else
 	if ( !IsVisible() )
+#endif
 		return;
 
 	BaseClass::Paint();

@@ -84,6 +84,17 @@ public:
 
 	virtual bool ShouldDraw()
 	{
+#ifdef _MSC_VER
+		if ( m_bTriggered )
+		{
+			m_flStartTime = gpGlobals->curtime;
+			m_bTriggered = false;
+			C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+			pPlayer->EmitSound( "Player.LongJump.ImpactCompensation" );
+		}
+
+		return m_flDuration + m_flStartTime > gpGlobals->curtime;
+#else
 		if ( m_bTriggered )
 		{
 			float flCurTime = gpGlobals->curtime;
@@ -93,6 +104,7 @@ public:
 		}
 
 		return gpGlobals->curtime < m_flStartTime + m_flDuration;
+#endif
 	}
 
 	vgui::HFont	m_hFont;
@@ -171,7 +183,7 @@ void CHudLongJump::Paint()
 	int wide, tall;
 	GetSize( wide, tall );
 
-	float flCharge = ( (BlackMesaPlayerJumpData_t *)pPlayer )->m_flLongJumpMana;
+	float flCharge = pPlayer->m_JumpData.m_flLongJumpMana;
 	if ( m_nBootUpStage > 0 )
 	{
 		if ( gpGlobals->curtime > m_flBootUpTime )
@@ -182,7 +194,7 @@ void CHudLongJump::Paint()
 				m_nBootUpStage = 2;
 			}
 
-			flCharge = ( gpGlobals->curtime - m_flBootUpTime ) * 40.0f;
+			flCharge = ( ( gpGlobals->curtime - m_flBootUpTime ) / 2.5f ) * 100.0f;
 			if ( flCharge > 100.0f )
 			{
 				flCharge = 100.0f;
@@ -197,13 +209,17 @@ void CHudLongJump::Paint()
 
 	const float flThird = 100.0f / 3.0f;
 	const float flFull = flThird - 0.01f;
-	float flCharge1 = MIN( flCharge, flThird );
-	bool bReady = flCharge1 >= flFull;
-	float flCharge3 = flCharge > 2.0f * flThird ? flCharge - 2.0f * flThird : 0.0f;
-	float flCharge2 = flCharge > flThird ? ( flCharge < 2.0f * flThird ? flCharge - flThird : flThird ) : 0.0f;
+	float flCharge3 = ( flCharge > 2.0f * flThird ) ? ( flCharge - 2.0f * flThird ) : 0.0f;
+	float flCharge2 = 0.0f;
+	if ( flCharge > flThird )
+	{
+		flCharge2 = ( flCharge < 2.0f * flThird ) ? ( flCharge - flThird ) : flThird;
+	}
+	flCharge = MIN( flCharge, flThird );
 
-	Color clr3 = flCharge3 < flFull ? m_clrDim : clrTeam;
-	Color clr2 = flCharge2 < flFull ? m_clrDim : clrTeam;
+	Color clr3 = flCharge3 >= flFull ? clrTeam : m_clrDim;
+	Color clr2 = flCharge2 >= flFull ? clrTeam : m_clrDim;
+	bool bReady = flCharge >= flFull;
 	Color clr1 = bReady ? clrTeam : m_clrDim;
 	if ( m_bDenied && bReady )
 	{
@@ -216,22 +232,21 @@ void CHudLongJump::Paint()
 		m_bDenied = true;
 	}
 
-	float flScale = ( tall - m_iPadding ) / flThird;
-	float flHeight3 = flCharge3 * flScale;
-	float flHeight2 = flCharge2 * flScale;
-	float flHeight1 = flCharge1 * flScale;
+	flCharge3 = ( flCharge3 / flThird ) * ( tall - m_iPadding );
+	flCharge2 = ( flCharge2 / flThird ) * ( tall - m_iPadding );
+	flCharge = ( flCharge / flThird ) * ( tall - m_iPadding );
 
 	surface()->DrawSetColor( clr3 );
 	surface()->DrawOutlinedRect( 0, 0, 15, tall );
-	surface()->DrawFilledRect( m_iPadding, tall - (int)flHeight3, 15 - m_iPadding, tall - m_iPadding );
+	surface()->DrawFilledRect( m_iPadding, tall - (int)flCharge3, 15 - m_iPadding, tall - m_iPadding );
 
 	surface()->DrawSetColor( clr2 );
 	surface()->DrawOutlinedRect( 17, 0, 32, tall );
-	surface()->DrawFilledRect( m_iPadding + 17, tall - (int)flHeight2, 32 - m_iPadding, tall - m_iPadding );
+	surface()->DrawFilledRect( m_iPadding + 17, tall - (int)flCharge2, 32 - m_iPadding, tall - m_iPadding );
 
 	surface()->DrawSetColor( clr1 );
 	surface()->DrawOutlinedRect( 34, 0, 49, tall );
-	surface()->DrawFilledRect( m_iPadding + 34, tall - (int)flHeight1, 49 - m_iPadding, tall - m_iPadding );
+	surface()->DrawFilledRect( m_iPadding + 34, tall - (int)flCharge, 49 - m_iPadding, tall - m_iPadding );
 
 	surface()->DrawSetTexture( m_iIconTexture );
 	surface()->DrawSetColor( clr1 );
@@ -265,10 +280,17 @@ bool CHudLongJump::ShouldDraw()
 {
 	bool bShouldDraw = CHudElement::ShouldDraw();
 	C_BlackMesaPlayer *pPlayer = C_BlackMesaPlayer::GetLocalBlackMesaPlayer();
+#ifdef _MSC_VER
+	if ( bShouldDraw && pPlayer && pPlayer->m_JumpData.m_bHasJumpModule )
+		return true;
+
+	return false;
+#else
 	if ( !bShouldDraw || !pPlayer )
 		return false;
 
-	return ( (BlackMesaPlayerJumpData_t *)pPlayer )->m_bHasJumpModule;
+	return pPlayer->m_JumpData.m_bHasJumpModule;
+#endif
 }
 
 static void __MsgFunc_TakeNoFallDamage( bf_read &msg )

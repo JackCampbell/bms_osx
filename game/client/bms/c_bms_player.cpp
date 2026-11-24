@@ -112,27 +112,41 @@ public:
 		return SHADOWS_NONE;
 	}
 
-	virtual void OnDataChanged( DataUpdateType_t type )
+#ifdef _MSC_VER
+	__declspec(noinline)
+#endif
+	void CreateClientRagdoll( void )
 	{
-		BaseClass::OnDataChanged( type );
-
-		if ( type != DATA_UPDATE_CREATED || g_RagdollLVManager.IsLowViolence() )
-			return;
-
 		C_BaseEntity *pPlayer = m_hPlayer.Get();
-		if ( pPlayer && pPlayer->IsPlayer() && !pPlayer->IsDormant() && !m_bCreatedClientRagdoll )
+		if ( pPlayer && pPlayer->IsPlayer() && !pPlayer->IsDormant() )
 		{
-			C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
+			if ( !m_bCreatedClientRagdoll )
+			{
+				C_BaseAnimating *pAnimating = static_cast< C_BaseAnimating * >( pPlayer );
 
-			SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
-			m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
-			CopyRagdollAnimationLayers( pAnimating );
+				SClientRagdollParams params( 2, 2, pPlayer->GetMaxHealth(), m_nDeathFlags, m_ModulationColors );
+				m_hClientRagdoll = pAnimating->C_BaseAnimating::BecomeRagdollOnClient( params );
+				CopyRagdollAnimationLayers( pAnimating );
+			}
 		}
 
 		m_nRenderFX = kRenderFxRagdoll;
 		SetRenderMode( kRenderNone );
 		SetRenderColor( 0, 0, 0, 0 );
 		m_bCreatedClientRagdoll = true;
+	}
+
+	virtual void OnDataChanged( DataUpdateType_t type )
+	{
+		BaseClass::OnDataChanged( type );
+
+		if ( type == DATA_UPDATE_CREATED )
+		{
+			if ( !g_RagdollLVManager.IsLowViolence() )
+			{
+				CreateClientRagdoll();
+			}
+		}
 	}
 
 public:
@@ -204,14 +218,14 @@ C_BlackMesaPlayer *C_BlackMesaPlayer::GetLocalBlackMesaPlayer( void )
 C_BasePlayer *GetLocalOrObservedPlayer( void )
 {
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
-	if ( !pPlayer || pPlayer->GetObserverMode() != OBS_MODE_IN_EYE )
-		return pPlayer;
+	if ( pPlayer && pPlayer->GetObserverMode() == OBS_MODE_IN_EYE )
+	{
+		C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
+		if ( pTarget && pTarget->IsPlayer() )
+			return ToBasePlayer( pTarget );
+	}
 
-	C_BaseEntity *pTarget = pPlayer->GetObserverTarget();
-	if ( !pTarget || !pTarget->IsPlayer() )
-		return pPlayer;
-
-	return ToBasePlayer( pTarget );
+	return pPlayer;
 }
 
 //-----------------------------------------------------------------------------
@@ -249,7 +263,7 @@ bool IsLocalPlayerEntity( const C_BaseEntity *pEntity )
 
 bool IsLocalOrObservedPlayer( const C_BaseEntity *pEntity )
 {
-	return pEntity == GetLocalOrObservedPlayer();
+	return GetLocalOrObservedPlayer() == pEntity;
 }
 
 bool IsLocalOrObservedOrChasedPlayer( const C_BaseEntity *pEntity )
@@ -324,8 +338,7 @@ void C_BlackMesaPlayer::UpdateUnderwaterEffect( void )
 		Vector vecForward, vecRight, vecUp;
 		GetVectors( &vecForward, &vecRight, &vecUp );
 
-		Vector vecRandom = RandomVector( -128.0f, 128.0f );
-		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + vecRandom;
+		Vector vecOrigin = WorldSpaceCenter() + vecForward * 128.0f + RandomVector( -128.0f, 128.0f );
 		if ( vecOrigin.z > m_flWaterSurfaceZ )
 		{
 			vecOrigin.z = m_flWaterSurfaceZ - 8.0f;
@@ -368,7 +381,7 @@ void C_BlackMesaPlayer::UpdateClientSideAnimation( void )
 {
 	if ( this == C_BasePlayer::GetLocalPlayer() )
 	{
-		const QAngle &angles = EyeAngles();
+		QAngle angles = EyeAngles();
 		m_PlayerAnimState->Update( angles[YAW], angles[PITCH] );
 	}
 	else
@@ -394,7 +407,7 @@ void C_BlackMesaPlayer::TraceAttack( const CTakeDamageInfo &info, const Vector &
 			CEffectData data;
 			Vector vecNormal = ptr->startpos - ptr->endpos;
 			VectorNormalize( vecNormal );
-			VectorMA( ptr->endpos, 5.0f, vecNormal, data.m_vOrigin );
+			data.m_vOrigin = ptr->endpos + vecNormal * 5.0f;
 			data.m_vNormal = vecNormal;
 
 			CPASFilter filter( data.m_vOrigin );
@@ -422,8 +435,9 @@ IRagdoll *C_BlackMesaPlayer::GetRepresentativeRagdoll( void ) const
 		if ( m_hRagdoll.Get() )
 		{
 			C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
-			if ( pRagdoll->m_hClientRagdoll.Get() )
-				return pRagdoll->m_hClientRagdoll.Get()->m_pRagdoll;
+			C_BaseAnimating *pClientRagdoll = pRagdoll->m_hClientRagdoll.Get();
+			if ( pClientRagdoll )
+				return pClientRagdoll->m_pRagdoll;
 		}
 	}
 
@@ -434,9 +448,12 @@ const Vector &C_BlackMesaPlayer::GetRenderOrigin( void )
 {
 	if ( m_nRenderFX == kRenderFxRagdoll )
 	{
-		C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
-		if ( pRagdoll && pRagdoll->m_bCreatedClientRagdoll )
-			return pRagdoll->GetRenderOrigin();
+		if ( m_hRagdoll )
+		{
+			C_BlackMesaRagdoll *pRagdoll = static_cast< C_BlackMesaRagdoll * >( m_hRagdoll.Get() );
+			if ( pRagdoll->m_bCreatedClientRagdoll )
+				return pRagdoll->GetRenderOrigin();
+		}
 	}
 
 	return BaseClass::GetRenderOrigin();
@@ -461,93 +478,100 @@ void C_BlackMesaPlayer::ReleaseFlashlight( void )
 
 void C_BlackMesaPlayer::UpdateFlashlightEffects( void )
 {
-	if ( C_BasePlayer::GetLocalPlayer() == this )
+	if ( C_BasePlayer::GetLocalPlayer() != this )
 	{
-		if ( !IsEffectActive( EF_DIMLIGHT ) )
+		if ( GetLocalOrObservedPlayer() != this )
 		{
-			if ( m_hLocalFlashlightEffect )
+			if ( IsEffectActive( EF_DIMLIGHT ) && r_flashlight_3rd_draw.GetBool() )
 			{
-				ParticleProp()->StopEmissionAndDestroyImmediately( m_hLocalFlashlightEffect );
-				m_hLocalFlashlightEffect = NULL;
-			}
-			return;
-		}
+				TurnOffFlashlight();
+				C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
+				if ( !pWeapon )
+				{
+					ReleaseFlashlight();
+					return;
+				}
+				int iAttachment = pWeapon->GetWorldMuzzleAttachment();
+				if ( iAttachment <= 0 )
+				{
+					ReleaseFlashlight();
+					return;
+				}
 
-		C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
-		C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
-		if ( !pViewModel || !pWeapon || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() || pViewModel->GetMuzzleAttachment() <= 0 )
-		{
-			ReleaseFlashlight();
-		}
-		return;
-	}
-	else if ( this != GetLocalOrObservedPlayer() )
-	{
-		if ( !IsEffectActive( EF_DIMLIGHT ) || !r_flashlight_3rd_draw.GetBool() )
-		{
-			TurnOffFlashlight();
-			ReleaseFlashlight();
+				Vector vecOrigin;
+				QAngle angles;
+				pWeapon->GetAttachment( iAttachment, vecOrigin, angles );
+
+				Vector vecForward, vecRight, vecUp;
+				AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+
+				trace_t tr;
+				UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT & ~CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
+
+				if ( !m_hFlashlightEffect )
+				{
+					m_hFlashlightEffect = ParticleProp()->Create( "flashlight_thirdperson", PATTACH_POINT_FOLLOW, iAttachment );
+					ParticleProp()->AddControlPoint( m_hFlashlightEffect, 1, this, PATTACH_CUSTOMORIGIN );
+					ParticleProp()->AddControlPoint( m_hFlashlightEffect, 2, this, PATTACH_CUSTOMORIGIN );
+					ParticleProp()->AddControlPoint( m_hFlashlightEffect, 3, C_BasePlayer::GetLocalPlayer(), PATTACH_EYES_FOLLOW );
+				}
+
+				if ( m_hFlashlightEffect )
+				{
+					m_hFlashlightEffect->SetControlPoint( 1, vecOrigin );
+					m_hFlashlightEffect->SetControlPoint( 2, tr.endpos );
+					m_hFlashlightEffect->SetControlPointForwardVector( 1, vecUp );
+				}
+
+				newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 0 );
+				if ( pLight )
+				{
+					pLight->m_bActive = true;
+					pLight->m_nQualityLevel = 0;
+					pLight->m_nUnknown34[1] = 0;
+					CodeLightSetOrigin( pLight, tr.endpos );
+					pLight->m_flRange = 100.0f;
+					pLight->m_vecColor.x = GammaToLinearFullRange( 200.0f / 255.0f );
+					pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
+					pLight->m_vecColor.z = GammaToLinearFullRange( 200.0f / 255.0f );
+					pLight->m_flMaxDist = 256.0f;
+					CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
+					g_NewRenderer.AddCodeLight( pLight );
+				}
+			}
+			else
+			{
+				TurnOffFlashlight();
+				ReleaseFlashlight();
+				return;
+			}
 		}
 		else
 		{
-			TurnOffFlashlight();
-
-			C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
-			if ( pWeapon )
-			{
-				int iAttachment = pWeapon->GetWorldMuzzleAttachment();
-				if ( iAttachment > 0 )
-				{
-					Vector vecOrigin;
-					QAngle angles;
-					pWeapon->GetAttachment( iAttachment, vecOrigin, angles );
-
-					Vector vecForward, vecRight, vecUp;
-					AngleVectors( angles, &vecForward, &vecRight, &vecUp );
-
-					trace_t tr;
-					UTIL_TraceLine( vecOrigin, vecOrigin + vecForward * r_flashlight_3rd_person_range.GetFloat(), MASK_SHOT & ~CONTENTS_HITBOX, this, COLLISION_GROUP_NONE, &tr );
-
-					if ( !m_hFlashlightEffect )
-					{
-						m_hFlashlightEffect = ParticleProp()->Create( "flashlight_thirdperson", PATTACH_POINT_FOLLOW, iAttachment );
-						ParticleProp()->AddControlPoint( m_hFlashlightEffect, 1, this, PATTACH_CUSTOMORIGIN );
-						ParticleProp()->AddControlPoint( m_hFlashlightEffect, 2, this, PATTACH_CUSTOMORIGIN );
-						ParticleProp()->AddControlPoint( m_hFlashlightEffect, 3, C_BasePlayer::GetLocalPlayer(), PATTACH_EYES_FOLLOW );
-					}
-
-					if ( m_hFlashlightEffect )
-					{
-						m_hFlashlightEffect->SetControlPoint( 1, vecOrigin );
-						m_hFlashlightEffect->SetControlPoint( 2, tr.endpos );
-						m_hFlashlightEffect->SetControlPointForwardVector( 1, vecUp );
-					}
-
-					newCodeLight_Point_t *pLight = g_NewRenderer.CreateCodePointLight( 0 );
-					if ( pLight )
-					{
-						pLight->m_bActive = true;
-						pLight->m_nQualityLevel = 0;
-						pLight->m_nUnknown34[1] = 0;
-						CodeLightSetOrigin( pLight, tr.endpos );
-						pLight->m_flRange = 100.0f;
-						pLight->m_vecColor.x = GammaToLinearFullRange( 200.0f / 255.0f );
-						pLight->m_vecColor.y = GammaToLinearFullRange( 200.0f / 255.0f );
-						pLight->m_vecColor.z = GammaToLinearFullRange( 200.0f / 255.0f );
-						pLight->m_flMaxDist = 256.0f;
-						CodeLightDieTime( pLight ) = gpGlobals->curtime + 0.1;
-						g_NewRenderer.AddCodeLight( pLight );
-					}
-					return;
-				}
-			}
-
 			ReleaseFlashlight();
+			return;
 		}
 	}
 	else
 	{
-		ReleaseFlashlight();
+		if ( IsEffectActive( EF_DIMLIGHT ) )
+		{
+			C_BlackMesaViewModel *pViewModel = GetBlackMesaViewModel( 0 );
+			C_BlackMesaBaseWeapon *pWeapon = GetActiveBlackMesaWeapon();
+			if ( !pWeapon || !pViewModel || !pViewModel->ShouldDraw() || !pWeapon->IsWeaponVisible() )
+			{
+				ReleaseFlashlight();
+			}
+			else if ( pViewModel->GetMuzzleAttachment() <= 0 )
+			{
+				ReleaseFlashlight();
+			}
+		}
+		else if ( m_hLocalFlashlightEffect )
+		{
+			ParticleProp()->StopEmissionAndDestroyImmediately( m_hLocalFlashlightEffect );
+			m_hLocalFlashlightEffect = NULL;
+		}
 	}
 }
 
@@ -773,13 +797,12 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 	Vector vecDelta;
 
 	// Avoid a player - they have precedence.
-	if ( pIntersectPlayer )
-	{
-		VectorSubtract( pIntersectPlayer->WorldSpaceCenter(), vecBMPlayerCenter, vecDelta );
+	VectorSubtract( pIntersectPlayer->WorldSpaceCenter(), vecBMPlayerCenter, vecDelta );
 
-		Vector vRad = pIntersectPlayer->WorldAlignMaxs() - pIntersectPlayer->WorldAlignMins();
-		flAvoidRadius = vRad.Length2D();
-	}
+	Vector vRad = pIntersectPlayer->WorldAlignMaxs() - pIntersectPlayer->WorldAlignMins();
+	vRad.z = 0;
+
+	flAvoidRadius = vRad.Length();
 
 	float flPushStrength = RemapValClamped( vecDelta.Length(), flAvoidRadius, 0, 0, 256.0f ); //flPushScale;
 
@@ -845,7 +868,7 @@ void C_BlackMesaPlayer::AvoidPlayers( CUserCmd *pCmd )
 	// Don't push the player off a ledge.
 	trace_t tr;
 	CTraceFilterNoNPCsOrPlayer filter( NULL, COLLISION_GROUP_PLAYER_MOVEMENT );
-	UTIL_TraceHull( GetAbsOrigin() + vDirection * 20.0f, GetAbsOrigin() + vDirection * 20.0f - Vector( 0, 0, m_Local.m_flStepSize ), GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
+	UTIL_TraceHull( GetAbsOrigin() + vDirection * 20.0f, GetAbsOrigin() + Vector( 0, 0, -m_Local.m_flStepSize ) + vDirection * 20.0f, GetPlayerMins(), GetPlayerMaxs(), MASK_PLAYERSOLID, &filter, &tr );
 	if ( !tr.DidHit() )
 		return;
 
@@ -966,16 +989,19 @@ void C_BlackMesaPlayer::CalcDeathCamView( Vector &eyeOrigin, QAngle &eyeAngles, 
 
 ShadowType_t C_BlackMesaPlayer::ShadowCastType( void )
 {
-	if ( IsVisible() && !IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
-	{
-		if ( m_nRenderFX != kRenderFxRagdoll )
-		{
-			if ( ShouldDrawThisPlayer() )
-				return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
-		}
-	}
+	if ( !IsVisible() )
+		return SHADOWS_NONE;
 
-	return SHADOWS_NONE;
+	if ( IsEffectActive( EF_NODRAW | EF_NOSHADOW ) )
+		return SHADOWS_NONE;
+
+	if ( m_nRenderFX == kRenderFxRagdoll )
+		return SHADOWS_NONE;
+
+	if ( !ShouldDrawThisPlayer() )
+		return SHADOWS_NONE;
+
+	return cl_blobbyshadows.GetBool() ? SHADOWS_SIMPLE : SHADOWS_RENDER_TO_TEXTURE_DYNAMIC;
 }
 
 void C_BlackMesaPlayer::GetShadowRenderBounds( Vector &mins, Vector &maxs, ShadowType_t shadowType )
@@ -1021,7 +1047,7 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 	if ( !m_hAutoAimTarget.Get() || m_fOnTarget )
 		return;
 
-	float flMagnetism;
+	float flMagnetism = 0.0f;
 	switch ( skill.GetInt() )
 	{
 	case SKILL_MEDIUM:
@@ -1032,9 +1058,6 @@ void C_BlackMesaPlayer::UpdateAutoAimView( void )
 		break;
 	case SKILL_EASY:
 		flMagnetism = sk_autoaim_magnetism1.GetFloat();
-		break;
-	default:
-		flMagnetism = 0.0f;
 		break;
 	}
 
@@ -1106,6 +1129,14 @@ void C_BlackMesaPlayer::ResetFlexWeights( CStudioHdr *pStudioHdr )
 static bool s_bFlexConVarsInitialized = false;
 static ConVar *s_pFlexConVars[36];
 
+ConVar *GetCharacterFlexConVar( int iFlex );
+
+#ifdef _MSC_VER
+static FORCEINLINE ConVar *GetCharacterFlexConVarInline( int iFlex )
+{
+	return GetCharacterFlexConVar( iFlex );
+}
+#else
 static inline ConVar *GetCharacterFlexConVarInline( int iFlex )
 {
 	if ( (unsigned int)iFlex >= ARRAYSIZE( s_pFlexConVars ) )
@@ -1154,54 +1185,57 @@ static inline ConVar *GetCharacterFlexConVarInline( int iFlex )
 
 	return s_pFlexConVars[iFlex];
 }
+#endif
 
 ConVar *GetCharacterFlexConVar( int iFlex )
 {
-	if ( (unsigned int)iFlex >= ARRAYSIZE( s_pFlexConVars ) )
-		return NULL;
-
-	if ( !s_bFlexConVarsInitialized )
+	if ( iFlex >= 0 && iFlex <= 35 )
 	{
-		s_pFlexConVars[0] = cvar->FindVar( "cl_flex_brow_h" );
-		s_pFlexConVars[1] = cvar->FindVar( "cl_flex_cheek_depth" );
-		s_pFlexConVars[2] = cvar->FindVar( "cl_flex_cheek_fat_max" );
-		s_pFlexConVars[3] = cvar->FindVar( "cl_flex_cheek_fat_min" );
-		s_pFlexConVars[4] = cvar->FindVar( "cl_flex_chin_butt" );
-		s_pFlexConVars[5] = cvar->FindVar( "cl_flex_chin_width" );
-		s_pFlexConVars[6] = cvar->FindVar( "cl_flex_chin_height" );
-		s_pFlexConVars[7] = cvar->FindVar( "cl_flex_face_d_min" );
-		s_pFlexConVars[8] = cvar->FindVar( "cl_flex_face_d_max" );
-		s_pFlexConVars[9] = cvar->FindVar( "cl_flex_head_height" );
-		s_pFlexConVars[10] = cvar->FindVar( "cl_flex_head_w_min" );
-		s_pFlexConVars[11] = cvar->FindVar( "cl_flex_head_w_max" );
-		s_pFlexConVars[12] = cvar->FindVar( "cl_flex_neck_size" );
-		s_pFlexConVars[13] = cvar->FindVar( "cl_flex_ears_angle" );
-		s_pFlexConVars[14] = cvar->FindVar( "cl_flex_ears_height" );
-		s_pFlexConVars[15] = cvar->FindVar( "cl_flex_eyes_ang_min" );
-		s_pFlexConVars[16] = cvar->FindVar( "cl_flex_eyes_ang_max" );
-		s_pFlexConVars[17] = cvar->FindVar( "cl_flex_eyes_height" );
-		s_pFlexConVars[18] = cvar->FindVar( "cl_flex_jaw_depth" );
-		s_pFlexConVars[19] = cvar->FindVar( "cl_flex_lowlip_size" );
-		s_pFlexConVars[20] = cvar->FindVar( "cl_flex_uplip_size" );
-		s_pFlexConVars[21] = cvar->FindVar( "cl_flex_mouth_w_min" );
-		s_pFlexConVars[22] = cvar->FindVar( "cl_flex_mouth_w_max" );
-		s_pFlexConVars[23] = cvar->FindVar( "cl_flex_mouth_h_min" );
-		s_pFlexConVars[24] = cvar->FindVar( "cl_flex_mouth_h_max" );
-		s_pFlexConVars[25] = cvar->FindVar( "cl_flex_mouth_depth" );
-		s_pFlexConVars[26] = cvar->FindVar( "cl_flex_nose_w_min" );
-		s_pFlexConVars[27] = cvar->FindVar( "cl_flex_nose_w_max" );
-		s_pFlexConVars[28] = cvar->FindVar( "cl_flex_nose_h_min" );
-		s_pFlexConVars[29] = cvar->FindVar( "cl_flex_nose_h_max" );
-		s_pFlexConVars[30] = cvar->FindVar( "cl_flex_nose_angle" );
-		s_pFlexConVars[31] = cvar->FindVar( "cl_flex_nose_d_max" );
-		s_pFlexConVars[32] = cvar->FindVar( "cl_flex_nost_height" );
-		s_pFlexConVars[33] = cvar->FindVar( "cl_flex_nost_width" );
-		s_pFlexConVars[34] = cvar->FindVar( "cl_flex_nose_tip" );
-		s_pFlexConVars[35] = cvar->FindVar( "cl_flex_hairline_puff" );
-		s_bFlexConVarsInitialized = true;
+		if ( !s_bFlexConVarsInitialized )
+		{
+			s_pFlexConVars[0] = cvar->FindVar( "cl_flex_brow_h" );
+			s_pFlexConVars[1] = cvar->FindVar( "cl_flex_cheek_depth" );
+			s_pFlexConVars[2] = cvar->FindVar( "cl_flex_cheek_fat_max" );
+			s_pFlexConVars[3] = cvar->FindVar( "cl_flex_cheek_fat_min" );
+			s_pFlexConVars[4] = cvar->FindVar( "cl_flex_chin_butt" );
+			s_pFlexConVars[5] = cvar->FindVar( "cl_flex_chin_width" );
+			s_pFlexConVars[6] = cvar->FindVar( "cl_flex_chin_height" );
+			s_pFlexConVars[7] = cvar->FindVar( "cl_flex_face_d_min" );
+			s_pFlexConVars[8] = cvar->FindVar( "cl_flex_face_d_max" );
+			s_pFlexConVars[9] = cvar->FindVar( "cl_flex_head_height" );
+			s_pFlexConVars[10] = cvar->FindVar( "cl_flex_head_w_min" );
+			s_pFlexConVars[11] = cvar->FindVar( "cl_flex_head_w_max" );
+			s_pFlexConVars[12] = cvar->FindVar( "cl_flex_neck_size" );
+			s_pFlexConVars[13] = cvar->FindVar( "cl_flex_ears_angle" );
+			s_pFlexConVars[14] = cvar->FindVar( "cl_flex_ears_height" );
+			s_pFlexConVars[15] = cvar->FindVar( "cl_flex_eyes_ang_min" );
+			s_pFlexConVars[16] = cvar->FindVar( "cl_flex_eyes_ang_max" );
+			s_pFlexConVars[17] = cvar->FindVar( "cl_flex_eyes_height" );
+			s_pFlexConVars[18] = cvar->FindVar( "cl_flex_jaw_depth" );
+			s_pFlexConVars[19] = cvar->FindVar( "cl_flex_lowlip_size" );
+			s_pFlexConVars[20] = cvar->FindVar( "cl_flex_uplip_size" );
+			s_pFlexConVars[21] = cvar->FindVar( "cl_flex_mouth_w_min" );
+			s_pFlexConVars[22] = cvar->FindVar( "cl_flex_mouth_w_max" );
+			s_pFlexConVars[23] = cvar->FindVar( "cl_flex_mouth_h_min" );
+			s_pFlexConVars[24] = cvar->FindVar( "cl_flex_mouth_h_max" );
+			s_pFlexConVars[25] = cvar->FindVar( "cl_flex_mouth_depth" );
+			s_pFlexConVars[26] = cvar->FindVar( "cl_flex_nose_w_min" );
+			s_pFlexConVars[27] = cvar->FindVar( "cl_flex_nose_w_max" );
+			s_pFlexConVars[28] = cvar->FindVar( "cl_flex_nose_h_min" );
+			s_pFlexConVars[29] = cvar->FindVar( "cl_flex_nose_h_max" );
+			s_pFlexConVars[30] = cvar->FindVar( "cl_flex_nose_angle" );
+			s_pFlexConVars[31] = cvar->FindVar( "cl_flex_nose_d_max" );
+			s_pFlexConVars[32] = cvar->FindVar( "cl_flex_nost_height" );
+			s_pFlexConVars[33] = cvar->FindVar( "cl_flex_nost_width" );
+			s_pFlexConVars[34] = cvar->FindVar( "cl_flex_nose_tip" );
+			s_pFlexConVars[35] = cvar->FindVar( "cl_flex_hairline_puff" );
+			s_bFlexConVarsInitialized = true;
+		}
+
+		return s_pFlexConVars[iFlex];
 	}
 
-	return s_pFlexConVars[iFlex];
+	return NULL;
 }
 
 inline int GetCharacterFlexIndex( const char *pszFlexName )
@@ -1251,14 +1285,18 @@ inline int GetCharacterFlexIndex( const char *pszFlexName )
 		s_bInitialized = true;
 	}
 
-	int i = s_FlexIndices.Find( pszFlexName );
-	if ( i == s_FlexIndices.InvalidIndex() )
-		return -1;
+	unsigned short i = s_FlexIndices.Find( pszFlexName );
+	if ( i != s_FlexIndices.InvalidIndex() )
+		return s_FlexIndices[i];
 
-	return s_FlexIndices[i];
+	return -1;
 }
 
-static inline const char *GetCharacterFlexName( int iFlex )
+static
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+const char *GetCharacterFlexName( int iFlex )
 {
 	switch ( iFlex )
 	{
@@ -1300,7 +1338,7 @@ static inline const char *GetCharacterFlexName( int iFlex )
 	case 35: return "hairline_puff";
 	}
 
-	return NULL;
+	return "INVALID";
 }
 
 void C_BlackMesaPlayer::UpdateCharacterFlexes( bool bFindControllers )

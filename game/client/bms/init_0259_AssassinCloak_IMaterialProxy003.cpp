@@ -17,7 +17,29 @@ class CProxyAssassinCloak : public CResultProxy
 {
 public:
 	virtual void OnBind( void *pC_BaseEntity );
+
+private:
+	float GetCloakBlend( C_BaseAnimating *pAnimating );
 };
+
+float CProxyAssassinCloak::GetCloakBlend( C_BaseAnimating *pAnimating )
+{
+	C_NPC_Human_Assassin *pAssassin = NULL;
+	if ( pAnimating->IsNPC() )
+	{
+		pAssassin = dynamic_cast< C_NPC_Human_Assassin * >( pAnimating );
+	}
+	else
+	{
+		C_BaseCombatWeapon *pWeapon = dynamic_cast< C_BaseCombatWeapon * >( pAnimating );
+		if ( pWeapon )
+		{
+			pAssassin = dynamic_cast< C_NPC_Human_Assassin * >( pWeapon->GetOwner() );
+		}
+	}
+
+	return pAssassin ? pAssassin->GetCloakBlend() : 0.0f;
+}
 
 void CProxyAssassinCloak::OnBind( void *pC_BaseEntity )
 {
@@ -34,25 +56,7 @@ void CProxyAssassinCloak::OnBind( void *pC_BaseEntity )
 		return;
 	}
 
-	if ( !pAnimating->IsNPC() )
-	{
-		C_NPC_Human_Assassin *pAssassin = NULL;
-		C_BaseCombatWeapon *pWeapon = dynamic_cast< C_BaseCombatWeapon * >( pAnimating );
-		if ( pWeapon )
-		{
-			C_BaseCombatCharacter *pOwner = pWeapon->GetOwner();
-			if ( pOwner )
-			{
-				pAssassin = dynamic_cast< C_NPC_Human_Assassin * >( pOwner );
-			}
-		}
-
-		SetFloatResult( pAssassin ? pAssassin->GetCloakBlend() : 0.0f );
-		return;
-	}
-
-	C_NPC_Human_Assassin *pAssassin = dynamic_cast< C_NPC_Human_Assassin * >( pAnimating );
-	SetFloatResult( pAssassin ? pAssassin->GetCloakBlend() : 0.0f );
+	SetFloatResult( GetCloakBlend( pAnimating ) );
 }
 
 EXPOSE_INTERFACE( CProxyAssassinCloak, IMaterialProxy, "AssassinCloak" IMATERIAL_PROXY_INTERFACE_VERSION );

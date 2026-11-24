@@ -11,7 +11,7 @@ usage: lane.py list                        TUs of the lane (link, path, function
 
 metric: every retail function of the lane's TUs (manifest-client) is "covered" when a compiled
 function of the same size passes linux/fnmatch_named.py's strict_exact() at its address (masked
-bytes, call/data targets and literals, retail names from client.lnx.map.r3f). The masked-bytes-only
+bytes, call/data targets and literals, retail names from client.lnx.map.r3g). The masked-bytes-only
 count is printed next to it ("loose"). Reports covered functions/bytes per TU and in total (the
 lane's retail-byte coverage), and how many compiled functions are found anywhere in retail .text.
 """
@@ -24,7 +24,7 @@ import fnmatch_client as fm  # noqa: E402
 _spec = importlib.util.spec_from_file_location('fnmatch_named', os.path.join(BMS, 'linux', 'fnmatch_named.py'))
 fnm = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(fnm)
-MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3f'
+MAP = '/Volumes/Storage/sco/bms-survey/symbols/out/26713286/client.lnx.map.r3g'
 
 LIST = '/Volumes/Storage/sco/bms-survey/briefs/crowbar-client-world-a.txt'
 MANIFEST = os.path.join(BMS, 'manifest-client', 'client.manifest.json')
@@ -46,10 +46,11 @@ MOVED = [
     # CDominationMarker::Init and Shutdown follow TU 2's CSteamID COMDATs: TU 3 constructs that
     # game system (bms-ccl-hud's boundaries.txt agrees).
     (2, 0x23fbb0, 0x23fcf0, 3),
-    # PrecacheHUDPostProcessingEffects::Cache and its neighbours are TU 206's (its static init
-    # registers that client effect, bms-ccl-hud); TU 204's own code ends with the render-targets
-    # constructor.
-    (204, 0x3a9e90, 0x3aa640, None),
+    # C_BlackMesaRootPanel and the dual VGUI root panel accessors (0x3a9e90..0x3aa530) belong to
+    # TU 205 (init_0205.cpp, replacing hl2/vgui_rootpanel_hl2.cpp); PrecacheHUDPostProcessingEffects
+    # and CBlackMesaViewRender::ResetCrossbowScope (0x3aa530..0x3aa640) belong to TU 206 (bms-ccl-hud).
+    (204, 0x3a9e90, 0x3aa530, 205),
+    (204, 0x3aa530, 0x3aa640, None),
     # CMusicTrackOperator::IsDone, the pitch-up operator's empty OnDone and the music manager's
     # Name() precede its Init: they open TU 240, not C_MusicTrack's TU.
     (239, 0x3d8a50, 0x3d8ab0, 240),

@@ -50,49 +50,44 @@ void CBlackMesaHitSounds::FireGameEvent( IGameEvent *event )
 		return;
 	}
 
-	CGameRules *pRules = g_pGameRules;
-	if ( pRules )
-	{
-		if ( !pRules->IsMultiplayer() )
-			return;
+	CGameRules *pRules = GameRules();
+	if ( !pRules || !pRules->IsMultiplayer() )
+		return;
 
-		int iUserID = event->GetInt( "userid" );
-		int iAttackerID = event->GetInt( "attacker" );
+	int iUserID = event->GetInt( "userid" );
+	int iAttackerID = event->GetInt( "attacker" );
 
-		if ( !strcmp( event->GetName(), "player_hurt" ) && event->GetInt( "health" ) <= 0 )
-			return;
+	if ( !V_strcmp( event->GetName(), "player_hurt" ) && event->GetInt( "health" ) <= 0 )
+		return;
 
-		if ( iUserID == iAttackerID || !iUserID || !iAttackerID )
-			return;
+	if ( iUserID == iAttackerID || !iUserID || !iAttackerID )
+		return;
 
-		C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
-		if ( !pLocalPlayer )
-			return;
+	C_BasePlayer *pLocalPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pLocalPlayer )
+		return;
 
-		C_BasePlayer *pVictim = UTIL_PlayerByIndex( engine->GetPlayerForUserID( iUserID ) );
-		if ( !pVictim )
-			return;
+	C_BasePlayer *pVictim = UTIL_PlayerByIndex( engine->GetPlayerForUserID( iUserID ) );
+	if ( !pVictim )
+		return;
 
-		C_BasePlayer *pAttacker = UTIL_PlayerByIndex( engine->GetPlayerForUserID( iAttackerID ) );
-		if ( !pAttacker )
-			return;
+	C_BasePlayer *pAttacker = UTIL_PlayerByIndex( engine->GetPlayerForUserID( iAttackerID ) );
+	if ( !pAttacker )
+		return;
 
-		if ( !( ( pLocalPlayer->GetObserverMode() != OBS_MODE_NONE && pAttacker == pLocalPlayer->GetObserverTarget() ) || pLocalPlayer == pAttacker ) )
-			return;
+	bool bIsAttacker = ( pLocalPlayer == pAttacker );
+	bool bIsSpectating = ( pLocalPlayer->GetObserverMode() != OBS_MODE_NONE && pLocalPlayer->GetObserverTarget() == pAttacker );
+	if ( !bIsAttacker && !bIsSpectating )
+		return;
 
-		const char *pszSound;
-		if ( pRules->IsTeamplay() && pVictim->InSameTeam( pAttacker ) )
-		{
-			pszSound = !strcmp( event->GetName(), "player_death" ) ? "Player.KillSound.Ally" : "Player.HitSound.Ally";
-		}
-		else
-		{
-			pszSound = !strcmp( event->GetName(), "player_death" ) ? "Player.KillSound.Enemy" : "Player.HitSound.Enemy";
-		}
+	bool bAlly = pRules->IsTeamplay() && pVictim->InSameTeam( pAttacker );
+	bool bKill = !V_strcmp( event->GetName(), "player_death" );
+	const char *pszSound = bKill
+		? ( bAlly ? "Player.KillSound.Ally" : "Player.KillSound.Enemy" )
+		: ( bAlly ? "Player.HitSound.Ally" : "Player.HitSound.Enemy" );
 
-		CLocalPlayerFilter filter;
-		C_BaseEntity::EmitSound( filter, -1, pszSound );
-	}
+	CLocalPlayerFilter filter;
+	C_BaseEntity::EmitSound( filter, -1, pszSound );
 }
 
 static CBlackMesaHitSounds g_BlackMesaHitSounds;

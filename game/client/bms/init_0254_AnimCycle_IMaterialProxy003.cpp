@@ -20,6 +20,7 @@ public:
 
 protected:
 	virtual float GetCycleFraction( const float &flCycle );
+	void SetResultLerp( const float &flLerp );
 
 	float m_flOffset;
 };
@@ -39,18 +40,11 @@ protected:
 EXPOSE_INTERFACE( CProxyAnimationCycle, IMaterialProxy, "AnimCycle" IMATERIAL_PROXY_INTERFACE_VERSION );
 EXPOSE_INTERFACE( CProxyAnimationCycleBias, IMaterialProxy, "AnimCycleBias" IMATERIAL_PROXY_INTERFACE_VERSION );
 
-void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
+#ifndef _MSC_VER
+inline
+#endif
+void CProxyAnimationCycle::SetResultLerp( const float &flLerp )
 {
-	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( BindArgToEntity( pC_BaseEntity ) );
-	if ( !pAnimating )
-	{
-		SetFloatResult( 0.0f );
-		return;
-	}
-
-	const float &flCycle = pAnimating->GetCycle();
-	float flLerp = GetCycleFraction( flCycle );
-
 	if ( m_pResult->GetType() == MATERIAL_VAR_TYPE_VECTOR )
 	{
 		if ( m_ResultVecComp >= 0 )
@@ -72,6 +66,24 @@ void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
 	{
 		m_pResult->SetFloatValue( Lerp( flLerp, m_pSrc1->GetFloatValue(), m_pSrc2->GetFloatValue() ) );
 	}
+}
+
+void CProxyAnimationCycle::OnBind( void *pC_BaseEntity )
+{
+	C_BaseAnimating *pAnimating = dynamic_cast< C_BaseAnimating * >( BindArgToEntity( pC_BaseEntity ) );
+	if ( !pAnimating )
+	{
+		SetFloatResult( 0.0f );
+		return;
+	}
+
+#ifdef _MSC_VER
+	float flCycle = pAnimating->GetCycle();
+	float flLerp = GetCycleFraction( flCycle );
+	SetResultLerp( flLerp );
+#else
+	SetResultLerp( GetCycleFraction( pAnimating->GetCycle() ) );
+#endif
 }
 
 float CProxyAnimationCycleBias::GetCycleFraction( const float &flCycle )

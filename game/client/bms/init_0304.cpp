@@ -41,8 +41,8 @@ class ScrollTextLabelLJ : public vgui::Label
 {
 	DECLARE_CLASS_SIMPLE( ScrollTextLabelLJ, Label );
 public:
-	ScrollTextLabelLJ( vgui::Panel *parent, const wchar_t *pszText, float flScrollStartTime, float flCharPeriod, float flFadeDelay, float flFadeDuration, bool bShowFullText ) :
-		BaseClass( parent, "", L"" ), m_nCurChar( 0 ), m_bShowFullText( false ), m_bLayoutApplied( false ), m_flScrollStartTime( flScrollStartTime ), m_flCharPeriod( flCharPeriod )
+	ScrollTextLabelLJ( vgui::Panel *parent, const char *pName, const wchar_t *pszText, vgui::HFont hFont, float flScrollStartTime, float flCharPeriod, bool bSelfFade, float flFadeDelay, float flFadeDuration, bool bShowFullText ) :
+		BaseClass( parent, pName, L"" ), m_nCurChar( 0 ), m_bShowFullText( false ), m_bLayoutApplied( false ), m_flScrollStartTime( flScrollStartTime ), m_flCharPeriod( flCharPeriod )
 	{
 		m_flScrollStartTime = flScrollStartTime;
 		if ( wcslen( pszText ) + 1 < ARRAYSIZE( m_szFullText ) )
@@ -62,7 +62,7 @@ public:
 		for ( int i = 0; i < ARRAYSIZE( m_szText ); i++ )
 			m_szText[i] = 0;
 
-		SetFont( 0 );
+		SetFont( hFont );
 		SetContentAlignment( a_center );
 		SetPaintBackgroundEnabled( false );
 		SetPaintBackgroundEnabled( false );
@@ -70,8 +70,12 @@ public:
 
 		m_flFadeDelay = flFadeDelay;
 		m_flFadeDuration = flFadeDuration;
-		m_bSelfFade = true;
-		GetAnimationController()->RunAnimationCommand( this, "Alpha", 0.0f, flFadeDelay + flScrollStartTime, flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
+		m_bSelfFade = bSelfFade;
+		if ( m_bSelfFade )
+		{
+			AnimationController *pController = GetAnimationController();
+			pController->RunAnimationCommand( this, "Alpha", 0.0f, flFadeDelay + flScrollStartTime, flFadeDuration, AnimationController::INTERPOLATOR_DEACCEL );
+		}
 		m_bShowFullText = bShowFullText;
 	}
 
@@ -119,7 +123,7 @@ class CLJBootUpSequenceActivation : public vgui::SectionedListPanel
 {
 	DECLARE_CLASS_SIMPLE( CLJBootUpSequenceActivation, SectionedListPanel );
 public:
-	CLJBootUpSequenceActivation( vgui::Panel *parent, int nPhase ) : BaseClass( parent, "CLongJumpSequenceActivation" )
+	CLJBootUpSequenceActivation( vgui::Panel *parent, const char *pName, int nPhase ) : BaseClass( parent, pName )
 	{
 		m_nCurRow = 0;
 		m_bActive = false;
@@ -145,7 +149,7 @@ class CLJHudBootUpSequence : public CHudElement, public vgui::EditablePanel
 	DECLARE_CLASS_SIMPLE( CLJHudBootUpSequence, EditablePanel );
 public:
 	CLJHudBootUpSequence( const char *pElementName ) :
-		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), "CLJHudBootUpSequence" ),
+		CHudElement( pElementName ), BaseClass( GetClientModeNormal()->GetViewport(), pElementName ),
 		m_bCompleteSoundPlayed( false ), m_bTextOffSoundPlayed( false )
 	{
 		UnregisterForRenderGroup( "nopostprocess" );
@@ -179,6 +183,7 @@ private:
 
 	void CreateTextPanels();
 	void CreateActivationPanels();
+	void Start();
 
 	CPanelAnimationVar( Color, m_cSuitColor, "SuitColor", "0 0 0 0" );
 	CPanelAnimationVar( Color, m_cNormalTextFGColor, "NormalTextFGColor", "Orange" );
@@ -235,9 +240,14 @@ void ScrollTextLabelLJ::OnThink()
 		}
 		else
 		{
+#ifdef _MSC_VER
+			m_szText[m_nCurChar] = *m_pCurChar++;
+			m_nCurChar++;
+#else
 			m_szText[m_nCurChar] = *m_pCurChar;
 			m_nCurChar++;
 			m_pCurChar++;
+#endif
 			SetText( m_szText );
 		}
 	}
@@ -349,19 +359,19 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 	if ( !m_pPhase )
 		return;
 
+	int nPhase = 0;
 	HScheme hScheme = scheme()->GetScheme( "ClientScheme" );
 	HFont hHeaderFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" )->GetString( "headerfont", "" ) );
 	HFont hItemFont = scheme()->GetIScheme( hScheme )->GetFont( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" )->GetString( "itemfont", "" ) );
 
 	AnimationController *pController = GetAnimationController();
 
-	int nPhase = 0;
 	for ( m_pPhase = m_pPhase->GetFirstSubKey(); m_pPhase; m_pPhase = m_pPhase->GetNextKey() )
 	{
 		float flStartTime = m_pPhase->GetFloat( "starttime" );
 		float flDuration = m_pPhase->GetFloat( "panelduration", 5.0f );
 
-		CLJBootUpSequenceActivation *pPanel = new CLJBootUpSequenceActivation( this, nPhase );
+		CLJBootUpSequenceActivation *pPanel = new CLJBootUpSequenceActivation( this, "CLongJumpSequenceActivation", nPhase );
 		static_cast< vgui::Panel * >( pPanel )->ApplySettings( gHUD.m_pHudLayout->FindKey( "CLongJumpSequenceActivation" ) );
 		pPanel->SetHeaderFont( hHeaderFont );
 		pPanel->AddSection( 0, "" );
@@ -372,22 +382,19 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 		pPanel->SetPaintBorderEnabled( false );
 
 		KeyValues *pSubPhases = m_pPhase->FindKey( "SubPhases" );
-		if ( pSubPhases )
+		KeyValues *pSub = pSubPhases ? pSubPhases->GetFirstSubKey() : NULL;
+		while ( pSub )
 		{
-			KeyValues *pSub = pSubPhases->GetFirstSubKey();
-			while ( pSub )
-			{
-				KeyValues *pData = new KeyValues( "data" );
-				pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
-				pData->SetWString( "status", g_pVGuiLocalize->Find( pSub->GetString( "notreadystring", "NOTREADY" ) ) );
-				pData->SetInt( "changeready", pSub->GetBool( "changeready", true ) );
-				pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSub->GetString( "readystring", "READY" ) ) );
-				int iItem = pPanel->AddItem( 0, pData );
-				pPanel->SetItemFont( iItem, hItemFont );
-				pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
-				pSub = pSub->GetNextKey();
-				pData->deleteThis();
-			}
+			KeyValues *pData = new KeyValues( "data" );
+			pData->SetWString( "title", g_pVGuiLocalize->Find( pSub->GetName() ) );
+			pData->SetWString( "status", g_pVGuiLocalize->Find( pSub->GetString( "notreadystring", "NOTREADY" ) ) );
+			pData->SetInt( "changeready", pSub->GetBool( "changeready", true ) ? 1 : 0 );
+			pData->SetWString( "readystring", g_pVGuiLocalize->Find( pSub->GetString( "readystring", "READY" ) ) );
+			int iItem = pPanel->AddItem( 0, pData );
+			pPanel->SetItemFont( iItem, hItemFont );
+			pPanel->SetItemFgColor( iItem, Color( 255, 0, 0, 0 ) );
+			pSub = pSub->GetNextKey();
+			pData->deleteThis();
 		}
 
 		pPanel->SetAlpha( 0 );
@@ -404,10 +411,10 @@ void CLJHudBootUpSequence::CreateActivationPanels()
 
 void CLJHudBootUpSequence::CreateTextPanels()
 {
-	ScrollTextLabelLJ *pTitle = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#TITLE" ), 0.0f, 0.0f, 2.65f, 0.05f, true );
-	ScrollTextLabelLJ *pStandby = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#STANDBY" ), 0.0f, 0.0f, 2.65f, 0.05f, true );
-	ScrollTextLabelLJ *pSysCheck = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#SYSCHECK" ), 6.42f, 0.0f, 2.7f, 0.2f, false );
-	ScrollTextLabelLJ *pSysCheck2 = new ScrollTextLabelLJ( this, g_pVGuiLocalize->Find( "#SYSCHECK2" ), 6.42f, 10.0f, 2.7f, 0.2f, true );
+	ScrollTextLabelLJ *pTitle = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#TITLE" ), 0, 0.0f, 0.0f, true, 2.65f, 0.05f, true );
+	ScrollTextLabelLJ *pStandby = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#STANDBY" ), 0, 0.0f, 0.0f, true, 2.65f, 0.05f, true );
+	ScrollTextLabelLJ *pSysCheck = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#SYSCHECK" ), 0, 6.42f, 0.0f, true, 2.7f, 0.2f, false );
+	ScrollTextLabelLJ *pSysCheck2 = new ScrollTextLabelLJ( this, "", g_pVGuiLocalize->Find( "#SYSCHECK2" ), 0, 6.42f, 10.0f, true, 2.7f, 0.2f, true );
 
 	AnimationController *pController = GetAnimationController();
 
@@ -439,6 +446,56 @@ void CLJHudBootUpSequence::CreateTextPanels()
 	pController->QueueAnimationCommand( this, "SuitColor", Color( 0, 0, 0, 0 ), 45.0f, 1.0f, AnimationController::INTERPOLATOR_LINEAR );
 }
 
+#ifdef _MSC_VER
+__declspec(noinline)
+void CLJHudBootUpSequence::Start()
+{
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	if ( !pPlayer )
+		return;
+
+	g_pVGuiLocalize->AddFile( "resource/longjump_seq_%language%.txt", "GAME", true );
+
+	m_flStartTime = gpGlobals->curtime;
+	m_bStarted = true;
+	CreateTextPanels();
+	HudLongJumpBootUp();
+	pPlayer->EmitSound( "LongJump.Bootup.Text_On" );
+
+	KeyValues *pLayout = new KeyValues( "LongJumpSeqDataFile" );
+	if ( pLayout->LoadFromFile( g_pFullFileSystem, "scripts/HudLayout.res" ) )
+	{
+		KeyValues *pActivation = pLayout->FindKey( "CLongJumpSequenceActivation" );
+		if ( pActivation )
+		{
+			KeyValues *pPhases = pActivation->FindKey( "ActivationPhases" );
+			if ( pPhases )
+			{
+				m_pPhase = pPhases;
+				CreateActivationPanels();
+			}
+		}
+	}
+	pLayout->deleteThis();
+
+	m_bTextOffSoundPlayed = false;
+	m_bCompleteSoundPlayed = false;
+}
+
+void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
+{
+	if ( event->GetInt( "itemid" ) == 24 &&
+		!g_pGameRules->IsMultiplayer() &&
+		( !V_strcmp( engine->GetLevelName(), "maps/test_map_portal_light.bsp" ) || !V_strcmp( engine->GetLevelName(), "maps/bm_c3a2h.bsp" ) ) )
+	{
+		C_BaseEntity *pEntity = ClientEntityList().GetBaseEntity( engine->GetPlayerForUserID( event->GetInt( "userid" ) ) );
+		if ( pEntity && pEntity->IsPlayer() && pEntity == C_BasePlayer::GetLocalPlayer() )
+		{
+			Start();
+		}
+	}
+}
+#else
 void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 {
 	if ( event->GetInt( "itemid" ) != 24 )
@@ -485,6 +542,7 @@ void CLJHudBootUpSequence::FireGameEvent( IGameEvent *event )
 	m_bTextOffSoundPlayed = false;
 	m_bCompleteSoundPlayed = false;
 }
+#endif
 
 void CLJHudBootUpSequence::LevelShutdown()
 {

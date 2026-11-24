@@ -38,10 +38,17 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 	{
 		const SpectatorHint_t &hint = m_Hints[i];
 		int keyWide;
+#ifdef _MSC_VER
+		if ( hint.m_wszGlyph[0] )
+			keyWide = BmsUI_GetTextWide( m_hGlyphFont, hint.m_wszGlyph );
+		else
+			keyWide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
+#else
 		if ( !hint.m_wszGlyph[0] )
 			keyWide = BmsUI_GetTextWide( m_hHintFont, hint.m_wszKey ) + BmsUI_YRes( 16 );
 		else
 			keyWide = BmsUI_GetTextWide( m_hGlyphFont, hint.m_wszGlyph );
+#endif
 
 		wide += keyWide + BmsUI_YRes( 10 ) + BmsUI_GetTextWide( m_hHintFont, hint.m_pwszLabel );
 	}
@@ -77,11 +84,29 @@ void CBlackMesaSpectatorGUI::DrawHints( int x, int y )
 	}
 }
 
+static bool IsValidSpectatorMode( int iMode )
+{
+	switch ( iMode )
+	{
+	case OBS_MODE_FIXED:
+		return true;
+	case OBS_MODE_IN_EYE:
+		return true;
+	case OBS_MODE_CHASE:
+		return true;
+	case OBS_MODE_ROAMING:
+		return true;
+	default:
+		return false;
+	}
+}
+
 void CBlackMesaSpectatorGUI::Paint()
 {
-	int iMode = GetSpectatorMode();
-	bool bShow = ( iMode >= OBS_MODE_FIXED && iMode <= OBS_MODE_CHASE ) || iMode == OBS_MODE_ROAMING;
-	if ( !bShow || BmsUI_IsGameUIVisible() )
+	if ( !IsValidSpectatorMode( GetSpectatorMode() ) )
+		return;
+
+	if ( BmsUI_IsGameUIVisible() )
 		return;
 
 	int hintsTall = BmsUI_YRes( 52 );
@@ -111,6 +136,7 @@ static inline bool GetKeyboardHint( const SpectatorHintDef_t &def, SpectatorHint
 	return true;
 }
 
+#ifndef _MSC_VER
 static inline bool GetControllerHint( const SpectatorHintDef_t &def, SpectatorHint_t &hint )
 {
 	EInputActionOrigin origin = g_pInputSystem->GetSteamControllerActionOrigin( def.m_pszAction, GAME_ACTION_SET_SPECTATOR );
@@ -128,15 +154,21 @@ static inline bool GetControllerHint( const SpectatorHintDef_t &def, SpectatorHi
 	}
 	return true;
 }
+#endif
 
 void CBlackMesaSpectatorGUI::UpdateHints()
 {
 	m_Hints.RemoveAll();
 
+#ifdef _MSC_VER
+	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
+	int iTeam = pPlayer ? pPlayer->GetTeamNumber() : 0;
+#else
 	int iTeam = 0;
 	C_BasePlayer *pPlayer = C_BasePlayer::GetLocalPlayer();
 	if ( pPlayer )
 		iTeam = pPlayer->GetTeamNumber();
+#endif
 
 	bool bTeamplay = g_pGameRules && g_pGameRules->IsTeamplay();
 	const char *pszTeamLabel = NULL;
@@ -159,11 +191,20 @@ void CBlackMesaSpectatorGUI::UpdateHints()
 		if ( !hints[i].m_pszLabel )
 			continue;
 
+#ifdef _MSC_VER
+		SpectatorHint_t hint;
+		memset( &hint, 0, sizeof( hint ) );
+		hint.m_pwszLabel = BmsUI_Localize( hints[i].m_pszLabel );
+
+		if ( bController ? GetControllerHint( hints[i], hint ) : ::GetKeyboardHint( hints[i], hint ) )
+			m_Hints.AddToTail( hint );
+#else
 		SpectatorHint_t hint = {};
 		hint.m_pwszLabel = BmsUI_Localize( hints[i].m_pszLabel );
 
 		if ( bController ? ::GetControllerHint( hints[i], hint ) : ::GetKeyboardHint( hints[i], hint ) )
 			m_Hints.AddToTail( hint );
+#endif
 	}
 }
 
@@ -180,11 +221,11 @@ void CBlackMesaSpectatorGUI::OnThink()
 		m_flNextHintUpdate = gpGlobals->realtime + 0.25f;
 	}
 
-	if ( gpGlobals->realtime < m_flNextAvatarRequest )
-		return;
+	if ( gpGlobals->realtime >= m_flNextAvatarRequest )
+	{
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+			BmsUI_RequestAvatar( i );
 
-	for ( int i = 1; i <= gpGlobals->maxClients; i++ )
-		BmsUI_RequestAvatar( i );
-
-	m_flNextAvatarRequest = gpGlobals->realtime + 2.0f;
+		m_flNextAvatarRequest = gpGlobals->realtime + 2.0f;
+	}
 }

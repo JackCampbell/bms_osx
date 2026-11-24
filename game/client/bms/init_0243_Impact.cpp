@@ -26,7 +26,7 @@ C_BaseEntity *ParseImpactData( const CEffectData &data, Vector *vecOrigin, Vecto
 bool Impact( Vector &vecOrigin, Vector &vecStart, int iMaterial, float flMagnitude, int iDamageType, int iHitbox, C_BaseEntity *pEntity, trace_t &tr, int nFlags, int maxLODToDecal );
 
 void SetImpactControlPoint( CNewParticleEffect *pEffect, int nPoint, const Vector &vecImpactPoint, const Vector &vecForward, C_BaseEntity *pEntity );
-void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity );
+void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity, trace_t &tr );
 
 // Impact particle per surface material (CHAR_TEX_*)
 static const char *s_pszImpactEffect[26] =
@@ -76,28 +76,24 @@ void GunshotSplashCallback( const CEffectData &data )
 {
 	trace_t tr;
 	UTIL_TraceLine( data.m_vOrigin + data.m_vNormal, data.m_vOrigin - data.m_vNormal, MASK_SHOT | MASK_WATER, NULL, COLLISION_GROUP_NONE, &tr );
-	if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
-		return;
-
-	const char *pszEffect = ( data.m_fFlags & FX_WATER_IN_SLIME ) ? "impact_water_slime" : "impact_water";
-	CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::Create( tr.m_pEnt, pszEffect );
-	if ( pEffect->IsValid() )
+	if ( tr.DidHit() )
 	{
-		Vector vecTint;
-		float flLuminosity;
-		Vector vecColor = engine->GetLightForPoint( data.m_vOrigin, true );
-		UTIL_GetNormalizedColorTintAndLuminosity( vecColor, &vecTint, &flLuminosity );
-		float flBlend = RandomFloat( 0.5f, 0.6f );
-		vecColor = vecTint * flBlend + Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend );
-		flLuminosity = clamp( flLuminosity * 4.0f, 0.25f, 0.25f );
+		const char *pszEffect = ( data.m_fFlags & FX_WATER_IN_SLIME ) ? "impact_water_slime" : "impact_water";
+		CSmartPtr<CNewParticleEffect> pEffect = CNewParticleEffect::Create( tr.m_pEnt, pszEffect );
+		if ( pEffect->IsValid() )
+		{
+			Vector vecColor;
+			float flLuminosity;
+			FX_GetImpactSplashLighting( data.m_vOrigin, &vecColor, &flLuminosity, tr );
 
-		SetImpactControlPoint( pEffect.GetObject(), 0, data.m_vOrigin, tr.plane.normal, tr.m_pEnt );
-		SetImpactControlPoint( pEffect.GetObject(), 3, Vector( data.m_flScale, flLuminosity, data.m_flScale / 6.0f ), tr.plane.normal, tr.m_pEnt );
-		if ( pEffect->m_pDef->ReadsControlPoint( 4 ) )
-			pEffect->SetControlPoint( 4, vecColor );
+			SetImpactControlPoint( pEffect.GetObject(), 0, data.m_vOrigin, tr.plane.normal, tr.m_pEnt );
+			SetImpactControlPoint( pEffect.GetObject(), 3, Vector( data.m_flScale, flLuminosity, data.m_flScale / 6.0f ), tr.plane.normal, tr.m_pEnt );
+			if ( pEffect->m_pDef->ReadsControlPoint( 4 ) )
+				pEffect->SetControlPoint( 4, vecColor );
 
-		CLocalPlayerFilter filter;
-		C_BaseEntity::EmitSound( filter, 0, "Water.BulletSplash", &data.m_vOrigin );
+			CLocalPlayerFilter filter;
+			C_BaseEntity::EmitSound( filter, 0, "Water.BulletSplash", &data.m_vOrigin );
+		}
 	}
 }
 
@@ -243,12 +239,12 @@ void ImpactLavCallback( const CEffectData &data )
 DECLARE_CLIENT_EFFECT( "ImpactLav", ImpactLavCallback );
 DECLARE_CLIENT_EFFECT( "gunshotsplash", GunshotSplashCallback );
 
-void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity )
+void FX_GetImpactSplashLighting( const Vector &position, Vector *color, float *luminosity, trace_t &tr )
 {
 	Vector vecTint;
 	UTIL_GetNormalizedColorTintAndLuminosity( engine->GetLightForPoint( position, true ), &vecTint, luminosity );
 
 	float flBlend = RandomFloat( 0.5f, 0.6f );
-	*color = vecTint * flBlend + Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend );
+	*color = Vector( 1.0f - flBlend, 1.0f - flBlend, 1.0f - flBlend ) + vecTint * flBlend;
 	*luminosity = clamp( *luminosity * 4.0f, 0.25f, 0.25f );
 }

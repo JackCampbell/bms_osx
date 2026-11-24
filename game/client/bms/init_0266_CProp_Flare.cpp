@@ -29,9 +29,19 @@ public:
 
 private:
 	void StartBurnSound();
+#ifdef _MSC_VER
+	FORCEINLINE void StartFlare();
+	void UpdateSmoke();
+	void UpdateSmokeEffect( const Vector &vecOrigin, const QAngle &angAngles );
+	void UpdateLight( const Vector &vecOrigin, const QAngle &angAngles );
+	void UpdateFire( const Vector &vecOrigin, const QAngle &angAngles );
+
+	FORCEINLINE void StopSmoke()
+#else
 	inline void StartFlare();
 
 	void StopSmoke()
+#endif
 	{
 		if ( m_pSmokeEffect )
 		{
@@ -41,7 +51,11 @@ private:
 		}
 	}
 
+#ifdef _MSC_VER
+	FORCEINLINE void StopFlare()
+#else
 	void StopFlare()
+#endif
 	{
 		StopSmoke();
 
@@ -98,6 +112,96 @@ C_Prop_Flare::~C_Prop_Flare()
 	StopFlare();
 }
 
+#ifdef _MSC_VER
+void C_Prop_Flare::UpdateSmoke()
+{
+	if ( m_bUnderwater )
+	{
+		if ( !m_pSmokeEffect )
+		{
+			m_pSmokeEffect = ParticleProp()->Create( "prop_flare_smoke", PATTACH_CUSTOMORIGIN, 0 );
+		}
+	}
+	else
+	{
+		StopSmoke();
+	}
+}
+
+void C_Prop_Flare::UpdateLight( const Vector &vecOrigin, const QAngle &angAngles )
+{
+	if ( !m_pLight )
+	{
+		m_pLight = g_NewRenderer.CreateCodePointLight( 1 );
+		if ( m_pLight )
+		{
+			m_pLight->m_bActive = true;
+			m_pLight->m_nUnknown34[1] = 2;
+			m_pLight->m_flRange = 96.0f;
+			m_pLight->m_vecColor.x = GammaToLinearFullRange( m_LightColor.r() / 255.0f );
+			m_pLight->m_vecColor.y = GammaToLinearFullRange( m_LightColor.g() / 255.0f );
+			m_pLight->m_vecColor.z = GammaToLinearFullRange( m_LightColor.b() / 255.0f );
+			m_pLight->m_flMaxDist = m_flLightIntensity;
+			CodeLightStyle( m_pLight ) = m_nLightStyle;
+			g_NewRenderer.AddCodeLight( m_pLight );
+		}
+	}
+
+	if ( m_pLight )
+	{
+		CodeLightSetOrigin( m_pLight, vecOrigin );
+	}
+}
+
+void C_Prop_Flare::UpdateFire( const Vector &vecOrigin, const QAngle &angAngles )
+{
+	if ( m_pFireEffect )
+	{
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
+		m_pFireEffect->SetControlPoint( 0, vecOrigin );
+		m_pFireEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+
+		if ( m_pFireEffect->m_pDef && m_pFireEffect->m_pDef->ReadsControlPoint( 1 ) )
+		{
+			pixelvis_queryparams_t params;
+			params.Init( vecOrigin, 4.0f, 1.0f, 0.0625f );
+			float flVisible = PixelVisibility_FractionVisible( params, &m_queryHandle );
+			m_pFireEffect->SetControlPoint( 1, Vector( flVisible, flVisible, flVisible ) );
+		}
+	}
+}
+
+void C_Prop_Flare::UpdateSmokeEffect( const Vector &vecOrigin, const QAngle &angAngles )
+{
+	if ( !m_bUnderwater )
+	{
+		StopSmoke();
+	}
+	else if ( m_pSmokeEffect )
+	{
+		Vector vecForward, vecRight, vecUp;
+		AngleVectors( angAngles, &vecForward, &vecRight, &vecUp );
+		m_pSmokeEffect->SetControlPoint( 0, vecOrigin );
+		m_pSmokeEffect->SetControlPointOrientation( 0, vecForward, vecRight, vecUp );
+	}
+}
+
+void C_Prop_Flare::ClientThink()
+{
+	Vector vecOrigin;
+	QAngle angAngles;
+	if ( m_iFuseAttachment == -1 || !GetAttachment( m_iFuseAttachment, vecOrigin, angAngles ) )
+	{
+		vecOrigin = GetAbsOrigin();
+		angAngles = GetAbsAngles();
+	}
+
+	UpdateSmokeEffect( vecOrigin, angAngles );
+	UpdateFire( vecOrigin, angAngles );
+	UpdateLight( vecOrigin, angAngles );
+}
+#else
 void C_Prop_Flare::ClientThink()
 {
 	Vector vecOrigin;
@@ -158,6 +262,7 @@ void C_Prop_Flare::ClientThink()
 		CodeLightSetOrigin( m_pLight, vecOrigin );
 	}
 }
+#endif
 
 void C_Prop_Flare::StartBurnSound()
 {
@@ -176,6 +281,21 @@ void C_Prop_Flare::StartBurnSound()
 		CSoundEnvelopeController::GetController().Play( m_pBurnSound, params.volume, params.pitch );
 	}
 }
+
+#ifdef _MSC_VER
+FORCEINLINE void C_Prop_Flare::StartFlare()
+{
+	UpdateSmoke();
+
+	if ( !m_pFireEffect )
+	{
+		m_pFireEffect = ParticleProp()->Create( "prop_flare_fire", PATTACH_CUSTOMORIGIN, 0 );
+	}
+
+	StartBurnSound();
+	SetNextClientThink( CLIENT_THINK_ALWAYS );
+}
+#endif
 
 void C_Prop_Flare::OnDataChanged( DataUpdateType_t updateType )
 {
@@ -196,6 +316,7 @@ void C_Prop_Flare::OnDataChanged( DataUpdateType_t updateType )
 	SetNextClientThink( CLIENT_THINK_NEVER );
 }
 
+#ifndef _MSC_VER
 inline void C_Prop_Flare::StartFlare()
 {
 	if ( !m_bUnderwater )
@@ -215,3 +336,4 @@ inline void C_Prop_Flare::StartFlare()
 	StartBurnSound();
 	SetNextClientThink( CLIENT_THINK_ALWAYS );
 }
+#endif

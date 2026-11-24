@@ -59,7 +59,11 @@ struct MusicTrack_t
 		m_hSoundScript = other.m_hSoundScript;
 		m_flMeasureLength = other.m_flMeasureLength;
 		m_flDuration = other.m_flDuration;
+#ifdef _MSC_VER
+		memmove( &m_Params, &other.m_Params, sizeof( m_Params ) );
+#else
 		memcpy( &m_Params, &other.m_Params, sizeof( m_Params ) );
+#endif
 	}
 
 	HSOUNDSCRIPTHANDLE	m_hSoundScript;
@@ -189,12 +193,16 @@ public:
 private:
 	int FindActiveTrack( unsigned short iTrack )
 	{
+		int iFound = -1;
 		for ( int i = 0; i < m_ActiveTracks.Count(); i++ )
 		{
 			if ( m_ActiveTracks[i].m_nTrack == iTrack )
-				return i;
+			{
+				iFound = i;
+				break;
+			}
 		}
-		return -1;
+		return iFound;
 	}
 
 	CUtlMap< CUtlString, MusicTrack_t, unsigned short > m_Tracks;
@@ -241,9 +249,9 @@ CBlackMesaMusicTrackManager *GetMusicTrackManager()
 
 CMusicTrackOperator::CMusicTrackOperator( MusicTrack_t *pTrack, ActiveMusicTrack_t *pActiveTrack, float flDuration )
 {
-	m_flDuration = flDuration;
 	m_pTrack = pTrack;
 	m_pActiveTrack = pActiveTrack;
+	m_flDuration = flDuration;
 	m_flStartTime = gpGlobals->curtime;
 }
 
@@ -282,6 +290,21 @@ void CBlackMesaMusicTrackManager::UpdateOperators( float flFrameTime )
 float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t *pActiveTrack )
 {
 	MusicTrack_t &track = m_Tracks[ pActiveTrack->m_nTrack ];
+#ifdef _MSC_VER
+	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
+	{
+		int nSampleRate = pActiveTrack->m_pChannel->GetSampleRate();
+		int nPosition = abs( pActiveTrack->m_pChannel->GetSamplePosition() );
+		float flSecondsPlayed = ( (float)nPosition / (float)nSampleRate ) * pActiveTrack->m_pChannel->GetPlaybackRate();
+		float flMeasures = ceil( flSecondsPlayed / track.m_flMeasureLength );
+		return ( flMeasures * track.m_flMeasureLength ) - flSecondsPlayed;
+	}
+	else
+	{
+		Warning( "Failed to compute measure time for track: %s\n", track.m_Params.soundname );
+		return FLT_MAX;
+	}
+#else
 	float flTimeToNextMeasure = FLT_MAX;
 
 	if ( pActiveTrack->m_pChannel && pActiveTrack->m_pChannel->IsValid() )
@@ -299,6 +322,7 @@ float CBlackMesaMusicTrackManager::ComputeTimeToNextMeasure( ActiveMusicTrack_t 
 	}
 
 	return flTimeToNextMeasure;
+#endif
 }
 
 CUtlString CBlackMesaMusicTrackManager::GetTrackName( unsigned short iTrack )
@@ -309,14 +333,15 @@ CUtlString CBlackMesaMusicTrackManager::GetTrackName( unsigned short iTrack )
 void CMusicTrackOperator_FadeOut::Update( float flFrameTime )
 {
 	m_flElapsed += flFrameTime;
-	m_flVolume = m_flStartVolume * ( 1.0f - ( m_flElapsed / m_flDuration ) );
+	m_flVolume = m_flStartVolume - ( m_flElapsed / m_flDuration ) * m_flStartVolume;
 
 	EmitSound_t params;
 
+	params.m_nChannel = 0;
 	params.m_hSoundScriptHandle = m_pActiveTrack->m_hSoundScript;
 	params.m_flVolume = m_flVolume;
-	params.m_nFlags = SND_CHANGE_VOL;
 	params.m_SoundLevel = m_pTrack->m_Params.soundlevel;
+	params.m_nFlags = SND_CHANGE_VOL;
 
 	CLocalPlayerFilter filter;
 	C_BaseEntity::EmitSound( filter, 0, params, params.m_hSoundScriptHandle );
@@ -363,8 +388,10 @@ void CBlackMesaMusicTrackManager::StopTrack( const char *pszTrack )
 	m_ActiveTracks[iActive].m_pChannel = NULL;
 
 	EmitSound_t params;
+	params.m_nChannel = CHAN_AUTO;
 	params.m_hSoundScriptHandle = m_ActiveTracks[iActive].m_hSoundScript;
 	params.m_flVolume = 0.0f;
+	params.m_SoundLevel = SNDLVL_NONE;
 	params.m_nFlags = SND_STOP | SND_CHANGE_VOL;
 
 	CLocalPlayerFilter filter;
@@ -556,7 +583,15 @@ void CBlackMesaMusicTrackManager::LevelShutdownPostEntity()
 		}
 	}
 
+#ifdef _MSC_VER
+	for ( int i = 0; i < m_Operators.Count(); i++ )
+	{
+		delete m_Operators[i];
+	}
+	m_Operators.Purge();
+#else
 	m_Operators.PurgeAndDeleteElements();
+#endif
 	m_ActiveTracks.Purge();
 	m_Tracks.Purge();
 	m_Requests.Purge();
@@ -583,30 +618,32 @@ void CBlackMesaMusicTrackManager::FadeOutTrack( const char *pszTrack )
 
 void CBlackMesaMusicTrackManager::ProcessRequests()
 {
-	if ( m_Requests.Count() > 0 && m_Requests.Head().m_flTime <= gpGlobals->curtime )
+	if ( m_Requests.Count() > 0 )
 	{
 		const MusicTrackRequest_t &request = m_Requests.Head();
-
-		switch ( request.m_nType )
+		if ( request.m_flTime <= gpGlobals->curtime )
 		{
-		case MUSIC_TRACK_REQUEST_FADE:
-			FadeOutTrack( request.m_strTrack.Get() );
-			m_Requests.RemoveAtHead();
-			break;
+			switch ( request.m_nType )
+			{
+			case MUSIC_TRACK_REQUEST_FADE:
+				FadeOutTrack( request.m_strTrack.Get() );
+				m_Requests.RemoveAtHead();
+				break;
 
-		case MUSIC_TRACK_REQUEST_STOP:
-			StopTrack( request.m_strTrack.Get() );
-			m_Requests.RemoveAtHead();
-			break;
+			case MUSIC_TRACK_REQUEST_STOP:
+				StopTrack( request.m_strTrack.Get() );
+				m_Requests.RemoveAtHead();
+				break;
 
-		case MUSIC_TRACK_REQUEST_PLAY:
-			PlayTrack( request.m_strTrack.Get() );
-			m_Requests.RemoveAtHead();
-			break;
+			case MUSIC_TRACK_REQUEST_PLAY:
+				PlayTrack( request.m_strTrack.Get() );
+				m_Requests.RemoveAtHead();
+				break;
 
-		default:
-			Warning( "Unknown music track request type.\n" );
-			break;
+			default:
+				Warning( "Unknown music track request type.\n" );
+				break;
+			}
 		}
 	}
 }

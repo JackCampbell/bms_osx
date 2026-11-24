@@ -140,6 +140,7 @@ public:
 	C_BaseEntity			*GetLadderEntity( void );
 	void					SetLadderEntity( C_BaseEntity *pLadder );
 	void					ClearPlayUseDenySound( void ) {}
+	NOINLINE bool			IsUsingClassicZoom( void ) const { return m_bIronSightsClassicZoom || g_pGameRules->IsMultiplayer(); }
 
 public:
 	EHANDLE					m_hClosestNPC;				// 0x16cc

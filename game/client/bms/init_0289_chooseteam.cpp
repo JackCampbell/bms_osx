@@ -28,9 +28,11 @@ extern IGameUIFuncs *gameuifuncs;
 
 void CBlackMesaTeamMenu::OnCommand( const char *command )
 {
-	bool bCancel = !V_stricmp( command, "vguicancel" );
-	if ( !bCancel )
+	bool bCancel = false;
+	if ( V_stricmp( command, "vguicancel" ) )
 		engine->ClientCmd( const_cast< char * >( command ) );
+	else
+		bCancel = true;
 
 	if ( !V_stricmp( command, "jointeam 1" ) || ( bCancel && GetSpectatorMode() != OBS_MODE_NONE && GetSpectatorMode() != OBS_MODE_DEATHCAM ) )
 		gViewPortInterface->ShowPanel( PANEL_SPECGUI, true );
@@ -62,7 +64,11 @@ void CBlackMesaTeamMenu::OnKeyCodePressed( KeyCode code )
 	}
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
+#else
 static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
+#endif
 {
 	CBlackMesaLoadFadePanel *pPanel = static_cast< CBlackMesaLoadFadePanel * >( gViewPortInterface->FindPanelByName( pszPanel ) );
 	if ( !pPanel )
@@ -73,7 +79,11 @@ static inline void ShowTeamPanel( const char *pszPanel, bool bShowLoading )
 	gViewPortInterface->ShowPanel( pszPanel, true );
 }
 
+#ifdef _MSC_VER
+static FORCEINLINE void ShowTeamMenu( bool bShowLoading )
+#else
 static void ShowTeamMenu( bool bShowLoading )
+#endif
 {
 	if ( !ProxyUI_IsOldGameUI() )
 	{
@@ -121,7 +131,7 @@ void CBlackMesaTeamMenu::UpdateButtons()
 
 	if ( !m_bFadeStarted )
 	{
-		m_flStartTime = -gpGlobals->curtime - 1.0f - GetLoadFadeTime();
+		m_flStartTime = -gpGlobals->curtime - GetLoadFadeTime() - 1.0f;
 		m_bFadeStarted = true;
 	}
 
@@ -166,8 +176,12 @@ void CBlackMesaTeamMenu::OnThink()
 
 	if ( gpGlobals->curtime - m_flStartTime < GetLoadFadeTime() )
 	{
+#ifdef _MSC_VER
+		int alpha = 255.0f - ( ( gpGlobals->curtime - m_flStartTime ) / GetLoadFadeTime() ) * 255.0f;
+#else
 		float flElapsed = gpGlobals->curtime - m_flStartTime;
 		int alpha = ( 1.0f - flElapsed / GetLoadFadeTime() ) * 255.0f;
+#endif
 		m_pMapImage->SetAlpha( alpha );
 		m_pProgress->SetAlpha( alpha );
 		m_pInfoLabel->SetVisible( false );

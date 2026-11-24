@@ -38,14 +38,6 @@ enum
 
 #define CHARGER_NUM_PARTICLES	6
 
-static inline void ColorToLinear( const color32 &clr, Vector &vecOut )
-{
-	vecOut.Init();
-	vecOut.x = GammaToLinearFullRange( clr.r * ( 1.0f / 255.0f ) );
-	vecOut.y = GammaToLinearFullRange( clr.g * ( 1.0f / 255.0f ) );
-	vecOut.z = GammaToLinearFullRange( clr.b * ( 1.0f / 255.0f ) );
-}
-
 class C_PropChargerBase;
 static void CreateColorCorrection( C_PropChargerBase *pCharger );
 
@@ -123,7 +115,17 @@ private:
 	float				m_flCCFadeInTime;
 	float				m_flCCFadeOutTime;
 	float				m_flCCWeight;
+
+	void ColorToLinear( const color32 &clr, Vector &vecOut );
 };
+
+void C_PropChargerBase::ColorToLinear( const color32 &clr, Vector &vecOut )
+{
+	vecOut.Init();
+	vecOut.x = GammaToLinearFullRange( clr.r * ( 1.0f / 255.0f ) );
+	vecOut.y = GammaToLinearFullRange( clr.g * ( 1.0f / 255.0f ) );
+	vecOut.z = GammaToLinearFullRange( clr.b * ( 1.0f / 255.0f ) );
+}
 
 IMPLEMENT_CLIENTCLASS_DT( C_PropChargerBase, DT_PropChargerBase, CPropChargerBase )
 	RecvPropVector( RECVINFO_NAME( m_vecNetworkOrigin, m_vecOrigin ) ),
@@ -245,8 +247,8 @@ void C_PropChargerBase::ClientThink()
 
 	if ( m_iState != CHARGER_STATE_IDLE && m_iState != CHARGER_STATE_CHARGING )
 	{
-		float flDuration;
-		int iNextState;
+		float flDuration = 0.0f;
+		int iNextState = CHARGER_STATE_NONE;
 		if ( m_iState == CHARGER_STATE_COOLING )
 		{
 			flDuration = m_flCoolDownTime;
@@ -257,13 +259,9 @@ void C_PropChargerBase::ClientThink()
 			flDuration = m_flWarmUpTime;
 			iNextState = CHARGER_STATE_CHARGING;
 		}
-		else
-		{
-			flDuration = 0.0f;
-			iNextState = CHARGER_STATE_NONE;
-		}
 
-		Vector vecColor = Lerp( m_flLerp, m_vecStartColor, m_vecEndColor );
+		float flLerp = m_flLerp;
+		Vector vecColor = Lerp( flLerp, m_vecStartColor, m_vecEndColor );
 		if ( m_pLight )
 		{
 			m_pLight->m_vecColor = vecColor;
@@ -277,12 +275,12 @@ void C_PropChargerBase::ClientThink()
 		}
 	}
 
-	if ( m_iState == CHARGER_STATE_CHARGING || m_iState == CHARGER_STATE_WARMING )
+	if ( m_iState == CHARGER_STATE_WARMING || m_iState == CHARGER_STATE_CHARGING )
 	{
 		if ( m_flCCWeight < 1.0f )
 		{
 			m_flCCWeight += gpGlobals->frametime / m_flCCFadeInTime;
-			if ( m_flCCWeight > 1.0f )
+			if ( m_flCCWeight >= 1.0f )
 				m_flCCWeight = 1.0f;
 			if ( m_CCHandle )
 				g_pColorCorrectionMgr->SetColorCorrectionWeight( m_CCHandle, m_flCCWeight );
@@ -374,6 +372,43 @@ void C_PropChargerBase::StopChargingPlayers()
 bool C_PropChargerBase::CreateParticles()
 {
 	const char **ppszEffects = GetParticleEffects();
+#ifdef _MSC_VER
+	if ( !ppszEffects )
+		return false;
+
+	Vector vecOrigin;
+	QAngle angles;
+	GetAttachment( m_Attachments[0], vecOrigin, angles );
+
+	for ( int i = 0; i < CHARGER_NUM_PARTICLES; i++ )
+	{
+		if ( i == CHARGER_PARTICLE_CHARGE )
+			continue;
+
+		const char *pszEffect = ppszEffects[i];
+		if ( !pszEffect )
+			continue;
+
+		CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
+		if ( pEffect )
+		{
+			pEffect->StopEmission( false, true, false );
+			pEffect->SetControlPoint( 0, vecOrigin );
+			m_Effects.AddToTail( pEffect );
+		}
+	}
+
+	Vector vecForward, vecRight, vecUp;
+	AngleVectors( angles, &vecForward, &vecRight, &vecUp );
+	vecOrigin += vecUp * 64.0f;
+
+	if ( m_Effects.Count() > 2 && m_Effects[2] )
+	{
+		m_Effects[2]->SetControlPoint( 0, vecOrigin );
+	}
+
+	return true;
+#else
 	if ( ppszEffects )
 	{
 		Vector vecOrigin;
@@ -411,11 +446,13 @@ bool C_PropChargerBase::CreateParticles()
 	}
 
 	return false;
+#endif
 }
 
 void C_PropChargerBase::AddChargingPlayer( EHANDLE &hPlayer )
 {
-	CNewParticleEffect *pEffect = ParticleProp()->Create( GetParticleEffects()[CHARGER_PARTICLE_CHARGE], PATTACH_CUSTOMORIGIN, 0 );
+	const char *pszEffect = GetParticleEffects()[CHARGER_PARTICLE_CHARGE];
+	CNewParticleEffect *pEffect = ParticleProp()->Create( pszEffect, PATTACH_CUSTOMORIGIN, 0 );
 	if ( pEffect )
 	{
 		Vector vecOrigin;
