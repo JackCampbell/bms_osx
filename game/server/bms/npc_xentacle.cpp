@@ -155,20 +155,16 @@ int CNPC_Xentacle::GetSoundInterests( void )
 
 bool CNPC_Xentacle::QueryHearSound( CSound *pSound )
 {
-	CBaseEntity *pOwner = pSound->m_hOwner;
-	if ( !pOwner )
-		return BaseClass::QueryHearSound( pSound );
-
-	if ( ( pSound->SoundType() & SOUND_PLAYER ) && ( pOwner->GetFlags() & FL_DUCKING ) )
-		return false;
-
-	for ( int i = 0; i < m_potentialPreyList.Count(); i++ )
+	if ( pSound->m_hOwner )
 	{
-		if ( m_potentialPreyList[i] == pOwner )
-			return BaseClass::QueryHearSound( pSound );
+		if ( pSound->IsSoundType( SOUND_PLAYER ) && ( pSound->m_hOwner->GetFlags() & FL_DUCKING ) )
+			return false;
+
+		if ( m_potentialPreyList.Find( pSound->m_hOwner ) == m_potentialPreyList.InvalidIndex() )
+			return false;
 	}
 
-	return false;
+	return BaseClass::QueryHearSound( pSound );
 }
 
 void CNPC_Xentacle::Precache( void )
@@ -229,29 +225,19 @@ void CNPC_Xentacle::HandleAnimEvent( animevent_t *pEvent )
 		Vector vecTip;
 		if ( GetAttachment( "Tip", vecTip ) )
 		{
-			float flRadius, flDamage;
-			if ( nEvent == AE_TENTACLE_TAP )
-			{
-				flDamage = 50.0f;
-				flRadius = 128.0f;
-			}
-			else
-			{
-				flDamage = 100.0f;
-				flRadius = 192.0f;
-			}
+			float flDamage = ( nEvent == AE_TENTACLE_TAP ) ? 50.0f : 100.0f;
+			float flRadius = ( nEvent == AE_TENTACLE_TAP ) ? 128.0f : 192.0f;
 
 			CTraceFilterWorldAndPropsOnly filter;
 			trace_t tr;
-			UTIL_TraceLine( vecTip + Vector( 0, 0, 32 ), vecTip - Vector( 0, 0, 64 ), MASK_SOLID_BRUSHONLY, &filter, &tr );
+			UTIL_TraceLine( vecTip + Vector( 0, 0, 32 ), vecTip + Vector( 0, 0, -64 ), MASK_SOLID_BRUSHONLY, &filter, &tr );
 
 			if ( tr.fraction < 1.0f )
 			{
 				UTIL_ImpactTrace( &tr, 1337.0f, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB );
 				UTIL_ScreenShake( tr.endpos, 5.0f, 4.0f, 1.0f, 256.0f, SHAKE_START );
 
-				CTakeDamageInfo info( this, this, flDamage, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB );
-				RadiusDamage( info, tr.endpos, flRadius, CLASS_NONE, this );
+				RadiusDamage( CTakeDamageInfo( this, this, flDamage, DMG_CRUSH | DMG_SLASH | DMG_BLAST | DMG_ALWAYSGIB ), tr.endpos, flRadius, CLASS_NONE, this );
 
 				CSoundEnt::InsertSound( SOUND_COMBAT | SOUND_DANGER | SOUND_CONTEXT_EXPLOSION, tr.endpos, 768, 0.25f, this );
 			}
@@ -277,9 +263,8 @@ void CNPC_Xentacle::CaclulateIdealPositionForTarget( const Vector &vecTarget, in
 {
 	Vector vecDir = GetAbsOrigin() - vecTarget;
 	vecDir.z = 0.0f;
-	vecDir.NormalizeInPlace();
 
-	m_vecIdealPosition = vecTarget + vecDir * 320.0f;
+	m_vecIdealPosition = vecTarget + vecDir.Normalized() * 320.0f;
 	m_vecIdealPosition.z = vecTarget.z - GetZFromLevel( iLevel );
 }
 
@@ -293,8 +278,7 @@ void CNPC_Xentacle::UpdateIdealPosition( void )
 
 	Vector vecDelta = m_vecIdealPosition - GetAbsOrigin();
 	float flSpeed = MAX( vecDelta.Length() * 4.0f, 16.0f );
-	VectorNormalize( vecDelta );
-	SetAbsVelocity( vecDelta * flSpeed );
+	SetAbsVelocity( vecDelta.Normalized() * flSpeed );
 }
 
 void CNPC_Xentacle::RunTask( const Task_t *pTask )
@@ -314,9 +298,16 @@ void CNPC_Xentacle::RunTask( const Task_t *pTask )
 	case TASK_XENTACLE_HIDE:
 	case TASK_XENTACLE_SHOW:
 		{
+#ifdef _MSC_VER
+			float flYaw = GetLocalAngles().y;
+			float flYawDiff = AngleDiff( flYaw, GetMotor()->GetIdealYaw() );
+			UpdateIdealPosition();
+			float flYawScale = Lerp( fabs( flYawDiff ) / 180.0f, 0.25f, 1.0f );
+#else
 			float flYawDiff = AngleDiff( GetLocalAngles().y, GetMotor()->GetIdealYaw() );
 			UpdateIdealPosition();
 			float flYawScale = fabs( flYawDiff ) / 240.0f + 0.25f;
+#endif
 			GetMotor()->SetYawSpeed( flYawScale * 33.75f );
 			GetMotor()->UpdateYaw();
 
@@ -360,6 +351,27 @@ Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 
 	if ( vecNoise.IsValid() )
 	{
+#ifdef _MSC_VER
+		Vector vecStart = vecNoise;
+		Vector vecDelta = vecNoise - m_vecInitialOrigin;
+		vecDelta.z = 0.0f;
+
+		CTraceFilterWorldAndPropsOnly filter;
+
+		float flDist = vecDelta.Length();
+
+		if ( flDist < 240.0f )
+		{
+			vecStart = m_vecInitialOrigin + vecDelta.Normalized() * 240.0f;
+			vecStart.z = vecNoise.z;
+		}
+
+		if ( flDist > 400.0f )
+		{
+			vecStart = m_vecInitialOrigin + vecDelta.Normalized() * 400.0f;
+			vecStart.z = vecNoise.z;
+		}
+#else
 		CTraceFilterWorldAndPropsOnly filter;
 		Vector vecStart = vecNoise;
 		Vector vecDelta = vecStart - m_vecInitialOrigin;
@@ -379,6 +391,7 @@ Vector CNPC_Xentacle::EvaluateNoisePosition( const Vector &vecNoise ) const
 			vecStart.x = m_vecInitialOrigin.x + vecDir.x * 400.0f;
 			vecStart.y = m_vecInitialOrigin.y + vecDir.y * 400.0f;
 		}
+#endif
 
 		trace_t tr;
 		UTIL_TraceLine( vecStart, vecStart - Vector( 0, 0, 128 ), MASK_SOLID_BRUSHONLY, &filter, &tr );

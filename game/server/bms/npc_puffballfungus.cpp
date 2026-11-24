@@ -75,6 +75,17 @@ public:
 	virtual bool	QueryHearSound( CSound *pSound );
 
 private:
+	inline void		DamagePlayersInRadius( void )
+	{
+		CBaseEntity *pList[33];
+		memset( pList, 0, sizeof( pList ) );
+		int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
+		for ( int i = 0; i < nCount; i++ )
+		{
+			pList[i]->TakeDamage( CTakeDamageInfo( this, this, pList[i]->GetHealth() - 1, DMG_POISON ) );
+		}
+	}
+
 	int				m_iUnknown;
 	float			m_fOuterRadius;
 	float			m_fInnerRadius;
@@ -104,7 +115,7 @@ void CNPCPuffballFungus::Spawn( void )
 	SetDistLook( m_fOuterRadius );
 	m_flFieldOfView = -1.0f;
 
-	SetModel( PUFFBALL_MODEL );
+	BaseClass::SetModel( PUFFBALL_MODEL );
 
 	BaseClass::Spawn();
 
@@ -115,13 +126,13 @@ void CNPCPuffballFungus::Spawn( void )
 	SetHealth( sk_xen_puffballfungus_hp.GetFloat() );
 	m_takedamage = DAMAGE_NO;
 
-	NPCInit();
+	BaseClass::NPCInit();
 
 	SetHullType( HULL_MEDIUM );
 	SetHullSizeNormal();
 
-	Vector vecMaxs = GetCollideable()->OBBMaxs();
-	Vector vecMins = GetCollideable()->OBBMins();
+	Vector vecMaxs = CollisionProp()->OBBMaxs();
+	Vector vecMins = CollisionProp()->OBBMins();
 	SetSize( vecMins, vecMaxs );
 
 	CollisionProp()->SetSolid( SOLID_BBOX );
@@ -130,11 +141,11 @@ void CNPCPuffballFungus::Spawn( void )
 	SetCollisionGroup( COLLISION_GROUP_NPC );
 	SetBloodColor( BLOOD_COLOR_YELLOW );
 
-	SetActivity( ACT_IDLE );
+	BaseClass::SetActivity( ACT_IDLE );
 
-	m_flNextAttack = gpGlobals->curtime;
-	m_iUnknown = 0;
+	SetNextAttack( gpGlobals->curtime );
 	m_iPuffState = PUFFBALL_STATE_ALIVE;
+	m_iUnknown = 0;
 }
 
 //-----------------------------------------------------------------------------
@@ -160,6 +171,30 @@ void CNPCPuffballFungus::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
 
+#ifdef _MSC_VER
+	BaseClass::ClearCondition( COND_PUFFBALL_ATTACK );
+	BaseClass::ClearCondition( COND_PUFFBALL_ALERT );
+
+	CBaseEntity *pList[33];
+	V_memset( pList, 0, sizeof( pList ) );
+	int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fOuterRadius, FL_CLIENT );
+	if ( nCount > 0 )
+	{
+		BaseClass::SetCondition( COND_PUFFBALL_ALERT );
+	}
+
+	if ( gpGlobals->curtime > m_flNextAttack )
+	{
+		float flRadiusSqr = m_fInnerRadius * m_fInnerRadius + 1e-5f;
+		for ( int i = 0; i < nCount; i++ )
+		{
+			if ( pList[i]->WorldSpaceCenter().DistToSqr( BaseClass::WorldSpaceCenter() ) < flRadiusSqr )
+			{
+				BaseClass::SetCondition( COND_PUFFBALL_ATTACK );
+			}
+		}
+	}
+#else
 	ClearCondition( COND_PUFFBALL_ATTACK );
 	ClearCondition( COND_PUFFBALL_ALERT );
 
@@ -181,14 +216,28 @@ void CNPCPuffballFungus::GatherConditions( void )
 			}
 		}
 	}
+#endif
 }
 
 //-----------------------------------------------------------------------------
 int CNPCPuffballFungus::SelectSchedule( void )
 {
-	if ( m_iPuffState > PUFFBALL_STATE_ALIVE )
+	if ( m_iPuffState >= PUFFBALL_STATE_DYING )
 		return SCHED_PUFFBALL_EXPLODE;
 
+#ifdef _MSC_VER
+	if ( BaseClass::HasCondition( COND_PUFFBALL_ATTACK ) )
+		return SCHED_PUFFBALL_ATTACK;
+
+	if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) || BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		if ( !IsCurSchedule( SCHED_PUFFBALL_FLINCH ) )
+			return SCHED_PUFFBALL_FLINCH;
+	}
+
+	if ( BaseClass::HasCondition( COND_PUFFBALL_ALERT ) )
+		return SCHED_PUFFBALL_ANNOYED;
+#else
 	if ( HasCondition( COND_PUFFBALL_ATTACK ) )
 		return SCHED_PUFFBALL_ATTACK;
 
@@ -200,6 +249,7 @@ int CNPCPuffballFungus::SelectSchedule( void )
 
 	if ( HasCondition( COND_PUFFBALL_ALERT ) )
 		return SCHED_PUFFBALL_ANNOYED;
+#endif
 
 	return SCHED_PUFFBALL_IDLE;
 }
@@ -223,46 +273,36 @@ void CNPCPuffballFungus::HandleAnimEvent( animevent_t *pEvent )
 {
 	int nEvent = pEvent->Event();
 
-	if ( m_NPCState != NPC_STATE_DEAD )
+	if ( m_NPCState == NPC_STATE_DEAD )
 	{
-		if ( nEvent == AE_PUFFBALL_FLINCH_OVER )
-			return;
-
-		if ( nEvent == AE_PUFFBALL_EXPLODE )
-		{
-			CBaseEntity *pList[33] = { NULL };
-			int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
-			for ( int i = 0; i < nCount; i++ )
-			{
-				CTakeDamageInfo info( this, this, pList[i]->GetHealth() - 1, DMG_POISON );
-				pList[i]->TakeDamage( info );
-			}
-
-			m_iPuffState = PUFFBALL_STATE_EXPLODED;
-
-			CTakeDamageInfo killInfo;
-			killInfo.SetDamage( 1000 );
-			killInfo.SetAttacker( UTIL_GetLocalPlayer() );
-			TakeDamage( killInfo );
-			return;
-		}
-
-		if ( nEvent == AE_PUFFBALL_ATTACK )
-		{
-			m_flNextAttack = gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat();
-
-			CBaseEntity *pList[33] = { NULL };
-			int nCount = UTIL_EntitiesInSphere( pList, ARRAYSIZE( pList ), GetAbsOrigin(), m_fInnerRadius, FL_CLIENT );
-			for ( int i = 0; i < nCount; i++ )
-			{
-				CTakeDamageInfo info( this, this, pList[i]->GetHealth() - 1, DMG_POISON );
-				pList[i]->TakeDamage( info );
-			}
-			return;
-		}
+		BaseClass::HandleAnimEvent( pEvent );
+		return;
 	}
 
-	BaseClass::HandleAnimEvent( pEvent );
+	if ( nEvent == AE_PUFFBALL_FLINCH_OVER )
+	{
+		return;
+	}
+	else if ( nEvent == AE_PUFFBALL_EXPLODE )
+	{
+		DamagePlayersInRadius();
+
+		m_iPuffState = PUFFBALL_STATE_EXPLODED;
+
+		CTakeDamageInfo killInfo;
+		killInfo.SetDamage( 1000 );
+		killInfo.SetAttacker( UTIL_GetLocalPlayer() );
+		TakeDamage( killInfo );
+	}
+	else if ( nEvent == AE_PUFFBALL_ATTACK )
+	{
+		SetNextAttack( gpGlobals->curtime + sk_xen_puffballfungus_attack_time.GetFloat() );
+		DamagePlayersInRadius();
+	}
+	else
+	{
+		BaseClass::HandleAnimEvent( pEvent );
+	}
 }
 
 //-----------------------------------------------------------------------------
@@ -270,6 +310,22 @@ int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
 	int nRet = BaseClass::OnTakeDamage_Alive( info );
 
+#ifdef _MSC_VER
+	if ( m_iPuffState == PUFFBALL_STATE_DYING )
+	{
+		m_iHealth = 1;
+		return 0;
+	}
+	else if ( m_iPuffState == PUFFBALL_STATE_ALIVE )
+	{
+		if ( m_iHealth <= 1 )
+		{
+			m_iHealth = 1;
+			nRet = 0;
+			SetSchedule( SCHED_PUFFBALL_EXPLODE );
+		}
+	}
+#else
 	if ( m_iPuffState == PUFFBALL_STATE_DYING )
 	{
 		SetHealth( 1 );
@@ -282,6 +338,7 @@ int CNPCPuffballFungus::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		SetSchedule( SCHED_PUFFBALL_EXPLODE );
 		return 0;
 	}
+#endif
 
 	return nRet;
 }

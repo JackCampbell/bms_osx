@@ -79,6 +79,9 @@ public:
 	virtual void BuildScheduleTestBits();
 	virtual void DeathSound( const CTakeDamageInfo &info );
 	virtual void AimGun( float flInterval );
+#ifdef _MSC_VER
+	void UpdateBeam();
+#endif
 	virtual void DeploySound();
 	virtual void RetractSound();
 	virtual void MotorSound();
@@ -100,23 +103,19 @@ private:
 			m_hKeepUpright = CreateKeepUpright( GetAbsOrigin(), vec3_angle, this, 45.0f, true );
 			if ( m_hKeepUpright )
 			{
-				variant_t emptyVariant;
-				g_EventQueue.AddEvent( m_hKeepUpright, "Kill", emptyVariant, 3.0f, this, this );
+				g_EventQueue.AddEvent( m_hKeepUpright, "Kill", variant_t(), 3.0f, this, this );
 			}
 		}
 	}
 	bool IsOutOfAmmo()
 	{
-		if ( !m_bHackedByPlayer )
-			return false;
-
-		return GetAmmoCount( m_iAmmoType ) <= 0;
+		return m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0;
 	}
 	bool IsUpright()
 	{
 		Vector vecUp;
 		GetVectors( NULL, NULL, &vecUp );
-		return vecUp.z >= 0.5f;
+		return !( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f );
 	}
 	int GetDesiredSkin()
 	{
@@ -124,7 +123,7 @@ private:
 			return 3;
 
 		if ( !IsOutOfAmmo() )
-			return m_bHackedByPlayer;
+			return m_bHackedByPlayer ? 1 : 0;
 
 		return 2;
 	}
@@ -210,6 +209,25 @@ void CNPC_Sentry_Ground::Precache()
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+void CNPC_Sentry_Ground::UpdateBeam()
+{
+	CreateBeam();
+
+	if ( m_hBeamEnd )
+	{
+		m_hBeamEnd->SetAbsOrigin( GetTargetPos( m_iTargetingLaser ) );
+		m_hBeam->RelinkBeam();
+	}
+}
+
+void CNPC_Sentry_Ground::AimGun( float flInterval )
+{
+	BaseClass::AimGun( flInterval );
+
+	UpdateBeam();
+}
+#else
 void CNPC_Sentry_Ground::AimGun( float flInterval )
 {
 	BaseClass::AimGun( flInterval );
@@ -220,6 +238,7 @@ void CNPC_Sentry_Ground::AimGun( float flInterval )
 		m_hBeam->RelinkBeam();
 	}
 }
+#endif
 
 //-----------------------------------------------------------------------------
 void CNPC_Sentry_Ground::BuildScheduleTestBits()
@@ -374,7 +393,11 @@ void CNPC_Sentry_Ground::GatherConditions()
 
 	Vector vecUp;
 	GetVectors( NULL, NULL, &vecUp );
+#ifdef _MSC_VER
+	if ( DotProduct( vecUp, Vector( 0, 0, 1 ) ) < 0.5f )
+#else
 	if ( vecUp.z < 0.5f )
+#endif
 	{
 		SetCondition( COND_SENTRY_KNOCKED_OVER );
 	}
@@ -383,7 +406,11 @@ void CNPC_Sentry_Ground::GatherConditions()
 		SetCondition( COND_SENTRY_UPRIGHT );
 	}
 
+#ifdef _MSC_VER
+	if ( m_bHackedByPlayer && GetAmmoCount( m_iAmmoType ) <= 0 )
+#else
 	if ( IsOutOfAmmo() )
+#endif
 	{
 		SetCondition( COND_SENTRY_OUT_OF_AMMO );
 	}

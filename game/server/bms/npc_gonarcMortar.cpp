@@ -258,26 +258,21 @@ void MortarSpray( const Vector &position, const Vector &direction, int spriteMod
 
 bool CalculateRandomPointsInSphereFractal9( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
 {
-	float flMin1 = 1.0f - flRandom1;
-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
-	float flMin2 = 1.0f - flRandom2;
-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
+	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
+	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
 
 	Vector vecCenter = vec3_origin;
 	int nStart1 = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 120 )
+	for ( int i = 0; i < 3; i++ )
 	{
-		float flAngle1 = DEG2RAD( i + nStart1 );
-		Vector vecRing1;
-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
-		vecRing1.z = 0;
+		float flAngle1 = DEG2RAD( nStart1 + i * 120 );
+		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
 
 		int nStart2 = RandomInt( 0, 360 );
-		for ( int j = 0; j < 360; j += 120 )
+		for ( int j = 0; j < 3; j++ )
 		{
-			float flAngle2 = DEG2RAD( j + nStart2 );
-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
+			float flAngle2 = DEG2RAD( nStart2 + j * 120 );
+			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
 		}
 	}
@@ -287,26 +282,21 @@ bool CalculateRandomPointsInSphereFractal9( float flRadius1, float flRandom1, fl
 
 bool CalculateRandomPointsInSphereFractal12( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
 {
-	float flMin1 = 1.0f - flRandom1;
-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
-	float flMin2 = 1.0f - flRandom2;
-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
+	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
+	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
 
 	Vector vecCenter = vec3_origin;
 	int nStart1 = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 90 )
+	for ( int i = 0; i < 4; i++ )
 	{
-		float flAngle1 = DEG2RAD( i + nStart1 );
-		Vector vecRing1;
-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
-		vecRing1.z = 0;
+		float flAngle1 = DEG2RAD( nStart1 + i * 90 );
+		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
 
 		int nStart2 = RandomInt( 0, 360 );
-		for ( int j = 0; j < 360; j += 120 )
+		for ( int j = 0; j < 3; j++ )
 		{
-			float flAngle2 = DEG2RAD( j + nStart2 );
-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
+			float flAngle2 = DEG2RAD( nStart2 + j * 120 );
+			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
 		}
 	}
@@ -316,26 +306,21 @@ bool CalculateRandomPointsInSphereFractal12( float flRadius1, float flRandom1, f
 
 bool CalculateRandomPointsInSphereFractal16( float flRadius1, float flRandom1, float flRadius2, float flRandom2, CUtlVector<Vector> &points )
 {
-	float flMin1 = 1.0f - flRandom1;
-	flRadius1 = ( RandomFloat( 0, 1 ) * flRandom1 + flMin1 ) * flRadius1;
-	float flMin2 = 1.0f - flRandom2;
-	flRadius2 = ( RandomFloat( 0, 1 ) * flRandom2 + flMin2 ) * flRadius2;
+	float flR1 = flRadius1 * ( 1.0f - flRandom1 ) + RandomFloat( 0, 1 ) * ( flRadius1 * flRandom1 );
+	float flR2 = flRadius2 * ( 1.0f - flRandom2 ) + RandomFloat( 0, 1 ) * ( flRadius2 * flRandom2 );
 
 	Vector vecCenter = vec3_origin;
 	int nStart1 = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 90 )
+	for ( int i = 0; i < 4; i++ )
 	{
-		float flAngle1 = DEG2RAD( i + nStart1 );
-		Vector vecRing1;
-		vecRing1.x = cosf( flAngle1 ) * flRadius1;
-		vecRing1.y = sinf( flAngle1 ) * flRadius1;
-		vecRing1.z = 0;
+		float flAngle1 = DEG2RAD( nStart1 + i * 90 );
+		Vector vecRing1 = Vector( cosf( flAngle1 ), sinf( flAngle1 ), 0 ) * flR1;
 
 		int nStart2 = RandomInt( 0, 360 );
-		for ( int j = 0; j < 360; j += 90 )
+		for ( int j = 0; j < 4; j++ )
 		{
-			float flAngle2 = DEG2RAD( j + nStart2 );
-			Vector vecRing2( cosf( flAngle2 ) * flRadius2, sinf( flAngle2 ) * flRadius2, 0 );
+			float flAngle2 = DEG2RAD( nStart2 + j * 90 );
+			Vector vecRing2 = Vector( cosf( flAngle2 ), sinf( flAngle2 ), 0 ) * flR2;
 			points.AddToTail( vecCenter + vecRing1 + vecRing2 );
 		}
 	}
@@ -345,15 +330,15 @@ bool CalculateRandomPointsInSphereFractal16( float flRadius1, float flRandom1, f
 
 bool CalculateRandomPointsInSphereFractal3( float flRadius, float flRandom, CUtlVector<Vector> &points )
 {
-	float flMin = 1.0f - flRandom;
-	flRadius = ( RandomFloat( 0, 1 ) * flRandom + flMin ) * flRadius;
+	float flR = flRadius * ( 1.0f - flRandom ) + RandomFloat( 0, 1 ) * ( flRadius * flRandom );
 
 	Vector vecCenter = vec3_origin;
 	int nStart = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 120 )
+	for ( int i = 0; i < 3; i++ )
 	{
-		float flAngle = DEG2RAD( i + nStart );
-		points.AddToTail( vecCenter + Vector( cosf( flAngle ) * flRadius, sinf( flAngle ) * flRadius, 0 ) );
+		float flAngle = DEG2RAD( nStart + i * 120 );
+		Vector vecRing = Vector( cosf( flAngle ), sinf( flAngle ), 0 ) * flR;
+		points.AddToTail( vecCenter + vecRing );
 	}
 
 	return true;
@@ -361,15 +346,15 @@ bool CalculateRandomPointsInSphereFractal3( float flRadius, float flRandom, CUtl
 
 bool CalculateRandomPointsInSphereFractal4( float flRadius, float flRandom, CUtlVector<Vector> &points )
 {
-	float flMin = 1.0f - flRandom;
-	flRadius = ( RandomFloat( 0, 1 ) * flRandom + flMin ) * flRadius;
+	float flR = flRadius * ( 1.0f - flRandom ) + RandomFloat( 0, 1 ) * ( flRadius * flRandom );
 
 	Vector vecCenter = vec3_origin;
 	int nStart = RandomInt( 0, 360 );
-	for ( int i = 0; i < 360; i += 90 )
+	for ( int i = 0; i < 4; i++ )
 	{
-		float flAngle = DEG2RAD( i + nStart );
-		points.AddToTail( vecCenter + Vector( cosf( flAngle ) * flRadius, sinf( flAngle ) * flRadius, 0 ) );
+		float flAngle = DEG2RAD( nStart + i * 90 );
+		Vector vecRing = Vector( cosf( flAngle ), sinf( flAngle ), 0 ) * flR;
+		points.AddToTail( vecCenter + vecRing );
 	}
 
 	return true;
@@ -389,11 +374,11 @@ CBMortar *CBMortar::Shoot( CBaseEntity *pOwner, Vector vecStart, Vector vecVeloc
 
 	CBMortar *pMortar = CREATE_ENTITY( CBMortar, "bmortar" );
 	pMortar->m_nType = params.m_nType;
-	pMortar->m_flExplodeDelay = params.m_flExplodeDelay;
 	pMortar->m_flMagnitude = params.m_flDamage;
 	pMortar->m_flDamage = params.m_flDamage;
 	pMortar->m_flRadius = params.m_flRadius;
 	pMortar->m_flBaseRadius = params.m_flRadius;
+	pMortar->m_flExplodeDelay = params.m_flExplodeDelay;
 	pMortar->m_flDmgTime = params.m_flDmgTime;
 	pMortar->Precache();
 	DispatchSpawn( pMortar );
@@ -579,8 +564,7 @@ void CBMortar::Animate()
 	case MORTAR_TYPE_ACID:
 		if ( !m_bTouched )
 		{
-			Vector vecDir = GetAbsVelocity();
-			VectorNormalize( vecDir );
+			Vector vecDir = GetAbsVelocity().Normalized();
 
 			QAngle angles;
 			VectorAngles( vecDir, angles );
@@ -655,28 +639,35 @@ void CBMortar::Precache()
 {
 	BaseClass::Precache();
 
-	if ( m_nType == MORTAR_TYPE_DELAYED )
+	switch ( m_nType )
 	{
+	case MORTAR_TYPE_DELAYED:
 		PrecacheParticleSystem( "mortar_explosion_all" );
 		PrecacheParticleSystem( "mortar_explosion_all_instant" );
 		PrecacheParticleSystem( "mortar_trail" );
 		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
-	}
-	else if ( m_nType == MORTAR_TYPE_ACID )
-	{
+		PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
+		break;
+
+	case MORTAR_TYPE_ACID:
 		PrecacheParticleSystem( "mortar_acid_all" );
 		PrecacheModel( "models/props_xen/gonarch_spit_acid.mdl" );
-	}
-	else
-	{
+		PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
+		break;
+
+	default:
 		PrecacheParticleSystem( "mortar_explosion_all_instant" );
 		PrecacheParticleSystem( "mortar_trail" );
 		PrecacheModel( "models/props_xen/gonarch_bomb.mdl" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
+		PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
+		break;
 	}
-
-	PrecacheScriptSound( "NPC_BigMomma.SpitTouch1" );
-	PrecacheScriptSound( "NPC_BigMomma.SpitHit1" );
-	PrecacheScriptSound( "NPC_BigMomma.SpitHit2" );
 }
 
 Class_T CBMortar::Classify()

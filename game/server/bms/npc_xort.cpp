@@ -201,11 +201,7 @@ float CNPC_Xort::SequenceDuration( CStudioHdr *pStudioHdr, int iSequence )
 	{
 	case ACT_RANGE_ATTACK1:
 		if ( sk_xort_charge_time.GetFloat() > 0.0f )
-		{
-			float flBase = BaseClass::SequenceDuration( pStudioHdr, iSequence );
-			float flCharge = sk_xort_charge_time.GetFloat();
-			return ( flBase * m_flAnimRateScale ) * flCharge;
-		}
+			return BaseClass::SequenceDuration( pStudioHdr, iSequence ) * ( sk_xort_charge_time.GetFloat() * m_flAnimRateScale );
 		break;
 	}
 
@@ -330,13 +326,15 @@ void CNPC_Xort::PainSound( const CTakeDamageInfo &info )
 
 Vector CNPC_Xort::BodyTarget( const Vector &posSrc, bool bNoisy )
 {
-	if ( m_BodyTargetBone == -1 )
-		return BaseClass::BodyTarget( posSrc, bNoisy );
+	if ( m_BodyTargetBone != -1 )
+	{
+		Vector vecPosition;
+		QAngle angAngles;
+		GetBonePosition( m_BodyTargetBone, vecPosition, angAngles );
+		return vecPosition;
+	}
 
-	Vector vecPosition;
-	QAngle angAngles;
-	GetBonePosition( m_BodyTargetBone, vecPosition, angAngles );
-	return vecPosition;
+	return BaseClass::BodyTarget( posSrc, bNoisy );
 }
 
 bool CNPC_Xort::ShouldPlayIdleSound( void )
@@ -353,17 +351,21 @@ bool CNPC_Xort::ShouldPlayIdleSound( void )
 
 float CNPC_Xort::MaxYawSpeed( void )
 {
+	float flSpeed;
 	if ( m_nXortState == XORT_STATE_POSSESSED )
 	{
 		switch ( GetActivity() )
 		{
 		case ACT_IDLE:
 		case ACT_WALK:
-			return 50;
+			flSpeed = 50;
+			break;
 		case ACT_RUN:
-			return 70;
+			flSpeed = 70;
+			break;
 		default:
-			return 90;
+			flSpeed = 90;
+			break;
 		}
 	}
 	else if ( m_nXortState == XORT_STATE_EVIL )
@@ -372,15 +374,34 @@ float CNPC_Xort::MaxYawSpeed( void )
 		{
 		case ACT_IDLE:
 		case ACT_WALK:
-			return 45;
+			flSpeed = 45;
+			break;
 		case ACT_RUN:
-			return 60;
+			flSpeed = 60;
+			break;
 		default:
-			return 90;
+			flSpeed = 90;
+			break;
+		}
+	}
+	else
+	{
+		switch ( GetActivity() )
+		{
+		case ACT_IDLE:
+		case ACT_WALK:
+			flSpeed = 45;
+			break;
+		case ACT_RUN:
+			flSpeed = 45;
+			break;
+		default:
+			flSpeed = 45;
+			break;
 		}
 	}
 
-	return 45;
+	return flSpeed;
 }
 
 void CNPC_Xort::Touch( CBaseEntity *pOther )
@@ -407,7 +428,13 @@ Disposition_t CNPC_Xort::IRelationType( CBaseEntity *pTarget )
 
 int CNPC_Xort::RangeAttack1Conditions( float flDot, float flDist )
 {
-	if ( ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED ) || gpGlobals->curtime < m_flNextZapTime || IsCurSchedule( SCHED_SCENE_GENERIC ) )
+	if ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED )
+		return COND_NONE;
+
+	if ( gpGlobals->curtime < m_flNextZapTime )
+		return COND_NONE;
+
+	if ( IsCurSchedule( SCHED_SCENE_GENERIC ) )
 		return COND_NONE;
 
 	if ( flDist <= 70 )
@@ -416,15 +443,15 @@ int CNPC_Xort::RangeAttack1Conditions( float flDot, float flDist )
 	if ( flDist > InnateRange1MaxRange() )
 		return COND_TOO_FAR_TO_ATTACK;
 
-	if ( flDot < 0.707106781187 )
-		return COND_NOT_FACING_ATTACK;
-
-	return COND_CAN_RANGE_ATTACK1;
+	return ( flDot < 0.707106781187 ) ? COND_NOT_FACING_ATTACK : COND_CAN_RANGE_ATTACK1;
 }
 
 int CNPC_Xort::MeleeAttack2Conditions( float flDot, float flDist )
 {
-	if ( ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED ) || gpGlobals->curtime < m_flNextDispelTime )
+	if ( m_bDisableSpells && m_nXortState != XORT_STATE_POSSESSED )
+		return COND_NONE;
+
+	if ( gpGlobals->curtime < m_flNextDispelTime )
 		return COND_NONE;
 
 	if ( flDist > sk_xort_dispel_range.GetFloat() )
@@ -436,41 +463,25 @@ int CNPC_Xort::MeleeAttack2Conditions( float flDot, float flDist )
 bool CNPC_Xort::CBreakGlassFilter::ShouldHitEntity( IHandleEntity *pHandleEntity, int contentsMask )
 {
 	CBaseEntity *pEntity = gEntList.GetBaseEntity( pHandleEntity->GetRefEHandle() );
-	if ( !pEntity )
+	if ( !pEntity || pEntity == m_hOwner.Get() || ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY ) )
 		return false;
 
-	if ( pEntity == m_hOwner.Get() )
-		return false;
-
-	if ( m_bDamageGlass && pEntity->Classify() == CLASS_ALIEN_MILITARY )
-		return false;
-
-	if ( pEntity->m_takedamage != DAMAGE_YES )
+	if ( pEntity->m_takedamage != DAMAGE_YES || pEntity->IsPlayer() )
 		return true;
 
-	if ( pEntity->IsPlayer() )
+	if ( ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE ) && !FClassnameIs( pEntity, "func_breakable_surf" ) )
 		return true;
-
-	if ( !pEntity->IsNPC() || pEntity->Classify() != CLASS_BULLSEYE )
-	{
-		if ( !FClassnameIs( pEntity, "func_breakable_surf" ) )
-			return true;
-	}
 
 	if ( m_bDamageGlass )
 	{
-		CTraceFilterSimple traceFilter( m_hOwner, COLLISION_GROUP_NONE );
 		trace_t tr;
-		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, &traceFilter, &tr );
+		UTIL_TraceLine( m_pRay->m_Start, m_pRay->m_Start + m_pRay->m_Delta, MASK_SHOT, m_hOwner, COLLISION_GROUP_NONE, &tr );
 
-		if ( tr.fraction >= 1.0f && !tr.allsolid && !tr.startsolid )
-			return false;
-
-		if ( tr.m_pEnt != pEntity )
-			return false;
-
-		CTakeDamageInfo info( m_hOwner, m_hOwner, sk_xort_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
-		RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
+		if ( tr.DidHit() && tr.m_pEnt == pEntity )
+		{
+			CTakeDamageInfo info( m_hOwner, m_hOwner, sk_xort_dmg_zap.GetInt(), DMG_SHOCK | DMG_BULLET );
+			RadiusDamage( info, tr.endpos, info.GetDamage() * 2.5f, CLASS_SNARK, m_hOwner );
+		}
 	}
 
 	return false;
@@ -495,11 +506,11 @@ void CNPC_Xort::NPCThink( void )
 {
 	if ( m_bHealingEnabled )
 	{
-		m_flHealthRegenAccum += sk_xort_health_regen_rate.GetFloat() * gpGlobals->frametime;
-		int nRegen = (int)m_flHealthRegenAccum;
-		m_flHealthRegenAccum -= nRegen;
-		int nNewHealth = nRegen + m_iHealth;
-		m_iHealth = MIN( nNewHealth, GetMaxHealth() );
+		float flRegen = sk_xort_health_regen_rate.GetFloat() * gpGlobals->frametime + m_flHealthRegenAccum;
+		int nRegen = (int)flRegen;
+		m_flHealthRegenAccum = flRegen - nRegen;
+		nRegen += m_iHealth;
+		m_iHealth = MIN( nRegen, GetMaxHealth() );
 	}
 
 	BaseClass::NPCThink();
@@ -620,20 +631,28 @@ void CNPC_Xort::ChangeXortState( XORT_STATE_TYPE eState, bool bForce )
 
 	switch ( m_nXortState )
 	{
+#ifdef _MSC_VER
+	case XORT_STATE_NEUTRAL:
+		if ( eState == XORT_STATE_NEUTRAL )
+			eState = XORT_STATE_NEUTRAL;
+		break;
+#endif
+
 	case XORT_STATE_EVIL:
-		if ( !bForce && eState == XORT_STATE_NEUTRAL )
+		if ( eState == XORT_STATE_NEUTRAL && !bForce )
 		{
 			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() || HasMemory( bits_MEMORY_PROVOKED ) )
 				eState = XORT_STATE_EVIL;
-			else
-				eState = (XORT_STATE_TYPE)m_arrHateRelationOverrides[CLASS_PLAYER];
+			else if ( m_arrHateRelationOverrides[CLASS_PLAYER] )
+				eState = XORT_STATE_EVIL;
 		}
 		break;
 
 	case XORT_STATE_POSSESSED:
-		if ( !bForce && eState == XORT_STATE_NEUTRAL )
+		if ( eState == XORT_STATE_NEUTRAL && !bForce )
 		{
-			eState = (XORT_STATE_TYPE)( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() );
+			if ( gpGlobals->curtime - m_flUnknown1340 < sk_xort_controlled_to_passive_dmg_time_threshold_from_player.GetFloat() )
+				eState = XORT_STATE_EVIL;
 		}
 
 		SetSchedule( SCHED_XORT_POSSESS_EXIT );
@@ -749,16 +768,14 @@ int CNPC_Xort::TestAndSelectSideStepRandomly( void )
 	GetVectors( NULL, &vecRight, NULL );
 	Vector vecStart = GetAbsOrigin();
 
-	if ( !TestSideStepDodge( vecStart, vecStart + vecRight * staticMyWidth * nDir ) )
-	{
-		if ( !TestSideStepDodge( vecStart, vecStart - vecRight * staticMyWidth * nDir ) )
-			return SCHED_NONE;
-	}
+	Vector vecEnd = vecStart + vecRight * nDir * staticMyWidth;
+	if ( TestSideStepDodge( vecStart, vecEnd ) )
+		return ( nDir > 0 ) ? SCHED_XORT_SIDESTEP_RIGHT : SCHED_XORT_SIDESTEP_LEFT;
+	vecEnd = vecStart - vecRight * nDir * staticMyWidth;
+	if ( TestSideStepDodge( vecStart, vecEnd ) )
+		return ( nDir > 0 ) ? SCHED_XORT_SIDESTEP_RIGHT : SCHED_XORT_SIDESTEP_LEFT;
 
-	if ( nDir == 1 )
-		return SCHED_XORT_SIDESTEP_RIGHT;
-
-	return SCHED_XORT_SIDESTEP_LEFT;
+	return SCHED_NONE;
 }
 
 int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
@@ -782,11 +799,16 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 		if ( ChooseEnemy() )
 			ClearCondition( COND_ENEMY_DEAD );
 
+#ifdef _MSC_VER
+		int nExtra = ( m_nFearLevel - 1 > 0 ) ? m_nFearLevel - 1 : 0;
+		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 50 + nExtra * 10 )
+#else
 		int nChance = 50;
 		if ( m_nFearLevel > 1 )
 			nChance += ( m_nFearLevel - 1 ) * 10;
 
 		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < nChance )
+#endif
 			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
 		SetState( NPC_STATE_ALERT );
@@ -811,7 +833,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 			if ( FInAimCone( GetEnemy()->EyePosition() ) && m_nFearLevel < 2 )
 				return SCHED_COMBAT_STAND;
 
-			if ( m_nFearLevel >= 2 )
+			if ( m_nFearLevel > 1 )
 				return SCHED_XORT_WET_MY_PANTS;
 
 			return SCHED_FEAR_FACE;
@@ -826,15 +848,43 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 			return nSideStep;
 	}
 
+#ifdef _MSC_VER
+	int nExtra2 = ( m_nFearLevel - 1 > 0 ) ? m_nFearLevel - 1 : 0;
+	if ( m_bHasFearNodes && m_bAfraidOfControllers && RandomInt( 0, 100 ) < 50 + nExtra2 * 10 )
+#else
 	int nChance = 50;
 	if ( m_nFearLevel > 1 )
 		nChance += ( m_nFearLevel - 1 ) * 10;
 
 	if ( m_bHasFearNodes && m_bAfraidOfControllers && RandomInt( 0, 100 ) < nChance )
+#endif
 		return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
 
 	if ( m_nFearLevel > 1 )
 	{
+#ifdef _MSC_VER
+		if ( !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		{
+			if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+			{
+				if ( m_bHasFearNodes )
+					m_failSchedule = SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
+				else
+					m_failSchedule = SCHED_RUN_FROM_ENEMY;
+				return SCHED_XORT_RUN_TO_HEAL_NODE;
+			}
+
+			if ( m_bHasFearNodes && ( RandomInt( 0, 100 ) < 50 || m_nFearLevel > 1 ) )
+			{
+				m_failSchedule = SCHED_XORT_WET_MY_PANTS;
+				return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
+			}
+
+			return SCHED_RUN_FROM_ENEMY;
+		}
+
+		return SCHED_MELEE_ATTACK1;
+#else
 		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 			return SCHED_MELEE_ATTACK1;
 
@@ -854,6 +904,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 		}
 
 		return SCHED_RUN_FROM_ENEMY;
+#endif
 	}
 
 	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && RandomInt( 0, 100 ) < 40 )
@@ -870,10 +921,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Afraid( void )
 		if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
 			return SCHED_COMBAT_FACE;
 
-		if ( m_nFearLevel < 2 )
-			return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-		if ( !IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
+		if ( m_nFearLevel > 1 && !IsCurSchedule( SCHED_TAKE_COVER_FROM_ENEMY ) )
 			return SCHED_TAKE_COVER_FROM_ENEMY;
 
 		return SCHED_ESTABLISH_LINE_OF_FIRE;
@@ -931,7 +979,9 @@ bool CNPC_Xort::TestSideStepDodge( Vector vecStart, Vector vecEnd )
 {
 	AIMoveTrace_t moveTrace;
 	GetMoveProbe()->MoveLimit( NAV_GROUND, vecStart, vecEnd, MASK_NPCSOLID_BRUSHONLY, GetEnemy(), &moveTrace );
-	return !IsMoveBlocked( moveTrace );
+	if ( IsMoveBlocked( moveTrace ) )
+		return false;
+	return true;
 }
 
 int CNPC_Xort::SelectCombatScheduleEvil( void )
@@ -953,10 +1003,10 @@ int CNPC_Xort::SelectCombatScheduleEvil( void )
 		}
 
 		SetState( NPC_STATE_ALERT );
-		if ( !HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) )
-			return SelectSchedule();
+		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) )
+			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
-		return SCHED_XORT_RUN_TO_HEAL_NODE;
+		return SelectSchedule();
 	}
 
 	if ( IRelationType( GetEnemy() ) == D_FR && RandomInt( 0, 100 ) < 50 )
@@ -994,65 +1044,65 @@ int CNPC_Xort::SelectCombatScheduleEvil( void )
 	if ( m_bHasFearNodes && m_bAfraidOfControllers && RandomInt( 0, 100 ) < 50 )
 		return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
 
-	if ( HasCondition( COND_SEE_ENEMY ) )
+	if ( !HasCondition( COND_SEE_ENEMY ) )
 	{
-		int nSlots = sk_xort_zap_attack_slots.GetInt();
-		bool bOccupied = OccupyStrategySlotRange( SQUAD_SLOT_XORT_ZAP_ATTACK_1, MIN( SQUAD_SLOT_XORT_ZAP_ATTACK_1 + nSlots - 1, SQUAD_SLOT_XORT_ZAP_ATTACK_10 ) );
-		if ( !bOccupied && RandomInt( 0, 100 ) < 50 )
-			return SCHED_CHASE_ENEMY;
-
-		if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
-			return SCHED_MELEE_ATTACK2;
-
-		if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-			return SCHED_MELEE_ATTACK1;
-
-		if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
-			return SCHED_ESTABLISH_LINE_OF_FIRE;
-
-		if ( GetShotRegulator()->IsInRestInterval() )
-		{
-			if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
-				return SCHED_COMBAT_FACE;
-		}
-
-		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
-		{
-			int nSlots = sk_xort_zap_attack_slots.GetInt();
-			if ( nSlots <= 0 || bOccupied )
-				return SCHED_RANGE_ATTACK1;
-		}
-
-		if ( HasCondition( COND_NOT_FACING_ATTACK ) )
+		if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
 			return SCHED_COMBAT_FACE;
 
-		if ( !HasCondition( COND_CAN_RANGE_ATTACK1 ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-		{
-			if ( HasCondition( COND_TOO_FAR_TO_ATTACK ) )
-				return SCHED_CHASE_ENEMY;
+		if ( HasCondition( COND_ENEMY_OCCLUDED ) && HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 30 )
+			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
-			if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 20 )
-				return SCHED_XORT_RUN_TO_HEAL_NODE;
+		if ( m_bHasFearNodes && m_bAfraidOfControllers && RandomInt( 0, 100 ) < 30 )
+			return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
 
-			return SCHED_CHASE_ENEMY;
-		}
-
-		if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < 60 )
-			return SCHED_CHASE_ENEMY;
-
-		return SCHED_TAKE_COVER_FROM_ENEMY;
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
 	}
 
-	if ( !HasCondition( COND_ENEMY_OCCLUDED ) )
+	int nSlots = sk_xort_zap_attack_slots.GetInt();
+	bool bOccupied = OccupyStrategySlotRange( SQUAD_SLOT_XORT_ZAP_ATTACK_1, MIN( SQUAD_SLOT_XORT_ZAP_ATTACK_1 + nSlots - 1, SQUAD_SLOT_XORT_ZAP_ATTACK_10 ) );
+	if ( !bOccupied && RandomInt( 0, 100 ) < 50 )
+		return SCHED_CHASE_ENEMY;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) )
+		return SCHED_MELEE_ATTACK2;
+
+	if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+		return SCHED_MELEE_ATTACK1;
+
+	if ( HasCondition( COND_WEAPON_PLAYER_IN_SPREAD ) || HasCondition( COND_WEAPON_BLOCKED_BY_FRIEND ) || HasCondition( COND_WEAPON_SIGHT_OCCLUDED ) )
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
+
+	if ( GetShotRegulator()->IsInRestInterval() )
+	{
+		if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			return SCHED_COMBAT_FACE;
+	}
+
+	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+	{
+		int nSlots = sk_xort_zap_attack_slots.GetInt();
+		if ( nSlots < 1 || bOccupied )
+			return SCHED_RANGE_ATTACK1;
+	}
+
+	if ( HasCondition( COND_NOT_FACING_ATTACK ) )
 		return SCHED_COMBAT_FACE;
 
-	if ( HasCondition( COND_ENEMY_OCCLUDED ) && HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 30 )
-		return SCHED_XORT_RUN_TO_HEAL_NODE;
+	if ( !HasCondition( COND_CAN_RANGE_ATTACK1 ) && !HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+	{
+		if ( HasCondition( COND_TOO_FAR_TO_ATTACK ) )
+			return SCHED_CHASE_ENEMY;
 
-	if ( m_bHasFearNodes && m_bAfraidOfControllers && RandomInt( 0, 100 ) < 30 )
-		return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
+		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 20 )
+			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
-	return SCHED_ESTABLISH_LINE_OF_FIRE;
+		return SCHED_CHASE_ENEMY;
+	}
+
+	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < 60 )
+		return SCHED_CHASE_ENEMY;
+
+	return SCHED_TAKE_COVER_FROM_ENEMY;
 }
 
 int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
@@ -1140,7 +1190,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
 		int nSlots = sk_xort_zap_attack_slots.GetInt();
-		if ( nSlots <= 0 || bOccupied )
+		if ( nSlots < 1 || bOccupied )
 			return SCHED_RANGE_ATTACK1;
 	}
 
@@ -1158,7 +1208,7 @@ int CNPC_Xort::SelectCombatScheduleEvil_Brave( void )
 		return SCHED_CHASE_ENEMY;
 	}
 
-	float flBraveness = clamp( -(float)m_nFearLevel, 0.0f, 4.0f );
+	float flBraveness = clamp( (float)m_nFearLevel * -1.0f, 0.0f, 4.0f );
 	int nChance = (int)( flBraveness * 10.0f + 60.0f );
 	if ( !IsCurSchedule( SCHED_CHASE_ENEMY ) && RandomInt( 0, 100 ) < nChance )
 		return SCHED_CHASE_ENEMY;
@@ -1207,12 +1257,20 @@ int CNPC_Xort::SelectCombatScheduleEvilPossessed( void )
 			return nSideStep;
 	}
 
+#ifdef _MSC_VER
+	if ( gpGlobals->curtime > m_fPossesBreakAttempTime )
+	{
+		float flCooldown = ( m_fPossesBreakCooldownOVerride > 0.001f ) ? m_fPossesBreakCooldownOVerride : sk_xort_possession_break_attempt_cooldown.GetFloat();
+
+		m_fPossesBreakAttempTime = gpGlobals->curtime + flCooldown + RandomFloat( 0, 1 );
+#else
 	float flCurTime = gpGlobals->curtime;
 	if ( flCurTime > m_fPossesBreakAttempTime )
 	{
 		float flCooldown = ( m_fPossesBreakCooldownOVerride > 0.001f ) ? m_fPossesBreakCooldownOVerride : sk_xort_possession_break_attempt_cooldown.GetFloat();
 
 		m_fPossesBreakAttempTime = flCurTime + flCooldown + RandomFloat( 0, 1 );
+#endif
 
 		if ( RandomInt( 0, 100 ) < sk_xort_possession_break_attempt_chance.GetFloat() )
 			return SCHED_XORT_POSSESS_TRYING_TO_EXIT;
@@ -1243,7 +1301,7 @@ int CNPC_Xort::SelectCombatScheduleEvilPossessed( void )
 
 	if ( HasCondition( COND_CAN_RANGE_ATTACK1 ) )
 	{
-		if ( sk_xort_zap_attack_slots.GetInt() <= 0 || bOccupied )
+		if ( sk_xort_zap_attack_slots.GetInt() < 1 || bOccupied )
 			return SCHED_RANGE_ATTACK1;
 	}
 
@@ -1307,14 +1365,15 @@ void CNPC_Xort::ZapBeam( void )
 		Vector vecShootDir = GetShootEnemyDir( vecSrc, GetEnemy()->IsPlayer() );
 		Vector2D vecShootDir2D = vecShootDir.AsVector2D();
 		Vector2DNormalize( vecShootDir2D );
-		if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) >= sk_xort_zap_cone.GetFloat() &&
+		if ( DotProduct2D( BodyDirection2D().AsVector2D(), vecShootDir2D ) >= sk_xort_zap_cone.GetFloat() &&
 			 DotProduct2D( vecShootDir2D, vecAim.AsVector2D() ) >= sk_xort_zap_cone.GetFloat() )
 		{
 			vecAim = vecShootDir;
 		}
 	}
 
-	Vector vecEnd = vecSrc + vecAim * InnateRange1MaxRange();
+	Vector vecEnd;
+	VectorMA( vecSrc, InnateRange1MaxRange(), vecAim, vecEnd );
 
 	Ray_t ray;
 	ray.Init( vecSrc, vecEnd );
@@ -1348,8 +1407,7 @@ void CNPC_Xort::ZapBeam( void )
 				color32 green = { 0, 128, 0, 64 };
 				UTIL_ScreenFade( pEntity, green, 0.35f, 0.1f, FFADE_IN );
 
-				float flPunch = RandomInt( 5, 10 );
-				pEntity->ViewPunch( QAngle( vecAim.y * flPunch, vecAim.z * flPunch, vecAim.x * flPunch ) );
+				pEntity->ViewPunch( QAngle( vecAim.y, vecAim.z, vecAim.x ) * RandomInt( 5, 10 ) );
 			}
 			else if ( !pEntity->IsWorld() )
 			{
@@ -1487,11 +1545,15 @@ void CNPC_Xort::DispelAttack( void )
 						VectorAngles( -vecDir, angPunch );
 
 						float flPunch = sk_xort_dispel_punch_angle.GetFloat() * flFalloff;
+#ifdef _MSC_VER
+						pBCC->ViewPunch( QAngle( -flPunch, 0, clamp( TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() ).y, -flPunch, flPunch ) ) );
+#else
 						QAngle angLocal = TransformAnglesToLocalSpace( angPunch, pEntity->EntityToWorldTransform() );
 						angLocal.z = clamp( angLocal.y, -flPunch, flPunch );
 						angLocal.x = -flPunch;
 						angLocal.y = 0;
 						pBCC->ViewPunch( angLocal );
+#endif
 					}
 				}
 
@@ -1538,20 +1600,19 @@ CAI_Hint *CNPC_Xort::FindHealNode( float flRadius )
 	hintCriteria.SetFlag( 0 );
 	hintCriteria.AddIncludePosition( GetAbsOrigin(), flRadius );
 
-	if ( m_szHealNodeGrpName != NULL_STRING && strlen( STRING( m_szHealNodeGrpName ) ) > 1 )
+	if ( strlen( STRING( m_szHealNodeGrpName ) ) > 1 )
 	{
 		hintCriteria.SetGroup( m_szHealNodeGrpName );
 	}
 
+	CUtlVector< CAI_Hint * > hintList;
+	float flNearestDistSqr = FLT_MAX;
+	float flBestDistSqr = FLT_MAX;
+	CAI_Hint *pNearestHint = NULL;
 	CAI_Hint *pBestHint = NULL;
 
-	CUtlVector< CAI_Hint * > hintList;
 	if ( CAI_HintManager::FindAllHints( this, GetAbsOrigin(), hintCriteria, &hintList ) > 0 )
 	{
-		CAI_Hint *pNearestHint = NULL;
-		float flBestDistSqr = FLT_MAX;
-		float flNearestDistSqr = FLT_MAX;
-
 		for ( CAI_Hint *pHint : hintList )
 		{
 			if ( IsUnreachable( pHint ) )
@@ -1560,28 +1621,97 @@ CAI_Hint *CNPC_Xort::FindHealNode( float flRadius )
 			float flDistSqr = ( pHint->GetAbsOrigin() - GetAbsOrigin() ).LengthSqr();
 			if ( flDistSqr < flNearestDistSqr )
 			{
-				pNearestHint = pHint;
 				flNearestDistSqr = flDistSqr;
+				pNearestHint = pHint;
 			}
 
 			if ( !pHint->IsLocked() && flDistSqr < flBestDistSqr )
 			{
-				pBestHint = pHint;
 				flBestDistSqr = flDistSqr;
+				pBestHint = pHint;
 			}
 		}
-
-		if ( !pBestHint )
-			pBestHint = pNearestHint;
 	}
 
-	return pBestHint;
+	if ( pBestHint )
+		return pBestHint;
+	if ( pNearestHint )
+		return pNearestHint;
+
+	return NULL;
 }
 
 void CNPC_Xort::StartTask( const Task_t *pTask )
 {
 	switch ( pTask->iTask )
 	{
+	case TASK_XORT_DODGE_LEFT:
+		SetIdealActivity( (Activity)ACT_VORT_DODGE_LEFT );
+		ResetActivity();
+		break;
+
+	case TASK_XORT_DODGE_RIGHT:
+		SetIdealActivity( (Activity)ACT_VORT_DODGE_RIGHT );
+		ResetActivity();
+		break;
+
+	case TASK_XORT_CHECK_POSSESS_BREAK:
+		{
+			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
+			{
+				if ( m_hXontrollerOwner.Get() )
+				{
+					static_cast<CNPC_Xontroller *>( m_hXontrollerOwner.Get() )->ReleasePawn( this );
+					ChangeXortState( XORT_STATE_NEUTRAL, false );
+				}
+			}
+
+			TaskComplete();
+		}
+		break;
+
+	case TASK_XORT_FIND_FEAR_NODE:
+		{
+			m_pXortHint = FindFearNode( sk_xort_fear_node_search_rad.GetFloat() );
+			if ( m_pXortHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pXortHint->GetAbsOrigin(), ACT_RUN );
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					return;
+				}
+				TaskComplete();
+				return;
+			}
+			else
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+		}
+
+	case TASK_XORT_FIND_HEAL_NODE:
+		{
+			m_pXortHint = FindHealNode( sk_xort_fear_node_search_rad.GetFloat() );
+			if ( m_pXortHint )
+			{
+				AI_NavGoal_t goal( GOALTYPE_LOCATION, m_pXortHint->GetAbsOrigin(), ACT_RUN );
+				if ( !GetNavigator()->SetGoal( goal ) )
+				{
+					TaskFail( FAIL_NO_ROUTE );
+					return;
+				}
+				TaskComplete();
+				return;
+			}
+			else
+			{
+				TaskFail( FAIL_NO_HINT_NODE );
+				return;
+			}
+		}
+
 	case TASK_ANNOUNCE_ATTACK:
 		{
 			Vector vecForward, vecRight, vecUp;
@@ -1594,78 +1724,12 @@ void CNPC_Xort::StartTask( const Task_t *pTask )
 				m_vShotDirection = GetActualShootTrajectory( vecSrc );
 
 			Vector2D vecShootDir2D = m_vShotDirection.AsVector2D();
-			Vector2DNormalize( vecShootDir2D );
+			vecShootDir2D.NormalizeInPlace();
 			if ( DotProduct2D( vecShootDir2D, BodyDirection2D().AsVector2D() ) < sk_xort_zap_cone.GetFloat() )
 				m_vShotDirection = vecForward;
 
 			TaskComplete();
 		}
-		break;
-
-	case TASK_XORT_FIND_FEAR_NODE:
-		{
-			m_pXortHint = FindFearNode( sk_xort_fear_node_search_rad.GetFloat() );
-			if ( !m_pXortHint )
-			{
-				TaskFail( FAIL_NO_HINT_NODE );
-				return;
-			}
-
-			AI_NavGoal_t goal( m_pXortHint->GetAbsOrigin(), ACT_RUN );
-			if ( !GetNavigator()->SetGoal( goal ) )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_XORT_FIND_HEAL_NODE:
-		{
-			m_pXortHint = FindHealNode( sk_xort_fear_node_search_rad.GetFloat() );
-			if ( !m_pXortHint )
-			{
-				TaskFail( FAIL_NO_HINT_NODE );
-				return;
-			}
-
-			AI_NavGoal_t goal( m_pXortHint->GetAbsOrigin(), ACT_RUN );
-			if ( !GetNavigator()->SetGoal( goal ) )
-			{
-				TaskFail( FAIL_NO_ROUTE );
-				return;
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_XORT_CHECK_POSSESS_BREAK:
-		{
-			if ( RandomInt( 0, 100 ) < sk_xort_possession_break_exit_chance.GetFloat() )
-			{
-				CNPC_Xontroller *pXontroller = static_cast<CNPC_Xontroller *>( m_hXontrollerOwner.Get() );
-				if ( pXontroller )
-				{
-					pXontroller->ReleasePawn( this );
-					ChangeXortState( XORT_STATE_NEUTRAL, false );
-				}
-			}
-
-			TaskComplete();
-		}
-		break;
-
-	case TASK_XORT_DODGE_LEFT:
-		SetIdealActivity( (Activity)ACT_VORT_DODGE_LEFT );
-		ResetActivity();
-		break;
-
-	case TASK_XORT_DODGE_RIGHT:
-		SetIdealActivity( (Activity)ACT_VORT_DODGE_RIGHT );
-		ResetActivity();
 		break;
 
 	default:
@@ -1790,8 +1854,10 @@ void CNPC_Xort::AlertSound( void )
 
 		if ( m_nXortState == XORT_STATE_EVIL && !m_bAlertCallDone )
 		{
-			bool bEveryone = m_nAlertCallEveryone > 0;
-			IamInDangerCall( GetEnemy(), true, bEveryone, m_fAlertCallRadius );
+			bool bCallAll = m_nAlertCallEveryone > 0;
+			float flRadius = m_fAlertCallRadius;
+			CBaseEntity *pEnemy = GetEnemy();
+			IamInDangerCall( pEnemy, true, bCallAll, flRadius );
 			m_bAlertCallDone = true;
 		}
 	}
@@ -2271,34 +2337,37 @@ int CNPC_Xort::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 		m_nFearPoints += sk_xort_fp_damage_from_player.GetInt();
 
 	CTakeDamageInfo newInfo = info;
-	if ( newInfo.GetDamageType() & DMG_BULLET )
+	if ( info.GetDamageType() & DMG_BULLET )
 	{
 		float flScale;
-		if ( newInfo.GetAmmoType() == GetAmmoDef()->Index( "357" ) )
-			flScale = sk_xort_357_dmg_scale.GetFloat();
-		else if ( newInfo.GetDamageType() & DMG_BUCKSHOT )
-			flScale = sk_xort_buckshot_dmg_scale.GetFloat();
+		if ( info.GetAmmoType() != GetAmmoDef()->Index( "357" ) )
+		{
+			if ( info.GetDamageType() & DMG_BUCKSHOT )
+				flScale = sk_xort_buckshot_dmg_scale.GetFloat();
+			else
+				flScale = sk_xort_bullet_dmg_scale.GetFloat();
+		}
 		else
-			flScale = sk_xort_bullet_dmg_scale.GetFloat();
+		{
+			flScale = sk_xort_357_dmg_scale.GetFloat();
+		}
 
 		newInfo.ScaleDamage( flScale );
 	}
 
 	int nRet = BaseClass::OnTakeDamage_Alive( newInfo );
 
-	if ( gpGlobals->curtime > m_flNextDamageCallTime )
+	if ( gpGlobals->curtime > m_flNextDamageCallTime &&
+		 ( m_nXortState == XORT_STATE_EVIL ||
+		   ( !sk_xort_dumb_mode_enabled.GetBool() && (float)( GetHealth() / GetMaxHealth() ) < sk_xort_dmg_call_hp_threshold_for_neutrals.GetFloat() && m_nXortState == XORT_STATE_NEUTRAL ) ) )
 	{
-		if ( m_nXortState == XORT_STATE_EVIL ||
-			 ( !sk_xort_dumb_mode_enabled.GetBool() && (float)( m_iHealth / GetMaxHealth() ) < sk_xort_dmg_call_hp_threshold_for_neutrals.GetFloat() && m_nXortState == XORT_STATE_NEUTRAL ) )
-		{
-			m_flNextDamageCallTime = gpGlobals->curtime + sk_xort_dmg_call_cooldown.GetFloat();
-			IamInDangerCall( newInfo.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
-			return nRet;
-		}
+		m_flNextDamageCallTime = gpGlobals->curtime + sk_xort_dmg_call_cooldown.GetFloat();
+		IamInDangerCall( newInfo.GetAttacker(), true, m_nDamageCall_IgnoreRadius > 0, m_fDamageCallRadius );
 	}
-
-	if ( HasCondition( COND_HEAVY_DAMAGE ) )
-		m_flNextDamageCallTime -= fabs( sk_xort_dmg_call_cooldown.GetFloat() * 0.5f );
+	else if ( HasCondition( COND_HEAVY_DAMAGE ) )
+	{
+		m_flNextDamageCallTime -= fabsf( sk_xort_dmg_call_cooldown.GetFloat() * 0.5f );
+	}
 
 	return nRet;
 }
@@ -2427,24 +2496,22 @@ int CNPC_Xort::TranslateSchedule( int scheduleType )
 {
 	switch ( scheduleType )
 	{
-	case SCHED_ALERT_STAND:
-	case SCHED_TAKE_COVER_FROM_ENEMY:
-		return SCHED_XORT_TAKE_COVER;
+	case SCHED_FAIL:
+		if ( m_nXortState != XORT_STATE_NEUTRAL && HasCondition( COND_CAN_MELEE_ATTACK1 ) )
+			return SCHED_MELEE_ATTACK1;
 
-	case SCHED_COWER:
-		return SCHED_TAKE_COVER_FROM_ENEMY;
+		if ( m_nXortState == XORT_STATE_POSSESSED && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
+			return SCHED_XORT_RANGE_ATTACK;
+		break;
 
-	case SCHED_MELEE_ATTACK2:
-		return SCHED_XORT_DISPEL_ATTACK_NOFACING;
+	case SCHED_CHASE_ENEMY_FAILED:
+		return SCHED_ESTABLISH_LINE_OF_FIRE;
 
 	case SCHED_RANGE_ATTACK1:
 		if ( m_nXortState == XORT_STATE_POSSESSED && HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 			return SCHED_MELEE_ATTACK1;
 
 		return SCHED_XORT_RANGE_ATTACK;
-
-	case SCHED_STANDOFF:
-		return TranslateSchedule( SCHED_CHASE_ENEMY );
 
 	case SCHED_CHASE_ENEMY:
 		if ( m_nXortState != XORT_STATE_POSSESSED && m_pSquad && GetEnemy() && FVisible( GetEnemy(), MASK_BLOCKLOS ) )
@@ -2458,19 +2525,18 @@ int CNPC_Xort::TranslateSchedule( int scheduleType )
 		}
 		return SCHED_XORT_CHASE_ENEMY;
 
-	case SCHED_CHASE_ENEMY_FAILED:
-		return SCHED_ESTABLISH_LINE_OF_FIRE;
+	case SCHED_COWER:
+		return SCHED_TAKE_COVER_FROM_ENEMY;
 
-	case SCHED_FAIL:
-		if ( m_nXortState != XORT_STATE_NEUTRAL )
-		{
-			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
-				return SCHED_MELEE_ATTACK1;
+	case SCHED_STANDOFF:
+		return TranslateSchedule( SCHED_CHASE_ENEMY );
 
-			if ( m_nXortState == XORT_STATE_POSSESSED && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
-				return SCHED_XORT_RANGE_ATTACK;
-		}
-		break;
+	case SCHED_ALERT_STAND:
+	case SCHED_TAKE_COVER_FROM_ENEMY:
+		return SCHED_XORT_TAKE_COVER;
+
+	case SCHED_MELEE_ATTACK2:
+		return SCHED_XORT_DISPEL_ATTACK_NOFACING;
 	}
 
 	return BaseClass::TranslateSchedule( scheduleType );
@@ -2480,7 +2546,7 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
 {
 	if ( m_nXortState == XORT_STATE_POSSESSED )
 	{
-		if ( m_NPCState == NPC_STATE_ALERT || m_NPCState == NPC_STATE_COMBAT )
+		if ( m_NPCState == NPC_STATE_COMBAT || m_NPCState == NPC_STATE_ALERT )
 		{
 			switch ( eNewActivity )
 			{
@@ -2492,7 +2558,7 @@ Activity CNPC_Xort::NPC_TranslateActivity( Activity eNewActivity )
 				break;
 			}
 		}
-		else if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
+		if ( m_NPCState == NPC_STATE_IDLE && !IsMoving() )
 		{
 			return ACT_IDLE_ANGRY;
 		}
@@ -2521,7 +2587,7 @@ void CNPC_Xort::GatherConditions( void )
 			SetCondition( COND_XORT_CAN_SEARCH_FOR_HEAL );
 	}
 
-	if ( m_nXortState == XORT_STATE_POSSESSED || m_nFearLevel < -1 )
+	if ( m_nXortState == XORT_STATE_POSSESSED || m_nFearLevel <= -2 )
 	{
 		ClearCondition( COND_XORT_SEARCH_FEAR_NODE );
 		SetCondition( COND_XORT_INTERRUPT_FEAR );
@@ -2546,15 +2612,15 @@ void CNPC_Xort::GatherConditions( void )
 			CBaseEntity *pEntity;
 			for ( CEntitySphereQuery sphere( GetAbsOrigin(), sk_xort_dispel_range.GetFloat(), FL_CLIENT | FL_FAKECLIENT | FL_NPC, PARTITION_ENGINE_SOLID_EDICTS ); ( pEntity = sphere.GetCurrentEntity() ) != NULL; sphere.NextEntity() )
 			{
-				Disposition_t disposition = FindEntityRelationship( pEntity )->disposition;
-				if ( disposition == D_HT || disposition == D_FR )
+				Relationship_t *pRel = FindEntityRelationship( pEntity );
+				if ( pEntity && ( pRel->disposition == D_HT || pRel->disposition == D_FR ) )
 					nEnemies++;
 			}
 
 			if ( ( m_nXortState == XORT_STATE_POSSESSED && nEnemies >= sk_xort_dispel_possed_forced_num_enemy_threshold.GetInt() ) ||
 				 ( m_nXortState == XORT_STATE_EVIL && nEnemies >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() ) )
 			{
-				int nHalf = nEnemies >> 1;
+				int nHalf = nEnemies / 2;
 				if ( !( IsCurSchedule( SCHED_MELEE_ATTACK2 ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK ) || IsCurSchedule( SCHED_XORT_DISPEL_ATTACK_NOFACING ) ) ||
 					 nHalf >= sk_xort_dispel_evil_forced_num_enemy_threshold.GetInt() )
 				{
@@ -2622,7 +2688,7 @@ int CNPC_Xort::SelectCombatScheduleNeutral( void )
 		if ( HasCondition( COND_XORT_CAN_SEARCH_FOR_HEAL ) && RandomInt( 0, 100 ) < 50 )
 			return SCHED_XORT_RUN_TO_HEAL_NODE;
 
-		if ( ( HasCondition( COND_HEAVY_DAMAGE ) && m_nFearLevel > 1 ) || ( HasCondition( COND_LIGHT_DAMAGE ) && m_nFearLevel > 1 ) )
+		if ( ( HasCondition( COND_HEAVY_DAMAGE ) && m_nFearLevel > 1 ) || ( HasCondition( COND_LIGHT_DAMAGE ) && m_nFearLevel >= 2 ) )
 		if ( !HasCondition( COND_CAN_MELEE_ATTACK1 ) && RandomInt( 0, 100 ) < 50 )
 		{
 			m_failSchedule = SCHED_RUN_FROM_ENEMY;
@@ -2653,7 +2719,7 @@ int CNPC_Xort::SelectCombatSchedule( void )
 		if ( m_nFearLevel < 0 )
 			return SelectCombatScheduleEvil_Brave();
 
-		if ( m_nFearLevel != 0 )
+		if ( m_nFearLevel > 0 )
 			return SelectCombatScheduleEvil_Afraid();
 
 		return SelectCombatScheduleEvil();
@@ -2732,13 +2798,13 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 	{
 		if ( failedSchedule == SCHED_BACK_AWAY_FROM_ENEMY || failedSchedule == SCHED_TAKE_COVER_FROM_ENEMY || failedSchedule == SCHED_XORT_TAKE_COVER )
 		{
-			if ( m_nFearLevel > 1 )
+			if ( m_nFearLevel >= 2 )
 				return SCHED_XORT_WET_MY_PANTS;
 
 			if ( HasCondition( COND_CAN_MELEE_ATTACK1 ) )
 				return SCHED_MELEE_ATTACK1;
 
-			if ( m_nFearLevel > 0 && ( RandomInt( 0, 100 ) < 40 || ( m_nFearLevel > 1 && RandomInt( 0, 100 ) < 70 ) ) )
+			if ( ( m_nFearLevel >= 1 && RandomInt( 0, 100 ) < 40 ) || ( m_nFearLevel >= 2 && RandomInt( 0, 100 ) < 70 ) )
 			{
 				if ( !m_bHasFearNodes )
 					return SCHED_XORT_WET_MY_PANTS;
@@ -2747,9 +2813,9 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 				return SCHED_XORT_RUN_TO_FEAR_HINT_NODE;
 			}
 
-			int nDispelChance = (int)( sk_xort_cornered_force_dispel_chance.GetInt() + sk_xort_cornered_force_dispel_chance.GetInt() * ( m_nFearLevel < -3 ? 3.0 : ( m_nFearLevel < 0 ? -(double)m_nFearLevel : 1.0 ) ) );
+			int nDispelChance = (int)( sk_xort_cornered_force_dispel_chance.GetInt() + sk_xort_cornered_force_dispel_chance.GetInt() * ( clamp<int>( +m_nFearLevel, -3, -1 ) * -1.0 ) );
 
-			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xort_dispel_range.GetFloat() && ( m_nFearLevel < -1 || nDispelChance > RandomInt( 0, 100 ) ) )
+			if ( HasCondition( COND_CAN_MELEE_ATTACK2 ) && m_flDistToEnemy < sk_xort_dispel_range.GetFloat() && ( m_nFearLevel <= -2 || RandomInt( 0, 100 ) < nDispelChance ) )
 				return SCHED_MELEE_ATTACK2;
 
 			if ( GetSenses()->CanSeeEntity( GetEnemy() ) && HasCondition( COND_CAN_RANGE_ATTACK1 ) )
@@ -2758,9 +2824,9 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 					return SCHED_XORT_RANGE_ATTACK;
 			}
 
-			if ( m_nFearLevel > 0 )
+			if ( m_nFearLevel >= 1 )
 			{
-				if ( RandomInt( 0, 100 ) <= 50 )
+				if ( RandomInt( 0, 100 ) < 51 )
 					return SCHED_RUN_FROM_ENEMY;
 
 				return SCHED_XORT_WET_MY_PANTS;
@@ -2777,9 +2843,10 @@ int CNPC_Xort::SelectFailSchedule( int failedSchedule, int failedTask, AI_TaskFa
 	if ( nSchedule != SCHED_FAIL )
 	{
 		m_failSchedule = -1;
+		return nSchedule;
 	}
 
-	return nSchedule;
+	return SCHED_FAIL;
 }
 
 bool CNPC_Xort::IsInterruptable( void )

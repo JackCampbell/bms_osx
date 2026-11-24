@@ -70,6 +70,15 @@ public:
 	virtual int		OnTakeDamage_Alive( const CTakeDamageInfo &info );
 	virtual void	StartTask( const Task_t *pTask );
 	virtual bool	QueryHearSound( CSound *pSound );
+#ifndef _MSC_VER
+	inline
+#else
+	__declspec(noinline)
+#endif
+	void			RestoreTargetIntensity( void )
+	{
+		m_intensityTargeted = m_fLightIndensity;
+	}
 
 private:
 	Activity		GetIdleExtendActivity( void )
@@ -122,6 +131,14 @@ private:
 
 	void			Frighten( void )
 	{
+#ifdef _MSC_VER
+		bool bWasFrightened = ( m_fTimeFrightenedUntil > gpGlobals->curtime );
+
+		m_fTimeFrightenedUntil = gpGlobals->curtime + xen_plantlight_delay.GetFloat() + RandomFloat( 0, xen_plantlight_delay_variance.GetFloat() );
+
+		if ( bWasFrightened )
+			return;
+#else
 		float flCurTime = gpGlobals->curtime;
 		float flOldTime = m_fTimeFrightenedUntil;
 
@@ -129,6 +146,7 @@ private:
 
 		if ( flOldTime > flCurTime )
 			return;
+#endif
 
 		if ( GetActivity() == GetExtendActivity() )
 		{
@@ -143,6 +161,41 @@ private:
 	void			TrackNearestPlayer( void )
 	{
 		Vector vecOrigin = GetAbsOrigin();
+#ifdef _MSC_VER
+		CBasePlayer *pNearest = NULL;
+		float flMaxDist = xen_plantlight_track_distance.GetFloat();
+		float flMaxDistSqr = flMaxDist * flMaxDist;
+		float flNearestDistSqr = -1.0f;
+
+		for ( int i = 1; i <= gpGlobals->maxClients; i++ )
+		{
+			CBasePlayer *pPlayer = UTIL_PlayerByIndex( i );
+			if ( !pPlayer || !pPlayer->IsAlive() )
+				continue;
+
+			Vector vecPlayerPos = pPlayer->GetAbsOrigin();
+			float flDistSqr = vecOrigin.DistToSqr( vecPlayerPos );
+			if ( ( flDistSqr < flNearestDistSqr || flNearestDistSqr < 0.0f ) && flDistSqr < flMaxDistSqr )
+			{
+				pNearest = pPlayer;
+				flNearestDistSqr = flDistSqr;
+			}
+		}
+
+		if ( pNearest )
+		{
+			Vector vecDir = ( pNearest->GetAbsOrigin() - vecOrigin ).Normalized();
+
+			QAngle angDir;
+			Vector vecUp;
+			AngleVectors( GetAbsAngles(), NULL, NULL, &vecUp );
+			VectorAngles( vecDir, vecUp, angDir );
+
+			float flDiff = AngleDiff( -angDir.y, m_flCurrentYaw ) / 180.0f;
+			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, gpGlobals->frametime * xen_plantlight_track_speed.GetFloat() * flDiff );
+			SetPoseParameter( m_iPoseFollowPlayer, m_flCurrentYaw );
+		}
+#else
 		float flMaxDist = xen_plantlight_track_distance.GetFloat();
 		float flMaxDistSqr = flMaxDist * flMaxDist;
 
@@ -179,6 +232,7 @@ private:
 			m_flCurrentYaw = ApproachAngle( -angDir.y, m_flCurrentYaw, xen_plantlight_track_speed.GetFloat() * ( flDiff * gpGlobals->frametime / 180.0f ) );
 			SetPoseParameter( GetModelPtr(), m_iPoseFollowPlayer, m_flCurrentYaw );
 		}
+#endif
 	}
 
 	int				m_iActivityVariation;
@@ -214,9 +268,21 @@ LINK_ENTITY_TO_CLASS( npc_plantlight_stalker, CNPCPlantLight );
 //-----------------------------------------------------------------------------
 void CNPCPlantLight::Precache( void )
 {
-	const char *pszModel = PLANTLIGHT_MODEL;
-	if ( m_iPlantType == PLANTLIGHT_TYPE_STALKER )
+	const char *pszModel;
+	switch ( m_iPlantType )
+	{
+	case PLANTLIGHT_TYPE_NORMAL:
+		pszModel = PLANTLIGHT_MODEL;
+		break;
+
+	case PLANTLIGHT_TYPE_STALKER:
 		pszModel = PLANTLIGHT_STALKER_MODEL;
+		break;
+
+	default:
+		pszModel = PLANTLIGHT_MODEL;
+		break;
+	}
 
 	PrecacheModel( pszModel );
 
@@ -330,14 +396,14 @@ void CNPCPlantLight::Think( void )
 	}
 	else
 	{
-		m_intensityTargeted = m_fLightIndensity;
+		RestoreTargetIntensity();
 	}
 
 	if ( m_intensityCurrent != m_intensityTargeted )
 	{
-		if ( m_intensityTargeted > m_intensityCurrent )
+		if ( m_intensityCurrent < m_intensityTargeted )
 		{
-			m_intensityCurrent = m_intensityCurrent + m_fLightIndensity * 0.25f * ( gpGlobals->curtime - m_flLastIntensityTime );
+			m_intensityCurrent += ( gpGlobals->curtime - m_flLastIntensityTime ) * ( m_fLightIndensity * 0.25f );
 			if ( m_intensityCurrent > m_intensityTargeted )
 			{
 				m_intensityCurrent = m_intensityTargeted;
@@ -345,8 +411,7 @@ void CNPCPlantLight::Think( void )
 		}
 		else
 		{
-			float flDelta = gpGlobals->curtime - m_flLastIntensityTime;
-			m_intensityCurrent = m_intensityCurrent - flDelta * m_fLightIndensity;
+			m_intensityCurrent -= ( gpGlobals->curtime - m_flLastIntensityTime ) * m_fLightIndensity;
 		}
 	}
 
@@ -356,7 +421,7 @@ void CNPCPlantLight::Think( void )
 //-----------------------------------------------------------------------------
 bool CNPCPlantLight::QueryHearSound( CSound *pSound )
 {
-	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
+	if ( pSound->IsSoundType( SOUND_PLAYER ) || pSound->IsSoundType( SOUND_BULLET_IMPACT ) || pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) || pSound->IsSoundType( SOUND_PHYSICS_DANGER ) )
 	{
 		Frighten();
 	}

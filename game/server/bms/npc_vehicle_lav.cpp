@@ -20,6 +20,7 @@
 #include "eventlist.h"
 #include "activitylist.h"
 #include "vstdlib/random.h"
+#include <algorithm>
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -89,6 +90,9 @@ public:
 	virtual Vector GetAttackSpread( CBaseCombatWeapon *pWeapon, CBaseEntity *pTarget );
 	virtual CAI_Motor *CreateMotor();
 	virtual void RunAI();
+#ifdef _MSC_VER
+	void UpdateTurret();
+#endif
 	virtual int TranslateSchedule( int scheduleType );
 	virtual bool IsValidEnemy( CBaseEntity *pEnemy );
 	virtual float MaxYawSpeed();
@@ -169,6 +173,47 @@ void CNPC_Lav::DoImpactEffect( trace_t &tr, float flDamage, int nDamageType )
 }
 
 //-----------------------------------------------------------------------------
+#ifdef _MSC_VER
+void CNPC_Lav::UpdateTurret()
+{
+	if ( IsAlive() && GetEnemy() && GetEnemy()->IsAlive() )
+	{
+		if ( gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
+		{
+			SetTargetPosition( GetEnemyLKP() );
+
+			if ( GetShotRegulator()->ShouldShoot() && m_angAimDelta.IsValid() && m_angAimDelta.Length() <= 0.25f )
+			{
+				if ( FInViewCone( GetEnemyLKP() ) )
+				{
+					m_flLastAttackTime = gpGlobals->curtime;
+					AddGesture( ACT_GESTURE_RANGE_ATTACK1 );
+					GetShotRegulator()->OnFiredWeapon();
+				}
+			}
+		}
+	}
+}
+
+void CNPC_Lav::RunAI()
+{
+	if ( m_pEngineSP )
+	{
+		const Vector &vecVel = GetAbsVelocity();
+		float flVelSqr = vecVel.Length2DSqr() + vecVel.z * vecVel.z;
+		float flS1 = GetIdealSpeed();
+		float flS2 = GetIdealSpeed();
+		float flVol = std::max( 0.5f, flVelSqr / ( flS1 * flS2 ) );
+		CSoundEnvelopeController::GetController().SoundChangeVolume( m_pEngineSP, flVol, 0 );
+	}
+
+	UpdateTurret();
+
+	m_BoneFollowerManager.UpdateBoneFollowers( this );
+
+	BaseClass::RunAI();
+}
+#else
 void CNPC_Lav::RunAI()
 {
 	if ( m_pEngineSP )
@@ -205,6 +250,7 @@ void CNPC_Lav::RunAI()
 
 	BaseClass::RunAI();
 }
+#endif
 
 //-----------------------------------------------------------------------------
 void CNPC_Lav::UpdateOnRemove()
@@ -223,7 +269,14 @@ void CNPC_Lav::UpdateOnRemove()
 //-----------------------------------------------------------------------------
 int CNPC_Lav::TranslateSchedule( int scheduleType )
 {
-	if ( ( scheduleType >= SCHED_WAIT_FOR_SCRIPT && scheduleType <= SCHED_SCRIPTED_FACE ) || scheduleType == SCHED_IDLE_WALK )
+	if ( scheduleType == SCHED_IDLE_WALK ||
+		 scheduleType == SCHED_WAIT_FOR_SCRIPT ||
+		 scheduleType == SCHED_AISCRIPT ||
+		 scheduleType == SCHED_SCRIPTED_WALK ||
+		 scheduleType == SCHED_SCRIPTED_RUN ||
+		 scheduleType == SCHED_SCRIPTED_CUSTOM_MOVE ||
+		 scheduleType == SCHED_SCRIPTED_WAIT ||
+		 scheduleType == SCHED_SCRIPTED_FACE )
 		return BaseClass::TranslateSchedule( scheduleType );
 
 	return SCHED_IDLE_STAND;
@@ -248,7 +301,7 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
 			return;
 
 		CShotManipulator manipulator( vecForward );
-		const Vector &vecDir = manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
+		manipulator.ApplySpread( GetAttackSpread( NULL, GetEnemy() ) );
 
 		FireBulletsInfo_t info;
 		info.m_vecSrc = vecMuzzle;
@@ -257,9 +310,9 @@ void CNPC_Lav::HandleAnimEvent( animevent_t *pEvent )
 		info.m_iAmmoType = GetAmmoDef()->Index( "9mm" );
 		info.m_iTracerFreq = 1;
 		info.m_iShots = random->RandomInt( 1, 3 );
-		info.m_vecDirShooting = vecDir;
 		info.m_nFlags = FIRE_BULLETS_TEMPORARY_DANGER_SOUND;
 		info.m_pAttacker = this;
+		info.m_vecDirShooting = manipulator.GetResult();
 		info.m_flDamage = sk_lav_cal_base_damage.GetFloat();
 		FireBullets( info );
 
@@ -310,6 +363,19 @@ void CAI_MotorTires::UpdateYaw( int speed )
 
 	float flYawSpeed = ( speed < 0 ) ? GetYawSpeed() : speed;
 
+#ifdef _MSC_VER
+	float flLastThink = GetOuter()->GetLastThink();
+	float dt = gpGlobals->curtime - flLastThink;
+
+	float flIdeal = GetIdealYaw();
+	float flCur = GetLocalAngles().y;
+	float flTurn = clamp( AngleDiff( flCur, flIdeal ), -30.0f, 30.0f );
+	SetPoseParameter( "turn_tires", flTurn );
+
+	float flNewYaw = AI_ClampYaw( flYawSpeed, GetLocalAngles().y, GetIdealYaw(), dt );
+	QAngle angles( 0, flNewYaw, 0 );
+	SetLocalAngles( angles );
+#else
 	float dt = gpGlobals->curtime - GetOuter()->GetLastThink();
 
 	float flTurn = clamp( AngleDiff( GetLocalAngles().y, GetIdealYaw() ), -30.0f, 30.0f );
@@ -317,6 +383,7 @@ void CAI_MotorTires::UpdateYaw( int speed )
 
 	float flNewYaw = AI_ClampYaw( flYawSpeed, GetLocalAngles().y, GetIdealYaw(), dt );
 	SetLocalAngles( QAngle( 0, flNewYaw, 0 ) );
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -325,7 +392,7 @@ bool CNPC_Lav::IsValidEnemy( CBaseEntity *pEnemy )
 	if ( pEnemy->IsAlive() && FClassnameIs( pEnemy, "grenade_rpg" ) )
 		return true;
 
-	if ( GetEnemy() && pEnemy != GetEnemy() && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
+	if ( GetEnemy() && GetEnemy() != pEnemy && gpGlobals->curtime - GetEnemyLastTimeSeen() <= 4.0f )
 		return false;
 
 	return BaseClass::IsValidEnemy( pEnemy );

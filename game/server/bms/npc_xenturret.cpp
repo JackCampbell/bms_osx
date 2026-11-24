@@ -20,9 +20,17 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifdef _MSC_VER
+const char *XENTURRET_MODEL				= "models/props_xen/xen_turret.mdl";
+const char *XENTURRET_DESTROYED_MODEL	= "models/gibs/props_xen/xen_turret_destroyed.mdl";
+const char *XENTURRET_BEAM_SPRITE		= "materials/sprites/crystal_beam1.vmt";
+const char *XENTURRET_EXPLODE_PARTICLE	= "turret_explode";
+#else
 #define XENTURRET_MODEL				"models/props_xen/xen_turret.mdl"
 #define XENTURRET_DESTROYED_MODEL	"models/gibs/props_xen/xen_turret_destroyed.mdl"
 #define XENTURRET_BEAM_SPRITE		"materials/sprites/crystal_beam1.vmt"
+#define XENTURRET_EXPLODE_PARTICLE	"turret_explode"
+#endif
 
 ConVar sk_xenturret_health( "sk_xenturret_health", "75", FCVAR_CHEAT );
 ConVar sk_xenturret_damage( "sk_xenturret_damage", "1", FCVAR_CHEAT );
@@ -74,7 +82,7 @@ enum
 };
 
 //=============================================================================
-class CNPC_XenTurret : public CAI_BaseNPC
+class CNPC_XenTurret final : public CAI_BaseNPC
 {
 	DECLARE_CLASS( CNPC_XenTurret, CAI_BaseNPC );
 	DECLARE_DATADESC();
@@ -149,7 +157,7 @@ void CNPC_XenTurret::Precache( void )
 	PrecacheScriptSound( "sfx.xen.turret_chargeup" );
 	PrecacheModel( XENTURRET_MODEL );
 	PrecacheModel( XENTURRET_DESTROYED_MODEL );
-	PrecacheParticleSystem( "turret_explode" );
+	PrecacheParticleSystem( XENTURRET_EXPLODE_PARTICLE );
 
 	BaseClass::Precache();
 }
@@ -282,10 +290,10 @@ int CNPC_XenTurret::RangeAttack1Conditions( float flDot, float flDist )
 //-----------------------------------------------------------------------------
 int CNPC_XenTurret::OnTakeDamage_Alive( const CTakeDamageInfo &info )
 {
-	if ( m_nShield < 1 )
-		return BaseClass::OnTakeDamage_Alive( info );
+	if ( m_nShield > 0 )
+		return 0;
 
-	return 0;
+	return BaseClass::OnTakeDamage_Alive( info );
 }
 
 //-----------------------------------------------------------------------------
@@ -293,7 +301,7 @@ void CNPC_XenTurret::Event_Killed( const CTakeDamageInfo &info )
 {
 	m_hBeam->TurnOn();
 
-	DispatchParticleEffect( "turret_explode", GetAbsOrigin(), GetAbsAngles() );
+	DispatchParticleEffect( XENTURRET_EXPLODE_PARTICLE, GetAbsOrigin(), GetAbsAngles() );
 	Break( this );
 
 	CSoundEnvelopeController::GetController().SoundDestroy( m_sndFire );
@@ -307,7 +315,11 @@ void CNPC_XenTurret::GatherConditions( void )
 {
 	BaseClass::GatherConditions();
 
+#ifdef _MSC_VER
+	BaseClass::ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#else
 	ClearCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#endif
 
 	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
 	if ( !pPlayer )
@@ -318,13 +330,21 @@ void CNPC_XenTurret::GatherConditions( void )
 	int nZone = XENTURRET_ZONE_OUT_OF_RANGE;
 	if ( flDist < m_fRangeOuter )
 	{
+#ifdef _MSC_VER
+		nZone = ( flDist < m_fRangeInner ) ? XENTURRET_ZONE_INNER : XENTURRET_ZONE_OUTER;
+#else
 		nZone = ( flDist >= m_fRangeInner ) ? XENTURRET_ZONE_OUTER : XENTURRET_ZONE_INNER;
+#endif
 	}
 
-	if ( m_nPlayerZone != nZone )
+	if ( nZone != m_nPlayerZone )
 	{
 		m_nPlayerZone = nZone;
+#ifdef _MSC_VER
+		BaseClass::SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#else
 		SetCondition( COND_XENTURRET_PLAYER_ZONE_CHANGED );
+#endif
 	}
 }
 
@@ -339,32 +359,33 @@ int CNPC_XenTurret::SelectSchedule( void )
 
 	m_hBeam->TurnOn();
 
-	if ( !IsAlive() )
-		return BaseClass::SelectSchedule();
-
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if ( !pPlayer || m_iHealth < 1 )
+	if ( m_lifeState == LIFE_ALIVE )
 	{
-		CBaseEntity::Think();
-		return SCHED_XENTURRET_IDLE;
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( !pPlayer || m_iHealth <= 0 )
+		{
+			CBaseEntity::Think();
+			return SCHED_XENTURRET_IDLE;
+		}
+
+		float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
+		if ( flDist > m_fRangeOuter )
+		{
+			if ( BaseClass::HasCondition( COND_LIGHT_DAMAGE ) && BaseClass::HasCondition( COND_HEAVY_DAMAGE ) )
+				return SCHED_XENTURRET_ALERT;
+
+			return SCHED_XENTURRET_IDLE;
+		}
+
+		if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
+		{
+			return !BaseClass::HasCondition( COND_SEE_PLAYER ) ? SCHED_XENTURRET_ALERT : SCHED_XENTURRET_CHARGE_AND_FIRE;
+		}
+
+		return SCHED_XENTURRET_ALERT;
 	}
 
-	float flDist = ( GetAbsOrigin() - pPlayer->GetAbsOrigin() ).Length();
-	if ( flDist > m_fRangeOuter )
-	{
-		if ( HasCondition( COND_LIGHT_DAMAGE ) && HasCondition( COND_HEAVY_DAMAGE ) )
-			return SCHED_XENTURRET_ALERT;
-
-		return SCHED_XENTURRET_IDLE;
-	}
-
-	if ( flDist < m_fRangeInner && gpGlobals->curtime > m_flNextAttack )
-	{
-		if ( HasCondition( COND_SEE_PLAYER ) )
-			return SCHED_XENTURRET_CHARGE_AND_FIRE;
-	}
-
-	return SCHED_XENTURRET_ALERT;
+	return BaseClass::SelectSchedule();
 }
 
 //-----------------------------------------------------------------------------
@@ -375,7 +396,11 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 	case TASK_XENTURRET_CHARGE_START:
 		{
 			m_OnChargeStart.FireOutput( this, this );
+#ifdef _MSC_VER
+			BaseClass::TaskComplete();
+#else
 			TaskComplete();
+#endif
 
 			if ( m_sndCharge )
 			{
@@ -390,7 +415,11 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 
 	case TASK_XENTURRET_CHARGE_END:
 		m_OnChargeEnd.FireOutput( this, this );
+#ifdef _MSC_VER
+		BaseClass::TaskComplete();
+#else
 		TaskComplete();
+#endif
 		break;
 
 	case TASK_XENTURRET_ATTACK_START:
@@ -417,8 +446,13 @@ void CNPC_XenTurret::StartTask( const Task_t *pTask )
 	case TASK_XENTURRET_ATTACK_END:
 		m_OnAttackEnd.FireOutput( this, this );
 		m_hBeam->TurnOn();
+#ifdef _MSC_VER
+		BaseClass::SetNextAttack( gpGlobals->curtime + sk_xenturret_attack_cooldown.GetFloat() );
+		BaseClass::TaskComplete();
+#else
 		m_flNextAttack = gpGlobals->curtime + sk_xenturret_attack_cooldown.GetFloat();
 		TaskComplete();
+#endif
 		break;
 
 	default:

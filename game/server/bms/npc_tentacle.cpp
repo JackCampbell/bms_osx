@@ -94,11 +94,12 @@ int CNPC_Tentacle::GetLevelFromDeltaZ( float flDeltaZ ) const
 
 float CNPC_Tentacle::VecToYaw( const Vector &vecDir )
 {
-	float flYaw = 0;
+	float flYaw;
 	if ( vecDir.y != 0 && vecDir.x != 0 )
-	{
 		flYaw = RAD2DEG( atan2( vecDir.y, vecDir.x ) );
-	}
+	else
+		flYaw = 0;
+
 	return flYaw;
 }
 
@@ -107,17 +108,19 @@ int CNPC_Tentacle::SelectSchedule( void )
 	if ( HasCondition( COND_HEAR_PLAYER ) || HasCondition( COND_HEAR_DANGER ) || HasCondition( COND_HEAR_COMBAT ) || HasCondition( COND_HEAR_WORLD ) )
 		return SCHED_TENTACLE_REACT_TO_SOUND;
 
-	if ( gpGlobals->maxClients > 1 )
-		return SCHED_TENTACLE_IDLE;
+	if ( gpGlobals->maxClients <= 1 )
+	{
+		CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+		if ( pPlayer )
+		{
+			if ( pPlayer->GetAbsOrigin().AsVector2D().DistTo( GetAbsOrigin().AsVector2D() ) > 600.0f )
+				return SCHED_TENTACLE_IDLE;
 
-	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
-	if ( !pPlayer )
-		return SCHED_TENTACLE_IDLE;
+			return SCHED_TENTACLE_ATTACK_RANDOM;
+		}
+	}
 
-	if ( ( pPlayer->GetAbsOrigin() - GetAbsOrigin() ).Length2D() > 600.0f )
-		return SCHED_TENTACLE_IDLE;
-
-	return SCHED_TENTACLE_ATTACK_RANDOM;
+	return SCHED_TENTACLE_IDLE;
 }
 
 bool CNPC_Tentacle::CreateVPhysics( void )
@@ -143,18 +146,14 @@ bool CNPC_Tentacle::QueryHearSound( CSound *pSound )
 	if ( pSound->SoundContext() & 0x40000000 )
 		return false;
 
-	if ( pSound->SoundType() & ( SOUND_COMBAT | SOUND_DANGER ) )
+	if ( pSound->IsSoundType( SOUND_COMBAT ) || pSound->IsSoundType( SOUND_DANGER ) )
 	{
 		if ( IRelationType( pSound->m_hOwner ) == D_FR )
 			return false;
 	}
 
-	if ( pSound->SoundType() & SOUND_PLAYER )
-	{
-		CBaseEntity *pOwner = pSound->m_hOwner;
-		if ( pOwner && ( pOwner->GetFlags() & FL_DUCKING ) )
-			return false;
-	}
+	if ( pSound->IsSoundType( SOUND_PLAYER ) && pSound->m_hOwner && ( pSound->m_hOwner->GetFlags() & FL_DUCKING ) )
+		return false;
 
 	if ( pSound->m_hOwner && pSound->m_hOwner->ClassMatches( m_iClassname ) )
 		return false;
@@ -179,6 +178,15 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 		if ( !GetAttachment( "Tip", vecTip ) )
 			return;
 
+#ifdef _MSC_VER
+		const Vector &vecOrigin = GetAbsOrigin();
+		Vector vecDir( vecOrigin.x - vecTip.x, vecOrigin.y - vecTip.y, 0.0f );
+		VectorNormalize( vecDir );
+
+		Vector vecPos = vecTip;
+		vecPos.z += 16.0f;
+		vecPos += vecDir * 32.0f;
+#else
 		Vector vecDir = GetAbsOrigin() - vecTip;
 		vecDir.z = 0;
 		VectorNormalize( vecDir );
@@ -187,6 +195,7 @@ void CNPC_Tentacle::HandleAnimEvent( animevent_t *pEvent )
 		vecPos.z = vecTip.z + 16.0f;
 		vecPos.x = vecTip.x + vecDir.x * 32.0f;
 		vecPos.y = vecTip.y + vecDir.y * 32.0f;
+#endif
 
 		UTIL_ScreenShake( vecPos, 5.0f, 4.0f, 1.0f, 180.0f, SHAKE_START );
 
@@ -288,6 +297,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 		BaseClass::StartTask( pTask );
 		break;
 
+#ifndef _MSC_VER
 	case TASK_TENTACLE_IDLE:
 		{
 			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
@@ -302,6 +312,7 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			}
 		}
 		break;
+#endif
 
 	case TASK_TENTACLE_RANDOM_SAVEPOSITION:
 		{
@@ -343,7 +354,11 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 				ResetActivity();
 				SetIdealActivity( activity );
 
+#ifdef _MSC_VER
+				GetMotor()->SetIdealYaw( m_flInitialYaw + clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) );
+#else
 				GetMotor()->SetIdealYaw( clamp( flYaw, -m_flMaxYaw, m_flMaxYaw ) + m_flInitialYaw );
+#endif
 				m_iLevel = iLevel;
 			}
 			else
@@ -352,6 +367,23 @@ void CNPC_Tentacle::StartTask( const Task_t *pTask )
 			}
 		}
 		break;
+
+#ifdef _MSC_VER
+	case TASK_TENTACLE_IDLE:
+		{
+			Activity activity = (Activity)GetOrCreateActivityID( UTIL_VarArgs( "ACT_TENTACLE_IDLE%i", m_iLevel ) );
+			if ( activity != ACT_INVALID )
+			{
+				ResetActivity();
+				SetIdealActivity( activity );
+			}
+			else
+			{
+				TaskFail( FAIL_BAD_ACTIVITY );
+			}
+		}
+		break;
+#endif
 	}
 }
 
