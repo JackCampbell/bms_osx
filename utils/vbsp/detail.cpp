@@ -447,6 +447,7 @@ face_t *MakeBrushFace( side_t *originalSide, winding_t *winding )
 	f->dispinfo = -1;
 
 	// save plane info
+	f->smoothingGroups = originalSide->smoothingGroups;
 	f->planenum = originalSide->planenum;
 	f->contents = originalSide->contents;
 

@@ -106,6 +106,7 @@ public:
 
 	// utility
 	void GetDispSurfNormal( int ndxFace, Vector &pt, Vector &ptNormal, bool bInside );
+	void GetDispSurfNormalFromUV( int ndxFace, Vector &pt, Vector &ptNormal, Vector2D &uv, bool bInside );
 	void GetDispSurf( int ndxFace, CVRADDispColl **ppDispTree );
 
 	// bsp tree functions
@@ -418,7 +419,7 @@ void CVRadDispMgr::DispBuilderInit( CCoreDispInfo *pBuilderDisp, dface_t *pFace,
 		pDisp->smoothingAngle,
 		pVerts,
 		pTris,
-		pDisp->minTess,
+		0,
 		NULL );
 }
 
@@ -640,6 +641,34 @@ void CVRadDispMgr::GetDispSurfNormal( int ndxFace, Vector &pt, Vector &ptNormal,
 	// find the parameterized displacement indices
 	Vector2D uv;
 	pDispTree->BaseFacePlaneToDispUV( pt, uv );
+
+	if( bInside )
+	{
+		if( uv[0] < 0.0f || uv[0] > 1.0f ) { Msg( "Disp UV (%f) outside bounds!\n", uv[0] ); }
+		if( uv[1] < 0.0f || uv[1] > 1.0f ) { Msg( "Disp UV (%f) outside bounds!\n", uv[1] ); }
+	}
+
+	if( uv[0] < 0.0f ) { uv[0] = 0.0f; }
+	if( uv[0] > 1.0f ) { uv[0] = 1.0f; }
+	if( uv[1] < 0.0f ) { uv[1] = 0.0f; }
+	if( uv[1] > 1.0f ) { uv[1] = 1.0f; }
+
+	// get the normal at "pt"
+	pDispTree->DispUVToSurfNormal( uv, ptNormal );
+
+	// get the new "pt"
+	pDispTree->DispUVToSurfPoint( uv, pt, 1.0f );
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+void CVRadDispMgr::GetDispSurfNormalFromUV( int ndxFace, Vector &pt, Vector &ptNormal,
+											Vector2D &uv, bool bInside )
+{
+	// get the displacement surface data
+	DispCollTree_t &dispTree = m_DispTrees[g_pFaces[ndxFace].dispinfo];
+	CVRADDispColl *pDispTree = dispTree.m_pDispTree;
 
 	if( bInside )
 	{

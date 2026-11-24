@@ -11,6 +11,7 @@
 
 #include "vrad.h"
 #include "mathlib/vector.h"
+#include "mathlib/bumpvects.h"
 #include "UtlBuffer.h"
 #include "utlvector.h"
 #include "GameBSPFile.h"
@@ -55,6 +56,8 @@ struct badVertex_t
 struct colorVertex_t
 {
 	Vector	m_Color;
+	Vector	m_ColorBump[3];
+	float	m_flSunAmount[4];
 	Vector	m_Position;
 	bool	m_bValid;
 };
@@ -293,9 +296,10 @@ private:
 
 	struct MeshData_t
 	{
-		CUtlVector<Vector>	m_VertexColors;
+		CUtlVector<Vector4D>	m_VertexColors;
 		CUtlMemory<byte>	m_TexelsEncoded;
 		int					m_nLod;
+		int					m_nVertexes;
 	};
 
 	// A static prop instance
@@ -338,7 +342,7 @@ private:
 	void ComputeLighting( CStaticProp &prop, int iThread, int prop_index, CComputeStaticPropLightingResults *pResults );
 	void ApplyLightingToStaticProp( int iStaticProp, CStaticProp &prop, const CComputeStaticPropLightingResults *pResults );
 
-	void SerializeLighting();
+	void SerializeLighting( bool bRGBE );
 	void AddPolysForRayTrace();
 	void BuildTriList( CStaticProp &prop );
 };
@@ -387,6 +391,9 @@ bool IsStaticProp( studiohdr_t* pHdr )
 //-----------------------------------------------------------------------------
 static bool LoadFile( char const* pFileName, CUtlBuffer& buf )
 {
+	if ( ReadFileFromPak( GetPakFile(), pFileName, false, buf ) )
+		return true;
+
 	if ( !g_pFullFileSystem )
 		return false;
 
@@ -527,7 +534,7 @@ bool LoadVTXFile( char const* pModelName, const studiohdr_t *pStudioHdr, CUtlBuf
 
 	// construct filename
 	Q_StripExtension( pModelName, filename, sizeof( filename ) );
-	strcat( filename, ".dx80.vtx" );
+	strcat( filename, ".dx90.vtx" );
 
 	if ( !LoadFile( filename, buf ) )
 	{
@@ -652,14 +659,15 @@ public:
 		Q_strncat( szPath, pName, sizeof( szPath ), COPY_ALL_CHARACTERS );
 		Q_strncat( szPath, ".vtf", sizeof( szPath ), COPY_ALL_CHARACTERS );
 		Q_FixSlashes( szPath, CORRECT_PATH_SEPARATOR );
+		char szFixedPath[MAX_PATH];
+		V_FixupPathName( szFixedPath, sizeof( szFixedPath ), szPath );
 
 		CUtlBuffer buf;
-		if ( !LoadFileIntoBuffer( buf, szPath ) )
+		if ( !LoadFileIntoBuffer( buf, szFixedPath ) )
 			return NULL;
 		IVTFTexture *pTex = CreateVTFTexture();
 		if (!pTex->Unserialize( buf ))
 			return NULL;
-		Msg("Loaded alpha texture %s\n", szPath );
 		unsigned char *pSrcImage = pTex->ImageData( 0, 0, 0, 0, 0, 0 );
 		int iWidth = pTex->Width();
 		int iHeight = pTex->Height();
@@ -668,14 +676,17 @@ public:
 		*pClampU = (pTex->Flags() & TEXTUREFLAGS_CLAMPS) ? true : false;
 		*pClampV = (pTex->Flags() & TEXTUREFLAGS_CLAMPT) ? true : false;
 		unsigned char *pDstImage = new unsigned char[ImageLoader::GetMemRequired( iWidth, iHeight, 1, dstFormat, false )];
+		Msg("Loaded alpha texture: %s [%dx%d]\n", szFixedPath, iWidth, iHeight );
 
 		if( !ImageLoader::ConvertImageFormat( pSrcImage, srcFormat, 
 			pDstImage, dstFormat, iWidth, iHeight, 0, 0 ) )
 		{
+			DestroyVTFTexture( pTex );
 			delete[] pDstImage;
 			return NULL;
 		}
 
+		DestroyVTFTexture( pTex );
 		*pWidth = iWidth;
 		*pHeight = iHeight;
 		return pDstImage;
@@ -790,10 +801,10 @@ public:
 		vmax = max(vmax, t2.y);
 
 		// UNDONE: Do something about tiling
-		umin = clamp(umin, 0, 1);
-		umax = clamp(umax, 0, 1);
-		vmin = clamp(vmin, 0, 1);
-		vmax = clamp(vmax, 0, 1);
+		umin = clamp<float>(umin, 0.0f, 1.0f);
+		umax = clamp<float>(umax, 0.0f, 1.0f);
+		vmin = clamp<float>(vmin, 0.0f, 1.0f);
+		vmax = clamp<float>(vmax, 0.0f, 1.0f);
 		Assert(umin>=0.0f && umax <= 1.0f);
 		Assert(vmin>=0.0f && vmax <= 1.0f);
 		const alphatexture_t &tex = m_Textures.Element(shadowTextureIndex);
@@ -869,6 +880,12 @@ public:
 			}
 		}
 	};
+	void GetTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight )
+	{
+		*pWidth = m_Textures.Element( (unsigned short)shadowTextureIndex ).width;
+		*pHeight = m_Textures.Element( (unsigned short)shadowTextureIndex ).height;
+	}
+
 	struct materialentry_t
 	{
 		int textureIndex;
@@ -882,6 +899,33 @@ public:
 
 // global to keep the shadow-casting texture list and their alpha bits
 CShadowTextureList g_ShadowTextureList;
+
+int FindOrLoadShadowTexture( const char *pMaterialName )
+{
+	int shadowTextureIndex = -1;
+	char materialPath[MAX_PATH];
+	Q_strncpy( materialPath, "materials/", sizeof( materialPath ) );
+	Q_strncat( materialPath, pMaterialName, sizeof( materialPath ), COPY_ALL_CHARACTERS );
+	Q_strncat( materialPath, ".vmt", sizeof( materialPath ), COPY_ALL_CHARACTERS );
+	Q_FixSlashes( materialPath, '\\' );
+	g_ShadowTextureList.FindOrLoadIfValid( materialPath, &shadowTextureIndex );
+	return shadowTextureIndex;
+}
+
+void GetShadowTextureDimensions( int shadowTextureIndex, int *pWidth, int *pHeight )
+{
+	g_ShadowTextureList.GetTextureDimensions( shadowTextureIndex, pWidth, pHeight );
+}
+
+float ComputeCoverageForShadowTexture( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 )
+{
+	return g_ShadowTextureList.ComputeCoverageForTriangle( shadowTextureIndex, t0, t1, t2 );
+}
+
+int AddShadowTextureMaterialEntry( int shadowTextureIndex, const Vector2D &t0, const Vector2D &t1, const Vector2D &t2 )
+{
+	return g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, t0, t1, t2 );
+}
 
 float ComputeCoverageFromTexture( float b0, float b1, float b2, int32 hitID )
 {
@@ -997,7 +1041,7 @@ void CVradStaticPropMgr::CreateCollisionModel( char const* pModelName )
 
 	if ( g_bTextureShadows )
 	{
-		if ( (pHdr->flags & STUDIOHDR_FLAGS_CAST_TEXTURE_SHADOWS) || IsModelTextureShadowsForced(pModelName) )
+		if ( (pHdr->flags & (STUDIOHDR_FLAGS_CAST_TEXTURE_SHADOWS | STUDIOHDR_FLAGS_STATIC_PROP)) || IsModelTextureShadowsForced(pModelName) )
 		{
 			m_StaticPropDict[i].m_textureShadowIndex.RemoveAll();
 			m_StaticPropDict[i].m_triangleMaterialIndex.RemoveAll();
@@ -1147,6 +1191,287 @@ bool PositionInSolid( Vector &position )
 //-----------------------------------------------------------------------------
 // Trace from a vertex to each direct light source, accumulating its contribution.
 //-----------------------------------------------------------------------------
+void NormalizeBumpXAO( const float *pFlat, float *pBump0, float *pBump1, float *pBump2 )
+{
+	float b0 = *pBump0;
+	float b1 = *pBump1;
+	float b2 = *pBump2;
+	float avg = ( b1 + b0 + b2 ) * ( 1.0f / 3.0f );
+	float scale;
+	if ( FloatBits( avg ) == 0 )
+	{
+		scale = 1.0f;
+		if ( avg != 0.0f )
+			scale = *pFlat / avg;
+	}
+	else
+	{
+		scale = *pFlat / avg;
+	}
+	*pBump0 = b0 * scale;
+	*pBump1 = b1 * scale;
+	*pBump2 = b2 * scale;
+}
+
+static void NormalizeBumpVectors( const Vector *pFlat, Vector pBump[3] )
+{
+	Vector b0 = pBump[0];
+	Vector b1 = pBump[1];
+	Vector b2 = pBump[2];
+	Vector avg = pBump[0];
+	avg += b1;
+	avg += b2;
+	avg *= ( 1.0f / 3.0f );
+	Vector scale;
+	if ( FloatBits( avg.x ) != 0 && FloatBits( avg.y ) != 0 && FloatBits( avg.z ) != 0 )
+	{
+		scale.x = pFlat->x / avg.x;
+		scale.y = pFlat->y / avg.y;
+		scale.z = pFlat->z / avg.z;
+	}
+	else
+	{
+		scale.Init( 0.0f, 0.0f, 0.0f );
+		if ( avg.x != 0.0f ) scale.x = pFlat->x / avg.x;
+		if ( avg.y != 0.0f ) scale.y = pFlat->y / avg.y;
+		if ( avg.z != 0.0f ) scale.z = pFlat->z / avg.z;
+	}
+	pBump[0] = b0 * scale;
+	pBump[1] = b1 * scale;
+	pBump[2] = b2 * scale;
+}
+
+static int FindCommonNodeForBox( const Vector &mins, const Vector &maxs )
+{
+	Vector center = ( mins + maxs ) * 0.5f;
+	Vector extents = ( maxs - mins ) * 0.5f;
+	int num = 0;
+	while ( num >= 0 )
+	{
+		dnode_t *node = &dnodes[num];
+		dplane_t *plane = &dplanes[node->planenum];
+		float d, r;
+		if ( plane->type < 3 )
+		{
+			d = center[plane->type] - plane->dist;
+			r = extents[plane->type];
+		}
+		else
+		{
+			d = plane->normal.x * center.x + plane->normal.y * center.y + plane->normal.z * center.z - plane->dist;
+			r = fabsf( plane->normal.x ) * extents.x + fabsf( plane->normal.y ) * extents.y + fabsf( plane->normal.z ) * extents.z;
+		}
+		if ( d - r >= 0.0f )
+			num = node->children[0];
+		else if ( d + r < 0.0f )
+			num = node->children[1];
+		else
+			break;
+	}
+	return num;
+}
+
+static void BuildPropTangentBasis4( const FourVectors &normal, FourVectors *pTangent, FourVectors *pBinormal )
+{
+	fltx4 mask = CmpLtSIMD( normal.x, Four_Zeros );
+	FourVectors ref;
+	ref.x = AddSIMD( normal.x, MaskedAssign( mask, ReplicateX4( -0.0009765625f ), ReplicateX4( 0.0009765625f ) ) );
+	ref.y = SubSIMD( Four_Zeros, normal.y );
+	ref.z = Four_Zeros;
+
+	FourVectors tangent = normal ^ ref;
+	tangent.VectorNormalize();
+	*pTangent = tangent;
+	*pBinormal = normal ^ tangent;
+}
+
+static void ComputeDirectLightingAt4Points(
+	FourVectors const *pPos,
+	FourVectors *pNormals,
+	Vector outDirect[4][4],
+	Vector outSun[4][4],
+	Vector outSkyAmbient[4][4],
+	float outSunAmount[4][4],
+	int static_prop_index_to_ignore,
+	int nLFlags,
+	int iThread )
+{
+	fltx4 sunAmount[4];
+	FourVectors direct[4];
+	FourVectors sun[4];
+	FourVectors skyAmbient[4];
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		sunAmount[i] = Four_Zeros;
+		direct[i].x = ReplicateX4( 0.0f );
+		direct[i].y = direct[i].x;
+		direct[i].z = direct[i].x;
+		sun[i].x = ReplicateX4( 0.0f );
+		sun[i].y = sun[i].x;
+		sun[i].z = sun[i].x;
+		skyAmbient[i].x = ReplicateX4( 0.0f );
+		skyAmbient[i].y = skyAmbient[i].x;
+		skyAmbient[i].z = skyAmbient[i].x;
+	}
+
+	int clusters[4];
+	for ( int i = 0; i < 4; i++ )
+	{
+		clusters[i] = ClusterFromPoint( pPos->Vec( i ) );
+	}
+
+	SSE_sampleLightOutput_t out;
+	for ( directlight_t *dl = activelights; dl != NULL; dl = dl->next )
+	{
+		if ( dl->light.style )
+			continue;
+
+		fltx4 dotMask = Four_Zeros;
+		bool skipLight = true;
+		for ( int s = 0; s < 4; s++ )
+		{
+			if ( clusters[s] < 0 || PVSCheck( dl->pvs, clusters[s] ) )
+			{
+				dotMask = SetComponentSIMD( dotMask, s, 1.0f );
+				skipLight = false;
+			}
+		}
+		if ( skipLight )
+			continue;
+
+		FourVectors nudgedPoints = *pPos;
+		if ( dl->light.type != emit_skyambient )
+		{
+			FourVectors dir;
+			if ( dl->light.type == emit_skylight )
+			{
+				dir.DuplicateVector( -dl->light.normal );
+			}
+			else
+			{
+				dir.DuplicateVector( dl->light.origin );
+				dir -= *pPos;
+			}
+			dir.VectorNormalize();
+			dir *= 3.0f;
+			nudgedPoints += dir;
+		}
+		else
+		{
+			FourVectors fudge = pNormals[0];
+			fudge *= 3.0f;
+			nudgedPoints += fudge;
+		}
+
+		GatherSampleLightSSE( out, dl, -1, nudgedPoints, pNormals, 4, iThread, nLFlags, static_prop_index_to_ignore, 0.0f );
+
+		fltx4 fxdot[4];
+		bool bAllZero = true;
+		for ( int b = 0; b < 4; b++ )
+		{
+			fxdot[b] = MulSIMD( out.m_flDot[b], dotMask );
+			fxdot[b] = MulSIMD( fxdot[b], out.m_flFalloff );
+			if ( !IsAllZeros( fxdot[b] ) )
+				bAllZero = false;
+		}
+		if ( bAllZero )
+			continue;
+
+		switch ( dl->light.type )
+		{
+		case emit_skylight:
+		{
+			FourVectors intensity;
+			intensity.DuplicateVector( dl->light.intensity );
+			for ( int b = 0; b < 4; b++ )
+			{
+				sun[b].x = AddSIMD( sun[b].x, MulSIMD( intensity.x, fxdot[b] ) );
+				sun[b].y = AddSIMD( sun[b].y, MulSIMD( intensity.y, fxdot[b] ) );
+				sun[b].z = AddSIMD( sun[b].z, MulSIMD( intensity.z, fxdot[b] ) );
+				sunAmount[b] = AddSIMD( sunAmount[b], fxdot[b] );
+			}
+			break;
+		}
+		case emit_skyambient:
+		{
+			if ( !g_bRealSkyLight )
+			{
+				FourVectors intensity;
+				intensity.DuplicateVector( dl->light.intensity );
+				for ( int b = 0; b < 4; b++ )
+				{
+					skyAmbient[b].x = AddSIMD( skyAmbient[b].x, MulSIMD( intensity.x, fxdot[b] ) );
+					skyAmbient[b].y = AddSIMD( skyAmbient[b].y, MulSIMD( intensity.y, fxdot[b] ) );
+					skyAmbient[b].z = AddSIMD( skyAmbient[b].z, MulSIMD( intensity.z, fxdot[b] ) );
+				}
+			}
+			else
+			{
+				float lum = dl->light.intensity.x * 0.2125f + dl->light.intensity.y * 0.7154f + dl->light.intensity.z * 0.0721f;
+				fltx4 lum4 = ReplicateX4( lum );
+				for ( int b = 0; b < 4; b++ )
+				{
+					skyAmbient[b].x = AddSIMD( skyAmbient[b].x, MulSIMD( out.m_vRealSkyColor[b].x, lum4 ) );
+					skyAmbient[b].y = AddSIMD( skyAmbient[b].y, MulSIMD( out.m_vRealSkyColor[b].y, lum4 ) );
+					skyAmbient[b].z = AddSIMD( skyAmbient[b].z, MulSIMD( out.m_vRealSkyColor[b].z, lum4 ) );
+				}
+			}
+			break;
+		}
+		default:
+		{
+			FourVectors intensity;
+			intensity.DuplicateVector( dl->light.intensity );
+			for ( int b = 0; b < 4; b++ )
+			{
+				direct[b].x = AddSIMD( direct[b].x, MulSIMD( intensity.x, fxdot[b] ) );
+				direct[b].y = AddSIMD( direct[b].y, MulSIMD( intensity.y, fxdot[b] ) );
+				direct[b].z = AddSIMD( direct[b].z, MulSIMD( intensity.z, fxdot[b] ) );
+			}
+			break;
+		}
+		}
+	}
+
+	for ( int b = 0; b < 4; b++ )
+	{
+		direct[b] += skyAmbient[b];
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		for ( int b = 0; b < 4; b++ )
+		{
+			outDirect[i][b] = direct[b].Vec( i );
+			outSun[i][b] = sun[b].Vec( i );
+			outSkyAmbient[i][b] = skyAmbient[b].Vec( i );
+			outSunAmount[i][b] = SubFloat( sunAmount[b], i );
+		}
+	}
+}
+
+static void ComputeIndirectLightingAt4Points(
+	FourVectors const &pos,
+	FourVectors *pNormals,
+	Vector outIndirect[4][4],
+	unsigned int nFlags,
+	int iThread )
+{
+	bool b1 = ( nFlags & 1 ) != 0;
+	bool b2 = ( ( nFlags >> 1 ) & 1 ) != 0;
+	for ( int i = 0; i < 4; i++ )
+	{
+		Vector norms[4];
+		for ( int b = 0; b < 4; b++ )
+		{
+			norms[b] = pNormals[b].Vec( i );
+		}
+		Vector pt = pos.Vec( i );
+		ComputeIndirectLightingAtPoint( pt, norms, outIndirect[i], 4, iThread, b1, b2 );
+	}
+}
+
 void ComputeDirectLightingAtPoint( Vector &position, Vector &normal, Vector &outColor, int iThread,
 								   int static_prop_id_to_skip=-1, int nLFlags = 0)
 {
@@ -1220,6 +1545,7 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
 
 	int iCurColorVertsArray = 0;
 	int iCurColorTexelsArray = 0;
+	int nNumColors = g_nStaticPropLighting;
 
 	for ( int bodyID = 0; bodyID < pStudioHdr->numbodyparts; ++bodyID )
 	{
@@ -1250,15 +1576,28 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
 
 						if (colorVerts)
 						{
-							prop.m_MeshData[nMeshIdx].m_VertexColors.AddMultipleToTail( pStripGroup->numVerts );
+							prop.m_MeshData[nMeshIdx].m_VertexColors.AddMultipleToTail( pStripGroup->numVerts * nNumColors );
 							prop.m_MeshData[nMeshIdx].m_nLod = nLod;
+							prop.m_MeshData[nMeshIdx].m_nVertexes = pStripGroup->numVerts;
 
 							for ( int nVertex = 0; nVertex < pStripGroup->numVerts; ++nVertex )
 							{
-								int nIndex = pMesh->vertexoffset + pStripGroup->pVertex( nVertex )->origMeshVertID;
+								int nIndex = pMesh->vertexoffset + pStripGroup->GetOrigMeshVertID( nVertex );
 
 								Assert( nIndex < pStudioModel->numvertices );
-								prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex] = (*colorVerts)[nIndex].m_Color;
+								if ( nNumColors <= 1 )
+								{
+									VectorCopy( (*colorVerts)[nIndex].m_Color, prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex].AsVector3D() );
+									prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex].w = (*colorVerts)[nIndex].m_flSunAmount[0];
+								}
+								else
+								{
+									for ( int nColor = 0; nColor < nNumColors; ++nColor )
+									{
+										VectorCopy( (*colorVerts)[nIndex].m_ColorBump[nColor], prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex * nNumColors + nColor].AsVector3D() );
+										prop.m_MeshData[nMeshIdx].m_VertexColors[nVertex * nNumColors + nColor].w = (*colorVerts)[nIndex].m_flSunAmount[nColor + 1];
+									}
+								}
 							}
 						}
 
@@ -1308,194 +1647,262 @@ void CVradStaticPropMgr::ApplyLightingToStaticProp( int iStaticProp, CStaticProp
 //-----------------------------------------------------------------------------
 void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int prop_index, CComputeStaticPropLightingResults *pResults )
 {
-	CUtlVector<badVertex_t>		badVerts;
-
 	StaticPropDict_t &dict = m_StaticPropDict[prop.m_ModelIdx];
 	studiohdr_t	*pStudioHdr = dict.m_pStudioHdr;
 	OptimizedModel::FileHeader_t *pVtxHdr = (OptimizedModel::FileHeader_t *)dict.m_VtxBuf.Base();
 	if ( !pStudioHdr || !pVtxHdr )
 	{
-		// must have model and its verts for lighting computation
-		// game will fallback to fullbright
 		return;
 	}
 
-	const bool withVertexLighting = (prop.m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING) == 0;
-	const bool withTexelLighting = (prop.m_Flags & STATIC_PROP_NO_PER_TEXEL_LIGHTING) == 0;
-
-	if (!withVertexLighting && !withTexelLighting)
+	const bool withVertexLighting = ( prop.m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING ) == 0;
+	const bool withTexelLighting = ( prop.m_Flags & STATIC_PROP_NO_PER_TEXEL_LIGHTING ) == 0;
+	if ( !withVertexLighting && !withTexelLighting )
 		return;
 
-	const int skip_prop = (g_bDisablePropSelfShadowing || (prop.m_Flags & STATIC_PROP_NO_SELF_SHADOWING)) ? prop_index : -1;
-	const int nFlags = ( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS ) ? GATHERLFLAGS_IGNORE_NORMALS : 0;
+	const int skip_prop = ( !g_bDisablePropNoSelfShadowing && ( g_bDisablePropSelfShadowing || ( prop.m_Flags & STATIC_PROP_NO_SELF_SHADOWING ) ) ) ? prop_index : -1;
+	const int nFlags = ( !g_bDisablePropIgnoreNormals && ( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS ) ) ? GATHERLFLAGS_IGNORE_NORMALS : 0;
 
 	VMPI_SetCurrentStage( "ComputeLighting" );
 
 	matrix3x4_t	matPos, matNormal;
-	AngleMatrix(prop.m_Angles, prop.m_Origin, matPos);
-	AngleMatrix(prop.m_Angles, matNormal);
-	
+	AngleMatrix( prop.m_Angles, prop.m_Origin, matPos );
+	AngleMatrix( prop.m_Angles, matNormal );
+
+	Vector corners[8];
+	corners[0].Init( dict.m_Mins.x, dict.m_Mins.y, dict.m_Mins.z );
+	corners[1].Init( dict.m_Maxs.x, dict.m_Mins.y, dict.m_Mins.z );
+	corners[2].Init( dict.m_Mins.x, dict.m_Maxs.y, dict.m_Mins.z );
+	corners[3].Init( dict.m_Maxs.x, dict.m_Maxs.y, dict.m_Mins.z );
+	corners[4].Init( dict.m_Mins.x, dict.m_Mins.y, dict.m_Maxs.z );
+	corners[5].Init( dict.m_Maxs.x, dict.m_Mins.y, dict.m_Maxs.z );
+	corners[6].Init( dict.m_Mins.x, dict.m_Maxs.y, dict.m_Maxs.z );
+	corners[7].Init( dict.m_Maxs.x, dict.m_Maxs.y, dict.m_Maxs.z );
+
+	Vector worldMins( FLT_MAX, FLT_MAX, FLT_MAX );
+	Vector worldMaxs( -FLT_MAX, -FLT_MAX, -FLT_MAX );
+	for ( int c = 0; c < 8; c++ )
+	{
+		Vector w;
+		VectorTransform( corners[c], matPos, w );
+		worldMins.x = min( worldMins.x, w.x );
+		worldMins.y = min( worldMins.y, w.y );
+		worldMins.z = min( worldMins.z, w.z );
+		worldMaxs.x = max( worldMaxs.x, w.x );
+		worldMaxs.y = max( worldMaxs.y, w.y );
+		worldMaxs.z = max( worldMaxs.z, w.z );
+	}
+
+	int rootNode = FindCommonNodeForBox( worldMins, worldMaxs );
+
+	struct PropVertNormal_t
+	{
+		Vector m_Normal;
+		Vector m_Pad[2];
+	};
+
 	for ( int bodyID = 0; bodyID < pStudioHdr->numbodyparts; ++bodyID )
 	{
-		OptimizedModel::BodyPartHeader_t* pVtxBodyPart = pVtxHdr->pBodyPart( bodyID );
 		mstudiobodyparts_t *pBodyPart = pStudioHdr->pBodypart( bodyID );
 
 		for ( int modelID = 0; modelID < pBodyPart->nummodels; ++modelID )
 		{
-			OptimizedModel::ModelHeader_t* pVtxModel = pVtxBodyPart->pModel(modelID);
 			mstudiomodel_t *pStudioModel = pBodyPart->pModel( modelID );
 
-			if (withTexelLighting)
-			{
-				CUtlVector<colorTexel_t> *pColorTexelArray = new CUtlVector<colorTexel_t>;
-				pResults->m_ColorTexelsArrays.AddToTail(pColorTexelArray);
-			}
-			
-			// light all unique vertexes
 			CUtlVector<colorVertex_t> *pColorVertsArray = new CUtlVector<colorVertex_t>;
 			pResults->m_ColorVertsArrays.AddToTail( pColorVertsArray );
-						
-			CUtlVector<colorVertex_t> &colorVerts = *pColorVertsArray; 
-			colorVerts.EnsureCount( pStudioModel->numvertices );
-			memset( colorVerts.Base(), 0, colorVerts.Count() * sizeof(colorVertex_t) );
 
-			int numVertexes = 0;
+			CUtlVector<colorVertex_t> &colorVerts = *pColorVertsArray;
+			colorVerts.EnsureCount( pStudioModel->numvertices );
+			memset( colorVerts.Base(), 0, colorVerts.Count() * sizeof( colorVertex_t ) );
+
+			CUtlVector<PropVertNormal_t> vertNormals;
+			vertNormals.EnsureCount( pStudioModel->numvertices );
+			memset( vertNormals.Base(), 0, vertNormals.Count() * sizeof( PropVertNormal_t ) );
+
+			bool bHasBadVerts = false;
+
 			for ( int meshID = 0; meshID < pStudioModel->nummeshes; ++meshID )
 			{
 				mstudiomesh_t *pStudioMesh = pStudioModel->pMesh( meshID );
-				const mstudio_meshvertexdata_t *vertData = pStudioMesh->GetVertexData((void *)pStudioHdr);
+				const mstudio_meshvertexdata_t *vertData = pStudioMesh->GetVertexData( (void *)pStudioHdr );
 
-				Assert(vertData); // This can only return NULL on X360 for now
-				
-				// TODO: Move this into its own function. In fact, refactor this whole function.
-				if (withTexelLighting)
+				for ( int v = 0; v < pStudioMesh->numvertices; v += 4 )
 				{
-					GenerateLightmapSamplesForMesh( matPos, matNormal, iThread, skip_prop, nFlags, prop.m_LightmapImageWidth, prop.m_LightmapImageHeight, pStudioHdr, pStudioModel, pVtxModel, meshID, pResults );
-				}
+					int batchCount = min( 4, pStudioMesh->numvertices - v );
+					int last = batchCount - 1;
+					Vector posArr[4];
+					Vector normArr[4];
+					posArr[0] = *vertData->Position( v + min( 0, last ) );
+					normArr[0] = *vertData->Normal( v + min( 0, last ) );
+					posArr[1] = *vertData->Position( v + min( 1, last ) );
+					normArr[1] = *vertData->Normal( v + min( 1, last ) );
+					posArr[2] = *vertData->Position( v + min( 2, last ) );
+					normArr[2] = *vertData->Normal( v + min( 2, last ) );
+					posArr[3] = *vertData->Position( v + min( 3, last ) );
+					normArr[3] = *vertData->Normal( v + min( 3, last ) );
 
-				// If we do lightmapping, we also do vertex lighting as a potential fallback. This may change.
-				for ( int vertexID = 0; vertexID < pStudioMesh->numvertices; ++vertexID )
-				{
-					Vector sampleNormal;
-					Vector samplePosition;
-					// transform position and normal into world coordinate system
-					VectorTransform(*vertData->Position(vertexID), matPos, samplePosition);
-					VectorTransform(*vertData->Normal(vertexID), matNormal, sampleNormal);
+					FourVectors pos4, norm4;
+					pos4.LoadAndSwizzle( posArr[0], posArr[1], posArr[2], posArr[3] );
+					norm4.LoadAndSwizzle( normArr[0], normArr[1], normArr[2], normArr[3] );
+					pos4.TransformBy( matPos );
+					norm4.TransformBy( matNormal );
 
-					if ( PositionInSolid( samplePosition ) )
+					for ( int k = 0; k < batchCount; k++ )
 					{
-						// vertex is in solid, add to the bad list, and recover later
-						badVertex_t badVertex;
-						badVertex.m_ColorVertex = numVertexes;
-						badVertex.m_Position = samplePosition;
-						badVertex.m_Normal = sampleNormal;
-						badVerts.AddToTail( badVertex );			
-					}
-					else
-					{
-						Vector direct_pos=samplePosition;
-							
-						
-
-						Vector directColor(0,0,0);
-						ComputeDirectLightingAtPoint( direct_pos,
-														sampleNormal, directColor, iThread,
-														skip_prop, nFlags );
-						Vector indirectColor(0,0,0);
-
-						if (g_bShowStaticPropNormals)
+						int dstIdx = pStudioMesh->vertexoffset + v + k;
+						Vector samplePos = pos4.Vec( k );
+						Vector sampleNormal = norm4.Vec( k );
+						for ( int a = 0; a < 3; a++ )
 						{
-							directColor= sampleNormal;
-							directColor += Vector(1.0,1.0,1.0);
-							directColor *= 50.0;
+							sampleNormal[a] = floorf( sampleNormal[a] * 512.0f + 0.5f ) * ( 1.0f / 512.0f );
 						}
-						else
-						{
-							if (numbounce >= 1)
-								ComputeIndirectLightingAtPoint( 
-									samplePosition, sampleNormal, 
-									indirectColor, iThread, true,
-									( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS) != 0 );
-						}
-						
-						colorVerts[numVertexes].m_bValid = true;
-						colorVerts[numVertexes].m_Position = samplePosition;
-						VectorAdd( directColor, indirectColor, colorVerts[numVertexes].m_Color );
+						JitterVertexPosition( samplePos );
+						samplePos += sampleNormal;
+
+						colorVerts[dstIdx].m_Position = samplePos;
+						vertNormals[dstIdx].m_Normal = sampleNormal;
+
+						int leaf = PointLeafnum_r( samplePos, rootNode );
+						bool bValid = ( dleafs[leaf].contents & CONTENTS_SOLID ) == 0;
+						colorVerts[dstIdx].m_bValid = bValid;
+						if ( !bValid )
+							bHasBadVerts = true;
 					}
-					
-					numVertexes++;
 				}
 			}
-			
-			// color in the bad vertexes
-			// when entire model has no lighting origin and no valid neighbors
-			// must punt, leave black coloring
-			if ( badVerts.Count() && ( prop.m_bLightingOriginValid || badVerts.Count() != numVertexes ) )
+
+			if ( bHasBadVerts )
 			{
-				for ( int nBadVertex = 0; nBadVertex < badVerts.Count(); nBadVertex++ )
-				{		
+				for ( int v = 0; v < pStudioModel->numvertices; v++ )
+				{
+					if ( colorVerts[v].m_bValid )
+						continue;
+
 					Vector bestPosition;
 					if ( prop.m_bLightingOriginValid )
 					{
-						// use the specified lighting origin
-						VectorCopy( prop.m_LightingOrigin, bestPosition );
+						bestPosition = prop.m_LightingOrigin;
 					}
 					else
 					{
-						// find the closest valid neighbor
 						int best = 0;
-						float closest = FLT_MAX;
-						for ( int nColorVertex = 0; nColorVertex < numVertexes; nColorVertex++ )
+						float closestSq = FLT_MAX;
+						for ( int c = 0; c < pStudioModel->numvertices; c++ )
 						{
-							if ( !colorVerts[nColorVertex].m_bValid )
-							{
-								// skip invalid neighbors
+							if ( !colorVerts[c].m_bValid )
 								continue;
-							}
-							Vector delta;
-							VectorSubtract( colorVerts[nColorVertex].m_Position, badVerts[nBadVertex].m_Position, delta );
-							float distance = VectorLength( delta );
-							if ( distance < closest )
+							float distSq = ( colorVerts[v].m_Position - colorVerts[c].m_Position ).LengthSqr();
+							if ( distSq < closestSq )
 							{
-								closest = distance;
-								best    = nColorVertex;
+								closestSq = distSq;
+								best = c;
 							}
 						}
-
-						// use the best neighbor as the direction to crawl
-						VectorCopy( colorVerts[best].m_Position, bestPosition );
+						bestPosition = colorVerts[best].m_Position;
 					}
 
-					// crawl toward best position
-					// sudivide to determine a closer valid point to the bad vertex, and re-light
-					Vector midPosition;
-					int numIterations = 20;
-					while ( --numIterations > 0 )
+					int subdiv = 1;
+					for ( int pass = 0; pass < 3; pass++ )
 					{
-						VectorAdd( bestPosition, badVerts[nBadVertex].m_Position, midPosition );
-						VectorScale( midPosition, 0.5f, midPosition );
-						if ( PositionInSolid( midPosition ) )
-							break;
-						bestPosition = midPosition;
+						int steps = subdiv * 8;
+						subdiv *= 2;
+						float flStep = 1.0f / (float)subdiv;
+						for ( int s = 0; s < steps; s++ )
+						{
+							Vector mid = bestPosition + ( colorVerts[v].m_Position - bestPosition ) * flStep;
+							int leaf = PointLeafnum_r( mid, rootNode );
+							if ( dleafs[leaf].contents & CONTENTS_SOLID )
+								break;
+							bestPosition = mid;
+						}
 					}
-
-					// re-light from better position
-					Vector directColor;
-					ComputeDirectLightingAtPoint( bestPosition, badVerts[nBadVertex].m_Normal, directColor, iThread );
-
-					Vector indirectColor;
-					ComputeIndirectLightingAtPoint( bestPosition, badVerts[nBadVertex].m_Normal,
-													indirectColor, iThread, true );
-
-					// save results, not changing valid status
-					// to ensure this offset position is not considered as a viable candidate
-					colorVerts[badVerts[nBadVertex].m_ColorVertex].m_Position = bestPosition;
-					VectorAdd( directColor, indirectColor, colorVerts[badVerts[nBadVertex].m_ColorVertex].m_Color );
+					colorVerts[v].m_Position = bestPosition;
 				}
 			}
-			
-			// discard bad verts
-			badVerts.Purge();
+
+			for ( int v = 0; v < pStudioModel->numvertices; v += 4 )
+			{
+				int batchCount = min( 4, pStudioModel->numvertices - v );
+				Vector posArr[4];
+				Vector normArr[4];
+				for ( int k = 0; k < 4; k++ )
+				{
+					int idx = v + min( k, batchCount - 1 );
+					posArr[k] = colorVerts[idx].m_Position;
+					normArr[k] = vertNormals[idx].m_Normal;
+				}
+
+				FourVectors pos4;
+				FourVectors normals4[4];
+				pos4.LoadAndSwizzle( posArr[0], posArr[1], posArr[2], posArr[3] );
+				normals4[0].LoadAndSwizzle( normArr[0], normArr[1], normArr[2], normArr[3] );
+
+				FourVectors tangent4, binormal4;
+				BuildPropTangentBasis4( normals4[0], &tangent4, &binormal4 );
+				for ( int b = 0; b < 3; b++ )
+				{
+					fltx4 bx = ReplicateX4( g_localBumpBasis[b].x );
+					fltx4 by = ReplicateX4( g_localBumpBasis[b].y );
+					fltx4 bz = ReplicateX4( g_localBumpBasis[b].z );
+					normals4[b + 1].x = AddSIMD( AddSIMD( MulSIMD( tangent4.x, bx ), MulSIMD( binormal4.x, by ) ), MulSIMD( normals4[0].x, bz ) );
+					normals4[b + 1].y = AddSIMD( AddSIMD( MulSIMD( tangent4.y, bx ), MulSIMD( binormal4.y, by ) ), MulSIMD( normals4[0].y, bz ) );
+					normals4[b + 1].z = AddSIMD( AddSIMD( MulSIMD( tangent4.z, bx ), MulSIMD( binormal4.z, by ) ), MulSIMD( normals4[0].z, bz ) );
+				}
+
+				Vector direct[4][4];
+				Vector sun[4][4];
+				Vector skyAmbient[4][4];
+				float sunAmount[4][4];
+				ComputeDirectLightingAt4Points( &pos4, normals4, direct, sun, skyAmbient, sunAmount, skip_prop, nFlags, iThread );
+
+				Vector indirect[4][4];
+				if ( numbounce >= 1 )
+				{
+					ComputeIndirectLightingAt4Points( pos4, normals4, indirect, nFlags, iThread );
+				}
+				else
+				{
+					memset( indirect, 0, sizeof( indirect ) );
+				}
+
+				Vector4D xao[4];
+				for ( int i = 0; i < 4; i++ )
+				{
+					xao[i].Init( 1.0f, 1.0f, 1.0f, 1.0f );
+				}
+				if ( g_bXAO && ( g_bDisablePropIgnoreNormals || !( prop.m_Flags & STATIC_PROP_IGNORE_NORMALS ) ) )
+				{
+					ComputeXAOAt4Points( pos4, normals4, xao );
+				}
+
+				for ( int k = 0; k < batchCount; k++ )
+				{
+					for ( int b = 0; b < 4; b++ )
+					{
+						float flXAO = xao[k][b];
+						float flDirectScale = 1.0f + ( flXAO - 1.0f ) * 0.375f;
+						direct[k][b] = ( direct[k][b] - skyAmbient[k][b] * ( 1.0f - flXAO ) * 0.375f ) * flDirectScale;
+						sun[k][b] *= flDirectScale;
+						sunAmount[k][b] *= flDirectScale;
+						indirect[k][b] *= flXAO;
+					}
+
+					NormalizeBumpVectors( &direct[k][0], &direct[k][1] );
+					NormalizeBumpVectors( &sun[k][0], &sun[k][1] );
+					NormalizeBumpXAO( &sunAmount[k][0], &sunAmount[k][1], &sunAmount[k][2], &sunAmount[k][3] );
+					NormalizeBumpVectors( &indirect[k][0], &indirect[k][1] );
+
+					colorVertex_t &cv = colorVerts[v + k];
+					cv.m_Color = direct[k][0] + sun[k][0] + indirect[k][0];
+					cv.m_flSunAmount[0] = sunAmount[k][0];
+					for ( int b = 0; b < 3; b++ )
+					{
+						cv.m_ColorBump[b] = direct[k][b + 1] + sun[k][b + 1] + indirect[k][b + 1];
+						cv.m_flSunAmount[b + 1] = sunAmount[k][b + 1];
+					}
+				}
+			}
 		}
 	}
 }
@@ -1503,7 +1910,7 @@ void CVradStaticPropMgr::ComputeLighting( CStaticProp &prop, int iThread, int pr
 //-----------------------------------------------------------------------------
 // Write the lighitng to bsp pak lump
 //-----------------------------------------------------------------------------
-void CVradStaticPropMgr::SerializeLighting()
+void CVradStaticPropMgr::SerializeLighting( bool bRGBE )
 {
 	char		filename[MAX_PATH];
 	CUtlBuffer	utlBuf;
@@ -1527,25 +1934,27 @@ void CVradStaticPropMgr::SerializeLighting()
 		if ( m_StaticProps[i].m_Flags & STATIC_PROP_NO_PER_VERTEX_LIGHTING )
 			continue;
 
-		if (g_bHDR)
+		if ( bRGBE )
 		{
-			sprintf( filename, "sp_hdr_%d.vhv", i );
+			sprintf( filename, "sp_rgbe_%d.vhv", i );
 		}
 		else
 		{
-			sprintf( filename, "sp_%d.vhv", i );
+			sprintf( filename, g_bHDR ? "sp_hdr_%d.vhv" : "sp_%d.vhv", i );
 		}
 
 		int totalVertexes = 0;
 		for ( int j=0; j<m_StaticProps[i].m_MeshData.Count(); j++ )
 		{
-			totalVertexes += m_StaticProps[i].m_MeshData[j].m_VertexColors.Count();
+			totalVertexes += m_StaticProps[i].m_MeshData[j].m_nVertexes;
 		}
+
+		int nStreams = bRGBE ? 4 : g_nStaticPropLighting;
 
 		// allocate a buffer with enough padding for alignment
 		size = sizeof( HardwareVerts::FileHeader_t ) + 
 				m_StaticProps[i].m_MeshData.Count()*sizeof(HardwareVerts::MeshHeader_t) +
-				totalVertexes*4 + 2*512;
+				totalVertexes * 4 * nStreams + 2*512;
 		utlBuf.EnsureCapacity( size );
 		Q_memset( utlBuf.Base(), 0, size );
 
@@ -1558,8 +1967,8 @@ void CVradStaticPropMgr::SerializeLighting()
 		// construct header
 		pVhvHdr->m_nVersion     = VHV_VERSION;
 		pVhvHdr->m_nChecksum    = m_StaticPropDict[m_StaticProps[i].m_ModelIdx].m_pStudioHdr->checksum;
-		pVhvHdr->m_nVertexFlags = VERTEX_COLOR;
-		pVhvHdr->m_nVertexSize  = 4;
+		pVhvHdr->m_nVertexFlags = bRGBE ? VERTEX_TEXCOORD_SIZE( 0, 4 ) : ( ( nStreams <= 1 ) ? VERTEX_COLOR : VERTEX_NORMAL );
+		pVhvHdr->m_nVertexSize  = 4 * nStreams;
 		pVhvHdr->m_nVertexes    = totalVertexes;
 		pVhvHdr->m_nMeshes      = m_StaticProps[i].m_MeshData.Count();
 
@@ -1568,24 +1977,49 @@ void CVradStaticPropMgr::SerializeLighting()
 			// construct mesh dictionary
 			HardwareVerts::MeshHeader_t *pMesh = pVhvHdr->pMesh( n );
 			pMesh->m_nLod      = m_StaticProps[i].m_MeshData[n].m_nLod;
-			pMesh->m_nVertexes = m_StaticProps[i].m_MeshData[n].m_VertexColors.Count();
+			pMesh->m_nVertexes = m_StaticProps[i].m_MeshData[n].m_nVertexes;
 			pMesh->m_nOffset   = (unsigned int)pVertexData - (unsigned int)pVhvHdr; 
 
 			// construct vertexes
-			for (int k=0; k<pMesh->m_nVertexes; k++)
+			for (int k=0; k<m_StaticProps[i].m_MeshData[n].m_VertexColors.Count(); k++)
 			{
-				Vector &vertexColor = m_StaticProps[i].m_MeshData[n].m_VertexColors[k];
+				Vector4D &vertexColor = m_StaticProps[i].m_MeshData[n].m_VertexColors[k];
 
 				ColorRGBExp32 rgbColor;
-				VectorToColorRGBExp32( vertexColor, rgbColor );
-				unsigned char dstColor[4];
-				ConvertRGBExp32ToRGBA8888( &rgbColor, dstColor );
+				VectorToColorRGBExp32( vertexColor.AsVector3D(), rgbColor );
+				if ( bRGBE )
+				{
+					pVertexData[0] = rgbColor.b;
+					pVertexData[1] = rgbColor.g;
+					pVertexData[2] = rgbColor.r;
+					pVertexData[3] = (unsigned char)( rgbColor.exponent + 128 );
+					if ( ( k % 3 ) == 2 )
+					{
+						pVertexData += 4;
+						Vector4D *pColors = m_StaticProps[i].m_MeshData[n].m_VertexColors.Base();
+						float sx = max( 0.0f, pColors[k - 2].w ) * 255.0f;
+						float sy = max( 0.0f, pColors[k - 1].w ) * 255.0f;
+						float sz = max( 0.0f, pColors[k].w ) * 255.0f;
+						Vector sunVec( sx, sy, sz );
+						ColorRGBExp32 sunRGBE;
+						VectorToColorRGBExp32( sunVec, sunRGBE );
+						pVertexData[0] = sunRGBE.b;
+						pVertexData[1] = sunRGBE.g;
+						pVertexData[2] = sunRGBE.r;
+						pVertexData[3] = (unsigned char)( sunRGBE.exponent + 128 );
+					}
+				}
+				else
+				{
+					unsigned char dstColor[4];
+					ConvertRGBExp32ToRGBA8888( &rgbColor, dstColor );
 
-				// b,g,r,a order
-				pVertexData[0] = dstColor[2];
-				pVertexData[1] = dstColor[1];
-				pVertexData[2] = dstColor[0];
-				pVertexData[3] = dstColor[3];
+					// b,g,r,a order
+					pVertexData[0] = dstColor[2];
+					pVertexData[1] = dstColor[1];
+					pVertexData[2] = dstColor[0];
+					pVertexData[3] = RoundFloatToByte( clamp<float>( m_StaticProps[i].m_MeshData[n].m_VertexColors[k].w * 255.0f + 0.5f, 0.0f, 255.0f ) );
+				}
 				pVertexData += 4;
 			}
 		}
@@ -1800,7 +2234,11 @@ void CVradStaticPropMgr::ComputeLighting( int iThread )
 	m_bIgnoreStaticPropTrace = false;
 
 	// save data to bsp
-	SerializeLighting();
+	SerializeLighting( false );
+	if ( g_nStaticPropLighting > 1 )
+	{
+		SerializeLighting( true );
+	}
 
 	EndPacifier( true );
 }
@@ -1826,7 +2264,7 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 		CStaticProp &prop = m_StaticProps[nProp];
 		StaticPropDict_t &dict = m_StaticPropDict[prop.m_ModelIdx];
 
-		if ( prop.m_Flags & STATIC_PROP_NO_SHADOW )
+		if ( !g_bDisablePropNoShadow && ( prop.m_Flags & STATIC_PROP_NO_SHADOW ) )
 			continue;
 
 		// If not using static prop polys, use AABB
@@ -1865,7 +2303,8 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 		if ( !pStudioHdr || !pVtxHdr )
 		{
 			// must have model and its verts for decoding triangles
-			return;
+			printf( "Can't get studio header (%p) and vertex data (%p) for %s\n", pStudioHdr, pVtxHdr, pStudioHdr ? pStudioHdr->name : "***unknown***" );
+			continue;
 		}
 		// only init the triangle table the first time
 		bool bInitTriangles = dict.m_triangleMaterialIndex.Count() ? false : true;
@@ -1928,77 +2367,62 @@ void CVradStaticPropMgr::AddPolysForRayTrace( void )
 						{
 							OptimizedModel::StripHeader_t *pStrip = pStripGroup->pStrip( nStrip );
 
-							if ( pStrip->flags & OptimizedModel::STRIP_IS_TRILIST )
+							for ( int i = 0; i < pStrip->numIndices; i += 3 )
 							{
-								for ( int i = 0; i < pStrip->numIndices; i += 3 )
+								int idx = pStrip->indexOffset + i;
+
+								unsigned short i1 = *pStripGroup->pIndex( idx );
+								unsigned short i2 = *pStripGroup->pIndex( idx + 1 );
+								unsigned short i3 = *pStripGroup->pIndex( idx + 2 );
+
+								int vertex1 = pStripGroup->GetOrigMeshVertID( i1 );
+								int vertex2 = pStripGroup->GetOrigMeshVertID( i2 );
+								int vertex3 = pStripGroup->GetOrigMeshVertID( i3 );
+
+								// transform position into world coordinate system
+								matrix3x4_t	matrix;
+								AngleMatrix( prop.m_Angles, prop.m_Origin, matrix );
+
+								Vector position1;
+								Vector position2;
+								Vector position3;
+								VectorTransform( *vertData->Position( vertex1 ), matrix, position1 );
+								VectorTransform( *vertData->Position( vertex2 ), matrix, position2 );
+								VectorTransform( *vertData->Position( vertex3 ), matrix, position3 );
+								unsigned short flags = 0;
+								int materialIndex = -1;
+								Vector color = vec3_origin;
+								if ( shadowTextureIndex >= 0 )
 								{
-									int idx = pStrip->indexOffset + i;
-
-									unsigned short i1 = *pStripGroup->pIndex( idx );
-									unsigned short i2 = *pStripGroup->pIndex( idx + 1 );
-									unsigned short i3 = *pStripGroup->pIndex( idx + 2 );
-
-									int vertex1 = pStripGroup->pVertex( i1 )->origMeshVertID;
-									int vertex2 = pStripGroup->pVertex( i2 )->origMeshVertID;
-									int vertex3 = pStripGroup->pVertex( i3 )->origMeshVertID;
-
-									// transform position into world coordinate system
-									matrix3x4_t	matrix;
-									AngleMatrix( prop.m_Angles, prop.m_Origin, matrix );
-
-									Vector position1;
-									Vector position2;
-									Vector position3;
-									VectorTransform( *vertData->Position( vertex1 ), matrix, position1 );
-									VectorTransform( *vertData->Position( vertex2 ), matrix, position2 );
-									VectorTransform( *vertData->Position( vertex3 ), matrix, position3 );
-									unsigned short flags = 0;
-									int materialIndex = -1;
-									Vector color = vec3_origin;
-									if ( shadowTextureIndex >= 0 )
+									if ( bInitTriangles )
 									{
-										if ( bInitTriangles )
+										// add texture space and texture index to material database
+										// now
+										float coverage = g_ShadowTextureList.ComputeCoverageForTriangle(shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
+										if ( coverage < 1.0f )
 										{
-											// add texture space and texture index to material database
-											// now
-											float coverage = g_ShadowTextureList.ComputeCoverageForTriangle(shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
-											if ( coverage < 1.0f )
-											{
-												materialIndex = g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
-												color.x = coverage;
-											}
-											else
-											{
-												materialIndex = -1;
-											}
-											dict.m_triangleMaterialIndex.AddToTail(materialIndex);
+											materialIndex = g_ShadowTextureList.AddMaterialEntry( shadowTextureIndex, *vertData->Texcoord(vertex1), *vertData->Texcoord(vertex2), *vertData->Texcoord(vertex3) );
+											color.x = coverage;
 										}
 										else
 										{
-											materialIndex = dict.m_triangleMaterialIndex[triangleIndex];
-											triangleIndex++;
+											materialIndex = -1;
 										}
-										if ( materialIndex >= 0 )
-										{
-											flags = FCACHETRI_TRANSPARENT;
-										}
+										dict.m_triangleMaterialIndex.AddToTail(materialIndex);
 									}
-// 		printf( "\ngl 3\n" );
-// 		printf( "gl %6.3f %6.3f %6.3f 1 0 0\n", XYZ(position1));
-// 		printf( "gl %6.3f %6.3f %6.3f 0 1 0\n", XYZ(position2));
-// 		printf( "gl %6.3f %6.3f %6.3f 0 0 1\n", XYZ(position3));
-									g_RtEnv.AddTriangle( TRACE_ID_STATICPROP | nProp,
-														 position1, position2, position3,
-														 color, flags, materialIndex);
+									else
+									{
+										materialIndex = dict.m_triangleMaterialIndex[triangleIndex];
+										triangleIndex++;
+									}
+									if ( materialIndex >= 0 )
+									{
+										flags = FCACHETRI_TRANSPARENT;
+									}
 								}
-							}
-							else
-							{
-								// all tris expected to be discrete tri lists
-								// must fixme if stripping ever occurs
-								printf( "unexpected strips found\n" );
-								Assert( 0 );
-								return;
+								g_RtEnv.AddTriangle( TRACE_ID_STATICPROP | nProp,
+													 position1, position2, position3,
+													 color, flags, materialIndex);
 							}
 						}
 					}
@@ -2430,7 +2854,7 @@ static void GenerateLightmapSamplesForMesh( const matrix3x4_t& _matPos, const ma
 				ComputeDirectLightingAtPoint( colorTexels[linearPos].m_WorldPosition, colorTexels[linearPos].m_WorldNormal, directColor, _iThread, _skipProp, _flags);
 
 				if (numbounce >= 1) {
-					ComputeIndirectLightingAtPoint( colorTexels[linearPos].m_WorldPosition, colorTexels[linearPos].m_WorldNormal, indirectColor, _iThread, true, (_flags & GATHERLFLAGS_IGNORE_NORMALS) != 0 );
+					ComputeIndirectLightingAtPoint( colorTexels[linearPos].m_WorldPosition, &colorTexels[linearPos].m_WorldNormal, &indirectColor, 1, _iThread, true, (_flags & GATHERLFLAGS_IGNORE_NORMALS) != 0 );
 				}
 
 				VectorAdd(directColor, indirectColor, colorTexels[linearPos].m_Color);

@@ -29,6 +29,8 @@
 #include "byteswap.h"
 #include "writebsp.h"
 
+static CUtlVector<entity_t *> s_DetailBlockers;
+
 //-----------------------------------------------------------------------------
 // Information about particular detail object types
 //-----------------------------------------------------------------------------
@@ -198,7 +200,7 @@ static void ParseDetailGroup( int detailId, KeyValues* pGroupKeyValues )
 					model.m_flRandomScaleStdDev = pIter->GetFloat( "spriterandomscale", 0.0f );
 
 					// sway is a percent of max sway, cl_detail_max_sway
-					float flSway = clamp( pIter->GetFloat( "sway", 0.0f ), 0.0, 1.0 );
+					float flSway = clamp<float>( pIter->GetFloat( "sway", 0.0f ), 0.0f, 1.0f );
 					model.m_SwayAmount = (unsigned char)( 255.0 * flSway );
 
 					// shape angle
@@ -207,7 +209,7 @@ static void ParseDetailGroup( int detailId, KeyValues* pGroupKeyValues )
 
 					// shape size
 					// for the tri shape, this is the distance from the origin to the center of a side
-					float flShapeSize = clamp( pIter->GetFloat( "shape_size", 0.0f ), 0.0, 1.0 );
+					float flShapeSize = clamp<float>( pIter->GetFloat( "shape_size", 0.0f ), 0.0f, 1.0f );
 					model.m_ShapeSize = (unsigned char)( 255.0 * flShapeSize );
 				}
 			}
@@ -601,6 +603,17 @@ static void PlaceDetail( DetailModel_t const& model, const Vector& pt, const Vec
 		MatrixToAngles( matrix, angles );
 	}
 
+	for ( int i = 0; i < s_DetailBlockers.Count(); i++ )
+	{
+		entity_t *pBlocker = s_DetailBlockers[i];
+		for ( int j = 0; j < pBlocker->numbrushes; j++ )
+		{
+			mapbrush_t *pBrush = &g_MainMap->mapbrushes[pBlocker->firstbrush + j];
+			if ( IsPointInBox( pt, pBrush->mins, pBrush->maxs ) )
+				return;
+		}
+	}
+
 	// FIXME: We may also want a purely random rotation too
 
 	// Insert an element into the object dictionary if it aint there...
@@ -836,6 +849,16 @@ void EmitDetailModels()
 {
 	StartPacifier("Placing detail props : ");
 
+	s_DetailBlockers.RemoveAll();
+	for ( int i = 0; i < num_entities; ++i )
+	{
+		char *pEntity = ValueForKey( &entities[i], "classname" );
+		if ( !strcmp( pEntity, "func_detail_blocker" ) )
+		{
+			s_DetailBlockers.AddToTail( &entities[i] );
+		}
+	}
+
 	// Place stuff on each face
 	dface_t* pFace = dfaces;
 	for (int j = 0; j < numfaces; ++j)
@@ -937,7 +960,48 @@ void EmitDetailModels()
 			tex[0] /= flTextureSize;
 			tex[1] /= flTextureSize;
 
-			AddDetailSpriteToLump( origin, angles, nOrientation, pos, tex, 1.0f, DETAIL_PROP_TYPE_SPRITE );
+			if ( ValueForKey( &entities[i], "wallworm" ) )
+			{
+				const char *pModel = ValueForKey( &entities[i], "model" );
+				if ( !strcmp( pModel, "" ) )
+				{
+					const char *pShape = ValueForKey( &entities[i], "sprite_shape" );
+					DetailPropType_t nType;
+					if ( pShape )
+					{
+						if ( !strcmp( pShape, "cross" ) )
+						{
+							nType = DETAIL_PROP_TYPE_SHAPE_CROSS;
+						}
+						else if ( !strcmp( pShape, "tri" ) )
+						{
+							nType = DETAIL_PROP_TYPE_SHAPE_TRI;
+						}
+						else
+						{
+							nType = DETAIL_PROP_TYPE_SPRITE;
+						}
+					}
+					else
+					{
+						nType = DETAIL_PROP_TYPE_SPRITE;
+					}
+					AddDetailSpriteToLump( origin, angles, nOrientation, pos, tex,
+						FloatForKey( &entities[i], "scale" ),
+						nType,
+						(int)FloatForKey( &entities[i], "shape_angle" ),
+						(int)FloatForKey( &entities[i], "shape_size" ),
+						(int)FloatForKey( &entities[i], "sway" ) );
+				}
+				else
+				{
+					AddDetailToLump( pModel, origin, angles, nOrientation );
+				}
+			}
+			else
+			{
+				AddDetailSpriteToLump( origin, angles, nOrientation, pos, tex, 1.0f, DETAIL_PROP_TYPE_SPRITE );
+			}
 
 			// strip this ent from the .bsp file
 			entities[i].epairs = 0;

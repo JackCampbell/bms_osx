@@ -10,9 +10,288 @@
 #include "lightmap.h"
 #include "radial.h"
 #include "mathlib/bumpvects.h"
+#include "mathlib/halton.h"
+#include "tier0/threadtools.h"
 #include "utlrbtree.h"
 #include "mathlib/VMatrix.h"
 #include "macro_texture.h"
+
+CUtlBlockVector<fltx4> g_XAOWeights[4];
+CUtlBlockVector<FourVectors> g_XAORayDirs;
+
+static CThreadFastMutex s_SphericalSamplesMutex;
+
+void InitSphericalSamples()
+{
+	AUTO_LOCK( s_SphericalSamplesMutex );
+	if ( g_SphericalSamples.Count() != 0 )
+		return;
+
+	DirectionalSampler_t sampler;
+	for ( int i = 0; i < 41472; i++ )
+	{
+		g_SphericalSamples.AddToTail( sampler.NextValue() );
+	}
+}
+
+void InitXAO()
+{
+	static Vector basis[4] =
+	{
+		Vector( 0.0f, 0.0f, 1.0f ),
+		g_localBumpBasis[0],
+		g_localBumpBasis[1],
+		g_localBumpBasis[2]
+	};
+	static float minZ = sinf( DEG2RAD( smoothing_angle * 0.25f ) );
+
+	CUtlVector<Vector> dirs;
+	CUtlVector<float> weights[4];
+	float sumWeights[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+	InitSphericalSamples();
+	dirs.SetCount( g_nXAORayCount );
+	for ( int b = 0; b < 4; b++ )
+	{
+		weights[b].SetCount( g_nXAORayCount );
+	}
+
+	int idx = 0;
+	for ( int i = 0; i < g_nXAORayCount; )
+	{
+		idx++;
+		if ( idx >= g_SphericalSamples.Count() )
+			idx -= g_SphericalSamples.Count();
+
+		Vector dir = g_SphericalSamples[idx];
+		if ( dir.z <= minZ )
+			continue;
+
+		dirs[i] = dir;
+		for ( int b = 0; b < 4; b++ )
+		{
+			float w = sqrtf( max( 0.0f, DotProduct( basis[b], dir ) ) );
+			weights[b][i] = w;
+			sumWeights[b] += w;
+		}
+		i++;
+	}
+
+	for ( int i = 0; i < g_nXAORayCount; i++ )
+	{
+		for ( int b = 0; b < 4; b++ )
+		{
+			weights[b][i] = ( ( sumWeights[b] > 0.0f ) ? ( 1.0f / sumWeights[b] ) : 1.0f ) * weights[b][i];
+		}
+	}
+
+	g_XAORayDirs.SetCount( g_nXAORayCount );
+	for ( int i = g_XAORayDirs.Count() - 1; i >= 0; i-- )
+	{
+		g_XAORayDirs[i].DuplicateVector( dirs[i] );
+	}
+
+	for ( int b = 0; b < 4; b++ )
+	{
+		g_XAOWeights[b].SetCount( g_nXAORayCount );
+		for ( int i = g_XAOWeights[b].Count() - 1; i >= 0; i-- )
+		{
+			g_XAOWeights[b][i] = ReplicateX4( weights[b][i] );
+		}
+	}
+}
+
+void BuildTangentBasis4( const FourVectors &normal, FourVectors *pTangent, FourVectors *pBinormal )
+{
+	fltx4 mask = CmpGtSIMD( AbsSIMD( normal.x ), ReplicateX4( 0.998046875f ) );
+	FourVectors up;
+	up.x = MaskedAssign( mask, Four_Zeros, Four_Ones );
+	up.y = MaskedAssign( mask, Four_Ones, Four_Zeros );
+	up.z = Four_Zeros;
+
+	*pTangent = normal ^ up;
+	pTangent->VectorNormalize();
+	*pBinormal = normal ^ (*pTangent);
+}
+
+static void ClampPointToWinding( winding_t *w, const Vector &center, Vector &point )
+{
+	if ( !w || w->numpoints < 3 )
+		return;
+
+	if ( PointInWinding( point, w ) )
+		return;
+
+	float bestDistSq = FLT_MAX;
+	Vector bestPt;
+	for ( int i = 0; i < w->numpoints; i++ )
+	{
+		Vector pt;
+		CalcClosestPointOnLineSegment( point, w->p[i], w->p[( i + 1 ) % w->numpoints], pt );
+		float distSq = ( point - pt ).LengthSqr();
+		if ( distSq < bestDistSq )
+		{
+			bestDistSq = distSq;
+			bestPt = pt;
+		}
+	}
+
+	Vector dir = center - bestPt;
+	float len = VectorNormalize( dir );
+	float step = len * 0.125f;
+	step = min( 0.25f, step );
+	point = bestPt + dir * step;
+}
+
+static void ComputeFaceXAO( int facenum, float *pOutXAO )
+{
+	dface_t *f = &g_pFaces[facenum];
+	texinfo_t *pTex = &texinfo[f->texinfo];
+	if ( pTex->flags & ( SURF_SKY | SURF_NOLIGHT ) )
+		return;
+
+	lightinfo_t l;
+	InitLightinfo( &l, facenum );
+
+	Vector center = vec3_origin;
+	CVRADDispColl *pDispTree = NULL;
+	winding_t *w = NULL;
+	if ( f->dispinfo != -1 )
+	{
+		StaticDispMgr()->GetDispSurf( facenum, &pDispTree );
+	}
+	else
+	{
+		w = WindingFromFace( f, l.modelorg );
+		WindingCenter( w, center );
+	}
+
+	int smax = f->m_LightmapTextureSizeInLuxels[0] + 1;
+	int tmax = f->m_LightmapTextureSizeInLuxels[1] + 1;
+
+	float luxelSizeU = 1.0f / VectorLength( Vector( pTex->lightmapVecsLuxelsPerWorldUnits[0][0], pTex->lightmapVecsLuxelsPerWorldUnits[0][1], pTex->lightmapVecsLuxelsPerWorldUnits[0][2] ) );
+	float luxelSizeV = 1.0f / VectorLength( Vector( pTex->lightmapVecsLuxelsPerWorldUnits[1][0], pTex->lightmapVecsLuxelsPerWorldUnits[1][1], pTex->lightmapVecsLuxelsPerWorldUnits[1][2] ) );
+	int subS = Ceil2Int( luxelSizeU / ( pDispTree ? 6.0f : 8.0f ) );
+	int subT = Ceil2Int( luxelSizeV / ( pDispTree ? 6.0f : 8.0f ) );
+	subS += subS % 2;
+	subT += subT % 2;
+
+	int numLuxels = smax * tmax;
+	memset( pOutXAO, 0, numLuxels * 4 * sizeof( float ) );
+
+	float baseOffset = pDispTree ? 0.0f : -0.5f;
+	float invSubS = 1.0f / (float)subS;
+	float startS = baseOffset + invSubS * 0.5f;
+	float invSubT = 1.0f / (float)subT;
+	float startT = baseOffset + invSubT * 0.5f;
+
+	for ( int ray = g_XAORayDirs.Count() - 1; ray >= 0; ray-- )
+	{
+		FourVectors rayDir = g_XAORayDirs[ray];
+		for ( int t = 0; t < tmax; t++ )
+		{
+			for ( int s = 0; s < smax; s++ )
+			{
+				float accum[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+				int batchCount = 0;
+				Vector pts[4];
+				Vector norms[4];
+
+				for ( int st = 0; st < subT; st++ )
+				{
+					float v = (float)t + startT + (float)st * invSubT;
+					for ( int ss = 0; ss < subS; ss++ )
+					{
+						float u = (float)s + startS + (float)ss * invSubS;
+						if ( pDispTree )
+						{
+							Vector2D uv( u / (float)( smax - 1 ), v / (float)( tmax - 1 ) );
+							StaticDispMgr()->GetDispSurfNormalFromUV( facenum, pts[batchCount], norms[batchCount], uv, false );
+						}
+						else
+						{
+							float fu = (float)l.face->m_LightmapTextureMinsInLuxels[0] + u;
+							float fv = (float)l.face->m_LightmapTextureMinsInLuxels[1] + v;
+							pts[batchCount] = l.luxelOrigin + l.luxelToWorldSpace[0] * fu + l.luxelToWorldSpace[1] * fv;
+							ClampPointToWinding( w, center, pts[batchCount] );
+							GetPhongNormal( facenum, pts[batchCount], norms[batchCount] );
+						}
+						batchCount++;
+						if ( batchCount == 4 )
+						{
+							fltx4 totalVis = Four_Zeros;
+							fltx4 half = ReplicateX4( 0.5f );
+							for ( int step = 0; step < 2; step++ )
+							{
+								FourVectors pos4, norm4;
+								pos4.LoadAndSwizzle( pts[0], pts[1], pts[2], pts[3] );
+								norm4.LoadAndSwizzle( norms[0], norms[1], norms[2], norms[3] );
+								float nudge = pDispTree ? 1.25f : 1.0f;
+								FourVectors startPos = norm4;
+								startPos *= (float)( step + 1 );
+								startPos *= nudge;
+								startPos += pos4;
+
+								FourVectors tangent, binormal;
+								BuildTangentBasis4( norm4, &tangent, &binormal );
+
+								FourVectors worldDir;
+								worldDir.x = AddSIMD( AddSIMD( MulSIMD( tangent.x, rayDir.x ), MulSIMD( binormal.x, rayDir.y ) ), MulSIMD( norm4.x, rayDir.z ) );
+								worldDir.y = AddSIMD( AddSIMD( MulSIMD( tangent.y, rayDir.x ), MulSIMD( binormal.y, rayDir.y ) ), MulSIMD( norm4.y, rayDir.z ) );
+								worldDir.z = AddSIMD( AddSIMD( MulSIMD( tangent.z, rayDir.x ), MulSIMD( binormal.z, rayDir.y ) ), MulSIMD( norm4.z, rayDir.z ) );
+
+								FourVectors endPos = worldDir;
+								endPos *= g_flXAORayLength;
+								endPos += startPos;
+
+								fltx4 fracVis = Four_Ones;
+								TestLine( startPos, endPos, &fracVis, -1 );
+								totalVis = AddSIMD( totalVis, MulSIMD( fracVis, half ) );
+							}
+
+							for ( int b = 0; b < 4; b++ )
+							{
+								const fltx4 &w4 = g_XAOWeights[b][ray];
+								for ( int k = 0; k < 4; k++ )
+								{
+									accum[b] += SubFloat( totalVis, k ) * SubFloat( w4, k );
+								}
+							}
+							batchCount = 0;
+						}
+					}
+				}
+
+				int idx = t * smax + s;
+				pOutXAO[idx] += accum[0];
+				pOutXAO[numLuxels + idx] += accum[1];
+				pOutXAO[numLuxels * 2 + idx] += accum[2];
+				pOutXAO[numLuxels * 3 + idx] += accum[3];
+			}
+		}
+	}
+
+	if ( w )
+	{
+		FreeWinding( w );
+	}
+
+	float invSamples = 1.0f / (float)( subS * subT );
+	for ( int t = 0; t < tmax; t++ )
+	{
+		for ( int s = 0; s < smax; s++ )
+		{
+			int idx = t * smax + s;
+			for ( int b = 0; b < 4; b++ )
+			{
+				float &val = pOutXAO[b * numLuxels + idx];
+				val *= invSamples;
+				val = powf( min( val, 1.0f ), g_flXAOHardness );
+			}
+			NormalizeBumpXAO( &pOutXAO[idx], &pOutXAO[numLuxels + idx], &pOutXAO[numLuxels * 2 + idx], &pOutXAO[numLuxels * 3 + idx] );
+		}
+	}
+}
 
 
 void WorldToLuxelSpace( lightinfo_t const *l, Vector const &world, Vector2D &coord )
@@ -642,24 +921,21 @@ lighting and save into final map format
 void FinalLightFace( int iThread, int facenum )
 {
 	dface_t	        *f;
-	int		        i, j, k;
+	unsigned int    i, j, k;
 	facelight_t	    *fl;
-	float		    minlight;
-	int			    lightstyles;
+	unsigned int    lightstyles;
 	LightingValue_t lb[NUM_BUMP_VECTS + 1], v[NUM_BUMP_VECTS + 1];
 	unsigned char   *pdata[NUM_BUMP_VECTS + 1];
-	int				bumpSample;
-	radial_t	    *rad = NULL;
-	radial_t	    *prad = NULL;
+	unsigned int    bumpSample;
+	radial_t	    *rad;
+	radial_t	    *prad;
 
    	f = &g_pFaces[facenum];
+	fl = &facelight[facenum];
 
     // test for non-lit texture
     if ( texinfo[f->texinfo].flags & TEX_SPECIAL)
         return;		
-
-	fl = &facelight[facenum];
-
 
 	for (lightstyles=0; lightstyles < MAXLIGHTMAPS; lightstyles++ )
 	{
@@ -669,24 +945,7 @@ void FinalLightFace( int iThread, int facenum )
 	if ( !lightstyles )
 		return;
 
-	
-	//
-	// sample the triangulation
-	//
-	minlight = FloatForKey (face_entity[facenum], "_minlight") * 128;
-
-	bool needsBumpmap = ( texinfo[f->texinfo].flags & SURF_BUMPLIGHT ) ? true : false;
-	int bumpSampleCount = needsBumpmap ? NUM_BUMP_VECTS + 1 : 1;
-
 	bool bDisp = ( f->dispinfo != -1 );
-
-//#define RANDOM_COLOR
-
-#ifdef RANDOM_COLOR
-	unsigned char randomColor[3];
-	GetRandomColor( randomColor );
-#endif
-	
 
 	// NOTE: I'm using these RB trees to sort all the illumination values
 	// to compute median colors. Turns out that this is a somewhat better
@@ -697,25 +956,39 @@ void FinalLightFace( int iThread, int facenum )
 	CUtlRBTree< float, int >	m_Green( 0, 256, FloatLess );
 	CUtlRBTree< float, int >	m_Blue( 0, 256, FloatLess );
 
+	bool needsBumpmap = ( texinfo[f->texinfo].flags & SURF_BUMPLIGHT ) ? true : false;
+	unsigned int bumpSampleCount = needsBumpmap ? NUM_BUMP_VECTS + 1 : 1;
+	unsigned char *pSunData = NULL;
+	prad = NULL;
+
+	//
+	// sample the triangulation
+	//
+	FloatForKey (face_entity[facenum], "_minlight");
+
+	CUtlVector<float> xaoValues;
+	if ( g_bXAO )
+	{
+		xaoValues.SetCount( fl->numluxels * 4 );
+		ComputeFaceXAO( facenum, xaoValues.Base() );
+	}
+
 	for (k=0 ; k < lightstyles; k++ )
 	{
 		m_Red.RemoveAll();
 		m_Green.RemoveAll();
 		m_Blue.RemoveAll();
 
-		if (!do_fast)
+		if( !bDisp )
 		{
-			if( !bDisp )
-			{
-				rad = BuildLuxelRadial( facenum, k );
-			}
-			else
-			{
-				rad = StaticDispMgr()->BuildLuxelRadial( facenum, k, needsBumpmap );
-			}
+			rad = BuildLuxelRadial( facenum, k );
+		}
+		else
+		{
+			rad = StaticDispMgr()->BuildLuxelRadial( facenum, k, needsBumpmap );
 		}
 
-		if (numbounce > 0 && k == 0)
+		if ( k == 0 )
 		{
 			// currently only radiosity light non-displacement surfaces!
 			if( !bDisp )
@@ -734,41 +1007,56 @@ void FinalLightFace( int iThread, int facenum )
 		// it isn't going to use those positions (see loop over bumpSample below)
 		// The file offset is correctly computed to only store space for 1 set
 		// of light data if we don't have bumped lighting.
+		int nLuxelBytes = fl->numluxels * 4;
 		for( bumpSample = 0; bumpSample < bumpSampleCount; ++bumpSample )
 		{
-			pdata[bumpSample] = &(*pdlightdata)[f->lightofs + (k * bumpSampleCount + bumpSample) * fl->numluxels*4]; 
+			pdata[bumpSample] = pdlightdata->Base() + f->lightofs + (k * bumpSampleCount + bumpSample) * nLuxelBytes;
+		}
+
+		if ( k == 0 )
+		{
+			pSunData = pdlightdata->Base() + f->lightofs - MAXLIGHTMAPS * 4 - nLuxelBytes;
 		}
 
 		// Compute the average luxel color, but not for the bump samples
 		Vector avg( 0.0f, 0.0f, 0.0f );
 		int avgCount = 0;
 
-		for (j=0 ; j<fl->numluxels; j++)
+		for (j=0 ; j<(unsigned int)fl->numluxels; j++)
 		{
 			// garymct - direct lighting
-			bool baseSampleOk = true;
-
-			if (!do_fast)
+			for ( i = 0; i < bumpSampleCount; i++ )
 			{
-				if( !bDisp )
-				{
-					baseSampleOk = SampleRadial( rad, fl->luxel[j], lb, bumpSampleCount );
-				}
-				else
-				{
-					baseSampleOk = StaticDispMgr()->SampleRadial( facenum, rad, fl->luxel[j], j, lb, bumpSampleCount, false );
-				}
+				lb[i].Zero();
+			}
+
+			bool baseSampleOk = true;
+			if( !bDisp )
+			{
+				baseSampleOk = SampleRadial( rad, fl->luxel[j], lb, bumpSampleCount );
 			}
 			else
 			{
-				for ( int iBump = 0 ; iBump < bumpSampleCount; iBump++ )
+				baseSampleOk = StaticDispMgr()->SampleRadial( facenum, rad, fl->luxel[j], j, lb, bumpSampleCount, false );
+			}
+
+			if ( g_bXAO && baseSampleOk )
+			{
+				for ( bumpSample = 0; bumpSample < bumpSampleCount; ++bumpSample )
 				{
-					lb[iBump] = fl->light[0][iBump][j];
+					float flXAO = xaoValues[bumpSample * fl->numluxels + j];
+					lb[bumpSample].m_vecLighting -= lb[bumpSample].m_vecLighting3 * ( 1.0f - flXAO ) * 0.375f;
+					lb[bumpSample].Scale( 1.0f + ( flXAO - 1.0f ) * 0.375f );
 				}
 			}
 
 			if (prad)
 			{
+				for ( i = 0; i < bumpSampleCount; i++ )
+				{
+					v[i].Zero();
+				}
+
 				// garymct - bounced light
 				// v is indirect light that is received on the luxel.
 				if( !bDisp )
@@ -782,7 +1070,10 @@ void FinalLightFace( int iThread, int facenum )
 
 				for( bumpSample = 0; bumpSample < bumpSampleCount; ++bumpSample )
 				{
-					lb[bumpSample].AddLight( v[bumpSample] );
+					float flXAO = g_bXAO ? xaoValues[bumpSample * fl->numluxels + j] : 1.0f;
+					LightingValue_t lv = v[bumpSample];
+					lv.Scale( flXAO );
+					lb[bumpSample].AddLight( lv );
 				}
 			}
 
@@ -803,16 +1094,9 @@ void FinalLightFace( int iThread, int facenum )
 				baseSampleOk = false;
 			}
 
-			int bumpSample;
+			unsigned int bumpSample;
 			for( bumpSample = 0; bumpSample < bumpSampleCount; bumpSample++ )
 			{
-				// clip from the bottom first
-				// garymct: minlight is a per entity minimum light value?
-				for( i=0; i<3; i++ )
-				{
-					lb[bumpSample].m_vecLighting[i] = max( lb[bumpSample].m_vecLighting[i], minlight );
-				}
-				
 				// Do the average light computation, I'm assuming (perhaps incorrectly?)
 				// that all luxels in a particular lightmap have the same area here. 
 				// Also, don't bother doing averages for the bump samples. Doing it here 
@@ -831,18 +1115,20 @@ void FinalLightFace( int iThread, int facenum )
 					m_Blue.Insert( lb[bumpSample].m_vecLighting[2] );
 				}
 
-#ifdef RANDOM_COLOR
-				pdata[bumpSample][0] = randomColor[0] / ( bumpSample + 1 );
-				pdata[bumpSample][1] = randomColor[1] / ( bumpSample + 1 );
-				pdata[bumpSample][2] = randomColor[2] / ( bumpSample + 1 );
-				pdata[bumpSample][3] = 0;
-#else
 				// convert to a 4 byte r,g,b,signed exponent format
-				VectorToColorRGBExp32( Vector( lb[bumpSample].m_vecLighting.x, lb[bumpSample].m_vecLighting.y,
-											   lb[bumpSample].m_vecLighting.z ), *( ColorRGBExp32 *)pdata[bumpSample] );
-#endif
+				Vector tmp = lb[bumpSample].m_vecLighting;
+				VectorToColorRGBExp32( tmp, *( ColorRGBExp32 *)pdata[bumpSample] );
 
 				pdata[bumpSample] += 4;
+			}
+
+			if ( k == 0 )
+			{
+				for ( bumpSample = 0; bumpSample < bumpSampleCount; ++bumpSample )
+				{
+					pSunData[bumpSample] = (unsigned char)clamp<float>( lb[bumpSample].m_flDirectSunAmount * 255.0f + 0.5f, 0.0f, 255.0f );
+				}
+				pSunData += 4;
 			}
 		}
 		FreeRadial( rad );

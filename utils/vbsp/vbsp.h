@@ -146,6 +146,7 @@ struct mapdispinfo_t
     Vector			vAxis;
 	Vector			startPosition;
 	float			alphaValues[MAX_DISPVERTS];
+	CDispMultiBlend	multiblend[MAX_DISPVERTS];
     float			maxDispDist;
     float			dispDists[MAX_DISPVERTS];
     Vector			vectorDisps[MAX_DISPVERTS];
@@ -289,6 +290,7 @@ public:
 	void				ReplaceInstancePair( epair_t *pPair, entity_t *pInstanceEntity );
 	void				MergeEntities( entity_t *pInstanceEntity, CMapFile *Instance, Vector &InstanceOrigin, QAngle &InstanceAngle, matrix3x4_t &InstanceMatrix );
 	void				MergeOverlays( entity_t *pInstanceEntity, CMapFile *Instance, Vector &InstanceOrigin, QAngle &InstanceAngle, matrix3x4_t &InstanceMatrix );
+	void				MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *Instance, Vector &InstanceOrigin, QAngle &InstanceAngle, matrix3x4_t &InstanceMatrix );
 
 	static int	m_InstanceCount;
 	static int	c_areaportals;
@@ -392,7 +394,7 @@ extern	textureref_t	textureref[MAX_MAP_TEXTURES];
 int	FindMiptex (const char *name);
 
 int TexinfoForBrushTexture (plane_t *plane, brush_texture_t *bt, const Vector& origin);
-int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName );
+int GetSurfaceProperties2( MaterialSystemMaterial_t matID, const char *pMatName, const char *pPropName );
 
 extern int g_SurfaceProperties[MAX_MAP_TEXDATA];
 void LoadSurfaceProperties( void );

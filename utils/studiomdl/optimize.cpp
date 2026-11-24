@@ -39,6 +39,7 @@
 #include "tier1/utllinkedlist.h"
 
 #include "tier1/smartptr.h"
+#include "tier1/utlbuffer.h"
 #include "tier2/p4helpers.h"
 
 bool g_bDumpGLViewFiles;
@@ -983,7 +984,7 @@ bool COptimizedModel::IsVertexFlexed( mstudiomesh_t *pStudioMesh, int vertID ) c
 void COptimizedModel::ComputeStripGroupFlags( StripGroup_t *pStripGroup,
 											  bool isHWSkinned, bool isFlexed )
 {
-	pStripGroup->flags = 0;
+	pStripGroup->flags = STRIPGROUP_USES_INT_VERTEX_ID;
 	if( isFlexed )
 	{
 		pStripGroup->flags |= STRIPGROUP_IS_FLEXED;
@@ -2193,7 +2194,8 @@ void COptimizedModel::MapGlobalBonesToHardwareBoneIDsAndSortBones( studiohdr_t *
 							int vertID;
 							for( vertID = 0; vertID < pStrip->numVerts; vertID++ )
 							{
-								Vertex_t *vert = pStripGroup->pVertex( vertID + pStrip->vertOffset );
+								Vertex_t v = pStripGroup->GetVertex( vertID + pStrip->vertOffset );
+								Vertex_t *vert = &v;
 								int boneID;
 								for( boneID = 0; boneID < header->maxBonesPerVert; boneID++ )
 								{
@@ -2219,6 +2221,8 @@ void COptimizedModel::MapGlobalBonesToHardwareBoneIDsAndSortBones( studiohdr_t *
 										pStudioMesh, globalToHardwareBoneIndex, hardwareToGlobalBoneIndex, 
 										m_MaxBonesPerTri, m_MaxBonesPerVert );
 								}
+
+								pStripGroup->SetVertex( vertID + pStrip->vertOffset, v );
 							}
 						}
 					}
@@ -2419,10 +2423,19 @@ void COptimizedModel::ZeroNumBones( void )
 					for( stripGroupID = 0; stripGroupID < pMesh->numStripGroups; stripGroupID++ )
 					{
 						StripGroupHeader_t *pStripGroup = pMesh->pStripGroup( stripGroupID );
+						bool bUseIntVertID = ( pStripGroup->flags & STRIPGROUP_USES_INT_VERTEX_ID ) ? true : false;
 						for( vertID = 0; vertID < pStripGroup->numVerts; vertID++ )
 						{
-							Vertex_t *pVert = pStripGroup->pVertex( vertID );
-							pVert->numBones = 0;
+							if ( bUseIntVertID )
+							{
+								Vertex_t *pVert = pStripGroup->pVertex( vertID );
+								pVert->numBones = 0;
+							}
+							else
+							{
+								OriginalVertex_t *pVert = pStripGroup->pOriginalVertex( vertID );
+								pVert->numBones = 0;
+							}
 						}
 						for( stripID = 0; stripID < pStripGroup->numStrips; stripID++ )
 						{
@@ -2526,7 +2539,8 @@ void COptimizedModel::SanityCheckVertexBoneLODFlags( studiohdr_t *pStudioHdr, Fi
 						int vertID;
 						for( vertID = 0; vertID < pStripGroup->numVerts; vertID++ )
 						{
-							Vertex_t *pVertex = pStripGroup->pVertex( vertID );
+							Vertex_t v = pStripGroup->GetVertex( vertID );
+							Vertex_t *pVertex = &v;
 							Vector pos = GetOrigVertPosition( pModel, pMesh, pVertex );
 							const mstudioboneweight_t &boneWeight = GetOrigVertBoneWeight( pModel, pMesh, pVertex );
 							int i;
@@ -3341,7 +3355,7 @@ void COptimizedModel::WriteGLViewFile( studiohdr_t *phdr, const char *pFileName,
 							for( int indexID = 0; indexID < pStrip->numIndices; indexID++ )
 							{
 								int id = *pStripGroup->pIndex( indexID + pStrip->indexOffset );
-								Vertex_t& vert = *pStripGroup->pVertex( id );
+								Vertex_t vert = pStripGroup->GetVertex( id );
 								
 								if( flags & WRITEGLVIEW_SHOWVERTNUMBONES )
 								{
@@ -3943,6 +3957,67 @@ got_one:
 	}
 }
 
+int ConvertToCompatibleVTX( const char *pFileName, const char *pExt )
+{
+	const char *pPathID = "LOCAL";
+	char szFileName[512];
+	V_StripExtension( pFileName, szFileName, sizeof( szFileName ) );
+	V_strcat_safe( szFileName, pExt );
+
+	CUtlBuffer buf;
+	buf.Clear();
+	if ( !g_pFullFileSystem->ReadFile( szFileName, pPathID, buf ) )
+	{
+		Error( "%s: Specified file [ %s ] cannot be read. Aborting.\n", "OptimizedModel::ConvertToCompatibleVTX", szFileName );
+		return -1;
+	}
+
+	FileHeader_t *pHeader = ( FileHeader_t * )buf.Base();
+	for ( int iBodyPart = 0; iBodyPart < pHeader->numBodyParts; ++iBodyPart )
+	{
+		BodyPartHeader_t *pBodyPart = pHeader->pBodyPart( iBodyPart );
+		for ( int iModel = 0; iModel < pBodyPart->numModels; ++iModel )
+		{
+			ModelHeader_t *pModel = pBodyPart->pModel( iModel );
+			for ( int iLOD = 0; iLOD < pModel->numLODs; ++iLOD )
+			{
+				ModelLODHeader_t *pLOD = pModel->pLOD( iLOD );
+				for ( int iMesh = 0; iMesh < pLOD->numMeshes; ++iMesh )
+				{
+					MeshHeader_t *pMesh = pLOD->pMesh( iMesh );
+					for ( int iStripGroup = 0; iStripGroup < pMesh->numStripGroups; ++iStripGroup )
+					{
+						StripGroupHeader_t *pStripGroup = pMesh->pStripGroup( iStripGroup );
+						bool bUseIntVertID = ( pStripGroup->flags & STRIPGROUP_USES_INT_VERTEX_ID ) != 0;
+						if ( bUseIntVertID )
+						{
+							for ( int iVert = 0; iVert < pStripGroup->numVerts; ++iVert )
+							{
+								Vertex_t vert = pStripGroup->GetVertex( iVert );
+								if ( vert.origMeshVertID >= 65536 )
+								{
+									Warning( "%s: Vertex count exceeds 65536. Aborting. File: %s\n", "OptimizedModel::ConvertToCompatibleVTX", szFileName );
+									return -1;
+								}
+								pStripGroup->flags &= ~STRIPGROUP_USES_INT_VERTEX_ID;
+								pStripGroup->SetVertex( iVert, vert );
+								pStripGroup->flags |= STRIPGROUP_USES_INT_VERTEX_ID;
+							}
+						}
+						pStripGroup->flags &= ~STRIPGROUP_USES_INT_VERTEX_ID;
+					}
+				}
+			}
+		}
+	}
+
+	char szFilePath[512];
+	V_ExtractFilePath( szFileName, szFilePath, sizeof( szFilePath ) );
+	g_pFullFileSystem->CreateDirHierarchy( szFilePath, pPathID );
+	g_pFullFileSystem->WriteFile( szFileName, pPathID, buf );
+	return 0;
+}
+
 void WriteOptimizedFiles( studiohdr_t *phdr, s_bodypart_t *pSrcBodyParts )
 {
 	char		filename[MAX_PATH];
@@ -4011,6 +4086,14 @@ void WriteOptimizedFiles( studiohdr_t *phdr, s_bodypart_t *pSrcBodyParts )
 											tmpFileName, glViewFilename );
 
 	s_StringTable.Purge();
+
+	Msg( "---------------------\n" );
+	Msg( "Converting to a compatible VTX format...\n" );
+	ConvertToCompatibleVTX( filename, ".sw.vtx" );
+	ConvertToCompatibleVTX( filename, ".dx80.vtx" );
+	ConvertToCompatibleVTX( filename, ".dx90.vtx" );
+	Msg( "Done\n" );
+	Msg( "---------------------\n" );
 }
 
 }; // namespace OptimizedModel

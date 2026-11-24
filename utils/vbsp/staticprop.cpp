@@ -48,6 +48,7 @@ struct StaticPropBuild_t
 	int		m_Solid;
 	int		m_Skin;
 	int		m_Flags;
+	unsigned int m_FlagsEx;
 	float	m_FadeMinDist;
 	float	m_FadeMaxDist;
 	bool	m_FadesOut;
@@ -56,6 +57,7 @@ struct StaticPropBuild_t
 	unsigned short	m_nMaxDXLevel;
 	int		m_LightmapResolutionX;
 	int		m_LightmapResolutionY;
+	color32	m_DiffuseModulation;
 };
  
 
@@ -193,19 +195,24 @@ bool LoadStudioModel( char const* pModelName, char const* pEntityType, CUtlBuffe
 //-----------------------------------------------------------------------------
 // Computes a convex hull from a studio mesh
 //-----------------------------------------------------------------------------
-static CPhysConvex* ComputeConvexHull( mstudiomesh_t* pMesh )
+static CPhysConvex* ComputeConvexHull( studiohdr_t* pStudioHdr, mstudiomesh_t* pMesh )
 {
 	// Generate a list of all verts in the mesh
-	Vector** ppVerts = (Vector**)stackalloc(pMesh->numvertices * sizeof(Vector*) );
-	const mstudio_meshvertexdata_t *vertData = pMesh->GetVertexData();
+	CUtlVector<Vector> verts;
+	CUtlVector<Vector*> ppVerts;
+	verts.EnsureCount( pMesh->numvertices );
+	ppVerts.EnsureCount( pMesh->numvertices );
+
+	const mstudio_meshvertexdata_t *vertData = pMesh->GetVertexData( pStudioHdr );
 	Assert( vertData ); // This can only return NULL on X360 for now
 	for (int i = 0; i < pMesh->numvertices; ++i)
 	{
-		ppVerts[i] = vertData->Position(i);
+		verts[i] = *vertData->Position(i);
+		ppVerts[i] = &verts[i];
 	}
 
 	// Generate a convex hull from the verts
-	return s_pPhysCollision->ConvexFromVerts( ppVerts, pMesh->numvertices );
+	return s_pPhysCollision->ConvexFromVerts( ppVerts.Base(), pMesh->numvertices );
 }
 
 
@@ -228,7 +235,15 @@ CPhysCollide* ComputeConvexHull( studiohdr_t* pStudioHdr )
 				// NOTE: This won't work unless the model has been compiled
 				// with $staticprop
 				mstudiomesh_t *pStudioMesh = pStudioModel->pMesh( mesh );
-				convexHulls.AddToTail( ComputeConvexHull( pStudioMesh ) );
+				CPhysConvex *pConvex = ComputeConvexHull( pStudioHdr, pStudioMesh );
+				if ( !pConvex )
+				{
+					Warning( "Can't create hull for mesh %d/%d of model %s\n", mesh, model, pStudioHdr->name );
+				}
+				else
+				{
+					convexHulls.AddToTail( pConvex );
+				}
 			}
 		}
 	}
@@ -500,6 +515,7 @@ static void AddStaticPropToLump( StaticPropBuild_t const& build )
 	propLump.m_Solid = build.m_Solid;
 	propLump.m_Skin = build.m_Skin;
 	propLump.m_Flags = build.m_Flags;
+	propLump.m_FlagsEx = build.m_FlagsEx;
 	if (build.m_FadesOut)
 	{
 		propLump.m_Flags |= STATIC_PROP_FLAG_FADES;
@@ -509,6 +525,7 @@ static void AddStaticPropToLump( StaticPropBuild_t const& build )
 	propLump.m_flForcedFadeScale = build.m_flForcedFadeScale;
 	propLump.m_nMinDXLevel = build.m_nMinDXLevel;
 	propLump.m_nMaxDXLevel = build.m_nMaxDXLevel;
+	propLump.m_DiffuseModulation = build.m_DiffuseModulation;
 	
 	if (build.m_pLightingOrigin && *build.m_pLightingOrigin)
 	{
@@ -603,39 +620,32 @@ void EmitStaticProps()
 			build.m_Skin = IntForKey( &entities[i], "skin" );
 			build.m_FadeMaxDist = FloatForKey( &entities[i], "fademaxdist" );
 			build.m_Flags = 0;//IntForKey( &entities[i], "spawnflags" ) & STATIC_PROP_WC_MASK;
-			if (IntForKey( &entities[i], "ignorenormals" ) == 1)
+			build.m_FlagsEx = 0;
+			if (IntForKey( &entities[i], "ignorenormals" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_IGNORE_NORMALS;
 			}
-			if (IntForKey( &entities[i], "disableshadows" ) == 1)
+			if (IntForKey( &entities[i], "disableshadows" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_NO_SHADOW;
 			}
-			if (IntForKey( &entities[i], "disablevertexlighting" ) == 1)
+			if (IntForKey( &entities[i], "disablevertexlighting" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_NO_PER_VERTEX_LIGHTING;
 			}
-			if (IntForKey( &entities[i], "disableselfshadowing" ) == 1)
+			if (IntForKey( &entities[i], "disableselfshadowing" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_NO_SELF_SHADOWING;
 			}
 
-			if (IntForKey( &entities[i], "screenspacefade" ) == 1)
+			if (IntForKey( &entities[i], "screenspacefade" ) != 0)
 			{
 				build.m_Flags |= STATIC_PROP_SCREEN_SPACE_FADE;
 			}
 
-			if (IntForKey( &entities[i], "generatelightmaps") == 0)
-			{
-				build.m_Flags |= STATIC_PROP_NO_PER_TEXEL_LIGHTING;			
-				build.m_LightmapResolutionX = 0;
-				build.m_LightmapResolutionY = 0;
-			}
-			else
-			{
-				build.m_LightmapResolutionX = IntForKey( &entities[i], "lightmapresolutionx" );
-				build.m_LightmapResolutionY = IntForKey( &entities[i], "lightmapresolutiony" );
-			}
+			build.m_Flags |= STATIC_PROP_NO_PER_TEXEL_LIGHTING;
+			build.m_LightmapResolutionX = 0;
+			build.m_LightmapResolutionY = 0;
 
 			const char *pKey = ValueForKey( &entities[i], "fadescale" );
 			if ( pKey && pKey[0] )
@@ -662,6 +672,28 @@ void EmitStaticProps()
 			}
 			build.m_nMinDXLevel = (unsigned short)IntForKey( &entities[i], "mindxlevel" );
 			build.m_nMaxDXLevel = (unsigned short)IntForKey( &entities[i], "maxdxlevel" );
+			const char *pRenderColor = ValueForKey( &entities[i], "rendercolor" );
+			if ( pRenderColor[0] )
+			{
+				color32 c;
+				V_StringToColor32( &c, pRenderColor );
+				build.m_DiffuseModulation.r = c.r;
+				build.m_DiffuseModulation.g = c.g;
+				build.m_DiffuseModulation.b = c.b;
+			}
+			else
+			{
+				build.m_DiffuseModulation.r = build.m_DiffuseModulation.g = build.m_DiffuseModulation.b = 255;
+			}
+			const char *pRenderAmt = ValueForKey( &entities[i], "renderamt" );
+			if ( pRenderAmt[0] )
+			{
+				build.m_DiffuseModulation.a = (byte)V_atoi( pRenderAmt );
+			}
+			else
+			{
+				build.m_DiffuseModulation.a = 255;
+			}
 			AddStaticPropToLump( build );
 
 			// strip this ent from the .bsp file
@@ -701,27 +733,24 @@ static void FreeCurrentModelVertexes()
 
 const vertexFileHeader_t * mstudiomodel_t::CacheVertexData( void * pModelData )
 {
-	char				fileName[260];
-	FileHandle_t		fileHandle;
-	vertexFileHeader_t	*pVvdHdr;
+	studiohdr_t *pActiveStudioHdr = static_cast<studiohdr_t *>( pModelData );
+	Assert( pActiveStudioHdr );
 
-	Assert( pModelData == NULL );
-	Assert( g_pActiveStudioHdr );
-
-	if ( g_pActiveStudioHdr->pVertexBase )
+	if ( pActiveStudioHdr->pVertexBase )
 	{
-		return (vertexFileHeader_t *)g_pActiveStudioHdr->pVertexBase;
+		return (vertexFileHeader_t *)pActiveStudioHdr->pVertexBase;
 	}
 
 	// mandatory callback to make requested data resident
 	// load and persist the vertex file
+	char fileName[260];
 	strcpy( fileName, "models/" );	
-	strcat( fileName, g_pActiveStudioHdr->pszName() );
+	strcat( fileName, pActiveStudioHdr->pszName() );
 	Q_StripExtension( fileName, fileName, sizeof( fileName ) );
 	strcat( fileName, ".vvd" );
 
 	// load the model
-	fileHandle = g_pFileSystem->Open( fileName, "rb" );
+	FileHandle_t fileHandle = g_pFileSystem->Open( fileName, "rb" );
 	if ( !fileHandle )
 	{
 		Error( "Unable to load vertex data \"%s\"\n", fileName );
@@ -735,7 +764,7 @@ const vertexFileHeader_t * mstudiomodel_t::CacheVertexData( void * pModelData )
 		Error( "Bad size for vertex data \"%s\"\n", fileName );
 	}
 
-	pVvdHdr = (vertexFileHeader_t *)malloc(size);
+	vertexFileHeader_t *pVvdHdr = (vertexFileHeader_t *)malloc(size);
 	g_pFileSystem->Read( pVvdHdr, size, fileHandle );
 	g_pFileSystem->Close( fileHandle );
 
@@ -748,12 +777,27 @@ const vertexFileHeader_t * mstudiomodel_t::CacheVertexData( void * pModelData )
 	{
 		Error("Error Vertex File %s version %d should be %d\n", fileName, pVvdHdr->version, MODEL_VERTEX_FILE_VERSION);
 	}
-	if (pVvdHdr->checksum != g_pActiveStudioHdr->checksum)
+	if (pVvdHdr->checksum != pActiveStudioHdr->checksum)
 	{
-		Error("Error Vertex File %s checksum %d should be %d\n", fileName, pVvdHdr->checksum, g_pActiveStudioHdr->checksum);
+		Error("Error Vertex File %s checksum %d should be %d\n", fileName, pVvdHdr->checksum, pActiveStudioHdr->checksum);
 	}
 
-	g_pActiveStudioHdr->pVertexBase = (void*)pVvdHdr;
+	// need to perform mesh relocation fixups
+	// allocate a new copy
+	vertexFileHeader_t *pNewVvdHdr = (vertexFileHeader_t *)malloc( size );
+	if ( !pNewVvdHdr )
+	{
+		Error( "Error allocating %d bytes for Vertex File '%s'\n", size, fileName );
+	}
+
+	// load vertexes and run fixups
+	Studio_LoadVertexes( pVvdHdr, pNewVvdHdr, 0, true );
+
+	// discard original
+	free( pVvdHdr );
+	pVvdHdr = pNewVvdHdr;
+
+	pActiveStudioHdr->pVertexBase = (void*)pVvdHdr;
 	return pVvdHdr;
 }
 

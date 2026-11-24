@@ -21,6 +21,10 @@
 #include "mathlib/halton.h"
 #include "messbuf.h"
 #include "byteswap.h"
+#include "KeyValues.h"
+#include "vtf/vtf.h"
+#include "bitmap/imageformat.h"
+#include "filesystem.h"
 
 bool LoadStudioModel( char const* pModelName, CUtlBuffer& buf );
 
@@ -101,7 +105,7 @@ void VRadDetailProps_SetHDRMode( bool bHDR )
 //-----------------------------------------------------------------------------
 // Finds ambient sky lights
 //-----------------------------------------------------------------------------
-static directlight_t* FindAmbientSkyLight()
+directlight_t* FindAmbientSkyLight()
 {
 	static directlight_t *s_pCachedSkylight = NULL;
 
@@ -236,8 +240,360 @@ static void ComputeMaxDirectLighting( DetailObjectLump_t& prop, Vector* maxcolor
 // Computes the ambient term from a particular surface
 //-----------------------------------------------------------------------------
 
+Vector2D CubeDirToFaceUV( const Vector &dir, int *pFace )
+{
+	float ax = fabsf( dir.x );
+	float ay = fabsf( dir.y );
+	float az = fabsf( dir.z );
+	float ma, sc, tc;
+	int face;
+
+	if ( ax >= ay && ax >= az )
+	{
+		bool pos = ( dir.x >= 0.0f );
+		face = pos ? 0 : 1;
+		ma = ax;
+		sc = pos ? -dir.y : dir.y;
+		tc = dir.z;
+	}
+	else if ( ay >= az )
+	{
+		bool pos = ( dir.y >= 0.0f );
+		face = pos ? 2 : 3;
+		ma = ay;
+		sc = pos ? dir.x : -dir.x;
+		tc = dir.z;
+	}
+	else
+	{
+		bool pos = ( dir.z >= 0.0f );
+		face = pos ? 4 : 5;
+		ma = az;
+		sc = -dir.y;
+		tc = pos ? dir.x : -dir.x;
+	}
+
+	if ( pFace )
+		*pFace = face;
+
+	Vector2D uv;
+	float invMa = 0.5f / ma;
+	uv.x = sc * invMa + 0.5f;
+	uv.y = tc * invMa + 0.5f;
+	return uv;
+}
+
+Vector BilinearSampleFace( const Vector *pPixels, int w, int h, Vector2D uv )
+{
+	uv.x = clamp<float>( uv.x, 0.0f, 1.0f );
+	uv.y = clamp<float>( uv.y, 0.0f, 1.0f );
+
+	float fx = uv.x * w - 0.5f;
+	uv.y = uv.y * h - 0.5f;
+
+	int maxX = w - 1;
+	int x0 = (int)floorf( fx );
+	int y0 = (int)floorf( uv.y );
+	int x1 = x0 + 1;
+	int y1 = y0 + 1;
+
+	float tx = fx - x0;
+	uv.y = uv.y - y0;
+
+	if ( x0 < 0 ) x0 = 0; else if ( x0 > maxX ) x0 = maxX;
+	if ( x1 < 0 ) x1 = 0; else if ( x1 > maxX ) x1 = maxX;
+	int maxY = h - 1;
+	if ( y0 < 0 ) y0 = 0; else if ( y0 > maxY ) y0 = maxY;
+	if ( y1 < 0 ) y1 = 0; else if ( y1 > maxY ) y1 = maxY;
+
+	Vector c00 = pPixels[y0 * w + x0];
+	Vector c10 = pPixels[y0 * w + x1];
+	Vector c01 = pPixels[y1 * w + x0];
+	Vector c11 = pPixels[y1 * w + x1];
+
+	Vector top = c00 + ( c10 - c00 ) * tx;
+	Vector bot = c01 + ( c11 - c01 ) * tx;
+	return top + ( bot - top ) * uv.y;
+}
+
+static bool LoadSkyFaceVTF( const char *pFileName, int *pOutWidth, int *pOutHeight, Vector **ppOutPixels, bool bCompressedHDR )
+{
+	*pOutWidth = 0;
+	*pOutHeight = 0;
+	*ppOutPixels = NULL;
+
+	CUtlBuffer buf;
+	if ( !g_pFullFileSystem->ReadFile( pFileName, "GAME", buf ) )
+		return false;
+
+	IVTFTexture *pVTF = CreateVTFTexture();
+	if ( !pVTF )
+		return false;
+
+	if ( !pVTF->Unserialize( buf ) )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+
+	int w = pVTF->Width();
+	int h = pVTF->Height();
+	if ( w <= 0 || h <= 0 )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+
+	ImageFormat fmt = pVTF->Format();
+	bool bIsSRGB = ( pVTF->Flags() & TEXTUREFLAGS_SRGB ) != 0;
+	bool bIsHDR = ( fmt == IMAGE_FORMAT_RGBA16161616 || fmt == IMAGE_FORMAT_RGBA16161616F ||
+					fmt == IMAGE_FORMAT_RGB323232F || fmt == IMAGE_FORMAT_RGBA32323232F );
+	ImageFormat targetFmt = bIsHDR ? IMAGE_FORMAT_RGB323232F : IMAGE_FORMAT_RGBA8888;
+	pVTF->ConvertImageFormat( targetFmt, false );
+	if ( pVTF->Format() != targetFmt )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+
+	int outH = ( w == h * 2 ) ? ( h * 2 ) : h;
+	Vector *pOut = new Vector[w * outH];
+	if ( !pOut )
+	{
+		DestroyVTFTexture( pVTF );
+		return false;
+	}
+	size_t nPixels = (size_t)w * (size_t)h;
+	memset( pOut, 0, w * outH * sizeof( Vector ) );
+
+	unsigned char *pData = pVTF->ImageData();
+	if ( bIsHDR )
+	{
+		memcpy( pOut, pData, nPixels * sizeof( Vector ) );
+	}
+	else
+	{
+		bool bLinearize = !bCompressedHDR && bIsSRGB;
+		for ( size_t i = 0; i < nPixels; i++ )
+		{
+			float flScale = bCompressedHDR ? ( pData[3] * ( 8.0f / 255.0f ) ) : 1.0f;
+			for ( int c = 0; c < 3; c++ )
+			{
+				float v = pData[c] * ( 1.0f / 255.0f );
+				if ( bLinearize )
+					v = SrgbGammaToLinear( v );
+				pOut[i][c] = v * flScale;
+			}
+			pData += 4;
+		}
+	}
+
+	*pOutWidth = w;
+	*pOutHeight = outH;
+	*ppOutPixels = pOut;
+	DestroyVTFTexture( pVTF );
+	return true;
+}
+
+static bool LoadSkyFaceVMT( const char *pVmtPath, int *pOutWidth, int *pOutHeight, Vector **ppOutPixels )
+{
+	*pOutWidth = 0;
+	*pOutHeight = 0;
+	*ppOutPixels = NULL;
+
+	KeyValues::AutoDelete pKV( "VMT" );
+	if ( !pKV->LoadFromFile( g_pFullFileSystem, pVmtPath, "GAME" ) )
+		return false;
+
+	struct SkyKey_t
+	{
+		const char *pKey;
+		const char *pLabel;
+		bool bCompressedHDR;
+	};
+	static const SkyKey_t s_Keys[3] =
+	{
+		{ "$hdrbasetexture", "HDR Base Texture", false },
+		{ "$hdrcompressedtexture", "HDR Compressed Texture", true },
+		{ "$basetexture", "Base Texture", false },
+	};
+	for ( int i = 0; i < ARRAYSIZE( s_Keys ); i++ )
+	{
+		const SkyKey_t &entry = s_Keys[i];
+		const char *pTex = pKV->GetString( entry.pKey, "" );
+		if ( pTex && pTex[0] )
+		{
+			char szRaw[512];
+			Q_snprintf( szRaw, sizeof( szRaw ), "materials/%s.vtf", pTex );
+			char szFixed[512];
+			V_FixupPathName( szFixed, sizeof( szFixed ), szRaw );
+			if ( LoadSkyFaceVTF( szFixed, pOutWidth, pOutHeight, ppOutPixels, entry.bCompressedHDR ) )
+			{
+				if ( *ppOutPixels )
+				{
+					Msg( "[Skybox] Loading VTF [%s]: %s\n", entry.pLabel, szFixed );
+				}
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool LoadRealSkyLight( const char *pSkyName )
+{
+	int w = g_nRealSkyWidth;
+	int h = g_nRealSkyHeight;
+	float flScale = g_flRealSkyLightScale;
+	bool bSuccess = true;
+	g_RealSkyLightPixels.EnsureCount( w * h * 6 );
+
+	for ( int face = 0; face < 6; face++ )
+	{
+		char szVmt[512];
+		Q_strncpy( szVmt, "materials/skybox/", sizeof( szVmt ) );
+		Q_strncat( szVmt, pSkyName, sizeof( szVmt ), COPY_ALL_CHARACTERS );
+		switch ( face )
+		{
+		case 0: Q_strncat( szVmt, "rt.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 1: Q_strncat( szVmt, "lf.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 2: Q_strncat( szVmt, "bk.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 3: Q_strncat( szVmt, "ft.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 4: Q_strncat( szVmt, "up.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		case 5: Q_strncat( szVmt, "dn.vmt", sizeof( szVmt ), COPY_ALL_CHARACTERS ); break;
+		}
+
+		int srcW, srcH;
+		Vector *pSrcPixels = NULL;
+		if ( !LoadSkyFaceVMT( szVmt, &srcW, &srcH, &pSrcPixels ) )
+		{
+			g_RealSkyLightPixels.RemoveAll();
+			bSuccess = false;
+			break;
+		}
+
+		Vector *pDst = &g_RealSkyLightPixels[face * w * h];
+		int ssX = Ceil2Int( (float)srcW / (float)w );
+		int ssY = Ceil2Int( (float)srcH / (float)h );
+		float invSsX = 1.0f / (float)ssX;
+		float invSsY = 1.0f / (float)ssY;
+		float halfInvSsX = invSsX * 0.5f;
+		float halfInvSsY = invSsY * 0.5f;
+		float invTotal = 1.0f / (float)( ssX * ssY );
+
+		for ( int y = 0; y < h; y++ )
+		{
+			for ( int x = 0; x < w; x++ )
+			{
+				Vector &dst = pDst[y * w + x];
+				dst.Init();
+				for ( int sy = 0; sy < ssY; sy++ )
+				{
+					for ( int sx = 0; sx < ssX; sx++ )
+					{
+						float u = ( (float)sx * invSsX + ( (float)x + halfInvSsX ) ) / (float)w;
+						float v = ( (float)sy * invSsY + ( (float)y + halfInvSsY ) ) / (float)h;
+						dst += BilinearSampleFace( pSrcPixels, srcW, srcH, Vector2D( u, v ) );
+					}
+				}
+				VectorScale( dst, invTotal * flScale, dst );
+			}
+		}
+
+		delete[] pSrcPixels;
+	}
+
+	Msg( "\nSkybox Cubemap Compute: %s!\n\n", bSuccess ? "SUCCESS" : "FAILED" );
+	return bSuccess;
+}
+
+void ComputeXAOAt4Points( const FourVectors &pos, FourVectors *pNormals, Vector4D outXAO[4] )
+{
+	FourVectors binormal, tangent;
+	BuildTangentBasis4( pNormals[0], &tangent, &binormal );
+
+	fltx4 ao[4];
+	ao[0] = Four_Zeros;
+	ao[1] = Four_Zeros;
+	ao[2] = Four_Zeros;
+	ao[3] = Four_Zeros;
+
+	fltx4 half = ReplicateX4( 0.5f );
+
+	for ( int ray = g_XAORayDirs.Count() - 1; ray >= 0; ray-- )
+	{
+		fltx4 nudge = ReplicateX4( 1.375f );
+		const FourVectors &rayDir = g_XAORayDirs[ray];
+		fltx4 rayLen = ReplicateX4( g_flXAORayLength );
+
+		FourVectors worldDir;
+		worldDir.x = AddSIMD( AddSIMD( MulSIMD( rayDir.x, tangent.x ), MulSIMD( rayDir.y, binormal.x ) ), MulSIMD( pNormals[0].x, rayDir.z ) );
+		worldDir.y = AddSIMD( AddSIMD( MulSIMD( rayDir.x, tangent.y ), MulSIMD( rayDir.y, binormal.y ) ), MulSIMD( pNormals[0].y, rayDir.z ) );
+		worldDir.z = AddSIMD( AddSIMD( MulSIMD( rayDir.x, tangent.z ), MulSIMD( rayDir.y, binormal.z ) ), MulSIMD( pNormals[0].z, rayDir.z ) );
+
+		FourVectors rayDelta;
+		rayDelta.x = MulSIMD( rayLen, worldDir.x );
+		rayDelta.y = MulSIMD( rayLen, worldDir.y );
+		rayDelta.z = MulSIMD( rayLen, worldDir.z );
+
+		fltx4 totalVis = Four_Zeros;
+		FourVectors startPos = pos;
+		for ( int step = 0; step < 2; step++ )
+		{
+			startPos.x = AddSIMD( startPos.x, MulSIMD( pNormals[0].x, nudge ) );
+			startPos.y = AddSIMD( startPos.y, MulSIMD( pNormals[0].y, nudge ) );
+			startPos.z = AddSIMD( startPos.z, MulSIMD( pNormals[0].z, nudge ) );
+
+			FourVectors endPos;
+			endPos.x = AddSIMD( startPos.x, rayDelta.x );
+			endPos.y = AddSIMD( startPos.y, rayDelta.y );
+			endPos.z = AddSIMD( startPos.z, rayDelta.z );
+
+			fltx4 fracVis = Four_Ones;
+			TestLine( startPos, endPos, &fracVis, -1 );
+			totalVis = AddSIMD( totalVis, MulSIMD( fracVis, half ) );
+		}
+
+		for ( int b = 0; b < 4; b++ )
+		{
+			ao[b] = AddSIMD( ao[b], MulSIMD( g_XAOWeights[b][ray], totalVis ) );
+		}
+	}
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		for ( int b = 0; b < 4; b++ )
+		{
+			float v = SubFloat( ao[b], i );
+			outXAO[i][b] = powf( min( v, 1.0f ), g_flXAOHardness );
+		}
+	}
+}
+
+Vector SampleRealSkyLight( const Vector &dir )
+{
+	int w = g_nRealSkyWidth;
+	int h = g_nRealSkyHeight;
+	int face;
+	Vector2D uv = CubeDirToFaceUV( dir, &face );
+	const Vector *pFace = &g_RealSkyLightPixels[face * w * h];
+	return BilinearSampleFace( pFace, w, h, uv );
+}
+
+FourVectors SampleRealSkyLightSSE( const FourVectors &dirs )
+{
+	Vector colors[4];
+	for ( int i = 0; i < 4; i++ )
+	{
+		colors[i] = SampleRealSkyLight( dirs.Vec( i ) );
+	}
+	FourVectors out;
+	out.LoadAndSwizzle( colors[0], colors[1], colors[2], colors[3] );
+	return out;
+}
+
 static void ComputeAmbientFromSurface( dface_t* pFace, directlight_t* pSkylight, 
-									   Vector& radcolor )
+									   const Vector &rayDir, Vector& radcolor, bool bNoExtraTransfers )
 {
 	texinfo_t* pTex = &texinfo[pFace->texinfo];
 	if (pTex)
@@ -248,12 +604,30 @@ static void ComputeAmbientFromSurface( dface_t* pFace, directlight_t* pSkylight,
 			if (pSkylight)
 			{
 				// add in sky ambient
-				VectorDivide( pSkylight->light.intensity, 255.0f, radcolor ); 
+				VectorDivide( pSkylight->light.intensity, 255.0f, radcolor );
+				if ( g_bRealSkyLight )
+				{
+					float lum = pSkylight->light.intensity.x * 0.2125f + pSkylight->light.intensity.y * 0.7154f + pSkylight->light.intensity.z * 0.0721f;
+					radcolor = ( SampleRealSkyLight( rayDir ) * lum ) / 255.0f;
+				}
 			}
 		}
 		else
 		{
-			VectorMultiply( radcolor, dtexdata[pTex->texdata].reflectivity, radcolor );
+			float scale = 1.0f;
+			if ( g_bExtraTransfers && !bNoExtraTransfers )
+			{
+				scale = g_transferscale;
+				Vector hsv;
+				RGBtoHSV( dtexdata[pTex->texdata].reflectivity, hsv );
+				if ( hsv.y >= g_satthresh )
+				{
+					scale *= g_satthreshscale;
+				}
+			}
+			Vector ref;
+			VectorScale( dtexdata[pTex->texdata].reflectivity, scale, ref );
+			VectorMultiply( radcolor, ref, radcolor );
 		}
 	}
 }
@@ -263,16 +637,21 @@ static void ComputeAmbientFromSurface( dface_t* pFace, directlight_t* pSkylight,
 // Computes the lightmap color at a particular point
 //-----------------------------------------------------------------------------
 
-static void ComputeLightmapColorFromAverage( dface_t* pFace, directlight_t* pSkylight, float scale, Vector pColor[MAX_LIGHTSTYLES] )
+static void ComputeLightmapColorFromAverage( dface_t* pFace, directlight_t* pSkylight, const Vector &rayDir, float scale, Vector pColor[MAX_LIGHTSTYLES], bool bNoExtraTransfers )
 {
 	texinfo_t* pTex = &texinfo[pFace->texinfo];
 	if (pTex->flags & SURF_SKY)
 	{
+		// add in sky ambient
 		if (pSkylight)
 		{
-			// add in sky ambient
-			Vector amb = pSkylight->light.intensity / 255.0f; 
-			pColor[0] += amb * scale;
+			Vector amb = pSkylight->light.intensity / 255.0f;
+			if ( g_bRealSkyLight )
+			{
+				float lum = pSkylight->light.intensity.x * 0.2125f + pSkylight->light.intensity.y * 0.7154f + pSkylight->light.intensity.z * 0.0721f;
+				amb = ( SampleRealSkyLight( rayDir ) * lum ) / 255.0f;
+			}
+			pColor[0] = pColor[0] + amb * scale;
 		}
 		return;
 	}
@@ -287,7 +666,7 @@ static void ComputeLightmapColorFromAverage( dface_t* pFace, directlight_t* pSky
 		color[1] = TexLightToLinear( pAvgColor->g, pAvgColor->exponent );
 		color[2] = TexLightToLinear( pAvgColor->b, pAvgColor->exponent );
 
-		ComputeAmbientFromSurface( pFace, pSkylight, color );
+		ComputeAmbientFromSurface( pFace, pSkylight, rayDir, color, bNoExtraTransfers );
 
 		int style = pFace->styles[maps];
 		pColor[style] += color * scale;
@@ -314,7 +693,7 @@ static bool SurfHasBumpedLightmaps( dface_t *pSurf )
 // Computes the lightmap color at a particular point
 //-----------------------------------------------------------------------------
 
-static void ComputeLightmapColorPointSample( dface_t* pFace, directlight_t* pSkylight, Vector2D const& luv, float scale, Vector pColor[MAX_LIGHTSTYLES] )
+static void ComputeLightmapColorPointSample( dface_t* pFace, directlight_t* pSkylight, Vector rayDir, Vector2D const& luv, float scale, Vector pColor[MAX_LIGHTSTYLES], bool bNoExtraTransfers )
 {
 	// face unaffected by light
 	if (pFace->lightofs == -1 )
@@ -343,7 +722,7 @@ static void ComputeLightmapColorPointSample( dface_t* pFace, directlight_t* pSky
 		color[1] = TexLightToLinear( pLightmap->g, pLightmap->exponent );
 		color[2] = TexLightToLinear( pLightmap->b, pLightmap->exponent );
 
-		ComputeAmbientFromSurface( pFace, pSkylight, color );
+		ComputeAmbientFromSurface( pFace, pSkylight, rayDir, color, bNoExtraTransfers );
 		pColor[style] += color * scale;
 
 		pLightmap += offset;
@@ -576,12 +955,12 @@ bool CastRayInLeaf( int iThread, const Vector &start, const Vector &end, int lea
 // Computes ambient lighting along a specified ray.  
 // Ray represents a cone, tanTheta is the tan of the inner cone angle
 //-----------------------------------------------------------------------------
-void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vEnd, float tanTheta, Vector color[MAX_LIGHTSTYLES] )
+void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vEnd, float tanTheta, Vector color[MAX_LIGHTSTYLES], bool bForceNoSun, bool bNoExtraTransfers )
 {
 	Ray_t ray;
 	ray.Init( vStart, vEnd, vec3_origin, vec3_origin );
 
-	directlight_t *pSkyLight = FindAmbientSkyLight();
+	directlight_t *pSkyLight = bForceNoSun ? NULL : FindAmbientSkyLight();
 
 	CLightSurface surfEnum(iThread);
 	if (!surfEnum.FindIntersection( ray ))
@@ -590,14 +969,7 @@ void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vE
 	// compute the approximate radius of a circle centered around the intersection point
 	float dist = ray.m_Delta.Length() * tanTheta * surfEnum.m_HitFrac;
 
-	// until 20" we use the point sample, then blend in the average until we're covering 40"
-	// This is attempting to model the ray as a cone - in the ideal case we'd simply sample all
-	// luxels in the intersection of the cone with the surface.  Since we don't have surface 
-	// neighbor information computed we'll just approximate that sampling with a blend between
-	// a point sample and the face average.
-	// This yields results that are similar in that aliasing is reduced at distance while 
-	// point samples provide accuracy for intersections with near geometry
-	float scaleAvg = RemapValClamped( dist, 20, 40, 0.0f, 1.0f );
+	float scaleAvg = clamp<float>( ( dist - 16.0f ) / ( 128.0f - 16.0f ), 0.0f, 1.0f );
 
 	if ( !surfEnum.m_bHasLuxel )
 	{
@@ -606,13 +978,15 @@ void CalcRayAmbientLighting( int iThread, const Vector &vStart, const Vector &vE
 	}
 	float scaleSample = 1.0f - scaleAvg;
 
+	Vector rayDir = ( vEnd - vStart ).Normalized();
+
 	if (scaleAvg != 0)
 	{
-		ComputeLightmapColorFromAverage( surfEnum.m_pSurface, pSkyLight, scaleAvg, color );
+		ComputeLightmapColorFromAverage( surfEnum.m_pSurface, pSkyLight, rayDir, scaleAvg, color, bNoExtraTransfers );
 	}
 	if (scaleSample != 0)
 	{
-		ComputeLightmapColorPointSample( surfEnum.m_pSurface, pSkyLight, surfEnum.m_LuxelCoord, scaleSample, color );
+		ComputeLightmapColorPointSample( surfEnum.m_pSurface, pSkyLight, rayDir, surfEnum.m_LuxelCoord, scaleSample, color, bNoExtraTransfers );
 	}
 }
 
@@ -655,97 +1029,60 @@ static void ComputeAmbientLightingAtPoint( int iThread, const Vector &origin, Ve
 // Trace hemispherical rays from a vertex, accumulating indirect
 // sources at each ray termination.
 //-----------------------------------------------------------------------------
-void ComputeIndirectLightingAtPoint( Vector &position, Vector &normal, Vector &outColor,
+void ComputeIndirectLightingAtPoint( Vector &position, Vector *normals, Vector *outColors, int numNormals,
 									 int iThread, bool force_fast, bool bIgnoreNormals )
 {
-	Ray_t			ray;
-	CLightSurface	surfEnum(iThread);
-
-	outColor.Init();
-
-	
-	int nSamples = NUMVERTEXNORMALS;
-	if ( do_fast || force_fast )
-		nSamples /= 4;
-	else
-		nSamples *= g_flSkySampleScale;
-
-	float totalDot = 0;
-	DirectionalSampler_t sampler;
-	for (int j = 0; j < nSamples; j++)
+	for ( int i = 0; i < numNormals; i++ )
 	{
-		Vector samplingNormal = sampler.NextValue();
-		float dot;
-
-		if ( bIgnoreNormals )
-			dot = (0.7071/2);
-		else
-			dot = DotProduct( normal, samplingNormal );
-
-		if ( dot <= EQUAL_EPSILON )
-		{
-			// reject angles behind our plane
-			continue;
-		}
-
-		totalDot += dot;
-
-		// trace to determine surface
-		Vector vEnd;
-		VectorScale( samplingNormal, MAX_TRACE_LENGTH, vEnd );
-		VectorAdd( position, vEnd, vEnd );
-
-		ray.Init( position, vEnd, vec3_origin, vec3_origin );
-		if ( !surfEnum.FindIntersection( ray ) )
-			continue;
-
-		// get color from surface lightmap
-		texinfo_t* pTex = &texinfo[surfEnum.m_pSurface->texinfo];
-		if ( !pTex || pTex->flags & SURF_SKY )
-		{
-			// ignore contribution from sky
-			// sky ambient already accounted for during direct pass
-			continue;
-		}
-
-		if ( surfEnum.m_pSurface->styles[0] == 255 || surfEnum.m_pSurface->lightofs < 0 )
-		{
-			// no light affects this face
-			continue;
-		}
-
-
-		Vector lightmapColor;
-		if ( !surfEnum.m_bHasLuxel )
-		{
-			ColorRGBExp32* pAvgLightmapColor = dface_AvgLightColor( surfEnum.m_pSurface, 0 );
-			ColorRGBExp32ToVector( *pAvgLightmapColor, lightmapColor );
-		}
-		else
-		{
-			// get color from displacement
-			int smax = ( surfEnum.m_pSurface->m_LightmapTextureSizeInLuxels[0] ) + 1;
-			int tmax = ( surfEnum.m_pSurface->m_LightmapTextureSizeInLuxels[1] ) + 1;
-
-			// luxelcoord is in the space of the accumulated lightmap page; we need to convert
-			// it to be in the space of the surface
-			int ds = clamp( (int)surfEnum.m_LuxelCoord.x, 0, smax-1 );
-			int dt = clamp( (int)surfEnum.m_LuxelCoord.y, 0, tmax-1 );
-
-			ColorRGBExp32* pLightmap = (ColorRGBExp32*)&(*pdlightdata)[surfEnum.m_pSurface->lightofs];
-			pLightmap += dt * smax + ds;
-			ColorRGBExp32ToVector( *pLightmap, lightmapColor );
-		}
-
-		float invLengthSqr = 1.0f / (1.0f + ((vEnd - position) * surfEnum.m_HitFrac / 128.0).LengthSqr());
-		// Include falloff using invsqrlaw.
-		VectorMultiply( lightmapColor, invLengthSqr * dtexdata[pTex->texdata].reflectivity, lightmapColor );
-		VectorAdd( outColor, lightmapColor, outColor );
+		outColors[i].Init();
 	}
 
-	if ( totalDot )
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 10368 )
+		nCopy = 10368;
+	Vector samples[10368];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
+
+	int nSamples = RoundFloatToInt( clamp<float>( g_flSkySampleScale * 0.125f, 1.0f, 32.0f ) ) * NUMVERTEXNORMALS;
+	if ( nSamples > 5184 )
+		nSamples = 5184;
+
+	float tanTheta = tanf( acosf( 1.0f - 1.0f / (float)nSamples ) );
+
+	float totalWeight[4] = { 1.0f / 16384.0f, 1.0f / 16384.0f, 1.0f / 16384.0f, 1.0f / 16384.0f };
+	int sampleCount = 0;
+
+	for ( int i = 0; i < 10368; i++ )
 	{
-		VectorScale( outColor, 1.0f/totalDot, outColor );
+		Vector dir = samples[i];
+		Vector vStart = position;
+		Vector vEnd = vStart + dir * MAX_TRACE_LENGTH;
+
+		if ( DotProduct( dir, normals[0] ) > 0.0f )
+		{
+			Vector rayColor[MAX_LIGHTSTYLES];
+			rayColor[0].Init();
+			CalcRayAmbientLighting( iThread, vStart, vEnd, tanTheta, rayColor, true, false );
+
+			for ( int j = 0; j < numNormals; j++ )
+			{
+				float dot = bIgnoreNormals ? 1.0f : max( 0.0f, DotProduct( dir, normals[j] ) );
+				float weight = dot * dot;
+				totalWeight[j] += weight;
+				outColors[j] += rayColor[0] * weight;
+			}
+
+			sampleCount++;
+			if ( sampleCount >= nSamples )
+				break;
+		}
+	}
+
+	float flScale = (float)NUMVERTEXNORMALS / ( bIgnoreNormals ? ( 2.0f * M_PI_F ) : M_PI_F );
+	for ( int j = 0; j < numNormals; j++ )
+	{
+		outColors[j] *= flScale / totalWeight[j];
 	}
 }
 

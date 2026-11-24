@@ -237,6 +237,8 @@ public:
 	void OnTabSelected();
 
 	int		GetHitboxSet( void );
+	int		GetSelectedBone( void ) const { return m_Bone; }
+	mxLabel* GetAngleLabel( void ) const { return m_lBoneCount; }
 private:
 	// Called when the bone is selected
 	void OnBoneSelected( int boneIndex );
@@ -276,6 +278,7 @@ private:
 	void OnSurfacePropApplyToChildren_R( int bone, CUtlSymbol prop );
 
 	// Selects the bone
+	mxLabel* m_lBoneCount;
 	mxChoice* m_cBone;
 
 	mxChoice*	m_cHitboxSet;
@@ -368,6 +371,7 @@ void CBoneControlWindow::Init( )
 	m_cBone->add ("None");
 	m_cBone->select (0);
 	mxToolTip::add (m_cBone, "Select a bone to modify");
+	m_lBoneCount = new mxLabel (this, left + 110, top + 4, 160, 15, "");
 
 	// Show bone checkbox
 	m_cBoneHighlight = new mxCheckBox (this, left, top + 45, 140, 20, "Highlight Bone", IDC_BONE_HIGHLIGHT_BONE);
@@ -1277,7 +1281,8 @@ void ControlPanel::SetupRenderWindow( mxTab* pTab )
 	cRenderMode->add ("BoneWeights");
 	cRenderMode->add ("BadVertexData");
 	cRenderMode->add ("UV Chart");
-	cRenderMode->select (2);
+	static bool bValidateMesh = ( CommandLine()->FindParm( "-validatemesh" ) != 0 );
+	cRenderMode->select ( bValidateMesh ? RM_SHOWBADVERTEXDATA : RM_TEXTURED );
 	mxToolTip::add (cRenderMode, "Select Render Mode");
 	cbGround = new mxCheckBox (wRender, 125, 5, 150, 20, "Ground (Ctrl-G)", IDC_GROUND);
 	cbGround->setEnabled( true );
@@ -3985,5 +3990,50 @@ void ControlPanel::UnloadAllMergedModels()
 			delete g_pStudioExtraModel[i];
 			g_pStudioExtraModel[i] = NULL;
 		}
+	}
+}
+
+Vector g_vOrbitOrigin;
+QAngle g_vOrbitAngles;
+
+void ControlPanel::OrbitSelectedBone()
+{
+	if ( !g_viewerSettings.orbitSelectedBone )
+	{
+		g_vOrbitOrigin.Init();
+		g_vOrbitAngles.Init();
+		return;
+	}
+
+	if ( !m_pBoneWindow )
+		return;
+
+	int iBone = m_pBoneWindow->GetSelectedBone();
+	CStudioHdr *pHdr = g_pStudioModel->GetStudioHdr();
+	if ( !pHdr )
+		return;
+
+	if ( clamp( iBone, 0, pHdr->numbones() ) != iBone )
+		return;
+
+	VMatrix mat( g_viewtransform );
+	VMatrix invMat = mat.InverseTR();
+	matrix3x4_t boneMat;
+	ConcatTransforms( invMat.As3x4(), *g_pStudioModel->BoneToWorld( iBone ), boneMat );
+	MatrixAngles( boneMat, g_vOrbitAngles );
+	MatrixGetColumn( boneMat, 3, g_vOrbitOrigin );
+}
+
+void ControlPanel::UpdateOrbitLabel()
+{
+	if ( g_pStudioModel && g_viewerSettings.highlightBone >= 0 )
+	{
+		char szBuf[128];
+		sprintf( szBuf, "Angle: %.3f, %.3f, %.3f", g_vOrbitAngles.x, g_vOrbitAngles.y, g_vOrbitAngles.z );
+		m_pBoneWindow->GetAngleLabel()->setLabel( szBuf );
+	}
+	else
+	{
+		m_pBoneWindow->GetAngleLabel()->setLabel( "" );
 	}
 }

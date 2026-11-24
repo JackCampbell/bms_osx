@@ -854,6 +854,138 @@ ChunkFileResult_t LoadDispDistancesKeyCallback(const char *szKey, const char *sz
 //          vbsp map displacement info data structure
 // Output : return the index of the map displacement info
 //-----------------------------------------------------------------------------
+static int g_nMultiBlendColorChannel = 0;
+
+ChunkFileResult_t LoadDispMultiBlendKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
+{
+	if (!strnicmp(szKey, "row", 3))
+	{
+		char szBuf[MAX_KEYVALUE_LEN];
+		strcpy(szBuf, szValue);
+
+		int nCols = (1 << pMapDispInfo->power) + 1;
+		int nRow = atoi(&szKey[3]);
+
+		char *pszNext = strtok(szBuf, " ");
+		int nIndex = nRow * nCols;
+
+		while (pszNext != NULL)
+		{
+			float v0 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v1 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v2 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v3 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+
+			pMapDispInfo->multiblend[nIndex].m_vMultiBlend.Init( v0, v1, v2, v3 );
+			nIndex++;
+		}
+	}
+
+	return(ChunkFile_Ok);
+}
+
+ChunkFileResult_t LoadDispMultiBlendCallback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	pMapDispInfo->flags |= DISP_INFO_FLAG_HAS_MULTIBLEND;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispAlphaBlendKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
+{
+	if (!strnicmp(szKey, "row", 3))
+	{
+		char szBuf[MAX_KEYVALUE_LEN];
+		strcpy(szBuf, szValue);
+
+		int nCols = (1 << pMapDispInfo->power) + 1;
+		int nRow = atoi(&szKey[3]);
+
+		char *pszNext = strtok(szBuf, " ");
+		int nIndex = nRow * nCols;
+
+		while (pszNext != NULL)
+		{
+			float v0 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v1 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v2 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v3 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+
+			pMapDispInfo->multiblend[nIndex].m_vAlphaBlend.Init( v0, v1, v2, v3 );
+			nIndex++;
+		}
+	}
+
+	return(ChunkFile_Ok);
+}
+
+ChunkFileResult_t LoadDispAlphaBlendCallback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	pMapDispInfo->flags |= DISP_INFO_FLAG_HAS_MULTIBLEND;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispAlphaBlendKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColorKeyCallback(const char *szKey, const char *szValue, mapdispinfo_t *pMapDispInfo)
+{
+	if (!strnicmp(szKey, "row", 3))
+	{
+		char szBuf[MAX_KEYVALUE_LEN];
+		strcpy(szBuf, szValue);
+
+		int nCols = (1 << pMapDispInfo->power) + 1;
+		int nRow = atoi(&szKey[3]);
+
+		char *pszNext = strtok(szBuf, " ");
+		int nIndex = nRow * nCols;
+
+		while (pszNext != NULL)
+		{
+			float v0 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v1 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+			float v2 = (float)atof(pszNext);
+			pszNext = strtok(NULL, " ");
+
+			pMapDispInfo->multiblend[nIndex].m_vMultiBlendColors[g_nMultiBlendColorChannel].Init( v0, v1, v2 );
+			nIndex++;
+		}
+	}
+
+	return(ChunkFile_Ok);
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor0Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 0;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor1Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 1;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor2Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 2;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
+ChunkFileResult_t LoadDispMultiBlendColor3Callback(CChunkFile *pFile, mapdispinfo_t *pMapDispInfo)
+{
+	g_nMultiBlendColorChannel = 3;
+	return(pFile->ReadChunk((KeyHandler_t)LoadDispMultiBlendColorKeyCallback, pMapDispInfo));
+}
+
 ChunkFileResult_t LoadDispInfoCallback(CChunkFile *pFile, mapdispinfo_t **ppMapDispInfo )
 {
     //
@@ -877,6 +1009,12 @@ ChunkFileResult_t LoadDispInfoCallback(CChunkFile *pFile, mapdispinfo_t **ppMapD
 	Handlers.AddHandler("offsets", (ChunkHandler_t)LoadDispOffsetsCallback, pMapDispInfo);
 	Handlers.AddHandler("alphas", (ChunkHandler_t)LoadDispAlphasCallback, pMapDispInfo);
 	Handlers.AddHandler("triangle_tags", (ChunkHandler_t)LoadDispTriangleTagsCallback, pMapDispInfo);
+	Handlers.AddHandler("multiblend", (ChunkHandler_t)LoadDispMultiBlendCallback, pMapDispInfo);
+	Handlers.AddHandler("alphablend", (ChunkHandler_t)LoadDispAlphaBlendCallback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_0", (ChunkHandler_t)LoadDispMultiBlendColor0Callback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_1", (ChunkHandler_t)LoadDispMultiBlendColor1Callback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_2", (ChunkHandler_t)LoadDispMultiBlendColor2Callback, pMapDispInfo);
+	Handlers.AddHandler("multiblend_color_3", (ChunkHandler_t)LoadDispMultiBlendColor3Callback, pMapDispInfo);
 
 #ifdef VSVMFIO
 	Handlers.AddHandler("offset_normals", (ChunkHandler_t)LoadDispOffsetNormalsCallback, pMapDispInfo);
@@ -1480,6 +1618,8 @@ ChunkFileResult_t LoadEntityCallback(CChunkFile *pFile, int nParam)
 //			ulParam - 
 // Output : ChunkFileResult_t
 //-----------------------------------------------------------------------------
+bool g_bInInstance = false;
+
 ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 {
 	if (num_entities == MAX_MAP_ENTITIES)
@@ -1546,7 +1686,7 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 			{
 				max = g_nDXLevel;
 			}
-			if( ( g_nDXLevel != 0 ) && ( g_nDXLevel < min || g_nDXLevel > max ) )
+			if( !g_bInInstance && ( g_nDXLevel != 0 ) && ( g_nDXLevel < min || g_nDXLevel > max ) )
 			{
 				mapent->numbrushes = 0;
 				mapent->epairs = NULL;
@@ -1585,7 +1725,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 			mapent->numbrushes = 0;
 			
 			// clear out this entity
-			mapent->epairs = NULL;
+			if ( !g_bInInstance )
+			{
+				mapent->epairs = NULL;
+			}
 			return(ChunkFile_Ok);
 		}
 
@@ -1623,8 +1766,6 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 				Cubemap_InsertSample( mapent->origin, size );
 				Cubemap_SaveBrushSides( pSideListStr );
 			}
-			// clear out this entity
-			mapent->epairs = NULL;
 			return(ChunkFile_Ok);
 		}
 
@@ -1641,7 +1782,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 			if ( iAccessorID < 0 )
 			{
 				// Clear out this entity.
-				mapent->epairs = NULL;
+				if ( !g_bInInstance )
+				{
+					mapent->epairs = NULL;
+				}
 			}
 			else
 			{
@@ -1660,7 +1804,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 		if ( !strcmp( "info_overlay_transition", pClassName ) )
 		{
 			// Clear out this entity.
-			mapent->epairs = NULL;
+			if ( !g_bInInstance )
+			{
+				mapent->epairs = NULL;
+			}
 			return ( ChunkFile_Ok );
 		}
 
@@ -1672,7 +1819,10 @@ ChunkFileResult_t CMapFile::LoadEntityCallback(CChunkFile *pFile, int nParam)
 		if ( Q_stricmp( pClassName, "func_instance_parms" ) == 0 )
 		{
 			// Clear out this entity.
-			mapent->epairs = NULL;
+			if ( !g_bInInstance )
+			{
+				mapent->epairs = NULL;
+			}
 			return ( ChunkFile_Ok );
 		}
 
@@ -2026,12 +2176,14 @@ void CMapFile::CheckForInstances( const char *pszFileName )
 
 				if ( DeterminePath( pszFileName, pInstanceFile, InstancePath ) )
 				{
+					g_bInInstance = true;
 					if ( LoadMapFile( InstancePath ) )
 					{
 						MergeInstance( &entities[ i ], g_LoadingMap );
 						delete g_LoadingMap;
 						bLoaded = true;
 					}
+					g_bInInstance = false;
 				}
 
 				if ( bLoaded == false )
@@ -2077,6 +2229,152 @@ void CMapFile::MergeInstance( entity_t *pInstanceEntity, CMapFile *Instance )
 	MergeBrushSides( pInstanceEntity, Instance, OriginOffset, angles, mat );
 	MergeEntities( pInstanceEntity, Instance, OriginOffset, angles, mat );
 	MergeOverlays( pInstanceEntity, Instance, OriginOffset, angles, mat );
+	MergeFuncInstanceIOProxy( pInstanceEntity, Instance, OriginOffset, angles, mat );
+}
+
+void CMapFile::MergeFuncInstanceIOProxy( entity_t *pInstanceEntity, CMapFile *Instance, Vector &InstanceOrigin, QAngle &InstanceAngle, matrix3x4_t &InstanceMatrix )
+{
+	const char *pszInstanceName = ValueForKey( pInstanceEntity, "targetname" );
+	if ( pszInstanceName[0] == '\0' )
+		return;
+
+	entity_t *pProxyEntity = NULL;
+	for ( int i = 0; i < Instance->num_entities; i++ )
+	{
+		pProxyEntity = &entities[num_entities - Instance->num_entities + i];
+		const char *pszClassName = ValueForKey( pProxyEntity, "classname" );
+		if ( !stricmp( pszClassName, "func_instance_io_proxy" ) )
+		{
+			break;
+		}
+		pProxyEntity = NULL;
+	}
+	if ( !pProxyEntity )
+		return;
+
+	const char *pszProxyName = ValueForKey( pProxyEntity, "targetname" );
+	GameData::TNameFixup FixupStyle = (GameData::TNameFixup)IntForKey( pInstanceEntity, "fixup_style" );
+
+	int nRelayCount = 0;
+	for ( epair_t *ep = pProxyEntity->epairs; ep; ep = ep->next )
+	{
+		if ( !stricmp( ep->key, "OnProxyRelay" ) )
+		{
+			char szNewKey[1024];
+			char *pOld = ep->key;
+			nRelayCount++;
+			sprintf( szNewKey, "%s%d", pOld, nRelayCount );
+			ep->key = new char[strlen( szNewKey ) + 1];
+			strcpy( ep->key, szNewKey );
+			delete pOld;
+		}
+	}
+
+	for ( CConnectionPairs *Connection = m_ConnectionPairs; Connection != Instance->m_ConnectionPairs; Connection = Connection->m_Next )
+	{
+		char szVal[1024];
+		strcpy( szVal, Connection->m_Pair->value );
+		char *pSep1 = strchr( szVal, '\x1b' );
+		if ( !pSep1 )
+			continue;
+		*pSep1 = '\0';
+		if ( stricmp( szVal, pszInstanceName ) )
+			continue;
+		char *pField2 = pSep1 + 1;
+		if ( !strchr( pField2, '\x1b' ) )
+			continue;
+		if ( _strnicmp( pField2, "instance:", 9 ) )
+			continue;
+
+		char szTargetInput[1024];
+		strcpy( szTargetInput, pField2 + 9 );
+		char *pSemi = strchr( szTargetInput, ';' );
+		*pSemi = '\0';
+		char szRemapped[1024];
+		GD.RemapNameField( szTargetInput, szRemapped, FixupStyle );
+		*pSemi = '\x1b';
+		char *pSepRest = strchr( pSemi + 1, '\x1b' );
+		*pSepRest = '\0';
+		strcat( szRemapped, pSemi );
+
+		for ( epair_t *ep = pProxyEntity->epairs; ep; ep = ep->next )
+		{
+			if ( !_strnicmp( ep->key, "OnProxyRelay", 12 ) && !_strnicmp( ep->value, szRemapped, strlen( szRemapped ) ) )
+			{
+				int nLen = sprintf( szRemapped, "%s%c%s%c%s", pszProxyName, '\x1b', ep->key, '\x1b', pSepRest + 1 );
+				char *pOld = Connection->m_Pair->value;
+				Connection->m_Pair->value = new char[nLen + 1];
+				strcpy( Connection->m_Pair->value, szRemapped );
+				delete pOld;
+				break;
+			}
+		}
+	}
+
+	CUtlVector<epair_t *> newPairs;
+	CUtlVector<epair_t *> oldPairs;
+	for ( CConnectionPairs *Connection = m_ConnectionPairs; Connection != Instance->m_ConnectionPairs; Connection = Connection->m_Next )
+	{
+		for ( epair_t *ep = pInstanceEntity->epairs; ep; ep = ep->next )
+		{
+			if ( ep != Connection->m_Pair )
+				continue;
+			if ( _strnicmp( ep->key, "instance:", 9 ) )
+				continue;
+
+			char szSrc[1024];
+			strcpy( szSrc, ep->key + 9 );
+			char *pSemi = strchr( szSrc, ';' );
+			*pSemi = '\0';
+			char szEntName[1024];
+			GD.RemapNameField( szSrc, szEntName, FixupStyle );
+
+			nRelayCount++;
+			char szRelayKey[1024];
+			sprintf( szRelayKey, "%s%d", "OnProxyRelay", nRelayCount );
+			SetKeyValue( pProxyEntity, szRelayKey, ep->value, false );
+
+			for ( int i = 0; i < Instance->num_entities; i++ )
+			{
+				entity_t *pEnt = &entities[num_entities - Instance->num_entities + i];
+				const char *pszTargetName = ValueForKey( pEnt, "targetname" );
+				if ( !stricmp( pszTargetName, szEntName ) )
+				{
+					for ( epair_t *ep2 = pEnt->epairs; ep2; ep2 = ep2->next )
+					{
+						if ( !stricmp( ep2->key, pSemi + 1 ) )
+						{
+							char szVal[1024];
+							strcpy( szVal, ep2->value );
+							char *p1 = strchr( szVal, '\x1b' );
+							if ( !p1 ) continue;
+							*p1 = '\0';
+							char *p2 = strchr( p1 + 1, '\x1b' );
+							if ( !p2 ) continue;
+
+							char szTmpKey[1024], szTmpVal[1024];
+							sprintf( szTmpKey, "%s_NEW", pSemi + 1 );
+							sprintf( szTmpVal, "%s%c%s%s", szVal, '\x1b', szRelayKey, p2 );
+							epair_t *pAdded = SetKeyValue( pEnt, szTmpKey, szTmpVal, true );
+							newPairs.AddToHead( pAdded );
+							oldPairs.AddToHead( ep2 );
+						}
+					}
+					break;
+				}
+			}
+		}
+	}
+
+	for ( int i = 0; i < newPairs.Count(); i++ )
+	{
+		newPairs[i]->key[strlen( newPairs[i]->key ) - 4] = '\0';
+	}
+	for ( int i = 0; i < oldPairs.Count(); i++ )
+	{
+		oldPairs[i]->key[0] = '\0';
+		oldPairs[i]->value[0] = '\0';
+	}
 }
 
 
@@ -2470,11 +2768,11 @@ void CMapFile::MergeEntities( entity_t *pInstanceEntity, CMapFile *Instance, Vec
 
 		oldValue = Connection->m_Pair->value;
 		strcpy( origValue, oldValue );
-		char *pos = strchr( origValue, ',' );
+		char *pos = strchr( origValue, '\x1b' );
 		if ( pos )
 		{	// null terminate the first field
 			*pos = NULL;
-			extraLen = strlen( pos + 1) + 1;	// for the comma we just null'd
+			extraLen = strlen( pos + 1) + 1;	// for the separator we just null'd
 		}
 
 		if ( GD.RemapNameField( origValue, temp, FixupStyle ) )
@@ -2483,18 +2781,69 @@ void CMapFile::MergeEntities( entity_t *pInstanceEntity, CMapFile *Instance, Vec
 			strcpy( newValue, temp );
 			if ( pos )
 			{
-				strcat( newValue, "," );
-				strcat( newValue, pos + 1 );
+				int len = strlen( newValue );
+				newValue[ len ] = '\x1b';
+				strcpy( &newValue[ len + 1 ], pos + 1 );
 			}
 
 			Connection->m_Pair->value = newValue;
 			delete oldValue;
 		}
+
+		oldValue = Connection->m_Pair->value;
+		strcpy( origValue, oldValue );
+		char *pSep1 = strchr( origValue, '\x1b' );
+		if ( pSep1 )
+		{
+			pSep1++;
+			char *pSep2 = strchr( pSep1, '\x1b' );
+			if ( pSep2 && !_strnicmp( pSep1, "setparent", pSep2 - pSep1 ) )
+			{
+				pSep2++;
+				char *pSep3 = strchr( pSep2, '\x1b' );
+				if ( pSep3 )
+				{
+					char paramBuf[ 4096 ];
+					int paramLen = pSep3 - pSep2;
+					strncpy( paramBuf, pSep2, paramLen );
+					paramBuf[ paramLen ] = '\0';
+					if ( GD.RemapNameField( paramBuf, temp, FixupStyle ) )
+					{
+						strcpy( paramBuf, origValue );
+						strcpy( paramBuf + ( pSep2 - origValue ), temp );
+						strcat( paramBuf, pSep3 );
+						newValue = new char[ strlen( paramBuf ) + 1 ];
+						strcpy( newValue, paramBuf );
+						Connection->m_Pair->value = newValue;
+						delete oldValue;
+					}
+				}
+			}
+		}
 	}
 
 	num_entities += Instance->num_entities;
 
+	CConnectionPairs *pLast = m_ConnectionPairs;
+	while ( pLast )
+	{
+		if ( pLast->m_Next == NULL )
+		{
+			pLast->m_Next = Instance->m_ConnectionPairs;
+			break;
+		}
+		pLast = pLast->m_Next;
+	}
+	if ( !pLast )
+	{
+		m_ConnectionPairs = Instance->m_ConnectionPairs;
+	}
+
 	MoveBrushesToWorldGeneral( WorldspawnEnt );
+	if ( IntForKey( pInstanceEntity, "toplevel" ) == 1 )
+	{
+		entities[ 0 ].epairs = WorldspawnEnt->epairs;
+	}
 	WorldspawnEnt->numbrushes = 0;
 	WorldspawnEnt->epairs = NULL;
 }

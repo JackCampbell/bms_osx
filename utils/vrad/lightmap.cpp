@@ -1128,6 +1128,16 @@ static void ParseLightGeneric( entity_t *e, directlight_t *dl )
 	Vector	        dest;
 
 	dl->light.style = (int)FloatForKey (e, "style");
+
+	dl->m_bDirectional = false;
+	if ( (int)FloatForKeyWithDefault( e, "_castentityshadow", 1.0f ) )
+		dl->light.flags |= DWL_FLAGS_CASTENTITYSHADOWS;
+	else
+		dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+
+	Vector vecShadowOffset( 0, 0, 0 );
+	GetVectorForKey( e, "_shadoworiginoffset", vecShadowOffset );
+	dl->light.shadow_cast_offset = vecShadowOffset;
 	
 	// get intenfsity
 	if( g_bHDR && LightForKey( e, "_lightHDR", dl->light.intensity ) ) 
@@ -1170,10 +1180,18 @@ static void ParseLightGeneric( entity_t *e, directlight_t *dl )
 
 static void SetLightFalloffParams( entity_t * e, directlight_t * dl )
 {
-	float d50=FloatForKey( e, "_fifty_percent_distance" );
 	dl->m_flStartFadeDistance = 0;
 	dl->m_flEndFadeDistance = - 1;
 	dl->m_flCapDist = 1.0e22;
+	if ( g_bFiniteFalloff )
+	{
+		float d0 = FloatForKey( e, "_zero_percent_distance" );
+		dl->light.constant_attn = 1.0f;
+		dl->light.linear_attn = 0.0f;
+		dl->light.quadratic_attn = -1.0f / ( d0 * d0 );
+		return;
+	}
+	float d50=FloatForKey( e, "_fifty_percent_distance" );
 	if ( d50 )
 	{
 		float d0 = FloatForKey( e, "_zero_percent_distance" );
@@ -1341,7 +1359,7 @@ bool CanLeafTraceToSky( int iLeaf )
 	return false;
 }
 
-void BuildVisForLightEnvironment( void )
+void BuildVisForLightEnvironment( int nNumLights, directlight_t **ppLights )
 {
 	// Create the vis.
 	for ( int iLeaf = 0; iLeaf < numleafs; ++iLeaf )
@@ -1363,8 +1381,10 @@ void BuildVisForLightEnvironment( void )
 				{
 					dleafs[iLeaf].flags |= LEAF_FLAGS_SKY;
 				}
-				MergeDLightVis( gSkyLight, dleafs[iLeaf].cluster );
-				MergeDLightVis( gAmbient, dleafs[iLeaf].cluster );
+				for ( int i = 0; i < nNumLights; ++i )
+				{
+					MergeDLightVis( ppLights[i], dleafs[iLeaf].cluster );
+				}
 				break;
 			}
 		}
@@ -1472,6 +1492,29 @@ static char *ValueForKeyWithDefault (entity_t *ent, char *key, char *default_val
 	return default_value;
 }
 
+static bool SkyBoxExists( const char *pSkyName )
+{
+	IFileSystem *pFileSystem = g_pFullFileSystem;
+	bool bExists = true;
+	for ( unsigned int i = 0; i < 6; i++ )
+	{
+		char szPath[512];
+		Q_strncpy( szPath, "materials/skybox/", sizeof( szPath ) );
+		Q_strncat( szPath, pSkyName, sizeof( szPath ), COPY_ALL_CHARACTERS );
+		switch ( i )
+		{
+		case 0: Q_strncat( szPath, "up.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 1: Q_strncat( szPath, "dn.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 2: Q_strncat( szPath, "rt.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 3: Q_strncat( szPath, "lf.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 4: Q_strncat( szPath, "ft.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		case 5: Q_strncat( szPath, "bk.vmt", sizeof( szPath ), COPY_ALL_CHARACTERS ); break;
+		}
+		bExists = bExists && pFileSystem->FileExists( szPath, "GAME" );
+	}
+	return bExists;
+}
+
 static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 {
 	Vector dest;
@@ -1480,15 +1523,17 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 
 	ParseLightGeneric( e, dl );
 
-	char *angle_str=ValueForKeyWithDefault( e, "SunSpreadAngle" );
-	if (angle_str)
-	{
-		g_SunAngularExtent=atof(angle_str);
-		g_SunAngularExtent=sin((M_PI/180.0)*g_SunAngularExtent);
-		printf("sun extent from map=%f\n",g_SunAngularExtent);
-	}
 	if ( !gSkyLight )
 	{
+		char *angle_str=ValueForKeyWithDefault( e, "SunSpreadAngle" );
+		if (angle_str)
+		{
+			g_SunAngularExtent=atof(angle_str);
+			g_SunAngularExtent=sin((M_PI/180.0)*g_SunAngularExtent);
+			dl->m_flSunSpreadAngle = g_SunAngularExtent;
+			printf("sun extent from map=%f\n",g_SunAngularExtent);
+		}
+
 		// Sky light.
 		gSkyLight = dl;
 		dl->light.type = emit_skylight;
@@ -1511,12 +1556,62 @@ static void ParseLightEnvironment( entity_t* e, directlight_t* dl )
 						 gAmbient->light.intensity );
 		}
 		
-		BuildVisForLightEnvironment();
+		directlight_t *pLights[2] = { gSkyLight, gAmbient };
+		gSkyLight->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+		gAmbient->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+		BuildVisForLightEnvironment( 2, pLights );
  
 		// Add sky and sky ambient lights to the list.
 		AddDLightToActiveList( gSkyLight );
 		AddDLightToActiveList( gAmbient );
+
+		if ( g_bRealSkyLight )
+		{
+			const char *pSkyName = ValueForKeyWithDefault( &entities[0], "skyname", "sky_day01_01" );
+			char szUnique[512];
+			Q_strncpy( szUnique, "vrad/unique/", sizeof( szUnique ) );
+			Q_strncat( szUnique, level_name, sizeof( szUnique ), COPY_ALL_CHARACTERS );
+			char szShared[512];
+			Q_strncpy( szShared, "vrad/shared/", sizeof( szShared ) );
+			Q_strncat( szShared, pSkyName, sizeof( szShared ), COPY_ALL_CHARACTERS );
+			if ( SkyBoxExists( szUnique ) )
+			{
+				Msg( "\nSkybox Name [Per-Level Substitute]: %s\n", szUnique );
+				g_bRealSkyLight = LoadRealSkyLight( szUnique );
+			}
+			else if ( SkyBoxExists( szShared ) )
+			{
+				Msg( "\nSkybox Name [Per-Skybox Substitute]: %s\n", szShared );
+				g_bRealSkyLight = LoadRealSkyLight( szShared );
+			}
+			else
+			{
+				Msg( "\nSkybox Name: %s\n", pSkyName );
+				g_bRealSkyLight = LoadRealSkyLight( pSkyName );
+			}
+		}
 	}
+}
+
+static void ParseLightDirectional( entity_t *e, directlight_t *dl )
+{
+	Vector dest;
+	GetVectorForKey( e, "origin", dest );
+	dl = AllocDLight( dest, true );
+
+	ParseLightGeneric( e, dl );
+
+	char *angle_str = ValueForKeyWithDefault( e, "SunSpreadAngle" );
+	if ( angle_str )
+	{
+		dl->m_flSunSpreadAngle = sin( (M_PI / 180.0) * atof( angle_str ) );
+	}
+
+	dl->light.type = emit_skylight;
+	dl->m_bDirectional = true;
+	dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
+
+	BuildVisForLightEnvironment( 1, &dl );
 }
 
 static void ParseLightPoint( entity_t* e, directlight_t* dl )
@@ -1571,6 +1666,7 @@ void CreateDirectLights (void)
 			dl = AllocDLight( p->origin, true );
 
 			dl->light.type = emit_surface;
+			dl->light.flags &= ~DWL_FLAGS_CASTENTITYSHADOWS;
 			VectorCopy (p->normal, dl->light.normal);
 			Assert( VectorLength( p->normal ) > 1.0e-20 );
 			// scale intensity by number of texture instances
@@ -1602,6 +1698,10 @@ void CreateDirectLights (void)
 		else if (!strcmp(name, "light_environment")) 
 		{
 			ParseLightEnvironment( e, dl );
+		}
+		else if (!strcmp(name, "light_directional"))
+		{
+			ParseLightDirectional( e, dl );
 		}
 		else if (!strcmp(name, "light")) 
 		{
@@ -1646,6 +1746,7 @@ void ExportDirectLightsToWorldLights()
 		// FIXME: why does vrad want 0 to 255 and not 0 to 1??
 		VectorScale( dl->light.intensity, (1.0 / 255.0), wl->intensity );
 		VectorCopy( dl->light.normal, wl->normal );
+		VectorCopy( dl->light.shadow_cast_offset, wl->shadow_cast_offset );
 		wl->stopdot	= dl->light.stopdot;
 		wl->stopdot2 = dl->light.stopdot2;
 		wl->exponent = dl->light.exponent;
@@ -1653,7 +1754,7 @@ void ExportDirectLightsToWorldLights()
 		wl->constant_attn = dl->light.constant_attn;
 		wl->linear_attn = dl->light.linear_attn;
 		wl->quadratic_attn = dl->light.quadratic_attn;
-		wl->flags = 0;
+		wl->flags = dl->light.flags;
 	}
 }
 
@@ -1666,8 +1767,10 @@ void ExportDirectLightsToWorldLights()
 
 #define CONSTANT_DOT (.7/2)
 
-#define NSAMPLES_SUN_AREA_LIGHT 30							// number of samples to take for an
+#define NSAMPLES_SUN_AREA_LIGHT 300							// number of samples to take for an
                                                             // non-point sun light
+
+static bool g_bLegacyLighting = false;
 
 // Helper function - gathers light from sun (emit_skylight)
 void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int facenum, 
@@ -1678,6 +1781,12 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	bool bIgnoreNormals = ( nLFlags & GATHERLFLAGS_IGNORE_NORMALS ) != 0;
 	bool force_fast = ( nLFlags & GATHERLFLAGS_FORCE_FAST ) != 0;
 
+	float flSunAngularExtent = g_SunAngularExtent;
+	if ( dl->m_bDirectional )
+	{
+		flSunAngularExtent = dl->m_flSunSpreadAngle;
+	}
+
 	fltx4 dot;
 
 	if ( bIgnoreNormals )
@@ -1686,12 +1795,18 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 		dot = NegSIMD( pNormals[0] * dl->light.normal );
 
 	dot = MaxSIMD( dot, Four_Zeros );
+	if ( !g_bLegacyLighting )
+	{
+		fltx4 d = MaxSIMD( dot, Four_Zeros );
+		dot = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+	}
+
 	int zeroMask = TestSignSIMD ( CmpEqSIMD( dot, Four_Zeros ) );
 	if (zeroMask == 0xF)
 		return;
 
 	int nsamples = 1;
-	if ( g_SunAngularExtent > 0.0f )
+	if ( flSunAngularExtent > 0.0f )
 	{
 		nsamples = NSAMPLES_SUN_AREA_LIGHT;
 		if ( do_fast || force_fast )
@@ -1701,7 +1816,12 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	fltx4 totalFractionVisible = Four_Zeros;
 	fltx4 fractionVisible = Four_Zeros;
 
-	DirectionalSampler_t sampler;
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 320 )
+		nCopy = 320;
+	Vector samples[320];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
 
 	for ( int d = 0; d < nsamples; d++ )
 	{
@@ -1712,13 +1832,14 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 		if ( d )
 		{
 			// jitter light source location
-			Vector ofs = sampler.NextValue();
-			ofs *= MAX_TRACE_LENGTH * g_SunAngularExtent;
+			Vector ofs = samples[d];
+			ofs *= MAX_TRACE_LENGTH * flSunAngularExtent;
 			delta += ofs;
 		}
-		FourVectors delta4;
-		delta4.DuplicateVector ( delta );
-		delta4 += pos;
+		FourVectors delta4 = pos;
+		FourVectors dv;
+		dv.DuplicateVector( delta );
+		delta4 += dv;
 
 		TestLine_DoesHitSky ( pos, delta4, &fractionVisible, true, static_prop_index_to_ignore );
 
@@ -1726,17 +1847,28 @@ void GatherSampleSkyLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, i
 	}
 
 	fltx4 seeAmount = MulSIMD ( totalFractionVisible, ReplicateX4 ( 1.0f / nsamples ) );
-	out.m_flDot[0] = MulSIMD ( dot, seeAmount );
+	out.m_flDot[0] = MulSIMD ( seeAmount, dot );
 	out.m_flFalloff = Four_Ones;
-	out.m_flSunAmount = MulSIMD ( seeAmount, ReplicateX4( 10000.0f ) );
+	out.m_flSunAmount[0] = MulSIMD ( out.m_flFalloff, out.m_flDot[0] );
 	for ( int i = 1; i < normalCount; i++ )
 	{
 		if ( bIgnoreNormals )
+		{
 			out.m_flDot[i] = ReplicateX4 ( CONSTANT_DOT );
+			out.m_flSunAmount[i] = Four_Zeros;
+		}
 		else
 		{
 			out.m_flDot[i] = NegSIMD( pNormals[i] * dl->light.normal );
-			out.m_flDot[i] = MulSIMD( out.m_flDot[i], seeAmount );
+			out.m_flDot[i] = MaxSIMD( out.m_flDot[i], Four_Zeros );
+			fltx4 d = out.m_flDot[i];
+			if ( !g_bLegacyLighting )
+			{
+				fltx4 d2 = MaxSIMD( d, Four_Zeros );
+				d = MulSIMD( AddSIMD( MulSIMD( d2, d2 ), d2 ), Four_PointFives );
+			}
+			out.m_flDot[i] = MulSIMD( d, seeAmount );
+			out.m_flSunAmount[i] = MulSIMD( out.m_flFalloff, out.m_flDot[i] );
 		}
 	}
 }
@@ -1760,24 +1892,39 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 	{
 		ambient_intensity[i] = Four_Zeros;
 		possibleHitCount[i] = Four_Zeros;
+		out.m_vRealSkyColor[i].LoadAndSwizzle( vec3_origin, vec3_origin, vec3_origin, vec3_origin );
 	}
 
-	DirectionalSampler_t sampler;
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 5460 )
+		nCopy = 5460;
+	Vector samples[5460];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
+
 	int nsky_samples = NUMVERTEXNORMALS;
 	if (do_fast || force_fast )
 		nsky_samples /= 4;
 	else
-		nsky_samples *= g_flSkySampleScale;
+	{
+		nsky_samples = min( 5460, (int)( nsky_samples * g_flSkySampleScale ) );
+	}
 
 	for (int j = 0; j < nsky_samples; j++)
 	{
 		FourVectors anorm;
-		anorm.DuplicateVector( sampler.NextValue() );
+		anorm.DuplicateVector( samples[j] );
 
 		if ( bIgnoreNormals )
 			dots[0] = ReplicateX4( CONSTANT_DOT );
 		else
 			dots[0] = NegSIMD( pNormals[0] * anorm );
+
+		if ( !g_bLegacyLighting )
+		{
+			fltx4 d = MaxSIMD( dots[0], Four_Zeros );
+			dots[0] = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+		}
 
 		fltx4 validity = CmpGtSIMD( dots[0], ReplicateX4( EQUAL_EPSILON ) );
 
@@ -1787,7 +1934,7 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 
 		dots[0] = AndSIMD( validity, dots[0] );
 		sumdot = AddSIMD( dots[0], sumdot );
-		possibleHitCount[0] = AddSIMD( AndSIMD( validity, Four_Ones ), possibleHitCount[0] );
+		possibleHitCount[0] = AddSIMD( AndSIMD( Four_Ones, validity ), possibleHitCount[0] );
 
 		for ( int i = 1; i < normalCount; i++ )
 		{
@@ -1795,9 +1942,15 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 				dots[i] = ReplicateX4( CONSTANT_DOT );
 			else
 				dots[i] = NegSIMD( pNormals[i] * anorm );
-			fltx4 validity2 = CmpGtSIMD( dots[i], ReplicateX4 ( EQUAL_EPSILON ) );
-			dots[i] = AndSIMD( validity2, dots[i] );
-			possibleHitCount[i] = AddSIMD( AndSIMD( AndSIMD( validity, validity2 ), Four_Ones ), possibleHitCount[i] );
+			fltx4 d = dots[i];
+			if ( !g_bLegacyLighting )
+			{
+				fltx4 d2 = MaxSIMD( d, Four_Zeros );
+				d = MulSIMD( AddSIMD( MulSIMD( d2, d2 ), d2 ), Four_PointFives );
+			}
+			fltx4 validity2 = CmpGtSIMD( d, ReplicateX4 ( EQUAL_EPSILON ) );
+			dots[i] = AndSIMD( validity2, d );
+			possibleHitCount[i] = AddSIMD( AndSIMD( AndSIMD( validity2, validity ), Four_Ones ), possibleHitCount[i] );
 		}
 
 		// search back to see if we can hit a sky brush
@@ -1809,12 +1962,22 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 		offset *= -flEpsilon;
 		surfacePos -= offset;
 
+		FourVectors skyDir = anorm;
+		skyDir *= -1.0f;
+		skyDir.VectorNormalize();
+
 		fltx4 fractionVisible = Four_Ones;
 		TestLine_DoesHitSky( surfacePos, delta, &fractionVisible, true, static_prop_index_to_ignore );
 		for ( int i = 0; i < normalCount; i++ )
 		{
 			fltx4 addedAmount = MulSIMD( fractionVisible, dots[i] );
 			ambient_intensity[i] = AddSIMD( ambient_intensity[i], addedAmount );
+			if ( g_bRealSkyLight )
+			{
+				FourVectors skyColor = SampleRealSkyLightSSE( skyDir );
+				skyColor *= addedAmount;
+				out.m_vRealSkyColor[i] += skyColor;
+			}
 		}
 
 	}
@@ -1825,9 +1988,16 @@ void GatherSampleAmbientSkySSE( SSE_sampleLightOutput_t &out, directlight_t *dl,
 		// now scale out the missing parts of the hemisphere of this bump basis vector
 		fltx4 factor = ReciprocalSIMD( possibleHitCount[0] );
 		factor = MulSIMD( factor, possibleHitCount[i] );
-		out.m_flDot[i] = MulSIMD( factor, sumdot );
-		out.m_flDot[i] = ReciprocalSIMD( out.m_flDot[i] );
-		out.m_flDot[i] = MulSIMD( ambient_intensity[i], out.m_flDot[i] );
+		fltx4 denom = MulSIMD( factor, sumdot );
+		out.m_flDot[i] = MulSIMD( ambient_intensity[i], ReciprocalSIMD( denom ) );
+		out.m_flSunAmount[i] = Four_Zeros;
+		if ( g_bRealSkyLight )
+		{
+			fltx4 invDenom = ReciprocalSIMD( denom );
+			out.m_vRealSkyColor[i].x = MulSIMD( invDenom, out.m_vRealSkyColor[i].x );
+			out.m_vRealSkyColor[i].y = MulSIMD( invDenom, out.m_vRealSkyColor[i].y );
+			out.m_vRealSkyColor[i].z = MulSIMD( invDenom, out.m_vRealSkyColor[i].z );
+		}
 	}
 
 }
@@ -1862,6 +2032,11 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 	if ( !bIgnoreNormals )
 		dot = delta * pNormals[0];
 	dot = MaxSIMD( Four_Zeros, dot );
+	if ( !g_bLegacyLighting )
+	{
+		fltx4 d = MaxSIMD( Four_Zeros, dot );
+		dot = MulSIMD( AddSIMD( MulSIMD( d, d ), d ), Four_PointFives );
+	}
 
 	// Affix dot to zero if past fade distz
 	bool bHasHardFalloff = ( dl->m_flEndFadeDistance > dl->m_flStartFadeDistance );
@@ -1891,7 +2066,14 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 		out.m_flFalloff = MulSIMD( out.m_flFalloff, quadratic );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, MulSIMD( linear, falloffEvalDist ) );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, constant );
-		out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		if ( g_bFiniteFalloff )
+		{
+			out.m_flFalloff = MaxSIMD( Four_Zeros, out.m_flFalloff );
+		}
+		else
+		{
+			out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		}
 		break;
 
 	case emit_surface:
@@ -1930,7 +2112,14 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 		out.m_flFalloff = MulSIMD( out.m_flFalloff, quadratic );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, MulSIMD( linear, falloffEvalDist ) );
 		out.m_flFalloff = AddSIMD( out.m_flFalloff, constant );
-		out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		if ( g_bFiniteFalloff )
+		{
+			out.m_flFalloff = MaxSIMD( Four_Zeros, out.m_flFalloff );
+		}
+		else
+		{
+			out.m_flFalloff = ReciprocalSIMD( out.m_flFalloff );
+		}
 		out.m_flFalloff = MulSIMD( out.m_flFalloff, dot2 );
 
 		// outside the inner cone
@@ -1977,9 +2166,12 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 	}
 
 	// Raytrace for visibility function
-	fltx4 fractionVisible = Four_Ones;
-	TestLine( pos, src, &fractionVisible, static_prop_index_to_ignore);
-	dot = MulSIMD( fractionVisible, dot );
+	if ( !( nLFlags & GATHERLFLAGS_NO_SHADOWS ) )
+	{
+		fltx4 fractionVisible = Four_Ones;
+		TestLine( pos, src, &fractionVisible, static_prop_index_to_ignore );
+		dot = MulSIMD( fractionVisible, dot );
+	}
 	out.m_flDot[0] = dot;
 
 	for ( int i = 1; i < normalCount; i++ )
@@ -1991,7 +2183,56 @@ void GatherSampleStandardLightSSE( SSE_sampleLightOutput_t &out, directlight_t *
 			out.m_flDot[i] = pNormals[i] * delta;
 			out.m_flDot[i] = MaxSIMD( Four_Zeros, out.m_flDot[i] );
 		}
+		out.m_flSunAmount[i] = Four_Zeros;
 	}
+}
+
+static fltx4 ComputeAmbientOcclusionSSE( const FourVectors &pos, const FourVectors &normal, int static_prop_index_to_ignore )
+{
+	if ( !g_bAmbientOcclusion )
+		return Four_Ones;
+
+	int nCopy = g_SphericalSamples.Count();
+	if ( nCopy > 256 )
+		nCopy = 256;
+	Vector samples[256];
+	memset( samples, 0, sizeof( samples ) );
+	memcpy( samples, g_SphericalSamples.Base(), nCopy * sizeof( Vector ) );
+
+	int nSamples = clamp( g_nAOSamples, 16, 256 );
+	if ( do_fast )
+		nSamples /= 2;
+
+	fltx4 totalVis = Four_Zeros;
+	fltx4 totalWeight = Four_Zeros;
+
+	for ( int i = 0; i < nSamples; i++ )
+	{
+		FourVectors dir;
+		dir.DuplicateVector( samples[i] );
+
+		FourVectors start = pos;
+		start += normal;
+
+		fltx4 dot = normal * dir;
+		fltx4 absDot = AbsSIMD( dot );
+
+		FourVectors end;
+		end.x = AddSIMD( SubSIMD( dir.x, MulSIMD( normal.x, dot ) ), MulSIMD( normal.x, absDot ) );
+		end.y = AddSIMD( SubSIMD( dir.y, MulSIMD( normal.y, dot ) ), MulSIMD( normal.y, absDot ) );
+		end.z = AddSIMD( SubSIMD( dir.z, MulSIMD( normal.z, dot ) ), MulSIMD( normal.z, absDot ) );
+		end *= ReplicateX4( g_flAORadius );
+		end += start;
+
+		fltx4 fracVis = Four_Ones;
+		TestLine( start, end, &fracVis, static_prop_index_to_ignore );
+
+		totalVis = AddSIMD( totalVis, MulSIMD( fracVis, absDot ) );
+		totalWeight = AddSIMD( totalWeight, absDot );
+	}
+
+	fltx4 ao = DivSIMD( totalVis, totalWeight );
+	return PowSIMD( ao, g_flAOPower );
 }
 
 // returns dot product with normal and delta
@@ -2007,9 +2248,11 @@ void GatherSampleLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int 
 					   float flEpsilon )
 {
 	for ( int b = 0; b < normalCount; b++ )
+	{
 		out.m_flDot[b] = Four_Zeros;
+		out.m_flSunAmount[b] = Four_Zeros;
+	}
 	out.m_flFalloff = Four_Zeros;
-	out.m_flSunAmount = Four_Zeros;
 	Assert( normalCount <= (NUM_BUMP_VECTS+1) );
 
 	// skylights work fundamentally differently than normal lights
@@ -2034,16 +2277,28 @@ void GatherSampleLightSSE( SSE_sampleLightOutput_t &out, directlight_t *dl, int 
 		return;
 	}
 
+	fltx4 aoFactor = Four_Ones;
+	bool bIgnoreNormals = ( nLFlags & GATHERLFLAGS_IGNORE_NORMALS ) != 0;
+	if ( !bIgnoreNormals )
+	{
+		aoFactor = ComputeAmbientOcclusionSSE( pos, pNormals[0], static_prop_index_to_ignore );
+		aoFactor = SplatXSIMD( aoFactor );
+	}
+
 	// NOTE: Notice here that if the light is on the back side of the face
 	// (tested by checking the dot product of the face normal and the light position)
 	// we don't want it to contribute to *any* of the bumped lightmaps. It glows
 	// in disturbing ways if we don't do this.
 	out.m_flDot[0] = MaxSIMD ( out.m_flDot[0], Four_Zeros );
 	fltx4 notZero = CmpGtSIMD( out.m_flDot[0], Four_Zeros );
+	out.m_flDot[0] = MulSIMD( out.m_flDot[0], aoFactor );
+	out.m_flSunAmount[0] = MulSIMD( out.m_flSunAmount[0], aoFactor );
 	for ( int n = 1; n < normalCount; n++ )
 	{
 		out.m_flDot[n] = MaxSIMD( out.m_flDot[n], Four_Zeros );
 		out.m_flDot[n] = AndSIMD( out.m_flDot[n], notZero );
+		out.m_flDot[n] = MulSIMD( out.m_flDot[n], aoFactor );
+		out.m_flSunAmount[n] = MulSIMD( out.m_flSunAmount[n], aoFactor );
 	}
 
 }
@@ -2108,6 +2363,7 @@ void AddSampleToPatch (sample_t *s, LightingValue_t& light, int facenum)
 		// add the sample to the patch
 		patch->samplearea += s->area;
 		VectorMA( patch->samplelight, s->area, light.m_vecLighting, patch->samplelight );
+		VectorMA( patch->samplelight, s->area, light.m_vecLighting2, patch->samplelight );
 
  nextpatch:;
 	}
@@ -2434,6 +2690,34 @@ static int FindOrAllocateLightstyleSamples( dface_t* f, facelight_t	*fl, int lig
 //-----------------------------------------------------------------------------
 // Compute the illumination point + normal for the sample
 //-----------------------------------------------------------------------------
+static void ComputeDispIlluminationPointAndNormalsSSE( lightinfo_t const& l, FourVectors const &pos, FourVectors const &norm, SSE_SampleInfo_t* pInfo )
+{
+	pInfo->m_PointNormals[0] = norm;
+	if ( pInfo->m_NormalCount > 1 )
+	{
+		Vector bumpNormals[4][NUM_BUMP_VECTS];
+		for ( int i = 0; i < 4; i++ )
+		{
+			GetBumpNormals( pInfo->m_pTexInfo->textureVecsTexelsPerWorldUnits[0],
+				pInfo->m_pTexInfo->textureVecsTexelsPerWorldUnits[1],
+				l.facenormal, norm.Vec( i ), bumpNormals[i] );
+		}
+		for ( int n = 0; n < NUM_BUMP_VECTS; n++ )
+		{
+			pInfo->m_PointNormals[n + 1].LoadAndSwizzle( bumpNormals[0][n], bumpNormals[1][n], bumpNormals[2][n], bumpNormals[3][n] );
+		}
+	}
+
+	pInfo->m_Points = pos;
+	FourVectors n = norm;
+	pInfo->m_Points += n;
+
+	for ( int i = 0; i < 4; i++ )
+	{
+		pInfo->m_Clusters[i] = ClusterFromPoint( pos.Vec( i ) );
+	}
+}
+
 static void ComputeIlluminationPointAndNormalsSSE( lightinfo_t const& l, FourVectors const &pos, FourVectors const &norm, SSE_SampleInfo_t* pInfo, int numSamples )
 {
 
@@ -2554,11 +2838,21 @@ static void GatherSampleLightAt4Points( SSE_SampleInfo_t& info, int sampleIdx, i
 			}
 		}
 
+		float flAmbientScale = ( dl->light.type == emit_skyambient ) ? 1.0f : 0.0f;
 		for( int n = 0; n < info.m_NormalCount; ++n )
 		{
 			for ( int i = 0; i < numSamples; i++ )
 			{
-				pLightmaps[n][sampleIdx + i].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount, i ) );
+				if ( dl->light.type == emit_skyambient && g_bRealSkyLight )
+				{
+					float lum = dl->light.intensity.x * 0.2125f + dl->light.intensity.y * 0.7154f + dl->light.intensity.z * 0.0721f;
+					Vector skyColor = out.m_vRealSkyColor[n].Vec( i ) * lum;
+					pLightmaps[n][sampleIdx + i].AddLight( 1.0f, skyColor, SubFloat( out.m_flSunAmount[n], i ), 1.0f );
+				}
+				else
+				{
+					pLightmaps[n][sampleIdx + i].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount[n], i ), flAmbientScale );
+				}
 			}
 		}
 	}
@@ -2632,7 +2926,16 @@ static void ResampleLightAt4Points( SSE_SampleInfo_t& info, int lightStyleIndex,
 		{
 			for( int n = 0; n < info.m_NormalCount; ++n )
 			{
-				pLightmap[i][n].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount, i ) );
+				if ( dl->light.type == emit_skyambient && g_bRealSkyLight )
+				{
+					float lum = dl->light.intensity.x * 0.2125f + dl->light.intensity.y * 0.7154f + dl->light.intensity.z * 0.0721f;
+					Vector skyColor = out.m_vRealSkyColor[n].Vec( i ) * lum;
+					pLightmap[i][n].AddLight( 1.0f, skyColor, SubFloat( out.m_flSunAmount[n], i ), 1.0f );
+				}
+				else
+				{
+					pLightmap[i][n].AddLight( SubFloat( fxdot[n], i ), dl->light.intensity, SubFloat( out.m_flSunAmount[n], i ) );
+				}
 			}
 		}
 	}
@@ -2641,7 +2944,7 @@ static void ResampleLightAt4Points( SSE_SampleInfo_t& info, int lightStyleIndex,
 bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits )
 {
 	FourVectors edge, toPt, cross, testCross, p0, p1;
-	fltx4 invalidMask;
+	fltx4 invalidMask = Four_Zeros;
 
 	//
 	// get the first normal to test
@@ -2653,7 +2956,10 @@ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits
 	edge = p1;
 	edge -= p0;
 	testCross = edge ^ toPt;
-	testCross.VectorNormalizeFast();
+	{
+		fltx4 mag_sq = testCross * testCross;
+		testCross *= ReciprocalSqrtEstSIMD( OrSIMD( mag_sq, AndSIMD( CmpEqSIMD( mag_sq, Four_Zeros ), Four_Epsilons ) ) );
+	}
 
 	for( int ndxPt = 1; ndxPt < w->numpoints; ndxPt++ )
 	{
@@ -2664,7 +2970,10 @@ bool PointsInWinding ( FourVectors const & point, winding_t *w, int &invalidBits
 		edge = p1;
 		edge -= p0;
 		cross = edge ^ toPt;
-		cross.VectorNormalizeFast();
+		{
+			fltx4 mag_sq = cross * cross;
+			cross *= ReciprocalSqrtEstSIMD( OrSIMD( mag_sq, AndSIMD( CmpEqSIMD( mag_sq, Four_Zeros ), Four_Epsilons ) ) );
+		}
 
 		fltx4 dot = cross * testCross;
 		invalidMask = OrSIMD( invalidMask, CmpLtSIMD( dot, Four_Zeros ) );
@@ -2706,6 +3015,19 @@ static int SupersampleLightAtPoint( lightinfo_t& l, SSE_SampleInfo_t& info,
 
 	FourVectors superSampleLightCoord;
 	FourVectors superSamplePosition;
+	superSamplePosition.DuplicateVector( sample.pos );
+
+	FourVectors dispOffset;
+	float invLightmapW = 0.0f;
+	float invLightmapH = 0.0f;
+	if ( info.m_IsDispFace )
+	{
+		Vector flatPos;
+		LuxelSpaceToWorld( &l, temp[0], temp[1], flatPos );
+		dispOffset.DuplicateVector( sample.pos - flatPos );
+		invLightmapW = 1.0f / (float)( l.face->m_LightmapTextureSizeInLuxels[0] + 1 );
+		invLightmapH = 1.0f / (float)( l.face->m_LightmapTextureSizeInLuxels[1] + 1 );
+	}
 
 	if ( flags & NON_AMBIENT_ONLY )
 	{
@@ -2727,6 +3049,23 @@ static int SupersampleLightAtPoint( lightinfo_t& l, SSE_SampleInfo_t& info,
 			// it lies within the sample winding
 			LuxelSpaceToWorld( &l, superSampleLightCoord[0], superSampleLightCoord[1], superSamplePosition );
 
+			if ( info.m_IsDispFace )
+			{
+				superSamplePosition += dispOffset;
+				Vector dispPos[4];
+				Vector dispNormal[4];
+				float du = aRow[s] * invLightmapW;
+				for ( int i = 0; i < 4; i++ )
+				{
+					dispPos[i] = superSamplePosition.Vec( i );
+					Vector2D uv( sample.coord.x + du, sample.coord.y + aRow[i] * invLightmapH );
+					StaticDispMgr()->GetDispSurfNormalFromUV( info.m_FaceNum, dispPos[i], dispNormal[i], uv, false );
+				}
+				superSamplePosition.LoadAndSwizzle( dispPos[0], dispPos[1], dispPos[2], dispPos[3] );
+				superSampleNormal.LoadAndSwizzle( dispNormal[0], dispNormal[1], dispNormal[2], dispNormal[3] );
+				ComputeDispIlluminationPointAndNormalsSSE( l, superSamplePosition, superSampleNormal, &info );
+			}
+
 			// A winding should exist only if the sample wasn't a uniform luxel, or if g_bDumpPatches is true.
 			int invalidBits = 0;
 			if ( sample.w && !PointsInWinding( superSamplePosition, sample.w, invalidBits ) )
@@ -2734,7 +3073,10 @@ static int SupersampleLightAtPoint( lightinfo_t& l, SSE_SampleInfo_t& info,
 
 			// Compute the super-sample illumination point and normal
 			// We're assuming the flat normal is the same for all supersamples
-			ComputeIlluminationPointAndNormalsSSE( l, superSamplePosition, superSampleNormal, &info, 4 );
+			if ( !info.m_IsDispFace )
+			{
+				ComputeIlluminationPointAndNormalsSSE( l, superSamplePosition, superSampleNormal, &info, 4 );
+			}
 
 			// Resample the non-ambient light at this point...
 			LightingValue_t result[4][NUM_BUMP_VECTS+1];
@@ -2764,11 +3106,31 @@ static int SupersampleLightAtPoint( lightinfo_t& l, SSE_SampleInfo_t& info,
 
 		LuxelSpaceToWorld( &l, superSampleLightCoord[0], superSampleLightCoord[1], superSamplePosition );
 
+		if ( info.m_IsDispFace )
+		{
+			superSamplePosition += dispOffset;
+			Vector dispPos[4];
+			Vector dispNormal[4];
+			for ( int i = 0; i < 4; i++ )
+			{
+				dispPos[i] = superSamplePosition.Vec( i );
+				Vector2D uv = sample.coord + Vector2D( SubFloat( superSampleOffsets.x, i ) * invLightmapW,
+				                                       SubFloat( superSampleOffsets.y, i ) * invLightmapH );
+				StaticDispMgr()->GetDispSurfNormalFromUV( info.m_FaceNum, dispPos[i], dispNormal[i], uv, false );
+			}
+			superSamplePosition.LoadAndSwizzle( dispPos[0], dispPos[1], dispPos[2], dispPos[3] );
+			superSampleNormal.LoadAndSwizzle( dispNormal[0], dispNormal[1], dispNormal[2], dispNormal[3] );
+			ComputeDispIlluminationPointAndNormalsSSE( l, superSamplePosition, superSampleNormal, &info );
+		}
+
 		int invalidBits = 0;
 		if ( sample.w && !PointsInWinding( superSamplePosition, sample.w, invalidBits ) )
 			return 0;
 
-		ComputeIlluminationPointAndNormalsSSE( l, superSamplePosition, superSampleNormal, &info, 4 );
+		if ( !info.m_IsDispFace )
+		{
+			ComputeIlluminationPointAndNormalsSSE( l, superSamplePosition, superSampleNormal, &info, 4 );
+		}
 
 		LightingValue_t result[4][NUM_BUMP_VECTS+1];
 		ResampleLightAt4Points( info, lightStyleIndex, AMBIENT_ONLY, result );
@@ -3128,6 +3490,7 @@ void BuildFacelights (int iThread, int facenum)
 		{
 			v[i] = ( i < numSamples ) ? sample[i].pos : sample[numSamples - 1].pos;
 			n[i] = ( i < numSamples ) ? sample[i].normal : sample[numSamples - 1].normal;
+			JitterVertexPosition( v[i] );
 		}
 		positions.LoadAndSwizzle( v[0], v[1], v[2], v[3] );
 		normals.LoadAndSwizzle( n[0], n[1], n[2], n[3] );
@@ -3160,8 +3523,7 @@ void BuildFacelights (int iThread, int facenum)
 		return;
 	}
 
-	// get rid of the -extra functionality on displacement surfaces
-	if (do_extra && !sampleInfo.m_IsDispFace)
+	if (do_extra)
 	{
 		// For each lightstyle, perform a supersampling pass
 		for ( i = 0; i < MAXLIGHTMAPS; ++i )
@@ -3258,7 +3620,20 @@ void BuildPatchLights( int facenum )
 			{ 
 				float scale;
 				Vector v;
-				scale = 1.0 / patch->samplearea;
+				if ( g_bExtraTransfers )
+				{
+					scale = g_transferscale / patch->samplearea;
+					Vector hsv;
+					RGBtoHSV( patch->reflectivity, hsv );
+					if ( hsv.y >= g_satthresh )
+					{
+						scale *= g_satthreshscale;
+					}
+				}
+				else
+				{
+					scale = 1.0f / patch->samplearea;
+				}
 
 				VectorScale( patch->samplelight, scale, v );
 				VectorAdd( patch->totallight.light[0], v, patch->totallight.light[0] );
@@ -3390,17 +3765,12 @@ void PrecompLightmapOffsets()
             continue;
 
         // Reserve room for the avg light color data
-		lightdatasize += lightstyles * 4;
+		int nLuxels = (f->m_LightmapTextureSizeInLuxels[0]+1) * (f->m_LightmapTextureSizeInLuxels[1]+1);
+		lightdatasize += nLuxels * 4 + MAXLIGHTMAPS * 4;
 
         f->lightofs = lightdatasize;
 
-		bool needsBumpmap = false;
-		if( texinfo[f->texinfo].flags & SURF_BUMPLIGHT )
-		{
-			needsBumpmap = true;
-		}
-
-		int nLuxels = (f->m_LightmapTextureSizeInLuxels[0]+1) * (f->m_LightmapTextureSizeInLuxels[1]+1);
+		bool needsBumpmap = ( texinfo[f->texinfo].flags & SURF_BUMPLIGHT ) != 0;
 		if( needsBumpmap )
 		{
 			lightdatasize += nLuxels * 4 * lightstyles * ( NUM_BUMP_VECTS + 1 );
@@ -3416,7 +3786,9 @@ void PrecompLightmapOffsets()
 	if( g_pIncremental && pdlightdata->Count() )
 		return;
 
-	pdlightdata->SetSize( lightdatasize );
+	int nSize = (int)ceil( lightdatasize / 4096.0f ) * 4096;
+	pdlightdata->SetSize( nSize );
+	memset( pdlightdata->Base(), 0, nSize );
 }
 
 // Clamp the three values for bumped lighting such that we trade off directionality for brightness.

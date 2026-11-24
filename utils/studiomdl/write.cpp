@@ -3183,7 +3183,7 @@ typedef struct
 typedef struct
 {
 	usedVertex_t	*pVertexList;
-	unsigned short	*pVertexMap;
+	unsigned int	*pVertexMap;
 	int				numVertexes;
 	lodMeshInfo_t	lodMeshInfo;
 } vertexPool_t;
@@ -3284,7 +3284,6 @@ bool BuildSortedVertexList(const studiohdr_t *pStudioHdr, const void *pVtxBuff, 
 	OptimizedModel::ModelLODHeader_t	*pModelLODHdr;
 	OptimizedModel::MeshHeader_t		*pMeshHdr;
 	OptimizedModel::StripGroupHeader_t	*pStripGroupHdr;
-	OptimizedModel::Vertex_t			*pStripVertex;
 	mstudiobodyparts_t					*pStudioBodyPart;
 	mstudiomodel_t						*pStudioModel;
 	mstudiomesh_t						*pStudioMesh;
@@ -3293,7 +3292,7 @@ bool BuildSortedVertexList(const studiohdr_t *pStudioHdr, const void *pVtxBuff, 
 	vertexPool_t						*pPool;
 	usedVertex_t						*pVertexList;
 	int									*pVertexes;
-	unsigned short						*pVertexMap;
+	unsigned int						*pVertexMap;
 	int									index;
 	int									currLod;
 	int									vertexOffset;
@@ -3365,7 +3364,7 @@ bool BuildSortedVertexList(const studiohdr_t *pStudioHdr, const void *pVtxBuff, 
 				if (numMeshVertexes)
 				{
 					usedVertexes = (usedVertex_t*)malloc(numMeshVertexes*sizeof(usedVertex_t));
-					pVertexMap   = (unsigned short*)malloc(numMeshVertexes*sizeof(unsigned short));
+					pVertexMap   = (unsigned int*)malloc(numMeshVertexes*sizeof(unsigned int));
 
 					for (n=0; n<numMeshVertexes; n++)
 					{
@@ -3428,13 +3427,13 @@ bool BuildSortedVertexList(const studiohdr_t *pStudioHdr, const void *pVtxBuff, 
 						pPool = &pVertexPools[poolStart + k];
 						for (n=0; n<pStripGroupHdr->numVerts; n++)
 						{
-							pStripVertex = pStripGroupHdr->pVertex(n);
-							if (pStripVertex->origMeshVertID < 0 || pStripVertex->origMeshVertID >= pPool->numVertexes)
+							int origMeshVertID = pStripGroupHdr->GetOrigMeshVertID(n);
+							if (origMeshVertID < 0 || origMeshVertID >= pPool->numVertexes)
 								return false;
 
 							// arrange binary flags for numerical sorting
 							// the lowest detail lod's verts at the top, the root lod's verts at the bottom
-							pPool->pVertexList[pStripVertex->origMeshVertID].lodFlags |= 1<<currLod;
+							pPool->pVertexList[origMeshVertID].lodFlags |= 1<<currLod;
 						}
 					}
 				}
@@ -3821,7 +3820,6 @@ bool FixupVTXFile(const char *fileName, const studiohdr_t *pStudioHdr, const ver
 	OptimizedModel::ModelLODHeader_t	*pModelLODHdr;
 	OptimizedModel::MeshHeader_t		*pMeshHdr;
 	OptimizedModel::StripGroupHeader_t	*pStripGroupHdr;
-	OptimizedModel::Vertex_t			*pStripVertex;
 	int									currLod;
 	int									vertexOffset;
 	mstudiobodyparts_t					*pStudioBodyPart;
@@ -3866,20 +3864,28 @@ bool FixupVTXFile(const char *fileName, const studiohdr_t *pStudioHdr, const ver
 					for (m=0; m<pMeshHdr->numStripGroups; m++)
 					{
 						pStripGroupHdr = pMeshHdr->pStripGroup(m);
+						bool bUseIntVertID = ( pStripGroupHdr->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID ) != 0;
 						
 						for (n=0; n<pStripGroupHdr->numVerts; n++)
 						{
-							pStripVertex = pStripGroupHdr->pVertex(n);
+							int origMeshVertID = pStripGroupHdr->GetOrigMeshVertID(n);
 
 							// remap old mesh relative vertex index to absolute flat sorted list
-							newMeshVertID = pVertexPools[poolStart+k].pVertexMap[pStripVertex->origMeshVertID];
+							newMeshVertID = pVertexPools[poolStart+k].pVertexMap[origMeshVertID];
 
 							// map to expected final fixed vertex locations
 							// final fixed vertex location is performed by runtime loading code
 							newMeshVertID = pVertexList[newMeshVertID].finalMeshVertID;
 
 							// fixup to expected 
-							pStripVertex->origMeshVertID = newMeshVertID;
+							if ( bUseIntVertID )
+							{
+								pStripGroupHdr->pVertex(n)->origMeshVertID = newMeshVertID;
+							}
+							else
+							{
+								pStripGroupHdr->pOriginalVertex(n)->origMeshVertID = newMeshVertID;
+							}
 						}
 					}
 				}
@@ -4344,10 +4350,19 @@ bool Clamp_VTX_LODS( const char *fileName, int rootLOD, studiohdr_t *pStudioHdr 
 
 						// int delta = ((byte *)pStripGroup - (byte *)pVtxHdr) - ((byte *)pNewStripGroup - (byte *)pNewVtxHdr);
 
+						bool bUseIntVertID = ( pStripGroup->flags & OptimizedModel::STRIPGROUP_USES_INT_VERTEX_ID ) != 0;
 						pNewStripGroup->numVerts = pStripGroup->numVerts;
 						pNewStripGroup->vertOffset = (pData - (byte *)pNewStripGroup);
-						size = pNewStripGroup->numVerts * sizeof( OptimizedModel::Vertex_t );
-						memcpy( pData, pStripGroup->pVertex(0), size );
+						if ( bUseIntVertID )
+						{
+							size = pNewStripGroup->numVerts * sizeof( OptimizedModel::Vertex_t );
+							memcpy( pData, pStripGroup->pVertex(0), size );
+						}
+						else
+						{
+							size = pNewStripGroup->numVerts * sizeof( OptimizedModel::OriginalVertex_t );
+							memcpy( pData, pStripGroup->pOriginalVertex(0), size );
+						}
 						pData += size;
 
 						pNewStripGroup->numIndices = pStripGroup->numIndices;
