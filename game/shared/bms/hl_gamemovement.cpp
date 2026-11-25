@@ -54,11 +54,7 @@ bool CHL2GameMovement::LadderMove_HL1_Ladder( void )
 	// If I'm already moving on a ladder, use the previous ladder direction
 	if ( player->GetMoveType() == MOVETYPE_LADDER )
 	{
-#ifdef _MSC_VER
 		wishdir = player->m_vecLadderNormal; wishdir = -wishdir;
-#else
-		wishdir = -static_cast< const Vector & >( player->m_vecLadderNormal );
-#endif
 	}
 	else
 	{
