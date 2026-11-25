@@ -543,6 +543,15 @@ void CUtlMemory<T,I>::AssumeMemory( T* pMemory, int numElements )
 }
 
 
+// integration 9: bms-win-r2 (ae59cb3f8) indexes with the signed I, which Windows server/client/engine need; the
+// MSVC vpklib/packedstore.cpp TU (filesystem_stdio, vpk) matched retail with the old (uint32) index
+// (CPackedStore::CPackedStore), so it opts back in. Not defined anywhere else; no effect on GCC.
+#if defined( _MSC_VER ) && defined( UTLMEMORY_UNSIGNED_INDEX )
+#define UTLMEMORY_INDEX( i ) ( (uint32)( i ) )
+#else
+#define UTLMEMORY_INDEX( i ) ( i )
+#endif
+
 //-----------------------------------------------------------------------------
 // element access
 //-----------------------------------------------------------------------------
@@ -552,7 +561,7 @@ inline T& CUtlMemory<T,I>::operator[]( I i )
 	// Avoid function calls in the asserts to improve debug build performance
 	Assert( m_nGrowSize != EXTERNAL_CONST_BUFFER_MARKER ); //Assert( !IsReadOnly() );
 	Assert( (uint32)i < (uint32)m_nAllocationCount );
-	return m_pMemory[i];
+	return m_pMemory[UTLMEMORY_INDEX( i )];
 }
 
 template< class T, class I >
@@ -560,7 +569,7 @@ inline const T& CUtlMemory<T,I>::operator[]( I i ) const
 {
 	// Avoid function calls in the asserts to improve debug build performance
 	Assert( (uint32)i < (uint32)m_nAllocationCount );
-	return m_pMemory[i];
+	return m_pMemory[UTLMEMORY_INDEX( i )];
 }
 
 template< class T, class I >
@@ -569,7 +578,7 @@ inline T& CUtlMemory<T,I>::Element( I i )
 	// Avoid function calls in the asserts to improve debug build performance
 	Assert( m_nGrowSize != EXTERNAL_CONST_BUFFER_MARKER ); //Assert( !IsReadOnly() );
 	Assert( (uint32)i < (uint32)m_nAllocationCount );
-	return m_pMemory[i];
+	return m_pMemory[UTLMEMORY_INDEX( i )];
 }
 
 template< class T, class I >
@@ -577,7 +586,7 @@ inline const T& CUtlMemory<T,I>::Element( I i ) const
 {
 	// Avoid function calls in the asserts to improve debug build performance
 	Assert( (uint32)i < (uint32)m_nAllocationCount );
-	return m_pMemory[i];
+	return m_pMemory[UTLMEMORY_INDEX( i )];
 }
 
 

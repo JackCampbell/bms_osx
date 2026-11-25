@@ -4,6 +4,10 @@
 //
 //===========================================================================//
 
+#ifdef _MSC_VER
+// integration 9: keep the unsigned CUtlMemory index in this TU (see public/tier1/utlmemory.h)
+#define UTLMEMORY_UNSIGNED_INDEX
+#endif
 #include "vpklib/packedstore.h"
 #include "packedstore_internal.h"
 #include "tier1/utlintrusivelist.h"

@@ -11,6 +11,10 @@ class hk_Rotation : public hk_Matrix3
 	public:		
 		inline hk_Rotation() {}
 			//: Empty constructor.
+#ifdef _MSC_VER
+		inline ~hk_Rotation() { }
+			//: Empty deconstructor (MSVC only, see matrix3.h).
+#endif
 
 		inline hk_Rotation(const hk_Quaternion& q);
 			//: Initialize from a normalized quaternion.

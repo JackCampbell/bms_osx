@@ -14,6 +14,12 @@ class hk_Matrix3
 
 		inline hk_Matrix3() {}
 			//: Empty default constructor
+#ifdef _MSC_VER
+		// integration 9: dropped for GCC by bms-render-r2 (0da154d3c: phantom EH pad blocks fnsplit); the MSVC
+		// hinge_constraint.obj (hk_Hinge_Constraint::setup_and_step_constraint, 2,514 B) is exact only with it.
+		inline ~hk_Matrix3() {}
+			//:: Empty default destructor
+#endif
 
 		inline void set_elem(int row, int column, hk_real value);
 			//: Set element (row,column) to value
