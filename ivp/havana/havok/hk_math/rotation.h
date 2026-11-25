@@ -11,7 +11,7 @@ class hk_Rotation : public hk_Matrix3
 	public:		
 		inline hk_Rotation() {}
 			//: Empty constructor.
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) && defined( HK_MSVC_EMPTY_ROTATION_DTORS )
 		inline ~hk_Rotation() { }
 			//: Empty deconstructor (MSVC only, see matrix3.h).
 #endif

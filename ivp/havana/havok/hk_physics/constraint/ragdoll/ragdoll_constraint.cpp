@@ -291,13 +291,7 @@ int	hk_Ragdoll_Constraint::setup_and_step_constraint(
 
 		hk_Vector3 delta_dist_3;
 		delta_dist_3.set_mul( tau_factor * m_tau * pi.get_inv_delta_time(), dir );
-#ifdef _MSC_VER
-		// integration 9: render-r2 93720b91b's -1.0f is what the Linux retail build has; the Windows retail
-		// code (win-r4's exact hk_Ragdoll_Constraint::setup_and_step_constraint, 2,659 B) was matched with -0.0f.
-		delta_dist_3.add_mul( -0.0f * m_strength * strength_factor, *(const hk_Vector3 *)approaching_velocity );
-#else
 		delta_dist_3.add_mul( -1.0f * m_strength * strength_factor, *(const hk_Vector3 *)approaching_velocity );
-#endif
 
 		hk_Fixed_Dense_Matrix<3>& mass_matrix = query_engine.get_vmq_storage().get_fixed_dense_matrix();
 

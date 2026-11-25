@@ -1,3 +1,6 @@
+#if defined( _MSC_VER )
+#define HK_MSVC_EMPTY_ROTATION_DTORS // integration 9: see hk_math/matrix3.h
+#endif
 #include <hk_physics/physics.h>
 #include <hk_physics/simunit/psi_info.h>
 #include <hk_physics/constraint/hinge/hinge_bp.h>
