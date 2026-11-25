@@ -89,6 +89,17 @@ void CBMS_FuncTrackTrain::InputEmergencyStop( inputdata_t &inputdata )
 
 bool CBMS_FuncTrackTrain::OnControls( CBaseEntity *pControls )
 {
+#ifdef _MSC_VER
+	// integration 9: bms-cb-world-r2's (win-r2 batch31) form is exact on Windows; bms-cb-weapons3's form below is
+	// the one its Linux measurement was made with (both are 100% on Linux, only this one on Windows).
+	if ( m_spawnflags & SF_TRACKTRAIN_NOCONTROL )
+		return false;
+
+	if ( GetTramScreenListener() && GetTramScreenListener()->OnTramControls( pControls ) )
+		return true;
+
+	return BaseClass::OnControls( pControls );
+#else
 	if ( !HasSpawnFlags( SF_TRACKTRAIN_NOCONTROL ) )
 	{
 		CTramScreenListener *pListener = dynamic_cast<CTramScreenListener *>( m_hTramScreenListener.Get() );
@@ -98,6 +109,7 @@ bool CBMS_FuncTrackTrain::OnControls( CBaseEntity *pControls )
 	}
 
 	return false;
+#endif
 }
 
 void CBMS_FuncTrackTrain::InputEnableControls( inputdata_t &inputdata )
