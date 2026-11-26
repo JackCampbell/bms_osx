@@ -33,7 +33,8 @@ def main():
     env = dict(os.environ)
     if mac:
         env['DYLD_LIBRARY_PATH'] = os.path.join(game, 'bin')
-        env['DYLD_FRAMEWORK_PATH'] = '/opt/homebrew/opt/qt@5/lib'
+        qt = os.path.join(game, 'bin', 'thirdparty', 'qt5', 'lib')
+        env['DYLD_FRAMEWORK_PATH'] = qt if os.path.isdir(qt) else '/opt/homebrew/opt/qt@5/lib'
     result = {}
     modules = sorted(glob.glob(game + '/bin/*' + suffix)) + sorted(glob.glob(game + '/bms/bin/*' + suffix))
     for module in modules:
