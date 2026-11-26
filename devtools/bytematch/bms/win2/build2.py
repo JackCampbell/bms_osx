@@ -553,7 +553,7 @@ class Builder2(B.Builder):
         # functions before the tier1 code. Launcher puts appframework there too.
         output = m["output"].lower()
         if output in {"launcher", "scenefilecache", "serverbrowser", "shaderapiempty",
-                      "soundemittersystem"}:
+                      "soundemittersystem", "vgui2"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             tier1 = archives.get("tier1.lib")
             if tier1 is not None:
@@ -562,6 +562,10 @@ class Builder2(B.Builder):
                     if (archive := archives.get(name)) is not None:
                         libs.remove(archive)
                         libs.insert(libs.index(tier1), archive)
+            if output == "vgui2" and "vgui_surfacelib.lib" in archives and "tier3.lib" in archives:
+                surface = archives["vgui_surfacelib.lib"]
+                libs.remove(surface)
+                libs.insert(libs.index(archives["tier3.lib"]) + 1, surface)
 
         # Static libraries' own prebuilts
         for d in deps:
