@@ -1,0 +1,10 @@
+--- a/devtools/bytematch/bms/symbols-r3/corrections/render-stdshader_dx9.fix
++++ b/devtools/bytematch/bms/symbols-r3/corrections/render-stdshader_dx9.fix
+@@ -1,3 +1,7 @@
++# Unique masked matches, .eh_frame extents and strict target/literal checks agree.
++0x2b3b0 _Z41__static_initialization_and_destruction_0ii.constprop.15
++0x2e150 _Z41__static_initialization_and_destruction_0ii.constprop.19
++0x8b7c0 _Z10DrawGBEyesP13CBaseVSShaderPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadowR19Eyes_DX8_DX9_Vars_t23VertexCompressionType_ti
+ # stdshader_dx9.so name corrections (bms-render). ADDR NAME
+ # ColorMod pass helper (map had WorldVertexAlpha::OnInitShaderParams at 0x57310; the real one is 0x118620)
+ 0x57310 _Z22InitParamsColorModPassP13CBaseVSShaderPP12IMaterialVarPKcR18ColorModPassVars_t
