@@ -158,7 +158,11 @@ struct newLightPoint_t
 		m_vecOrigin = vecOrigin;
 		for ( int i = 0; i < 6; i++ )
 		{
+#ifdef PLATFORM_64BITS
+			m_Faces[i].m_vecOrigin = m_vecOrigin;
+#else
 			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
+#endif
 		}
 	}
 
@@ -172,7 +176,11 @@ struct newLightPoint_t
 		for ( int i = 0; i < 6; i++ )
 		{
 			newLightShadowFace_t &face = m_Faces[i];
+#ifdef PLATFORM_64BITS
+			face.m_vecOrigin = m_vecOrigin;
+#else
 			*reinterpret_cast< Vector * >( reinterpret_cast< byte * >( this ) + 0x70 + i * sizeof( newLightShadowFace_t ) ) = m_vecOrigin;
+#endif
 #ifdef _MSC_VER
 			face.m_nShadowType = ( m_bFaceEnabled[i] && ( (void *)m_bFaceEnabled != NULL ) ) ? m_nUnknown34[1] + 1 : 0;
 #else
@@ -661,6 +669,9 @@ private:
 	bool	FreePointShadowSlots( newLightPoint_t *pLight );
 
 public:
+#ifdef PLATFORM_64BITS
+	int		NumFreeMediumShadowSlots() const { return m_FreeShadowSlotsMedium.Count(); }
+#endif
 
 	int			m_nNerf4Ways;					// 0xc
 	int			m_nGbufferOnSecondaryCams;		// 0x10

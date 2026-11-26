@@ -23,7 +23,11 @@ public:
 	float GetSpeed() const { return m_flSpeed; }
 	float GetMaxSpeed() const { return m_maxSpeed; }
 
+#ifdef PLATFORM_64BITS
+public:		// read by the tram control screen
+#else
 private:
+#endif
 	float	m_flSpeed;
 	float	m_maxSpeed;
 	float	m_flDesiredSpeed;

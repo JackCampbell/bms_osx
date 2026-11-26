@@ -23,6 +23,9 @@
 
 ConVar cl_tram_units( "cl_tram_units", "1", FCVAR_ARCHIVE, "1=KM/H : 2=MI/H", true, 1, true, 2 );
 
+#ifdef PLATFORM_64BITS
+#include "c_func_bm_tracktrain.h"
+#else
 class C_BMS_FuncTrackTrain : public C_BaseEntity
 {
 public:
@@ -38,6 +41,7 @@ public:
 	float	m_flDesiredSpeed;	// 0x6a0
 #endif
 };
+#endif
 
 class C_TramScreen : public C_VGuiScreen
 {

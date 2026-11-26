@@ -1342,3 +1342,12 @@ void CBlackMesaScoreboardList::Paint()
 #ifdef LINUX
 static_assert( sizeof( CBlackMesaScoreboardDialog ) == 0x550, "retail operator new size" );
 #endif
+
+
+#ifdef PLATFORM_64BITS
+// hl2_clientmode.cpp only sees a partial declaration, whose size holds with 32-bit pointers.
+IViewPortPanel *CreateBlackMesaScoreboard( IViewPort *pViewPort )
+{
+	return new CBlackMesaScoreboardDialog( pViewPort );
+}
+#endif

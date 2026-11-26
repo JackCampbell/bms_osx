@@ -55,6 +55,10 @@ private:
 #endif
 };
 
+#ifdef PLATFORM_64BITS
+#include "bms_spectatorgui.h"
+IViewPortPanel *CreateBlackMesaScoreboard( IViewPort *pViewPort );	// init_0282.cpp
+#else
 class CBlackMesaSpectatorGUI : public CSpectatorGUI
 {
 public:
@@ -67,6 +71,7 @@ private:
 	byte	m_Data[0x200 - 0x1b0];
 #endif
 };
+#endif
 
 // C_BaseCombatWeapon::GetWeaponFov() (retail vtable slot 413 Linux / 348 Windows) is missing from our headers
 FORCEINLINE float BmsGetWeaponFov( C_BlackMesaBaseWeapon *pWeapon )
@@ -108,7 +113,11 @@ protected:
 
 		if ( Q_strcmp( PANEL_SCOREBOARD, szPanelName ) == 0 )
 		{
+#ifdef PLATFORM_64BITS
+			newpanel = CreateBlackMesaScoreboard( this );
+#else
 			newpanel = new CBlackMesaScoreboardDialog( this );
+#endif
 			return newpanel;
 		}
 		else if ( Q_strcmp( PANEL_SPECGUI, szPanelName ) == 0 )

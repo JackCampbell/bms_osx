@@ -4270,7 +4270,11 @@ void CNPC_Nihilanth::LaunchEnergyBall( int iAttachment, BMDetenatorID iID )
 			value.SetEntity( GetEnemy() );
 			pBall->AcceptInput( "SetTarget", this, this, value, 0 );
 			pBall->SetCollisionGroup( BMSCOLLISION_GROUP_NIHILANTH );
+#ifdef PLATFORM_64BITS
+			pBall->m_flTrackDrag = 0.4f;
+#else
 			*(float *)( (byte *)pBall + 0x4dc ) = 0.4f;	// m_flTrackDrag, protected in CBlackMesaBaseDetonator
+#endif
 		}
 
 		myParams.arrAtks[NIHI_WT_BALLZ].DoAttack( 3.0f );
@@ -5860,8 +5864,13 @@ void CNPC_Nihilanth::TelekinesisThrowSelectedObjects( bool bSmash )
 		if ( pPhysicsProp )
 		{
 			// m_flPhysicsDamageScale / m_flPhysicsDamageLimit, private in CPhysicsProp (requests/cb-npc3-server-physicsprop-damage-public.patch)
+#ifdef PLATFORM_64BITS
+			pPhysicsProp->m_flPhysicsDamageScale = m_flTelekinesisPhysicsDamageScale;
+			pPhysicsProp->m_flPhysicsDamageLimit = m_flTelekinesisPhysicsDamageLimit;
+#else
 			*(float *)( (byte *)pPhysicsProp + 0x700 ) = m_flTelekinesisPhysicsDamageScale;
 			*(float *)( (byte *)pPhysicsProp + 0x704 ) = m_flTelekinesisPhysicsDamageLimit;
+#endif
 		}
 
 		IPhysicsObject *pPhysics = pObject->VPhysicsGetObject();

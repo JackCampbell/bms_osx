@@ -12,6 +12,11 @@
 #pragma once
 #endif
 
+#ifdef PLATFORM_64BITS
+// The view below overlays retail i386 offsets, which only hold with 32-bit pointers.
+#include "c_bms_player.h"
+#else
+
 #include "c_baseplayer.h"
 
 class C_BlackMesaBaseWeapon;
@@ -104,5 +109,7 @@ inline C_BlackMesaPlayer *ToBlackMesaPlayer( C_BasePlayer *pPlayer )
 {
 	return static_cast< C_BlackMesaPlayer * >( pPlayer );
 }
+
+#endif // PLATFORM_64BITS
 
 #endif // HUD_BMS_PLAYER_H

@@ -199,6 +199,12 @@ public:
 	float					m_flWaterSurfaceZ;			// 0x19ec
 	PlayerPersistentData_t	m_persistentData;			// 0x19f0
 
+#ifdef PLATFORM_64BITS
+	// Used by the HUD units, which include this header through hud_bms_player.h.
+	bool IsPlayerDominated( int iPlayerIndex ) { if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS ) return false; return m_bPlayerDominated[iPlayerIndex]; }
+	bool IsPlayerDominatingMe( int iPlayerIndex ) { if ( iPlayerIndex < 1 || iPlayerIndex > MAX_PLAYERS ) return false; return m_bPlayerDominatingMe[iPlayerIndex]; }
+#endif
+
 private:
 	C_BlackMesaPlayer( const C_BlackMesaPlayer & );
 };

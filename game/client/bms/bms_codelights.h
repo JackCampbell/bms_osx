@@ -60,7 +60,11 @@ FORCEINLINE void CodeLightEnableShadows( newLightPoint_t *pLight )
 // CNewRenderer +0xd7f48, compared against 20 when enabling code light shadows
 inline int NewRendererUnknownd7f48( void )
 {
+#ifdef PLATFORM_64BITS
+	return g_NewRenderer.NumFreeMediumShadowSlots();	// that field
+#else
 	return *reinterpret_cast< int * >( reinterpret_cast< byte * >( &g_NewRenderer ) + 0xd7f48 );
+#endif
 }
 
 inline bool &CodeSpotLightActive( newLightSpot_t *pLight )

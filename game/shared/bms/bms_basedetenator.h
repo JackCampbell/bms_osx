@@ -169,7 +169,13 @@ protected:
 	float			m_flDetonateTimer;
 	int				m_nDetenatorID;
 	float			m_flTrackAcceleration;
+#ifdef PLATFORM_64BITS
+public:		// written by CNPC_Nihilanth
 	float			m_flTrackDrag;
+protected:
+#else
+	float			m_flTrackDrag;
+#endif
 	float			m_flTrackInitialSpeed;
 	float			m_flTrackMaxSpeed;
 	float			m_flCreationTime;
