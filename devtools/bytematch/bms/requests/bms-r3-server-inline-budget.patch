@@ -1,0 +1,17 @@
+diff --git a/devtools/bytematch/bms/linux/tu_flags.mk b/devtools/bytematch/bms/linux/tu_flags.mk
+index 2191a7926..d00e365ba 100644
+--- a/devtools/bytematch/bms/linux/tu_flags.mk
++++ b/devtools/bytematch/bms/linux/tu_flags.mk
+@@ -13,3 +13,12 @@ endif
+ ifeq ($(BMS_MAK),client_linux32_bms.mak)
+ $(OBJ_DIR)/init_0292_bms_show_build_info.o: override GCC_ExtraCompilerFlags += $(BMS_RETAIL_DATE) '-D__TIME__="20:39:44"'
+ endif
++
++# GCC 4.8's whole-TU inline budget controls how many activity registrations
++# it expands. Pin the thresholds that reproduce the retail server functions.
++ifneq ($(filter $(BMS_MAK),server_linux32_bms.mak server_linux32_srv_bms.mak),)
++$(OBJ_DIR)/ai_activity.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=9890
++$(OBJ_DIR)/activitylist.o: override GCC_ExtraCompilerFlags += --param large-unit-insns=11250
++# Keep GetOwner out of HasAmmo while preserving the two inlines in Precache.
++$(OBJ_DIR)/basecombatweapon_shared.o: override GCC_ExtraCompilerFlags += --param inline-unit-growth=29 --param large-unit-insns=10010
++endif
