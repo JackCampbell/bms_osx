@@ -759,6 +759,7 @@ main(int argc, char **argv)
 }
 #endif
 
+#ifndef OSX
 extern "C" {
 
 	WRAP(freopen, FILE *, const char *path, const char *mode, FILE *stream)
@@ -933,5 +934,6 @@ extern "C" {
 	}
 
 };
+#endif // !OSX
 
 #endif
