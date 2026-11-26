@@ -32,6 +32,11 @@ class Frame : public EditablePanel
 	DECLARE_CLASS_SIMPLE( Frame, EditablePanel );
 
 public:
+#if defined( LINUX )
+	void GetSizerClientArea( int &x, int &y, int &wide, int &tall ) override;
+#endif
+#line 35
+
 	Frame(Panel *parent, const char *panelName, bool showTaskbarIcon = true, bool bPopup = true );
 	virtual ~Frame();
 

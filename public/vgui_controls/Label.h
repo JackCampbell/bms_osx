@@ -29,6 +29,11 @@ class Label : public Panel
 	DECLARE_CLASS_SIMPLE( Label, Panel );
 
 public:
+#if defined( LINUX )
+	void GetSizerMinimumSize( int &wide, int &tall ) override;
+#endif
+#line 32
+
 	// Constructors
 	Label(Panel *parent, const char *panelName, const char *text);
 	Label(Panel *parent, const char *panelName, const wchar_t *wszText);

@@ -1626,6 +1626,13 @@ void Frame::GetUserConfigSettings(KeyValues *userConfig)
 	BaseClass::GetUserConfigSettings(userConfig);
 }
 
+#if defined( LINUX )
+void Frame::GetSizerClientArea( int &x, int &y, int &wide, int &tall )
+{
+	GetClientArea( x, y, wide, tall );
+}
+#endif
+
 //-----------------------------------------------------------------------------
 // Purpose: optimization, return true if this control has any user config settings
 //-----------------------------------------------------------------------------
@@ -1634,6 +1641,7 @@ bool Frame::HasUserConfigSettings()
 	return true;
 }
 
+#line 1637
 //-----------------------------------------------------------------------------
 // Purpose: gets the default position and size on the screen to appear the first time (defaults to centered)
 //-----------------------------------------------------------------------------

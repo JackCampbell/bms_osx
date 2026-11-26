@@ -1002,6 +1002,17 @@ void BuildGroup::LoadControlSettings(const char *controlResourceName, const char
 	}
 }
 
+
+#if defined( LINUX )
+void BuildGroup::PanelRemoved( Panel *panel )
+{
+	PHandle handle;
+	handle = panel;
+	_panelDar.FindAndRemove( handle );
+}
+#endif
+
+#line 1005
 void BuildGroup::ProcessConditionalKeys( KeyValues *pData, KeyValues *pConditions )
 {
 	// for each condition, look for it in keys

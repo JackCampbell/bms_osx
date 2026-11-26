@@ -1074,6 +1074,7 @@ void Button::OnKeyCodeReleased( KeyCode keycode )
 	}
 }
 
+#line 1077
 //-----------------------------------------------------------------------------
 // Purpose: Override this to draw different focus border
 //-----------------------------------------------------------------------------
@@ -1085,6 +1086,15 @@ void Button::DrawFocusBorder(int tx0, int ty0, int tx1, int ty1)
 	DrawDashedLine(tx0, ty1-1, tx1, ty1, 1, 1);		// bottom
 	DrawDashedLine(tx1-1, ty0, tx1, ty1, 1, 1);		// right
 }
+
+#if defined( LINUX )
+void Button::GetSizerMinimumSize( int &wide, int &tall )
+{
+	GetContentSize( wide, tall );
+	wide += 8;
+	tall += 8;
+}
+#endif
 
 //-----------------------------------------------------------------------------
 // Purpose: Size the object to its button and text.  - only works from in ApplySchemeSettings or PerformLayout()

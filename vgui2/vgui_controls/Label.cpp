@@ -107,6 +107,14 @@ void Label::SetTextColorState(EColorState state)
 	}
 }
 
+#if defined( LINUX )
+void Label::GetSizerMinimumSize( int &wide, int &tall )
+{
+	GetContentSize( wide, tall );
+}
+#endif
+
+#line 110
 //-----------------------------------------------------------------------------
 // Purpose: Return the full size of the contained content
 //-----------------------------------------------------------------------------

@@ -36,6 +36,11 @@ public:
 	Panel * operator = (Panel *pPanel)		{ return Set(pPanel); }
 
 	bool operator == (Panel *pPanel)		{ return (Get() == pPanel); }
+#if defined( LINUX )
+	bool operator == (const PHandle &other) const { return m_iPanelID == other.m_iPanelID; }
+#endif
+#line 38
+
 	operator bool ()						{ return Get() != 0; }
 
 private:

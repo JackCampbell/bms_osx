@@ -29,6 +29,11 @@ class Button : public Label
 	DECLARE_CLASS_SIMPLE( Button, Label );
 
 public:
+#if defined( LINUX )
+	void GetSizerMinimumSize( int &wide, int &tall ) override;
+#endif
+#line 32
+
 	// You can optionally pass in the panel to send the click message to and the name of the command to send to that panel.
 	Button(Panel *parent, const char *panelName, const char *text, Panel *pActionSignalTarget=NULL, const char *pCmd=NULL);
 	Button(Panel *parent, const char *panelName, const wchar_t *text, Panel *pActionSignalTarget=NULL, const char *pCmd=NULL);

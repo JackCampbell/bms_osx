@@ -4263,6 +4263,16 @@ int TextEntry::GetTextLength() const
 {
 	return m_TextStream.Count();
 }
+#if defined( LINUX )
+void TextEntry::GetSizerMinimumSize( int &wide, int &tall )
+{
+	tall = 5;
+	wide = 5;
+}
+#endif
+
+#line 4265
+
 
 bool TextEntry::IsTextFullySelected() const 
 {

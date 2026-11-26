@@ -2069,6 +2069,24 @@ void ListPanel::PaintBackground()
 }
 
 
+#if defined( LINUX )
+void ListPanel::ScrollToItem( int itemID )
+{
+	int nRow = GetItemCurrentRow( itemID );
+	int nStartItem = m_vbar->GetValue();
+	int nRowsPerPage = (int)GetRowsPerPage();
+	if ( nRow < nStartItem )
+	{
+		m_vbar->SetValue( nRow );
+	}
+	else if ( nRow >= nStartItem + nRowsPerPage )
+	{
+		m_vbar->SetValue( nRow - nRowsPerPage + 1 );
+	}
+}
+#endif
+
+#line 2072
 //-----------------------------------------------------------------------------
 // Handles multiselect 
 //-----------------------------------------------------------------------------

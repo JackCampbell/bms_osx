@@ -37,6 +37,11 @@ class BuildGroup
 	DECLARE_HANDLES( BuildGroup, 20 );
 
 public:
+#if defined( LINUX )
+	void PanelRemoved( Panel *panel );
+#endif
+#line 40
+
 	BuildGroup(Panel *parentPanel, Panel *contextPanel);
 	~BuildGroup();
 

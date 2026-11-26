@@ -70,6 +70,11 @@ class ListPanel : public Panel
 	DECLARE_CLASS_SIMPLE( ListPanel, Panel );
 
 public:
+#if defined( LINUX )
+	void ScrollToItem( int itemID );
+#endif
+#line 73
+
 	ListPanel(Panel *parent, const char *panelName);
 	~ListPanel();
 

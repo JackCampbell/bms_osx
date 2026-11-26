@@ -87,6 +87,11 @@ class TextEntry : public Panel
 	DECLARE_CLASS_SIMPLE( TextEntry, Panel );
 
 public:
+#if defined( LINUX )
+	void GetSizerMinimumSize( int &wide, int &tall ) override;
+#endif
+#line 90
+
 	TextEntry(Panel *parent, const char *panelName);
 	virtual ~TextEntry();
 
