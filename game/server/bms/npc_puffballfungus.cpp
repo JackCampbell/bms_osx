@@ -119,7 +119,7 @@ void CNPCPuffballFungus::Spawn( void )
 	SetDistLook( m_fOuterRadius );
 	m_flFieldOfView = -1.0f;
 
-	BaseClass::SetModel( PUFFBALL_MODEL );
+	SetModel( PUFFBALL_MODEL );
 
 	BaseClass::Spawn();
 
@@ -130,7 +130,7 @@ void CNPCPuffballFungus::Spawn( void )
 	SetHealth( sk_xen_puffballfungus_hp.GetFloat() );
 	m_takedamage = DAMAGE_NO;
 
-	BaseClass::NPCInit();
+	NPCInit();
 
 	SetHullType( HULL_MEDIUM );
 	SetHullSizeNormal();
@@ -145,7 +145,7 @@ void CNPCPuffballFungus::Spawn( void )
 	SetCollisionGroup( COLLISION_GROUP_NPC );
 	SetBloodColor( BLOOD_COLOR_YELLOW );
 
-	BaseClass::SetActivity( ACT_IDLE );
+	SetActivity( ACT_IDLE );
 
 	SetNextAttack( gpGlobals->curtime );
 	m_iPuffState = PUFFBALL_STATE_ALIVE;

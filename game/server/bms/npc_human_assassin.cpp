@@ -874,11 +874,17 @@ void CNPC_Human_Assassin::RunTask( const Task_t *pTask )
 	if ( !GetShotRegulator()->IsInRestInterval() && GetShotRegulator()->ShouldShoot() )
 	{
 		Vector2D vecToEnemy = ( GetEnemy()->GetAbsOrigin() - GetAbsOrigin() ).AsVector2D();
-		Vector2DNormalize( vecToEnemy );
+		float flLengthSqr = vecToEnemy.LengthSqr() + 1.0e-10f;
+		float flInvLength;
+#if defined( __i386__ ) || defined( _M_IX86 )
+		_SSE_RSqrtInline( flLengthSqr, &flInvLength );
+#else
+		flInvLength = 1.0f / FastSqrt( flLengthSqr );
+#endif
 
 		float flDist = EnemyDistance( GetEnemy() );
 		Vector vecBodyDir = BodyDirection2D();
-		float flDot = DotProduct2D( vecToEnemy, vecBodyDir.AsVector2D() );
+		float flDot = DotProduct2D( vecToEnemy, vecBodyDir.AsVector2D() ) * flInvLength;
 
 		if ( GetActiveWeapon()->WeaponRangeAttack1Condition( flDot, flDist ) == COND_CAN_RANGE_ATTACK1 )
 		{
