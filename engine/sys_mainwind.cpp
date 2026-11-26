@@ -1573,9 +1573,24 @@ void *CGame::GetMainWindowPlatformSpecificHandle( void )
 #ifdef WIN32
 	return (void*)m_hWindow;
 #else
+#if defined( LINUX )
+	// SDL 2.0.3 SDL_SysWMinfo: later SDL headers grow this frame past retail's 77 bytes.
+	struct
+	{
+		SDL_version version;
+		int subsystem;
+		void *display;
+		unsigned long window;
+	} pInfo;
+	pInfo.version.major = 2;
+	pInfo.version.minor = 0;
+	pInfo.version.patch = 3;
+	if ( !SDL_GetWindowWMInfo( (SDL_Window*)m_pSDLWindow, reinterpret_cast<SDL_SysWMinfo*>( &pInfo ) ) )
+#else
 	SDL_SysWMinfo pInfo;
 	SDL_VERSION( &pInfo.version );
 	if ( !SDL_GetWindowWMInfo( (SDL_Window*)m_pSDLWindow, &pInfo ) )
+#endif
 	{
 		Error( "Fatal Error: Unable to get window info from SDL." );
 		return NULL;
