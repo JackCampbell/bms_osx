@@ -4,9 +4,8 @@
 //
 // Weak definitions of symbols that retail client.so defines in translation units we have not
 // reconstructed yet (Crowbar's input, client mode and ammo TUs, Valve's steamid.cpp) or that
-// Crowbar removed while keeping callers we still compile (weapon_parse.cpp, in_joystick.cpp,
-// fx_antlion.cpp). A real definition anywhere in the link replaces the weak one. Remove an
-// entry once its owner's TU defines it; delete the file when it is empty.
+// Crowbar removed while keeping callers we still compile (weapon_parse.cpp). A real definition
+// replaces the weak one. Remove the stand-in when its owner's TU defines the symbol.
 //
 //=============================================================================//
 
@@ -14,7 +13,6 @@
 #include "input.h"
 #include "ammodef.h"
 #include "weapon_parse.h"
-#include "c_gib.h"
 #include "clientmode_shared.h"
 #include "hl2mp/clientmode_hl2mpnormal.h"
 #include "steam/steamclientpublic.h"
@@ -29,10 +27,6 @@
 // Crowbar's CInput subclass and its global
 static CInput g_StandinInput;
 STANDIN ::IInput *input = ( ::IInput * )&g_StandinInput;
-
-// in_joystick.cpp (retail input is Steam Input)
-STANDIN ConVar joy_autosprint( "joy_autosprint", "0", 0 );
-STANDIN ConVar joy_response_move_vehicle( "joy_response_move_vehicle", "6" );
 
 // in_steamcontroller.cpp (link 533)
 STANDIN void CInput::SetPreferredGameActionSet( GameActionSet_t action_set ) {}
@@ -65,12 +59,6 @@ STANDIN CAmmoDef *GetAmmoDef()
 STANDIN FileWeaponInfo_t::FileWeaponInfo_t() {}
 STANDIN void FileWeaponInfo_t::Parse( KeyValues *pKeyValuesData, const char *szWeaponName ) {}
 STANDIN KeyValues* ReadEncryptedKVFile( IFileSystem *filesystem, const char *szFilenameWithoutExtension, const unsigned char *pICEKey, bool bForceReadEncryptedFile ) { return NULL; }
-
-// hl2/fx_antlion.cpp
-STANDIN CAntlionGibManager s_AntlionGibManager( "CAntlionGibManager" );
-STANDIN void CAntlionGibManager::Update( float frametime ) {}
-STANDIN void CAntlionGibManager::LevelInitPreEntity( void ) {}
-STANDIN void CAntlionGibManager::RemoveGib( C_BaseEntity *pEntity ) {}
 
 // steamid.cpp
 STANDIN bool CSteamID::SetFromStringStrict( const char *pchSteamID, EUniverse eDefaultUniverse ) { return false; }
