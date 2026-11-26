@@ -1,0 +1,34 @@
+# Request for bms-symbols / map owner (not applied here: maps live under
+# /Volumes/Storage/sco/bms-survey/symbols/out/26713286/, outside this lane's
+# game/client/bms and game/shared/bms paths).
+#
+# The stripped Linux server map names only the C2/D2 twin of five
+# constructor/destructor pairs. Retail server_srv.so's .symtab gives each pair
+# the same address, so dedicated matching already counts the ten callers exact.
+# The stripped matcher reports them as wrong_target (8,357 B) because our
+# objects relocate to the C1/D1 name.
+#
+# Append these rows to server.lnx.map and server.lnx.retail.map (do not replace
+# the existing C2/D2 rows). Probe with a nine-TU subset: 578 -> 589 exact rows,
+# 0 losses, all ten original misses exact. Addresses are stripped-server RVAs.
+#
+# ADDR	NAME	SIZE	CONF	METHOD	EVIDENCE
+0x003d4dc0	_ZN15CTakeDamageInfoC1EP11CBaseEntityS1_RK6VectorS4_fiiPS2_	729	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x003d4c60
+0x00b744c0	_ZN10ConCommandD1Ev	27	0.99	int9-srv-alias	same-address alias of D2 in retail server_srv.so 0x00b73c10
+0x00b75830	_ZN10ConCommandC1EPKcPFvvES1_iPFiS1_PA512_cE	170	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x00b74f80
+0x00b77170	_ZN6ConVarC1EPKcS1_iS1_bfbf	857	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x00b768c0
+0x00b9b8e0	_ZN10CUtlBufferC1Eiii	232	0.99	int9-srv-alias	same-address alias of C2 in retail server_srv.so 0x00b9b030
+0x00404cd0	_ZN9SendTableD1Ev	5	0.99	int9-srv-alias	same-address alias in retail server_srv.so (unlocks bms_basedetenator initializer in the nine-TU probe)
+0x00570960	_ZN15CBaseTempEntityC2EPKc	48	0.99	int9-srv-alias	same-address alias in retail server_srv.so
+#
+# Affected wrong_target functions (all exact on server_srv):
+# bm_params_manager.o 221 _GLOBAL__sub_I_bm_params_manager.cpp
+# bm_params_manager.o 988 _ZN14CParamsManager13InitInstancesEPKcb
+# bms_basedetenator.o 1421 _ZN23CBlackMesaBaseDetonator7ExplodeEP10CGameTrace
+# bms_player_shared.o 1393 _GLOBAL__sub_I_bms_player_shared.cpp
+# bms_roundstate.o 297 _GLOBAL__sub_I_bms_roundstate.cpp
+# bms_warmupstate.o 409 _GLOBAL__sub_I_bms_warmupstate.cpp
+# director_common.o 243 _GLOBAL__sub_I_director_common.cpp
+# weapon_frag.o 881 _GLOBAL__sub_I_weapon_frag.cpp
+# weapon_hivehand.o 777 _GLOBAL__sub_I_weapon_hivehand.cpp
+# weapon_tau.o 1727 _GLOBAL__sub_I_weapon_tau.cpp

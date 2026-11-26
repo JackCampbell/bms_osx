@@ -516,20 +516,21 @@ static float CalculateBulletDamage( const bulletParams_t *pBullet, float flDista
 	if ( flDistance != 0.0f )
 	{
 		float flRangeModifier = powf( pBullet->m_flRangeModifier, flDistance * 0.002f );
-		float flRangeMin = pBullet->m_flRangeMin;
-		float flRangeMax = pBullet->m_flRangeMax;
-		if ( flRangeMin > 0.0f && flDistance > flRangeMin )
+		if ( flDistance > pBullet->m_flRangeMin && pBullet->m_flRangeMin > 0.0f )
 		{
-			if ( flDistance > flRangeMax )
+			if ( flDistance <= pBullet->m_flRangeMax )
 			{
-				flRangeModifier = 0.0f;
+				flDamage *= flRangeModifier * Gain( 1.0f - ( flDistance - pBullet->m_flRangeMin ) / ( pBullet->m_flRangeMax - pBullet->m_flRangeMin ), 0.8f );
 			}
 			else
 			{
-				flRangeModifier *= Gain( 1.0f - ( flDistance - flRangeMin ) / ( flRangeMax - flRangeMin ), 0.8f );
+				flDamage = 0.0f;
 			}
 		}
-		flDamage *= flRangeModifier;
+		else
+		{
+			flDamage *= flRangeModifier;
+		}
 	}
 	return flDamage;
 }
@@ -991,10 +992,14 @@ void CBaseCombatCharacter::FireWeaponBullets( const Vector &vecOrigin, const QAn
 
 	int iDamageType = GetAmmoDef()->DamageType( pWeaponInfo->m_nPrimaryAmmoType );
 	if ( iDamageType <= 0 )
-		iDamageType = ( pWeaponInfo->m_nPrimaryAmmoType == 4 ) ? ( DMG_BULLET | DMG_NEVERGIB | DMG_BUCKSHOT ) : ( DMG_BULLET | DMG_NEVERGIB );
+	{
+		iDamageType = DMG_BULLET | DMG_NEVERGIB;
+		if ( pWeaponInfo->m_nPrimaryAmmoType == 4 )
+			iDamageType |= DMG_BUCKSHOT;
+	}
 
 	// only the shotgun's secondary attack can gib
-	if ( iWeaponID != WEAPON_SHOTGUN || iMode != 1 )
+	if ( !( iWeaponID == WEAPON_SHOTGUN && iMode == 1 ) )
 		iDamageType |= DMG_NEVERGIB;
 
 	info.vecSrc = vecOrigin;
