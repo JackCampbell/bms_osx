@@ -1,0 +1,46 @@
+diff --git a/public/mathlib/ssemath.h b/public/mathlib/ssemath.h
+index 0663987da..379dcf7e8 100644
+--- a/public/mathlib/ssemath.h
++++ b/public/mathlib/ssemath.h
+@@ -8,6 +8,8 @@
+ 
+ #if defined( _X360 )
+ #include <xboxmath.h>
++#elif defined(__arm__) || defined(__aarch64__)
++#include "sse2neon.h"
+ #else
+ #include <xmmintrin.h>
+ #endif
+diff --git a/public/mathlib/vector.h b/public/mathlib/vector.h
+index ab706f9bb..2bbd92e1c 100644
+--- a/public/mathlib/vector.h
++++ b/public/mathlib/vector.h
+@@ -23,9 +23,13 @@
+ #include <stdlib.h>
+ 
+ #ifndef _X360
++#if defined(__arm__) || defined(__aarch64__)
++#include "sse2neon.h"
++#else
+ // For MMX intrinsics
+ #include <xmmintrin.h>
+ #endif
++#endif
+ 
+ #include "tier0/dbg.h"
+ #include "tier0/threadtools.h"
+diff --git a/public/mathlib/vector4d.h b/public/mathlib/vector4d.h
+index c317e03ed..9b905856b 100644
+--- a/public/mathlib/vector4d.h
++++ b/public/mathlib/vector4d.h
+@@ -16,7 +16,9 @@
+ #include <math.h>
+ #include <stdlib.h>		// For rand(). We really need a library!
+ #include <float.h>
+-#if !defined( _X360 )
++#if defined(__arm__) || defined(__aarch64__)
++#include "sse2neon.h"
++#elif !defined( _X360 )
+ #include <xmmintrin.h>	// For SSE
+ #endif
+ #include "basetypes.h"	// For vec_t, put this somewhere else?

@@ -1,0 +1,16 @@
+diff --git a/public/vallocator.cpp b/public/vallocator.cpp
+index be7170339..d5af78584 100644
+--- a/public/vallocator.cpp
++++ b/public/vallocator.cpp
+@@ -8,7 +8,11 @@
+ 
+ #if !defined(_STATIC_LINKED) || defined(_SHARED_LIB)
+ 
++#if defined(OSX)
++#include <malloc/malloc.h>
++#else
+ #include <malloc.h>
++#endif
+ #include "vallocator.h"
+ #include "basetypes.h"
+ 

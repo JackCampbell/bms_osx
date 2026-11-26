@@ -1,0 +1,21 @@
+diff --git a/public/datacache/imdlcache.h b/public/datacache/imdlcache.h
+index 0f7093abe..035074901 100644
+--- a/public/datacache/imdlcache.h
++++ b/public/datacache/imdlcache.h
+@@ -41,6 +41,16 @@ namespace OptimizedModel
+ //-----------------------------------------------------------------------------
+ typedef unsigned short MDLHandle_t;
+ 
++inline MDLHandle_t VoidPtrToMDLHandle( void *ptr )
++{
++	return (MDLHandle_t)( (uintp)ptr & 0xffff );
++}
++
++inline void* MDLHandleToVirtual( MDLHandle_t hndl )
++{
++	return (void*)(uintp)hndl;
++}
++
+ enum
+ {
+ 	MDLHANDLE_INVALID = (MDLHandle_t)~0 
