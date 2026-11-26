@@ -8,7 +8,7 @@
 #include "bms_teammenu.h"
 #include "c_team.h"
 #include "bms_proxyui.h"
-#include "igameuifuncs.h"
+#include "IGameUIFuncs.h"
 #include "hud_bms_player.h"
 #include "utlstring.h"
 #include "mathlib/vector4d.h"

@@ -9,7 +9,7 @@
 #include "ai_memory.h"
 #include "particle_parse.h"
 #include "soundenvelope.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "soundent.h"
 #include "ammodef.h"
 #include "bms_shareddefs.h"

@@ -6,7 +6,7 @@
 #include "explode.h"
 #include "particle_parse.h"
 #include "te_effect_dispatch.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "newlights.h"
 #include "gamerules.h"
 #include "npc_gonarcMortar.h"

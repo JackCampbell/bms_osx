@@ -22,7 +22,11 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#if defined(__APPLE__)
+#define STANDIN __attribute__((weak, visibility("default")))
+#else
 #define STANDIN __attribute__((weak))
+#endif
 
 // Crowbar's CInput subclass and its global
 static CInput g_StandinInput;

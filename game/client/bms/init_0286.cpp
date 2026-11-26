@@ -6,7 +6,7 @@
 
 #include "cbase.h"
 #include "bms_teammenu.h"
-#include "igameuifuncs.h"
+#include "IGameUIFuncs.h"
 #include "hud_bms_player.h"
 #include "mathlib/vector4d.h"
 #include "vgui/ISurface.h"

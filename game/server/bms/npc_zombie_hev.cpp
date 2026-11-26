@@ -8,7 +8,7 @@
 #include "ai_basezombie.h"
 #include "ammodef.h"
 #include "props.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "vstdlib/random.h"
 
 // memdbgon must be the last include file in a .cpp file!!!

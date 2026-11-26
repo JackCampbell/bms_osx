@@ -7,7 +7,7 @@
 #include "cbase.h"
 #include "props.h"
 #include "trains.h"
-#include "sprite.h"
+#include "Sprite.h"
 #include "newlights.h"
 #include "particle_parse.h"
 

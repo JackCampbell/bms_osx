@@ -7,7 +7,7 @@
 #include "cbase.h"
 #include "baseachievement.h"
 #include "ai_basenpc.h"
-#include "ai_criteria.h"
+#include "AI_Criteria.h"
 #include "ai_squad.h"
 #include "npc_xontroller.h"
 
