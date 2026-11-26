@@ -1,0 +1,203 @@
+diff --git a/game/client/c_env_cascade_light.cpp b/game/client/c_env_cascade_light.cpp
+index 9b2b15175..6278b5fea 100644
+--- a/game/client/c_env_cascade_light.cpp
++++ b/game/client/c_env_cascade_light.cpp
+@@ -5,6 +5,7 @@
+ // $NoKeywords: $
+ //=============================================================================//
+ #include "cbase.h"
++#include "recvproxy_color.h"
+ 
+ #include "c_env_cascade_light.h"
+ 
+@@ -131,7 +132,7 @@ IMPLEMENT_CLIENTCLASS_DT(C_CascadeLight, DT_CascadeLight, CCascadeLight)
+ 	RecvPropVector(RECVINFO(m_envLightShadowDirection)),
+ 	RecvPropBool(RECVINFO(m_bEnabled)),
+ 	RecvPropBool(RECVINFO(m_bUseLightEnvAngles)),
+-	RecvPropInt(RECVINFO(m_LightColor), 0, RecvProxy_IntToColor32),
++	RecvPropInt(RECVINFO(m_LightColor), 0, RecvProxy_Int32ToColor32),
+ 	RecvPropInt(RECVINFO(m_LightColorScale), 0, RecvProxy_Int32ToInt32 ),
+ 	RecvPropFloat(RECVINFO(m_flMaxShadowDist) ),
+ 	RecvPropFloat(RECVINFO(m_fLightRadius1) ),
+diff --git a/game/client/c_newlights.cpp b/game/client/c_newlights.cpp
+index 62b54d142..f3c19417c 100644
+--- a/game/client/c_newlights.cpp
++++ b/game/client/c_newlights.cpp
+@@ -6,6 +6,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include "recvproxy_color.h"
+ #include "c_newlights.h"
+ #include "newrenderer.h"
+ #include "newpostprocess.h"
+@@ -52,9 +53,9 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightDir, DT_NewLightDir, CNewLightDir )
+ 	RecvPropFloat( RECVINFO( m_fDistFactor ) ),
+ 	RecvPropFloat( RECVINFO( m_fDiskRadius ) ),
+ 	RecvPropFloat( RECVINFO( m_fDiskInnerSizePercent ) ),
+-	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropBool( RECVINFO( m_bUseToneMapRays ) ),
+ 	RecvPropBool( RECVINFO( m_bBoundsReady ) ),
+ 	RecvPropVector( RECVINFO( m_vecBounds_Min ) ),
+@@ -157,8 +158,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightPoint, DT_NewLightPoint, CNewLightPoint )
+ 	RecvPropBool( RECVINFO( m_bLEditorSelected ) ),
+ 	RecvPropBool( RECVINFO( m_bEnabled ) ),
+ 	RecvPropInt( RECVINFO( m_iStyle ) ),
+-	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropFloat( RECVINFO( m_fIntensity ) ),
+ 	RecvPropFloat( RECVINFO( m_fSpecMultiplier ) ),
+ 	RecvPropFloat( RECVINFO( m_fRange ) ),
+@@ -187,11 +188,11 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightPoint, DT_NewLightPoint, CNewLightPoint )
+ 	RecvPropFloat( RECVINFO( m_fExposure ) ),
+ 	RecvPropFloat( RECVINFO( m_fDistFactor ) ),
+ 	RecvPropFloat( RECVINFO( m_fDiskRadius ) ),
+-	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropInt( RECVINFO( m_nGodRaysType ) ),
+ 	RecvPropFloat( RECVINFO( m_fDiskInnerSizePercent ) ),
+-	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropFloat( RECVINFO( m_fEll_FR_ConstA ) ),
+ 	RecvPropFloat( RECVINFO( m_fEll_FR_ConstB ) ),
+ 	RecvPropFloat( RECVINFO( m_fEll_SR_ConstA ) ),
+@@ -552,8 +553,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpot, DT_NewLightSpot, CNewLightSpot )
+ 	RecvPropBool( RECVINFO( m_bReverseDir ) ),
+ 	RecvPropBool( RECVINFO( m_bEnabled ) ),
+ 	RecvPropInt( RECVINFO( m_iStyle ) ),
+-	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropFloat( RECVINFO( m_fIntensity ) ),
+ 	RecvPropFloat( RECVINFO( m_fSpecMultiplier ) ),
+ 	RecvPropFloat( RECVINFO( m_fRange ) ),
+@@ -587,8 +588,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpot, DT_NewLightSpot, CNewLightSpot )
+ 	RecvPropFloat( RECVINFO( m_fExposure ) ),
+ 	RecvPropFloat( RECVINFO( m_fDistFactor ) ),
+ 	RecvPropFloat( RECVINFO( m_fDiskRadius ) ),
+-	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropString( RECVINFO( lightName ) ),
+ 	RecvPropBool( RECVINFO( m_bSRO_Brush ) ),
+ 	RecvPropBool( RECVINFO( m_bSRO_StaticProp ) ),
+@@ -962,7 +963,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpawner, DT_NewLightSpawner, CNewLightsSpawn
+ 	RecvPropFloat( RECVINFO( m_fRowSpacing ) ),
+ 	RecvPropFloat( RECVINFO( m_fColSpacing ) ),
+ 	RecvPropBool( RECVINFO( m_bRandomColor ) ),
+-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropVector( RECVINFO( m_vecSpawnDir_Forward ) ),
+ 	RecvPropVector( RECVINFO( m_vecSpawnDir_Right ) ),
+ END_RECV_TABLE()
+diff --git a/game/client/c_newxog.cpp b/game/client/c_newxog.cpp
+index 7031a5d06..3023789e4 100644
+--- a/game/client/c_newxog.cpp
++++ b/game/client/c_newxog.cpp
+@@ -5,6 +5,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include "recvproxy_color.h"
+ #include "c_newxog.h"
+ #include "newpostprocess.h"
+ 
+@@ -15,11 +16,11 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewXogGlobal, DT_NewXogGlobal, CNewXogGlobal )
+ 	RecvPropBool( RECVINFO( m_bLEditorSelected ) ),
+ 	RecvPropBool( RECVINFO( m_bEnabled ) ),
+ 	RecvPropInt( RECVINFO( m_iXogType ) ),
+-	RecvPropInt( RECVINFO( m_skyColorTop ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_skyColorTop ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropFloat( RECVINFO( m_skyBlendFactor ) ),
+ 	RecvPropInt( RECVINFO( m_iColorMode ) ),
+-	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropString( RECVINFO( texName ) ),
+ 	RecvPropFloat( RECVINFO( m_distStart ) ),
+ 	RecvPropFloat( RECVINFO( m_distEnd ) ),
+@@ -199,13 +200,14 @@ CTextureReference C_NewXogGlobal::GetGradTexture()
+ }
+ 
+ 
+-IMPLEMENT_CLIENTCLASS_DT( C_NewXogVolume, DT_NewXogVolume, CNewXogVolume )
++IMPLEMENT_CLIENTCLASS_DT_NOBASE( C_NewXogVolume, DT_NewXogVolume, CNewXogVolume )
++	RecvPropDataTable( "baseclass", 0, 0, C_BaseEntity::m_pClassRecvTable, DataTableRecvProxy_StaticDataTable ),
+ 	RecvPropBool( RECVINFO( m_bLEditorSelected ) ),
+ 	RecvPropBool( RECVINFO( m_bEnabled ) ),
+ 	RecvPropInt( RECVINFO( m_iXogType ) ),
+ 	RecvPropInt( RECVINFO( m_iColorMode ) ),
+-	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropString( RECVINFO( texName ) ),
+ 	RecvPropFloat( RECVINFO( m_distStart ) ),
+ 	RecvPropFloat( RECVINFO( m_distEnd ) ),
+diff --git a/game/client/recvproxy.cpp b/game/client/recvproxy.cpp
+index 24779dafa..a302295ab 100644
+--- a/game/client/recvproxy.cpp
++++ b/game/client/recvproxy.cpp
+@@ -6,6 +6,7 @@
+ //=============================================================================//
+ #include "cbase.h"
+ #include "recvproxy.h"
++#include "recvproxy_color.h"
+ 
+ // memdbgon must be the last include file in a .cpp file!!!
+ #include "tier0/memdbgon.h"
+@@ -23,6 +24,12 @@ void RecvProxy_IntToColor32( const CRecvProxyData *pData, void *pStruct, void *p
+ 	pOutColor->a = (unsigned char)(inColor & 0xFF);
+ }
+ 
++void RecvProxy_Int32ToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut )
++{
++	const uint32 color = LittleDWord( static_cast<uint32>( pData->m_Value.m_Int ) );
++	memcpy( pOut, &color, sizeof( color ) );
++}
++
+ void RecvProxy_IntSubOne( const CRecvProxyData *pData, void *pStruct, void *pOut )
+ {
+ 	int *pInt = (int *)pOut;
+diff --git a/game/server/ai_playerally.cpp b/game/server/ai_playerally.cpp
+index 30ba34ab2..2ddf58a13 100644
+--- a/game/server/ai_playerally.cpp
++++ b/game/server/ai_playerally.cpp
+@@ -333,7 +333,7 @@ BEGIN_DATADESC( CAI_PlayerAlly )
+ 	DEFINE_EMBEDDED_AUTO_ARRAY(m_ConceptCategoryTimers),
+ 
+ 	DEFINE_KEYFIELD( m_bGameEndAlly, FIELD_BOOLEAN, "GameEndAlly" ),
+-	DEFINE_FIELD( m_bCanSpeakWhileScripting, FIELD_BOOLEAN ),
++	DEFINE_KEYFIELD( m_bCanSpeakWhileScripting, FIELD_BOOLEAN, "CanSpeakWhileScripting" ),
+ 
+ 	DEFINE_FIELD( m_flHealthAccumulator, FIELD_FLOAT ),
+ 	DEFINE_FIELD( m_flTimeLastRegen, FIELD_TIME ),
+diff --git a/game/client/recvproxy_color.h b/game/client/recvproxy_color.h
+new file mode 100644
+index 000000000..cacbed36b
+--- /dev/null
++++ b/game/client/recvproxy_color.h
+@@ -0,0 +1,11 @@
++//========= Copyright Valve Corporation, All rights reserved. ============//
++
++#ifndef RECVPROXY_COLOR_H
++#define RECVPROXY_COLOR_H
++
++#include "dt_recv.h"
++
++// Inverse of SendProxy_Color32ToInt32. The destination may be unaligned.
++void RecvProxy_Int32ToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut );
++
++#endif

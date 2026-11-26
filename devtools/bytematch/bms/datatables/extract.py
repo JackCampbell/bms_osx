@@ -15,20 +15,22 @@ import json
 import struct
 import subprocess
 import collections
+import shutil
 
 import elfemu
 from elfemu import BASE
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EBP, UC_X86_REG_EIP
 
-CXXFILT = '/opt/homebrew/opt/llvm/bin/llvm-cxxfilt'
+CXXFILT = (shutil.which('llvm-cxxfilt') or shutil.which('c++filt')
+           or '/opt/homebrew/opt/llvm/bin/llvm-cxxfilt')
 
 FIELD_TYPES = ['FIELD_VOID', 'FIELD_FLOAT', 'FIELD_STRING', 'FIELD_VECTOR', 'FIELD_QUATERNION', 'FIELD_INTEGER',
                'FIELD_BOOLEAN', 'FIELD_SHORT', 'FIELD_CHARACTER', 'FIELD_COLOR32', 'FIELD_EMBEDDED', 'FIELD_CUSTOM',
                'FIELD_CLASSPTR', 'FIELD_EHANDLE', 'FIELD_EDICT', 'FIELD_POSITION_VECTOR', 'FIELD_TIME', 'FIELD_TICK',
                'FIELD_MODELNAME', 'FIELD_SOUNDNAME', 'FIELD_INPUT', 'FIELD_FUNCTION', 'FIELD_VMATRIX',
                'FIELD_VMATRIX_WORLDSPACE', 'FIELD_MATRIX3X4_WORLDSPACE', 'FIELD_INTERVAL', 'FIELD_MODELINDEX',
-               'FIELD_MATERIALINDEX', 'FIELD_VECTOR2D']
+               'FIELD_MATERIALINDEX', 'FIELD_VECTOR2D', 'FIELD_VECTOR4D']
 FTYPEDESC = {0x1: 'FTYPEDESC_GLOBAL', 0x2: 'FTYPEDESC_SAVE', 0x4: 'FTYPEDESC_KEY', 0x8: 'FTYPEDESC_INPUT',
              0x10: 'FTYPEDESC_OUTPUT', 0x20: 'FTYPEDESC_FUNCTIONTABLE', 0x40: 'FTYPEDESC_PTR',
              0x80: 'FTYPEDESC_OVERRIDE', 0x100: 'FTYPEDESC_INSENDTABLE', 0x200: 'FTYPEDESC_PRIVATE',
@@ -144,8 +146,10 @@ class Mem:
 
     def words(self, lo, hi):
         lo = (lo + 3) & ~3
-        b, o = self._buf(lo)
         n = (hi - lo) // 4
+        if n <= 0:
+            return lo, ()
+        b, o = self._buf(lo)
         return lo, struct.unpack_from('<%dI' % n, b, o)
 
 
@@ -216,7 +220,10 @@ class Extractor:
             if n in m.imports:
                 kinds[m.imports[n] + 8] = k
         self.typeinfo = {}
-        for sn in ('.data.rel.ro', '.data'):
+        rtti_sections = ['.data.rel.ro', '.data']
+        if not self.sec('.data.rel.ro')[1]:
+            rtti_sections.append('.rodata')
+        for sn in rtti_sections:
             lo, sz = self.sec(sn)
             if not sz:
                 continue
@@ -242,20 +249,20 @@ class Extractor:
             if n.startswith('_ZTI'):
                 self.typeinfo[a] = dict(name=n[4:], kind='import', bases=[])
         self.vtables = {}
-        lo, sz = self.sec('.data.rel.ro')
-        base, ws = mem.words(lo, lo + sz)
-        tiset = self.typeinfo
-        for i in range(1, len(ws) - 1):
-            ti = tiset.get(ws[i])
-            if ti is None:
-                continue
-            ott = s32(ws[i - 1])
-            if not (-0x100000 < ott <= 0):
-                continue
-            nxt = ws[i + 1]
-            if not (self.in_text(nxt) or nxt in m.stub_names or nxt == 0):
-                continue
-            self.vtables[base + 4 * (i + 1)] = (ti['name'], ott)
+        for sn in rtti_sections if '.rodata' in rtti_sections else ['.data.rel.ro']:
+            lo, sz = self.sec(sn)
+            base, ws = mem.words(lo, lo + sz)
+            for i in range(1, len(ws) - 1):
+                ti = self.typeinfo.get(ws[i])
+                if ti is None:
+                    continue
+                ott = s32(ws[i - 1])
+                if not (-0x100000 < ott <= 0):
+                    continue
+                nxt = ws[i + 1]
+                if not (self.in_text(nxt) or nxt in m.stub_names or nxt == 0):
+                    continue
+                self.vtables[base + 4 * (i + 1)] = (ti['name'], ott)
         dm = demangle(['_ZTS' + t['name'] for t in self.typeinfo.values()])
         self.class_name = {t['name']: dm.get('_ZTS' + t['name'], t['name']).replace('typeinfo name for ', '')
                            for t in self.typeinfo.values()}
@@ -391,8 +398,8 @@ class Extractor:
                 if bits & 1:
                     d['completion'] = self.func(mem.u32(o + 0x1c))
             out.append(d)
-        out.sort(key=lambda d: (d['list_index'] is None, d['list_index'] or 0, d['addr']))
-        self.convar_addrs = {int(d['addr'], 16) + BASE: d for d in out}
+        out.sort(key=lambda d: (d['list_index'] is None, d['list_index'] or 0, d['addr'] or ''))
+        self.convar_addrs = {int(d['addr'], 16) + BASE: d for d in out if d['addr'] is not None}
         # function-local statics are only constructed on first call; list them from symbols
         for name, (a, size, typ) in self.m.sym_by_name.items():
             if typ == 'STT_OBJECT' and size in (120, 36) and name.startswith('_ZZ') and a not in self.convar_addrs \
@@ -800,7 +807,7 @@ class Extractor:
         out['clientclasses'] = self.order_list(cc, clientclasses, 16)
         out['factories'] = factories
         for c in convars:
-            c['tu'] = self.tu(('convar', int(c['addr'], 16) + BASE))
+            c['tu'] = self.tu(('convar', int(c['addr'], 16) + BASE)) if c['addr'] else None
         out['convars'] = convars
         out['rtti_classes'] = sorted(self.primary_vt)
         self.add_demangled(out)

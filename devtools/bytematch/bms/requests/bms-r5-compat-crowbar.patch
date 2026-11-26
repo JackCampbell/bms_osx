@@ -1,0 +1,404 @@
+diff --git a/game/client/bms/c_npc_nihi_Shield.cpp b/game/client/bms/c_npc_nihi_Shield.cpp
+index ef355fa09..9889da82d 100644
+--- a/game/client/bms/c_npc_nihi_Shield.cpp
++++ b/game/client/bms/c_npc_nihi_Shield.cpp
+@@ -5,6 +5,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include "recvproxy_color.h"
+ #include "c_baseanimating.h"
+ #include "c_props.h"
+ #include "c_prop_xen_web_burning.h"
+@@ -91,8 +92,8 @@ private:
+ };
+ 
+ IMPLEMENT_CLIENTCLASS_DT( C_Nihilanth_Shield_Front, DT_PropNihilanthShield_Front, CNihilanth_Shield_Front )
+-	RecvPropInt( RECVINFO( m_tShieldColor ), 0, RecvProxy_IntToColor32 ),
+-	RecvPropInt( RECVINFO( m_tShieldColorFire ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_tShieldColor ), 0, RecvProxy_Int32ToColor32 ),
++	RecvPropInt( RECVINFO( m_tShieldColorFire ), 0, RecvProxy_Int32ToColor32 ),
+ 	RecvPropBool( RECVINFO( m_bPrepToFire ) ),
+ 	RecvPropFloat( RECVINFO( m_fPrepToFireRadius ) ),
+ 	RecvPropArray3( RECVINFO_ARRAY( m_arrImpactPoints ), RecvPropVector( RECVINFO( m_arrImpactPoints[ 0 ] ) ) ),
+diff --git a/game/client/bms/c_prop_xen_grunt_pod.cpp b/game/client/bms/c_prop_xen_grunt_pod.cpp
+index 42eded955..0a52c4148 100644
+--- a/game/client/bms/c_prop_xen_grunt_pod.cpp
++++ b/game/client/bms/c_prop_xen_grunt_pod.cpp
+@@ -5,6 +5,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include "recvproxy_color.h"
+ #include "c_physicsprop.h"
+ #include "c_props.h"
+ #include "bms_codelights.h"
+@@ -51,7 +52,7 @@ DECLARE_XEN_GRUNT_POD( C_DynamicXenGruntPod, C_DynamicProp )
+ IMPLEMENT_CLIENTCLASS_DT( C_XenGruntPod, DT_XenGruntPod, CXenGruntPod )
+ 	RecvPropBool( RECVINFO( m_bEnablePodLight ) ),
+ 	RecvPropBool( RECVINFO( m_bEnableShadows ) ),
+-	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_Int32ToColor32 ),
+ END_RECV_TABLE()
+ 
+ #define IMPLEMENT_XEN_GRUNT_POD_CTOR( className )								\
+@@ -79,7 +80,7 @@ IMPLEMENT_XEN_GRUNT_POD_CTOR( C_XenGruntPod )
+ IMPLEMENT_CLIENTCLASS_DT( C_DynamicXenGruntPod, DT_DynamicXenGruntPod, CDynamicXenGruntPod )
+ 	RecvPropBool( RECVINFO( m_bEnablePodLight ) ),
+ 	RecvPropBool( RECVINFO( m_bEnableShadows ) ),
+-	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_Int32ToColor32 ),
+ END_RECV_TABLE()
+ 
+ IMPLEMENT_XEN_GRUNT_POD_CTOR( C_DynamicXenGruntPod )
+diff --git a/game/client/bms/c_prop_xen_int_barrel.cpp b/game/client/bms/c_prop_xen_int_barrel.cpp
+index 6657e716c..9a2c798c7 100644
+--- a/game/client/bms/c_prop_xen_int_barrel.cpp
++++ b/game/client/bms/c_prop_xen_int_barrel.cpp
+@@ -5,6 +5,7 @@
+ //=============================================================================//
+ 
+ #include "cbase.h"
++#include "recvproxy_color.h"
+ #include "c_physicsprop.h"
+ #include "bms_codelights.h"
+ 
+@@ -46,7 +47,7 @@ private:
+ IMPLEMENT_CLIENTCLASS_DT( C_XenIntBarrel, DT_XenIntBarrel, CXenIntBarrel )
+ 	RecvPropBool( RECVINFO( m_bEnablePodLight ) ),
+ 	RecvPropBool( RECVINFO( m_bEnableShadows ) ),
+-	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_IntToColor32 ),
++	RecvPropInt( RECVINFO( m_PodLightColor32 ), 0, RecvProxy_Int32ToColor32 ),
+ END_RECV_TABLE()
+ 
+ C_XenIntBarrel::C_XenIntBarrel()
+diff --git a/game/shared/bms/bm_basecharger.cpp b/game/shared/bms/bm_basecharger.cpp
+index 1736524de..a8ab875de 100644
+--- a/game/shared/bms/bm_basecharger.cpp
++++ b/game/shared/bms/bm_basecharger.cpp
+@@ -318,8 +318,11 @@ void CBaseCharger::OnRestore( void )
+ 
+ ConVar cl_charger_animspeed( "cl_charger_animspeed", "0.5", 0 );
+ 
+-BEGIN_DATADESC( C_BaseCharger )
++#define CBaseCharger C_BaseCharger
++
++BEGIN_DATADESC( CBaseCharger )
+ END_DATADESC()
++#undef CBaseCharger
+ 
+ IMPLEMENT_CLIENTCLASS( C_BaseCharger, DT_BaseCharger, CBaseCharger )
+ BEGIN_RECV_TABLE( C_BaseCharger, DT_BaseCharger )
+diff --git a/game/shared/bms/bm_healthcharger.cpp b/game/shared/bms/bm_healthcharger.cpp
+index e5e2e8f14..ac780977c 100644
+--- a/game/shared/bms/bm_healthcharger.cpp
++++ b/game/shared/bms/bm_healthcharger.cpp
+@@ -240,8 +240,11 @@ void C_Item_HealthCharger::Spawn( void )
+ 	CreateLight();
+ }
+ 
+-BEGIN_DATADESC( C_Item_HealthCharger )
++#define CItem_HealthCharger C_Item_HealthCharger
++
++BEGIN_DATADESC( CItem_HealthCharger )
+ END_DATADESC()
++#undef CItem_HealthCharger
+ 
+ IMPLEMENT_CLIENTCLASS( C_Item_HealthCharger, DT_Item_HealthCharger, CItem_HealthCharger )
+ BEGIN_RECV_TABLE( C_Item_HealthCharger, DT_Item_HealthCharger )
+diff --git a/game/shared/bms/bm_suitcharger.cpp b/game/shared/bms/bm_suitcharger.cpp
+index a934b6166..061af0615 100644
+--- a/game/shared/bms/bm_suitcharger.cpp
++++ b/game/shared/bms/bm_suitcharger.cpp
+@@ -251,8 +251,11 @@ void C_Item_SuitCharger::Spawn( void )
+ 	CreateLight();
+ }
+ 
+-BEGIN_DATADESC( C_Item_SuitCharger )
++#define CItem_SuitCharger C_Item_SuitCharger
++
++BEGIN_DATADESC( CItem_SuitCharger )
+ END_DATADESC()
++#undef CItem_SuitCharger
+ 
+ IMPLEMENT_CLIENTCLASS( C_Item_SuitCharger, DT_Item_SuitCharger, CItem_SuitCharger )
+ BEGIN_RECV_TABLE( C_Item_SuitCharger, DT_Item_SuitCharger )
+diff --git a/game/shared/bms/bms_basedetenator.cpp b/game/shared/bms/bms_basedetenator.cpp
+index b3bb8d74e..b2d71ddd8 100644
+--- a/game/shared/bms/bms_basedetenator.cpp
++++ b/game/shared/bms/bms_basedetenator.cpp
+@@ -386,7 +386,7 @@ void CBlackMesaBaseDetonator::Explode( trace_t *pTrace )
+ 
+ #else
+ 
+-BEGIN_DATADESC( C_BlackMesaBaseDetonator )
++BEGIN_DATADESC( CBlackMesaBaseDetonator )
+ END_DATADESC()
+ 
+ IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseDetonator, DT_BlackMesaBaseDetonator, CBlackMesaBaseDetonator )
+@@ -397,7 +397,8 @@ BEGIN_RECV_TABLE( C_BlackMesaBaseDetonator, DT_BlackMesaBaseDetonator )
+ 	RecvPropBool( RECVINFO( m_bShouldAttempNearMiss ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_PREDICTION_DATA( C_BlackMesaBaseDetonator )
++BEGIN_PREDICTION_DATA( CBlackMesaBaseDetonator )
++	DEFINE_PRED_FIELD( m_hThrower, FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
+ END_PREDICTION_DATA()
+ 
+ C_BlackMesaBaseDetonator::C_BlackMesaBaseDetonator()
+diff --git a/game/shared/bms/bms_basegrenade.cpp b/game/shared/bms/bms_basegrenade.cpp
+index 83957bc86..d9922b02a 100644
+--- a/game/shared/bms/bms_basegrenade.cpp
++++ b/game/shared/bms/bms_basegrenade.cpp
+@@ -107,7 +107,7 @@ int CBlackMesaBaseGrenade::OnTakeDamage( const CTakeDamageInfo &info )
+ 
+ #else
+ 
+-BEGIN_DATADESC( C_BlackMesaBaseGrenade )
++BEGIN_DATADESC( CBlackMesaBaseGrenade )
+ END_DATADESC()
+ 
+ IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseGrenade, DT_BlackMesaBaseGrenade, CBlackMesaBaseGrenade )
+@@ -119,7 +119,8 @@ BEGIN_RECV_TABLE( C_BlackMesaBaseGrenade, DT_BlackMesaBaseGrenade )
+ 	RecvPropVector( RECVINFO( m_vInitialVelocity ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_PREDICTION_DATA( C_BlackMesaBaseGrenade )
++BEGIN_PREDICTION_DATA( CBlackMesaBaseGrenade )
++	DEFINE_PRED_FIELD_TOL( m_vecVelocity, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, 0.5f ),
+ END_PREDICTION_DATA()
+ 
+ #endif // !CLIENT_DLL
+diff --git a/game/shared/bms/bms_baseprojectile.cpp b/game/shared/bms/bms_baseprojectile.cpp
+index d8165a499..bc8ee8e0c 100644
+--- a/game/shared/bms/bms_baseprojectile.cpp
++++ b/game/shared/bms/bms_baseprojectile.cpp
+@@ -31,7 +31,8 @@ END_SEND_TABLE()
+ 
+ #else
+ 
+-BEGIN_DATADESC( C_BlackMesaBaseProjectile )
++BEGIN_DATADESC( CBlackMesaBaseProjectile )
++	DEFINE_FIELD( m_vInitialVelocity, FIELD_VECTOR ),
+ END_DATADESC()
+ 
+ IMPLEMENT_CLIENTCLASS( C_BlackMesaBaseProjectile, DT_BlackMesaBaseProjectile, CBlackMesaBaseProjectile )
+@@ -42,7 +43,8 @@ BEGIN_RECV_TABLE( C_BlackMesaBaseProjectile, DT_BlackMesaBaseProjectile )
+ 	RecvPropVector( RECVINFO( m_vInitialVelocity ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_PREDICTION_DATA( C_BlackMesaBaseProjectile )
++BEGIN_PREDICTION_DATA( CBlackMesaBaseProjectile )
++	DEFINE_PRED_FIELD_TOL( m_vecVelocity, FIELD_VECTOR, FTYPEDESC_INSENDTABLE, 0.5f ),
+ END_PREDICTION_DATA()
+ 
+ #endif // !CLIENT_DLL
+diff --git a/game/shared/bms/bms_player_shared.cpp b/game/shared/bms/bms_player_shared.cpp
+index 449d1fd0f..6c4cedefc 100644
+--- a/game/shared/bms/bms_player_shared.cpp
++++ b/game/shared/bms/bms_player_shared.cpp
+@@ -1196,7 +1196,7 @@ BEGIN_RECV_TABLE( C_BlackMesaPlayer, DT_BlackMesaPlayer )
+ 	RecvPropDataTable( RECVINFO_DT( m_persistentData ), 0, &REFERENCE_RECV_TABLE( DT_PlayerPersistentData ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_PREDICTION_DATA( C_BlackMesaPlayer )
++BEGIN_PREDICTION_DATA( CBlackMesaPlayer )
+ 	DEFINE_PRED_FIELD( m_nPlayerState, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
+ 	DEFINE_PRED_FIELD( m_nSkin, FIELD_INTEGER, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE ),
+ 	DEFINE_PRED_FIELD( m_nBody, FIELD_INTEGER, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE ),
+@@ -1214,7 +1214,7 @@ BEGIN_PREDICTION_DATA( C_BlackMesaPlayer )
+ 	DEFINE_PRED_FIELD_TOL( m_recoilStartTime, FIELD_FLOAT, FTYPEDESC_INSENDTABLE, 0.001f ),
+ END_PREDICTION_DATA()
+ 
+-BEGIN_DATADESC( C_BlackMesaPlayer )
++BEGIN_DATADESC( CBlackMesaPlayer )
+ END_DATADESC()
+ 
+ C_BlackMesaPlayer::C_BlackMesaPlayer() :
+diff --git a/game/shared/bms/bms_viewmodel.cpp b/game/shared/bms/bms_viewmodel.cpp
+index c3b9ea6ae..5e4eb227b 100644
+--- a/game/shared/bms/bms_viewmodel.cpp
++++ b/game/shared/bms/bms_viewmodel.cpp
+@@ -37,9 +37,7 @@ END_SEND_TABLE()
+ #endif
+ 
+ BEGIN_DATADESC( CBlackMesaViewModel )
+-#ifndef CLIENT_DLL
+ 	DEFINE_FIELD( m_nBody, FIELD_INTEGER ),
+-#endif
+ END_DATADESC()
+ 
+ #ifndef CLIENT_DLL
+diff --git a/game/shared/bms/env_laser_dot.cpp b/game/shared/bms/env_laser_dot.cpp
+index 335cc0ecf..84c9970a5 100644
+--- a/game/shared/bms/env_laser_dot.cpp
++++ b/game/shared/bms/env_laser_dot.cpp
+@@ -77,8 +77,11 @@ CEnvLaserDot::CEnvLaserDot()
+ #endif // !CLIENT_DLL
+ 
+ #ifdef CLIENT_DLL
+-BEGIN_DATADESC( C_EnvLaserDot )
++#define CEnvLaserDot C_EnvLaserDot
++
++BEGIN_DATADESC( CEnvLaserDot )
+ END_DATADESC()
++#undef CEnvLaserDot
+ 
+ IMPLEMENT_CLIENTCLASS( C_EnvLaserDot, DT_EnvLaserDot, CEnvLaserDot )
+ BEGIN_RECV_TABLE( C_EnvLaserDot, DT_EnvLaserDot )
+diff --git a/game/shared/bms/env_material_timer.cpp b/game/shared/bms/env_material_timer.cpp
+index 2add8954a..ccdd58a7c 100644
+--- a/game/shared/bms/env_material_timer.cpp
++++ b/game/shared/bms/env_material_timer.cpp
+@@ -136,8 +136,11 @@ BEGIN_RECV_TABLE( C_MaterialCountdown, DT_MaterialCountdown )
+ 	RecvPropBool( RECVINFO( m_bStarted ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_DATADESC( C_MaterialCountdown )
++#define CMaterialCountdown C_MaterialCountdown
++
++BEGIN_DATADESC( CMaterialCountdown )
+ END_DATADESC()
++#undef CMaterialCountdown
+ 
+ C_MaterialCountdown::~C_MaterialCountdown()
+ {
+diff --git a/game/shared/bms/func_simpleladder.cpp b/game/shared/bms/func_simpleladder.cpp
+index 881c5af5d..2722eda1c 100644
+--- a/game/shared/bms/func_simpleladder.cpp
++++ b/game/shared/bms/func_simpleladder.cpp
+@@ -103,8 +103,12 @@ BEGIN_RECV_TABLE( C_FuncSimpleLadder, DT_FuncSimpleLadder )
+ 	RecvPropVector( RECVINFO( m_climbableNormal ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_DATADESC( C_FuncSimpleLadder )
++#define CFuncSimpleLadder C_FuncSimpleLadder
++
++BEGIN_DATADESC( CFuncSimpleLadder )
++	DEFINE_FIELD( m_climbableNormal, FIELD_VECTOR ),
+ END_DATADESC()
++#undef CFuncSimpleLadder
+ 
+ C_FuncSimpleLadder::C_FuncSimpleLadder()
+ {
+diff --git a/game/shared/bms/lensflare.cpp b/game/shared/bms/lensflare.cpp
+index 419cb1fc1..cd69cb053 100644
+--- a/game/shared/bms/lensflare.cpp
++++ b/game/shared/bms/lensflare.cpp
+@@ -806,7 +806,9 @@ enum LensflareShape_t
+ 
+ #line 991
+ 
+-BEGIN_PREDICTION_DATA( C_Lensflare )
++#define CLensflare C_Lensflare
++
++BEGIN_PREDICTION_DATA( CLensflare )
+ 	DEFINE_PRED_FIELD( m_hAttachedToEntity, FIELD_EHANDLE, FTYPEDESC_INSENDTABLE ),
+ 	DEFINE_PRED_FIELD( m_nAttachment, FIELD_INTEGER, FTYPEDESC_INSENDTABLE ),
+ 	DEFINE_PRED_FIELD( m_flFrame, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+@@ -816,6 +818,7 @@ BEGIN_PREDICTION_DATA( C_Lensflare )
+ 	DEFINE_FIELD( m_flMaxFrame, FIELD_FLOAT ),
+ 	DEFINE_FIELD( m_flDieTime, FIELD_FLOAT ),
+ END_PREDICTION_DATA()
++#undef CLensflare
+ 
+ IMPLEMENT_CLIENTCLASS( C_Lensflare, DT_Lensflare, CLensflare )
+ 
+diff --git a/game/shared/bms/prop_xen_healingpool.cpp b/game/shared/bms/prop_xen_healingpool.cpp
+index 5abe53945..9122a46a3 100644
+--- a/game/shared/bms/prop_xen_healingpool.cpp
++++ b/game/shared/bms/prop_xen_healingpool.cpp
+@@ -319,8 +319,11 @@ BEGIN_RECV_TABLE( C_PropXenHealPool, DT_PropXenHealPool )
+ 	RecvPropFloat( RECVINFO( m_fHealRate ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_DATADESC( C_PropXenHealPool )
++#define CPropXenHealPool C_PropXenHealPool
++
++BEGIN_DATADESC( CPropXenHealPool )
+ END_DATADESC()
++#undef CPropXenHealPool
+ 
+ LINK_ENTITY_TO_CLASS( env_xen_healpool, C_PropXenHealPool );
+ 
+@@ -329,8 +332,11 @@ IMPLEMENT_CLIENTCLASS( C_PropXenHealShower, DT_PropXenHealShower, CPropXenHealSh
+ BEGIN_RECV_TABLE( C_PropXenHealShower, DT_PropXenHealShower )
+ END_RECV_TABLE()
+ 
+-BEGIN_DATADESC( C_PropXenHealShower )
++#define CPropXenHealShower C_PropXenHealShower
++
++BEGIN_DATADESC( CPropXenHealShower )
+ END_DATADESC()
++#undef CPropXenHealShower
+ 
+ LINK_ENTITY_TO_CLASS( env_xen_healshower, C_PropXenHealShower );
+ 
+diff --git a/game/shared/bms/prop_xen_pushpad.cpp b/game/shared/bms/prop_xen_pushpad.cpp
+index 3334c3caa..530e0cdcf 100644
+--- a/game/shared/bms/prop_xen_pushpad.cpp
++++ b/game/shared/bms/prop_xen_pushpad.cpp
+@@ -335,7 +335,9 @@ BEGIN_RECV_TABLE( C_PropXenPushPad, DT_PropXenPushPad )
+ 	RecvPropBool( RECVINFO( m_bMuteME ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_PREDICTION_DATA( C_PropXenPushPad )
++#define CPropXenPushPad C_PropXenPushPad
++
++BEGIN_PREDICTION_DATA( CPropXenPushPad )
+ 	DEFINE_PRED_FIELD( m_flNextJump, FIELD_FLOAT, FTYPEDESC_INSENDTABLE ),
+ 	DEFINE_PRED_FIELD( m_flPlaybackRate, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE | FTYPEDESC_NOERRORCHECK ),
+ 	DEFINE_PRED_FIELD( m_flCycle, FIELD_FLOAT, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE | FTYPEDESC_NOERRORCHECK ),
+@@ -344,8 +346,9 @@ BEGIN_PREDICTION_DATA( C_PropXenPushPad )
+ 	DEFINE_PRED_FIELD( m_nResetEventsParity, FIELD_INTEGER, FTYPEDESC_OVERRIDE | FTYPEDESC_PRIVATE | FTYPEDESC_NOERRORCHECK ),
+ END_PREDICTION_DATA()
+ 
+-BEGIN_DATADESC( C_PropXenPushPad )
++BEGIN_DATADESC( CPropXenPushPad )
+ END_DATADESC()
++#undef CPropXenPushPad
+ 
+ LINK_ENTITY_TO_CLASS( env_xen_pushpad, C_PropXenPushPad );
+ 
+diff --git a/game/shared/bms/trigger_gravity.cpp b/game/shared/bms/trigger_gravity.cpp
+index 5c95d4885..3fbb5dfae 100644
+--- a/game/shared/bms/trigger_gravity.cpp
++++ b/game/shared/bms/trigger_gravity.cpp
+@@ -113,11 +113,14 @@ BEGIN_RECV_TABLE( C_TriggerGravity, DT_TriggerGravity )
+ 	RecvPropFloat( RECVINFO( m_flGravity ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_DATADESC( C_TriggerGravity )
++#define CTriggerGravity C_TriggerGravity
++
++BEGIN_DATADESC( CTriggerGravity )
+ END_DATADESC()
+ 
+-BEGIN_PREDICTION_DATA( C_TriggerGravity )
++BEGIN_PREDICTION_DATA( CTriggerGravity )
+ END_PREDICTION_DATA()
++#undef CTriggerGravity
+ 
+ LINK_ENTITY_TO_CLASS( trigger_gravity, C_TriggerGravity );
+ 
+diff --git a/game/shared/bms/trigger_teleport.cpp b/game/shared/bms/trigger_teleport.cpp
+index a5f99f25d..81cfade53 100644
+--- a/game/shared/bms/trigger_teleport.cpp
++++ b/game/shared/bms/trigger_teleport.cpp
+@@ -238,11 +238,14 @@ BEGIN_RECV_TABLE( C_TriggerTeleport, DT_TriggerTeleport )
+ 	RecvPropVector( RECVINFO( m_vecLandmarkOrigin ) ),
+ END_RECV_TABLE()
+ 
+-BEGIN_DATADESC( C_TriggerTeleport )
++#define CTriggerTeleport C_TriggerTeleport
++
++BEGIN_DATADESC( CTriggerTeleport )
+ END_DATADESC()
+ 
+-BEGIN_PREDICTION_DATA( C_TriggerTeleport )
++BEGIN_PREDICTION_DATA( CTriggerTeleport )
+ END_PREDICTION_DATA()
++#undef CTriggerTeleport
+ 
+ LINK_ENTITY_TO_CLASS( trigger_teleport, C_TriggerTeleport );
+ 
