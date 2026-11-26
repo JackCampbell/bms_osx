@@ -1434,7 +1434,7 @@ int DispInfo_ComputeIndex( HDISPINFOARRAY hArray, IDispInfo* pInfo )
 	if( !pArray )
 		return NULL;
 
-	int iElement = ((int)pInfo - (int)(pArray->m_pDispInfos)) / sizeof(CDispInfo);
+	int iElement = (int)( (CDispInfo *)pInfo - pArray->m_pDispInfos );
 
 	Assert( iElement >= 0 && iElement < pArray->m_nDispInfos );
 	return iElement;

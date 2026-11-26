@@ -529,6 +529,14 @@ struct msurface2_t
 };
 #pragma pack()
 
+#ifdef PLATFORM_64BITS
+COMPILE_TIME_ASSERT( sizeof( msurfacenormal_t ) == 4 );
+COMPILE_TIME_ASSERT( sizeof( msurface2_t ) == 40 );
+#else
+COMPILE_TIME_ASSERT( sizeof( msurfacenormal_t ) == 4 );
+COMPILE_TIME_ASSERT( sizeof( msurface2_t ) == 32 );
+#endif
+
 inline unsigned short MSurf_AreDynamicShadowsEnabled( SurfaceHandle_t surfID )
 {
 	return surfID->m_bDynamicShadowsEnabled;
