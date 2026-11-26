@@ -8,7 +8,8 @@ Re-runs every logged compile command (client roles only) as a syntax check with 
 import concurrent.futures, json, os, re, subprocess, sys
 from pathlib import Path
 
-POINTERISH = re.compile(r"'(?:[\w:]*(?:VPANEL|HANDLE|uintp|intp|ptrdiff_t|uintptr_t|intptr_t|"
+POINTERISH = re.compile(os.environ.get('NARROW_TYPES') or
+                        r"'(?:[\w:]*(?:VPANEL|HANDLE|uintp|intp|ptrdiff_t|uintptr_t|intptr_t|"
                         r"Handle_t|Iterator_t)[\w:]*)'")
 
 
@@ -20,7 +21,7 @@ def commands(root, match):
         with open(log, errors='replace') as stream:
             record = json.loads(stream.readline())
         source = record['inputs'][0]
-        if re.search(match, source) and not source.endswith('.cxx'):
+        if re.search(match, source):
             current = seen.get((log.parent.name, source))
             if current is None or log.stat().st_mtime > current[0]:
                 seen[log.parent.name, source] = (log.stat().st_mtime, record['command'])
