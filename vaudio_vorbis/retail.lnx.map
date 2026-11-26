@@ -1,0 +1,23 @@
+# Linux build 26713286. Virtual slots from .data.rel.ro, then paired constructor,
+# header reader, and factory addresses from the decoder's disassembly.
+0x6570 _ZN13CVorbisStream13GetOutputBitsEv 17
+0x6590 _ZN13CVorbisStream13GetOutputRateEv 14
+0x65a0 _ZN13CVorbisStream17GetOutputChannelsEv 14
+0x65b0 _ZN13CVorbisStream11GetPositionEv 14
+0x65c0 _ZN13CVorbisStream11SetPositionEj 27
+0x65e0 _ZN13CVorbisStreamD1Ev 164
+0x65e0 _ZN13CVorbisStreamD2Ev 164
+0x6690 _ZN13CVorbisStream6DecodeEPvj 926
+0x6a30 _ZL25__CreateCVAudio_interfacev 44
+0x6a60 _ZN13CVorbisStreamD0Ev 175
+0x6b10 _ZN13CVorbisStreamC1Ev 71
+0x6b10 _ZN13CVorbisStreamC2Ev 71
+0x6b60 _ZN13CVorbisStream4InitEP17IAudioStreamEvent 939
+0x6e50 _ZN7CVAudioD1Ev 27
+0x6e50 _ZN7CVAudioD2Ev 27
+0x6e70 _ZN7CVAudio23DestroyMP3StreamDecoderEP12IAudioStream 23
+0x6ef0 _ZN7CVAudioD0Ev 43
+0x6f20 _ZN7CVAudio22CreateMP3StreamDecoderEP17IAudioStreamEvent 738
+0x7210 _Z23CreateInterfaceInternalPKcPi 125
+0x7320 _ZN12InterfaceRegC1EPFPvvEPKc 45
+0x7320 _ZN12InterfaceRegC2EPFPvvEPKc 45
