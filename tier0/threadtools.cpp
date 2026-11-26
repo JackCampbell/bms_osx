@@ -152,7 +152,11 @@ ThreadHandle_t CreateSimpleThread( ThreadFunc_t pfnThread, void *pParam, ThreadI
 		Error( "CreateSimpleThread: pthread_create failed. Someone not calling pthread_detach() or pthread_join. Ret:%d\n", ret );
 	}
 	if ( pID )
+#ifdef OSX
+		*pID = pthread_mach_thread_np( tid );
+#else
 		*pID = (ThreadId_t)tid;
+#endif
 	Plat_ApplyHardwareDataBreakpointsToNewThread( (long unsigned int)tid );
 	return (ThreadHandle_t)tid;
 #endif
@@ -219,6 +223,8 @@ uint ThreadGetCurrentId()
 {
 #ifdef _WIN32
 	return GetCurrentThreadId();
+#elif defined(OSX)
+	return pthread_mach_thread_np( pthread_self() );
 #elif defined(POSIX)
 	return (uint)pthread_self();
 #endif
@@ -363,6 +369,8 @@ uint InitMainThread()
 
 #ifdef _WIN32
 	return ThreadGetCurrentId();
+#elif defined(OSX)
+	return pthread_mach_thread_np( pthread_self() );
 #elif defined(POSIX)
 	return (uint)pthread_self();
 #endif
@@ -474,6 +482,9 @@ void ThreadSetDebugName( ThreadId_t id, const char *pszName )
 		szThreadName[ ARRAYSIZE( szThreadName ) - 1 ] = 0;
 		(*s_pthread_setname_np_func)( id, szThreadName );
 	}
+#elif defined(OSX)
+	if ( id == (ThreadId_t)-1 || id == ThreadGetCurrentId() )
+		pthread_setname_np( pszName );
 #endif
 }
 
@@ -1065,37 +1076,32 @@ int64 ThreadInterlockedExchangeAdd64( int64 volatile *pDest, int64 value )
 
 #elif defined(GNUC)
 
-#ifdef OSX
-#include <libkern/OSAtomic.h>
-#endif
-
-
-long ThreadInterlockedIncrement( long volatile *pDest )
+ThreadInterlockedLong_t ThreadInterlockedIncrement( ThreadInterlockedLong_t volatile *pDest )
 {
 	return __sync_fetch_and_add( pDest, 1 ) + 1;
 }
 
-long ThreadInterlockedDecrement( long volatile *pDest )
+ThreadInterlockedLong_t ThreadInterlockedDecrement( ThreadInterlockedLong_t volatile *pDest )
 {
 	return __sync_fetch_and_sub( pDest, 1 ) - 1;
 }
 
-long ThreadInterlockedExchange( long volatile *pDest, long value )
+ThreadInterlockedLong_t ThreadInterlockedExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
 {
 	return __sync_lock_test_and_set( pDest, value );
 }
 
-long ThreadInterlockedExchangeAdd( long volatile *pDest, long value )
+ThreadInterlockedLong_t ThreadInterlockedExchangeAdd( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value )
 {
 	return  __sync_fetch_and_add( pDest, value );
 }
 
-long ThreadInterlockedCompareExchange( long volatile *pDest, long value, long comperand )
+ThreadInterlockedLong_t ThreadInterlockedCompareExchange( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
 {
 	return  __sync_val_compare_and_swap( pDest, comperand, value );
 }
 
-bool ThreadInterlockedAssignIf( long volatile *pDest, long value, long comperand )
+bool ThreadInterlockedAssignIf( ThreadInterlockedLong_t volatile *pDest, ThreadInterlockedLong_t value, ThreadInterlockedLong_t comperand )
 {
 	return __sync_bool_compare_and_swap( pDest, comperand, value );
 }
@@ -1117,15 +1123,7 @@ bool ThreadInterlockedAssignPointerIf( void * volatile *pDest, void *value, void
 
 int64 ThreadInterlockedCompareExchange64( int64 volatile *pDest, int64 value, int64 comperand )
 {
-#if defined(OSX)
-	int64 retVal = *pDest;
-	if ( OSAtomicCompareAndSwap64( comperand, value, pDest ) )
-		retVal = *pDest;
-	
-	return retVal;
-#else
-	return __sync_val_compare_and_swap( pDest, comperand, value  );
-#endif
+	return __sync_val_compare_and_swap( pDest, comperand, value );
 }
 
 bool ThreadInterlockedAssignIf64( int64 volatile * pDest, int64 value, int64 comperand ) 
@@ -1145,6 +1143,31 @@ int64 ThreadInterlockedExchange64( int64 volatile *pDest, int64 value )
 	
 	return Old;
 }
+
+
+#if defined(OSX)
+int64 ThreadInterlockedIncrement64( int64 volatile *pDest )
+{
+	return __atomic_add_fetch( pDest, 1, __ATOMIC_SEQ_CST );
+}
+
+int64 ThreadInterlockedDecrement64( int64 volatile *pDest )
+{
+	return __atomic_sub_fetch( pDest, 1, __ATOMIC_SEQ_CST );
+}
+
+int64 ThreadInterlockedExchangeAdd64( int64 volatile *pDest, int64 value )
+{
+	return __atomic_fetch_add( pDest, value, __ATOMIC_SEQ_CST );
+}
+
+bool ThreadInterlockedAssignIf128( volatile int128 *pDest, const int128 &value, const int128 &comperand )
+{
+	Assert( (size_t)pDest % 16 == 0 );
+	int128 expected = comperand;
+	return __atomic_compare_exchange_n( pDest, &expected, value, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST );
+}
+#endif
 
 
 #else
@@ -1688,6 +1711,8 @@ const char *CThread::GetName()
 	{
 #ifdef _WIN32
 		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(%p/%p)", this, m_hThread );
+#elif defined(OSX)
+		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(%p/%p)", (void *)this, (void *)m_threadId );
 #elif defined(POSIX)
 		_snprintf( m_szName, sizeof(m_szName) - 1, "Thread(0x%x/0x%x)", (uint)this, (uint)m_threadId );
 #endif
@@ -1924,7 +1949,11 @@ bool CThread::SetPriority(int priority)
 
 void CThread::SuspendCooperative()
 {
+	#ifdef OSX
+	if ( pthread_equal( pthread_self(), m_threadId ) )
+#else
 	if ( ThreadGetCurrentId() == (ThreadId_t)m_threadId )
+#endif
 	{
 		m_SuspendEventSignal.Set();
 		m_nSuspendCount = 1;
@@ -2095,7 +2124,11 @@ bool CThread::IsThreadRunning()
     // ThreadIsThreadIdRunning() doesn't work on PS3 if the thread is in a zombie state
     return m_eventTheadExit.Check();
 #else
+#ifdef OSX
+    return ThreadIsThreadIdRunning( GetThreadID() );
+#else
     return ThreadIsThreadIdRunning( (ThreadId_t)m_threadId );
+#endif
 #endif
 }
 
@@ -2216,9 +2249,19 @@ unsigned CWorkerThread::GetCallParam( CFunctor **ppParamFunctor ) const
 int CWorkerThread::BoostPriority()
 {
 	int iInitialPriority = GetPriority();
+#ifdef OSX
+	ThreadHandle_t thread = (ThreadHandle_t)pthread_from_mach_thread_np( GetThreadID() );
+	if ( thread )
+	{
+		const int priority = ThreadGetPriority( thread );
+		if ( priority > iInitialPriority )
+			ThreadSetPriority( thread, priority );
+	}
+#else
 	const int iNewPriority = ThreadGetPriority( (ThreadHandle_t)GetThreadID() );
 	if (iNewPriority > iInitialPriority)
 		ThreadSetPriority( (ThreadHandle_t)GetThreadID(), iNewPriority);
+#endif
 	return iInitialPriority;
 }
 

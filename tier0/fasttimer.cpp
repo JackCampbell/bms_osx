@@ -29,9 +29,14 @@ CClockSpeedInit g_ClockSpeedInit;
 
 void CClockSpeedInit::Init()
 {
+#ifdef OSX
+	// Plat_Rdtsc returns monotonic nanoseconds on both Darwin architectures.
+	g_ClockSpeed = 1000000000ULL;
+#else
 	const CPUInformation& cpuinfo = *GetCPUInformation();
 
 	g_ClockSpeed = cpuinfo.m_Speed;
+#endif
 
 	// cycle counter runs as doc'd at 1/64 Xbox 3.2GHz clock speed, thus 50 Mhz
 	if ( IsX360() )

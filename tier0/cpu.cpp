@@ -13,6 +13,9 @@
 #include <stdlib.h>
 #elif defined(OSX)
 #include <sys/sysctl.h>
+#if defined(__x86_64__)
+#include <cpuid.h>
+#endif
 #endif
 
 // NOTE: This has to be the last file included!
@@ -22,7 +25,18 @@ const tchar* GetProcessorVendorId();
 
 static bool cpuid(unsigned long function, unsigned long& out_eax, unsigned long& out_ebx, unsigned long& out_ecx, unsigned long& out_edx)
 {
-#if defined(GNUC)
+#if defined(PLATFORM_ARM64)
+	return false;
+#elif defined(OSX) && defined(__x86_64__)
+	unsigned int eax, ebx, ecx, edx;
+	if ( !__get_cpuid( function, &eax, &ebx, &ecx, &edx ) )
+		return false;
+	out_eax = eax;
+	out_ebx = ebx;
+	out_ecx = ecx;
+	out_edx = edx;
+	return true;
+#elif defined(GNUC)
 	asm("mov %%ebx, %%esi\n\t"
 		"cpuid\n\t"
 		"xchg %%esi, %%ebx"
@@ -319,12 +333,19 @@ static bool CheckRDTSCTechnology(void)
 // Return the Processor's vendor identification string, or "Generic_x86" if it doesn't exist on this CPU
 const tchar* GetProcessorVendorId()
 {
-#if defined( _X360 ) || defined( _PS3 )
+#if defined(PLATFORM_ARM64)
+	return "Apple";
+#elif defined( _X360 ) || defined( _PS3 )
 	return "PPC";
 #else
 	unsigned long unused, VendorIDRegisters[3];
 
 	static tchar VendorID[13];
+#ifdef OSX
+	const size_t registerSize = sizeof(uint32);
+#else
+	const size_t registerSize = sizeof( VendorIDRegisters[0] );
+#endif
 	
 	memset( VendorID, 0, sizeof(VendorID) );
 	if ( !cpuid(0,unused, VendorIDRegisters[0], VendorIDRegisters[2], VendorIDRegisters[1] ) )
@@ -340,9 +361,9 @@ const tchar* GetProcessorVendorId()
 	}
 	else
 	{
-		memcpy( VendorID+0, &(VendorIDRegisters[0]), sizeof( VendorIDRegisters[0] ) );
-		memcpy( VendorID+4, &(VendorIDRegisters[1]), sizeof( VendorIDRegisters[1] ) );
-		memcpy( VendorID+8, &(VendorIDRegisters[2]), sizeof( VendorIDRegisters[2] ) );
+		memcpy( VendorID+0, &(VendorIDRegisters[0]), registerSize );
+		memcpy( VendorID+4, &(VendorIDRegisters[1]), registerSize );
+		memcpy( VendorID+8, &(VendorIDRegisters[2]), registerSize );
 	}
 
 	return VendorID;
