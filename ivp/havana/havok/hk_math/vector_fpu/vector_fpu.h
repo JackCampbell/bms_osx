@@ -7,7 +7,11 @@
 #define hk_VecFPU_MEMSHIFT_DOUBLE 3 //8 Bytes per Floating Point Number
 
 #define hk_VecFPU_SIZE_FLOAT 4
+#ifdef PLATFORM_64BITS
+#define hk_VecFPU_MEM_MASK_FLOAT 0xfffffffffffffff0ull //16Byte per Block, full address width
+#else
 #define hk_VecFPU_MEM_MASK_FLOAT 0xfffffff0 //16Byte per Block
+#endif
 #define hk_VecFPU_MASK_FLOAT 0xfffffffc
 #define hk_VecFPU_MEMSHIFT_FLOAT 2 //4 Bytes per Floating Point Number
 

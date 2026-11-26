@@ -85,7 +85,11 @@ void IVP_U_Memory::end_memory_transaction()
 inline void *IVP_U_Memory::align_to_next_adress(void *p) {
     intp adress=(intp)p;
     adress += IVU_MEM_ALIGN-1;
+#ifdef PLATFORM_64BITS
+    adress  =adress & ~(intp)( IVU_MEM_ALIGN-1 );	// IVU_MEM_MASK would clear the upper address bits
+#else
     adress  =adress & IVU_MEM_MASK;
+#endif
     return (void*)adress;
 }
 
