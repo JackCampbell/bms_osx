@@ -838,6 +838,8 @@ void IVP_Core::calc_calc(){
     for ( int i = 0; i < 3; i++ ){
 #ifdef _MSC_VER
 	if ( !_finite( rot_inertia.k[i] ) || rot_inertia.k[i] > 1e18f ){
+#elif defined(OSX)
+	if ( !isfinite( rot_inertia.k[i] ) || rot_inertia.k[i] > 1e18f ){
 #else
 	if ( !finite( rot_inertia.k[i] ) || rot_inertia.k[i] > 1e18f ){
 #endif

@@ -166,7 +166,13 @@ public:
     inline IVP_BOOL is_terminal() const { return (IVP_BOOL)(has_chilren_flag == 0); };
 
     // get corresponding ledge tree node for recursive compace ledges only ( no grids )
+#if PLATFORM_64BITS
+    // A stored offset of 0 marks a ledge without a ledgetree node (virtual mesh hulls). The i386 build stores
+    // -(address of the ledge) instead, which cannot be expressed in this 32-bit field with 64-bit pointers.
+    inline const IVP_Compact_Ledgetree_Node *get_ledgetree_node() const { IVP_ASSERT( !is_terminal() ); return ledgetree_node_offset ? ( IVP_Compact_Ledgetree_Node *)( ((char *)this) + ledgetree_node_offset) : NULL; };
+#else
     inline const IVP_Compact_Ledgetree_Node *get_ledgetree_node() const { IVP_ASSERT( !is_terminal() ); return ( IVP_Compact_Ledgetree_Node *)( ((char *)this) + ledgetree_node_offset); };
+#endif
     
     inline int get_n_triangles() const { return n_triangles; };
     

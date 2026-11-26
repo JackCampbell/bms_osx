@@ -104,6 +104,10 @@ public:
 	volatile unsigned short control_word = old_control_word;
 	__asm fldcw control_word
     }
+#elif !defined(__i386__) && !defined(__x86_64__)
+    // no x87 control word
+    IVP_ScopedExtendedPrecision() : old_control_word(0) {}
+    ~IVP_ScopedExtendedPrecision() {}
 #else
     IVP_ScopedExtendedPrecision() {
 	volatile unsigned short control_word;
