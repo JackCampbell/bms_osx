@@ -6865,8 +6865,9 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 	}
 	else
 	{
-		if ( width == g_NewRenderer.m_GBufLightDiff->GetActualWidth() && height == g_NewRenderer.m_GBufLightDiff->GetActualHeight() )
+		if ( width == g_NewRenderer.m_GBufLightDiff->GetActualWidth() )
 		{
+			g_NewRenderer.m_GBufLightDiff->GetActualHeight();
 		}
 
 		int nMode, nQuality, nLightQuality;
@@ -6933,10 +6934,7 @@ void CBaseWorldView::DrawSetup( IMatRenderContext *pRenderContext, float waterHe
 			else
 			{
 				pRenderContext->SetHeightClipMode( clipMode );
-				if ( clipMode != MATERIAL_HEIGHTCLIPMODE_DISABLE )
-				{
-					pRenderContext->SetHeightClipZ( waterHeight );
-				}
+				pRenderContext->SetHeightClipZ( waterHeight );
 			}
 
 			if ( bDepthOnly )
