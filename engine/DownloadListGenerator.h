@@ -29,7 +29,11 @@ enum ConsistencyType
 struct ExactFileUserData
 {
 	unsigned char consistencyType;
+#ifdef PLATFORM_64BITS
+	unsigned int crc;	// sent as string table user data, 8 bytes in all
+#else
 	unsigned long crc;
+#endif
 };
 
 struct ModelBoundsUserData
