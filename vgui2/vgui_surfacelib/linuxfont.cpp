@@ -503,6 +503,11 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 	}
 	
 	FT_Error error = FT_Load_Char( m_face, ch, FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL ); 
+#ifdef OSX
+	// The hinting programs of some macOS system fonts divide by zero at small sizes.
+	if ( error )
+		error = FT_Load_Char( m_face, ch, FT_LOAD_RENDER | FT_LOAD_NO_HINTING );
+#endif
 	if ( error )
 	{
 		Msg( "Error in FT_Load_Char: ch:%x error:%x\n", (int)ch, error );
@@ -769,6 +774,10 @@ void CLinuxFont::GetCharABCWidths(int ch, int &a, int &b, int &c)
 	a = b = c = 0;
 
 	FT_Error error = FT_Load_Char( m_face, ch, 0 ); 
+#ifdef OSX
+	if ( error )
+		error = FT_Load_Char( m_face, ch, FT_LOAD_NO_HINTING );
+#endif
 	if ( error )
 	{
 		Msg( "Error in FT_Load_Char: ch:%x error:%x\n", ch, error );
