@@ -1219,6 +1219,13 @@ void CNewRenderer::ShutdownCustomRenderTargets()
 		m_pDepthCopyMaterial = NULL;
 	}
 
+#ifdef OSX
+	// The next map can draw skybox particles before binding its own scene depth.
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->Flush();
+	pRenderContext->SetGBufferTexDepth( NULL );
+#endif
+#line 1222
 	m_GBufDepth.Shutdown( false );
 	m_GBufDepthRT.Shutdown( false );
 	m_GBufNormal.Shutdown( false );

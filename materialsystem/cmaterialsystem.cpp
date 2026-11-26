@@ -915,6 +915,14 @@ void CMaterialSystem::Shutdown( )
 {
 	DestroyMatQueueThreadPool();
 
+#ifdef OSX
+	// Stop rendering with cached materials before the dictionary destroys them.
+	// The render context's current material can differ from the shader API's.
+	if ( g_pShaderAPI )
+		g_pShaderAPI->Bind( NULL );
+	m_HardwareRenderContext.SetCurrentMaterialInternal( NULL );
+#endif
+#line 918
 	m_HardwareRenderContext.Shutdown();
 
 	// Clean up standard textures

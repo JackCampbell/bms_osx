@@ -410,6 +410,11 @@ bool CLinuxFont::CreateFromMemory(const char *windowsFontName, void *data, int d
 		m_iHeightRequested += IncAmount;
 	}
 
+#ifdef OSX
+	// The recorded height already includes the top and bottom outline rows.
+	m_iAscent += m_iOutlineSize;
+#endif
+#line 413
 	m_faceValid = true;
 	return true;
 }
@@ -429,7 +434,7 @@ char *CLinuxFont::GetFontFileName( const char *windowsFontName, int flags )
 		pchFontName = "Bitstream Vera Sans";
 #endif
 #ifdef OSX
-	else if ( !Q_stricmp( pchFontName, "Verdana" ) || !Q_stricmp( pchFontName, "Arial" ) )
+	else if ( !Q_stricmp( pchFontName, "Arial" ) )
 		pchFontName = "Helvetica";
 	else if ( !Q_stricmp( pchFontName, "Lucida Console" ) || !Q_stricmp( pchFontName, "Courier New" ) )
 		pchFontName = "Menlo";
@@ -514,17 +519,18 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 		return;
 	}
 
+#ifndef OSX
+#line 517
 	int glyph_index = FT_Get_Char_Index( m_face, ch );
 	error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_RENDER | FT_LOAD_FLAGS );
-#ifdef OSX
-	if ( error )
-		error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_RENDER | FT_LOAD_NO_HINTING );
-#endif
+#line 523
 	if ( error )
 	{
 		Msg( "Error in FL_Load_Glyph: glyph_index:%d error:%x\n", glyph_index, error );
 		return;
 	}
+#endif
+#line 528
 
 	int yBitmapStart = 0;
 	FT_GlyphSlot slot = m_face->glyph;
@@ -586,7 +592,7 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 		int nHorizPad = m_iBlur + m_iOutlineSize;
 		if ( m_bUnderlined )
 		{
-			int nBearingX = MAX( 0, (int)( slot->metrics.horiBearingX / 64 ) );
+			int nBearingX = MAX( 0, slot->bitmap_left );
 			nHorizPad += nBearingX;
 		}
 		int Width = MIN( MAX( 0, rgbaWide - nHorizPad ), (int)bitmap.width );
@@ -609,7 +615,13 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 		}
 
 		/* now draw to our target surface */
+#ifdef OSX
+		for ( int y = yBitmapStart; y < MIN( (int)bitmap.rows, yBitmapStart + rgbaTall - nSkipRows ); y++ )
+#else
+#line 612
 		for ( int y = yBitmapStart; y < MIN( bitmap.rows, rgbaTall - nSkipRows ); y++ )
+#endif
+#line 613
 		{
 			for ( int x = 0; x < Width; x++ )
 			{
@@ -730,12 +742,19 @@ void CLinuxFont::GetKernedCharWidth( wchar_t ch, wchar_t chBefore, wchar_t chAft
 		iFxpPenX += delta.x;
 	}
 	 
+#ifdef OSX
+	int a, b, c;
+	GetCharABCWidths( ch, a, b, c );
+	wide = MAX( 0, a + b + c + FIXED6_2INT( iFxpPenX ) );
+	abcA = a;
+	abcC = c;
+	finder.abc.abcA = abcA;
+	finder.abc.abcC = abcC;
+#else
+#line 733
 	/* load glyph image into the slot (erase previous one) */
 	int error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_DEFAULT | FT_LOAD_FLAGS );
-#ifdef OSX
-	if ( error )
-		error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_NO_HINTING );
-#endif
+#line 739
 	if ( error )
 	{
 		Error( "Error in FL_Load_Glyph: glyph_index:%d ch:%x error:%x\n", glyph_index, (int)ch, error );
@@ -747,15 +766,11 @@ void CLinuxFont::GetKernedCharWidth( wchar_t ch, wchar_t chBefore, wchar_t chAft
 	if ( FIXED6_2INT(iFxpPenX) > wide )
 		wide = FIXED6_2INT(iFxpPenX);
 	
-#ifdef OSX
-	abcA = (float)( slot->metrics.horiBearingX / 64 - m_iBlur - m_iOutlineSize );
-	abcC = (float)( ( slot->metrics.horiAdvance - slot->metrics.horiBearingX - slot->metrics.width ) / 64 - m_iBlur - m_iDropShadowOffset - m_iOutlineSize );
-	finder.abc.abcA = abcA;
-	finder.abc.abcC = abcC;
-#else
+#line 756
 	//$ NYI: finder.abc.abcA = abcA;
 	//$ NYI: finder.abc.abcC = abcC;
 #endif
+#line 759
 	finder.abc.wide = wide;
 	m_ExtendedKernedABCWidthsCache.Insert(finder);
 }
@@ -781,11 +796,16 @@ void CLinuxFont::GetCharABCWidths(int ch, int &a, int &b, int &c)
 
 	a = b = c = 0;
 
-	FT_Error error = FT_Load_Char( m_face, ch, 0 ); 
 #ifdef OSX
+	// The FT_LOAD_DEFAULT outline metrics can round inward relative to the bitmap.
+	FT_Error error = FT_Load_Char( m_face, ch, FT_LOAD_RENDER | FT_LOAD_TARGET_NORMAL );
 	if ( error )
-		error = FT_Load_Char( m_face, ch, FT_LOAD_NO_HINTING );
+		error = FT_Load_Char( m_face, ch, FT_LOAD_RENDER | FT_LOAD_NO_HINTING );
+#else
+#line 784
+	FT_Error error = FT_Load_Char( m_face, ch, 0 );
 #endif
+#line 789
 	if ( error )
 	{
 		Msg( "Error in FT_Load_Char: ch:%x error:%x\n", ch, error );
@@ -795,11 +815,21 @@ void CLinuxFont::GetCharABCWidths(int ch, int &a, int &b, int &c)
 	// width: The glyph's width.
 	// horiBearingX: Left side bearing for horizontal layout.
 	// horiAdvance: Advance width for horizontal layout.
+#ifdef OSX
+	FT_GlyphSlot slot = m_face->glyph;
+	const int pad = m_iBlur + m_iOutlineSize;
+	finder.abc.a = slot->bitmap_left - pad;
+	finder.abc.b = slot->bitmap.width + 2 * pad + m_iDropShadowOffset;
+	finder.abc.c = FIXED6_2INT( slot->advance.x ) - finder.abc.a - finder.abc.b;
+#else
+#line 798
 	FT_Glyph_Metrics metrics = m_face->glyph->metrics;
 
 	finder.abc.a = metrics.horiBearingX / 64 - m_iBlur - m_iOutlineSize;
 	finder.abc.b = metrics.width / 64 + ( ( m_iBlur + m_iOutlineSize ) * 2 ) + m_iDropShadowOffset;
 	finder.abc.c = ( metrics.horiAdvance  - metrics.horiBearingX - metrics.width ) / 64 - m_iBlur - m_iDropShadowOffset - m_iOutlineSize;
+#endif
+#line 803
 
 	m_ExtendedABCWidthsCache.Insert( finder );
 

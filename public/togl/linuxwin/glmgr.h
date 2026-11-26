@@ -1451,12 +1451,9 @@ class GLMContext
 		void FlushDrawStatesNoShaders();
 				
 		// drawing
-#ifndef OSX
 		FORCEINLINE void DrawRangeElements(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf );
 		void DrawRangeElementsNonInline(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf );
-#else
-		void DrawRangeElements( GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, CGLMBuffer *pIndexBuf );
-#endif
+#line 1460
 
 		void	CheckNative( void );
 		
@@ -1914,8 +1911,7 @@ class GLMContext
 	CTSQueue<CGLMTex*> m_DeleteTextureQueue;
 };
 
-#ifndef OSX
-
+#line 1919
 FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuint end, GLsizei count, GLenum type, const GLvoid *indices, uint baseVertex, CGLMBuffer *pIndexBuf )
 {
 #if GL_ENABLE_INDEX_VERIFICATION
@@ -1932,6 +1928,14 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 
 	SetIndexBuffer( pIndexBuf );
 
+#ifdef OSX
+	void *indicesActual = const_cast< void * >( indices );
+	if ( pIndexBuf->m_bPseudo )
+		indicesActual = reinterpret_cast< void * >( reinterpret_cast< uintptr_t >( indicesActual ) + reinterpret_cast< uintptr_t >( pIndexBuf->m_pPseudoBuf ) );
+	if ( pIndexBuf->m_bUsingPersistentBuffer )
+		indicesActual = reinterpret_cast< void * >( reinterpret_cast< uintptr_t >( indicesActual ) + pIndexBuf->m_nPersistentBufferStartOffset );
+#else
+#line 1935
 	void *indicesActual = (void*)indices;
 
 	if ( pIndexBuf->m_bPseudo )
@@ -1944,6 +1948,8 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 		indicesActual = (void*)( (int)indicesActual + (int)pIndexBuf->m_nPersistentBufferStartOffset );
 	}
 
+#endif
+#line 1947
 //#if GLMDEBUG
 #if 0
 	bool	hasVP = m_drawingProgram[ kGLMVertexProgram ] != NULL;
@@ -2027,8 +2033,7 @@ FORCEINLINE void GLMContext::DrawRangeElements(	GLenum mode, GLuint start, GLuin
 #endif // GL_ENABLE_INDEX_VERIFICATION
 }
 
-#endif // #ifndef OSX
-
+#line 2032
 FORCEINLINE void GLMContext::SetVertexProgram( CGLMProgram *pProg )
 {
 	m_drawingProgram[kGLMVertexProgram] = pProg;
