@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Compare integration 10's Windows measurements with integration 9's, module by module.
+
+usage: compare_win10.py [--md] [int10-out] [int9-out]
+Each module is read from the stream int9's report took it from (FA server, FB client, FC core, FD others).
+Per-function pairing and loss rules are win9/compare_win.py's.
+"""
+import json, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.normpath(os.path.join(HERE, '..', '..', 'win9')))
+import compare_win as C  # noqa: E402
+
+W = '/Volumes/Expansion/mac-ports/blackmesa-work/windows/'
+STREAMS = {
+    'FC': 'engine gameui vgui2 vguimatsurface serverbrowser launcher launcher_main unitlib shaderapiempty '
+          'soundemittersystem stdshader_dbg scenefilecache replay dedicated',
+    'FA': 'server_bms',
+    'FB': 'client_bms',
+    'FD': 'stdshader_dx9 vphysics materialsystem studiorender shaderapidx9 tier0 vstdlib datacache inputsystem '
+          'filesystem_stdio vvis_launcher vtex_launcher',
+}
+
+args = [a for a in sys.argv[1:] if a != '--md']
+md = '--md' in sys.argv
+new = args[0] if args else W + 'int10-out'
+old = args[1] if len(args) > 1 else W + 'int9-out'
+pct = lambda a, b: 100.0 * a / max(1, b)
+if md:
+    print('| module | int10 found / total (% B) | int9 found / total (% B) | exact int9 → int10 | strict int9 → int10 '
+          '| exact gained / lost | found gained / lost |')
+    print('|---|---|---|---|---|---|---|')
+details = []
+for stream, mods in STREAMS.items():
+    for m in mods.split():
+        op, np_ = os.path.join(old, stream, 'measure', m + '.json'), os.path.join(new, stream, 'measure', m + '.json')
+        text, le, lf, ge, gf = C.cmp(op, np_, m)
+        so, sn = json.load(open(op))['summary'], json.load(open(np_))['summary']
+        changed = any((le, lf, ge, gf)) or so.get('found_bytes') != sn.get('found_bytes') or so['funcs'] != sn['funcs']
+        if md:
+            print('| `%s` | %d / %d (%.4f%%) | %d / %d (%.4f%%) | %d → %d | %d → %d | +%d / -%d | +%d / -%d |' % (
+                m, sn['found'], sn['funcs'], pct(sn['found_bytes'], sn['bytes']), so['found'], so['funcs'],
+                pct(so['found_bytes'], so['bytes']), so.get('exact', 0), sn.get('exact', 0), so.get('strict', 0),
+                sn.get('strict', 0), ge, le, gf, lf))
+        else:
+            print('%-20s found %d->%d/%d->%d (%.4f%%->%.4f%%) exact %d->%d strict %d->%d  exact +%d/-%d found +%d/-%d' % (
+                m, so['found'], sn['found'], so['funcs'], sn['funcs'], pct(so['found_bytes'], so['bytes']),
+                pct(sn['found_bytes'], sn['bytes']), so.get('exact', 0), sn.get('exact', 0), so.get('strict', 0),
+                sn.get('strict', 0), ge, le, gf, lf))
+        if changed and (le or lf):
+            details.append(text)
+if details:
+    print()
+    print('\n'.join(details if not md else ['```'] + details + ['```']))
