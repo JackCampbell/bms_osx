@@ -12,6 +12,8 @@ cmds=$(mktemp)
   # otherwise macOS asks the user to grant them to the game itself.
   echo "settings set target.inherit-tcc true"
   echo "settings set target.env-vars DYLD_LIBRARY_PATH=$game/bin DYLD_FRAMEWORK_PATH=$qt/lib QT_QPA_PLATFORM_PLUGIN_PATH=$qt/plugins/platforms QT_PLUGIN_PATH=$qt/plugins QML2_IMPORT_PATH=$qt/qml SteamAppId=362890 SteamGameId=362890"
+  # extra NAME=value pairs for the game, e.g. DYLD_INSERT_LIBRARIES=/usr/lib/libgmalloc.dylib
+  for pair in ${LLDB_ENV:-}; do echo "settings append target.env-vars $pair"; done
   echo "settings set target.process.stop-on-exec false"
   echo "settings set target.max-string-summary-length 256"
   echo "process handle SIGUSR1 SIGUSR2 SIGPIPE SIGXFSZ -n false -p true -s false"
