@@ -1,0 +1,7 @@
+# Black Mesa build 26713286, Linux bin/stdshader_dx9.so: supplemental rows on top of stdshader_dx9.lnx.map.r3g.
+# The three labels of requests/bms-r3-shaders-linux-symbols.patch (also in symbols-r3/corrections/render-stdshader_dx9.fix);
+# sizes are the retail .eh_frame FDE ranges.
+# ADDR	NAME	SIZE	CONFIDENCE	METHOD	EVIDENCE
+0x0002b3b0	_Z41__static_initialization_and_destruction_0ii.constprop.15	7583	0.99	r3-shaders-fde	unique masked match, FDE extent and strict target/literal checks agree
+0x0002e150	_Z41__static_initialization_and_destruction_0ii.constprop.19	9756	0.99	r3-shaders-fde	unique masked match, FDE extent and strict target/literal checks agree
+0x0008b7c0	_Z10DrawGBEyesP13CBaseVSShaderPP12IMaterialVarP17IShaderDynamicAPIP13IShaderShadowR19Eyes_DX8_DX9_Vars_t23VertexCompressionType_ti	3348	0.99	r3-shaders-fde	unique masked match, FDE extent and strict target/literal checks agree
