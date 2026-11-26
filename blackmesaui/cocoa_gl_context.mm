@@ -12,8 +12,10 @@ QVariant BlackMesaUI_CocoaHandleFromCurrentCGL()
 	if ( !cgl )
 		return QVariant();
 
-	NSOpenGLContext *nsctx = [[NSOpenGLContext alloc] initWithCGLContextObj:cgl];
-	if ( !nsctx )
+	// Hand Qt the window's own NSOpenGLContext (SDL's). A second wrapper around the
+	// same CGL context detaches the window drawable, leaving framebuffer 0 undefined.
+	NSOpenGLContext *nsctx = [NSOpenGLContext currentContext];
+	if ( !nsctx || [nsctx CGLContextObj] != cgl )
 		return QVariant();
 
 	return QVariant::fromValue( QCocoaNativeContext( nsctx ) );
