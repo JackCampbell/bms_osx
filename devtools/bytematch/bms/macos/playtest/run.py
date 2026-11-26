@@ -135,7 +135,9 @@ class Game:
         self.alive()
         self.serial += 1
         mark = f"PLAYTEST_COMMAND_{self.serial:06}"
-        body = f"hideconsole\necho {mark} START\n" + "\n".join(commands) + f"\necho {mark} END\n"
+        # One argument per echo: the console can interleave the words of two arguments with
+        # lines printed by the server thread.
+        body = f"hideconsole\necho {mark}_START\n" + "\n".join(commands) + f"\necho {mark}_END\n"
         file = self.cfg / "playtestcommand.cfg"
         temp = file.with_suffix(".tmp")
         temp.write_text(body)
@@ -145,10 +147,10 @@ class Game:
         def completed():
             self.alive()
             current = self.log()[begin:]
-            start = current.find(mark + " START")
-            end = current.find(mark + " END")
+            start = current.find(mark + "_START")
+            end = current.find(mark + "_END", max(start, 0))
             if start >= 0 and end > start:
-                return current[start + len(mark + " START"):end] or "\n"
+                return current[start + len(mark + "_START"):end] or "\n"
             return None
 
         # Keys pressed while a level loads are dropped, so press again until the engine
@@ -157,7 +159,7 @@ class Game:
 
         def answered(seconds):
             try:
-                return until(lambda: self.alive() and mark + " START" in self.log()[begin:],
+                return until(lambda: self.alive() and mark + "_START" in self.log()[begin:],
                              seconds, "The engine did not answer")
             except TimeoutError:
                 return False
