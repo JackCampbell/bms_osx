@@ -81,7 +81,6 @@ class Game:
         self.proc = None
         self.desktop = None
         self.serial = 0
-        self.use_console = False
 
     def alive(self):
         if self.proc.poll() is not None:
@@ -94,7 +93,6 @@ class Game:
 
     @contextmanager
     def running(self, *, cold=False):
-        self.use_console = False
         bootstrap = self.cfg / "playtestboot.cfg"
         bootstrap.write_text('bind "F8" "exec playtestcommand"\nbind "F9" "toggleconsole"\n'
                              'hideconsole\necho PLAYTEST_BOOT_READY\n')
@@ -153,19 +151,30 @@ class Game:
                 return current[start + len(mark + " START"):end] or "\n"
             return None
 
-        if not self.use_console:
-            self.desktop.key("f8")
+        # Keys pressed while a level loads are dropped, so press again until the engine
+        # answers. Every sixth attempt types the command, in case the binding is gone.
+        attempts = 0
+
+        def answered(seconds):
             try:
-                until(lambda: self.alive() and mark + " START" in self.log()[begin:],
-                      4, "F8 did not reach the engine")
+                return until(lambda: self.alive() and mark + " START" in self.log()[begin:],
+                             seconds, "The engine did not answer")
             except TimeoutError:
-                self.use_console = True
-        if self.use_console:
-            self.desktop.key("f9")
-            time.sleep(.35)
-            for key in "exec playtestcommand":
-                self.desktop.key(key if key != " " else "space")
-            self.desktop.key("return")
+                return False
+
+        deadline = time.monotonic() + self.timeout
+        while True:
+            attempts += 1
+            if attempts % 6:
+                self.desktop.key("f8")
+            else:
+                self.desktop.key("f9")
+                time.sleep(.35)
+                for key in "exec playtestcommand":
+                    self.desktop.key(key if key != " " else "space")
+                self.desktop.key("return")
+            if answered(5) or time.monotonic() > deadline:
+                break
         return until(completed, self.timeout, f"No console acknowledgement for {commands[0]}")
 
     def screenshot(self, name, *, quartz=False):
