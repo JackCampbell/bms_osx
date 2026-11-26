@@ -18,15 +18,27 @@
 #include "datacache/imdlcache.h"
 #include "world.h"
 #include "toolframework/iserverenginetools.h"
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || ( defined( LINUX ) && !defined( DEDICATED ) )
 #include "materialsystem/imaterialsystem.h"
 #endif
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || ( defined( LINUX ) && !defined( DEDICATED ) )
 ConVar building_parallaxcubemapvolumes( "building_parallaxcubemapvolumes", "0", FCVAR_GAMEDLL | FCVAR_HIDDEN );
+#endif
+
+#if defined( LINUX ) && !defined( DEDICATED )
+CON_COMMAND( buildparallaxcubemapvolumes, "Rebuild parallax cubemap volumes." )
+{
+	CBasePlayer *pPlayer = UTIL_GetLocalPlayer();
+	if ( pPlayer )
+	{
+		building_parallaxcubemapvolumes.SetValue( 1 );
+		engine->ClientCommand( pPlayer->edict(), "restart\n" );
+	}
+}
 #endif
 
 
@@ -318,7 +330,7 @@ void MapEntity_ParseAllEntities(const char *pMapData, IMapEntityFilter *pFilter,
 {
 	VPROF("MapEntity_ParseAllEntities");
 
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || ( defined( LINUX ) && !defined( DEDICATED ) )
 	if ( building_parallaxcubemapvolumes.GetBool() )
 	{
 		materials->LoadParallaxCubemapVolumes( NULL );
@@ -500,7 +512,7 @@ void MapEntity_ParseAllEntities(const char *pMapData, IMapEntityFilter *pFilter,
 	delete [] pSpawnMapData;
 	delete [] pSpawnList;
 
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || ( defined( LINUX ) && !defined( DEDICATED ) )
 	if ( building_parallaxcubemapvolumes.GetBool() )
 	{
 		char szMapName[512];
@@ -597,7 +609,7 @@ const char *MapEntity_ParseEntity(CBaseEntity *&pEntity, const char *pEntData, I
 		{
 			pEntity->ParseMapData(&entData);
 		}
-#ifdef _MSC_VER
+#if defined( _MSC_VER ) || ( defined( LINUX ) && !defined( DEDICATED ) )
 		else
 		{
 			bool bWarn = true;
