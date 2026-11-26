@@ -192,7 +192,10 @@ class Game:
         def ready():
             result = self.command("status", "getpos 2")
             maps = re.findall(MAP_LINE, result)
-            return maps and maps[-1] == name and "setpos_exact " in result
+            # The server lists the map while the client is still loading it.
+            players = re.findall(r"(?m)^#\s*\d+\s.*\s(spawning|active|connected|challenging)\s", result)
+            return (maps and maps[-1] == name and "setpos_exact " in result
+                    and "active" in players and "spawning" not in players)
         until(ready, self.timeout, f"No matching status and client view for {name}")
         elapsed = round(time.monotonic() - start, 2)
         time.sleep(2)

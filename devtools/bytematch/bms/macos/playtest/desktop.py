@@ -44,6 +44,9 @@ def until(predicate, seconds, description):
 
 
 class Desktop:
+    # Set once the driver's capture stops answering; Quartz captures replace it.
+    quartz_only = False
+
     def __init__(self, pid):
         self.pid = pid
         self.helper = build_helper("window")
@@ -84,12 +87,16 @@ class Desktop:
 
     def capture(self, path, quartz=False):
         address = self.address()
-        if quartz:
+        if not (quartz or Desktop.quartz_only):
+            try:
+                call("get_window_state", **address, max_elements=30,
+                     screenshot_out_file=str(path))
+            except subprocess.TimeoutExpired:
+                print("cua-driver capture timed out, using screencapture from here on", flush=True)
+                Desktop.quartz_only = True
+        if quartz or Desktop.quartz_only:
             subprocess.run(["/usr/sbin/screencapture", "-x", "-o", "-l",
                             str(address["window_id"]), path], check=True, timeout=15)
-        else:
-            call("get_window_state", **address, max_elements=30,
-                 screenshot_out_file=str(path))
         with Image.open(path) as image:
             return image.size
 
