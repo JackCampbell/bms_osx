@@ -1047,6 +1047,13 @@ void CNewPostProcess::ShutdownCustomRenderTargets()
 			}
 		}
 	}
+#ifdef OSX
+	// The crossbow passes can leave a scope texture in the scene depth slot.
+	CMatRenderContextPtr pRenderContext( materials );
+	pRenderContext->Flush();
+	pRenderContext->SetGBufferTexDepth( NULL );
+#endif
+#line 1050
 	m_Texture6dc.Shutdown( false );
 	m_Texture6ec.Shutdown( false );
 	m_Texture6f0.Shutdown( false );
