@@ -58,3 +58,23 @@ public:
 	}
 };
 #define shaderDynamicTest_morphaccumulate_vs30 0
+
+static const ShaderComboInformation_t s_StaticComboArray_morphaccumulate_vs30[1] =
+{
+	{ "CONSTANTBASEDMORPH", 0, 1 },
+};
+static const ShaderComboSemantics_t morphaccumulate_vs30_combos =
+{
+	"morphaccumulate_vs30", NULL, 0, s_StaticComboArray_morphaccumulate_vs30, 1
+};
+
+class ConstructMe_morphaccumulate_vs30
+{
+public:
+	ConstructMe_morphaccumulate_vs30()
+	{
+		GetShaderDLL()->AddShaderComboInformation( &morphaccumulate_vs30_combos );
+	}
+};
+
+static ConstructMe_morphaccumulate_vs30 s_ConstructMe_morphaccumulate_vs30;
