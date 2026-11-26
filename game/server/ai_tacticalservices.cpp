@@ -788,7 +788,7 @@ bool CAI_TacticalServices::FindLateralLos( const Vector &vecThreat, Vector *pRes
 
 Vector CAI_TacticalServices::GetNodePos( int node )
 {
-	return GetNetwork()->GetNode((int)node)->GetPosition(GetHullType());
+	return GetNetwork()->GetNode((int)(intp)node)->GetPosition(GetHullType());
 }
 
 //-----------------------------------------------------------------------------

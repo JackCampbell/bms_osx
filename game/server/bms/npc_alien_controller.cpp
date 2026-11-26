@@ -96,7 +96,7 @@ public:
 	virtual int TranslateSchedule( int a0 );
 	virtual void StartTask( Task_t const* a0 );
 	virtual void RunTask( Task_t const* a0 );
-	virtual void TaskFail( int a0 );
+	virtual void TaskFail( AI_TaskFailureCode_t a0 );
 	virtual void TaskFail( char const* a0 );
 	virtual void BuildScheduleTestBits();
 	virtual void DeathSound( CTakeDamageInfo const& a0 );

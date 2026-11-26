@@ -54,11 +54,11 @@ public:
 	virtual void PrescheduleThink();
 	virtual void OnStartSchedule( int a0 );
 	virtual int SelectSchedule();
-	virtual int SelectFailSchedule( int a0, int a1, int a2 );
+	virtual int SelectFailSchedule( int a0, int a1, AI_TaskFailureCode_t a2 );
 	virtual int TranslateSchedule( int a0 );
 	virtual void StartTask( Task_t const* a0 );
 	virtual void RunTask( Task_t const* a0 );
-	virtual void TaskFail( int a0 );
+	virtual void TaskFail( AI_TaskFailureCode_t a0 );
 	virtual void TaskFail( char const* a0 );
 	virtual void BuildScheduleTestBits();
 	virtual void PlayFlinchGesture();

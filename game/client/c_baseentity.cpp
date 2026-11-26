@@ -5576,7 +5576,7 @@ static int g_FieldSizes[FIELD_TYPECOUNT] =
 {
 	0,					// FIELD_VOID
 	sizeof(float),		// FIELD_FLOAT
-	sizeof(int),		// FIELD_STRING
+	sizeof(string_t),	// FIELD_STRING
 	sizeof(Vector),		// FIELD_VECTOR
 	sizeof(Quaternion),	// FIELD_QUATERNION
 	sizeof(int),		// FIELD_INTEGER
@@ -5589,20 +5589,20 @@ static int g_FieldSizes[FIELD_TYPECOUNT] =
 	
 	//---------------------------------
 
-	sizeof(int),		// FIELD_CLASSPTR
+	sizeof(void*),		// FIELD_CLASSPTR
 	sizeof(EHANDLE),	// FIELD_EHANDLE
-	sizeof(int),		// FIELD_EDICT
+	sizeof(void*),		// FIELD_EDICT
 
 	sizeof(Vector),		// FIELD_POSITION_VECTOR
 	sizeof(float),		// FIELD_TIME
 	sizeof(int),		// FIELD_TICK
-	sizeof(int),		// FIELD_MODELNAME
-	sizeof(int),		// FIELD_SOUNDNAME
+	sizeof(string_t),	// FIELD_MODELNAME
+	sizeof(string_t),	// FIELD_SOUNDNAME
 
 	sizeof(int),		// FIELD_INPUT		(uses custom type)
 #ifdef GNUC
-	// pointer to members under gnuc are 8bytes if you have a virtual func
-	sizeof(uint64),		// FIELD_FUNCTION
+	// GNU member pointers are two words when the class has a vtable.
+	sizeof(uint64) * (sizeof(void*) / sizeof(int)),	// FIELD_FUNCTION
 #else
 	sizeof(int *),		// FIELD_FUNCTION
 #endif

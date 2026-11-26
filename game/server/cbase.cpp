@@ -1490,7 +1490,11 @@ bool variant_t::Convert( fieldtype_t newType )
 //-----------------------------------------------------------------------------
 const char *variant_t::ToString( void ) const
 {
+#ifdef PLATFORM_64BITS
+	COMPILE_TIME_ASSERT( sizeof(string_t) == sizeof(void*) );
+#else
 	COMPILE_TIME_ASSERT( sizeof(string_t) == sizeof(int) );
+#endif
 
 	static char szBuf[512];
 

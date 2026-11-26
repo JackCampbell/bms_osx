@@ -132,7 +132,11 @@ const char *UTIL_FunctionToName( datamap_t *pMap, inputfunc_t *function )
 #ifdef WIN32
 				Assert( sizeof(pMap->dataDesc[i].inputFunc) == sizeof(void *) );
 #elif defined(POSIX)
+#ifdef PLATFORM_64BITS
+				Assert( sizeof(pMap->dataDesc[i].inputFunc) == 2 * sizeof(void *) );
+#else
 				Assert( sizeof(pMap->dataDesc[i].inputFunc) == 8 );
+#endif
 #else
 #error
 #endif
@@ -162,7 +166,11 @@ inputfunc_t *UTIL_FunctionFromName( datamap_t *pMap, const char *pName )
 #ifdef WIN32
 			Assert( sizeof(pMap->dataDesc[i].inputFunc) == sizeof(void *) );
 #elif defined(POSIX)
+#ifdef PLATFORM_64BITS
+			Assert( sizeof(pMap->dataDesc[i].inputFunc) == 2 * sizeof(void *) );
+#else
 			Assert( sizeof(pMap->dataDesc[i].inputFunc) == 8 );
+#endif
 #else
 #error
 #endif

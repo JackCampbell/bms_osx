@@ -20,8 +20,13 @@ class CStringRegistry;
 //		   not use any memory for these text strings
 // ----------------------------------------------------------------------
 
-// Codes are either one of the enumerated types below, or a string (similar to Windows resource IDs)
+// Codes are either one of the enumerated types below, or a string (similar to Windows resource IDs).
+// On LP64 the string form is a pointer, so the storage type must hold a pointer. intp is int on i386.
+#ifdef PLATFORM_64BITS
+typedef intp AI_TaskFailureCode_t;
+#else
 typedef int AI_TaskFailureCode_t;
+#endif
 
 enum AI_BaseTaskFailureCodes_t
 {
@@ -63,7 +68,10 @@ inline bool IsPathTaskFailure( AI_TaskFailureCode_t code )
 }
 
 const char *TaskFailureToString( AI_TaskFailureCode_t code );
-inline int MakeFailCode( const char *pszGeneralError ) { return (int)pszGeneralError; }
+inline AI_TaskFailureCode_t MakeFailCode( const char *pszGeneralError )
+{
+	return (AI_TaskFailureCode_t)(intp)pszGeneralError;
+}
 
 
 enum TaskStatus_e 

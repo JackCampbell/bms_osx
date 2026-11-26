@@ -43,7 +43,7 @@ public:
 	virtual Vector GetAttackSpread( CBaseCombatWeapon* a0, CBaseEntity* a1 );
 	virtual void OnScheduleChange();
 	virtual int SelectSchedule();
-	virtual int SelectFailSchedule( int a0, int a1, int a2 );
+	virtual int SelectFailSchedule( int a0, int a1, AI_TaskFailureCode_t a2 );
 	virtual int TranslateSchedule( int a0 );
 	virtual void StartTask( Task_t const* a0 );
 	virtual void RunTask( Task_t const* a0 );
