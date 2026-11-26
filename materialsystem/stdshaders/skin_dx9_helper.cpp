@@ -226,8 +226,8 @@ void DrawSkin_DX9_Internal( CBaseVSShader *pShader, IMaterialVar** params, IShad
 	bool bHasFlashlight, VertexLitGeneric_DX9_Vars_t &info, VertexCompressionType_t vertexCompression,
 							CBasePerMaterialContextData **pContextDataPtr )
 {
-	bool bHasBaseTexture = (info.m_nBaseTexture != -1) && params[info.m_nBaseTexture]->IsTexture();
-	bool bHasBump = (info.m_nBumpmap != -1) && params[info.m_nBumpmap]->IsTexture();
+	bool bHasBaseTexture = IsTextureSet( info.m_nBaseTexture, params );
+	bool bHasBump = IsTextureSet( info.m_nBumpmap, params );
 
 	bool bHasBaseTextureWrinkle = bHasBaseTexture && 
 		(info.m_nWrinkle != -1) && params[info.m_nWrinkle]->IsTexture() &&
