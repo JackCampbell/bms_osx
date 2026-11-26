@@ -549,15 +549,18 @@ class Builder2(B.Builder):
         if lzma_idx is not None and tier1_idx is not None and lzma_idx > tier1_idx:
             libs.insert(tier1_idx, libs.pop(lzma_idx))
 
-        # These retail links place ConnectInterfaces and its companion
-        # functions before the tier1 code. Launcher puts appframework there too.
+        # Match the archive order used by the retail links. Most of these
+        # modules put ConnectInterfaces before the tier1 code.
         output = m["output"].lower()
-        if output in {"launcher", "scenefilecache", "serverbrowser", "shaderapiempty",
-                      "soundemittersystem", "vgui2"}:
+        if output in {"datacache", "launcher", "scenefilecache", "serverbrowser",
+                      "shaderapiempty", "soundemittersystem", "stdshader_dbg", "vgui2", "vstdlib"}:
             archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
             tier1 = archives.get("tier1.lib")
             if tier1 is not None:
-                early = ("appframework.lib", "interfaces.lib") if output == "launcher" else ("interfaces.lib",)
+                early = {
+                    "launcher": ("appframework.lib", "interfaces.lib"),
+                    "stdshader_dbg": ("mathlib.lib", "shaderlib.lib"),
+                }.get(output, ("interfaces.lib",))
                 for name in early:
                     if (archive := archives.get(name)) is not None:
                         libs.remove(archive)
@@ -630,7 +633,12 @@ class Builder2(B.Builder):
         for s in EXTRA_SYS_LIBS.get(mod_stem.lower(), []):
             if s.lower() not in {x.lower() for x in sys_libs}:
                 sys_libs.append(s)
-        args += objs + res + libs + sys_libs
+        late_libs = []
+        if output == "stdshader_dbg" and (interfaces := archives.get("interfaces.lib")):
+            # Retail places the interfaces code after the static CRT.
+            libs.remove(interfaces)
+            late_libs = ["libcmt.lib", interfaces]
+        args += objs + res + libs + sys_libs + late_libs
         rc, dt = B.run_in(proj, "link", args, log)
         B.wineserver_kill()
         if use_tmp_pdb:
