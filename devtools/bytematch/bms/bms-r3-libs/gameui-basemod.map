@@ -1,0 +1,5 @@
+# Black Mesa build 26713286, Linux GameUI.so
+# Addresses from the BaseModUI lane audit, sizes from retail .eh_frame FDEs.
+0x00208a50	_ZN12SaveGameItem20FormatFileTimeStringElPwi	894	0.99	basemod-fde	save-game timestamp formatter
+0x0020c8a0	_ZN16ChapterSelection9OnCommandEPKc	235	0.99	basemod-fde	chapter selection command handler
+0x0020e1d0	_ZN16ChapterSelection12LoadChaptersEv	1023	0.99	basemod-fde	chapter selection loader
