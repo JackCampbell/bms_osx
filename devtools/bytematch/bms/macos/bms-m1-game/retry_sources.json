@@ -1,0 +1,26 @@
+{
+  "client": [
+    "public/bone_setup.cpp",
+    "game/client/c_baseanimating.cpp",
+    "game/client/c_rope.cpp",
+    "game/client/clientleafsystem.cpp",
+    "game/client/hud_closecaption.cpp",
+    "public/vallocator.cpp"
+  ],
+  "server": [
+    "public/bone_setup.cpp",
+    "game/server/ai_behavior_lead.cpp",
+    "game/server/ai_behavior_standoff.cpp",
+    "game/server/ai_hint.cpp",
+    "game/server/ai_memory.cpp",
+    "game/server/ai_navigator.cpp",
+    "game/server/ai_senses.cpp",
+    "game/server/baseanimating.cpp",
+    "game/server/bms/ai_basemarine.cpp",
+    "game/server/bms/npc_alien_controller.cpp",
+    "game/server/bms/npc_alien_slave.cpp",
+    "game/server/triggers.cpp",
+    "game/shared/querycache.cpp",
+    "game/server/ai_tacticalservices.cpp"
+  ]
+}
