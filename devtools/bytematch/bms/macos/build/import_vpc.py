@@ -18,6 +18,9 @@ SYSTEM_LIBS = {
     'libz.a': 'ZLIB', '-lSDL2': 'SDL', '-lsteam_api': 'STEAM',
     '-lfreetype': 'FREETYPE', '-lopenvr_api': 'OPENVR',
 }
+# The client objects reference no protobuf symbols. OpenVR has no arm64 build;
+# sourcevr/openvr_darwin.cpp loads it at run time instead.
+DARWIN_UNUSED = {'PROTOBUF', 'OPENVR'}
 DROP_LIBS = {'-lrt', '-lopenal', '-lfontconfig', '-ltcmalloc_minimal', 'libtelemetryx86.link.a'}
 LINUX_DEFINES = {'LINUX', '_LINUX', '_DLL_EXT', '_EXTERNAL_DLL_EXT', 'PROJECTDIR', 'EXENAME'}
 FRAMEWORKS = {
@@ -31,15 +34,15 @@ FRAMEWORKS = {
     'libvstdlib': ['CoreServices'],
     'vgui2': ['AppKit', 'CoreText'],
     'vguimatsurface': ['AppKit', 'CoreText'],
-    'BlackMesaUI': ['OpenGL'],
+    'BlackMesaUI': ['OpenGL', 'AppKit'],
     'video_services': ['CoreGraphics', 'Carbon'],
 }
 DARWIN_SOURCES = {
+    'sourcevr': ['openvr_darwin.cpp'],
     'appframework': ['glmrendererinfo_osx.mm', 'displaysync_osx.cpp', 'cocoamgr.mm'],
     'engine': ['audio/private/snd_dev_openal.cpp', 'audio/private/snd_dev_mac_audioqueue.cpp',
                'audio/private/voice_record_mac_audioqueue.cpp'],
     'libtogl': ['linuxwin/glmgrcocoa.mm'],
-    'vgui_surfacelib': ['osxfont.cpp'],
 }
 
 
@@ -89,11 +92,15 @@ def graph(source):
                 continue
             if dep in internal_libs:
                 links.append(internal_libs[dep])
+            elif SYSTEM_LIBS.get(dep) in DARWIN_UNUSED:
+                continue
             elif dep in SYSTEM_LIBS:
                 packages.append(SYSTEM_LIBS[dep])
             else:
                 raise ValueError(f'{makefile}: unmapped link input {item}')
         if name == 'BlackMesaUI':
+            # The Cocoa replacement for the GLX context bridge.
+            project['sources'] = [*project['sources'], 'cocoa_gl_context.mm']
             packages += ['QT5']
             defines += ['NDEBUG', '_REENTRANT', 'QT_NO_DEBUG',
                         *('QT_' + lib + '_LIB' for lib in ('QUICK', 'SVG', 'QML', 'NETWORK', 'GUI', 'CORE'))]
@@ -105,7 +112,7 @@ def graph(source):
         if name == 'shaderapidx9':
             packages += ['SDL']
         if role in ('vgui_surfacelib', 'vgui2', 'vguimatsurface'):
-            packages += ['FREETYPE']
+            packages += ['FREETYPE', 'FONTCONFIG']
         if role in ('engine', 'filesystem_stdio', 'video_services'):
             packages += ['ICONV']
         if name == 'launcher':
@@ -127,7 +134,8 @@ def graph(source):
             result[name]['darwin_additions'] = DARWIN_SOURCES[role]
     result['video_quicktime'] = dict(
         dir='video', target='game/bin/video_quicktime', kind='shlib', dedicated=False,
-        defines=['NDEBUG', 'DLLNAME=video_quicktime'], includes=['.', '../public', '../common'],
+        defines=['NDEBUG', 'DLLNAME=video_quicktime'],
+        includes=['.', '../public', '../public/tier0', '../public/tier1', '../common'],
         links=['tier1', 'tier2', 'interfaces', 'libtier0', 'libvstdlib'], packages=[],
         frameworks=['AVFoundation', 'CoreMedia', 'CoreVideo', 'AudioToolbox', 'Foundation'],
         flags=['-fvisibility=hidden'],

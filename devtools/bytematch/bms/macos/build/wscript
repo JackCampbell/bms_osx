@@ -95,6 +95,15 @@ def build(bld):
     bld.load('qt5')
     TaskGen.task_gen.mappings.update(extensions)
     projects = json.loads(bld.path.find_resource('projects.json').read())
+    # common/crypto.cpp includes the vendored 5.6.1 headers. Newer packaged
+    # releases changed class layouts, so build that release for both targets.
+    cryptopp = bld.srcnode.find_dir('external/crypto++-5.61')
+    bld(name='darwin_cryptopp', features=['cxx', 'cxxstlib'],
+        source=cryptopp.ant_glob('*.cpp', excl=[
+            'test.cpp', 'bench.cpp', 'bench2.cpp', 'validat*.cpp', 'datatest.cpp',
+            'regtest.cpp', 'fipsalgt.cpp', 'dlltest.cpp', 'cryptlib_bds.cpp']),
+        target=bld.bldnode.make_node('lib/libcryptopp.a'),
+        defines=['NDEBUG'], cxxflags=['-w'], install_path=None)
     steam = bld.bldnode.make_node('game/bin/libsteam_api.dylib')
     bld(name='darwin_steam', rule=copy_steam, source=bld.root.find_node(bld.env.BMS_STEAM),
         target=steam)
@@ -104,7 +113,10 @@ def build(bld):
             Logs.warn(f"{name}: pending source {spec['dir']}/{spec['pending_source']}")
             continue
         qt = name == 'BlackMesaUI'
-        defines = list(spec['defines'])
+        # makefile_base_posix.mak appends -Usprintf -Ustrncpy -UPROTECTED_THINGS_ENABLE
+        # after every project's defines.
+        defines = [d for d in spec['defines'] if d.split('=')[0] not in
+                   ('sprintf', 'strncpy', 'PROTECTED_THINGS_ENABLE')]
         defines += ['_DLL_EXT=' + ('_srv.dylib' if spec['dedicated'] else '.dylib')]
         kind = spec['kind']
         target = spec['target']
@@ -123,9 +135,11 @@ def build(bld):
         needs_sdl_headers = 'USE_SDL' in defines or name == 'libtier0_srv'
         if needs_sdl_headers and 'SDL' not in packages and kind != 'program':
             includes.extend(bld.root.find_dir(path) for path in bld.env.INCLUDES_SDL)
-        if 'CURL' in packages:
-            # The legacy common/curl headers shadow Homebrew's native headers.
-            includes[0:0] = [bld.root.find_dir(path) for path in bld.env.INCLUDES_CURL]
+        # The legacy common/curl and common/freetype headers shadow Homebrew's
+        # native headers.
+        for package in ('CURL', 'FREETYPE'):
+            if package in packages:
+                includes[0:0] = [bld.root.find_dir(path) for path in bld.env['INCLUDES_' + package]]
         sources = [] if qt else [project.find_resource(path) for path in spec['sources']]
         if qt:
             options.update(qt_sources=spec['sources'], qt_project=project)
@@ -151,7 +165,10 @@ def build(bld):
             target = 'lib/lib' + Path(target).name + '.a'
         output = bld.bldnode.make_node(target)
         output.parent.mkdir()
+        link_projects = list(spec['links'])
+        if 'CRYPTOPP' in packages and kind != 'stlib':
+            link_projects.append('darwin_cryptopp')
         bld(name=name, features=features, target=output,
             source=sources, defines=defines, includes=includes, framework=spec['frameworks'],
-            uselib=packages, link_projects=spec['links'], cflags=flags,
+            uselib=packages, link_projects=link_projects, cflags=flags,
             cxxflags=flags + spec.get('cxxflags', []), install_path=None, **options)

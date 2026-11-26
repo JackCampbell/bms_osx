@@ -7,7 +7,7 @@ WORK_ROOT = Path('/Volumes/Expansion/mac-ports/blackmesa-work')
 STEAMWORKS_DYLIB = (WORK_ROOT / 'engine/steamworks-sys/0.9.0/steamworks-sys-0.9.0'
                    / 'lib/steam/redistributable_bin/osx/libsteam_api.dylib')
 UI_RESOURCES = '/Volumes/Expansion/mac-ports/blackmesa-work/int12/inputs/resources'
-FORMULAE = ('sdl2', 'freetype', 'curl', 'libogg', 'libvorbis', 'sdl2_mixer', 'qt@5')
+FORMULAE = ('sdl2', 'freetype', 'fontconfig', 'curl', 'libogg', 'libvorbis', 'sdl2_mixer', 'qt@5')
 QT_FRAMEWORKS = ('QtQuick', 'QtSvg', 'QtQml', 'QtNetwork', 'QtGui', 'QtCore')
 
 
@@ -17,7 +17,7 @@ def options(opt):
     opt.add_option('--bms-brew-opt', help='Homebrew opt directory for the target architecture')
     opt.add_option('--bms-steam-api', default=str(STEAMWORKS_DYLIB),
                    help='native Steamworks or Steam bridge dylib')
-    opt.add_option('--bms-vendor-lib-dir', help='directory of native Crypto++, protobuf 2.6, and OpenVR libraries')
+    opt.add_option('--bms-vendor-lib-dir', help='directory of native protobuf 2.6 and OpenVR libraries')
     opt.add_option('--bms-ui-resources', default=UI_RESOURCES, help='directory containing BlackMesaUI.qrc')
 
 
@@ -37,7 +37,12 @@ def configure(conf):
     conf.env.DEST_CPU = {'arm64': 'aarch64', 'x86_64': 'x86_64'}[arch]
     sdk = conf.cmd_and_log(['xcrun', '--sdk', 'macosx', '--show-sdk-path']).strip()
     flags = ['-arch', arch, '-isysroot', sdk, f'-mmacosx-version-min={deployment}']
-    conf.env.CFLAGS = flags + ['-O2', '-fPIC', '-fno-omit-frame-pointer']
+    # Aliasing, floating-point and null-check behaviour as in the Linux release
+    # build. Fused multiply-add stays off (IVP relies on a*b - a*b being zero).
+    conf.env.CFLAGS = flags + ['-O2', '-fPIC', '-fno-omit-frame-pointer', '-g',
+                               '-fno-strict-aliasing', '-ffast-math', '-fno-finite-math-only',
+                               '-ffp-contract=off', '-fsigned-char',
+                               '-fno-delete-null-pointer-checks', '-Werror=return-type']
     conf.env.CXXFLAGS = conf.env.CFLAGS + ['-std=gnu++11']
     conf.env.LINKFLAGS = flags + ['-Wl,-headerpad_max_install_names']
     conf.env.cxxshlib_PATTERN = '%s.dylib'
@@ -64,6 +69,7 @@ def configure(conf):
     packages = {
         'SDL': ('sdl2', 'SDL2', 'SDL2'),
         'FREETYPE': ('freetype', 'freetype', 'freetype2'),
+        'FONTCONFIG': ('fontconfig', 'fontconfig', ''),
         'CURL': ('curl', 'curl', ''),
         'OGG': ('libogg', 'ogg', ''),
         'VORBIS': ('libvorbis', 'vorbis', ''),
@@ -107,7 +113,8 @@ def configure(conf):
         conf.env[f'LIB_{key}'] = libs
 
     vendor = conf.options.bms_vendor_lib_dir
-    for key, library in (('CRYPTOPP', 'cryptopp'), ('PROTOBUF', 'protobuf'), ('OPENVR', 'openvr_api')):
+    # Crypto++ is built from external/crypto++-5.61 by the project graph.
+    for key, library in (('PROTOBUF', 'protobuf'), ('OPENVR', 'openvr_api')):
         conf.env[f'LIB_{key}'] = [library]
         if vendor:
             conf.env[f'LIBPATH_{key}'] = [str(Path(vendor).resolve())]
