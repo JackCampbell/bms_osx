@@ -607,13 +607,13 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 	bool bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !bIsAlphaTested; //dest alpha is free for special use
 
-	int nMossEnable = GetIntParam( info.m_nMossEnable, params );
-	bool bHasMoss = !bHasBaseTextureWrinkle && !bHasBumpWrinkle && !bHasWebShader && !bPom && !bHasSelfIllum && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
+	int nMossMode = GetIntParam( info.m_nMossEnable, params );
+	bool bHasMoss = !bHasBaseTextureWrinkle && !bHasBumpWrinkle && !bHasWebShader && !bPom && !bHasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 	bool bSeamless = bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 #ifdef _MSC_VER
 	if ( bSeamless )
 	{
-		nMossEnable = 2;
+		nMossMode = 2;
 	}
 #endif
 
@@ -782,7 +782,7 @@ void DrawGBSkin_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 #else
 		DECLARE_STATIC_PIXEL_SHADER( gbskin_ps30 );
 		SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
-		SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
+		SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
 #endif
 		SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
 		SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );

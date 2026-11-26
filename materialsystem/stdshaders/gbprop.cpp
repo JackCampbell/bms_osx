@@ -627,15 +627,15 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 	bool bPom = r_pom_enabled.GetBool() && !bHasSelfIllum && !bHasAlpha2Map && bHasBump && IsTextureSet( info.m_nHeightMap, params );
 
-	int nMossEnable = GetIntParam( info.m_nMossEnable, params );
-	bool bHasMoss = !bPom && !bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
+	int nMossMode = GetIntParam( info.m_nMossEnable, params );
+	bool bHasMoss = !bPom && !bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 
 	int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
 	bool bHasSpecMap = !bHasAlpha2Map && bVertexLitGeneric && !bHasSelfIllum && nSpecMode && IsTextureSet( info.m_nSpecMapTexture, params );
 
 	bool bSeamless = bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 	if ( bSeamless )
-		nMossEnable = 2;
+		nMossMode = 2;
 
 	bool bHasDiffuseWarp = !bHasAlpha2Map && !bHasFlashlight && IsTextureSet( info.m_nDiffuseWarpTexture, params );
 #else
@@ -645,8 +645,8 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 
 	bool bPom = r_pom_enabled.GetBool() && !bHasSelfIllum && !bHasAlpha2Map && bHasBump && IsTextureSet( info.m_nHeightMap, params );
 
-	int nMossEnable = GetIntParam( info.m_nMossEnable, params );
-	bool bHasMoss = !bPom && !bHasAlpha2Map && !bHasSelfIllum && bVertexLitGeneric && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
+	int nMossMode = GetIntParam( info.m_nMossEnable, params );
+	bool bHasMoss = !bPom && !bHasAlpha2Map && !bHasSelfIllum && bVertexLitGeneric && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 
 	int nSpecMode = GetIntParam( info.m_nSpecMapMode, params );
 	bool bHasSpecMap = false;
@@ -910,7 +910,7 @@ void DrawGBProp_DX9( CBaseVSShader *pShader, IMaterialVar** params, IShaderDynam
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30_togl );
 #else
 			DECLARE_STATIC_PIXEL_SHADER( gbprop_ps30 );
-			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
+			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
 			SET_STATIC_PIXEL_SHADER_COMBO( NEW_SPECMAP, bHasSpecMap ? nSpecMode : 0 );
 #endif
 			SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );

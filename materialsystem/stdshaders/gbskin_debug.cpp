@@ -579,13 +579,13 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 
 		pContextData->m_bFullyOpaque = (nBlendType != BT_BLENDADD) && (nBlendType != BT_BLEND) && !bIsAlphaTested; //dest alpha is free for special use
 
-		int nMossEnable = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
-		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossEnable && IsTextureSet( info.m_nMossTexture, params );
+		int nMossMode = !pContextData->m_bForceMinimal ? GetIntParam( info.m_nMossEnable, params ) : 0;
+		bool bHasMoss = !bPom && !pContextData->m_bHasWebShader && !bHasSelfIllum && nMossMode && IsTextureSet( info.m_nMossTexture, params );
 		bool bSeamless = !pContextData->m_bForceMinimal && bHasMoss && ( info.m_nSeamlessScale != -1 ) && ( params[info.m_nSeamlessScale]->GetFloatValue() > 0.0f );
 #ifdef _MSC_VER
 		if ( bSeamless )
 		{
-			nMossEnable = 2;
+			nMossMode = 2;
 		}
 #endif
 		bool bHasEnvmap = !pContextData->m_bForceMinimal && params[info.m_nEnvmap]->IsTexture();
@@ -755,7 +755,7 @@ void DrawGBSkin_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params, IShade
 #else
 			DECLARE_STATIC_PIXEL_SHADER( gbskin_debug_ps30 );
 			SET_STATIC_PIXEL_SHADER_COMBO( RIMLIGHT, bHasRimLight );
-			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossEnable : 0 );
+			SET_STATIC_PIXEL_SHADER_COMBO( MOSS, bHasMoss ? nMossMode : 0 );
 #endif
 			SET_STATIC_PIXEL_SHADER_COMBO( POM, bPom );
 			SET_STATIC_PIXEL_SHADER_COMBO( SELFILLUM, bHasSelfIllum );
