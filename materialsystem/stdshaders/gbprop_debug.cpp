@@ -394,7 +394,7 @@ void DrawGBProp_GBuffer_DX9_Debug( CBaseVSShader *pShader, IMaterialVar** params
 		}
 
 		DECLARE_DYNAMIC_VERTEX_SHADER( gbprop_gbuffer_vs30 );
-		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, nSkinning );
+		SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING, numBones > 0 );
 #else
 		{
 			float vParams[4] = { 0.0f };

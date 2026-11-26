@@ -1646,7 +1646,11 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP,  lightState.m_bStaticLightTexel  ? 1 : 0 );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( DOWATERFOG,  fogIndex );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( SKINNING,  numBones > 0 );
+#ifdef _MSC_VER
+				SET_DYNAMIC_VERTEX_SHADER_COMBO( LIGHTING_PREVIEW, !IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) && nFixedLightingMode );
+#else
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( LIGHTING_PREVIEW, IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) ? 0 : nFixedLightingMode );
+#endif
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( MORPHING, pShaderAPI->IsHWMorphingEnabled() );
 				SET_DYNAMIC_VERTEX_SHADER_COMBO( COMPRESSED_VERTS, (int)vertexCompression );
 				SET_DYNAMIC_VERTEX_SHADER_CMD( DynamicCmdsOut, vertexlit_and_unlit_generic_vs30 );
@@ -1655,7 +1659,11 @@ static void DrawVertexLitGeneric_DX9_Internal( CBaseVSShader *pShader, IMaterial
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( FLASHLIGHTSHADOWS, bFlashlightShadows );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( STATIC_LIGHT_LIGHTMAP,  lightState.m_bStaticLightTexel  ? 1 : 0 );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( DEBUG_LUXELS, bHasMatLuxel ? 1 : 0 );
+#ifdef _MSC_VER
+				SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTING_PREVIEW, !IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) && nFixedLightingMode );
+#else
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( LIGHTING_PREVIEW, IS_FLAG_SET( MATERIAL_VAR_VERTEXCOLOR ) ? 0 : nFixedLightingMode );
+#endif
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_MODE, nCSMMode );
 				SET_DYNAMIC_PIXEL_SHADER_COMBO( CSM_DEFERRED, nCSMDerred );
 				SET_DYNAMIC_PIXEL_SHADER_CMD( DynamicCmdsOut, vertexlit_and_unlit_generic_ps30 );
