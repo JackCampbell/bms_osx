@@ -516,6 +516,10 @@ void CLinuxFont::GetCharRGBA( wchar_t ch, int rgbaWide, int rgbaTall, unsigned c
 
 	int glyph_index = FT_Get_Char_Index( m_face, ch );
 	error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_RENDER | FT_LOAD_FLAGS );
+#ifdef OSX
+	if ( error )
+		error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_RENDER | FT_LOAD_NO_HINTING );
+#endif
 	if ( error )
 	{
 		Msg( "Error in FL_Load_Glyph: glyph_index:%d error:%x\n", glyph_index, error );
@@ -728,6 +732,10 @@ void CLinuxFont::GetKernedCharWidth( wchar_t ch, wchar_t chBefore, wchar_t chAft
 	 
 	/* load glyph image into the slot (erase previous one) */
 	int error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_DEFAULT | FT_LOAD_FLAGS );
+#ifdef OSX
+	if ( error )
+		error = FT_Load_Glyph( m_face, glyph_index, FT_LOAD_NO_HINTING );
+#endif
 	if ( error )
 	{
 		Error( "Error in FL_Load_Glyph: glyph_index:%d ch:%x error:%x\n", glyph_index, (int)ch, error );
