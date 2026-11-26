@@ -26,13 +26,24 @@ SHADER_FILES=${SHADER_FILES%,}
 
 b() { echo "\$ build9.py $*"; python3 -u devtools/bytematch/bms/win9/build9.py "$@" || echo "BUILD9-FAILED rc=$? : $*"; }
 
+FC_MODS="engine gameui vgui2 vguimatsurface serverbrowser launcher launcher_main unitlib shaderapiempty soundemittersystem stdshader_dbg scenefilecache replay dedicated"
+
 for S in $STREAMS; do
   export BMS_INT9_OUT=$W/int10-out/$S
   mkdir -p "$BMS_INT9_OUT/measure"
   log=$BMS_INT9_OUT/build.log
+  [ "${FULL:-0}" = 1 ] && log=$BMS_INT9_OUT/build_full.log
   start=$(date +%s)
   {
-  case $S in
+  # FULL=1 (FC FA FB): second pass after the vgui_controls header changes (Panel.h and friends): every
+  # source of the stream's modules and their libraries is recompiled.
+  case ${FULL:-0}$S in
+    1FC) # shellcheck disable=SC2086
+      b --clean $FC_MODS; MODS=$FC_MODS; MFLAG= ;;
+    1FA) b --clean server_bms; MODS=server_bms; MFLAG= ;;
+    1FB) b --clean client_bms; MODS=client_bms; MFLAG= ;;
+    1*) echo "FULL=1 is for FC FA FB only"; MODS=; MFLAG= ;;
+    *) case $S in
     FC)
       b --files tier1/KeyValues.cpp --link tier1
       b --no-compile --deps-existing engine
@@ -44,7 +55,7 @@ for S in $STREAMS; do
       done
       b --files replay/sv_fileservercleanup.cpp,common/imageutils.cpp --link --deps-existing replay
       b --no-compile --deps-existing dedicated
-      MODS="engine gameui vgui2 vguimatsurface serverbrowser launcher launcher_main unitlib shaderapiempty soundemittersystem stdshader_dbg scenefilecache replay dedicated"
+      MODS=$FC_MODS
       MFLAG= ;;
     FD)
       b --r1 --files tier1/KeyValues.cpp --link tier1
@@ -64,6 +75,7 @@ for S in $STREAMS; do
       b --files tier1/KeyValues.cpp --link tier1
       b --files "$CLIENT_FILES" --link --deps-existing client_bms
       MODS=client_bms; MFLAG= ;;
+    esac ;;
   esac
   echo "== measure $S: $MODS"
   # shellcheck disable=SC2086
