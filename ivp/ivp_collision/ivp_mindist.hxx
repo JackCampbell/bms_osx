@@ -50,7 +50,9 @@ enum IVP_SYNAPSE_POLYGON_STATUS {
 };
 
 
+#if !PLATFORM_64BITS
 #pragma pack(1)
+#endif
 /********************************************************************************
  *	Name:	       	IVP_Synapse
  *	Description:	Synapses are attachments to objects
@@ -90,7 +92,9 @@ public:
 	IVP_IF(1){      next = prev = this;    }
     }
 };
+#if !PLATFORM_64BITS
 #pragma pack()
+#endif
 #endif
 
 

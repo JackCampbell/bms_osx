@@ -93,7 +93,11 @@ private:
 
 	int		m_memSize;
 	char	*m_pMemory;
+#ifdef PLATFORM_64BITS
+	unsigned int m_hullOffset;
+#else
 	unsigned short m_hullOffset;
+#endif
 	byte	m_hullCount;
 	byte	m_pad;
 };
@@ -148,7 +152,7 @@ void CMeshInstance::Init( const virtualmeshlist_t &list )
 	m_memSize = memSize;
 	m_hullCount = 0;
 	m_pMemory = (char *)ivp_malloc_aligned( memSize, 16 );
-	Assert( (int(m_pMemory) & 15) == 0 );	// make sure it is aligned
+	Assert( (intp(m_pMemory) & 15) == 0 );	// make sure it is aligned
 	IVP_Compact_Poly_Point *pPoints = (IVP_Compact_Poly_Point *)&m_pMemory[ledgeSize];
 	triangleledge_t *pLedges = (triangleledge_t *) m_pMemory;
 	memset( m_pMemory, 0, memSize );
@@ -173,7 +177,9 @@ void CMeshInstance::Init( const virtualmeshlist_t &list )
 	{
 		virtualmeshhull_t *pHeader = (virtualmeshhull_t *)list.pHull;
 		m_hullCount = pHeader->hullCount;
+#ifndef PLATFORM_64BITS
 		Assert( (ledgeSize + pointSize) < 65536 );
+#endif
 		m_hullOffset = ledgeSize + pointSize;
 		byte *pMem = (byte *)m_pMemory + m_hullOffset;
 #if _DEBUG

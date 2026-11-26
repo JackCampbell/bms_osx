@@ -135,6 +135,12 @@ void IVP_SurfaceManager_Polygon::get_all_ledges_within_radius(const IVP_U_Point 
 	sps.traverse_cluster(root_node, visitor_position_object_space, radius, resulting_ledges );
     }else{
 	const IVP_Compact_Ledgetree_Node *root_node = root_ledge->get_ledgetree_node();
+#if PLATFORM_64BITS
+	// Virtual-mesh hulls store 0 in the 32-bit ledgetree offset; the node is NULL.
+	if ( !root_node ) {
+	    return;
+	}
+#endif
 	sps.traverse_cluster(root_node->left_son(), visitor_position_object_space, radius, resulting_ledges );
 	sps.traverse_cluster(root_node->right_son(), visitor_position_object_space, radius, resulting_ledges );
     }

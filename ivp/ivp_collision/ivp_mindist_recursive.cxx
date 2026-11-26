@@ -176,10 +176,20 @@ void IVP_Mindist_Recursive::exact_mindist_went_invalid(IVP_Mindist_Manager *mm){
 
 void IVP_Mindist_Recursive::delete_all_children(){
 	int l = mindists.len(); //@@CB
+#if PLATFORM_64BITS
+	// Each child dtor calls collision_is_going_to_be_deleted_event, which
+	// remove_allow_resorts this vector. A sibling can vanish in that
+	// callback, so a downward index walk then reads past n_elems.
+	while (mindists.len() > 0) {
+		IVP_Collision *ma = mindists.element_at(mindists.len() - 1);
+		P_DELETE(ma);
+	}
+#else
     for (int i = mindists.len()-1; i>=0;i--){
 	IVP_Collision *ma = mindists.element_at(i);
 	P_DELETE(ma);
     }
+#endif
 	this->change_spawned_mindist_count(-l); //@@CB
 //	ivp_message("0x%x has %d total spawned mindists\n", this, this->get_spawned_mindist_count());//@@CB
     mindists.clear();
