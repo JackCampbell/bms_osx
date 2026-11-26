@@ -1006,7 +1006,15 @@ void CNPC_Xontroller::UpdateEnemyGunDirectionAvoidance( void )
 	}
 #else
 	Vector vecToMe = EyePosition() - pEnemy->EyePosition();
+#if defined( __GNUC__ ) && defined( __i386__ ) && !defined( DEBUG )
+	// Retail GCC normalizes the Y, Z, X components in that order.
+	Vector vecYZX( vecToMe.y, vecToMe.z, vecToMe.x );
+	vecYZX.NormalizeInPlace();
+	vecToMe.Init( vecYZX.z, vecYZX.x, vecYZX.y );
+#else
 	vecToMe.NormalizeInPlace();
+#endif
+#line 1010
 
 	Vector vecForward, vecRight, vecUp;
 	AngleVectors( pEnemy->EyeAngles(), &vecForward, &vecRight, &vecUp );
