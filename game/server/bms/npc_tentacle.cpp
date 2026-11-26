@@ -27,7 +27,59 @@ int AE_TENTACLE_TAP;
 #define TENTACLE_MODEL		"models/xenians/tentacle.mdl"
 #define TENTACLE_SING_SOUND	"npc_sounds_tentacle.Sing"
 
-LINK_ENTITY_TO_CLASS( npc_tentacle, CNPC_Tentacle );
+#line 434
+AI_BEGIN_CUSTOM_NPC( npc_tentacle, CNPC_Tentacle )
+
+	DECLARE_ANIMEVENT( AE_TENTACLE_STRIKE )
+	DECLARE_ANIMEVENT( AE_TENTACLE_TAP )
+
+	DECLARE_TASK( TASK_TENTACLE_ATTACK_SAVEPOSITION )
+	DECLARE_TASK( TASK_TENTACLE_RANDOM_SAVEPOSITION )
+	DECLARE_TASK( TASK_TENTACLE_IDLE )
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_TENTACLE_REACT_TO_SOUND,
+
+		"	Tasks"
+		"		TASK_STORE_BESTSOUND_IN_SAVEPOSITION	0"
+		"		TASK_WAIT_RANDOM						0.25"
+		"		TASK_TENTACLE_ATTACK_SAVEPOSITION		0"
+		"		TASK_WAIT_RANDOM						0.25"
+		"		TASK_TENTACLE_ATTACK_SAVEPOSITION		0"
+		"	Interrupts"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_TENTACLE_ATTACK_RANDOM,
+
+		"	Tasks"
+		"		TASK_WAIT_RANDOM                      0.25"
+		"		TASK_TENTACLE_ATTACK_SAVEPOSITION     0"
+		"	Interrupts"
+		"		COND_HEAR_DANGER"
+		"		COND_HEAR_COMBAT"
+		"		COND_HEAR_PLAYER"
+		"		COND_HEAR_WORLD"
+	)
+
+	DEFINE_SCHEDULE
+	(
+		SCHED_TENTACLE_IDLE,
+
+		"	Tasks"
+		"		TASK_TENTACLE_IDLE			0"
+		"	Interrupts"
+		"		COND_HEAR_DANGER"
+		"		COND_HEAR_COMBAT"
+		"		COND_HEAR_PLAYER"
+		"		COND_HEAR_WORLD"
+	)
+
+AI_END_CUSTOM_NPC()
+
+#line 31
 
 BEGIN_DATADESC( CNPC_Tentacle )
 	DEFINE_EMBEDDED( m_BoneFollowerManager ),
@@ -39,6 +91,10 @@ BEGIN_DATADESC( CNPC_Tentacle )
 	DEFINE_FIELD( m_iLevel, FIELD_INTEGER ),
 	DEFINE_FIELD( m_flNextGrenadeInteruptCheck, FIELD_FLOAT ),
 END_DATADESC()
+
+#line 30
+LINK_ENTITY_TO_CLASS( npc_tentacle, CNPC_Tentacle );
+#line 42
 
 Class_T CNPC_Tentacle::Classify( void )
 {
@@ -431,53 +487,4 @@ bool CNPC_Tentacle::ShouldAttractAutoAim( CBaseEntity *pAimingEnt )
 //-----------------------------------------------------------------------------
 // Schedules
 //-----------------------------------------------------------------------------
-AI_BEGIN_CUSTOM_NPC( npc_tentacle, CNPC_Tentacle )
-
-	DECLARE_ANIMEVENT( AE_TENTACLE_STRIKE )
-	DECLARE_ANIMEVENT( AE_TENTACLE_TAP )
-
-	DECLARE_TASK( TASK_TENTACLE_ATTACK_SAVEPOSITION )
-	DECLARE_TASK( TASK_TENTACLE_RANDOM_SAVEPOSITION )
-	DECLARE_TASK( TASK_TENTACLE_IDLE )
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_TENTACLE_REACT_TO_SOUND,
-
-		"	Tasks"
-		"		TASK_STORE_BESTSOUND_IN_SAVEPOSITION	0"
-		"		TASK_WAIT_RANDOM						0.25"
-		"		TASK_TENTACLE_ATTACK_SAVEPOSITION		0"
-		"		TASK_WAIT_RANDOM						0.25"
-		"		TASK_TENTACLE_ATTACK_SAVEPOSITION		0"
-		"	Interrupts"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_TENTACLE_ATTACK_RANDOM,
-
-		"	Tasks"
-		"		TASK_WAIT_RANDOM                      0.25"
-		"		TASK_TENTACLE_ATTACK_SAVEPOSITION     0"
-		"	Interrupts"
-		"		COND_HEAR_DANGER"
-		"		COND_HEAR_COMBAT"
-		"		COND_HEAR_PLAYER"
-		"		COND_HEAR_WORLD"
-	)
-
-	DEFINE_SCHEDULE
-	(
-		SCHED_TENTACLE_IDLE,
-
-		"	Tasks"
-		"		TASK_TENTACLE_IDLE			0"
-		"	Interrupts"
-		"		COND_HEAR_DANGER"
-		"		COND_HEAR_COMBAT"
-		"		COND_HEAR_PLAYER"
-		"		COND_HEAR_WORLD"
-	)
-
-AI_END_CUSTOM_NPC()
+#line 484

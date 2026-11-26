@@ -92,12 +92,16 @@ private:
 	int				m_iPuffState;
 };
 
-LINK_ENTITY_TO_CLASS( npc_puffballfungus, CNPCPuffballFungus );
+#line 96
 
 BEGIN_DATADESC( CNPCPuffballFungus )
 	DEFINE_KEYFIELD( m_fOuterRadius, FIELD_FLOAT, "RangeOuter" ),
 	DEFINE_KEYFIELD( m_fInnerRadius, FIELD_FLOAT, "RangeInner" ),
 END_DATADESC()
+
+#line 95
+LINK_ENTITY_TO_CLASS( npc_puffballfungus, CNPCPuffballFungus );
+#line 101
 
 //-----------------------------------------------------------------------------
 void CNPCPuffballFungus::Precache( void )
