@@ -254,7 +254,7 @@ private:
 	void PaintBackgroundBlur();
 
 	int							m_nTextureID;
-	unsigned int				m_hShareableTexture;
+	uintp						m_hShareableTexture;
 	int							m_nTextureWide;
 	int							m_nTextureTall;
 	bool						m_bKeyCapture;

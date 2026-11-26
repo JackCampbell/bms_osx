@@ -9,6 +9,7 @@
 #ifndef TEXTUREDICTIONARY_H
 #define TEXTUREDICTIONARY_H
 
+#include "tier0/platform.h"
 class IMaterial;
 class ITexture;
 
@@ -32,7 +33,7 @@ public:
 #ifdef _MSC_VER
 	virtual void *GetShareableHandle( int id ) = 0;
 #else
-	virtual unsigned int GetShareableHandle( int id ) = 0;
+	virtual uintp GetShareableHandle( int id ) = 0;
 #endif
 	virtual unsigned int CompareExchangeShareableTextureLock( int id, unsigned int nExpected, unsigned int nDesired ) = 0;
 	virtual unsigned int LoadShareableTextureLock( int id ) = 0;

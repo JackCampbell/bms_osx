@@ -490,6 +490,14 @@ HRESULT IDirect3DDevice9::CreateTexture(UINT Width,UINT Height,UINT Levels,DWORD
 		dxtex->m_tex->m_sharedHandle.m_texName = dxtex->m_tex->m_texName;
 		*pSharedHandle = &dxtex->m_tex->m_sharedHandle;
 	}
+#elif defined( OSX )
+	if ( pSharedHandle )
+	{
+		// BlackMesaUI shares objects with the current CGL context; it needs the texture name.
+		dxtex->m_tex->m_sharedHandle.m_pContext = g_pLauncherMgr->GetMainContext();
+		dxtex->m_tex->m_sharedHandle.m_texName = dxtex->m_tex->m_texName;
+		*pSharedHandle = &dxtex->m_tex->m_sharedHandle;
+	}
 #endif
 	
 	GLMPRINTF(("-A- IDirect3DDevice9::CreateTexture created '%s' @ %08x (GLM %08x) %s",tex->m_layout->m_layoutSummary, dxtex, tex, pDebugLabel ? pDebugLabel : "" ));

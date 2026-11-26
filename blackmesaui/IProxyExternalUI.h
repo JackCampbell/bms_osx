@@ -7,6 +7,13 @@ struct ProxyUIServerEntry;
 
 // Interface client.so loads from BlackMesaUI.so (CreateInterface); slot order from
 // BlackMesaUIInstance's secondary vtable.
+// A pointer to the engine's shared texture description (a uintp on the engine side).
+#ifdef __LP64__
+typedef unsigned long long ShareableTextureHandle_t;
+#else
+typedef unsigned int ShareableTextureHandle_t;
+#endif
+
 class IProxyExternalUI
 {
 public:
@@ -26,7 +33,7 @@ public:
 	virtual void onKeyCodePressed( int code ) = 0;
 	virtual void onKeyCodeReleased( int code ) = 0;
 	virtual void onKeyTyped( wchar_t unichar ) = 0;
-	virtual void setShareableTextureHandle( unsigned int handle, int width, int height ) = 0;
+	virtual void setShareableTextureHandle( ShareableTextureHandle_t handle, int width, int height ) = 0;
 	virtual void onLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog ) = 0;
 	virtual void onLevelLoadingFinished( bool bError, const char *failureReason, const char *extendedReason ) = 0;
 	virtual void onDisconnectedFromServer() = 0;

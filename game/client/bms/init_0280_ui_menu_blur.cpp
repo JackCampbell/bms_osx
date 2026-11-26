@@ -212,7 +212,7 @@ void ProxyUIRootPanel::UpdateTexture()
 
 	m_nTextureWide = nWide;
 	m_nTextureTall = nTall;
-	m_hShareableTexture = (unsigned int)(uintp)pSurface->GetTextureShareableHandle( m_nTextureID );
+	m_hShareableTexture = (uintp)pSurface->GetTextureShareableHandle( m_nTextureID );
 	m_pExternalUI->setShareableTextureHandle( m_hShareableTexture, nWide, nTall );
 	SetSize( nWide, nTall );
 }
@@ -314,7 +314,7 @@ void ProxyUIRootPanel::Paint()
 	PaintBackgroundBlur();
 	UpdateTexture();
 
-	unsigned int hShareableTexture = (unsigned int)(uintp)pSurface->GetTextureShareableHandle( m_nTextureID );
+	uintp hShareableTexture = (uintp)pSurface->GetTextureShareableHandle( m_nTextureID );
 	bool bChanged = m_hShareableTexture != hShareableTexture;
 	if ( bChanged )
 	{

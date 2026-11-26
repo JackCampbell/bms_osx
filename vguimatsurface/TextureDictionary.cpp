@@ -94,7 +94,7 @@ public:
 #ifdef _MSC_VER
 	void *GetShareableHandle();
 #else
-	unsigned int GetShareableHandle();
+	uintp GetShareableHandle();
 #endif
 	uint32 CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired );
 	uint32 LoadShareableTextureLock();
@@ -136,7 +136,7 @@ public:
 #ifdef _MSC_VER
 	void *GetShareableHandle( int id );
 #else
-	unsigned int GetShareableHandle( int id );
+	uintp GetShareableHandle( int id );
 #endif
 	uint32 CompareExchangeShareableTextureLock( int id, uint32 nExpected, uint32 nDesired );
 	uint32 LoadShareableTextureLock( int id );
@@ -401,16 +401,12 @@ void CMatSystemTexture::SetShareable( bool bShareable )
 }
 
 #ifndef _MSC_VER
-unsigned int CMatSystemTexture::GetShareableHandle()
+uintp CMatSystemTexture::GetShareableHandle()
 {
 	ITexture *pTexture = GetTextureValue();
 	if ( !pTexture )
 		return 0;
-#ifdef OSX
-	return (unsigned int)(uintptr_t)pTexture->GetShareableHandle();
-#else
-	return (unsigned int)pTexture->GetShareableHandle();
-#endif
+	return (uintp)pTexture->GetShareableHandle();
 }
 
 uint32 CMatSystemTexture::CompareExchangeShareableTextureLock( uint32 nExpected, uint32 nDesired )
@@ -945,7 +941,7 @@ uint32 CTextureDictionary::LoadShareableTextureLock( int id )
 	return 0;
 }
 
-unsigned int CTextureDictionary::GetShareableHandle( int id )
+uintp CTextureDictionary::GetShareableHandle( int id )
 {
 	if ( m_Textures.Count() <= 1 )
 		return 0;

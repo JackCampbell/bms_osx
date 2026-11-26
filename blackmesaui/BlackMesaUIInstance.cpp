@@ -363,10 +363,26 @@ void BlackMesaUIInstance::updateWindowGeometry()
 	m_pQuickWindow->setGeometry( 0, 0, uiRoundUpPowerOfTwo( m_pRenderer->width() ), uiRoundUpPowerOfTwo( m_pRenderer->height() ) );
 }
 
-void BlackMesaUIInstance::setShareableTextureHandle( unsigned int handle, int width, int height )
+#ifdef __LP64__
+// Mirrors GLMTexSharedHandle_t (public/togl/linuxwin/cglmtex.h).
+struct SharedTextureLayout_t
+{
+	void *pContext;
+	void *pDisplay;
+	unsigned long window;
+	unsigned int nReserved;
+	GLuint texName;
+};
+#endif
+
+void BlackMesaUIInstance::setShareableTextureHandle( ShareableTextureHandle_t handle, int width, int height )
 {
 	QMutexLocker lock( m_pRenderer->mutex() );
+#ifdef __LP64__
+	m_pRenderer->setExternalTexture( handle ? reinterpret_cast<const SharedTextureLayout_t *>( handle )->texName : 0, width, height );
+#else
 	m_pRenderer->setExternalTexture( reinterpret_cast<const GLuint *>( handle )[4], width, height );
+#endif
 	if ( m_bInitialized )
 		updateWindowGeometry();
 }

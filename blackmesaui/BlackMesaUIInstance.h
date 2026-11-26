@@ -48,7 +48,7 @@ public:
 	virtual void onKeyCodePressed( int code );
 	virtual void onKeyCodeReleased( int code );
 	virtual void onKeyTyped( wchar_t unichar );
-	virtual void setShareableTextureHandle( unsigned int handle, int width, int height );
+	virtual void setShareableTextureHandle( ShareableTextureHandle_t handle, int width, int height );
 	virtual void onLevelLoadingStarted( const char *levelName, bool bLocalServer, bool bShowProgressDialog );
 	virtual void onLevelLoadingFinished( bool bError, const char *failureReason, const char *extendedReason );
 	virtual void onDisconnectedFromServer();
