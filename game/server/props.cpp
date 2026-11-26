@@ -6034,7 +6034,7 @@ void CC_Prop_Dynamic_Create( const CCommand &args )
 		VectorNormalize( yaxis );
 	}
 	CrossProduct( yaxis, tr.plane.normal, xaxis );
-	VectorNormalize( xaxis );
+	xaxis.NormalizeInPlace();
 
 	VMatrix entToWorld;
 	entToWorld.SetBasisVectors( xaxis, yaxis, tr.plane.normal );
