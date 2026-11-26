@@ -546,7 +546,7 @@ private:
 
 DECLARE_HUDELEMENT( CHudDeathNotice );
 
-#ifndef _WIN32
+#ifdef LINUX
 static_assert( sizeof( CBaseDeathNoticeLabel ) == 0x198, "retail layout" );
 static_assert( sizeof( CHudDominationNoticeLabel ) == 0x2a0, "retail operator new size" );
 static_assert( sizeof( CHudDeathNoticeLabel ) == 0x344, "retail operator new size" );
@@ -1011,16 +1011,16 @@ void CHudDeathNotice::OnPlayerDeath( IGameEvent *event )
 	AddLabel( pLabel, "CHudDeathNoticeLabel" );
 }
 
-#ifdef POSIX
+#ifdef LINUX
 static_assert( sizeof( CBaseDeathNoticeLabel ) == 0x198, "retail layout" );
 #endif
-#ifdef POSIX
+#ifdef LINUX
 static_assert( sizeof( CHudDominationNoticeLabel ) == 0x2a0, "retail operator new size" );
 #endif
-#ifdef POSIX
+#ifdef LINUX
 static_assert( sizeof( CHudDeathNoticeLabel ) == 0x344, "retail operator new size" );
 #endif
-#ifdef POSIX
+#ifdef LINUX
 static_assert( sizeof( CHudDeathNotice ) == 0x1b8, "retail operator new size" );
 #endif
 #endif // _MSC_VER

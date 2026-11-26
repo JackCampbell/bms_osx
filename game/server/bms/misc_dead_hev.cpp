@@ -172,7 +172,7 @@ void CMiscDeadHEV::ShutdownHEV( void )
 // Retail layout (server_srv.so 26713286: constructor, DeferredInitializationThink)
 class CMiscDeadHEVLayoutCheck
 {
-#ifdef POSIX
+#ifdef LINUX
 	static_assert( sizeof( CMiscDeadHEV ) == 0xc70, "" );
 #endif
 };

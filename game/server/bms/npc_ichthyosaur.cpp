@@ -73,7 +73,7 @@ public:
 	DEFINE_CUSTOM_AI;
 
 private:
-#ifdef POSIX
+#ifdef LINUX
 	char	m_pad_lead[3696 - sizeof( CAI_BaseSwimmer ) - 1];
 #endif
 	int	m_poseMove[2];	// 0xe70

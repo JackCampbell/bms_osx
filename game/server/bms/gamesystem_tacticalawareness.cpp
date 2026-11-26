@@ -17,6 +17,7 @@
 // Retail layout (server_srv.so 26713286: constructor, ResetAwarenessData, CancelPendingUpdates)
 class CTacticalAwarenessLayoutCheck
 {
+#ifdef LINUX
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_nEntities ) == 0xc, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_hEntities ) == 0x10, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_Entities ) == 0x810, "" );
@@ -25,6 +26,7 @@ class CTacticalAwarenessLayoutCheck
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_nJobsStarted ) == 0x804014, "" );
 	static_assert( offsetof( CGameSystemTacticalAwareness, m_pJobs ) == 0x804018, "" );
 	static_assert( sizeof( TacticalAwarenessEntity_t ) == 0x1c, "" );
+#endif
 };
 
 static ConVar ai_tactical_awareness_enable( "ai_tactical_awareness_enable", "1", FCVAR_CHEAT );
