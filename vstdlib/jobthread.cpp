@@ -311,20 +311,11 @@ public:
 		return CThreadPool::Start( startParams, "Glob" );
 	}
 #else
-	virtual bool Start( const ThreadPoolStartParams_t &startParamsIn )
+	virtual bool Start( const ThreadPoolStartParams_t &startParamsIn, const char *pszNameOverride )
 	{
-		int nThreads = ( CommandLine()->ParmValue( "-threads", -1 ) - 1 );
+		int nThreads = CommandLine()->ParmValue( "-threads", -1 );
 		ThreadPoolStartParams_t startParams = startParamsIn;
-
-		if ( nThreads >= 0 )
-		{
-			startParams.nThreads = nThreads;
-		}
-		else
-		{
-			// Cap the GlobPool threads at 4.
-			startParams.nThreadsMax = 4;
-		}
+		startParams.nThreads = ( nThreads > 0 ) ? nThreads : -1;
 		return CThreadPool::Start( startParams, "Glob" );
 	}
 #endif
