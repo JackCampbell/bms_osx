@@ -3874,6 +3874,36 @@ void CSizerBase::RecursiveInvalidateCachedSize()
 	}
 }
 
+void CSizerBase::Insert( int index, Panel *panel, const SizerAddArgs_t &args )
+{
+	CSizerMember member;
+	member.m_pPanel = panel;
+	member.m_pSizer = NULL;
+	member.Fill( args );
+	m_Members.InsertBefore( index, member );
+	RecursiveInvalidateCachedSize();
+}
+
+void CSizerBase::Insert( int index, CSizerBase *sizer, const SizerAddArgs_t &args )
+{
+	CSizerMember member;
+	member.m_pPanel = NULL;
+	member.m_pSizer = sizer;
+	member.Fill( args );
+	m_Members.InsertBefore( index, member );
+	RecursiveInvalidateCachedSize();
+}
+
+void CSizerBase::InsertSpacer( int index, const SizerAddArgs_t &args )
+{
+	CSizerMember member;
+	member.m_pPanel = NULL;
+	member.m_pSizer = NULL;
+	member.Fill( args );
+	m_Members.InsertBefore( index, member );
+	RecursiveInvalidateCachedSize();
+}
+
 void CSizerBase::RemoveAllMembers( bool bDelete )
 {
 	for ( int i = 0; i < m_Members.Count(); i++ )
