@@ -365,7 +365,9 @@ void CEngine::Frame( void )
 				// the other logical hyperthread core if the CPU supports it)
 				for (int i = 2000; i >= 0; --i)
 				{
-#if defined(POSIX)
+#if defined(PLATFORM_ARM64)
+					ThreadPause(); ThreadPause(); ThreadPause(); ThreadPause();
+#elif defined(POSIX)
 					__asm( "pause" ); __asm( "pause" ); __asm( "pause" ); __asm( "pause" );
 #elif defined(IS_WINDOWS_PC)
 					_asm { pause }; _asm { pause }; _asm { pause }; _asm { pause };

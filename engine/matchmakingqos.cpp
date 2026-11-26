@@ -170,7 +170,7 @@ public:
 	
 	MM_QOS_t GetResults();
 
-	static uintp ThreadProc( void *pThis ) { return ( (CQosThread *) pThis )->Run(), 0; }
+	static unsigned ThreadProc( void *pThis ) { return ( (CQosThread *) pThis )->Run(), 0; }
 	void Run();
 	
 private:

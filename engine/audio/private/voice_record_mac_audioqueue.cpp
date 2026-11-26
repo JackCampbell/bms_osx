@@ -110,7 +110,7 @@ void VoiceRecord_AudioQueue::Release()
 	ReleaseInterfaces();
 }
 
-uintp StartAudio( void *pRecorder )
+unsigned StartAudio( void *pRecorder )
 {
 	VoiceRecord_AudioQueue *vr = (VoiceRecord_AudioQueue *)pRecorder;
 	if ( vr )
