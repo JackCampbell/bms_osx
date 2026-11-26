@@ -2299,3 +2299,161 @@ ConversionErrorType ImgUtl_ResizeBitmap( Bitmap_t &destBitmap, int nWidth, int n
 		destBitmap.GetBits(), destBitmap.Width(), destBitmap.Height()
 	);
 }
+
+#if defined( _LINUX ) && defined( REPLAY_DLL )
+ConversionErrorType ImgUtl_StretchRGBImage(const unsigned char *srcBuf, const int srcWidth, const int srcHeight,
+									 unsigned char *destBuf, const int destWidth, const int destHeight)
+{
+	if ((srcBuf == NULL) || (destBuf == NULL))
+	{
+		return CE_CANT_OPEN_SOURCE_FILE;
+	}
+
+	int destRow,destColumn;
+
+	float ratioX = (float)srcWidth / (float)destWidth;
+	float ratioY = (float)srcHeight / (float)destHeight;
+
+	// loop through all the pixels in the destination image.
+	for (destRow = 0; destRow < destHeight; ++destRow)
+	{
+		for (destColumn = 0; destColumn < destWidth; ++destColumn)
+		{
+			// calculate the center of the pixel in the source image.
+			float srcCenterX = ratioX * (destColumn + 0.5f);
+			float srcCenterY = ratioY * (destRow + 0.5f);
+
+			// calculate the starting and ending coords for this destination pixel in the source image.
+			float srcStartX = srcCenterX - (ratioX / 2.0f);
+			if (srcStartX < 0.0f)
+			{
+				srcStartX = 0.0f; // this should never happen, but just in case.
+			}
+
+			float srcStartY = srcCenterY - (ratioY / 2.0f);
+			if (srcStartY < 0.0f)
+			{
+				srcStartY = 0.0f; // this should never happen, but just in case.
+			}
+
+			float srcEndX = srcCenterX + (ratioX / 2.0f);
+			if (srcEndX > srcWidth)
+			{
+				srcEndX = srcWidth; // this should never happen, but just in case.
+			}
+
+			float srcEndY = srcCenterY + (ratioY / 2.0f);
+			if (srcEndY > srcHeight)
+			{
+				srcEndY = srcHeight; // this should never happen, but just in case.
+			}
+
+			// Calculate the percentage of each source pixels' contribution to the destination pixel color.
+
+			float srcCurrentX; // initialized at the start of the y loop.
+			float srcCurrentY = srcStartY;
+
+			float destRed = 0.0f;
+			float destGreen = 0.0f;
+			float destBlue = 0.0f;
+
+			//// loop for the parts of the source image that will contribute color to the destination pixel.
+			while (srcCurrentY < srcEndY)
+			{
+				float srcCurrentEndY = (float)((int)srcCurrentY + 1);
+				if (srcCurrentEndY > srcEndY)
+				{
+					srcCurrentEndY = srcEndY;
+				}
+
+				float srcCurrentHeight = srcCurrentEndY - srcCurrentY;
+
+				srcCurrentX = srcStartX;
+
+				while (srcCurrentX < srcEndX)
+				{
+					float srcCurrentEndX = (float)((int)srcCurrentX + 1);
+					if (srcCurrentEndX > srcEndX)
+					{
+						srcCurrentEndX = srcEndX;
+					}
+					float srcCurrentWidth = srcCurrentEndX - srcCurrentX;
+
+					// compute the percentage of the destination pixel's color this source pixel will contribute.
+					float srcColorPercentage = (srcCurrentWidth / ratioX) * (srcCurrentHeight / ratioY);
+
+					int srcCurrentPixelX = (int)srcCurrentX;
+					int srcCurrentPixelY = (int)srcCurrentY;
+
+					// get the color values for this source pixel.
+					unsigned char srcCurrentRed = srcBuf[(srcCurrentPixelY * srcWidth * 3) + (srcCurrentPixelX * 3)];
+					unsigned char srcCurrentGreen = srcBuf[(srcCurrentPixelY * srcWidth * 3) + (srcCurrentPixelX * 3) + 1];
+					unsigned char srcCurrentBlue = srcBuf[(srcCurrentPixelY * srcWidth * 3) + (srcCurrentPixelX * 3) + 2];
+
+					// add the color contribution from this source pixel to the destination pixel.
+					destRed += srcCurrentRed * srcColorPercentage;
+					destGreen += srcCurrentGreen * srcColorPercentage;
+					destBlue += srcCurrentBlue * srcColorPercentage;
+
+					srcCurrentX = srcCurrentEndX;
+				}
+
+				srcCurrentY = srcCurrentEndY;
+			}
+
+			// assign the computed color to the destination pixel, round to the nearest value.  Make sure the value doesn't exceed 255.
+			destBuf[(destRow * destWidth * 3) + (destColumn * 3)] = min((int)(destRed + 0.5f), 255);
+			destBuf[(destRow * destWidth * 3) + (destColumn * 3) + 1] = min((int)(destGreen + 0.5f), 255);
+			destBuf[(destRow * destWidth * 3) + (destColumn * 3) + 2] = min((int)(destBlue + 0.5f), 255);
+		} // column loop
+	} // row loop
+
+	return CE_SUCCESS;
+}
+
+ConversionErrorType ImgUtl_PadRGBImage(const unsigned char *srcBuf, const int srcWidth, const int srcHeight,
+								 unsigned char *destBuf, const int destWidth, const int destHeight)
+{
+	if ((srcBuf == NULL) || (destBuf == NULL))
+	{
+		return CE_CANT_OPEN_SOURCE_FILE;
+	}
+
+	memset(destBuf, 0, destWidth * destHeight * 3);
+
+	if ((destWidth < srcWidth) || (destHeight < srcHeight))
+	{
+		return CE_ERROR_PARSING_SOURCE;
+	}
+
+	if ((srcWidth == destWidth) && (srcHeight == destHeight))
+	{
+		// no padding is needed, just copy the buffer straight over and call it done.
+		memcpy(destBuf, srcBuf, destWidth * destHeight * 3);
+		return CE_SUCCESS;
+	}
+
+	if (destWidth == srcWidth)
+	{
+		// only the top and bottom of the image need padding.
+		// do this separately since we can do this more efficiently than the other cases.
+		int numRowsToPad = (destHeight - srcHeight) / 2;
+		memcpy(destBuf + (numRowsToPad * destWidth * 3), srcBuf, srcWidth * srcHeight * 3);
+	}
+	else
+	{
+		int numColumnsToPad = (destWidth - srcWidth) / 2;
+		int numRowsToPad = (destHeight - srcHeight) / 2;
+		int lastRow = numRowsToPad + srcHeight;
+		int row;
+		for (row = numRowsToPad; row < lastRow; ++row)
+		{
+			unsigned char * destOffset = destBuf + (row * destWidth * 3) + (numColumnsToPad * 3);
+			const unsigned char * srcOffset = srcBuf + ((row - numRowsToPad) * srcWidth * 3);
+			memcpy(destOffset, srcOffset, srcWidth * 3);
+		}
+	}
+
+	return CE_SUCCESS;
+}
+#endif
