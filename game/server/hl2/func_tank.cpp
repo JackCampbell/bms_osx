@@ -1331,7 +1331,7 @@ void CFuncTank::NPC_Fire( void )
 		{
 			Vector vecBodyTarget = pEnemy->BodyTarget( vecBarrelEnd, false );
 			vecForward = (vecBodyTarget - vecBarrelEnd);
-			VectorNormalize( vecForward );
+			vecForward.NormalizeInPlace();
 			bIgnoreSpread = true;
 		}
 	}

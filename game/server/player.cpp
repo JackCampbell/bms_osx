@@ -6236,7 +6236,7 @@ void CBasePlayer::CheatImpulseCommands( int iImpulse )
 			Vector forward;
 			EyeVectors( &forward );
 			UTIL_TraceLine ( EyePosition(), 
-				forward * 128 + EyePosition(), 
+				EyePosition() + forward * 128,
 				MASK_SOLID_BRUSHONLY, this, COLLISION_GROUP_NONE, & tr);
 
 			if ( tr.fraction != 1.0 )
