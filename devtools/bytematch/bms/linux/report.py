@@ -44,6 +44,9 @@ def names_for(m):
     retail = os.path.join(RETAIL, m['retail'])
     if not os.path.exists(retail):
         return None
+    if m['map'] == 'symtab':
+        supplemental = os.path.normpath(os.path.join(HERE, '../../../..', m['projdir'], 'retail.lnx.map'))
+        return retail, [supplemental] if os.path.isfile(supplemental) else [], '.symtab'
     if m['makefile'].endswith('_srv.mak') or '_srv_' in m['makefile']:
         return retail, [], '.symtab'
     if m['map'] not in ('', '-'):
