@@ -200,6 +200,9 @@ static void shadows(GLuint shader)
                             "float fail = shadow2D(s, vec3(0.5,0.5,0.6)).r;"
                             "gl_FragColor = vec4(0.25*pass+0.5*fail); }");
     check("D24 shadow compare", draw_red(shadow, 0.25f));
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+    check("single-level shadow sampling with a mip filter", draw_red(shadow, 0.25f));
     glDeleteProgram(shadow);
     glDeleteTextures(1, &depth);
 }
@@ -352,11 +355,21 @@ static void vertex_and_texture(void)
     glDeleteProgram(clipped);
 
     const GLubyte dxt1[] = {0x00, 0xf8, 0x00, 0x00, 0, 0, 0, 0};
+    const GLubyte dxt3[] = {255,255,255,255,255,255,255,255, 0x00,0xf8,0x00,0x00,0,0,0,0};
+    const GLubyte dxt5[] = {255,0,0,0,0,0,0,0, 0x00,0xf8,0x00,0x00,0,0,0,0};
+    const struct {
+        GLenum format;
+        const GLubyte *data;
+        GLsizei length;
+        const char *name;
+    } blocks[] = {
+        {GL_COMPRESSED_RGB_S3TC_DXT1_EXT, dxt1, sizeof(dxt1), "DXT1"},
+        {GL_COMPRESSED_RGBA_S3TC_DXT3_EXT, dxt3, sizeof(dxt3), "DXT3"},
+        {GL_COMPRESSED_RGBA_S3TC_DXT5_EXT, dxt5, sizeof(dxt5), "DXT5"},
+    };
     GLuint compressed;
     glGenTextures(1, &compressed);
     glBindTexture(GL_TEXTURE_2D, compressed);
-    glCompressedTexImage2D(GL_TEXTURE_2D, 0, GL_COMPRESSED_RGBA_S3TC_DXT1_EXT, 4, 4, 0,
-                           sizeof(dxt1), dxt1);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameterf(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, 4.0f);
@@ -364,7 +377,11 @@ static void vertex_and_texture(void)
     glGetTexParameterfv(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, &anisotropy);
     GLuint sample = program(vertex, "#version 120\nuniform sampler2D s; void main() {"
                             "gl_FragColor=texture2D(s,gl_FragCoord.xy/vec2(8.0)); }");
-    check("DXT1 sampling and anisotropy", anisotropy == 4.0f && draw_red(sample, 1.0f));
+    for (size_t i = 0; i < sizeof(blocks) / sizeof(*blocks); ++i) {
+        glCompressedTexImage2D(GL_TEXTURE_2D, 0, blocks[i].format, 4, 4, 0,
+                               blocks[i].length, blocks[i].data);
+        check(blocks[i].name, anisotropy == 4.0f && draw_red(sample, 1.0f));
+    }
     glDeleteProgram(sample);
     glDeleteTextures(1, &compressed);
 }
