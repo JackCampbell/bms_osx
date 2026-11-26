@@ -328,7 +328,8 @@ float CNewRenderer::GetLightStyleValue( int nStyle )
 	return ( pszStyle[(int)( gpGlobals->curtime * 10.0f ) % nLength] - 'a' ) * ( 1.0f / 12.0f );
 }
 
-float CNewRenderer::GetDebugLightStyleValue( int nStyle )
+#ifndef _MSC_VER
+FORCEINLINE float GetDebugLightStyleValueInline( int nStyle )
 {
 	static ConVarRef nr_debug_force_lightstyle_custom_string( "nr_debug_force_lightstyle_custom_string" );
 	const char *pszStyle = s_pszLightStyles[nStyle];
@@ -338,6 +339,26 @@ float CNewRenderer::GetDebugLightStyleValue( int nStyle )
 	}
 	int nLength = strlen( pszStyle );
 	return ( pszStyle[(int)( gpGlobals->curtime * 10.0f ) % nLength] - 'a' ) * ( 1.0f / 12.0f );
+}
+#endif
+
+#ifndef _MSC_VER
+__attribute__((noinline))
+#endif
+float CNewRenderer::GetDebugLightStyleValue( int nStyle )
+{
+#ifndef _MSC_VER
+	return GetDebugLightStyleValueInline( nStyle );
+#else
+	static ConVarRef nr_debug_force_lightstyle_custom_string( "nr_debug_force_lightstyle_custom_string" );
+	const char *pszStyle = s_pszLightStyles[nStyle];
+	if ( nStyle >= 13 )
+	{
+		pszStyle = nr_debug_force_lightstyle_custom_string.GetString();
+	}
+	int nLength = strlen( pszStyle );
+	return ( pszStyle[(int)( gpGlobals->curtime * 10.0f ) % nLength] - 'a' ) * ( 1.0f / 12.0f );
+#endif
 }
 
 void CNewRenderer::ResetLightLists()
@@ -2833,7 +2854,11 @@ void CNewRenderer::UpdatePointLights( const CViewSetup &view )
 
 		float flStyle;
 		if ( nr_debug_force_lightstyle.GetInt() > 0 )
+#ifndef _MSC_VER
+			flStyle = GetDebugLightStyleValueInline( nr_debug_force_lightstyle.GetInt() );
+#else
 			flStyle = GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+#endif
 		else
 			flStyle = GetLightStyleValue( m_PointLightList0[i]->m_nLightStyle );
 
@@ -3445,7 +3470,11 @@ void CNewRenderer::UpdateDebugLights()
 	light.m_flMaxDist = gb_flashlight_Intensity.GetFloat();
 	if ( nr_debug_force_lightstyle.GetInt() > 0 )
 	{
+#ifndef _MSC_VER
+		m_PointLight47c.m_flMaxDist *= GetDebugLightStyleValueInline( nr_debug_force_lightstyle.GetInt() );
+#else
 		m_PointLight47c.m_flMaxDist *= GetDebugLightStyleValue( nr_debug_force_lightstyle.GetInt() );
+#endif
 	}
 	*(float *)&light.m_nUnknown34 = gb_flashlight_SpecMul.GetFloat();
 	light.m_flOuterAngle = DEG2RAD( gb_flashlight_phi.GetFloat() );
