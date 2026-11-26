@@ -463,6 +463,11 @@ void CInputSystem::JoystickAxisMotion( int joystickId, int axis, int value )
 //-----------------------------------------------------------------------------
 //	Process the event
 //-----------------------------------------------------------------------------
+void CInputSystem::EnableJoystickInput( int nJoystick, bool bEnable )
+{
+	m_JoysticksEnabled.SetFlag( 1 << nJoystick, bEnable );
+}
+
 void CInputSystem::JoystickButtonEvent( ButtonCode_t button, int sample )
 {
 	// Not used - we post button events from JoystickButtonPress/Release.
