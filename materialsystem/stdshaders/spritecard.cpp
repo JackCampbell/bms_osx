@@ -370,7 +370,17 @@ SHADER_DRAW
 
 		if ( bDepthBlend )
 		{
+#ifdef OSX
+			ITexture *pDepth = pShaderAPI->GetGBufferTexDepth();
+			if ( pDepth )
+				BindTexture( SHADER_SAMPLER2, pDepth, 0 );
+			else
+				pShaderAPI->BindStandardTexture( SHADER_SAMPLER2, TEXTURE_WHITE );
+#else
+#line 373
 			BindTexture( SHADER_SAMPLER2, pShaderAPI->GetGBufferTexDepth(), 0 );
+#endif
+#line 374
 		}
 
 		LoadViewportTransformScaledIntoVertexShaderConstant( VERTEX_SHADER_SHADER_SPECIFIC_CONST_10 );
