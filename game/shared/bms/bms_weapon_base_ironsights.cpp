@@ -253,9 +253,9 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 	return true;
 #else
 	CBlackMesaPlayer *pPlayer = GetBlackMesaPlayer();
+#ifdef CLIENT_DLL
 	if ( pPlayer )
 	{
-#ifdef CLIENT_DLL
 		if ( !InIronsights() && !IronSightsEnabled() )
 			return false;
 
@@ -264,12 +264,14 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 
 		{
 #else
-		if ( ( InIronsights() || IronSightsEnabled() ) && ( !pPlayer->IsZooming() || InIronsights() ) && !pPlayer->IsWeaponLowered() )
-		{
+	if ( pPlayer && ( InIronsights() || IronSightsEnabled() ) && ( !pPlayer->IsZooming() || InIronsights() ) && !pPlayer->IsWeaponLowered() )
+	{
 #endif
-	bool bMultiplayer = false;
+	bool bMultiplayer;
 	if ( g_pGameRules && g_pGameRules->IsMultiplayer() )
 		bMultiplayer = true;
+	else
+		bMultiplayer = false;
 
 	m_bIronSights = !m_bIronSights;
 	if ( bMultiplayer )
@@ -336,8 +338,12 @@ bool CBlackMesaBaseWeaponIronSights::ToggleIronSights( void )
 
 	SetWeaponIdleTime( gpGlobals->curtime );
 	return true;
+#ifdef CLIENT_DLL
 		}
 	}
+#else
+	}
+#endif
 
 	return false;
 #endif
