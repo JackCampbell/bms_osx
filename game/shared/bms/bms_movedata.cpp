@@ -10,6 +10,7 @@
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
 
+#ifndef CLIENT_DLL
 BEGIN_SIMPLE_DATADESC( CBlackMesaJumpData )
 	DEFINE_FIELD( m_flNextLongJump, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flLongJumpMana, FIELD_FLOAT ),
@@ -21,6 +22,7 @@ BEGIN_SIMPLE_DATADESC( CBlackMesaJumpData )
 	DEFINE_FIELD( m_bCanDoubleJump, FIELD_BOOLEAN ),
 	DEFINE_FIELD( m_flNextAirJump, FIELD_FLOAT ),
 END_DATADESC()
+#endif
 
 #ifdef CLIENT_DLL
 BEGIN_RECV_TABLE_NOBASE( CBlackMesaJumpData, DT_BlackMesaJumpData )
