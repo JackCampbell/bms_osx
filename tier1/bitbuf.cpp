@@ -1451,6 +1451,28 @@ void bf_read::ExciseBits( int startbit, int bitstoremove )
 
 int bf_read::CompareBitsAt( int offset, bf_read * RESTRICT other, int otherOffset, int numbits ) RESTRICT
 {
+#ifdef OSX
+	if ( numbits == 0 )
+		return 0;
+	if ( offset < 0 || otherOffset < 0 || numbits < 0 ||
+		offset > m_nDataBits || otherOffset > other->m_nDataBits ||
+		numbits > m_nDataBits - offset || numbits > other->m_nDataBits - otherOffset )
+		return 1;
+
+	bf_read lhs = *this;
+	bf_read rhs = *other;
+	lhs.Seek( offset );
+	rhs.Seek( otherOffset );
+	while ( numbits > 0 )
+	{
+		const int width = MIN( numbits, 32 );
+		const unsigned int difference = lhs.ReadUBitLong( width ) ^ rhs.ReadUBitLong( width );
+		if ( difference )
+			return difference;
+		numbits -= width;
+	}
+	return 0;
+#else
 	extern BitBufWord_t g_ExtraMasks[33];
 
 	if ( numbits == 0 )
@@ -1490,4 +1512,5 @@ int bf_read::CompareBitsAt( int offset, bf_read * RESTRICT other, int otherOffse
 	x ^= LoadLittleDWord( (BitBufWord_t*)pData2, 0 ) >> iStartBit2;
 	x ^= LoadLittleDWord( (BitBufWord_t*)pData2End, 0 ) << (32 - iStartBit2);
 	return x & g_ExtraMasks[ numbits ];
+#endif
 }

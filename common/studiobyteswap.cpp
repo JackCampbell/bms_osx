@@ -2901,12 +2901,17 @@ BEGIN_BYTESWAP_DATADESC( mstudiomodel_t )
 	DEFINE_FIELD( numeyeballs, FIELD_INTEGER ),
 	DEFINE_INDEX( eyeballindex, FIELD_INTEGER ),
 	DEFINE_EMBEDDED( vertexdata ),
-	DEFINE_ARRAY( unused, FIELD_INTEGER, 8 ),
+	DEFINE_ARRAY( unused, FIELD_INTEGER, ARRAYSIZE( ((mstudiomodel_t *)0)->unused ) ),
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( mstudio_modelvertexdata_t )
+	#ifdef OSX
+	// On disk the two pointers and two spare words occupy these four DWORDs.
+	DEFINE_ARRAY( pVertexData, FIELD_INTEGER, 4 ),
+#else
 	DEFINE_FIELD( pVertexData, FIELD_INTEGER ),		// void*
 	DEFINE_FIELD( pTangentData, FIELD_INTEGER ),	// void*
+#endif
 END_BYTESWAP_DATADESC()
 
 BEGIN_BYTESWAP_DATADESC( mstudioflexdesc_t )

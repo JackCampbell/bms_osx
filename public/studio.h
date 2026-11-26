@@ -1192,9 +1192,15 @@ struct mstudiotexture_t
 	int						flags;
 	int						used;
     int						unused1;
+#ifdef OSX
+	// The engine gets native material pointers from studio hardware data.
+	uint32					material;
+	uint32					clientmaterial;
+#else
 	mutable IMaterial		*material;  // fixme: this needs to go away . .isn't used by the engine, but is used by studiomdl
 	mutable void			*clientmaterial;	// gary, replace with client material pointer if used
 	
+#endif
 	int						unused[10];
 };
 
@@ -1270,6 +1276,9 @@ struct mstudioiface_t
 
 struct mstudiomodel_t;
 
+#ifdef OSX
+#pragma pack(push, 4)
+#endif
 struct mstudio_modelvertexdata_t
 {
 	DECLARE_BYTESWAP_DATADESC();
@@ -1302,7 +1311,12 @@ struct mstudio_meshvertexdata_t
 	int					GetGlobalVertexIndex( int i ) const;
 
 	// indirection to this mesh's model's vertex data
+#ifdef OSX
+	uint32				modelvertexdata; // File slot. The native address comes from the model offset.
+	const mstudio_modelvertexdata_t *ModelVertexData() const;
+#else
 	const mstudio_modelvertexdata_t	*modelvertexdata;
+#endif
 
 	// used for fixup calcs when culling top level lods
 	// expected number of mesh verts at desired lod
@@ -1383,8 +1397,19 @@ struct mstudiomodel_t
 
 	mstudio_modelvertexdata_t vertexdata;
 
-	int					unused[8];		// remove as appropriate
+#ifdef OSX
+	int					unused[6];  // Two spare words hold the wider runtime pointers above.
+#else
+	int					unused[8];
+#endif		// remove as appropriate
 };
+
+#ifdef OSX
+#pragma pack(pop)
+static_assert( sizeof(mstudiotexture_t) == 64, "MDL texture layout" );
+static_assert( sizeof(mstudiomesh_t) == 116, "MDL mesh layout" );
+static_assert( sizeof(mstudiomodel_t) == 148, "MDL model layout" );
+#endif
 
 inline bool mstudio_modelvertexdata_t::HasTangentData( void ) const 
 {
@@ -1443,9 +1468,22 @@ inline mstudiomodel_t *mstudiomesh_t::pModel() const
 	return (mstudiomodel_t *)(((byte *)this) + modelindex); 
 }
 
+#ifdef OSX
+inline const mstudio_modelvertexdata_t *mstudio_meshvertexdata_t::ModelVertexData() const
+{
+	const mstudiomesh_t *mesh = reinterpret_cast<const mstudiomesh_t *>(
+		reinterpret_cast<const byte *>(this) - offsetof(mstudiomesh_t, vertexdata) );
+	return &mesh->pModel()->vertexdata;
+}
+#endif
+
 inline bool mstudio_meshvertexdata_t::HasTangentData( void ) const
 {
+	#ifdef OSX
+	return ModelVertexData()->HasTangentData();
+#else
 	return modelvertexdata->HasTangentData();
+#endif
 }
 
 inline const mstudio_meshvertexdata_t *mstudiomesh_t::GetVertexData( void *pModelData )
@@ -1453,9 +1491,13 @@ inline const mstudio_meshvertexdata_t *mstudiomesh_t::GetVertexData( void *pMode
 	// get this mesh's model's vertex data (allow for mstudiomodel_t::GetVertexData
 	// returning NULL if the data has been converted to 'thin' vertices)
 	this->pModel()->GetVertexData( pModelData );
+#ifdef OSX
+	if ( !vertexdata.ModelVertexData()->pVertexData )
+#else
 	vertexdata.modelvertexdata = &( this->pModel()->vertexdata );
 
 	if ( !vertexdata.modelvertexdata->pVertexData )
+#endif
 		return NULL;
 
 	return &vertexdata;
@@ -1475,37 +1517,65 @@ inline int mstudio_meshvertexdata_t::GetModelVertexIndex( int i ) const
 
 inline int mstudio_meshvertexdata_t::GetGlobalVertexIndex( int i ) const
 {
+#ifdef OSX
+	return ModelVertexData()->GetGlobalVertexIndex( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->GetGlobalVertexIndex( GetModelVertexIndex( i ) );
+#endif
 }
 
 inline Vector *mstudio_meshvertexdata_t::Position( int i ) const 
 {
+#ifdef OSX
+	return ModelVertexData()->Position( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->Position( GetModelVertexIndex( i ) ); 
+#endif
 };
 
 inline Vector *mstudio_meshvertexdata_t::Normal( int i ) const 
 {
+#ifdef OSX
+	return ModelVertexData()->Normal( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->Normal( GetModelVertexIndex( i ) ); 
+#endif
 };
 
 inline Vector4D *mstudio_meshvertexdata_t::TangentS( int i ) const
 {
+#ifdef OSX
+	return ModelVertexData()->TangentS( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->TangentS( GetModelVertexIndex( i ) );
+#endif
 }
 
 inline Vector2D *mstudio_meshvertexdata_t::Texcoord( int i ) const 
 {
+#ifdef OSX
+	return ModelVertexData()->Texcoord( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->Texcoord( GetModelVertexIndex( i ) ); 
+#endif
 };
 
 inline mstudioboneweight_t *mstudio_meshvertexdata_t::BoneWeights( int i ) const 
 {
+#ifdef OSX
+	return ModelVertexData()->BoneWeights( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->BoneWeights( GetModelVertexIndex( i ) ); 
+#endif
 };
 
 inline mstudiovertex_t *mstudio_meshvertexdata_t::Vertex( int i ) const
 {
+#ifdef OSX
+	return ModelVertexData()->Vertex( GetModelVertexIndex( i ) );
+#else
 	return modelvertexdata->Vertex( GetModelVertexIndex( i ) );
+#endif
 }
 
 // a group of studio model data
@@ -2259,7 +2329,11 @@ struct studiohdr_t
 	const studiohdr_t	*FindModel( void **cache, char const *modelname ) const;
 
 	// implementation specific back pointer to virtual data
+#ifdef OSX
+	mutable uint32		virtualModel;
+#else
 	mutable void		*virtualModel;
+#endif
 	virtualmodel_t		*GetVirtualModel( void ) const;
 
 	// for demand loaded animation blocks
@@ -2268,7 +2342,11 @@ struct studiohdr_t
 	int					numanimblocks;
 	int					animblockindex;
 	inline mstudioanimblock_t *pAnimBlock( int i ) const { Assert( i > 0 && i < numanimblocks); return (mstudioanimblock_t *)(((byte *)this) + animblockindex) + i; };
+#ifdef OSX
+	mutable uint32		animblockModel;
+#else
 	mutable void		*animblockModel;
+#endif
 	byte *				GetAnimBlock( int i ) const;
 
 	int					bonetablebynameindex;
@@ -2276,8 +2354,16 @@ struct studiohdr_t
 
 	// used by tools only that don't cache, but persist mdl's peer data
 	// engine uses virtualModel to back link to cache pointers
+#ifdef OSX
+	mutable uint32		pVertexBase;
+#else
 	void				*pVertexBase;
+#endif
+#ifdef OSX
+	mutable uint32		pIndexBase;
+#else
 	void				*pIndexBase;
+#endif
 
 	// if STUDIOHDR_FLAGS_CONSTANT_DIRECTIONAL_LIGHT_DOT is set,
 	// this value is used to calculate directional components of lighting 
@@ -2338,6 +2424,12 @@ private:
 
 	friend struct virtualmodel_t;
 };
+
+#ifdef OSX
+static_assert( sizeof(studiohdr_t) == 408, "MDL header layout" );
+static_assert( offsetof(studiohdr_t, studiohdr2index) == 400, "MDL secondary header offset" );
+static_assert( sizeof(studiohdr2_t) == 256, "MDL secondary header size" );
+#endif
 
 
 

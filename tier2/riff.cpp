@@ -26,7 +26,7 @@ class StdIOReadBinary : public IFileReadBinary
 public:
 	RiffFileHandle_t open( const char *pFileName )
 	{
-		return (int)fopen( pFileName, "rb" );
+		return (RiffFileHandle_t)fopen( pFileName, "rb" );
 	}
 
 	int read( void *pOutput, int size, RiffFileHandle_t file )

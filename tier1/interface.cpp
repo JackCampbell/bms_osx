@@ -144,6 +144,10 @@ void *GetModuleHandle(const char *name)
 static void *Sys_GetProcAddress( const char *pModuleName, const char *pName )
 {
 	HMODULE hModule = (HMODULE)GetModuleHandle( pModuleName );
+#ifdef OSX
+	if ( !hModule )
+		return NULL;
+#endif
 #ifdef WIN32
 	return (void *)GetProcAddress( hModule, pName );
 #else
@@ -263,7 +267,11 @@ HMODULE Sys_LoadLibrary( const char *pLibraryName, Sys_Flags flags )
 	if ( !ret && !( flags & SYS_NOLOAD ) )
 	{
 		const char *pError = dlerror();
+		#ifdef OSX
+		if ( pError && !strstr( pError, "no such file" ) && !strstr( pError, "image not found" ) )
+#else
 		if ( pError && ( strstr( pError, "No such file" ) == 0 ) && ( strstr( pError, "image not found" ) == 0 ) )
+#endif
 		{
 			Msg( " failed to dlopen %s error=%s\n", str, pError );
 		}

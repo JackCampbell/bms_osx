@@ -1983,7 +1983,11 @@ studiohdr_t *CMDLCache::UnserializeMDL( MDLHandle_t handle, void *pData, int nDa
 
 	// critical! store a back link to our data
 	// this is fetched when re-establishing dependent cached data (vtx/vvd)
+#ifdef OSX
+	pStudioHdrIn->virtualModel = handle;
+#else
 	pStudioHdrIn->virtualModel = (void *)(uintp)handle;
+#endif
 
 	MdlCacheMsg( "MDLCache: Alloc studiohdr %s\n", GetModelName( handle ) );
 
@@ -2086,7 +2090,11 @@ bool CMDLCache::ReadMDLFile( MDLHandle_t handle, const char *pMDLFileName, CUtlB
 
 	// critical! store a back link to our data
 	// this is fetched when re-establishing dependent cached data (vtx/vvd)
+#ifdef OSX
+	pStudioHdr->virtualModel = handle;
+#else
 	pStudioHdr->virtualModel = (void*)(uintp)handle;
+#endif
 
 	// Make sure all dependent files are valid
 	if ( !VerifyHeaders( pStudioHdr ) )

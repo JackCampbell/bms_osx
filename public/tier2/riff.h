@@ -26,7 +26,8 @@
 #include <stdint.h>
 typedef intptr_t RiffFileHandle_t;
 #else
-typedef int RiffFileHandle_t;
+// Keep the original i386 tokens for these public virtual signatures.
+#define RiffFileHandle_t int
 #endif
 
 class IFileReadBinary
@@ -63,7 +64,7 @@ private:
 	const InFileRIFF & operator=( const InFileRIFF & );
 
 	IFileReadBinary		&m_io;
-	RiffFileHandle_t					m_file;
+	RiffFileHandle_t	m_file;
 	unsigned int		m_riffName;
 	unsigned int		m_riffSize;
 };
@@ -133,7 +134,7 @@ private:
 	const OutFileRIFF & operator=( const OutFileRIFF & );
 
 	IFileWriteBinary	&m_io;
-	RiffFileHandle_t					m_file;
+	RiffFileHandle_t	m_file;
 	unsigned int		m_riffName;
 	unsigned int		m_riffSize;
 	unsigned int		m_nNamePos;

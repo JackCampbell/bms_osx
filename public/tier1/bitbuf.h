@@ -438,7 +438,11 @@ BITBUF_INLINE void bf_write::WriteUBitLong( unsigned int curData, int numbits, b
 #endif
 
 	// Calculate bitmasks for first and second word
+	#ifdef OSX
+	unsigned int temp = 1u << (numbits-1);
+#else
 	unsigned int temp = 1 << (numbits-1);
+#endif
 	unsigned int mask1 = (temp*2-1) << iCurBitMasked;
 	unsigned int mask2 = (temp-1) >> (31 - iCurBitMasked);
 	
@@ -744,7 +748,9 @@ inline bool bf_read::CheckForOverflow(int nBits)
 
 inline int bf_read::ReadOneBitNoCheck()
 {
-#if VALVE_LITTLE_ENDIAN
+#if defined(OSX)
+	unsigned int value = m_pData[m_iCurBit >> 3] >> (m_iCurBit & 7);
+#elif VALVE_LITTLE_ENDIAN
 	unsigned int value = ((BitBufWord_t * RESTRICT)m_pData)[m_iCurBit >> 5] >> (m_iCurBit & 31);
 #else
 	unsigned char value = m_pData[m_iCurBit >> 3] >> (m_iCurBit & 7);
@@ -783,6 +789,21 @@ BITBUF_INLINE unsigned int bf_read::ReadUBitVar()
 	return sixbits >> 2;
 }
 
+#ifdef OSX
+// The final word may contain fewer than four input bytes.
+BITBUF_INLINE uint32 BitBufLoadWord( const unsigned char *data, int bytes, unsigned int word )
+{
+	const unsigned int offset = word * sizeof(uint32);
+	if ( offset + sizeof(uint32) <= (unsigned int)bytes )
+		return LoadLittleDWord( reinterpret_cast<const uint32 *>(data), word );
+
+	uint32 value = 0;
+	if ( offset < (unsigned int)bytes )
+		memcpy( &value, data + offset, bytes - offset );
+	return value;
+}
+#endif
+
 BITBUF_INLINE unsigned int bf_read::ReadUBitLong( int numbits ) RESTRICT
 {
 #ifdef OSX
@@ -812,11 +833,12 @@ BITBUF_INLINE unsigned int bf_read::ReadUBitLong( int numbits ) RESTRICT
 	unsigned int bitmask = g_ExtraMasks[numbits];
 #endif
 
-	unsigned int dw1 = LoadLittleDWord( (BitBufWord_t* RESTRICT)m_pData, iWordOffset1 ) >> iStartBit;
 #ifdef OSX
+	unsigned int dw1 = BitBufLoadWord( m_pData, m_nDataBytes, iWordOffset1 ) >> iStartBit;
 	unsigned int dw2 = iWordOffset2 == iWordOffset1 ? 0 :
-		LoadLittleDWord( (const BitBufWord_t *)m_pData, iWordOffset2 ) << (32 - iStartBit);
+		BitBufLoadWord( m_pData, m_nDataBytes, iWordOffset2 ) << (32 - iStartBit);
 #else
+	unsigned int dw1 = LoadLittleDWord( (BitBufWord_t* RESTRICT)m_pData, iWordOffset1 ) >> iStartBit;
 	unsigned int dw2 = LoadLittleDWord( (BitBufWord_t* RESTRICT)m_pData, iWordOffset2 ) << (32 - iStartBit);
 #endif
 

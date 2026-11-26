@@ -884,7 +884,7 @@ CStdioFile *CStdioFile::FS_fopen( const char *filenameT, const char *options, in
 	}
 
 #if defined(OSX)
-	if ( !pFile && options[0] == 'r' )
+	if ( !pFile && options[0] == 'r' && !strchr( options, '+' ) )
 	{
 		char matched[MAX_PATH];
 		if ( PathMatchDarwin( filename, matched, sizeof(matched) ) )
