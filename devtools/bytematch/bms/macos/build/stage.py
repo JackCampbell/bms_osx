@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
-from bms_darwin import ANNIVERSARY_STEAM, WORK_ROOT
+from bms_darwin import STEAMWORKS_DYLIB, WORK_ROOT
 
 DEPOTS = Path('/Volumes/Expansion/mac-ports/blackmesa-depot/depots')
 BINARY_EXT = re.compile(r'\.(?:so|dll|dylib|exe|a|o|dbg)(?:\.|$)', re.I)
@@ -87,7 +87,7 @@ def stage(args):
             shutil.copy2(source, dest)
         steam = target / 'bin/libsteam_api.dylib'
         if args.steam_api or not steam.is_file():
-            steam_source = args.steam_api or Path(ANNIVERSARY_STEAM)
+            steam_source = args.steam_api or STEAMWORKS_DYLIB
             verify_macho(steam_source, args.arch)
             shutil.copy2(steam_source, steam)
             subprocess.run(['install_name_tool', '-id', '@rpath/libsteam_api.dylib', str(steam)], check=True)

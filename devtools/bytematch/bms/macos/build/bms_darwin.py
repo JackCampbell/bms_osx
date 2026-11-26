@@ -4,8 +4,8 @@ import sys
 
 
 WORK_ROOT = Path('/Volumes/Expansion/mac-ports/blackmesa-work')
-ANNIVERSARY_STEAM = ('/Volumes/Storage/sco/se-anniversary-arm64/'
-                     'build-arm64/stub_steam/libsteam_api.dylib')
+STEAMWORKS_DYLIB = (WORK_ROOT / 'engine/steamworks-sys/0.9.0/steamworks-sys-0.9.0'
+                   / 'lib/steam/redistributable_bin/osx/libsteam_api.dylib')
 UI_RESOURCES = '/Volumes/Expansion/mac-ports/blackmesa-work/int12/inputs/resources'
 FORMULAE = ('sdl2', 'freetype', 'curl', 'libogg', 'libvorbis', 'sdl2_mixer', 'qt@5')
 QT_FRAMEWORKS = ('QtQuick', 'QtSvg', 'QtQml', 'QtNetwork', 'QtGui', 'QtCore')
@@ -15,7 +15,7 @@ def options(opt):
     opt.add_option('--bms-arch', choices=('arm64', 'x86_64'),
                    help='configure the Black Mesa Darwin build')
     opt.add_option('--bms-brew-opt', help='Homebrew opt directory for the target architecture')
-    opt.add_option('--bms-steam-api', default=ANNIVERSARY_STEAM,
+    opt.add_option('--bms-steam-api', default=str(STEAMWORKS_DYLIB),
                    help='native Steamworks or Steam bridge dylib')
     opt.add_option('--bms-vendor-lib-dir', help='directory of native Crypto++, protobuf 2.6, and OpenVR libraries')
     opt.add_option('--bms-ui-resources', default=UI_RESOURCES, help='directory containing BlackMesaUI.qrc')
