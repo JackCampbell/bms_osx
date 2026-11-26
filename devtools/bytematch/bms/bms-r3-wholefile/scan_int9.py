@@ -25,6 +25,7 @@ WIN_R2 = set("""
     launcher_main unitlib shaderapiempty launcher soundemittersystem stdshader_dbg
     scenefilecache replay vgui2 serverbrowser vguimatsurface vvis_launcher vtex_launcher
 """.split())
+WINDOWS_NEAR_MATCH_PERCENT = 98.5
 
 
 def metrics(rows, group, eligible, exact):
@@ -111,7 +112,7 @@ def windows(work, depot):
             match = json.loads(path.read_text())
             summary = match["summary"]
             percent = 100 * summary["found_bytes"] / max(1, summary["bytes"])
-            if percent >= 99 or name in WIN_R2:
+            if percent >= WINDOWS_NEAR_MATCH_PERCENT or name in WIN_R2:
                 selected[name] = stream, match
     for name, (stream, match) in selected.items():
         path = Path(match["ours"][0])
