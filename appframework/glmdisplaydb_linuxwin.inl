@@ -302,11 +302,21 @@ void GLMDisplayDB::PopulateRenderers( void )
 
         if ( gGL->m_nDriverProvider == cGLDriverProviderAMD )
         {
+#ifdef _LINUX
+                if ( const char *pszSteamDeck = getenv( "SteamDeck" ) )
+                {
+                        if ( V_atoi( pszSteamDeck ) )
+                        {
+                                fields.m_pciDeviceID = 3;
+                        }
+                }
+#else
                 const char *pszSteamDeck = getenv( "SteamDeck" );
                 if ( pszSteamDeck && V_atoi( pszSteamDeck ) )
                 {
                         fields.m_pciDeviceID = 3;
                 }
+#endif
         }
 
         if ( ( gGL->m_nDriverProvider == cGLDriverProviderIntel ) || ( gGL->m_nDriverProvider == cGLDriverProviderIntelOpenSource ) )
