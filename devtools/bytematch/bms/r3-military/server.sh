@@ -13,10 +13,12 @@ case "$module" in
   server_srv) config=server_linux32_srv_bms.mak; objects=obj_int3-i3_srv_server_bms ;;
   *) exit 2 ;;
 esac
+probe_flags=
 if [ "${BMS_PROBE:-0}" = 1 ]; then
   [ "$1" != --link ] || { echo "Linking requires the full object set" >&2; exit 2; }
   objects=obj_r3_military_probe_$module
   mkdir -p "$out/objs/game_server_$objects"
+  probe_flags=${BMS_PROBE_FLAGS:-}
 fi
 clone=$out/objs/game_server_$objects
 [ -d "$clone" ]
@@ -31,6 +33,7 @@ if [ "${1:-}" != --link ]; then
   MOUNTS+=(-v "$work/int4/i386as:/i386as:ro" -e COMPILER_PATH=/i386as)
 fi
 docker run --rm --cpus 2 --platform linux/amd64 --name "bms-r3-military-$module-$$" \
+  -e "BMS_PROBE_FLAGS=$probe_flags" \
   -v "$src:/workspace/src" -v "$clone:$clone" \
   -v "$work/int9/int3-i3/lib:/workspace/src/lib:ro" \
   "${MOUNTS[@]}" -v "$linux/image_env.sh:/image_env.sh:ro" \
@@ -45,7 +48,7 @@ docker run --rm --cpus 2 --platform linux/amd64 --name "bms-r3-military-$module-
     args=(-f "$config" MAKECMDGOALS=clean CFG=release VALVE_NO_AUTO_P4=1 MAKE_VERBOSE=1
       CC=gcc-4.8 CXX=g++-4.8 CCACHE= STEAM_RUNTIME_PATH=/usr
       OBJ_DIR="$objects" "ARCH_FLAGS=-m32 -march=i686 -msse -mfpmath=sse"
-      BASE_CXXFLAGS=-std=gnu++11 "GCC_ExtraCompilerFlags=-fPIC -finline-functions -fno-tree-vectorize")
+      BASE_CXXFLAGS=-std=gnu++11 "GCC_ExtraCompilerFlags=-fPIC -finline-functions -fno-tree-vectorize $BMS_PROBE_FLAGS")
     if [ "${1:-}" = --link ]; then
       for object in "$objects"/*.o; do args+=(-o "$object"); done
       mv "$objects/$module.so" "$objects/$module.previous"

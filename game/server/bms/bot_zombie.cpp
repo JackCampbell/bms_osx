@@ -146,11 +146,24 @@ void CBotZombie::CreateComponents( void )
 
 	if ( !m_locomotor )
 	{
+#ifdef _MSC_VER
+		const auto makeLocomotionParams = [this]()
+		{
+			SBotAIGroundLocomotionParams params;
+			params.m_pBot = this;
+			params.m_flRunSpeed = 100.0f;
+			params.m_flWalkSpeed = 75.0f;
+			return params;
+		};
+		m_locomotor = new CGroundBotAILocomotion( makeLocomotionParams() );
+#else
 		SBotAIGroundLocomotionParams params;
 		params.m_pBot = this;
 		params.m_flRunSpeed = 100.0f;
 		params.m_flWalkSpeed = 75.0f;
 		m_locomotor = new CGroundBotAILocomotion( params );
+#endif
+#line 147
 	}
 
 	if ( !m_intention )
@@ -160,11 +173,17 @@ void CBotZombie::CreateComponents( void )
 
 	if ( !m_vision )
 	{
+#ifdef _MSC_VER
+		const CBotAIVisionParams params = { this, 90.0f, 1500.0f };
+		m_vision = new CBotAIVision( params );
+#else
 		CBotAIVisionParams params;
 		params.m_pBot = this;
 		params.m_flMaxVisionRange = 1500.0f;
 		params.m_flDefaultFieldOfView = 90.0f;
 		m_vision = new CBotAIVision( params );
+#endif
+#line 161
 	}
 }
 
