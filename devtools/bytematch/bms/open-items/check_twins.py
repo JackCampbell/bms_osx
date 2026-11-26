@@ -9,6 +9,7 @@ import argparse
 from collections import Counter, defaultdict
 import json
 from pathlib import Path
+import re
 
 import semfp
 from semfp import fm
@@ -24,6 +25,9 @@ PAIRS = {
 
 class Binary(semfp.Bin):
     def name_at(self, address):
+        names = self.T['at'].get(address)
+        if names and address not in self.T['plt']:
+            return min(names, key=lambda name: (name.startswith('_ZL'), len(name), name))
         name = super().name_at(address)
         if not name.startswith('addr:'):
             return name
@@ -67,11 +71,11 @@ def agrees(diff):
     return not any(diff.values())
 
 
-def indexed_rows(path):
+def indexed_rows(path, normalize):
     rows = defaultdict(list)
     for row in json.loads(path.read_text()):
         if row['retail'] and row['status'] in ('named_diff', 'exact'):
-            rows[row['obj'], fm.norm(row['name'])].append(row)
+            rows[row['obj'], normalize(row['name'])].append(row)
     return rows
 
 
@@ -98,15 +102,34 @@ def shared_client_objects(source):
     }
 
 
-def check(module, game, retail, results, maps, shared_objects):
+def client_name_normalizer(shared):
+    aliases = defaultdict(set)
+    pattern = re.compile(r'^[ \t]*#[ \t]*define[ \t]+(C\w+)[ \t]+(C_\w+)[ \t]*(?://.*)?$', re.M)
+    for path in shared.rglob('*'):
+        if path.suffix in ('.h', '.cpp'):
+            for server, client in pattern.findall(path.read_text(errors='replace')):
+                aliases[f'{len(client)}{client}'].add(f'{len(server)}{server}')
+    replacements = {name: next(iter(values)) for name, values in aliases.items() if len(values) == 1}
+    spellings = re.compile('|'.join(sorted(replacements, key=len, reverse=True)))
+
+    def normalize(name):
+        if replacements and name.startswith('_Z'):
+            # The length prefix is part of the Itanium class spelling.
+            name = spellings.sub(lambda match: replacements[match.group()], name)
+        return fm.norm(name)
+
+    return normalize
+
+
+def check(module, game, retail, results, maps, shared_objects, normalize):
     twin, directory = PAIRS[module]
     map_paths = [str(maps / f'{module}.lnx.map.r3g'), *report.extra_maps(module)]
     stripped = Binary(str(retail / directory / f'{module}.so'), map_paths)
     symbolled = Binary(str(retail / directory / f'{twin}.so'))
     ours = Binary(str(game / directory / f'{module}.so'))
     ours_twin = Binary(str(game / directory / f'{twin}.so'))
-    rows = indexed_rows(results / f'{module}.json')
-    twin_rows = indexed_rows(results / f'{twin}.json')
+    rows = indexed_rows(results / f'{module}.json', normalize)
+    twin_rows = indexed_rows(results / f'{twin}.json', normalize)
     details = []
     for key, copies in rows.items():
         for row in copies:
@@ -125,6 +148,8 @@ def check(module, game, retail, results, maps, shared_objects):
                 continue
             other = counterparts[0]
             detail['twin'] = other['retail']
+            if row['name'] != other['name']:
+                detail['twin_name'] = other['name']
             fr = retail_function(stripped, row)
             ft = retail_function(symbolled, other)
             fo = ours.lookup(row['name'])
@@ -155,9 +180,12 @@ def main():
     parser.add_argument('--src', type=Path, default=Path(__file__).resolve().parents[4],
                         help='source checkout with generated Linux BMS makefiles')
     args = parser.parse_args()
-    shared_objects = shared_client_objects(args.src.resolve())
+    source = args.src.resolve()
+    shared_objects = shared_client_objects(source)
+    client_names = client_name_normalizer(source / 'game/shared')
     print(json.dumps({
-        module: check(module, args.game, args.retail, args.results, args.maps, shared_objects)
+        module: check(module, args.game, args.retail, args.results, args.maps,
+                      shared_objects, client_names if module == 'client' else fm.norm)
         for module in PAIRS
     }, indent=2))
 
