@@ -234,7 +234,9 @@ enum IVP_MINDIST_FUNCTION {
   IVP_MF_COLLISION = 0,
   IVP_MF_PHANTOM =1
 };
+#if !PLATFORM_64BITS
 #pragma pack(1)
+#endif
 class IVP_Mindist_Base : public IVP_Collision {
 protected:
   IVP_COLL_TYPE coll_type:8;
@@ -274,7 +276,9 @@ public:  // Read only public !!!!
   IVP_Mindist_Base(IVP_Collision_Delegator *del);
   virtual ~IVP_Mindist_Base(){;};
 };
+#if !PLATFORM_64BITS
 #pragma pack()
+#endif
 // Minimal Dist Recalc types
 enum IVP_MRC_TYPE {
     IVP_MRC_UNINITIALIZED = 0,
