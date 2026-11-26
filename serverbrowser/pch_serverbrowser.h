@@ -83,4 +83,8 @@ extern bool IsReplayServer( gameserveritem_t &server );
 #define IsSteam()	false
 #endif
 
+#ifdef OSX
+#undef time
+#endif
+
 using namespace vgui;

@@ -807,6 +807,10 @@ void CGameUI::RunFrame()
 	// resize the background panel to the screen size
 	int wide, tall;
 	vgui::surface()->GetScreenSize(wide, tall);
+#if defined( OSX ) && defined( PLATFORM_64BITS )
+	// The surface reports the current viewport, which is not always the full window here.
+	engine->GetScreenSize( wide, tall );
+#endif
 	staticPanel->SetSize(wide,tall);
 
 	// Run frames
