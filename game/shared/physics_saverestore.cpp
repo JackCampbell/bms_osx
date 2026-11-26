@@ -43,7 +43,12 @@ struct PhysBlockHeader_t
 BEGIN_SIMPLE_DATADESC( PhysBlockHeader_t )
 	DEFINE_FIELD( nSaved,	FIELD_INTEGER ),
 	// NOTE: We want to save the actual address here for remapping, so use an integer
+#ifdef PLATFORM_64BITS
+	// The low 32 bits name the object, as in an i386 save.
+	{ FIELD_INTEGER, "pWorldObject", { offsetof( classNameTypedef, pWorldObject ), 0 }, 1, FTYPEDESC_SAVE, NULL, NULL, NULL, NULL, sizeof( int ) },
+#else
 	DEFINE_FIELD( pWorldObject, FIELD_INTEGER ),	
+#endif
 END_DATADESC()
 
 #if defined(_STATIC_LINKED) && defined(CLIENT_DLL)

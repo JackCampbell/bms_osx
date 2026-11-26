@@ -11,7 +11,13 @@
 //-----------------------------------------------------------------------------
 // Phys pointer association
 //-----------------------------------------------------------------------------
+#ifdef PLATFORM_64BITS
+// A save names a physics object by 32 bits, as on i386. The word only has to tell
+// the saved objects apart, so the map is keyed by it and restores full pointers.
+static CUtlMap<unsigned int, void *> s_VPhysPtrMap( 0, 0, DefLessFunc(unsigned int) );
+#else
 static CUtlMap<void *, void *> s_VPhysPtrMap( 0, 0, DefLessFunc(void *) );
+#endif
 
 
 CVPhysPtrSaveRestoreOps g_VPhysPtrSaveRestoreOps;
@@ -23,7 +29,11 @@ CVPhysPtrUtlVectorSaveRestoreOps g_VPhysPtrUtlVectorSaveRestoreOps;
 //-----------------------------------------------------------------------------
 static void AddPtrAssociation( void *pOldValue, void *pNewValue )
 {
+#ifdef PLATFORM_64BITS
+	s_VPhysPtrMap.Insert( (unsigned int)(uintp)pOldValue, pNewValue );
+#else
 	s_VPhysPtrMap.Insert( pOldValue, pNewValue );
+#endif
 }
 
 
@@ -131,6 +141,15 @@ void CPhysicsEnvironment::PostRestore()
 
 void CVPhysPtrSaveRestoreOps::Save( const SaveRestoreFieldInfo_t &fieldInfo, ISave *pSave )
 {
+#ifdef PLATFORM_64BITS
+	void **ppField = (void **)fieldInfo.pField;
+	int nObjects = fieldInfo.pTypeDesc->fieldSize;
+	for ( int i = 0; i < nObjects; i++ )
+	{
+		int nSaved = (int)(uintp)ppField[i];
+		pSave->WriteInt( &nSaved );
+	}
+#else
 	int *pField = (int *)fieldInfo.pField;
 	int nObjects = fieldInfo.pTypeDesc->fieldSize;
 	for ( int i = 0; i < nObjects; i++ )
@@ -138,6 +157,7 @@ void CVPhysPtrSaveRestoreOps::Save( const SaveRestoreFieldInfo_t &fieldInfo, ISa
 		pSave->WriteInt( pField );
 		++pField;
 	}
+#endif
 }
 
 //-------------------------------------
@@ -155,9 +175,16 @@ void CVPhysPtrSaveRestoreOps::Restore( const SaveRestoreFieldInfo_t &fieldInfo, 
 	int nObjects = fieldInfo.pTypeDesc->fieldSize;
 	for ( int i = 0; i < nObjects; i++ )
 	{
+#ifdef PLATFORM_64BITS
+		unsigned int nSaved = 0;
+		pRestore->ReadInt( (int *)&nSaved );
+
+		int iNewVal = s_VPhysPtrMap.Find( nSaved );
+#else
 		pRestore->ReadInt( (int *)ppField );
 
 		int iNewVal = s_VPhysPtrMap.Find( *ppField );
+#endif
 		if ( iNewVal != s_VPhysPtrMap.InvalidIndex() )
 		{
 			*ppField = s_VPhysPtrMap[iNewVal];
@@ -191,7 +218,12 @@ void CVPhysPtrUtlVectorSaveRestoreOps::Save( const SaveRestoreFieldInfo_t &field
 	pSave->WriteInt( &nObjects );
 	for ( int i = 0; i < nObjects; i++ )
 	{
+#ifdef PLATFORM_64BITS
+		int nSaved = (int)(uintp)pUtlVector->Element(i);
+		pSave->WriteInt( &nSaved );
+#else
 		pSave->WriteInt( &pUtlVector->Element(i) );
+#endif
 	}
 }
 
@@ -207,9 +239,16 @@ void CVPhysPtrUtlVectorSaveRestoreOps::Restore( const SaveRestoreFieldInfo_t &fi
 	for ( int i = 0; i < nObjects; i++ )
 	{
 		void **ppElem = (void**)(&pUtlVector->Element(i));
+#ifdef PLATFORM_64BITS
+		unsigned int nSaved = 0;
+		pRestore->ReadInt( (int *)&nSaved );
+
+		int iNewVal = s_VPhysPtrMap.Find( nSaved );
+#else
 		pRestore->ReadInt( (int*)ppElem );
 
 		int iNewVal = s_VPhysPtrMap.Find( *ppElem );
+#endif
 		if ( iNewVal != s_VPhysPtrMap.InvalidIndex() )
 		{
 			*ppElem = s_VPhysPtrMap[iNewVal];

@@ -69,7 +69,11 @@ public:
 	void Restore( const SaveRestoreFieldInfo_t &fieldInfo, IRestore *pRestore );
 
 private:
+#ifdef PLATFORM_64BITS
+	typedef CUtlVector<void *> VPhysPtrVector;
+#else
 	typedef CUtlVector<int> VPhysPtrVector;
+#endif
 };
 
 extern CVPhysPtrUtlVectorSaveRestoreOps g_VPhysPtrUtlVectorSaveRestoreOps;
