@@ -220,7 +220,10 @@ class Extractor:
             if n in m.imports:
                 kinds[m.imports[n] + 8] = k
         self.typeinfo = {}
-        for sn in ('.data.rel.ro', '.data'):
+        rtti_sections = ['.data.rel.ro', '.data']
+        if not self.sec('.data.rel.ro')[1]:
+            rtti_sections.append('.rodata')
+        for sn in rtti_sections:
             lo, sz = self.sec(sn)
             if not sz:
                 continue
@@ -246,22 +249,20 @@ class Extractor:
             if n.startswith('_ZTI'):
                 self.typeinfo[a] = dict(name=n[4:], kind='import', bases=[])
         self.vtables = {}
-        lo, sz = self.sec('.data.rel.ro')
-        if not sz:
-            lo, sz = self.sec('.data')
-        base, ws = mem.words(lo, lo + sz)
-        tiset = self.typeinfo
-        for i in range(1, len(ws) - 1):
-            ti = tiset.get(ws[i])
-            if ti is None:
-                continue
-            ott = s32(ws[i - 1])
-            if not (-0x100000 < ott <= 0):
-                continue
-            nxt = ws[i + 1]
-            if not (self.in_text(nxt) or nxt in m.stub_names or nxt == 0):
-                continue
-            self.vtables[base + 4 * (i + 1)] = (ti['name'], ott)
+        for sn in rtti_sections if '.rodata' in rtti_sections else ['.data.rel.ro']:
+            lo, sz = self.sec(sn)
+            base, ws = mem.words(lo, lo + sz)
+            for i in range(1, len(ws) - 1):
+                ti = self.typeinfo.get(ws[i])
+                if ti is None:
+                    continue
+                ott = s32(ws[i - 1])
+                if not (-0x100000 < ott <= 0):
+                    continue
+                nxt = ws[i + 1]
+                if not (self.in_text(nxt) or nxt in m.stub_names or nxt == 0):
+                    continue
+                self.vtables[base + 4 * (i + 1)] = (ti['name'], ott)
         dm = demangle(['_ZTS' + t['name'] for t in self.typeinfo.values()])
         self.class_name = {t['name']: dm.get('_ZTS' + t['name'], t['name']).replace('typeinfo name for ', '')
                            for t in self.typeinfo.values()}

@@ -81,3 +81,5 @@ engine stored during SendTable initialization, class IDs, event names and IDs,
 string-table names and capacities, and the server's user-message registry.
 `user_messages.py` covers the same message registrations in a client binary
 without launching the renderer.
+`sendtable_crc.py` recomputes the CRC input stream from an extracted server or
+dedicated server for comparison with the live probe.
