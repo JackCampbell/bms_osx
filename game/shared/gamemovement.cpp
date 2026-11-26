@@ -34,10 +34,10 @@ extern IFileSystem *filesystem;
 	#include "env_player_surface_trigger.h"
 	#include "bms_player.h"
 	static ConVar dispcoll_drawplane( "dispcoll_drawplane", "0" );
-#endif
 
-ConVar sv_airspeedcap( "sv_airspeedcap", "30", FCVAR_REPLICATED | FCVAR_CHEAT, "" );
-ConVar sv_slide_momentum_factor( "sv_slide_momentum_factor", "1.04", FCVAR_REPLICATED | FCVAR_CHEAT, "logarithmic factor to control how much momentum is maintained during a slide.\nMost meaningful values are between 1 and 1.1", true, 1.0f, true, 2.0f );
+	ConVar sv_airspeedcap( "sv_airspeedcap", "30", FCVAR_REPLICATED | FCVAR_CHEAT, "" );
+	ConVar sv_slide_momentum_factor( "sv_slide_momentum_factor", "1.04", FCVAR_REPLICATED | FCVAR_CHEAT, "logarithmic factor to control how much momentum is maintained during a slide.\nMost meaningful values are between 1 and 1.1", true, 1.0f, true, 2.0f );
+#endif
 
 extern ConVar sv_speed_sprint;
 extern ConVar sv_speed_run;

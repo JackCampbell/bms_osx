@@ -55,6 +55,11 @@ BEGIN_DATADESC( CBaseViewModel )
 
 END_DATADESC()
 
+bool CBaseViewModel::IsViewModel() const
+{
+	return true;
+}
+
 int CBaseViewModel::UpdateTransmitState()
 {
 	if ( IsEffectActive( EF_NODRAW ) )

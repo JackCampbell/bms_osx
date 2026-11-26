@@ -57,8 +57,9 @@ static const char *g_FieldTypes[ FIELD_TYPECOUNT ] =
 	"FIELD_VMATRIX",			
 	"FIELD_VMATRIX_WORLDSPACE",
 	"FIELD_MATRIX3X4_WORLDSPACE",
-	"FIELD_INTERVAL"		// FIELD_INTERVAL
-	"FIELD_MODELINDEX"		// FIELD_MODELINDEX
+	"FIELD_INTERVAL",		// FIELD_INTERVAL
+	"FIELD_MODELINDEX",		// FIELD_MODELINDEX
+	"FIELD_VECTOR4D",		// Shipped prediction diagnostics use this label at index 27.
 };
 
 CPredictionCopy::CPredictionCopy( int type, void *dest, bool dest_packed, void const *src, bool src_packed, 

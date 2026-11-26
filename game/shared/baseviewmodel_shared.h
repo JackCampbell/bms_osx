@@ -101,6 +101,7 @@ public:
 	virtual int				UpdateTransmitState( void );
 	virtual int				ShouldTransmit( const CCheckTransmitInfo *pInfo );
 	virtual void			SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways );
+	virtual bool			IsViewModel() const;
 #else
 
 	virtual RenderGroup_t	GetRenderGroup();

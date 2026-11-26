@@ -64,6 +64,7 @@ public:
 	void	SetTransmit( CCheckTransmitInfo *pInfo, bool bAlways );
 	int		UpdateTransmitState( void );
 	int		ShouldTransmit( const CCheckTransmitInfo *pInfo );
+	virtual void SetDamage( float flDamage ) { m_flDamage = flDamage; }
 #endif
 
 	virtual int DrawDebugTextOverlays(void);
