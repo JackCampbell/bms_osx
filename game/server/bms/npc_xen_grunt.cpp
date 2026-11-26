@@ -539,6 +539,27 @@ void CAI_XenGruntMotor::MoveJumpStart( const Vector &velocity )
 }
 
 //-----------------------------------------------------------------------------
+#line 891
+AI_BEGIN_CUSTOM_NPC( npc_xen_grunt, CNPC_XenGrunt )
+
+	DECLARE_ACTIVITY( ACT_DODGE_LEFT )
+	DECLARE_ACTIVITY( ACT_DODGE_RIGHT )
+
+	DECLARE_ANIMEVENT( AE_AGRUNT_RANGE_ATTACK1 )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_LOW )
+	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_HIGH )
+
+	DECLARE_TASK( TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE )
+	DECLARE_TASK( TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE )
+
+	DECLARE_CONDITION( COND_XEN_GRUNT_WANT_DODGE_LEFT )
+	DECLARE_CONDITION( COND_XEN_GRUNT_WANT_DODGE_RIGHT )
+	DECLARE_CONDITION( COND_XEN_GRUNT_HEALTH_MEDIUM )
+	DECLARE_CONDITION( COND_XEN_GRUNT_HEALTH_LOW )
+
+AI_END_CUSTOM_NPC()
+
+#line 542
 BEGIN_DATADESC( CNPC_XenGrunt )
 	DEFINE_FIELD( m_flNextObstacleCheckTime, FIELD_TIME ),
 	DEFINE_FIELD( m_flNextJumpAvailableTime, FIELD_TIME ),
@@ -564,11 +585,24 @@ BEGIN_BEHAVIORTREEHOST_DATADESC( CNPC_XenGrunt_BehaviorTreeTask )
 	DEFINE_BEHAVIORTREETASK_FIELDS()
 END_DATADESC()
 
+// Save files identify the root and task nodes by these factory names.
+static struct CNPC_XenGrunt_BehaviorTreeFactoryInstaller
+{
+	CNPC_XenGrunt_BehaviorTreeFactoryInstaller()
+	{
+		BehaviorTreeNodeSafePointerSaveRestoreOperations()->InstallFactory( &CNPC_XenGrunt_BehaviorTreeRoot::CBehaviorTreeNodeNPCRootCreate, "CNPC_XenGrunt_BehaviorTreeRoot" );
+		BehaviorTreeNodeSafePointerSaveRestoreOperations()->InstallFactory( &CNPC_XenGrunt_BehaviorTreeTask::CBehaviorTreeNodeNPCTaskCreate, "CNPC_XenGrunt_BehaviorTreeTask" );
+	}
+} s_CNPC_XenGruntBehaviorTreeFactoryInstaller;
+
+#line 570
+LINK_ENTITY_TO_CLASS( npc_xen_grunt, CNPC_XenGrunt );
+
+#line 567
 BEGIN_DATADESC( CAI_XenGruntMotor )
 END_DATADESC()
 
-LINK_ENTITY_TO_CLASS( npc_xen_grunt, CNPC_XenGrunt );
-
+#line 572
 BEGIN_DATADESC( CAI_XenGruntBase )
 END_DATADESC()
 
@@ -888,24 +922,7 @@ CAI_Motor *CNPC_XenGrunt::CreateMotor()
 }
 
 //-----------------------------------------------------------------------------
-AI_BEGIN_CUSTOM_NPC( npc_xen_grunt, CNPC_XenGrunt )
-
-	DECLARE_ACTIVITY( ACT_DODGE_LEFT )
-	DECLARE_ACTIVITY( ACT_DODGE_RIGHT )
-
-	DECLARE_ANIMEVENT( AE_AGRUNT_RANGE_ATTACK1 )
-	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_LOW )
-	DECLARE_ANIMEVENT( AE_AGRUNT_MELEE_ATTACK_HIGH )
-
-	DECLARE_TASK( TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_DISABLE )
-	DECLARE_TASK( TASK_XEN_GRUNT_RANGE_ATTACK1_SWARM_ENABLE )
-
-	DECLARE_CONDITION( COND_XEN_GRUNT_WANT_DODGE_LEFT )
-	DECLARE_CONDITION( COND_XEN_GRUNT_WANT_DODGE_RIGHT )
-	DECLARE_CONDITION( COND_XEN_GRUNT_HEALTH_MEDIUM )
-	DECLARE_CONDITION( COND_XEN_GRUNT_HEALTH_LOW )
-
-AI_END_CUSTOM_NPC()
+#line 909
 
 //-----------------------------------------------------------------------------
 void CNPC_XenGrunt::StartTask( const Task_t *pTask )
