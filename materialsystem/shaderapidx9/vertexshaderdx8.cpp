@@ -2984,6 +2984,14 @@ void CShaderManager::WarmShaderCache()
 // if shaders are changed in a way that requires the client-side cache to be invalidated,
 // increment this string - such changes include combo changes (skips, adding combos)
 const char *k_pszShaderCacheRootKey = "GLShaderCache-20261112-01";
+#ifdef OSX
+static bool IsCacheableShaderName( const char *pName )
+{
+	// ToGL uses this prefix when the shader text has no file and combo label.
+	static const char unlabeledPrefix[] = "undefined<>:";
+	return pName[0] && V_strncmp( pName, unlabeledPrefix, sizeof( unlabeledPrefix ) - 1 ) != 0;
+}
+#endif
 #endif
 
 void	CShaderManager::SaveShaderCache( char *cacheName )
@@ -3010,7 +3018,11 @@ void	CShaderManager::SaveShaderCache( char *cacheName )
 			// found one
 			// extract values of interest which represent a pair of shaders
 			
-			if (info.m_vsName[0] && info.m_psName[0] && (info.m_vsDynamicIndex > -1) && (info.m_psDynamicIndex > -1) )
+			if ( info.m_vsName[0] && info.m_psName[0] && (info.m_vsDynamicIndex > -1) && (info.m_psDynamicIndex > -1)
+#ifdef OSX
+				&& IsCacheableShaderName( info.m_vsName ) && IsCacheableShaderName( info.m_psName )
+#endif
+			)
 			{
 				// make up a key - this thing is really a list of tuples, so need not be keyed by anything particular
 				KeyValues *pProgramKey = pProgramCache->CreateNewKey();
@@ -3082,6 +3094,11 @@ bool	CShaderManager::LoadShaderCache( char *cacheName, bool bBaseCache )
 		if (!pValue)
 			continue;
 		const char *pPixelShaderName = pValue->GetString();
+
+#ifdef OSX
+		if ( !IsCacheableShaderName( pVertexShaderName ) || !IsCacheableShaderName( pPixelShaderName ) )
+			continue;
+#endif
 
 		pValue = pValue->GetNextValue();
 		if (!pValue)
