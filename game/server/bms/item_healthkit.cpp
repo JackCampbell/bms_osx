@@ -96,15 +96,15 @@ public:
 		Precache();
 		SetModel( STRING( GetModelName() ) );
 
-		m_hRagdollMimic = CBaseEntity::CreateNoSpawn( "item_healthkit_ragdoll_clone", GetAbsOrigin(), GetAbsAngles() );
-		if ( m_hRagdollMimic )
+		m_pRagdollMimic = CBaseEntity::CreateNoSpawn( "item_healthkit_ragdoll_clone", GetAbsOrigin(), GetAbsAngles() );
+		if ( m_pRagdollMimic )
 		{
-			m_hRagdollMimic->SetOwnerEntity( this );
-			m_hRagdollMimic->SetModelName( GetModelName() );
-			m_hRagdollMimic->AddEffects( IsEffectActive( EF_NOSHADOW ) ? EF_NOSHADOW : 0 );
-			DispatchSpawn( m_hRagdollMimic );
+			m_pRagdollMimic->SetOwnerEntity( this );
+			m_pRagdollMimic->SetModelName( GetModelName() );
+			m_pRagdollMimic->AddEffects( IsEffectActive( EF_NOSHADOW ) ? EF_NOSHADOW : 0 );
+			DispatchSpawn( m_pRagdollMimic );
 
-			IPhysicsObject *pPhysicsObject = m_hRagdollMimic->VPhysicsGetObject();
+			IPhysicsObject *pPhysicsObject = m_pRagdollMimic->VPhysicsGetObject();
 			if ( pPhysicsObject )
 			{
 				if ( HasSpawnFlags( SF_PICKUP_MOTION_DISABLED ) )
@@ -114,7 +114,7 @@ public:
 			}
 			else
 			{
-				m_hRagdollMimic->SetMoveType( MOVETYPE_FLYGRAVITY );
+				m_pRagdollMimic->SetMoveType( MOVETYPE_FLYGRAVITY );
 			}
 		}
 
@@ -141,10 +141,10 @@ public:
 
 	virtual void UpdateOnRemove( void )
 	{
-		if ( m_hRagdollMimic )
+		if ( m_pRagdollMimic )
 		{
-			UTIL_Remove( m_hRagdollMimic );
-			m_hRagdollMimic = NULL;
+			UTIL_Remove( m_pRagdollMimic );
+			m_pRagdollMimic = NULL;
 		}
 
 		BaseClass::UpdateOnRemove();
@@ -183,11 +183,11 @@ public:
 	}
 
 private:
-	EHANDLE		m_hRagdollMimic;
+	EHANDLE		m_pRagdollMimic;
 };
 
 BEGIN_DATADESC( CItem_HealthKit )
-	DEFINE_FIELD( m_hRagdollMimic, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_pRagdollMimic, FIELD_EHANDLE ),
 END_DATADESC()
 
 LINK_ENTITY_TO_CLASS( item_healthvial, CItem_HealthKit );
