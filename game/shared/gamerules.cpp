@@ -25,7 +25,6 @@
 	#include "voice_gamemgr.h"
 	#include "globalstate.h"
 	#include "player_resource.h"
-	#include "tactical_mission.h"
 	#include "gamestats.h"
 
 #endif
@@ -893,10 +892,4 @@ void CGameRules::ClientSettingsChanged( CBasePlayer *pPlayer )
 		pPlayer->SetHaptics( iHH != 0 );
 	}
 }
-#if 0
-CTacticalMissionManager *CGameRules::TacticalMissionManagerFactory( void )
-{
-	return new CTacticalMissionManager;
-}
-#endif
 #endif
