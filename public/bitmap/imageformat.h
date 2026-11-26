@@ -162,7 +162,7 @@ typedef enum _D3DFORMAT
 		D3DFMT_A2B10G10R10,
 		D3DFMT_A2R10G10B10,
 		D3DFMT_R16F,
-		D3DFMT_UNNAMED_27,		// name unknown; retail ToGL's decode table puts D3DFMT_D32 at 0x28
+		D3DFMT_G16R16,
 		D3DFMT_D32,
 
 		// adding fake D3D format names for the vendor specific ones (eases debugging/logging)
