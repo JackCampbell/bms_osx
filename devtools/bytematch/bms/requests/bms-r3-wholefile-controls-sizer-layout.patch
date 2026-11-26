@@ -127,8 +127,16 @@ diff --git a/vgui2/vgui_controls/BuildGroup.cpp b/vgui2/vgui_controls/BuildGroup
 diff --git a/vgui2/vgui_controls/Button.cpp b/vgui2/vgui_controls/Button.cpp
 --- a/vgui2/vgui_controls/Button.cpp
 +++ b/vgui2/vgui_controls/Button.cpp
-@@ -1074,6 +1074,16 @@
+@@ -1074,6 +1074,7 @@
  	}
+ }
+ 
++#line 1077
+ //-----------------------------------------------------------------------------
+ // Purpose: Override this to draw different focus border
+ //-----------------------------------------------------------------------------
+@@ -1086,6 +1087,15 @@
+ 	DrawDashedLine(tx1-1, ty0, tx1, ty1, 1, 1);		// right
  }
  
 +#if defined( LINUX )
@@ -140,15 +148,14 @@ diff --git a/vgui2/vgui_controls/Button.cpp b/vgui2/vgui_controls/Button.cpp
 +}
 +#endif
 +
-+#line 1077
  //-----------------------------------------------------------------------------
- // Purpose: Override this to draw different focus border
+ // Purpose: Size the object to its button and text.  - only works from in ApplySchemeSettings or PerformLayout()
  //-----------------------------------------------------------------------------
 diff --git a/vgui2/vgui_controls/Frame.cpp b/vgui2/vgui_controls/Frame.cpp
 --- a/vgui2/vgui_controls/Frame.cpp
 +++ b/vgui2/vgui_controls/Frame.cpp
-@@ -1634,6 +1634,14 @@
- 	return true;
+@@ -1626,6 +1626,13 @@
+ 	BaseClass::GetUserConfigSettings(userConfig);
  }
  
 +#if defined( LINUX )
@@ -158,6 +165,13 @@ diff --git a/vgui2/vgui_controls/Frame.cpp b/vgui2/vgui_controls/Frame.cpp
 +}
 +#endif
 +
+ //-----------------------------------------------------------------------------
+ // Purpose: optimization, return true if this control has any user config settings
+ //-----------------------------------------------------------------------------
+@@ -1634,6 +1641,7 @@
+ 	return true;
+ }
+ 
 +#line 1637
  //-----------------------------------------------------------------------------
  // Purpose: gets the default position and size on the screen to appear the first time (defaults to centered)
