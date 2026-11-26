@@ -244,6 +244,24 @@ static void transfer(GLuint shader, GLuint linear)
     glBlitFramebufferEXT(0, 0, 8, 8, 0, 0, 8, 8, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebufferEXT(GL_READ_FRAMEBUFFER_EXT, framebuffer);
     check("4x MSAA resolve", pass && read_red(GL_COLOR_ATTACHMENT0_EXT, 0.25f));
+
+    GLuint rg = texture(GL_RG16F, GL_RG, GL_HALF_FLOAT, NULL);
+    attach(GL_COLOR_ATTACHMENT0_EXT, rg);
+    glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, source);
+    glRenderbufferStorageMultisampleEXT(GL_RENDERBUFFER_EXT, 4, GL_RG16F, 8, 8);
+    pass = complete();
+    glUseProgram(shader);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glBindFramebufferEXT(GL_DRAW_FRAMEBUFFER_EXT, framebuffer);
+    glBlitFramebufferEXT(0, 0, 8, 8, 0, 0, 8, 8, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebufferEXT(GL_READ_FRAMEBUFFER_EXT, framebuffer);
+    GLfloat rg_pixel[4] = {};
+    glReadPixels(4, 4, 1, 1, GL_RGBA, GL_FLOAT, rg_pixel);
+    printf("RG16F=%g %g ", rg_pixel[0], rg_pixel[1]);
+    check("4x RG16F resolve", pass && fabsf(rg_pixel[0] - 0.25f) < 0.008f &&
+          fabsf(rg_pixel[1] - 0.5f) < 0.008f);
+    attach(GL_COLOR_ATTACHMENT0_EXT, linear);
+    glDeleteTextures(1, &rg);
     glDeleteRenderbuffersEXT(1, &msaa);
     glDeleteFramebuffersEXT(1, &source);
     glDeleteProgram(sample);

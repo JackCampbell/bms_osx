@@ -940,6 +940,9 @@ void GLMContext::Blit2( CGLMTex *srcTex, GLMRect *srcRect, int srcFace, int srcM
 
 	switch( srcTex->m_layout->m_format->m_glDataFormat )
 	{
+#ifdef OSX
+		case GL_RG:
+#endif
 		case GL_RED: case GL_BGRA:	case GL_RGB:	case GL_RGBA:	case GL_ALPHA:	case GL_LUMINANCE:	case GL_LUMINANCE_ALPHA:
 			formatClass = eColor;
 			blitMask = GL_COLOR_BUFFER_BIT;
@@ -1584,6 +1587,10 @@ void GLMContext::ResolveTex( CGLMTex *tex, bool forceDirty )
 		GLuint				blitMask = 0;
 		switch( tex->m_layout->m_format->m_glDataFormat )
 		{
+#ifdef OSX
+			case GL_RED:
+			case GL_RG:
+#endif
 			case GL_BGRA:
 			case GL_RGB:
 			case GL_RGBA:
