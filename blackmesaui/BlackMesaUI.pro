@@ -10,7 +10,7 @@
 TEMPLATE = lib
 TARGET = BlackMesaUI
 QT += quick qml gui network svg
-CONFIG += c++11 plugin
+CONFIG += c++11 plugin no_plugin_name_prefix
 
 HEADERS += \
 	BlackMesaUI.h \
