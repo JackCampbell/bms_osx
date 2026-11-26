@@ -1955,6 +1955,10 @@ private:
 	bool	m_active;
 	string_t m_iszListener;	// name of entity to look at while talking
 	CBaseEntity *m_pActivator;
+#ifdef PLATFORM_64BITS
+	// A save holds four bytes of this pointer (FIELD_EHANDLE), which cannot bring it back.
+	virtual void OnRestore() { BaseClass::OnRestore(); m_pActivator = NULL; }
+#endif
 
 	COutputEvent m_OnBeginSentence;
 	COutputEvent m_OnEndSentence;

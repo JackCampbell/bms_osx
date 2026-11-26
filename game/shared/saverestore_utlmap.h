@@ -14,6 +14,16 @@
 #pragma once
 #endif
 
+// The record sizes below measure the field type enumerators, which are as wide as
+// every saved type on i386 only.
+#ifdef PLATFORM_64BITS
+#define UTLMAP_SAVED_KEY_SIZE sizeof( typename UTLMAP::KeyType_t )
+#define UTLMAP_SAVED_ELEM_SIZE sizeof( typename UTLMAP::ElemType_t )
+#else
+#define UTLMAP_SAVED_KEY_SIZE sizeof(KEY_TYPE)
+#define UTLMAP_SAVED_ELEM_SIZE sizeof(FIELD_TYPE)
+#endif
+
 template <class UTLMAP, int KEY_TYPE, int FIELD_TYPE>
 class CUtlMapDataOps : public CDefSaveRestoreOps
 {
@@ -40,7 +50,7 @@ public:
 				NULL, 
 				NULL,
 				pKeyDatamap,
-				sizeof(KEY_TYPE),
+				UTLMAP_SAVED_KEY_SIZE,
 			},
 			
 			{
@@ -53,7 +63,7 @@ public:
 				NULL, 
 				NULL,
 				pFieldDatamap,
-				sizeof(FIELD_TYPE),
+				UTLMAP_SAVED_ELEM_SIZE,
 			}
 		};
 		
@@ -106,7 +116,7 @@ public:
 				NULL, 
 				NULL,
 				pKeyDatamap,
-				sizeof(KEY_TYPE),
+				UTLMAP_SAVED_KEY_SIZE,
 			},
 			
 			{
@@ -119,7 +129,7 @@ public:
 				NULL, 
 				NULL,
 				pFieldDatamap,
-				sizeof(FIELD_TYPE),
+				UTLMAP_SAVED_ELEM_SIZE,
 			}
 		};
 		

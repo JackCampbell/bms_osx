@@ -17,9 +17,17 @@
 //-----------------------------------------------------------------------------
 BEGIN_DATADESC( CPathTrack )
 
+#ifdef PLATFORM_64BITS
+	// The members are handles. As FIELD_CLASSPTR they would be read and written
+	// eight bytes wide; the saved record is a 4-byte entity index either way.
+	DEFINE_FIELD( m_pnext,			FIELD_EHANDLE ),
+	DEFINE_FIELD( m_pprevious,		FIELD_EHANDLE ),
+	DEFINE_FIELD( m_paltpath,		FIELD_EHANDLE ),
+#else
 	DEFINE_FIELD( m_pnext,			FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_pprevious,		FIELD_CLASSPTR ),
 	DEFINE_FIELD( m_paltpath,		FIELD_CLASSPTR ),
+#endif
 
 	DEFINE_KEYFIELD( m_flRadius,	FIELD_FLOAT, "radius" ),
 	DEFINE_FIELD( m_length,			FIELD_FLOAT ),

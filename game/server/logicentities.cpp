@@ -45,6 +45,10 @@ public:
 	DECLARE_DATADESC();
 
 	CMultiInputVar m_AllIntCompares;
+#ifdef PLATFORM_64BITS
+	// A save holds four bytes of the input list pointer, which cannot name the list again.
+	virtual void OnRestore() { BaseClass::OnRestore(); m_AllIntCompares.m_InputList = NULL; }
+#endif
 
 	// Input handlers
 	void InputValue( inputdata_t &inputdata );
@@ -63,7 +67,11 @@ BEGIN_DATADESC( CLogicCompareInteger )
 	DEFINE_KEYFIELD( m_iIntegerValue, FIELD_INTEGER, "IntegerValue" ),
 	DEFINE_KEYFIELD( m_iShouldCompareToValue, FIELD_INTEGER, "ShouldComparetoValue" ),
 
+#ifdef PLATFORM_64BITS
+	{ FIELD_INPUT, "m_AllIntCompares", { offsetof( classNameTypedef, m_AllIntCompares ), 0 }, 1, FTYPEDESC_SAVE, NULL, NULL, NULL, NULL, sizeof( int ) },
+#else
 	DEFINE_FIELD( m_AllIntCompares, FIELD_INPUT ),
+#endif
 
 	DEFINE_INPUTFUNC( FIELD_INPUT, "InputValue", InputValue ),
 	DEFINE_INPUTFUNC( FIELD_INPUT, "CompareValues", InputCompareValues ),

@@ -10778,7 +10778,12 @@ BEGIN_SIMPLE_DATADESC( AIScheduleState_t )
 	DEFINE_FIELD( fTaskStatus,			FIELD_INTEGER ),
 	DEFINE_FIELD( timeStarted,			FIELD_TIME ),
 	DEFINE_FIELD( timeCurTaskStarted,	FIELD_TIME ),
+#ifdef PLATFORM_64BITS
+	// Saved as 32 bits, as on i386. Restore() already replaces string pointers.
+	{ FIELD_INTEGER, "taskFailureCode", { offsetof( classNameTypedef, taskFailureCode ), 0 }, 1, FTYPEDESC_SAVE, NULL, NULL, NULL, NULL, sizeof( int ) },
+#else
 	DEFINE_FIELD( taskFailureCode,		FIELD_INTEGER ),
+#endif
 	DEFINE_FIELD( iTaskInterrupt,		FIELD_INTEGER ),
 	DEFINE_FIELD( bTaskRanAutomovement,	FIELD_BOOLEAN ),
 	DEFINE_FIELD( bTaskUpdatedYaw,		FIELD_BOOLEAN ),
