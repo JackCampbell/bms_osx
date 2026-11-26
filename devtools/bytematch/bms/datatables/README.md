@@ -48,3 +48,36 @@ Raw extraction output and `server.named.json` (the stripped `server.so` with twi
 `SendProp` 84 with a priority byte at 0x38 (CS:GO); `ConVar` 120 with value XOR'ed with `this`,
 competitive min/max and a callback vector (CS:GO); `ConCommand` callbacks at 0x18/0x1c;
 `ClientClass` and `ServerClass` as in the SDK.
+
+## Compare a Linux rebuild with retail
+
+Use the same Linux i386 depot and unmodified linked output for both passes.
+The Python tools require Unicorn, pyelftools and either `llvm-cxxfilt` or
+`c++filt` on PATH.
+
+```sh
+python3 compat_extract.py "$RETAIL" "$OUT/retail"
+python3 compat_extract.py "$REBUILT" "$OUT/rebuilt"
+python3 compat_diff.py "$OUT/retail" "$OUT/rebuilt" "$OUT/diff" \
+    --retail-symbols "$OUT/retail-maps" --rebuilt-symbols "$OUT/rebuilt-maps"
+python3 user_messages.py "$RETAIL/bms/bin/client.so" --symbols "$OUT/retail-maps/client.map"
+```
+
+The optional map directories take one `<module>.map` per module. Each row has a
+hex address and a mangled symbol. Use the rebuild's .dbg files to name symbols
+in its linked modules. The comparator keeps registration counts, field deltas,
+and callable symbol evidence in per-module JSON. A stripped or mislabeled
+address needs an instruction or call-site check. The scanner covers static
+initializers. Its size-based list of possible function-local statics needs
+confirmation at their constructors.
+
+`runtime_probe.sh` builds a Linux i386 smoke plugin and runs a dedicated map
+through the existing headless smoke harness. Mount the source at `/src`, the
+smoke SDK export at `/sdk`, and the Linux game tree that supplies the matching
+symbols at `/debug`. Set `DEBUG_SUFFIX=.dbg` when the linked build separates
+debug symbols. Use the other mounts described in [smoke/inner.sh](../smoke/inner.sh).
+Capture stdout and compare the `COMPAT` lines. The probe reads the CRC the
+engine stored during SendTable initialization, class IDs, event names and IDs,
+string-table names and capacities, and the server's user-message registry.
+`user_messages.py` covers the same message registrations in a client binary
+without launching the renderer.
