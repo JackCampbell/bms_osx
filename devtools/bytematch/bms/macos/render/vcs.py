@@ -18,9 +18,9 @@ WORK = Path("/Volumes/Expansion/mac-ports/blackmesa-work/bms-m1-render")
 
 
 def read_shader_archives(depot):
-    # BMS mounts its archives ahead of the shared HL2 archives.
-    directories = [*sorted((depot / "bms").glob("*_dir.vpk")),
-                   *sorted((depot / "hl2").glob("*_dir.vpk"))]
+    # SearchPaths in the retail gameinfo puts BMS before HL2, then the platform archives.
+    directories = [directory for name in ("bms", "hl2", "platform")
+                   for directory in sorted((depot / name).glob("*_dir.vpk"))]
     for directory in directories:
         for name, index, preload, position, size in entries(directory):
             if not name.lower().startswith("shaders/fxc/") or not name.lower().endswith(".vcs"):
