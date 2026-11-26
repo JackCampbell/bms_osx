@@ -181,6 +181,25 @@ def compare(left, right, addresses):
     return result
 
 
+def link_classes(server, client):
+    """Mirror CGameServer::AssignClassIds and CBaseClientState::LinkClasses."""
+    by_name = {}
+    duplicates = []
+    for cls in client['clientclasses']:
+        name = cls['name'].lower()
+        if name in by_name:
+            duplicates.append(cls['name'])
+        by_name.setdefault(name, cls)
+    rows = []
+    for class_id, sent in enumerate(server['serverclasses']):
+        received = by_name.get(sent['name'].lower())
+        rows.append(dict(id=class_id, name=sent['name'], send_table=sent['table'],
+                         recv_table=received['table'] if received else None,
+                         table_matches=received is not None and
+                         sent['table'].lower() == received['table'].lower()))
+    return dict(classes=rows, duplicate_client_names=duplicates)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('retail', type=Path)
@@ -203,6 +222,17 @@ def main():
             f'{kind} {len(data["delta"])}/{data["retail"]} changed'
             + (', order differs' if 'order' in data else '')
             for kind, data in result.items() if kind in KEYS and (data['retail'] or data['rebuilt'])))
+
+    for module in ('server', 'server_srv'):
+        pairs = [(root / (module + '.json'), root / 'client.json')
+                 for root in (args.retail, args.rebuilt)]
+        if not all(path.is_file() for pair in pairs for path in pair):
+            continue
+        retail, rebuilt = [link_classes(*(json.loads(path.read_text()) for path in pair))
+                           for pair in pairs]
+        path = args.output / (module + '.class-ids.json')
+        path.write_text(json.dumps(dict(retail=retail, rebuilt=rebuilt, equal=retail == rebuilt),
+                                   indent=1) + '\n')
 
 
 if __name__ == '__main__':
