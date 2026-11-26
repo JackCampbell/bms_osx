@@ -549,6 +549,20 @@ class Builder2(B.Builder):
         if lzma_idx is not None and tier1_idx is not None and lzma_idx > tier1_idx:
             libs.insert(tier1_idx, libs.pop(lzma_idx))
 
+        # These retail links place ConnectInterfaces and its companion
+        # functions before the tier1 code. Launcher puts appframework there too.
+        output = m["output"].lower()
+        if output in {"launcher", "scenefilecache", "serverbrowser", "shaderapiempty",
+                      "soundemittersystem"}:
+            archives = {lib.rsplit("\\", 1)[-1].lower(): lib for lib in libs}
+            tier1 = archives.get("tier1.lib")
+            if tier1 is not None:
+                early = ("appframework.lib", "interfaces.lib") if output == "launcher" else ("interfaces.lib",)
+                for name in early:
+                    if (archive := archives.get(name)) is not None:
+                        libs.remove(archive)
+                        libs.insert(libs.index(tier1), archive)
+
         # Static libraries' own prebuilts
         for d in deps:
             if d["type"] == "lib":
@@ -589,9 +603,8 @@ class Builder2(B.Builder):
             "/MAP:Release\\%s.map" % m["output"],
             "/ERRORREPORT:NONE",
         ]
-        if use_tmp_pdb:
-            args.append("/PDBALTPATH:C:\\Jenkins\\workspace\\bms_win32\\src\\%s\\Release\\%s.pdb" % (
-                proj.replace("/", "\\"), m["output"]))
+        if use_tmp_pdb or m["output"] in B.PDB_DIRECTORIES:
+            args.append(B.pdb_altpath(m))
         if m["type"] == "dll":
             args.append("/DLL")
             args.append("/IMPLIB:Release\\%s.lib" % m["output"])

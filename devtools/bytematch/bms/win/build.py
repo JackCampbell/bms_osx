@@ -24,6 +24,7 @@ WINE_BIN = os.path.join(T, "wine-stable-11.0_1/Wine Stable.app/Contents/Resource
 PREFIX = os.environ.get("BMS_WINEPREFIX", "/Volumes/Expansion/mac-ports/blackmesa-work/windows/prefix")
 JENKINS = "C:\\Jenkins\\workspace\\bms_win32\\src"
 JENKINS_LINK = os.path.join(PREFIX, "drive_c/Jenkins/workspace/bms_win32/src")
+PDB_DIRECTORIES = {"filesystem_stdio": "Release_Stdio", "stdshader_dbg": "Release_dbg"}
 
 # Defines every Jenkins module has that the VPCs only set for $SOURCESDK: retail has no RAD
 # Telemetry (no g_Telemetry export from tier0, no imports of it).
@@ -74,6 +75,12 @@ STANDINS = {"lib/public/ATI_Compress_MT_VC10.lib": "ati", "lib/public/nvtc.lib":
 
 def winpath(rel):
     return JENKINS + ("\\" + rel.replace("/", "\\") if rel else "")
+
+
+def pdb_altpath(module):
+    output = module["output"]
+    directory = PDB_DIRECTORIES.get(output, "Release")
+    return "/PDBALTPATH:" + winpath(f"{module['project_dir']}/{directory}/{output}.pdb")
 
 
 def env():
@@ -357,6 +364,8 @@ class Builder:
         args = ["/NOLOGO"] + m["link"] + ["/OUT:Release\\" + outname, "/PDB:Release\\%s.pdb" % m["output"],
                                           "/IMPLIB:Release\\%s.lib" % m["output"], "/MAP:Release\\%s.map" % m["output"],
                                           "/ERRORREPORT:NONE"]
+        if m["output"] in PDB_DIRECTORIES:
+            args.append(pdb_altpath(m))
         if m["type"] == "dll":
             args.append("/DLL")
         if force:
