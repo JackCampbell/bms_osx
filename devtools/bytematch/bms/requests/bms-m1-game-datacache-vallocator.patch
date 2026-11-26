@@ -1,0 +1,29 @@
+diff --git a/public/datacache/idatacache.h b/public/datacache/idatacache.h
+index 6a51a4386..231ebc57e 100644
+--- a/public/datacache/idatacache.h
++++ b/public/datacache/idatacache.h
+@@ -493,7 +493,7 @@ public:
+ 		m_pCache->EnsureCapacity(STORAGE_TYPE::EstimatedSize(createParams));
+ 		STORAGE_TYPE *pStore = STORAGE_TYPE::CreateResource( createParams );
+ 		DataCacheHandle_t handle;
+-		m_pCache->AddEx( (DataCacheClientID_t)pStore, pStore, pStore->Size(), flags, &handle);
++		m_pCache->AddEx( (DataCacheClientID_t)(uintp)pStore, pStore, pStore->Size(), flags, &handle);
+ 		return handle;
+ 	}
+ 
+diff --git a/public/vallocator.cpp b/public/vallocator.cpp
+index be7170339..c1476536f 100644
+--- a/public/vallocator.cpp
++++ b/public/vallocator.cpp
+@@ -8,7 +8,11 @@
+ 
+ #if !defined(_STATIC_LINKED) || defined(_SHARED_LIB)
+ 
++#ifdef OSX
++#include <malloc/malloc.h>
++#else
+ #include <malloc.h>
++#endif
+ #include "vallocator.h"
+ #include "basetypes.h"
+ 
