@@ -2982,7 +2982,15 @@ void CL_SetSteamCrashComment()
 //
 static ConCommand startupmenu( "startupmenu", &CL_CheckToDisplayStartupMenus, "Opens initial menu screen and loads the background bsp, but only if no other level is being loaded, and we're not in developer mode." );
 
+#ifdef LINUX
+static void CL_LanguageChanged( IConVar *, const char *, float )
+{
+}
+
+ConVar cl_language( "cl_language", "english", FCVAR_USERINFO, "Language (from HKCU\\Software\\Valve\\Steam\\Language)", CL_LanguageChanged );
+#else
 ConVar cl_language( "cl_language", "english", FCVAR_USERINFO, "Language (from HKCU\\Software\\Valve\\Steam\\Language)" );
+#endif
 void CL_InitLanguageCvar()
 {
 	if ( Steam3Client().SteamUtils() && IsLanguageSupportedBMS( Steam3Client().SteamUtils()->GetSteamUILanguage() ) )
