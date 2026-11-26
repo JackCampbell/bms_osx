@@ -6,6 +6,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "recvproxy_color.h"
 #include "c_newlights.h"
 #include "newrenderer.h"
 #include "newpostprocess.h"
@@ -52,9 +53,9 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightDir, DT_NewLightDir, CNewLightDir )
 	RecvPropFloat( RECVINFO( m_fDistFactor ) ),
 	RecvPropFloat( RECVINFO( m_fDiskRadius ) ),
 	RecvPropFloat( RECVINFO( m_fDiskInnerSizePercent ) ),
-	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropBool( RECVINFO( m_bUseToneMapRays ) ),
 	RecvPropBool( RECVINFO( m_bBoundsReady ) ),
 	RecvPropVector( RECVINFO( m_vecBounds_Min ) ),
@@ -157,8 +158,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightPoint, DT_NewLightPoint, CNewLightPoint )
 	RecvPropBool( RECVINFO( m_bLEditorSelected ) ),
 	RecvPropBool( RECVINFO( m_bEnabled ) ),
 	RecvPropInt( RECVINFO( m_iStyle ) ),
-	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropFloat( RECVINFO( m_fIntensity ) ),
 	RecvPropFloat( RECVINFO( m_fSpecMultiplier ) ),
 	RecvPropFloat( RECVINFO( m_fRange ) ),
@@ -187,11 +188,11 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightPoint, DT_NewLightPoint, CNewLightPoint )
 	RecvPropFloat( RECVINFO( m_fExposure ) ),
 	RecvPropFloat( RECVINFO( m_fDistFactor ) ),
 	RecvPropFloat( RECVINFO( m_fDiskRadius ) ),
-	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropInt( RECVINFO( m_nGodRaysType ) ),
 	RecvPropFloat( RECVINFO( m_fDiskInnerSizePercent ) ),
-	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorOuter ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropFloat( RECVINFO( m_fEll_FR_ConstA ) ),
 	RecvPropFloat( RECVINFO( m_fEll_FR_ConstB ) ),
 	RecvPropFloat( RECVINFO( m_fEll_SR_ConstA ) ),
@@ -552,8 +553,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpot, DT_NewLightSpot, CNewLightSpot )
 	RecvPropBool( RECVINFO( m_bReverseDir ) ),
 	RecvPropBool( RECVINFO( m_bEnabled ) ),
 	RecvPropInt( RECVINFO( m_iStyle ) ),
-	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorAmbient ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropFloat( RECVINFO( m_fIntensity ) ),
 	RecvPropFloat( RECVINFO( m_fSpecMultiplier ) ),
 	RecvPropFloat( RECVINFO( m_fRange ) ),
@@ -587,8 +588,8 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpot, DT_NewLightSpot, CNewLightSpot )
 	RecvPropFloat( RECVINFO( m_fExposure ) ),
 	RecvPropFloat( RECVINFO( m_fDistFactor ) ),
 	RecvPropFloat( RECVINFO( m_fDiskRadius ) ),
-	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorInner ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_tColorRays ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropString( RECVINFO( lightName ) ),
 	RecvPropBool( RECVINFO( m_bSRO_Brush ) ),
 	RecvPropBool( RECVINFO( m_bSRO_StaticProp ) ),
@@ -962,7 +963,7 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewLightSpawner, DT_NewLightSpawner, CNewLightsSpawn
 	RecvPropFloat( RECVINFO( m_fRowSpacing ) ),
 	RecvPropFloat( RECVINFO( m_fColSpacing ) ),
 	RecvPropBool( RECVINFO( m_bRandomColor ) ),
-	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_tColor ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropVector( RECVINFO( m_vecSpawnDir_Forward ) ),
 	RecvPropVector( RECVINFO( m_vecSpawnDir_Right ) ),
 END_RECV_TABLE()

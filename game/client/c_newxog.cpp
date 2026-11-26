@@ -5,6 +5,7 @@
 //=============================================================================//
 
 #include "cbase.h"
+#include "recvproxy_color.h"
 #include "c_newxog.h"
 #include "newpostprocess.h"
 
@@ -15,11 +16,11 @@ IMPLEMENT_CLIENTCLASS_DT( C_NewXogGlobal, DT_NewXogGlobal, CNewXogGlobal )
 	RecvPropBool( RECVINFO( m_bLEditorSelected ) ),
 	RecvPropBool( RECVINFO( m_bEnabled ) ),
 	RecvPropInt( RECVINFO( m_iXogType ) ),
-	RecvPropInt( RECVINFO( m_skyColorTop ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_skyColorTop ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropFloat( RECVINFO( m_skyBlendFactor ) ),
 	RecvPropInt( RECVINFO( m_iColorMode ) ),
-	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropString( RECVINFO( texName ) ),
 	RecvPropFloat( RECVINFO( m_distStart ) ),
 	RecvPropFloat( RECVINFO( m_distEnd ) ),
@@ -199,13 +200,14 @@ CTextureReference C_NewXogGlobal::GetGradTexture()
 }
 
 
-IMPLEMENT_CLIENTCLASS_DT( C_NewXogVolume, DT_NewXogVolume, CNewXogVolume )
+IMPLEMENT_CLIENTCLASS_DT_NOBASE( C_NewXogVolume, DT_NewXogVolume, CNewXogVolume )
+	RecvPropDataTable( "baseclass", 0, 0, C_BaseEntity::m_pClassRecvTable, DataTableRecvProxy_StaticDataTable ),
 	RecvPropBool( RECVINFO( m_bLEditorSelected ) ),
 	RecvPropBool( RECVINFO( m_bEnabled ) ),
 	RecvPropInt( RECVINFO( m_iXogType ) ),
 	RecvPropInt( RECVINFO( m_iColorMode ) ),
-	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_IntToColor32 ),
-	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_IntToColor32 ),
+	RecvPropInt( RECVINFO( m_colorTop ), 0, RecvProxy_Int32ToColor32 ),
+	RecvPropInt( RECVINFO( m_colorBottom ), 0, RecvProxy_Int32ToColor32 ),
 	RecvPropString( RECVINFO( texName ) ),
 	RecvPropFloat( RECVINFO( m_distStart ) ),
 	RecvPropFloat( RECVINFO( m_distEnd ) ),

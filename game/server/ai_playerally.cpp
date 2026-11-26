@@ -333,7 +333,7 @@ BEGIN_DATADESC( CAI_PlayerAlly )
 	DEFINE_EMBEDDED_AUTO_ARRAY(m_ConceptCategoryTimers),
 
 	DEFINE_KEYFIELD( m_bGameEndAlly, FIELD_BOOLEAN, "GameEndAlly" ),
-	DEFINE_FIELD( m_bCanSpeakWhileScripting, FIELD_BOOLEAN ),
+	DEFINE_KEYFIELD( m_bCanSpeakWhileScripting, FIELD_BOOLEAN, "CanSpeakWhileScripting" ),
 
 	DEFINE_FIELD( m_flHealthAccumulator, FIELD_FLOAT ),
 	DEFINE_FIELD( m_flTimeLastRegen, FIELD_TIME ),

@@ -6,6 +6,7 @@
 //=============================================================================//
 #include "cbase.h"
 #include "recvproxy.h"
+#include "recvproxy_color.h"
 
 // memdbgon must be the last include file in a .cpp file!!!
 #include "tier0/memdbgon.h"
@@ -21,6 +22,12 @@ void RecvProxy_IntToColor32( const CRecvProxyData *pData, void *pStruct, void *p
 	pOutColor->g = (unsigned char)((inColor >> 16) & 0xFF);
 	pOutColor->b = (unsigned char)((inColor >> 8) & 0xFF);
 	pOutColor->a = (unsigned char)(inColor & 0xFF);
+}
+
+void RecvProxy_Int32ToColor32( const CRecvProxyData *pData, void *pStruct, void *pOut )
+{
+	const uint32 color = LittleDWord( static_cast<uint32>( pData->m_Value.m_Int ) );
+	memcpy( pOut, &color, sizeof( color ) );
 }
 
 void RecvProxy_IntSubOne( const CRecvProxyData *pData, void *pStruct, void *pOut )
