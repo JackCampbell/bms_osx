@@ -56,7 +56,7 @@ private:
 	EHANDLE			m_hOwner;
 };
 
-LINK_ENTITY_TO_CLASS( npc_snark, CNPC_Snark );
+#line 60
 
 BEGIN_DATADESC( CNPC_Snark )
 	DEFINE_THINKFUNC( SnarkExplode ),
@@ -64,6 +64,9 @@ BEGIN_DATADESC( CNPC_Snark )
 	DEFINE_FIELD( m_hOwner, FIELD_EHANDLE ),
 	DEFINE_FIELD( m_fLifeTime, FIELD_FLOAT ),
 END_DATADESC()
+#line 59
+LINK_ENTITY_TO_CLASS( npc_snark, CNPC_Snark );
+#line 67
 
 //-----------------------------------------------------------------------------
 Class_T CNPC_Snark::Classify( void )
