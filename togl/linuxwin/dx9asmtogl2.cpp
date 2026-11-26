@@ -25,8 +25,13 @@
 // DX9AsmToGL2.cpp
 //------------------------------------------------------------------------------
 // Immediately include gl.h, etc. here to avoid compilation warnings.
+#ifdef OSX
+#include <OpenGL/gl.h>
+#include <OpenGL/glext.h>
+#else
 #include <GL/gl.h>
 #include <GL/glext.h>
+#endif
 
 #include "togl/rendermechanism.h"
 #include "tier0/dbg.h"
@@ -1212,6 +1217,18 @@ void D3DToGL::PrintParameterToString ( uint32 dwToken, uint32 dwSourceOrDest, ch
 				V_snprintf( buff, sizeof( buff ), "%s%d", szConstantRegName, dwRegNum );
 				strcat_s( pRegisterName, nBufLen, buff );
 			}
+#ifdef OSX
+			else if ( m_bVertexShader && dwRegNum >= DXABSTRACT_VS_PARAM_SLOTS )
+			{
+				// Do not emit a reference outside the vertex register bank that ToGL uploads.
+				if ( !m_bUnsupportedVertexConstant )
+					GLMDebugPrintf( "D3DToGL: vertex constant c%u is outside the ToGL vertex register bank.\n", dwRegNum );
+				m_bUnsupportedVertexConstant = true;
+				if ( dwToken & D3DSHADER_ADDRESSMODE_MASK )
+					SkipTokens( 1 );
+				strcat_s( pRegisterName, nBufLen, "vc[0]" );
+			}
+#endif
 			else if ( dwToken & D3DSHADER_ADDRESSMODE_MASK )  // Indirect addressing (e.g. skinning in a vertex shader)
 			{
 				char szConstantRegName[16];
@@ -3153,6 +3170,10 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	uint32 i, dwToken, nInstruction, nNumTokensToSkip;
 	char buff[256];
 
+#ifdef OSX
+	m_bUnsupportedVertexConstant = false;
+#endif
+
 	// obey options
 	m_bUseEnvParams = (options & D3DToGL_OptionUseEnvParams) != 0;
 	m_bDoFixupZ = (options & D3DToGL_OptionDoFixupZ) != 0;
@@ -3247,10 +3268,17 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	m_dwMajorVersion = D3DSHADER_VERSION_MAJOR( dwToken );
 	m_dwMinorVersion = D3DSHADER_VERSION_MINOR( dwToken );
 
+#ifdef OSX
+	const char *glslVersionText = "120";
+	const char *glslExtText = ( options & D3DToGL_OptionLegacyTextureLOD )
+		? "#extension GL_ARB_shader_texture_lod : require\n" : "";
+#else
 	// If pixel shader
 	const char *glslExtText = "#extension GL_ARB_shader_texture_lod : require\n";//m_bUseBindlessTexturing ? "#extension GL_NV_bindless_texture : require\n" : "";
 	// 7ls
 	const char *glslVersionText = "330 compatibility";
+
+#endif
 
 	if ( ( dwToken & 0xFFFF0000 ) == 0xFFFF0000 )
 	{
@@ -3262,7 +3290,11 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	{
 		m_bGenerateSRGBWriteSuffix = false;
 
+#ifdef OSX
+		V_snprintf( (char *)m_pBufHeaderCode->Base(), m_pBufHeaderCode->Size(), "#version %s\n%sinvariant gl_Position;\n//ATTRIBMAP-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx\n", glslVersionText, glslExtText );
+#else
 		V_snprintf( (char *)m_pBufHeaderCode->Base(), m_pBufHeaderCode->Size(), "#version %s\n%s//ATTRIBMAP-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx-xx\n", glslVersionText, glslExtText );
+#endif
 		
 		// find that first '-xx' which is where the attrib map will be written later.
 		pAttribMapStart = strstr( (char *)m_pBufHeaderCode->Base(), "-xx" ) + 1;
@@ -3272,7 +3304,16 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 
 	// GLSL helpers for D3D semantics GLSL lacks (D3D's rsq/log of 0, pow with a negative base, nrm of a zero vector)
 	StrcatToHeaderCode( "#define togl_screenSpacePixelLocation ( vec4 ( gl_FragCoord.xy - vec2( 0.5, 0.5 ), gl_FragCoord.zw ) )\n\n" );
+#ifdef OSX
+	StrcatToHeaderCode( "float togl_rsq(float x) { float v = abs(x); return v == 0.0 ? 3.402823466e+38 : inversesqrt(v); }\n" );
+	// MOVA rounds to the nearest integer, with ties toward the even integer.
+	StrcatToHeaderCode( "float roundEven(float x) { float lo = floor(x); float f = x-lo; return lo + (f == 0.5 ? mod(lo, 2.0) : step(0.5, f)); }\n" );
+	StrcatToHeaderCode( "vec2 roundEven(vec2 v) { return vec2(roundEven(v.x), roundEven(v.y)); }\n" );
+	StrcatToHeaderCode( "vec3 roundEven(vec3 v) { return vec3(roundEven(v.x), roundEven(v.y), roundEven(v.z)); }\n" );
+	StrcatToHeaderCode( "vec4 roundEven(vec4 v) { return vec4(roundEven(v.x), roundEven(v.y), roundEven(v.z), roundEven(v.w)); }\n" );
+#else
 	PrintToBuf( *m_pBufHeaderCode, "float togl_rsq(float x) { float v = abs(x); return v == 0.0 ? %s : inversesqrt(v); }\n", m_bVertexShader ? "3.402823466e+38" : "uintBitsToFloat(0x7F800000u)" );
+#endif
 	StrcatToHeaderCode( "vec2 togl_rsq(vec2 v) { return vec2(togl_rsq(v.x), togl_rsq(v.y)); }\n" );
 	StrcatToHeaderCode( "vec3 togl_rsq(vec3 v) { return vec3(togl_rsq(v.x), togl_rsq(v.y), togl_rsq(v.z)); }\n" );
 	StrcatToHeaderCode( "vec4 togl_rsq(vec4 v) { return vec4(togl_rsq(v.x), togl_rsq(v.y), togl_rsq(v.z), togl_rsq(v.w)); }\n\n" );
@@ -3684,7 +3725,11 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 
 	if ( m_bUsesDSTInstruction )
 	{
+#ifdef OSX
+		PrintToBuf( *m_pBufHeaderCode, "vec4 dst(vec4 src0,vec4 src1) { return vec4(1.0,src0.y*src1.y,src0.z,src1.w); }\n" );
+#else
 		PrintToBuf( *m_pBufHeaderCode, "vec4 dst(vec4 src0,vec4 src1) { return vec4(1.0f,src0.y*src1.y,src0.z,src1.w); }\n" );
+#endif
 	}
 	
 	if ( m_bDeclareAddressReg )
@@ -3882,7 +3927,11 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 	{
 		StrcatToALUCode( "vec3 sRGBFragData;\n" );
 		StrcatToALUCode( "sRGBFragData.xyz = log( gl_FragData[0].xyz );\n" );
+#ifdef OSX
+		StrcatToALUCode( "sRGBFragData.xyz = sRGBFragData.xyz * vec3( 0.454545 );\n" );
+#else
 		StrcatToALUCode( "sRGBFragData.xyz = sRGBFragData.xyz * vec3( 0.454545f, 0.454545f, 0.454545f );\n" );
+#endif
 		StrcatToALUCode( "sRGBFragData.xyz = exp( sRGBFragData.xyz );\n" );
 		StrcatToALUCode( "gl_FragData[0].xyz = mix( gl_FragData[0].xyz, sRGBFragData, flSRGBWrite );\n" );
 	}
@@ -3905,5 +3954,9 @@ int D3DToGL::TranslateShader( uint32* code, CUtlBuffer *pBufDisassembledCode, bo
 		printf("\n************* translation complete\n\n " );
 	}
 
+#ifdef OSX
+	if ( m_bUnsupportedVertexConstant )
+		return DISASM_ERROR;
+#endif
 	return DISASM_OK;
 }

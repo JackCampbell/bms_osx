@@ -133,7 +133,7 @@ CGLMProgram::CGLMProgram( GLMContext *ctx, EGLMProgramType type )
 	GLMShaderDesc *glslDesc = &m_descs[ kGLMGLSL ];
 	GLenum glslStage = GLMProgTypeToGLSLEnum( m_type );
 
-	glslDesc->m_object.glsl = (GLhandleARB)gGL->glCreateShader( glslStage );
+	glslDesc->m_object.glsl = (decltype(glslDesc->m_object.glsl))gGL->glCreateShader( glslStage );
 
 	m_shaderName[0] = '\0';
 
@@ -826,7 +826,7 @@ CGLMShaderPair::CGLMShaderPair( GLMContext *ctx  )
 	m_ctx = ctx;
 	m_vertexProg = m_fragmentProg = NULL;
 
-	m_program = (GLhandleARB)gGL->glCreateProgram();
+	m_program = (decltype(m_program))gGL->glCreateProgram();
 
 	m_locVertexParams = -1;
 	m_locVertexBoneParams = -1;
@@ -1026,7 +1026,13 @@ bool CGLMShaderPair::ValidateProgramPair()
 bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 {
 	static bool bTimeShaderCompiles = (CommandLine()->FindParm( "-gl_time_shader_compiles" ) != 0);
+#ifdef OSX
+	const bool bUseBinaryCache = gGL->m_bHave_GL_ARB_get_program_binary &&
+		gGL->glProgramBinary && gGL->glGetProgramBinary &&
+		( CommandLine()->FindParm( "-gldisablebinarycache" ) == 0 );
+#else
 	static bool bUseBinaryCache = (CommandLine()->FindParm( "-gldisablebinarycache" ) == 0);
+#endif
 	// If using "-gl_time_shader_compiles", keeps track of total cycle count spent on shader compiles.
 	CFastTimer shaderCompileTimer;
 	if (bTimeShaderCompiles)
@@ -1153,8 +1159,8 @@ bool CGLMShaderPair::SetProgramPair( CGLMProgram *vp, CGLMProgram *fp )
 			fpDesc->m_object.glsl = 0;
 		}
 
-		vpDesc->m_object.glsl = (GLhandleARB)gGL->glCreateShader( GL_VERTEX_SHADER );
-		fpDesc->m_object.glsl = (GLhandleARB)gGL->glCreateShader( GL_FRAGMENT_SHADER );
+		vpDesc->m_object.glsl = (decltype(vpDesc->m_object.glsl))gGL->glCreateShader( GL_VERTEX_SHADER );
+		fpDesc->m_object.glsl = (decltype(fpDesc->m_object.glsl))gGL->glCreateShader( GL_FRAGMENT_SHADER );
 		gGL->glShaderSource( (GLuint)vpDesc->m_object.glsl, 1, &pVPText, &vpDesc->m_textLength );
 		gGL->glShaderSource( (GLuint)fpDesc->m_object.glsl, 1, &pFPText, &fpDesc->m_textLength );
 		gGL->glCompileShader( (GLuint)vpDesc->m_object.glsl );

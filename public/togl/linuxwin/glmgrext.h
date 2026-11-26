@@ -32,6 +32,9 @@
 #ifdef OSX
 #include <OpenGL/gl.h>
 #include <OpenGL/glext.h>
+#ifndef GL_PROGRAM_BINARY_LENGTH
+#define GL_PROGRAM_BINARY_LENGTH 0x8741
+#endif
 #elif defined(DX_TO_GL_ABSTRACTION)
 #include <GL/gl.h>
 #include <GL/glext.h>

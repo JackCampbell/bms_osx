@@ -1214,6 +1214,12 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 
 	pCaps->VertexShaderVersion			=	0x300;	// model 3.0
 	pCaps->MaxVertexShaderConst			=	DXABSTRACT_VS_PARAM_SLOTS;	// number of vertex shader constant registers
+#ifdef OSX
+	GLint uniformComponents = 0;
+	gGL->glGetIntegerv( GL_MAX_VERTEX_UNIFORM_COMPONENTS, &uniformComponents );
+	// Reserve one vec4 for vcscreen and one for the scalar control uniforms.
+	pCaps->MaxVertexShaderConst = MIN( DXABSTRACT_VS_PARAM_SLOTS, MAX( 0, uniformComponents / 4 - 2 ) );
+#endif
 
 	pCaps->PixelShaderVersion			=	0x300;	// model 3.0
 
@@ -1226,6 +1232,12 @@ static void FillD3DCaps9( const GLMRendererInfoFields &glmRendererInfo, D3DCAPS9
 	//pCaps->m_SupportsPixelShaders_2_b = 1;
 
 	pCaps->NumSimultaneousRTs					=	4;         // Will be at least 1
+#ifdef OSX
+	GLint drawBuffers = 0, colorAttachments = 0;
+	gGL->glGetIntegerv( GL_MAX_DRAW_BUFFERS, &drawBuffers );
+	gGL->glGetIntegerv( GL_MAX_COLOR_ATTACHMENTS_EXT, &colorAttachments );
+	pCaps->NumSimultaneousRTs = MAX( 1, MIN( 4, MIN( drawBuffers, colorAttachments ) ) );
+#endif
 	pCaps->MaxVertexShader30InstructionSlots	=	32768; 
 	pCaps->MaxPixelShader30InstructionSlots		=	32768;
 
@@ -1327,6 +1339,54 @@ HRESULT IDirect3D9::GetAdapterIdentifier( UINT Adapter, DWORD Flags, D3DADAPTER_
 	
 	return S_OK;
 }
+
+#ifdef OSX
+static bool TestFramebufferFormat( D3DFORMAT format, bool srgb )
+{
+	if ( !gGL->m_bHave_GL_EXT_framebuffer_object || !gGL->m_bHave_GL_EXT_framebuffer_blit )
+		return false;
+
+	const GLMTexFormatDesc *desc = GetFormatDesc( format );
+	if ( !desc || desc->m_chunkSize != 1 )
+		return false;
+
+	const GLenum internalFormat = srgb ? desc->m_glIntFormatSRGB : desc->m_glIntFormat;
+	if ( !internalFormat )
+		return false;
+
+	GLint oldTexture, oldDraw, oldRead, oldUnpackBuffer;
+	gGL->glGetIntegerv( GL_TEXTURE_BINDING_2D, &oldTexture );
+	gGL->glGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING_EXT, &oldDraw );
+	gGL->glGetIntegerv( GL_READ_FRAMEBUFFER_BINDING_EXT, &oldRead );
+	gGL->glGetIntegerv( GL_PIXEL_UNPACK_BUFFER_BINDING, &oldUnpackBuffer );
+
+	GLuint texture, fbo;
+	gGL->glGenTextures( 1, &texture );
+	gGL->glBindTexture( GL_TEXTURE_2D, texture );
+	gGL->glBindBufferARB( GL_PIXEL_UNPACK_BUFFER, 0 );
+	gGL->glTexImage2D( GL_TEXTURE_2D, 0, internalFormat, 4, 4, 0,
+		desc->m_glDataFormat, desc->m_glDataType, NULL );
+
+	const bool depth = desc->m_glDataFormat == GL_DEPTH_COMPONENT || desc->m_glDataFormat == GL_DEPTH_STENCIL_EXT;
+	gGL->glGenFramebuffersEXT( 1, &fbo );
+	gGL->glBindFramebufferEXT( GL_FRAMEBUFFER_EXT, fbo );
+	gGL->glFramebufferTexture2DEXT( GL_FRAMEBUFFER_EXT, depth ? GL_DEPTH_ATTACHMENT_EXT : GL_COLOR_ATTACHMENT0_EXT,
+		GL_TEXTURE_2D, texture, 0 );
+	if ( desc->m_glDataFormat == GL_DEPTH_STENCIL_EXT )
+		gGL->glFramebufferTexture2DEXT( GL_FRAMEBUFFER_EXT, GL_STENCIL_ATTACHMENT_EXT, GL_TEXTURE_2D, texture, 0 );
+	gGL->glDrawBuffer( depth ? GL_NONE : GL_COLOR_ATTACHMENT0_EXT );
+	gGL->glReadBuffer( depth ? GL_NONE : GL_COLOR_ATTACHMENT0_EXT );
+	const bool complete = gGL->glCheckFramebufferStatusEXT( GL_FRAMEBUFFER_EXT ) == GL_FRAMEBUFFER_COMPLETE_EXT;
+
+	gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, oldDraw );
+	gGL->glBindFramebufferEXT( GL_READ_FRAMEBUFFER_EXT, oldRead );
+	gGL->glBindBufferARB( GL_PIXEL_UNPACK_BUFFER, oldUnpackBuffer );
+	gGL->glBindTexture( GL_TEXTURE_2D, oldTexture );
+	gGL->glDeleteFramebuffersEXT( 1, &fbo );
+	gGL->glDeleteTextures( 1, &texture );
+	return complete;
+}
+#endif
 
 HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORMAT AdapterFormat,DWORD Usage,D3DRESOURCETYPE RType,D3DFORMAT CheckFormat)
 {
@@ -1549,6 +1609,16 @@ HRESULT IDirect3D9::CheckDeviceFormat(UINT Adapter,D3DDEVTYPE DeviceType,D3DFORM
 		break;
 	}
 	
+#ifdef OSX
+	const DWORD framebufferUsage = D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL |
+		D3DUSAGE_QUERY_SRGBWRITE | D3DUSAGE_QUERY_POSTPIXELSHADER_BLENDING;
+	if ( result == S_OK && ( ( Usage & framebufferUsage ) || RType == D3DRTYPE_SURFACE ) &&
+		!TestFramebufferFormat( CheckFormat, ( Usage & D3DUSAGE_QUERY_SRGBWRITE ) != 0 ) )
+	{
+		result = D3DERR_NOTAVAILABLE;
+	}
+#endif
+
 	return result;
 }
 
@@ -3868,6 +3938,10 @@ HRESULT IDirect3DDevice9::CreatePixelShader(CONST DWORD* pFunction,IDirect3DPixe
 			}
 		}
 
+#ifdef OSX
+		if ( gGL->m_bHave_GL_ARB_shader_texture_lod )
+			glslPixelShaderOptions |= D3DToGL_OptionLegacyTextureLOD;
+#endif
 		g_D3DToOpenGLTranslatorGLSL.TranslateShader( (uint32 *) pFunction, &tempbuf, &bVertexShader, glslPixelShaderOptions, nShadowDepthSamplerMask, nCentroidMask, pDebugLabel );
 			
 		transbuf.PutString( (char*)tempbuf.Base() );
@@ -4152,7 +4226,16 @@ HRESULT IDirect3DDevice9::CreateVertexShader(CONST DWORD* pFunction, IDirect3DVe
 			glslVertexShaderOptions |= D3DToGL_OptionGenerateBoneUniformBuffer;
 		}
 
+#ifdef OSX
+		if ( gGL->m_bHave_GL_ARB_shader_texture_lod )
+			glslVertexShaderOptions |= D3DToGL_OptionLegacyTextureLOD;
+#endif
+#ifdef OSX
+		if ( g_D3DToOpenGLTranslatorGLSL.TranslateShader( (uint32 *) pFunction, &tempbuf, &bVertexShader, glslVertexShaderOptions, -1, nCentroidMask, pDebugLabel ) != DISASM_OK )
+			return D3DERR_INVALIDCALL;
+#else
 		g_D3DToOpenGLTranslatorGLSL.TranslateShader( (uint32 *) pFunction, &tempbuf, &bVertexShader, glslVertexShaderOptions, -1, nCentroidMask, pDebugLabel );
+#endif
 			
 		transbuf.PutString( (char*)tempbuf.Base() );
 		transbuf.PutString( "\n\n" );	// whitespace

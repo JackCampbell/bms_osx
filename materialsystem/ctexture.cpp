@@ -32,7 +32,11 @@
 #endif
 #include "colorspace.h"
 #include "string.h"
+#ifdef OSX
+#include <malloc/malloc.h>
+#else
 #include <malloc.h>
+#endif
 #include <stdlib.h>
 #include "utlmemory.h"
 #include "IHardwareConfigInternal.h"
@@ -4236,7 +4240,11 @@ bool CTexture::UpdateExcludedState( void )
 
 void CTextureStreamingJob::OnAsyncFindComplete( ITexture* pTex, void* pExtraArgs )
 {
+#ifdef OSX
+	const intptr_t cArgsAsInt = reinterpret_cast<intptr_t>(pExtraArgs);
+#else
 	const int cArgsAsInt = ( int ) pExtraArgs;
+#endif
 
 	Assert( m_pOwner == NULL || m_pOwner == pTex );
 	if ( m_pOwner )

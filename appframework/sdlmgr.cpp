@@ -6,6 +6,9 @@
 
 #include "SDL.h"
 #include "SDL_opengl.h"
+#ifdef OSX
+#include <OpenGL/OpenGL.h>
+#endif
 
 #include "appframework/ilaunchermgr.h"
 #include "inputsystem/ButtonCode.h"
@@ -479,9 +482,11 @@ InitReturnVal_t CSDLMgr::Init()
 			SDL_GL_SetAttribute( SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_DEBUG_FLAG );
 		}
 
+#ifndef OSX
 		SDL_GL_SetAttribute( SDL_GL_CONTEXT_MAJOR_VERSION, 3 );
 		SDL_GL_SetAttribute( SDL_GL_CONTEXT_MINOR_VERSION, 3 );
 		SDL_GL_SetAttribute( SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY );
+#endif
 
 		if (SDL_GL_LoadLibrary(NULL) == -1)
 			Error( "SDL_GL_LoadLibrary(NULL) failed: %s", SDL_GetError() );
@@ -559,6 +564,10 @@ InitReturnVal_t CSDLMgr::Init()
 	SET_GL_ATTR(SDL_GL_DOUBLEBUFFER, 1);
 
 #ifdef OSX
+	// A zero profile mask selects the CGL legacy profile.
+	SET_GL_ATTR(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+	SET_GL_ATTR(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+	SET_GL_ATTR(SDL_GL_CONTEXT_PROFILE_MASK, 0);
 	SET_GL_ATTR(SDL_GL_DEPTH_SIZE, 0);
 #else
 	SET_GL_ATTR(SDL_GL_DEPTH_SIZE, 24);
@@ -714,6 +723,9 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 	int flags = SDL_WINDOW_HIDDEN;
 #if defined( DX_TO_GL_ABSTRACTION )
 	flags |= SDL_WINDOW_OPENGL;
+#ifdef OSX
+	flags |= SDL_WINDOW_ALLOW_HIGHDPI;
+#endif
 #endif
 	m_Window = SDL_CreateWindow( pTitle, x, y, width, height,  flags );
 
@@ -792,8 +804,15 @@ bool CSDLMgr::CreateHiddenGameWindow( const char *pTitle, int width, int height 
 
 	gGL->glGenFramebuffersEXT(1, &m_readFBO);
 
+#ifdef OSX
+	int drawableWidth, drawableHeight;
+	SDL_GL_GetDrawableSize( m_Window, &drawableWidth, &drawableHeight );
+	gGL->glViewport( 0, 0, drawableWidth, drawableHeight );
+	gGL->glScissor( 0, 0, drawableWidth, drawableHeight );
+#else
 	gGL->glViewport(0, 0, width, height);    /* Reset The Current Viewport And Perspective Transformation */
 	gGL->glScissor(0, 0, width, height);    /* Reset The Current Viewport And Perspective Transformation */
+#endif
 
 	// Blank out the initial window, so we're not looking at uninitialized
 	//  video RAM trash until we start proper drawing.
@@ -1118,7 +1137,17 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			if (swapInterval < 0 && (m_lastKnownSwapInterval == 0 || m_lastKnownSwapInterval == kBogusSwapInterval))  {
 				swapInterval = -swapInterval;
 			}
+#ifdef OSX
+			if ( CGLContextObj context = CGLGetCurrentContext() )
+			{
+				const GLint interval = MAX( 0, swapInterval );
+				const CGLError error = CGLSetParameter( context, kCGLCPSwapInterval, &interval );
+				if ( error != kCGLNoError )
+					Warning( "CGL swap interval: %s\n", CGLErrorString( error ) );
+			}
+#else
 			SDL_GL_SetSwapInterval(swapInterval);
+#endif
 		}
 
 		m_lastKnownSwapInterval = swapInterval;
@@ -1135,16 +1164,16 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 		if ( params->m_useBlit ) // FBO blit path - which is what we *should* be using.  But if the params say no, then don't do it because the ext is not there.
 		{
 			// bind a quickie FBO to enclose the source texture
-			GLint	myreadfb = 1000;
+			GLuint myreadfb = m_readFBO;
 
-			glBindFramebufferEXT( GL_READ_FRAMEBUFFER_EXT, myreadfb);
+			gGL->glBindFramebufferEXT( GL_READ_FRAMEBUFFER_EXT, myreadfb);
 			CheckGLError( __LINE__ );
 
-			glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, 0);		// to the default FB/backbuffer
+			gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, 0);		// to the default FB/backbuffer
 			CheckGLError( __LINE__ );
 
 			// attach source tex to source FB
-			glFramebufferTexture2DEXT( GL_READ_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, params->m_srcTexName, 0);
+			gGL->glFramebufferTexture2DEXT( GL_READ_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, params->m_srcTexName, 0);
 			CheckGLError( __LINE__ );
 
 			// blit
@@ -1160,7 +1189,7 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			int dstxmax = 0;
 			int dstymax = 0;
 
-			SDL_GetWindowSize(m_Window, &dstxmax, &dstymax);
+			SDL_GL_GetDrawableSize(m_Window, &dstxmax, &dstymax);
 
 			if (gl_blit_halfx.GetInt())
 			{
@@ -1180,20 +1209,26 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			// go NEAREST if sizes match
 			GLenum filter = ( ((srcxmax-srcxmin)==(dstxmax-dstxmin)) && ((srcymax-srcymin)==(dstymax-dstymin)) ) ? GL_NEAREST : GL_LINEAR;
 
-			glBlitFramebufferEXT(
+			// Present the encoded backbuffer without applying another sRGB conversion.
+			const GLboolean bSRGB = glIsEnabled( GL_FRAMEBUFFER_SRGB_EXT );
+			if ( bSRGB )
+				glDisable( GL_FRAMEBUFFER_SRGB_EXT );
+			gGL->glBlitFramebufferEXT(
 					/* src min and maxes xy xy */ srcxmin, srcymin,				srcxmax,srcymax,
 					/* dst min and maxes xy xy */ dstxmin, dstymax,				dstxmax,dstymin,		// note yflip here
 					GL_COLOR_BUFFER_BIT, filter );
+			if ( bSRGB )
+				glEnable( GL_FRAMEBUFFER_SRGB_EXT );
 			CheckGLError( __LINE__ );
 
 			// detach source tex
-			glFramebufferTexture2DEXT( GL_READ_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, 0, 0);
+			gGL->glFramebufferTexture2DEXT( GL_READ_FRAMEBUFFER_EXT, GL_COLOR_ATTACHMENT0_EXT, GL_TEXTURE_2D, 0, 0);
 			CheckGLError( __LINE__ );
 
-			glBindFramebufferEXT( GL_READ_FRAMEBUFFER_EXT, 0);
+			gGL->glBindFramebufferEXT( GL_READ_FRAMEBUFFER_EXT, 0);
 			CheckGLError( __LINE__ );
 
-			glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, 0);		// to the default FB/backbuffer
+			gGL->glBindFramebufferEXT( GL_DRAW_FRAMEBUFFER_EXT, 0);		// to the default FB/backbuffer
 			CheckGLError( __LINE__ );
 
 		}
@@ -1202,7 +1237,7 @@ void CSDLMgr::ShowPixels( CShowPixelsParams *params )
 			// old blit - gets very dark output with sRGB sources... not good
 			bool texing = true;
 
-			glUseProgram(NULL);
+			gGL->glUseProgram(0);
 
 			glDisable( GL_DEPTH_TEST );
 			glDepthMask( GL_FALSE );
@@ -1968,7 +2003,11 @@ void CSDLMgr::DisplayedSize( uint &width, uint &height )
 	SDLAPP_FUNC;
 
 	int w, h;
+#ifdef OSX
+	SDL_GL_GetDrawableSize(m_Window, &w, &h);
+#else
 	SDL_GetWindowSize(m_Window, &w, &h);
+#endif
 	width = (uint) w;
 	height = (uint) h;
 }

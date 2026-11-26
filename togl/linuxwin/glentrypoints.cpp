@@ -392,6 +392,9 @@ COpenGLEntryPoints::COpenGLEntryPoints()
 	// Bone uniform buffers are off on AMD unless forced.
 	bool bForceBoneUniformBuffers = CommandLine()->CheckParm( "-gl_force_enable_bone_uniform_buffers" ) != NULL;
 	m_bUseBoneUniformBuffers = !CommandLine()->CheckParm( "-gl_disable_bone_uniform_buffers" ) && ( ( m_nDriverProvider != cGLDriverProviderAMD ) || bForceBoneUniformBuffers );
+#ifdef OSX
+	m_bUseBoneUniformBuffers = m_bUseBoneUniformBuffers && m_bHave_GL_ARB_uniform_buffer_object;
+#endif
 	m_ShaderCacheKeyData.m_nFlags |= !m_bUseBoneUniformBuffers;
 
 	MD5Context_t md5Context;
