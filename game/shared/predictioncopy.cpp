@@ -1212,7 +1212,7 @@ void CPredictionCopy::CopyFields( int chain_count, datamap_t *pRootMap, typedesc
 			}
 			break;
 		case FIELD_VOID:
-		case FIELD_TYPECOUNT:
+		case FIELD_VECTOR4D:	// Retail's switch covers 0..29 and ignores 29; FIELD_TYPECOUNT is 30.
 			{
 				// Don't do anything, it's an empty data description
 			}
