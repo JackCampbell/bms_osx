@@ -12,7 +12,7 @@
 #include "tier0/dbg.h"
 
 #ifdef OSX
-#include <CoreServices/CoreServices.h>
+#include <sys/sysctl.h>
 #endif
 
 //-----------------------------------------------------------------------------
@@ -105,64 +105,26 @@ EOSType GetOSType()
 #elif defined(OSX)
 	if ( eOSVersion == k_eOSUnknown )
 	{
-		SInt32 MajorVer = 0;
-		SInt32 MinorVer = 0;
-		SInt32 PatchVer = 0;
-		OSErr err = noErr;
-		err = Gestalt( gestaltSystemVersionMajor, &MajorVer );
-		if ( err != noErr )
-			return k_eOSUnknown;
-		err = Gestalt( gestaltSystemVersionMinor, &MinorVer );
-		if ( err != noErr )
-			return k_eOSUnknown;
-		err = Gestalt( gestaltSystemVersionBugFix, &PatchVer );
-		if ( err != noErr )
-			return k_eOSUnknown;
-		
-		switch ( MajorVer )
+		char version[32];
+		size_t length = sizeof(version);
+		int major = 0, minor = 0, patch = 0;
+		if ( sysctlbyname( "kern.osproductversion", version, &length, NULL, 0 ) != 0 ||
+			sscanf( version, "%d.%d.%d", &major, &minor, &patch ) < 1 )
 		{
-			case 10:
-			{
-				switch( MinorVer )
-				{
-					case 4:
-						eOSVersion = k_eMacOS104;
-						break;
-					case 5:
-						eOSVersion = k_eMacOS105;						
-						switch ( PatchVer )
-						{
-							case 8:
-								eOSVersion = k_eMacOS1058;								
-							default:
-								break;
-						}
-						break;
-					case 6:
-						eOSVersion = k_eMacOS106;
-						switch ( PatchVer )
-						{
-							case 1:
-							case 2:
-								break;
-							case 3:
-							default:
-								// note the default here - 10.6.4 (5,6...) >= 10.6.3, so we want to 
-								// identify as 10.6.3 for sysreqs purposes
-								eOSVersion = k_eMacOS1063;
-								break;
-						}
-						break;
-					case 7:
-						eOSVersion = k_eMacOS107;							
-						break;
-					default:
-						break;
-				}
-			}
-			default:
-				break;
+			return k_eMacOSUnknown;
 		}
+
+		// Later macOS releases satisfy the highest requirement in EOSType.
+		if ( major > 10 || ( major == 10 && minor >= 7 ) )
+			eOSVersion = k_eMacOS107;
+		else if ( major == 10 && minor == 6 )
+			eOSVersion = patch >= 3 ? k_eMacOS1063 : k_eMacOS106;
+		else if ( major == 10 && minor == 5 )
+			eOSVersion = patch >= 8 ? k_eMacOS1058 : k_eMacOS105;
+		else if ( major == 10 && minor == 4 )
+			eOSVersion = k_eMacOS104;
+		else
+			eOSVersion = k_eMacOSUnknown;
 	}
 #elif defined(LINUX)
 	if ( eOSVersion == k_eOSUnknown )
