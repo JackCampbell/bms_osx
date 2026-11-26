@@ -31,7 +31,11 @@ class CStackCrawlParams;
 
 typedef struct SDL_Cursor SDL_Cursor;
 
+#ifdef _LINUX
+class ILauncherMgr : public CBaseAppSystem< IAppSystem >
+#else
 class ILauncherMgr : public IAppSystem
+#endif
 {
 public:
 	virtual bool Connect( CreateInterfaceFn factory ) = 0;
