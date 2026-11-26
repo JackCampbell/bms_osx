@@ -564,6 +564,7 @@ PathMod_t pathmatch( const char *pszIn, char **ppszOut, bool bAllowBasenameMisma
 
 	if ( pPath )
 	{
+#ifndef OSX
 		// I believe this code is broken. I'm guessing someone wanted to avoid lowercasing
 		//	the path before the steam directory - but it's actually skipping lowercasing
 		//	whenever steam is found anywhere - including the filename. For example, 
@@ -623,6 +624,7 @@ PathMod_t pathmatch( const char *pszIn, char **ppszOut, bool bAllowBasenameMisma
 			}
 		}
 
+#endif
 		if ( s_pszDbgPathMatch && strcasestr( s_pszDbgPathMatch, pszIn ) )
 		{
 			DEBUG_MSG( "Breaking '%s' in '%s'\n", pszIn, s_pszDbgPathMatch );
@@ -699,10 +701,14 @@ private:
 #ifdef OSX
 bool PathMatchDarwin( const char *pPath, char *pResolved, size_t nResolvedSize )
 {
-	CWrap matched( pPath, false );
-	if ( matched.GetBest() == pPath || strlen( matched.GetBest() ) >= nResolvedSize )
+	if ( !pPath || !*pPath )
 		return false;
-	memcpy( pResolved, matched.GetBest(), strlen( matched.GetBest() ) + 1 );
+	CWrap matched( pPath, false );
+	const char *best = matched.GetBest();
+	const size_t length = strlen( best );
+	if ( strcmp( best, pPath ) == 0 || length >= nResolvedSize || access( best, F_OK ) != 0 )
+		return false;
+	memcpy( pResolved, best, length + 1 );
 	return true;
 }
 #elif defined(MAIN_TEST)
