@@ -55,6 +55,10 @@ def configure(conf):
     ]
     if arch == 'arm64':
         conf.env.DEFINES += ['PLATFORM_ARM64=1']
+    else:
+        # Clang rejects Crypto++ 5.6.1's Intel-syntax inline assembly. The define
+        # changes class alignment in its headers, so every file gets it.
+        conf.env.DEFINES += ['CRYPTOPP_DISABLE_ASM']
 
     # An arm64 SDK can supply the Intel compile pass. Intel linkage still
     # requires Intel slices, so prefer /usr/local/opt when they are installed.
