@@ -1,0 +1,26 @@
+Integration 12 (bms-int-12) merge and fix log. Base 46a7fc843 (= bms-xengine, integration 11).
+No merge had a conflict; the four lanes touched disjoint files.
+
+Merges (by the coordinator, 2026-11-26)
+  bms-r5-open-items   6e15730e7  6 commits   merge eb54bf588
+  bms-r5-ui-modules   b3137cf4b  3 commits   merge c0298c165
+  bms-r5-compat       bd9902186  5 commits   merge 5791da5e8
+  bms-r5-port-audit   9ff0bd9e3  1 commit    merge 31f703687  (audit tooling only)
+
+Request patches (each applied once, unchanged, as its own commit; none skipped; all applied with
+no offset or conflict, none was already in the merged tree)
+  f5d9e416e bms-r5-compat-valve-game               first: adds game/client/recvproxy_color.h, used by the next
+  e3d4793b8 bms-r5-compat-crowbar
+  b12cc63b1 bms-r5-compat-listen-cubemap-volumes
+  1ac8b565c bms-r5-compat-libs-language-callback
+  248507022 bms-r5-ui-modules-report-symtab
+
+Integration commits
+  0f4e45a67 integration/int12 scripts
+  dd2b1df58 report.py headline names vaudio_vorbis; ui_smoke_int12.sh
+
+No source fix was needed: no build break and no unexplained function loss on either platform.
+No patch changes an existing header (recvproxy_color.h is new). The merges change one header
+(gameui/LoadingDialog.h) and one project file (game/client/client_bms.vpc). prepare_objs.py deleted
+every cloned object whose dependency file names a changed file, and all objects of the three game
+projects, which were rebuilt from nothing.

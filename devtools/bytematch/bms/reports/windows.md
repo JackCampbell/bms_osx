@@ -1,8 +1,69 @@
-# Windows match report: integration 11 (`bms-int-11`)
+# Windows match report: integration 12 (`bms-int-12`)
+
+Retail: Black Mesa build 26713286 (depot 362894). Toolchain, maps (`.w2e`) and metric are integration 9's (below). Report only: round 5 prepares the port, so there is no Windows matching work.
+
+## Bottom line
+
+- **No Windows build break** from the round-5 merges or the applied requests. Every measured module links. The only compile failures are the ones integrations 9 to 11 had (`dedicated/sys_linux.cpp`; elementviewer's `common/debug_lib_check.cpp` and five `sfmobjects` TUs).
+- **Core-16 aggregate: 102,182 / 102,980 found (99.23%), 14,593,358 / 15,161,887 B = 96.2503% B, 85,594 exact, 85,344 strict** (integration 11: 102,180 / 102,978, 96.2417% B, 85,595 exact, 85,345 strict). Retail non-CRT covered 82.80% B (82.79%).
+- Exact gained / lost by function: `GameUI.dll` +0 / -1, which is a matcher artifact (below); everything else +0 / -0.
+- Newly found in retail: `CAI_PlayerAlly`'s `DataMapInit` (the `CanSpeakWhileScripting` key field), `RecvProxy_Int32ToColor32` in `client.dll`, and `CLoadingDialog::ApplySchemeSettings` in `GameUI.dll`.
+- Whole file after `bms-r3-wholefile/pe_identity.py`'s metadata patch: `unitlib.dll`, `vvis.exe` and `vtex.exe` are byte-identical to retail (the launchers with the default builder).
+- GameUI2, BlackMesaUI and `vaudio_vorbis` have no Windows build entries and are not measured.
+
+## The one lost row: matcher artifact
+
+`vgui::TreeNode::OnKeyCodeTyped` (`TreeView.obj`, 817 B) is `near` instead of `exact`. Its object code is identical in integrations 11 and 12 (same disassembly of the whole COMDAT, same object size). The new `LoadingDialog` override (352 B) moved it in the linked DLL. `winmatch.pe_fields` disassembles the inline switch tables of a relocatable image as code, and at the new address a table byte decodes as a branch: one extra masked field at offset 736, so 3 bytes of the comparison differ. The same call on integration 11's DLL compares equal to retail.
+
+## Changes vs integration 11, every rebuilt module
+
+| module | int12 found / total (% B) | int11 found / total (% B) | exact int11 → int12 | strict int11 → int12 | exact gained / lost | found gained / lost |
+|---|---|---|---|---|---|---|
+| `engine` | 16587 / 16780 (95.5447%) | 16587 / 16780 (95.5447%) | 16171 → 16171 | 16153 → 16153 | +0 / -0 | +0 / -0 |
+| `gameui` | 6495 / 6592 (99.0134%) | 6495 / 6591 (99.0889%) | 6087 → 6086 | 6068 → 6067 | +0 / -1 | +1 / -1 |
+| `vgui2` | 1136 / 1137 (99.9951%) | 1136 / 1137 (99.9951%) | 1124 → 1124 | 1123 → 1123 | +0 / -0 | +0 / -0 |
+| `vguimatsurface` | 3397 / 3398 (99.9988%) | 3397 / 3398 (99.9988%) | 3358 → 3358 | 3355 → 3355 | +0 / -0 | +0 / -0 |
+| `serverbrowser` | 3719 / 3719 (100.0000%) | 3719 / 3719 (100.0000%) | 3693 → 3693 | 3693 → 3693 | +0 / -0 | +0 / -0 |
+| `launcher` | 377 / 377 (100.0000%) | 377 / 377 (100.0000%) | 375 → 375 | 375 → 375 | +0 / -0 | +0 / -0 |
+| `launcher_main` | 7 / 7 (100.0000%) | 7 / 7 (100.0000%) | 6 → 6 | 6 → 6 | +0 / -0 | +0 / -0 |
+| `unitlib` | 32 / 34 (99.5367%) | 32 / 34 (99.5367%) | 31 → 31 | 31 → 31 | +0 / -0 | +0 / -0 |
+| `shaderapiempty` | 621 / 621 (100.0000%) | 621 / 621 (100.0000%) | 621 → 621 | 621 → 621 | +0 / -0 | +0 / -0 |
+| `soundemittersystem` | 323 / 323 (100.0000%) | 323 / 323 (100.0000%) | 320 → 320 | 320 → 320 | +0 / -0 | +0 / -0 |
+| `stdshader_dbg` | 384 / 384 (100.0000%) | 384 / 384 (100.0000%) | 274 → 274 | 274 → 274 | +0 / -0 | +0 / -0 |
+| `scenefilecache` | 186 / 186 (100.0000%) | 186 / 186 (100.0000%) | 175 → 175 | 175 → 175 | +0 / -0 | +0 / -0 |
+| `replay` | 1502 / 1502 (100.0000%) | 1502 / 1502 (100.0000%) | 1462 → 1462 | 1461 → 1461 | +0 / -0 | +0 / -0 |
+| `dedicated` | 4118 / 4119 (99.9830%) | 4118 / 4119 (99.9830%) | 4055 → 4055 | 4055 → 4055 | +0 / -0 | +0 / -0 |
+| `server_bms` | 38084 / 38405 (95.3774%) | 38083 / 38405 (95.3398%) | 26984 → 26984 | 26864 → 26864 | +0 / -0 | +1 / -0 |
+| `client_bms` | 25214 / 25396 (95.1830%) | 25213 / 25395 (95.1830%) | 20859 → 20859 | 20771 → 20771 | +0 / -0 | +1 / -0 |
+| `stdshader_dx9` | 7467 / 7490 (73.1553%) | 7467 / 7490 (73.1553%) | 2749 → 2749 | 2749 → 2749 | +0 / -0 | +0 / -0 |
+| `vphysics` | 3171 / 3179 (99.0211%) | 3171 / 3179 (99.0211%) | 3089 → 3089 | 3089 → 3089 | +0 / -0 | +0 / -0 |
+| `materialsystem` | 4491 / 4497 (96.0799%) | 4491 / 4497 (96.0799%) | 4434 → 4434 | 4434 → 4434 | +0 / -0 | +0 / -0 |
+| `studiorender` | 1120 / 1124 (97.5584%) | 1120 / 1124 (97.5584%) | 1100 → 1100 | 1100 → 1100 | +0 / -0 | +0 / -0 |
+| `shaderapidx9` | 1636 / 1641 (98.9585%) | 1636 / 1641 (98.9585%) | 1604 → 1604 | 1604 → 1604 | +0 / -0 | +0 / -0 |
+| `tier0` | 867 / 867 (100.0000%) | 867 / 867 (100.0000%) | 851 → 851 | 851 → 851 | +0 / -0 | +0 / -0 |
+| `vstdlib` | 494 / 494 (100.0000%) | 494 / 494 (100.0000%) | 481 → 481 | 481 → 481 | +0 / -0 | +0 / -0 |
+| `datacache` | 814 / 814 (100.0000%) | 814 / 814 (100.0000%) | 668 → 668 | 668 → 668 | +0 / -0 | +0 / -0 |
+| `inputsystem` | 241 / 242 (99.9744%) | 241 / 242 (99.9744%) | 237 → 237 | 237 → 237 | +0 / -0 | +0 / -0 |
+| `filesystem_stdio` | 1409 / 1410 (99.9968%) | 1409 / 1410 (99.9968%) | 1355 → 1355 | 1355 → 1355 | +0 / -0 | +0 / -0 |
+| `vvis_launcher` | 38 / 38 (100.0000%) | 38 / 38 (100.0000%) | 36 → 36 | 36 → 36 | +0 / -0 | +0 / -0 |
+| `vtex_launcher` | 36 / 37 (98.7839%) | 36 / 37 (98.7839%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
+| `captioncompiler` | 358 / 390 (99.5764%) | 358 / 390 (99.5764%) | 238 → 238 | 238 → 238 | +0 / -0 | +0 / -0 |
+| `AdminServer` | 3100 / 3424 (99.4208%) | 3100 / 3424 (99.4208%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
+| `elementviewer` | 11277 / 12767 (94.4712%) | 11277 / 12767 (94.4712%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
+
+## What was rebuilt
+
+- Private headless prefix `windows/prefix-int12` (clone of `prefix-int11`, `Graphics=null`), outputs `windows/int12-out/{FA,FB,FC,FD,FE}/`; `wineserver -k` after the builds.
+- `integration/int12/win_int12.sh <worktree> FC FD FA FB`: every stream from empty output directories, one pass. `FE` holds the default-builder launchers for the whole-file check.
+- The builders' `<project>/Release` links into the stream directories were removed from the worktree afterwards.
+- Not rebuilt: the other 30 SDK tool PEs of integration 9's table.
+- Compare: `python3 devtools/bytematch/bms/integration/int12/compare_win12.py [--md]`.
+
+## Windows match report: integration 11 (`bms-int-11`)
 
 Retail: Black Mesa build 26713286 (depot 362894). Toolchain, maps (`.w2e`) and metric are integration 9's (below). Report only: round 4 audited behaviour on Linux, so Windows losses are listed, not chased.
 
-## Bottom line
+### Bottom line
 
 - **No Windows build break** from the round-4 merges, the applied requests or the integration fix. The only compile failures are the ones integrations 9 and 10 had (`dedicated/sys_linux.cpp`; elementviewer's `common/debug_lib_check.cpp` and five `sfmobjects` TUs).
 - **Core-16 aggregate: 102,180 / 102,978 found (99.23%), 14,591,696 / 15,161,514 B = 96.2417% B, 85,595 exact, 85,345 strict** (integration 10: 102,187 / 102,984, 96.2468% B, 85,596 exact, 85,345 strict). Retail non-CRT covered 82.79% B (82.80%).
@@ -10,7 +71,7 @@ Retail: Black Mesa build 26713286 (depot 362894). Toolchain, maps (`.w2e`) and m
 - The three overrides the audit added are exact here too: `CBaseViewModel::IsViewModel`, `CBeam::SetDamage`, `CBaseToggle::GetGroundVelocityToApply`. `DecompressBZipToDisk` (680 B) became exact.
 - Whole file after `bms-r3-wholefile/pe_identity.py`'s metadata patch: `unitlib.dll`, `vvis.exe` and `vtex.exe` are byte-identical to retail (checked on this tree; launchers with the default builder).
 
-## Lost functions (not fixed)
+### Lost functions (not fixed)
 
 | module | function(s) | bytes | status now | source change on this tree |
 |---|---|---:|---|---|
@@ -22,7 +83,7 @@ The two behaviour hunks are unguarded owner edits. Retail Windows matched the ea
 
 An earlier measurement of this tree also lost `CPredictionCopy::CopyFields` (1,318 B found). That was a real difference introduced by the vector4d request and is fixed by `d377f4710`; the function is found again.
 
-## Changes vs integration 10, every rebuilt module
+### Changes vs integration 10, every rebuilt module
 
 | module | int11 found / total (% B) | int10 found / total (% B) | exact int10 → int11 | strict int10 → int11 | exact gained / lost | found gained / lost |
 |---|---|---|---|---|---|---|
@@ -58,7 +119,7 @@ An earlier measurement of this tree also lost `CPredictionCopy::CopyFields` (1,3
 | `AdminServer` | 3100 / 3424 (99.4208%) | 3100 / 3424 (99.4208%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
 | `elementviewer` | 11277 / 12767 (94.4712%) | 11277 / 12767 (94.4712%) | 0 → 0 | 0 → 0 | +0 / -0 | +0 / -0 |
 
-## What was rebuilt
+### What was rebuilt
 
 - Private headless prefix `windows/prefix-int11` (clone of `prefix-int10`, `Graphics=null`), outputs `windows/int11-out/{FA,FB,FC,FD,FE}/`; `wineserver -k` after the builds.
 - `integration/int11/win_int11.sh <worktree> FC FD FA FB`: every stream from empty output directories (module and library sources all recompiled, because the builders track no dependencies and `public/datamap.h` changed). FD was run separately: `win/build.py --clean` cannot `rmtree` the `Release` symlinks, so the script now empties the stream directory instead. After `d377f4710`: `build9.py --files game/shared/predictioncopy.cpp --link --deps-existing client_bms`, re-measured. `FE` holds the default-builder launchers for the whole-file check.
