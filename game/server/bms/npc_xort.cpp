@@ -573,46 +573,7 @@ void CNPC_Xort::InputInduceAfraidFromControllers( inputdata_t &inputdata )
 		DevMsg( "FEAR NODES - NONE \n" );
 }
 
-BEGIN_DATADESC( CNPC_Xort )
-	DEFINE_FIELD( m_BodyTargetBone, FIELD_INTEGER ),
-	DEFINE_FIELD( m_vShotDirection, FIELD_VECTOR ),
-	DEFINE_FIELD( m_nLightningSprite, FIELD_INTEGER ),
-	DEFINE_FIELD( m_flNextPainSoundTime, FIELD_FLOAT ),
-	DEFINE_FIELD( m_nRunZapSequence, FIELD_INTEGER ),
-	DEFINE_FIELD( m_nXortStateInitial, FIELD_INTEGER ),
-	DEFINE_KEYFIELD( m_nXortState, FIELD_INTEGER, "XortState" ),
-	DEFINE_ARRAY( m_arrHateRelationOverrides, FIELD_BOOLEAN, 27 ),
-	DEFINE_FIELD( m_hXontrollerOwner, FIELD_EHANDLE ),
-	DEFINE_FIELD( m_nFearLevel, FIELD_INTEGER ),
-	DEFINE_FIELD( m_nFearPoints, FIELD_INTEGER ),
-	DEFINE_FIELD( m_nDamageCall_IgnoreRadius, FIELD_INTEGER ),
-	DEFINE_FIELD( m_fDamageCallRadius, FIELD_FLOAT ),
-	DEFINE_FIELD( m_nAlertCallEveryone, FIELD_INTEGER ),
-	DEFINE_FIELD( m_fAlertCallRadius, FIELD_FLOAT ),
-	DEFINE_KEYFIELD( m_szFearNodeGrpName, FIELD_STRING, "FearNodesGroupName" ),
-	DEFINE_KEYFIELD( m_szHealNodeGrpName, FIELD_STRING, "HealNodesGroupName" ),
-	DEFINE_FIELD( m_fPossesBreakAttempTime, FIELD_FLOAT ),
-	DEFINE_KEYFIELD( m_fPossesBreakCooldownOVerride, FIELD_FLOAT, "PossesBreakCooldownOVerride" ),
-	DEFINE_KEYFIELD( m_bPlayTeleportAnimOnSpawn, FIELD_BOOLEAN, "bPlayTeleportAnimOnSpawn" ),
-	DEFINE_KEYFIELD( m_bMakeThemStationary, FIELD_BOOLEAN, "bMakeThemStationary" ),
-	DEFINE_KEYFIELD( m_bDisableSpells, FIELD_BOOLEAN, "bDisableSpells" ),
-	DEFINE_KEYFIELD( m_bCanFindHealingNodes, FIELD_BOOLEAN, "CanUseHealingNodes" ),
-	DEFINE_KEYFIELD( m_bCanFindFearNodes, FIELD_BOOLEAN, "CanUseFearNodes" ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "XortEnableHealing", InputEnableHealing ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "XortDisableHealing", InputDisableHealing ),
-	DEFINE_INPUTFUNC( FIELD_VOID, "StartScriptedFearSchedule", InputStartScriptedFearSchedule ),
-	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "InduceAfraidFromControllers", InputInduceAfraidFromControllers ),
-	DEFINE_INPUTFUNC( FIELD_INTEGER, "XortChangeState", InputChangeXortState ),
-	DEFINE_INPUTFUNC( FIELD_INTEGER, "InputAddFearPoints", InputAddFearPoints ),
-	DEFINE_OUTPUT( m_OnKilledByPlayer, "OnKilledByPlayer" ),
-END_DATADESC()
-
-IMPLEMENT_SERVERCLASS_ST( CNPC_Xort, DT_NPC_Xort )
-	SendPropInt( SENDINFO( m_nXortState ) ),
-	SendPropEHandle( SENDINFO( m_hXontrollerOwner ) ),
-END_SEND_TABLE()
-
-LINK_ENTITY_TO_CLASS( npc_xort, CNPC_Xort );
+#line 616
 
 
 void CNPC_Xort::AddFearPoints( int nPoints )
@@ -2263,6 +2224,51 @@ AI_BEGIN_CUSTOM_NPC( npc_xort, CNPC_Xort )
 	)
 
 AI_END_CUSTOM_NPC()
+
+#line 576
+BEGIN_DATADESC( CNPC_Xort )
+	DEFINE_FIELD( m_BodyTargetBone, FIELD_INTEGER ),
+	DEFINE_FIELD( m_vShotDirection, FIELD_VECTOR ),
+	DEFINE_FIELD( m_nLightningSprite, FIELD_INTEGER ),
+	DEFINE_FIELD( m_flNextPainSoundTime, FIELD_FLOAT ),
+	DEFINE_FIELD( m_nRunZapSequence, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nXortStateInitial, FIELD_INTEGER ),
+	DEFINE_KEYFIELD( m_nXortState, FIELD_INTEGER, "XortState" ),
+	DEFINE_ARRAY( m_arrHateRelationOverrides, FIELD_BOOLEAN, 27 ),
+	DEFINE_FIELD( m_hXontrollerOwner, FIELD_EHANDLE ),
+	DEFINE_FIELD( m_nFearLevel, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nFearPoints, FIELD_INTEGER ),
+	DEFINE_FIELD( m_nDamageCall_IgnoreRadius, FIELD_INTEGER ),
+	DEFINE_FIELD( m_fDamageCallRadius, FIELD_FLOAT ),
+	DEFINE_FIELD( m_nAlertCallEveryone, FIELD_INTEGER ),
+	DEFINE_FIELD( m_fAlertCallRadius, FIELD_FLOAT ),
+	DEFINE_KEYFIELD( m_szFearNodeGrpName, FIELD_STRING, "FearNodesGroupName" ),
+	DEFINE_KEYFIELD( m_szHealNodeGrpName, FIELD_STRING, "HealNodesGroupName" ),
+	DEFINE_FIELD( m_fPossesBreakAttempTime, FIELD_FLOAT ),
+	DEFINE_KEYFIELD( m_fPossesBreakCooldownOVerride, FIELD_FLOAT, "PossesBreakCooldownOVerride" ),
+	DEFINE_KEYFIELD( m_bPlayTeleportAnimOnSpawn, FIELD_BOOLEAN, "bPlayTeleportAnimOnSpawn" ),
+	DEFINE_KEYFIELD( m_bMakeThemStationary, FIELD_BOOLEAN, "bMakeThemStationary" ),
+	DEFINE_KEYFIELD( m_bDisableSpells, FIELD_BOOLEAN, "bDisableSpells" ),
+	DEFINE_KEYFIELD( m_bCanFindHealingNodes, FIELD_BOOLEAN, "CanUseHealingNodes" ),
+	DEFINE_KEYFIELD( m_bCanFindFearNodes, FIELD_BOOLEAN, "CanUseFearNodes" ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "XortEnableHealing", InputEnableHealing ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "XortDisableHealing", InputDisableHealing ),
+	DEFINE_INPUTFUNC( FIELD_VOID, "StartScriptedFearSchedule", InputStartScriptedFearSchedule ),
+	DEFINE_INPUTFUNC( FIELD_BOOLEAN, "InduceAfraidFromControllers", InputInduceAfraidFromControllers ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "XortChangeState", InputChangeXortState ),
+	DEFINE_INPUTFUNC( FIELD_INTEGER, "InputAddFearPoints", InputAddFearPoints ),
+	DEFINE_OUTPUT( m_OnKilledByPlayer, "OnKilledByPlayer" ),
+END_DATADESC()
+
+IMPLEMENT_SERVERCLASS_ST( CNPC_Xort, DT_NPC_Xort )
+	SendPropInt( SENDINFO( m_nXortState ) ),
+	SendPropEHandle( SENDINFO( m_hXontrollerOwner ) ),
+END_SEND_TABLE()
+
+LINK_ENTITY_TO_CLASS( npc_xort, CNPC_Xort );
+
+
+#line 2266
 
 bool CNPC_Xort::CreateBehaviors( void )
 {
